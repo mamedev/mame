@@ -190,7 +190,7 @@ project "mame_srcdbg_static"
 
 	targetdir(MAME_DIR)
 
-	defines { 
+	defines {
 		"SRCDBG_LIB_MAJOR=" .. srcdbg_lib_major,
 		"SRCDBG_LIB_MINOR=" .. srcdbg_lib_minor,
 	}

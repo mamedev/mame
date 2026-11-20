@@ -20,6 +20,7 @@
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
 #include <QtWidgets/QScrollBar>
+#include <QtCore/QSignalBlocker>
 
 
 namespace osd::debugger::qt {
@@ -624,15 +625,24 @@ SrcdbgDockWidget::SrcdbgDockWidget(running_machine &machine, QWidget *parent /* 
 
 void SrcdbgDockWidget::populateSrcdbgCombo()
 {
-	// populate the combobox with source file paths when present
-	m_srcdbgCombo->clear();
 	const debug_view_sourcecode *dvSource = downcast<debug_view_sourcecode*>(m_srcdbgView->view());
+
+	// Remember file associated with PC.  Will select it after the rebuild
+	const u16 selectedFile = dvSource->cur_src_index();
+
+	// Disallow m_srcdbgCombo->clear() & m_srcdbgCombo->addItem from
+	// sending change notifications.
+	const QSignalBlocker blocker(m_srcdbgCombo);
+
+	m_srcdbgCombo->clear();
 	const srcdbg_info * debugInfo = dvSource->get_srcdbg_info();
 	if (debugInfo == nullptr)
 	{
 		return;
 	}
 
+	// populate the combobox with source file paths when present
+	int selectedRow = -1;
 	std::size_t numFiles = debugInfo->num_files();
 	for (std::size_t i = 0; i < numFiles; i++)
 	{
@@ -641,13 +651,27 @@ void SrcdbgDockWidget::populateSrcdbgCombo()
 		{
 			continue;
 		}
+		if (i == selectedFile)
+		{
+			// Current file is the one we need to remain selected.
+			// Remember its index for later
+			selectedRow = m_srcdbgCombo->count();
+		}
 		const char * entryText = path->built();
 		m_srcdbgCombo->addItem(entryText, QVariant(u32(i)));
 	}
+	// select file associated with PC now that rebuild is done
+	m_srcdbgCombo->setCurrentIndex(selectedRow);
 }
+
 
 void SrcdbgDockWidget::srcfileChanged(int index)
 {
+	if (index < 0)
+	{
+		return;
+	}
+
 	u16 fileIdx = m_srcdbgCombo->itemData(index).toInt();
 	downcast<debug_view_sourcecode*>(m_srcdbgView->view())->set_src_index(fileIdx);
 }

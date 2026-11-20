@@ -100,8 +100,12 @@ static bool suffix_match(const char * full_string, const char * suffix, bool cas
 // to return the symbol for that register, usable in a debugger expression
 static bool symbol_from_reg_id(const device_state_interface * state, char reg_id, const char *& symbol)
 {
-	device_type dt = state->device().type();
-	if (dt == MC6809 || dt == MC6809E || dt == M6809)
+	// Compare by shortname to avoid dependency on types that don't
+	// appear in all builds
+	const char * device_name = state->device().shortname();
+	if (strcmp(device_name, "mc6809") == 0 ||
+		strcmp(device_name, "mc6809e") == 0 ||
+		strcmp(device_name, "m6809") == 0)
 	{
 		struct m6809_reg_id_entry
 		{
@@ -498,6 +502,12 @@ bool srcdbg_provider_simple::address_to_file_line (offs_t address, file_line & l
 		loc.set(guess->source_file_index, guess->line_number);
 		return true;
 	}
+
+	if (guess == m_linemaps_by_address.cbegin())
+	{
+		return false;
+	}
+
 	guess--;
 	if (guess >= m_linemaps_by_address.cbegin() &&
 		guess->range.address_first <= address && address <= guess->range.address_last)

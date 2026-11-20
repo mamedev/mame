@@ -30,7 +30,7 @@ line_indexed_file::line_indexed_file() :
 // and initializes line index
 //-------------------------------------------------
 
-std::error_condition line_indexed_file::open(const char * file_path, int spaces_per_tab)
+std::error_condition line_indexed_file::open(const char * file_path, int32_t spaces_per_tab)
 {
 	m_data.resize(0);
 	m_line_starts.resize(0);
@@ -40,16 +40,16 @@ std::error_condition line_indexed_file::open(const char * file_path, int spaces_
 		return err;
 	}
 
-	unsigned int cur_line_start = 0;
-	for (unsigned int i = 0; i + 1 < m_data.size(); i++)                 // Ignore final char, enable [i+1] in body
+	uint32_t cur_line_start = 0;
+	for (uint32_t i = 0; i + 1 < m_data.size(); i++)                 // Ignore final char, enable [i+1] in body
 	{
 		// Replace tabs with spaces for more consistent alignment
 		if (m_data[i] == '\t')
 		{
-			unsigned int col = i - cur_line_start;
-			int num_spaces_until_next_tab_stop = spaces_per_tab - (col % spaces_per_tab);
+			uint32_t col = i - cur_line_start;
+			int32_t num_spaces_until_next_tab_stop = spaces_per_tab - (col % spaces_per_tab);
 			m_data[i] = ' ';                                    // Tab char -> first space
-			for (int j = 0; j < num_spaces_until_next_tab_stop - 1; j++)
+			for (int32_t j = 0; j < num_spaces_until_next_tab_stop - 1; j++)
 			{
 				m_data.insert(m_data.cbegin() + i, ' ');        // Insert remaining spaces
 			}

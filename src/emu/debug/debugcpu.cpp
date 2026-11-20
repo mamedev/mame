@@ -1132,6 +1132,18 @@ void device_debug::wait_hook()
 
 
 //-------------------------------------------------
+//  clear_source_step_state - helper to clear
+//  out bookkeeping used while source stepping
+//-------------------------------------------------
+
+void device_debug::clear_source_step_state()
+{
+	m_step_source_start.reset();
+	m_outs_encountered_return = false;
+}
+
+
+//-------------------------------------------------
 //  is_source_stepping_complete - helper to
 //  maintain bookkeeping during source-level stepping
 //  and determine if the stepping is complete
@@ -1159,8 +1171,7 @@ bool device_debug::is_source_stepping_complete(offs_t pc)
 	if (ret)
 	{
 		// We're stopping, so reset the source stepping state.
-		m_step_source_start.reset(nullptr);
-		m_outs_encountered_return = false;
+		clear_source_step_state();
 	}
 	else if ((m_flags & DEBUG_FLAG_STEPPING_OUT) != 0)
 	{
@@ -1236,6 +1247,7 @@ void device_debug::single_step(int numsteps, bool source_stepping)
 	m_flags &= ~(DEBUG_FLAG_CALL_IN_PROGRESS | DEBUG_FLAG_TEST_IN_PROGRESS);
 	if (source_stepping)
 	{
+		clear_source_step_state();
 		m_flags |= DEBUG_FLAG_SOURCE_STEPPING;
 	}
 	m_device.machine().debugger().cpu().set_execution_running();
@@ -1260,6 +1272,7 @@ void device_debug::single_step_over(int numsteps, bool source_stepping)
 	m_flags &= ~(DEBUG_FLAG_CALL_IN_PROGRESS | DEBUG_FLAG_TEST_IN_PROGRESS);
 	if (source_stepping)
 	{
+		clear_source_step_state();
 		m_flags |= DEBUG_FLAG_SOURCE_STEPPING;
 	}
 	m_device.machine().debugger().cpu().set_execution_running();
@@ -1285,6 +1298,7 @@ void device_debug::single_step_out(bool source_stepping)
 	m_flags &= ~(DEBUG_FLAG_CALL_IN_PROGRESS | DEBUG_FLAG_TEST_IN_PROGRESS);
 	if (source_stepping)
 	{
+		clear_source_step_state();
 		m_flags |= DEBUG_FLAG_SOURCE_STEPPING;
 	}
 	m_device.machine().debugger().cpu().set_execution_running();
@@ -1981,6 +1995,19 @@ void device_debug::trace(std::unique_ptr<std::ostream> &&file, bool trace_over, 
 	// if we have a new file, make a new tracer
 	if (file != nullptr)
 		m_trace = std::make_unique<tracer>(*this, std::move(file), trace_over, detect_loops, logerror, action);
+}
+
+
+//-------------------------------------------------
+//  reset_transient_flag - clear out transient
+//  execution flags and source stepping state
+//-------------------------------------------------
+void device_debug::reset_transient_flag()
+{
+	if (m_flags & DEBUG_FLAG_SOURCE_STEPPING)
+		clear_source_step_state();
+
+	m_flags &= ~DEBUG_FLAG_TRANSIENT;
 }
 
 

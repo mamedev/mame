@@ -27,13 +27,13 @@ class line_indexed_file
 public:
 	line_indexed_file();
 	~line_indexed_file() { };
-	std::error_condition open(const char * file_path, int spaces_per_tab);
-	int num_lines() const { return m_line_starts.size(); };
-	const char * get_line_text(unsigned int n) const { return (const char *) &m_data[m_line_starts[n-1]]; };
+	std::error_condition open(const char * file_path, int32_t spaces_per_tab);
+	int32_t num_lines() const { return m_line_starts.size(); };
+	const char * get_line_text(uint32_t n) const { return (const char *) &m_data[m_line_starts[n-1]]; };
 
 private:
 	std::vector<uint8_t> m_data;
-	std::vector<unsigned int> m_line_starts;
+	std::vector<uint32_t> m_line_starts;
 };
 
 } // namespace util

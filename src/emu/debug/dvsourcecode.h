@@ -8,8 +8,8 @@
 
 ***************************************************************************/
 
-#ifndef MAME_EMU_DEBUG_DVSOURCE_H
-#define MAME_EMU_DEBUG_DVSOURCE_H
+#ifndef MAME_EMU_DEBUG_DVSOURCECODE_H
+#define MAME_EMU_DEBUG_DVSOURCECODE_H
 
 #pragma once
 
@@ -71,4 +71,4 @@ private:
 	bool                                              m_gui_needs_full_refresh; // Internal bool tracking whether OSD GUI needs to do a full refresh
 };
 
-#endif // MAME_EMU_DEBUG_DVSOURCE_H
+#endif // MAME_EMU_DEBUG_DVSOURCECODE_H
