@@ -93,14 +93,15 @@ extern "C" {
   Error codes
 **********************************************************************/
 
-#define MAME_SRCDBG_E_SUCCESS           0
-#define MAME_SRCDBG_E_OUTOFMEMORY       1
-#define MAME_SRCDBG_E_IMPORT_FAILED     2
-#define MAME_SRCDBG_E_FOPEN_ERROR       3
-#define MAME_SRCDBG_E_FWRITE_ERROR      4
-#define MAME_SRCDBG_E_FCLOSE_ERROR      5
-#define MAME_SRCDBG_E_INVALID_SRC_IDX   6
-#define MAME_SRCDBG_E_EXCEPTION         7
+#define MAME_SRCDBG_E_SUCCESS               0
+#define MAME_SRCDBG_E_OUTOFMEMORY           1
+#define MAME_SRCDBG_E_IMPORT_FAILED         2
+#define MAME_SRCDBG_E_FOPEN_ERROR           3
+#define MAME_SRCDBG_E_FWRITE_ERROR          4
+#define MAME_SRCDBG_E_FCLOSE_ERROR          5
+#define MAME_SRCDBG_E_INVALID_SRC_IDX       6
+#define MAME_SRCDBG_E_EXCEPTION             7
+#define MAME_SRCDBG_E_LOCAL_RANGE_OVERLAP   8
 
 
 /*********************************************************************
@@ -231,4 +232,4 @@ LIB_PUBLIC int mame_srcdbg_get_version_info(int * srcdbg_lib_major, int * srcdbg
 }
 #endif
 
-#endif /* MAME_SRCDBG_FORMAT_WRITER_H */
+#endif /* MAME_SRCDBG_API_H */

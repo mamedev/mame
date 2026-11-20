@@ -74,7 +74,6 @@ public:
 		symbol_table * symtable_srcdbg_globals,
 		symbol_table * symtable_srcdbg_locals,
 		const device_state_interface * state);
-	// u64 get_global_fixed_sym_value(const srcdbg_provider_entry & sp, const srcdbg_provider_base::global_fixed_symbol & sym) const;
 	bool is_global_fixed_sym_in_scope(const char * name) const;
 	u64 get_global_fixed_sym_value(const char * name) const;
 	bool is_local_sym_in_scope(const char * name) const;

@@ -158,7 +158,7 @@ public:
 	}
 	void trace_flush() { if (m_trace != nullptr) m_trace->flush(); }
 
-	void reset_transient_flag() { m_flags &= ~DEBUG_FLAG_TRANSIENT; }
+	void reset_transient_flag();
 
 	static const int HISTORY_SIZE = 256;
 
@@ -171,6 +171,7 @@ private:
 	// internal helpers
 	void update_symbols_from_srcdbg(srcdbg_info & srcdbg_info);
 	void prepare_for_step_overout(offs_t pc);
+	void clear_source_step_state();
 	bool is_source_stepping_complete(offs_t pc);
 	void errorlog_write_line(const char *line);
 
