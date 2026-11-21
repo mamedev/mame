@@ -109,46 +109,34 @@ __|              |         |  |ALS05A| |N82077   |   __             6 x 74F00J->
 
 #include "emu.h"
 
-#include "cpu/m68000/m68030.h"
-
-// memory
-#include "machine/ram.h"
-
-// various hardware
-#include "machine/timekpr.h"
-#include "machine/z80scc.h"
-#include "machine/am79c90.h"
-#include "machine/upd765.h"
 #include "dmac_0266.h"
 #include "news_hid.h"
-#include "machine/ncr5380.h"
-#include "machine/cxd1185.h"
-
-// laptop video
 #include "news_lcdfb.h"
+#include "news_popc.h"
 
-// desktop video
-#define DESKTOP_GRAPHICS 0
-#if DESKTOP_GRAPHICS
-#include "screen.h"
-#include "video/bt45x.h"
-#endif
-
-// busses and connectors
-#include "machine/nscsi_bus.h"
 #include "bus/centronics/ctronics.h"
 #include "bus/nscsi/cd.h"
 #include "bus/nscsi/hd.h"
 #include "bus/nscsi/tape.h"
 #include "bus/rs232/rs232.h"
-
-#include "machine/input_merger.h"
+#include "cpu/m68000/m68030.h"
 #include "imagedev/floppy.h"
+#include "machine/am79c90.h"
+#include "machine/cxd1185.h"
+#include "machine/input_merger.h"
+#include "machine/ncr5380.h"
+#include "machine/nscsi_bus.h"
+#include "machine/ram.h"
+#include "machine/timekpr.h"
+#include "machine/upd765.h"
+#include "machine/z80scc.h"
+
+#include "screen.h"
 
 #define LOG_INTERRUPT (1U << 1)
 #define LOG_TIMER (1U << 2)
 #define LOG_PARALLEL (1U << 3)
-#define VERBOSE 0
+#define VERBOSE LOG_GENERAL
 #include "logmacro.h"
 
 namespace {
@@ -258,11 +246,7 @@ public:
 	news_68k_desktop_state(machine_config const &mconfig, device_type type, char const *tag)
 		: news_68k_base_state(mconfig, type, tag)
 		, m_scsi(*this, "cxd1180")
-#if DESKTOP_GRAPHICS
-		, m_screen(*this, "screen")
-		, m_ramdac(*this, "ramdac")
-		, m_vram(*this, "vram")
-#endif
+		, m_fb(*this, "fb_popc")
 	{
 	}
 
@@ -277,18 +261,9 @@ protected:
 	TIMER_CALLBACK_MEMBER(timer);
 	void timer_w(u8 data);
 
-#if DESKTOP_GRAPHICS
-	u32 screen_update(screen_device &screen, bitmap_rgb32 &bitmap, rectangle const &cliprect) { return 0; }
-#endif
-
 	// Desktop-specific devices
 	required_device<cxd1180_device> m_scsi;
-
-#if DESKTOP_GRAPHICS
-	required_device<screen_device> m_screen;
-	required_device<bt458_device> m_ramdac;
-	required_device<ram_device> m_vram;
-#endif
+	required_device<news_popc_device> m_fb;
 
 	// Desktop-specific platform hardware
 	bool m_parity_irq_state = false;
@@ -440,30 +415,8 @@ void news_68k_desktop_state::desktop_cpu_map(address_map &map)
 	// external I/O
 	map(0xf0000000, 0xffffffff).r(FUNC(news_68k_desktop_state::bus_error_r));
 
-#if DESKTOP_GRAPHICS
-	// POPC
-	//map(0xf0fc0000, 0xf0fc0003).unmaprw();
-	// f0fc0000 & 0x40 == 0x00 -> popm
-	// f0fc0000 & 0xc0 == 0xc0 -> popc
-	map(0xf0fc0000, 0xf0fc0001).lr16([]() {return 0x00c0; }, "popc_probe"); // lower 2 bits give busy state
-	map(0xf0fc4000, 0xf0fc4007).m(m_ramdac, FUNC(bt458_device::map)).umask32(0x00ff00ff);
-
-	//map(0xf0fc0000, 0xf10bffff).rom().region("krom", 0);
-#endif
-
-	// 0xf0c30000 expansion lance #1
-	// 0xf0c20000   lance #1 memory
-	// 0xf0c38000   lance #1 etherid
-	// 0xf0c70000 expansion lance #2
-	// 0xf0c60000   lance #2 memory
-	// 0xf0c78000   lance #2 etherid
-
-	// 0xf0d04000 isdn?
-
-	// 0xf0f00000 nwb512_base
-	// 0xf0fc0000 nwb512krom_base
-	// 0xf0700000 nwb225_base
-	// 0xf0600000 nwb225krom_base
+	// POPC Color Framebuffer (DSC-008)
+	map(0xf0fc0000, 0xf0ffffff).m(m_fb, FUNC(news_popc_device::map));
 }
 
 void news_68k_laptop_state::laptop_cpu_map(address_map &map)
@@ -828,22 +781,11 @@ void news_68k_desktop_state::nws1580(machine_config &config)
 	m_dma->dma_r_cb().set(m_scsi, FUNC(cxd1180_device::dma_r));
 	m_dma->dma_w_cb().set(m_scsi, FUNC(cxd1180_device::dma_w));
 
-#if DESKTOP_GRAPHICS
 	m_hid->irq_out<news_hid_hle_device::KEYBOARD>().set(m_irq5, FUNC(input_merger_device::in_w<0>));
 	m_hid->irq_out<news_hid_hle_device::MOUSE>().set(m_irq5, FUNC(input_merger_device::in_w<1>));
 
-	SCREEN(config, m_screen);
-	m_screen->set_raw(64.0_MHz_XTAL, 1024, 0, 1024, 768, 0, 768);
-	m_screen->set_screen_update(FUNC(news_68k_desktop_state::screen_update));
-
-	// AM81C458-80JC
-	BT458(config, m_ramdac, 64.0_MHz_XTAL);
-
-	// 32 x MB81461-12 (256Kbit ZIP VRAM)
-	RAM(config, m_vram);
-	m_vram->set_default_size("1MiB");
-	m_vram->set_default_value(0);
-#endif
+	// popNEWS DSC-008 color framebuffer board
+	NEWS_POPC(config, m_fb);
 }
 
 void news_68k_laptop_state::nws1250(machine_config &config)
@@ -916,6 +858,7 @@ static INPUT_PORTS_START(nws15x0)
 	PORT_DIPNAME(0x07, 0x07, "Display") PORT_DIPLOCATION("SW1:1,2,3")
 	PORT_DIPSETTING(0x07, "Console")
 	PORT_DIPSETTING(0x06, "NWB-512")
+	PORT_DIPSETTING(0x05, "popNEWS Color Framebuffer")
 	PORT_DIPSETTING(0x03, "NWB-225A")
 	PORT_DIPSETTING(0x00, "Autoselect")
 
@@ -961,11 +904,6 @@ ROM_START(nws1580)
 	// MB7114 256x4 TTL PROM
 	ROM_REGION32_BE(0x100, "idrom", 0)
 	ROM_LOAD("n1580_50093.ic63", 0x000, 0x100, CRC(a7f293d6) SHA1(21deffed69e07af515ffc5511bdbf73a2a4c14fb))
-
-	// 2 x HN62321BP (128K x 8-bit mask ROM)
-	ROM_REGION32_BE(0x100000, "krom", ROMREGION_ERASEFF)
-	ROM_LOAD64_BYTE("aa1.ic14", 0x00000, 0x20000, CRC(db274954) SHA1(4bc9b8a862ce9bdbf43c70f84921253876e21e58))
-	ROM_LOAD64_BYTE("aa2.ic15", 0x00001, 0x20000, CRC(0d7686c7) SHA1(b0be18166b4690518e6a11ea194cc1c7a1ea6347))
 ROM_END
 
 } // anonymous namespace
