@@ -292,8 +292,10 @@ void asc_base_device::sound_stream_update(sound_stream &stream)
 					mixR += smpl*256;
 				}
 
-				m_last_left = mixL;
-				m_last_right = mixR;
+				// held for chip-off at the FIFO scale (32768 / 64), which is
+				// 256 times the wavetable mix's (32768 * 4)
+				m_last_left = mixL / 256;
+				m_last_right = mixR / 256;
 
 				stream.put_int(0, i, mixL, 32768 * 4);
 				stream.put_int(1, i, mixR, 32768 * 4);
