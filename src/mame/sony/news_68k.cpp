@@ -762,7 +762,7 @@ void news_68k_desktop_state::nws1580(machine_config &config)
 	m_ram->set_default_value(0);
 
 	common(config);
-	config_scc(config, "terminal", 3'993'600);
+	config_scc(config, nullptr, 3'993'600);
 
 	INPUT_MERGER_ANY_HIGH(config, m_irq7);
 	m_irq7->output_handler().set_inputline(m_cpu, INPUT_LINE_IRQ7);

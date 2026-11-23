@@ -11,6 +11,8 @@
 #include "video/bt45x.h"
 #include "screen.h"
 
+#include <functional>
+
 class news_popc_device : public device_t
 {
 public:
@@ -28,14 +30,17 @@ protected:
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
 
+	using plane_id = uint8_t;
+
 private:
 	// todo: mention the types of monitors it works with here
 	required_device<screen_device> m_nwp_515;
 	required_device<bt458_device> m_ramdac;
+	required_region_ptr<u16> m_kanji_rom;
 
 	// VRAM consists of 32 MB81461-12PSZ 64K x 4 bit dual-port DRAMs.
 	// Each WSC-SBLT channel is connected to 4 chips to have 8 64K x 16 bit planes
-	memory_share_creator<uint16_t> m_vram;
+	memory_share_creator<uint16_t> m_vram[8];
 
 	// Framebuffer state
 	// WSC-SBLT: raster operation engine
@@ -58,8 +63,7 @@ private:
 
 		uint16_t limit_x = 0; // LXA
 		uint16_t limit_y = 0; // YC
-		uint8_t rop_function = 0;
-		uint8_t sblt_rop_function[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+		uint8_t rop_function[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 		uint16_t rop_mask = 0; // bitmask, 1 = pixel should not be changed when executing ROP
 		uint8_t rop_mode = 0;
 		uint8_t plane_mask = 0;
@@ -89,7 +93,7 @@ private:
 
 		// Internal state
 		uint16_t shift = 0;
-		uint16_t carry = 0; // leftover bits after shifting
+		uint16_t carry[8] = {0, 0, 0, 0, 0, 0, 0, 0}; // leftover bits after shifting
 		uint16_t source_words_per_row = 0;
 		uint16_t dest_words_per_row = 0;
 		uint16_t source_words_left = 0;
@@ -102,6 +106,16 @@ private:
 		bool is_fb_to_host() const
 		{
 			return fb_read && !fb_write;
+		}
+
+		bool is_copy() const
+		{
+			return fb_write && fb_read && !plane_copy;
+		}
+
+		bool is_pcopy() const
+		{
+			return fb_write && fb_read && plane_copy;
 		}
 
 		bool is_fb_to_fb() const
@@ -162,6 +176,14 @@ private:
 			shift = (destination_x % 16 - source_x % 16) & 0xf;
 		}
 
+		void clear_carry()
+		{
+			for (int i = 0; i < 8; ++i)
+			{
+				carry[i] = 0;
+			}
+		}
+
 	} m_state;
 
 	u32 screen_update(screen_device &screen, bitmap_rgb32 &bitmap, rectangle const &cliprect);
@@ -174,7 +196,6 @@ private:
 	void pixel_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 	uint16_t fifo_r(offs_t offset, uint16_t mem_mask);
 	void fifo_w(uint16_t data);
-	void fifo_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 	uint16_t status_r();
 	void ctrl_w(uint16_t data);
 
@@ -182,16 +203,36 @@ private:
 	void reset_state();
 	void check_mem_mask(uint16_t mem_mask);
 	void check_operation_start(offs_t offset);
-	uint16_t coordinate_to_data(uint16_t x, uint16_t y);
+	uint16_t coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool rom = false);
 	uint16_t execute_rop(uint8_t opcode, uint16_t source, uint16_t destination);
-	uint16_t shift(uint16_t data);
+	uint16_t shift(plane_id plane, uint16_t data);
 	uint16_t shift_peek(uint16_t data) const;
-	void rop(uint16_t source);
-	void rop_cycle(uint16_t data);
+	void rop(plane_id plane, uint16_t source);
+	void rop_cycle(uint16_t data); // one source -> all
+	void rop_cycle(); // intra-plane copy (pcopy)
 	void end_row();
 	void start_operation();
 	void end_operation();
 	void set_pixel(uint16_t x, uint16_t y, bool on);
+
+	void execute_all(std::function<void(plane_id)> operation)
+	{
+		for (plane_id plane = 0; plane < 8; ++plane)
+		{
+			operation(plane);
+		}
+	}
+
+	void execute_with_mask(std::function<void(plane_id)> operation)
+	{
+		for (plane_id plane = 0; plane < 8; ++plane)
+		{
+			if (m_state.plane_mask & (1 << plane))
+			{
+				operation(plane);
+			}
+		}
+	}
 };
 
 DECLARE_DEVICE_TYPE(NEWS_POPC, news_popc_device)
