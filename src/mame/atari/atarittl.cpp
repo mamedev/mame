@@ -75,6 +75,7 @@
 #include "nl_gtrak10.h"
 #include "nl_tank.h"
 #include "nl_indy4.h"
+#include "nl_crashnscore.h"
 #include "netlist/devices/net_lib.h"
 #include "video/fixfreq.h"
 #include "screen.h"
@@ -115,6 +116,10 @@ namespace {
 #define IN4_VIDCLOCK    (14318000)
 #define IN4_HTOTAL      (908)
 #define IN4_VTOTAL      (263)
+
+#define CNS_VIDCLOCK    (14318000)
+#define CNS_HTOTAL      (908)
+#define CNS_VTOTAL      (263)
 
 class indy4_state : public driver_device
 {
@@ -162,6 +167,77 @@ private:
 	required_device<netlist_mame_device> m_maincpu;
 	required_device<fixedfreq_device> m_video;
 	u8 m_wheel_phase[4]{};
+};
+
+class crashnsc_state : public driver_device
+{
+public:
+	crashnsc_state(const machine_config &mconfig, device_type type, const char *tag)
+		: driver_device(mconfig, type, tag)
+		, m_maincpu(*this, "maincpu")
+		, m_video(*this, "fixfreq")
+		, m_lamps(*this, "lamp%u", 0U)
+	{
+	}
+
+	void crashnsc(machine_config &config);
+
+	virtual void machine_reset() override
+	{
+		// coin counts are session state; do not restore persisted values
+		machine().bookkeeping().coin_counter_reset_count(0);
+		machine().bookkeeping().coin_counter_reset_count(1);
+
+		// the netlist resets after machine_reset, so push the owner options
+		// into it on the first timeslice instead
+		machine().scheduler().timer_set(attotime::zero, timer_expired_delegate(FUNC(crashnsc_state::options_init), this));
+	}
+	/* Car II's serializer net (P5.2) can fall asleep when the netlist settles;
+	   a passive logic tap keeps the queue awake. See nl_crashnscore notes. */
+	NETDEV_LOGIC_CALLBACK_MEMBER(car2_keepalive) { }
+
+	TIMER_CALLBACK_MEMBER(options_init) { push_options(); }
+
+	void push_options()
+	{
+		const u32 dips = ioport("DIPSW")->read();
+		const u32 opts = ioport("CONFIG")->read();
+
+		m_maincpu->subdevice<netlist_mame_logic_input_device>("coinage")->write(dips & 1);
+
+		// dip bits are the complement of the levers; POS 0 grounds the line
+		const unsigned code = dips >> 1;
+		m_maincpu->subdevice<netlist_mame_logic_input_device>("sw2b0")->write(BIT(code, 0));
+		m_maincpu->subdevice<netlist_mame_logic_input_device>("sw2b1")->write(BIT(code, 1));
+		m_maincpu->subdevice<netlist_mame_logic_input_device>("sw2b2")->write(BIT(code, 2));
+		m_maincpu->subdevice<netlist_mame_logic_input_device>("sw2b3")->write(BIT(code, 3));
+
+		/* R10 pot: the game ends when timer counter P10 reaches 8, so clock period = game time / 8 */
+		const unsigned secs = opts & 0xff;
+		if (secs)
+			m_maincpu->subdevice<netlist_mame_analog_input_device>("gametime")->write(8.0 / secs);
+	}
+
+	DECLARE_INPUT_CHANGED_MEMBER(wheel1_changed) { wheel_update(0, oldval, newval); }
+	DECLARE_INPUT_CHANGED_MEMBER(wheel2_changed) { wheel_update(1, oldval, newval); }
+	DECLARE_INPUT_CHANGED_MEMBER(coinage_changed) { push_options(); }
+	DECLARE_INPUT_CHANGED_MEMBER(bonus_changed)   { push_options(); }
+	DECLARE_INPUT_CHANGED_MEMBER(gametime_changed) { push_options(); }
+	// start button backlighting (manual 3.4.8: SCRs driven by the credit signals)
+	NETDEV_LOGIC_CALLBACK_MEMBER(start1_lamp_w) { m_lamps[0] = data; }
+	NETDEV_LOGIC_CALLBACK_MEMBER(start2_lamp_w) { m_lamps[1] = data; }
+	// electromechanical coin counters (manual 3.4.5: one count per coin through
+	// either mechanism; bookkeeping tracks them per mechanism)
+	NETDEV_LOGIC_CALLBACK_MEMBER(coin1_counter_w) { machine().bookkeeping().coin_counter_w(0, !data); }
+	NETDEV_LOGIC_CALLBACK_MEMBER(coin2_counter_w) { machine().bookkeeping().coin_counter_w(1, !data); }
+
+private:
+	void wheel_update(unsigned player, u32 oldval, u32 newval);
+
+	required_device<netlist_mame_device> m_maincpu;
+	required_device<fixedfreq_device> m_video;
+	output_finder<2> m_lamps;
+	u8 m_wheel_phase[2]{};
 };
 
 
@@ -422,6 +498,140 @@ static INPUT_PORTS_START( indy4 )
 
 INPUT_PORTS_END
 
+void crashnsc_state::wheel_update(unsigned player, u32 oldval, u32 newval)
+{
+	static const char *const wheela[2] = { "w1a", "w2a" };
+	static const char *const wheelb[2] = { "w1b", "w2b" };
+
+	// the steering decoder clocks from quadrature edges, so emit one phase per
+	// count; a multi-count jump aliases the gray code and drops turns
+	int delta = s8(newval - oldval);
+	while (delta != 0)
+	{
+		m_wheel_phase[player] = u8(m_wheel_phase[player] + (delta > 0 ? 1 : -1));
+		delta -= (delta > 0 ? 1 : -1);
+		const u8 phase = m_wheel_phase[player] & 3;
+		m_maincpu->subdevice<netlist_mame_logic_input_device>(wheela[player])->write(BIT(phase, 1));
+		m_maincpu->subdevice<netlist_mame_logic_input_device>(wheelb[player])->write(BIT(phase, 1) ^ BIT(phase, 0));
+	}
+}
+
+void crashnsc_state::crashnsc(machine_config &config)
+{
+	/* basic machine hardware */
+	NETLIST_CPU(config, m_maincpu, netlist::config::DEFAULT_CLOCK()).set_source(NETLIST_NAME(crashnscore));
+	NETLIST_ANALOG_OUTPUT(config, "maincpu:vid0").set_params("VIDEO_OUT", "fixfreq", FUNC(fixedfreq_device::update_monochrome));
+	NETLIST_ANALOG_OUTPUT(config, "maincpu:sync").set_params("SYNC_GATE.Q", "fixfreq", FUNC(fixedfreq_device::update_sync));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:car2keep").set_params("P5.2", FUNC(crashnsc_state::car2_keepalive));
+	/* front panel hardware (manual 3.4.5, 3.4.8): coin counter and start button backlighting */
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:coin1count").set_params("A7.9", FUNC(crashnsc_state::coin1_counter_w));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:coin2count").set_params("A8.9", FUNC(crashnsc_state::coin2_counter_w));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:start1lamp").set_params("P3.3", FUNC(crashnsc_state::start1_lamp_w));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:start2lamp").set_params("R3.2", FUNC(crashnsc_state::start2_lamp_w));
+
+	NETLIST_LOGIC_INPUT(config, "maincpu:coin",   "COINSW.IN",     0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:coin2",  "COIN2SW.IN",    0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:start1", "START1_SW.IN",  0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:start2", "START2_SW.IN",  0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:gas1",   "GAS1.IN",       0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:gas2",   "GAS2.IN",       0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:barrier","BARRIER.IN",    0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:w1a",    "W1_A.IN",       0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:w1b",    "W1_B.IN",       0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:w2a",    "W2_A.IN",       0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:w2b",    "W2_B.IN",       0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:coinage", "COINAGESW.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:sw2b0",   "SW2B0.POS",     0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:sw2b1",   "SW2B1.POS",     0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:sw2b2",   "SW2B2.POS",     0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:sw2b3",   "SW2B3.POS",     0);
+	NETLIST_ANALOG_INPUT(config, "maincpu:gametime", "R10.FREQ");
+
+	/* video hardware */
+	SCREEN(config, "screen");
+	FIXFREQ(config, m_video).set_screen("screen");
+	m_video->set_monitor_clock(CNS_VIDCLOCK);
+	// visible window cropped to the physically 4:3 area of the 23-inch monitor
+	// (pixel geometry: 1 line = 2.562 counts, calibrated on indy4). Measured game
+	// content: monitor counts 139..842, raster lines 13..244 (the top flag row
+	// starts at line 13). Porch widths are kept identical to the original values
+	// because fixfreq derives its sync filter constants from them; the back porch
+	// also doubles as the vertical total, which must stay 263 lines or the screen
+	// beam drifts and the picture periodically jumps/re-locks vertically.
+	m_video->set_horz_params(792, CNS_HTOTAL - 64, CNS_HTOTAL, CNS_HTOTAL + 64);
+	m_video->set_vert_params(232, 245, 250, CNS_VTOTAL);
+	m_video->set_fieldcount(1);
+	m_video->set_threshold(1.0);
+	m_video->set_vsync_threshold(0.2);
+	m_video->set_gain(1.5);
+}
+
+static INPUT_PORTS_START( crashnsc )
+	PORT_START("IN0")
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1 ) NETLIST_LOGIC_PORT_CHANGED("maincpu", "coin")
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_COIN2 ) NETLIST_LOGIC_PORT_CHANGED("maincpu", "coin2")
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_START1 ) NETLIST_LOGIC_PORT_CHANGED("maincpu", "start1")
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_START2 ) NETLIST_LOGIC_PORT_CHANGED("maincpu", "start2")
+	PORT_BIT( 0x08, IP_ACTIVE_LOW,  IPT_BUTTON1 ) PORT_PLAYER(1) NETLIST_LOGIC_PORT_CHANGED("maincpu", "gas1")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW,  IPT_BUTTON1 ) PORT_PLAYER(2) NETLIST_LOGIC_PORT_CHANGED("maincpu", "gas2")
+	// cabinet push button, toggles the barriers on the playfield; not a player control
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_OTHER ) PORT_NAME("Barriers") PORT_CODE(KEYCODE_B) NETLIST_LOGIC_PORT_CHANGED("maincpu", "barrier")
+
+	PORT_START("DIPSW")
+	/* SW1: two-position slide switch on sheet 2, "1 PLAY"/"2 PLAY" engraved on the PCB */
+	PORT_DIPNAME( 0x01, 0x00, "Coinage" )
+		PORT_DIPSETTING(    0x00, "1 Coin/1 Credit" )
+		PORT_DIPSETTING(    0x01, "1 Coin/2 Credits" )
+		PORT_DIPLOCATION("S1:1")
+		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(crashnsc_state::coinage_changed), 0)
+	/* S2: four 2-position switches, sheet 2, weights 10/20/40/80 points; a bonus
+	   credit is awarded when a score's tens digit equals the switch code. Settings
+	   above 90 cannot match a decimal digit and award nothing (manual 4.3.3).
+	   Bit values are the complement of the lever pattern so the on-screen switch
+	   bank matches the manual, where an engaged lever points up */
+	PORT_DIPNAME( 0x1e, 0x14, "Bonus Option" )
+		PORT_DIPSETTING(    0x1e, DEF_STR( None ) )
+		PORT_DIPSETTING(    0x1c, "10 Points" )
+		PORT_DIPSETTING(    0x1a, "20 Points" )
+		PORT_DIPSETTING(    0x18, "30 Points" )
+		PORT_DIPSETTING(    0x16, "40 Points" )
+		PORT_DIPSETTING(    0x14, "50 Points" )
+		PORT_DIPSETTING(    0x12, "60 Points" )
+		PORT_DIPSETTING(    0x10, "70 Points" )
+		PORT_DIPSETTING(    0x0e, "80 Points" )
+		PORT_DIPSETTING(    0x0c, "90 Points" )
+		PORT_DIPSETTING(    0x0a, "100 Points" )
+		PORT_DIPSETTING(    0x08, "110 Points" )
+		PORT_DIPSETTING(    0x06, "120 Points" )
+		PORT_DIPSETTING(    0x04, "130 Points" )
+		PORT_DIPSETTING(    0x02, "140 Points" )
+		PORT_DIPSETTING(    0x00, "150 Points" )
+		PORT_DIPLOCATION("S2:1,S2:2,S2:3,S2:4")
+		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(crashnsc_state::bonus_changed), 0)
+
+	PORT_START("CONFIG")
+	/* game time trimpot R4, sheet 2: an owner option, listed with the DIP switches
+	   but with no switch bank to draw */
+	PORT_DIPNAME( 0xff, 0x3c, "Game Time" )
+		PORT_DIPSETTING(    0x14, "20 Seconds" )
+		PORT_DIPSETTING(    0x1e, "30 Seconds" )
+		PORT_DIPSETTING(    0x2d, "45 Seconds" )
+		PORT_DIPSETTING(    0x3c, "1 Minute" )
+		PORT_DIPSETTING(    0x5a, "1 Minute 30 Seconds" )
+		PORT_DIPSETTING(    0x78, "2 Minutes" )
+		PORT_DIPSETTING(    0x96, "2 Minutes 30 Seconds" )
+		PORT_DIPSETTING(    0xaa, "2 Minutes 50 Seconds" )
+		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(crashnsc_state::gametime_changed), 0)
+
+
+	PORT_START("WHEEL1")
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_CENTERDELTA(0)
+		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(crashnsc_state::wheel1_changed), 0)
+	PORT_START("WHEEL2")
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_CENTERDELTA(0) PORT_PLAYER(2)
+		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(crashnsc_state::wheel2_changed), 0)
+INPUT_PORTS_END
+
 void gtrak10_state::gtrak10(machine_config &config)
 {
 	/* basic machine hardware */
@@ -526,19 +736,23 @@ ROM_END
 ROM_START( crashnsc )
 	ROM_REGION( 0x10000, "maincpu", ROMREGION_ERASE00 )
 
-	ROM_REGION( 0x0400, "gfx", ROMREGION_ERASE00 )
+	ROM_REGION( 0x0200, "maincpu:003186.f6", ROMREGION_ERASE00 )
 	ROM_LOAD( "003186.f6",     0x0000, 0x0200, CRC(b3443354) SHA1(f43b82fd5d02dad2f597f890f5845701e73476a5) ) // Car Video #1
-	ROM_LOAD( "003186.p6",     0x0200, 0x0200, CRC(b3443354) SHA1(f43b82fd5d02dad2f597f890f5845701e73476a5) ) // Car Video #2
 
-	ROM_REGION( 0x0040, "motion", ROMREGION_ERASE00 )
+	ROM_REGION( 0x0200, "maincpu:003186.p6", ROMREGION_ERASE00 )
+	ROM_LOAD( "003186.p6",     0x0000, 0x0200, CRC(b3443354) SHA1(f43b82fd5d02dad2f597f890f5845701e73476a5) ) // Car Video #2
+
+	ROM_REGION( 0x0020, "maincpu:003187.f7", ROMREGION_ERASE00 )
 	ROM_LOAD( "003187.f7",     0x0000, 0x0020, CRC(01dca5b9) SHA1(0e3fbefc5df993b5a6a724aee258653897954255) ) // Car Motion #1
-	ROM_LOAD( "003187.p7",     0x0020, 0x0020, CRC(01dca5b9) SHA1(0e3fbefc5df993b5a6a724aee258653897954255) ) // Car Motion #2
 
-	ROM_REGION( 0x0200, "location", ROMREGION_ERASE00 )
-	ROM_LOAD( "004248.d2",     0x0000, 0x0200, CRC(683b203b) SHA1(97202da5dd4a6cb66714d8e58ecee5c6efa65c1c) ) // Car Location Code
+	ROM_REGION( 0x0020, "maincpu:003187.p7", ROMREGION_ERASE00 )
+	ROM_LOAD( "003187.p7",     0x0000, 0x0020, CRC(01dca5b9) SHA1(0e3fbefc5df993b5a6a724aee258653897954255) ) // Car Motion #2
 
-	ROM_REGION( 0x0200, "shape", ROMREGION_ERASE00 )
-	ROM_LOAD( "004247.e2",     0x0000, 0x0200, CRC(478afac2) SHA1(fb15af0d2fc9d9ed0e92a3e7610c22dadf91d012) ) // Car Shape Code
+	ROM_REGION( 0x0200, "maincpu:004248.d2", ROMREGION_ERASE00 )
+	ROM_LOAD_NIB_LOW( "004248.d2", 0x0000, 0x0200, CRC(683b203b) SHA1(97202da5dd4a6cb66714d8e58ecee5c6efa65c1c) ) // Car Location Code
+
+	ROM_REGION( 0x0200, "maincpu:004247.e2", ROMREGION_ERASE00 )
+	ROM_LOAD_NIB_LOW( "004247.e2", 0x0000, 0x0200, CRC(478afac2) SHA1(fb15af0d2fc9d9ed0e92a3e7610c22dadf91d012) ) // Car Shape Code
 ROM_END
 
 
@@ -797,7 +1011,7 @@ ROM_END
 
 
 GAME(1975,  antiairc,  0,        atarikee,        0, atarikee_state, empty_init, ROT0,  "Atari",        "Anti-Aircraft",    MACHINE_NO_SOUND | MACHINE_NOT_WORKING)
-GAME(1975,  crashnsc,  0,        atarikee,        0, atarikee_state, empty_init, ROT0,  "Atari",        "Crash 'n Score/Stock Car",   MACHINE_NO_SOUND | MACHINE_NOT_WORKING)
+GAME(1975,  crashnsc,  0,        crashnsc, crashnsc, crashnsc_state, empty_init, ROT0,  "Atari",        "Crash 'n Score/Stock Car",   MACHINE_NO_SOUND)
 GAME(1974,  gtrak10,   0,        gtrak10,   gtrak10,  gtrak10_state, empty_init, ROT0,  "Atari/Kee",    "Gran Trak 10/Trak 10/Formula K",     MACHINE_NOT_WORKING | MACHINE_NO_SOUND)
 GAME(1974,  gtrak10a,  gtrak10,  atarikee,        0, atarikee_state, empty_init, ROT0,  "Atari/Kee",    "Gran Trak 10/Trak 10/Formula K (older)",     MACHINE_NO_SOUND | MACHINE_NOT_WORKING)
 GAME(1974,  gtrak20,   0,        atarikee,        0, atarikee_state, empty_init, ROT0,  "Atari/Kee",    "Gran Trak 20/Trak 20/Twin Racer",    MACHINE_NO_SOUND | MACHINE_NOT_WORKING)

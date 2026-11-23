@@ -169,7 +169,20 @@ void fixedfreq_monitor_state::update_composite_monochrome(const time_type &time,
 {
 	update_bm(time);
 	update_sync_channel(time, data);
+	set_monochrome_color(data);
+}
 
+void fixedfreq_monitor_state::update_monochrome(const time_type &time, double data)
+{
+	// video only: sync arrives through a dedicated update_sync() input. Video
+	// transitions during a sync interval must not reach the sync separator,
+	// whose filter is evaluated per callback.
+	update_bm(time);
+	set_monochrome_color(data);
+}
+
+void fixedfreq_monitor_state::set_monochrome_color(double data)
+{
 	//#int colv = int((data - m_desc.m_sync_threshold) * m_desc.m_gain * 255.0);
 	int colv = int((data - 1.5) * m_desc.m_gain * 255.0);
 	if (colv > 255)
@@ -513,6 +526,14 @@ NETDEV_ANALOG_CALLBACK_MEMBER(fixedfreq_device::update_composite_monochrome)
 
 	const time_type ctime = time.as_double();
 	m_state.update_composite_monochrome(ctime, data);
+}
+
+NETDEV_ANALOG_CALLBACK_MEMBER(fixedfreq_device::update_monochrome)
+{
+	// double is good enough for this exercise;
+
+	const time_type ctime = time.as_double();
+	m_state.update_monochrome(ctime, data);
 }
 
 NETDEV_ANALOG_CALLBACK_MEMBER(fixedfreq_device::update_red)
