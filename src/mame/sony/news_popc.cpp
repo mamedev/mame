@@ -187,49 +187,23 @@ void news_popc_device::device_add_mconfig(machine_config &config)
 
 u32 news_popc_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
-	static int log = 0;
-	const rgb_t white = rgb_t::white();
-	const rgb_t black = rgb_t::black();
-	const uint16_t *const vram = m_vram[0];
-
 	for (int y = cliprect.top(); y <= cliprect.bottom(); ++y)
 	{
-		const uint16_t *const row = &vram[coordinate_to_word_offset(0, y)]; // Y: 2048 / 8 = 256 bytes per row, not all visible.
 		uint32_t *dst_pixel = &bitmap.pix(y, cliprect.min_x);
 
 		for (int x = cliprect.left(); x <= cliprect.right(); ++x)
 		{
-			// The NWB-512 is a dimmable pure-monochrome display. Based on pictures of the similar NWS-711 monitor
-			// and the fact that NEWS Desk looks as it does on the laptop displays when assuming black-on-white,
-			// the NWB-512 is most likely also black-on-white (1 = black, 0 = white).
-			*dst_pixel++ = BIT(row[x >> 4], x_to_pixel_offset(x)) ? white : black;
-		}
+			uint8_t color = 0;
+			for (int plane = 0; plane < 8; ++plane)
+			{
+				color |= BIT(m_vram[plane][coordinate_to_word_offset(x, y)], x_to_pixel_offset(x)) << plane;
+			}
 
-		if (log < 1000) {
-			++log;
-			LOG("screen_update: y = 0x%x -> 0x%x\n", y, coordinate_to_word_offset(0, y));
+			*dst_pixel++ = m_ramdac->pen_color(color);
 		}
 	}
 
 	return 0;
-
-	// for (int y = cliprect.top(); y <= cliprect.bottom(); ++y)
-	// {
-	// 	uint32_t *dst_pixel = &bitmap.pix(y, cliprect.min_x);
-
-	// 	for (int x = cliprect.left(); x <= cliprect.right(); ++x)
-	// 	{
-	// 		uint8_t color = 0;
-	// 		for (int plane = 0; plane < 8; ++plane)
-	// 		{
-	// 			color |= BIT(m_vram[plane][coordinate_to_word_offset(x, y)], x_to_pixel_offset(x)) << plane;
-	// 		}
-
-	// 		*dst_pixel++ = m_ramdac->pen_color(color);
-	// 	}
-	// }
-
-	// return 0;
 }
 
 void news_popc_device::destination_w(offs_t offset, uint16_t data, uint16_t mem_mask)
