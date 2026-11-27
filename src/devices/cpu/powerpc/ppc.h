@@ -20,7 +20,9 @@
 #include "divtlb.h"
 
 #include <algorithm>
+#include <memory>
 #include <unordered_map>
+#include <vector>
 
 
 /***************************************************************************
@@ -172,6 +174,7 @@ enum
 #define PPCDRC_STRICT_601_SELF_MODIFY 0x0010        // check for self-modifying code on 601 in the write handler (fairly large performance impact & does not work with RAM bypass)
 #define PPCDRC_MACOS_CACHE_HACK       0x0020        // HACK for Mac OS relying on data cache behavior; see ppccom_dcbz_check() for details
 #define PPCDRC_BUS_RETRY              0x0040        // honor cpu_device::retry_access() on aligned I/O instructions
+#define PPCDRC_BUS_ERROR              0x0080        // take a machine check exception when an access calls bus_error()
 
 // common sets of options
 #define PPCDRC_COMPATIBLE_OPTIONS   (PPCDRC_STRICT_VERIFY | PPCDRC_FLUSH_PC | PPCDRC_ACCURATE_SINGLES)
@@ -240,8 +243,11 @@ public:
 
 	void set_drc_cache_size(size_t bytes) { m_drcuml.set_cache_size(bytes); }
 	void ppcdrc_set_options(uint32_t options);
+	void bus_error() noexcept { m_bus_error = true; }
 	void ppcdrc_add_fastram(offs_t start, offs_t end, uint8_t readonly, void *base);
 	void ppcdrc_add_hotspot(offs_t pc, uint32_t opcode, uint32_t cycles);
+
+	virtual void signal_external_write(offs_t physical_address, u32 length) override;
 
 	virtual TIMER_CALLBACK_MEMBER(decrementer_int_callback);
 	TIMER_CALLBACK_MEMBER(ppc4xx_buffered_dma_callback);
@@ -291,6 +297,7 @@ protected:
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 	virtual void device_stop() override ATTR_COLD;
+	virtual void device_post_load() override ATTR_COLD;
 
 	// device_execute_interface overrides
 	virtual uint32_t execute_min_cycles() const noexcept override { return 1; }
@@ -625,6 +632,13 @@ protected:
 	std::vector<uint8_t>  m_codepage_bits;              // 1 bit for each 4K page
 	uint32_t              m_codewrite_skip_page = ~uint32_t(0);   // 601 write-watch: page to leave unmarked for one recompile
 
+	// For signal_external_write(): which physical pages have compiled code, and the
+	// logical pages of the blocks compiled from them.  Only tracked once another
+	// bus master has reported a write.
+	bool                  m_track_physical_code;
+	std::vector<uint8_t>  m_physpage_bits;              // 1 bit for each 4K page
+	std::unordered_map<uint32_t, std::vector<uint32_t>> m_physpage_logical;
+
 	// Code reuse cache.  The PCI PowerMac 68K DRC frequently regenerates the exact
 	// same code at the exact same address, so keep a cache of translations.  Entries
 	// record the physical address and a signature over every word of the sequence, and
@@ -656,7 +670,43 @@ protected:
 	// is cleared at the end of code_compile_block, so this applies to one recompile.
 	void note_code_page(uint32_t page) { if (page != m_codewrite_skip_page) { m_codepage_bits[page >> 3] |= 1 << (page & 7); m_core->m_codepage_any = 1; } }
 	bool code_page_has_code(offs_t addr) const { uint32_t const page = (addr >> 12) & 0xfffff; return BIT(m_codepage_bits[page >> 3], page & 7); }
+	void invalidate_code_page(uint32_t page);
 	bool invalidate_code_range(offs_t start, offs_t end);
+	void note_physical_code(const opcode_desc *desclist);
+	void note_sequence_pages(const opcode_desc *first, const opcode_desc *last);
+	void compile_time_tlb_fill(offs_t pc);
+	void tlb_fill_translated(offs_t pc, offs_t address, int intent);
+
+	// Instruction cache flash invalidate (HID0[ICFI], every OEA part except the
+	// 601): code can be replaced by writers the DRC never sees (DMA, another
+	// CPU), and software then invalidates the whole icache instead of issuing
+	// icbi.  Keep a copy of every physical page code was compiled from, with the
+	// effective pages the code was compiled at, so an ICFI only discards code
+	// from pages whose bytes changed, rather than flushing the entire cache each
+	// time.  A page that can't be read directly is always discarded.  Snapshots are
+	// per physical page, so code compiled under an earlier mapping of an
+	// effective page stays covered after the page is remapped.  If a page's
+	// memory no longer matches its snapshot when more code is compiled from it,
+	// the page holds blocks from two versions of its bytes, so the snapshot is
+	// marked dirty and the next ICFI discards the page regardless.  Snapshots
+	// stay across icbi and other invalidations; only an ICFI that discards the
+	// page or a full cache flush removes them.  Each snapshot is keyed by its
+	// physical page number, which gives its address.
+	struct code_page_snapshot
+	{
+		bool dirty = false;                 // code was compiled from bytes that differ from these
+		std::unique_ptr<uint8_t []> bytes;  // the page's host memory contents
+		std::vector<uint32_t> logical;      // effective pages code was compiled from this page at
+	};
+	std::unordered_map<uint32_t, code_page_snapshot> m_code_snapshots;    // keyed by physical page number
+	bool has_icache_flash_invalidate() const;
+	bool has_thermal_assist() const;
+	uint32_t get_thrm(uint32_t spr) const;
+	const uint8_t *code_page_memory(offs_t physbase) const;
+	bool code_snapshot_matches(uint32_t physpage, const code_page_snapshot &snap) const;
+	void snapshot_code_page(uint32_t page, offs_t physbase);
+	void snapshot_sequence_pages(const opcode_desc *first, const opcode_desc *last);
+	bool icache_flash_invalidate();
 
 	// reservation granularity
 	uint32_t m_reservation_mask;
@@ -670,6 +720,8 @@ protected:
 	uml::code_handle *   m_nocode;                     // nocode exception handler
 	uml::code_handle *   m_out_of_cycles;              // out of cycles exception handler
 	uml::code_handle *   m_bus_retry;                  // unwind an I/O instruction the bus asked us to redo
+	bool                 m_bus_error = false;          // the bus ended the current access with an error
+	bool                 m_checkstop = false;
 	uml::code_handle *   m_tlb_mismatch;               // tlb mismatch handler
 	uml::code_handle *   m_swap_tgpr;                  // swap TGPR handler
 	uml::code_handle *   m_lsw[8][32];                 // lsw entries
@@ -729,6 +781,7 @@ protected:
 		uint32_t            cycles;                     // accumulated cycles
 		uint8_t             checkints;                  // need to check interrupts before next instruction
 		uint8_t             checksoftints;              // need to check software interrupts before next instruction
+		bool                checkbuserror;              // take a machine check if the current instruction's access bus-errored
 		uml::code_label     labelnum;                   // index for local labels
 	};
 
@@ -778,6 +831,7 @@ protected:
 	void generate_set_fmod(drcuml_block &block);
 	void generate_update_mode(drcuml_block &block);
 	void generate_update_cycles(drcuml_block &block, compiler_state *compiler, uml::parameter param, bool allow_exception);
+	void generate_bus_error_check(drcuml_block &block, compiler_state *compiler, uml::parameter param);
 	void generate_recompile_if(drcuml_block &block, compiler_state *compiler, const opcode_desc *desc, uml::parameter flag, int exitcode);
 	void generate_translation_check(drcuml_block &block, compiler_state *compiler, const opcode_desc *seqhead, uint8_t mode);
 	void generate_checksum_block(drcuml_block &block, compiler_state *compiler, const opcode_desc *seqhead, const opcode_desc *seqlast);

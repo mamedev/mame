@@ -234,11 +234,6 @@ void ppc_device::execute_run()
 {
 	int execute_result;
 
-	// Other CPUs or DMA may have written the reserved granule while we
-	// yielded to the scheduler.  Without bus snooping, conservatively lose
-	// the reservation across a timeslice (including same-value writes).
-	m_core->reserve = 0;
-
 	// reset the cache if dirty
 	if (m_cache_dirty)
 		code_flush_cache();
@@ -324,6 +319,9 @@ void ppc_device::code_flush_cache()
 	// no compiled code remains, so forget which pages held it
 	std::fill(m_codepage_bits.begin(), m_codepage_bits.end(), 0);
 	m_core->m_codepage_any = false;
+	m_code_snapshots.clear();
+	std::fill(m_physpage_bits.begin(), m_physpage_bits.end(), 0);
+	m_physpage_logical.clear();
 
 	// the generated code is gone, so the reuse entries pointing to it can be flushed
 	m_reuse_cache.clear();
@@ -335,6 +333,129 @@ void ppc_device::code_flush_cache()
 		m_drcuml.cache_dealloc(chk, sizeof(*chk));
 	}
 	m_entry_checks.clear();
+}
+
+
+/*-------------------------------------------------
+    signal_external_write - another bus master
+    wrote this physical range
+-------------------------------------------------*/
+
+void ppc_device::signal_external_write(offs_t physical_address, u32 length)
+{
+	if (!length)
+	{
+		return;
+	}
+
+	// a write anywhere in the reservation granule cancels the reservation
+	const offs_t last = physical_address + std::min<offs_t>(length - 1, ~physical_address);
+	if (m_core->reserve && ((physical_address & m_reservation_mask) <= m_core->reserve_address) && ((last & m_reservation_mask) >= m_core->reserve_address))
+	{
+		m_core->reserve = 0;
+	}
+
+	// Physical pages are only tracked from the first report on, so drop everything
+	// compiled before then.
+	if (!m_track_physical_code)
+	{
+		m_track_physical_code = true;
+		m_cache_dirty = true;
+		return;
+	}
+
+	// recompile every block that was compiled from a written page
+	for (uint32_t page = physical_address >> 12; page <= (last >> 12); page++)
+	{
+		if (BIT(m_physpage_bits[page >> 3], page & 7))
+		{
+			m_physpage_bits[page >> 3] &= ~(1 << (page & 7));
+			const auto found = m_physpage_logical.find(page);
+			if (found != m_physpage_logical.end())
+			{
+				for (const uint32_t logical : found->second)
+				{
+					m_drcuml.hash_invalidate_range(logical << 12, (logical << 12) | 0xfff);
+				}
+				m_physpage_logical.erase(found);
+			}
+		}
+	}
+}
+
+
+/*-------------------------------------------------
+    note_physical_code - record the physical pages
+    a block was compiled from against every logical
+    page it can be entered at
+-------------------------------------------------*/
+
+void ppc_device::note_physical_code(const opcode_desc *desclist)
+{
+	if (!m_track_physical_code)
+	{
+		return;
+	}
+
+	// the compile window can only span two pages
+	static_assert((COMPILE_BACKWARDS_BYTES + COMPILE_FORWARDS_BYTES) <= 4096);
+	uint32_t logical[2];
+	uint32_t physical[2];
+	uint32_t logcount = 0;
+	uint32_t physcount = 0;
+	for (const opcode_desc *desc = desclist; desc != nullptr; desc = desc->next())
+	{
+		if (desc->compiler_page_fault())
+		{
+			continue;
+		}
+
+		const uint32_t logpage = desc->pc >> 12;
+		const uint32_t physpage = desc->physpc >> 12;
+		if ((std::find(logical, logical + logcount, logpage) == (logical + logcount)) && (logcount < std::size(logical)))
+		{
+			logical[logcount++] = logpage;
+		}
+		if ((std::find(physical, physical + physcount, physpage) == (physical + physcount)) && (physcount < std::size(physical)))
+		{
+			physical[physcount++] = physpage;
+		}
+	}
+
+	for (uint32_t p = 0; p < physcount; p++)
+	{
+		m_physpage_bits[physical[p] >> 3] |= 1 << (physical[p] & 7);
+		std::vector<uint32_t> &pages = m_physpage_logical[physical[p]];
+		for (uint32_t l = 0; l < logcount; l++)
+		{
+			if (std::find(pages.begin(), pages.end(), logical[l]) == pages.end())
+			{
+				pages.push_back(logical[l]);
+			}
+		}
+	}
+}
+
+
+/*-------------------------------------------------
+    note_sequence_pages - mark every effective
+    page an instruction sequence was compiled
+    from as holding compiled code
+-------------------------------------------------*/
+
+void ppc_device::note_sequence_pages(const opcode_desc *first, const opcode_desc *last)
+{
+	uint32_t lastpage = ~uint32_t(0);
+	for (const opcode_desc *desc = first; ; desc = desc->next())
+	{
+		if ((desc->pc >> 12) != lastpage)
+		{
+			lastpage = desc->pc >> 12;
+			note_code_page(lastpage);
+		}
+		if (desc == last)
+			break;
+	}
 }
 
 
@@ -385,10 +506,13 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 		log_opcode_desc(desclist, 0);
 
 	// Do a signature over every word of the sequence, so the reuse check below is exact.
+	// Also find the last descriptor.
 	uint32_t seqsig = 0;
+	const opcode_desc *desclast = nullptr;
 	for (const opcode_desc *desc = desclist; desc != nullptr; desc = desc->next())
 	{
 		seqsig = (seqsig * 31u) ^ desc->opptr;
+		desclast = desc;
 	}
 
 	const uint64_t reusekey = (uint64_t(mode) << 32) | pc;
@@ -412,22 +536,15 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 				&& reuse_entry_checks(reuse->second.checkfirst, reuse->second.checkcount)
 				&& m_drcuml.hash_set_codeptr(mode, pc, reuse->second.code))
 		{
-			// mark the pages this sequence covers as having valid code again
-			const opcode_desc *seqend = desclist;
-			while ((seqend != nullptr) && !seqend->end_sequence())
-			{
-				seqend = seqend->next();
-			}
+			// The reused code is the whole block generated for this window, so
+			// mark the pages of every sequence in it as having valid code again,
+			// as a fresh compile does
+			note_sequence_pages(desclist, desclast);
+			note_physical_code(desclist);
 
-			if (seqend == nullptr)
-			{
-				seqend = desclist;
-			}
-
-			for (uint32_t pg = desclist->pc >> 12; pg <= (seqend->pc >> 12); pg++)
-			{
-				note_code_page(pg);
-			}
+			// and snapshot them, so a later icache flash invalidate still
+			// notices if any of this code is replaced
+			snapshot_sequence_pages(desclist, desclast);
 			m_codewrite_skip_page = ~uint32_t(0);
 			m_last_reuse = reusekey;
 			return;
@@ -446,6 +563,18 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 			// start the block
 			drcuml_block &block(m_drcuml.begin_block(4096));
 
+			if (desclist != nullptr)
+			{
+				// remember which effective pages hold compiled code: icbi, the 601
+				// write watch and ICFI only invalidate code on those pages, and
+				// tlbie/tlbia only bump the translation generation for them
+				note_sequence_pages(desclist, desclast);
+
+				// and what those pages held, so an icache flash invalidate can tell
+				// whether the code was replaced behind the DRC's back
+				snapshot_sequence_pages(desclist, desclast);
+			}
+
 			// loop until we get through all instruction sequences
 			for (seqhead = desclist; seqhead != nullptr; seqhead = seqlast->next())
 			{
@@ -463,11 +592,6 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 						break;
 				}
 				assert(seqlast != nullptr);
-
-				// remember that the effective pages this sequence covers now hold compiled
-				// code, so a later TLB invalidation of one of them can trigger a flush
-				for (uint32_t pg = seqhead->pc >> 12; pg <= (seqlast->pc >> 12); pg++)
-					note_code_page(pg);
 
 				// if we don't have a hash for this mode/pc, or if we are overriding all, add one
 				if (override || !m_drcuml.hash_exists(mode, seqhead->pc))
@@ -548,6 +672,8 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 	// remember what was generated so an identical recompile can reuse it
 	if (desclist != nullptr)
 	{
+		note_physical_code(desclist);
+
 		auto const code = m_drcuml.hash_get_codeptr(mode, pc);
 		if (code)
 		{
@@ -828,6 +954,17 @@ void ppc_device::static_generate_entry_point()
 		UML_LABEL(block, awake);
 	}
 
+	if (m_drcoptions & PPCDRC_BUS_ERROR)
+	{
+		uml::code_label const running = 3;
+		UML_LOAD(block, I0, &m_checkstop, 0, SIZE_BYTE, SCALE_x1);
+		UML_TEST(block, I0, 1);
+		UML_JMPc(block, COND_Z, running);
+		UML_MOV(block, mem(&m_core->icount), 0);
+		UML_EXIT(block, EXECUTE_OUT_OF_CYCLES);
+		UML_LABEL(block, running);
+	}
+
 	// generate a hash jump via the current mode and PC
 	UML_HASHJMP(block, mem(&m_core->mode), mem(&m_core->pc), *m_nocode);        // hashjmp <mode>,<pc>,nocode
 
@@ -976,7 +1113,10 @@ void ppc_device::static_generate_tlb_mismatch()
 	UML_SHL(block, I3, 1, I3);                                              // shl     i3,1,i3
 	UML_TEST(block, I1, I3);                                                // test    i1,i3   ; (USER_)FETCH_ALLOWED
 	UML_JMPc(block, COND_Z, isi = label++);                                 // jmp     isi,z
-	UML_CMP(block, I2, 0);                                                  // cmp     i2,0
+	// If the stale entry didn't allow fetches in this mode (flushed, or only filled
+	// by data accesses so far), the block itself may still be valid: re-enter it and
+	// let its TLB check decide.  Only recompile if a fetchable mapping was replaced.
+	UML_TEST(block, I2, I3);                                                // test    i2,i3   ; (USER_)FETCH_ALLOWED
 	UML_JMPc(block, COND_NZ, exit = label++);                               // jmp     exit,nz
 	UML_HASHJMP(block, mem(&m_core->mode), I0, *m_nocode);                  // hashjmp <mode>,i0,nocode
 	UML_LABEL(block, exit);                                                 // exit:
@@ -1048,6 +1188,9 @@ void ppc_device::static_generate_exception(uint8_t exception, int recover, const
 		UML_RECOVER(block, I1, MAPVAR_CYCLES);                                          // recover i1,CYCLES
 	}
 
+	// charge the cycles before exception setup and mode generation reuse I1
+	UML_SUB(block, mem(&m_core->icount), mem(&m_core->icount), I1);
+
 	// OEA handling of SRR exceptions
 	if (m_cap & PPCCAP_OEA)
 	{
@@ -1093,6 +1236,12 @@ void ppc_device::static_generate_exception(uint8_t exception, int recover, const
 			UML_JMPc(block, COND_NE, not_smi);
 			UML_AND(block, SPR32(SPROEA_SRR1), SPR32(SPROEA_SRR1), 0x0000ffff);
 			UML_LABEL(block, not_smi);
+		}
+
+		if (exception == EXCEPTION_MACHCHECK)
+		{
+			UML_AND(block, SPR32(SPROEA_SRR1), MSR32, 0x0000fffd);
+			UML_OR(block, SPR32(SPROEA_SRR1), SPR32(SPROEA_SRR1), 0x00040000);
 		}
 
 		// an ISI (reason flags) and a PROGRAM exception both carry their SRR1 status in the exception parameter
@@ -1210,8 +1359,8 @@ void ppc_device::static_generate_exception(uint8_t exception, int recover, const
 		UML_CALLC(block, cfunc_printf_exception, this);                                      // callc   cfunc_printf_exception,ppc
 	}
 
-	// adjust cycles
-	UML_SUB(block, mem(&m_core->icount), mem(&m_core->icount), I1);                           // sub     icount,icount,cycles
+	// exit the timeslice after completing the exception state
+	UML_CMP(block, mem(&m_core->icount), 0);                                 // cmp     icount,0
 	UML_EXHc(block, COND_S, *m_out_of_cycles, I0);                         // exh     out_of_cycles,i0
 	UML_HASHJMP(block, mem(&m_core->mode), I0, *m_nocode);          // hashjmp <mode>,i0,nocode
 
@@ -1893,6 +2042,9 @@ void ppc_device::generate_update_mode(drcuml_block &block)
 
 void ppc_device::generate_update_cycles(drcuml_block &block, compiler_state *compiler, uml::parameter param, bool allow_exception)
 {
+	if (compiler->checkbuserror)
+		generate_bus_error_check(block, compiler, param);
+
 	// check full interrupts if pending
 	if (compiler->checkints)
 	{
@@ -1918,6 +2070,31 @@ void ppc_device::generate_update_cycles(drcuml_block &block, compiler_state *com
 			UML_EXHc(block, COND_S, *m_out_of_cycles, param);      // exh     out_of_cycles,nextpc
 	}
 	compiler->cycles = 0;
+}
+
+
+void ppc_device::generate_bus_error_check(drcuml_block &block, compiler_state *compiler, uml::parameter param)
+{
+	uml::code_label skip, machcheck;
+
+	compiler->checkbuserror = false;
+	UML_LOAD(block, I3, &m_bus_error, 0, SIZE_BYTE, SCALE_x1);
+	UML_TEST(block, I3, 1);
+	UML_JMPc(block, COND_Z, skip = compiler->labelnum++);
+	UML_STORE(block, &m_bus_error, 0, 0, SIZE_BYTE, SCALE_x1);
+	UML_TEST(block, MSR32, MSR_ME);
+	UML_JMPc(block, COND_NZ, machcheck = compiler->labelnum++);
+	UML_STORE(block, &m_checkstop, 0, 1, SIZE_BYTE, SCALE_x1);
+	UML_MOV(block, mem(&m_core->pc), param);
+	save_fast_iregs(block);
+	save_fast_fregs(block);
+	UML_MOV(block, mem(&m_core->icount), 0);
+	UML_EXIT(block, EXECUTE_OUT_OF_CYCLES);
+	UML_LABEL(block, machcheck);
+	UML_MOV(block, I0, param);
+	UML_MOV(block, I1, compiler->cycles);
+	UML_CALLH(block, *m_exception_norecover[EXCEPTION_MACHCHECK]);
+	UML_LABEL(block, skip);
 }
 
 
@@ -2108,6 +2285,13 @@ void ppc_device::generate_sequence_instruction(drcuml_block &block, compiler_sta
 	{
 		const vtlb_entry *tlbtable = vtlb_table();
 
+		// If the page's entry can't fetch at compile time (evicted, flushed, or only
+		// filled by data accesses so far), fill it for fetch as the TLB mismatch
+		// handler would.  Without a fetchable entry the block would get an
+		// unconditional mismatch exit, or a compare against a data-only entry.
+		if (!(tlbtable[desc->pc >> 12] & (1 << ppccom_fetch_intention())))
+			compile_time_tlb_fill(desc->pc);
+
 		if (tlbtable[desc->pc >> 12] != 0)
 		{
 			if (PRINTF_MMU)
@@ -2164,6 +2348,12 @@ void ppc_device::generate_sequence_instruction(drcuml_block &block, compiler_sta
 			UML_EXHc(block, COND_Z, *m_exception[EXCEPTION_NOFPU], 0);      // exh     nofpu,0,z
 		}
 
+		if ((m_drcoptions & PPCDRC_BUS_ERROR) && (desc->reads_memory() || desc->writes_memory()))
+		{
+			UML_STORE(block, &m_bus_error, 0, 0, SIZE_BYTE, SCALE_x1);
+			compiler->checkbuserror = true;
+		}
+
 		// otherwise, unless this is a virtual no-op, it's a regular instruction
 		// compile the instruction
 		if (!generate_opcode(block, compiler, desc))
@@ -2172,6 +2362,8 @@ void ppc_device::generate_sequence_instruction(drcuml_block &block, compiler_sta
 			UML_MOV(block, mem(&m_core->arg0), desc->opptr);
 			UML_CALLC(block, cfunc_unimplemented, this);
 		}
+		if (compiler->checkbuserror)
+			generate_bus_error_check(block, compiler, desc->pc + 4);
 	}
 }
 
@@ -4444,6 +4636,13 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 					// thus, update mode for that scenario in case HID0_LM changed
 					generate_update_mode(block);                                // <update mode>
 				}
+				else if (spr == SPR603_HID0 && has_icache_flash_invalidate())
+				{
+					// ppccom_execute_mtspr() sets param1 if an icache flash
+					// invalidate discarded compiled code, which may include this
+					// block.  Exit so execution continues with a fresh lookup.
+					generate_recompile_if(block, compiler, desc, uml::mem(&m_core->param1), EXECUTE_MISSING_CODE);
+				}
 				compiler->checkints = true;
 				generate_update_cycles(block, compiler, desc->pc + 4, true);    // <update cycles>
 			}
@@ -4607,21 +4806,6 @@ bool ppc_device::generate_instruction_3b(drcuml_block &block, compiler_state *co
 			generate_fp_flags(block, desc);
 			return true;
 
-		case 0x16:  // FSQRTSx
-			if (m_flavor == PPC_MODEL_601)                                              // 601 has no fsqrts
-			{
-				return false;
-			}
-			if (!(m_drcoptions & PPCDRC_ACCURATE_SINGLES))
-			{
-				return generate_instruction_3f(block, compiler, desc);
-			}
-			generate_fp_invalid_sqrt(block, F64(G_RB(op)), false);
-			UML_FDSQRT(block, F0, F64(G_RB(op)));                                       // fdsqrt  f0,rb
-			UML_FDRNDS(block, F64(G_RD(op)), F0);                                       // fdrnds  rd,f0
-			generate_fp_flags(block, desc);
-			return true;
-
 		case 0x18:  // FRESx
 			if (m_flavor == PPC_MODEL_601)                                          // 601 has no fres
 			{
@@ -4717,16 +4901,6 @@ bool ppc_device::generate_instruction_3f(drcuml_block &block, compiler_state *co
 			case 0x12:  // FDIVx
 				generate_fp_invalid_div(block, F64(G_RA(op)), F64(G_RB(op)));
 				UML_FDDIV(block, F64(G_RD(op)), F64(G_RA(op)), F64(G_RB(op)));              // fddiv   rd,ra,rb
-				generate_fp_flags(block, desc);
-				return true;
-
-			case 0x16:  // FSQRTx
-				if (m_flavor == PPC_MODEL_601)                                          // 601 has no fsqrt
-				{
-					return false;
-				}
-				generate_fp_invalid_sqrt(block, F64(G_RB(op)), false);
-				UML_FDSQRT(block, F64(G_RD(op)), F64(G_RB(op)));                            // fdsqrt  rd,rb
 				generate_fp_flags(block, desc);
 				return true;
 

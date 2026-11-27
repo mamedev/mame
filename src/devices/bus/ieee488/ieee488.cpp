@@ -58,6 +58,46 @@ device_ieee488_interface::~device_ieee488_interface()
 }
 
 
+//-------------------------------------------------
+//  configured_address - slot address during
+//  configuration, or -1 outside an IEEE-488 slot
+//-------------------------------------------------
+
+int device_ieee488_interface::configured_address() const
+{
+	ieee488_slot_device const *const slot = dynamic_cast<ieee488_slot_device const *>(device().owner());
+	return slot ? slot->get_address() : -1;
+}
+
+
+//-------------------------------------------------
+//  set_switch_default - default an address switch
+//-------------------------------------------------
+
+void device_ieee488_interface::set_switch_default(const char *tag, ioport_value mask, ioport_value value)
+{
+	if (device().input_ports_defaults())
+		return;
+
+	m_switch_default[0] = { tag, mask, value & mask };
+	m_switch_default[1] = { nullptr, 0, 0 };
+	device().set_input_default(m_switch_default);
+}
+
+
+//-------------------------------------------------
+//  set_address_default - default a binary
+//  address switch to the slot address
+//-------------------------------------------------
+
+void device_ieee488_interface::set_address_default(int base, ioport_value mask)
+{
+	int const address = configured_address();
+	if (address >= base)
+		set_switch_default("ADDRESS", mask, address - base);
+}
+
+
 
 //**************************************************************************
 //  LIVE DEVICE
@@ -145,6 +185,7 @@ void ieee488_device::device_start()
 	save_item(NAME(m_lines.m_state));
 	save_item(NAME(m_lines.m_count));
 	save_item(NAME(m_lines.m_line));
+	save_item(NAME(m_lines.m_line_time));
 	save_item(NAME(m_lines.m_exec_index));
 }
 
@@ -210,6 +251,7 @@ void ieee488_device::add_device(ieee488_slot_device *slot, device_t *target)
 	save_item(NAME(entry->m_lines.m_state), m_device_list.count());
 	save_item(NAME(entry->m_lines.m_count), m_device_list.count());
 	save_item(NAME(entry->m_lines.m_line), m_device_list.count());
+	save_item(NAME(entry->m_lines.m_line_time), m_device_list.count());
 	save_item(NAME(entry->m_lines.m_exec_index), m_device_list.count());
 }
 
@@ -242,6 +284,7 @@ void ieee488_device::source_lines::reset()
 		m_count[signal] = 1;
 		m_line[signal] = (signal == DIO) ? 0xff : 1;
 	}
+	m_line_time = attotime::zero;
 	m_exec = nullptr;
 	m_exec_index = -1;
 }
@@ -308,19 +351,16 @@ void ieee488_device::set_signal(device_t *device, int signal, u8 state)
 		count++;
 	}
 
-	if (time <= now)
-	{
-		update_lines();
-	}
-	else
+	if (time > now)
 	{
 		// a source's own receivers see its outputs without the write delay
 		lines->m_exec = exec;
-		update_lines(*lines, entry);
 
 		if (!m_update_timer->enabled() || m_update_timer->expire() > time)
 			m_update_timer->adjust(time - now);
 	}
+
+	update_lines();
 }
 
 
@@ -331,11 +371,12 @@ void ieee488_device::set_signal(device_t *device, int signal, u8 state)
 
 void ieee488_device::update_lines(source_lines &lines, daisy_entry *entry)
 {
-	attotime const now = machine().time();
+	attotime const time = std::max(machine().time(), lines.m_line_time);
+	lines.m_line_time = time;
 
 	for (int signal = 0; signal < SIGNAL_COUNT; signal++)
 	{
-		u8 const state = get_signal(signal, now, &lines);
+		u8 const state = get_signal(signal, time, &lines);
 		if (lines.m_line[signal] == state)
 			continue;
 
@@ -465,6 +506,14 @@ bool ieee488_device::sample_ready(cpu_device &cpu)
 	return ready;
 }
 
+bool ieee488_device::sample_ready()
+{
+	device_execute_interface *const executing = machine().scheduler().currently_executing();
+	cpu_device *const cpu = executing ? dynamic_cast<cpu_device *>(&executing->device()) : nullptr;
+
+	return !cpu || sample_ready(*cpu);
+}
+
 
 //-------------------------------------------------
 //  read_signal - sample the bus, seeing the
@@ -565,12 +614,18 @@ void cbm_ieee488_devices(device_slot_interface &device)
 // slot devices
 #include "hp9122c.h"
 #include "hp9133.h"
+#include "hp9133xv.h"
 #include "hp9895.h"
 
 void hp_ieee488_devices(device_slot_interface &device)
 {
 	device.option_add("hp9122c", GPIB_HP9122C);
 	device.option_add("hp9133", GPIB_HP9133);
+	device.option_add("hp9133v", GPIB_HP9133V);
+	device.option_add("hp9133v004", GPIB_HP9133V_004);
+	device.option_add("hp9133xv", GPIB_HP9133XV);
+	device.option_add("hp9133xv010", GPIB_HP9133XV_010);
+	device.option_add("hp9134xv", GPIB_HP9134XV);
 	device.option_add("hp9895", GPIB_HP9895);
 }
 
