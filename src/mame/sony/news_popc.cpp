@@ -35,7 +35,7 @@
 #define LOG_ROP (1U << 2)
 #define LOG_DATA (1U << 3)
 
-#define VERBOSE (LOG_GENERAL | LOG_CTRL | LOG_ROP | LOG_DATA)
+#define VERBOSE (LOG_CTRL)
 #include "logmacro.h"
 
 #include <array>
@@ -100,7 +100,9 @@ DEFINE_DEVICE_TYPE(NEWS_POPC, news_popc_device, "popc", "Sony popNEWS Color Fram
 news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : device_t(mconfig, NEWS_POPC, tag, owner, clock),
 																												 m_nwp_515(*this, "nwp_515"),
 																												 m_ramdac(*this, "ramdac"),
+																												 m_crtc(*this, "crtc"),
 																												 m_kanji_rom(*this, "krom"),
+																												 m_vsync_irq(*this),
 																												 m_vram{
 																													 {*this, "vramp0", 0x100000 / 8, ENDIANNESS_BIG},
 																													 {*this, "vramp1", 0x100000 / 8, ENDIANNESS_BIG},
@@ -116,7 +118,7 @@ news_popc_device::news_popc_device(const machine_config &mconfig, const char *ta
 void news_popc_device::map(address_map &map)
 {
 	map(0x00000, 0x00001).rw(FUNC(news_popc_device::status_r), FUNC(news_popc_device::ctrl_w));
-	map(0x02000, 0x0201f).noprw(); // TODO: HD6445 CRTC
+	map(0x02000, 0x02001).m(m_crtc, FUNC(hd6345_device::map)).mirror(0xfe); // mirror is a guess
 	map(0x04000, 0x04007).m(m_ramdac, FUNC(bt458_device::map)).umask32(0x00ff00ff);
 	map(0x20000, 0x27fff).w(FUNC(news_popc_device::rop_config_w));
 	map(0x28000, 0x2ffff).w(FUNC(news_popc_device::destination_w));
@@ -183,6 +185,24 @@ void news_popc_device::device_add_mconfig(machine_config &config)
 
 	// AM81C458-80JC
 	BT458(config, m_ramdac, 64.0_MHz_XTAL);
+
+	// HD6445 CRTC
+	HD6345(config, m_crtc, 64.0_MHz_XTAL / 16);
+	m_crtc->out_vsync_callback().set([this](int state)
+									 {
+										m_state.vsync = state;
+										if (m_state.ctrl & 0x8) {
+											if (m_state.vsync) {
+												m_state.vsync_irq = true;
+											}
+											m_vsync_irq((m_state.ctrl & 0x4) && m_state.vsync);
+										} else
+										{
+											m_vsync_irq(0);
+										}
+									 });
+	m_crtc->set_char_width(16);
+	m_crtc->set_show_border_area(false);
 }
 
 u32 news_popc_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
@@ -522,8 +542,8 @@ void news_popc_device::fifo_w(uint16_t data)
 
 uint16_t news_popc_device::status_r()
 {
-	LOG("%s status_r\n", machine().describe_context()); // TODO: remove
-	constexpr uint16_t COLOR = 0xC0;					// According to the doc, bit 6 = 1 means color framebuffer, but the kernel and ROM expect bit 7 to be 1 as well
+	// LOG("%s status_r\n", machine().describe_context());
+	constexpr uint16_t COLOR = 0xc0; // According to the doc, bit 6 = 1 means color framebuffer, but the kernel and ROM expect bit 7 to be 1 as well
 	// Bit 5, version, is 0 for DSC-008
 	return COLOR |
 		   (m_state.command_complete ? 0x10 : 0x0) |
@@ -544,6 +564,14 @@ void news_popc_device::ctrl_w(uint16_t data)
 	}
 
 	m_state.ctrl = data & 0xff;
+	if (!enabled)
+	{
+		LOGMASKED(LOG_CTRL, "\t\tReset");
+	}
+	else
+	{
+		LOGMASKED(LOG_CTRL, "\t\tROM %s, VSIRQ %s, ROPIRQ %s\n", m_state.ctrl & 0x2 ? "enabled" : "disabled", m_state.ctrl & 0x8 ? "enabled" : "disabled", m_state.ctrl & 0x10 ? "enabled" : "disabled");
+	}
 }
 
 void news_popc_device::reset_state()
@@ -609,25 +637,16 @@ void news_popc_device::check_operation_start(offs_t offset)
 
 uint16_t news_popc_device::coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool rom)
 {
-	if (rom) {
+	if (rom)
+	{
 		const uint32_t fb_word_offset = coordinate_to_word_offset(x, y);
 
 		// The address lines to the HN62321BPs are swizzled to transform from the framebuffer coordinates to ROM coordinates on the fly
-		// MA5 -> A9
-		// MA4 -> A8
-		// MA3 -> A7
-		// MA2 -> A6
-		// MA1 -> A5
-		// MA0 -> A4
-		// MA9 -> A3
-		// MA8 -> A2
-		// MA7 -> A1
-		// MA6 -> A0
 		// M/A16-10 map directly. MA* comes from the uPD65013G (already works in word offsets). RA1 -> MA0...RA17 -> MA16. TODO: is the top bit being chomped?
 
 		uint32_t rom_offset = fb_word_offset & 0x1fc00; // Preserve A16-10
-		rom_offset |= (fb_word_offset & 0x3f) << 4; // Move MA5-0 to A9-4
-		rom_offset |= (fb_word_offset & 0x3c0) >> 6; // Move MA9-6 to A3-0
+		rom_offset |= (fb_word_offset & 0x3f) << 4;		// Move MA5-0 to A9-4
+		rom_offset |= (fb_word_offset & 0x3c0) >> 6;	// Move MA9-6 to A3-0
 
 		LOG("Reading from Kanji ROM, coordinate = (0x%x, 0x%x) -> fb offset 0x%x -> rom offset 0x%x -> data 0x%x\n", x, y, fb_word_offset, rom_offset, m_kanji_rom[rom_offset]);
 		return m_kanji_rom[rom_offset];

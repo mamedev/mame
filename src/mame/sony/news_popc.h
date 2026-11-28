@@ -9,6 +9,7 @@
 #pragma once
 
 #include "video/bt45x.h"
+#include "video/mc6845.h"
 #include "screen.h"
 
 #include <functional>
@@ -24,6 +25,8 @@ public:
 
 	void map(address_map &map) ATTR_COLD;
 
+	auto vsync_irq_callback() { return m_vsync_irq.bind(); }
+
 protected:
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
@@ -36,7 +39,10 @@ private:
 	// todo: mention the types of monitors it works with here
 	required_device<screen_device> m_nwp_515;
 	required_device<bt458_device> m_ramdac;
+	required_device<hd6345_device> m_crtc;
 	required_region_ptr<u16> m_kanji_rom;
+
+	devcb_write_line m_vsync_irq;
 
 	// VRAM consists of 32 MB81461-12PSZ 64K x 4 bit dual-port DRAMs.
 	// Each WSC-SBLT channel is connected to 4 chips to have 8 64K x 16 bit planes

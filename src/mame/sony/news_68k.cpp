@@ -136,7 +136,7 @@ __|              |         |  |ALS05A| |N82077   |   __             6 x 74F00J->
 #define LOG_INTERRUPT (1U << 1)
 #define LOG_TIMER (1U << 2)
 #define LOG_PARALLEL (1U << 3)
-#define VERBOSE LOG_GENERAL
+#define VERBOSE 0
 #include "logmacro.h"
 
 namespace {
@@ -786,6 +786,7 @@ void news_68k_desktop_state::nws1580(machine_config &config)
 
 	// popNEWS DSC-008 color framebuffer board
 	NEWS_POPC(config, m_fb);
+	m_fb->vsync_irq_callback().set(FUNC(news_68k_desktop_state::irq_w<IPIRQ1>));
 }
 
 void news_68k_laptop_state::nws1250(machine_config &config)
