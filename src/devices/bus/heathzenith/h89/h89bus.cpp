@@ -133,6 +133,7 @@ h89bus_cpu_board_mod_slot_device::h89bus_cpu_board_mod_slot_device(const machine
 	, m_h89bus(*this, finder_base::DUMMY_TAG)
 	, m_h89bus_slottag(nullptr)
 	, m_out_cpu_clock_cb(*this)
+	, m_out_io_wait_cb(*this)
 {
 }
 

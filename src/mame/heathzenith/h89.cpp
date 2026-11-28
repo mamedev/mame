@@ -135,6 +135,9 @@ protected:
 
 	bool m_installed;
 
+	// wait states added to each I/O operation by a CPU board modification
+	u8 m_io_wait_states;
+
 	// Clocks
 	static constexpr XTAL H89_XTAL                       = 12.288_MHz_XTAL;
 	static constexpr XTAL H89_CLOCK                      = H89_XTAL / 6;
@@ -147,6 +150,7 @@ protected:
 
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
+	virtual void device_post_load() override ATTR_COLD;
 	TIMER_DEVICE_CALLBACK_MEMBER(h89_irq_timer);
 
 	void h89_mem(address_map &map) ATTR_COLD;
@@ -172,6 +176,8 @@ protected:
 	void h89_cpu_upgrades(device_slot_interface &device);
 
 	void cpu_clock_w(u32 clock);
+	void io_wait_w(u8 cycles);
+	void update_io_wait_states();
 };
 
 /**
@@ -621,8 +627,10 @@ void h89_base_state::machine_start()
 	save_item(NAME(m_555b_latch));
 	save_item(NAME(m_556b_latch));
 	save_item(NAME(m_installed));
+	save_item(NAME(m_io_wait_states));
 
 	m_installed = false;
+	m_io_wait_states = 0;
 
 	m_maincpu->space(AS_PROGRAM).specific(m_program);
 
@@ -836,6 +844,25 @@ void h89_base_state::cpu_clock_w(u32 clock)
 	m_maincpu->set_clock(clock);
 }
 
+void h89_base_state::io_wait_w(u8 cycles)
+{
+	m_io_wait_states = cycles;
+	update_io_wait_states();
+}
+
+void h89_base_state::update_io_wait_states()
+{
+	// the wait states lengthen the Z80's 4 cycle I/O operation, so a deferred access
+	// that's retried has the whole operation refunded
+	m_maincpu->z80_set_iorq_cycles(4 + m_io_wait_states);
+}
+
+void h89_base_state::device_post_load()
+{
+	// the Z80 doesn't save its I/O cycle count
+	update_io_wait_states();
+}
+
 static void io_decoder_options(device_slot_interface &device)
 {
 	device.option_add("444_43",  H89BUS_IO_DECODER_444_43);
@@ -910,8 +937,9 @@ void h89_base_state::h89_base(machine_config &config)
 	H89BUS_RIGHT_SLOT(config, "p505", "h89bus", [this](device_slot_interface &device) { h89_right_cards(device); }, "ha_88_3");
 	H89BUS_RIGHT_SLOT(config, "p506", "h89bus", [this](device_slot_interface &device) { h89_right_p506_cards(device); }, "we_pullup").set_p506_signalling(true);
 
-	H89BUS_CPU_BOARD_MOD_SLOT(config, "cpu_upgrade", "h89bus", [this](device_slot_interface &device) { h89_cpu_upgrades(device); }, nullptr)
-		.out_cpu_clock_callback().set(FUNC(h89_base_state::cpu_clock_w));
+	h89bus_cpu_board_mod_slot_device &cpu_upgrade(H89BUS_CPU_BOARD_MOD_SLOT(config, "cpu_upgrade", "h89bus", [this](device_slot_interface &device) { h89_cpu_upgrades(device); }, nullptr));
+	cpu_upgrade.out_cpu_clock_callback().set(FUNC(h89_base_state::cpu_clock_w));
+	cpu_upgrade.out_io_wait_callback().set(FUNC(h89_base_state::io_wait_w));
 
 	// H89 interrupt interval is 2mSec
 	TIMER(config, "irq_timer").configure_periodic(FUNC(h89_base_state::h89_irq_timer), attotime::from_msec(2));
