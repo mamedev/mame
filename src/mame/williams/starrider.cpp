@@ -282,15 +282,10 @@ constexpr u32 STEERING_MASK = 0x3f;
 constexpr u32 THROTTLE_MASK = 0x0f;
 constexpr u32 BRAKE_MASK = 0x03;
 
-constexpr u32 bounded(u32 value, u32 maximum)
-{
-	return value < maximum ? value : maximum;
-}
-
 // Steering and throttle use reflected binary (Gray) code.
 constexpr u8 gray_position(u32 position, u32 maximum)
 {
-	u32 const value = bounded(position, maximum);
+	u32 const value = std::min(position, maximum);
 	return u8(value ^ (value >> 1));
 }
 
@@ -306,7 +301,7 @@ constexpr u8 throttle(u32 position)
 
 constexpr u8 brake(u32 position)
 {
-	return u8(bounded(position, BRAKE_MASK) ^ BRAKE_MASK);
+	return u8(std::min(position, BRAKE_MASK) ^ BRAKE_MASK);
 }
 
 } // namespace sr_controls
