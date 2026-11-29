@@ -1,5 +1,6 @@
 // license:BSD-3-Clause
 // copyright-holders:Andrea Bogazzi, Jacob Jewell, the NGage_MiSTer authors
+// The ngage2 adaptation is licensed under BSD-3-Clause by Andrea Bogazzi and Jacob Jewell.
 // Adapted from ngage2 model/hw/ngage_lcd.c.
 // LCD ID 0x29 selects module 0x10 in the QD display driver.
 

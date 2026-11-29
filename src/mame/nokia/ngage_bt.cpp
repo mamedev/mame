@@ -1,5 +1,6 @@
 // license:BSD-3-Clause
 // copyright-holders:Andrea Bogazzi, Jacob Jewell, the NGage_MiSTer authors
+// The ngage2 adaptation is licensed under BSD-3-Clause by Andrea Bogazzi and Jacob Jewell.
 // Portions copyright (c) 2026 the NGage_MiSTer authors.
 // LRB-2 HCI packets use 16-bit CBUS words, high byte first.
 // Status bits 4-8 clear on read.
