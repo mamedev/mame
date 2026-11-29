@@ -74,7 +74,7 @@ struct ngage_bt_device::chip_state
 		{ 0x1007, 1, { 0x00 } },                    /* Read_Country_Code */
 		{ 0x1009, 6, { 0x00, 0x00, 0x00, 0x57, 0x60, 0x00 } },  /* Read_BD_ADDR: 00:60:57:00:00:00 */
 		// Commands with no return parameters beyond status.
-		{ 0x0c01, 0, { 0 } }, { 0x0c05, 0, { 0 } }, { 0x0c0b, 0, { 0 } },
+		{ 0x0c05, 0, { 0 } }, { 0x0c0b, 0, { 0 } },
 		{ 0x0c31, 0, { 0 } }, { 0x0c33, 0, { 0 } },
 	};
 
@@ -101,6 +101,7 @@ struct ngage_bt_device::chip_state
 	u16 par_set;
 	u16 name_len;
 	bool inq_run, inq_done;
+	bool inquiry_complete_enabled = true;
 
 	bool rep_pend;
 	bool rep_cs;                    /* Command Status (else Command Complete) */
@@ -208,7 +209,7 @@ void ngage_bt_device::chip_state::finish_inquiry()
 	if (inq_run)
 	{
 		inq_run = false;
-		inq_done = true;
+		inq_done = inquiry_complete_enabled;
 		publish_reply();
 	}
 }
@@ -394,7 +395,14 @@ void ngage_bt_device::chip_state::command(u32 op, u32 p, u32 plen)
 				status = BT_DISALLOWED;
 			}
 			break;
+		case 0x0c01:                            /* Set_Event_Mask */
+			if (plen == 8)
+				inquiry_complete_enabled = BIT(p, 0);
+			else
+				status = BT_BAD_PARAMS;
+			break;
 		case 0x0c03:                            /* Reset */
+			inquiry_complete_enabled = true;
 			inq_run = inq_done = false;
 			inq_stop = true;
 			par_set = 0;
@@ -472,6 +480,7 @@ void ngage_bt_device::device_start()
 	save_item(NAME(m_chip->name_len));
 	save_item(NAME(m_chip->inq_run));
 	save_item(NAME(m_chip->inq_done));
+	save_item(NAME(m_chip->inquiry_complete_enabled));
 	save_item(NAME(m_chip->rep_pend));
 	save_item(NAME(m_chip->rep_cs));
 	save_item(NAME(m_chip->rep_status));
