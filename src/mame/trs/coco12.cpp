@@ -595,6 +595,7 @@ void coco12_state::coco(machine_config &config)
 	CASSETTE(config, m_cassette);
 	m_cassette->set_formats(coco_cassette_formats);
 	m_cassette->set_default_state(CASSETTE_PLAY | CASSETTE_MOTOR_DISABLED | CASSETTE_SPEAKER_ENABLED);
+	m_cassette->set_interface("coco_cass");
 	m_cassette->add_route(ALL_OUTPUTS, m_mux, 0.125, mc14529_device::y_sound_input(1));
 
 	rs232_port_device &rs232(RS232_PORT(config, RS232_TAG, default_rs232_devices, "rs_printer"));
