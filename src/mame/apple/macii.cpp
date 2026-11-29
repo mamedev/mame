@@ -661,8 +661,9 @@ void macii_state::via2_out_a(u8 data)
 		// bank A stays at 0 whatever they say.  MODE32 sets them to the
 		// largest (bank B at 64 MiB) while it looks for bank B, so the RAM
 		// below must not depend on them.  Where bank B starts is not
-		// modelled: the ROM's RAM sizing needs an empty bank to float, which
-		// the per-size mirrors below stand in for.
+		// modelled: a map following the Guide made the ROM's RAM test fail
+		// at 64 MiB, probably because the ROM relies on an empty bank
+		// floating.
 		space.install_ram(0x00000000, memsize - 1, (void *)ram);
 
 		// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
