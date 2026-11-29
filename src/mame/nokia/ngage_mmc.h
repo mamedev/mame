@@ -15,8 +15,9 @@ public:
 	void set_hot_swap(bool enabled) { m_hot_swap = enabled; }
 	auto event_cb() { return m_event_cb.bind(); }
 	auto media_change_cb() { return m_media_change_cb.bind(); }
-	u32 read(offs_t offset, u32 mem_mask);
-	void write(offs_t offset, u32 data, u32 mem_mask);
+	void map(address_map &map) ATTR_COLD;
+	u32 fifo_r(u32 mask);
+	void fifo_w(u32 data, u32 mask);
 	u32 irq_sources() const;
 	bool dma_ready(bool write) const;
 
@@ -41,8 +42,6 @@ private:
 	void begin_data(bool write);
 	void end_data();
 	u32 response_r();
-	u32 fifo_r(u32 mask);
-	void fifo_w(u32 data, u32 mask);
 	TIMER_CALLBACK_MEMBER(command_complete);
 	TIMER_CALLBACK_MEMBER(command_tail);
 	TIMER_CALLBACK_MEMBER(notify_media_change);

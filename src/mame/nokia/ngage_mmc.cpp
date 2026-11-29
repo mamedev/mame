@@ -112,28 +112,24 @@ bool ngage_mmc_device::dma_ready(bool write) const
 	return m_fifo_direction == (write ? FIFO_TX : FIFO_RX) && m_fifo_pos < m_fifo_length;
 }
 
-u32 ngage_mmc_device::read(offs_t offset, u32 mem_mask)
+void ngage_mmc_device::map(address_map &map)
 {
-	switch (offset)
-	{
-	case 0x04 / 4: return m_reg[offset] & ~1U;
-	case 0x18 / 4: return m_status;
-	case 0x20 / 4: return response_r();
-	case 0x24 / 4: return fifo_r(mem_mask);
-	default: return m_reg[offset];
-	}
-}
-
-void ngage_mmc_device::write(offs_t offset, u32 data, u32 mem_mask)
-{
-	if (offset == 0x24 / 4)
-	{
-		fifo_w(data, mem_mask);
-		return;
-	}
-	COMBINE_DATA(&m_reg[offset]);
-	if (offset == 0x04 / 4 && BIT(data & mem_mask, 0))
-		start(m_reg[offset]);
+	map(0x00, 0x3f).lrw32(
+			NAME([this] (offs_t offset) -> u32 { return m_reg[offset]; }),
+			NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_reg[offset]); }));
+	map(0x04, 0x07).lrw32(
+			NAME([this] () -> u32 { return m_reg[1] & ~1U; }),
+			NAME([this] (offs_t offset, u32 data, u32 mem_mask)
+			{
+				COMBINE_DATA(&m_reg[1]);
+				if (BIT(data & mem_mask, 0))
+					start(m_reg[1]);
+			}));
+	map(0x18, 0x1b).lr32(NAME([this] () -> u32 { return m_status; }));
+	map(0x20, 0x23).r(FUNC(ngage_mmc_device::response_r));
+	map(0x24, 0x27).lrw32(
+			NAME([this] (offs_t offset, u32 mem_mask) -> u32 { return fifo_r(mem_mask); }),
+			NAME([this] (offs_t offset, u32 data, u32 mem_mask) { fifo_w(data, mem_mask); }));
 }
 
 void ngage_mmc_device::start(u32 control)

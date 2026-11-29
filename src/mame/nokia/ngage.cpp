@@ -976,9 +976,9 @@ void ngage_state::mmc_dma_resume(u32 channel)
 	while (transfer.remaining && m_mmc->dma_ready(transfer.write))
 	{
 		if (transfer.write)
-			m_mmc->write(0x24 / 4, program.read_dword(transfer.address), 0xffffffff);
+			m_mmc->fifo_w(program.read_dword(transfer.address), 0xffffffff);
 		else
-			program.write_dword(transfer.address, m_mmc->read(0x24 / 4, 0xffffffff));
+			program.write_dword(transfer.address, m_mmc->fifo_r(0xffffffff));
 		transfer.address += 4;
 		transfer.remaining -= 4;
 	}
@@ -1126,8 +1126,6 @@ INPUT_CHANGED_MEMBER(ngage_state::key_changed)
 u32 ngage_state::upp_r(offs_t offset, u32 mem_mask)
 {
 	u32 const addr = offset * 4;
-	if (addr >= 0x20600 && addr < 0x20640)
-		return m_mmc->read((addr - 0x20600) / 4, mem_mask);
 	if (addr >= 0x21200 && addr <= 0x21208)
 		return lcd_r((addr - 0x21200) / 4, mem_mask);
 	if (addr >= 0x20100 && addr < 0x20280)
@@ -1258,11 +1256,6 @@ u32 ngage_state::upp_r(offs_t offset, u32 mem_mask)
 void ngage_state::upp_w(offs_t offset, u32 data, u32 mem_mask)
 {
 	u32 const addr = offset * 4;
-	if (addr >= 0x20600 && addr < 0x20640)
-	{
-		m_mmc->write((addr - 0x20600) / 4, data, mem_mask);
-		return;
-	}
 	u32 const previous = m_upp[offset];
 	COMBINE_DATA(&m_upp[offset]);
 
@@ -1735,6 +1728,7 @@ void ngage_state::common_map(address_map &map)
 		map(UPP_ROM_BASE + 0x3dc, UPP_ROM_BASE + 0x3df).lr32(NAME([] () -> u32 { return 0x47700000; })); // Thumb BX LR
 	map(0x0c001000, 0x0c0fffff).ram(); // Bootstrap scratch and DSP upload RAM
 	map(0x0c100000, 0x0c1fffff).rw(FUNC(ngage_state::upp_r), FUNC(ngage_state::upp_w));
+	map(0x0c120600, 0x0c12063f).m(m_mmc, FUNC(ngage_mmc_device::map));
 	map(0x0d6d0000, 0x0d6d0003).w(FUNC(ngage_state::nos_trace_w));
 	map(0x0de00000, 0x0dffffff).w(FUNC(ngage_state::sti_w));
 }
