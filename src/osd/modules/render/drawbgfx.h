@@ -115,6 +115,7 @@ private:
 	uint32_t get_texture_hash(render_primitive *prim);
 
 	void load_config(util::xml::data_node const &parentnode);
+	void cache_config(util::xml::data_node const &windownode);
 	void save_config(util::xml::data_node &parentnode);
 
 	parent_module_holder m_module; // keep this where it will be destructed last
@@ -155,6 +156,7 @@ private:
 	std::unique_ptr<uint8_t []> m_avi_data;
 
 	std::unique_ptr<util::xml::file> m_config;
+	std::unique_ptr<util::xml::file> m_vector_config;
 	const util::notifier_subscription m_load_sub;
 	const util::notifier_subscription m_save_sub;
 

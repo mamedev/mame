@@ -858,13 +858,10 @@ void chain_manager::load_config(util::xml::data_node const &windownode)
 	}
 }
 
-void chain_manager::save_config(util::xml::data_node &parentnode)
+void chain_manager::save_config(util::xml::data_node &windownode)
 {
 	if (!needs_sliders())
 		return;
-
-	util::xml::data_node *const windownode = parentnode.add_child("window", nullptr);
-	windownode->set_attribute_int("index", m_window_index);
 
 	for (size_t index = 0; index < m_screen_chains.size() && index < m_screen_count; index++)
 	{
@@ -872,7 +869,7 @@ void chain_manager::save_config(util::xml::data_node &parentnode)
 		if (!chain)
 			continue;
 
-		util::xml::data_node *const screennode = windownode->add_child("screen", nullptr);
+		util::xml::data_node *const screennode = windownode.add_child("screen", nullptr);
 		screennode->set_attribute_int("index", index);
 		screennode->set_attribute("chain", m_available_chains[m_current_chain[index]].m_name.c_str());
 
@@ -895,9 +892,6 @@ void chain_manager::save_config(util::xml::data_node &parentnode)
 			}
 		}
 	}
-
-	if (!windownode->get_first_child())
-		windownode->delete_node();
 }
 
 std::vector<std::vector<float>> chain_manager::slider_settings()

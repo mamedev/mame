@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include "util/utilfwd.h"
+
 #include <bgfx/bgfx.h>
 
 #include <cstdint>
@@ -48,6 +50,8 @@ public:
 	bool available() const { return m_available; }
 	bool present() const { return m_present; }
 	void append_sliders(std::vector<ui::menu_item> &items);
+	void load_config(util::xml::data_node const &node);
+	void save_config(util::xml::data_node &windownode) const;
 
 private:
 	struct target
@@ -66,6 +70,12 @@ private:
 		SLIDER_BLOOM_RADIUS,
 		SLIDER_EXPOSURE,
 		SLIDER_COUNT
+	};
+
+	static constexpr char const *s_config_names[SLIDER_COUNT] =
+	{
+		"phosphor_persistence", "beam_width", "beam_intensity", "beam_halo",
+		"bloom_strength", "bloom_radius", "exposure"
 	};
 
 	bool create_geometry();
