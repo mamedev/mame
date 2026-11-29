@@ -195,6 +195,13 @@ bool ngp_sysram_device::nvram_write(util::write_stream &file)
 	std::copy_n(&m_mainram[0], MAINRAM_SIZE, data);
 	std::copy_n(&m_io_reg[0], IO_REG_SIZE, data + MAINRAM_SIZE);
 
+	// To prevent multi-session problems fake the "checksum" normally
+	// calculated by the BIOS when powering off the unit.
+	u16 checksum = data[0x2f87] + data[0x2c25] + data[0x2c26] + data[0x2c27] +
+	  data[0x2c28] + data[0x2c29] + data[0x2c2a] + data[0x2c2b];
+	data[0x2c14] = checksum & 0xff;
+	data[0x2c15] = (checksum >> 16) & 0xff;
+
 	auto const [err, actual] = write(file, data, sizeof(data));
 	return !err;
 }
