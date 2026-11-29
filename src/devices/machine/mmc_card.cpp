@@ -121,6 +121,8 @@ std::pair<std::error_condition, std::string> mmc_card_device::call_load()
 		std::copy_n(&footer[16], 16, cid);
 		std::copy_n(&footer[32], 16, csd);
 		ocr = get_u32be(&footer[48]);
+		if (cid[15] != register_crc(cid) || csd[15] != register_crc(csd))
+			return { image_error::INVALIDIMAGE, "Invalid MMC CID or CSD checksum/end bit" };
 		if ((csd[0] >> 6) != 2 || (csd[5] & 15) != 9 || (ocr & 0x60000000))
 			return { image_error::UNSUPPORTED, "Expected a byte-addressed MMC with 512-byte sectors" };
 	}
