@@ -57,7 +57,7 @@ protected:
 	struct keypad_levels { u8 rows, columns; u16 genio; };
 
 	ngage_state(machine_config const &mconfig, device_type type, char const *tag,
-			u32 cs0_size, u16 rtc_calibration, u16 uem_product_bits)
+			u32 cs0_size, u32 general_timer_clock, u16 rtc_calibration, u16 uem_product_bits)
 		: driver_device(mconfig, type, tag)
 		, m_maincpu(*this, "maincpu")
 		, m_nor(*this, "cs%u", 0)
@@ -68,6 +68,7 @@ protected:
 		, m_sim(*this, "sim")
 		, m_config(*this, "CONFIG")
 		, m_cs0_size(cs0_size)
+		, m_general_timer_clock(general_timer_clock)
 		, m_rtc_calibration(rtc_calibration)
 		, m_uem_product_bits(uem_product_bits)
 	{
@@ -115,7 +116,6 @@ private:
 	static constexpr u32 UPP_ROM_BASE = 0x0c000000;
 	static constexpr u32 UPP_BASE = 0x0c100000;
 	static constexpr u32 ARM_SDRAM_CLOCK = 104'000'000;
-	static constexpr u32 GENERAL_TIMER_CLOCK = 26'000'000;
 	static constexpr u32 CTSI_FAST_CLOCK = 32'768;
 	static constexpr u32 CTSI_NOS_CLOCK = 64;
 	static constexpr u32 CTSI_EVENT_MASK = 0x3680;
@@ -180,6 +180,7 @@ private:
 	required_ioport m_config;
 
 	const u32 m_cs0_size;
+	const u32 m_general_timer_clock;
 	const u16 m_rtc_calibration;
 	const u16 m_uem_product_bits;
 	bool m_flash_initialized = false;
@@ -234,7 +235,7 @@ class ngage_nem4_state : public ngage_state
 {
 public:
 	ngage_nem4_state(machine_config const &mconfig, device_type type, char const *tag)
-		: ngage_state(mconfig, type, tag, NOR_SIZE, 1, 0)
+		: ngage_state(mconfig, type, tag, NOR_SIZE, 26'000'000, 1, 0)
 		, m_flash2(*this, "cs2")
 		, m_adsp(*this, "adsp")
 	{
@@ -285,7 +286,7 @@ class ngage_qd_state : public ngage_state
 {
 public:
 	ngage_qd_state(machine_config const &mconfig, device_type type, char const *tag)
-		: ngage_state(mconfig, type, tag, QD_CS0_SIZE, 0xc0, 0x0800)
+		: ngage_state(mconfig, type, tag, QD_CS0_SIZE, 104'000'000 / 3, 0xc0, 0x0800)
 		, m_qd_lcd(*this, "qd_lcd")
 	{
 	}
@@ -593,7 +594,7 @@ u32 ngage_state::timer_count(u32 n) const
 	if (!m_timer[n]->enabled())
 		return m_timer_stopped_count[n];
 
-	return (m_timer[n]->remaining() + attotime::from_ticks(1, GENERAL_TIMER_CLOCK)).as_ticks(GENERAL_TIMER_CLOCK);
+	return (m_timer[n]->remaining() + attotime::from_ticks(1, m_general_timer_clock)).as_ticks(m_general_timer_clock);
 }
 
 void ngage_state::set_timer_count(u32 n, u32 count)
@@ -601,7 +602,7 @@ void ngage_state::set_timer_count(u32 n, u32 count)
 	u32 const control = m_upp[(0x20a04 + n * 0x20) / 4];
 	m_timer_stopped_count[n] = count;
 	if (control & 3)
-		m_timer[n]->adjust(attotime::from_ticks(count ? u64(count) : u64(1) << 32, GENERAL_TIMER_CLOCK), n);
+		m_timer[n]->adjust(attotime::from_ticks(count ? u64(count) : u64(1) << 32, m_general_timer_clock), n);
 	else
 		m_timer[n]->enable(false);
 }
