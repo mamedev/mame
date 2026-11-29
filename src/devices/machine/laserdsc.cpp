@@ -86,7 +86,7 @@ laserdisc_device::laserdisc_device(const machine_config &mconfig, device_type ty
 	, m_read_error(false)
 	, m_chdtracks(0)
 	, m_work_queue(osd_work_queue_alloc(WORK_QUEUE_FLAG_IO))
-	, m_audiosquelch(0)
+	, m_audio_flags(0)
 	, m_videosquelch(0)
 	, m_fieldnum(0)
 	, m_curtrack(0)
@@ -244,12 +244,9 @@ void laserdisc_device::device_start()
 			configuration_manager::save_delegate(&laserdisc_device::config_save, this));
 
 	// Finish host writes before the save system copies decoder-owned memory.
-	machine().save().register_presave(save_prepost_delegate(FUNC(laserdisc_device::wait_for_read), this));
+	machine().save().register_presave(save_prepost_delegate(FUNC(laserdisc_device::save_pending_field), this));
 	machine().save().register_preload(save_prepost_delegate(FUNC(laserdisc_device::wait_for_read), this));
-	machine().save().register_postload(save_prepost_delegate(FUNC(laserdisc_device::clear_read_result), this));
-	save_item(NAME(m_read_error));
-	save_pointer(NAME(m_audio_decode[0]), m_audiomaxsamples);
-	save_pointer(NAME(m_audio_decode[1]), m_audiomaxsamples);
+	machine().save().register_postload(save_prepost_delegate(FUNC(laserdisc_device::restore_pending_field), this));
 
 	// register state
 	save_item(NAME(m_player_state.m_state));
@@ -287,7 +284,7 @@ void laserdisc_device::device_start()
 	save_item(NAME(m_samplerate));
 	save_item(NAME(m_chdtracks));
 
-	save_item(NAME(m_audiosquelch));
+	save_item(m_audio_flags, "m_audiosquelch");
 	save_item(NAME(m_videosquelch));
 	save_item(NAME(m_fieldnum));
 	save_item(NAME(m_curtrack));
@@ -346,13 +343,13 @@ void laserdisc_device::device_stop()
 void laserdisc_device::device_reset()
 {
 	wait_for_read();
-	clear_read_result();
+	m_readresult.clear();
 
 	// attempt to wire up the audio
 	m_stream->set_sample_rate(m_samplerate);
 
 	// set up the general LD
-	m_audiosquelch = 3;
+	m_audio_flags |= AUDIO_SQUELCH_MASK;
 	m_videosquelch = 1;
 	m_fieldnum = 0;
 	m_curtrack = 1;
@@ -405,8 +402,8 @@ TIMER_CALLBACK_MEMBER(laserdisc_device::fetch_vbi_data)
 void laserdisc_device::sound_stream_update(sound_stream &stream)
 {
 	// compute AND values based on the squelch
-	int16_t leftand = (m_audiosquelch & 1) ? 0x0000 : 0xffff;
-	int16_t rightand = (m_audiosquelch & 2) ? 0x0000 : 0xffff;
+	int16_t const leftand = (m_audio_flags & 1) ? 0x0000 : 0xffff;
+	int16_t const rightand = (m_audio_flags & 2) ? 0x0000 : 0xffff;
 
 	// see if we have enough samples to fill the buffer; if not, drop out
 	int samples_avail = m_audiobufin - m_audiobufout;
@@ -975,6 +972,16 @@ laserdisc_device::frame_data &laserdisc_device::current_frame()
 }
 
 
+uint32_t laserdisc_device::field_hunk(uint32_t track, uint32_t parity) const
+{
+	// compute the chdhunk number we are going to read
+	int32_t chdtrack = track - 1 - VIRTUAL_LEAD_IN_TRACKS;
+	chdtrack = (std::max<int32_t>)(chdtrack, 0);
+	chdtrack = (std::min<uint32_t>)(chdtrack, m_chdtracks - 1);
+	return chdtrack * 2 + parity;
+}
+
+
 //-------------------------------------------------
 //  read_track_data - read and process data for
 //  a particular video track
@@ -982,11 +989,7 @@ laserdisc_device::frame_data &laserdisc_device::current_frame()
 
 void laserdisc_device::read_track_data()
 {
-	// compute the chdhunk number we are going to read
-	int32_t chdtrack = m_curtrack - 1 - VIRTUAL_LEAD_IN_TRACKS;
-	chdtrack = (std::max<int32_t>)(chdtrack, 0);
-	chdtrack = (std::min<uint32_t>)(chdtrack, m_chdtracks - 1);
-	uint32_t readhunk = chdtrack * 2 + m_fieldnum;
+	uint32_t const readhunk = field_hunk(m_curtrack, m_fieldnum);
 
 	// cheat and look up the metadata we are about to retrieve
 	vbi_metadata vbidata = { 0 };
@@ -1015,24 +1018,11 @@ void laserdisc_device::read_track_data()
 	if (m_videosquelch)
 		frame->m_numfields = 0;
 
-	// remember the last field number
+	// Remember the field requested before any subsequent slider movement.
+	m_audio_flags |= FIELD_FROM_CHD;
 	frame->m_lastfield = m_curtrack * 2 + m_fieldnum;
 
-	// set the video target information
-	m_avhuff_video.wrap(&frame->m_bitmap.pix(m_fieldnum), frame->m_bitmap.width(), frame->m_bitmap.height() / 2, frame->m_bitmap.rowpixels() * 2);
-	m_avhuff_config.video = &m_avhuff_video;
-
-	// Keep decoder writes separate from samples owned by the stream consumer.
-	for (int chnum = 0; chnum < 2; chnum++)
-	{
-		std::fill_n(m_audio_decode[chnum].get(), m_audiomaxsamples, 0);
-		m_avhuff_config.audio[chnum] = m_audio_decode[chnum].get();
-	}
-
-	// override if we're not decoding
-	m_avhuff_config.maxsamples = m_audiomaxsamples;
-	m_avhuff_config.actsamples = &m_audiocursamples;
-	m_audiocursamples = 0;
+	prepare_decode(*frame, m_fieldnum);
 
 	// set the VBI data for the new field from our precomputed data
 	if (!m_vbidata.empty())
@@ -1049,7 +1039,7 @@ void laserdisc_device::read_track_data()
 	}
 
 	// configure the codec and then read; a skipped read is not a codec error
-	clear_read_result();
+	m_readresult.clear();
 	m_read_error = true;
 	if (m_disc && !m_videosquelch)
 	{
@@ -1074,7 +1064,38 @@ void *laserdisc_device::read_async_static(void *param, int threadid)
 	laserdisc_device &ld = *reinterpret_cast<laserdisc_device *>(param);
 	ld.m_readresult = ld.m_disc->codec_process_hunk(ld.m_queued_hunknum);
 	ld.m_read_error = bool(ld.m_readresult);
+	if (ld.m_read_error)
+		ld.m_audiocursamples = 0;
 	return nullptr;
+}
+
+
+void laserdisc_device::save_pending_field()
+{
+	wait_for_read();
+	if (m_read_error)
+		m_audio_flags |= FIELD_READ_FAILED;
+	else
+		m_audio_flags &= ~FIELD_READ_FAILED;
+}
+
+
+void laserdisc_device::prepare_decode(frame_data &frame, uint32_t parity)
+{
+	// set the video target information
+	m_avhuff_video.wrap(&frame.m_bitmap.pix(parity), frame.m_bitmap.width(), frame.m_bitmap.height() / 2, frame.m_bitmap.rowpixels() * 2);
+	m_avhuff_config.video = &m_avhuff_video;
+
+	// Keep decoder writes separate from samples owned by the stream consumer.
+	for (uint32_t chnum = 0; chnum < std::size(m_audio_decode); ++chnum)
+	{
+		std::fill_n(m_audio_decode[chnum].get(), m_audiomaxsamples, 0);
+		m_avhuff_config.audio[chnum] = m_audio_decode[chnum].get();
+	}
+
+	m_avhuff_config.maxsamples = m_audiomaxsamples;
+	m_avhuff_config.actsamples = &m_audiocursamples;
+	m_audiocursamples = 0;
 }
 
 
@@ -1086,10 +1107,49 @@ void laserdisc_device::wait_for_read()
 }
 
 
-void laserdisc_device::clear_read_result()
+
+//-------------------------------------------------
+//  restore_pending_field - rebuild decoder-owned
+//  data without publishing it to the stream
+//-------------------------------------------------
+
+void laserdisc_device::restore_pending_field()
 {
-	// Host diagnostics are not part of the saved state.
 	m_readresult.clear();
+	m_avhuff_video.reset();
+	if (m_videoindex >= std::size(m_frame) || m_audiobufsize != m_audiobuffer[0].size() ||
+			m_audiomaxsamples != m_audiobufsize / 4 ||
+			m_audiocursamples > m_audiomaxsamples || (m_audiobufsize && (m_audiobufin >= m_audiobufsize || m_audiobufout >= m_audiobufsize)))
+		fatalerror("Invalid laserdisc field or audio buffer in saved state\n");
+
+	frame_data &frame = m_frame[m_videoindex];
+	m_read_error = bool(m_audio_flags & FIELD_READ_FAILED);
+	if (!(m_audio_flags & FIELD_FROM_CHD))
+	{
+		// Older players decoded into the ring at the cursor, or at zero if
+		// a maximum-sized field would cross the end.
+		uint32_t const pos = (m_audiomaxsamples <= m_audiobufsize - m_audiobufin) ? m_audiobufin : 0;
+		if (m_audiocursamples)
+		{
+			for (uint32_t ch = 0; ch < std::size(m_audio_decode); ++ch)
+				std::copy_n(&m_audiobuffer[ch][pos], m_audiocursamples, m_audio_decode[ch].get());
+			if (m_disc)
+				m_audio_flags |= FIELD_FROM_CHD;
+		}
+	}
+	else if (!m_read_error)
+	{
+		// The slider can move after a read. Replay the hunk actually decoded.
+		uint32_t const hunk = field_hunk(uint32_t(frame.m_lastfield) / 2, BIT(frame.m_lastfield, 0));
+		if (!m_disc || hunk >= m_disc->hunk_count())
+			fatalerror("Saved laserdisc field is unavailable\n");
+
+		uint32_t const saved_samples = m_audiocursamples;
+		prepare_decode(frame, hunk & 1);
+		if (m_disc->codec_configure(CHD_CODEC_AVHUFF, AVHUFF_CODEC_DECOMPRESS_CONFIG, &m_avhuff_config) ||
+				m_disc->codec_process_hunk(hunk) || m_audiocursamples != saved_samples)
+			fatalerror("Cannot restore pending laserdisc field\n");
+	}
 }
 
 
@@ -1122,21 +1182,19 @@ void laserdisc_device::process_track_data()
 
 	// pass the audio to the callback
 	if (!m_audio_callback.isnull())
-		m_audio_callback(m_samplerate, m_audiocursamples, m_avhuff_config.audio[0], m_avhuff_config.audio[1]);
+		m_audio_callback(m_samplerate, m_audiocursamples, m_audio_decode[0].get(), m_audio_decode[1].get());
 
 	// Publish the completed field at the existing emulated boundary.
 	if (m_audiocursamples != 0)
 	{
 		uint32_t const first = std::min(m_audiocursamples, m_audiobufsize - m_audiobufin);
-		for (int chnum = 0; chnum < 2; chnum++)
+		for (uint32_t chnum = 0; chnum < std::size(m_audio_decode); ++chnum)
 		{
 			std::copy_n(m_audio_decode[chnum].get(), first, &m_audiobuffer[chnum][m_audiobufin]);
 			std::copy_n(m_audio_decode[chnum].get() + first, m_audiocursamples - first, m_audiobuffer[chnum].data());
 		}
+		m_audiobufin = (m_audiobufin + m_audiocursamples) % m_audiobufsize;
 	}
-
-	// update the input buffer pointer
-	m_audiobufin = (m_audiobufin + m_audiocursamples) % m_audiobufsize;
 }
 
 
