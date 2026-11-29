@@ -84,6 +84,66 @@ Notes:
 */
 
 /*
+
+Bandai Mobile Note Club (モバイルノートクラブ)
+
+Main Board Hardware
+-------------------
+
+    Model serial: 74541
+    J1: 40-pin cart slot
+    J3: 26-pin CN type SCSI port (test mode suggests serial or printer port)
+    U1: CPU COB
+    U5: 32KB RAM COB, pin-compatible with HM62256B
+    U6: 2MB ROM COB, pin-compatible with M27C160 (/BYTE pulled-low, higher 8 data pins not exposed except Q15/A-1)
+
+Cart Hardware
+-------------
+
+    BT2: CR2032 battery
+    U22: 512KB ROM COB, pin-compatible with AT27C040
+    U23: 32KB RAM COB, pin-compatible with HM62256B
+
+Cart slot pinout:
+
+     1: VCC        2: A0
+     3: VCC        4: A1
+     5: GND        6: A2
+     7: ?          8: A3
+     9: HC244_OE  10: A4
+    11: RAM_CE    12: A5
+    13: ROM_CE    14: A6
+    15: OE        16: A7
+    17: WE        18: A8
+    19: D0        20: A9
+    21: D1        22: A10
+    23: D2        24: A11
+    25: D3        26: A12
+    27: D4        28: A13
+    29: D5        30: A14
+    31: D6        32: A15
+    33: D7        34: A16
+    35: ?         36: A17
+    37: ?         38: A18
+    39: A20       40: A19
+
+Cart "Fortune Master" (フォーチュンマスター) is only populated with an
+octal logic buffer (HC244) with the following slot pinout mapping:
+
+     1: VCC - 1A1, 1A3, 2A0, 2A2
+     5: GND - 1A0, 1A2, 2A1, 2A3
+    19: D0  - 1Y0
+    21: D1  - 1Y1
+    23: D2  - 1Y2
+    25: D3  - 1Y3
+    27: D4  - 2Y0
+    29: D5  - 2Y1
+    31: D6  - 2Y2
+    33: D7  - 2Y3
+
+*/
+
+/*
     TODO:
 
     - identify unknown chips (maybe related to the sound??)
@@ -93,6 +153,11 @@ Notes:
     - sound
     - cartridges
 
+    TODO [mblnotec]:
+
+    - ROM banking
+    - screen rendering
+    - input mapping
 */
 
 #include "emu.h"
@@ -135,6 +200,7 @@ public:
 	void glcolor(machine_config &config);
 	void prestige(machine_config &config);
 	void gl7007sl(machine_config &config);
+	void mblnotec(machine_config &config);
 
 protected:
 	uint32_t m_extra_program_offset;
@@ -883,6 +949,13 @@ void prestige_state::gl7007sl(machine_config &config)
 	SOFTWARE_LIST(config, "misterx_cart").set_compatible("misterx");
 }
 
+void prestige_state::mblnotec(machine_config &config)
+{
+	prestige_base(config);
+
+	SOFTWARE_LIST(config, "cart_list").set_original("mblnotec");
+}
+
 class snotecut_state : public prestige_state
 {
 public:
@@ -977,6 +1050,11 @@ ROM_START( gmmc )
 	ROM_CONTINUE( 0x000000, 0x020000 )
 ROM_END
 
+ROM_START( mblnotec )
+	ROM_REGION( 0x200000, "maincpu", 0 )
+	ROM_LOAD( "74541.u6", 0x000000, 0x200000, CRC(939ebedd) SHA1(6008c4479e5c8f5a770b8f7df7bd7a5b5fdb93fa))
+ROM_END
+
 } // Anonymous namespace
 
 
@@ -997,3 +1075,4 @@ COMP( 1998, gl7007sl, 0,       0,      gl7007sl, prestige, prestige_state, empty
 COMP( 1998, prestige, 0,       0,      prestige, prestige, prestige_state, empty_init, "VTech",  "PreComputer Prestige Elite",              MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
 COMP( 1999, gwnf,     0,       0,      prestige, prestige, prestige_state, empty_init, "VTech",  "Genius Winner Notebook Fun (Germany)",    MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
 COMP( 199?, gmmc,     0,       0,      prestige, prestige, prestige_state, empty_init, "VTech",  "Genius Master Mega Color (Germany)",      MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
+COMP( 2000, mblnotec, 0,       0,      mblnotec, prestige, prestige_state, empty_init, "Bandai", "Mobile Note Club (Japan)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
