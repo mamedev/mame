@@ -1,5 +1,6 @@
 // license:BSD-3-Clause
 // copyright-holders:Andrea Bogazzi, Jacob Jewell
+// thanks-to: MAMEHaze for helping organize the N-Gage driver code
 // thanks-to: razvang-dev (https://github.com/razvang-dev/) for the help with the firmware decryption
 
 #include "emu.h"
