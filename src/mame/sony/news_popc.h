@@ -219,7 +219,7 @@ private:
 	void end_row();
 	void start_operation();
 	void end_operation();
-	void set_pixel(uint16_t x, uint16_t y, bool on);
+	void update_irq();
 
 	void execute_all(std::function<void(plane_id)> operation)
 	{

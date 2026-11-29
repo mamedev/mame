@@ -191,15 +191,7 @@ void news_popc_device::device_add_mconfig(machine_config &config)
 	m_crtc->out_vsync_callback().set([this](int state)
 									 {
 										m_state.vsync = state;
-										if (m_state.ctrl & 0x8) {
-											if (m_state.vsync) {
-												m_state.vsync_irq = true;
-											}
-											m_vsync_irq((m_state.ctrl & 0x4) && m_state.vsync);
-										} else
-										{
-											m_vsync_irq(0);
-										}
+										update_irq();
 									 });
 	m_crtc->set_char_width(16);
 	m_crtc->set_show_border_area(false);
@@ -572,6 +564,8 @@ void news_popc_device::ctrl_w(uint16_t data)
 	{
 		LOGMASKED(LOG_CTRL, "\t\tROM %s, VSIRQ %s, ROPIRQ %s\n", m_state.ctrl & 0x2 ? "enabled" : "disabled", m_state.ctrl & 0x8 ? "enabled" : "disabled", m_state.ctrl & 0x10 ? "enabled" : "disabled");
 	}
+
+	update_irq(); // IRQ enable bits might have changed
 }
 
 void news_popc_device::reset_state()
@@ -994,6 +988,17 @@ void news_popc_device::end_operation()
 	// This may not be accurate. Hardware confirmation is needed.
 	m_state.source_x &= ~0xf;
 	m_state.destination_x &= ~0xf;
+}
+
+void news_popc_device::update_irq()
+{
+	const bool vsync_irq_state = m_state.vsync_irq_enabled() && m_state.vsync;
+	if (m_state.vsync_irq != vsync_irq_state) {
+		m_state.vsync_irq = vsync_irq_state;
+		m_vsync_irq(m_state.vsync_irq);
+	}
+
+	// TODO: command complete IRQ
 }
 
 ROM_START(news_popc)
