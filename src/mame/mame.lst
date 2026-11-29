@@ -21801,6 +21801,8 @@ fl7_500_gs13
 fl7_500_gs14
 fl7_500_gs15
 fl7_500_gs16
+fl7_500_gs17
+fl7_500_gs18
 fl7_1000
 fl7_2000
 fl7_2k16
@@ -22014,6 +22016,7 @@ lhb3
 lhbv33c
 nkishusp
 ryukobou
+ryukobouv30
 sdmg2641c
 tygn
 vbowl
@@ -22183,10 +22186,10 @@ cjddzsp122cn
 cjddzsp126cn
 cjddzsp127cn
 cjdh2
-cjdh2a
-cjdh2b
-cjdh2c
-cjdh2d
+cjdh2_215cn
+cjdh2_311cn
+cjdh2_311cna
+cjdh2_311cnb
 cjjl
 cjgdy
 dahuaxy
@@ -26636,6 +26639,9 @@ polynetw
 pootan
 pooyan
 pooyans
+
+@source:konami/ppstatn.cpp
+ppstatn
 
 @source:konami/qdrmfgp.cpp
 qdrmfgp
@@ -45795,6 +45801,7 @@ trea2000
 treacity
 treacity202
 treamary
+trsocean121s
 wtrnymph
 xiaoao
 xplan
