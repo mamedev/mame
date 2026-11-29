@@ -61,6 +61,7 @@ protected:
 		: driver_device(mconfig, type, tag)
 		, m_maincpu(*this, "maincpu")
 		, m_nor(*this, "cs%u", 0)
+		, m_keys(*this, "KEYS")
 		, m_bt(*this, "bluetooth")
 		, m_mmc(*this, "mmc")
 		, m_rtc(*this, "rtc")
@@ -86,7 +87,7 @@ protected:
 	void euart_update();
 
 	virtual bool immediate_zero_timer1() const { return false; }
-	virtual keypad_levels keypad_matrix(u8 row_low, u8 column_low) const = 0;
+	virtual keypad_levels keypad_matrix(u32 keys, u8 row_low, u8 column_low) const = 0;
 	virtual u32 lcd_r(offs_t offset, u32 mem_mask) = 0;
 	virtual void lcd_w(offs_t offset, u32 data) = 0;
 	virtual void lcd_data_w(u32 data) = 0;
@@ -107,7 +108,7 @@ protected:
 	u8 m_euart_rx[16]{};
 	u8 m_euart_rx_producer = 0;
 	u8 m_euart_rx_consumer = 0;
-	u32 m_keys = 0;
+	required_ioport m_keys;
 	u8 m_key_row_drive = 0x3f;
 	bool m_key_gpio30 = false;
 
@@ -254,7 +255,7 @@ private:
 
 	void nem4_map(address_map &map) ATTR_COLD;
 	void flash2_w(offs_t offset, u16 data, u16 mem_mask);
-	virtual keypad_levels keypad_matrix(u8 row_low, u8 column_low) const override;
+	virtual keypad_levels keypad_matrix(u32 keys, u8 row_low, u8 column_low) const override;
 	virtual u32 lcd_r(offs_t offset, u32 mem_mask) override;
 	virtual void lcd_w(offs_t offset, u32 data) override;
 	virtual void lcd_data_w(u32 data) override;
@@ -299,7 +300,7 @@ private:
 
 	void qd_map(address_map &map) ATTR_COLD;
 	virtual bool immediate_zero_timer1() const override { return true; }
-	virtual keypad_levels keypad_matrix(u8 row_low, u8 column_low) const override;
+	virtual keypad_levels keypad_matrix(u32 keys, u8 row_low, u8 column_low) const override;
 	virtual u32 lcd_r(offs_t offset, u32 mem_mask) override;
 	virtual void lcd_w(offs_t offset, u32 data) override;
 	virtual void lcd_data_w(u32 data) override;
@@ -426,7 +427,6 @@ void ngage_state::machine_start()
 	save_item(NAME(m_euart_rx));
 	save_item(NAME(m_euart_rx_producer));
 	save_item(NAME(m_euart_rx_consumer));
-	save_item(NAME(m_keys));
 	save_item(NAME(m_key_pending));
 	save_item(NAME(m_key_row_drive));
 	save_item(NAME(m_key_column_drive));
@@ -687,9 +687,9 @@ u16 ngage_state::uem_r(u8 reg) const
 	switch (reg)
 	{
 	case 0x24: return m_uem_rtc_calibration_written ? m_uem_regs[reg] : m_rtc_calibration;
-	case 0x35: return m_uem_alarm_status | ((!m_power_key_released || BIT(m_keys, 26)) ? 0x10 : 0);
+	case 0x35: return m_uem_alarm_status | ((!m_power_key_released || BIT(m_keys->read(), 26)) ? 0x10 : 0);
 	case 0x3a: return m_uem_adc_result;
-	case 0x3f: return m_uem_product_bits | ((!m_power_key_released || BIT(m_keys, 26)) ? 2 : 0);
+	case 0x3f: return m_uem_product_bits | ((!m_power_key_released || BIT(m_keys->read(), 26)) ? 2 : 0);
 	case 0x80: return 0x0400;
 	default:   return m_uem_regs[reg];
 	}
@@ -1031,7 +1031,8 @@ ngage_state::keypad_levels ngage_state::keypad_read() const
 	u8 const column_data = m_upp[0x5040c / 4] & 0x3f;
 	u8 const row_low = m_key_row_drive & ~row_data & 0x1f;
 	u8 const column_low = m_key_column_drive & ~column_data;
-	auto [rows, columns, inputs] = keypad_matrix(row_low, column_low);
+	u32 const keys = m_keys->read();
+	auto [rows, columns, inputs] = keypad_matrix(keys, row_low, column_low);
 	rows = (rows & ~m_key_row_drive) | (row_data & m_key_row_drive);
 	columns = (columns & ~m_key_column_drive) | (column_data & m_key_column_drive);
 
@@ -1041,12 +1042,12 @@ ngage_state::keypad_levels ngage_state::keypad_read() const
 	u16 const direction = m_upp[0x5020c / 4] >> 16;
 	u16 genio = (inputs & ~direction) | (m_upp[0x50200 / 4] >> 16 & direction);
 	bool const music_output = BIT(m_upp[0x50210 / 4], 12);
-	bool const music_level = music_output ? BIT(m_upp[0x50204 / 4], 28) : !BIT(m_keys, 25);
+	bool const music_level = music_output ? BIT(m_upp[0x50204 / 4], 28) : !BIT(keys, 25);
 	genio = (genio & ~0x1000) | (music_level ? 0x1000 : 0);
 	return { rows, columns, genio };
 }
 
-ngage_state::keypad_levels ngage_nem4_state::keypad_matrix(u8 row_low, u8 column_low) const
+ngage_state::keypad_levels ngage_nem4_state::keypad_matrix(u32 keys, u8 row_low, u8 column_low) const
 {
 	u8 rows = ~row_low & 0x1f;
 	u8 columns = ~column_low & 0x3f;
@@ -1057,7 +1058,7 @@ ngage_state::keypad_levels ngage_nem4_state::keypad_matrix(u8 row_low, u8 column
 		u32 const row_count = column < 2 ? 2 : 3;
 		for (u32 i = 0; i < row_count; ++i)
 		{
-			if (!BIT(m_keys, first + i))
+			if (!BIT(keys, first + i))
 				continue;
 			u32 const row = first_row + i;
 			if (BIT(column_low, column))
@@ -1065,19 +1066,19 @@ ngage_state::keypad_levels ngage_nem4_state::keypad_matrix(u8 row_low, u8 column
 			if (BIT(row_low, row))
 				columns &= ~(1U << column);
 		}
-		if (column >= 2 && BIT(m_keys, 19 + column) && BIT(m_key_row_drive, 5) && !m_key_gpio30)
+		if (column >= 2 && BIT(keys, 19 + column) && BIT(m_key_row_drive, 5) && !m_key_gpio30)
 			columns &= ~(1U << column);
 	}
 
 	static constexpr u32 ROCKER_PINS[] = { 1, 10, 13, 2, 11 };
 	u16 genio = 0x3c06;
 	for (u32 i = 0; i < std::size(ROCKER_PINS); ++i)
-		if (BIT(m_keys, i))
+		if (BIT(keys, i))
 			genio &= ~(1U << ROCKER_PINS[i]);
 	return { rows, columns, genio };
 }
 
-ngage_state::keypad_levels ngage_qd_state::keypad_matrix(u8 row_low, u8 column_low) const
+ngage_state::keypad_levels ngage_qd_state::keypad_matrix(u32 keys, u8 row_low, u8 column_low) const
 {
 	u8 rows = ~row_low & 0x1f;
 	u8 columns = ~column_low & 0x3f;
@@ -1088,7 +1089,7 @@ ngage_state::keypad_levels ngage_qd_state::keypad_matrix(u8 row_low, u8 column_l
 	};
 	for (u32 key = 0; key < std::size(positions); ++key)
 	{
-		if (!BIT(m_keys, key) || positions[key] < 0)
+		if (!BIT(keys, key) || positions[key] < 0)
 			continue;
 		u32 const d = positions[key] % 5;
 		u32 const e = positions[key] / 5;
@@ -1118,8 +1119,6 @@ void ngage_state::keypad_update()
 
 INPUT_CHANGED_MEMBER(ngage_state::key_changed)
 {
-	u32 const key = 1U << param;
-	m_keys = (m_keys & ~key) | (newval ? key : 0);
 	keypad_update();
 }
 
@@ -1155,7 +1154,7 @@ u32 ngage_state::upp_r(offs_t offset, u32 mem_mask)
 	case 0x20c04:
 	{
 		u8 const driven_low = m_key_column_drive & ~(m_upp[0x5040c / 4] & 0x3f);
-		bool const pressed = ((m_keys >> 19) & driven_low & 0x3c) != 0;
+		bool const pressed = ((m_keys->read() >> 19) & driven_low & 0x3c) != 0;
 		bool const level = BIT(m_key_row_drive, 5) ? m_key_gpio30 : !pressed;
 		return (m_upp[offset] & ~0x00080000) | (level ? 0x00080000 : 0);
 	}
@@ -1822,32 +1821,32 @@ INPUT_PORTS_START(ngage)
 
 	PORT_START("KEYS")
 	PORT_BIT(0x00000001, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP) PORT_8WAY PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
-	PORT_BIT(0x00000002, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN) PORT_8WAY PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 1)
-	PORT_BIT(0x00000004, IP_ACTIVE_HIGH, IPT_JOYSTICK_LEFT) PORT_8WAY PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 2)
-	PORT_BIT(0x00000008, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT) PORT_8WAY PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 3)
-	PORT_BIT(0x00000010, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("OK") PORT_CODE(KEYCODE_ENTER) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 4)
-	PORT_BIT(0x00000020, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Left Soft") PORT_CODE(KEYCODE_OPENBRACE) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 5)
-	PORT_BIT(0x00000040, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Menu") PORT_CODE(KEYCODE_BACKSLASH) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 6)
-	PORT_BIT(0x00000080, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Clear") PORT_CODE(KEYCODE_BACKSPACE) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 7)
-	PORT_BIT(0x00000100, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Radio") PORT_CODE(KEYCODE_R) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 8)
-	PORT_BIT(0x00000200, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Right Soft") PORT_CODE(KEYCODE_CLOSEBRACE) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 9)
-	PORT_BIT(0x00000400, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("*") PORT_CODE(KEYCODE_ASTERISK) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 10)
-	PORT_BIT(0x00000800, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("#") PORT_CODE(KEYCODE_SLASH_PAD) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 11)
-	PORT_BIT(0x00001000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("1") PORT_CODE(KEYCODE_1) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 12)
-	PORT_BIT(0x00002000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("2") PORT_CODE(KEYCODE_2) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 13)
-	PORT_BIT(0x00004000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("3") PORT_CODE(KEYCODE_3) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 14)
-	PORT_BIT(0x00008000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("4") PORT_CODE(KEYCODE_4) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 15)
-	PORT_BIT(0x00010000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("5") PORT_CODE(KEYCODE_5) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 16)
-	PORT_BIT(0x00020000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("6") PORT_CODE(KEYCODE_6) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 17)
-	PORT_BIT(0x00040000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("7") PORT_CODE(KEYCODE_7) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 18)
-	PORT_BIT(0x00080000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("8") PORT_CODE(KEYCODE_8) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 19)
-	PORT_BIT(0x00100000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("9") PORT_CODE(KEYCODE_9) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 20)
-	PORT_BIT(0x00200000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Shift") PORT_CODE(KEYCODE_LSHIFT) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 21)
-	PORT_BIT(0x00400000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("0") PORT_CODE(KEYCODE_0) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 22)
-	PORT_BIT(0x00800000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Send") PORT_CODE(KEYCODE_S) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 23)
-	PORT_BIT(0x01000000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("End") PORT_CODE(KEYCODE_END) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 24)
-	PORT_BIT(0x02000000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Music") PORT_CODE(KEYCODE_C) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 25)
-	PORT_BIT(0x04000000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Power") PORT_CODE(KEYCODE_F10) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 26)
+	PORT_BIT(0x00000002, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN) PORT_8WAY PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00000004, IP_ACTIVE_HIGH, IPT_JOYSTICK_LEFT) PORT_8WAY PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00000008, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT) PORT_8WAY PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00000010, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("OK") PORT_CODE(KEYCODE_ENTER) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00000020, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Left Soft") PORT_CODE(KEYCODE_OPENBRACE) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00000040, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Menu") PORT_CODE(KEYCODE_BACKSLASH) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00000080, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Clear") PORT_CODE(KEYCODE_BACKSPACE) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00000100, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Radio") PORT_CODE(KEYCODE_R) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00000200, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Right Soft") PORT_CODE(KEYCODE_CLOSEBRACE) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00000400, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("*") PORT_CODE(KEYCODE_ASTERISK) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00000800, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("#") PORT_CODE(KEYCODE_SLASH_PAD) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00001000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("1") PORT_CODE(KEYCODE_1) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00002000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("2") PORT_CODE(KEYCODE_2) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00004000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("3") PORT_CODE(KEYCODE_3) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00008000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("4") PORT_CODE(KEYCODE_4) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00010000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("5") PORT_CODE(KEYCODE_5) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00020000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("6") PORT_CODE(KEYCODE_6) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00040000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("7") PORT_CODE(KEYCODE_7) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00080000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("8") PORT_CODE(KEYCODE_8) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00100000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("9") PORT_CODE(KEYCODE_9) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00200000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Shift") PORT_CODE(KEYCODE_LSHIFT) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00400000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("0") PORT_CODE(KEYCODE_0) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x00800000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Send") PORT_CODE(KEYCODE_S) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x01000000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("End") PORT_CODE(KEYCODE_END) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x02000000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Music") PORT_CODE(KEYCODE_C) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
+	PORT_BIT(0x04000000, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_NAME("Power") PORT_CODE(KEYCODE_F10) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
 INPUT_PORTS_END
 
 INPUT_PORTS_START(ngageqd)
