@@ -192,7 +192,7 @@ bool mmc_card_device::in_range(u64 offset, u32 length) const
 
 mmc_card_device::command_reply mmc_card_device::card_command(u8 command, u32 argument)
 {
-	if (!mounted())
+	if (!mounted() || m_card_state == INACTIVE)
 		return { reply_type::no_media };
 
 	u32 const r1 = (u32(m_card_state) << 9) | 0x100;
@@ -208,7 +208,13 @@ mmc_card_device::command_reply mmc_card_device::card_command(u8 command, u32 arg
 	case 1:
 		if (m_card_state == IDLE)
 		{
-			if (argument)
+			u32 const voltages = argument & 0x00ffff80;
+			if (voltages && !(m_ocr & voltages))
+			{
+				m_card_state = INACTIVE;
+				return { reply_type::no_media };
+			}
+			if (voltages)
 				m_card_state = READY;
 			return { reply_type::short_response, m_ocr | 0x80000000 };
 		}
