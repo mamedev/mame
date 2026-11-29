@@ -3,10 +3,64 @@
 /**********************************************************************
 	Indy 4
 
-	TODO:
-    * Sound (motor frequency, horn)
+	NOTE (performance): the H3/J2/H2 counter cascade of each car board
+	with the sprite PROM K2, CAP32 and the pixel serializer L2 behind it
+	is a single device (TTL_9316_SER) that is event-exact against the
+	discrete chips. The car boards' counter clock J4.4 (crystal buffered
+	by SYNC_C2.C, inverted by J4.B) is selected by INDY4_CAR_CLOCK_TAP:
+	1: the crystal feeds the counters directly, 37 ns (two gate delays)
+	early; car sprites sit about a quarter of a pixel off their real
+	position; the SYNC_C2.C buffer is left without a consumer and parked.
+	0: the real gate chain, on the green board only, its output shared by
+	all four car boards (exact).
 
+	The DM9312 multiplexers (L2 on each car board and nine on the score
+	board) are TTL_9312_LEAN devices instead of the TTL_9312 truth table
+	device. Their outputs are the same, but they keep other upstream
+	devices awake, see nld_9312_lean.hxx. Frames are identical to the
+	truth table device in the attract mode and in a played game.
+
+	Sound: the logic of the car board's sound section is in the netlist
+	(B3, the 555 of the motor sound with the speed D/A at its current
+	source, the dividers B4/A4, the horn NAND H1, the screech gate and
+	the attenuator inverters F4). The analog parts are the driver's
+	sound device, which reads B4.11, B4.8, A4TIE.Q, H1.6, F4.8, H1.8 and
+	F4.10/4/2/12. A4 QA (12) and QD (11) are wired together on the
+	board; R17 and H1.5 sit on the tie, A4TIE (a 7408 gate) stands in
+	for the wired AND. All five D/A inputs are the inverted speed bits
+	(bits 1..4 through A3, bit 5 from A1.6). The FREQUENCY pot (POT 2,
+	250K trimpot) is the RPOT parameter of B3, 62.5K chosen: the manual
+	gives no setting. The horn button is HORNn (low when pressed), the
+	master volume lines come from the sync board's switch as
+	MASTERVOL0..2 (high when their position is selected).
 **********************************************************************/
+
+// Car board counter clock (J4.4), see the NOTE at the top of the file.
+#define INDY4_CAR_CLOCK_TAP 1
+
+// Car board counter cascade, sprite PROM and pixel serializer as one
+// device, see the NOTE at the top of the file.
+#define INDY4_CAR_SERIALIZER 1
+
+#if INDY4_CAR_CLOCK_TAP
+	#define CAR_CLOCK_MASTER(board) \
+		NET_CSTR("main_clk.Q", #board ".H3.2") \
+		NET_CSTR("main_clk.Q", #board ".H4.5") \
+		NET_CSTR("GND", #board ".J4.3")
+	// the buffer output has no consumer: park it
+	#define CLOCK_BUFFER_INPUT(pin) NET_CSTR("GND", "SYNC_C2" "." #pin)
+	#define CAR_CLOCK_SLAVE(board) CAR_CLOCK_MASTER(board)
+#else
+	#define CAR_CLOCK_MASTER(board) \
+		NET_CSTR("SYNC_C2.8", #board ".J4.3") \
+		NET_CSTR(#board ".J4.4", #board ".H3.2") \
+		NET_CSTR(#board ".J4.4", #board ".H4.5")
+	#define CAR_CLOCK_SLAVE(board) \
+		NET_CSTR("GREEN.J4.4", #board ".H3.2") \
+		NET_CSTR("GREEN.J4.4", #board ".H4.5") \
+		NET_CSTR("GND", #board ".J4.3")
+	#define CLOCK_BUFFER_INPUT(pin) NET_CSTR("main_clk.Q", "SYNC_C2" "." #pin)
+#endif
 
 #include "netlist/nl_dice_compat.h"
 
@@ -19,6 +73,14 @@
 #define CHIP_82S123(n) setup.register_dev(NETLIB_NAME_STR_S(PROM_82S123_DIP), n);
 #define CHIP_82S129(n) setup.register_dev(NETLIB_NAME_STR_S(PROM_74S287_DIP), n);
 #define CHIP_82S115(n) setup.register_dev(NETLIB_NAME_STR_S(PROM_82S115_DIP), n);
+
+// DM9312 on the lean model, pins as the DIP
+#define CHIP_9312(n) \
+	setup.register_dev(NETLIB_NAME_STR_S(TTL_9312_LEAN), #n); \
+	ALIAS(n.1, n.D0) ALIAS(n.2, n.D1) ALIAS(n.3, n.D2) ALIAS(n.4, n.D3) \
+	ALIAS(n.5, n.D4) ALIAS(n.6, n.D5) ALIAS(n.7, n.D6) ALIAS(n.8, n.GND) \
+	ALIAS(n.9, n.D7) ALIAS(n.10, n.G) ALIAS(n.11, n.A) ALIAS(n.12, n.B) \
+	ALIAS(n.13, n.C) ALIAS(n.14, n.YQ) ALIAS(n.15, n.Y) ALIAS(n.16, n.VCC)
 
 
 #define carl1_555_desc_R K_OHM(82)
@@ -33,6 +95,7 @@ NETLIST_START(indy4_car)
 #define _CARCLOCK "J4", 4
 #define _CARVRESETn "J4", 8
 #define _CARATTRACTn "J4", 10
+#define _CARATTRACT "J4", 11
 #define _CARR0 "E2", 6
 #define _CARR1 "E2", 7
 #define _CARR2 "F2", 3
@@ -83,6 +146,16 @@ NETLIST_START(indy4_car)
 	CHIP("A1", 74107)
 	CHIP("A2", 7400)
 	CHIP("A3", 7404)
+	CHIP("A4", 7490)
+	CHIP("B4", 7492)
+	// B3: NE555 with the speed D/A driving its current source, see nld_ne555_da.hxx
+	setup.register_dev("NE555_DA", "B3");
+	ALIAS(B3.3, B3.Q)
+	ALIAS(B3.4, B3.RESET)
+	TTL_INPUT(B3_RESET, 1) // pin 4 sits on +5 V
+	NET_C(B3_RESET.VCC, V5)
+	NET_C(B3_RESET.GND, GND)
+	NET_C(B3.RESET, B3_RESET.Q)
 	CHIP("B1", 7493)
 	PARAM(B1.A.QA_DELAY, 46)
 	CHIP("B2", 7402)
@@ -100,28 +173,79 @@ NETLIST_START(indy4_car)
 	CHIP("F3", 7402)
 	CHIP("F4", 7406)
 	CHIP("H1", 7400)
-	CHIP("H2", 9316)
-	CHIP("H3", 9316)
+#if INDY4_CAR_SERIALIZER
+	setup.register_dev(NETLIB_NAME_STR_S(TTL_9316_SER), "HC");
+#else
+	setup.register_dev(NETLIB_NAME_STR_S(TTL_9316_X3), "HC");
+#endif
+	ALIAS(H3.2, HC.CLK)
+	ALIAS(H3.1, HC.CLRQ)
+	NET_C(HC.CLRQ, HC.CLRQ2)
+	ALIAS(H3.9, HC.LOADQ)
+	ALIAS(H3.3, HC.A)
+	ALIAS(H3.4, HC.B)
+	ALIAS(H3.5, HC.C)
+	ALIAS(H3.6, HC.D)
+	ALIAS(H3.14, HC.QA0)
+	ALIAS(H3.13, HC.QB0)
+	ALIAS(H3.12, HC.QC0)
+	ALIAS(H3.11, HC.QD0)
+	ALIAS(H3.15, HC.RC0)
+	ALIAS(J2.14, HC.QA1)
+	ALIAS(J2.15, HC.RC1)
+	ALIAS(H2.15, HC.RC2)
+	ALIAS(HC.16, HC.VCC)
+	ALIAS(HC.8, HC.GND)
+	CONNECTION(VCC, "HC", 16)
+	CONNECTION(GND, "HC", 8)
+#if INDY4_CAR_SERIALIZER
+	// K2, CAP32 and L2 are inside HC. The board still connects the PROM
+	// address A1..A8, the window strobe and the two outputs; strobe,
+	// A0, the select and the data lines are not wired.
+	ALIAS(K2.22, HC.A1)
+	ALIAS(K2.23, HC.A2)
+	ALIAS(K2.1, HC.A3)
+	ALIAS(K2.2, HC.A4)
+	ALIAS(K2.3, HC.A5)
+	ALIAS(K2.4, HC.A6)
+	ALIAS(K2.5, HC.A7)
+	ALIAS(K2.6, HC.A8)
+	ALIAS(L2.10, HC.G)
+	ALIAS(L2.15, HC.Y)
+	ALIAS(L2.14, HC.YQ)
+	PARAM(HC.ROM, "003186.p6")
+	// HC delivers the signals inside the block on local nets. The clock
+	// comes straight from the crystal, so TC and TF stay unused.
+	NET_CSTR("HC.T", "HC.T_I")
+	NET_CSTR("HC.TS", "HC.TS_I")
+	NET_CSTR("HC.TG", "HC.TG_I")
+	NET_CSTR("HC.TC", "HC.TC_I")
+	NET_CSTR("HC.TF", "HC.TF_I")
+#endif
+
 	CHIP("H4", 7404) // 7414 schmitt modeled with analog inputs; plain inverter keeps the 14MHz counter clock net pure logic
 	CHIP("J1", 74107)
-	CHIP("J2", 9316)
 	CHIP("J3", 7404)
 	CHIP("J4", 7404)
 	CHIP("K1", 7410)
+#if !INDY4_CAR_SERIALIZER
 	CHIP_82S115("K2")
 	PARAM(K2.A.ROM, "003186.p6")
+#endif
 	CHIP("K3", 9316)
 	CHIP_82S123("K4")
 	/* 82S123 outputs float high when CE-bar is high (GO low): manual t19
-	 * says the disabled PROM's motion code reads all-ones. Gate the
-	 * always-driven tristate model with CE-bar (J3.2): out = O | !GO. */
+	says the disabled PROM's motion code reads all-ones. Gate the
+	always-driven tristate model with CE-bar (J3.2): out = O | !GO. */
 	CHIP("K4OA", 7432)
 	CHIP("K4OB", 7432)
 	PARAM(K4.FORCE_TRISTATE_LOGIC, 1)
 	PARAM(K4.ROM, "003187.f7") // ROM 003187
 	CHIP_555_Mono(L1, carl1_555_desc)
 	HINT(L1.5, NC)
-	CHIP("L2", 9312)
+#if !INDY4_CAR_SERIALIZER
+	CHIP_9312(L2)
+#endif
 	CHIP("L3", 9316)
 
 	CONNECTION("J4", 10, "E3", 10)
@@ -258,17 +382,7 @@ NETLIST_START(indy4_car)
 	CONNECTION("J3", 8, "H3", 5)
 	CONNECTION("F3", 10, "H3", 6)
 	CONNECTION("H1", 3, "H3", 9)
-	CONNECTION("J4", 4, "H3", 2)
 	CONNECTION("J4", 6, "H3", 1)
-	CONNECTION("H1", 3, "J2", 9)
-	CONNECTION("H3", 15, "J2", 7)
-	CONNECTION("J4", 4, "J2", 2)
-	CONNECTION("J4", 6, "J2", 1)
-	CONNECTION("H1", 3, "H2", 9)
-	CONNECTION("H3", 15, "H2", 7)
-	CONNECTION("J2", 15, "H2", 10)
-	CONNECTION("J4", 4, "H2", 2)
-	CONNECTION("J4", 6, "H2", 1)
 	CONNECTION("H3", 15, "H1", 2)
 	CONNECTION("H2", 15, "H1", 1)
 	CONNECTION("K4OA", 8, "J3", 3)
@@ -294,8 +408,10 @@ NETLIST_START(indy4_car)
 	CONNECTION("L3", 15, "K1", 10)
 	CONNECTION("J1", 6, "K1", 11)
 	CONNECTION("K1", 8, "J4", 13)
+#if !INDY4_CAR_SERIALIZER
 	CONNECTION("H3", 11, "K2", 18)
 	CONNECTION("J2", 14, "K2", 21)
+#endif
 	CONNECTION("K3", 13, "K2", 22)
 	CONNECTION("K3", 12, "K2", 23)
 	CONNECTION("K3", 11, "K2", 1)
@@ -304,6 +420,7 @@ NETLIST_START(indy4_car)
 	CONNECTION("F2", 3, "K2", 4)
 	CONNECTION("F2", 2, "K2", 5)
 	CONNECTION("F2", 6, "K2", 6)
+#if !INDY4_CAR_SERIALIZER
 	CONNECTION("K2", 7, "CAP32", 1)
 	CONNECTION("CAP32", 2, "L2", 1)
 	CONNECTION("K2", 8, "L2", 2)
@@ -313,29 +430,74 @@ NETLIST_START(indy4_car)
 	CONNECTION("K2", 15, "L2", 6)
 	CONNECTION("K2", 16, "L2", 7)
 	CONNECTION("K2", 17, "L2", 9)
+#endif
 	CONNECTION("K1", 12, "L2", 10)
+#if !INDY4_CAR_SERIALIZER
 	CONNECTION("H3", 14, "L2", 11)
 	CONNECTION("H3", 13, "L2", 12)
 	CONNECTION("H3", 12, "L2", 13)
-	CONNECTION("J4", 4, "H4", 5)
+#endif
 	CONNECTION("L2", 15, "J1", 1)
 	CONNECTION("H4", 6, "J1", 12)
 	CONNECTION("L2", 14, "J1", 4)
 	CONNECTION("H2", 15, "J1", 13)
 	CONNECTION("J1", 3, "F4", 5)
 
+	// sound: motor D/A and 555, dividers, horn; the analog part is the driver's sound device
+	CONNECTION("C2", 3, "A3", 3)
+	CONNECTION("C2", 2, "A3", 1)
+	CONNECTION("C2", 6, "A3", 13)
+	// SPEED 4 (C2.7 -> A3.11 -> A3.10) is wired above
+	CONNECTION("A3", 4, "B3", A)
+	CONNECTION("A3", 2, "B3", B)
+	CONNECTION("A3", 12, "B3", C)
+	CONNECTION("A3", 10, "B3", D)
+	CONNECTION("A1", 6, "B3", E)   // SPEED 5-bar: R12 sits on the inverted bit like R9..R11
+	CONNECTION("B3", 3, "A3", 5)
+	CONNECTION("A3", 6, "B4", 14)
+	CONNECTION("A3", 6, "B4", 1)
+	CONNECTION(_CARL2, "A4", 1)
+	CONNECTION("B4", 12, "A4", 14)
+	CONNECTION(GND, "A4", 6)
+	CONNECTION(GND, "A4", 7)
+	CONNECTION(_CARATTRACT, "A4", 2)
+	CONNECTION(_CARATTRACT, "A4", 3)
+	CONNECTION(_CARATTRACT, "B4", 6)
+	CONNECTION(_CARATTRACT, "B4", 7)
+	// A4 QA (12) and QD (11) are wired together; R17 and H1.5 sit on the
+	// tie. A4TIE stands in for the wired AND: a 7408 gate A on its own
+	// (pins 1, 2, 3, 7, 14).
+	NET_REGISTER_DEV(TTL_7408_AND, A4TIE)
+	ALIAS(A4TIE.1, A4TIE.A) ALIAS(A4TIE.2, A4TIE.B) ALIAS(A4TIE.3, A4TIE.Q)
+	ALIAS(A4TIE.7, A4TIE.GND) ALIAS(A4TIE.14, A4TIE.VCC)
+	CONNECTION("A4", 12, "A4TIE", 1)
+	CONNECTION("A4", 11, "A4TIE", 2)
+	CONNECTION("A4TIE", 3, "H1", 5)
+	CONNECTION(VCC, "A4TIE", 14)
+	CONNECTION(GND, "A4TIE", 7)
+	// horn: H4.8 is high while the button is pressed
+	CONNECTION("H4", 8, "H1", 4)
+	// screech gate and the attract mute of the attenuator
+	CONNECTION("C1", 3, "F4", 9)
+	CONNECTION(_CARATTRACT, "F4", 11)
+	// the master volume lines reach F4.3/1/13 from the main board
+	CONNECTION(VCC, "A4", 5)
+	CONNECTION(GND, "A4", 10)
+	CONNECTION(VCC, "B4", 5)
+	CONNECTION(GND, "B4", 10)
+
 	CONNECTION("K1", 8, "E3", 13)
-	CONNECTION(VCC, "H1", 4)
-	CONNECTION(VCC, "H1", 5)
 	NETDEV_DELAY(CAP31)
 	NETDEV_PARAMI(CAP31, L_TO_H, 12)
 	NETDEV_PARAMI(CAP31, H_TO_L, 12)
 	NETDEV_DELAY(CAP27)
 	NETDEV_PARAMI(CAP27, L_TO_H, 12)
 	NETDEV_PARAMI(CAP27, H_TO_L, 12)
+#if !INDY4_CAR_SERIALIZER
 	NETDEV_DELAY(CAP32)
 	NETDEV_PARAMI(CAP32, L_TO_H, 12)
 	NETDEV_PARAMI(CAP32, H_TO_L, 12)
+#endif
 	CONNECTION(VCC, "E3", 1)
 	CONNECTION(VCC, "E2", 15)
 	CONNECTION(GND, "E2", 1)
@@ -371,17 +533,6 @@ NETLIST_START(indy4_car)
 	CONNECTION(VCC, "F1", 2)
 	CONNECTION(VCC, "F1", 10)
 	CONNECTION(VCC, "F1", 13)
-	CONNECTION(VCC, "H3", 7)
-	CONNECTION(VCC, "H3", 10)
-	CONNECTION(VCC, "J2", 3)
-	CONNECTION(VCC, "J2", 4)
-	CONNECTION(VCC, "J2", 5)
-	CONNECTION(GND, "J2", 6)
-	CONNECTION(VCC, "J2", 10)
-	CONNECTION(GND, "H2", 3)
-	CONNECTION(GND, "H2", 4)
-	CONNECTION(VCC, "H2", 5)
-	CONNECTION(VCC, "H2", 6)
 	CONNECTION(VCC, "K3", 7)
 	CONNECTION(VCC, "K3", 10)
 	CONNECTION(GND, "L3", 3)
@@ -429,41 +580,31 @@ NETLIST_START(indy4_car)
 	CONNECTION(GND, "F4", 7)
 	CONNECTION(VCC, "H1", 14)
 	CONNECTION(GND, "H1", 7)
-	CONNECTION(VCC, "H2", 16)
-	CONNECTION(GND, "H2", 8)
-	CONNECTION(VCC, "H3", 16)
-	CONNECTION(GND, "H3", 8)
 	CONNECTION(VCC, "H4", 14)
 	CONNECTION(GND, "H4", 7)
 	CONNECTION(VCC, "J1", 14)
 	CONNECTION(GND, "J1", 7)
-	CONNECTION(VCC, "J2", 16)
-	CONNECTION(GND, "J2", 8)
 	CONNECTION(VCC, "J3", 14)
 	CONNECTION(GND, "J3", 7)
 	CONNECTION(VCC, "J4", 14)
 	CONNECTION(GND, "J4", 7)
 	CONNECTION(VCC, "K1", 14)
 	CONNECTION(GND, "K1", 7)
+#if !INDY4_CAR_SERIALIZER
 	CONNECTION(VCC, "K2", 24)
 	CONNECTION(GND, "K2", 12)
+#endif
 	CONNECTION(VCC, "K3", 16)
 	CONNECTION(GND, "K3", 8)
 	CONNECTION(VCC, "K4", 16)
 	CONNECTION(GND, "K4", 8)
+#if !INDY4_CAR_SERIALIZER
 	CONNECTION(VCC, "L2", 16)
 	CONNECTION(GND, "L2", 8)
+#endif
 	CONNECTION(VCC, "L3", 16)
 	CONNECTION(GND, "L3", 8)
 	HINT(A1.3, NC)
-	CONNECTION(VCC, "A3", 1)
-	HINT(A3.2, NC)
-	CONNECTION(VCC, "A3", 3)
-	HINT(A3.4, NC)
-	CONNECTION(VCC, "A3", 5)
-	HINT(A3.6, NC)
-	HINT(A3.12, NC)
-	CONNECTION(VCC, "A3", 13)
 	HINT(D1.1, NC)
 	HINT(D1.8, NC)
 	HINT(D1.11, NC)
@@ -477,45 +618,32 @@ NETLIST_START(indy4_car)
 	HINT(F2.7, NC)
 	HINT(F2.12, NC)
 	HINT(F2.13, NC)
-	CONNECTION(VCC, "F4", 1)
-	HINT(F4.2, NC)
-	CONNECTION(VCC, "F4", 3)
-	HINT(F4.4, NC)
-	HINT(F4.8, NC)
-	CONNECTION(VCC, "F4", 9)
-	HINT(F4.10, NC)
-	CONNECTION(VCC, "F4", 11)
-	HINT(F4.12, NC)
-	CONNECTION(VCC, "F4", 13)
-	// attract park: H1 gate2 (idle) = NAND(/CARRESET, CARATTRACTn) = CARRESET or ATTRACT
-	HINT(H1.6, NC)
-	HINT(H2.11, NC)
-	HINT(H2.12, NC)
-	HINT(H2.13, NC)
-	HINT(H2.14, NC)
 	CONNECTION(VCC, "H4", 1)
 	HINT(H4.2, NC) // unused gate output
 	CONNECTION(VCC, "H4", 3)
 	HINT(H4.4, NC) // unused gate output
-	HINT(H4.8, NC) // unused gate output
-	CONNECTION(VCC, "H4", 9)
 	HINT(J1.2, NC)
-	HINT(J2.11, NC)
-	HINT(J2.12, NC)
-	HINT(J2.13, NC)
 	// attract park: free inverter J3 gate3 makes /CARRESET for the OR-gate below
 	CONNECTION(VCC, "J3", 5)
 	HINT(J3.6, NC)
+#if !INDY4_CAR_SERIALIZER
 	CONNECTION(VCC, "K2", 19)
 	CONNECTION(GND, "K2", 20)
+#endif
 	HINT(K3.14, NC)
 	HINT(L3.12, NC)
 	HINT(L3.13, NC)
 	HINT(L3.14, NC)
 
+	// sound counters: A4 QB/QC and B4 QC are not used
+	HINT(A4.8, NC)
+	HINT(A4.9, NC)
+	HINT(B4.9, NC)
+
 #undef _CARCLOCK
 #undef _CARVRESETn
 #undef _CARATTRACTn
+#undef _CARATTRACT
 #undef _CARR0
 #undef _CARR1
 #undef _CARR2
@@ -817,8 +945,8 @@ NETLIST_START(indy4)
 	CHIP("SYNC_J3", 7490)
 	CHIP("SYNC_J4", 7400)
 
-	NET_CSTR("main_clk.Q", "SYNC_C2" ".9")
-	NET_CSTR("main_clk.Q", "SYNC_C2" ".10")
+	CLOCK_BUFFER_INPUT(9)
+	CLOCK_BUFFER_INPUT(10)
 	CONNECTION("SYNC_B3", 8, "SYNC_A4", 9)
 	NET_CSTR("main_clk.Q", "SYNC_A4" ".2")
 	CONNECTION("SYNC_B3", 8, "SYNC_B4", 9)
@@ -855,8 +983,9 @@ NETLIST_START(indy4)
 	CONNECTION("SYNC_C4", 13, "SYNC_C3", 12)
 	CONNECTION("SYNC_C4", 14, "SYNC_C3", 11)
 	CONNECTION("SYNC_E3", 3, "SYNC_D3", 2)
-	CONNECTION("SYNC_D4", 8, "SYNC_D3", 1)
-	CONNECTION("SYNC_D4", 9, "SYNC_D3", 13)
+	// D3 gate 1 senses 256V + 16V + 8V (sync sheet p67 lead labels)
+	CONNECTION("SYNC_E4", 12, "SYNC_D3", 1)
+	CONNECTION("SYNC_D4", 11, "SYNC_D3", 13)
 	CONNECTION("SYNC_D3", 12, "SYNC_E2", 9)
 	CONNECTION("SYNC_C3", 8, "SYNC_D2", 9)
 	CONNECTION("SYNC_H2", 9, "SYNC_D2", 8)
@@ -880,7 +1009,7 @@ NETLIST_START(indy4)
 	CONNECTION("SYNC_D4", 9, "SYNC_D1", 12)
 	CONNECTION("SYNC_D1", 3, "SYNC_D1", 4)
 	CONNECTION("SYNC_D2", 13, "SYNC_D1", 13)
-	// D1.10 (FF2 K per DICE) must see VSYNCn; leaving it unwired widened the
+	// D1.10 (FF2 K, wiring from DICE) must see VSYNCn; leaving it unwired widened the
 	// COMP window so COMP RESET CLOCK pulsed twice per 12-line cycle, which
 	// scattered the '164 CRC tap phases per board (attract cars split 2+2).
 	CONNECTION("SYNC_D2", 13, "SYNC_D1", 10)
@@ -985,34 +1114,34 @@ NETLIST_START(indy4)
 
 	// score board
 	CHIP("SCORE_A1", 74153)
-	CHIP("SCORE_A2", 9312)
+	CHIP_9312(SCORE_A2)
 	CHIP("SCORE_A3", 7493)
 	PARAM(SCORE_A3.A.QA_DELAY, 46)
 	CHIP("SCORE_A4", 7490)
-	CHIP("SCORE_A5", 9312)
+	CHIP_9312(SCORE_A5)
 	CHIP("SCORE_A6", 7400)
-	CHIP("SCORE_B3", 9312)
+	CHIP_9312(SCORE_B3)
 	CHIP("SCORE_B4", 7490)
-	CHIP("SCORE_B5", 9312)
+	CHIP_9312(SCORE_B5)
 	CHIP("SCORE_B6", 7404)
 	CHIP("SCORE_C1", 7432)
-	CHIP("SCORE_C2", 9312)
+	CHIP_9312(SCORE_C2)
 	CHIP("SCORE_C6", 7410)
 	CHIP("SCORE_D1", 74153)
 	CHIP("SCORE_D2", 7402)
-	CHIP("SCORE_D3", 9312)
+	CHIP_9312(SCORE_D3)
 	CHIP("SCORE_D6", 7442) // 9301
 	CHIP("SCORE_E2", 7404)
 	CHIP("SCORE_E3", 7493)
 	PARAM(SCORE_E3.A.QA_DELAY, 46)
 	CHIP("SCORE_E4", 7490)
-	CHIP("SCORE_E5", 9312)
+	CHIP_9312(SCORE_E5)
 	CHIP("SCORE_E6", 7408)
 	CHIP("SCORE_F1", 7448)
 	CHIP("SCORE_F2", 7485)
-	CHIP("SCORE_F3", 9312)
+	CHIP_9312(SCORE_F3)
 	CHIP("SCORE_F4", 7490)
-	CHIP("SCORE_F5", 9312)
+	CHIP_9312(SCORE_F5)
 	CHIP("SCORE_F6", 7408)
 	CHIP("SCORE_H1", 9322)
 	CHIP("SCORE_H2", 74174)
@@ -1267,7 +1396,7 @@ NETLIST_START(indy4)
 	CONNECTION("SCORE_D6", 3, "SCORE_F6", 13)
 	CONNECTION("SCORE_E6", 8, "SCORE_H6", 5)
 
-	/* coin board */
+	// coin board
 	CHIP("COIN_A1", 7408)
 	CHIP("COIN_A2", 7402)
 	CHIP("COIN_A3", 7474)
@@ -1336,12 +1465,13 @@ NETLIST_START(indy4)
 	CONNECTION("COIN_D5", 10, "COIN_C5", 3)
 	CONNECTION("COIN_D5", 10, "COIN_C5", 4)
 	CONNECTION("COIN_F5", 12, "COIN_C5", 1)
-	/* Credit latches (DICE chips/latch.cpp semantics): pin 1 = active-low
-	 * SET (ENDGAMEn pulse returns to the no-credit state), pin 2 =
-	 * active-low RESET (coin/dollar asserts credit), Q powers up SET.
-	 * E4 = NAND(Qd, Qn): any credit -> E4n=1 -> CREDIT high releases the
-	 * 1 SEC counters K1/J1 (manual t16: coin -> CREDIT -> 8 pulses ->
-	 * PLAY); PLAY & E4n -> ATTRACTn low = controls enabled. */
+
+	/* Credit latches: pin 1 = active-low SET (ENDGAMEn pulse returns to
+	the no-credit state), pin 2 = active-low RESET (coin/dollar asserts
+	credit), Q powers up SET.
+	E4 = NAND(Qd, Qn): any credit -> E4n=1 -> CREDIT high releases the
+	1 SEC counters K1/J1 (manual t16: coin -> CREDIT -> 8 pulses ->
+	PLAY); PLAY & E4n -> ATTRACTn low = controls enabled. */
 	CONNECTION("COIN_H1", 1, "COIN_RED_LATCH", 1)
 	CONNECTION("COIN_H1", 1, "COIN_VIOLET_LATCH", 1)
 	CONNECTION("COIN_H1", 1, "COIN_CYAN_LATCH", 1)
@@ -1353,15 +1483,15 @@ NETLIST_START(indy4)
 	CONNECTION("COIN_K1", 12, "COIN_K1", 1)
 	CONNECTION("COIN_E1", 4, "COIN_CAP35", 1)
 	CONNECTION("COIN_CAP35", 2, "COIN_K1", 2)
-	CONNECTION("COIN_E1", 4, "COIN_K1", 3)
+	CONNECTION(_CREDITn, "COIN_K1", 3)
 	CONNECTION("COIN_K1", 11, "COIN_J1", 14)
 	CONNECTION("COIN_J1", 12, "COIN_J1", 1)
-	CONNECTION("COIN_E1", 4, "COIN_J1", 2)
-	CONNECTION("COIN_E1", 4, "COIN_J1", 3)
+	CONNECTION(_CREDITn, "COIN_J1", 2)
+	CONNECTION(_CREDITn, "COIN_J1", 3)
 	CONNECTION("COIN_K1", 11, "COIN_H1", 12)
 	CONNECTION("COIN_H1", 10, "COIN_H1", 11)
 	CONNECTION("COIN_H1", 13, "COIN_H1", 9)
-	CONNECTION("COIN_E1", 4, "COIN_H1", 8)
+	CONNECTION(_CREDITn, "COIN_H1", 8)
 	CONNECTION("COIN_H1", 13, "COIN_C2", 10)
 	CONNECTION("COIN_C5", 8, "COIN_C2", 11)
 	CONNECTION("COIN_H1", 1, "COIN_C2", 9)
@@ -1425,7 +1555,7 @@ NETLIST_START(indy4)
 	ANALOG_INPUT(V5, 5);
 	setup.register_dev("GNDA", "GND");
 	setup.namespace_pop();
-	CONNECTION(_CLOCKn, "GREEN.J4", 3)
+	CAR_CLOCK_MASTER(GREEN)
 	CONNECTION(_VCLOCKn, "GREEN.J4", 1)
 	CONNECTION(_RT, "GREEN.CAP31", 1)
 	CONNECTION(_BUFFEREDVRESET, "GREEN.CAP27", 1)
@@ -1435,7 +1565,7 @@ NETLIST_START(indy4)
 	ANALOG_INPUT(V5, 5);
 	setup.register_dev("GNDA", "GND");
 	setup.namespace_pop();
-	CONNECTION(_CLOCKn, "CYAN.J4", 3)
+	CAR_CLOCK_SLAVE(CYAN)
 	CONNECTION(_VCLOCKn, "CYAN.J4", 1)
 	CONNECTION(_RT, "CYAN.CAP31", 1)
 	CONNECTION(_BUFFEREDVRESET, "CYAN.CAP27", 1)
@@ -1445,7 +1575,7 @@ NETLIST_START(indy4)
 	ANALOG_INPUT(V5, 5);
 	setup.register_dev("GNDA", "GND");
 	setup.namespace_pop();
-	CONNECTION(_CLOCKn, "VIOLET.J4", 3)
+	CAR_CLOCK_SLAVE(VIOLET)
 	CONNECTION(_VCLOCKn, "VIOLET.J4", 1)
 	CONNECTION(_RT, "VIOLET.CAP31", 1)
 	CONNECTION(_BUFFEREDVRESET, "VIOLET.CAP27", 1)
@@ -1455,7 +1585,7 @@ NETLIST_START(indy4)
 	ANALOG_INPUT(V5, 5);
 	setup.register_dev("GNDA", "GND");
 	setup.namespace_pop();
-	CONNECTION(_CLOCKn, "RED.J4", 3)
+	CAR_CLOCK_SLAVE(RED)
 	CONNECTION(_VCLOCKn, "RED.J4", 1)
 	CONNECTION(_RT, "RED.CAP31", 1)
 	CONNECTION(_BUFFEREDVRESET, "RED.CAP27", 1)
@@ -1475,63 +1605,90 @@ NETLIST_START(indy4)
 	CONNECTION(_CARRESETRED, "RED.J4", 5)
 	CONNECTION(_OTHERCARSRED, "RED.K1", 3)
 
-/* player inputs: quadrature wheels, gas/brake (active high logic levels).
- * Real hardware: wheels feed 7414 Schmitt inverters H4-11/H4-13 (Fig 2-6),
- * gas/brake are grounded switches pulled through the control harness. */
+	/* sound inputs: the horn button reaches H4.9 through CR6 (low when
+	pressed); the three MASTER VOLUME lines come from the sync board's
+	four-position switch and are high when their position is selected. */
+	TTL_INPUT(GREEN_HORNBAR, 1)
+	NET_C(GREEN_HORNBAR.Q, GREEN.H4.9)
+	TTL_INPUT(CYAN_HORNBAR, 1)
+	NET_C(CYAN_HORNBAR.Q, CYAN.H4.9)
+	TTL_INPUT(VIOLET_HORNBAR, 1)
+	NET_C(VIOLET_HORNBAR.Q, VIOLET.H4.9)
+	TTL_INPUT(RED_HORNBAR, 1)
+	NET_C(RED_HORNBAR.Q, RED.H4.9)
+	LOGIC_INPUT(MASTERVOL0)
+	LOGIC_INPUT(MASTERVOL1)
+	LOGIC_INPUT(MASTERVOL2)
+	NET_C(MASTERVOL0.Q, GREEN.F4.3)
+	NET_C(MASTERVOL1.Q, GREEN.F4.1)
+	NET_C(MASTERVOL2.Q, GREEN.F4.13)
+	NET_C(MASTERVOL0.Q, CYAN.F4.3)
+	NET_C(MASTERVOL1.Q, CYAN.F4.1)
+	NET_C(MASTERVOL2.Q, CYAN.F4.13)
+	NET_C(MASTERVOL0.Q, VIOLET.F4.3)
+	NET_C(MASTERVOL1.Q, VIOLET.F4.1)
+	NET_C(MASTERVOL2.Q, VIOLET.F4.13)
+	NET_C(MASTERVOL0.Q, RED.F4.3)
+	NET_C(MASTERVOL1.Q, RED.F4.1)
+	NET_C(MASTERVOL2.Q, RED.F4.13)
 
-LOGIC_INPUT(GREEN_WHELA)
-NET_C(GREEN_WHELA.Q, GREEN.H4.11)
-LOGIC_INPUT(GREEN_WHEELB)
-NET_C(GREEN_WHEELB.Q, GREEN.H4.13)
-LOGIC_INPUT(GREEN_GAS)
-NET_C(GREEN_GAS.Q, GREEN.D3.2)
-LOGIC_INPUT(GREEN_BRAKE)
-NET_C(GREEN_BRAKE.Q, GREEN.C1.9)
-NET_C(GREEN_BRAKE.Q, GREEN.D3.14)
-LOGIC_INPUT(CYAN_WHELA)
-NET_C(CYAN_WHELA.Q, CYAN.H4.11)
-LOGIC_INPUT(CYAN_WHEELB)
-NET_C(CYAN_WHEELB.Q, CYAN.H4.13)
-LOGIC_INPUT(CYAN_GAS)
-NET_C(CYAN_GAS.Q, CYAN.D3.2)
-LOGIC_INPUT(CYAN_BRAKE)
-NET_C(CYAN_BRAKE.Q, CYAN.C1.9)
-NET_C(CYAN_BRAKE.Q, CYAN.D3.14)
-LOGIC_INPUT(VIOLET_WHELA)
-NET_C(VIOLET_WHELA.Q, VIOLET.H4.11)
-LOGIC_INPUT(VIOLET_WHEELB)
-NET_C(VIOLET_WHEELB.Q, VIOLET.H4.13)
-LOGIC_INPUT(VIOLET_GAS)
-NET_C(VIOLET_GAS.Q, VIOLET.D3.2)
-LOGIC_INPUT(VIOLET_BRAKE)
-NET_C(VIOLET_BRAKE.Q, VIOLET.C1.9)
-NET_C(VIOLET_BRAKE.Q, VIOLET.D3.14)
-LOGIC_INPUT(RED_WHELA)
-NET_C(RED_WHELA.Q, RED.H4.11)
-LOGIC_INPUT(RED_WHEELB)
-NET_C(RED_WHEELB.Q, RED.H4.13)
-LOGIC_INPUT(RED_GAS)
-NET_C(RED_GAS.Q, RED.D3.2)
-LOGIC_INPUT(RED_BRAKE)
-NET_C(RED_BRAKE.Q, RED.C1.9)
-NET_C(RED_BRAKE.Q, RED.D3.14)
+	/* player inputs: quadrature wheels, gas/brake (active high logic levels).
+	Real hardware: wheels feed 7414 Schmitt inverters H4-11/H4-13 (Fig 2-6),
+	gas/brake are grounded switches pulled through the control harness. */
+	LOGIC_INPUT(GREEN_WHELA)
+	NET_C(GREEN_WHELA.Q, GREEN.H4.11)
+	LOGIC_INPUT(GREEN_WHEELB)
+	NET_C(GREEN_WHEELB.Q, GREEN.H4.13)
+	LOGIC_INPUT(GREEN_GAS)
+	NET_C(GREEN_GAS.Q, GREEN.D3.2)
+	LOGIC_INPUT(GREEN_BRAKE)
+	NET_C(GREEN_BRAKE.Q, GREEN.C1.9)
+	NET_C(GREEN_BRAKE.Q, GREEN.D3.14)
+	LOGIC_INPUT(CYAN_WHELA)
+	NET_C(CYAN_WHELA.Q, CYAN.H4.11)
+	LOGIC_INPUT(CYAN_WHEELB)
+	NET_C(CYAN_WHEELB.Q, CYAN.H4.13)
+	LOGIC_INPUT(CYAN_GAS)
+	NET_C(CYAN_GAS.Q, CYAN.D3.2)
+	LOGIC_INPUT(CYAN_BRAKE)
+	NET_C(CYAN_BRAKE.Q, CYAN.C1.9)
+	NET_C(CYAN_BRAKE.Q, CYAN.D3.14)
+	LOGIC_INPUT(VIOLET_WHELA)
+	NET_C(VIOLET_WHELA.Q, VIOLET.H4.11)
+	LOGIC_INPUT(VIOLET_WHEELB)
+	NET_C(VIOLET_WHEELB.Q, VIOLET.H4.13)
+	LOGIC_INPUT(VIOLET_GAS)
+	NET_C(VIOLET_GAS.Q, VIOLET.D3.2)
+	LOGIC_INPUT(VIOLET_BRAKE)
+	NET_C(VIOLET_BRAKE.Q, VIOLET.C1.9)
+	NET_C(VIOLET_BRAKE.Q, VIOLET.D3.14)
+	LOGIC_INPUT(RED_WHELA)
+	NET_C(RED_WHELA.Q, RED.H4.11)
+	LOGIC_INPUT(RED_WHEELB)
+	NET_C(RED_WHEELB.Q, RED.H4.13)
+	LOGIC_INPUT(RED_GAS)
+	NET_C(RED_GAS.Q, RED.D3.2)
+	LOGIC_INPUT(RED_BRAKE)
+	NET_C(RED_BRAKE.Q, RED.C1.9)
+	NET_C(RED_BRAKE.Q, RED.D3.14)
 
-/* coin switches and dollar bill reader (active high, LM339 latch outputs on
- * the real Coin Control PCB - see service manual section 2.4) */
-LOGIC_INPUT(COIN1_HI)
-NET_C(COIN1_HI.Q, COIN_F1.1)
-LOGIC_INPUT(COIN2_HI)
-NET_C(COIN2_HI.Q, COIN_F1.5)
-LOGIC_INPUT(COIN3_HI)
-NET_C(COIN3_HI.Q, COIN_E2.3)
-LOGIC_INPUT(COIN4_HI)
-NET_C(COIN4_HI.Q, COIN_E2.1)
-LOGIC_INPUT(DOLLAR_HI)
-NET_C(DOLLAR_HI.Q, COIN_F1.3)
-NET_C(COIN1_HI.Q, COIN_A2.5)
-NET_C(COIN2_HI.Q, COIN_A2.9)
-NET_C(COIN3_HI.Q, COIN_A2.12)
-NET_C(COIN4_HI.Q, COIN_B2.2)
+	/* coin switches and dollar bill reader (active high, LM339 latch outputs on
+	the real Coin Control PCB - see service manual section 2.4) */
+	LOGIC_INPUT(COIN1_HI)
+	NET_C(COIN1_HI.Q, COIN_F1.1)
+	LOGIC_INPUT(COIN2_HI)
+	NET_C(COIN2_HI.Q, COIN_F1.5)
+	LOGIC_INPUT(COIN3_HI)
+	NET_C(COIN3_HI.Q, COIN_E2.3)
+	LOGIC_INPUT(COIN4_HI)
+	NET_C(COIN4_HI.Q, COIN_E2.1)
+	LOGIC_INPUT(DOLLAR_HI)
+	NET_C(DOLLAR_HI.Q, COIN_F1.3)
+	NET_C(COIN1_HI.Q, COIN_A2.5)
+	NET_C(COIN2_HI.Q, COIN_A2.9)
+	NET_C(COIN3_HI.Q, COIN_A2.12)
+	NET_C(COIN4_HI.Q, COIN_B2.2)
+
 
 	/* COIN L1: 1 Hz game clock. Hardware: NE555 astable (R = 220k + 1M pot
 	+ 220k, C = 1uF). The ~1M x 1uF analog network is intractable for the
@@ -1566,6 +1723,13 @@ NET_C(COIN4_HI.Q, COIN_B2.2)
 	NET_C(RED_WHEELB.VCC, V5); NET_C(RED_WHEELB.GND, GND)
 	NET_C(RED_GAS.VCC, V5); NET_C(RED_GAS.GND, GND)
 	NET_C(RED_BRAKE.VCC, V5); NET_C(RED_BRAKE.GND, GND)
+	NET_C(GREEN_HORNBAR.VCC, V5); NET_C(GREEN_HORNBAR.GND, GND)
+	NET_C(CYAN_HORNBAR.VCC, V5); NET_C(CYAN_HORNBAR.GND, GND)
+	NET_C(VIOLET_HORNBAR.VCC, V5); NET_C(VIOLET_HORNBAR.GND, GND)
+	NET_C(RED_HORNBAR.VCC, V5); NET_C(RED_HORNBAR.GND, GND)
+	NET_C(MASTERVOL0.VCC, V5); NET_C(MASTERVOL0.GND, GND)
+	NET_C(MASTERVOL1.VCC, V5); NET_C(MASTERVOL1.GND, GND)
+	NET_C(MASTERVOL2.VCC, V5); NET_C(MASTERVOL2.GND, GND)
 
 	// video output resistor matrix (RGB + composite sync)
 	//                                 R          G          B
@@ -1611,7 +1775,7 @@ NET_C(COIN4_HI.Q, COIN_B2.2)
 	ALIAS(COMPOSITE_SYNC, SYNC_GATE.Q)
 
 	/* score board service jumper, manual region B-2: white-video test select
-	 * (normal / all-white / dot pattern / all-black). DICE hardwired normal. */
+	(normal / all-white / dot pattern / all-black); hardwired to normal. */
 	ALIAS(S128H, SYNC_B4.11)
 	NETDEV_DELAY(SCORE_CAP08)
 	NETDEV_PARAMI(SCORE_CAP08, L_TO_H, 4)
@@ -1631,6 +1795,8 @@ NET_C(COIN4_HI.Q, COIN_B2.2)
 	NETDEV_DELAY(SCORE_CAP11)
 	NETDEV_PARAMI(SCORE_CAP11, L_TO_H, 115)
 	NETDEV_PARAMI(SCORE_CAP11, H_TO_L, 115)
+	// coin board C35: 0.1 uF from the CREDIT-bar net to ground; its edge slowing is one
+	// series delay for every consumer of COIN_E1.4 (K1.2, K1.3, J1.2, J1.3, H1.8)
 	NETDEV_DELAY(COIN_CAP35)
 	NETDEV_PARAMI(COIN_CAP35, L_TO_H, 11531)
 	NETDEV_PARAMI(COIN_CAP35, H_TO_L, 11531)

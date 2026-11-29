@@ -67,6 +67,8 @@
 ***************************************************************************/
 
 
+#include <numbers>
+
 #include "emu.h"
 
 #include "machine/netlist.h"
@@ -79,7 +81,875 @@
 #include "netlist/devices/net_lib.h"
 #include "video/fixfreq.h"
 #include "screen.h"
+#include "speaker.h"
 
+
+// ---------------------------------------------------------------------------
+//  Analog part of the car board sound section (car PCB schematic, sheet 2).
+//  The logic around it is in the netlist; this device takes its outputs:
+//
+//    B4.11, B4.8, A4TIE.Q --100K--+     A4TIE.Q: A4 QA and QD wired together
+//    H1.6 (horn) --------10K----+-- N -- C12 0.1u -- GND
+//                                |
+//    screech (D5-14) -----1M----+-- P -- C14 0.1u --+--(-) \       +-- R28 10K -- S -- C9 0.1u -- LM380 x50 -- speaker
+//    crunch (D5-7) -------10K---+                 POT1 (+) /       |
+//                                                                   |         R44 10K (F4.4), R43 3.3K (F4.2),
+//    F4.10 (attract) --------------------------------------------+         R42 1.5K (F4.12) to ground
+//
+//  N low-passes the motor and horn, P adds screech and crunch. The LM324
+//  around C14 and POT1 is a high-pass with the gain POT1 / (R26 | R39 |
+//  R27). POT1 is set so that the horn alone makes the manual's 0.75 V
+//  peak to peak at D5-8: 7.7K with the horn pattern of a board at full
+//  speed.
+//  The shunts are the four-position master volume switch; F4.10 mutes the
+//  attract mode.
+//
+//  Screech: relaxation oscillator D5-14 on C11 0.1u and R38 12K; R37 33K
+//  to +5 V and R18 100K from the output give the thresholds 3.79 / 7.11 V
+//  (about 790 Hz). F4.8 (7406) holds C11 discharged while there is no
+//  skid and the output rests high. The noise source D5-1 reaches the
+//  threshold node through C13 0.1u and R19 100K.
+//
+//  Crunch: CR5 discharges C16 5u when CRASH-bar goes low; C16 recharges
+//  through R41 220K and Q2 shunts the noise until it passes 2 V again
+//  (about 0.65 s).
+//
+//  The noise source is the emitter-base avalanche of the transistor,
+//  amplified by an op-amp whose gain rises above the C17 corner until the
+//  LM324 runs out of gain near a kilohertz; it is modelled as white noise
+//  behind a one-pole low-pass at 1 kHz. A linear analysis of the stage
+//  (R20 100K, C17 10u) gives about a millivolt, which would make the
+//  crunch inaudible although the manual lists it as one of the four
+//  sounds, so the level is a guess, not a measurement: 0.9 V rms at the
+//  output, which puts the crunch about 6 dB above the engine of a car at
+//  full speed.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+//  Noise source of the car boards (D5-1 of Indy 4, C11-1 of Crash 'N
+//  Score), see the notes above: white noise behind a one-pole low-pass.
+// ---------------------------------------------------------------------------
+class noise_source
+{
+public:
+	void init(double sample_rate, double rms);
+	double step(running_machine &machine, double &lp) const;
+
+private:
+	static constexpr double CORNER = 1e3;   // Hz
+
+	double m_a = 0.0, m_drive = 0.0;
+};
+
+void noise_source::init(double sample_rate, double rms)
+{
+	// one pole; a drive that leaves the output at the given rms
+	m_a = std::exp(-2.0 * std::numbers::pi * CORNER / sample_rate);
+	m_drive = rms * std::sqrt((1.0 + m_a) / (1.0 - m_a));
+}
+
+double noise_source::step(running_machine &machine, double &lp) const
+{
+	// two uniforms make a triangle of variance 1/6
+	const double u = 1.0 / 4294967296.0;
+	const double x = m_drive * std::sqrt(6.0) * (double(machine.rand()) * u + double(machine.rand()) * u - 1.0);
+	lp += (x - lp) * (1.0 - m_a);
+	return lp;
+}
+
+DECLARE_DEVICE_TYPE(INDY4_SOUND, indy4_sound_device)
+
+class indy4_sound_device : public device_t, public device_sound_interface
+{
+public:
+	static constexpr unsigned BOARDS = 4;
+
+	// netlist signals, one set per board
+	enum
+	{
+		SIG_MOTOR0,     // B4.11: motor clock /6, square
+		SIG_MOTOR1,     // B4.8:  motor clock, one clock high in three
+		SIG_MOTOR2,     // A4TIE.Q: A4 QA and QD tied, a 394 Hz pulse train gated by the 555 / 4
+		SIG_HORN,       // H1.6
+		SIG_SCREECH,    // F4.8:  high while there is a skid
+		SIG_CRASHn,     // H1.8
+		SIG_MUTE,       // F4.10: low in the attract mode
+		SIG_ATT0,       // F4.4:  low puts R44 10K to ground
+		SIG_ATT1,       // F4.2:  low puts R43 3.3K to ground
+		SIG_ATT2,       // F4.12: low puts R42 1.5K to ground
+		SIG_COUNT
+	};
+
+	indy4_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+
+	static constexpr device_type type() { return INDY4_SOUND; }
+
+	// the netlist logic outputs arrive here, in time order
+	template <unsigned Board, unsigned Signal>
+	void input(const int data, const attotime &time)
+	{
+		m_events[Board].push_back(event_t{ u8(Signal), u8(data != 0), time });
+	}
+
+protected:
+	virtual void device_start() override;
+	virtual void device_reset() override;
+	virtual void device_post_load() override;
+	virtual void sound_stream_update(sound_stream &stream) override;
+
+private:
+	// conductances in siemens, times in seconds
+	static constexpr double G_R14      = 10e-6;                          // R14, R16, R17
+	static constexpr double G_R23      = 100e-6;                         // horn
+	static constexpr double G_R26      = 100e-6;                         // N to P
+	static constexpr double G_R39      = 1e-6;                           // screech
+	static constexpr double G_R27      = 100e-6;                         // crunch
+	static constexpr double G_P        = G_R26 + G_R39 + G_R27;
+	static constexpr double K_P        = G_R26 / G_P;                    // P's share of the load on N
+	static constexpr double G_N        = 3 * G_R14 + G_R23 + (G_R26 + G_R39) * K_P;
+	static constexpr double TAU_N      = 0.1e-6 / G_N;                   // C12
+	static constexpr double TAU_D      = 0.1e-6 / G_P;                   // C14 against the source resistance of P
+	static constexpr double K_MIX      = 7.7e3 * G_P;                     // POT1: 0.75 V peak to peak with the horn on
+	static constexpr double TAU_38     = 12e3 * 0.1e-6;                  // screech timing
+	static constexpr double VTH_HI     = 7.11;                           // screech threshold, output high
+	static constexpr double VTH_LO     = 3.79;                           // screech threshold, output low
+	static constexpr double K_NOISE    = 10e-6 / (1.0 / 33e3 + 20e-6);   // noise into the screech threshold node
+	static constexpr double TAU_P      = (100e3 + 1.0 / (1.0 / 33e3 + 10e-6)) * 0.1e-6; // C13: R19 against R37 | R18
+	static constexpr double TAU_C      = 220e3 * 5e-6;                   // crunch: R41, C16
+	static constexpr double CRUNCH_ON  = 1.9;                            // CR3, CR4 and the base of Q2
+	static constexpr double TAU_380    = 150e3 * 0.1e-6;                 // LM380 input: C9
+	static constexpr double VOH_TTL    = 3.5, VOL_TTL = 0.2;
+	static constexpr double VOH_AMP    = 13.5, VOL_AMP = 0.1;            // LM324 on +15 V
+	static constexpr double K_DIVIDER   = 15.0 / 115.0;                   // R48 15K, R15 100K divide the noise
+	static constexpr double NOISE_RMS   = 0.9;                             // volts at the noise source, a guess: the crunch 6 dB above the engine at full speed
+	static constexpr double NEVER      = 1e30;                           // no event pending
+	static constexpr double EPS        = 1e-12;
+
+	struct event_t
+	{
+		u8       signal;
+		u8       value;
+		attotime time;
+	};
+
+	// one car board
+	struct board_t
+	{
+		u32    sig = 0;            // latched logic inputs, one bit per signal
+		double vn = 0.0;           // node N
+		double lp = 0.0;           // low-pass state behind C14
+		double vint = 0.3;         // screech timing capacitor C11
+		double pert = 0.0;         // noise at the screech threshold node, around rest
+		double vc16 = 3.5;         // crunch timing capacitor
+		double vc9 = 0.2;          // LM380 input coupling
+		double t_screech = NEVER;  // seconds until the screech comparator flips
+		double noise_v = 0.0;      // noise source output
+		double noise_lp = 0.0;     // its low-pass state
+		double t_crunch = NEVER;   // seconds until C16 passes the crunch threshold
+		bool   yhigh = true;       // screech output
+		bool   q2on = true;        // crunch shunt
+	};
+
+	// exp(-h/tau) of the time constants for a sub-step of length h
+	struct step_t
+	{
+		double eN, eD, eP, eC, e38, e380;
+	};
+
+	void   apply(board_t &bd, event_t const &ev);
+	void   schedule(board_t &bd);
+	double advance(board_t &bd, double h, step_t const &e);
+	double run_board(unsigned b, attotime const &start, attotime const &end);
+	step_t factors(double h);
+
+	static double source_v(board_t const &bd, unsigned signal) { return (bd.sig & (1u << signal)) ? VOH_TTL : VOL_TTL; }
+	static double screech_v(board_t const &bd) { return bd.yhigh ? VOH_AMP : VOL_AMP; }
+	static double crunch_v(board_t const &bd);
+	static double target_n(board_t const &bd);
+	static double node_p(board_t const &bd);
+	static double threshold(board_t const &bd) { return (bd.yhigh ? VTH_HI : VTH_LO) + K_NOISE * bd.pert; }
+	static double attenuation(board_t const &bd);
+
+	board_t             m_board[BOARDS];
+	std::vector<event_t> m_events[BOARDS];
+	double              m_cache_h = -1.0;
+	step_t              m_cache = {};
+	noise_source        m_noise;
+};
+
+DEFINE_DEVICE_TYPE(INDY4_SOUND, indy4_sound_device, "indy4_sound", "Indy 4 Car Board Sound")
+
+indy4_sound_device::indy4_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: device_t(mconfig, type(), tag, owner, clock)
+	, device_sound_interface(mconfig, *this)
+{
+}
+
+void indy4_sound_device::device_start()
+{
+	stream_alloc(0, BOARDS, machine().sample_rate());
+
+	save_item(STRUCT_MEMBER(m_board, sig));
+	save_item(STRUCT_MEMBER(m_board, vn));
+	save_item(STRUCT_MEMBER(m_board, lp));
+	save_item(STRUCT_MEMBER(m_board, vint));
+	save_item(STRUCT_MEMBER(m_board, pert));
+	save_item(STRUCT_MEMBER(m_board, vc16));
+	save_item(STRUCT_MEMBER(m_board, vc9));
+	save_item(STRUCT_MEMBER(m_board, t_screech));
+	save_item(STRUCT_MEMBER(m_board, noise_v));
+	save_item(STRUCT_MEMBER(m_board, noise_lp));
+	save_item(STRUCT_MEMBER(m_board, t_crunch));
+	save_item(STRUCT_MEMBER(m_board, yhigh));
+	save_item(STRUCT_MEMBER(m_board, q2on));
+
+	m_noise.init(machine().sample_rate(), NOISE_RMS);
+
+	for (auto &events : m_events)
+		events.reserve(64);
+}
+
+void indy4_sound_device::device_reset()
+{
+	// the netlist resets first and has queued the initial levels; they
+	// override the defaults below (the master volume shunts are not all off)
+	// power on: attract mode, counters held in reset, horn released, no skid, no crash
+	for (auto &bd : m_board)
+	{
+		bd = board_t();
+		bd.sig = (1u << SIG_HORN) | (1u << SIG_CRASHn) | (1u << SIG_ATT0) | (1u << SIG_ATT1) | (1u << SIG_ATT2);
+		bd.vn = target_n(bd);
+		bd.lp = node_p(bd);
+		bd.vc9 = VOL_TTL;
+		schedule(bd);
+	}
+	m_cache_h = -1.0;
+}
+
+void indy4_sound_device::device_post_load()
+{
+	// the queued events belonged to the saved timeline
+	for (auto &events : m_events)
+		events.clear();
+}
+
+void indy4_sound_device::sound_stream_update(sound_stream &stream)
+{
+	attotime start = stream.start_time();
+	const attotime period = stream.sample_period();
+	for (int i = 0; i < stream.samples(); i++, start += period)
+		for (unsigned b = 0; b < BOARDS; b++)
+			stream.put(b, i, float(run_board(b, start, start + period)));
+}
+
+// one sample of one board, [start, end): the netlist events and the internal
+// ones split it into steps of constant inputs
+double indy4_sound_device::run_board(unsigned b, attotime const &start, attotime const &end)
+{
+	board_t &bd(m_board[b]);
+	std::vector<event_t> &events(m_events[b]);
+	const double h_sample = (end - start).as_double();
+	const step_t full = factors(h_sample);
+	attotime now = start;
+	double remaining = h_sample;
+	double acc = 0.0;             // integral of the LM380 input over the sample
+	std::size_t done = 0;
+
+	// the noise source runs in play only; its new value reaches P with the
+	// next step and the screech threshold node through C13
+	const double noise = (bd.sig & (1u << SIG_MUTE)) ? m_noise.step(machine(), bd.noise_lp) : 0.0;
+	bd.pert += noise - bd.noise_v;
+	bd.noise_v = noise;
+	if (bd.t_screech != NEVER)
+		schedule(bd);
+
+	for (;;)
+	{
+		bool changed = false;
+
+		// logic events due now
+		while (done < events.size() && (events[done].time - now).as_double() <= 4e-18)
+		{
+			apply(bd, events[done++]);
+			changed = true;
+		}
+
+		// next boundary: the end of the sample, a logic event or an internal one
+		double h = remaining;
+		if (done < events.size())
+			h = std::min(h, (events[done].time - now).as_double());
+		h = std::min({ h, bd.t_screech, bd.t_crunch });
+
+		if (h > 0.0)
+		{
+			acc += advance(bd, h, factors(h));
+			now += attotime::from_double(h);
+			remaining -= h;
+		}
+
+		if (bd.t_screech <= EPS)
+		{
+			bd.vint = threshold(bd);
+			bd.yhigh = !bd.yhigh;
+			changed = true;
+		}
+		if (bd.t_crunch <= EPS)
+		{
+			bd.q2on = true;
+			changed = true;
+		}
+		if (changed)
+			schedule(bd);
+
+		if (remaining <= EPS)
+			break;
+	}
+	events.erase(events.begin(), events.begin() + std::ptrdiff_t(done));
+
+	// LM380: input high-pass, gain 50, +/-7 V swing; full scale is half of it
+	const double vs = acc / h_sample;
+	const double ein = vs - bd.vc9;
+	bd.vc9 = vs - ein * full.e380;
+	return std::clamp(50.0 * ein * TAU_380 * (1.0 - full.e380) / h_sample, -7.0, 7.0) * (0.5 / 7.0);
+}
+
+// the linear parts over a step of length h with constant inputs; returns the
+// integral of the attenuated mixer output
+double indy4_sound_device::advance(board_t &bd, double h, step_t const &e)
+{
+	// node N towards its target, P held at its value at the start of the step
+	const double vt = target_n(bd);
+	const double x = node_p(bd);
+	const double d = x - bd.lp;
+	bd.vn = vt + (bd.vn - vt) * e.eN;
+	bd.lp = x - d * e.eD;
+
+	// the mixer output around 7.5 V through the attenuator; F4.10 grounds it
+	double acc = -K_MIX * d * TAU_D * (1.0 - e.eD);
+	acc = (bd.sig & (1u << SIG_MUTE)) ? (7.5 * h + acc) * attenuation(bd) : VOL_TTL * h;
+
+	bd.pert *= e.eP;
+
+	const double vt16 = source_v(bd, SIG_CRASHn);
+	bd.vc16 = vt16 + (bd.vc16 - vt16) * e.eC;
+
+	// C11 moves between the clamp level and the screech output level
+	const double v11 = bd.yhigh ? VOH_AMP : VOL_AMP;
+	bd.vint = (bd.sig & (1u << SIG_SCREECH)) ? v11 + (bd.vint - v11) * e.e38 : 0.3;
+
+	bd.t_screech -= h;
+	bd.t_crunch -= h;
+	return acc;
+}
+
+void indy4_sound_device::apply(board_t &bd, event_t const &ev)
+{
+	const u32 bit = 1u << ev.signal;
+	bd.sig = ev.value ? (bd.sig | bit) : (bd.sig & ~bit);
+
+	switch (ev.signal)
+	{
+	case SIG_SCREECH:
+		// F4.8 holds C11 discharged and the output high
+		if (!ev.value)
+		{
+			bd.vint = 0.3;
+			bd.yhigh = true;
+		}
+		break;
+	case SIG_CRASHn:
+		// CR5 discharges C16 to a diode drop above the low level
+		if (!ev.value)
+			bd.vc16 = std::min(bd.vc16, 0.8);
+		bd.q2on = bd.vc16 >= CRUNCH_ON;
+		break;
+	default:
+		break;
+	}
+}
+
+// times until the screech comparator and the crunch threshold change state
+// again
+void indy4_sound_device::schedule(board_t &bd)
+{
+	if (!(bd.sig & (1u << SIG_SCREECH)))
+		bd.t_screech = NEVER;
+	else
+	{
+		const double p2 = threshold(bd);
+		if (bd.yhigh)
+			bd.t_screech = (p2 >= VOH_AMP) ? NEVER : (bd.vint >= p2) ? 0.0 : TAU_38 * std::log((VOH_AMP - bd.vint) / (VOH_AMP - p2));
+		else
+			bd.t_screech = (p2 <= VOL_AMP) ? NEVER : (bd.vint <= p2) ? 0.0 : TAU_38 * std::log((bd.vint - VOL_AMP) / (p2 - VOL_AMP));
+	}
+
+	// C16 recharges through R41 until Q2 conducts again
+	bd.t_crunch = ((bd.sig & (1u << SIG_CRASHn)) && (bd.vc16 < CRUNCH_ON))
+		? TAU_C * std::log((VOH_TTL - bd.vc16) / (VOH_TTL - CRUNCH_ON)) : NEVER;
+}
+
+indy4_sound_device::step_t indy4_sound_device::factors(double h)
+{
+	if (h != m_cache_h)
+	{
+		m_cache_h = h;
+		m_cache = step_t{ std::exp(-h / TAU_N), std::exp(-h / TAU_D), std::exp(-h / TAU_P), std::exp(-h / TAU_C), std::exp(-h / TAU_38), std::exp(-h / TAU_380) };
+	}
+	return m_cache;
+}
+
+double indy4_sound_device::crunch_v(board_t const &bd)
+{
+	// Q2 saturates; otherwise R48 15K and R15 100K divide the noise
+	return bd.q2on ? VOL_AMP : bd.noise_v * K_DIVIDER;
+}
+
+double indy4_sound_device::target_n(board_t const &bd)
+{
+	const double motors = G_R14 * (source_v(bd, SIG_MOTOR0) + source_v(bd, SIG_MOTOR1) + source_v(bd, SIG_MOTOR2));
+	return (motors + G_R23 * source_v(bd, SIG_HORN) + K_P * (screech_v(bd) * G_R39 + crunch_v(bd) * G_R27)) / G_N;
+}
+
+double indy4_sound_device::node_p(board_t const &bd)
+{
+	return (bd.vn * G_R26 + screech_v(bd) * G_R39 + crunch_v(bd) * G_R27) / G_P;
+}
+
+double indy4_sound_device::attenuation(board_t const &bd)
+{
+	const double g = ((bd.sig & (1u << SIG_ATT0)) ? 0.0 : 1.0 / 10e3)    // F4.4 low: R44 to ground
+		+ ((bd.sig & (1u << SIG_ATT1)) ? 0.0 : 1.0 / 3.3e3)               // F4.2 low: R43 to ground
+		+ ((bd.sig & (1u << SIG_ATT2)) ? 0.0 : 1.0 / 1.5e3);              // F4.12 low: R42 to ground
+	return 1.0 / (1.0 + 10e3 * g);
+}
+
+// ---------------------------------------------------------------------------
+//  Analog part of the sound sections of Crash 'N Score (PCB schematic, sheets
+//  3 and 4).  The logic around them is in the netlist; this device takes its
+//  outputs, one set per speaker:
+//
+//    B9.8, B9.11, B8.12 --100K--+-- MOTOR I -- R122 10K --+
+//    crunch buffer (C11.7) ------ R110 10K -----------------+-- S -- C62 0.1u --(-) \       +-- R105 10K -- M -- C54 1u --+
+//    FREE GAME TONE (MN1.6) ----- R123 56K -----------------+         7.5V (R111 | R112)   >----+                            |
+//    SCORE TONE (F3.8) ---------- R124 100K ----------------+                            (+)   ^  R109 10K pot             LM380 x50 -- C66 500u -- speaker
+//    screech (C11.14) ------------- R125 1M ---------------+
+//
+//  M is grounded by the open collector of L10.10 while ATTRACT is high.
+//  Speaker 2 has the same stage with K9.8, K9.11, K8.12, R56, its own
+//  screech and crunch, muted by L10.4 in attract and in a one player game.
+//
+//  The LM324 is the inverting stage the drawing must mean: the sheet shows
+//  C62 and the pot at pin 9 and R111/R112 at pin 10, but pin 9 is the non-
+//  inverting input and that wiring latches; the Indy 4 mixer (D5) is drawn
+//  the same way.  S is a virtual ground at 7.5 V, the output sits around
+//  7.5 V and moves by -R109 times the sum of the branch currents, which C62
+//  lets decay with tau = C62 / G.  R109 and R57 are set to 4.2K: the score
+//  tone alone then reaches full scale of the LM380.
+//
+//  Screech: relaxation oscillator C11-14 on C52 0.1u and R114 12K; R107 33K
+//  to +5 V and R113 100K from the output give the thresholds 3.79 / 7.11 V
+//  (about 790 Hz).  L10.12 holds C52 discharged while there is no skid and
+//  the output rests high.  The noise source C11-1 reaches the threshold node
+//  through C51 0.1u and R106 100K.
+//
+//  Crunch: D24 discharges C46 5u when CRASH-bar goes low; C46 recharges
+//  through R97 220K and Q3 shunts the noise until it passes 2 V again (about
+//  0.65 s).  The noise source is modelled as in the Indy 4 driver: white
+//  noise behind a 1 kHz low-pass. The level is a guess: 0.9 V rms in the
+//  Indy 4 driver puts the crunch 6 dB above its engine; 1.4 V here, where
+//  the engine edges reach the mixer unsmoothed, about the level of the
+//  engine at full speed.
+// ---------------------------------------------------------------------------
+
+DECLARE_DEVICE_TYPE(CRASHNSCORE_SOUND, crashnscore_sound_device)
+
+class crashnscore_sound_device : public device_t, public device_sound_interface
+{
+public:
+	static constexpr unsigned CHANNELS = 2;   // speaker 1 (car I and the tones), speaker 2 (car II)
+
+	// netlist signals, one set per speaker
+	enum
+	{
+		SIG_MOTOR0,     // B9.8 (K9.8):   7492 QC, motor clock /6, one clock high in three
+		SIG_MOTOR1,     // B9.11 (K9.11): 7492 QD, motor clock /6, square
+		SIG_MOTOR2,     // B8.12 (K8.12): 7490 QA, motor clock /4, square
+		SIG_FREE,       // MN1.6: FREE GAME TONE, speaker 1 only
+		SIG_SCORE,      // F3.8:  SCORE TONE, speaker 1 only
+		SIG_SCREECH,    // L10.12 (L10.2): 7406, high while there is a skid
+		SIG_CRASHn,     // B5.8 (K5.8): CRASH-bar
+		SIG_MUTE,       // L10.10 (L10.4): 7406, low grounds M
+		SIG_COUNT
+	};
+
+	crashnscore_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+
+	static constexpr device_type type() { return CRASHNSCORE_SOUND; }
+
+	// the netlist logic outputs arrive here, in time order
+	template <unsigned Channel, unsigned Signal>
+	void input(const int data, const attotime &time)
+	{
+		m_events[Channel].push_back(event_t{ u8(Signal), u8(data != 0), time });
+	}
+
+protected:
+	virtual void device_start() override;
+	virtual void device_reset() override;
+	virtual void device_post_load() override;
+	virtual void sound_stream_update(sound_stream &stream) override;
+
+private:
+	// conductances in siemens, times in seconds
+	static constexpr double G_CRUNCH   = 100e-6;                           // R110
+	static constexpr double G_MOTOR    = 1.0 / ((100e3 / 3 + 10e3) * 3);   // R115..R117 at the MOTOR node, R122 to S
+	static constexpr double G_FREE     = 1.0 / 56e3;                       // R123
+	static constexpr double G_SCORE    = 10e-6;                            // R124
+	static constexpr double G_SCREECH  = 1e-6;                             // R125
+	static constexpr double G_SUM[CHANNELS] =
+	{
+		G_CRUNCH + 3 * G_MOTOR + G_FREE + G_SCORE + G_SCREECH, G_CRUNCH + 3 * G_MOTOR + G_SCREECH
+	};
+	static constexpr double R_POT      = 4.2e3;                            // R109, R57
+	static constexpr double TAU_62[CHANNELS] = { 0.1e-6 / G_SUM[0], 0.1e-6 / G_SUM[1] };   // C62 against the summing resistors
+	static constexpr double K_INPUT    = 150e3 / (150e3 + 10e3);           // LM380 input against R105
+	static constexpr double TAU_54     = (150e3 + 10e3) * 1e-6;            // C54
+	static constexpr double TAU_66     = 500e-6 * 8.0;                     // C66, 8 ohm speaker
+	static constexpr double TAU_38     = 12e3 * 0.1e-6;                    // screech timing: R114, C52
+	static constexpr double VTH_HI     = 7.11;                             // screech threshold, output high
+	static constexpr double VTH_LO     = 3.79;                             // screech threshold, output low
+	static constexpr double K_NOISE    = 10e-6 / (1.0 / 33e3 + 20e-6);     // noise into the screech threshold node: R106 against R107 | R113
+	static constexpr double TAU_P      = (100e3 + 1.0 / (1.0 / 33e3 + 10e-6)) * 0.1e-6; // C51: R106 against R107 | R113
+	static constexpr double TAU_C      = 220e3 * 5e-6;                     // crunch: R97, C46
+	static constexpr double CRUNCH_ON  = 1.9;                              // D23, D22 and the base of Q3
+	static constexpr double VOH_TTL    = 3.5, VOL_TTL = 0.2;
+	static constexpr double VOH_AMP    = 13.5, VOL_AMP = 0.1;               // LM324 on +15 V
+	static constexpr double K_DIVIDER   = 15.0 / 115.0;                   // R99 15K, R100 100K divide the noise
+	static constexpr double NOISE_RMS   = 1.4;                             // volts at the noise source, a guess
+	static constexpr double VREF       = 7.5;                              // R111, R112
+	static constexpr double NEVER      = 1e30;                             // no event pending
+	static constexpr double EPS        = 1e-12;
+
+	struct event_t
+	{
+		u8       signal;
+		u8       value;
+		attotime time;
+	};
+
+	// one speaker
+	struct channel_t
+	{
+		u32    sig = 0;            // latched logic inputs, one bit per signal
+		double v = 0.0;            // output of the volume stage around 7.5 V
+		double vint = 0.3;         // screech timing capacitor C52
+		double pert = 0.0;         // noise at the screech threshold node, around rest
+		double vc46 = 3.5;         // crunch timing capacitor
+		double vc54 = VOL_TTL;     // LM380 input coupling, M sits at the muted level at power on
+		double vc66 = 0.0;         // output coupling
+		double t_screech = NEVER;  // seconds until the screech comparator flips
+		double noise_v = 0.0;      // noise source output
+		double noise_lp = 0.0;     // its low-pass state
+		double t_crunch = NEVER;   // seconds until C46 passes the crunch threshold
+		bool   yhigh = true;       // screech output
+		bool   q3on = true;        // crunch shunt
+	};
+
+	// exp(-h/tau) of the time constants for a sub-step of length h
+	struct step_t
+	{
+		double e62[CHANNELS], e54, e66, eC, e38, eP;
+	};
+
+	void   apply(channel_t &bd, event_t const &ev);
+	void   schedule(channel_t &bd);
+	double advance(channel_t &bd, unsigned c, double h, step_t const &e);
+	double run_channel(unsigned c, attotime const &start, attotime const &end);
+	step_t factors(double h);
+
+	static void   relevel(channel_t &bd, double g, double dv) { bd.v -= R_POT * g * dv; }
+	static double source_v(channel_t const &bd, unsigned signal) { return (bd.sig & (1u << signal)) ? VOH_TTL : VOL_TTL; }
+	static double screech_v(channel_t const &bd) { return bd.yhigh ? VOH_AMP : VOL_AMP; }
+	static double crunch_v(channel_t const &bd);
+	static double threshold(channel_t const &bd) { return (bd.yhigh ? VTH_HI : VTH_LO) + K_NOISE * bd.pert; }
+	static double crunch_time(channel_t const &bd);
+
+	channel_t            m_channel[CHANNELS];
+	std::vector<event_t> m_events[CHANNELS];
+	double               m_cache_h = -1.0;
+	step_t               m_cache = {};
+	noise_source        m_noise;
+};
+
+DEFINE_DEVICE_TYPE(CRASHNSCORE_SOUND, crashnscore_sound_device, "crashnscore_sound", "Crash 'N Score Sound")
+
+crashnscore_sound_device::crashnscore_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: device_t(mconfig, type(), tag, owner, clock)
+	, device_sound_interface(mconfig, *this)
+{
+}
+
+void crashnscore_sound_device::device_start()
+{
+	stream_alloc(0, CHANNELS, machine().sample_rate());
+
+	save_item(STRUCT_MEMBER(m_channel, sig));
+	save_item(STRUCT_MEMBER(m_channel, v));
+	save_item(STRUCT_MEMBER(m_channel, vint));
+	save_item(STRUCT_MEMBER(m_channel, pert));
+	save_item(STRUCT_MEMBER(m_channel, vc46));
+	save_item(STRUCT_MEMBER(m_channel, vc54));
+	save_item(STRUCT_MEMBER(m_channel, vc66));
+	save_item(STRUCT_MEMBER(m_channel, t_screech));
+	save_item(STRUCT_MEMBER(m_channel, noise_v));
+	save_item(STRUCT_MEMBER(m_channel, noise_lp));
+	save_item(STRUCT_MEMBER(m_channel, t_crunch));
+	save_item(STRUCT_MEMBER(m_channel, yhigh));
+	save_item(STRUCT_MEMBER(m_channel, q3on));
+
+	m_noise.init(machine().sample_rate(), NOISE_RMS);
+
+	for (auto &events : m_events)
+		events.reserve(64);
+}
+
+void crashnscore_sound_device::device_reset()
+{
+	// the netlist resets first and has queued the initial levels; they
+	// override the defaults below
+	// power on: attract mode (muted), dividers in reset, no skid, no crash
+	for (auto &bd : m_channel)
+	{
+		bd = channel_t();
+		bd.sig = 1u << SIG_CRASHn;
+		schedule(bd);
+	}
+	m_cache_h = -1.0;
+}
+
+void crashnscore_sound_device::device_post_load()
+{
+	// the queued events belonged to the saved timeline
+	for (auto &events : m_events)
+		events.clear();
+}
+
+void crashnscore_sound_device::sound_stream_update(sound_stream &stream)
+{
+	attotime start = stream.start_time();
+	const attotime period = stream.sample_period();
+	for (int i = 0; i < stream.samples(); i++, start += period)
+		for (unsigned c = 0; c < CHANNELS; c++)
+			stream.put(c, i, float(run_channel(c, start, start + period)));
+}
+
+// one sample of one speaker, [start, end): the netlist events and the
+// internal ones split it into steps of constant inputs
+double crashnscore_sound_device::run_channel(unsigned c, attotime const &start, attotime const &end)
+{
+	channel_t &bd(m_channel[c]);
+	std::vector<event_t> &events(m_events[c]);
+	const double h_sample = (end - start).as_double();
+	const step_t full = factors(h_sample);
+	attotime now = start;
+	double remaining = h_sample;
+	double acc = 0.0;             // integral of the LM380 input over the sample
+	std::size_t done = 0;
+
+	// the noise source runs while the speaker is live and Q3 shunts it
+	// except during a crunch
+	const double noise = (bd.sig & (1u << SIG_MUTE)) ? m_noise.step(machine(), bd.noise_lp) : 0.0;
+	bd.pert += noise - bd.noise_v;
+	if (!bd.q3on)
+		relevel(bd, G_CRUNCH, (noise - bd.noise_v) * K_DIVIDER);
+	bd.noise_v = noise;
+	if (bd.t_screech != NEVER)
+		schedule(bd);
+
+	for (;;)
+	{
+		bool changed = false;
+
+		// logic events due now
+		while (done < events.size() && (events[done].time - now).as_double() <= 4e-18)
+		{
+			apply(bd, events[done++]);
+			changed = true;
+		}
+
+		// next boundary: the end of the sample, a logic event or an internal one
+		double h = remaining;
+		if (done < events.size())
+			h = std::min(h, (events[done].time - now).as_double());
+		h = std::min({ h, bd.t_screech, bd.t_crunch });
+
+		if (h > 0.0)
+		{
+			acc += advance(bd, c, h, factors(h));
+			now += attotime::from_double(h);
+			remaining -= h;
+		}
+
+		if (bd.t_screech <= EPS)
+		{
+			bd.vint = threshold(bd);
+			bd.yhigh = !bd.yhigh;
+			relevel(bd, G_SCREECH, bd.yhigh ? (VOH_AMP - VOL_AMP) : (VOL_AMP - VOH_AMP));
+			changed = true;
+		}
+		if (bd.t_crunch <= EPS)
+		{
+			const double before = crunch_v(bd);
+			bd.q3on = true;
+			relevel(bd, G_CRUNCH, crunch_v(bd) - before);
+			changed = true;
+		}
+		if (changed)
+			schedule(bd);
+
+		if (remaining <= EPS)
+			break;
+	}
+	events.erase(events.begin(), events.begin() + std::ptrdiff_t(done));
+
+	// LM380: gain 50, +/-7 V swing; full scale is half of it.  C66 into the
+	// speaker takes the DC, so the step of the mute reaches it as a thump.
+	const double out = std::clamp(50.0 * acc / h_sample, -7.0, 7.0);
+	// the speaker sees the difference of the output and C66, which charges
+	// towards the output; the difference averaged over the sample
+	const double d = out - bd.vc66;
+	bd.vc66 = out - d * full.e66;
+	return d * TAU_66 * (1.0 - full.e66) / h_sample * (0.5 / 7.0);
+}
+
+// the linear parts over a step of length h with constant inputs; returns the
+// integral of the LM380 input
+double crashnscore_sound_device::advance(channel_t &bd, unsigned c, double h, step_t const &e)
+{
+	// M towards C54; the volume stage output is a decaying step
+	const bool unmuted = (bd.sig & (1u << SIG_MUTE)) != 0;
+	const double v = unmuted ? std::clamp(bd.v, VOL_AMP - VREF, VOH_AMP - VREF) : 0.0;
+	const double dc = unmuted ? VREF : VOL_TTL;
+	const double w = dc + v - bd.vc54;
+	bd.vc54 = dc + (bd.vc54 - dc) * e.e54;
+	bd.v *= e.e62[c];
+	double acc = K_INPUT * (w * TAU_54 * (1.0 - e.e54) + v * (TAU_62[c] * (1.0 - e.e62[c]) - TAU_54 * (1.0 - e.e54)));
+
+	bd.pert *= e.eP;
+
+	const double vt46 = source_v(bd, SIG_CRASHn);
+	bd.vc46 = vt46 + (bd.vc46 - vt46) * e.eC;
+
+	// C52 moves between the clamp level and the screech output level
+	const double v52 = screech_v(bd);
+	bd.vint = (bd.sig & (1u << SIG_SCREECH)) ? v52 + (bd.vint - v52) * e.e38 : 0.3;
+
+	bd.t_screech -= h;
+	bd.t_crunch -= h;
+	return acc;
+}
+
+void crashnscore_sound_device::apply(channel_t &bd, event_t const &ev)
+{
+	const u32 bit = 1u << ev.signal;
+	const bool was = (bd.sig & bit) != 0;
+	bd.sig = ev.value ? (bd.sig | bit) : (bd.sig & ~bit);
+
+	switch (ev.signal)
+	{
+	case SIG_MOTOR0:
+	case SIG_MOTOR1:
+	case SIG_MOTOR2:
+		relevel(bd, G_MOTOR, source_v(bd, ev.signal) - (was ? VOH_TTL : VOL_TTL));
+		break;
+	case SIG_FREE:
+		relevel(bd, G_FREE, source_v(bd, SIG_FREE) - (was ? VOH_TTL : VOL_TTL));
+		break;
+	case SIG_SCORE:
+		relevel(bd, G_SCORE, source_v(bd, SIG_SCORE) - (was ? VOH_TTL : VOL_TTL));
+		break;
+	case SIG_SCREECH:
+		// L10 holds C52 discharged and the output high
+		{
+			const double before = screech_v(bd);
+			if (!ev.value)
+			{
+				bd.vint = 0.3;
+				bd.yhigh = true;
+			}
+			relevel(bd, G_SCREECH, screech_v(bd) - before);
+		}
+		break;
+	case SIG_CRASHn:
+		// D24 discharges C46 to a diode drop above the low level
+		{
+			const double before = crunch_v(bd);
+			if (!ev.value)
+				bd.vc46 = std::min(bd.vc46, 0.8);
+			bd.q3on = bd.vc46 >= CRUNCH_ON;
+			relevel(bd, G_CRUNCH, crunch_v(bd) - before);
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+// C46 recharges through R97 until Q3 conducts again
+double crashnscore_sound_device::crunch_time(channel_t const &bd)
+{
+	return ((bd.sig & (1u << SIG_CRASHn)) && (bd.vc46 < CRUNCH_ON))
+		? TAU_C * std::log((VOH_TTL - bd.vc46) / (VOH_TTL - CRUNCH_ON)) : NEVER;
+}
+
+// times until the screech comparator and the crunch threshold change state
+// again; muted, only the crunch threshold runs
+void crashnscore_sound_device::schedule(channel_t &bd)
+{
+	if (!(bd.sig & (1u << SIG_MUTE)))
+	{
+		// C46 keeps recharging with the speaker off: the crunch pulse at
+		// power on must not leave the shunt open until the first crash
+		bd.t_screech = NEVER;
+		bd.t_crunch = crunch_time(bd);
+		return;
+	}
+
+	if (!(bd.sig & (1u << SIG_SCREECH)))
+		bd.t_screech = NEVER;
+	else
+	{
+		const double p2 = threshold(bd);
+		if (bd.yhigh)
+			bd.t_screech = (p2 >= VOH_AMP) ? NEVER : (bd.vint >= p2) ? 0.0 : TAU_38 * std::log((VOH_AMP - bd.vint) / (VOH_AMP - p2));
+		else
+			bd.t_screech = (p2 <= VOL_AMP) ? NEVER : (bd.vint <= p2) ? 0.0 : TAU_38 * std::log((bd.vint - VOL_AMP) / (p2 - VOL_AMP));
+	}
+
+	bd.t_crunch = crunch_time(bd);
+}
+
+crashnscore_sound_device::step_t crashnscore_sound_device::factors(double h)
+{
+	if (h != m_cache_h)
+	{
+		m_cache_h = h;
+		m_cache.e62[0] = std::exp(-h / TAU_62[0]);
+		m_cache.e62[1] = std::exp(-h / TAU_62[1]);
+		m_cache.e54 = std::exp(-h / TAU_54);
+		m_cache.e66 = std::exp(-h / TAU_66);
+		m_cache.eC = std::exp(-h / TAU_C);
+		m_cache.e38 = std::exp(-h / TAU_38);
+		m_cache.eP = std::exp(-h / TAU_P);
+	}
+	return m_cache;
+}
+
+double crashnscore_sound_device::crunch_v(channel_t const &bd)
+{
+	// Q3 saturates; otherwise R99 15K and R100 100K divide the noise
+	return bd.q3on ? VOL_AMP : bd.noise_v * K_DIVIDER;
+}
 
 namespace {
 
@@ -121,6 +991,64 @@ namespace {
 #define CNS_HTOTAL      (908)
 #define CNS_VTOTAL      (263)
 
+// ---------------------------------------------------------------------------
+//  Steering wheel encoder of both games: the wheel carries a quadrature
+//  encoder of 5 degrees per cycle (72 cycles per turn, a DICE figure; the
+//  manual gives none).  The
+//  board takes the direction from A at the falling edge of B (7474) and
+//  clocks the 74193 heading counter once per frame, at the vertical
+//  terminal count, when A fell since the previous one: a cycle or many
+//  per frame both turn the car by one count of 128 per turn.  The decoder
+//  needs the two phases in sequence, so a dial change of n counts leaves
+//  as n quarter cycles a millisecond apart: phases written at the same
+//  instant collapse on the input net and alias the gray code.  Count up
+//  (right) turns A ahead of B.
+// ---------------------------------------------------------------------------
+class steering_encoder
+{
+public:
+	void init(device_t &host, netlist_mame_logic_input_device &a, netlist_mame_logic_input_device &b);
+	void update(u32 oldval, u32 newval);
+
+private:
+	void step(int param);
+
+	netlist_mame_logic_input_device *m_a = nullptr;
+	netlist_mame_logic_input_device *m_b = nullptr;
+	emu_timer *m_timer = nullptr;
+	int m_pending = 0;          // counts waiting to leave, 1000 per second
+	u8 m_phase = 0;             // quarter cycle of the encoder
+};
+
+void steering_encoder::init(device_t &host, netlist_mame_logic_input_device &a, netlist_mame_logic_input_device &b)
+{
+	m_a = &a;
+	m_b = &b;
+	m_timer = host.machine().scheduler().timer_alloc(timer_expired_delegate(FUNC(steering_encoder::step), this));
+}
+
+void steering_encoder::update(u32 oldval, u32 newval)
+{
+	// the dial is an 8 bit relative counter
+	m_pending = std::clamp(m_pending + s8(newval - oldval), -500, 500);
+	if (!m_timer->enabled())
+		m_timer->adjust(attotime::zero);
+}
+
+void steering_encoder::step(int param)
+{
+	if (m_pending != 0)
+	{
+		// count up: A leads B
+		m_phase = u8(m_phase + (m_pending > 0 ? 1 : -1));
+		m_pending -= (m_pending > 0 ? 1 : -1);
+		m_a->write(BIT(m_phase, 1) ^ BIT(m_phase, 0));
+		m_b->write(BIT(m_phase, 1));
+	}
+	if (m_pending != 0)
+		m_timer->adjust(attotime::from_usec(1000));
+}
+
 class indy4_state : public driver_device
 {
 public:
@@ -133,10 +1061,10 @@ public:
 
 	void indy4(machine_config &config);
 
-	DECLARE_INPUT_CHANGED_MEMBER(wheel1_changed) { wheel_update(0, oldval, newval); }
-	DECLARE_INPUT_CHANGED_MEMBER(wheel2_changed) { wheel_update(1, oldval, newval); }
-	DECLARE_INPUT_CHANGED_MEMBER(wheel3_changed) { wheel_update(2, oldval, newval); }
-	DECLARE_INPUT_CHANGED_MEMBER(wheel4_changed) { wheel_update(3, oldval, newval); }
+	DECLARE_INPUT_CHANGED_MEMBER(wheel1_changed) { m_wheel[0].update(oldval, newval); }
+	DECLARE_INPUT_CHANGED_MEMBER(wheel2_changed) { m_wheel[1].update(oldval, newval); }
+	DECLARE_INPUT_CHANGED_MEMBER(wheel3_changed) { m_wheel[2].update(oldval, newval); }
+	DECLARE_INPUT_CHANGED_MEMBER(wheel4_changed) { m_wheel[3].update(oldval, newval); }
 
 	DECLARE_INPUT_CHANGED_MEMBER(tvtest_changed)
 	{
@@ -144,29 +1072,41 @@ public:
 		m_maincpu->subdevice<netlist_mame_logic_input_device>("tvsel1")->write(BIT(newval, 1));
 	}
 
-	virtual void machine_reset() override
+	// master volume switch: the line of the selected position is high
+	DECLARE_INPUT_CHANGED_MEMBER(volume_changed) { volume_update(newval); }
+
+	virtual void machine_start() override
 	{
-		// the netlist resets after machine_reset, so push the test-pattern
-		// selection into it on the first timeslice instead
-		machine().scheduler().timer_set(attotime::zero, timer_expired_delegate(FUNC(indy4_state::tvtest_init), this));
+		static char const *const a[4] = { "green_wheela", "cyan_wheela", "violet_wheela", "red_wheela" };
+		static char const *const b[4] = { "green_wheelb", "cyan_wheelb", "violet_wheelb", "red_wheelb" };
+		for (unsigned i = 0; i < 4; i++)
+			m_wheel[i].init(*this, *m_maincpu->subdevice<netlist_mame_logic_input_device>(a[i]), *m_maincpu->subdevice<netlist_mame_logic_input_device>(b[i]));
 	}
 
-	TIMER_CALLBACK_MEMBER(tvtest_init)
+	virtual void machine_reset() override
+	{
+		// the netlist resets after machine_reset, so push the switch
+		// positions into it on the first timeslice instead
+		machine().scheduler().timer_set(attotime::zero, timer_expired_delegate(FUNC(indy4_state::switches_init), this));
+	}
+
+	TIMER_CALLBACK_MEMBER(switches_init)
 	{
 		const u8 sel = ioport("SERVICE")->read();
 		m_maincpu->subdevice<netlist_mame_logic_input_device>("tvsel0")->write(BIT(sel, 0));
 		m_maincpu->subdevice<netlist_mame_logic_input_device>("tvsel1")->write(BIT(sel, 1));
 		m_maincpu->subdevice<netlist_mame_logic_input_device>("tvhigh")->write(1);
 		m_maincpu->subdevice<netlist_mame_logic_input_device>("tvlow")->write(0);
+		volume_update(ioport("VOLUME")->read());
 	}
 
 
 private:
-	void wheel_update(unsigned player, u32 oldval, u32 newval);
+	void volume_update(ioport_value setting);
 
 	required_device<netlist_mame_device> m_maincpu;
 	required_device<fixedfreq_device> m_video;
-	u8 m_wheel_phase[4]{};
+	steering_encoder m_wheel[4];
 };
 
 class crashnsc_state : public driver_device
@@ -182,6 +1122,14 @@ public:
 
 	void crashnsc(machine_config &config);
 
+	virtual void machine_start() override
+	{
+		static char const *const a[2] = { "w1a", "w2a" };
+		static char const *const b[2] = { "w1b", "w2b" };
+		for (unsigned i = 0; i < 2; i++)
+			m_wheel[i].init(*this, *m_maincpu->subdevice<netlist_mame_logic_input_device>(a[i]), *m_maincpu->subdevice<netlist_mame_logic_input_device>(b[i]));
+	}
+
 	virtual void machine_reset() override
 	{
 		// coin counts are session state; do not restore persisted values
@@ -193,7 +1141,7 @@ public:
 		machine().scheduler().timer_set(attotime::zero, timer_expired_delegate(FUNC(crashnsc_state::options_init), this));
 	}
 	/* Car II's serializer net (P5.2) can fall asleep when the netlist settles;
-	   a passive logic tap keeps the queue awake. See nl_crashnscore notes. */
+	a passive logic tap keeps the queue awake. See nl_crashnscore notes. */
 	NETDEV_LOGIC_CALLBACK_MEMBER(car2_keepalive) { }
 
 	TIMER_CALLBACK_MEMBER(options_init) { push_options(); }
@@ -218,8 +1166,8 @@ public:
 			m_maincpu->subdevice<netlist_mame_analog_input_device>("gametime")->write(8.0 / secs);
 	}
 
-	DECLARE_INPUT_CHANGED_MEMBER(wheel1_changed) { wheel_update(0, oldval, newval); }
-	DECLARE_INPUT_CHANGED_MEMBER(wheel2_changed) { wheel_update(1, oldval, newval); }
+	DECLARE_INPUT_CHANGED_MEMBER(wheel1_changed) { m_wheel[0].update(oldval, newval); }
+	DECLARE_INPUT_CHANGED_MEMBER(wheel2_changed) { m_wheel[1].update(oldval, newval); }
 	DECLARE_INPUT_CHANGED_MEMBER(coinage_changed) { push_options(); }
 	DECLARE_INPUT_CHANGED_MEMBER(bonus_changed)   { push_options(); }
 	DECLARE_INPUT_CHANGED_MEMBER(gametime_changed) { push_options(); }
@@ -232,12 +1180,10 @@ public:
 	NETDEV_LOGIC_CALLBACK_MEMBER(coin2_counter_w) { machine().bookkeeping().coin_counter_w(1, !data); }
 
 private:
-	void wheel_update(unsigned player, u32 oldval, u32 newval);
-
 	required_device<netlist_mame_device> m_maincpu;
 	required_device<fixedfreq_device> m_video;
 	output_finder<2> m_lamps;
-	u8 m_wheel_phase[2]{};
+	steering_encoder m_wheel[2];
 };
 
 
@@ -391,16 +1337,27 @@ void tank_state::tank(machine_config &config)
 	m_video->set_horz_scale(3);
 }
 
-void indy4_state::wheel_update(unsigned player, u32 oldval, u32 newval)
+void indy4_state::volume_update(ioport_value setting)
 {
-	static const char *const wheela[4] = { "green_wheela", "cyan_wheela", "violet_wheela", "red_wheela" };
-	static const char *const wheelb[4] = { "green_wheelb", "cyan_wheelb", "violet_wheelb", "red_wheelb" };
-
-	m_wheel_phase[player] = u8(m_wheel_phase[player] + s8(newval - oldval));
-	const u8 phase = m_wheel_phase[player] & 3;
-	m_maincpu->subdevice<netlist_mame_logic_input_device>(wheela[player])->write(BIT(phase, 1));
-	m_maincpu->subdevice<netlist_mame_logic_input_device>(wheelb[player])->write(BIT(phase, 1) ^ BIT(phase, 0));
+	m_maincpu->subdevice<netlist_mame_logic_input_device>("mvol0")->write(BIT(setting, 0));
+	m_maincpu->subdevice<netlist_mame_logic_input_device>("mvol1")->write(BIT(setting, 1));
+	m_maincpu->subdevice<netlist_mame_logic_input_device>("mvol2")->write(BIT(setting, 2));
 }
+
+// the analog model of each car board's sound section reads these nets
+#define INDY4_CAR_SOUND_OUTPUTS(board, tag, colour) \
+	do { \
+		NETLIST_LOGIC_OUTPUT(config, "maincpu:" tag "_motor0").set_params(colour ".B4.11", "^^carsnd", &indy4_sound_device::input<board, indy4_sound_device::SIG_MOTOR0>, "indy4_sound_device::input"); \
+		NETLIST_LOGIC_OUTPUT(config, "maincpu:" tag "_motor1").set_params(colour ".B4.8", "^^carsnd", &indy4_sound_device::input<board, indy4_sound_device::SIG_MOTOR1>, "indy4_sound_device::input"); \
+		NETLIST_LOGIC_OUTPUT(config, "maincpu:" tag "_motor2").set_params(colour ".A4TIE.Q", "^^carsnd", &indy4_sound_device::input<board, indy4_sound_device::SIG_MOTOR2>, "indy4_sound_device::input"); \
+		NETLIST_LOGIC_OUTPUT(config, "maincpu:" tag "_horn").set_params(colour ".H1.6", "^^carsnd", &indy4_sound_device::input<board, indy4_sound_device::SIG_HORN>, "indy4_sound_device::input"); \
+		NETLIST_LOGIC_OUTPUT(config, "maincpu:" tag "_screech").set_params(colour ".F4.8", "^^carsnd", &indy4_sound_device::input<board, indy4_sound_device::SIG_SCREECH>, "indy4_sound_device::input"); \
+		NETLIST_LOGIC_OUTPUT(config, "maincpu:" tag "_crash").set_params(colour ".H1.8", "^^carsnd", &indy4_sound_device::input<board, indy4_sound_device::SIG_CRASHn>, "indy4_sound_device::input"); \
+		NETLIST_LOGIC_OUTPUT(config, "maincpu:" tag "_mute").set_params(colour ".F4.10", "^^carsnd", &indy4_sound_device::input<board, indy4_sound_device::SIG_MUTE>, "indy4_sound_device::input"); \
+		NETLIST_LOGIC_OUTPUT(config, "maincpu:" tag "_att0").set_params(colour ".F4.4", "^^carsnd", &indy4_sound_device::input<board, indy4_sound_device::SIG_ATT0>, "indy4_sound_device::input"); \
+		NETLIST_LOGIC_OUTPUT(config, "maincpu:" tag "_att1").set_params(colour ".F4.2", "^^carsnd", &indy4_sound_device::input<board, indy4_sound_device::SIG_ATT1>, "indy4_sound_device::input"); \
+		NETLIST_LOGIC_OUTPUT(config, "maincpu:" tag "_att2").set_params(colour ".F4.12", "^^carsnd", &indy4_sound_device::input<board, indy4_sound_device::SIG_ATT2>, "indy4_sound_device::input"); \
+	} while (false)
 
 void indy4_state::indy4(machine_config &config)
 {
@@ -441,6 +1398,25 @@ void indy4_state::indy4(machine_config &config)
 	NETLIST_LOGIC_INPUT(config, "maincpu:tvsel1", "TEST_SEL1.IN", 0);
 	NETLIST_LOGIC_INPUT(config, "maincpu:tvhigh", "TVTEST_HIGH.IN", 0);
 	NETLIST_LOGIC_INPUT(config, "maincpu:tvlow", "TVTEST_LOW.IN", 0);
+
+	/* sound: the analog part of the car board sound sections */
+	SPEAKER(config, "mono").front_center();
+	INDY4_SOUND(config, "carsnd").add_route(ALL_OUTPUTS, "mono", 1.0);
+
+	// horn buttons and the master volume switch of the sync board
+	NETLIST_LOGIC_INPUT(config, "maincpu:horn1", "GREEN_HORNBAR.IN", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:horn2", "CYAN_HORNBAR.IN", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:horn3", "VIOLET_HORNBAR.IN", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:horn4", "RED_HORNBAR.IN", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:mvol0", "MASTERVOL0.IN", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:mvol1", "MASTERVOL1.IN", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:mvol2", "MASTERVOL2.IN", 0);
+
+	INDY4_CAR_SOUND_OUTPUTS(0, "green", "GREEN");
+	INDY4_CAR_SOUND_OUTPUTS(1, "cyan", "CYAN");
+	INDY4_CAR_SOUND_OUTPUTS(2, "violet", "VIOLET");
+	INDY4_CAR_SOUND_OUTPUTS(3, "red", "RED");
+
 	/* video hardware */
 	SCREEN(config, "screen");
 	FIXFREQ(config, m_video).set_screen("screen");
@@ -467,16 +1443,16 @@ static INPUT_PORTS_START( indy4 )
 	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BILL1 ) NETLIST_LOGIC_PORT_CHANGED("maincpu", "dollar")
 
 	PORT_START("WHEEL1")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_CENTERDELTA(0)
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(4) PORT_CENTERDELTA(0)
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(indy4_state::wheel1_changed), 0)
 	PORT_START("WHEEL2")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_CENTERDELTA(0) PORT_PLAYER(2)
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(4) PORT_CENTERDELTA(0) PORT_PLAYER(2)
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(indy4_state::wheel2_changed), 0)
 	PORT_START("WHEEL3")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_CENTERDELTA(0) PORT_PLAYER(3)
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(4) PORT_CENTERDELTA(0) PORT_PLAYER(3)
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(indy4_state::wheel3_changed), 0)
 	PORT_START("WHEEL4")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_CENTERDELTA(0) PORT_PLAYER(4)
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(4) PORT_CENTERDELTA(0) PORT_PLAYER(4)
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(indy4_state::wheel4_changed), 0)
 
 	PORT_START("PEDALS")
@@ -489,6 +1465,12 @@ static INPUT_PORTS_START( indy4 )
 	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON1 ) PORT_PLAYER(4) NETLIST_LOGIC_PORT_CHANGED("maincpu", "red_gas")
 	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_BUTTON2 ) PORT_PLAYER(4) NETLIST_LOGIC_PORT_CHANGED("maincpu", "red_brake")
 
+	PORT_START("HORNS")
+	PORT_BIT(0x01, IP_ACTIVE_LOW, IPT_BUTTON3) PORT_NAME("%p Horn")                  NETLIST_LOGIC_PORT_CHANGED("maincpu", "horn1")
+	PORT_BIT(0x02, IP_ACTIVE_LOW, IPT_BUTTON3) PORT_PLAYER(2) PORT_NAME("%p Horn") NETLIST_LOGIC_PORT_CHANGED("maincpu", "horn2")
+	PORT_BIT(0x04, IP_ACTIVE_LOW, IPT_BUTTON3) PORT_PLAYER(3) PORT_NAME("%p Horn") NETLIST_LOGIC_PORT_CHANGED("maincpu", "horn3")
+	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_BUTTON3) PORT_PLAYER(4) PORT_NAME("%p Horn") NETLIST_LOGIC_PORT_CHANGED("maincpu", "horn4")
+
 	PORT_START("SERVICE")
 	PORT_DIPNAME( 0x03, 0x00, "Video Test Pattern" ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(indy4_state::tvtest_changed), 0)
 	PORT_DIPSETTING( 0x00, "Normal" )
@@ -496,25 +1478,14 @@ static INPUT_PORTS_START( indy4 )
 	PORT_DIPSETTING( 0x02, "Dot Pattern" )
 	PORT_DIPSETTING( 0x03, "All Black" )
 
+	PORT_START("VOLUME")
+	PORT_DIPNAME( 0x07, 0x02, "Master Volume" ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(indy4_state::volume_changed), 0)
+	PORT_DIPSETTING( 0x00, "Max" )
+	PORT_DIPSETTING( 0x01, "High" )
+	PORT_DIPSETTING( 0x02, "Medium" )
+	PORT_DIPSETTING( 0x04, "Low" )
+
 INPUT_PORTS_END
-
-void crashnsc_state::wheel_update(unsigned player, u32 oldval, u32 newval)
-{
-	static const char *const wheela[2] = { "w1a", "w2a" };
-	static const char *const wheelb[2] = { "w1b", "w2b" };
-
-	// the steering decoder clocks from quadrature edges, so emit one phase per
-	// count; a multi-count jump aliases the gray code and drops turns
-	int delta = s8(newval - oldval);
-	while (delta != 0)
-	{
-		m_wheel_phase[player] = u8(m_wheel_phase[player] + (delta > 0 ? 1 : -1));
-		delta -= (delta > 0 ? 1 : -1);
-		const u8 phase = m_wheel_phase[player] & 3;
-		m_maincpu->subdevice<netlist_mame_logic_input_device>(wheela[player])->write(BIT(phase, 1));
-		m_maincpu->subdevice<netlist_mame_logic_input_device>(wheelb[player])->write(BIT(phase, 1) ^ BIT(phase, 0));
-	}
-}
 
 void crashnsc_state::crashnsc(machine_config &config)
 {
@@ -546,6 +1517,28 @@ void crashnsc_state::crashnsc(machine_config &config)
 	NETLIST_LOGIC_INPUT(config, "maincpu:sw2b2",   "SW2B2.POS",     0);
 	NETLIST_LOGIC_INPUT(config, "maincpu:sw2b3",   "SW2B3.POS",     0);
 	NETLIST_ANALOG_INPUT(config, "maincpu:gametime", "R10.FREQ");
+	/* sound: the analog part of the sound sections, speaker 1 on the left, speaker 2 on the right */
+	SPEAKER(config, "speaker1").front_left();
+	SPEAKER(config, "speaker2").front_right();
+	CRASHNSCORE_SOUND(config, "snd").add_route(0, "speaker1", 1.0).add_route(1, "speaker2", 1.0);
+
+#define CNS_SOUND_OUTPUT(tag, channel, signal, net) \
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:" tag).set_params(net, "^^snd", &crashnscore_sound_device::input<channel, crashnscore_sound_device::signal>, "crashnscore_sound_device::input");
+	CNS_SOUND_OUTPUT("snd1motor0",  0, SIG_MOTOR0,  "B9.8")
+	CNS_SOUND_OUTPUT("snd1motor1",  0, SIG_MOTOR1,  "B9.11")
+	CNS_SOUND_OUTPUT("snd1motor2",  0, SIG_MOTOR2,  "B8.12")
+	CNS_SOUND_OUTPUT("snd1free",    0, SIG_FREE,    "MN1.6")
+	CNS_SOUND_OUTPUT("snd1score",   0, SIG_SCORE,   "F3.8")
+	CNS_SOUND_OUTPUT("snd1screech", 0, SIG_SCREECH, "L10.12")
+	CNS_SOUND_OUTPUT("snd1crash",   0, SIG_CRASHn,  "B5.8")
+	CNS_SOUND_OUTPUT("snd1mute",    0, SIG_MUTE,    "L10.10")
+	CNS_SOUND_OUTPUT("snd2motor0",  1, SIG_MOTOR0,  "K9.8")
+	CNS_SOUND_OUTPUT("snd2motor1",  1, SIG_MOTOR1,  "K9.11")
+	CNS_SOUND_OUTPUT("snd2motor2",  1, SIG_MOTOR2,  "K8.12")
+	CNS_SOUND_OUTPUT("snd2screech", 1, SIG_SCREECH, "L10.2")
+	CNS_SOUND_OUTPUT("snd2crash",   1, SIG_CRASHn,  "K5.8")
+	CNS_SOUND_OUTPUT("snd2mute",    1, SIG_MUTE,    "L10.4")
+#undef CNS_SOUND_OUTPUT
 
 	/* video hardware */
 	SCREEN(config, "screen");
@@ -585,10 +1578,10 @@ static INPUT_PORTS_START( crashnsc )
 		PORT_DIPLOCATION("S1:1")
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(crashnsc_state::coinage_changed), 0)
 	/* S2: four 2-position switches, sheet 2, weights 10/20/40/80 points; a bonus
-	   credit is awarded when a score's tens digit equals the switch code. Settings
-	   above 90 cannot match a decimal digit and award nothing (manual 4.3.3).
-	   Bit values are the complement of the lever pattern so the on-screen switch
-	   bank matches the manual, where an engaged lever points up */
+	credit is awarded when a score's tens digit equals the switch code. Settings
+	above 90 cannot match a decimal digit and award nothing (manual 4.3.3).
+	Bit values are the complement of the lever pattern so the on-screen switch
+	bank matches the manual, where an engaged lever points up */
 	PORT_DIPNAME( 0x1e, 0x14, "Bonus Option" )
 		PORT_DIPSETTING(    0x1e, DEF_STR( None ) )
 		PORT_DIPSETTING(    0x1c, "10 Points" )
@@ -611,7 +1604,7 @@ static INPUT_PORTS_START( crashnsc )
 
 	PORT_START("CONFIG")
 	/* game time trimpot R4, sheet 2: an owner option, listed with the DIP switches
-	   but with no switch bank to draw */
+	but with no switch bank to draw */
 	PORT_DIPNAME( 0xff, 0x3c, "Game Time" )
 		PORT_DIPSETTING(    0x14, "20 Seconds" )
 		PORT_DIPSETTING(    0x1e, "30 Seconds" )
@@ -625,10 +1618,10 @@ static INPUT_PORTS_START( crashnsc )
 
 
 	PORT_START("WHEEL1")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_CENTERDELTA(0)
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(4) PORT_CENTERDELTA(0)
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(crashnsc_state::wheel1_changed), 0)
 	PORT_START("WHEEL2")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_CENTERDELTA(0) PORT_PLAYER(2)
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(4) PORT_CENTERDELTA(0) PORT_PLAYER(2)
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(crashnsc_state::wheel2_changed), 0)
 INPUT_PORTS_END
 
@@ -1011,11 +2004,11 @@ ROM_END
 
 
 GAME(1975,  antiairc,  0,        atarikee,        0, atarikee_state, empty_init, ROT0,  "Atari",        "Anti-Aircraft",    MACHINE_NO_SOUND | MACHINE_NOT_WORKING)
-GAME(1975,  crashnsc,  0,        crashnsc, crashnsc, crashnsc_state, empty_init, ROT0,  "Atari",        "Crash 'n Score/Stock Car",   MACHINE_NO_SOUND)
+GAME(1975,  crashnsc,  0,        crashnsc, crashnsc, crashnsc_state, empty_init, ROT0,  "Atari",        "Crash 'n Score/Stock Car", 0)
 GAME(1974,  gtrak10,   0,        gtrak10,   gtrak10,  gtrak10_state, empty_init, ROT0,  "Atari/Kee",    "Gran Trak 10/Trak 10/Formula K",     MACHINE_NOT_WORKING | MACHINE_NO_SOUND)
 GAME(1974,  gtrak10a,  gtrak10,  atarikee,        0, atarikee_state, empty_init, ROT0,  "Atari/Kee",    "Gran Trak 10/Trak 10/Formula K (older)",     MACHINE_NO_SOUND | MACHINE_NOT_WORKING)
 GAME(1974,  gtrak20,   0,        atarikee,        0, atarikee_state, empty_init, ROT0,  "Atari/Kee",    "Gran Trak 20/Trak 20/Twin Racer",    MACHINE_NO_SOUND | MACHINE_NOT_WORKING)
-GAME(1976,  indy4,     0,        indy4,       indy4,    indy4_state, empty_init, ROT0,  "Atari/Kee",    "Indy 4",           MACHINE_NO_SOUND)
+GAME(1976,  indy4,     0,        indy4,       indy4,    indy4_state, empty_init, ROT0,  "Atari/Kee",    "Indy 4",           0)
 GAME(1975,  indy800,   0,        atarikee,        0, atarikee_state, empty_init, ROT90, "Atari/Kee",    "Indy 800",         MACHINE_NO_SOUND | MACHINE_NOT_WORKING)
 GAME(1975,  jetfight,  0,        atarikee,        0, atarikee_state, empty_init, ROT0,  "Atari",        "Jet Fighter/Jet Fighter Cocktail/Launch Aircraft (set 1)",      MACHINE_NO_SOUND | MACHINE_NOT_WORKING)
 GAME(1975,  jetfighta, jetfight, atarikee,        0, atarikee_state, empty_init, ROT0,  "Atari",        "Jet Fighter/Jet Fighter Cocktail/Launch Aircraft (set 2)",      MACHINE_NO_SOUND | MACHINE_NOT_WORKING)

@@ -43,6 +43,7 @@
  */
 
 #include "nl_base.h"
+#include "nld_9312_lean.hxx"
 
 namespace netlist::devices {
 
@@ -103,5 +104,6 @@ namespace netlist::devices {
 	};
 
 	NETLIB_DEVICE_IMPL(74153, "TTL_74153", "+C0,+C1,+C2,+C3,+A,+B,+G,@VCC,@GND")
+	NETLIB_DEVICE_IMPL(9312_lean, "TTL_9312_LEAN", "+A,+B,+C,+G,+D0,+D1,+D2,+D3,+D4,+D5,+D6,+D7,@VCC,@GND")
 
 } // namespace netlist::devices

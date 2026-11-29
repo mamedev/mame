@@ -85,6 +85,8 @@
 #include "nl_factory.h"
 
 #include "nld_9316_base.hxx"
+#include "nld_9316_chain.hxx"
+#include "nld_9316_ser.hxx"
 
 // FIXME: All detail can be found in nld_9316_base.hxx
 //        At least gcc-7.x needs the implementations of the base device
@@ -96,5 +98,8 @@
 namespace netlist::devices {
 
 	NETLIB_DEVICE_IMPL(9316,     "TTL_9316",     "+CLK,+ENP,+ENT,+CLRQ,+LOADQ,+A,+B,+C,+D,@VCC,@GND")
+
+	NETLIB_DEVICE_IMPL(9316_x3,  "TTL_9316_X3",  "+CLK,+CLRQ,+LOADQ,+A,+B,+C,+D,@VCC,@GND")
+	NETLIB_DEVICE_IMPL(9316_ser,  "TTL_9316_SER",  "+CLK,+CLRQ,+CLRQ2,+LOADQ,+A,+B,+C,+D,+A1,+A2,+A3,+A4,+A5,+A6,+A7,+A8,+G,+RC0,+RC1,+RC2,+Y,+YQ,+CLKQ,+T,+T_I,+TS,+TS_I,+TG,+TG_I,+TC,+TC_I,+TF,+TF_I,@VCC,@GND")
 
 } // namespace netlist::devices
