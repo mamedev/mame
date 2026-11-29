@@ -1860,6 +1860,8 @@ INPUT_PORTS_START(ngageqd)
 	PORT_BIT(0x02000000, IP_ACTIVE_HIGH, IPT_UNUSED) // Music
 INPUT_PORTS_END
 
+// The C: seeds below are LFFS volumes formatted and populated by the native file server,
+// with an empty FirstBoot.dat added. Each seeds the writable upper 4 MiB of CS1.
 // NEM-4 4.03 MCU nem440.3c1 and PPM nem440.326.
 ROM_START(ngage)
 	ROM_REGION32_LE(UPP_ROM_SIZE, "upp_rom", ROMREGION_ERASE00)
