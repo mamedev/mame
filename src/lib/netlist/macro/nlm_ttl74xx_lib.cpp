@@ -1046,7 +1046,7 @@ static NETLIST_START(TTL_7474_DIP)
 //- Package: DIP
 //- NamingConvention: Naming conventions follow National Semiconductor datasheet
 //- FunctionTable:
-//-   https://ia800608.us.archive.org/5/items/bitsavers_nationaldaTTLDatabook_40452765/1976_National_TTL_Databook.pdf
+//-   https://archive.org/download/bitsavers_nationaldaTTLDatabook_40452765/1976_National_TTL_Databook.pdf
 //-
 //-         +---+---++---+----+
 //-         | D | G || Q | QQ |
@@ -1088,7 +1088,7 @@ static NETLIST_START(TTL_7475_DIP)
 //- Package: DIP
 //- NamingConvention: Naming conventions follow National Semiconductor datasheet
 //- FunctionTable:
-//-   https://ia800608.us.archive.org/5/items/bitsavers_nationaldaTTLDatabook_40452765/1976_National_TTL_Databook.pdf
+//-   https://archive.org/download/bitsavers_nationaldaTTLDatabook_40452765/1976_National_TTL_Databook.pdf
 //-
 //-         +---+---++---+----+
 //-         | D | G || Q | QQ |
@@ -2831,7 +2831,7 @@ static NETLIST_START(SN74LS629_DIP)
 //- Package: DIP
 //- NamingConvention: Naming conventions follow National Semiconductor datasheet
 //- FunctionTable:
-//-    https://ia800608.us.archive.org/5/items/bitsavers_nationaldaTTLDatabook_40452765/1976_National_TTL_Databook.pdf
+//-    https://archive.org/download/bitsavers_nationaldaTTLDatabook_40452765/1976_National_TTL_Databook.pdf
 //-
 static NETLIST_START(TTL_9310_DIP)
 {
@@ -3493,8 +3493,7 @@ static TRUTH_TABLE(TTL_74368_GATE, 5, 4, "")
 	TT_FAMILY("74XX")
 }
 
-static TRUTH_TABLE(TTL_9312, 12, 2,
-				   "+A,+B,+C,+G,+D0,+D1,+D2,+D3,+D4,+D5,+D6,+D7,@VCC,@GND")
+static TRUTH_TABLE(TTL_9312, 12, 2, "+A,+B,+C,+G,+D0,+D1,+D2,+D3,+D4,+D5,+D6,+D7,@VCC,@GND")
 {
 	TT_HEAD(" C, B, A, G,D0,D1,D2,D3,D4,D5,D6,D7| Y,YQ")
 	TT_LINE(" X, X, X, 1, X, X, X, X, X, X, X, X| 0, 1|33,19")

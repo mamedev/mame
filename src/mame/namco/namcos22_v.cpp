@@ -9,6 +9,8 @@
 #include "emu.h"
 #include "namcos22.h"
 
+#include "video.h"
+
 
 // poly constructor
 
@@ -29,26 +31,26 @@ void namcos22_renderer::init()
 // poly scanline callbacks
 
 // differences between super and non-super
-// normal: per-poly fog, shading after fog, global fader (handled elsewhere), no alpha
-// super:  shading before fog, per-z fog, 2 faders, alpha, sprites in a separate callback
+// normal: shading after fog, global fader (handled elsewhere), no alpha
+// super:  shading before fog, 2 faders, alpha, sprites in a separate callback
 
 void namcos22_renderer::renderscanline_poly(int32_t scanline, const extent_t &extent, const namcos22_object_data &extra, int threadid)
 {
-	float z = extent.param[0].start;
-	float u = extent.param[1].start;
-	float v = extent.param[2].start;
-	float i = extent.param[3].start;
-	float dz = extent.param[0].dpdx;
-	float du = extent.param[1].dpdx;
-	float dv = extent.param[2].dpdx;
-	float di = extent.param[3].dpdx;
-	int bn = extra.bn * 0x1000;
+	double z = extent.param[0].start;
+	double u = extent.param[1].start;
+	double v = extent.param[2].start;
+	double i = extent.param[3].start;
+	double dz = extent.param[0].dpdx;
+	double du = extent.param[1].dpdx;
+	double dv = extent.param[2].dpdx;
+	double di = extent.param[3].dpdx;
+	const int bn = extra.bn * 0x1000;
 	const pen_t *pens = extra.pens;
-	int fogfactor = 0xff - extra.fogfactor;
-	bool shade_enabled = extra.shade_enabled;
-	bool texture_enabled = extra.texture_enabled;
+	const int fogfactor = 0xff - extra.fogfactor;
+	const bool shade_enabled = extra.shade_enabled;
+	const bool texture_enabled = extra.texture_enabled;
 	rgbaint_t fogcolor = extra.fogcolor;
-	int prioverchar = extra.prioverchar;
+	const int prioverchar = extra.prioverchar;
 	int penmask = 0xff;
 	int penshift = 0;
 	int pen = 0;
@@ -76,19 +78,17 @@ void namcos22_renderer::renderscanline_poly(int32_t scanline, const extent_t &ex
 
 	for (int x = extent.startx; x < extent.stopx; x++)
 	{
-		float ooz = 1.0f / z;
+		const float ooz = 1.0f / (float)z;
 
 		// texture mapping
 		if (texture_enabled)
 		{
-			int tx = int(u * ooz) & 0xfff;
-			int ty = (int(v * ooz) & 0xfff) | bn;
-			int to = (ty << 4 & 0xfff00) | (tx >> 4);
-			pen = ttdata[(ttmap[to] << 8) | tt_ayx_to_pixel[ttattr[to] << 8 | (ty << 4 & 0xf0) | (tx & 0xf)]];
-			rgb.set(pens[pen >> penshift & penmask]);
+			const int tx = int(u * ooz) & 0xfff;
+			const int ty = (int(v * ooz) & 0xfff) | bn;
+			const int to = (ty << 4 & 0xfff00) | (tx >> 4);
+			pen = ttdata[(ttmap[to] << 8) | tt_ayx_to_pixel[(ttattr[to] << 8) | (ty << 4 & 0xf0) | (tx & 0xf)]];
 		}
-		else
-			rgb.set(0, 0xff, 0xff, 0xff);
+		rgb.set(pens[pen >> penshift & penmask]);
 
 		// poly fog
 		if (fogfactor != 0xff)
@@ -99,7 +99,7 @@ void namcos22_renderer::renderscanline_poly(int32_t scanline, const extent_t &ex
 		// shading after fog
 		if (shade_enabled)
 		{
-			int shade = i * ooz;
+			const int shade = i * ooz;
 			rgb.scale_imm_and_clamp(shade << 2);
 		}
 
@@ -116,34 +116,31 @@ void namcos22_renderer::renderscanline_poly(int32_t scanline, const extent_t &ex
 
 void namcos22_renderer::renderscanline_poly_ss22(int32_t scanline, const extent_t &extent, const namcos22_object_data &extra, int threadid)
 {
-	float z = extent.param[0].start;
-	float u = extent.param[1].start;
-	float v = extent.param[2].start;
-	float i = extent.param[3].start;
-	float dz = extent.param[0].dpdx;
-	float du = extent.param[1].dpdx;
-	float dv = extent.param[2].dpdx;
-	float di = extent.param[3].dpdx;
-	int bn = extra.bn * 0x1000;
+	double z = extent.param[0].start;
+	double u = extent.param[1].start;
+	double v = extent.param[2].start;
+	double i = extent.param[3].start;
+	double dz = extent.param[0].dpdx;
+	double du = extent.param[1].dpdx;
+	double dv = extent.param[2].dpdx;
+	double di = extent.param[3].dpdx;
+	const int bn = extra.bn * 0x1000;
 	const pen_t *pens = extra.pens;
-	int fogfactor = 0xff - extra.fogfactor;
-	bool shade_enabled = extra.shade_enabled;
-	bool texture_enabled = extra.texture_enabled;
+	const int fogfactor = 0xff - extra.fogfactor;
+	const bool shade_enabled = extra.shade_enabled;
+	const bool texture_enabled = extra.texture_enabled;
 	rgbaint_t fogcolor = extra.fogcolor;
-	int prioverchar = extra.prioverchar;
+	const int prioverchar = extra.prioverchar;
 	int penmask = 0xff;
 	int penshift = 0;
 	int pen = 0;
 	rgbaint_t rgb;
 
-	const u8 *czram = extra.czram;
-	int cz_sdelta = extra.cz_sdelta;
-	bool zfog_enabled = extra.zfog_enabled;
-	int fadefactor = 0xff - extra.fadefactor;
-	int alphafactor = 0xff - extra.alpha;
-	bool alpha_enabled = extra.alpha_enabled;
-	u8 alpha_pen = m_state.m_poly_alpha_pen;
-	bool polyfade_enabled = extra.pfade_enabled;
+	const int fadefactor = 0xff - extra.fadefactor;
+	const int alphafactor = 0xff - extra.alpha;
+	const bool alpha_enabled = extra.alpha_enabled;
+	const u8 alpha_pen = m_state.m_poly_alpha_pen;
+	const bool polyfade_enabled = extra.pfade_enabled;
 	rgbaint_t fadecolor = extra.fadecolor;
 	rgbaint_t polycolor = extra.polycolor;
 
@@ -169,41 +166,27 @@ void namcos22_renderer::renderscanline_poly_ss22(int32_t scanline, const extent_
 
 	for (int x = extent.startx; x < extent.stopx; x++)
 	{
-		float ooz = 1.0f / z;
+		const float ooz = 1.0f / (float)z;
 
 		// texture mapping
 		if (texture_enabled)
 		{
-			int tx = int(u * ooz) & 0xfff;
-			int ty = (int(v * ooz) & 0xfff) | bn;
-			int to = (ty << 4 & 0xfff00) | (tx >> 4);
-			pen = ttdata[(ttmap[to] << 8) | tt_ayx_to_pixel[ttattr[to] << 8 | (ty << 4 & 0xf0) | (tx & 0xf)]];
-			rgb.set(pens[pen >> penshift & penmask]);
+			const int tx = int(u * ooz) & 0xfff;
+			const int ty = (int(v * ooz) & 0xfff) | bn;
+			const int to = (ty << 4 & 0xfff00) | (tx >> 4);
+			pen = ttdata[(ttmap[to] << 8) | tt_ayx_to_pixel[(ttattr[to] << 8) | (ty << 4 & 0xf0) | (tx & 0xf)]];
 		}
-		else
-			rgb.set(0, 0xff, 0xff, 0xff);
+		rgb.set(pens[pen >> penshift & penmask]);
 
 		// shading before fog
 		if (shade_enabled)
 		{
-			int shade = i * ooz;
+			const int shade = i * ooz;
 			rgb.scale_imm_and_clamp(shade << 2);
 		}
 
-		// per-z fog
-		if (zfog_enabled)
-		{
-			// discard low byte and clamp to 0-1fff
-			int cz = int(ooz) >> 8;
-			if (cz > 0x1fff) cz = 0x1fff;
-			fogfactor = czram[cz] + cz_sdelta;
-			if (fogfactor > 0)
-			{
-				if (fogfactor > 0xff) fogfactor = 0xff;
-				rgb.blend(fogcolor, 0xff - fogfactor);
-			}
-		}
-		else if (fogfactor != 0xff) // direct
+		// poly fog
+		if (fogfactor != 0xff)
 		{
 			rgb.blend(fogcolor, fogfactor);
 		}
@@ -237,16 +220,16 @@ void namcos22_renderer::renderscanline_poly_ss22(int32_t scanline, const extent_
 
 void namcos22_renderer::renderscanline_sprite(int32_t scanline, const extent_t &extent, const namcos22_object_data &extra, int threadid)
 {
-	int y_index = extent.param[1].start - extra.flipy;
+	const int y_index = extent.param[1].start - extra.flipy;
 	float x_index = extent.param[0].start - extra.flipx;
-	float dx = extent.param[0].dpdx;
+	const float dx = extent.param[0].dpdx;
 	const pen_t *pal = extra.pens;
-	int prioverchar = extra.prioverchar;
-	int alphafactor = extra.alpha;
-	bool alpha_enabled = extra.alpha_enabled;
-	u8 alpha_pen = m_state.m_poly_alpha_pen;
-	int fogfactor = 0xff - extra.fogfactor;
-	int fadefactor = 0xff - extra.fadefactor;
+	const int prioverchar = extra.prioverchar;
+	const int alphafactor = extra.alpha;
+	const bool alpha_enabled = extra.alpha_enabled;
+	const u8 alpha_pen = m_state.m_poly_alpha_pen;
+	const int fogfactor = 0xff - extra.fogfactor;
+	const int fadefactor = 0xff - extra.fadefactor;
 	rgbaint_t fogcolor(extra.fogcolor);
 	rgbaint_t fadecolor(extra.fadecolor);
 	u8 *const source = (u8 *)extra.source + y_index * extra.line_modulo;
@@ -282,7 +265,27 @@ void namcos22_renderer::renderscanline_sprite(int32_t scanline, const extent_t &
 	}
 }
 
+inline void namcos22_renderer::dispatch_scanline_poly(scanline_func callback, int clipverts, vertex_t const *clipv)
+{
+	switch (clipverts)
+	{
+		case 3:
+			render_triangle<4>(m_cliprect, render_delegate(callback, this), clipv[0], clipv[1], clipv[2]);
+			break;
 
+		case 4:
+			render_polygon<4,4>(m_cliprect, render_delegate(callback, this), clipv);
+			break;
+
+		case 5:
+			render_polygon<5,4>(m_cliprect, render_delegate(callback, this), clipv);
+			break;
+
+		case 6:
+			render_polygon<6,4>(m_cliprect, render_delegate(callback, this), clipv);
+			break;
+	}
+}
 
 /*********************************************************************************************/
 
@@ -292,11 +295,11 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 	vertex_t clipv[6];
 	int clipverts;
 	int vertnum;
-	int direct = node->data.quad.direct;
+	const bool direct = node->data.quad.direct;
 
 	// scene clip
-	int cx = 320 + node->data.quad.vx;
-	int cy = 240 + node->data.quad.vy;
+	const int cx = 320 + node->data.quad.vx;
+	const int cy = 240 + node->data.quad.vy;
 	m_cliprect.set(cx + node->data.quad.vl, cx - node->data.quad.vr - 1, cy + node->data.quad.vu, cy - node->data.quad.vd - 1);
 	m_cliprect &= screen.visible_area();
 
@@ -320,7 +323,7 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 
 		for (vertnum = 0; vertnum < clipverts; vertnum++)
 		{
-			poly3d_t ooz = 1.0 / clipv[vertnum].p[0];
+			const poly3d_t ooz = 1.0 / clipv[vertnum].p[0];
 			clipv[vertnum].x = cx + clipv[vertnum].x * ooz;
 			clipv[vertnum].y = cy - clipv[vertnum].y * ooz;
 			clipv[vertnum].p[0] = ooz;
@@ -336,7 +339,7 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 		clipverts = 4;
 		for (vertnum = 0; vertnum < 4; vertnum++)
 		{
-			poly3d_t ooz = node->data.quad.v[vertnum].z;
+			const poly3d_t ooz = node->data.quad.v[vertnum].z;
 			clipv[vertnum].x = cx + node->data.quad.v[vertnum].x;
 			clipv[vertnum].y = cy - node->data.quad.v[vertnum].y;
 			clipv[vertnum].p[0] = ooz;
@@ -346,17 +349,16 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 		}
 	}
 
-	int color = node->data.quad.color;
-	int cz_value = node->data.quad.cz_value;
-	int cz_type = node->data.quad.cz_type;
-	int cz_adjust = node->data.quad.cz_adjust;
-	int objectflags = node->data.quad.objectflags;
+	const int color = node->data.quad.color;
+	const int cz_value = node->data.quad.cz_value;
+	const int cz_type = node->data.quad.cz_type;
+	const int cz_adjust = node->data.quad.cz_adjust;
+	const int objectflags = node->data.quad.objectflags;
 
 	namcos22_object_data &extra = object_data().next();
 
 	extra.destbase = &bitmap;
 	extra.pfade_enabled = false;
-	extra.zfog_enabled = false;
 	extra.alpha_enabled = false;
 	extra.shade_enabled = true;
 	extra.texture_enabled = true;
@@ -373,7 +375,7 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 	if (m_state.m_is_ss22)
 	{
 		// global fade
-		if (m_state.m_mixer_flags & 1)
+		if (BIT(m_state.m_mixer_flags, 0))
 		{
 			extra.fadefactor = m_state.m_screen_fade_factor;
 			extra.fadecolor.set(0, m_state.m_screen_fade_r, m_state.m_screen_fade_g, m_state.m_screen_fade_b);
@@ -388,10 +390,10 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 		extra.alpha_enabled = (color & 0x7f) != m_state.m_poly_alpha_color;
 
 		// poly fog
-		if (~color & 0x80)
+		if (BIT(~color, 7))
 		{
-			int bank = m_state.m_czattr[6] >> (cz_type * 2) & 3;
-			int bank_enabled = m_state.m_czattr[4] >> (bank * 4) & 4;
+			const int bank = m_state.m_czattr[6] >> (cz_type * 2) & 3;
+			const bool bank_enabled = m_state.m_czattr[4] >> (bank * 4) & 4;
 
 			if (bank_enabled)
 			{
@@ -403,56 +405,51 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 
 				extra.fogcolor.set(0, m_state.m_fog_r, m_state.m_fog_g, m_state.m_fog_b);
 
-				if (direct)
-				{
-					int fogfactor = m_state.m_recalc_czram[bank][cz_value] + delta;
-					extra.fogfactor = std::clamp(fogfactor, 0, 0xff);
-				}
-				else
-				{
-					extra.zfog_enabled = true;
-					extra.cz_sdelta = delta;
-					extra.czram = m_state.m_recalc_czram[bank].get();
-				}
+				const int fogfactor = m_state.m_recalc_czram[bank][cz_value] + delta;
+				extra.fogfactor = std::clamp(fogfactor, 0, 0xff);
 			}
 		}
 	}
 	else
 	{
 		// poly fog
-		if (~color & 0x80)
+		if (BIT(~color, 7))
 		{
-			int cz_color = cz_type & nthbyte(&m_state.m_fog_colormask, cz_type);
+			const int cz_color = cz_type & nthbyte(&m_state.m_fog_colormask, cz_type);
 			extra.fogcolor.set(0, m_state.m_fog_r_per_cztype[cz_color], m_state.m_fog_g_per_cztype[cz_color], m_state.m_fog_b_per_cztype[cz_color]);
 			extra.fogfactor = nthbyte(m_state.m_czram, cz_type << 13 | cz_value);
 		}
 	}
 
 	// disable textures, shading (and maybe more)
-	if (objectflags & 0xc00000)
+	if (objectflags)
 	{
-		extra.shade_enabled = false;
 		extra.texture_enabled = false;
-	}
+		extra.cmode = 0;
 
-	if (objectflags & 0x200000)
-	{
-		// disable textures?
-		if ((cz_adjust & 0x7f0000) == 0x3a0000)
-			extra.texture_enabled = false;
+		if (objectflags & 6)
+		{
+			// absolute pen from cz_adjust, and shading is disabled
+			extra.pens = &m_state.m_palette->pen(cz_adjust & 0x7fff);
+			extra.shade_enabled = false;
+		}
+		else
+		{
+			// unknown masking? timecris sets pen to 0x3a at the helicopter when it definitely wants 0x1a
+			extra.pens += (cz_adjust >> 16 & 0x7f) & (color | 0x1f);
+		}
 	}
 
 	// disable poly fog
-	if (cz_adjust & 0x800000)
+	if (BIT(cz_adjust, 23))
 	{
-		extra.zfog_enabled = false;
 		extra.fogfactor = 0;
 	}
 
 	if (m_state.m_is_ss22)
-		render_triangle_fan<4>(m_cliprect, render_delegate(&namcos22_renderer::renderscanline_poly_ss22, this), clipverts, clipv);
+		dispatch_scanline_poly(&namcos22_renderer::renderscanline_poly_ss22, clipverts, clipv);
 	else
-		render_triangle_fan<4>(m_cliprect, render_delegate(&namcos22_renderer::renderscanline_poly, this), clipverts, clipv);
+		dispatch_scanline_poly(&namcos22_renderer::renderscanline_poly, clipverts, clipv);
 }
 
 
@@ -471,16 +468,16 @@ void namcos22_renderer::poly3d_drawsprite(
 )
 {
 	gfx_element *gfx = m_state.m_gfxdecode->gfx(2);
-	int sprite_screen_height = (scaley * gfx->height() + 0x8000) >> 16;
-	int sprite_screen_width = (scalex * gfx->width() + 0x8000) >> 16;
+	const int sprite_screen_height = (scaley * gfx->height() + 0x8000) >> 16;
+	const int sprite_screen_width = (scalex * gfx->width() + 0x8000) >> 16;
 	if (sprite_screen_width && sprite_screen_height)
 	{
-		poly3d_t fsx = sx;
-		poly3d_t fsy = sy;
-		poly3d_t fwidth = gfx->width();
-		poly3d_t fheight = gfx->height();
-		poly3d_t fsw = sprite_screen_width;
-		poly3d_t fsh = sprite_screen_height;
+		const poly3d_t fsx = sx;
+		const poly3d_t fsy = sy;
+		const poly3d_t fwidth = gfx->width();
+		const poly3d_t fheight = gfx->height();
+		const poly3d_t fsw = sprite_screen_width;
+		const poly3d_t fsh = sprite_screen_height;
 
 		namcos22_object_data &extra = object_data().next();
 		vertex_t vert[4];
@@ -514,14 +511,14 @@ void namcos22_renderer::poly3d_drawsprite(
 		vert[3].p[1] = fheight;
 
 		// global fade
-		if (m_state.m_mixer_flags & 2 || fade_enabled)
+		if (BIT(m_state.m_mixer_flags, 1) || fade_enabled)
 		{
 			extra.fadefactor = m_state.m_screen_fade_factor;
 			extra.fadecolor.set(0, m_state.m_screen_fade_r, m_state.m_screen_fade_g, m_state.m_screen_fade_b);
 		}
 
 		// sprite fog
-		if (~color & 0x80 && cz_factor > 0)
+		if (BIT(~color, 7) && cz_factor > 0)
 		{
 			extra.fogfactor = cz_factor;
 			extra.fogcolor.set(0, m_state.m_fog_r, m_state.m_fog_g, m_state.m_fog_b);
@@ -551,7 +548,7 @@ void namcos22_renderer::render_sprite(screen_device &screen, bitmap_rgb32 &bitma
 			if (node->data.sprite.linktype == 0xff)
 				code += offset;
 			else
-				code += nthword(&m_state.m_spriteram[0x800/4], offset + node->data.sprite.linktype*4);
+				code += m_state.m_spriteram[0x800/2 + offset + node->data.sprite.linktype*4];
 
 			poly3d_drawsprite(
 				screen,
@@ -695,9 +692,9 @@ void namcos22_renderer::render_scene(screen_device &screen, bitmap_rgb32 &bitmap
 
 float namcos22_state::dspfloat_to_nativefloat(u32 val)
 {
-	s16 mantissa = (s16)val;
+	const s16 mantissa = (s16)val;
 	float result = (float)mantissa;
-	int exponent = (val >> 16) & 0x3f;
+	int exponent = val >> 16 & 0x3f;
 	while (exponent < 0x2e)
 	{
 		result /= 2.0f;
@@ -746,9 +743,9 @@ void namcos22_state::matrix3d_apply_reflection(float m[4][4])
 	float r[4][4];
 	matrix3d_identity(r);
 
-	if (m_reflection & 0x10)
+	if (BIT(m_reflection, 4))
 		r[0][0] = -1.0f;
-	if (m_reflection & 0x20)
+	if (BIT(m_reflection, 5))
 		r[1][1] = -1.0f;
 
 	matrix3d_multiply(m, r);
@@ -796,7 +793,7 @@ void namcos22_state::register_normals(int addr, float m[4][4])
 		if (dotproduct < 0.0f)
 			dotproduct = 0.0f;
 
-		m_LitSurfaceInfo[m_LitSurfaceCount++] = m_camera_ambient + m_camera_power * dotproduct;
+		m_LitSurfaceInfo[m_LitSurfaceCount++] = m_camera_ambient + m_LitSurfaceIntensity * dotproduct;
 	}
 }
 
@@ -823,7 +820,7 @@ void namcos22_state::draw_direct_poly(const u16 *src)
 	if (machine().video().skip_this_frame())
 		return;
 
-	int polys_enabled = m_is_ss22 ? nthbyte(m_mixer, 0x1f) & 1 : 1;
+	const bool polys_enabled = m_is_ss22 ? BIT(nthbyte(m_mixer, 0x1f), 0) : true;
 	if (!polys_enabled) return;
 	/**
 	* word#0:
@@ -850,7 +847,7 @@ void namcos22_state::draw_direct_poly(const u16 *src)
 	*    xx-- ---- // BRI
 	*    --xx xxxx // zpos
 	*/
-	u32 zsort = ((src[1] & 0xfff) << 12) | (src[0] & 0xfff);
+	const u32 zsort = ((src[1] & 0xfff) << 12) | (src[0] & 0xfff);
 	struct namcos22_scenenode *node = m_poly->new_scenenode(machine(), zsort, NAMCOS22_SCENENODE_QUAD);
 
 	if (m_is_ss22)
@@ -884,7 +881,7 @@ void namcos22_state::draw_direct_poly(const u16 *src)
 			p->v = src[1] & 0x0fff;
 		}
 
-		int mantissa = src[5];
+		const int mantissa = src[5];
 		int exponent = src[4] & 0x3f;
 
 		if (mantissa)
@@ -905,7 +902,7 @@ void namcos22_state::draw_direct_poly(const u16 *src)
 		src += 6;
 	}
 
-	node->data.quad.direct = 1;
+	node->data.quad.direct = true;
 	node->data.quad.vx = 0;
 	node->data.quad.vy = 0;
 	node->data.quad.vu = -240;
@@ -983,7 +980,7 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 		return;
 
 	// backface cull one-sided polygons
-	if (flags & 0x0020)
+	if (BIT(flags, 5))
 	{
 		float c1 =
 			(v[2].x*((v[0].z*v[1].y)-(v[0].y*v[1].z)))+
@@ -1047,43 +1044,61 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 	zmax = std::clamp(zmax, 0.0f, (float)0x1fffff);
 	int cz_value = zmax + 0.5f; // not from zsort
 
-	// u, v, bri
+	// u, v
 	for (int i = 0; i < 4; i++)
 	{
-		int bri;
-
 		v[i].u = point_read(0 + i * 2 + addr);
 		v[i].v = point_read(1 + i * 2 + addr);
+	}
 
-		if (m_LitSurfaceCount > 0)
+	// bri
+	if (m_LitSurfaceCount > 0)
+	{
+		// lighting
+		if (m_LitSurfaceGouraud)
 		{
-			// lighting (prelim)
-			int index = m_LitSurfaceIndex++;
-			if (m_LitSurfaceCount > 4)
-				index >>= 2;
-			index %= m_LitSurfaceCount;
+			// Gouraud shading
+			int index = m_LitSurfaceTriangles ? (m_LitSurfaceIndex >> 1) : m_LitSurfaceIndex;
+			const int normal_index[4] = { 0, m_LitSurfaceWidth, m_LitSurfaceWidth + 1, 1 };
+			index = index / (m_LitSurfaceWidth - 1) + index;
 
-			bri = m_LitSurfaceInfo[index];
-		}
-		else if (packetformat & 0x40)
-		{
-			// gourad shading
-			bri = (point_read(i + addr) >> 16) & 0xff;
+			for (int i = 0; i < 4; i++)
+				v[i].bri = m_LitSurfaceInfo[index + normal_index[i]];
+
+			// if using triangles, need to remap the normals a little
+			if (m_LitSurfaceTriangles)
+			{
+				if (m_LitSurfaceIndex & 1)
+					v[0].bri = v[1].bri;
+				else
+					v[2].bri = v[3].bri;
+			}
 		}
 		else
 		{
 			// flat shading
-			bri = color >> 16 & 0xff;
+			for (int i = 0; i < 4; i++)
+				v[i].bri = m_LitSurfaceInfo[m_LitSurfaceIndex];
 		}
-
-		v[i].bri = bri;
+	}
+	else if (packetformat & 0x40)
+	{
+		// Gouraud shading
+		for (int i = 0; i < 4; i++)
+			v[i].bri = point_read(i + addr) >> 16 & 0xff;
+	}
+	else
+	{
+		// flat shading
+		for (int i = 0; i < 4; i++)
+			v[i].bri = color >> 16 & 0xff;
 	}
 
 	// allocate quad
 	struct namcos22_scenenode *node = m_poly->new_scenenode(machine(), zsort, NAMCOS22_SCENENODE_QUAD);
-	node->data.quad.cmode = (v[0].u >> 12) & 0xf;
-	node->data.quad.texturebank = (v[0].v >> 12) & 0xf;
-	node->data.quad.color = (color >> 8) & 0xff;
+	node->data.quad.cmode = v[0].u >> 12 & 0xf;
+	node->data.quad.texturebank = v[0].v >> 12 & 0xf;
+	node->data.quad.color = color >> 8 & 0xff;
 	node->data.quad.cz_value = cz_value >> 8;
 	node->data.quad.cz_type = flags >> 10 & 3;
 	node->data.quad.cz_adjust = m_cz_adjust;
@@ -1100,7 +1115,7 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 		p->bri = v[i].bri;
 	}
 
-	node->data.quad.direct = 0;
+	node->data.quad.direct = false;
 	node->data.quad.vx = m_camera_vx;
 	node->data.quad.vy = m_camera_vy;
 	node->data.quad.vu = m_camera_vu;
@@ -1112,12 +1127,12 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 
 void namcos22_state::blit_quads(int addr, int len, float m[4][4])
 {
-	int finish = addr + len;
+	const int finish = addr + len;
 
 	while (addr < finish)
 	{
-		int packetlength = point_read(addr++);
-		int packetformat = point_read(addr + 0);
+		const int packetlength = point_read(addr++);
+		const int packetformat = point_read(addr + 0);
 		int flags, color, bias;
 
 		/**
@@ -1145,6 +1160,7 @@ void namcos22_state::blit_quads(int addr, int len, float m[4][4])
 				color = point_read(addr + 2);
 				bias = 0;
 				blit_single_quad(color, addr + 3, m, bias, flags, packetformat);
+				m_LitSurfaceIndex++;
 				break;
 
 			case 0x18:
@@ -1158,16 +1174,22 @@ void namcos22_state::blit_quads(int addr, int len, float m[4][4])
 				color = point_read(addr + 2);
 				bias  = point_read(addr + 3);
 				blit_single_quad(color, addr + 4, m, bias, flags, packetformat);
+				m_LitSurfaceIndex++;
 				break;
 
 			case 0x10: /* vertex lighting */
-				/*
-				333401 (opcode)
-				000000  [count] [type]
-				000000  000000  007fff // normal vector
-				000000  000000  007fff // normal vector
-				000000  000000  007fff // normal vector
-				000000  000000  007fff // normal vector
+				/**
+				* word 0: opcode (333401)
+				* word 1: lighting mode, mesh width
+				*         ---x.----.----.----.----.----  use triangles (quads with two duplicated vertices)
+				*         ----.xxxx.----.----.----.----  mesh width
+				*         ----.----.----.----.----.--xx  shading mode (0 = flat, 1 = Gouraud, 2 = Gouraud with shared normals)
+				* word 2: number of normals
+				*         ----.--xx.----.----.----.----  normals in last batch minus 1
+				*         ----.----.xx--.----.----.----  56 extra normals for 1, 84 extra normals for 3
+				*         ----.----.----.----.----.xxxx  number of additional batches
+				* word 3: intensity of diffuse light
+				* words 4-15: four normal vectors
 
 				used in:
 				- acedrive/victlap sparks
@@ -1182,9 +1204,13 @@ void namcos22_state::blit_quads(int addr, int len, float m[4][4])
 				- ridgerac rotating sign before 2nd tunnel
 				- timecris Sherudo's knives
 				*/
-				m_SurfaceNormalFormat = point_read(addr + 3);
 				m_LitSurfaceCount = 0;
 				m_LitSurfaceIndex = 0;
+				m_LitSurfaceGouraud = (point_read(addr + 1) & 3) > 0;
+				m_LitSurfaceWidth = ((point_read(addr + 1) >> 16) & 0xf) + 1;
+				m_LitSurfaceTriangles = ((point_read(addr + 1) >> 20) & 1) > 0;
+				m_LitSurfaceIntensity = ((point_read(addr + 3) & 0xffff) * m_camera_power) >> 15;
+
 				register_normals(addr + 4, m);
 				break;
 
@@ -1215,13 +1241,8 @@ void namcos22_state::blit_quads(int addr, int len, float m[4][4])
 
 void namcos22_state::blit_polyobject(int code, float m[4][4])
 {
-	// list start address, code 5 is special case for pointram
-	int list_addr;
-	bool pointram = (code == 0x5);
-	if (pointram)
-		list_addr = (m_is_ss22) ? 0xf80000 : 0xf00000;
-	else
-		list_addr = point_read(code);
+	// list start address
+	int list_addr = point_read(code);
 
 	m_LitSurfaceCount = 0;
 	m_LitSurfaceIndex = 0;
@@ -1237,15 +1258,10 @@ void namcos22_state::blit_polyobject(int code, float m[4][4])
 				// 0xffffff is end-of-list marker
 				break;
 			}
-			else if (!pointram)
-			{
-				logerror("blit_polyobject unexpected end: addr=0x%06x\n", list_addr-1);
-				break;
-			}
 			object_addr &= 0x00ffffff;
 		}
 
-		u32 chunklength = point_read(object_addr++);
+		const u32 chunklength = point_read(object_addr++);
 		if (chunklength > 0x100)
 		{
 			logerror("blit_polyobject bad chunk length: addr=0x%06x len=0x%x\n", object_addr-1, chunklength);
@@ -1255,8 +1271,8 @@ void namcos22_state::blit_polyobject(int code, float m[4][4])
 		blit_quads(object_addr, chunklength, m);
 	}
 
-	// flag applies to single object (see timecris stage 1-3 car)
-	m_objectflags &= ~0x400000;
+	// flag applies to single object (see timecris stage 1-3 car bonnet)
+	m_objectflags &= ~2;
 }
 
 
@@ -1301,15 +1317,15 @@ void namcos22_state::slavesim_handle_bb0003(const s32 *src)
 	m_reflection = src[0x2] >> 16 & 0x30; // z too?
 	m_cullflip = (m_reflection == 0x10 || m_reflection == 0x20);
 
-	if (m_reflection & 0x10)
+	if (BIT(m_reflection, 4))
 	{
-		int vl = m_camera_vl;
+		const int vl = m_camera_vl;
 		m_camera_vl = m_camera_vr;
 		m_camera_vr = vl;
 	}
-	if (m_reflection & 0x20)
+	if (BIT(m_reflection, 5))
 	{
-		int vu = m_camera_vu;
+		const int vu = m_camera_vu;
 		m_camera_vu = m_camera_vd;
 		m_camera_vd = vu;
 	}
@@ -1327,6 +1343,12 @@ void namcos22_state::slavesim_handle_bb0003(const s32 *src)
 	m_viewmatrix[2][2] = dspfixed_to_nativefloat(src[0x14]);
 
 	matrix3d_apply_reflection(m_viewmatrix);
+
+	// clear model rendering options (see acedrive name entry screen)
+	m_cz_adjust = 0;
+	m_objectshift = 0;
+	m_objectflags = 0;
+
 }
 
 void namcos22_state::slavesim_handle_200002(const s32 *src, int code)
@@ -1402,25 +1424,28 @@ void namcos22_state::slavesim_handle_233002(const s32 *src)
 
 	    cz_adjust:
 	    00000000: common
-	    00020000: adillor arrows on level select screen (no effect?)
-	    00310000: propcycl attract mode particles when Solitar rises (unknown effect)
-	    00390000: "
-	    003d0000: "
-	    003a0000: timecris shoot helicopter (white, but shading enabled)
 	    00800000: alpinr2b cancel fogging on selection screen
 	    00800000: raverace cancel fogging on sky in attract mode
+	    --xx----: pen when textures are disabled with objectflags 003fffff
+	    ----xxxx: pen when textures are disabled with objectflags 005fffff / 009fffff
+
+	    objectshift:
+	    00800000: set at same time as objectflags 009fffff
+	    --xxxxxx: low 22 bits: object z bias adjust (see blit_single_quad)
 
 	    objectflags:
 	    001fffff: common
-	    003fffff: adillor arrows on level select screen
-	    003fffff: propcycl attract mode particles when Solitar rises
-	    003fffff: timecris shoot helicopter
+	    003fffff: alpinerd distant scenery ground level when reaching finish (white)
+	    003fffff: adillor arrows on level select screen (no effect?)
+	    003fffff: propcycl attract mode particles when Solitar rises (unknown effect)
+	    003fffff: timecris shoot helicopter (white, but shading enabled)
 	    005fffff: timecris shoot other destructible object (opaque white, 1 object)
 	    009fffff: cybrcomm shoot enemy with machine gun (opaque white)
+	    009fffff: acedrive/victlap name entry screen (opaque color from cz_adjust lower bits)
 	*/
-	m_cz_adjust = src[1];
-	m_objectshift = src[2];
-	m_objectflags = src[3];
+	m_cz_adjust = src[1] & 0xffffff;
+	m_objectshift = src[2] & 0xffffff;
+	m_objectflags = src[3] >> 21 & 7;
 }
 
 void namcos22_state::simulate_slavedsp()
@@ -1451,9 +1476,9 @@ void namcos22_state::simulate_slavedsp()
 	for (;;)
 	{
 		// hackery! commands should be streamed, not parsed here
-		u16 code = *src++;
-		u16 len = *src++;
-		s32 index = src - (s32 *)m_polygonram.target();
+		const u16 code = *src++;
+		const u16 len = *src++;
+		const s32 index = src - (s32 *)m_polygonram.target();
 
 		// alpinr2b titlescreen includes commands to modify pointram on the fly
 		if (m_gametype == NAMCOS22_ALPINE_RACER_2 && code == 0xfff8)
@@ -1505,7 +1530,7 @@ void namcos22_state::simulate_slavedsp()
 
 		src += len;
 		src++; // should be 0xffff (GOTO command)
-		u16 next = *src++ & 0x7fff; // link to next command
+		const u16 next = *src++ & 0x7fff; // link to next command
 		if (next != (index + len + 1 + 1))
 		{
 			// end of list, normally with a "goto self"
@@ -1528,7 +1553,6 @@ void namcos22_state::draw_polygons()
 	if (m_pdp_render_done && m_slave_simulation_active)
 	{
 		simulate_slavedsp();
-		m_poly->wait("draw_polygons");
 	}
 }
 
@@ -1558,91 +1582,153 @@ void namcos22_state::screen_vblank(int state)
 	}
 }
 
+void namcos22s_state::screen_vblank(int state)
+{
+	namcos22_state::screen_vblank(state);
+
+	if (state)
+		vics_copy_sprite_data();
+}
+
 
 
 /*********************************************************************************************/
 
-void namcos22_state::draw_sprite_group(const u32 *src, const u32 *attr, int num_sprites, int deltax, int deltay, int y_lowres)
+void namcos22s_state::draw_sprites()
 {
+	/*
+	    0x980000:   00060000 00010000 02ff0000 000007ff
+	                   ^                                 misc control
+	                    ^^^^                             base
+	                         ^^^^                        base + num sprites
+	                             ^^^^     ^^^^           deltax
+	                                           ^^^^      deltay
+
+	    0x980010:   00200020 028004ff 032a0509 00000000
+	                ^^^^^^^^                             character size?
+	                         ^^^^^^^^                    window-x related?
+	                                  ^^^^^^^^           window-y related?
+
+	    0x980200-0x98023f:   window clipping registers
+	    0x980400-0x9805ff:   hzoom table
+	    0x980600-0x9807ff:   vzoom table
+	    0x980800-0x980fff:   link table
+
+	    eight words per sprite, start address at 0x984000
+	    additional sorting/color data for sprite at 0x9a0000
+	*/
+
+	/* misc control bits function:
+	    bit 0:      sprites on
+	    bit 1:      ??? (always set, except in alpinr2b. it's not x-resolution)
+	    bit 2:      y-resolution? (always set, except in cybrcycc)
+	*/
+	bool sprites_on = BIT(~m_spriteram[0], 0);
+	bool y_lowres = BIT(~m_spriteram[0], 2);
+
+	const int deltax = m_spriteram[3] + m_spriteram[5] + 0x2d;
+	const int deltay = m_spriteram[6] + (0x2a >> (y_lowres ? 1 : 0));
+
+	const int base = m_spriteram[1]; // alpines/alpinr2b
+	int num_sprites = (m_spriteram[2] - base) + 1;
+
+	if (!sprites_on || num_sprites <= 0 || num_sprites >= 0x400)
+		return;
+
+	u16 *src = &m_spriteram[0x4000/2 + base*8];
+	u16 *attr = &m_attributeram[base*4];
+
 	for (int i = 0; i < num_sprites; i++)
 	{
 		/*
 		src[0]
-		    xxxx.xxxx.xxxx.xxxx | ----.----.----.----  x pos
-		    ----.----.----.---- | xxxx.xxxx.xxxx.xxxx  y pos
+			xxxx.xxxx.xxxx.xxxx  x pos
 
 		src[1]
-		    xxxx.xxxx.xxxx.xxxx | ----.----.----.----  x size
-		    ----.----.----.---- | xxxx.xxxx.xxxx.xxxx  y size
+			xxxx.xxxx.xxxx.xxxx  y pos
 
 		src[2]
-		    xxxx.x---.----.---- | ----.----.----.----  unused
-		    ----.-xxx.----.---- | ----.----.----.----  clip target
-		    ----.----.xxxx.xxxx | ----.----.----.----  linktype
-		    ----.----.----.---- | xxxx.xx--.----.----  no function(?) - 0x400 set in airco22b(invisible sprite)
-		    ----.----.----.---- | ----.--x-.----.----  right justify
-		    ----.----.----.---- | ----.---x.----.----  bottom justify
-		    ----.----.----.---- | ----.----.x---.----  flipx
-		    ----.----.----.---- | ----.----.-xxx.----  cols
-		    ----.----.----.---- | ----.----.----.x---  flipy
-		    ----.----.----.---- | ----.----.----.-xxx  rows
+			xxxx.xxxx.xxxx.xxxx  x size
 
 		src[3]
-		    xxxx.xxxx.xxxx.xxxx | ----.----.----.----  tile number
-		    ----.----.----.---- | xxxx.xxxx.----.----  alpha
-		    ----.----.----.---- | ----.----.xxxx.xxxx  no function(?) - set in timecris when increasing alpha, it's probably not 16bit
+			xxxx.xxxx.xxxx.xxxx  y size
+
+		src[4]
+			xxxx.x---.----.----  unused
+			----.-xxx.----.----  clip target
+			----.----.xxxx.xxxx  linktype
+
+		src[5]
+			xxxx.xx--.----.----  no function(?) - 0x400 set in airco22b(invisible sprite)
+			----.--x-.----.----  right justify
+			----.---x.----.----  bottom justify
+			----.----.x---.----  flipx
+			----.----.-xxx.----  cols
+			----.----.----.x---  flipy
+			----.----.----.-xxx  rows
+
+		src[6]
+			xxxx.xxxx.xxxx.xxxx  tile number
+
+		src[7]
+			xxxx.xxxx.----.----  alpha
+			----.----.xxxx.xxxx  no function(?) - set in timecris when increasing alpha, it's probably not 16bit
 
 		attr[0]
-		    xxxx.xxxx.----.---- | ----.----.----.----  unused
-		    ----.----.xxxx.xxxx | xxxx.xxxx.xxxx.xxxx  z pos
+			xxxx.xxxx.----.----  unused
+			----.----.xxxx.xxxx  z pos (high)
 
 		attr[1]
-		    xxxx.xxxx.----.---- | ----.----.----.----  unused
-		    ----.----.x---.---- | ----.----.----.----  cz enable
-		    ----.----.-xxx.xxxx | ----.----.----.----  color
-		    ----.----.----.---- | xxxx.xxxx.----.----  unknown flags? - set in airco22b(0x7/0x1, invisible sprite), propcycl score hinge(0xff), cybrcycc at boot(0x2b)
-		    ----.----.----.---- | ----.----.xxxx.xxxx  cz factor (fog aka depth cueing)
-		*/
-		int xpos = (src[0] >> 16) - deltax;
-		int ypos = (src[0] & 0xffff) - deltay;
-		int sizex = src[1] >> 16;
-		int sizey = src[1] & 0xffff;
-		int flipy = src[2] >> 3 & 0x1;
-		int rows = src[2] & 0x7;
-		int linktype = (src[2] & 0x00ff0000) >> 16;
-		int flipx = (src[2] >> 7) & 0x1;
-		int cols = (src[2] >> 4) & 0x7;
-		u32 code = src[3];
-		int tile = code >> 16;
-		int alpha = (code & 0xff00) >> 8;
+			xxxx.xxxx.xxxx.xxxx  z pos (low)
 
-		u32 zcoord = attr[0] & 0x00ffffff;
-		int color = attr[1] >> 16 & 0xff;
-		int cz = attr[1] & 0xff;
+		attr[2]
+			xxxx.xxxx.----.----  unused
+			----.----.x---.----  cz enable
+			----.----.-xxx.xxxx  color
+
+		attr[3]
+			xxxx.xxxx.----.----  unknown flags? - set in airco22b(0x7/0x1, invisible sprite), propcycl score hinge(0xff), cybrcycc at boot(0x2b)
+			----.----.xxxx.xxxx  cz factor (fog aka depth cueing)
+		*/
+		int xpos = src[0] - deltax;
+		int ypos = (src[1]) - deltay;
+		int sizex = src[2];
+		int sizey = src[3];
+		const int flipy = BIT(src[5], 3);
+		int rows = src[5] & 0x7;
+		const int linktype = src[4] & 0xff;
+		const int flipx = BIT(src[5], 7);
+		int cols = src[5] >> 4 & 0x7;
+		const int tile = src[6];
+		const int alpha = src[7] >> 8 & 0xff;
+
+		const u32 zcoord = (attr[0] & 0xff) << 16 | attr[1];
+		const int color = attr[2] & 0xff;
+		const int cz = attr[3] & 0xff;
 
 		// one of these is to override global fade setting?
 		// eg. propcycl time over, where global fade affects score hinge, but not "TIME UP"
-		bool fade_enabled = bool(attr[1] & 0x8000);
+		const bool fade_enabled = BIT(attr[3], 15);
 
 		// priority over textlayer, trusted by testmode and timecris
-		int prioverchar = (cz == 0xfe) ? 1 : 0;
+		const int prioverchar = (cz == 0xfe) ? 1 : 0;
 
 		// set window clipping
-		int clip = src[2] >> 23 & 0xe;
-		int cx_min = -deltax + (s16)(m_spriteram[0x80|clip] >> 16);
-		int cx_max = -deltax + (s16)(m_spriteram[0x80|clip] & 0xffff);
-		int cy_min = -deltay + (s16)(m_spriteram[0x81|clip] >> 16);
-		int cy_max = -deltay + (s16)(m_spriteram[0x81|clip] & 0xffff);
+		const int clip = src[4] >> 6 & 0x1c;
+		const int cx_min = -deltax + (s16)(m_spriteram[0x100 | clip]);
+		const int cx_max = -deltax + (s16)(m_spriteram[0x101 | clip]);
+		const int cy_min = -deltay + (s16)(m_spriteram[0x102 | clip]);
+		const int cy_max = -deltay + (s16)(m_spriteram[0x103 | clip]);
 
 		if (rows == 0) rows = 8;
 		if (cols == 0) cols = 8;
 
 		// right justify
-		if (src[2] & 0x0200)
+		if (BIT(src[5], 9))
 			xpos -= sizex * cols - 1;
 
 		// bottom justify
-		if (src[2] & 0x0100)
+		if (BIT(src[5], 8))
 			ypos -= sizey * rows - 1;
 
 		if (flipy)
@@ -1688,163 +1774,107 @@ void namcos22_state::draw_sprite_group(const u32 *src, const u32 *attr, int num_
 			node->data.sprite.fade_enabled = fade_enabled;
 		}
 
-		src += 4;
-		attr += 2;
+		src += 8;
+		attr += 4;
 	}
 }
 
-void namcos22_state::draw_sprites()
+u16 namcos22s_state::namcos22s_vics_data_r(offs_t offset)
 {
-	const u32 *src;
-	const u32 *attr;
+	return m_vics_data[offset];
+}
 
-#if 0 // show reg contents
-	int i;
-	char msg1[0x1000]={0}, msg2[0x1000]={0};
-	// 980000-98023f (spriteram header)
-	for (i=0x00;i<0x02;i++) {
-		sprintf(msg2,"98%04X %08X %08X %08X %08X\n",i*16,m_spriteram[i*4+0],m_spriteram[i*4+1],m_spriteram[i*4+2],m_spriteram[i*4+3]);
-		strcat(msg1,msg2);
-	}
-	for (i=0x20;i<0x24;i++) {
-		sprintf(msg2,"98%04X %08X %08X %08X %08X\n",i*16,m_spriteram[i*4+0],m_spriteram[i*4+1],m_spriteram[i*4+2],m_spriteram[i*4+3]);
-		strcat(msg1,msg2);
-	}
-	strcat(msg1,"\n");
-	// 940000-94007c (vics control)
-	for (i=0x00;i<0x08;i++) {
-		sprintf(msg2,"94%04X %08X %08X %08X %08X\n",i*16,m_vics_control[i*4+0],m_vics_control[i*4+1],m_vics_control[i*4+2],m_vics_control[i*4+3]);
-		strcat(msg1,msg2);
-	}
-	if (machine().input().code_pressed(KEYCODE_S))
-		popmessage("%s",msg1);
-	else popmessage("[S] shows sprite/vics regs");
-#endif
-	/*
-	    0x980000:   00060000 00010000 02ff0000 000007ff
-	                   ^                                 misc control
-	                    ^^^^                             base
-	                         ^^^^                        base + num sprites
-	                             ^^^^     ^^^^           deltax
-	                                           ^^^^      deltay
-
-	    0x980010:   00200020 028004ff 032a0509 00000000
-	                ^^^^^^^^                             character size?
-	                         ^^^^^^^^                    window-x related?
-	                                  ^^^^^^^^           window-y related?
-
-	    0x980200-0x98023f:   window clipping registers
-	    0x980400-0x9805ff:   hzoom table
-	    0x980600-0x9807ff:   vzoom table
-	    0x980800-0x980fff:   link table
-
-	    eight words per sprite, start address at 0x984000
-	    additional sorting/color data for sprite at 0x9a0000
-	*/
-
-	/* misc control bits function:
-	    bit 0:      sprites on
-	    bit 1:      ??? (always set, except in alpinr2b. it's not x-resolution)
-	    bit 2:      y-resolution? (always set, except in cybrcycc)
-	*/
-	int sprites_on = (m_spriteram[0] >> 16 & 1) ? 0 : 1;
-	int y_lowres = (m_spriteram[0] >> 16 & 4) ? 0 : 1;
-
-	int deltax = (m_spriteram[1] & 0xffff) + (m_spriteram[2] & 0xffff) + 0x2d;
-	int deltay = (m_spriteram[3] >> 16) + (0x2a >> y_lowres);
-
-	int base = m_spriteram[0] & 0xffff; // alpines/alpinr2b
-	int num_sprites = ((m_spriteram[1] >> 16) - base) + 1;
-
-	// airco22b doesn't use spriteset #1
-	if (m_gametype == NAMCOS22_AIR_COMBAT22)
-		num_sprites = 0;
-
-	if (sprites_on && num_sprites > 0 && num_sprites < 0x400)
-	{
-		src = &m_spriteram[0x04000/4 + base*4];
-		attr = &m_spriteram[0x20000/4 + base*2];
-		draw_sprite_group(src, attr, num_sprites, deltax, deltay, y_lowres);
-	}
-
-	/* VICS RAM provides two additional banks (also many unknown regs here) */
-	/*
-	0x940000 -x------       sprite chip busy?
-	0x940018 xxxx----       clr.w   $940018.l
-
-	0x940030 xxxxxxxx       0x0600000 - misc control
-	0x940034 xxxxxxxx       0x3070b0f
-
-	0x940040 xxxxxxxx       sprite attribute size             high bit means busy?
-	0x940048 xxxxxxxx       sprite attribute list baseaddr    high bit means busy?
-	0x940050 xxxxxxxx       sprite color size                 high bit means busy?
-	0x940058 xxxxxxxx       sprite color list baseaddr        high bit means busy?
-
-	0x940060..0x94007c      set#2
-	*/
-
-	sprites_on = (m_vics_control[0x30/4] >> 24 & 1) ? 0 : 1;
-	y_lowres = (m_vics_control[0x30/4] >> 24 & 4) ? 0 : 1;
-
-	// where do the games store the number of sprites to be processed by vics???
-	// the current default implementation (using spritelist size) is clearly wrong and causes problems in dirtdash and airco22b
-	num_sprites = m_vics_control[0x40/4] >> 4 & 0x1ff; // no +1
-
-	// dirtdash sprite list starts at xxx4, number of sprites is stored in xxx0, it doesn't use set#2
-	if (m_gametype == NAMCOS22_DIRT_DASH)
-		num_sprites = (m_vics_data[(m_vics_control[0x48/4] & 0x4000)/4] & 0xff) + 1;
-
-	if (sprites_on && num_sprites > 0)
-	{
-		src = &m_vics_data[(m_vics_control[0x48/4] & 0xffff)/4];
-		attr = &m_vics_data[(m_vics_control[0x58/4] & 0xffff)/4];
-		draw_sprite_group(src, attr, num_sprites, deltax, deltay, y_lowres);
-	}
-
-	num_sprites = m_vics_control[0x60/4] >> 4 & 0x1ff; // no +1
-
-	// airco22b number of sprites for set#2 is stored in set#1 - it does not use set 1, or main set for sprites
-	if (m_gametype == NAMCOS22_AIR_COMBAT22)
-	{
-		sprites_on = (m_vics_data[(m_vics_control[0x48/4] & 0xffff)/4] >> 16 & 1) ? 0 : 1;
-		num_sprites = (m_vics_data[(m_vics_control[0x48/4] & 0xffff)/4+1] >> 16) + 1;
-	}
-
-	if (sprites_on && num_sprites > 0)
-	{
-		src = &m_vics_data[(m_vics_control[0x68/4] & 0xffff)/4];
-		attr = &m_vics_data[(m_vics_control[0x78/4] & 0xffff)/4];
-		draw_sprite_group(src, attr, num_sprites, deltax, deltay, y_lowres);
-	}
+void namcos22s_state::namcos22s_vics_data_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_vics_data[offset]);
 }
 
 u32 namcos22s_state::namcos22s_vics_control_r(offs_t offset)
 {
-	u32 ret = m_vics_control[offset];
-
-	switch (offset*4)
-	{
-		// reg 0, status register?
-		// high byte is read in timecris and lower half is expected to be 0
-		case 0x00:
-			ret = 0;
-			break;
-
-		// sprite attr/color size regs: high bit is busy/ready?
-		// dirtdash reads these and waits for it to become 0
-		case 0x40: case 0x50: case 0x60: case 0x70:
-			ret &= 0x7fffffff;
-			break;
-
-		default:
-			break;
-	}
-	return ret;
+	if (offset == 0) // reg 0, status register? high byte is read in timecris and lower half is expected to be 0
+		return 0;
+	else
+		return m_vics_control[offset];
 }
 
 void namcos22s_state::namcos22s_vics_control_w(offs_t offset, u32 data, u32 mem_mask)
 {
 	COMBINE_DATA(&m_vics_control[offset]);
+}
+
+u16 namcos22s_state::namcos22s_spriteram_r(offs_t offset)
+{
+	return m_spriteram[offset];
+}
+
+void namcos22s_state::namcos22s_spriteram_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_spriteram[offset]);
+}
+
+u16 namcos22s_state::namcos22s_attributeram_r(offs_t offset)
+{
+	return m_attributeram[offset];
+}
+
+void namcos22s_state::namcos22s_attributeram_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_attributeram[offset]);
+}
+
+void namcos22s_state::vics_copy_sprite_data()
+{
+	/* VICS provides a 64kB buffer for the main CPU to write sprite data during active display
+	   During vblank it copies data to the sprite chip (C374); up to four blocks may be copied
+
+	0x940000 -x------       VICS/sprite chip busy? (timecris)
+	0x940018 xxxx----       cleared to 0 (timecris)
+	0x940030 xxxxxxxx       set to 0x06000000
+	0x940034 xxxxxxxx       set to 0x03070b0f
+	0x940038 xxxxxxxx       cleared to 0
+
+	0x940040-0x94007f       four sets of registers, four 32-bit words each
+	x------- -------- -------- --------  cleared when transfer complete? (dirtdash reads high bit and waits until clear)
+	-x------ -------- -------- --------  0 to copy to sprite RAM, 1 to copy to attribute RAM
+	----xxxx -------- -------- --------  size of transfer in bytes
+	-------- xxxxxxxx -------- --------  unknown; set to 0x04000000 when initialized/inactive, 0x00010000 when active
+	-------- -------- ----xxxx --------  VICS RAM source address
+	-------- -------- -------- ----xxxx  sprite/attribute RAM destination address
+	*/
+
+	for (int offset = 0x40; offset < 0x80; offset += 0x10)
+	{
+		if ((m_vics_control[offset / 4] & 0xf0000000) == 0)
+			continue;
+
+		int size = (m_vics_control[(offset + 0x0) / 4] & 0xffff) / 2;
+		const int src = (m_vics_control[(offset + 0x8) / 4] & 0xffff) / 2;
+		const int dst = (m_vics_control[(offset + 0xc) / 4] & 0xffff) / 2;
+
+		// make sure we don't read past the end of m_vics_data[]
+		size = std::min(size, (int)m_vics_data.length() - src);
+
+		if (m_vics_control[offset / 4] & 0x1000000)
+		{
+			// make sure we don't write past the end of m_attributeram[]
+			if (UNEXPECTED(dst >= (int)m_attributeram.length()))
+				continue;
+			size = std::min(size, (int)m_attributeram.length() - dst);
+
+			std::copy_n(&m_vics_data[src], size, &m_attributeram[dst]);
+		}
+		else
+		{
+			// make sure we don't write past the end of m_spriteram[]
+			if (UNEXPECTED(dst >= (int)m_spriteram.length()))
+				continue;
+			size = std::min(size, (int)m_spriteram.length() - dst);
+
+			std::copy_n(&m_vics_data[src], size, &m_spriteram[dst]);
+		}
+
+		m_vics_control[offset / 4] &= ~0xf0000000;
+	}
 }
 
 
@@ -1853,7 +1883,7 @@ void namcos22s_state::namcos22s_vics_control_w(offs_t offset, u32 data, u32 mem_
 
 TILE_GET_INFO_MEMBER(namcos22_state::get_text_tile_info)
 {
-	u16 data = nthword(m_textram, tile_index);
+	const u16 data = nthword(m_textram, tile_index);
 	/**
 	* xxxx.----.----.---- palette select
 	* ----.xx--.----.---- flip
@@ -1864,19 +1894,19 @@ TILE_GET_INFO_MEMBER(namcos22_state::get_text_tile_info)
 
 void namcos22_state::namcos22_textram_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	u32 prev = m_textram[offset];
+	const u32 prev = m_textram[offset];
 	COMBINE_DATA(&m_textram[offset]);
 	if (prev != m_textram[offset])
 	{
-		m_bgtilemap->mark_tile_dirty(offset * 2);
-		m_bgtilemap->mark_tile_dirty(offset * 2 + 1);
+		m_text_tilemap->mark_tile_dirty(offset * 2);
+		m_text_tilemap->mark_tile_dirty(offset * 2 + 1);
 	}
 	namcos22_cgram_w(offset + 0x1e000/4, data, mem_mask);
 }
 
 void namcos22_state::namcos22_cgram_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	u32 prev = m_cgram[offset];
+	const u32 prev = m_cgram[offset];
 	COMBINE_DATA(&m_cgram[offset]);
 	if (prev != m_cgram[offset])
 		m_gfxdecode->gfx(0)->mark_dirty(offset/32);
@@ -1899,9 +1929,9 @@ void namcos22_state::posirq_update()
 TIMER_CALLBACK_MEMBER(namcos22_state::posirq_callback)
 {
 	// hblank irq line differs between s22/ss22 (see syscon)
-	int line = (m_is_ss22) ? 1 : 0;
+	const int line = (m_is_ss22) ? 1 : 0;
 
-	if (m_irq_enabled & (1 << line))
+	if (BIT(m_irq_enabled, line))
 	{
 		m_irq_state |= (1 << line);
 		m_maincpu->set_input_line(m_syscontrol[line] & 7, ASSERT_LINE);
@@ -1987,7 +2017,7 @@ u16 namcos22s_state::spotram_r(offs_t offset)
 	if (offset == 2)
 	{
 		// read
-		u16 ret = m_spotram[m_spotram_address >> 1 & 0x7ff];
+		const u16 ret = m_spotram[m_spotram_address >> 1 & 0x7ff];
 
 		if (!machine().side_effects_disabled())
 			m_spotram_address += 2;
@@ -2031,19 +2061,19 @@ void namcos22s_state::namcos22s_mix_text_layer(screen_device &screen, bitmap_rgb
 	rgbaint_t rgb;
 
 	// prepare alpha
-	u8 alpha_check12 = nthbyte(m_mixer, 0x12);
-	u8 alpha_check13 = nthbyte(m_mixer, 0x13);
-	u8 alpha_mask    = nthbyte(m_mixer, 0x14) & 0xf;
-	u8 alpha_factor  = nthbyte(m_mixer, 0x15);
+	const u8 alpha_check12 = nthbyte(m_mixer, 0x12);
+	const u8 alpha_check13 = nthbyte(m_mixer, 0x13);
+	const u8 alpha_mask    = nthbyte(m_mixer, 0x14) & 0xf;
+	const u8 alpha_factor  = nthbyte(m_mixer, 0x15);
 
 	// prepare spot
-	bool spot_enabled = (m_spotram_enable & 1) && (m_chipselect & 0xc000);
-	int spot_factor = (m_spot_factor < 0x100) ? 0 : m_spot_factor & 0xff;
-	int spot_palbase = m_text_palbase >> 8 & 3; // src[x] >> 8 & 3
+	const bool spot_enabled = BIT(m_spotram_enable, 0) && (m_chipselect & 0xc000);
+	const int spot_factor = (m_spot_factor < 0x100) ? 0 : m_spot_factor & 0xff;
+	const int spot_palbase = m_text_palbase >> 8 & 3; // src[x] >> 8 & 3
 
 	// prepare fader
-	bool fade_enabled = (m_mixer_flags & 2) && m_screen_fade_factor;
-	int fade_factor = 0xff - m_screen_fade_factor;
+	const bool fade_enabled = BIT(m_mixer_flags, 1) && m_screen_fade_factor;
+	const int fade_factor = 0xff - m_screen_fade_factor;
 	rgbaint_t fade_color(0, m_screen_fade_r, m_screen_fade_g, m_screen_fade_b);
 
 	// mix textlayer with poly/sprites
@@ -2104,13 +2134,13 @@ void namcos22_state::namcos22_mix_text_layer(screen_device &screen, bitmap_rgb32
 	const u8 *blut = &m_gamma_proms[0x200];
 
 	// prepare fader and shadow factor
-	bool fade_enabled = (m_screen_fade_r != 0x100 || m_screen_fade_g != 0x100 || m_screen_fade_b != 0x100);
-	u32 fade_r_add = (m_screen_fade_r > 0x100) ? (1 << 16) : 0;
-	u32 fade_g_add = (m_screen_fade_g > 0x100) ? (1 << 8) : 0;
-	u32 fade_b_add = (m_screen_fade_b > 0x100) ? 1 : 0;
-	bool fade_white = fade_r_add || fade_g_add || fade_b_add;
+	const bool fade_enabled = (m_screen_fade_r != 0x100 || m_screen_fade_g != 0x100 || m_screen_fade_b != 0x100);
+	const u32 fade_r_add = (m_screen_fade_r > 0x100) ? (1 << 16) : 0;
+	const u32 fade_g_add = (m_screen_fade_g > 0x100) ? (1 << 8) : 0;
+	const u32 fade_b_add = (m_screen_fade_b > 0x100) ? 1 : 0;
+	const bool fade_white = fade_r_add || fade_g_add || fade_b_add;
 
-	bool shadow_enabled = (m_mixer_flags & 0x100) != 0; // ? (ridgerac is the only game not using shadow)
+	const bool shadow_enabled = BIT(m_mixer_flags, 8); // ? (ridgerac is the only game not using shadow)
 
 	rgbaint_t fade_color(0, m_screen_fade_r, m_screen_fade_g, m_screen_fade_b);
 	rgbaint_t rgb_mix[3] = {
@@ -2160,22 +2190,22 @@ void namcos22_state::namcos22_mix_text_layer(screen_device &screen, bitmap_rgb32
 			}
 
 			// apply gamma
-			dest[x] = (rlut[(pixel >> 16) & 0xff] << 16) | (glut[(pixel >> 8) & 0xff] << 8) | blut[pixel & 0xff];
+			dest[x] = (rlut[pixel >> 16 & 0xff] << 16) | (glut[pixel >> 8 & 0xff] << 8) | blut[pixel & 0xff];
 		}
 	}
 }
 
 void namcos22_state::update_text_rowscroll()
 {
-	u64 frame = m_screen->frame_number();
+	const u64 frame = m_screen->frame_number();
 	if (frame != m_rs_frame)
 	{
 		m_rs_frame = frame;
 		m_lastrow = 0;
 	}
 
-	int scroll_x = (m_tilemapattr[0] - 0x35c) & 0x3ff;
-	int y = std::min(m_screen->vpos(), 480);
+	const int scroll_x = (m_tilemapattr[0] - 0x35c) & 0x3ff;
+	const int y = std::min(m_screen->vpos(), 480);
 
 	// save x scroll value until current scanline
 	for (int i = m_lastrow; i < y; i++)
@@ -2186,32 +2216,32 @@ void namcos22_state::update_text_rowscroll()
 void namcos22_state::apply_text_scroll()
 {
 	update_text_rowscroll();
-	int scroll_y = m_tilemapattr[1] & 0x3ff;
+	const int scroll_y = m_tilemapattr[1] & 0x3ff;
 
-	m_bgtilemap->set_scrolly(0, scroll_y);
+	m_text_tilemap->set_scrolly(0, scroll_y);
 	for (int i = 0; i < 0x400; i++)
-		m_bgtilemap->set_scrollx(i, m_rowscroll[0]);
+		m_text_tilemap->set_scrollx(i, m_rowscroll[0]);
 
 	// apply current frame x scroll updates to tilemap
 	for (int i = 0; i < 480; i++)
-		m_bgtilemap->set_scrollx((i + scroll_y + 4) & 0x3ff, m_rowscroll[i]);
+		m_text_tilemap->set_scrollx((i + scroll_y + 4) & 0x3ff, m_rowscroll[i]);
 }
 
 void namcos22_state::draw_text_layer(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
 	apply_text_scroll();
-	m_bgtilemap->set_palette_offset(m_text_palbase);
+	m_text_tilemap->set_palette_offset(m_text_palbase);
 
-	m_bgtilemap->draw(screen, *m_mix_bitmap, cliprect, 0, 2, 3);
+	m_text_tilemap->draw(screen, *m_mix_bitmap, cliprect, 0, 2, 3);
 	namcos22_mix_text_layer(screen, bitmap, cliprect);
 }
 
 void namcos22s_state::draw_text_layer(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
 	apply_text_scroll();
-	m_bgtilemap->set_palette_offset(m_text_palbase);
+	m_text_tilemap->set_palette_offset(m_text_palbase);
 
-	m_bgtilemap->draw(screen, *m_mix_bitmap, cliprect, 0, 4, 4);
+	m_text_tilemap->draw(screen, *m_mix_bitmap, cliprect, 0, 4, 4);
 	namcos22s_mix_text_layer(screen, bitmap, cliprect, 4);
 }
 
@@ -2221,7 +2251,7 @@ void namcos22s_state::draw_text_layer(screen_device &screen, bitmap_rgb32 &bitma
 
 void namcos22_state::namcos22_paletteram_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	u32 prev = m_paletteram[offset];
+	const u32 prev = m_paletteram[offset];
 	COMBINE_DATA(&m_paletteram[offset]);
 	if (prev != m_paletteram[offset])
 		m_dirtypal[offset & (0x7fff/4)] = 1;
@@ -2235,10 +2265,10 @@ void namcos22_state::update_palette()
 		{
 			for (int j = 0; j < 4; j++)
 			{
-				int which = i * 4 + j;
-				int r = nthbyte(m_paletteram, which + 0x00000);
-				int g = nthbyte(m_paletteram, which + 0x08000);
-				int b = nthbyte(m_paletteram, which + 0x10000);
+				const int which = i * 4 + j;
+				const int r = nthbyte(m_paletteram, which + 0x00000);
+				const int g = nthbyte(m_paletteram, which + 0x08000);
+				const int b = nthbyte(m_paletteram, which + 0x10000);
 				m_palette->set_pen_color(which, rgb_t(r, g, b));
 			}
 			m_dirtypal[i] = 0;
@@ -2264,13 +2294,13 @@ void namcos22s_state::namcos22s_czattr_w(offs_t offset, u16 data, u16 mem_mask)
 	    00a4 00a4 00a4 00a4 4444 0000 0000 0000 // propcycl in pool
 	    ff80 ff80 ff80 ff80 4444 0000 0000 0000 // propcycl ending
 	*/
-	u16 prev = m_czattr[offset];
+	const u16 prev = m_czattr[offset];
 	COMBINE_DATA(&m_czattr[offset]);
 
 	if (offset == 4)
 	{
 		// invalidate if compare function changed
-		u16 changed = prev ^ m_czattr[offset];
+		const u16 changed = prev ^ m_czattr[offset];
 		for (int bank = 0; bank < 4; bank++)
 			m_cz_was_written[bank] |= changed >> (bank * 4) & 2;
 	}
@@ -2298,7 +2328,7 @@ void namcos22s_state::namcos22s_czram_w(offs_t offset, u32 data, u32 mem_mask)
 		// write enable bit
 		if (~m_czattr[4] >> (bank * 4) & 1)
 		{
-			u32 prev = (m_banked_czram[bank][offset * 2] << 16) | m_banked_czram[bank][offset * 2 + 1];
+			const u32 prev = (m_banked_czram[bank][offset * 2] << 16) | m_banked_czram[bank][offset * 2 + 1];
 			u32 temp = prev;
 			COMBINE_DATA(&temp);
 			m_banked_czram[bank][offset * 2] = temp >> 16;
@@ -2310,7 +2340,7 @@ void namcos22s_state::namcos22s_czram_w(offs_t offset, u32 data, u32 mem_mask)
 
 u32 namcos22s_state::namcos22s_czram_r(offs_t offset)
 {
-	int bank = m_czattr[5] & 3;
+	const int bank = m_czattr[5] & 3;
 	return (m_banked_czram[bank][offset * 2] << 16) | m_banked_czram[bank][offset * 2 + 1];
 }
 
@@ -2322,7 +2352,7 @@ void namcos22s_state::recalc_czram()
 		// this is very slow when emulating, so let's recalculate it to a simpler lookup table
 		if (m_cz_was_written[bank])
 		{
-			int reverse = (m_czattr[4] >> (bank * 4) & 2) ? 0xff : 0;
+			const int reverse = (m_czattr[4] >> (bank * 4) & 2) ? 0xff : 0;
 			int small_val = 0x2000;
 			int small_offset = reverse;
 			int large_val = 0;
@@ -2331,10 +2361,10 @@ void namcos22s_state::recalc_czram()
 
 			for (int i = 0; i < 0x100; i++)
 			{
-				int factor = i ^ reverse;
-				int val = std::min<u16>(m_banked_czram[bank][factor], 0x2000);
-				int start = prev;
-				int end = val;
+				const int factor = i ^ reverse;
+				const int val = std::min<u16>(m_banked_czram[bank][factor], 0x2000);
+				const int start = prev;
+				const int end = val;
 
 				if (i > 0)
 				{
@@ -2376,32 +2406,10 @@ void namcos22s_state::recalc_czram()
 
 void namcos22_state::update_mixer()
 {
-	m_poly->wait("update_mixer");
-#if 0 // show reg contents
-	char msg1[0x1000] = {0}, msg2[0x1000] = {0};
-	int st = 0x000 / 16;
-	for (int i = st; i < (st+3); i++)
-	{
-		sprintf(msg2,"%04X %08X %08X %08X %08X\n", i*16, m_mixer[i*4+0], m_mixer[i*4+1], m_mixer[i*4+2], m_mixer[i*4+3]);
-		strcat(msg1,msg2);
-	}
-	if (1) // + other non-super regs
-	if (!m_is_ss22)
-	{
-		strcat(msg1,"\n");
-		for (int i = 8; i <= 0x20; i += 8)
-		{
-			sprintf(msg2,"%04X %08X %08X %08X %08X\n", i*16, m_mixer[i*4+0], m_mixer[i*4+1], m_mixer[i*4+2], m_mixer[i*4+3]);
-			strcat(msg1,msg2);
-		}
-	}
-	popmessage("%s",msg1);
-#endif
-
 	if (m_is_ss22)
 	{
 		/*
-		        0 1 2 3  4 5 6 7  8 9 a b  c d e f 10       14       18       1c
+		           0 1 2 3  4 5 6 7  8 9 a b  c d e f 10       14       18       1c
 		00824000: ffffff00 00000000 0000007f 00ff006f fe00eded 0f700000 0000037f 00010007 // alpine surfer
 		00824000: ffffff00 00000000 0000007f 00ff0000 1000ff00 0f000000 00ff007f 00010007 // time crisis
 		00824000: ffffff00 00000000 1830407f 00800000 0000007f 0f000000 0000037f 00010007 // trans sprite
@@ -2515,7 +2523,7 @@ u32 namcos22s_state::screen_update_namcos22s(screen_device &screen, bitmap_rgb32
 
 	// background color
 	rgbaint_t bg_color(0, nthbyte(m_mixer, 0x08), nthbyte(m_mixer, 0x09), nthbyte(m_mixer, 0x0a));
-	if (m_mixer_flags & 1 && m_screen_fade_factor)
+	if (BIT(m_mixer_flags, 0) && m_screen_fade_factor)
 	{
 		rgbaint_t fade_color(0, m_screen_fade_r, m_screen_fade_g, m_screen_fade_b);
 		bg_color.blend(fade_color, 0xff - m_screen_fade_factor);
@@ -2523,12 +2531,12 @@ u32 namcos22s_state::screen_update_namcos22s(screen_device &screen, bitmap_rgb32
 	bitmap.fill(bg_color.to_rgba(), cliprect);
 
 	// layers
-	u8 layer = nthbyte(m_mixer, 0x1f);
-	if (layer & 4) draw_text_layer(screen, bitmap, cliprect);
-	if (layer & 2) draw_sprites();
-	if (layer & 1) draw_polygons();
+	const u8 layer = nthbyte(m_mixer, 0x1f);
+	if (BIT(layer, 2)) draw_text_layer(screen, bitmap, cliprect);
+	if (BIT(layer, 1)) draw_sprites();
+	if (BIT(layer, 0)) draw_polygons();
 	m_poly->render_scene(screen, bitmap);
-	if (layer & 4) namcos22s_mix_text_layer(screen, bitmap, cliprect, 6);
+	if (BIT(layer, 2)) namcos22s_mix_text_layer(screen, bitmap, cliprect, 6);
 
 	// apply gamma
 	const u8 *rlut = (const u8 *)&m_mixer[0x100/4];
@@ -2539,10 +2547,10 @@ u32 namcos22s_state::screen_update_namcos22s(screen_device &screen, bitmap_rgb32
 		u32 *const dest = &bitmap.pix(y);
 		for (int x = cliprect.left(); x <= cliprect.right(); x++)
 		{
-			int rgb = dest[x];
-			int r = rlut[NATIVE_ENDIAN_VALUE_LE_BE(3, 0) ^ ((rgb >> 16) & 0xff)];
-			int g = glut[NATIVE_ENDIAN_VALUE_LE_BE(3, 0) ^ ((rgb >> 8) & 0xff)];
-			int b = blut[NATIVE_ENDIAN_VALUE_LE_BE(3, 0) ^ (rgb & 0xff)];
+			const u32 rgb = dest[x];
+			const u8 r = rlut[NATIVE_ENDIAN_VALUE_LE_BE(3, 0) ^ (rgb >> 16 & 0xff)];
+			const u8 g = glut[NATIVE_ENDIAN_VALUE_LE_BE(3, 0) ^ (rgb >> 8 & 0xff)];
+			const u8 b = blut[NATIVE_ENDIAN_VALUE_LE_BE(3, 0) ^ (rgb & 0xff)];
 			dest[x] = (r << 16) | (g << 8) | b;
 		}
 	}
@@ -2558,7 +2566,7 @@ u32 namcos22_state::screen_update_namcos22(screen_device &screen, bitmap_rgb32 &
 	screen.priority().fill(0, cliprect);
 
 	// background color
-	int bg_color = m_bg_palbase | 0xff;
+	const int bg_color = m_bg_palbase | 0xff;
 	bitmap.fill(m_palette->pen(bg_color), cliprect);
 
 	// layers
@@ -2590,23 +2598,15 @@ void namcos22_state::init_tables()
 		save_item(NAME(m_fog_b_per_cztype));
 	}
 
-	// init pointrom
-	m_pointrom_size = memregion("pointrom")->bytes()/3;
-	m_pointrom = std::make_unique<s32[]>(m_pointrom_size);
-	u8* pointrom_low = memregion("pointrom")->base();
-	u8* pointrom_mid = pointrom_low + m_pointrom_size;
-	u8* pointrom_high = pointrom_mid + m_pointrom_size;
-	for (int i = 0; i < m_pointrom_size; i++)
-	{
-		m_pointrom[i] = signed24(pointrom_high[i] << 16 | pointrom_mid[i] << 8 | pointrom_low[i]);
-	}
+	// sign-extend point rom
+	for (int i = 0; i < m_pointrom.length(); i++)
+		m_pointrom[i] = signed24(m_pointrom[i]);
 
 	m_pointram = make_unique_clear<u32[]>(0x20000);
 	save_pointer(NAME(m_pointram), 0x20000);
 
 	// force all texture tiles to be decoded now
-	for (int i = 0; i < m_gfxdecode->gfx(1)->elements(); i++)
-		m_gfxdecode->gfx(1)->get_data(i);
+	m_gfxdecode->gfx(1)->decode_all();
 
 	m_texture_tilemap = (u16 *)memregion("textilemap")->base();
 	m_texture_tiledata = (u8 *)m_gfxdecode->gfx(1)->get_data(0);
@@ -2632,13 +2632,13 @@ void namcos22_state::init_tables()
 			{
 				int ix = x, iy = y;
 
-				if (attr & 4)
+				if (BIT(attr, 2))
 					ix = 15 - ix;
 
-				if (attr & 2)
+				if (BIT(attr, 1))
 					iy = 15 - iy;
 
-				if (attr & 8)
+				if (BIT(attr, 3))
 				{
 					int temp = ix;
 					ix = iy;
@@ -2661,8 +2661,8 @@ void namcos22_state::init_tables()
 			for (int i = 0; i < 0x100000; i++)
 			{
 				int tile = m_texture_tilemap[i];
-				int attr = m_texture_tileattr[i];
-				if ((attr & 0x1) == 0)
+				const int attr = m_texture_tileattr[i];
+				if (BIT(~attr, 0))
 				{
 					tile = (tile & 0x3fff) | 0x8000;
 					m_texture_tilemap[i] = tile;
@@ -2707,9 +2707,9 @@ void namcos22_state::video_start()
 	m_posirq_timer = timer_alloc(FUNC(namcos22_state::posirq_callback), this);
 
 	m_mix_bitmap = std::make_unique<bitmap_ind16>(640, 480);
-	m_bgtilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(namcos22_state::get_text_tile_info)), TILEMAP_SCAN_ROWS, 16, 16, 64, 64);
-	m_bgtilemap->set_scroll_rows(64 * 16); // fake
-	m_bgtilemap->set_transparent_pen(0xf);
+	m_text_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(namcos22_state::get_text_tile_info)), TILEMAP_SCAN_ROWS, 16, 16, 64, 64);
+	m_text_tilemap->set_scroll_rows(64 * 16); // fake
+	m_text_tilemap->set_transparent_pen(0xf);
 
 	m_gfxdecode->gfx(0)->set_source((u8 *)m_cgram.target());
 

@@ -37,20 +37,10 @@ TODO:
     - specific x1turboz features?
 
 per-game/program specific TODO (to be moved to hash file):
-- CZ8FB02 / CZ8FB03: doesn't load at all, they are 2hd floppies apparently;
-- Chack'n Pop: game is too fast, presumably missing wait states;
-- Dragon Buster: it crashed to me once with a obj flag hang;
-- The Goonies (x1 only): goes offsync with the PCG beam positions;
-- Graphtol: sets up x1turboz paletteram, graphic garbage due of it;
-- Gyajiko2: hangs when it's supposed to load the character selection screen, FDC bug?
-- Hydlide 3: can't get the user disk to work properly, could be a bad dump;
-- Lupin the 3rd: don't know neither how to "data load" nor how to "create a character" ... does the game hangs?
 - Might & Magic: uses 0xe80-3 kanji ports, should be a good test case for that;
-- "newtype": trips a z80dma assert, worked around for now;
 - Saziri: doesn't re-initialize the tilemap attribute vram when you start a play, making it to have missing colors if you don't start a play in time;
 - Super Billiards (X1 Pack 14): has a slight PCG timing bug, that happens randomly;
 - Trivia-Q: dunno what to do on the selection screen, missing inputs?
-- X1F Demo ("New X1 Demo"): needs partial updates, but they doesn't cope well with current video system;
 - Ys 2: crashes after the disclaimer screen;
 - Ys 3: missing user disk, to hack it (and play with x1turboz features): bp 81ca,pc += 2
 - Ys 3: never uploads a valid 4096 palette, probably related to the fact that we don't have an user disk
@@ -784,7 +774,7 @@ void x1_state::fdc_w(offs_t offset, uint8_t data)
 			{
 				floppy->ss_w(BIT(data, 4));
 				if(BIT(m_fdc_ctrl, 7) && !BIT(data, 7))
-					m_motor_timer->adjust(attotime::from_seconds(1.2));
+					m_motor_timer->adjust(attotime::from_msec(1200));
 				else if(BIT(data, 7))
 					floppy->mon_w(0);
 			}
@@ -1066,6 +1056,7 @@ void x1_state::ex_gfxram_w(offs_t offset, uint8_t data)
 */
 void x1_state::scrn_w(uint8_t data)
 {
+	m_scrn_reg.video_mode = data & 0xc7;
 	m_scrn_reg.pcg_mode = BIT(data, 5);
 	m_bitmapbank->set_entry(BIT(data, 4));
 	m_scrn_reg.disp_bank = BIT(data, 3);
@@ -1703,8 +1694,8 @@ INPUT_CHANGED_MEMBER(x1_state::nmi_reset)
 
 INPUT_PORTS_START( x1 )
 	PORT_START("FP_SYS") //front panel buttons, hard-wired with the soft reset/NMI lines
-	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CHANGED_MEMBER(DEVICE_SELF, x1_state, ipl_reset,0) PORT_NAME("IPL reset")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CHANGED_MEMBER(DEVICE_SELF, x1_state, nmi_reset,0) PORT_NAME("NMI reset")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(x1_state::ipl_reset), 0) PORT_NAME("IPL reset")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(x1_state::nmi_reset), 0) PORT_NAME("NMI reset")
 
 	PORT_START("SOUND_SW")
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNUSED )
@@ -2075,7 +2066,7 @@ TIMER_CALLBACK_MEMBER(x1_state::rtc_tick_cb)
 	if((m_rtc.year & 0xf0) >= 0xa0)             { m_rtc.year = 0; } //roll over
 }
 
-MACHINE_RESET_MEMBER(x1_state,x1)
+void x1_state::machine_reset()
 {
 	//uint8_t *ROM = memregion("x1_cpu")->base();
 	int i;
@@ -2125,9 +2116,9 @@ MACHINE_RESET_MEMBER(x1_state,x1)
 	m_fdc->dden_w(0);
 }
 
-MACHINE_RESET_MEMBER(x1_state,x1turbo)
+void x1turbo_state::machine_reset()
 {
-	MACHINE_RESET_CALL_MEMBER( x1 );
+	x1_state::machine_reset();
 	m_is_turbo = 1;
 	m_ex_bank = 0x10;
 
@@ -2171,6 +2162,7 @@ void x1_state::machine_start()
 	save_pointer(NAME(m_work_ram), 0x10000*0x10);
 	save_pointer(NAME(m_emm_ram), 0x1000000);
 	save_pointer(NAME(m_pcg_ram), 0x1800);
+	save_item(STRUCT_MEMBER(m_scrn_reg, video_mode));
 
 	m_gfxdecode->set_gfx(3, std::make_unique<gfx_element>(m_palette, x1_pcg_8x8, m_pcg_ram.get(), 0, 1, 0));
 }
@@ -2205,7 +2197,9 @@ void x1_state::x1(machine_config &config)
 	ctc.zc_callback<1>().set("ctc", FUNC(z80ctc_device::trg1));
 	ctc.zc_callback<2>().set("ctc", FUNC(z80ctc_device::trg2));
 
-	X1_KEYBOARD(config, "x1kb", 0);
+	auto &x1kb(X1_KEYBOARD(config, "x1kb"));
+	x1kb.flag_cb().set(FUNC(x1_state::key_irq_flag_r));
+	x1kb.ack_cb().set(FUNC(x1_state::key_irq_ack_r));
 
 	i8255_device &ppi(I8255A(config, "ppi8255_0"));
 	ppi.in_pa_callback().set(FUNC(x1_state::x1_porta_r));
@@ -2215,15 +2209,15 @@ void x1_state::x1(machine_config &config)
 	ppi.out_pb_callback().set(FUNC(x1_state::x1_portb_w));
 	ppi.out_pc_callback().set(FUNC(x1_state::x1_portc_w));
 
-	MCFG_MACHINE_RESET_OVERRIDE(x1_state,x1)
-
 	/* video hardware */
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_refresh_hz(60);
 	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC(2500)); /* not accurate */
 	m_screen->set_size(640, 480);
 	m_screen->set_visarea(0, 640-1, 0, 480-1);
 	m_screen->set_screen_update(FUNC(x1_state::screen_update_x1));
+	// add a saner default for both interlace and progressive modes
+	m_screen->set_default_position(1.100, 0.050, 1.100, 0.050);
 
 	HD6845S(config, m_crtc, (VDP_CLOCK/48)); //unknown divider
 	m_crtc->set_screen(m_screen);
@@ -2241,30 +2235,30 @@ void x1_state::x1(machine_config &config)
 	FLOPPY_CONNECTOR(config, "fdc:2", x1_floppies, "525dd", x1_state::floppy_formats).enable_sound(true);
 	FLOPPY_CONNECTOR(config, "fdc:3", x1_floppies, "525dd", x1_state::floppy_formats).enable_sound(true);
 
-	SOFTWARE_LIST(config, "flop_list").set_original("x1_flop");
-
+	// TODO: convert to CZ- expansion unit, verify compatibility with x68k if any.
 	GENERIC_CARTSLOT(config, m_cart, generic_plain_slot, "x1_cart", "bin,rom");
 
-	SPEAKER(config, "lspeaker").front_left();
-	SPEAKER(config, "rspeaker").front_right();
+	SPEAKER(config, "speaker", 2).front();
 
 	// TODO: fix thru schematics (formation of resistors tied to ABC outputs)
 	ay8910_device &ay(AY8910(config, "ay", MAIN_CLOCK/8));
 	ay.port_a_read_callback().set_ioport("P1");
 	ay.port_b_read_callback().set_ioport("P2");
-	ay.add_route(ALL_OUTPUTS, "lspeaker", 0.25);
-	ay.add_route(ALL_OUTPUTS, "rspeaker", 0.25);
+	ay.add_route(ALL_OUTPUTS, "speaker", 0.25, 0);
+	ay.add_route(ALL_OUTPUTS, "speaker", 0.25, 1);
 
 	CASSETTE(config, m_cassette);
 	m_cassette->set_formats(x1_cassette_formats);
 	m_cassette->set_default_state(CASSETTE_STOPPED | CASSETTE_MOTOR_DISABLED | CASSETTE_SPEAKER_ENABLED);
-	m_cassette->add_route(ALL_OUTPUTS, "lspeaker", 0.25).add_route(ALL_OUTPUTS, "rspeaker", 0.10);
+	m_cassette->add_route(ALL_OUTPUTS, "speaker", 0.25, 0).add_route(ALL_OUTPUTS, "speaker", 0.10, 1);
 	m_cassette->set_interface("x1_cass");
-
-	SOFTWARE_LIST(config, "cass_list").set_original("x1_cass");
 
 	TIMER(config, "keyboard_timer").configure_periodic(FUNC(x1_state::sub_keyboard_cb), attotime::from_hz(250));
 	TIMER(config, "cmt_wind_timer").configure_periodic(FUNC(x1_state::cmt_seek_cb), attotime::from_hz(16));
+
+	SOFTWARE_LIST(config, "cass_list").set_original("x1_cass");
+	SOFTWARE_LIST(config, "flop_list").set_original("x1_flop");
+	SOFTWARE_LIST(config, "flop_generic_list").set_compatible("generic_flop_525").set_filter("x1");
 }
 
 void x1turbo_state::x1turbo(machine_config &config)
@@ -2273,8 +2267,7 @@ void x1turbo_state::x1turbo(machine_config &config)
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &x1turbo_state::x1turbo_mem);
 	m_maincpu->set_daisy_config(x1turbo_daisy);
-
-	MCFG_MACHINE_RESET_OVERRIDE(x1_state,x1turbo)
+	m_maincpu->busack_cb().set(m_dma, FUNC(z80dma_device::bai_w));
 
 	m_iobank->set_map(&x1turbo_state::x1turbo_io_banks);
 
@@ -2282,7 +2275,7 @@ void x1turbo_state::x1turbo(machine_config &config)
 	sio.out_int_callback().set_inputline(m_maincpu, INPUT_LINE_IRQ0);
 
 	Z80DMA(config, m_dma, MAIN_CLOCK/4);
-	m_dma->out_busreq_callback().set_inputline(m_maincpu, INPUT_LINE_HALT);
+	m_dma->out_busreq_callback().set_inputline(m_maincpu, Z80_INPUT_LINE_BUSREQ);
 	m_dma->out_int_callback().set_inputline(m_maincpu, INPUT_LINE_IRQ0);
 	m_dma->in_mreq_callback().set(FUNC(x1turbo_state::memory_read_byte));
 	m_dma->out_mreq_callback().set(FUNC(x1turbo_state::memory_write_byte));
@@ -2298,8 +2291,8 @@ void x1turbo_state::x1turbo(machine_config &config)
 	m_ctc_ym->zc_callback<0>().set(m_ctc_ym, FUNC(z80ctc_device::trg3));
 
 	YM2151(config, m_ym, MAIN_CLOCK/8);
-	m_ym->add_route(0, "lspeaker", 0.50);
-	m_ym->add_route(1, "rspeaker", 0.50);
+	m_ym->add_route(0, "speaker", 0.50, 0);
+	m_ym->add_route(1, "speaker", 0.50, 1);
 }
 
 /*************************************

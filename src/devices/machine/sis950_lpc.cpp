@@ -40,10 +40,10 @@ TODO:
 #define LOG_TODO   (1U << 2) // log unimplemented registers
 #define LOG_MAP    (1U << 3) // log full remaps
 #define LOG_LPC    (1U << 4) // log LPC legacy regs
-#define LOG_IRQ    (1U << 5) // log IRQ remaps
+#define LOG_IRQ    (1U << 5) // log IRQ remaps and state
 
 #define VERBOSE (LOG_GENERAL | LOG_IO | LOG_TODO | LOG_IRQ)
-//#define LOG_OUTPUT_FUNC osd_printf_warning
+//#define LOG_OUTPUT_FUNC osd_printf_info
 
 #include "logmacro.h"
 
@@ -74,6 +74,14 @@ sis950_lpc_device::sis950_lpc_device(const machine_config &mconfig, const char *
 	, m_smbus(*this, "smbus")
 	, m_fast_reset_cb(*this)
 {
+}
+
+void sis950_lpc_device::device_start()
+{
+	pci_device::device_start();
+
+	m_pci_root->set_pin_mapper(pci_pin_mapper(*this, FUNC(sis950_lpc_device::pin_mapper)));
+	m_pci_root->set_irq_handler(pci_irq_handler(*this, FUNC(sis950_lpc_device::irq_handler)));
 }
 
 void sis950_lpc_device::device_reset()
@@ -118,7 +126,7 @@ void sis950_lpc_device::device_add_mconfig(machine_config &config)
 	constexpr XTAL lpc_pit_clock = XTAL(14'318'181);
 
 	// confirmed 82C54
-	PIT8254(config, m_pit, 0);
+	PIT8254(config, m_pit);
 	// heartbeat IRQ
 	m_pit->set_clk<0>(lpc_pit_clock / 12);
 	m_pit->out_handler<0>().set(FUNC(sis950_lpc_device::pit_out0));
@@ -129,22 +137,42 @@ void sis950_lpc_device::device_add_mconfig(machine_config &config)
 	m_pit->set_clk<2>(lpc_pit_clock / 12);
 	m_pit->out_handler<2>().set(FUNC(sis950_lpc_device::pit_out2));
 
-	// TODO: unknown part #
+	// TODO: unknown part # and clock (perhaps too fast?)
 	AM9517A(config, m_dmac_master, lpc_pit_clock / 3);
 	m_dmac_master->out_hreq_callback().set(m_dmac_slave, FUNC(am9517a_device::dreq0_w));
-//  m_dmac_master->out_eop_callback().set(FUNC(sis950_lpc_device::at_dma8237_out_eop));
+	m_dmac_master->out_eop_callback().set(FUNC(sis950_lpc_device::at_dma8237_out_eop));
 	m_dmac_master->in_memr_callback().set(FUNC(sis950_lpc_device::pc_dma_read_byte));
 	m_dmac_master->out_memw_callback().set(FUNC(sis950_lpc_device::pc_dma_write_byte));
-	// TODO: ior/iow/dack/eop callbacks
+	m_dmac_master->in_ior_callback<0>().set(FUNC(sis950_lpc_device::pc_dma8237_0_dack_r));
+	m_dmac_master->in_ior_callback<1>().set(FUNC(sis950_lpc_device::pc_dma8237_1_dack_r));
+	m_dmac_master->in_ior_callback<2>().set(FUNC(sis950_lpc_device::pc_dma8237_2_dack_r));
+	m_dmac_master->in_ior_callback<3>().set(FUNC(sis950_lpc_device::pc_dma8237_3_dack_r));
+	m_dmac_master->out_iow_callback<0>().set(FUNC(sis950_lpc_device::pc_dma8237_0_dack_w));
+	m_dmac_master->out_iow_callback<1>().set(FUNC(sis950_lpc_device::pc_dma8237_1_dack_w));
+	m_dmac_master->out_iow_callback<2>().set(FUNC(sis950_lpc_device::pc_dma8237_2_dack_w));
+	m_dmac_master->out_iow_callback<3>().set(FUNC(sis950_lpc_device::pc_dma8237_3_dack_w));
+	m_dmac_master->out_dack_callback<0>().set(FUNC(sis950_lpc_device::pc_dack0_w));
+	m_dmac_master->out_dack_callback<1>().set(FUNC(sis950_lpc_device::pc_dack1_w));
+	m_dmac_master->out_dack_callback<2>().set(FUNC(sis950_lpc_device::pc_dack2_w));
+	m_dmac_master->out_dack_callback<3>().set(FUNC(sis950_lpc_device::pc_dack3_w));
 
 	AM9517A(config, m_dmac_slave, lpc_pit_clock / 3);
 	m_dmac_slave->out_hreq_callback().set(FUNC(sis950_lpc_device::pc_dma_hrq_changed));
 	m_dmac_slave->in_memr_callback().set(FUNC(sis950_lpc_device::pc_dma_read_word));
 	m_dmac_slave->out_memw_callback().set(FUNC(sis950_lpc_device::pc_dma_write_word));
-	// TODO: ior/iow/dack callbacks
+	m_dmac_slave->in_ior_callback<1>().set(FUNC(sis950_lpc_device::pc_dma8237_5_dack_r));
+	m_dmac_slave->in_ior_callback<2>().set(FUNC(sis950_lpc_device::pc_dma8237_6_dack_r));
+	m_dmac_slave->in_ior_callback<3>().set(FUNC(sis950_lpc_device::pc_dma8237_7_dack_r));
+	m_dmac_slave->out_iow_callback<1>().set(FUNC(sis950_lpc_device::pc_dma8237_5_dack_w));
+	m_dmac_slave->out_iow_callback<2>().set(FUNC(sis950_lpc_device::pc_dma8237_6_dack_w));
+	m_dmac_slave->out_iow_callback<3>().set(FUNC(sis950_lpc_device::pc_dma8237_7_dack_w));
+	m_dmac_slave->out_dack_callback<0>().set(FUNC(sis950_lpc_device::pc_dack4_w));
+	m_dmac_slave->out_dack_callback<1>().set(FUNC(sis950_lpc_device::pc_dack5_w));
+	m_dmac_slave->out_dack_callback<2>().set(FUNC(sis950_lpc_device::pc_dack6_w));
+	m_dmac_slave->out_dack_callback<3>().set(FUNC(sis950_lpc_device::pc_dack7_w));
 
 	// Confirmed 82C59s
-	PIC8259(config, m_pic_master, 0);
+	PIC8259(config, m_pic_master);
 	m_pic_master->out_int_callback().set_inputline(m_host_cpu, 0);
 	m_pic_master->in_sp_callback().set_constant(1);
 	m_pic_master->read_slave_ack_callback().set(
@@ -156,7 +184,7 @@ void sis950_lpc_device::device_add_mconfig(machine_config &config)
 			return 0;
 		});
 
-	PIC8259(config, m_pic_slave, 0);
+	PIC8259(config, m_pic_slave);
 	m_pic_slave->out_int_callback().set(m_pic_master, FUNC(pic8259_device::ir2_w));
 	m_pic_slave->in_sp_callback().set_constant(0);
 
@@ -193,11 +221,11 @@ void sis950_lpc_device::device_add_mconfig(machine_config &config)
 	SPEAKER(config, "mono").front_center();
 	SPEAKER_SOUND(config, m_speaker).add_route(ALL_OUTPUTS, "mono", 0.50);
 
-	ISA16(config, m_isabus, 0);
+	ISA16(config, m_isabus);
 	m_isabus->irq3_callback().set(FUNC(sis950_lpc_device::pc_irq3_w));
 	m_isabus->irq4_callback().set(FUNC(sis950_lpc_device::pc_irq4_w));
-	m_isabus->irq6_callback().set(FUNC(sis950_lpc_device::pc_irq6_w));
 	m_isabus->irq5_callback().set(FUNC(sis950_lpc_device::pc_irq5_w));
+	m_isabus->irq6_callback().set(FUNC(sis950_lpc_device::pc_irq6_w));
 	m_isabus->irq7_callback().set(FUNC(sis950_lpc_device::pc_irq7_w));
 	m_isabus->irq2_callback().set(FUNC(sis950_lpc_device::pc_irq9_w));
 	m_isabus->irq10_callback().set(FUNC(sis950_lpc_device::pc_irq10_w));
@@ -205,6 +233,13 @@ void sis950_lpc_device::device_add_mconfig(machine_config &config)
 	m_isabus->irq12_callback().set(FUNC(sis950_lpc_device::pc_irq12m_w));
 	m_isabus->irq14_callback().set(FUNC(sis950_lpc_device::pc_irq14_w));
 	m_isabus->irq15_callback().set(FUNC(sis950_lpc_device::pc_irq15_w));
+	m_isabus->drq0_callback().set(m_dmac_master, FUNC(am9517a_device::dreq0_w));
+	m_isabus->drq1_callback().set(m_dmac_master, FUNC(am9517a_device::dreq1_w));
+	m_isabus->drq2_callback().set(m_dmac_master, FUNC(am9517a_device::dreq2_w));
+	m_isabus->drq3_callback().set(m_dmac_master, FUNC(am9517a_device::dreq3_w));
+	m_isabus->drq5_callback().set(m_dmac_slave, FUNC(am9517a_device::dreq1_w));
+	m_isabus->drq6_callback().set(m_dmac_slave, FUNC(am9517a_device::dreq2_w));
+	m_isabus->drq7_callback().set(m_dmac_slave, FUNC(am9517a_device::dreq3_w));
 	m_isabus->iochck_callback().set(FUNC(sis950_lpc_device::iochck_w));
 }
 
@@ -430,7 +465,7 @@ void sis950_lpc_device::io_map(address_map &map)
 	map(0x0060, 0x0060).rw(m_keybc, FUNC(ps2_keyboard_controller_device::data_r), FUNC(ps2_keyboard_controller_device::data_w));
 	// map(0x0061, 0x0061) NMI Status Register
 	map(0x0061, 0x0061).rw(FUNC(sis950_lpc_device::nmi_status_r), FUNC(sis950_lpc_device::nmi_control_w));
-	// undocumented but read, assume LPC complaint
+	// undocumented but read, assume LPC compliant
 	map(0x0064, 0x0064).rw(m_keybc, FUNC(ps2_keyboard_controller_device::status_r), FUNC(ps2_keyboard_controller_device::command_w));
 	// map(0x0070, 0x0070) CMOS and NMI Mask
 	map(0x0070, 0x0070).w(FUNC(sis950_lpc_device::rtc_index_w));
@@ -447,7 +482,10 @@ void sis950_lpc_device::io_map(address_map &map)
 		NAME([this] (offs_t offset, u8 data) { m_dmac_slave->write( offset / 2, data ); })
 	);
 
-	map(0x00e0, 0x00ef).noprw();
+	// map(0x00e0, 0x00ef) MCA bus (cfr. Bochs) or PnP
+	map(0x00eb, 0x00eb).lw8(NAME([] (offs_t offset, u8 data) { }));
+	map(0x00ed, 0x00ed).lw8(NAME([] (offs_t offset, u8 data) { }));
+
 	// map(0x00f0, 0x00f0) COPRO error
 	// map(0x0480, 0x048f) DMA high page registers
 	// map(0x04d0, 0x04d1) IRQ edge/level control registers
@@ -478,6 +516,8 @@ void sis950_lpc_device::io_map(address_map &map)
 
 	// map(0x0278, 0x027f) parallel port 2 & PnP
 	// map(0x02e8, 0x02ef) serial 3
+	// unmap high: beos5 keeps PnP here for a COM3 that doesn't exist in shutms11
+	map(0x02e8, 0x02ef).lr8(NAME([] () { return 0xff; }));
 	// map(0x02f8, 0x02ff) serial 1
 
 	// map(0x0300, 0x0301) - MIDI ($330 as shutms11 default)
@@ -518,7 +558,7 @@ void sis950_lpc_device::map_extra(uint64_t memory_window_start, uint64_t memory_
 	if (BIT(m_bios_control, 7))
 	{
 		LOGMAP("- ACPI enable (%02x) %04x-%04x\n", m_bios_control, m_acpi_base, m_acpi_base + 0xff);
-		// shutms11 BIOS POST maps this at $5000
+		// shutms11 BIOS POST maps this at $5000, gamecstl at $8000
 		m_acpi->map_device(memory_window_start, memory_window_end, 0, memory_space, io_window_start, io_window_end, m_acpi_base, io_space);
 		io_space->install_device(m_acpi_base | 0x80, m_acpi_base | 0xff, *m_smbus, &sis950_smbus_device::map);
 	}
@@ -658,7 +698,7 @@ void sis950_lpc_device::nmi_control_w(uint8_t data)
 void sis950_lpc_device::rtc_index_w(uint8_t data)
 {
 	m_rtc_index = data & 0x7f;
-	// bit 7: NMI enable
+	// TODO: bit 7: NMI enable
 }
 
 u8 sis950_lpc_device::rtc_data_r()
@@ -784,3 +824,150 @@ void sis950_lpc_device::pc_dma_write_word(offs_t offset, uint8_t data)
 
 	prog_space.write_word((page_offset & 0xfe0000) | (offset << 1), m_dma_high_byte | data);
 }
+
+uint8_t sis950_lpc_device::pc_dma8237_0_dack_r() { return m_isabus->dack_r(0); }
+uint8_t sis950_lpc_device::pc_dma8237_1_dack_r() { return m_isabus->dack_r(1); }
+uint8_t sis950_lpc_device::pc_dma8237_2_dack_r() { return m_isabus->dack_r(2); }
+uint8_t sis950_lpc_device::pc_dma8237_3_dack_r() { return m_isabus->dack_r(3); }
+uint8_t sis950_lpc_device::pc_dma8237_5_dack_r() { uint16_t ret = m_isabus->dack16_r(5); m_dma_high_byte = ret & 0xff00; return ret; }
+uint8_t sis950_lpc_device::pc_dma8237_6_dack_r() { uint16_t ret = m_isabus->dack16_r(6); m_dma_high_byte = ret & 0xff00; return ret; }
+uint8_t sis950_lpc_device::pc_dma8237_7_dack_r() { uint16_t ret = m_isabus->dack16_r(7); m_dma_high_byte = ret & 0xff00; return ret; }
+
+void sis950_lpc_device::pc_dma8237_0_dack_w(uint8_t data) { m_isabus->dack_w(0, data); }
+void sis950_lpc_device::pc_dma8237_1_dack_w(uint8_t data) { m_isabus->dack_w(1, data); }
+void sis950_lpc_device::pc_dma8237_2_dack_w(uint8_t data) { m_isabus->dack_w(2, data); }
+void sis950_lpc_device::pc_dma8237_3_dack_w(uint8_t data) { m_isabus->dack_w(3, data); }
+void sis950_lpc_device::pc_dma8237_5_dack_w(uint8_t data) { m_isabus->dack16_w(5, m_dma_high_byte | data); }
+void sis950_lpc_device::pc_dma8237_6_dack_w(uint8_t data) { m_isabus->dack16_w(6, m_dma_high_byte | data); }
+void sis950_lpc_device::pc_dma8237_7_dack_w(uint8_t data) { m_isabus->dack16_w(7, m_dma_high_byte | data); }
+
+
+void sis950_lpc_device::at_dma8237_out_eop(int state)
+{
+	m_cur_eop = state == ASSERT_LINE;
+	if (m_dma_channel != -1)
+		m_isabus->eop_w(m_dma_channel, m_cur_eop ? ASSERT_LINE : CLEAR_LINE);
+}
+
+void sis950_lpc_device::pc_select_dma_channel(int channel, bool state)
+{
+	m_isabus->dack_line_w(channel, state);
+
+	if (!state)
+	{
+		m_dma_channel = channel;
+		if (m_cur_eop)
+			m_isabus->eop_w(channel, ASSERT_LINE);
+	}
+	else if (m_dma_channel == channel)
+	{
+		m_dma_channel = -1;
+		if (m_cur_eop)
+			m_isabus->eop_w(channel, CLEAR_LINE);
+	}
+}
+
+void sis950_lpc_device::pc_dack0_w(int state) { pc_select_dma_channel(0, state); }
+void sis950_lpc_device::pc_dack1_w(int state) { pc_select_dma_channel(1, state); }
+void sis950_lpc_device::pc_dack2_w(int state) { pc_select_dma_channel(2, state); }
+void sis950_lpc_device::pc_dack3_w(int state) { pc_select_dma_channel(3, state); }
+void sis950_lpc_device::pc_dack4_w(int state) { m_dmac_master->hack_w( state ? 0 : 1); } // it's inverted
+void sis950_lpc_device::pc_dack5_w(int state) { pc_select_dma_channel(5, state); }
+void sis950_lpc_device::pc_dack6_w(int state) { pc_select_dma_channel(6, state); }
+void sis950_lpc_device::pc_dack7_w(int state) { pc_select_dma_channel(7, state); }
+
+/*
+ * Pin Mapper
+ */
+
+void sis950_lpc_device::redirect_irq(int irq, int state)
+{
+	switch (irq)
+	{
+	case 0:
+	case 1:
+	case 2:
+	case 8:
+	case 13:
+		break;
+	case 3:
+		m_pic_master->ir3_w(state);
+		break;
+	case 4:
+		m_pic_master->ir4_w(state);
+		break;
+	case 5:
+		m_pic_master->ir5_w(state);
+		break;
+	case 6:
+		m_pic_master->ir6_w(state);
+		break;
+	case 7:
+		m_pic_master->ir7_w(state);
+		break;
+	case 9:
+		m_pic_slave->ir1_w(state);
+		break;
+	case 10:
+		m_pic_slave->ir2_w(state);
+		break;
+	case 11:
+		m_pic_slave->ir3_w(state);
+		break;
+	case 12:
+		m_pic_slave->ir4_w(state);
+		break;
+	case 14:
+		m_pic_slave->ir6_w(state);
+		break;
+	case 15:
+		m_pic_slave->ir7_w(state);
+		break;
+	}
+}
+
+
+int sis950_lpc_device::pin_mapper(int pin)
+{
+	if(pin < 0 || pin >= 4 || BIT(m_irq_remap[pin], 7))
+		return -1;
+	return m_irq_remap[pin];
+}
+
+void sis950_lpc_device::irq_handler(int line, int state)
+{
+	if(line < 0 || line >= 16)
+		return;
+
+	LOGIRQ("irq_handler %d %d\n", line, state);
+	redirect_irq(line, state);
+}
+
+// IDE can only redirect one IRQ, bit 4 select between Primary (0) or Secondary (1)
+void sis950_lpc_device::pc_iirqa_w(int state)
+{
+	u8 setting = m_irq_remap[IRQ_IDE];
+
+	if (BIT(setting, 7) || BIT(setting, 4))
+	{
+		redirect_irq(14, state);
+		return;
+	}
+
+	redirect_irq(setting & 0xf, state);
+}
+
+void sis950_lpc_device::pc_iirqb_w(int state)
+{
+	u8 setting = m_irq_remap[IRQ_IDE];
+
+	if (BIT(setting, 7) || !BIT(setting, 4))
+	{
+		redirect_irq(15, state);
+		return;
+	}
+
+	redirect_irq(setting & 0xf, state);
+}
+
+// TODO: public setter for remaining connections (cfr. table in irq_remap_w)

@@ -32,6 +32,11 @@ TODO:
 
 - $4800-4bff in Streaking/Ghost Muncher
 
+- dkingjrv:
+  - verify support for the two banked main CPU ROMs;
+  - correct colors;
+  - correct sound hook up;
+  - complete inputs / verify DIPs.
 
 Stephh's notes (based on the games Z80 code and some tests) for other games :
 
@@ -59,7 +64,9 @@ Stephh's notes (based on the games Z80 code and some tests) for other games :
 
 #include "cpu/z80/z80.h"
 #include "cpu/s2650/s2650.h"
+#include "machine/gen_latch.h"
 #include "machine/watchdog.h"
+#include "sound/ay8910.h"
 #include "sound/sn76496.h"
 #include "speaker.h"
 
@@ -181,10 +188,115 @@ void galaxold_state::hustlerb3_map(address_map &map)
 	map(0xa805, 0xa805).w("cust", FUNC(galaxian_sound_device::fire_enable_w));
 	map(0xa806, 0xa807).w("cust", FUNC(galaxian_sound_device::vol_w));
 	map(0xb800, 0xb800).w("cust", FUNC(galaxian_sound_device::pitch_w));
-
 }
 
+void galaxold_state::devilfshv_map(address_map &map)
+{
+	map.unmap_value_high();
+	map(0x0000, 0x3fff).rom();
+	map(0x4000, 0x47ff).ram();
+	map(0x5000, 0x53ff).ram().w(FUNC(galaxold_state::galaxold_videoram_w)).share("videoram");
+	map(0x5800, 0x583f).ram().w(FUNC(galaxold_state::galaxold_attributesram_w)).share("attributesram");
+	map(0x5840, 0x585f).ram().share("spriteram");
+	map(0x5860, 0x587f).ram().share("bulletsram");
+	map(0x5880, 0x58ff).ram();
+	map(0x6000, 0x6000).portr("IN0");
+	map(0x6004, 0x6007).w("cust", FUNC(galaxian_sound_device::lfo_freq_w));
+	map(0x6800, 0x6802).w("cust", FUNC(galaxian_sound_device::background_enable_w));
+	map(0x6803, 0x6803).w("cust", FUNC(galaxian_sound_device::noise_enable_w));
+	map(0x6805, 0x6805).w("cust", FUNC(galaxian_sound_device::fire_enable_w));
+	map(0x6806, 0x6807).w("cust", FUNC(galaxian_sound_device::vol_w));
+	map(0x6800, 0x6800).portr("IN1");
+	map(0x7000, 0x7000).portr("DSW0");
+	map(0x7001, 0x7001).w(FUNC(galaxold_state::galaxold_nmi_enable_w));
+	map(0x7006, 0x7006).w(FUNC(galaxold_state::galaxold_flip_screen_y_w));
+	map(0x7007, 0x7007).w(FUNC(galaxold_state::galaxold_flip_screen_x_w));
+	map(0x7800, 0x7800).r("watchdog", FUNC(watchdog_timer_device::reset_r));
+	map(0x7800, 0x7800).w("cust", FUNC(galaxian_sound_device::pitch_w));
+}
 
+void galaxold_state::junglekv_map(address_map &map)
+{
+	map(0x0000, 0x7fff).rom();
+	map(0x8000, 0x87ff).ram();
+	map(0x9000, 0x93ff).ram().w(FUNC(galaxold_state::galaxold_videoram_w)).share("videoram");
+	map(0x9800, 0x983f).ram().w(FUNC(galaxold_state::galaxold_attributesram_w)).share("attributesram");
+	map(0x9840, 0x985f).ram().share("spriteram");
+	map(0x9860, 0x987f).ram().share("bulletsram");
+	map(0x9880, 0x98ff).ram();
+	map(0xa000, 0xa000).portr("IN0");
+	map(0xa800, 0xa800).portr("IN1");
+	map(0xb000, 0xb000).portr("DSW0").w(FUNC(galaxold_state::galaxold_nmi_enable_w));
+	map(0xb006, 0xb006).w(FUNC(galaxold_state::galaxold_flip_screen_y_w));
+	map(0xb007, 0xb007).w(FUNC(galaxold_state::galaxold_flip_screen_x_w));
+	map(0xb800, 0xb800).r("watchdog", FUNC(watchdog_timer_device::reset_r));
+}
+
+void galaxold_state::dkingjrv_map(address_map &map)
+{
+	map(0x0000, 0x3fff).rom();
+	map(0x4000, 0x47ff).bankr("bank1");
+	map(0x4800, 0x5fff).rom();
+	map(0x6000, 0x67ff).bankr("bank2");
+	map(0x6800, 0x7fff).rom();
+	map(0x8000, 0x87ff).ram();
+	map(0x9000, 0x93ff).ram().w(FUNC(galaxold_state::galaxold_videoram_w)).share("videoram");
+	map(0x9800, 0x983f).ram().w(FUNC(galaxold_state::galaxold_attributesram_w)).share("attributesram");
+	map(0x9840, 0x985f).ram().share("spriteram");
+	map(0x9860, 0x987f).ram().share("bulletsram");
+	map(0x9880, 0x98ff).ram();
+	map(0xa000, 0xa000).portr("IN0");
+	map(0xa800, 0xa800).portr("IN1");
+	map(0xb000, 0xb000).portr("DSW0").w(FUNC(galaxold_state::galaxold_nmi_enable_w));
+	map(0xb001, 0xb001).lw8(NAME([this] (uint8_t data) { membank("bank1")->set_entry(data); membank("bank2")->set_entry(data); }));
+	map(0xb006, 0xb006).w(FUNC(galaxold_state::galaxold_flip_screen_y_w));
+	map(0xb007, 0xb007).w(FUNC(galaxold_state::galaxold_flip_screen_x_w));
+	map(0xb800, 0xb800).r("watchdog", FUNC(watchdog_timer_device::reset_r));
+}
+
+void galaxold_state::dkingjrv_io_map(address_map &map)
+{
+	map.global_mask(0xff);
+
+	map(0x80, 0x80).lw8(NAME([this] (uint8_t data) { m_gfxbank[0] = data & 0x03; m_gfxbank[1] = (data >> 2) & 0x03; })); // only junglekv
+	map(0xc0, 0xc0).w("soundlatch", FUNC(generic_latch_8_device::write));
+}
+
+void galaxold_state::dkingjrv_audio_map(address_map &map) // TODO: verify
+{
+	map.unmap_value_high();
+	map(0x0000, 0x1fff).rom();
+	map(0x4000, 0x43ff).ram();
+	map(0x6000, 0x6000).lw8(NAME([this] (offs_t offset, uint8_t data) { m_gfxbank[1] = data; })); // only dkingjrv
+	map(0x6001, 0x6001).lw8(NAME([this] (offs_t offset, uint8_t data) { m_gfxbank[0] = data; })); // only dkingjrv
+	map(0x7800, 0x7800).r("soundlatch", FUNC(generic_latch_8_device::read)).nopw(); // junglekv writes 0xff continuously
+}
+
+void galaxold_state::dkingjrv_audio_io_map(address_map &map) // TODO: verify
+{
+	map.global_mask(0xff);
+
+	map(0x80, 0x80).w("aysnd", FUNC(ay8910_device::data_w));
+	map(0xc0, 0xc0).w("aysnd", FUNC(ay8910_device::address_w));
+}
+
+void galaxold_state::dingov_map(address_map &map)
+{
+	map(0x0000, 0x3fff).rom();
+	map(0x8000, 0x87ff).ram();
+	map(0x9000, 0x93ff).ram().w(FUNC(galaxold_state::galaxold_videoram_w)).share("videoram");
+	map(0x9800, 0x983f).ram().w(FUNC(galaxold_state::galaxold_attributesram_w)).share("attributesram");
+	map(0x9840, 0x985f).ram().share("spriteram");
+	map(0x9860, 0x987f).ram().share("bulletsram");
+	map(0x9880, 0x98ff).ram();
+	map(0xa000, 0xa000).portr("IN0");
+	map(0xa800, 0xa800).portr("IN1");
+	map(0xb000, 0xb000).portr("DSW0");
+	map(0xb001, 0xb001).w(FUNC(galaxold_state::galaxold_nmi_enable_w));
+	map(0xb006, 0xb006).w(FUNC(galaxold_state::galaxold_flip_screen_y_w));
+	map(0xb007, 0xb007).w(FUNC(galaxold_state::galaxold_flip_screen_x_w));
+	map(0xb800, 0xb800).r("watchdog", FUNC(watchdog_timer_device::reset_r));
+}
 
 void galaxold_state::scramblb_map(address_map &map)
 {
@@ -310,7 +422,7 @@ void galaxold_state::scrambleo_map(address_map &map)
 
 
 
-void galaxold_state::_4in1_map(address_map &map)
+void galaxold_state::_4funin1_map(address_map &map)
 {
 	map(0x0000, 0x3fff).bankr("bank1");    // banked game code
 	map(0x4000, 0x47ff).ram();
@@ -326,10 +438,7 @@ void galaxold_state::_4in1_map(address_map &map)
 	map(0x6003, 0x6003).w(FUNC(galaxold_state::galaxold_coin_counter_w));
 	map(0x6004, 0x6007).w("cust", FUNC(galaxian_sound_device::lfo_freq_w));
 	map(0x6800, 0x6800).portr("IN1");
-	map(0x6800, 0x6802).w("cust", FUNC(galaxian_sound_device::background_enable_w));
-//  map(0x6803, 0x6803).w(FUNC(galaxold_state::galaxian_noise_enable_w)); // not hooked up?
-	map(0x6805, 0x6805).w("cust", FUNC(galaxian_sound_device::fire_enable_w));
-	map(0x6806, 0x6807).w("cust", FUNC(galaxian_sound_device::vol_w));
+	map(0x6800, 0x6807).w("cust", FUNC(galaxian_sound_device::sound_w));
 	map(0x7000, 0x7000).portr("DSW0");
 	map(0x7001, 0x7001).w(FUNC(galaxold_state::galaxold_nmi_enable_w));
 	map(0x7004, 0x7004).w(FUNC(galaxold_state::galaxold_stars_enable_w));
@@ -337,7 +446,7 @@ void galaxold_state::_4in1_map(address_map &map)
 	map(0x7007, 0x7007).w(FUNC(galaxold_state::galaxold_flip_screen_y_w));
 	map(0x7800, 0x78ff).r("watchdog", FUNC(watchdog_timer_device::reset_r));
 	map(0x7800, 0x78ff).w("cust", FUNC(galaxian_sound_device::pitch_w));
-	map(0x8000, 0x8000).w(FUNC(galaxold_state::_4in1_bank_w));
+	map(0x8000, 0x8000).w(FUNC(galaxold_state::_4funin1_bank_w));
 	map(0xc000, 0xdfff).rom();     // fixed menu code
 }
 
@@ -373,8 +482,8 @@ void galaxold_state::dkongjrmc_map(address_map &map)
 {
 	map(0x0000, 0x5fff).rom();
 	map(0x6000, 0x6fff).ram();
-	map(0x7000, 0x70ff).ram().w(FUNC(galaxold_state::galaxold_attributesram_w)).share("attributesram");
-	map(0x7100, 0x71ff).ram().share("spriteram");
+	map(0x7000, 0x70ff).w(FUNC(galaxold_state::galaxold_attributesram_w)).share("attributesram");
+	map(0x7100, 0x71ff).writeonly().share("spriteram");
 	map(0x7400, 0x77ff).ram().w(FUNC(galaxold_state::galaxold_videoram_w)).share("videoram");
 	map(0x7800, 0x7800).portr("DSW");
 	map(0x7801, 0x7801).w(FUNC(galaxold_state::galaxold_nmi_enable_w));
@@ -524,14 +633,11 @@ void galaxold_state::drivfrcg_program(address_map &map)
 	map(0x1500, 0x1500).mirror(0x6000).portr("IN0");
 	map(0x1503, 0x1503).mirror(0x6000).w(FUNC(galaxold_state::galaxold_coin_counter_w));
 	map(0x1580, 0x1580).mirror(0x6000).portr("IN1");
-	map(0x1580, 0x1582).mirror(0x6000).w("cust", FUNC(galaxian_sound_device::background_enable_w));
-	map(0x1583, 0x1583).mirror(0x6000).nopw();
-	map(0x1585, 0x1585).mirror(0x6000).nopw();
-	map(0x1586, 0x1587).mirror(0x6000).w("cust", FUNC(galaxian_sound_device::lfo_freq_w));
+	map(0x1580, 0x1587).mirror(0x6000).w("cust", FUNC(galaxian_sound_device::sound_w));
 	map(0x1600, 0x1600).mirror(0x6000).portr("DSW0").w("cust", FUNC(galaxian_sound_device::pitch_w));
 	map(0x1700, 0x1700).mirror(0x6000).portr("DSW1").nopw();
 	map(0x1701, 0x1701).mirror(0x6000).nopw();
-	map(0x1704, 0x1707).mirror(0x6000).w("cust", FUNC(galaxian_sound_device::vol_w));
+	map(0x1704, 0x1707).mirror(0x6000).w("cust", FUNC(galaxian_sound_device::lfo_freq_w));
 	map(0x1800, 0x1bff).mirror(0x6000).w(FUNC(galaxold_state::galaxold_videoram_w)).share("videoram");
 	map(0x1c00, 0x1fff).mirror(0x6000).ram();
 	map(0x2000, 0x2fff).rom();
@@ -662,11 +768,11 @@ static INPUT_PORTS_START( vpool )
 	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT ) PORT_2WAY PORT_COCKTAIL
 	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON1 ) PORT_COCKTAIL
 	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_UNUSED )
-	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(galaxold_state, vpool_lives_r<0x40>)
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(FUNC(galaxold_state::vpool_lives_r<0x40>))
 	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_UNUSED )
 
 	PORT_START("DSW0")
-	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(galaxold_state, vpool_lives_r<0x01>)
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(FUNC(galaxold_state::vpool_lives_r<0x01>))
 	PORT_DIPNAME( 0x02, 0x02, DEF_STR( Cabinet ) )
 	PORT_DIPSETTING(    0x02, DEF_STR( Upright ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( Cocktail ) )
@@ -782,6 +888,92 @@ static INPUT_PORTS_START( froggerv )
 INPUT_PORTS_END
 
 
+
+static INPUT_PORTS_START( dkingjrv )
+	PORT_START("IN0")
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1 )
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_COIN2 )
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_JOYSTICK_LEFT )
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT )
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP )
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON1 )
+	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+
+	PORT_START("IN1")
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_START1 )
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_START2 )
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+
+	// 6-pos dipswitch on mainboard K4
+	PORT_DIPNAME( 0x40, 0x00, "Half Coinage" )
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x40, DEF_STR( On ) )
+	PORT_DIPNAME( 0x80, 0x00, DEF_STR( Cabinet ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( Upright ) )
+	PORT_DIPSETTING(    0x80, DEF_STR( Cocktail ) )
+
+	PORT_START("DSW0")
+	PORT_DIPNAME( 0x01, 0x00, DEF_STR( Coin_A ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( 2C_1C ) )    PORT_CONDITION("IN1", 0x40, EQUALS, 0x40)
+	PORT_DIPSETTING(    0x00, DEF_STR( 1C_1C ) )    PORT_CONDITION("IN1", 0x40, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x01, DEF_STR( 1C_3C ) )    PORT_CONDITION("IN1", 0x40, EQUALS, 0x40)
+	PORT_DIPSETTING(    0x01, DEF_STR( 1C_6C ) )    PORT_CONDITION("IN1", 0x40, EQUALS, 0x00)
+	PORT_DIPNAME( 0x02, 0x00, DEF_STR( Coin_B ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( 2C_1C ) )    PORT_CONDITION("IN1", 0x40, EQUALS, 0x40)
+	PORT_DIPSETTING(    0x00, DEF_STR( 1C_1C ) )    PORT_CONDITION("IN1", 0x40, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x02, DEF_STR( 1C_3C ) )    PORT_CONDITION("IN1", 0x40, EQUALS, 0x40)
+	PORT_DIPSETTING(    0x02, DEF_STR( 1C_6C ) )    PORT_CONDITION("IN1", 0x40, EQUALS, 0x00)
+	PORT_DIPNAME( 0x0c, 0x08, DEF_STR( Lives ) )
+	PORT_DIPSETTING(    0x00, "1" )
+	PORT_DIPSETTING(    0x04, "2" )
+	PORT_DIPSETTING(    0x08, "3" )
+	PORT_DIPSETTING(    0x0c, "Infinite (Cheat)" )
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_UNKNOWN )
+INPUT_PORTS_END
+
+
+static INPUT_PORTS_START( devilfshv )
+	PORT_START("IN0")
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1 )
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_COIN2 )
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_JOYSTICK_LEFT ) PORT_4WAY
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT ) PORT_4WAY
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON1 )
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN ) PORT_4WAY
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP ) PORT_4WAY PORT_COCKTAIL
+	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP ) PORT_4WAY
+
+	PORT_START("IN1")
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_START1 )
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_START2 )
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_JOYSTICK_LEFT ) PORT_4WAY PORT_COCKTAIL
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT ) PORT_4WAY PORT_COCKTAIL
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON1 ) PORT_COCKTAIL
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN ) PORT_4WAY PORT_COCKTAIL
+	PORT_DIPNAME( 0x40, 0x40, DEF_STR( Coin_A ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( 2C_1C ) )
+	PORT_DIPSETTING(    0x40, DEF_STR( 1C_1C ) )
+	PORT_DIPNAME( 0x80, 0x80, DEF_STR( Coin_B ) )
+	PORT_DIPSETTING(    0x80, DEF_STR( 1C_3C ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( 1C_5C ) )
+
+	PORT_START("DSW0")
+	PORT_DIPNAME( 0x01, 0x00, DEF_STR( Bonus_Life ) )
+	PORT_DIPSETTING(    0x00, "10000" )
+	PORT_DIPSETTING(    0x01, "15000" )
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_UNUSED )
+	PORT_DIPNAME( 0x04, 0x00, DEF_STR( Lives ) )
+	PORT_DIPSETTING(    0x00, "4" )
+	PORT_DIPSETTING(    0x04, "5" )
+	PORT_BIT( 0xf0, IP_ACTIVE_HIGH, IPT_UNUSED )
+INPUT_PORTS_END
 
 
 // verified from Z80 code
@@ -967,14 +1159,14 @@ static INPUT_PORTS_START( scrambleo )
 INPUT_PORTS_END
 
 template <int Mask>
-int galaxold_state::_4in1_fake_port_r()
+int galaxold_state::_4funin1_fake_port_r()
 {
 	static const char *const portnames[] = { "FAKE1", "FAKE2", "FAKE3", "FAKE4" };
 
-	return (ioport(portnames[m__4in1_bank])->read() & Mask) ? 1 : 0;
+	return (ioport(portnames[m_4funin1_bank])->read() & Mask) ? 1 : 0;
 }
 
-static INPUT_PORTS_START( 4in1 )
+static INPUT_PORTS_START( 4funin1 )
 	PORT_START("IN0")
 	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1 )
 	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP ) PORT_8WAY PORT_COCKTAIL
@@ -994,18 +1186,18 @@ static INPUT_PORTS_START( 4in1 )
 	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT ) PORT_8WAY PORT_COCKTAIL
 	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON1 ) PORT_COCKTAIL
 	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN ) PORT_8WAY PORT_COCKTAIL
-	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(galaxold_state, _4in1_fake_port_r<0x40>)   // See fake ports
-	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(galaxold_state, _4in1_fake_port_r<0x80>)   // See fake ports
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(FUNC(galaxold_state::_4funin1_fake_port_r<0x40>))   // See fake ports
+	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(FUNC(galaxold_state::_4funin1_fake_port_r<0x80>))   // See fake ports
 
 	PORT_START("DSW0")
-	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(galaxold_state, _4in1_fake_port_r<0x01>)   // See fake ports
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(galaxold_state, _4in1_fake_port_r<0x02>)   // See fake ports
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(FUNC(galaxold_state::_4funin1_fake_port_r<0x01>))   // See fake ports
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(FUNC(galaxold_state::_4funin1_fake_port_r<0x02>))   // See fake ports
 	PORT_DIPNAME( 0x04, 0x00, DEF_STR( Lives ) )
 	PORT_DIPSETTING(    0x00, "3" )         // 2 when continue (Scramble PT2)
 	PORT_DIPSETTING(    0x04, "5" )         // 2 when continue (Scramble PT2)
-	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(galaxold_state, _4in1_fake_port_r<0x08>)   // See fake ports
-	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(galaxold_state, _4in1_fake_port_r<0x10>)   // See fake ports
-	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(galaxold_state, _4in1_fake_port_r<0x20>)   // fake ports
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(FUNC(galaxold_state::_4funin1_fake_port_r<0x08>))   // See fake ports
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(FUNC(galaxold_state::_4funin1_fake_port_r<0x10>))   // See fake ports
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(FUNC(galaxold_state::_4funin1_fake_port_r<0x20>))   // fake ports
 	PORT_BIT( 0xc0, IP_ACTIVE_HIGH, IPT_UNUSED )
 
 	PORT_START("FAKE1")      // The Ghost Muncher PT3 - FAKE DSW0 (bits 0 to 5) and IN1 (bits 6 and 7)
@@ -1102,7 +1294,7 @@ INPUT_PORTS_END
 
 // Coinage Dips are spread across two input ports
 template <int Mask>
-CUSTOM_INPUT_MEMBER(galaxold_state::dkongjrm_coinage_r)
+ioport_value galaxold_state::dkongjrm_coinage_r()
 {
 	switch (Mask)
 	{
@@ -1136,10 +1328,10 @@ static INPUT_PORTS_START( dkongjrm )
 	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT ) PORT_4WAY PORT_COCKTAIL
 	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP )    PORT_4WAY PORT_COCKTAIL
 	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_BUTTON1 ) PORT_COCKTAIL
-	PORT_BIT( 0xc0, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_CUSTOM_MEMBER(galaxold_state, dkongjrm_coinage_r<0xc0>)
+	PORT_BIT( 0xc0, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_CUSTOM_MEMBER(FUNC(galaxold_state::dkongjrm_coinage_r<0xc0>))
 
 	PORT_START("DSW")
-	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_CUSTOM_MEMBER(galaxold_state, dkongjrm_coinage_r<0x01>)
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_CUSTOM_MEMBER(FUNC(galaxold_state::dkongjrm_coinage_r<0x01>))
 	PORT_DIPNAME( 0x06, 0x00, DEF_STR( Lives ) )
 	PORT_DIPSETTING(    0x00, "3" )
 	PORT_DIPSETTING(    0x02, "4" )
@@ -1578,7 +1770,7 @@ static const gfx_layout pacmanbl_spritelayout =
 };
 #endif
 
-static const gfx_layout _4in1_charlayout =
+static const gfx_layout _4funin1_charlayout =
 {
 	8,8,
 	1024,
@@ -1588,7 +1780,7 @@ static const gfx_layout _4in1_charlayout =
 	{ 0*8, 1*8, 2*8, 3*8, 4*8, 5*8, 6*8, 7*8 },
 	8*8
 };
-static const gfx_layout _4in1_spritelayout =
+static const gfx_layout _4funin1_spritelayout =
 {
 	16,16,
 	256,
@@ -1612,9 +1804,14 @@ static GFXDECODE_START( gfx_gmgalax )
 	GFXDECODE_ENTRY( "gfx1", 0x0000, galaxold_spritelayout, 0, 16 )
 GFXDECODE_END
 
-static GFXDECODE_START( gfx_4in1 )
-	GFXDECODE_ENTRY( "gfx1", 0x0000, _4in1_charlayout,      0, 8 )
-	GFXDECODE_ENTRY( "gfx1", 0x4000, _4in1_spritelayout,    0, 8 )
+static GFXDECODE_START( gfx_4funin1 )
+	GFXDECODE_ENTRY( "gfx1", 0x0000, _4funin1_charlayout,      0, 8 )
+	GFXDECODE_ENTRY( "gfx1", 0x4000, _4funin1_spritelayout,    0, 8 )
+GFXDECODE_END
+
+static GFXDECODE_START( gfx_dkingjrv )
+	GFXDECODE_ENTRY( "gfx1", 0x0000, galaxold_charlayout,   0, 8 )
+	GFXDECODE_ENTRY( "gfx2", 0x0000, galaxold_spritelayout, 0, 8 )
 GFXDECODE_END
 
 
@@ -1626,10 +1823,10 @@ void galaxold_state::galaxold_base(machine_config &config)
 
 	MCFG_MACHINE_RESET_OVERRIDE(galaxold_state,galaxold)
 
-	TTL7474(config, m_7474_9m_1, 0);
+	TTL7474(config, m_7474_9m_1);
 	m_7474_9m_1->output_cb().set(FUNC(galaxold_state::galaxold_7474_9m_1_callback));
 
-	TTL7474(config, m_7474_9m_2, 0);
+	TTL7474(config, m_7474_9m_2);
 	m_7474_9m_2->comp_output_cb().set(FUNC(galaxold_state::galaxold_7474_9m_2_q_callback));
 
 	TIMER(config, "int_timer").configure_generic(FUNC(galaxold_state::galaxold_interrupt_timer));
@@ -1640,7 +1837,7 @@ void galaxold_state::galaxold_base(machine_config &config)
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_galaxian);
 	PALETTE(config, m_palette, FUNC(galaxold_state::galaxold_palette), 32+2+64); // 32 for the characters, 2 for the bullets, 64 for the stars
 
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(PIXEL_CLOCK, HTOTAL, HBEND, HBSTART, VTOTAL, VBEND, VBSTART);
 	m_screen->set_screen_update(FUNC(galaxold_state::screen_update_galaxold));
 	m_screen->set_palette(m_palette);
@@ -1653,12 +1850,12 @@ void galaxold_state::galaxold_base(machine_config &config)
 
 void galaxold_state::galaxian_audio(machine_config &config)
 {
-	GALAXIAN_SOUND(config, "cust", 0);
+	GALAXIAN_SOUND(config, "cust");
 }
 
 void galaxold_state::mooncrst_audio(machine_config &config)
 {
-	MOONCRST_SOUND(config, "cust", 0);
+	MOONCRST_SOUND(config, "cust");
 }
 
 
@@ -1690,7 +1887,7 @@ void galaxold_state::mooncrst(machine_config &config)
 // 'Videotron'
 // this is a 'cartridge' based system, taking plug-in game boards.
 // a large sub-PCB actually contains an additional Z80 and AY8910 (with a socket for another AY8910)
-// but neither of the games we have (froggerv and hustlerb3) make use of either. There are a number
+// but devilfshv, froggerv, hustlerb3 don't make use of either. There are a number
 // of unpopulated positions on the game board which presumably can be populated with code for the
 // 2nd Z80.
 void galaxold_state::videotron(machine_config &config)
@@ -1704,6 +1901,54 @@ void galaxold_state::videotron(machine_config &config)
 	MCFG_VIDEO_START_OVERRIDE(galaxold_state,mooncrst)
 }
 
+void galaxold_state::devilfshv(machine_config &config)
+{
+	videotron(config);
+
+	// basic machine hardware
+	m_maincpu->set_addrmap(AS_PROGRAM, &galaxold_state::devilfshv_map);
+
+	m_gfxdecode->set_info(gfx_dkingjrv);
+}
+
+// dingov, dkingjrv and junglekv make use of the second Z80 and of the AY
+void galaxold_state::dkingjrv(machine_config &config)
+{
+	galaxold_base(config);
+
+	// basic machine hardware
+	m_maincpu->set_addrmap(AS_PROGRAM, &galaxold_state::dkingjrv_map);
+	m_maincpu->set_addrmap(AS_IO, &galaxold_state::dkingjrv_io_map);
+
+	z80_device &audiocpu(Z80(config, "audiocpu", MASTER_CLOCK / 3 / 4)); // measured 1.53547 MHz
+	audiocpu.set_addrmap(AS_PROGRAM, &galaxold_state::dkingjrv_audio_map);
+	audiocpu.set_addrmap(AS_IO, &galaxold_state::dkingjrv_audio_io_map);
+	audiocpu.set_vblank_int("screen", FUNC(galaxold_state::irq0_line_hold));
+
+	m_gfxdecode->set_info(gfx_dkingjrv);
+
+	MCFG_VIDEO_START_OVERRIDE(galaxold_state, dkingjrv)
+
+	GENERIC_LATCH_8(config, "soundlatch");
+
+	AY8910(config, "aysnd", MASTER_CLOCK / 3 / 4).add_route(ALL_OUTPUTS, "speaker", 0.50); // measured 1.53547 MHz
+}
+
+void galaxold_state::dingov(machine_config &config)
+{
+	dkingjrv(config);
+
+	m_maincpu->set_addrmap(AS_PROGRAM, &galaxold_state::dingov_map);
+
+	m_gfxdecode->set_info(gfx_galaxian);
+}
+
+void galaxold_state::junglekv(machine_config &config)
+{
+	dkingjrv(config);
+
+	m_maincpu->set_addrmap(AS_PROGRAM, &galaxold_state::junglekv_map);
+}
 
 void galaxold_state::scramblb(machine_config &config)
 {
@@ -1763,15 +2008,15 @@ void galaxold_state::scrambleo(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &galaxold_state::scrambleo_map);
 }
 
-void galaxold_state::_4in1(machine_config &config)
+void galaxold_state::_4funin1(machine_config &config)
 {
 	galaxian(config);
 
 	// basic machine hardware
-	m_maincpu->set_addrmap(AS_PROGRAM, &galaxold_state::_4in1_map);
+	m_maincpu->set_addrmap(AS_PROGRAM, &galaxold_state::_4funin1_map);
 
 	// video hardware
-	m_gfxdecode->set_info(gfx_4in1);
+	m_gfxdecode->set_info(gfx_4funin1);
 
 	MCFG_VIDEO_START_OVERRIDE(galaxold_state,pisces)
 }
@@ -1810,7 +2055,7 @@ void galaxold_state::drivfrcg(machine_config &config)
 	maincpu.intack_handler().set(FUNC(galaxold_state::hunchbkg_intack));
 
 	// video hardware
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_refresh_hz(16000.0/132/2);
 	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
 	m_screen->set_size(32*8, 32*8);
@@ -1863,7 +2108,7 @@ void galaxold_state::superbikg(machine_config &config)
 {
 	galaxold_base(config);
 
-	s2650_device &s2650(S2650(config.replace(), m_maincpu, PIXEL_CLOCK / 4));
+	s2650_device &s2650(S2650(config.replace(), m_maincpu, PIXEL_CLOCK / 4)); // 1.53292 MHz measured with logic analyzer
 	s2650.set_addrmap(AS_PROGRAM, &galaxold_state::superbikg_map);
 	s2650.set_addrmap(AS_IO, &galaxold_state::superbikg_io);
 	s2650.set_addrmap(AS_DATA, &galaxold_state::superbikg_data);
@@ -1894,7 +2139,7 @@ void galaxold_state::racknrol(machine_config &config)
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_galaxian);
 	PALETTE(config, m_palette, FUNC(galaxold_state::s2650_palette), 32);
 
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(PIXEL_CLOCK, HTOTAL, HBEND, HBSTART, VTOTAL, VBEND, VBSTART);
 	m_screen->set_screen_update(FUNC(galaxold_state::screen_update_galaxold));
 	m_screen->set_palette(m_palette);
@@ -1921,7 +2166,7 @@ void galaxold_state::hexpoola(machine_config &config)
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_galaxian);
 	PALETTE(config, m_palette, FUNC(galaxold_state::s2650_palette), 32);
 
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(PIXEL_CLOCK, HTOTAL, HBEND, HBSTART, VTOTAL, VBEND, VBSTART);
 	m_screen->set_screen_update(FUNC(galaxold_state::screen_update_galaxold));
 	m_screen->set_palette(m_palette);
@@ -2002,6 +2247,95 @@ ROM_START( froggerv )
 	ROM_LOAD( "ic7",      0x0000, 0x0020, CRC(4ac17114) SHA1(1fa34a556fe445a6bdabfe75b4b679cab6553c8b) )  // SN74288 or equivalent BPROM
 ROM_END
 
+ROM_START( dkingjrv )
+	ROM_REGION( 0x10000, "maincpu", 0 )
+	ROM_LOAD( "junior_ic4.ic4", 0x0000, 0x2000, CRC(f68e137b) SHA1(078a1293a95fe2efc3168b92726b1e45e3c1535b) )
+	ROM_LOAD( "junior_ic3.ic3", 0x2000, 0x2000, CRC(016d4f99) SHA1(cc46c57a92582d9874a41d1af994755418708962) )
+	ROM_LOAD( "junior_ic2.ic2", 0x4000, 0x2000, CRC(50ae60f1) SHA1(5b07463ff1616f9d7d810b616984f1df50d9bfaf) )
+	ROM_LOAD( "junior_ic1.ic1", 0x6000, 0x2000, CRC(b6cf8458) SHA1(e873e736304d9e26ef22e7661da6d81a88b919aa) )
+	// apparently banked, not just overlayed
+	ROM_LOAD( "junior_ic5.ic5", 0x8000, 0x0800, CRC(74336f6e) SHA1(407c2bb50447632f3732514dda4072a01a844a3e) )
+	ROM_LOAD( "junior_ic6.ic6", 0xa000, 0x0800, CRC(01d5916f) SHA1(2407f8cf9058c00b07b76146fd9bc4f9298d0b23) )
+
+	ROM_REGION( 0x2000, "audiocpu", 0 )
+	ROM_LOAD( "junior_ic8.ic8", 0x0000, 0x2000, CRC(8dba8b12) SHA1(ff0ac05e461fe83d2ac93db0ee148f2a7a4cbefc) )
+
+	ROM_REGION( 0x2000, "gfx1", 0 )
+	ROM_LOAD( "junior_ic11.ic11",  0x0000, 0x1000, CRC(546b0ecf) SHA1(3a21f1396122d8018f09e639da50d27d01b48941) )
+	ROM_LOAD( "junior_ic12.ic12",  0x1000, 0x1000, CRC(70d087b7) SHA1(518d573153ef51d599921daa475c96837141d921) )
+
+	ROM_REGION( 0x2000, "gfx2", 0 )
+	ROM_LOAD( "junior_ic13.ic13",  0x0000, 0x1000, CRC(da659b6d) SHA1(64868c48b9ada332f12d65f5493f883f082de898) )
+	ROM_LOAD( "junior_ic14.ic14",  0x1000, 0x1000, CRC(ecd97259) SHA1(8f66146b730bda3a2770e9433445d99552b94a9a) )
+
+	ROM_REGION( 0x0020, "proms", 0 )
+	ROM_LOAD( "ic10", 0x0000, 0x0020, CRC(3da9cccb) SHA1(96bad547df4a85dcc987e4a7b74f75ac94da5dee) )  // SN74288 or equivalent BPROM
+
+	ROM_REGION( 0x0020, "user1", 0 ) // decode PROMs
+	ROM_LOAD( "ic7", 0x0000, 0x0020, CRC(c822e23a) SHA1(650b57e0fe20cdf0092581a0bb08e01a673b040a) )  // SN74288 or equivalent BPROM
+ROM_END
+
+ROM_START( devilfshv ) // all labels unreadable
+	ROM_REGION( 0x10000, "maincpu", 0 )
+	ROM_LOAD( "ic4", 0x0000, 0x2000, CRC(25b10f1e) SHA1(d199c6075d3689e770e397d1971d230cf55c2d07) )
+	ROM_LOAD( "ic3", 0x2000, 0x2000, CRC(88f460f6) SHA1(45bbe46036bcd1a9f21195b908a9fd40031c9688) )
+
+	ROM_REGION( 0x2000, "tempgfx", 0 )
+	ROM_LOAD( "ic11", 0x0000, 0x1000, CRC(e512d32c) SHA1(2307dde1fc043750e5a9d29d7f3df36697536706) )
+	ROM_LOAD( "1c12", 0x1000, 0x1000, CRC(6f657184) SHA1(b7eb1eccf254891b609c7f4550bdbcd4c57ce858) )
+
+	ROM_REGION( 0x1000, "gfx1", 0 )
+	ROM_COPY( "tempgfx", 0x0800, 0x0000, 0x0800 )
+	ROM_COPY( "tempgfx", 0x1800, 0x0800, 0x0800 )
+
+	ROM_REGION( 0x1000, "gfx2", 0 )
+	ROM_COPY( "tempgfx", 0x0000, 0x0000, 0x0800 )
+	ROM_COPY( "tempgfx", 0x1000, 0x0800, 0x0800 )
+
+	ROM_REGION( 0x0020, "proms", 0 )
+	ROM_LOAD( "mmi6331.6l", 0x0000, 0x0020, CRC(6a0c7d87) SHA1(140335d85c67c75b65689d4e76d29863c209cf32) BAD_DUMP ) // not dumped for this set
+ROM_END
+
+ROM_START( dingov ) // all labels unreadable
+	ROM_REGION( 0x10000, "maincpu", 0 )
+	ROM_LOAD( "ic4", 0x0000, 0x2000, CRC(e834700a) SHA1(09a0a7c47fa08d450ee5a0f0d33b0f23c76dc65b) )
+	ROM_LOAD( "ic3", 0x2000, 0x2000, CRC(ac95cbef) SHA1(36ae61fcf849d6d43c55046c0f88bfcf078a850b) )
+
+	ROM_REGION( 0x2000, "audiocpu", 0 )
+	ROM_LOAD( "ic8", 0x0000, 0x2000, CRC(e7be5d33) SHA1(72145a67dcb24d59fd144eabfef51d3fc918783d) )
+
+	// TODO: are GFX ROMs good? seem to be missing stuff
+	ROM_REGION( 0x1000, "gfx1", 0 )
+	ROM_LOAD( "ic11", 0x0000, 0x0800, CRC(37e50c48) SHA1(fe89a8fb18c760c5191d720fe13b220f331bfffb) ) // 11xxxxxxxxxxx = 0xFF
+	ROM_IGNORE(               0x1800 )
+	ROM_LOAD( "ic12", 0x0800, 0x0800, CRC(9e6e6c6d) SHA1(2daa7bcfac423b4dcff4787230aea3982e67e620) ) // 11xxxxxxxxxxx = 0xFF
+	ROM_IGNORE(               0x1800 )
+
+	ROM_REGION( 0x0020, "proms", 0 )
+	ROM_LOAD( "ic10", 0x0000, 0x0020, CRC(02b11865) SHA1(70053db9635a9194e4372835379a82f6ea64ef83) ) // 6331
+ROM_END
+
+ROM_START( junglekv ) // all labels handwritten
+	ROM_REGION( 0x10000, "maincpu", 0 )
+	ROM_LOAD( "ta_1", 0x0000, 0x2000, CRC(cecd1a3b) SHA1(80de8763edf80b82d52d257e3683890dade92b29) )
+	ROM_LOAD( "ta_2", 0x2000, 0x2000, CRC(c4ce5fa6) SHA1(fc99c44fb83d3a03a233a212f30e2bd60c26189a) )
+	ROM_LOAD( "ta_3", 0x4000, 0x2000, CRC(ce8dcf52) SHA1(67755a02a747d036ba03d8e38bca157266dcd157) )
+	ROM_LOAD( "ta_4", 0x6000, 0x2000, CRC(b071be55) SHA1(cfb6dde0d4508083c0f7d960107a97659ce4fd44) )
+
+	ROM_REGION( 0x2000, "audiocpu", 0 )
+	ROM_LOAD( "ta_12", 0x0000, 0x2000, CRC(9ee7fb71) SHA1(457cd28aff931e387384e0117e760733aa99ad9c) )
+
+	ROM_REGION( 0x4000, "gfx1", 0 )
+	ROM_LOAD( "ta_16", 0x0000, 0x2000, CRC(b53c7225) SHA1(e87fd4142b768a19f6fd4ebcdc3ed2d4f4ea9ff2) )
+	ROM_LOAD( "ta_15", 0x2000, 0x2000, CRC(2631fd84) SHA1(435b433d61bf0f0b2324e178d122850aff3b0ab5) )
+
+	ROM_REGION( 0x4000, "gfx2", 0 )
+	ROM_LOAD( "ta_14", 0x0000, 0x2000, CRC(bda72f7c) SHA1(f4417fdd274a1b2564de6bbaa212a4129882dde0) )
+	ROM_LOAD( "ta_13", 0x2000, 0x2000, CRC(50e120fb) SHA1(986fde1347cdc7941f2d10b4b6257431b0f73577) )
+
+	ROM_REGION( 0x0020, "proms", 0 )
+	ROM_LOAD( "prom", 0x0000, 0x0020, NO_DUMP )
+ROM_END
 
 
 ROM_START( scramblb )
@@ -2121,7 +2455,7 @@ ROM_START( scrabbleo )
 	ROM_LOAD( "74s288.bin",      0x0000, 0x0020, CRC(6a0c7d87) SHA1(140335d85c67c75b65689d4e76d29863c209cf32) )
 ROM_END
 
-ROM_START( 4in1 )
+ROM_START( 4funin1 )
 	ROM_REGION( 0x20000, "maincpu", 0 )   // 64k for code  64k for banked code, encrypted
 	// Menu Code, Fixed at 0xc000 - 0xdfff
 	ROM_LOAD( "rom1a",        0xc000, 0x1000, CRC(ce1af4d9) SHA1(260d81cb703ab33fa5f282454214dea06e59a5d6) )
@@ -2311,8 +2645,8 @@ ROM_START( spcwarp )
 	ROM_REGION( 0x8000, "maincpu", 0 )
 	ROM_LOAD( "swarpt7f.bin", 0x0000, 0x1000, CRC(04d744e3) SHA1(db8218510052a05670cb0b722b73d3f10464788c) )
 	ROM_LOAD( "swarpt7h.bin", 0x2000, 0x1000, CRC(34a36536) SHA1(bc438515618683b2a7c29637871ee00ed95ad7f8) )
-	// missing ROM at $4000
-	ROM_LOAD( "swarpt7m.bin", 0x6000, 0x1000, BAD_DUMP CRC(a2dff6c8) SHA1(d1c72848450dc5ff386dc94a26e4bf704ccc7121) ) // ROMCMP reports "BADADDR            xxxxxx-xxxxx".  Observed data sequence repeated every 32 bytes
+	ROM_LOAD( "swarpt7k.bin", 0x4000, 0x1000, NO_DUMP )
+	ROM_LOAD( "swarpt7m.bin", 0x6000, 0x1000, BAD_DUMP CRC(a2dff6c8) SHA1(d1c72848450dc5ff386dc94a26e4bf704ccc7121) ) // ROMCMP reports "BADADDR xxxxxx-xxxxx".  Observed data sequence repeated every 32 bytes
 
 	ROM_REGION( 0x1000, "gfx1", 0 )
 	ROM_LOAD( "swarpb1h.bin", 0x0000, 0x0800, CRC(6ee3b5f7) SHA1(8150f2ecd59d3a165c0541b550664c56d049edd5) )
@@ -2324,7 +2658,8 @@ ROM_START( spcwarp )
 ROM_END
 
 // GX-01 main PCB + MV-2 ROM board + HB CPU board
-// In-game it still shows the Century copyright but the PCB has no sign of being an original
+// In-game it still shows the Century copyright but the PCB has no sign of being an original.
+// Though PCB manufacture quality doesn't apply since it was sold as a Galaxian conversion kit.
 ROM_START( superbikg )
 	ROM_REGION( 0x8000, "maincpu", 0 )
 	ROM_LOAD( "moto1-2516.bin", 0x0000, 0x0800, CRC(2903f8c8) SHA1(288401a941853751caa8d1d69e6908dbfbcfb5ac) )
@@ -2502,6 +2837,29 @@ ROM_START( drivfrct )
 	ROM_LOAD( "tbp28s42.bin", 0x0100, 0x0200, CRC(9b8f310a) SHA1(8e17cc1adf441aec56d98d0809e1359d5175e8ed) )
 ROM_END
 
+ROM_START( drivfrcsgb )
+	ROM_REGION( 0x8000, "maincpu", 0 )
+	ROM_LOAD( "df2.7h", 0x0000, 0x0800, CRC(f8272d64) SHA1(a9c309f0fccb9976a1d1b7c87f1e6f09a7b5f524) )
+	ROM_CONTINUE(       0x4000, 0x0800 )
+	ROM_LOAD( "df3.7k", 0x0800, 0x0800, CRC(bd06af8b) SHA1(268df1e1ce1969c36dea7e3dfcc9ae8da32e1432) )
+	ROM_CONTINUE(       0x4800, 0x0800 )
+	ROM_LOAD( "df4.7m", 0x2000, 0x0800, CRC(753c2b39) SHA1(e60960af58bb8e63d687310bc262e2c639ff0d89) )
+	ROM_CONTINUE(       0x6000, 0x0800 )
+	ROM_LOAD( "df1.7f", 0x2800, 0x0800, CRC(7a784097) SHA1(de1df0018172ff2a5152c29996ff817d67f5388f) )
+	ROM_CONTINUE(       0x6800, 0x0800 )
+
+	ROM_REGION( 0x4000, "gfx1", 0 ) // not dumped for this set
+	ROM_LOAD( "dfgj2.bin", 0x0000, 0x1000, BAD_DUMP CRC(8e19f1e7) SHA1(addd5add2117ef29ce38c0c80584e5d481b9d820) )
+	ROM_LOAD( "dfgj1.bin", 0x1000, 0x1000, BAD_DUMP CRC(86b60ca8) SHA1(be266e2d69e12a196c2195d48b495c0fb9ef8a43) )
+	ROM_LOAD( "dfgl2.bin", 0x2000, 0x1000, BAD_DUMP CRC(ea5e9959) SHA1(6b638d22adf19224cf741458c8ad34d7f7e17e58) )
+	ROM_LOAD( "dfgl1.bin", 0x3000, 0x1000, BAD_DUMP CRC(b7ed195c) SHA1(81b2b444153dacb962a33a5d86a280ed5088637a) )
+
+	// piggy-backed colour PROMs
+	ROM_REGION( 0x0040, "proms", 0 ) // not dumped for this set
+	ROM_LOAD( "top.clr", 0x0000, 0x0020, BAD_DUMP CRC(3110ddae) SHA1(53b2e1cc07915592f6c868131ec296c63a407f04) )
+	ROM_LOAD( "bot.clr", 0x0020, 0x0020, BAD_DUMP CRC(0f0782af) SHA1(32c0dd09ead5c70cee2657e9cb8cb9fcf54c5a6a) )
+ROM_END
+
 ROM_START( racknrol ) // has an AY-3-8910 on main pcb, but is unused? SN76489AN on daughterboard is used.
 	ROM_REGION( 0x8000, "maincpu", 0 )
 	ROM_LOAD( "horz_p.bin",   0x0000, 0x1000, CRC(32ca5b43) SHA1(f3e7662f947dcdd80f6eae4f002d2fe64a825aff) )
@@ -2630,34 +2988,39 @@ ROM_END
 
 // Z80 games
 //    YEAR  NAME       PARENT    MACHINE    INPUT      STATE          INIT             ROT     COMPANY,                         FULLNAME,                                                   FLAGS
-GAME( 1981, vpool,     hustler,  mooncrst,  vpool,     galaxold_state, empty_init,     ROT90,  "bootleg",                       "Video Pool (bootleg on Moon Cresta hardware)",             MACHINE_NO_COCKTAIL | MACHINE_SUPPORTS_SAVE )
-GAME( 1981, scramblb,  scramble, scramblb,  scramblb,  galaxold_state, empty_init,     ROT90,  "bootleg",                       "Scramble (bootleg on Galaxian hardware)",                  MACHINE_NO_COCKTAIL | MACHINE_SUPPORTS_SAVE )
-GAME( 1981, scramb2,   scramble, scramb2,   scramb2,   galaxold_state, empty_init,     ROT90,  "bootleg",                       "Scramble (bootleg, set 1)",                                MACHINE_NO_COCKTAIL | MACHINE_SUPPORTS_SAVE )
-GAME( 1981, scramb3,   scramble, scramb3,   scramb2,   galaxold_state, empty_init,     ROT90,  "bootleg",                       "Scramble (bootleg, set 2)",                                MACHINE_NO_COCKTAIL | MACHINE_SUPPORTS_SAVE )
-GAME( 1981, scrambler, scramble, scrambler, scrambler, galaxold_state, empty_init,     ROT90,  "bootleg (Reben S.A.)",          "Scramble (Reben S.A. Spanish bootleg)",                    MACHINE_NO_COCKTAIL | MACHINE_SUPPORTS_SAVE )
-GAME( 1981, scrambleo, scramble, scrambleo, scrambleo, galaxold_state, empty_init,     ROT90,  "bootleg (Okapi)",               "Scramble (Okapi bootleg)",                                 MACHINE_NO_COCKTAIL | MACHINE_SUPPORTS_SAVE )
-GAME( 1981, scrabbleo, scramble, scrambler, scrambler, galaxold_state, empty_init,     ROT90,  "bootleg (Okapi?)",              "Scrabble (Spanish bootleg of Scramble)",                   MACHINE_NO_COCKTAIL | MACHINE_SUPPORTS_SAVE )
-GAME( 1981, 4in1,      0,        _4in1,     4in1,      galaxold_state, init_4in1,      ROT90,  "Armenia / Food and Fun",        "4 Fun in 1",                                               MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE )
-GAME( 1982, dkongjrm,  dkongjr,  dkongjrm,  dkongjrm,  galaxold_state, empty_init,     ROT90,  "bootleg",                       "Donkey Kong Jr. (bootleg on Moon Cresta hardware, set 1)", MACHINE_WRONG_COLORS | MACHINE_IMPERFECT_SOUND | MACHINE_NO_COCKTAIL | MACHINE_SUPPORTS_SAVE )
+GAME( 1981, vpool,     hustler,  mooncrst,  vpool,     galaxold_state, empty_init,     ROT90,  "bootleg",                       "Video Pool (bootleg on Moon Cresta hardware)",             MACHINE_SUPPORTS_SAVE )
+GAME( 1981, scramblb,  scramble, scramblb,  scramblb,  galaxold_state, empty_init,     ROT90,  "bootleg",                       "Scramble (bootleg on Galaxian hardware)",                  MACHINE_SUPPORTS_SAVE )
+GAME( 1981, scramb2,   scramble, scramb2,   scramb2,   galaxold_state, empty_init,     ROT90,  "bootleg",                       "Scramble (bootleg, set 1)",                                MACHINE_SUPPORTS_SAVE )
+GAME( 1981, scramb3,   scramble, scramb3,   scramb2,   galaxold_state, empty_init,     ROT90,  "bootleg",                       "Scramble (bootleg, set 2)",                                MACHINE_SUPPORTS_SAVE )
+GAME( 1981, scrambler, scramble, scrambler, scrambler, galaxold_state, empty_init,     ROT90,  "bootleg (Reben S.A.)",          "Scramble (Reben S.A. Spanish bootleg)",                    MACHINE_SUPPORTS_SAVE )
+GAME( 1981, scrambleo, scramble, scrambleo, scrambleo, galaxold_state, empty_init,     ROT90,  "bootleg (Okapi)",               "Scramble (Okapi bootleg)",                                 MACHINE_SUPPORTS_SAVE )
+GAME( 1981, scrabbleo, scramble, scrambler, scrambler, galaxold_state, empty_init,     ROT90,  "bootleg (Okapi?)",              "Scrabble (Spanish bootleg of Scramble)",                   MACHINE_SUPPORTS_SAVE )
+GAME( 1981, 4funin1,   0,        _4funin1,  4funin1,   galaxold_state, init_4funin1,   ROT90,  "Armenia / Food and Fun",        "4 Fun in 1",                                               MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE )
+GAME( 1982, dkongjrm,  dkongjr,  dkongjrm,  dkongjrm,  galaxold_state, empty_init,     ROT90,  "bootleg",                       "Donkey Kong Jr. (bootleg on Moon Cresta hardware, set 1)", MACHINE_WRONG_COLORS | MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE )
 GAME( 1982, dkongjrmc, dkongjr,  dkongjrmc, dkongjrmc, galaxold_state, empty_init,     ROT90,  "bootleg (Centromatic)",         "Donkey Kong Jr. (bootleg on Moon Cresta hardware, set 2)", MACHINE_WRONG_COLORS | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND | MACHINE_NO_COCKTAIL | MACHINE_SUPPORTS_SAVE ) // sprites leave artifacts
-GAME( 1982, tazzmang,  tazmania, tazzmang,  tazzmang,  galaxold_state, empty_init,     ROT90,  "bootleg",                       "Tazz-Mania (bootleg on Galaxian hardware)",                MACHINE_NO_COCKTAIL | MACHINE_SUPPORTS_SAVE )
-GAME( 1982, tazzmang2, tazmania, tazzmang,  tazzmang,  galaxold_state, empty_init,     ROT90,  "bootleg",                       "Tazz-Mania (bootleg on Galaxian hardware with Starfield)", MACHINE_NO_COCKTAIL | MACHINE_SUPPORTS_SAVE )
+GAME( 1982, tazzmang,  tazmania, tazzmang,  tazzmang,  galaxold_state, empty_init,     ROT90,  "bootleg",                       "Tazz-Mania (bootleg on Galaxian hardware)",                MACHINE_SUPPORTS_SAVE )
+GAME( 1982, tazzmang2, tazmania, tazzmang,  tazzmang,  galaxold_state, empty_init,     ROT90,  "bootleg",                       "Tazz-Mania (bootleg on Galaxian hardware with Starfield)", MACHINE_SUPPORTS_SAVE )
 
 // Videotron cartridge system
-GAME( 1981, hustlerb3, hustler,  videotron, hustlerb3, galaxold_state, empty_init,     ROT90,  "bootleg (Videotron)",            "Video Pool (bootleg of Video Hustler)", MACHINE_SUPPORTS_SAVE )
-GAME( 1981, froggerv,  frogger,  videotron, froggerv,  galaxold_state, empty_init,     ROT90,  "bootleg (Videotron / Gamepack)", "Frogger (Videotron bootleg)",           MACHINE_SUPPORTS_SAVE )
+GAME( 1981, hustlerb3, hustler,  videotron, hustlerb3, galaxold_state, empty_init,     ROT90,  "bootleg (Nuova Videotron)",            "Video Pool (Nuova Videotron bootleg of Video Hustler)", MACHINE_SUPPORTS_SAVE )
+GAME( 1981, froggerv,  frogger,  videotron, froggerv,  galaxold_state, empty_init,     ROT90,  "bootleg (Nuova Videotron / Gamepack)", "Frogger (Nuova Videotron bootleg)",                     MACHINE_SUPPORTS_SAVE )
+GAME( 198?, dkingjrv,  dkongjr,  dkingjrv,  dkingjrv,  galaxold_state, init_dkingjrv,  ROT90,  "bootleg (Nuova Videotron)",            "Donkey King Jr. (Nuova Videotron bootleg)",             MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_COLORS | MACHINE_SUPPORTS_SAVE )
+GAME( 1983, devilfshv, devilfsh, devilfshv, devilfshv, galaxold_state, empty_init,     ROT90,  "bootleg (Nuova Videotron)",            "Devil Fish (Nuova Videotron bootleg)",                  MACHINE_SUPPORTS_SAVE )
+GAME( 1983, dingov,    dingo,    dingov,    dkingjrv,  galaxold_state, empty_init,     ROT90,  "bootleg (Nuova Videotron)",            "Dingo (Nuova Videotron bootleg)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 198?, junglekv,  junglek,  junglekv,  dkingjrv,  galaxold_state, empty_init,     ROT90,  "bootleg (Nuova Videotron)",            "Jungle King (Nuova Videotron bootleg)",                 MACHINE_WRONG_COLORS | MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE )
 
 // S2650 games
 //    YEAR  NAME       PARENT    MACHINE    INPUT      STATE           INIT            ROT     COMPANY,                                               FULLNAME,                                                      FLAGS
 GAME( 1983, hunchbkg,  hunchbak, hunchbkg,  hunchbkg,  galaxold_state, empty_init,     ROT90,  "Century Electronics",                                 "Hunchback (Galaxian hardware)",                               MACHINE_SUPPORTS_SAVE )
 GAME( 1983, hunchbgb,  hunchbak, hunchbkg,  hunchbkg,  galaxold_state, empty_init,     ROT90,  "bootleg (FAR S.A.)",                                  "Hunchback (FAR S.A. bootleg on Galaxian hardware)",           MACHINE_SUPPORTS_SAVE )
 GAME( 1983, spcwarp,   0,        spcwarp,   hunchbkg,  galaxold_state, empty_init,     ROT90,  "Century Electronics",                                 "Space Warp? (Cosmos conversion on Galaxian hardware)",        MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE | MACHINE_WRONG_COLORS ) // bad dump
-GAME( 1983, superbikg, superbik, superbikg, superbikg, galaxold_state, init_superbikg, ROT90,  "bootleg",                                             "Superbike (bootleg on Galaxian hardware)",                    MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // colors look strange but match real hw video
+GAME( 1983, superbikg, superbik, superbikg, superbikg, galaxold_state, init_superbikg, ROT90,  "Century Electronics",                                 "Superbike (Galaxian hardware)",                               MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // colors look strange but match real hw video
 GAME( 1984, drivfrcg,  drivfrcp, drivfrcg,  drivfrcg,  galaxold_state, empty_init,     ROT90,  "Shinkai Inc. (Magic Electronics USA license)",        "Driving Force (Galaxian conversion)",                         MACHINE_SUPPORTS_SAVE )
 GAME( 1984, drivfrct,  drivfrcp, drivfrcg,  drivfrcg,  galaxold_state, empty_init,     ROT90,  "bootleg (EMT Germany)",                               "Top Racer (bootleg of Driving Force)",                        MACHINE_SUPPORTS_SAVE ) // Video Klein PCB
 GAME( 1985, drivfrcb,  drivfrcp, drivfrcg,  drivfrcg,  galaxold_state, empty_init,     ROT90,  "bootleg (Elsys Software)",                            "Driving Force (Galaxian conversion bootleg)",                 MACHINE_SUPPORTS_SAVE )
 GAME( 1985, drivfrcsg, drivfrcp, drivfrcg,  drivfrcg,  galaxold_state, empty_init,     ROT90,  "Shinkai Inc. (Seatongrove UK, Ltd. license)",         "Driving Force (Galaxian conversion, Seatongrove UK, E-0010)", MACHINE_SUPPORTS_SAVE ) // assume they got permission through Magic, not directly from Shinkai
 GAME( 1985, drivfrcsga,drivfrcp, drivfrcg,  drivfrcg,  galaxold_state, empty_init,     ROT90,  "Shinkai Inc. (Seatongrove UK, Ltd. license)",         "Driving Force (Galaxian conversion, Seatongrove UK, E-0237)", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // incomplete dump
+GAME( 1985, drivfrcsgb,drivfrcp, drivfrcg,  drivfrcg,  galaxold_state, empty_init,     ROT90,  "Shinkai Inc. (Seatongrove UK, Ltd. license)",         "Driving Force (Galaxian conversion, Seatongrove UK)",         MACHINE_SUPPORTS_SAVE )
 GAME( 1986, racknrol,  0,        racknrol,  racknrol,  galaxold_state, empty_init,     ROT0,   "Senko Industries (Status license from Shinkai Inc.)", "Rack + Roll",                                                 MACHINE_SUPPORTS_SAVE )
 GAME( 1986, hexpool,   racknrol, racknrol,  racknrol,  galaxold_state, empty_init,     ROT90,  "Senko Industries (Shinkai Inc. license)",             "Hex Pool (Shinkai)",                                          MACHINE_SUPPORTS_SAVE ) // still has Senko logo in gfx rom
 GAME( 1985, hexpoola,  racknrol, hexpoola,  racknrol,  galaxold_state, empty_init,     ROT90,  "Senko Industries",                                    "Hex Pool (Senko)",                                            MACHINE_SUPPORTS_SAVE )

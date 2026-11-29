@@ -35,7 +35,7 @@ namespace {
 
 static INPUT_PORTS_START( mu500 )
 	PORT_START("SWS0")
-	PORT_BIT(0x03, IP_ACTIVE_LOW, IPT_UNUSED)	
+	PORT_BIT(0x03, IP_ACTIVE_LOW, IPT_UNUSED)
 	PORT_BIT(0x04, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Strings")
 	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Bass")
 	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Guitar")
@@ -44,7 +44,7 @@ static INPUT_PORTS_START( mu500 )
 	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Piano")
 
 	PORT_START("SWS1")
-	PORT_BIT(0x03, IP_ACTIVE_LOW, IPT_UNUSED)	
+	PORT_BIT(0x03, IP_ACTIVE_LOW, IPT_UNUSED)
 	PORT_BIT(0x04, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Synth pad")
 	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Synth lead")
 	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Pipe")
@@ -53,7 +53,7 @@ static INPUT_PORTS_START( mu500 )
 	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Ensemble")
 
 	PORT_START("SWS2")
-	PORT_BIT(0x03, IP_ACTIVE_LOW, IPT_UNUSED)	
+	PORT_BIT(0x03, IP_ACTIVE_LOW, IPT_UNUSED)
 	PORT_BIT(0x04, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Drum")
 	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Model excl.")
 	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("SFX")
@@ -62,7 +62,7 @@ static INPUT_PORTS_START( mu500 )
 	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Synth effects")
 
 	PORT_START("SWS3")
-	PORT_BIT(0x01, IP_ACTIVE_LOW, IPT_UNUSED)	
+	PORT_BIT(0x01, IP_ACTIVE_LOW, IPT_UNUSED)
 	PORT_BIT(0x02, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Part +")    PORT_CODE(KEYCODE_CLOSEBRACE)
 	PORT_BIT(0x04, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Part -")    PORT_CODE(KEYCODE_OPENBRACE)
 	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Mute/Solo") PORT_CODE(KEYCODE_S)
@@ -72,7 +72,7 @@ static INPUT_PORTS_START( mu500 )
 	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Play")      PORT_CODE(KEYCODE_A)
 
 	PORT_START("SWS4")
-	PORT_BIT(0x01, IP_ACTIVE_LOW, IPT_UNUSED)	
+	PORT_BIT(0x01, IP_ACTIVE_LOW, IPT_UNUSED)
 	PORT_BIT(0x02, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Value +")   PORT_CODE(KEYCODE_EQUALS)
 	PORT_BIT(0x04, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Value -")   PORT_CODE(KEYCODE_MINUS)
 	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Exit")      PORT_CODE(KEYCODE_BACKSPACE)
@@ -82,7 +82,7 @@ static INPUT_PORTS_START( mu500 )
 	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Seq")       PORT_CODE(KEYCODE_Q)
 
 	PORT_START("SWS5")
-	PORT_BIT(0x1f, IP_ACTIVE_LOW, IPT_UNUSED)	
+	PORT_BIT(0x1f, IP_ACTIVE_LOW, IPT_UNUSED)
 	PORT_BIT(0x20, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Audition")  PORT_CODE(KEYCODE_Z)
 	PORT_BIT(0x40, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Select")    PORT_CODE(KEYCODE_X)
 	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Sampling/Mode") PORT_CODE(KEYCODE_M)
@@ -113,17 +113,17 @@ protected:
 	required_device<sci4_device> m_sci;
 	required_device<mulcd_device> m_lcd;
 	required_shared_ptr<u32> m_ram;
-	required_device_array<plg1x0_connector, 3> m_ext;
+	optional_device_array<plg1x0_connector, 3> m_ext;
 	required_ioport_array<6> m_ioports;
 
 	u16 m_pe;
 	u8 m_ledsw1, m_ledsw2;
 
-	void map_500(address_map &map);
-	void swp30_map(address_map &map);
+	void map_500(address_map &map) ATTR_COLD;
+	void swp30_map(address_map &map) ATTR_COLD;
 
-	virtual void machine_start() override;
-	virtual void machine_reset() override;
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
 
 	u16 adc_ar_r();
 	u16 adc_al_r();
@@ -153,7 +153,7 @@ public:
 
 protected:
 	required_device<swp30_device> m_swp30s;
-	void map_1000(address_map &map);
+	void map_1000(address_map &map) ATTR_COLD;
 };
 
 class mu2000_state : public mu1000_state
@@ -166,7 +166,7 @@ public:
 	void mu2000(machine_config &config);
 
 protected:
-	void map_2000(address_map &map);
+	void map_2000(address_map &map) ATTR_COLD;
 };
 
 
@@ -190,9 +190,9 @@ u16 mu500_state::pe_r()
 	if(BIT(m_pe, 4)) {
 		if(BIT(m_pe, 0)) {
 			if(BIT(m_pe, 2))
-				return m_lcd->data_read() << 8;
+				return m_lcd->data_r() << 8;
 			else
-				return m_lcd->control_read() << 8;
+				return m_lcd->control_r() << 8;
 		} else
 			return 0x0000;
 	}
@@ -205,9 +205,9 @@ void mu500_state::pe_w(u16 data)
 	if(BIT(m_pe, 4) && !BIT(data, 4)) {
 		if(!BIT(data, 0)) {
 			if(BIT(data, 2))
-				m_lcd->data_write(data >> 8);
+				m_lcd->data_w(data >> 8);
 			else
-				m_lcd->control_write(data >> 8);
+				m_lcd->control_w(data >> 8);
 		}
 	}
 
@@ -318,7 +318,8 @@ void mu2000_state::map_2000(address_map &map)
 
 void mu500_state::swp30_map(address_map &map)
 {
-	map(0x000000, 0x7fffff).rom().region("swp30", 0);
+	map(0x0000000, 0x07fffff).rom().region("swp30", 0);
+	map(0x1000000, 0x1100000).ram().share("samples");
 }
 
 void mu500_state::mu500(machine_config &config)
@@ -348,13 +349,12 @@ void mu500_state::mu500(machine_config &config)
 
 	MULCD(config, m_lcd);
 
-	SPEAKER(config, "lspeaker").front_left();
-	SPEAKER(config, "rspeaker").front_right();
+	SPEAKER(config, "speaker", 2).front();
 
 	SWP30(config, m_swp30m);
 	m_swp30m->set_addrmap(AS_DATA, &mu500_state::swp30_map);
-	m_swp30m->add_route(0, "lspeaker", 1.0);
-	m_swp30m->add_route(1, "rspeaker", 1.0);
+	m_swp30m->add_route(0, "speaker", 1.0, 0);
+	m_swp30m->add_route(1, "speaker", 1.0, 1);
 
 	auto &mdin_a(MIDI_PORT(config, "mdin_a"));
 	midiin_slot(mdin_a);
@@ -368,18 +368,6 @@ void mu500_state::mu500(machine_config &config)
 	midiout_slot(mdout);
 	m_maincpu->write_sci_tx<0>().set(mdout, FUNC(midi_port_device::write_txd));
 
-	PLG1X0_CONNECTOR(config, m_ext[0], plg1x0_intf, nullptr);
-	m_ext[0]->midi_tx().set(m_sci, FUNC(sci4_device::rx_w<30>));
-	m_sci->write_tx<30>().set(m_ext[0], FUNC(plg1x0_connector::midi_rx));
-
-	PLG1X0_CONNECTOR(config, m_ext[1], plg1x0_intf, nullptr);
-	m_ext[1]->midi_tx().set(m_sci, FUNC(sci4_device::rx_w<31>));
-	m_sci->write_tx<31>().set(m_ext[1], FUNC(plg1x0_connector::midi_rx));
-
-	PLG1X0_CONNECTOR(config, m_ext[2], plg1x0_intf, nullptr);
-	m_ext[2]->midi_tx().set(m_sci, FUNC(sci4_device::rx_w<32>));
-	m_sci->write_tx<32>().set(m_ext[2], FUNC(plg1x0_connector::midi_rx));
-
 	config.set_default_layout(layout_mu128);
 }
 
@@ -390,8 +378,55 @@ void mu1000_state::mu1000(machine_config &config)
 
 	SWP30(config, m_swp30s);
 	m_swp30s->set_addrmap(AS_DATA, &mu1000_state::swp30_map);
-	m_swp30s->add_route(0, "lspeaker", 1.0);
-	m_swp30s->add_route(1, "rspeaker", 1.0);
+
+	m_swp30s->add_route( 0+4, m_swp30m, 1.0,  0);
+	m_swp30s->add_route( 1+4, m_swp30m, 1.0,  1);
+	m_swp30s->add_route( 2+4, m_swp30m, 1.0,  2);
+	m_swp30s->add_route( 3+4, m_swp30m, 1.0,  3);
+	m_swp30s->add_route( 4+4, m_swp30m, 1.0,  4);
+	m_swp30s->add_route( 5+4, m_swp30m, 1.0,  5);
+	m_swp30s->add_route( 6+4, m_swp30m, 1.0,  6);
+	m_swp30s->add_route( 7+4, m_swp30m, 1.0,  7);
+	m_swp30s->add_route( 8+4, m_swp30m, 1.0,  8);
+	m_swp30s->add_route( 9+4, m_swp30m, 1.0,  9);
+	m_swp30s->add_route(10+4, m_swp30m, 1.0, 10);
+	m_swp30s->add_route(11+4, m_swp30m, 1.0, 11);
+	m_swp30s->add_route(12+4, m_swp30m, 1.0, 12);
+	m_swp30s->add_route(13+4, m_swp30m, 1.0, 13);
+
+	m_swp30m->add_route( 0+4, m_swp30s, 1.0,  0);
+	m_swp30m->add_route( 1+4, m_swp30s, 1.0,  1);
+	m_swp30m->add_route( 2+4, m_swp30s, 1.0,  2);
+	m_swp30m->add_route( 3+4, m_swp30s, 1.0,  3);
+	m_swp30m->add_route( 4+4, m_swp30s, 1.0,  4);
+	m_swp30m->add_route( 5+4, m_swp30s, 1.0,  5);
+	m_swp30m->add_route( 8+4, m_swp30s, 1.0,  8);
+	m_swp30m->add_route( 9+4, m_swp30s, 1.0,  9);
+
+
+	PLG1X0_CONNECTOR(config, m_ext[0], plg1x0_intf, nullptr);
+	m_ext[0]->midi_tx().set(m_sci, FUNC(sci4_device::rx_w<30>));
+	m_sci->write_tx<30>().set(m_ext[0], FUNC(plg1x0_connector::midi_rx));
+	m_swp30s->add_route(14+4, m_ext[0], 1.0,  0);
+	m_swp30s->add_route(15+4, m_ext[0], 1.0,  1);
+	m_ext[0]->add_route(0, m_swp30s, 1.0, 10);
+	m_ext[0]->add_route(0, m_swp30s, 1.0, 11);
+
+	PLG1X0_CONNECTOR(config, m_ext[1], plg1x0_intf, nullptr);
+	m_ext[1]->midi_tx().set(m_sci, FUNC(sci4_device::rx_w<31>));
+	m_sci->write_tx<31>().set(m_ext[1], FUNC(plg1x0_connector::midi_rx));
+	m_swp30s->add_route(14+4, m_ext[1], 1.0,  0);
+	m_swp30s->add_route(15+4, m_ext[1], 1.0,  1);
+	m_ext[1]->add_route(0, m_swp30s, 1.0, 12);
+	m_ext[1]->add_route(0, m_swp30s, 1.0, 13);
+
+	PLG1X0_CONNECTOR(config, m_ext[2], plg1x0_intf, nullptr);
+	m_ext[2]->midi_tx().set(m_sci, FUNC(sci4_device::rx_w<32>));
+	m_sci->write_tx<32>().set(m_ext[2], FUNC(plg1x0_connector::midi_rx));
+	m_swp30s->add_route(14+4, m_ext[2], 1.0,  0);
+	m_swp30s->add_route(15+4, m_ext[2], 1.0,  1);
+	m_ext[2]->add_route(0, m_swp30s, 1.0, 14);
+	m_ext[2]->add_route(0, m_swp30s, 1.0, 15);
 }
 
 void mu2000_state::mu2000(machine_config &config)
@@ -452,6 +487,6 @@ ROM_END
 } // anonymous namespace
 
 
-CONS( 2000, mu500,  0,     0, mu500,  mu500, mu500_state,  empty_init, "Yamaha", "MU500",  MACHINE_NOT_WORKING )
-CONS( 1999, mu1000, mu500, 0, mu1000, mu500, mu1000_state, empty_init, "Yamaha", "MU1000", MACHINE_NOT_WORKING )
-CONS( 1999, mu2000, mu500, 0, mu2000, mu500, mu2000_state, empty_init, "Yamaha", "MU2000", MACHINE_NOT_WORKING )
+CONS( 2000, mu500,  0,     0, mu500,  mu500, mu500_state,  empty_init, "Yamaha", "MU500 Tone Generator",  MACHINE_SUPPORTS_SAVE|MACHINE_NOT_WORKING )
+CONS( 1999, mu1000, mu500, 0, mu1000, mu500, mu1000_state, empty_init, "Yamaha", "MU1000 Tone Generator", MACHINE_SUPPORTS_SAVE|MACHINE_NOT_WORKING )
+CONS( 1999, mu2000, mu500, 0, mu2000, mu500, mu2000_state, empty_init, "Yamaha", "MU2000 Tone Generator", MACHINE_SUPPORTS_SAVE|MACHINE_NOT_WORKING )

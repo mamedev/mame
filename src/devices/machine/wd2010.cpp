@@ -38,7 +38,7 @@ UNIMPLEMENTED FEATURES :
 #include "emu.h"
 #include "wd2010.h"
 
-#define VERBOSE 1
+//#define VERBOSE 1
 #include "logmacro.h"
 
 #include <cmath>
@@ -57,7 +57,8 @@ UNIMPLEMENTED FEATURES :
 // #define CYLINDER_HIGH_MASK 0x03
 
 // --------------------------------------------------------
-#define MAX_MFM_SECTORS 17      // STANDARD MFM SECTORS/TRACK
+// Maximum sector number before ID not found is returned.
+#define MAX_MFM_SECTORS 32
 // --------------------------------------------------------
 
 // Typical access times for MFM drives (as listed in ST412_OEM Manual_Apr82)
@@ -187,6 +188,8 @@ void wd2010_device::device_start()
 	m_complete_write_timer = timer_alloc(FUNC(wd2010_device::complete_write), this);
 	m_deassert_write_timer = timer_alloc(FUNC(wd2010_device::deassert_write), this);
 	m_deassert_read_timer = timer_alloc(FUNC(wd2010_device::deassert_read), this);
+	m_next_sector_timer =  timer_alloc(FUNC(wd2010_device::next_sector), this);
+	m_present_cylinder = 0; // start somewhere
 }
 
 
@@ -199,8 +202,6 @@ void wd2010_device::device_reset()
 	m_out_intrq_cb(CLEAR_LINE);
 
 	buffer_ready(false);
-
-	m_present_cylinder = 0; // start somewhere
 }
 
 
@@ -231,10 +232,10 @@ uint8_t wd2010_device::read(offs_t offset)
 
 		if (offset == TASK_FILE_SDH_REGISTER)
 		{
-			logerror("(READ) %s WD2010 SDH: %u\n", machine().describe_context(), data);
-			logerror("(READ) %s WD2010 Head: %u\n", machine().describe_context(), HEAD);
-			logerror("(READ) %s WD2010 Drive: %u\n", machine().describe_context(), DRIVE);
-			logerror("(READ) %s WD2010 Sector Size: %u\n", machine().describe_context(), SECTOR_SIZE);
+			LOG("(READ) %s WD2010 SDH: %u\n", machine().describe_context(), data);
+			LOG("(READ) %s WD2010 Head: %u\n", machine().describe_context(), HEAD);
+			LOG("(READ) %s WD2010 Drive: %u\n", machine().describe_context(), DRIVE);
+			LOG("(READ) %s WD2010 Sector Size: %u\n", machine().describe_context(), SECTOR_SIZE);
 		}
 
 		break;
@@ -434,8 +435,6 @@ void wd2010_device::seek(uint8_t data)
 	m_error = 0;
 	m_status = STATUS_BSY | STATUS_CIP;
 
-	auto_scan_id(data); // has drive number changed?
-
 	int direction; // 0 = towards 0
 	int step_pulses;
 
@@ -525,7 +524,6 @@ void wd2010_device::read_sector(uint8_t data)
 	m_status = STATUS_BSY | STATUS_CIP;
 
 	// Assume: drive NO # has not changed... (else: SCAN_ID; GET CYL#)
-	auto_scan_id(data); // has drive number changed?
 
 	// CYL REGISTERS and INTERNAL CYL. SAME ?
 	// TODO:  < NOT SAME? THEN _SEEK_ >
@@ -582,9 +580,7 @@ void wd2010_device::read_sector(uint8_t data)
 
 			// FLAG "M" SET? (MULTIPLE SECTOR TRANSFERS)
 			if (data & 4)
-				logerror("WD2010 (READ): MULTIPLE SECTOR READ (M = 1).\n");
-
-			// Assume: NO "M" (MULTIPLE SECTOR TRANSFERS)
+				LOG("WD2010 (READ): MULTIPLE SECTOR READ (M = 1).\n");
 
 			m_out_bcs_cb(0); // deactivate BCS (!)
 
@@ -634,9 +630,6 @@ void wd2010_device::write_sector(uint8_t data)
 	m_status &= ~(STATUS_DRQ);
 
 	m_status = STATUS_BSY | STATUS_CIP; // Assert BUSY + CIP
-
-	// (When drive changed) : SCAN_ID / GET CYL#
-	auto_scan_id(data); // has drive number changed?
 
 	// Assume YES : CYL.register + internal CYL.register SAME?  (if NO => SEEK!)
 	// Assume : SEEK_COMPLETE = YES
@@ -706,42 +699,6 @@ void wd2010_device::complete_write_sector(uint8_t data)
 	m_deassert_write_timer->adjust(attotime::from_usec(1), newstatus);
 }
 
-// ******************************************************
-// AUTO SCAN-ID (whenever DRIVE # changes):
-// ******************************************************
-void wd2010_device::auto_scan_id(uint8_t data)
-{
-	static int last_drive;
-	if (DRIVE != last_drive)
-	{
-		// FIXME: geometry of disk not available here. Assume sector size already set (?)
-		update_sdh( SECTOR_SIZE, 0, 0, 1 ); // new sector_size, head, cylinder, sector
-
-		logerror("\n(WD2010) : UNSUPPORTED DRIVE CHANGE (old = %02x, new = %02x) Sector size assumed: %d !\n", last_drive, DRIVE, SECTOR_SIZES[SECTOR_SIZE]);
-	}
-	last_drive = DRIVE;
-	return; // (see NOTES)
-}
-// ******************************************************
-
-// Update SDH register / update present_cylinder.
-void wd2010_device::update_sdh(uint8_t new_sector_size, uint8_t new_head, uint16_t new_cylinder, uint8_t new_sectornr)
-{
-	// Update SECTOR_SIZE, HEAD in SDH with the ID found -
-	m_task_file[TASK_FILE_SDH_REGISTER] &= 0x98; // mask 10011000 (size | head)
-	m_task_file[TASK_FILE_SDH_REGISTER] = ((new_sector_size & 3) << 5) | (new_head & 7);
-
-	// ...update CYLINDER registers with cylinder given -
-	m_task_file[TASK_FILE_CYLINDER_HIGH] = (new_cylinder >> 8) & 0xff;
-	m_task_file[TASK_FILE_CYLINDER_LOW] = (new_cylinder - ((m_task_file[TASK_FILE_CYLINDER_HIGH] << 8) )) & 0xff;
-
-	// ...update SECTOR_NUMBER with sector nr. given -
-	m_task_file[TASK_FILE_SECTOR_NUMBER] = new_sectornr;
-
-	m_present_cylinder = CYLINDER;
-	logerror("UPDATE_SDH - m_present_cylinder = %u\n", m_present_cylinder);
-}
-
 //-------------------------------------------------
 //  scan_id -
 //-------------------------------------------------
@@ -805,8 +762,6 @@ void wd2010_device::format(uint8_t data)
 
 	// m_out_bdrq_cb(0);
 	// m_status &= ~(STATUS_DRQ);
-
-	auto_scan_id(data); // has drive number changed?
 
 	// TODO: Seek to desired cylinder
 	// Assume : SEEK COMPLETE.
@@ -906,6 +861,23 @@ TIMER_CALLBACK_MEMBER(wd2010_device::deassert_read)
 	}
 }
 
+TIMER_CALLBACK_MEMBER(wd2010_device::next_sector)
+{
+	uint8_t cmd = m_task_file[TASK_FILE_COMMAND];
+
+	switch (cmd & 0xf0)
+	{
+	case 0x20:
+		read_sector(cmd);
+		break;
+	case 0x30:
+		write_sector(cmd);
+		break;
+	default:
+		break;
+	}
+}
+
 // Called by timer callbacks -
 void wd2010_device::complete_immediate(uint8_t status)
 {
@@ -917,6 +889,17 @@ void wd2010_device::complete_immediate(uint8_t status)
 	{
 		status &= ~(STATUS_DRQ);
 		m_out_bdrq_cb(0);
+	}
+
+	uint8_t cmd = m_task_file[TASK_FILE_COMMAND] & 0xf4;
+	if ((cmd == 0x24) || (cmd == 0x34))
+	{
+		if (--m_task_file[TASK_FILE_SECTOR_COUNT] > 1)
+		{
+			m_task_file[TASK_FILE_SECTOR_NUMBER]++;
+			m_next_sector_timer->adjust(attotime::from_usec(100));
+			return;
+		}
 	}
 
 	// Set current status (M_STATUS)

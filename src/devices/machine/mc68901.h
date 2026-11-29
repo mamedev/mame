@@ -89,8 +89,8 @@ public:
 
 protected:
 	// device-level overrides
-	virtual void device_start() override;
-	virtual void device_reset() override;
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
 
 	void check_interrupts();
 	void take_interrupt(u16 mask);
@@ -100,6 +100,7 @@ protected:
 	void rx_error();
 	TIMER_CALLBACK_MEMBER(timer_count);
 	void timer_input(int index, int value);
+	void pulse_width_gate(int index, bool active);
 	void gpio_input(int bit, int state);
 	void gpio_output();
 

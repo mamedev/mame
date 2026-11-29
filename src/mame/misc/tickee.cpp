@@ -31,7 +31,7 @@
 #include "sound/ay8910.h"
 #include "sound/okim6295.h"
 #include "sound/ymopm.h"
-#include "video/tlc34076.h"
+#include "video/bt47x.h"
 
 #include "screen.h"
 #include "speaker.h"
@@ -48,7 +48,7 @@ public:
 		m_maincpu(*this, "maincpu"),
 		m_screen(*this, "screen"),
 		m_oki(*this, "oki"),
-		m_tlc34076(*this, "tlc34076"),
+		m_ramdac(*this, "ramdac"),
 		m_ticket(*this, "ticket%u", 1)
 	{
 	}
@@ -57,7 +57,7 @@ public:
 	void mouseatk(machine_config &config);
 
 protected:
-	virtual void machine_start() override;
+	virtual void machine_start() override ATTR_COLD;
 
 	required_shared_ptr<uint16_t> m_vram;
 
@@ -65,7 +65,7 @@ protected:
 	required_device<screen_device> m_screen;
 
 	optional_device<okim6295_device> m_oki;
-	required_device<tlc34076_device> m_tlc34076;
+	required_device<bt476_device> m_ramdac;
 	optional_device_array<ticket_dispenser_device, 2> m_ticket;
 
 	int m_palette_blank = 0;
@@ -78,7 +78,7 @@ protected:
 
 private:
 	// Memory maps
-	void mouseatk_map(address_map &map);
+	void mouseatk_map(address_map &map) ATTR_COLD;
 };
 
 
@@ -99,8 +99,8 @@ public:
 	void maletmad(machine_config &config);
 
 protected:
-	virtual void machine_start() override;
-	virtual void machine_reset() override;
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
 
 private:
 	required_ioport_array<2> m_gun_axis_x;
@@ -140,9 +140,9 @@ private:
 	void sound_bank_w(uint8_t data);
 
 	// Memory maps
-	void tickee_map(address_map &map);
-	void ghoshunt_map(address_map &map);
-	void rapidfir_map(address_map &map);
+	void tickee_map(address_map &map) ATTR_COLD;
+	void ghoshunt_map(address_map &map) ATTR_COLD;
+	void rapidfir_map(address_map &map) ATTR_COLD;
 };
 
 
@@ -262,7 +262,7 @@ TMS340X0_SCANLINE_RGB32_CB_MEMBER(tickee_state::scanline_update)
 {
 	uint16_t const *const src = &m_vram[(params->rowaddr << 8) & 0x3ff00];
 	uint32_t *const dest = &bitmap.pix(scanline);
-	pen_t const *const pens = m_tlc34076->pens();
+	pen_t const *const pens = m_ramdac->pens();
 	int coladdr = params->coladdr << 1;
 
 	if (m_palette_blank)
@@ -344,8 +344,8 @@ void tickee_state::tickee_control_w(offs_t offset, uint8_t data)
 			break;
 
 		case 3:
-			m_ticket[0]->motor_w(BIT(data, 3));
-			m_ticket[1]->motor_w(BIT(data, 2));
+			m_ticket[0]->motor_w(BIT(~data, 3));
+			m_ticket[1]->motor_w(BIT(~data, 2));
 			break;
 
 		default:
@@ -435,7 +435,7 @@ void tickee_gun_state::tickee_map(address_map &map)
 	map(0x00000000, 0x003fffff).ram().share("vram");
 	map(0x02000000, 0x02ffffff).rom().region("user1", 0);
 	map(0x04000000, 0x04003fff).ram().share("nvram");
-	map(0x04100000, 0x041000ff).rw(m_tlc34076, FUNC(tlc34076_device::read), FUNC(tlc34076_device::write)).umask16(0x00ff);
+	map(0x04100000, 0x0410003f).nopr().w(m_ramdac, FUNC(bt476_device::write)).umask16(0x00ff);
 	map(0x04200000, 0x0420000f).r("ym1", FUNC(ay8910_device::data_r)).umask16(0x00ff);
 	map(0x04200000, 0x0420001f).w("ym1", FUNC(ay8910_device::address_data_w)).umask16(0x00ff);
 	map(0x04200100, 0x0420010f).r("ym2", FUNC(ay8910_device::data_r)).umask16(0x00ff);
@@ -453,7 +453,7 @@ void tickee_gun_state::ghoshunt_map(address_map &map)
 	map(0x00000000, 0x003fffff).ram().share("vram");
 	map(0x02000000, 0x02ffffff).rom().region("user1", 0);
 	map(0x04100000, 0x04103fff).ram().share("nvram");
-	map(0x04200000, 0x042000ff).rw(m_tlc34076, FUNC(tlc34076_device::read), FUNC(tlc34076_device::write)).umask16(0x00ff);
+	map(0x04200000, 0x0420003f).nopr().w(m_ramdac, FUNC(bt476_device::write)).umask16(0x00ff);
 	map(0x04300000, 0x0430000f).r("ym1", FUNC(ay8910_device::data_r)).umask16(0x00ff);
 	map(0x04300000, 0x0430001f).w("ym1", FUNC(ay8910_device::address_data_w)).umask16(0x00ff);
 	map(0x04300100, 0x0430010f).r("ym2", FUNC(ay8910_device::data_r)).umask16(0x00ff);
@@ -469,7 +469,7 @@ void tickee_state::mouseatk_map(address_map &map)
 	map(0x00000000, 0x003fffff).ram().share("vram");
 	map(0x02000000, 0x02ffffff).rom().region("user1", 0);
 	map(0x04000000, 0x04003fff).ram().share("nvram");
-	map(0x04100000, 0x041000ff).rw(m_tlc34076, FUNC(tlc34076_device::read), FUNC(tlc34076_device::write)).umask16(0x00ff);
+	map(0x04100000, 0x0410003f).nopr().w(m_ramdac, FUNC(bt476_device::write)).umask16(0x00ff);
 	map(0x04200000, 0x0420000f).r("ym", FUNC(ay8910_device::data_r)).umask16(0x00ff);
 	map(0x04200000, 0x0420000f).w("ym", FUNC(ay8910_device::address_data_w)).umask16(0x00ff);
 	map(0x04200100, 0x0420010f).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write)).umask16(0x00ff);
@@ -498,7 +498,8 @@ void tickee_gun_state::rapidfir_map(address_map &map)
 	map(0xfc000b00, 0xfc000b0f).portr("DSW0");
 	map(0xfc000c00, 0xfc000c1f).portr("DSW1");
 	map(0xfc000e00, 0xfc000e1f).r("watchdog", FUNC(watchdog_timer_device::reset16_r));
-	map(0xfc100000, 0xfc1000ff).mirror(0x80000).rw(m_tlc34076, FUNC(tlc34076_device::read), FUNC(tlc34076_device::write)).umask16(0x00ff);
+	map(0xfc100000, 0xfc10003f).nopr().w(m_ramdac, FUNC(bt476_device::write)).umask16(0x00ff);
+	map(0xfc180000, 0xfc18003f).nopw().r(m_ramdac, FUNC(bt476_device::read)).umask16(0x00ff);
 	map(0xfc200000, 0xfc207fff).ram().share("nvram");
 	map(0xfc300000, 0xfc30000f).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write)).umask16(0x00ff);
 	map(0xfc400000, 0xfc40001f).rw("ym", FUNC(ym2151_device::read), FUNC(ym2151_device::write)).umask16(0x00ff);
@@ -556,8 +557,8 @@ static INPUT_PORTS_START( tickee )
 
 	PORT_START("IN0")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNUSED )
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket2", ticket_dispenser_device, line_r) // right ticket status
-	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket1", ticket_dispenser_device, line_r) // left ticket status
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket2", FUNC(ticket_dispenser_device::line_r)) // right ticket status
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket1", FUNC(ticket_dispenser_device::line_r)) // left ticket status
 	PORT_BIT( 0xf8, IP_ACTIVE_LOW, IPT_UNUSED )
 
 	PORT_START("IN1")
@@ -570,7 +571,7 @@ static INPUT_PORTS_START( tickee )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNUSED )
 
 	PORT_START("IN2")
-	PORT_SERVICE( 0x0001, IP_ACTIVE_LOW )
+	PORT_SERVICE_NO_TOGGLE( 0x0001, IP_ACTIVE_LOW )
 	PORT_BIT( 0xfffe, IP_ACTIVE_LOW, IPT_UNUSED )
 INPUT_PORTS_END
 
@@ -604,8 +605,8 @@ static INPUT_PORTS_START( ghoshunt )
 
 	PORT_START("IN0")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNUSED )
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket2", ticket_dispenser_device, line_r) // right ticket status
-	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket1", ticket_dispenser_device, line_r) // left ticket status
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket2", FUNC(ticket_dispenser_device::line_r)) // right ticket status
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket1", FUNC(ticket_dispenser_device::line_r)) // left ticket status
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_PLAYER(1)
 	PORT_BIT( 0xd8, IP_ACTIVE_LOW, IPT_UNUSED )
 
@@ -620,8 +621,8 @@ static INPUT_PORTS_START( ghoshunt )
 
 	PORT_START("IN2")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNUSED )
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket2", ticket_dispenser_device, line_r) // right ticket status
-	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket1", ticket_dispenser_device, line_r) // left ticket status
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket2", FUNC(ticket_dispenser_device::line_r)) // right ticket status
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket1", FUNC(ticket_dispenser_device::line_r)) // left ticket status
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_PLAYER(2)
 	PORT_BIT( 0xd8, IP_ACTIVE_LOW, IPT_UNUSED )
 INPUT_PORTS_END
@@ -653,8 +654,8 @@ static INPUT_PORTS_START( mouseatk )
 
 	PORT_START("IN0")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNUSED )
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket2", ticket_dispenser_device, line_r) // right ticket status
-	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket1", ticket_dispenser_device, line_r) // left ticket status
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket2", FUNC(ticket_dispenser_device::line_r)) // right ticket status
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket1", FUNC(ticket_dispenser_device::line_r)) // left ticket status
 	PORT_BIT( 0xf8, IP_ACTIVE_LOW, IPT_UNUSED )
 
 	PORT_START("IN1")
@@ -731,7 +732,7 @@ static INPUT_PORTS_START( maletmad )
 
 	PORT_MODIFY("IN1")
 	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0040, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket1", ticket_dispenser_device, line_r)
+	PORT_BIT( 0x0040, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket1", FUNC(ticket_dispenser_device::line_r))
 	PORT_BIT( 0x0080, IP_ACTIVE_LOW, IPT_UNKNOWN )
 
 	PORT_MODIFY("IN2")
@@ -806,13 +807,13 @@ void tickee_gun_state::tickee(machine_config &config)
 	set_beamadd(50, 0);
 	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_1);
 
-	TICKET_DISPENSER(config, m_ticket[0], attotime::from_msec(100), TICKET_MOTOR_ACTIVE_LOW, TICKET_STATUS_ACTIVE_HIGH);
-	TICKET_DISPENSER(config, m_ticket[1], attotime::from_msec(100), TICKET_MOTOR_ACTIVE_LOW, TICKET_STATUS_ACTIVE_HIGH);
+	TICKET_DISPENSER(config, m_ticket[0], attotime::from_msec(100));
+	TICKET_DISPENSER(config, m_ticket[1], attotime::from_msec(100));
 
 	// video hardware
-	TLC34076(config, m_tlc34076, tlc34076_device::TLC34076_6_BIT);
+	BT476(config, m_ramdac); // ADV476KN50E
 
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(14.318181_MHz_XTAL/2, 444, 0, 320, 233, 0, 200);
 	m_screen->set_screen_update("maincpu", FUNC(tms34010_device::tms340x0_rgb32));
 
@@ -850,13 +851,13 @@ void tickee_state::mouseatk(machine_config &config)
 
 	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_1);
 
-	TICKET_DISPENSER(config, m_ticket[0], attotime::from_msec(100), TICKET_MOTOR_ACTIVE_LOW, TICKET_STATUS_ACTIVE_HIGH);
-	TICKET_DISPENSER(config, m_ticket[1], attotime::from_msec(100), TICKET_MOTOR_ACTIVE_LOW, TICKET_STATUS_ACTIVE_HIGH);
+	TICKET_DISPENSER(config, m_ticket[0], attotime::from_msec(100));
+	TICKET_DISPENSER(config, m_ticket[1], attotime::from_msec(100));
 
 	// video hardware
-	TLC34076(config, m_tlc34076, tlc34076_device::TLC34076_6_BIT);
+	BT476(config, m_ramdac); // ADV476KN50E
 
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(14.318181_MHz_XTAL/2, 444, 0, 320, 233, 0, 200);
 	m_screen->set_screen_update("maincpu", FUNC(tms34010_device::tms340x0_rgb32));
 
@@ -890,9 +891,9 @@ void tickee_gun_state::rapidfir(machine_config &config)
 	WATCHDOG_TIMER(config, "watchdog");
 
 	// video hardware
-	TLC34076(config, m_tlc34076, tlc34076_device::TLC34076_6_BIT);
+	BT476(config, m_ramdac); // ADV476KN50
 
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(18_MHz_XTAL/2, 556, 0, 384, 293, 0, 240);
 	m_screen->set_screen_update("maincpu", FUNC(tms34010_device::tms340x0_rgb32));
 
@@ -908,7 +909,7 @@ void tickee_gun_state::maletmad(machine_config &config)
 {
 	rapidfir(config);
 
-	TICKET_DISPENSER(config, m_ticket[0], attotime::from_msec(100), TICKET_MOTOR_ACTIVE_HIGH, TICKET_STATUS_ACTIVE_HIGH);
+	TICKET_DISPENSER(config, m_ticket[0], attotime::from_msec(100));
 }
 
 
@@ -1204,13 +1205,13 @@ ROM_END
  *
  *************************************/
 
-GAME( 1994, tickee,    0,        tickee,   tickee,   tickee_gun_state, empty_init, ROT0, "Raster Elite",                  "Tickee Tickats",              MACHINE_SUPPORTS_SAVE )
-GAME( 1996, ghoshunt,  0,        ghoshunt, ghoshunt, tickee_gun_state, empty_init, ROT0, "Hanaho Games",                  "Ghost Hunter",                MACHINE_SUPPORTS_SAVE )
-GAME( 1996, tutstomb,  0,        ghoshunt, ghoshunt, tickee_gun_state, empty_init, ROT0, "Island Design",                 "Tut's Tomb",                  MACHINE_SUPPORTS_SAVE )
+GAME( 1994, tickee,    0,        tickee,   tickee,   tickee_gun_state, empty_init, ROT0, "Raster Elite",                  "Tickee Tickats",               MACHINE_SUPPORTS_SAVE )
+GAME( 1996, ghoshunt,  0,        ghoshunt, ghoshunt, tickee_gun_state, empty_init, ROT0, "Hanaho Games",                  "Ghost Hunter",                 MACHINE_SUPPORTS_SAVE )
+GAME( 1996, tutstomb,  0,        ghoshunt, ghoshunt, tickee_gun_state, empty_init, ROT0, "Island Design",                 "Tut's Tomb",                   MACHINE_SUPPORTS_SAVE )
 
-GAME( 1996, mouseatk,  0,        mouseatk, mouseatk, tickee_state,     empty_init, ROT0, "ICE",                           "Mouse Attack",                MACHINE_SUPPORTS_SAVE )
+GAME( 1996, mouseatk,  0,        mouseatk, mouseatk, tickee_state,     empty_init, ROT0, "ICE",                           "Mouse Attack",                 MACHINE_SUPPORTS_SAVE )
 
-GAME( 1998, rapidfir,  0,        rapidfir, rapidfir, tickee_gun_state, empty_init, ROT0, "Hanaho Games",                  "Rapid Fire v1.1 (Build 239)", MACHINE_SUPPORTS_SAVE )
-GAME( 1998, rapidfira, rapidfir, rapidfir, rapidfir, tickee_gun_state, empty_init, ROT0, "Hanaho Games",                  "Rapid Fire v1.1 (Build 238)", MACHINE_SUPPORTS_SAVE )
-GAME( 1998, rapidfire, rapidfir, rapidfir, rapidfir, tickee_gun_state, empty_init, ROT0, "Hanaho Games",                  "Rapid Fire v1.0 (Build 236)", MACHINE_SUPPORTS_SAVE )
-GAME( 1999, maletmad,  0,        maletmad, maletmad, tickee_gun_state, empty_init, ROT0, "Hanaho Games (Capcom license)", "Mallet Madness v2.1",         MACHINE_SUPPORTS_SAVE )
+GAME( 1998, rapidfir,  0,        rapidfir, rapidfir, tickee_gun_state, empty_init, ROT0, "Hanaho Games",                  "Rapid Fire (v1.1, Build 239)", MACHINE_SUPPORTS_SAVE )
+GAME( 1998, rapidfira, rapidfir, rapidfir, rapidfir, tickee_gun_state, empty_init, ROT0, "Hanaho Games",                  "Rapid Fire (v1.1, Build 238)", MACHINE_SUPPORTS_SAVE )
+GAME( 1998, rapidfire, rapidfir, rapidfir, rapidfir, tickee_gun_state, empty_init, ROT0, "Hanaho Games",                  "Rapid Fire (v1.0, Build 236)", MACHINE_SUPPORTS_SAVE )
+GAME( 1999, maletmad,  0,        maletmad, maletmad, tickee_gun_state, empty_init, ROT0, "Hanaho Games (Capcom license)", "Mallet Madness (v2.1)",        MACHINE_SUPPORTS_SAVE )

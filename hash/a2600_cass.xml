@@ -1,4 +1,4 @@
-<?xml version="1.0"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
 <!--
 license:CC0-1.0
@@ -44,7 +44,7 @@ meant to be used when there were problems loading the contents from Side A.
 		</part>
 		<part name="cassb" interface="a2600_cass">
 			<dataarea name="cass" size="13416668">
-				<rom name="communist mutants from space  - arcadia corporation (side b).flac" size="13416668" crc="11ae9530" sha1="a608e395ed2aca8b677046ef6265e93add5d4dd1"/>
+				<rom name="communist mutants from space - arcadia corporation (side b).flac" size="13416668" crc="11ae9530" sha1="a608e395ed2aca8b677046ef6265e93add5d4dd1"/>
 			</dataarea>
 		</part>
 	</software>
@@ -65,7 +65,7 @@ meant to be used when there were problems loading the contents from Side A.
 		</part>
 		<part name="cassb" interface="a2600_cass">
 			<dataarea name="cass" size="23479401">
-				<rom name="communist mutants from space  - arcadia corporation (pal, side b).flac" size="23479401" crc="1e882029" sha1="6f75541d6362da2124ce5ce9388c258ec0061ee0"/>
+				<rom name="communist mutants from space - arcadia corporation (pal, side b).flac" size="23479401" crc="1e882029" sha1="6f75541d6362da2124ce5ce9388c258ec0061ee0"/>
 			</dataarea>
 		</part>
 	</software>
@@ -342,7 +342,8 @@ meant to be used when there were problems loading the contents from Side A.
 		<description>Meteoroids (prototype)</description>
 		<year>1982</year>
 		<publisher>Arcadia Corporation</publisher>
-		<info name="developer" value="Steve Hales &amp; Stephen Harland Landrum"/>
+		<info name="developer" value="Steve Hales" />
+		<info name="developer" value="Stephen Harland Landrum" />
 		<sharedfeat name="requirement" value="scharger"/>
 		<part name="cass" interface="a2600_cass">
 			<dataarea name="cass" size="8448">
@@ -565,7 +566,8 @@ meant to be used when there were problems loading the contents from Side A.
 		<publisher>Arcadia Corporation</publisher>
 		<notes>Also contains preview versions of Communist Mutants from Space and Fireball.</notes>
 		<info name="serial" value="AR-4102"/>
-		<info name="developer" value="Steve Hales &amp; Stephen Harland Landrum"/>
+		<info name="developer" value="Steve Hales" />
+		<info name="developer" value="Stephen Harland Landrum" />
 		<sharedfeat name="requirement" value="scharger"/>
 		<part name="cassa" interface="a2600_cass">
 			<dataarea name="cass" size="12398976">
@@ -586,7 +588,8 @@ meant to be used when there were problems loading the contents from Side A.
 		<publisher>Starpath Corporation</publisher>
 		<notes>Also contains preview versions of Fireball, Dragonstomper, Communist Mutants from Space, Escape from the Mindmaster.</notes>
 		<info name="serial" value="AR-4102"/>
-		<info name="developer" value="Steve Hales &amp; Stephen Harland Landrum"/>
+		<info name="developer" value="Steve Hales" />
+		<info name="developer" value="Stephen Harland Landrum" />
 		<sharedfeat name="requirement" value="scharger"/>
 		<part name="cassa" interface="a2600_cass">
 			<dataarea name="cass" size="21008842">
@@ -605,7 +608,8 @@ meant to be used when there were problems loading the contents from Side A.
 		<description>Suicide Mission (prototype)</description>
 		<year>1982</year>
 		<publisher>Arcadia Corporation</publisher>
-		<info name="developer" value="Steve Hales &amp; Stephen Harland Landrum"/>
+		<info name="developer" value="Steve Hales" />
+		<info name="developer" value="Stephen Harland Landrum" />
 		<sharedfeat name="requirement" value="scharger"/>
 		<part name="cass" interface="a2600_cass">
 			<dataarea name="cass" size="8448">
@@ -619,7 +623,8 @@ meant to be used when there were problems loading the contents from Side A.
 		<year>1983</year>
 		<publisher>Starpath Corporation</publisher>
 		<info name="serial" value="AR-4401"/>
-		<info name="developer" value="Steve Mundry &amp; Scott Nelson"/>
+		<info name="developer" value="Steve Mundry" />
+		<info name="developer" value="Scott Nelson" />
 		<sharedfeat name="requirement" value="scharger"/>
 		<part name="cass1" interface="a2600_cass">
 			<dataarea name="cass" size="8448">
@@ -643,7 +648,8 @@ meant to be used when there were problems loading the contents from Side A.
 		<year>1983</year>
 		<publisher>Starpath Corporation</publisher>
 		<info name="serial" value="AR-4401"/>
-		<info name="developer" value="Steve Mundry &amp; Scott Nelson"/>
+		<info name="developer" value="Steve Mundry" />
+		<info name="developer" value="Scott Nelson" />
 		<sharedfeat name="requirement" value="scharger"/>
 		<part name="cass1" interface="a2600_cass">
 			<dataarea name="cass" size="8448">
@@ -690,7 +696,8 @@ meant to be used when there were problems loading the contents from Side A.
 		<year>1983</year>
 		<publisher>Starpath Corporation</publisher>
 		<info name="serial" value="AR-4201"/>
-		<info name="developer" value="Stephen Harland Landrum &amp; Jon Leupp"/>
+		<info name="developer" value="Stephen Harland Landrum" />
+		<info name="developer" value="Jon Leupp" />
 		<sharedfeat name="requirement" value="scharger"/>
 		<part name="cass" interface="a2600_cass">
 			<dataarea name="cass" size="8448">
@@ -704,7 +711,8 @@ meant to be used when there were problems loading the contents from Side A.
 		<year>1983</year>
 		<publisher>Starpath Corporation</publisher>
 		<info name="serial" value="AR-4201"/>
-		<info name="developer" value="Stephen Harland Landrum &amp; Jon Leupp"/>
+		<info name="developer" value="Stephen Harland Landrum" />
+		<info name="developer" value="Jon Leupp" />
 		<sharedfeat name="requirement" value="scharger"/>
 		<part name="cass" interface="a2600_cass">
 			<dataarea name="cass" size="8448">

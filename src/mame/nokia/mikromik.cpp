@@ -37,32 +37,151 @@
     RST6.5  8212 INT
     RST7.5  DMA EOP
 
-	Models:
+    Models:
 
-	M1: 1x 160KB floppy
-	M2: 2x 160KB floppy
-	M3: 1x 320KB floppy (96 tpi, single sided)
-	M4: 2x 320KB floppy
-	M5: 1x 640KB floppy (96 tpi, double sided)
-	M6: 2x 640KB floppy
-	M7: 1x 640KB floppy + 5MB hard disk
-	M4G: 2x 320KB floppy + GDC
-	M6G: 2x 640KB floppy + GDC
-	M7G: 1x 640KB floppy + 5MB hard disk + GDC
+    M1: 1x 160KB floppy
+    M2: 2x 160KB floppy
+    M3: 1x 320KB floppy (96 tpi, single sided)
+    M4: 2x 320KB floppy
+    M5: 1x 640KB floppy (96 tpi, double sided)
+    M6: 2x 640KB floppy
+    M7: 1x 640KB floppy + 5MB hard disk
+    M4G: 2x 320KB floppy + GDC
+    M6G: 2x 640KB floppy + GDC
+    M7G: 1x 640KB floppy + 5MB hard disk + GDC
 
 
-	./chdman createhd -chs 306,2,32 -ss 256 -o st406.chd
+    ./chdman createhd -chs 306,2,32 -ss 256 -o st406.chd
 
 */
 
 /*
 
-    TODO:
+PCB Layout
+----------
 
-	- M7 boot floppy
-    - accurate video timing
-    - PCB layouts
-    - NEC uPD7201 MPSC
+NOKIA 9924570 VDU200A MIKROMIKKO
+
+|-------------------------------------------------------|
+|       RAM     ROM1    LS393   LS08    LS14    PIT     |-
+|       RAM             LS164                           ||
+|       RAM                     MPSC            IOP     ||CON3
+|       RAM             LS132                           ||
+|       RAM             LS244   LS32    LS157   75188   |-
+|       RAM                                             |-
+|       RAM             PROM                    MC1489A ||CON4
+|       RAM     LS373   LS373   LS138   LS125   MC1489A |-
+|                                                       |-
+|       LS157               LS259   LS125               ||
+|       LS157   CPU      18.72MHz   LS11    LS74        ||CON5
+|       LS04                                            ||
+|F      6.144MHz DMA        LS04    LS163   LS32 75188  |-
+|-      LS163   LS374   LS374   LS02    LS175   LS08    |-
+||CON1  LS74    CRTC    LS374   ROM2    LS374           ||CON6
+|-             |-CON2-|                                 |-
+|-------------------------------------------------------|
+
+Notes:
+    All IC's shown.
+
+    RAM     - TMM4164P-3
+    ROM1    - NEC D2764D "9057C"
+    ROM2    - NEC D2732D "6807B"
+    PROM    - "726972B"
+    CPU     - Intel P8085AH
+    DMA     - NEC D8237AC-5
+    CRTC    - Intel P8275
+    PIT     - NEC D8253C-5
+    MPSC    - NEC D7201-C
+    IOP     - NEC uPB7212C
+    CON1    - 1x5 power connector
+    CON2    - 1x20 PCB header for floppy/SASI interface
+    CON3    - DB15 keyboard connector
+    CON4    - DB9 printer connector
+    CON5    - DB25 RS232 connector
+    CON6    - DB9 video connector
+    F       - 2.5A fuse
+
+
+NOKIA 9924494 C
+
+|-----------------------|
+|   |-----CON1------|   |
+| LS14  7406    7445    |
+|       LS123           |
+|                       |
+| 74368 7474    7445    |
+| LS132 LS08    LS04    |
+|       LS74    74221   |
+| LS112                 |
+| LS157                 |
+| LS393                 |
+| LS629         FDC     |
+| LS393                 |
+| 16MHz                 |
+|-----------------------|
+
+Notes:
+    All IC's shown.
+
+    CON1    - 2x22 PCB header for floppy
+    FDC     - NEC D765AC
+
+
+NOKIA 9924913 Z
+
+|---------------------------------------|
+| 7438  -          |-----CON1------|    |
+| 7438  |       LS14    7406    7445    |
+|       |               LS123           |
+| DIP   |CON2                           |
+|       |       74368   7474    7445    |
+| 7438  |       LS132   LS08    LS04    |
+| 7438  -               LS74    74221   |
+| LS240         LS112                   |
+| LS240         LS157                   |
+| LS374         LS393                   |
+| LS374         LS629           FDC     |
+| LS373         LS393                   |
+| LS74  LS04    16MHz                   |
+| LS74  LS74    LS139   LS32    LS257   |
+| LS08  LS257                           |
+|---------------------------------------|
+
+Notes:
+    All IC's shown.
+
+    CON1    - 2x22 PCB header for floppy
+    CON2    - 2x25 PCB header for SASI interface
+    FDC     - NEC D765AC
+
+
+NOKIA 9923204 C
+
+|-----------------------------------------------------------------------------------|
+|       PROM    LS14    SPKR                LS163   LS163           LS123   7438    |
+|                                           LS42    LS151           LS162           |
+|                                                                                   |
+|        F1  F2  F3  F4  F5  F6  F7  F8  F9 F10  DEL ESC UPLT DN  UP  LT  RT        |
+|                                                                                   |
+|          1!  2"  3#  4$  5%  6&  7/  8(  9)  0=  +?  ´`   <>    7   8   9         |
+|                                                                                   |
+|        TAB  Q   W   E   R   T   Y   U   I   O   P   Å   ~^  @*  4   5   6         |
+|                                                                                   |
+|        CAPS  A   S   D   F   G   H   J   K   L   Ö   Ä  RETURN  1   2   3         |
+|        LOCK                                                                       |
+|        SHIFT  Z   X   C   V   B   N   M   ,;  .:  -_  SHIFT LF  0       .         |         
+|                                                                                   |
+|                                                                                   |
+|                                                                                   |
+|                                                                                   |
+|-----------------------------------------------------------------------------------|
+
+Notes:
+    All IC's shown.
+
+    PROM    - 6349-1J
+    SPKR    - piezo speaker
 
 */
 
@@ -155,6 +274,7 @@ void mm1_state::write(offs_t offset, uint8_t data)
 void mm1_state::recall_w(int state)
 {
 	LOG("RECALL %u\n", state);
+
 	m_recall = state;
 	m_fdc->reset_w(state);
 
@@ -192,17 +312,8 @@ void mm1_state::switch_w(int state)
 
 	m_switch = state;
 
-	if (m_switch)
-	{
-		m_io->space().install_readwrite_handler(0x50, 0x50, read8sm_delegate(*this, FUNC(mm1_state::sasi_status_r)), write8sm_delegate(*this, FUNC(mm1_state::sasi_cmd_w)));
-		m_io->space().install_readwrite_handler(0x51, 0x51, emu::rw_delegate(*this, FUNC(mm1_state::sasi_data_r)), write8sm_delegate(*this, FUNC(mm1_state::sasi_data_w)));
-	}
-	else
-	{
-		m_io->space().install_device(0x50, 0x51, *m_fdc, &upd765a_device::map);
-	}
-
-	m_floppy[0]->mon_w(state);
+	m_fdc_view.select(state);
+	m_floppy[0]->mon_w(0);
 }
 
 uint8_t mm1_state::sasi_status_r(offs_t offset)
@@ -210,11 +321,13 @@ uint8_t mm1_state::sasi_status_r(offs_t offset)
 	uint8_t data = 0;
 
 	data |= m_sasi->bsy_r();
+	data |= m_sasi->rst_r() << 1;
 	data |= m_sasi->msg_r() << 2;
 	data |= m_sasi->cd_r() << 3;
 	data |= m_sasi->req_r() << 4;
 	data |= m_sasi->io_r() << 5;
-	
+	data |= m_sasi->ack_r() << 7;
+
 	//LOG("%s SASI STATUS %02x\n",machine().describe_context(),data);
 
 	return data;
@@ -226,6 +339,7 @@ void mm1_state::sasi_cmd_w(offs_t offset, uint8_t data)
 
 	m_sasi->sel_w(BIT(data, 0));
 	m_sasi->rst_w(BIT(data, 1));
+	m_sasi->atn_w(BIT(data, 2));
 }
 
 uint8_t mm1_state::sasi_data_r(offs_t offset)
@@ -271,7 +385,7 @@ uint8_t mm1_state::sasi_ior3_r(offs_t offset)
 	{
 		data = m_fdc->dma_r();
 	}
-	
+
 	return data;
 }
 
@@ -298,7 +412,7 @@ void mm1_state::sasi_bsy_w(int state)
 void mm1_state::sasi_req_w(int state)
 {
 	if (!state)
-	{		
+	{
 		m_sasi->ack_w(0);
 	}
 
@@ -334,7 +448,10 @@ void mm1_state::mmu_io_map(address_map &map)
 	map(0x20, 0x21).mirror(0x0e).rw(m_crtc, FUNC(i8275_device::read), FUNC(i8275_device::write));
 	map(0x30, 0x33).mirror(0x0c).rw(m_pit, FUNC(pit8253_device::read), FUNC(pit8253_device::write));
 	map(0x40, 0x40).mirror(0x0f).rw(m_iop, FUNC(i8212_device::read), FUNC(i8212_device::write));
-	map(0x50, 0x51).mirror(0x0e).m(m_fdc, FUNC(upd765a_device::map));
+	map(0x50, 0x51).mirror(0x0e).view(m_fdc_view);
+	m_fdc_view[0](0x50, 0x51).m(m_fdc, FUNC(upd765a_device::map));
+	m_fdc_view[1](0x50, 0x50).rw(FUNC(mm1_state::sasi_status_r), FUNC(mm1_state::sasi_cmd_w));
+	m_fdc_view[1](0x51, 0x51).rw(FUNC(mm1_state::sasi_data_r), FUNC(mm1_state::sasi_data_w));
 	map(0x60, 0x67).mirror(0x08).w(m_outlatch, FUNC(ls259_device::write_d0));
 }
 
@@ -386,27 +503,18 @@ void mm1_state::update_tc()
 
 void mm1_state::dma_hrq_w(int state)
 {
+	if (!state)
+	{
+		m_crtc_dma = false;
+		m_dmac->dreq0_w(m_crtc_drq);
+	}
+
 	m_maincpu->set_input_line(INPUT_LINE_HALT, state ? ASSERT_LINE : CLEAR_LINE);
 
 	// Assert HLDA
 	m_dmac->hack_w(state);
 }
 
-uint8_t mm1_state::mpsc_dack_r()
-{
-	// clear data request
-	m_dmac->dreq2_w(CLEAR_LINE);
-
-	return 1;//m_mpsc->dtra_r();
-}
-
-void mm1_state::mpsc_dack_w(uint8_t data)
-{
-	//m_mpsc->hai_w(data);
-
-	// clear data request
-	m_dmac->dreq1_w(CLEAR_LINE);
-}
 
 void mm1_state::dma_eop_w(int state)
 {
@@ -416,57 +524,16 @@ void mm1_state::dma_eop_w(int state)
 	update_tc();
 }
 
-void mm1_state::dack3_w(int state)
+void mm1_state::crtc_drq_w(int state)
 {
-	m_dack3 = state;
-	update_tc();
+	m_crtc_drq = state;
+	m_dmac->dreq0_w(m_crtc_drq && !m_crtc_dma);
 }
 
-void mm1_state::itxc_w(int state)
+void mm1_state::crtc_dma_w(uint8_t data)
 {
-	if (!m_intc)
-	{
-		m_mpsc->txca_w(state);
-	}
-}
-
-void mm1_state::irxc_w(int state)
-{
-	if (!m_intc)
-	{
-		m_mpsc->rxca_w(state);
-	}
-}
-
-void mm1_state::auxc_w(int state)
-{
-	m_mpsc->txcb_w(state);
-	m_mpsc->rxcb_w(state);
-}
-
-//-------------------------------------------------
-//  UPD7201
-//-------------------------------------------------
-
-void mm1_state::drq2_w(int state)
-{
-	if (state)
-	{
-		m_dmac->dreq2_w(ASSERT_LINE);
-	}
-}
-
-void mm1_state::drq1_w(int state)
-{
-	if (state)
-	{
-		m_dmac->dreq1_w(ASSERT_LINE);
-	}
-}
-
-int mm1_state::dsra_r()
-{
-	return 1;
+	m_crtc_dma = true;
+	m_crtc->dack_w(data);
 }
 
 
@@ -481,6 +548,11 @@ void mm1_state::floppy_formats(format_registration &fr)
 }
 
 static void mm1m4_floppies(device_slot_interface &device)
+{
+	device.option_add("525", FLOPPY_525_SSQD);
+}
+
+static void mm1m6_floppies(device_slot_interface &device)
 {
 	device.option_add("525", FLOPPY_525_QD);
 }
@@ -500,6 +572,8 @@ void mm1_state::machine_start()
 	// state saving
 	save_item(NAME(m_a8));
 	save_item(NAME(m_leen));
+	save_item(NAME(m_crtc_drq));
+	save_item(NAME(m_crtc_dma));
 	save_item(NAME(m_intc));
 	save_item(NAME(m_rx21));
 	save_item(NAME(m_tx21));
@@ -510,6 +584,10 @@ void mm1_state::machine_start()
 	save_item(NAME(m_fdc_tc));
 	save_item(NAME(m_switch));
 	save_item(NAME(m_sasi_data));
+
+	m_fdc_view.select(0);
+
+	m_mpsc->synca_w(1);
 }
 
 
@@ -521,10 +599,11 @@ void mm1_state::machine_start()
 void mm1_state::common(machine_config &config)
 {
 	// basic system hardware
-	I8085A(config, m_maincpu, 6.144_MHz_XTAL);
+	I8085A(config, m_maincpu, XTAL(6'144'000));
 	m_maincpu->set_addrmap(AS_PROGRAM, &mm1_state::mm1_map);
-	m_maincpu->in_sid_func().set(FUNC(mm1_state::dsra_r));
-	m_maincpu->out_sod_func().set(KB_TAG, FUNC(mm1_keyboard_device::bell_w));
+	m_maincpu->in_inta_func().set(m_mpsc, FUNC(upd7201_device::inta_r));
+	m_maincpu->in_sid_func().set(m_rs232a, FUNC(rs232_port_device::dsr_r));
+	m_maincpu->out_sod_func().set(KB_TAG, FUNC(mm1_keyboard_device::bell_w)).invert();
 
 	config.set_perfect_quantum(m_maincpu);
 
@@ -534,58 +613,70 @@ void mm1_state::common(machine_config &config)
 	m_io->set_data_width(8);
 	m_io->set_addr_width(7);
 
-	I8212(config, m_iop, 0);
+	I8212(config, m_iop);
 	m_iop->int_wr_callback().set_inputline(m_maincpu, I8085_RST65_LINE);
 	m_iop->di_rd_callback().set(KB_TAG, FUNC(mm1_keyboard_device::read));
 
 	LS259(config, m_outlatch);
-	m_outlatch->q_out_cb<0>().set(FUNC(mm1_state::a8_w)); // IC24 A8
-	m_outlatch->q_out_cb<1>().set(FUNC(mm1_state::recall_w)); // RECALL
-	m_outlatch->q_out_cb<2>().set(FUNC(mm1_state::rx21_w)); // _RV28/RX21
-	m_outlatch->q_out_cb<3>().set(FUNC(mm1_state::tx21_w)); // _TX21
-	m_outlatch->q_out_cb<4>().set(FUNC(mm1_state::rcl_w)); // _RCL
-	m_outlatch->q_out_cb<5>().set(FUNC(mm1_state::intc_w)); // _INTC
-	m_outlatch->q_out_cb<6>().set(FUNC(mm1_state::leen_w)); // LEEN
-	m_outlatch->q_out_cb<7>().set(FUNC(mm1_state::motor_on_w)); // MOTOR ON
+	m_outlatch->q_out_cb<0>().set(FUNC(mm1_state::a8_w));
+	m_outlatch->q_out_cb<1>().set(FUNC(mm1_state::recall_w));
+	m_outlatch->q_out_cb<2>().set(FUNC(mm1_state::rx21_w));
+	m_outlatch->q_out_cb<3>().set(FUNC(mm1_state::tx21_w));
+	m_outlatch->q_out_cb<4>().set(FUNC(mm1_state::rcl_w));
+	m_outlatch->q_out_cb<5>().set(FUNC(mm1_state::intc_w));
+	m_outlatch->q_out_cb<6>().set(FUNC(mm1_state::leen_w));
+	m_outlatch->q_out_cb<7>().set(FUNC(mm1_state::motor_on_w));
 
-	AM9517A(config, m_dmac, 6.144_MHz_XTAL/2);
+	AM9517A(config, m_dmac, XTAL(6'144'000)/2);
 	m_dmac->out_hreq_callback().set(FUNC(mm1_state::dma_hrq_w));
 	m_dmac->out_eop_callback().set(FUNC(mm1_state::dma_eop_w));
 	m_dmac->in_memr_callback().set(FUNC(mm1_state::read));
 	m_dmac->out_memw_callback().set(FUNC(mm1_state::write));
-	m_dmac->in_ior_callback<2>().set(FUNC(mm1_state::mpsc_dack_r));
+	m_dmac->in_ior_callback<2>().set(m_mpsc, FUNC(upd7201_device::da_r));
 	m_dmac->in_ior_callback<3>().set(m_fdc, FUNC(upd765_family_device::dma_r));
-	m_dmac->out_iow_callback<0>().set(m_crtc, FUNC(i8275_device::dack_w));
-	m_dmac->out_iow_callback<1>().set(FUNC(mm1_state::mpsc_dack_w));
+	m_dmac->out_iow_callback<0>().set(FUNC(mm1_state::crtc_dma_w));
+	m_dmac->out_iow_callback<1>().set(m_mpsc, FUNC(upd7201_device::da_w));
 	m_dmac->out_iow_callback<3>().set(m_fdc, FUNC(upd765_family_device::dma_w));
+	m_dmac->out_dack_callback<1>().set(FUNC(mm1_state::dack1_w));
+	m_dmac->out_dack_callback<2>().set(FUNC(mm1_state::dack2_w));
 	m_dmac->out_dack_callback<3>().set(FUNC(mm1_state::dack3_w));
 
-	PIT8253(config, m_pit, 0);
-	m_pit->set_clk<0>(6.144_MHz_XTAL/2/2);
+	PIT8253(config, m_pit);
+	m_pit->set_clk<0>(XTAL(6'144'000)/2/2);
 	m_pit->out_handler<0>().set(FUNC(mm1_state::itxc_w));
-	m_pit->set_clk<1>(6.144_MHz_XTAL/2/2);
+	m_pit->set_clk<1>(XTAL(6'144'000)/2/2);
 	m_pit->out_handler<1>().set(FUNC(mm1_state::irxc_w));
-	m_pit->set_clk<2>(6.144_MHz_XTAL/2/2);
+	m_pit->set_clk<2>(XTAL(6'144'000)/2/2);
 	m_pit->out_handler<2>().set(FUNC(mm1_state::auxc_w));
 
-	UPD765A(config, m_fdc, 16_MHz_XTAL/2, true, true);
+	UPD765A(config, m_fdc, XTAL(16'000'000)/4, true, true);
 	m_fdc->intrq_wr_callback().set_inputline(m_maincpu, I8085_RST55_LINE);
 	m_fdc->drq_wr_callback().set(m_dmac, FUNC(am9517a_device::dreq3_w));
 
-	UPD7201(config, m_mpsc, 6.144_MHz_XTAL/2);
-	m_mpsc->out_txda_callback().set(m_rs232a, FUNC(rs232_port_device::write_txd));
-	m_mpsc->out_dtra_callback().set(m_rs232a, FUNC(rs232_port_device::write_dtr));
-	m_mpsc->out_rtsa_callback().set(m_rs232a, FUNC(rs232_port_device::write_rts));
+	UPD7201(config, m_mpsc, XTAL(6'144'000)/2);
+	m_mpsc->out_int_callback().set_inputline(m_maincpu, I8085_INTR_LINE);
 	m_mpsc->out_rxdrqa_callback().set(FUNC(mm1_state::drq2_w));
 	m_mpsc->out_txdrqa_callback().set(FUNC(mm1_state::drq1_w));
+	m_mpsc->out_txda_callback().set(m_rs232a, FUNC(rs232_port_device::write_txd));
+	m_mpsc->out_rtsa_callback().set(m_rs232a, FUNC(rs232_port_device::write_rts));
+	m_mpsc->out_dtra_callback().set(m_rs232a, FUNC(rs232_port_device::write_dtr));
+	m_mpsc->out_txdb_callback().set(m_rs232b, FUNC(rs232_port_device::write_txd));
+	m_mpsc->out_rtsb_callback().set(m_rs232b, FUNC(rs232_port_device::write_rts));
+	m_mpsc->out_dtrb_callback().set(m_rs232b, FUNC(rs232_port_device::write_dtr));
 
 	RS232_PORT(config, m_rs232a, default_rs232_devices, nullptr);
-	m_rs232a->cts_handler().set(m_mpsc, FUNC(upd7201_device::rxa_w));
-	RS232_PORT(config, m_rs232b, default_rs232_devices, nullptr);
-	RS232_PORT(config, m_rs232c, default_rs232_devices, nullptr);
-	m_rs232c->cts_handler().set(m_mpsc, FUNC(upd7201_device::ctsb_w));
+	m_rs232a->rxd_handler().set(m_mpsc, FUNC(upd7201_device::rxa_w));
+	m_rs232a->dcd_handler().set(m_mpsc, FUNC(upd7201_device::dcda_w));
+	m_rs232a->cts_handler().set(m_mpsc, FUNC(upd7201_device::ctsa_w));
+	m_rs232a->rxc_handler().set(FUNC(mm1_state::erxc_w));
+	m_rs232a->txc_handler().set(FUNC(mm1_state::etxc_w));
 
-	mm1_keyboard_device &kb(MM1_KEYBOARD(config, KB_TAG, 2500)); // actual KBCLK is 6.144_MHz_XTAL/2/16
+	RS232_PORT(config, m_rs232b, default_rs232_devices, nullptr);
+	m_rs232b->rxd_handler().set(m_mpsc, FUNC(upd7201_device::rxb_w));
+	m_rs232b->dcd_handler().set(m_mpsc, FUNC(upd7201_device::dcdb_w));
+	m_rs232b->cts_handler().set(m_mpsc, FUNC(upd7201_device::ctsb_w));
+
+	mm1_keyboard_device &kb(MM1_KEYBOARD(config, KB_TAG, 2500)); // actual KBCLK is XTAL(6'144'000)/2/16
 	kb.kbst_wr_callback().set(m_iop, FUNC(i8212_device::stb_w));
 
 	// internal ram
@@ -629,8 +720,8 @@ void mm1_state::mm1m4g(machine_config &config)
 
 void mm1_state::mm1_640k_dual(machine_config &config)
 {
-	FLOPPY_CONNECTOR(config, UPD765_TAG ":0", mm1m4_floppies, "525", mm1_state::floppy_formats).enable_sound(true);
-	FLOPPY_CONNECTOR(config, UPD765_TAG ":1", mm1m4_floppies, "525", mm1_state::floppy_formats).enable_sound(true);
+	FLOPPY_CONNECTOR(config, UPD765_TAG ":0", mm1m6_floppies, "525", mm1_state::floppy_formats).enable_sound(true);
+	FLOPPY_CONNECTOR(config, UPD765_TAG ":1", mm1m6_floppies, "525", mm1_state::floppy_formats).enable_sound(true);
 }
 
 void mm1_state::mm1m6(machine_config &config)
@@ -647,7 +738,7 @@ void mm1_state::mm1m6g(machine_config &config)
 
 void mm1_state::mm1_640k_winchester(machine_config &config)
 {
-	FLOPPY_CONNECTOR(config, UPD765_TAG ":0", mm1m4_floppies, "525", mm1_state::floppy_formats).enable_sound(true);
+	FLOPPY_CONNECTOR(config, UPD765_TAG ":0", mm1m6_floppies, "525", mm1_state::floppy_formats).enable_sound(true);
 
 	NSCSI_BUS(config, "sasi");
 	NSCSI_CONNECTOR(config, "sasi:0", default_scsi_devices, "s1410");
@@ -692,7 +783,7 @@ ROM_START( mm1m4 )
 	ROM_LOAD( "9081b.ic43", 0x0000, 0x2000, CRC(60841940) SHA1(d755e9be53f27f41d1e93b4c1793f9ea6a3e1229) )
 
 	ROM_REGION( 0x200, "address", 0 ) // address decoder
-	ROM_LOAD( "720793a.ic24", 0x0000, 0x0200, CRC(deea87a6) SHA1(8f19e43252c9a0b1befd02fc9d34fe1437477f3a) )
+	ROM_LOAD( "720793a.ic24", 0x000, 0x200, CRC(deea87a6) SHA1(8f19e43252c9a0b1befd02fc9d34fe1437477f3a) )
 
 	ROM_REGION( 0x1000, "chargen", 0 ) // character generator
 	ROM_LOAD( "6807b.ic61", 0x0000, 0x1000, CRC(32b36220) SHA1(8fe7a181badea3f7e656dfaea21ee9e4c9baf0f1) )
@@ -710,7 +801,7 @@ ROM_START( mm1m6 )
 	ROM_LOAD( "9081b.ic2", 0x0000, 0x2000, CRC(2955feb3) SHA1(946a6b0b8fb898be3f480c04da33d7aaa781152b) )
 
 	ROM_REGION( 0x200, "address", 0 ) // address decoder
-	ROM_LOAD( "720793a.ic24", 0x0000, 0x0200, CRC(deea87a6) SHA1(8f19e43252c9a0b1befd02fc9d34fe1437477f3a) )
+	ROM_LOAD( "720793a.ic24", 0x000, 0x200, CRC(deea87a6) SHA1(8f19e43252c9a0b1befd02fc9d34fe1437477f3a) )
 
 	ROM_REGION( 0x1000, "chargen", 0 ) // character generator
 	ROM_LOAD( "6807b.ic61", 0x0000, 0x1000, CRC(32b36220) SHA1(8fe7a181badea3f7e656dfaea21ee9e4c9baf0f1) )
@@ -728,7 +819,7 @@ ROM_START( mm1m7 )
 	ROM_LOAD( "9057c.ic2", 0x0000, 0x2000, CRC(89bbc042) SHA1(7e8800c94934b81ce08b7af862e1159e0517684d) )
 
 	ROM_REGION( 0x200, "address", 0 ) // address decoder
-	ROM_LOAD( "726972b.ic24", 0x0000, 0x0200, BAD_DUMP CRC(2487d4ca) SHA1(e883a2e9540c31abba3d7f3bc23a48941f655ea0) )
+	ROM_LOAD( "726972b.ic24", 0x000, 0x200, CRC(2487d4ca) SHA1(e883a2e9540c31abba3d7f3bc23a48941f655ea0) )
 
 	ROM_REGION( 0x1000, "chargen", 0 ) // character generator
 	ROM_LOAD( "6807b.ic61", 0x0000, 0x1000, CRC(32b36220) SHA1(8fe7a181badea3f7e656dfaea21ee9e4c9baf0f1) )

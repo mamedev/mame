@@ -56,7 +56,8 @@ STA-0001B   SSV_SUB     01  Vasara 2                                Visco
 
 (1) Uses ST010 MCU / Math chip
 (2) Uses ST-0009 & ST-0020 & Light Gun
-(3) Uses NEC V810 CPU as sub cpu for the AI (basically the same as the majinsen games on st0016)
+(3) Uses NEC V810 CPU as sub cpu for the AI (basically the same as the mayjinsen games on
+    seta/simple_st0016.cpp)
 
 SSV Hardware Overview
 Sammy/Seta/Visco, 1993-2001
@@ -165,6 +166,8 @@ Notes:
 #include "emu.h"
 #include "ssv.h"
 
+#include "mahjong.h"
+
 #include "cpu/v810/v810.h"
 #include "cpu/v60/v60.h"
 #include "machine/nvram.h"
@@ -186,7 +189,7 @@ void ssv_state::update_irq_state()
 	m_maincpu->set_input_line(0, (m_requested_int & m_irq_enable)? ASSERT_LINE : CLEAR_LINE);
 }
 
-IRQ_CALLBACK_MEMBER(ssv_state::irq_callback)
+u8 ssv_state::irq_callback()
 {
 	for (int i = 0; i <= 7; i++)
 	{
@@ -345,49 +348,17 @@ void drifto94_state::dsp_data_map(address_map &map)
 	map(0x0000, 0x07ff).rom().region("dspdata", 0);
 }
 
-uint16_t drifto94_state::dsp_dr_r()
-{
-	return m_dsp->snesdsp_read(true);
-}
-
-void drifto94_state::dsp_dr_w(uint16_t data)
-{
-	m_dsp->snesdsp_write(true, data);
-}
-
-uint16_t drifto94_state::dsp_r(offs_t offset)
+uint8_t drifto94_state::dsp_r(offs_t offset)
 {
 	const uint16_t temp = m_dsp->dataram_r(offset / 2);
-	uint16_t res;
-
-	if (BIT(offset, 0))
-	{
-		res = temp >> 8;
-	}
-	else
-	{
-		res = temp & 0xff;
-	}
-
-	return res;
+	const uint8_t shift = BIT(offset, 0) << 3;
+	return (temp >> shift) & 0xff;
 }
 
-void drifto94_state::dsp_w(offs_t offset, uint16_t data)
+void drifto94_state::dsp_w(offs_t offset, uint8_t data)
 {
-	uint16_t temp = m_dsp->dataram_r(offset / 2);
-
-	if (BIT(offset, 0))
-	{
-		temp &= 0xff;
-		temp |= data << 8;
-	}
-	else
-	{
-		temp &= 0xff00;
-		temp |= data;
-	}
-
-	m_dsp->dataram_w(offset / 2, temp);
+	const uint8_t shift = BIT(offset, 0) << 3;
+	m_dsp->dataram_w(offset / 2, (uint16_t(data) << 8) | data, uint16_t(0xff) << shift);
 }
 
 /***************************************************************************
@@ -402,11 +373,11 @@ uint16_t ssv_state::fake_r(offs_t offset) { return m_scroll[offset]; }
 
 void ssv_state::ssv_map(address_map &map, u32 rom)
 {
-	map(0x000000, 0x00ffff).ram().share(m_mainram);                                                                  //  RAM    
+	map(0x000000, 0x00ffff).ram().share(m_mainram);                                                                  //  RAM
 	map(0x100000, 0x13ffff).ram().share(m_spriteram);                                                                //  Sprites
 	map(0x140000, 0x15ffff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");                      //  Palette
-	map(0x160000, 0x17ffff).ram();                                                                                   //         
-	map(0x1c0000, 0x1c007f).ram().w(FUNC(ssv_state::scroll_w)).share(m_scroll);                                      //  Scroll 
+	map(0x160000, 0x17ffff).ram();                                                                                   //
+	map(0x1c0000, 0x1c007f).ram().w(FUNC(ssv_state::scroll_w)).share(m_scroll);                                      //  Scroll
 	map(0x1c0000, 0x1c0001).r(FUNC(ssv_state::vblank_r));                                                            //  Vblank?
 	map(0x210002, 0x210003).portr("DSW1");
 	map(0x210004, 0x210005).portr("DSW2");
@@ -417,9 +388,9 @@ void ssv_state::ssv_map(address_map &map, u32 rom)
 	map(0x210010, 0x210011).nopw();
 	map(0x230000, 0x230071).writeonly().share(m_irq_vectors);                                                        //  IRQ Vec
 	map(0x240000, 0x240071).w(FUNC(ssv_state::irq_ack_w));                                                           //  IRQ Ack
-	map(0x260000, 0x260001).w(FUNC(ssv_state::irq_enable_w));                                                        //  IRQ En 
-	map(0x300000, 0x30007f).rw(m_ensoniq, FUNC(es5506_device::read), FUNC(es5506_device::write)).umask16(0x00ff);    //  Sound  
-	map(rom, 0xffffff).rom().region("maincpu", 0);                                                                   //  ROM    
+	map(0x260000, 0x260001).w(FUNC(ssv_state::irq_enable_w));                                                        //  IRQ En
+	map(0x300000, 0x30007f).rw(m_ensoniq, FUNC(es5506_device::read), FUNC(es5506_device::write)).umask16(0x00ff);    //  Sound
+	map(rom, 0xffffff).rom().region("maincpu", 0);                                                                   //  ROM
 }
 
 /***************************************************************************
@@ -436,8 +407,8 @@ void drifto94_state::drifto94_map(address_map &map)
 	ssv_map(map, 0xc00000);
 //  map(0x210002, 0x210003).nopw();                                      // ? 1 at the start
 	map(0x400000, 0x47ffff).nopw();                                       // ?
-	map(0x480000, 0x480001).rw(FUNC(drifto94_state::dsp_dr_r), FUNC(drifto94_state::dsp_dr_w));
-	map(0x482000, 0x482fff).rw(FUNC(drifto94_state::dsp_r), FUNC(drifto94_state::dsp_w));
+	map(0x480000, 0x480000).rw(m_dsp, FUNC(upd96050_device::data_r), FUNC(upd96050_device::data_w));
+	map(0x482000, 0x482fff).rw(FUNC(drifto94_state::dsp_r), FUNC(drifto94_state::dsp_w)).umask16(0x00ff);
 	map(0x483000, 0x485fff).nopw();                                        // ?
 	map(0x500000, 0x500001).nopw();                                        // ??
 	map(0x510000, 0x510001).r(FUNC(drifto94_state::drifto94_unknown_r));                       // ??
@@ -511,12 +482,12 @@ uint16_t ssv_state::hypreact_input_r()
 {
 	const uint16_t input_sel = *m_input_sel;
 
-	uint16_t result = 0xffff;
+	uint16_t result = 0x3f;
 	if (BIT(input_sel, 0)) result &= m_io_key[0]->read();
 	if (BIT(input_sel, 1)) result &= m_io_key[1]->read();
 	if (BIT(input_sel, 2)) result &= m_io_key[2]->read();
 	if (BIT(input_sel, 3)) result &= m_io_key[3]->read();
-	return result;
+	return result | 0x00c0;
 }
 
 void ssv_state::hypreact_map(address_map &map)
@@ -641,12 +612,12 @@ uint16_t ssv_state::srmp4_input_r()
 {
 	const uint16_t input_sel = *m_input_sel;
 
-	uint16_t result = 0xffff;
-	if (BIT(input_sel, 1)) result &= m_io_key[0]->read();
-	if (BIT(input_sel, 2)) result &= m_io_key[1]->read();
-	if (BIT(input_sel, 3)) result &= m_io_key[2]->read();
-	if (BIT(input_sel, 4)) result &= m_io_key[3]->read();
-	return result;
+	uint16_t result = 0x3f;
+	if (BIT(input_sel, 1)) result &= m_io_key[3]->read();
+	if (BIT(input_sel, 2)) result &= m_io_key[2]->read();
+	if (BIT(input_sel, 3)) result &= m_io_key[1]->read();
+	if (BIT(input_sel, 4)) result &= m_io_key[0]->read();
+	return bitswap<6>(result, 0, 1, 2, 3, 4, 5) | 0xffc0;
 }
 
 void ssv_state::srmp4_map(address_map &map)
@@ -663,6 +634,18 @@ void ssv_state::srmp4_map(address_map &map)
 /***************************************************************************
                             Super Real Mahjong P7
 ***************************************************************************/
+
+uint16_t ssv_state::srmp7_input_r()
+{
+	const uint16_t input_sel = *m_input_sel;
+
+	uint16_t result = 0x3f;
+	if (BIT(input_sel, 1)) result &= m_io_key[2]->read();
+	if (BIT(input_sel, 2)) result &= m_io_key[1]->read();
+	if (BIT(input_sel, 3)) result &= m_io_key[0]->read();
+	if (BIT(input_sel, 4)) result &= m_io_key[3]->read();
+	return bitswap<6>(result, 0, 1, 2, 3, 4, 5) | 0x00c0;
+}
 
 /*
     Interrupts aren't supported by the chip emulator yet
@@ -693,7 +676,7 @@ void ssv_state::srmp7_map(address_map &map)
 	map(0x300076, 0x300077).r(FUNC(ssv_state::srmp7_irqv_r));                      // Sound
 //  0x540000, 0x540003, related to lev 5 irq?
 	map(0x580000, 0x580001).w(FUNC(ssv_state::srmp7_sound_bank_w));               // Sound Bank
-	map(0x600000, 0x600001).r(FUNC(ssv_state::srmp4_input_r));                     // Inputs
+	map(0x600000, 0x600001).r(FUNC(ssv_state::srmp7_input_r));                     // Inputs
 	map(0x680000, 0x680001).writeonly().share(m_input_sel); // Inputs
 }
 
@@ -783,8 +766,8 @@ void drifto94_state::twineag2_map(address_map &map)
 	ssv_map(map, 0xe00000);
 	map(0x010000, 0x03ffff).ram();                         // More RAM
 	map(0x210000, 0x210001).r("watchdog", FUNC(watchdog_timer_device::reset16_r)); // Watchdog (also value is cmp.b with mem 8)
-	map(0x480000, 0x480001).rw(FUNC(drifto94_state::dsp_dr_r), FUNC(drifto94_state::dsp_dr_w));
-	map(0x482000, 0x482fff).rw(FUNC(drifto94_state::dsp_r), FUNC(drifto94_state::dsp_w));
+	map(0x480000, 0x480000).rw(m_dsp, FUNC(upd96050_device::data_r), FUNC(upd96050_device::data_w));
+	map(0x482000, 0x482fff).rw(FUNC(drifto94_state::dsp_r), FUNC(drifto94_state::dsp_w)).umask16(0x00ff);
 }
 
 
@@ -1019,45 +1002,9 @@ INPUT_PORTS_END
 static INPUT_PORTS_START( ssv_mahjong )
 	PORT_INCLUDE(ssv_joystick)
 
-	PORT_START("KEY0")  // IN5 - $800002(0)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_PON )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_L )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_H )
-	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_MAHJONG_D )
-	PORT_BIT( 0x0040, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0080, IP_ACTIVE_LOW, IPT_UNKNOWN )
-
-	PORT_START("KEY1")  // IN6 - $800002(1)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_RON )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_CHI )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_K )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_G )
-	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_MAHJONG_C )
-	PORT_BIT( 0x0040, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0080, IP_ACTIVE_LOW, IPT_UNKNOWN )
-
-	PORT_START("KEY2")  // IN7 - $800002(2)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_MAHJONG_BET )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_REACH )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_N )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_J )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_F )
-	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_MAHJONG_B )
-	PORT_BIT( 0x0040, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0080, IP_ACTIVE_LOW, IPT_UNKNOWN )
-
-	PORT_START("KEY3")  // IN8 - $800002(3)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_START1 )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_KAN )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_M )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_I )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_E )
-	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_MAHJONG_A )
-	PORT_BIT( 0x0040, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0080, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_INCLUDE(mahjong_matrix_1p) // IN5-IN8 - $800002
+	PORT_MODIFY("KEY1")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_MAHJONG_BET ) // uses bet button, but not the rest of the gambling controls
 INPUT_PORTS_END
 
 
@@ -1473,38 +1420,9 @@ static INPUT_PORTS_START( hypreact )
 	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_TILT     )
 	PORT_BIT( 0x00f0, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 
-	PORT_START("KEY0")  // IN5 - $c00000(0)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_MAHJONG_A )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_E )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_I )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_M )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_KAN )
-	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_START1  )
-	PORT_BIT( 0xffc0, IP_ACTIVE_LOW, IPT_UNKNOWN )
-
-	PORT_START("KEY1")  // IN6 - $c00000(1)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_MAHJONG_B )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_F )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_J )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_N )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_REACH )
-	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_MAHJONG_BET )
-	PORT_BIT( 0xffc0, IP_ACTIVE_LOW, IPT_UNKNOWN )
-
-	PORT_START("KEY2")  // IN7 - $c00000(2)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_MAHJONG_C )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_G )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_K )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_CHI )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_RON )
-	PORT_BIT( 0xffe0, IP_ACTIVE_LOW, IPT_UNKNOWN )
-
-	PORT_START("KEY3")  // IN8 - $c00000(3)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_MAHJONG_D )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_H )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_L )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_PON )
-	PORT_BIT( 0xfff0, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_INCLUDE(mahjong_matrix_1p)  // IN5-IN8 - $c00000
+	PORT_MODIFY("KEY1")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_MAHJONG_BET ) // uses bet button, but not the rest of the gambling controls
 INPUT_PORTS_END
 
 
@@ -1548,37 +1466,7 @@ static INPUT_PORTS_START( hypreac2 )
 	PORT_DIPSETTING(      0x0000, "MASTER" )
 	PORT_SERVICE_DIPLOC( 0x0080, IP_ACTIVE_LOW, "DSWB:8" )
 
-	PORT_START("KEY0")  // IN5 - $500000(0)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_MAHJONG_A )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_E )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_I )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_M )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_KAN )
-	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_START1  )
-	PORT_BIT( 0xffc0, IP_ACTIVE_LOW, IPT_UNKNOWN )
-
-	PORT_START("KEY1")  // IN6 - $500000(1)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_MAHJONG_B )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_F )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_J )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_N )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_REACH )
-	PORT_BIT( 0xffe0, IP_ACTIVE_LOW, IPT_UNKNOWN )
-
-	PORT_START("KEY2")  // IN7 - $500000(2)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_MAHJONG_C )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_G )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_K )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_CHI )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_RON )
-	PORT_BIT( 0xffe0, IP_ACTIVE_LOW, IPT_UNKNOWN )
-
-	PORT_START("KEY3")  // IN8 - $500000(3)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_MAHJONG_D )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_H )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_L )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_PON )
-	PORT_BIT( 0xfff0, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_INCLUDE(mahjong_matrix_1p)  // IN5-IN8 - $c00000
 INPUT_PORTS_END
 
 
@@ -1634,7 +1522,9 @@ INPUT_PORTS_END
 ***************************************************************************/
 
 static INPUT_PORTS_START( janjans2 )
-	PORT_INCLUDE(ssv_mahjong)
+	PORT_INCLUDE(ssv_joystick)
+
+	PORT_INCLUDE(mahjong_matrix_1p) // IN5-IN8 - $800002
 
 	PORT_MODIFY("DSW1") // IN0 - $210002
 	PORT_DIPUNKNOWN_DIPLOC( 0x0001, 0x0001, "DSW1:1" )
@@ -2055,45 +1945,7 @@ static INPUT_PORTS_START( srmp7 )
 	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_UNKNOWN  ) // tested
 	PORT_BIT( 0x00e0, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 
-	PORT_START("KEY0")  // IN6 - $600000(0)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_RON )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_CHI )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_K )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_G )
-	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_MAHJONG_C )
-	PORT_BIT( 0x0040, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0080, IP_ACTIVE_LOW, IPT_UNKNOWN )
-
-	PORT_START("KEY1")  // IN7 - $600000(1)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_REACH )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_N )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_J )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_F )
-	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_MAHJONG_B )
-	PORT_BIT( 0x0040, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0080, IP_ACTIVE_LOW, IPT_UNKNOWN )
-
-	PORT_START("KEY2")  // IN8 - $600000(2)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_START1 )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_MAHJONG_KAN )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_M )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_I )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_E )
-	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_MAHJONG_A )
-	PORT_BIT( 0x0040, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0080, IP_ACTIVE_LOW, IPT_UNKNOWN )
-
-	PORT_START("KEY3")  // IN5 - $600000(3)
-	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_MAHJONG_PON )
-	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_MAHJONG_L )
-	PORT_BIT( 0x0010, IP_ACTIVE_LOW, IPT_MAHJONG_H )
-	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_MAHJONG_D )
-	PORT_BIT( 0x0040, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x0080, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_INCLUDE(mahjong_matrix_1p) // IN5-IN8 - $800002
 INPUT_PORTS_END
 
 
@@ -2475,7 +2327,7 @@ static const gfx_layout layout_16x8x8_ram =
 };
 
 static GFXDECODE_START( gfx_eaglshot )
-	GFXDECODE_ENTRY( nullptr, 0, layout_16x8x8_ram, 0, 0x8000/64 ) // [0] Sprites (256 colors, decoded from RAM)
+	GFXDECODE_RAM( nullptr, 0, layout_16x8x8_ram, 0, 0x8000/64 ) // [0] Sprites (256 colors, decoded from RAM)
 GFXDECODE_END
 
 static GFXDECODE_START( gfx_gdfs )
@@ -2579,12 +2431,12 @@ void ssv_state::ssv(machine_config &config)
 
 	// basic machine hardware
 	V60(config, m_maincpu, SSV_MASTER_CLOCK); // Based on STA-0001 & STA-0001B System boards
-	m_maincpu->set_irq_acknowledge_callback(FUNC(ssv_state::irq_callback));
+	m_maincpu->irq_cycle_callback().set(FUNC(ssv_state::irq_callback));
 
 	TIMER(config, "scantimer").configure_scanline(FUNC(ssv_state::interrupt), "screen", 0, 1);
 
 	// video hardware
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(SSV_PIXEL_CLOCK, SSV_HTOTAL, SSV_HBEND, SSV_HBSTART, SSV_VTOTAL, SSV_VBEND, SSV_VBSTART);
 	m_screen->set_screen_update(FUNC(ssv_state::screen_update));
 	m_screen->set_palette(m_palette);
@@ -2594,8 +2446,7 @@ void ssv_state::ssv(machine_config &config)
 	PALETTE(config, m_palette).set_format(palette_device::xRGB_888, 0x8000);
 
 	// sound hardware
-	SPEAKER(config, "lspeaker").front_left();
-	SPEAKER(config, "rspeaker").front_right();
+	SPEAKER(config, "speaker", 2).front();
 
 	ES5506(config, m_ensoniq, SSV_MASTER_CLOCK);
 	m_ensoniq->set_region0("ensoniq.0");
@@ -2603,8 +2454,8 @@ void ssv_state::ssv(machine_config &config)
 	m_ensoniq->set_region2("ensoniq.2");
 	m_ensoniq->set_region3("ensoniq.3");
 	m_ensoniq->set_channels(1);
-	m_ensoniq->add_route(0, "lspeaker", 0.1);
-	m_ensoniq->add_route(1, "rspeaker", 0.1);
+	m_ensoniq->add_route(0, "speaker", 1.2, 0);
+	m_ensoniq->add_route(1, "speaker", 1.2, 1);
 }
 
 void drifto94_state::drifto94(machine_config &config)
@@ -2646,7 +2497,7 @@ void gdfs_state::gdfs(machine_config &config)
 	m_screen->set_visarea(0, (0xd5-0x2c)*2-1, 0, (0x102-0x12)-1);
 	m_screen->set_screen_update(FUNC(gdfs_state::screen_update));
 
-	ST0020_SPRITES(config, m_st0020, 0);
+	ST0020_SPRITES(config, m_st0020);
 	m_st0020->set_palette(m_palette);
 
 	m_gfxdecode->set_info(gfx_gdfs);
@@ -3416,7 +3267,7 @@ ROM_START( janjans2 )
 	ROM_LOAD16_BYTE( "jan2-proh.u27", 0x200001, 0x080000, CRC(fcd5da62) SHA1(e0243e41e4ec25e82b0316f1189ed069c369e7b1) )
 	ROM_RELOAD(                       0x300001, 0x080000)
 
-	ROM_REGION( 0x2000000, "sprites", 0 )  
+	ROM_REGION( 0x2000000, "sprites", 0 )
 	ROM_LOAD( "jan2-a0.u13", 0x0000000, 0x400000, CRC(37869bea) SHA1(6259e8584775ca702ef4e9e460c6d874980ffecb) )
 	ROM_LOAD( "jan2-a1.u14", 0x0400000, 0x400000, CRC(8189e74f) SHA1(ea083a7ef0858dac59e14a77f10a9900b20447f3) )
 
@@ -3528,7 +3379,7 @@ ROM_START( keithlcy )
 	ROM_LOAD16_BYTE( "kl-p0l.u26",   0x100000, 0x080000, CRC(d7b177fb) SHA1(2a3533b952a7b2404720916662743c144e870c0b) )
 	ROM_LOAD16_BYTE( "kl-p0h.u27",   0x100001, 0x080000, CRC(9de7add4) SHA1(16f4405b12734cb6a83cff8be21d03bb3c2e2266) )
 
-	ROM_REGION( 0x800000, "sprites", 0 ) 
+	ROM_REGION( 0x800000, "sprites", 0 )
 	ROM_LOAD( "vg002-01.u13", 0x000000, 0x200000, CRC(b44d85b2) SHA1(cf78d46f9f2594a23af08a898afbf5dd609abcec) )
 	ROM_LOAD( "vg002-02.u16", 0x200000, 0x200000, CRC(aa05fd14) SHA1(9144e9668788fcd45bd6c8464f9b4f865397f783) )
 	ROM_LOAD( "vg002-03.u21", 0x400000, 0x200000, CRC(299a8a7d) SHA1(b24d8ffba01d345f48f47f92e58e9b2a9ec62526) )
@@ -3657,7 +3508,7 @@ ROM_START( meosism )
 	ROM_LOAD16_BYTE( "s15-2-2.u47", 0x000000, 0x080000, CRC(2ab0373f) SHA1(826aec3b9698ec5db5d7a72c3a24b1ef779fb227) )
 	ROM_LOAD16_BYTE( "s15-2-1.u46", 0x000001, 0x080000, CRC(a4bce148) SHA1(17ec4d91e215bd38258329b1a71e7f135c5733ad) )
 
-	ROM_REGION( 0x800000, "sprites", 0 ) 
+	ROM_REGION( 0x800000, "sprites", 0 )
 	ROM_LOAD( "s15-1-7.u7", 0x000000, 0x200000, CRC(ec5023cb) SHA1(3406f5143a40c8dcd2d45b44ea91c737810ab05b) )
 	ROM_LOAD( "s15-1-8.u6", 0x200000, 0x200000, CRC(f04b0836) SHA1(83678427cd0ed0d68ff770baa2693226b391f6c8) )
 	ROM_LOAD( "s15-1-5.u9", 0x400000, 0x200000, CRC(c0414b97) SHA1(3ca8423e04f606981d158065e38431f2509e1daa) )
@@ -3706,7 +3557,7 @@ ROM_START( mslider )
 	ROM_LOAD16_BYTE( "ms-pl.bin", 0x000000, 0x080000, CRC(70b2a05d) SHA1(387cf67e3e505c4cc1b5cd0b6c9fb3bc27d07e24) )
 	ROM_LOAD16_BYTE( "ms-ph.bin", 0x000001, 0x080000, CRC(34a64e9f) SHA1(acf3d8490f3ec99b6171e71328a991fcc9c5a8b1) )
 
-	ROM_REGION( 0xa00000, "sprites", ROMREGION_ERASE00 ) 
+	ROM_REGION( 0xa00000, "sprites", ROMREGION_ERASE00 )
 	ROM_LOAD( "ms-a0.bin", 0x000000, 0x200000, CRC(7ed38ccc) SHA1(9c584a5f6b3aad8646d155a56e4070cfed4af540) )
 	ROM_LOAD( "ms-a1.bin", 0x200000, 0x080000, CRC(83f5995f) SHA1(33ae99a96702d4aba422eaf454b86c96aaf88426) )
 
@@ -4798,7 +4649,7 @@ ROM_END
 
 ***************************************************************************/
 
-//    year   rom        clone     machine   inputs    init                           monitor manufacturer          title                                                                     flags
+//    year   rom        clone     machine   inputs    init                                monitor manufacturer                                title                                                                     flags
 
 GAME( 1993,  dynagear,  0,        dynagear, dynagear, ssv_state,      init_ssv,           ROT0,   "Sammy",                                    "Dyna Gear",                                                              MACHINE_NO_COCKTAIL | MACHINE_IMPERFECT_GRAPHICS | MACHINE_SUPPORTS_SAVE )
 

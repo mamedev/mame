@@ -9,6 +9,7 @@
 #include "machine/gen_latch.h"
 #include "machine/watchdog.h"
 #include "sound/namco.h"
+
 #include "emupal.h"
 #include "screen.h"
 #include "tilemap.h"
@@ -37,41 +38,83 @@ public:
 		, m_rocktrv2_prot_data(*this, "rocktrv2_prot")
 		, m_gfxdecode(*this, "gfxdecode")
 		, m_palette(*this, "palette")
+		, m_screen(*this, "screen")
+		, m_dsw(*this, "DSW%u", 1)
 	{ }
 
+	void birdiy(machine_config &config) ATTR_COLD;
+	void cannonbp(machine_config &config) ATTR_COLD;
+	void rocktrv2(machine_config &config) ATTR_COLD;
+	void mspacman(machine_config &config) ATTR_COLD;
+	void dremshpr(machine_config &config) ATTR_COLD;
+	void mspacii(machine_config &config) ATTR_COLD;
+	void nmouse(machine_config &config) ATTR_COLD;
+	void vanvan(machine_config &config) ATTR_COLD;
+	void s2650games(machine_config &config) ATTR_COLD;
+	void woodpek(machine_config &config) ATTR_COLD;
+	void woodpek_rbg(machine_config &config) ATTR_COLD;
+	void crushs(machine_config &config) ATTR_COLD;
+	void superabc(machine_config &config) ATTR_COLD;
+	void numcrash(machine_config &config) ATTR_COLD;
+	void crush4(machine_config &config) ATTR_COLD;
+	void bigbucks(machine_config &config) ATTR_COLD;
+	void porky(machine_config &config) ATTR_COLD;
+	void pacman(machine_config &config) ATTR_COLD;
+	void _8bpm(machine_config &config) ATTR_COLD;
+	void crush2(machine_config &config) ATTR_COLD;
+	void korosuke(machine_config &config) ATTR_COLD;
+	void drivfrcp(machine_config &config) ATTR_COLD;
+	void pengojpm(machine_config &config) ATTR_COLD;
+	void piranha(machine_config &config) ATTR_COLD;
+
+	void init_maketrax() ATTR_COLD;
+	void init_drivfrcp() ATTR_COLD;
+	void init_mspacmbe() ATTR_COLD;
+	void init_mspackpls() ATTR_COLD;
+	void init_ponpoko() ATTR_COLD;
+	void init_eyes() ATTR_COLD;
+	void init_woodpek() ATTR_COLD;
+	void init_jumpshot() ATTR_COLD;
+	void init_mspacii() ATTR_COLD;
+	void init_pacplus() ATTR_COLD;
+	void init_rocktrv2() ATTR_COLD;
+	void init_superabc() ATTR_COLD;
+	void init_8bpm() ATTR_COLD;
+	void init_porky() ATTR_COLD;
+	void init_mspacman() ATTR_COLD;
+	void init_mbrush() ATTR_COLD;
+	void init_pengomc1() ATTR_COLD;
+
 protected:
-	void _8bpm_portmap(address_map &map);
-	void alibaba_map(address_map &map);
-	void bigbucks_map(address_map &map);
-	void bigbucks_portmap(address_map &map);
-	void birdiy_map(address_map &map);
-	void cannonbp_map(address_map &map);
-	void crushs_map(address_map &map);
-	void crushs_portmap(address_map &map);
-	void dremshpr_map(address_map &map);
-	void dremshpr_portmap(address_map &map);
-	void drivfrcp_portmap(address_map &map);
-	void mspacii_portmap(address_map &map);
-	void mschamp_map(address_map &map);
-	void mschamp_portmap(address_map &map);
-	void mspacman_map(address_map &map);
-	void nmouse_portmap(address_map &map);
-	void numcrash_map(address_map &map);
-	void pacman_map(address_map &map);
-	void pengojpm_map(address_map &map);
-	void piranha_portmap(address_map &map);
-	void porky_portmap(address_map &map);
-	void rocktrv2_map(address_map &map);
-	void s2650games_dataport(address_map &map);
-	void s2650games_map(address_map &map);
-	void superabc_map(address_map &map);
-	void vanvan_portmap(address_map &map);
-	void woodpek_map(address_map &map);
-	void writeport(address_map &map);
+	void _8bpm_portmap(address_map &map) ATTR_COLD;
+	void bigbucks_map(address_map &map) ATTR_COLD;
+	void bigbucks_portmap(address_map &map) ATTR_COLD;
+	void birdiy_map(address_map &map) ATTR_COLD;
+	void cannonbp_map(address_map &map) ATTR_COLD;
+	void crushs_map(address_map &map) ATTR_COLD;
+	void crushs_portmap(address_map &map) ATTR_COLD;
+	void dremshpr_map(address_map &map) ATTR_COLD;
+	void dremshpr_portmap(address_map &map) ATTR_COLD;
+	void drivfrcp_portmap(address_map &map) ATTR_COLD;
+	void mspacii_portmap(address_map &map) ATTR_COLD;
+	void mspacman_map(address_map &map) ATTR_COLD;
+	void nmouse_portmap(address_map &map) ATTR_COLD;
+	void numcrash_map(address_map &map) ATTR_COLD;
+	void pacman_map(address_map &map) ATTR_COLD;
+	void pengojpm_map(address_map &map) ATTR_COLD;
+	void piranha_portmap(address_map &map) ATTR_COLD;
+	void porky_portmap(address_map &map) ATTR_COLD;
+	void rocktrv2_map(address_map &map) ATTR_COLD;
+	void s2650games_dataport(address_map &map) ATTR_COLD;
+	void s2650games_map(address_map &map) ATTR_COLD;
+	void superabc_map(address_map &map) ATTR_COLD;
+	void vanvan_portmap(address_map &map) ATTR_COLD;
+	void woodpek_map(address_map &map) ATTR_COLD;
+	void writeport(address_map &map) ATTR_COLD;
 
 	required_device<cpu_device> m_maincpu;
 	optional_device<ls259_device> m_mainlatch;
-	optional_device<namco_device> m_namco_sound;
+	optional_device<namco_wsg_device> m_namco_sound;
 	required_device<watchdog_timer_device> m_watchdog;
 	optional_shared_ptr<uint8_t> m_spriteram;
 	optional_shared_ptr<uint8_t> m_spriteram2;
@@ -82,9 +125,10 @@ protected:
 	optional_shared_ptr<uint8_t> m_rocktrv2_prot_data;
 	required_device<gfxdecode_device> m_gfxdecode;
 	required_device<palette_device> m_palette;
+	required_device<screen_device> m_screen;
+	optional_ioport_array<2> m_dsw;
 
 	uint8_t m_cannonb_bit_to_read = 0;
-	int m_mystery = 0;
 	uint8_t m_counter = 0;
 	int m_bigbucks_bank = 0;
 	uint8_t m_rocktrv2_question_bank = 0;
@@ -111,14 +155,10 @@ protected:
 	IRQ_CALLBACK_MEMBER(interrupt_vector_r);
 	void coin_counter_w(int state);
 	void coin_lockout_global_w(int state);
-	void alibaba_sound_w(offs_t offset, uint8_t data);
-	uint8_t alibaba_mystery_1_r();
-	uint8_t alibaba_mystery_2_r();
 	void maketrax_protection_w(uint8_t data);
 	uint8_t mbrush_prot_r(offs_t offset);
 	uint8_t maketrax_special_port2_r(offs_t offset);
 	uint8_t maketrax_special_port3_r(offs_t offset);
-	uint8_t mschamp_kludge_r();
 	void bigbucks_bank_w(uint8_t data);
 	uint8_t bigbucks_question_r(offs_t offset);
 	void porky_banking_w(uint8_t data);
@@ -133,16 +173,10 @@ protected:
 	void rocktrv2_question_bank_w(uint8_t data);
 	uint8_t rocktrv2_question_r(offs_t offset);
 	uint8_t pacman_read_nop();
-	uint8_t mspacman_disable_decode_r_0x0038(offs_t offset);
-	uint8_t mspacman_disable_decode_r_0x03b0(offs_t offset);
-	uint8_t mspacman_disable_decode_r_0x1600(offs_t offset);
-	uint8_t mspacman_disable_decode_r_0x2120(offs_t offset);
-	uint8_t mspacman_disable_decode_r_0x3ff0(offs_t offset);
-	uint8_t mspacman_disable_decode_r_0x8000(offs_t offset);
-	uint8_t mspacman_disable_decode_r_0x97f0(offs_t offset);
-	void mspacman_disable_decode_w(uint8_t data);
-	uint8_t mspacman_enable_decode_r_0x3ff8(offs_t offset);
-	void mspacman_enable_decode_w(uint8_t data);
+	template<unsigned Delta> uint8_t mspacman_disable_decode_r(offs_t offset);
+	void mspacman_disable_decode_w(uint8_t data = 0);
+	template<unsigned Delta> uint8_t mspacman_enable_decode_r(offs_t offset);
+	void mspacman_enable_decode_w(uint8_t data = 0);
 	void irq_mask_w(int state);
 	void nmi_mask_w(int state);
 	uint8_t mspacii_protection_r(offs_t offset);
@@ -164,27 +198,6 @@ protected:
 	void jrpacman_bgpriority_w(int state);
 	void superabc_bank_w(uint8_t data);
 
-public:
-	void init_maketrax();
-	void init_drivfrcp();
-	void init_mspacmbe();
-	void init_mspackpls();
-	void init_ponpoko();
-	void init_eyes();
-	void init_woodpek();
-	void init_jumpshot();
-	void init_mspacii();
-	void init_pacplus();
-	void init_rocktrv2();
-	void init_superabc();
-	void init_8bpm();
-	void init_porky();
-	void init_mspacman();
-	void init_mschamp();
-	void init_mbrush();
-	void init_pengomc1();
-
-protected:
 	TILEMAP_MAPPER_MEMBER(pacman_scan_rows);
 	TILE_GET_INFO_MEMBER(pacman_get_tile_info);
 	TILE_GET_INFO_MEMBER(s2650_get_tile_info);
@@ -195,11 +208,11 @@ protected:
 	void pacman_rbg_palette(palette_device &palette) const;
 	DECLARE_VIDEO_START(birdiy);
 	DECLARE_VIDEO_START(s2650games);
-	DECLARE_MACHINE_RESET(mschamp);
 	DECLARE_MACHINE_RESET(superabc);
 	DECLARE_MACHINE_RESET(maketrax);
 	DECLARE_VIDEO_START(pengo);
 	DECLARE_VIDEO_START(jrpacman);
+	void draw_sprites(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_pacman(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_s2650games(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	void vblank_irq(int state);
@@ -212,56 +225,54 @@ private:
 	void jrpacman_mark_tile_dirty( int offset );
 	void eyes_decode(uint8_t *data);
 	void mspacman_install_patches(uint8_t *ROM);
-
-public:
-	void birdiy(machine_config &config);
-	void cannonbp(machine_config &config);
-	void rocktrv2(machine_config &config);
-	void mspacman(machine_config &config);
-	void dremshpr(machine_config &config);
-	void mspacii(machine_config &config);
-	void mschamp(machine_config &config);
-	void nmouse(machine_config &config);
-	void vanvan(machine_config &config);
-	void s2650games(machine_config &config);
-	void woodpek(machine_config &config);
-	void woodpek_rbg(machine_config &config);
-	void crushs(machine_config &config);
-	void superabc(machine_config &config);
-	void numcrash(machine_config &config);
-	void crush4(machine_config &config);
-	void bigbucks(machine_config &config);
-	void porky(machine_config &config);
-	void pacman(machine_config &config, bool latch = true);
-	void _8bpm(machine_config &config);
-	void crush2(machine_config &config);
-	void korosuke(machine_config &config);
-	void alibaba(machine_config &config);
-	void drivfrcp(machine_config &config);
-	void pengojpm(machine_config &config);
-	void piranha(machine_config &config);
-
-private:
-	// pacplus.c
-	uint8_t pacplus_decrypt(int addr, uint8_t e);
-	void pacplus_decode();
-
-	// jumpshot.c
-	uint8_t jumpshot_decrypt(int addr, uint8_t e);
-	void jumpshot_decode();
 };
 
+
+class alibaba_state : public pacman_state
+{
+public:
+	alibaba_state(const machine_config &mconfig, device_type type, const char *tag)
+		: pacman_state(mconfig, type, tag)
+	{ }
+
+	void alibaba(machine_config &config) ATTR_COLD;
+
+	void init_alibaba() ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+
+private:
+	uint8_t m_mystery_control = 0;
+	uint8_t m_mystery_clock = 0;
+	uint8_t m_mystery_prescaler = 0;
+
+	void mystery_tick(int state);
+	uint8_t mystery_1_r();
+	uint8_t mystery_2_r();
+	void mystery_w(uint8_t data);
+	void sound_w(offs_t offset, uint8_t data);
+
+	void alibaba_map(address_map &map) ATTR_COLD;
+
+	void draw_clock(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
+	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
+};
 
 class epospm_state : public pacman_state
 {
 public:
-	using pacman_state::pacman_state;
+	epospm_state(const machine_config &mconfig, device_type type, const char *tag)
+		: pacman_state(mconfig, type, tag)
+	{ }
 
-	void acitya(machine_config &config);
-	void theglobp(machine_config &config);
-	void eeekkp(machine_config &config);
+	void acitya(machine_config &config) ATTR_COLD;
+	void theglobp(machine_config &config) ATTR_COLD;
+	void eeekkp(machine_config &config) ATTR_COLD;
 
-protected:
+	void init_sprglobp2() ATTR_COLD;
+
+private:
 	uint8_t epos_decryption_w(offs_t offset);
 	DECLARE_MACHINE_START(theglobp);
 	DECLARE_MACHINE_RESET(theglobp);
@@ -270,8 +281,8 @@ protected:
 	DECLARE_MACHINE_START(acitya);
 	DECLARE_MACHINE_RESET(acitya);
 
-	void epos_map(address_map &map);
-	void epos_portmap(address_map &map);
+	void epos_map(address_map &map) ATTR_COLD;
+	void epos_portmap(address_map &map) ATTR_COLD;
 };
 
 class clubpacm_state : public pacman_state
@@ -283,14 +294,14 @@ public:
 		, m_players(*this, "P%u", 1)
 	{ }
 
-	void clubpacm(machine_config &config);
+	void clubpacm(machine_config &config) ATTR_COLD;
 
-	DECLARE_CUSTOM_INPUT_MEMBER(clubpacm_input_r);
+	ioport_value clubpacm_input_r();
 
-	void init_clubpacma();
+	void init_clubpacma() ATTR_COLD;
 
 protected:
-	void clubpacm_map(address_map &map);
+	void clubpacm_map(address_map &map) ATTR_COLD;
 
 	required_device<generic_latch_8_device> m_sublatch;
 	required_ioport_array<2> m_players;
@@ -301,23 +312,19 @@ class mspactwin_state : public clubpacm_state
 public:
 	mspactwin_state(const machine_config &mconfig, device_type type, const char *tag)
 		: clubpacm_state(mconfig, type, tag)
-		, m_screen(*this, "screen")
 		, m_decrypted_opcodes(*this, "decrypted_opcodes")
 		, m_decrypted_opcodes_high(*this, "decrypted_opcodes_high")
 	{ }
 
-	void mspactwin(machine_config &config);
+	void mspactwin(machine_config &config) ATTR_COLD;
 
-	void init_mspactwin();
+	void init_mspactwin() ATTR_COLD;
 
 	void flipscreen_w(int state);
 
-private:
-	required_device<screen_device> m_screen;
-
 protected:
-	void mspactwin_map(address_map &map);
-	void mspactwin_decrypted_map(address_map &map);
+	void mspactwin_map(address_map &map) ATTR_COLD;
+	void mspactwin_decrypted_map(address_map &map) ATTR_COLD;
 
 	void mspactwin_videoram_w(offs_t offset, uint8_t data);
 
@@ -325,5 +332,28 @@ protected:
 	required_shared_ptr<uint8_t> m_decrypted_opcodes_high;
 };
 
+class mschamp_state : public pacman_state
+{
+public:
+	mschamp_state(const machine_config &mconfig, device_type type, const char *tag)
+		: pacman_state(mconfig, type, tag)
+	{ }
+
+	void mschamp(machine_config &config) ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
+
+	void mschamp_map(address_map &map) ATTR_COLD;
+	void mschamp_portmap(address_map &map) ATTR_COLD;
+
+private:
+	uint8_t mux_r();
+	void mux_w(offs_t offset, uint8_t data);
+
+	uint8_t m_mux = 1;
+	uint8_t m_mux_data = 0xff;
+};
 
 #endif // MAME_PACMAN_PACMAN_H

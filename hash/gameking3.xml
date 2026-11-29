@@ -1,4 +1,4 @@
-<?xml version="1.0"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
 <!--
 license:CC0-1.0
@@ -108,6 +108,17 @@ see gameking.xml for information about cartridge types
 		<part name="cart" interface="gameking_cart">
 			<dataarea name="rom" size="524288">
 				<rom name="hemicbattle.gk3" size="524288" crc="87465984" sha1="60032e52e3ef56be739ce0f6180891a44b68380d"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="2030" supported="partial">
+		<description>2030</description>
+		<year>200?</year>
+		<publisher>TimeTop</publisher>
+		<part name="cart" interface="gameking_cart">
+			<dataarea name="rom" size="524288">
+				<rom name="2030.gk3" size="524288" crc="b9a69404" sha1="19e0a6ba1deafcb5307119cc312eb3f4a3da58cd"/>
 			</dataarea>
 		</part>
 	</software>

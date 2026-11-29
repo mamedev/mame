@@ -8,6 +8,7 @@
 
 #include "romload.h"
 
+#include "endianness.h"
 #include "multibyte.h"
 
 /*
@@ -332,14 +333,14 @@ uint64_t naomi_gdrom_board::des_encrypt_decrypt(bool decrypt, uint64_t src, cons
 	for(int i = 0; i < 32 ; i+=4) {
 		uint32_t temp;
 
-		temp = rotl_32(r, 1) ^ des_subkeys[subkey];
+		temp = std::rotl(r, 1) ^ des_subkeys[subkey];
 		l ^= DES_SBOX8[ (temp>>0)  & 0x3f ];
 		l ^= DES_SBOX6[ (temp>>8)  & 0x3f ];
 		l ^= DES_SBOX4[ (temp>>16) & 0x3f ];
 		l ^= DES_SBOX2[ (temp>>24) & 0x3f ];
 		subkey++;
 
-		temp = rotr_32(r, 3) ^ des_subkeys[subkey];
+		temp = std::rotr(r, 3) ^ des_subkeys[subkey];
 		l ^= DES_SBOX7[ (temp>>0)  & 0x3f ];
 		l ^= DES_SBOX5[ (temp>>8)  & 0x3f ];
 		l ^= DES_SBOX3[ (temp>>16) & 0x3f ];
@@ -348,14 +349,14 @@ uint64_t naomi_gdrom_board::des_encrypt_decrypt(bool decrypt, uint64_t src, cons
 		if(decrypt)
 			subkey -= 4;
 
-		temp = rotl_32(l, 1) ^ des_subkeys[subkey];
+		temp = std::rotl(l, 1) ^ des_subkeys[subkey];
 		r ^= DES_SBOX8[ (temp>>0)  & 0x3f ];
 		r ^= DES_SBOX6[ (temp>>8)  & 0x3f ];
 		r ^= DES_SBOX4[ (temp>>16) & 0x3f ];
 		r ^= DES_SBOX2[ (temp>>24) & 0x3f ];
 		subkey++;
 
-		temp = rotr_32(l, 3) ^ des_subkeys[subkey];
+		temp = std::rotr(l, 3) ^ des_subkeys[subkey];
 		r ^= DES_SBOX7[ (temp>>0)  & 0x3f ];
 		r ^= DES_SBOX5[ (temp>>8)  & 0x3f ];
 		r ^= DES_SBOX3[ (temp>>16) & 0x3f ];
@@ -376,17 +377,10 @@ uint64_t naomi_gdrom_board::des_encrypt_decrypt(bool decrypt, uint64_t src, cons
 
 // For ide gdrom controller
 
-DEFINE_DEVICE_TYPE(IDE_GDROM, idegdrom_device, "ide_gdrom", "ide gdrom controller")
+DEFINE_DEVICE_TYPE(IDE_GDROM, idegdrom_device, "ide_gdrom", "IDE GDROM controller")
 
-idegdrom_device::idegdrom_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock, const char *image_tag, const char *space_tag, int space_id)
-	: idegdrom_device(mconfig, tag, owner, clock)
-{
-	space_owner_tag = space_tag;
-	space_owner_id = space_id;
-}
-
-idegdrom_device::idegdrom_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: pci_device(mconfig, IDE_GDROM, tag, owner, clock),
+idegdrom_device::idegdrom_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	pci_device(mconfig, IDE_GDROM, tag, owner, clock),
 	m_ide(*this, "ide"),
 	irq_cb(*this)
 {
@@ -417,11 +411,17 @@ void idegdrom_device::map_extra(uint64_t memory_window_start, uint64_t memory_wi
 	io_space->install_device(io_offset + 0x03b0, io_offset + 0x03cf, *static_cast<idegdrom_device*>(this), &idegdrom_device::map_control);
 }
 
+static void gdrom_option_config(device_t *device)
+{
+	auto gdrom = device->subdevice<gdrom_image_device>("image");
+	gdrom->add_region("gdrom", true); // must match the disk region name in the rom definitions
+}
+
 static void gdrom_devices(device_slot_interface &device)
 {
 	device.option_add("gdrom", ATAPI_GDROM);
+	device.set_option_machine_config("gdrom", gdrom_option_config);
 }
-
 
 void idegdrom_device::ide_irq(int state)
 {
@@ -432,7 +432,6 @@ void idegdrom_device::device_add_mconfig(machine_config &config)
 {
 	BUS_MASTER_IDE_CONTROLLER(config, m_ide).options(gdrom_devices, "gdrom", nullptr, true);
 	m_ide->irq_handler().set(*this, FUNC(idegdrom_device::ide_irq));
-	m_ide->set_bus_master_space(space_owner_tag, space_owner_id);
 }
 
 void idegdrom_device::map_command(address_map &map)
@@ -516,10 +515,8 @@ naomi_gdrom_board::naomi_gdrom_board(const machine_config &mconfig, const char *
 	dimm_des_key(0)
 {
 	image_tag = nullptr;
-	picbus = 0;
-	picbus_pullup = 0xf;
-	picbus_io[0] = 0xf;
-	picbus_io[1] = 0xf;
+	picbus_dimm = 0x0f;
+	picbus_pic = 0x0f;
 	picbus_used = false;
 }
 
@@ -771,37 +768,41 @@ uint64_t naomi_gdrom_board::i2cmem_dimm_r()
 {
 	uint8_t ret;
 
-	ret = m_i2c0->read_sda();
-	ret |= m_i2c1->read_sda();
+	ret = m_i2c0->read_sda() & m_i2c1->read_sda();
 	ret = ret << 1;
-	if (picbus_used == true)
-		ret |= ((picbus | picbus_pullup) & 0xf) << 2;
+
+	if (picbus_used)
+		ret |= (picbus_dimm & picbus_pic) << 2;
 	else
 		ret |= m_eeprom->do_read() << 5;
+
 	return ret;
 }
 
 void naomi_gdrom_board::i2cmem_dimm_w(uint64_t data)
 {
-	if (data & 0x40000)
-	{
-		m_i2c0->write_sda((data & 0x2) ? ASSERT_LINE : CLEAR_LINE);
-		m_i2c1->write_sda((data & 0x2) ? ASSERT_LINE : CLEAR_LINE);
-	}
-	m_i2c0->write_scl((data & 0x1) ? ASSERT_LINE : CLEAR_LINE);
-	m_i2c1->write_scl((data & 0x1) ? ASSERT_LINE : CLEAR_LINE);
+	const int sda = (data & 0x40000) ? BIT(data, 1) : 1;
+	const int scl = (data & 0x10000) ? BIT(data, 0) : 1;
+
+	m_i2c0->write_sda(sda);
+	m_i2c1->write_sda(sda);
+	m_i2c0->write_scl(scl);
+	m_i2c1->write_scl(scl);
+
 	if (data & 0x0200)
 	{
 		picbus_used = true;
-		picbus_io[0] = (uint8_t)(~data >> (16 + 5 * 2 - 3)) & 0x8; // clock only for now
-		picbus = (data >> 2) & 0xf;
-		picbus_pullup = (picbus_io[0] & picbus_io[1]) & 0xf; // high if both are inputs
+		// extract pin direction from PCTRA field (pins not driven are pulled up)
+		const uint8_t drive_mask = bitswap<4>(data, 26, 24, 22, 20);
+		// SH4 GPIO pins 2-5 connect to PIC RB0-RB3
+		picbus_dimm = ((data >> 2) & drive_mask) | (~drive_mask & 0x0f);
 		m_maincpu->abort_timeslice();
 		machine().scheduler().perfect_quantum(attotime::from_msec(1));
 	}
 	else
 	{
 		picbus_used = false;
+		picbus_dimm = 0x0f;
 		m_eeprom->di_write((data & 0x4) ? ASSERT_LINE : CLEAR_LINE);
 		m_eeprom->cs_write((data & 0x10) ? ASSERT_LINE : CLEAR_LINE);
 		m_eeprom->clk_write((data & 0x8) ? ASSERT_LINE : CLEAR_LINE);
@@ -810,16 +811,14 @@ void naomi_gdrom_board::i2cmem_dimm_w(uint64_t data)
 
 uint8_t naomi_gdrom_board::pic_dimm_r()
 {
-	return picbus | picbus_pullup;
+	return picbus_dimm & picbus_pic;
 }
 
 void naomi_gdrom_board::pic_dimm_w(offs_t offset, uint8_t data, uint8_t mem_mask)
 {
-	picbus = data;
+	// pins not driven are pulled up
+	picbus_pic = (data | ~mem_mask) & 0x0f;
 	m_securitycpu->abort_timeslice();
-
-	picbus_io[1] = ~mem_mask; // for each bit specify direction, 0 out 1 in
-	picbus_pullup = (picbus_io[0] & picbus_io[1]) & 0xf; // high if both are inputs
 }
 
 void naomi_gdrom_board::find_file(const char *name, const uint8_t *dir_sector, uint32_t &file_start, uint32_t &file_size)
@@ -988,9 +987,8 @@ void naomi_gdrom_board::device_start()
 	space_6154 = &m_315_6154->space(sega_315_6154_device::AS_PCI_MEMORY);
 
 	save_item(NAME(dimm_cur_address));
-	save_item(NAME(picbus));
-	save_item(NAME(picbus_pullup));
-	save_item(NAME(picbus_io));
+	save_item(NAME(picbus_dimm));
+	save_item(NAME(picbus_pic));
 	save_item(NAME(picbus_used));
 	save_item(NAME(dimm_command));
 	save_item(NAME(dimm_offsetl));
@@ -1007,6 +1005,10 @@ void naomi_gdrom_board::device_reset()
 	int dips = m_debug_dipswitches->read();
 
 	naomi_board::device_reset();
+
+	picbus_dimm = 0x0f;
+	picbus_pic = 0x0f;
+	picbus_used = false;
 
 	if (dips & 1)
 	{
@@ -1066,7 +1068,7 @@ void naomi_gdrom_board::board_advance(uint32_t size)
 
 void naomi_gdrom_board::device_add_mconfig(machine_config &config)
 {
-	SH4LE(config, m_maincpu, CPU_CLOCK);
+	SH7091(config, m_maincpu, CPU_CLOCK);
 	m_maincpu->set_md(0, 1);
 	m_maincpu->set_md(1, 0);
 	m_maincpu->set_md(2, 1);
@@ -1080,21 +1082,27 @@ void naomi_gdrom_board::device_add_mconfig(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &naomi_gdrom_board::sh4_map);
 	m_maincpu->set_addrmap(AS_IO, &naomi_gdrom_board::sh4_io_map);
 
-	PCI_ROOT(config, "pci", 0);
-	SEGA315_6154(config, m_315_6154, 0);
+	PCI_ROOT(config, "pci");
+
+	SEGA315_6154(config, m_315_6154);
 	m_315_6154->set_addrmap(sega_315_6154_device::AS_PCI_MEMORY, &naomi_gdrom_board::pci_map);
-	IDE_GDROM(config, m_idegdrom, 0, image_tag, m_315_6154->tag(), sega_315_6154_device::AS_PCI_MEMORY);
+
+	IDE_GDROM(config, m_idegdrom);
+	m_idegdrom->set_bus_master_space(m_315_6154, sega_315_6154_device::AS_PCI_MEMORY);
 	m_idegdrom->irq_callback().set_inputline(m_maincpu, SH4_IRL2);
+
 	PIC16C622(config, m_securitycpu, PIC_CLOCK);
 	m_securitycpu->read_b().set(FUNC(naomi_gdrom_board::pic_dimm_r));
 	m_securitycpu->write_b().set(FUNC(naomi_gdrom_board::pic_dimm_w));
-	m_securitycpu->set_config(0x3fff - 0x04);
-	I2C_24C01(config, m_i2c0, 0);
+
+	I2C_24C01(config, m_i2c0);
 	m_i2c0->set_e0(0);
 	m_i2c0->set_wc(1);
-	I2C_24C01(config, m_i2c1, 0);
+
+	I2C_24C01(config, m_i2c1);
 	m_i2c1->set_e0(1);
 	m_i2c1->set_wc(1);
+
 	EEPROM_93C46_8BIT(config, m_eeprom, 0);
 }
 
@@ -1103,10 +1111,10 @@ void naomi_gdrom_board::device_add_mconfig(machine_config &config)
 // Net-DIMM firmwares:
 // all VxWorkx based, can be updated up to 4.0x, actually 1MB in size, must have CRC32 FFFFFFFF, 1st MB of flash ROM contain stock version, 2nd MB have some updated version
 //  ?          - 2.03 factory only, introduced ALL.net features, so far was seen only as stock firmware in 1st half of flash ROM, factory updated to some newer ver in 2nd ROM half
-//  FPR23718   - 2.06 factory only, most common version of NAOMI Net-DIMMs, have stock 2.03, IC label need verification
+//  FPR23718   - 2.06 factory only, most common version of NAOMI Net-DIMMs, have stock 2.03
 //  ?            2.13 factory or update (NAOMI VF4)
 //  ?            2.17 factory or update (NAOMI VF4 Evolution)
-//  ?          - 3.01 added network boot support, supports Triforce and Chihiro
+//  FPR23905C  - 3.01 factory, added network boot support, supports Triforce and Chihiro
 //  FPR23905   - 3.03 factory or update (NAOMI WCCF)
 //  ?            3.12 factory only
 //  ?            3.17 latest known 3.xx version, factory or update (NAOMI VF4 Final Tuned or statndalone disks for Chihiro and Triforce)
@@ -1139,19 +1147,26 @@ ROM_START( dimm )
 	ROMX_LOAD( "213_203.bin",     0x000000, 0x200000, CRC(a738ea1c) SHA1(17131f318632610b87bc095156ffad4597fed4ca), ROM_BIOS(3))
 	ROM_SYSTEM_BIOS(4, "217_203.bin", "BIOS 4")
 	ROMX_LOAD( "217_203.bin",     0x000000, 0x200000, CRC(a738ea1c) SHA1(e5a229ae7ed48b2955cad63529fd938c6db555e5), ROM_BIOS(4))
-	ROM_SYSTEM_BIOS(5, "fpr23905.ic36", "BIOS 5")
-	ROMX_LOAD( "fpr23905.ic36",   0x000000, 0x200000, CRC(ffffffff) SHA1(acade4362807c7571b1c2a48ed6067e4bddd404b), ROM_BIOS(5))
-	ROM_SYSTEM_BIOS(6, "317_312.bin", "BIOS 6")
-	ROMX_LOAD( "317_312.bin",     0x000000, 0x200000, CRC(a738ea1c) SHA1(31d698cd659446ee09a2eeedec6e4bc6a19d05e8), ROM_BIOS(6))
-	ROM_SYSTEM_BIOS(7, "401_203.bin", "BIOS 7")
-	ROMX_LOAD( "401_203.bin",     0x000000, 0x200000, CRC(a738ea1c) SHA1(edb52597108462bcea8eb2a47c19e51e5fb60638), ROM_BIOS(7))
+	ROM_SYSTEM_BIOS(5, "3.01", "BIOS 5")
+	ROMX_LOAD( "fpr23905c.ic36",  0x000000, 0x200000, CRC(ffffffff) SHA1(972b3b73aa1eabb1091e9096b57a7e5e1d0436d8), ROM_BIOS(5))
+	ROM_SYSTEM_BIOS(6, "3.03", "BIOS 6")
+	ROMX_LOAD( "fpr23905.ic36",   0x000000, 0x200000, CRC(ffffffff) SHA1(acade4362807c7571b1c2a48ed6067e4bddd404b), ROM_BIOS(6))
+	ROM_SYSTEM_BIOS(7, "317_312.bin", "BIOS 7")
+	ROMX_LOAD( "317_312.bin",     0x000000, 0x200000, CRC(a738ea1c) SHA1(31d698cd659446ee09a2eeedec6e4bc6a19d05e8), ROM_BIOS(7))
+	ROM_SYSTEM_BIOS(8, "401_203.bin", "BIOS 8")
+	ROMX_LOAD( "401_203.bin",     0x000000, 0x200000, CRC(a738ea1c) SHA1(edb52597108462bcea8eb2a47c19e51e5fb60638), ROM_BIOS(8))
 
 	// dynamically filled with data
-	ROM_REGION(0x1000, "pic", ROMREGION_ERASE00)
+	ROM_REGION16_LE(0x4010, "pic", ROMREGION_ERASEFF)
+	ROM_FILL(0x400e, 0x01, 0xfb)
+	ROM_FILL(0x400f, 0x01, 0x3f) // configuration: 0x3ffb
+
 	ROM_REGION(0x80, "i2c_0", ROMREGION_ERASE00)
 	ROM_LOAD("dimmspd.bin", 0x00, 0x80, CRC(45dac6d7) SHA1(4548675f8d31348fa6828d5b4f247af1f072b62d))
+
 	ROM_REGION(0x80, "i2c_1", ROMREGION_ERASE00)
 	ROM_LOAD("dimmspd.bin", 0x00, 0x80, CRC(45dac6d7) SHA1(4548675f8d31348fa6828d5b4f247af1f072b62d))
+
 	ROM_REGION(0x80, "eeprom", ROMREGION_ERASE00)
 	ROM_LOAD("93c46.bin", 0x00, 0x80, CRC(daafbccd) SHA1(1e39983779a62ebc6801ec6f2a5138717a7a5259))
 ROM_END

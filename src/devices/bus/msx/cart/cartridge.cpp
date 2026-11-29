@@ -20,6 +20,7 @@
 #include "hbi55.h"
 #include "hfox.h"
 #include "holy_quran.h"
+#include "ide.h"
 #include "ink.h"
 #include "kanji.h"
 #include "konami.h"
@@ -40,6 +41,7 @@
 #include "softcard.h"
 #include "super_swangi.h"
 #include "superloderunner.h"
+#include "video80.h"
 #include "yamaha_ucn01.h"
 
 #include "bus/msx/slot/cartridge.h"
@@ -99,13 +101,15 @@ void msx_cart(device_slot_interface &device, bool is_in_subslot)
 	device.option_add_internal(slotoptions::SUPERLODERUNNER, MSX_CART_SUPERLODERUNNER);
 	device.option_add_internal(slotoptions::SYNTHESIZER,     MSX_CART_SYNTHESIZER);
 	device.option_add_internal(slotoptions::EC701,           MSX_CART_EC701);
-	device.option_add(slotoptions::BEEPACK,   MSX_CART_BEEPACK);
-	device.option_add(slotoptions::BM_012,    MSX_CART_BM_012);
-	device.option_add(slotoptions::FRANKY,    MSX_CART_FRANKY);
-	device.option_add(slotoptions::HBI55,     MSX_CART_HBI55);
-	device.option_add(slotoptions::MOONSOUND, MSX_CART_MOONSOUND);
-	device.option_add(slotoptions::SOFTCARD,  MSX_CART_SOFTCARD);
-	device.option_add(slotoptions::UCN01,     MSX_CART_UCN01);
+	device.option_add_internal(slotoptions::VIDEO80,         MSX_CART_VIDEO80);
+	device.option_add(slotoptions::BEEPACK,        MSX_CART_BEEPACK);
+	device.option_add(slotoptions::BM_012,         MSX_CART_BM_012);
+	device.option_add(slotoptions::FRANKY,         MSX_CART_FRANKY);
+	device.option_add(slotoptions::HBI55,          MSX_CART_HBI55);
+	device.option_add(slotoptions::MOONSOUND,      MSX_CART_MOONSOUND);
+	device.option_add(slotoptions::SOFTCARD,       MSX_CART_SOFTCARD);
+	device.option_add(slotoptions::SUNRISE_ATAIDE, MSX_CART_SUNRISE_ATAIDE);
+	device.option_add(slotoptions::UCN01,          MSX_CART_UCN01);
 	if (!is_in_subslot)
 	{
 		device.option_add(slotoptions::SLOTEXP, MSX_CART_SLOTEXPANDER);

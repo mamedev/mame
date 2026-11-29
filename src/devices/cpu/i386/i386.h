@@ -5,16 +5,10 @@
 
 #pragma once
 
-// SoftFloat 2 lacks an include guard
-#ifndef softfloat2_h
-#define softfloat2_h 1
-#include "softfloat/milieu.h"
-#include "softfloat/softfloat.h"
-#endif
-
-#include "divtlb.h"
-
 #include "i386dasm.h"
+#include "divtlb.h"
+#include "softfloat3/source/include/softfloat.h"
+#include <algorithm>
 
 #define INPUT_LINE_A20      1
 #define INPUT_LINE_SMI      2
@@ -24,6 +18,8 @@
 #undef i386
 
 #define X86_NUM_CPUS        4
+
+class x87_slot_device;
 
 class i386_device : public cpu_device, public device_vtlb_interface, public i386_disassembler::config
 {
@@ -45,14 +41,13 @@ protected:
 	i386_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, int program_data_width, int program_addr_width, int io_data_width);
 
 	// device-level overrides
-	virtual void device_start() override;
-	virtual void device_reset() override;
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
 	virtual void device_debug_setup() override;
 
 	// device_execute_interface overrides
 	virtual uint32_t execute_min_cycles() const noexcept override { return 1; }
 	virtual uint32_t execute_max_cycles() const noexcept override { return 40; }
-	virtual uint32_t execute_input_lines() const noexcept override { return 32; }
 	virtual bool execute_input_edge_triggered(int inputnum) const noexcept override { return inputnum == INPUT_LINE_NMI; }
 	virtual void execute_run() override;
 	virtual void execute_set_input(int inputnum, int state) override;
@@ -347,19 +342,20 @@ protected:
 	uint8_t m_irq_state;
 	address_space *m_program;
 	address_space *m_io;
-	uint32_t m_a20_mask;
+	offs_t m_a20_mask;
 	memory_access<32, 1, 0, ENDIANNESS_LITTLE>::cache macache16;
 	memory_access<32, 2, 0, ENDIANNESS_LITTLE>::cache macache32;
 
 	int m_cpuid_max_input_value_eax; // Highest CPUID standard function available
 	uint32_t m_cpuid_id0, m_cpuid_id1, m_cpuid_id2;
 	uint32_t m_cpu_version;
+	uint32_t m_brand_id;
 	uint32_t m_feature_flags;
 	uint64_t m_tsc;
 	uint64_t m_perfctr[2];
 
 	// FPU
-	floatx80 m_x87_reg[8];
+	extFloat80_t m_x87_reg[8];
 
 	uint16_t m_x87_cw;
 	uint16_t m_x87_sw;
@@ -421,6 +417,9 @@ protected:
 	uint32_t m_smbase;
 	devcb_write_line m_smiact;
 	devcb_write_line m_ferr_handler;
+	// coprocessor fitted, set by an I387_SLOT/I387SX_SLOT/I487SX_SLOT before start
+	friend class x87_slot_device;
+	bool m_x87_present;
 	bool m_lock;
 
 	// bytes in current opcode, debug only
@@ -435,10 +434,10 @@ protected:
 	void register_state_i386();
 	void register_state_i386_x87();
 	void register_state_i386_x87_xmm();
-	uint32_t i386_translate(int segment, uint32_t ip, int rwn);
+	uint32_t i386_translate(int segment, uint32_t ip, int rwn, int size = 1);
 	inline vtlb_entry get_permissions(uint32_t pte, int wp);
 	bool i386_translate_address(int intention, bool debug, offs_t *address, vtlb_entry *entry);
-	bool translate_address(int pl, int type, uint32_t *address, uint32_t *error);
+	bool translate_address(int pl, int type, offs_t *address, uint32_t *error);
 	void CHANGE_PC(uint32_t pc);
 	inline void NEAR_BRANCH(int32_t offs);
 	inline uint8_t FETCH();
@@ -509,12 +508,12 @@ protected:
 	void sib_byte(uint8_t mod, uint32_t* out_ea, uint8_t* out_segment);
 	void modrm_to_EA(uint8_t mod_rm, uint32_t* out_ea, uint8_t* out_segment);
 	uint32_t GetNonTranslatedEA(uint8_t modrm,uint8_t *seg);
-	uint32_t GetEA(uint8_t modrm, int rwn);
+	uint32_t GetEA(uint8_t modrm, int rwn, int size = 1);
 	uint32_t Getx87EA(uint8_t modrm, int rwn);
 	void i386_check_sreg_validity(int reg);
-	int i386_limit_check(int seg, uint32_t offset);
+	int i386_limit_check(int seg, uint32_t offset, int size = 1);
 	void i386_sreg_load(uint16_t selector, uint8_t reg, bool *fault);
-	void i386_trap(int irq, int irq_gate, int trap_level);
+	void i386_trap(int irq, int irq_gate);
 	void i386_trap_with_error(int irq, int irq_gate, int trap_level, uint32_t error);
 	void i286_task_switch(uint16_t selector, uint8_t nested);
 	void i386_task_switch(uint16_t selector, uint8_t nested);
@@ -1036,7 +1035,7 @@ protected:
 	void i386_bound_r32_m32_m32();
 	void i386_retf32();
 	void i386_retf_i32();
-	void i386_load_far_pointer32(int s);
+	bool i386_load_far_pointer32(int s);
 	void i386_lds32();
 	void i386_lss32();
 	void i386_les32();
@@ -1062,7 +1061,8 @@ protected:
 	void i486_bswap_esi();
 	void i486_bswap_edi();
 	void i486_mov_cr_r32();
-	inline void MMXPROLOG();
+	inline bool MMXPROLOG();
+	inline bool SSEPROLOG();
 	inline void READMMX(uint32_t ea,MMX_REG &r);
 	inline void WRITEMMX(uint32_t ea,MMX_REG &r);
 	inline void READXMM(uint32_t ea,XMM_REG &r);
@@ -1390,11 +1390,11 @@ protected:
 	inline void sse_predicate_compare_double(uint8_t imm8, XMM_REG d, XMM_REG s);
 	inline void sse_predicate_compare_single_scalar(uint8_t imm8, XMM_REG d, XMM_REG s);
 	inline void sse_predicate_compare_double_scalar(uint8_t imm8, XMM_REG d, XMM_REG s);
-	inline floatx80 READ80(uint32_t ea);
-	inline void WRITE80(uint32_t ea, floatx80 t);
+	inline extFloat80_t READ80(uint32_t ea);
+	inline void WRITE80(uint32_t ea, extFloat80_t t);
 	inline void x87_set_stack_top(int top);
 	inline void x87_set_tag(int reg, int tag);
-	void x87_write_stack(int i, floatx80 value, bool update_tag);
+	void x87_write_stack(int i, extFloat80_t value, bool update_tag);
 	inline void x87_set_stack_underflow();
 	inline void x87_set_stack_overflow();
 	int x87_inc_stack();
@@ -1404,10 +1404,10 @@ protected:
 	int x87_mf_fault();
 	inline void x87_write_cw(uint16_t cw);
 	void x87_reset();
-	floatx80 x87_add(floatx80 a, floatx80 b);
-	floatx80 x87_sub(floatx80 a, floatx80 b);
-	floatx80 x87_mul(floatx80 a, floatx80 b);
-	floatx80 x87_div(floatx80 a, floatx80 b);
+	extFloat80_t x87_add(extFloat80_t a, extFloat80_t b);
+	extFloat80_t x87_sub(extFloat80_t a, extFloat80_t b);
+	extFloat80_t x87_mul(extFloat80_t a, extFloat80_t b);
+	extFloat80_t x87_div(extFloat80_t a, extFloat80_t b);
 	void x87_fadd_m32real(uint8_t modrm);
 	void x87_fadd_m64real(uint8_t modrm);
 	void x87_fadd_st_sti(uint8_t modrm);
@@ -1597,8 +1597,18 @@ public:
 protected:
 	i486_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
 
-	virtual void device_start() override;
-	virtual void device_reset() override;
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
+};
+
+class i486sx_device : public i486_device
+{
+public:
+	// construction/destruction
+	i486sx_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+
+protected:
+	virtual void device_reset() override ATTR_COLD;
 };
 
 class i486dx4_device : public i486_device
@@ -1608,7 +1618,7 @@ public:
 	i486dx4_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 protected:
-	virtual void device_reset() override;
+	virtual void device_reset() override ATTR_COLD;
 };
 
 
@@ -1625,8 +1635,8 @@ protected:
 	virtual void execute_set_input(int inputnum, int state) override;
 	virtual uint64_t opcode_rdmsr(bool &valid_msr) override;
 	virtual void opcode_wrmsr(uint64_t data, bool &valid_msr) override;
-	virtual void device_start() override;
-	virtual void device_reset() override;
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
 };
 
 
@@ -1637,8 +1647,8 @@ public:
 	pentium_mmx_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 protected:
-	virtual void device_start() override;
-	virtual void device_reset() override;
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
 };
 
 
@@ -1649,8 +1659,22 @@ public:
 	mediagx_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 protected:
-	virtual void device_start() override;
-	virtual void device_reset() override;
+	mediagx_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
+
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
+};
+
+
+class mediagxm_device : public mediagx_device
+{
+public:
+	// construction/destruction
+	mediagxm_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+
+protected:
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
 };
 
 
@@ -1665,8 +1689,8 @@ protected:
 
 	virtual uint64_t opcode_rdmsr(bool &valid_msr) override;
 	virtual void opcode_wrmsr(uint64_t data, bool &valid_msr) override;
-	virtual void device_start() override;
-	virtual void device_reset() override;
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
 };
 
 
@@ -1677,8 +1701,8 @@ public:
 	pentium2_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 protected:
-	virtual void device_start() override;
-	virtual void device_reset() override;
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
 };
 
 
@@ -1689,8 +1713,8 @@ public:
 	pentium3_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 protected:
-	virtual void device_start() override;
-	virtual void device_reset() override;
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
 
 	virtual void opcode_cpuid() override;
 };
@@ -1705,18 +1729,20 @@ public:
 protected:
 	virtual uint64_t opcode_rdmsr(bool &valid_msr) override;
 	virtual void opcode_wrmsr(uint64_t data, bool &valid_msr) override;
-	virtual void device_start() override;
-	virtual void device_reset() override;
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
 };
 
 
 DECLARE_DEVICE_TYPE(I386,        i386_device)
 DECLARE_DEVICE_TYPE(I386SX,      i386sx_device)
 DECLARE_DEVICE_TYPE(I486,        i486_device)
+DECLARE_DEVICE_TYPE(I486SX,      i486sx_device)
 DECLARE_DEVICE_TYPE(I486DX4,     i486dx4_device)
 DECLARE_DEVICE_TYPE(PENTIUM,     pentium_device)
 DECLARE_DEVICE_TYPE(PENTIUM_MMX, pentium_mmx_device)
 DECLARE_DEVICE_TYPE(MEDIAGX,     mediagx_device)
+DECLARE_DEVICE_TYPE(MEDIAGXM,    mediagxm_device)
 DECLARE_DEVICE_TYPE(PENTIUM_PRO, pentium_pro_device)
 DECLARE_DEVICE_TYPE(PENTIUM2,    pentium2_device)
 DECLARE_DEVICE_TYPE(PENTIUM3,    pentium3_device)

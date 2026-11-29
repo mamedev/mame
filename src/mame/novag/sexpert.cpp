@@ -39,7 +39,7 @@ TODO:
 #include "emu.h"
 
 #include "bus/rs232/rs232.h"
-#include "cpu/m6502/m65c02.h"
+#include "cpu/m6502/w65c02.h"
 #include "machine/clock.h"
 #include "machine/mos6551.h"
 #include "machine/nvram.h"
@@ -87,8 +87,8 @@ public:
 	DECLARE_INPUT_CHANGED_MEMBER(change_cpu_freq);
 
 protected:
-	virtual void machine_start() override;
-	virtual void machine_reset() override;
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
 
 	// devices/pointers
 	required_device<cpu_device> m_maincpu;
@@ -103,15 +103,13 @@ protected:
 	required_ioport_array<8> m_inputs;
 
 	u8 m_inp_mux = 0;
-	u8 m_led_data = 0;
 	u8 m_lcd_control = 0;
 	u8 m_lcd_data = 0;
 
 	// address maps
-	void sexpert_map(address_map &map);
+	void sexpert_map(address_map &map) ATTR_COLD;
 
 	// I/O handlers
-	void update_display();
 	virtual void lcd_control_w(u8 data);
 	virtual void lcd_data_w(u8 data);
 	void leds_w(u8 data);
@@ -127,7 +125,6 @@ void sexpert_state::machine_start()
 {
 	// register for savestates
 	save_item(NAME(m_inp_mux));
-	save_item(NAME(m_led_data));
 	save_item(NAME(m_lcd_control));
 	save_item(NAME(m_lcd_data));
 }
@@ -163,13 +160,13 @@ public:
 	void sforteb(machine_config &config);
 
 protected:
-	virtual void machine_start() override;
+	virtual void machine_start() override ATTR_COLD;
 
 private:
 	emu_timer *m_beeptimer = nullptr;
 
 	// address maps
-	void sforte_map(address_map &map);
+	void sforte_map(address_map &map) ATTR_COLD;
 
 	// I/O handlers
 	virtual void lcd_control_w(u8 data) override;
@@ -213,13 +210,7 @@ HD44780_PIXEL_UPDATE(sexpert_state::lcd_pixel_update)
 }
 
 
-// TTL/generic
-
-void sexpert_state::update_display()
-{
-	// update leds (lcd is done separately)
-	m_display->matrix(m_inp_mux, m_led_data);
-}
+// common
 
 void sexpert_state::lcd_control_w(u8 data)
 {
@@ -240,8 +231,7 @@ void sexpert_state::lcd_data_w(u8 data)
 void sexpert_state::leds_w(u8 data)
 {
 	// d0-d7: chessboard leds
-	m_led_data = data;
-	update_display();
+	m_display->write_mx(data);
 }
 
 void sexpert_state::mux_w(u8 data)
@@ -250,11 +240,11 @@ void sexpert_state::mux_w(u8 data)
 	m_rombank->set_entry(data & 1);
 
 	// d3: enable beeper
-	m_beeper->set_state(data >> 3 & 1);
+	m_beeper->set_state(BIT(data, 3));
 
 	// d4-d7: 74145 to input mux/led select
 	m_inp_mux = 1 << (data >> 4 & 0xf) & 0xff;
-	update_display();
+	m_display->write_my(m_inp_mux);
 }
 
 u8 sexpert_state::input1_r()
@@ -301,10 +291,10 @@ void sforte_state::lcd_data_w(u8 data)
 	// d0-d2: 74145 to input mux/led select
 	// 74145 D from lcd control d2 (HD44780 E)
 	m_inp_mux = 1 << ((m_lcd_control << 1 & 8) | (data & 7));
+	m_display->write_my(m_inp_mux);
 
 	// d5,d6: led data
-	m_led_data = ~data >> 5 & 3;
-	update_display();
+	m_display->write_mx(~data >> 5 & 3);
 
 	// d7: enable beeper
 	// capacitor for noise filter (sound glitches otherwise)
@@ -341,10 +331,7 @@ void sexpert_state::sexpert_map(address_map &map)
 void sforte_state::sforte_map(address_map &map)
 {
 	sexpert_map(map);
-	map(0x1ff4, 0x1ff4).nopw();
-	map(0x1ff5, 0x1ff5).nopw();
-	map(0x1ff6, 0x1ff6).w(FUNC(sforte_state::lcd_control_w));
-	map(0x1ff7, 0x1ff7).w(FUNC(sforte_state::lcd_data_w));
+	map(0x1ff4, 0x1ff5).nopw();
 }
 
 
@@ -395,7 +382,7 @@ static INPUT_PORTS_START( sexpert )
 	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_KEYPAD) PORT_CODE(KEYCODE_8) PORT_NAME("Print Board / Interface")
 
 	PORT_START("CPU")
-	PORT_CONFNAME( 0x01, 0x00, "CPU Frequency" ) PORT_CHANGED_MEMBER(DEVICE_SELF, sexpert_state, change_cpu_freq, 0) // factory set
+	PORT_CONFNAME( 0x01, 0x00, "CPU Frequency" ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(sexpert_state::change_cpu_freq), 0) // factory set
 	PORT_CONFSETTING(    0x00, "5MHz" )
 	PORT_CONFSETTING(    0x01, "6MHz" )
 INPUT_PORTS_END
@@ -404,7 +391,7 @@ static INPUT_PORTS_START( sexpertb )
 	PORT_INCLUDE( sexpert )
 
 	PORT_MODIFY("CPU") // default CPU for B/C is W65C802P-6 @ 6MHz
-	PORT_CONFNAME( 0x01, 0x01, "CPU Frequency" ) PORT_CHANGED_MEMBER(DEVICE_SELF, sexpert_state, change_cpu_freq, 0) // factory set
+	PORT_CONFNAME( 0x01, 0x01, "CPU Frequency" ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(sexpert_state::change_cpu_freq), 0) // factory set
 	PORT_CONFSETTING(    0x00, "5MHz" )
 	PORT_CONFSETTING(    0x01, "6MHz" )
 INPUT_PORTS_END
@@ -418,7 +405,7 @@ INPUT_PORTS_END
 void sexpert_state::sexpert(machine_config &config)
 {
 	// basic machine hardware
-	M65C02(config, m_maincpu, 10_MHz_XTAL/2); // or 12_MHz_XTAL/2, also seen with R65C02
+	W65C02(config, m_maincpu, 10_MHz_XTAL/2); // or 12_MHz_XTAL/2, also seen with R65C02
 	m_maincpu->set_addrmap(AS_PROGRAM, &sexpert_state::sexpert_map);
 
 	auto &irq_clock(CLOCK(config, "irq_clock", 32.768_kHz_XTAL/128)); // 256Hz
@@ -433,7 +420,7 @@ void sexpert_state::sexpert(machine_config &config)
 	m_board->set_nvram_enable(true);
 
 	// video hardware
-	SCREEN(config, m_screen, SCREEN_TYPE_LCD);
+	SCREEN(config, m_screen).set_lcd();
 	m_screen->set_refresh_hz(60); // arbitrary
 	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC(2500));
 	m_screen->set_size(6*16+1, 10);
@@ -457,7 +444,7 @@ void sexpert_state::sexpert(machine_config &config)
 
 	// uart (configure after video)
 	MOS6551(config, m_acia).set_xtal(1.8432_MHz_XTAL); // R65C51P2 - RTS to CTS, DCD to GND
-	m_acia->irq_handler().set_inputline("maincpu", m65c02_device::NMI_LINE);
+	m_acia->irq_handler().set_inputline("maincpu", w65c02_device::NMI_LINE);
 	m_acia->rts_handler().set("acia", FUNC(mos6551_device::write_cts));
 	m_acia->txd_handler().set("rs232", FUNC(rs232_port_device::write_txd));
 	m_acia->dtr_handler().set("rs232", FUNC(rs232_port_device::write_dtr));
@@ -483,6 +470,7 @@ void sforte_state::sforte(machine_config &config)
 
 	m_board->set_type(sensorboard_device::BUTTONS);
 
+	m_display->set_width(2);
 	config.set_default_layout(layout_novag_sforte);
 }
 
@@ -497,34 +485,6 @@ void sforte_state::sforteb(machine_config &config)
 /*******************************************************************************
     ROM Definitions
 *******************************************************************************/
-
-ROM_START( sexperta )
-	ROM_REGION( 0x18000, "maincpu", 0 )
-	ROM_LOAD("se_lo_608.u3",     0x00000, 0x8000, CRC(5c98264c) SHA1(fbbe0d0cf64944fd3a90a7e9711b1deef8b9b51d) )
-	ROM_LOAD("se_hi1_608.u1",    0x08000, 0x8000, CRC(68009cb4) SHA1(ae8d1b5058eff72d3fcfd6a011608ae7b3de5060) )
-	ROM_LOAD("se_sf_hi0_c22.u2", 0x10000, 0x8000, CRC(3e42cf7c) SHA1(b2faa36a127e08e5755167a25ed4a07f12d62957) )
-ROM_END
-
-ROM_START( sexperta1 )
-	ROM_REGION( 0x18000, "maincpu", 0 )
-	ROM_LOAD("se_202_l.u3",  0x00000, 0x8000, CRC(d51fed16) SHA1(01aaddab36a721a4b9efde94979256d397cd1953) ) // NEC D27C256AD-12
-	ROM_LOAD("se_202_h1.u1", 0x08000, 0x8000, CRC(933eafa8) SHA1(293f63a5bc7d760ad675522c98f9f0a49e61aef5) ) // "
-	ROM_LOAD("se_c22_h0.u2", 0x10000, 0x8000, CRC(3e42cf7c) SHA1(b2faa36a127e08e5755167a25ed4a07f12d62957) ) // "
-ROM_END
-
-ROM_START( sexperta2 )
-	ROM_REGION( 0x18000, "maincpu", 0 )
-	ROM_LOAD("se_lo_b15.u3",     0x00000, 0x8000, CRC(6cc9527c) SHA1(29bab809399f2863a88a9c41535ecec0a4fd65ea) )
-	ROM_LOAD("se_hi1_b15.u1",    0x08000, 0x8000, CRC(6e57f0c0) SHA1(ea44769a6f54721fd4543366bda932e86e497d43) )
-	ROM_LOAD("se_sf_hi0_a23.u2", 0x10000, 0x8000, CRC(7d4e1528) SHA1(53c7d458a5571afae402f00ae3d0f5066634b068) )
-ROM_END
-
-ROM_START( sexpertb )
-	ROM_REGION( 0x18000, "maincpu", 0 )
-	ROM_LOAD("se_lo_619.u3",    0x00000, 0x8000, CRC(92002eb6) SHA1(ed8ca16701e00b48fa55c856fa4a8c6613079c02) )
-	ROM_LOAD("se_hi1_619.u1",   0x08000, 0x8000, CRC(814b4420) SHA1(c553e6a8c048dcc1cf48d410111a86e06b99d356) )
-	ROM_LOAD("se_f_hi0_605.u2", 0x10000, 0x8000, CRC(bb07ad52) SHA1(30cf9005021ab2d7b03facdf2d3588bc94dc68a6) )
-ROM_END
 
 ROM_START( sexpertc ) // ID = E3.6
 	ROM_REGION( 0x18000, "maincpu", 0 )
@@ -547,6 +507,55 @@ ROM_START( sexpertc2 ) // ID = E1.2
 	ROM_LOAD("c26_green.u2",   0x10000, 0x8000, CRC(c6a1419a) SHA1(017a0ffa9aa59438c879624a7ddea2071d1524b8) ) // "
 ROM_END
 
+ROM_START( sexpertb )
+	ROM_REGION( 0x18000, "maincpu", 0 )
+	ROM_LOAD("se_lo_619.u3",    0x00000, 0x8000, CRC(92002eb6) SHA1(ed8ca16701e00b48fa55c856fa4a8c6613079c02) )
+	ROM_LOAD("se_hi1_619.u1",   0x08000, 0x8000, CRC(814b4420) SHA1(c553e6a8c048dcc1cf48d410111a86e06b99d356) )
+	ROM_LOAD("se_f_hi0_605.u2", 0x10000, 0x8000, CRC(bb07ad52) SHA1(30cf9005021ab2d7b03facdf2d3588bc94dc68a6) )
+ROM_END
+
+ROM_START( sexperta )
+	ROM_REGION( 0x18000, "maincpu", 0 )
+	ROM_LOAD("se_lo_608.u3",     0x00000, 0x8000, CRC(5c98264c) SHA1(fbbe0d0cf64944fd3a90a7e9711b1deef8b9b51d) )
+	ROM_LOAD("se_hi1_608.u1",    0x08000, 0x8000, CRC(68009cb4) SHA1(ae8d1b5058eff72d3fcfd6a011608ae7b3de5060) )
+	ROM_LOAD("se_sf_hi0_c22.u2", 0x10000, 0x8000, CRC(3e42cf7c) SHA1(b2faa36a127e08e5755167a25ed4a07f12d62957) )
+ROM_END
+
+ROM_START( sexperta1 )
+	ROM_REGION( 0x18000, "maincpu", 0 )
+	ROM_LOAD("se_202_l.u3",  0x00000, 0x8000, CRC(d51fed16) SHA1(01aaddab36a721a4b9efde94979256d397cd1953) ) // NEC D27C256AD-12
+	ROM_LOAD("se_202_h1.u1", 0x08000, 0x8000, CRC(933eafa8) SHA1(293f63a5bc7d760ad675522c98f9f0a49e61aef5) ) // "
+	ROM_LOAD("se_c22_h0.u2", 0x10000, 0x8000, CRC(3e42cf7c) SHA1(b2faa36a127e08e5755167a25ed4a07f12d62957) ) // "
+ROM_END
+
+ROM_START( sexperta2 )
+	ROM_REGION( 0x18000, "maincpu", 0 )
+	ROM_LOAD("se_lo_b15.u3",     0x00000, 0x8000, CRC(6cc9527c) SHA1(29bab809399f2863a88a9c41535ecec0a4fd65ea) )
+	ROM_LOAD("se_hi1_b15.u1",    0x08000, 0x8000, CRC(6e57f0c0) SHA1(ea44769a6f54721fd4543366bda932e86e497d43) )
+	ROM_LOAD("se_sf_hi0_a23.u2", 0x10000, 0x8000, CRC(7d4e1528) SHA1(53c7d458a5571afae402f00ae3d0f5066634b068) )
+ROM_END
+
+
+ROM_START( sfortec ) // ID = F3.6
+	ROM_REGION( 0x18000, "maincpu", 0 )
+	ROM_LOAD("sfl_124.u13", 0x00000, 0x8000, CRC(c0cba797) SHA1(c630c3552178854a46275c18b0741b0ad1ae3c75) ) // Toshiba TC57256AD-12
+	ROM_LOAD("sfh_b15.u11", 0x08000, 0x8000, CRC(e129ec69) SHA1(76feb0d3110a1c7746233cd89c0b2aaae9d0e427) ) // "
+	ROM_LOAD("sef_b07.u12", 0x10000, 0x8000, CRC(2d085064) SHA1(76162322aa7d23a5c07e8356d0bbbb33816419af) ) // NEC D27C256AD-12
+ROM_END
+
+ROM_START( sfortec1 ) // ID = F1.2
+	ROM_REGION( 0x18000, "maincpu", 0 )
+	ROM_LOAD("sfl_c_111.u13", 0x00000, 0x8000, CRC(f040cf30) SHA1(1fc1220b8ed67cdffa3866d230ce001721cf684f) ) // Toshiba TC57256AD-12
+	ROM_LOAD("sfh_c_111.u11", 0x08000, 0x8000, CRC(0f926b32) SHA1(9c7270ecb3f41dd9172a9a7928e6e04e64b2a340) ) // NEC D27C256AD-12
+	ROM_LOAD("h0_c_c26.u12",  0x10000, 0x8000, CRC(c6a1419a) SHA1(017a0ffa9aa59438c879624a7ddea2071d1524b8) ) // Toshiba TC57256AD-12
+ROM_END
+
+ROM_START( sforteb )
+	ROM_REGION( 0x18000, "maincpu", 0 )
+	ROM_LOAD("forte_b_lo.u13",  0x00000, 0x8000, CRC(48bfe5d6) SHA1(323642686b6d2fb8db2b7d50c6cd431058078ce1) )
+	ROM_LOAD("forte_b_hi1.u11", 0x08000, 0x8000, CRC(9778ca2c) SHA1(d8b88b9768a1a9171c68cbb0892b817d68d78351) )
+	ROM_LOAD("forte_b_hi0.u12", 0x10000, 0x8000, CRC(bb07ad52) SHA1(30cf9005021ab2d7b03facdf2d3588bc94dc68a6) )
+ROM_END
 
 ROM_START( sfortea )
 	ROM_REGION( 0x18000, "maincpu", 0 )
@@ -569,27 +578,6 @@ ROM_START( sfortea2 )
 	ROM_LOAD("sfabook.u12", 0x10000, 0x8000, CRC(3e42cf7c) SHA1(b2faa36a127e08e5755167a25ed4a07f12d62957) )
 ROM_END
 
-ROM_START( sforteb )
-	ROM_REGION( 0x18000, "maincpu", 0 )
-	ROM_LOAD("forte_b_lo.u13",  0x00000, 0x8000, CRC(48bfe5d6) SHA1(323642686b6d2fb8db2b7d50c6cd431058078ce1) )
-	ROM_LOAD("forte_b_hi1.u11", 0x08000, 0x8000, CRC(9778ca2c) SHA1(d8b88b9768a1a9171c68cbb0892b817d68d78351) )
-	ROM_LOAD("forte_b_hi0.u12", 0x10000, 0x8000, CRC(bb07ad52) SHA1(30cf9005021ab2d7b03facdf2d3588bc94dc68a6) )
-ROM_END
-
-ROM_START( sfortec ) // ID = F3.6
-	ROM_REGION( 0x18000, "maincpu", 0 )
-	ROM_LOAD("sfl_124.u13", 0x00000, 0x8000, CRC(c0cba797) SHA1(c630c3552178854a46275c18b0741b0ad1ae3c75) ) // Toshiba TC57256AD-12
-	ROM_LOAD("sfh_b15.u11", 0x08000, 0x8000, CRC(e129ec69) SHA1(76feb0d3110a1c7746233cd89c0b2aaae9d0e427) ) // "
-	ROM_LOAD("sef_b07.u12", 0x10000, 0x8000, CRC(2d085064) SHA1(76162322aa7d23a5c07e8356d0bbbb33816419af) ) // NEC D27C256AD-12
-ROM_END
-
-ROM_START( sfortec1 ) // ID = F1.2
-	ROM_REGION( 0x18000, "maincpu", 0 )
-	ROM_LOAD("sfl_c_111.u13", 0x00000, 0x8000, CRC(f040cf30) SHA1(1fc1220b8ed67cdffa3866d230ce001721cf684f) ) // Toshiba TC57256AD-12
-	ROM_LOAD("sfh_c_111.u11", 0x08000, 0x8000, CRC(0f926b32) SHA1(9c7270ecb3f41dd9172a9a7928e6e04e64b2a340) ) // NEC D27C256AD-12
-	ROM_LOAD("h0_c_c26.u12",  0x10000, 0x8000, CRC(c6a1419a) SHA1(017a0ffa9aa59438c879624a7ddea2071d1524b8) ) // Toshiba TC57256AD-12
-ROM_END
-
 } // anonymous namespace
 
 
@@ -599,17 +587,17 @@ ROM_END
 *******************************************************************************/
 
 //    YEAR  NAME       PARENT    COMPAT  MACHINE   INPUT     CLASS          INIT          COMPANY, FULLNAME, FLAGS
-SYST( 1988, sexperta,  0,        0,      sexpert,  sexpert,  sexpert_state, init_sexpert, "Novag Industries", "Super Expert (version A, set 1)", MACHINE_SUPPORTS_SAVE ) // 886
-SYST( 1987, sexperta1, sexperta, 0,      sexpert,  sexpert,  sexpert_state, init_sexpert, "Novag Industries", "Super Expert (version A, set 2)", MACHINE_SUPPORTS_SAVE ) // 878
-SYST( 1987, sexperta2, sexperta, 0,      sexpert,  sexpert,  sexpert_state, init_sexpert, "Novag Industries", "Super Expert (version A, set 3)", MACHINE_SUPPORTS_SAVE ) // 878
-SYST( 1988, sexpertb,  sexperta, 0,      sexpertb, sexpertb, sexpert_state, init_sexpert, "Novag Industries", "Super Expert (version B)", MACHINE_SUPPORTS_SAVE ) // 887
-SYST( 1990, sexpertc,  sexperta, 0,      sexpertb, sexpertb, sexpert_state, init_sexpert, "Novag Industries", "Super Expert (version C, v3.6)", MACHINE_SUPPORTS_SAVE ) // 902
-SYST( 1990, sexpertc1, sexperta, 0,      sexpertb, sexpertb, sexpert_state, init_sexpert, "Novag Industries", "Super Expert (version C, v3.0)", MACHINE_SUPPORTS_SAVE ) // 902
-SYST( 1990, sexpertc2, sexperta, 0,      sexpertb, sexpertb, sexpert_state, init_sexpert, "Novag Industries", "Super Expert (version C, v1.2)", MACHINE_SUPPORTS_SAVE ) // 902
+SYST( 1990, sexpertc,  0,        0,      sexpertb, sexpertb, sexpert_state, init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Expert (version C, v3.6)", MACHINE_SUPPORTS_SAVE ) // 902
+SYST( 1990, sexpertc1, sexpertc, 0,      sexpertb, sexpertb, sexpert_state, init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Expert (version C, v3.0)", MACHINE_SUPPORTS_SAVE ) // 902
+SYST( 1990, sexpertc2, sexpertc, 0,      sexpertb, sexpertb, sexpert_state, init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Expert (version C, v1.2)", MACHINE_SUPPORTS_SAVE ) // 902
+SYST( 1988, sexpertb,  sexpertc, 0,      sexpertb, sexpertb, sexpert_state, init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Expert (version B)", MACHINE_SUPPORTS_SAVE ) // 887
+SYST( 1988, sexperta,  sexpertc, 0,      sexpert,  sexpert,  sexpert_state, init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Expert (version A, set 1)", MACHINE_SUPPORTS_SAVE ) // 886
+SYST( 1987, sexperta1, sexpertc, 0,      sexpert,  sexpert,  sexpert_state, init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Expert (version A, set 2)", MACHINE_SUPPORTS_SAVE ) // 878
+SYST( 1987, sexperta2, sexpertc, 0,      sexpert,  sexpert,  sexpert_state, init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Expert (version A, set 3)", MACHINE_SUPPORTS_SAVE ) // 878
 
-SYST( 1987, sfortea,   0,        0,      sforte,   sexpert,  sforte_state,  init_sexpert, "Novag Industries", "Super Forte (version A, set 1)", MACHINE_SUPPORTS_SAVE )
-SYST( 1987, sfortea1,  sfortea,  0,      sforte,   sexpert,  sforte_state,  init_sexpert, "Novag Industries", "Super Forte (version A, set 2)", MACHINE_SUPPORTS_SAVE )
-SYST( 1987, sfortea2,  sfortea,  0,      sforte,   sexpert,  sforte_state,  init_sexpert, "Novag Industries", "Super Forte (version A, set 3)", MACHINE_SUPPORTS_SAVE )
-SYST( 1988, sforteb,   sfortea,  0,      sforteb,  sexpertb, sforte_state,  init_sexpert, "Novag Industries", "Super Forte (version B)", MACHINE_SUPPORTS_SAVE )
-SYST( 1990, sfortec,   sfortea,  0,      sforteb,  sexpertb, sforte_state,  init_sexpert, "Novag Industries", "Super Forte (version C, v3.6)", MACHINE_SUPPORTS_SAVE )
-SYST( 1990, sfortec1,  sfortea,  0,      sforteb,  sexpertb, sforte_state,  init_sexpert, "Novag Industries", "Super Forte (version C, v1.2)", MACHINE_SUPPORTS_SAVE )
+SYST( 1990, sfortec,   0,        0,      sforteb,  sexpertb, sforte_state,  init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Forte (version C, v3.6)", MACHINE_SUPPORTS_SAVE )
+SYST( 1990, sfortec1,  sfortec,  0,      sforteb,  sexpertb, sforte_state,  init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Forte (version C, v1.2)", MACHINE_SUPPORTS_SAVE )
+SYST( 1988, sforteb,   sfortec,  0,      sforteb,  sexpertb, sforte_state,  init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Forte (version B)", MACHINE_SUPPORTS_SAVE )
+SYST( 1987, sfortea,   sfortec,  0,      sforte,   sexpert,  sforte_state,  init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Forte (version A, set 1)", MACHINE_SUPPORTS_SAVE )
+SYST( 1987, sfortea1,  sfortec,  0,      sforte,   sexpert,  sforte_state,  init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Forte (version A, set 2)", MACHINE_SUPPORTS_SAVE )
+SYST( 1987, sfortea2,  sfortec,  0,      sforte,   sexpert,  sforte_state,  init_sexpert, "Novag Industries / Intelligent Heuristic Programming", "Super Forte (version A, set 3)", MACHINE_SUPPORTS_SAVE )

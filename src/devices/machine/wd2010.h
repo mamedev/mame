@@ -47,13 +47,14 @@ public:
 
 protected:
 	// device-level overrides
-	virtual void device_start() override;
-	virtual void device_reset() override;
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
 
 	TIMER_CALLBACK_MEMBER(command_complete);
 	TIMER_CALLBACK_MEMBER(complete_write);
 	TIMER_CALLBACK_MEMBER(deassert_write);
 	TIMER_CALLBACK_MEMBER(deassert_read);
+	TIMER_CALLBACK_MEMBER(next_sector);
 
 private:
 	void compute_correction(uint8_t data);
@@ -63,8 +64,6 @@ private:
 	void read_sector(uint8_t data);
 	void write_sector(uint8_t data);
 	void scan_id(uint8_t data);
-	void update_sdh(uint8_t new_sector_size, uint8_t new_head, uint16_t new_cylinder, uint8_t new_sectornr);
-	void auto_scan_id(uint8_t data);
 	void format(uint8_t data);
 
 	devcb_write_line    m_out_intrq_cb;
@@ -91,6 +90,7 @@ private:
 	emu_timer   *m_complete_write_timer;
 	emu_timer   *m_deassert_write_timer;
 	emu_timer   *m_deassert_read_timer;
+	emu_timer   *m_next_sector_timer;
 
 	void complete_write_sector(uint8_t status);
 	void complete_cmd(uint8_t status);

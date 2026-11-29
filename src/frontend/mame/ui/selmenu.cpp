@@ -179,7 +179,7 @@ void load_driver_image(bitmap_argb32 &bitmap, emu_file &file, game_driver const 
 class menu_select_launch::software_parts : public menu
 {
 public:
-	software_parts(mame_ui_manager &mui, render_container &container, s_parts &&parts, ui_software_info const &ui_info);
+	software_parts(mame_ui_manager &mui, render_target &target, s_parts &&parts, ui_software_info const &ui_info);
 	virtual ~software_parts() override;
 
 private:
@@ -193,12 +193,12 @@ private:
 class menu_select_launch::bios_selection : public menu
 {
 public:
-	bios_selection(mame_ui_manager &mui, render_container &container, s_bios &&biosname, game_driver const &driver, bool inlist);
-	bios_selection(mame_ui_manager &mui, render_container &container, s_bios &&biosname, ui_software_info const &swinfo, bool inlist);
+	bios_selection(mame_ui_manager &mui, render_target &target, s_bios &&biosname, game_driver const &driver, bool inlist);
+	bios_selection(mame_ui_manager &mui, render_target &target, s_bios &&biosname, ui_software_info const &swinfo, bool inlist);
 	virtual ~bios_selection() override;
 
 private:
-	bios_selection(mame_ui_manager &mui, render_container &container, s_bios &&biosname, void const *driver, bool software, bool inlist);
+	bios_selection(mame_ui_manager &mui, render_target &target, s_bios &&biosname, void const *driver, bool software, bool inlist);
 
 	virtual void populate() override;
 	virtual bool handle(event const *ev) override;
@@ -222,6 +222,7 @@ template void menu_select_launch::draw_left_panel<software_filter>(u32 flags, so
 
 menu_select_launch::system_flags::system_flags(machine_static_info const &info)
 	: m_machine_flags(info.machine_flags())
+	, m_emulation_flags(info.emulation_flags())
 	, m_unemulated_features(info.unemulated_features())
 	, m_imperfect_features(info.imperfect_features())
 	, m_has_keyboard(info.has_keyboard())
@@ -267,8 +268,8 @@ void menu_select_launch::reselect_last::set_software(game_driver const &driver, 
 //  ctor
 //-------------------------------------------------
 
-menu_select_launch::software_parts::software_parts(mame_ui_manager &mui, render_container &container, s_parts &&parts, ui_software_info const &ui_info)
-	: menu(mui, container)
+menu_select_launch::software_parts::software_parts(mame_ui_manager &mui, render_target &target, s_parts &&parts, ui_software_info const &ui_info)
+	: menu(mui, target)
 	, m_uiinfo(ui_info)
 	, m_parts(std::move(parts))
 {
@@ -326,18 +327,18 @@ bool menu_select_launch::software_parts::handle(event const *ev)
 //  ctor
 //-------------------------------------------------
 
-menu_select_launch::bios_selection::bios_selection(mame_ui_manager &mui, render_container &container, s_bios &&biosname, game_driver const &driver, bool inlist)
-	: bios_selection(mui, container, std::move(biosname), reinterpret_cast<void const *>(&driver), false, inlist)
+menu_select_launch::bios_selection::bios_selection(mame_ui_manager &mui, render_target &target, s_bios &&biosname, game_driver const &driver, bool inlist)
+	: bios_selection(mui, target, std::move(biosname), reinterpret_cast<void const *>(&driver), false, inlist)
 {
 }
 
-menu_select_launch::bios_selection::bios_selection(mame_ui_manager &mui, render_container &container, s_bios &&biosname, ui_software_info const &swinfo, bool inlist)
-	: bios_selection(mui, container, std::move(biosname), reinterpret_cast<void const *>(&swinfo), true, inlist)
+menu_select_launch::bios_selection::bios_selection(mame_ui_manager &mui, render_target &target, s_bios &&biosname, ui_software_info const &swinfo, bool inlist)
+	: bios_selection(mui, target, std::move(biosname), reinterpret_cast<void const *>(&swinfo), true, inlist)
 {
 }
 
-menu_select_launch::bios_selection::bios_selection(mame_ui_manager &mui, render_container &container, s_bios &&biosname, void const *driver, bool software, bool inlist)
-	: menu(mui, container)
+menu_select_launch::bios_selection::bios_selection(mame_ui_manager &mui, render_target &target, s_bios &&biosname, void const *driver, bool software, bool inlist)
+	: menu(mui, target)
 	, m_driver(driver)
 	, m_software(software)
 	, m_inlist(inlist)
@@ -400,7 +401,7 @@ bool menu_select_launch::bios_selection::handle(event const *ev)
 					drivlist.next();
 					software_list_device *swlist = software_list_device::find_by_name(*drivlist.config(), ui_swinfo->listname);
 					const software_info *swinfo = swlist->find(ui_swinfo->shortname);
-					if (!select_part(ui(), container(), *swinfo, *ui_swinfo))
+					if (!select_part(ui(), target(), *swinfo, *ui_swinfo))
 					{
 						reselect_last::reselect(true);
 						launch_system(ui(), drivlist.driver(), ui_swinfo, nullptr, &elem.second);
@@ -440,11 +441,10 @@ menu_select_launch::cache::~cache()
 }
 
 
-void menu_select_launch::cache::cache_toolbar(running_machine &machine, float width, float height)
+void menu_select_launch::cache::cache_toolbar(running_machine &machine, render_target &target, float width, float height)
 {
 	// not bothering to transform for non-square pixels greatly simplifies this
 	render_manager &render(machine.render());
-	render_target const &target(render.ui_target());
 	s32 const pix_size(std::ceil(std::max(width * target.width(), height * target.height())));
 	if (m_toolbar_textures.empty() || (m_toolbar_bitmaps[0].width() != pix_size) || (m_toolbar_bitmaps[0].height() != pix_size))
 	{
@@ -505,8 +505,8 @@ menu_select_launch::~menu_select_launch()
 }
 
 
-menu_select_launch::menu_select_launch(mame_ui_manager &mui, render_container &container, bool is_swlist)
-	: menu(mui, container)
+menu_select_launch::menu_select_launch(mame_ui_manager &mui, render_target &target, bool is_swlist)
+	: menu(mui, target)
 	, m_skip_main_items(0)
 	, m_prev_selected(nullptr)
 	, m_total_lines(0)
@@ -757,8 +757,7 @@ void menu_select_launch::recompute_metrics(uint32_t width, uint32_t height, floa
 	menu::recompute_metrics(width, height, aspect);
 
 	// calculate icon size in pixels
-	render_target const &target(machine().render().ui_target());
-	bool const rotated((target.orientation() & ORIENTATION_SWAP_XY) != 0);
+	bool const rotated((target().orientation() & ORIENTATION_SWAP_XY) != 0);
 	m_icon_width = int((rotated ? height : width) * line_height() * aspect);
 	m_icon_height = int((rotated ? width : height) * line_height());
 
@@ -771,7 +770,7 @@ void menu_select_launch::recompute_metrics(uint32_t width, uint32_t height, floa
 	m_divider_arrow_height = 0.64F * line_height();
 
 	// calculate info text size
-	m_info_line_height = ui().get_line_height(ui().options().infos_size());
+	m_info_line_height = ui().get_line_height(target(), ui().options().infos_size());
 
 	// invalidate panel metrics
 	m_primary_vbounds = std::make_pair(0.0F, -1.0F);
@@ -797,7 +796,7 @@ void menu_select_launch::recompute_metrics(uint32_t width, uint32_t height, floa
 //  perform our special rendering
 //-------------------------------------------------
 
-void menu_select_launch::custom_render(u32 flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2)
+void menu_select_launch::custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2)
 {
 	std::string tempbuf[4];
 
@@ -873,12 +872,12 @@ void menu_select_launch::custom_render(u32 flags, void *selectedref, float top, 
 
 		// next line is overall driver status
 		system_flags const &flags(get_system_flags(driver));
-		if (flags.machine_flags() & machine_flags::NOT_WORKING)
-			tempbuf[2] = _("Overall: NOT WORKING");
+		if (flags.emulation_flags() & device_t::flags::NOT_WORKING)
+			tempbuf[2] = _("Status: NOT WORKING");
 		else if ((flags.unemulated_features() | flags.imperfect_features()) & device_t::feature::PROTECTION)
-			tempbuf[2] = _("Overall: Unemulated Protection");
+			tempbuf[2] = _("Status: Unemulated Protection");
 		else
-			tempbuf[2] = _("Overall: Working");
+			tempbuf[2] = _("Status: Working");
 
 		// next line is graphics, sound status
 		if (flags.unemulated_features() & device_t::feature::GRAPHICS)
@@ -1052,9 +1051,9 @@ void menu_select_launch::inkey_dats()
 	ui_system_info const *system;
 	get_selection(software, system);
 	if (software && !software->startempty)
-		menu::stack_push<menu_dats_view>(ui(), container(), *software);
+		menu::stack_push<menu_dats_view>(ui(), target(), *software);
 	else if (system)
-		menu::stack_push<menu_dats_view>(ui(), container(), system);
+		menu::stack_push<menu_dats_view>(ui(), target(), system);
 }
 
 
@@ -1148,7 +1147,7 @@ void menu_select_launch::draw_left_panel(u32 flags, typename Filter::type curren
 	}
 
 	// get the width of the selection indicator glyphs
-	float const checkmark_width = ui().get_string_width(convert_command_glyph("_# "), m_info_line_height);
+	float const checkmark_width = ui().get_string_width(target(), convert_command_glyph("_# "), m_info_line_height);
 
 	if (m_left_items_hbounds.first >= m_left_items_hbounds.second)
 	{
@@ -1167,7 +1166,7 @@ void menu_select_launch::draw_left_panel(u32 flags, typename Filter::type curren
 		// get the maximum filter name width, restricted to a quarter of the target width
 		float line_width(0.0F);
 		for (typename Filter::type x = Filter::FIRST; Filter::COUNT > x; ++x)
-			line_width = std::max(ui().get_string_width(Filter::display_name(x), m_info_line_height) + checkmark_width, line_width);
+			line_width = std::max(ui().get_string_width(target(), Filter::display_name(x), m_info_line_height) + checkmark_width, line_width);
 		line_width = std::min(line_width + (lr_border() * 2.0F), 0.25F);
 		m_left_items_hbounds = std::make_pair(2.0F * lr_border(), (2.0F * lr_border()) + line_width);
 
@@ -1253,7 +1252,7 @@ void menu_select_launch::draw_left_panel(u32 flags, typename Filter::type curren
 				str = Filter::display_name(filter);
 			float const x1t = m_left_items_hbounds.first + lr_border() + ((str == Filter::display_name(filter)) ? checkmark_width : 0.0F);
 			ui().draw_text_full(
-					container(), str,
+					target(), str,
 					x1t, line_top, m_left_items_hbounds.second - x1t - lr_border() + (1.0F / float(target_size().second)),
 					text_layout::text_justify::LEFT, text_layout::word_wrapping::TRUNCATE,
 					mame_ui_manager::NORMAL, fgcolor, bgcolor,
@@ -1361,10 +1360,10 @@ bool menu_select_launch::scale_icon(bitmap_argb32 &&src, texture_and_bitmap &dst
 	assert(dst.texture);
 	if (src.valid())
 	{
-		// reduce the source bitmap if it's too big
+		// scale the source bitmap
 		bitmap_argb32 tmp;
-		float const ratio((std::min)({ float(m_icon_height) / src.height(), float(m_icon_width) / src.width(), 1.0F }));
-		if (1.0F > ratio)
+		float const ratio((std::min)(float(m_icon_height) / src.height(), float(m_icon_width) / src.width()));
+		if ((1.0F > ratio) || (1.2F < ratio))
 		{
 			float const pix_height(std::ceil(src.height() * ratio));
 			float const pix_width(std::ceil(src.width() * ratio));
@@ -1399,16 +1398,16 @@ template <typename T> bool menu_select_launch::select_bios(T const &driver, bool
 	if (ui().options().skip_bios_menu() || !has_multiple_bios(driver, biosname))
 		return false;
 
-	menu::stack_push<bios_selection>(ui(), container(), std::move(biosname), driver, inlist);
+	menu::stack_push<bios_selection>(ui(), target(), std::move(biosname), driver, inlist);
 	return true;
 }
 
 bool menu_select_launch::select_part(software_info const &info, ui_software_info const &ui_info)
 {
-	return select_part(ui(), container(), info, ui_info);
+	return select_part(ui(), target(), info, ui_info);
 }
 
-bool menu_select_launch::select_part(mame_ui_manager &mui, render_container &container, software_info const &info, ui_software_info const &ui_info)
+bool menu_select_launch::select_part(mame_ui_manager &mui, render_target &target, software_info const &info, ui_software_info const &ui_info)
 {
 	if (mui.options().skip_parts_menu() || !info.has_multiple_parts(ui_info.interface.c_str()))
 		return false;
@@ -1424,7 +1423,7 @@ bool menu_select_launch::select_part(mame_ui_manager &mui, render_container &con
 			parts.emplace(part.name(), std::move(menu_part_name));
 		}
 	}
-	menu::stack_push<software_parts>(mui, container, std::move(parts), ui_info);
+	menu::stack_push<software_parts>(mui, target, std::move(parts), ui_info);
 	return true;
 }
 
@@ -1436,7 +1435,7 @@ bool menu_select_launch::select_part(mame_ui_manager &mui, render_container &con
 void menu_select_launch::draw_toolbar(u32 flags, float x1, float y1, float x2, float y2)
 {
 	// work out which buttons we're going to draw
-	bool const have_parent(m_is_swlist || !stack_has_special_main_menu());
+	bool const have_parent(!is_special_main_menu());
 	auto const *const toolbar_bitmaps(m_is_swlist ? SW_TOOLBAR_BITMAPS : SYS_TOOLBAR_BITMAPS);
 	unsigned const toolbar_count(m_is_swlist ? std::size(SW_TOOLBAR_BITMAPS) : std::size(SYS_TOOLBAR_BITMAPS));
 
@@ -1454,7 +1453,7 @@ void menu_select_launch::draw_toolbar(u32 flags, float x1, float y1, float x2, f
 		float const total_width((float(toolbar_count) + (float(toolbar_count - 1) * 0.5F)) * m_toolbar_button_width);
 		m_toolbar_backtrack_left = x2 - lr_border() - m_toolbar_button_width;
 		m_toolbar_main_left = (std::min)(m_toolbar_backtrack_left - (float(toolbar_count) * m_toolbar_button_spacing), (x1 + x2 - total_width) * 0.5F);
-		m_cache.cache_toolbar(machine(), m_toolbar_button_width, button_height);
+		m_cache.cache_toolbar(machine(), target(), m_toolbar_button_width, button_height);
 	}
 
 	// tooltip needs to be above for pen/touch to avoid being obscured
@@ -1479,7 +1478,7 @@ void menu_select_launch::draw_toolbar(u32 flags, float x1, float y1, float x2, f
 		if (tracked || (hovered && !(flags & PROCESS_NOINPUT) && pointer_idle()))
 		{
 			ui().draw_text_box(
-					container(),
+					target(),
 					have_parent ? _("Return to Previous Menu") : _("Exit"),
 					text_layout::text_justify::RIGHT, 1.0F - lr_border(), tooltip_pos,
 					ui().colors().background_color());
@@ -1504,7 +1503,7 @@ void menu_select_launch::draw_toolbar(u32 flags, float x1, float y1, float x2, f
 		if (tracked || (hovered && !(flags & PROCESS_NOINPUT) && pointer_idle()))
 		{
 			ui().draw_text_box(
-					container(),
+					target(),
 					_(hover_msg[bitmap]),
 					text_layout::text_justify::CENTER, (button_left + button_right) * 0.5F, tooltip_pos,
 					ui().colors().background_color());
@@ -1527,7 +1526,7 @@ void menu_select_launch::draw_star(float x0, float y0)
 	if (TOOLBAR_BITMAP_FAVORITE < m_cache.toolbar_textures().size())
 	{
 		float const y1 = y0 + line_height();
-		float const x1 = x0 + line_height() * container().manager().ui_aspect(&container());
+		float const x1 = x0 + line_height() * container().manager().ui_aspect(target());
 		container().add_quad(
 				x0, y0, x1, y1,
 				rgb_t::white(),
@@ -1647,7 +1646,7 @@ bool menu_select_launch::handle_events(u32 flags, event &ev)
 
 		// caught scroll event
 		case ui_event::type::MOUSE_WHEEL:
-			if ((&machine().render().ui_target() == local_menu_event.target) && pointer_idle() && !m_ui_error)
+			if ((&target() == local_menu_event.target) && pointer_idle() && !m_ui_error)
 			{
 				// check whether it's over something scrollable
 				float x, y;
@@ -1733,7 +1732,7 @@ bool menu_select_launch::handle_events(u32 flags, event &ev)
 
 		// text input goes to the search field unless there's an error message displayed
 		case ui_event::type::IME_CHAR:
-			if (!pointer_idle())
+			if (have_pointer() && !pointer_idle())
 				break;
 
 			if (exclusive_input_pressed(ev.iptkey, IPT_UI_FOCUS_NEXT, 0) || exclusive_input_pressed(ev.iptkey, IPT_UI_FOCUS_PREV, 0))
@@ -1918,7 +1917,11 @@ bool menu_select_launch::handle_keys(u32 flags, int &iptkey)
 
 	if (exclusive_input_pressed(iptkey, IPT_UI_CANCEL, 0))
 	{
-		if (!m_search.empty())
+		if (m_ui_error)
+		{
+			// dismiss error
+		}
+		else if (!m_search.empty())
 		{
 			// escape pressed with non-empty search text clears it
 			m_search.clear();
@@ -1940,7 +1943,12 @@ bool menu_select_launch::handle_keys(u32 flags, int &iptkey)
 	// accept left/right keys as-is with repeat
 	if (exclusive_input_pressed(iptkey, IPT_UI_LEFT, (flags & PROCESS_LR_REPEAT) ? 6 : 0))
 	{
-		if (m_focus == focused_menu::RIGHTTOP)
+		if (m_ui_error)
+		{
+			// dismiss error
+			return false;
+		}
+		else if (m_focus == focused_menu::RIGHTTOP)
 		{
 			// Swap the right panel and swallow it
 			iptkey = IPT_INVALID;
@@ -1971,7 +1979,12 @@ bool menu_select_launch::handle_keys(u32 flags, int &iptkey)
 	// swallow left/right keys if they are not appropriate
 	if (exclusive_input_pressed(iptkey, IPT_UI_RIGHT, (flags & PROCESS_LR_REPEAT) ? 6 : 0))
 	{
-		if (m_focus == focused_menu::RIGHTTOP)
+		if (m_ui_error)
+		{
+			// dismiss error
+			return false;
+		}
+		else if (m_focus == focused_menu::RIGHTTOP)
 		{
 			// Swap the right panel and swallow it
 			iptkey = IPT_INVALID;
@@ -2598,7 +2611,7 @@ std::tuple<int, bool, bool> menu_select_launch::handle_middle_down(bool changed,
 		{
 			// left panel
 			assert(show_left_panel());
-			if ((get_focus() == focused_menu::MAIN) && (selected_index() <= m_available_items))
+			if ((get_focus() == focused_menu::MAIN) && (selected_index() < m_available_items))
 				m_prev_selected = get_selection_ref();
 			set_focus(focused_menu::LEFT);
 			return std::make_tuple(IPT_INVALID, true, true);
@@ -2607,7 +2620,7 @@ std::tuple<int, bool, bool> menu_select_launch::handle_middle_down(bool changed,
 		{
 			// right panel
 			assert(show_right_panel());
-			if ((get_focus() == focused_menu::MAIN) && (selected_index() <= m_available_items))
+			if ((get_focus() == focused_menu::MAIN) && (selected_index() < m_available_items))
 				m_prev_selected = get_selection_ref();
 			set_focus((y < m_right_tabs_bottom) ? focused_menu::RIGHTTOP : focused_menu::RIGHTBOTTOM);
 			return std::make_tuple(IPT_INVALID, true, true);
@@ -3157,7 +3170,7 @@ bool menu_select_launch::main_force_visible_selection()
 			return true;
 		}
 	}
-	else
+	else if (m_prev_selected)
 	{
 		int selection(0);
 		while ((m_available_items > selection) && (item(selection).ref() != m_prev_selected))
@@ -3249,7 +3262,7 @@ void menu_select_launch::draw(u32 flags)
 		// work out colours
 		rgb_t fgcolor = ui().colors().text_color();
 		rgb_t bgcolor = ui().colors().text_bg_color();
-		rgb_t fgcolor3 = ui().colors().clone_color();
+		rgb_t fgcolor_clone = ui().colors().clone_color();
 		bool const hovered(is_selectable(pitem) && pointer_in_rect(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom));
 		bool const pointerline((pointer_action::MAIN_TRACK_LINE == m_pointer_action) && (linenum == m_clicked_line));
 		bool const rclickline((pointer_action::MAIN_TRACK_RBUTTON == m_pointer_action) && (linenum == m_clicked_line));
@@ -3258,7 +3271,7 @@ void menu_select_launch::draw(u32 flags)
 			// if we're selected, draw with a different background
 			fgcolor = rgb_t(0xff, 0xff, 0x00);
 			bgcolor = rgb_t(0xff, 0xff, 0xff);
-			fgcolor3 = rgb_t(0xcc, 0xcc, 0x00);
+			fgcolor_clone = rgb_t(0xcc, 0xcc, 0x00);
 			ui().draw_textured_box(
 					container(),
 					m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom,
@@ -3268,20 +3281,20 @@ void menu_select_launch::draw(u32 flags)
 		else if ((pointerline || rclickline) && hovered)
 		{
 			// draw selected highlight for tracked item
-			fgcolor = fgcolor3 = ui().colors().selected_color();
+			fgcolor = fgcolor_clone = ui().colors().selected_color();
 			bgcolor = ui().colors().selected_bg_color();
 			highlight(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom, bgcolor);
 		}
 		else if (pointerline || rclickline || (!m_ui_error && !(flags & PROCESS_NOINPUT) && hovered && pointer_idle()))
 		{
 			// draw hover highlight when hovered over or dragged off
-			fgcolor = fgcolor3 = ui().colors().mouseover_color();
+			fgcolor = fgcolor_clone = ui().colors().mouseover_color();
 			bgcolor = ui().colors().mouseover_bg_color();
 			highlight(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom, bgcolor);
 		}
 		else if (pitem.ref() == m_prev_selected)
 		{
-			fgcolor = fgcolor3 = ui().colors().mouseover_color();
+			fgcolor = fgcolor_clone = ui().colors().mouseover_color();
 			bgcolor = ui().colors().mouseover_bg_color();
 			ui().draw_textured_box(
 					container(),
@@ -3309,18 +3322,18 @@ void menu_select_launch::draw(u32 flags)
 		}
 		else
 		{
-			bool const item_invert(pitem.flags() & FLAG_INVERT);
+			bool const item_deemphasize(pitem.flags() & FLAG_DEEMPHASIZE);
 			if (m_has_icons)
 				draw_icon(linenum, pitem.ref(), item_text_left, linetop);
 			if (pitem.subtext().empty())
 			{
 				// draw the item left-aligned
 				ui().draw_text_full(
-						container(),
+						target(),
 						itemtext,
 						item_text_left + icon_offset, linetop, item_text_width - icon_offset,
 						text_layout::text_justify::LEFT, text_layout::word_wrapping::TRUNCATE,
-						mame_ui_manager::NORMAL, item_invert ? fgcolor3 : fgcolor, bgcolor,
+						mame_ui_manager::NORMAL, item_deemphasize ? fgcolor_clone : fgcolor, bgcolor,
 						nullptr, nullptr,
 						line_height());
 			}
@@ -3333,21 +3346,21 @@ void menu_select_launch::draw(u32 flags)
 				// draw the item left-aligned
 				float item_width;
 				ui().draw_text_full(
-						container(),
+						target(),
 						itemtext,
 						item_text_left + icon_offset, linetop, item_text_width - icon_offset - subitem_width,
 						text_layout::text_justify::LEFT, text_layout::word_wrapping::TRUNCATE,
-						mame_ui_manager::NORMAL, item_invert ? fgcolor3 : fgcolor, bgcolor,
+						mame_ui_manager::NORMAL, item_deemphasize ? fgcolor_clone : fgcolor, bgcolor,
 						&item_width, nullptr,
 						line_height());
 
 				// draw the subitem right-aligned
 				ui().draw_text_full(
-						container(),
+						target(),
 						subitem_text,
 						item_text_left + icon_offset + item_width, linetop, item_text_width - icon_offset - item_width,
 						text_layout::text_justify::RIGHT, text_layout::word_wrapping::NEVER,
-						mame_ui_manager::NORMAL, item_invert ? fgcolor3 : fgcolor, bgcolor,
+						mame_ui_manager::NORMAL, item_deemphasize ? fgcolor_clone : fgcolor, bgcolor,
 						nullptr, nullptr,
 						line_height());
 			}
@@ -3366,8 +3379,6 @@ void menu_select_launch::draw(u32 flags)
 		// work out colours
 		rgb_t fgcolor = ui().colors().text_color();
 		rgb_t bgcolor = ui().colors().text_bg_color();
-		bool const hovered(is_selectable(pitem) && pointer_in_rect(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom));
-		bool const pointerline((pointer_action::MAIN_TRACK_LINE == m_pointer_action) && ((m_primary_lines + linenum) == m_clicked_line));
 		if (is_selected(itemnum) && (get_focus() == focused_menu::MAIN))
 		{
 			// if we're selected, draw with a different background
@@ -3379,19 +3390,24 @@ void menu_select_launch::draw(u32 flags)
 					bgcolor, rgb_t(43, 43, 43),
 					hilight_main_texture(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_TEXWRAP(1));
 		}
-		else if (pointerline && hovered)
+		else if (is_selectable(pitem))
 		{
-			// draw selected highlight for tracked item
-			fgcolor = ui().colors().selected_color();
-			bgcolor = ui().colors().selected_bg_color();
-			highlight(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom, bgcolor);
-		}
-		else if (pointerline || (!m_ui_error && !(flags & PROCESS_NOINPUT) && hovered && pointer_idle()))
-		{
-			// draw hover highlight when hovered over or dragged off
-			fgcolor = ui().colors().mouseover_color();
-			bgcolor = ui().colors().mouseover_bg_color();
-			highlight(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom, bgcolor);
+			bool const hovered(pointer_in_rect(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom));
+			bool const pointerline((pointer_action::MAIN_TRACK_LINE == m_pointer_action) && ((m_primary_lines + linenum) == m_clicked_line));
+			if (pointerline && hovered)
+			{
+				// draw selected highlight for tracked item
+				fgcolor = ui().colors().selected_color();
+				bgcolor = ui().colors().selected_bg_color();
+				highlight(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom, bgcolor);
+			}
+			else if (pointerline || (!m_ui_error && !(flags & PROCESS_NOINPUT) && hovered && pointer_idle()))
+			{
+				// draw hover highlight when hovered over or dragged off
+				fgcolor = ui().colors().mouseover_color();
+				bgcolor = ui().colors().mouseover_bg_color();
+				highlight(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom, bgcolor);
+			}
 		}
 
 		if (pitem.type() == menu_item_type::SEPARATOR)
@@ -3406,7 +3422,7 @@ void menu_select_launch::draw(u32 flags)
 		{
 			// draw the item centred
 			ui().draw_text_full(
-					container(),
+					target(),
 					itemtext,
 					item_text_left, linetop, item_text_width,
 					text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
@@ -3427,7 +3443,7 @@ void menu_select_launch::draw(u32 flags)
 	if (m_ui_error)
 	{
 		container().add_rect(0.0F, 0.0F, 1.0F, 1.0F, rgb_t(114, 0, 0, 0), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-		ui().draw_text_box(container(), m_error_text, text_layout::text_justify::CENTER, 0.5f, 0.5f, UI_RED_COLOR);
+		ui().draw_text_box(target(), m_error_text, text_layout::text_justify::CENTER, 0.5f, 0.5f, UI_RED_COLOR);
 	}
 
 	// return the number of visible lines, minus 1 for top arrow and 1 for bottom arrow
@@ -3539,7 +3555,7 @@ void menu_select_launch::draw_right_box_tabs(u32 flags)
 		}
 
 		ui().draw_text_full(
-				container(),
+				target(),
 				buffer[cells],
 				tableft + UI_LINE_WIDTH, m_primary_vbounds.first, tabwidth - UI_LINE_WIDTH,
 				text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER,
@@ -3599,7 +3615,8 @@ void menu_select_launch::draw_right_box_heading(u32 flags, bool larrow, bool rar
 				hilight_main_texture(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_TEXWRAP(1));
 	}
 
-	ui().draw_text_full(container(),
+	ui().draw_text_full(
+			target(),
 			text, text_left, m_right_heading_top, text_width,
 			text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE, mame_ui_manager::NORMAL, fgcolor, bgcolor,
 			nullptr, nullptr,
@@ -3731,7 +3748,7 @@ void menu_select_launch::arts_render_images(bitmap_argb32 &&tmp_bitmap)
 	float const panel_height(m_right_content_vbounds.second - m_right_content_vbounds.first);
 
 	auto [screen_width, screen_height] = target_size();
-	if (machine().render().ui_target().orientation() & ORIENTATION_SWAP_XY)
+	if (target().orientation() & ORIENTATION_SWAP_XY)
 	{
 		using std::swap;
 		swap(screen_height, screen_width);
@@ -3861,12 +3878,15 @@ std::string menu_select_launch::make_system_audit_fail_text(media_auditor const 
 	{
 		str << "System media audit failed:\n";
 		auditor.summarize(nullptr, &str);
-		osd_printf_info(str.str());
+		osd_printf_info(std::move(str).str());
 		str.str("");
 	}
-	str << _("Required ROM/disk images for the selected system are missing or incorrect. Please acquire the correct files or select a different system.\n\n");
+	if ((media_auditor::NOTFOUND != summary) && !auditor.records().empty())
+		str << _("The following ROM/disk images required for the selected system are missing or incorrect:\n\n");
+	else
+		str << _("Required ROM/disk images for the selected system are missing or incorrect.\n\n");
 	make_audit_fail_text(str, auditor, summary);
-	return str.str();
+	return std::move(str).str();
 }
 
 
@@ -3875,14 +3895,17 @@ std::string menu_select_launch::make_software_audit_fail_text(media_auditor cons
 	std::ostringstream str;
 	if (!auditor.records().empty())
 	{
-		str << "System media audit failed:\n";
+		str << "Software media audit failed:\n";
 		auditor.summarize(nullptr, &str);
-		osd_printf_info(str.str());
+		osd_printf_info(std::move(str).str());
 		str.str("");
 	}
-	str << _("Required ROM/disk images for the selected software are missing or incorrect. Please acquire the correct files or select a different software item.\n\n");
+	if ((media_auditor::NOTFOUND != summary) && !auditor.records().empty())
+		str << _("The following ROM/disk images required for the selected software are missing or incorrect:\n\n");
+	else
+		str << _("Required ROM/disk images for the selected software are missing or incorrect.\n\n");
 	make_audit_fail_text(str, auditor, summary);
-	return str.str();
+	return std::move(str).str();
 }
 
 
@@ -4133,7 +4156,7 @@ void menu_select_launch::general_info(ui_system_info const *system, game_driver 
 	if (flags.has_keyboard())
 		str << _("Keyboard Inputs\tYes\n");
 
-	if (flags.machine_flags() & machine_flags::NOT_WORKING)
+	if (flags.emulation_flags() & device_t::flags::NOT_WORKING)
 		str << _("Overall\tNOT WORKING\n");
 	else if ((flags.unemulated_features() | flags.imperfect_features()) & device_t::feature::PROTECTION)
 		str << _("Overall\tUnemulated Protection\n");
@@ -4245,13 +4268,13 @@ void menu_select_launch::general_info(ui_system_info const *system, game_driver 
 	else if (flags.imperfect_features() & device_t::feature::TIMING)
 		str << _("Timing\tImperfect\n");
 
-	str << ((flags.machine_flags() & machine_flags::MECHANICAL)        ? _("Mechanical System\tYes\n")          : _("Mechanical System\tNo\n"));
-	str << ((flags.machine_flags() & machine_flags::REQUIRES_ARTWORK)  ? _("Requires Artwork\tYes\n")           : _("Requires Artwork\tNo\n"));
+	str << ((flags.machine_flags() & machine_flags::MECHANICAL)           ? _("Mechanical System\tYes\n")          : _("Mechanical System\tNo\n"));
+	str << ((flags.machine_flags() & machine_flags::REQUIRES_ARTWORK)     ? _("Requires Artwork\tYes\n")           : _("Requires Artwork\tNo\n"));
 	if (flags.machine_flags() & machine_flags::NO_COCKTAIL)
 		str << _("Support Cocktail\tNo\n");
-	str << ((flags.machine_flags() & machine_flags::IS_BIOS_ROOT)      ? _("System is BIOS\tYes\n")             : _("System is BIOS\tNo\n"));
-	str << ((flags.machine_flags() & machine_flags::SUPPORTS_SAVE)     ? _("Support Save\tYes\n")               : _("Support Save\tNo\n"));
-	str << ((flags.machine_flags() & ORIENTATION_SWAP_XY)              ? _("Screen Orientation\tVertical\n")    : _("Screen Orientation\tHorizontal\n"));
+	str << ((flags.machine_flags() & machine_flags::IS_BIOS_ROOT)         ? _("System is BIOS\tYes\n")             : _("System is BIOS\tNo\n"));
+	str << ((flags.emulation_flags() & device_t::flags::SAVE_UNSUPPORTED) ? _("Support Save\tNo\n")                : _("Support Save\tYes\n"));
+	str << ((flags.machine_flags() & ORIENTATION_SWAP_XY)                 ? _("Screen Orientation\tVertical\n")    : _("Screen Orientation\tHorizontal\n"));
 	bool found = false;
 	for (romload::region const &region : romload::entries(driver.rom).get_regions())
 	{

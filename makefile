@@ -27,18 +27,18 @@
 
 # NO_OPENGL = 0
 # USE_DISPATCH_GL = 0
-# MODERN_WIN_API = 0
 # USE_SDL = 1
+# USE_SDL3 = 1
 # SDL_INI_PATH = .;$HOME/.mame/;ini;
 # SDL2_MULTIAPI = 1
 # NO_USE_MIDI = 1
 # NO_USE_PORTAUDIO = 1
 # NO_USE_PULSEAUDIO = 1
+# NO_USE_PIPEWIRE = 1
 # USE_TAPTUN = 1
 # USE_PCAP = 1
 # USE_QTDEBUG = 1
 # NO_X11 = 1
-# USE_WAYLAND = 1
 # NO_USE_XINPUT = 1
 # NO_USE_XINPUT_WII_LIGHTGUN_HACK = 1
 # FORCE_DRC_C_BACKEND = 1
@@ -54,6 +54,7 @@
 # OPTIMIZE = 3
 # SYMBOLS = 1
 # SYMLEVEL = 2
+# PDB_SYMBOLS = 1
 # MAP = 1
 # PROFILE = 1
 # ARCHOPTS =
@@ -143,99 +144,124 @@ MAKEPARAMS := -R
 ifeq ($(OS),Windows_NT)
 OS := windows
 GENIEOS := windows
+
+ifeq ($(MSYSTEM),MINGW32)
 PLATFORM := x86
-else
+else ifeq ($(MSYSTEM),MINGW64)
+PLATFORM := x86
+else ifeq ($(MSYSTEM),UCRT64)
+PLATFORM := x86
+else ifeq ($(MSYSTEM),CLANG64)
+PLATFORM := x86
+else ifeq ($(MSYSTEM),CLANGARM64)
+PLATFORM := arm64
+else # MSYSTEM
+
+# Get system processor architecture. Note that PROCESSOR_ARCHITECTURE local
+# environment variable is for the currently running process, so we go through
+# the registry instead.
+OSARCH := $(shell reg query "HKLM\System\CurrentControlSet\Control\Session Manager\Environment" -v PROCESSOR_ARCHITECTURE)
+ifneq ($(findstring ARM64,$(OSARCH)),)
+PLATFORM := arm64
+else # OSARCH
+PLATFORM := x86
+endif # OSARCH
+endif # MSYSTEM
+
+else # Windows_NT
 UNAME := $(shell uname -mps)
 UNAME_M := $(shell uname -m)
 UNAME_P := $(shell uname -p)
 GENIEOS := linux
 PLATFORM := unknown
-ifneq ($(filter x86_64,$(UNAME_P)),)
+
+ifneq ($(filter %86,$(UNAME_M)),)
+PLATFORM := x86
+else ifneq ($(filter %86,$(UNAME_P)),)
 PLATFORM := x86
 endif
-ifneq ($(filter %86,$(UNAME_P)),)
+
+ifneq ($(filter x86_64,$(UNAME_M)),)
 PLATFORM := x86
-endif
-ifneq ($(filter alpha,$(UNAME_M)),)
+else ifneq ($(filter x86_64,$(UNAME_P)),)
+PLATFORM := x86
+else ifneq ($(filter alpha,$(UNAME_M)),)
 PLATFORM := alpha
-endif
-ifneq ($(filter alpha,$(UNAME_P)),)
+else ifneq ($(filter alpha,$(UNAME_P)),)
 PLATFORM := alpha
-endif
-ifneq ($(filter arm%,$(UNAME_M)),)
+else ifneq ($(filter aarch64%,$(UNAME_M)),)
+PLATFORM := arm64
+else ifneq ($(filter aarch64%,$(UNAME_P)),)
+PLATFORM := arm64
+else ifneq ($(filter arm64%,$(UNAME_M)),)
+PLATFORM := arm64
+else ifneq ($(filter arm%,$(UNAME_M)),)
 PLATFORM := arm
-endif
-ifneq ($(filter arm%,$(UNAME_P)),)
+else ifneq ($(filter arm%,$(UNAME_P)),)
 PLATFORM := arm
-endif
-ifneq ($(filter aarch64%,$(UNAME_M)),)
-PLATFORM := arm64
-endif
-ifneq ($(filter arm64%,$(UNAME_M)),)
-PLATFORM := arm64
-endif
-ifneq ($(filter aarch64%,$(UNAME_P)),)
-PLATFORM := arm64
-endif
-ifneq ($(filter powerpc,$(UNAME_P)),)
+else ifneq ($(filter powerpc,$(UNAME_P)),)
 PLATFORM := powerpc
-endif
-ifneq ($(filter riscv64%,$(UNAME_M)),)
+else ifneq ($(filter riscv64%,$(UNAME_M)),)
 PLATFORM := riscv64
-endif
-ifneq ($(filter riscv64%,$(UNAME_P)),)
+else ifneq ($(filter riscv64%,$(UNAME_P)),)
 PLATFORM := riscv64
-endif
-ifneq ($(filter mips64%,$(UNAME_M)),)
+else ifneq ($(filter mips64%,$(UNAME_M)),)
 ifeq ($(shell getconf LONG_BIT),64)
 PLATFORM := mips64
 endif
 endif
+
 ifeq ($(firstword $(filter Linux,$(UNAME))),Linux)
 OS := linux
-endif
-ifeq ($(firstword $(filter Solaris,$(UNAME))),Solaris)
-OS := solaris
-GENIEOS := solaris
-endif
-ifeq ($(firstword $(filter SunOS,$(UNAME))),SunOS)
-OS := solaris
-GENIEOS := solaris
-endif
-ifeq ($(firstword $(filter FreeBSD,$(UNAME))),FreeBSD)
+else ifeq ($(firstword $(filter FreeBSD,$(UNAME))),FreeBSD)
 OS := freebsd
 GENIEOS := bsd
-endif
-ifeq ($(firstword $(filter GNU/kFreeBSD,$(UNAME))),GNU/kFreeBSD)
+else ifeq ($(firstword $(filter GNU/kFreeBSD,$(UNAME))),GNU/kFreeBSD)
 OS := freebsd
 GENIEOS := freebsd
-endif
-ifeq ($(firstword $(filter NetBSD,$(UNAME))),NetBSD)
+else ifeq ($(firstword $(filter NetBSD,$(UNAME))),NetBSD)
 OS := netbsd
 GENIEOS := freebsd
-endif
-ifeq ($(firstword $(filter OpenBSD,$(UNAME))),OpenBSD)
+else ifeq ($(firstword $(filter OpenBSD,$(UNAME))),OpenBSD)
 OS := openbsd
 GENIEOS := freebsd
-endif
-ifeq ($(firstword $(filter Darwin,$(UNAME))),Darwin)
+else ifeq ($(firstword $(filter Darwin,$(UNAME))),Darwin)
 OS := macosx
 GENIEOS := darwin
-endif
-ifeq ($(firstword $(filter Haiku,$(UNAME))),Haiku)
+else ifeq ($(firstword $(filter Haiku,$(UNAME))),Haiku)
 OS := haiku
 endif
+
 ifndef OS
 $(error Unable to detect OS from uname -a: $(UNAME))
 endif
-endif
 
-MINGW:=
+endif # Windows_NT
+
+ifdef MSYSTEM
+MINGW := $(MINGW_PREFIX)
+ifeq ($(MSYSTEM),MINGW32)
+	MINGW32 := $(MINGW_PREFIX)
+else ifeq ($(MSYSTEM),MINGW64)
+	MINGW64 := $(MINGW_PREFIX)
+else ifeq ($(MSYSTEM),UCRT64)
+	MINGW64 := $(MINGW_PREFIX)
+else ifeq ($(MSYSTEM),CLANG64)
+	MINGW64 := $(MINGW_PREFIX)
+else ifeq ($(MSYSTEM),CLANGARM64)
+	MINGW64 := $(MINGW_PREFIX)
+endif # MSYSTEM
+ifndef TOOLCHAIN
+	TOOLCHAIN := $(MINGW_PREFIX)/bin/
+endif # TOOLCHAIN
+else # MSYSTEM
+MINGW :=
 ifdef MINGW64
 	MINGW := $(MINGW64)
-else
+else # MINGW64
 	MINGW := $(MINGW32)
-endif
+endif # MINGW64
+endif # MSYSTEM
 
 #-------------------------------------------------
 # specify core target: mame, ldplayer
@@ -288,60 +314,52 @@ ifndef TARGETOS
 
 ifeq ($(OS),windows)
 TARGETOS := windows
-ifeq ($(PROCESSOR_ARCHITECTURE),AMD64)
+
+ifeq ($(MSYSTEM),MINGW32)
+ARCHITECTURE = _x86
+else ifeq ($(MSYSTEM),MINGW64)
 ARCHITECTURE := _x64
-endif
-ifeq ($(PROCESSOR_ARCHITECTURE),x86)
+else ifeq ($(MSYSTEM),UCRT64)
 ARCHITECTURE := _x64
+else ifeq ($(MSYSTEM),CLANG64)
+ARCHITECTURE := _x64
+else ifeq ($(MSYSTEM),CLANGARM64)
+ARCHITECTURE := _x64
+else ifeq ($(PROCESSOR_ARCHITECTURE),AMD64)
+ARCHITECTURE := _x64
+else ifeq ($(PROCESSOR_ARCHITECTURE),x86)
 ifeq ($(PROCESSOR_ARCHITEW6432),AMD64)
-else
+ARCHITECTURE := _x64
+else # PROCESSOR_ARCHITEW6432
 ARCHITECTURE := _x86
+endif # PROCESSOR_ARCHITEW6432
 endif
-endif
-else
+
+else # windows
 UNAME    := $(shell uname -mps)
 TARGETOS := $(OS)
 
-#-------------------------------------------------
-# determine the whether -m32, -m64 or nothing
-# should be passed to gcc when building genie
-#-------------------------------------------------
-
-ifeq ($(ARCHITECTURE),_x86)
-MPARAM := -m32
-else
-ifeq ($(ARCHITECTURE),_x64)
-MPARAM := -m64
-else
-MPARAM :=
-endif
-endif
-
-ARCHITECTURE := _x86
-
 ifeq ($(firstword $(filter x86_64,$(UNAME))),x86_64)
 ARCHITECTURE := _x64
-endif
-ifeq ($(firstword $(filter amd64,$(UNAME))),amd64)
+else ifeq ($(firstword $(filter amd64,$(UNAME))),amd64)
 ARCHITECTURE := _x64
-endif
-ifeq ($(firstword $(filter ppc64,$(UNAME))),ppc64)
+else ifeq ($(firstword $(filter ppc64le,$(UNAME))),ppc64le)
 ARCHITECTURE := _x64
-endif
-ifeq ($(firstword $(filter powerpc64,$(UNAME))),powerpc64)
+else ifeq ($(firstword $(filter ppc64,$(UNAME))),ppc64)
 ARCHITECTURE := _x64
-endif
-ifeq ($(firstword $(filter ppc64le,$(UNAME))),ppc64le)
+else ifeq ($(firstword $(filter powerpc64,$(UNAME))),powerpc64)
 ARCHITECTURE := _x64
-endif
-ifeq ($(firstword $(filter s390x,$(UNAME))),s390x)
+else ifeq ($(firstword $(filter s390x,$(UNAME))),s390x)
 ARCHITECTURE := _x64
-endif
+else
+ARCHITECTURE := _x86
 endif
 
-else
+endif # windows
+
+else # TARGETOS
 CROSS_BUILD := 1
-endif # TARGET_OS
+endif # TARGETOS
 
 ifdef PTR64
 ifeq ($(PTR64),1)
@@ -352,21 +370,25 @@ endif
 endif
 
 ifeq ($(OS),windows)
+
 ifndef MINGW64
 ARCHITECTURE := _x86
-endif
-ifeq ($(ARCHITECTURE),_x64)
-WINDRES  := $(MINGW64)/bin/windres
-else
+endif # MINGW64
+ifeq ($(ARCHITECTURE),_x86)
 WINDRES  := $(MINGW32)/bin/windres
-endif
-else
-ifeq ($(ARCHITECTURE),_x64)
-WINDRES  := $(word 1,$(TOOLCHAIN) x86_64-w64-mingw32-)windres
-else
+else # ARCHITECTURE
+WINDRES  := $(MINGW64)/bin/windres
+endif # ARCHITECTURE
+
+else # windows
+
+ifeq ($(ARCHITECTURE),_x86)
 WINDRES  := $(word 1,$(TOOLCHAIN) i686-w64-mingw32-)windres
-endif
-endif
+else # ARCHITECTURE
+WINDRES  := $(word 1,$(TOOLCHAIN) x86_64-w64-mingw32-)windres
+endif # ARCHITECTURE
+
+endif # windows
 
 # Emscripten
 ifeq ($(findstring emcc,$(CC)),emcc)
@@ -377,43 +399,12 @@ ifndef NOASM
 endif
 endif
 
-ifeq ($(findstring ppc,$(UNAME)),ppc)
-ifndef FORCE_DRC_C_BACKEND
-	FORCE_DRC_C_BACKEND := 1
-endif
-endif
-
-ifeq ($(findstring powerpc,$(UNAME)),powerpc)
-ifndef FORCE_DRC_C_BACKEND
-	FORCE_DRC_C_BACKEND := 1
-endif
-endif
-
-ifeq ($(findstring arm,$(UNAME)),arm)
-ARCHITECTURE :=
-ifndef FORCE_DRC_C_BACKEND
-	FORCE_DRC_C_BACKEND := 1
-endif
-endif
-
 ifeq ($(findstring aarch64,$(UNAME)),aarch64)
 ARCHITECTURE :=
-ifndef FORCE_DRC_C_BACKEND
-	FORCE_DRC_C_BACKEND := 1
-endif
-endif
-
-ifeq ($(findstring s390x,$(UNAME)),s390x)
-ifndef FORCE_DRC_C_BACKEND
-	FORCE_DRC_C_BACKEND := 1
-endif
 endif
 
 ifeq ($(findstring riscv64,$(UNAME)),riscv64)
 ARCHITECTURE :=
-ifndef FORCE_DRC_C_BACKEND
-	FORCE_DRC_C_BACKEND := 1
-endif
 endif
 
 # Autodetect BIGENDIAN
@@ -467,36 +458,21 @@ OSD := sdl
 
 ifeq ($(TARGETOS),windows)
 OSD := windows
-endif
-
-ifeq ($(TARGETOS),linux)
+else ifeq ($(TARGETOS),linux)
 OSD := sdl
-endif
-
-ifeq ($(TARGETOS),freebsd)
+else ifeq ($(TARGETOS),freebsd)
 OSD := sdl
-endif
-
-ifeq ($(TARGETOS),netbsd)
+else ifeq ($(TARGETOS),netbsd)
 OSD := sdl
-endif
-
-ifeq ($(TARGETOS),openbsd)
+else ifeq ($(TARGETOS),openbsd)
 OSD := sdl
-endif
+else ifeq ($(TARGETOS),macosx)
+OSD := sdl3
+else ifeq ($(TARGETOS),asmjs)
+OSD := sdl3
+endif # TARGETOS
 
-ifeq ($(TARGETOS),solaris)
-OSD := sdl
-endif
-
-ifeq ($(TARGETOS),macosx)
-OSD := sdl
-endif
-
-ifeq ($(TARGETOS),asmjs)
-OSD := sdl
-endif
-endif
+endif # OSD
 
 #-------------------------------------------------
 # which 3rdparty library to build;
@@ -558,21 +534,6 @@ ifdef USE_SYSTEM_LIB_PUGIXML
 PARAMS += --with-system-pugixml='$(USE_SYSTEM_LIB_PUGIXML)'
 endif
 
-#-------------------------------------------------
-# distribution may change things
-#-------------------------------------------------
-
-ifeq ($(DISTRO),)
-DISTRO := generic
-else
-ifeq ($(DISTRO),debian-stable)
-else
-$(error DISTRO $(DISTRO) unknown)
-endif
-endif
-
-PARAMS+= --distro=$(DISTRO)
-
 ifdef TOOLCHAIN
 PARAMS += --TOOLCHAIN='$(TOOLCHAIN)'
 endif
@@ -608,15 +569,6 @@ endif
 # enable symbols as it is useless without them
 ifdef SANITIZE
 SYMBOLS = 1
-endif
-
-# profiler defaults to on for DEBUG builds
-ifdef DEBUG
-ifneq '$(DEBUG)' '0'
-ifndef PROFILER
-PROFILER = 1
-endif
-endif
 endif
 
 # allow gprof profiling as well, which overrides the internal PROFILER
@@ -673,6 +625,10 @@ endif
 
 ifdef SYMLEVEL
 PARAMS += --SYMLEVEL='$(SYMLEVEL)'
+endif
+
+ifdef PDB_SYMBOLS
+PARAMS += --PDB_SYMBOLS='$(PDB_SYMBOLS)'
 endif
 
 ifdef PROFILER
@@ -783,16 +739,20 @@ ifdef NO_USE_PULSEAUDIO
 PARAMS += --NO_USE_PULSEAUDIO='$(NO_USE_PULSEAUDIO)'
 endif
 
+ifdef NO_USE_PIPEWIRE
+PARAMS += --NO_USE_PIPEWIRE='$(NO_USE_PIPEWIRE)'
+endif
+
 ifdef USE_QTDEBUG
 PARAMS += --USE_QTDEBUG='$(USE_QTDEBUG)'
 endif
 
-ifdef MODERN_WIN_API
-PARAMS += --MODERN_WIN_API='$(MODERN_WIN_API)'
-endif
-
 ifdef USE_SDL
 PARAMS += --USE_SDL='$(USE_SDL)'
+endif
+
+ifdef USE_SDL3
+PARAMS += --USE_SDL3='$(USE_SDL3)'
 endif
 
 ifdef SDL_INI_PATH
@@ -805,10 +765,6 @@ endif
 
 ifdef MESA_INSTALL_ROOT
 PARAMS += --MESA_INSTALL_ROOT='$(MESA_INSTALL_ROOT)'
-endif
-
-ifdef USE_WAYLAND
-PARAMS += --USE_WAYLAND='$(USE_WAYLAND)'
 endif
 
 ifdef NO_X11
@@ -1052,20 +1008,22 @@ endif
 
 ifeq ($(CLANG_VERSION),)
 $(info GCC $(GCC_VERSION) detected)
-else
+else # CLANG_VERSION
 $(info Clang $(CLANG_VERSION) detected)
 ifneq ($(TARGETOS),asmjs)
 ifeq ($(ARCHITECTURE),_x64)
 ARCHITECTURE := _x64_clang
-else
-ifneq ($(filter arm64%,$(UNAME_M)),)
+else ifneq ($(filter aarch64%,$(UNAME_M)),)
+ARCHITECTURE := _arm64_clang
+else ifneq ($(filter aarch64%,$(UNAME_P)),)
+ARCHITECTURE := _arm64_clang
+else ifneq ($(filter arm64%,$(UNAME_M)),)
 ARCHITECTURE := _arm64_clang
 else
 ARCHITECTURE := _x86_clang
 endif
-endif
-endif
-endif
+endif # asmjs
+endif # CLANG_VERSION
 
 ifneq ($(PYTHON_AVAILABLE),python)
 $(error Python is not available in path)
@@ -1100,13 +1058,43 @@ else
 FULLTARGET := $(TARGET)$(SUBTARGET_FULL)
 endif
 PROJECTDIR := $(BUILDDIR)/projects/$(OSD)/$(FULLTARGET)
-PROJECTDIR_SDL := $(BUILDDIR)/projects/sdl/$(FULLTARGET)
+PROJECTDIR_SDL := $(BUILDDIR)/projects/sdl3/$(FULLTARGET)
 PROJECTDIR_WIN := $(BUILDDIR)/projects/windows/$(FULLTARGET)
 
 .PHONY: all clean regenie generate FORCE
 all: $(GENIE) $(TARGETOS)$(ARCHITECTURE)
 regenie:
 FORCE:
+
+#-------------------------------------------------
+# JSON compilation database (without compiling)
+#-------------------------------------------------
+
+JCDB_GCC := $(TARGETOS)
+ifeq ($(TARGETOS),linux)
+JCDB_GCC := linux-gcc
+else ifeq ($(TARGETOS),macosx)
+JCDB_GCC := osx
+else ifeq ($(TARGETOS),windows)
+JCDB_GCC := mingw$(if $(filter _x64%,$(ARCHITECTURE)),64,32)-gcc
+endif
+
+JCDB_VERSION := $(GCC_VERSION)
+ifneq ($(CLANG_VERSION),)
+JCDB_VERSION := $(CLANG_VERSION)
+ifneq ($(filter linux windows,$(TARGETOS)),)
+JCDB_GCC := $(if $(filter windows,$(TARGETOS)),mingw,linux)-clang
+else ifneq ($(TARGETOS),asmjs)
+JCDB_GCC := $(JCDB_GCC)-clang
+endif
+endif
+
+JCDB_CONFIG := $(CONFIG)$(if $(filter _x64% _arm64%,$(ARCHITECTURE)),64,$(if $(filter _x86%,$(ARCHITECTURE)),32))
+
+.PHONY: jcdb
+jcdb: $(GENIE)
+	-$(call MKDIR,$(GENDIR)/$(TARGET))
+	$(SILENT) $(GENIE) $(PARAMS) $(TARGET_PARAMS) --gcc=$(JCDB_GCC) --gcc_version=$(JCDB_VERSION) --jcdb-config=$(JCDB_CONFIG) jcdb
 
 #-------------------------------------------------
 # gmake-mingw64-gcc
@@ -1165,28 +1153,39 @@ windows_x86_clang: generate $(PROJECTDIR)/$(MAKETYPE)-mingw-clang/Makefile
 	$(SILENT) $(MAKE) $(MAKEPARAMS) -C $(PROJECTDIR)/$(MAKETYPE)-mingw-clang config=$(CONFIG)32 WINDRES=$(WINDRES)
 
 #-------------------------------------------------
-# Visual Studio 2019
+# Visual Studio 2022
 #-------------------------------------------------
 
-.PHONY: vs2019
-vs2019: generate
-	$(SILENT) $(GENIE) $(PARAMS) $(TARGET_PARAMS) vs2019
+.PHONY: vs2022
+vs2022: generate
+	$(SILENT) $(GENIE) $(PARAMS) $(TARGET_PARAMS) vs2022
 ifdef MSBUILD
-	$(SILENT) msbuild.exe $(PROJECTDIR_WIN)/vs2019/$(PROJECT_NAME).sln $(MSBUILD_PARAMS)
+	$(SILENT) msbuild.exe $(PROJECTDIR_WIN)/vs2022/$(PROJECT_NAME).sln $(MSBUILD_PARAMS)
 endif
 
-.PHONY: vs2019_clang
-vs2019_clang: generate
-	$(SILENT) $(GENIE) $(PARAMS) $(TARGET_PARAMS) --vs=clangcl vs2019
+.PHONY: vs2022_clang
+vs2022_clang: generate
+	$(SILENT) $(GENIE) $(PARAMS) $(TARGET_PARAMS) --vs=clangcl vs2022
 ifdef MSBUILD
-	$(SILENT) msbuild.exe $(PROJECTDIR_WIN)/vs2019-clang/$(PROJECT_NAME).sln $(MSBUILD_PARAMS)
+	$(SILENT) msbuild.exe $(PROJECTDIR_WIN)/vs2022-clang/$(PROJECT_NAME).sln $(MSBUILD_PARAMS)
 endif
 
-.PHONY: vs2019_intel
-vs2019_intel: generate
-	$(SILENT) $(GENIE) $(PARAMS) $(TARGET_PARAMS) --vs=intel-15 vs2019
+#-------------------------------------------------
+# Visual Studio 2026
+#-------------------------------------------------
+
+.PHONY: vs2026
+vs2026: generate
+	$(SILENT) $(GENIE) $(PARAMS) $(TARGET_PARAMS) vs2026
 ifdef MSBUILD
-	$(SILENT) msbuild.exe $(PROJECTDIR_WIN)/vs2019-intel/$(PROJECT_NAME).sln $(MSBUILD_PARAMS)
+	$(SILENT) msbuild.exe $(PROJECTDIR_WIN)/vs2026/$(PROJECT_NAME).sln $(MSBUILD_PARAMS)
+endif
+
+.PHONY: vs2026_clang
+vs2026_clang: generate
+	$(SILENT) $(GENIE) $(PARAMS) $(TARGET_PARAMS) --vs=clangcl vs2026
+ifdef MSBUILD
+	$(SILENT) msbuild.exe $(PROJECTDIR_WIN)/vs2026-clang/$(PROJECT_NAME).sln $(MSBUILD_PARAMS)
 endif
 
 #-------------------------------------------------
@@ -1216,7 +1215,7 @@ endif
 #-------------------------------------------------
 
 $(PROJECTDIR_SDL)/$(MAKETYPE)-android-arm/Makefile: makefile $(SCRIPTS) $(GENIE)
-	$(SILENT) $(GENIE) $(PARAMS) --gcc=android-arm --gcc_version=$(CLANG_VERSION) --osd=sdl --targetos=android --PLATFORM=arm --NOASM=1 $(MAKETYPE)
+	$(SILENT) $(GENIE) $(PARAMS) --gcc=android-arm --gcc_version=$(CLANG_VERSION) --osd=sdl3 --targetos=android --PLATFORM=arm --NOASM=1 $(MAKETYPE)
 
 .PHONY: android-arm
 android-arm: android-ndk generate $(PROJECTDIR_SDL)/$(MAKETYPE)-android-arm/Makefile
@@ -1228,7 +1227,7 @@ android-arm: android-ndk generate $(PROJECTDIR_SDL)/$(MAKETYPE)-android-arm/Make
 #-------------------------------------------------
 
 $(PROJECTDIR_SDL)/$(MAKETYPE)-android-arm64/Makefile: makefile $(SCRIPTS) $(GENIE)
-	$(SILENT) $(GENIE) $(PARAMS) --gcc=android-arm64 --gcc_version=$(CLANG_VERSION) --osd=sdl --targetos=android --PLATFORM=arm64 --NOASM=1 $(MAKETYPE)
+	$(SILENT) $(GENIE) $(PARAMS) --gcc=android-arm64 --gcc_version=$(CLANG_VERSION) --osd=sdl3 --targetos=android --PLATFORM=arm64 --NOASM=1 $(MAKETYPE)
 
 .PHONY: android-arm64
 android-arm64: android-ndk generate $(PROJECTDIR_SDL)/$(MAKETYPE)-android-arm64/Makefile
@@ -1240,7 +1239,7 @@ android-arm64: android-ndk generate $(PROJECTDIR_SDL)/$(MAKETYPE)-android-arm64/
 #-------------------------------------------------
 
 $(PROJECTDIR_SDL)/$(MAKETYPE)-android-x86/Makefile: makefile $(SCRIPTS) $(GENIE)
-	$(SILENT) $(GENIE) $(PARAMS) --gcc=android-x86 --gcc_version=$(CLANG_VERSION) --osd=sdl --targetos=android --PLATFORM=x86 $(MAKETYPE)
+	$(SILENT) $(GENIE) $(PARAMS) --gcc=android-x86 --gcc_version=$(CLANG_VERSION) --osd=sdl3 --targetos=android --PLATFORM=x86 $(MAKETYPE)
 
 .PHONY: android-x86
 android-x86: android-ndk generate $(PROJECTDIR_SDL)/$(MAKETYPE)-android-x86/Makefile
@@ -1252,7 +1251,7 @@ android-x86: android-ndk generate $(PROJECTDIR_SDL)/$(MAKETYPE)-android-x86/Make
 #-------------------------------------------------
 
 $(PROJECTDIR_SDL)/$(MAKETYPE)-android-x64/Makefile: makefile $(SCRIPTS) $(GENIE)
-	$(SILENT) $(GENIE) $(PARAMS) --gcc=android-x64 --gcc_version=$(CLANG_VERSION) --osd=sdl --targetos=android --PLATFORM=x64 $(MAKETYPE)
+	$(SILENT) $(GENIE) $(PARAMS) --gcc=android-x64 --gcc_version=$(CLANG_VERSION) --osd=sdl3 --targetos=android --PLATFORM=x64 $(MAKETYPE)
 
 .PHONY: android-x64
 android-x64: android-ndk generate $(PROJECTDIR_SDL)/$(MAKETYPE)-android-x64/Makefile
@@ -1264,15 +1263,15 @@ android-x64: android-ndk generate $(PROJECTDIR_SDL)/$(MAKETYPE)-android-x64/Make
 #-------------------------------------------------
 
 $(PROJECTDIR)/$(MAKETYPE)-asmjs/Makefile: makefile $(SCRIPTS) $(GENIE)
-ifndef EMSCRIPTEN
-	$(error EMSCRIPTEN is not set)
+ifndef EMSDK
+	$(error EMSDK is not set)
 endif
 	$(SILENT) $(GENIE) $(PARAMS) $(TARGET_PARAMS) --gcc=asmjs --gcc_version=$(CLANG_VERSION) $(MAKETYPE)
 
 .PHONY: asmjs
 asmjs: generate $(PROJECTDIR)/$(MAKETYPE)-asmjs/Makefile
-ifndef EMSCRIPTEN
-	$(error EMSCRIPTEN is not set)
+ifndef EMSDK
+	$(error EMSDK is not set)
 endif
 	$(SILENT) $(MAKE) $(MAKEPARAMS) -C $(PROJECTDIR)/$(MAKETYPE)-asmjs config=$(CONFIG) precompile
 	$(SILENT) $(MAKE) $(MAKEPARAMS) -C $(PROJECTDIR)/$(MAKETYPE)-asmjs config=$(CONFIG)
@@ -1308,6 +1307,11 @@ $(PROJECTDIR)/$(MAKETYPE)-linux-clang/Makefile: makefile $(SCRIPTS) $(GENIE)
 
 .PHONY: linux_x64_clang
 linux_x64_clang: generate $(PROJECTDIR)/$(MAKETYPE)-linux-clang/Makefile
+	$(SILENT) $(MAKE) $(MAKEPARAMS) -C $(PROJECTDIR)/$(MAKETYPE)-linux-clang config=$(CONFIG)64 precompile
+	$(SILENT) $(MAKE) $(MAKEPARAMS) -C $(PROJECTDIR)/$(MAKETYPE)-linux-clang config=$(CONFIG)64
+
+.PHONY: linux_arm64_clang
+linux_arm64_clang: generate $(PROJECTDIR)/$(MAKETYPE)-linux-clang/Makefile
 	$(SILENT) $(MAKE) $(MAKEPARAMS) -C $(PROJECTDIR)/$(MAKETYPE)-linux-clang config=$(CONFIG)64 precompile
 	$(SILENT) $(MAKE) $(MAKEPARAMS) -C $(PROJECTDIR)/$(MAKETYPE)-linux-clang config=$(CONFIG)64
 
@@ -1357,48 +1361,6 @@ macosx_arm64_clang: generate $(PROJECTDIR)/$(MAKETYPE)-osx-clang/Makefile
 macosx_x86_clang: generate $(PROJECTDIR)/$(MAKETYPE)-osx-clang/Makefile
 	$(SILENT) $(MAKE) $(MAKEPARAMS) -C $(PROJECTDIR)/$(MAKETYPE)-osx-clang config=$(CONFIG)32 precompile
 	$(SILENT) $(MAKE) $(MAKEPARAMS) -C $(PROJECTDIR)/$(MAKETYPE)-osx-clang config=$(CONFIG)32
-
-#-------------------------------------------------
-# gmake-solaris
-#-------------------------------------------------
-
-ifndef CLANG_VERSION
-$(PROJECTDIR)/$(MAKETYPE)-solaris/Makefile: makefile $(SCRIPTS) $(GENIE)
-	$(SILENT) $(GENIE) $(PARAMS) $(TARGET_PARAMS) --gcc=solaris --gcc_version=$(GCC_VERSION) $(MAKETYPE)
-endif
-.PHONY: solaris_x64
-solaris_x64: generate $(PROJECTDIR)/$(MAKETYPE)-solaris/Makefile
-	$(SILENT) $(MAKE) -C $(PROJECTDIR)/$(MAKETYPE)-solaris config=$(CONFIG)64 precompile
-	$(SILENT) $(MAKE) -C $(PROJECTDIR)/$(MAKETYPE)-solaris config=$(CONFIG)64
-
-.PHONY: solaris
-solaris: solaris_x86
-
-.PHONY: solaris_x86
-solaris_x86: generate $(PROJECTDIR)/$(MAKETYPE)-solaris/Makefile
-	$(SILENT) $(MAKE) -C $(PROJECTDIR)/$(MAKETYPE)-solaris config=$(CONFIG)32 precompile
-	$(SILENT) $(MAKE) -C $(PROJECTDIR)/$(MAKETYPE)-solaris config=$(CONFIG)32
-
-#-------------------------------------------------
-# gmake-solaris-clang
-#-------------------------------------------------
-
-ifdef CLANG_VERSION
-$(PROJECTDIR)/$(MAKETYPE)-solaris/Makefile: makefile $(SCRIPTS) $(GENIE)
-	$(SILENT) $(GENIE) $(PARAMS) $(TARGET_PARAMS) --gcc=solaris --gcc_version=$(CLANG_VERSION) $(MAKETYPE)
-endif
-.PHONY: solaris_x64_clang
-solaris_x64_clang: generate $(PROJECTDIR)/$(MAKETYPE)-solaris/Makefile
-	$(SILENT) $(MAKE) -C $(PROJECTDIR)/$(MAKETYPE)-solaris config=$(CONFIG)64 precompile
-	$(SILENT) $(MAKE) -C $(PROJECTDIR)/$(MAKETYPE)-solaris config=$(CONFIG)64
-
-.PHONY: solaris_clang
-solaris_clang: solaris_x86_clang
-
-.PHONY: solaris_x86_clang
-solaris_x86_clang: generate $(PROJECTDIR)/$(MAKETYPE)-solaris/Makefile
-	$(SILENT) $(MAKE) -C $(PROJECTDIR)/$(MAKETYPE)-solaris config=$(CONFIG)32 precompile
-	$(SILENT) $(MAKE) -C $(PROJECTDIR)/$(MAKETYPE)-solaris config=$(CONFIG)32
 
 #-------------------------------------------------
 # gmake-freebsd
@@ -1528,13 +1490,13 @@ openbsd_x86_clang: generate $(PROJECTDIR)/$(MAKETYPE)-openbsd-clang/Makefile
 GENIE_SRC=$(wildcard 3rdparty/genie/src/host/*.c)
 
 $(GENIE): $(GENIE_SRC)
-	$(SILENT) $(MAKE) $(MAKEPARAMS) -C 3rdparty/genie/build/gmake.$(GENIEOS) -f genie.make MPARAM=$(MPARAM)
+	$(SILENT) $(MAKE) $(MAKEPARAMS) -C 3rdparty/genie/build/gmake.$(GENIEOS) -f genie.make
 
 3rdparty/genie/src/hosts/%.c:
 
 .PHONY: genieclean
 genieclean:
-	$(SILENT) $(MAKE) $(MAKEPARAMS) -C 3rdparty/genie/build/gmake.$(GENIEOS) -f genie.make MPARAM=$(MPARAM) clean
+	$(SILENT) $(MAKE) $(MAKEPARAMS) -C 3rdparty/genie/build/gmake.$(GENIEOS) -f genie.make clean
 
 clean: genieclean
 	@echo Cleaning...
@@ -1578,7 +1540,7 @@ endif
 
 ifeq (posix,$(SHELLTYPE))
 $(GENDIR)/version.cpp: makefile $(GENDIR)/git_desc | $(GEN_FOLDERS)
-	@echo '#define BARE_BUILD_VERSION "0.265"' > $@
+	@echo '#define BARE_BUILD_VERSION "0.289"' > $@
 	@echo '#define BARE_VCS_REVISION "$(NEW_GIT_VERSION)"' >> $@
 	@echo 'extern const char bare_build_version[];' >> $@
 	@echo 'extern const char bare_vcs_revision[];' >> $@
@@ -1588,7 +1550,7 @@ $(GENDIR)/version.cpp: makefile $(GENDIR)/git_desc | $(GEN_FOLDERS)
 	@echo 'const char build_version[] = BARE_BUILD_VERSION " (" BARE_VCS_REVISION ")";' >> $@
 else
 $(GENDIR)/version.cpp: makefile $(GENDIR)/git_desc | $(GEN_FOLDERS)
-	@echo #define BARE_BUILD_VERSION "0.265" > $@
+	@echo #define BARE_BUILD_VERSION "0.289" > $@
 	@echo #define BARE_VCS_REVISION "$(NEW_GIT_VERSION)" >> $@
 	@echo extern const char bare_build_version[]; >> $@
 	@echo extern const char bare_vcs_revision[]; >> $@
@@ -1631,7 +1593,7 @@ tests: $(REGTESTS)
 cleansrc:
 	@echo Cleaning up tabs/spaces/end of lines....
 ifeq (posix,$(SHELLTYPE))
-	$(SILENT) find src \( \
+	$(SILENT)- find src \( \
 		-name \*.c -o -name \*.cpp -o \
 		-name \*.h -o -name \*.hpp -o -name \*.hxx -o \
 		-name \*.ipp -o \
@@ -1639,16 +1601,19 @@ ifeq (posix,$(SHELLTYPE))
 		-name \*.lay -o \
 		-name \*.lst \
 		\) -print0 | xargs -0 -n 20 ./srcclean >&2
-	$(SILENT) find hash    \( -name \*.hsi -o -name \*.xml  \) -print0 | xargs -0 -n 20 ./srcclean >&2
-	$(SILENT) find bgfx    \( -name \*.json                 \) -print0 | xargs -0 -n 20 ./srcclean >&2
-	$(SILENT) find plugins \( -name \*.lua -o -name \*.json \) -print0 | xargs -0 -n 20 ./srcclean >&2
-	$(SILENT) find scripts \( -name \*.lua                  \) -print0 | xargs -0 -n 20 ./srcclean >&2
+	$(SILENT)- find hash                     \( -name \*.hsi -o -name \*.xml  \) -print0 | xargs -0 -n 20 ./srcclean >&2
+	$(SILENT)- find bgfx                     \( -name \*.json                 \) -print0 | xargs -0 -n 20 ./srcclean >&2
+	$(SILENT)- find plugins                  \( -name \*.lua -o -name \*.json \) -print0 | xargs -0 -n 20 ./srcclean >&2
+	$(SILENT)- find scripts                  \( -name \*.lua                  \) -print0 | xargs -0 -n 20 ./srcclean >&2
+	$(SILENT)- find ini/examples ini/presets \( -name \*.ini                  \) -print0 | xargs -0 -n 20 ./srcclean >&2
 else
-	$(shell for /r src     %%i in (*.c, *.cpp, *.h, *.hpp, *.hxx, *.ipp, *.mm, *.lay, *.lst) do srcclean %%i >&2 )
-	$(shell for /r hash    %%i in (*.hsi, *.xml)  do srcclean %%i >&2 )
-	$(shell for /r bgfx    %%i in (*.json)        do srcclean %%i >&2 )
-	$(shell for /r plugins %%i in (*.lua, *.json) do srcclean %%i >&2 )
-	$(shell for /r scripts %%i in (*.lua)         do srcclean %%i >&2 )
+	$(shell for /r src          %%i in (*.c, *.cpp, *.h, *.hpp, *.hxx, *.ipp, *.mm, *.lay, *.lst) do srcclean %%i >&2 )
+	$(shell for /r hash         %%i in (*.hsi, *.xml)  do srcclean %%i >&2 )
+	$(shell for /r bgfx         %%i in (*.json)        do srcclean %%i >&2 )
+	$(shell for /r plugins      %%i in (*.lua, *.json) do srcclean %%i >&2 )
+	$(shell for /r scripts      %%i in (*.lua)         do srcclean %%i >&2 )
+	$(shell for /r ini/examples %%i in (*.ini)         do srcclean %%i >&2 )
+	$(shell for /r ini/presets  %%i in (*.ini)         do srcclean %%i >&2 )
 endif
 
 #-------------------------------------------------
@@ -1686,8 +1651,6 @@ CPPCHECK_PARAMS += -I3rdparty/bx/include
 CPPCHECK_PARAMS += -I$(BUILDDIR)/generated/emu
 CPPCHECK_PARAMS += -I$(BUILDDIR)/generated/emu/layout
 CPPCHECK_PARAMS += -I$(BUILDDIR)/generated/mame/layout
-CPPCHECK_PARAMS += -DX64_WINDOWS_ABI
-CPPCHECK_PARAMS += -DPTR64=1
 CPPCHECK_PARAMS += -DMAME_DEBUG
 CPPCHECK_PARAMS += -DMAME_PROFILER
 CPPCHECK_PARAMS += -DCRLF=3
@@ -1695,7 +1658,6 @@ CPPCHECK_PARAMS += -DLSB_FIRST
 ifndef USE_SYSTEM_LIB_FLAC
 CPPCHECK_PARAMS += -DFLAC__NO_DLL
 endif
-CPPCHECK_PARAMS += -DNATIVE_DRC=drcbe_x64
 CPPCHECK_PARAMS += -DLUA_COMPAT_APIINTCASTS
 CPPCHECK_PARAMS += -DWIN32
 CPPCHECK_PARAMS += -D__GNUC__

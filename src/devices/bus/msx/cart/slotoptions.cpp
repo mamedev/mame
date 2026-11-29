@@ -4,6 +4,7 @@
 #include "slotoptions.h"
 
 namespace bus::msx::cart::slotoptions {
+
 char const *const ARC             = "arc";
 char const *const ASCII8          = "ascii8";
 char const *const ASCII8_SRAM     = "ascii8_sram";
@@ -31,6 +32,7 @@ char const *const DISK_NMS1200    = "disk_nms1200";
 char const *const DISK_TADPF550   = "disk_tadpf550";
 char const *const DISK_VY0010     = "disk_vy0010";
 char const *const DOOLY           = "dooly";
+char const *const DOUBLE_RAM      = "double_ram";
 char const *const EASISPEECH      = "easispeech";
 char const *const EC701           = "ec701";
 char const *const FMPAC           = "fmpac";
@@ -82,11 +84,13 @@ char const *const SLOTEXP         = "slotexp";
 char const *const SOFTCARD        = "softcard";
 char const *const SOUND_SNATCHER  = "sound_snatcher";
 char const *const SOUND_SDSNATCH  = "sound_sdsnatch";
+char const *const SUNRISE_ATAIDE  = "sunrise_ataide";
 char const *const SUNRISE_SCC     = "sunrise_scc";
 char const *const SUPER_SWANGI    = "super_swangi";
 char const *const SUPERLODERUNNER = "superloderunner";
 char const *const SYNTHESIZER     = "synthesizer";
 char const *const UCN01           = "ucn01";
+char const *const VIDEO80         = "video80";
 
 } // namespace bus::msx::cart::slotoptions
 

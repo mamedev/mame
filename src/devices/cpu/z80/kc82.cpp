@@ -64,11 +64,11 @@ void kc82_device::device_start()
 
 	for (int n = 1; n <= 4; n++)
 	{
-		state_add(KC82_B1 + n - 1, string_format("B%d", n).c_str(), m_mmu_b[n],
+		state_add(KC82_B1 + n - 1, string_format("B%d", n), m_mmu_b[n],
 			[this, n](u8 data) { m_mmu_b[n] = data; mmu_remap_pages(); }
 		).mask(0x3f);
 		if (n != 4)
-			state_add(KC82_A1 + n - 1, string_format("A%d", n).c_str(), m_mmu_a[n],
+			state_add(KC82_A1 + n - 1, string_format("A%d", n), m_mmu_a[n],
 				[this, n](u16 data) { m_mmu_a[n] = data; mmu_remap_pages(); }
 			).mask(0x3ff);
 	}
@@ -228,7 +228,7 @@ void kc82_device::data_write(u16 addr, u8 value)
 
 u8 kc82_device::opcode_read()
 {
-	u32 pc = m_pc.w.l + m_mmu_base[m_pc.b.h >> 2];
+	u32 pc = m_pc.w + m_mmu_base[m_pc.b.h >> 2];
 	// no refresh
 	return m_opcodes.read_byte(pc);
 }
@@ -240,6 +240,6 @@ u8 kc82_device::opcode_read()
 
 u8 kc82_device::arg_read()
 {
-	u32 pc = m_pc.w.l + m_mmu_base[m_pc.b.h >> 2];
+	u32 pc = m_pc.w + m_mmu_base[m_pc.b.h >> 2];
 	return m_args.read_byte(pc);
 }

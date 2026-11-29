@@ -47,13 +47,15 @@ public:
 	void write_scl(int state);
 	void write_wc(int state);
 	int read_sda();
+	void reset_bus(int sda, int scl);
+	void power_cycle(int sda, int scl);
 
 protected:
 	// construction/destruction
 	i2cmem_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, int read_page_size, int write_page_size, int data_size);
 
 	// device-level overrides
-	virtual void device_start() override;
+	virtual void device_start() override ATTR_COLD;
 
 	// device_nvram_interface overrides
 	virtual void nvram_default() override;
@@ -115,6 +117,7 @@ DECLARE_I2C_DEVICE(x2404p);
 DECLARE_I2C_DEVICE(24c08);
 DECLARE_I2C_DEVICE(24c16);
 DECLARE_I2C_DEVICE(24c64);
+DECLARE_I2C_DEVICE(24c65);
 DECLARE_I2C_DEVICE(24c128);
 DECLARE_I2C_DEVICE(24c256);
 DECLARE_I2C_DEVICE(24c512);
@@ -132,6 +135,7 @@ DECLARE_DEVICE_TYPE(I2C_X2404P,  i2c_x2404p_device)
 DECLARE_DEVICE_TYPE(I2C_24C08,   i2c_24c08_device)
 DECLARE_DEVICE_TYPE(I2C_24C16,   i2c_24c16_device)
 DECLARE_DEVICE_TYPE(I2C_24C64,   i2c_24c64_device)
+DECLARE_DEVICE_TYPE(I2C_24C65,   i2c_24c65_device)
 DECLARE_DEVICE_TYPE(I2C_24C128,  i2c_24c128_device)
 DECLARE_DEVICE_TYPE(I2C_24C256,  i2c_24c256_device)
 DECLARE_DEVICE_TYPE(I2C_24C512,  i2c_24c512_device)

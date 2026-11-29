@@ -46,7 +46,6 @@ Note that left-most digit is not wired up, and therefore will always be blank.
 #include "machine/timer.h"
 #include "imagedev/cassette.h"
 #include "speaker.h"
-#include "utf8.h"
 
 #include "acrnsys1.lh"
 
@@ -68,7 +67,7 @@ public:
 	void acrnsys1(machine_config &config);
 
 protected:
-	virtual void machine_start() override;
+	virtual void machine_start() override ATTR_COLD;
 
 private:
 	required_device<cpu_device> m_maincpu;
@@ -82,7 +81,7 @@ private:
 	void acrnsys1_led_segment_w(uint8_t data);
 	TIMER_DEVICE_CALLBACK_MEMBER(kansas_w);
 	TIMER_DEVICE_CALLBACK_MEMBER(kansas_r);
-	void mem_map(address_map &map);
+	void mem_map(address_map &map) ATTR_COLD;
 
 	uint8_t m_digit = 0;
 	uint8_t m_cass_data[4]{};
@@ -94,8 +93,6 @@ private:
 
 void acrnsys1_state::machine_start()
 {
-	m_display.resolve();
-
 	save_item(NAME(m_digit));
 	save_item(NAME(m_cass_data));
 	save_item(NAME(m_cassbit));
@@ -231,13 +228,13 @@ static INPUT_PORTS_START( acrnsys1 )
 
 	PORT_START("X6")
 	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME("E") PORT_CODE(KEYCODE_E) PORT_CHAR('E')
-	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME(UTF8_UP) PORT_CODE(KEYCODE_UP) PORT_CHAR('^')
+	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME(u8"\u2191") PORT_CODE(KEYCODE_UP) PORT_CHAR('^') // U+2191 = ↑
 	PORT_BIT(0x20, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME("6") PORT_CODE(KEYCODE_6) PORT_CHAR('6')
 	PORT_BIT(0xc7, IP_ACTIVE_LOW, IPT_UNUSED)
 
 	PORT_START("X7")
 	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME("F") PORT_CODE(KEYCODE_F) PORT_CHAR('F')
-	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME(UTF8_DOWN) PORT_CODE(KEYCODE_DOWN) PORT_CHAR('V')
+	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME(u8"\u2193") PORT_CODE(KEYCODE_DOWN) PORT_CHAR('V') // U+2193 = ↓
 	PORT_BIT(0x20, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME("7") PORT_CODE(KEYCODE_7) PORT_CHAR('7')
 	PORT_BIT(0xc7, IP_ACTIVE_LOW, IPT_UNUSED)
 
@@ -275,7 +272,7 @@ void acrnsys1_state::acrnsys1(machine_config &config)
 	b1.out_a().set(FUNC(acrnsys1_state::ins8154_b1_port_a_w));
 	b1.out_b().set(FUNC(acrnsys1_state::acrnsys1_led_segment_w));
 
-	TTL74145(config, m_ttl74145, 0);
+	TTL74145(config, m_ttl74145);
 
 	CASSETTE(config, m_cass);
 	m_cass->set_default_state(CASSETTE_STOPPED | CASSETTE_SPEAKER_ENABLED | CASSETTE_MOTOR_ENABLED);

@@ -796,7 +796,7 @@ void i386_device::i386_mov_rm16_sreg()     // Opcode 0x8c
 			STORE_RM16(modrm, m_sreg[s].selector);
 		CYCLES(CYCLES_MOV_SREG_REG);
 	} else {
-		uint32_t ea = GetEA(modrm,1);
+		uint32_t ea = GetEA(modrm,1,2);
 		WRITE16(ea, m_sreg[s].selector);
 		CYCLES(CYCLES_MOV_SREG_MEM);
 	}
@@ -813,7 +813,7 @@ void i386_device::i386_mov_sreg_rm16()     // Opcode 0x8e
 		selector = LOAD_RM16(modrm);
 		CYCLES(CYCLES_MOV_REG_SREG);
 	} else {
-		uint32_t ea = GetEA(modrm,0);
+		uint32_t ea = GetEA(modrm,0,2);
 		selector = READ16(ea);
 		CYCLES(CYCLES_MOV_MEM_SREG);
 	}
@@ -990,7 +990,7 @@ void i386_device::i386_arpl()           // Opcode 0x63
 		SetZF(flag);
 	}
 	else
-		i386_trap(6, 0, 0);  // invalid opcode in real mode or v8086 mode
+		i386_trap(6, 0);  // invalid opcode in real mode or v8086 mode
 }
 
 void i386_device::i386_push_i8()           // Opcode 0x6a
@@ -1278,7 +1278,14 @@ void i386_device::i386_repeat(int invert_flag)
 			count = --REG32(ECX);
 		else
 			count = --REG16(CX);
-		if (m_cycles <= 0)
+		if (count && m_TF && (!flag || (invert_flag ? !*flag : *flag)))
+		{
+			// single-step trap after each iteration, return to the string instruction
+			m_eip = m_prev_eip;
+			CHANGE_PC(m_eip);
+			return;
+		}
+		if (count && (m_cycles <= 0))
 			goto outofcycles;
 	}
 	while( count && (!flag || (invert_flag ? !*flag : *flag)) );
@@ -2156,7 +2163,7 @@ void i386_device::i386_groupF6_8()         // Opcode 0xf6
 							m_CF = 1;
 					}
 				} else {
-					i386_trap(0, 0, 0);
+					i386_trap(0, 0);
 				}
 			}
 			break;
@@ -2177,7 +2184,7 @@ void i386_device::i386_groupF6_8()         // Opcode 0xf6
 				if( src ) {
 					remainder = quotient % (int16_t)(int8_t)src;
 					result = quotient / (int16_t)(int8_t)src;
-					if( result > 0xff ) {
+					if( result > 0x7f || result < -0x80 ) {
 						/* TODO: Divide error */
 					} else {
 						REG8(AH) = (uint8_t)remainder & 0xff;
@@ -2188,7 +2195,7 @@ void i386_device::i386_groupF6_8()         // Opcode 0xf6
 							m_CF = 1;
 					}
 				} else {
-					i386_trap(0, 0, 0);
+					i386_trap(0, 0);
 				}
 			}
 			break;
@@ -2341,7 +2348,7 @@ void i386_device::i386_int3()              // Opcode 0xcc
 {
 	CYCLES(CYCLES_INT3);
 	m_ext = 0; // not an external interrupt
-	i386_trap(3, 1, 0);
+	i386_trap(3, 1);
 	m_ext = 1;
 }
 
@@ -2350,7 +2357,7 @@ void i386_device::i386_int()               // Opcode 0xcd
 	int interrupt = FETCH();
 	CYCLES(CYCLES_INT);
 	m_ext = 0; // not an external interrupt
-	i386_trap(interrupt, 1, 0);
+	i386_trap(interrupt, 1);
 	m_ext = 1;
 }
 
@@ -2358,7 +2365,7 @@ void i386_device::i386_into()              // Opcode 0xce
 {
 	if( m_OF ) {
 		m_ext = 0;
-		i386_trap(4, 1, 0);
+		i386_trap(4, 1);
 		m_ext = 1;
 		CYCLES(CYCLES_INTO_OF1);
 	}
@@ -2371,6 +2378,12 @@ void i386_device::i386_into()              // Opcode 0xce
 static uint32_t i386_escape_ea;   // hack around GCC 4.6 error because we need the side effects of GetEA()
 void i386_device::i386_escape()            // Opcodes 0xd8 - 0xdf
 {
+	// with no coprocessor, TS or EM set traps
+	if (m_cr[0] & (CR0_TS | CR0_EM))
+	{
+		i386_trap(FAULT_NM, 0);
+		return;
+	}
 	uint8_t modrm = FETCH();
 	if(modrm < 0xc0)
 	{
@@ -2479,7 +2492,7 @@ void i386_device::i386_aam()               // Opcode 0xd4
 
 	if(!i)
 	{
-		i386_trap(0, 0, 0);
+		i386_trap(0, 0);
 		return;
 	}
 	REG8(AH) = tempAL / i;
@@ -2501,7 +2514,7 @@ void i386_device::i386_wait()              // Opcode 0x9B
 {
 	if ((m_cr[0] & (CR0_TS | CR0_MP)) == (CR0_TS | CR0_MP))
 	{
-		i386_trap(FAULT_NM, 0, 0);
+		i386_trap(FAULT_NM, 0);
 		return;
 	}
 	// TODO
@@ -2597,7 +2610,7 @@ void i386_device::i386_loadall()       // Opcode 0x0f 0x07 (0x0f 0x05 on 80286),
 void i386_device::i386_invalid()
 {
 	report_invalid_opcode();
-	i386_trap(6, 0, 0);
+	i386_trap(6, 0);
 }
 
 void i386_device::i386_xlat()          // Opcode 0xd7

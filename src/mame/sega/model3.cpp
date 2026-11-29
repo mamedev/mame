@@ -15,7 +15,8 @@
     Step 2.1: 166 MHz PPC, same 3D engine as 2.0, differences unknown
 
     Game status:
-    vf3/vf3a/vf3tb - crashes
+    vf3/vf3a/vf3tb - crashes sometimes, performance dips at startup (illegal polygons filling the
+                     pipeline?), runs too slow during gameplay
     getbassur - works
     basssdx/getbass/getbassdx - I/O board error (?)
 
@@ -23,27 +24,28 @@
   * scuddxo - lots of GFX problems, hangs after a few seconds in test mode and in game.
   * scudplus/scudplusa - works
     lostwsga - works
-    vs215 - works
+    vs215 - works, can hang during gameplay (verify, may be fixed with scan timer rollover fix)
     lemans24 - works
-    vs29815 - massive memory trashing and page faults
+    vs29815 - reaches attract, graphics glitches
 
     vs2 - works
     harley - works
     skichamp - boots after skipping the drive board errors, massive slowdowns
-    srally2 - works
+    srally2 - works, uses JTAG patch, draws no polygon if coin is inserted at Sega logo
     srally2p/srally2pa/sraly2dx - needs specific JTAG patch / bypass
-    von2/von2a/von2o/von254g - works
+    von2/von2a/von2o/von254g - works, corrupted robot textures (mip mapping?)
     fvipers2 - crashes after player selection
-    vs298 - works, hangs with an onscreen error code
-    vs299/vs2v991 - works
+    vs298 - hangs with an onscreen "unknown error code" during attract, polygon covers most of the 3d.
+    vs299/vs2v991 - works, polygon covers most of the 3d.
     oceanhun - works
     lamachin - works
 
-  * dayto2pe - bug in DRC MMU page-fault handling, causes infinite loop at PC:0x2270 (or debug assert)
-  * daytona2 - As above
-    spikeout/spikeofe - As above.
+  * dayto2pe - works
+  * daytona2 - works
+    spikeout/spikeofe - works, severe texture glitches (mip mapping?),
+	                    throws "invalid config detected" when exiting service mode
  ** dirtdvls/dirtdvlau/dirtdvlj/dirtdvlu - works
-    swtrilgy - works
+    swtrilgy - works, black screen in service mode
     swtrilga - doesn't pass "Wait Setup the Feedback Leaver"
     swtrilgyp - works if you wait past "Wait Setup the Feedback Leaver"
     magtruck - works, broken FPU values in matrices during 2nd part of attract mode (cpu core bug?)
@@ -620,24 +622,6 @@ Video Board
 |                                                                                         M5M4V4169 |
 |                                                                                         M5M4V4169 |
 |  ADV7120KP30                                                                                      |
-|                                                                                                   |
-|                                                                                                   |
-|            M5M410092FP                       M5M410092FP                                M5M4V4169 |
-|  SEGA      (TQFP128)                         (TQFP128)                                  M5M4V4169 |
-|  315-6061              M5M410092FP                                                                |
-|  (BGA)                 (TQFP128)                                                        M5M4V4169 |
-|            M5M410092FP                                                                  M5M4V4169 |
-|            (TQFP128)       M5M410092FP                                                            |
-|                            (TQFP128)         SEGA                      SEGA             M5M4V4169 |
-|     SEGA      M5M410092FP                    315-6059                  315-6060         M5M4V4169 |
-|     315-5648  (TQFP128)      M5M410092FP     (BGA)                     (BGA)                      |
-|     (QFP64)                  (TQFP128)                    SEGA                                    |
-|                                                           315-6060                      M5M4V4169 |
-|                                                           (BGA)                         M5M4V4169 |
-|                                                                                                   |
-|                                                                                         M5M4V4169 |
-|                                                                                         M5M4V4169 |
-|  ADV7120KP30                                                                                      |
 |  (PLCC44)                                                                                         |
 |                                                   M5M4V4169  M5M4V4169  M5M4V4169  M5M4V4169      |
 |                                                   M5M4V4169  M5M4V4169  M5M4V4169  M5M4V4169      |
@@ -743,7 +727,9 @@ JP4/5/6/7 - Jumpers to configure ROMs
 #include "315_5296.h"
 #include "machine/clock.h"
 #include "machine/eepromser.h"
-#include "machine/53c810.h"
+#include "bus/pci/ncr53c810.h"
+#include "machine/mpc105.h"
+#include "machine/mpc106.h"
 #include "machine/nvram.h"
 #include "m3comm.h"
 #include "speaker.h"
@@ -756,7 +742,6 @@ void model3_state::update_irq_state()
 	{
 //      printf("IRQ set: state %x enable %x scsi %x\n", m_irq_state, m_irq_enable, m_scsi_irq_state);
 		m_maincpu->set_input_line(PPC_IRQ, ASSERT_LINE);
-		m_scsi_irq_state = 0;
 	}
 	else
 	{
@@ -775,520 +760,31 @@ void model3_state::set_irq_line(uint8_t bit, int line)
 }
 
 
-/*****************************************************************************/
-/* Motorola MPC105 PCI Bridge/Memory Controller */
-
-
-uint32_t model3_state::pci_device_get_reg()
+// Both PCI DMA sources share the board's SCSI interrupt input.
+int model3_state::map_pci_pin(int pin)
 {
-	int device = m_pci_device;
-	int reg = m_pci_reg;
-
-	switch(device)
-	{
-		case 11:        /* ??? */
-			switch(reg)
-			{
-				case 0x14:  return 0;       /* ??? */
-				default:
-					logerror("pci_device_get_reg: Device 11, unknown reg %02X", reg);
-					break;
-			}
-			[[fallthrough]]; // FIXME: really?
-
-		case 13:        /* Real3D Controller chip */
-			switch(reg)
-			{
-				case 0:     return m_real3d_device_id;  /* PCI Vendor ID & Device ID */
-				default:
-					logerror("pci_device_get_reg: Real3D controller, unknown reg %02X", reg);
-					break;
-			}
-			break;
-
-		case 14:        /* NCR 53C810 SCSI Controller */
-			switch(reg)
-			{
-				case 0:     return 0x00011000;      /* PCI Vendor ID (0x1000 = LSI Logic) */
-				default:
-					logerror("pci_device_get_reg: SCSI Controller, unknown reg %02X", reg);
-					break;
-			}
-			break;
-		case 16:        /* ??? (Used by Daytona 2) */
-			switch(reg)
-			{
-				case 0:     return 0x182711db;      /* PCI Vendor ID & Device ID, 315-6183 ??? */
-				default:
-					logerror("pci_device_get_reg: Device 16, unknown reg %02X", reg);
-					break;
-			}
-			break;
-
-		default:
-			logerror("pci_device_get_reg: Unknown device %d, reg %02X", device, reg);
-			break;
-	}
-
-	return 0;
+	return pin;
 }
 
-void model3_state::pci_device_set_reg(uint32_t value)
-{
-	int device = m_pci_device;
-	int reg = m_pci_reg;
-
-	switch(device)
-	{
-		case 11:        /* Unknown device for now !!! */
-			switch(reg)
-			{
-				case 0x01:      /* ??? */
-					break;
-				case 0x04:      /* ??? */
-					break;
-				case 0x10:      /* ??? */
-					break;
-				case 0x11:
-					break;
-				case 0x14:      /* ??? */
-					break;
-				default:
-					logerror("pci_device_set_reg: Unknown device (11), unknown reg %02X %08X", reg, value);
-					break;
-			}
-			break;
-
-		case 13:        /* Real3D Controller chip */
-			switch(reg)
-			{
-				case 0x01:      /* ??? */
-					break;
-				case 0x03:
-					break;
-				case 0x04:      /* ??? */
-					break;
-				default:
-					logerror("pci_device_set_reg: Real3D controller, unknown reg %02X %08X", reg, value);
-					break;
-			}
-			break;
-
-		case 14:        /* NCR 53C810 SCSI Controller */
-			switch(reg)
-			{
-				case 0x04/4:    /* Status / Command */
-					break;
-				case 0x0c/4:    /* Header Type / Latency Timer / Cache Line Size */
-					break;
-				case 0x14/4:    /* Base Address One (Memory) */
-					break;
-				default:
-					logerror("pci_device_set_reg: SCSI Controller, unknown reg %02X, %08X", reg, value);
-					break;
-			}
-			break;
-
-		case 16:        /* ??? (Used by Daytona 2) */
-			switch(reg)
-			{
-				case 4:         /* Base address ? (set to 0xC3000000) */
-					break;
-				default:
-					logerror("pci_device_set_reg: Device 16, unknown reg %02X, %08X", reg, value);
-					break;
-			}
-			break;
-
-		default:
-			logerror("pci_device_set_reg: Unknown device %d, reg %02X, %08X", device, reg, value);
-			break;
-	}
-}
-
-uint64_t model3_state::mpc105_addr_r(offs_t offset, uint64_t mem_mask)
-{
-	if (ACCESSING_BITS_32_63)
-	{
-		return (uint64_t)m_mpc105_addr << 32;
-	}
-	return 0;
-}
-
-void model3_state::mpc105_addr_w(offs_t offset, uint64_t data, uint64_t mem_mask)
-{
-	if (ACCESSING_BITS_32_63)
-	{
-		uint32_t d = swapendian_int32((uint32_t)(data >> 32));
-		m_mpc105_addr = data >> 32;
-
-		m_pci_bus = (d >> 16) & 0xff;
-		m_pci_device = (d >> 11) & 0x1f;
-		m_pci_function = (d >> 8) & 0x7;
-		m_pci_reg = (d >> 2) & 0x3f;
-	}
-}
-
-uint64_t model3_state::mpc105_data_r()
-{
-	if(m_pci_device == 0) {
-		return ((uint64_t)(swapendian_int32(m_mpc105_regs[(m_pci_reg/2)+1])) << 32) |
-				((uint64_t)(swapendian_int32(m_mpc105_regs[(m_pci_reg/2)+0])));
-	}
-	return swapendian_int32(pci_device_get_reg());
-}
-
-void model3_state::mpc105_data_w(offs_t offset, uint64_t data, uint64_t mem_mask)
-{
-	if(m_pci_device == 0) {
-		m_mpc105_regs[(m_pci_reg/2)+1] = swapendian_int32((uint32_t)(data >> 32));
-		m_mpc105_regs[(m_pci_reg/2)+0] = swapendian_int32((uint32_t)(data));
-		return;
-	}
-	if (ACCESSING_BITS_0_31)
-	{
-		pci_device_set_reg(swapendian_int32((uint32_t)data));
-	}
-}
-
-uint64_t model3_state::mpc105_reg_r(offs_t offset)
-{
-	return ((uint64_t)(m_mpc105_regs[(offset*2)+0]) << 32) |
-			(uint64_t)(m_mpc105_regs[(offset*2)+1]);
-}
-
-void model3_state::mpc105_reg_w(offs_t offset, uint64_t data)
-{
-	m_mpc105_regs[(offset*2)+0] = (uint32_t)(data >> 32);
-	m_mpc105_regs[(offset*2)+1] = (uint32_t)data;
-}
-
-void model3_state::mpc105_init()
-{
-	/* set reset values */
-	memset(m_mpc105_regs, 0, sizeof(m_mpc105_regs));
-	m_mpc105_regs[0x00/4] = 0x00011057;      /* Vendor ID & Device ID */
-	m_mpc105_regs[0x04/4] = 0x00800006;      /* PCI Command & PCI Status */
-	m_mpc105_regs[0x08/4] = 0x00060000;      /* Class code */
-	m_mpc105_regs[0xa8/4] = 0x0010ff00;      /* Processor interface configuration 1 */
-	m_mpc105_regs[0xac/4] = 0x060c000c;      /* Processor interface configuration 2 */
-	m_mpc105_regs[0xb8/4] = 0x04000000;
-	m_mpc105_regs[0xf0/4] = 0x0000ff02;      /* Memory control configuration 1 */
-	m_mpc105_regs[0xf4/4] = 0x00030000;      /* Memory control configuration 2 */
-	m_mpc105_regs[0xfc/4] = 0x00000010;      /* Memory control configuration 4 */
-}
-
-/*****************************************************************************/
-/* Motorola MPC106 PCI Bridge/Memory Controller */
-
-
-uint64_t model3_state::mpc106_addr_r(offs_t offset, uint64_t mem_mask)
-{
-	if (ACCESSING_BITS_32_63)
-	{
-		return (uint64_t)m_mpc106_addr << 32;
-	}
-	return 0;
-}
-
-void model3_state::mpc106_addr_w(offs_t offset, uint64_t data, uint64_t mem_mask)
-{
-	if (ACCESSING_BITS_32_63)
-	{
-		uint32_t d = swapendian_int32((uint32_t)(data >> 32));
-
-		if (((d >> 8) & 0xffffff) == 0x800000)
-		{
-			m_mpc106_addr = d & 0xff;
-		}
-		else
-		{
-			m_mpc106_addr = data >> 32;
-
-			m_pci_bus = (d >> 16) & 0xff;
-			m_pci_device = (d >> 11) & 0x1f;
-			m_pci_function = (d >> 8) & 0x7;
-			m_pci_reg = (d >> 2) & 0x3f;
-		}
-	}
-}
-
-uint64_t model3_state::mpc106_data_r(offs_t offset, uint64_t mem_mask)
-{
-	if(m_pci_device == 0) {
-		return ((uint64_t)(swapendian_int32(m_mpc106_regs[(m_pci_reg/2)+1])) << 32) |
-				((uint64_t)(swapendian_int32(m_mpc106_regs[(m_pci_reg/2)+0])));
-	}
-	if (ACCESSING_BITS_32_63)
-	{
-		return (uint64_t)(swapendian_int32(pci_device_get_reg())) << 32;
-	}
-	else
-	{
-		return (uint64_t)(swapendian_int32(pci_device_get_reg()));
-	}
-}
-
-void model3_state::mpc106_data_w(offs_t offset, uint64_t data, uint64_t mem_mask)
-{
-	if(m_pci_device == 0) {
-		m_mpc106_regs[(m_pci_reg/2)+1] = swapendian_int32((uint32_t)(data >> 32));
-		m_mpc106_regs[(m_pci_reg/2)+0] = swapendian_int32((uint32_t)(data));
-		return;
-	}
-	if (ACCESSING_BITS_0_31)
-	{
-		pci_device_set_reg(swapendian_int32((uint32_t)data));
-	}
-}
-
-uint64_t model3_state::mpc106_reg_r(offs_t offset)
-{
-	return ((uint64_t)(m_mpc106_regs[(offset*2)+0]) << 32) |
-			(uint64_t)(m_mpc106_regs[(offset*2)+1]);
-}
-
-void model3_state::mpc106_reg_w(offs_t offset, uint64_t data)
-{
-	m_mpc106_regs[(offset*2)+0] = (uint32_t)(data >> 32);
-	m_mpc106_regs[(offset*2)+1] = (uint32_t)data;
-}
-
-void model3_state::mpc106_init()
-{
-	/* set reset values */
-	memset(m_mpc106_regs, 0, sizeof(m_mpc106_regs));
-	m_mpc106_regs[0x00/4] = 0x00021057;      /* Vendor ID & Device ID */
-	m_mpc106_regs[0x04/4] = 0x00800006;      /* PCI Command & PCI Status */
-	m_mpc106_regs[0x08/4] = 0x00060000;      /* Class code */
-	m_mpc106_regs[0x0c/4] = 0x00000800;      /* Cache line size */
-	m_mpc106_regs[0x70/4] = 0x00cd0000;      /* Output driver control */
-	m_mpc106_regs[0xa8/4] = 0x0010ff00;      /* Processor interface configuration 1 */
-	m_mpc106_regs[0xac/4] = 0x060c000c;      /* Processor interface configuration 2 */
-	m_mpc106_regs[0xb8/4] = 0x04000000;
-	m_mpc106_regs[0xc0/4] = 0x00000100;      /* Error enabling 1 */
-	m_mpc106_regs[0xe0/4] = 0x00420fff;      /* Emulation support configuration 1 */
-	m_mpc106_regs[0xe8/4] = 0x00200000;      /* Emulation support configuration 2 */
-	m_mpc106_regs[0xf0/4] = 0x0000ff02;      /* Memory control configuration 1 */
-	m_mpc106_regs[0xf4/4] = 0x00030000;      /* Memory control configuration 2 */
-	m_mpc106_regs[0xfc/4] = 0x00000010;      /* Memory control configuration 4 */
-}
-
-/*****************************************************************************/
-
-uint64_t model3_state::scsi_r(offs_t offset, uint64_t mem_mask)
-{
-	int reg = offset*8;
-	uint64_t r = 0;
-	if (ACCESSING_BITS_56_63) {
-		r |= (uint64_t)m_lsi53c810->reg_r(reg+0) << 56;
-	}
-	if (ACCESSING_BITS_48_55) {
-		r |= (uint64_t)m_lsi53c810->reg_r(reg+1) << 48;
-	}
-	if (ACCESSING_BITS_40_47) {
-		r |= (uint64_t)m_lsi53c810->reg_r(reg+2) << 40;
-	}
-	if (ACCESSING_BITS_32_39) {
-		r |= (uint64_t)m_lsi53c810->reg_r(reg+3) << 32;
-	}
-	if (ACCESSING_BITS_24_31) {
-		r |= (uint64_t)m_lsi53c810->reg_r(reg+4) << 24;
-	}
-	if (ACCESSING_BITS_16_23) {
-		r |= (uint64_t)m_lsi53c810->reg_r(reg+5) << 16;
-	}
-	if (ACCESSING_BITS_8_15) {
-		r |= (uint64_t)m_lsi53c810->reg_r(reg+6) << 8;
-	}
-	if (ACCESSING_BITS_0_7) {
-		r |= (uint64_t)m_lsi53c810->reg_r(reg+7) << 0;
-	}
-
-	return r;
-}
-
-void model3_state::scsi_w(offs_t offset, uint64_t data, uint64_t mem_mask)
-{
-	int reg = offset*8;
-	if (ACCESSING_BITS_56_63) {
-		m_lsi53c810->reg_w(reg+0, data >> 56);
-	}
-	if (ACCESSING_BITS_48_55) {
-		m_lsi53c810->reg_w(reg+1, data >> 48);
-	}
-	if (ACCESSING_BITS_40_47) {
-		m_lsi53c810->reg_w(reg+2, data >> 40);
-	}
-	if (ACCESSING_BITS_32_39) {
-		m_lsi53c810->reg_w(reg+3, data >> 32);
-	}
-	if (ACCESSING_BITS_24_31) {
-		m_lsi53c810->reg_w(reg+4, data >> 24);
-	}
-	if (ACCESSING_BITS_16_23) {
-		m_lsi53c810->reg_w(reg+5, data >> 16);
-	}
-	if (ACCESSING_BITS_8_15) {
-		m_lsi53c810->reg_w(reg+6, data >> 8);
-	}
-	if (ACCESSING_BITS_0_7) {
-		m_lsi53c810->reg_w(reg+7, data >> 0);
-	}
-}
-
-uint32_t model3_state::scsi_fetch(uint32_t dsp)
-{
-	const uint32_t result = m_maincpu->space(AS_PROGRAM).read_dword(dsp);
-	return swapendian_int32(result);
-}
-
-void model3_state::scsi_irq_callback(int state)
+void model3_state::pci_irq(int line, int state)
 {
 	m_scsi_irq_state = state;
 	update_irq_state();
 }
 
-/*****************************************************************************/
-/* Real3D DMA */
-
-
-uint64_t model3_state::real3d_dma_r(offs_t offset, uint64_t mem_mask)
-{
-	switch(offset)
-	{
-		case 1:
-			return (m_dma_irq << 24) | (m_dma_endian << 8) | m_dma_busy;
-		case 2:
-			if(ACCESSING_BITS_0_31) {
-				return m_dma_data;
-			}
-			break;
-	}
-	osd_printf_debug("real3d_dma_r: %08X, %016X\n", offset, mem_mask);
-	return 0;
-}
-
-void model3_state::real3d_dma_w(offs_t offset, uint64_t data, uint64_t mem_mask)
-{
-	switch(offset)
-	{
-		case 0:
-			if(ACCESSING_BITS_32_63) {      /* DMA source address */
-				m_dma_source = swapendian_int32((uint32_t)(data >> 32));
-				return;
-			}
-			if(ACCESSING_BITS_0_31) {       /* DMA destination address */
-				m_dma_dest = swapendian_int32((uint32_t)(data));
-				return;
-			}
-			break;
-		case 1:
-			if(ACCESSING_BITS_32_63)        /* DMA length */
-			{
-				int length = swapendian_int32((uint32_t)(data >> 32)) * 4;
-				if (m_dma_endian & 0x80)
-				{
-					real3d_dma_callback(m_dma_source, m_dma_dest, length, 0);
-				}
-				else
-				{
-					real3d_dma_callback(m_dma_source, m_dma_dest, length, 1);
-				}
-				m_dma_irq |= 0x01;
-				scsi_irq_callback(1);
-				return;
-			}
-			else if(ACCESSING_BITS_16_23)
-			{
-				if(data & 0x10000) {
-					m_dma_irq &= ~0x1;
-					scsi_irq_callback(0);
-				}
-				return;
-			}
-			else if(ACCESSING_BITS_8_15)
-			{
-				m_dma_endian = (data >> 8) & 0xff;
-				return;
-			}
-			break;
-		case 2:
-			if(ACCESSING_BITS_32_63) {      /* DMA command */
-				uint32_t cmd = swapendian_int32((uint32_t)(data >> 32));
-				if(cmd & 0x20000000) {
-					m_dma_data = swapendian_int32(m_real3d_device_id);  /* (PCI Vendor & Device ID) */
-				}
-				else if(cmd & 0x80000000) {
-					m_dma_status ^= 0xffffffff;
-					m_dma_data = m_dma_status;
-				}
-				m_dma_busy = 0x80000000;
-				m_real3d_dma_timer->adjust(attotime::from_nsec(50000));
-				return;
-			}
-			if(ACCESSING_BITS_0_31) {       /* ??? */
-				m_dma_data = 0xffffffff;
-				return;
-			}
-			return;
-	}
-	logerror("real3d_dma_w: %08X, %08X%08X, %08X%08X", offset, (uint32_t)(data >> 32), (uint32_t)(data), (uint32_t)(mem_mask >> 32), (uint32_t)(mem_mask));
-}
-
-void model3_state::real3d_dma_callback(uint32_t src, uint32_t dst, int length, int byteswap)
-{
-	switch(dst >> 24)
-	{
-		case 0x88:      /* Display List End Trigger */
-			real3d_display_list_end();
-			break;
-		case 0x8c:      /* Display List RAM 2 */
-			real3d_display_list2_dma(src, dst, length, byteswap);
-			break;
-		case 0x8e:      /* Display List RAM 1 */
-			real3d_display_list1_dma(src, dst, length, byteswap);
-			break;
-		case 0x90:      /* VROM Texture Download */
-			real3d_vrom_texture_dma(src, dst, length, byteswap);
-			break;
-		case 0x94:      /* Texture FIFO */
-			real3d_texture_fifo_dma(src, length, byteswap);
-			break;
-		case 0x98:      /* Polygon RAM */
-			real3d_polygon_ram_dma(src, dst, length, byteswap);
-			break;
-		case 0x9c:      /* Unknown */
-			break;
-		default:
-			logerror("%s dma_callback: %08X, %08X, %d at %08X", machine().describe_context(), src, dst, length);
-			break;
-	}
-}
-
-/*****************************************************************************/
-
-void model3_state::configure_fast_ram()
+void model3_state::configure_cpu()
 {
 	/* set conservative DRC options */
 	m_maincpu->ppcdrc_set_options(PPCDRC_COMPATIBLE_OPTIONS);
 
-	/* configure fast RAM regions for DRC */
-	m_maincpu->ppcdrc_add_fastram(0x00000000, 0x007fffff, false, m_work_ram);
+	// RAM is decoded by the MPC10x, so no DRC fast RAM
 }
 
-TIMER_CALLBACK_MEMBER(model3_state::model3_sound_timer_tick)
+void model3_state::sound_ready_w(int state)
 {
-	if (m_sound_irq_enable)
-	{
-		set_irq_line(0x40, ASSERT_LINE);
-	}
+	set_irq_line(0x40, state);
 }
 
-TIMER_CALLBACK_MEMBER(model3_state::real3d_dma_timer_callback)
-{
-	m_dma_busy = 0;
-}
 
 /* IRQs */
 /*
@@ -1305,10 +801,8 @@ TIMER_CALLBACK_MEMBER(model3_state::real3d_dma_timer_callback)
     Un-syncing the interrupts breaks the progress bar in magtruck
 */
 
-TIMER_CALLBACK_MEMBER(model3_state::model3_scan_timer_tick)
+TIMER_CALLBACK_MEMBER(model3_state::scan_timer_tick)
 {
-	m_scan_timer->adjust(m_screen->time_until_pos(m_screen->vpos() + 1), m_screen->vpos() + 1);
-
 	int scanline = param;
 
 	if (scanline == 384)
@@ -1320,67 +814,67 @@ TIMER_CALLBACK_MEMBER(model3_state::model3_scan_timer_tick)
 		//if ((scanline & 0x1) == 0)
 			set_irq_line(0x0c, ASSERT_LINE);
 	}
+
+	scanline ++;
+	scanline %= m_screen->height();
+
+	m_scan_timer->adjust(m_screen->time_until_pos(scanline), scanline);
 }
 
-MACHINE_START_MEMBER(model3_state,model3_10)
+void model3_state::machine_start()
 {
-	configure_fast_ram();
+	configure_cpu();
+	m_host->set_ram_info(reinterpret_cast<u8 *>(&m_work_ram[0]), 0x800000);
 
-	m_sound_timer = timer_alloc(FUNC(model3_state::model3_sound_timer_tick), this);
-	m_real3d_dma_timer = timer_alloc(FUNC(model3_state::real3d_dma_timer_callback), this);
-	m_scan_timer = timer_alloc(FUNC(model3_state::model3_scan_timer_tick), this);
-}
-MACHINE_START_MEMBER(model3_state,model3_15)
-{
-	configure_fast_ram();
+	// board devices take priority over the host's PCI windows
+	address_space &space = m_maincpu->space(AS_PROGRAM);
+	space.install_device(0, 0xffffffff, *this, &model3_state::model3_board_mem);
+	if (subdevice("comm_board"))
+	{
+		space.install_device(0xc0000000, 0xc003ffff, *subdevice<m3comm_device>("comm_board"), &m3comm_device::m3_map);
+	}
+	if (m_cryptdevice)
+	{
+		space.install_device(0, 0xffffffff, *this, &model3_state::model3_crypt_mem);
+	}
 
-	m_sound_timer = timer_alloc(FUNC(model3_state::model3_sound_timer_tick), this);
-	m_real3d_dma_timer = timer_alloc(FUNC(model3_state::real3d_dma_timer_callback), this);
-	m_scan_timer = timer_alloc(FUNC(model3_state::model3_scan_timer_tick), this);
-}
-MACHINE_START_MEMBER(model3_state,model3_20)
-{
-	configure_fast_ram();
+	// 16 CROM banks follow the fixed 8 MiB
+	memory_region *const crom = memregion("user1");
+	if (crom->bytes() < 0x800000 * 17)
+	{
+		throw emu_fatalerror("user1 region must hold 17 banks of 8 MiB");
+	}
+	m_bank_crom->configure_entries(0, 16, crom->base() + 0x800000, 0x800000);
 
-	m_sound_timer = timer_alloc(FUNC(model3_state::model3_sound_timer_tick), this);
-	m_real3d_dma_timer = timer_alloc(FUNC(model3_state::real3d_dma_timer_callback), this);
-	m_scan_timer = timer_alloc(FUNC(model3_state::model3_scan_timer_tick), this);
-}
-MACHINE_START_MEMBER(model3_state,model3_21)
-{
-	configure_fast_ram();
-
-	m_sound_timer = timer_alloc(FUNC(model3_state::model3_sound_timer_tick), this);
-	m_real3d_dma_timer = timer_alloc(FUNC(model3_state::real3d_dma_timer_callback), this);
-	m_scan_timer = timer_alloc(FUNC(model3_state::model3_scan_timer_tick), this);
+	m_scan_timer = timer_alloc(FUNC(model3_state::scan_timer_tick), this);
+	save_item(NAME(m_irq_enable));
+	save_item(NAME(m_irq_state));
+	save_item(NAME(m_scsi_irq_state));
+	save_item(NAME(m_real3d_status));
+	save_item(NAME(m_dma_status));
 }
 
 void model3_state::model3_init(int step)
 {
 	m_step = step;
 
-	if (m_uart.found())
-		m_uart->write_cts(0);
-
-	m_sound_irq_enable = 0;
-	m_sound_timer->adjust(attotime::never);
+	m_uart->write_cts(0);
 
 	m_irq_enable = 0;
+	m_irq_state = 0;
 
-	m_pci_bus = 0;
-	m_pci_device = 0;
-	m_pci_function = 0;
-	m_pci_reg = 0;
+	m_real3d_status = 0;
+	m_dma_status = 0;
 
-	m_dma_busy = 0;
-	m_dma_irq = 0;
-	m_dma_endian = 0;
-	m_real3d_dma_timer->adjust(attotime::never);
+	m_bank_crom->set_entry(0); /* banked CROM */
 
-	m_bank_crom->set_base(memregion( "user1" )->base() + 0x800000 ); /* banked CROM */
-
-	membank("bank4")->set_base(memregion("samples")->base() + 0x200000);
-	membank("bank5")->set_base(memregion("samples")->base() + 0x600000);
+	auto const samples_region = memregion("samples");
+	assert(samples_region);
+	auto const samples_bytes = samples_region->bytes();
+	if (!samples_bytes || (samples_bytes % 0x800000))
+		throw emu_fatalerror("samples region size must be a multiple of 8 MiB");
+	for (unsigned i = 0; i < 2; ++i)
+		m_sound_bank->configure_entry(i, samples_region->base() + ((i * 0x800000) % samples_bytes));
 
 	// copy the 68k vector table into RAM
 	memcpy(m_soundram, memregion("audiocpu")->base(), 16);
@@ -1390,32 +884,6 @@ void model3_state::model3_init(int step)
 	m_m3_step = step; // step = BCD hardware rev.  0x10 for 1.0, 0x15 for 1.5, 0x20 for 2.0, etc.
 	tap_reset();
 
-	if (step < 0x20)
-	{
-		if (m_step15_with_mpc106)
-		{
-			mpc106_init();
-		}
-		else
-		{
-			mpc105_init();
-		}
-		m_real3d_device_id = 0x16c311db; /* PCI Vendor ID (11db = SEGA), Device ID (16c3 = 315-5827) */
-	}
-	else
-	{
-		mpc106_init();
-		// some step 2+ games need the older PCI ID (obvious symptom:
-		// vbl is enabled briefly then disabled so the game hangs)
-		if (m_step20_with_old_real3d)
-		{
-			m_real3d_device_id = 0x16c311db; /* PCI Vendor ID (11db = SEGA), Device ID (16c3 = 315-5827) */
-		}
-		else
-		{
-			m_real3d_device_id = 0x178611db; /* PCI Vendor ID (11db = SEGA), Device ID (1786 = 315-6022) */
-		}
-	}
 }
 
 //void model3_state::reset_model3_10() { model3_init(0x10); }
@@ -1469,9 +937,7 @@ void model3_state::lostwsga_ser1_w(uint8_t data)
 
 				// off-screen detect
 				case 8:
-					m_serial_fifo2 = 0;
-					if(ioport("OFFSCREEN")->read() & 0x01)
-						m_serial_fifo2 |= 0x01;
+					m_serial_fifo2 = ioport("OFFSCREEN")->read() & 0x03;
 					break;
 			}
 			break;
@@ -1540,33 +1006,13 @@ void model3_state::model3_sys_w(offs_t offset, uint64_t data, uint64_t mem_mask)
 			else logerror("m3_sys: unknown mask on IRQen write\n");
 			break;
 		case 0x18/8:
-			if ((mem_mask & 0xff000000) == 0xff000000)  // int ACK with bits in REVERSE ORDER from the other registers (Seeeee-gaaaa!)
-			{                       // may also be a secondary enable based on behavior of e.g. magtruck VBL handler
-//              uint32_t old_irq = m_irq_state;
-				uint8_t ack = (data>>24)&0xff, realack;
-				int i;
-
-				switch (ack)
-				{
-					case 0xff:  // no ack, do nothing
-						return;
-
-					default:
-						realack = 0xff; // default to all bits set, no clearing
-						for (i = 7; i >= 0; i--)
-						{
-							// if bit is clear, clear the bit on the opposite end
-							if (!(ack & (1<<i)))
-							{
-								realack &= ~(1<<(7-i));
-							}
-						}
-
-//                      printf("%x to ack (realack %x)\n", ack, realack);
-
-						m_irq_state &= realack;
-						break;
-				}
+			if ((mem_mask & 0xff000000) == 0xff000000)
+			{
+				// check irq status only
+				// - spikeout/spikeofe cares about this;
+				// - vs215o implies that the value written doesn't really matter
+				//   (writes the full range of 0-0xff), classifying this as a strobe only
+				update_irq_state();
 			}
 			else
 			{
@@ -1581,7 +1027,7 @@ void model3_state::model3_sys_w(offs_t offset, uint64_t data, uint64_t mem_mask)
 				data >>= 56;
 				data = (~data) & 0xf;
 
-				m_bank_crom->set_base(memregion( "user1" )->base() + 0x800000 + (data * 0x800000)); /* banked CROM */
+				m_bank_crom->set_entry(data); /* banked CROM */
 			}
 			if (ACCESSING_BITS_24_31)
 			{
@@ -1618,108 +1064,49 @@ void model3_state::model3_rtc_w(offs_t offset, uint64_t data, uint64_t mem_mask)
 	}
 }
 
-uint64_t model3_state::real3d_status_r(offs_t offset)
+u32 model3_state::real3d_status_r(offs_t offset)
 {
-	m_real3d_status ^= 0xffffffffffffffffU;
+	if (!machine().side_effects_disabled())
+	{
+		m_real3d_status ^= 0xffffffff;
+	}
+	u32 result = m_real3d_status;
 	if (offset == 0)
 	{
 		/* pretty sure this is VBLANK */
-		m_real3d_status &= ~0x0000000200000000U;
+		result &= ~0x02000000;
 		if (m_screen->vblank())
-			m_real3d_status |= 0x0000000200000000U;
-		return m_real3d_status;
-	}
-	return m_real3d_status;
-}
-
-/* SCSP interface */
-uint8_t model3_state::model3_sound_r(offs_t offset)
-{
-	switch (offset)
-	{
-		case 0:
 		{
-			if (m_uart.found())
-				return m_uart->data_r();
-
-			break;
-		}
-
-		case 4:
-		{
-			if (m_uart.found())
-				return m_uart->status_r();
-
-			uint8_t res = 0;
-			res |= 1;
-			res |= 0x2;     // magtruck country check
-			return res;
+			result |= 0x02000000;
 		}
 	}
-	return 0;
+	return result;
 }
 
-void model3_state::model3_sound_w(offs_t offset, uint8_t data)
+u32 model3_state::real3d_dma_status_r()
 {
-	switch (offset)
+	if (!machine().side_effects_disabled())
 	{
-		case 0:
-			// clear the interrupt
-			set_irq_line(0x40, CLEAR_LINE);
-
-			if (m_uart.found())
-				m_uart->data_w(data);
-
-			// send to the sound board
-			m_scsp1->midi_in(data);
-
-			if (m_sound_irq_enable)
-			{
-				m_sound_timer->adjust(attotime::from_msec(1));
-			}
-
-			break;
-
-		case 4:
-			if (m_uart.found())
-				m_uart->control_w(data);
-
-			if (data == 0x27)
-			{
-				m_sound_irq_enable = 1;
-				m_sound_timer->adjust(attotime::from_msec(1));
-			}
-			else if (data == 0x06)
-			{
-				m_sound_irq_enable = 0;
-			}
-
-			break;
+		m_dma_status ^= 0xffffffff;
 	}
+	return m_dma_status;
 }
 
-void model3_state::daytona2_rombank_w(offs_t offset, uint64_t data, uint64_t mem_mask)
+void model3_state::daytona2_rombank_w(u8 bank)
 {
-	if (ACCESSING_BITS_56_63)
-	{
-		data >>= 56;
-		data = (~data) & 0xf;
-		m_bank_crom->set_base(memregion( "user1" )->base() + 0x800000 + (data * 0x800000)); /* banked CROM */
-		m_bank2->set_base(memregion( "user1" )->base() + 0x800000 + (data * 0x800000)); /* banked CROM */
-	}
+	m_bank_crom->set_entry(bank);
 }
 
 void model3_state::model3_10_mem(address_map &map)
 {
-	map(0x00000000, 0x007fffff).ram().share("work_ram");    /* work RAM */
+	map(0x00000000, 0x007fffff).ram().share("work_ram");
+	model3_board_mem(map);
+}
 
-	map(0x84000000, 0x8400003f).r(FUNC(model3_state::real3d_status_r));
-	map(0x88000000, 0x88000007).w(FUNC(model3_state::real3d_cmd_w));
-	map(0x8e000000, 0x8e0fffff).w(FUNC(model3_state::real3d_display_list_w));
-	map(0x98000000, 0x980fffff).w(FUNC(model3_state::real3d_polygon_ram_w));
-
+void model3_state::model3_board_mem(address_map &map)
+{
 	map(0xf0040000, 0xf004003f).mirror(0x0e000000).rw("io", FUNC(sega_315_5649_device::read), FUNC(sega_315_5649_device::write)).umask64(0xff000000ff000000);
-	map(0xf0080000, 0xf008ffff).mirror(0x0e000000).rw(FUNC(model3_state::model3_sound_r), FUNC(model3_state::model3_sound_w));
+	map(0xf0080000, 0xf008ffff).mirror(0x0e000000).rw(m_uart, FUNC(i8251_device::read), FUNC(i8251_device::write));
 	map(0xf00c0000, 0xf00dffff).mirror(0x0e000000).ram().share("backup");    /* backup SRAM */
 	map(0xf0100000, 0xf010003f).mirror(0x0e000000).rw(FUNC(model3_state::model3_sys_r), FUNC(model3_state::model3_sys_w));
 	map(0xf0140000, 0xf014003f).mirror(0x0e000000).rw(FUNC(model3_state::model3_rtc_r), FUNC(model3_state::model3_rtc_w));
@@ -1730,6 +1117,7 @@ void model3_state::model3_10_mem(address_map &map)
 	map(0xf1180000, 0xf11800ff).rw(FUNC(model3_state::model3_vid_reg_r), FUNC(model3_state::model3_vid_reg_w));
 
 	map(0xff800000, 0xffffffff).rom().region("user1", 0);
+	map(0xff000000, 0xff7fffff).bankr(m_bank_crom);
 }
 
 void model3_state::model3_mem(address_map &map)
@@ -1741,7 +1129,12 @@ void model3_state::model3_mem(address_map &map)
 void model3_state::model3_5881_mem(address_map &map)
 {
 	model3_mem(map);
-	map(0xf0180000, 0xf019ffff).mirror(0x0e000000).ram();
+	model3_crypt_mem(map);
+}
+
+void model3_state::model3_crypt_mem(address_map &map)
+{
+	map(0xf0180000, 0xf019ffff).mirror(0x0e000000).ram().share("crypt_ram");
 	map(0xf01a0000, 0xf01a003f).mirror(0x0e000000).m(m_cryptdevice, FUNC(sega_315_5881_crypt_device::iomap_64be));
 }
 
@@ -1756,10 +1149,10 @@ static INPUT_PORTS_START( model3 )
 	PORT_BIT( 0xc0, IP_ACTIVE_LOW, IPT_UNKNOWN )
 
 	PORT_START("IN1")
-	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("eeprom", eeprom_serial_93cxx_device, do_read)
+	PORT_BIT( 0x1f, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("eeprom", FUNC(eeprom_serial_93cxx_device::do_read))
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_SERVICE ) PORT_NAME("Service Button B") PORT_CODE(KEYCODE_8)
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_SERVICE ) PORT_NAME("Test Button B") PORT_CODE(KEYCODE_7)
-	PORT_BIT( 0x1f, IP_ACTIVE_LOW, IPT_UNUSED )
 
 	PORT_START("IN2")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )        PORT_PLAYER(1)
@@ -1781,8 +1174,35 @@ static INPUT_PORTS_START( model3 )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT ) PORT_PLAYER(2) PORT_8WAY
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT )  PORT_PLAYER(2) PORT_8WAY
 
+	// TODO: identify usage per-game if any
+	// dip location numbers confirmed with lamachin and von2,
+	// layout orientation may really be 8|7|6|5|4|3|2|1
 	PORT_START("DSW")
-	PORT_BIT( 0xff, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_DIPNAME( 0x01, 0x01, DEF_STR( Unknown ) ) PORT_DIPLOCATION("SW:8")
+	PORT_DIPSETTING(    0x01, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x02, 0x02, DEF_STR( Unknown ) ) PORT_DIPLOCATION("SW:7")
+	PORT_DIPSETTING(    0x02, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x04, 0x04, DEF_STR( Unknown ) ) PORT_DIPLOCATION("SW:6")
+	PORT_DIPSETTING(    0x04, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x08, 0x08, DEF_STR( Unknown ) ) PORT_DIPLOCATION("SW:5")
+	PORT_DIPSETTING(    0x08, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x10, 0x10, DEF_STR( Unknown ) ) PORT_DIPLOCATION("SW:4")
+	PORT_DIPSETTING(    0x10, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x20, 0x20, DEF_STR( Unknown ) ) PORT_DIPLOCATION("SW:3")
+	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x40, 0x40, DEF_STR( Unknown ) ) PORT_DIPLOCATION("SW:2")
+	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	// vs215o: enables debug stats if ON
+	PORT_DIPNAME( 0x80, 0x80, DEF_STR( Unknown ) ) PORT_DIPLOCATION("SW:1")
+	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 
 	PORT_START("AN0")
 	PORT_BIT( 0xff, IP_ACTIVE_LOW, IPT_UNUSED )
@@ -1841,7 +1261,8 @@ static INPUT_PORTS_START( lostwsga )
 	PORT_BIT( 0xfe, IP_ACTIVE_LOW, IPT_UNUSED )
 
 	PORT_MODIFY("IN3")
-	PORT_BIT( 0xff, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_PLAYER(2)
+	PORT_BIT( 0xfe, IP_ACTIVE_LOW, IPT_UNUSED )
 
 	PORT_START("LIGHT0_X")  // lightgun X-axis
 	PORT_BIT( 0x3ff, 0x200, IPT_LIGHTGUN_X ) PORT_CROSSHAIR(X, 1.0, 0.0, 0) PORT_MINMAX(0x00,0x3ff) PORT_SENSITIVITY(50) PORT_KEYDELTA(10) PORT_PLAYER(1)
@@ -1857,6 +1278,7 @@ static INPUT_PORTS_START( lostwsga )
 
 	PORT_START("OFFSCREEN") // fake button to shoot offscreen
 	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON2 ) PORT_PLAYER(1)
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON2 ) PORT_PLAYER(2)
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( scud )
@@ -2021,7 +1443,7 @@ static INPUT_PORTS_START( skichamp )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_START2 )     /* Select 2 */
 
 	PORT_MODIFY("IN1")
-	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("eeprom", eeprom_serial_93cxx_device, do_read)
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("eeprom", FUNC(eeprom_serial_93cxx_device::do_read))
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_SERVICE ) PORT_NAME("Service Button B") PORT_CODE(KEYCODE_8)
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_SERVICE ) PORT_NAME("Test Button B") PORT_CODE(KEYCODE_7)
 	PORT_BIT( 0x1f, IP_ACTIVE_LOW, IPT_UNUSED )
@@ -2071,6 +1493,10 @@ ROM_START( lemans24 )   /* step 1.5, Sega game ID# is 833-13159, ROM board ID# 8
 	ROM_LOAD64_WORD_SWAP( "mpr-19866.10", 0x2800004, 0x400000, CRC(ede5fc78) SHA1(ff170fad7aaf1a6ba86d50022ad7586d0e785668) )
 	ROM_LOAD64_WORD_SWAP( "mpr-19867.11", 0x2800002, 0x400000, CRC(ae610fc5) SHA1(b03c85cb661a67becf59b6bb29e52de736470add) )
 	ROM_LOAD64_WORD_SWAP( "mpr-19868.12", 0x2800000, 0x400000, CRC(3c43d64f) SHA1(00e1bd91496a6b3f73343ef4ad24a0dd3cb6bcf5) )
+
+	ROM_COPY("user1", 0x0800000, 0x4800000, 0x1000000)
+	ROM_COPY("user1", 0x1800000, 0x5800000, 0x1000000)
+	ROM_COPY("user1", 0x2800000, 0x6800000, 0x1000000)
 
 	ROM_REGION( 0x1000000, "user3", 0 )  /* Video ROMs Part 1 */
 	ROM_LOAD_VROM( "mpr-19871.26", 0x000002, 0x200000, CRC(5168e02b) SHA1(3572c748c8f1b70b194fcf27919d3e671c7a09a5) )
@@ -2162,10 +1588,10 @@ ROM_START( scud )  /* step 1.5, Sega game ID# is 833-13041, ROM board ID# 834-13
 	ROM_LOAD16_WORD_SWAP( "mpr-19670.22", 0x000000, 0x400000, CRC(bd31cc06) SHA1(d1c85d0cf79b92de5bcbe20dfb8b626ad72de019) )
 	ROM_LOAD16_WORD_SWAP( "mpr-19671.24", 0x400000, 0x400000, CRC(8e8526ab) SHA1(3d2cbb09bd185660feea4dd80bee5af2e2a19aa6) )
 
-	ROM_REGION( 0x20000, "mpegcpu", 0 ) /* Z80 code */
+	ROM_REGION( 0x20000, "dsbz80:mpegcpu", 0 ) /* Z80 code */
 	ROM_LOAD( "epr-19612.2", 0x000000,  0x20000,  CRC(13978fd4) SHA1(bb597914a34308376239afab6e04fc231e39e379) )
 
-	ROM_REGION( 0x800000, "mpeg", 0 )   /* DSB samples */
+	ROM_REGION( 0x800000, "dsbz80:mpeg", 0 )   /* DSB samples */
 	ROM_LOAD( "mpr-19603.57",  0x000000, 0x200000, CRC(b1b1765f) SHA1(cdcb4d6e6507322f84ac5153b386c3eb5d031e22) )
 	ROM_LOAD( "mpr-19604.58",  0x200000, 0x200000, CRC(6ac85b49) SHA1(3e74ae6e9ac7b208e2cd5ebdf80bb3cee19d436d) )
 	ROM_LOAD( "mpr-19605.59",  0x400000, 0x200000, CRC(bec891eb) SHA1(357849d2842ac77f9945eb4a0ca89253e474f617) )
@@ -2231,10 +1657,10 @@ ROM_START( scuddx )  /* step 1.5, Sega game ID# is 833-13041, ROM board ID# 1293
 	ROM_LOAD16_WORD_SWAP( "mpr-19601.22", 0x000000, 0x400000, CRC(ba350fcc) SHA1(b85a9d45e06e048c3e777cbb190d20b5ef72d1b3) )
 	ROM_LOAD16_WORD_SWAP( "mpr-19602.24", 0x400000, 0x400000, CRC(a92231c1) SHA1(9ecf97dce0a2184dc31906c6090c27494188384c) )
 
-	ROM_REGION( 0x20000, "mpegcpu", 0 ) /* Z80 code */
+	ROM_REGION( 0x20000, "dsbz80:mpegcpu", 0 ) /* Z80 code */
 	ROM_LOAD( "epr-19612.2", 0x000000,  0x20000,  CRC(13978fd4) SHA1(bb597914a34308376239afab6e04fc231e39e379) )
 
-	ROM_REGION( 0x800000, "mpeg", 0 )   /* DSB samples */
+	ROM_REGION( 0x800000, "dsbz80:mpeg", 0 )   /* DSB samples */
 	ROM_LOAD( "mpr-19603.57",  0x000000, 0x200000, CRC(b1b1765f) SHA1(cdcb4d6e6507322f84ac5153b386c3eb5d031e22) )
 	ROM_LOAD( "mpr-19604.58",  0x200000, 0x200000, CRC(6ac85b49) SHA1(3e74ae6e9ac7b208e2cd5ebdf80bb3cee19d436d) )
 	ROM_LOAD( "mpr-19605.59",  0x400000, 0x200000, CRC(bec891eb) SHA1(357849d2842ac77f9945eb4a0ca89253e474f617) )
@@ -2300,10 +1726,10 @@ ROM_START( scuddxo )  /* step 1.5, Sega game ID# is 833-13041, ROM board ID# 833
 	ROM_LOAD16_WORD_SWAP( "mpr-19601.22", 0x000000, 0x400000, CRC(ba350fcc) SHA1(b85a9d45e06e048c3e777cbb190d20b5ef72d1b3) )
 	ROM_LOAD16_WORD_SWAP( "mpr-19602.24", 0x400000, 0x400000, CRC(a92231c1) SHA1(9ecf97dce0a2184dc31906c6090c27494188384c) )
 
-	ROM_REGION( 0x20000, "mpegcpu", 0 ) /* Z80 code */
+	ROM_REGION( 0x20000, "dsbz80:mpegcpu", 0 ) /* Z80 code */
 	ROM_LOAD( "epr-19612.2", 0x000000,  0x20000,  CRC(13978fd4) SHA1(bb597914a34308376239afab6e04fc231e39e379) )
 
-	ROM_REGION( 0x800000, "mpeg", 0 )   /* DSB samples */
+	ROM_REGION( 0x800000, "dsbz80:mpeg", 0 )   /* DSB samples */
 	ROM_LOAD( "mpr-19603.57",  0x000000, 0x200000, CRC(b1b1765f) SHA1(cdcb4d6e6507322f84ac5153b386c3eb5d031e22) )
 	ROM_LOAD( "mpr-19604.58",  0x200000, 0x200000, CRC(6ac85b49) SHA1(3e74ae6e9ac7b208e2cd5ebdf80bb3cee19d436d) )
 	ROM_LOAD( "mpr-19605.59",  0x400000, 0x200000, CRC(bec891eb) SHA1(357849d2842ac77f9945eb4a0ca89253e474f617) )
@@ -2371,10 +1797,10 @@ ROM_START( scudau )   /* step 1.5, Sega game ID# is 833-13041, ROM board ID# 834
 	ROM_LOAD16_WORD_SWAP( "mpr-19670.22", 0x000000, 0x400000, CRC(bd31cc06) SHA1(d1c85d0cf79b92de5bcbe20dfb8b626ad72de019) )
 	ROM_LOAD16_WORD_SWAP( "mpr-19671.24", 0x400000, 0x400000, CRC(8e8526ab) SHA1(3d2cbb09bd185660feea4dd80bee5af2e2a19aa6) )
 
-	ROM_REGION( 0x20000, "mpegcpu", 0 ) /* Z80 code */
+	ROM_REGION( 0x20000, "dsbz80:mpegcpu", 0 ) /* Z80 code */
 	ROM_LOAD( "epr-19612.2", 0x000000,  0x20000,  CRC(13978fd4) SHA1(bb597914a34308376239afab6e04fc231e39e379) )
 
-	ROM_REGION( 0x800000, "mpeg", 0 )   /* DSB samples */
+	ROM_REGION( 0x800000, "dsbz80:mpeg", 0 )   /* DSB samples */
 	ROM_LOAD( "mpr-19603.57",  0x000000, 0x200000, CRC(b1b1765f) SHA1(cdcb4d6e6507322f84ac5153b386c3eb5d031e22) )
 	ROM_LOAD( "mpr-19604.58",  0x200000, 0x200000, CRC(6ac85b49) SHA1(3e74ae6e9ac7b208e2cd5ebdf80bb3cee19d436d) )
 	ROM_LOAD( "mpr-19605.59",  0x400000, 0x200000, CRC(bec891eb) SHA1(357849d2842ac77f9945eb4a0ca89253e474f617) )
@@ -2446,10 +1872,10 @@ ROM_START( scudplus )   /* step 1.5, Sega game ID# is 833-13260 SCUD PLUS, ROM b
 	ROM_LOAD16_WORD_SWAP( "mpr-19670.22", 0x000000, 0x400000, CRC(bd31cc06) SHA1(d1c85d0cf79b92de5bcbe20dfb8b626ad72de019) )
 	ROM_LOAD16_WORD_SWAP( "mpr-20101.24", 0x400000, 0x400000, CRC(66d1e31f) SHA1(cbc06e9aebcdf82f14bef1c35cbb3203530ef6ae) )
 
-	ROM_REGION( 0x20000, "mpegcpu", 0 ) /* Z80 code */
+	ROM_REGION( 0x20000, "dsbz80:mpegcpu", 0 ) /* Z80 code */
 	ROM_LOAD( "epr-19612.2", 0x000000,  0x20000,  CRC(13978fd4) SHA1(bb597914a34308376239afab6e04fc231e39e379) )
 
-	ROM_REGION( 0x800000, "mpeg", 0 )   /* DSB samples */
+	ROM_REGION( 0x800000, "dsbz80:mpeg", 0 )   /* DSB samples */
 	ROM_LOAD( "mpr-19603.57",  0x000000, 0x200000, CRC(b1b1765f) SHA1(cdcb4d6e6507322f84ac5153b386c3eb5d031e22) )
 	ROM_LOAD( "mpr-19604.58",  0x200000, 0x200000, CRC(6ac85b49) SHA1(3e74ae6e9ac7b208e2cd5ebdf80bb3cee19d436d) )
 	ROM_LOAD( "mpr-19605.59",  0x400000, 0x200000, CRC(bec891eb) SHA1(357849d2842ac77f9945eb4a0ca89253e474f617) )
@@ -2521,10 +1947,10 @@ ROM_START( scudplusa )  /* step 1.5, Sega game ID# is 833-13260 SCUD PLUS, ROM b
 	ROM_LOAD16_WORD_SWAP( "mpr-19670.22", 0x000000, 0x400000, CRC(bd31cc06) SHA1(d1c85d0cf79b92de5bcbe20dfb8b626ad72de019) )
 	ROM_LOAD16_WORD_SWAP( "mpr-20101.24", 0x400000, 0x400000, CRC(66d1e31f) SHA1(cbc06e9aebcdf82f14bef1c35cbb3203530ef6ae) )
 
-	ROM_REGION( 0x20000, "mpegcpu", 0 ) /* Z80 code */
+	ROM_REGION( 0x20000, "dsbz80:mpegcpu", 0 ) /* Z80 code */
 	ROM_LOAD( "epr-19612.2", 0x000000,  0x20000,  CRC(13978fd4) SHA1(bb597914a34308376239afab6e04fc231e39e379) )
 
-	ROM_REGION( 0x800000, "mpeg", 0 )   /* DSB samples */
+	ROM_REGION( 0x800000, "dsbz80:mpeg", 0 )   /* DSB samples */
 	ROM_LOAD( "mpr-19603.57",  0x000000, 0x200000, CRC(b1b1765f) SHA1(cdcb4d6e6507322f84ac5153b386c3eb5d031e22) )
 	ROM_LOAD( "mpr-19604.58",  0x200000, 0x200000, CRC(6ac85b49) SHA1(3e74ae6e9ac7b208e2cd5ebdf80bb3cee19d436d) )
 	ROM_LOAD( "mpr-19605.59",  0x400000, 0x200000, CRC(bec891eb) SHA1(357849d2842ac77f9945eb4a0ca89253e474f617) )
@@ -3125,6 +2551,11 @@ ROM_START( lostwsga )   /* Step 1.5, PCB cage labeled 834-13172 THE LOST WORLD U
 	// mirror CROM0 to CROM
 	ROM_COPY("user1", 0x800000, 0x000000, 0x600000)
 
+	ROM_COPY("user1", 0x0800000, 0x4800000, 0x1000000)
+	ROM_COPY("user1", 0x1800000, 0x5800000, 0x1000000)
+	ROM_COPY("user1", 0x2800000, 0x6800000, 0x1000000)
+	ROM_COPY("user1", 0x3800000, 0x7800000, 0x1000000)
+
 	ROM_REGION( 0x1000000, "user3", 0 )  /* Video ROMs Part 1 */
 	ROM_LOAD_VROM( "mpr-19902.26", 0x0000002, 0x200000, CRC(178bd471) SHA1(dc2cb409081e4fd1176470869e025320449a8d02) )
 	ROM_LOAD_VROM( "mpr-19903.27", 0x0000000, 0x200000, CRC(fe575871) SHA1(db7aec4997b0c9d9a77a611139d53bcfba4bf258) )
@@ -3193,6 +2624,11 @@ ROM_START( lostwsgp )   /* Step 1.5, build 1997/06/24, location test or preview 
 
 	// mirror CROM0 to CROM
 	ROM_COPY("user1", 0x800000, 0x000000, 0x600000)
+
+	ROM_COPY("user1", 0x0800000, 0x4800000, 0x1000000)
+	ROM_COPY("user1", 0x1800000, 0x5800000, 0x1000000)
+	ROM_COPY("user1", 0x2800000, 0x6800000, 0x1000000)
+	ROM_COPY("user1", 0x3800000, 0x7800000, 0x1000000)
 
 	ROM_REGION( 0x1000000, "user3", 0 )  /* Video ROMs Part 1 */
 	ROM_LOAD_VROM( "mpr-19902.26", 0x0000002, 0x200000, CRC(178bd471) SHA1(dc2cb409081e4fd1176470869e025320449a8d02) )
@@ -3435,10 +2871,10 @@ ROM_START( vs215o ) /* Step 1.5, original release.. might even be for Step 1.0??
 	ROM_FILL( 0x000000, 0x800000, 0x0000 )
 ROM_END
 
-ROM_START( vs298 )  /* Step 2.0, Sega ID# 833-13496, ROM board ID# 834-13497 VS2 VER98 STEP2 */
+ROM_START( vs298 )  /* Step 2.0, Sega ID# 833-13496, ROM board ID# 834-13497 VS2 VER98 STEP2, Security board ID# 837-13498-COM (317-0237-COM security chip) */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
-	ROM_LOAD64_WORD_SWAP( "epr-20917.17",  0x400006, 0x100000, CRC(c3bbb270) SHA1(16b2342031ff72408f2290e775df5c8aa344c2e4) )
+	ROM_LOAD64_WORD_SWAP( "epr-20917.17",  0x400006, 0x100000, CRC(969e4bda) SHA1(647f1d78e11c114c63d00c3da747b5119efbe0f0) )
 	ROM_LOAD64_WORD_SWAP( "epr-20918.18",  0x400004, 0x100000, CRC(0e9cdc5b) SHA1(356816d0380c791b9d812ce17fa95123d15bb5e9) )
 	ROM_LOAD64_WORD_SWAP( "epr-20919.19",  0x400002, 0x100000, CRC(7a0713d2) SHA1(595f962ae852e48fb24aa08d0b8603692acfb1b9) )
 	ROM_LOAD64_WORD_SWAP( "epr-20920.20",  0x400000, 0x100000, CRC(428d05fc) SHA1(451e78c7b381e7d84dbac2a3d68ebbd6f1490bad) )
@@ -3507,7 +2943,7 @@ ROM_START( vs298 )  /* Step 2.0, Sega ID# 833-13496, ROM board ID# 834-13497 VS2
 	ROM_PARAMETER( ":315_5881:key", "29234e96" )
 ROM_END
 
-ROM_START( vs29815 )    /* Step 1.5, Sega game ID# is 833-13494, ROM board ID# 834-13495 VS2 VER98 STEP 1.5, Security board ID# 837-13498-COM (317-0237-COM) */
+ROM_START( vs29815 )    /* Step 1.5, Sega game ID# is 833-13494, ROM board ID# 834-13495 VS2 VER98 STEP 1.5 */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-20909.17",  0x600006, 0x080000, CRC(3dff0d7e) SHA1(c6a6a103f499cd451796ae2480b8c38c3e87a143) )
@@ -3576,7 +3012,7 @@ ROM_START( vs29815 )    /* Step 1.5, Sega game ID# is 833-13494, ROM board ID# 8
 	ROM_FILL( 0x000000, 0x800000, 0x0000 )
 ROM_END
 
-ROM_START( vs2v991 )    /* Step 2.0, Sega game ID# is 833-13688, ROM board ID# 834-13689 VS2 VER99 STEP 2, Security board ID# 837-13690-COM (317-0245-COM) */
+ROM_START( vs2v991 )    /* Step 2.0, Sega game ID# is 833-13688, ROM board ID# 834-13689 VS2 VER99 STEP 2, Security board ID# 837-13690-COM (317-0245-COM security chip) */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-21535b.17", 0x400006, 0x100000, CRC(76c5fa8e) SHA1(862438198cb7fdd20beeba53e707a7c59e618ad9) ) // shows Virtua Striker 2 Version '99.1 icon during demo, but not on title screen
@@ -3648,7 +3084,7 @@ ROM_START( vs2v991 )    /* Step 2.0, Sega game ID# is 833-13688, ROM board ID# 8
 	ROM_PARAMETER( ":315_5881:key", "29222ac8" )
 ROM_END
 
-ROM_START( vs299a ) /* Step 2.0, Sega game ID# is 833-13688, ROM board ID# 834-13689 VS2 VER99 STEP2, Security board ID# 837-13690-COM (317-0245-COM) */
+ROM_START( vs299a ) /* Step 2.0, Sega game ID# is 833-13688, ROM board ID# 834-13689 VS2 VER99 STEP2, Security board ID# 837-13690-COM (317-0245-COM security chip) */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-21535a.17",  0x400006, 0x100000, CRC(8e4ec341) SHA1(973c71e7a48e728cbcb2465b56e90669fee0ec53) )
@@ -3720,7 +3156,7 @@ ROM_START( vs299a ) /* Step 2.0, Sega game ID# is 833-13688, ROM board ID# 834-1
 	ROM_PARAMETER( ":315_5881:key", "29222ac8" )
 ROM_END
 
-ROM_START( vs299 )  /* Step 2.0, Sega game ID# is 833-13688, ROM board ID# 834-13689 VS2 VER99 STEP2, Security board ID# 837-13690-COM (317-0245-COM) */
+ROM_START( vs299 )  /* Step 2.0, Sega game ID# is 833-13688, ROM board ID# 834-13689 VS2 VER99 STEP2, Security board ID# 837-13690-COM (317-0245-COM security chip) */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-21535.17",  0x400006, 0x100000, CRC(976a00bf) SHA1(d4be52ff59faa877b169f96ac509a2196cefb908) )
@@ -3792,7 +3228,7 @@ ROM_START( vs299 )  /* Step 2.0, Sega game ID# is 833-13688, ROM board ID# 834-1
 	ROM_PARAMETER( ":315_5881:key", "29222ac8" )
 ROM_END
 
-ROM_START( vs299j ) /* Step 2.0, Sega game ID# is 833-13688-01, ROM board ID# 834-13689-01 VS2 VER99 STEP2 JPN, Security board ID# 837-13690-COM (317-0245-COM) */
+ROM_START( vs299j ) /* Step 2.0, Sega game ID# is 833-13688-01, ROM board ID# 834-13689-01 VS2 VER99 STEP2 JPN, Security board ID# 837-13690-COM (317-0245-COM security chip) */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-21550b.17",  0x400006, 0x100000, CRC(c508e488) SHA1(3134d418beaee9f824a0bd0e5441a997b5911d16) ) // shows Virtua Striker 2 Version '99.1 icon during demo, but not on title screen
@@ -4071,7 +3507,7 @@ ROM_START( vs29915j )  /* Step 1.5, Sega game ID# is 833-13687-01 VS2 VER99 STEP
 	ROM_FILL( 0x000000, 0x800000, 0x0000 )
 ROM_END
 
-ROM_START( von2 )   /* Step 2.0, Sega game ID# is 833-13346, ROM board ID# 834-13347 VOT, Security board ID# 837-13379-COM */
+ROM_START( von2 )   /* Step 2.0, Sega game ID# is 833-13346, ROM board ID# 834-13347 VOT, Security board ID# 837-13379-COM (317-0234-COM security chip) */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-20683b.17", 0x000006, 0x200000, CRC(59d9c974) SHA1(c45594ed474a9e8fd074e0d9d5fa6662bc88dee6) )
@@ -4142,7 +3578,7 @@ ROM_START( von2 )   /* Step 2.0, Sega game ID# is 833-13346, ROM board ID# 834-1
 	ROM_PARAMETER( ":315_5881:key", "292a0e97" )
 ROM_END
 
-ROM_START( von2a )   /* Step 2.0, Sega game ID# is 833-13346, ROM board ID# 834-13347 VOT, Security board ID# 837-13379-COM */
+ROM_START( von2a )   /* Step 2.0, Sega game ID# is 833-13346, ROM board ID# 834-13347 VOT, Security board ID# 837-13379-COM (317-0234-COM security chip) */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-20683a.17", 0x000006, 0x200000, CRC(16b202e9) SHA1(e87f5f4a29b43856c51f27a42aa5abbc7d1e595a) )
@@ -4213,7 +3649,7 @@ ROM_START( von2a )   /* Step 2.0, Sega game ID# is 833-13346, ROM board ID# 834-
 	ROM_PARAMETER( ":315_5881:key", "292a0e97" )
 ROM_END
 
-ROM_START( von2o )   /* Step 2.0, Sega game ID# is 833-13346, ROM board ID# 834-13347 VOT, Security board ID# 837-13379-COM */
+ROM_START( von2o )   /* Step 2.0, Sega game ID# is 833-13346, ROM board ID# 834-13347 VOT, Security board ID# 837-13379-COM (317-0234-COM security chip) */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-20683.17", 0x000006, 0x200000, CRC(bb21aea7) SHA1(8d75a79411f37c921b923329fa499fb96c3084b2) )
@@ -4284,7 +3720,9 @@ ROM_START( von2o )   /* Step 2.0, Sega game ID# is 833-13346, ROM board ID# 834-
 	ROM_PARAMETER( ":315_5881:key", "292a0e97" )
 ROM_END
 
-ROM_START( von254g )    /* Step 2.0, Sega game ID# is 833-13789 VOT VER 5.4 */
+/* Virtual On 2: Oratorio Tangram Ver 5.2 known to exist, just not currently dumped */
+
+ROM_START( von254g )    /* Step 2.0, Sega game ID# is 833-13789 VOT VER 5.4, ROM board ID# 834-13790 VOT VER 5.4, Security board ID# 837-13379-COM (317-0234-COM security chip) */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-21788.17",  0x000006, 0x200000, CRC(97066bcf) SHA1(234c45ee1f23b22f61893825eebf31d867cf420f) )
@@ -4474,10 +3912,10 @@ ROM_START( swtrilgy )   /* Step 2.1, Sega game ID# is 833-13586, ROM board ID# 8
 	ROM_LOAD16_WORD_SWAP( "mpr-21355.22", 0x000000, 0x400000, CRC(c1b2d326) SHA1(118d9e02cdb9f500bd677b1de8331b29c57ca02f) )
 	ROM_LOAD16_WORD_SWAP( "mpr-21357.24", 0x400000, 0x400000, CRC(02703fab) SHA1(c312f3d7967229660a7fb81b4fcd16c204d671cd) )
 
-	ROM_REGION( 0x20000, "cpu2", 0 )    /* Z80 code */
+	ROM_REGION( 0x20000, "dsb2:mpegcpu", 0 )
 	ROM_LOAD16_WORD_SWAP( "epr-21384.2", 0x000000, 0x20000, CRC(12fa4780) SHA1(a10ce82d81045cc49efcfba490693d06aeced3ae) )
 
-	ROM_REGION( 0x1000000, "dsb", 0 )   /* DSB samples */
+	ROM_REGION( 0x1000000, "dsb2:mpeg", 0 )
 	ROM_LOAD( "mpr-21375.18", 0x000000, 0x400000, CRC(735157a9) SHA1(d1ff5dc7a6be8c8b0b6ba33fdf353c2008507afc) )
 	ROM_LOAD( "mpr-21376.20", 0x400000, 0x400000, CRC(e635f81e) SHA1(3eb4243fd275946ce0e85d074abd59b5ed31bbcd) )
 	ROM_LOAD( "mpr-21377.22", 0x800000, 0x400000, CRC(720621f8) SHA1(191bd8159010c172a82159d0ebfa56637c2a8462) )
@@ -4544,10 +3982,10 @@ ROM_START( swtrilgya )  /* Step 2.1, Sega game ID# is 833-13586, ROM board ID# 8
 	ROM_LOAD16_WORD_SWAP( "mpr-21355.22", 0x000000, 0x400000, CRC(c1b2d326) SHA1(118d9e02cdb9f500bd677b1de8331b29c57ca02f) )
 	ROM_LOAD16_WORD_SWAP( "mpr-21357.24", 0x400000, 0x400000, CRC(02703fab) SHA1(c312f3d7967229660a7fb81b4fcd16c204d671cd) )
 
-	ROM_REGION( 0x20000, "cpu2", 0 )    /* Z80 code */
+	ROM_REGION( 0x20000, "dsb2:mpegcpu", 0 )
 	ROM_LOAD16_WORD_SWAP( "epr-21384.2", 0x000000, 0x20000, CRC(12fa4780) SHA1(a10ce82d81045cc49efcfba490693d06aeced3ae) )
 
-	ROM_REGION( 0x1000000, "dsb", 0 )   /* DSB samples */
+	ROM_REGION( 0x1000000, "dsb2:mpeg", 0 )
 	ROM_LOAD( "mpr-21375.18", 0x000000, 0x400000, CRC(735157a9) SHA1(d1ff5dc7a6be8c8b0b6ba33fdf353c2008507afc) )
 	ROM_LOAD( "mpr-21376.20", 0x400000, 0x400000, CRC(e635f81e) SHA1(3eb4243fd275946ce0e85d074abd59b5ed31bbcd) )
 	ROM_LOAD( "mpr-21377.22", 0x800000, 0x400000, CRC(720621f8) SHA1(191bd8159010c172a82159d0ebfa56637c2a8462) )
@@ -4605,10 +4043,10 @@ ROM_START( swtrilgyp )  // Step 2.1, Sega game ID# is 833-13586-T, ROM board ID#
 	ROM_LOAD16_WORD_SWAP( "epr-srom3.24", 0x400000, 0x400000, CRC(841ed823) SHA1(450b255184b503351f17ffb3b5776634ec4f02e6) )
 
 	// prototype DSB is missing, we use ROMs from final ver
-	ROM_REGION( 0x20000, "cpu2", 0 )    /* Z80 code */
+	ROM_REGION( 0x20000, "dsb2:mpegcpu", 0 )
 	ROM_LOAD16_WORD_SWAP( "epr-21384.2", 0x000000, 0x20000, CRC(12fa4780) SHA1(a10ce82d81045cc49efcfba490693d06aeced3ae) )
 
-	ROM_REGION( 0x1000000, "dsb", 0 )   /* DSB samples */
+	ROM_REGION( 0x1000000, "dsb2:mpeg", 0 )
 	ROM_LOAD( "mpr-21375.18", 0x000000, 0x400000, CRC(735157a9) SHA1(d1ff5dc7a6be8c8b0b6ba33fdf353c2008507afc) )
 	ROM_LOAD( "mpr-21376.20", 0x400000, 0x400000, CRC(e635f81e) SHA1(3eb4243fd275946ce0e85d074abd59b5ed31bbcd) )
 	ROM_LOAD( "mpr-21377.22", 0x800000, 0x400000, CRC(720621f8) SHA1(191bd8159010c172a82159d0ebfa56637c2a8462) )
@@ -4982,10 +4420,10 @@ ROM_START( daytona2 )   /* Step 2.1, Sega game ID# is 833-13427, ROM board ID# 8
 	ROM_LOAD16_WORD_SWAP( "mpr-20867.23", 0x800000, 0x400000, CRC(a579c884) SHA1(ffa626381b1b2c0b963f8f0bad508c052364e657) )
 	ROM_LOAD16_WORD_SWAP( "mpr-20869.25", 0xc00000, 0x400000, CRC(1f338832) SHA1(77160ea4d336aa88725b868c0035a267e92030b3) )
 
-	ROM_REGION( 0x20000, "cpu2", 0 )    /* Z80 code */
-	ROM_LOAD( "epr-20886.ic2", 0x000000, 0x020000, CRC(65b05f98) SHA1(b83a2a6e7ec3d2fcd34ce701ffa66d99f6feb86d) )
+	ROM_REGION( 0x20000, "dsb2:mpegcpu", 0 )
+	ROM_LOAD16_WORD_SWAP( "epr-20886.ic2", 0x000000, 0x020000, CRC(65b05f98) SHA1(b83a2a6e7ec3d2fcd34ce701ffa66d99f6feb86d) )
 
-	ROM_REGION( 0x1000000, "dsb", 0 )   /* DSB samples */
+	ROM_REGION( 0x1000000, "dsb2:mpeg", 0 )
 	ROM_LOAD( "mpr-20887.ic18", 0x000000, 0x400000, CRC(a0757684) SHA1(9222527d90b3f462846a4fff95af83011871c277) )
 	ROM_LOAD( "mpr-20888.ic20", 0x400000, 0x400000, CRC(b495fe65) SHA1(1573ced683534bb279a6dd69f6460745b728eac0) )
 	ROM_LOAD( "mpr-20889.ic22", 0x800000, 0x400000, CRC(18eec79e) SHA1(341982d89952ed85c921c627c294609bf83ec44b) )
@@ -5059,10 +4497,10 @@ ROM_START( dayto2pe )   /* Step 2.1, Sega game ID# is 833-13610 DAYTONA USA2 SP,
 	ROM_LOAD16_WORD_SWAP( "mpr-21286.23", 0x800000, 0x400000, CRC(749dfef0) SHA1(43032b465f426188a6d718f22a11c6d9a79f7577) )
 	ROM_LOAD16_WORD_SWAP( "mpr-21288.25", 0xc00000, 0x400000, CRC(14bee38e) SHA1(68300bf663ec3f597c73e7a39ca7057cf51a7a47) )
 
-	ROM_REGION( 0x20000, "cpu2", 0 )    /* Z80 code */
-	ROM_LOAD( "epr-20886.ic2", 0x000000, 0x020000, CRC(65b05f98) SHA1(b83a2a6e7ec3d2fcd34ce701ffa66d99f6feb86d) )
+	ROM_REGION( 0x20000, "dsb2:mpegcpu", 0 )
+	ROM_LOAD16_WORD_SWAP( "epr-20886.ic2", 0x000000, 0x020000, CRC(65b05f98) SHA1(b83a2a6e7ec3d2fcd34ce701ffa66d99f6feb86d) )
 
-	ROM_REGION( 0x1000000, "dsb", 0 )   /* DSB samples */
+	ROM_REGION( 0x1000000, "dsb2:mpeg", 0 )
 	ROM_LOAD( "mpr-20887.ic18", 0x000000, 0x400000, CRC(a0757684) SHA1(9222527d90b3f462846a4fff95af83011871c277) )
 	ROM_LOAD( "mpr-20888.ic20", 0x400000, 0x400000, CRC(b495fe65) SHA1(1573ced683534bb279a6dd69f6460745b728eac0) )
 	ROM_LOAD( "mpr-20889.ic22", 0x800000, 0x400000, CRC(18eec79e) SHA1(341982d89952ed85c921c627c294609bf83ec44b) )
@@ -5128,10 +4566,10 @@ ROM_START( srally2 )    /* Step 2.0, Sega game ID# is 833-13373, ROM board ID# 8
 	ROM_LOAD16_WORD_SWAP( "mpr-20614.22", 0x000000, 0x400000, CRC(a3930e4a) SHA1(6a34f5b7817db8304454235997eaa453528bc655) )
 	ROM_LOAD16_WORD_SWAP( "mpr-20615.24", 0x400000, 0x400000, CRC(62e8a94a) SHA1(abed71b1c6eb2563fe58e6598c10dd266340e5e0) )
 
-	ROM_REGION( 0x20000, "cpu2", 0 )    /* Z80 code */
-	ROM_LOAD( "epr-20641.2", 0x000000, 0x020000, CRC(c9b82035) SHA1(1e438f8104f79c2956bb1aeb710b01b6dc59101e) )
+	ROM_REGION( 0x20000, "dsb2:mpegcpu", 0 )
+	ROM_LOAD16_WORD_SWAP( "epr-20641.2", 0x000000, 0x020000, CRC(c9b82035) SHA1(1e438f8104f79c2956bb1aeb710b01b6dc59101e) )
 
-	ROM_REGION( 0x1000000, "dsb", 0 )   /* DSB samples */
+	ROM_REGION( 0x1000000, "dsb2:mpeg", 0 )
 	ROM_LOAD( "mpr-20637.57", 0x000000, 0x400000, CRC(d66e8a02) SHA1(f5d2bf4c97139fa56d14ffe2885a86e8f17ee965) )
 	ROM_LOAD( "mpr-20638.58", 0x400000, 0x400000, CRC(d1513382) SHA1(b4d5b7680e2e73b361530d689ffdb0bab62e9ee4) )
 	ROM_LOAD( "mpr-20639.59", 0x800000, 0x400000, CRC(f6603b7b) SHA1(9f31a2562168e5eba51864935e1c15db4e3114fb) )
@@ -5194,10 +4632,10 @@ ROM_START( srally2p ) // prototype 1997/12/29
 	ROM_LOAD16_WORD_SWAP( "mpr-20614.22", 0x000000, 0x400000, CRC(a3930e4a) SHA1(6a34f5b7817db8304454235997eaa453528bc655) )
 	ROM_LOAD16_WORD_SWAP( "mpr-20615.24", 0x400000, 0x400000, CRC(62e8a94a) SHA1(abed71b1c6eb2563fe58e6598c10dd266340e5e0) )
 
-	ROM_REGION( 0x20000, "cpu2", 0 )    /* Z80 code */
-	ROM_LOAD( "ic2.2", 0x000000, 0x020000, CRC(61c3f8bc) SHA1(b6d04e286f96206d22a711b5f13cfa01f5c163ac) )
+	ROM_REGION( 0x20000, "dsb2:mpegcpu", 0 )
+	ROM_LOAD16_WORD_SWAP( "ic2.2", 0x000000, 0x020000, CRC(61c3f8bc) SHA1(b6d04e286f96206d22a711b5f13cfa01f5c163ac) )
 
-	ROM_REGION( 0x1000000, "dsb", 0 )   /* DSB samples */
+	ROM_REGION( 0x1000000, "dsb2:mpeg", 0 )
 	ROM_LOAD( "mpr-20637.57", 0x000000, 0x400000, CRC(d66e8a02) SHA1(f5d2bf4c97139fa56d14ffe2885a86e8f17ee965) )
 	ROM_LOAD( "mpr-20638.58", 0x400000, 0x400000, CRC(d1513382) SHA1(b4d5b7680e2e73b361530d689ffdb0bab62e9ee4) )
 	ROM_LOAD( "mpr-20639.59", 0x800000, 0x400000, CRC(f6603b7b) SHA1(9f31a2562168e5eba51864935e1c15db4e3114fb) )
@@ -5260,10 +4698,10 @@ ROM_START( srally2pa ) // prototype 1997/12/08
 	ROM_LOAD16_WORD_SWAP( "mpr-20614.22", 0x000000, 0x400000, CRC(a3930e4a) SHA1(6a34f5b7817db8304454235997eaa453528bc655) )
 	ROM_LOAD16_WORD_SWAP( "mpr-20615.24", 0x400000, 0x400000, CRC(62e8a94a) SHA1(abed71b1c6eb2563fe58e6598c10dd266340e5e0) )
 
-	ROM_REGION( 0x20000, "cpu2", 0 )    /* Z80 code */
-	ROM_LOAD( "ic2.2", 0x000000, 0x020000, CRC(61c3f8bc) SHA1(b6d04e286f96206d22a711b5f13cfa01f5c163ac) )
+	ROM_REGION( 0x20000, "dsb2:mpegcpu", 0 )
+	ROM_LOAD16_WORD_SWAP( "ic2.2", 0x000000, 0x020000, CRC(61c3f8bc) SHA1(b6d04e286f96206d22a711b5f13cfa01f5c163ac) )
 
-	ROM_REGION( 0x1000000, "dsb", 0 )   /* DSB samples */
+	ROM_REGION( 0x1000000, "dsb2:mpeg", 0 )
 	ROM_LOAD( "mpr-20637.57", 0x000000, 0x400000, CRC(d66e8a02) SHA1(f5d2bf4c97139fa56d14ffe2885a86e8f17ee965) )
 	ROM_LOAD( "mpr-20638.58", 0x400000, 0x400000, CRC(d1513382) SHA1(b4d5b7680e2e73b361530d689ffdb0bab62e9ee4) )
 	ROM_LOAD( "mpr-20639.59", 0x800000, 0x400000, CRC(f6603b7b) SHA1(9f31a2562168e5eba51864935e1c15db4e3114fb) )
@@ -5326,10 +4764,11 @@ ROM_START( srally2dx )   /* Step 2.0, Sega game ID# is 833-13371, ROM board ID# 
 	ROM_LOAD16_WORD_SWAP( "mpr-20484.22", 0x000000, 0x400000, CRC(8ac3fbc4) SHA1(8b7624506ff00256a745bb4b7393cf17a081faa4) )
 	ROM_LOAD16_WORD_SWAP( "mpr-20485.24", 0x400000, 0x400000, CRC(cfd8c19b) SHA1(3b8cc045cb02b93f9d35b81a48085d4d480d6bff) )
 
-	ROM_REGION( 0x20000, "cpu2", 0 )    /* Z80 code */
+	// TODO: missing dump?
+	ROM_REGION( 0x20000, "dsb2:mpegcpu", 0 )
 	ROM_FILL( 0x000000, 0x20000, 0x0000 )
 
-	ROM_REGION( 0x1000000, "dsb", 0 )   /* DSB samples */
+	ROM_REGION( 0x1000000, "dsb2:mpeg", 0 )
 	ROM_FILL( 0x000000, 0x1000000, 0x0000 )
 
 	ROM_REGION( 0x10000, "drivebd", 0 ) /* drive board ROM */
@@ -5532,7 +4971,7 @@ ROM_START( fvipers2 )   /* Step 2.0, Sega game ID# is 833-13407 FIGHTING VIPERS2
 	ROM_PARAMETER( ":315_5881:key", "29260e96" )
 ROM_END
 
-ROM_START( fvipers2o )   /* Step 2.0 */
+ROM_START( fvipers2o )   /* Step 2.0, Sega game ID# is 833-13407 FIGHTING VIPERS2, ROM board ID# 834-13408 FIGHTING VIPERS2, Security board ID# 837-13423-COM */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-20596.17", 0x000006, 0x200000, CRC(a311b4af) SHA1(daf88c12533c3ae5e6c63b581a6141a829b4e133) )
@@ -5665,10 +5104,10 @@ ROM_START( spikeout )   /* Step 2.1, Sega game ID# is 833-13592, ROM board ID# 8
 	ROM_LOAD16_WORD_SWAP( "mpr-21151.23", 0x800000, 0x400000, CRC(599527b9) SHA1(bc124f916a72c85a1f2a10ababc4254adc951697) )
 	ROM_LOAD16_WORD_SWAP( "mpr-21153.25", 0xc00000, 0x400000, CRC(4155f307) SHA1(420a7b9d1a4aca9ff31ff7af7c8cea00963756af) )
 
-	ROM_REGION( 0x20000, "cpu2", 0 )    /* Z80 code */
-	ROM_LOAD( "epr-21219.ic2", 0x00000, 0x20000, CRC(4e042b21) SHA1(90937659702ddcda1bdbb623a38bf26c3b29f9d9) )
+	ROM_REGION( 0x20000, "dsb2:mpegcpu", 0 )
+	ROM_LOAD16_WORD_SWAP( "epr-21219.ic2", 0x00000, 0x20000, CRC(4e042b21) SHA1(90937659702ddcda1bdbb623a38bf26c3b29f9d9) )
 
-	ROM_REGION( 0x1000000, "dsb", 0 )   /* DSB samples */
+	ROM_REGION( 0x1000000, "dsb2:mpeg", 0 )
 	ROM_LOAD( "mpr-21170.ic18",  0x000000, 0x400000, CRC(f51f7ce3) SHA1(38b853b0545196e2c95822f572afb46a0a5d4c6c) )
 	ROM_LOAD( "mpr-21171.ic20",  0x400000, 0x400000, CRC(8d3bd5b6) SHA1(42167dd53e4562869382ec1c8a00b69d1fd4602a) )
 	ROM_LOAD( "mpr-21172.ic22",  0x800000, 0x400000, CRC(be221e27) SHA1(cf396d0145172a0492bf4203a7ff12c5c8480c0c) )
@@ -5739,10 +5178,10 @@ ROM_START( spikeofe )   /* Step 2.1, Sega game ID# is 833-13746, ROM board ID# 8
 	ROM_LOAD16_WORD_SWAP( "mpr-21631.23", 0x800000, 0x400000, CRC(299036c5) SHA1(861f5d6579ee0fba1793140468194c2ef0fd0b7f) )
 	ROM_LOAD16_WORD_SWAP( "mpr-21632.25", 0xc00000, 0x400000, CRC(ff162f0d) SHA1(e62dcf68a4bfe8087d0ab508468fd016ace1f9c5) )
 
-	ROM_REGION( 0x20000, "cpu2", 0 )    /* Z80 code */
-	ROM_LOAD( "epr-21658.ic2", 0x00000, 0x20000, CRC(50bad8cb) SHA1(83947cbf8f074e6f15055917502a77f198123efe) )
+	ROM_REGION( 0x20000, "dsb2:mpegcpu", 0 )
+	ROM_LOAD16_WORD_SWAP( "epr-21658.ic2", 0x00000, 0x20000, CRC(50bad8cb) SHA1(83947cbf8f074e6f15055917502a77f198123efe) )
 
-	ROM_REGION( 0x1000000, "dsb", 0 )   /* DSB samples */
+	ROM_REGION( 0x1000000, "dsb2:mpeg", 0 )
 	ROM_LOAD( "mpr-21649.ic18",  0x000000, 0x400000, CRC(dac87f47) SHA1(429734ba3d97162e175a074249baf7c7a1aecdee) )
 	ROM_LOAD( "mpr-21650.ic20",  0x400000, 0x400000, CRC(86d90123) SHA1(1e90fb0242fbb032825684e763a5ebb329f63869) )
 	ROM_LOAD( "mpr-21651.ic22",  0x800000, 0x400000, CRC(81715565) SHA1(533deefed3565e7373a0aa2d043ea10e43e78b71) )
@@ -6069,7 +5508,7 @@ ROM_START( magtruck )   /* Step 2.1, Sega game ID# is 833-13601-01 (Export), ROM
 	ROM_PARAMETER( ":315_5881:key", "29266e45" )
 ROM_END
 
-ROM_START( oceanhun )   /* Step 2.0, Sega game ID# is 833-13571, ROM board ID# 834-13572 THE OCEAN HUNTER, 317-0242-COM security chip (837-13576-COM security board) */
+ROM_START( oceanhun )   /* Step 2.0, Sega game ID# is 833-13571, ROM board ID# 834-13572 THE OCEAN HUNTER, Security board ID# 837-13576-COM (317-0242-COM security chip) */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-21114a.17", 0x000006, 0x200000, CRC(75024695) SHA1(cc4a3da4072a2d73127b16384db85fa5d1db870c) )
@@ -6136,7 +5575,7 @@ ROM_START( oceanhun )   /* Step 2.0, Sega game ID# is 833-13571, ROM board ID# 8
 	ROM_PARAMETER( ":315_5881:key", "292b6a01" )
 ROM_END
 
-ROM_START( oceanhuna )   /* Step 2.0, Sega game ID# is 833-13571, ROM board ID# 834-13572 THE OCEAN HUNTER, 317-0242-COM security chip (837-13576-COM security board) */
+ROM_START( oceanhuna )   /* Step 2.0, Sega game ID# is 833-13571, ROM board ID# 834-13572 THE OCEAN HUNTER, Security board ID# 837-13576-COM (317-0242-COM security chip) */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-21114.17", 0x000006, 0x200000, CRC(3adfcb9d) SHA1(22307e36a48e59ab881d6df2fbf2864f6a8b239c) )
@@ -6203,7 +5642,7 @@ ROM_START( oceanhuna )   /* Step 2.0, Sega game ID# is 833-13571, ROM board ID# 
 	ROM_PARAMETER( ":315_5881:key", "292b6a01" )
 ROM_END
 
-ROM_START( lamachin )   /* Step 2.0, Sega game ID# is 833-13664, ROM board ID# 834-13665 L.A.MACHINEGUNS, 317-0244-COM security chip (837-13666-COM security board) */
+ROM_START( lamachin )   /* Step 2.0, Sega game ID# is 833-13664, ROM board ID# 834-13665 L.A.MACHINEGUNS, Security board ID# 837-13666-COM (317-0244-COM security chip) */
 	ROM_REGION64_BE( 0x8800000, "user1", 0 ) /* program + data ROMs */
 	// CROM
 	ROM_LOAD64_WORD_SWAP( "epr-21483.17", 0x000006, 0x200000, CRC(940637c2) SHA1(89894b603c17d27f57500ec8030eaa7e0e991479) )
@@ -6271,36 +5710,24 @@ ROM_END
 
 /* Model 3 sound board emulation */
 
-void model3_state::model3snd_ctrl(uint16_t data)
+// TODO: bits 3-0 also used here, akin to model2.cpp and flashbeats.cpp
+// cfr. spikeout/spikeofe sound test
+// (hint: use p1 inputs ignore Sega wacky instructions)
+void model3_state::sound_control_w(uint8_t data)
 {
-	// handle sample banking
-	if (memregion("samples")->bytes() > 0x800000)
-	{
-		uint8_t *snd = memregion("samples")->base();
-		if (data & 0x20)
-		{
-			membank("bank4")->set_base(snd + 0x200000);
-			membank("bank5")->set_base(snd + 0x600000);
-		}
-		else
-		{
-			membank("bank4")->set_base(snd + 0x800000);
-			membank("bank5")->set_base(snd + 0xa00000);
-		}
-	}
+	m_sound_bank->set_entry(BIT(data, 4));
 }
 
+// We assume using the same waitstate weights as Saturn, applied to SCSP area only
 void model3_state::model3_snd(address_map &map)
 {
-	map(0x000000, 0x07ffff).ram().share("soundram");
-	map(0x100000, 0x100fff).rw(m_scsp1, FUNC(scsp_device::read), FUNC(scsp_device::write));
-	map(0x200000, 0x27ffff).ram().share("soundram2");
-	map(0x300000, 0x300fff).rw("scsp2", FUNC(scsp_device::read), FUNC(scsp_device::write));
-	map(0x400000, 0x400001).w(FUNC(model3_state::model3snd_ctrl));
+	map(0x000000, 0x07ffff).before_delay(NAME([](offs_t) { return 1; })).ram().share("soundram");
+	map(0x100000, 0x100fff).before_delay(NAME([](offs_t) { return 1; })).rw(m_scsp1, FUNC(scsp_device::read), FUNC(scsp_device::write));
+	map(0x200000, 0x27ffff).before_delay(NAME([](offs_t) { return 1; })).ram().share("soundram2");
+	map(0x300000, 0x300fff).before_delay(NAME([](offs_t) { return 1; })).rw("scsp2", FUNC(scsp_device::read), FUNC(scsp_device::write));
+	map(0x400001, 0x400001).w(FUNC(model3_state::sound_control_w));
 	map(0x600000, 0x67ffff).rom().region("audiocpu", 0);
-	map(0x800000, 0x9fffff).rom().region("samples", 0);
-	map(0xa00000, 0xdfffff).bankr("bank4");
-	map(0xe00000, 0xffffff).bankr("bank5");
+	map(0x800000, 0xffffff).bankr(m_sound_bank);
 }
 
 void model3_state::scsp1_map(address_map &map)
@@ -6339,7 +5766,16 @@ void model3_state::add_cpu_166mhz(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &model3_state::model3_mem);
 }
 
-#define VIDEO_CLOCK         XTAL(32'000'000)
+void model3_state::dsb2_config(machine_config &config)
+{
+	DSB2(config, m_dsb2);
+	// TODO: should be chained with SCSP EXTS not being direct
+	// spikeout/spikeofe sounds ugly mixing wise
+	m_dsb2->add_route(0, "speaker", 1.0, 0);
+	m_dsb2->add_route(1, "speaker", 1.0, 1);
+
+	m_uart->txd_handler().append(m_dsb2, FUNC(dsb2_device::write_txd));
+}
 
 void model3_state::add_base_devices(machine_config &config)
 {
@@ -6350,7 +5786,7 @@ void model3_state::add_base_devices(machine_config &config)
 	NVRAM(config, "backup", nvram_device::DEFAULT_ALL_1);
 	RTC72421(config, m_rtc, XTAL(32'768)); // internal oscillator
 
-	SEGA_315_5649(config, m_io, 0);
+	SEGA_315_5649(config, m_io);
 	m_io->out_pa_callback().set(FUNC(model3_state::eeprom_w));
 	m_io->in_pb_callback().set(FUNC(model3_state::input_r));
 	m_io->in_pc_callback().set_ioport("IN2");
@@ -6366,50 +5802,76 @@ void model3_state::add_base_devices(machine_config &config)
 	m_io->an_port_callback<6>().set_ioport("AN6");
 	m_io->an_port_callback<7>().set_ioport("AN7");
 
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	// TODO: runs at 57.5 Hz-ish, same as Model 1/2/System 24?
-	m_screen->set_raw(VIDEO_CLOCK/2, 656, 0/*+69*/, 496/*+69*/, 424, 0/*+25*/, 384/*+25*/);
+	m_screen->set_raw(XTAL(32'000'000)/2, 656, 0/*+69*/, 496/*+69*/, 424, 0/*+25*/, 384/*+25*/);
 	m_screen->set_screen_update(FUNC(model3_state::screen_update_model3));
 
 	PALETTE(config, m_palette, palette_device::RGB_555);
 
 	GFXDECODE(config, m_gfxdecode, m_palette, gfxdecode_device::empty);
 
-	SPEAKER(config, "lspeaker").front_left();
-	SPEAKER(config, "rspeaker").front_right();
+	SPEAKER(config, "speaker", 2).front();
 
 	SCSP(config, m_scsp1, 45.1584_MHz_XTAL / 2); // 45.158 MHz XTAL
 	m_scsp1->set_addrmap(0, &model3_state::scsp1_map);
 	m_scsp1->irq_cb().set(FUNC(model3_state::scsp_irq));
-	m_scsp1->add_route(0, "lspeaker", 1.0);
-	m_scsp1->add_route(1, "rspeaker", 1.0);
+	m_scsp1->midi_out_cb().set(m_uart, FUNC(i8251_device::write_rxd));
+	m_scsp1->add_route(0, "speaker", 1.0, 0);
+	m_scsp1->add_route(1, "speaker", 1.0, 1);
 
 	scsp_device &scsp2(SCSP(config, "scsp2", 45.1584_MHz_XTAL / 2));
 	scsp2.set_addrmap(0, &model3_state::scsp2_map);
-	scsp2.add_route(0, "lspeaker", 1.0);
-	scsp2.add_route(1, "rspeaker", 1.0);
+	scsp2.add_route(0, "speaker", 1.0, 0);
+	scsp2.add_route(1, "speaker", 1.0, 1);
 
-	SEGA_BILLBOARD(config, m_billboard, 0);
+	I8251(config, m_uart, 8000000); // uPD71051
+	m_uart->txd_handler().set(m_scsp1, FUNC(scsp_device::midi_in));
+	m_uart->txrdy_handler().set(FUNC(model3_state::sound_ready_w));
+
+	clock_device &uart_clock(CLOCK(config, "uart_clock", 500000)); // 16 times 31.25kHz (standard Sega/MIDI sound data rate)
+	uart_clock.signal_handler().set(m_uart, FUNC(i8251_device::write_txc));
+	uart_clock.signal_handler().append(m_uart, FUNC(i8251_device::write_rxc));
+
+	SEGA_BILLBOARD(config, m_billboard);
 
 	config.set_default_layout(layout_segabill);
 }
 
-void model3_state::add_scsi_devices(machine_config &config)
+void model3_state::add_pci_devices(machine_config &config, model3_real3d_pci_device::step step)
 {
-	SCSI_PORT(config, "scsi", 0);
-
-	LSI53C810(config, m_lsi53c810, 0);
-	m_lsi53c810->set_irq_callback(FUNC(model3_state::scsi_irq_callback));
-	m_lsi53c810->set_dma_callback(FUNC(model3_state::real3d_dma_callback));
-	m_lsi53c810->set_fetch_callback(FUNC(model3_state::scsi_fetch));
-	m_lsi53c810->set_scsi_port("scsi");
+	auto &root = PCI_ROOT(config, "pci");
+	root.set_pin_mapper(pci_pin_mapper(*this, FUNC(model3_state::map_pci_pin)));
+	root.set_irq_handler(pci_irq_handler(*this, FUNC(model3_state::pci_irq)));
+	if (step < model3_real3d_pci_device::step::STEP_2_0)
+	{
+		MPC105(config, m_host, mpc10x_host_device::MAP_TYPE_B, m_maincpu, nullptr);
+		NCR53C810_PCI(config, "pci:0e.0", 33'000'000).set_irq_map(0);
+		MODEL3_REAL3D_PCI(config, m_graphics);
+	}
+	else
+	{
+		MPC106(config, m_host, mpc10x_host_device::MAP_TYPE_B, m_maincpu, nullptr);
+		auto &dma = MODEL3_REAL3D_DMA_PCI(config, "pci:0d.0");
+		dma.set_irq_map(0);
+		dma.status_query_callback().set(FUNC(model3_state::real3d_dma_status_r));
+		m_graphics.set_tag(dma.graphics());
+		m_graphics = dma.graphics();
+	}
+	m_graphics->set_step(step);
+	m_graphics->status_callback().set(FUNC(model3_state::real3d_status_r));
+	MODEL3_REAL3D_RENDERER(config, m_render_adapter);
+	m_render_adapter->set_graphics(*m_graphics);
+	m_render_adapter->set_sync_callback(FUNC(model3_state::real3d_sync));
+	m_render_adapter->set_invalidate_callback(FUNC(model3_state::real3d_invalidate));
+	m_render_adapter->set_submit_callback(FUNC(model3_state::real3d_submit));
 }
 
 void model3_state::add_crypt_devices(machine_config &config)
 {
 	m_maincpu->set_addrmap(AS_PROGRAM, &model3_state::model3_5881_mem);
 
-	SEGA315_5881_CRYPT(config, m_cryptdevice, 0);
+	SEGA315_5881_CRYPT(config, m_cryptdevice);
 	m_cryptdevice->set_read_cb(FUNC(model3_state::crypt_read_callback));
 }
 
@@ -6417,11 +5879,10 @@ void model3_state::model3_10(machine_config &config)
 {
 	add_cpu_66mhz(config);
 	add_base_devices(config);
-	add_scsi_devices(config);
+	add_pci_devices(config, model3_real3d_pci_device::step::STEP_1_0);
 
 	config.set_maximum_quantum(attotime::from_hz(600));
 
-	MCFG_MACHINE_START_OVERRIDE(model3_state,model3_10)
 	MCFG_MACHINE_RESET_OVERRIDE(model3_state,model3_10)
 }
 
@@ -6452,7 +5913,7 @@ void model3_state::getbass(machine_config &config)
 	iocpu.out_p2_callback().set("ioeeprom", FUNC(eeprom_serial_93cxx_device::cs_write)).bit(6);
 
 	SEGA_315_5296(config, "io60", 32_MHz_XTAL);
-	SEGA_315_5649(config, "io70", 0);
+	SEGA_315_5649(config, "io70");
 
 	EEPROM_93C46_16BIT(config, "ioeeprom"); // AK93C45
 
@@ -6463,28 +5924,22 @@ void model3_state::model3_15(machine_config &config)
 {
 	add_cpu_100mhz(config);
 	add_base_devices(config);
-	add_scsi_devices(config);
+	add_pci_devices(config, model3_real3d_pci_device::step::STEP_1_5);
 
-	MCFG_MACHINE_START_OVERRIDE(model3_state,model3_15)
 	MCFG_MACHINE_RESET_OVERRIDE(model3_state,model3_15)
 
-	M3COMM(config, "comm_board", 0);
+	M3COMM(config, "comm_board");
 }
 
 void model3_state::scud(machine_config &config)
 {
 	model3_15(config);
 
-	DSBZ80(config, m_dsbz80, 0);
-	m_dsbz80->add_route(0, "lspeaker", 1.0);
-	m_dsbz80->add_route(1, "rspeaker", 1.0);
+	DSBZ80(config, m_dsbz80);
+	m_dsbz80->add_route(0, "speaker", 1.0, 0);
+	m_dsbz80->add_route(1, "speaker", 1.0, 1);
 
-	I8251(config, m_uart, 8000000); // uPD71051
-	m_uart->txd_handler().set(m_dsbz80, FUNC(dsbz80_device::write_txd));
-
-	clock_device &uart_clock(CLOCK(config, "uart_clock", 500000)); // 16 times 31.25MHz (standard Sega/MIDI sound data rate)
-	uart_clock.signal_handler().set(m_uart, FUNC(i8251_device::write_txc));
-	uart_clock.signal_handler().append(m_uart, FUNC(i8251_device::write_rxc));
+	m_uart->txd_handler().append(m_dsbz80, FUNC(dsbz80_device::write_txd));
 }
 
 void model3_state::lostwsga(machine_config &config)
@@ -6495,17 +5950,20 @@ void model3_state::lostwsga(machine_config &config)
 	m_io->serial_ch1_wr_callback().set(FUNC(model3_state::lostwsga_ser1_w));
 	m_io->serial_ch2_rd_callback().set(FUNC(model3_state::lostwsga_ser2_r));
 	m_io->serial_ch2_wr_callback().set(FUNC(model3_state::lostwsga_ser2_w));
+
+	// On deluxe cabs only?
+	//dsb2_config(config);
 }
 
 void model3_state::model3_20(machine_config &config)
 {
 	add_cpu_166mhz(config);
 	add_base_devices(config);
+	add_pci_devices(config, model3_real3d_pci_device::step::STEP_2_0);
 
-	MCFG_MACHINE_START_OVERRIDE(model3_state, model3_20)
 	MCFG_MACHINE_RESET_OVERRIDE(model3_state, model3_20)
 
-	M3COMM(config, "comm_board", 0);
+	M3COMM(config, "comm_board");
 }
 
 void model3_state::model3_20_5881(machine_config &config)
@@ -6514,21 +5972,55 @@ void model3_state::model3_20_5881(machine_config &config)
 	add_crypt_devices(config);
 }
 
+void model3_state::srally2(machine_config &config)
+{
+	model3_20(config);
+	dsb2_config(config);
+}
+
 void model3_state::model3_21(machine_config &config)
 {
 	add_cpu_166mhz(config);
 	add_base_devices(config);
+	add_pci_devices(config, model3_real3d_pci_device::step::STEP_2_1);
 
-	MCFG_MACHINE_START_OVERRIDE(model3_state, model3_21)
 	MCFG_MACHINE_RESET_OVERRIDE(model3_state, model3_21)
 
-	M3COMM(config, "comm_board", 0);
+	M3COMM(config, "comm_board");
+}
+
+void model3_state::swtrilgyp(machine_config &config)
+{
+	model3_21(config);
+	dsb2_config(config);
 }
 
 void model3_state::model3_21_5881(machine_config &config)
 {
 	model3_21(config);
 	add_crypt_devices(config);
+}
+
+void model3_state::daytona2(machine_config &config)
+{
+	model3_21_5881(config);
+	dsb2_config(config);
+
+	model3_rom_pci_device &rom = MODEL3_ROM_PCI(config, "pci:10.0");
+	rom.set_rom_tag("user1");
+	rom.bank_callback().set(FUNC(model3_state::daytona2_rombank_w));
+}
+
+void model3_state::spikeout(machine_config &config)
+{
+	model3_21_5881(config);
+	dsb2_config(config);
+}
+
+void model3_state::swtrilgy(machine_config &config)
+{
+	model3_21_5881(config);
+	dsb2_config(config);
 }
 
 uint16_t model3_state::crypt_read_callback(uint32_t addr)
@@ -6547,8 +6039,6 @@ uint16_t model3_state::crypt_read_callback(uint32_t addr)
 
 void model3_state::interleave_vroms()
 {
-	int start;
-	int i,j,x;
 	uint16_t *vrom1 = (uint16_t*)memregion("user3")->base();
 	uint16_t *vrom2 = (uint16_t*)memregion("user4")->base();
 	int vrom_length = memregion("user3")->bytes();
@@ -6557,60 +6047,32 @@ void model3_state::interleave_vroms()
 	m_vrom = std::make_unique<uint32_t[]>(0x4000000/4);
 	vrom = (uint16_t *)m_vrom.get();
 
-	if( vrom_length <= 0x1000000 ) {
-		start = 0x1000000;
-	} else {
-		start = 0;
-	}
+	int start = (vrom_length <= 0x1000000) ? 0x1000000 : 0;
 
-	j=0;
-	for(i=start; i < 0x2000000; i+=16) {
-		for(x=0; x < 8; x++) {
-			vrom[i+x+0] = vrom1[(j+x)^1];
+	for (int i = start, j = 0; i < 0x2000000; i += 16, j += 8) {
+		for (int x = 0; x < 8; x++) {
+			vrom[i + x + 0] = vrom1[(j + x) ^ 1];
 		}
-		for(x=0; x < 8; x++) {
-			vrom[i+x+8] = vrom2[(j+x)^1];
+		for (int x = 0; x < 8; x++) {
+			vrom[i + x + 8] = vrom2[(j + x) ^ 1];
 		}
-		j+=8;
 	}
+	m_graphics->set_vrom({m_vrom.get(), 0x4000000 / 4});
 }
-
 
 void model3_state::init_model3_10()
 {
 	interleave_vroms();
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xc0000000, 0xc00000ff, read64s_delegate(*this, FUNC(model3_state::scsi_r)), write64s_delegate(*this, FUNC(model3_state::scsi_w)));
-
-	m_maincpu->space(AS_PROGRAM).install_read_bank(0xff000000, 0xff7fffff, m_bank_crom );
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf0800cf8, 0xf0800cff, read64s_delegate(*this, FUNC(model3_state::mpc105_addr_r)), write64s_delegate(*this, FUNC(model3_state::mpc105_addr_w)));
-	m_maincpu->space(AS_PROGRAM).install_read_handler(0xf0c00cf8, 0xf0c00cff, read64smo_delegate(*this, FUNC(model3_state::mpc105_data_r)));
-	m_maincpu->space(AS_PROGRAM).install_write_handler(0xf0c00cf8, 0xf0c00cff, write64s_delegate(*this, FUNC(model3_state::mpc105_data_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf8fff000, 0xf8fff0ff, read64sm_delegate(*this, FUNC(model3_state::mpc105_reg_r)), write64sm_delegate(*this, FUNC(model3_state::mpc105_reg_w)));
 }
 
 void model3_state::init_model3_15()
 {
 	interleave_vroms();
-	m_maincpu->space(AS_PROGRAM).install_read_bank(0xff000000, 0xff7fffff, m_bank_crom);
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf0800cf8, 0xf0800cff, read64s_delegate(*this, FUNC(model3_state::mpc105_addr_r)), write64s_delegate(*this, FUNC(model3_state::mpc105_addr_w)));
-	m_maincpu->space(AS_PROGRAM).install_read_handler(0xf0c00cf8, 0xf0c00cff, read64smo_delegate(*this, FUNC(model3_state::mpc105_data_r)));
-	m_maincpu->space(AS_PROGRAM).install_write_handler(0xf0c00cf8, 0xf0c00cff, write64s_delegate(*this, FUNC(model3_state::mpc105_data_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf8fff000, 0xf8fff0ff, read64sm_delegate(*this, FUNC(model3_state::mpc105_reg_r)), write64sm_delegate(*this, FUNC(model3_state::mpc105_reg_w)));
 }
 
 void model3_state::init_model3_20()
 {
 	interleave_vroms();
-	m_maincpu->space(AS_PROGRAM).install_read_bank(0xff000000, 0xff7fffff, m_bank_crom );
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xc2000000, 0xc20000ff, read64s_delegate(*this, FUNC(model3_state::real3d_dma_r)), write64s_delegate(*this, FUNC(model3_state::real3d_dma_w)));
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xfec00000, 0xfedfffff, read64s_delegate(*this, FUNC(model3_state::mpc106_addr_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_addr_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xfee00000, 0xfeffffff, read64s_delegate(*this, FUNC(model3_state::mpc106_data_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_data_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf8fff000, 0xf8fff0ff, read64sm_delegate(*this, FUNC(model3_state::mpc106_reg_r)), write64sm_delegate(*this, FUNC(model3_state::mpc106_reg_w)));
 }
 
 void model3_state::init_lostwsga()
@@ -6618,16 +6080,16 @@ void model3_state::init_lostwsga()
 	uint32_t *rom = (uint32_t*)memregion("user1")->base();
 
 	init_model3_15();
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xc1000000, 0xc10000ff, read64s_delegate(*this, FUNC(model3_state::scsi_r)), write64s_delegate(*this, FUNC(model3_state::scsi_w)));
 
-	rom[0x7374f0/4] = 0x38840004;       /* This seems to be an actual bug in the original code */
+	// HACK: get rid of this
+	// This seems to be an actual bug in the original code (? -AS)
+	rom[0x7374f0/4] = 0x38840004;
 }
 
 void model3_state::init_scud()
 {
 	init_model3_15();
 	/* TODO: network device at 0xC0000000 - FF */
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf9000000, 0xf90000ff, read64s_delegate(*this, FUNC(model3_state::scsi_r)), write64s_delegate(*this, FUNC(model3_state::scsi_w)));
 
 //  uint32_t *rom = (uint32_t*)memregion("user1")->base();
 //  rom[(0x799de8^4)/4] = 0x00050208;       // secret debug menu
@@ -6636,20 +6098,16 @@ void model3_state::init_scud()
 void model3_state::init_scudplus()
 {
 	init_model3_15();
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xc1000000, 0xc10000ff, read64s_delegate(*this, FUNC(model3_state::scsi_r)), write64s_delegate(*this, FUNC(model3_state::scsi_w)));
 }
 
 void model3_state::init_scudplusa()
 {
 	init_model3_15();
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xc1000000, 0xc10000ff, read64s_delegate(*this, FUNC(model3_state::scsi_r)), write64s_delegate(*this, FUNC(model3_state::scsi_w)));
 }
 
 void model3_state::init_lemans24()
 {
 	init_model3_15();
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xc1000000, 0xc10000ff, read64s_delegate(*this, FUNC(model3_state::scsi_r)), write64s_delegate(*this, FUNC(model3_state::scsi_w)));
 
 //  rom[(0x73fe38^4)/4] = 0x38840004;       /* This seems to be an actual bug in the original code */
 }
@@ -6660,6 +6118,7 @@ void model3_state::init_vf3()
 
 	init_model3_10();
 
+	// TODO: what's this for?
 	/*
 	rom[(0x713c7c^4)/4] = 0x60000000;
 	rom[(0x713e54^4)/4] = 0x60000000;
@@ -6668,59 +6127,16 @@ void model3_state::init_vf3()
 	*/
 }
 
-void model3_state::init_vs215()
-{
-	m_step15_with_mpc106 = true;
-
-	interleave_vroms();
-	m_maincpu->space(AS_PROGRAM).install_read_bank(0xff000000, 0xff7fffff, m_bank_crom );
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf9000000, 0xf90000ff, read64s_delegate(*this, FUNC(model3_state::scsi_r)), write64s_delegate(*this, FUNC(model3_state::scsi_w)));
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf0800cf8, 0xf0800cff, read64s_delegate(*this, FUNC(model3_state::mpc106_addr_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_addr_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xfec00000, 0xfedfffff, read64s_delegate(*this, FUNC(model3_state::mpc106_addr_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_addr_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf0c00cf8, 0xf0c00cff, read64s_delegate(*this, FUNC(model3_state::mpc106_data_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_data_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xfee00000, 0xfeffffff, read64s_delegate(*this, FUNC(model3_state::mpc106_data_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_data_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf8fff000, 0xf8fff0ff, read64sm_delegate(*this, FUNC(model3_state::mpc106_reg_r)), write64sm_delegate(*this, FUNC(model3_state::mpc106_reg_w)));
-}
-
 void model3_state::init_vs29815()
 {
-	m_step15_with_mpc106 = true;
-
 	uint32_t *rom = (uint32_t*)memregion("user1")->base();
 
+	// HACK: what's this for?
 	rom[(0x6028ec^4)/4] = 0x60000000;
 	rom[(0x60290c^4)/4] = 0x60000000;
 
-	interleave_vroms();
-	m_maincpu->space(AS_PROGRAM).install_read_bank(0xff000000, 0xff7fffff, m_bank_crom );
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf9000000, 0xf90000ff, read64s_delegate(*this, FUNC(model3_state::scsi_r)), write64s_delegate(*this, FUNC(model3_state::scsi_w)));
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf0800cf8, 0xf0800cff, read64s_delegate(*this, FUNC(model3_state::mpc106_addr_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_addr_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xfec00000, 0xfedfffff, read64s_delegate(*this, FUNC(model3_state::mpc106_addr_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_addr_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf0c00cf8, 0xf0c00cff, read64s_delegate(*this, FUNC(model3_state::mpc106_data_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_data_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xfee00000, 0xfeffffff, read64s_delegate(*this, FUNC(model3_state::mpc106_data_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_data_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf8fff000, 0xf8fff0ff, read64sm_delegate(*this, FUNC(model3_state::mpc106_reg_r)), write64sm_delegate(*this, FUNC(model3_state::mpc106_reg_w)));
+	init_model3_15();
 }
-
-void model3_state::init_bass()
-{
-	m_step15_with_mpc106 = true;
-
-	interleave_vroms();
-	m_maincpu->space(AS_PROGRAM).install_read_bank(0xff000000, 0xff7fffff, m_bank_crom );
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf9000000, 0xf90000ff, read64s_delegate(*this, FUNC(model3_state::scsi_r)), write64s_delegate(*this, FUNC(model3_state::scsi_w)));
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf0800cf8, 0xf0800cff, read64s_delegate(*this, FUNC(model3_state::mpc106_addr_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_addr_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xfec00000, 0xfedfffff, read64s_delegate(*this, FUNC(model3_state::mpc106_addr_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_addr_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf0c00cf8, 0xf0c00cff, read64s_delegate(*this, FUNC(model3_state::mpc106_data_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_data_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xfee00000, 0xfeffffff, read64s_delegate(*this, FUNC(model3_state::mpc106_data_r)), write64s_delegate(*this, FUNC(model3_state::mpc106_data_w)));
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xf8fff000, 0xf8fff0ff, read64sm_delegate(*this, FUNC(model3_state::mpc106_reg_r)), write64sm_delegate(*this, FUNC(model3_state::mpc106_reg_w)));
-}
-
 
 void model3_state::init_vs2()
 {
@@ -6752,6 +6168,8 @@ void model3_state::init_srally2()
 	init_model3_20();
 
 	uint32_t *rom = (uint32_t*)memregion("user1")->base();
+
+	// HACK: patch out JTAG test
 	rom[(0x7c0c4^4)/4] = 0x60000000;
 	rom[(0x7c0c8^4)/4] = 0x60000000;
 	rom[(0x7c0cc^4)/4] = 0x60000000;
@@ -6778,12 +6196,13 @@ void model3_state::init_swtrilgy()
 	uint32_t *rom = (uint32_t*)memregion("user1")->base();
 	init_model3_20();
 
-
-	rom[(0xf776c^4)/4] = 0x60000000;  // Unemulated JTAG stuff, see srally2
+	// HACK: Unemulated JTAG stuff, see srally2
+	rom[(0xf776c^4)/4] = 0x60000000;
 	rom[(0xf7770^4)/4] = 0x60000000;
 	rom[(0xf7774^4)/4] = 0x60000000;
 
-	rom[(0x043dc^4)/4] = 0x48000090;  // skip force feedback setup
+	// HACK: skip force feedback setup
+	rom[(0x043dc^4)/4] = 0x48000090;
 	rom[(0xf6e44^4)/4] = 0x60000000;
 }
 
@@ -6792,85 +6211,37 @@ void model3_state::init_swtrilga()
 	uint32_t *rom = (uint32_t*)memregion("user1")->base();
 	init_model3_20();
 
-	rom[(0xf76f8^4)/4] = 0x60000000;  // Unemulated JTAG stuff, see srally2
+	// HACK: Unemulated JTAG stuff, see srally2
+	rom[(0xf76f8^4)/4] = 0x60000000;
 	rom[(0xf76fc^4)/4] = 0x60000000;
 	rom[(0xf7700^4)/4] = 0x60000000;
 
 	//rom[(0xf6dd0^4)/4] = 0x60000000; // skip force feedback check
 }
 
-void model3_state::init_swtrilgp()
+void model3_state::init_swtrilgyp()
 {
 	uint32_t *rom = (uint32_t*)memregion("user1")->base();
 	init_model3_20();
 
-	rom[(0x886e0^4)/4] = 0x60000000;  // Unemulated JTAG stuff, see srally2
+	// HACK: Unemulated JTAG stuff, see srally2
+	rom[(0x886e0^4)/4] = 0x60000000;
 	rom[(0x886e4^4)/4] = 0x60000000;
 	rom[(0x886e8^4)/4] = 0x60000000;
 
-	rom[(0x0292c^4)/4] = 0x60000000;  // skip force feedback setup
+	// HACK: skip force feedback setup
+	rom[(0x0292c^4)/4] = 0x60000000;
 	rom[(0x02998^4)/4] = 0x60000000;
-}
-
-void model3_state::init_von2()
-{
-	m_step20_with_old_real3d = true;
-
-	init_model3_20();
-}
-
-void model3_state::init_dirtdvls()
-{
-	m_step20_with_old_real3d = true;
-
-	init_model3_20();
-}
-
-void model3_state::init_daytona2()
-{
-//  uint32_t *rom = (uint32_t*)memregion("user1")->base();
-	init_model3_20();
-
-	m_maincpu->space(AS_PROGRAM).install_write_handler(0xc3800000, 0xc3800007, write64s_delegate(*this, FUNC(model3_state::daytona2_rombank_w)));
-	m_maincpu->space(AS_PROGRAM).install_read_bank(0xc3000000, 0xc37fffff, m_bank2);
-
-	//rom[(0x68468c^4)/4] = 0x60000000;
-	//rom[(0x6063c4^4)/4] = 0x60000000;
-	//rom[(0x616434^4)/4] = 0x60000000;
-	//rom[(0x69f4e4^4)/4] = 0x60000000;
-}
-
-void model3_state::init_dayto2pe()
-{
-//  uint32_t *rom = (uint32_t*)memregion("user1")->base();
-	init_model3_20();
-
-	m_maincpu->space(AS_PROGRAM).install_write_handler(0xc3800000, 0xc3800007, write64s_delegate(*this, FUNC(model3_state::daytona2_rombank_w)));
-	m_maincpu->space(AS_PROGRAM).install_read_bank(0xc3000000, 0xc37fffff, m_bank2);
-
-//  rom[(0x606784^4)/4] = 0x60000000;
-//  rom[(0x69a3fc^4)/4] = 0x60000000;       // jump to encrypted code
-//  rom[(0x618b28^4)/4] = 0x60000000;       // jump to encrypted code
-
-//  rom[(0x64ca34^4)/4] = 0x60000000;       // dec
 }
 
 void model3_state::init_spikeout()
 {
-	uint32_t *rom = (uint32_t*)memregion("user1")->base();
 	init_model3_20();
-
-	rom[(0x6059cc^4)/4] = 0x60000000;
-	rom[(0x6059ec^4)/4] = 0x60000000;
 }
 
 void model3_state::init_spikeofe()
 {
-	uint32_t *rom = (uint32_t*)memregion("user1")->base();
 	init_model3_20();
-
-	rom[(0x6059cc^4)/4] = 0x60000000;
-	rom[(0x6059ec^4)/4] = 0x60000000;
 }
 
 void model3_state::init_eca()
@@ -6880,9 +6251,10 @@ void model3_state::init_eca()
 	// base = 0xffc80000
 	uint32_t *rom = (uint32_t*)memregion("user1")->base();
 
-	// cabinet network error
+	// HACK: cabinet network error
 	rom[(0x4a45e4^4)/4] = 0x60000000;
 
+	// HACK: get rid of this
 	// this code sometimes gets stuck waiting for [0x1e0064], changed by the sound irq (sound FIFO overflow?)
 	rom[(0x5523b4^4)/4] = 0x60000000;
 	rom[(0x5523d4^4)/4] = 0x60000000;
@@ -6893,6 +6265,7 @@ void model3_state::init_skichamp()
 	//uint32_t *rom = (uint32_t*)memregion("user1")->base();
 	init_model3_20();
 
+	// TODO: what's this for?
 	/*
 	rom[(0x5263c8^4)/4] = 0x60000000;
 	rom[(0x5263e8^4)/4] = 0x60000000;
@@ -6903,93 +6276,79 @@ void model3_state::init_skichamp()
 
 void model3_state::init_oceanhun()
 {
-	uint32_t *rom = (uint32_t*)memregion("user1")->base();
+	//uint32_t *rom = (uint32_t*)memregion("user1")->base();
 	init_model3_20();
 
-	rom[(0x57995c^4)/4] = 0x60000000;   // decrementer
+	// TODO: what's this for?
+	//rom[(0x57995c^4)/4] = 0x60000000;   // decrementer
 }
-
-void model3_state::init_magtruck()
-{
-	m_step20_with_old_real3d = true;
-
-	init_model3_20();
-}
-
-void model3_state::init_lamachin()
-{
-	m_step20_with_old_real3d = true;
-
-	init_model3_20();
-}
-
 
 /* Model 3 Step 1.0 */
-GAME( 1996, vf3,               0, model3_10,      model3,   model3_state,      init_vf3, ROT0, "Sega", "Virtua Fighter 3 (Japan, Revision D)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, U.S.A., Export, Asia
-GAME( 1996, vf3c,            vf3, model3_10,      model3,   model3_state,      init_vf3, ROT0, "Sega", "Virtua Fighter 3 (Japan, Revision C)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, U.S.A., Export, Asia
-GAME( 1996, vf3a,            vf3, model3_10,      model3,   model3_state,      init_vf3, ROT0, "Sega", "Virtua Fighter 3 (Japan, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, U.S.A., Export
-GAME( 1996, vf3tb,           vf3, model3_10,      model3,   model3_state,init_model3_10, ROT0, "Sega", "Virtua Fighter 3 Team Battle (Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, U.S.A., Export, Asia
-GAME( 1997, bassdx,            0, model3_10,      bass,     model3_state,     init_bass, ROT0, "Sega", "Sega Bass Fishing Deluxe (USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1997, getbassdx,    bassdx, model3_10,      bass,     model3_state,     init_bass, ROT0, "Sega", "Get Bass: Sega Bass Fishing Deluxe (Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1997, getbassur,    bassdx, model3_10,      bass,     model3_state,     init_bass, ROT0, "Sega", "Get Bass: Sega Bass Fishing Upright (Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1997, getbass,      bassdx,   getbass,      bass,     model3_state,     init_bass, ROT0, "Sega", "Get Bass: Sega Bass Fishing (Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1996, vf3,        0,        model3_10,      model3,   model3_state, init_vf3,       ROT0, "Sega", "Virtua Fighter 3 (Revision D)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, U.S.A., Export, Asia
+GAME( 1996, vf3c,       vf3,      model3_10,      model3,   model3_state, init_vf3,       ROT0, "Sega", "Virtua Fighter 3 (Revision C)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, U.S.A., Export, Asia
+GAME( 1996, vf3a,       vf3,      model3_10,      model3,   model3_state, init_vf3,       ROT0, "Sega", "Virtua Fighter 3 (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, U.S.A., Export
+GAME( 1996, vf3tb,      vf3,      model3_10,      model3,   model3_state, init_model3_10, ROT0, "Sega", "Virtua Fighter 3 Team Battle", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, U.S.A., Export, Asia
+GAME( 1997, bassdx,     0,        model3_10,      bass,     model3_state, init_model3_10, ROT0, "Sega", "Sega Bass Fishing Deluxe", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1997, getbassdx,  bassdx,   model3_10,      bass,     model3_state, init_model3_10, ROT0, "Sega", "Get Bass: Sega Bass Fishing Deluxe", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1997, getbassur,  bassdx,   model3_10,      bass,     model3_state, init_model3_10, ROT0, "Sega", "Get Bass: Sega Bass Fishing Upright", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1997, getbass,    bassdx,   getbass,        bass,     model3_state, init_model3_10, ROT0, "Sega", "Get Bass: Sega Bass Fishing", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
 
 /* Model 3 Step 1.5 */
-GAME( 1996, scud,              0,      scud,      scud,     model3_state,     init_scud, ROT0, "Sega", "Scud Race / Sega Super GT - Twin/DX (Export)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
-GAME( 1996, scuddx,         scud,      scud,      scud,     model3_state,     init_scud, ROT0, "Sega", "Scud Race / Sega Super GT - Deluxe (Export, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Export
-GAME( 1996, scuddxo,        scud,      scud,      scud,     model3_state,     init_scud, ROT0, "Sega", "Scud Race / Sega Super GT - Deluxe (Export)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Export
-GAME( 1996, scudau,         scud,      scud,      scud,     model3_state,     init_scud, ROT0, "Sega", "Scud Race - Twin/DX (Australia)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1997, scudplus,       scud,      scud,      scud,     model3_state, init_scudplus, ROT0, "Sega", "Scud Race Plus / Sega Super GT Plus - Twin/DX (Export, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Export
-GAME( 1997, scudplusa,      scud,      scud,      scud,     model3_state,init_scudplusa, ROT0, "Sega", "Scud Race Plus / Sega Super GT Plus - Twin/DX (Export)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Export
-GAME( 1997, lostwsga,          0,  lostwsga,      lostwsga, model3_state, init_lostwsga, ROT0, "Sega", "The Lost World: Jurassic Park (Japan, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1997, lostwsgp,   lostwsga,  lostwsga,      lostwsga, model3_state, init_lostwsga, ROT0, "Sega", "The Lost World: Jurassic Park (location test)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Export, Koala
-GAME( 1997, vs215,           vs2, model3_15,      model3,   model3_state,    init_vs215, ROT0, "Sega", "Virtua Striker 2 (Step 1.5, Export, USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1997, vs215o,          vs2, model3_15,      model3,   model3_state,    init_vs215, ROT0, "Sega", "Virtua Striker 2 (Step 1.5, Japan, test/debug?)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // test/debug version with render/CPU data displayed on screen
-GAME( 1997, lemans24,          0, model3_15,      scud,     model3_state, init_lemans24, ROT0, "Sega", "Le Mans 24 (Japan, Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, vs29815,       vs298, model3_15,      model3,   model3_state,  init_vs29815, ROT0, "Sega", "Virtua Striker 2 '98 (Step 1.5, Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, vs29915,     vs2v991, model3_15,      model3,   model3_state,    init_vs215, ROT0, "Sega", "Virtua Striker 2 '99.1 (Step 1.5, Export, USA, Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // shows Virtua Striker 2 Version '99.1 icon during demo
-GAME( 1998, vs29915a,    vs2v991, model3_15,      model3,   model3_state,    init_vs215, ROT0, "Sega", "Virtua Striker 2 '99 (Step 1.5, Export, USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, vs29915j,    vs2v991, model3_15,      model3,   model3_state,    init_vs215, ROT0, "Sega", "Virtua Striker 2 '99.1 (Step 1.5, Japan, Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // shows Virtua Striker 2 Version '99.1 icon during demo
+GAME( 1996, scud,       0,        scud,           scud,     model3_state, init_scud,      ROT0, "Sega", "Scud Race / Sega Super GT - Twin/DX", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Export
+GAME( 1996, scuddx,     scud,     scud,           scud,     model3_state, init_scud,      ROT0, "Sega", "Scud Race / Sega Super GT - Deluxe (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Export
+GAME( 1996, scuddxo,    scud,     scud,           scud,     model3_state, init_scud,      ROT0, "Sega", "Scud Race / Sega Super GT - Deluxe", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Export
+GAME( 1996, scudau,     scud,     scud,           scud,     model3_state, init_scud,      ROT0, "Sega", "Scud Race - Twin/DX (Australia)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1997, scudplus,   scud,     scud,           scud,     model3_state, init_scudplus,  ROT0, "Sega", "Scud Race Plus / Sega Super GT Plus - Twin/DX (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Export
+GAME( 1997, scudplusa,  scud,     scud,           scud,     model3_state, init_scudplusa, ROT0, "Sega", "Scud Race Plus / Sega Super GT Plus - Twin/DX", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Export
+GAME( 1997, lostwsga,   0,        lostwsga,       lostwsga, model3_state, init_lostwsga,  ROT0, "Sega", "The Lost World: Jurassic Park (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1997, lostwsgp,   lostwsga, lostwsga,       lostwsga, model3_state, init_lostwsga,  ROT0, "Sega", "The Lost World: Jurassic Park (location test)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Export, Koala
+GAME( 1997, vs215,      vs2,      model3_15,      model3,   model3_state, init_model3_15, ROT0, "Sega", "Virtua Striker 2 (Step 1.5, Export, USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1997, vs215o,     vs2,      model3_15,      model3,   model3_state, init_model3_15, ROT0, "Sega", "Virtua Striker 2 (Step 1.5, Japan, test/debug?)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // test/debug version with render/CPU data displayed on screen
+GAME( 1997, lemans24,   0,        model3_15,      scud,     model3_state, init_lemans24,  ROT0, "Sega", "Le Mans 24 (Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, vs29815,    vs298,    model3_15,      model3,   model3_state, init_vs29815,   ROT0, "Sega", "Virtua Striker 2 '98 (Step 1.5)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, vs29915,    vs2v991,  model3_15,      model3,   model3_state, init_model3_15, ROT0, "Sega", "Virtua Striker 2 '99.1 (Step 1.5, Export, USA, Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // shows Virtua Striker 2 Version '99.1 icon during demo
+GAME( 1998, vs29915a,   vs2v991,  model3_15,      model3,   model3_state, init_model3_15, ROT0, "Sega", "Virtua Striker 2 '99 (Step 1.5, Export, USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, vs29915j,   vs2v991,  model3_15,      model3,   model3_state, init_model3_15, ROT0, "Sega", "Virtua Striker 2 '99.1 (Step 1.5, Japan, Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // shows Virtua Striker 2 Version '99.1 icon during demo
 
 /* Model 3 Step 2.0 */
-GAME( 1997, vs2,               0, model3_20,      model3,   model3_state,      init_vs2, ROT0, "Sega", "Virtua Striker 2 (Step 2.0, Export, USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1997, harley,            0, model3_20,      harley,   model3_state,   init_harley, ROT0, "Sega", "Harley-Davidson and L.A. Riders (Export, Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1997, harleya,      harley, model3_20,      harley,   model3_state,  init_harleya, ROT0, "Sega", "Harley-Davidson and L.A. Riders (Export, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, lamachin,          0, model3_20_5881, model3,   model3_state, init_lamachin, ROT0, "Sega", "L.A. Machineguns (Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, oceanhun,          0, model3_20_5881, model3,   model3_state, init_oceanhun, ROT0, "Sega", "The Ocean Hunter (Japan, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, oceanhuna,  oceanhun, model3_20_5881, model3,   model3_state, init_oceanhun, ROT0, "Sega", "The Ocean Hunter (Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, skichamp,          0, model3_20,      skichamp, model3_state, init_skichamp, ROT0, "Sega", "Ski Champ (Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, srally2,           0, model3_20,      scud,     model3_state,  init_srally2, ROT0, "Sega", "Sega Rally 2 (Export)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
-GAME( 1998, srally2p,    srally2, model3_20,      scud,     model3_state,init_model3_20, ROT0, "Sega", "Sega Rally 2 (prototype, 29 Dec 1997)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // need specific JTAG access patches
-GAME( 1998, srally2pa,   srally2, model3_20,      scud,     model3_state,init_model3_20, ROT0, "Sega", "Sega Rally 2 (prototype, 8 Dec 1997)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // need specific JTAG access patches
-GAME( 1998, srally2dx,   srally2, model3_20,      scud,     model3_state,init_model3_20, ROT0, "Sega", "Sega Rally 2 Deluxe (Export)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // need specific JTAG access patches
-GAME( 1998, von2,              0, model3_20_5881, von2,     model3_state,     init_von2, ROT0, "Sega", "Virtual On 2: Oratorio Tangram (Japan, Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
-GAME( 1998, von2a,          von2, model3_20_5881, von2,     model3_state,     init_von2, ROT0, "Sega", "Virtual On 2: Oratorio Tangram (Japan, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
-GAME( 1998, von2o,          von2, model3_20_5881, von2,     model3_state,     init_von2, ROT0, "Sega", "Virtual On 2: Oratorio Tangram (Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
-GAME( 1998, von254g,        von2, model3_20_5881, von2,     model3_state,     init_von2, ROT0, "Sega", "Virtual On 2: Oratorio Tangram (Japan, ver 5.4g)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
-GAME( 1998, fvipers2,          0, model3_20_5881, model3,   model3_state,    init_vs299, ROT0, "Sega", "Fighting Vipers 2 (Japan, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, fvipers2o,  fvipers2, model3_20_5881, model3,   model3_state,    init_vs299, ROT0, "Sega", "Fighting Vipers 2 (Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, vs298,             0, model3_20_5881, model3,   model3_state,    init_vs298, ROT0, "Sega", "Virtua Striker 2 '98 (Step 2.0, Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, vs2v991,           0, model3_20_5881, model3,   model3_state,    init_vs299, ROT0, "Sega", "Virtua Striker 2 '99.1 (Export, USA, Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // shows Virtua Striker 2 Version '99.1 icon during demo
-GAME( 1998, vs299a,      vs2v991, model3_20_5881, model3,   model3_state,    init_vs299, ROT0, "Sega", "Virtua Striker 2 '99 (Export, USA, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, vs299,       vs2v991, model3_20_5881, model3,   model3_state,    init_vs299, ROT0, "Sega", "Virtua Striker 2 '99 (Export, USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, vs299j,      vs2v991, model3_20_5881, model3,   model3_state,    init_vs299, ROT0, "Sega", "Virtua Striker 2 '99.1 (Japan, Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // shows Virtua Striker 2 Version '99.1 icon during demo
+GAME( 1997, vs2,        0,        model3_20,      model3,   model3_state, init_vs2,       ROT0, "Sega", "Virtua Striker 2 (Step 2.0, Export, USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1997, harley,     0,        model3_20,      harley,   model3_state, init_harley,    ROT0, "Sega", "Harley-Davidson and L.A. Riders (Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1997, harleya,    harley,   model3_20,      harley,   model3_state, init_harleya,   ROT0, "Sega", "Harley-Davidson and L.A. Riders (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, lamachin,   0,        model3_20_5881, model3,   model3_state, init_model3_20, ROT0, "Sega", "L.A. Machineguns", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, oceanhun,   0,        model3_20_5881, model3,   model3_state, init_oceanhun,  ROT0, "Sega", "The Ocean Hunter (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, oceanhuna,  oceanhun, model3_20_5881, model3,   model3_state, init_oceanhun,  ROT0, "Sega", "The Ocean Hunter", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, skichamp,   0,        model3_20,      skichamp, model3_state, init_skichamp,  ROT0, "Sega", "Ski Champ", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, srally2,    0,        srally2,        scud,     model3_state, init_srally2,   ROT0, "Sega", "Sega Rally 2: Sega Rally Championship", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
+GAME( 1998, srally2p,   srally2,  srally2,        scud,     model3_state, init_model3_20, ROT0, "Sega", "Sega Rally 2: Sega Rally Championship (prototype, 29 Dec 1997)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // need specific JTAG access patches
+GAME( 1998, srally2pa,  srally2,  srally2,        scud,     model3_state, init_model3_20, ROT0, "Sega", "Sega Rally 2: Sega Rally Championship (prototype, 8 Dec 1997)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // need specific JTAG access patches
+GAME( 1998, srally2dx,  srally2,  model3_20,      scud,     model3_state, init_model3_20, ROT0, "Sega", "Sega Rally 2: Sega Rally Championship Deluxe", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // need specific JTAG access patches
+GAME( 1998, von2,       0,        model3_20_5881, von2,     model3_state, init_model3_20, ROT0, "Sega", "Cyber Troopers Virtual-On: Oratorio Tangram (Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
+GAME( 1998, von2a,      von2,     model3_20_5881, von2,     model3_state, init_model3_20, ROT0, "Sega", "Cyber Troopers Virtual-On: Oratorio Tangram (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
+GAME( 1998, von2o,      von2,     model3_20_5881, von2,     model3_state, init_model3_20, ROT0, "Sega", "Cyber Troopers Virtual-On: Oratorio Tangram", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
+GAME( 1998, von254g,    von2,     model3_20_5881, von2,     model3_state, init_model3_20, ROT0, "Sega", "Cyber Troopers Virtual-On: Oratorio Tangram M.S.B.S. ver 5.4", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
+GAME( 1998, fvipers2,   0,        model3_20_5881, model3,   model3_state, init_vs299,     ROT0, "Sega", "Fighting Vipers 2 (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, fvipers2o,  fvipers2, model3_20_5881, model3,   model3_state, init_vs299,     ROT0, "Sega", "Fighting Vipers 2", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, vs298,      0,        model3_20_5881, model3,   model3_state, init_vs298,     ROT0, "Sega", "Virtua Striker 2 '98 (Step 2.0)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, vs2v991,    0,        model3_20_5881, model3,   model3_state, init_vs299,     ROT0, "Sega", "Virtua Striker 2 '99.1 (Export, USA, Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // shows Virtua Striker 2 Version '99.1 icon during demo
+GAME( 1998, vs299a,     vs2v991,  model3_20_5881, model3,   model3_state, init_vs299,     ROT0, "Sega", "Virtua Striker 2 '99 (Export, USA, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, vs299,      vs2v991,  model3_20_5881, model3,   model3_state, init_vs299,     ROT0, "Sega", "Virtua Striker 2 '99 (Export, USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, vs299j,     vs2v991,  model3_20_5881, model3,   model3_state, init_vs299,     ROT0, "Sega", "Virtua Striker 2 '99.1 (Japan, Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // shows Virtua Striker 2 Version '99.1 icon during demo
 
 /* Model 3 Step 2.1 */
-GAME( 1998, daytona2,          0, model3_21_5881, daytona2, model3_state, init_daytona2, ROT0, "Sega", "Daytona USA 2: Battle on the Edge (Japan, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, dayto2pe,          0, model3_21_5881, daytona2, model3_state, init_dayto2pe, ROT0, "Sega", "Daytona USA 2: Power Edition (Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, dirtdvls,          0, model3_21_5881, scud,     model3_state, init_dirtdvls, ROT0, "Sega", "Dirt Devils (Export, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, dirtdvlsu,  dirtdvls, model3_21_5881, scud,     model3_state, init_dirtdvls, ROT0, "Sega", "Dirt Devils (USA, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, dirtdvlsau, dirtdvls, model3_21_5881, scud,     model3_state, init_dirtdvls, ROT0, "Sega", "Dirt Devils (Australia, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, dirtdvlsj,  dirtdvls, model3_21_5881, scud,     model3_state, init_dirtdvls, ROT0, "Sega", "Dirt Devils (Japan, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, dirtdvlsg,  dirtdvls, model3_21_5881, scud,     model3_state, init_dirtdvls, ROT0, "Sega", "Dirt Devils (Export, Ver. G?)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Game Assignments shows EXPORT
-GAME( 1998, swtrilgy,          0, model3_21_5881, swtrilgy, model3_state, init_swtrilgy, ROT0, "Sega / LucasArts", "Star Wars Trilogy Arcade (Export, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, swtrilgya,  swtrilgy, model3_21_5881, swtrilgy, model3_state, init_swtrilga, ROT0, "Sega / LucasArts", "Star Wars Trilogy Arcade (Export)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, swtrilgyp,  swtrilgy, model3_21,      swtrilgy, model3_state, init_swtrilgp, ROT0, "Sega / LucasArts", "Star Wars Trilogy Arcade (location test, 16.09.98)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Australia, Korea, Export
-GAME( 1998, spikeout,          0, model3_21_5881, model3,   model3_state, init_spikeout, ROT0, "Sega", "Spikeout (Export, Revision C)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1999, spikeofe,          0, model3_21_5881, model3,   model3_state, init_spikeofe, ROT0, "Sega", "Spikeout Final Edition (Export)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, magtruck,          0, model3_21_5881, eca,      model3_state, init_magtruck, ROT0, "Sega", "Magical Truck Adventure (Export)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1999, eca,               0, model3_21_5881, eca,      model3_state, init_eca,      ROT0, "Sega", "Emergency Call Ambulance (Export)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1999, ecaj,            eca, model3_21_5881, eca,      model3_state, init_eca,      ROT0, "Sega", "Emergency Call Ambulance (Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1999, ecau,            eca, model3_21_5881, eca,      model3_state, init_eca,      ROT0, "Sega", "Emergency Call Ambulance (USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1999, ecap,            eca, model3_21_5881, eca,      model3_state, init_eca,      ROT0, "Sega", "Emergency Call Ambulance (US location test?)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, daytona2,   0,        daytona2,       daytona2, model3_state, init_model3_20, ROT0, "Sega", "Daytona USA 2: Battle on the Edge (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, dayto2pe,   0,        daytona2,       daytona2, model3_state, init_model3_20, ROT0, "Sega", "Daytona USA 2: Power Edition", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, dirtdvls,   0,        model3_21_5881, scud,     model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (Export, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, dirtdvlsu,  dirtdvls, model3_21_5881, scud,     model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (USA, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, dirtdvlsau, dirtdvls, model3_21_5881, scud,     model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (Australia, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, dirtdvlsj,  dirtdvls, model3_21_5881, scud,     model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (Japan, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, dirtdvlsg,  dirtdvls, model3_21_5881, scud,     model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (Export, Ver. G?)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Game Assignments shows EXPORT
+GAME( 1998, swtrilgy,   0,        swtrilgy,       swtrilgy, model3_state, init_swtrilgy,  ROT0, "Sega / LucasArts", "Star Wars Trilogy Arcade (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, swtrilgya,  swtrilgy, swtrilgy,       swtrilgy, model3_state, init_swtrilga,  ROT0, "Sega / LucasArts", "Star Wars Trilogy Arcade", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, swtrilgyp,  swtrilgy, swtrilgyp,      swtrilgy, model3_state, init_swtrilgyp, ROT0, "Sega / LucasArts", "Star Wars Trilogy Arcade (location test, 16.09.98)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Australia, Korea, Export
+GAME( 1998, spikeout,   0,        spikeout,       model3,   model3_state, init_spikeout,  ROT0, "Sega", "Spikeout (Revision C)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1999, spikeofe,   0,        spikeout,       model3,   model3_state, init_spikeofe,  ROT0, "Sega", "Spikeout Final Edition", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, magtruck,   0,        model3_21_5881, eca,      model3_state, init_model3_20, ROT0, "Sega", "Magical Truck Adventure (Export)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1999, eca,        0,        model3_21_5881, eca,      model3_state, init_eca,       ROT0, "Sega", "Emergency Call Ambulance (Export)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1999, ecaj,       eca,      model3_21_5881, eca,      model3_state, init_eca,       ROT0, "Sega", "Emergency Call Ambulance (Japan)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1999, ecau,       eca,      model3_21_5881, eca,      model3_state, init_eca,       ROT0, "Sega", "Emergency Call Ambulance (USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1999, ecap,       eca,      model3_21_5881, eca,      model3_state, init_eca,       ROT0, "Sega", "Emergency Call Ambulance (US location test?)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
