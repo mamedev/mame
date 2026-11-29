@@ -1124,31 +1124,37 @@ void laserdisc_device::restore_pending_field()
 
 	frame_data &frame = m_frame[m_videoindex];
 	m_read_error = bool(m_audio_flags & FIELD_READ_FAILED);
-	if (!(m_audio_flags & FIELD_FROM_CHD))
+	bool const legacy = !(m_audio_flags & FIELD_FROM_CHD);
+	uint32_t const saved_samples = m_audiocursamples;
+
+	// A nonempty legacy field has PCM in the ring and identifies the pending
+	// video by its saved slider field. The live slider may already have moved.
+	if (!m_read_error && (!legacy || (saved_samples && m_disc && frame.m_lastfield >= 2)))
 	{
-		// Older players decoded into the ring at the cursor, or at zero if
-		// a maximum-sized field would cross the end.
-		uint32_t const pos = (m_audiomaxsamples <= m_audiobufsize - m_audiobufin) ? m_audiobufin : 0;
-		if (m_audiocursamples)
-		{
-			for (uint32_t ch = 0; ch < std::size(m_audio_decode); ++ch)
-				std::copy_n(&m_audiobuffer[ch][pos], m_audiocursamples, m_audio_decode[ch].get());
-			if (m_disc)
-				m_audio_flags |= FIELD_FROM_CHD;
-		}
-	}
-	else if (!m_read_error)
-	{
-		// The slider can move after a read. Replay the hunk actually decoded.
 		uint32_t const hunk = field_hunk(uint32_t(frame.m_lastfield) / 2, BIT(frame.m_lastfield, 0));
 		if (!m_disc || hunk >= m_disc->hunk_count())
 			fatalerror("Saved laserdisc field is unavailable\n");
 
-		uint32_t const saved_samples = m_audiocursamples;
 		prepare_decode(frame, hunk & 1);
 		if (m_disc->codec_configure(CHD_CODEC_AVHUFF, AVHUFF_CODEC_DECOMPRESS_CONFIG, &m_avhuff_config) ||
 				m_disc->codec_process_hunk(hunk) || m_audiocursamples != saved_samples)
-			fatalerror("Cannot restore pending laserdisc field\n");
+		{
+			if (!legacy)
+				fatalerror("Cannot restore pending laserdisc field\n");
+			m_avhuff_video.reset();
+		}
+		else if (legacy)
+			m_audio_flags |= FIELD_FROM_CHD;
+	}
+
+	if (legacy && saved_samples)
+	{
+		// Keep the samples actually saved, including when the old decoder
+		// had to start at zero because a whole field would not fit at the cursor.
+		uint32_t const pos = (m_audiomaxsamples <= m_audiobufsize - m_audiobufin) ? m_audiobufin : 0;
+		for (uint32_t ch = 0; ch < std::size(m_audio_decode); ++ch)
+			std::copy_n(&m_audiobuffer[ch][pos], saved_samples, m_audio_decode[ch].get());
+		m_audiocursamples = saved_samples;
 	}
 }
 
