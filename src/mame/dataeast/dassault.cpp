@@ -206,7 +206,8 @@ Stephh's notes (based on the games M68000 code and some tests) :
 Dip locations verified with US conversion kit manual.
 
 TODO:
-    Blend function aren't fully emulated.
+  Sprite 2 blend modes are partially guessed (PAL 1H isn't dumped),
+  see video emulation notes.
 
 ***************************************************************************/
 
@@ -243,10 +244,13 @@ public:
 		, m_oki2(*this, "oki2")
 		, m_spriteram(*this, "spriteram%u", 1U)
 		, m_sprgen(*this, "spritegen%u", 1U)
+		, m_screen(*this, "screen")
 		, m_palette(*this, "palette")
 		, m_soundlatch(*this, "soundlatch")
 		, m_rowscroll_2(*this, "rowscroll_2")
 		, m_rowscroll_4(*this, "rowscroll_4")
+		, m_prio_proms(*this, "prio_proms")
+		, m_gain_proms(*this, "gain_proms")
 		, m_input(*this, { "P1_P2", "P3_P4", "DSW1", "DSW2", "SYSTEM" })
 	{ }
 
@@ -267,15 +271,19 @@ private:
 	required_device<okim6295_device> m_oki2;
 	required_device_array<buffered_spriteram16_device, 2> m_spriteram;
 	required_device_array<decospr_device, 2> m_sprgen;
+	required_device<screen_device> m_screen;
 	required_device<palette_device> m_palette;
 	required_device<generic_latch_8_device> m_soundlatch;
 
 	// memory pointers
 	required_shared_ptr<uint16_t> m_rowscroll_2;
 	required_shared_ptr<uint16_t> m_rowscroll_4;
+	required_region_ptr<uint8_t> m_prio_proms;
+	required_region_ptr<uint8_t> m_gain_proms;
 
 	required_ioport_array<5> m_input;
 
+	bitmap_ind16 m_pf_bitmap[4];
 	uint16_t m_priority = 0U;
 
 	void priority_w(uint16_t data);
@@ -285,7 +293,7 @@ private:
 	void control_w(uint16_t data);
 	void sound_bankswitch_w(uint8_t data);
 	uint32_t screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
-	void mix_layer(bitmap_rgb32 &bitmap, bitmap_ind16 *sprite_bitmap, const rectangle &cliprect, uint16_t pri, uint16_t primask, uint16_t penbase, uint8_t alpha);
+	rgb_t mix_sprite2(rgb_t base, uint16_t pix) const;
 	int bank_callback(int bank);
 	void main_map(address_map &map) ATTR_COLD;
 	void sub_map(address_map &map) ATTR_COLD;
@@ -297,13 +305,46 @@ private:
 
   Desert Assault Video emulation - Bryan McPhail, mish@tendril.co.uk
 
-  I'm not sure if one of the alpha blending effects is correct (mode 0x8000,
-  the usual mode 0x4000 should be correct).  It may be some kind of orthogonal
-  priority effect where it should cut a hole in other higher priority sprites
-  to reveal a non-alpha'd hole, or alpha against a further back tilemap.
-  (is this the helicopter shadow at the end of lv.1 ?)
+  Layer mixing (from the schematics):
 
-  Also, some priorities are still a little questionable.
+  The four playfields (PF1/PF2 from the 55 at 4E, PF3/PF4 from the 55 at
+  12E) and sprite chip 1 (52 at 8L on the sub PCB) are mixed by a MB7128
+  (2Kx4) PROM at 10M on the main PCB:
+
+    A0  PF2 transparent         A6  sprite 1 colour bit 9  (priority)
+    A1  PF3 transparent         A7  sprite 1 colour bit 10 (priority)
+    A2  PF1 transparent         A8  sprite 2 transparent
+    A3  sprite 1 transparent    A9  priority register bit 0
+    A4  sprite 1 colour bit 8   A10 priority register bit 1
+    A5  sprite 1 colour bit 11
+
+    D0-D2  layer select, also used as palette address bits 8-10
+           (0 = PF1, 1 = PF2, 2 = PF3, 3 = PF4, 4-7 = sprite 1)
+    D3     sprite 2 enable (35ON)
+
+  Sprite chip 2 (52 at 3L on the sub PCB) has its own palette RAM, addressed
+  by sprite 2 colour bits 0-8, 11 and 10.  When 35ON is set, PAL 1H selects
+  the final colour from sprite 2 colour bits 9 and 10:
+    - sprite 2 colour
+    - (layer colour + sprite 2 colour) / 2, from F283 adders on the sub PCB
+    - output of the MB7138 PROMs at 16P/16R/17R (one per colour component),
+      which hold a 6-bit x 5-bit gain table (x0.25 to x4, x1 at 16).
+      The game uses grey ramps in the upper half of sprite 2 palette for
+      these, for shadow and light effects.
+
+  TODO:
+  - PAL 1H isn't dumped, the sprite 2 colour bits to blend mode mapping
+    is a guess
+  - the gain PROM address lines are partially unclear on the schematics,
+    using the upper 6 bits of the layer colour and the lower 5 bits of the
+    sprite 2 colour fits the palette data written by the game
+  - priority register bit 2 switches PF3/PF4 to 8bpp mode (PF4 pixel as
+    upper 4 bits of PF3 pixel), it isn't used by the game and isn't
+    emulated
+  - priority register bit 3 goes to the sub PCB, but isn't connected there
+  - if you walk to the side of the crates in the first part of the game you
+    appear over them, the priority PROM agrees with the layer order used
+    before, so it may be caused by something else
 
 ****************************************************************************/
 
@@ -312,58 +353,39 @@ void dassault_state::video_start()
 	m_priority = 0;
 	m_sprgen[0]->alloc_sprite_bitmap();
 	m_sprgen[1]->alloc_sprite_bitmap();
+	for (auto &bitmap : m_pf_bitmap)
+		m_screen->register_screen_bitmap(bitmap);
 	save_item(NAME(m_priority));
 }
 
-void dassault_state::mix_layer(bitmap_rgb32 &bitmap, bitmap_ind16 *sprite_bitmap, const rectangle &cliprect, uint16_t pri, uint16_t primask, uint16_t penbase, uint8_t alpha)
+rgb_t dassault_state::mix_sprite2(rgb_t base, uint16_t pix) const
 {
-	pen_t const *const paldata = &m_palette->pen(0);
+	// sprite 2 palette address: colour bits 0-8, bit 11 -> A9, bit 10 -> A10
+	rgb_t const spr = m_palette->pen(0x800 | (pix & 0x1ff) | (BIT(pix, 11) << 9) | (BIT(pix, 10) << 10));
 
-	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
+	switch (BIT(pix, 9, 2))
 	{
-		uint16_t const *const srcline = &sprite_bitmap->pix(y, 0);
-		uint32_t *const dstline = &bitmap.pix(y, 0);
+		default:
+		case 0: // sprite 2 colour
+			return spr;
 
-		for (int x = cliprect.left(); x <= cliprect.right(); x++)
+		case 1: // average, LSB of the sum is dropped
+			return rgb_t(
+					(base.r() + spr.r()) >> 1,
+					(base.g() + spr.g()) >> 1,
+					(base.b() + spr.b()) >> 1);
+
+		case 2:
+		case 3: // gain PROM: upper 6 bits of the layer colour * gain selected by lower 5 bits of sprite 2 colour
 		{
-			uint16_t const pix = srcline[x];
-
-			if ((pix & primask) != pri)
-				continue;
-
-			if (pix & 0xf)
-			{
-				uint16_t pen = pix & 0x1ff;
-				if (pix & 0x800) pen += 0x200;
-
-				if (alpha != 0xff)
-				{
-					if (pix & 0x400) // TODO, Additive/Subtractive Blending?
-					{
-						uint32_t const base = dstline[x];
-						dstline[x] = alpha_blend_r32(base, paldata[pen + penbase], alpha);
-					}
-					else if (pix & 0x200)
-					{
-						uint32_t const base = dstline[x];
-						dstline[x] = alpha_blend_r32(base, paldata[pen + penbase], alpha);
-					}
-					else
-					{
-						dstline[x] = paldata[pen + penbase];
-					}
-				}
-				else
-				{
-					dstline[x] = paldata[pen + penbase];
-				}
-			}
+			return rgb_t(
+					m_gain_proms[((spr.r() & 0x1f) << 6) | (base.r() >> 2)],
+					m_gain_proms[((spr.g() & 0x1f) << 6) | (base.g() >> 2)],
+					m_gain_proms[((spr.b() & 0x1f) << 6) | (base.b() >> 2)]);
 		}
 	}
 }
 
-// are the priorities 100% correct? they're the same as they were before conversion to DECO52 sprite device,
-// but if (for example) you walk to the side of the crates in the first part of the game you appear over them...
 uint32_t dassault_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
 	uint16_t const flip = m_tilegen[0]->control_r(0);
@@ -374,56 +396,61 @@ uint32_t dassault_state::screen_update(screen_device &screen, bitmap_rgb32 &bitm
 
 	m_sprgen[1]->draw_sprites(bitmap, cliprect, m_spriteram[1]->buffer(), 0x400);
 	m_sprgen[0]->draw_sprites(bitmap, cliprect, m_spriteram[0]->buffer(), 0x400);
-	bitmap_ind16 *sprite_bitmap1 = &m_sprgen[0]->get_sprite_temp_bitmap();
-	bitmap_ind16 *sprite_bitmap2 = &m_sprgen[1]->get_sprite_temp_bitmap();
+	bitmap_ind16 const &sprite_bitmap1 = m_sprgen[0]->get_sprite_temp_bitmap();
+	bitmap_ind16 const &sprite_bitmap2 = m_sprgen[1]->get_sprite_temp_bitmap();
 
 	// Update tilemaps
 	m_tilegen[0]->update(nullptr, m_rowscroll_2);
 	m_tilegen[1]->update(nullptr, m_rowscroll_4);
 
-	// Draw playfields/update priority bitmap
-	screen.priority().fill(0, cliprect);
-	bitmap.fill(m_palette->pen(3072), cliprect);
-	m_tilegen[1]->tilemap_2_draw(screen, bitmap, cliprect, TILEMAP_DRAW_OPAQUE, 0);
+	// Draw each playfield into its own bitmap, pen 0 is transparent
+	for (auto &pf_bitmap : m_pf_bitmap)
+		pf_bitmap.fill(0, cliprect);
 
-	// The middle playfields can be swapped priority-wise
-	if ((m_priority & 3) == 0)
-	{
-		mix_layer(bitmap, sprite_bitmap1, cliprect, 0x0600, 0x0600, 0x400, 0xff); // 1
-		m_tilegen[0]->tilemap_2_draw(screen, bitmap, cliprect, 0, 2); // 2
-		mix_layer(bitmap, sprite_bitmap1, cliprect, 0x0400, 0x0600, 0x400, 0xff); // 8
-		m_tilegen[1]->tilemap_1_draw(screen, bitmap, cliprect, 0, 16); // 16
-		mix_layer(bitmap, sprite_bitmap1, cliprect, 0x0200, 0x0600, 0x400, 0xff); // 32
-		mix_layer(bitmap, sprite_bitmap2, cliprect, 0x0000, 0x0000, 0x800, 0x80); // 64?
-		mix_layer(bitmap, sprite_bitmap1, cliprect, 0x0000, 0x0600, 0x400, 0xff); // 128
+	m_tilegen[0]->tilemap_1_draw(screen, m_pf_bitmap[0], cliprect, 0, 0);
+	m_tilegen[0]->tilemap_2_draw(screen, m_pf_bitmap[1], cliprect, 0, 0);
+	m_tilegen[1]->tilemap_1_draw(screen, m_pf_bitmap[2], cliprect, 0, 0);
+	m_tilegen[1]->tilemap_2_draw(screen, m_pf_bitmap[3], cliprect, TILEMAP_DRAW_OPAQUE, 0);
 
-	}
-	else if ((m_priority & 3) == 1)
+	// Mix layers using the priority PROM
+	pen_t const *const paldata = m_palette->pens();
+	uint16_t const prio_mode = (m_priority & 3) << 9;
+
+	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
 	{
-		mix_layer(bitmap, sprite_bitmap1, cliprect, 0x0600, 0x0600, 0x400, 0xff); // 1
-		m_tilegen[1]->tilemap_1_draw(screen, bitmap, cliprect, 0, 2); // 2
-		mix_layer(bitmap, sprite_bitmap1, cliprect, 0x0400, 0x0600, 0x400, 0xff); // 8
-		mix_layer(bitmap, sprite_bitmap2, cliprect, 0x0000, 0x0000, 0x800, 0x80); // 16?
-		mix_layer(bitmap, sprite_bitmap1, cliprect, 0x0200, 0x0600, 0x400, 0xff); // 32
-		m_tilegen[0]->tilemap_2_draw(screen, bitmap, cliprect, 0, 64); // 64
-		mix_layer(bitmap, sprite_bitmap1, cliprect, 0x0000, 0x0600, 0x400, 0xff); // 128
-	}
-	else if ((m_priority & 3) == 3)
-	{
-		mix_layer(bitmap, sprite_bitmap1, cliprect, 0x0600, 0x0600, 0x400, 0xff); // 1
-		m_tilegen[1]->tilemap_1_draw(screen, bitmap, cliprect, 0, 2); // 2
-		mix_layer(bitmap, sprite_bitmap1, cliprect, 0x0400, 0x0600, 0x400, 0xff); // 8
-		m_tilegen[0]->tilemap_2_draw(screen, bitmap, cliprect, 0, 16); // 16
-		mix_layer(bitmap, sprite_bitmap1, cliprect, 0x0200, 0x0600, 0x400, 0xff); // 32
-		mix_layer(bitmap, sprite_bitmap2, cliprect, 0x0000, 0x0000, 0x800, 0x80); // 64?
-		mix_layer(bitmap, sprite_bitmap1, cliprect, 0x0000, 0x0600, 0x400, 0xff); // 128
-	}
-	else
-	{
-		// Unused
+		uint16_t const *const pf[4] = {
+				&m_pf_bitmap[0].pix(y),
+				&m_pf_bitmap[1].pix(y),
+				&m_pf_bitmap[2].pix(y),
+				&m_pf_bitmap[3].pix(y) };
+		uint16_t const *const spr1 = &sprite_bitmap1.pix(y);
+		uint16_t const *const spr2 = &sprite_bitmap2.pix(y);
+		uint32_t *const dst = &bitmap.pix(y);
+
+		for (int x = cliprect.left(); x <= cliprect.right(); x++)
+		{
+			uint16_t const s1 = spr1[x];
+			uint16_t const s2 = spr2[x];
+
+			uint16_t const addr = prio_mode
+					| ((s2 & 0xf) ? 0 : 0x100)
+					| (BIT(s1, 10) << 7)
+					| (BIT(s1, 9) << 6)
+					| (BIT(s1, 11) << 5)
+					| (BIT(s1, 8) << 4)
+					| ((s1 & 0xf) ? 0 : 0x008)
+					| ((pf[0][x] & 0xf) ? 0 : 0x004)
+					| ((pf[2][x] & 0xf) ? 0 : 0x002)
+					| ((pf[1][x] & 0xf) ? 0 : 0x001);
+
+			uint8_t const sel = m_prio_proms[addr];
+			uint16_t const src = BIT(sel, 2) ? s1 : pf[sel & 3][x];
+			rgb_t const color = paldata[((sel & 7) << 8) | (src & 0xff)];
+
+			dst[x] = BIT(sel, 3) ? mix_sprite2(color, s2) : color;
+		}
 	}
 
-	m_tilegen[0]->tilemap_1_draw(screen, bitmap, cliprect, 0, 0);
 	return 0;
 }
 
@@ -432,6 +459,10 @@ uint32_t dassault_state::screen_update(screen_device &screen, bitmap_rgb32 &bitm
 
 void dassault_state::priority_w(uint16_t data)
 {
+	// bit 0-1: priority PROM A9-A10, bit 2: PF3/PF4 8bpp mode, bit 3: unused
+	if (BIT(data ^ m_priority, 2, 2) && BIT(data, 2, 2))
+		logerror("%s: priority_w unemulated bits %04x\n", machine().describe_context(), data);
+
 	m_priority = data;
 }
 
@@ -470,7 +501,7 @@ uint16_t dassault_state::control_r(offs_t offset)
 
 void dassault_state::control_w(uint16_t data)
 {
-	machine().bookkeeping().coin_counter_w(0, data & 1);
+	machine().bookkeeping().coin_counter_w(0, BIT(data, 0));
 	if (data & 0xfffe)
 		logerror("Coin control %04x\n", data);
 }
@@ -716,7 +747,7 @@ GFXDECODE_END
 void dassault_state::sound_bankswitch_w(uint8_t data)
 {
 	// the second OKIM6295 ROM is bank switched
-	m_oki2->set_rom_bank(data & 1);
+	m_oki2->set_rom_bank(BIT(data, 0));
 }
 
 int dassault_state::bank_callback(int bank)
@@ -740,7 +771,7 @@ void dassault_state::dassault(machine_config &config)
 	m_subcpu->set_addrmap(AS_PROGRAM, &dassault_state::sub_map);
 	m_subcpu->set_vblank_int("screen", FUNC(dassault_state::irq5_line_assert));
 
-	H6280(config, m_audiocpu, XTAL(32'220'000) / 8); // Accurate
+	H6280(config, m_audiocpu, XTAL(32'220'000) / 4 / 3); // 8.055MHz - Verified (internally divided by 3)
 	m_audiocpu->set_addrmap(AS_PROGRAM, &dassault_state::sound_map);
 	m_audiocpu->add_route(ALL_OUTPUTS, "speaker", 0, 0); // internal sound unused
 	m_audiocpu->add_route(ALL_OUTPUTS, "speaker", 0, 1);
@@ -868,10 +899,15 @@ ROM_START( thndzone ) // World rev 1 set, DSW selectable 2 or 4 players
 	ROM_REGION(0x80000, "oki2", 0 )
 	ROM_LOAD( "maj-03.h16", 0x00000, 0x80000,  CRC(31dcfac3) SHA1(88c7fc139f871991defbc8dc2c9c66b150dd6f6f) )   // banked
 
-	ROM_REGION( 0x1000, "proms", 0 )
-	ROM_LOAD( "mb7128y.10m", 0x00000,  0x800,  CRC(bde780a2) SHA1(94ea9fe6c3a421e976d077e67f564ca5c37a5e88) )   // Priority?  Unused
-	ROM_LOAD( "mb7128y.16p", 0x00800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   /* Timing??  Unused */
-	/* Above prom also at 16s and 17s */
+	// Layer priority / palette bank
+	ROM_REGION( 0x800, "prio_proms", 0 )
+	ROM_LOAD( "mb7128y.10m", 0x00000,  0x800,  CRC(bde780a2) SHA1(94ea9fe6c3a421e976d077e67f564ca5c37a5e88) )
+
+	// Sprite 2 colour gain table - Data identical for 3 proms (one per colour component)
+	ROM_REGION( 0x1800, "gain_proms", 0 )
+	ROM_LOAD( "mb7128y.16p", 0x00000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
+	ROM_LOAD( "mb7128y.16s", 0x00800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
+	ROM_LOAD( "mb7128y.17s", 0x01000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
 
 	ROM_REGION( 0x1000, "plds", 0 )
 	ROM_LOAD( "pal16r8a 1h",  0x0000, 0x0104, NO_DUMP ) // PAL is read protected
@@ -934,11 +970,15 @@ ROM_START( thndzonea ) /* World set, DSW selectable 2 or 4 players */
 	ROM_REGION(0x80000, "oki2", 0 )
 	ROM_LOAD( "maj-03.h16", 0x00000, 0x80000,  CRC(31dcfac3) SHA1(88c7fc139f871991defbc8dc2c9c66b150dd6f6f) )   // banked
 
-	ROM_REGION( 0x2000, "proms", 0 )
-	ROM_LOAD( "mb7128y.10m", 0x00000,  0x800,  CRC(bde780a2) SHA1(94ea9fe6c3a421e976d077e67f564ca5c37a5e88) )   // Priority?  Unused
-	ROM_LOAD( "mb7128y.16p", 0x00800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused
-	ROM_LOAD( "mb7128y.16s", 0x01000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused
-	ROM_LOAD( "mb7128y.17s", 0x01800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused - Data identical for 3 proms!
+	// Layer priority / palette bank
+	ROM_REGION( 0x800, "prio_proms", 0 )
+	ROM_LOAD( "mb7128y.10m", 0x00000,  0x800,  CRC(bde780a2) SHA1(94ea9fe6c3a421e976d077e67f564ca5c37a5e88) )
+
+	// Sprite 2 colour gain table - Data identical for 3 proms (one per colour component)
+	ROM_REGION( 0x1800, "gain_proms", 0 )
+	ROM_LOAD( "mb7128y.16p", 0x00000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
+	ROM_LOAD( "mb7128y.16s", 0x00800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
+	ROM_LOAD( "mb7128y.17s", 0x01000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
 
 	ROM_REGION( 0x1000, "plds", 0 )
 	ROM_LOAD( "pal16r8a 1h",  0x0000, 0x0104, NO_DUMP ) // PAL is read protected
@@ -1001,11 +1041,15 @@ ROM_START( thndzone4 ) /* World set, 4 Player (shared credits) only English set 
 	ROM_REGION(0x80000, "oki2", 0 )
 	ROM_LOAD( "maj-03.h16", 0x00000, 0x80000,  CRC(31dcfac3) SHA1(88c7fc139f871991defbc8dc2c9c66b150dd6f6f) )   // banked
 
-	ROM_REGION( 0x2000, "proms", 0 )
-	ROM_LOAD( "mb7128y.10m", 0x00000,  0x800,  CRC(bde780a2) SHA1(94ea9fe6c3a421e976d077e67f564ca5c37a5e88) )   // Priority?  Unused
-	ROM_LOAD( "mb7128y.16p", 0x00800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused
-	ROM_LOAD( "mb7128y.16s", 0x01000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused
-	ROM_LOAD( "mb7128y.17s", 0x01800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused - Data identical for 3 proms!
+	// Layer priority / palette bank
+	ROM_REGION( 0x800, "prio_proms", 0 )
+	ROM_LOAD( "mb7128y.10m", 0x00000,  0x800,  CRC(bde780a2) SHA1(94ea9fe6c3a421e976d077e67f564ca5c37a5e88) )
+
+	// Sprite 2 colour gain table - Data identical for 3 proms (one per colour component)
+	ROM_REGION( 0x1800, "gain_proms", 0 )
+	ROM_LOAD( "mb7128y.16p", 0x00000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
+	ROM_LOAD( "mb7128y.16s", 0x00800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
+	ROM_LOAD( "mb7128y.17s", 0x01000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
 
 	ROM_REGION( 0x1000, "plds", 0 )
 	ROM_LOAD( "pal16r8a 1h",  0x0000, 0x0104, NO_DUMP ) // PAL is read protected
@@ -1075,11 +1119,15 @@ ROM_START( thndzonej ) /* Japan set, DSW selectable 2 or 4 players - Japanese la
 	ROM_REGION(0x80000, "oki2", 0 )
 	ROM_LOAD( "maj-03.h16", 0x00000, 0x80000,  CRC(31dcfac3) SHA1(88c7fc139f871991defbc8dc2c9c66b150dd6f6f) )   // banked
 
-	ROM_REGION( 0x2000, "proms", 0 )
-	ROM_LOAD( "mb7128y.10m", 0x00000,  0x800,  CRC(bde780a2) SHA1(94ea9fe6c3a421e976d077e67f564ca5c37a5e88) )   // Priority?  Unused
-	ROM_LOAD( "mb7128y.16p", 0x00800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused
-	ROM_LOAD( "mb7128y.16s", 0x01000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused
-	ROM_LOAD( "mb7128y.17s", 0x01800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused - Data identical for 3 proms!
+	// Layer priority / palette bank
+	ROM_REGION( 0x800, "prio_proms", 0 )
+	ROM_LOAD( "mb7128y.10m", 0x00000,  0x800,  CRC(bde780a2) SHA1(94ea9fe6c3a421e976d077e67f564ca5c37a5e88) )
+
+	// Sprite 2 colour gain table - Data identical for 3 proms (one per colour component)
+	ROM_REGION( 0x1800, "gain_proms", 0 )
+	ROM_LOAD( "mb7128y.16p", 0x00000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
+	ROM_LOAD( "mb7128y.16s", 0x00800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
+	ROM_LOAD( "mb7128y.17s", 0x01000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
 
 	ROM_REGION( 0x1000, "plds", 0 )
 	ROM_LOAD( "pal16r8a 1h",  0x0000, 0x0104, NO_DUMP ) // PAL is read protected
@@ -1142,11 +1190,15 @@ ROM_START( dassault ) // USA set, DSW selectable 2, 3 or 4 players
 	ROM_REGION(0x80000, "oki2", 0 )
 	ROM_LOAD( "maj-03.h16", 0x00000, 0x80000,  CRC(31dcfac3) SHA1(88c7fc139f871991defbc8dc2c9c66b150dd6f6f) )   // banked
 
-	ROM_REGION( 0x2000, "proms", 0 )
-	ROM_LOAD( "mb7128y.10m", 0x00000,  0x800,  CRC(bde780a2) SHA1(94ea9fe6c3a421e976d077e67f564ca5c37a5e88) )   // Priority?  Unused
-	ROM_LOAD( "mb7128y.16p", 0x00800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused
-	ROM_LOAD( "mb7128y.16s", 0x01000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused
-	ROM_LOAD( "mb7128y.17s", 0x01800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused - Data identical for 3 proms!
+	// Layer priority / palette bank
+	ROM_REGION( 0x800, "prio_proms", 0 )
+	ROM_LOAD( "mb7128y.10m", 0x00000,  0x800,  CRC(bde780a2) SHA1(94ea9fe6c3a421e976d077e67f564ca5c37a5e88) )
+
+	// Sprite 2 colour gain table - Data identical for 3 proms (one per colour component)
+	ROM_REGION( 0x1800, "gain_proms", 0 )
+	ROM_LOAD( "mb7128y.16p", 0x00000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
+	ROM_LOAD( "mb7128y.16s", 0x00800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
+	ROM_LOAD( "mb7128y.17s", 0x01000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
 
 	ROM_REGION( 0x1000, "plds", 0 )
 	ROM_LOAD( "pal16r8a 1h",  0x0000, 0x0104, NO_DUMP ) // PAL is read protected
@@ -1209,11 +1261,15 @@ ROM_START( dassault4 ) // USA set, 4 player only
 	ROM_REGION(0x80000, "oki2", 0 )
 	ROM_LOAD( "maj-03.h16", 0x00000, 0x80000,  CRC(31dcfac3) SHA1(88c7fc139f871991defbc8dc2c9c66b150dd6f6f) )   // banked
 
-	ROM_REGION( 0x2000, "proms", 0 )
-	ROM_LOAD( "mb7128y.10m", 0x00000,  0x800,  CRC(bde780a2) SHA1(94ea9fe6c3a421e976d077e67f564ca5c37a5e88) )   // Priority?  Unused
-	ROM_LOAD( "mb7128y.16p", 0x00800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused
-	ROM_LOAD( "mb7128y.16s", 0x01000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused
-	ROM_LOAD( "mb7128y.17s", 0x01800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )   // Unknown,  unused - Data identical for 3 proms!
+	// Layer priority / palette bank
+	ROM_REGION( 0x800, "prio_proms", 0 )
+	ROM_LOAD( "mb7128y.10m", 0x00000,  0x800,  CRC(bde780a2) SHA1(94ea9fe6c3a421e976d077e67f564ca5c37a5e88) )
+
+	// Sprite 2 colour gain table - Data identical for 3 proms (one per colour component)
+	ROM_REGION( 0x1800, "gain_proms", 0 )
+	ROM_LOAD( "mb7128y.16p", 0x00000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
+	ROM_LOAD( "mb7128y.16s", 0x00800,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
+	ROM_LOAD( "mb7128y.17s", 0x01000,  0x800,  CRC(c44d2751) SHA1(7c195650689d5cbbdccba696e0e7d3dc5bb7c506) )
 
 	ROM_REGION( 0x1000, "plds", 0 )
 	ROM_LOAD( "pal16r8a 1h",  0x0000, 0x0104, NO_DUMP ) // PAL is read protected
