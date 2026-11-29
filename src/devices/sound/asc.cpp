@@ -292,8 +292,8 @@ void asc_base_device::sound_stream_update(sound_stream &stream)
 					mixR += smpl*256;
 				}
 
-				m_last_left = mixL;
-				m_last_right = mixR;
+				m_last_left = mixL / 256;
+				m_last_right = mixR / 256;
 
 				stream.put_int(0, i, mixL, 32768 * 4);
 				stream.put_int(1, i, mixR, 32768 * 4);
