@@ -657,10 +657,12 @@ void macii_state::via2_out_a(u8 data)
 
 		// The RAM-size bits (v2RAM1/v2RAM0) give the size of bank A's RAM
 		// ICs and so the address where the GLUE switches to bank B (Guide to
-		// the Macintosh Family Hardware, 2nd ed., p. 166, table 4-10); bank A
-		// stays at 0 whatever they say.  MODE32 sets them to the largest
-		// (bank B at 64 MiB) while it looks for bank B, so the RAM below
-		// must not depend on them.
+		// the Macintosh Family Hardware, 2nd ed., pp. 166-167, table 4-10);
+		// bank A stays at 0 whatever they say.  MODE32 sets them to the
+		// largest (bank B at 64 MiB) while it looks for bank B, so the RAM
+		// below must not depend on them.  Where bank B starts is not
+		// modelled: the ROM's RAM sizing needs an empty bank to float, which
+		// the per-size mirrors below stand in for.
 		space.install_ram(0x00000000, memsize - 1, (void *)ram);
 
 		// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
