@@ -20,6 +20,7 @@
 #include "emuopts.h"
 #include "fileio.h"
 #include "screen.h"
+#include "softlist_dev.h"
 #include "speaker.h"
 
 #include "multibyte.h"
@@ -1737,6 +1738,7 @@ void ngage_state::common(machine_config &config, bool mmc_hot_swap)
 	m_bt->irq_cb().set(FUNC(ngage_state::bt_event));
 	NGAGE_MMC(config, m_mmc, 8'666'667);
 	m_mmc->set_hot_swap(mmc_hot_swap);
+	SOFTWARE_LIST(config, "mmc_list").set_original("ngage");
 	NGAGE_RTC(config, m_rtc, 0);
 	m_mmc->event_cb().set(FUNC(ngage_state::mmc_event));
 	m_mmc->media_change_cb().set(FUNC(ngage_state::mmc_media_changed));

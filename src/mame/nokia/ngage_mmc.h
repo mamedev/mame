@@ -25,6 +25,7 @@ protected:
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 	virtual void device_post_load() override ATTR_COLD;
+	virtual char const *image_interface() const noexcept override { return "ngage_mmc"; }
 	virtual bool is_reset_on_load() const noexcept override;
 	virtual void media_unloaded() override;
 

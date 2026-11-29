@@ -4,6 +4,8 @@
 #include "emu.h"
 #include "mmc_card.h"
 
+#include "softlist_dev.h"
+
 #include "hash.h"
 #include "multibyte.h"
 
@@ -124,6 +126,11 @@ char const *mmc_card_device::image_brief_type_name() const noexcept
 	return "mmc";
 }
 
+software_list_loader const &mmc_card_device::get_software_list_loader() const
+{
+	return image_software_list_loader::instance();
+}
+
 char const *mmc_card_device::file_extensions() const noexcept
 {
 	return "mmc,img,bin";
@@ -214,6 +221,8 @@ std::pair<std::error_condition, std::string> mmc_card_device::call_load()
 	m_payload_size = payload;
 	m_card_capacity = capacity;
 	m_ocr = ocr & 0x7fffffff;
+	if (loaded_through_softlist())
+		make_readonly();
 	m_write_protected = is_readonly() || (csd[14] & 0x30) || payload < capacity;
 	if (m_write_protected)
 		csd[14] |= 0x10;

@@ -40,6 +40,7 @@ protected:
 	virtual bool is_creatable() const noexcept override;
 	virtual char const *image_type_name() const noexcept override;
 	virtual char const *image_brief_type_name() const noexcept override;
+	virtual software_list_loader const &get_software_list_loader() const override;
 	virtual char const *file_extensions() const noexcept override;
 	virtual void media_unloaded() = 0;
 
