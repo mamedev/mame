@@ -85,6 +85,7 @@ protected:
 	void recover_calendar_mirror() ATTR_COLD;
 	void euart_update();
 
+	virtual bool immediate_zero_timer1() const { return false; }
 	virtual keypad_levels keypad_matrix(u8 row_low, u8 column_low) const = 0;
 	virtual u32 lcd_r(offs_t offset, u32 mem_mask) = 0;
 	virtual void lcd_w(offs_t offset, u32 data) = 0;
@@ -297,6 +298,7 @@ private:
 	static constexpr u32 QD_CS0_SIZE = 0x1000000;
 
 	void qd_map(address_map &map) ATTR_COLD;
+	virtual bool immediate_zero_timer1() const override { return true; }
 	virtual keypad_levels keypad_matrix(u8 row_low, u8 column_low) const override;
 	virtual u32 lcd_r(offs_t offset, u32 mem_mask) override;
 	virtual void lcd_w(offs_t offset, u32 data) override;
@@ -1497,9 +1499,12 @@ void ngage_state::upp_w(offs_t offset, u32 data, u32 mem_mask)
 			update_interrupts();
 			break;
 		case 0x10:
+		{
 			m_upp[offset - 2] = 0;
-			set_timer_count(n, m_upp[offset]);
+			bool const immediate = !m_upp[offset] && n == 1 && (m_upp[offset - 3] & 3) == 1 && immediate_zero_timer1();
+			set_timer_count(n, immediate ? 1 : m_upp[offset]);
 			break;
+		}
 		}
 	}
 
