@@ -1246,20 +1246,20 @@ void adsp21062_device::execute_run()
 		{
 			debugger_wait_hook();
 
-			int dma_count = m_core->icount;
-
-			// run active DMAs even while idling
-			while ((dma_count > 0) && (m_core->dma_status & ((1 << 6) | (1 << 7))))
+			// run active DMAs while idling, until one of them raises an interrupt
+			while ((m_core->icount > 0) && (m_core->irq_pending == 0) && (m_core->dma_status & ((1 << 6) | (1 << 7))))
 			{
 				if (!m_core->write_stalled)
 				{
 					dma_run_cycle(6);
 					dma_run_cycle(7);
 				}
-				dma_count--;
+				--m_core->icount;
 			}
 
-			m_core->icount = 0;
+			// with no interrupt to wake up for, the rest of the timeslice is spent idle
+			if (m_core->irq_pending == 0)
+				m_core->icount = 0;
 		}
 		if (m_core->irq_pending != 0)
 		{
