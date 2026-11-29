@@ -1462,7 +1462,6 @@ void ngage_state::upp_w(offs_t offset, u32 data, u32 mem_mask)
 			enabled &= ~(data & mem_mask);
 		else if (!plane && bank == 0 && (addr & 0x3f) == 0x30 && BIT(data & mem_mask, 1))
 		{
-			m_irq_pending[0] &= ~2;
 			m_uem_irq = false;
 		}
 		update_interrupts();
