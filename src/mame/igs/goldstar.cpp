@@ -580,11 +580,13 @@ private:
 	void nfm_palette(palette_device &palette) const ATTR_COLD;
 
 	DECLARE_VIDEO_START(amaztsk);
+	DECLARE_MACHINE_RESET(amaztsk);
 	DECLARE_VIDEO_START(animalhs);
 	DECLARE_VIDEO_START(jkrmast);
 	DECLARE_VIDEO_START(pkrmast);
 
 	void amaztsk_outport0_w(uint8_t data);
+	uint8_t m_amaztsk_prot[2] = { 0, 0 };
 
 	void amaztsk_map(address_map &map) ATTR_COLD;
 	void amaztsk_portmap(address_map &map) ATTR_COLD;
@@ -1662,6 +1664,16 @@ VIDEO_START_MEMBER(cmaster_state, amaztsk)
 	m_fg_tilemap->set_transparent_pen(0);
 
 	m_enable_reg = 0x0b;
+	m_amaztsk_prot[0] = 0;
+	m_amaztsk_prot[1] = 0;
+	save_item(NAME(m_amaztsk_prot));
+}
+
+MACHINE_RESET_MEMBER(cmaster_state, amaztsk)
+{
+	cmaster_state::machine_reset();
+	m_amaztsk_prot[0] = 0;
+	m_amaztsk_prot[1] = 0;
 }
 
 VIDEO_START_MEMBER(cmaster_state, animalhs)
@@ -4911,6 +4923,11 @@ void cmaster_state::amaztsk_map(address_map &map)
 	map(0xd000, 0xd7ff).ram().share("nvram");
 	map(0xd800, 0xdfff).ram();
 	map(0xd800, 0xd800).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
+	// TSK subboard protection latches: ISR 0x69E2 writes DC00/DD00, checks at 0x4D9F/0x9F02/0xAAF8/0x43EB read DE00/DF00 bit 0
+	map(0xdc00, 0xdc00).lw8(NAME([this](uint8_t data) { m_amaztsk_prot[0] = data & 1; }));
+	map(0xdd00, 0xdd00).lw8(NAME([this](uint8_t data) { m_amaztsk_prot[1] = data & 1; }));
+	map(0xde00, 0xde00).lr8(NAME([this]() { return m_amaztsk_prot[0]; }));
+	map(0xdf00, 0xdf00).lr8(NAME([this]() { return m_amaztsk_prot[1]; }));
 
 	map(0xe000, 0xe7ff).ram().w(FUNC(cmaster_state::fg_vidram_w)).share(m_fg_vidram);
 	map(0xe800, 0xefff).ram().w(FUNC(cmaster_state::fg_atrram_w)).share(m_fg_atrram);
@@ -17558,6 +17575,7 @@ void cmaster_state::amaztsk(machine_config &config)
 	OKIM6295(config, "oki", OKI_CLOCK, okim6295_device::PIN7_HIGH).add_route(ALL_OUTPUTS, "mono", 1.0);  // clock frequency & pin 7 not verified
 
 	MCFG_VIDEO_START_OVERRIDE(cmaster_state, amaztsk)
+	MCFG_MACHINE_RESET_OVERRIDE(cmaster_state, amaztsk)
 	subdevice<screen_device>("screen")->set_screen_update(FUNC(cmaster_state::screen_update_amaztsk));
 	subdevice<screen_device>("screen")->screen_vblank().set([this](int state) { if (state) m_maincpu->set_input_line(0, ASSERT_LINE); });
 }
