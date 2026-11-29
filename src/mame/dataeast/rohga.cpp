@@ -13,8 +13,6 @@
 
     This hardware is capable of alpha-blending on sprites and playfields
 
-    Todo:  Sprite priority errors in Nitro Ball.
-
     Schmeiser Robo runs on a slightly modified Rohga pcb.
 
     Emulation by Bryan McPhail, mish@tendril.co.uk
@@ -153,7 +151,7 @@ public:
 		m_sprgen(*this, "spritegen%u", 1),
 		m_paletteram(*this, "paletteram"),
 		m_rowscroll(*this, "rowscroll_%u", 1),
-		m_proms(*this, "proms")
+		m_prio_prom(*this, "proms")
 	{ }
 
 	void wizdfire(machine_config &config) ATTR_COLD;
@@ -184,7 +182,7 @@ private:
 
 	required_shared_ptr<u16> m_paletteram;
 	optional_shared_ptr_array<u16, 4> m_rowscroll;
-	required_region_ptr<u8> m_proms;
+	required_region_ptr<u8> m_prio_prom;
 
 	std::unique_ptr<u8[]> m_dirty_palette{};
 	u16 m_priority = 0;
@@ -431,17 +429,19 @@ void rohga_state::mixnitroballlayer(screen_device &screen, bitmap_rgb32 &bitmap,
 	 *
 	 * Output D2..D0 selects the base layer (1 = PF2, 2 = PF3+PF4, 4/5 = SPR1, 6 = SPR2 solid);
 	 * D3 (bit 3) blends SPR2 at 50% (0x80) over the selected base layer.
+	 * The PROM never outputs 0 or 7.  It outputs 3 only when A5 = 1 or A7 = 1 (PF3 transparent,
+	 * or PF3 alpha), which cannot happen with the opaque combined PF3+PF4 layer used here.
 	 * Because PF2 is always above PF3+PF4 in the PROM (A6=0 never selects 2/3, A6=1 never selects 1),
-	 * dstline[x] already holds the winning playfield pixel (PF2 when bgpri != 0, PF3+PF4 otherwise).
+	 * dstline[x] already holds the winning playfield pixel (PF2 when srcpriline[x] != 0,
+	 * PF3+PF4 otherwise).
 	 */
 	const pen_t *const paldata = &m_palette->pen(0);
-	const u8 *const prom = &m_proms[0];
 
 	bitmap_ind16 &sprite_bitmap1 = m_sprgen[0]->get_sprite_temp_bitmap();
 	bitmap_ind16 &sprite_bitmap2 = m_sprgen[1]->get_sprite_temp_bitmap();
 	bitmap_ind8 &priority_bitmap = screen.priority();
 
-	const offs_t a9 = BIT(m_priority, 5) ? 0x200 : 0;
+	const offs_t a9 = (m_priority & 0x20) << 4;
 
 	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
 	{
@@ -457,13 +457,13 @@ void rohga_state::mixnitroballlayer(screen_device &screen, bitmap_rgb32 &bitmap,
 			const u16 pix2 = srcline2[x];
 
 			const offs_t addr = a9
-				| (BIT(pix2, 8) ? 0x100 : 0)
-				| (srcpriline[x] ? 0 : 0x040)
-				| ((pix2 & 0xf) ? 0 : 0x010)
-				| ((pix1 & 0xf) ? 0 : 0x008)
-				| ((pix1 >> 8) & 7);
+					| (pix2 & 0x100)
+					| ((srcpriline[x] == 0) << 6)
+					| (((pix2 & 0xf) == 0) << 4)
+					| (((pix1 & 0xf) == 0) << 3)
+					| ((pix1 >> 8) & 7);
 
-			const u8 sel = prom[addr] & 0xf;
+			const u8 sel = m_prio_prom[addr] & 0xf;
 			u32 col = dstline[x];
 			switch (sel & 7)
 			{
@@ -475,7 +475,8 @@ void rohga_state::mixnitroballlayer(screen_device &screen, bitmap_rgb32 &bitmap,
 					col = paldata[(pix2 & 0x0ff) + 0x600];
 					break;
 				default:
-					// 1 = PF2 (when srcpriline[x] != 0), 2/3 = PF3+PF4 (already in dstline[x])
+					// 1 = PF2 (when srcpriline[x] != 0), 2 = PF3+PF4: already in dstline[x]
+					// (0, 3 and 7 are not output in this configuration, see above)
 					break;
 			}
 
