@@ -169,9 +169,9 @@ void ngage_sim_device::command(u8 length)
 		std::copy(std::begin(response), std::end(response), m_reply);
 		m_length = std::size(response);
 	}
-	else if (ins == 0xf2 && (length == 15 || length == 22))
+	else if ((ins == 0xf2 || (ins == 0xc0 && m_selected == m_directory)) && length && length <= 22)
 	{
-		u8 const response[] = { 0xf2, 0, 0, 0, 0, u8(m_directory >> 8), u8(m_directory),
+		u8 const response[] = { ins, 0, 0, 0, 0, u8(m_directory >> 8), u8(m_directory),
 			u8(m_directory == 0x3f00 ? 1 : 2), 0, 0, 0, 0, 0, 9, 0xb0, 0, 0, 2,
 			0, 0x83, 0x8a, 0x83, 0x8a, 0, 0 };
 		std::copy(std::begin(response), std::end(response), m_reply);
