@@ -591,26 +591,6 @@ void macii_state::via2_out_a(u8 data)
 
 		space.unmap_readwrite(0x00000000, 0x3fffffff);
 
-		u32 blocation = 0;
-		switch (m_glue_ram_size >> 6)
-		{
-			case 0: // bank B at 1 meg
-				blocation = 0x00100000;
-				break;
-
-			case 1: // bank B at 2 megs
-				blocation = 0x00200000;
-				break;
-
-			case 2: // bank B at 8 megs
-				blocation = 0x00800000;
-				break;
-
-			case 3: // bank B at 32 megs
-				blocation = 0x02000000;
-				break;
-		}
-
 		bool bNoMirroring = false;
 		bool bMirrorB = false;
 		switch (memsize/0x100000)
@@ -675,37 +655,27 @@ void macii_state::via2_out_a(u8 data)
 				break;
 		}
 
-		// Wait for a window small enough to satisfy the weird fragile ROM code in the original II
-		if (blocation <= memsize)
-		{
-			space.install_ram(0x00000000, memsize - 1, (void *)ram);
+		// The RAM-size bits (v2RAM1/v2RAM0) give the size of bank A's RAM
+		// ICs and so the address where the GLUE switches to bank B (Guide to
+		// the Macintosh Family Hardware, 2nd ed., p. 166, table 4-10); bank A
+		// stays at 0 whatever they say.  MODE32 sets them to the largest
+		// (bank B at 64 MiB) while it looks for bank B, so the RAM below
+		// must not depend on them.
+		space.install_ram(0x00000000, memsize - 1, (void *)ram);
 
-			// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
-			// RAM sizes (ones where the size has more than 1 "1" bit, like 5 MiB or 68 MiB) need bank B
-			// as the mirror instead.
-			if (!bNoMirroring)
-			{
-				if (bMirrorB)
-				{
-					space.install_ram(memsize, memsize + bsize - 1, (void *)&ram[asize]);
-				}
-				else
-				{
-					space.install_ram(memsize, memsize + asize - 1, (void *)ram);
-				}
-			}
-
-			// If our image is smaller than the window, plant bank B at its location to pass the initial test.
-			if ((bsize > 0) && (blocation >= (memsize + asize)))
-			{
-				space.install_ram(blocation, blocation + bsize - 1, (void *)&ram[asize]);
-			}
-		}
-		else
+		// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
+		// RAM sizes (ones where the size has more than 1 "1" bit, like 5 MiB or 68 MiB) need bank B
+		// as the mirror instead.
+		if (!bNoMirroring)
 		{
-			// The FDHD and later ROM system deaths if no RAM is present before running the memory
-			// sizing checks, so always have 1 MiB valid at 0.
-			space.install_ram(0x00000000, 0x000fffff, (void *)ram);
+			if (bMirrorB)
+			{
+				space.install_ram(memsize, memsize + bsize - 1, (void *)&ram[asize]);
+			}
+			else
+			{
+				space.install_ram(memsize, memsize + asize - 1, (void *)ram);
+			}
 		}
 	}
 }
