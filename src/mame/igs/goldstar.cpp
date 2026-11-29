@@ -540,6 +540,7 @@ protected:
 	virtual void video_start() override ATTR_COLD;
 
 	DECLARE_MACHINE_START(cm99);
+	DECLARE_MACHINE_RESET(amaztsk);
 	DECLARE_MACHINE_START(cmtetrisb);
 	DECLARE_MACHINE_RESET(cmtetrisb);
 
@@ -578,6 +579,8 @@ private:
 	uint32_t screen_update_cmast91(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	void cmast91_palette(palette_device &palette) const ATTR_COLD;
 	void nfm_palette(palette_device &palette) const ATTR_COLD;
+	void amaztsk_map(address_map &map) ATTR_COLD;
+	void amaztsk_portmap(address_map &map) ATTR_COLD;
 
 	DECLARE_VIDEO_START(amaztsk);
 	DECLARE_VIDEO_START(animalhs);
@@ -4875,6 +4878,40 @@ void cmaster_state::nfm_portmap(address_map &map)
 	amcoe2_portmap(map);
 
 	map(0x17, 0x17).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
+}
+
+void cmaster_state::amaztsk_map(address_map &map)
+{
+	map(0x0000, 0xcfff).rom().nopw();
+
+	map(0xd000, 0xd7ff).ram().share("nvram");
+
+	map(0xd800, 0xd800).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
+	map(0xd900, 0xd900).nopw();
+	map(0xdc00, 0xdd00).nopw();
+	map(0xde00, 0xdf00).nopr();
+
+	map(0xe000, 0xe7ff).ram().w(FUNC(cmaster_state::fg_vidram_w)).share(m_fg_vidram);
+	map(0xe800, 0xefff).ram().w(FUNC(cmaster_state::fg_atrram_w)).share(m_fg_atrram);
+
+	map(0xf000, 0xf1ff).ram().w(FUNC(cmaster_state::reel_ram_w<0>)).share(m_reel_ram[0]);
+	map(0xf200, 0xf3ff).ram().w(FUNC(cmaster_state::reel_ram_w<1>)).share(m_reel_ram[1]);
+	map(0xf400, 0xf5ff).ram().w(FUNC(cmaster_state::reel_ram_w<2>)).share(m_reel_ram[2]);
+	map(0xf600, 0xf7ff).ram();
+
+	map(0xf800, 0xf83f).mirror(0x1c0).ram().share(m_reel_scroll[0]);
+	map(0xfa00, 0xfa3f).mirror(0x1c0).ram().share(m_reel_scroll[1]);
+	map(0xfc00, 0xfc3f).mirror(0x1c0).ram().share(m_reel_scroll[2]);
+	map(0xfe00, 0xffff).ram();
+}
+
+void cmaster_state::amaztsk_portmap(address_map &map)
+{
+	amcoe2_portmap(map);
+}
+
+MACHINE_RESET_MEMBER(cmaster_state, amaztsk)
+{
 }
 
 
@@ -17489,12 +17526,15 @@ void cmaster_state::amaztsk(machine_config &config)
 {
 	amcoe2(config);
 
-	m_maincpu->set_addrmap(AS_PROGRAM, &cmaster_state::cm_map);  // expects NVRAM instead of ROM in the 0xd000 - 0xd7ff range
-	m_maincpu->set_addrmap(AS_IO, &cmaster_state::nfm_portmap);
+	m_maincpu->set_addrmap(AS_PROGRAM, &cmaster_state::amaztsk_map);
+	m_maincpu->set_addrmap(AS_IO, &cmaster_state::amaztsk_portmap);
 
 	m_gfxdecode->set_info(gfx_nfm);
 
+	m_palette->set_entries(512);
 	m_palette->set_init(FUNC(cmaster_state::nfm_palette));
+
+	MCFG_MACHINE_RESET_OVERRIDE(cmaster_state, amaztsk)
 
 	OKIM6295(config, "oki", OKI_CLOCK, okim6295_device::PIN7_HIGH).add_route(ALL_OUTPUTS, "mono", 1.0);  // clock frequency & pin 7 not verified
 
