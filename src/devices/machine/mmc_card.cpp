@@ -4,6 +4,7 @@
 #include "emu.h"
 #include "mmc_card.h"
 
+#include "hash.h"
 #include "multibyte.h"
 
 #include <algorithm>
@@ -18,7 +19,13 @@ mmc_card_device::mmc_card_device(machine_config const &mconfig, device_type type
 
 void mmc_card_device::device_start()
 {
-	save_item(NAME(m_saved_mount_id));
+	std::random_device random;
+	m_session = (u64(random()) << 32) | random();
+	save_item(NAME(m_saved_session));
+	save_item(NAME(m_saved_sequence));
+	save_item(NAME(m_saved_digest.m_raw));
+	save_item(NAME(m_saved_mounted));
+	save_item(NAME(m_saved_digest_valid));
 	save_item(NAME(m_card_state));
 	save_item(NAME(m_rca));
 	save_item(NAME(m_block_length));
@@ -40,12 +47,54 @@ void mmc_card_device::reset_protocol()
 	m_next_address = 0;
 }
 
-bool mmc_card_device::revalidate_media()
+bool mmc_card_device::cache_media_identity()
 {
-	if (m_saved_mount_id == m_mount_id)
+	if (m_digest_valid)
 		return true;
 
-	m_saved_mount_id = m_mount_id;
+	// The footer identifies a physical card independently of guest writes.
+	size_t const bytes = m_has_footer ? SECTOR_BYTES : m_payload_size;
+	util::hash_collection hashes;
+	util::sha1_t contents;
+	size_t actual;
+	if (hashes.compute(image_core_file(), m_has_footer ? m_payload_size : 0, bytes, actual, "S")
+			|| actual != bytes || !hashes.sha1(contents))
+		return false;
+
+	util::sha1_creator identity;
+	u8 size[8];
+	put_u64be(size, m_payload_size);
+	identity.append(size, sizeof(size));
+	identity.append(contents.m_raw, sizeof(contents.m_raw));
+	identity.append(filename(), std::strlen(filename()));
+	m_digest = identity.finish();
+	m_digest_valid = true;
+	return true;
+}
+
+void mmc_card_device::device_pre_save()
+{
+	m_saved_session = m_session;
+	m_saved_sequence = sequence_counter();
+	m_saved_mounted = mounted();
+	m_saved_digest_valid = mounted() && cache_media_identity();
+	m_saved_digest = m_digest;
+}
+
+bool mmc_card_device::revalidate_media()
+{
+	if (m_saved_mounted == mounted())
+	{
+		if (!mounted())
+			return true;
+		if (m_saved_session == m_session)
+		{
+			if (m_saved_sequence == sequence_counter())
+				return true;
+		}
+		else if (m_saved_digest_valid && cache_media_identity() && m_saved_digest == m_digest)
+			return true;
+	}
 	reset_protocol();
 	return false;
 }
@@ -160,9 +209,8 @@ std::pair<std::error_condition, std::string> mmc_card_device::call_load()
 	if (payload > capacity)
 		return { image_error::INVALIDLENGTH, "MMC payload is larger than the footer's CSD capacity" };
 
-	std::random_device random;
-	u64 const high = u64(random()) << 32;
-	m_saved_mount_id = m_mount_id = (high | random()) | 1;
+	m_has_footer = has_footer;
+	m_digest_valid = false;
 	m_payload_size = payload;
 	m_card_capacity = capacity;
 	m_ocr = ocr & 0x7fffffff;
@@ -178,7 +226,6 @@ std::pair<std::error_condition, std::string> mmc_card_device::call_load()
 
 void mmc_card_device::call_unload()
 {
-	m_saved_mount_id = m_mount_id = 0;
 	m_payload_size = 0;
 	reset_protocol();
 	media_unloaded();
@@ -320,7 +367,9 @@ mmc_card_device::data_result mmc_card_device::begin_transfer(bool write, u8 *buf
 
 bool mmc_card_device::finish_transfer(bool write, u8 const *buffer, u32 length)
 {
-	bool const success = !write || (mounted() && is_open() && m_saved_mount_id == m_mount_id
+	if (write && !m_has_footer)
+		m_digest_valid = false;
+	bool const success = !write || (mounted() && is_open()
 			&& !m_write_protected && in_range(m_next_address, length)
 			&& !fseek(m_next_address, SEEK_SET) && fwrite(buffer, length) == length);
 	m_next_address += length;

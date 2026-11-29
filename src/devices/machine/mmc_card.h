@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "hashing.h"
+
 class mmc_card_device : public device_t, public device_image_interface
 {
 protected:
@@ -30,6 +32,7 @@ protected:
 
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
+	virtual void device_pre_save() override ATTR_COLD;
 	virtual std::pair<std::error_condition, std::string> call_load() override;
 	virtual void call_unload() override;
 	virtual bool is_readable() const noexcept override;
@@ -51,10 +54,18 @@ private:
 	enum : u8 { IDLE, READY, IDENT, STANDBY, TRANSFER, DATA, RECEIVE, INACTIVE };
 
 	void reset_protocol();
+	bool cache_media_identity();
 	bool in_range(u64 offset, u32 length) const;
 
-	u64 m_mount_id = 0;
-	u64 m_saved_mount_id = 0;
+	u64 m_session = 0;
+	u64 m_saved_session = 0;
+	u32 m_saved_sequence = 0;
+	util::sha1_t m_digest{};
+	util::sha1_t m_saved_digest{};
+	bool m_digest_valid = false;
+	bool m_saved_mounted = false;
+	bool m_saved_digest_valid = false;
+	bool m_has_footer = false;
 	u64 m_payload_size = 0;
 	u64 m_card_capacity = 0;
 	u8 m_cid[16]{};
