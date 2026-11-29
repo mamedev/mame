@@ -540,7 +540,6 @@ protected:
 	virtual void video_start() override ATTR_COLD;
 
 	DECLARE_MACHINE_START(cm99);
-	DECLARE_MACHINE_RESET(amaztsk);
 	DECLARE_MACHINE_START(cmtetrisb);
 	DECLARE_MACHINE_RESET(cmtetrisb);
 
@@ -579,14 +578,16 @@ private:
 	uint32_t screen_update_cmast91(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	void cmast91_palette(palette_device &palette) const ATTR_COLD;
 	void nfm_palette(palette_device &palette) const ATTR_COLD;
-	void amaztsk_map(address_map &map) ATTR_COLD;
-	void amaztsk_portmap(address_map &map) ATTR_COLD;
 
 	DECLARE_VIDEO_START(amaztsk);
 	DECLARE_VIDEO_START(animalhs);
 	DECLARE_VIDEO_START(jkrmast);
 	DECLARE_VIDEO_START(pkrmast);
 
+	void amaztsk_outport0_w(uint8_t data);
+
+	void amaztsk_map(address_map &map) ATTR_COLD;
+	void amaztsk_portmap(address_map &map) ATTR_COLD;
 	void amcoe1_portmap(address_map &map) ATTR_COLD;
 	void amcoe2_portmap(address_map &map) ATTR_COLD;
 	void animalhs_map(address_map &map) ATTR_COLD;
@@ -1650,7 +1651,7 @@ VIDEO_START_MEMBER(cmaster_state, amaztsk)
 	m_reel_tilemap[1]->set_scroll_cols(64);
 	m_reel_tilemap[2]->set_scroll_cols(64);
 
-//  m_reel_tilemap[0]->set_transparent_pen(15);
+	m_reel_tilemap[0]->set_transparent_pen(15);
 	m_reel_tilemap[1]->set_transparent_pen(15);
 	m_reel_tilemap[2]->set_transparent_pen(15);
 
@@ -1660,7 +1661,7 @@ VIDEO_START_MEMBER(cmaster_state, amaztsk)
 	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(cmaster_state::get_cherrym_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
 	m_fg_tilemap->set_transparent_pen(0);
 
-//  m_enable_reg = 0x0b;
+	m_enable_reg = 0x0b;
 }
 
 VIDEO_START_MEMBER(cmaster_state, animalhs)
@@ -2459,15 +2460,31 @@ uint32_t unkch_state::screen_update_unkchx(screen_device &screen, bitmap_rgb32 &
 	return 0;
 }
 
+void cmaster_state::amaztsk_outport0_w(uint8_t data)
+{
+	m_enable_reg = data;
+	if (!BIT(data, 0))
+		m_maincpu->set_input_line(0, CLEAR_LINE);
+
+	// Bit 7 (0xBB vs 0x0B) selects reel GFX bank 1 (attract/bonus portraits) vs bank 0 (gameplay symbols)
+	uint8_t const new_bank = BIT(data, 7);
+	if (m_reel_bank != new_bank)
+	{
+		m_reel_bank = new_bank;
+		for (auto &reel : m_reel_tilemap)
+		{
+			if (reel)
+				reel->mark_all_dirty();
+		}
+	}
+}
+
 uint32_t cmaster_state::screen_update_amaztsk(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
 	bitmap.fill(rgb_t::black(), cliprect);
-//  popmessage("screen update: %02x", m_enable_reg);
-	if (!(m_enable_reg & 0x01))
-		return 0;
 
-
-	if (m_enable_reg == 0x0b)
+	// Note: Bit 0 of m_enable_reg (Port 0x10) is VBLANK IRQ enable/acknowledge, NOT screen blanking.
+	if (m_enable_reg & 0x08)
 	{
 		for (int i = 0; i < 64; i++)
 		{
@@ -2476,31 +2493,38 @@ uint32_t cmaster_state::screen_update_amaztsk(screen_device &screen, bitmap_rgb3
 			m_reel_tilemap[2]->set_scrolly(i, m_reel_scroll[2][i]);
 		}
 
-		const rectangle visible1(0*8, (14+36)*8-1, 11*8,  (11+6)*8-1);
-
-		m_reel_tilemap[0]->draw(screen, bitmap, visible1, 0, 0);
-		m_reel_tilemap[1]->draw(screen, bitmap, cliprect, 0, 0);
-		m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
-		m_reel_tilemap[2]->draw(screen, bitmap, cliprect, 0, 0);
-
-	}
-
-	if (m_enable_reg == 0xbb)
-	{
-		for (int i = 0; i < 64; i++)
+		if (BIT(m_enable_reg, 7))
 		{
-			m_reel_tilemap[0]->set_scrolly(i, m_reel_scroll[0][i]);
-			m_reel_tilemap[1]->set_scrolly(i, m_reel_scroll[1][i]);
-			m_reel_tilemap[2]->set_scrolly(i, m_reel_scroll[2][i]);
+			m_reel_tilemap[0]->draw(screen, bitmap, cliprect, TILEMAP_DRAW_OPAQUE, 0);
 		}
-
-		m_reel_tilemap[0]->draw(screen, bitmap, cliprect, 0, 0);
-		m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
-
+		else
+		{
+			// White background + 4 center reels behind FG frame borders
+			const rectangle visible1(19*8, 50*8-1, 11*8, 17*8-1);
+			m_reel_tilemap[0]->draw(screen, bitmap, visible1, TILEMAP_DRAW_OPAQUE, 0);
+			// Top-left BONUS mini-icons (Reel 1 behind transparent FG window)
+			m_reel_tilemap[1]->draw(screen, bitmap, cliprect, 0, 0);
+		}
 	}
 
-//  if (m_enable_reg & 0x02)
-//      m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	if (m_enable_reg & 0x02)
+		m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+
+	if ((m_enable_reg & 0x08) && !BIT(m_enable_reg, 7))
+	{
+		// Double-Up flowers (Reel 0 row 1, scrolly=0xB7 -> y=105-136) overlay the opaque FG checkerboard
+		const rectangle visible_dup(10*8, 55*8-1, 13*8+1, 17*8-1);
+		m_reel_tilemap[0]->draw(screen, bitmap, visible_dup, 0, 0);
+
+		// Animated corner & bottom-center mini-reels (Reel 1 & Reel 2) overlay the opaque yellow/grey corner boxes,
+		// clipped strictly to the top (rows 2..5) and bottom (rows 26-29) border bands.
+		const rectangle visible_top(0*8, 64*8-1,  2*8,  6*8-1);
+		const rectangle visible_bot(0*8, 64*8-1, 26*8, 30*8-1);
+		m_reel_tilemap[1]->draw(screen, bitmap, visible_top, 0, 0);
+		m_reel_tilemap[1]->draw(screen, bitmap, visible_bot, 0, 0);
+		m_reel_tilemap[2]->draw(screen, bitmap, visible_top, 0, 0);
+		m_reel_tilemap[2]->draw(screen, bitmap, visible_bot, 0, 0);
+	}
 
 	return 0;
 }
@@ -4885,11 +4909,8 @@ void cmaster_state::amaztsk_map(address_map &map)
 	map(0x0000, 0xcfff).rom().nopw();
 
 	map(0xd000, 0xd7ff).ram().share("nvram");
-
+	map(0xd800, 0xdfff).ram();
 	map(0xd800, 0xd800).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
-	map(0xd900, 0xd900).nopw();
-	map(0xdc00, 0xdd00).nopw();
-	map(0xde00, 0xdf00).nopr();
 
 	map(0xe000, 0xe7ff).ram().w(FUNC(cmaster_state::fg_vidram_w)).share(m_fg_vidram);
 	map(0xe800, 0xefff).ram().w(FUNC(cmaster_state::fg_atrram_w)).share(m_fg_atrram);
@@ -4899,6 +4920,8 @@ void cmaster_state::amaztsk_map(address_map &map)
 	map(0xf400, 0xf5ff).ram().w(FUNC(cmaster_state::reel_ram_w<2>)).share(m_reel_ram[2]);
 	map(0xf600, 0xf7ff).ram();
 
+	// 64-byte column scroll RAMs are mirrored every 64 bytes across their 512-byte windows
+	// (Double-Up writes 0xF84A-0xF879; bottom-center corner reels write 0xFB9D and 0xFD5D)
 	map(0xf800, 0xf83f).mirror(0x1c0).ram().share(m_reel_scroll[0]);
 	map(0xfa00, 0xfa3f).mirror(0x1c0).ram().share(m_reel_scroll[1]);
 	map(0xfc00, 0xfc3f).mirror(0x1c0).ram().share(m_reel_scroll[2]);
@@ -4908,10 +4931,8 @@ void cmaster_state::amaztsk_map(address_map &map)
 void cmaster_state::amaztsk_portmap(address_map &map)
 {
 	amcoe2_portmap(map);
-}
 
-MACHINE_RESET_MEMBER(cmaster_state, amaztsk)
-{
+	map(0x10, 0x10).w(FUNC(cmaster_state::amaztsk_outport0_w));
 }
 
 
@@ -17531,15 +17552,14 @@ void cmaster_state::amaztsk(machine_config &config)
 
 	m_gfxdecode->set_info(gfx_nfm);
 
-	m_palette->set_entries(512);
 	m_palette->set_init(FUNC(cmaster_state::nfm_palette));
-
-	MCFG_MACHINE_RESET_OVERRIDE(cmaster_state, amaztsk)
+	m_palette->set_entries(512);
 
 	OKIM6295(config, "oki", OKI_CLOCK, okim6295_device::PIN7_HIGH).add_route(ALL_OUTPUTS, "mono", 1.0);  // clock frequency & pin 7 not verified
 
 	MCFG_VIDEO_START_OVERRIDE(cmaster_state, amaztsk)
 	subdevice<screen_device>("screen")->set_screen_update(FUNC(cmaster_state::screen_update_amaztsk));
+	subdevice<screen_device>("screen")->screen_vblank().set([this](int state) { if (state) m_maincpu->set_input_line(0, ASSERT_LINE); });
 }
 
 void unkch_state::vblank_irq(int state)
