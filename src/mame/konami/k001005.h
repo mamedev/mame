@@ -122,6 +122,11 @@ public:
 	uint32_t read(address_space &space, offs_t offset, uint32_t mem_mask = ~0);
 	void write(address_space &space, offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 
+	// True while the FIFO feeds the renderer (status 1 or 2). In any other state
+	// the SHARC FLAG1 input is the FIFO level set by the FIFO accesses themselves,
+	// which the power-on FIFO test checks after every FIFO read and write.
+	bool fifo_feeds_renderer() const { return (m_status == 1) || (m_status == 2); }
+
 protected:
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;

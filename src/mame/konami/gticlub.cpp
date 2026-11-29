@@ -846,7 +846,10 @@ uint32_t gticlub_state::screen_update(screen_device &screen, bitmap_rgb32 &bitma
 	}
 #endif
 
-	m_dsp[0]->set_flag_input(1, ASSERT_LINE);
+	// while the FIFO feeds the renderer, report it drained at the end of each frame;
+	// in other states the FIFO accesses set FLAG1 from the FIFO level
+	if (m_k001005->fifo_feeds_renderer())
+		m_dsp[0]->set_flag_input(1, ASSERT_LINE);
 	return 0;
 }
 

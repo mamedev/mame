@@ -737,7 +737,11 @@ void zr107_state::vblank(int state)
 	if (state)
 	{
 		m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
-		m_dsp->set_flag_input(1, ASSERT_LINE);
+
+		// while the FIFO feeds the renderer, report it drained at the end of each frame;
+		// in other states the FIFO accesses set FLAG1 from the FIFO level
+		if (m_k001005->fifo_feeds_renderer())
+			m_dsp->set_flag_input(1, ASSERT_LINE);
 	}
 }
 
