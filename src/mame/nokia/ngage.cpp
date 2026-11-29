@@ -82,7 +82,6 @@ protected:
 	void common(machine_config &config, bool mmc_hot_swap) ATTR_COLD;
 	void common_map(address_map &map) ATTR_COLD;
 	u16 flash0_r(offs_t offset);
-	u32 cdrive_r(offs_t offset, u32 mem_mask);
 	template <unsigned Chip> void flash_w(offs_t offset, u16 data, u16 mem_mask);
 	void recover_calendar_mirror() ATTR_COLD;
 	void euart_update();
@@ -1686,21 +1685,6 @@ u16 ngage_state::flash0_r(offs_t offset)
 	return m_nor[0]->read(offset);
 }
 
-u32 ngage_state::cdrive_r(offs_t offset, u32 mem_mask)
-{
-	u32 const word = (NOR_SIZE - CDRIVE_SIZE) / 2 + offset * 2;
-	if (m_nor[1]->erase_poll_pending(word))
-	{
-		// The 32-bit erase poll samples DQ3/DQ7 on both halfwords.
-		u32 const status = m_nor[1]->read(word);
-		return status | (status << 16);
-	}
-
-	u32 const low = (mem_mask & 0xffff) ? m_nor[1]->read(word) : 0;
-	u32 const high = (mem_mask & 0xffff0000) ? m_nor[1]->read(word + 1) : 0;
-	return low | (high << 16);
-}
-
 template <unsigned Chip>
 void ngage_state::flash_w(offs_t offset, u16 data, u16 mem_mask)
 {
@@ -1716,8 +1700,7 @@ void ngage_nem4_state::flash2_w(offs_t offset, u16 data, u16 mem_mask)
 
 void ngage_state::common_map(address_map &map)
 {
-	map(0x02000000, 0x023fffff).r(m_nor[1], FUNC(intelfsh16_device::read));
-	map(0x02400000, 0x027fffff).r(FUNC(ngage_state::cdrive_r));
+	map(0x02000000, 0x027fffff).r(m_nor[1], FUNC(intelfsh16_device::read));
 	map(0x02000000, 0x027fffff).w(FUNC(ngage_state::flash_w<1>));
 	map(0x08000000, 0x08000fff).ram(); // External memory controller latches
 	map(SDRAM_BASE, SDRAM_END - 1).ram();
@@ -1774,7 +1757,7 @@ void ngage_nem4_state::nem4(machine_config &config)
 	AMD_AM29N643G(config, "cs0").set_write_start(NOR_SIZE - PMM_SIZE);
 	auto &cs1 = AMD_AM29N643G(config, "cs1");
 	cs1.set_write_start(NOR_SIZE - CDRIVE_SIZE);
-	cs1.set_read_driven_erase(true);
+	cs1.set_mirrored_ids(true);
 	AMD_AM29N643G(config, m_flash2).set_write_start(NOR_SIZE);
 	m_maincpu->set_addrmap(AS_PROGRAM, &ngage_nem4_state::nem4_map);
 	NGAGE_ADSP(config, m_adsp, 0);
@@ -1783,9 +1766,7 @@ void ngage_nem4_state::nem4(machine_config &config)
 void ngage_qd_state::qd(machine_config &config)
 {
 	SAMSUNG_K8S2815ETA(config, "cs0").set_write_start(QD_CS0_SIZE - PMM_SIZE);
-	auto &cs1 = SAMSUNG_K8S6415ETA(config, "cs1");
-	cs1.set_write_start(NOR_SIZE - CDRIVE_SIZE);
-	cs1.set_read_driven_erase(true);
+	SAMSUNG_K8S6415ETA(config, "cs1").set_write_start(NOR_SIZE - CDRIVE_SIZE);
 	common(config, true);
 	NGAGE_QD_LCD(config, m_qd_lcd, 0);
 	m_maincpu->set_addrmap(AS_PROGRAM, &ngage_qd_state::qd_map);

@@ -17,9 +17,8 @@ public:
 
 	bool is_ready();
 	bool array_read_mode(offs_t offset) const;
-	bool erase_poll_pending(offs_t offset) const;
 	void set_write_start(u32 byte_address) { m_write_start = byte_address; }
-	void set_read_driven_erase(bool enable) { m_read_driven_erase = enable; }
+	void set_mirrored_ids(bool enable) { m_mirrored_ids = enable; }
 
 protected:
 	// construction/destruction
@@ -88,13 +87,16 @@ private:
 	u16 read_word(u32 address) const;
 	void program_word(u32 address, u16 data);
 	u32 burst_sector_size(u32 byte_address) const;
+	bool erase_sector_contains(u32 address) const;
+	void start_burst_erase(u32 address, bool status_register);
 	u16 read_n643_id(u32 address) const;
 
 	u32                      m_write_start = 0;
 	u32                      m_erase_poll_words = 0;
 	u32                      m_protection_bank = 0;
-	bool                     m_erase_poll_seen = false;
-	bool                     m_read_driven_erase = false;
+	attotime                 m_erase_remaining = attotime::zero;
+	bool                     m_erase_status_register = false;
+	bool                     m_mirrored_ids = false;
 	bool                     m_amd_programmed = false;
 
 	static constexpr uint32_t ERASE_BLOCK_SIZE = 8 * 1024;

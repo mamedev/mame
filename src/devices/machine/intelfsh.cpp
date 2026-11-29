@@ -60,7 +60,6 @@ enum
 	FM_ERASEAMDSELECT,
 	FM_READCFI,
 	FM_READPROTECTION,
-	FM_ERASEAMDPOLL,
 };
 
 } // anonymous namespace
@@ -471,7 +470,8 @@ void intelfsh_device::device_start()
 	{
 		save_item(NAME(m_erase_poll_words));
 		save_item(NAME(m_protection_bank));
-		save_item(NAME(m_erase_poll_seen));
+		save_item(NAME(m_erase_remaining));
+		save_item(NAME(m_erase_status_register));
 		save_item(NAME(m_amd_programmed));
 	}
 	save_pointer( &m_data[0], "m_data", m_size);
@@ -485,6 +485,8 @@ void intelfsh_device::device_reset()
 		m_flash_mode = FM_NORMAL;
 		m_status = 0x80;
 		m_amd_programmed = false;
+		m_erase_poll_words = 0;
+		m_erase_remaining = attotime::zero;
 		m_timer->reset();
 		if (m_sector_erase_selection)
 			std::fill_n(m_erase_selected.get(), m_size / ERASE_BLOCK_SIZE, false);
@@ -507,6 +509,14 @@ bool intelfsh_device::is_ready()
 
 TIMER_CALLBACK_MEMBER(intelfsh_device::delay_tick)
 {
+	if (m_erase_poll_words)
+	{
+		std::fill_n(&m_data[m_erase_sector * 2], m_erase_poll_words * 2, 0xff);
+		m_erase_poll_words = 0;
+		m_status = 0x80;
+		return;
+	}
+
 	switch( m_flash_mode )
 	{
 	case FM_READSTATUS:
@@ -614,6 +624,9 @@ bool intelfsh_device::nvram_write(util::write_stream &file)
 
 bool intelfsh_device::array_read_mode(offs_t offset) const
 {
+	if (erase_sector_contains(offset))
+		return false;
+
 	switch (m_flash_mode)
 	{
 	case FM_READID:
@@ -627,16 +640,32 @@ bool intelfsh_device::array_read_mode(offs_t offset) const
 		return false;
 	case FM_READPROTECTION:
 		return (offset >> 20) != m_protection_bank;
-	case FM_ERASEAMDPOLL:
-		return !erase_poll_pending(offset);
 	default:
 		return true;
 	}
 }
 
-bool intelfsh_device::erase_poll_pending(offs_t offset) const
+bool intelfsh_device::erase_sector_contains(u32 address) const
 {
-	return m_flash_mode == FM_ERASEAMDPOLL && offset - u32(m_erase_sector) < m_erase_poll_words;
+	return address - u32(m_erase_sector) < m_erase_poll_words;
+}
+
+void intelfsh_device::start_burst_erase(u32 address, bool status_register)
+{
+	u32 const size = burst_sector_size(address * 2);
+	u32 const base = (address * 2) & ~(size - 1);
+	if (m_erase_poll_words || base < m_write_start)
+	{
+		m_flash_mode = FM_NORMAL;
+		return;
+	}
+	m_erase_poll_words = size / 2;
+	m_erase_sector = base / 2;
+	m_erase_status_register = status_register;
+	m_flash_mode = status_register ? FM_READSTATUS : FM_NORMAL;
+	m_status = status_register ? 0 : 0x08;
+	// Am29BDS643G typical sector erase time. Samsung timing is provisional.
+	m_timer->adjust(attotime::from_msec(400));
 }
 
 u32 intelfsh_device::burst_sector_size(u32 byte_address) const
@@ -653,7 +682,7 @@ u32 intelfsh_device::burst_sector_size(u32 byte_address) const
 u16 intelfsh_device::read_n643_id(u32 address) const
 {
 	// NEM-4 polls mirrored IDs in the CS1 C: window.
-	if (m_read_driven_erase && address * 2 >= m_write_start)
+	if (m_mirrored_ids && address * 2 >= m_write_start)
 		address &= 7;
 
 	switch (address)
@@ -684,6 +713,14 @@ uint32_t intelfsh_device::read_full(uint32_t address)
 {
 	uint32_t data = 0;
 	address += m_bank << 16;
+
+	if (erase_sector_contains(address) && !m_erase_status_register && m_flash_mode == FM_NORMAL)
+	{
+		u16 const status = m_status;
+		if (!machine().side_effects_disabled())
+			m_status ^= (m_erase_remaining == attotime::zero) ? 0x44 : 0x04;
+		return status;
+	}
 	switch( m_flash_mode )
 	{
 	default:
@@ -711,21 +748,6 @@ uint32_t intelfsh_device::read_full(uint32_t address)
 			data = std::bit_width(m_size) - 1;
 		break;
 	}
-	case FM_ERASEAMDPOLL:
-		data = read_word(address);
-		if (erase_poll_pending(address))
-		{
-			// NOS waits for DQ3 high and DQ7 low after erase starts.
-			if (!m_erase_poll_seen)
-				data = 0x0008;
-			if (!machine().side_effects_disabled())
-			{
-				if (m_erase_poll_seen)
-					m_flash_mode = FM_NORMAL;
-				m_erase_poll_seen = true;
-			}
-		}
-		break;
 	case FM_READSTATUS:
 	case FM_WRITEBUFFER2:
 		data = m_status;
@@ -923,11 +945,27 @@ void intelfsh_device::write_full(uint32_t address, uint32_t data)
 	bool const unlock1 = burst && (address & unlock_mask) == (m_nokia_n643 ? 0x155 : 0x555);
 	bool const unlock2 = burst && (address & unlock_mask) == 0x2aa;
 
-	if (m_flash_mode == FM_ERASEAMDPOLL)
+	if (m_erase_poll_words)
 	{
-		m_flash_mode = FM_NORMAL;
-		if ((data & 0xff) == 0xb0)
+		if (m_erase_remaining == attotime::zero)
+		{
+			if ((data & 0xff) == 0xb0)
+			{
+				m_erase_remaining = m_timer->remaining();
+				m_timer->reset();
+				m_status = m_erase_status_register ? 0xc0 : 0x80;
+			}
 			return;
+		}
+		if ((m_flash_mode == FM_NORMAL || m_flash_mode == FM_READSTATUS)
+				&& (data & 0xff) == (m_erase_status_register ? 0xd0 : 0x30))
+		{
+			m_timer->adjust(m_erase_remaining);
+			m_erase_remaining = attotime::zero;
+			m_status = m_erase_status_register ? 0 : 0x08;
+			m_flash_mode = m_erase_status_register ? FM_READSTATUS : FM_NORMAL;
+			return;
+		}
 	}
 
 	switch( m_flash_mode )
@@ -984,7 +1022,7 @@ void intelfsh_device::write_full(uint32_t address, uint32_t data)
 				// The native programmer writes 0x20 after AMD programming.
 				if (m_amd_programmed)
 					m_amd_programmed = false;
-				else if (address * 2 >= m_write_start)
+				else if (!m_erase_poll_words && address * 2 >= m_write_start)
 				{
 					u32 const words = burst_sector_size(address * 2) / 2;
 					m_erase_sector = address & ~(words - 1);
@@ -1235,7 +1273,7 @@ void intelfsh_device::write_full(uint32_t address, uint32_t data)
 		}
 		break;
 	case FM_ERASEAMD3:
-		if (burst && (data & 0xff) == 0x10 && m_write_start)
+		if (burst && (data & 0xff) == 0x10 && (m_write_start || m_erase_poll_words))
 		{
 			m_flash_mode = FM_NORMAL;
 		}
@@ -1275,19 +1313,7 @@ void intelfsh_device::write_full(uint32_t address, uint32_t data)
 			if (burst)
 			{
 				m_flash_mode = FM_NORMAL;
-				u32 const size = burst_sector_size(address * 2);
-				u32 const base = (address * 2) & ~(size - 1);
-				if (base >= m_write_start)
-				{
-					std::fill_n(m_data.get() + base, size, 0xff);
-					if (m_read_driven_erase)
-					{
-						m_erase_sector = base / 2;
-						m_erase_poll_words = size / 2;
-						m_erase_poll_seen = false;
-						m_flash_mode = FM_ERASEAMDPOLL;
-					}
-				}
+				start_burst_erase(address, false);
 				break;
 			}
 
@@ -1434,7 +1460,7 @@ void intelfsh_device::write_full(uint32_t address, uint32_t data)
 			}
 			break;
 		case 16: // senbbs test mode requires this, note, flash type is guessed there based on manufacturer + device ident as markings were erased
-			if (!burst || address * 2 >= m_write_start)
+			if (!burst || (address * 2 >= m_write_start && !erase_sector_contains(address)))
 				program_word(address, data);
 			m_amd_programmed = burst;
 			break;
@@ -1485,7 +1511,7 @@ void intelfsh_device::write_full(uint32_t address, uint32_t data)
 			m_data[address] &= data;
 			break;
 		case 16:
-			if (!burst || address * 2 >= m_write_start)
+			if (!burst || (address * 2 >= m_write_start && !erase_sector_contains(address)))
 				program_word(address, data);
 			break;
 		default:
@@ -1572,9 +1598,7 @@ void intelfsh_device::write_full(uint32_t address, uint32_t data)
 			u32 const base = (address * 2) & ~(size - 1);
 			if ((data & 0xff) == 0xd0 && (base / 2) == m_erase_sector)
 			{
-				std::fill_n(m_data.get() + base, size, 0xff);
-				m_status = 0x80;
-				m_flash_mode = FM_READSTATUS;
+				start_burst_erase(address, true);
 			}
 			else
 				m_flash_mode = FM_NORMAL;
