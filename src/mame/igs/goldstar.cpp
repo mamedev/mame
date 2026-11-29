@@ -19080,8 +19080,7 @@ ROM_END
   27512.u53               prg512                  4.640198%
   27256.u81                                       NO MATCH
 
-  PCB Layout
-  ----------
+  PCB Layout:
 
   |-----|  |------|  |---------------------------|
   |     |--|      |--|  ROM.U4                   |
@@ -19091,7 +19090,7 @@ ROM_END
    _|           DSW3(8) 6116                     |
   |             DSW2(8) 6116         6116        |
   |             DSW1(8)                          |
-  |    ?DIP40                        6116        |
+  |    8255                          6116        |
   |                                              |
   |                     PROM.U46            12MHz|
   |                                              |
@@ -19099,15 +19098,13 @@ ROM_END
   |         ROM.U53                              |
   |                                              |
   |                                              |
-  |                                  PAL-U66     |
-  |BATTERY  PROM.U79    PAL-U74   PAL-U73        |
+  |                                  PAL.U66     |
+  |BATTERY  PROM.U79    PAL.U74   PAL.U73        |
   |_        PROM.U84        6116  ROM.U81    Z80 |
     |--------------------------------------------|
-
   Notes:
         Z80 @ 3.0MHz [12/4]
         WF19054 = AY-3-8910 @ 1.5MHz [12/8]
-        ?DIP40 - Maybe another 8255 or HD6845 or something else?
 
 */
 ROM_START( cmv4 )
