@@ -395,4 +395,4 @@ CONS( 2018, dgunl3227a, dgunl3227,0, megadriv_51_3b, dgunl_1player, megadriv_805
 CONS( 2018, ra145,      0,        0, megadriv_51_6b, ra145_6button, megadriv_8051soc_state, init_megadriv, "<unknown>", "Retro Arcade 16 Bits Classic Edition Mini TV Game Console - 145 Classic Games - TV Arcade Plug and Play (Mega Drive bootlegs)", MACHINE_NOT_WORKING )
 
 // need to find the fake cartridge jumper before promoting, might be handled by the MCU
-CONS( 201?, pxp3_51,    0,        0, megadriv_51_3b_logo, dgunl_1player, megadriv_8051soc_logohle_state, init_pxp,      "<unknown>", "PXP3 (Mega Drive handheld, with 8051)", MACHINE_NOT_WORKING )
+CONS( 201?, pxp3_51,    0,        0, megadriv_51_3b_logo, dgunl_1player, megadriv_8051soc_logohle_state, init_pxp,      "<unknown>", "PXP3 Slim Station (unknown Mega Drive clone SoC)", MACHINE_NOT_WORKING )
