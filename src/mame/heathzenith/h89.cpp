@@ -701,7 +701,8 @@ void h89_base_state::set_wait_state(int data)
 
 u8 h89_base_state::raise_NMI_r()
 {
-	m_maincpu->pulse_input_line(INPUT_LINE_NMI, attotime::from_usec(2));
+	if (!machine().side_effects_disabled())
+		m_maincpu->pulse_input_line(INPUT_LINE_NMI, attotime::from_usec(2));
 
 	return 0x00;
 }
