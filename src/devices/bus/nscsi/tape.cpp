@@ -195,10 +195,11 @@ void nscsi_tape_device::scsi_command()
 u8 nscsi_tape_device::scsi_get_data(int id, int pos)
 {
 	switch (id) {
-		// we're handling READ(6); each block read goes out in its own DATA IN phase; pos = 0 .. (m_rw_len - 1)
+		// we're handling READ(6); each block read goes out in its own DATA IN phase
+		// pos = 0 .. (m_rw_len - 1)
 		case TAPE_RW_BUF_ID: {
 			const u8 data = m_rw_buf[pos];
-			if (m_rw_pending && u32(pos) == m_rw_len - 1) // we need to read another block, which queues its DATA IN phase or the status
+			if (m_rw_pending && u32(pos) == m_rw_len - 1) // last byte: read the next block, which queues its DATA IN or the status
 				continue_handling_read_6();
 			return data;
 		}
@@ -574,9 +575,12 @@ void nscsi_tape_device::handle_read_6() // mandatory; SCSI-2 section 10.2.4
 
 void nscsi_tape_device::continue_handling_read_6()
 {
-	// this function reads the first block, then is called by scsi_get_data on the last byte of each block sent;
-	// only data actually read is sent, so a block ending the transfer in error sends nothing (SCSI-2 section 10.2.4),
-	// except that a variable-length block of incorrect length sends what fits in the requested length
+	// this function reads the first block, then is called by scsi_get_data on the last
+	// byte of each block sent; it queues a DATA IN phase for each block read, so only
+	// data actually read is sent and the transfer agrees with the residue reported in
+	// the sense data (SCSI-2 section 10.2.4): a block in error sends nothing, except
+	// that a variable-length block of incorrect length sends what fits in the requested
+	// length, as real drives do
 	assert(m_has_tape);
 	try {
 		const auto result = m_image->get_file()->read_block(m_rw_buf.get(), m_rw_buf_size);
@@ -628,6 +632,7 @@ void nscsi_tape_device::continue_handling_read_6()
 	}
 	catch (std::exception &e) { // error: reading from tape failed
 		osd_printf_error("READ FAILURE: nscsi_tape_device::continue_handling_read_6: %s\n", e.what());
+		m_rw_pending = false;
 		return report_read_failure();
 	}
 }

@@ -72,7 +72,7 @@ protected:
 	u32 m_rw_buf_size; // size of read/write buffer
 	std::unique_ptr<u8[]> m_rw_buf; // read/write buffer
 	bool m_rw_pending; // should we try to read/write additional blocks
-	u32 m_rw_len; // length of valid data in read/write buffer; when reading, bytes sent in the current DATA IN phase
+	u32 m_rw_len; // length of valid data in read/write buffer; when reading, length of the block queued as the current DATA IN
 	u32 m_rw_blocks_num; // number of blocks read/written so far
 	u32 m_rw_req_blocks_num; // requested number of blocks to read/write
 	u32 m_rw_req_block_len; // requested block length
