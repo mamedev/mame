@@ -195,18 +195,12 @@ void nscsi_tape_device::scsi_command()
 u8 nscsi_tape_device::scsi_get_data(int id, int pos)
 {
 	switch (id) {
-		// we're handling READ(6); pos = 0 .. (m_rw_req_blocks_num * m_rw_req_block_len - 1)
+		// we're handling READ(6); each block read goes out in its own DATA IN phase; pos = 0 .. (m_rw_len - 1)
 		case TAPE_RW_BUF_ID: {
-			const int relative_pos = pos % m_rw_req_block_len;
-			if (m_rw_pending && relative_pos == 0) { // we need to fill buffer by reading another block
-				assert(m_rw_len == 0);
+			const u8 data = m_rw_buf[pos];
+			if (m_rw_pending && u32(pos) == m_rw_len - 1) // we need to read another block, which queues its DATA IN phase or the status
 				continue_handling_read_6();
-			}
-			if (m_rw_len == 0) // buffer is still empty, so reading block failed; condition has already been reported; all we can do here is pretend to read 0 from buffer
-				return 0;
-
-			m_rw_len--;
-			return m_rw_buf[relative_pos];
+			return data;
 		}
 		default:
 			return nscsi_full_device::scsi_get_data(id, pos);
@@ -574,15 +568,16 @@ void nscsi_tape_device::handle_read_6() // mandatory; SCSI-2 section 10.2.4
 	m_rw_fixed_blocks = fixed;
 	m_r_suppress_bad_len = suppress;
 	assert(m_rw_req_block_len <= m_rw_buf_size);
-	scsi_data_in(TAPE_RW_BUF_ID, m_rw_req_blocks_num * m_rw_req_block_len);
+	continue_handling_read_6();
 	// we continue in continue_handling_read_6 through scsi_get_data
 }
 
 void nscsi_tape_device::continue_handling_read_6()
 {
-	// this function is called by scsi_get_data every time read/write buffer is emptied
+	// this function reads the first block, then is called by scsi_get_data on the last byte of each block sent;
+	// only data actually read is sent, so a block ending the transfer in error sends nothing (SCSI-2 section 10.2.4),
+	// except that a variable-length block of incorrect length sends what fits in the requested length
 	assert(m_has_tape);
-	assert(m_rw_len == 0);
 	try {
 		const auto result = m_image->get_file()->read_block(m_rw_buf.get(), m_rw_buf_size);
 		const auto status = result.first;
@@ -593,12 +588,17 @@ void nscsi_tape_device::continue_handling_read_6()
 				const bool under = block_len < m_rw_req_block_len;
 				if (over || (under && !m_r_suppress_bad_len)) { // error: we read block of incorrect length
 					m_rw_pending = false;
+					if (!m_rw_fixed_blocks) {
+						m_rw_len = std::min(block_len, m_rw_req_block_len);
+						scsi_data_in(TAPE_RW_BUF_ID, m_rw_len);
+					}
 					return report_bad_len(over, m_rw_fixed_blocks ? (m_rw_req_blocks_num - m_rw_blocks_num) : (m_rw_req_block_len - block_len));
 				}
 				if (under && m_r_suppress_bad_len)
 					LOG("    *** UNDERLENGTH\n");
 				m_rw_len = block_len;
 				m_rw_blocks_num++;
+				scsi_data_in(TAPE_RW_BUF_ID, m_rw_len);
 				if (m_rw_blocks_num == m_rw_req_blocks_num) { // success: we're done
 					m_rw_pending = false;
 					return scsi_status_complete(SS_GOOD);
