@@ -30,6 +30,7 @@ protected:
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 	virtual void scsi_command() override;
+	virtual void scsi_abort() override;
 	virtual u8 scsi_get_data(int id, int pos) override;
 	virtual void scsi_put_data(int id, int pos, u8 data) override;
 

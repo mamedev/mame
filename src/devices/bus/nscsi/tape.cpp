@@ -192,6 +192,13 @@ void nscsi_tape_device::scsi_command()
 	}
 }
 
+// ABORT or BUS DEVICE RESET drops the read or write in progress: don't read or write further blocks
+void nscsi_tape_device::scsi_abort()
+{
+	nscsi_full_device::scsi_abort();
+	m_rw_pending = false;
+}
+
 u8 nscsi_tape_device::scsi_get_data(int id, int pos)
 {
 	switch (id) {
@@ -569,17 +576,17 @@ void nscsi_tape_device::handle_read_6() // mandatory; SCSI-2 section 10.2.4
 	m_r_suppress_bad_len = suppress;
 	assert(m_rw_req_block_len <= m_rw_buf_size);
 	continue_handling_read_6();
-	// we continue in continue_handling_read_6 through scsi_get_data
+	// later blocks are read in continue_handling_read_6 through scsi_get_data
 }
 
 void nscsi_tape_device::continue_handling_read_6()
 {
 	// this function reads the first block, then is called by scsi_get_data on the last
-	// byte of each block sent; it queues a DATA IN phase for each block read, so only
-	// data actually read is sent and the transfer agrees with the residue reported in
-	// the sense data (SCSI-2 section 10.2.4): a block in error sends nothing, except
-	// that a variable-length block of incorrect length sends what fits in the requested
-	// length, as real drives do
+	// byte of each block sent; it queues a DATA IN phase for each block read, so a
+	// filemark, end of data, end of medium or block of incorrect length ends the transfer
+	// after the blocks read before it, agreeing with the information field in the sense
+	// data (SCSI-2 section 10.2.4); a variable-length block of incorrect length also
+	// sends what fits in the requested length
 	assert(m_has_tape);
 	try {
 		const auto result = m_image->get_file()->read_block(m_rw_buf.get(), m_rw_buf_size);
