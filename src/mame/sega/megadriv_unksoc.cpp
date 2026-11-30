@@ -2,20 +2,25 @@
 // copyright-holders:David Haywood
 
 /*
-	These are MegaDrive SoCs with some kind of 8051 MCU sharing the ROM, capable of displaying a splash screen before
-	the MD side boots.
+    These are MegaDrive SoCs with some kind of 8051 MCU sharing the ROM, capable of displaying a splash screen before
+    the MD side boots.
 
-	pxp3_51 displays this splash screen on real hardware
+    pxp3_51 displays this splash screen on real hardware
 
-	dgunl3227 has a leftover splash screen from a P2P unit, which is not displayed (it also has some of the leftover
-	games, also unused)
+    dgunl3227 has a leftover splash screen from a P2P unit, which is not displayed (it also has some of the leftover
+    games, also unused)
 
     The version of SF2 in the 'ra145' unit is the same as the one in the MSI unit, and expects region to report US even
     when some of the units run at PAL speed? Does this hardware always return NTSC, or have a way to fake the returns
-	like FireCore?
+    like FireCore?
 
     It is also confirmed from real hardware videos that these units do not have the usual sprite limits (so masking
-	effect on Sonic title screen fails)
+    effect on Sonic title screen fails)
+
+    TODO:
+     - dump 8051 boot area and hook up MCU properly
+     - determine audio/video differences between this SoC and a real MD VDP and implement them
+     - pxp3_51: find fake cartridge jumper for alt game lists
 */
 
 #include "emu.h"
@@ -37,11 +42,13 @@ public:
 	void megadriv_51_3b(machine_config &config) ATTR_COLD;
 	void megadriv_51_6b(machine_config &config) ATTR_COLD;
 
-	void init_pxp(); ATTR_COLD;
-
-private:
+protected:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
+
+	required_region_ptr<uint16_t> m_rom;
+
+private:
 
 	void pxp3_51(machine_config &config) ATTR_COLD;
 	void configure_soc(machine_config &config) ATTR_COLD;
@@ -58,20 +65,37 @@ private:
 	void sys_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 	uint8_t rom_8051_r(offs_t offset);
 
-	uint32_t screen_update_pxp3_51(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
-	TIMER_CALLBACK_MEMBER(logo_done);
-
 	uint32_t m_base;
 	uint8_t m_part;
 	uint16_t m_mbox[0x10];
-	bool m_logo;
-	emu_timer *m_logo_timer;
 
-	required_region_ptr<uint16_t> m_rom;
 	required_device<i80c51_device> m_mcu;
 };
 
-uint32_t megadriv_8051soc_state::screen_update_pxp3_51(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
+class megadriv_8051soc_logohle_state : public megadriv_8051soc_state
+{
+public:
+	megadriv_8051soc_logohle_state(const machine_config &mconfig, device_type type, const char *tag) :
+		megadriv_8051soc_state(mconfig, type, tag)
+	{ }
+
+	void init_pxp(); ATTR_COLD;
+
+	void megadriv_51_3b_logo(machine_config &config) ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
+
+private:
+	uint32_t screen_update_pxp3_51(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
+	TIMER_CALLBACK_MEMBER(logo_done);
+
+	bool m_logo;
+	emu_timer *m_logo_timer;
+};
+
+uint32_t megadriv_8051soc_logohle_state::screen_update_pxp3_51(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
 	if (!m_logo)
 		return screen_update_megadriv(screen, bitmap, cliprect);
@@ -79,13 +103,13 @@ uint32_t megadriv_8051soc_state::screen_update_pxp3_51(screen_device &screen, bi
 	// until the MCU is understood (and likely internal ROM area dumped) do this HLE for the boot screen
 	const rectangle &vis = screen.visible_area();
 	const uint8_t *const rom = reinterpret_cast<const uint8_t *>(&m_rom[0]);
-	for (int y = cliprect.min_y; y <= cliprect.max_y; y++)
+	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
 	{
 		const int sy = (y - vis.min_y) * 240 / vis.height();
 		for (int x = cliprect.left(); x <= cliprect.right(); x++)
 		{
 			const int sx = (x - vis.min_x) * 320 / vis.width();
-			const uint32_t a = 0x10000 + (sy * 320 + sx) * 2; // on a little endian host the word swapped region holds the bytes in flash order
+			const uint32_t a = 0x10000 + (sy * 320 + sx) * 2;
 			const uint16_t v = rom[a] | (rom[a + 1] << 8);
 			bitmap.pix(y, x) = rgb_t(pal5bit(v >> 11), pal6bit(v >> 5), pal5bit(v));
 		}
@@ -93,7 +117,7 @@ uint32_t megadriv_8051soc_state::screen_update_pxp3_51(screen_device &screen, bi
 	return 0;
 }
 
-TIMER_CALLBACK_MEMBER(megadriv_8051soc_state::logo_done)
+TIMER_CALLBACK_MEMBER(megadriv_8051soc_logohle_state::logo_done)
 {
 	m_logo = false;
 	m_maincpu->set_input_line(INPUT_LINE_RESET, CLEAR_LINE);
@@ -161,8 +185,13 @@ void megadriv_8051soc_state::machine_start()
 	save_item(NAME(m_base));
 	save_item(NAME(m_part));
 	save_item(NAME(m_mbox));
+}
+
+void megadriv_8051soc_logohle_state::machine_start()
+{
+	megadriv_8051soc_state::machine_start();
 	save_item(NAME(m_logo));
-	m_logo_timer = timer_alloc(FUNC(megadriv_8051soc_state::logo_done), this);
+	m_logo_timer = timer_alloc(FUNC(megadriv_8051soc_logohle_state::logo_done), this);
 }
 
 void megadriv_8051soc_state::machine_reset()
@@ -171,7 +200,11 @@ void megadriv_8051soc_state::machine_reset()
 	m_part = 0;
 	std::fill(std::begin(m_mbox), std::end(m_mbox), 0);
 	md_ctrl_state::machine_reset();
+}
 
+void megadriv_8051soc_logohle_state::machine_reset()
+{
+	megadriv_8051soc_state::machine_reset();
 	// boot picture shown by the MCU (HLE), the duration is a guess
 	m_logo = true;
 	m_maincpu->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
@@ -209,8 +242,6 @@ void megadriv_8051soc_state::configure_soc(machine_config &config)
 	I80C51(config, m_mcu, 10'000'000); // unknown clock (core is likely in the MD SoC)
 	m_mcu->set_addrmap(AS_PROGRAM, &megadriv_8051soc_state::mcu_program_map);
 	m_mcu->set_addrmap(AS_DATA, &megadriv_8051soc_state::mcu_data_map);
-
-	m_screen->set_screen_update(FUNC(megadriv_8051soc_state::screen_update_pxp3_51));
 }
 
 void megadriv_8051soc_state::pxp3_51(machine_config &config)
@@ -231,6 +262,12 @@ void megadriv_8051soc_state::megadriv_51_6b(machine_config &config)
 	pxp3_51(config);
 	ctrl1_6button(config);
 	ctrl2_6button(config);
+}
+
+void megadriv_8051soc_logohle_state::megadriv_51_3b_logo(machine_config &config)
+{
+	megadriv_51_3b(config);
+	m_screen->set_screen_update(FUNC(megadriv_8051soc_logohle_state::screen_update_pxp3_51));
 }
 
 static INPUT_PORTS_START( unksoc_6button )
@@ -331,7 +368,7 @@ ROM_START(pxp3_51)
 	ROM_LOAD( "8051.mcu", 0x0000, 0x1000, NO_DUMP )
 ROM_END
 
-void megadriv_8051soc_state::init_pxp()
+void megadriv_8051soc_logohle_state::init_pxp()
 {
 	// could just be that 2 address lines were swapped when dumping
 	uint8_t *rom = memregion("maincpu")->base();
@@ -357,4 +394,5 @@ CONS( 2018, dgunl3227a, dgunl3227,0, megadriv_51_3b, dgunl_1player, megadriv_805
 
 CONS( 2018, ra145,      0,        0, megadriv_51_6b, ra145_6button, megadriv_8051soc_state, init_megadriv, "<unknown>", "Retro Arcade 16 Bits Classic Edition Mini TV Game Console - 145 Classic Games - TV Arcade Plug and Play (Mega Drive bootlegs)", MACHINE_NOT_WORKING )
 
-CONS( 201?, pxp3_51,    0,        0, megadriv_51_3b, dgunl_1player, megadriv_8051soc_state, init_pxp,      "<unknown>", "PXP3 (Mega Drive handheld, with 8051)", 0 )
+// need to find the fake cartridge jumper before promoting, might be handled by the MCU
+CONS( 201?, pxp3_51,    0,        0, megadriv_51_3b_logo, dgunl_1player, megadriv_8051soc_logohle_state, init_pxp,      "<unknown>", "PXP3 (Mega Drive handheld, with 8051)", MACHINE_NOT_WORKING )
