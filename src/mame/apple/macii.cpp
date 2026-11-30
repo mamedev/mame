@@ -301,6 +301,8 @@ void macii_state::set_memory_overlay(int overlay)
 		m_overlay = overlay;
 		if (overlay)
 		{
+			// RAM can't be addressed at all with the overlay on (Guide p. 136)
+			space.unmap_readwrite(0x00000000, 0x3fffffff);
 			space.install_rom(0x00000000, m_rom_size - 1, (void *)m_rom_ptr);
 		}
 		else
