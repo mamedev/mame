@@ -464,10 +464,15 @@ void kn5000_cpanel_device::process_command()
 	//                  responds with Type 2 encoder packets (absolute
 	//                  ADC values for modwheel, volume, etc.).
 	//                  Used in CPanel_ReadAllButtons with params 0x04, 0x11.
+	//                  Param 0x04 returns the left panel segment 4 button
+	//                  state, which the power-on button combo check reads.
 	// TODO: When analog controller inputs are implemented, respond with
 	// Type 2 encoder packets here instead of sync.
 	case 0xe2:
-		send_sync_packet();
+		if (param == 0x04)
+			send_button_packet(4, true);  // left panel
+		else
+			send_sync_packet();
 		break;
 
 	//   0xE3 (type 3): Right panel extended read — requests button state
