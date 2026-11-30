@@ -304,9 +304,9 @@ void macii_state::set_memory_overlay(int overlay)
 			// With the overlay on, $00000000-$3FFFFFFF all go to the ROM and
 			// RAM can't be addressed at all (Guide pp. 131, 136; the power-up
 			// steps on p. 244 give a smaller window)
-			LOG("ROM overlay on\n");
+			LOG("%s ROM overlay on\n", machine().describe_context());
 			space.unmap_readwrite(0x00000000, 0x3fffffff);
-			space.install_rom(0x00000000, m_rom_size - 1, 0x3fffffff & ~(m_rom_size - 1), (void *)m_rom_ptr);
+			space.install_rom(0x00000000, m_rom_size - 1, 0x3fffffff & ~(m_rom_size - 1), m_rom_ptr);
 		}
 		else
 		{
@@ -642,19 +642,16 @@ void macii_state::map_ram()
 			break;
 
 		case 65:
-			asize = 0x04000000;
 			bsize = 0x00100000;
 			bMirrorB = true;
 			break;
 
 		case 68:
-			asize = 0x04000000;
 			bsize = 0x00400000;
 			bMirrorB = true;
 			break;
 
 		case 80:
-			asize = 0x04000000;
 			bsize = 0x01000000;
 			bMirrorB = true;
 			break;
@@ -668,7 +665,12 @@ void macii_state::map_ram()
 	// copy just past the RAM is modelled, of bank A or bank B, which is
 	// where the ROM's RAM test writes to check that the write lands at the
 	// start of a bank.  The test skips 1, 4 and 16 MiB, which get no copy.
-	LOG("RAM at 0-%08x, %s\n", memsize - 1, bNoMirroring ? "no copy above it" : bMirrorB ? "bank B copy above it" : "bank A copy above it");
+	const char *copy = "bank A copy above it";
+	if (bNoMirroring)
+		copy = "no copy above it";
+	else if (bMirrorB)
+		copy = "bank B copy above it";
+	LOG("%s RAM at 0-%08x, %s\n", machine().describe_context(), memsize - 1, copy);
 	space.install_ram(0x00000000, memsize - 1, ram);
 
 	// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
