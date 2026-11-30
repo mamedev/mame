@@ -582,8 +582,8 @@ void macii_state::via2_out_a(u8 data)
 {
 	// The RAM-size bits (v2RAM1/v2RAM0) give the size of bank A's RAM ICs
 	// and so the address where the GLUE switches to bank B (Guide to the
-	// Macintosh Family Hardware, 2nd ed., pp. 166-167, table 4-10).  The
-	// RAM map doesn't depend on them: see map_ram().
+	// Macintosh Family Hardware, 2nd ed., pp. 166-167, and table 4-10,
+	// pp. 210-211).  The RAM map doesn't depend on them: see map_ram().
 	m_glue_ram_size = data & 0xc0;
 }
 
@@ -663,11 +663,11 @@ void macii_state::map_ram()
 
 	// Bank A is at 0 and bank B straight after it, where the RAM-size bits
 	// the ROM sets put it; the GLUE moving bank B when software rewrites
-	// the bits is not modelled.  The RAM repeats through the unused space
-	// above it ("The contents of RAM and ROM are repeated throughout
-	// unused address space assigned to memory", Guide p. 193), as the
-	// ROM's RAM test expects: it writes just past the RAM it found and
-	// checks that the write lands at the start of bank A or bank B.
+	// the bits is not modelled.  Just past the RAM goes one copy of bank A
+	// or bank B ("The contents of RAM and ROM are repeated throughout
+	// unused address space assigned to memory", Guide p. 193), where the
+	// ROM's RAM test writes to check that the write lands at the start of
+	// a bank.  The test skips 1, 4 and 16 MiB, which get no copy.
 	space.install_ram(0x00000000, memsize - 1, ram);
 
 	// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
@@ -769,8 +769,7 @@ void macii_state::cpu_reset_w(int state)
 
 	LOG("RESET from CPU\n");
 
-	// VIA1 first: its PA4 going high brings back the ROM overlay (p. 244), so
-	// VIA2's RAM-size outputs then leave the RAM map alone
+	// VIA1's PA4 going high brings back the ROM overlay (p. 244)
 	m_via1->reset();
 	m_via2->reset();
 	m_fdc->reset();
