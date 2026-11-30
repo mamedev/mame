@@ -164,13 +164,10 @@ private:
 	uint64_t m_tg_noteon_burst = 0;
 	uint64_t m_tg_released = 0;
 
-	uint8_t m_link_to_cpu1 = 0, m_link_to_cpu2 = 0;
-	bool m_link_to_cpu1_full = false, m_link_to_cpu2_full = false;
+	uint8_t m_link[2]{}; // IC25 CPU 1 to CPU 2, IC24 CPU 2 to CPU 1
 
-	uint8_t cpu1_link_r();
-	void cpu1_link_w(uint8_t data);
-	uint8_t cpu2_link_r();
-	void cpu2_link_w(uint8_t data);
+	template <unsigned N> void link_w(uint8_t data);
+	template <unsigned N> void link_sync(s32 param);
 
 
 	uint8_t m_cpu1_chanreg[0x100]{}, m_cpu2_chanreg[0x100]{};
@@ -237,9 +234,12 @@ uint16_t wsa1_state::keybed_status_r()
 }
 
 
-// The byte link between the two processors.  Writing hands one byte to the
-// peer and raises its INT0; reading takes the byte and releases this
-// processor's INT0.
+// The byte link between the two processors: two 74HC374 latches, IC25 from
+// CPU 1 to CPU 2 and IC24 back.  The writer's latch select ORed with its write
+// strobe (IC26) clocks the latch and is also the reader's INT0 (IFINT, SIFINT),
+// so the pin idles high and each write pulls it low; its rising edge at the end
+// of the write latches the byte and, in the edge mode the firmware selects,
+// requests INT0.  Reading a latch only enables its outputs.
 //
 // Both sides spin on the handshake with a 0x4E20 iteration limit, so the two
 // scheduling numbers below are what make a transfer complete.  They are not
@@ -250,40 +250,20 @@ uint16_t wsa1_state::keybed_status_r()
 static constexpr int BASE_QUANTUM_US  = 50;
 static constexpr int BURST_QUANTUM_US = 200;
 
-uint8_t wsa1_state::cpu1_link_r()
+template <unsigned N>
+void wsa1_state::link_w(uint8_t data)
 {
-	if (!machine().side_effects_disabled())
-	{
-		m_link_to_cpu1_full = false;
-		m_cpu1->set_input_line(TLCS900_INT0, CLEAR_LINE);
-	}
-	return m_link_to_cpu1;
-}
-
-void wsa1_state::cpu1_link_w(uint8_t data)
-{
-	m_link_to_cpu2 = data;
-	m_link_to_cpu2_full = true;
-	m_cpu2->set_input_line(TLCS900_INT0, ASSERT_LINE);
 	machine().scheduler().perfect_quantum(attotime::from_usec(BURST_QUANTUM_US));
+	machine().scheduler().synchronize(timer_expired_delegate(FUNC(wsa1_state::link_sync<N>), this), data);
 }
 
-uint8_t wsa1_state::cpu2_link_r()
+template <unsigned N>
+void wsa1_state::link_sync(s32 param)
 {
-	if (!machine().side_effects_disabled())
-	{
-		m_link_to_cpu2_full = false;
-		m_cpu2->set_input_line(TLCS900_INT0, CLEAR_LINE);
-	}
-	return m_link_to_cpu2;
-}
-
-void wsa1_state::cpu2_link_w(uint8_t data)
-{
-	m_link_to_cpu1 = data;
-	m_link_to_cpu1_full = true;
-	m_cpu1->set_input_line(TLCS900_INT0, ASSERT_LINE);
-	machine().scheduler().perfect_quantum(attotime::from_usec(BURST_QUANTUM_US));
+	tmp95c061_device &reader = N ? *m_cpu1 : *m_cpu2;
+	m_link[N] = uint8_t(param);
+	reader.set_input_line(TLCS900_INT0, CLEAR_LINE);
+	reader.set_input_line(TLCS900_INT0, ASSERT_LINE);
 }
 
 
@@ -476,10 +456,6 @@ void wsa1_state::machine_reset()
 	m_cpu1_pb = 0xf3;
 	m_cpu2_pa = 0x03;
 
-	m_link_to_cpu1_full = false;
-	m_link_to_cpu2_full = false;
-
-
 	std::fill(std::begin(m_tg_busy), std::end(m_tg_busy), 0);
 	m_tg_noteon_burst = 0;
 	m_tg_released = 0;
@@ -496,10 +472,7 @@ void wsa1_state::machine_start()
 	save_item(NAME(m_cpu1_p8));
 	save_item(NAME(m_cpu1_pb));
 	save_item(NAME(m_cpu2_pa));
-	save_item(NAME(m_link_to_cpu1));
-	save_item(NAME(m_link_to_cpu2));
-	save_item(NAME(m_link_to_cpu1_full));
-	save_item(NAME(m_link_to_cpu2_full));
+	save_item(NAME(m_link));
 	save_item(NAME(m_tg_latch));
 	save_item(NAME(m_tg_regs));
 	save_item(NAME(m_tg_busy));
@@ -559,8 +532,8 @@ void wsa1_state::cpu1_map(address_map &map)
 	map(0x7b0005, 0x7b0005).rw(m_fdc, FUNC(upd765a_device::fifo_r),
 	                                  FUNC(upd765a_device::fifo_w));
 
-	map(0x7c0000, 0x7c0001).rw(FUNC(wsa1_state::cpu1_link_r),
-	                           FUNC(wsa1_state::cpu1_link_w)).umask16(0x00ff);
+	map(0x7c0000, 0x7c0001).umask16(0x00ff).lr8(NAME([this] () -> uint8_t { return m_link[1]; })); // IC24
+	map(0x7c0000, 0x7c0001).umask16(0x00ff).w(FUNC(wsa1_state::link_w<0>)); // IC25
 
 	// Two 4-channel x 32-register files with a byte-identical driver shape,
 	// one per processor.  What the device behind them is is not established,
@@ -576,8 +549,8 @@ void wsa1_state::cpu1_map(address_map &map)
 void wsa1_state::cpu2_map(address_map &map)
 {
 	map(0x000080, 0x01ffff).ram();
-	map(0x100000, 0x100001).rw(FUNC(wsa1_state::cpu2_link_r),
-	                           FUNC(wsa1_state::cpu2_link_w)).umask16(0x00ff);
+	map(0x100000, 0x100001).umask16(0x00ff).lr8(NAME([this] () -> uint8_t { return m_link[0]; })); // IC25
+	map(0x100000, 0x100001).umask16(0x00ff).w(FUNC(wsa1_state::link_w<1>)); // IC24
 
 	map(0x108000, 0x108001).rw(FUNC(wsa1_state::keybed_data_r),
 	                           FUNC(wsa1_state::keybed_w));

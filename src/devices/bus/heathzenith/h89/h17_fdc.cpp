@@ -100,4 +100,4 @@ void h_88_1_device::bus_clock_changed(u32 clock)
 
 } // anonymous namespace
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_H_17_FDC, device_h89bus_right_card_interface, h_88_1_device, "h89_h17_fdc", "Heath H-17 Hard-sectored Controller (H-88-1)");
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_H_17_FDC, device_h89bus_right_card_interface, h_88_1_device, "h89_h17_fdc", "Heath H-17 Hard-sectored Controller (H-88-1)")

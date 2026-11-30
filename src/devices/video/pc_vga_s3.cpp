@@ -1,5 +1,11 @@
 // license:BSD-3-Clause
 // copyright-holders:Barry Rodewald
+/*
+ * TODO:
+ * - coprocessor not entirely ibm8514/a compatible, warrants rewrite;
+ * - Virtual Pool: hangs with wrong colors if vision864 Accel driver is used;
+ *
+ */
 
 #include "emu.h"
 #include "pc_vga_s3.h"
@@ -47,11 +53,10 @@ uint32_t s3vision864_vga_device::latch_start_addr()
 {
 	if(s3.memory_config & 0x08)
 	{
-		// - SDD scrolling test expects a << 2 for 8bpp and no shift for anything else
-		// - Slackware 3.x XF86_S3 expect a << 2 shift (to be confirmed)
-		// - przonegd expect no shift (RGB16)
-		return vga.crtc.start_addr_latch << (svga.rgb8_en ? 2 : 0);
+		// Trusted thru SDD scrolling test and przonegd (High Color)
+		return vga.crtc.start_addr_latch << 2;
 	}
+	// TODO: fails at SVGA 4bpp (a staple with pc_vga)
 	return vga.crtc.start_addr_latch;
 }
 
