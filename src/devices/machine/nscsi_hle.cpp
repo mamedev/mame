@@ -292,8 +292,8 @@ void nscsi_full_device::step(bool timeout)
 	}
 
 	case TARGET_WAIT_DATA_OUT_BYTE:
-		// no reordering needed here: scsi_put_data() runs once the byte arrives,
-		// with the receive substate set, so a phase it queues waits for ACK to drop
+		// scsi_put_data() runs once the byte arrives, with the receive
+		// substate set, so a phase it queues waits for ACK to drop
 		if(m_data_buffer_pos == m_data_buffer_size-1)
 			m_scsi_state = TARGET_NEXT_CONTROL;
 		target_recv_byte();
