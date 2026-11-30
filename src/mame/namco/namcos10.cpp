@@ -292,6 +292,8 @@ This PCB is used on:
 Game (at end of driver for full title      )        Sticker       KEYCUS   ROMs Populated       CD            Notes
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 Ball Pom Line                                       missing       KC039A   8E, 8D               N/A           also has a Namco S10 MGEX10 8681960201 PCB
+Crayon Shin-chan Chocobi Hunter Shinnosuke          CCS1  Ver.A   KC049A   8E, 8D               N/A           also has a Namco S10 MGEX10 8681960201 PCB
+Dice ROM                                            DCR1  Ver.A   KC040A   8E, 8D               N/A           also has a Namco S10 MGEX10 8681960201 PCB
 GAHAHA Ippatsudou                                   GID2  Ver.A   KC005A   8E, 8D, 7E           N/A           also has a Namco System10 EXIO 8906960602 (8906970602) PCB. 2 analog joysticks
 GAHAHA Ippatsudou 2                                 GIS1  Ver.A   KC008A   8E, 8D, 7E           N/A           also has a Namco System10 EXIO 8906960602 (8906970602) PCB. 2 analog joysticks
 Gamshara                                            10021 Ver.A   KC020A   8E, 8D               N/A           I/O board = none
@@ -3943,7 +3945,7 @@ ROM_START( dicerom )
 	ROM_REGION32_LE( 0x1080000, "nand1", 0 )
 	// The chip holds no game data and the game never selects it.
 	// Every block is the previous one shifted by one 16-bit word.
-	ROM_LOAD( "k9f2808u0c.8d", 0x0000000, 0x1080000, CRC(cd50578f) SHA1(6bba539f978edd629bcfb5ef8332ab5d3aed3d26) ) 
+	ROM_LOAD( "k9f2808u0c.8d", 0x0000000, 0x1080000, CRC(cd50578f) SHA1(6bba539f978edd629bcfb5ef8332ab5d3aed3d26) )
 ROM_END
 
 ROM_START( gahaha )
