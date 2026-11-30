@@ -582,8 +582,8 @@ void macii_state::via2_out_a(u8 data)
 {
 	// The RAM-size bits (v2RAM1/v2RAM0) give the size of bank A's RAM ICs
 	// and so the address where the GLUE switches to bank B (Guide to the
-	// Macintosh Family Hardware, 2nd ed., pp. 166-167, and table 4-10,
-	// pp. 210-211).  The RAM map doesn't depend on them: see map_ram().
+	// Macintosh Family Hardware, 2nd ed., pp. 166-167, table 4-10).  The
+	// RAM map doesn't depend on them: see map_ram().
 	m_glue_ram_size = data & 0xc0;
 }
 
@@ -593,7 +593,7 @@ void macii_state::map_ram()
 	u8 *const ram = m_ram->pointer();
 	const u32 memsize = m_ram->size();
 	u32 asize = (memsize >= 0x4000000) ? 0x4000000 : memsize;
-	u32 bsize = (memsize >= 0x4000000) ? (memsize - 0x4000000) : 0;
+	u32 bsize = 0;
 
 	space.unmap_readwrite(0x00000000, 0x3fffffff);
 
@@ -607,12 +607,11 @@ void macii_state::map_ram()
 			break;
 
 		case 2:
-			asize = bsize = 0x100000;
+			asize = 0x100000;
 			break;
 
 		case 4:
 			bNoMirroring = true;
-			asize = bsize = 0x200000;
 			break;
 
 		case 5:
@@ -622,7 +621,7 @@ void macii_state::map_ram()
 			break;
 
 		case 8:
-			asize = bsize = 0x400000;
+			asize = 0x400000;
 			break;
 
 		case 17:
@@ -654,20 +653,16 @@ void macii_state::map_ram()
 			bsize = 0x01000000;
 			bMirrorB = true;
 			break;
-
-		case 128:
-			asize = 0x04000000;
-			bsize = 0x04000000;
-			break;
 	}
 
 	// Bank A is at 0 and bank B straight after it, where the RAM-size bits
 	// the ROM sets put it; the GLUE moving bank B when software rewrites
-	// the bits is not modelled.  Just past the RAM goes one copy of bank A
-	// or bank B ("The contents of RAM and ROM are repeated throughout
-	// unused address space assigned to memory", Guide p. 193), where the
-	// ROM's RAM test writes to check that the write lands at the start of
-	// a bank.  The test skips 1, 4 and 16 MiB, which get no copy.
+	// the bits is not modelled.  The RAM repeats through the unused space
+	// above it ("The contents of RAM and ROM are repeated throughout
+	// unused address space assigned to memory", Guide p. 193); only the
+	// copy just past the RAM is modelled, of bank A or bank B, which is
+	// where the ROM's RAM test writes to check that the write lands at the
+	// start of a bank.  The test skips 1, 4 and 16 MiB, which get no copy.
 	space.install_ram(0x00000000, memsize - 1, ram);
 
 	// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
