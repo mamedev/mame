@@ -79,7 +79,7 @@ public:
 		megadriv_8051soc_state(mconfig, type, tag)
 	{ }
 
-	void init_pxp(); ATTR_COLD;
+	void init_pxp() ATTR_COLD;
 
 	void megadriv_51_3b_logo(machine_config &config) ATTR_COLD;
 
