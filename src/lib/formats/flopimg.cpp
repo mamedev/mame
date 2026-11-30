@@ -1611,21 +1611,11 @@ uint8_t floppy_image_format_t::sbyte_gcr5_r(const std::vector<bool> &bitstream, 
 	return (gcr5bw_tb[gcr >> 5] << 4) | gcr5bw_tb[gcr & 0x1f];
 }
 
-std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bitstream_mfm_pc(const std::vector<bool> &bitstream)
+void floppy_image_format_t::find_pc_marks_mfm(const std::vector<bool> &bitstream, std::vector<pc_mark> &idams, std::vector<pc_mark> &dams)
 {
-	std::vector<std::vector<uint8_t>> sectors;
-
 	// Don't bother if it's just too small
 	if(bitstream.size() < 100)
-		return sectors;
-
-	// Start by detecting all id and data blocks
-
-	// If 100 is not enough, that track is too funky to be worth
-	// bothering anyway
-
-	uint32_t idblk[100], dblk[100];
-	uint32_t idblk_count = 0, dblk_count = 0;
+		return;
 
 	// Precharge the shift register to detect over-the-index stuff
 	uint16_t shift_reg = 0;
@@ -1653,32 +1643,56 @@ std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bi
 				// thanks to the precharging
 			} while(header == 0x4489 && pos > i);
 
+			std::vector<pc_mark> *marks;
+			uint8_t type;
+			switch(header) {
+			case 0x5554: marks = &idams; type = 0xfe; break;
+			case 0x5555: marks = &idams; type = 0xff; break;
+			case 0x554a: marks = &dams;  type = 0xf8; break;
+			case 0x5549: marks = &dams;  type = 0xf9; break;
+			case 0x5544: marks = &dams;  type = 0xfa; break;
+			case 0x5545: marks = &dams;  type = 0xfb; break;
+			default: continue;
+			}
+			marks->push_back({pos, type});
+
 			// A mark that ends at or past the index ends the scan: the
 			// rest of the track was scanned from its start
-			bool const wrapped = pos <= i;
-
-			// fe, ff
-			if(header == 0x5554 || header == 0x5555) {
-				if(idblk_count < 100)
-					idblk[idblk_count++] = pos;
-				if(wrapped)
-					break;
-				i = pos-1;
-			}
-			// f8, f9, fa, fb
-			if(header == 0x554a || header == 0x5549 || header == 0x5544 || header == 0x5545) {
-				if(dblk_count < 100)
-					dblk[dblk_count++] = pos;
-				if(wrapped)
-					break;
-				i = pos-1;
-			}
+			if(pos <= i)
+				break;
+			i = pos-1;
 		}
 	}
+}
+
+int floppy_image_format_t::find_pc_dam(const std::vector<pc_mark> &dams, uint32_t idam_pos, uint32_t track_size, uint32_t min, uint32_t max)
+{
+	for(size_t d = 0; d < dams.size(); d++) {
+		uint32_t delta = (dams[d].pos + track_size - idam_pos) % track_size;
+		if(delta >= min && delta <= max)
+			return int(d);
+	}
+	return -1;
+}
+
+std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bitstream_mfm_pc(const std::vector<bool> &bitstream)
+{
+	std::vector<std::vector<uint8_t>> sectors;
+
+	// Start by detecting all id and data blocks
+	std::vector<pc_mark> idams, dams;
+	find_pc_marks_mfm(bitstream, idams, dams);
+
+	// If 100 is not enough, that track is too funky to be worth
+	// bothering anyway
+	if(idams.size() > 100)
+		idams.resize(100);
+	if(dams.size() > 100)
+		dams.resize(100);
 
 	// Then extract the sectors
-	for(int i=0; i<idblk_count; i++) {
-		uint32_t pos = idblk[i];
+	for(const pc_mark &idam : idams) {
+		uint32_t pos = idam.pos;
 		[[maybe_unused]] uint8_t track = sbyte_mfm_r(bitstream, pos);
 		[[maybe_unused]] uint8_t head = sbyte_mfm_r(bitstream, pos);
 		uint8_t sector = sbyte_mfm_r(bitstream, pos);
@@ -1693,16 +1707,11 @@ std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bi
 		// format.  Of course the hardware is tolerant.  Accept +/-
 		// 128 cells of shift.  The DAM may follow the index.
 
-		int d_index;
-		for(d_index = 0; d_index < dblk_count; d_index++) {
-			int delta = int((dblk[d_index] + bitstream.size() - idblk[i]) % bitstream.size());
-			if(delta >= 704-128 && delta <= 1008+128)
-				break;
-		}
-		if(d_index == dblk_count)
+		int d_index = find_pc_dam(dams, idam.pos, bitstream.size(), 704-128, 1008+128);
+		if(d_index < 0)
 			continue;
 
-		pos = dblk[d_index];
+		pos = dams[d_index].pos;
 
 		if(sectors.size() <= sector)
 			sectors.resize(sector+1);
@@ -1762,21 +1771,11 @@ void floppy_image_format_t::get_track_data_mfm_pc(int track, int head, const flo
 }
 
 
-std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bitstream_fm_pc(const std::vector<bool> &bitstream)
+void floppy_image_format_t::find_pc_marks_fm(const std::vector<bool> &bitstream, std::vector<pc_mark> &idams, std::vector<pc_mark> &dams)
 {
-	std::vector<std::vector<uint8_t>> sectors;
-
 	// Don't bother if it's just too small
 	if(bitstream.size() < 100)
-		return sectors;
-
-	// Start by detecting all id and data blocks
-
-	// If 100 is not enough, that track is too funky to be worth
-	// bothering anyway
-
-	uint32_t idblk[100], dblk[100];
-	uint32_t idblk_count = 0, dblk_count = 0;
+		return;
 
 	// Precharge the shift register to detect over-the-index stuff
 	uint16_t shift_reg = 0;
@@ -1787,7 +1786,8 @@ std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bi
 	// Scan the bitstream for sync marks and follow them to check for
 	// blocks
 	// We scan for address marks only, as index marks are not mandatory,
-	// and many formats actually do not use them
+	// and many formats actually do not use them.  FM marks are told
+	// apart by their missing clock bits; there's no separate sync byte
 
 	for(uint32_t i=0; i<bitstream.size(); i++) {
 		shift_reg = (shift_reg << 1) | bitstream[i];
@@ -1797,22 +1797,34 @@ std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bi
 		if(pos == bitstream.size())
 			pos = 0;
 
-		// fe
-		if(shift_reg == 0xf57e) {       // address mark
-			if(idblk_count < 100)
-				idblk[idblk_count++] = pos;
-		}
-		// f8, f9, fa, fb
-		if(shift_reg == 0xf56a || shift_reg == 0xf56b ||
-			shift_reg == 0xf56e || shift_reg == 0xf56f) {       // data mark
-			if(dblk_count < 100)
-				dblk[dblk_count++] = pos;
+		switch(shift_reg) {
+		case 0xf57e: idams.push_back({pos, 0xfe}); break; // address mark
+		case 0xf56a: dams.push_back({pos, 0xf8}); break;  // data marks
+		case 0xf56b: dams.push_back({pos, 0xf9}); break;
+		case 0xf56e: dams.push_back({pos, 0xfa}); break;
+		case 0xf56f: dams.push_back({pos, 0xfb}); break;
 		}
 	}
+}
+
+std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bitstream_fm_pc(const std::vector<bool> &bitstream)
+{
+	std::vector<std::vector<uint8_t>> sectors;
+
+	// Start by detecting all id and data blocks
+	std::vector<pc_mark> idams, dams;
+	find_pc_marks_fm(bitstream, idams, dams);
+
+	// If 100 is not enough, that track is too funky to be worth
+	// bothering anyway
+	if(idams.size() > 100)
+		idams.resize(100);
+	if(dams.size() > 100)
+		dams.resize(100);
 
 	// Then extract the sectors
-	for(uint32_t i=0; i<idblk_count; i++) {
-		uint32_t pos = idblk[i];
+	for(const pc_mark &idam : idams) {
+		uint32_t pos = idam.pos;
 		[[maybe_unused]] uint8_t track = sbyte_mfm_r(bitstream, pos);
 		[[maybe_unused]] uint8_t head = sbyte_mfm_r(bitstream, pos);
 		uint8_t sector = sbyte_mfm_r(bitstream, pos);
@@ -1825,16 +1837,11 @@ std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bi
 		// apart.  Of course the hardware is tolerant.  Accept +/- 128
 		// cells of shift.  The DAM may follow the index.
 
-		int d_index;
-		for(d_index = 0; d_index < dblk_count; d_index++) {
-			int delta = int((dblk[d_index] + bitstream.size() - idblk[i]) % bitstream.size());
-			if(delta >= 384-128 && delta <= 384+128)
-				break;
-		}
-		if(d_index == dblk_count)
+		int d_index = find_pc_dam(dams, idam.pos, bitstream.size(), 384-128, 384+128);
+		if(d_index < 0)
 			continue;
 
-		pos = dblk[d_index];
+		pos = dams[d_index].pos;
 
 		if(sectors.size() <= sector)
 			sectors.resize(sector+1);
