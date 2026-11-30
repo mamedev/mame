@@ -662,8 +662,7 @@ void macii_state::via2_out_a(u8 data)
 		// largest (bank B at 64 MiB) while it looks for bank B, so the RAM
 		// below must not depend on them.  Where bank B starts is not
 		// modelled: a map following the Guide made the ROM's RAM test fail
-		// at 64 MiB, probably because the ROM relies on an empty bank
-		// floating.
+		// at 64 MiB.
 		space.install_ram(0x00000000, memsize - 1, (void *)ram);
 
 		// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
