@@ -123,6 +123,7 @@ protected:
 
 private:
 	void set_memory_overlay(int overlay);
+	void map_ram();
 	void scc_mouse_irq(int x, int y);
 	void nubus_slot_interrupt(u8 slot, u32 state);
 	void set_scc_interrupt(int state);
@@ -304,7 +305,7 @@ void macii_state::set_memory_overlay(int overlay)
 		}
 		else
 		{
-			via2_out_a(0x3f);
+			map_ram();
 		}
 	}
 }
@@ -579,106 +580,108 @@ u8 macii_state::iix_via2_in_b()
 
 void macii_state::via2_out_a(u8 data)
 {
+	// The RAM-size bits (v2RAM1/v2RAM0) give the size of bank A's RAM ICs
+	// and so the address where the GLUE switches to bank B (Guide to the
+	// Macintosh Family Hardware, 2nd ed., pp. 166-167, table 4-10).  The
+	// RAM map doesn't depend on them: see map_ram().
 	m_glue_ram_size = data & 0xc0;
+}
 
-	if (!m_overlay)
+void macii_state::map_ram()
+{
+	address_space &space = m_maincpu->space(AS_PROGRAM);
+	u8 *const ram = m_ram->pointer();
+	const u32 memsize = m_ram->size();
+	u32 asize = (memsize >= 0x4000000) ? 0x4000000 : memsize;
+	u32 bsize = (memsize >= 0x4000000) ? (memsize - 0x4000000) : 0;
+
+	space.unmap_readwrite(0x00000000, 0x3fffffff);
+
+	bool bNoMirroring = false;
+	bool bMirrorB = false;
+	switch (memsize/0x100000)
 	{
-		address_space &space = m_maincpu->space(AS_PROGRAM);
-		const u8 *ram = m_ram->pointer();
-		const u32 memsize = m_ram->size();
-		u32 asize = (memsize >= 0x4000000) ? 0x4000000 : memsize;
-		u32 bsize = (memsize >= 0x4000000) ? (memsize - 0x4000000) : 0;
+		case 1:
+		case 16:
+			bNoMirroring = true;
+			break;
 
-		space.unmap_readwrite(0x00000000, 0x3fffffff);
+		case 2:
+			asize = bsize = 0x100000;
+			break;
 
-		bool bNoMirroring = false;
-		bool bMirrorB = false;
-		switch (memsize/0x100000)
+		case 4:
+			bNoMirroring = true;
+			asize = bsize = 0x200000;
+			break;
+
+		case 5:
+			asize = 0x400000;
+			bsize = 0x100000;
+			bMirrorB = true;
+			break;
+
+		case 8:
+			asize = bsize = 0x400000;
+			break;
+
+		case 17:
+			asize = 0x01000000;
+			bsize = 0x00100000;
+			bMirrorB = true;
+			break;
+
+		case 20:
+			asize = 0x01000000;
+			bsize = 0x00400000;
+			bMirrorB = true;
+			break;
+
+		case 65:
+			asize = 0x04000000;
+			bsize = 0x00100000;
+			bMirrorB = true;
+			break;
+
+		case 68:
+			asize = 0x04000000;
+			bsize = 0x00400000;
+			bMirrorB = true;
+			break;
+
+		case 80:
+			asize = 0x04000000;
+			bsize = 0x01000000;
+			bMirrorB = true;
+			break;
+
+		case 128:
+			asize = 0x04000000;
+			bsize = 0x04000000;
+			break;
+	}
+
+	// Bank A is at 0 with bank B straight after it; where the GLUE puts
+	// bank B for each RAM-size setting is not modelled.  The RAM repeats
+	// through the unused space above it instead ("The contents of RAM
+	// and ROM are repeated throughout unused address space assigned to
+	// memory", Guide p. 193), as the ROM's RAM test expects: it writes
+	// just past the RAM it found and checks that the write lands at the
+	// start of bank A or bank B.
+	space.install_ram(0x00000000, memsize - 1, ram);
+
+	// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
+	// RAM sizes (ones where the size has more than 1 "1" bit, like 5 MiB or 68 MiB) need bank B
+	// as the mirror instead.
+	if (!bNoMirroring)
+	{
+		if (bMirrorB)
 		{
-			case 1:
-			case 16:
-				bNoMirroring = true;
-				break;
-
-			case 2:
-				asize = bsize = 0x100000;
-				break;
-
-			case 4:
-				bNoMirroring = true;
-				asize = bsize = 0x200000;
-				break;
-
-			case 5:
-				asize = 0x400000;
-				bsize = 0x100000;
-				bMirrorB = true;
-				break;
-
-			case 8:
-				asize = bsize = 0x400000;
-				break;
-
-			case 17:
-				asize = 0x01000000;
-				bsize = 0x00100000;
-				bMirrorB = true;
-				break;
-
-			case 20:
-				asize = 0x01000000;
-				bsize = 0x00400000;
-				bMirrorB = true;
-				break;
-
-			case 65:
-				asize = 0x04000000;
-				bsize = 0x00100000;
-				bMirrorB = true;
-				break;
-
-			case 68:
-				asize = 0x04000000;
-				bsize = 0x00400000;
-				bMirrorB = true;
-				break;
-
-			case 80:
-				asize = 0x04000000;
-				bsize = 0x01000000;
-				bMirrorB = true;
-				break;
-
-			case 128:
-				asize = 0x04000000;
-				bsize = 0x04000000;
-				break;
+			space.install_ram(memsize, memsize + bsize - 1, &ram[asize]);
 		}
-
-		// The RAM-size bits (v2RAM1/v2RAM0) give the size of bank A's RAM
-		// ICs and so the address where the GLUE switches to bank B (Guide to
-		// the Macintosh Family Hardware, 2nd ed., pp. 166-167, table 4-10);
-		// bank A stays at 0 whatever they say.  MODE32 sets them to the
-		// largest (bank B at 64 MiB) while it looks for bank B, so the RAM
-		// below must not depend on them.  Where bank B starts is not
-		// modelled: the ROM's RAM test writes just past the RAM it found
-		// and expects the write to wrap to the start of bank A or bank B,
-		// which the mirrors below provide.
-		space.install_ram(0x00000000, memsize - 1, (void *)ram);
-
-		// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
-		// RAM sizes (ones where the size has more than 1 "1" bit, like 5 MiB or 68 MiB) need bank B
-		// as the mirror instead.
-		if (!bNoMirroring)
+		else
 		{
-			if (bMirrorB)
-			{
-				space.install_ram(memsize, memsize + bsize - 1, (void *)&ram[asize]);
-			}
-			else
-			{
-				space.install_ram(memsize, memsize + asize - 1, (void *)ram);
-			}
+			space.install_ram(memsize, memsize + asize - 1, ram);
 		}
 	}
 }
