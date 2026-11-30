@@ -12,9 +12,9 @@ Notes:
   nomenclature anyway i.e. CR19 or SR7
 
 TODO:
+- Rename '630 to '300;
 - Extended 4bpp modes don't work (cfr. SDD item);
 - Refresh rate for extended modes;
-- interlace scaling;
 - linear addressing
 \- currently hardwired in BAR0, which matches the setup done here. What happens when it don't?
 - Interrupts;
@@ -113,6 +113,7 @@ void sis6326_vga_device::device_start()
 	save_item(NAME(m_crtc_unlock_reg));
 	save_item(NAME(m_seq_unlock_reg));
 	save_item(NAME(m_ramdac_mode));
+	save_item(NAME(m_interlace_mode));
 	save_item(NAME(m_ext_sr07));
 	save_item(NAME(m_crt_cpu_threshold));
 	save_item(NAME(m_ext_sr0b));
@@ -194,6 +195,7 @@ void sis6326_vga_device::device_reset()
 	m_crtc_unlock_reg = false;
 	m_seq_unlock_reg = false;
 	m_ramdac_mode = 0;
+	m_interlace_mode = false;
 	m_crt_cpu_threshold[0] = m_crt_cpu_threshold[1] = 0;
 	m_suspend_time = m_standby_time = 0;
 	m_ext_sr07 = m_ext_sr0b = m_ext_sr0c = m_ext_sr23 = m_ext_sr33 = 0;
@@ -708,6 +710,10 @@ void sis6326_vga_device::sequencer_map(address_map &map)
 					svga.rgb16_en = 1;
 				std::tie(svga.rgb24_en, svga.rgb32_en) = flush_true_color_mode();
 			}
+
+			m_interlace_mode = BIT(data, 5);
+			if (BIT(m_ramdac_mode, 5) != BIT(data, 5))
+				recompute_params();
 		})
 	);
 	/*
@@ -1481,8 +1487,9 @@ void sis6326_vga_device::recompute_params()
 
 uint16_t sis6326_vga_device::offset()
 {
+	// interlace takes one less bump per offset
 	if (svga.rgb8_en || svga.rgb15_en || svga.rgb16_en || svga.rgb24_en || svga.rgb32_en)
-		return vga.crtc.offset << 3;
+		return vga.crtc.offset << (3 - m_interlace_mode);
 	return svga_device::offset();
 }
 
