@@ -396,7 +396,14 @@ uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bi
 		bitmap.fill(backcol);
 		for (auto &f : m_state.m_fragments)
 			if (f.y < bitmap.height())
-				bitmap.plot_box(f.x, f.y, f.xr - f.x, 1, f.col);
+			{
+				// round both ends: truncating x and the width separately left
+				// one-pixel gaps (background colour) between adjacent fragments
+				const int x0 = int(f.x + 0.5f);
+				const int x1 = int(f.xr + 0.5f);
+				if (x1 > x0)
+					bitmap.plot_box(x0, f.y, x1 - x0, 1, f.col);
+			}
 
 		if (test_pat)
 			draw_testpat(screen, bitmap, cliprect);
