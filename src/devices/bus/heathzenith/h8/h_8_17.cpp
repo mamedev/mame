@@ -48,10 +48,11 @@ class h_8_17_device : public heath_h17_fdc_base_device, public device_h8bus_card
 public:
 	h_8_17_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
 
+	virtual void reset_w(int state) override;
+
 protected:
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
 	virtual void device_start() override ATTR_COLD;
-	virtual void device_reset() override ATTR_COLD;
 	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
 
 	virtual void map_mem(address_space_installer & space) override ATTR_COLD;
@@ -59,15 +60,18 @@ protected:
 
 	virtual void set_ram_write_enable(int state) override;
 
-	// The H8 bus device has no clock to read, so use the 2.048 MHz phi 2
-	// clock of the 8080 CPU board in cpu8080.cpp.
-	virtual u32 bus_clock() override { return (XTAL(18'432'000) / 9).value(); }
+	// The CPU board sets the bus clock to its phi 2 clock (bus pin 22).
+	virtual u32 bus_clock() override { return h8bus().clock(); }
 
 	void ram_w(offs_t offset, u8 data);
 
 	required_memory_region   m_rom;
 	memory_share_creator<u8> m_ram;
 	required_ioport          m_config;
+
+	// Writes to the RAM of a modified card, in both CPU board memory views.
+	// Passing it back to each install keeps every tap in one group.
+	memory_passthrough_handler m_ram_tap;
 
 	bool m_ram_write_enabled;
 };
@@ -84,6 +88,16 @@ h_8_17_device::h_8_17_device(const machine_config &mconfig, const char *tag, dev
 void h_8_17_device::set_ram_write_enable(int state)
 {
 	m_ram_write_enabled = bool(state);
+}
+
+void h_8_17_device::reset_w(int state)
+{
+	// RESET (bus pin 29) clears the control port. The front panel reset
+	// drives it.
+	if (state)
+	{
+		clear_ctrl();
+	}
 }
 
 void h_8_17_device::ram_w(offs_t offset, u8 data)
@@ -103,8 +117,22 @@ void h_8_17_device::map_mem(address_space_installer & space)
 	// node to ground.  U20B makes /ROM EN and U20D enables RAM reads.  The
 	// wire holds both inputs low, so a modified card never drives the bus
 	// for 1400-1FFF.
+	//
+	// The wire leaves the write path alone.  U22C combines the 1400-17FF
+	// decode, MWR and the RAM write enable bit of the control port, so the
+	// card still stores writes in its own RAM (595-2160-03, page 21).  A tap
+	// stores them without replacing the handler of the memory board that
+	// answers at those addresses.  A card in a later slot that maps over
+	// 1400-17FF removes the tap.
 	if (BIT(m_config->read(), 0))
 	{
+		m_ram_tap = space.install_write_tap(0x1400, 0x17ff, "h_8_17_ram",
+			[this] (offs_t offset, u8 &data, u8 mem_mask)
+			{
+				ram_w(offset, data);
+			},
+			&m_ram_tap);
+
 		return;
 	}
 
@@ -128,16 +156,11 @@ void h_8_17_device::map_io(address_space_installer & space)
 
 void h_8_17_device::device_start()
 {
+	m_ram_write_enabled = false;
+
 	heath_h17_fdc_base_device::device_start();
 
 	save_item(NAME(m_ram_write_enabled));
-}
-
-void h_8_17_device::device_reset()
-{
-	m_ram_write_enabled = false;
-
-	heath_h17_fdc_base_device::device_reset();
 }
 
 static INPUT_PORTS_START( h_8_17 )

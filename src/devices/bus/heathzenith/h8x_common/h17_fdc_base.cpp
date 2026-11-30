@@ -73,6 +73,25 @@ void heath_h17_fdc_base_device::write(offs_t offset, u8 data)
 	}
 }
 
+// Returns the drive if its select bit is set and a drive is fitted.
+floppy_image_device *heath_h17_fdc_base_device::selected_floppy(int drive)
+{
+	return BIT(m_drive_select, drive) ? m_floppies[drive]->get_device() : nullptr;
+}
+
+floppy_image_device *heath_h17_fdc_base_device::first_selected_floppy()
+{
+	for (int i = 0; i < MAX_FLOPPY_DRIVES; i++)
+	{
+		if (BIT(m_drive_select, i))
+		{
+			return m_floppies[i]->get_device();
+		}
+	}
+
+	return nullptr;
+}
+
 void heath_h17_fdc_base_device::set_floppy(floppy_image_device *floppy)
 {
 	if (m_floppy == floppy)
@@ -104,24 +123,47 @@ void heath_h17_fdc_base_device::side_select_w(int state)
 	}
 }
 
+// The direction and step lines go to every drive, and each selected drive
+// acts on them.
+
 void heath_h17_fdc_base_device::dir_w(int state)
 {
-	if (m_floppy)
-	{
-		LOGFUNC("%s: step dir: 0x%02x\n", FUNCNAME, state);
+	LOGFUNC("%s: step dir: 0x%02x\n", FUNCNAME, state);
 
-		m_floppy->dir_w(state);
+	for (int i = 0; i < MAX_FLOPPY_DRIVES; i++)
+	{
+		if (floppy_image_device *const floppy = selected_floppy(i))
+		{
+			floppy->dir_w(state);
+		}
 	}
 }
 
 void heath_h17_fdc_base_device::step_w(int state)
 {
-	if (m_floppy)
-	{
-		LOGFUNC("%s: step: 0x%02x\n", FUNCNAME, state);
+	LOGFUNC("%s: step: 0x%02x\n", FUNCNAME, state);
 
-		m_floppy->stp_w(state);
-		reset_rx_separator();
+	// the drives take STEP active low
+	for (int i = 0; i < MAX_FLOPPY_DRIVES; i++)
+	{
+		if (floppy_image_device *const floppy = selected_floppy(i))
+		{
+			floppy->stp_w(state ? 0 : 1);
+		}
+	}
+
+	// Every write to the control port comes here, most of them with the
+	// step bit unchanged.  Only a change of the bit resets the data
+	// separator.  Resetting it on every write could drop a bit cell that
+	// is half received.
+	if (bool(state) != m_step)
+	{
+		m_step = bool(state);
+
+		if (m_floppy)
+		{
+			reset_rx_separator();
+		}
 	}
 }
 
@@ -237,8 +279,15 @@ TIMER_CALLBACK_MEMBER(heath_h17_fdc_base_device::rx_timer_cb)
 		}
 		else if (cell_end <= now)
 		{
-			// No clock ended the cell; roll on to the next.
-			rx_emit_cell();
+			// No clock ended the cell; roll on to the next.  On the board
+			// each clock pulse starts the 5.9 us data window, and the end of
+			// the window clocks the bit into the USRT (595-2160-03, page
+			// 23).  A cell that had no clock pulse gives the USRT nothing,
+			// so an empty drive or an unwritten track sends it no bits.
+			if (m_rx_have_clock)
+			{
+				rx_emit_cell();
+			}
 			m_rx_cell_start = cell_end;
 		}
 		else
@@ -256,36 +305,26 @@ void heath_h17_fdc_base_device::ctrl_w(u8 val)
 
 	set_motor(bool(BIT(val, CTRL_MOTOR_ON)));
 
-	if (BIT(val, CTRL_DRIVE_SELECT_0))
-	{
-		LOGFUNC("%s: set drive 0\n", FUNCNAME);
+	// Each drive has its own select bit, so more than one can be selected.
+	m_drive_select =
+		(BIT(val, CTRL_DRIVE_SELECT_0) << 0) |
+		(BIT(val, CTRL_DRIVE_SELECT_1) << 1) |
+		(BIT(val, CTRL_DRIVE_SELECT_2) << 2);
 
-		set_floppy(m_floppies[0]->get_device());
-	}
-	else if (BIT(val, CTRL_DRIVE_SELECT_1))
-	{
-		LOGFUNC("%s: set drive 1\n", FUNCNAME);
+	LOGFUNC("%s: drive select: 0x%x\n", FUNCNAME, m_drive_select);
 
-		set_floppy(m_floppies[1]->get_device());
-	}
-	else if (BIT(val, CTRL_DRIVE_SELECT_2))
-	{
-		LOGFUNC("%s: set drive 2\n", FUNCNAME);
-
-		set_floppy(m_floppies[2]->get_device());
-	}
-	else
-	{
-		LOGFUNC("%s: set drive none\n", FUNCNAME);
-
-		set_floppy(nullptr);
-	}
+	set_floppy(first_selected_floppy());
 
 	dir_w(!BIT(val, CTRL_DIRECTION));
 
-	step_w(!BIT(val, CTRL_STEP_COMMAND));
+	step_w(BIT(val, CTRL_STEP_COMMAND));
 
 	set_ram_write_enable(BIT(val, CTRL_WRITE_ENABLE_RAM));
+}
+
+void heath_h17_fdc_base_device::clear_ctrl()
+{
+	ctrl_w(0x00);
 }
 
 u8 heath_h17_fdc_base_device::read(offs_t offset)
@@ -302,6 +341,12 @@ u8 heath_h17_fdc_base_device::read(offs_t offset)
 			break;
 		case 2: // sync port
 			val = m_s2350->receiver_sync_search();
+
+			// the same read strobe resets the sync latch
+			if (!machine().side_effects_disabled())
+			{
+				m_sync_char_received = false;
+			}
 			break;
 		case 3: // floppy status port
 			val = floppy_status_r();
@@ -346,6 +391,16 @@ void heath_h17_fdc_base_device::device_start()
 {
 	m_rx_timer = timer_alloc(FUNC(heath_h17_fdc_base_device::rx_timer_cb), this);
 
+	m_motor_on           = false;
+	m_write_gate         = false;
+	m_sync_char_received = false;
+
+	// The H-17-1 drives are single-sided, so nothing drives side select.
+	m_side = 0;
+
+	m_drive_select = 0;
+	m_step         = false;
+
 	save_item(NAME(m_motor_on));
 	save_item(NAME(m_write_gate));
 	save_item(NAME(m_sync_char_received));
@@ -353,15 +408,23 @@ void heath_h17_fdc_base_device::device_start()
 	save_item(NAME(m_rx_scan));
 	save_item(NAME(m_rx_have_clock));
 	save_item(NAME(m_rx_data));
-	save_item(NAME(m_step_direction));
 	save_item(NAME(m_side));
+	save_item(NAME(m_drive_select));
+	save_item(NAME(m_step));
+}
+
+void heath_h17_fdc_base_device::device_post_load()
+{
+	// Set the pointer directly.  set_floppy() would also reset the data
+	// separator, losing the state that was just loaded.
+	m_floppy = first_selected_floppy();
 }
 
 void heath_h17_fdc_base_device::device_reset()
 {
-	m_motor_on           = false;
-	m_write_gate         = false;
 	m_sync_char_received = false;
+
+	clear_ctrl();
 
 	start_tx_clock();
 	reset_rx_separator();
@@ -413,5 +476,18 @@ void heath_h17_fdc_base_device::sync_character_received(int state)
 {
 	LOGFUNC("%s: state: %d\n", FUNCNAME, state);
 
-	m_sync_char_received = bool(BIT(state, 0));
+	// Bit 3 of the floppy status port comes from a latch, not straight from
+	// the USRT.  SCR sets the latch, and the port 176 read strobe resets it,
+	// the same strobe that restarts the USRT's sync search.  So the bit
+	// stays set after a status read at port 175 clears SCR.
+	//
+	//   H-8-17 (595-2195-01): SCR is U15 pin 8, the latch is U5A and U5B,
+	//                         set through U5C and reset on U5A pin 2
+	//   H-88-1:               SCR is U802 pin 8, the latch is U809A and
+	//                         U809B, set through U809D and reset from
+	//                         U801 pin 6
+	if (state)
+	{
+		m_sync_char_received = true;
+	}
 }

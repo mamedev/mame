@@ -63,7 +63,6 @@ protected:
 
 	required_device<i8251_device>          m_uart;
 	required_device<i8251_device>          m_console;
-	required_device<rs232_port_device>     m_rs232;
 	required_device<cassette_image_device> m_cass_player;
 	required_device<cassette_image_device> m_cass_recorder;
 
@@ -79,7 +78,6 @@ h_8_5_device::h_8_5_device(const machine_config &mconfig, const char *tag, devic
 	, device_h8bus_card_interface(mconfig, *this)
 	, m_uart(*this, "uart")
 	, m_console(*this, "console")
-	, m_rs232(*this, "rs232")
 	, m_cass_player(*this, "cassette_player")
 	, m_cass_recorder(*this, "cassette_recorder")
 {
@@ -148,8 +146,6 @@ void h_8_5_device::console_dtr_w(int state)
 	LOGLINES("%s: state: %d\n", FUNCNAME, state);
 
 	m_console_dtr_n = bool(state);
-
-	m_rs232->write_dtr(state);
 
 	update_console_int();
 }
@@ -238,7 +234,8 @@ void h_8_5_device::device_add_mconfig(machine_config &config)
 	m_console->txd_handler().set("rs232", FUNC(rs232_port_device::write_txd));
 	m_console->rts_handler().set("rs232", FUNC(rs232_port_device::write_rts));
 	// /DTR goes to the port and also gates the console interrupt.
-	m_console->dtr_handler().set(FUNC(h_8_5_device::console_dtr_w));
+	m_console->dtr_handler().set("rs232", FUNC(rs232_port_device::write_dtr));
+	m_console->dtr_handler().append(FUNC(h_8_5_device::console_dtr_w));
 	// The RxRdy pin on the 8251 USART is normally jumpered to generate a level 3 i/o interrupt.
 	m_console->rxrdy_handler().set(FUNC(h_8_5_device::console_rxrdy_w));
 

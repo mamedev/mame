@@ -2709,19 +2709,6 @@ if BUSES["HEATHZENITH_H19"] then
 	}
 end
 
-
----------------------------------------------------
---
---
----------------------------------------------------
-
-if BUSES["HEATHZENITH_H8"] or BUSES["HEATHZENITH_H89"] then
-	files {
-		MAME_DIR .. "src/devices/bus/heathzenith/h8x_common/h17_fdc_base.cpp",
-		MAME_DIR .. "src/devices/bus/heathzenith/h8x_common/h17_fdc_base.h",
-	}
-end
-
 ---------------------------------------------------
 --
 --@src/devices/bus/heathzenith/h8/h8bus.h,BUSES["HEATHZENITH_H8"] = true
@@ -2801,6 +2788,18 @@ if BUSES["HEATHZENITH_H89"] then
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/z_89_11.h",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/z37_fdc.cpp",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/z37_fdc.h",
+	}
+end
+
+---------------------------------------------------
+--
+--@src/devices/bus/heathzenith/h8x_common/h17_fdc_base.h,BUSES["HEATHZENITH_H8X_COMMON"] = true
+---------------------------------------------------
+
+if BUSES["HEATHZENITH_H8X_COMMON"] then
+	files {
+		MAME_DIR .. "src/devices/bus/heathzenith/h8x_common/h17_fdc_base.cpp",
+		MAME_DIR .. "src/devices/bus/heathzenith/h8x_common/h17_fdc_base.h",
 	}
 end
 

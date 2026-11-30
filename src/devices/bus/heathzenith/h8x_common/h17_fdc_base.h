@@ -34,12 +34,11 @@ public:
 	void side_select_w(int state);
 
 protected:
-	static constexpr u8 MAX_FLOPPY_DRIVES = 3;
-
 	heath_h17_fdc_base_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock);
 
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
+	virtual void device_post_load() override ATTR_COLD;
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 
 	// Bit 7 of the control port write-enables the controller's 1k of RAM. On
@@ -47,15 +46,29 @@ protected:
 	// as the P506 FMWE signal. On the H-8-17 the RAM is on the card itself.
 	virtual void set_ram_write_enable(int state) = 0;
 
+	// The host bus clock, which the card divides down for the USRT.
+	virtual u32 bus_clock() = 0;
+
+	// Reset clears the control port: no drive selected, motor off, RAM
+	// write-protected.
+	void clear_ctrl();
+
+	void start_tx_clock();
+	void reset_rx_separator();
+
+private:
+	static constexpr u8 MAX_FLOPPY_DRIVES = 3;
+
 	void ctrl_w(u8 val);
 	u8 floppy_status_r();
 
 	static void floppy_formats(format_registration &fr);
+	floppy_image_device *selected_floppy(int drive);
+	floppy_image_device *first_selected_floppy();
 	void set_floppy(floppy_image_device *floppy);
 	void step_w(int state);
 	void dir_w(int state);
 	void set_motor(bool motor_on);
-	void reset_rx_separator();
 	void schedule_rx_cell();
 	void rx_emit_cell();
 
@@ -76,10 +89,13 @@ protected:
 
 	bool m_motor_on;
 	bool m_write_gate;
-	bool m_sync_char_received;
-	u8   m_step_direction;
+	bool m_sync_char_received; // the sync latch, bit 3 of the floppy status port
 	u8   m_side;
+	u8   m_drive_select; // one bit for each drive, bit 0 = drive 0
+	bool m_step;         // the step bit of the control port
 
+	// The first selected drive, which supplies the read data and status.
+	// It is not saved; device_post_load() finds it again from m_drive_select.
 	floppy_image_device *m_floppy;
 
 	/// write bit control port
@@ -92,9 +108,6 @@ protected:
 	static constexpr u8 CTRL_STEP_COMMAND     = 6; // (Active high)
 	static constexpr u8 CTRL_WRITE_ENABLE_RAM = 7; // 0 - write protected
 
-	// The host bus clock, which the card divides down for the USRT.
-	virtual u32 bus_clock() = 0;
-
 	// USRT clock is the 2 MHz bus clock divided by 16, so the board only reads
 	// and writes the disk correctly with a 2.048 MHz bus clock.
 	static constexpr u32 USRT_CLOCK_DIVIDER = 16;
@@ -104,8 +117,6 @@ protected:
 	// A bit cell holds an FM clock half-cell followed by a data half-cell.
 	attotime fm_cell_time() { return attotime::from_hz(usrt_clock() * 2); }
 	attotime fm_bit_time()  { return attotime::from_hz(usrt_clock()); }
-
-	void start_tx_clock();
 };
 
 #endif // MAME_BUS_HEATHZENITH_H8X_COMMON_H17_FDC_BASE_H

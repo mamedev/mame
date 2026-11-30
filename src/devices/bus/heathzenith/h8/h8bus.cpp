@@ -142,6 +142,17 @@ h8bus_device::~h8bus_device()
 
 void h8bus_device::device_start()
 {
+	save_item(NAME(m_int1_slot_states));
+	save_item(NAME(m_int2_slot_states));
+	save_item(NAME(m_int3_slot_states));
+	save_item(NAME(m_int4_slot_states));
+	save_item(NAME(m_int5_slot_states));
+	save_item(NAME(m_int6_slot_states));
+	save_item(NAME(m_int7_slot_states));
+	save_item(NAME(m_reset_slot_states));
+	save_item(NAME(m_hold_slot_states));
+	save_item(NAME(m_disable_rom_slot_states));
+	save_item(NAME(m_m1_slot_states));
 }
 
 void h8bus_device::device_reset()

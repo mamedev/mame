@@ -336,6 +336,10 @@ void h_8_cpu_8080_device::device_reset()
 	m_allow_bus_int2 = bool(BIT(config, 1));
 	m_allow_disable_rom = bool(BIT(config, 2));
 
+	// Start both views empty. A card whose configuration changed since the
+	// last reset may now map less, and its old handlers must not stay behind.
+	m_mem_view[0].unmap_readwrite(0x0000, 0xffff);
+	m_mem_view[1].unmap_readwrite(0x0000, 0xffff);
 	h8bus().map_mem(m_mem_view[0]);
 	h8bus().map_mem(m_mem_view[1]);
 	m_mem_view[0].install_read_handler(0x0000, 0x0fff, read8sm_delegate(*this, FUNC(h_8_cpu_8080_device::sys_rom_r)));
