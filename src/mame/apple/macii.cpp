@@ -661,9 +661,10 @@ void macii_state::map_ram()
 			break;
 	}
 
-	// Bank A is at 0 with bank B straight after it; where the GLUE puts
-	// bank B for each RAM-size setting is not modelled.  The RAM repeats
-	// through the unused space above it instead ("The contents of RAM
+	// Bank A is at 0 and bank B straight after it, where the RAM-size bits
+	// the ROM sets put it; the GLUE moving bank B when software rewrites
+	// the bits is not modelled.  The RAM repeats through the unused space
+	// above it ("The contents of RAM
 	// and ROM are repeated throughout unused address space assigned to
 	// memory", Guide p. 193), as the ROM's RAM test expects: it writes
 	// just past the RAM it found and checks that the write lands at the
