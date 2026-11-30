@@ -41217,6 +41217,12 @@ wmega
 wmegam2
 xeye
 
+@source:sega/megadriv_8051soc.cpp
+dgunl3227
+dgunl3227a
+pxp3_51
+ra145
+
 @source:sega/megadriv_acbl.cpp
 3in1mbc
 aladmdb
@@ -41283,12 +41289,6 @@ rad_sf2uk
 rad_sonic
 rad_sonicuk
 rad_ssoc
-
-@source:sega/megadriv_unksoc.cpp
-dgunl3227
-dgunl3227a
-pxp3r
-ra145
 
 @source:sega/megadriv_sunmix.cpp
 sbubsm
