@@ -1140,6 +1140,6 @@ GAME( 199?, pwball,      0, wheelfir,    pwball,   wheelfir_state, empty_init,  
 GAME( 1997, kongball,    0, kongball,    pwball,   wheelfir_state, empty_init,    ROT0,  "TCH / Digital Dreams Multimedia", "Kong Ball (prototype)",    MACHINE_NO_SOUND | MACHINE_SUPPORTS_SAVE )
 
 // crashes (always?) when selecting track on PCB
-GAME( 199?, radendur,    0,        wheelfir,    pwball,   radendur_state, empty_init,    ROT0,  "TCH / Sator Videogames", "Radical Enduro (early prototype)", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
+GAME( 199?, radendur,    0,        wheelfir,    pwball,   radendur_state, empty_init,    ROT0,  "TCH / Sator Videogames", "Radical Enduro (early prototype)", MACHINE_NOT_WORKING | MACHINE_IS_INCOMPLETE | MACHINE_SUPPORTS_SAVE )
 // imperfect sound: the prototype's code never triggers its sound effects, which are in the ROMs
 GAME( 2026, radendurh,   radendur, wheelfir,    pwball,   radendur_state, empty_init,    ROT0,  "hack", "Radical Enduro (early prototype, bugfix hack)", MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_SUPPORTS_SAVE )
