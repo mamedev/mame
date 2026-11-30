@@ -15,281 +15,201 @@
 
 namespace {
 
-class megadriv_dgunl_state : public md_ctrl_state
+/*
+    PXP3 'RED' - NOT Firecore / RedKid, a different Mega Drive SoC + bank controller
+
+    Reverse engineered from the dump only (all 148 menu entries boot with this):
+    - none of the Firecore registers (0xb00000 / 0xb01000, VDP reg 0x18 extended mode, 0xa10104 GPIO
+      banking) are used anywhere, the menus use the standard VDP
+    - the 128MiB are 4 parts of 32MiB (selected through the mailbox below), each 8MiB starts with the same
+      256KiB block (not 68k code: 8x16 VGA font, MD palettes, "/GAME" string, purpose unknown) and the 68k
+      sees the 8MiB from offset 0x40000 on (the menus' own pointers confirm 68k address = flash - 0x40000,
+      and no game is placed in the last 256KiB of an 8MiB chunk).  Emulated as a 0x40000 rotation per 8MiB
+    - at reset the 'MAKE BY ZYX' program at 0x40000 is mapped at 0, it loads graphics and jumps to the main
+      menu at 0x100000 ("999999 IN 1", 148 games, list at 0x102910, names at 0x102b7c, order at 0x1032ba)
+    - game launch (from RAM): 0xa14400 = 0xbbbb, then a mailbox at 0xa16300: 0xa16308 = 0x5a5a,
+      0xa1630a = game id (doubled byte), 0xa1630c = 0x5x5x / 0xaxax (x = 32MiB part), wait until
+      0xa16300 == 0x5a5a and 0xa16302 == game id (the other side acknowledges), then write v to
+      0xa13000 + (v & 0x1ff): v >> 3 selects the 512KiB unit in the part, with v bit 8 = 8MiB and
+      v bit 7 = 16MiB (A23 / A24 swapped, the 5/a nibble mirrors v bit 7), then jump through the reset vector
+    - the ZYX program itself also has a 10 game list using byte writes to 0xa13002..0xa1301c (+ 0xa14406 /
+      0xa14404 / 0xa14408) and checks the cartridge slot via 0xa16106; 0xa16302-0xa16318 are also written
+      with what looks like an LCD initialisation sequence.  Not emulated beyond logging
+*/
+
+class megadriv_pxp3red_state : public md_ctrl_state
 {
 public:
-	megadriv_dgunl_state(const machine_config& mconfig, device_type type, const char* tag) :
+	megadriv_pxp3red_state(const machine_config &mconfig, device_type type, const char *tag) :
 		md_ctrl_state(mconfig, type, tag),
-		m_bank(0),
-		m_romsize(0x400000),
 		m_rom(*this, "maincpu")
 	{ }
 
-	void megadriv_dgunl_ntsc(machine_config &config) ATTR_COLD;
+	void pxp3red_3b(machine_config &config) ATTR_COLD;
+	void pxp3red_6b(machine_config &config) ATTR_COLD;
 
-	void init_dgunl3227() ATTR_COLD;
+	void init_pxp();
 
-protected:
+private:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
 
-	virtual uint16_t read(offs_t offset);
+	void pxp3red(machine_config &config) ATTR_COLD;
 
-	uint16_t m_a1630a = 0;
-	uint32_t m_bank;
-	uint32_t m_romsize;
+	void pxp3red_map(address_map &map) ATTR_COLD;
 
-private:
-	uint16_t read_a16300(offs_t offset, uint16_t mem_mask);
-	uint16_t read_a16302(offs_t offset, uint16_t mem_mask);
-	virtual void write_a1630a(offs_t offset, uint16_t data, uint16_t mem_mask);
+	uint16_t rom_r(offs_t offset);
+	void bank_w(offs_t offset, uint16_t data, uint16_t mem_mask);
+	uint16_t mbox_r(offs_t offset);
+	void mbox_w(offs_t offset, uint16_t data, uint16_t mem_mask);
+	void sys_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 
-	void megadriv_unksoc_map(address_map &map) ATTR_COLD;
+	uint32_t screen_update_pxp3red(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
+	TIMER_CALLBACK_MEMBER(logo_done);
 
 	required_region_ptr<uint16_t> m_rom;
+	uint32_t m_base = 0;
+	uint8_t m_part = 0;
+	uint16_t m_mbox[0x10];
+	bool m_logo = false;
+	emu_timer *m_logo_timer = nullptr;
 };
 
-
-class megadriv_ra145_state : public megadriv_dgunl_state
+/*
+    The 256KiB block at the start of every 8MiB is firmware for an 8051 type MCU (code from block offset 0x6000,
+    stored big endian like the 68k data, starting with a table of LJMPs; MOV DPTR / MOVX / LCALL patterns throughout),
+    an 8x16 font and a 320x240 RGB565 (little endian) "PXP3" boot picture at block offset 0x10000.  The MCU most
+    likely shows the picture on the LCD before releasing the 68k and later handles the bank switching mailbox,
+    which would also explain why the block is repeated in every 8MiB bank.  The MCU is not emulated, the picture
+    is shown for a while after reset (HLE) with the 68k held in reset.
+*/
+uint32_t megadriv_pxp3red_state::screen_update_pxp3red(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
-public:
-	megadriv_ra145_state(const machine_config& mconfig, device_type type, const char* tag) :
-		megadriv_dgunl_state(mconfig, type, tag)
-	{ }
+	if (!m_logo)
+		return screen_update_megadriv(screen, bitmap, cliprect);
 
-	void megadriv_ra145_ntsc(machine_config &config);
-
-	void init_ra145() ATTR_COLD;
-
-protected:
-	virtual void machine_reset() override ATTR_COLD;
-
-private:
-	virtual void write_a1630a(offs_t offset, uint16_t data, uint16_t mem_mask) override;
-};
-
-
-uint16_t megadriv_dgunl_state::read_a16300(offs_t offset, uint16_t mem_mask)
-{
-	return 0x5a5a;
-}
-
-uint16_t megadriv_dgunl_state::read_a16302(offs_t offset, uint16_t mem_mask)
-{
-	return m_a1630a;
-}
-
-void megadriv_dgunl_state::write_a1630a(offs_t offset, uint16_t data, uint16_t mem_mask)
-{
-	m_a1630a = data;
-	m_bank = (data & 0x07) * 8;
-}
-
-
-void megadriv_ra145_state::write_a1630a(offs_t offset, uint16_t data, uint16_t mem_mask)
-{
-	// the banking must know how big each game is to get the base location, as it only writes a game number?!
-	// it must also know to skip the unused copy of Golden Axe
-	// there must be a table somewhere, or, if this is actually an emulation based system, it must be scanning
-	// for headers somehow?
-
-	m_a1630a = data;
-
-	switch (data & 0xff)
+	const rectangle &vis = screen.visible_area();
+	const uint8_t *const rom = reinterpret_cast<const uint8_t *>(&m_rom[0]);
+	for (int y = cliprect.min_y; y <= cliprect.max_y; y++)
 	{
-
-
-	//                  0x0000000           = Block of unknown data/code
-	//                  0x0040000           = 145 in 1 menu
-	//                  (includes unused Columns, Fatal Labyrinth, Blockout, Flicky, Shove It, Space Invaders 90 as part of menu data)
-	case 0x00: m_bank = 0x02c0000; break;// = Fantasia                               00
-	case 0x01: m_bank = 0x0340000; break;// = Fire Shark                             01
-	case 0x02: m_bank = 0x03c0000; break;// = James Bond 007 - The Duel              02  (BAD ROM)
-	case 0x03: m_bank = 0x0440000; break;// = Sunset Riders                          03
-	case 0x04: m_bank = 0x04c0000; break;// = Robocop 3                              04
-	case 0x05: m_bank = 0x0540000; break;// = Hokuto no Ken                          05  (BAD ROM)
-	case 0x06: m_bank = 0x05c0000; break;// = Alien 3                                06
-	case 0x07: m_bank = 0x0640000; break;// = Batman                                 07  (BAD ROM)
-	case 0x08: m_bank = 0x06c0000; break;// = Cat                                    08
-	case 0x09: m_bank = 0x0740000; break;// = DJ Boy                                 09
-	case 0x0a: m_bank = 0x07c0000; break;// = Rambo 3                                0a  (BAD ROM)
-	case 0x0b: m_bank = 0x0840000; break;// = Wardner                                0b
-	case 0x0c: m_bank = 0x08c0000; break;// = Paperboy                               0c
-	case 0x0d: m_bank = 0x0940000; break;// = Streets of Rage                        0d
-	case 0x0e: m_bank = 0x09c0000; break;// = Tiny Toon Adventures                   0e
-	case 0x0f: m_bank = 0x0a40000; break;// = Super Battleship                       0f
-	case 0x10: m_bank = 0x0ac0000; break;// = Burning Force                          10
-	case 0x11: m_bank = 0x0b40000; break;// = Cadash                                 11
-	case 0x12: m_bank = 0x0bc0000; break;// = Caesars Palace                         12
-	case 0x13: m_bank = 0x0c40000; break;// = chase HQ 2                             13
-	case 0x14: m_bank = 0x0cc0000; break;// = Wonderboy 3                            14
-	case 0x15: m_bank = 0x0d40000; break;// = Fighting Master                        15
-	case 0x16: m_bank = 0x0dc0000; break;// = The Flintstones                        16
-	case 0x17: m_bank = 0x0e40000; break;// = Ariel the Little Mermaid               17
-	case 0x18: m_bank = 0x0ec0000; break;// = Hellfire                               18
-	case 0x19: m_bank = 0x0f40000; break;// = Arrow Flash                            19
-	case 0x1a: m_bank = 0x0fc0000; break;// = Shove It                               1a
-	case 0x1b: m_bank = 0x1040000; break;// = Donkey Kong 99                         1b
-	case 0x1c: m_bank = 0x1240000; break;// = Turtles Tournament                     1c
-	case 0x1d: m_bank = 0x1440000; break;// = Thunder Force 2                        1d  (This is meant to be Revenge of Shinobi according to the menu, but incorrect game was in the ROM)
-	case 0x1e: m_bank = 0x14c0000; break;// = Wings of Wor                           1e
-	case 0x1f: m_bank = 0x1540000; break;// = Wrestle War                            1f
-	case 0x20: m_bank = 0x15c0000; break;// = After Burner II                        20
-	case 0x21: m_bank = 0x1640000; break;// = Altered Beast                          21
-	case 0x22: m_bank = 0x16c0000; break;// = Captain Planet                         22
-	case 0x23: m_bank = 0x1740000; break;// = Bimimi Run                             23
-	case 0x24: m_bank = 0x17c0000; break;// = Osomatsu                               24
-	case 0x25: m_bank = 0x1840000; break;// = Castle of Illusion                     25
-	case 0x26: m_bank = 0x18c0000; break;// = Crackdown                              26
-	case 0x27: m_bank = 0x1940000; break;// = Crossfire                              27
-	case 0x28: m_bank = 0x19c0000; break;// = Curse                                  28
-	case 0x29: m_bank = 0x1a40000; break;// = Dangerous Seed                         29
-	case 0x2a: m_bank = 0x1ac0000; break;// = Dark Castle                            2a
-	case 0x2b: m_bank = 0x1b40000; break;// = Darwin                                 2b
-	case 0x2c: m_bank = 0x1bc0000; break;// = Thunder Force 2 (duplicate?)           2c
-	case 0x2d: m_bank = 0x1c40000; break;// = Dynamite Duke                          2d
-	case 0x2e: m_bank = 0x1cc0000; break;// = EA Hockey                              2e
-	case 0x2f: m_bank = 0x1d40000; break;// = Elemenal Master                        2f
-	case 0x30: m_bank = 0x1dc0000; break;// = Super Thunder Blade                    30
-	case 0x31: m_bank = 0x1e40000; break;// = Target Earth                           31
-	case 0x32: m_bank = 0x1ec0000; break;// = Rastan Saga 2                          32
-	case 0x33: m_bank = 0x1f40000; break;// = Ghostbusters                           33
-	case 0x34: m_bank = 0x1fc0000; break;// = Mahjong cop                            34
-	case 0x35: m_bank = 0x2040000; break;// = High School Soccer                     35
-	case 0x36: m_bank = 0x20c0000; break;// = Insector X                             36
-	case 0x37: m_bank = 0x2140000; break;// = Pheilos                                37
-	case 0x38: m_bank = 0x21c0000; break;// = Runark                                 38
-	case 0x39: m_bank = 0x2240000; break;// = Saint Sword                            39
-	case 0x3a: m_bank = 0x22c0000; break;// = Shadow Dancer                          3a
-	case 0x3b: m_bank = 0x2340000; break;// = Shiten Myooh                           3b
-	case 0x3c: m_bank = 0x23c0000; break;// = Wani Wani World                        3c
-	case 0x3d: m_bank = 0x2440000; break;// = Street Mmart                           3d
-	case 0x3e: m_bank = 0x24c0000; break;// = Toki                                   3e
-	case 0x3f: m_bank = 0x2540000; break;// = Trouble Shooter                        3f
-	case 0x40: m_bank = 0x25c0000; break;// = Truxton                                40
-	case 0x41: m_bank = 0x2640000; break;// = James Pond 2                           41
-	case 0x42: m_bank = 0x26c0000; break;// = Twin Hawk                              42
-	case 0x43: m_bank = 0x2740000; break;// = Syd of Valis                           43
-	case 0x44: m_bank = 0x27c0000; break;// = Zoom                                   44
-	case 0x45: m_bank = 0x2840000; break;// = Streets of Rage 2                      45
-	case 0x46: m_bank = 0x2a40000; break;// = Sonic & Knuckles                       46
-	case 0x47: m_bank = 0x2c40000; break;// = Comix Zone                             47
-	case 0x48: m_bank = 0x2e40000; break;// = Rolling Thunder 2                      48
-	case 0x49: m_bank = 0x2f40000; break;// = Bubble & Squeek                        49
-	case 0x4a: m_bank = 0x2fc0000; break;// = Alex Kidd                              4a
-	case 0x4b: m_bank = 0x3040000; break;// = Super Mario 2                          4b
-	case 0x4c: m_bank = 0x3240000; break;// = NBA All Star                           4c
-	case 0x4d: m_bank = 0x3340000; break;// = Bio Hazard Battle                      4d
-	case 0x4e: m_bank = 0x3440000; break;// = Prince of Persia                       4e
-	case 0x4f: m_bank = 0x3540000; break;// = Champions World Soccer                 4f
-	case 0x50: m_bank = 0x3640000; break;// = Lotus 2                                50
-	case 0x51: m_bank = 0x3740000; break;// = Grandia                                51
-	case 0x52: m_bank = 0x37c0000; break;// = World Cup Soccer                       52
-	case 0x53: m_bank = 0x3840000; break;// = Ultimate Mortal Kombat 3               53
-	case 0x54: m_bank = 0x3c40000; break;// = Street Fighter II (hacked MSI version) 54
-	case 0x55: m_bank = 0x3f40000; break;// = Verytex                                55
-	case 0x56: m_bank = 0x3fc0000; break;// = Space Invaders 90                      56
-
-	//This 32MBytes of the ROM has its own unused '666666 in 1 menu' and only references games
-	//within this block; it was probably released as a standalone using this 32Mbytes of ROM
-	//                  0x4000000 = Block of unknown data/code
-	//                  0x4040000 = 666666 in 1 menu
-	//                  (includes unused Columns, Fatal Labyrinth, Blockout, Flicky, Shove It, Space Invaders 90 as part of menu data)
-	//                  0x42c0000 - Golden Axe                             -- (not used by 145-in-1 menu, no assigned number either?!)
-	case 0x57: m_bank = 0x4340000; break;// - Mega Bomberman                         57
-	case 0x58: m_bank = 0x4440000; break;// - Dragon The Bruce Lee Story             58
-	case 0x59: m_bank = 0x4640000; break;// - Twinkle Tale                           59
-	case 0x5a: m_bank = 0x4740000; break;// - Jewel Master                           5a
-	case 0x5b: m_bank = 0x47c0000; break;// - Pacmania                               5b
-	case 0x5c: m_bank = 0x4840000; break;// - X-Men 2                                5c
-	case 0x5d: m_bank = 0x4a40000; break;// - Top Gear 2                             5d
-	case 0x5e: m_bank = 0x4b40000; break;// - Brian Lara Cricket                     5e
-	case 0x5f: m_bank = 0x4c40000; break;// - Garfield                               5f
-	case 0x60: m_bank = 0x4e40000; break;// - Raiden Trad                            60
-	case 0x61: m_bank = 0x4f40000; break;// - James Pond                             61
-	case 0x62: m_bank = 0x4fc0000; break;// - Mega Panel                             62
-	case 0x63: m_bank = 0x5040000; break;// - James Pond 3                           63
-	case 0x64: m_bank = 0x5240000; break;// - Contra Hardcorps                       64
-	case 0x65: m_bank = 0x5440000; break;// - International Superstar Soccer Deluxe  65
-	case 0x66: m_bank = 0x5640000; break;// - Double Dragon 3 (with Trainer)         66
-	case 0x67: m_bank = 0x5740000; break;// - Micro Machines                         67
-	case 0x68: m_bank = 0x57c0000; break;// - Hard Drivin'                           68
-	case 0x69: m_bank = 0x5840000; break;// - Dragon Ball Z                          69
-	case 0x6a: m_bank = 0x5a40000; break;// - F1 World Championship Edition          6a
-	case 0x6b: m_bank = 0x5c40000; break;// - Megaman / Rockman                      -- (6b, but unused? probably due to save feature?)
-	case 0x6c: m_bank = 0x5e40000; break;// - Operation Vapor Trail                  6c
-	case 0x6d: m_bank = 0x5f40000; break;// - Roadblasters                           6d
-	case 0x6e: m_bank = 0x5fc0000; break;// - Super Volleyball                       6e
-
-	//The final 32MBytes of the ROM has its own unused '888888 in 1 menu' and only references games
-	//within this block; it was probably released as a standalone using this 32Mbytes of ROM
-	//                  0x6000000 = Block of unknown data/code
-	//                  0x6040000 = 888888 in 1 menu
-	//                  (includes unused Columns, Fatal Labyrinth, Blockout, Flicky, Shove It, Space Invaders 90 as part of menu data)
-	case 0x6f: m_bank = 0x62c0000; break;// - Last Battle                            6f
-	case 0x70: m_bank = 0x6340000; break;// - Shinobi III                            70
-	case 0x71: m_bank = 0x6440000; break;// - Mickey Mania                           71
-	case 0x72: m_bank = 0x6640000; break;// - Snow Bros                              72
-	case 0x73: m_bank = 0x6740000; break;// - Space Harrier II                       73
-	case 0x74: m_bank = 0x67c0000; break;// - Volfied                                74
-	case 0x75: m_bank = 0x6840000; break;// - Goofy's Hysterical History Tour        75
-	case 0x76: m_bank = 0x6940000; break;// - Mighty Max                             76
-	case 0x77: m_bank = 0x6a40000; break;// - Mr Nutz                                77
-	case 0x78: m_bank = 0x6b40000; break;// - Sonic 2                                78
-	case 0x79: m_bank = 0x6c40000; break;// - Ecco Jr.                               79
-	case 0x7a: m_bank = 0x6d40000; break;// - Desert Demolition                      7a
-	case 0x7b: m_bank = 0x6e40000; break;// - Midnight Resistance                    7b
-	case 0x7c: m_bank = 0x6f40000; break;// - Spiderman vs The Kingpin               7c
-	case 0x7d: m_bank = 0x6fc0000; break;// - Trampoline Terror                      7d
-	case 0x7e: m_bank = 0x7040000; break;// - MUSHA                                  7e
-	case 0x7f: m_bank = 0x70c0000; break;// - Sonic                                  7f
-	case 0x80: m_bank = 0x7140000; break;// - Thunder Force III                      80
-	case 0x81: m_bank = 0x71c0000; break;// - Golden Axe (again)                     81
-	//                  0x7240000; break;// - Controller Test Menu                   -- (unused)
-	//                  0x7340000; break;// - Controller Test Menu (again)           -- (unused)
-	case 0x82: m_bank = 0x7440000; break;// - Wacky Worlds                           82 (writes 93, incorrectly swapped in menu with Wacky Worlds)
-	case 0x83: m_bank = 0x7540000; break;// - Bonkers                                83
-	case 0x84: m_bank = 0x7640000; break;// - Alisia Dragoon                         84
-	case 0x85: m_bank = 0x7740000; break;// - Super Hang On                          85
-	case 0x86: m_bank = 0x77c0000; break;// - Dragon's Eye Shanghai 3                86
-	case 0x87: m_bank = 0x7840000; break;// - Jimmy White's Whirlwind Snooker        87
-	case 0x88: m_bank = 0x78c0000; break;// - Home Alone 2                           88
-	case 0x89: m_bank = 0x7940000; break;// - Xenon 2 (with trainer)                 89
-	case 0x8a: m_bank = 0x79c0000; break;// - Hit the Ice                            8a
-	case 0x8b: m_bank = 0x7a40000; break;// - Tale Spin                              8b
-	case 0x8c: m_bank = 0x7ac0000; break;// - Puyo Puyo                              8c
-	case 0x8d: m_bank = 0x7b40000; break;// - Rampart (with trainer)                 8d
-	case 0x8e: m_bank = 0x7bc0000; break;// - Crue Ball                              8e
-	case 0x8f: m_bank = 0x7c40000; break;// - Marble Madness                         8f
-	case 0x90: m_bank = 0x7cc0000; break;// - Patlabor                               90
-	case 0x91: m_bank = 0x7d40000; break;// - The Aquatic Games                      91
-	case 0x92: m_bank = 0x7dc0000; break;// - King Salmon                            92
-	case 0x93: m_bank = 0x7e40000; break;// - Fun n Games                            93 (writes 82, incorrectly swapped in menu with Fun n Games)
-	case 0x94: m_bank = 0x7f40000; break;// - Gynoug                                 94
-	case 0x95: m_bank = 0x7fc0000; break;// - Ms. Pac-Man                            95
-	default:   m_bank = 0x0040000; break;
+		const int sy = (y - vis.min_y) * 240 / vis.height();
+		for (int x = cliprect.left(); x <= cliprect.right(); x++)
+		{
+			const int sx = (x - vis.min_x) * 320 / vis.width();
+			const uint32_t a = 0x10000 + (sy * 320 + sx) * 2; // on a little endian host the word swapped region holds the bytes in flash order
+			const uint16_t v = rom[a] | (rom[a + 1] << 8);
+			bitmap.pix(y, x) = rgb_t(pal5bit(v >> 11), pal6bit(v >> 5), pal5bit(v));
+		}
 	}
-
-	m_bank = m_bank / 0x10000;
+	return 0;
 }
 
-void megadriv_dgunl_state::megadriv_unksoc_map(address_map &map)
+TIMER_CALLBACK_MEMBER(megadriv_pxp3red_state::logo_done)
+{
+	m_logo = false;
+	m_maincpu->set_input_line(INPUT_LINE_RESET, CLEAR_LINE);
+}
+
+uint16_t megadriv_pxp3red_state::rom_r(offs_t offset)
+{
+	const uint32_t phys = (m_base + (offset << 1)) & 0x7ffffff;
+	const uint32_t dump = (phys & ~0x7fffff) | ((phys + 0x40000) & 0x7fffff);
+	return m_rom[dump >> 1];
+}
+
+void megadriv_pxp3red_state::bank_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	if (mem_mask == 0xffff)
+	{
+		// main menu: v written to 0xa13000 + (v & 0x1ff), 512KiB units within the selected 32MiB part
+		m_base = (m_part << 25) | ((data & 0x1ff) << 16);
+		logerror("write to banking register %02x %04x (new bank is %08x)\n", offset, data, m_base);
+	}
+	else
+	{
+		logerror("byte write to banking register %02x %04x %04x\n", offset, data, mem_mask);
+	}
+}
+
+uint16_t megadriv_pxp3red_state::mbox_r(offs_t offset)
+{
+	switch (offset)
+	{
+	case 0: return m_mbox[4]; // echoes 0xa16308
+	case 1: return m_mbox[5]; // echoes 0xa1630a
+	}
+	return m_mbox[offset];
+}
+
+void megadriv_pxp3red_state::mbox_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	COMBINE_DATA(&m_mbox[offset]);
+	if (offset == 6) // 0xa1630c
+	{
+		m_part = data & 3;
+		logerror("%s: mailbox part %d (%04x)\n", machine().describe_context(), m_part, data);
+	}
+}
+
+void megadriv_pxp3red_state::sys_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	logerror("%s: sys %06x = %04x & %04x\n", machine().describe_context(), 0xa14400 + offset * 2, data, mem_mask);
+}
+
+void megadriv_pxp3red_state::pxp3red_map(address_map &map)
 {
 	megadriv_68k_base_map(map);
-
-	map(0x000000, 0x3fffff).r(FUNC(megadriv_dgunl_state::read)); // Cartridge Program ROM
-
-	map(0xa16300, 0xa16301).r(FUNC(megadriv_dgunl_state::read_a16300));
-	map(0xa16302, 0xa16303).r(FUNC(megadriv_dgunl_state::read_a16302));
-
-	map(0xa1630a, 0xa1630b).w(FUNC(megadriv_dgunl_state::write_a1630a));
+	map(0x000000, 0x3fffff).r(FUNC(megadriv_pxp3red_state::rom_r));
+	map(0xa13000, 0xa131ff).w(FUNC(megadriv_pxp3red_state::bank_w));
+	map(0xa14400, 0xa1440f).w(FUNC(megadriv_pxp3red_state::sys_w));
+	map(0xa16300, 0xa1631f).rw(FUNC(megadriv_pxp3red_state::mbox_r), FUNC(megadriv_pxp3red_state::mbox_w));
 }
 
-uint16_t megadriv_dgunl_state::read(offs_t offset)
+void megadriv_pxp3red_state::machine_start()
 {
-	return m_rom[(((m_bank * 0x10000) + (offset << 1)) & (m_romsize - 1))/2];
+	md_ctrl_state::machine_start();
+	m_vdp->stop_timers();
+	save_item(NAME(m_base));
+	save_item(NAME(m_part));
+	save_item(NAME(m_mbox));
+	save_item(NAME(m_logo));
+	m_logo_timer = timer_alloc(FUNC(megadriv_pxp3red_state::logo_done), this);
 }
 
+void megadriv_pxp3red_state::machine_reset()
+{
+	m_base = 0;
+	m_part = 0;
+	std::fill(std::begin(m_mbox), std::end(m_mbox), 0);
+	md_ctrl_state::machine_reset();
+
+	// boot picture shown by the MCU (HLE), the duration is a guess
+	m_logo = true;
+	m_maincpu->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
+	m_logo_timer->adjust(attotime::from_msec(2500));
+}
+
+void megadriv_pxp3red_state::pxp3red(machine_config &config)
+{
+	md_ntsc(config);
+	m_maincpu->set_addrmap(AS_PROGRAM, &megadriv_pxp3red_state::pxp3red_map);
+
+	m_screen->set_screen_update(FUNC(megadriv_pxp3red_state::screen_update_pxp3red));
+}
+
+void megadriv_pxp3red_state::pxp3red_3b(machine_config &config)
+{
+	pxp3red(config);
+	ctrl1_3button(config);
+	ctrl2_3button(config);
+}
+
+void megadriv_pxp3red_state::pxp3red_6b(machine_config &config)
+{
+	pxp3red(config);
+	ctrl1_6button(config);
+	ctrl2_6button(config);
+}
 
 static INPUT_PORTS_START( unksoc_6button )
 	PORT_INCLUDE( md_common )
@@ -339,61 +259,14 @@ static INPUT_PORTS_START( dgunl_1player )
 INPUT_PORTS_END
 
 
-void megadriv_dgunl_state::machine_start()
-{
-	md_ctrl_state::machine_start();
-	m_vdp->stop_timers();
-	m_a1630a = 0;
-
-	save_item(NAME(m_bank));
-	save_item(NAME(m_a1630a));
-}
-
-void megadriv_dgunl_state::machine_reset()
-{
-	m_bank = 0;
-	md_ctrl_state::machine_reset();
-}
-
-void megadriv_ra145_state::machine_reset()
-{
-	m_bank = 4;
-	md_ctrl_state::machine_reset();
-}
-
-void megadriv_dgunl_state::megadriv_dgunl_ntsc(machine_config &config)
-{
-	md_ntsc(config);
-
-	ctrl1_3button(config);
-	ctrl2_3button(config);
-
-	m_maincpu->set_addrmap(AS_PROGRAM, &megadriv_dgunl_state::megadriv_unksoc_map);
-}
-
-void megadriv_ra145_state::megadriv_ra145_ntsc(machine_config &config)
-{
-	megadriv_dgunl_ntsc(config);
-
-	ctrl1_6button(config);
-	ctrl2_6button(config);
-}
-
-
 ROM_START( dgunl3227 )
 	ROM_REGION( 0x400000, "maincpu", ROMREGION_ERASE00 )
-	// populated in init function
-
-	ROM_REGION( 0x400000, "rom", 0 )
-	ROM_LOAD16_WORD_SWAP( "pacmantc58fvm5t2a.bin", 0x000000, 0x400000, CRC(b09fa599) SHA1(3cc50bee7ef91608848fb34185a0723d2b82b46f) )
+	ROMX_LOAD( "pacmantc58fvm5t2a.bin", 0x000000, 0x400000, CRC(b09fa599) SHA1(3cc50bee7ef91608848fb34185a0723d2b82b46f), ROM_GROUPDWORD | ROM_REVERSE )
 ROM_END
 
 ROM_START( dgunl3227a )
 	ROM_REGION( 0x400000, "maincpu", ROMREGION_ERASE00 )
-	// populated in init function
-
-	ROM_REGION( 0x400000, "rom", 0 )
-	ROM_LOAD16_WORD_SWAP( "myarcadepacman_s99jl032hbt1_9991227e_as_s29jl032h55tai01.bin", 0x000000, 0x400000, CRC(ecead966) SHA1(971e8da6eb720f670f4148c7e07922e4f24eb609) )
+	ROMX_LOAD( "myarcadepacman_s99jl032hbt1_9991227e_as_s29jl032h55tai01.bin", 0x000000, 0x400000, CRC(ecead966) SHA1(971e8da6eb720f670f4148c7e07922e4f24eb609), ROM_GROUPDWORD | ROM_REVERSE )
 ROM_END
 
 ROM_START( ra145 )
@@ -408,7 +281,8 @@ ROM_START( ra145 )
 
 	Unfortunately as many of the games in this unit have been hacked, or are using pirate versions of the games
 	from the mid 90s (in a few cases, complete with trainers) that seem to have dropped out of circulation it
-	is not possible to repair the data in dump from the damaged unit.
+	is not possible to repair the data in dump from the damaged unit.  (TODO: check if these are the same
+	revisions as in pxp3r)
 
 	The unit also includes a duplicate copy of Thunder Force II instead of Revenge of Shinobi, this however
 	is not a dump issue, nor is Wacky Worlds being swapped with Fun and Games in the menu
@@ -418,94 +292,35 @@ ROM_START( ra145 )
 	ROM_LOAD16_WORD_SWAP( "ra145.bin", 0x000000, 0x8000000, BAD_DUMP CRC(30583950) SHA1(855eae232e3830a505f9bc1a26edb3a7d15ce4d1) )
 ROM_END
 
-void megadriv_dgunl_state::init_dgunl3227()
+ROM_START(pxp3r)
+	ROM_REGION(0x8000000, "maincpu", ROMREGION_ERASEFF)
+	ROM_LOAD16_WORD_SWAP( "pxp3_red.bin", 0x0000,  0x8000000, CRC(2099e6c8) SHA1(da068db534809a4b34ae532f9404b37910992f92) )
+ROM_END
+
+void megadriv_pxp3red_state::init_pxp()
 {
-	uint8_t* rom = memregion("rom")->base();
-	uint8_t* dst = memregion("maincpu")->base();
-	size_t len = memregion("rom")->bytes();
+	// could just be that 2 address lines were swapped when dumping
+	uint8_t* rom = memregion("maincpu")->base();
+	size_t len = memregion("maincpu")->bytes();
 
 	std::vector<u8> buffer(len);
 
 	for (int i = 0; i < len; i++)
-		buffer[i] = rom[i ^ 3];
+		buffer[i] = rom[bitswap<29>(i, 28, 27, 26, 25, // upper bank
+			23, 24, 22, 21, 20, 19, 18, 17, 16, // lower bank
+			15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)]; // non-banked
 
 	std::copy(buffer.begin(), buffer.end(), &rom[0]);
 
-	int baseaddr, size, dstaddr;
-	//baseaddr = 0x200000; size = 0x40000; // unknown data (unused menu data maybe?)
-	//baseaddr = 0x240000; size = 0x20000; // 'sample' program with UWOL header later too (lower part of menu program)
-	//baseaddr = 0x260000; size = 0x20000; // pirate version of Columns with Sega text removed
-	//baseaddr = 0x280000; size = 0x20000; // Fatal Labyrinth
-	//baseaddr = 0x2a0000; size = 0x20000; // pirate version of Block Out with EA logo and text removed
-	//baseaddr = 0x2c0000; size = 0x20000; // Flicky
-	//baseaddr = 0x2e0000; size = 0x20000; // Shove It
-	//baseaddr = 0x300000; size = 0x40000; // pirate version of Space Invaders 90 with Taito logos and copyright removed (also upper part of menu program - has extra header + bits of code for '202 in 1' menu which has been hacked to run the 3-in-1 menu)
-
-	// the following 3 games are available to select from the menu on this system
-	//baseaddr = 0x340000; size = 0x40000; // Pac-Attack / Pac-Panic (used by this unit)
-	//baseaddr = 0x380000; size = 0x40000; // Pac-Mania (used by this unit)
-	//baseaddr = 0x3c0000; size = 0x40000; // Pac-Man (used by this unit) (2nd copy of header about halfway through?)
-
-	// copy 1st part of menu code
-	baseaddr = 0x240000;
-	size     = 0x020000;
-	dstaddr  = 0x000000;
-	for (int i = 0; i < size; i++)
-	{
-		dst[i + dstaddr] = rom[baseaddr + i];
-	}
-
-	// copy 2nd part of menu code
-	baseaddr = 0x300000;
-	size =     0x040000;
-	dstaddr =  0x0c0000;
-	for (int i = 0; i < size; i++)
-	{
-		dst[i + dstaddr] = rom[baseaddr + i];
-	}
-
-	// copy pac-panic to first bank
-	baseaddr = 0x340000;
-	size =     0x040000;
-	dstaddr =  0x100000;
-	for (int i = 0; i < size; i++)
-	{
-		dst[i + dstaddr] = rom[baseaddr + i];
-	}
-
-	// copy pac-mania to 2nd bank
-	baseaddr = 0x380000;
-	size =     0x040000;
-	dstaddr =  0x180000;
-	for (int i = 0; i < size; i++)
-	{
-		dst[i + dstaddr] = rom[baseaddr + i];
-	}
-
-	// copy pac-man to 3nd bank
-	baseaddr = 0x3c0000;
-	size =     0x040000;
-	dstaddr =  0x200000;
-	for (int i = 0; i < size; i++)
-	{
-		dst[i + dstaddr] = rom[baseaddr + i];
-	}
-
-	// other data isn't copied because it's never referenced, therefore we don't know how it gets accessed
-
-	init_megadriv();
-}
-
-void megadriv_ra145_state::init_ra145()
-{
-	m_romsize = memregion("maincpu")->bytes();
 	init_megadriv();
 }
 
 } // anonymous namespace
 
 // the parent set has updated software explaining how to insert coins in Pac-Man as well as an updated copyright string
-CONS( 2018, dgunl3227,  0,        0, megadriv_dgunl_ntsc, dgunl_1player,         megadriv_dgunl_state, init_dgunl3227,    "dreamGEAR",            "My Arcade Pac-Man Pocket Player (DGUNL-3227)", 0 )
-CONS( 2018, dgunl3227a, dgunl3227,0, megadriv_dgunl_ntsc, dgunl_1player,         megadriv_dgunl_state, init_dgunl3227,    "dreamGEAR",            "My Arcade Pac-Man Pocket Player (DGUNL-3227, older)", 0 )
+CONS( 2018, dgunl3227,  0,        0, pxp3red_3b, dgunl_1player, megadriv_pxp3red_state, init_megadriv, "dreamGEAR", "My Arcade Pac-Man Pocket Player (DGUNL-3227)", 0 )
+CONS( 2018, dgunl3227a, dgunl3227,0, pxp3red_3b, dgunl_1player, megadriv_pxp3red_state, init_megadriv, "dreamGEAR", "My Arcade Pac-Man Pocket Player (DGUNL-3227, older)", 0 )
 
-CONS( 2018, ra145,      0,        0, megadriv_ra145_ntsc, ra145_6button,         megadriv_ra145_state, init_ra145,        "<unknown>",            "Retro Arcade 16 Bits Classic Edition Mini TV Game Console - 145 Classic Games - TV Arcade Plug and Play (Mega Drive bootlegs)", MACHINE_NOT_WORKING )
+CONS( 2018, ra145,      0,        0, pxp3red_6b, ra145_6button, megadriv_pxp3red_state, init_megadriv, "<unknown>", "Retro Arcade 16 Bits Classic Edition Mini TV Game Console - 145 Classic Games - TV Arcade Plug and Play (Mega Drive bootlegs)", MACHINE_NOT_WORKING )
+
+CONS( 201?, pxp3r,      0,        0, pxp3red_3b, dgunl_1player, megadriv_pxp3red_state, init_pxp,      "<unknown>", "PXP3 (Mega Drive handheld, with 8051)", 0 )
