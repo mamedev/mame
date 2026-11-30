@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders: happ
+// copyright-holders: happ, pizzzza19
 
 /*
 Sega UFO Catcher on H8 based hardware
