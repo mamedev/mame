@@ -725,10 +725,7 @@ void imd_format::extract_track_rich(const std::vector<bool> &bs, bool is_mfm,
 	// Pass 1: locate every IDAM and every DAM in the bitstream, with
 	// the type byte of each (needed later for CRC verification).
 	std::vector<pc_mark> idam_marks, dam_marks;
-	if (is_mfm)
-		find_pc_marks_mfm(bs, idam_marks, dam_marks);
-	else
-		find_pc_marks_fm(bs, idam_marks, dam_marks);
+	find_pc_marks(bs, is_mfm, idam_marks, dam_marks);
 
 	// Pass 2: walk IDAMs in physical order, read the 4-byte sector header
 	// plus CRC, find the matching DAM, read data + CRC, validate both.
@@ -772,13 +769,8 @@ void imd_format::extract_track_rich(const std::vector<bool> &bs, bool is_mfm,
 		}
 		int ssize = 128 << sec.idam_size;
 
-		// Find first DAM after this IDAM within the IBM-spec tolerance.
-		// MFM: 704 cells nominal, allow 704-128 .. 1008+128.
-		// FM:  384 cells nominal, allow 384-128 .. 384+128.
-		// The DAM may follow the index.
-		int dam_idx = is_mfm
-				? find_pc_dam(dam_marks, idam_marks[i].pos, bs.size(), 704 - 128, 1008 + 128)
-				: find_pc_dam(dam_marks, idam_marks[i].pos, bs.size(), 384 - 128, 384 + 128);
+		// Find the DAM within the IBM-spec distance of this IDAM
+		int dam_idx = find_pc_dam(dam_marks, idam_marks[i].pos, bs.size(), is_mfm);
 		if (dam_idx < 0) {
 			// No matching DAM after this IDAM.  Real sectors usually
 			// have a DAM; a missing-data sector is rare but legal in

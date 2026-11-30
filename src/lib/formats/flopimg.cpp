@@ -1611,7 +1611,7 @@ uint8_t floppy_image_format_t::sbyte_gcr5_r(const std::vector<bool> &bitstream, 
 	return (gcr5bw_tb[gcr >> 5] << 4) | gcr5bw_tb[gcr & 0x1f];
 }
 
-void floppy_image_format_t::find_pc_marks_mfm(const std::vector<bool> &bitstream, std::vector<pc_mark> &idams, std::vector<pc_mark> &dams)
+void floppy_image_format_t::find_pc_marks(const std::vector<bool> &bitstream, bool mfm, std::vector<pc_mark> &idams, std::vector<pc_mark> &dams)
 {
 	// Don't bother if it's just too small
 	if(bitstream.size() < 100)
@@ -1623,53 +1623,104 @@ void floppy_image_format_t::find_pc_marks_mfm(const std::vector<bool> &bitstream
 		if(bitstream[bitstream.size()-16+i])
 			shift_reg |= 0x8000 >> i;
 
-	// Scan the bitstream for sync marks and follow them to check for
-	// blocks
-	for(uint32_t i=0; i<bitstream.size(); i++) {
-		shift_reg = (shift_reg << 1) | bitstream[i];
-		if(shift_reg == 0x4489) {
-			uint16_t header;
+	if(mfm) {
+		// Scan the bitstream for sync marks and follow them to check for
+		// blocks
+		for(uint32_t i=0; i<bitstream.size(); i++) {
+			shift_reg = (shift_reg << 1) | bitstream[i];
+			if(shift_reg == 0x4489) {
+				uint16_t header;
+				uint32_t pos = i+1;
+				if(pos == bitstream.size())
+					pos = 0;
+				do {
+					header = 0;
+					for(int j=0; j<16; j++)
+						if(sbit_rp(bitstream, pos))
+							header |= 0x8000 >> j;
+					// Accept strings of sync marks as long and they're not wrapping
+
+					// Wrapping ones have already been take into account
+					// thanks to the precharging
+				} while(header == 0x4489 && pos > i);
+
+				switch(header) {
+				case 0x5554:
+					idams.push_back({pos, 0xfe});
+					break;
+				case 0x5555:
+					idams.push_back({pos, 0xff});
+					break;
+				case 0x554a:
+					dams.push_back({pos, 0xf8});
+					break;
+				case 0x5549:
+					dams.push_back({pos, 0xf9});
+					break;
+				case 0x5544:
+					dams.push_back({pos, 0xfa});
+					break;
+				case 0x5545:
+					dams.push_back({pos, 0xfb});
+					break;
+				default:
+					continue;
+				}
+
+				// A mark that ends at or past the index ends the scan: the
+				// rest of the track was scanned from its start
+				if(pos <= i)
+					break;
+				i = pos-1;
+			}
+		}
+	} else {
+		// Scan the bitstream for address marks.  Index marks are not
+		// mandatory, and many formats actually do not use them.  FM
+		// marks are told apart by their missing clock bits; there's no
+		// separate sync byte
+		for(uint32_t i=0; i<bitstream.size(); i++) {
+			shift_reg = (shift_reg << 1) | bitstream[i];
+
+			// A mark ending on the last bit is followed by the index
 			uint32_t pos = i+1;
 			if(pos == bitstream.size())
 				pos = 0;
-			do {
-				header = 0;
-				for(int j=0; j<16; j++)
-					if(sbit_rp(bitstream, pos))
-						header |= 0x8000 >> j;
-				// Accept strings of sync marks as long and they're not wrapping
 
-				// Wrapping ones have already been take into account
-				// thanks to the precharging
-			} while(header == 0x4489 && pos > i);
-
-			std::vector<pc_mark> *marks;
-			uint8_t type;
-			switch(header) {
-			case 0x5554: marks = &idams; type = 0xfe; break;
-			case 0x5555: marks = &idams; type = 0xff; break;
-			case 0x554a: marks = &dams;  type = 0xf8; break;
-			case 0x5549: marks = &dams;  type = 0xf9; break;
-			case 0x5544: marks = &dams;  type = 0xfa; break;
-			case 0x5545: marks = &dams;  type = 0xfb; break;
-			default: continue;
-			}
-			marks->push_back({pos, type});
-
-			// A mark that ends at or past the index ends the scan: the
-			// rest of the track was scanned from its start
-			if(pos <= i)
+			switch(shift_reg) {
+			case 0xf57e: // address mark
+				idams.push_back({pos, 0xfe});
 				break;
-			i = pos-1;
+			case 0xf56a: // data marks
+				dams.push_back({pos, 0xf8});
+				break;
+			case 0xf56b:
+				dams.push_back({pos, 0xf9});
+				break;
+			case 0xf56e:
+				dams.push_back({pos, 0xfa});
+				break;
+			case 0xf56f:
+				dams.push_back({pos, 0xfb});
+				break;
+			}
 		}
 	}
 }
 
-int floppy_image_format_t::find_pc_dam(const std::vector<pc_mark> &dams, uint32_t idam_pos, uint32_t track_size, uint32_t min, uint32_t max)
+int floppy_image_format_t::find_pc_dam(const std::vector<pc_mark> &dams, uint32_t idam_pos, uint32_t track_size, bool mfm)
 {
+	// Start of IDAM and DAM are supposed to be exactly 704 cells
+	// apart in normal MFM format, 1008 cells apart in perpendicular
+	// format and 384 cells apart in FM.  Of course the hardware is
+	// tolerant.  Accept +/- 128 cells of shift.  The DAM may follow
+	// the index.
+	uint32_t const min_delta = mfm ? 704-128 : 384-128;
+	uint32_t const max_delta = mfm ? 1008+128 : 384+128;
+
 	for(size_t d = 0; d < dams.size(); d++) {
 		uint32_t delta = (dams[d].pos + track_size - idam_pos) % track_size;
-		if(delta >= min && delta <= max)
+		if(delta >= min_delta && delta <= max_delta)
 			return int(d);
 	}
 	return -1;
@@ -1681,7 +1732,7 @@ std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bi
 
 	// Start by detecting all id and data blocks
 	std::vector<pc_mark> idams, dams;
-	find_pc_marks_mfm(bitstream, idams, dams);
+	find_pc_marks(bitstream, true, idams, dams);
 
 	// If 100 is not enough, that track is too funky to be worth
 	// bothering anyway
@@ -1702,12 +1753,7 @@ std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bi
 			continue;
 		int ssize = 128 << size;
 
-		// Start of IDAM and DAM are supposed to be exactly 704 cells
-		// apart in normal format or 1008 cells apart in perpendicular
-		// format.  Of course the hardware is tolerant.  Accept +/-
-		// 128 cells of shift.  The DAM may follow the index.
-
-		int d_index = find_pc_dam(dams, idam.pos, bitstream.size(), 704-128, 1008+128);
+		int d_index = find_pc_dam(dams, idam.pos, bitstream.size(), true);
 		if(d_index < 0)
 			continue;
 
@@ -1771,49 +1817,13 @@ void floppy_image_format_t::get_track_data_mfm_pc(int track, int head, const flo
 }
 
 
-void floppy_image_format_t::find_pc_marks_fm(const std::vector<bool> &bitstream, std::vector<pc_mark> &idams, std::vector<pc_mark> &dams)
-{
-	// Don't bother if it's just too small
-	if(bitstream.size() < 100)
-		return;
-
-	// Precharge the shift register to detect over-the-index stuff
-	uint16_t shift_reg = 0;
-	for(int i=0; i<16; i++)
-		if(bitstream[bitstream.size()-16+i])
-			shift_reg |= 0x8000 >> i;
-
-	// Scan the bitstream for sync marks and follow them to check for
-	// blocks
-	// We scan for address marks only, as index marks are not mandatory,
-	// and many formats actually do not use them.  FM marks are told
-	// apart by their missing clock bits; there's no separate sync byte
-
-	for(uint32_t i=0; i<bitstream.size(); i++) {
-		shift_reg = (shift_reg << 1) | bitstream[i];
-
-		// A mark ending on the last bit is followed by the index
-		uint32_t pos = i+1;
-		if(pos == bitstream.size())
-			pos = 0;
-
-		switch(shift_reg) {
-		case 0xf57e: idams.push_back({pos, 0xfe}); break; // address mark
-		case 0xf56a: dams.push_back({pos, 0xf8}); break;  // data marks
-		case 0xf56b: dams.push_back({pos, 0xf9}); break;
-		case 0xf56e: dams.push_back({pos, 0xfa}); break;
-		case 0xf56f: dams.push_back({pos, 0xfb}); break;
-		}
-	}
-}
-
 std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bitstream_fm_pc(const std::vector<bool> &bitstream)
 {
 	std::vector<std::vector<uint8_t>> sectors;
 
 	// Start by detecting all id and data blocks
 	std::vector<pc_mark> idams, dams;
-	find_pc_marks_fm(bitstream, idams, dams);
+	find_pc_marks(bitstream, false, idams, dams);
 
 	// If 100 is not enough, that track is too funky to be worth
 	// bothering anyway
@@ -1833,11 +1843,7 @@ std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bi
 			continue;
 		int ssize = 128 << size;
 
-		// Start of IDAM and DAM are supposed to be exactly 384 cells
-		// apart.  Of course the hardware is tolerant.  Accept +/- 128
-		// cells of shift.  The DAM may follow the index.
-
-		int d_index = find_pc_dam(dams, idam.pos, bitstream.size(), 384-128, 384+128);
+		int d_index = find_pc_dam(dams, idam.pos, bitstream.size(), false);
 		if(d_index < 0)
 			continue;
 
