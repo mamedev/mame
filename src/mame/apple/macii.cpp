@@ -664,11 +664,10 @@ void macii_state::map_ram()
 	// Bank A is at 0 and bank B straight after it, where the RAM-size bits
 	// the ROM sets put it; the GLUE moving bank B when software rewrites
 	// the bits is not modelled.  The RAM repeats through the unused space
-	// above it ("The contents of RAM
-	// and ROM are repeated throughout unused address space assigned to
-	// memory", Guide p. 193), as the ROM's RAM test expects: it writes
-	// just past the RAM it found and checks that the write lands at the
-	// start of bank A or bank B.
+	// above it ("The contents of RAM and ROM are repeated throughout
+	// unused address space assigned to memory", Guide p. 193), as the
+	// ROM's RAM test expects: it writes just past the RAM it found and
+	// checks that the write lands at the start of bank A or bank B.
 	space.install_ram(0x00000000, memsize - 1, ram);
 
 	// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
