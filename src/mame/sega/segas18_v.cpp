@@ -29,9 +29,6 @@
 void segas18_state::video_start()
 {
 	m_temp_bitmap.allocate(m_screen->width(), m_screen->height());
-	m_grayscale_enable = 0;
-	m_vdp_enable = 0;
-	m_vdp_mixing = 0;
 
 	// initialize the tile/text layers
 	m_segaic16vid->tilemap_init( 0, segaic16_video_device::TILEMAP_16B, 0x000, 0, 8);
@@ -46,24 +43,45 @@ void segas18_state::video_start()
 
 /*************************************
  *
+ *  Palette
+ *
+ *************************************/
+
+// The palette RAM feeds a 315-5242 (/GRAY from I/O chip port D bit 6).
+// The VDP's analog output is switched in after the 315-5242, so the VDP
+// pens at 0x1000 are left alone.
+
+void segas18_state::paletteram_w(address_space &space, offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	COMBINE_DATA(&m_paletteram[offset]);
+	update_palette_315_5242(offset, m_grayscale_enable);
+}
+
+
+
+/*************************************
+ *
  *  Miscellaneous setters
  *
  *************************************/
 
 void segas18_state::set_grayscale(int state)
 {
-	if (state != m_grayscale_enable)
+	if (bool(state) != m_grayscale_enable)
 	{
 		m_screen->update_partial(m_screen->vpos());
 		m_grayscale_enable = state;
-//      osd_printf_debug("Grayscale = %02X\n", enable);
+
+		// GRAY applies to every colour coming out of the 315-5242
+		for (offs_t index = 0; index < m_palette_entries; index++)
+			update_palette_315_5242(index, m_grayscale_enable);
 	}
 }
 
 
 void segas18_state::set_vdp_enable(int state)
 {
-	if (state != m_vdp_enable)
+	if (bool(state) != m_vdp_enable)
 	{
 		m_screen->update_partial(m_screen->vpos());
 		m_vdp_enable = state;

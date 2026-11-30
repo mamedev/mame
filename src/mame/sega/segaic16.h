@@ -28,6 +28,7 @@ class sega_16bit_common_base : public driver_device
 public:
 	// palette helpers
 	void paletteram_w(address_space &space, offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
+	void paletteram_315_5242_w(address_space &space, offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	void hangon_paletteram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	void philko_paletteram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 
@@ -35,8 +36,12 @@ protected:
 	// construction/destruction
 	sega_16bit_common_base(const machine_config &mconfig, device_type type, const char *tag);
 
+	// device_t implementation
+	virtual void device_resolve_objects() override ATTR_COLD;
+
 	// internal helpers
 	void palette_init();
+	void update_palette_315_5242(offs_t index, bool grey = false);
 
 public: // -- stupid system16.cpp
 	// memory pointers

@@ -59,8 +59,8 @@ public:
 		, m_romboard(ROM_BOARD_INVALID)
 		, m_custom_io_r(*this)
 		, m_custom_io_w(*this)
-		, m_grayscale_enable(0)
-		, m_vdp_enable(0)
+		, m_grayscale_enable(false)
+		, m_vdp_enable(false)
 		, m_vdp_mixing(0)
 		, m_lghost_select(0)
 	{
@@ -125,6 +125,7 @@ private:
 	void tileram_w(address_space &space, offs_t offset, uint16_t data, uint16_t mem_mask = ~0) { m_segaic16vid->tileram_w(offset, data, mem_mask); }
 	void textram_w(address_space &space, offs_t offset, uint16_t data, uint16_t mem_mask = ~0) { m_segaic16vid->textram_w(offset, data, mem_mask); }
 
+	void paletteram_w(address_space &space, offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	void set_grayscale(int state);
 	void set_vdp_enable(int state);
 
@@ -193,8 +194,8 @@ private:
 
 	// internal state
 	emu_timer *         m_init_boost_timer;
-	int                 m_grayscale_enable;
-	int                 m_vdp_enable;
+	bool                m_grayscale_enable;
+	bool                m_vdp_enable;
 	uint8_t             m_vdp_mixing;
 	bitmap_ind16        m_temp_bitmap;
 

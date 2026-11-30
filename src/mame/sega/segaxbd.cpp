@@ -309,9 +309,7 @@ segaxbd_state::segaxbd_state(const machine_config &mconfig, device_type type, co
 	, m_pc_0(0)
 	, m_loffire_sync(nullptr)
 	, m_lastsurv_mux(0)
-	, m_paletteram(*this, "paletteram")
 	, m_gprider_hack(false)
-	, m_palette_entries(0)
 	, m_screen(*this, "screen")
 	, m_palette(*this, "palette")
 	, m_io0_porta(*this, "IO0PORTA")
@@ -320,7 +318,6 @@ segaxbd_state::segaxbd_state(const machine_config &mconfig, device_type type, co
 	, m_lamps(*this, "lamp%u", 0U)
 {
 	memset(m_adc_reverse, 0, sizeof(m_adc_reverse));
-	palette_init();
 }
 
 //**************************************************************************
@@ -384,9 +381,10 @@ uint32_t segaxbd_state::screen_update(screen_device &screen, bitmap_ind16 &bitma
 
 	// mix in sprites
 	bitmap_ind16 &sprites = m_sprites->bitmap();
+	uint16_t const shade_base = m_palette->entries() / 2;
 	m_sprites->iterate_dirty_rects(
 			cliprect,
-			[this, &screen, &bitmap, &sprites] (rectangle const &rect)
+			[&screen, &bitmap, &sprites, shade_base] (rectangle const &rect)
 			{
 				for (int y = rect.top(); y <= rect.bottom(); y++)
 				{
@@ -405,7 +403,7 @@ uint32_t segaxbd_state::screen_update(screen_device &screen, bitmap_ind16 &bitma
 							{
 								// if the shadow flag is set, this triggers shadow/hilight for pen 0xa
 								if ((pix & 0x400f) == 0x400a)
-									dest[x] += m_palette_entries;
+									dest[x] += shade_base;
 
 								// otherwise, just add in sprite palette base
 								else
@@ -916,92 +914,6 @@ void segaxbd_state::m68k_reset_callback(int state)
 	machine().scheduler().add_quantum(attotime::from_ticks(4, m_maincpu->clock()), attotime::from_usec(100));
 }
 
-
-//-------------------------------------------------
-//  palette_init - precompute weighted RGB values
-//  for each input value 0-31
-//-------------------------------------------------
-
-void segaxbd_state::palette_init()
-{
-	//
-	//  Color generation details
-	//
-	//  Each color is made up of 5 bits, connected through one or more resistors like so:
-	//
-	//  Bit 0 = 1 x 3.9K ohm
-	//  Bit 1 = 1 x 2.0K ohm
-	//  Bit 2 = 1 x 1.0K ohm
-	//  Bit 3 = 2 x 1.0K ohm
-	//  Bit 4 = 4 x 1.0K ohm
-	//
-	//  Another data bit is connected by a tristate buffer to the color output through a
-	//  470 ohm resistor. The buffer allows the resistor to have no effect (tristate),
-	//  halve brightness (pull-down) or double brightness (pull-up). The data bit source
-	//  is bit 15 of each color RAM entry.
-	//
-
-	// compute weight table for regular palette entries
-	static const int resistances_normal[6] = { 3900, 2000, 1000, 1000/2, 1000/4, 0   };
-	double weights_normal[6];
-	compute_resistor_weights(0, 255, -1.0,
-		6, resistances_normal, weights_normal, 0, 0,
-		0, nullptr, nullptr, 0, 0,
-		0, nullptr, nullptr, 0, 0);
-
-	// compute weight table for shadow/hilight palette entries
-	static const int resistances_sh[6]     = { 3900, 2000, 1000, 1000/2, 1000/4, 470 };
-	double weights_sh[6];
-	compute_resistor_weights(0, 255, -1.0,
-		6, resistances_sh, weights_sh, 0, 0,
-		0, nullptr, nullptr, 0, 0,
-		0, nullptr, nullptr, 0, 0);
-
-	// compute R, G, B for each weight
-	for (int value = 0; value < 32; value++)
-	{
-		int i4 = (value >> 4) & 1;
-		int i3 = (value >> 3) & 1;
-		int i2 = (value >> 2) & 1;
-		int i1 = (value >> 1) & 1;
-		int i0 = (value >> 0) & 1;
-		m_palette_normal[value] = combine_weights(weights_normal, i0, i1, i2, i3, i4, 0);
-		m_palette_shadow[value] = combine_weights(weights_sh, i0, i1, i2, i3, i4, 0);
-		m_palette_hilight[value] = combine_weights(weights_sh, i0, i1, i2, i3, i4, 1);
-	}
-}
-
-
-//-------------------------------------------------
-//  paletteram_w - handle writes to palette RAM
-//-------------------------------------------------
-
-void segaxbd_state::paletteram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
-{
-	// compute the number of entries
-	if (m_palette_entries == 0)
-		m_palette_entries = memshare("paletteram")->bytes() / 2;
-
-	// get the new value
-	uint16_t newval = m_paletteram[offset];
-	COMBINE_DATA(&newval);
-	m_paletteram[offset] = newval;
-
-	//     byte 0    byte 1
-	//  sBGR BBBB GGGG RRRR
-	//  x000 4321 4321 4321
-	int r = ((newval >> 12) & 0x01) | ((newval << 1) & 0x1e);
-	int g = ((newval >> 13) & 0x01) | ((newval >> 3) & 0x1e);
-	int b = ((newval >> 14) & 0x01) | ((newval >> 7) & 0x1e);
-
-	// shadow / hilight toggle bit in palette RAM
-	rgb_t effects = (newval & 0x8000) ?
-				rgb_t(m_palette_hilight[r], m_palette_hilight[g], m_palette_hilight[b]) :
-				rgb_t(m_palette_shadow[r],  m_palette_shadow[g],  m_palette_shadow[b]);
-	m_palette->set_pen_color(offset + 0 * m_palette_entries, m_palette_normal[r],  m_palette_normal[g],  m_palette_normal[b]);
-	m_palette->set_pen_color(offset + 1 * m_palette_entries, effects);
-}
-
 //**************************************************************************
 //  MAIN CPU ADDRESS MAPS
 //**************************************************************************
@@ -1020,7 +932,7 @@ void segaxbd_state::main_map(address_map &map)
 	map(0x0e8000, 0x0e801f).mirror(0x003fe0).rw(m_cmptimer_1, FUNC(sega_315_5250_compare_timer_device::read), FUNC(sega_315_5250_compare_timer_device::write));
 	map(0x100000, 0x100fff).mirror(0x00f000).ram().share("sprites");
 	map(0x110000, 0x11ffff).w("sprites", FUNC(sega_xboard_sprite_device::draw_write));
-	map(0x120000, 0x123fff).mirror(0x00c000).ram().w(FUNC(segaxbd_state::paletteram_w)).share("paletteram");
+	map(0x120000, 0x123fff).mirror(0x00c000).ram().w(m_palette, FUNC(sega315_5242_device::write16)).share("palette");
 	map(0x130001, 0x130001).mirror(0x00fffe).rw("adc", FUNC(adc0804_device::read), FUNC(adc0804_device::write));
 	map(0x140000, 0x14000f).mirror(0x00fff0).rw(m_iochip[0], FUNC(cxd1095_device::read), FUNC(cxd1095_device::write)).umask16(0x00ff);
 	map(0x150000, 0x15000f).mirror(0x00fff0).rw(m_iochip[1], FUNC(cxd1095_device::read), FUNC(cxd1095_device::write)).umask16(0x00ff);
@@ -1836,7 +1748,7 @@ void segaxbd_state::xboard_base_mconfig(machine_config &config)
 
 	// video hardware
 	GFXDECODE(config, "gfxdecode", m_palette, gfx_segaxbd);
-	PALETTE(config, m_palette).set_entries(8192*2);
+	SEGA315_5242(config, m_palette, 0, 8192);
 
 	SCREEN(config, m_screen);
 	m_screen->set_raw(MASTER_CLOCK/8, 400, 0, 320, 262, 0, 224);
