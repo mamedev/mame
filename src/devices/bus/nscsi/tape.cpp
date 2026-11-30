@@ -562,7 +562,6 @@ void nscsi_tape_device::handle_read_6() // mandatory; SCSI-2 section 10.2.4
 		m_rw_buf = std::make_unique<u8[]>(m_rw_buf_size);
 	}
 	m_rw_pending = true;
-	m_rw_len = 0;
 	m_rw_blocks_num = 0;
 	m_rw_req_blocks_num = fixed ? req_items_num : 1;
 	m_rw_req_block_len = fixed ? m_fixed_block_len : req_items_num;
