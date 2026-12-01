@@ -587,106 +587,47 @@ void macii_state::via2_out_a(u8 data)
 {
 	// The RAM-size bits (v2RAM1/v2RAM0) give the size of bank A's RAM ICs
 	// and so the address where the GLUE switches to bank B (Guide to the
-	// Macintosh Family Hardware, 2nd ed., pp. 166-167, table 4-10).  The
-	// RAM map doesn't depend on them: see map_ram().
+	// Macintosh Family Hardware, 2nd ed., pp. 166-167, table 4-10); the ROM
+	// and MODE32 both rewrite them while sizing RAM
 	m_glue_ram_size = data & 0xc0;
+	if (!m_overlay)
+		map_ram();
 }
 
 void macii_state::map_ram()
 {
+	// The RAM is two banks of four SIMMs, bank A holding the larger ICs
+	// (256K, 1M, 4M or 16M bits: 1, 4, 16 or 64 MiB a bank).  The GLUE
+	// switches from bank A to bank B at the address the RAM-size bits give
+	// (1, 4, 16 or 64 MiB, table 4-10), and the RAM address lines come from
+	// A2-A25 whatever the bank, so a bank smaller than that repeats up to
+	// it.  The two banks then repeat through the rest of the RAM space
+	// ("The contents of RAM and ROM are repeated throughout unused address
+	// space assigned to memory", Guide p. 193).  An empty bank B is left
+	// unmapped: with 64 MiB in bank A alone, the ROM's RAM test expects a
+	// write at $04000000 to reach address 0 and stops, as the real
+	// machines are reported to with only bank A filled.
 	address_space &space = m_maincpu->space(AS_PROGRAM);
 	u8 *const ram = m_ram->pointer();
 	const u32 memsize = m_ram->size();
-	u32 asize = (memsize >= 0x4000000) ? 0x4000000 : memsize;
-	u32 bsize = 0;
 
+	u32 asize = 0x00100000;
+	while ((asize < 0x04000000) && ((asize << 2) <= memsize))
+		asize <<= 2;
+	const u32 bsize = memsize - asize;
+	const u32 boundary = 0x00100000 << (2 * (m_glue_ram_size >> 6));
+	const u32 repeat = 0x3fffffff & ~(2 * boundary - 1);
+
+	LOG("%s RAM: bank A %x, bank B %x, bank B at %x\n", machine().describe_context(), asize, bsize, boundary);
 	space.unmap_readwrite(0x00000000, 0x3fffffff);
-
-	bool bNoMirroring = false;
-	bool bMirrorB = false;
-	switch (memsize / 0x100000)
-	{
-		case 1:
-		case 16:
-			bNoMirroring = true;
-			break;
-
-		case 2:
-			asize = 0x100000;
-			break;
-
-		case 4:
-			bNoMirroring = true;
-			break;
-
-		case 5:
-			asize = 0x400000;
-			bsize = 0x100000;
-			bMirrorB = true;
-			break;
-
-		case 8:
-			asize = 0x400000;
-			break;
-
-		case 17:
-			asize = 0x01000000;
-			bsize = 0x00100000;
-			bMirrorB = true;
-			break;
-
-		case 20:
-			asize = 0x01000000;
-			bsize = 0x00400000;
-			bMirrorB = true;
-			break;
-
-		case 65:
-			bsize = 0x00100000;
-			bMirrorB = true;
-			break;
-
-		case 68:
-			bsize = 0x00400000;
-			bMirrorB = true;
-			break;
-
-		case 80:
-			bsize = 0x01000000;
-			bMirrorB = true;
-			break;
-	}
-
-	// Bank A is at 0 and bank B straight after it, where the RAM-size bits
-	// the ROM sets put it; the GLUE moving bank B when software rewrites
-	// the bits is not modelled.  The RAM repeats through the unused space
-	// above it ("The contents of RAM and ROM are repeated throughout
-	// unused address space assigned to memory", Guide p. 193); only the
-	// copy just past the RAM is modelled, of bank A or bank B, which is
-	// where the ROM's RAM test writes to check that the write lands at the
-	// start of a bank.  The test skips 1, 4 and 16 MiB, which get no copy.
-	const char *copy = "bank A copy above it";
-	if (bNoMirroring)
-		copy = "no copy above it";
-	else if (bMirrorB)
-		copy = "bank B copy above it";
-	LOG("%s RAM at 0-%08x, %s\n", machine().describe_context(), memsize - 1, copy);
-	space.install_ram(0x00000000, memsize - 1, ram);
-
-	// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
-	// RAM sizes (ones where the size has more than 1 "1" bit, like 5 MiB or 68 MiB) need bank B
-	// as the mirror instead.
-	if (!bNoMirroring)
-	{
-		if (bMirrorB)
-		{
-			space.install_ram(memsize, memsize + bsize - 1, &ram[asize]);
-		}
-		else
-		{
-			space.install_ram(memsize, memsize + asize - 1, ram);
-		}
-	}
+	if (asize >= boundary)
+		space.install_ram(0, boundary - 1, repeat, ram);
+	else
+		space.install_ram(0, asize - 1, repeat | ((boundary - 1) & ~(asize - 1)), ram);
+	if (bsize >= boundary)
+		space.install_ram(boundary, 2 * boundary - 1, repeat, &ram[asize]);
+	else if (bsize)
+		space.install_ram(boundary, boundary + bsize - 1, repeat | ((boundary - 1) & ~(bsize - 1)), &ram[asize]);
 }
 
 void macii_state::via2_out_b(u8 data)
