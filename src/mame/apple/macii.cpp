@@ -589,7 +589,10 @@ void macii_state::via2_out_a(u8 data)
 	// and so the address where the GLUE switches to bank B (Guide to the
 	// Macintosh Family Hardware, 2nd ed., pp. 166-167, table 4-10); the ROM
 	// and MODE32 both rewrite them while sizing RAM
-	m_glue_ram_size = data & 0xc0;
+	u8 const bits = data & 0xc0;
+	if (bits == m_glue_ram_size)
+		return;
+	m_glue_ram_size = bits;
 	if (!m_overlay)
 		map_ram();
 }
@@ -597,16 +600,16 @@ void macii_state::via2_out_a(u8 data)
 void macii_state::map_ram()
 {
 	// The RAM is two banks of four SIMMs, bank A holding the larger ICs
-	// (256K, 1M, 4M or 16M bits: 1, 4, 16 or 64 MiB a bank).  The GLUE
-	// switches from bank A to bank B at the address the RAM-size bits give
-	// (1, 4, 16 or 64 MiB, table 4-10), and the RAM address lines come from
-	// A2-A25 whatever the bank, so a bank smaller than that repeats up to
-	// it.  The two banks then repeat through the rest of the RAM space
-	// ("The contents of RAM and ROM are repeated throughout unused address
-	// space assigned to memory", Guide p. 193).  An empty bank B is left
-	// unmapped: with 64 MiB in bank A alone, the ROM's RAM test expects a
-	// write at $04000000 to reach address 0 and stops, as the real
-	// machines are reported to with only bank A filled.
+	// (Guide p. 211).  The RAM-size bits give bank A's IC size (256K, 1M,
+	// 4M or 16M bits, table 4-10), so four SIMMs of them make 1, 4, 16 or
+	// 64 MiB, and the GLUE switches to bank B at that address.  The 74F258
+	// multiplexers drive the RAM address lines from A2-A25 whatever the
+	// bank (IIcx and SE/30 schematics), so a bank smaller than that repeats
+	// up to it.  The two banks then repeat through the rest of the RAM
+	// space ("The contents of RAM and ROM are repeated throughout unused
+	// address space assigned to memory", p. 193).  An empty bank B is left
+	// unmapped, so with 64 MiB in bank A alone the ROM's RAM test, which
+	// expects a write at $04000000 to reach address 0, stops.
 	address_space &space = m_maincpu->space(AS_PROGRAM);
 	u8 *const ram = m_ram->pointer();
 	const u32 memsize = m_ram->size();
