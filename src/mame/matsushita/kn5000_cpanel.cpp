@@ -792,9 +792,10 @@ TIMER_CALLBACK_MEMBER(kn5000_cpanel_device::idle_detect_callback)
 		// Reset byte counter for this INTA cycle
 		m_self_clock_bytes_sent = 0;
 
-		// Brief delay lets the CPU's INTA ISR enable receive mode
+		// Give the CPU's INTA ISR time to enable receive mode; it is
+		// serviced late under floppy interrupts
 		m_self_clocking = true;
-		m_self_clock_timer->adjust(attotime::from_usec(20), 0, attotime::from_hz(250000));
+		m_self_clock_timer->adjust(attotime::from_usec(300), 0, attotime::from_hz(250000));
 	}
 }
 
@@ -834,8 +835,9 @@ TIMER_CALLBACK_MEMBER(kn5000_cpanel_device::self_clock_callback)
 			m_self_clocking = false;
 			m_self_clock_timer->reset(attotime::never);
 
-			// Schedule next packet after 20µs (enough for INTA ISR)
-			m_idle_detect_timer->adjust(attotime::from_usec(20));
+			// Schedule next packet after 150µs: the INTRX1 handler clears
+			// the INTA request on exit
+			m_idle_detect_timer->adjust(attotime::from_usec(150));
 		}
 	}
 }
