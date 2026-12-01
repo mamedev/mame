@@ -608,8 +608,13 @@ void macii_state::map_ram()
 	// up to it.  The two banks then repeat through the rest of the RAM
 	// space ("The contents of RAM and ROM are repeated throughout unused
 	// address space assigned to memory", p. 193).  An empty bank B is left
-	// unmapped, so with 64 MiB in bank A alone the ROM's RAM test, which
-	// expects a write at $04000000 to reach address 0, stops.
+	// unmapped.  Both rules are inferred, from the ROM's RAM test: it
+	// expects a write just past 1, 4 or 16 MiB in bank A alone not to
+	// reach address 0, and one just past two full banks to wrap to it.
+	// It also expects a write at $04000000 to reach address 0 with 64 MiB
+	// in bank A alone, so that configuration stops.  Whether the real
+	// machines do is not known; a IIcx owner reports 16 MB SIMMs in bank A
+	// playing the chimes whatever was in bank B.
 	address_space &space = m_maincpu->space(AS_PROGRAM);
 	u8 *const ram = m_ram->pointer();
 	const u32 memsize = m_ram->size();
