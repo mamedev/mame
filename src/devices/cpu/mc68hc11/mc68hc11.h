@@ -47,6 +47,8 @@ public:
 	auto in_an5_callback() { return m_analog_cb[5].bind(); }
 	auto in_an6_callback() { return m_analog_cb[6].bind(); }
 	auto in_an7_callback() { return m_analog_cb[7].bind(); }
+	auto in_spi_data_callback() { return m_spi_data_input_cb.bind(); }
+	auto out_spi_data_callback() { return m_spi_data_output_cb.bind(); }
 	auto in_spi2_data_callback() { return m_spi2_data_input_cb.bind(); }
 	auto out_spi2_data_callback() { return m_spi2_data_output_cb.bind(); }
 
@@ -111,6 +113,7 @@ protected:
 	uint8_t pactl_ddra_r();
 	void pactl_ddra_w(uint8_t data);
 	template <int N> uint8_t spcr_r();
+	void spcr_w(uint8_t data);
 	template <int N> uint8_t spsr_r();
 	template <int N> uint8_t spdr_r();
 	template <int N> void spdr_w(uint8_t data);
@@ -173,6 +176,8 @@ private:
 	devcb_read8::array<8> m_port_input_cb;
 	devcb_write8::array<8> m_port_output_cb;
 	devcb_read8::array<8> m_analog_cb;
+	devcb_read8 m_spi_data_input_cb;
+	devcb_write8 m_spi_data_output_cb;
 	devcb_read8 m_spi2_data_input_cb;
 	devcb_write8 m_spi2_data_output_cb;
 	int m_icount;
@@ -197,6 +202,12 @@ private:
 	uint8_t m_tctl2;
 	uint8_t m_tflg1;
 	uint8_t m_tmsk1;
+	uint8_t m_spcr;
+	uint8_t m_spsr;
+	uint8_t m_spdr;
+	bool m_spsr_read;
+	bool m_spi_busy;
+	uint64_t m_spi_end;
 	uint16_t m_toc[5];
 	uint16_t m_tcnt;
 //  uint8_t m_por;
