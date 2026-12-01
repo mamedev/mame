@@ -1192,7 +1192,7 @@ void nforcepc_state::nforcepc(machine_config &config)
 
 	PCI_ROOT(config, "pci");
 	CRUSH11(config, "pci:00.0", "maincpu", "bios"); // 10de:01a4 NVIDIA Corporation nForce CPU bridge
-	CRUSH11_MEMORY(config, "pci:00.1", 0, 0x10430c11, 2); // 10de:01ac NVIDIA Corporation nForce 220/420 Memory Controller
+	CRUSH11_MEMORY(config, "pci:00.1", 0, 0x10430c11, 64); // 10de:01ac NVIDIA Corporation nForce 220/420 Memory Controller
 	// 10de:01ad NVIDIA Corporation nForce 220/420 Memory Controller
 	// 10de:01ab NVIDIA Corporation nForce 420 Memory Controller (DDR)
 	mcpx_isalpc_device &isa(MCPX_ISALPC(config, "pci:01.0", 0, 0x10430c11)); // 10de:01b2 NVIDIA Corporation nForce ISA Bridge (LPC bus)

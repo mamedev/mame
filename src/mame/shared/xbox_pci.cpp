@@ -885,6 +885,7 @@ mcpx_ohci_device::mcpx_ohci_device(const machine_config &mconfig, const char *ta
 	m_interrupt_handler(*this),
 	timer(nullptr),
 	maincpu(*this, ":maincpu"),
+	hack_callback(nullptr),
 	connecteds_count(0)
 {
 }
@@ -961,7 +962,8 @@ uint32_t mcpx_ohci_device::ohci_r(offs_t offset)
 		return 0;
 	if (offset == 0) // hacks needed until usb (and jvs) is implemented
 	{
-		hack_callback();
+		if (hack_callback)
+			hack_callback();
 	}
 	return ohci_usb->read(offset);
 }
