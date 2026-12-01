@@ -589,10 +589,14 @@ void kn5000_cpanel_device::send_button_packet(int segment, bool is_left_panel)
 	LOGMASKED(LOG_BUTTONS, "Button packet: seg=%d left=%d state=%02X\n",
 		segment, is_left_panel, state);
 
-	// Track state for change detection
-	int state_idx = is_left_panel ? (segment + 11) : segment;
-	m_last_button_state[state_idx] = state;
-	m_pending_button_state[state_idx] = state;
+	// Track state for change detection: scan segments 0-10 only, since
+	// index 11 is the left panel's segment 0
+	if (segment <= 0x0a)
+	{
+		int state_idx = is_left_panel ? (segment + 11) : segment;
+		m_last_button_state[state_idx] = state;
+		m_pending_button_state[state_idx] = state;
+	}
 }
 
 void kn5000_cpanel_device::send_all_button_states(bool is_left_panel)
