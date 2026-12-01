@@ -149,6 +149,15 @@ has "author=zhangchunleiTJF" in it):
   0x02180000 (a setup program, which the game can also load and run)
   depending on bit 3 of I/O device register 0x94 (0 selects the game), and
   jumps there
+- the daughterboard holds the I/O device, with other block storage magic
+  words (see ddzzcs_io_device below), and the FS8806 is on the PIO like on
+  the medal games. The game takes its DES key from 0x0000 of the block
+  storage, checks the 16 dwords at 0x0200 against constants of its own
+  (0x020c8884), and checks the first two dwords at 0x20 of the FS8806 EEPROM
+  against seed * 0x81 + 0x3b, with the seeds at 0x0018 of the block storage
+  and 0xf4 of the separate memory. The key is erased in the default contents
+  and the seeds are chosen to match the erased FS8806 EEPROM; the real
+  contents are unknown.
 
 
     TODO:
@@ -165,8 +174,8 @@ has "author=zhangchunleiTJF" in it):
     - Serial security memory: password, access rights, configuration zone
     - xbnz, hzniqiu: unknown inputs, I/O device registers 0x05, 0x22 and 0x23, FS8806 EEPROM
       and key
-    - ddzzcs: I/O device (other block storage magic words and commands, the programs check
-      data in the block storage), register 0x94, inputs, what is on the PIO, video clock
+    - ddzzcs: inputs, DIP switches, counters, what else is on the PIO, video clock, the setup
+      program (relies on the daughterboard QFP, which isn't dumped)
 
 ****************************************************************************/
 
@@ -488,6 +497,7 @@ protected:
 	virtual void word_received();
 	virtual bool command(u16 word) { return false; }
 
+	u8 m_store[0x10000];
 	u8 m_rx_hi;
 	u8 m_rx_lo;
 	u8 m_xfer_state;
@@ -514,7 +524,6 @@ private:
 	u8 m_xfer_sync;
 	u16 m_xfer_addr;
 	u8 m_sda_release;
-	u8 m_store[0x10000];
 };
 
 DEFINE_DEVICE_TYPE_PRIVATE(TJF_IO, tjf_io_device, tjf_io_device, "tjf_io", "TJF I/O device")
@@ -787,6 +796,9 @@ public:
 	virtual void write(offs_t offset, u8 data) override;
 
 protected:
+	medal_io_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock,
+			u16 read_cmd, u16 read_magic, u16 write_cmd, u16 write_magic);
+
 	virtual void device_start() override ATTR_COLD;
 
 	virtual void nvram_default() override;
@@ -797,19 +809,26 @@ protected:
 	virtual void word_received() override;
 	virtual bool command(u16 word) override;
 
+	u8 m_zone[0x100];
+
 private:
 	enum : u8 { XFER_ZONE_READ_ADDR = XFER_DERIVED, XFER_ZONE_READ, XFER_ZONE_WRITE_ADDR, XFER_ZONE_WRITE };
 
 	optional_region_ptr<u8> m_default;
 
 	u8 m_zone_addr;
-	u8 m_zone[0x100];
 };
 
 DEFINE_DEVICE_TYPE_PRIVATE(MEDAL_IO, medal_io_device, medal_io_device, "medal_io", "Medal I/O device")
 
 medal_io_device::medal_io_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
-	tjf_io_device(mconfig, MEDAL_IO, tag, owner, clock, 0x000b, 0x7514, 0x000a, 0x3728),
+	medal_io_device(mconfig, MEDAL_IO, tag, owner, clock, 0x000b, 0x7514, 0x000a, 0x3728)
+{
+}
+
+medal_io_device::medal_io_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock,
+		u16 read_cmd, u16 read_magic, u16 write_cmd, u16 write_magic) :
+	tjf_io_device(mconfig, type, tag, owner, clock, read_cmd, read_magic, write_cmd, write_magic),
 	m_default(*this, DEVICE_SELF),
 	m_zone_addr(0)
 {
@@ -925,6 +944,72 @@ void medal_io_device::write(offs_t offset, u8 data)
 }
 
 
+/***************************************************************************
+
+    I/O device of ddzzcs (T091120A daughterboard)
+
+    Same as the medal games one, with these differences:
+    - block storage: ffff ffff 0009 3829 <addr> followed by 0xff words writes
+      a block, ffff ffff 0007 8726 <addr> then 0xff received words reads one
+      (the game reads the blocks at 0x0000 and 0x0200 at boot)
+    - r 0x94: DIP switches, bit 3 is read by the boot stub to select the
+      program to load
+
+***************************************************************************/
+
+class ddzzcs_io_device : public medal_io_device
+{
+public:
+	ddzzcs_io_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
+
+	auto sw_callback() { return m_sw_cb.bind(); }
+
+	virtual u8 read(offs_t offset) override;
+
+protected:
+	virtual void nvram_default() override;
+
+private:
+	devcb_read8 m_sw_cb;
+};
+
+DEFINE_DEVICE_TYPE_PRIVATE(DDZZCS_IO, ddzzcs_io_device, ddzzcs_io_device, "ddzzcs_io", "TJF T091120A I/O device")
+
+ddzzcs_io_device::ddzzcs_io_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
+	medal_io_device(mconfig, DDZZCS_IO, tag, owner, clock, 0x0007, 0x8726, 0x0009, 0x3829),
+	m_sw_cb(*this, 0xff)
+{
+}
+
+u8 ddzzcs_io_device::read(offs_t offset)
+{
+	if ((offset << 2) == 0x9400)
+		return m_sw_cb();
+
+	return tjf_io_device::read(offset);
+}
+
+void ddzzcs_io_device::nvram_default()
+{
+	medal_io_device::nvram_default();
+
+	// The real contents are unknown. The game checks the 16 dwords at 0x0200 of the block storage
+	// against constants of its own, and the seeds (0x0018 of the block storage, 0xf4 of the separate
+	// memory) are chosen so that seed * 0x81 + 0x3b matches the erased FS8806 EEPROM.
+	static u8 const checked[0x40] = {
+		0x21, 0xf1, 0x54, 0x91, 0x72, 0x21, 0x51, 0x26, 0x00, 0xaf, 0x17, 0xc0, 0x2e, 0x5a, 0xc5, 0x6a,
+		0x00, 0x00, 0x93, 0x07, 0x74, 0x60, 0xaa, 0xa9, 0x00, 0x2b, 0x95, 0x24, 0x00, 0xb2, 0xa5, 0x01,
+		0x8a, 0x44, 0xc4, 0x1d, 0x4d, 0x97, 0xda, 0x38, 0xc4, 0x70, 0xd5, 0xea, 0xb0, 0x64, 0xfa, 0xbf,
+		0x00, 0xa7, 0x60, 0x67, 0xf0, 0xe0, 0x50, 0x10, 0x99, 0x5d, 0x18, 0xd0, 0x00, 0x6a, 0x53, 0xe1,
+	};
+	static u8 const seed[4] = { 0xc4, 0x1d, 0x71, 0x47 };
+
+	std::copy(std::begin(checked), std::end(checked), &m_store[0x0200]);
+	std::copy(std::begin(seed), std::end(seed), &m_store[0x0018]);
+	std::copy(std::begin(seed), std::end(seed), &m_zone[0xf4]);
+}
+
+
 class tjf_state : public driver_device
 {
 public:
@@ -1005,6 +1090,8 @@ public:
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
+
+	void medal_common(machine_config &config) ATTR_COLD;
 
 private:
 	required_device<fs8806_device> m_fs8806;
@@ -1257,6 +1344,22 @@ static INPUT_PORTS_START( medal )
 	PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_UNKNOWN )
 INPUT_PORTS_END
 
+static INPUT_PORTS_START( ddzzcs )
+	PORT_INCLUDE( medal ) // TODO: the T091120A has its own input layout
+
+	PORT_START("SW1") // 0x01549400, the DIP switch test shows bits 0, 7, 6, 1, 5, 4, 2, 3 as SW1:1-8
+	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "SW1:1" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "SW1:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "SW1:7" )
+	PORT_DIPNAME( 0x08, 0x00, "Boot Program" ) PORT_DIPLOCATION("SW1:8") // read by the boot stub
+	PORT_DIPSETTING(    0x00, "Game" )
+	PORT_DIPSETTING(    0x08, "Setup" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "SW1:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "SW1:5" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "SW1:3" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "SW1:2" )
+INPUT_PORTS_END
+
 
 void tjf_state::tjf_common(machine_config &config)
 {
@@ -1314,6 +1417,11 @@ void tjf_medal_state::medal(machine_config &config)
 {
 	MEDAL_IO(config, m_io);
 
+	medal_common(config);
+}
+
+void tjf_medal_state::medal_common(machine_config &config)
+{
 	tjf_common(config);
 
 	m_io->in_callback<1>().set_ioport("SYS");
@@ -1321,13 +1429,16 @@ void tjf_medal_state::medal(machine_config &config)
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &tjf_medal_state::medal_map);
 
-	// the program takes the key from 0x80 of the I/O device memory, erased in the default contents
+	// the programs take the key from the I/O device memory (0x80 of the separate memory in the medal games,
+	// 0x0000 of the block storage in ddzzcs), erased in the default contents
 	FS8806(config, m_fs8806).set_key(0xffffffff'ffffffffU);
 }
 
 void tjf_medal_state::ddzzcs(machine_config &config)
 {
-	medal(config);
+	DDZZCS_IO(config, m_io).sw_callback().set_ioport("SW1");
+
+	medal_common(config);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &tjf_medal_state::ddzzcs_map);
 
@@ -1623,4 +1734,4 @@ GAME( 2005, btlfront, 0, btlfront, btlfront, tjf_state,       init_btlfront, ROT
 
 GAME( 200?, xbnz,     0, medal,    medal,    tjf_medal_state, init_xbnz,     ROT0, "TJF", "Xibu Niuzai",           MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
 GAME( 200?, hzniqiu,  0, medal,    medal,    tjf_medal_state, init_hzniqiu,  ROT0, "TJF", "Huozhuo Niqiu",         MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
-GAME( 200?, ddzzcs,   0, ddzzcs,   medal,    tjf_medal_state, init_ddzzcs,   ROT0, "TJF", "Dou Dizhu Zhi Caishen", MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
+GAME( 200?, ddzzcs,   0, ddzzcs,   ddzzcs,   tjf_medal_state, init_ddzzcs,   ROT0, "TJF", "Dou Dizhu Zhi Caishen", MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
