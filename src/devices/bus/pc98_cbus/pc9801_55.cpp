@@ -238,7 +238,9 @@ void pc9801_55_device::device_start()
 
 void pc9801_55_device::device_reset()
 {
-	m_int_line = 3;
+	// Route the interrupt selected by SW1, as the BIOS does.
+	static constexpr u8 interrupt_lines[8] = { 0, 1, 2, 3, 5, 6, 3, 3 };
+	m_int_line = interrupt_lines[(m_dsw1->read() >> 3) & 7];
 
 	m_rom_bank = 0;
 
