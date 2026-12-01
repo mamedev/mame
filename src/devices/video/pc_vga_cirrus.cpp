@@ -7,8 +7,10 @@
  * TODO:
  * - Original Acumos AVGA1/2 chipsets (Cirrus Logic eventually bought Acumos and rebranded);
  * - Fix or implement hidden DAC modes (15bpp + mixed, true color, others);
+ * \- laguna3d doesn't program a valid SVGA mode, moved around?
  * - zorro/picasso2: many blitting errors, verify HW cursor;
  * - Merge with trs/vis.cpp implementation (CL-GD5200 RAMDAC with custom VGA controller)
+ * - gd5446 RAM detection in win95 is 2MB even if we have 4 hooked up (cfr. Rocket Jockey install);
  *
  */
 
@@ -16,7 +18,6 @@
 #include "pc_vga_cirrus.h"
 
 #include "screen.h"
-
 
 #define LOG_REGS (1U << 1)
 #define LOG_BLIT (1U << 2)
@@ -246,9 +247,10 @@ void cirrus_gd5428_vga_device::crtc_map(address_map &map)
 			LOGMASKED(LOG_REGS, "CR1B: Extended Display Controls %02x\n", data);
 			m_cr1b = data;
 			vga.crtc.start_addr_latch &= ~0x070000;
-			vga.crtc.start_addr_latch |= ((data & 0x01) << 16);
-			vga.crtc.start_addr_latch |= ((data & 0x0c) << 15);
-			vga.crtc.offset = (vga.crtc.offset & 0x00ff) | ((data & 0x10) << 4);
+			vga.crtc.start_addr_latch |= (BIT(data, 3) << 18);
+			vga.crtc.start_addr_latch |= (BIT(data, 2) << 17);
+			vga.crtc.start_addr_latch |= (BIT(data, 0) << 16);
+			vga.crtc.offset = (vga.crtc.offset & 0x00ff) | (BIT(data, 4) << 8);
 			recompute_params();
 		})
 	);
@@ -845,6 +847,7 @@ void cirrus_gd5428_vga_device::recompute_params()
 		clock = ((vga.miscellaneous_output & 0xc) ? xtal*2: xtal*1.75).dvalue();
 	else
 	{
+		// TODO: goes out of tolerance in True Color for gd5446 (~20 Hz)
 		int numerator = m_vclk_num[clocksel] & 0x7f;
 		int denominator = (m_vclk_denom[clocksel] & 0x3e) >> 1;
 		int mul = (m_vclk_denom[clocksel] & 0x01) ? 2 : 1;
@@ -927,15 +930,13 @@ uint16_t cirrus_gd5428_vga_device::offset()
 
 uint32_t cirrus_gd5428_vga_device::latch_start_addr()
 {
-	if (svga.rgb24_en || svga.rgb32_en)
-		return vga.crtc.start_addr_latch >> 1;
-
-	// FIXME: need to explicitly return earlier because rgb8_en is '1' in tandem with these
-	if (svga.rgb15_en || svga.rgb16_en)
-		return vga.crtc.start_addr_latch;
-
-	if (svga.rgb8_en)
+	// all modes wants dword parallelism
+	// TODO: gd5434[_pci] doesn't program a start address on High/True Color modes, flickers at 8bpp
+	// TODO: rgb32 is untested
+	if (svga.rgb8_en || svga.rgb15_en || svga.rgb16_en || svga.rgb24_en || svga.rgb32_en)
+	{
 		return vga.crtc.start_addr_latch << 2;
+	}
 	return vga.crtc.start_addr_latch;
 }
 
@@ -1271,10 +1272,10 @@ uint8_t cirrus_gd5428_vga_device::offset_select(offs_t offset)
 	return gc_bank[sa15 & BIT(gc_mode_ext, 0)];
 }
 
+// TODO: don't repeat stuff present on base class, too many branches (some very sus)
 uint8_t cirrus_gd5428_vga_device::mem_r(offs_t offset)
 {
 	uint32_t addr;
-	uint8_t cur_mode = pc_vga_choosevideomode();
 
 	const uint8_t bank = offset_select(offset);
 
@@ -1286,6 +1287,8 @@ uint8_t cirrus_gd5428_vga_device::mem_r(offs_t offset)
 		return svga_device::mem_linear_r((offset & 0xffff) + bank * 0x10000);
 	}
 
+	// FIXME: not supposed to call this fn in a r/w handler
+	uint8_t cur_mode = pc_vga_choosevideomode();
 	if(gc_locked || offset >= 0x10000 || cur_mode == TEXT_MODE || cur_mode == SCREEN_OFF)
 	{
 		return vga_device::mem_r(offset & 0x1ffff);
@@ -1392,7 +1395,8 @@ uint8_t cirrus_gd5428_vga_device::mem_r(offs_t offset)
 	}
 	else
 	{
-		// TODO: Lines up in 16-colour mode, likely different for 256-colour modes (docs say video addresses are shifted right 3 places)
+		// TODO: Lines up in 16-colour mode, likely different for 256-colour modes
+		// (docs say video addresses are shifted right 3 places)
 		//uint8_t bits = ((gc_mode_ext & 0x08) && (vga.gc.write_mode == 1)) ? 8 : 4;
 
 		uint8_t data = 0;
@@ -1422,7 +1426,6 @@ uint8_t cirrus_gd5428_vga_device::mem_r(offs_t offset)
 void cirrus_gd5428_vga_device::mem_w(offs_t offset, uint8_t data)
 {
 	uint32_t addr;
-	uint8_t cur_mode = pc_vga_choosevideomode();
 
 	if(m_blt_system_transfer)
 	{
@@ -1456,6 +1459,8 @@ void cirrus_gd5428_vga_device::mem_w(offs_t offset, uint8_t data)
 		return;
 	}
 
+	// FIXME: as above
+	uint8_t cur_mode = pc_vga_choosevideomode();
 	if(gc_locked || offset >= 0x10000 || cur_mode == TEXT_MODE || cur_mode == SCREEN_OFF)
 	{
 		vga_device::mem_w(offset & 0x1ffff,data);
@@ -1690,7 +1695,7 @@ void cirrus_gd5430_vga_device::crtc_map(address_map &map)
 			LOGMASKED(LOG_REGS, "CR1D: Overlay Extended Control %02x\n", data);
 			m_cr1d = data;
 			// TODO: '34/'36 onward
-			vga.crtc.start_addr_latch = (vga.crtc.start_addr_latch & 0xf7ffff) | (BIT(data, 7) << 19);
+			vga.crtc.start_addr_latch = (vga.crtc.start_addr_latch & ~0x080000) | (BIT(data, 7) << 19);
 		})
 	);
 }

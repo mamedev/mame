@@ -54,6 +54,7 @@ iteagle_fpga_device::iteagle_fpga_device(const machine_config &mconfig, const ch
 	m_tracky_cb(*this, 0xff),
 	m_gunx_cb(*this, 0xffff),
 	m_guny_cb(*this, 0xffff),
+	m_reset_cb(*this),
 	m_version(0),
 	m_seq_init(0)
 {
@@ -154,6 +155,11 @@ void iteagle_fpga_device::device_reset()
 
 	m_serial0_1.reset();
 	m_serial2_3.reset();
+
+	// drop the interrupts this device drives; one left pending hits the boot ROM before it has a handler
+	m_timer->enable(false);
+	m_cpu->set_input_line(m_irq_num, CLEAR_LINE);
+	m_cpu->set_input_line(m_serial_irq_num, CLEAR_LINE);
 }
 
 void iteagle_fpga_device::update_sequence(uint32_t data)
@@ -356,6 +362,14 @@ void iteagle_fpga_device::fpga_w(offs_t offset, uint32_t data, uint32_t mem_mask
 {
 	COMBINE_DATA(&m_fpga_regs[offset]);
 	switch (offset) {
+		case 0x00/4:
+			// board reset: the boot ROM and the games write 0 here, then spin until the reset happens
+			if (ACCESSING_BITS_0_7) {
+				LOGMASKED(LOG_FPGA, "%s:fpga_w offset %04X = %08X & %08X Board reset\n", machine().describe_context(), offset*4, data, mem_mask);
+				m_reset_cb(1);
+				m_reset_cb(0);
+			}
+			break;
 		case 0x04/4:
 			if (ACCESSING_BITS_0_7) {
 				if ((m_version & 0xff00) == 0x0200)

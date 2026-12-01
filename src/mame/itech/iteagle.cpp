@@ -157,6 +157,9 @@ public:
 	void virtpool(machine_config &config);
 	void carnking(machine_config &config);
 	void bbh2sp(machine_config &config);
+
+private:
+	void board_reset_w(int state);
 };
 
 void iteagle_state::machine_start()
@@ -167,6 +170,13 @@ void iteagle_state::machine_start()
 
 void iteagle_state::machine_reset()
 {
+}
+
+void iteagle_state::board_reset_w(int state)
+{
+	// the FPGA's reset register resets the whole board
+	if (state)
+		machine().schedule_soft_reset();
 }
 
 void iteagle_state::iteagle(machine_config &config)
@@ -196,6 +206,7 @@ void iteagle_state::iteagle(machine_config &config)
 	m_fpga->tracky_callback().set_ioport("TRACKY1");
 	m_fpga->gunx_callback().set_ioport("GUNX1");
 	m_fpga->guny_callback().set_ioport("GUNY1");
+	m_fpga->reset_callback().set(FUNC(iteagle_state::board_reset_w));
 
 	es1373_device &pci_sound(ES1373(config, PCI_ID_SOUND));
 	pci_sound.add_route(0, PCI_ID_SOUND":speaker", 1.0, 0).add_route(1, PCI_ID_SOUND":speaker", 1.0, 1);
