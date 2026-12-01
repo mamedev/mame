@@ -528,9 +528,11 @@ void kn5000_cpanel_device::process_command()
 	// Arm idle detection for INTA-based response delivery.  The sliding
 	// window in sioclk() retriggers on every edge and fires 50µs after
 	// the last edge, handling both firmware phantom bytes and polled modes.
+	// The first wait is 150µs: the phantom byte's clock starts 75-100µs
+	// after the command, and INTA asserted before it lands mid-transmission.
 	if (!m_self_clocking && (m_tx_clock_count > 0 || !m_tx_queue.empty()))
 	{
-		m_idle_detect_timer->adjust(attotime::from_usec(50));
+		m_idle_detect_timer->adjust(attotime::from_usec(150));
 	}
 }
 
@@ -848,10 +850,11 @@ TIMER_CALLBACK_MEMBER(kn5000_cpanel_device::button_scan_callback)
 	if (!m_initialized)
 		return;
 
-	// Don't queue changes while a serial transaction is in progress
+	// Don't queue changes while a serial transaction is in progress,
+	// including between the two bytes of a command
 	if (m_self_clocking || m_inta_asserted)
 		return;
-	if (!m_rx_waiting_for_start)
+	if (!m_rx_waiting_for_start || m_cmd_index != 0)
 		return;
 
 	bool changed = false;
