@@ -188,6 +188,16 @@ int athlonxp_device::address_mode(offs_t address)
 	return 1;
 }
 
+bool athlonxp_device::memory_translate(int spacenum, int intention, offs_t &address, address_space *&target_space)
+{
+	target_space = &space(spacenum);
+	bool ret = true;
+	if (spacenum != AS_IO)
+		ret = i386_translate_address(intention, true, &address, nullptr);
+	address &= m_a20_mask;
+	return ret;
+}
+
 u32 athlonxp_device::debug_read_memory(offs_t offset, u32 mask)
 {
 	offs_t address = offset << 2;
