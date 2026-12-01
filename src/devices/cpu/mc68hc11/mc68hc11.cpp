@@ -68,6 +68,8 @@ mc68hc11_cpu_device::mc68hc11_cpu_device(const machine_config &mconfig, device_t
 	, m_port_input_cb(*this, 0xff)
 	, m_port_output_cb(*this)
 	, m_analog_cb(*this, 0)
+	, m_spi_data_input_cb(*this, 0xff)
+	, m_spi_data_output_cb(*this)
 	, m_spi2_data_input_cb(*this, 0xff)
 	, m_spi2_data_output_cb(*this)
 	, m_ram_view(*this, "ram")
@@ -388,13 +390,26 @@ void mc68hc11_cpu_device::tmsk2_w(uint8_t data)
 template <int N>
 uint8_t mc68hc11_cpu_device::spcr_r()
 {
-	return 0;
+	return (N == 0) ? m_spcr : 0;
+}
+
+void mc68hc11_cpu_device::spcr_w(uint8_t data)
+{
+	m_spcr = data;
+	set_irq_state(0x13, BIT(m_spcr, 7) && BIT(m_spsr, 7));
 }
 
 template <int N>
 uint8_t mc68hc11_cpu_device::spsr_r()
 {
-	return 0x80;
+	if (N == 0 && !m_spi_data_output_cb.isunset())
+	{
+		if (!machine().side_effects_disabled())
+			m_spsr_read = BIT(m_spsr, 7);
+		return m_spsr;
+	}
+	else
+		return 0x80;
 }
 
 template <int N>
@@ -402,6 +417,17 @@ uint8_t mc68hc11_cpu_device::spdr_r()
 {
 	if (N == 1)
 		return m_spi2_data_input_cb();
+	else if (!m_spi_data_output_cb.isunset())
+	{
+		// SPIF is cleared by reading SPSR while it is set, then accessing SPDR
+		if (m_spsr_read && !machine().side_effects_disabled())
+		{
+			m_spsr &= 0x7f;
+			m_spsr_read = false;
+			set_irq_state(0x13, false);
+		}
+		return m_spdr;
+	}
 	else
 		return 0;
 }
@@ -411,6 +437,22 @@ void mc68hc11_cpu_device::spdr_w(uint8_t data)
 {
 	if (N == 1)
 		m_spi2_data_output_cb(data);
+	else if (!m_spi_data_output_cb.isunset())
+	{
+		if (m_spsr_read)
+		{
+			m_spsr &= 0x7f;
+			m_spsr_read = false;
+			set_irq_state(0x13, false);
+		}
+
+		// the byte is exchanged at once, and SPIF follows after eight bit times
+		static const uint8_t RATES[4] = { 2, 4, 16, 32 };
+		m_spi_data_output_cb(data);
+		m_spdr = m_spi_data_input_cb();
+		m_spi_busy = true;
+		m_spi_end = total_cycles() + 8 * RATES[BIT(m_spcr, 0, 2)];
+	}
 }
 
 uint8_t mc68hc11_cpu_device::adctl_r()
@@ -631,7 +673,7 @@ void mc68hc11e1_device::mc68hc11_reg_map(memory_view::memory_view_entry &block, 
 	block(base + 0x24, base + 0x24).rw(FUNC(mc68hc11e1_device::tmsk2_r), FUNC(mc68hc11e1_device::tmsk2_w)); // TMSK2
 	block(base + 0x25, base + 0x25).rw(FUNC(mc68hc11e1_device::tflg2_r), FUNC(mc68hc11e1_device::tflg2_w)); // TFLG2
 	block(base + 0x26, base + 0x26).rw(FUNC(mc68hc11e1_device::pactl_ddra_r), FUNC(mc68hc11e1_device::pactl_ddra_w)); // PACTL
-	block(base + 0x28, base + 0x28).r(FUNC(mc68hc11e1_device::spcr_r<0>)).nopw(); // SPCR
+	block(base + 0x28, base + 0x28).rw(FUNC(mc68hc11e1_device::spcr_r<0>), FUNC(mc68hc11e1_device::spcr_w)); // SPCR
 	block(base + 0x29, base + 0x29).r(FUNC(mc68hc11e1_device::spsr_r<0>)).nopw(); // SPSR
 	block(base + 0x2a, base + 0x2a).rw(FUNC(mc68hc11e1_device::spdr_r<0>), FUNC(mc68hc11e1_device::spdr_w<0>)); // SPDR
 	block(base + 0x2c, base + 0x2c).r(FUNC(mc68hc11e1_device::sccr1_r)).nopw(); // SCCR1
@@ -916,6 +958,12 @@ void mc68hc11_cpu_device::device_start()
 	save_item(NAME(m_irq_asserted));
 	save_item(NAME(m_wait_state));
 	save_item(NAME(m_stop_state));
+	save_item(NAME(m_spcr));
+	save_item(NAME(m_spsr));
+	save_item(NAME(m_spdr));
+	save_item(NAME(m_spsr_read));
+	save_item(NAME(m_spi_busy));
+	save_item(NAME(m_spi_end));
 	save_item(NAME(m_tctl1));
 	save_item(NAME(m_tctl2));
 	save_item(NAME(m_tflg1));
@@ -1022,6 +1070,12 @@ void mc68hc11_cpu_device::device_reset()
 	m_tcnt = 0xffff;
 //  m_por = 1; // for first timer overflow / compare stuff
 	m_tctl1 = 0;
+	m_spcr = 0;
+	m_spsr = 0;
+	m_spdr = 0;
+	m_spsr_read = false;
+	m_spi_busy = false;
+	m_spi_end = 0;
 	m_tctl2 = 0;
 	m_tflg1 = 0;
 	m_tflg2 = 0;
@@ -1152,6 +1206,14 @@ void mc68hc11_cpu_device::check_irq_lines()
 			m_tcnt += add;
 			m_frc_base = cur_time;
 		}
+	}
+
+	if (m_spi_busy && total_cycles() >= m_spi_end)
+	{
+		m_spi_busy = false;
+		m_spsr |= 0x80;
+		if (BIT(m_spcr, 7))
+			set_irq_state(0x13, true);
 	}
 
 	// A masked XIRQ wakes STOP without interrupt service or a pending request.
