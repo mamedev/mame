@@ -383,6 +383,16 @@ ROM_START(slvrball)
 	ROM_DEFAULT_BIOS("bios33")
 ROM_END
 
+ROM_START(slvrball810)
+	SILVERBALL_BIOS
+//  ROM_DEFAULT_BIOS("bios47") // Dumped from an ACORP 694XT1/6VIA85X Rev.2.4 (Intel Celeron G465, 128MB RAM)
+	ROM_DEFAULT_BIOS("bios33")
+
+	DISK_REGION( PCI_IDE_ID":ide1:0:hdd" )
+	// baddump: May contain operator data, check header notes
+	DISK_IMAGE("silverball_8.10", 0, BAD_DUMP SHA1(9ea50479561793ab1a253b2a6b0686755f8a3078))
+ROM_END
+
 //ROM_START(slvrball806)
 //  SILVERBALL_BIOS
 //  ROM_DEFAULT_BIOS("bios29") // The one dumped from the actual machine
@@ -438,6 +448,7 @@ ROM_END
 GAME(199?, slvrball, 0, silverball_i440zx, 0, silverball_state, empty_init, ROT0, "TAB Austria", "Silverball BIOS", MACHINE_NOT_WORKING | MACHINE_IS_BIOS_ROOT )
 
 // years from "VERSION" in HDD root filestamp
+GAME(2003, slvrball810,    slvrball, silverball720_i440zx, 0, silverball_state, empty_init, ROT0, "TAB Austria", "Silverball (8.10)",               MACHINE_NOT_WORKING)
 //GAME(200?, slvrball806,    slvrball, silverball_i440zx, 0, silverball_state, empty_init, ROT0, "TAB Austria", "Silverball (8.01)",               MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING)
 GAME(2002, slvrball720,    slvrball, silverball720_i440zx, 0, silverball_state, empty_init, ROT0, "TAB Austria", "Silverball (7.20)",               MACHINE_NOT_WORKING)
 GAME(2001, slvrball632,    slvrball, silverball632_i440zx, 0, silverball_state, empty_init, ROT0, "TAB Austria", "Silverball (6.32)",               MACHINE_NOT_WORKING)
