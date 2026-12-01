@@ -38,10 +38,12 @@
 
 #include "emu.h"
 
+#include "igs001_002.h"
 #include "igs003.h"
 
 #include "cpu/z180/z180.h"
 #include "cpu/z80/z80.h"
+#include "machine/eepromser.h"
 #include "machine/i8255.h"
 #include "machine/nvram.h"
 #include "sound/ay8910.h"
@@ -51,26 +53,67 @@
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
-#include "tilemap.h"
 
 
 namespace {
 
-class spoker_state : public driver_device
+class spoker_base_state : public driver_device
 {
 public:
-	spoker_state(const machine_config &mconfig, device_type type, const char *tag) :
+	int hopper_r();
+
+protected:
+	spoker_base_state(const machine_config &mconfig, device_type type, const char *tag) :
 		driver_device(mconfig, type, tag),
 		m_maincpu(*this, "maincpu"),
 		m_gfxdecode(*this, "gfxdecode"),
 		m_screen(*this, "screen"),
 		m_palette(*this, "palette"),
-		m_bg_tile_ram(*this, "bg_tile_ram"),
-		m_fg_tile_ram(*this, "fg_tile_ram"),
-		m_fg_color_ram(*this, "fg_color_ram"),
 		m_io_in(*this, "IN%u", 0U),
 		m_dsw(*this, "DSW%u", 1U),
 		m_leds(*this, "led%u", 0U)
+	{ }
+
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
+
+	required_device<cpu_device> m_maincpu;
+	required_device<gfxdecode_device> m_gfxdecode;
+	required_device<screen_device> m_screen;
+	required_device<palette_device> m_palette;
+
+	optional_ioport_array<3> m_io_in;
+	optional_ioport_array<5> m_dsw;
+	output_finder<7> m_leds;
+
+	// common
+	bool m_nmi_ack = false;
+	uint8_t m_out[3]{};
+
+	// spk116it and spk115it specific
+	bool m_video_enable = false;
+	bool m_hopper = false;
+
+	void base(machine_config &config) ATTR_COLD;
+
+	// common
+	void nmi_and_coins_w(uint8_t data);
+	void leds_w(uint8_t data);
+	void nmi_video_leds_w(uint8_t data);
+
+	// spk116it and spk115it specific
+	void video_and_leds_w(uint8_t data);
+
+	void fg_tile(uint16_t data, uint32_t &code, uint32_t &color);
+};
+
+// IGS009 video and I/O (or an Altera CPLD doing the same)
+class spoker_state : public spoker_base_state
+{
+public:
+	spoker_state(const machine_config &mconfig, device_type type, const char *tag) :
+		spoker_base_state(mconfig, type, tag),
+		m_igs009(*this, "igs009")
 	{ }
 
 	void spoker(machine_config &config) ATTR_COLD;
@@ -82,77 +125,78 @@ public:
 	void init_spk120in() ATTR_COLD;
 	void init_3super8() ATTR_COLD;
 
-	int hopper_r();
-
 protected:
 	virtual void machine_start() override ATTR_COLD;
-	virtual void machine_reset() override ATTR_COLD;
-	virtual void video_start() override ATTR_COLD;
 
-	required_device<cpu_device> m_maincpu;
-	required_device<gfxdecode_device> m_gfxdecode;
-	required_device<screen_device> m_screen;
-	required_device<palette_device> m_palette;
+	required_device<igs009_device> m_igs009;
 
-	optional_shared_ptr<uint8_t> m_bg_tile_ram;
+	uint8_t m_dsw_select = 0;
 
-	required_shared_ptr<uint8_t> m_fg_tile_ram;
-	required_shared_ptr<uint8_t> m_fg_color_ram;
-
-	optional_ioport_array<3> m_io_in;
-	optional_ioport_array<5> m_dsw;
-	output_finder<7> m_leds;
-
-	// video related
-	tilemap_t *m_bg_tilemap = nullptr;
-	tilemap_t *m_fg_tilemap = nullptr;
-
-	// common
-	bool m_nmi_ack = false;
-	uint8_t m_out[3]{};
-
-	// spk116it and spk115it specific
-	bool m_video_enable = false;
-	bool m_hopper = false;
-	uint8_t m_igs_magic[2]{};
-
-	// common
-	void bg_tile_w(offs_t offset, uint8_t data);
-	void fg_tile_w(offs_t offset, uint8_t data);
-	void fg_color_w(offs_t offset, uint8_t data);
-	void nmi_and_coins_w(uint8_t data);
-	void leds_w(uint8_t data);
-
-	// spk116it and spk115it specific
-	void video_and_leds_w(uint8_t data);
-	void magic_w(offs_t offset, uint8_t data);
-	uint8_t magic_r();
-
-	TILE_GET_INFO_MEMBER(get_bg_tile_info);
-	TILE_GET_INFO_MEMBER(get_fg_tile_info);
+	uint8_t dsw_r();
 
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
+
+private:
 	void _3super8_portmap(address_map &map) ATTR_COLD;
 	void program_map(address_map &map) ATTR_COLD;
 	void spoker_portmap(address_map &map) ATTR_COLD;
 };
 
-class spokeru_state : public spoker_state
+// IGS009 (jinhuang2) or an Altera EPM3256 CPLD behaving like it (xjinhuang), with a 93C66 EEPROM on its I/O port C
+class xjinhuang_state : public spoker_state
 {
 public:
-	using spoker_state::spoker_state;
+	xjinhuang_state(const machine_config &mconfig, device_type type, const char *tag) :
+		spoker_state(mconfig, type, tag),
+		m_igs003(*this, "igs003"),
+		m_eeprom(*this, "eeprom"),
+		m_service(*this, "SERVICE"),
+		m_ymsnd(*this, "ymsnd")
+	{ }
+
+	void xjinhuang(machine_config &config) ATTR_COLD;
+
+	void init_jinhuang2() ATTR_COLD;
+	void init_xjinhuang() ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+
+private:
+	required_device<igs003_device> m_igs003;
+	required_device<eeprom_serial_93cxx_device> m_eeprom;
+	required_ioport m_service;
+	required_device<ym2413_device> m_ymsnd;
+
+	uint8_t m_input_sel = 0;
+
+	void decrypt_gfx() ATTR_COLD;
+
+	void program_map(address_map &map) ATTR_COLD;
+	void portmap(address_map &map) ATTR_COLD;
+};
+
+// IGS001 + IGS002 video
+class spokeru_state : public spoker_base_state
+{
+public:
+	spokeru_state(const machine_config &mconfig, device_type type, const char *tag) :
+		spoker_base_state(mconfig, type, tag),
+		m_igs001_002(*this, "igs001_002")
+	{ }
 
 	void spokeru(machine_config &config) ATTR_COLD;
 
 	void init_spokeru() ATTR_COLD;
 
 protected:
-	virtual void video_start() override ATTR_COLD;
+	required_device<igs001_002_device> m_igs001_002;
 
 	void portmap(address_map &map) ATTR_COLD;
 
 	void coins_w(uint8_t data);
-	void nmi_video_leds_w(uint8_t data);
+
+	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 
 private:
 	void program_map(address_map &map) ATTR_COLD;
@@ -175,31 +219,6 @@ protected:
 	uint8_t m_input_sel = 0;
 };
 
-class xjinhuang_state : public spokeru_igs003_state
-{
-public:
-	xjinhuang_state(const machine_config &mconfig, device_type type, const char *tag) :
-		spokeru_igs003_state(mconfig, type, tag),
-		m_ymsnd(*this, "ymsnd")
-	{ }
-
-	void xjinhuang(machine_config &config) ATTR_COLD;
-
-	void init_jinhuang2() ATTR_COLD;
-	void init_xjinhuang() ATTR_COLD;
-
-protected:
-	virtual void video_start() override ATTR_COLD;
-
-private:
-	required_device<ym2413_device> m_ymsnd;
-
-	void decrypt_gfx() ATTR_COLD;
-
-	void program_map(address_map &map) ATTR_COLD;
-	void portmap(address_map &map) ATTR_COLD;
-};
-
 class jinhulu2_state : public spokeru_igs003_state
 {
 public:
@@ -210,6 +229,7 @@ public:
 
 	void jinhuang(machine_config &config) ATTR_COLD;
 	void jinhulu2(machine_config &config) ATTR_COLD;
+	void jinhulu2_igs033(machine_config &config) ATTR_COLD;
 
 	void init_dafuwng3() ATTR_COLD;
 	void init_dahuangg() ATTR_COLD;
@@ -223,15 +243,12 @@ public:
 	void init_jinhulu2100gi() ATTR_COLD;
 	void init_sleyuan2() ATTR_COLD;
 
-protected:
-	virtual void video_start() override ATTR_COLD;
-
 private:
 	required_device<ym2149_device> m_ymsnd;
 
 	void nmi_w(uint8_t data);
 
-	TILE_GET_INFO_MEMBER(get_fg_tile_info);
+	void jinhulu2_fg_tile(uint16_t data, uint32_t &code, uint32_t &color);
 
 	void jinhuang_portmap(address_map &map) ATTR_COLD;
 	void portmap(address_map &map) ATTR_COLD;
@@ -240,25 +257,11 @@ private:
 class jb_state : public spokeru_state
 {
 public:
-	jb_state(const machine_config &mconfig, device_type type, const char *tag) :
-		spokeru_state(mconfig, type, tag),
-		m_reel_ram(*this, "reel_ram.%u", 0U),
-		m_reel_scroll_ram(*this, "reel_scroll_ram.%u", 0U)
-	{ }
+	using spokeru_state::spokeru_state;
 
 	void jb(machine_config &config) ATTR_COLD;
 
-protected:
-	virtual void video_start() override ATTR_COLD;
-
 private:
-	required_shared_ptr_array<uint8_t, 3> m_reel_ram;
-	required_shared_ptr_array<uint8_t, 2> m_reel_scroll_ram;
-
-	tilemap_t *m_reel_tilemap[3]{};
-
-	template<uint8_t Reel> TILE_GET_INFO_MEMBER(get_reel_tile_info);
-	template<uint8_t Reel> void reel_ram_w(offs_t offset, uint8_t data);
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 
 	void portmap(address_map &map) ATTR_COLD;
@@ -269,138 +272,47 @@ private:
                                 Video Hardware
 ***************************************************************************/
 
-void spoker_state::bg_tile_w(offs_t offset, uint8_t data)
-{
-	m_bg_tile_ram[offset] = data;
-	m_bg_tilemap->mark_tile_dirty(offset);
-}
-
-TILE_GET_INFO_MEMBER(spoker_state::get_bg_tile_info)
-{
-	int const code = m_bg_tile_ram[tile_index];
-	tileinfo.set(1 + (tile_index & 3), code & 0xff, 0, 0);
-}
-
-TILE_GET_INFO_MEMBER(spoker_state::get_fg_tile_info)
-{
-	int const code = m_fg_tile_ram[tile_index] | (m_fg_color_ram[tile_index] << 8);
-	tileinfo.set(0, code, (4 * (code >> 14) + 3), 0);
-}
-
-TILE_GET_INFO_MEMBER(jinhulu2_state::get_fg_tile_info)
-{
-	int const code = m_fg_tile_ram[tile_index] | ((m_fg_color_ram[tile_index] & 0x1f) << 8);
-	int const col = ((m_fg_color_ram[tile_index] & 0xe0) >> 5) << 1;
-	tileinfo.set(0, code, col, 0);
-}
-
-void spoker_state::fg_tile_w(offs_t offset, uint8_t data)
-{
-	m_fg_tile_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void spoker_state::fg_color_w(offs_t offset, uint8_t data)
-{
-	m_fg_color_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-template<uint8_t Reel>
-TILE_GET_INFO_MEMBER(jb_state::get_reel_tile_info)
-{
-	int const code = m_reel_ram[Reel][tile_index];
-
-	tileinfo.set(1,
-			(code)+ (((tile_index + 1) & 0x3) * 0x100),
-			(code & 0x80) ? 0xc : 0,
-			0);
-}
-
-template<uint8_t Reel>
-void jb_state::reel_ram_w(offs_t offset, uint8_t data)
-{
-	m_reel_ram[Reel][offset] = data;
-	m_reel_tilemap[Reel]->mark_tile_dirty(offset);
-}
-
-void spoker_state::video_start()
-{
-	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(spoker_state::get_bg_tile_info)), TILEMAP_SCAN_ROWS, 8, 32, 128, 8);
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(spoker_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 128, 32);
-	m_fg_tilemap->set_transparent_pen(0);
-}
-
-void spokeru_state::video_start()
-{
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(spokeru_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-}
-
-void xjinhuang_state::video_start()
-{
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(xjinhuang_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 128, 32);
-	m_fg_tilemap->set_transparent_pen(0);
-}
-
-void jinhulu2_state::video_start()
-{
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(jinhulu2_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-}
-
-void jb_state::video_start()
-{
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(jb_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-	m_fg_tilemap->set_transparent_pen(0);
-
-	m_reel_tilemap[0] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(jb_state::get_reel_tile_info<0>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_reel_tilemap[1] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(jb_state::get_reel_tile_info<1>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_reel_tilemap[2] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(jb_state::get_reel_tile_info<2>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-
-	m_reel_tilemap[0]->set_scroll_cols(64);
-	m_reel_tilemap[1]->set_scroll_cols(64);
-	m_reel_tilemap[2]->set_scroll_cols(64);
-}
-
 uint32_t spoker_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 	bitmap.fill(m_palette->black_pen(), cliprect);
-	if (m_bg_tilemap)
-		m_bg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
-	m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	m_igs009->draw_reels(screen, bitmap, cliprect);
+	m_igs009->draw_fg(screen, bitmap, cliprect);
+	return 0;
+}
+
+void spoker_base_state::fg_tile(uint16_t data, uint32_t &code, uint32_t &color)
+{
+	// 14-bit tile number, 2-bit colour
+	code = data & 0x3fff;
+	color = ((data >> 14) << 2) | 3;
+}
+
+void jinhulu2_state::jinhulu2_fg_tile(uint16_t data, uint32_t &code, uint32_t &color)
+{
+	// 13-bit tile number, 3-bit colour, 4bpp tiles
+	code = data & 0x1fff;
+	color = (data >> 13) << 1;
+}
+
+uint32_t spokeru_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
+{
+	m_igs001_002->draw_fg(screen, bitmap, cliprect, TILEMAP_DRAW_OPAQUE);
 	return 0;
 }
 
 uint32_t jb_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 	bitmap.fill(m_palette->black_pen(), cliprect);
-
-	for (int i = 0; i < 0x40; i++)
-	{
-		m_reel_tilemap[0]->set_scrolly(i, m_reel_scroll_ram[0][i + 0x000]);
-		m_reel_tilemap[1]->set_scrolly(i, m_reel_scroll_ram[0][i + 0x040]);
-		m_reel_tilemap[2]->set_scrolly(i, m_reel_scroll_ram[0][i + 0x080]);
-	}
-
-	for (int j = cliprect.top(); j <= cliprect.bottom(); j++)
-	{
-		int const rowenable = m_reel_scroll_ram[1][j];
-
-		// draw top of screen
-		rectangle const clip(cliprect.left(), cliprect.right(), j, j);
-
-		if (rowenable < 3)
-			m_reel_tilemap[rowenable]->draw(screen, bitmap, clip, 0, 0);
-	}
-
-	m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
-
+	m_igs001_002->draw_reels(screen, bitmap, cliprect);
+	m_igs001_002->draw_fg(screen, bitmap, cliprect);
 	return 0;
 }
+
 /***************************************************************************
                                Misc Handlers
 ***************************************************************************/
 
-int spoker_state::hopper_r()
+int spoker_base_state::hopper_r()
 {
 	// FIXME: use a hopper device
 	if (m_hopper) return !(m_screen->frame_number() % 10);
@@ -414,7 +326,7 @@ static void show_out(running_machine &machine, uint8_t *out)
 #endif
 }
 
-void spoker_state::nmi_and_coins_w(uint8_t data)
+void spoker_base_state::nmi_and_coins_w(uint8_t data)
 {
 	if (data & 0x22)
 	{
@@ -451,7 +363,7 @@ void spokeru_state::coins_w(uint8_t data)
 	show_out(machine(), m_out);
 }
 
-void spoker_state::video_and_leds_w(uint8_t data)
+void spoker_base_state::video_and_leds_w(uint8_t data)
 {
 	m_leds[4] = BIT(data, 0); // start?
 	m_leds[5] = BIT(data, 2); // l_bet?
@@ -463,7 +375,7 @@ void spoker_state::video_and_leds_w(uint8_t data)
 	show_out(machine(), m_out);
 }
 
-void spokeru_state::nmi_video_leds_w(uint8_t data)
+void spoker_base_state::nmi_video_leds_w(uint8_t data)
 {
 	m_leds[4] = BIT(data, 0); // start?
 	m_leds[5] = BIT(data, 2); // l_bet?
@@ -493,7 +405,7 @@ void jinhulu2_state::nmi_w(uint8_t data)
 	// TODO: bit 5 is set often
 }
 
-void spoker_state::leds_w(uint8_t data)
+void spoker_base_state::leds_w(uint8_t data)
 {
 	m_leds[0] = BIT(data, 0);  // stop_1
 	m_leds[1] = BIT(data, 1);  // stop_2
@@ -505,45 +417,16 @@ void spoker_state::leds_w(uint8_t data)
 	show_out(machine(), m_out);
 }
 
-void spoker_state::magic_w(offs_t offset, uint8_t data)
+// DIP switches on IGS009 port A, the bank is selected on port B (active low)
+uint8_t spoker_state::dsw_r()
 {
-	m_igs_magic[offset] = data;
-
-	if (offset == 0)
-		return;
-
-	switch (m_igs_magic[0])
+	uint8_t result = 0xff;
+	for (int i = 0; i < 5; i++)
 	{
-		case 0x01:
-			break;
-
-		default:
-			//popmessage("magic %x <- %04x", m_igs_magic[0], data);
-			logerror("%s: warning, writing to igs_magic %02x = %02x\n", machine().describe_context(), m_igs_magic[0], data);
+		if (BIT(~m_dsw_select, i))
+			result &= m_dsw[i].read_safe(0xff);
 	}
-}
-
-uint8_t spoker_state::magic_r()
-{
-	switch (m_igs_magic[0])
-	{
-		case 0x00:
-			{
-				uint8_t result = 0xff;
-				if (BIT(~m_igs_magic[1], 0)) result &= m_dsw[0]->read();
-				if (BIT(~m_igs_magic[1], 1)) result &= m_dsw[1]->read();
-				if (BIT(~m_igs_magic[1], 2)) result &= m_dsw[2]->read();
-				if (BIT(~m_igs_magic[1], 3)) result &= m_dsw[3].read_safe(0xff);
-				if (BIT(~m_igs_magic[1], 4)) result &= m_dsw[4].read_safe(0xff);
-				return result;
-			}
-
-		default:
-			if (!machine().side_effects_disabled())
-				logerror("%s: warning, reading with igs_magic = %02x\n", machine().describe_context(), m_igs_magic[0]);
-	}
-
-	return 0;
+	return result;
 }
 
 /***************************************************************************
@@ -574,15 +457,18 @@ void spoker_state::spoker_portmap(address_map &map)
 	map(0x0000, 0x003f).ram(); // Z180 internal regs
 	map(0x2000, 0x23ff).ram().w(m_palette, FUNC(palette_device::write8)).share("palette");
 	map(0x2400, 0x27ff).ram().w(m_palette, FUNC(palette_device::write8_ext)).share("palette_ext");
-	map(0x3000, 0x33ff).ram().w(FUNC(spoker_state::bg_tile_w)).share(m_bg_tile_ram);
-	map(0x5000, 0x5fff).ram().w(FUNC(spoker_state::fg_tile_w)).share(m_fg_tile_ram);
+	map(0x1000, 0x11ff).rw(m_igs009, FUNC(igs009_device::reel_scroll_r), FUNC(igs009_device::reel_scroll_w));
+	map(0x3000, 0x3fff).rw(m_igs009, FUNC(igs009_device::reel_ram_r), FUNC(igs009_device::reel_ram_w));
+	map(0x4000, 0x407f).rw(m_igs009, FUNC(igs009_device::reel_select_r), FUNC(igs009_device::reel_select_w));
+	map(0x5000, 0x5fff).rw(m_igs009, FUNC(igs009_device::fg_tile_r), FUNC(igs009_device::fg_tile_w));
 	map(0x6480, 0x6483).rw("ppi8255_0", FUNC(i8255_device::read), FUNC(i8255_device::write));    // NMI and coins (w), service (r), coins (r)
 	map(0x6490, 0x6493).rw("ppi8255_1", FUNC(i8255_device::read), FUNC(i8255_device::write));    // buttons 1 (r), video and leds (w), leds (w)
 	map(0x64a0, 0x64a0).portr("BUTTONS2");
 	map(0x64b0, 0x64b1).w("ymsnd", FUNC(ym2413_device::write));
 	map(0x64c0, 0x64c0).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
-	map(0x64d0, 0x64d1).rw(FUNC(spoker_state::magic_r), FUNC(spoker_state::magic_w));    // DSW1-5
-	map(0x7000, 0x7fff).ram().w(FUNC(spoker_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x64d0, 0x64d0).w(m_igs009, FUNC(igs009_device::io_index_w));
+	map(0x64d1, 0x64d1).rw(m_igs009, FUNC(igs009_device::io_data_r), FUNC(igs009_device::io_data_w));
+	map(0x7000, 0x7fff).rw(m_igs009, FUNC(igs009_device::fg_color_r), FUNC(igs009_device::fg_color_w));
 }
 
 void spokeru_state::portmap(address_map &map)
@@ -604,8 +490,8 @@ void spokeru_state::portmap(address_map &map)
 	map(0x5092, 0x5092).w(FUNC(spokeru_state::nmi_video_leds_w));
 	map(0x50b0, 0x50b1).w("ymsnd", FUNC(ym2413_device::write));
 	map(0x50c0, 0x50c0).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
-	map(0x7000, 0x77ff).ram().w(FUNC(spokeru_state::fg_tile_w)).share(m_fg_tile_ram);
-	map(0x7800, 0x7fff).ram().w(FUNC(spokeru_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x7000, 0x77ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x7800, 0x7fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 }
 
 void xjinhuang_state::portmap(address_map &map)
@@ -613,7 +499,7 @@ void xjinhuang_state::portmap(address_map &map)
 	map(0x0000, 0x003f).ram(); // Z180 internal regs
 	map(0x2000, 0x23ff).ram().w(m_palette, FUNC(palette_device::write8)).share("palette");
 	map(0x2400, 0x27ff).ram().w(m_palette, FUNC(palette_device::write8_ext)).share("palette_ext");
-	map(0x5000, 0x5fff).ram().w(FUNC(xjinhuang_state::fg_tile_w)).share(m_fg_tile_ram);
+	map(0x5000, 0x5fff).rw(m_igs009, FUNC(igs009_device::fg_tile_r), FUNC(igs009_device::fg_tile_w));
 	// TODO: jinhuang2 writes the index here and the data at 0x6481, xjinhuang only reads here
 	map(0x6480, 0x6480).r(m_igs003, FUNC(igs003_device::data_r)).w(m_igs003, FUNC(igs003_device::index_w));
 	map(0x6481, 0x6481).w(m_igs003, FUNC(igs003_device::data_w));
@@ -622,8 +508,9 @@ void xjinhuang_state::portmap(address_map &map)
 	map(0x64a2, 0x64a2).w(m_ymsnd, FUNC(ym2413_device::data_w));
 	map(0x64a3, 0x64a3).lw8(NAME([this] (uint8_t data) { m_input_sel = BIT(data, 0); m_ymsnd->address_w(data); }));
 	map(0x64b0, 0x64b0).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
-	map(0x64c0, 0x64c1).rw(FUNC(xjinhuang_state::magic_r), FUNC(xjinhuang_state::magic_w));    // DSW1-3
-	map(0x7000, 0x7fff).ram().w(FUNC(xjinhuang_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x64c0, 0x64c0).w(m_igs009, FUNC(igs009_device::io_index_w));
+	map(0x64c1, 0x64c1).rw(m_igs009, FUNC(igs009_device::io_data_r), FUNC(igs009_device::io_data_w));
+	map(0x7000, 0x7fff).rw(m_igs009, FUNC(igs009_device::fg_color_r), FUNC(igs009_device::fg_color_w));
 }
 
 void jinhulu2_state::portmap(address_map &map)
@@ -640,8 +527,8 @@ void jinhulu2_state::portmap(address_map &map)
 	map(0x5010, 0x5010).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 	map(0x5030, 0x5030).w(m_igs003, FUNC(igs003_device::index_w));
 	map(0x5031, 0x5031).rw(m_igs003, FUNC(igs003_device::data_r), FUNC(igs003_device::data_w));
-	map(0x7000, 0x77ff).ram().w(FUNC(jinhulu2_state::fg_tile_w)).share(m_fg_tile_ram);
-	map(0x7800, 0x7fff).ram().w(FUNC(jinhulu2_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x7000, 0x77ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x7800, 0x7fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 }
 
 void jinhulu2_state::jinhuang_portmap(address_map &map)
@@ -658,28 +545,25 @@ void jb_state::portmap(address_map &map)
 {
 	spokeru_state::portmap(map);
 
-	map(0x1000, 0x10ff).ram().share(m_reel_scroll_ram[1]);
-	map(0x6000, 0x60ff).ram().share(m_reel_scroll_ram[0]);
-	map(0x6800, 0x69ff).ram().w(FUNC(jb_state::reel_ram_w<0>)).share(m_reel_ram[0]);
-	map(0x6a00, 0x6bff).ram().w(FUNC(jb_state::reel_ram_w<1>)).share(m_reel_ram[1]);
-	map(0x6c00, 0x6dff).ram().w(FUNC(jb_state::reel_ram_w<2>)).share(m_reel_ram[2]);
-	map(0x6e00, 0x6fff).nopw(); // hardware seems to support a 4th reel, unused by the dumped game (only writes 0xff)
+	map(0x1000, 0x10ff).rw(m_igs001_002, FUNC(igs001_002_device::reel_select_r), FUNC(igs001_002_device::reel_select_w));
+	map(0x6000, 0x60ff).rw(m_igs001_002, FUNC(igs001_002_device::reel_scroll_r), FUNC(igs001_002_device::reel_scroll_w));
+	map(0x6800, 0x6fff).rw(m_igs001_002, FUNC(igs001_002_device::reel_ram_r), FUNC(igs001_002_device::reel_ram_w));
 	map(0x8000, 0xffff).rom().region("maincpu", 0x10000);
 }
 
 void spoker_state::_3super8_portmap(address_map &map)
 {
-//  map(0x1000, 0x1fff).nopw();
+	map(0x1000, 0x11ff).rw(m_igs009, FUNC(igs009_device::reel_scroll_r), FUNC(igs009_device::reel_scroll_w));
 	map(0x2000, 0x27ff).ram().w(m_palette, FUNC(palette_device::write8)).share("palette");
 	map(0x2800, 0x2fff).ram().w(m_palette, FUNC(palette_device::write8_ext)).share("palette_ext");
-	map(0x3000, 0x33ff).ram().w(FUNC(spoker_state::bg_tile_w)).share(m_bg_tile_ram);
+	map(0x3000, 0x3fff).rw(m_igs009, FUNC(igs009_device::reel_ram_r), FUNC(igs009_device::reel_ram_w));
+	map(0x4000, 0x407f).w(m_igs009, FUNC(igs009_device::reel_select_w)); // reads return the DIP switches
 	map(0x4000, 0x4000).portr("DSW1");
 	map(0x4001, 0x4001).portr("DSW2");
 	map(0x4002, 0x4002).portr("DSW3");
 	map(0x4003, 0x4003).portr("DSW4");
 	map(0x4004, 0x4004).portr("DSW5");
-//  map(0x4000, 0x40ff).nopw();
-	map(0x5000, 0x5fff).ram().w(FUNC(spoker_state::fg_tile_w)).share(m_fg_tile_ram);
+	map(0x5000, 0x5fff).rw(m_igs009, FUNC(igs009_device::fg_tile_r), FUNC(igs009_device::fg_tile_w));
 
 //  The following one (0x6480) should be output. At beginning of code, there is a PPI initialization
 //  setting O-I-I for ports ABC. Except these routines are just a leftover from the original game,
@@ -692,7 +576,7 @@ void spoker_state::_3super8_portmap(address_map &map)
 	map(0x64b0, 0x64b0).w(FUNC(spoker_state::leds_w));
 	map(0x64c0, 0x64c0).nopr(); //irq ack?
 	map(0x64f0, 0x64f0).w(FUNC(spoker_state::nmi_and_coins_w));
-	map(0x7000, 0x7fff).ram().w(FUNC(spoker_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x7000, 0x7fff).rw(m_igs009, FUNC(igs009_device::fg_color_r), FUNC(igs009_device::fg_color_w));
 }
 
 
@@ -783,7 +667,7 @@ static INPUT_PORTS_START( spoker ) // this has every hold key which also does an
 	PORT_START("SERVICE")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_MEMORY_RESET ) // stats, memory
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_CUSTOM  ) PORT_READ_LINE_MEMBER(FUNC(spoker_state::hopper_r)) PORT_NAME("HPSW")   // hopper sensor
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_CUSTOM  ) PORT_READ_LINE_MEMBER(FUNC(spoker_base_state::hopper_r)) PORT_NAME("HPSW")   // hopper sensor
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
 	PORT_SERVICE_NO_TOGGLE( 0x20, IP_ACTIVE_LOW )
@@ -1267,7 +1151,7 @@ static INPUT_PORTS_START( 3super8 )
 
 	PORT_START("IN0")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN  )
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM  ) PORT_READ_LINE_MEMBER(FUNC(spoker_state::hopper_r)) PORT_NAME("HPSW")   // hopper sensor
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM  ) PORT_READ_LINE_MEMBER(FUNC(spoker_base_state::hopper_r)) PORT_NAME("HPSW")   // hopper sensor
 	PORT_SERVICE( 0x04, IP_ACTIVE_LOW )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK ) PORT_NAME("Statistics")
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_COIN1   )
@@ -1441,7 +1325,7 @@ static INPUT_PORTS_START( jb )
 	PORT_START("SERVICE")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_MEMORY_RESET )    // stats, memory
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(FUNC(spoker_state::hopper_r)) PORT_NAME("HPSW")   // hopper sensor
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_MEMBER(FUNC(spoker_base_state::hopper_r)) PORT_NAME("HPSW")   // hopper sensor
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
 	PORT_SERVICE_NO_TOGGLE( 0x20, IP_ACTIVE_LOW )   // test (press during boot)
@@ -1691,17 +1575,11 @@ static const gfx_layout layout3s8_8x8x6 =
 
 static GFXDECODE_START( gfx_spoker )
 	GFXDECODE_ENTRY( "gfx1", 0x00000, layout_8x8x6,  0, 16 )
-	GFXDECODE_ENTRY( "gfx2", 0x04000, layout_8x32x6, 0, 16 )
-	GFXDECODE_ENTRY( "gfx2", 0x08000, layout_8x32x6, 0, 16 )
-	GFXDECODE_ENTRY( "gfx2", 0x0c000, layout_8x32x6, 0, 16 )
 	GFXDECODE_ENTRY( "gfx2", 0x00000, layout_8x32x6, 0, 16 )
 GFXDECODE_END
 
 static GFXDECODE_START( gfx_3super8 )
 	GFXDECODE_ENTRY( "gfx1", 0x00000, layout3s8_8x8x6, 0, 16 )
-	GFXDECODE_ENTRY( "gfx2", 0x04000, layout_8x32x6,   0, 16 )
-	GFXDECODE_ENTRY( "gfx2", 0x08000, layout_8x32x6,   0, 16 )
-	GFXDECODE_ENTRY( "gfx2", 0x0c000, layout_8x32x6,   0, 16 )
 	GFXDECODE_ENTRY( "gfx2", 0x00000, layout_8x32x6,   0, 16 )
 GFXDECODE_END
 
@@ -1745,23 +1623,36 @@ GFXDECODE_END
                            Machine Start & Reset
 ***************************************************************************/
 
-void spoker_state::machine_start()
+void spoker_base_state::machine_start()
 {
 	save_item(NAME(m_nmi_ack));
 	save_item(NAME(m_out));
 	save_item(NAME(m_video_enable));
 	save_item(NAME(m_hopper));
-	save_item(NAME(m_igs_magic));
+}
+
+void spoker_state::machine_start()
+{
+	spoker_base_state::machine_start();
+
+	save_item(NAME(m_dsw_select));
 }
 
 void spokeru_igs003_state::machine_start()
+{
+	spokeru_state::machine_start();
+
+	save_item(NAME(m_input_sel));
+}
+
+void xjinhuang_state::machine_start()
 {
 	spoker_state::machine_start();
 
 	save_item(NAME(m_input_sel));
 }
 
-void spoker_state::machine_reset()
+void spoker_base_state::machine_reset()
 {
 	m_nmi_ack = false;
 	m_hopper = false;
@@ -1773,25 +1664,13 @@ void spoker_state::machine_reset()
                               Machine Drivers
 ***************************************************************************/
 
-void spoker_state::spoker(machine_config &config)
+void spoker_base_state::base(machine_config &config)
 {
 	// basic machine hardware
 	HD64180RP(config, m_maincpu, 12_MHz_XTAL);   // HD64180RP8, 8 MHz?
-	m_maincpu->set_addrmap(AS_PROGRAM, &spoker_state::program_map);
-	m_maincpu->set_addrmap(AS_IO, &spoker_state::spoker_portmap);
-	m_maincpu->set_vblank_int("screen", FUNC(spoker_state::nmi_line_assert));
+	m_maincpu->set_vblank_int("screen", FUNC(spoker_base_state::nmi_line_assert));
 
 	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
-
-	i8255_device &ppi0(I8255A(config, "ppi8255_0"));  // Control 0x8b --> A:out; B:input; C:input.
-	ppi0.out_pa_callback().set(FUNC(spoker_state::nmi_and_coins_w));
-	ppi0.in_pb_callback().set_ioport("SERVICE");
-	ppi0.in_pc_callback().set_ioport("COINS");
-
-	i8255_device &ppi1(I8255A(config, "ppi8255_1"));  // Control 0x90 --> A:input; B:out; C:out.
-	ppi1.in_pa_callback().set_ioport("BUTTONS1");
-	ppi1.out_pb_callback().set(FUNC(spoker_state::video_and_leds_w));
-	ppi1.out_pc_callback().set(FUNC(spoker_state::leds_w));
 
 	// video hardware
 	SCREEN(config, m_screen);
@@ -1799,7 +1678,6 @@ void spoker_state::spoker(machine_config &config)
 	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC(0));
 	m_screen->set_size(512, 256);
 	m_screen->set_visarea(0, 512-1, 0, 256-16-1);
-	m_screen->set_screen_update(FUNC(spoker_state::screen_update));
 	m_screen->set_palette(m_palette);
 
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_spoker);
@@ -1812,33 +1690,69 @@ void spoker_state::spoker(machine_config &config)
 	OKIM6295(config, "oki", XTAL(12'000'000) / 12, okim6295_device::PIN7_HIGH).add_route(ALL_OUTPUTS, "mono", 1.0);
 }
 
+void spoker_state::spoker(machine_config &config)
+{
+	base(config);
+
+	m_maincpu->set_addrmap(AS_PROGRAM, &spoker_state::program_map);
+	m_maincpu->set_addrmap(AS_IO, &spoker_state::spoker_portmap);
+
+	i8255_device &ppi0(I8255A(config, "ppi8255_0"));  // Control 0x8b --> A:out; B:input; C:input.
+	ppi0.out_pa_callback().set(FUNC(spoker_state::nmi_and_coins_w));
+	ppi0.in_pb_callback().set_ioport("SERVICE");
+	ppi0.in_pc_callback().set_ioport("COINS");
+
+	i8255_device &ppi1(I8255A(config, "ppi8255_1"));  // Control 0x90 --> A:input; B:out; C:out.
+	ppi1.in_pa_callback().set_ioport("BUTTONS1");
+	ppi1.out_pb_callback().set(FUNC(spoker_state::video_and_leds_w));
+	ppi1.out_pc_callback().set(FUNC(spoker_state::leds_w));
+
+	m_screen->set_screen_update(FUNC(spoker_state::screen_update));
+
+	IGS009(config, m_igs009, m_gfxdecode);
+	m_igs009->set_fg_tile_callback(FUNC(spoker_state::fg_tile));
+	m_igs009->in_pa_callback().set(FUNC(spoker_state::dsw_r));
+	m_igs009->out_pb_callback().set([this] (uint8_t data) { m_dsw_select = data; });
+}
+
 
 void spokeru_state::spokeru(machine_config &config)
 {
-	spoker(config);
+	base(config);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &spokeru_state::program_map);
 	m_maincpu->set_addrmap(AS_IO, &spokeru_state::portmap);
 	m_maincpu->set_clock(12.288_MHz_XTAL);
 
-	config.device_remove("ppi8255_0");
-	config.device_remove("ppi8255_1");
+	m_screen->set_screen_update(FUNC(spokeru_state::screen_update));
+
+	IGS001_002(config, m_igs001_002, m_gfxdecode);
+	m_igs001_002->set_fg_tile_callback(FUNC(spokeru_state::fg_tile));
 }
 
 
 void xjinhuang_state::xjinhuang(machine_config &config)
 {
-	spoker(config);
+	base(config);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &xjinhuang_state::program_map);
 	m_maincpu->set_addrmap(AS_IO, &xjinhuang_state::portmap);
 
 	m_screen->set_visarea(0, 512-8-1, 0, 256-16-1);
+	m_screen->set_screen_update(FUNC(xjinhuang_state::screen_update));
 
 	m_gfxdecode->set_info(gfx_xjinhuang);
 
-	config.device_remove("ppi8255_0");
-	config.device_remove("ppi8255_1");
+	IGS009(config, m_igs009, m_gfxdecode);
+	m_igs009->set_fg_tile_callback(FUNC(xjinhuang_state::fg_tile));
+	m_igs009->in_pa_callback().set(FUNC(xjinhuang_state::dsw_r));
+	m_igs009->out_pb_callback().set([this] (uint8_t data) { m_dsw_select = data; });
+	m_igs009->in_pc_callback().set(m_eeprom, FUNC(eeprom_serial_93cxx_device::do_read));
+	m_igs009->out_pc_callback().append(m_eeprom, FUNC(eeprom_serial_93cxx_device::cs_write)).bit(3);
+	m_igs009->out_pc_callback().append(m_eeprom, FUNC(eeprom_serial_93cxx_device::di_write)).bit(2);
+	m_igs009->out_pc_callback().append(m_eeprom, FUNC(eeprom_serial_93cxx_device::clk_write)).bit(1);
+
+	EEPROM_93C66_16BIT(config, m_eeprom);
 
 	IGS003(config, m_igs003); // IGS003E
 	m_igs003->in_pa_callback().set_ioport("IN0");
@@ -1854,12 +1768,23 @@ void jinhulu2_state::jinhulu2(machine_config &config)
 
 	m_gfxdecode->set_info(gfx_jinhulu2);
 
+	m_igs001_002->set_fg_tile_callback(FUNC(jinhulu2_state::jinhulu2_fg_tile));
+
 	IGS003(config, m_igs003); // IGS003C
 	// TODO: port A is set as output, port C bits 4-7 are outputs too, purpose unknown
 	m_igs003->in_pc_callback().set_ioport("IN0");
 	m_igs003->out_pb_callback().set(FUNC(jinhulu2_state::nmi_w));
 
 	YM2149(config.replace(), m_ymsnd, 12_MHz_XTAL / 12).add_route(ALL_OUTPUTS, "mono", 1.0);
+}
+
+
+void jinhulu2_state::jinhulu2_igs033(machine_config &config)
+{
+	jinhulu2(config);
+
+	IGS033(config.replace(), m_igs001_002, m_gfxdecode);
+	m_igs001_002->set_fg_tile_callback(FUNC(jinhulu2_state::jinhulu2_fg_tile));
 }
 
 
@@ -2816,36 +2741,36 @@ void spoker_state::init_3super8()
 ***************************************************************************/
 
 //    YEAR   NAME           PARENT    MACHINE   INPUT     STATE           INIT                ROT    COMPANY      FULLNAME                            FLAGS
-GAME( 1996,  spk306us,      0,        spokeru,  spk306us, spokeru_state,  init_spokeru,       ROT0,  "IGS",       "Super Poker (v306US)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk305us,      spk306us, spokeru,  spk305us, spokeru_state,  init_spokeru,       ROT0,  "IGS",       "Super Poker (v305US)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk205us,      spk306us, spokeru,  spk203us, spokeru_state,  init_spokeru,       ROT0,  "IGS",       "Super Poker (v205US)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk203us,      spk306us, spokeru,  spk203us, spokeru_state,  init_spokeru,       ROT0,  "IGS",       "Super Poker (v203US)",                       MACHINE_SUPPORTS_SAVE ) // LS1. 8 203US in test mode
-GAME( 1996,  spk201ua,      spk306us, spokeru,  spk201ua, spokeru_state,  init_spokeru,       ROT0,  "IGS",       "Super Poker (v201UA)",                       MACHINE_SUPPORTS_SAVE ) // still shows 200UA in test mode
-GAME( 1996,  spk200ua,      spk306us, spokeru,  spk200ua, spokeru_state,  init_spokeru,       ROT0,  "IGS",       "Super Poker (v200UA)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk200,        spk306us, spoker,   spk100,   spoker_state,   init_spk100,        ROT0,  "IGS",       "Super Poker (v200)",                         MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk130,        spk306us, spoker,   spk130,   spoker_state,   init_spk100,        ROT0,  "IGS",       "Super Poker (v130)",                         MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk120in,      spk306us, spoker,   spoker,   spoker_state,   init_spk120in,      ROT0,  "IGS",       "Super Poker (v120IN)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk116it,      spk306us, spoker,   spoker,   spoker_state,   init_spk116it,      ROT0,  "IGS",       "Super Poker (v116IT)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk116itmx,    spk306us, spoker,   spoker,   spoker_state,   init_spk114it,      ROT0,  "IGS",       "Super Poker (v116IT-MX)",                    MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk115it,      spk306us, spoker,   spoker,   spoker_state,   init_spk116it,      ROT0,  "IGS",       "Super Poker (v115IT)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk114it,      spk306us, spoker,   spk114it, spoker_state,   init_spk114it,      ROT0,  "IGS",       "Super Poker (v114IT)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk102ua,      spk306us, spokeru,  spk102ua, spokeru_state,  init_spokeru,       ROT0,  "IGS",       "Super Poker (v102UA)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk102u,       spk306us, spoker,   spk102ua, spoker_state,   init_spk100,        ROT0,  "IGS",       "Super Poker (v102U)",                        MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk100,        spk306us, spoker,   spk100,   spoker_state,   init_spk100,        ROT0,  "IGS",       "Super Poker (v100)",                         MACHINE_SUPPORTS_SAVE )
-GAME( 1997,  xjinhuang,     0,        xjinhuang,jinhulu2, xjinhuang_state,init_xjinhuang,     ROT0,  "IGS",       "Xin Jin Huangguan (V400CN)",                 MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // memory map incomplete
-GAME( 1997,  jinhuang2,     0,        xjinhuang,jinhulu2, xjinhuang_state,init_jinhuang2,     ROT0,  "IGS",       "Jin Huangguan II (V310CN)",                  MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // memory map incomplete
-GAME( 1993?, 3super8,       0,        _3super8, 3super8,  spoker_state,   init_3super8,       ROT0,  "<unknown>", "3 Super 8 (Italy)",                          MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // ROMs are badly dumped
-GAME( 1997,  jbell,         0,        jb,       jb,       jb_state,       init_spokeru,       ROT0,  "IGS",       "Jingle Bell (v200US, alternative hardware)", MACHINE_SUPPORTS_SAVE )
-GAME( 1995,  jinhulu2,      0,        jinhulu2, jinhulu2, jinhulu2_state, init_jinhulu2,      ROT0,  "IGS",       "Jin Hu Lu II (v412GS)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // tries to link to something?
-GAME( 1995,  jinhulu2120gi, jinhulu2, jinhulu2, jinhulu2, jinhulu2_state, init_jinhulu2120gi, ROT0,  "IGS",       "Jin Hu Lu II (v120GI)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 1996,  jinhulu2101is, jinhulu2, jinhulu2, jinhulu2, jinhulu2_state, init_jinhulu2101is, ROT0,  "IGS",       "Jin Hu Lu II (v101IS)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // tries to link to something?
-GAME( 1995,  jinhulu2100gi, jinhulu2, jinhulu2, jinhulu2, jinhulu2_state, init_jinhulu2100gi, ROT0,  "IGS",       "Jin Hu Lu II (v100GI)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper, ROM patch
-GAME( 1995,  huahuas2,      0,        jinhulu2, huahuas2, jinhulu2_state, init_huahuas2,      ROT0,  "IGS",       "Huahua Shijie II (v100FI, set 1)",           MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 1995,  huahuas2a,     huahuas2, jinhulu2, huahuas2, jinhulu2_state, init_jinhulu2120gi, ROT0,  "IGS",       "Huahua Shijie II (v100FI, set 2)",           MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // no GFX ROM dump, hopper
-GAME( 1995,  huluw2,        0,        jinhulu2, huluw2,   jinhulu2_state, init_huluw2,        ROT0,  "IGS",       "Hu Lu Wang II (v100KI)",                     MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 1995,  hsheng2,       0,        jinhulu2, jinhulu2, jinhulu2_state, init_hsheng2,       ROT0,  "IGS",       "Hua Shen II (v120DI)",                       MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 1995,  dafuwng3,      0,        jinhulu2, jinhulu2, jinhulu2_state, init_dafuwng3,      ROT0,  "IGS",       "Da Fu Weng III (V130LI)",                    MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 1996,  zuanshiw,      0,        jinhulu2, zuanshiw, jinhulu2_state, init_jinhulu2120gi, ROT0,  "IGS",       "Zuanshi Wutai (V110II)",                     MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 2002,  jinhuang,      0,        jinhuang, jinhuang, jinhulu2_state, init_jinhuang,      ROT0,  "IGS",       "Jin Huangguan",                              MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // different memory map
-GAME( 1998,  sleyuan2,      0,        jinhulu2, jinhulu2, jinhulu2_state, init_sleyuan2,      ROT0,  "IGS",       "Shuiguo Leyuan II (V150UI)",                 MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 1995,  dahuangg,      0,        jinhuang, jinhuang, jinhulu2_state, init_dahuangg,      ROT0,  "IGS",       "Da Huangguan",                               MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1996,  spk306us,      0,        spokeru,         spk306us, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v306US)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk305us,      spk306us, spokeru,         spk305us, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v305US)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk205us,      spk306us, spokeru,         spk203us, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v205US)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk203us,      spk306us, spokeru,         spk203us, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v203US)",                       MACHINE_SUPPORTS_SAVE ) // LS1. 8 203US in test mode
+GAME( 1996,  spk201ua,      spk306us, spokeru,         spk201ua, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v201UA)",                       MACHINE_SUPPORTS_SAVE ) // still shows 200UA in test mode
+GAME( 1996,  spk200ua,      spk306us, spokeru,         spk200ua, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v200UA)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk200,        spk306us, spoker,          spk100,   spoker_state,    init_spk100,        ROT0, "IGS",       "Super Poker (v200)",                         MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk130,        spk306us, spoker,          spk130,   spoker_state,    init_spk100,        ROT0, "IGS",       "Super Poker (v130)",                         MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk120in,      spk306us, spoker,          spoker,   spoker_state,    init_spk120in,      ROT0, "IGS",       "Super Poker (v120IN)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk116it,      spk306us, spoker,          spoker,   spoker_state,    init_spk116it,      ROT0, "IGS",       "Super Poker (v116IT)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk116itmx,    spk306us, spoker,          spoker,   spoker_state,    init_spk114it,      ROT0, "IGS",       "Super Poker (v116IT-MX)",                    MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk115it,      spk306us, spoker,          spoker,   spoker_state,    init_spk116it,      ROT0, "IGS",       "Super Poker (v115IT)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk114it,      spk306us, spoker,          spk114it, spoker_state,    init_spk114it,      ROT0, "IGS",       "Super Poker (v114IT)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk102ua,      spk306us, spokeru,         spk102ua, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v102UA)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk102u,       spk306us, spoker,          spk102ua, spoker_state,    init_spk100,        ROT0, "IGS",       "Super Poker (v102U)",                        MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk100,        spk306us, spoker,          spk100,   spoker_state,    init_spk100,        ROT0, "IGS",       "Super Poker (v100)",                         MACHINE_SUPPORTS_SAVE )
+GAME( 1997,  xjinhuang,     0,        xjinhuang,       jinhulu2, xjinhuang_state, init_xjinhuang,     ROT0, "IGS",       "Xin Jin Huangguan (V400CN)",                 MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // memory map incomplete
+GAME( 1997,  jinhuang2,     0,        xjinhuang,       jinhulu2, xjinhuang_state, init_jinhuang2,     ROT0, "IGS",       "Jin Huangguan II (V310CN)",                  MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // memory map incomplete
+GAME( 1993?, 3super8,       0,        _3super8,        3super8,  spoker_state,    init_3super8,       ROT0, "<unknown>", "3 Super 8 (Italy)",                          MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // ROMs are badly dumped
+GAME( 1997,  jbell,         0,        jb,              jb,       jb_state,        init_spokeru,       ROT0, "IGS",       "Jingle Bell (v200US, alternative hardware)", MACHINE_SUPPORTS_SAVE )
+GAME( 1995,  jinhulu2,      0,        jinhulu2,        jinhulu2, jinhulu2_state,  init_jinhulu2,      ROT0, "IGS",       "Jin Hu Lu II (v412GS)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // tries to link to something?
+GAME( 1995,  jinhulu2120gi, jinhulu2, jinhulu2,        jinhulu2, jinhulu2_state,  init_jinhulu2120gi, ROT0, "IGS",       "Jin Hu Lu II (v120GI)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1996,  jinhulu2101is, jinhulu2, jinhulu2_igs033, jinhulu2, jinhulu2_state,  init_jinhulu2101is, ROT0, "IGS",       "Jin Hu Lu II (v101IS)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // tries to link to something?
+GAME( 1995,  jinhulu2100gi, jinhulu2, jinhulu2,        jinhulu2, jinhulu2_state,  init_jinhulu2100gi, ROT0, "IGS",       "Jin Hu Lu II (v100GI)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper, ROM patch
+GAME( 1995,  huahuas2,      0,        jinhulu2,        huahuas2, jinhulu2_state,  init_huahuas2,      ROT0, "IGS",       "Huahua Shijie II (v100FI, set 1)",           MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1995,  huahuas2a,     huahuas2, jinhulu2_igs033, huahuas2, jinhulu2_state,  init_jinhulu2120gi, ROT0, "IGS",       "Huahua Shijie II (v100FI, set 2)",           MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // no GFX ROM dump, hopper
+GAME( 1995,  huluw2,        0,        jinhulu2,        huluw2,   jinhulu2_state,  init_huluw2,        ROT0, "IGS",       "Hu Lu Wang II (v100KI)",                     MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1995,  hsheng2,       0,        jinhulu2,        jinhulu2, jinhulu2_state,  init_hsheng2,       ROT0, "IGS",       "Hua Shen II (v120DI)",                       MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1995,  dafuwng3,      0,        jinhulu2,        jinhulu2, jinhulu2_state,  init_dafuwng3,      ROT0, "IGS",       "Da Fu Weng III (V130LI)",                    MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1996,  zuanshiw,      0,        jinhulu2,        zuanshiw, jinhulu2_state,  init_jinhulu2120gi, ROT0, "IGS",       "Zuanshi Wutai (V110II)",                     MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 2002,  jinhuang,      0,        jinhuang,        jinhuang, jinhulu2_state,  init_jinhuang,      ROT0, "IGS",       "Jin Huangguan",                              MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // different memory map
+GAME( 1998,  sleyuan2,      0,        jinhulu2,        jinhulu2, jinhulu2_state,  init_sleyuan2,      ROT0, "IGS",       "Shuiguo Leyuan II (V150UI)",                 MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1995,  dahuangg,      0,        jinhuang,        jinhuang, jinhulu2_state,  init_dahuangg,      ROT0, "IGS",       "Da Huangguan",                               MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper

@@ -44,6 +44,8 @@ Grndtour:
 
 #include "emu.h"
 
+#include "igs001_002.h"
+
 #include "cpu/z80/z80.h"
 #include "machine/i8255.h"
 #include "machine/timer.h"
@@ -52,7 +54,6 @@ Grndtour:
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
-#include "tilemap.h"
 
 
 namespace {
@@ -64,122 +65,41 @@ public:
 		driver_device(mconfig, type, tag),
 		m_maincpu(*this,"maincpu"),
 		m_gfxdecode(*this, "gfxdecode"),
-		m_bgvideoram(*this, "bgvideoram"),
-		m_fgvideoram(*this, "fgvideoram")
+		m_igs001_002(*this, "igs001_002")
 	{ }
 
-	void iqblock(machine_config &config);
+	void iqblock(machine_config &config) ATTR_COLD;
+	void grndtour(machine_config &config) ATTR_COLD;
 
-	void init_grndtour();
-	void init_iqblock();
+	void init_grndtour() ATTR_COLD;
+	void init_iqblock() ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
-	virtual void video_start() override ATTR_COLD;
 
 private:
 	required_device<cpu_device> m_maincpu;
 	required_device<gfxdecode_device> m_gfxdecode;
-
-	required_shared_ptr<uint8_t> m_bgvideoram;
-	required_shared_ptr<uint8_t> m_fgvideoram;
+	required_device<igs001_002_device> m_igs001_002;
 
 	uint8_t m_videoenable = 0;
-	uint8_t m_video_type = 0;
 	uint8_t m_prot_a = 0;
 	uint8_t m_prot_a_mode = 0;
 	uint8_t m_prot_b = 0;
-	tilemap_t *m_bg_tilemap = nullptr;
-	tilemap_t *m_fg_tilemap = nullptr;
 
 	uint8_t prot_a_r(offs_t offset);
 	uint8_t prot_b_r(offs_t offset);
 	void irqack_w(uint8_t data);
-	void fgvideoram_w(offs_t offset, uint8_t data);
-	void bgvideoram_w(offs_t offset, uint8_t data);
-	void fgscroll_w(offs_t offset, uint8_t data);
 	void port_c_w(uint8_t data);
+	void grndtour_fg_tile(uint16_t data, uint32_t &code, uint32_t &color);
 
 	TIMER_DEVICE_CALLBACK_MEMBER(irq);
-
-	TILE_GET_INFO_MEMBER(get_bg_tile_info);
-	TILE_GET_INFO_MEMBER(get_fg_tile_info);
 
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	void program_map(address_map &map) ATTR_COLD;
 	void port_map(address_map &map) ATTR_COLD;
 };
-
-
-/***************************************************************************
-
-  Callbacks for the TileMap code
-
-***************************************************************************/
-
-TILE_GET_INFO_MEMBER(iqblock_state::get_bg_tile_info)
-{
-	int const code = m_bgvideoram[tile_index] + (m_bgvideoram[tile_index + 0x800] << 8);
-	tileinfo.set(0,
-			code &(m_video_type ? 0x1fff : 0x3fff),
-			m_video_type? (2 * (code >> 13) + 1) : (4 * (code >> 14) + 3),
-			0);
-}
-
-TILE_GET_INFO_MEMBER(iqblock_state::get_fg_tile_info)
-{
-	int const code = m_fgvideoram[tile_index];
-	tileinfo.set(1,
-			code & 0x7f,
-			(code & 0x80) ? 3 : 0,
-			0);
-}
-
-
-
-/***************************************************************************
-
-  Start the video hardware emulation.
-
-***************************************************************************/
-
-void iqblock_state::video_start()
-{
-	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(iqblock_state::get_bg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(iqblock_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-
-	m_bg_tilemap->set_transparent_pen(0);
-	m_fg_tilemap->set_scroll_cols(64);
-
-	save_item(NAME(m_videoenable));
-}
-
-
-
-/***************************************************************************
-
-  Memory handlers
-
-***************************************************************************/
-
-void iqblock_state::fgvideoram_w(offs_t offset, uint8_t data)
-{
-	m_fgvideoram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void iqblock_state::bgvideoram_w(offs_t offset, uint8_t data)
-{
-	m_bgvideoram[offset] = data;
-	m_bg_tilemap->mark_tile_dirty(offset & 0x7ff);
-}
-
-void iqblock_state::fgscroll_w(offs_t offset, uint8_t data)
-{
-	m_fg_tilemap->set_scrolly(offset, data);
-}
-
 
 
 /***************************************************************************
@@ -191,8 +111,8 @@ void iqblock_state::fgscroll_w(offs_t offset, uint8_t data)
 uint32_t iqblock_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 	if (!m_videoenable) return 0;
-	m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
-	m_bg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	m_igs001_002->draw_reels(screen, bitmap, cliprect);
+	m_igs001_002->draw_fg(screen, bitmap, cliprect);
 
 	return 0;
 }
@@ -284,6 +204,7 @@ uint8_t iqblock_state::prot_b_r(offs_t offset)
 
 void iqblock_state::machine_start()
 {
+	save_item(NAME(m_videoenable));
 	save_item(NAME(m_prot_a));
 	save_item(NAME(m_prot_a_mode));
 	save_item(NAME(m_prot_b));
@@ -331,6 +252,13 @@ void iqblock_state::port_c_w(uint8_t data)
 	// bit 7 could be a second coin counter, but coin 2 doesn't seem to work...
 }
 
+void iqblock_state::grndtour_fg_tile(uint16_t data, uint32_t &code, uint32_t &color)
+{
+	// 14-bit tile number, 2-bit colour
+	code = data & 0x3fff;
+	color = ((data >> 14) << 2) | 3;
+}
+
 void iqblock_state::program_map(address_map &map)
 {
 	map(0x0000, 0xefff).rom();
@@ -353,9 +281,11 @@ void iqblock_state::port_map(address_map &map)
 	map(0x50a0, 0x50a0).portr("SW1");
 	map(0x50b0, 0x50b1).w("ymsnd", FUNC(ym2413_device::write)); // UM3567_data_port_0_w
 	map(0x50c0, 0x50c0).w(FUNC(iqblock_state::irqack_w));
-	map(0x6000, 0x603f).w(FUNC(iqblock_state::fgscroll_w));
-	map(0x6800, 0x69ff).w(FUNC(iqblock_state::fgvideoram_w)).share(m_fgvideoram); // initialized up to 6fff... bug or larger tilemap?
-	map(0x7000, 0x7fff).ram().w(FUNC(iqblock_state::bgvideoram_w)).share(m_bgvideoram);
+	map(0x1000, 0x10ff).w(m_igs001_002, FUNC(igs001_002_device::reel_select_w));
+	map(0x6000, 0x603f).w(m_igs001_002, FUNC(igs001_002_device::reel_scroll_w));
+	map(0x6800, 0x6fff).w(m_igs001_002, FUNC(igs001_002_device::reel_ram_w));
+	map(0x7000, 0x77ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x7800, 0x7fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 	map(0x8000, 0xffff).rom().region("bgmaps", 0);
 }
 
@@ -593,10 +523,19 @@ void iqblock_state::iqblock(machine_config &config)
 	GFXDECODE(config, m_gfxdecode, "palette", gfx_iqblock);
 	PALETTE(config, "palette").set_format(palette_device::xBGR_555, 1024);
 
+	IGS001_002(config, m_igs001_002, m_gfxdecode);
+
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
 	YM2413(config, "ymsnd", 3.579545_MHz_XTAL).add_route(ALL_OUTPUTS, "mono", 1.0);
+}
+
+void iqblock_state::grndtour(machine_config &config)
+{
+	iqblock(config);
+
+	m_igs001_002->set_fg_tile_callback(FUNC(iqblock_state::grndtour_fg_tile));
 }
 
 
@@ -715,7 +654,6 @@ void iqblock_state::init_iqblock()
 		if ((i & 0x0090) == 0x0010) rom[i] ^= 0x20;
 	}
 
-	m_video_type = 1;
 }
 
 void iqblock_state::init_grndtour()
@@ -729,11 +667,10 @@ void iqblock_state::init_grndtour()
 		if ((i & 0x0060) == 0x0040) rom[i] ^= 0x20;
 	}
 
-	m_video_type = 0;
 }
 
 } // anonymous namespace
 
 
-GAME( 1993, iqblock,  0, iqblock, iqblock,  iqblock_state, init_iqblock,  ROT0, "IGS", "IQ-Block (V100U)",   MACHINE_SUPPORTS_SAVE )
-GAME( 1993, grndtour, 0, iqblock, grndtour, iqblock_state, init_grndtour, ROT0, "IGS", "Grand Tour (V100U)", MACHINE_SUPPORTS_SAVE )
+GAME( 1993, iqblock,  0, iqblock,  iqblock,  iqblock_state, init_iqblock,  ROT0, "IGS", "IQ-Block (V100U)",   MACHINE_SUPPORTS_SAVE )
+GAME( 1993, grndtour, 0, grndtour, grndtour, iqblock_state, init_grndtour, ROT0, "IGS", "Grand Tour (V100U)", MACHINE_SUPPORTS_SAVE )
