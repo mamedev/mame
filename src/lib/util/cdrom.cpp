@@ -1941,11 +1941,18 @@ std::error_condition cdrom_file::parse_nero(std::string_view tocfname, toc &outt
 			// skip second chunk size and UPC code
 			fseek(infile, 20, SEEK_CUR);
 
-			uint8_t start, end;
+			uint8_t start = 0, end = 0;
 			fread(&start, 1, 1, infile);
 			fread(&end, 1, 1, infile);
 
 //          printf("Start track %d  End track: %d\n", start, end);
+
+			if (!start || (end < start) || (end > MAX_TRACKS))
+			{
+				osd_printf_error("ERROR: Invalid track range %u-%u in Nero image\n", unsigned(start), unsigned(end));
+				fclose(infile);
+				return chd_file::error::INVALID_DATA;
+			}
 
 			outtoc.numtrks = (end-start) + 1;
 
@@ -1962,6 +1969,13 @@ std::error_condition cdrom_file::parse_nero(std::string_view tocfname, toc &outt
 				index0 = read_uint64(infile);
 				index1 = read_uint64(infile);
 				track_end = read_uint64(infile);
+
+				if (!size)
+				{
+					osd_printf_error("ERROR: Invalid sector size 0 for track %d in Nero image\n", track);
+					fclose(infile);
+					return chd_file::error::INVALID_DATA;
+				}
 
 //              printf("Track %d: sector size %d mode %x index0 %llx index1 %llx track_end %llx (pregap %d sectors, length %d sectors)\n", track, size, mode, index0, index1, track_end, (uint32_t)(index1-index0)/size, (uint32_t)(track_end-index1)/size);
 				outinfo.track[track-1].fname.assign(tocfname);
