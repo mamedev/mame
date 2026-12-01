@@ -607,7 +607,7 @@ void p5txla_state::p5txla(machine_config &config)
 
 	// FSB 66 MHz
 	PCI_ROOT(config, "pci");
-	// 64MB for Taito Wolf HW, to be checked for base p5txla
+	// 64MB for Taito Wolf HW, 3x SDRAM/EDO types, max 256MB
 	I82439TX(config, "pci:00.0", m_maincpu, 64*1024*1024);
 
 	// TODO: 82371AB
@@ -622,11 +622,11 @@ void p5txla_state::p5txla(machine_config &config)
 	// FIXME: determine ISA bus clock
 	ISA16_SLOT(config, "board1", 0, "pci:07.0:isabus", isa_internal_devices, "w83877tf", true).set_option_machine_config("w83877tf", winbond_superio_config);
 	ISA16_SLOT(config, "board2", 0, "pci:07.0:isabus", isa_internal_devices, "p5txla_mb", true);
+	// TODO: on PISA proprietary riser, 4x ISA and 3x PCI slots
 	ISA16_SLOT(config, "isa1",   0, "pci:07.0:isabus", pc_isa16_cards, nullptr, false);
 	ISA16_SLOT(config, "isa2",   0, "pci:07.0:isabus", pc_isa16_cards, nullptr, false);
 	ISA16_SLOT(config, "isa3",   0, "pci:07.0:isabus", pc_isa16_cards, nullptr, false);
 	ISA16_SLOT(config, "isa4",   0, "pci:07.0:isabus", pc_isa16_cards, nullptr, false);
-	ISA16_SLOT(config, "isa5",   0, "pci:07.0:isabus", pc_isa16_cards, nullptr, false);
 
 	rs232_port_device& serport0(RS232_PORT(config, "serport0", isa_com, nullptr)); // "microsoft_mouse"));
 	serport0.rxd_handler().set("board1:w83877tf", FUNC(w83877tf_device::rxd1_w));
