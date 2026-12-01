@@ -1502,20 +1502,16 @@ u16 sis6326_vga_device::line_compare_mask()
 
 uint8_t sis6326_vga_device::get_video_depth()
 {
-	switch(pc_vga_choosevideomode())
-	{
-		case VGA_MODE:
-		case RGB8_MODE:
-			return 8;
-		case RGB15_MODE:
-		case RGB16_MODE:
-			return 16;
-		case RGB24_MODE:
-			return 24;
-		case RGB32_MODE:
-			return 32;
-	}
-	return 0;
+	if (svga.rgb32_en)
+		return 32;
+
+	if (svga.rgb24_en)
+		return 24;
+
+	if (svga.rgb16_en || svga.rgb15_en)
+		return 16;
+
+	return 8;
 }
 
 uint8_t sis6326_vga_device::mem_r(offs_t offset)
