@@ -16,6 +16,7 @@ TODO:
 #include "mc68hc11.h"
 #include "hc11dasm.h"
 
+#include <algorithm>
 #include <bit>
 #include <tuple>
 
@@ -319,6 +320,62 @@ uint8_t mc68hc11_cpu_device::tctl1_r()
 void mc68hc11_cpu_device::tctl1_w(uint8_t data)
 {
 	m_tctl1 = data;
+}
+
+void mc68hc11_cpu_device::cforc_w(uint8_t data)
+{
+	// forced compares act on the pins without setting the flags
+	for (int i = 1; i < 5; i++)
+		if (BIT(data, 7 - i))
+			output_compare(i);
+	if (BIT(data, 7))
+		output_compare(0);
+}
+
+uint8_t mc68hc11_cpu_device::oc1m_r()
+{
+	return m_oc1m;
+}
+
+void mc68hc11_cpu_device::oc1m_w(uint8_t data)
+{
+	m_oc1m = data & 0xf8;
+}
+
+uint8_t mc68hc11_cpu_device::oc1d_r()
+{
+	return m_oc1d;
+}
+
+void mc68hc11_cpu_device::oc1d_w(uint8_t data)
+{
+	m_oc1d = data & 0xf8;
+}
+
+void mc68hc11_cpu_device::output_compare(int which)
+{
+	uint8_t data = m_port_data[0];
+	if (which == 0)
+	{
+		// OC1 drives the port A pins selected by OC1M to the levels in OC1D
+		data = (data & ~m_oc1m) | (m_oc1d & m_oc1m);
+	}
+	else
+	{
+		// OC2-OC5 act on PA6-PA3 as selected by TCTL1
+		const uint8_t mask = 0x80 >> which;
+		switch (BIT(m_tctl1, 8 - (which << 1), 2))
+		{
+		case 1: data ^= mask; break;
+		case 2: data &= ~mask; break;
+		case 3: data |= mask; break;
+		}
+	}
+
+	const uint8_t dir = m_port_dir[0];
+	const uint8_t old_data = std::exchange(m_port_data[0], data);
+	if ((old_data & dir) != (data & dir))
+		m_port_output_cb[0](0, data & dir, dir);
 }
 
 uint8_t mc68hc11_cpu_device::tctl2_r()
@@ -664,6 +721,9 @@ void mc68hc11e1_device::mc68hc11_reg_map(memory_view::memory_view_entry &block, 
 	block(base + 0x08, base + 0x08).rw(FUNC(mc68hc11e1_device::port_r<3>), FUNC(mc68hc11e1_device::port_w<3>)); // PORTD
 	block(base + 0x09, base + 0x09).rw(FUNC(mc68hc11e1_device::ddr_r<3>), FUNC(mc68hc11e1_device::ddr_w<3>)); // DDRD
 	block(base + 0x0a, base + 0x0a).r(FUNC(mc68hc11e1_device::port_r<4>)); // PORTE
+	block(base + 0x0b, base + 0x0b).w(FUNC(mc68hc11e1_device::cforc_w)); // CFORC
+	block(base + 0x0c, base + 0x0c).rw(FUNC(mc68hc11e1_device::oc1m_r), FUNC(mc68hc11e1_device::oc1m_w)); // OC1M
+	block(base + 0x0d, base + 0x0d).rw(FUNC(mc68hc11e1_device::oc1d_r), FUNC(mc68hc11e1_device::oc1d_w)); // OC1D
 	block(base + 0x0e, base + 0x0f).rw(FUNC(mc68hc11e1_device::tcnt_r), FUNC(mc68hc11e1_device::tcnt_w)); // TCNT
 	block(base + 0x16, base + 0x1f).rw(FUNC(mc68hc11e1_device::toc_r), FUNC(mc68hc11e1_device::toc_w)); // TOC1-TOC4, TI4/O5
 	block(base + 0x20, base + 0x20).rw(FUNC(mc68hc11e1_device::tctl1_r), FUNC(mc68hc11e1_device::tctl1_w)); // TCTL1
@@ -958,6 +1018,8 @@ void mc68hc11_cpu_device::device_start()
 	save_item(NAME(m_irq_asserted));
 	save_item(NAME(m_wait_state));
 	save_item(NAME(m_stop_state));
+	save_item(NAME(m_oc1m));
+	save_item(NAME(m_oc1d));
 	save_item(NAME(m_spcr));
 	save_item(NAME(m_spsr));
 	save_item(NAME(m_spdr));
@@ -1070,6 +1132,8 @@ void mc68hc11_cpu_device::device_reset()
 	m_tcnt = 0xffff;
 //  m_por = 1; // for first timer overflow / compare stuff
 	m_tctl1 = 0;
+	m_oc1m = 0;
+	m_oc1d = 0;
 	m_spcr = 0;
 	m_spsr = 0;
 	m_spdr = 0;
@@ -1186,6 +1250,10 @@ void mc68hc11_cpu_device::check_irq_lines()
 					set_irq_state(0x07, true);
 			}
 
+			// Several compares can fall inside one instruction.  Their pin actions are
+			// applied in the order they happen, and OC1 wins when two happen together.
+			int order[5];
+			int count = 0;
 			for (int i = 0; i < 5; i++)
 			{
 				if (add >= uint16_t(m_toc[i] - m_tcnt))
@@ -1193,8 +1261,18 @@ void mc68hc11_cpu_device::check_irq_lines()
 					m_tflg1 |= 0x80 >> i;
 					if (BIT(m_tmsk1, 7 - i))
 						set_irq_state(0x0b + i, true);
+					order[count++] = i;
 				}
 			}
+			std::sort(order, order + count,
+					[this] (int a, int b)
+					{
+						const uint16_t ta = m_toc[a] - m_tcnt;
+						const uint16_t tb = m_toc[b] - m_tcnt;
+						return (ta != tb) ? (ta < tb) : (a > b);
+					});
+			for (int i = 0; i < count; i++)
+				output_compare(order[i]);
 
 			if (add >= 0x10000 - m_tcnt)
 			{

@@ -84,6 +84,7 @@ protected:
 	virtual std::unique_ptr<util::disasm_interface> create_disassembler() override;
 
 	void set_irq_state(uint8_t irqn, bool state);
+	void output_compare(int which);
 
 	virtual void mc68hc11_reg_map(memory_view::memory_view_entry &block, offs_t base) = 0;
 
@@ -112,6 +113,11 @@ protected:
 	void pactl_w(uint8_t data);
 	uint8_t pactl_ddra_r();
 	void pactl_ddra_w(uint8_t data);
+	void cforc_w(uint8_t data);
+	uint8_t oc1m_r();
+	void oc1m_w(uint8_t data);
+	uint8_t oc1d_r();
+	void oc1d_w(uint8_t data);
 	template <int N> uint8_t spcr_r();
 	void spcr_w(uint8_t data);
 	template <int N> uint8_t spsr_r();
@@ -202,6 +208,8 @@ private:
 	uint8_t m_tctl2;
 	uint8_t m_tflg1;
 	uint8_t m_tmsk1;
+	uint8_t m_oc1m;
+	uint8_t m_oc1d;
 	uint8_t m_spcr;
 	uint8_t m_spsr;
 	uint8_t m_spdr;
