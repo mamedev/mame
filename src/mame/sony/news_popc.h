@@ -26,6 +26,7 @@ public:
 	void map(address_map &map) ATTR_COLD;
 
 	auto vsync_irq_callback() { return m_vsync_irq.bind(); }
+	auto command_irq_callback() { return m_command_irq.bind(); }
 
 protected:
 	virtual void device_start() override ATTR_COLD;
@@ -43,6 +44,7 @@ private:
 	required_region_ptr<u16> m_kanji_rom;
 
 	devcb_write_line m_vsync_irq;
+	devcb_write_line m_command_irq;
 
 	// VRAM consists of 32 MB81461-12PSZ 64K x 4 bit dual-port DRAMs.
 	// Each WSC-SBLT channel is connected to 4 chips to have 8 64K x 16 bit planes
@@ -82,9 +84,10 @@ private:
 		// req will be more important.
 		bool req = false;  // FB executing op
 		bool exec = false; // FB executing command
-		bool vsync = false; // VSync active
+		bool vsync = false; // VSync active latch
 		bool vsync_irq = false; // VSync IRQ triggered
-		bool command_complete = false; // Command complete IRQ triggered
+		bool command_complete = false; // Command completed latch
+		bool command_irq = false; // Command complete IRQ triggered
 
 		// Configuration flags
 		bool x_direction = false; // true = left -> right
@@ -106,6 +109,7 @@ private:
 		uint16_t dest_words_left = 0;
 		uint16_t mask1 = 0;
 		uint16_t mask2 = 0;
+		uint16_t pixel_data;
 		bool prime = false;
 		bool prime_pending = false; // /PRED - when src phase > dst phase, there are two source words needed to get/set first dst/src (or one source word that needs to be shifted for alignment purposes)
 
@@ -144,7 +148,7 @@ private:
 			return ctrl & 0x8;
 		}
 
-		bool command_complete_irq_enabled() const
+		bool command_irq_enabled() const
 		{
 			return ctrl & 0x10;
 		}
@@ -199,7 +203,7 @@ private:
 	void source_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 	void limit_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 	void rop_config_w(offs_t offset, uint16_t data, uint16_t mem_mask);
-	void pixel_w(offs_t offset, uint16_t data, uint16_t mem_mask);
+	void pixel_w(uint16_t data);
 	uint16_t fifo_r(offs_t offset, uint16_t mem_mask);
 	void fifo_w(uint16_t data);
 	uint16_t status_r();

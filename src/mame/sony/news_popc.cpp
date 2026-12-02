@@ -35,7 +35,7 @@
 #define LOG_ROP (1U << 2)
 #define LOG_DATA (1U << 3)
 
-#define VERBOSE (LOG_CTRL)
+#define VERBOSE (LOG_CTRL | LOG_ROP | LOG_GENERAL)
 #include "logmacro.h"
 
 #include <array>
@@ -103,6 +103,7 @@ news_popc_device::news_popc_device(const machine_config &mconfig, const char *ta
 																												 m_crtc(*this, "crtc"),
 																												 m_kanji_rom(*this, "krom"),
 																												 m_vsync_irq(*this),
+																												 m_command_irq(*this),
 																												 m_vram{
 																													 {*this, "vramp0", 0x100000 / 8, ENDIANNESS_BIG},
 																													 {*this, "vramp1", 0x100000 / 8, ENDIANNESS_BIG},
@@ -120,7 +121,7 @@ void news_popc_device::map(address_map &map)
 	map(0x00000, 0x00001).rw(FUNC(news_popc_device::status_r), FUNC(news_popc_device::ctrl_w));
 	map(0x02000, 0x02001).m(m_crtc, FUNC(hd6345_device::map)).mirror(0xfe); // mirror is a guess
 	map(0x04000, 0x04007).m(m_ramdac, FUNC(bt458_device::map)).umask32(0x00ff00ff);
-	map(0x20000, 0x27fff).w(FUNC(news_popc_device::rop_config_w));
+	map(0x20000, 0x27fff).w(FUNC(news_popc_device::rop_config_w)); // TODO: data register reads
 	map(0x28000, 0x2ffff).w(FUNC(news_popc_device::destination_w));
 	map(0x30000, 0x37fff).w(FUNC(news_popc_device::source_w));
 	map(0x38000, 0x3ffff).w(FUNC(news_popc_device::limit_w));
@@ -190,9 +191,12 @@ void news_popc_device::device_add_mconfig(machine_config &config)
 	HD6345(config, m_crtc, 64.0_MHz_XTAL / 16);
 	m_crtc->out_vsync_callback().set([this](int state)
 									 {
-										m_state.vsync = state;
-										update_irq();
-									 });
+										if (state)
+										{
+											// TODO: does this clear automatically? Probably not
+											m_state.vsync = state;
+											update_irq();
+										} });
 	m_crtc->set_char_width(16);
 	m_crtc->set_show_border_area(false);
 }
@@ -373,7 +377,14 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 	}
 	case 0x5: // Write Data Register
 		LOGMASKED(LOG_ROP, "\twrite data register -> 0x%x\n", data);
-		fifo_w(data);
+		if (m_state.pixel_mode)
+		{
+			m_state.pixel_data = data; // TODO: if execute is not set, it probably just loads the data register (AMSKSEL/DOTM?)
+		}
+		else
+		{
+			fifo_w(data);
+		}
 		break;
 	case 0x6: // Write Plane Register
 	case 0x7: // Write Plane Register (DSC-008 driver writes to 0x6, but manual states 0x7 is the register)
@@ -390,10 +401,10 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 	}
 }
 
-void news_popc_device::pixel_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+void news_popc_device::pixel_w(uint16_t data)
 {
-	LOGMASKED(LOG_ROP, "(%s) pixel_w(0x%x, 0x%x)\n", machine().describe_context(), offset, data);
-	check_mem_mask(mem_mask);
+	LOGMASKED(LOG_ROP, "(%s) pixel_w(0x%x)\n", machine().describe_context(), data);
+	// TODO: remove redundant checks like these here and elsewhere
 	if (!m_state.enabled())
 	{
 		logerror("%s pixel_w: framebuffer not enabled\n", machine().describe_context());
@@ -405,28 +416,22 @@ void news_popc_device::pixel_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 		logerror("%s pixel_w: Pixel write in word mode\n", machine().describe_context());
 	}
 
-	// Set pixel to 1 at X (data), Y (offset[12:1])
-	const uint16_t x = x_address(data);
-	const uint16_t y = y_address(offset);
-	const uint32_t word_offset = coordinate_to_word_offset(x, y);
-	const uint16_t x_bit = x_to_pixel_offset(x);
-	// const uint8_t destination = BIT(m_vram[word_offset], x_bit);
-
-	// Use the result of the ROP engine before setting the pixel
-	// const bool new_state = execute_rop(m_state.rop_function, 1, destination) & 1;
-	// LOGMASKED(LOG_DATA, "pixel_w(0x%x, 0x%x) => Change (0x%x, 0x%x) from %u to %u\n", offset, data, x, y, destination, new_state ? 1u : 0u);
-
-	// Set desired pixel
-	// uint16_t pixel = m_vram[word_offset];
-	// pixel = (pixel & ~(1U << x_bit)) | ((new_state ? 1U : 0U) << x_bit);
-	// m_vram[word_offset] = pixel;
+	// TODO: switch this to use the destination x/y value
+	const uint32_t word_offset = coordinate_to_word_offset(m_state.destination_x, m_state.destination_y);
+	const uint16_t x_bit = x_to_pixel_offset(m_state.destination_x);
 
 	// TODO: this is temporary
-	execute_all([&](plane_id plane)
-				{ 
-		uint16_t pixel = m_vram[plane][word_offset];
-		pixel = (pixel & ~(1U << x_bit)) | (((data & (1U << x_bit)) ? 1U : 0U) << x_bit);
-		m_vram[plane][word_offset] = pixel; });
+	execute_with_mask([&](plane_id plane)
+					  {
+						const uint8_t destination = BIT(m_vram[plane][word_offset], x_bit);
+
+						// Use the result of the ROP engine before setting the pixel
+						const bool new_state = execute_rop(m_state.rop_function[plane], data, destination) & 1;
+						// LOGMASKED(LOG_DATA, "pixel_w(0x%x, 0x%x) => Change (0x%x, 0x%x) from %u to %u\n", offset, data, x, y, destination, new_state ? 1u : 0u);
+						uint16_t pixel = m_vram[plane][word_offset];
+						pixel = (pixel & ~(1U << x_bit)) | ((new_state ? 1U : 0U) << x_bit);
+						m_vram[plane][word_offset] = pixel;
+					  });
 }
 
 uint16_t news_popc_device::fifo_r(offs_t offset, uint16_t mem_mask)
@@ -565,6 +570,17 @@ void news_popc_device::ctrl_w(uint16_t data)
 		LOGMASKED(LOG_CTRL, "\t\tROM %s, VSIRQ %s, ROPIRQ %s\n", m_state.ctrl & 0x2 ? "enabled" : "disabled", m_state.ctrl & 0x8 ? "enabled" : "disabled", m_state.ctrl & 0x10 ? "enabled" : "disabled");
 	}
 
+	// IRQ enable bits also clear their latches
+	if (!m_state.vsync_irq_enabled())
+	{
+		m_state.vsync = false;
+	}
+
+	if (!m_state.command_irq_enabled())
+	{
+		m_state.command_complete = false;
+	}
+
 	update_irq(); // IRQ enable bits might have changed
 }
 
@@ -588,6 +604,18 @@ void news_popc_device::check_operation_start(offs_t offset)
 {
 	if (!execution_requested(offset))
 	{
+		return;
+	}
+
+	if (m_state.pixel_mode)
+	{
+		// pixel mode operations run immediately. If there is a pixel-mode fb->fb or plane->fb copy,
+		// this doesn't cover that case. The hardware might allow this even if NEWS-OS doesn't use it.
+		if (m_state.is_fb_to_fb() || m_state.plane_copy) {
+			fatalerror("pixel copy not implemented"); // TODO: figure out if this is valid
+		}
+
+		pixel_w(m_state.pixel_data);
 		return;
 	}
 
@@ -988,17 +1016,25 @@ void news_popc_device::end_operation()
 	// This may not be accurate. Hardware confirmation is needed.
 	m_state.source_x &= ~0xf;
 	m_state.destination_x &= ~0xf;
+
+	update_irq();
 }
 
 void news_popc_device::update_irq()
 {
 	const bool vsync_irq_state = m_state.vsync_irq_enabled() && m_state.vsync;
-	if (m_state.vsync_irq != vsync_irq_state) {
+	if (m_state.vsync_irq != vsync_irq_state)
+	{
 		m_state.vsync_irq = vsync_irq_state;
 		m_vsync_irq(m_state.vsync_irq);
 	}
 
-	// TODO: command complete IRQ
+	const bool command_irq_state = m_state.command_irq_enabled() && m_state.command_complete;
+	if (m_state.command_irq != command_irq_state)
+	{
+		m_state.command_irq = command_irq_state;
+		m_command_irq(m_state.command_irq);
+	}
 }
 
 ROM_START(news_popc)

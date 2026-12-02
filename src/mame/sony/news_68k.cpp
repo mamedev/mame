@@ -247,6 +247,7 @@ public:
 		: news_68k_base_state(mconfig, type, tag)
 		, m_scsi(*this, "cxd1180")
 		, m_fb(*this, "fb_popc")
+		, m_ipirq1(*this, "ipirq1")
 	{
 	}
 
@@ -264,6 +265,7 @@ protected:
 	// Desktop-specific devices
 	required_device<cxd1180_device> m_scsi;
 	required_device<news_popc_device> m_fb;
+	required_device<input_merger_device> m_ipirq1;
 
 	// Desktop-specific platform hardware
 	bool m_parity_irq_state = false;
@@ -767,6 +769,9 @@ void news_68k_desktop_state::nws1580(machine_config &config)
 	INPUT_MERGER_ANY_HIGH(config, m_irq7);
 	m_irq7->output_handler().set_inputline(m_cpu, INPUT_LINE_IRQ7);
 
+	INPUT_MERGER_ANY_HIGH(config, m_ipirq1);
+	m_ipirq1->output_handler().set(FUNC(news_68k_desktop_state::irq_w<IPIRQ1>));
+
 	UPD72067(config, m_fdc, 16_MHz_XTAL);
 	m_fdc->intrq_wr_callback().set(FUNC(news_68k_desktop_state::irq_w<FDC>));
 	m_fdc->drq_wr_callback().set(m_irq7, FUNC(input_merger_device::in_w<0>));
@@ -786,7 +791,8 @@ void news_68k_desktop_state::nws1580(machine_config &config)
 
 	// popNEWS DSC-008 color framebuffer board
 	NEWS_POPC(config, m_fb);
-	m_fb->vsync_irq_callback().set(FUNC(news_68k_desktop_state::irq_w<IPIRQ1>));
+	m_fb->vsync_irq_callback().set(m_ipirq1, FUNC(input_merger_device::in_w<0>));
+	m_fb->command_irq_callback().set(m_ipirq1, FUNC(input_merger_device::in_w<0>));
 }
 
 void news_68k_laptop_state::nws1250(machine_config &config)
