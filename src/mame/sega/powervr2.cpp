@@ -3002,6 +3002,11 @@ void powervr2_device::render_tri(bitmap_rgb32 &bitmap, texinfo *ti, const vert *
 {
 	int i0, i1, i2;
 
+	// Virtua Athlete marks vertices it has thrown away with x, y and 1/w at -1e38; the edges and 1/w
+	// would be stepped from that vertex and lose all precision
+	if (!(v[0].w > 0) || !(v[1].w > 0) || !(v[2].w > 0))
+		return;
+
 	sort_vertices(v, &i0, &i1, &i2);
 
 	bool textured = ti->textured;
