@@ -175,6 +175,14 @@ private:
 	// D-channel receive FIFO entries: data in bits 0 to 7, error bits in bits 9 to 15
 	static constexpr u16 RX_LAST = 0x0100;
 
+	// band limits of the codec: high-pass sections (the first one is of first order) and low-pass section
+	struct filter_section
+	{
+		double b0, b1, b2, a1, a2;
+	};
+	static const filter_section s_high_pass[2];
+	static const filter_section s_low_pass;
+
 	// lookup tables
 	static const char *const s_mcr_channels[16];
 	static const u8 s_dch_slot[4];
@@ -239,6 +247,7 @@ private:
 	double tone_frequency() const;
 	double dtmf_frequency(unsigned n) const;
 	unsigned str_half_period() const;
+	static double filter(double (&state)[2], const filter_section &section, double sample);
 	void map_update(sound_stream &stream);
 	void str_update(sound_stream &stream);
 
@@ -352,6 +361,8 @@ private:
 	// MAP state
 	double m_x_delay[8];
 	double m_r_delay[8];
+	double m_hp_state[2][2];
+	double m_lp_state[2][2];
 	double m_map_out;
 	double m_tone_phase[2];
 	u32 m_str_count;
