@@ -89,10 +89,18 @@ public:
 	auto dch_out_callback() { return m_dch_out_callback.bind(); } // D-channel bit
 	auto bch_in_callback() { return m_bch_in_callback.bind(); } // B-channel byte (offset 0 = B1, 1 = B2)
 	auto bch_out_callback() { return m_bch_out_callback.bind(); } // B-channel byte (offset 0 = B1, 1 = B2)
+	auto sbin_in_callback() { return m_sbin_in_callback.bind(); } // octet driven onto SBIN by other devices (offset = place in frame)
+	auto sbin_out_callback() { return m_sbin_out_callback.bind(); } // octet driven onto SBIN (IOM-2 slave mode)
+	auto sbout_in_callback() { return m_sbout_in_callback.bind(); } // octet driven onto SBOUT by other devices (IOM-2 slave mode)
+	auto sbout_out_callback() { return m_sbout_out_callback.bind(); } // octet driven onto SBOUT
+	auto sclk_callback() { return m_sclk_callback.bind(); } // whether the clocks run (SBP and IOM-2 master modes)
+	auto sbin_low_callback() { return m_sbin_low_callback.bind(); } // whether SBIN is held low (IOM-2 slave mode)
 
 	// external signals
 	void hsw_w(int state);
 	void info_w(u8 info);
+	void sbin_w(int state); // level of SBIN while the IOM-2 clocks are stopped (master mode)
+	void sclk_w(int state); // whether the clocks run (IOM-2 slave mode)
 
 	// microprocessor interface
 	u8 read(offs_t offset);
@@ -172,6 +180,54 @@ private:
 		TX_IDLE_FLAG
 	};
 
+	// peripheral port modes
+	enum : u8
+	{
+		PORT_DISABLED = 0,
+		PORT_SBP,
+		PORT_IOM_SLAVE,
+		PORT_IOM_MASTER
+	};
+
+	// monitor channel transmitter states
+	enum : u8
+	{
+		MON_TX_IDLE = 0,
+		MON_TX_FIRST,   // waiting for the first byte to be acknowledged
+		MON_TX_NEW,     // MX is inactive for one frame
+		MON_TX_BYTE,    // waiting for the byte to be acknowledged
+		MON_TX_READY,   // acknowledged, waiting for the next byte
+		MON_TX_END      // MX is inactive
+	};
+
+	// monitor channel receiver states
+	enum : u8
+	{
+		MON_RX_IDLE = 0,
+		MON_RX_BYTE,
+		MON_RX_GAP,     // MX is inactive
+		MON_RX_ABORT    // until the end of the message
+	};
+
+	// TIC bus states
+	enum : u8
+	{
+		TIC_IDLE = 0,
+		TIC_CLAIM,      // address matched once
+		TIC_OWNER
+	};
+
+	// octets of an IOM-2 frame, and bits of the last one
+	static constexpr unsigned IOM_OCTETS = 12;
+	static constexpr unsigned IOM_MON0 = 2;
+	static constexpr unsigned IOM_DCI0 = 3;
+	static constexpr unsigned IOM_IC1 = 4;
+	static constexpr unsigned IOM_MON1 = 6;
+	static constexpr unsigned IOM_CI1 = 7;
+	static constexpr unsigned IOM_TIC = 11;
+	static constexpr u8 TIC_BAC = 0x20;
+	static constexpr u8 TIC_STOP = 0x20;
+
 	// D-channel receive FIFO entries: data in bits 0 to 7, error bits in bits 9 to 15
 	static constexpr u16 RX_LAST = 0x0100;
 
@@ -231,10 +287,13 @@ private:
 	void drcr_next();
 	void tx_flush();
 	void tx_abort();
+	bool tx_clear() const;
+	bool tx_busy() const { return m_tx_start || (m_tx_state != TX_IDLE && m_tx_state != TX_IDLE_FLAG); }
 	bool tx_bit();
 	bool tx_next_byte(u8 &data);
 	attotime next_frame() const;
 	void update_frame_timer();
+	bool dlc_on_iom() const { return m_pp_enabled && (m_ppcr1 & 0x03) == PORT_IOM_SLAVE; }
 	static double alaw_decode(u8 data);
 	static u8 alaw_encode(double sample);
 	static double ulaw_decode(u8 data);
@@ -250,6 +309,25 @@ private:
 	static double filter(double (&state)[2], const filter_section &section, double sample);
 	void map_update(sound_stream &stream);
 	void str_update(sound_stream &stream);
+
+	u8 port_mode() const { return m_pp_enabled ? (m_ppcr1 & 0x03) : PORT_DISABLED; }
+	bool iom_running() const;
+	bool tic_master() const { return port_mode() == PORT_IOM_MASTER && BIT(m_ppcr3, 3) && iom_running(); }
+	void update_port();
+	void port_reset();
+	void raise_ppsr(u8 bits);
+	u8 port_read(unsigned octet, bool sbin);
+	void port_write(unsigned octet, u8 data, bool sbin);
+	void iom_receive(u8 (&from)[CHANNEL_BF + 1]);
+	void iom_transmit(const u8 (&to)[CHANNEL_BF + 1]);
+	bool iom_up(unsigned octet) const;
+	void ci_receive(unsigned n, u8 data);
+	void mon_receive(u8 data, bool mx, bool mr);
+	void mon_load(u8 data);
+	void mon_transmit();
+	bool mon_next();
+	void mon_reset();
+	void tic_tick();
 
 	// indirect read/write helpers
 	void set_init(u8 data);
@@ -291,6 +369,7 @@ private:
 	void set_ppier(u8 data);
 	void set_mtdr(u8 data);
 	u8 get_mrdr();
+	u8 get_cirdr(unsigned n);
 	void set_citdr0(u8 data);
 	void set_citdr1(u8 data);
 	void set_ppcr2(u8 data);
@@ -304,6 +383,12 @@ private:
 	devcb_write_line m_dch_out_callback;
 	devcb_read8 m_bch_in_callback;
 	devcb_write8 m_bch_out_callback;
+	devcb_read8 m_sbin_in_callback;
+	devcb_write8 m_sbin_out_callback;
+	devcb_read8 m_sbout_in_callback;
+	devcb_write8 m_sbout_out_callback;
+	devcb_write_line m_sclk_callback;
+	devcb_write_line m_sbin_low_callback;
 
 	// sound streams
 	sound_stream *m_map_stream;
@@ -441,11 +526,37 @@ private:
 	u8 m_mtdr;
 	u8 m_mrdr;
 	u8 m_citdr0;
-	u8 m_cirdr0;
 	u8 m_citdr1;
-	u8 m_cirdr1;
+	u8 m_cirdr[2];
 	u8 m_ppcr2;
 	u8 m_ppcr3;
+
+	// PP state
+	bool m_pp_enabled;
+	bool m_sclk_in;
+	bool m_sclk_out;
+	bool m_sbin_in;
+	bool m_sbin_low;
+	u8 m_iom_in[IOM_OCTETS];
+	u8 m_ci_last[2];
+	bool m_mtdr_full;
+	u8 m_mon_tx_state;
+	u8 m_mon_tx_data;
+	u8 m_mon_tx_frames;
+	u8 m_mon_mr_off;
+	u8 m_mon_rx_state;
+	u8 m_mon_rx_next;
+	bool m_mon_rx_first;
+	bool m_mon_rx_full;
+	bool m_mon_rx_acknowledge;
+	u8 m_mon_rx_frames;
+	u8 m_mon_rx_gap;
+	u8 m_tic_state;
+	u8 m_tic_free;
+	bool m_tic_again;
+	bool m_stop;
+	u8 m_iom_d_down;
+	u8 m_iom_d_up;
 
 	// MPI registers
 	u8 m_cr;
