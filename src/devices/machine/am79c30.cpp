@@ -45,10 +45,11 @@
     - Digital loopback 2 has no gain.
     - Nothing is received from a channel that isn't connected.
     - The audio processor isn't limited in precision.
+    - The band limits of the codec are simple filters that meet the limits in
+      the data sheet. The ADC has no offset for the auto-zero function to remove.
 
     TODO:
     - Peripheral port, and its B channels
-    - High-pass filter, auto-zero function and band limits of the codec
     - Multiframing (S and Q bits)
     - Disabling the F and FA bits
 
@@ -132,6 +133,8 @@ am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag,
 	, m_ba_connected(false)
 	, m_x_delay{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}
 	, m_r_delay{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}
+	, m_hp_state{{0.0, 0.0}, {0.0, 0.0}}
+	, m_lp_state{{0.0, 0.0}, {0.0, 0.0}}
 	, m_map_out(0.0)
 	, m_tone_phase{0.0, 0.0}
 	, m_str_count(0)
@@ -334,6 +337,8 @@ void am79c30a_device::device_start()
 	save_item(NAME(m_ba_connected));
 	save_item(NAME(m_x_delay));
 	save_item(NAME(m_r_delay));
+	save_item(NAME(m_hp_state));
+	save_item(NAME(m_lp_state));
 	save_item(NAME(m_map_out));
 	save_item(NAME(m_tone_phase));
 	save_item(NAME(m_str_count));
@@ -1401,9 +1406,9 @@ void am79c30a_device::set_mmr2(u8 data)
 	if (BIT(m_mmr2, 4) != BIT(data, 4))
 		LOG("%s: Tone ringer %sabled\n", machine().describe_context(), BIT(data, 4) ? "en" : "dis");
 	if (BIT(m_mmr2, 5) != BIT(data, 5))
-		LOG("%s: High pass filter %sabled\n", machine().describe_context(), BIT(data, 5) ? "en" : "dis");
+		LOG("%s: High pass filter %sabled\n", machine().describe_context(), BIT(data, 5) ? "dis" : "en");
 	if (BIT(m_mmr2, 6) != BIT(data, 6))
-		LOG("%s: ADC auto-zero function %sabled\n", machine().describe_context(), BIT(data, 6) ? "en" : "dis");
+		LOG("%s: ADC auto-zero function %sabled\n", machine().describe_context(), BIT(data, 6) ? "dis" : "en");
 	if (BIT(data, 7))
 		logerror("%s: MMR2 reserved bit 7 set\n", machine().describe_context());
 
@@ -1656,6 +1661,30 @@ void am79c30a_device::sound_stream_update(sound_stream &stream)
 
 
 //-------------------------------------------------
+//  filter - one sample through a filter section
+//-------------------------------------------------
+
+// Third-order Butterworth filter, 182 Hz
+const am79c30a_device::filter_section am79c30a_device::s_high_pass[2] =
+{
+	{ 0.933189965625, -0.933189965625, 0.0, -0.866379931250, 0.0 },
+	{ 0.928747633241, -1.857495266482, 0.928747633241, -1.847974520337, 0.867016012627 }
+};
+
+// Second-order Chebyshev filter, 3400 Hz with 0.2 dB ripple
+const am79c30a_device::filter_section am79c30a_device::s_low_pass =
+	{ 0.819162814440, 1.638325628880, 0.819162814440, 1.598259283896, 0.678391973864 };
+
+double am79c30a_device::filter(double (&state)[2], const filter_section &section, double sample)
+{
+	double const result = section.b0 * sample + state[0];
+	state[0] = section.b1 * sample - section.a1 * result + state[1];
+	state[1] = section.b2 * sample - section.a2 * result;
+	return result;
+}
+
+
+//-------------------------------------------------
 //  map_update - run the main audio processor
 //-------------------------------------------------
 
@@ -1687,7 +1716,7 @@ void am79c30a_device::map_update(sound_stream &stream)
 	u8 const tone = BIT(m_mmr2, 2, 3);
 
 	auto const limit = [] (double sample) { return std::clamp(sample, -1.0, 1.0); };
-	auto const filter =
+	auto const fir =
 			[] (double (&delay)[8], const u16 (&coeff)[8], double sample)
 			{
 				std::copy_backward(&delay[0], &delay[7], &delay[8]);
@@ -1710,8 +1739,14 @@ void am79c30a_device::map_update(sound_stream &stream)
 				tx += next_tone(m_tone_phase[n], dtmf_frequency(n)) * tone_gain(m_atgr[n]);
 			tx = limit(tx);
 		}
+		if (!BIT(m_mmr2, 5))
+		{
+			for (int n = 0; n < 2; n++)
+				tx = filter(m_hp_state[n], s_high_pass[n], tx);
+		}
+		tx = limit(filter(m_lp_state[0], s_low_pass, tx));
 		if (BIT(m_mmr1, 4))
-			tx = limit(filter(m_x_delay, m_x_coeff, tx));
+			tx = limit(fir(m_x_delay, m_x_coeff, tx));
 		m_peakx = std::max<u8>(m_peakx, alaw_encode(std::abs(tx)) ^ 0xd5);
 		double const sidetone = tx * stg;
 		tx = limit(tx * gx);
@@ -1727,7 +1762,8 @@ void am79c30a_device::map_update(sound_stream &stream)
 		if (tone == 4)
 			rx = next_tone(m_tone_phase[0], tone_frequency()) * tone_gain(m_atgr[1]);
 		if (BIT(m_mmr1, 5))
-			rx = limit(filter(m_r_delay, m_r_coeff, rx));
+			rx = limit(fir(m_r_delay, m_r_coeff, rx));
+		rx = limit(filter(m_lp_state[1], s_low_pass, rx));
 		m_map_out = rx;
 
 		// The earpiece has twice the full scale voltage of the inputs
