@@ -5,14 +5,15 @@
     AMD Am79C30A Digital Subscriber Controller (DSC)
 
     Implemented: registers, interrupts, power modes, MCLK, hookswitch, line
-    activation and the D-channel data link controller.
+    activation, the D-channel data link controller, the B-channel multiplexer
+    and the main audio processor.
 
     References: AMD publication 09893, rev. E (1992/93 Telecommunications
     Products data book) and rev. H (December 1998); CCITT Recommendation
-    I.430 (1988)
+    I.430 (1988); ITU-T Recommendation G.711
 
     The S interface is exchanged at the level of INFO signals and D-channel
-    bits; the pseudo-ternary line code isn't modelled.
+    bits, and B-channel bytes; the pseudo-ternary line code isn't modelled.
 
     Assumptions where the data sheet is silent:
     - INFO 0 is recognized after one frame without a signal. (The data sheet
@@ -33,11 +34,21 @@
     - With flag idle, a packet starts without waiting for the E channel.
     - D-channel loopback at the DSC works without an activated line.
     - The polynomial of the random number generator is unknown.
+    - The Bb/Bc interrupt occurs in each frame if Bb or Bc is connected.
+    - GER gain is (1 + A0)(1 + A1)(1 + A2)(1 + A3), GR, GX and sidetone gain
+      is 1 + h and the amplitude of a tone is A1(1 + A0), with Ai and h as
+      given for the X and R filters. (The formulas aren't in the data sheet,
+      but they give the gains in its tables.)
+    - The tone generators produce sine waves. (A full scale sine wave has the
+      level of +3 dBm0 that the data sheet gives for a 0 dB tone.)
+    - Sidetone is added before GER, and analog sidetone after GA.
+    - Digital loopback 2 has no gain.
+    - Nothing is received from a channel that isn't connected.
+    - The audio processor isn't limited in precision.
 
     TODO:
-    - Multiplexer and Bb/Bc channels
-    - Main audio processor
-    - Peripheral port
+    - Peripheral port, and its B channels
+    - High-pass filter, auto-zero function and band limits of the codec
     - Multiframing (S and Q bits)
     - Disabling the F and FA bits
 
@@ -47,6 +58,8 @@
 #include "am79c30.h"
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 #include <utility>
 
 //#define VERBOSE 1
@@ -72,15 +85,21 @@ DEFINE_DEVICE_TYPE(AM79C30A, am79c30a_device, "am79c30a", "Am79C30A DSC")
 am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: device_t(mconfig, AM79C30A, tag, owner, clock)
 	, device_sdlc_consumer_interface(mconfig, *this)
+	, device_sound_interface(mconfig, *this)
 	, m_int_callback(*this)
 	, m_mclk_callback(*this)
 	, m_info_callback(*this)
 	, m_dch_in_callback(*this, 0x03) // no signal is received as ones
 	, m_dch_out_callback(*this)
+	, m_bch_in_callback(*this, 0xff)
+	, m_bch_out_callback(*this)
+	, m_map_stream(nullptr)
+	, m_str_stream(nullptr)
 	, m_int_timer(nullptr)
 	, m_power_down_timer(nullptr)
 	, m_hsw_timer(nullptr)
 	, m_dch_timer(nullptr)
+	, m_frame_timer(nullptr)
 	, m_init(0)
 	, m_init2(0)
 	, m_init2_seq(0)
@@ -106,6 +125,17 @@ am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag,
 	, m_low_priority(false)
 	, m_mcr{0, 0, 0}
 	, m_mcr4(0)
+	, m_mpi_rx{0xff, 0xff}
+	, m_mpi_tx{0xff, 0xff}
+	, m_ba_rx(0xff)
+	, m_ba_tx(0xff)
+	, m_ba_connected(false)
+	, m_x_delay{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}
+	, m_r_delay{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}
+	, m_map_out(0.0)
+	, m_tone_phase{0.0, 0.0}
+	, m_str_count(0)
+	, m_str_out(false)
 	, m_x_coeff{0, 0, 0, 0, 0, 0, 0, 0}
 	, m_r_coeff{0, 0, 0, 0, 0, 0, 0, 0}
 	, m_gx_coeff(0)
@@ -191,6 +221,10 @@ void am79c30a_device::device_start()
 	m_power_down_timer = timer_alloc(FUNC(am79c30a_device::power_down), this);
 	m_hsw_timer = timer_alloc(FUNC(am79c30a_device::hsw_debounce), this);
 	m_dch_timer = timer_alloc(FUNC(am79c30a_device::dch_tick), this);
+	m_frame_timer = timer_alloc(FUNC(am79c30a_device::frame_tick), this);
+
+	m_map_stream = stream_alloc(2, 2, clock() / FRAME_DIVIDER);
+	m_str_stream = stream_alloc(0, 1, clock() / STR_DIVIDER);
 
 	// FRAR4 and SRAR4 are given a default by the data sheet
 	m_frar[3] = 0xfe;
@@ -293,6 +327,17 @@ void am79c30a_device::device_start()
 	save_item(NAME(m_tx_fcs));
 	save_item(NAME(m_tx_last));
 	save_item(NAME(m_tx_check));
+	save_item(NAME(m_mpi_rx));
+	save_item(NAME(m_mpi_tx));
+	save_item(NAME(m_ba_rx));
+	save_item(NAME(m_ba_tx));
+	save_item(NAME(m_ba_connected));
+	save_item(NAME(m_x_delay));
+	save_item(NAME(m_r_delay));
+	save_item(NAME(m_map_out));
+	save_item(NAME(m_tone_phase));
+	save_item(NAME(m_str_count));
+	save_item(NAME(m_str_out));
 }
 
 
@@ -302,6 +347,9 @@ void am79c30a_device::device_start()
 
 void am79c30a_device::device_reset()
 {
+	m_map_stream->update();
+	m_str_stream->update();
+
 	// Clear init registers
 	m_init = 0;
 	m_init2 = 0;
@@ -333,6 +381,9 @@ void am79c30a_device::device_reset()
 	// Clear MUX registers
 	m_mcr[0] = m_mcr[1] = m_mcr[2] = 0;
 	m_mcr4 = 0;
+	m_mpi_rx[0] = m_mpi_rx[1] = 0xff;
+	m_mpi_tx[0] = m_mpi_tx[1] = 0xff;
+	m_ba_connected = false;
 
 	// Clear MAP registers
 	m_ftgr[0] = m_ftgr[1] = 0;
@@ -369,6 +420,7 @@ void am79c30a_device::device_reset()
 	m_ppcr3 = 0x17;
 
 	m_dch_timer->adjust(attotime::never);
+	m_frame_timer->adjust(attotime::never);
 	update_info();
 	update_mclk();
 }
@@ -382,7 +434,11 @@ void am79c30a_device::device_reset()
 void am79c30a_device::device_clock_changed()
 {
 	if (m_dch_timer != nullptr)
+	{
+		m_map_stream->set_sample_rate(clock() / FRAME_DIVIDER);
+		m_str_stream->set_sample_rate(clock() / STR_DIVIDER);
 		update_mclk();
+	}
 }
 
 
@@ -411,6 +467,9 @@ void am79c30a_device::set_init(u8 data)
 		LOG("%s: DLC receiver abort %sabled\n", machine().describe_context(), BIT(data, 6) ? "en" : "dis");
 	if (BIT(m_init, 7) != BIT(data, 7))
 		LOG("%s: DLC transmitter abort %sabled\n", machine().describe_context(), BIT(data, 7) ? "en" : "dis");
+
+	m_map_stream->update();
+	m_str_stream->update();
 
 	bool const was_active = dlc_active();
 	u8 const old = std::exchange(m_init, data);
@@ -451,6 +510,7 @@ void am79c30a_device::set_init(u8 data)
 	}
 
 	update_dch_timer();
+	update_frame_timer();
 	update_mclk();
 	update_int();
 }
@@ -586,7 +646,7 @@ void am79c30a_device::update_int()
 	{
 		// INT is updated once every 125 us
 		if (m_int_timer->expire().is_never())
-			m_int_timer->adjust(clocks_to_attotime(1536 - machine().time().as_ticks(clock()) % 1536));
+			m_int_timer->adjust(next_frame());
 	}
 	else if (m_int && (m_ir == 0 || BIT(m_init, 2)))
 	{
@@ -1039,6 +1099,7 @@ void am79c30a_device::set_mcr(unsigned n, u8 data)
 
 	m_mcr[n] = data;
 	m_hsw_report = true;
+	update_frame_timer();
 }
 
 
@@ -1062,6 +1123,91 @@ void am79c30a_device::set_mcr4(u8 data)
 }
 
 
+//-------------------------------------------------
+//  next_frame - time left until the next 125 us
+//  frame
+//-------------------------------------------------
+
+attotime am79c30a_device::next_frame() const
+{
+	return clocks_to_attotime(FRAME_DIVIDER - machine().time().as_ticks(clock()) % FRAME_DIVIDER);
+}
+
+
+//-------------------------------------------------
+//  update_frame_timer - start or stop the exchange
+//  of B-channel data
+//-------------------------------------------------
+
+void am79c30a_device::update_frame_timer()
+{
+	if (!dlc_active() || (m_mcr[0] == 0 && m_mcr[1] == 0 && m_mcr[2] == 0))
+	{
+		m_map_stream->update();
+		m_ba_connected = false;
+		m_frame_timer->adjust(attotime::never);
+	}
+	else if (m_frame_timer->expire().is_never())
+		m_frame_timer->adjust(next_frame(), 0, clocks_to_attotime(FRAME_DIVIDER));
+}
+
+
+//-------------------------------------------------
+//  frame_tick - exchange one byte of each B channel
+//-------------------------------------------------
+
+TIMER_CALLBACK_MEMBER(am79c30a_device::frame_tick)
+{
+	m_map_stream->update();
+
+	bool const activated = (m_lsr & 0x07) == STATE_F7;
+	u8 from[CHANNEL_BF + 1], to[CHANNEL_BF + 1];
+	bool connected[CHANNEL_BF + 1];
+	for (unsigned i = CHANNEL_NONE; i <= CHANNEL_BF; i++)
+	{
+		from[i] = to[i] = 0xff;
+		connected[i] = false;
+	}
+
+	if (activated)
+	{
+		from[CHANNEL_B1] = m_bch_in_callback(0);
+		from[CHANNEL_B2] = m_bch_in_callback(1);
+	}
+	from[CHANNEL_BA] = m_ba_tx;
+	from[CHANNEL_BB] = m_mpi_tx[0];
+	from[CHANNEL_BC] = m_mpi_tx[1];
+
+	// Connections in later registers have priority over those in earlier ones
+	for (u8 const mcr : m_mcr)
+	{
+		u8 const port1 = mcr >> 4, port2 = mcr & 0x0f;
+		if (port1 != CHANNEL_NONE && port1 <= CHANNEL_BF && port2 != CHANNEL_NONE && port2 <= CHANNEL_BF)
+		{
+			to[port1] = from[port2];
+			to[port2] = from[port1];
+			connected[port1] = connected[port2] = true;
+		}
+	}
+
+	if (activated)
+	{
+		m_bch_out_callback(0, BIT(m_lmr1, 0) ? to[CHANNEL_B1] : 0xff);
+		m_bch_out_callback(1, BIT(m_lmr1, 1) ? to[CHANNEL_B2] : 0xff);
+	}
+	m_ba_rx = to[CHANNEL_BA];
+	m_ba_connected = connected[CHANNEL_BA];
+	m_mpi_rx[0] = to[CHANNEL_BB];
+	m_mpi_rx[1] = to[CHANNEL_BC];
+
+	if ((connected[CHANNEL_BB] || connected[CHANNEL_BC]) && BIT(m_mcr4, 3))
+	{
+		m_ir |= 0x10;
+		int_update(0);
+	}
+}
+
+
 //**************************************************************************
 //  MAIN AUDIO PROCESSOR (MAP)
 //**************************************************************************
@@ -1073,6 +1219,8 @@ void am79c30a_device::set_mcr4(u8 data)
 
 void am79c30a_device::set_x_coeff(unsigned n, u8 data, bool msb)
 {
+	m_map_stream->update();
+
 	LOG("%s: Writing %02XH to X h%u %cSB\n", machine().describe_context(), data, n, msb ? 'M' : 'L');
 
 	if (msb)
@@ -1089,6 +1237,8 @@ void am79c30a_device::set_x_coeff(unsigned n, u8 data, bool msb)
 
 void am79c30a_device::set_r_coeff(unsigned n, u8 data, bool msb)
 {
+	m_map_stream->update();
+
 	LOG("%s: Writing %02XH to R h%u %cSB\n", machine().describe_context(), data, n, msb ? 'M' : 'L');
 
 	if (msb)
@@ -1106,6 +1256,8 @@ void am79c30a_device::set_r_coeff(unsigned n, u8 data, bool msb)
 
 void am79c30a_device::set_gx_coeff(u8 data, bool msb)
 {
+	m_map_stream->update();
+
 	LOG("%s: Writing %02XH to GX %cSB\n", machine().describe_context(), data, msb ? 'M' : 'L');
 
 	if (msb)
@@ -1122,6 +1274,8 @@ void am79c30a_device::set_gx_coeff(u8 data, bool msb)
 
 void am79c30a_device::set_gr_coeff(u8 data, bool msb)
 {
+	m_map_stream->update();
+
 	LOG("%s: Writing %02XH to GR %cSB\n", machine().describe_context(), data, msb ? 'M' : 'L');
 
 	if (msb)
@@ -1138,6 +1292,8 @@ void am79c30a_device::set_gr_coeff(u8 data, bool msb)
 
 void am79c30a_device::set_ger_coeff(u8 data, bool msb)
 {
+	m_map_stream->update();
+
 	LOG("%s: Writing %02XH to GER %cSB\n", machine().describe_context(), data, msb ? 'M' : 'L');
 
 	if (msb)
@@ -1154,6 +1310,8 @@ void am79c30a_device::set_ger_coeff(u8 data, bool msb)
 
 void am79c30a_device::set_stgr(u8 data, bool msb)
 {
+	m_map_stream->update();
+
 	LOG("%s: Writing %02XH to STGR %cSB\n", machine().describe_context(), data, msb ? 'M' : 'L');
 
 	if (msb)
@@ -1170,6 +1328,8 @@ void am79c30a_device::set_stgr(u8 data, bool msb)
 
 void am79c30a_device::set_ftgr(unsigned n, u8 data)
 {
+	m_map_stream->update();
+
 	LOG("%s: Writing %02XH to FTGR%u\n", machine().describe_context(), data, n + 1);
 
 	m_ftgr[n] = data;
@@ -1183,6 +1343,8 @@ void am79c30a_device::set_ftgr(unsigned n, u8 data)
 
 void am79c30a_device::set_atgr(unsigned n, u8 data)
 {
+	m_map_stream->update();
+
 	LOG("%s: Writing %02XH to ATGR%u\n", machine().describe_context(), data, n + 1);
 
 	m_atgr[n] = data;
@@ -1196,6 +1358,8 @@ void am79c30a_device::set_atgr(unsigned n, u8 data)
 
 void am79c30a_device::set_mmr1(u8 data)
 {
+	m_map_stream->update();
+
 	if (BIT(m_mmr1, 0) != BIT(data, 0))
 		LOG("%s: %s-law\n", machine().describe_context(), BIT(data, 0) ? "A" : "u");
 	if (BIT(m_mmr1, 1) != BIT(data, 1))
@@ -1224,6 +1388,8 @@ void am79c30a_device::set_mmr1(u8 data)
 
 void am79c30a_device::set_mmr2(u8 data)
 {
+	m_map_stream->update();
+
 	if (BIT(m_mmr2, 0) != BIT(data, 0))
 		LOG("%s: AIN%c selected\n", machine().describe_context(), BIT(data, 0) ? 'B' : 'A');
 	if (BIT(m_mmr2, 1) != BIT(data, 1))
@@ -1252,6 +1418,9 @@ void am79c30a_device::set_mmr2(u8 data)
 
 void am79c30a_device::set_mmr3(u8 data)
 {
+	m_map_stream->update();
+	m_str_stream->update();
+
 	if (BIT(data, 7))
 		logerror("%s: MMR3 reserved bit 7 set\n", machine().describe_context());
 	if ((m_mmr3 & 0x70) != (data & 0x70))
@@ -1283,19 +1452,21 @@ void am79c30a_device::set_mmr3(u8 data)
 
 void am79c30a_device::set_stra(u8 data)
 {
+	m_str_stream->update();
+
 	if ((data & 0x0f) != 0)
 		logerror("%s: STRA reserved bits %02XH set\n", machine().describe_context(), data & 0x0f);
 	if ((m_stra & 0xf0) != (data & 0xf0))
 	{
 		if ((data & 0xf0) == 0)
 			LOG("%s: Secondary tone ringer silent\n", machine().describe_context());
-		else if ((data & 0xf0) < 0x80)
+		else if ((data & 0xf0) < 0x60)
 			logerror("%s: Secondary tone ringer reserved setting\n", machine().describe_context());
 		else
 		{
 			u8 a = 15 - ((data & 0xf0) >> 4);
 			LOG("%s: Secondary tone ringer %.2f V peak-to-peak, %d dB relative\n", machine().describe_context(),
-				BIT(a, 0) ? 3.53553390593274 : 5.0 / (1 << (a / 2)),
+				5.0 * pow(2.0, a * -0.5),
 				a * -3);
 		}
 	}
@@ -1311,10 +1482,283 @@ void am79c30a_device::set_stra(u8 data)
 
 void am79c30a_device::set_strf(u8 data)
 {
+	m_str_stream->update();
+
 	if (m_strf != data)
 		LOG("%s: Secondary tone ringer frequency control = %02XH\n", machine().describe_context(), data);
 
 	m_strf = data;
+}
+
+
+//-------------------------------------------------
+//  alaw_decode, alaw_encode - ITU-T G.711 A-law
+//-------------------------------------------------
+
+double am79c30a_device::alaw_decode(u8 data)
+{
+	data ^= 0x55;
+	int const segment = BIT(data, 4, 3);
+	int const value = ((data & 0x0f) << 1) | 1;
+	int const magnitude = (segment != 0) ? (value + 32) << (segment - 1) : value;
+	return (BIT(data, 7) ? magnitude : -magnitude) / 4096.0;
+}
+
+u8 am79c30a_device::alaw_encode(double sample)
+{
+	int const magnitude = std::min(int(std::abs(sample) * 4096.0), 4095);
+	int segment = 0;
+	while ((magnitude >> segment) >= 32)
+		segment++;
+	u8 const code = (segment != 0) ? (segment << 4) | ((magnitude >> segment) & 0x0f) : magnitude >> 1;
+	return (code | (sample < 0 ? 0x00 : 0x80)) ^ 0x55;
+}
+
+
+//-------------------------------------------------
+//  ulaw_decode, ulaw_encode - ITU-T G.711 u-law
+//-------------------------------------------------
+
+double am79c30a_device::ulaw_decode(u8 data)
+{
+	data = ~data;
+	int const magnitude = ((((data & 0x0f) << 1) + 33) << BIT(data, 4, 3)) - 33;
+	return (BIT(data, 7) ? -magnitude : magnitude) / 8192.0;
+}
+
+u8 am79c30a_device::ulaw_encode(double sample)
+{
+	int const magnitude = std::min(int(std::abs(sample) * 8192.0), 8158) + 33;
+	int segment = 0;
+	while ((magnitude >> segment) >= 64)
+		segment++;
+	return ~((sample < 0 ? 0x80 : 0x00) | (segment << 4) | ((magnitude >> (segment + 1)) & 0x0f));
+}
+
+
+//-------------------------------------------------
+//  coefficient - value of a sign and exponent
+//-------------------------------------------------
+
+double am79c30a_device::coefficient(unsigned nibble)
+{
+	return std::ldexp(BIT(nibble, 3) ? -1.0 : 1.0, -int(nibble & 0x07));
+}
+
+
+//-------------------------------------------------
+//  fir_coefficient - coefficient of the X and R
+//  filters, which is also the GX, GR and sidetone
+//  gain minus one
+//-------------------------------------------------
+
+double am79c30a_device::fir_coefficient(u16 data)
+{
+	double const a0 = coefficient(BIT(data, 0, 4));
+	double const a1 = coefficient(BIT(data, 4, 4));
+	double const a2 = coefficient(BIT(data, 8, 4));
+	double const a3 = coefficient(BIT(data, 12, 4));
+	return a3 * (1.0 + a2 * (1.0 + a1 * (1.0 + a0)));
+}
+
+
+//-------------------------------------------------
+//  ger_gain - GER gain
+//-------------------------------------------------
+
+double am79c30a_device::ger_gain(u16 data)
+{
+	double gain = 1.0;
+	for (int i = 0; i < 16; i += 4)
+		gain *= 1.0 + coefficient(BIT(data, i, 4));
+	return gain;
+}
+
+
+//-------------------------------------------------
+//  tone_gain - amplitude of a tone generator
+//-------------------------------------------------
+
+double am79c30a_device::tone_gain(u8 data)
+{
+	return coefficient(BIT(data, 4, 4)) * (1.0 + coefficient(BIT(data, 0, 4)));
+}
+
+
+//-------------------------------------------------
+//  next_tone - one sample of a tone
+//-------------------------------------------------
+
+double am79c30a_device::next_tone(double &phase, double frequency)
+{
+	if (frequency == 0.0)
+		phase = 0.0;
+
+	double const sample = std::sin(phase * 2.0 * std::numbers::pi);
+	phase += frequency * FRAME_DIVIDER;
+	phase -= std::floor(phase);
+	return sample;
+}
+
+
+//-------------------------------------------------
+//  tone_frequency - frequency of the tone generator
+//  and tone ringer relative to XTAL2
+//-------------------------------------------------
+
+double am79c30a_device::tone_frequency() const
+{
+	return (m_ftgr[0] != 0) ? 1.0 / (FRAME_DIVIDER * (512 / m_ftgr[0] + 1)) : 0.0;
+}
+
+
+//-------------------------------------------------
+//  dtmf_frequency - frequency of one tone of the
+//  DTMF generator relative to XTAL2
+//-------------------------------------------------
+
+double am79c30a_device::dtmf_frequency(unsigned n) const
+{
+	return (m_ftgr[n] != 0) ? 8.0 / (FRAME_DIVIDER * (8192 / m_ftgr[n] + 1)) : 0.0;
+}
+
+
+//-------------------------------------------------
+//  str_half_period - half period of the secondary
+//  tone ringer, in samples (0 if not valid)
+//-------------------------------------------------
+
+unsigned am79c30a_device::str_half_period() const
+{
+	// The frequency is given as the state of a shift register
+	u8 state = 0x3f;
+	for (unsigned count = 2; count < 256; count++)
+	{
+		if (state == m_strf)
+			return (count >= 4) ? count * 2 : 0;
+		state = (state >> 1) | ((BIT(state, 0) ^ BIT(state, 2) ^ BIT(state, 3) ^ BIT(state, 4)) << 7);
+	}
+	return 0;
+}
+
+
+//-------------------------------------------------
+//  sound_stream_update - handle a stream update
+//-------------------------------------------------
+
+void am79c30a_device::sound_stream_update(sound_stream &stream)
+{
+	if (&stream == m_str_stream)
+		str_update(stream);
+	else
+		map_update(stream);
+}
+
+
+//-------------------------------------------------
+//  map_update - run the main audio processor
+//-------------------------------------------------
+
+void am79c30a_device::map_update(sound_stream &stream)
+{
+	if (!map_active())
+	{
+		m_map_out = 0.0;
+		return;
+	}
+
+	bool const alaw = BIT(m_mmr1, 0);
+	bool const loopback1 = BIT(m_mmr1, 7);
+	bool const loopback2 = BIT(m_mmr3, 2);
+	bool const ear = !loopback2 && (BIT(m_mmr3, 1) || !BIT(m_mmr2, 1));
+	bool const ls = !loopback2 && (BIT(m_mmr3, 1) || BIT(m_mmr2, 1)) && !str_active();
+	double const ga = 1 << std::min<int>(BIT(m_mmr3, 4, 3), 4);
+	double const gx = BIT(m_mmr1, 1) ? 1.0 + fir_coefficient(m_gx_coeff) : 1.0;
+	double const gr = BIT(m_mmr1, 2) ? 1.0 + fir_coefficient(m_gr_coeff) : 1.0;
+	double const ger = BIT(m_mmr1, 3) ? ger_gain(m_ger_coeff) : 1.0;
+	double const stg = BIT(m_mmr1, 6) ? 1.0 + fir_coefficient(m_stgr) : pow(10.0, -18.0 / 20.0);
+	double const loopback1_gain = pow(10.0, 2.5 / 20.0);
+
+	// Analog sidetone is programmed in steps of 1.5 dB
+	unsigned const astg = BIT(m_efcr, 3, 4);
+	double const analog_sidetone = (astg != 0) ? pow(10.0, (astg * 1.5 - 28.5) / 20.0) : 0.0;
+
+	// Only one of the tone generators may be enabled
+	u8 const tone = BIT(m_mmr2, 2, 3);
+
+	auto const limit = [] (double sample) { return std::clamp(sample, -1.0, 1.0); };
+	auto const filter =
+			[] (double (&delay)[8], const u16 (&coeff)[8], double sample)
+			{
+				std::copy_backward(&delay[0], &delay[7], &delay[8]);
+				delay[0] = sample;
+				double result = 0.0;
+				for (int i = 0; i < 8; i++)
+					result += fir_coefficient(coeff[i]) * delay[i];
+				return result;
+			};
+
+	for (int i = 0; i < stream.samples(); i++)
+	{
+		// Transmitter
+		double const input = BIT(m_mmr3, 3) ? 0.0 : stream.get(BIT(m_mmr2, 0) ? INPUT_AINB : INPUT_AINA, i);
+		double const analog = limit((loopback2 ? m_map_out : input) * ga);
+		double tx = loopback1 ? limit(m_map_out * loopback1_gain) : analog;
+		if (tone == 1)
+		{
+			for (int n = 0; n < 2; n++)
+				tx += next_tone(m_tone_phase[n], dtmf_frequency(n)) * tone_gain(m_atgr[n]);
+			tx = limit(tx);
+		}
+		if (BIT(m_mmr1, 4))
+			tx = limit(filter(m_x_delay, m_x_coeff, tx));
+		m_peakx = std::max<u8>(m_peakx, alaw_encode(std::abs(tx)) ^ 0xd5);
+		double const sidetone = tx * stg;
+		tx = limit(tx * gx);
+		m_ba_tx = alaw ? alaw_encode(tx) : ulaw_encode(tx);
+
+		// Receiver
+		double rx = !m_ba_connected ? 0.0 : alaw ? alaw_decode(m_ba_rx) : ulaw_decode(m_ba_rx);
+		m_peakr = std::max<u8>(m_peakr, alaw_encode(std::abs(rx)) ^ 0xd5);
+		rx = limit(rx * gr + sidetone);
+		if (tone == 2)
+			rx = limit(rx + next_tone(m_tone_phase[0], tone_frequency()) * tone_gain(m_atgr[0]));
+		rx = limit(rx * ger);
+		if (tone == 4)
+			rx = next_tone(m_tone_phase[0], tone_frequency()) * tone_gain(m_atgr[1]);
+		if (BIT(m_mmr1, 5))
+			rx = limit(filter(m_r_delay, m_r_coeff, rx));
+		m_map_out = rx;
+
+		// The earpiece has twice the full scale voltage of the inputs
+		if (ear)
+			stream.put(OUTPUT_EAR, i, limit(rx + analog * 0.5 * analog_sidetone));
+		if (ls)
+			stream.put(OUTPUT_LS, i, rx);
+	}
+}
+
+
+//-------------------------------------------------
+//  str_update - run the secondary tone ringer
+//-------------------------------------------------
+
+void am79c30a_device::str_update(sound_stream &stream)
+{
+	unsigned const half_period = str_half_period();
+	if (!str_active() || half_period == 0 || (m_stra & 0xf0) < 0x60)
+		return;
+
+	sound_stream::sample_t const level = pow(2.0, (int(BIT(m_stra, 4, 4)) - 15) * 0.5);
+	for (int i = 0; i < stream.samples(); i++)
+	{
+		if (++m_str_count >= half_period)
+		{
+			m_str_count = 0;
+			m_str_out = !m_str_out;
+		}
+		stream.put(0, i, m_str_out ? level : -level);
+	}
 }
 
 
@@ -2274,6 +2718,8 @@ u8 am79c30a_device::der_r()
 
 void am79c30a_device::set_efcr(u8 data)
 {
+	m_map_stream->update();
+
 	if ((m_efcr & 0x78) != (data & 0x78))
 	{
 		if ((data & 0x78) == 0)
@@ -2614,16 +3060,31 @@ u8 am79c30a_device::dr_r()
 		break;
 
 	case 0x70:
+		if (!machine().side_effects_disabled())
+			m_map_stream->update();
 		data = m_peakx;
+		if (!machine().side_effects_disabled())
+			m_peakx = 0;
 		break;
 
 	case 0x71:
+		if (!machine().side_effects_disabled())
+			m_map_stream->update();
 		data = m_peakr;
+		if (!machine().side_effects_disabled())
+			m_peakr = 0;
 		break;
 
 	case 0x72:
-		data = BIT(m_byte_seq, 0) ? m_peakr : m_peakx;
+	{
+		u8 &peak = BIT(m_byte_seq, 0) ? m_peakr : m_peakx;
+		if (!machine().side_effects_disabled())
+			m_map_stream->update();
+		data = peak;
+		if (!machine().side_effects_disabled())
+			peak = 0;
 		break;
+	}
 
 	case 0x81:
 		data = m_frar[m_byte_seq % 3];
@@ -3157,10 +3618,7 @@ void am79c30a_device::dr_w(u8 data)
 
 u8 am79c30a_device::bbrb_r()
 {
-	if (!machine().side_effects_disabled())
-		logerror("%s: Reading from BBRB\n", machine().describe_context());
-
-	return 0;
+	return BIT(m_mcr4, 4) ? bitswap<8>(m_mpi_rx[0], 0, 1, 2, 3, 4, 5, 6, 7) : m_mpi_rx[0];
 }
 
 
@@ -3171,7 +3629,7 @@ u8 am79c30a_device::bbrb_r()
 
 void am79c30a_device::bbtb_w(u8 data)
 {
-	logerror("%s: Writing %02XH to BBTB\n", machine().describe_context(), data);
+	m_mpi_tx[0] = BIT(m_mcr4, 4) ? bitswap<8>(data, 0, 1, 2, 3, 4, 5, 6, 7) : data;
 }
 
 
@@ -3182,10 +3640,7 @@ void am79c30a_device::bbtb_w(u8 data)
 
 u8 am79c30a_device::bcrb_r()
 {
-	if (!machine().side_effects_disabled())
-		logerror("%s: Reading from BCRB\n", machine().describe_context());
-
-	return 0;
+	return BIT(m_mcr4, 5) ? bitswap<8>(m_mpi_rx[1], 0, 1, 2, 3, 4, 5, 6, 7) : m_mpi_rx[1];
 }
 
 
@@ -3196,7 +3651,7 @@ u8 am79c30a_device::bcrb_r()
 
 void am79c30a_device::bctb_w(u8 data)
 {
-	logerror("%s: Writing %02XH to BCTB\n", machine().describe_context(), data);
+	m_mpi_tx[1] = BIT(m_mcr4, 5) ? bitswap<8>(data, 0, 1, 2, 3, 4, 5, 6, 7) : data;
 }
 
 
