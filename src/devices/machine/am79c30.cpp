@@ -4,18 +4,29 @@
 
     AMD Am79C30A Digital Subscriber Controller (DSC)
 
-    Implemented: registers, interrupts, power modes, MCLK and hookswitch.
+    Implemented: registers, interrupts, power modes, MCLK, hookswitch and
+    line activation.
 
     References: AMD publication 09893, rev. E (1992/93 Telecommunications
-    Products data book) and rev. H (December 1998)
+    Products data book) and rev. H (December 1998); CCITT Recommendation
+    I.430 (1988)
 
-    The phase of the 125 us period at which INT is updated is arbitrary.
+    The S interface is exchanged at the level of INFO signals; the
+    pseudo-ternary line code isn't modelled.
+
+    Assumptions where the data sheet is silent:
+    - INFO 0 is recognized after one frame without a signal. (The data sheet
+      asks for at least 250 us with the receiver enabled before activation
+      is requested.)
+    - The phase of the 125 us period at which INT is updated is arbitrary.
 
     TODO:
-    - Line interface unit and D-channel data link controller
+    - D-channel data link controller
     - Multiplexer and Bb/Bc channels
     - Main audio processor
     - Peripheral port
+    - Multiframing (S and Q bits)
+    - Disabling the F and FA bits
 
 ****************************************************************************/
 
@@ -48,9 +59,11 @@ am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag,
 	: device_t(mconfig, AM79C30A, tag, owner, clock)
 	, m_int_callback(*this)
 	, m_mclk_callback(*this)
+	, m_info_callback(*this)
 	, m_int_timer(nullptr)
 	, m_power_down_timer(nullptr)
 	, m_hsw_timer(nullptr)
+	, m_dch_timer(nullptr)
 	, m_init(0)
 	, m_init2(0)
 	, m_init2_seq(0)
@@ -67,6 +80,11 @@ am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag,
 	, m_mfqb(0)
 	, m_hsw(0)
 	, m_hsw_report(false)
+	, m_info_in(INFO_0)
+	, m_info_frames(0)
+	, m_synced(false)
+	, m_info_out(INFO_0)
+	, m_slot(0)
 	, m_mcr{0, 0, 0}
 	, m_mcr4(0)
 	, m_x_coeff{0, 0, 0, 0, 0, 0, 0, 0}
@@ -126,6 +144,7 @@ void am79c30a_device::device_start()
 	m_int_timer = timer_alloc(FUNC(am79c30a_device::int_update), this);
 	m_power_down_timer = timer_alloc(FUNC(am79c30a_device::power_down), this);
 	m_hsw_timer = timer_alloc(FUNC(am79c30a_device::hsw_debounce), this);
+	m_dch_timer = timer_alloc(FUNC(am79c30a_device::dch_tick), this);
 
 	// FRAR4 and SRAR4 are given a default by the data sheet
 	m_frar[3] = 0xfe;
@@ -194,6 +213,11 @@ void am79c30a_device::device_start()
 	save_item(NAME(m_int));
 	save_item(NAME(m_hsw));
 	save_item(NAME(m_hsw_report));
+	save_item(NAME(m_info_in));
+	save_item(NAME(m_info_frames));
+	save_item(NAME(m_synced));
+	save_item(NAME(m_info_out));
+	save_item(NAME(m_slot));
 }
 
 
@@ -217,9 +241,11 @@ void am79c30a_device::device_reset()
 	m_int_callback(CLEAR_LINE);
 
 	// Clear LIU registers (except HSW bit)
-	m_lsr = m_hsw << 6;
+	m_lsr = STATE_F2 | (m_hsw << 6);
 	m_hsw_report = false;
 	m_hsw_timer->adjust(attotime::never);
+	m_info_frames = 0;
+	m_synced = false;
 	m_lpr = 0;
 	m_lmr1 = 0;
 	m_lmr2 = 0;
@@ -262,6 +288,8 @@ void am79c30a_device::device_reset()
 	m_ppcr2 = 0xc0; // revision-level dependent
 	m_ppcr3 = 0x17;
 
+	m_dch_timer->adjust(attotime::never);
+	update_info();
 	update_mclk();
 }
 
@@ -273,7 +301,7 @@ void am79c30a_device::device_reset()
 
 void am79c30a_device::device_clock_changed()
 {
-	if (m_int_timer != nullptr)
+	if (m_dch_timer != nullptr)
 		update_mclk();
 }
 
@@ -531,6 +559,115 @@ TIMER_CALLBACK_MEMBER(am79c30a_device::hsw_debounce)
 
 
 //-------------------------------------------------
+//  info_w - signal from the S interface
+//-------------------------------------------------
+
+void am79c30a_device::info_w(u8 info)
+{
+	if (m_info_in != info)
+	{
+		LOG("INFO %u from NT\n", info);
+		m_info_in = info;
+		m_info_frames = 0;
+	}
+}
+
+
+//-------------------------------------------------
+//  set_liu_state - change activation state
+//-------------------------------------------------
+
+void am79c30a_device::set_liu_state(u8 state)
+{
+	u8 const old = m_lsr & 0x07;
+	if (old == state)
+		return;
+
+	LOG("LIU state F%u\n", state + 2);
+	m_lsr = (m_lsr & 0xf8) | state;
+	update_info();
+
+	if (state == STATE_F7 && BIT(m_lmr2, 6) && !BIT(m_init, 2))
+		wake_up();
+
+	u8 bits = 0;
+	if (state == STATE_F3)
+		bits |= 0x08;
+	if (state == STATE_F7 || old == STATE_F7)
+		bits |= 0x10;
+	if (state == STATE_F8 || old == STATE_F8)
+		bits |= 0x20;
+	if (bits != 0)
+		raise_lsr(bits);
+}
+
+
+//-------------------------------------------------
+//  update_info - update signal sent to the S
+//  interface (I.430 table C-1)
+//-------------------------------------------------
+
+void am79c30a_device::update_info()
+{
+	u8 info = INFO_0;
+	if ((m_lsr & 0x07) == STATE_F4)
+		info = INFO_1;
+	else if ((m_lsr & 0x07) == STATE_F6 || (m_lsr & 0x07) == STATE_F7)
+		info = INFO_3;
+
+	if (m_info_out != info)
+	{
+		m_info_out = info;
+		m_info_callback(info);
+	}
+}
+
+
+//-------------------------------------------------
+//  liu_tick - activation procedure, once per
+//  frame (I.430 table C-1)
+//-------------------------------------------------
+
+void am79c30a_device::liu_tick()
+{
+	if (m_info_frames < 3)
+		m_info_frames++;
+
+	// Alignment is found after three frames, and lost after two frames without framing
+	bool const framed = m_info_in == INFO_2 || m_info_in == INFO_4;
+	bool lost = false;
+	if (framed && m_info_frames >= 3)
+		m_synced = true;
+	else if (!framed && m_info_frames >= (m_info_in == INFO_0 ? 1 : 2))
+	{
+		lost = m_synced;
+		m_synced = false;
+	}
+
+	u8 state = m_lsr & 0x07;
+	if (m_info_in == INFO_0 && m_info_frames >= 1)
+	{
+		if (state != STATE_F4 && state != STATE_F5)
+			state = STATE_F3;
+	}
+	else if (framed && m_synced)
+		state = m_info_in == INFO_4 ? STATE_F7 : STATE_F6;
+	else if (lost && (state == STATE_F6 || state == STATE_F7))
+		state = STATE_F8;
+	else if (m_info_in != INFO_0 && state == STATE_F4)
+		state = STATE_F5;
+
+	// PH-AR and the transition from F8 to F3 are levels in LMR1
+	if (state == STATE_F8 && BIT(m_lmr1, 5))
+		state = STATE_F3;
+	if (state == STATE_F3 && BIT(m_lmr1, 4) && (m_lsr & 0x07) == STATE_F3)
+		state = STATE_F4;
+
+	set_liu_state(state);
+}
+
+
+//-------------------------------------------------
 //  get_lsr - indirect read from LIU status
 //  register
 //-------------------------------------------------
@@ -590,7 +727,31 @@ void am79c30a_device::set_lmr1(u8 data)
 	if (BIT(data, 7))
 		logerror("%s: LMR1 reserved bit 7 set\n", machine().describe_context());
 
-	m_lmr1 = data;
+	u8 const old = std::exchange(m_lmr1, data);
+	u8 const state = m_lsr & 0x07;
+
+	if (!BIT(data, 6))
+	{
+		m_info_frames = 0;
+		m_synced = false;
+		// State F8 is left for F3 by LMR1 bit 5 even if the receiver is disabled
+		if (state == STATE_F8 && BIT(data, 5))
+			set_liu_state(STATE_F3);
+		else if (BIT(old, 6))
+			set_liu_state(STATE_F2);
+	}
+	else if (!BIT(old, 6))
+	{
+		m_info_frames = 0;
+	}
+	else if (BIT(old, 4) && !BIT(data, 4))
+	{
+		// Expiry of timer T3
+		if (state == STATE_F4 || state == STATE_F5 || state == STATE_F6)
+			set_liu_state(STATE_F3);
+	}
+
+	update_dch_timer();
 }
 
 
@@ -986,6 +1147,44 @@ void am79c30a_device::set_strf(u8 data)
 //**************************************************************************
 //  DATA LINK CONTROLLER (DLC)
 //**************************************************************************
+
+// Distance from each D-channel bit to the next one, in bits of the S interface frame
+const u8 am79c30a_device::s_dch_slot[4] = { 13, 11, 11, 13 };
+
+
+//-------------------------------------------------
+//  update_dch_timer - run the D-channel if the LIU
+//  is enabled
+//-------------------------------------------------
+
+void am79c30a_device::update_dch_timer()
+{
+	if (BIT(m_lmr1, 6))
+	{
+		if (m_dch_timer->expire().is_never())
+		{
+			m_slot = 0;
+			m_dch_timer->adjust(clocks_to_attotime(64 * 12));
+		}
+	}
+	else
+		m_dch_timer->adjust(attotime::never);
+}
+
+
+//-------------------------------------------------
+//  dch_tick - time of a D-channel bit
+//-------------------------------------------------
+
+TIMER_CALLBACK_MEMBER(am79c30a_device::dch_tick)
+{
+	m_dch_timer->adjust(clocks_to_attotime(64 * s_dch_slot[m_slot]));
+
+	m_slot = (m_slot + 1) & 3;
+	if (m_slot == 0 && BIT(m_lmr1, 6))
+		liu_tick();
+}
+
 
 //-------------------------------------------------
 //  set_tar - indirect write to transmit address

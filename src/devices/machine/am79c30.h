@@ -54,15 +54,28 @@
 class am79c30a_device : public device_t
 {
 public:
+	// signals on the S interface (I.430 table 4), as given to info_w and info_callback
+	enum : u8
+	{
+		INFO_0 = 0,         // no signal
+		INFO_1 = 1,         // TE to NT: request for activation
+		INFO_2 = 2,         // NT to TE: frames with B, D, E and A bits set to 0
+		INFO_3 = 3,         // TE to NT: synchronized frames
+		INFO_4 = 4,         // NT to TE: frames with A bit set to 1
+		INFO_UNFRAMED = 5   // NT to TE: a signal without valid framing
+	};
+
 	// device type constructor
 	am79c30a_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
 
 	// callback configuration
 	auto int_callback() { return m_int_callback.bind(); }
 	auto mclk_callback() { return m_mclk_callback.bind(); } // MCLK frequency in Hz (0 if stopped)
+	auto info_callback() { return m_info_callback.bind(); } // signal sent to the S interface
 
 	// external signals
 	void hsw_w(int state);
+	void info_w(u8 info);
 
 	// microprocessor interface
 	u8 read(offs_t offset);
@@ -97,13 +110,27 @@ private:
 		MODE_POWER_DOWN = 3
 	};
 
+	// LIU states, as encoded in LSR
+	enum : u8
+	{
+		STATE_F2 = 0,   // sensing
+		STATE_F3,       // deactivated
+		STATE_F4,       // awaiting signal
+		STATE_F5,       // identifying input
+		STATE_F6,       // synchronized
+		STATE_F7,       // activated
+		STATE_F8        // lost framing
+	};
+
 	// lookup tables
 	static const char *const s_mcr_channels[16];
+	static const u8 s_dch_slot[4];
 
 	// timer callbacks
 	TIMER_CALLBACK_MEMBER(int_update);
 	TIMER_CALLBACK_MEMBER(power_down);
 	TIMER_CALLBACK_MEMBER(hsw_debounce);
+	TIMER_CALLBACK_MEMBER(dch_tick);
 
 	// internal helpers
 	bool dlc_active() const { return (m_init & 0x03) == MODE_ACTIVE_VOICE_DATA || (m_init & 0x03) == MODE_ACTIVE_DATA; }
@@ -112,6 +139,10 @@ private:
 	void raise_ir(u8 mask);
 	void update_int();
 	void raise_lsr(u8 bits);
+	void update_dch_timer();
+	void liu_tick();
+	void set_liu_state(u8 state);
+	void update_info();
 
 	// indirect read/write helpers
 	void set_init(u8 data);
@@ -161,11 +192,13 @@ private:
 	// callback objects
 	devcb_write_line m_int_callback;
 	devcb_write32 m_mclk_callback;
+	devcb_write8 m_info_callback;
 
 	// timers
 	emu_timer *m_int_timer;
 	emu_timer *m_power_down_timer;
 	emu_timer *m_hsw_timer;
+	emu_timer *m_dch_timer;
 
 	// init registers
 	u8 m_init;
@@ -190,6 +223,11 @@ private:
 	// LIU state
 	u8 m_hsw;
 	bool m_hsw_report;
+	u8 m_info_in;
+	u8 m_info_frames;
+	bool m_synced;
+	u8 m_info_out;
+	u8 m_slot;
 
 	// MUX registers
 	u8 m_mcr[3];
