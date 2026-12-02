@@ -5674,6 +5674,18 @@ end
 
 ---------------------------------------------------
 --
+--@src/devices/machine/isdn_nt1.h,MACHINES["ISDN_NT1"] = true
+---------------------------------------------------
+
+if MACHINES["ISDN_NT1"] then
+	files {
+		MAME_DIR .. "src/devices/machine/isdn_nt1.cpp",
+		MAME_DIR .. "src/devices/machine/isdn_nt1.h",
+	}
+end
+
+---------------------------------------------------
+--
 --@src/devices/machine/iwm.h,MACHINES["IWM"] = true
 ---------------------------------------------------
 if MACHINES["IWM"] then
