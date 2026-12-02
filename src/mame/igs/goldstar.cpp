@@ -15871,18 +15871,20 @@ static INPUT_PORTS_START( lucky8tet )
 	PORT_DIPSETTING(    0x01, "82%" )
 	PORT_DIPSETTING(    0x00, "86%" )
 
+	// 4-position DIP on the sub-PCB, wired to the MCU (P3.1-P3.2 and P0.2-P0.3)
+	// the firmware polls it once at power on
 	PORT_START("DB_DIP")
-	PORT_DIPNAME( 0x01, 0x01, DEF_STR( Unknown ) )    PORT_DIPLOCATION("DB_DIP:1")  // MCU P3.0
-	PORT_DIPSETTING(    0x01, DEF_STR( Off ) )
+	PORT_DIPNAME( 0x03, 0x03, "Maximum Bet" )         PORT_DIPLOCATION("DB_DIP:1,2")  // Z80 port 0x31
+	PORT_DIPSETTING(    0x00, "8" )
+	PORT_DIPSETTING(    0x01, "16" )
+	PORT_DIPSETTING(    0x02, "32" )
+	PORT_DIPSETTING(    0x03, "64" )
+	PORT_DIPNAME( 0x04, 0x04, "DIP3 (unused)" )       PORT_DIPLOCATION("DB_DIP:3")    // Z80 port 0x32 bit 0 - never read by the code
+	PORT_DIPSETTING(    0x04, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
-	PORT_DIPNAME( 0x02, 0x02, DEF_STR( Unknown ) )    PORT_DIPLOCATION("DB_DIP:2")  // MCU P3.1
-	PORT_DIPSETTING(    0x02, DEF_STR( Off ) )
+	PORT_DIPNAME( 0x08, 0x08, "Force data check error" ) PORT_DIPLOCATION("DB_DIP:4") // Z80 port 0x32 bit 1 - if clear the data check at $7888 always fails and the game shows SERVICE
+	PORT_DIPSETTING(    0x08, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
-	PORT_DIPNAME(0x0c, 0x0c, "DIP2 (TBD)")            PORT_DIPLOCATION("DB_DIP:3,4")  // MCU port 0.2-0.3
-	PORT_DIPSETTING(0x00, "0")
-	PORT_DIPSETTING(0x04, "1")
-	PORT_DIPSETTING(0x08, "2")
-	PORT_DIPSETTING(0x0c, "3")
 INPUT_PORTS_END
 
 
