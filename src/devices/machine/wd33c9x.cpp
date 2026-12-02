@@ -275,7 +275,8 @@ enum : uint16_t {
 	INIT_XFR_WAIT_REQ,
 	INIT_CPT_RECV_BYTE_ACK,
 	INIT_CPT_RECV_WAIT_REQ,
-	INIT_CPT_RECV_BYTE_NACK
+	INIT_CPT_RECV_BYTE_NACK,
+	INIT_XFR_WAIT_FIRST_REQ
 };
 
 const char *const wd33c9x_base_device::state_names[] = {
@@ -297,6 +298,7 @@ const char *const wd33c9x_base_device::state_names[] = {
 	"INIT_CPT_RECV_BYTE_ACK",
 	"INIT_CPT_RECV_WAIT_REQ",
 	"INIT_CPT_RECV_BYTE_NACK",
+	"INIT_XFR_WAIT_FIRST_REQ",
 };
 
 enum : uint16_t {
@@ -685,6 +687,12 @@ void wd33c9x_base_device::reset_w(int state)
 }
 
 
+void wd33c9x_base_device::bus_reset_w(int state)
+{
+	m_scsi_bus->ctrl_w(m_scsi_refid, state ? S_RST : 0, S_RST);
+}
+
+
 //-------------------------------------------------
 //  dma_r - DMA read interface
 //-------------------------------------------------
@@ -915,7 +923,16 @@ void wd33c9x_base_device::step(bool timeout)
 			if (ctrl & S_REQ) {
 				uint8_t xfr_phase = (ctrl & S_PHASE_MASK);
 				switch (m_scsi_state) {
+				case IDLE:
+					// A firmware-driven target can assert its first REQ after selection completes.
+					m_xfr_phase = xfr_phase;
+					irq_fifo_push(SCSI_STATUS_REQ | m_xfr_phase);
+					if (!(m_regs[AUXILIARY_STATUS] & AUXILIARY_STATUS_INT))
+						update_irq();
+					break;
+
 				case DISC_SEL_ARBITRATION:
+				case INIT_XFR_WAIT_FIRST_REQ:
 					m_xfr_phase = xfr_phase;
 					break;
 
@@ -1188,10 +1205,16 @@ void wd33c9x_base_device::step(bool timeout)
 				LOGMASKED(LOG_COMMANDS, "Sending command:%s (%d)\n", cmd, m_transfer_count);
 			} else
 				m_regs[COMMAND_PHASE] = COMMAND_PHASE_SELECTED;
-			set_scsi_state(INIT_XFR);
+			set_scsi_state((ctrl & S_REQ) ? INIT_XFR : INIT_XFR_WAIT_FIRST_REQ);
 		}
 		step(false);
 		break;
+
+	case INIT_XFR_WAIT_FIRST_REQ:
+		if (!(ctrl & S_REQ))
+			break;
+		set_scsi_state(INIT_XFR);
+		[[fallthrough]];
 
 	case INIT_XFR:
 		if (ctrl & S_REQ) {
@@ -1217,12 +1240,12 @@ void wd33c9x_base_device::step(bool timeout)
 					if (sat) {
 						mask = 0;
 					} else {
-						m_regs[AUXILIARY_STATUS] |= AUXILIARY_STATUS_DBR;
 						mask = (m_transfer_count == 0 && m_data_fifo_size == 1) ? S_ATN : 0;
 					}
 					set_scsi_state(INIT_XFR_WAIT_REQ);
 					delay(send_byte(0, mask));
-				} else if (!sat) {
+				} else if (!sat && m_transfer_count) {
+					// Request the next CPU byte only when the target asserts REQ again.
 					m_regs[AUXILIARY_STATUS] |= AUXILIARY_STATUS_DBR;
 				}
 				break;
@@ -1236,12 +1259,12 @@ void wd33c9x_base_device::step(bool timeout)
 					if (sat) {
 						mask = S_ATN;
 					} else {
-						m_regs[AUXILIARY_STATUS] |= AUXILIARY_STATUS_DBR;
 						mask = (m_transfer_count == 0 && m_data_fifo_size == 1) ? S_ATN : 0;
 					}
 					set_scsi_state(INIT_XFR_WAIT_REQ);
 					delay(send_byte(0, mask));
-				} else if (!sat) {
+				} else if (!sat && m_transfer_count) {
+					// Request the next CPU byte only when the target asserts REQ again.
 					m_regs[AUXILIARY_STATUS] |= AUXILIARY_STATUS_DBR;
 				}
 				break;
@@ -1369,7 +1392,17 @@ void wd33c9x_base_device::step(bool timeout)
 				break;
 
 			default:
-				fatalerror("%s: Unhandled phase transition in INIT_XFR_WAIT_REQ.\n", shortname());
+				// A target may reject a message or request another phase before
+				// the transfer finishes. Report the new phase to the initiator.
+				LOGMASKED(LOG_ERRORS, "Unexpected phase %s -> %s\n", phase_strings[m_xfr_phase], phase_strings[xfr_phase]);
+				if (!sat && cc == COMMAND_CC_TRANSFER_INFO && !m_transfer_count && data_fifo_empty())
+					irq_fifo_push(SCSI_STATUS_TRANSFER_SUCCESS | xfr_phase);
+				else
+					irq_fifo_push(SCSI_STATUS_UNEXPECTED_PHASE | xfr_phase);
+				if (!(m_xfr_phase & 1)) {
+					data_fifo_reset();
+					m_regs[AUXILIARY_STATUS] &= ~AUXILIARY_STATUS_DBR;
+				}
 				next_state = FINISHED;
 				break;
 			}
@@ -1412,6 +1445,13 @@ void wd33c9x_base_device::step(bool timeout)
 					break;
 				}
 			}
+		} else if (m_xfr_phase == S_PHASE_MSG_IN && !m_transfer_count) {
+			// Transfer Info pauses with ACK asserted after its final message
+			// byte, allowing software to accept or reject it with Negate ACK.
+			set_scsi_state(FINISHED);
+			irq_fifo_push(SCSI_STATUS_TRANSFER_INFO_MSG_IN);
+			step(false);
+			break;
 		} else {
 			set_scsi_state(INIT_XFR_WAIT_REQ);
 		}

@@ -343,6 +343,7 @@ void pc9801_55_device::internal_map(address_map &map)
 			{
 				m_wdc->reset_w(1);
 				m_wdc->reset_w(0);
+				m_wdc->bus_reset_w(1);
 			}
 
 			if ((data & 0xc0) != (m_port30 & 0xc0))
@@ -374,7 +375,7 @@ void pc9801_55_device::internal_map(address_map &map)
 		NAME([this] (offs_t offset) {
 			u8 scsi_reset = (m_scsi_bus->ctrl_r() & nscsi_device_interface::S_RST) ? 0x80 : 0;
 			if (!machine().side_effects_disabled())
-				m_scsi_bus->ctrl_w(7, 0, nscsi_device_interface::S_RST);
+				m_wdc->bus_reset_w(0);
 			return (m_dsw1->read() & 0x3f) | scsi_reset;
 		})
 	);
