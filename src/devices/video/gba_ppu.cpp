@@ -146,6 +146,33 @@ char const *const reg_names[] =
 	"DISP_MMEM_FIFO_L", "DISP_MMEM_FIFO_H", "MASTER_BRIGHT", "Unused"
 };
 
+// a CPU byte store reaches the 32-bit bus on a single lane
+bool is_byte_store(uint32_t mem_mask)
+{
+	return (mem_mask == 0x0000'00ff) || (mem_mask == 0x0000'ff00) || (mem_mask == 0x00ff'0000) || (mem_mask == 0xff00'0000);
+}
+
+// widen a byte store to its halfword, with the byte in both halves
+void widen_byte_store(uint32_t &data, uint32_t &mem_mask)
+{
+	const uint32_t lane = data & mem_mask;
+	const uint32_t byte = (lane | (lane >> 8) | (lane >> 16) | (lane >> 24)) & 0xff;
+	data = byte * 0x0101'0101;
+	mem_mask = (mem_mask & 0x0000'ffff) ? 0x0000'ffff : 0xffff'0000;
+}
+
+// the GBA's 128K VRAM window holds 96K: 0x18000-0x1ffff mirrors the OBJ 32K at
+// 0x10000, except that the bitmap modes leave 0x18000-0x1bfff unmapped
+bool vram_unmapped(offs_t offset, bool bitmap)
+{
+	return bitmap && ((offset & (0x1c000 / 4)) == (0x18000 / 4));
+}
+
+offs_t vram_offset(offs_t offset)
+{
+	return (offset >= (0x18000 / 4)) ? (offset - (0x8000 / 4)) : offset;
+}
+
 } // anonymous namespace
 
 
@@ -188,10 +215,11 @@ void gba_ppu_device::device_post_load()
 void gba_ppu_device::configure()
 {
 	m_width = 240;
-	m_vram_mask[VRAM_BG] = 0xffff;       // 64K, followed by
+	m_vram_mask[VRAM_BG] = 0x1ffff;      // 64K for tiles and maps, 80K for the bitmap modes, overlapping
 	m_vram_mask[VRAM_OBJ] = 0x7fff;      // 32K of OBJ tiles
 	m_vram_mask[VRAM_BG_EXTPAL] = 0x7fff;
 	m_vram_mask[VRAM_OBJ_EXTPAL] = 0x1fff;
+	m_text_tile_limit = 0x10000;
 }
 
 uint8_t gba_ppu_device::bg_kind_for(int mode, int bg) const
@@ -385,6 +413,58 @@ void gba_ppu_device::regs_w(offs_t offset, uint32_t data, uint32_t mem_mask)
 	}
 }
 
+uint32_t gba_ppu_device::gba_vram_load(const uint32_t *vram, offs_t offset) const
+{
+	if (vram_unmapped(offset, (m_regs[0] & 7) >= 3))
+	{
+		return 0;
+	}
+
+	return vram[vram_offset(offset)];
+}
+
+void gba_ppu_device::gba_pram_store(uint32_t *pram, offs_t offset, uint32_t data, uint32_t mem_mask)
+{
+	if (is_byte_store(mem_mask))
+	{
+		widen_byte_store(data, mem_mask);
+	}
+
+	COMBINE_DATA(&pram[offset]);
+}
+
+void gba_ppu_device::gba_vram_store(uint32_t *vram, offs_t offset, uint32_t data, uint32_t mem_mask) const
+{
+	const bool bitmap = (m_regs[0] & 7) >= 3;
+
+	if (is_byte_store(mem_mask))
+	{
+		// OBJ VRAM (from 0x10000, or 0x14000 in the bitmap modes) and its mirror take no byte stores
+		if (offset >= (bitmap ? (0x14000 / 4) : (0x10000 / 4)))
+		{
+			return;
+		}
+
+		widen_byte_store(data, mem_mask);
+	}
+	else if (vram_unmapped(offset, bitmap))
+	{
+		return;
+	}
+
+	COMBINE_DATA(&vram[vram_offset(offset)]);
+}
+
+void gba_ppu_device::gba_oam_store(uint32_t *oam, offs_t offset, uint32_t data, uint32_t mem_mask)
+{
+	if (is_byte_store(mem_mask))
+	{
+		return;
+	}
+
+	COMBINE_DATA(&oam[offset]);
+}
+
 // the reference points are 28-bit signed with 8 fractional bits
 void gba_ppu_device::reload_bg_ref(int bg, int xy)
 {
@@ -448,6 +528,11 @@ void gba_ppu_device::draw_text_bg(int bg, int line)
 			const int ty = BIT(entry, 11) ? (7 - (yy & 7)) : (yy & 7);
 			tileaddr = charbase + ((entry & 0x3ff) * (color256 ? 64 : 32)) + (ty * (color256 ? 8 : 4));
 			palbase = (entry >> 12) << 4;
+		}
+
+		if (tileaddr >= m_text_tile_limit)
+		{
+			continue;
 		}
 
 		const int tx = BIT(entry, 10) ? (7 - (xx & 7)) : (xx & 7);
@@ -1133,6 +1218,7 @@ void gba_ppu_nds_a_device::configure()
 	m_vram_mask[VRAM_OBJ] = 0x3ffff;     // 256K
 	m_vram_mask[VRAM_BG_EXTPAL] = 0x7fff;
 	m_vram_mask[VRAM_OBJ_EXTPAL] = 0x1fff;
+	m_text_tile_limit = ~uint32_t(0);
 }
 
 // each accessor reverts to the base (GBA) behaviour while in GBA mode
@@ -1224,6 +1310,7 @@ void gba_ppu_nds_b_device::configure()
 	m_vram_mask[VRAM_OBJ] = 0x1ffff;     // 128K
 	m_vram_mask[VRAM_BG_EXTPAL] = 0x7fff;
 	m_vram_mask[VRAM_OBJ_EXTPAL] = 0x1fff;
+	m_text_tile_limit = ~uint32_t(0);
 }
 
 uint8_t gba_ppu_nds_b_device::bg_kind_for(int mode, int bg) const

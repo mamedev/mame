@@ -19,6 +19,7 @@
 #include "mda.h"
 #include "num9rev.h"
 #include "pgc.h"
+#include "proga.h"
 #include "svga_cirrus.h"
 #include "svga_paradise.h"
 #include "svga_s3.h"
@@ -68,6 +69,7 @@
 // storage (miscellaneous)
 #include "lbaenhancer.h"
 #include "mcd.h"
+#include "stda.h"
 
 // sound
 #include "adlib.h"
@@ -177,6 +179,7 @@ void pc_isa8_cards(device_slot_interface &device)
 	device.option_add("ibm_speech", ISA8_IBM_SPEECH);
 	device.option_add("zxbus_adapter", ISA8_ZXBUS);
 	device.option_add("ubpnic", ISA8_UBPNIC);
+	device.option_add("proga", ISA8_PROGA);
 }
 
 void pc_isa16_cards(device_slot_interface &device)
@@ -200,6 +203,7 @@ void pc_isa16_cards(device_slot_interface &device)
 	device.option_add("gus", ISA16_GUS);
 	device.option_add("pcat512me", ISA16_PCAT512ME);
 	device.option_add("sblaster_16", ISA16_SOUND_BLASTER_16);
+	device.option_add("stda", ISA16_STDA);
 	device.option_add("svga_s3", ISA16_SVGA_S3);
 	device.option_add("avga1", ISA16_AVGA1_CIRRUS_GD5401);
 	device.option_add("clgd542x", ISA16_SVGA_CIRRUS_GD542X);
@@ -207,7 +211,6 @@ void pc_isa16_cards(device_slot_interface &device)
 	device.option_add("gfxultra", ISA16_VGA_GFXULTRA);
 	device.option_add("gfxultrap", ISA16_SVGA_GFXULTRAPRO);
 	device.option_add("tvga9000", ISA16_SVGA_TVGA9000);
-//  device.option_add("tgui9680",ISA16_SVGA_TGUI9680);
 	device.option_add("pvga1a", ISA16_PVGA1A);
 	device.option_add("pvga1a_jk", ISA16_PVGA1A_JK);
 	device.option_add("svga_et4k", ISA16_SVGA_ET4K);

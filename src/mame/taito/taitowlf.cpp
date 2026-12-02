@@ -8,20 +8,18 @@ rewritten by Angelo Salese to use the new PCI model
 Three board system consisting of a P5TX-LA PC motherboard, a Taito main board and a rom board.
 
 TODO:
-- The Retro Web MB pic lists a Winbond w83877tf Super I/O but neither BIOSes properly init that,
-  eventually failing with p5txla later on with PnP sequence. Missing power on default?
-- p5txla: Rage VGA chip sets up screen with 8x1, making MAME unresponsive.
-          Needs x86 VGA legacy map bridge to fix.
+- p5txla: has problems with A20 line after win98qi base install;
 - pf2012: verify ISA irq 7 source (particularly ACK, PORT_IMPULSE(1) won't work),
           pinpoint coin counters output and verify tc0510nio write 4 EEPROM style write
           on coin insertion;
-- pf2012: Should show bootscreen when Voodoo fbiInit0 bit 0 is off (vga_pass), cfr. GH #11343;
 - pf2012: boots in service mode the first time around, needs default EEPROM set;
 - pf2012: service mode RTC item always initializes to 0 for hour count;
 - pf2012: PC portion returns an EMM386 "WARNING: Unable to set page frame base address"
           during boot up, safe to ignore?
 
 Notes:
+- pf2012: The Retro Web MB pic lists a Winbond w83877tf Super I/O but this game doesn't seem to
+          access it;
 - pf2012: -isa1 svga_et4k if you need PC side logs;
 - pf2012: game responds to CTRL+ALT+DEL, which will reset the machine.
 - pf2012: according to manual hold A+B+service button for 10 seconds for entering
@@ -34,55 +32,57 @@ Notes:
 Hardware configuration:
 
 P5TX-LA Motherboard:
--CPU: Intel SL27J Pentium MMX @ 200 MHz
--Onboard sound: Crystal CS4237B ISA Audio
--Onboard VGA: ATI Rage II 3D Graph (removed from motherboard)
+- CPU: Intel SL27J Pentium MMX @ 200 MHz
+- Onboard sound: Crystal CS4237B ISA Audio
+- Onboard VGA: ATI Rage II 3D Graph (removed from motherboard)
 
 Chipsets (430TX PCIset):
--82439TX Northbridge
--82371AB PIIX4 PCI-ISA Southbridge
+- 82439TX Northbridge
+- 82371AB PIIX4 PCI-ISA Southbridge
 
 Taito W Main Board:
--AMD M4-128N/64 CPLD stamped 'E58-01'
--AMD MACH231 CPLD stamped 'E58-02'
--AMD MACH211 CPLD stamped 'E58-03'
--Panasonic MN1020019 (MN10200 based) Sound CPU
--Zoom ZFX-2 DSP (TMS57002 DSP)
--Zoom ZSG-2 Sound PCM chip
--Taito TC0510NIO I/O chip
--1x RAM NEC 42S4260
--1x RAM GM71C4400
--12x RAM Alliance AS4C256K16E0-35 (256k x 16)
--Mitsubishi M66220 256 x 8-bit CMOS memory
--Fujitsu MB87078 6-bit, 4-channel Electronic Volume Controller
--Atmel 93C66 EEPROM (4kb probably for high scores, test mode settings etc)
--ICS5342-3 GENDAC 16-Bit Integrated Clock-LUT-DAC
--3DFX 500-0003-03 F805281.1 FBI
--3DFX 500-0004-02 F804701.1 TMU
--Rom: E58-04 (bootscreen)
--XTALs 50MHz (near 3DFX) and 14.31818MHz (near RAMDAC)
+- AMD M4-128N/64 CPLD stamped 'E58-01'
+- AMD MACH231 CPLD stamped 'E58-02'
+- AMD MACH211 CPLD stamped 'E58-03'
+- Panasonic MN1020019 (MN10200 based) Sound CPU
+- Zoom ZFX-2 DSP (TMS57002 DSP)
+- Zoom ZSG-2 Sound PCM chip
+- Taito TC0510NIO I/O chip
+- 1x RAM NEC 42S4260
+- 1x RAM GM71C4400
+- 12x RAM Alliance AS4C256K16E0-35 (256k x 16)
+- Mitsubishi M66220 256 x 8-bit CMOS memory
+- Fujitsu MB87078 6-bit, 4-channel Electronic Volume Controller
+- Atmel 93C66 EEPROM (4kb probably for high scores, test mode settings etc)
+- ICS5342-3 GENDAC 16-Bit Integrated Clock-LUT-DAC
+- 3DFX 500-0003-03 F805281.1 FBI
+- 3DFX 500-0004-02 F804701.1 TMU
+- ROM: E58-04 (bootscreen)
+- XTALs 50MHz (near 3DFX) and 14.31818MHz (near RAMDAC)
 
 Taito W Rom Board:
--AMD M4-128N/64 CPLD stamped 'E58-05'
--Program, Sound roms
+- AMD M4-128N/64 CPLD stamped 'E58-05'
+- Program, Sound roms
 
 */
 
 #include "emu.h"
 
 #include "bus/isa/isa_cards.h"
+#include "bus/pc_kbd/keyboards.h"
+#include "bus/pc_kbd/pc_kbdc.h"
 #include "bus/rs232/hlemouse.h"
 #include "bus/rs232/null_modem.h"
 #include "bus/rs232/rs232.h"
 #include "bus/rs232/sun_kbd.h"
 #include "bus/rs232/terminal.h"
 #include "cpu/i386/i386.h"
-#include "machine/w83877tf.h"
-#include "machine/8042kbdc.h"
+#include "machine/at_keybc.h"
 #include "machine/ds128x.h"
 #include "machine/i82371sb.h"
 #include "machine/i82439tx.h"
 #include "machine/pci.h"
+#include "machine/w83877tf.h"
 #include "video/atirage.h"
 
 // Specific to taitowlf
@@ -382,7 +382,8 @@ public:
 	isa16_p5txla_mb(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 	required_device<ds12885_device> m_rtc;
-	required_device<kbdc8042_device> m_kbdc;
+	required_device<at_keyboard_controller_device> m_keybc;
+	required_device<pc_kbdc_device> m_pc_kbdc;
 
 protected:
 	virtual void device_start() override ATTR_COLD;
@@ -401,7 +402,8 @@ isa16_p5txla_mb::isa16_p5txla_mb(const machine_config &mconfig, const char *tag,
 	: device_t(mconfig, ISA16_P5TXLA_MB, tag, owner, clock)
 	, device_isa16_card_interface(mconfig, *this)
 	, m_rtc(*this, "rtc")
-	, m_kbdc(*this, "kbdc")
+	, m_keybc(*this, "keybc")
+	, m_pc_kbdc(*this, "kbd")
 {
 }
 
@@ -413,13 +415,19 @@ void isa16_p5txla_mb::device_add_mconfig(machine_config &config)
 	//m_rtc->irq().set(m_pic8259_2, FUNC(pic8259_device::ir0_w));
 	m_rtc->set_century_index(0x32);
 
-	KBDC8042(config, m_kbdc);
-	m_kbdc->set_keyboard_type(kbdc8042_device::KBDC8042_STANDARD);
-	m_kbdc->system_reset_callback().set_inputline(":maincpu", INPUT_LINE_RESET);
-	m_kbdc->gate_a20_callback().set_inputline(":maincpu", INPUT_LINE_A20);
-	m_kbdc->input_buffer_full_callback().set(":pci:07.0", FUNC(i82371sb_isa_device::pc_irq1_w));
+	// TODO: VT82C42, AT style
+	// Doesn't work with ibm BIOS, award15 does. ptl untested
+	AT_KEYBOARD_CONTROLLER(config, m_keybc, XTAL(12'000'000));
+	m_keybc->set_default_bios_tag("award15");
+	m_keybc->hot_res().set_inputline(":maincpu", INPUT_LINE_RESET);
+	m_keybc->gate_a20().set_inputline(":maincpu", INPUT_LINE_A20);
+	m_keybc->kbd_irq().set(":pci:07.0", FUNC(i82371sb_isa_device::pc_irq1_w));
+	m_keybc->kbd_clk().set(m_pc_kbdc, FUNC(pc_kbdc_device::clock_write_from_mb));
+	m_keybc->kbd_data().set(m_pc_kbdc, FUNC(pc_kbdc_device::data_write_from_mb));
 
-	// TODO: above doesn't work, try with LLE core instead
+	PC_KBDC(config, m_pc_kbdc, pc_at_keyboards, STR_KBD_MICROSOFT_NATURAL);
+	m_pc_kbdc->out_clock_cb().set("keybc", FUNC(at_keyboard_controller_device::kbd_clk_w));
+	m_pc_kbdc->out_data_cb().set("keybc", FUNC(at_keyboard_controller_device::kbd_data_w));
 }
 
 
@@ -441,7 +449,8 @@ void isa16_p5txla_mb::remap(int space_id, offs_t start, offs_t end)
 
 void isa16_p5txla_mb::device_map(address_map &map)
 {
-	map(0x00, 0x0f).rw(m_kbdc, FUNC(kbdc8042_device::data_r), FUNC(kbdc8042_device::data_w));
+	map(0x00, 0x00).rw(m_keybc, FUNC(at_keyboard_controller_device::data_r), FUNC(at_keyboard_controller_device::data_w));
+	map(0x04, 0x04).rw(m_keybc, FUNC(at_keyboard_controller_device::status_r), FUNC(at_keyboard_controller_device::command_w));
 	map(0x10, 0x1f).w(m_rtc, FUNC(mc146818_device::address_w)).umask32(0x00ff00ff);
 	map(0x10, 0x1f).rw(m_rtc, FUNC(mc146818_device::data_r), FUNC(mc146818_device::data_w)).umask32(0xff00ff00);
 }
@@ -482,6 +491,8 @@ public:
 	void taitowlf(machine_config &config);
 
 protected:
+	virtual void video_start() override ATTR_COLD;
+
 	required_device<voodoo_1_pci_device> m_voodoo;
 	required_device<screen_device> m_screen;
 
@@ -489,44 +500,45 @@ private:
 	static void romdisk_config(device_t *device);
 
 	u32 screen_update( screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect );
+
+	bool m_vga_pass;
+	bitmap_rgb32 m_boot_bitmap;
 };
+
+void taitowlf_state::video_start()
+{
+	m_screen->register_screen_bitmap(m_boot_bitmap);
+
+	// bits 0-2 TAITOWOLF splash screen, bits 4-6 cross hatch
+	const u8 base_pen = 0; // 4;
+	const u8 *bootscreen_rom = memregion("bootscreen")->base();
+
+	for (int y = 0; y <= 240; y++)
+	{
+		for (int x = 0; x <= 511; x++)
+		{
+			const u8 pen = bootscreen_rom[y * 512 + x];
+			// TODO: palette color routing (game barely uses red and white in both screens)
+			const u32 to_rgb = rgb_t(
+				pal1bit(BIT(pen, 0 + base_pen)),
+				pal1bit(BIT(pen, 1 + base_pen)),
+				pal1bit(BIT(pen, 2 + base_pen))
+			);
+			m_boot_bitmap.pix(y, x) = to_rgb;
+		}
+	}
+
+	save_item(NAME(m_vga_pass));
+}
 
 u32 taitowlf_state::screen_update( screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect )
 {
-// TODO: debug code for bootscreen, ISA card sub-device
-// Also fixed area, not worth decoding more than once (bitmap_device?)
-#if 0
-	static bool enable_switch = 1;
-	// bits 0-2 TAITOWOLF splash screen, bits 4-6 cross hatch
-	static u8 base_pen = 0;
-	const u8 *bootscreen_rom = memregion("bootscreen")->base();
-
-	if (machine().input().code_pressed_once(KEYCODE_Z))
-		enable_switch ^= 1;
-
-	if (machine().input().code_pressed_once(KEYCODE_X))
-		base_pen ^= 4;
-
-	if (enable_switch)
+	// E58 takes control of screen when VGA passthrough is off
+	if (!m_vga_pass)
 	{
-		for (int y = cliprect.min_y; y <= cliprect.max_y; y++)
-		{
-			for (int x = cliprect.min_x; x <= cliprect.max_x; x++)
-			{
-				const u8 pen = bootscreen_rom[y * 512 + x];
-				// TODO: palette color routing (game barely uses red and white in both screens)
-				const u32 to_rgb = rgb_t(
-					pal1bit(BIT(pen, 0 + base_pen)),
-					pal1bit(BIT(pen, 1 + base_pen)),
-					pal1bit(BIT(pen, 2 + base_pen))
-				);
-				bitmap.pix(y, x) = to_rgb;
-			}
-		}
-
+		copybitmap(bitmap, m_boot_bitmap, 0, 0, 0, 0, cliprect);
 		return 0;
 	}
-#endif
 
 	return m_voodoo->screen_update(screen, bitmap, cliprect);
 }
@@ -569,6 +581,8 @@ void p5txla_state::winbond_superio_config(device_t *device)
 	w83877tf_device &winb = *downcast<w83877tf_device *>(device);
 	winb.set_por_hefras(1);
 	winb.set_por_hefere(1);
+	// definitely wants '0' to avoid LPT/COM conflicts at POST
+	winb.set_por_pnpcvs(0);
 	winb.irq1().set(":pci:07.0", FUNC(i82371sb_isa_device::pc_irq1_w));
 	winb.irq8().set(":pci:07.0", FUNC(i82371sb_isa_device::pc_irq8n_w));
 	winb.irq9().set(":pci:07.0", FUNC(i82371sb_isa_device::pc_irq9_w));
@@ -589,11 +603,11 @@ void p5txla_state::p5txla(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &p5txla_state::p5txla_map);
 	m_maincpu->set_addrmap(AS_IO, &p5txla_state::p5txla_io);
 	m_maincpu->set_irq_acknowledge_callback("pci:07.0:pic8259_master", FUNC(pic8259_device::inta_cb));
-//  m_maincpu->smiact().set("pci:00.0", FUNC(i82439tx_host_device::smi_act_w));
+	m_maincpu->smiact().set("pci:00.0", FUNC(i82439tx_host_device::smi_act_w));
 
 	// FSB 66 MHz
 	PCI_ROOT(config, "pci");
-	// 64MB for Taito Wolf HW, to be checked for base p5txla
+	// 64MB for Taito Wolf HW, 3x SDRAM/EDO types, max 256MB
 	I82439TX(config, "pci:00.0", m_maincpu, 64*1024*1024);
 
 	// TODO: 82371AB
@@ -603,16 +617,16 @@ void p5txla_state::p5txla(machine_config &config)
 
 	i82371sb_ide_device &ide(I82371SB_IDE(config, "pci:07.1", m_maincpu));
 	ide.irq_pri().set("pci:07.0", FUNC(i82371sb_isa_device::pc_irq14_w));
-	ide.irq_sec().set("pci:07.0", FUNC(i82371sb_isa_device::pc_mirq0_w));
+	ide.irq_sec().set("pci:07.0", FUNC(i82371sb_isa_device::pc_irq15_w));
 
 	// FIXME: determine ISA bus clock
 	ISA16_SLOT(config, "board1", 0, "pci:07.0:isabus", isa_internal_devices, "w83877tf", true).set_option_machine_config("w83877tf", winbond_superio_config);
 	ISA16_SLOT(config, "board2", 0, "pci:07.0:isabus", isa_internal_devices, "p5txla_mb", true);
+	// TODO: on PISA proprietary riser, 4x ISA and 3x PCI slots
 	ISA16_SLOT(config, "isa1",   0, "pci:07.0:isabus", pc_isa16_cards, nullptr, false);
 	ISA16_SLOT(config, "isa2",   0, "pci:07.0:isabus", pc_isa16_cards, nullptr, false);
 	ISA16_SLOT(config, "isa3",   0, "pci:07.0:isabus", pc_isa16_cards, nullptr, false);
 	ISA16_SLOT(config, "isa4",   0, "pci:07.0:isabus", pc_isa16_cards, nullptr, false);
-	ISA16_SLOT(config, "isa5",   0, "pci:07.0:isabus", pc_isa16_cards, nullptr, false);
 
 	rs232_port_device& serport0(RS232_PORT(config, "serport0", isa_com, nullptr)); // "microsoft_mouse"));
 	serport0.rxd_handler().set("board1:w83877tf", FUNC(w83877tf_device::rxd1_w));
@@ -654,13 +668,12 @@ void taitowlf_state::taitowlf(machine_config &config)
 	m_voodoo->set_fbmem(2);
 	m_voodoo->set_tmumem(4, 0);
 	m_voodoo->set_status_cycles(1000);
-
-	// TODO: displays bootscreen ROM contents (512x240 8bpp) while the board is in vga_pass off state
-	// This is provided by one of the CPLDs that is on the Taito PCB stack, CRTC values needs to be verified in this state
+	subdevice<generic_voodoo_device>(PCI_VIDEO_ID":voodoo")->vgapass_callback().set([this] (int state) {
+		m_vga_pass = state;
+	});
+	// TODO: actual E58 CRTC parameters, this just mimicks Voodoo setup
 	SCREEN(config, m_screen);
-	m_screen->set_refresh_hz(57);
-	m_screen->set_size(800, 262);
-	m_screen->set_visarea(0, 512 - 1, 0, 240 - 1);
+	m_screen->set_raw(15750 * 512, 512, 58, 441, 263, 15, 255);
 	m_screen->set_screen_update(FUNC(taitowlf_state::screen_update));
 }
 

@@ -119,6 +119,7 @@ public:
 	template <bool R> void set_dma_space(const address_space_finder<R> &finder) { m_dma_space.set_tag(finder); }
 
 	auto smi() { return m_smi_callback.bind(); }
+	auto pcirst() { return m_pcirst_callback.bind(); }
 	auto interrupt_output() { return m_interrupt_output.bind(); }
 	auto boot_state_hook() { return m_boot_state_hook.bind(); }
 
@@ -186,6 +187,8 @@ protected:
 	virtual void map_extra(uint64_t memory_window_start, uint64_t memory_window_end, uint64_t memory_offset, address_space *memory_space,
 		uint64_t io_window_start, uint64_t io_window_end, uint64_t io_offset, address_space *io_space) override;
 
+	virtual void config_map(address_map &map) override ATTR_COLD;
+
 	uint8_t get_slave_ack(offs_t offset);
 	void interrupt_ouptut_changed(int state);
 	void pit8254_out0_changed(int state);
@@ -202,6 +205,7 @@ private:
 	void portb_w(uint8_t data);
 
 	devcb_write_line m_smi_callback;
+	devcb_write_line m_pcirst_callback;
 	devcb_write_line m_interrupt_output;
 	devcb_write8 m_boot_state_hook;
 	required_device<pic8259_device> pic8259_1;
@@ -232,6 +236,8 @@ private:
 	uint8_t m_dma_high_byte;
 	int m_dma_channel;
 	offs_t m_page_offset;
+
+	uint8_t m_port61_control;
 };
 
 DECLARE_DEVICE_TYPE(MCPX_ISALPC, mcpx_isalpc_device)

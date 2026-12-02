@@ -311,32 +311,29 @@ class chd_rawfile_compressor : public chd_file_compressor
 {
 public:
 	// construction/destruction
-	chd_rawfile_compressor(util::random_read &file, std::uint64_t offset, std::uint64_t maxoffset)
+	chd_rawfile_compressor(util::random_read &file, std::uint64_t offset = 0, std::uint64_t maxoffset = std::numeric_limits<std::uint64_t>::max())
 		: m_file(file)
 		, m_offset(offset)
-		, m_maxoffset(maxoffset)
 	{
+		// TODO: what to do about error getting file size?
+		std::uint64_t filelen;
+		if (!file.length(filelen))
+			m_maxoffset = (std::min)(maxoffset, filelen);
+		else
+			m_maxoffset = maxoffset;
 	}
 
 	// read interface
 	virtual std::uint32_t read_data(void *dest, std::uint64_t offset, std::uint32_t length) override
 	{
-		// initialize destination to 0 so that data beyond the input is padded
-		std::memset(dest, 0, length);
-
-		std::uint64_t const input_length = m_maxoffset - m_offset;
-		if (offset >= input_length)
+		offset += m_offset;
+		if (offset >= m_maxoffset)
 			return 0;
-		if (length > input_length - offset)
-			length = input_length - offset;
-
-		// read the portion backed by the input file
-		auto const [err, actual] = read_at(m_file, m_offset + offset, dest, length);
-		if (err)
-			throw err;
-		if (actual != length)
-			throw std::error_condition(std::errc::io_error);
-
+		if (offset + length > m_maxoffset)
+			length = m_maxoffset - offset;
+		if (m_file.seek(offset, SEEK_SET)) // FIXME: better error reporting?
+			return 0;
+		auto const [err, actual] = read(m_file, dest, length); // FIXME: check for error return
 		return actual;
 	}
 
@@ -590,9 +587,9 @@ public:
 				uint32_t samples = (uint64_t(m_info.rate) * uint64_t(effframe + 1) * uint64_t(1000000) + m_info.fps_times_1million - 1) / uint64_t(m_info.fps_times_1million) - first_sample;
 
 				// loop over channels and read the samples
-				int channels = unsigned(std::min<std::size_t>(m_info.channels, std::size(m_audio)));
-				EQUIVALENT_ARRAY(m_audio, int16_t *) samplesptr;
-				for (int chnum = 0; chnum < channels; chnum++)
+				uint32_t const channels = m_info.channels;
+				std::array<int16_t *, AVHUFF_MAX_CHANNELS> samplesptr;
+				for (uint32_t chnum = 0; chnum < channels; chnum++)
 				{
 					// read the sound samples
 					m_audio[chnum].resize(samples);
@@ -617,7 +614,7 @@ public:
 				}
 
 				// assemble the data into final form
-				avhuff_error averr = avhuff_encoder::assemble_data(m_rawdata, subbitmap, channels, samples, samplesptr);
+				avhuff_error averr = avhuff_encoder::assemble_data(m_rawdata, subbitmap, channels, samples, samplesptr.data());
 				if (averr != AVHERR_NONE)
 					report_error(1, "Error assembling data for frame %d", framenum);
 				if (m_rawdata.size() < m_info.bytes_per_frame)
@@ -650,7 +647,7 @@ private:
 	bitmap_yuy16                m_bitmap;
 	uint32_t                    m_start_frame;
 	uint32_t                    m_frame_count;
-	std::vector<int16_t>        m_audio[8];
+	std::array<std::vector<std::int16_t>, AVHUFF_MAX_CHANNELS> m_audio;
 	std::vector<uint8_t>        m_ldframedata;
 	std::vector<uint8_t>        m_rawdata;
 };
@@ -2357,6 +2354,9 @@ static void do_create_ld(parameters_map &params)
 	info.interlaced = ((info.fps_times_1million / 1000000) <= 30) && (info.height % 2 == 0) && (info.height > 288);
 	info.channels = aviinfo.audio_channels;
 	info.rate = aviinfo.audio_samplerate;
+	
+	if (info.channels > AVHUFF_MAX_CHANNELS)
+		report_error(1, "AVI input has too many audio channels (maximum is %u)", AVHUFF_MAX_CHANNELS);
 
 	// adjust for interlacing
 	if (info.interlaced)
@@ -3043,6 +3043,10 @@ static void do_extract_ld(parameters_map &params)
 			report_error(1, "Improperly formatted A/V metadata found");
 		fps_times_1million = fps * 1000000 + fpsfrac;
 	}
+
+	if (channels < 0 || channels > AVHUFF_MAX_CHANNELS)
+		report_error(1, "Invalid audio channel count in A/V metadata");
+	
 	uint8_t interlace_factor = interlaced ? 2 : 1;
 
 	// determine key parameters and validate
@@ -3097,7 +3101,7 @@ static void do_extract_ld(parameters_map &params)
 		// create the codec configuration
 		avhuff_decoder::config avconfig;
 		bitmap_yuy16 avvideo;
-		std::vector<int16_t> audio_data[16];
+		std::array<std::vector<std::int16_t>, AVHUFF_MAX_CHANNELS> audio_data;
 		uint32_t actsamples;
 		avconfig.video = &avvideo;
 		avconfig.maxsamples = max_samples_per_frame;

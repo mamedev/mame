@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <vector>
+
 
 
 
@@ -50,12 +52,15 @@ public:
 
 	void add_device(cbm_iec_slot_device *slot, device_t *target);
 
+	// call before a CPU samples the bus; returns false after setting up a retry of the access
+	bool sample_ready(cpu_device &cpu);
+
 	// reads for both host and peripherals
-	int srq_r() { return get_signal(SRQ); }
-	int atn_r() { return get_signal(ATN); }
-	int clk_r() { return get_signal(CLK); }
-	int data_r() { return get_signal(DATA); }
-	int reset_r() { return get_signal(RESET); }
+	int srq_r() { return get_signal(SRQ, machine().time()); }
+	int atn_r() { return get_signal(ATN, machine().time()); }
+	int clk_r() { return get_signal(CLK, machine().time()); }
+	int data_r() { return get_signal(DATA, machine().time()); }
+	int reset_r() { return get_signal(RESET, machine().time()); }
 
 	// writes for host (driver_device)
 	void host_srq_w(int state) { set_signal(this, SRQ, state); }
@@ -82,6 +87,17 @@ protected:
 		SIGNAL_COUNT
 	};
 
+	static constexpr unsigned EDGE_COUNT = 16;
+
+	struct source_lines
+	{
+		void reset();
+
+		attotime m_time[SIGNAL_COUNT][EDGE_COUNT];
+		u8 m_state[SIGNAL_COUNT][EDGE_COUNT];
+		u8 m_count[SIGNAL_COUNT];
+	};
+
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
@@ -97,7 +113,7 @@ protected:
 		device_t *                  m_device;       // associated device
 		device_cbm_iec_interface *  m_interface;    // associated device's daisy interface
 
-		int m_line[SIGNAL_COUNT];
+		source_lines m_lines;
 	};
 
 	simple_list<daisy_entry> m_device_list;
@@ -109,10 +125,16 @@ private:
 	devcb_write_line   m_write_data;
 	devcb_write_line   m_write_reset;
 
+	static bool drives_bus(device_t const &device) ATTR_COLD;
 	void set_signal(device_t *device, int signal, int state);
-	int get_signal(int signal);
+	int get_signal(int signal, const attotime &time);
+	void update_lines();
+	TIMER_CALLBACK_MEMBER(update_tick);
 
-	int m_line[SIGNAL_COUNT];
+	source_lines m_lines;
+	u8 m_line[SIGNAL_COUNT];
+	emu_timer *m_update_timer;
+	std::vector<device_execute_interface *> m_execs;
 };
 
 
@@ -152,7 +174,7 @@ public:
 	}
 
 	void set_address(int address) { m_address = address; }
-	int get_address() { return m_address; }
+	int get_address() const { return m_address; }
 
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
@@ -185,8 +207,15 @@ public:
 protected:
 	device_cbm_iec_interface(const machine_config &mconfig, device_t &device);
 
+	int configured_address() const ATTR_COLD;
+	void set_switch_default(const char *tag, ioport_value mask, ioport_value value) ATTR_COLD;
+	void set_address_default(int base, ioport_value mask) ATTR_COLD;
+
 	cbm_iec_device *m_bus;
 	cbm_iec_slot_device *m_slot;
+
+private:
+	input_device_default m_switch_default[2];
 };
 
 #endif // MAME_BUS_CBMIEC_CBMIEC_H

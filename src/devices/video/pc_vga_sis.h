@@ -70,7 +70,8 @@ protected:
 
 	devcb_read_line m_md27_cb;
 
-	u8 m_ramdac_mode = 0;
+	u8 m_ramdac_mode;
+	bool m_interlace_mode;
 	u8 m_ext_sr07;
 	u8 m_crt_cpu_threshold[2];
 	u8 m_ext_sr0b;
@@ -113,7 +114,6 @@ protected:
 		u16 y;
 		u8 x_preset;
 		u8 y_preset;
-		u8 pattern_select;
 		bool side_pattern_enable;
 	} m_cursor;
 
@@ -165,8 +165,8 @@ protected:
 
 	virtual uint32_t latch_start_addr() override;
 	virtual std::tuple<u8, u8> flush_true_color_mode();
-	// TODO: 1024x768x16bpp wants it, mapped odd/even
-	//virtual bool get_interlace_mode() override { return BIT(m_ramdac_mode, 5); }
+	// bit 5 of SR06
+	virtual bool get_interlace_mode() override { return m_interlace_mode; }
 
 	virtual u16 line_compare_mask() override;
 

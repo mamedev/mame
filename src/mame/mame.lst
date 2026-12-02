@@ -438,9 +438,6 @@ victor9k
 @source:adc/super6.cpp
 super6
 
-@source:adc/superslave.cpp
-superslv
-
 @source:adds/4000_260.cpp
 4000_260
 
@@ -1322,6 +1319,9 @@ macsefd
 unitron
 utrn1024
 
+@source:apple/macalchemy.cpp
+pmac6400
+
 @source:apple/maccatalyst.cpp
 pmac7200
 pmac7200_90
@@ -1331,6 +1331,16 @@ pmac7200_120
 @source:apple/maccordyceps.cpp
 pmac6200
 pmac5200
+
+@source:apple/macgazelle.cpp
+pmac5500
+pmac5500_250
+pmac5500_275
+pmac6500
+pmac6500_250
+pmac6500_275
+pmac6500_300
+pmac20th
 
 @source:apple/macii.cpp
 mac2fdhd
@@ -1417,6 +1427,14 @@ macct650
 macqd610
 macqd650
 macqd800
+
+@source:apple/macquadraav.cpp
+macqd660av
+macqd840av
+
+@source:apple/mactanzania.cpp
+pmac4400
+pmac4400_200
 
 @source:apple/newton.cpp
 emate
@@ -2793,6 +2811,7 @@ gaia
 guwange
 guwanges
 hotdogst
+hotdogstbl
 jumbogod
 korokoro
 mazinger
@@ -3031,34 +3050,54 @@ arcon
 atlntis6
 b18plus
 b493
+barons5
 bbust
+bclubs4
 belamis3
 bheroe
 bjagas17
 boss
+briscs5
+briscs6
 bullys11
 caipis7
+carats5
+coloss3
 daxxs4
 daxxs8
+diakp2
+diaks5
 duo
 elevens3
 endsp9
 fgames11
 figame3
 foxxs5
+gigas5
 glriasl4
 glriasl5
 graffity
 hardrock
+heroldp5
 hslots5
 hxntanz
+jetsets5
 jjacksl
 kingcs2
 kingcs3
+kingpp5
+kingrp1
+lanzes5
 limbos3
+lordp5
+lords2
+lords5
 luxxpro
 m200s5
 machmehr
+mnrchp1
+mnrchp5
+mnrchs6
 neons12
 neons13
 oxigens7
@@ -3068,7 +3107,14 @@ pratngs5
 ptimes11
 qriscs4
 rexe
+rexsp5
+roys4
+rrunp1
+scoots2
+sfires5
 skys6
+sjumpe6
+smacs5
 snfairx2
 spdruns3
 spdruns4
@@ -3077,7 +3123,9 @@ tgnias11
 trpcals3
 tscool
 ttanpro
+twstiis3
 victoria
+winds2
 winplay
 xcross
 
@@ -15783,9 +15831,20 @@ sc6dndemc
 @source:bfm/bfm_cobra3.cpp
 c3_ppays
 c3_rtime
+c3_rtimea
+c3_rtimeb
+c3_rtimec
+c3_rtimed
+c3_rtimee
 c3_telly
+c3_tellya
+c3_tellyb
+c3_tellyc
 c3_tellyns
+c3_tellynsa
+c3_tellynsb
 c3_totp
+c3_totpa
 
 @source:bfm/bfmsys83.cpp
 b83catms
@@ -15871,6 +15930,7 @@ apexc
 
 @source:bordun/att.cpp
 lianhp2
+lianhp2a
 lianhp3
 
 @source:bordun/skylncr.cpp
@@ -16938,6 +16998,9 @@ sz1
 dg10
 dg20
 
+@source:casio/dh100.cpp
+dh100
+
 @source:casio/fp200.cpp
 fp200
 
@@ -17347,6 +17410,7 @@ c64c_se
 c64cp
 c64g
 c64gs
+c64o
 c64p
 clipper
 dx64
@@ -17366,13 +17430,23 @@ c65
 
 @source:commodore/c128.cpp
 c128
+c128_ch
 c128_de
+c128_fr
+c128_it
+c128_no
 c128_se
 c128cr
 c128d
 c128d81
 c128dcr
+c128dcr_ch
 c128dcr_de
+c128dcr_dk
+c128dcr_es
+c128dcr_fr
+c128dcr_it
+c128dcr_no
 c128dcr_se
 c128dcrp
 c128dp
@@ -17409,10 +17483,6 @@ clcd
 
 @source:commodore/kim1.cpp
 kim1
-
-@source:commodore/mps1230.cpp
-mps1000
-mps1230
 
 @source:commodore/pet.cpp
 cbm3008
@@ -17487,10 +17557,14 @@ prof80
 
 @source:conitec/prof180x.cpp
 prof180x
+prof180xp
+
+@source:conitec/prof181x.cpp
 prof181x
 
 @source:cosmo/cosmo_ls9310.cpp
 exfever
+exfevera
 
 @source:cosmo/pkscram.cpp
 pkscram
@@ -17564,6 +17638,7 @@ brkthruj
 brkthrut
 brkthruu
 darwin
+evolution
 forcebrk
 
 @source:dataeast/btime.cpp
@@ -18378,6 +18453,7 @@ supereld
 
 @source:dyna/dyna_d0703.cpp
 dynasty
+trip7ba
 
 @source:dyna/dyna_dc4000.cpp
 aladdin
@@ -18399,6 +18475,7 @@ animaljrj
 animaljrs
 daichuka
 daichukaa
+daichukab
 daimyojn
 daireach
 ddenlovj
@@ -18444,10 +18521,14 @@ mjmywrldt
 mjnigiri
 mjreach1
 mjreach1a
+mjrking
+mjrkingl
 mjschuka
+mjstama
 mjswacad
 mjswacads
 mjtenho
+mjtktrdx
 mjxysl
 mmpanic
 momotaro
@@ -18510,6 +18591,7 @@ mjfriday
 mjreach
 mjreacha
 mjreachbl
+mjreachbl2
 mjreachp2
 mjtkp2
 mjwitomo
@@ -18555,6 +18637,8 @@ cafepara
 cafetime
 chalgirl
 daisyari
+dblbet
+dblbeta
 dondenmj
 dragonmj
 dragonmj103
@@ -18570,10 +18654,10 @@ janptr96
 janptrsp
 janputer
 janputera
+janputerb
+janputerc
 jansou
 jansoua
-janyou
-janyoua
 janyoup2
 janyoup2702
 janyoup2a
@@ -18602,11 +18686,13 @@ mjvegasb
 mjvegasc
 mjyarou
 mjyarou2
+ndblbet
 openmj
 pongboo2
 royalmah
 royalmj
 rkjanoh2
+schange
 seljan
 suzume
 tahjong
@@ -18664,14 +18750,25 @@ twinsed2
 @source:efo/cedar_magnet.cpp
 cedmag
 mag_boob
+mag_boobcc
 mag_burn
+mag_coco
 mag_day
+mag_ddrg
+mag_ddrgdd
+mag_dodg
 mag_drac
 mag_exzi
+mag_exzi2
+mag_fsha
 mag_pdak
+mag_scon
+mag_sconcc
+mag_sconce
 mag_time
 mag_war
 mag_wara
+mag_wwar
 mag_xain
 
 @source:efo/cidelsa.cpp
@@ -18722,10 +18819,12 @@ phatt
 procuss
 proteus1
 proteusxr
+proteusxrpl
 vintkeys
 
 @source:ensoniq/enmirage.cpp
 enmirage
+enmirdms
 
 @source:ensoniq/esq1.cpp
 esq1
@@ -18872,6 +18971,7 @@ rpanic
 
 @source:excellent/dblcrown.cpp
 dblcrown
+dblcrown095
 
 @source:excellent/es8906.cpp
 dream9
@@ -19813,6 +19913,7 @@ froggers
 froggers1
 froggers2
 froggers3
+froggers4
 froggert
 froggervd
 froggrs
@@ -20000,6 +20101,7 @@ spctrek
 spctbird
 spdcoin
 sstarcrs
+staratk
 starfght
 starfgmc
 stera
@@ -20050,7 +20152,7 @@ zigzagb2
 rockclim
 
 @source:galaxian/galaxold.cpp
-4in1
+4funin1
 bullsdrtg
 devilfshv
 dingov
@@ -20858,7 +20960,9 @@ monty
 @source:handheld/mylife.cpp
 mylife
 mylifei
+mylifei4
 mylifes
+myrelife
 
 @source:handheld/pensebem.cpp
 pbem2017
@@ -20903,9 +21007,13 @@ hds200
 
 @source:heathzenith/et3400.cpp
 et3400
+et3400a
 
 @source:heathzenith/h8.cpp
 h8
+
+@source:heathzenith/h9.cpp
+h9
 
 @source:heathzenith/h19.cpp
 h19
@@ -20925,6 +21033,12 @@ z22
 
 @source:heathzenith/z29.cpp
 z29
+
+@source:heathzenith/z39.cpp
+z39
+
+@source:heathzenith/z49.cpp
+z49
 
 @source:heathzenith/z100.cpp
 z100
@@ -21124,6 +21238,9 @@ mbs1
 @source:homebrew/68ksbc.cpp
 68ksbc
 
+@source:homebrew/arduboy.cpp
+arduboy
+
 @source:homebrew/chaos.cpp
 chaos
 
@@ -21206,6 +21323,9 @@ sc112
 sc116
 sc133
 sc203
+
+@source:homebrew/sbc6120.cpp
+sbc6120
 
 @source:homebrew/sbc6510.cpp
 sbc6510
@@ -21360,6 +21480,13 @@ xycs
 wlfx
 wlzb
 
+@source:humax/cxhumax.cpp
+hxhdci2k
+
+@source:humax/irci5400.cpp
+irci5400
+irci5400z
+
 @source:husky/hawk.cpp
 hawk
 
@@ -21410,6 +21537,9 @@ tpad600e
 tpad600x
 tpad760xd
 tpad770z
+
+@source:ibm/thinkpad750.cpp
+tpad750cs
 
 @source:ibm/thinkpad8xx.cpp
 tpad850
@@ -21471,6 +21601,8 @@ skimaxx
 jnero
 specfrce
 specfrceo
+
+@source:ice/vp50.cpp
 rhnation
 zoofari
 
@@ -21517,6 +21649,7 @@ cb3g
 cb3h
 cb3i
 cb3j
+cb3k
 cb3micro
 cb3s51
 cbaai
@@ -21540,6 +21673,7 @@ cm1codara
 cm1codarb
 cm1spa
 cmast91
+cmast91g
 cmast97
 cmast97a
 cmast97b
@@ -21606,6 +21740,8 @@ fb2010
 fb2010a
 feverch
 fevercha
+feverchb
+feverchc
 feverchtw
 feverchw4
 fl7_3121
@@ -21650,6 +21786,29 @@ fl7_50_gs37
 fl7_50_gs38
 fl7_50_gs39
 fl7_500
+fl7_500_gs01
+fl7_500_gs02
+fl7_500_gs03
+fl7_500_gs04
+fl7_500_gs05
+fl7_500_gs06
+fl7_500_gs07
+fl7_500_gs08
+fl7_500_gs09
+fl7_500_gs10
+fl7_500_gs11
+fl7_500_gs12
+fl7_500_gs13
+fl7_500_gs14
+fl7_500_gs15
+fl7_500_gs16
+fl7_500_gs17
+fl7_500_gs18
+fl7_500_gs19
+fl7_500_gs20
+fl7_500_gs21
+fl7_500_gs22
+fl7_500_gs23
 fl7_1000
 fl7_2000
 fl7_2k16
@@ -21687,6 +21846,7 @@ lonestar
 lonestara
 lucky8
 lucky8a
+lucky8aa
 lucky8b
 lucky8c
 lucky8d
@@ -21712,6 +21872,7 @@ lucky8v
 lucky8w
 lucky8x
 lucky8y
+lucky8z
 luckybar
 luckylad
 magodds
@@ -21722,6 +21883,7 @@ magoddsd
 match98
 mbs2euro
 megaline
+mirjoker
 missbingo
 missbingoc
 moonlght
@@ -21778,6 +21940,7 @@ ns8linewd
 packsystem
 pkrmast
 pkrmasta
+pkrmastc
 pokonl97
 reelmagic
 reelmagica
@@ -21859,6 +22022,7 @@ lhb3
 lhbv33c
 nkishusp
 ryukobou
+ryukobouv30
 sdmg2641c
 tygn
 vbowl
@@ -21931,6 +22095,7 @@ chessc2
 cjddz
 cjddz213cn
 cjddz215cn
+cjddz216cn
 cjddz217cn
 cjddzlf
 cjddzp
@@ -21941,6 +22106,7 @@ cjddzsa
 cjdh6th
 cjdh6tha
 cjsxp
+cjtlj
 cjtljp
 extradrw
 fruitpar
@@ -21956,6 +22122,7 @@ lhdmgp
 lhdmgp200c3m
 lhzb3
 lhzb3106c5m
+lhzb3p
 lhzb3sjb
 lhzb4
 lhzb4dhb
@@ -22021,15 +22188,19 @@ wldfruit
 @source:igs/igs_m036.cpp
 cjbq
 cjddzsp
+cjddzsp122cn
+cjddzsp126cn
+cjddzsp127cn
 cjdh2
-cjdh2a
-cjdh2b
-cjdh2c
-cjdh2d
+cjdh2_215cn
+cjdh2_311cn
+cjdh2_311cna
+cjdh2_311cnb
 cjjl
 cjgdy
 dahuaxy
 hlddz
+hlqqq
 huoqilin
 hyleyuan
 igsm312
@@ -22039,9 +22210,11 @@ lhfy
 lhtb
 lhzb3in1
 lhzbgqb
+lhzbgqb104cn
 mghammer
 mjzhizun
 qhzb
+qiaojidm
 slqzsp
 super70s
 sydh
@@ -23032,6 +23205,7 @@ entrada
 
 @source:intel/i430lx.cpp
 ga586ip
+pcd5h
 sy029c2
 
 @source:intel/imds2.cpp
@@ -23381,6 +23555,7 @@ vigilanto
 
 @source:isc/compucolor.cpp
 compclr2
+compclr2a
 
 @source:itech/capbowl.cpp
 bowlrama
@@ -23508,12 +23683,14 @@ hotmemry11
 pairs
 pairsa
 pairsred
+pubball
 sftm
 sftm110
 sftm111
 sftmj114
 sftmj112
 sftmk112
+shoottv
 shufshot
 shufshot135
 shufshot137
@@ -23540,8 +23717,7 @@ wcbowl16
 wcbowl161
 wcbowl165
 wcbowldx
-shoottv
-pubball
+wcbowldx200
 
 @source:jaleco/acommand.cpp
 acommand
@@ -25614,6 +25790,7 @@ sbishika
 bladestl
 bladestle
 bladestll
+bladestlp
 
 @source:konami/blockhl.cpp
 blockhl
@@ -26039,6 +26216,7 @@ chusenoh
 ddboy
 ddboya
 fuusenpn
+imohorip
 mariorou
 shuriboy
 slimekun
@@ -26468,6 +26646,9 @@ pootan
 pooyan
 pooyans
 
+@source:konami/ppstatn.cpp
+ppstatn
+
 @source:konami/qdrmfgp.cpp
 qdrmfgp
 qdrmfgp2
@@ -26798,7 +26979,8 @@ xmenua
 
 @source:konami/yiear.cpp
 yiear
-yiear2
+yiearg
+yieari
 
 @source:konami/zr107.cpp
 jetwave
@@ -26875,10 +27057,13 @@ kminus
 @source:kyocera/kyocera.cpp
 kc85
 m10
+m10us
+modell100
 npc8300
 pc8201
 pc8201a
 tandy102
+tandy102uk
 tandy200
 trsm100
 
@@ -26984,6 +27169,9 @@ kn7000
 jb3000
 myb3k
 stepone
+
+@source:matsushita/wsa1.cpp
+wsa1r
 
 @source:mattel/aquarius.cpp
 aquarius
@@ -29491,14 +29679,16 @@ rs3230
 
 @source:misc/39in1.cpp
 19in1
+19in1u
 39in1
 48in1
 48in1a
 48in1b
 48in1c
+4in1
 4in1a
-4in1b
 60in1
+60in1u
 fruitwld
 fruitwlda
 jumanji
@@ -30133,6 +30323,8 @@ am_mg4sk
 am_mg4v
 am_mg5hu
 fpoker
+starline
+starlinea
 suprstar
 
 @source:misc/amerihok.cpp
@@ -30201,12 +30393,12 @@ arac6k33
 
 @source:misc/artmagic.cpp
 cheesech
-shtstar
 stonebal
 stonebal2
 stonebal2o
 ultennis
 ultennisj
+westerns
 
 @source:misc/astrafr.cpp
 as_acp
@@ -30446,6 +30638,22 @@ fun4a
 csdaruma
 lnumbers
 
+@source:misc/banpresto_tomy_h8s.cpp
+anpanmct
+cmcwa
+cscaoysd
+dbzbgck
+dbzbgck10
+dchopper
+gkitarou
+gyakyu
+kghmytda
+pmsgk
+satoyama
+youkai
+yujogs
+zoids
+
 @source:misc/beaminv.cpp
 beaminv
 ctainv
@@ -30677,11 +30885,14 @@ coolpool
 @source:misc/corona.cpp
 legrandc
 luckyrlt
+luckyrlta
+monte
 rcirulet
 re800ea
 re800v1
 re800v1a
 re800v3
+rula
 winner81
 winner81b
 winner81c
@@ -30785,13 +30996,6 @@ fredmemus
 fredmesp
 lottof2
 
-@source:misc/ddz.cpp
-baibians
-btlfront
-cjmx
-crzclass
-ddz
-
 @source:misc/deecoseal.cpp
 deecoseal
 
@@ -30816,6 +31020,9 @@ caribe
 diamondk
 diamondko
 goldnchp
+
+@source:misc/digiblast.cpp
+digiblst
 
 @source:misc/discoboy.cpp
 discoboy
@@ -31529,10 +31736,6 @@ magjoker
 @source:misc/galgame.cpp
 galgame
 
-@source:misc/gameace.cpp
-hotbody
-hotbody2
-
 @source:misc/gambl186.cpp
 gambl186
 gambl186a
@@ -31540,6 +31743,13 @@ gambl186b
 gambl186c
 gambl186d
 gambl186e
+
+@source:misc/gameace.cpp
+hotbody
+hotbody2
+
+@source:misc/gamebox.cpp
+gamebox
 
 @source:misc/gamemasters.cpp
 gmsshoot
@@ -31927,7 +32137,9 @@ goldnpke
 goldnpkf
 goldnpkg
 goldnpkh
+goldnpki
 goldnpkr
+goldpnew
 goodluck
 gp_jpn22
 gp_ped42_70
@@ -31967,6 +32179,7 @@ icpf80_21
 icproul
 jkrbonus
 jokercar
+jokerush
 kmhpan
 lespendu
 lespenduj
@@ -31982,6 +32195,8 @@ ngoldb
 olym65bj
 olym65wc
 op5cards
+phnxjokr
+pk5_07sb
 pmpoker
 poker91
 pokerdub
@@ -32003,6 +32218,7 @@ potnpkrm
 potnpkrn
 potnpkro
 potnpkrp
+potnpkrq
 pottnpkr
 royale
 royalea
@@ -32010,10 +32226,12 @@ silverga
 sloco93
 sloco93a
 super21p
+smb_be4k
 super98
 superdbl
 techtrna
 techtrnb
+touksysp
 unkdep
 unkicpf40
 unkicpf80
@@ -32034,6 +32252,14 @@ witchcrdi
 witchcrdj
 witchgme
 witchgmea
+witchgmeb
+witchgmec
+witchgmed
+witchgmee
+witchgmef
+witchgmeg
+witchgmeh
+witchgmei
 witchjol
 wldwitch
 wldwitcha
@@ -32058,6 +32284,7 @@ wldwitchs
 wldwitcht
 wldwitchu
 wldwitchv
+wldwitchw
 wstrike
 wstrikea
 wtchjack
@@ -32353,6 +32580,15 @@ ribrac
 codemagik
 lependu
 
+@source:misc/lgtz80.cpp
+arthurkn
+arthurkn100
+circus2
+fruitcat
+mx97iitb
+pharmyst
+
+
 @source:misc/limenko.cpp
 dynabomb
 hrthouse
@@ -32432,9 +32668,6 @@ magicfly
 magictg
 magictga
 
-@source:misc/magreel.cpp
-magreel
-
 @source:misc/magtouch.cpp
 magtouch
 
@@ -32469,6 +32702,7 @@ nostk
 mcm70
 
 @source:misc/megaphx.cpp
+afterwar
 hamboy
 megaphx
 yoyospel
@@ -32586,8 +32820,24 @@ fruitstbf
 fruitstbg
 fruitstbh
 fruitstbi
+fruitstbj
+fruitstbk
+fruitstbl
+fruitstbm
+fruitstbn
+fruitstbo
 goldnjkr
 goldnjkra
+goldnjkrb
+
+@source:misc/mpu2000.cpp
+gw606
+gw603
+gw562
+gw558
+gw557
+gw552
+gw545
 
 @source:misc/mtu130.cpp
 mtu130
@@ -33317,6 +33567,9 @@ quizoa
 quizpun
 quizpun2
 
+@source:misc/ramstar.cpp
+ramstar
+
 @source:misc/rawthrillspc.cpp
 doodljmp
 fnf
@@ -33328,6 +33581,9 @@ rcorsair
 @source:misc/re900.cpp
 bs94
 re900
+
+@source:misc/reelmag.cpp
+reelmag
 
 @source:misc/rgum.cpp
 rgum
@@ -33401,6 +33657,10 @@ trvhanga
 @source:misc/spdamjes.cpp
 spdamjes
 
+@source:misc/spitfire.cpp
+spitfire
+spitfirea
+
 @source:misc/spool99.cpp
 scardy2k
 spool99
@@ -33448,6 +33708,7 @@ cs9_qps
 cs9_spp
 cspe_qps
 csv1_qps
+drvkrazy
 funcsino
 hangman
 nsupertr3
@@ -33527,6 +33788,16 @@ tutstomb
 progress
 timelimt
 
+@source:misc/tjf_vr0.cpp
+baibians
+btlfront
+cjmx
+crzclass
+ddzzcs
+hzniqiu
+kxddz
+xbnz
+
 @source:misc/tmspoker.cpp
 jlasvegas
 jlasvegasa
@@ -33539,6 +33810,9 @@ tomsadvs
 @source:misc/toratora.cpp
 toratora
 toratorab
+
+@source:misc/tr175.cpp
+tr175
 
 @source:misc/triton.cpp
 triton41
@@ -33565,6 +33839,9 @@ unkts
 @source:misc/trvmadns.cpp
 trvmadns
 trvmadnsa
+
+@source:misc/tstech_vr0.cpp
+xfkddz
 
 @source:misc/ttchamp.cpp
 ttchamp
@@ -33638,7 +33915,8 @@ newxpanga
 poosho
 puzlbang
 puzlbanga
-solitaire
+solitair
+solitaira
 suplup
 toyland
 vamphalf
@@ -33686,9 +33964,6 @@ policet2
 @source:misc/vpoker.cpp
 5acespkr
 vpoker
-
-@source:misc/vroulet.cpp
-vroulet
 
 @source:misc/whtm68k.cpp
 yizhix
@@ -34234,6 +34509,14 @@ baraduke
 metrocrs
 metrocrsa
 
+@source:namco/bosco.cpp
+bosco
+bosco1
+bosco1o
+bosco3
+boscomd
+boscomdo
+
 @source:namco/cgang.cpp
 cgang
 
@@ -34244,6 +34527,14 @@ cswat
 bellybmbr
 dangbar
 sspanic
+
+@source:namco/digdug.cpp
+digdug
+digdug1
+digdugat
+digdugat1
+digsid
+dzigzag
 
 @source:namco/dkmb.cpp
 dkmb
@@ -34265,20 +34556,6 @@ funcube5
 gal3
 
 @source:namco/galaga.cpp
-battles
-battles2
-bosco
-bosco1
-bosco1o
-bosco3
-boscomd
-boscomdo
-digdug
-digdug1
-digdugat
-digdugat1
-digsid
-dzigzag
 galaga
 galagamf
 galagamk
@@ -34287,14 +34564,6 @@ galagao
 gallag
 gatsbee
 nebulbee
-sxevious
-sxeviousj
-xevios
-xevious
-xeviousa
-xeviousb
-xeviousc
-xeviousd
 
 @source:namco/gaplus.cpp
 galaga3
@@ -34584,7 +34853,9 @@ valkyrie
 
 @source:namco/namcos10.cpp
 ballpom
+ccshinch
 chocovdr
+dicerom
 g13jnr
 gahaha
 gahaha2
@@ -34615,6 +34886,7 @@ puzzball
 puzzballa
 sekaikh
 sekaikha
+shamisen
 slotouji
 slotoujia
 squizchs
@@ -34691,6 +34963,7 @@ pacapp
 pacapp2
 pacappsp
 ptblank2
+questff
 soulclbr
 soulclbrab
 soulclbrac
@@ -34804,6 +35077,7 @@ finfurl
 finfurl2
 finfurl2j
 gunwars
+gunwarsj
 gunwarsa
 motoxgo
 motoxgov1a
@@ -34913,6 +35187,7 @@ skykids
 sweetlnd
 
 @source:namco/sweetland4.cpp
+sweetl4b
 sweetld4
 tairyodk
 
@@ -34948,6 +35223,18 @@ sos
 warpwarp
 warpwarpr
 warpwarpr2
+
+@source:namco/xevious.cpp
+battles
+battles2
+sxevious
+sxeviousj
+xevios
+xevious
+xeviousa
+xeviousb
+xeviousc
+xeviousd
 
 @source:nasco/crgolf.cpp
 crgolf
@@ -35071,8 +35358,9 @@ pc9801vm
 pc9801vx
 
 @source:nec/pc9801_epson.cpp
-pc286vs
+pc286ls
 pc286u
+pc286vs
 pc386m
 pc386v
 pc486se
@@ -35291,11 +35579,11 @@ galivan
 galivan2
 galivan3
 ninjemak
-ninjemat
 youma
 youma2
 youmab
 youmab2
+youmat
 
 @source:nichibutsu/gomoku.cpp
 gomoku
@@ -35411,6 +35699,7 @@ togenkyo
 @source:nichibutsu/nbmj8991.cpp
 av2mj1bb
 av2mj2rg
+bakuhato
 finalbny
 galkaika
 galkaikap
@@ -35424,6 +35713,7 @@ mjlstory
 ntopstar
 pstadium
 qmhayaku
+sttakkyu
 tokimbsj
 tokyogal
 triplew1
@@ -35698,18 +35988,25 @@ nespal
 smb3bl
 
 @source:nintendo/nes_clone.cpp
+2pathlet
 afbm7800
 croaky
 dancexpt
 danzkara
 digezlg
 dnce2000
+flshdnce
+glkdance
+nes9in1
+nvbaseb
 nytsudo
 papsudok
 pjoypj001
 popstar
 pv95in1
 racechl8
+rumblstn
+twindncr
 vtvppong
 vtvsocr
 
@@ -35739,6 +36036,7 @@ mousekid
 pp6578
 soulbird
 ts_handy11
+tvdriv17
 vsmaxx15
 vsmaxx25
 
@@ -35913,6 +36211,7 @@ hkb502
 hkb502a
 jl1810gr
 jl2050
+jl2350
 jl2377
 jl2950
 lexi30
@@ -35924,6 +36223,7 @@ lxccplan
 lxcmc250
 lxcmcy
 lxcmcyba
+lxcmcybao
 lxcmcybt
 lxcmcyco
 lxcmcycr
@@ -36152,6 +36452,7 @@ fatfurspb
 kinstsnes
 mk3snes
 snes4sl
+snes4sl94
 snes4sln
 
 @source:nintendo/spacefb.cpp
@@ -36443,13 +36744,13 @@ clrmatch
 sportmem
 
 @source:novadesitec/novadesitec_fr004.cpp
-unkfr004
-unkfr004a
-unkfr004b
-unkfr004c
+hallow2nd
+hallow2nda
+photosafa
+photosafaa
 
 @source:novadesitec/novadesitec_fr009.cpp
-unkfr009
+supcolr2
 
 @source:novag/accord.cpp
 accord
@@ -36459,7 +36760,9 @@ cexpert
 
 @source:novag/cforte.cpp
 cfortea
+cfortea1
 cforteb
+cforteb1
 
 @source:novag/cnchess.cpp
 cnchess
@@ -36864,6 +37167,7 @@ mspactwina
 newpuc2
 newpuc2b
 newpuckx
+newpuckxb
 nmouse
 nmouseb
 numcrash
@@ -37343,6 +37647,9 @@ ecssi5pi
 @source:pc/champ2.cpp
 champ2
 
+@source:pc/cmltgame.cpp
+cmltgame
+
 @source:pc/compc.cpp
 compc10
 pc10iii
@@ -37410,6 +37717,9 @@ megapcpl
 
 @source:pc/nforcepc.cpp
 nforcepc
+
+@source:pc/octavian_g650.cpp
+sweetstr
 
 @source:pc/pangofun.cpp
 pangofun
@@ -37529,7 +37839,9 @@ zito4dps
 @source:pc/pcipc_via.cpp
 ct6vta2
 ga6vx
+hot579
 ls5amvp3
+pcm573
 zidabx98
 
 @source:pc/play4texash.cpp
@@ -37603,6 +37915,7 @@ tosh1000
 bmanroul
 fishingm
 ggconnie
+junghero
 smf
 
 @source:pce/paranoia.cpp
@@ -37610,6 +37923,7 @@ paranoia
 
 @source:pce/tourvis.cpp
 tourvis
+tourvisv1
 
 @source:pce/uapce.cpp
 aliencr
@@ -37622,6 +37936,7 @@ cdi490a
 cdi910
 cdibios
 cdimono1
+cdimono1n
 cdimono2
 gpi1200
 quizard
@@ -39947,7 +40262,6 @@ tropfrt
 powerbals
 sslam
 sslama
-sslamb
 
 @source:plexus/p20.cpp
 p20
@@ -40026,6 +40340,10 @@ soldividk
 tgm2
 tgm2p
 
+@source:psion/geofox.cpp
+geofox
+geofox_us
+
 @source:psion/mc400.cpp
 mc200
 mc400
@@ -40034,6 +40352,10 @@ mcword_de
 
 @source:psion/mc600.cpp
 mc600
+
+@source:psion/osaris.cpp
+osaris
+osaris_fr
 
 @source:psion/psion.cpp
 psion1
@@ -40070,7 +40392,14 @@ psion3mx
 psion3mx_fr
 psion3mx_nl
 
+@source:psion/psion5.cpp
+psion5
+psion5_de
+psion5_it
+psion5_nl
+
 @source:psion/psion5mx.cpp
+conan
 mako
 mc218
 mc218_de
@@ -40083,6 +40412,7 @@ psion618c
 revo
 revo_de
 revo_fr
+revo_nl
 
 @source:psion/psion7.cpp
 netbook
@@ -40124,6 +40454,9 @@ qvt190
 
 @source:qume/qvt201.cpp
 qvt201
+
+@source:radiobulletin/cosmicos.cpp
+cosmicos
 
 @source:ramtek/hitme.cpp
 barricad
@@ -40296,6 +40629,10 @@ d550
 
 @source:roland/roland_d70.cpp
 d70
+
+@source:roland/roland_dep5.cpp
+dep5
+re3
 
 @source:roland/roland_jd800.cpp
 jd800
@@ -40630,7 +40967,11 @@ st1714
 jinsanse
 
 @source:sealy/sealy_eagle.cpp
+abaozang
+laiziddz
 qczl
+qqddz
+zduoxing
 
 @source:sealy/sealy_fr.cpp
 snowbwar
@@ -40644,11 +40985,26 @@ sandaha
 
 @source:sealy/sealy_z80.cpp
 bbddz
+bbddza
+clonek2
+ddz1
 ddz2
+ddz2a
+ddz2b
+ddz2c
+ddz2d
+ddz2e
+ddz2f
 djddz
+djddza
+fkddzz80
 jzuanshi
+lucky168
 pljh
-xy168
+wakenz80
+
+@source:sealy/sealy_z80_8bpp.cpp
+clonekng
 
 @source:seequa/chameleon.cpp
 chameleon
@@ -40917,6 +41273,8 @@ mypacgld
 mysf2
 mysinv
 mysinva
+pxp3
+pxp3a
 reactmd
 sarc110
 sarc110a
@@ -40955,6 +41313,7 @@ puckpkmn
 puckpkmnb
 shuifeng
 songjang
+xmvsfmb
 
 @source:sega/megaplay.cpp
 megaplay
@@ -42212,7 +42571,6 @@ omv1000
 omv2000
 sc3000
 sc3000pal
-sf7000
 sg1000
 sg1000m2
 
@@ -42312,8 +42670,11 @@ pclub26w
 pclub26wa
 pclub27s
 pclub2bb
+pclub2bu
+pclub2ev
 pclub2fc
 pclub2kc
+pclub2lc
 pclub2mb
 pclub2pe
 pclub2pf
@@ -42342,7 +42703,7 @@ prc2ksu
 prikura
 puyosun
 rsgun
-sandor
+sandr
 sanjeon
 sackids
 sasissu
@@ -42352,6 +42713,7 @@ sfish2j
 shanhigw
 shienryu
 skychal
+slotbatt
 smleague
 sokyugrt
 sss
@@ -42743,6 +43105,7 @@ totmejan
 bcrusher
 kncljoe
 kncljoea
+kncljoeb
 
 @source:seibu/legionna.cpp
 cupsoc
@@ -43660,20 +44023,6 @@ aws220
 @source:skeleton/ax20.cpp
 ax20
 
-@source:skeleton/banpresto_tomy_h8s.cpp
-anpanmct
-cmcwa
-cscaoysd
-dbzbgck
-dchopper
-gkitarou
-gyakyu
-kghmytda
-satoyama
-youkai
-yujogs
-zoids
-
 @source:skeleton/basf7100.cpp
 basf7120
 
@@ -43785,9 +44134,6 @@ cidx628
 @source:skeleton/cortex.cpp
 cortex
 
-@source:skeleton/cosmicos.cpp
-cosmicos
-
 @source:skeleton/cp1.cpp
 cp1
 
@@ -43800,9 +44146,6 @@ megatrix
 @source:skeleton/cubieboard4.cpp
 cubibrd4
 monkyjmp
-
-@source:skeleton/cxhumax.cpp
-hxhdci2k
 
 @source:skeleton/d400.cpp
 d461
@@ -43839,9 +44182,6 @@ modulab
 @source:skeleton/digel804.cpp
 digel804
 ep804
-
-@source:skeleton/digiblast.cpp
-digiblst
 
 @source:skeleton/digijet.cpp
 digijet
@@ -43951,11 +44291,11 @@ fs3216
 @source:skeleton/ft68m.cpp
 ft68m
 
+@source:skeleton/futsala.cpp
+futsala
+
 @source:skeleton/galpro.cpp
 galpro
-
-@source:skeleton/gamebox.cpp
-gamebox
 
 @source:skeleton/ganbaremo.cpp
 ganbaremo
@@ -43990,8 +44330,15 @@ hazl1552
 @source:skeleton/hazl1420.cpp
 hazl1420
 
+@source:skeleton/highway_m68k.cpp
+dlzc
+tzfx
+
 @source:skeleton/hkcastle.cpp
 hkcastle
+
+@source:skeleton/hkfbingo.cpp
+hkfbingo
 
 @source:skeleton/hohnadam.cpp
 hohnadam
@@ -44115,12 +44462,8 @@ lft1510
 @source:skeleton/lg-dvd.cpp
 lggp40
 
-@source:skeleton/lgtz80.cpp
-arthurkn
-arthurkn100
-circus2
-fruitcat
-pharmyst
+@source:skeleton/licocai.cpp
+licocai
 
 @source:skeleton/lilith.cpp
 lilith
@@ -44335,9 +44678,6 @@ qmsirius
 @source:skeleton/qtsbc.cpp
 qtsbc
 
-@source:skeleton/ramstar.cpp
-ramstar
-
 @source:skeleton/rd100.cpp
 rd100
 
@@ -44406,9 +44746,6 @@ sk101bl
 
 @source:skeleton/slsstars.cpp
 slsstars
-
-@source:skeleton/softbox.cpp
-softbox
 
 @source:skeleton/solbourne.cpp
 sols5e
@@ -44528,9 +44865,6 @@ tk635
 @source:skeleton/tnshc08.cpp
 tnshc08
 
-@source:skeleton/tr175.cpp
-tr175
-
 @source:skeleton/tsispch.cpp
 prose2k
 prose2ko
@@ -44591,9 +44925,6 @@ xbase09
 
 @source:skeleton/xinyun.cpp
 hongmxy
-
-@source:skeleton/xor100.cpp
-xor100
 
 @source:skeleton/yeno_ks56c1660.cpp
 ckidpers
@@ -44988,21 +45319,27 @@ svcpcba
 neoprint
 npcartv1
 npcramen
+npcramen2
+npdalmtn
 npeurver
 npeurver2
 npfpit
 npft
 npmillen
+npminani
+npobake
 npotogib
 nppopeye
 nprsp
-npspscv
 npscv1
 npskv
 npsprg98
 npsprgv4
+npspscv
+npspstc
 npssr2
 npusagif
+npwint97
 
 @source:snk/ngp.cpp
 ngp
@@ -45103,6 +45440,7 @@ ikari3
 ikari3j
 ikari3k
 ikari3u
+ikari3ua
 ikari3w
 pow
 powa
@@ -45348,6 +45686,9 @@ m5p_brno
 @source:sord/future32.cpp
 future32a
 
+@source:sse/softbox.cpp
+softbox
+
 @source:stern/astinvad.cpp
 astinvad
 astinvadb
@@ -45435,6 +45776,7 @@ coolbi
 modcart
 
 @source:subsino/subsino2.cpp
+bigboss
 bishjan
 blushark
 dongshiz
@@ -45453,6 +45795,7 @@ queenbee
 queenbee107u
 queenbee117a
 queenbee123a
+queenbee124a
 queenbeeb
 queenbeei
 queenbeesa
@@ -45465,6 +45808,7 @@ trea2000
 treacity
 treacity202
 treamary
+trsocean121s
 wtrnymph
 xiaoao
 xplan
@@ -46275,6 +46619,7 @@ growlp
 growlu
 gunfront
 gunfrontj
+gunfrontup
 htheroj
 htherou
 koshien
@@ -46741,10 +47086,10 @@ alphatan
 hhtiger
 
 @source:tangerine/microtan.cpp
-mt65
 micron
-spinveti
+mt65
 mt6809
+spinveti
 
 @source:tangerine/oric.cpp
 oric1
@@ -46777,6 +47122,9 @@ lockonc
 
 @source:tatsumi/roundup5.cpp
 roundup5
+
+@source:tatsumi/sbking.cpp
+sbking
 
 @source:tatsumi/tx1.cpp
 buggyboy
@@ -47027,6 +47375,10 @@ pbaction4
 pbactiont
 pbactiont2
 
+@source:tecmo/rusroul.cpp
+rusroul
+vroulet
+
 @source:tecmo/senjyo.cpp
 baluba
 megaforc
@@ -47151,7 +47503,7 @@ tmc1800
 tmc2000
 
 @source:telercas/tmc600.cpp
-tmc600s2
+tmc600
 
 @source:telercas/tmc2000e.cpp
 tmc2000e
@@ -47297,6 +47649,9 @@ spellba
 ti74
 ti74a
 ti95
+
+@source:ti/ti80.cpp
+ti80
 
 @source:ti/ti85.cpp
 ti73
@@ -47718,6 +48073,7 @@ trsvidtx
 @source:trs/coco12.cpp
 cd6809
 coco
+coco2
 coco2b
 coco2bh
 cocoh
@@ -47790,7 +48146,12 @@ trs80l2
 trs80dt1
 
 @source:trs/trs80m2.cpp
+tandy6k
+tandy6khd
+trs80m12
 trs80m16
+trs80m16b
+trs80m16bhd
 trs80m2
 
 @source:trs/trs80m3.cpp
@@ -47893,6 +48254,7 @@ mobigo2g
 
 @source:tvgames/generalplus_gpl16250_nand.cpp
 beambox
+behero
 jak_camp
 jak_car2
 jak_duck
@@ -48094,6 +48456,7 @@ zone3d
 @source:tvgames/spg2xx.cpp
 ablkickb
 abltenni
+anpannou
 anpantv
 backybbs
 ban_krkk
@@ -48270,6 +48633,7 @@ discpal
 disppal
 lexiseal
 lexizeus
+maxicybr
 pokermor
 pokmax20
 vgcaplet
@@ -48512,7 +48876,7 @@ epo_pabj
 epo_sskj
 epo_ssk2
 
-@source:tvgames/xavix_2000.cpp
+@source:tvgames/xavix_xavix2000.cpp
 ban_omt
 ban_onep
 drgqst
@@ -48532,7 +48896,7 @@ ttv_mx
 ttv_sw
 ttv_swj
 
-@source:tvgames/xavix_2002.cpp
+@source:tvgames/xavix_superxavix.cpp
 anpanmdx
 apmj2009
 ban_bkgj
@@ -48554,6 +48918,7 @@ epo_kabj
 epo_ntpj
 epo_rgfj
 epo_tfit
+hkdraw
 maxheart
 mrangbat
 ndpbj
@@ -49815,6 +50180,9 @@ x820iilp
 x820ii5
 x820iis
 
+@source:xor/xor100.cpp
+xor100
+
 @source:yachiyo/atamanot.cpp
 atamanot
 
@@ -49992,6 +50360,7 @@ paradise
 paradisea
 paradisee
 paradlx
+paradlxa
 penky
 penkyi
 tgtbal96

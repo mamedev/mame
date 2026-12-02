@@ -41,8 +41,8 @@
 #define LOGTODO(...)      LOGMASKED(LOG_TODO,   __VA_ARGS__)
 #define LOGCRTC(...)      LOGMASKED(LOG_CRTC,   __VA_ARGS__)
 
-DEFINE_DEVICE_TYPE(TGUI9680_VGA, tgui9680_device, "tgui9680_vga", "Trident TGUI9860 VGA i/f")
-DEFINE_DEVICE_TYPE(TVGA9000_VGA, tvga9000_device, "tvga9000_vga", "Trident TVGA9000 VGA i/f")
+DEFINE_DEVICE_TYPE(TVGA9000_VGA, tvga9000_vga_device, "tvga9000_vga", "Trident TVGA9000 VGA i/f")
+DEFINE_DEVICE_TYPE(TGUI9680_VGA, tgui9680_vga_device, "tgui9680_vga", "Trident TGUI9680 VGA i/f")
 
 trident_vga_device::trident_vga_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
 	: svga_device(mconfig, type, tag, owner, clock)
@@ -53,13 +53,13 @@ trident_vga_device::trident_vga_device(const machine_config &mconfig, device_typ
 	m_seq_space_config = address_space_config("sequencer_regs", ENDIANNESS_LITTLE, 8, 8, 0, address_map_constructor(FUNC(trident_vga_device::sequencer_map), this));
 }
 
-tgui9680_device::tgui9680_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+tgui9680_vga_device::tgui9680_vga_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: trident_vga_device(mconfig, TGUI9680_VGA, tag, owner, clock)
 {
 	m_version = 0xd3;   // 0xd3 identifies at TGUI9660XGi (set to 0xe3 to identify at TGUI9440AGi)
 }
 
-tvga9000_device::tvga9000_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+tvga9000_vga_device::tvga9000_vga_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: trident_vga_device(mconfig, TVGA9000_VGA, tag, owner, clock)
 {
 	m_version = 0x43;
@@ -211,7 +211,7 @@ void trident_vga_device::crtc_map(address_map &map)
 		}),
 		NAME([this] (offs_t offset, u8 data) {
 			tri.cr1e = data;
-			vga.crtc.start_addr = (vga.crtc.start_addr & 0xfffeffff) | ((data & 0x20)<<11);
+			vga.crtc.start_addr_latch = (vga.crtc.start_addr_latch & 0xfffeffff) | (BIT(data, 5) << 16);
 			recompute_params();
 		})
 	);
@@ -248,10 +248,13 @@ void trident_vga_device::crtc_map(address_map &map)
 	);
 	map(0x27, 0x27).lrw8(
 		NAME([this] (offs_t offset) {
-			return (vga.crtc.start_addr & 0x60000) >> 17;
+			return (vga.crtc.start_addr_latch & 0x60000) >> 17;
 		}),
 		NAME([this] (offs_t offset, u8 data) {
-			vga.crtc.start_addr = (vga.crtc.start_addr & 0xfff9ffff) | ((data & 0x03)<<17);
+			// TODO: this logic doesn't seem correct for later variants
+			vga.crtc.start_addr_latch &= ~0x60000;
+			vga.crtc.start_addr_latch |= (BIT(data, 1) << 18);
+			vga.crtc.start_addr_latch |= (BIT(data, 0) << 17);
 		})
 	);
 	map(0x29, 0x29).lrw8(
@@ -554,6 +557,8 @@ void trident_vga_device::sequencer_map(address_map &map)
 
 void trident_vga_device::device_start()
 {
+	// TODO: subclass from parent, don't mimic the same stuff
+	// (for starter this disallows being able to control current video mode from debugger ...)
 	zero();
 
 	for (int i = 0; i < 0x100; i++)
@@ -946,6 +951,7 @@ void trident_vga_device::port_43c6_w(offs_t offset, uint8_t data)
 		{
 			tri.vid_clock = (tri.vid_clock & 0xff00) | (data);
 			LOG("Trident: Video clock write %04x\n",tri.vid_clock);
+			recompute_params();
 		}
 		break;
 	case 5:
@@ -953,6 +959,7 @@ void trident_vga_device::port_43c6_w(offs_t offset, uint8_t data)
 		{
 			tri.vid_clock = (tri.vid_clock & 0x00ff) | (data << 8);
 			LOG("Trident: Video clock write %04x\n",tri.vid_clock);
+			recompute_params();
 		}
 		break;
 	}
@@ -1596,7 +1603,8 @@ void trident_vga_device::accel_data_write(uint32_t data)
 
 // tvga9000 CRTC override
 // not extensively tested, just enough for pntnpuzl to not throw a 168 Hz refresh rate.
-void tvga9000_device::recompute_params()
+// has no interlace, at least with BIOS currently hooked
+void tvga9000_vga_device::recompute_params()
 {
 	int divisor = 1;
 	int xtal;
@@ -1605,6 +1613,8 @@ void tvga9000_device::recompute_params()
 	xtal_select |= (tri.sr0d_new & 0x01) << 2;
 	xtal_select |= (tri.sr0d_new & 0x40) >> 3;
 
+	// TODO: this is a single xtal really
+	// cards seen with 14.318 or 40 MHz base
 	switch(xtal_select)
 	{
 		case 0:  xtal = 25174800; break;
@@ -1636,7 +1646,8 @@ void tvga9000_device::recompute_params()
 	}
 
 	if(tri.gc0f & 0x08)  // 16 pixels per character clock
-		xtal = xtal / 2;
+		divisor *= 2;
+		//xtal = xtal / 2;
 
 	if(tri.port_3db & 0x20)
 		xtal = xtal / 2;  // correct?
@@ -1647,7 +1658,21 @@ void tvga9000_device::recompute_params()
 	switch((tri.pixel_depth & 0x0c) >> 2)
 	{
 	case 0:
-	default: if(!(tri.pixel_depth & 0x10) || (tri.cr1e & 0x80)) svga.rgb8_en = 1; break;
+	default:
+		if(!(tri.pixel_depth & 0x10) || (tri.cr1e & 0x80))
+		{
+			// TODO: the only mode that tvga9000 BIOS actually have vs. later variant
+			// fails assertion in core, horizontal display > htotal
+			if ((tri.dac & 0xf0) == 0xa0)
+			{
+				svga.rgb15_en = 1;
+				// divisor *= 2;
+				// xtal /= 2;
+			}
+			else
+				svga.rgb8_en = 1;
+		}
+		break;
 	case 1:  if((tri.dac & 0xf0) == 0x30) svga.rgb16_en = 1; else svga.rgb15_en = 1; break;
 	case 2:  svga.rgb32_en = 1; break;
 	}
@@ -1657,10 +1682,9 @@ void tvga9000_device::recompute_params()
 	// pntnpuzl definitely needs to halve divisor and xtal otherwise it will draw in 800 x 240.
 	if(BIT(tri.cr1e, 7))
 	{
-		divisor = 2;
+		divisor *= 2;
 		xtal /= 2;
 	}
-	// TODO: tri.cr1e bit 2 for interlace
 
 	LOGCRTC("pixel depth %02x module testing %02x\n", tri.pixel_depth, tri.cr1e);
 
