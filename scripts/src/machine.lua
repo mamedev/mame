@@ -474,6 +474,18 @@ end
 
 ---------------------------------------------------
 --
+--@src/devices/machine/73k222al.h,MACHINES["TDK73K222AL"] = true
+---------------------------------------------------
+
+if MACHINES["TDK73K222AL"] then
+	files {
+		MAME_DIR .. "src/devices/machine/73k222al.cpp",
+		MAME_DIR .. "src/devices/machine/73k222al.h",
+	}
+end
+
+---------------------------------------------------
+--
 --@src/devices/machine/7404.h,MACHINES["TTL7404"] = true
 ---------------------------------------------------
 
