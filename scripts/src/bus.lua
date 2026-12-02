@@ -4997,6 +4997,8 @@ if BUSES["PHONELINE"] then
 		MAME_DIR .. "src/devices/bus/phoneline/g711.h",
 		MAME_DIR .. "src/devices/bus/phoneline/phoneline.cpp",
 		MAME_DIR .. "src/devices/bus/phoneline/phoneline.h",
+		MAME_DIR .. "src/devices/bus/phoneline/v51.cpp",
+		MAME_DIR .. "src/devices/bus/phoneline/v51.h",
 	}
 end
 

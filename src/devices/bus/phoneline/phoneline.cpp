@@ -10,6 +10,7 @@
 #include "phoneline.h"
 
 #include "exchange.h"
+#include "v51.h"
 
 
 DEFINE_DEVICE_TYPE(PHONELINE, phoneline_device, "phoneline", "Analog telephone line")
@@ -118,4 +119,5 @@ void phoneline_device::loop_w(int state)
 void phoneline_devices(device_slot_interface &device)
 {
 	device.option_add("exchange", PHONELINE_EXCHANGE);
+	device.option_add("v51", PHONELINE_V51);
 }
