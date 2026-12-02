@@ -46,7 +46,11 @@
     - The audio processor isn't limited in precision.
     - The band limits of the codec are simple filters that meet the limits in
       the data sheet. The ADC has no offset for the auto-zero function to remove.
-    - Enabling a PP interrupt whose status is already set raises it.
+    - Enabling a PP or multiframe interrupt whose status is already set raises it.
+    - All status bits of MFSB are cleared when it is read.
+    - S data of zero that is filtered is available, but doesn't interrupt.
+    - FA is sent as 0 if multiframing is disabled, and as 1 (no mark) if LMR1
+      bit 3 disables it. Without F, the signal isn't framed.
     - PPSR bit 1 is set when the monitor channel is enabled.
     - An EOM request without a message in progress is ignored.
     - In IOM-2 slave mode with bus reversal, the third subframe isn't reversed.
@@ -54,10 +58,6 @@
       collision.
     - In IOM-2 master mode, S/G is set to stop by a mismatch of D and E bits,
       and while the DLC has a packet to send.
-
-    TODO:
-    - Multiframing (S and Q bits)
-    - Disabling the F and FA bits
 
 ****************************************************************************/
 
@@ -98,6 +98,8 @@ am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag,
 	, m_info_callback(*this)
 	, m_dch_in_callback(*this, 0x03) // no signal is received as ones
 	, m_dch_out_callback(*this)
+	, m_mf_in_callback(*this, 0)
+	, m_fa_out_callback(*this)
 	, m_bch_in_callback(*this, 0xff)
 	, m_bch_out_callback(*this)
 	, m_sbin_in_callback(*this, 0xff)
@@ -136,6 +138,12 @@ am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag,
 	, m_slot(0)
 	, m_e_ones(0)
 	, m_low_priority(false)
+	, m_mf_frame(0)
+	, m_mf_count(0)
+	, m_mf_bad(false)
+	, m_mf_s(0)
+	, m_mf_q(0)
+	, m_mfqb_full(false)
 	, m_mcr{0, 0, 0}
 	, m_mcr4(0)
 	, m_mpi_rx{0xff, 0xff}
@@ -336,6 +344,12 @@ void am79c30a_device::device_start()
 	save_item(NAME(m_slot));
 	save_item(NAME(m_e_ones));
 	save_item(NAME(m_low_priority));
+	save_item(NAME(m_mf_frame));
+	save_item(NAME(m_mf_count));
+	save_item(NAME(m_mf_bad));
+	save_item(NAME(m_mf_s));
+	save_item(NAME(m_mf_q));
+	save_item(NAME(m_mfqb_full));
 	save_item(NAME(m_rng_running));
 	save_item(NAME(m_rx_fifo));
 	save_item(NAME(m_rx_count));
@@ -442,6 +456,12 @@ void am79c30a_device::device_reset()
 	m_mf = 0;
 	m_mfsb = 0x40;
 	m_mfqb = 0x0f;
+	m_mf_frame = 0;
+	m_mf_count = 0;
+	m_mf_bad = false;
+	m_mf_s = 0;
+	m_mf_q = 0x0f;
+	m_mfqb_full = false;
 
 	// Clear MUX registers
 	m_mcr[0] = m_mcr[1] = m_mcr[2] = 0;
@@ -909,7 +929,7 @@ void am79c30a_device::update_info()
 	if ((m_lsr & 0x07) == STATE_F4)
 		info = INFO_1;
 	else if ((m_lsr & 0x07) == STATE_F6 || (m_lsr & 0x07) == STATE_F7)
-		info = INFO_3;
+		info = BIT(m_lmr1, 2) ? INFO_UNFRAMED : INFO_3;
 
 	if (m_info_out != info)
 	{
@@ -960,6 +980,137 @@ void am79c30a_device::liu_tick()
 		state = STATE_F4;
 
 	set_liu_state(state);
+	mf_tick();
+}
+
+
+//-------------------------------------------------
+//  mf_tick - multiframe synchronization, S and Q
+//  bits, once per frame
+//-------------------------------------------------
+
+void am79c30a_device::mf_tick()
+{
+	u8 const state = m_lsr & 0x07;
+	bool const framed = state == STATE_F6 || state == STATE_F7;
+	u8 const in = framed ? m_mf_in_callback() : 0;
+	u8 const fa = BIT(in, 0), m = BIT(in, 1), s = BIT(in, 2);
+	u8 q = 0;
+
+	if (!framed || !BIT(m_mf, 0))
+	{
+		m_mf_frame = 0;
+		m_mf_count = 0;
+		m_mf_bad = false;
+		if (BIT(m_mf, 7))
+		{
+			m_mf &= 0x7f;
+			raise_mfsb(0x80);
+		}
+	}
+	else
+	{
+		bool const valid = fa == (m_mf_frame % 5 == 0 ? 1 : 0) && m == (m_mf_frame == 0 ? 1 : 0);
+		if (BIT(m_mf, 7))
+		{
+			if (!valid)
+				m_mf_bad = true;
+
+			// Q bits are sent in frames 1, 6, 11 and 16, and S bits are received in groups of five
+			if (m_mf_frame == 0 && m_mfqb_full)
+			{
+				m_mf_q = m_mfqb & 0x0f;
+				m_mfqb_full = false;
+				raise_mfsb(0x40);
+			}
+			if (m_mf_frame % 5 == 0)
+				q = BIT(m_mf_q, m_mf_frame / 5);
+
+			m_mf_s = (m_mf_s >> 1) | (s << 4);
+			if (m_mf_frame % 5 == 4)
+			{
+				m_mfsb = (m_mfsb & 0xe0) | m_mf_s;
+				m_mf = (m_mf & 0xef) | (m_mf_frame == 4 ? 0x10 : 0x00);
+				if (BIT(m_init2, 4) && m_mf_s == 0)
+					m_mfsb |= 0x20;
+				else
+				{
+					if (BIT(m_mf, 1))
+						m_init2 &= 0xef;
+					raise_mfsb(0x20);
+				}
+			}
+		}
+		else
+		{
+			if (fa)
+				q = BIT(m_mfqb, 4);
+			if (!valid)
+			{
+				// Look for the start of a multiframe
+				m_mf_count = 0;
+				m_mf_frame = 0;
+			}
+		}
+
+		if (BIT(m_mf, 7) || valid || (fa && m))
+			m_mf_frame++;
+		if (m_mf_frame == 20)
+		{
+			m_mf_frame = 0;
+			if (BIT(m_mf, 7))
+			{
+				m_mf_count = m_mf_bad ? (m_mf_count + 1) : 0;
+				m_mf_bad = false;
+				if (m_mf_count == 3)
+				{
+					m_mf &= 0x7f;
+					m_mf_count = 0;
+					raise_mfsb(0x80);
+				}
+			}
+			else if (++m_mf_count == 3)
+			{
+				m_mf |= 0x80;
+				m_mf_count = 0;
+				raise_mfsb(0x80);
+			}
+		}
+	}
+
+	if (framed)
+		m_fa_out_callback(BIT(m_lmr1, 3) ? 1 : q);
+}
+
+
+//-------------------------------------------------
+//  raise_mfsb - set status bits of multiframe
+//  S-bit/status buffer
+//-------------------------------------------------
+
+void am79c30a_device::raise_mfsb(u8 bits)
+{
+	m_mfsb |= bits;
+
+	if (BIT(m_ppier, 7) && (BIT(bits, 5, 3) & BIT(m_mf, 1, 3)) != 0)
+		raise_ir(0x80);
+}
+
+
+//-------------------------------------------------
+//  get_mfsb - indirect read from multiframe
+//  S-bit/status buffer
+//-------------------------------------------------
+
+u8 am79c30a_device::get_mfsb()
+{
+	u8 const mfsb = m_mfsb;
+
+	// Status bits are cleared when read by microprocessor
+	if (!machine().side_effects_disabled())
+		m_mfsb &= 0x1f;
+
+	return mfsb;
 }
 
 
@@ -1036,6 +1187,7 @@ void am79c30a_device::set_lmr1(u8 data)
 			set_liu_state(STATE_F3);
 		else if (BIT(old, 6))
 			set_liu_state(STATE_F2);
+		mf_tick();
 	}
 	else if (!BIT(old, 6))
 	{
@@ -1048,6 +1200,7 @@ void am79c30a_device::set_lmr1(u8 data)
 			set_liu_state(STATE_F3);
 	}
 
+	update_info();
 	update_dch_timer();
 }
 
@@ -1102,7 +1255,10 @@ void am79c30a_device::set_mf(u8 data)
 		LOG("%s: %sirst subframe\n", machine().describe_context(), BIT(data, 4) ? "F" : "Not f");
 
 	// Bit 7 is read-only
-	m_mf = (data & 0x1f) | (m_mf & 0x80);
+	u8 const old = std::exchange(m_mf, (data & 0x1f) | (m_mf & 0x80));
+
+	if (BIT(m_ppier, 7) && (BIT(m_mfsb, 5, 3) & BIT(data & ~old, 1, 3)) != 0)
+		raise_ir(0x80);
 }
 
 
@@ -1117,6 +1273,7 @@ void am79c30a_device::set_mfqb(u8 data)
 
 	// Bits 5, 6, 7 not used
 	m_mfqb = data & 0x1f;
+	m_mfqb_full = true;
 }
 
 
@@ -3478,8 +3635,12 @@ void am79c30a_device::set_ppier(u8 data)
 	u8 const old = std::exchange(m_ppier, data);
 
 	// Interrupts may be disabled while they are handled
-	if (BIT(data, 7) && (m_ppsr & data & 0x7f) != 0 && (!BIT(old, 7) || (m_ppsr & data & ~old & 0x7f) != 0))
-		raise_ir(0x80);
+	if (BIT(data, 7))
+	{
+		u8 const pp = m_ppsr & data & 0x7f;
+		if (!BIT(old, 7) ? (pp != 0 || (BIT(m_mfsb, 5, 3) & BIT(m_mf, 1, 3)) != 0) : (pp & ~old) != 0)
+			raise_ir(0x80);
+	}
 }
 
 
@@ -3941,7 +4102,7 @@ u8 am79c30a_device::dr_r()
 		break;
 
 	case 0xa7:
-		data = m_mfsb;
+		data = get_mfsb();
 		break;
 
 	case 0xc0:
