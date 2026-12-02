@@ -38,7 +38,8 @@ void mac_nubus_cards(device_slot_interface &device)
 	device.option_add("cb264",      NUBUS_CB264);       // RasterOps ColorBoard 264
 	device.option_add("vikbw",      NUBUS_VIKBW);       // Moniterm Viking board
 	device.option_add("image",      NUBUS_IMAGE);       // Disk Image Pseudo-Card
-	device.option_add("specpdq",    NUBUS_SPECPDQ);     // SuperMac Spectrum PDQ
+	device.option_add("specpdq",    NUBUS_SPECPDQ);     // SuperMac Spectrum PDQ v1.11
+	device.option_add("specpdq127", NUBUS_SPECPDQ127);  // SuperMac Spectrum PDQ v1.27
 	device.option_add("m2hires",    NUBUS_M2HIRES);     // Apple Macintosh II Hi-Resolution Card
 	device.option_add("spec8s3",    NUBUS_SPEC8S3);     // SuperMac Spectrum/8 Series III
 	device.option_add("radiustpd",  NUBUS_RADIUSTPD);   // Radius Two Page Display
@@ -107,7 +108,8 @@ void mac_iisi_cards(device_slot_interface &device)
 	device.option_add("cb264", NUBUS_CB264);           // RasterOps ColorBoard 264
 	device.option_add("vikbw", NUBUS_VIKBW);           // Moniterm Viking board
 	device.option_add("image", NUBUS_IMAGE);           // Disk Image Pseudo-Card
-	device.option_add("specpdq", NUBUS_SPECPDQ);       // SuperMac Spectrum PDQ
+	device.option_add("specpdq", NUBUS_SPECPDQ);       // SuperMac Spectrum PDQ v1.11
+	device.option_add("specpdq127", NUBUS_SPECPDQ127); // SuperMac Spectrum PDQ v1.27
 	device.option_add("m2hires", NUBUS_M2HIRES);       // Apple Macintosh II Hi-Resolution Card
 	device.option_add("spec8s3", NUBUS_SPEC8S3);       // SuperMac Spectrum/8 Series III
 	device.option_add("radiustpd", NUBUS_RADIUSTPD);   // Radius Two Page Display
