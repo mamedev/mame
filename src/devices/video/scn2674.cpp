@@ -1071,7 +1071,20 @@ TIMER_CALLBACK_MEMBER(scn2674_device::scanline_timer)
 	// Handle screen splits
 	for (int s = 0; s < 2; s++)
 	{
-		if ((m_linecounter == ((m_split_register[s] + 1) * m_scanline_per_char_row)) && m_linecounter)
+		// TODO:
+		// v3opt3 doesn't work with this split logic when playing 'Card Sharp'
+		// after dropping a piece it sets split1 to trigger on line 296, then
+		// waits for an interrupt, but the count here only goes from 0-295 so
+		// the interrupt never occurs.
+
+		// changing it to check splitline-1 prevents the hang, but makes the
+		// rotating crystals in v4cmaze3 worse
+		//
+		// split positions seem slightly off in other placesanyway, so there's
+		// probably a flaw in the logic
+		int splitline = (m_split_register[s] + 1) * m_scanline_per_char_row;
+
+		if ((m_linecounter == splitline) && m_linecounter)
 		{
 			uint8_t flag = (s == 0) ? 0x04 : 0x01;
 			m_status_register |= flag;

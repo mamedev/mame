@@ -626,7 +626,7 @@ INPUT_PORTS_START( mpu4vid )
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_START1)
 
 	PORT_START("DIL1")
-	PORT_BIT(0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_START("DIL2")
 	PORT_DIPNAME( 0x01, 0x00, "1 Pound for change" ) PORT_DIPLOCATION("DIL2:01")
@@ -679,13 +679,13 @@ INPUT_PORTS_END
 static INPUT_PORTS_START( crmaze )
 	PORT_INCLUDE( mpu4vid )
 	PORT_MODIFY("ORANGE1")
-	PORT_BIT(0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("ORANGE2")
-	PORT_BIT(0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("BLACK1")
-	PORT_BIT(0x1F, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0x1f, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("BLACK2")
 	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("Right Yellow")
@@ -731,40 +731,76 @@ INPUT_PORTS_END
 static INPUT_PORTS_START( barquest )
 	PORT_INCLUDE( mpu4vid )
 	PORT_MODIFY("ORANGE1")
-	PORT_BIT( 0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("ORANGE2")
-	PORT_BIT( 0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("BLACK1")
 	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_UNUSED)
-	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_BUTTON5) PORT_NAME("C")
-	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_BUTTON4) PORT_NAME("B")
-	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON3) PORT_NAME("A")
+	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_BUTTON5) PORT_NAME("C (Left)")
+	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_BUTTON4) PORT_NAME("B (Left)")
+	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON3) PORT_NAME("A (Left)")
 	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_BUTTON2) PORT_NAME("Pass")
 
 	PORT_MODIFY("BLACK2")
 	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_UNUSED)
-	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_BUTTON7) PORT_NAME("C")
-	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_BUTTON8) PORT_NAME("B")
-	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON9) PORT_NAME("A")
+	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_BUTTON7) PORT_NAME("C (Right)")
+	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_BUTTON8) PORT_NAME("B (Right)")
+	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON9) PORT_NAME("A (Right)")
 	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_BUTTON6) PORT_NAME("Continue")
 	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_UNUSED)
 	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("Collect")
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_START1)
 
 	PORT_MODIFY("AUX1")
-	PORT_BIT(0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 INPUT_PORTS_END
 
+static INPUT_PORTS_START( option3 )
+	PORT_INCLUDE( mpu4vid )
+	PORT_MODIFY("ORANGE1")
+	PORT_BIT(0x0f, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_JOYSTICK_LEFT ) // used by Card Sharp
+	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN )
+	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT )
+	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP )
+
+	PORT_MODIFY("ORANGE2")
+	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_UNUSED) // these 4 are shown in service mode but unused
+	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0xf0, IP_ACTIVE_HIGH, IPT_UNUSED)
+
+	PORT_MODIFY("BLACK1")
+	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_UNUSED )
+	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_BUTTON5) PORT_NAME("Pass")
+	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_BUTTON4) PORT_NAME("C (Left) / Bar Quest")
+	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON3) PORT_NAME("B (Left) / Card Sharp")
+	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_BUTTON2) PORT_NAME("A (Left) / Turn Over")
+
+	PORT_MODIFY("BLACK2")
+	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_BUTTON8) PORT_NAME("C (Right) / Bar Quest")
+	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON7) PORT_NAME("B (Right) / Card Sharp")
+	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_BUTTON6) PORT_NAME("A (Right) / Turn Over")
+	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("Collect")
+	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_START1)
+
+	PORT_MODIFY("AUX1")
+	PORT_BIT(0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
+INPUT_PORTS_END
 
 static INPUT_PORTS_START( skiltrek )
 	PORT_INCLUDE( mpu4vid )
 	PORT_MODIFY("ORANGE1")
-	PORT_BIT( 0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("ORANGE2")
-	PORT_BIT( 0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("BLACK1")
 	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("Pass")
@@ -779,20 +815,20 @@ static INPUT_PORTS_START( skiltrek )
 	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_BUTTON7) PORT_NAME("B")
 	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON8) PORT_NAME("A")
 	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_START1)
-	PORT_BIT(0xE0, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0xe0, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("AUX1")
-	PORT_BIT(0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( turnover )
 	PORT_INCLUDE( mpu4vid )
 
 	PORT_MODIFY("ORANGE1")
-	PORT_BIT( 0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("ORANGE2")
-	PORT_BIT( 0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("BLACK1")
 	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_UNUSED)
@@ -812,17 +848,17 @@ static INPUT_PORTS_START( turnover )
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_START1)
 
 	PORT_MODIFY("AUX1")
-	PORT_BIT(0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 INPUT_PORTS_END
 
 
 static INPUT_PORTS_START( adders )
 	PORT_INCLUDE( mpu4vid )
 	PORT_MODIFY("ORANGE1")
-	PORT_BIT( 0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("ORANGE2")
-	PORT_BIT( 0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("BLACK1")
 	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("C")
@@ -839,21 +875,21 @@ static INPUT_PORTS_START( adders )
 	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_START1)
 
 	PORT_MODIFY("AUX1")
-	PORT_BIT(0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 INPUT_PORTS_END
 
 
 static INPUT_PORTS_START( strike )
 	PORT_INCLUDE( mpu4vid )
 	PORT_MODIFY("ORANGE1")
-	PORT_BIT( 0x0F, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT( 0x0f, IP_ACTIVE_HIGH, IPT_UNUSED)
 	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON9) PORT_NAME("Freeze")
 	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_UNUSED)
 	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON10) PORT_NAME("Go On!")
 	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("ORANGE2")
-	PORT_BIT(0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("BLACK1")
 	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_UNUSED)
@@ -873,7 +909,7 @@ static INPUT_PORTS_START( strike )
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_START1)
 
 	PORT_MODIFY("AUX1")
-	PORT_BIT(0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( bwbvid )
@@ -888,7 +924,7 @@ static INPUT_PORTS_START( bwbvid )
 	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_UNKNOWN )
 
 	PORT_START("ORANGE2")
-	PORT_CONFNAME( 0x0F, 0x00, "Jackpot / Prize Key" )
+	PORT_CONFNAME( 0x0f, 0x00, "Jackpot / Prize Key" )
 	PORT_CONFSETTING(    0x00, "Not fitted"  )
 	PORT_CONFSETTING(    0x01, "3 GBP"  )
 	PORT_CONFSETTING(    0x02, "4 GBP"  )
@@ -899,14 +935,14 @@ static INPUT_PORTS_START( bwbvid )
 	PORT_CONFSETTING(    0x06, "8 GBP Token"  )
 	PORT_CONFSETTING(    0x07, "10 GBP"  )
 	PORT_CONFSETTING(    0x09, "15 GBP"  )
-	PORT_CONFSETTING(    0x0A, "25 GBP"  )
-	PORT_CONFSETTING(    0x0B, "25 GBP - Licensed Betting Office Profile"  )
-	PORT_CONFSETTING(    0x0C, "35 GBP"  )
-	PORT_CONFSETTING(    0x0D, "70 GBP"  )
-	PORT_CONFSETTING(    0x0E, "Reserved 0e"  )
-	PORT_CONFSETTING(    0x0F, "Reserved 0f"  )
+	PORT_CONFSETTING(    0x0a, "25 GBP"  )
+	PORT_CONFSETTING(    0x0b, "25 GBP - Licensed Betting Office Profile"  )
+	PORT_CONFSETTING(    0x0c, "35 GBP"  )
+	PORT_CONFSETTING(    0x0d, "70 GBP"  )
+	PORT_CONFSETTING(    0x0e, "Reserved 0e"  )
+	PORT_CONFSETTING(    0x0f, "Reserved 0f"  )
 
-	PORT_CONFNAME( 0xF0, 0x00, "Percentage Key" )
+	PORT_CONFNAME( 0xf0, 0x00, "Percentage Key" )
 	PORT_CONFSETTING(    0x00, "Not fitted / 68% (Invalid for UK Games)"  )
 	PORT_CONFSETTING(    0x10, "70" )
 	PORT_CONFSETTING(    0x20, "72" )
@@ -917,12 +953,12 @@ static INPUT_PORTS_START( bwbvid )
 	PORT_CONFSETTING(    0x70, "82" )
 	PORT_CONFSETTING(    0x80, "84" )
 	PORT_CONFSETTING(    0x90, "86" )
-	PORT_CONFSETTING(    0xA0, "88" )
-	PORT_CONFSETTING(    0xB0, "90" )
-	PORT_CONFSETTING(    0xC0, "92" )
-	PORT_CONFSETTING(    0xD0, "94" )
-	PORT_CONFSETTING(    0xE0, "96" )
-	PORT_CONFSETTING(    0xF0, "98" )
+	PORT_CONFSETTING(    0xa0, "88" )
+	PORT_CONFSETTING(    0xb0, "90" )
+	PORT_CONFSETTING(    0xc0, "92" )
+	PORT_CONFSETTING(    0xd0, "94" )
+	PORT_CONFSETTING(    0xe0, "96" )
+	PORT_CONFSETTING(    0xf0, "98" )
 
 	PORT_START("BLACK1")
 	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("Button 9")
@@ -957,7 +993,7 @@ static INPUT_PORTS_START( bwbvid )
 	PORT_DIPNAME( 0x08, 0x00, "Low Token Payout Proportion" ) PORT_DIPLOCATION("DIL1:04")
 	PORT_DIPSETTING(    0x00, DEF_STR( No ) )
 	PORT_DIPSETTING(    0x08, DEF_STR( Yes  ) )
-	PORT_DIPNAME( 0xF0, 0x00, "Target Percentage (if key not fitted)" )PORT_DIPLOCATION("DIL1:05,06,07,08")
+	PORT_DIPNAME( 0xf0, 0x00, "Target Percentage (if key not fitted)" )PORT_DIPLOCATION("DIL1:05,06,07,08")
 	PORT_DIPSETTING(    0x00, "Unset (Program Optimum)"  )
 	PORT_DIPSETTING(    0x10, "70" )
 	PORT_DIPSETTING(    0x20, "72" )
@@ -968,12 +1004,12 @@ static INPUT_PORTS_START( bwbvid )
 	PORT_DIPSETTING(    0x70, "82" )
 	PORT_DIPSETTING(    0x80, "84" )
 	PORT_DIPSETTING(    0x90, "86" )
-	PORT_DIPSETTING(    0xA0, "88" )
-	PORT_DIPSETTING(    0xB0, "90" )
-	PORT_DIPSETTING(    0xC0, "92" )
-	PORT_DIPSETTING(    0xD0, "94" )
-	PORT_DIPSETTING(    0xE0, "96" )
-	PORT_DIPSETTING(    0xF0, "98" )
+	PORT_DIPSETTING(    0xa0, "88" )
+	PORT_DIPSETTING(    0xb0, "90" )
+	PORT_DIPSETTING(    0xc0, "92" )
+	PORT_DIPSETTING(    0xd0, "94" )
+	PORT_DIPSETTING(    0xe0, "96" )
+	PORT_DIPSETTING(    0xf0, "98" )
 
 	PORT_START("DIL2")
 	PORT_DIPNAME( 0x01, 0x00, DEF_STR( Unused ) ) PORT_DIPLOCATION("DIL2:01") //Clear MPU on some machines
@@ -1094,7 +1130,7 @@ static INPUT_PORTS_START( v4tetris )
 
 
 	PORT_MODIFY("ORANGE2")
-	PORT_BIT(0xFF, IP_ACTIVE_HIGH, IPT_UNUSED)
+	PORT_BIT(0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 
 	PORT_MODIFY("BLACK1")
@@ -1257,7 +1293,7 @@ static INPUT_PORTS_START( v4mdice )
 	PORT_DIPNAME( 0x08, 0x00, "Low Token Payout Proportion" ) PORT_DIPLOCATION("DIL1:04")
 	PORT_DIPSETTING(    0x00, DEF_STR( No ) )
 	PORT_DIPSETTING(    0x08, DEF_STR( Yes  ) )
-	PORT_DIPNAME( 0xF0, 0x00, "Target Percentage (if key not fitted)" )PORT_DIPLOCATION("DIL1:05,06,07,08")
+	PORT_DIPNAME( 0xf0, 0x00, "Target Percentage (if key not fitted)" )PORT_DIPLOCATION("DIL1:05,06,07,08")
 	PORT_DIPSETTING(    0x00, "Unset (Program Optimum)"  )
 	PORT_DIPSETTING(    0x10, "70" )
 	PORT_DIPSETTING(    0x20, "72" )
@@ -1268,12 +1304,12 @@ static INPUT_PORTS_START( v4mdice )
 	PORT_DIPSETTING(    0x70, "82" )
 	PORT_DIPSETTING(    0x80, "84" )
 	PORT_DIPSETTING(    0x90, "86" )
-	PORT_DIPSETTING(    0xA0, "88" )
-	PORT_DIPSETTING(    0xB0, "90" )
-	PORT_DIPSETTING(    0xC0, "92" )
-	PORT_DIPSETTING(    0xD0, "94" )
-	PORT_DIPSETTING(    0xE0, "96" )
-	PORT_DIPSETTING(    0xF0, "98" )
+	PORT_DIPSETTING(    0xa0, "88" )
+	PORT_DIPSETTING(    0xb0, "90" )
+	PORT_DIPSETTING(    0xc0, "92" )
+	PORT_DIPSETTING(    0xd0, "94" )
+	PORT_DIPSETTING(    0xe0, "96" )
+	PORT_DIPSETTING(    0xf0, "98" )
 
 	PORT_MODIFY("DIL2")
 	PORT_DIPNAME( 0x01, 0x00, "Clear MPU Memory" ) PORT_DIPLOCATION("DIL2:01")
@@ -1319,7 +1355,7 @@ static INPUT_PORTS_START( v4cshinf )
 	PORT_DIPNAME( 0x08, 0x00, "Low Token Payout Proportion" ) PORT_DIPLOCATION("DIL1:04")
 	PORT_DIPSETTING(    0x00, DEF_STR( No ) )
 	PORT_DIPSETTING(    0x08, DEF_STR( Yes  ) )
-	PORT_DIPNAME( 0xF0, 0x00, "Target Percentage (if key not fitted)" )PORT_DIPLOCATION("DIL1:05,06,07,08")
+	PORT_DIPNAME( 0xf0, 0x00, "Target Percentage (if key not fitted)" )PORT_DIPLOCATION("DIL1:05,06,07,08")
 	PORT_DIPSETTING(    0x00, "Unset (Program Optimum)"  )
 	PORT_DIPSETTING(    0x10, "70" )
 	PORT_DIPSETTING(    0x20, "72" )
@@ -1330,12 +1366,12 @@ static INPUT_PORTS_START( v4cshinf )
 	PORT_DIPSETTING(    0x70, "82" )
 	PORT_DIPSETTING(    0x80, "84" )
 	PORT_DIPSETTING(    0x90, "86" )
-	PORT_DIPSETTING(    0xA0, "88" )
-	PORT_DIPSETTING(    0xB0, "90" )
-	PORT_DIPSETTING(    0xC0, "92" )
-	PORT_DIPSETTING(    0xD0, "94" )
-	PORT_DIPSETTING(    0xE0, "96" )
-	PORT_DIPSETTING(    0xF0, "98" )
+	PORT_DIPSETTING(    0xa0, "88" )
+	PORT_DIPSETTING(    0xb0, "90" )
+	PORT_DIPSETTING(    0xc0, "92" )
+	PORT_DIPSETTING(    0xd0, "94" )
+	PORT_DIPSETTING(    0xe0, "96" )
+	PORT_DIPSETTING(    0xf0, "98" )
 
 	PORT_MODIFY("DIL2")
 	PORT_DIPNAME( 0x01, 0x00, "Clear MPU Memory" ) PORT_DIPLOCATION("DIL2:01")
@@ -1382,7 +1418,7 @@ static INPUT_PORTS_START( v4reno )
 	PORT_DIPNAME( 0x08, 0x00, DEF_STR( Unused ) ) PORT_DIPLOCATION("DIL1:04")
 	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x08, DEF_STR( On  ) )
-	PORT_DIPNAME( 0xF0, 0x00, "Target Percentage (if key not fitted)" )PORT_DIPLOCATION("DIL1:05,06,07,08")
+	PORT_DIPNAME( 0xf0, 0x00, "Target Percentage (if key not fitted)" )PORT_DIPLOCATION("DIL1:05,06,07,08")
 	PORT_DIPSETTING(    0x00, "Unset (Program Optimum)"  )
 	PORT_DIPSETTING(    0x10, "70" )
 	PORT_DIPSETTING(    0x20, "72" )
@@ -1393,12 +1429,12 @@ static INPUT_PORTS_START( v4reno )
 	PORT_DIPSETTING(    0x70, "82" )
 	PORT_DIPSETTING(    0x80, "84" )
 	PORT_DIPSETTING(    0x90, "86" )
-	PORT_DIPSETTING(    0xA0, "88" )
-	PORT_DIPSETTING(    0xB0, "90" )
-	PORT_DIPSETTING(    0xC0, "92" )
-	PORT_DIPSETTING(    0xD0, "94" )
-	PORT_DIPSETTING(    0xE0, "96" )
-	PORT_DIPSETTING(    0xF0, "98" )
+	PORT_DIPSETTING(    0xa0, "88" )
+	PORT_DIPSETTING(    0xb0, "90" )
+	PORT_DIPSETTING(    0xc0, "92" )
+	PORT_DIPSETTING(    0xd0, "94" )
+	PORT_DIPSETTING(    0xe0, "96" )
+	PORT_DIPSETTING(    0xf0, "98" )
 
 	PORT_MODIFY("DIL2")
 	PORT_DIPNAME( 0x01, 0x00, "Clear MPU Memory" ) PORT_DIPLOCATION("DIL2:01")
@@ -1745,7 +1781,7 @@ static INPUT_PORTS_START( v4shpwnd )
 	PORT_DIPNAME( 0x08, 0x00, "Low Token Payout Proportion" ) PORT_DIPLOCATION("DIL1:04")
 	PORT_DIPSETTING(    0x00, DEF_STR( No ) )
 	PORT_DIPSETTING(    0x08, DEF_STR( Yes  ) )
-	PORT_DIPNAME( 0xF0, 0x00, "Target Percentage (if key not fitted)" )PORT_DIPLOCATION("DIL1:05,06,07,08")
+	PORT_DIPNAME( 0xf0, 0x00, "Target Percentage (if key not fitted)" )PORT_DIPLOCATION("DIL1:05,06,07,08")
 	PORT_DIPSETTING(    0x00, "Unset (Program Optimum)"  )
 	PORT_DIPSETTING(    0x10, "70" )
 	PORT_DIPSETTING(    0x20, "72" )
@@ -1756,12 +1792,12 @@ static INPUT_PORTS_START( v4shpwnd )
 	PORT_DIPSETTING(    0x70, "82" )
 	PORT_DIPSETTING(    0x80, "84" )
 	PORT_DIPSETTING(    0x90, "86" )
-	PORT_DIPSETTING(    0xA0, "88" )
-	PORT_DIPSETTING(    0xB0, "90" )
-	PORT_DIPSETTING(    0xC0, "92" )
-	PORT_DIPSETTING(    0xD0, "94" )
-	PORT_DIPSETTING(    0xE0, "96" )
-	PORT_DIPSETTING(    0xF0, "98" )
+	PORT_DIPSETTING(    0xa0, "88" )
+	PORT_DIPSETTING(    0xb0, "90" )
+	PORT_DIPSETTING(    0xc0, "92" )
+	PORT_DIPSETTING(    0xd0, "94" )
+	PORT_DIPSETTING(    0xe0, "96" )
+	PORT_DIPSETTING(    0xf0, "98" )
 
 	PORT_MODIFY("DIL2")
 	PORT_DIPNAME( 0x01, 0x00, "Clear MPU Memory" ) PORT_DIPLOCATION("DIL2:01")
@@ -4548,8 +4584,17 @@ ROM_START( v4barqs2 )
 	ROM_REGION( 0x800000, "video", 0 )
 	ROM_LOAD16_BYTE( "b2qs.p1", 0x000000, 0x010000, CRC(35c1a58b) SHA1(e2d07229e7136c462c48b6c77c9d26a33deb8e34) )
 	ROM_LOAD16_BYTE( "b2q.p2", 0x000001, 0x010000, CRC(28a0064a) SHA1(3751d9f3cc93994c44927ca3f72ade6bee22b20b) )
-
-	ROM_LOAD( "barquest2_questions",  0x040000, 0x020000,  NO_DUMP ) // no dumps of question ROMs for this game..
+	// compatible with the v4barqst questions
+	ROM_LOAD16_BYTE( "bq-iss4.p1", 0x020000, 0x010000, CRC(f8c9e00b) SHA1(b0081756667068eaaf02f34a161b52024e163018) ) //ISSUE4
+	ROM_LOAD16_BYTE( "bq-iss4.p2", 0x020001, 0x010000, CRC(211d7779) SHA1(c1d835dd4758f28b7bd4e81ea5d3316704fe8ff3) )
+	ROM_LOAD16_BYTE( "bq-iss4.p3", 0x040000, 0x010000, CRC(b6066dec) SHA1(63f66f004f6c66dc1bd61385407e1adb4a678ccd) )
+	ROM_LOAD16_BYTE( "bq-iss4.p4", 0x040001, 0x010000, CRC(71a2a3cf) SHA1(41d95d34b801f54bf4f1044d7bb88704c9a318a0) )
+	ROM_LOAD16_BYTE( "bq-iss4.p5", 0x060000, 0x010000, CRC(13cfb410) SHA1(fca72e403a8c150aba73fd501a1a7cfd62bd28ac) )
+	ROM_LOAD16_BYTE( "bq-iss4.p6", 0x060001, 0x010000, CRC(f8847e9d) SHA1(49213302f63efc6e2b6728fed98c0094d023c100) )
+	ROM_LOAD16_BYTE( "bq-iss4.p7", 0x080000, 0x010000, CRC(1f3b3d33) SHA1(117f7121123336e3b33a3d1838ddca9161a7868b) )
+	ROM_LOAD16_BYTE( "bq-iss4.p8", 0x080001, 0x010000, CRC(54007030) SHA1(65306938b2737f7423223eb0290ee69b2955176e) )
+	ROM_LOAD16_BYTE( "bq-iss4.p9", 0x0a0000, 0x010000, CRC(2971f5ca) SHA1(0de9b1d743243d6e127f5417485f1a9fa76d5399) )
+	ROM_LOAD16_BYTE( "bq-iss4.p10", 0x0a0001, 0x010000, CRC(d54f961f) SHA1(14273cf78371550dd525843b388915df567342ce) )
 ROM_END
 
 ROM_START( v4wize )
@@ -4658,6 +4703,14 @@ ROM_START( v4opt3 )
 	ROM_LOAD16_BYTE( "o3-.p8", 0x0c0001, 0x020000, CRC(0fb22311) SHA1(2329520d4ce763ba10cc81314711d28b4a5fb192) )
 	ROM_LOAD16_BYTE( "o3-.p9", 0x100000, 0x020000, CRC(0d71b620) SHA1(103cf5700c876e94e2ca3b63ef71b768bd2d99a2) )
 	ROM_LOAD16_BYTE( "o3-.p10",0x100001, 0x020000, CRC(239fa03b) SHA1(c4c77ded07481746b041122a8538036a65a5abe6) )
+
+	// compatible with the v4barqst questions, although only has 6 slots for question ROMs
+	ROM_LOAD16_BYTE( "bq-iss4.p1", 0x140000, 0x010000, CRC(f8c9e00b) SHA1(b0081756667068eaaf02f34a161b52024e163018) ) //ISSUE4
+	ROM_LOAD16_BYTE( "bq-iss4.p2", 0x140001, 0x010000, CRC(211d7779) SHA1(c1d835dd4758f28b7bd4e81ea5d3316704fe8ff3) )
+	ROM_LOAD16_BYTE( "bq-iss4.p3", 0x180000, 0x010000, CRC(b6066dec) SHA1(63f66f004f6c66dc1bd61385407e1adb4a678ccd) )
+	ROM_LOAD16_BYTE( "bq-iss4.p4", 0x180001, 0x010000, CRC(71a2a3cf) SHA1(41d95d34b801f54bf4f1044d7bb88704c9a318a0) )
+	ROM_LOAD16_BYTE( "bq-iss4.p5", 0x1c0000, 0x010000, CRC(13cfb410) SHA1(fca72e403a8c150aba73fd501a1a7cfd62bd28ac) )
+	ROM_LOAD16_BYTE( "bq-iss4.p6", 0x1c0001, 0x010000, CRC(f8847e9d) SHA1(49213302f63efc6e2b6728fed98c0094d023c100) )
 ROM_END
 
 ROM_START( v4opt3d )
@@ -4675,6 +4728,14 @@ ROM_START( v4opt3d )
 	ROM_LOAD16_BYTE( "o3-.p8", 0x0c0001, 0x020000, CRC(0fb22311) SHA1(2329520d4ce763ba10cc81314711d28b4a5fb192) )
 	ROM_LOAD16_BYTE( "o3-.p9", 0x100000, 0x020000, CRC(0d71b620) SHA1(103cf5700c876e94e2ca3b63ef71b768bd2d99a2) )
 	ROM_LOAD16_BYTE( "o3-.p10",0x100001, 0x020000, CRC(239fa03b) SHA1(c4c77ded07481746b041122a8538036a65a5abe6) )
+
+	// compatible with the v4barqst questions, although only has 6 slots for question ROMs
+	ROM_LOAD16_BYTE( "bq-iss4.p1", 0x140000, 0x010000, CRC(f8c9e00b) SHA1(b0081756667068eaaf02f34a161b52024e163018) ) //ISSUE4
+	ROM_LOAD16_BYTE( "bq-iss4.p2", 0x140001, 0x010000, CRC(211d7779) SHA1(c1d835dd4758f28b7bd4e81ea5d3316704fe8ff3) )
+	ROM_LOAD16_BYTE( "bq-iss4.p3", 0x180000, 0x010000, CRC(b6066dec) SHA1(63f66f004f6c66dc1bd61385407e1adb4a678ccd) )
+	ROM_LOAD16_BYTE( "bq-iss4.p4", 0x180001, 0x010000, CRC(71a2a3cf) SHA1(41d95d34b801f54bf4f1044d7bb88704c9a318a0) )
+	ROM_LOAD16_BYTE( "bq-iss4.p5", 0x1c0000, 0x010000, CRC(13cfb410) SHA1(fca72e403a8c150aba73fd501a1a7cfd62bd28ac) )
+	ROM_LOAD16_BYTE( "bq-iss4.p6", 0x1c0001, 0x010000, CRC(f8847e9d) SHA1(49213302f63efc6e2b6728fed98c0094d023c100) )
 ROM_END
 
 
@@ -8768,37 +8829,44 @@ GAME(  1996?,v4mated,    v4mate,   mating,     mating,   mpu4vid_state, init_crm
 // the v4addlad / v4addladd sets don't do the usual protection check, but still have the device for scrambling questions
 // same sequence as bankrollerclub
 // 00 8c 64 84 84 c4 84 84 9c f4 04 cc 24 84 c4 94 54 0c 74 0c 34 04 84 84 c4 84 9c e4 84 84 84 d4 44 84 c4 84 9c e4 84 84 84 8c 60 84 84 84 84 c4 9c f4 04 cc 24 9c f4 04 94 14 44 8c 34 04 9c 00
-GAMEL(  1989, v4addlad,   v4bios,   mpu4_vid_addlad,   adders,   mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Adders and Ladders (v2.1) (MPU4 Video)",GAME_FLAGS_OK,layout_v4addlad )
-GAMEL(  1989, v4addladd,  v4addlad, mpu4_vid_addlad,   adders,   mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Adders and Ladders (v2.1d) (MPU4 Video)",GAME_FLAGS_OK,layout_v4addlad )
-GAMEL(  1989, v4addlad20, v4addlad, mpu4_vid_addlad,   adders,   mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Adders and Ladders (v2.0) (MPU4 Video)",GAME_FLAGS_OK,layout_v4addlad )
+GAMEL( 1989, v4addlad,   v4bios,   mpu4_vid_addlad,   adders,   mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Adders and Ladders (v2.1) (MPU4 Video)",GAME_FLAGS_OK,layout_v4addlad )
+GAMEL( 1989, v4addladd,  v4addlad, mpu4_vid_addlad,   adders,   mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Adders and Ladders (v2.1d) (MPU4 Video)",GAME_FLAGS_OK,layout_v4addlad )
+GAMEL( 1989, v4addlad20, v4addlad, mpu4_vid_addlad,   adders,   mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Adders and Ladders (v2.0) (MPU4 Video)",GAME_FLAGS_OK,layout_v4addlad )
 
 // 00 c4 c4 44 c4 44 44 c4 cc 3c 5c 7c 54 24 c4 4c b4 84 cc 34 04 4c 14 24 c4 44 cc 14 04 44 c4 4c 1c 54 2c 1c 7c d4 0c 94 04 c4 c0 4c 94 04 44 44 cc 1c 7c 7c d4 8c 1c 5c 5c 5c 7c 74 04 c4 cc 00
-GAMEL(  199?, v4strike,   v4bios,   mpu4_vid_strike,   strike,   mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Strike it Lucky (v0.5) (MPU4 Video)",GAME_FLAGS_OK,layout_v4strike )
-GAMEL(  199?, v4striked,  v4strike, mpu4_vid_strike,   strike,   mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Strike it Lucky (v0.5, Datapak) (MPU4 Video)",GAME_FLAGS_OK,layout_v4strike )
-GAMEL(  199?, v4strike2,  v4strike, mpu4_vid_strike,   strike,   mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Strike it Lucky (v0.53) (MPU4 Video)",GAME_FLAGS_OK,layout_v4strike ) // The '3' is likely a machine type, not a 'version', 68k Pair ROM doesn't change
-GAMEL(  199?, v4strike2d, v4strike, mpu4_vid_strike,   strike,   mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Strike it Lucky (v0.53, Datapak) (MPU4 Video)",GAME_FLAGS_OK,layout_v4strike )
+GAMEL( 199?, v4strike,   v4bios,   mpu4_vid_strike,    strike,  mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Strike it Lucky (v0.5) (MPU4 Video)",GAME_FLAGS_OK,layout_v4strike )
+GAMEL( 199?, v4striked,  v4strike, mpu4_vid_strike,    strike,  mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Strike it Lucky (v0.5, Datapak) (MPU4 Video)",GAME_FLAGS_OK,layout_v4strike )
+GAMEL( 199?, v4strike2,  v4strike, mpu4_vid_strike,    strike,  mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Strike it Lucky (v0.53) (MPU4 Video)",GAME_FLAGS_OK,layout_v4strike ) // The '3' is likely a machine type, not a 'version', 68k Pair ROM doesn't change
+GAMEL( 199?, v4strike2d, v4strike, mpu4_vid_strike,    strike,  mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Strike it Lucky (v0.53, Datapak) (MPU4 Video)",GAME_FLAGS_OK,layout_v4strike )
 
 // 00 34 14 0c 54 04 24 34 94 94 0c 5c 6c 44 24 24 3c 6c cc 4c c4 a4 24 24 34 84 b4 1c 64 24 34 04 24 34 8c c4 b4 1c e4 24 34 14 10 84 24 34 04 24 b4 04 24 3c 74 94 0c c4 a4 24 24 34 04 34 94 00
-GAMEL(  199?, v4barqst,   v4bios,   mpu4_vid_barquest,   barquest,  mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Barquest (v2.6) (MPU4 Video)",GAME_FLAGS_OK,layout_v4barqst )
-GAMEL(  199?, v4barqstd,  v4barqst, mpu4_vid_barquest,   barquest,  mpu4vid_state, init_strikeit,  ROT0, "Barcrest","Barquest (v2.6d) (MPU4 Video)",GAME_FLAGS_OK,layout_v4barqst )
+GAMEL( 199?, v4barqst,   v4bios,   mpu4_vid_barquest,  barquest, mpu4vid_state, init_strikeit, ROT0, "Barcrest","Barquest (v2.6) (MPU4 Video)",GAME_FLAGS_OK,layout_v4barqst )
+GAMEL( 199?, v4barqstd,  v4barqst, mpu4_vid_barquest,  barquest, mpu4vid_state, init_strikeit, ROT0, "Barcrest","Barquest (v2.6d) (MPU4 Video)",GAME_FLAGS_OK,layout_v4barqst )
+
+// same protection sequence as v4barqst
+GAMEL( 199?, v4barqs2,   v4bios,   mpu4_vid_barquest,  barquest, mpu4vid_state, init_strikeit, ROT0, "Barcrest","Barquest MK2 (v0.3) (MPU4 Video)",GAME_FLAGS,layout_v4barqst )
+
+// same protection sequence as v4barqst
+GAME(  1991, v4opt3,     v4bios,   mpu4_vid_barquest,  option3,  mpu4vid_state, init_strikeit, ROT0, "Barcrest","Option 3 (v1.0) (MPU4 Video)",GAME_FLAGS )
+GAME(  1991, v4opt3d,    v4opt3,   mpu4_vid_barquest,  option3,  mpu4vid_state, init_strikeit, ROT0, "Barcrest","Option 3 (v1.0) (Datapak) (MPU4 Video)",GAME_FLAGS )
 
 // 00 1c 6c a4 0c 24 0c 34 94 94 44 5c 6c 24 1c ac 64 1c ec 64 0c a4 0c 24 1c ac e4 1c 2c a4 0c a4 0c 24 5c ec e4 1c ac 24 1c 6c 60 0c 34 04 0c 24 9c ec a4 4c 24 9c ec 24 0c 34 04 1c ec 24 9c 00
-GAME(  199?, v4turnov,   v4bios,    mpu4_vid_turnov,   turnover, mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Turnover (v2.3) (MPU4 Video)",GAME_FLAGS )
-GAME(  199?, v4turnova,  v4turnov,  mpu4_vid_turnov,   turnover, mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Turnover (v2.33) (MPU4 Video)",GAME_FLAGS ) // the 2nd 3 is likely be a machine type, because much like Strike It Lucky and Wize Move the pairing 68k ROM doesn't change
-GAME(  199?, v4turnovc,  v4turnov,  mpu4_vid_turnov,   turnover, mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Turnover (v2.3O) (MPU4 Video)",GAME_FLAGS )
-GAME(  199?, v4turnovd,  v4turnov,  mpu4_vid_turnov,   turnover, mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Turnover (v?.?) (MPU4 Video)",GAME_FLAGS ) // only have a single program ROM
+GAME(  199?, v4turnov,   v4bios,    mpu4_vid_turnov,   turnover, mpu4vid_state, init_crmaze,   ROT0, "Barcrest","Turnover (v2.3) (MPU4 Video)",GAME_FLAGS )
+GAME(  199?, v4turnova,  v4turnov,  mpu4_vid_turnov,   turnover, mpu4vid_state, init_crmaze,   ROT0, "Barcrest","Turnover (v2.33) (MPU4 Video)",GAME_FLAGS ) // the 2nd 3 is likely be a machine type, because much like Strike It Lucky and Wize Move the pairing 68k ROM doesn't change
+GAME(  199?, v4turnovc,  v4turnov,  mpu4_vid_turnov,   turnover, mpu4vid_state, init_crmaze,   ROT0, "Barcrest","Turnover (v2.3O) (MPU4 Video)",GAME_FLAGS )
+GAME(  199?, v4turnovd,  v4turnov,  mpu4_vid_turnov,   turnover, mpu4vid_state, init_crmaze,   ROT0, "Barcrest","Turnover (v?.?) (MPU4 Video)",GAME_FLAGS ) // only have a single program ROM
 
 // 00 1c cc 64 1c 4c 64 1c ec e4 0c d4 84 0c 44 2c d4 14 34 14 24 0c 44 0c 44 1c ec 54 04 0c 54 24 0c 44 9c ec e4 1c 6c 54 04 1c c8 64 1c 4c 64 1c ec 64 0c d4 04 3c 6c 44 2c 54 84 1c ec 44 3c 00
-GAME(  1990, v4skltrk,   v4bios,    mpu4_vid_skilltrk,   skiltrek, mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Skill Trek (v1.1) (MPU4 Video, set 1)",GAME_FLAGS ) // 10 pound max
-GAME(  1990, v4skltrka,  v4skltrk,  mpu4_vid_skilltrk,   skiltrek, mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Skill Trek (v1.1) (MPU4 Video, set 2)",GAME_FLAGS ) // 12 pound max
+GAME(  1990, v4skltrk,   v4bios,    mpu4_vid_skilltrk, skiltrek, mpu4vid_state, init_crmaze,   ROT0, "Barcrest","Skill Trek (v1.1) (MPU4 Video, set 1)",GAME_FLAGS ) // 10 pound max
+GAME(  1990, v4skltrka,  v4skltrk,  mpu4_vid_skilltrk, skiltrek, mpu4vid_state, init_crmaze,   ROT0, "Barcrest","Skill Trek (v1.1) (MPU4 Video, set 2)",GAME_FLAGS ) // 12 pound max
 
 // 00 2c 94 14 04 0c c4 0c d4 64 0c b4 04 0c 84 5c dc 9c dc 9c dc cc 84 0c 84 0c d4 04 2c c4 0c c4 0c 84 1c dc dc 8c d4 44 2c 94 20 0c a4 0c c4 0c d4 14 14 54 04 6c c4 4c c4 0c c4 2c c4 0c d4 00
-GAME(  1989, v4tmach,    v4bios,    mpu4_vid_tmach,   skiltrek, mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Time Machine (v2.0) (Issue 3 Questions) (MPU4 Video)",GAME_FLAGS )
-GAME(  1989, v4tmachd,   v4tmach,   mpu4_vid_tmach,   skiltrek, mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Time Machine (v2.0) (Issue 3 Questions) (Datapak) (MPU4 Video)",GAME_FLAGS )
-GAME(  1989, v4tmach2,   v4tmach,   mpu4_vid_tmach,   skiltrek, mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Time Machine (v2.0) (Issue 2 Questions) (MPU4 Video)",GAME_FLAGS )
-GAME(  1989, v4tmach2d,  v4tmach,   mpu4_vid_tmach,   skiltrek, mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Time Machine (v2.0) (Issue 2 Questions) (Datapak) (MPU4 Video)",GAME_FLAGS )
-GAME(  1989, v4tmach1,   v4tmach,   mpu4_vid_tmach,   skiltrek, mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Time Machine (v2.0) (Issue 1 Questions) (MPU4 Video)",GAME_FLAGS )
-GAME(  1989, v4tmach1d,  v4tmach,   mpu4_vid_tmach,   skiltrek, mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Time Machine (v2.0) (Issue 1 Questions) (Datapak) (MPU4 Video)",GAME_FLAGS )
+GAME(  1989, v4tmach,    v4bios,    mpu4_vid_tmach,   skiltrek,  mpu4vid_state, init_crmaze,   ROT0, "Barcrest","Time Machine (v2.0) (Issue 3 Questions) (MPU4 Video)",GAME_FLAGS )
+GAME(  1989, v4tmachd,   v4tmach,   mpu4_vid_tmach,   skiltrek,  mpu4vid_state, init_crmaze,   ROT0, "Barcrest","Time Machine (v2.0) (Issue 3 Questions) (Datapak) (MPU4 Video)",GAME_FLAGS )
+GAME(  1989, v4tmach2,   v4tmach,   mpu4_vid_tmach,   skiltrek,  mpu4vid_state, init_crmaze,   ROT0, "Barcrest","Time Machine (v2.0) (Issue 2 Questions) (MPU4 Video)",GAME_FLAGS )
+GAME(  1989, v4tmach2d,  v4tmach,   mpu4_vid_tmach,   skiltrek,  mpu4vid_state, init_crmaze,   ROT0, "Barcrest","Time Machine (v2.0) (Issue 2 Questions) (Datapak) (MPU4 Video)",GAME_FLAGS )
+GAME(  1989, v4tmach1,   v4tmach,   mpu4_vid_tmach,   skiltrek,  mpu4vid_state, init_crmaze,   ROT0, "Barcrest","Time Machine (v2.0) (Issue 1 Questions) (MPU4 Video)",GAME_FLAGS )
+GAME(  1989, v4tmach1d,  v4tmach,   mpu4_vid_tmach,   skiltrek,  mpu4vid_state, init_crmaze,   ROT0, "Barcrest","Time Machine (v2.0) (Issue 1 Questions) (Datapak) (MPU4 Video)",GAME_FLAGS )
 
 /* Quiz games - Games below are missing question ROMs */
 
@@ -8817,8 +8885,6 @@ GAME(  199?, v4quidgrd,  v4quidgr, mpu4_vid_cheatchr,   mpu4vid,   mpu4vid_state
 GAME(  199?, v4quidgr2,  v4quidgr, mpu4_vid_cheatchr,   mpu4vid,   mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Ten Quid Grid (v2.4) (MPU4 Video)",GAME_FLAGS )
 GAME(  199?, v4quidgr2d, v4quidgr, mpu4_vid_cheatchr,   mpu4vid,   mpu4vid_state, init_crmaze,  ROT0, "Barcrest","Ten Quid Grid (v2.4, Datapak) (MPU4 Video)",GAME_FLAGS )
 
-// 00 34 14 0c 54 04 24 34 94 94 0c 5c 6c 44 24 24 3c 6c cc 4c c4 a4 24 24 34 84 b4 1c 64 24 34 04 24 34 8c c4 b4 1c e4 24 34 14 10 84 24 34 04 24 b4 04 24 3c 74 94 0c c4 a4 24 24 34 04 34 94 00
-GAMEL( 199?, v4barqs2,   v4bios,   mpu4_vid_cheatchr,   barquest,   mpu4vid_state, init_crmaze, ROT0, "Barcrest","Barquest 2 (v0.3) (MPU4 Video)",GAME_FLAGS,layout_v4barqst )
 
 // 00 34 14 84 24 34 04 34 54 54 84 a4 24 24 34 04 b4 14 54 14 44 64 24 24 34 44 74 14 04 24 34 04 24 34 c4 24 74 14 44 34 04 34 10 44 34 04 24 34 54 84 24 b4 94 54 84 e4 24 34 04 34 04 34 54 00
 // again the 2nd '3' seems to indicate a machine type, not a version
@@ -8830,10 +8896,6 @@ GAME(  199?, v4wizec,    v4wize,   mpu4_vid_cheatchr,   mpu4vid,   mpu4vid_state
 GAME(  199?, v4wizeo,    v4wize,   mpu4_vid_cheatchr,   mpu4vid,   mpu4vid_state, init_crmaze,    ROT0, "Barcrest","Wize Move (v1.2) (MPU4 Video)",GAME_FLAGS )
 // newer? code, only 1x 68k ROM is dumped (and it appears to be slightly corrupt)
 GAME(  199?, v4wizen,    v4wize,   mpu4_vid_cheatchr,   mpu4vid,   mpu4vid_state, init_crmaze,    ROT0, "Barcrest","Wize Move (v?.?) (MPU4 Video)",GAME_FLAGS )
-
-// 00 34 14 0c 54 04 24 34 94 94 0c 5c 6c 44 24 24 3c 6c cc 4c c4 a4 24 24 34 84 b4 1c 64 24 34 04 24 34 8c c4 b4 1c e4 24 34 14 10 84 24 34 04 24 b4 04 24 3c 74 94 0c c4 a4 24 24 34 04 34 94 00
-GAME(  1991, v4opt3,     v4bios,   mpu4_vid_cheatchr,   mpu4vid,   mpu4vid_state, init_crmaze,    ROT0, "Barcrest","Option 3 (v1.0) (MPU4 Video)",GAME_FLAGS )
-GAME(  1991, v4opt3d,    v4opt3,   mpu4_vid_cheatchr,   mpu4vid,   mpu4vid_state, init_crmaze,    ROT0, "Barcrest","Option 3 (v1.0) (Datapak) (MPU4 Video)",GAME_FLAGS )
 
 /* ----------------------------------------------------------------  */
 /* Games below are newer BWB games and use their own game and revision specific MPU4 base ROMs (which must be correctly paired with video ROMs of the same revision) and sometimes differing hardware setups */
