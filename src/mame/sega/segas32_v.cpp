@@ -196,6 +196,9 @@ static constexpr int MIXER_LAYER_SPRITES_2  = 8;   /* semi-kludge to have a fram
 static constexpr int MIXER_LAYER_MULTISPR   = 9;
 static constexpr int MIXER_LAYER_MULTISPR_2 = 10;
 
+/* set on an NBG layer pixel for an opaque pen 0 ($31FF8E bits 8-11) */
+static constexpr uint16_t OPAQUE_PEN0_FLAG  = 0x8000;
+
 static constexpr int TILEMAP_CACHE_SIZE = 32;
 
 
@@ -927,7 +930,7 @@ void segas32_state::update_tilemap_zoom(screen_device &screen, segas32_state::la
 						if ((pix & 0x0f) == 0)
 						{
 							if (opaque)
-								pix |= 0x8000;
+								pix |= OPAQUE_PEN0_FLAG;
 							else
 								pix = 0, transparent++;
 						}
@@ -1078,7 +1081,7 @@ void segas32_state::update_tilemap_rowscroll(screen_device &screen, segas32_stat
 						if ((pix & 0x0f) == 0)
 						{
 							if (opaque)
-								pix |= 0x8000;
+								pix |= OPAQUE_PEN0_FLAG;
 							else
 								pix = 0, transparent++;
 						}
@@ -1163,7 +1166,7 @@ void segas32_state::update_bitmap(screen_device &screen, segas32_state::layer_in
 	/* determine x/y scroll */
 	const int xscroll = m_videoram[0x1ff88/2] & 0x1ff;
 	const int yscroll = m_videoram[0x1ff8a/2] & 0x1ff;
-	const int color = (m_videoram[0x1ff8c/2] << 4) & 0x1fff0 & ~((1 << bpp) - 1);
+	const int color = (m_videoram[0x1ff8c/2] << 4) & 0x1ff0 & ~((1 << bpp) - 1);
 
 	/* loop over target rows */
 	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
@@ -1986,7 +1989,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 					firstpix = layerbase[laynum][x];
 
 					/* an opaque pen 0 goes above the background and behind everything else */
-					if (BIT(firstpix, 15))
+					if (firstpix & OPAQUE_PEN0_FLAG)
 					{
 						if (!opaque)
 							opaque = first, opaquepix = firstpix & 0x1fff;
@@ -2012,7 +2015,8 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 				}
 			}
 
-			/* adjust the first pixel */
+			/* adjust the first pixel; an opaque pen 0 replaces the background color
+			   but keeps the background's color offset and blending (none) */
 			if (laynum == MIXER_LAYER_BACKGROUND && opaque)
 				firstpix = m_paletteram[which][(opaque->palbase + ((opaquepix >> opaque->mixshift) & 0xfff0)) & 0x3fff];
 			else
@@ -2029,8 +2033,9 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 			{
 				mixer_layer_info const *second;
 				int secondpix;
-				mixer_layer_info const *secondopaque = nullptr;
-				int secondopaquepix = 0;
+				/* the highest priority opaque pen 0 may be above the first layer */
+				mixer_layer_info const *secondopaque = opaque;
+				int secondopaquepix = opaquepix;
 
 				/* now scan the layers to find the topmost non-transparent pixel */
 				for (second = first + 1; ; second++)
@@ -2041,7 +2046,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 					if (laynum != MIXER_LAYER_SPRITES)
 					{
 						secondpix = layerbase[laynum][x];
-						if (BIT(secondpix, 15))
+						if (secondpix & OPAQUE_PEN0_FLAG)
 						{
 							if (!secondopaque)
 								secondopaque = second, secondopaquepix = secondpix & 0x1fff;
