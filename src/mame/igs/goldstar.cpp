@@ -3429,7 +3429,7 @@ void wingco_state::ay8910_outputb_w(uint8_t data)
 //  P0.1 = 1 write / 0 read        P0.6 = strobe (active low)
 //  P3.3 = MCU 'done' (high while idle, low once the request has been served)
 //  P0.2-P0.3, P3.1-P3.2 = DB_DIP
-static constexpr double L8TET_SYSCLK = 24'000'000;           // internal oscillator (OSCICN = 0x83), max rating of the C8051F310 is 25MHz
+static constexpr double L8TET_SYSCLK = 24'500'000;           // internal oscillator (OSCICN = 0x83), max rating of the C8051F310 is 25MHz
 static constexpr double L8TET_MCU_HZ = L8TET_SYSCLK / 4;     // the firmware runs timer 0 at SYSCLK/4 (CKCON = 0x01); one MAME 'cycle' = one timer tick
 
 uint8_t l8tet_state::tmcu_p0_r()
@@ -18041,7 +18041,7 @@ void l8tet_state::lucky8tet(machine_config &config)
 	// basic machine hardware
 	m_maincpu->set_addrmap(AS_IO, &l8tet_state::lucky8tet_ioport);
 
-	I80C51(config, m_tmcu, 24'000'000);  // internal oscillator (SYSCLK)
+	I80C51(config, m_tmcu, 24'500'000);  // internal oscillator (SYSCLK)
 	m_tmcu->set_disable();               // it isn't scheduled: it is run in lock-step from the Z80 I/O handlers (see L8TET_MCU_HZ)
 	m_tmcu->set_addrmap(AS_PROGRAM, &l8tet_state::tmcu_program_map);
 	m_tmcu->set_addrmap(AS_DATA, &l8tet_state::tmcu_data_map);
