@@ -32416,6 +32416,9 @@ hotstuff
 @source:misc/houseball.cpp
 houseball
 
+@source:misc/icatel.cpp
+icatel
+
 @source:misc/imolagp.cpp
 imolagp
 imolagpo
@@ -44366,9 +44369,6 @@ i7000
 @source:skeleton/iam2.cpp
 szjl
 zhonggmj
-
-@source:skeleton/icatel.cpp
-icatel
 
 @source:skeleton/icebox.cpp
 icebox
