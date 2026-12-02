@@ -1377,11 +1377,14 @@ void m37710_cpu_device::set_int_control(int level, uint8_t data)
 
 	m_int_control[level] = data;
 
-	//m37710_set_irq_line(offset, (data & 8) ? HOLD_LINE : CLEAR_LINE);
+	// the interrupt request bit can be set and cleared by software, except that a level-sense interrupt follows its input
+	bool const external = level == M37710_LINE_IRQ0 || level == M37710_LINE_IRQ1 || level == M37710_LINE_IRQ2;
+	if (!external || !BIT(data, 5))
+		m37710_set_irq_line(level, BIT(data, 3) ? ASSERT_LINE : CLEAR_LINE);
 	m37710i_update_irqs();
 
 	// level-sense interrupts are not implemented yet
-	if ((level == M37710_LINE_IRQ0 || level == M37710_LINE_IRQ1 || level == M37710_LINE_IRQ2) && BIT(data, 5))
+	if (external && BIT(data, 5))
 		logerror("error M37710: INT%d level-sense\n", M37710_LINE_IRQ0 - level);
 }
 
