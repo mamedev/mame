@@ -5,7 +5,8 @@
     Skeleton driver for the Yamaha DX9 FM synthesizer.
     There is currently no MAME emulation of the OPS/EGS chips, so emulating
     the synth's tone generation functionality is not possible.
-    The cassette interface is currently not emulated.
+    The firmware generates, and decodes the cassette interface signal in
+    software, using IO port 1.
     While there are rumours that an updated firmware ROM exists, this driver
     is set up to work with the only one that is widely available.
 
@@ -15,6 +16,7 @@
 
 #include "bus/midi/midi.h"
 #include "cpu/m6800/m6801.h"
+#include "imagedev/cassette.h"
 #include "machine/adc0808.h"
 #include "machine/clock.h"
 #include "machine/nvram.h"
@@ -39,6 +41,7 @@ public:
 			driver_device(mconfig, type, tag),
 			m_maincpu(*this, "maincpu"),
 			m_adc(*this, "adc"),
+			m_cassette(*this, "cassette"),
 			m_leds(*this, "led_%u", 0U),
 			m_key_switch_input(*this, "KEY_SWITCH_INPUT.%u", 0)
 	{
@@ -52,6 +55,7 @@ protected:
 private:
 	required_device<hd6303r_cpu_device> m_maincpu;
 	required_device<adc0808_device> m_adc;
+	required_device<cassette_image_device> m_cassette;
 	output_finder<2> m_leds;
 	// This ioport array is used to communicate with the front-panel interface in the layout.
 	// They emulate the circuits wired to the 'Key/Switch Scan Driver'.
@@ -68,12 +72,6 @@ private:
 	uint8_t m_key_switch_input_select = 0;
 
 	int m_rx_data;
-
-	/** The polarity of the cassette interface's output line. */
-	bool m_cassette_interface_output_polarity = false;
-
-	/** The polarity of the cassette interface's remote line. */
-	bool m_cassette_interface_remote_polarity = false;
 
 	/**
 	 * @brief LCD pixel update function.
@@ -267,6 +265,10 @@ void yamaha_dx9_state::dx9(machine_config &config)
 	auto &mdout(MIDI_PORT(config, "mdout", midiout_slot, "midiout"));
 	m_maincpu->out_ser_tx_cb().set(mdout, FUNC(midi_port_device::write_txd));
 
+	CASSETTE(config, m_cassette);
+	m_cassette->set_default_state(CASSETTE_STOPPED | CASSETTE_MOTOR_DISABLED);
+	m_cassette->set_interface("dx9_cass");
+
 	// Configure the LCD screen.
 	screen_device &lcd_screen(SCREEN(config, "lcd_screen").set_lcd());
 	lcd_screen.set_refresh_hz(60);
@@ -322,9 +324,11 @@ void yamaha_dx9_state::led_w(offs_t offset, uint8_t data)
  */
 uint8_t yamaha_dx9_state::p1_r(offs_t offset)
 {
-	// The ADC EOC line is wired to bit 4, as well as the Cassette Interface input, which
-	// is wired to bit 7. This is currently not fully implemented.
-	return m_adc->eoc_r() << 4;
+	// The ADC EOC line is wired to bit 4, and the cassette interface input to bit 7.
+	// The firmware measures the time between changes in the input's level, so only the
+	// sign of the signal matters.
+	uint8_t const tape_input = (m_cassette->input() > 0.0) ? 0x80 : 0;
+	return tape_input | (m_adc->eoc_r() << 4);
 }
 
 
@@ -345,11 +349,13 @@ void yamaha_dx9_state::p1_w(offs_t offset, uint8_t data)
 	// The low-nibble is written by the firmware to select the key/switch driver input line.
 	m_key_switch_input_select = data & 0xf;
 
-	// The cassette interface remote port polarity is set by bit 5.
-	m_cassette_interface_remote_polarity = BIT(data, 5);
+	// The cassette interface remote line is set by bit 5. The firmware sets it high to
+	// run the tape deck's motor during a transfer.
+	m_cassette->change_state(BIT(data, 5) ? CASSETTE_MOTOR_ENABLED : CASSETTE_MOTOR_DISABLED,
+			CASSETTE_MASK_MOTOR);
 
-	// The cassette interface output polarity is set by bit 6.
-	m_cassette_interface_output_polarity = BIT(data, 6);
+	// The cassette interface output is set by bit 6.
+	m_cassette->output(BIT(data, 6) ? 1.0 : -1.0);
 }
 
 
