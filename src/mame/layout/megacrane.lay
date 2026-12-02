@@ -1,0 +1,97 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+authors:vdmkenny
+-->
+<mamelayout version="2">
+
+	<element name="digit" defstate="0">
+		<led7seg><color red="1.0" green="0.2" blue="0.1" /></led7seg>
+	</element>
+
+	<element name="led" defstate="0">
+		<disk state="0"><color red="0.2" green="0.05" blue="0.05" /></disk>
+		<disk state="1"><color red="1.0" green="0.2" blue="0.1" /></disk>
+	</element>
+
+	<element name="lamp" defstate="0">
+		<disk state="0"><color red="0.2" green="0.2" blue="0.05" /></disk>
+		<disk state="1"><color red="1.0" green="1.0" blue="0.3" /></disk>
+	</element>
+
+	<element name="track">
+		<rect><color red="0.15" green="0.15" blue="0.15" /></rect>
+	</element>
+
+	<element name="marker">
+		<rect><color red="0.9" green="0.9" blue="0.9" /></rect>
+	</element>
+
+	<element name="bar" defstate="0">
+		<rect><color red="0.9" green="0.5" blue="0.1" /></rect>
+	</element>
+
+	<element name="text_credit"><text string="CREDIT" align="1"><color red="0.8" green="0.8" blue="0.8" /></text></element>
+	<element name="text_timer"><text string="TIMER" align="1"><color red="0.8" green="0.8" blue="0.8" /></text></element>
+	<element name="text_panel"><text string="OPERATOR PANEL" align="1"><color red="0.8" green="0.8" blue="0.8" /></text></element>
+	<element name="text_b1"><text string="BUTTON 1" align="1"><color red="0.8" green="0.8" blue="0.8" /></text></element>
+	<element name="text_b2"><text string="BUTTON 2" align="1"><color red="0.8" green="0.8" blue="0.8" /></text></element>
+	<element name="text_x"><text string="AXIS 1" align="1"><color red="0.8" green="0.8" blue="0.8" /></text></element>
+	<element name="text_y"><text string="AXIS 2" align="1"><color red="0.8" green="0.8" blue="0.8" /></text></element>
+	<element name="text_z"><text string="CLAW HEIGHT" align="1"><color red="0.8" green="0.8" blue="0.8" /></text></element>
+	<element name="text_c"><text string="CLAW POWER" align="1"><color red="0.8" green="0.8" blue="0.8" /></text></element>
+
+	<view name="Internal Layout">
+		<bounds x="0" y="0" width="64" height="62" />
+
+		<element name="digit0" ref="digit"><bounds x="2" y="2" width="6" height="9" /></element>
+		<element name="digit1" ref="digit"><bounds x="9" y="2" width="6" height="9" /></element>
+		<element name="led0" ref="led"><bounds x="18" y="3" width="2" height="2" /></element>
+		<element ref="text_credit"><bounds x="21" y="3" width="12" height="2" /></element>
+		<element name="led1" ref="led"><bounds x="18" y="7" width="2" height="2" /></element>
+		<element ref="text_timer"><bounds x="21" y="7" width="12" height="2" /></element>
+
+		<element ref="text_panel"><bounds x="38" y="0" width="24" height="2" /></element>
+		<element name="digit2" ref="digit"><bounds x="38" y="2" width="6" height="9" /></element>
+		<element name="digit3" ref="digit"><bounds x="45" y="2" width="6" height="9" /></element>
+		<element name="digit4" ref="digit"><bounds x="55" y="2" width="6" height="9" /></element>
+
+		<element name="lamp0" ref="lamp"><bounds x="2" y="15" width="4" height="4" /></element>
+		<element ref="text_b1"><bounds x="7" y="16" width="14" height="2" /></element>
+		<element name="lamp1" ref="lamp"><bounds x="24" y="15" width="4" height="4" /></element>
+		<element ref="text_b2"><bounds x="29" y="16" width="14" height="2" /></element>
+
+		<element ref="text_x"><bounds x="2" y="23" width="20" height="2" /></element>
+		<element ref="track"><bounds x="2" y="26" width="60" height="3" /></element>
+		<element name="position0" ref="marker">
+			<animate name="position0" />
+			<bounds state="0" x="2" y="26" width="2" height="3" />
+			<bounds state="1000" x="60" y="26" width="2" height="3" />
+		</element>
+
+		<element ref="text_y"><bounds x="2" y="32" width="20" height="2" /></element>
+		<element ref="track"><bounds x="2" y="35" width="60" height="3" /></element>
+		<element name="position1" ref="marker">
+			<animate name="position1" />
+			<bounds state="0" x="2" y="35" width="2" height="3" />
+			<bounds state="1000" x="60" y="35" width="2" height="3" />
+		</element>
+
+		<element ref="text_z"><bounds x="2" y="41" width="20" height="2" /></element>
+		<element ref="track"><bounds x="2" y="44" width="60" height="3" /></element>
+		<element name="position2" ref="marker">
+			<animate name="position2" />
+			<bounds state="0" x="2" y="44" width="2" height="3" />
+			<bounds state="1000" x="60" y="44" width="2" height="3" />
+		</element>
+
+		<element ref="text_c"><bounds x="2" y="50" width="20" height="2" /></element>
+		<element ref="track"><bounds x="2" y="53" width="60" height="3" /></element>
+		<element name="claw" ref="bar">
+			<animate name="claw" />
+			<bounds state="0" x="2" y="53" width="0.1" height="3" />
+			<bounds state="100" x="2" y="53" width="60" height="3" />
+		</element>
+	</view>
+
+</mamelayout>
