@@ -53,7 +53,7 @@
 
 // ======================> am79c30a_device
 
-class am79c30a_device : public device_t, public device_sdlc_consumer_interface
+class am79c30a_device : public device_t, public device_sdlc_consumer_interface, public device_sound_interface
 {
 public:
 	// signals on the S interface (I.430 table 4), as given to info_w and info_callback
@@ -67,6 +67,17 @@ public:
 		INFO_UNFRAMED = 5   // NT to TE: a signal without valid framing
 	};
 
+	// sound inputs (full scale is 1.25 V peak) and outputs (full scale is 2.5 V peak)
+	enum : int
+	{
+		INPUT_AINA = 0,
+		INPUT_AINB = 1,
+
+		OUTPUT_EAR = 0,
+		OUTPUT_LS = 1,
+		OUTPUT_LS_RINGER = 2    // secondary tone ringer, when it drives the LS pins
+	};
+
 	// device type constructor
 	am79c30a_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
 
@@ -76,6 +87,8 @@ public:
 	auto info_callback() { return m_info_callback.bind(); } // signal sent to the S interface
 	auto dch_in_callback() { return m_dch_in_callback.bind(); } // D-channel bit in bit 0, E-channel bit in bit 1
 	auto dch_out_callback() { return m_dch_out_callback.bind(); } // D-channel bit
+	auto bch_in_callback() { return m_bch_in_callback.bind(); } // B-channel byte (offset 0 = B1, 1 = B2)
+	auto bch_out_callback() { return m_bch_out_callback.bind(); } // B-channel byte (offset 0 = B1, 1 = B2)
 
 	// external signals
 	void hsw_w(int state);
@@ -104,6 +117,9 @@ protected:
 	virtual void device_reset() override ATTR_COLD;
 	virtual void device_clock_changed() override;
 
+	// device_sound_interface implementation
+	virtual void sound_stream_update(sound_stream &stream) override;
+
 private:
 	// INIT operating modes
 	enum : u8
@@ -125,6 +141,24 @@ private:
 		STATE_F7,       // activated
 		STATE_F8        // lost framing
 	};
+
+	// MUX channels
+	enum : u8
+	{
+		CHANNEL_NONE = 0,
+		CHANNEL_B1,
+		CHANNEL_B2,
+		CHANNEL_BA,
+		CHANNEL_BB,
+		CHANNEL_BC,
+		CHANNEL_BD,
+		CHANNEL_BE,
+		CHANNEL_BF
+	};
+
+	// frame rate of the B channels and of the MAP, and clock of the secondary tone ringer
+	static constexpr u32 FRAME_DIVIDER = 1536;
+	static constexpr u32 STR_DIVIDER = 64;
 
 	// D-channel transmitter states
 	enum : u8
@@ -158,9 +192,12 @@ private:
 	TIMER_CALLBACK_MEMBER(power_down);
 	TIMER_CALLBACK_MEMBER(hsw_debounce);
 	TIMER_CALLBACK_MEMBER(dch_tick);
+	TIMER_CALLBACK_MEMBER(frame_tick);
 
 	// internal helpers
 	bool dlc_active() const { return (m_init & 0x03) == MODE_ACTIVE_VOICE_DATA || (m_init & 0x03) == MODE_ACTIVE_DATA; }
+	bool map_active() const { return (m_init & 0x03) == MODE_ACTIVE_VOICE_DATA; }
+	bool str_active() const { return dlc_active() && BIT(m_mmr3, 0); }
 	void update_mclk();
 	void clock_speedup();
 	void wake_up();
@@ -188,7 +225,22 @@ private:
 	void tx_abort();
 	bool tx_bit();
 	bool tx_next_byte(u8 &data);
-
+	attotime next_frame() const;
+	void update_frame_timer();
+	static double alaw_decode(u8 data);
+	static u8 alaw_encode(double sample);
+	static double ulaw_decode(u8 data);
+	static u8 ulaw_encode(double sample);
+	static double coefficient(unsigned nibble);
+	static double fir_coefficient(u16 data);
+	static double ger_gain(u16 data);
+	static double tone_gain(u8 data);
+	static double next_tone(double &phase, double frequency);
+	double tone_frequency() const;
+	double dtmf_frequency(unsigned n) const;
+	unsigned str_half_period() const;
+	void map_update(sound_stream &stream);
+	void str_update(sound_stream &stream);
 
 	// indirect read/write helpers
 	void set_init(u8 data);
@@ -241,12 +293,19 @@ private:
 	devcb_write8 m_info_callback;
 	devcb_read8 m_dch_in_callback;
 	devcb_write_line m_dch_out_callback;
+	devcb_read8 m_bch_in_callback;
+	devcb_write8 m_bch_out_callback;
+
+	// sound streams
+	sound_stream *m_map_stream;
+	sound_stream *m_str_stream;
 
 	// timers
 	emu_timer *m_int_timer;
 	emu_timer *m_power_down_timer;
 	emu_timer *m_hsw_timer;
 	emu_timer *m_dch_timer;
+	emu_timer *m_frame_timer;
 
 	// init registers
 	u8 m_init;
@@ -282,6 +341,21 @@ private:
 	// MUX registers
 	u8 m_mcr[3];
 	u8 m_mcr4;
+
+	// B-channel buffers
+	u8 m_mpi_rx[2];
+	u8 m_mpi_tx[2];
+	u8 m_ba_rx;
+	u8 m_ba_tx;
+	bool m_ba_connected;
+
+	// MAP state
+	double m_x_delay[8];
+	double m_r_delay[8];
+	double m_map_out;
+	double m_tone_phase[2];
+	u32 m_str_count;
+	bool m_str_out;
 
 	// MAP registers
 	u16 m_x_coeff[8];
