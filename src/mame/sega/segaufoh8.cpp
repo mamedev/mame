@@ -186,21 +186,9 @@ ROM_START( ufo7a )
 	ROM_LOAD16_WORD_SWAP( "epr-23795a.ic408", 0x00000, 0x80000, CRC(9ea1f4e9) SHA1(3503afe209156906ae7e45f12fa17fa863d7ae17) )
 ROM_END
 
-ROM_START( ufo7m )
-	ROM_REGION(0x80000, "maincpu", 0)
-	ROM_LOAD16_WORD_SWAP( "epr-24139.ic408", 0x00000, 0x80000, NO_DUMP )
-ROM_END
-
-ROM_START( ufo7s )
-	ROM_REGION(0x80000, "maincpu", 0)
-	ROM_LOAD16_WORD_SWAP( "epr-24240a.ic408", 0x00000, 0x80000, NO_DUMP )
-ROM_END
-
 } // anonymous namespace
 
 
 GAMEL( 2003, ufo7,  0,    segaufoh8, ufo7, segaufoh8_state, empty_init, ROT0, "Sega", "UFO Catcher 7 (rev. C)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK, layout_ufo7 ) // UFO Catch 7 V20030226 in string in ROM
 GAMEL( 2001, ufo7b, ufo7, segaufoh8, ufo7, segaufoh8_state, empty_init, ROT0, "Sega", "UFO Catcher 7 (rev. B)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK, layout_ufo7 ) // UFO Catch 7 V20011112 in string in ROM
 GAMEL( 2001, ufo7a, ufo7, segaufoh8, ufo7, segaufoh8_state, empty_init, ROT0, "Sega", "UFO Catcher 7 (rev. A)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK, layout_ufo7 ) // UFO Catch 7 V20011112 in string in ROM
-GAMEL( 2003, ufo7m, ufo7, segaufoh8, ufo7, segaufoh8_state, empty_init, ROT0, "Sega", "UFO Catcher 7 Max Edition", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK, layout_ufo7 ) // more arm catch capability
-GAMEL( 2004, ufo7s, ufo7, segaufoh8, ufo7, segaufoh8_state, empty_init, ROT0, "Sega", "UFO Catcher 7 Second", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK, layout_ufo7 ) // second contains all previous model music
