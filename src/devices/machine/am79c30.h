@@ -64,7 +64,7 @@ public:
 		INFO_2 = 2,         // NT to TE: frames with B, D, E and A bits set to 0
 		INFO_3 = 3,         // TE to NT: synchronized frames
 		INFO_4 = 4,         // NT to TE: frames with A bit set to 1
-		INFO_UNFRAMED = 5   // NT to TE: a signal without valid framing
+		INFO_UNFRAMED = 5   // a signal without valid framing
 	};
 
 	// sound inputs (full scale is 1.25 V peak) and outputs (full scale is 2.5 V peak)
@@ -87,6 +87,8 @@ public:
 	auto info_callback() { return m_info_callback.bind(); } // signal sent to the S interface
 	auto dch_in_callback() { return m_dch_in_callback.bind(); } // D-channel bit in bit 0, E-channel bit in bit 1
 	auto dch_out_callback() { return m_dch_out_callback.bind(); } // D-channel bit
+	auto mf_in_callback() { return m_mf_in_callback.bind(); } // FA bit in bit 0, M bit in bit 1, S bit in bit 2
+	auto fa_out_callback() { return m_fa_out_callback.bind(); } // FA bit
 	auto bch_in_callback() { return m_bch_in_callback.bind(); } // B-channel byte (offset 0 = B1, 1 = B2)
 	auto bch_out_callback() { return m_bch_out_callback.bind(); } // B-channel byte (offset 0 = B1, 1 = B2)
 	auto sbin_in_callback() { return m_sbin_in_callback.bind(); } // octet driven onto SBIN by other devices (offset = place in frame)
@@ -273,6 +275,8 @@ private:
 	void raise_der(u8 bits);
 	void update_dch_timer();
 	void liu_tick();
+	void mf_tick();
+	void raise_mfsb(u8 bits);
 	void set_liu_state(u8 state);
 	void update_info();
 	void dlc_reset();
@@ -333,6 +337,7 @@ private:
 	void set_init(u8 data);
 	void set_init2(u8 data);
 	u8 get_lsr();
+	u8 get_mfsb();
 	void set_lpr(u8 data);
 	void set_lmr1(u8 data);
 	void set_lmr2(u8 data);
@@ -381,6 +386,8 @@ private:
 	devcb_write8 m_info_callback;
 	devcb_read8 m_dch_in_callback;
 	devcb_write_line m_dch_out_callback;
+	devcb_read8 m_mf_in_callback;
+	devcb_write_line m_fa_out_callback;
 	devcb_read8 m_bch_in_callback;
 	devcb_write8 m_bch_out_callback;
 	devcb_read8 m_sbin_in_callback;
@@ -431,6 +438,14 @@ private:
 	u8 m_slot;
 	u8 m_e_ones;
 	bool m_low_priority;
+
+	// multiframing state
+	u8 m_mf_frame;
+	u8 m_mf_count;
+	bool m_mf_bad;
+	u8 m_mf_s;
+	u8 m_mf_q;
+	bool m_mfqb_full;
 
 	// MUX registers
 	u8 m_mcr[3];
