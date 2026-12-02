@@ -105,7 +105,7 @@ void athlonxp_device::device_reset()
 	m_cpu_version = REG32(EDX);
 
 	// see FEATURE_FLAGS enum for bit names
-	m_feature_flags = 0x0383fbff;
+	m_feature_flags = 0x0383fbff - FF_SEP; // disable sysenter/sysexit until supported
 
 	CHANGE_PC(m_eip);
 }
