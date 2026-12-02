@@ -8,13 +8,13 @@
 
 #include "emu.h"
 #include "cpu/arm7/arm7.h"
-#include "machine/m950x0.h"
+#include "machine/eepromspi.h"
 #include "machine/sa1110.h"
 #include "machine/sa1111.h"
 #include "sound/uda1344.h"
 #include "video/sed1356.h"
-#include "screen.h"
 #include "emupal.h"
+#include "screen.h"
 #include "speaker.h"
 
 #define LOG_MCU     (1U << 1)
@@ -23,8 +23,7 @@
 #define VERBOSE     (0)
 #include "logmacro.h"
 
-namespace
-{
+namespace {
 
 class jornada_state : public driver_device
 {
@@ -150,7 +149,6 @@ protected:
 	// driver_device overrides
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
-	virtual void device_reset_after_children() override;
 
 	static constexpr u32 SA1110_CLOCK = 206000000;
 
@@ -161,7 +159,6 @@ protected:
 	void mcu_process_byte(u8 value);
 	void mcu_byte_received(u16 data);
 	void eeprom_data_received(u16 data);
-	void eeprom_select(int state);
 
 	enum mcu_state : int
 	{
@@ -182,7 +179,7 @@ protected:
 	required_device<sa1111_device> m_companion;
 	required_device<sed1356_device> m_epson;
 	required_device<uda1344_device> m_codec;
-	required_device<m95020_device> m_nvram;
+	required_device<eeprom_spi_m95020_device> m_nvram;
 
 	required_ioport_array<3> m_kbd_ports;
 	required_ioport m_pen_x;
@@ -219,15 +216,6 @@ void jornada_state::main_map(address_map &map)
 	map(0xc0000000, 0xc1ffffff).ram().share("ram");
 	map(0xe0000000, 0xe0003fff).noprw(); // Cache-Flush Region 0
 	map(0xe0100000, 0xe01003ff).noprw(); // Cache-Flush Region 1
-}
-
-void jornada_state::device_reset_after_children()
-{
-	driver_device::device_reset_after_children();
-
-	m_sa_periphs->gpio_in<4>(0); // Flag as plugged into AC power
-	m_sa_periphs->gpio_in<9>(1); // Pen input is active-low
-	m_sa_periphs->gpio_in<26>(0); // Flag as charging
 }
 
 void jornada_state::cpu_rts_to_mcu(int state)
@@ -404,11 +392,6 @@ void jornada_state::mcu_byte_received(u16 data)
 	}
 
 	m_mcu_rx_fifo[m_mcu_rx_count++] = value;
-}
-
-void jornada_state::eeprom_select(int state)
-{
-	m_nvram->select_w(!state);
 }
 
 void jornada_state::eeprom_data_received(u16 data)
@@ -599,6 +582,10 @@ void jornada_state::machine_reset()
 	memset(m_mcu_rx_fifo, 0, sizeof(m_mcu_rx_fifo));
 	m_mcu_rx_count = 0;
 
+	m_sa_periphs->gpio_in<4>(0); // Flag as plugged into AC power
+	m_sa_periphs->gpio_in<9>(1); // Pen input is active-low
+	m_sa_periphs->gpio_in<26>(0); // Flag as charging
+
 	LOGMASKED(LOG_MCU, "MCU State: %08x\n", m_mcu_state);
 }
 
@@ -613,14 +600,14 @@ void jornada_state::jornada720(machine_config &config)
 
 	SA1111(config, m_companion, 3.6864_MHz_XTAL, m_maincpu);
 	m_companion->set_audio_codec_tag(m_codec);
-	m_companion->pb_out<0>().set(FUNC(jornada_state::eeprom_select));
+	m_companion->pb_out<0>().set(m_nvram, FUNC(eeprom_spi_base_device::cs_w));
 	m_companion->ssp_out().set(FUNC(jornada_state::eeprom_data_received));
 	m_companion->l3_addr_out().set(m_codec, FUNC(uda1344_device::l3_addr_w));
 	m_companion->l3_data_out().set(m_codec, FUNC(uda1344_device::l3_data_w));
 	m_companion->i2s_out().set(m_codec, FUNC(uda1344_device::i2s_input_w));
 	m_companion->irq_out().set(m_sa_periphs, FUNC(sa1110_periphs_device::gpio_in<1>));
 
-	M95020(config, m_nvram);
+	SPI_EEPROM_M95020(config, m_nvram);
 
 	UDA1344(config, m_codec);
 	m_codec->l3_ack_out().set(m_companion, FUNC(sa1111_device::l3wd_in));
@@ -632,7 +619,7 @@ void jornada_state::jornada720(machine_config &config)
 	SED1356(config, m_epson);
 	m_epson->set_screen("screen");
 
-	screen_device &screen(SCREEN(config, "screen", SCREEN_TYPE_LCD));
+	screen_device &screen(SCREEN(config, "screen").set_lcd());
 	screen.set_refresh_hz(60);
 	screen.set_size(640, 240);
 	screen.set_visarea(0, 640-1, 0, 240-1);

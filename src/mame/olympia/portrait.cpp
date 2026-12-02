@@ -132,10 +132,9 @@ public:
 
 	static constexpr feature_type unemulated_features() { return feature::CAMERA; }
 
-	void portrait(machine_config &config);
+	void portrait(machine_config &config) ATTR_COLD;
 
 protected:
-	virtual void machine_start() override { m_lamps.resolve(); m_photo.resolve(); }
 	virtual void video_start() override ATTR_COLD;
 
 private:
@@ -385,8 +384,8 @@ uint32_t portrait_state::screen_update(screen_device &screen, bitmap_ind16 &bitm
 	cliprect_scroll = cliprect_no_scroll = cliprect;
 
 	// TODO: make clipping areas more readable
-	cliprect_no_scroll.min_x = cliprect_no_scroll.max_x - 111;
-	cliprect_scroll.max_x = cliprect_scroll.min_x + 319;
+	cliprect_no_scroll.setx(cliprect_no_scroll.right() - 111, cliprect_no_scroll.right());
+	cliprect_scroll.setx(cliprect_scroll.left(), cliprect_scroll.left() + 319);
 
 	// status bar
 	m_background->set_scrolly(0, 0);
@@ -569,13 +568,13 @@ void portrait_state::portrait(machine_config &config)
 	I8039(config, m_audiocpu, 3'120'000);  // ?
 	m_audiocpu->set_addrmap(AS_PROGRAM, &portrait_state::audio_program_map);
 
-	PIT8253(config, "pit0", 0); // TODO
+	PIT8253(config, "pit0"); // TODO
 
-	PIT8253(config, "pit1", 0); // TODO
+	PIT8253(config, "pit1"); // TODO
 
 	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
 
-	screen_device &screen(SCREEN(config, "screen", SCREEN_TYPE_RASTER));
+	screen_device &screen(SCREEN(config, "screen"));
 	screen.set_refresh_hz(50);
 	screen.set_vblank_time(ATTOSECONDS_IN_USEC(0));
 	screen.set_size(64*8, 64*8);
@@ -603,8 +602,11 @@ ROM_START( portrait )
 	ROM_LOAD( "prt-p3.bin",  0x6000, 0x2000, CRC(bd32d007) SHA1(cdf814b00c22f9a4503fa54d43fb5781251b67a7) )
 
 	ROM_REGION( 0x1000, "audiocpu", 0 )
-	ROM_LOAD( "port_w.bin",  0x0000, 0x0800, CRC(d3a4e950) SHA1(0a399d43c7690d568874f3b1d55135f803fc223f) )
-	ROM_LOAD( "port_ma.bin", 0x0800, 0x0800, CRC(ee242e4f) SHA1(fb67e0d136927e04f4fa819f684c97b0d52ee48c) )
+	ROM_LOAD( "port_sa.bin", 0x0000, 0x1000, CRC(c9a8a618) SHA1(756b87faf65c80c4426fa9d91ad3aff16526fee3) )
+
+	ROM_REGION( 0x2000, "audiodata", 0 )
+	ROM_LOAD( "port_w.bin",  0x0000, 0x1000, CRC(abf6acc5) SHA1(64035649d358ce473e4c62fe3f24fdc7f5799fc1) )
+	ROM_LOAD( "port_ma.bin", 0x1000, 0x1000, CRC(97902660) SHA1(7ed191376d0838bdb81ba43576c1060f76a55086) )
 
 	ROM_REGION( 0x20000, "tiles", 0 )
 	ROM_LOAD( "port_00.a1", 0x00000, 0x2000, CRC(eb3e1c12) SHA1(2d38b66f52546b40553244c8a5c961279559f5b6) )
@@ -625,15 +627,15 @@ ROM_START( portrait )
 	ROM_LOAD( "port_05.g2", 0x18000, 0x2000, CRC(43ea7951) SHA1(df0ae7fa802365979514063e1d67cdd45ecada90) )
 	ROM_LOAD( "port_15.h2", 0x1a000, 0x2000, CRC(ab20b438) SHA1(ea5d60f6a9f06397bd0c6ee028b463c684090c01) )
 
-	ROM_REGION( 0x0800, "user1", 0 ) // sound related?
-	ROM_LOAD( "port_sa.bin", 0x0000, 0x0800, CRC(50510897) SHA1(8af0f42699602a5b33500968c958e3784e03377f) )
-
 	ROM_REGION( 0x800, "tileattr", 0 )
-	ROM_LOAD( "93z511.bin",   0x0000, 0x0800, CRC(d66d9036) SHA1(7a25efbd8f2f94a01aad9e2be9cb18da7b9ec1d1) )
+	ROM_LOAD( "93z511.bin",   0x0000, 0x0800, CRC(bb98e1f4) SHA1(be7921a2362a5595b1081fd499980d487581c782) )
 
 	ROM_REGION( 0x40, "proms", 0 ) // colors
 	ROM_LOAD( "port_pr1.bin", 0x00, 0x0020, CRC(1e2deabb) SHA1(8357e53dba26bca9bc5d7a25c715836f0b3700b9) )
 	ROM_LOAD( "port_pr2.n4",  0x20, 0x0020, CRC(008634f3) SHA1(7cde6b09ede672d562569866d944428198f2ba9c) )
+
+	ROM_REGION( 0x20, "photo_acquisition_pcb_prom", 0 )
+	ROM_LOAD( "74s288.h4", 0x00, 0x20, CRC(b7e49a7e) SHA1(dc69b5ad37fd9bc421659e41afe5ce5e5f496425) )
 ROM_END
 
 ROM_START( portraita )
@@ -644,8 +646,11 @@ ROM_START( portraita )
 	ROM_LOAD( "portp3f.s1",   0x6000, 0x2000, CRC(3f5a3bdf) SHA1(cc4b5d24d0df0962b0cfd4d5c66baac5e4718237) )
 
 	ROM_REGION( 0x1000, "audiocpu", 0 )
-	ROM_LOAD( "port_w.bin",  0x0000, 0x0800, CRC(d3a4e950) SHA1(0a399d43c7690d568874f3b1d55135f803fc223f) )
-	ROM_LOAD( "port_ma.bin", 0x0800, 0x0800, CRC(ee242e4f) SHA1(fb67e0d136927e04f4fa819f684c97b0d52ee48c) )
+	ROM_LOAD( "port_sa.bin", 0x0000, 0x1000, CRC(c9a8a618) SHA1(756b87faf65c80c4426fa9d91ad3aff16526fee3) )
+
+	ROM_REGION( 0x2000, "audiodata", 0 )
+	ROM_LOAD( "port_w.bin",  0x0000, 0x1000, CRC(abf6acc5) SHA1(64035649d358ce473e4c62fe3f24fdc7f5799fc1) )
+	ROM_LOAD( "port_ma.bin", 0x1000, 0x1000, CRC(97902660) SHA1(7ed191376d0838bdb81ba43576c1060f76a55086) )
 
 	ROM_REGION( 0x20000, "tiles", 0 )
 	ROM_LOAD( "port_00.a1", 0x00000, 0x2000, CRC(eb3e1c12) SHA1(2d38b66f52546b40553244c8a5c961279559f5b6) )
@@ -663,11 +668,14 @@ ROM_START( portraita )
 	ROM_LOAD( "port_15.h2", 0x1a000, 0x2000, CRC(ab20b438) SHA1(ea5d60f6a9f06397bd0c6ee028b463c684090c01) )
 
 	ROM_REGION( 0x800, "tileattr", 0 ) // (see notes)
-	ROM_LOAD( "93z511.bin",   0x0000, 0x0800, CRC(d66d9036) SHA1(7a25efbd8f2f94a01aad9e2be9cb18da7b9ec1d1) )
+	ROM_LOAD( "93z511.bin",   0x0000, 0x0800, CRC(bb98e1f4) SHA1(be7921a2362a5595b1081fd499980d487581c782) )
 
 	ROM_REGION( 0x40, "proms", 0 ) // colors
 	ROM_LOAD( "port_pr1.bin", 0x00, 0x0020, CRC(1e2deabb) SHA1(8357e53dba26bca9bc5d7a25c715836f0b3700b9) )
 	ROM_LOAD( "port_pr2.n4",  0x20, 0x0020, CRC(008634f3) SHA1(7cde6b09ede672d562569866d944428198f2ba9c) )
+
+	ROM_REGION( 0x20, "photo_acquisition_pcb_prom", 0 )
+	ROM_LOAD( "74s288.h4", 0x00, 0x20, CRC(b7e49a7e) SHA1(dc69b5ad37fd9bc421659e41afe5ce5e5f496425) )
 ROM_END
 
 } // anonymous namespace

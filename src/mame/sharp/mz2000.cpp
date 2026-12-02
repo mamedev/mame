@@ -70,7 +70,7 @@ public:
 		, m_io_config(*this, "CONFIG")
 	{ }
 
-	void mz80b(machine_config &config);
+	void mz80b(machine_config &config) ATTR_COLD;
 
 	DECLARE_INPUT_CHANGED_MEMBER(boot_reset_cb);
 	DECLARE_INPUT_CHANGED_MEMBER(ipl_reset_cb);
@@ -116,10 +116,10 @@ protected:
 	bitmap_ind16 m_text_bitmap;
 	bitmap_ind16 m_graphic_bitmap;
 
+	required_device<cassette_image_device> m_cassette;
+
 private:
 	static void floppy_formats(format_registration &fr);
-
-	required_device<cassette_image_device> m_cassette;
 	required_device<mb8877_device> m_fdc;
 	required_device<floppy_connector> m_floppy0;
 	required_device<floppy_connector> m_floppy1;
@@ -177,7 +177,7 @@ public:
 		: mz80b_state(mconfig, type, tag)
 	{ }
 
-	void mz2000(machine_config &config);
+	void mz2000(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void draw_graphics_layer(bitmap_ind16 &bitmap, const rectangle &cliprect) override;
@@ -208,7 +208,7 @@ public:
 		: mz2000_state(mconfig, type, tag)
 	{ }
 
-	void mz2200(machine_config &config);
+	void mz2200(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void video_start() override ATTR_COLD;
@@ -216,7 +216,7 @@ protected:
 	virtual void draw_graphics_layer(bitmap_ind16 &bitmap, const rectangle &cliprect) override;
 	virtual void draw_text_layer(bitmap_ind16 &bitmap, const rectangle &cliprect) override;
 
-	virtual void set_palette_bank() override { };
+	virtual void set_palette_bank() override { }
 };
 
 
@@ -268,12 +268,12 @@ void mz80b_state::draw_graphics_layer(bitmap_ind16 &bitmap, const rectangle &cli
 	const u8 layer1_mask = BIT(m_gvram_mask, 0) * 0xff;
 	const u8 layer2_mask = BIT(m_gvram_mask, 1) * 0xff;
 
-	for (unsigned y = cliprect.min_y; y <= cliprect.max_y; y++)
+	for (unsigned y = cliprect.top(); y <= cliprect.bottom(); y++)
 	{
 		const u16 gfx_offset = y * 40;
 		auto *const dst = &bitmap.pix(y);
 
-		for (unsigned x = cliprect.min_x; x <= cliprect.max_x; x += 16)
+		for (unsigned x = cliprect.left(); x <= cliprect.right(); x += 16)
 		{
 			const u8 x_offset = x >> 4;
 			const u8 gfx_1 = m_gvram[gfx_offset + x_offset + 0x0000] & layer1_mask;
@@ -293,12 +293,12 @@ void mz80b_state::draw_graphics_layer(bitmap_ind16 &bitmap, const rectangle &cli
 
 void mz2000_state::draw_graphics_layer(bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
-	for (unsigned y = cliprect.min_y; y <= cliprect.max_y; y++)
+	for (unsigned y = cliprect.top(); y <= cliprect.bottom(); y++)
 	{
 		const u16 gfx_offset = y * 80;
 		auto *const dst = &bitmap.pix(y);
 
-		for (unsigned x = cliprect.min_x; x <= cliprect.max_x; x += 8)
+		for (unsigned x = cliprect.left(); x <= cliprect.right(); x += 8)
 		{
 			const u8 x_offset = x >> 3;
 			const u8 gfx_b = m_gvram[gfx_offset + x_offset + 0x4000];
@@ -323,12 +323,12 @@ void mz80b_state::draw_text_layer(bitmap_ind16 &bitmap, const rectangle &cliprec
 	const u8 x_shift = m_width80 ? 0 : 1;
 	u8 *gfx_data = m_region_chargen->base();
 
-	for (unsigned y = cliprect.min_y; y <= cliprect.max_y; y ++)
+	for (unsigned y = cliprect.top(); y <= cliprect.bottom(); y ++)
 	{
 		const u16 tile_offset = (y >> 3) * x_size;
 		auto *const dst = &bitmap.pix(y);
 
-		for (unsigned x = cliprect.min_x; x <= cliprect.max_x; x += x_inc)
+		for (unsigned x = cliprect.left(); x <= cliprect.right(); x += x_inc)
 		{
 			const u8 x_offset = x >> (3 + x_shift);
 			const u8 tile = m_tvram[tile_offset + x_offset];
@@ -350,12 +350,12 @@ void mz80b_state::draw_text_layer(bitmap_ind16 &bitmap, const rectangle &cliprec
 
 void mz2200_state::draw_graphics_layer(bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
-	for (unsigned y = cliprect.min_y; y <= cliprect.max_y; y++)
+	for (unsigned y = cliprect.top(); y <= cliprect.bottom(); y++)
 	{
 		const u16 gfx_offset = y * 80;
 		auto *const dst = &bitmap.pix(y);
 
-		for (unsigned x = cliprect.min_x; x <= cliprect.max_x; x += 8)
+		for (unsigned x = cliprect.left(); x <= cliprect.right(); x += 8)
 		{
 			const u8 x_offset = x >> 3;
 			const u8 gfx_b = m_gvram[gfx_offset + x_offset + 0x4000];
@@ -380,12 +380,12 @@ void mz2200_state::draw_text_layer(bitmap_ind16 &bitmap, const rectangle &clipre
 	const u8 x_shift = m_width80 ? 0 : 1;
 	u8 *gfx_data = m_region_chargen->base();
 
-	for (unsigned y = cliprect.min_y; y <= cliprect.max_y; y ++)
+	for (unsigned y = cliprect.top(); y <= cliprect.bottom(); y ++)
 	{
 		const u16 tile_offset = (y >> 3) * x_size;
 		auto *const dst = &bitmap.pix(y);
 
-		for (unsigned x = cliprect.min_x; x <= cliprect.max_x; x += x_inc)
+		for (unsigned x = cliprect.left(); x <= cliprect.right(); x += x_inc)
 		{
 			const u8 x_offset = x >> (3 + x_shift);
 			const u8 tile = m_tvram[tile_offset + x_offset];
@@ -474,7 +474,8 @@ void mz2000_state::gvram_bank_w(u8 data)
  * MZ-2000 work RAM handling
  */
 
-template <unsigned N> u8 mz2000_state::work_ram_r(offs_t offset)
+template <unsigned N>
+u8 mz2000_state::work_ram_r(offs_t offset)
 {
 	if (m_vram_overlay_enable)
 	{
@@ -508,7 +509,8 @@ template <unsigned N> u8 mz2000_state::work_ram_r(offs_t offset)
 	return m_work_ram[offset];
 }
 
-template <unsigned N> void mz2000_state::work_ram_w(offs_t offset, u8 data)
+template <unsigned N>
+void mz2000_state::work_ram_w(offs_t offset, u8 data)
 {
 	if (m_vram_overlay_enable)
 	{
@@ -559,7 +561,8 @@ void mz80b_state::mz80b_gvram_w(offs_t offset, u8 data)
 	m_gvram[(offset + m_gvram_bank * 0x2000)] = data;
 }
 
-template <unsigned N> u8 mz80b_state::mz80b_work_ram_r(offs_t offset)
+template <unsigned N>
+u8 mz80b_state::mz80b_work_ram_r(offs_t offset)
 {
 	if (m_vram_overlay_enable)
 	{
@@ -595,7 +598,8 @@ template <unsigned N> u8 mz80b_state::mz80b_work_ram_r(offs_t offset)
 	return m_work_ram[offset];
 }
 
-template <unsigned N> void mz80b_state::mz80b_work_ram_w(offs_t offset, u8 data)
+template <unsigned N>
+void mz80b_state::mz80b_work_ram_w(offs_t offset, u8 data)
 {
 	if (m_vram_overlay_enable)
 	{
@@ -706,7 +710,7 @@ void mz80b_state::mz80b_vram_w(offs_t offset, u8 data)
 
 u8 mz80b_state::fdc_r(offs_t offset)
 {
-	if(m_has_fdc)
+	if (m_has_fdc)
 		return m_fdc->read(offset) ^ 0xff;
 
 	return 0xff;
@@ -714,7 +718,7 @@ u8 mz80b_state::fdc_r(offs_t offset)
 
 void mz80b_state::fdc_w(offs_t offset, u8 data)
 {
-	if(m_has_fdc)
+	if (m_has_fdc)
 		m_fdc->write(offset, data ^ 0xff);
 }
 
@@ -857,9 +861,13 @@ u8 mz80b_state::ppi_portb_r()
 {
 	u8 res = m_io_keys[3]->read() & 0x80;
 
-	if(m_cassette->get_image() != nullptr)
+	if (m_cassette->get_image() != nullptr)
 	{
-		res |= (m_cassette->input() > 0.0038) ? 0x40 : 0x00;
+		// Bit 6: Tape data - gate with motor state. When motor stops, real hardware
+		// fades to 0V (Low); MAME freezes the waveform, so force Low to allow
+		// the loader's "wait for silence" loop (e.g. at $04BD) to succeed.
+		bool motor_active = (m_cassette->get_state() & CASSETTE_MASK_MOTOR) == CASSETTE_MOTOR_ENABLED;
+		res |= (motor_active && m_cassette->input() > 0.0038) ? 0x40 : 0x00;
 		res |= ((m_cassette->get_state() & CASSETTE_MASK_UISTATE) == CASSETTE_PLAY) ? 0x10 : 0x30;
 		res |= (m_cassette->get_position() >= m_cassette->get_length()) ? 0x08 : 0x00;
 	}
@@ -884,17 +892,17 @@ u8 mz80b_state::ppi_portb_r()
  */
 void mz80b_state::ppi_porta_w(u8 data)
 {
-	if((m_tape_ctrl & 0x80) == 0 && data & 0x80)
+	if ((m_tape_ctrl & 0x80) == 0 && data & 0x80)
 	{
 		//popmessage("Tape APSS control");
 	}
 
-	if((m_tape_ctrl & 0x40) == 0 && data & 0x40)
+	if ((m_tape_ctrl & 0x40) == 0 && data & 0x40)
 	{
 		//popmessage("Tape APLAY control");
 	}
 
-	if((m_tape_ctrl & 0x20) == 0 && data & 0x20)
+	if ((m_tape_ctrl & 0x20) == 0 && data & 0x20)
 	{
 		//popmessage("Tape AREW control");
 	}
@@ -908,24 +916,24 @@ void mz80b_state::ppi_porta_w(u8 data)
 	//if (BIT(data, 4))
 	//  popmessage("Reverse video");
 
-	if((m_tape_ctrl & 0x08) == 0 && data & 0x08) // stop
+	if ((m_tape_ctrl & 0x08) == 0 && data & 0x08) // stop
 	{
 		m_cassette->change_state(CASSETTE_MOTOR_DISABLED,CASSETTE_MASK_MOTOR);
 		m_cassette->change_state(CASSETTE_STOPPED,CASSETTE_MASK_UISTATE);
 	}
 
-	if((m_tape_ctrl & 0x04) == 0 && data & 0x04) // play
+	if ((m_tape_ctrl & 0x04) == 0 && data & 0x04) // play
 	{
 		m_cassette->change_state(CASSETTE_MOTOR_ENABLED,CASSETTE_MASK_MOTOR);
 		m_cassette->change_state(CASSETTE_PLAY,CASSETTE_MASK_UISTATE);
 	}
 
-	if((m_tape_ctrl & 0x02) == 0 && data & 0x02)
+	if ((m_tape_ctrl & 0x02) == 0 && data & 0x02)
 	{
 		//popmessage("Tape FF control");
 	}
 
-	if((m_tape_ctrl & 0x01) == 0 && data & 0x01)
+	if ((m_tape_ctrl & 0x01) == 0 && data & 0x01)
 	{
 		//popmessage("Tape Rewind control");
 	}
@@ -946,14 +954,14 @@ void mz80b_state::ppi_portc_w(u8 data)
 {
 	//logerror("C W %02x\n",data);
 
-	if(BIT(m_old_portc, 3) != BIT(data, 3))
+	if (BIT(m_old_portc, 3) != BIT(data, 3))
 	{
 		logerror("PIO PC: IPL reset %s\n", BIT(data, 3) ? "stopped" : "started");
 		// TODO: timing
 		m_ipl_reset_timer->adjust(!BIT(data, 3) ? attotime::from_hz(100) : attotime::never);
 	}
 
-	if(!BIT(m_old_portc, 1) && BIT(data, 1))
+	if (!BIT(m_old_portc, 1) && BIT(data, 1))
 	{
 		logerror("PIO PC: Work RAM reset\n");
 		m_ipl_view.disable();
@@ -989,7 +997,7 @@ void mz80b_state::pio_porta_w(u8 data)
 
 u8 mz80b_state::pio_portb_r()
 {
-	if(((m_key_mux & 0x10) == 0x00) || ((m_key_mux & 0x0f) == 0x0f)) //status read
+	if (((m_key_mux & 0x10) == 0x00) || ((m_key_mux & 0x0f) == 0x0f)) //status read
 	{
 		int res,i;
 
@@ -1373,7 +1381,7 @@ void mz80b_state::mz80b(machine_config &config)
 	pio.out_pa_callback().set(FUNC(mz80b_state::pio_porta_w));
 	pio.in_pb_callback().set(FUNC(mz80b_state::pio_portb_r));
 
-	PIT8253(config, m_pit, 0);
+	PIT8253(config, m_pit);
 	m_pit->set_clk<0>(MASTER_CLOCK / 128); // 31'250
 	// 1 sec, needed by mz2000_flop:gfxedit/mz2000_cass:vosque2k
 	m_pit->out_handler<0>().set(m_pit, FUNC(pit8253_device::write_clk1));
@@ -1393,13 +1401,13 @@ void mz80b_state::mz80b(machine_config &config)
 
 
 	CASSETTE(config, m_cassette);
-	m_cassette->set_formats(mz700_cassette_formats);
+	m_cassette->set_formats(mz80b_cassette_formats);  // MZ-80B uses 1800 baud (vs MZ-700's 1200)
 	m_cassette->set_default_state(CASSETTE_STOPPED | CASSETTE_MOTOR_ENABLED | CASSETTE_SPEAKER_ENABLED);
 	m_cassette->add_route(ALL_OUTPUTS, "mono", 0.05);
 	m_cassette->set_interface("mz_cass");
 
 	/* video hardware */
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	// TODO: unverified, 60 Hz/15.75 kHz according to MZ-80B service manual
 	m_screen->set_raw(XTAL(14'318'181), 910, 0, 640, 262, 0, 200);
 	m_screen->set_screen_update(FUNC(mz80b_state::screen_update));
@@ -1412,6 +1420,7 @@ void mz80b_state::mz80b(machine_config &config)
 	// mz800 actually reads $f8-$fa from IPL
 	snapshot_image_device &snapshot(SNAPSHOT(config, "snapshot", "bin,dat", attotime::from_seconds(1)));
 	snapshot.set_load_callback(FUNC(mz80b_state::snapshot_cb));
+	snapshot.set_interface("mz_snap");
 
 	SOFTWARE_LIST(config, "flop_list").set_original("mz80b_flop");
 	SOFTWARE_LIST(config, "cass_list").set_original("mz80b_cass");
@@ -1421,6 +1430,7 @@ void mz80b_state::mz80b(machine_config &config)
 void mz2000_state::mz2000(machine_config &config)
 {
 	mz80b(config);
+
 	m_maincpu->set_addrmap(AS_PROGRAM, &mz2000_state::mz2000_map);
 	m_maincpu->set_addrmap(AS_IO, &mz2000_state::mz2000_io);
 
@@ -1428,6 +1438,7 @@ void mz2000_state::mz2000(machine_config &config)
 
 	SOFTWARE_LIST(config.replace(), "flop_list").set_original("mz2000_flop");
 	SOFTWARE_LIST(config.replace(), "cass_list").set_original("mz2000_cass").set_filter("MONO");
+	SOFTWARE_LIST(config,"snap_list").set_original("mz2000_snap");
 	SOFTWARE_LIST(config, "flop_generic_list").set_compatible("generic_flop_525").set_filter("mz2000");
 }
 

@@ -12,16 +12,8 @@ TODO:
 
 - Coin 2 doesn't work? DIP switch setting?
 
-- Protection:
-  I can see it reading things like the R register here and there, so it might
-  be cycle-dependant or something.
-
-  'Crash 1' checks I was able to see:
-  PC = $52FA
-  PC = $507F
-
-  'Crash 2' checks I was able to see:
-  PC = $54E6
+- Protection is emulated from the game code only (see prot_a_r / prot_b_r),
+  verify it on real hardware
 
 Stephh's notes :
 
@@ -52,6 +44,8 @@ Grndtour:
 
 #include "emu.h"
 
+#include "igs001_002.h"
+
 #include "cpu/z80/z80.h"
 #include "machine/i8255.h"
 #include "machine/timer.h"
@@ -60,7 +54,6 @@ Grndtour:
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
-#include "tilemap.h"
 
 
 namespace {
@@ -72,119 +65,41 @@ public:
 		driver_device(mconfig, type, tag),
 		m_maincpu(*this,"maincpu"),
 		m_gfxdecode(*this, "gfxdecode"),
-		m_rambase(*this, "rambase"),
-		m_bgvideoram(*this, "bgvideoram"),
-		m_fgvideoram(*this, "fgvideoram")
+		m_igs001_002(*this, "igs001_002")
 	{ }
 
-	void iqblock(machine_config &config);
+	void iqblock(machine_config &config) ATTR_COLD;
+	void grndtour(machine_config &config) ATTR_COLD;
 
-	void init_grndtour();
-	void init_iqblock();
+	void init_grndtour() ATTR_COLD;
+	void init_iqblock() ATTR_COLD;
 
 protected:
-	virtual void video_start() override ATTR_COLD;
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
 
 private:
 	required_device<cpu_device> m_maincpu;
 	required_device<gfxdecode_device> m_gfxdecode;
-
-	required_shared_ptr<uint8_t> m_rambase;
-	required_shared_ptr<uint8_t> m_bgvideoram;
-	required_shared_ptr<uint8_t> m_fgvideoram;
+	required_device<igs001_002_device> m_igs001_002;
 
 	uint8_t m_videoenable = 0;
-	uint8_t m_video_type = 0;
-	tilemap_t *m_bg_tilemap = nullptr;
-	tilemap_t *m_fg_tilemap = nullptr;
+	uint8_t m_prot_a = 0;
+	uint8_t m_prot_a_mode = 0;
+	uint8_t m_prot_b = 0;
 
-	void iqblock_prot_w(uint8_t data);
-	void grndtour_prot_w(uint8_t data);
+	uint8_t prot_a_r(offs_t offset);
+	uint8_t prot_b_r(offs_t offset);
 	void irqack_w(uint8_t data);
-	void fgvideoram_w(offs_t offset, uint8_t data);
-	void bgvideoram_w(offs_t offset, uint8_t data);
-	void fgscroll_w(offs_t offset, uint8_t data);
 	void port_c_w(uint8_t data);
+	void grndtour_fg_tile(uint16_t data, uint32_t &code, uint32_t &color);
 
 	TIMER_DEVICE_CALLBACK_MEMBER(irq);
-
-	TILE_GET_INFO_MEMBER(get_bg_tile_info);
-	TILE_GET_INFO_MEMBER(get_fg_tile_info);
 
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	void program_map(address_map &map) ATTR_COLD;
 	void port_map(address_map &map) ATTR_COLD;
 };
-
-
-/***************************************************************************
-
-  Callbacks for the TileMap code
-
-***************************************************************************/
-
-TILE_GET_INFO_MEMBER(iqblock_state::get_bg_tile_info)
-{
-	int const code = m_bgvideoram[tile_index] + (m_bgvideoram[tile_index + 0x800] << 8);
-	tileinfo.set(0,
-			code &(m_video_type ? 0x1fff : 0x3fff),
-			m_video_type? (2 * (code >> 13) + 1) : (4 * (code >> 14) + 3),
-			0);
-}
-
-TILE_GET_INFO_MEMBER(iqblock_state::get_fg_tile_info)
-{
-	int const code = m_fgvideoram[tile_index];
-	tileinfo.set(1,
-			code & 0x7f,
-			(code & 0x80) ? 3 : 0,
-			0);
-}
-
-
-
-/***************************************************************************
-
-  Start the video hardware emulation.
-
-***************************************************************************/
-
-void iqblock_state::video_start()
-{
-	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(iqblock_state::get_bg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(iqblock_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-
-	m_bg_tilemap->set_transparent_pen(0);
-	m_fg_tilemap->set_scroll_cols(64);
-
-	save_item(NAME(m_videoenable));
-}
-
-
-
-/***************************************************************************
-
-  Memory handlers
-
-***************************************************************************/
-
-void iqblock_state::fgvideoram_w(offs_t offset, uint8_t data)
-{
-	m_fgvideoram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void iqblock_state::bgvideoram_w(offs_t offset, uint8_t data)
-{
-	m_bgvideoram[offset] = data;
-	m_bg_tilemap->mark_tile_dirty(offset & 0x7ff);
-}
-
-void iqblock_state::fgscroll_w(offs_t offset, uint8_t data)
-{
-	m_fg_tilemap->set_scrolly(offset, data);
-}
-
 
 
 /***************************************************************************
@@ -196,25 +111,111 @@ void iqblock_state::fgscroll_w(offs_t offset, uint8_t data)
 uint32_t iqblock_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 	if (!m_videoenable) return 0;
-	m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
-	m_bg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	m_igs001_002->draw_reels(screen, bitmap, cliprect);
+	m_igs001_002->draw_fg(screen, bitmap, cliprect);
 
 	return 0;
 }
 
 
-void iqblock_state::iqblock_prot_w(uint8_t data)
+/*
+  Protection, derived from the game code only (not verified on the PCB).
+  The program ROM has 64-byte blocks filled with "call xxxx / ret" and zeros
+  that are never executed; the games read some of them and keep a copy in RAM
+  of the state of two devices, comparing it with the value read back.
+
+  Device A, 0x1fc0-0x1fff, 0x3fc0-0x3fff, 0x5fc0-0x5fff: 4-bit register plus
+  a mode flag, operation selected by A5-A3 (different in the two modes).
+  Device B, 0x4dc0-0x4dff, 0xa1c0-0xa1ff, 0xddc0-0xddff: 4-bit register,
+  operation selected by A5-A4.
+  Only the bits checked by the games are known.
+*/
+uint8_t iqblock_state::prot_a_r(offs_t offset)
 {
-	m_rambase[0xe26] = data;
-	m_rambase[0xe27] = data;
-	m_rambase[0xe1c] = data;
+	uint8_t const c = m_prot_a;
+	uint8_t op = offset & 0x38;
+
+	// remap mode 1 operations to the mode 0 offsets
+	if (m_prot_a_mode)
+	{
+		switch (op)
+		{
+			case 0x38: op = 0x00; break; // check
+			case 0x20: op = 0x08; break; // increment
+			case 0x08: op = 0x10; break; // decrement
+			case 0x18: op = 0x20; break; // load
+			case 0x30: break;            // mode toggle
+			default:   op = 0x28; break; // nothing known
+		}
+	}
+
+	switch (op)
+	{
+		case 0x00: // D0 = c3 | c0, D1 = c2 ^ c1
+			return 0xfc | ((BIT(c, 3) | BIT(c, 0)) << 0) | ((BIT(c, 2) ^ BIT(c, 1)) << 1);
+
+		case 0x08:
+			if (!machine().side_effects_disabled())
+				m_prot_a = (c + 1) & 0x0f;
+			break;
+
+		case 0x10:
+			if (!machine().side_effects_disabled())
+				m_prot_a = (c - 1) & 0x0f;
+			break;
+
+		case 0x20: // c = { !c3 & !c2, c3 | c0, c2 ^ c1, c1 & c0 }
+			if (!machine().side_effects_disabled())
+				m_prot_a = ((!BIT(c, 3) && !BIT(c, 2)) << 3) | ((BIT(c, 3) | BIT(c, 0)) << 2) | ((BIT(c, 2) ^ BIT(c, 1)) << 1) | (BIT(c, 1) & BIT(c, 0));
+			break;
+
+		case 0x30:
+			if (!machine().side_effects_disabled())
+				m_prot_a_mode ^= 1;
+			break;
+	}
+
+	return 0xff; // value ignored by the games
 }
 
-void iqblock_state::grndtour_prot_w(uint8_t data)
+uint8_t iqblock_state::prot_b_r(offs_t offset)
 {
-	m_rambase[0xe39] = data;
-	m_rambase[0xe3a] = data;
-	m_rambase[0xe2f] = data;
+	uint8_t const c = m_prot_b;
+
+	switch (offset & 0x30)
+	{
+		case 0x00:
+			if (!machine().side_effects_disabled())
+				m_prot_b = (c + 1) & 0x0f;
+			break;
+
+		case 0x10: // c = { c2 ^ c0, c1, c0, c3 }
+			if (!machine().side_effects_disabled())
+				m_prot_b = ((BIT(c, 2) ^ BIT(c, 0)) << 3) | (BIT(c, 1) << 2) | (BIT(c, 0) << 1) | BIT(c, 3);
+			break;
+
+		case 0x30: // D5 = !c0 & c3
+			return (!BIT(c, 0) && BIT(c, 3)) ? 0xff : 0xdf;
+	}
+
+	return 0xff; // value ignored by the games
+}
+
+
+void iqblock_state::machine_start()
+{
+	save_item(NAME(m_videoenable));
+	save_item(NAME(m_prot_a));
+	save_item(NAME(m_prot_a_mode));
+	save_item(NAME(m_prot_b));
+}
+
+void iqblock_state::machine_reset()
+{
+	// the games clear their copy of the protection state at boot
+	m_prot_a = 0;
+	m_prot_a_mode = 0;
+	m_prot_b = 0;
 }
 
 
@@ -251,10 +252,23 @@ void iqblock_state::port_c_w(uint8_t data)
 	// bit 7 could be a second coin counter, but coin 2 doesn't seem to work...
 }
 
+void iqblock_state::grndtour_fg_tile(uint16_t data, uint32_t &code, uint32_t &color)
+{
+	// 14-bit tile number, 2-bit colour
+	code = data & 0x3fff;
+	color = ((data >> 14) << 2) | 3;
+}
+
 void iqblock_state::program_map(address_map &map)
 {
 	map(0x0000, 0xefff).rom();
-	map(0xf000, 0xffff).ram().share(m_rambase);
+	map(0x1fc0, 0x1fff).r(FUNC(iqblock_state::prot_a_r));
+	map(0x3fc0, 0x3fff).r(FUNC(iqblock_state::prot_a_r));
+	map(0x4dc0, 0x4dff).r(FUNC(iqblock_state::prot_b_r));
+	map(0x5fc0, 0x5fff).r(FUNC(iqblock_state::prot_a_r));
+	map(0xa1c0, 0xa1ff).r(FUNC(iqblock_state::prot_b_r));
+	map(0xddc0, 0xddff).r(FUNC(iqblock_state::prot_b_r));
+	map(0xf000, 0xffff).ram();
 }
 
 
@@ -267,9 +281,11 @@ void iqblock_state::port_map(address_map &map)
 	map(0x50a0, 0x50a0).portr("SW1");
 	map(0x50b0, 0x50b1).w("ymsnd", FUNC(ym2413_device::write)); // UM3567_data_port_0_w
 	map(0x50c0, 0x50c0).w(FUNC(iqblock_state::irqack_w));
-	map(0x6000, 0x603f).w(FUNC(iqblock_state::fgscroll_w));
-	map(0x6800, 0x69ff).w(FUNC(iqblock_state::fgvideoram_w)).share(m_fgvideoram); // initialized up to 6fff... bug or larger tilemap?
-	map(0x7000, 0x7fff).ram().w(FUNC(iqblock_state::bgvideoram_w)).share(m_bgvideoram);
+	map(0x1000, 0x10ff).w(m_igs001_002, FUNC(igs001_002_device::reel_select_w));
+	map(0x6000, 0x603f).w(m_igs001_002, FUNC(igs001_002_device::reel_scroll_w));
+	map(0x6800, 0x6fff).w(m_igs001_002, FUNC(igs001_002_device::reel_ram_w));
+	map(0x7000, 0x77ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x7800, 0x7fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 	map(0x8000, 0xffff).rom().region("bgmaps", 0);
 }
 
@@ -496,7 +512,7 @@ void iqblock_state::iqblock(machine_config &config)
 	ppi.out_pc_callback().set(FUNC(iqblock_state::port_c_w));
 
 	// video hardware
-	screen_device &screen(SCREEN(config, "screen", SCREEN_TYPE_RASTER));
+	screen_device &screen(SCREEN(config, "screen"));
 	screen.set_refresh_hz(60);
 	screen.set_vblank_time(ATTOSECONDS_IN_USEC(0));
 	screen.set_size(64*8, 32*8);
@@ -507,10 +523,19 @@ void iqblock_state::iqblock(machine_config &config)
 	GFXDECODE(config, m_gfxdecode, "palette", gfx_iqblock);
 	PALETTE(config, "palette").set_format(palette_device::xBGR_555, 1024);
 
+	IGS001_002(config, m_igs001_002, m_gfxdecode);
+
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
 	YM2413(config, "ymsnd", 3.579545_MHz_XTAL).add_route(ALL_OUTPUTS, "mono", 1.0);
+}
+
+void iqblock_state::grndtour(machine_config &config)
+{
+	iqblock(config);
+
+	m_igs001_002->set_fg_tile_callback(FUNC(iqblock_state::grndtour_fg_tile));
 }
 
 
@@ -629,8 +654,6 @@ void iqblock_state::init_iqblock()
 		if ((i & 0x0090) == 0x0010) rom[i] ^= 0x20;
 	}
 
-	m_maincpu->space(AS_PROGRAM).install_write_handler(0xfe26, 0xfe26, write8smo_delegate(*this, FUNC(iqblock_state::iqblock_prot_w)));
-	m_video_type = 1;
 }
 
 void iqblock_state::init_grndtour()
@@ -644,12 +667,10 @@ void iqblock_state::init_grndtour()
 		if ((i & 0x0060) == 0x0040) rom[i] ^= 0x20;
 	}
 
-	m_maincpu->space(AS_PROGRAM).install_write_handler(0xfe39, 0xfe39, write8smo_delegate(*this, FUNC(iqblock_state::grndtour_prot_w)));
-	m_video_type = 0;
 }
 
 } // anonymous namespace
 
 
-GAME( 1993, iqblock,  0, iqblock, iqblock,  iqblock_state, init_iqblock,  ROT0, "IGS", "IQ-Block (V100U)",   MACHINE_SUPPORTS_SAVE )
-GAME( 1993, grndtour, 0, iqblock, grndtour, iqblock_state, init_grndtour, ROT0, "IGS", "Grand Tour (V100U)", MACHINE_SUPPORTS_SAVE )
+GAME( 1993, iqblock,  0, iqblock,  iqblock,  iqblock_state, init_iqblock,  ROT0, "IGS", "IQ-Block (V100U)",   MACHINE_SUPPORTS_SAVE )
+GAME( 1993, grndtour, 0, grndtour, grndtour, iqblock_state, init_grndtour, ROT0, "IGS", "Grand Tour (V100U)", MACHINE_SUPPORTS_SAVE )

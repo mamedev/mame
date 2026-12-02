@@ -17,6 +17,10 @@
 class trident_vga_device :  public svga_device
 {
 public:
+	// SDD fails on higher resolutions, TGUI9680 black screens in calchase service mode (wants PCI?),
+	// BitBlt untested, needs major incremental splits
+	static constexpr feature_type imperfect_features() { return feature::GRAPHICS; }
+
 	uint8_t port_83c6_r(offs_t offset);
 	void port_83c6_w(offs_t offset, uint8_t data);
 	uint8_t port_43c6_r(offs_t offset);
@@ -52,13 +56,12 @@ protected:
 	u8 svga_bank_read_r(offs_t offset);
 	void svga_bank_read_w(offs_t offset, u8 data);
 
-
 	virtual void crtc_map(address_map &map) override ATTR_COLD;
 	virtual void sequencer_map(address_map &map) override ATTR_COLD;
 	virtual void gc_map(address_map &map) override ATTR_COLD;
 
 	virtual void recompute_params() override;
-
+	//virtual uint32_t latch_start_addr() override;
 
 	// TODO: remove this leaky abstraction
 	struct
@@ -160,25 +163,27 @@ private:
 	uint32_t handle_rop(uint32_t src, uint32_t dst);
 };
 
-class tgui9860_device : public trident_vga_device
+class tgui9680_vga_device : public trident_vga_device
 {
 public:
-	tgui9860_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+	tgui9680_vga_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+
+protected:
+
+	virtual bool get_interlace_mode() override { return BIT(tri.cr1e, 2); }
 };
 
-class tvga9000_device : public trident_vga_device
+class tvga9000_vga_device : public trident_vga_device
 {
 public:
-	static constexpr feature_type imperfect_features() { return feature::GRAPHICS; }
-
-	tvga9000_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+	tvga9000_vga_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 
 protected:
 	virtual void recompute_params() override;
 };
 
 // device type definition
-DECLARE_DEVICE_TYPE(TRIDENT_VGA,  tgui9860_device)
-DECLARE_DEVICE_TYPE(TVGA9000_VGA, tvga9000_device)
+DECLARE_DEVICE_TYPE(TGUI9680_VGA, tgui9680_vga_device)
+DECLARE_DEVICE_TYPE(TVGA9000_VGA, tvga9000_vga_device)
 
 #endif // MAME_VIDEO_PC_VGA_TRIDENT_H

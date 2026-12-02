@@ -16,7 +16,7 @@
   08 = pattern Y offset * 8
   09 = VRAM destination * 4
   0a = VRAM source * 4
-  0b = height (inclusive)
+  0b = height (inclusive, low 16 bits)
   0e = width (exclusive)
 
   Busy flag at Fs800000 (bit 8)
@@ -38,6 +38,8 @@
 
 #include "layout/generic.h"
 #include "screen.h"
+
+#include "endianness.h"
 
 #include <algorithm>
 
@@ -91,8 +93,7 @@ private:
 	void vram_w(offs_t offset, u32 data, u32 mem_mask = ~0);
 
 	void blitter_pattern_fill();
-	void blitter_copy_forward();
-	void blitter_copy_backward();
+	void blitter_copy(bool backwards);
 
 	void update_crtc();
 
@@ -122,6 +123,15 @@ private:
 	u32 m_7xxxxx_regs[0x100000 / 4];
 };
 
+class nubus_specpdq127_device : public nubus_specpdq_device
+{
+public:
+	nubus_specpdq127_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
+
+protected:
+	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
+};
+
 
 INPUT_PORTS_START( specpdq )
 	PORT_START("USEROSC")
@@ -136,6 +146,11 @@ ROM_START( specpdq )
 	ROM_LOAD( "specpdq.bin",  0x000000, 0x010000, CRC(82a35f78) SHA1(9511c2df47140f4279196d3b8836b53429879dd9) )
 ROM_END
 
+ROM_START( specpdq127 )
+	ROM_REGION(0x10000, SPECPDQ_ROM_REGION, 0)
+	ROM_LOAD( "1003120-0001f_v1.27.bin", 0x000000, 0x010000, CRC(0f2917fa) SHA1(b051f959347dd9aaad39eda7af205e8fd8ba055d) )
+ROM_END
+
 
 //-------------------------------------------------
 //  device_add_mconfig - add device configuration
@@ -145,7 +160,7 @@ void nubus_specpdq_device::device_add_mconfig(machine_config &config)
 {
 	config.set_default_layout(layout_monitors);
 
-	screen_device &screen(SCREEN(config, SPECPDQ_SCREEN_NAME, SCREEN_TYPE_RASTER));
+	screen_device &screen(SCREEN(config, SPECPDQ_SCREEN_NAME));
 	screen.set_screen_update(FUNC(nubus_specpdq_device::screen_update));
 	screen.set_raw(100.000_MHz_XTAL, 1'456, 108, 1'260, 915, 39, 909);
 	screen.set_video_attributes(VIDEO_UPDATE_SCANLINE);
@@ -158,6 +173,11 @@ void nubus_specpdq_device::device_add_mconfig(machine_config &config)
 const tiny_rom_entry *nubus_specpdq_device::device_rom_region() const
 {
 	return ROM_NAME( specpdq );
+}
+
+const tiny_rom_entry *nubus_specpdq127_device::device_rom_region() const
+{
+	return ROM_NAME( specpdq127 );
 }
 
 //-------------------------------------------------
@@ -202,6 +222,11 @@ nubus_specpdq_device::nubus_specpdq_device(const machine_config &mconfig, device
 	m_mode(0)
 {
 	set_screen(*this, SPECPDQ_SCREEN_NAME);
+}
+
+nubus_specpdq127_device::nubus_specpdq127_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
+	nubus_specpdq_device(mconfig, NUBUS_SPECPDQ127, tag, owner, clock)
+{
 }
 
 //-------------------------------------------------
@@ -593,10 +618,8 @@ void nubus_specpdq_device::specpdq_w(offs_t offset, u32 data, u32 mem_mask)
 				blitter_pattern_fill();
 				break;
 			case 0x100:
-				blitter_copy_forward();
-				break;
 			case 0x101:
-				blitter_copy_backward();
+				blitter_copy(BIT(data, 0));
 				break;
 			default:
 				logerror("Unknown blitter command %08x\n", data);
@@ -622,7 +645,7 @@ void nubus_specpdq_device::specpdq_w(offs_t offset, u32 data, u32 mem_mask)
 			break;
 
 		case 0x18200b:
-			data = ~data;
+			data = ~data & 0xffff;
 			LOG("%s: %08x (%d) to blitter height\n", machine().describe_context(), data, data);
 			m_blit_height = data;
 			break;
@@ -699,39 +722,35 @@ void nubus_specpdq_device::blitter_pattern_fill()
 	}
 }
 
-void nubus_specpdq_device::blitter_copy_forward()
+void nubus_specpdq_device::blitter_copy(bool backwards)
 {
-	LOG("Copy rectangle forwards, width %d height %d dst %x (%d, %d) src %x (%d, %d)\n",
-			m_blit_width, m_blit_height,
-			m_blit_dst, m_blit_dst % (m_blit_stride * 4), m_blit_dst / (m_blit_stride * 4),
-			m_blit_src, m_blit_src % (m_blit_stride * 4), m_blit_src / (m_blit_stride * 4));
-	auto const source = util::big_endian_cast<u8 const>(&m_vram[0]);
-	auto const dest = util::big_endian_cast<u8>(&m_vram[0]);
-	u32 const stride = m_blit_stride * 4;
-	for (int y = 0; y <= m_blit_height; y++)
-	{
-		for (int x = 0; x < m_blit_width; x++)
-		{
-			dest[(m_blit_dst + (y * stride) + x) & (VRAM_SIZE - 1)] = source[(m_blit_src + (y * stride) + x) & (VRAM_SIZE - 1)];
-		}
-	}
-}
+	LOG("Copy rectangle %s, width %u height %u dst %x src %x\n",
+			backwards ? "backwards" : "forwards", m_blit_width, m_blit_height, m_blit_dst, m_blit_src);
 
-void nubus_specpdq_device::blitter_copy_backward()
-{
-	LOG("Copy rectangle backwards, width %d height %d dst %x (%d, %d) src %x (%d, %d)\n",
-			m_blit_width, m_blit_height,
-			m_blit_dst, m_blit_dst % (m_blit_stride * 4), m_blit_dst / (m_blit_stride * 4),
-			m_blit_src, m_blit_src % (m_blit_stride * 4), m_blit_src / (m_blit_stride * 4));
-	auto const source = util::big_endian_cast<u8 const>(&m_vram[0]);
-	auto const dest = util::big_endian_cast<u8>(&m_vram[0]);
-	u32 const stride = m_blit_stride * 4;
-	for (int y = 0; y <= m_blit_height; y++)
+	if (!m_blit_width || (m_blit_src == m_blit_dst))
 	{
-		for (int x = 0; x < m_blit_width; x++)
+		return;
+	}
+
+	const u32 width = std::min<u32>(m_blit_width, VRAM_SIZE);
+	const u32 xoffset = backwards ? width - 1 : 0;
+	u32 src = m_blit_src - xoffset;
+	u32 dst = m_blit_dst - xoffset;
+	const int stride = m_blit_stride * (backwards ? -4 : 4);
+	const auto vram = util::big_endian_cast<u8>(m_vram.data());
+
+	// Copy each row from right to left if its destination starts inside its source
+	const bool right_to_left = ((dst - src) & (VRAM_SIZE - 1)) < width;
+	for (u32 y = 0; y <= m_blit_height; y++)
+	{
+		for (u32 i = 0; i < width; i++)
 		{
-			dest[(m_blit_dst - (y * stride) - x) & (VRAM_SIZE - 1)] = source[(m_blit_src - (y * stride) - x) & (VRAM_SIZE - 1)];
+			const u32 x = right_to_left ? width - 1 - i : i;
+			vram[(dst + x) & (VRAM_SIZE - 1)] = vram[(src + x) & (VRAM_SIZE - 1)];
 		}
+
+		src += stride;
+		dst += stride;
 	}
 }
 
@@ -742,4 +761,5 @@ void nubus_specpdq_device::blitter_copy_backward()
 //  DEVICE TYPE DEFINITIONS
 //**************************************************************************
 
-DEFINE_DEVICE_TYPE_PRIVATE(NUBUS_SPECPDQ, device_nubus_card_interface, nubus_specpdq_device, "nb_spdq", "SuperMac Spectrum PDQ video card")
+DEFINE_DEVICE_TYPE_PRIVATE(NUBUS_SPECPDQ, device_nubus_card_interface, nubus_specpdq_device, "nb_spdq", "SuperMac Spectrum PDQ video card (v1.11)")
+DEFINE_DEVICE_TYPE_PRIVATE(NUBUS_SPECPDQ127, device_nubus_card_interface, nubus_specpdq127_device, "nb_spdq127", "SuperMac Spectrum PDQ video card (v1.27)")

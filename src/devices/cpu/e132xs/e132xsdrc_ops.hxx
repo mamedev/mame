@@ -9,98 +9,10 @@
 
 constexpr uint32_t WRITE_ONLY_REGMASK = (1 << BCR_REGISTER) | (1 << TPR_REGISTER) | (1 << FCR_REGISTER) | (1 << MCR_REGISTER);
 
-uint32_t hyperstone_device::generate_get_const(const opcode_desc *desc)
-{
-	const uint16_t imm_1 = m_pr16(desc->pc + 2);
-
-	if (imm_1 & 0x8000)
-	{
-		const uint16_t imm_2 = m_pr16(desc->pc + 4);
-
-		uint32_t imm = imm_2 | (uint32_t(imm_1 & 0x3fff) << 16);
-
-		if (imm_1 & 0x4000)
-			imm |= 0xc0000000;
-
-		return imm;
-	}
-	else
-	{
-		uint32_t imm = imm_1 & 0x3fff;
-
-		if (imm_1 & 0x4000)
-			imm |= 0xffffc000;
-
-		return imm;
-	}
-}
-
-uint32_t hyperstone_device::generate_get_immediate_s(const opcode_desc *desc)
-{
-	const uint16_t op = desc->opptr.w[0];
-
-	switch (op & 0xf)
-	{
-		case 0:
-			return 16;
-		case 1:
-			return (uint32_t(m_pr16(desc->pc + 2)) << 16) | m_pr16(desc->pc + 4);
-		case 2:
-			return m_pr16(desc->pc + 2);
-		case 3:
-			return 0xffff0000 | m_pr16(desc->pc + 2);
-		default:
-			return s_immediate_values[op & 0xf];
-	}
-}
-
-uint32_t hyperstone_device::generate_get_pcrel(const opcode_desc *desc)
-{
-	const uint16_t op = desc->opptr.w[0];
-
-	if (op & 0x80)
-	{
-		const uint16_t next = m_pr16(desc->pc + 2);
-		uint32_t offset = (uint32_t(op & 0x7f) << 16) | (next & 0xfffe);
-		if (next & 1)
-			offset |= 0xff800000;
-
-		return offset;
-	}
-	else
-	{
-		uint32_t offset = op & 0x7e;
-		if (op & 1)
-			offset |= 0xffffff80;
-
-		return offset;
-	}
-}
-
 std::pair<uint16_t, uint32_t> hyperstone_device::generate_get_d_code_dis(const opcode_desc *desc)
 {
-	const uint16_t next_1 = m_pr16(desc->pc + 2);
-	const uint16_t d_code = (next_1 & 0x3000) >> 12;
-
-	uint32_t dis;
-	if (next_1 & 0x8000)
-	{
-		const uint16_t next_2 = m_pr16(desc->pc + 4);
-
-		dis = next_2 | (uint32_t(next_1 & 0x0fff) << 16);
-
-		if (next_1 & 0x4000)
-			dis |= 0xf0000000;
-	}
-	else
-	{
-		dis = next_1 & 0xfff;
-
-		if (next_1 & 0x4000)
-			dis |= 0xfffff000;
-	}
-
-	return std::make_pair(d_code, dis);
+	const uint16_t d_code = (desc->opptr[1] & 0x3000) >> 12;
+	return std::make_pair(d_code, desc->imm);
 }
 
 inline void hyperstone_device::generate_add_dis(drcuml_block &block, compiler_state &compiler, uml::parameter dst, uml::parameter base, uint32_t dis, unsigned alignment)
@@ -167,7 +79,7 @@ void hyperstone_device::generate_set_global_register_low(drcuml_block &block, co
 		}
 		else
 		{
-			const int no_exception = compiler.next_label();
+			uml::code_label const no_exception = compiler.next_label();
 			UML_TEST(block, I4, L_MASK);
 			UML_JMPc(block, uml::COND_NZ, no_exception);
 			if (src.is_immediate())
@@ -231,7 +143,7 @@ void hyperstone_device::generate_set_global_register_high(drcuml_block &block, c
 		break;
 	case TPR_REGISTER:  // G21 Timer Prescaler Register
 		{
-			const int skip_compute_tr = compiler.next_label();
+			uml::code_label const skip_compute_tr = compiler.next_label();
 			UML_MOV(block, mem(&m_core->global_regs[dst_code]), src);
 			UML_TEST(block, src, 0x80000000);
 			UML_JMPc(block, uml::COND_NZ, skip_compute_tr);
@@ -242,15 +154,8 @@ void hyperstone_device::generate_set_global_register_high(drcuml_block &block, c
 		}
 		break;
 	case TCR_REGISTER:  // G22 Timer Compare Register
-		{
-			const int done = compiler.next_label();
-			UML_MOV(block, I6, mem(&m_core->global_regs[dst_code]));
-			UML_CMP(block, I6, src);
-			UML_JMPc(block, uml::COND_E, done);
-			UML_MOV(block, mem(&m_core->global_regs[dst_code]), src);
-			UML_CALLC(block, &c_funcs::adjust_timer_interrupt, this);
-			UML_LABEL(block, done);
-		}
+		UML_MOV(block, mem(&m_core->global_regs[dst_code]), src);
+		UML_CALLC(block, &c_funcs::adjust_timer_interrupt, this);
 		break;
 	case TR_REGISTER:   // G23 Timer Register
 		UML_MOV(block, mem(&m_core->global_regs[dst_code]), src);
@@ -263,14 +168,14 @@ void hyperstone_device::generate_set_global_register_high(drcuml_block &block, c
 		break;
 	case FCR_REGISTER:  // G26 Function Control Register
 		{
-			const int skip_adjust_timer = compiler.next_label();
-			UML_MOV(block, I6, mem(&m_core->global_regs[dst_code]));
-			UML_XOR(block, I6, I6, src);
-			UML_TEST(block, I6, 0x80000000);
+			// adjust timer if timer interrupt mask bit changed
+			uml::code_label const skip_adjust_timer = compiler.next_label();
+			UML_XOR(block, I6, mem(&m_core->global_regs[dst_code]), src);
+			UML_MOV(block, mem(&m_core->global_regs[dst_code]), src);
+			UML_TEST(block, I6, 0x00800000);
 			UML_JMPc(block, uml::COND_Z, skip_adjust_timer);
 			UML_CALLC(block, &c_funcs::adjust_timer_interrupt, this);
 			UML_LABEL(block, skip_adjust_timer);
-			UML_MOV(block, mem(&m_core->global_regs[dst_code]), src);
 		}
 		break;
 	case MCR_REGISTER:  // G27 Memory Control Register
@@ -332,7 +237,7 @@ uml::parameter hyperstone_device::generate_load_address_ad(drcuml_block &block, 
 		{
 			return 0;
 		}
-		else if ((code == PC_REGISTER) && ((desc->flags & OPFLAG_IN_DELAY_SLOT) || !compiler.check_delay()))
+		else if ((code == PC_REGISTER) && (desc->in_delay_slot() || !compiler.check_delay()))
 		{
 			if (!compiler.pc())
 				generate_raise_exception(block, compiler, desc, TRAPNO_POINTER_ERROR);
@@ -350,7 +255,7 @@ uml::parameter hyperstone_device::generate_load_address_ad(drcuml_block &block, 
 		UML_LOAD(block, dst, (void *)m_core->local_regs, localidx, SIZE_DWORD, SCALE_x4);
 	}
 
-	const int no_exception = compiler.next_label();
+	uml::code_label const no_exception = compiler.next_label();
 	UML_TEST(block, dst, ~uint32_t(0));
 	UML_JMPc(block, uml::COND_NZ, no_exception);
 	generate_raise_exception(block, compiler, desc, TRAPNO_POINTER_ERROR);
@@ -366,7 +271,7 @@ void hyperstone_device::generate_load_address_ns(drcuml_block &block, compiler_s
 
 	generate_load_operand(block, compiler, global, code, dst, localidx);
 
-	const int no_exception = compiler.next_label();
+	uml::code_label const no_exception = compiler.next_label();
 	UML_TEST(block, dst, ~uint32_t(0));
 	UML_JMPc(block, uml::COND_NZ, no_exception);
 
@@ -401,7 +306,7 @@ void hyperstone_device::generate_load_address_rp(drcuml_block &block, compiler_s
 
 	generate_load_operand(block, compiler, LOCAL, code, dst, localidx);
 
-	const int no_exception = compiler.next_label();
+	uml::code_label const no_exception = compiler.next_label();
 	UML_TEST(block, dst, ~uint32_t(0));
 	UML_JMPc(block, uml::COND_NZ, no_exception);
 	if (dis)
@@ -476,93 +381,158 @@ void hyperstone_device::generate_set_dst(drcuml_block &block, compiler_state &co
 }
 
 
-void hyperstone_device::generate_update_flags_addsub(drcuml_block &block, compiler_state &compiler, uml::parameter sr)
+void hyperstone_device::generate_update_flags_addsub(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc, uml::parameter sr)
 {
 	// expects result in I0 and UML flags set by ADD/SUB
 	// clobbers I1, I4 and I5
 
-	UML_SETc(block, uml::COND_V, I4);               // I4 = ...V
-	UML_SETc(block, uml::COND_Z, I5);               // I5 = ...Z
-	UML_SETc(block, uml::COND_C, I1);               // I1 = ...C
-	UML_SHL(block, I4, I4, V_SHIFT);                // I4 = V...
-	UML_OR(block, I1, I1, I4);                      // I1 = V..C
-	UML_SHL(block, I4, I5, Z_SHIFT);                // I4 = ..Z.
-	UML_OR(block, I1, I1, I4);                      // I1 = V.ZC
-	UML_ROLAND(block, I4, I0, N_SHIFT + 1, N_MASK); // I4 = .N..
-	UML_OR(block, I1, I1, I4);                      // I1 = VNZC
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+		UML_SETc(block, uml::COND_V, I4);                   // I4 = ...V
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+		UML_SETc(block, uml::COND_Z, I5);                   // I5 = ...Z
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required())
+		UML_SETc(block, uml::COND_C, I1);                   // I1 = ...C
+	else
+		UML_MOV(block, I1, 0);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+	{
+		UML_SHL(block, I4, I4, V_SHIFT);                    // I4 = V...
+		UML_OR(block, I1, I1, I4);                          // I1 = V..C
+	}
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+	{
+		UML_SHL(block, I4, I5, Z_SHIFT);                    // I4 = ..Z.
+		UML_OR(block, I1, I1, I4);                          // I1 = V.ZC
+	}
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->n_calc_required())
+	{
+		UML_ROLAND(block, I4, I0, N_SHIFT + 1, N_MASK);     // I4 = .N..
+		UML_OR(block, I1, I1, I4);                          // I1 = VNZC
+	}
 
 	UML_ROLINS(block, sr, I1, 0, (V_MASK | N_MASK | Z_MASK | C_MASK));
 }
 
-void hyperstone_device::generate_update_flags_addsubc(drcuml_block &block, compiler_state &compiler, uml::parameter sr)
+void hyperstone_device::generate_update_flags_addsubc(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc, uml::parameter sr)
 {
 	// expects result in I0 and UML flags set by ADD/SUB
 	// clobbers I1, I4 and I5
 
-	UML_SETc(block, uml::COND_V, I4);               // I4 = ...V
-	UML_SETc(block, uml::COND_Z, I5);               // I5 = ...Z
-	UML_SETc(block, uml::COND_C, I1);               // I1 = ...C
-	UML_SHL(block, I4, I4, V_SHIFT);                // I4 = V...
-	UML_OR(block, I1, I1, I4);                      // I1 = V..C
-	UML_SHL(block, I4, I5, Z_SHIFT);                // I4 = ..Z.
-	UML_OR(block, I1, I1, I4);                      // I1 = V.ZC
-	UML_ROLAND(block, I4, I0, N_SHIFT + 1, N_MASK); // I4 = .N..
-	UML_OR(block, I1, I1, I4);                      // I1 = VNZC
-	UML_OR(block, I4, I2, ~Z_MASK);                 // combine with old Z flag
-	UML_AND(block, I1, I1, I4);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+		UML_SETc(block, uml::COND_V, I4);                   // I4 = ...V
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+		UML_SETc(block, uml::COND_Z, I5);                   // I5 = ...Z
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required())
+		UML_SETc(block, uml::COND_C, I1);                   // I1 = ...C
+	else
+		UML_MOV(block, I1, 0);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+	{
+		UML_SHL(block, I4, I4, V_SHIFT);                    // I4 = V...
+		UML_OR(block, I1, I1, I4);                          // I1 = V..C
+	}
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+	{
+		UML_SHL(block, I4, I5, Z_SHIFT);                    // I4 = ..Z.
+		UML_OR(block, I1, I1, I4);                          // I1 = V.ZC
+	}
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->n_calc_required())
+	{
+		UML_ROLAND(block, I4, I0, N_SHIFT + 1, N_MASK);     // I4 = .N..
+		UML_OR(block, I1, I1, I4);                          // I1 = VNZC
+	}
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+	{
+		UML_OR(block, I4, sr, ~Z_MASK);                     // combine with old Z flag
+		UML_AND(block, I1, I1, I4);
+	}
 
 	UML_ROLINS(block, sr, I1, 0, (V_MASK | N_MASK | Z_MASK | C_MASK));
 }
 
-void hyperstone_device::generate_update_flags_addsubs(drcuml_block &block, compiler_state &compiler, uml::parameter sr)
+void hyperstone_device::generate_update_flags_addsubs(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc, uml::parameter sr)
 {
 	// expects UML flags set by ADD/SUB
 	// clobbers I1, I4 and I5
 
-	UML_SETc(block, uml::COND_V, I4);       // I4 = ...V
-	UML_SETc(block, uml::COND_S, I1);       // I1 = ...S
-	UML_SETc(block, uml::COND_Z, I5);       // I5 = ...Z
-	UML_SHL(block, I4, I4, V_SHIFT);        // I4 = V...
-	UML_SHL(block, I1, I1, N_SHIFT);        // I1 = .N..
-	UML_OR(block, I1, I1, I4);              // I1 = VN..
-	UML_SHL(block, I4, I5, Z_SHIFT);        // I4 = ..Z.
-	UML_OR(block, I1, I1, I4);              // I1 = VNZ.
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+		UML_SETc(block, uml::COND_V, I4);                   // I4 = ...V
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->n_calc_required())
+		UML_SETc(block, uml::COND_S, I1);                   // I1 = ...N
+	else
+		UML_MOV(block, I1, 0);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+		UML_SETc(block, uml::COND_Z, I5);                   // I5 = ...Z
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+		UML_SHL(block, I4, I4, V_SHIFT);                    // I4 = V...
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->n_calc_required())
+		UML_SHL(block, I1, I1, N_SHIFT);                    // I1 = .N..
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+		UML_OR(block, I1, I1, I4);                          // I1 = VN..
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+	{
+		UML_SHL(block, I4, I5, Z_SHIFT);                    // I4 = ..Z.
+		UML_OR(block, I1, I1, I4);                          // I1 = VNZ.
+	}
 
 	UML_ROLINS(block, sr, I1, 0, (V_MASK | N_MASK | Z_MASK));
 }
 
-void hyperstone_device::generate_update_flags_cmp(drcuml_block &block, compiler_state &compiler, uml::parameter sr)
+void hyperstone_device::generate_update_flags_cmp(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc, uml::parameter sr)
 {
 	// expects UML flags set by ADD/SUB
 	// clobbers I0, I1, I3 and I4
 
-	UML_SETc(block, uml::COND_V, I0);               // I0 = ...V
-	UML_SETc(block, uml::COND_L, I1);               // I1 = ...N
-	UML_SETc(block, uml::COND_Z, I3);               // I3 = ...Z
-	UML_SETc(block, uml::COND_C, I4);               // I4 = ...C
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+		UML_SETc(block, uml::COND_V, I0);                   // I0 = ...V
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->n_calc_required())
+		UML_SETc(block, uml::COND_L, I1);                   // I1 = ...N
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+		UML_SETc(block, uml::COND_Z, I3);                   // I3 = ...Z
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required())
+		UML_SETc(block, uml::COND_C, I4);                   // I4 = ...C
 	UML_AND(block, sr, sr, ~(V_MASK | N_MASK | Z_MASK | C_MASK));
-	UML_SHL(block, I0, I0, V_SHIFT);                // I0 = V...
-	UML_SHL(block, I1, I1, N_SHIFT);                // I1 = .N..
-	UML_SHL(block, I3, I3, Z_SHIFT);                // I3 = ..Z.
-	UML_SHL(block, I4, I4, C_SHIFT);                // I4 = ...C
-	UML_OR(block, I0, I0, I1);                      // I0 = VN..
-	UML_OR(block, I3, I3, I4);                      // I1 = ..ZC
-	UML_OR(block, sr, sr, I0);
-	UML_OR(block, sr, sr, I3);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+		UML_SHL(block, I0, I0, V_SHIFT);                    // I0 = V...
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->n_calc_required())
+		UML_SHL(block, I1, I1, N_SHIFT);                    // I1 = .N..
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+		UML_SHL(block, I3, I3, Z_SHIFT);                    // I3 = ..Z.
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || (desc->v_calc_required() && desc->n_calc_required()))
+		UML_OR(block, I0, I0, I1);                          // I0 = VN..
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || (desc->c_calc_required() && desc->z_calc_required()))
+		UML_OR(block, I3, I3, I4);                          // I3 = ..ZC
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+		UML_OR(block, sr, sr, I0);
+	else if (desc->n_calc_required())
+		UML_OR(block, sr, sr, I1);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+		UML_OR(block, sr, sr, I3);
+	else if (desc->c_calc_required())
+		UML_OR(block, sr, sr, I4);
 }
 
-void hyperstone_device::generate_update_nz(drcuml_block &block, compiler_state &compiler, uml::parameter sr)
+void hyperstone_device::generate_update_nz(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc, uml::parameter sr)
 {
 	// expects result in I0 and UML Z flag to be set
 	// clobbers I1
 
-	UML_SETc(block, uml::COND_Z, I1);
-	UML_SHL(block, I1, I1, Z_SHIFT);
-	UML_ROLINS(block, I1, I0, N_SHIFT + 1, N_MASK);
-	UML_OR(block, sr, sr, I1);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+	{
+		UML_SETc(block, uml::COND_Z, I1);
+		UML_SHL(block, I1, I1, Z_SHIFT);
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->n_calc_required())
+			UML_ROLINS(block, I1, I0, N_SHIFT + 1, N_MASK);
+	}
+	else if (desc->n_calc_required())
+	{
+		UML_ROLAND(block, I1, I0, N_SHIFT + 1, N_MASK);
+	}
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required() || desc->n_calc_required())
+		UML_OR(block, sr, sr, I1);
 }
 
-void hyperstone_device::generate_update_nz_d(drcuml_block &block, compiler_state &compiler, uml::parameter sr)
+void hyperstone_device::generate_update_nz_d(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc, uml::parameter sr)
 {
 	// expects result in I0 and UML Z flag to be set
 	// assumes Z and N bits in sr have already been cleared
@@ -578,7 +548,7 @@ void hyperstone_device::generate_update_nz_d(drcuml_block &block, compiler_state
 
 void hyperstone_device::generate_raise_exception(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc, uint8_t trapno, uml::parameter sr)
 {
-	if (desc->flags & OPFLAG_IN_DELAY_SLOT)
+	if (desc->in_delay_slot())
 	{
 		// definitely in delay slot - saved PC/ILC reflect delayed branch
 		UML_OR(block, sr, sr, P_MASK);
@@ -592,8 +562,8 @@ void hyperstone_device::generate_raise_exception(drcuml_block &block, compiler_s
 	else
 	{
 		// possibly in delay slot
-		const int set_delay_pc = compiler.next_label();
-		const int done = compiler.next_label();
+		uml::code_label const set_delay_pc = compiler.next_label();
+		uml::code_label const done = compiler.next_label();
 		UML_TEST(block, mem(&m_core->delay_slot_taken), ~uint32_t(0));
 		UML_JMPc(block, uml::COND_NZ, set_delay_pc);
 
@@ -617,7 +587,7 @@ void hyperstone_device::generate_raise_exception(drcuml_block &block, compiler_s
 
 void hyperstone_device::generate_exception_on_overflow(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc, uml::parameter sr)
 {
-	const int no_exception = compiler.next_label();
+	uml::code_label const no_exception = compiler.next_label();
 	UML_TEST(block, sr, V_MASK);
 	UML_JMPc(block, uml::COND_Z, no_exception);
 	generate_raise_exception(block, compiler, desc, TRAPNO_RANGE_ERROR, sr);
@@ -651,8 +621,8 @@ void hyperstone_device::generate_trap_exception_or_int(drcuml_block &block, uml:
 	UML_MOV(block, I4, DRC_SR);                                       // I4 = old SR
 
 	UML_MOV(block, I1, I4);                                           // I1 = SR to be updated
-	UML_ROLAND(block, I3, I4, 32 - FP_SHIFT, 0x7f);                   // I3 = old FP
-	UML_ROLAND(block, I2, I4, 32 - FL_SHIFT, 0xf);                    // I2 = old FL
+	UML_BFXU(block, I3, I4, FP_SHIFT, 7);                             // I3 = old FP
+	UML_BFXU(block, I2, I4, FL_SHIFT, 4);                             // I2 = old FL
 	UML_MOVc(block, uml::COND_Z, I2, 16);                             // convert FL == 0 to 16
 	UML_ADD(block, I3, I3, I2);                                       // I3 = updated FP
 
@@ -684,14 +654,16 @@ inline void hyperstone_device::generate_logic_op(drcuml_block &block, compiler_s
 
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t src_code = op & 0xf;
+	const bool need_cond = (!DstGlobal || (dst_code != SR_REGISTER)) && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required());
 
-	UML_MOV(block, I2, DRC_SR);
+	if (!SrcGlobal || !DstGlobal || need_cond)
+		UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	uml::parameter src = uml::I1;
 	if (!SrcGlobal)
@@ -707,9 +679,12 @@ inline void hyperstone_device::generate_logic_op(drcuml_block &block, compiler_s
 
 	body(dst, src);
 
-	UML_SETc(block, uml::COND_Z, I1);
-	UML_ROLINS(block, I2, I1, Z_SHIFT, Z_MASK);
-	UML_MOV(block, DRC_SR, I2);
+	if (need_cond)
+	{
+		UML_SETc(block, uml::COND_Z, I1);
+		UML_ROLINS(block, I2, I1, Z_SHIFT, Z_MASK);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	if (!DstGlobal || (dst_code <= SR_REGISTER))
 		generate_set_dst(block, compiler, desc, DstGlobal, dst_code, dst, uml::I3, false);
@@ -722,9 +697,12 @@ inline void hyperstone_device::generate_logic_op_imm(drcuml_block &block, compil
 	// body should update dst and set Z flag
 	// body must not clobber I2 or I3
 
-	UML_MOV(block, I2, DRC_SR);
+	const bool need_cond = (!DstGlobal || (dst_code != SR_REGISTER)) && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required());
+
+	if (!DstGlobal || need_cond)
+		UML_MOV(block, I2, DRC_SR);
 	if (!DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	if (!DstGlobal || (dst_code <= SR_REGISTER))
 	{
@@ -737,9 +715,12 @@ inline void hyperstone_device::generate_logic_op_imm(drcuml_block &block, compil
 		body(uml::mem(&m_core->global_regs[dst_code]));
 	}
 
-	UML_SETc(block, uml::COND_Z, I1);
-	UML_ROLINS(block, I2, I1, Z_SHIFT, Z_MASK);
-	UML_MOV(block, DRC_SR, I2);
+	if (need_cond)
+	{
+		UML_SETc(block, uml::COND_Z, I1);
+		UML_ROLINS(block, I2, I1, Z_SHIFT, Z_MASK);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	if (!DstGlobal || (dst_code <= SR_REGISTER))
 		generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
@@ -751,14 +732,14 @@ void hyperstone_device::generate_software(drcuml_block &block, compiler_state &c
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_6));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 
 	const uint32_t num = op >> 8;
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
 	UML_MOV(block, I2, DRC_SR);
-	UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f); // I3 = FP
+	UML_BFXU(block, I3, I2, FP_SHIFT, 7); // I3 = FP
 
 	UML_ADD(block, I1, I3, src_code);
 	UML_AND(block, I1, I1, 0x3f);
@@ -771,7 +752,7 @@ void hyperstone_device::generate_software(drcuml_block &block, compiler_state &c
 	UML_OR(block, I2, I2, 1 << ILC_SHIFT);
 	UML_MOV(block, DRC_SR, I2);
 
-	UML_ROLAND(block, I4, I2, 32 - FL_SHIFT, 0xf);
+	UML_BFXU(block, I4, I2, FL_SHIFT, 4);
 	UML_MOVc(block, uml::COND_Z, I4, 16);
 	UML_ADD(block, I4, I4, I3); // I4 = reg
 
@@ -801,8 +782,8 @@ void hyperstone_device::generate_software(drcuml_block &block, compiler_state &c
 	UML_AND(block, I2, I2, 0x3f);
 	UML_STORE(block, (void *)m_core->local_regs, I2, DRC_SR, SIZE_DWORD, SCALE_x4); // m_core->local_regs[(reg + 4) & 0x3f] = oldSR;
 
-	const int mem3 = compiler.next_label();
-	const int have_code_addr = compiler.next_label();
+	uml::code_label const mem3 = compiler.next_label();
+	uml::code_label const have_code_addr = compiler.next_label();
 	UML_MOV(block, I1, mem(&m_core->trap_entry));
 	UML_CMP(block, I1, 0xffffff00);
 	UML_JMPc(block, uml::COND_E, mem3);
@@ -830,7 +811,7 @@ void hyperstone_device::generate_chk(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
@@ -843,11 +824,11 @@ void hyperstone_device::generate_chk(drcuml_block &block, compiler_state &compil
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!DstGlobal || !SrcGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I0);
 
-	int done;
+	uml::code_label done;
 	if (!unconditional)
 	{
 		done = compiler.next_label();
@@ -891,7 +872,7 @@ void hyperstone_device::generate_movd(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 
 	const uint32_t src_code = op & 0xf;
 	const uint32_t srcf_code = src_code + 1;
@@ -914,7 +895,7 @@ void hyperstone_device::generate_movd(drcuml_block &block, compiler_state &compi
 		}
 		else
 		{
-			UML_ROLAND(block, I2, I3, 32 - FP_SHIFT, 0x7f);
+			UML_BFXU(block, I2, I3, FP_SHIFT, 7);
 			UML_ADD(block, I0, I2, src_code);
 			UML_AND(block, I0, I0, 0x3f);
 			UML_LOAD(block, I0, (void *)m_core->local_regs, I0, SIZE_DWORD, SCALE_x4);
@@ -951,14 +932,13 @@ void hyperstone_device::generate_movd(drcuml_block &block, compiler_state &compi
 			UML_EXHc(block, uml::COND_Z, *m_exception, TRAPNO_PRIVILEGE_ERROR);
 		}
 
-		const int pop_next = compiler.next_label();
-		const int done_ret = compiler.next_label();
+		uml::code_label const pop_next = compiler.next_label();
+		uml::code_label const done_ret = compiler.next_label();
 		UML_MOV(block, I0, mem(&SP));                           // I0 = SP
-		UML_ROLAND(block, I1, I0, 30, 0x7f);                    // I3 = FP - SP(8..2)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I1, I0, 2, 7);                          // I3 = FP - SP(8..2)
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 		UML_SUB(block, I3, I3, I1);
-		UML_SHL(block, I3, I3, 32 - 7);                         // sign-extend 7-bit number
-		UML_SAR(block, I3, I3, 32 - 7);
+		UML_BFXS(block, I3, I3, 0, 7);                          // sign-extend 7-bit number
 		UML_JMPc(block, uml::COND_NS, done_ret);                // nothing to pull if not negative
 		UML_LABEL(block, pop_next);
 		UML_SUB(block, I0, I0, 4);                              // pull a word
@@ -986,7 +966,7 @@ void hyperstone_device::generate_movd(drcuml_block &block, compiler_state &compi
 		}
 		else
 		{
-			UML_ROLAND(block, I0, I2, 32 - FP_SHIFT, 0x7f);
+			UML_BFXU(block, I0, I2, FP_SHIFT, 7);
 			UML_ADD(block, I0, I0, dst_code);
 			UML_AND(block, I0, I0, 0x3f);
 			UML_STORE(block, (void *)m_core->local_regs, I0, 0, SIZE_DWORD, SCALE_x4);
@@ -999,7 +979,7 @@ void hyperstone_device::generate_movd(drcuml_block &block, compiler_state &compi
 	{
 		UML_MOV(block, I2, DRC_SR);
 		if (!SrcGlobal || !DstGlobal)
-			UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+			UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 		if (SrcGlobal)
 		{
@@ -1049,7 +1029,7 @@ void hyperstone_device::generate_divsu(drcuml_block &block, compiler_state &comp
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_36));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t dstf_code = dst_code + 1;
@@ -1062,7 +1042,7 @@ void hyperstone_device::generate_divsu(drcuml_block &block, compiler_state &comp
 	}
 
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, SrcGlobal, src_code, uml::I0, uml::I0);
 
@@ -1084,8 +1064,8 @@ void hyperstone_device::generate_divsu(drcuml_block &block, compiler_state &comp
 	UML_DSHL(block, I1, I1, 32);
 	UML_DOR(block, I1, I1, I2);
 
-	int no_result = compiler.next_label();
-	int done = compiler.next_label();
+	uml::code_label const no_result = compiler.next_label();
+	uml::code_label const done = compiler.next_label();
 	UML_TEST(block, I0, ~0);
 	UML_JMPc(block, uml::COND_Z, no_result);
 	if (SIGNED)
@@ -1100,12 +1080,27 @@ void hyperstone_device::generate_divsu(drcuml_block &block, compiler_state &comp
 	else
 		UML_DDIVU(block, I2, I4, I1, I0);
 
-	UML_AND(block, I3, DRC_SR, ~(V_MASK | Z_MASK | N_MASK));
-	UML_TEST(block, I2, ~uint32_t(0));
-	UML_SETc(block, uml::COND_Z, I0);
-	UML_SHL(block, I0, I0, Z_SHIFT);
-	UML_ROLINS(block, I0, I2, N_SHIFT + 1, N_MASK);
-	UML_OR(block, DRC_SR, I3, I0);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required() || desc->n_calc_required())
+	{
+		UML_AND(block, I3, DRC_SR, ~(V_MASK | Z_MASK | N_MASK));
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+		{
+			UML_TEST(block, I2, ~uint32_t(0));
+			UML_SETc(block, uml::COND_Z, I0);
+			UML_SHL(block, I0, I0, Z_SHIFT);
+			if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->n_calc_required())
+				UML_ROLINS(block, I0, I2, N_SHIFT + 1, N_MASK);
+		}
+		else if (desc->n_calc_required())
+		{
+			UML_ROLAND(block, I0, I2, N_SHIFT + 1, N_MASK);
+		}
+		UML_OR(block, DRC_SR, I3, I0);
+	}
+	else if (desc->v_calc_required())
+	{
+		UML_AND(block, DRC_SR, DRC_SR, ~(V_MASK | Z_MASK | N_MASK));
+	}
 
 	if (DstGlobal)
 	{
@@ -1121,6 +1116,7 @@ void hyperstone_device::generate_divsu(drcuml_block &block, compiler_state &comp
 	UML_JMP(block, done);
 
 	UML_LABEL(block, no_result);
+	UML_OR(block, DRC_SR, DRC_SR, V_MASK);
 	generate_raise_exception(block, compiler, desc, TRAPNO_RANGE_ERROR);
 
 	UML_LABEL(block, done);
@@ -1132,7 +1128,7 @@ void hyperstone_device::generate_xm(drcuml_block &block, compiler_state &compile
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t src_code = op & 0xf;
 
@@ -1152,7 +1148,7 @@ void hyperstone_device::generate_xm(drcuml_block &block, compiler_state &compile
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, SrcGlobal, src_code, uml::I1, uml::I1);
 
@@ -1162,7 +1158,7 @@ void hyperstone_device::generate_xm(drcuml_block &block, compiler_state &compile
 
 	if (sub_type < 4)
 	{
-		const int no_exception = compiler.next_label();
+		uml::code_label const no_exception = compiler.next_label();
 		UML_CMP(block, I1, extra_u);
 		if (SrcGlobal && (src_code == PC_REGISTER))
 			UML_JMPc(block, uml::COND_B, no_exception);
@@ -1180,22 +1176,26 @@ void hyperstone_device::generate_mask(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
+	const uint32_t src = desc->imm;
+	const bool need_cond = (!DstGlobal || (dst_code != SR_REGISTER)) && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required());
 
-	const uint32_t src = generate_get_const(desc);
-
-	UML_MOV(block, I2, DRC_SR);
+	if (!SrcGlobal || !DstGlobal || need_cond)
+		UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, SrcGlobal, src_code, uml::I0, uml::I0);
 
 	UML_AND(block, I0, I0, src);
-	UML_SETc(block, uml::COND_Z, I1);
-	UML_ROLINS(block, I2, I1, Z_SHIFT, Z_MASK);
-	UML_MOV(block, DRC_SR, I2);
+	if (need_cond)
+	{
+		UML_SETc(block, uml::COND_Z, I1);
+		UML_ROLINS(block, I2, I1, Z_SHIFT, Z_MASK);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, true);
 }
@@ -1206,27 +1206,32 @@ void hyperstone_device::generate_sum(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
+	const uint32_t src = desc->imm;
+	const bool need_cond = (!DstGlobal || (dst_code != SR_REGISTER)) && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required());
 
-	const uint32_t src = generate_get_const(desc);
-
-	UML_MOV(block, I2, DRC_SR);
+	if (!SrcGlobal || !DstGlobal || need_cond)
+		UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
-	if (SrcGlobal && (src_code == PC_REGISTER) && ((desc->flags & OPFLAG_IN_DELAY_SLOT) || !compiler.check_delay()))
+	if (SrcGlobal && (src_code == PC_REGISTER) && (desc->in_delay_slot() || !compiler.check_delay()))
 	{
 		const uint64_t result = uint64_t(compiler.pc()) + src;
-		const uint32_t flags =
-				(BIT(result, 32) << C_SHIFT) |
-				(!uint32_t(result) ? Z_MASK : 0) |
-				(BIT(result, 31) << N_SHIFT) |
-				(BIT((compiler.pc() ^ result) & (src ^ result), 31) << V_SHIFT);
 
-		UML_ROLINS(block, I2, flags, 0, V_MASK | N_MASK | Z_MASK | C_MASK);
-		UML_MOV(block, DRC_SR, I2);
+		if (need_cond)
+		{
+			const uint32_t flags =
+					(BIT(result, 32) << C_SHIFT) |
+					(!uint32_t(result) ? Z_MASK : 0) |
+					(BIT(result, 31) << N_SHIFT) |
+					(BIT((compiler.pc() ^ result) & (src ^ result), 31) << V_SHIFT);
+
+			UML_ROLINS(block, I2, flags, 0, V_MASK | N_MASK | Z_MASK | C_MASK);
+			UML_MOV(block, DRC_SR, I2);
+		}
 
 		generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uint32_t(result), uml::I3, true);
 	}
@@ -1236,8 +1241,11 @@ void hyperstone_device::generate_sum(drcuml_block &block, compiler_state &compil
 
 		UML_ADD(block, I0, I0, src);
 
-		generate_update_flags_addsub(block, compiler, uml::I2);
-		UML_MOV(block, DRC_SR, I2);
+		if (need_cond)
+		{
+			generate_update_flags_addsub(block, compiler, desc, uml::I2);
+			UML_MOV(block, DRC_SR, I2);
+		}
 
 		generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, true);
 	}
@@ -1249,22 +1257,24 @@ void hyperstone_device::generate_sums(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
-
-	const uint32_t src = generate_get_const(desc);
+	const uint32_t src = desc->imm;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, SrcGlobal, src_code, uml::I0, uml::I0);
 
 	UML_ADD(block, I0, I0, src);
 
-	generate_update_flags_addsubs(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_flags_addsubs(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	generate_set_register(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, true);
 	generate_exception_on_overflow(block, compiler, desc, uml::I2);
@@ -1290,20 +1300,23 @@ void hyperstone_device::generate_cmp(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	if (DO_ELIDE_CONDITION_CALC && !compiler.check_delay() && !desc->condition_calc_required())
+		return;
+
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_src_addsub(block, compiler, SrcGlobal, src_code, uml::I1, uml::I1, uml::I2);
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I3);
 
 	UML_CMP(block, I0, I1);
 
-	generate_update_flags_cmp(block, compiler, uml::I2);
+	generate_update_flags_cmp(block, compiler, desc, uml::I2);
 	UML_MOV(block, DRC_SR, I2);
 }
 
@@ -1312,17 +1325,18 @@ void hyperstone_device::generate_mov(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
+	const bool check_h = desc->check_h() || desc->is_branch_target();
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
-	if (DstGlobal && compiler.user_mode())
+	if (DstGlobal && check_h && compiler.user_mode())
 	{
-		const int no_exception = compiler.next_label();
+		uml::code_label const no_exception = compiler.next_label();
 		UML_TEST(block, I2, H_MASK);
 		UML_JMPc(block, uml::COND_Z, no_exception);
 		generate_raise_exception(block, compiler, desc, TRAPNO_PRIVILEGE_ERROR, uml::I2);
@@ -1333,10 +1347,10 @@ void hyperstone_device::generate_mov(drcuml_block &block, compiler_state &compil
 
 	if (SrcGlobal)
 	{
-		if (!DstGlobal || compiler.supervisor_mode())
+		if (check_h && (!DstGlobal || compiler.supervisor_mode()))
 		{
-			const int highglobal = compiler.next_label();
-			const int done = compiler.next_label();
+			uml::code_label const highglobal = compiler.next_label();
+			uml::code_label const done = compiler.next_label();
 
 			UML_TEST(block, I2, H_MASK);
 			UML_JMPc(block, uml::COND_NZ, highglobal);
@@ -1367,15 +1381,18 @@ void hyperstone_device::generate_mov(drcuml_block &block, compiler_state &compil
 		UML_LOAD(block, I0, (void *)m_core->local_regs, I0, SIZE_DWORD, SCALE_x4);
 	}
 
-	UML_TEST(block, I0, ~uint32_t(0));
-	generate_update_nz(block, compiler, uml::I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		UML_TEST(block, I0, ~uint32_t(0));
+		generate_update_nz(block, compiler, desc, uml::I2);
+	}
 
 	if (DstGlobal)
 	{
-		if (compiler.supervisor_mode())
+		if (check_h && compiler.supervisor_mode())
 		{
-			const int highglobal = compiler.next_label();
-			const int done = compiler.next_label();
+			uml::code_label const highglobal = compiler.next_label();
+			uml::code_label const done = compiler.next_label();
 
 			UML_TEST(block, I2, H_MASK);
 			UML_JMPc(block, uml::COND_NZ, highglobal);
@@ -1432,15 +1449,15 @@ void hyperstone_device::generate_add(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
-	if ((desc->flags & OPFLAG_IN_DELAY_SLOT) || !compiler.check_delay())
+	if (desc->in_delay_slot() || !compiler.check_delay())
 	{
 		const bool srcpc = SrcGlobal && (src_code == PC_REGISTER);
 		const bool dstpc = DstGlobal && (dst_code == PC_REGISTER);
@@ -1455,8 +1472,11 @@ void hyperstone_device::generate_add(drcuml_block &block, compiler_state &compil
 					(BIT(result, 31) << N_SHIFT) |
 					(BIT((compiler.pc() ^ result), 31) << V_SHIFT);
 
-			UML_ROLINS(block, I2, flags, 0, M_MASK | V_MASK | N_MASK | Z_MASK | C_MASK);
-			UML_MOV(block, DRC_SR, I2);
+			if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+			{
+				UML_ROLINS(block, I2, flags, 0, M_MASK | V_MASK | N_MASK | Z_MASK | C_MASK);
+				UML_MOV(block, DRC_SR, I2);
+			}
 
 			UML_MOV(block, DRC_PC, result);
 			generate_branch(block, compiler, compiler.mode(), result, desc);
@@ -1468,8 +1488,11 @@ void hyperstone_device::generate_add(drcuml_block &block, compiler_state &compil
 
 			UML_ADD(block, I0, I0, compiler.pc());
 
-			generate_update_flags_addsub(block, compiler, uml::I2);
-			UML_MOV(block, DRC_SR, I2);
+			if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+			{
+				generate_update_flags_addsub(block, compiler, desc, uml::I2);
+				UML_MOV(block, DRC_SR, I2);
+			}
 
 			generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
 			return;
@@ -1480,7 +1503,8 @@ void hyperstone_device::generate_add(drcuml_block &block, compiler_state &compil
 
 			UML_ADD(block, I0, I0, compiler.pc());
 
-			generate_update_flags_addsub(block, compiler, uml::I2);
+			if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+				generate_update_flags_addsub(block, compiler, desc, uml::I2);
 			UML_AND(block, I2, I2, ~M_MASK);
 			UML_MOV(block, DRC_SR, I2);
 
@@ -1496,8 +1520,11 @@ void hyperstone_device::generate_add(drcuml_block &block, compiler_state &compil
 
 	UML_ADD(block, I0, I0, I1);
 
-	generate_update_flags_addsub(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_flags_addsub(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
 }
@@ -1508,21 +1535,24 @@ void hyperstone_device::generate_adds(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_src_addsub(block, compiler, SrcGlobal, src_code, uml::I1, uml::I1, uml::I2);
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I3);
 
 	UML_ADD(block, I0, I0, I1);
 
-	generate_update_flags_addsubs(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_flags_addsubs(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	generate_set_register(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
 	generate_exception_on_overflow(block, compiler, desc, uml::I2);
@@ -1548,12 +1578,15 @@ void hyperstone_device::generate_cmpb(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	if (DO_ELIDE_CONDITION_CALC && !compiler.check_delay() && !desc->z_calc_required())
+		return;
+
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, SrcGlobal, src_code, uml::I1, uml::I1);
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I3);
@@ -1569,13 +1602,13 @@ void hyperstone_device::generate_subc(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_src_addsub(block, compiler, SrcGlobal,src_code, uml::I1, uml::I1, uml::I2);
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I3);
@@ -1590,8 +1623,11 @@ void hyperstone_device::generate_subc(drcuml_block &block, compiler_state &compi
 		UML_SUB(block, I0, I0, I1);
 	}
 
-	generate_update_flags_addsubc(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_flags_addsubc(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
 }
@@ -1602,23 +1638,42 @@ void hyperstone_device::generate_sub(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
-	generate_load_src_addsub(block, compiler, SrcGlobal, src_code, uml::I1, uml::I1, uml::I2);
-	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I3);
+	if ((DstGlobal == SrcGlobal) && (src_code == dst_code) && (src_code != SR_REGISTER))
+	{
+		// used to set condition codes to vnZc with the side effect of zeroing a register
+		UML_MOV(block, I0, 0);
 
-	UML_SUB(block, I0, I0, I1);
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		{
+			UML_ROLINS(block, uml::I2, Z_MASK, 0, V_MASK | N_MASK | Z_MASK | C_MASK);
+			UML_MOV(block, DRC_SR, I2);
+		}
 
-	generate_update_flags_addsub(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+		generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, true);
+	}
+	else
+	{
+		generate_load_src_addsub(block, compiler, SrcGlobal, src_code, uml::I1, uml::I1, uml::I2);
+		generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I3);
 
-	generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
+		UML_SUB(block, I0, I0, I1);
+
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		{
+			generate_update_flags_addsub(block, compiler, desc, uml::I2);
+			UML_MOV(block, DRC_SR, I2);
+		}
+
+		generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
+	}
 }
 
 
@@ -1627,21 +1682,24 @@ void hyperstone_device::generate_subs(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_src_addsub(block, compiler, SrcGlobal, src_code, uml::I1, uml::I1, uml::I2);
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I3);
 
 	UML_SUB(block, I0, I0, I1);
 
-	generate_update_flags_addsubs(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_flags_addsubs(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	generate_set_register(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
 	generate_exception_on_overflow(block, compiler, desc, uml::I2);
@@ -1667,13 +1725,13 @@ void hyperstone_device::generate_addc(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_src_addsub(block, compiler, SrcGlobal,src_code, uml::I1, uml::I1, uml::I2);
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I3);
@@ -1688,8 +1746,11 @@ void hyperstone_device::generate_addc(drcuml_block &block, compiler_state &compi
 		UML_ADD(block, I0, I0, I1);
 	}
 
-	generate_update_flags_addsubc(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_flags_addsubc(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
 }
@@ -1700,20 +1761,23 @@ void hyperstone_device::generate_neg(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t src_code = op & 0xf;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_src_addsub(block, compiler, SrcGlobal, src_code, uml::I0, uml::I0, uml::I2);
 
 	UML_SUB(block, I0, 0, I0);
 
-	generate_update_flags_addsub(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_flags_addsub(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, true);
 }
@@ -1724,20 +1788,23 @@ void hyperstone_device::generate_negs(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t src_code = op & 0xf;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_src_addsub(block, compiler, SrcGlobal, src_code, uml::I0, uml::I0, uml::I2);
 
 	UML_SUB(block, I0, 0, I0);
 
-	generate_update_flags_addsubs(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_flags_addsubs(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	generate_set_register(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, true);
 
@@ -1822,20 +1889,23 @@ void hyperstone_device::generate_not(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t src_code = op & 0xf;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, SrcGlobal, src_code, uml::I0, uml::I0);
 
 	UML_XOR(block, I0, I0, ~uint32_t(0));
-	UML_SETc(block, uml::COND_Z, I1);
-	UML_ROLINS(block, I2, I1, Z_SHIFT, Z_MASK);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required())
+	{
+		UML_SETc(block, uml::COND_Z, I1);
+		UML_ROLINS(block, I2, I1, Z_SHIFT, Z_MASK);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, true);
 }
@@ -1846,24 +1916,22 @@ void hyperstone_device::generate_cmpi(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
-	const uint32_t dst_code = (op & 0xf0) >> 4;
+	if (DO_ELIDE_CONDITION_CALC && !compiler.check_delay() && !desc->condition_calc_required())
+		return;
 
-	uint32_t src;
-	if (ImmLong)
-		src = generate_get_immediate_s(desc);
-	else
-		src = op & 0x0f;
+	const uint16_t op = desc->opptr[0];
+	const uint32_t dst_code = (op & 0xf0) >> 4;
+	const uint32_t src = ImmLong ? desc->imm : (op & 0x0f);
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I0);
 
 	UML_CMP(block, I0, src);
 
-	generate_update_flags_cmp(block, compiler, uml::I2);
+	generate_update_flags_cmp(block, compiler, desc, uml::I2);
 	UML_MOV(block, DRC_SR, I2);
 }
 
@@ -1873,20 +1941,16 @@ void hyperstone_device::generate_movi(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
-
-	uint32_t src;
-	if (ImmLong)
-		src = generate_get_immediate_s(desc);
-	else
-		src = op & 0x0f;
+	const uint32_t src = ImmLong ? desc->imm : (op & 0x0f);
+	const bool check_h = desc->check_h() || desc->is_branch_target();
 
 	UML_MOV(block, I2, DRC_SR);
 
-	if (DstGlobal && compiler.user_mode())
+	if (check_h && DstGlobal && compiler.user_mode())
 	{
-		const int no_exception = compiler.next_label();
+		uml::code_label const no_exception = compiler.next_label();
 		UML_TEST(block, I2, H_MASK);
 		UML_JMPc(block, uml::COND_Z, no_exception);
 		generate_raise_exception(block, compiler, desc, TRAPNO_PRIVILEGE_ERROR, uml::I2);
@@ -1901,10 +1965,10 @@ void hyperstone_device::generate_movi(drcuml_block &block, compiler_state &compi
 
 	if (DstGlobal)
 	{
-		if (compiler.supervisor_mode())
+		if (check_h && compiler.supervisor_mode())
 		{
-			const int highglobal = compiler.next_label();
-			const int done = compiler.next_label();
+			uml::code_label const highglobal = compiler.next_label();
+			uml::code_label const done = compiler.next_label();
 
 			UML_TEST(block, I2, H_MASK);
 			UML_JMPc(block, uml::COND_NZ, highglobal);
@@ -1944,7 +2008,7 @@ void hyperstone_device::generate_movi(drcuml_block &block, compiler_state &compi
 		UML_AND(block, I2, I2, ~H_MASK);
 		UML_MOV(block, DRC_SR, I2);
 
-		UML_ROLAND(block, I2, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I2, I2, FP_SHIFT, 7);
 		UML_ADD(block, I2, I2, dst_code);
 		UML_AND(block, I2, I2, 0x3f);
 		UML_STORE(block, (void *)m_core->local_regs, I2, src, SIZE_DWORD, SCALE_x4);
@@ -1957,21 +2021,16 @@ void hyperstone_device::generate_addi(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const bool roundeven = !(op & 0x10f);
-
-	uint32_t src;
-	if (ImmLong)
-		src = generate_get_immediate_s(desc);
-	else
-		src = op & 0x0f;
+	const uint32_t src = ImmLong ? desc->imm : (op & 0x0f);
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
-	if (DstGlobal && (dst_code == PC_REGISTER) && ((desc->flags & OPFLAG_IN_DELAY_SLOT) || !compiler.check_delay()))
+	if (DstGlobal && (dst_code == PC_REGISTER) && (desc->in_delay_slot() || !compiler.check_delay()))
 	{
 		uint64_t result;
 		uint32_t flags;
@@ -1991,8 +2050,11 @@ void hyperstone_device::generate_addi(drcuml_block &block, compiler_state &compi
 					(BIT((compiler.pc() ^ result) & (src ^ result), 31) << V_SHIFT);
 		}
 
-		UML_ROLINS(block, I2, flags, 0, M_MASK | V_MASK | N_MASK | Z_MASK | C_MASK);
-		UML_MOV(block, DRC_SR, I2);
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		{
+			UML_ROLINS(block, I2, flags, 0, M_MASK | V_MASK | N_MASK | Z_MASK | C_MASK);
+			UML_MOV(block, DRC_SR, I2);
+		}
 
 		result = uint32_t(result) & uint32_t(1);
 		UML_MOV(block, DRC_PC, result);
@@ -2013,8 +2075,11 @@ void hyperstone_device::generate_addi(drcuml_block &block, compiler_state &compi
 
 		UML_ADD(block, I0, I0, srcp);
 
-		generate_update_flags_addsub(block, compiler, uml::I2);
-		UML_MOV(block, DRC_SR, I2);
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		{
+			generate_update_flags_addsub(block, compiler, desc, uml::I2);
+			UML_MOV(block, DRC_SR, I2);
+		}
 
 		generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
 	}
@@ -2035,26 +2100,23 @@ void hyperstone_device::generate_cmpbi(drcuml_block &block, compiler_state &comp
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	if (DO_ELIDE_CONDITION_CALC && !compiler.check_delay() && !desc->z_calc_required())
+		return;
+
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t n = ((op & 0x100) >> 4) | (op & 0x0f);
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	if (!DstGlobal || !n)
 		generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I3);
 
 	if (n)
 	{
-		uint32_t src;
-		if (n == 31)
-			src = 0x7fffffff;
-		else if (ImmLong)
-			src = generate_get_immediate_s(desc);
-		else
-			src = op & 0xf;
+		const uint32_t src = ImmLong ? desc->imm : (op & 0x0f);
 
 		if (DstGlobal)
 			UML_TEST(block, mem(&m_core->global_regs[dst_code]), src);
@@ -2065,8 +2127,8 @@ void hyperstone_device::generate_cmpbi(drcuml_block &block, compiler_state &comp
 	}
 	else
 	{
-		const int or_mask = compiler.next_label();
-		const int done = compiler.next_label();
+		uml::code_label const or_mask = compiler.next_label();
+		uml::code_label const done = compiler.next_label();
 		UML_TEST(block, I0, 0xff000000);
 		UML_JMPc(block, uml::COND_Z, or_mask);
 		UML_TEST(block, I0, 0x00ff0000);
@@ -2093,16 +2155,8 @@ void hyperstone_device::generate_andni(drcuml_block &block, compiler_state &comp
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
-
-	uint32_t src;
-	if (DRC_N_OP_MASK == 0x10f)
-		src = 0x7fffffff;
-	else if (ImmLong)
-		src = generate_get_immediate_s(desc);
-	else
-		src = op & 0x0f;
-	src = ~src;
+	const uint16_t op = desc->opptr[0];
+	const uint32_t src = ~(ImmLong ? desc->imm : (op & 0x0f));
 
 	generate_logic_op_imm<DstGlobal>(
 			block,
@@ -2118,13 +2172,8 @@ void hyperstone_device::generate_ori(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
-
-	uint32_t src;
-	if (ImmLong)
-		src = generate_get_immediate_s(desc);
-	else
-		src = op & 0x0f;
+	const uint16_t op = desc->opptr[0];
+	const uint32_t src = ImmLong ? desc->imm : (op & 0x0f);
 
 	generate_logic_op_imm<DstGlobal>(
 			block,
@@ -2140,13 +2189,8 @@ void hyperstone_device::generate_xori(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
-
-	uint32_t src;
-	if (ImmLong)
-		src = generate_get_immediate_s(desc);
-	else
-		src = op & 0x0f;
+	const uint16_t op = desc->opptr[0];
+	const uint32_t src = ImmLong ? desc->imm : (op & 0x0f);
 
 	generate_logic_op_imm<DstGlobal>(
 			block,
@@ -2162,12 +2206,12 @@ void hyperstone_device::generate_shrdi(drcuml_block &block, compiler_state &comp
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t n = HiN ? DRC_HI_N_VALUE : DRC_LO_N_VALUE;
 
 	UML_MOV(block, I2, DRC_SR);
-	UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, LOCAL, dst_code, uml::I1, uml::I4);
 	generate_load_operand(block, compiler, LOCAL, dst_code + 1, uml::I0, uml::I3);
@@ -2175,16 +2219,20 @@ void hyperstone_device::generate_shrdi(drcuml_block &block, compiler_state &comp
 	UML_DSHL(block, I1, I1, 32);
 	UML_DOR(block, I0, I0, I1);
 
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
-	if (n)
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
+	if (n && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required()))
 	{
 		UML_DROLAND(block, I1, I0, 64 - C_SHIFT + 1 - n, C_MASK);
 		UML_OR(block, I2, I2, I1);
 	}
 
 	UML_DSHR(block, I0, I0, n);
-	generate_update_nz_d(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_nz_d(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	UML_DSHR(block, I1, I0, 32);
 	UML_STORE(block, (void *)m_core->local_regs, I4, I1, SIZE_DWORD, SCALE_x4);
@@ -2196,7 +2244,7 @@ void hyperstone_device::generate_shrd(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
@@ -2206,7 +2254,7 @@ void hyperstone_device::generate_shrd(drcuml_block &block, compiler_state &compi
 	}
 
 	UML_MOV(block, I2, DRC_SR);
-	UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, LOCAL, dst_code, uml::I1, uml::I4);
 	generate_load_operand(block, compiler, LOCAL, dst_code + 1, uml::I0, uml::I5);
@@ -2216,18 +2264,25 @@ void hyperstone_device::generate_shrd(drcuml_block &block, compiler_state &compi
 
 	generate_load_operand(block, compiler, LOCAL, src_code, uml::I1, uml::I3);
 
-	const int no_shift = compiler.next_label();
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
 	UML_AND(block, I1, I1, 0x1f);
-	UML_JMPc(block, uml::COND_Z, no_shift);
-	UML_SUB(block, I3, 64 - C_SHIFT + 1, I1);
-	UML_DROLAND(block, I3, I0, I3, C_MASK);
-	UML_OR(block, I2, I2, I3);
-	UML_LABEL(block, no_shift);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required())
+	{
+		uml::code_label const no_shift = compiler.next_label();
+		UML_JMPc(block, uml::COND_Z, no_shift);
+		UML_SUB(block, I3, 64 - C_SHIFT + 1, I1);
+		UML_DROLAND(block, I3, I0, I3, C_MASK);
+		UML_OR(block, I2, I2, I3);
+		UML_LABEL(block, no_shift);
+	}
 
 	UML_DSHR(block, I0, I0, I1);
-	generate_update_nz_d(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_nz_d(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	UML_DSHR(block, I1, I0, 32);
 	UML_STORE(block, (void *)m_core->local_regs, I4, I1, SIZE_DWORD, SCALE_x4);
@@ -2239,28 +2294,35 @@ void hyperstone_device::generate_shr(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t src_code = op & 0xf;
 
 	UML_MOV(block, I2, DRC_SR);
-	UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, LOCAL, src_code, uml::I1, uml::I1);
 	generate_load_operand(block, compiler, LOCAL, dst_code, uml::I0, uml::I3);
 
-	const int no_shift = compiler.next_label();
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
 	UML_AND(block, I1, I1, 0x1f);
-	UML_JMPc(block, uml::COND_Z, no_shift);
-	UML_SUB(block, I4, 32 - C_SHIFT + 1, I1);
-	UML_ROLAND(block, I4, I0, I4, C_MASK);
-	UML_OR(block, I2, I2, I4);
-	UML_LABEL(block, no_shift);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required())
+	{
+		uml::code_label const no_shift = compiler.next_label();
+		UML_JMPc(block, uml::COND_Z, no_shift);
+		UML_SUB(block, I4, 32 - C_SHIFT + 1, I1);
+		UML_ROLAND(block, I4, I0, I4, C_MASK);
+		UML_OR(block, I2, I2, I4);
+		UML_LABEL(block, no_shift);
+	}
 
 	UML_SHR(block, I0, I0, I1);
-	generate_update_nz(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_nz(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	UML_STORE(block, (void *)m_core->local_regs, I3, I0, SIZE_DWORD, SCALE_x4);
 }
@@ -2271,26 +2333,30 @@ void hyperstone_device::generate_shri(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t n = HiN ? DRC_HI_N_VALUE : DRC_LO_N_VALUE;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I3);
 
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
-	if (n)
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
+	if (n && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required()))
 	{
 		UML_ROLAND(block, I4, I0, 32 - C_SHIFT + 1 - n, C_MASK);
 		UML_OR(block, I2, I2, I4);
 	}
 
 	UML_SHR(block, I0, I0, n);
-	generate_update_nz(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_nz(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
 }
@@ -2301,12 +2367,12 @@ void hyperstone_device::generate_sardi(drcuml_block &block, compiler_state &comp
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t n = HiN ? DRC_HI_N_VALUE : DRC_LO_N_VALUE;
 
 	UML_MOV(block, I2, DRC_SR);
-	UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, LOCAL, dst_code, uml::I1, uml::I4);
 	generate_load_operand(block, compiler, LOCAL, dst_code + 1, uml::I0, uml::I3);
@@ -2314,16 +2380,20 @@ void hyperstone_device::generate_sardi(drcuml_block &block, compiler_state &comp
 	UML_DSHL(block, I1, I1, 32);
 	UML_DOR(block, I0, I0, I1);
 
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
-	if (n)
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
+	if (n && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required()))
 	{
 		UML_DROLAND(block, I1, I0, 64 - C_SHIFT + 1 - n, C_MASK);
 		UML_OR(block, I2, I2, I1);
 	}
 
 	UML_DSAR(block, I0, I0, n);
-	generate_update_nz_d(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_nz_d(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	UML_DSHR(block, I1, I0, 32);
 	UML_STORE(block, (void *)m_core->local_regs, I4, I1, SIZE_DWORD, SCALE_x4);
@@ -2335,7 +2405,7 @@ void hyperstone_device::generate_sard(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
@@ -2345,7 +2415,7 @@ void hyperstone_device::generate_sard(drcuml_block &block, compiler_state &compi
 	}
 
 	UML_MOV(block, I2, DRC_SR);
-	UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, LOCAL, dst_code, uml::I1, uml::I4);
 	generate_load_operand(block, compiler, LOCAL, dst_code + 1, uml::I0, uml::I5);
@@ -2355,18 +2425,25 @@ void hyperstone_device::generate_sard(drcuml_block &block, compiler_state &compi
 
 	generate_load_operand(block, compiler, LOCAL, src_code, uml::I1, uml::I3);
 
-	const int no_shift = compiler.next_label();
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
 	UML_AND(block, I1, I1, 0x1f);
-	UML_JMPc(block, uml::COND_Z, no_shift);
-	UML_SUB(block, I3, 64 - C_SHIFT + 1, I1);
-	UML_DROLAND(block, I3, I0, I3, C_MASK);
-	UML_OR(block, I2, I2, I3);
-	UML_LABEL(block, no_shift);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required())
+	{
+		uml::code_label const no_shift = compiler.next_label();
+		UML_JMPc(block, uml::COND_Z, no_shift);
+		UML_SUB(block, I3, 64 - C_SHIFT + 1, I1);
+		UML_DROLAND(block, I3, I0, I3, C_MASK);
+		UML_OR(block, I2, I2, I3);
+		UML_LABEL(block, no_shift);
+	}
 
 	UML_DSAR(block, I0, I0, I1);
-	generate_update_nz_d(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_nz_d(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	UML_DSHR(block, I1, I0, 32);
 	UML_STORE(block, (void *)m_core->local_regs, I4, I1, SIZE_DWORD, SCALE_x4);
@@ -2378,28 +2455,35 @@ void hyperstone_device::generate_sar(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t src_code = op & 0xf;
 
 	UML_MOV(block, I2, DRC_SR);
-	UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, LOCAL, src_code, uml::I1, uml::I1);
 	generate_load_operand(block, compiler, LOCAL, dst_code, uml::I0, uml::I3);
 
-	const int no_shift = compiler.next_label();
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
 	UML_AND(block, I1, I1, 0x1f);
-	UML_JMPc(block, uml::COND_Z, no_shift);
-	UML_SUB(block, I4, 32 - C_SHIFT + 1, I1);
-	UML_ROLAND(block, I4, I0, I4, C_MASK);
-	UML_OR(block, I2, I2, I4);
-	UML_LABEL(block, no_shift);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required())
+	{
+		uml::code_label const no_shift = compiler.next_label();
+		UML_JMPc(block, uml::COND_Z, no_shift);
+		UML_SUB(block, I4, 32 - C_SHIFT + 1, I1);
+		UML_ROLAND(block, I4, I0, I4, C_MASK);
+		UML_OR(block, I2, I2, I4);
+		UML_LABEL(block, no_shift);
+	}
 
 	UML_SAR(block, I0, I0, I1);
-	generate_update_nz(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_nz(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	UML_STORE(block, (void *)m_core->local_regs, I3, I0, SIZE_DWORD, SCALE_x4);
 }
@@ -2410,26 +2494,30 @@ void hyperstone_device::generate_sari(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t n = HiN ? DRC_HI_N_VALUE : DRC_LO_N_VALUE;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I3);
 
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
-	if (n)
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK));
+	if (n && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required()))
 	{
 		UML_ROLAND(block, I4, I0, 32 - C_SHIFT + 1 - n, C_MASK);
 		UML_OR(block, I2, I2, I4);
 	}
 
 	UML_SAR(block, I0, I0, n);
-	generate_update_nz(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+	{
+		generate_update_nz(block, compiler, desc, uml::I2);
+		UML_MOV(block, DRC_SR, I2);
+	}
 
 	generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
 }
@@ -2440,33 +2528,35 @@ void hyperstone_device::generate_shldi(drcuml_block &block, compiler_state &comp
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t n = HiN ? DRC_HI_N_VALUE : DRC_LO_N_VALUE;
 
 	UML_MOV(block, I2, DRC_SR);
-	UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, LOCAL, dst_code, uml::I1, uml::I4);
 	generate_load_operand(block, compiler, LOCAL, dst_code + 1, uml::I0, uml::I5);
 
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK | V_MASK));
-	if (n)
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK | V_MASK));
+	if (n && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required() || desc->v_calc_required()))
 		UML_SHR(block, I3, I1, 32 - n);
 
 	UML_DSHL(block, I1, I1, 32);
 	UML_DOR(block, I0, I0, I1);
 
-	if (n)
+	if (n && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required()))
 	{
 		UML_ROLAND(block, I1, I3, C_SHIFT, C_MASK);
 		UML_OR(block, I2, I2, I1);
 	}
 
 	UML_DSHL(block, I0, I0, n);
-	generate_update_nz_d(block, compiler, uml::I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		generate_update_nz_d(block, compiler, desc, uml::I2);
 
-	if (n)
+	if (n && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required()))
 	{
 		UML_DTEST(block, I0, ~uint64_t(0));
 		UML_MOV(block, I1, util::make_bitmask<uint32_t>(n));
@@ -2477,7 +2567,8 @@ void hyperstone_device::generate_shldi(drcuml_block &block, compiler_state &comp
 		UML_OR(block, I2, I2, I1);
 	}
 
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_MOV(block, DRC_SR, I2);
 
 	UML_DSHR(block, I1, I0, 32);
 	UML_STORE(block, (void *)m_core->local_regs, I4, I1, SIZE_DWORD, SCALE_x4);
@@ -2489,7 +2580,7 @@ void hyperstone_device::generate_shld(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
@@ -2499,7 +2590,7 @@ void hyperstone_device::generate_shld(drcuml_block &block, compiler_state &compi
 	}
 
 	UML_MOV(block, I2, DRC_SR);
-	UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, LOCAL, dst_code, uml::I1, uml::I5);
 	generate_load_operand(block, compiler, LOCAL, dst_code + 1, uml::I0, uml::I6);
@@ -2509,31 +2600,44 @@ void hyperstone_device::generate_shld(drcuml_block &block, compiler_state &compi
 
 	generate_load_operand(block, compiler, LOCAL, src_code, uml::I1, uml::I3);
 
-	const int no_shift = compiler.next_label();
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK | V_MASK));
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK | V_MASK));
 	UML_AND(block, I1, I1, 0x1f);
-	UML_JMPc(block, uml::COND_Z, no_shift);
-	UML_SUB(block, I3, 64, I1);
-	UML_DSHR(block, I4, I0, I3);
-	UML_ROLINS(block, I2, I4, C_SHIFT, C_MASK);
-	UML_LABEL(block, no_shift);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required() || desc->v_calc_required())
+	{
+		uml::code_label const no_shift = compiler.next_label();
+		UML_JMPc(block, uml::COND_Z, no_shift);
+		UML_SUB(block, I3, 64, I1);
+		UML_DSHR(block, I4, I0, I3);
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required())
+			UML_ROLINS(block, I2, I4, C_SHIFT, C_MASK);
+		UML_LABEL(block, no_shift);
+	}
 
 	UML_DSHL(block, I0, I0, I1);
 
-	const int no_overflow = compiler.next_label();
-	UML_TEST(block, I1, ~uint32_t(0));
-	UML_JMPc(block, uml::COND_Z, no_overflow);
-	UML_SHR(block, I1, ~uint32_t(0), I3);
-	UML_DTEST(block, I0, ~uint64_t(0));
-	UML_MOVc(block, uml::COND_NS, I1, 0);
-	UML_CMP(block, I4, I1);
-	UML_JMPc(block, uml::COND_E, no_overflow);
-	UML_OR(block, I2, I2, V_MASK);
-	UML_LABEL(block, no_overflow);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+	{
+		uml::code_label const no_overflow = compiler.next_label();
+		UML_TEST(block, I1, ~uint32_t(0));
+		UML_JMPc(block, uml::COND_Z, no_overflow);
+		UML_SHR(block, I1, ~uint32_t(0), I3);
+		UML_DTEST(block, I0, ~uint64_t(0));
+		UML_MOVc(block, uml::COND_NS, I1, 0);
+		UML_CMP(block, I4, I1);
+		UML_JMPc(block, uml::COND_E, no_overflow);
+		UML_OR(block, I2, I2, V_MASK);
+		UML_LABEL(block, no_overflow);
+	}
 
-	UML_DTEST(block, I0, I0);
-	generate_update_nz_d(block, compiler, uml::I2);
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->z_calc_required() || desc->n_calc_required())
+	{
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+			UML_DTEST(block, I0, I0);
+		generate_update_nz_d(block, compiler, desc, uml::I2);
+	}
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_MOV(block, DRC_SR, I2);
 
 	UML_DSHR(block, I1, I0, 32);
 	UML_STORE(block, (void *)m_core->local_regs, I5, I1, SIZE_DWORD, SCALE_x4);
@@ -2545,14 +2649,12 @@ void hyperstone_device::generate_shl(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t src_code = op & 0xf;
 
-	UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
-
 	UML_MOV(block, I2, DRC_SR);
-	UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	if (dst_code != src_code)
 	{
@@ -2566,26 +2668,39 @@ void hyperstone_device::generate_shl(drcuml_block &block, compiler_state &compil
 		UML_AND(block, I1, I0, 0x1f);
 	}
 
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK | V_MASK));
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK | V_MASK));
 
-	UML_SUB(block, I4, 32, I1);
-	UML_SHR(block, I5, ~uint32_t(0), I4);
-	UML_SHR(block, I4, I0, I4);
-	UML_TEST(block, I1, 0xffffffff);
-	UML_MOVc(block, uml::COND_Z, I4, 0);
-	UML_MOVc(block, uml::COND_Z, I5, 0);
-	UML_ROLINS(block, I2, I4, C_SHIFT, C_MASK);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required() || desc->v_calc_required())
+	{
+		UML_SUB(block, I4, 32, I1);
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+			UML_SHR(block, I5, ~uint32_t(0), I4);
+		UML_SHR(block, I4, I0, I4);
+		UML_TEST(block, I1, 0xffffffff);
+		UML_MOVc(block, uml::COND_Z, I4, 0);
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+			UML_MOVc(block, uml::COND_Z, I5, 0);
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required())
+			UML_ROLINS(block, I2, I4, C_SHIFT, C_MASK);
+	}
 
 	UML_SHL(block, I0, I0, I1);
-	UML_MOVc(block, uml::COND_NS, I5, 0);
-	generate_update_nz(block, compiler, uml::I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+		UML_MOVc(block, uml::COND_NS, I5, 0);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		generate_update_nz(block, compiler, desc, uml::I2);
 
-	UML_CMP(block, I4, I5);
-	UML_MOV(block, I1, V_MASK);
-	UML_MOVc(block, uml::COND_E, I1, 0);
-	UML_OR(block, I2, I2, I1);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+	{
+		UML_CMP(block, I4, I5);
+		UML_MOV(block, I1, V_MASK);
+		UML_MOVc(block, uml::COND_E, I1, 0);
+		UML_OR(block, I2, I2, I1);
+	}
 
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_MOV(block, DRC_SR, I2);
 
 	UML_STORE(block, (void *)m_core->local_regs, I3, I0, SIZE_DWORD, SCALE_x4);
 }
@@ -2596,33 +2711,42 @@ void hyperstone_device::generate_shli(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t n = HiN ? DRC_HI_N_VALUE : DRC_LO_N_VALUE;
 
 	UML_MOV(block, I2, DRC_SR);
 	if (!DstGlobal)
-		UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I0, uml::I3);
 
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK | V_MASK));
-	if (n)
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK | V_MASK));
+	if (n && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required() || desc->v_calc_required()))
 	{
-		UML_SHR(block, I4, I0, 32 - n);
-		UML_MOV(block, I5, util::make_bitmask<uint32_t>(n));
-		UML_ROLAND(block, I1, I4, C_SHIFT, C_MASK);
-		UML_OR(block, I2, I2, I1);
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+		{
+			UML_SHR(block, I4, I0, 32 - n);
+			UML_MOV(block, I5, util::make_bitmask<uint32_t>(n));
+			if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required())
+				UML_ROLAND(block, I1, I4, C_SHIFT, C_MASK);
+		}
+		else
+		{
+			UML_ROLAND(block, I1, I0, n + C_SHIFT, C_MASK);
+		}
+		if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required())
+			UML_OR(block, I2, I2, I1);
 	}
 
 	UML_SHL(block, I0, I0, n);
-	if (n)
-	{
+	if (n && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required()))
 		UML_MOVc(block, uml::COND_NS, I5, 0);
-	}
-	generate_update_nz(block, compiler, uml::I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		generate_update_nz(block, compiler, desc, uml::I2);
 
-	if (n)
+	if (n && (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required()))
 	{
 		UML_CMP(block, I4, I5);
 		UML_MOV(block, I1, V_MASK);
@@ -2630,7 +2754,8 @@ void hyperstone_device::generate_shli(drcuml_block &block, compiler_state &compi
 		UML_OR(block, I2, I2, I1);
 	}
 
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_MOV(block, DRC_SR, I2);
 
 	generate_set_dst(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I3, false);
 }
@@ -2640,11 +2765,11 @@ void hyperstone_device::generate_testlz(drcuml_block &block, compiler_state &com
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t src_code = op & 0xf;
 
-	UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, LOCAL, src_code, uml::I0, uml::I0);
 
@@ -2658,12 +2783,12 @@ void hyperstone_device::generate_rol(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t src_code = op & 0xf;
 
 	UML_MOV(block, I2, DRC_SR);
-	UML_ROLAND(block, I3, I2, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, I2, FP_SHIFT, 7);
 
 	if (dst_code != src_code)
 	{
@@ -2677,26 +2802,38 @@ void hyperstone_device::generate_rol(drcuml_block &block, compiler_state &compil
 		UML_AND(block, I1, I0, 0x1f);
 	}
 
-	UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK | V_MASK));
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_AND(block, I2, I2, ~(C_MASK | Z_MASK | N_MASK | V_MASK));
 
-	UML_SUB(block, I4, 32, I1);
-	UML_SHR(block, I4, ~uint32_t(0), I4);
-	UML_TEST(block, I1, 0xffffffff);
-	UML_MOVc(block, uml::COND_Z, I4, 0);
-	UML_MOV(block, I5, I4);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required() || desc->v_calc_required())
+	{
+		UML_SUB(block, I4, 32, I1);
+		UML_SHR(block, I4, ~uint32_t(0), I4);
+		UML_TEST(block, I1, 0xffffffff);
+		UML_MOVc(block, uml::COND_Z, I4, 0);
+		UML_MOV(block, I5, I4);
+	}
 
 	UML_ROL(block, I0, I0, I1);
-	UML_MOVc(block, uml::COND_NS, I4, 0);
-	generate_update_nz(block, compiler, uml::I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+		UML_MOVc(block, uml::COND_NS, I4, 0);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		generate_update_nz(block, compiler, desc, uml::I2);
 
-	UML_AND(block, I1, I5, I0);
-	UML_ROLINS(block, I2, I1, C_SHIFT, C_MASK);
-	UML_CMP(block, I4, I1);
-	UML_MOV(block, I1, V_MASK);
-	UML_MOVc(block, uml::COND_E, I1, 0);
-	UML_OR(block, I2, I2, I1);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required() || desc->v_calc_required())
+		UML_AND(block, I1, I5, I0);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->c_calc_required())
+		UML_ROLINS(block, I2, I1, C_SHIFT, C_MASK);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->v_calc_required())
+	{
+		UML_CMP(block, I4, I1);
+		UML_MOV(block, I1, V_MASK);
+		UML_MOVc(block, uml::COND_E, I1, 0);
+		UML_OR(block, I2, I2, I1);
+	}
 
-	UML_MOV(block, DRC_SR, I2);
+	if (!DO_ELIDE_CONDITION_CALC || compiler.check_delay() || desc->condition_calc_required())
+		UML_MOV(block, DRC_SR, I2);
 
 	UML_STORE(block, (void *)m_core->local_regs, I3, I0, SIZE_DWORD, SCALE_x4);
 }
@@ -2705,7 +2842,7 @@ void hyperstone_device::generate_rol(drcuml_block &block, compiler_state &compil
 template <hyperstone_device::reg_bank DstGlobal, hyperstone_device::reg_bank SrcGlobal>
 void hyperstone_device::generate_ldxx1(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc)
 {
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t srcf_code = src_code + 1;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
@@ -2713,7 +2850,7 @@ void hyperstone_device::generate_ldxx1(drcuml_block &block, compiler_state &comp
 	const auto [sub_type, extra_s] = generate_get_d_code_dis(desc);
 
 	if (!DstGlobal || !SrcGlobal)
-		UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	const uml::parameter dstp = generate_load_address_ad(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I0);
 
@@ -2848,7 +2985,7 @@ void hyperstone_device::generate_ldxx1(drcuml_block &block, compiler_state &comp
 template <hyperstone_device::reg_bank DstGlobal, hyperstone_device::reg_bank SrcGlobal>
 void hyperstone_device::generate_ldxx2(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc)
 {
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t srcf_code = src_code + 1;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
@@ -2862,7 +2999,7 @@ void hyperstone_device::generate_ldxx2(drcuml_block &block, compiler_state &comp
 	}
 
 	if (!DstGlobal || !SrcGlobal)
-		UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	generate_load_address_ns(block, compiler, desc, DstGlobal, dst_code, uml::I6, uml::I2, sub_type, extra_s);
 
@@ -2962,13 +3099,13 @@ void hyperstone_device::generate_ldxx2(drcuml_block &block, compiler_state &comp
 				{
 					UML_MOV(block, I7, mem(&m_core->clock_cycles_3));
 
-					const int below_sp = compiler.next_label();
-					const int done = compiler.next_label();
+					uml::code_label const below_sp = compiler.next_label();
+					uml::code_label const done = compiler.next_label();
 
 					UML_CMP(block, I6, mem(&m_core->global_regs[SP_REGISTER]));
 					UML_JMPc(block, uml::COND_B, below_sp);
 
-					UML_ROLAND(block, I0, I6, 32 - 2, 0x3f);
+					UML_BFXU(block, I0, I6, 2, 6);
 					UML_LOAD(block, I1, (void *)m_core->local_regs, I0, SIZE_DWORD, SCALE_x4);
 					UML_JMP(block, done);
 
@@ -2997,14 +3134,14 @@ void hyperstone_device::generate_ldxx2(drcuml_block &block, compiler_state &comp
 template <hyperstone_device::reg_bank DstGlobal, hyperstone_device::reg_bank SrcGlobal>
 void hyperstone_device::generate_stxx1(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc)
 {
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
 	const auto [sub_type, extra_s] = generate_get_d_code_dis(desc);
 
 	if (!DstGlobal || !SrcGlobal)
-		UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	const uml::parameter dstp = generate_load_address_ad(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I0);
 
@@ -3032,7 +3169,7 @@ void hyperstone_device::generate_stxx1(drcuml_block &block, compiler_state &comp
 
 			if (sub_type == 0)
 			{
-				const int no_exception = compiler.next_label();
+				uml::code_label const no_exception = compiler.next_label();
 				UML_TEST(block, I1, 0xffffff00);
 				UML_JMPc(block, uml::COND_Z, no_exception);
 				UML_SEXT(block, I0, I1, SIZE_BYTE);
@@ -3050,7 +3187,7 @@ void hyperstone_device::generate_stxx1(drcuml_block &block, compiler_state &comp
 
 			if (extra_s & 1)
 			{
-				const int no_exception = compiler.next_label();
+				uml::code_label const no_exception = compiler.next_label();
 				UML_TEST(block, I1, 0xffff0000);
 				UML_JMPc(block, uml::COND_Z, no_exception);
 				UML_SEXT(block, I0, I1, SIZE_WORD);
@@ -3124,7 +3261,7 @@ void hyperstone_device::generate_stxx1(drcuml_block &block, compiler_state &comp
 template <hyperstone_device::reg_bank DstGlobal, hyperstone_device::reg_bank SrcGlobal>
 void hyperstone_device::generate_stxx2(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc)
 {
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
@@ -3138,7 +3275,7 @@ void hyperstone_device::generate_stxx2(drcuml_block &block, compiler_state &comp
 	}
 
 	if (!DstGlobal || !SrcGlobal)
-		UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	generate_load_address_ns(block, compiler, desc, DstGlobal, dst_code, uml::I0, uml::I6, sub_type, extra_s);
 
@@ -3171,7 +3308,7 @@ void hyperstone_device::generate_stxx2(drcuml_block &block, compiler_state &comp
 
 			if (sub_type == 0)
 			{
-				const int no_exception = compiler.next_label();
+				uml::code_label const no_exception = compiler.next_label();
 				UML_TEST(block, I1, 0xffffff00);
 				UML_JMPc(block, uml::COND_Z, no_exception);
 				UML_SEXT(block, I0, I1, SIZE_BYTE);
@@ -3196,7 +3333,7 @@ void hyperstone_device::generate_stxx2(drcuml_block &block, compiler_state &comp
 
 			if (extra_s & 1)
 			{
-				const int no_exception = compiler.next_label();
+				uml::code_label const no_exception = compiler.next_label();
 				UML_TEST(block, I1, 0xffff0000);
 				UML_JMPc(block, uml::COND_Z, no_exception);
 				UML_SEXT(block, I0, I1, SIZE_WORD);
@@ -3249,14 +3386,14 @@ void hyperstone_device::generate_stxx2(drcuml_block &block, compiler_state &comp
 				{
 					UML_MOV(block, I7, mem(&m_core->clock_cycles_3));
 
-					int less_than_sp = compiler.next_label();
-					int store_done = compiler.next_label();
+					uml::code_label const less_than_sp = compiler.next_label();
+					uml::code_label const store_done = compiler.next_label();
 
 					UML_MOV(block, I5, I0);
 					UML_CMP(block, I5, mem(&SP));
 					UML_JMPc(block, uml::COND_B, less_than_sp);
 
-					UML_ROLAND(block, I4, I0, 30, 0x3f);
+					UML_BFXU(block, I4, I0, 2, 6);
 					UML_STORE(block, (void *)m_core->local_regs, I4, I1, SIZE_DWORD, SCALE_x4);
 					UML_JMP(block, store_done);
 
@@ -3283,7 +3420,7 @@ void hyperstone_device::generate_mulsu(drcuml_block &block, compiler_state &comp
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_36));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t dstf_code = dst_code + 1;
 	const uint32_t src_code = op & 0xf;
@@ -3295,7 +3432,7 @@ void hyperstone_device::generate_mulsu(drcuml_block &block, compiler_state &comp
 	}
 
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, SrcGlobal, src_code, uml::I0, uml::I4);
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I1, uml::I6);
@@ -3323,7 +3460,7 @@ void hyperstone_device::generate_mulsu(drcuml_block &block, compiler_state &comp
 		UML_STORE(block, (void *)m_core->local_regs, I5, I4, SIZE_DWORD, SCALE_x4);
 	}
 
-	int done = compiler.next_label();
+	uml::code_label const done = compiler.next_label();
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_6));
 	if (SIGNED == IS_SIGNED)
 	{
@@ -3352,7 +3489,7 @@ void hyperstone_device::generate_mulsu(drcuml_block &block, compiler_state &comp
 template <hyperstone_device::reg_bank DstGlobal, hyperstone_device::reg_bank SrcGlobal>
 void hyperstone_device::generate_mul(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc)
 {
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
@@ -3363,14 +3500,14 @@ void hyperstone_device::generate_mul(drcuml_block &block, compiler_state &compil
 	}
 
 	if (!SrcGlobal || !DstGlobal)
-		UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+		UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	generate_load_operand(block, compiler, SrcGlobal, src_code, uml::I0, uml::I1);
 	generate_load_operand(block, compiler, DstGlobal, dst_code, uml::I1, uml::I6);
 
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_3));
-	const int add_cycles = compiler.next_label();
-	const int set_cycles = compiler.next_label();
+	uml::code_label const add_cycles = compiler.next_label();
+	uml::code_label const set_cycles = compiler.next_label();
 	UML_CMP(block, I0, 0xffff8000);
 	UML_JMPc(block, uml::COND_L, add_cycles);
 	UML_CMP(block, I0, 0x00008000);
@@ -3402,7 +3539,7 @@ void hyperstone_device::generate_set(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 	const uint32_t n = op & 0xf;
 
@@ -3434,16 +3571,15 @@ void hyperstone_device::generate_set(drcuml_block &block, compiler_state &compil
 	{
 		if (n == 0)
 		{
-			int no_low_bit = compiler.next_label();
 			UML_MOV(block, I1, mem(&m_core->global_regs[SP_REGISTER]));
+			UML_MOV(block, I2, DRC_SR);
 			UML_AND(block, I0, I1, 0xfffffe00);
-			UML_ROLINS(block, I0, DRC_SR, 32 - FP_SHIFT + 2, 0x000001fc);
-			UML_TEST(block, I1, 0x100);
-			UML_JMPc(block, uml::COND_Z, no_low_bit);
-			UML_TEST(block, DRC_SR, 0x80000000);
-			UML_JMPc(block, uml::COND_NZ, no_low_bit);
-			UML_OR(block, I0, I0, 1);
-			UML_LABEL(block, no_low_bit);
+			UML_ROLAND(block, I1, I1, 1, 0x00000200);
+			UML_ROLINS(block, I0, I2, 32 - FP_SHIFT + 2, 0x000001fc);
+			UML_SHR(block, I2, I2, 31 - 9);
+			UML_XOR(block, I2, I2, 0xffffffff);
+			UML_AND(block, I1, I1, I2);
+			UML_ADD(block, I0, I0, I1);
 		}
 		else if (n >= 2)
 		{
@@ -3469,9 +3605,9 @@ void hyperstone_device::generate_set(drcuml_block &block, compiler_state &compil
 	}
 	else
 	{
-		UML_ROLAND(block, I1, DRC_SR, 32 - FP_SHIFT, 0x7f);
-		UML_ADD(block, I2, I1, dst_code);
-		UML_AND(block, I3, I2, 0x3f);
+		UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
+		UML_ADD(block, I3, I3, dst_code);
+		UML_AND(block, I3, I3, 0x3f);
 		UML_STORE(block, (void *)m_core->local_regs, I3, I0, SIZE_DWORD, SCALE_x4);
 	}
 }
@@ -3482,11 +3618,11 @@ void hyperstone_device::generate_ldwr(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
-	UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	if (SrcGlobal || (src_code != dst_code))
 		generate_load_address_rp(block, compiler, desc, dst_code, uml::I0, uml::I2, 0);
@@ -3507,11 +3643,11 @@ void hyperstone_device::generate_lddr(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
-	UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	if (!SrcGlobal && (src_code != dst_code))
 		generate_load_address_rp(block, compiler, desc, dst_code, uml::I0, uml::I2, 0);
@@ -3553,11 +3689,11 @@ void hyperstone_device::generate_ldwp(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
-	UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	if (SrcGlobal || (src_code != dst_code))
 		generate_load_address_rp(block, compiler, desc, dst_code, uml::I4, uml::I2, 4);
@@ -3585,11 +3721,11 @@ void hyperstone_device::generate_lddp(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
-	UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	if (SrcGlobal || (src_code != dst_code))
 		generate_load_address_rp(block, compiler, desc, dst_code, uml::I4, uml::I2, 8);
@@ -3637,11 +3773,11 @@ void hyperstone_device::generate_stwr(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
-	UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	if (SrcGlobal || (src_code != dst_code))
 		generate_load_address_rp(block, compiler, desc, dst_code, uml::I0, uml::I2, 0);
@@ -3671,11 +3807,11 @@ void hyperstone_device::generate_stdr(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
-	UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	if (SrcGlobal || (src_code != dst_code))
 		generate_load_address_rp(block, compiler, desc, dst_code, uml::I0, uml::I2, 0);
@@ -3722,11 +3858,11 @@ void hyperstone_device::generate_stwp(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
-	UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	if (SrcGlobal || (src_code != dst_code))
 		generate_load_address_rp(block, compiler, desc, dst_code, uml::I4, uml::I2, 4);
@@ -3767,11 +3903,11 @@ void hyperstone_device::generate_stdp(drcuml_block &block, compiler_state &compi
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
-	UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	if (SrcGlobal || (src_code != dst_code))
 		generate_load_address_rp(block, compiler, desc, dst_code, uml::I4, uml::I2, 8);
@@ -3835,11 +3971,11 @@ void hyperstone_device::generate_stdp(drcuml_block &block, compiler_state &compi
 template <hyperstone_device::branch_condition Condition, hyperstone_device::condition_set CondSet>
 void hyperstone_device::generate_b(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc)
 {
-	static const uint32_t condition_masks[6] = { V_MASK, Z_MASK, C_MASK, C_MASK | Z_MASK, N_MASK, N_MASK | Z_MASK };
+	constexpr uint32_t condition_masks[6] = { V_MASK, Z_MASK, C_MASK, C_MASK | Z_MASK, N_MASK, N_MASK | Z_MASK };
 
 	uml::condition_t condition = CondSet ? uml::COND_Z : uml::COND_NZ;
 
-	const int skip = compiler.next_label();
+	uml::code_label const skip = compiler.next_label();
 	UML_TEST(block, DRC_SR, condition_masks[Condition]);
 	UML_JMPc(block, condition, skip);
 	generate_br(block, compiler, desc);
@@ -3853,7 +3989,7 @@ void hyperstone_device::generate_br(drcuml_block &block, compiler_state &compile
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint32_t target = generate_get_pcrel(desc);
+	const uint32_t target = desc->imm;
 
 	UML_ADD(block, DRC_PC, DRC_PC, target);
 	UML_AND(block, DRC_SR, DRC_SR, ~M_MASK);
@@ -3866,9 +4002,9 @@ void hyperstone_device::generate_br(drcuml_block &block, compiler_state &compile
 template <hyperstone_device::branch_condition Condition, hyperstone_device::condition_set CondSet>
 void hyperstone_device::generate_db(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc)
 {
-	static const uint32_t condition_masks[6] = { V_MASK, Z_MASK, C_MASK, C_MASK | Z_MASK, N_MASK, N_MASK | Z_MASK };
-	const int skip_jump = compiler.next_label();
-	const int done = compiler.next_label();
+	constexpr uint32_t condition_masks[6] = { V_MASK, Z_MASK, C_MASK, C_MASK | Z_MASK, N_MASK, N_MASK | Z_MASK };
+	uml::code_label const skip_jump = compiler.next_label();
+	uml::code_label const done = compiler.next_label();
 
 	UML_TEST(block, DRC_SR, condition_masks[Condition]);
 	if (CondSet)
@@ -3877,12 +4013,14 @@ void hyperstone_device::generate_db(drcuml_block &block, compiler_state &compile
 		UML_JMPc(block, uml::COND_NZ, skip_jump);
 
 	generate_dbr(block, compiler, desc);
-	UML_JMP(block, done);
+	if (!desc->delay.first())
+		UML_JMP(block, done);
 
 	UML_LABEL(block, skip_jump);
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	UML_LABEL(block, done);
+	if (!desc->delay.first())
+		UML_LABEL(block, done);
 }
 
 
@@ -3890,7 +4028,7 @@ void hyperstone_device::generate_dbr(drcuml_block &block, compiler_state &compil
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_2));
 
-	const uint32_t target = generate_get_pcrel(desc);
+	const uint32_t target = desc->imm;
 
 	UML_ADD(block, I0, DRC_PC, target);
 	UML_MOV(block, mem(&m_core->delay_slot), 1);
@@ -3931,19 +4069,21 @@ void hyperstone_device::generate_dbr(drcuml_block &block, compiler_state &compil
 		{
 			UML_MOV(block, mem(&m_core->delay_slot_taken), 0);
 			generate_update_cycles(block);
-			if (desc->flags & OPFLAG_INTRABLOCK_BRANCH)
+			if (desc->intrablock_branch())
 				UML_JMP(block, desc->targetpc | 0x80000000);
 			else
 				UML_HASHJMP(block, compiler.mode(), desc->targetpc, *m_nocode);
 		}
 		else
 		{
-			UML_MOV(block, mem(&m_core->arg0), delayslot->opptr.w[0]);
+			UML_MOV(block, mem(&m_core->arg0), delayslot->opptr[0]);
 			UML_CALLC(block, &c_funcs::unimplemented, this);
 		}
 	}
-
-	compiler.m_check_delay = 2;
+	else
+	{
+		compiler.m_check_delay = 2;
+	}
 }
 
 
@@ -3951,31 +4091,30 @@ void hyperstone_device::generate_frame(drcuml_block &block, compiler_state &comp
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
 	UML_MOV(block, I2, DRC_SR);                                // I2 = SR
-	UML_ROLAND(block, I1, I2, 32 - FP_SHIFT, 0x7f);            // I1 = FP -= Ls
+	UML_BFXU(block, I1, I2, FP_SHIFT, 7);                      // I1 = FP -= Ls
 	UML_SUB(block, I1, I1, op & 0xf);
 	UML_ROLAND(block, I0, I1, FP_SHIFT, FP_MASK);
 	UML_OR(block, I0, I0, dst_code << FL_SHIFT);               // FL = Ld
 	UML_ROLINS(block, I2, I0, 0, FP_MASK | FL_MASK | M_MASK);  // clear M as well
 	UML_MOV(block, DRC_SR, I2);                                // update SR
 
-	const int done = compiler.next_label();
+	uml::code_label const done = compiler.next_label();
 	UML_AND(block, I0, mem(&SP), ~uint32_t(3));
 	UML_ADD(block, I1, I1, dst_code ? dst_code : 16);          // difference = ((SP & 0x1fc) >> 2) + (64 - 10) - ((GET_FP - SRC_CODE) + GET_FL)
 	UML_ROLAND(block, I3, I0, 30, 0x7f);
 	UML_ADD(block, I3, I3, (64 - 10));
 	UML_SUB(block, I3, I3, I1);
-	UML_SHL(block, I3, I3, 32 - 7);                            // sign-extend 7-bit value
-	UML_SAR(block, I3, I3, 32 - 7);
+	UML_BFXS(block, I3, I3, 0, 7);                             // sign-extend 7-bit value
 	UML_JMPc(block, uml::COND_NS, done);
 
 	UML_CMP(block, I0, mem(&UB));                              // check stack pointer against upper bound
 	UML_SETc(block, uml::COND_AE, I4);
 
-	const int push_next = compiler.next_label();
+	uml::code_label const push_next = compiler.next_label();
 	UML_LABEL(block, push_next);
 	UML_AND(block, I2, I0, 0x3f << 2);
 	UML_LOAD(block, I1, (void *)m_core->local_regs, I2, SIZE_DWORD, SCALE_x1);
@@ -3999,38 +4138,14 @@ void hyperstone_device::generate_call(drcuml_block &block, compiler_state &compi
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 	UML_ROLINS(block, DRC_SR, ((desc->length >> 1) << ILC_SHIFT) | P_MASK, 0, ILC_MASK | P_MASK);
 
-	const uint16_t op = desc->opptr.w[0];
-	uint16_t imm_1 = m_pr16(desc->pc + 2);
-
-	int32_t extra_s = 0;
-
-	if (imm_1 & 0x8000)
-	{
-		uint16_t imm_2 = m_pr16(desc->pc + 4);
-
-		extra_s = imm_2;
-		extra_s |= ((imm_1 & 0x3fff) << 16);
-
-		if (imm_1 & 0x4000)
-			extra_s |= 0xc0000000;
-	}
-	else
-	{
-		extra_s = imm_1 & 0x3fff;
-
-		if (imm_1 & 0x4000)
-			extra_s |= 0xffffc000;
-	}
-
-	UML_MOV(block, I1, extra_s);
-
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	uint32_t dst_code = (op & 0xf0) >> 4;
 
 	if (!dst_code)
 		dst_code = 16;
 
-	UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	if (SrcGlobal)
 	{
@@ -4061,7 +4176,7 @@ void hyperstone_device::generate_call(drcuml_block &block, compiler_state &compi
 	UML_ROLINS(block, DRC_SR, 6, FL_SHIFT, FL_MASK);
 	UML_AND(block, DRC_SR, DRC_SR, ~M_MASK);
 
-	UML_ADD(block, I2, I2, extra_s & ~uint32_t(1));
+	UML_ADD(block, I2, I2, desc->imm & ~uint32_t(1));
 	UML_MOV(block, DRC_PC, I2);
 
 	UML_MOV(block, mem(&m_core->intblock), 2);
@@ -4083,13 +4198,13 @@ void hyperstone_device::generate_trap_op(drcuml_block &block, compiler_state &co
 		false, false, false, false, true, false, true, false, true, false, true, false, true, false, true, false
 	};
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint8_t trapno = (op & 0xfc) >> 2;
 	const uint8_t code = ((op & 0x300) >> 6) | (op & 0x03);
 
 	UML_TEST(block, DRC_SR, conditions[code]);
 
-	const int skip_trap = compiler.next_label();
+	uml::code_label const skip_trap = compiler.next_label();
 	if (trap_if_set[code])
 		UML_JMPc(block, uml::COND_Z, skip_trap);
 	else
@@ -4105,13 +4220,13 @@ void hyperstone_device::generate_extend(drcuml_block &block, compiler_state &com
 {
 	UML_MOV(block, I7, mem(&m_core->clock_cycles_1));
 
-	const uint16_t op = desc->opptr.w[0];
+	const uint16_t op = desc->opptr[0];
 	const uint32_t src_code = op & 0xf;
 	const uint32_t dst_code = (op & 0xf0) >> 4;
 
 	const uint16_t func = m_pr16(desc->pc + 2);
 
-	UML_ROLAND(block, I3, DRC_SR, 32 - FP_SHIFT, 0x7f);
+	UML_BFXU(block, I3, DRC_SR, FP_SHIFT, 7);
 
 	UML_ADD(block, I2, I3, src_code);
 	UML_AND(block, I2, I2, 0x3f);

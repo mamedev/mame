@@ -37,7 +37,7 @@ namespace {
 class nes_sh6578_state : public driver_device
 {
 public:
-	nes_sh6578_state(const machine_config& mconfig, device_type type, const char* tag) :
+	nes_sh6578_state(const machine_config &mconfig, device_type type, const char *tag) :
 		driver_device(mconfig, type, tag),
 		m_bank(*this, "cartbank"),
 		m_maincpu(*this, "maincpu"),
@@ -50,10 +50,10 @@ public:
 		m_ext(*this, "EXT")
 	{ }
 
-	void nes_sh6578(machine_config& config);
-	void nes_sh6578_pal(machine_config& config);
+	void nes_sh6578(machine_config &config) ATTR_COLD;
+	void nes_sh6578_pal(machine_config &config) ATTR_COLD;
 
-	void init_nes_sh6578();
+	void init_nes_sh6578() ATTR_COLD;
 
 	int unknown_random_r()
 	{
@@ -138,7 +138,7 @@ private:
 
 	void rom_map(address_map &map) ATTR_COLD;
 	void nes_sh6578_map(address_map &map) ATTR_COLD;
-	void ppu_map(address_map &map);
+	void ppu_map(address_map &map) ATTR_COLD;
 
 	//uint16_t get_tileaddress(uint8_t x, uint8_t y, bool ishigh);
 
@@ -157,7 +157,7 @@ private:
 class nes_sh6578_abl_wikid_state : public nes_sh6578_state
 {
 public:
-	nes_sh6578_abl_wikid_state(const machine_config& mconfig, device_type type, const char* tag) :
+	nes_sh6578_abl_wikid_state(const machine_config &mconfig, device_type type, const char *tag) :
 		nes_sh6578_state(mconfig, type, tag)
 	{ }
 
@@ -168,13 +168,24 @@ protected:
 class nes_sh6578_max10in1_state : public nes_sh6578_state
 {
 public:
-	nes_sh6578_max10in1_state(const machine_config& mconfig, device_type type, const char* tag) :
+	nes_sh6578_max10in1_state(const machine_config &mconfig, device_type type, const char *tag) :
 		nes_sh6578_state(mconfig, type, tag)
 	{ }
 
 protected:
 	virtual void extio_w(uint8_t data) override;
 	virtual void machine_reset() override ATTR_COLD;
+};
+
+class nes_sh6578_tvdriv17_state : public nes_sh6578_max10in1_state
+{
+public:
+	nes_sh6578_tvdriv17_state(const machine_config &mconfig, device_type type, const char *tag) :
+		nes_sh6578_max10in1_state(mconfig, type, tag)
+	{ }
+
+protected:
+	virtual void extio_w(uint8_t data) override;
 };
 
 uint8_t nes_sh6578_state::bank_r(int bank, uint16_t offset)
@@ -455,10 +466,14 @@ void nes_sh6578_state::extio_w(uint8_t data)
 void nes_sh6578_max10in1_state::extio_w(uint8_t data)
 {
 	logerror("%s: extio_w : %02x (max10in1)\n", machine().describe_context(), data);
-
-	m_bank->set_entry((data & 0x80) >> 7);
+	m_bank->set_entry(BIT(data, 7));
 }
 
+void nes_sh6578_tvdriv17_state::extio_w(uint8_t data)
+{
+	logerror("%s: extio_w : %02x (tvdriv17)\n", machine().describe_context(), data);
+	m_bank->set_entry(BIT(data, 4));
+}
 
 
 
@@ -475,7 +490,7 @@ uint8_t nes_sh6578_state::apu_read_mem(offs_t offset)
 
 
 
-void nes_sh6578_state::nes_sh6578_map(address_map& map)
+void nes_sh6578_state::nes_sh6578_map(address_map &map)
 {
 	map(0x0000, 0x1fff).ram();
 	map(0x2000, 0x2007).rw(m_ppu, FUNC(ppu2c0x_device::read), FUNC(ppu2c0x_device::write));
@@ -605,7 +620,7 @@ void nes_sh6578_state::machine_start()
 }
 
 // SH6578 can address 20-bit address space (1MB of ROM)
-void nes_sh6578_state::rom_map(address_map& map)
+void nes_sh6578_state::rom_map(address_map &map)
 {
 	map(0x00000, 0xfffff).bankr("cartbank");
 }
@@ -640,7 +655,7 @@ void nes_sh6578_state::ppu_map(address_map &map)
 }
 
 
-void nes_sh6578_state::nes_sh6578(machine_config& config)
+void nes_sh6578_state::nes_sh6578(machine_config &config)
 {
 	/* basic machine hardware */
 	M6502(config, m_maincpu, NTSC_APU_CLOCK); // regular M6502 core, not RP2A03?
@@ -654,7 +669,7 @@ void nes_sh6578_state::nes_sh6578(machine_config& config)
 	m_ppu->set_addrmap(AS_PROGRAM, &nes_sh6578_state::ppu_map);
 
 	/* video hardware */
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_refresh_hz(60.0988);
 	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC((113.66/(NTSC_APU_CLOCK.dvalue()/1000000)) *
 							 (ppu2c0x_device::VBLANK_LAST_SCANLINE_NTSC-ppu2c0x_device::VBLANK_FIRST_SCANLINE+1+2)));
@@ -676,7 +691,7 @@ void nes_sh6578_state::nes_sh6578(machine_config& config)
 	m_apu->add_route(ALL_OUTPUTS, "mono", 0.50);
 }
 
-void nes_sh6578_state::nes_sh6578_pal(machine_config& config)
+void nes_sh6578_state::nes_sh6578_pal(machine_config &config)
 {
 	nes_sh6578(config);
 
@@ -737,6 +752,11 @@ ROM_START( bb6578 )
 	ROM_LOAD( "tv game baseball.bin", 0x00000, 0x80000, CRC(dec862b2) SHA1(fb3d97ccde17ab6ead8eafb4e0aafb72fbb6674c) )
 ROM_END
 
+ROM_START( pp6578 )
+	ROM_REGION( 0x80000, "maincpu", 0 )
+	ROM_LOAD( "pingpongtvgame.bin", 0x00000, 0x80000, CRC(b5438d19) SHA1(3bccbf006c9c3cd5b71672a083e5d084eef5c2b9) )
+ROM_END
+
 ROM_START( 6578cjz1 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
 	ROM_LOAD( "tv game1.bin", 0x00000, 0x100000, CRC(161c4119) SHA1(b2ce91b070bcaba73c8a23e7067fe8ba41151a40) )
@@ -792,6 +812,11 @@ ROM_START( mousekid )
 	ROM_LOAD( "mousekid.ic2", 0x00000, 0x100000, CRC(465d5b5a) SHA1(a27f01ccc7b741b51ea4a9e4455dc4cee4420a89) )
 ROM_END
 
+ROM_START( tvdriv17 )
+	ROM_REGION( 0x200000, "maincpu", ROMREGION_ERASEFF )
+	ROM_LOAD( "sh6578_2mb.bin", 0x000000, 0x200000, CRC(0605064a) SHA1(d2e94bed4bbcdc846834a923c7d6e2d79b180ec4) )
+ROM_END
+
 } // anonymous namespace
 
 
@@ -804,9 +829,12 @@ CONS( 200?, max10in1,  0, 0,  nes_sh6578, nes_sh6578, nes_sh6578_max10in1_state,
 // titles below have various issues (DMA, split interrupt timing etc.)
 
 // aka Wik!d Joystick, sometimes also called Air Blaster like the real Air Blaster game.  Wik!d seems a rebranding (a 'gift' company) so did ABL reuse the Air Blaster name here instead?
-CONS( 200?, ablwikid,    0,  0,  nes_sh6578_pal, nes_sh6578, nes_sh6578_abl_wikid_state, init_nes_sh6578, "Advance Bright Ltd. / JungleTac", "Wikid Joystick 14-in-1", MACHINE_NOT_WORKING )
+CONS( 200?, ablwikid,     0,  0,  nes_sh6578_pal, nes_sh6578, nes_sh6578_abl_wikid_state, init_nes_sh6578, "Advance Bright Ltd. / JungleTac", "Wikid Joystick 14-in-1", MACHINE_NOT_WORKING )
 
 CONS( 2001?, ts_handy11,  0,  0,  nes_sh6578,     nes_sh6578, nes_sh6578_state, init_nes_sh6578, "Techno Source / JungleTac", "Handy Boy 11-in-1 (TV Play Power)", MACHINE_NOT_WORKING ) // possibly newer than 2001
+
+// graphics in Future Soldier are broken (as they are in ablwikid)
+CONS( 200?, tvdriv17,     0,  0,  nes_sh6578, nes_sh6578, nes_sh6578_tvdriv17_state,  init_nes_sh6578, "ABL / JungleTac", "Mega TV Drive Challenge 17-in-1", MACHINE_NOT_WORKING )
 
 // from a blue coloured unit, a yellow one exists, is it the same?
 CONS( 2004?, vsmaxx15,    0,  0,  nes_sh6578, nes_sh6578, nes_sh6578_state, init_nes_sh6578, "Senario / JungleTac", "Vs Maxx 15-in-1", MACHINE_NOT_WORKING )
@@ -840,6 +868,8 @@ CONS( 2001, soulbird,     0,  0,  nes_sh6578,     soulbird,    nes_sh6578_state,
 CONS( 200?, cpatrolm,    0,  0,  nes_sh6578_pal, nes_sh6578, nes_sh6578_state, init_nes_sh6578, "TimeTop", "City Patrolman", MACHINE_NOT_WORKING )
 
 CONS( 200?, bb6578,      0,  0,  nes_sh6578,     nes_sh6578, nes_sh6578_state, init_nes_sh6578, "DaiDaiXing Electronics", "TV Games Baseball (SH6578 hardware)", MACHINE_NOT_WORKING )
+
+CONS( 200?, pp6578,      0,  0,  nes_sh6578,     nes_sh6578, nes_sh6578_state, init_nes_sh6578, "DaiDaiXing Electronics", "TV Games Ping Pong (SH6578 hardware)", MACHINE_NOT_WORKING )
 
 // these don't boot much further than the timetop logo and a splash screen
 // 超级知识大富翁 (Chāojí Zhīshì Dà Fùwēng)

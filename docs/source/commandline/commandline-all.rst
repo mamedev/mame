@@ -784,7 +784,7 @@ OSD-related Options
       -
       - auto
       - osx
-      - sdl
+      - sdl [#UIFPSDLMacOS]_
       - none
     * - **Linux**
       -
@@ -799,6 +799,9 @@ OSD-related Options
 ..  [#UIFPSDLWindows] SDL support on Windows requires that you compile MAME with
                       the support in. By default SDL is not included in Windows
                       builds of MAME.
+
+..  [#UIFPSDLMacOS]   SDL support on macOS requires that you compile MAME with
+                      the support in.
 
 Example:
     .. code-block:: bash
@@ -820,6 +823,7 @@ Example:
       - rawinput
       - dinput
       - win32
+      -
       - sdl [#KBIPSDLWindows]_
       - none
     * - **SDL (macOS and Linux)**
@@ -827,7 +831,16 @@ Example:
       -
       -
       -
+      -
       - sdl
+      - none
+    * - **macOS native**
+      - auto [#KBIPAutoMac]_
+      -
+      -
+      -
+      - mac
+      -
       - none
 
 ..  rubric:: Footnotes
@@ -840,6 +853,8 @@ Example:
                       builds of MAME.
 
 ..  [#KBIPAutoSDL] ``auto`` on SDL will default to ``sdl``.
+
+..  [#KBIPAutoMac] ``auto`` on macOS native will default to ``mac``.
 
 .. Tip:: Note that user-mode keyboard emulation tools such as joy2key will
          almost certainly require the use of **-keyboardprovider win32** on
@@ -865,6 +880,7 @@ Example:
       - rawinput
       - dinput
       - win32
+      -
       - sdl [#MIPSDLWindows]_
       - none
     * - **SDL (macOS and Linux)**
@@ -872,7 +888,16 @@ Example:
       -
       -
       -
+      -
       - sdl
+      - none
+    * - **macOS native**
+      - auto [#MIPAutoMac]_
+      -
+      -
+      -
+      - mac
+      -
       - none
 
 ..  rubric:: Footnotes
@@ -885,6 +910,8 @@ Example:
                       builds of MAME.
 
 ..  [#MIPAutoSDL] ``auto`` on SDL will default to ``sdl``.
+
+..  [#MIPAutoMac] ``auto`` on macOS native will default to ``mac``.
 
 Example:
     .. code-block:: bash
@@ -908,11 +935,11 @@ Example:
       - sdl [#LGIPSDLWindows]_
       -
       - none
-    * - **macOS**
+    * - **SDL**
       - auto [#LGIPAutoSDL]_
       -
       -
-      - sdl
+      - sdl [#LGIPSDLMacOS]_
       -
       - none
     * - **Linux**
@@ -921,6 +948,13 @@ Example:
       -
       - sdl
       - x11
+      - none
+    * - **macOS native**
+      - auto [#LGIPAutoMac]_
+      -
+      -
+      - mac
+      -
       - none
 
 ..  rubric:: Footnotes
@@ -933,6 +967,12 @@ Example:
                       builds of MAME.
 
 ..  [#LGIPAutoSDL] On SDL, ``auto`` will default to ``sdl``.
+
+..  [#LGIPSDLMacOS] SDL support on macOS requires that you compile MAME with
+                    the support in.
+
+..  [#LGIPAutoMac] On macOS native, ``auto`` will default to ``mac``, which
+                   reads the system pointer.
 
 Example:
     .. code-block:: bash
@@ -955,6 +995,8 @@ Example:
       - winhybrid
       - dinput
       - xinput
+      -
+      -
       - sdlgame [#JIPSDLWindows]_
       - sdljoy [#JIPSDLWindows]_
       - none
@@ -963,8 +1005,20 @@ Example:
       -
       -
       -
+      -
+      -
       - sdlgame
       - sdljoy
+      - none
+    * - **macOS native**
+      - auto [#JIPAutoMac]_
+      -
+      -
+      -
+      - macgame
+      - macjoy
+      -
+      -
       - none
 
 ..  rubric:: Footnotes
@@ -977,6 +1031,8 @@ Example:
 
 ..  [#JIPAutoSDL] On SDL, auto will default to ``sdlgame``.
 
+..  [#JIPAutoMac] On macOS without SDL support, auto will default to ``macgame``.
+
 winhybrid
     Uses XInput for compatible game controllers, falling back to DirectInput for
     other game controllers.  Typically provides the best experience on Windows.
@@ -986,6 +1042,13 @@ dinput
     controls are combined with using XInput game controllers via DirectInput.
 xinput
     Supports up to four XInput game controllers.
+macgame
+    Uses the macOS Game Controller framework for game controllers with button/axis
+    mappings available, including Sony and Microsoft console controllers and
+    MFi-certified controllers.  Provides consistent button and axis assignment and
+    meaningful control names.
+macjoy
+    Uses the macOS IOKit framework for all game controllers.
 sdlgame
     Uses the SDL game controller API for game controllers with button/axis
     mappings available, falling back to the SDL joystick API for other game
@@ -1125,18 +1188,16 @@ Configuration Options
 
       - ``mame.ini``
       - ``debug.ini``                       (if the debugger is enabled)
-      - ``source/``\ *<driver>*\ ``.ini``   (based on the source filename of the driver)
       - ``vertical.ini``                    (for systems with vertical monitor orientation)
       - ``horizont.ini``                    (for systems with horizontal monitor orientation)
-      - ``arcade.ini``                      (for systems in source added with ``GAME()`` macro)
-      - ``console.ini``                     (for systems in source added with ``CONS()`` macro)
-      - ``computer.ini``                    (for systems in source added with ``COMP()`` macro)
-      - ``othersys.ini``                    (for systems in source added with ``SYST()`` macro)
-      - ``vector.ini``                      (for vector systems only)
+      - ``raster.ini``                      (for raster display systems only)
+      - ``vector.ini``                      (for vector display systems only)
+      - ``lcd.ini``                         (for matrix display systems only)
+      - ``source/``\ *<driver>*\ ``.ini``   (based on the source filename of the driver)
       - *<parent>*\ ``.ini``                (for clones only, may be called recursively)
       - *<systemname>*\ ``.ini``
 
-      (See :ref:`advanced-multi-CFG` for further details)
+      (See :ref:`advanced-multicfg-order` for further details)
 
     The settings in the later INIs override those in the earlier INIs.  So, for
     example, if you wanted to disable overlay effects in the vector systems, you
@@ -2144,17 +2205,22 @@ Core Video Options
       options.  It is recommended if you have a 3D-capable video card or onboard
       Intel video of the HD3000 line or better.
 
-    On other platforms (including SDL on Windows):
+    On other platforms (including SDL on Windows or macOS):
 
     * Using ``accel`` tells MAME to render video using SDL’s 2D acceleration if
       possible.
     * Using ``soft`` uses software rendering for video output.  This isn’t as
       fast or as nice as OpenGL, but it will work on any platform.
 
+    On macOS native:
+
+    * Using ``soft`` uses software rendering for video output.  This isn’t as
+      fast or as nice as OpenGL, but it will work on any platform.
+
     Defaults:
 
     * The default on Windows is ``d3d``.
-    * The default for macOS is ``opengl`` because OS X is guaranteed to have a
+    * The default for macOS is ``opengl`` because macOS is guaranteed to have a
       compliant OpenGL stack.
     * The default on all other systems is ``soft``.
 
@@ -2591,7 +2657,7 @@ Core Artwork Options
 
 .. _mame-commandline-fallbackartwork:
 
-**-fallback_artwork**
+**-fallback_artwork** *<artwork name>*
 
     Specifies fallback artwork if no external artwork or internal driver layout
     is defined. If external artwork for the system is present or a layout is
@@ -2606,10 +2672,9 @@ Core Artwork Options
          ``horizontal.ini`` and ``vertical.ini`` to specify different
          fallback artwork choices for horizontal and vertical systems.
 
-
 .. _mame-commandline-overrideartwork:
 
-**-override_artwork**
+**-override_artwork** *<artwork name>*
 
     Specifies override artwork for external artwork and internal driver layout.
 
@@ -2617,6 +2682,24 @@ Core Artwork Options
         .. code-block:: bash
 
             mame galaga -override_artwork puckman
+
+.. _mame-commandline-artworkfont:
+
+**-artwork_font** / **-artfont** *<fontname>*
+
+    Specifies the font to use for artwork text elements.  The same
+    considerations apply as for the UI font (see the :ref:`uifont option
+    <mame-commandline-uifont>`).
+
+    Note that artwork is typically designed around a sans serif font with tight
+    character spacing (e.g. **Tahoma**, which is the default on Windows).  Using
+    a font with wider character spacing or a fixed pitch font (e.g. a Courier
+    family font) may result in text positioning issues.
+
+    Example:
+        .. code-block:: bash
+
+            mame starwbc -artwork_font "Comic Sans MS"
 
 
 .. _mame-commandline-screenoptions:
@@ -3005,21 +3088,21 @@ Core Sound Options
     * - ``wasapi``
       - Windows
       - Yes
-      - Yes [#SoundWASAPIMonitoring]_
+      - Yes
       - Yes
       - Yes
     * - ``xaudio2``
-      - Windows [#SoundXAudio2OS]_
+      - Windows
       - No
       - No
       - Yes
       - Yes
     * - ``coreaudio``
       - macOS
+      - Yes
       - No
-      - No
-      - No
-      - No
+      - Yes
+      - Yes
     * - ``pipewire``
       - Linux
       - Yes
@@ -3047,11 +3130,6 @@ Core Sound Options
 
 
 ..  rubric:: Footnotes
-
-..  [#SoundWASAPIMonitoring] MAME requires Windows 10 1703 or later to use
-    output monitoring with WASAPI.
-
-..  [#SoundXAudio2OS] MAME requires Windows 8 or later to use XAudio2.
 
 ..  [#SoundWinSDL] While SDL is not a supported option on official MAME builds
     for Windows, you can compile MAME with SDL support on Windows.
@@ -3259,24 +3337,6 @@ Core Input Options
 
             mame apple2e -ui_active
 
-.. _mame-commandline-nooffscreenreload:
-
-**-[no]offscreen_reload** / **-[no]reload**
-
-    Controls whether or not MAME treats a second button input from a lightgun as
-    a reload signal.  In this case, MAME will report the gun's position as
-    (0,MAX) with the trigger held, which is equivalent to an offscreen reload.
-
-    This is only needed for games that required you to shoot offscreen to
-    reload, and then only if your gun does not support off screen reloads.
-
-    The default is OFF (**-nooffscreen_reload**).
-
-    Example:
-        .. code-block:: bash
-
-            mame lethalen -offscreen_reload
-
 .. _mame-commandline-joystickmap:
 
 **-joystick_map** *<map>* / **-joymap** *<map>*
@@ -3318,7 +3378,7 @@ Core Input Options
     Generally you will want to set up the **-joystick_map** setting in the
     per-system ``<system>.ini`` file as opposed to the main ``MAME.INI``
     file so that the mapping only affects the systems you want it to.  See
-    :ref:`Multiple Configuration Files <advanced-multi-CFG>` for further
+    :ref:`Multiple Configuration Files <advanced-multicfg-order>` for further
     details on per-system configuration.
 
     Maps are defined as a string of numbers and characters. Since the grid is
@@ -3906,7 +3966,9 @@ Core Misc Options
 
 **-[no]drc**
 
-    Enable DRC (dynamic recompiler) CPU core if available for maximum speed.
+    Enable DRC (dynamic recompiler) CPU cores if available.  Turn this option
+    off to use interpreter CPU cores if available.  This option does not affect
+    CPUs that only support one core type.
 
     The default is ON (**-drc**).
 
@@ -3915,18 +3977,37 @@ Core Misc Options
 
             mame ironfort -nodrc
 
+.. _mame-commandline-drcrwx:
+
+**\-[no]drc_rwx**
+
+    Allow DRC CPU cores to use memory that is simultaneously writable and
+    executable if supported.  Turning this option off may decrease performance.
+    This option only affects DRC CPU cores, and has no effect in configurations
+    that do not allow memory to be simultaneously writable and executable (e.g.
+    recent versions of macOS and NetBSD).
+
+    The default is ON (**-drc_rwx**).
+
+    Example:
+        .. code-block:: bash
+
+            mame fiveside -nodrc_rwx
+
 .. _mame-commandline-drcusec:
 
 **\-[no]drc_use_c**
 
-    Force DRC to use the C code backend.
+    Force DRC CPU cores to use the portable C code back-end when a native
+    back-end is available.  This option only affects DRC CPU cores, and has no
+    effect if a native DRC back-end is not available.
 
     The default is OFF (**-nodrc_use_c**).
 
     Example:
         .. code-block:: bash
 
-            mame ironfort -drc_use_c
+            mame vamphalf -drc_use_c
 
 .. _mame-commandline-drcloguml:
 
@@ -4004,12 +4085,21 @@ Core Misc Options
 
 **-uifont** *<fontname>*
 
-    Specifies the name of a font file to use for the UI font. If this font
-    cannot be found or cannot be loaded, the system will fall back to its
-    built-in UI font. On some platforms *fontname* can be a system font name
-    instead of a BDF font file.
+    Specifies the font to use for UI text. If this font cannot be found or
+    cannot be loaded, MAME will fall back to its built-in UI font.  Supported
+    fonts depend on the platform and selected UI font provider module.  In some
+    configurations, *fontname* can be a system font name or a path to a TrueType
+    font file.  In all cases, a path to  a BDF (Adobe Glyph Bitmap Distribution
+    Format) font file can be used.
 
-    The default is ``default`` (use the OSD-determined default font).
+    Note that characters available depend on the font, and many fonts do not
+    cover multiple writing systems and languages, or symbols like arrows.
+    Depending on the configuration, MAME may not automatically substitute
+    characters from other fonts.  Characters that are not available may be
+    replaced with substitute glyphs (often rectangles).
+
+    The default is ``default`` (use the default font determined by the UI font
+    provider module).
 
     Example:
         .. code-block:: bash
@@ -4028,17 +4118,6 @@ Core Misc Options
         .. code-block:: bash
 
             mame -ui simple
-
-.. _mame-commandline-ramsize:
-
-**-ramsize** *[n]*
-
-    Allows you to change the default RAM size (if supported by driver).
-
-    Example:
-        .. code-block:: bash
-
-            mame coco -ramsize 16K
 
 .. _mame-commandline-confirmquit:
 
@@ -4094,6 +4173,22 @@ Core Misc Options
 
             mame galaga88 -nonvram_save
 
+.. _mame-commandline-rtc:
+
+**-rtc <value>**
+
+    Specifies a fixed baseline time to initialize the real-time clock (RTC) chips
+    emulated by MAME. By default, MAME initializes RTC chips using your host
+    computer's current system time.
+
+    The option accepts a 14-digit formatted date and time string for `<value>`
+    in the format **YYYYMMDDhhmmss** (e.g., ``20260709070000`` for July 9, 2026,
+    at 07:00:00).
+
+.. Tip:: If an input macro playback file (such as with **-playback**) is active,
+         it takes absolute precedence to prevent input desynchronization. The
+         **-rtc** command-line option will be ignored, and a warning will be
+         displayed in the console.
 
 .. _mame-commandline-scripting:
 

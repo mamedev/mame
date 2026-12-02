@@ -24,6 +24,7 @@ private:
 
 	static const u64 t_move_ex;
 	static const u64 t_npar_ex[4];
+	static const u32 t_npar_flags[0x100];
 
 	static const char *const ts_acc[2];
 	static const char *const ts_nacc[2];
@@ -62,6 +63,7 @@ private:
 	static const char *const ts_damo1_a[8];
 	static const char *const ts_damo1_b[8];
 	static const char *const ts_damo2[4];
+	static const char *const ts_qq2[4];
 
 	static std::string disasm_move(u8 kmove, u32 opcode, u32 exv, u32 pc);
 	static std::string disasm_npar(u8 knpar, u32 opcode, u32 exv, u32 pc);

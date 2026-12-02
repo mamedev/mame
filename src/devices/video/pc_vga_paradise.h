@@ -11,9 +11,10 @@
 class pvga1a_vga_device : public svga_device
 {
 public:
+	// Untested banked modes, later chipsets add non-working BitBlt
 	static constexpr feature_type imperfect_features() { return feature::GRAPHICS; }
 
-	pvga1a_vga_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+	pvga1a_vga_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 
 	virtual uint8_t mem_r(offs_t offset) override;
 	virtual void mem_w(offs_t offset, uint8_t data) override;
@@ -98,6 +99,10 @@ private:
 	void interlace_w(offs_t offset, u8 data);
 	u8 misc_control_1_r(offs_t offset);
 	void misc_control_1_w(offs_t offset, u8 data);
+	u8 misc_control_2_r(offs_t offset);
+	void misc_control_2_w(offs_t offset, u8 data);
+	u8 misc_control_3_r(offs_t offset);
+	void misc_control_3_w(offs_t offset, u8 data);
 
 	bool m_ext_crtc_read_unlock = false;
 	bool m_ext_crtc_write_unlock = false;
@@ -107,6 +112,8 @@ private:
 	u8 m_interlace_end = 0;
 	bool m_interlace_mode = 0;
 	u8 m_pr15 = 0;
+	u8 m_pr16 = 0;
+	u8 m_pr17 = 0;
 
 	devcb_read_line m_cnf15_read_cb;
 	devcb_read_line m_cnf14_read_cb;
@@ -155,6 +162,8 @@ protected:
 
 	virtual void device_reset() override ATTR_COLD;
 	virtual u16 line_compare_mask() override;
+
+	virtual u8 id_r(offs_t offset);
 private:
 	u8 vert_timing_overflow_r(offs_t offset);
 	void vert_timing_overflow_w(offs_t offset, u8 data);
@@ -165,24 +174,44 @@ private:
 class wd90c31_vga_device : public wd90c30_vga_device
 {
 public:
-	wd90c31_vga_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+	wd90c31_vga_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 
 	virtual void ext_io_map(address_map &map) ATTR_COLD;
 
 protected:
 	wd90c31_vga_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
+	virtual space_config_vector memory_space_config() const override;
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
+
+	virtual u8 id_r(offs_t offset) override;
+private:
+	address_space_config m_sysctrl_space_config;
+	address_space_config m_bitblt_space_config;
+	address_space_config m_cursor_space_config;
+
+	void sysctrl_map(address_map &map);
+	void bitblt_map(address_map &map);
+	void cursor_map(address_map &map);
+
+	u8 m_ext_index;
+	u8 m_ext_device;
+	bool m_ext_noautoinc;
+	bool m_ext_invalid;
 };
 
 class wd90c33_vga_device : public wd90c31_vga_device
 {
 public:
-	wd90c33_vga_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+	wd90c33_vga_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 
 	virtual void ext_io_map(address_map &map) override ATTR_COLD;
 	void localbus_if_map(address_map &map) ATTR_COLD;
 
 protected:
 	wd90c33_vga_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
+
+	virtual u8 id_r(offs_t offset) override;
 };
 
 DECLARE_DEVICE_TYPE(PVGA1A, pvga1a_vga_device)

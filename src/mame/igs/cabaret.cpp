@@ -13,9 +13,8 @@ TODO:
 - Keyboard is mapped through test mode, but some bits are unknown, and hopper
   is not emulated
 - Map LEDs and coin counters
-- Remove patches after finding why there are so many pitfalls.  Maybe the
-  game expects to read inputs via an external device and expects certain
-  timings
+- Protection is emulated from the game code only (see prot_r), verify it
+  on real hardware and check whether kungfua and double8l use the same one
 - Trojan out internal ROMs for kungfua and double8l
 - kungfua and double8l have 5 banks of 8 DIP switches (sheets available for
   double8l)
@@ -29,6 +28,8 @@ are the same of IGS.  AMT may be previous IGS name.
 
 #include "emu.h"
 
+#include "igs001_002.h"
+
 #include "cpu/z180/z180.h"
 #include "machine/i8255.h"
 #include "sound/ymopl.h"
@@ -36,7 +37,6 @@ are the same of IGS.  AMT may be previous IGS name.
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
-#include "tilemap.h"
 
 
 namespace {
@@ -49,53 +49,38 @@ public:
 		, m_maincpu(*this, "maincpu")
 		, m_gfxdecode(*this, "gfxdecode")
 		, m_palette(*this, "palette")
-		, m_fg_tile_ram(*this, "fg_tile_ram")
-		, m_fg_color_ram(*this, "fg_color_ram")
-		, m_bg_scroll(*this, "bg_scroll")
-		, m_bg_tile_ram(*this, "bg_tile_ram")
+		, m_igs001_002(*this, "igs001_002")
 		, m_led(*this, "led6")
 	{ }
 
-	void cabaret(machine_config &config);
+	void cabaret(machine_config &config) ATTR_COLD;
 
-	void init_cabaret();
-	void init_double8l();
-	void init_kungfua();
+	void init_cabaret() ATTR_COLD;
+	void init_double8l() ATTR_COLD;
+	void init_kungfua() ATTR_COLD;
 
 protected:
-	virtual void machine_start() override { m_led.resolve(); }
+	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
-	virtual void video_start() override ATTR_COLD;
 
 private:
 	required_device<cpu_device> m_maincpu;
 	required_device<gfxdecode_device> m_gfxdecode;
 	required_device<palette_device> m_palette;
-
-	required_shared_ptr<uint8_t> m_fg_tile_ram;
-	required_shared_ptr<uint8_t> m_fg_color_ram;
-	required_shared_ptr<uint8_t> m_bg_scroll;
-	required_shared_ptr<uint8_t> m_bg_tile_ram;
+	required_device<igs001_002_device> m_igs001_002;
 
 	output_finder<> m_led;
 
-	tilemap_t *m_bg_tilemap = nullptr;
-	tilemap_t *m_fg_tilemap = nullptr;
-
 	uint8_t m_nmi_enable = 0;
 	uint8_t m_out[3]{};
+	uint8_t m_prot_counter = 0;
 
-	void bg_scroll_w(offs_t offset, uint8_t data);
-	void bg_tile_w(offs_t offset, uint8_t data);
-	void fg_tile_w(offs_t offset, uint8_t data);
-	void fg_color_w(offs_t offset, uint8_t data);
+	uint8_t prot_r(offs_t offset);
 	void nmi_and_coins_w(uint8_t data);
 	void ppi2_b_w(uint8_t data);
 	void ppi2_c_w(uint8_t data);
 	void show_out();
 
-	TILE_GET_INFO_MEMBER(get_bg_tile_info);
-	TILE_GET_INFO_MEMBER(get_fg_tile_info);
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	INTERRUPT_GEN_MEMBER(interrupt_cb);
 
@@ -109,59 +94,13 @@ private:
 ***************************************************************************/
 
 
-void cabaret_state::bg_scroll_w(offs_t offset, uint8_t data)
-{
-	m_bg_scroll[offset] = data;
-	m_bg_tilemap->set_scrolly(offset,data);
-}
-
-void cabaret_state::bg_tile_w(offs_t offset, uint8_t data)
-{
-	m_bg_tile_ram[offset] = data;
-	m_bg_tilemap->mark_tile_dirty(offset);
-}
-
-TILE_GET_INFO_MEMBER(cabaret_state::get_bg_tile_info)
-{
-	int const code = m_bg_tile_ram[tile_index];
-	tileinfo.set(1, code & 0xff, 0, 0);
-}
-
-TILE_GET_INFO_MEMBER(cabaret_state::get_fg_tile_info)
-{
-	int const code = m_fg_tile_ram[tile_index] | (m_fg_color_ram[tile_index] << 8);
-	int const tile = code & 0x1fff;
-	tileinfo.set(0, code, tile != 0x1fff ? ((code >> 12) & 0xe) + 1 : 0, 0);
-}
-
-void cabaret_state::fg_tile_w(offs_t offset, uint8_t data)
-{
-	m_fg_tile_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void cabaret_state::fg_color_w(offs_t offset, uint8_t data)
-{
-	m_fg_color_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void cabaret_state::video_start()
-{
-	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(cabaret_state::get_bg_tile_info)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(cabaret_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-	m_fg_tilemap->set_transparent_pen(0);
-	m_bg_tilemap->set_scroll_cols(64);
-}
-
-
 uint32_t cabaret_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 	bitmap.fill(m_palette->black_pen(), cliprect);
 
-	m_bg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	m_igs001_002->draw_reels(screen, bitmap, cliprect);
 
-	m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	m_igs001_002->draw_fg(screen, bitmap, cliprect);
 
 	return 0;
 }
@@ -214,9 +153,34 @@ void cabaret_state::ppi2_c_w(uint8_t data)
 
 
 
+/*
+  Protection (cabaret): reads in 0x5100-0x51ff and 0xcf00-0xcfff don't hit the ROM.
+  The ROM there only contains filler (an uncalled function at 0x5100 and the strings
+  it references at 0xcf00). Model derived from the game code, not verified on the PCB:
+  - read with A2 = 0: 4-bit counter, incremented if A1 == counter bit 1, decremented otherwise
+  - read with A2 = 1: bit 0 = !(counter bit 3 & counter bit 1); the other bits are not checked
+*/
+uint8_t cabaret_state::prot_r(offs_t offset)
+{
+	if (offset & 0x04)
+		return 0xfe | ((BIT(m_prot_counter, 3) & BIT(m_prot_counter, 1)) ^ 1);
+
+	if (!machine().side_effects_disabled())
+	{
+		if (BIT(offset, 1) == BIT(m_prot_counter, 1))
+			m_prot_counter = (m_prot_counter + 1) & 0x0f;
+		else
+			m_prot_counter = (m_prot_counter - 1) & 0x0f;
+	}
+
+	return 0xff; // value ignored by the game
+}
+
 void cabaret_state::program_map(address_map &map)
 {
 	map(0x00000, 0x0efff).rom();
+	map(0x05100, 0x051ff).r(FUNC(cabaret_state::prot_r));
+	map(0x0cf00, 0x0cfff).r(FUNC(cabaret_state::prot_r));
 	map(0x0f000, 0x0ffff).ram();
 }
 
@@ -232,15 +196,15 @@ void cabaret_state::port_map(address_map &map)
 
 	map(0x00e0, 0x00e1).w("ymsnd", FUNC(ym2413_device::write));
 
-	map(0x2000, 0x27ff).ram().w(FUNC(cabaret_state::fg_tile_w)).share(m_fg_tile_ram);
-	map(0x2800, 0x2fff).ram().w(FUNC(cabaret_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x2000, 0x27ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x2800, 0x2fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 
 	map(0x3000, 0x37ff).ram().w(m_palette, FUNC(palette_device::write8)).share("palette");
 	map(0x3800, 0x3fff).ram().w(m_palette, FUNC(palette_device::write8_ext)).share("palette_ext");
 
-	map(0x1000, 0x103f).ram().w(FUNC(cabaret_state::bg_scroll_w)).share(m_bg_scroll);
+	map(0x1000, 0x103f).rw(m_igs001_002, FUNC(igs001_002_device::reel_scroll_r), FUNC(igs001_002_device::reel_scroll_w));
 
-	map(0x1800, 0x19ff).ram().w(FUNC(cabaret_state::bg_tile_w)).share(m_bg_tile_ram);
+	map(0x1800, 0x19ff).rw(m_igs001_002, FUNC(igs001_002_device::reel_ram_r), FUNC(igs001_002_device::reel_ram_w));
 	map(0x8000, 0xffff).rom().region("bgmaps", 0);
 }
 
@@ -303,9 +267,9 @@ static INPUT_PORTS_START( cabaret )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 
 	PORT_START("COINS")
-	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_COIN1   )
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1   )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_COIN2   )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN   )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT ) PORT_NAME("Key Down")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -371,9 +335,15 @@ GFXDECODE_END
                                 Machine Drivers
 ***************************************************************************/
 
+void cabaret_state::machine_start()
+{
+	save_item(NAME(m_prot_counter));
+}
+
 void cabaret_state::machine_reset()
 {
 	m_nmi_enable =   0;
+	m_prot_counter = 0; // the boot check at 0x0efd assumes the counter starts at 0
 }
 
 INTERRUPT_GEN_MEMBER(cabaret_state::interrupt_cb)
@@ -407,7 +377,7 @@ void cabaret_state::cabaret(machine_config &config)
 	ppi3.in_pc_callback().set_ioport("DSW2");
 
 	// video hardware
-	screen_device &screen(SCREEN(config, "screen", SCREEN_TYPE_RASTER));
+	screen_device &screen(SCREEN(config, "screen"));
 	screen.set_refresh_hz(60);
 	screen.set_vblank_time(ATTOSECONDS_IN_USEC(0));
 	screen.set_size(512, 256);
@@ -417,6 +387,8 @@ void cabaret_state::cabaret(machine_config &config)
 
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_cabaret);
 	PALETTE(config, m_palette).set_format(palette_device::xBGR_555, 0x800);
+
+	IGS001_002(config, m_igs001_002, m_gfxdecode);
 
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
@@ -433,17 +405,6 @@ void cabaret_state::init_cabaret()
 	{
 		if ((i & 0x2206) == 0x2002) rom[i] ^= 0x01;
 	}
-
-	// Patch pitfalls
-	rom[0x1012] =
-	rom[0x1013] = 0;
-	rom[0x13b8] = 0x18;
-	rom[0x53a6] = 0x18;
-	rom[0x73c6] = 0x18;
-	rom[0xc46a] = 0x18;
-	rom[0xc583] = 0x18;
-	rom[0xc5fa] = 0x18;
-	rom[0xc6c4] = 0x18;
 }
 
 void cabaret_state::init_double8l()

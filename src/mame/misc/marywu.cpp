@@ -16,6 +16,8 @@
     cabinet buttons, for making bets.
   * Figure how to reset nvram?
   * Move the driver to lanmao.cpp?
+  * Figure how to reset nvram?. Currently using nvram pre-init from program rom.
+
 **************************************************************************/
 
 #include "emu.h"
@@ -45,7 +47,7 @@ public:
 		, m_leds(*this, "led%u", 0U)
 		, m_inputs(*this, { "KEYS1", "KEYS2", "DSW", "PUSHBUTTONS" })
 		, m_hopper(*this, "hopper")
-			, m_p1(*this, "P1")
+		, m_p1(*this, "P1")
 	{ }
 
 	void marywu(machine_config &config) ATTR_COLD;
@@ -74,7 +76,7 @@ private:
 	output_finder<32> m_leds;
 	required_ioport_array<4> m_inputs;
 	required_device<hopper_device> m_hopper;
-		required_ioport m_p1;
+	required_ioport m_p1;
 };
 
 static INPUT_PORTS_START( marywu )
@@ -180,8 +182,8 @@ uint8_t marywu_state::i80c31_p1_r()
 
 void marywu_state::i80c31_p1_w(uint8_t data)
 {
-	 m_hopper->motor_w(BIT(data, 3));
 
+  m_hopper->motor_w(BIT(data, 3));
 	m_p1_out = data;
 }
 
@@ -196,12 +198,12 @@ void marywu_state::display_7seg_data_w(uint8_t data)
 void marywu_state::program_map(address_map &map)
 {
 	map(0x0000, 0x7fff).rom();
-    map(0x8000, 0x87ff).mirror(0x0800).ram().share("nvram"); 
+  map(0x8000, 0x87ff).mirror(0x0800).ram().share("nvram"); 
 }
 
 void marywu_state::data_map(address_map &map)
 {
-    map(0x8000, 0x87ff).mirror(0x0800).ram().share("nvram"); /* HM6116: 2kbytes of Static RAM */
+  map(0x8000, 0x87ff).mirror(0x0800).ram().share("nvram"); /* HM6116: 2kbytes of Static RAM */
 	map(0x9000, 0x9001).mirror(0x0ffc).rw("ay1", FUNC(ay8910_device::data_r), FUNC(ay8910_device::address_data_w));
 	map(0x9002, 0x9003).mirror(0x0ffc).rw("ay2", FUNC(ay8910_device::data_r), FUNC(ay8910_device::address_data_w));
 	map(0xb000, 0xb001).mirror(0x0ffe).rw("i8279", FUNC(i8279_device::read), FUNC(i8279_device::write));
@@ -227,7 +229,8 @@ void marywu_state::marywu(machine_config &config)
 	//TODO: figure out what each bit is mapped to in the 80c31 ports P1 and P3
 	maincpu.port_in_cb<1>().set(FUNC(marywu_state::i80c31_p1_r));
 	maincpu.port_out_cb<1>().set(FUNC(marywu_state::i80c31_p1_w));
-	HOPPER(config, m_hopper, attotime::from_msec(100));
+
+  HOPPER(config, m_hopper, attotime::from_msec(100));
 
 	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
 
@@ -282,6 +285,6 @@ ROM_START( mary1s ) // actual cpu is W78E52B-24. xtal jfc 10.7386 mhz
 } // anonymous namespace
 
 
-//    YEAR  NAME    PARENT   MACHINE   INPUT   STATE         INIT        ROT   COMPANY      FULLNAME                                                FLAGS
-GAME( ????, marywu, 0,       marywu,   marywu, marywu_state, empty_init, ROT0, "<unknown>", "unknown Labeled 'WU- MARY-1A' Music by: SunKiss Chen", MACHINE_NOT_WORKING )
-GAME( ????, mary1s, 0,       mary1s,   marywu, marywu_state, empty_init, ROT0,  "<unknown>",  "unknown Labeled 'MARY-1/SUNRISE' Music by: SunKiss Chen", MACHINE_NOT_WORKING ) // Error 02
+//    YEAR  NAME    PARENT   MACHINE   INPUT   STATE         INIT        ROT    COMPANY       FULLNAME                                                   FLAGS
+GAME( ????, marywu, 0,       marywu,   marywu, marywu_state, empty_init, ROT0,  "<unknown>",  "unknown Labeled 'WU- MARY-1A' Music by: SunKiss Chen",    MACHINE_NOT_WORKING )
+GAME( ????, mary1s, 0,       mary1s,   marywu, marywu_state, empty_init, ROT0,  "<unknown>",  "unknown Labeled 'MARY-1/SUNRISE' Music by: SunKiss Chen", MACHINE_NOT_WORKING ) // was from xiao mali.

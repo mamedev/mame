@@ -8,6 +8,7 @@
 
 #include "sound/samples.h"
 #include "sound/discrete.h"
+#include "sound.h"
 #include "speaker.h"
 
 #include <cmath>
@@ -1212,6 +1213,11 @@ void rollingc_state::rollingc_sh_port_w(uint8_t data)
 	if (BIT(rising_bits, 4)) m_samples->start(1, 8); // Computer car is starting to move
 
 	m_port_3_last = data;
+}
+
+void rollingc_state::mraker_sh_port1_w(uint8_t data)
+{
+	m_flip_screen = BIT(data, 0);
 }
 
 

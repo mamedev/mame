@@ -46,7 +46,7 @@
     On the ColdFire MCF5206e, the UART modules are essentially just a pair of
     MC68681s with only the A port visible and no counter/timer. The ACR on the
     coldfire uarts shoud be updated to reflect this. Additionally, the
-    Buad Rate Generator prescaler reg should be used to set the buad.
+    Baud Rate Generator prescaler reg should be used to set the baud.
 */
 
 #include "emu.h"
@@ -166,8 +166,8 @@ mc68681_device::mc68681_device(const machine_config &mconfig, const char *tag, d
 }
 
 mcf5206e_uart_device::mcf5206e_uart_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
-	: duart_base_device(mconfig, type, tag, owner, clock),
-	m_read_vector(false)
+	: duart_base_device(mconfig, type, tag, owner, clock)
+	, m_read_vector(false)
 {
 }
 
@@ -301,7 +301,7 @@ void mcf5206e_uart_device::device_reset()
 	duart_base_device::device_reset();
 
 	IVR = 0x0f;  /* Interrupt Vector Register */
-	UBG = 0x00;  /* UART Buad Rate Generator Register */
+	UBG = 0x00;  /* UART Baud Rate Generator Register */
 	m_read_vector = false;
 }
 
@@ -314,28 +314,28 @@ void xr68c681_device::device_reset()
 
 void duart_base_device::device_add_mconfig(machine_config &config)
 {
-	DUART_CHANNEL(config, CHANA_TAG, 0);
-	DUART_CHANNEL(config, CHANB_TAG, 0);
+	DUART_CHANNEL(config, CHANA_TAG);
+	DUART_CHANNEL(config, CHANB_TAG);
 }
 
 void sc28c94_device::device_add_mconfig(machine_config &config)
 {
-	DUART_CHANNEL(config, CHANA_TAG, 0);
-	DUART_CHANNEL(config, CHANB_TAG, 0);
-	DUART_CHANNEL(config, CHANC_TAG, 0);
-	DUART_CHANNEL(config, CHAND_TAG, 0);
+	DUART_CHANNEL(config, CHANA_TAG);
+	DUART_CHANNEL(config, CHANB_TAG);
+	DUART_CHANNEL(config, CHANC_TAG);
+	DUART_CHANNEL(config, CHAND_TAG);
 }
 
 void mc68340_duart_device::device_add_mconfig(machine_config &config)
 {
-	DUART_CHANNEL(config, CHANA_TAG, 0);
-	DUART_CHANNEL(config, CHANB_TAG, 0);
+	DUART_CHANNEL(config, CHANA_TAG);
+	DUART_CHANNEL(config, CHANB_TAG);
 }
 
 void mcf5206e_uart_device::device_add_mconfig(machine_config &config)
 {
-	DUART_CHANNEL(config, CHANA_TAG, 0);
-	DUART_CHANNEL(config, CHANB_TAG, 0);
+	DUART_CHANNEL(config, CHANA_TAG);
+	DUART_CHANNEL(config, CHANB_TAG);
 }
 
 void duart_base_device::update_interrupts()
@@ -571,14 +571,10 @@ uint8_t mc68681_device::read(offs_t offset)
 	return r;
 }
 
+// TODO: move me out of here, it's one channel per UART not 2
 uint8_t mcf5206e_uart_device::read(offs_t offset)
 {
-	// The ColdFire has the registers aligned to 32-bits address values, despite being 8-bit registers
-	// Also has a slightly different mapping
 	uint8_t r = 0xff;
-
-	offset /= 4;
-	offset &= 0xf;
 
 	switch (offset)
 	{
@@ -591,11 +587,11 @@ uint8_t mcf5206e_uart_device::read(offs_t offset)
 		r = duart_base_device::read(offset);
 		break;
 
-	case 0x06: /* UBG Buad Generator Prescale MSB */
+	case 0x06: /* UBG Baud Generator Prescale MSB */
 	LOG("%s: Reading mcf5206e (%s) reg %x (%s)\n", this->machine().describe_context(), tag(), offset, mcf5206e_duart_reg_read_names[offset]);
 		r = (UBG & 0xFF00) >> 8;
 		break;
-	case 0x07: /* UBG Buad Generator Prescale LSB */
+	case 0x07: /* UBG Baud Generator Prescale LSB */
 	LOG("%s: Reading mcf5206e (%s) reg %x (%s)\n", this->machine().describe_context(), tag(), offset, mcf5206e_duart_reg_read_names[offset]);
 		r = (UBG & 0x00FF);
 		break;
@@ -783,22 +779,24 @@ void mc68681_device::write(offs_t offset, uint8_t data)
 
 void mcf5206e_uart_device::write(offs_t offset, uint8_t data)
 {
-	// The ColdFire has the registers aligned to 32-bits address values, despite being 8-bit registers
-	// Also has a slightly different mapping
-
-	offset /= 4;
-	offset &= 0x0f;
 	switch (offset)
 	{
 	case 0x00: /* UMR */
 	case 0x01: /* UCSR */
-	case 0x02: /* UCR */
 	case 0x03: /* UTB */
 	case 0x04: /* ACR */    // <-- TODO: This needs changing as ACR on ColdFire only handles interrupt enable for CTS
 	case 0x05: /* IMR */
 	case 0x0e: /* Set Output Port (RTS) Bit */
 	case 0x0f: /* Reset Output Port (RTS) Bit */
 		duart_base_device::write(offset, data);
+		break;
+
+	case 0x02: /* UCR */
+		// monomach uses 0x02 0x03 0x01 0x08 0x0c 0x04 at POST
+		// 3 and c are "Do Not Use" according to datasheet
+		// (already a good reason about not deriving from here ...)
+		if (data != 0xc && data != 0x3)
+			duart_base_device::write(offset, data);
 		break;
 
 	case 0x06: /* UBG1 */
@@ -1164,6 +1162,29 @@ int duart_base_device::calc_baud(int ch, bool rx, uint8_t data)
 	else
 	{
 		baud_rate = baud_rate_ACR_1[data & 0x0f];
+
+		if (ch == 0)
+		{
+			if ((data & 0xf) == 0xe)
+			{
+				baud_rate = ip3clk/16;
+			}
+			else if ((data & 0xf) == 0xf)
+			{
+				baud_rate = ip3clk;
+			}
+		}
+		else if (ch == 1)
+		{
+			if ((data & 0xf) == 0xe)
+			{
+				baud_rate = ip5clk/16;
+			}
+			else if ((data & 0xf) == 0xf)
+			{
+				baud_rate = ip5clk;
+			}
+		}
 	}
 
 	if ((baud_rate == 0) && ((data & 0xf) != 0xd))
@@ -1332,6 +1353,7 @@ duart_channel::duart_channel(const machine_config &mconfig, const char *tag, dev
 	, m_tx_break(false)
 	, m_bits_transmitted(255)
 	, m_tx_enabled(false)
+	, m_rx_pin(1)
 {
 	std::fill_n(&rx_fifo[0], MC68681_RX_FIFO_SIZE + 1, 0);
 }
@@ -1340,6 +1362,8 @@ void duart_channel::device_start()
 {
 	m_uart = downcast<duart_base_device *>(owner());
 	m_ch = m_uart->get_ch(this);    // get our channel number
+
+	set_data_frame(1, 5, PARITY_EVEN, STOP_BITS_1);
 
 	save_item(NAME(CR));
 	save_item(NAME(CSR));
@@ -1359,6 +1383,7 @@ void duart_channel::device_start()
 	save_item(NAME(m_tx_break));
 	save_item(NAME(m_bits_transmitted));
 	save_item(NAME(m_tx_enabled));
+	save_item(NAME(m_rx_pin));
 }
 
 void duart_channel::device_reset()
@@ -1368,10 +1393,7 @@ void duart_channel::device_reset()
 	write_CR(0x30); // reset Tx
 	write_CR(0x40); // reset errors
 
-	set_data_frame(1, 8, PARITY_NONE, STOP_BITS_1);
-
 	tx_baud_rate = rx_baud_rate = 0;
-	CSR = 0;
 	m_tx_break = false;
 }
 
@@ -1382,7 +1404,7 @@ void duart_channel::rcv_complete()
 
 	//printf("%s ch %d rcv complete\n", tag(), m_ch);
 
-	if (rx_enabled)
+	if (rx_enabled || (MR2 & 0xc0) == 0x80)
 	{
 		uint8_t errors = 0;
 		if (is_receive_framing_error())
@@ -1395,7 +1417,7 @@ void duart_channel::rcv_complete()
 
 void duart_channel::rx_fifo_push(uint8_t data, uint8_t errors)
 {
-	if (rx_fifo_num == (MC68681_RX_FIFO_SIZE + 1))
+	if (rx_fifo_num == MC68681_RX_FIFO_SIZE)
 	{
 		logerror("68681: FIFO overflow\n");
 		SR |= STATUS_OVERRUN_ERROR;
@@ -1430,16 +1452,28 @@ void duart_channel::rx_fifo_push(uint8_t data, uint8_t errors)
 
 void duart_channel::tra_complete()
 {
-	if (!(SR & STATUS_TRANSMITTER_READY))
+	// The transmit shift register has just emptied.  If another character is
+	// waiting in the THR, transfer it to the shift register and assert TxRDY:
+	// per the datasheet the THR->shift transfer is where the TxRDY conditions
+	// are re-asserted, providing "one full character time of buffering".  If the
+	// THR is empty the transmitter is now idle, so set TxEMT (TxRDY is already
+	// set from the previous transfer) -- unless the transmitter has been disabled,
+	// which resets TxRDY and TxEMT and keeps them reset.
+	//
+	// Asserting TxRDY here, at the transfer -- rather than in the idle branch --
+	// both prevents the transmitter from deadlocking when TxRDY would otherwise
+	// fail to re-assert on a CPU-write / final-bit-time race, and preserves the
+	// one-character buffering window that firmware polling or pipelining on TxRDY
+	// relies on.
+	if (m_tx_data_in_buffer)
 	{
-		if (m_tx_data_in_buffer)
-		{
-			transmit_register_setup(m_tx_data);
-			m_bits_transmitted = 0;
-			m_tx_data_in_buffer = false;
-		}
+		transmit_register_setup(m_tx_data);
+		m_bits_transmitted = 0;
+		m_tx_data_in_buffer = false;
+		SR |= STATUS_TRANSMITTER_READY;
+		update_interrupts();
 	}
-	else
+	else if (m_tx_enabled)
 	{
 		SR |= STATUS_TRANSMITTER_EMPTY;
 		update_interrupts();
@@ -1650,10 +1684,32 @@ void duart_channel::write_MR(uint8_t data)
 	}
 	else
 	{
-		MR2 = data;
+		set_MR2(data);
 	}
 	recalc_framing();
 	update_interrupts();
+}
+
+void duart_channel::set_MR2(uint8_t data)
+{
+	const bool was_local_loopback = (MR2 & 0xc0) == 0x80;
+	MR2 = data;
+
+	// local loopback disconnects RxD and feeds the receiver from the (idle, marking) transmitter
+	const bool local_loopback = (MR2 & 0xc0) == 0x80;
+	if (local_loopback != was_local_loopback)
+	{
+		rx_w(local_loopback ? 1 : m_rx_pin);
+	}
+}
+
+void duart_channel::rx_pin_w(int state)
+{
+	m_rx_pin = state;
+	if ((MR2 & 0xc0) != 0x80)
+	{
+		rx_w(state);
+	}
 }
 
 void duart_channel::recalc_framing()
@@ -1722,6 +1778,7 @@ void duart_channel::write_CR(uint8_t data)
 		SR &= ~STATUS_RECEIVER_READY;
 		SR &= ~(STATUS_RECEIVED_BREAK | STATUS_FRAMING_ERROR | STATUS_PARITY_ERROR);
 		SR &= ~STATUS_OVERRUN_ERROR; // is this correct?
+		SR &= ~STATUS_FIFO_FULL;
 		rx_fifo_read_ptr = 0;
 		rx_fifo_write_ptr = 0;
 		rx_fifo_num = 0;

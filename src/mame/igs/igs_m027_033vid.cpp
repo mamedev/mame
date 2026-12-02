@@ -14,13 +14,12 @@ Main components for the IGS PCB-0405-02-FZ are:
 - 3 banks of 8 DIP switches
 
 TODO:
- - IGS 033 appears to encapsulate the behavior of the video/interface chip found in igspoker.cpp
-   so could be turned into a device, possibly shared
  - verify possibly incomplete inputs
 */
 
 #include "emu.h"
 
+#include "igs001_002.h"
 #include "igs027a.h"
 #include "pgmcrypt.h"
 
@@ -33,7 +32,6 @@ TODO:
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
-#include "tilemap.h"
 
 #include "endianness.h"
 
@@ -59,9 +57,8 @@ public:
 		driver_device(mconfig, type, tag),
 		m_external_rom(*this, "user1"),
 		m_nvram(*this, "nvram"),
-		m_bg_videoram(*this, "bg_videoram"),
-		m_bg_attr_videoram(*this, "bg_attr_videoram"),
 		m_maincpu(*this, "maincpu"),
+		m_igs033(*this, "igs033"),
 		m_hopper(*this, "hopper"),
 		m_screen(*this, "screen"),
 		m_palette(*this, "palette"),
@@ -77,15 +74,13 @@ public:
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
-	virtual void video_start() override ATTR_COLD;
 
 private:
 	required_region_ptr<u32> m_external_rom;
 	required_shared_ptr<u32> m_nvram;
-	required_shared_ptr<u32> m_bg_videoram;
-	required_shared_ptr<u32> m_bg_attr_videoram;
 
 	required_device<igs027a_cpu_device> m_maincpu;
+	required_device<igs033_device> m_igs033;
 	required_device<hopper_device> m_hopper;
 	required_device<screen_device> m_screen;
 	required_device<palette_device> m_palette;
@@ -93,16 +88,12 @@ private:
 	required_device<okim6295_device> m_oki;
 
 	u32 m_xor_table[0x100];
-	tilemap_t *m_bg_tilemap = nullptr;
 	u8 m_tilebank = 0;
 	u8 m_video_enable = 0;
 
 	TIMER_DEVICE_CALLBACK_MEMBER(interrupt);
 
-	TILE_GET_INFO_MEMBER(get_bg_tile_info);
-
-	void bg_videoram_w(offs_t offset, u32 data, u32 mem_mask);
-	void bg_attr_videoram_w(offs_t offset, u32 data, u32 mem_mask);
+	void fg_tile(u16 data, u32 &code, u32 &color);
 
 	u32 external_rom_r(offs_t offset);
 	void xor_table_w(offs_t offset, u8 data);
@@ -124,53 +115,19 @@ void igs_m027_033vid_state::machine_start()
 	save_item(NAME(m_video_enable));
 }
 
-void igs_m027_033vid_state::video_start()
-{
-	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(igs_m027_033vid_state::get_bg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-}
-
 u32 igs_m027_033vid_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 	if (m_video_enable)
-		m_bg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+		m_igs033->draw_fg(screen, bitmap, cliprect, TILEMAP_DRAW_OPAQUE);
 
 	return 0;
 }
 
-TILE_GET_INFO_MEMBER(igs_m027_033vid_state::get_bg_tile_info)
+void igs_m027_033vid_state::fg_tile(u16 data, u32 &code, u32 &color)
 {
-	int tileno = m_bg_videoram[tile_index / 4];
-	tileno = tileno >> (8 * (tile_index & 3)) & 0xff;
-	int attr = m_bg_attr_videoram[tile_index / 4];
-	attr = attr >> (8 * (tile_index & 3)) & 0xff;
-
-	tileno |= ((attr & 0x1f) << 8);
-
-	int col = (attr & 0xe0) >> 5;
-	col <<= 1; // gfx are 4bpp, every other set of colours is unused
-
-	tileno |= (m_tilebank << 13);
-
-	tileinfo.set(0, tileno, col, 0);
-}
-
-// TODO: convert to 8-bit handlers and 8-bit RAM?
-void igs_m027_033vid_state::bg_videoram_w(offs_t offset, u32 data, u32 mem_mask)
-{
-	COMBINE_DATA(&m_bg_videoram[offset]);
-	m_bg_tilemap->mark_tile_dirty((offset * 4) + 0);
-	m_bg_tilemap->mark_tile_dirty((offset * 4) + 1);
-	m_bg_tilemap->mark_tile_dirty((offset * 4) + 2);
-	m_bg_tilemap->mark_tile_dirty((offset * 4) + 3);
-}
-
-void igs_m027_033vid_state::bg_attr_videoram_w(offs_t offset, u32 data, u32 mem_mask)
-{
-	COMBINE_DATA(&m_bg_attr_videoram[offset]);
-	m_bg_tilemap->mark_tile_dirty((offset * 4) + 0);
-	m_bg_tilemap->mark_tile_dirty((offset * 4) + 1);
-	m_bg_tilemap->mark_tile_dirty((offset * 4) + 2);
-	m_bg_tilemap->mark_tile_dirty((offset * 4) + 3);
+	// 13-bit tile number, 3-bit colour, 4bpp tiles, tile bank from the IGS027A
+	code = (data & 0x1fff) | (m_tilebank << 13);
+	color = (data >> 13) << 1;
 }
 
 void igs_m027_033vid_state::counters_w(u8 data)
@@ -195,7 +152,7 @@ void igs_m027_033vid_state::out_port_w(u8 data)
 
 	m_tilebank = BIT(data, 4);
 
-	m_bg_tilemap->mark_all_dirty();
+	m_igs033->mark_fg_dirty();
 }
 
 
@@ -219,8 +176,8 @@ void igs_m027_033vid_state::m027_map(address_map &map) // TODO: some unknown wri
 	map(0x3800'5010, 0x3800'5013).umask32(0x0000'00ff).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 	map(0x3800'5030, 0x3800'5033).rw("ppi", FUNC(i8255_device::read), FUNC(i8255_device::write));
 
-	map(0x3800'7000, 0x3800'77ff).ram().w(FUNC(igs_m027_033vid_state::bg_videoram_w)).share(m_bg_videoram);
-	map(0x3800'7800, 0x3800'7fff).ram().w(FUNC(igs_m027_033vid_state::bg_attr_videoram_w)).share(m_bg_attr_videoram);
+	map(0x3800'7000, 0x3800'77ff).rw(m_igs033, FUNC(igs033_device::fg_tile_r), FUNC(igs033_device::fg_tile_w));
+	map(0x3800'7800, 0x3800'7fff).rw(m_igs033, FUNC(igs033_device::fg_color_r), FUNC(igs033_device::fg_color_w));
 
 	map(0x4000'0008, 0x4000'000b).nopw();
 	map(0x4800'0000, 0x4800'0003).nopw();
@@ -405,7 +362,7 @@ void igs_m027_033vid_state::m027_033vid(machine_config &config)
 
 	HOPPER(config, m_hopper, attotime::from_msec(50));
 
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_refresh_hz(60);
 	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC(1000));
 	m_screen->set_size(512, 256);
@@ -417,6 +374,9 @@ void igs_m027_033vid_state::m027_033vid(machine_config &config)
 	m_palette->set_membits(8);
 
 	GFXDECODE(config, m_gfxdecode, "palette", igs033);
+
+	IGS033(config, m_igs033, m_gfxdecode);
+	m_igs033->set_fg_tile_callback(FUNC(igs_m027_033vid_state::fg_tile));
 
 	TIMER(config, "scantimer").configure_scanline(FUNC(igs_m027_033vid_state::interrupt), "screen", 0, 1);
 

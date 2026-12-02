@@ -174,7 +174,7 @@ public:
 		m_palette(*this, "palette")
 	{ }
 
-	void contra(machine_config &config);
+	void contra(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -198,7 +198,7 @@ private:
 	required_device<screen_device> m_screen;
 	required_device<palette_device> m_palette;
 
-	void palette(palette_device &palette) const;
+	void palette(palette_device &palette) const ATTR_COLD;
 	template <uint8_t Which> TILE_GET_INFO_MEMBER(get_tile_info);
 	TILE_GET_INFO_MEMBER(get_tx_tile_info);
 
@@ -267,20 +267,17 @@ void contra_state::palette(palette_device &palette) const
 template <uint8_t Which>
 TILE_GET_INFO_MEMBER(contra_state::get_tile_info)
 {
-	uint8_t ctrl_3 = m_k007121[Which]->ctrl_r(3);
-	uint8_t ctrl_4 = m_k007121[Which]->ctrl_r(4);
-	uint8_t ctrl_5 = m_k007121[Which]->ctrl_r(5);
-	uint8_t ctrl_6 = m_k007121[Which]->ctrl_r(6);
-	int attr = m_cram[Which][tile_index];
-	int bit0 = (ctrl_5 >> 0) & 0x03;
-	int bit1 = (ctrl_5 >> 2) & 0x03;
-	int bit2 = (ctrl_5 >> 4) & 0x03;
-	int bit3 = (ctrl_5 >> 6) & 0x03;
-	int bank = ((attr >> (bit0 + 3)) & 0x01) |
-			((attr >> (bit1 + 2)) & 0x02) |
-			((attr >> (bit2 + 1)) & 0x04) |
-			((attr >> (bit3 + 0)) & 0x08);
-	int mask = (ctrl_4 & 0xf0) >> 4;
+	uint8_t const ctrl_3 = m_k007121[Which]->ctrl_r(3);
+	uint8_t const ctrl_4 = m_k007121[Which]->ctrl_r(4);
+	uint8_t const ctrl_5 = m_k007121[Which]->ctrl_r(5);
+	uint8_t const ctrl_6 = m_k007121[Which]->ctrl_r(6);
+	int const attr = m_cram[Which][tile_index];
+	int const bit0 = (ctrl_5 >> 0) & 0x03;
+	int const bit1 = (ctrl_5 >> 2) & 0x03;
+	int const bit2 = (ctrl_5 >> 4) & 0x03;
+	int const bit3 = (ctrl_5 >> 6) & 0x03;
+	int const mask = (ctrl_4 >> 4) & 0x0f;
+	int bank = bitswap<4>(attr, bit3 + 3, bit2 + 3, bit1 + 3, bit0 + 3);
 	bank = (bank & ~mask) | (ctrl_4 & mask);
 	bank = ((attr & 0x80) >> 7) | (bank << 1) | ((ctrl_3 & 0x01) << 5);
 
@@ -293,17 +290,14 @@ TILE_GET_INFO_MEMBER(contra_state::get_tile_info)
 
 TILE_GET_INFO_MEMBER(contra_state::get_tx_tile_info)
 {
-	uint8_t ctrl_5 = m_k007121[0]->ctrl_r(5);
-	uint8_t ctrl_6 = m_k007121[0]->ctrl_r(6);
-	int attr = m_cram[2][tile_index];
-	int bit0 = (ctrl_5 >> 0) & 0x03;
-	int bit1 = (ctrl_5 >> 2) & 0x03;
-	int bit2 = (ctrl_5 >> 4) & 0x03;
-	int bit3 = (ctrl_5 >> 6) & 0x03;
-	int bank = ((attr >> (bit0 + 3)) & 0x01) |
-			((attr >> (bit1 + 2)) & 0x02) |
-			((attr >> (bit2 + 1)) & 0x04) |
-			((attr >> (bit3 + 0)) & 0x08);
+	uint8_t const ctrl_5 = m_k007121[0]->ctrl_r(5);
+	uint8_t const ctrl_6 = m_k007121[0]->ctrl_r(6);
+	int const attr = m_cram[2][tile_index];
+	int const bit0 = (ctrl_5 >> 0) & 0x03;
+	int const bit1 = (ctrl_5 >> 2) & 0x03;
+	int const bit2 = (ctrl_5 >> 4) & 0x03;
+	int const bit3 = (ctrl_5 >> 6) & 0x03;
+	int bank = bitswap<4>(attr, bit3 + 3, bit2 + 3, bit1 + 3, bit0 + 3);
 	bank = ((attr & 0x80) >> 7) | (bank << 1);
 
 	tileinfo.set(0,
@@ -602,7 +596,7 @@ void contra_state::contra(machine_config &config)
 	KONAMI_007452_MATH(config, "k007452");
 
 	// video hardware
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(24_MHz_XTAL / 4, 384, 0, 280, 264, 16, 240);
 	m_screen->set_screen_update(FUNC(contra_state::screen_update));
 	m_screen->set_palette(m_palette);
@@ -612,14 +606,14 @@ void contra_state::contra(machine_config &config)
 	m_palette->set_indirect_entries(128);
 	m_palette->set_endianness(ENDIANNESS_LITTLE);
 
-	K007121(config, m_k007121[0], 0, gfx_contra_1, m_palette, m_screen);
+	K007121(config, m_k007121[0], gfx_contra_1, m_palette, m_screen);
 	m_k007121[0]->set_sprite_offsets(40, 16);
 	m_k007121[0]->set_irq_cb().set_inputline(m_maincpu, HD6309_IRQ_LINE);
 	m_k007121[0]->set_flipscreen_cb().set(FUNC(contra_state::flipscreen_w<0>));
 	m_k007121[0]->set_flipscreen_cb().append(FUNC(contra_state::flipscreen_w<2>));
 	m_k007121[0]->set_sprite_callback(FUNC(contra_state::sprite_callback));
 
-	K007121(config, m_k007121[1], 0, gfx_contra_2, m_palette, m_screen);
+	K007121(config, m_k007121[1], gfx_contra_2, m_palette, m_screen);
 	m_k007121[1]->set_sprite_offsets(40, 16);
 	m_k007121[1]->set_flipscreen_cb().set(FUNC(contra_state::flipscreen_w<1>));
 	m_k007121[1]->set_sprite_callback(FUNC(contra_state::sprite_callback));

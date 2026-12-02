@@ -21,13 +21,15 @@ Hardware info for "Bolsa Internacional":
 ****************************************************************************************/
 
 #include "emu.h"
+
+#include "bus/rs232/rs232.h"
 #include "cpu/i86/i186.h"
 #include "machine/i8251.h"
 #include "machine/i8255.h"
 #include "sound/okim6376.h"
+
 #include "speaker.h"
 
-#include "bus/rs232/rs232.h"
 
 namespace {
 
@@ -43,7 +45,7 @@ public:
 	{
 	}
 
-	void bolsaint(machine_config &config);
+	void bolsaint(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -95,7 +97,7 @@ void bolsaint_state::bolsaint(machine_config &config)
 	I8255A(config, m_ppi[1]); // OKI M82C55A-2, on CPU PCB
 
 	// TODO: route RSCLK
-	I8251(config, m_uart, 0);
+	I8251(config, m_uart);
 	m_uart->txd_handler().set("rs232", FUNC(rs232_port_device::write_txd));
 	m_uart->dtr_handler().set("rs232", FUNC(rs232_port_device::write_dtr));
 	m_uart->rts_handler().set("rs232", FUNC(rs232_port_device::write_rts));
@@ -136,4 +138,4 @@ ROM_END
 } // anonymous namespace
 
 //   YEAR  NAME       PARENT MACHINE   INPUT     CLASS            INIT        ROT   COMPANY         FULLNAME                      FLAGS
-GAME(2000, bolsaint,  0,     bolsaint, bolsaint, bolsaint_state,  empty_init, ROT0, "Sleic/Petaco", "Bolsa Internacional (euro)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK) // VER.1.0 found on ROM string, but EPROM label reads V3.22
+GAME(2000, bolsaint,  0,     bolsaint, bolsaint, bolsaint_state,  empty_init, ROT0, "Sleic/Petaco", "Bolsa Internacional (Euro)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK) // VER.1.0 found on ROM string, but EPROM label reads V3.22

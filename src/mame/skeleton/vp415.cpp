@@ -728,7 +728,10 @@ void vp415_state::vp415(machine_config &config)
 	m_datamcu->p2_out_cb().set(FUNC(vp415_state::data_mcu_port2_w));
 	m_datamcu->set_addrmap(AS_PROGRAM, &vp415_state::datamcu_program_map);
 
+	auto &scsi(NSCSI_BUS(config, "scsi"));
+
 	NCR5385(config, m_scsi, XTAL(8'000'000)/2); // Same clock signal as above, per schematic
+	scsi.set_external_device(7, m_scsi);
 	m_scsi->irq().set(FUNC(vp415_state::cpu_int1_w));
 
 	// Module S: Control
@@ -754,7 +757,7 @@ void vp415_state::vp415(machine_config &config)
 	m_drivecpu->set_addrmap(AS_PROGRAM, &vp415_state::drive_program_map);
 	m_drivecpu->set_addrmap(AS_DATA, &vp415_state::drive_data_map);
 
-	i8155_device &i8155(I8155(config, I8155_TAG, 0));
+	i8155_device &i8155(I8155(config, I8155_TAG));
 	i8155.out_pa_callback().set(CHARGEN_TAG, FUNC(mb88303_device::da_w));
 	i8155.in_pb_callback().set(FUNC(vp415_state::drive_i8155_pb_r));
 	i8155.in_pc_callback().set(FUNC(vp415_state::drive_i8155_pc_r));
@@ -764,12 +767,12 @@ void vp415_state::vp415(machine_config &config)
 	ppi.out_pb_callback().set(FUNC(vp415_state::drive_i8255_pb_w));
 	ppi.in_pc_callback().set(FUNC(vp415_state::drive_i8255_pc_r));
 
-	MB88303(config, m_chargen, 0);
+	MB88303(config, m_chargen);
 
 	saa1043_device &saa1043(SAA1043(config, SYNCGEN_TAG, XTAL(5'000'000)));
 	saa1043.v2_callback().set(FUNC(vp415_state::refv_w));
 
-	screen_device &screen(SCREEN(config, "screen", SCREEN_TYPE_RASTER));
+	screen_device &screen(SCREEN(config, "screen"));
 	screen.set_refresh_hz(50);
 	screen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); /* not accurate */
 	screen.set_size(320, 240);

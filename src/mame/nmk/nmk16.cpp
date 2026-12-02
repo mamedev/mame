@@ -62,7 +62,7 @@ TODO:
 
 - In Bioship, there's an occasional flicker of one of the sprites composing big
   ships. Increasing CPU speed from 12 to 16 MHz improved it, but it's still not
-  100% fixed. (the CPU speed has been verified to be 10Mhz??)
+  100% fixed. (the CPU speed has been verified to be 10MHz??)
 
 - (PCB owners): Measure pixel clock / vblank duration for all of these games.
 
@@ -214,9 +214,11 @@ Reference of music tempo:
 #include "sound/ymopn.h"
 #include "sound/ymopl.h"
 
-#include "multibyte.h"
 #include "screen.h"
 #include "speaker.h"
+
+#include "endianness.h"
+#include "multibyte.h"
 
 #define VERBOSE     0
 #include "logmacro.h"
@@ -554,7 +556,7 @@ void nmk16_state::manybloc_map(address_map &map)
 	map(0x080012, 0x080013).nopw();            // See notes at the top of the driver
 	map(0x080015, 0x080015).w(FUNC(nmk16_state::flipscreen_w));
 	map(0x08001c, 0x08001d).nopw();            // See notes at the top of the driver
-	map(0x08001f, 0x08001f).r("soundlatch2", FUNC(generic_latch_8_device::read)).w(m_soundlatch, FUNC(generic_latch_8_device::write)).umask16(0x00ff);
+	map(0x08001f, 0x08001f).umask16(0x00ff).r("soundlatch2", FUNC(generic_latch_8_device::read)).w(m_soundlatch, FUNC(generic_latch_8_device::write));
 	map(0x088000, 0x0883ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
 	map(0x090000, 0x093fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x09c000, 0x09cfff).ram().w(FUNC(nmk16_state::manybloc_scroll_w)).share(m_gunnail_scrollram);
@@ -612,7 +614,7 @@ void nmk16_state::tharrier_map(address_map &map)
 	map(0x08001f, 0x08001f).w(m_soundlatch, FUNC(generic_latch_8_device::write));
 	map(0x080202, 0x080203).portr("IN2");
 	map(0x088000, 0x0883ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-//  map(0x08c000, 0x08c007).w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
+//  map(0x08c000, 0x08c007).umask16(0x00ff).w(FUNC(nmk16_state::scroll_w<0>));
 	map(0x090000, 0x093fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x09c000, 0x09c7ff).ram(); // Unused txvideoram area?
 	map(0x09d000, 0x09d7ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
@@ -668,12 +670,13 @@ void nmk16_state::mustang_map(address_map &map)
 	map(0x08000e, 0x08000f).nopw();
 	map(0x080015, 0x080015).w(FUNC(nmk16_state::flipscreen_w));
 	map(0x080016, 0x080017).w(FUNC(nmk16_state::nmk004_x0016_w));    // frame number?
+	map(0x080019, 0x080019).w(FUNC(nmk16_state::mustang_bgbank_w));
 	map(0x08001f, 0x08001f).w(m_nmk004, FUNC(nmk004_device::write));
 	map(0x088000, 0x0887ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x08c000, 0x08c001).w(FUNC(nmk16_state::mustang_scroll_w));
-	map(0x08c002, 0x08c087).nopw();    // ??
+	map(0x08c000, 0x08c001).mirror(0x3ffe).w(FUNC(nmk16_state::mustang_scroll_w)); // no address lines below A14 are decoded
 	map(0x090000, 0x093fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
-	map(0x09c000, 0x09c7ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
+	map(0x09c000, 0x09c7ff).mirror(0x3000).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram); // 2 x 6116 with A10 = CPU A11: 4 KB, mirrored to 0x09ffff
+	map(0x09c800, 0x09cfff).mirror(0x3000).ram();
 	map(0x0f0000, 0x0fffff).ram().w(FUNC(nmk16_state::mainram_strange_w)).share(m_mainram);
 }
 
@@ -708,7 +711,7 @@ void nmk16_state::mustangb3_map(address_map &map)
 	map(0x080016, 0x080017).noprw();
 	map(0x08001f, 0x08001f).w(m_soundlatch, FUNC(generic_latch_8_device::write));
 	map(0x088000, 0x0887ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x08c000, 0x08c001).w(FUNC(nmk16_state::mustang_scroll_w));
+	map(0x08c000, 0x08c001).w(FUNC(nmk16_state::mustangb3_scroll_w));
 	map(0x08c002, 0x08c087).nopw();
 	map(0x090000, 0x093fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x09c000, 0x09c7ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
@@ -756,7 +759,7 @@ void nmk16_state::acrobatm_map(address_map &map)
 	map(0xc0019, 0xc0019).w(FUNC(nmk16_state::tilebank_w));
 	map(0xc001f, 0xc001f).w(m_nmk004, FUNC(nmk004_device::write));
 	map(0xc4000, 0xc45ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0xc8000, 0xc8007).ram().w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
+	map(0xc8000, 0xc8007).umask16(0x00ff).ram().w(FUNC(nmk16_state::scroll_w<0>));
 	map(0xcc000, 0xcffff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0xd4000, 0xd47ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
 }
@@ -773,7 +776,7 @@ void nmk16_state::acrobatmbl_map(address_map &map)
 	map(0xc0019, 0xc0019).w(FUNC(nmk16_state::tilebank_w));
 	map(0xc001e, 0xc001f).w("seibu_sound", FUNC(seibu_sound_device::main_mustb_w));
 	map(0xc4000, 0xc45ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0xc8000, 0xc8007).ram().w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
+	map(0xc8000, 0xc8007).umask16(0x00ff).ram().w(FUNC(nmk16_state::scroll_w<0>));
 	map(0xcc000, 0xcffff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0xd4000, 0xd47ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
 }
@@ -789,7 +792,7 @@ void nmk16_state::hachamfb2_map(address_map &map)
 	map(0x080019, 0x080019).w(FUNC(nmk16_state::tilebank_w));
 	map(0x08001e, 0x08001f).w("seibu_sound", FUNC(seibu_sound_device::main_mustb_w));
 	map(0x088000, 0x0887ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x08c000, 0x08c007).w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
+	map(0x08c000, 0x08c007).umask16(0x00ff).w(FUNC(nmk16_state::scroll_w<0>));
 	map(0x090000, 0x093fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x09c000, 0x09c7ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
 	map(0x0f0000, 0x0fffff).ram().share(m_mainram);
@@ -808,8 +811,8 @@ void nmk16_state::bioship_map(address_map &map)
 	map(0x08001f, 0x08001f).w(m_nmk004, FUNC(nmk004_device::write));
 	map(0x084001, 0x084001).w(FUNC(nmk16_state::bioship_bank_w));
 	map(0x088000, 0x0887ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x08c000, 0x08c007).ram().w(FUNC(nmk16_state::scroll_w<1>)).umask16(0xff00);
-	map(0x08c010, 0x08c017).ram().w(FUNC(nmk16_state::scroll_w<0>)).umask16(0xff00);
+	map(0x08c000, 0x08c007).umask16(0xff00).ram().w(FUNC(nmk16_state::scroll_w<1>));
+	map(0x08c010, 0x08c017).umask16(0xff00).ram().w(FUNC(nmk16_state::scroll_w<0>));
 	map(0x090000, 0x093fff).ram().w(FUNC(nmk16_state::bgvideoram_w<1>)).share("bgvideoram1");
 	map(0x09c000, 0x09c7ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
 	map(0x0f0000, 0x0fffff).ram().w(FUNC(nmk16_state::mainram_strange_w)).share(m_mainram);
@@ -830,7 +833,7 @@ void nmk16_state::hachamf_map(address_map &map)
 	map(0x08001f, 0x08001f).w(m_nmk004, FUNC(nmk004_device::write));
 
 	map(0x088000, 0x0887ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x08c000, 0x08c007).w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
+	map(0x08c000, 0x08c007).umask16(0x00ff).w(FUNC(nmk16_state::scroll_w<0>));
 	map(0x090000, 0x093fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x09c000, 0x09c7ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
 	map(0x0f0000, 0x0fffff).ram().share(m_mainram); // Main RAM, inc sprites, shared with MCU
@@ -853,7 +856,7 @@ void nmk16_state::tdragon_map(address_map &map)
 	map(0x0c0019, 0x0c0019).mirror(0x020000).w(FUNC(nmk16_state::tilebank_w)); // Tile Bank?
 	map(0x0c001f, 0x0c001f).mirror(0x020000).w(m_nmk004, FUNC(nmk004_device::write));
 
-	map(0x0c4000, 0x0c4007).ram().w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
+	map(0x0c4000, 0x0c4007).umask16(0x00ff).ram().w(FUNC(nmk16_state::scroll_w<0>));
 	map(0x0c8000, 0x0c87ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
 	map(0x0cc000, 0x0cffff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x0d0000, 0x0d07ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
@@ -877,7 +880,7 @@ void nmk16_state::tdragonb_map(address_map &map)
 	map(0x0c0015, 0x0c0015).w(FUNC(nmk16_state::flipscreen_w)); // Maybe
 	map(0x0c0019, 0x0c0019).w(FUNC(nmk16_state::tilebank_w)); // Tile Bank?
 	map(0x0c001e, 0x0c001f).w("seibu_sound", FUNC(seibu_sound_device::main_mustb_w));
-	map(0x0c4000, 0x0c4007).ram().w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
+	map(0x0c4000, 0x0c4007).umask16(0x00ff).ram().w(FUNC(nmk16_state::scroll_w<0>));
 	map(0x0c8000, 0x0c87ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
 	map(0x0cc000, 0x0cffff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x0d0000, 0x0d07ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
@@ -927,7 +930,7 @@ void nmk16_state::ssmissin_map(address_map &map)
 	map(0x0c0015, 0x0c0015).w(FUNC(nmk16_state::flipscreen_w)); // Maybe
 	map(0x0c0019, 0x0c0019).w(FUNC(nmk16_state::tilebank_w)); // Tile Bank?
 	map(0x0c001f, 0x0c001f).w(m_soundlatch, FUNC(generic_latch_8_device::write));
-	map(0x0c4000, 0x0c4007).ram().w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
+	map(0x0c4000, 0x0c4007).umask16(0x00ff).ram().w(FUNC(nmk16_state::scroll_w<0>));
 	map(0x0c8000, 0x0c87ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
 	map(0x0cc000, 0x0cffff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x0d0000, 0x0d07ff).mirror(0x1800).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram); //mirror for airattck
@@ -953,8 +956,8 @@ void nmk16_state::strahl_map(address_map &map)
 	map(0x80015, 0x80015).w(FUNC(nmk16_state::flipscreen_w));
 	map(0x80016, 0x80017).w(FUNC(nmk16_state::nmk004_x0016_w));
 	map(0x8001f, 0x8001f).w(m_nmk004, FUNC(nmk004_device::write));
-	map(0x84000, 0x84007).ram().w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
-	map(0x88000, 0x88007).ram().w(FUNC(nmk16_state::scroll_w<1>)).umask16(0x00ff);
+	map(0x84000, 0x84007).umask16(0x00ff).ram().w(FUNC(nmk16_state::scroll_w<0>));
+	map(0x88000, 0x88007).umask16(0x00ff).ram().w(FUNC(nmk16_state::scroll_w<1>));
 	map(0x8c000, 0x8c7ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
 	map(0x90000, 0x93fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x94000, 0x97fff).ram().w(FUNC(nmk16_state::bgvideoram_w<1>)).share("bgvideoram1");
@@ -971,8 +974,8 @@ void nmk16_state::strahljbl_map(address_map &map)
 	map(0x8000a, 0x8000b).portr("DSW2");
 	map(0x80015, 0x80015).w(FUNC(nmk16_state::flipscreen_w));
 	map(0x8001e, 0x8001f).w("seibu_sound", FUNC(seibu_sound_device::main_mustb_w));
-	map(0x84000, 0x84007).ram().w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
-	map(0x88000, 0x88007).ram().w(FUNC(nmk16_state::scroll_w<1>)).umask16(0x00ff);
+	map(0x84000, 0x84007).umask16(0x00ff).ram().w(FUNC(nmk16_state::scroll_w<0>));
+	map(0x88000, 0x88007).umask16(0x00ff).ram().w(FUNC(nmk16_state::scroll_w<1>));
 	map(0x8c000, 0x8c7ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
 	map(0x90000, 0x93fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x94000, 0x97fff).ram().w(FUNC(nmk16_state::bgvideoram_w<1>)).share("bgvideoram1");
@@ -993,7 +996,7 @@ void nmk16_state::macross_map(address_map &map)
 	map(0x080019, 0x080019).w(FUNC(nmk16_state::tilebank_w));
 	map(0x08001f, 0x08001f).w(m_nmk004, FUNC(nmk004_device::write));
 	map(0x088000, 0x0887ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x08c000, 0x08c007).ram().w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
+	map(0x08c000, 0x08c007).umask16(0x00ff).ram().w(FUNC(nmk16_state::scroll_w<0>));
 	map(0x090000, 0x093fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x09c000, 0x09c7ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
 	map(0x0f0000, 0x0fffff).ram().w(FUNC(nmk16_state::mainram_strange_w)).share(m_mainram);
@@ -1010,7 +1013,7 @@ void nmk16_state::macrossbl_map(address_map &map)
 	map(0x080019, 0x080019).w(FUNC(nmk16_state::tilebank_w));
 	map(0x08001e, 0x08001f).w("seibu_sound", FUNC(seibu_sound_device::main_mustb_w));
 	map(0x088000, 0x0887ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x08c000, 0x08c007).w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
+	map(0x08c000, 0x08c007).umask16(0x00ff).w(FUNC(nmk16_state::scroll_w<0>));
 	map(0x090000, 0x093fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x098000, 0x09bfff).ram(); // TODO: something's mapped here for protection
 	map(0x09c000, 0x09c7ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
@@ -1086,10 +1089,10 @@ void nmk16_state::macross2_map(address_map &map)
 	map(0x10000f, 0x10000f).r("soundlatch2", FUNC(generic_latch_8_device::read));    // from Z80
 	map(0x100015, 0x100015).w(FUNC(nmk16_state::flipscreen_w));
 	map(0x100016, 0x100017).w(FUNC(nmk16_state::macross2_sound_reset_w));   // Z80 reset
-	map(0x100019, 0x100019).w(FUNC(nmk16_state::tilebank_w));
+	map(0x100019, 0x100019).w(FUNC(nmk16_state::macross2_tilebank_w));      // D0-D1 BG ROM bank, D2-D3 BG RAM page
 	map(0x10001f, 0x10001f).w(m_soundlatch, FUNC(generic_latch_8_device::write)); // to Z80
 	map(0x120000, 0x1207ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x130000, 0x130007).ram().w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
+	map(0x130000, 0x130007).umask16(0x00ff).ram().w(FUNC(nmk16_state::macross2_scroll_w));
 	map(0x140000, 0x14ffff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x170000, 0x170fff).mirror(0x1000).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
 	map(0x1f0000, 0x1fffff).ram().share(m_mainram);
@@ -1104,6 +1107,9 @@ void nmk16_state::tdragon2_map(address_map &map)
 void nmk16_state::tdragon3h_map(address_map &map)
 { // bootleg has these 2 swapped
 	tdragon2_map(map);
+	// own PCB, not covered by the tdragon2 schematic: keep the page from the scroll register
+	map(0x100019, 0x100019).w(FUNC(nmk16_state::tilebank_w));
+	map(0x130000, 0x130007).umask16(0x00ff).w(FUNC(nmk16_state::scroll_w<0>)); // write handler only: the RAM is already mapped
 	map(0x10000e, 0x10000f).portr("DSW2");
 	map(0x10000b, 0x10000b).r("soundlatch2", FUNC(generic_latch_8_device::read));    // from Z80
 }
@@ -1180,7 +1186,7 @@ void nmk16_state::bjtwin_map(address_map &map)
 	map(0x080015, 0x080015).w(FUNC(nmk16_state::flipscreen_w));
 	map(0x084001, 0x084001).rw(m_oki[0], FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 	map(0x084011, 0x084011).rw(m_oki[1], FUNC(okim6295_device::read), FUNC(okim6295_device::write));
-	map(0x084020, 0x08402f).w("nmk112", FUNC(nmk112_device::okibank_w)).umask16(0x00ff);
+	map(0x084020, 0x08402f).umask16(0x00ff).w("nmk112", FUNC(nmk112_device::okibank_w));
 	map(0x088000, 0x0887ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
 	map(0x094001, 0x094001).w(FUNC(nmk16_state::tilebank_w));
 	map(0x094003, 0x094003).w(FUNC(nmk16_state::bjtwin_scroll_w));    // sabotenb specific?
@@ -1200,7 +1206,7 @@ void nmk16_state::powerins_map(address_map &map)
 	map(0x100019, 0x100019).w(FUNC(nmk16_state::tilebank_w));
 	map(0x10001f, 0x10001f).w(m_soundlatch, FUNC(generic_latch_8_device::write));
 	map(0x120000, 0x120fff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x130000, 0x130007).ram().w(FUNC(nmk16_state::scroll_w<0>)).umask16(0x00ff);
+	map(0x130000, 0x130007).umask16(0x00ff).ram().w(FUNC(nmk16_state::scroll_w<0>));
 	map(0x140000, 0x143fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x170000, 0x170fff).mirror(0x1000).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
 	map(0x180000, 0x18ffff).ram().share(m_mainram);
@@ -4228,16 +4234,6 @@ static GFXDECODE_START( gfx_powerinsc )
 GFXDECODE_END
 
 
-void nmk16_state::machine_start()
-{
-	save_item(NAME(m_vtiming_val));
-}
-
-void nmk16_state::machine_reset()
-{
-	m_vtiming_val = 0xff;
-}
-
 void tharrierb_state::machine_start()
 {
 	nmk16_state::machine_start();
@@ -4361,7 +4357,7 @@ void tharrierb_state::machine_start()
 */
 void nmk16_state::set_screen_lowres(machine_config &config)
 {
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(XTAL(12'000'000)/2, 384, 92, 348, 278, 16, 240); // confirmed
 	m_screen->set_palette(m_palette);
 
@@ -4374,7 +4370,7 @@ void nmk16_state::set_screen_lowres(machine_config &config)
 // only used for powerins and (original) clones
 void nmk16_state::set_screen_midres(machine_config &config)
 {
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(XTAL(14'000'000)/2, 448, 60, 380, 278, 16, 240); // confirmed
 	m_screen->set_palette(m_palette);
 
@@ -4387,7 +4383,7 @@ void nmk16_state::set_screen_midres(machine_config &config)
 
 void nmk16_state::set_screen_hires(machine_config &config)
 {
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(XTAL(16'000'000)/2, 512, 28, 412, 278, 16, 240); // confirmed
 	m_screen->set_palette(m_palette);
 
@@ -4430,56 +4426,28 @@ void nmk16_state::set_screen_hires(machine_config &config)
   - IRQ4: (VBOUT)
     - At 240 scanline for all games (VBOUT = start of VBLANK = end of active video)
 */
-TIMER_DEVICE_CALLBACK_MEMBER(nmk16_state::nmk16_scanline)
+
+void nmk16_state::main_irq_cb(u8 data)
 {
-	constexpr int SPRDMA_INDEX = 0;
-//  constexpr int VSYNC_INDEX  = 1; // not used in emulation
-//  constexpr int VBLANK_INDEX = 2; // not used in emulation
-//  constexpr int NOT_USED     = 3; // not used in emulation
-	constexpr int IPL0_INDEX   = 4;
-	constexpr int IPL1_INDEX   = 5;
-	constexpr int IPL2_INDEX   = 6;
-	constexpr int TRIGG_INDEX  = 7;
+	if (data != 0)
+		m_maincpu->set_input_line(data, HOLD_LINE);
+}
 
-	constexpr int PROM_START_OFFSET = 0x75; // previous entries are never addressed
-	constexpr int PROM_FRAME_OFFSET = 0x0b; // first 11 "used" entries (from 0x75 to 0x7f: 0xb entries) are prior to start of frame, which occurs on 0x80 address (128 entry)
-
-	u8 const *const prom = m_vtiming_prom->base();
-	const int len = m_vtiming_prom->bytes();
-
-	const int scanline = param;
-
-	// every PROM entry is addressed each 2 scanlines, so only even lines are actually addressing it:
-	if ((scanline & 0x1) == 0x0)
-	{
-		const u8 address = ((((scanline / 2) + PROM_FRAME_OFFSET) % (0x100 - PROM_START_OFFSET)) + PROM_START_OFFSET) % len;
-
-		LOG("nmk16_scanline: Scanline: %03d - Current PROM entry: %03d\n", scanline, address);
-
-		const u8 val = prom[address];
-
-		// Interrupt requests are triggered at rising edge of bit 7:
-		if (BIT(val & ~m_vtiming_val, TRIGG_INDEX))
-		{
-			const u8 int_level = bitswap<3>(val, IPL2_INDEX, IPL1_INDEX, IPL0_INDEX);
-			if (int_level > 0)
-			{
-				LOG("nmk16_scanline: Triggered interrupt: IRQ%d at scanline: %03d\n", int_level, scanline);
-				m_maincpu->set_input_line(int_level, HOLD_LINE);
-			}
-		}
-
-		// Sprite DMA, as per UPL docs, 256 usec after VBOUT = 4 lines, but index on the PROM says otherwise:
-		if (BIT(val & ~m_vtiming_val, SPRDMA_INDEX))
-			sprite_dma();
-
-		m_vtiming_val = val;
-	}
+void nmk16_state::sprite_dma_cb(int state)
+{
+	if (state)
+		sprite_dma();
 }
 
 void nmk16_state::set_interrupt_timing(machine_config &config)
 {
-	TIMER(config, "scantimer").configure_scanline(FUNC(nmk16_state::nmk16_scanline), "screen", 0, 1);
+	NMK_IRQ(config, m_nmk_irq);
+	m_nmk_irq->set_screen(m_screen);
+	m_nmk_irq->irq_callback().set(FUNC(nmk16_state::main_irq_cb));
+	m_nmk_irq->sprite_dma_callback().set(FUNC(nmk16_state::sprite_dma_cb));
+	m_nmk_irq->set_prom_start_offset(0x75); // previous entries are never addressed
+	m_nmk_irq->set_prom_frame_offset(0x0b); // first 11 "used" entries (from 0x75 to 0x7f: 0xb entries) are prior to start of frame, which occurs on 0x80 address (128 entry)
+	m_nmk_irq->set_vtiming_prom_usage(0x100);
 }
 
 /*
@@ -4651,21 +4619,21 @@ void nmk16_state::mustang(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
-	NMK004(config, m_nmk004, 8000000);
+	NMK004(config, m_nmk004, 8'000'000);
 	configure_nmk004(config);
 
-	ym2203_device &ymsnd(YM2203(config, "ymsnd", 1500000));
+	ym2203_device &ymsnd(YM2203(config, "ymsnd", 1'500'000));
 	ymsnd.irq_handler().set("nmk004", FUNC(nmk004_device::ym2203_irq_handler));
 	ymsnd.add_route(0, "mono", 0.50);
 	ymsnd.add_route(1, "mono", 0.50);
 	ymsnd.add_route(2, "mono", 0.50);
 	ymsnd.add_route(3, "mono", 1.20);
 
-	OKIM6295(config, m_oki[0], 16000000/4, okim6295_device::PIN7_LOW);
+	OKIM6295(config, m_oki[0], 16'000'000/4, okim6295_device::PIN7_LOW);
 	m_oki[0]->set_addrmap(0, &nmk16_state::oki1_map);
 	m_oki[0]->add_route(ALL_OUTPUTS, "mono", 0.10);
 
-	OKIM6295(config, m_oki[1], 16000000/4, okim6295_device::PIN7_LOW);
+	OKIM6295(config, m_oki[1], 16'000'000/4, okim6295_device::PIN7_LOW);
 	m_oki[1]->set_addrmap(0, &nmk16_state::oki2_map);
 	m_oki[1]->add_route(ALL_OUTPUTS, "mono", 0.10);
 }
@@ -4677,7 +4645,7 @@ void nmk16_state::mustangb(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::mustangb_map);
 	set_hacky_interrupt_timing(config);
 
-	Z80(config, m_audiocpu, 14318180/4);
+	Z80(config, m_audiocpu, 14'318'180/4);
 	m_audiocpu->set_addrmap(AS_PROGRAM, &nmk16_state::seibu_sound_map);
 	m_audiocpu->set_irq_acknowledge_callback("seibu_sound", FUNC(seibu_sound_device::im0_vector_cb));
 
@@ -4693,13 +4661,13 @@ void nmk16_state::mustangb(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
-	ym3812_device &ymsnd(YM3812(config, "ymsnd", 14318180/4));
+	ym3812_device &ymsnd(YM3812(config, "ymsnd", 14'318'180/4));
 	ymsnd.irq_handler().set("seibu_sound", FUNC(seibu_sound_device::fm_irqhandler));
 	ymsnd.add_route(ALL_OUTPUTS, "mono", 1.0);
 
-	OKIM6295(config, "oki", 1320000, okim6295_device::PIN7_LOW).add_route(ALL_OUTPUTS, "mono", 0.40);
+	OKIM6295(config, "oki", 1'320'000, okim6295_device::PIN7_LOW).add_route(ALL_OUTPUTS, "mono", 0.40);
 
-	seibu_sound_device &seibu_sound(SEIBU_SOUND(config, "seibu_sound", 0));
+	seibu_sound_device &seibu_sound(SEIBU_SOUND(config, "seibu_sound"));
 	seibu_sound.int_callback().set_inputline(m_audiocpu, 0);
 	seibu_sound.coin_io_callback().set_constant(0xff); // unused
 	seibu_sound.set_rom_tag("audiocpu");
@@ -4715,7 +4683,7 @@ void nmk16_state::mustangb3(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::mustangb3_map);
 	set_hacky_interrupt_timing(config);
 
-	Z80(config, m_audiocpu, 14318180/4);
+	Z80(config, m_audiocpu, 14'318'180/4);
 	m_audiocpu->set_addrmap(AS_PROGRAM, &nmk16_state::mustangb3_sound_map);
 	m_audiocpu->set_addrmap(AS_IO, &nmk16_state::tharrier_sound_io_map);
 
@@ -4734,17 +4702,17 @@ void nmk16_state::mustangb3(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
-	ym2203_device &ymsnd(YM2203(config, "ymsnd", 1500000));
+	ym2203_device &ymsnd(YM2203(config, "ymsnd", 1'500'000));
 	ymsnd.irq_handler().set_inputline("audiocpu", 0);
 	ymsnd.add_route(0, "mono", 0.50);
 	ymsnd.add_route(1, "mono", 0.50);
 	ymsnd.add_route(2, "mono", 0.50);
 	ymsnd.add_route(3, "mono", 1.20);
 
-	OKIM6295(config, m_oki[0], 16000000/4, okim6295_device::PIN7_LOW);
+	OKIM6295(config, m_oki[0], 16'000'000/4, okim6295_device::PIN7_LOW);
 	m_oki[0]->add_route(ALL_OUTPUTS, "mono", 0.10);
 
-	OKIM6295(config, m_oki[1], 16000000/4, okim6295_device::PIN7_LOW);
+	OKIM6295(config, m_oki[1], 16'000'000/4, okim6295_device::PIN7_LOW);
 	m_oki[1]->add_route(ALL_OUTPUTS, "mono", 0.10);
 }
 
@@ -4770,18 +4738,18 @@ void nmk16_state::bioship(machine_config &config)
 	NMK004(config, m_nmk004, XTAL(8'000'000));
 	configure_nmk004(config);
 
-	ym2203_device &ymsnd(YM2203(config, "ymsnd", XTAL(12'000'000) / 8)); // 1.5 Mhz (verified)
+	ym2203_device &ymsnd(YM2203(config, "ymsnd", XTAL(12'000'000) / 8)); // 1.5 MHz (verified)
 	ymsnd.irq_handler().set("nmk004", FUNC(nmk004_device::ym2203_irq_handler));
 	ymsnd.add_route(0, "mono", 0.50);
 	ymsnd.add_route(1, "mono", 0.50);
 	ymsnd.add_route(2, "mono", 0.50);
 	ymsnd.add_route(3, "mono", 1.20);
 
-	OKIM6295(config, m_oki[0], XTAL(8'000'000) / 2, okim6295_device::PIN7_LOW); // 4.0 Mhz, Pin 7 High (verified)
+	OKIM6295(config, m_oki[0], XTAL(8'000'000) / 2, okim6295_device::PIN7_LOW); // 4.0 MHz, Pin 7 High (verified)
 	m_oki[0]->set_addrmap(0, &nmk16_state::oki1_map);
 	m_oki[0]->add_route(ALL_OUTPUTS, "mono", 0.10);
 
-	OKIM6295(config, m_oki[1], XTAL(8'000'000) / 2, okim6295_device::PIN7_LOW); // 4.0 Mhz, Pin 7 High (verified)
+	OKIM6295(config, m_oki[1], XTAL(8'000'000) / 2, okim6295_device::PIN7_LOW); // 4.0 MHz, Pin 7 High (verified)
 	m_oki[1]->set_addrmap(0, &nmk16_state::oki2_map);
 	m_oki[1]->add_route(ALL_OUTPUTS, "mono", 0.10);
 }
@@ -4789,7 +4757,7 @@ void nmk16_state::bioship(machine_config &config)
 void nmk16_state::vandyke(machine_config &config)
 {
 	// basic machine hardware
-	M68000(config, m_maincpu, XTAL(10'000'000)); // 68000p12 running at 10Mhz, verified on PCB
+	M68000(config, m_maincpu, XTAL(10'000'000)); // 68000p12 running at 10MHz, verified on PCB
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::vandyke_map);
 	set_interrupt_timing(config);
 
@@ -4827,11 +4795,11 @@ void nmk16_state::vandyke(machine_config &config)
 void nmk16_state::vandykeb(machine_config &config)
 {
 	// basic machine hardware
-	M68000(config, m_maincpu, 10000000); // 10 MHz ?
+	M68000(config, m_maincpu, 10'000'000); // 10 MHz ?
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::vandykeb_map);
 	set_hacky_interrupt_timing(config);
 
-	PIC16C57(config, "mcu", 12000000).set_disable(); // 3MHz
+	PIC16C57(config, "mcu", 12'000'000).set_disable(); // 3MHz
 
 	// video hardware
 	set_screen_lowres(config);
@@ -4845,7 +4813,7 @@ void nmk16_state::vandykeb(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
-	OKIM6295(config, m_oki[0], 16000000/16, okim6295_device::PIN7_LOW);
+	OKIM6295(config, m_oki[0], 16'000'000/16, okim6295_device::PIN7_LOW);
 	m_oki[0]->set_addrmap(0, &nmk16_state::oki1_map);
 	m_oki[0]->add_route(ALL_OUTPUTS, "mono", 0.20);
 }
@@ -4919,7 +4887,7 @@ void nmk16_state::acrobatmbl(machine_config &config)
 
 	OKIM6295(config, "oki", 8_MHz_XTAL / 8, okim6295_device::PIN7_LOW).add_route(ALL_OUTPUTS, "mono", 0.40); // divider not verified
 
-	seibu_sound_device &seibu_sound(SEIBU_SOUND(config, "seibu_sound", 0));
+	seibu_sound_device &seibu_sound(SEIBU_SOUND(config, "seibu_sound"));
 	seibu_sound.int_callback().set_inputline(m_audiocpu, 0);
 	seibu_sound.coin_io_callback().set_constant(0xff); // unused
 	seibu_sound.set_rom_tag("audiocpu");
@@ -4949,11 +4917,11 @@ void nmk16_state::macrossbl(machine_config &config)
 void nmk16_state::tdragonb(machine_config &config)    // bootleg using Raiden sound hardware
 {
 	// basic machine hardware
-	M68000(config, m_maincpu, 10000000);
+	M68000(config, m_maincpu, 10'000'000);
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::tdragonb_map);
 	set_hacky_interrupt_timing(config);
 
-	Z80(config, m_audiocpu, 14318180/4);
+	Z80(config, m_audiocpu, 14'318'180/4);
 	m_audiocpu->set_addrmap(AS_PROGRAM, &nmk16_state::seibu_sound_map);
 	m_audiocpu->set_irq_acknowledge_callback("seibu_sound", FUNC(seibu_sound_device::im0_vector_cb));
 
@@ -4969,13 +4937,13 @@ void nmk16_state::tdragonb(machine_config &config)    // bootleg using Raiden so
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
-	ym3812_device &ymsnd(YM3812(config, "ymsnd", 14318180/4));
+	ym3812_device &ymsnd(YM3812(config, "ymsnd", 14'318'180/4));
 	ymsnd.irq_handler().set("seibu_sound", FUNC(seibu_sound_device::fm_irqhandler));
 	ymsnd.add_route(ALL_OUTPUTS, "mono", 1.0);
 
-	OKIM6295(config, "oki", 1320000, okim6295_device::PIN7_LOW).add_route(ALL_OUTPUTS, "mono", 0.40);
+	OKIM6295(config, "oki", 1'320'000, okim6295_device::PIN7_LOW).add_route(ALL_OUTPUTS, "mono", 0.40);
 
-	seibu_sound_device &seibu_sound(SEIBU_SOUND(config, "seibu_sound", 0));
+	seibu_sound_device &seibu_sound(SEIBU_SOUND(config, "seibu_sound"));
 	seibu_sound.int_callback().set_inputline(m_audiocpu, 0);
 	seibu_sound.coin_io_callback().set_constant(0xff); // unused
 	seibu_sound.set_rom_tag("audiocpu");
@@ -5149,7 +5117,7 @@ void tdragon_prot_state::tdragon_prot(machine_config &config)
 {
 	tdragon(config);
 
-	TMP91640(config, m_protcpu, 4000000); // Toshiba TMP91640 marked as NMK-110, with 16Kbyte internal ROM, 512bytes internal RAM
+	TMP91640(config, m_protcpu, 4'000'000); // Toshiba TMP91640 marked as NMK-110, with 16Kbyte internal ROM, 512bytes internal RAM
 	m_protcpu->set_addrmap(AS_PROGRAM, &tdragon_prot_state::tdragon_prot_map);
 	m_protcpu->port_write<6>().set(FUNC(tdragon_prot_state::mcu_port6_w));
 	m_protcpu->port_read<5>().set(FUNC(tdragon_prot_state::mcu_port5_r));
@@ -5161,11 +5129,11 @@ void tdragon_prot_state::tdragon_prot(machine_config &config)
 void nmk16_state::ssmissin(machine_config &config)
 {
 	// basic machine hardware
-	M68000(config, m_maincpu, 8000000); // 8 Mhz
+	M68000(config, m_maincpu, 8'000'000); // 8 MHz
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::ssmissin_map);
 	set_interrupt_timing(config);
 
-	Z80(config, m_audiocpu, 8000000/2); // 4 Mhz
+	Z80(config, m_audiocpu, 8'000'000/2); // 4 MHz
 	m_audiocpu->set_addrmap(AS_PROGRAM, &nmk16_state::ssmissin_sound_map);
 
 	// video hardware
@@ -5183,7 +5151,7 @@ void nmk16_state::ssmissin(machine_config &config)
 	GENERIC_LATCH_8(config, m_soundlatch);
 	m_soundlatch->data_pending_callback().set_inputline(m_audiocpu, 0);
 
-	OKIM6295(config, m_oki[0], 8000000/8, okim6295_device::PIN7_HIGH); // 1 Mhz, pin 7 high
+	OKIM6295(config, m_oki[0], 8'000'000/8, okim6295_device::PIN7_HIGH); // 1 MHz, pin 7 high
 	m_oki[0]->set_addrmap(0, &nmk16_state::oki1_map);
 	m_oki[0]->add_route(ALL_OUTPUTS, "mono", 1.0);
 }
@@ -5191,7 +5159,7 @@ void nmk16_state::ssmissin(machine_config &config)
 void nmk16_state::strahl(machine_config &config)
 {
 	// basic machine hardware
-	M68000(config, m_maincpu, 12000000); // 12 MHz ?
+	M68000(config, m_maincpu, 12'000'000); // 12 MHz ?
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::strahl_map);
 	set_hacky_interrupt_timing(config);
 
@@ -5207,21 +5175,21 @@ void nmk16_state::strahl(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
-	NMK004(config, m_nmk004, 8000000);
+	NMK004(config, m_nmk004, 8'000'000);
 	configure_nmk004(config);
 
-	ym2203_device &ymsnd(YM2203(config, "ymsnd", 1500000));
+	ym2203_device &ymsnd(YM2203(config, "ymsnd", 1'500'000));
 	ymsnd.irq_handler().set("nmk004", FUNC(nmk004_device::ym2203_irq_handler));
 	ymsnd.add_route(0, "mono", 0.50);
 	ymsnd.add_route(1, "mono", 0.50);
 	ymsnd.add_route(2, "mono", 0.50);
 	ymsnd.add_route(3, "mono", 1.20);
 
-	OKIM6295(config, m_oki[0], 16000000/4, okim6295_device::PIN7_LOW);
+	OKIM6295(config, m_oki[0], 16'000'000/4, okim6295_device::PIN7_LOW);
 	m_oki[0]->set_addrmap(0, &nmk16_state::oki1_map);
 	m_oki[0]->add_route(ALL_OUTPUTS, "mono", 0.10);
 
-	OKIM6295(config, m_oki[1], 16000000/4, okim6295_device::PIN7_LOW);
+	OKIM6295(config, m_oki[1], 16'000'000/4, okim6295_device::PIN7_LOW);
 	m_oki[1]->set_addrmap(0, &nmk16_state::oki2_map);
 	m_oki[1]->add_route(ALL_OUTPUTS, "mono", 0.10);
 }
@@ -5252,7 +5220,7 @@ void nmk16_state::strahljbl(machine_config &config)
 
 	OKIM6295(config, "oki", 12_MHz_XTAL / 12, okim6295_device::PIN7_LOW).add_route(ALL_OUTPUTS, "mono", 0.40); // XTAL confirmed, divisor not
 
-	seibu_sound_device &seibu_sound(SEIBU_SOUND(config, "seibu_sound", 0));
+	seibu_sound_device &seibu_sound(SEIBU_SOUND(config, "seibu_sound"));
 	seibu_sound.int_callback().set_inputline(m_audiocpu, 0);
 	seibu_sound.coin_io_callback().set_constant(0xff); // unused
 	seibu_sound.set_rom_tag("audiocpu");
@@ -5265,7 +5233,7 @@ void nmk16_state::strahljbl(machine_config &config)
 void nmk16_state::hachamf(machine_config &config)
 {
 	// basic machine hardware
-	M68000(config, m_maincpu, 10000000); // MC68000P10, 10 MHz ?
+	M68000(config, m_maincpu, 10'000'000); // MC68000P10, 10 MHz ?
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::hachamf_map);
 	set_interrupt_timing(config);
 
@@ -5281,21 +5249,21 @@ void nmk16_state::hachamf(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
-	NMK004(config, m_nmk004, 8000000);
+	NMK004(config, m_nmk004, 8'000'000);
 	configure_nmk004(config);
 
-	ym2203_device &ymsnd(YM2203(config, "ymsnd", 1500000));
+	ym2203_device &ymsnd(YM2203(config, "ymsnd", 1'500'000));
 	ymsnd.irq_handler().set("nmk004", FUNC(nmk004_device::ym2203_irq_handler));
 	ymsnd.add_route(0, "mono", 0.50);
 	ymsnd.add_route(1, "mono", 0.50);
 	ymsnd.add_route(2, "mono", 0.50);
 	ymsnd.add_route(3, "mono", 1.20);
 
-	OKIM6295(config, m_oki[0], 16000000/4, okim6295_device::PIN7_LOW);
+	OKIM6295(config, m_oki[0], 16'000'000/4, okim6295_device::PIN7_LOW);
 	m_oki[0]->set_addrmap(0, &nmk16_state::oki1_map);
 	m_oki[0]->add_route(ALL_OUTPUTS, "mono", 0.10);
 
-	OKIM6295(config, m_oki[1], 16000000/4, okim6295_device::PIN7_LOW);
+	OKIM6295(config, m_oki[1], 16'000'000/4, okim6295_device::PIN7_LOW);
 	m_oki[1]->set_addrmap(0, &nmk16_state::oki2_map);
 	m_oki[1]->add_route(ALL_OUTPUTS, "mono", 0.10);
 }
@@ -5304,7 +5272,7 @@ void tdragon_prot_state::hachamf_prot(machine_config &config)
 {
 	hachamf(config);
 
-	TMP91640(config, m_protcpu, 4000000); // Toshiba TMP91640 marked as NMK-113, with 16Kbyte internal ROM, 512bytes internal RAM
+	TMP91640(config, m_protcpu, 4'000'000); // Toshiba TMP91640 marked as NMK-113, with 16Kbyte internal ROM, 512bytes internal RAM
 	m_protcpu->set_addrmap(AS_PROGRAM, &tdragon_prot_state::tdragon_prot_map);
 	m_protcpu->port_write<6>().set(FUNC(tdragon_prot_state::mcu_port6_w));
 	m_protcpu->port_read<5>().set(FUNC(tdragon_prot_state::mcu_port5_r));
@@ -5459,7 +5427,7 @@ void nmk16_state::gunnailb(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::gunnailb_map);
 	set_hacky_interrupt_timing(config);
 
-	Z80(config, m_audiocpu, 6000000); // 6 MHz ?
+	Z80(config, m_audiocpu, 6'000'000); // 6 MHz ?
 	m_audiocpu->set_addrmap(AS_PROGRAM, &nmk16_state::gunnailb_sound_map);
 	m_audiocpu->set_addrmap(AS_IO, &nmk16_state::gunnailb_sound_io_map);
 
@@ -5470,7 +5438,7 @@ void nmk16_state::gunnailb(machine_config &config)
 
 	subdevice<ym2203_device>("ymsnd")->irq_handler().set_inputline(m_audiocpu, INPUT_LINE_IRQ0);
 
-	OKIM6295(config.replace(), m_oki[0], 12000000 / 4, okim6295_device::PIN7_LOW); // no OKI banking
+	OKIM6295(config.replace(), m_oki[0], 12'000'000 / 4, okim6295_device::PIN7_LOW); // no OKI banking
 	m_oki[0]->add_route(ALL_OUTPUTS, "mono", 0.80);
 
 	config.device_remove("nmk004");
@@ -5484,7 +5452,7 @@ void nmk16_state::macross2(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::macross2_map);
 	set_interrupt_timing(config);
 
-	Z80(config, m_audiocpu, 4000000); // Z8400B PS 4 MHz ?
+	Z80(config, m_audiocpu, XTAL(12'000'000) / 2); // Z8400B PS; 12 MHz / 2 (U67A), the same node U48 divides by 4 for the YM2203
 	m_audiocpu->set_addrmap(AS_PROGRAM, &nmk16_state::macross2_sound_map);
 	m_audiocpu->set_addrmap(AS_IO, &nmk16_state::macross2_sound_io_map);
 
@@ -5510,7 +5478,7 @@ void nmk16_state::macross2(machine_config &config)
 	ymsnd.add_route(2, "mono", 0.50);
 	ymsnd.add_route(3, "mono", 1.20);
 
-	nmk112_device &nmk112(NMK112(config, "nmk112", 0));
+	nmk112_device &nmk112(NMK112(config, "nmk112"));
 	nmk112.set_rom0_tag("oki1");
 	nmk112.set_rom1_tag("oki2");
 
@@ -5530,7 +5498,7 @@ void nmk16_state::tdragon2(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::tdragon2_map);
 	set_interrupt_timing(config);
 
-	Z80(config, m_audiocpu, 4000000); // Z0840006PSC 4? MHz
+	Z80(config, m_audiocpu, XTAL(12'000'000) / 2); // Z0840006PSC; 12 MHz / 2 (U67A), the same node U48 divides by 4 for the YM2203
 	m_audiocpu->set_addrmap(AS_PROGRAM, &nmk16_state::macross2_sound_map);
 	m_audiocpu->set_addrmap(AS_IO, &nmk16_state::macross2_sound_io_map);
 
@@ -5556,7 +5524,7 @@ void nmk16_state::tdragon2(machine_config &config)
 	ymsnd.add_route(2, "mono", 0.50);
 	ymsnd.add_route(3, "mono", 1.20);
 
-	nmk112_device &nmk112(NMK112(config, "nmk112", 0));
+	nmk112_device &nmk112(NMK112(config, "nmk112"));
 	nmk112.set_rom0_tag("oki1");
 	nmk112.set_rom1_tag("oki2");
 
@@ -5579,7 +5547,8 @@ void nmk16_state::tdragon3h(machine_config &config)
 	// No YM2203 and only one OKI, the PCB has a space for the YM2203, populated by a 7474 and a 74367.
 	// It's been verified that by removing them and putting the YM2203 in its place, the game can make use of it.
 
-	// Z84C0006PEC 4? MHz
+	// Z84C0006PEC 4? MHz (own PCB: not covered by the tdragon2 schematic, so kept at the previous clock)
+	m_audiocpu->set_clock(4'000'000);
 	m_audiocpu->set_addrmap(AS_IO, &nmk16_state::tdragon3h_sound_io_map);
 
 	config.device_remove("ymsnd");
@@ -5619,7 +5588,7 @@ void nmk16_state::raphero(machine_config &config)
 	ymsnd.add_route(2, "mono", 0.50);
 	ymsnd.add_route(3, "mono", 1.20);
 
-	nmk112_device &nmk112(NMK112(config, "nmk112", 0));
+	nmk112_device &nmk112(NMK112(config, "nmk112"));
 	nmk112.set_rom0_tag("oki1");
 	nmk112.set_rom1_tag("oki2");
 
@@ -5651,7 +5620,7 @@ void nmk16_state::bjtwin(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
-	nmk112_device &nmk112(NMK112(config, "nmk112", 0));
+	nmk112_device &nmk112(NMK112(config, "nmk112"));
 	nmk112.set_rom0_tag("oki1");
 	nmk112.set_rom1_tag("oki2");
 
@@ -5668,7 +5637,7 @@ void nmk16_state::cactus(machine_config &config)
 {
 	bjtwin(config);
 
-	config.device_remove("scantimer");
+	config.device_remove("nmk_irq");
 	set_hacky_interrupt_timing(config);
 }
 
@@ -5731,11 +5700,11 @@ void macross_prot_state::base_nmk214_215(machine_config &config)
 	m_protcpu->port_write<3>().set(FUNC(macross_prot_state::mcu_port3_to_214_w));
 	m_protcpu->port_write<7>().set(FUNC(macross_prot_state::mcu_port7_to_214_w));
 
-	NMK214(config, m_nmk214[0], 0); // Descrambling device for sprite GFX data
+	NMK214(config, m_nmk214[0]); // Descrambling device for sprite GFX data
 	m_nmk214[0]->set_mode(0);
 	m_nmk214[0]->set_input_address_bitswap(nmk214_sprites_address_bitswap);
 
-	NMK214(config, m_nmk214[1], 0); // Descrambling device for BG GFX data
+	NMK214(config, m_nmk214[1]); // Descrambling device for BG GFX data
 	m_nmk214[1]->set_mode(1);
 	m_nmk214[1]->set_input_address_bitswap(nmk214_bg_address_bitswap);
 }
@@ -5795,7 +5764,7 @@ void nmk16_state::powerins(machine_config &config)
 	ymsnd.irq_handler().set_inputline(m_audiocpu, 0);
 	ymsnd.add_route(ALL_OUTPUTS, "mono", 2.0);
 
-	nmk112_device &nmk112(NMK112(config, "nmk112", 0));
+	nmk112_device &nmk112(NMK112(config, "nmk112"));
 	nmk112.set_rom0_tag("oki1");
 	nmk112.set_rom1_tag("oki2");
 
@@ -5815,7 +5784,7 @@ void nmk16_state::powerinsa(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::powerinsa_map);
 
 	// video hardware
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(XTAL(14'318'181) / 2, 456, 60, 380, 262, 16, 240); // ~60hz, XTAL verified, correct params?
 	m_screen->set_screen_update(FUNC(nmk16_state::screen_update_macross));
 	m_screen->screen_vblank().set(FUNC(nmk16_state::screen_vblank_powerins_bootleg));
@@ -5855,7 +5824,7 @@ void nmk16_state::powerinsb(machine_config &config)
 	m_audiocpu->set_periodic_int(FUNC(nmk16_state::irq0_line_hold), attotime::from_hz(120));  // YM2203 rate is at 150??
 
 	// video hardware
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_raw(XTAL(14'318'181) / 2, 456, 60, 380, 262, 16, 240); // ~60hz, XTAL verified, correct params?
 	m_screen->set_screen_update(FUNC(nmk16_state::screen_update_macross));
 	m_screen->screen_vblank().set(FUNC(nmk16_state::screen_vblank_powerins_bootleg));
@@ -5878,7 +5847,7 @@ void nmk16_state::powerinsb(machine_config &config)
 
 	GENERIC_LATCH_8(config, m_soundlatch);
 
-	nmk112_device &nmk112(NMK112(config, "nmk112", 0));
+	nmk112_device &nmk112(NMK112(config, "nmk112"));
 	nmk112.set_rom0_tag("oki1");
 	nmk112.set_rom1_tag("oki2");
 
@@ -5920,17 +5889,17 @@ TIMER_DEVICE_CALLBACK_MEMBER(nmk16_state::manybloc_scanline)
 void nmk16_state::manybloc(machine_config &config)
 {
 	// basic machine hardware
-	M68000(config, m_maincpu, 10000000); // 10? MHz - check
+	M68000(config, m_maincpu, 10'000'000); // 10? MHz - check
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::manybloc_map);
 	m_maincpu->set_periodic_int(FUNC(nmk16_state::irq1_line_hold), attotime::from_hz(56)); // this needs to equal the framerate on this, rather than being double it...
 	TIMER(config, "scantimer").configure_scanline(FUNC(nmk16_state::manybloc_scanline), "screen", 0, 1);
 
-	Z80(config, m_audiocpu, 3000000);
+	Z80(config, m_audiocpu, 3'000'000);
 	m_audiocpu->set_addrmap(AS_PROGRAM, &nmk16_state::tharrier_sound_map);
 	m_audiocpu->set_addrmap(AS_IO, &nmk16_state::tharrier_sound_io_map);
 
 	// video hardware
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_refresh_hz(56);
 	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
 	m_screen->set_size(256, 256);
@@ -5954,18 +5923,18 @@ void nmk16_state::manybloc(machine_config &config)
 	GENERIC_LATCH_8(config, m_soundlatch);
 	GENERIC_LATCH_8(config, "soundlatch2");
 
-	ym2203_device &ymsnd(YM2203(config, "ymsnd", 1500000));
+	ym2203_device &ymsnd(YM2203(config, "ymsnd", 1'500'000));
 	ymsnd.irq_handler().set_inputline(m_audiocpu, 0);
 	ymsnd.add_route(0, "mono", 0.50);
 	ymsnd.add_route(1, "mono", 0.50);
 	ymsnd.add_route(2, "mono", 0.50);
 	ymsnd.add_route(3, "mono", 1.20);
 
-	OKIM6295(config, m_oki[0], 16000000/4, okim6295_device::PIN7_LOW);
+	OKIM6295(config, m_oki[0], 16'000'000/4, okim6295_device::PIN7_LOW);
 	m_oki[0]->set_addrmap(0, &nmk16_state::oki1_map);
 	m_oki[0]->add_route(ALL_OUTPUTS, "mono", 0.10);
 
-	OKIM6295(config, m_oki[1], 16000000/4, okim6295_device::PIN7_LOW);
+	OKIM6295(config, m_oki[1], 16'000'000/4, okim6295_device::PIN7_LOW);
 	m_oki[1]->set_addrmap(0, &nmk16_state::oki2_map);
 	m_oki[1]->add_route(ALL_OUTPUTS, "mono", 0.10);
 }
@@ -5975,11 +5944,11 @@ void nmk16_state::manybloc(machine_config &config)
 void nmk16_tomagic_state::tomagic(machine_config &config)
 {
 	// basic machine hardware
-	M68000(config, m_maincpu, 12000000); // 12? MHz
+	M68000(config, m_maincpu, 12'000'000); // 12? MHz
 	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_tomagic_state::tomagic_map);
 	set_hacky_interrupt_timing(config);
 
-	Z80(config, m_audiocpu, 12000000/4); // 3 Mhz?
+	Z80(config, m_audiocpu, 12'000'000/4); // 3 MHz?
 	m_audiocpu->set_addrmap(AS_PROGRAM, &nmk16_tomagic_state::tomagic_sound_map);
 	m_audiocpu->set_addrmap(AS_IO, &nmk16_tomagic_state::tomagic_sound_io_map);
 
@@ -5998,11 +5967,11 @@ void nmk16_tomagic_state::tomagic(machine_config &config)
 	GENERIC_LATCH_8(config, m_soundlatch);
 	m_soundlatch->data_pending_callback().set_inputline(m_audiocpu, INPUT_LINE_NMI);
 
-	ym3812_device &ymsnd(YM3812(config, "ymsnd", 12000000/4)); // K-666 (YM3812) 3Mhz? */
+	ym3812_device &ymsnd(YM3812(config, "ymsnd", 12'000'000/4)); // K-666 (YM3812) 3MHz?
 	ymsnd.irq_handler().set_inputline(m_audiocpu, 0);
 	ymsnd.add_route(ALL_OUTPUTS, "mono", 0.50);
 
-	OKIM6295(config, m_oki[0], 12000000/4, okim6295_device::PIN7_LOW);
+	OKIM6295(config, m_oki[0], 12'000'000/4, okim6295_device::PIN7_LOW);
 	m_oki[0]->add_route(ALL_OUTPUTS, "mono", 0.50);
 }
 
@@ -6187,8 +6156,8 @@ void nmk16_state::decode_ssmissin()
 	}
 
 	// Vertical timing ROM is half empty
-	rom = memregion("vtiming")->base();
-	len = memregion("vtiming")->bytes();
+	rom = memregion("nmk_irq:vtiming")->base();
+	len = memregion("nmk_irq:vtiming")->bytes();
 	assert(len == 0x200);
 	for (int A = 0; A < len; A++)
 	{
@@ -6289,7 +6258,7 @@ void nmk16_state::init_acrobatmbl()
     NEW: 4eb9 0000 3510
 */
 
-	// patch PIC protection for now. TODO: remove and hook up PIC once dumped
+	// HACK: patch PIC protection for now.
 	u16 *rom = (u16 *)memregion("maincpu")->base();
 	rom[0x6c8/2] = 0x0000;
 	rom[0x6ca/2] = 0x2d84;
@@ -6299,6 +6268,7 @@ void nmk16_state::init_acrobatmbl()
 
 void nmk16_state::init_macrossbl()
 {
+	// HACK: get rid of this
 	// the protection (?) does some calculation of the data it finds in the 0x98000 - 0x9bfff range
 	// and checks the result equals a hard-coded value (0xe400). Given it isn't known what the
 	// game expects there (maybe some part of the strange extra program ROMs), for now the expected
@@ -6684,10 +6654,10 @@ ROM_START( vandyke )
 	ROM_REGION( 0x080000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "vdk-03.165",     0x000000, 0x080000, CRC(631776d3) SHA1(ffd76e5b03130252c55eaa6ae7edfee5632dae73) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "ic101.bpr", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "ic100.bpr", 0x0000, 0x0100, CRC(98ed1c97) SHA1(f125ad05c3cbd1b1ab356161f9b1d814781d4c3b) )  // 82S135
 ROM_END
 
@@ -6717,10 +6687,10 @@ ROM_START( vandykejal )
 	ROM_REGION( 0x080000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "vdk-03.165",     0x000000, 0x080000, CRC(631776d3) SHA1(ffd76e5b03130252c55eaa6ae7edfee5632dae73) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "ic101.bpr", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "ic100.bpr", 0x0000, 0x0100, CRC(98ed1c97) SHA1(f125ad05c3cbd1b1ab356161f9b1d814781d4c3b) )  // 82S135
 ROM_END
 
@@ -6750,10 +6720,10 @@ ROM_START( vandykejal2 )
 	ROM_REGION( 0x080000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "vdk-03.165",     0x000000, 0x080000, CRC(631776d3) SHA1(ffd76e5b03130252c55eaa6ae7edfee5632dae73) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "ic101.bpr", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "ic100.bpr", 0x0000, 0x0100, CRC(98ed1c97) SHA1(f125ad05c3cbd1b1ab356161f9b1d814781d4c3b) )  // 82S135
 ROM_END
 
@@ -6816,10 +6786,10 @@ ROM_START( tharrier )
 	ROM_REGION(0x80000, "oki2", 0 ) // Oki sample data
 	ROM_LOAD( "89050-10.14j", 0x00000, 0x80000, CRC(893552ab) SHA1(b0a34291f4e482858ed295203ae031b17c2dbabc) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "22.bpr", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "21.bpr", 0x0000, 0x0100, CRC(fcd5efea) SHA1(cbda6b14127dabd1788cc256743cf62efaa5e8c4) )  // 82S135
 
 	ROM_REGION( 0x0240, "proms", 0 )
@@ -6856,10 +6826,10 @@ ROM_START( tharrieru )
 	ROM_REGION(0x80000, "oki2", 0 ) // Oki sample data
 	ROM_LOAD( "89050-10.14j", 0x00000, 0x80000, CRC(893552ab) SHA1(b0a34291f4e482858ed295203ae031b17c2dbabc) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "22.bpr", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "21.bpr", 0x0000, 0x0100, CRC(fcd5efea) SHA1(cbda6b14127dabd1788cc256743cf62efaa5e8c4) )  // 82S135
 
 	ROM_REGION( 0x0240, "proms", 0 )
@@ -6931,10 +6901,10 @@ ROM_START( tharrierb )
 	ROM_LOAD( "19h.512", 0x60000, 0x10000, CRC(64e58cfe) SHA1(0310f5504513a8b0be20cfc337a038fcf7925131) )
 	ROM_LOAD( "20h.512", 0x70000, 0x10000, CRC(5ccd9205) SHA1(6e5443d6af5a896d6dd4b4e06d5c3151826bf8b5) )
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "22.bpr", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "21.bpr", 0x0000, 0x0100, CRC(fcd5efea) SHA1(cbda6b14127dabd1788cc256743cf62efaa5e8c4) )  // 82S135
 ROM_END
 
@@ -7031,10 +7001,10 @@ ROM_START( mustang )
 	ROM_REGION( 0x080000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "90058-6",    0x00000, 0x80000, CRC(233c1776) SHA1(7010a2f914611698a65bf4f22bc1753a9ed26277) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "90058-11", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "10.bpr",   0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) )  // 82S135
 ROM_END
 
@@ -7062,10 +7032,10 @@ ROM_START( mustangs )
 	ROM_REGION( 0x080000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "90058-6",    0x00000, 0x80000, CRC(233c1776) SHA1(7010a2f914611698a65bf4f22bc1753a9ed26277) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "90058-11", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "90058-10", 0x0000, 0x0100, CRC(de156d99) SHA1(07b70deca74e23bab7c13e5e9aee32d0dbb06509) )  // 82S135
 ROM_END
 
@@ -7254,10 +7224,10 @@ ROM_START( acrobatm )
 	ROM_REGION( 0x80000, "oki2", 0 )    // OKIM6295 samples
 	ROM_LOAD( "am-04.ic53",    0x00000, 0x80000, CRC(c1517cd4) SHA1(5a91ddc608c7a6fbdd9f93e503d39eac02ef04a4) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "10.ic81", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "11.ic80", 0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) )  // 82S135
 ROM_END
 
@@ -7353,7 +7323,7 @@ ROM_START( macrossbl )
 
 	// no htiming PROM on PCB
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "82s135.bin", 0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) ) // same as the original
 
 	ROM_REGION( 0x0020, "color", 0 )
@@ -7437,10 +7407,10 @@ ROM_START( bioship )
 	ROM_REGION(0x80000, "oki2", 0 ) // Oki sample data
 	ROM_LOAD( "sbs-g_05.ic160",    0x00000, 0x80000, CRC(f0a782e3) SHA1(d572226b8e597f1c34d246cb284e047a6e2d9290) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "82s129.ic69",  0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "82s135.ic94",  0x0000, 0x0100, CRC(98ed1c97) SHA1(f125ad05c3cbd1b1ab356161f9b1d814781d4c3b) )  // 82S135
 
 	ROM_REGION( 0x0020, "color", 0 )
@@ -7477,10 +7447,10 @@ ROM_START( sbsgomo )
 	ROM_REGION(0x80000, "oki2", 0 ) // Oki sample data
 	ROM_LOAD( "sbs-g_05.ic160",    0x00000, 0x80000, CRC(f0a782e3) SHA1(d572226b8e597f1c34d246cb284e047a6e2d9290) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "82s129.ic69",  0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "82s135.ic94",  0x0000, 0x0100, CRC(98ed1c97) SHA1(f125ad05c3cbd1b1ab356161f9b1d814781d4c3b) )  // 82S135
 
 	ROM_REGION( 0x0020, "color", 0 )
@@ -7510,10 +7480,10 @@ ROM_START( blkheart )
 	ROM_REGION( 0x080000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "90068-1.bin", 0x00000, 0x80000, CRC(e7af69d2) SHA1(da050880e186954bcf0e0adf00750dd5a371551b) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "10.bpr", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "9.bpr",  0x0000, 0x0100, CRC(98ed1c97) SHA1(f125ad05c3cbd1b1ab356161f9b1d814781d4c3b) )  // 82S135
 ROM_END
 
@@ -7540,10 +7510,10 @@ ROM_START( blkheartj )
 	ROM_REGION( 0x080000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "90068-1.bin", 0x00000, 0x80000, CRC(e7af69d2) SHA1(da050880e186954bcf0e0adf00750dd5a371551b) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "10.bpr", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "9.bpr",  0x0000, 0x0100, CRC(98ed1c97) SHA1(f125ad05c3cbd1b1ab356161f9b1d814781d4c3b) )  // 82S135
 ROM_END
 
@@ -7570,10 +7540,10 @@ ROM_START( tdragon )
 	ROM_REGION( 0x080000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "91070.2",     0x00000, 0x80000, CRC(ecfea43e) SHA1(d664dfa6698fec8e602523bdae16068f1ff6547b) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "91070.9",  0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "91070.10", 0x0000, 0x0100, CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 ROM_END
 
@@ -7603,10 +7573,10 @@ ROM_START( tdragon1 )
 	ROM_REGION( 0x080000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "91070.2",     0x00000, 0x80000, CRC(ecfea43e) SHA1(d664dfa6698fec8e602523bdae16068f1ff6547b) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "91070.9",  0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "91070.10", 0x0000, 0x0100, CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 ROM_END
 
@@ -7708,10 +7678,10 @@ ROM_START( ssmissin )
 	ROM_LOAD( "ssm13.190",     0x00000, 0x20000, CRC(618f66f0) SHA1(97637a03d9fd82305e872e9bfa489862c974bb6c) )
 	ROM_LOAD( "ssm12.189",     0x80000, 0x80000, CRC(e8219c83) SHA1(68673d071a58ca2bfd2de344a830417d10bc5757) ) // banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "ssm-pr2.113", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0200, "vtiming", 0 )
+	ROM_REGION( 0x0200, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "ssm-pr1.114", 0x0000, 0x0200, CRC(ed0bd072) SHA1(66a6d435d8587c82ae96dd09c39ed5749fe00e24) )  // 82S147 - only half space used. A5 tied to GND
 ROM_END
 
@@ -7760,10 +7730,10 @@ ROM_START( airattck )
 	ROM_LOAD( "2.su12",     0x000000, 0x20000, CRC(93ab615b) SHA1(f670ac60f5f88148e55200e5e3591aa18b81c325) )
 	ROM_LOAD( "1.su13",     0x080000, 0x80000, CRC(09a836bb) SHA1(43fbd35c2ef3d201a4c82b0d3b7d7b971b385a14) )
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "82s129.ug6", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0200, "vtiming", 0 )
+	ROM_REGION( 0x0200, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "82s147.uh6", 0x0000, 0x0200, CRC(ed0bd072) SHA1(66a6d435d8587c82ae96dd09c39ed5749fe00e24) )  // 82S147 - only half space used. A5 tied to GND
 ROM_END
 
@@ -7790,10 +7760,10 @@ ROM_START( airattcka )
 	ROM_LOAD( "2.su12",     0x000000, 0x20000, CRC(93ab615b) SHA1(f670ac60f5f88148e55200e5e3591aa18b81c325) )
 	ROM_LOAD( "1.su13",     0x080000, 0x80000, CRC(09a836bb) SHA1(43fbd35c2ef3d201a4c82b0d3b7d7b971b385a14) )
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "82s129.ug6", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0200, "vtiming", 0 )
+	ROM_REGION( 0x0200, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "82s147.uh6", 0x0000, 0x0200, CRC(ed0bd072) SHA1(66a6d435d8587c82ae96dd09c39ed5749fe00e24) )  // 82S147 - only half space used. A5 tied to GND
 ROM_END
 
@@ -7967,10 +7937,10 @@ ROM_START( hachamf )
 	ROM_LOAD( "91076-3.45",   0x00000, 0x80000, CRC(b25ed93b) SHA1(d7bc686bbccf982f40420a11158aa8e5dd4207c5) ) // 1st & 2nd half identical, needs verifying
 	// 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "82s129.ic51", 0x0000, 0x0100, BAD_DUMP CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129 - Used the dump from hachamfp
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "82s135.ic50", 0x0000, 0x0100, BAD_DUMP CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) )  // 82S135 - Used the dump from hachamfp
 ROM_END
 
@@ -8003,10 +7973,10 @@ ROM_START( hachamfa) // reportedly a Korean PCB / version
 	ROM_LOAD( "91076-3.45",   0x00000, 0x80000, CRC(b25ed93b) SHA1(d7bc686bbccf982f40420a11158aa8e5dd4207c5) ) // 1st & 2nd half identical, needs verifying
 	// 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "82s129.ic51", 0x0000, 0x0100, BAD_DUMP CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129 - Used the dump from hachamfp
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "82s135.ic50", 0x0000, 0x0100, BAD_DUMP CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) )  // 82S135 - Used the dump from hachamfp
 ROM_END
 
@@ -8035,10 +8005,10 @@ ROM_START( hachamfb ) // Thunder Dragon conversion - unprotected prototype or bo
 	ROM_LOAD( "91076-3.45",   0x00000, 0x80000, CRC(b25ed93b) SHA1(d7bc686bbccf982f40420a11158aa8e5dd4207c5) ) // 1st & 2nd half identical, needs verifying
 	// 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "82s129.ic51", 0x0000, 0x0100, BAD_DUMP CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129 - Used the dump from hachamfp
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "82s135.ic50", 0x0000, 0x0100, BAD_DUMP CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) )  // 82S135 - Used the dump from hachamfp
 ROM_END
 
@@ -8067,10 +8037,10 @@ ROM_START( hachamfp ) // Prototype Location Test Release; Hand-written labels wi
 	ROM_REGION( 0x080000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "kf-a1.ic1",   0x00000, 0x80000, CRC(d945aabb) SHA1(3c73bc47b79a8498f68a4b25d9c0f3d21eb0a432) ) // Label says "KF ??? A1"; corner is ripped off containing date
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "82s129.ic51", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "82s135.ic50", 0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) )  // 82S135
 ROM_END
 
@@ -8100,10 +8070,10 @@ ROM_START( macross )
 	ROM_REGION( 0x80000, "oki2", 0 )    // OKIM6295 samples
 	ROM_LOAD( "921a06",      0x00000, 0x80000, CRC(89461d0f) SHA1(b7d27d0ee0b7ab44c20ab710b567f64fc3afb90c) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "921a08", 0x0000, 0x0100, CRC(cfdbb86c) SHA1(588822f6308a860937349c9106c2b4b1a75823ec) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "921a09", 0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) )  // 82S135
 
 	ROM_REGION( 0x0020, "color", 0 )
@@ -8205,10 +8175,10 @@ ROM_START( gunnail )
 	ROM_REGION( 0x080000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "92077-6.u57", 0x00000, 0x80000, CRC(6d133f0d) SHA1(8a5e6e27a297196f20e4de0d060f1188115809bb) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "8_82s129.u35",  0x0000, 0x0100, CRC(4299776e) SHA1(683d14d2ace14965f0fcfe0f0540c1b77d2cece5) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "9_82s135.u72",  0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) )  // 82S135
 
 	ROM_REGION( 0x0020, "color", 0 )
@@ -8242,10 +8212,10 @@ ROM_START( gunnailp )
 	ROM_REGION( 0x080000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "92077-6.u57", 0x00000, 0x80000, CRC(6d133f0d) SHA1(8a5e6e27a297196f20e4de0d060f1188115809bb) ) // 0x20000 - 0x80000 banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "8_82s129.u35",  0x0000, 0x0100, CRC(4299776e) SHA1(683d14d2ace14965f0fcfe0f0540c1b77d2cece5) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "9_82s135.u72",  0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) )  // 82S135
 
 	ROM_REGION( 0x0020, "color", 0 )
@@ -8297,10 +8267,10 @@ ROM_START( macross2 ) // Title screen shows Kanji characters & Macross II
 	ROM_REGION( 0x100000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "bp932an.a05", 0x000000, 0x100000, CRC(b5335abb) SHA1(f4eaf4e465eeca31741d432ee46ed39ffcd92cca) ) // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "mcrs2bpr.9",  0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "mcrs2bpr.10", 0x0000, 0x0100, CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 ROM_END
 
@@ -8327,10 +8297,10 @@ ROM_START( macross2k ) // Title screen only shows Macross II, no Kanji.  Suspect
 	ROM_REGION( 0x100000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "bp932an.a05", 0x000000, 0x100000, CRC(b5335abb) SHA1(f4eaf4e465eeca31741d432ee46ed39ffcd92cca) ) // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "mcrs2bpr.9",  0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "mcrs2bpr.10", 0x0000, 0x0100, CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 ROM_END
 
@@ -8357,10 +8327,10 @@ ROM_START( macross2g )
 	ROM_REGION( 0x100000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "bp932an.a05", 0x000000, 0x100000, CRC(b5335abb) SHA1(f4eaf4e465eeca31741d432ee46ed39ffcd92cca) ) // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "mcrs2bpr.9",  0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "mcrs2bpr.10", 0x0000, 0x0100, CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 ROM_END
 
@@ -8387,10 +8357,10 @@ ROM_START( tdragon2 )
 	ROM_REGION( 0x200000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "ww930915.3", 0x000000, 0x200000, CRC(82025bab) SHA1(ac6053700326ea730d00ec08193e2c8a2a019f0b) )  // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "9.bpr",  0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "10.bpr", 0x0000, 0x0100, CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 ROM_END
 
@@ -8420,10 +8390,10 @@ ROM_START( tdragon3h )
 	ROM_LOAD( "conny.6", 0x000000, 0x100000, CRC(564f87ed) SHA1(010dd001fda28d9c15ca09a0d12cac438a46cd54) )  // all banked
 	ROM_LOAD( "conny.7", 0x100000, 0x100000, CRC(2e767f6f) SHA1(34e3f747716eb7a585340791c2cfbfde57681d69) )
 
-	ROM_REGION( 0x0100, "htiming", 0 ) // not dumped for this set
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 ) // not dumped for this set
 	ROM_LOAD( "9.bpr",  0x0000, 0x0100, BAD_DUMP CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 ) // not dumped for this set
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 ) // not dumped for this set
 	ROM_LOAD( "10.bpr", 0x0000, 0x0100, BAD_DUMP CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 ROM_END
 
@@ -8450,10 +8420,10 @@ ROM_START( tdragon2a )
 	ROM_REGION( 0x200000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "ww930915.3", 0x000000, 0x200000, CRC(82025bab) SHA1(ac6053700326ea730d00ec08193e2c8a2a019f0b) )  // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "9.bpr",  0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "10.bpr", 0x0000, 0x0100, CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 ROM_END
 
@@ -8480,10 +8450,10 @@ ROM_START( bigbang )
 	ROM_REGION( 0x200000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "ww930915.3", 0x000000, 0x200000, CRC(82025bab) SHA1(ac6053700326ea730d00ec08193e2c8a2a019f0b) )  // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "9.bpr",  0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "10.bpr", 0x0000, 0x0100, CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 ROM_END
 
@@ -8510,10 +8480,10 @@ ROM_START( bigbanga )
 	ROM_REGION( 0x200000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "ww930915.3", 0x000000, 0x200000, CRC(82025bab) SHA1(ac6053700326ea730d00ec08193e2c8a2a019f0b) )  // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "9.bpr",  0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "10.bpr", 0x0000, 0x0100, CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 ROM_END
 
@@ -8605,10 +8575,10 @@ ROM_START( arcadian )
 	ROM_LOAD( "rhp94099.5", 0x000000, 0x200000, CRC(515eba93) SHA1(c35cb5f31f4bc7327be5777624af168f9fb364a5) )  // all banked
 	ROM_LOAD( "rhp94099.6", 0x200000, 0x200000, CRC(f1a80e5a) SHA1(218bd7b0c3d8b283bf96b95bf888228810699370) )  // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "prom1.u19", 0x0000, 0x0100, CRC(4299776e) SHA1(683d14d2ace14965f0fcfe0f0540c1b77d2cece5) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "prom2.u53", 0x0000, 0x0100, CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 
 	ROM_REGION( 0x0100, "color", 0 )
@@ -8641,10 +8611,10 @@ ROM_START( raphero )
 	ROM_LOAD( "rhp94099.5", 0x000000, 0x200000, CRC(515eba93) SHA1(c35cb5f31f4bc7327be5777624af168f9fb364a5) )  // all banked
 	ROM_LOAD( "rhp94099.6", 0x200000, 0x200000, CRC(f1a80e5a) SHA1(218bd7b0c3d8b283bf96b95bf888228810699370) )  // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "prom1.u19", 0x0000, 0x0100, CRC(4299776e) SHA1(683d14d2ace14965f0fcfe0f0540c1b77d2cece5) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "prom2.u53", 0x0000, 0x0100, CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 
 	ROM_REGION( 0x0100, "color", 0 )
@@ -8677,10 +8647,10 @@ ROM_START( rapheroa )
 	ROM_LOAD( "rhp94099.5", 0x000000, 0x200000, CRC(515eba93) SHA1(c35cb5f31f4bc7327be5777624af168f9fb364a5) )  // all banked
 	ROM_LOAD( "rhp94099.6", 0x200000, 0x200000, CRC(f1a80e5a) SHA1(218bd7b0c3d8b283bf96b95bf888228810699370) )  // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "prom1.u19", 0x0000, 0x0100, CRC(4299776e) SHA1(683d14d2ace14965f0fcfe0f0540c1b77d2cece5) )  // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "prom2.u53", 0x0000, 0x0100, CRC(e6ead349) SHA1(6d81b1c0233580aa48f9718bade42d640e5ef3dd) )  // 82S135
 
 	ROM_REGION( 0x0100, "color", 0 )
@@ -8711,10 +8681,10 @@ ROM_START( sabotenb )
 	ROM_REGION( 0x100000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "ic27.sb7",    0x000000, 0x100000, CRC(43e33a7e) SHA1(51068b63f4415712eaa25dcf1ee6b0cc2850974e) ) // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "9.ic51",      0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) ) // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "8.ic37",      0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) ) // 82S135
 
 ROM_END
@@ -8743,10 +8713,10 @@ ROM_START( sabotenba )
 	ROM_REGION( 0x100000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "ic27.sb7",    0x000000, 0x100000, CRC(43e33a7e) SHA1(51068b63f4415712eaa25dcf1ee6b0cc2850974e) ) // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "9.ic51",      0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) ) // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "8.ic37",      0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) ) // 82S135
 ROM_END
 
@@ -8797,10 +8767,10 @@ ROM_START( bjtwin )
 	ROM_REGION( 0x100000, "oki2", 0 ) // OKIM6295 samples
 	ROM_LOAD( "93087-7.bin",    0x000000, 0x100000, CRC(8da67808) SHA1(f042574c097f5a8c2684fcc23f2c817c168254ef) ) // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "9.ic51",      0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) ) // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "8.ic37",      0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) ) // 82S135
 ROM_END
 
@@ -8828,10 +8798,10 @@ ROM_START( bjtwina )
 	ROM_REGION( 0x100000, "oki2", 0 ) // OKIM6295 samples
 	ROM_LOAD( "93087-7.bin",    0x000000, 0x100000, CRC(8da67808) SHA1(f042574c097f5a8c2684fcc23f2c817c168254ef) ) // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "9.ic51",      0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) ) // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "8.ic37",      0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) ) // 82S135
 ROM_END
 
@@ -8861,10 +8831,10 @@ ROM_START( bjtwinp )
 	ROM_LOAD( "top.ic27",       0x000000, 0x80000, CRC(adb2f256) SHA1(ab7bb6683799203d0f46705f2fd241c6de914e77) ) // all banked
 	ROM_LOAD( "bottom.ic27",    0x080000, 0x80000, CRC(6ebeb9e4) SHA1(b547b2fbcc0a35d6183dd4f19684b04839690a2b) )
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "9.ic51",      0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) ) // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "8.ic37",      0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) ) // 82S135
 ROM_END
 
@@ -8898,10 +8868,10 @@ ROM_START( bjtwinpa )
 	ROM_LOAD( "top.ic27",       0x000000, 0x80000, CRC(adb2f256) SHA1(ab7bb6683799203d0f46705f2fd241c6de914e77) ) // all banked
 	ROM_LOAD( "bottom.ic27",    0x080000, 0x80000, CRC(6ebeb9e4) SHA1(b547b2fbcc0a35d6183dd4f19684b04839690a2b) )
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "9.ic51",      0x0000, 0x0100, CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) ) // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "8.ic37",      0x0000, 0x0100, CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) ) // 82S135
 ROM_END
 
@@ -8929,10 +8899,10 @@ ROM_START( nouryoku )
 	ROM_REGION( 0x100000, "oki2", 0 )   // OKIM6295 samples
 	ROM_LOAD( "ic27.7",     0x000000, 0x100000, CRC(8a69fded) SHA1(ee73f1789bcc672232606a4b3b28087fea1c5c69) )  // all banked
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "9.ic51",      0x0000, 0x0100, BAD_DUMP CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) ) // 82S129 - taken from bjtwin
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "8.ic37",      0x0000, 0x0100, BAD_DUMP CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) ) // 82S135 - taken from bjtwin
 ROM_END
 
@@ -8964,10 +8934,10 @@ ROM_START( nouryokup )
 	ROM_LOAD("soundpcm2.top.ic27",    0x000000, 0x080000, CRC(29d0a15d) SHA1(a235eec225dd5006dd1f4e21d78fd647335f45dc) )
 	ROM_LOAD("soundpcm3.bottom.ic27", 0x080000, 0x080000, CRC(c764e749) SHA1(8399d3b6807bd263eee607c5625618d19688b394) )
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "9.ic51",      0x0000, 0x0100, BAD_DUMP CRC(435653a2) SHA1(575b4a46ea65179de3042614da438d2f6d8b572e) ) // 82S129 - taken from bjtwin
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "8.ic37",      0x0000, 0x0100, BAD_DUMP CRC(633ab1c9) SHA1(acd99fcca41eaab7948ca84988352f1d7d519c61) ) // 82S135 - taken from bjtwin
 ROM_END
 
@@ -9061,10 +9031,10 @@ ROM_START( powerins )
 	ROM_LOAD( "93095-8.u46",  0x000000, 0x100000, CRC(f019bedb) SHA1(4b6e10f85671c75b666e547887d403d6e607cec8) )
 	ROM_LOAD( "93095-9.u47",  0x100000, 0x100000, CRC(adc83765) SHA1(9e760443f9de21c1bb7e33eaa1541023fcdc60ab) )
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "20.u54",       0x0000,   0x0100, CRC(38bd0e2f) SHA1(20d311869642cd96bb831fdf4a458e0d872f03eb) ) // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "21.u71",       0x0000,   0x0100, CRC(182cd81f) SHA1(3a76bea81b34ea7ccf56044206721058aa5b03e6) ) // 82S135
 
 	ROM_REGION( 0x0020, "color", 0 )
@@ -9105,10 +9075,10 @@ ROM_START( powerinsj )
 	ROM_LOAD( "93095-8.u46",  0x000000, 0x100000, CRC(f019bedb) SHA1(4b6e10f85671c75b666e547887d403d6e607cec8) )
 	ROM_LOAD( "93095-9.u47",  0x100000, 0x100000, CRC(adc83765) SHA1(9e760443f9de21c1bb7e33eaa1541023fcdc60ab) )
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "20.u54",       0x0000,   0x0100, CRC(38bd0e2f) SHA1(20d311869642cd96bb831fdf4a458e0d872f03eb) ) // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "21.u71",       0x0000,   0x0100, CRC(182cd81f) SHA1(3a76bea81b34ea7ccf56044206721058aa5b03e6) ) // 82S135
 
 	ROM_REGION( 0x0020, "color", 0 )
@@ -9163,10 +9133,10 @@ ROM_START( powerinspu )
 	ROM_LOAD( "ad12.ad12.27c040", 0x100000, 0x80000, CRC(5839a2bd) SHA1(53988086ef97b2671044f6da9d97b1886900b64d) )
 	ROM_LOAD( "ad13.ad13.27c040", 0x180000, 0x80000, CRC(446f9dc3) SHA1(5c81eb9a7cbea995db9a10d3b6460d02e104825f) )
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "20.u54",       0x0000,   0x0100, CRC(38bd0e2f) SHA1(20d311869642cd96bb831fdf4a458e0d872f03eb) ) // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "21.u71",       0x0000,   0x0100, CRC(182cd81f) SHA1(3a76bea81b34ea7ccf56044206721058aa5b03e6) ) // 82S135
 
 	ROM_REGION( 0x0020, "color", 0 )
@@ -9221,10 +9191,10 @@ ROM_START( powerinspj )
 	ROM_LOAD( "ad12.ad12.27c040", 0x100000, 0x80000, CRC(5839a2bd) SHA1(53988086ef97b2671044f6da9d97b1886900b64d) )
 	ROM_LOAD( "ad13.ad13.27c040", 0x180000, 0x80000, CRC(446f9dc3) SHA1(5c81eb9a7cbea995db9a10d3b6460d02e104825f) )
 
-	ROM_REGION( 0x0100, "htiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:htiming", 0 )
 	ROM_LOAD( "20.u54",       0x0000,   0x0100, CRC(38bd0e2f) SHA1(20d311869642cd96bb831fdf4a458e0d872f03eb) ) // 82S129
 
-	ROM_REGION( 0x0100, "vtiming", 0 )
+	ROM_REGION( 0x0100, "nmk_irq:vtiming", 0 )
 	ROM_LOAD( "21.u71",       0x0000,   0x0100, CRC(182cd81f) SHA1(3a76bea81b34ea7ccf56044206721058aa5b03e6) ) // 82S135
 
 	ROM_REGION( 0x0020, "color", 0 )
@@ -9781,6 +9751,27 @@ ROM_START( redhawkk )
 	ROM_LOAD( "5", 0x00000, 0x40000, CRC(e911ce33) SHA1(a29c4dea98a22235122303325c63c15fadd3431d) )
 ROM_END
 
+ROM_START( redhawkc ) // China & Hong Kong
+	ROM_REGION( 0x80000, "maincpu", 0 ) // 68000 code
+	ROM_LOAD16_BYTE( "afega_2.bin", 0x000000, 0x020000, CRC(34356a0f) SHA1(480a0d616d2e9ffe2b620a7815a0e4ceeccc9533) )
+	ROM_LOAD16_BYTE( "afega_3.bin", 0x000001, 0x020000, CRC(cbaa0229) SHA1(567ee30fb02fe4988ce62c81b9fa45c6e341df1e) )
+
+	ROM_REGION( 0x10000, "audiocpu", 0 ) // Z80 code
+	ROM_LOAD( "afega_1.bin", 0x00000, 0x10000, CRC(5d8cf28e) SHA1(2a440bf5136f95af137b6688e566a14e65be94b1) ) // same as all Red Hawk sets
+
+	ROM_REGION( 0x100000, "sprites", 0 ) // Sprites, 16x16x4
+	ROM_LOAD16_BYTE( "afega_6.bin", 0x000001, 0x080000, CRC(5a505a56) SHA1(d44f6ac41ee31da820490cb90424d598c103de69) )
+	ROM_LOAD16_BYTE( "afega_7.bin", 0x000000, 0x080000, CRC(45d000e6) SHA1(1bf29a0a08698d4162c2a42d9fb3b363d3079e5a) )
+
+	ROM_REGION( 0x080000, "bgtile", 0 ) // Layer 0, 16x16x8
+	ROM_LOAD( "afega_4.bin", 0x000000, 0x080000, CRC(d6427b8a) SHA1(556de1b5ce29d1c3c54bb315dcaa4dd0848ca462) ) // == 4 from redhawk (US)
+
+	ROM_REGION( 0x00100, "fgtile", ROMREGION_ERASEFF ) // Layer 1, 8x8x4
+	// Unused
+
+	ROM_REGION( 0x40000, "oki1", 0 ) // Samples
+	ROM_LOAD( "afega_5.bin", 0x00000, 0x40000, CRC(e911ce33) SHA1(a29c4dea98a22235122303325c63c15fadd3431d) ) // same as all Red Hawk sets
+ROM_END
 
 
 /***************************************************************************
@@ -10434,6 +10425,32 @@ ROM_START( dolmenk )
 	ROM_LOAD( "afega_3.su13", 0x040000, 0x40000, CRC(d3531018) SHA1(940067a8634339258666c89319cb0e1b43f2af56) )
 ROM_END
 
+ROM_START( puzlwrld )
+	ROM_REGION( 0x40000, "maincpu", 0 )     // 68000 code
+	ROM_LOAD16_BYTE( "afega8.uj3", 0x00000, 0x20000, CRC(be64d452) SHA1(a85df15738a03138c47c5ffca6a8255c428ee339) )
+	ROM_LOAD16_BYTE( "afega7.uj2", 0x00001, 0x20000, CRC(d812eca4) SHA1(d1b6802cf2c09f57c55464d2c41e49021f97c8fa) )
+
+	ROM_REGION( 0x8000, "audiocpu", 0 )     // Z80 code
+	ROM_LOAD( "afega1.su6", 0x00000, 0x08000, CRC(17e11c06) SHA1(29d7b8b39b3a21de4740249ac45eb9832ca0475c) )
+
+	ROM_REGION( 0x80000, "sprites", 0 )   // Sprites, 16x16x4
+	ROM_LOAD16_BYTE( "afega4.ub11", 0x00000, 0x40000, CRC(ba1d2fde) SHA1(6f62b2f0956da50dabdceeceb01c29a0ce0ea874) )
+	ROM_LOAD16_BYTE( "afega5.ub13", 0x00001, 0x40000, CRC(223da2b4) SHA1(b86afb063d8461f49cb8da632570ea832919eb51) )
+
+	ROM_REGION( 0x40000, "bgtile", 0 )    // Layer 0, 16x16x8
+	ROM_LOAD( "afega9.ui20", 0x00000, 0x40000, CRC(7edd3c4e) SHA1(1321c86396c892a3a405f2f4ab7b9488f0f24188) )
+	// second empty socket
+
+	ROM_REGION( 0x20000, "fgtile", 0 )    // Layer 1, 8x8x4
+	ROM_LOAD( "afega6.uj11", 0x00000, 0x20000, CRC(8db1a7c1) SHA1(60b29e30faa7c4df07cf2d07158543b6eae42571) )
+
+	ROM_REGION( 0x80000, "oki1", 0 )   // Samples
+	ROM_LOAD( "afega2.su12", 0x000000, 0x20000, CRC(667c208a) SHA1(cc37bdbdb5fd6d09eaa517d01806775f59384758) )
+	ROM_RELOAD(              0x020000, 0x20000 )
+	ROM_LOAD( "afega3.su13", 0x040000, 0x40000, CRC(1f042b9c) SHA1(9eb5cccf072d9fa89184cbd1403f502da3eb54ae) )
+ROM_END
+
+
 /***************************************************************************
 
 Fire Hawk (ESD, 2001)
@@ -10798,6 +10815,9 @@ GAME( 1995, twinactn,   0,        twinactn,     twinactn,     nmk16_state, init_
 GAME( 1995, dolmen,     0,        twinactn,     dolmen,       nmk16_state, init_twinactn,        ROT0,               "Afega",                             "Dolmen", 0 )
 GAME( 1995, dolmenk,    dolmen,   twinactn,     dolmenk,      nmk16_state, init_twinactn,        ROT0,               "Afega",                             "Goindol (Afega)", 0 )
 
+// a Korean release of Puzzle World also exists, with different title screen
+GAME( 1996, puzlwrld,   0,        twinactn,     dolmen,       nmk16_state, init_twinactn,        ROT0,               "Afega",                             "Puzzle World", 0 )
+
 GAME( 1998, stagger1,   0,        stagger1,     stagger1,     afega_state, empty_init,           ROT270,             "Afega",                             "Stagger I (Japan)", 0 ) // flip-screen doesn't work on sprites for all sets
 GAME( 1997, redhawk,    stagger1, stagger1,     stagger1,     afega_state, init_redhawk,         ROT270,             "Afega (New Vision Ent. license)",   "Red Hawk (USA, Canada & South America)", 0 )
 GAME( 1997, redhawki,   stagger1, redhawki,     stagger1,     afega_state, init_redhawki,        ROT0,               "Afega (Hae Dong Corp license)",     "Red Hawk (horizontal, Italy)", 0 ) // bootleg? strange scroll regs
@@ -10806,6 +10826,7 @@ GAME( 1997, redhawksa,  stagger1, redhawki,     stagger1,     afega_state, init_
 GAME( 1997, redhawkg,   stagger1, redhawki,     stagger1,     afega_state, init_redhawkg,        ROT0,               "Afega",                             "Red Hawk (horizontal, Greece)", 0 )
 GAME( 1997, redhawke,   stagger1, stagger1,     stagger1,     afega_state, empty_init,           ROT270,             "Afega (Excellent Co. license)",     "Red Hawk (Excellent Co., Ltd)", 0 ) // earlier revision? different afega logo and score and credit number fonts compared to other sets
 GAME( 1997, redhawkk,   stagger1, stagger1,     stagger1,     afega_state, empty_init,           ROT270,             "Afega",                             "Red Hawk (Korea)", 0 )
+GAME( 1997, redhawkc,   stagger1, stagger1,     stagger1,     afega_state, empty_init,           ROT270,             "Afega (Zhuojia Co. license)",       "Red Hawk (China & Hong Kong)", 0 )
 GAME( 1997, redhawkb,   stagger1, redhawkb,     redhawkb,     afega_state, empty_init,           ROT0,               "bootleg (Vince)",                   "Red Hawk (horizontal, bootleg)", 0 )
 
 GAME( 1998, grdnstrm,   0,        grdnstrm,     grdnstrm,     afega_state, empty_init,           ORIENTATION_FLIP_Y, "Afega (Apples Industries license)", "Guardian Storm (horizontal, not encrypted)", 0 ) // flip-screen doesn't work on sprites for all sets

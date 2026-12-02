@@ -23,9 +23,11 @@ protected:
 	aha174x_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock);
 
 	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
+
+	virtual void remap(int space_id, offs_t start, offs_t end) override;
 
 	void hpc_map(address_map &map) ATTR_COLD;
-	void scsic_config(device_t *device);
 
 	required_device<hpc46003_device> m_hpc;
 	required_device<aic565_device> m_busaic;

@@ -19,6 +19,9 @@ Palette:    2000-27ff   (low byte)
             2800-2fff   (high byte)
 VideoRAM:   7000-77ff
 ColorRAM:   7800-7fff
+Reels:      1000-10ff   (W)     reel shown on each line (see igs001_002.cpp)
+            6000-60ff   (W)     reel scroll
+            6800-6fff   (RW)    reel tiles (used with ability)
 DSW1-5:     4000-4004   (see input ports section below)
 InputPorts: 50a0        (unused in this game)
             5081-5082   (Coins and Keyboard)
@@ -29,9 +32,6 @@ Unknown:    5080        (RW)    (possibly related to ticket/hopper)
             5090-5091   (RW)    (possibly related to eprom counters)
             50b0-50b1   (W)     (OPL2 compatible chip)
             5083        (W)     (used only at reset, maybe)
-            1000-10ff   (W) ???
-            6000-67ff   (W) ???
-            6800-6fff   (W)     Expansion video layer (used with ability)
 
 ---
 
@@ -73,6 +73,9 @@ TODO:
 
 #include "emu.h"
 
+#include "igs001_002.h"
+#include "igs003.h"
+
 #include "cpu/z80/z80.h"
 #include "machine/i8255.h"
 #include "machine/nvram.h"
@@ -83,21 +86,18 @@ TODO:
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
-#include "tilemap.h"
 
 #include "igspoker.lh"
 
 
 // configurable logging
-#define LOG_IGS003 (1U << 1)
-#define LOG_NMI (1U << 2)
-#define LOG_OUTPUTS (1U << 3)
+#define LOG_NMI (1U << 1)
+#define LOG_OUTPUTS (1U << 2)
 
-// #define VERBOSE (LOG_GENERAL | LOG_IGS003 | LOG_NMI | LOG_OUTPUTS)
+// #define VERBOSE (LOG_GENERAL | LOG_NMI | LOG_OUTPUTS)
 
 #include "logmacro.h"
 
-#define LOGIGS003(...) LOGMASKED(LOG_IGS003, __VA_ARGS__)
 #define LOGNMI(...) LOGMASKED(LOG_NMI, __VA_ARGS__)
 #define LOGOUTPUTS(...) LOGMASKED(LOG_OUTPUTS, __VA_ARGS__)
 
@@ -113,9 +113,8 @@ public:
 		, m_gfxdecode(*this, "gfxdecode")
 		, m_screen(*this, "screen")
 		, m_palette(*this, "palette")
-		, m_fg_tile_ram(*this, "fg_tile_ram")
-		, m_fg_color_ram(*this, "fg_color_ram")
-		, m_buttons1(*this, "BUTTONS1")
+		, m_igs001_002(*this, "igs001_002")
+		, m_igs003(*this, "igs003")
 		, m_led(*this, "led0")
 		, m_lamps(*this, "lamp%u", 1U)
 	{ }
@@ -130,40 +129,28 @@ public:
 	int hopper_r();
 
 protected:
-	virtual void machine_start() override ATTR_COLD { m_led.resolve(); m_lamps.resolve(); }
 	virtual void machine_reset() override ATTR_COLD;
-	virtual void video_start() override ATTR_COLD;
 
 	required_device<cpu_device> m_maincpu;
 	required_device<gfxdecode_device> m_gfxdecode;
 	required_device<screen_device> m_screen;
 	required_device<palette_device> m_palette;
-
-	required_shared_ptr<uint8_t> m_fg_tile_ram;
-	required_shared_ptr<uint8_t> m_fg_color_ram;
-
-	required_ioport m_buttons1;
+	required_device<igs001_002_device> m_igs001_002;
+	required_device<igs003_device> m_igs003;
 
 	output_finder<> m_led;
 	output_finder<6> m_lamps;
 
 	uint8_t m_nmi_enable = 0;
 	uint8_t m_hopper = 0;
-	tilemap_t *m_fg_tilemap = nullptr;
 	uint8_t m_out[3]{};
-	uint8_t m_protection_res = 0;
 
 	uint8_t irqack_r();
 	void irqack_w(uint8_t data);
-	void fg_tile_w(offs_t offset, uint8_t data);
-	void fg_color_w(offs_t offset, uint8_t data);
 	void nmi_and_coins_w(uint8_t data);
 	void lamps_w(uint8_t data);
-	uint8_t custom_io_r();
-	void custom_io_w(uint8_t data);
 	void show_out();
 
-	TILE_GET_INFO_MEMBER(get_fg_tile_info);
 	TIMER_DEVICE_CALLBACK_MEMBER(interrupt);
 
 	void program_map(address_map &map) ATTR_COLD;
@@ -180,10 +167,12 @@ class _2layers_state : public _1layer_state
 public:
 	_2layers_state(const machine_config &mconfig, device_type type, const char *tag)
 		: _1layer_state(mconfig, type, tag)
-		, m_bg_tile_ram(*this, "bg_tile_ram")
 	{ }
 
 	void igspoker(machine_config &config) ATTR_COLD;
+	void cpoker(machine_config &config) ATTR_COLD;
+	void chleague(machine_config &config) ATTR_COLD;
+	void pktet346(machine_config &config) ATTR_COLD;
 
 	void init_igs_ncs() ATTR_COLD;
 	void init_pktet346() ATTR_COLD;
@@ -196,20 +185,23 @@ public:
 	void init_igs_ncs2() ATTR_COLD;
 
 protected:
-	virtual void video_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
 
 private:
-	required_shared_ptr<uint8_t> m_bg_tile_ram;
-
 	uint8_t m_bg_enable = 1; // set here but not live
-	tilemap_t *m_bg_tilemap = nullptr;
+	uint8_t m_prot_counter = 0;
 
-	void bg_tile_w(offs_t offset, uint8_t data);
+	uint8_t cpoker_prot_r(offs_t offset);
+	uint8_t pktet346_prot_step_r();
+	uint8_t pktet346_prot_r();
 
-	TILE_GET_INFO_MEMBER(get_bg_tile_info);
+	void cpoker_program_map(address_map &map) ATTR_COLD;
+	void pktet346_program_map(address_map &map) ATTR_COLD;
+
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 
 	void io_map(address_map &map) ATTR_COLD;
+	void chleague_io_map(address_map &map) ATTR_COLD;
 };
 
 
@@ -217,6 +209,13 @@ void _1layer_state::machine_reset()
 {
 	m_nmi_enable = 0;
 	m_hopper = 0;
+}
+
+void _2layers_state::machine_reset()
+{
+	_1layer_state::machine_reset();
+
+	m_prot_counter = 0;
 }
 
 TIMER_DEVICE_CALLBACK_MEMBER(_1layer_state::interrupt)
@@ -246,66 +245,22 @@ void _1layer_state::irqack_w(uint8_t data)
 }
 
 
-TILE_GET_INFO_MEMBER(_2layers_state::get_bg_tile_info)
-{
-	int const code = m_bg_tile_ram[tile_index];
-	tileinfo.set(1 + (tile_index & 3), code, 0, 0);
-}
-
-TILE_GET_INFO_MEMBER(_1layer_state::get_fg_tile_info)
-{
-	int const code = m_fg_tile_ram[tile_index] | (m_fg_color_ram[tile_index] << 8);
-	int const tile = code & 0x1fff;
-	tileinfo.set(0, code, tile != 0x1fff ? ((code >> 12) & 0xe) + 1 : 0, 0);
-}
-
-void _2layers_state::bg_tile_w(offs_t offset, uint8_t data)
-{
-	m_bg_tile_ram[offset] = data;
-	m_bg_tilemap->mark_tile_dirty(offset);
-}
-
-void _1layer_state::fg_tile_w(offs_t offset, uint8_t data)
-{
-	m_fg_tile_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void _1layer_state::fg_color_w(offs_t offset, uint8_t data)
-{
-	m_fg_color_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void _2layers_state::video_start()
-{
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(_2layers_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(_2layers_state::get_bg_tile_info)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-
-	m_fg_tilemap->set_transparent_pen(0);
-}
-
 uint32_t _2layers_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 	bitmap.fill(m_palette->black_pen(), cliprect);
 
 	// FIX: CSK227IT must have some way to disable background, or wrong gfx?
 	if (m_bg_enable)
-		m_bg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+		m_igs001_002->draw_reels(screen, bitmap, cliprect);
 
-	m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	m_igs001_002->draw_fg(screen, bitmap, cliprect);
 
 	return 0;
 }
 
-void _1layer_state::video_start()
-{
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(_1layer_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-}
-
 uint32_t _1layer_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
-	m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	m_igs001_002->draw_fg(screen, bitmap, cliprect, TILEMAP_DRAW_OPAQUE);
 
 	return 0;
 }
@@ -375,66 +330,76 @@ void _1layer_state::lamps_w(uint8_t data)
 
 
 
-uint8_t _1layer_state::custom_io_r()
-{
-	LOGIGS003("PC %06X: Protection read %02x\n", m_maincpu->pc(), m_protection_res);
-
-	return m_protection_res;
-}
-
-void _1layer_state::custom_io_w(uint8_t data)
-{
-	LOGIGS003("PC %06X: Protection write %02x\n", m_maincpu->pc(), data);
-
-	switch (data)
-	{
-		case 0x00: m_protection_res = m_buttons1->read(); break;
-		// CSK227
-		case 0x20: m_protection_res = 0x49; break;
-		case 0x21: m_protection_res = 0x47; break;
-		case 0x22: m_protection_res = 0x53; break;
-		case 0x24: m_protection_res = 0x41; break;
-		case 0x25: m_protection_res = 0x41; break;
-		case 0x26: m_protection_res = 0x7f; break;
-		case 0x27: m_protection_res = 0x41; break;
-		case 0x28: m_protection_res = 0x41; break;
-		case 0x2a: m_protection_res = 0x3e; break;
-		case 0x2b: m_protection_res = 0x41; break;
-		// CSK227 and NUMBER10
-		case 0x2c: m_protection_res = 0x49; break;
-		case 0x2d: m_protection_res = 0xf9; break;
-		case 0x2e: m_protection_res = 0x0a; break;
-		case 0x30: m_protection_res = 0x26; break;
-		case 0x31: m_protection_res = 0x49; break;
-		case 0x32: m_protection_res = 0x49; break;
-		case 0x33: m_protection_res = 0x49; break;
-		case 0x34: m_protection_res = 0x32; break;
-		// NUMBER10
-		case 0x60: m_protection_res = 0x30; break;
-		case 0x61: m_protection_res = 0x31; break;
-		case 0x62: m_protection_res = 0x3e; break;
-		case 0x64: m_protection_res = 0x3c; break;
-		case 0x65: m_protection_res = 0x31; break;
-		case 0x66: m_protection_res = 0x39; break;
-		case 0x67: m_protection_res = 0x33; break;
-		case 0x68: m_protection_res = 0x35; break;
-		case 0x6a: m_protection_res = 0x40; break;
-		case 0x6b: m_protection_res = 0x43; break;
-		default:
-			m_protection_res = data;
-	}
-}
-
 int _1layer_state::hopper_r()
 {
+	// FIXME: use a hopper device
 	if (m_hopper) return !(m_screen->frame_number() % 10);
-	return machine().input().code_pressed(KEYCODE_H);
+	else return 0;
 }
 
 void _1layer_state::program_map(address_map &map)
 {
 	map(0x0000, 0xefff).rom();
 	map(0xf000, 0xffff).ram().share("nvram");
+}
+
+/*
+  Champion Poker / Champion League protection, derived from the game code only (not verified on the PCB).
+  The games keep a copy in RAM of a 3-bit counter, step it with reads at 0x5990 /
+  0xdf90 and after each step compare bit 5 of a read at 0x59a0 with a function of
+  the counter (16 steps per call), calling a punishment routine on mismatch.
+  The ROM checksum skips 0x5990-0x59af and 0xdf90-0xdfaf.
+  Only bit 5 of the check read is used, the other bits are unknown.
+*/
+uint8_t _2layers_state::cpoker_prot_r(offs_t offset)
+{
+	if (offset & 0x10)
+	{
+		// bit 5 = !c2 | (c1 & c0)
+		bool const res = !BIT(m_prot_counter, 2) || ((m_prot_counter & 0x03) == 0x03);
+		return res ? 0xff : 0xdf;
+	}
+
+	if (!machine().side_effects_disabled())
+		m_prot_counter = (m_prot_counter + 1) & 0x07;
+
+	return 0xff; // value ignored by the games
+}
+
+void _2layers_state::cpoker_program_map(address_map &map)
+{
+	program_map(map);
+
+	map(0x5990, 0x59af).r(FUNC(_2layers_state::cpoker_prot_r));
+	map(0xdf90, 0xdfaf).r(FUNC(_2layers_state::cpoker_prot_r));
+}
+
+/*
+  Tetris sets protection, derived from the game code only (not verified on the PCB).
+  Same scheme with 200 steps per call: steps at 0x3130-0x3137 / 0xeb30-0xeb37,
+  check read at 0x3120. Same as igs/jackie.cpp (kungfu), with a different function.
+*/
+uint8_t _2layers_state::pktet346_prot_step_r()
+{
+	if (!machine().side_effects_disabled())
+		m_prot_counter = (m_prot_counter + 1) & 0x07;
+
+	return 0xff; // value ignored by the games
+}
+
+uint8_t _2layers_state::pktet346_prot_r()
+{
+	// bit 5 = !c2 & !c1 & c0
+	return ((m_prot_counter & 0x07) == 0x01) ? 0xff : 0xdf;
+}
+
+void _2layers_state::pktet346_program_map(address_map &map)
+{
+	program_map(map);
+
+	map(0x3120, 0x3120).r(FUNC(_2layers_state::pktet346_prot_r));
+	map(0x3130, 0x3137).r(FUNC(_2layers_state::pktet346_prot_step_r));
+	map(0xeb30, 0xeb37).r(FUNC(_2layers_state::pktet346_prot_step_r));
 }
 
 void _2layers_state::io_map(address_map &map)
@@ -448,14 +413,24 @@ void _2layers_state::io_map(address_map &map)
 	map(0x4003, 0x4003).portr("DSW4");
 	map(0x4004, 0x4004).portr("DSW5");
 	map(0x5080, 0x5083).rw("ppi", FUNC(i8255_device::read), FUNC(i8255_device::write));
-	map(0x5090, 0x5090).w(FUNC(_2layers_state::custom_io_w));
-	map(0x5091, 0x5091).r(FUNC(_2layers_state::custom_io_r)).w(FUNC(_2layers_state::lamps_w)); // Keyboard
+	map(0x5090, 0x5090).w(m_igs003, FUNC(igs003_device::index_w));
+	map(0x5091, 0x5091).rw(m_igs003, FUNC(igs003_device::data_r), FUNC(igs003_device::data_w));
 	map(0x50a0, 0x50a0).portr("BUTTONS2"); // Not connected
 	map(0x50b0, 0x50b1).w("ymsnd", FUNC(ym2413_device::write));
 	map(0x50c0, 0x50c0).r(FUNC(_2layers_state::irqack_r)).w(FUNC(_2layers_state::irqack_w));
-	map(0x6800, 0x6fff).ram().w(FUNC(_2layers_state::bg_tile_w)).share(m_bg_tile_ram);
-	map(0x7000, 0x77ff).ram().w(FUNC(_2layers_state::fg_tile_w)).share(m_fg_tile_ram);
-	map(0x7800, 0x7fff).ram().w(FUNC(_2layers_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x1000, 0x10ff).w(m_igs001_002, FUNC(igs001_002_device::reel_select_w));
+	map(0x6000, 0x60ff).w(m_igs001_002, FUNC(igs001_002_device::reel_scroll_w));
+	map(0x6800, 0x6fff).rw(m_igs001_002, FUNC(igs001_002_device::reel_ram_r), FUNC(igs001_002_device::reel_ram_w));
+	map(0x7000, 0x77ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x7800, 0x7fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
+}
+
+void _2layers_state::chleague_io_map(address_map &map)
+{
+	io_map(map);
+
+	// these games don't select the IGS003 port before writing the lamps
+	map(0x5091, 0x5091).w(FUNC(_2layers_state::lamps_w));
 }
 
 
@@ -1212,14 +1187,14 @@ void _1layer_state::number10_io_map(address_map &map)
 	map(0x4007, 0x4007).portr("DSW7");
 	map(0x50f0, 0x50f0).w(FUNC(_1layer_state::nmi_and_coins_w));
 	map(0x5080, 0x5080).portr("SERVICE");
-	map(0x5090, 0x5090).w(FUNC(_1layer_state::custom_io_w));
-	map(0x5091, 0x5091).r(FUNC(_1layer_state::custom_io_r)).w(FUNC(_1layer_state::lamps_w)); // Keyboard
+	map(0x5090, 0x5090).w(m_igs003, FUNC(igs003_device::index_w));
+	map(0x5091, 0x5091).r(m_igs003, FUNC(igs003_device::data_r)).w(FUNC(_1layer_state::lamps_w)); // these games don't use the IGS003 port for the lamps
 	map(0x50a0, 0x50a0).portr("BUTTONS2");
 	// Sound synthesis has been patched out, replaced by ADPCM samples
 	map(0x50b0, 0x50b0).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 	map(0x50c0, 0x50c0).r(FUNC(_1layer_state::irqack_r)).w(FUNC(_1layer_state::irqack_w));
-	map(0x7000, 0x77ff).ram().w(FUNC(_1layer_state::fg_tile_w)).share(m_fg_tile_ram);
-	map(0x7800, 0x7fff).ram().w(FUNC(_1layer_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x7000, 0x77ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x7800, 0x7fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 }
 
 void _1layer_state::cpokerpk_io_map(address_map &map)
@@ -1235,14 +1210,14 @@ void _1layer_state::cpokerpk_io_map(address_map &map)
 	map(0x50f0, 0x50f0).w(FUNC(_1layer_state::nmi_and_coins_w));
 	map(0x5081, 0x5081).portr("SERVICE");
 	map(0x5082, 0x5082).portr("COINS");
-	map(0x5090, 0x5090).w(FUNC(_1layer_state::custom_io_w));
-	map(0x5091, 0x5091).r(FUNC(_1layer_state::custom_io_r)).w(FUNC(_1layer_state::lamps_w)); // Keyboard
+	map(0x5090, 0x5090).w(m_igs003, FUNC(igs003_device::index_w));
+	map(0x5091, 0x5091).r(m_igs003, FUNC(igs003_device::data_r)).w(FUNC(_1layer_state::lamps_w)); // these games don't use the IGS003 port for the lamps
 	map(0x50a0, 0x50a0).portr("BUTTONS2");
 	// Sound synthesis has been patched out, replaced by ADPCM samples
 	map(0x50b0, 0x50b0).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 	map(0x50c0, 0x50c0).r(FUNC(_1layer_state::irqack_r)).w(FUNC(_1layer_state::irqack_w));
-	map(0x7000, 0x77ff).ram().w(FUNC(_1layer_state::fg_tile_w)).share(m_fg_tile_ram);
-	map(0x7800, 0x7fff).ram().w(FUNC(_1layer_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x7000, 0x77ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x7800, 0x7fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 }
 
 static INPUT_PORTS_START( number10 )
@@ -1927,7 +1902,7 @@ static const gfx_layout charlayout =
 static const gfx_layout charlayout2 =
 {
 	8, 32,   // 8*32 characters
-	RGN_FRAC(1, 3*4),
+	RGN_FRAC(1, 3),
 	6,      // 6 bits per pixel
 	{ RGN_FRAC(0,3)+8, RGN_FRAC(0,3)+0,
 		RGN_FRAC(1,3)+8, RGN_FRAC(1,3)+0,
@@ -1940,9 +1915,6 @@ static const gfx_layout charlayout2 =
 
 static GFXDECODE_START( gfx_igspoker )
 	GFXDECODE_ENTRY( "gfx1", 0x00000, charlayout,   0, 16 )
-	GFXDECODE_ENTRY( "gfx2", 0x04000, charlayout2,  0, 16 )
-	GFXDECODE_ENTRY( "gfx2", 0x08000, charlayout2,  0, 16 )
-	GFXDECODE_ENTRY( "gfx2", 0x0c000, charlayout2,  0, 16 )
 	GFXDECODE_ENTRY( "gfx2", 0x00000, charlayout2,  0, 16 )
 GFXDECODE_END
 
@@ -1960,9 +1932,6 @@ static const gfx_layout charlayoutcpk =
 static GFXDECODE_START( gfx_cpokerpk )
 	GFXDECODE_ENTRY( "gfx1", 0x00000, charlayoutcpk,   0, 16 )
 	// these not used?
-	GFXDECODE_ENTRY( "gfx2", 0x04000, charlayout2,  0, 1 )
-	GFXDECODE_ENTRY( "gfx2", 0x08000, charlayout2,  0, 1 )
-	GFXDECODE_ENTRY( "gfx2", 0x0c000, charlayout2,  0, 1 )
 	GFXDECODE_ENTRY( "gfx2", 0x00000, charlayout2,  0, 1 )
 GFXDECODE_END
 
@@ -1975,10 +1944,15 @@ void _1layer_state::base(machine_config &config)
 
 	TIMER(config, "scantimer").configure_scanline(FUNC(_1layer_state::interrupt), "screen", 0, 1);
 
+	IGS003(config, m_igs003);
+	m_igs003->in_pa_callback().set_ioport("BUTTONS1");
+	m_igs003->out_pb_callback().set(FUNC(_1layer_state::lamps_w));
+	// TODO: port C is written by the same lamp routines as port B (cpoker at 0x4cd7), outputs unknown
+
 	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
 
 	// video hardware
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
+	SCREEN(config, m_screen);
 	m_screen->set_refresh_hz(57);
 	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC(0));
 	m_screen->set_size(64*8, 32*8); // TODO: wrong screen size!
@@ -1987,6 +1961,8 @@ void _1layer_state::base(machine_config &config)
 
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_igspoker);
 	PALETTE(config, m_palette).set_format(palette_device::xBGR_555, 2048);
+
+	IGS001_002(config, m_igs001_002, m_gfxdecode);
 
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
@@ -2027,6 +2003,27 @@ void _2layers_state::igspoker(machine_config &config)
 	m_screen->set_screen_update(FUNC(_2layers_state::screen_update));
 
 	YM2413(config, "ymsnd", 3'579'545).add_route(ALL_OUTPUTS, "mono", 1.0);
+}
+
+void _2layers_state::cpoker(machine_config &config)
+{
+	igspoker(config);
+
+	m_maincpu->set_addrmap(AS_PROGRAM, &_2layers_state::cpoker_program_map);
+}
+
+void _2layers_state::chleague(machine_config &config)
+{
+	cpoker(config);
+
+	m_maincpu->set_addrmap(AS_IO, &_2layers_state::chleague_io_map);
+}
+
+void _2layers_state::pktet346(machine_config &config)
+{
+	igspoker(config);
+
+	m_maincpu->set_addrmap(AS_PROGRAM, &_2layers_state::pktet346_program_map);
 }
 
 
@@ -2129,25 +2126,6 @@ void _2layers_state::init_cpoker()
 		if ((a & 0x0282) == 0x0282) rom[a] ^= 0x01;
 		if ((a & 0x0940) == 0x0940) rom[a] ^= 0x02;
 	}
-
-/*  Patch to avoid traps at $0eed and $206e
-    that run subs in RAM, operate registers,
-    and finally lock the game at $72c2.
-
-    All these are triggered if RAM contents of $ff18
-    matches the $ff19 (normally 0x20 due to an AND
-    against the $ff1b contents)
-*/
-//      this NOP the $0eed call...
-		rom[0x214a] = 0x00;
-		rom[0x214b] = 0x00;
-		rom[0x214c] = 0x00;
-
-//      this NOP the conditional jump to $206e
-		rom[0x214d] = 0x00;
-		rom[0x214e] = 0x00;
-		rom[0x214f] = 0x00;
-
 }
 
 void _2layers_state::init_cpoker300us()
@@ -2187,28 +2165,6 @@ void _2layers_state::init_cpoker101()  // same decryption as cpokert
 			rom[i] ^= 0x02;
 		}
 	}
-
-/*  Patch to avoid traps at $0ec5 (cpoker101),
-    $0ef0 (cpoker201f), $0f20 (cpoker210ks) and
-    $206e (cpoker101, cpoker201f & cpoker210ks),
-    $0eed and $206e (cpokert) that run subs in RAM,
-    operate registers, and finally lock the game
-    at $732e (cpoker101), $72c2 (cpoker201f, cpokert)
-    & $72c6 (cpoker210ks).
-
-    All these are triggered if RAM contents of $ff18
-    matches the $ff19 (normally 0x20 due to an AND
-    against the $ff1b contents)
-*/
-//      this NOP the $0ec5 call...
-		rom[0x214a] = 0x00;
-		rom[0x214b] = 0x00;
-		rom[0x214c] = 0x00;
-
-//      this NOP the conditional jump to $206e
-		rom[0x214d] = 0x00;
-		rom[0x214e] = 0x00;
-		rom[0x214f] = 0x00;
 }
 
 void _2layers_state::init_cska()
@@ -2500,7 +2456,7 @@ void _2layers_state::init_igs_ncs2()
 
 }
 
-ROM_START( igs_ncs2 )
+ROM_START( igs_ncs2 ) // IGS PCB N0-0204-3
 	ROM_REGION( 0x20000, "maincpu", 0 )
 	ROM_LOAD( "ncs_v100n.u20", 0x00000, 0x10000, CRC(2bb91de5) SHA1(b0b7b3b9cee1ce4da10cf78ef1c8079f3d9cafbf) )
 	ROM_LOAD( "ncs_v100n.u21", 0x10000, 0x10000, CRC(678e412c) SHA1(dba031d3576d098d314d6589dd1aeda44d17c650) )
@@ -2529,26 +2485,19 @@ void _2layers_state::init_chleague()
 		if ((a & 0x0b40) == 0x0140) rom[a] ^= 0x20;
 	}
 
-	// Renable patched out DSW Display in test mode
-	rom[0xa835] = 0xcd;
-	rom[0xa836] = 0x3a;
-	rom[0xa837] = 0x48;
+	// HACK: re-enable the DSW display in test mode, patched out in the original program
+	// (the three calls are NOPs in the ROM), keep it disabled by default
+	//rom[0xa835] = 0xcd;
+	//rom[0xa836] = 0x3a;
+	//rom[0xa837] = 0x48;
 
-	rom[0xa863] = 0xcd;
-	rom[0xa864] = 0x40;
-	rom[0xa865] = 0xd3;
+	//rom[0xa863] = 0xcd;
+	//rom[0xa864] = 0x40;
+	//rom[0xa865] = 0xd3;
 
-	rom[0xaade] = 0xcd;
-	rom[0xaadf] = 0x17;
-	rom[0xaae0] = 0xa5;
-
-	// Fix graphic glitch
-	rom[0x48e8] = 0x19;
-	rom[0x48e9] = 0x5e;
-	rom[0x48ea] = 0x23;
-
-	// Patch trap
-	rom[0x0eed] = 0xc3;
+	//rom[0xaade] = 0xcd;
+	//rom[0xaadf] = 0x17;
+	//rom[0xaae0] = 0xa5;
 }
 
 ROM_START( chleague )
@@ -2662,6 +2611,9 @@ ROM_START( chleaguexa )
 	ROM_LOAD( "23.u9",  0x40000, 0x20000, CRC(4ac8cc41) SHA1(e4bfd63408511e7d21f140d315493af7fdeba373) )
 
 	ROM_REGION( 0x30000, "gfx2", ROMREGION_ERASE00 )
+
+	ROM_REGION16_LE( 0x4010, "pic", ROMREGION_ERASEFF )
+	ROM_LOAD( "pic16c65a.u1", 0x0000, 0x4010, NO_DUMP )
 ROM_END
 
 
@@ -2722,6 +2674,9 @@ ROM_START( chleaguexb )
 	ROM_LOAD( "23.u9",  0x40000, 0x20000, CRC(2206fbbb) SHA1(c11e5f6fc460045ae93e44fba9662d8ac613581f) )
 
 	ROM_REGION( 0x30000, "gfx2", ROMREGION_ERASE00 )
+
+	ROM_REGION16_LE( 0x4010, "pic", ROMREGION_ERASEFF )
+	ROM_LOAD( "pic16c65a.u1", 0x0000, 0x4010, NO_DUMP )
 ROM_END
 
 
@@ -2735,26 +2690,28 @@ void _1layer_state::init_number10()
 		if ((a & 0x0b40) == 0x0140) rom[a] ^= 0x20;
 	}
 
-	// Renable patched out DSW Display in test mode
-	rom[0xa835] = 0xcd;
-	rom[0xa836] = 0x3a;
-	rom[0xa837] = 0x48;
+	// HACK: re-enable the DSW display in test mode, patched out in the original program
+	// (the three calls are NOPs in the ROM), keep it disabled by default
+	//rom[0xa835] = 0xcd;
+	//rom[0xa836] = 0x3a;
+	//rom[0xa837] = 0x48;
 
-	rom[0xa863] = 0xcd;
-	rom[0xa864] = 0x40;
-	rom[0xa865] = 0xd3;
+	//rom[0xa863] = 0xcd;
+	//rom[0xa864] = 0x40;
+	//rom[0xa865] = 0xd3;
 
-	rom[0xaade] = 0xcd;
-	rom[0xaadf] = 0x17;
-	rom[0xaae0] = 0xa5;
+	//rom[0xaade] = 0xcd;
+	//rom[0xaadf] = 0x17;
+	//rom[0xaae0] = 0xa5;
 
-	// Fix graphic glitch
-	rom[0x48e8] = 0x19;
-	rom[0x48e9] = 0x5e;
-	rom[0x48ea] = 0x23;
-
-	// Patch trap
-	rom[0xeed] = 0xc3;
+	// HACK: fix a graphic glitch, keep it disabled by default.
+	// Playmark replaced add hl,de / ld e,(hl) / inc hl at 0x48e8 with a jp nz,0x2b45 (new code),
+	// so the routine at 0x483a draws a wrong tile at the top right corner of the boxes in the
+	// bookkeeping screen (TODAY / YESTERDAY / ACCUMULATED). Being in the program, this is
+	// probably an original glitch of the Playmark boards.
+	//rom[0x48e8] = 0x19;
+	//rom[0x48e9] = 0x5e;
+	//rom[0x48ea] = 0x23;
 
 	// Descramble graphics
 	rom = memregion("gfx1")->base();
@@ -2905,9 +2862,6 @@ void _2layers_state::init_tet341()
 		if ((a & 0x0940) == 0x0940) rom[a] ^= 0x02;
 	}
 	memset(&rom[0xf000], 0, 0x1000);
-
-	// Patch trap
-	rom[0xbb86] = 0xc3;
 }
 
 ROM_START( pktet346 )
@@ -2935,9 +2889,6 @@ void _2layers_state::init_pktet346()
 		if ((a & 0x0940) == 0x0940) rom[a] ^= 0x02;
 	}
 	memset(&rom[0xf000], 0, 0x1000);
-
-	// Patch trap
-	rom[0xbb0c] = 0xc3;
 }
 
 } // anonymous namespace
@@ -2954,18 +2905,18 @@ GAMEL( 2000, number10l,   number10, number10, number10,  _1layer_state,  init_nu
 GAMEL( 1998, stellecu,    0,        number10, number10,  _1layer_state,  empty_init,       ROT0, "Sure",                 "Stelle e Cubi (Italy)",                        MACHINE_NOT_WORKING, layout_igspoker )
 
 // 2 layers games
-GAMEL( 1993?,cpoker,      0,        igspoker, cpoker,    _2layers_state, init_cpoker,      ROT0, "IGS",                  "Champion Poker (v220I)",                       0, layout_igspoker )
-GAMEL( 1993?,cpokert,     cpoker,   igspoker, cpoker,    _2layers_state, init_cpoker101,   ROT0, "IGS (Tuning license)", "Champion Poker (v200G)",                       0, layout_igspoker )
-GAMEL( 1993, cpokerx,     cpoker,   igspoker, cpokerx,   _2layers_state, init_cpoker101,   ROT0, "IGS",                  "Champion Poker (v100)",                        0, layout_igspoker )
-GAMEL( 1993, cpoker101,   cpoker,   igspoker, cpokerx,   _2layers_state, init_cpoker101,   ROT0, "IGS",                  "Champion Poker (v101)",                        0, layout_igspoker ) // need to fix lamps/layout
-GAMEL( 1993, cpoker201f,  cpoker,   igspoker, cpoker,    _2layers_state, init_cpoker101,   ROT0, "IGS",                  "Champion Poker (v201F)",                       0, layout_igspoker )
-GAMEL( 1993, cpoker210ks, cpoker,   igspoker, cpokerx,   _2layers_state, init_cpoker101,   ROT0, "IGS",                  "Champion Poker (v210KS)",                      MACHINE_NOT_WORKING, layout_igspoker ) // need to verify protection handling and inputs/outputs
+GAMEL( 1993?,cpoker,      0,        cpoker,   cpoker,    _2layers_state, init_cpoker,      ROT0, "IGS",                  "Champion Poker (v220I)",                       0, layout_igspoker )
+GAMEL( 1993?,cpokert,     cpoker,   cpoker,   cpoker,    _2layers_state, init_cpoker101,   ROT0, "IGS (Tuning license)", "Champion Poker (v200G)",                       0, layout_igspoker )
+GAMEL( 1993, cpokerx,     cpoker,   cpoker,   cpokerx,   _2layers_state, init_cpoker101,   ROT0, "IGS",                  "Champion Poker (v100)",                        0, layout_igspoker )
+GAMEL( 1993, cpoker101,   cpoker,   cpoker,   cpokerx,   _2layers_state, init_cpoker101,   ROT0, "IGS",                  "Champion Poker (v101)",                        0, layout_igspoker ) // need to fix lamps/layout
+GAMEL( 1993, cpoker201f,  cpoker,   cpoker,   cpoker,    _2layers_state, init_cpoker101,   ROT0, "IGS",                  "Champion Poker (v201F)",                       0, layout_igspoker )
+GAMEL( 1993, cpoker210ks, cpoker,   cpoker,   cpokerx,   _2layers_state, init_cpoker101,   ROT0, "IGS",                  "Champion Poker (v210KS)",                      MACHINE_NOT_WORKING, layout_igspoker ) // need to verify protection handling and inputs/outputs
 GAMEL( 1993, cpoker300us, cpoker,   igspoker, cpoker,    _2layers_state, init_cpoker300us, ROT0, "IGS",                  "Champion Poker (v300US)",                      MACHINE_NOT_WORKING, layout_igspoker ) // need to verify protection handling and inputs/outputs
 
-GAMEL( 2000, chleague,    0,        igspoker, chleague,  _2layers_state, init_chleague,    ROT0, "IGS",                  "Champion League (v220I, Poker)",               0, layout_igspoker )
-GAMEL( 2000, chleaguel,   chleague, igspoker, chleague,  _2layers_state, init_chleague,    ROT0, "IGS",                  "Champion League (v220I, Lattine)",             0, layout_igspoker )
-GAMEL( 1998, chleaguexa,  chleague, igspoker, chleague,  _2layers_state, init_chleague,    ROT0, "Playmark",             "Champion League (v220I, dual program, set 1)", 0, layout_igspoker )
-GAMEL( 1998, chleaguexb,  chleague, igspoker, chleague,  _2layers_state, init_chleague,    ROT0, "Playmark",             "Champion League (v220I, dual program, set 2)", 0, layout_igspoker )
+GAMEL( 2000, chleague,    0,        chleague, chleague,  _2layers_state, init_chleague,    ROT0, "IGS",                  "Champion League (v220I, Poker)",               0, layout_igspoker )
+GAMEL( 2000, chleaguel,   chleague, chleague, chleague,  _2layers_state, init_chleague,    ROT0, "IGS",                  "Champion League (v220I, Lattine)",             0, layout_igspoker )
+GAMEL( 1998, chleaguexa,  chleague, chleague, chleague,  _2layers_state, init_chleague,    ROT0, "Playmark",             "Champion League (v220I, dual program, set 1)", 0, layout_igspoker )
+GAMEL( 1998, chleaguexb,  chleague, chleague, chleague,  _2layers_state, init_chleague,    ROT0, "Playmark",             "Champion League (v220I, dual program, set 2)", 0, layout_igspoker )
 
 GAMEL( 198?, csk227it,    0,        igspoker, csk227,    _2layers_state, init_cska,        ROT0, "IGS",                  "Champion Skill (with Ability)",                0, layout_igspoker ) // SU 062
 GAMEL( 198?, csk234it,    csk227it, igspoker, csk234,    _2layers_state, init_cska,        ROT0, "IGS",                  "Champion Skill (Ability, Poker & Symbols)",    0, layout_igspoker ) // SU 062
@@ -2973,6 +2924,6 @@ GAMEL( 198?, csk234it,    csk227it, igspoker, csk234,    _2layers_state, init_cs
 GAMEL( 198?, igs_ncs,     0,        igspoker, igs_ncs,   _2layers_state, init_igs_ncs,     ROT0, "IGS",                  "New Champion Skill (v100n)",                   0, layout_igspoker ) // SU 062
 GAMEL( 2000, igs_ncs2,    0,        igspoker, igs_ncs,   _2layers_state, init_igs_ncs2,    ROT0, "IGS",                  "New Champion Skill (v100n 2000)",              MACHINE_IMPERFECT_GRAPHICS, layout_igspoker )
 
-GAMEL( 1993?,pktet346,    0,        igspoker, pktet346,  _2layers_state, init_pktet346,    ROT0, "IGS",                  "PK Tetris (v346I)",                            0, layout_igspoker )
-GAMEL( 199?, igstet341,   pktet346, igspoker, igstet341, _2layers_state, init_tet341,      ROT0, "IGS",                  "Tetris (v341R)",                               0, layout_igspoker )
-GAMEL( 199?, igstet342,   pktet346, igspoker, igstet341, _2layers_state, init_tet341,      ROT0, "IGS",                  "Tetris (v342R)",                               0, layout_igspoker )
+GAMEL( 1993?,pktet346,    0,        pktet346, pktet346,  _2layers_state, init_pktet346,    ROT0, "IGS",                  "PK Tetris (v346I)",                            0, layout_igspoker )
+GAMEL( 199?, igstet341,   pktet346, pktet346, igstet341, _2layers_state, init_tet341,      ROT0, "IGS",                  "Tetris (v341R)",                               0, layout_igspoker )
+GAMEL( 199?, igstet342,   pktet346, pktet346, igstet341, _2layers_state, init_tet341,      ROT0, "IGS",                  "Tetris (v342R)",                               0, layout_igspoker )

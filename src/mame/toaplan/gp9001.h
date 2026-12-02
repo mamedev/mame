@@ -25,19 +25,16 @@ public:
 
 	auto vint_out_cb() { return m_vint_out_cb.bind(); }
 
-	void draw_sprites(bitmap_ind16 &bitmap, const rectangle &cliprect, const u8* primap);
-	void draw_custom_tilemap(bitmap_ind16 &bitmap, const rectangle &cliprect, int layer, const u8* priremap, const u8* pri_enable);
-	void render_vdp(bitmap_ind16 &bitmap, const rectangle &cliprect);
+	void draw_sprites(bitmap_ind16 &bitmap, const rectangle &cliprect, bitmap_ind8 &primap);
+	void draw_custom_tilemap(bitmap_ind16 &bitmap, const rectangle &cliprect, bitmap_ind8 &primap, int layer);
+	void render_vdp(bitmap_ind16 &bitmap, const rectangle &cliprect, bitmap_ind8 &primap);
 	void screen_eof();
 	void create_tilemaps();
 	void init_scroll_regs();
 
-	bitmap_ind8 *custom_priority_bitmap;
-
 	void map(address_map &map) ATTR_COLD;
 
 	// game-specific hack stuff
-	void disable_sprite_buffer() { m_sp.use_sprite_buffer = 0; }
 	void set_tm_extra_offsets(int layer, int xn, int yn, int xf, int yf) { m_tm[layer].set_extra_offsets(xn, yn, xf, yf); }
 	void set_sp_extra_offsets(int xn, int yn, int xf, int yf) { m_sp.set_extra_offsets(xn, yn, xf, yf); }
 	void set_bootleg_extra_offsets(int tm0x, int tm0y, int tm1x, int tm1y, int tm2x, int tm2y, int spx, int spy) { set_bootleg_offsets(tm0x, tm0y, tm1x, tm1y, tm2x, tm2y, spx, spy); }
@@ -121,8 +118,6 @@ private:
 	{
 		void set_scrollx_and_flip_reg(u16 data, u16 mem_mask, bool f);
 		void set_scrolly_and_flip_reg(u16 data, u16 mem_mask, bool f);
-
-		bool use_sprite_buffer;
 	};
 
 	void set_bootleg_offsets(int tm0x, int tm0y, int tm1x, int tm1y, int tm2x, int tm2y, int spx, int spy)

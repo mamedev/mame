@@ -118,27 +118,40 @@ device_centronics_peripheral_interface::~device_centronics_peripheral_interface(
 
 
 #include "adaptator.h"
+#include "cgp220.h"
 #include "chessmec.h"
 #include "comxpl80.h"
 #include "covox.h"
 #include "digiblst.h"
+#include "eeprom_dongle.h"
 #include "epson_ex800.h"
 #include "epson_fx80.h"
 #include "epson_lx800.h"
 #include "epson_lx810l.h"
 #include "epson_rx80.h"
+#include "hardlock.h"
 #include "hasp_savquest.h"
+#include "neomania_adapter.h"
 #include "mz1p16.h"
 #include "nec_p72.h"
 #include "nlq401.h"
+#include "pc6022.h"
 #include "printer.h"
 #include "samdac.h"
 #include "smartboard.h"
+#include "bus/cbmiec/mps1000.h"
+#include "bus/cbmiec/mps1200.h"
+#include "bus/cbmiec/mps1224.h"
+#include "bus/cbmiec/mps1230.h"
+#include "bus/cbmiec/mps1270a.h"
+#include "bus/cbmiec/nl10.h"
 
 void centronics_devices(device_slot_interface &device)
 {
 	device.option_add("adaptator", ADAPTATOR_MULTITAP);
+	device.option_add("cgp220", CENTRONICS_CGP220);
 	device.option_add("pl80", COMX_PL80);
+	device.option_add("eeprom_dongle", EEPROM_DONGLE);
 	device.option_add("ex800", EPSON_EX800);
 	device.option_add("fx80", EPSON_FX80);
 	device.option_add("jx80", EPSON_JX80);
@@ -156,6 +169,16 @@ void centronics_devices(device_slot_interface &device)
 	device.option_add("smartboard", CENTRONICS_SMARTBOARD);
 	device.option_add("nlq401", NLQ401);
 	device.option_add("mz1p16", MZ1P16);
+	device.option_add("pc6022", PC6022);
+	device.option_add("mps1000", MPS1000);
+	device.option_add("mps1224", MPS1224);
+	device.option_add("mps1230", MPS1230);
+	device.option_add("mps1250", MPS1250);
+	device.option_add("mps1270a", MPS1270A);
+	device.option_add("nl10", STAR_NL10).default_bios("nlp17");
 
+	device.option_add_internal("hardlock", HARDLOCK);
 	device.option_add_internal("hasp_savquest", HASP_SAVQUEST);
+	// TODO: will become option_add_internal when misc/neomania.cpp will have a working chipset
+	device.option_add("neomania", NEOMANIA_ADAPTER);
 }

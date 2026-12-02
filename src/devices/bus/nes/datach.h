@@ -30,10 +30,10 @@ public:
 	uint8_t *get_cart_base() { return m_rom; }
 	void write_prg_bank(uint8_t bank) { m_bank = bank; }
 
+	optional_device<i2cmem_device> m_i2cmem;
+
 protected:
 	datach_cart_interface(const machine_config &mconfig, device_t &device);
-
-	optional_device<i2cmem_device> m_i2cmem;
 
 	// internal state
 	uint8_t *m_rom;
@@ -53,15 +53,12 @@ class nes_datach_slot_device : public device_t,
 public:
 	// construction/destruction
 	template <typename T>
-	nes_datach_slot_device(machine_config const &mconfig, char const *tag, device_t *owner, uint32_t clock, T &&opts)
-		: nes_datach_slot_device(mconfig, tag, owner, clock)
+	nes_datach_slot_device(machine_config const &mconfig, char const *tag, device_t *owner, T &&opts)
+		: nes_datach_slot_device(mconfig, tag, owner)
 	{
-		option_reset();
-		opts(*this);
-		set_default_option(nullptr);
-		set_fixed(false);
+		set_options(std::forward<T>(opts), nullptr, false);
 	}
-	nes_datach_slot_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+	nes_datach_slot_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 	virtual ~nes_datach_slot_device();
 
 	// device_image_interface implementation
@@ -151,6 +148,8 @@ public:
 
 	virtual void pcb_reset() override;
 
+	required_device<i2cmem_device> m_i2cmem;
+
 protected:
 	// device_t implementation
 	virtual void device_start() override ATTR_COLD;
@@ -160,11 +159,9 @@ protected:
 	TIMER_CALLBACK_MEMBER(serial_tick);
 
 	uint8_t m_datach_latch;
-	required_device<i2cmem_device> m_i2cmem;
 	required_device<barcode_reader_device> m_reader;
 	required_device<nes_datach_slot_device> m_subslot;
 	uint8_t m_i2c_dir;
-	uint8_t m_i2c_in_use;
 
 	emu_timer *serial_timer;
 };

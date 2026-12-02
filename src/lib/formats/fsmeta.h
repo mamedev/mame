@@ -37,7 +37,13 @@ enum class meta_name {
 	owner_id,
 	attributes,
 	oem_name,
-	max = oem_name
+	disk_id,
+	protect,
+	user,
+	system,
+	permissions,
+	max_blocks,
+	max = max_blocks
 };
 
 enum class meta_type {

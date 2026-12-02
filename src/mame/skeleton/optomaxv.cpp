@@ -332,7 +332,7 @@ public:
 		, m_b1_pit(*this, "b1_pit")
 	{ }
 
-	void optomaxv(machine_config &config);
+	void optomaxv(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -368,6 +368,8 @@ private:
 	// Video PCB (B1)
 	required_device<pit68230_device> m_b1_pit;
 
+	uint8_t m_map = 0x00;
+
 	void mem_map(address_map &map) ATTR_COLD;
 	void osd_map(address_map &map) ATTR_COLD;
 
@@ -385,8 +387,6 @@ private:
 
 	uint8_t map_r();
 	void map_w(uint8_t data);
-
-	uint8_t m_map = 0x00;
 };
 
 
@@ -398,25 +398,25 @@ void optomaxv_state::mem_map(address_map &map)
 	map(0x000000, 0x000007).rom().region("eprom_sys", 0);
 	map(0x080000, 0x087fff).rom().region("eprom_sys", 0);
 	map(0x0a0000, 0x0affff).rom().region("eprom_usr", 0);
-	map(0x0c0040, 0x0c0043).rw(m_b4_acia[0], FUNC(acia6850_device::read), FUNC(acia6850_device::write)).umask16(0x00ff);
-	map(0x0c0080, 0x0c0083).rw(m_b4_acia[1], FUNC(acia6850_device::read), FUNC(acia6850_device::write)).umask16(0xff00);
-	map(0x0c0100, 0x0c0103).rw(m_b4_acia[2], FUNC(acia6850_device::read), FUNC(acia6850_device::write)).umask16(0x00ff);
-	map(0x0c0400, 0x0c042f).rw(m_b4_rtc, FUNC(mm58167_device::read), FUNC(mm58167_device::write)).umask16(0x00ff);
-	map(0x0e0000, 0x0e003f).rw(m_b4_pit, FUNC(pit68230_device::read), FUNC(pit68230_device::write)).umask16(0x00ff);
+	map(0x0c0040, 0x0c0043).umask16(0x00ff).rw(m_b4_acia[0], FUNC(acia6850_device::read), FUNC(acia6850_device::write));
+	map(0x0c0080, 0x0c0083).umask16(0xff00).rw(m_b4_acia[1], FUNC(acia6850_device::read), FUNC(acia6850_device::write));
+	map(0x0c0100, 0x0c0103).umask16(0x00ff).rw(m_b4_acia[2], FUNC(acia6850_device::read), FUNC(acia6850_device::write));
+	map(0x0c0400, 0x0c042f).umask16(0x00ff).rw(m_b4_rtc, FUNC(mm58167_device::read), FUNC(mm58167_device::write));
+	map(0x0e0000, 0x0e003f).umask16(0x00ff).rw(m_b4_pit, FUNC(pit68230_device::read), FUNC(pit68230_device::write));
 
 	// Measurement PCB (B2)
 
 	map(0x100000, 0x117fff).ram();
-	map(0x140000, 0x14003f).rw(m_b2_pit, FUNC(pit68230_device::read), FUNC(pit68230_device::write)).umask16(0xff00);
-	//map(0x160000, 0x160007).rw(m_b2_pit8254, FUNC(pit8254_device::read), FUNC(pit8254_device::write)).umask16(0x00ff);
-	//map(0x160008, 0x16000f).rw(m_b2_pit8254, FUNC(pit8254_device::read), FUNC(pit8254_device::write)).umask16(0x00ff);
+	map(0x140000, 0x14003f).umask16(0xff00).rw(m_b2_pit, FUNC(pit68230_device::read), FUNC(pit68230_device::write));
+	//map(0x160000, 0x160007).umask16(0x00ff).rw(m_b2_pit8254, FUNC(pit8254_device::read), FUNC(pit8254_device::write));
+	//map(0x160008, 0x16000f).umask16(0x00ff).rw(m_b2_pit8254, FUNC(pit8254_device::read), FUNC(pit8254_device::write));
 
 	// VIDEO PCB (B1)
 
 	// B1 2 x 8K static ram
 	// B1 2K rom
 	//map(0x200000, 0x201fff).ram();
-	map(0x300000, 0x30003f).rw(m_b1_pit, FUNC(pit68230_device::read), FUNC(pit68230_device::write)).umask16(0x00ff);
+	map(0x300000, 0x30003f).umask16(0x00ff).rw(m_b1_pit, FUNC(pit68230_device::read), FUNC(pit68230_device::write));
 }
 
 void optomaxv_state::osd_map(address_map &map)
@@ -535,36 +535,36 @@ static INPUT_PORTS_START(optomaxv)
 
 	PORT_START("BAUD_P3")
 	PORT_CONFNAME(0x0f, 0x00, "P3 Host Baud Lo/Hi") // F1-Fx pins on MC14411
-	PORT_CONFSETTING(mc14411_device::TIMER_F1,  "9600/38400") // RSA=1x/16x
-	PORT_CONFSETTING(mc14411_device::TIMER_F3,  "4800/19200")
-	PORT_CONFSETTING(mc14411_device::TIMER_F5,  "2400/9600")
-	PORT_CONFSETTING(mc14411_device::TIMER_F7,  "1200/4800")
-	PORT_CONFSETTING(mc14411_device::TIMER_F8,  "600/2400")
-	PORT_CONFSETTING(mc14411_device::TIMER_F9,  "300/1200")
-	PORT_CONFSETTING(mc14411_device::TIMER_F11, "150/600")
 	PORT_CONFSETTING(mc14411_device::TIMER_F13, "110/440")
+	PORT_CONFSETTING(mc14411_device::TIMER_F11, "150/600")
+	PORT_CONFSETTING(mc14411_device::TIMER_F9,  "300/1200")
+	PORT_CONFSETTING(mc14411_device::TIMER_F8,  "600/2400")
+	PORT_CONFSETTING(mc14411_device::TIMER_F7,  "1200/4800")
+	PORT_CONFSETTING(mc14411_device::TIMER_F5,  "2400/9600")
+	PORT_CONFSETTING(mc14411_device::TIMER_F3,  "4800/19200")
+	PORT_CONFSETTING(mc14411_device::TIMER_F1,  "9600/38400") // RSA=1x/16x
 
 	PORT_START("BAUD_P4")
 	PORT_CONFNAME(0x0f, 0x00, "P4 Terminal Baud Lo/Hi") // F1-Fx pins on MC14411
-	PORT_CONFSETTING(mc14411_device::TIMER_F1,  "9600/38400") // RSA=1x/16x
-	PORT_CONFSETTING(mc14411_device::TIMER_F3,  "4800/19200")
-	PORT_CONFSETTING(mc14411_device::TIMER_F5,  "2400/9600")
-	PORT_CONFSETTING(mc14411_device::TIMER_F7,  "1200/4800")
-	PORT_CONFSETTING(mc14411_device::TIMER_F8,  "600/2400")
-	PORT_CONFSETTING(mc14411_device::TIMER_F9,  "300/1200")
-	PORT_CONFSETTING(mc14411_device::TIMER_F11, "150/600")
 	PORT_CONFSETTING(mc14411_device::TIMER_F13, "110/440")
+	PORT_CONFSETTING(mc14411_device::TIMER_F11, "150/600")
+	PORT_CONFSETTING(mc14411_device::TIMER_F9,  "300/1200")
+	PORT_CONFSETTING(mc14411_device::TIMER_F8,  "600/2400")
+	PORT_CONFSETTING(mc14411_device::TIMER_F7,  "1200/4800")
+	PORT_CONFSETTING(mc14411_device::TIMER_F5,  "2400/9600")
+	PORT_CONFSETTING(mc14411_device::TIMER_F3,  "4800/19200")
+	PORT_CONFSETTING(mc14411_device::TIMER_F1,  "9600/38400") // RSA=1x/16x
 
 	PORT_START("BAUD_P5")
 	PORT_CONFNAME(0x0f, 0x00, "P5 Remote Baud Lo/Hi") // F1-Fx pins on MC14411
-	PORT_CONFSETTING(mc14411_device::TIMER_F1,  "9600/38400") // RSA=1x/16x
-	PORT_CONFSETTING(mc14411_device::TIMER_F3,  "4800/19200")
-	PORT_CONFSETTING(mc14411_device::TIMER_F5,  "2400/9600")
-	PORT_CONFSETTING(mc14411_device::TIMER_F7,  "1200/4800")
-	PORT_CONFSETTING(mc14411_device::TIMER_F8,  "600/2400")
-	PORT_CONFSETTING(mc14411_device::TIMER_F9,  "300/1200")
-	PORT_CONFSETTING(mc14411_device::TIMER_F11, "150/600")
 	PORT_CONFSETTING(mc14411_device::TIMER_F13, "110/440")
+	PORT_CONFSETTING(mc14411_device::TIMER_F11, "150/600")
+	PORT_CONFSETTING(mc14411_device::TIMER_F9,  "300/1200")
+	PORT_CONFSETTING(mc14411_device::TIMER_F8,  "600/2400")
+	PORT_CONFSETTING(mc14411_device::TIMER_F7,  "1200/4800")
+	PORT_CONFSETTING(mc14411_device::TIMER_F5,  "2400/9600")
+	PORT_CONFSETTING(mc14411_device::TIMER_F3,  "4800/19200")
+	PORT_CONFSETTING(mc14411_device::TIMER_F1,  "9600/38400") // RSA=1x/16x
 INPUT_PORTS_END
 
 
@@ -584,7 +584,7 @@ void optomaxv_state::optomaxv(machine_config &config)
 	M68000(config, m_maincpu, 32_MHz_XTAL / 4); // Signetics SCN68000
 	m_maincpu->set_addrmap(AS_PROGRAM, &optomaxv_state::mem_map);
 
-	ACIA6850(config, m_b4_acia[0], 0); // Hitachi HD46850P (Host)
+	ACIA6850(config, m_b4_acia[0]); // Hitachi HD46850P (Host)
 	m_b4_acia[0]->txd_handler().set("rs232host", FUNC(rs232_port_device::write_txd));
 	m_b4_acia[0]->rts_handler().set("rs232host", FUNC(rs232_port_device::write_rts));
 	m_b4_acia[0]->irq_handler().set_inputline(m_maincpu, M68K_IRQ_2);
@@ -593,7 +593,7 @@ void optomaxv_state::optomaxv(machine_config &config)
 	rs232host.rxd_handler().set(m_b4_acia[0], FUNC(acia6850_device::write_rxd));
 	rs232host.cts_handler().set(m_b4_acia[0], FUNC(acia6850_device::write_cts));
 
-	ACIA6850(config, m_b4_acia[1], 0); // Hitachi HD46850P (Terminal)
+	ACIA6850(config, m_b4_acia[1]); // Hitachi HD46850P (Terminal)
 	m_b4_acia[1]->txd_handler().set("rs232term", FUNC(rs232_port_device::write_txd));
 	m_b4_acia[1]->rts_handler().set("rs232term", FUNC(rs232_port_device::write_rts));
 	m_b4_acia[1]->irq_handler().set_inputline(m_maincpu, M68K_IRQ_4);
@@ -603,7 +603,7 @@ void optomaxv_state::optomaxv(machine_config &config)
 	rs232term.cts_handler().set(m_b4_acia[1], FUNC(acia6850_device::write_cts));
 	rs232term.set_option_device_input_defaults("terminal", DEVICE_INPUT_DEFAULTS_NAME(terminal));
 
-	ACIA6850(config, m_b4_acia[2], 0); // Hitachi HD46850P (Remote)
+	ACIA6850(config, m_b4_acia[2]); // Hitachi HD46850P (Remote)
 	m_b4_acia[2]->txd_handler().set("rs232remt", FUNC(rs232_port_device::write_txd));
 	m_b4_acia[2]->rts_handler().set("rs232remt", FUNC(rs232_port_device::write_rts));
 	m_b4_acia[2]->irq_handler().set_inputline(m_maincpu, M68K_IRQ_3);
@@ -638,7 +638,7 @@ void optomaxv_state::optomaxv(machine_config &config)
 	MOS6522(config, m_b6_via, 2'000'000); // Rockwell R6522AP
 	m_b6_via->irq_handler().set("irqs", FUNC(input_merger_device::in_w<0>));
 
-	MOS6551(config, m_b6_acia, 0); // Rockwell R6551AP
+	MOS6551(config, m_b6_acia); // Rockwell R6551AP
 	m_b6_acia->set_xtal(1.8432_MHz_XTAL);
 	m_b6_acia->irq_handler().set("irqs", FUNC(input_merger_device::in_w<1>));
 	m_b6_acia->txd_handler().set("rs232", FUNC(rs232_port_device::write_txd));
@@ -671,7 +671,7 @@ void optomaxv_state::optomaxv(machine_config &config)
 
 	// VIDEO PCB (B1)
 
-	screen_device &screen(SCREEN(config, "screen", SCREEN_TYPE_RASTER));
+	screen_device &screen(SCREEN(config, "screen"));
 	screen.set_refresh_hz(50);
 	screen.set_vblank_time(ATTOSECONDS_IN_USEC(2500));
 	screen.screen_vblank().set(m_b1_pit, FUNC(pit68230_device::h2_w));
@@ -681,7 +681,7 @@ void optomaxv_state::optomaxv(machine_config &config)
 
 	PIT68230(config, m_b1_pit, 32_MHz_XTAL / 4); // Motorola MC68230P8, unknown xtal
 
-	ZN449(config, "adc", 0); // ZN448
+	ZN449(config, "adc"); // ZN448
 }
 
 

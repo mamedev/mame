@@ -53,7 +53,7 @@ public:
 		, m_nvram_mem(0x2000)
 	{ }
 
-	void pcat_dyn(machine_config &config);
+	void pcat_dyn(machine_config &config) ATTR_COLD;
 
 private:
 	required_device<isa8_device> m_isabus;
@@ -106,7 +106,7 @@ void pcat_dyn_state::bank2_w(uint8_t data)
 void pcat_dyn_state::pcat_map(address_map &map)
 {
 	map(0x00000000, 0x0009ffff).ram();
-	map(0x000a0000, 0x000bffff).rw("vga", FUNC(tvga9000_device::mem_r), FUNC(tvga9000_device::mem_w));
+	map(0x000a0000, 0x000bffff).rw("vga", FUNC(tvga9000_vga_device::mem_r), FUNC(tvga9000_vga_device::mem_w));
 	map(0x000c0000, 0x000c7fff).rom().region("video_bios", 0);
 	map(0x000d0000, 0x000d0fff).rom().region("game_prg", 0x0000).w(FUNC(pcat_dyn_state::bank1_w));
 	map(0x000d1000, 0x000d1fff).rom().region("game_prg", 0x1000).w(FUNC(pcat_dyn_state::bank2_w));
@@ -121,7 +121,7 @@ void pcat_dyn_state::pcat_map(address_map &map)
 void pcat_dyn_state::pcat_io(address_map &map)
 {
 	pcat32_io_common(map);
-	map(0x03b0, 0x03df).m("vga", FUNC(tvga9000_device::io_map));
+	map(0x03b0, 0x03df).m("vga", FUNC(tvga9000_vga_device::io_map));
 	map(0x03f8, 0x03ff).rw("ns16550", FUNC(ns16550_device::ins8250_r), FUNC(ns16550_device::ins8250_w));
 	map(0x0530, 0x0533).r(FUNC(pcat_dyn_state::audio_r));
 	map(0x0534, 0x0537).rw("ad1848", FUNC(ad1848_device::read), FUNC(ad1848_device::write));
@@ -174,11 +174,11 @@ void pcat_dyn_state::pcat_dyn(machine_config &config)
 
 	/* video hardware */
 	// TODO: map to ISA bus
-	screen_device &screen(SCREEN(config, "screen", SCREEN_TYPE_RASTER));
+	screen_device &screen(SCREEN(config, "screen"));
 	screen.set_raw(25.1748_MHz_XTAL, 900, 0, 640, 526, 0, 480);
-	screen.set_screen_update("vga", FUNC(tvga9000_device::screen_update));
+	screen.set_screen_update("vga", FUNC(tvga9000_vga_device::screen_update));
 
-	tvga9000_device &vga(TVGA9000_VGA(config, "vga", 0));
+	tvga9000_vga_device &vga(TVGA9000_VGA(config, "vga"));
 	vga.set_screen("screen");
 	vga.set_vram_size(0x200000);
 
@@ -188,7 +188,7 @@ void pcat_dyn_state::pcat_dyn(machine_config &config)
 	m_mc146818->irq().set("pic8259_2", FUNC(pic8259_device::ir0_w));
 	m_mc146818->set_century_index(0x32);
 
-	ad1848_device &ad1848(AD1848(config, "ad1848", 0));
+	ad1848_device &ad1848(AD1848(config, "ad1848"));
 	ad1848.irq().set("pic8259_1", FUNC(pic8259_device::ir5_w));
 	ad1848.drq().set("dma8237_1", FUNC(am9517a_device::dreq0_w));
 
@@ -211,7 +211,7 @@ void pcat_dyn_state::pcat_dyn(machine_config &config)
 	serport.ri_handler().set("ns16550", FUNC(ins8250_uart_device::ri_w));
 	serport.cts_handler().set("ns16550", FUNC(ins8250_uart_device::cts_w));
 
-	ISA8(config, m_isabus, 0);
+	ISA8(config, m_isabus);
 	m_isabus->set_memspace("maincpu", AS_PROGRAM);
 	m_isabus->set_iospace("maincpu", AS_IO);
 	m_isabus->irq2_callback().set("pic8259_2", FUNC(pic8259_device::ir1_w));
@@ -225,7 +225,7 @@ void pcat_dyn_state::pcat_dyn(machine_config &config)
 	m_isabus->drq3_callback().set("dma8237_1", FUNC(am9517a_device::dreq3_w));
 
 	// FIXME: determine ISA bus clock
-	isa8_slot_device &isa1(ISA8_SLOT(config, "isa1", 0, "isa", pcat_dyn_isa8_cards, "sb15", true));
+	isa8_slot_device &isa1(ISA8_SLOT(config, "isa1", 0, m_isabus, pcat_dyn_isa8_cards, "sb15", true));
 	isa1.set_option_device_input_defaults("sb15", DEVICE_INPUT_DEFAULTS_NAME(pcat_dyn_sb_def));
 	isa1.set_option_machine_config("sb15", pcat_dyn_sb_conf);
 }

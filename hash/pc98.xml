@@ -1,4 +1,4 @@
-<?xml version="1.0"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
 <!--
 license:CC0-1.0
@@ -109,11 +109,29 @@ Uses [EGC], broken GFXs
 		</part>
 	</software>
 
-	<software name="n88bas61" supported="partial">
-		<description>N88 Disk BASIC v6.1</description>
-		<year>1983</year>
+	<!-- 2D format ought to exist -->
+	<!-- https://sanguisorba.github.io/basic/n88.htm -->
+	<software name="n88bas20" supported="partial">
+		<description>N88 Disk BASIC(86) (v2.0, 2HD)</description>
+		<year>1983?</year>
 		<publisher>NEC</publisher>
 		<notes><![CDATA[
+Identify exact type, PC-98H42(K)?
+Not extensively tested
+]]></notes>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="1086448">
+				<rom name="n88-nihongo basic(86) v2.0 (system disk).d88" size="1086448" crc="14f2043c" sha1="cc3b769165f233175ecd85c59284e5ae91b1ff98" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="n88bas61" supported="partial">
+		<description>N88 Disk BASIC(86) (v6.1)</description>
+		<year>1983?</year>
+		<publisher>NEC</publisher>
+		<notes><![CDATA[
+Identify exact type
 Utility disk file "menu." has half height box lines
 Not extensively tested
 ]]></notes>
@@ -1252,6 +1270,28 @@ Utility disk file "BMENU." sports ugly GFX cyan fills (especially noticeable whe
 		</part>
 	</software>
 
+	<software name="win95bem">
+		<description>Windows 95 OSR2 (Emergency Boot Disk)</description>
+		<year>1996</year>
+		<publisher>Microsoft</publisher>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="1261568">
+				<rom name="microsoft windows 95 osr2 (emergency boot disk).hdm" size="1261568" crc="d4e9cccb" sha1="e8c0c231435c0602dbf111342d041d66d004fab9" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="win98sem">
+		<description>Windows 98 Second Edition (Emergency Boot Disk)</description>
+		<year>1999</year>
+		<publisher>Microsoft</publisher>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="1261568">
+				<rom name="microsoft windows 98se (emergency boot disk).hdm" size="1261568" crc="a4ea5398" sha1="0f70dc3683ca0d84ea97a06ca6addf1d31a3d3c8" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
 <!-- !Programming IDEs -->
 
 	<software name="cobol">
@@ -1838,6 +1878,40 @@ Moans while executing ISD.EXE, r/w I/O ports $d0, expecting a device to be conne
 			</dataarea>
 		</part>
 	</software>
+
+	<!-- "Multi Paint System: Otonoshimi Set 1" known to exist, possibly very similar to this -->
+	<software name="mpssfsp" supported="partial">
+		<description>Multi Paint System: Secret Fun Set Plus</description>
+		<year>1995</year>
+		<publisher>シーラボ (C-lab)</publisher>
+		<notes><![CDATA[
+Expansion disk for pc98_flop_orig:mps
+Has [EGC] issues during auto demo: leaves trails when kanji drawing, some closing windows fails to clear completely.
+Teal Disk unchecked: has various drivers for printers and Wacom serial tablets cfr. DOC folder
+]]></notes>
+		<info name="alt_title" value="マルチペイントシステム マル秘お楽しみセット" />
+		<info name="usage" value="Requires HDD DOS install. Auto Demo disk: run demo.bat" />
+		<!-- TODO: can't load as 3.5", looks suspicious -->
+		<part name="flop1" interface="floppy_5_25">
+			<feature name="part_id" value="Pink Disk (Auto Demo)"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="mpspink.hdm" size="1261568" crc="30e9c621" sha1="6690ee1f6f8af3fa40c29bd86ebed90b9a827a50" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop2" interface="floppy_5_25">
+			<feature name="part_id" value="Blue Disk (Art/CG)"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="mpsblue.hdm" size="1261568" crc="4a2c117f" sha1="352f03bd0f01d55b6b5c5684db2a90991884aca7" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop3" interface="floppy_5_25">
+			<feature name="part_id" value="Teal Disk (Expansion/Install)"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="mpsteal.hdm" size="1261568" crc="66e1987f" sha1="fe268885ccc9c16cd5fe94bd7d4a61ff6e537968" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
 
 <!-- !Sound players/makers (MIDI Applications et al.) -->
 
@@ -2549,6 +2623,29 @@ Not extensively tested
 
 <!-- !Generic Applications -->
 
+	<software name="98eiwa">
+		<!-- Origin: Neo Kobe Collection -->
+		<description>98 Eiwa Jiten</description>
+		<year>1987</year>
+		<publisher>ハイスコア (Hi-Score)</publisher>
+		<notes><![CDATA[
+English-Japanese Dictionary
+]]></notes>
+		<info name="alt_title" value="98英和辞典" />
+		<part name="flop1" interface="floppy_5_25">
+			<feature name="part_id" value="Disk 1"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="98 eiwa jiten (disk 1).hdm" size="1261568" crc="3377cdc0" sha1="aef25da61971675ae5db6cd68ff8ecabc65e5225" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop2" interface="floppy_5_25">
+			<feature name="part_id" value="Disk 2"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="98 eiwa jiten (disk 2).hdm" size="1261568" crc="61396602" sha1="9f7e01c08b477403d04f32a165cd38d25775c059" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="98lespro" supported="no">
 		<description>98 Lesson Pro</description>
 		<year>1990</year>
@@ -2926,6 +3023,20 @@ Fails two CONFIG.SYS lines, errors out when executing N88BASIC /F:12 /T:RUN"INIT
 		</part>
 	</software>
 
+	<software name="versalnk" supported="no">
+		<description>Versa-Link</description>
+		<year>1986</year>
+		<publisher>Cosmo Sys. Lab.</publisher>
+		<notes><![CDATA[
+[Serial] and [modem] application
+]]></notes>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="1261568">
+				<rom name="versa_link.hdm" size="1261568" crc="6d05987c" sha1="e3dd6b3d1c36bf4a82ad05d747917a3556d06bd8" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
 <!-- !Artbooks -->
 
 	<software name="agumixsl" supported="no">
@@ -3038,7 +3149,7 @@ double height bitmap on non-interlace mode
 		<publisher>ラブ・ガン (Love Gun)</publisher>
 		<info name="alt_title" value="デンジャラス トイズ" />
 		<info name="release" value="19961213" />
-		<info name="usage" value="Required HDD install from DOS, requires 520K minimum of conventional memory" />
+		<info name="usage" value="Requires HDD install from DOS, requires 520K minimum of conventional memory" />
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Disk A"/>
 			<dataarea name="flop" size="1261568">
@@ -3548,26 +3659,6 @@ Throws a "excution file has been renamed" warning during MEGDOS boot
 		<part name="flop2" interface="floppy_5_25">
 			<dataarea name="flop" size="746496">
 				<rom name="98 note no hissu aminosan [b].img" size="746496" crc="ee60cb77" sha1="5540f386bb708cff61e41387c9760184083fcad8" offset="0" status="baddump" />
-			</dataarea>
-		</part>
-	</software>
-
-	<software name="98eiwa">
-		<!-- Origin: Neo Kobe Collection -->
-		<description>98 Eiwa Jiten</description>
-		<year>1987</year>
-		<publisher>ハイスコア (Hi-Score)</publisher>
-		<info name="alt_title" value="98英和辞典" />
-		<part name="flop1" interface="floppy_5_25">
-			<feature name="part_id" value="Disk 1"/>
-			<dataarea name="flop" size="1261568">
-				<rom name="98 eiwa jiten (disk 1).hdm" size="1261568" crc="3377cdc0" sha1="aef25da61971675ae5db6cd68ff8ecabc65e5225" offset="0" />
-			</dataarea>
-		</part>
-		<part name="flop2" interface="floppy_5_25">
-			<feature name="part_id" value="Disk 2"/>
-			<dataarea name="flop" size="1261568">
-				<rom name="98 eiwa jiten (disk 2).hdm" size="1261568" crc="61396602" sha1="9f7e01c08b477403d04f32a165cd38d25775c059" offset="0" />
 			</dataarea>
 		</part>
 	</software>
@@ -4120,7 +4211,7 @@ Hangs after entering name on VM class
 	</software>
 
 	<software name="poolrad">
-		<description>Advanced Dungeons &amp; Dragons - Pool of Radiance</description>
+		<description>Advanced Dungeons &amp; Dragons: Pool of Radiance</description>
 		<year>1989</year>
 		<publisher>ポニーキャニオン (Pony Canyon)</publisher>
 		<info name="alt_title" value="ＡＤ＆Ｄ プール オブ レイディアンス" />
@@ -4184,15 +4275,18 @@ Hangs after entering name on VM class
 		<publisher>スタークラフト (Starcraft)</publisher>
 		<notes><![CDATA[
 2D disk, requires [PC80S31] interface
+Hangs at PC=1FEE8 after executing int 1b with AX=4650 BX=0100 CX=0102 DX=0110, boots if patched
 ]]></notes>
 		<info name="alt_title" value="アドベンチャーランド" />
 		<info name="release" value="198407xx" />
 		<part name="flop1" interface="floppy_5_25">
+			<feature name="part_id" value="Boot Disk"/>
 			<dataarea name="flop" size="348848">
 				<rom name="boot.d88" size="348848" crc="f914c48b" sha1="446a234f36465708df4ffabc0848b84a45cf6426" offset="0" />
 			</dataarea>
 		</part>
 		<part name="flop2" interface="floppy_5_25">
+			<feature name="part_id" value="Game Disk"/>
 			<dataarea name="flop" size="344496">
 				<rom name="adventureland.d88" size="344496" crc="eb33a2b4" sha1="63c84329954624c0d1b61c303412353418820b99" offset="0" />
 			</dataarea>
@@ -4903,11 +4997,14 @@ Fails autobooting (has CONFIG.SYS/AUTOEXEC.BAT)
 		</part>
 	</software>
 
-	<software name="albatros">
+	<software name="albatros" supported="partial">
 		<!-- Origin: Neo Kobe Collection -->
 		<description>Albatross</description>
 		<year>1986</year>
 		<publisher>日本テレネット (Nihon Telenet)</publisher>
+		<notes><![CDATA[
+Has optional [PC-9801-14] support
+]]></notes>
 		<info name="alt_title" value="アルバトロス" />
 		<info name="usage" value="Runs best on 8086-based machines (e.g. PC-9801F)" />
 		<part name="flop1" interface="floppy_5_25">
@@ -7445,7 +7542,7 @@ Can be played with MU50 set with C/M compatibility mode
 	<software name="btlchess" supported="yes">
 		<description>Battle Chess</description>
 		<year>1990</year>
-		<publisher>パック・イン・ビデオ (Pack-in Video)</publisher>
+		<publisher>パック・イン・ビデオ (Pack-in-Video)</publisher>
 		<info name="alt_title" value="バトルチェス" />
 		<info name="release" value="19900721" />
 		<part name="flop1" interface="floppy_5_25">
@@ -8513,12 +8610,16 @@ Errors with "Put the retail disk A into the drive", [FDC] chrn=(2, 1, -17, 512)
 		</part>
 	</software>
 
-	<!-- Black screen on boot -->
-	<software name="blckonyx">
+	<software name="blckonyx" supported="no">
 		<description>The Black Onyx</description>
 		<year>1984</year>
 		<publisher>B·P·S (Bullet-Proof Software)</publisher>
+		<notes><![CDATA[
+For pc9801f or pc9801vm
+Not extensively tested (language barrier, requires an user disk save after character creation)
+]]></notes>
 		<info name="alt_title" value="ザ・ブラックオニキス" />
+		<info name="usage" value="Needs floppy 2DD density select dip enabled. Strike CR at How Many Files, load &quot;START&quot; then run" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="688304">
 				<rom name="onyx.d88" size="688304" crc="5187be3d" sha1="9c68c5f8fb97f14a9f8f8e8f96d688dd2c8db2f8" offset="0" />
@@ -8628,16 +8729,24 @@ Errors with "Put the retail disk A into the drive", [FDC] chrn=(2, 1, -17, 512)
 		<publisher>スタークラフト (Starcraft)</publisher>
 		<notes><![CDATA[
 2D disk, requires [PC80S31] interface
+Hangs at PC=1FEE8 after executing int 1b with AX=4650 BX=0100 CX=0102 DX=0110, boots if patched
 ]]></notes>
 		<info name="alt_title" value="ブラックプールの剣" />
 		<info name="release" value="198401xx" />
+		<info name="usage" value="Start with Boot and Disk B in 2D drives otherwise corrupted graphics will happen once loaded" />
 		<part name="flop1" interface="floppy_5_25">
+			<feature name="part_id" value="Boot Disk"/>
+			<dataarea name="flop" size="348848">
+				<rom name="boot.d88" size="348848" crc="f914c48b" sha1="446a234f36465708df4ffabc0848b84a45cf6426" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop2" interface="floppy_5_25">
 			<feature name="part_id" value="Disk A"/>
 			<dataarea name="flop" size="344496">
 				<rom name="disk a.d88" size="344496" crc="21eca713" sha1="2d11670eb8cb269bc7777a7237eb44b48263f691" offset="0" />
 			</dataarea>
 		</part>
-		<part name="flop2" interface="floppy_5_25">
+		<part name="flop3" interface="floppy_5_25">
 			<feature name="part_id" value="Disk B"/>
 			<dataarea name="flop" size="348848">
 				<rom name="disk b.d88" size="348848" crc="05529277" sha1="409083c4b4bad399d64d931f2f835ef47a858837" offset="0" />
@@ -11370,10 +11479,13 @@ Game directory on autobootable disk
 		</part>
 	</software>
 
-	<software name="macroscp">
-		<description>Choujikuu Yousai Macross - Complete Pack HD Senyou</description>
+	<software name="macroscp" supported="partial">
+		<description>Choujikuu Yousai Macross - SkullLeader Complete Pack HD Senyou</description>
 		<year>1995</year>
 		<publisher>ファミリーソフト (Family Soft)</publisher>
+		<notes><![CDATA[
+Battle gameplay leaves trails with the mouse, [EGC]?
+]]></notes>
 		<info name="alt_title" value="超時空要塞マクロス スカル・リーダー コンプリートパック ＨＤ専用" />
 		<info name="release" value="19950714" />
 		<part name="flop1" interface="floppy_5_25">
@@ -12551,8 +12663,10 @@ Course names draws a full square [kanji] block between nation and "GP" (verify)
 		<publisher>スタークラフト (Starcraft)</publisher>
 		<notes><![CDATA[
 2D disk, requires [PC80S31] interface
+Hangs at PC=1FEE8 after executing int 1b with AX=4650 BX=0100 CX=0102 DX=0110, boots if patched
 ]]></notes>
 		<info name="release" value="198310xx" />
+		<info name="usage" value="Start with Boot and Disk B in 2D drives otherwise wont load after prompt" />
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Boot Disk"/>
 			<dataarea name="flop" size="348848">
@@ -12744,6 +12858,7 @@ Fails to boot with "E4" error, access [FDC] chrn=(0, 0, 1, 512)
 Throws "E>" error with chrn=(0, 1, 1, 512) in 2dd mode
 ]]></notes>
 		<info name="alt_title" value="クルーズ チェイサー ブラスティー" />
+		<info name="release" value="198611xx" />
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Disk A"/>
 			<dataarea name="flop" size="741376">
@@ -15324,7 +15439,7 @@ Is it really game like intended? [FDC] investigation required
 	<software name="dejavu">
 		<description>Deja Vu - A Nightmare Comes True</description>
 		<year>1991</year>
-		<publisher>パック・イン・ビデオ (Pack-in Video)</publisher>
+		<publisher>パック・イン・ビデオ (Pack-in-Video)</publisher>
 		<info name="alt_title" value="デジャヴ ～引き裂かれた記憶～ ~ Deja Vu - Hikisakareta Kioku" />
 		<info name="release" value="19910721" />
 		<part name="flop1" interface="floppy_5_25">
@@ -15646,12 +15761,15 @@ Is it really game like intended? [FDC] investigation required
 		</part>
 	</software>
 
+	<!-- TODO: Krugman set is two disks, huh? -->
 	<software name="dennosui">
 		<description>Dennou Suikoden</description>
 		<year>1987</year>
 		<publisher>HOT・B</publisher>
 		<info name="alt_title" value="電脳水滸伝" />
 		<info name="release" value="19870112" />
+		<!-- GA夢 -->
+		<info name="developer" value="Gamu" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="1261568">
 				<rom name="dennou suikoden.hdm" size="1261568" crc="b12425f4" sha1="69ad2baaf14261ade4b3fba70c75cd587440cecf" offset="0" />
@@ -16690,10 +16808,14 @@ Optional [AMD-98] support, no sound (uses PIT registers)
 		</part>
 	</software>
 
-	<software name="doom">
+	<software name="doom" supported="partial">
 		<description>Doom</description>
 		<year>1994</year>
 		<publisher>イマジニア (Imagineer)</publisher>
+		<notes><![CDATA[
+No DAC sound for [PC9801-86]
+Needs DSP hookup for [SB16]
+]]></notes>
 		<info name="release" value="19941209" />
 		<info name="usage" value="Requires HDD installation and a PC-9821 computer. Run INSTALL.EXE from DOS." />
 		<part name="flop1" interface="floppy_5_25">
@@ -18474,18 +18596,18 @@ Ingame selections runs too fast, either with [keyboard] or [joystick] (verify)
 		</part>
 	</software>
 
-	<software name="edge" supported="no">
+	<!-- 3.5" version known to exist -->
+	<software name="edge" supported="partial">
 		<description>Edge</description>
 		<year>1993</year>
 		<publisher>テイジイエル (TGL)</publisher>
 		<notes><![CDATA[
-Doesn't recognize disk changes (regressed)
-Has gfx glitch when intro scrolls to top-left
-User disk creation screen is offset
-Hangs during intro (regression?)
+Has small line glitch with opening (5th option in main menu), top-right (verify)
+Confirm disks D-F
 ]]></notes>
 		<info name="alt_title" value="エッジ" />
 		<info name="release" value="19930115" />
+		<!-- TODO: at least Disk B and C were swapped -->
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Disk A"/>
 			<dataarea name="flop" size="1281968">
@@ -18495,13 +18617,13 @@ Hangs during intro (regression?)
 		<part name="flop2" interface="floppy_5_25">
 			<feature name="part_id" value="Disk B"/>
 			<dataarea name="flop" size="1281968">
-				<rom name="edgeb.d88" size="1281968" crc="32537419" sha1="8897049f5e9dea9920476d1931bfc9167bb4032f" offset="0" />
+				<rom name="edgec.d88" size="1281968" crc="8685b9f4" sha1="69f3dfc52339d14555537ba4ca7c267ca0e05297" offset="0" />
 			</dataarea>
 		</part>
 		<part name="flop3" interface="floppy_5_25">
 			<feature name="part_id" value="Disk C"/>
 			<dataarea name="flop" size="1281968">
-				<rom name="edgec.d88" size="1281968" crc="8685b9f4" sha1="69f3dfc52339d14555537ba4ca7c267ca0e05297" offset="0" />
+				<rom name="edgeb.d88" size="1281968" crc="32537419" sha1="8897049f5e9dea9920476d1931bfc9167bb4032f" offset="0" />
 			</dataarea>
 		</part>
 		<part name="flop4" interface="floppy_5_25">
@@ -19005,11 +19127,13 @@ Disk swaps doesn't work, [FDC] keeps recalibrate and sense interrupt status
 		</part>
 	</software>
 
-	<!-- Can't create the player disk -->
 	<software name="elysion" supported="no">
 		<description>Elysion (2HD version)</description>
 		<year>1986</year>
 		<publisher>システムソフト (SystemSoft)</publisher>
+		<notes><![CDATA[
+Can't create the player disk
+]]></notes>
 		<info name="alt_title" value="エリュシオン" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="1265664">
@@ -19023,6 +19147,9 @@ Disk swaps doesn't work, [FDC] keeps recalibrate and sense interrupt status
 		<description>Elysion (2DD version)</description>
 		<year>1986</year>
 		<publisher>システムソフト (SystemSoft)</publisher>
+		<notes><![CDATA[
+Hangs while booting
+]]></notes>
 		<info name="alt_title" value="エリュシオン" />
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="System Disk"/>
@@ -20854,19 +20981,21 @@ Black screen [FDC] keeps reading chrn=(0, 0, 3, 256) in 2dd mode
 		</part>
 	</software>
 
-	<software name="flashb" supported="no">
+	<software name="flashb" supported="partial">
 		<description>Flashback</description>
 		<year>1994</year>
 		<publisher>ビクターエンタテインメント (Victor Entertainment)</publisher>
 		<notes><![CDATA[
-Black screen, around PC=1fc76. Extensively uses 9821 [PEGC] MMIO.
+16 color mode has a column to the right shifted by one pixel on intro and gameplay
+Optional support for unsupported [graphic] and [sound] options
 ]]></notes>
 		<info name="alt_title" value="フラッシュバック" />
 		<info name="release" value="19940422" />
+		<info name="usage" value="Requires HDD DOS install" />
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Disk A"/>
-			<dataarea name="flop" size="1329680">
-				<rom name="flashback_1.nfd" size="1329680" crc="bb415b0a" sha1="b42641e175060840c0df43e2319bc4ea75d29d89" offset="0" />
+			<dataarea name="flop" size="3444545">
+				<rom name="Flashback (Disk A).mfm" size="3444545" crc="d1a3f821" sha1="d330ccb373b16e8df662791427e265dad1693025" offset="0" />
 			</dataarea>
 		</part>
 		<part name="flop2" interface="floppy_5_25">
@@ -21905,12 +22034,12 @@ Non-functional in gameplay, random tileset (verify, should be fixed)
 		</part>
 	</software>
 
-	<software name="gaiflame" supported="partial">
+	<software name="gaiflame" supported="yes">
 		<description>Gai Flame</description>
 		<year>1987</year>
 		<publisher>NCS</publisher>
 		<notes><![CDATA[
-No sound? (verify)
+No sound (btanb)
 ]]></notes>
 		<info name="alt_title" value="ガイフレーム" />
 		<info name="release" value="19871216" />
@@ -25222,7 +25351,7 @@ Optional [AMD-98] support, doesn't really use AY3
 	</software>
 
 	<software name="okhotsk">
-		<description>Hokkaidou Rensa Satsujin - Okhotsk ni Shoyu (Jpn)</description>
+		<description>Hokkaidou Rensa Satsujin: Okhotsk ni Kiyu</description>
 		<year>1985</year>
 		<publisher>アスキー (ASCII)</publisher>
 		<info name="alt_title" value="北海道連鎖殺人 オホーツクに消ゆ" />
@@ -25626,7 +25755,7 @@ Optional [AMD-98] support, doesn't really use AY3
 	<software name="hust2055">
 		<description>Hustler 2055</description>
 		<year>1992</year>
-		<publisher>パック・イン・ビデオ (Pack-in Video)</publisher>
+		<publisher>パック・イン・ビデオ (Pack-in-Video)</publisher>
 		<info name="alt_title" value="ハスラー２０５５" />
 		<info name="release" value="19920910" />
 		<part name="flop1" interface="floppy_5_25">
@@ -26175,7 +26304,7 @@ Hangs on [MIDI] detection
 	</software>
 
 	<software name="inindo">
-		<description>Inindou - Datou Nobunaga</description>
+		<description>Inindou: Datou Nobunaga</description>
 		<year>1991</year>
 		<publisher>光栄 (Koei)</publisher>
 		<info name="alt_title" value="伊忍道 打倒信長" />
@@ -27269,7 +27398,7 @@ Hangs after Game Arts logo, expects buffer at $27a50 to be 0
 	<software name="jbillrd">
 		<description>Jissen Billiards</description>
 		<year>1989</year>
-		<publisher>パック・イン・ビデオ (Pack-in Video)</publisher>
+		<publisher>パック・イン・ビデオ (Pack-in-Video)</publisher>
 		<info name="alt_title" value="実戦ビリヤード" />
 		<info name="release" value="198906xx" />
 		<part name="flop1" interface="floppy_5_25">
@@ -27813,6 +27942,9 @@ Hangs after Game Arts logo, expects buffer at $27a50 to be 0
 		<description>Kawaisou Monogatari</description>
 		<year>1988</year>
 		<publisher>システムソフト (SystemSoft)</publisher>
+		<notes><![CDATA[
+Throws [FDC] DISK ERROR when clicking GAME START, CHRN=(0, 0, 3, 1024) and R=5 for Disk B
+]]></notes>
 		<info name="alt_title" value="かわいそう物語" />
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Disk A"/>
@@ -32553,7 +32685,7 @@ Optional [AMD-98] support, needs PIT for BGM
 		<description>Mario Bros. Special</description>
 		<year>1985</year>
 		<publisher>ハドソン (Hudson Soft)</publisher>
-		<info name="alt_title" value="マリオブラザーズスペシャル" />
+		<info name="alt_title" value="マリオブラザーズ スペシャル" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="1086448">
 				<rom name="mariosp.d88" size="1086448" crc="2992943f" sha1="735f2bd8127c08ced963071d071634b7df61e13e" offset="0" />
@@ -33396,6 +33528,38 @@ Puts a TSR [mouse] driver during DOS boot, doesn't work in game? (verify)
 			</dataarea>
 		</part>
 	</software>
+
+	<!-- 3.5" release known to exist -->
+	<software name="metlfrce" supported="partial">
+		<description>Metal Force</description>
+		<year>1993</year>
+		<publisher>遊演体 (You-en-tai)</publisher>
+		<notes><![CDATA[
+[PC-9801-86] DAC doesn't work
+]]></notes>
+		<info name="alt_title" value="メタルフォース" />
+		<info name="release" value="1993xxxx" />
+		<info name="usage" value="Supports Speakboard sound card (ADPCM), boot with data disk in drive B: to skip Opening" />
+		<part name="flop1" interface="floppy_5_25">
+			<feature name="part_id" value="System Disk"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="metal force (system disk).hdm" size="1261568" crc="f36c66b7" sha1="96155fff45b67b10ad983f7654d00353572cf9d5" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop2" interface="floppy_5_25">
+			<feature name="part_id" value="Opening Disk"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="metal force (opening disk).hdm" size="1261568" crc="90ac1ef1" sha1="d54c94aa8a01f1ac3a6b068f697ed46115d48904" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop3" interface="floppy_5_25">
+			<feature name="part_id" value="Data Disk"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="Metal Force (Data disk).hdm" size="1261568" crc="6c133aaa" sha1="ce3d8cf0aad2b1fd2efdec6bd949b5034790f1f6" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
 
 	<software name="metalor" supported="yes">
 		<description>Cyber Block Metal Orange</description>
@@ -35769,6 +35933,7 @@ Requires MS-DOS 5.00H plus an unknown procedure (HDD install?)
 		<description>New 3D Golf Simulation Ver. 2.0</description>
 		<year>1992</year>
 		<publisher>ティーアンドイーソフト (T&amp;E Soft)</publisher>
+		<info name="usage" value="Requires GDC 2.5 MHz" />
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="System Disk 1"/>
 			<dataarea name="flop" size="1261568">
@@ -37099,7 +37264,7 @@ Requires [kanji] board, currently missing from vanilla class (use VM)
 	<software name="pachiten">
 		<description>Pachinko Tenshi</description>
 		<year>1994</year>
-		<publisher>パック・イン・ビデオ (Pack-in Video)</publisher>
+		<publisher>パック・イン・ビデオ (Pack-in-Video)</publisher>
 		<info name="alt_title" value="パチンコ天使" />
 		<info name="release" value="19940325" />
 		<part name="flop1" interface="floppy_5_25">
@@ -42501,10 +42666,13 @@ Has strips of (logic) tile garbage during stage 2, [FDC] copy protection failing
 		</part>
 	</software>
 
-	<software name="sangoku">
+	<software name="sangoku" supported="partial">
 		<description>Sangokushi</description>
 		<year>1986</year>
 		<publisher>光栄 (Koei)</publisher>
+		<notes><![CDATA[
+Stuck note with [PC9801-26]
+]]></notes>
 		<info name="alt_title" value="三国志" />
 		<info name="release" value="198604xx" />
 		<part name="flop1" interface="floppy_5_25">
@@ -43012,6 +43180,7 @@ Cannot install, gets stuck at "please insert disk and press mouse" prompt, tests
 		<year>1986</year>
 		<publisher>アスキー (ASCII)</publisher>
 		<info name="alt_title" value="ザ・スクリーマー" />
+		<info name="developer" value="MagicalZoo" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="1265664">
 				<rom name="the screamer (1985)(magical zoo).fdi" size="1265664" crc="86f2163d" sha1="2d73222c8e7372f32b529798d0da60b36c875053" offset="0" />
@@ -43726,11 +43895,16 @@ Cannot install, gets stuck at "please insert disk and press mouse" prompt, tests
 		</part>
 	</software>
 
-	<software name="sbest9py">
+	<software name="sbest9py" supported="no">
 		<description>Shin Best Nine Pro Yakyuu</description>
 		<year>1986</year>
 		<publisher>アスキー (ASCII)</publisher>
+		<notes><![CDATA[
+Crashes when selecting game, executes code in [GVRAM]
+Never completes a make data disk, does it need an undumped data disk?
+]]></notes>
 		<info name="alt_title" value="新ベストナインプロ野球" />
+		<info name="usage" value="Needs 2DD set in options" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="697008">
 				<rom name="new_best_nine_baseball.d88" size="697008" crc="99ff784b" sha1="be37e0e68ed180aeb564e49c50ee7ef2d6b579d2" offset="0" />
@@ -44214,7 +44388,7 @@ Cannot install, gets stuck at "please insert disk and press mouse" prompt, tests
 		</part>
 	</software>
 
-	<software name="silentsr">
+	<software name="silentsr" supported="yes">
 		<description>The Silent Service - Chinmoku no Kantai</description>
 		<year>1991</year>
 		<publisher>ジーエーエム (GAM)</publisher>
@@ -44643,6 +44817,20 @@ hand repaired copy protection, looks for deleted sector -8 and -9 on track 76
 			<feature name="part_id" value="Disk 3"/>
 			<dataarea name="flop" size="1086448">
 				<rom name="smllobd3.d88" size="1086448" crc="cef320fb" sha1="9a7f0bf6b09dbe02945a483e54a44c24700ab976" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="soapstry">
+		<description>Soapland Story</description>
+		<year>1987</year>
+		<publisher>ハード (Hard)</publisher>
+		<info name="alt_title" value="ソープランドストーリー" />
+		<info name="release" value="198709xx" />
+		<info name="usage" value="Boot in BASIC and set MEMSW SSW3 to 05 thru MON (will otherwise throw an overflow error at bootstrap)" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="1187040">
+				<rom name="soapland story.d88" size="1187040" crc="9dbb2392" sha1="21cd5846770f62c37a4b5118fad7bb2ad25d1f3a" offset="0" />
 			</dataarea>
 		</part>
 	</software>
@@ -48423,10 +48611,14 @@ Eventually hangs with stuck [PC9801-26] sound note (verify, should be fixed)
 		</part>
 	</software>
 
-	<software name="tforce">
+	<software name="tforce" supported="no">
 		<description>Thunder Force</description>
 		<year>1984</year>
 		<publisher>テクノソフト (Techno Soft)</publisher>
+		<notes><![CDATA[
+"Incorrect layout on track 0 head 1, expected_size=100000, current_size=124448"
+May require [PC80S31] interface?
+]]></notes>
 		<info name="alt_title" value="サンダーフォース" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="351024">
@@ -51149,17 +51341,6 @@ doesn't boot when converted to d88 (2DD)
 		</part>
 	</software>
 
-	<software name="versalnk" supported="no">
-		<description>Versa-Link</description>
-		<year>1986</year>
-		<publisher>Cosmo Sys. Lab.</publisher>
-		<part name="flop1" interface="floppy_5_25">
-			<dataarea name="flop" size="1261568">
-				<rom name="versa_link.hdm" size="1261568" crc="6d05987c" sha1="e3dd6b3d1c36bf4a82ad05d747917a3556d06bd8" offset="0" />
-			</dataarea>
-		</part>
-	</software>
-
 	<software name="vipev16d">
 		<description>Viper V16 Demo</description>
 		<year>1995?</year>
@@ -52027,6 +52208,39 @@ doesn't boot when converted to d88 (2DD)
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="1265664">
 				<rom name="wolfpack.fdi" size="1265664" crc="25e364fb" sha1="b207f112e79290da45660b013767c5605e2ba9f5" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="wolf3d" supported="partial">
+		<description>Wolfenstein 3D</description>
+		<year>1994</year>
+		<publisher>イマジニア (Imagineer)</publisher>
+		<notes><![CDATA[
+[SB16] detection doesn't work due of [OPL3]
+https://github.com/aaronsgiles/ymfm/issues/73
+Has no BGM on main menu (verify)
+]]></notes>
+		<info name="alt_title" value="ウルフェンシュタイン3D" />
+		<info name="usage" value="Requires HDD install thru DOS, optionally wants a MS-DOS format disk (safe to skip when prompted to)" />
+
+		<part name="flop1" interface="floppy_5_25">
+			<!-- TODO: Check media labels, is "kidou" actually written with kanji? -->
+			<feature name="part_id" value="Startup disk"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="wolfenstein 3d (kidou disk).hdm" size="1261568" crc="472f5a26" sha1="50b45b06fa005fede60510cb68bebe932bdc080b" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop2" interface="floppy_5_25">
+			<feature name="part_id" value="Disk 1"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="wolfenstein 3d (disk 1).hdm" size="1261568" crc="995ac998" sha1="45e0a692cbc553d4cf4a8fd55399d8c3a2993072" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop3" interface="floppy_5_25">
+			<feature name="part_id" value="Disk 2"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="wolfenstein 3d (disk 2).hdm" size="1261568" crc="bf79a9dd" sha1="29e4b8c2ef802566b0dcfce56bd7a0ec2fc2a6b2" offset="0" />
 			</dataarea>
 		</part>
 	</software>
@@ -53743,11 +53957,12 @@ Is this a data disk for missing main game dump?
 	</software>
 
 	<software name="yuutoden">
-		<description>Yuutoden</description>
+		<description>Youtoden</description>
 		<year>1989</year>
 		<publisher>システムソフト (SystemSoft)</publisher>
 		<info name="alt_title" value="遊兎伝" />
 		<info name="release" value="198906xx" />
+		<!-- TODO: Krugman claims Program Disk and Data Disk labels -->
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Disk A"/>
 			<dataarea name="flop" size="1281968">
@@ -54750,7 +54965,8 @@ Doesn't boot on vanilla class (verify), notes use VM class
 
 	<software name="gc3035" cloneof="gc30" supported="no">
 		<description>Game Collection 30 (3.5&quot; disk)</description>
-		<year>19??</year>
+		<!-- from DOS timestamps -->
+		<year>1992?</year>
 		<publisher>Shuwa System Trading</publisher>
 		<notes><![CDATA[
 "Unable to identify image file format"
@@ -54815,7 +55031,7 @@ Doesn't boot on vanilla class (verify), notes use VM class
 
 	<software name="gamblave" supported="no">
 		<description>Gambling Avenue</description>
-		<year>19??</year>
+		<year>1994?</year>
 		<publisher>Shuwa System Trading</publisher>
 		<info name="alt_title" value="ぎゃんぶら一ずアベニュー" />
 		<part name="flop1" interface="floppy_5_25">
@@ -58021,7 +58237,7 @@ Hangs if [PC9801-86] is mounted, no BGM is played
 		</part>
 	</software>
 
-	<software name="gaogao1" supported="no">
+	<software name="gaogao1" supported="yes">
 		<description>Gao Gao! 1st - Radical Sequence</description>
 		<year>1994</year>
 		<publisher>フォア・ナイン (Fournine)</publisher>
@@ -58546,12 +58762,13 @@ Hangs if [PC9801-86] is mounted, no BGM is played
 		</part>
 	</software>
 
-	<software name="grounsed" supported="no">
+	<software name="grounsed" supported="yes">
 		<description>Grounseed</description>
 		<year>1996</year>
 		<publisher>スタジオ・トゥインクル (Studio Twinkle)</publisher>
 		<info name="alt_title" value="グランシード" />
 		<info name="release" value="19960607" />
+		<info name="developer" value="Exit" />
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Disk A"/>
 			<dataarea name="flop" size="311292">
@@ -59816,7 +60033,8 @@ Hangs if [PC9801-86] is mounted, no BGM is played
 		</part>
 	</software>
 
-	<software name="kurayami" supported="no">
+	<!-- Disk 2 copy protection repaired by hand -->
+	<software name="kurayami" supported="yes">
 		<description>Kurayami</description>
 		<year>1996</year>
 		<publisher>メロディ (Melody)</publisher>
@@ -59830,8 +60048,9 @@ Hangs if [PC9801-86] is mounted, no BGM is played
 		</part>
 		<part name="flop2" interface="floppy_5_25">
 			<feature name="part_id" value="Disk 2"/>
-			<dataarea name="flop" size="952316">
-				<rom name="kurayami (1996)(melody)(disk 2 of 5)[req install].fdd" size="952316" crc="38cdfb19" sha1="bcc9537c2d24bb62acbe44c8683bfdb03561d945" offset="0" />
+			<dataarea name="flop" size="1283008">
+				<!-- baddump: as note above -->
+				<rom name="kurayami (1996)(melody)(disk 2 of 5)[req install].d88" size="1283008" crc="18febc6a" sha1="9294a37c1474a2210b1f01aef8c1bd18320c8d17" offset="0" status="baddump" />
 			</dataarea>
 		</part>
 		<part name="flop3" interface="floppy_5_25">
@@ -61010,7 +61229,7 @@ Untested on [HDD] install
 	</software>
 
 	<software name="picarrot" supported="no">
-		<description>Pia Carrot e Youkoso!! - We've Been Waiting for You (Jpn)</description>
+		<description>Pia Carrot e Youkoso!! - We've Been Waiting for You</description>
 		<year>1996</year>
 		<publisher>カクテル・ソフト (Cocktail Soft)</publisher>
 		<info name="alt_title" value="Ｐｉａキャロットへようこそ！！ ～Ｗｅ＇ｖｅ ｂｅｅｎ Ｗａｉｔｉｎｇ ｆｏｒ ｙｏｕ～" />
@@ -68579,6 +68798,7 @@ Throws Abort Retry Fail during boot or if dir is issued
 	</software>
 
 	<software name="sailorez" supported="yes">
+		<!-- uses the English nomenclature on title, also an unlicensed title so we leave it this way -->
 		<description>Pretty Soldier Sailor Moon EZ</description>
 		<year>1993</year>
 		<publisher>&lt;doujin&gt;</publisher>
@@ -68968,6 +69188,24 @@ pc9821: runs too fast
 		</part>
 	</software>
 
+	<!-- alt .2hd format known to exist, assume same but raw -->
+	<software name="sgunyan" supported="yes">
+		<description>Steel Gun Nyan</description>
+		<year>1992</year>
+		<publisher>&lt;doujin&gt;</publisher>
+		<notes><![CDATA[
+Uses [DAC1BIT] for speech, controlled thru CPU frequency
+]]></notes>
+		<info name="alt_title" value="鋼鉄銃娘" /> <!-- with furigana スティールガンにゃん -->
+		<info name="author" value="Studio 玄米茶" />
+		<info name="usage" value="Boot from msdos50a floppy, insert a blank disk in drive B: and format /s B:. Once done do format a second time then insert this disk in drive A: and follow instructions. Game controls thru mouse." />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="921600">
+				<rom name="steel_gun_nyan.fdi" size="921600" crc="acca23b9" sha1="01a74a18216823009d0c14888f052e8566f3ab05" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="studiopl" supported="yes">
 		<!-- year assumed by DOS dir contents -->
 		<description>Studio Pal CG Shuu</description>
@@ -69153,7 +69391,7 @@ Eventually crashes with an out of heap memory, wants 550k minimum?
 ]]></notes>
 		<info name="author" value="ZUN" />
 		<info name="alt_title" value="東方靈異伝 ～ The Highly Responsive to Prayers" />
-		<info name="usage" value="Required HDD install from DOS" />
+		<info name="usage" value="Requires HDD install from DOS" />
 		<part name="flop1" interface="floppy_3_5">
 			<dataarea name="flop" size="1265664">
 				<rom name="thdisk1.fdi" size="1265664" crc="19d4e3ee" sha1="9f3045f9d039176b0b0ece2b5cf1f15a2e8693a2" offset="0" />
@@ -70124,6 +70362,74 @@ Driver disk for a PC-9801-86-compatible PCMCIA sound card
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="1261568">
 				<rom name="computer technica fmc-98 sound card driver utility.hdm" size="1261568" crc="7bc24877" sha1="50e0bd8568c3705c7911c1f66d80dd9c7d9b4bca" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mslan21c" supported="no">
+		<!-- Origin: PC-9800 Series Central -->
+		<description>Microsoft LAN Manager for MS-DOS (v2.1c)</description>
+		<year>1997</year>
+		<publisher>マイクロソフト (Microsoft)</publisher>
+		<notes><![CDATA[
+Driver disks for [C-Bus] network cards
+]]></notes>
+		<!-- TODO: likely 3.5" -->
+		<part name="flop1" interface="floppy_5_25">
+			<!-- DOS SETUP -->
+			<feature name="part_id" value="Disk 1"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="disk1.hdm" size="1261568" crc="415787c1" sha1="2fe41958ac8e905453bf57c412da1220e40a15f1" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop2" interface="floppy_5_25">
+			<!-- DOS WORKSTATION -->
+			<feature name="part_id" value="Disk 2"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="disk2.hdm" size="1261568" crc="55547c26" sha1="a7a03e09e510d669d8f22bea01f3ea898f341229" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop3" interface="floppy_5_25">
+			<!-- DOS DRIVERS -->
+			<feature name="part_id" value="Disk 3"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="disk3.hdm" size="1261568" crc="dfe8260a" sha1="328ba94b6ab07b54d8d263137c267fbd53828808" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop4" interface="floppy_5_25">
+			<!-- NETWARE client -->
+			<feature name="part_id" value="Disk 4"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="disk4.hdm" size="1261568" crc="840eba05" sha1="b68040f17d677a523df2882634990c74bbbf1f3c" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop5" interface="floppy_5_25">
+			<!-- Windows 3.1 related -->
+			<feature name="part_id" value="Disk 5"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="disk5.hdm" size="1261568" crc="c5fd9f25" sha1="bb421c7af54c91d377535876fd11d80362a73c42" offset="0" />
+			</dataarea>
+		</part>
+		<part name="flop6" interface="floppy_5_25">
+			<!-- Windows 3.1 related? -->
+			<feature name="part_id" value="Disk 6"/>
+			<dataarea name="flop" size="1261568">
+				<rom name="disk6.hdm" size="1261568" crc="6b45307b" sha1="3ad3124069a074dc84e62454908007ffe9517e0f" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="pcfxga" supported="no">
+		<description>PC-FXGA (C-Bus version)</description>
+		<year>1995</year>
+		<publisher>NEC Home Electronics</publisher>
+		<notes><![CDATA[
+Install disk for [PC-FXGA]
+]]></notes>
+		<part name="flop1" interface="floppy_3_5">
+			<feature name="part_id" value="Install Disk" />
+			<dataarea name="flop" size="1265664">
+				<rom name="pc-fxga.fdi" size="1265664" crc="f2547992" sha1="1bcb715d02acfa89f75578bfa655b01db5726206" offset="0" />
 			</dataarea>
 		</part>
 	</software>

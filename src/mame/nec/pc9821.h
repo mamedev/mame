@@ -13,12 +13,15 @@
 
 #include "pc9801.h"
 
+#include "machine/nvram.h"
+
 class pc9821_state : public pc9801bx_state
 {
 public:
 	pc9821_state(const machine_config &mconfig, device_type type, const char *tag)
 		: pc9801bx_state(mconfig, type, tag)
 		, m_ext_gvram(*this, "ext_gvram")
+		, m_pegc_vram_view(*this, "pegc_vram_view")
 		, m_pegc_mmio_view(*this, "pegc_mmio_view")
 	{
 	}
@@ -37,6 +40,7 @@ protected:
 
 private:
 	required_shared_ptr<uint32_t> m_ext_gvram;
+	memory_view m_pegc_vram_view;
 	memory_view m_pegc_mmio_view;
 
 	uint16_t pc9821_grcg_gvram_r(offs_t offset, uint16_t mem_mask = ~0);
@@ -62,7 +66,19 @@ private:
 		uint8_t r[0x100]{}, g[0x100]{}, b[0x100]{};
 		uint16_t bank[2]{};
 		bool packed_mode = false;
-	}m_pegc;
+
+		uint8_t regs[0x100]{};
+		uint8_t lastdata[64]{};
+		uint8_t pattern[32]{};
+		uint32_t pattern_mask = 31;
+		int32_t lastdatalen = 0;
+		uint32_t remain = 0;
+
+		bool first_process_w = true;
+		bool first_process_r = true;
+		uint8_t shift_buffer[64]{};
+		uint32_t shift_cnt = 0;
+	} m_pegc;
 
 	void pc9821_egc_w(offs_t offset, u16 data, u16 mem_mask = ~0);
 	void pegc_mmio_map(address_map &map);
@@ -77,7 +93,7 @@ class pc9821_mate_a_state : public pc9821_state
 public:
 	pc9821_mate_a_state(const machine_config &mconfig, device_type type, const char *tag)
 		: pc9821_state(mconfig, type, tag)
-		, m_bios_view(*this, "bios_view")
+		, m_nvram(*this, "nvram")
 	{
 	}
 
@@ -86,25 +102,23 @@ public:
 
 protected:
 	void pc9821as_map(address_map &map) ATTR_COLD;
+	void pc9821ap2_map(address_map &map) ATTR_COLD;
 	void pc9821as_io(address_map &map) ATTR_COLD;
 
 	virtual void itf_43d_bank_w(offs_t offset, uint8_t data) override;
 	virtual void cbus_43f_bank_w(offs_t offset, uint8_t data) override;
 
+	virtual uint8_t kanji_r(offs_t offset) override;
+	virtual void kanji_w(offs_t offset, uint8_t data) override;
+
 private:
 	DECLARE_MACHINE_START(pc9821ap2);
 	DECLARE_MACHINE_RESET(pc9821ap2);
 
-	// Starting from Af
-	memory_view m_bios_view;
+	required_device<nvram_device> m_nvram;
+	std::unique_ptr<uint8_t[]> m_nvram_ptr;
 
-	// Ap, As, Ae only
-	u8 ext_sdip_data_r(offs_t offset);
-	void ext_sdip_data_w(offs_t offset, u8 data);
-	void ext_sdip_address_w(offs_t offset, u8 data);
-	void ext_sdip_access_w(offs_t offset, u8 data);
-
-	uint8_t m_ext_sdip[0x100]{}, m_ext_sdip_addr = 0;
+	void sram_init();
 };
 
 // CanBe
@@ -114,7 +128,6 @@ class pc9821_canbe_state : public pc9821_state
 public:
 	pc9821_canbe_state(const machine_config &mconfig, device_type type, const char *tag)
 		: pc9821_state(mconfig, type, tag)
-		, m_bios_view(*this, "bios_view")
 	{
 	}
 
@@ -133,10 +146,10 @@ protected:
 	virtual void cbus_43f_bank_w(offs_t offset, uint8_t data) override;
 
 private:
-	memory_view m_bios_view;
-
 	DECLARE_MACHINE_START(pc9821_canbe);
 	DECLARE_MACHINE_RESET(pc9821_canbe);
+
+	virtual void hole_15m_control_w(offs_t offset, u8 data) override;
 
 };
 

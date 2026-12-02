@@ -14,19 +14,29 @@ Taito custom chips on this hardware:
 - TC0870HVP      : Vertex processor?
 
 TODO:
-- Games are running at wrong speed(unthrottled?) compared to pcb recordings, easily noticeable on sidebs/sidebs2,
-  for example the selection screens are too fast, and the driving is almost twice as slow. Even slower after
-  the m68k fpu/softfloat update since MAME 0.267.
+- Games are running at wrong speed(unthrottled?) compared to pcb recordings,
+  easily noticeable on sidebs/sidebs2. For example the selection screens are
+  too fast, and the driving is almost twice as slow. Even slower after the
+  m68k fpu/softfloat update since MAME 0.267.
 - dendego intro object RAM usage has various gfx bugs (check video file)
 - dendego title screen builds up and it shouldn't
-- dendego attract mode train doesn't ride, demo mode doesn't set the throttle, but it does set the brake pressure
-- landgear has some weird crashes (after playing one round, after a couple of loops in attract mode) (needs testing -AS)
+- landgear has some weird crashes (after playing one round, after a couple of
+  loops in attract mode) (needs testing -AS)
 - landgear has huge 3d problems on gameplay (CPU comms?)
-- dangcurv DSP program crashes very soon, so no 3d is currently shown. - due to undumped rom? maybe not?
+- Dump the E07-11 internal DSP ROM. Dangerous Curves currently uses equivalent
+  routines in the uploaded DSP program (see init_dangcurv).
+- verify screen raw params, current params match vsync measurement, I suspect
+  hsync measurement (see PCB notes) was inaccurate
 - add idle skips if possible
 
 BTANB:
-- incorrect perspective textures, visible when close to the camera such as sidebs rear-view mirror
+- incorrect perspective textures, visible when close to the camera such as
+  sidebs rear-view mirror
+
+The train games were only released in Japan. Change the internal artwork view
+to Japanese to see the original text labels. If the Japanese text is not visible
+(either fontprovider or OS doesn't support character substitution), manually set
+the -artfont option to a CJK font.
 
 --------------------------------------------------------------------------
 
@@ -368,7 +378,7 @@ Bottom board: JCG DAUGHTERL PCB-C K9100633A J9100434A (Sticker K91J0633A)
 Notes:
       All 3k files are PALs type PALCE 16V8 and saved in Jedec format.
       6264: 8k x8 SRAM
-      SMC_COM20020I: Network communmication IC
+      SMC_COM20020I: Network communication IC
       ROMs .36-.39 are 27C4001, main program.
       ROMs .5-.12, .18-.25 are 16M MASK, graphics.
       ROMs .32-.35 are 16M MASK, sound data.
@@ -383,13 +393,14 @@ Notes:
 
 #include "emu.h"
 #include "taitojc.h"
+
 #include "taito_en.h"
+#include "taitoio.h"
 
 #include "cpu/m68000/m68040.h"
 #include "cpu/mc68hc11/mc68hc11.h"
-#include "cpu/tms32051/tms32051.h"
+#include "cpu/tms320c5x/tms320c5x.h"
 #include "machine/eepromser.h"
-#include "taitoio.h"
 #include "sound/es5506.h"
 #include "sound/okim6295.h"
 
@@ -398,65 +409,7 @@ Notes:
 #include "dendego.lh"
 
 
-// lookup tables for densha de go analog controls/meters
-static const int odometer_table[0x100] =
-{
-	0,    3,    7,    10,   14,   17,   21,   24,   28,   31,   34,   38,   41,   45,   48,   52,
-	55,   59,   62,   66,   69,   72,   76,   79,   83,   86,   90,   93,   97,   100,  105,  111,
-	116,  121,  126,  132,  137,  142,  147,  153,  158,  163,  168,  174,  179,  184,  189,  195,
-	200,  206,  211,  217,  222,  228,  233,  239,  244,  250,  256,  261,  267,  272,  278,  283,
-	289,  294,  300,  306,  311,  317,  322,  328,  333,  339,  344,  350,  356,  361,  367,  372,
-	378,  383,  389,  394,  400,  406,  412,  418,  424,  429,  435,  441,  447,  453,  459,  465,
-	471,  476,  482,  488,  494,  500,  505,  511,  516,  521,  526,  532,  537,  542,  547,  553,
-	558,  563,  568,  574,  579,  584,  589,  595,  600,  607,  613,  620,  627,  633,  640,  647,
-	653,  660,  667,  673,  680,  687,  693,  700,  705,  711,  716,  721,  726,  732,  737,  742,
-	747,  753,  758,  763,  768,  774,  779,  784,  789,  795,  800,  806,  812,  818,  824,  829,
-	835,  841,  847,  853,  859,  865,  871,  876,  882,  888,  894,  900,  906,  911,  917,  922,
-	928,  933,  939,  944,  950,  956,  961,  967,  972,  978,  983,  989,  994,  1000, 1005, 1011,
-	1016, 1021, 1026, 1032, 1037, 1042, 1047, 1053, 1058, 1063, 1068, 1074, 1079, 1084, 1089, 1095,
-	1100, 1107, 1113, 1120, 1127, 1133, 1140, 1147, 1153, 1160, 1167, 1173, 1180, 1187, 1193, 1200,
-	1203, 1206, 1209, 1212, 1216, 1219, 1222, 1225, 1228, 1231, 1234, 1238, 1241, 1244, 1247, 1250,
-	1253, 1256, 1259, 1262, 1266, 1269, 1272, 1275, 1278, 1281, 1284, 1288, 1291, 1294, 1297, 1300,
-};
-
-static const int pressure_table[0x100] =
-{
-	0,    0,    0,    0,    5,    10,   14,   19,   24,   29,   33,   38,   43,   48,   52,   57,
-	62,   67,   71,   76,   81,   86,   90,   95,   100,  106,  112,  119,  125,  131,  138,  144,
-	150,  156,  162,  169,  175,  181,  188,  194,  200,  206,  212,  219,  225,  231,  238,  244,
-	250,  256,  262,  269,  275,  281,  288,  294,  300,  306,  312,  318,  324,  329,  335,  341,
-	347,  353,  359,  365,  371,  376,  382,  388,  394,  400,  407,  413,  420,  427,  433,  440,
-	447,  453,  460,  467,  473,  480,  487,  493,  500,  507,  514,  521,  529,  536,  543,  550,
-	557,  564,  571,  579,  586,  593,  600,  607,  614,  621,  629,  636,  643,  650,  657,  664,
-	671,  679,  686,  693,  700,  706,  712,  719,  725,  731,  738,  744,  750,  756,  762,  769,
-	775,  781,  788,  794,  800,  807,  814,  821,  829,  836,  843,  850,  857,  864,  871,  879,
-	886,  893,  900,  907,  914,  921,  929,  936,  943,  950,  957,  964,  971,  979,  986,  993,
-	1000, 1008, 1015, 1023, 1031, 1038, 1046, 1054, 1062, 1069, 1077, 1085, 1092, 1100, 1108, 1115,
-	1123, 1131, 1138, 1146, 1154, 1162, 1169, 1177, 1185, 1192, 1200, 1207, 1214, 1221, 1229, 1236,
-	1243, 1250, 1257, 1264, 1271, 1279, 1286, 1293, 1300, 1307, 1314, 1321, 1329, 1336, 1343, 1350,
-	1357, 1364, 1371, 1379, 1386, 1393, 1400, 1407, 1414, 1421, 1429, 1436, 1443, 1450, 1457, 1464,
-	1471, 1479, 1486, 1493, 1500, 1504, 1507, 1511, 1515, 1519, 1522, 1526, 1530, 1533, 1537, 1541,
-	1544, 1548, 1552, 1556, 1559, 1563, 1567, 1570, 1574, 1578, 1581, 1585, 1589, 1593, 1596, 1600,
-};
-
-
-// hmm, what is the pixel clock? let's assume it's same as the 68040
-// 54MHz(/4) or 16MHz would make HTOTAL unrealistically short
-static constexpr XTAL PIXEL_CLOCK = XTAL(10'000'000)*2;
-
-// VSync - 55.6795Hz
-// HSync - 24.639kHz / 24.690kHz (may be inaccurate)
-// TODO: why different HSyncs? 24 kHz assumes medium res monitor, so it can't be interlacing.
-static constexpr unsigned HTOTAL  = 812;
-static constexpr unsigned HBEND   = 0;
-static constexpr unsigned HBSTART = 512;
-
-static constexpr unsigned VTOTAL  = 443;
-static constexpr unsigned VBEND   = 0;
-static constexpr unsigned VBSTART = 400;
-
-
-#define DSP_IDLESKIP        1 /* dsp idle skipping speedup hack */
+#define DSP_IDLESKIP 1 /* dsp idle skipping speedup hack */
 
 
 void taitojc_state::coin_control_w(uint8_t data)
@@ -663,23 +616,90 @@ The OKI is used for seat vibration effects.
 
 */
 
+// Mascon must always be in a defined state, Densha de Go 2 in particular returns black screen if the Mascon input is undefined
+static const ioport_value dendego_mascon_table[6] = { 0x76, 0x67, 0x75, 0x57, 0x73, 0x37 };
+
+INPUT_CHANGED_MEMBER(dendego_state::throttle_changed)
+{
+	int level;
+	for (level = 5; level > 0; level--)
+		if (newval == dendego_mascon_table[level]) break;
+
+	m_counters[0] = level;
+}
+
+INPUT_CHANGED_MEMBER(dendego_state::brake_changed)
+{
+	static const uint8_t brake_table[11] = { 0x00, 0x08, 0x1d, 0x35, 0x4d, 0x65, 0x7d, 0x95, 0xad, 0xc5, 0xce };
+
+	int level;
+	for (level = 10; level > 0; level--)
+		if (newval >= brake_table[level]) break;
+
+	m_counters[1] = level;
+}
+
+INPUT_CHANGED_MEMBER(dendego_state::brake_changed2)
+{
+	// small difference to brake levels 1 and 10
+	static const uint8_t brake_table[11] = { 0x00, 0x05, 0x1d, 0x35, 0x4d, 0x65, 0x7d, 0x95, 0xad, 0xc5, 0xd4 };
+
+	int level;
+	for (level = 10; level > 0; level--)
+		if (newval >= brake_table[level]) break;
+
+	m_counters[1] = level;
+}
+
+// lookup tables for densha de go analog controls/meters
+static const int odometer_table[0x100] =
+{
+	0,    3,    7,    10,   14,   17,   21,   24,   28,   31,   34,   38,   41,   45,   48,   52,
+	55,   59,   62,   66,   69,   72,   76,   79,   83,   86,   90,   93,   97,   100,  105,  111,
+	116,  121,  126,  132,  137,  142,  147,  153,  158,  163,  168,  174,  179,  184,  189,  195,
+	200,  206,  211,  217,  222,  228,  233,  239,  244,  250,  256,  261,  267,  272,  278,  283,
+	289,  294,  300,  306,  311,  317,  322,  328,  333,  339,  344,  350,  356,  361,  367,  372,
+	378,  383,  389,  394,  400,  406,  412,  418,  424,  429,  435,  441,  447,  453,  459,  465,
+	471,  476,  482,  488,  494,  500,  505,  511,  516,  521,  526,  532,  537,  542,  547,  553,
+	558,  563,  568,  574,  579,  584,  589,  595,  600,  607,  613,  620,  627,  633,  640,  647,
+	653,  660,  667,  673,  680,  687,  693,  700,  705,  711,  716,  721,  726,  732,  737,  742,
+	747,  753,  758,  763,  768,  774,  779,  784,  789,  795,  800,  806,  812,  818,  824,  829,
+	835,  841,  847,  853,  859,  865,  871,  876,  882,  888,  894,  900,  906,  911,  917,  922,
+	928,  933,  939,  944,  950,  956,  961,  967,  972,  978,  983,  989,  994,  1000, 1005, 1011,
+	1016, 1021, 1026, 1032, 1037, 1042, 1047, 1053, 1058, 1063, 1068, 1074, 1079, 1084, 1089, 1095,
+	1100, 1107, 1113, 1120, 1127, 1133, 1140, 1147, 1153, 1160, 1167, 1173, 1180, 1187, 1193, 1200,
+	1203, 1206, 1209, 1212, 1216, 1219, 1222, 1225, 1228, 1231, 1234, 1238, 1241, 1244, 1247, 1250,
+	1253, 1256, 1259, 1262, 1266, 1269, 1272, 1275, 1278, 1281, 1284, 1288, 1291, 1294, 1297, 1300,
+};
+
+static const int pressure_table[0x100] =
+{
+	0,    0,    0,    0,    5,    10,   14,   19,   24,   29,   33,   38,   43,   48,   52,   57,
+	62,   67,   71,   76,   81,   86,   90,   95,   100,  106,  112,  119,  125,  131,  138,  144,
+	150,  156,  162,  169,  175,  181,  188,  194,  200,  206,  212,  219,  225,  231,  238,  244,
+	250,  256,  262,  269,  275,  281,  288,  294,  300,  306,  312,  318,  324,  329,  335,  341,
+	347,  353,  359,  365,  371,  376,  382,  388,  394,  400,  407,  413,  420,  427,  433,  440,
+	447,  453,  460,  467,  473,  480,  487,  493,  500,  507,  514,  521,  529,  536,  543,  550,
+	557,  564,  571,  579,  586,  593,  600,  607,  614,  621,  629,  636,  643,  650,  657,  664,
+	671,  679,  686,  693,  700,  706,  712,  719,  725,  731,  738,  744,  750,  756,  762,  769,
+	775,  781,  788,  794,  800,  807,  814,  821,  829,  836,  843,  850,  857,  864,  871,  879,
+	886,  893,  900,  907,  914,  921,  929,  936,  943,  950,  957,  964,  971,  979,  986,  993,
+	1000, 1008, 1015, 1023, 1031, 1038, 1046, 1054, 1062, 1069, 1077, 1085, 1092, 1100, 1108, 1115,
+	1123, 1131, 1138, 1146, 1154, 1162, 1169, 1177, 1185, 1192, 1200, 1207, 1214, 1221, 1229, 1236,
+	1243, 1250, 1257, 1264, 1271, 1279, 1286, 1293, 1300, 1307, 1314, 1321, 1329, 1336, 1343, 1350,
+	1357, 1364, 1371, 1379, 1386, 1393, 1400, 1407, 1414, 1421, 1429, 1436, 1443, 1450, 1457, 1464,
+	1471, 1479, 1486, 1493, 1500, 1504, 1507, 1511, 1515, 1519, 1522, 1526, 1530, 1533, 1537, 1541,
+	1544, 1548, 1552, 1556, 1559, 1563, 1567, 1570, 1574, 1578, 1581, 1585, 1589, 1593, 1596, 1600,
+};
+
 void dendego_state::speedmeter_w(uint8_t data)
 {
-	if (m_speed_meter != odometer_table[data])
-	{
-		m_speed_meter = odometer_table[data];
-		m_counters[2] = m_speed_meter / 10;
-		m_counters[3] = m_speed_meter % 10;
-	}
+	m_counters[2] = odometer_table[data];
 }
 
 void dendego_state::brakemeter_w(uint8_t data)
 {
-	if (m_brake_meter != pressure_table[data])
-	{
-		m_brake_meter = pressure_table[data];
-		m_counters[4] = m_brake_meter;
-	}
+	m_counters[3] = pressure_table[data];
 }
 
 void dendego_state::dendego_map(address_map &map)
@@ -739,10 +759,16 @@ void taitojc_state::hc11_output_w(uint8_t data)
     unused?
 
     sidebs/sidebs2:
-    ?
+    d0:
+    d1:
+    d2:
+    d3: Wheel motor direction
+    d4 - d7: Wheel motor torque
 */
 	for (int i = 0; i < 8; i++)
 		m_lamps[i] = BIT(data, i);
+
+	m_wheel_motor = (data >> 3) & 0x1f;
 }
 
 template <int Ch>
@@ -759,8 +785,6 @@ void taitojc_state::hc11_pgm_map(address_map &map)
 }
 
 
-
-
 /***************************************************************************
 
   DSP I/O
@@ -773,13 +797,16 @@ void taitojc_state::hc11_pgm_map(address_map &map)
     0x7000: Projection point Y
     0x7001: Projection point X
     0x7002: Projection point Z
-    0x7003: Frustum Min Z(?)
-    0x7004: Frustum Max Z(?)
+    0x7003: Frustum Min Z
+    0x7004: Frustum Max Z
+    0x7005: Point clip flags
+    0x7006: OR of clip flags (write to start a new group)
+    0x7007: AND of clip flags
     0x7010: Line intersection, parameter length
     0x7011: Line intersection, intersection point
     0x7012: Line intersection, line length
-    0x7013: Viewport Width / 2
-    0x7014: Viewport Height / 2
+    0x7013: Viewport Height / 2
+    0x7014: Viewport Width / 2
     0x7015: Viewport Z / 2 (?)
     0x701b: Line intersection, parameter interpolation read
     0x701d: Projected point Y read
@@ -792,6 +819,22 @@ void taitojc_state::hc11_pgm_map(address_map &map)
 void taitojc_state::dsp_math_projection_w(offs_t offset, uint16_t data)
 {
 	m_projection_data[offset] = data;
+
+	if (offset == 2)
+	{
+		int const y = m_projection_data[0], x = m_projection_data[1], z = m_projection_data[2];
+		m_clip_flags = (y > z ? 0x01 : 0) | (y < -z ? 0x02 : 0)
+				| (x > z ? 0x04 : 0) | (x < -z ? 0x08 : 0)
+				| (z > m_projection_data[4] ? 0x10 : 0) | (z < m_projection_data[3] ? 0x20 : 0);
+		m_clip_or |= m_clip_flags;
+		m_clip_and &= m_clip_flags;
+	}
+}
+
+void taitojc_state::dsp_math_clip_reset_w(uint16_t data)
+{
+	m_clip_or = 0;
+	m_clip_and = 0x3f;
 }
 
 void taitojc_state::dsp_math_viewport_w(offs_t offset, uint16_t data)
@@ -821,7 +864,15 @@ void taitojc_state::dsp_math_intersection_w(offs_t offset, uint16_t data)
 
 uint16_t taitojc_state::dsp_math_intersection_r()
 {
-	return muldiv(m_intersection_data[0], m_intersection_data[1], m_intersection_data[2]);
+	int const length = m_intersection_data[2];
+	if (!length)
+		return 0;
+
+	// The DSP adds this signed offset to the starting vertex. Discard the
+	// fractional bits so traversing a shared edge backwards gives the same point.
+	int const product = m_intersection_data[0] * m_intersection_data[1];
+	int const remainder = product % length;
+	return (product / length) - ((remainder != 0) && ((remainder < 0) != (length < 0)));
 }
 
 uint16_t taitojc_state::dsp_math_unk_r()
@@ -866,7 +917,10 @@ void taitojc_state::tms_data_map(address_map &map)
 	map(0x6b22, 0x6b22).w(m_tc0780fpa, FUNC(tc0780fpa_device::tex_w));
 	map(0x6b23, 0x6b23).rw(m_tc0780fpa, FUNC(tc0780fpa_device::tex_addr_r), FUNC(tc0780fpa_device::tex_addr_w));
 	map(0x6c00, 0x6c01).rw(FUNC(taitojc_state::dsp_rom_r), FUNC(taitojc_state::dsp_rom_w));
-	map(0x7000, 0x7002).w(FUNC(taitojc_state::dsp_math_projection_w));
+	map(0x7000, 0x7004).w(FUNC(taitojc_state::dsp_math_projection_w));
+	map(0x7005, 0x7005).lr16(NAME([this] { return m_clip_flags; }));
+	map(0x7006, 0x7006).lr16(NAME([this] { return m_clip_or; })).w(FUNC(taitojc_state::dsp_math_clip_reset_w));
+	map(0x7007, 0x7007).lr16(NAME([this] { return m_clip_and; }));
 	map(0x7010, 0x7012).w(FUNC(taitojc_state::dsp_math_intersection_w));
 	map(0x7013, 0x7015).w(FUNC(taitojc_state::dsp_math_viewport_w));
 	map(0x701b, 0x701b).r(FUNC(taitojc_state::dsp_math_intersection_r));
@@ -948,21 +1002,25 @@ static INPUT_PORTS_START( common )
 	PORT_BIT( 0x10000000, IP_ACTIVE_HIGH, IPT_OUTPUT ) PORT_WRITE_LINE_DEVICE_MEMBER("eeprom", FUNC(eeprom_serial_93cxx_device::cs_write))
 INPUT_PORTS_END
 
-// Mascon must always be in a defined state, Densha de Go 2 in particular returns black screen if the Mascon input is undefined
-static const ioport_value dendego_mascon_table[6] = { 0x76, 0x67, 0x75, 0x57, 0x73, 0x37 };
-
 static INPUT_PORTS_START( dendego )
 	PORT_INCLUDE( common )
 
 	PORT_MODIFY("UNUSED")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_NAME("Horn Pedal")
 
-	PORT_MODIFY("BUTTONS")  // Throttle Lever at left, move down to speed up, 6 positions
-	PORT_BIT( 0x77, 0x00, IPT_POSITIONAL_V ) PORT_POSITIONS(6) PORT_REMAP_TABLE(dendego_mascon_table) PORT_SENSITIVITY(10) PORT_KEYDELTA(1) PORT_CENTERDELTA(0) PORT_NAME("Throttle Lever")
+	PORT_MODIFY("BUTTONS") // Throttle Lever at left, move down to speed up, 6 positions
+	PORT_BIT( 0x77, 0x00, IPT_POSITIONAL_V ) PORT_POSITIONS(6) PORT_REMAP_TABLE(dendego_mascon_table) PORT_SENSITIVITY(10) PORT_KEYDELTA(1) PORT_CENTERDELTA(0) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(dendego_state::throttle_changed), 0) PORT_NAME("Throttle Lever")
 	PORT_BIT( 0x88, IP_ACTIVE_LOW, IPT_UNUSED )
 
-	PORT_START("AN.0")   // Brake Lever at right, rotate handle right (anti clockwise) to increase pressure, 11 positions but not at constant intervals like the throttle lever
-	PORT_BIT( 0xff, 0x80, IPT_PADDLE ) PORT_MINMAX(0x00, 0xef) PORT_SENSITIVITY(35) PORT_KEYDELTA(10) PORT_CENTERDELTA(0) PORT_NAME("Brake Lever")
+	PORT_START("AN.0")     // Brake Lever at right, rotate handle right (anti clockwise) to increase pressure, 11 positions but not at constant intervals like the throttle lever
+	PORT_BIT( 0xff, 0x00, IPT_PADDLE ) PORT_MINMAX(0x00, 0xef) PORT_SENSITIVITY(35) PORT_KEYDELTA(10) PORT_CENTERDELTA(0) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(dendego_state::brake_changed), 0) PORT_NAME("Brake Lever")
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( dendegoa )
+	PORT_INCLUDE( dendego )
+
+	PORT_MODIFY("AN.0")
+	PORT_BIT( 0xff, 0x00, IPT_PADDLE ) PORT_MINMAX(0x00, 0xef) PORT_SENSITIVITY(35) PORT_KEYDELTA(10) PORT_CENTERDELTA(0) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(dendego_state::brake_changed2), 0) PORT_NAME("Brake Lever")
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( landgear )
@@ -1050,6 +1108,9 @@ void taitojc_state::machine_reset()
 
 	memset(m_viewport_data, 0, sizeof(m_viewport_data));
 	memset(m_projection_data, 0, sizeof(m_projection_data));
+	m_clip_flags = 0;
+	m_clip_or = 0;
+	m_clip_and = 0x3f;
 	memset(m_intersection_data, 0, sizeof(m_intersection_data));
 
 	// hold the TMS in reset until we have code
@@ -1063,35 +1124,27 @@ void taitojc_state::machine_start()
 	save_item(NAME(m_first_dsp_reset));
 	save_item(NAME(m_viewport_data));
 	save_item(NAME(m_projection_data));
+	save_item(NAME(m_clip_flags));
+	save_item(NAME(m_clip_or));
+	save_item(NAME(m_clip_and));
 	save_item(NAME(m_intersection_data));
 
 	save_item(NAME(m_mcu_comm_main));
 	save_item(NAME(m_mcu_comm_hc11));
 	save_item(NAME(m_mcu_data_main));
 	save_item(NAME(m_mcu_data_hc11));
-
-	m_lamps.resolve();
-	m_counters.resolve();
-}
-
-void dendego_state::machine_start()
-{
-	taitojc_state::machine_start();
-
-	save_item(NAME(m_speed_meter));
-	save_item(NAME(m_brake_meter));
 }
 
 
 void taitojc_state::taitojc(machine_config &config)
 {
-	/* basic machine hardware */
-	M68040(config, m_maincpu, XTAL(10'000'000)*2); // 20MHz, clock source = CY7C991
+	// basic machine hardware
+	M68040(config, m_maincpu, 10_MHz_XTAL*2); // 20MHz, clock source = CY7C991
 	m_maincpu->set_addrmap(AS_PROGRAM, &taitojc_state::taitojc_map);
 	m_maincpu->set_vblank_int("screen", FUNC(taitojc_state::vblank));
 	m_maincpu->set_addrmap(m68000_base_device::AS_CPU_SPACE, &taitojc_state::cpu_space_map);
 
-	mc68hc11_cpu_device &sub(MC68HC11M0(config, "sub", XTAL(16'000'000)/2));
+	mc68hc11_cpu_device &sub(MC68HC11M0(config, "sub", 16_MHz_XTAL/2));
 	sub.set_addrmap(AS_PROGRAM, &taitojc_state::hc11_pgm_map);
 	sub.in_pa_callback().set_constant(0); // ?
 	sub.in_pg_callback().set(FUNC(taitojc_state::hc11_comm_r));
@@ -1108,7 +1161,7 @@ void taitojc_state::taitojc(machine_config &config)
 	sub.in_an6_callback().set(FUNC(taitojc_state::hc11_analog_r<6>));
 	sub.in_an7_callback().set(FUNC(taitojc_state::hc11_analog_r<7>));
 
-	TMS32051(config, m_dsp, XTAL(10'000'000)*4); // 40MHz, clock source = CY7C991
+	TMS320C51(config, m_dsp, 10_MHz_XTAL*4); // 40MHz, clock source = CY7C991
 	m_dsp->set_addrmap(AS_PROGRAM, &taitojc_state::tms_program_map);
 	m_dsp->set_addrmap(AS_DATA, &taitojc_state::tms_data_map);
 
@@ -1116,7 +1169,7 @@ void taitojc_state::taitojc(machine_config &config)
 
 	EEPROM_93C46_16BIT(config, "eeprom");
 
-	TC0640FIO(config, m_tc0640fio, 0);
+	TC0640FIO(config, m_tc0640fio);
 	m_tc0640fio->read_0_callback().set_ioport("SERVICE");
 	m_tc0640fio->read_1_callback().set_ioport("COINS");
 	m_tc0640fio->read_2_callback().set_ioport("START");
@@ -1126,39 +1179,45 @@ void taitojc_state::taitojc(machine_config &config)
 
 	GFXDECODE(config, m_gfxdecode, m_palette, gfxdecode_device::empty);
 
-	/* video hardware */
-	SCREEN(config, m_screen, SCREEN_TYPE_RASTER);
-	m_screen->set_raw(PIXEL_CLOCK, HTOTAL, HBEND, HBSTART, VTOTAL, VBEND, VBSTART);
+	// video hardware
+	SCREEN(config, m_screen);
+	m_screen->set_raw(54_MHz_XTAL/3, 720, 0, 512, 449, 0, 400);
 	m_screen->set_screen_update(FUNC(taitojc_state::screen_update));
 	m_screen->set_palette(m_palette);
 
 	PALETTE(config, m_palette).set_format(palette_device::xGRB_888, 32768);
 
-	TC0780FPA(config, m_tc0780fpa, 0);
+	TC0780FPA(config, m_tc0780fpa);
 
-	/* sound hardware */
+	// sound hardware
 	SPEAKER(config, "speaker", 2).front();
 
-	taito_en_device &taito_en(TAITO_EN(config, "taito_en", 0));
+	taito_en_device &taito_en(TAITO_EN(config, "taito_en"));
 	taito_en.add_route(0, "speaker", 1.0, 0);
 	taito_en.add_route(1, "speaker", 1.0, 1);
+}
+
+void taitojc_state::dangcurv(machine_config &config)
+{
+	taitojc(config);
+
+	// The monitor test draws a 496 x 384 crosshatch starting at (0, 8).
+	// The 3D view is also centred on line 200 with a half-height of 192.
+	m_screen->set_visarea(0, 495, 8, 391);
 }
 
 void dendego_state::dendego(machine_config &config)
 {
 	taitojc(config);
 
-	/* basic machine hardware */
+	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &dendego_state::dendego_map);
 
-	/* video hardware */
-	m_screen->set_screen_update(FUNC(dendego_state::screen_update_dendego));
-
-	/* sound hardware */
+	// sound hardware
 	SPEAKER(config, "vibration").lfe();
 
-	/* clock frequency & pin 7 not verified */
-	OKIM6295(config, "oki", 1056000, okim6295_device::PIN7_HIGH).add_route(ALL_OUTPUTS, "vibration", 0.20);
+	okim6295_device &oki(OKIM6295(config, "oki", 1056000, okim6295_device::PIN7_HIGH)); // clock frequency & pin 7 not verified
+	oki.add_route(ALL_OUTPUTS, "vibration", 0.20);
 }
 
 
@@ -1207,11 +1266,77 @@ void dendego_state::init_dendego2()
 		m_dsp->space(AS_DATA).install_read_handler(0x7ff0, 0x7ff0, read16smo_delegate(*this, FUNC(dendego_state::dendego2_dsp_idle_skip_r)));
 }
 
+// The 68040 uploads the game's geometry overlay at 0x2000 and a library marked
+// "Ver 1.0 Rev C Mar.6" at 0x4000. The overlay also calls the undumped E07-11.
+// Matching its dispatch table (0x2025 in Ver 2.9 O, 0x201b in Ver 2.2 J) with
+// the one at 0x41e1 gives the mask ROM entry points for the display list commands.
+static void dangcurv_reconstruct_dsp(memory_region &rom, address_space &main)
+{
+	auto emit = [&rom] (u16 address, std::initializer_list<u16> words)
+	{
+		std::copy(words.begin(), words.end(), &rom.as_u16(address));
+	};
+
+	struct entry_point { u16 entry, target; };
+	static constexpr entry_point redirects[] =
+	{
+		// Display list commands
+		{ 0x0204, 0x4224 }, { 0x0207, 0x4227 }, { 0x020a, 0x422a }, { 0x020f, 0x422f },
+		{ 0x0214, 0x4234 }, { 0x0218, 0x4238 }, { 0x023c, 0x425c }, { 0x0246, 0x4266 },
+		{ 0x0268, 0x4298 }, { 0x0278, 0x42a8 }, { 0x027a, 0x42aa }, { 0x0285, 0x42b5 },
+		{ 0x0294, 0x42c4 }, { 0x0298, 0x42c8 }, { 0x029e, 0x42ce }, { 0x02a3, 0x42d3 },
+		// Geometry helpers called directly by the overlay
+		{ 0x02b6, 0x42e8 }, { 0x03b7, 0x43e9 }, { 0x0534, 0x4567 }, { 0x06d9, 0x0f8e },
+		{ 0x0707, 0x0fbc }, { 0x073a, 0x472a }, { 0x0769, 0x4759 }
+	};
+	emit(0x0203, { 0xef00 }); // RET, adjacent to the next entry
+	for (auto const &[entry, target] : redirects)
+		emit(entry, { 0x7980, target }); // B target, *
+
+	// The overlay passes the destination vertex in AR0. Rev C also expects
+	// a copy in data word 0x0363 when it projects the interpolated vertex.
+	static constexpr entry_point intersections[] =
+	{
+		{ 0x062b, 0x467f }, { 0x062f, 0x4683 }, { 0x0661, 0x46b5 },
+		{ 0x0675, 0x46c9 }, { 0x0688, 0x46dc }, { 0x069f, 0x46f3 }
+	};
+	for (auto const &[entry, target] : intersections)
+		emit(entry, { 0x8063, 0x7980, target }); // SAR AR0,63h / B target, *
+
+	// The two versions keep the start and end of the clip list in opposite
+	// order at 0x036a/b. Exchange them around each clipping pass and before
+	// sending the finished list to the renderer.
+	emit(0x05a9, {
+			0x696b, 0xa86b, 0x036a, 0x906a, // LACL 6bh / BLDD #036ah,6bh / SACL 6ah
+			0x7a80, 0x45ea,                 // CALL clip against one plane
+			0x696b, 0xa86b, 0x036a, 0x906a,
+			0xef00 });                      // RET
+	emit(0x0789, { 0x696b, 0xa86b, 0x036a, 0x906a, 0x7980, 0x4779 });
+
+	// Rev C builds a polygon packet at 0x03d6. This overlaps the overlay's
+	// clipped vertices at 0x03d8 and 0x03e0. The main ROM also contains Rev C
+	// linked for 0x0800. Take its two packet builders at their linked addresses
+	// and build the packet in the overlay's idle list buffer on this path.
+	for (u16 pc = 0x0f8e; pc <= 0x0fee; pc++)
+		rom.as_u16(pc) = main.read_word(0x8c31a + 2 * (pc - 0x0800));
+	rom.as_u16(0x0f92) = 0x0400; // LAR AR1,#packet
+	rom.as_u16(0x0fc0) = 0x0400;
+	emit(0x0d51, { 0xbf08, 0x0400, 0x7980, 0x4553 }); // LAR AR0,#packet / B send packet
+}
+
 void taitojc_state::init_dangcurv()
 {
 	init_taitojc();
 
 	m_has_dsp_hack = false;
+
+	memory_region &rom = *memregion("dsp");
+	if (std::all_of(rom.base(), rom.base() + rom.bytes(), [] (u8 data) { return !data; }))
+		dangcurv_reconstruct_dsp(rom, m_maincpu->space(AS_PROGRAM));
+
+	address_space &program = m_dsp->space(AS_PROGRAM);
+	program.install_rom(0x0000, 0x1fff, rom.base());
+	program.unmap_write(0x0000, 0x1fff);
 }
 
 
@@ -2220,22 +2345,28 @@ ROM_START( dangcurvj ) /* Dangerous Curves Ver 2.2 J */
 ROM_END
 
 
-GAME( 1995, dangcurv,  0,        taitojc, dangcurv, taitojc_state, init_dangcurv, ROT0, "Taito", "Dangerous Curves (Ver 2.9 O)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN ) // DANGEROUS CURVES       VER 2.9 O   1995.08.24   17:45
-GAME( 1995, dangcurvj, dangcurv, taitojc, dangcurv, taitojc_state, init_dangcurv, ROT0, "Taito", "Dangerous Curves (Ver 2.2 J)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN ) // DANGEROUS CURVES       VER 2.2 J   1995.07.20   17:45
+//    YEAR  NAME       PARENT    MACHINE  INPUT     CLASS          INIT           ROT   COMPANY  FULLNAME                                                FLAGS
+GAME( 1995, dangcurv,  0,        dangcurv, dangcurv, taitojc_state, init_dangcurv, ROT0, "Taito", "Dangerous Curves (Ver 2.9 O)",                        MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN ) // DANGEROUS CURVES       VER 2.9 O   1995.08.24   17:45
+GAME( 1995, dangcurvj, dangcurv, dangcurv, dangcurv, taitojc_state, init_dangcurv, ROT0, "Taito", "Dangerous Curves (Ver 2.2 J)",                        MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN ) // DANGEROUS CURVES       VER 2.2 J   1995.07.20   17:45
+
 GAME( 1995, landgear,  0,        taitojc, landgear, taitojc_state, init_taitojc,  ROT0, "Taito", "Landing Gear (Ver 4.2 O)",                             MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING )                                              // LANDING GEAR           VER 4.2 O   Feb  8 1996  09:46:22
 GAME( 1995, landgearj, landgear, taitojc, landgear, taitojc_state, init_taitojc,  ROT0, "Taito", "Landing Gear (Ver 4.2 J)",                             MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING )                                              // LANDING GEAR           VER 4.2 J   Feb  8 1996  09:46:22
 GAME( 1995, landgeara, landgear, taitojc, landgear, taitojc_state, init_taitojc,  ROT0, "Taito", "Landing Gear (Ver 3.1 O)",                             MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING )                                              // LANDING GEAR           VER 3.1 O   Feb  8 1996  09:46:22
 GAME( 1995, landgearja,landgear, taitojc, landgear, taitojc_state, init_taitojc,  ROT0, "Taito", "Landing Gear (Ver 3.0 J)",                             MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING )                                              // LANDING GEAR           VER 3.0 J   Feb  8 1996  09:46:22
+
 GAME( 1996, sidebs,    0,        taitojc, sidebs,   taitojc_state, init_taitojc,  ROT0, "Taito", "Side by Side (Ver 3.0 OK)",                            MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN )                       // SIDE BY SIDE           VER 3.0 OK  1996/ 9/ 2   20:04:19
 GAME( 1996, sidebsj,   sidebs,   taitojc, sidebs,   taitojc_state, init_taitojc,  ROT0, "Taito", "Side by Side (Ver 2.7 J)",                             MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN )                       // SIDE BY SIDE           VER 2.7 J   1996/10/11   14:54:10
 GAME( 1996, sidebsja,  sidebs,   taitojc, sidebs,   taitojc_state, init_taitojc,  ROT0, "Taito", "Side by Side (Ver 2.6 J)",                             MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN )                       // SIDE BY SIDE           VER 2.6 J   1996/ 7/ 1   18:41:51
 GAME( 1996, sidebsjb,  sidebs,   taitojc, sidebs,   taitojc_state, init_taitojc,  ROT0, "Taito", "Side by Side (Ver 2.5 J)",                             MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN )                       // SIDE BY SIDE           VER 2.5 J   1996/ 6/20   18:13:14
+
 GAMEL(1996, dendego,   0,        dendego, dendego,  dendego_state, init_taitojc,  ROT0, "Taito", "Densha de GO! (Ver 2.3 J)",                            MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING, layout_dendego )                              // DENSYA DE GO           VER 2.3 J   1997/ 3/10   20:49:44
-GAMEL(1996, dendegoa,  dendego,  dendego, dendego,  dendego_state, init_taitojc,  ROT0, "Taito", "Densha de GO! (Ver 2.2 J)",                            MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING, layout_dendego )                              // DENSYA DE GO           VER 2.2 J   1997/ 2/ 4   12:00:28
+GAMEL(1996, dendegoa,  dendego,  dendego, dendegoa, dendego_state, init_taitojc,  ROT0, "Taito", "Densha de GO! (Ver 2.2 J)",                            MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING, layout_dendego )                              // DENSYA DE GO           VER 2.2 J   1997/ 2/ 4   12:00:28
 GAMEL(1996, dendegox,  dendego,  dendego, dendego,  dendego_state, init_taitojc,  ROT0, "Taito", "Densha de GO! EX (Ver 2.4 J)",                         MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING, layout_dendego )                              // DENSYA DE GO           VER 2.4 J   1997/ 4/18   13:38:34
+
 GAME( 1997, sidebs2,   0,        taitojc, sidebs,   taitojc_state, init_taitojc,  ROT0, "Taito", "Side by Side 2 (Ver 2.6 OK)",                          MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN )                       // SIDE BY SIDE2          VER 2.6 OK  1997/ 6/ 4   17:27:37
 GAME( 1997, sidebs2u,  sidebs2,  taitojc, sidebs,   taitojc_state, init_taitojc,  ROT0, "Taito", "Side by Side 2 (Ver 2.6 A)",                           MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN )                       // SIDE BY SIDE2          VER 2.6 A   1997/ 6/19   09:39:22
 GAME( 1997, sidebs2j,  sidebs2,  taitojc, sidebs,   taitojc_state, init_taitojc,  ROT0, "Taito", "Side by Side 2 Evoluzione RR (Ver 3.1 J)",             MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN )                       // SIDE BY SIDE2 RR       VER 3.1 J   1997/10/ 7   13:55:38
 GAME( 1997, sidebs2ja, sidebs2,  taitojc, sidebs,   taitojc_state, init_taitojc,  ROT0, "Taito", "Side by Side 2 Evoluzione (Ver 2.4 J)",                MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN )                       // SIDE BY SIDE2          VER 2.4 J   1997/ 5/26   13:06:37
-GAMEL(1998, dendego2,  0,        dendego, dendego,  dendego_state, init_dendego2, ROT0, "Taito", "Densha de GO! 2 Kousoku-hen (Ver 2.5 J)",              MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING, layout_dendego )                              // DENSYA DE GO2          VER 2.5 J   1998/ 3/ 2   15:30:55
-GAMEL(1998, dendego23k,dendego2, dendego, dendego,  dendego_state, init_dendego2, ROT0, "Taito", "Densha de GO! 2 Kousoku-hen 3000-bandai (Ver 2.20 J)", MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING, layout_dendego )                              // DENSYA DE GO! 2 3000   VER 2.20 J  1998/ 7/15   17:42:38
+
+GAMEL(1998, dendego2,  0,        dendego, dendegoa, dendego_state, init_dendego2, ROT0, "Taito", "Densha de GO! 2 Kousoku-hen (Ver 2.5 J)",              MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING, layout_dendego )                              // DENSYA DE GO2          VER 2.5 J   1998/ 3/ 2   15:30:55
+GAMEL(1998, dendego23k,dendego2, dendego, dendegoa, dendego_state, init_dendego2, ROT0, "Taito", "Densha de GO! 2 Kousoku-hen 3000-bandai (Ver 2.20 J)", MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING, layout_dendego )                              // DENSYA DE GO! 2 3000   VER 2.20 J  1998/ 7/15   17:42:38
