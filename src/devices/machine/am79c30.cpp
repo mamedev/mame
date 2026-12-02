@@ -1,17 +1,30 @@
 // license:BSD-3-Clause
-// copyright-holders:AJR
+// copyright-holders:AJR, vdmkenny
 /****************************************************************************
 
     AMD Am79C30A Digital Subscriber Controller (DSC)
 
-    TODO: everything (this is a glorified skeleton device)
+    Implemented: registers, interrupts, power modes, MCLK and hookswitch.
+
+    References: AMD publication 09893, rev. E (1992/93 Telecommunications
+    Products data book) and rev. H (December 1998)
+
+    The phase of the 125 us period at which INT is updated is arbitrary.
+
+    TODO:
+    - Line interface unit and D-channel data link controller
+    - Multiplexer and Bb/Bc channels
+    - Main audio processor
+    - Peripheral port
 
 ****************************************************************************/
 
 #include "emu.h"
 #include "am79c30.h"
 
-#define VERBOSE 1
+#include <utility>
+
+//#define VERBOSE 1
 #include "logmacro.h"
 
 //**************************************************************************
@@ -34,9 +47,17 @@ DEFINE_DEVICE_TYPE(AM79C30A, am79c30a_device, "am79c30a", "Am79C30A DSC")
 am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: device_t(mconfig, AM79C30A, tag, owner, clock)
 	, m_int_callback(*this)
+	, m_mclk_callback(*this)
+	, m_int_timer(nullptr)
+	, m_power_down_timer(nullptr)
+	, m_hsw_timer(nullptr)
 	, m_init(0)
 	, m_init2(0)
+	, m_init2_seq(0)
+	, m_powered_down(false)
+	, m_mclk(0)
 	, m_ir(0)
+	, m_int(false)
 	, m_lsr(0)
 	, m_lpr(0)
 	, m_lmr1(0)
@@ -44,6 +65,8 @@ am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag,
 	, m_mf(0)
 	, m_mfsb(0)
 	, m_mfqb(0)
+	, m_hsw(0)
+	, m_hsw_report(false)
 	, m_mcr{0, 0, 0}
 	, m_mcr4(0)
 	, m_x_coeff{0, 0, 0, 0, 0, 0, 0, 0}
@@ -100,6 +123,14 @@ am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag,
 
 void am79c30a_device::device_start()
 {
+	m_int_timer = timer_alloc(FUNC(am79c30a_device::int_update), this);
+	m_power_down_timer = timer_alloc(FUNC(am79c30a_device::power_down), this);
+	m_hsw_timer = timer_alloc(FUNC(am79c30a_device::hsw_debounce), this);
+
+	// FRAR4 and SRAR4 are given a default by the data sheet
+	m_frar[3] = 0xfe;
+	m_srar[3] = 0xff;
+
 	// Save state
 	save_item(NAME(m_init));
 	save_item(NAME(m_init2));
@@ -157,6 +188,12 @@ void am79c30a_device::device_start()
 	save_item(NAME(m_ppcr3));
 	save_item(NAME(m_cr));
 	save_item(NAME(m_byte_seq));
+	save_item(NAME(m_init2_seq));
+	save_item(NAME(m_powered_down));
+	save_item(NAME(m_mclk));
+	save_item(NAME(m_int));
+	save_item(NAME(m_hsw));
+	save_item(NAME(m_hsw_report));
 }
 
 
@@ -169,13 +206,20 @@ void am79c30a_device::device_reset()
 	// Clear init registers
 	m_init = 0;
 	m_init2 = 0;
+	m_init2_seq = 0;
+	m_powered_down = false;
+	m_power_down_timer->adjust(attotime::never);
 
 	// Clear interrupt register and deactivate INT
 	m_ir = 0;
+	m_int = false;
+	m_int_timer->adjust(attotime::never);
 	m_int_callback(CLEAR_LINE);
 
 	// Clear LIU registers (except HSW bit)
-	m_lsr &= 0x40;
+	m_lsr = m_hsw << 6;
+	m_hsw_report = false;
+	m_hsw_timer->adjust(attotime::never);
 	m_lpr = 0;
 	m_lmr1 = 0;
 	m_lmr2 = 0;
@@ -217,6 +261,20 @@ void am79c30a_device::device_reset()
 	m_cirdr1 = 0x3f;
 	m_ppcr2 = 0xc0; // revision-level dependent
 	m_ppcr3 = 0x17;
+
+	update_mclk();
+}
+
+
+//-------------------------------------------------
+//  device_clock_changed - handle a new XTAL2
+//  frequency
+//-------------------------------------------------
+
+void am79c30a_device::device_clock_changed()
+{
+	if (m_int_timer != nullptr)
+		update_mclk();
 }
 
 
@@ -230,32 +288,35 @@ void am79c30a_device::device_reset()
 
 void am79c30a_device::set_init(u8 data)
 {
+	// Power-down isn't available unless it is enabled in INIT2
+	if ((data & 0x03) == MODE_POWER_DOWN && !BIT(m_init2, 5))
+		data &= 0xfc;
+
 	if ((m_init & 0x03) != (data & 0x03))
 		LOG("%s: %s mode\n", machine().describe_context(),
-					(data & 0x03) == 0x01 ? "Active voice and data" :
-					(data & 0x03) == 0x02 ? "Active data only" :
-					(data & 0x03) == 0x03 ? "Power-down" : "Idle");
+					(data & 0x03) == MODE_ACTIVE_VOICE_DATA ? "Active voice and data" :
+					(data & 0x03) == MODE_ACTIVE_DATA ? "Active data only" :
+					(data & 0x03) == MODE_POWER_DOWN ? "Power-down" : "Idle");
 	if (BIT(m_init, 2) != BIT(data, 2))
-		LOG("%s: INT output %sabled\n", machine().describe_context(), BIT(data, 2) ? "en" : "dis");
-	if ((m_init & 0x38) != (data & 0x38))
-	{
-		unsigned div;
-		if ((data & 0x38) == 0x08)
-			div = 1;
-		else if ((data & 0x38) == 0x10)
-			div = 4;
-		else if ((data & 0x38) == 0x20)
-			div = 3;
-		else
-			div = 2;
-		LOG("%s: MCLK frequency = %.3f MHz\n", machine().describe_context(), clocks_to_attotime(div).as_mhz());
-	}
+		LOG("%s: INT output %sabled\n", machine().describe_context(), BIT(data, 2) ? "dis" : "en");
 	if (BIT(m_init, 6) != BIT(data, 6))
 		LOG("%s: DLC receiver abort %sabled\n", machine().describe_context(), BIT(data, 6) ? "en" : "dis");
 	if (BIT(m_init, 7) != BIT(data, 7))
 		LOG("%s: DLC transmitter abort %sabled\n", machine().describe_context(), BIT(data, 7) ? "en" : "dis");
 
-	m_init = data;
+	u8 const old = std::exchange(m_init, data);
+
+	if (dlc_active())
+		m_hsw_report = true;
+
+	// Power-down is entered after at least 250 cycles of MCLK
+	if ((data & 0x03) != MODE_POWER_DOWN)
+		m_power_down_timer->adjust(attotime::never);
+	else if ((old & 0x03) != MODE_POWER_DOWN)
+		m_power_down_timer->adjust(m_mclk != 0 ? attotime::from_hz(m_mclk) * 250 : attotime::zero);
+
+	update_mclk();
+	update_int();
 }
 
 
@@ -271,27 +332,147 @@ void am79c30a_device::set_init2(u8 data)
 		LOG("%s: Multiframe interrupt filter %sabled\n", machine().describe_context(), BIT(data, 4) ? "en" : "dis");
 	if (BIT(m_init2, 3) != BIT(data, 3))
 		LOG("%s: Clock speed-up option %sabled\n", machine().describe_context(), BIT(data, 3) ? "en" : "dis");
-	if ((m_init2 & 0x07) != (data & 0x07))
-	{
-		if ((data & 0x07) == 0x00)
-			LOG("%s: MCLK frequency determined by INIT\n", machine().describe_context());
-		else if ((data & 0x07) < 0x04)
-			LOG("%s: MCLK frequency = %.1f kHz\n", machine().describe_context(), clocks_to_attotime(4 << (data & 0x07)).as_khz());
-		else if ((data & 0x07) == 0x04)
-			LOG("%s: MCLK stopped in high state\n", machine().describe_context());
-		else
-			logerror("%s: MCLK reserved setting\n", machine().describe_context());
-	}
 	if ((data & 0xc0) != 0 && !machine().side_effects_disabled())
 		logerror("%s: Writing %02XH to INIT2 reserved bits\n", machine().describe_context(), data & 0xc0);
 
-	m_init2 = data;
+	m_init2 = data & 0x3f;
+	update_mclk();
+}
+
+
+//-------------------------------------------------
+//  update_mclk - update MCLK output
+//-------------------------------------------------
+
+void am79c30a_device::update_mclk()
+{
+	u32 mclk;
+	if (m_powered_down)
+		mclk = 0;
+	else switch (m_init2 & 0x07)
+	{
+	case 1:
+	case 2:
+	case 3:
+		mclk = clock() / (4 << (m_init2 & 0x07));
+		break;
+
+	case 4:
+		mclk = 0;
+		break;
+
+	default:
+		switch (m_init & 0x38)
+		{
+		case 0x08: mclk = clock(); break;
+		case 0x10: mclk = clock() / 4; break;
+		case 0x20: mclk = clock() / 3; break;
+		default:   mclk = clock() / 2; break;
+		}
+		break;
+	}
+
+	if (m_mclk != mclk)
+	{
+		LOG("%s: MCLK frequency = %u Hz\n", machine().describe_context(), mclk);
+		m_mclk = mclk;
+		m_mclk_callback(mclk);
+	}
+}
+
+
+//-------------------------------------------------
+//  power_down - countdown of Power-down mode has
+//  ended
+//-------------------------------------------------
+
+TIMER_CALLBACK_MEMBER(am79c30a_device::power_down)
+{
+	m_powered_down = true;
+	update_mclk();
+}
+
+
+//-------------------------------------------------
+//  wake_up - leave Power-down mode, or cancel the
+//  countdown
+//-------------------------------------------------
+
+void am79c30a_device::wake_up()
+{
+	if ((m_init & 0x03) == MODE_POWER_DOWN)
+	{
+		m_init &= 0xfc;
+		m_powered_down = false;
+		m_power_down_timer->adjust(attotime::never);
+		update_mclk();
+	}
 }
 
 
 //**************************************************************************
 //  INTERRUPT HANDLING
 //**************************************************************************
+
+//-------------------------------------------------
+//  raise_ir - set interrupt register bits
+//-------------------------------------------------
+
+void am79c30a_device::raise_ir(u8 mask)
+{
+	m_ir |= mask;
+	update_int();
+}
+
+
+//-------------------------------------------------
+//  update_int - update INT output
+//-------------------------------------------------
+
+void am79c30a_device::update_int()
+{
+	if (m_ir != 0 && !m_int && !BIT(m_init, 2))
+	{
+		// INT is updated once every 125 us
+		if (m_int_timer->expire().is_never())
+			m_int_timer->adjust(clocks_to_attotime(1536 - machine().time().as_ticks(clock()) % 1536));
+	}
+	else if (m_int && (m_ir == 0 || BIT(m_init, 2)))
+	{
+		m_int = false;
+		m_int_callback(CLEAR_LINE);
+	}
+}
+
+
+//-------------------------------------------------
+//  int_update - periodic update of INT output
+//-------------------------------------------------
+
+TIMER_CALLBACK_MEMBER(am79c30a_device::int_update)
+{
+	if (m_ir != 0 && !m_int && !BIT(m_init, 2))
+	{
+		wake_up();
+		m_int = true;
+		m_int_callback(ASSERT_LINE);
+	}
+}
+
+
+//-------------------------------------------------
+//  raise_lsr - set LIU status register bits
+//-------------------------------------------------
+
+void am79c30a_device::raise_lsr(u8 bits)
+{
+	m_lsr |= bits;
+
+	if ((BIT(bits, 3) && BIT(m_lmr2, 3)) || (BIT(bits, 4) && BIT(m_lmr2, 6)) ||
+			(BIT(bits, 5) && BIT(m_lmr2, 4)) || (BIT(bits, 7) && BIT(m_lmr2, 5)))
+		raise_ir(0x20);
+}
+
 
 //-------------------------------------------------
 //  ir_r - direct read from interrupt register
@@ -305,7 +486,7 @@ u8 am79c30a_device::ir_r()
 	{
 		// Clear register and deactivate INT output
 		m_ir = 0;
-		m_int_callback(CLEAR_LINE);
+		update_int();
 	}
 
 	return ir;
@@ -315,6 +496,39 @@ u8 am79c30a_device::ir_r()
 //**************************************************************************
 //  LINE INTERFACE UNIT (LIU)
 //**************************************************************************
+
+//-------------------------------------------------
+//  hsw_w - hookswitch input
+//-------------------------------------------------
+
+void am79c30a_device::hsw_w(int state)
+{
+	if (m_hsw != (state ? 1 : 0))
+	{
+		m_hsw = state ? 1 : 0;
+
+		// 16 ms debounce, with about 3 ms more for the clock to start in Power-down mode
+		if (started())
+			m_hsw_timer->adjust(m_hsw == BIT(m_lsr, 6) ? attotime::never : attotime::from_msec(m_powered_down ? 19 : 16));
+	}
+}
+
+
+//-------------------------------------------------
+//  hsw_debounce - hookswitch has been stable
+//-------------------------------------------------
+
+TIMER_CALLBACK_MEMBER(am79c30a_device::hsw_debounce)
+{
+	m_lsr = (m_lsr & 0xbf) | (m_hsw << 6);
+	if (m_hsw_report)
+	{
+		if (BIT(m_lmr2, 5))
+			wake_up();
+		raise_lsr(0x80);
+	}
+}
+
 
 //-------------------------------------------------
 //  get_lsr - indirect read from LIU status
@@ -404,6 +618,9 @@ void am79c30a_device::set_lmr2(u8 data)
 	if (BIT(data, 7))
 		logerror("%s: LMR2 reserved bit 7 set\n", machine().describe_context());
 
+	if (BIT(data, 5))
+		m_hsw_report = true;
+
 	m_lmr2 = data;
 }
 
@@ -486,6 +703,7 @@ void am79c30a_device::set_mcr(unsigned n, u8 data)
 	}
 
 	m_mcr[n] = data;
+	m_hsw_report = true;
 }
 
 
@@ -1262,6 +1480,9 @@ void am79c30a_device::cr_w(u8 data)
 {
 	m_cr = data;
 	m_byte_seq = 0;
+
+	// INIT2 must be written twice in a row
+	m_init2_seq = (data == 0x20 && m_init2_seq == 1) ? 2 : 0;
 }
 
 
@@ -1272,6 +1493,9 @@ void am79c30a_device::cr_w(u8 data)
 u8 am79c30a_device::dr_r()
 {
 	u8 data = 0;
+
+	if (!machine().side_effects_disabled())
+		m_init2_seq = 0;
 
 	switch (m_cr)
 	{
@@ -1521,7 +1745,7 @@ u8 am79c30a_device::dr_r()
 		break;
 
 	case 0xa1:
-		data = m_lsr;
+		data = get_lsr();
 		break;
 
 	case 0xa2:
@@ -1614,7 +1838,13 @@ void am79c30a_device::dr_w(u8 data)
 	switch (m_cr)
 	{
 	case 0x20:
-		set_init2(data);
+		if (m_init2_seq == 2)
+		{
+			set_init2(data);
+			m_init2_seq = 0;
+		}
+		else
+			m_init2_seq = 1;
 		break;
 
 	case 0x21:
@@ -2011,6 +2241,13 @@ u8 am79c30a_device::read(offs_t offset)
 
 void am79c30a_device::write(offs_t offset, u8 data)
 {
+	// A write strobe ends Power-down mode without transferring data
+	if (m_powered_down)
+	{
+		wake_up();
+		return;
+	}
+
 	switch (offset & 7)
 	{
 	case 0:

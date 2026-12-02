@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:AJR
+// copyright-holders:AJR, vdmkenny
 /****************************************************************************
 
     AMD Am79C30A Digital Subscriber Controller (DSC)
@@ -59,6 +59,10 @@ public:
 
 	// callback configuration
 	auto int_callback() { return m_int_callback.bind(); }
+	auto mclk_callback() { return m_mclk_callback.bind(); } // MCLK frequency in Hz (0 if stopped)
+
+	// external signals
+	void hsw_w(int state);
 
 	// microprocessor interface
 	u8 read(offs_t offset);
@@ -81,10 +85,33 @@ protected:
 	// device_t implementation
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
+	virtual void device_clock_changed() override;
 
 private:
+	// INIT operating modes
+	enum : u8
+	{
+		MODE_IDLE = 0,
+		MODE_ACTIVE_VOICE_DATA = 1,
+		MODE_ACTIVE_DATA = 2,
+		MODE_POWER_DOWN = 3
+	};
+
 	// lookup tables
 	static const char *const s_mcr_channels[16];
+
+	// timer callbacks
+	TIMER_CALLBACK_MEMBER(int_update);
+	TIMER_CALLBACK_MEMBER(power_down);
+	TIMER_CALLBACK_MEMBER(hsw_debounce);
+
+	// internal helpers
+	bool dlc_active() const { return (m_init & 0x03) == MODE_ACTIVE_VOICE_DATA || (m_init & 0x03) == MODE_ACTIVE_DATA; }
+	void update_mclk();
+	void wake_up();
+	void raise_ir(u8 mask);
+	void update_int();
+	void raise_lsr(u8 bits);
 
 	// indirect read/write helpers
 	void set_init(u8 data);
@@ -133,13 +160,23 @@ private:
 
 	// callback objects
 	devcb_write_line m_int_callback;
+	devcb_write32 m_mclk_callback;
+
+	// timers
+	emu_timer *m_int_timer;
+	emu_timer *m_power_down_timer;
+	emu_timer *m_hsw_timer;
 
 	// init registers
 	u8 m_init;
 	u8 m_init2;
+	u8 m_init2_seq;
+	bool m_powered_down;
+	u32 m_mclk;
 
 	// interrupt register
 	u8 m_ir;
+	bool m_int;
 
 	// LIU registers
 	u8 m_lsr;
@@ -149,6 +186,10 @@ private:
 	u8 m_mf;
 	u8 m_mfsb;
 	u8 m_mfqb;
+
+	// LIU state
+	u8 m_hsw;
+	bool m_hsw_report;
 
 	// MUX registers
 	u8 m_mcr[3];
