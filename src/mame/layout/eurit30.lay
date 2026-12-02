@@ -1,0 +1,255 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+copyright-holders:vdmkenny
+
+Ascom Eurit 30, after the drawing in its operating instructions and a photograph
+-->
+<mamelayout version="2">
+	<element name="case">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 470 530" width="470" height="530"><defs><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="166" y1="56" x2="435" y2="520"><stop offset="0" stop-color="#3a3d46"/><stop offset="1" stop-color="#23252b"/></linearGradient><linearGradient id="h" gradientUnits="userSpaceOnUse" x1="0" y1="5" x2="0" y2="93"><stop offset="0" stop-color="#484c57"/><stop offset="1" stop-color="#2a2c33"/></linearGradient><linearGradient id="z" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="84"><stop offset="0" stop-color="#66707f"/><stop offset="1" stop-color="#4a515d"/></linearGradient></defs><rect x="5" y="56" width="455" height="463" rx="14" fill="#15161a"/><rect x="5" y="56" width="455" height="456" rx="14" fill="url(#b)"/><rect x="10" y="200" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="209" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="218" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="227" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="236" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="245" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="254" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="263" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="272" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="281" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="290" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="299" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="308" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="317" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="326" width="16" height="4" rx="2" fill="#121317"/><rect x="10" y="335" width="16" height="4" rx="2" fill="#121317"/><rect x="148" y="200" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="209" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="218" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="227" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="236" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="245" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="254" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="263" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="272" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="281" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="290" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="299" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="308" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="317" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="326" width="17" height="4" rx="2" fill="#121317"/><rect x="148" y="335" width="17" height="4" rx="2" fill="#121317"/><rect x="166" y="60" width="269" height="465" rx="8" fill="#111216"/><rect x="168" y="60" width="265" height="460" rx="8" fill="url(#b)"/><path d="M168 66V512" stroke="#43464f" stroke-width="1"/><rect x="176" y="5" width="249" height="92" rx="9" fill="#111216"/><rect x="177" y="5" width="247" height="88" rx="9" fill="url(#h)"/><rect x="196" y="18" width="210" height="66" rx="5" fill="url(#z)"/><rect x="202" y="24" width="198" height="54" rx="3" fill="#20241c"/><circle cx="409" cy="492" r="2.6" fill="#050506"/><circle cx="409" cy="492" r="3.4" fill="none" stroke="#3b3d45" stroke-width="0.8"/></svg>]]></data></image>
+	</element>
+	<element name="handset" defstate="0">
+		<image state="0"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 450" width="124" height="450"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="4" y1="0" x2="120" y2="0"><stop offset="0" stop-color="#16171b"/><stop offset="0.25" stop-color="#363942"/><stop offset="0.42" stop-color="#626773"/><stop offset="0.6" stop-color="#24262c"/><stop offset="1" stop-color="#0c0d0f"/></linearGradient></defs><path d="M10 24Q12 4 34 3H92Q113 4 115 24C121 80 104 120 103 225C104 330 121 366 115 424Q113 445 92 447H32Q11 445 9 424C3 366 22 330 22 225C22 120 4 80 10 24Z" fill="url(#g)"/><path d="M14 96Q60 112 110 96" fill="none" stroke="#08090a" stroke-width="1.4"/><path d="M14 354Q60 338 110 354" fill="none" stroke="#08090a" stroke-width="1.4"/></svg>]]></data></image>
+		<image state="1"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 450" width="124" height="450"><rect x="6" y="6" width="112" height="438" rx="18" fill="#101114"/><rect x="16" y="20" width="92" height="88" rx="30" fill="#08090b"/><rect x="16" y="342" width="92" height="88" rx="30" fill="#08090b"/><rect x="54" y="36" width="16" height="26" rx="4" fill="#3c3f48"/><rect x="44" y="130" width="36" height="190" rx="10" fill="#17181c"/></svg>]]></data></image>
+	</element>
+	<element name="lcd">
+		<rect><color red="0.471" green="0.518" blue="0.282" /></rect>
+	</element>
+	<element name="key_grey" defstate="0">
+		<image state="0"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><defs><linearGradient id="k" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="26"><stop offset="0" stop-color="#7d8087"/><stop offset="1" stop-color="#5d6068"/></linearGradient></defs><rect x="0" y="0" width="26" height="26" rx="4" fill="#0a0b0d"/><rect x="1" y="1" width="24" height="23.0" rx="3" fill="url(#k)"/><path d="M4 1.6H22" stroke="#a6a9b0" stroke-width="0.8"/></svg>]]></data></image>
+		<image state="1"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><defs><linearGradient id="k" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="26"><stop offset="0" stop-color="#5d6068"/><stop offset="1" stop-color="#5d6068"/></linearGradient></defs><rect x="0" y="0" width="26" height="26" rx="4" fill="#0a0b0d"/><rect x="1" y="2" width="24" height="23.0" rx="3" fill="url(#k)"/></svg>]]></data></image>
+	</element>
+	<element name="key_black" defstate="0">
+		<image state="0"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><defs><linearGradient id="k" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="26"><stop offset="0" stop-color="#33353c"/><stop offset="1" stop-color="#17181b"/></linearGradient></defs><rect x="0" y="0" width="26" height="26" rx="4" fill="#0a0b0d"/><rect x="1" y="1" width="24" height="23.0" rx="3" fill="url(#k)"/><path d="M4 1.6H22" stroke="#5d606a" stroke-width="0.8"/></svg>]]></data></image>
+		<image state="1"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><defs><linearGradient id="k" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="26"><stop offset="0" stop-color="#17181b"/><stop offset="1" stop-color="#17181b"/></linearGradient></defs><rect x="0" y="0" width="26" height="26" rx="4" fill="#0a0b0d"/><rect x="1" y="2" width="24" height="23.0" rx="3" fill="url(#k)"/></svg>]]></data></image>
+	</element>
+	<element name="key_z" defstate="0">
+		<image state="0"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 35 13" width="35" height="13"><defs><linearGradient id="k" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="13"><stop offset="0" stop-color="#83868d"/><stop offset="1" stop-color="#62656d"/></linearGradient></defs><rect x="0" y="0" width="35" height="13" rx="3" fill="#0a0b0d"/><rect x="1" y="1" width="33" height="10.0" rx="2" fill="url(#k)"/><path d="M3 1.6H32" stroke="#a6a9b0" stroke-width="0.8"/></svg>]]></data></image>
+		<image state="1"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 35 13" width="35" height="13"><defs><linearGradient id="k" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="13"><stop offset="0" stop-color="#62656d"/><stop offset="1" stop-color="#62656d"/></linearGradient></defs><rect x="0" y="0" width="35" height="13" rx="3" fill="#0a0b0d"/><rect x="1" y="2" width="33" height="10.0" rx="2" fill="url(#k)"/></svg>]]></data></image>
+	</element>
+	<element name="foxbar">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 14" width="176" height="14"><defs><linearGradient id="k" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="14"><stop offset="0" stop-color="#9a9da4"/><stop offset="1" stop-color="#6b6e76"/></linearGradient></defs><rect width="176" height="14" rx="3" fill="#0a0b0d"/><rect x="1" y="1" width="174" height="12" rx="2.4" fill="url(#k)"/></svg>]]></data></image>
+	</element>
+	<element name="fox_press" defstate="0">
+		<rect state="0"><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<rect state="1"><color red="0" green="0" blue="0" alpha="0.4" /></rect>
+	</element>
+	<element name="card">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 174" width="96" height="174"><defs><linearGradient id="k" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="96" y2="174"><stop offset="0" stop-color="#6a6850"/><stop offset="0.5" stop-color="#545340"/><stop offset="1" stop-color="#413f31"/></linearGradient></defs><rect width="96" height="174" rx="3" fill="#0c0d0f"/><rect x="2" y="2" width="92" height="170" rx="2" fill="url(#k)"/></svg>]]></data></image>
+	</element>
+	<element name="mark">
+		<rect><color red="0.36" green="0.44" blue="0.16" /></rect>
+	</element>
+	<element name="fox">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14" width="14" height="14"><path d="M2 8Q2.500 3 6 3Q9 1.500 12 4.500Q9.500 5.500 9.500 11H5.500Q6 8.500 2 8Z" fill="#f4f4f4"/></svg>]]></data></image>
+	</element>
+	<element name="icon_larrow">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><path d="M19 13H7M11 9L7 13L11 17" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>]]></data></image>
+	</element>
+	<element name="icon_rarrow">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><path d="M7 13H19M15 9L19 13L15 17" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>]]></data></image>
+	</element>
+	<element name="icon_minus">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><path d="M8 13H18" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>]]></data></image>
+	</element>
+	<element name="icon_plus">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><path d="M8 13H18M13 8V18" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>]]></data></image>
+	</element>
+	<element name="icon_redial">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><path d="M13 20V7M9 11L13 7L17 11" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>]]></data></image>
+	</element>
+	<element name="icon_speaker">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><path d="M8 10.500H11L16 7V19L11 15.500H8Z" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>]]></data></image>
+	</element>
+	<element name="icon_mic">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><circle cx="13" cy="8.5" r="4" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.1"/><path d="M8 4.5L18 12M18 4.5L8 12" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/></svg>]]></data></image>
+	</element>
+	<element name="icon_esc">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><circle cx="13" cy="8.5" r="4" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.1"/><path d="M8 4.5L18 12M18 4.5L8 12" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/></svg>]]></data></image>
+	</element>
+	<element name="icon_log">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><path d="M8 4.500H16Q18.500 4.500 18 7L17 13H7.500L9 7Q9.500 4.500 8 4.500ZM11 7.500H15M10.500 10H14.500" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>]]></data></image>
+	</element>
+	<element name="icon_end">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><path d="M4.500 10H9M9 10L15 5.500M16.500 10H21.500" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/><circle cx="9.600" cy="10" r="1.200" fill="#f0f0f0"/><circle cx="16.600" cy="10" r="1.200" fill="#f0f0f0"/></svg>]]></data></image>
+	</element>
+	<element name="icon_star">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><path d="M13 5V21M6 9L20 17M20 9L6 17" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>]]></data></image>
+	</element>
+	<element name="icon_hash">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" width="26" height="26"><path d="M10 6L8.500 20M17.500 6L16 20M6.500 10.500H20M6 15.500H19.500" stroke="#f0f0f0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>]]></data></image>
+	</element>
+	<element name="d1">
+		<text string="1"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="l1">
+		<text string="ABC"><color red="0.82" green="0.82" blue="0.82" /></text>
+	</element>
+	<element name="d2">
+		<text string="2"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="l2">
+		<text string="DEF"><color red="0.82" green="0.82" blue="0.82" /></text>
+	</element>
+	<element name="d3">
+		<text string="3"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="l3">
+		<text string="GHI"><color red="0.82" green="0.82" blue="0.82" /></text>
+	</element>
+	<element name="d4">
+		<text string="4"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="l4">
+		<text string="JKL"><color red="0.82" green="0.82" blue="0.82" /></text>
+	</element>
+	<element name="d5">
+		<text string="5"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="l5">
+		<text string="MNO"><color red="0.82" green="0.82" blue="0.82" /></text>
+	</element>
+	<element name="d6">
+		<text string="6"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="l6">
+		<text string="PQR"><color red="0.82" green="0.82" blue="0.82" /></text>
+	</element>
+	<element name="d7">
+		<text string="7"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="l7">
+		<text string="STU"><color red="0.82" green="0.82" blue="0.82" /></text>
+	</element>
+	<element name="d8">
+		<text string="8"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="l8">
+		<text string="VWX"><color red="0.82" green="0.82" blue="0.82" /></text>
+	</element>
+	<element name="d9">
+		<text string="9"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="l9">
+		<text string="YZ"><color red="0.82" green="0.82" blue="0.82" /></text>
+	</element>
+	<element name="d0">
+		<text string="0"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="l0">
+		<text string="0...9"><color red="0.82" green="0.82" blue="0.82" /></text>
+	</element>
+	<element name="tMIC">
+		<text string="MIC"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="tLOG">
+		<text string="LOG"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="tEND">
+		<text string="END"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="tESC">
+		<text string="ESC"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="tMENU">
+		<text string="MENU"><color red="0.94" green="0.94" blue="0.94" /></text>
+	</element>
+	<element name="brand">
+		<text string="ascom" align="1"><color red="0.85" green="0.10" blue="0.12" /></text>
+	</element>
+	<element name="model">
+		<text string="Eurit 30" align="1"><color red="0.9" green="0.9" blue="0.9" /></text>
+	</element>
+	<view name="Internal Layout">
+		<bounds x="0" y="0" width="470" height="530" />
+		<element ref="case"><bounds x="0" y="0" width="470" height="530" /></element>
+		<element ref="handset" inputtag="HOOK" inputmask="0x01"><bounds x="27" y="61" width="124" height="450" /></element>
+		<element ref="lcd"><bounds x="203" y="25" width="196" height="52" /></element>
+		<screen index="0"><bounds x="208" y="36" width="186" height="30" /></screen>
+		<element ref="foxbar"><bounds x="207" y="111" width="180" height="14" /></element>
+		<element ref="fox"><bounds x="210" y="111" width="14" height="14" /></element>
+		<element ref="fox_press" inputtag="KEYE" inputmask="0x40"><bounds x="207.0" y="111" width="25.7" height="14" /></element>
+		<element ref="fox_press" inputtag="KEYE" inputmask="0x20"><bounds x="232.7" y="111" width="25.7" height="14" /></element>
+		<element ref="fox_press" inputtag="KEYE" inputmask="0x02"><bounds x="258.4" y="111" width="25.7" height="14" /></element>
+		<element ref="fox_press" inputtag="KEYE" inputmask="0x01"><bounds x="284.1" y="111" width="25.7" height="14" /></element>
+		<element ref="fox_press" inputtag="KEYE" inputmask="0x04"><bounds x="309.9" y="111" width="25.7" height="14" /></element>
+		<element ref="fox_press" inputtag="KEYE" inputmask="0x08"><bounds x="335.6" y="111" width="25.7" height="14" /></element>
+		<element ref="fox_press" inputtag="KEYE" inputmask="0x10"><bounds x="361.3" y="111" width="25.7" height="14" /></element>
+		<element ref="key_grey" inputtag="KEYB" inputmask="0x02"><bounds x="396" y="105" width="26" height="26" /></element>
+		<element ref="tMENU"><bounds x="389" y="132" width="40" height="9" /></element>
+		<element ref="card"><bounds x="207" y="147" width="96" height="174" /></element>
+		<element ref="mark"><bounds x="307" y="153" width="5" height="11" /></element>
+		<element ref="key_z" inputtag="KEYE" inputmask="0x80"><bounds x="315" y="152" width="35" height="13" /></element>
+		<element ref="mark"><bounds x="307" y="181" width="5" height="11" /></element>
+		<element ref="key_z" inputtag="KEYB" inputmask="0x01"><bounds x="315" y="180" width="35" height="13" /></element>
+		<element ref="mark"><bounds x="307" y="209" width="5" height="11" /></element>
+		<element ref="key_z" inputtag="KEYC" inputmask="0x02"><bounds x="315" y="208" width="35" height="13" /></element>
+		<element ref="mark"><bounds x="307" y="237" width="5" height="11" /></element>
+		<element ref="key_z" inputtag="KEYD" inputmask="0x01"><bounds x="315" y="236" width="35" height="13" /></element>
+		<element ref="mark"><bounds x="307" y="265" width="5" height="11" /></element>
+		<element ref="key_z" inputtag="KEYD" inputmask="0x02"><bounds x="315" y="264" width="35" height="13" /></element>
+		<element ref="mark"><bounds x="307" y="293" width="5" height="11" /></element>
+		<element ref="key_z" inputtag="KEYC" inputmask="0x01"><bounds x="315" y="292" width="35" height="13" /></element>
+		<element ref="key_grey" inputtag="KEYD" inputmask="0x80"><bounds x="207" y="327" width="26" height="26" /></element>
+		<element ref="icon_larrow"><bounds x="207" y="327" width="26" height="26" /></element>
+		<element ref="key_grey" inputtag="KEYD" inputmask="0x40"><bounds x="243" y="327" width="26" height="26" /></element>
+		<element ref="icon_rarrow"><bounds x="243" y="327" width="26" height="26" /></element>
+		<element ref="key_grey" inputtag="KEYC" inputmask="0x80"><bounds x="207" y="364" width="26" height="26" /></element>
+		<element ref="icon_minus"><bounds x="207" y="364" width="26" height="26" /></element>
+		<element ref="key_grey" inputtag="KEYC" inputmask="0x40"><bounds x="243" y="364" width="26" height="26" /></element>
+		<element ref="icon_plus"><bounds x="243" y="364" width="26" height="26" /></element>
+		<element ref="key_grey" inputtag="KEYB" inputmask="0x80"><bounds x="207" y="400" width="26" height="26" /></element>
+		<element ref="icon_mic"><bounds x="207" y="400" width="26" height="26" /></element>
+		<element ref="tMIC"><bounds x="207" y="415" width="26" height="8" /></element>
+		<element ref="key_grey" inputtag="KEYB" inputmask="0x40"><bounds x="243" y="400" width="26" height="26" /></element>
+		<element ref="icon_log"><bounds x="243" y="400" width="26" height="26" /></element>
+		<element ref="tLOG"><bounds x="243" y="415" width="26" height="8" /></element>
+		<element ref="key_grey" inputtag="KEYB" inputmask="0x20"><bounds x="278" y="400" width="26" height="26" /></element>
+		<element ref="icon_end"><bounds x="278" y="400" width="26" height="26" /></element>
+		<element ref="tEND"><bounds x="278" y="415" width="26" height="8" /></element>
+		<element ref="key_grey" inputtag="KEYA" inputmask="0x80"><bounds x="207" y="436" width="26" height="26" /></element>
+		<element ref="icon_speaker"><bounds x="207" y="436" width="26" height="26" /></element>
+		<element ref="key_grey" inputtag="KEYA" inputmask="0x40"><bounds x="243" y="436" width="26" height="26" /></element>
+		<element ref="icon_redial"><bounds x="243" y="436" width="26" height="26" /></element>
+		<element ref="key_grey" inputtag="KEYA" inputmask="0x20"><bounds x="278" y="436" width="26" height="26" /></element>
+		<element ref="icon_esc"><bounds x="278" y="436" width="26" height="26" /></element>
+		<element ref="tESC"><bounds x="278" y="451" width="26" height="8" /></element>
+		<element ref="key_black" inputtag="KEYD" inputmask="0x10"><bounds x="322" y="326" width="30" height="30" /></element>
+		<element ref="d1"><bounds x="322" y="329" width="30" height="15" /></element>
+		<element ref="l1"><bounds x="322" y="344" width="30" height="8" /></element>
+		<element ref="key_black" inputtag="KEYD" inputmask="0x08"><bounds x="358" y="326" width="30" height="30" /></element>
+		<element ref="d2"><bounds x="358" y="329" width="30" height="15" /></element>
+		<element ref="l2"><bounds x="358" y="344" width="30" height="8" /></element>
+		<element ref="key_black" inputtag="KEYD" inputmask="0x04"><bounds x="394" y="326" width="30" height="30" /></element>
+		<element ref="d3"><bounds x="394" y="329" width="30" height="15" /></element>
+		<element ref="l3"><bounds x="394" y="344" width="30" height="8" /></element>
+		<element ref="key_black" inputtag="KEYC" inputmask="0x10"><bounds x="322" y="363" width="30" height="30" /></element>
+		<element ref="d4"><bounds x="322" y="366" width="30" height="15" /></element>
+		<element ref="l4"><bounds x="322" y="381" width="30" height="8" /></element>
+		<element ref="key_black" inputtag="KEYC" inputmask="0x08"><bounds x="358" y="363" width="30" height="30" /></element>
+		<element ref="d5"><bounds x="358" y="366" width="30" height="15" /></element>
+		<element ref="l5"><bounds x="358" y="381" width="30" height="8" /></element>
+		<element ref="key_black" inputtag="KEYC" inputmask="0x04"><bounds x="394" y="363" width="30" height="30" /></element>
+		<element ref="d6"><bounds x="394" y="366" width="30" height="15" /></element>
+		<element ref="l6"><bounds x="394" y="381" width="30" height="8" /></element>
+		<element ref="key_black" inputtag="KEYB" inputmask="0x10"><bounds x="322" y="399" width="30" height="30" /></element>
+		<element ref="d7"><bounds x="322" y="402" width="30" height="15" /></element>
+		<element ref="l7"><bounds x="322" y="417" width="30" height="8" /></element>
+		<element ref="key_black" inputtag="KEYB" inputmask="0x08"><bounds x="358" y="399" width="30" height="30" /></element>
+		<element ref="d8"><bounds x="358" y="402" width="30" height="15" /></element>
+		<element ref="l8"><bounds x="358" y="417" width="30" height="8" /></element>
+		<element ref="key_black" inputtag="KEYB" inputmask="0x04"><bounds x="394" y="399" width="30" height="30" /></element>
+		<element ref="d9"><bounds x="394" y="402" width="30" height="15" /></element>
+		<element ref="l9"><bounds x="394" y="417" width="30" height="8" /></element>
+		<element ref="key_black" inputtag="KEYA" inputmask="0x10"><bounds x="322" y="435" width="30" height="30" /></element>
+		<element ref="icon_star"><bounds x="325" y="438" width="24" height="24" /></element>
+		<element ref="key_black" inputtag="KEYA" inputmask="0x08"><bounds x="358" y="435" width="30" height="30" /></element>
+		<element ref="d0"><bounds x="358" y="438" width="30" height="15" /></element>
+		<element ref="l0"><bounds x="358" y="453" width="30" height="8" /></element>
+		<element ref="key_black" inputtag="KEYA" inputmask="0x04"><bounds x="394" y="435" width="30" height="30" /></element>
+		<element ref="icon_hash"><bounds x="397" y="438" width="24" height="24" /></element>
+		<element ref="brand"><bounds x="207" y="476" width="36" height="13" /></element>
+		<element ref="model"><bounds x="243" y="476" width="50" height="13" /></element>
+	</view>
+</mamelayout>
