@@ -128,10 +128,10 @@ void tmp95c061_device::internal_mem(address_map &map)
 	map(0x00001f, 0x00001f).rw(FUNC(tmp95c061_device::port_r<PORT_B>), FUNC(tmp95c061_device::port_w<PORT_B>));
 	map(0x000020, 0x000020).rw(FUNC(tmp95c061_device::trun_r), FUNC(tmp95c061_device::trun_w));
 	map(0x000022, 0x000023).w(FUNC(tmp95c061_device::treg01_w));
-	map(0x000024, 0x000024).w(FUNC(tmp95c061_device::t01mod_w));
+	map(0x000024, 0x000024).rw(FUNC(tmp95c061_device::t01mod_r), FUNC(tmp95c061_device::t01mod_w));
 	map(0x000025, 0x000025).rw(FUNC(tmp95c061_device::tffcr_r), FUNC(tmp95c061_device::tffcr_w));
 	map(0x000026, 0x000027).w(FUNC(tmp95c061_device::treg23_w));
-	map(0x000028, 0x000028).w(FUNC(tmp95c061_device::t23mod_w));
+	map(0x000028, 0x000028).rw(FUNC(tmp95c061_device::t23mod_r), FUNC(tmp95c061_device::t23mod_w));
 	map(0x000029, 0x000029).rw(FUNC(tmp95c061_device::trdc_r), FUNC(tmp95c061_device::trdc_w));
 	map(0x00002c, 0x00002c).w(FUNC(tmp95c061_device::port_cr_w<PORT_A>));
 	map(0x00002d, 0x00002d).w(FUNC(tmp95c061_device::port_fc_w<PORT_A>));
@@ -876,7 +876,8 @@ void tmp95c061_device::execute_set_input(int input, int level)
 		/* Is INT0 functionality enabled? */
 		if (BIT(m_iimc, 2))
 		{
-			if (BIT(m_iimc, 1))
+			// IIMC bit 1 (I0LE) set selects level detection
+			if (!BIT(m_iimc, 1))
 			{
 				/* Rising edge detect */
 				if (m_level[TLCS900_INT0] == CLEAR_LINE && level == ASSERT_LINE)
@@ -991,6 +992,11 @@ void tmp95c061_device::treg01_w(offs_t offset, uint8_t data)
 	m_t8_reg[offset] = data;
 }
 
+uint8_t tmp95c061_device::t01mod_r()
+{
+	return m_t8_mode[0];
+}
+
 void tmp95c061_device::t01mod_w(uint8_t data)
 {
 	m_t8_mode[0] = data;
@@ -1034,6 +1040,11 @@ void tmp95c061_device::tffcr_w(uint8_t data)
 void tmp95c061_device::treg23_w(offs_t offset, uint8_t data)
 {
 	m_t8_reg[offset + 2] = data;
+}
+
+uint8_t tmp95c061_device::t23mod_r()
+{
+	return m_t8_mode[1];
 }
 
 void tmp95c061_device::t23mod_w(uint8_t data)

@@ -886,6 +886,73 @@ const char *cdrom_file::get_subtype_string(uint32_t subtype)
     INTERNAL UTILITIES
 ***************************************************************************/
 
+namespace {
+
+// CHSE gives each session's first track; older entries without TRACK rely on entry order
+std::error_condition parse_session_metadata(chd_file &chd, cdrom_file::toc &toc)
+{
+	const int numtrks = toc.numtrks;
+	int firsttrack[cdrom_file::MAX_TRACKS];
+	int numsessions = 0;
+	bool legacy = false;
+	std::string metadata;
+
+	while (!chd.read_metadata(CDROM_SESSION_METADATA_TAG, numsessions, metadata))
+	{
+		int session = 0, track = 0;
+		const int fields = sscanf(metadata.c_str(), CDROM_SESSION_METADATA_FORMAT, &session, &track);
+		if (!numsessions)
+			legacy = fields == 1;
+		if (numsessions >= numtrks || fields != (legacy ? 1 : 2) || session != numsessions + 1)
+			return chd_file::error::INVALID_DATA;
+
+		if (!legacy)
+		{
+			const bool ordered = numsessions ? (track > firsttrack[numsessions - 1]) : (track == 1);
+			if (!ordered || track > numtrks)
+				return chd_file::error::INVALID_DATA;
+			firsttrack[numsessions] = track;
+		}
+		numsessions++;
+	}
+
+	if (!numsessions)
+		return std::error_condition();
+
+	if (legacy)
+	{
+		std::vector<uint8_t> entry;
+		chd_metadata_tag tag;
+		uint8_t flags;
+		int session = 0, track = 0;
+		for (uint32_t index = 0; !chd.read_metadata(CHDMETATAG_WILDCARD, index, entry, tag, flags); index++)
+		{
+			if (tag == CDROM_SESSION_METADATA_TAG)
+				session++;
+			else if ((tag == CDROM_TRACK_METADATA_TAG || tag == CDROM_TRACK_METADATA2_TAG || tag == GDROM_OLD_METADATA_TAG || tag == GDROM_TRACK_METADATA_TAG) && track < numtrks)
+				toc.tracks[track++].session = session ? session - 1 : 0;
+		}
+	}
+	else
+	{
+		int session = 0;
+		for (int track = 0; track < numtrks; track++)
+		{
+			if (session + 1 < numsessions && track + 1 == firsttrack[session + 1])
+				session++;
+			toc.tracks[track].session = session;
+		}
+	}
+
+	toc.numsessions = toc.tracks[numtrks - 1].session + 1;
+	if (toc.numsessions > 1)
+		toc.flags |= cdrom_file::CD_FLAG_MULTISESSION;
+
+	return std::error_condition();
+}
+
+} // anonymous namespace
+
 /*-------------------------------------------------
     parse_metadata - parse metadata into the
     TOC structure
@@ -906,10 +973,6 @@ std::error_condition cdrom_file::parse_metadata(chd_file *chd, toc &toc)
 {
 	std::string metadata;
 	std::error_condition err;
-	uint32_t sessionnum = 1;
-	uint32_t sessionindex = 0;
-	uint32_t lastmetaindex = 0;
-	uint32_t metaindex = 0;
 
 	/* clear structures */
 	memset(&toc, 0, sizeof(toc));
@@ -930,24 +993,13 @@ std::error_condition cdrom_file::parse_metadata(chd_file *chd, toc &toc)
 		std::fill(std::begin(pgtype), std::end(pgtype), 0);
 		std::fill(std::begin(pgsub), std::end(pgsub), 0);
 
-		// fetch the session metadata first
-		if (!chd->read_metadata(CDROM_SESSION_METADATA_TAG, sessionindex, metadata, metaindex))
-		{
-			if (metaindex-lastmetaindex <= 1) // the session is updated only when the metadata is next in line
-			{
-				if (sscanf(metadata.c_str(), CDROM_SESSION_METADATA_FORMAT, &sessionnum) != 1)
-					return chd_file::error::INVALID_DATA;
-				sessionindex++;
-			}
-		}
-
 		// fetch the metadata for this track
-		if (!chd->read_metadata(CDROM_TRACK_METADATA_TAG, toc.numtrks, metadata, metaindex))
+		if (!chd->read_metadata(CDROM_TRACK_METADATA_TAG, toc.numtrks, metadata))
 		{
 			if (sscanf(metadata.c_str(), CDROM_TRACK_METADATA_FORMAT, &tracknum, type, subtype, &frames) != 4)
 				return chd_file::error::INVALID_DATA;
 		}
-		else if (!chd->read_metadata(CDROM_TRACK_METADATA2_TAG, toc.numtrks, metadata, metaindex))
+		else if (!chd->read_metadata(CDROM_TRACK_METADATA2_TAG, toc.numtrks, metadata))
 		{
 			if (sscanf(metadata.c_str(), CDROM_TRACK_METADATA2_FORMAT, &tracknum, type, subtype, &frames, &pregap, pgtype, pgsub, &postgap) != 8)
 				return chd_file::error::INVALID_DATA;
@@ -955,11 +1007,11 @@ std::error_condition cdrom_file::parse_metadata(chd_file *chd, toc &toc)
 		else
 		{
 			// fall through to GD-ROM detection
-			err = chd->read_metadata(GDROM_OLD_METADATA_TAG, toc.numtrks, metadata, metaindex);
+			err = chd->read_metadata(GDROM_OLD_METADATA_TAG, toc.numtrks, metadata);
 			if (!err)
 				toc.flags |= CD_FLAG_GDROMLE; // legacy GDROM track was detected
 			else
-				err = chd->read_metadata(GDROM_TRACK_METADATA_TAG, toc.numtrks, metadata, metaindex);
+				err = chd->read_metadata(GDROM_TRACK_METADATA_TAG, toc.numtrks, metadata);
 
 			if (err)
 				break;
@@ -982,7 +1034,6 @@ std::error_condition cdrom_file::parse_metadata(chd_file *chd, toc &toc)
 		if (track->datasize == 0)
 			return chd_file::error::INVALID_DATA;
 
-		track->session = sessionnum - 1;
 		// extract the subtype and determine the subcode data size
 		track->subtype = CD_SUB_NONE;
 		track->subsize = 0;
@@ -1012,17 +1063,11 @@ std::error_condition cdrom_file::parse_metadata(chd_file *chd, toc &toc)
 
 		/* set the postgap info */
 		track->postgap = postgap;
-		lastmetaindex = metaindex; 
 	}
-
-	toc.numsessions = sessionnum;
-
-	if (toc.numsessions > 1)
-		toc.flags |= CD_FLAG_MULTISESSION;
 
 	/* if we got any tracks this way, we're done */
 	if (toc.numtrks > 0)
-		return std::error_condition();
+		return parse_session_metadata(*chd, toc);
 
 	osd_printf_info("toc.numtrks = %u?!\n", toc.numtrks);
 
@@ -1111,15 +1156,18 @@ std::error_condition cdrom_file::write_metadata(chd_file *chd, const toc &toc)
 		}
 
 		std::string metadata;
-		
+
 		if (toc.numsessions > 1 && sessionnum != toc.tracks[i].session)
 		{
-			metadata = util::string_format(CDROM_SESSION_METADATA_FORMAT, toc.tracks[i].session+1);
+			// sessions must start at 1 and run in order, or the CHD can't be read back
+			if (toc.tracks[i].session != sessionnum + 1)
+				return chd_file::error::INVALID_DATA;
+
+			metadata = util::string_format(CDROM_SESSION_METADATA_FORMAT, toc.tracks[i].session + 1, i + 1);
 			err = chd->write_metadata(CDROM_SESSION_METADATA_TAG, toc.tracks[i].session, metadata);
-	
 			if (err)
 				return err;
-		
+
 			sessionnum = toc.tracks[i].session;
 		}
 

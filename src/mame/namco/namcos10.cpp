@@ -15,6 +15,7 @@ Note! This document is a Work-In-Progress and will be updated from time to time 
 This document covers all the known Namco System 10 games, including....
 *Aim For Cash (AFC2 Ver.A)                                                    (C) Namco, 2004
 Ball Pom Line  (no sticker, ROM VER. B0 FEB 09 2005 15:29:02)                 (C) Namco, 2005
+Crayon Shin-chan Chocobi Hunter Shinnosuke (CCS1 Ver.A)                       (C) Namco, 2007
 Dice ROM (DCR 1 Ver.A)                                                        (C) Namco, 2004
 ***Drum Master                                                                (C) Namco, 2001
 ***Drum Master 2                                                              (C) Namco, 2001
@@ -291,6 +292,8 @@ This PCB is used on:
 Game (at end of driver for full title      )        Sticker       KEYCUS   ROMs Populated       CD            Notes
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 Ball Pom Line                                       missing       KC039A   8E, 8D               N/A           also has a Namco S10 MGEX10 8681960201 PCB
+Crayon Shin-chan Chocobi Hunter Shinnosuke          CCS1  Ver.A   KC049A   8E, 8D               N/A           also has a Namco S10 MGEX10 8681960201 PCB
+Dice ROM                                            DCR1  Ver.A   KC040A   8E, 8D               N/A           also has a Namco S10 MGEX10 8681960201 PCB
 GAHAHA Ippatsudou                                   GID2  Ver.A   KC005A   8E, 8D, 7E           N/A           also has a Namco System10 EXIO 8906960602 (8906970602) PCB. 2 analog joysticks
 GAHAHA Ippatsudou 2                                 GIS1  Ver.A   KC008A   8E, 8D, 7E           N/A           also has a Namco System10 EXIO 8906960602 (8906970602) PCB. 2 analog joysticks
 Gamshara                                            10021 Ver.A   KC020A   8E, 8D               N/A           I/O board = none
@@ -853,6 +856,7 @@ public:
 	{ }
 
 	void ns10_ballpom(machine_config &config) ATTR_COLD;
+	void ns10_ccshinch(machine_config &config) ATTR_COLD;
 	void ns10_chocovdr(machine_config &config) ATTR_COLD;
 	void ns10_dicerom(machine_config &config) ATTR_COLD;
 	void ns10_gahaha(machine_config &config) ATTR_COLD;
@@ -1914,6 +1918,46 @@ void namcos10_memn_state::ns10_ballpom(machine_config &config)
 
 	/* decrypter device (CPLD in hardware?) */
 	// BALLPOM_DECRYPTER(config, m_decrypter);
+}
+
+void namcos10_memn_state::ns10_ccshinch(machine_config &config)
+{
+	namcos10_memn_base(config);
+	namcos10_mgexio(config);
+	namcos10_nand_k9f5608u0d(config, 2);
+
+	m_unscrambler = [] (uint16_t data) { return bitswap<16>(data, 0xc, 0xf, 0xe, 0xd, 0x8, 0x9, 0xa, 0xb, 0x4, 0x5, 0x7, 0x6, 0x1, 0x0, 0x2, 0x3); };
+
+	NS10_TYPE2_DECRYPTER(config, m_decrypter, 0, ns10_type2_decrypter_device::ns10_crypto_logic{
+		{
+			0x0000e32fdcded960ULL, 0x00000ade625b13c5ULL, 0x0000d561a5799d2aULL, 0x00007053a520b848ULL,
+			0x0000000000000010ULL, 0x0000643a624f4823ULL, 0x0000c1c70c267ce5ULL, 0x0000d54dd95be36cULL,
+			0x0000e18cb036cf95ULL, 0x0000ddfad41b8be3ULL, 0x000004eaa39bc5abULL, 0x00004051fc6b67e7ULL,
+			0x0000d89f1fdd6dc2ULL, 0x000082ba75a160cbULL, 0x0000cd50d7f2dc05ULL, 0x0000e54a4da8ae45ULL,
+		},
+		{
+			0x0000f83cc8039960ULL, 0x000027f91e3f5bc5ULL, 0x00000a61e88e9d2bULL, 0x00002801895cb800ULL,
+			0x0000000000000002ULL, 0x00005b3c2c5e482aULL, 0x000079d146987ce1ULL, 0x00000a49c68fe36cULL,
+			0x00006cececc5eb95ULL, 0x0000b88d4ba499e3ULL, 0x0000b4ede599c5a9ULL, 0x0000fb01c0016777ULL,
+			0x00000fec78026ce2ULL, 0x0000158cf63d69cbULL, 0x00007e159001de45ULL, 0x0000d829a63d8e45ULL,
+		},
+		0xe3aa,
+		[] (uint64_t previous_cipherwords, uint64_t previous_plainwords) -> uint16_t
+		{
+			uint64_t previous_masks = previous_cipherwords ^ previous_plainwords;
+			return ((previous_masks >> 11) & (previous_masks >> 14) & 1) << 4;
+		},
+		[] (int iv) -> uint64_t
+		{
+			constexpr uint64_t values[16]{
+				0x0024b5ba, 0x001023aa, 0x002acee7, 0x001e5f8f,
+				0x000e5e4f, 0x0000226a, 0x000e5937, 0x00002512,
+				0x0034b47a, 0x001e58f7, 0x002ac99f, 0x001024d2,
+				0x0024b2c2, 0x003ac85f, 0x003acf27, 0x0034b302,
+			};
+			return values[iv & 0x0f];
+		}
+	});
 }
 
 void namcos10_memn_state::ns10_chocovdr(machine_config &config)
@@ -3860,6 +3904,17 @@ ROM_START( ballpom )
 	ROM_LOAD( "k9f2808u0c.8d", 0x0000000, 0x1080000, CRC(66041249) SHA1(16e21f5874aa53306921664073e79b814c954cd8) )
 ROM_END
 
+ROM_START( ccshinch )
+	ROM_REGION32_LE( 0x400000, "maincpu:rom", 0 )
+	ROM_FILL( 0x0000000, 0x400000, 0x55 )
+
+	ROM_REGION32_LE( 0x2100000, "nand0", 0 )
+	ROM_LOAD( "ccs1.8e", 0x0000000, 0x2100000, CRC(941940e2) SHA1(8a37953081eb11930b16dd61ecf9575f70b87f4c) )
+
+	ROM_REGION32_LE( 0x2100000, "nand1", 0 )
+	ROM_LOAD( "ccs1.8d", 0x0000000, 0x2100000, CRC(39504f70) SHA1(2ed7cc9c4f15622d17e6c3ec0cc01cecbb56f807) )
+ROM_END
+
 ROM_START( chocovdr )
 	ROM_REGION32_LE( 0x400000, "maincpu:rom", 0 )
 	ROM_FILL( 0x0000000, 0x400000, 0x55 )
@@ -3890,7 +3945,7 @@ ROM_START( dicerom )
 	ROM_REGION32_LE( 0x1080000, "nand1", 0 )
 	// The chip holds no game data and the game never selects it.
 	// Every block is the previous one shifted by one 16-bit word.
-	ROM_LOAD( "k9f2808u0c.8d", 0x0000000, 0x1080000, CRC(cd50578f) SHA1(6bba539f978edd629bcfb5ef8332ab5d3aed3d26) ) 
+	ROM_LOAD( "k9f2808u0c.8d", 0x0000000, 0x1080000, CRC(cd50578f) SHA1(6bba539f978edd629bcfb5ef8332ab5d3aed3d26) )
 ROM_END
 
 ROM_START( gahaha )
@@ -4182,10 +4237,10 @@ ROM_START( sekaikha )
 	ROM_FILL( 0x0000000, 0x400000, 0x55 )
 
 	ROM_REGION32_LE( 0x1080000, "nand0", 0 )
-	ROM_LOAD( "0.8e", 0x0000000, 0x1080000, BAD_DUMP CRC(e32c36ac) SHA1(d762723b6ecf65c8cb7c85c25d9a1fbbcdcfd27a) )
+	ROM_LOAD( "0.8e", 0x0000000, 0x1080000, CRC(a991dca5) SHA1(8387d0fb6c555b23748c262f277635b99ad0389d) )
 
 	ROM_REGION32_LE( 0x1080000, "nand1", 0 )
-	ROM_LOAD( "1.8d", 0x0000000, 0x1080000, BAD_DUMP CRC(7cb38ece) SHA1(e21fbc9ff09ca51e1857e32318b95107ae4b3f0b) )
+	ROM_LOAD( "1.8d", 0x0000000, 0x1080000, CRC(bf95251f) SHA1(21bcb05dc32b49f955ace6543bc5370621f0413b) )
 
 	ROM_REGION16_BE( 0x8000, "exio:nvram", 0 )
 	ROM_LOAD( "m48z35y.ic11", 0x0000, 0x8000, CRC(e0e52ffc) SHA1(557490e2f286773a945851f44ed0214de731cd75) )
@@ -4580,6 +4635,7 @@ GAME( 2005, ballpom,   0,        ns10_ballpom,   mgexio_medal, namcos10_memn_sta
 GAME( 2005, medalnt,   0,        ns10_medalnt,   namcos10,     namcos10_memn_state,  memn_driver_init, ROT0, "Namco",             "Medal no Tatsujin Doki! Ooatari-Darake no Sugoroku Matsuri (MTL1 SPR0B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // Jun 14 2005 17:12:31
 GAME( 2005, medalnta,  medalnt,  ns10_medalnt,   namcos10,     namcos10_memn_state,  memn_driver_init, ROT0, "Namco",             "Medal no Tatsujin Doki! Ooatari-Darake no Sugoroku Matsuri (MTL1 SPR0A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // Mar  8 2005 11:18:10
 GAME( 2006, keroro,    0,        ns10_keroro,    mgexio_medal, namcos10_memn_state,  memn_driver_init, ROT0, "Namco / Banpresto", "Keroro Gunsou: Pekopon Shinryaku Shirei...De Arimasu! (KRG1 Ver.A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // ケロロ軍曹　地球侵略指令…であります！
+GAME( 2007, ccshinch,  0,        ns10_ccshinch,  mgexio_medal, namcos10_memn_state,  memn_driver_init, ROT0, "Namco / Banpresto", "Crayon Shin-chan Chocobi Hunter Shinnosuke (CCS1 Ver.A)", MACHINE_NOT_WORKING ) // クレヨンしんちゃん　チョコビハンターしんのすけ CCS100-1-WP-MPR-0-A21 WED JAN 17 2007 22:11:54
 GAME( 2007, gegemdb,   0,        ns10_gegemdb,   mgexio_medal, namcos10_memn_state,  memn_driver_init, ROT0, "Namco",             "Gegege no Kitaro Yokai Yokocho Matsuri de Battle Ja (GYM1 Ver.A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // ゲゲゲの鬼太郎　妖怪横丁まつりでバトルじゃ GYM100-1-WP-MPR-0-A20 MON MAR 3 2008 14:47:17
 GAME( 2007, medalnt2,  0,        ns10_medalnt2,  namcos10,     namcos10_memn_state,  memn_driver_init, ROT0, "Namco",             "Medal no Tatsujin 2 Atsumare! Go! Go! Sugoroku Sentai Don Ranger Five (MTA1 STMPR0A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // メダルの達人2 あつまれ!ゴー!ゴー!双六戦隊ドンレンジャーファイブ MTA100-1-ST-MPR0-A00 2007/01/30 19:51:54
 

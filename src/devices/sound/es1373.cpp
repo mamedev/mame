@@ -167,6 +167,7 @@ void es1373_device::device_post_load()
 void es1373_device::device_reset()
 {
 	pci_device::device_reset();
+	m_irq_handler(0);
 	memset(m_es_regs, 0, sizeof(m_es_regs));
 	memset(m_ac97_regs, 0, sizeof(m_ac97_regs));
 	m_ac97_regs[0] = 0x0800;
