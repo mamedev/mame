@@ -236,8 +236,10 @@ void yamaha_dx9_state::mem_map(address_map &map)
 void yamaha_dx9_state::dx9(machine_config &config)
 {
 	// Initialise the HD63B03RP CPU.
-	// This oscillator frequency comes from the service manual.
-	HD6303R(config, m_maincpu, 9.4265_MHz_XTAL / 2);
+	// The CPU is clocked by a 3.77 MHz ceramic resonator (service manual parts list
+	// QU 005300, labelled on the DM board). The CPU divides its clock by 4
+	// (E = 0.9425 MHz).
+	HD6303R(config, m_maincpu, 3.77_MHz_XTAL);
 	m_maincpu->set_addrmap(AS_PROGRAM, &yamaha_dx9_state::mem_map);
 
 	// Unlike the DX7 only IO port 1 is used.
