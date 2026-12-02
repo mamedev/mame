@@ -129,6 +129,17 @@ public:
 	auto an6_cb() { return m_analog_cb[6].bind(); }
 	auto an7_cb() { return m_analog_cb[7].bind(); }
 
+	// serial I/O pins
+	auto txd0_cb() { return m_txd_cb[0].bind(); }
+	auto rts0_cb() { return m_rts_cb[0].bind(); }
+	auto clk0_cb() { return m_clk_cb[0].bind(); }
+	auto txd1_cb() { return m_txd_cb[1].bind(); }
+	auto rts1_cb() { return m_rts_cb[1].bind(); }
+	auto clk1_cb() { return m_clk_cb[1].bind(); }
+	template <int Uart> void rxd_w(int state);
+	template <int Uart> void cts_w(int state);
+	template <int Uart> void clk_w(int state);
+
 protected:
 	void ad_register_map(address_map &map) ATTR_COLD;
 	void uart0_register_map(address_map &map) ATTR_COLD;
@@ -152,24 +163,36 @@ protected:
 	uint8_t ad_sweep_r();
 	void ad_sweep_w(uint8_t data);
 	uint16_t ad_result_r(offs_t offset);
-	uint8_t uart0_mode_r();
-	void uart0_mode_w(uint8_t data);
-	uint8_t uart1_mode_r();
-	void uart1_mode_w(uint8_t data);
-	void uart0_baud_w(uint8_t data);
-	void uart1_baud_w(uint8_t data);
-	void uart0_tbuf_w(uint16_t data);
-	void uart1_tbuf_w(uint16_t data);
-	uint8_t uart0_ctrl_reg0_r();
-	void uart0_ctrl_reg0_w(uint8_t data);
-	uint8_t uart1_ctrl_reg0_r();
-	void uart1_ctrl_reg0_w(uint8_t data);
-	uint8_t uart0_ctrl_reg1_r();
-	void uart0_ctrl_reg1_w(uint8_t data);
-	uint8_t uart1_ctrl_reg1_r();
-	void uart1_ctrl_reg1_w(uint8_t data);
-	uint16_t uart0_rbuf_r();
-	uint16_t uart1_rbuf_r();
+	uint8_t serial_pins() const;
+	template <int Uart> uint8_t uart_mode_r();
+	template <int Uart> void uart_mode_w(uint8_t data);
+	template <int Uart> void uart_baud_w(uint8_t data);
+	template <int Uart> void uart_tbuf_w(offs_t offset, uint16_t data, uint16_t mem_mask);
+	template <int Uart> uint8_t uart_ctrl_reg0_r();
+	template <int Uart> void uart_ctrl_reg0_w(uint8_t data);
+	template <int Uart> uint8_t uart_ctrl_reg1_r();
+	template <int Uart> void uart_ctrl_reg1_w(uint8_t data);
+	template <int Uart> uint16_t uart_rbuf_r(offs_t offset, uint16_t mem_mask);
+	bool uart_sync(int n) const;
+	bool uart_async(int n) const;
+	bool uart_external_clock(int n) const;
+	int uart_data_bits(int n) const;
+	attotime uart_half_bit(int n) const;
+	void uart_set_txd(int n, int state);
+	void uart_set_clk(int n, int state);
+	void uart_update_rts(int n);
+	bool uart_transmit_ready(int n) const;
+	void uart_update_transmit(int n);
+	void uart_start_transmit(int n);
+	void uart_transmit_bit(int n);
+	void uart_transmit_edge(int n);
+	void uart_transmit_mid_bit(int n);
+	TIMER_CALLBACK_MEMBER(uart_transmit_tick);
+	void uart_receive_bit(int n);
+	void uart_receive_edge(int n);
+	TIMER_CALLBACK_MEMBER(uart_receive_tick);
+	void uart_receive_complete(int n, uint16_t data, uint8_t errors);
+	void uart_stop_receive(int n);
 	uint8_t count_start_r();
 	void count_start_w(uint8_t data);
 	void one_shot_start_w(uint8_t data);
@@ -204,6 +227,7 @@ protected:
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
+	virtual void device_clock_changed() override;
 
 	// device_execute_interface overrides
 	virtual uint64_t execute_clocks_to_cycles(uint64_t clocks) const noexcept override { return (clocks + 2 - 1) / 2; }
@@ -236,6 +260,11 @@ private:
 
 	// A-D callbacks
 	devcb_read16::array<8> m_analog_cb;
+
+	// serial I/O callbacks
+	devcb_write_line::array<2> m_txd_cb;
+	devcb_write_line::array<2> m_rts_cb;
+	devcb_write_line::array<2> m_clk_cb;
 
 	uint32_t m_a;         /* Accumulator */
 	uint32_t m_b;         /* holds high byte of accumulator */
@@ -290,6 +319,30 @@ private:
 	uint8_t m_uart_baud[2];
 	uint8_t m_uart_ctrl_reg0[2];
 	uint8_t m_uart_ctrl_reg1[2];
+	uint16_t m_uart_tbuf[2];
+	uint16_t m_uart_rbuf[2];
+	uint8_t m_uart_rxd[2];
+	uint8_t m_uart_cts[2];
+	uint8_t m_uart_clk[2];
+	uint8_t m_uart_txd[2];
+	uint8_t m_uart_rts[2];
+	uint8_t m_uart_clk_out[2];
+	uint32_t m_uart_tx_frame[2];    // bits to send, LSB first
+	uint8_t m_uart_tx_length[2];    // number of bits in the frame
+	uint8_t m_uart_tx_bit[2];       // bit being sent
+	bool m_uart_tx_clock[2];        // transmit clock is running
+	bool m_uart_tx_phase[2];        // second half of the bit
+	bool m_uart_tx_active[2];       // a frame is being sent
+	bool m_uart_tx_start[2];        // a frame starts with the next bit
+	uint32_t m_uart_tx_count[2];    // external clocks left in the half bit
+	uint16_t m_uart_rx_data[2];
+	uint8_t m_uart_rx_bit[2];
+	uint8_t m_uart_rx_errors[2];
+	bool m_uart_rx_phase[2];
+	bool m_uart_rx_active[2];
+	uint32_t m_uart_rx_count[2];
+	emu_timer *m_uart_tx_timer[2];
+	emu_timer *m_uart_rx_timer[2];
 
 	// timers
 	uint8_t m_count_start;

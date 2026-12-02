@@ -47,6 +47,7 @@
     Reference: 7700 Family Software User's Manual (instruction set)
                7702/7703 Family User's Manual (on-board peripherals)
            7720 Family User's Manual
+           M37730/M37732 Group User's Manual (serial I/O)
 
     Emulator by R. Belmont.
     Based on G65816 Emulator by Karl Stenrud.
@@ -66,6 +67,8 @@
 #include "m37710cm.h"
 #include "m37710il.h"
 
+#include <bit>
+
 // verbose logging for peripherals, etc.
 #define LOG_PORTS (1U << 1)
 #define LOG_AD    (1U << 2)
@@ -74,6 +77,21 @@
 #define LOG_INT   (1U << 5)
 //#define VERBOSE (LOG_GENERAL | LOG_PORTS | LOG_AD | LOG_UART | LOG_TIMER | LOG_INT)
 #include "logmacro.h"
+
+
+// count sources f2, f16, f64 and f512 of the timers and UARTs
+static constexpr int PRESCALERS[4] = { 2, 16, 64, 512 };
+
+// UART transmit/receive control register 0
+static constexpr uint8_t UART_TX_EMPTY      = 0x08;
+
+// UART transmit/receive control register 1
+static constexpr uint8_t UART_TBUF_EMPTY    = 0x02;
+static constexpr uint8_t UART_RBUF_FULL     = 0x08;
+static constexpr uint8_t UART_OVERRUN_ERROR = 0x10;
+static constexpr uint8_t UART_FRAMING_ERROR = 0x20;
+static constexpr uint8_t UART_PARITY_ERROR  = 0x40;
+static constexpr uint8_t UART_ERROR_SUM     = 0x80;
 
 
 DEFINE_DEVICE_TYPE(M37702M2, m37702m2_device, "m37702m2", "Mitsubishi M37702M2")
@@ -145,24 +163,24 @@ void m37710_cpu_device::ad_register_map(address_map &map)
 
 void m37710_cpu_device::uart0_register_map(address_map &map)
 {
-	map(0x000030, 0x000030).rw(FUNC(m37710_cpu_device::uart0_mode_r), FUNC(m37710_cpu_device::uart0_mode_w));
-	map(0x000031, 0x000031).w(FUNC(m37710_cpu_device::uart0_baud_w));
-	map(0x000032, 0x000033).w(FUNC(m37710_cpu_device::uart0_tbuf_w));
-	map(0x000034, 0x000034).rw(FUNC(m37710_cpu_device::uart0_ctrl_reg0_r), FUNC(m37710_cpu_device::uart0_ctrl_reg0_w));
-	map(0x000035, 0x000035).rw(FUNC(m37710_cpu_device::uart0_ctrl_reg1_r), FUNC(m37710_cpu_device::uart0_ctrl_reg1_w));
-	map(0x000036, 0x000037).r(FUNC(m37710_cpu_device::uart0_rbuf_r));
+	map(0x000030, 0x000030).rw(FUNC(m37710_cpu_device::uart_mode_r<0>), FUNC(m37710_cpu_device::uart_mode_w<0>));
+	map(0x000031, 0x000031).w(FUNC(m37710_cpu_device::uart_baud_w<0>));
+	map(0x000032, 0x000033).w(FUNC(m37710_cpu_device::uart_tbuf_w<0>));
+	map(0x000034, 0x000034).rw(FUNC(m37710_cpu_device::uart_ctrl_reg0_r<0>), FUNC(m37710_cpu_device::uart_ctrl_reg0_w<0>));
+	map(0x000035, 0x000035).rw(FUNC(m37710_cpu_device::uart_ctrl_reg1_r<0>), FUNC(m37710_cpu_device::uart_ctrl_reg1_w<0>));
+	map(0x000036, 0x000037).r(FUNC(m37710_cpu_device::uart_rbuf_r<0>));
 	map(0x000071, 0x000071).rw(FUNC(m37710_cpu_device::int_control_r<M37710_LINE_UART0XMIT>), FUNC(m37710_cpu_device::int_control_w<M37710_LINE_UART0XMIT>));
 	map(0x000072, 0x000072).rw(FUNC(m37710_cpu_device::int_control_r<M37710_LINE_UART0RECV>), FUNC(m37710_cpu_device::int_control_w<M37710_LINE_UART0RECV>));
 }
 
 void m37710_cpu_device::uart1_register_map(address_map &map)
 {
-	map(0x000038, 0x000038).rw(FUNC(m37710_cpu_device::uart1_mode_r), FUNC(m37710_cpu_device::uart1_mode_w));
-	map(0x000039, 0x000039).w(FUNC(m37710_cpu_device::uart1_baud_w));
-	map(0x00003a, 0x00003b).w(FUNC(m37710_cpu_device::uart1_tbuf_w));
-	map(0x00003c, 0x00003c).rw(FUNC(m37710_cpu_device::uart1_ctrl_reg0_r), FUNC(m37710_cpu_device::uart1_ctrl_reg0_w));
-	map(0x00003d, 0x00003d).rw(FUNC(m37710_cpu_device::uart1_ctrl_reg1_r), FUNC(m37710_cpu_device::uart1_ctrl_reg1_w));
-	map(0x00003e, 0x00003f).r(FUNC(m37710_cpu_device::uart1_rbuf_r));
+	map(0x000038, 0x000038).rw(FUNC(m37710_cpu_device::uart_mode_r<1>), FUNC(m37710_cpu_device::uart_mode_w<1>));
+	map(0x000039, 0x000039).w(FUNC(m37710_cpu_device::uart_baud_w<1>));
+	map(0x00003a, 0x00003b).w(FUNC(m37710_cpu_device::uart_tbuf_w<1>));
+	map(0x00003c, 0x00003c).rw(FUNC(m37710_cpu_device::uart_ctrl_reg0_r<1>), FUNC(m37710_cpu_device::uart_ctrl_reg0_w<1>));
+	map(0x00003d, 0x00003d).rw(FUNC(m37710_cpu_device::uart_ctrl_reg1_r<1>), FUNC(m37710_cpu_device::uart_ctrl_reg1_w<1>));
+	map(0x00003e, 0x00003f).r(FUNC(m37710_cpu_device::uart_rbuf_r<1>));
 	map(0x000073, 0x000073).rw(FUNC(m37710_cpu_device::int_control_r<M37710_LINE_UART1XMIT>), FUNC(m37710_cpu_device::int_control_w<M37710_LINE_UART1XMIT>));
 	map(0x000074, 0x000074).rw(FUNC(m37710_cpu_device::int_control_r<M37710_LINE_UART1RECV>), FUNC(m37710_cpu_device::int_control_w<M37710_LINE_UART1RECV>));
 }
@@ -339,6 +357,13 @@ m37710_cpu_device::m37710_cpu_device(const machine_config &mconfig, device_type 
 	, m_port_in_cb(*this, 0xff)
 	, m_port_out_cb(*this)
 	, m_analog_cb(*this, 0)
+	, m_txd_cb(*this)
+	, m_rts_cb(*this)
+	, m_clk_cb(*this)
+	, m_uart_mode{ 0, 0 }
+	, m_uart_rxd{ 1, 1 }
+	, m_uart_cts{ 0, 0 } // lets a machine without a CTS connection transmit
+	, m_uart_clk{ 1, 1 }
 {
 }
 
@@ -497,7 +522,6 @@ void m37710_cpu_device::m37710_recalc_timer(int timer)
 {
 	int tval;
 	attotime time;
-	static const int tscales[4] = { 2, 16, 64, 512 };
 
 	// check if enabled
 	if (BIT(m_count_start, timer))
@@ -517,7 +541,7 @@ void m37710_cpu_device::m37710_recalc_timer(int timer)
 			switch (m_timer_mode[timer] & 0x3)
 			{
 				case 0:         // timer mode
-					time = clocks_to_attotime(tscales[m_timer_mode[timer]>>6]);
+					time = clocks_to_attotime(PRESCALERS[m_timer_mode[timer]>>6]);
 					time *= (tval + 1);
 
 					LOGMASKED(LOG_TIMER, "Timer %d in timer mode, %f Hz\n", timer, 1.0 / time.as_double());
@@ -544,7 +568,7 @@ void m37710_cpu_device::m37710_recalc_timer(int timer)
 			switch (m_timer_mode[timer] & 0x3)
 			{
 				case 0:         // timer mode
-					time = clocks_to_attotime(tscales[m_timer_mode[timer]>>6]);
+					time = clocks_to_attotime(PRESCALERS[m_timer_mode[timer]>>6]);
 					time *= (tval + 1);
 
 					LOGMASKED(LOG_TIMER, "Timer %d in timer mode, %f Hz\n", timer, 1.0 / time.as_double());
@@ -592,6 +616,8 @@ void m37710_cpu_device::set_port_reg(int p, uint8_t data)
 	assert(p >= 0 && p < 11);
 
 	uint8_t d = m_port_dir[p];
+	if (p == 8)
+		d &= ~serial_pins();
 	if (d != 0)
 		m_port_out_cb[p](0, data & d, d);
 	m_port_regs[p] = data;
@@ -681,128 +707,500 @@ uint16_t m37710_cpu_device::ad_result_r(offs_t offset)
 	return result;
 }
 
-uint8_t m37710_cpu_device::uart0_mode_r()
-{
-	LOGMASKED(LOG_UART, "uart0_mode_r: UART0 transmit/recv mode = %x (PC=%x)\n", m_uart_mode[0], REG_PG | REG_PC);
+/*
+    Serial I/O
 
-	return m_uart_mode[0];
+    The baud rate generator divides f2, f16, f64 or f512 by n+1. The shift clock
+    is the BRG output divided by 2 in clock synchronous mode, and by 16 in UART
+    mode. A transmission starts one shift clock after its conditions are met; the
+    conditions for the next one are checked when the last bit starts, and the
+    transmission register is empty half a bit later.
+*/
+
+// port P8 pins used as serial outputs
+uint8_t m37710_cpu_device::serial_pins() const
+{
+	uint8_t pins = 0;
+	for (int n = 0; n < 2; n++)
+	{
+		if (!uart_sync(n) && !uart_async(n))
+			continue;
+
+		uint8_t p = 0x08; // TxD
+		if (BIT(m_uart_ctrl_reg0[n], 2))
+			p |= 0x01; // RTS
+		if (uart_sync(n) && !uart_external_clock(n))
+			p |= 0x02; // CLK
+		pins |= p << (n * 4);
+	}
+	return pins;
 }
 
-void m37710_cpu_device::uart0_mode_w(uint8_t data)
+bool m37710_cpu_device::uart_sync(int n) const
 {
-	LOGMASKED(LOG_UART, "uart0_mode_w %x: UART0 transmit/recv mode = %x\n", data, m_uart_mode[0]);
-
-	m_uart_mode[0] = data;
+	return (m_uart_mode[n] & 7) == 1;
 }
 
-uint8_t m37710_cpu_device::uart1_mode_r()
+bool m37710_cpu_device::uart_async(int n) const
 {
-	LOGMASKED(LOG_UART, "uart1_mode_r: UART1 transmit/recv mode = %x (PC=%x)\n", m_uart_mode[1], REG_PG | REG_PC);
-
-	return m_uart_mode[1];
+	return BIT(m_uart_mode[n], 2) && (m_uart_mode[n] & 7) != 7;
 }
 
-void m37710_cpu_device::uart1_mode_w(uint8_t data)
+bool m37710_cpu_device::uart_external_clock(int n) const
 {
-	LOGMASKED(LOG_UART, "uart1_mode_w %x: UART1 transmit/recv mode = %x\n", data, m_uart_mode[1]);
-
-	m_uart_mode[1] = data;
+	return BIT(m_uart_mode[n], 3);
 }
 
-void m37710_cpu_device::uart0_baud_w(uint8_t data)
+int m37710_cpu_device::uart_data_bits(int n) const
 {
-	LOGMASKED(LOG_UART, "uart0_baud_w %x: UART0 baud rate = %x\n", data, m_uart_baud[0]);
-
-	m_uart_baud[0] = data;
+	return uart_sync(n) ? 8 : (7 + (m_uart_mode[n] & 3));
 }
 
-void m37710_cpu_device::uart1_baud_w(uint8_t data)
+attotime m37710_cpu_device::uart_half_bit(int n) const
 {
-	LOGMASKED(LOG_UART, "uart1_baud_w %x: UART1 baud rate = %x\n", data, m_uart_baud[1]);
-
-	m_uart_baud[1] = data;
+	return clocks_to_attotime(u64(PRESCALERS[m_uart_ctrl_reg0[n] & 3]) * (m_uart_baud[n] + 1) * (uart_sync(n) ? 1 : 8));
 }
 
-void m37710_cpu_device::uart0_tbuf_w(uint16_t data)
+void m37710_cpu_device::uart_set_txd(int n, int state)
 {
-	LOGMASKED(LOG_UART, "uart0_tbuf_w %x: UART0 transmit buf\n", data);
+	if (m_uart_txd[n] != state)
+	{
+		m_uart_txd[n] = state;
+		m_txd_cb[n](state);
+	}
 }
 
-void m37710_cpu_device::uart1_tbuf_w(uint16_t data)
+void m37710_cpu_device::uart_set_clk(int n, int state)
 {
-	LOGMASKED(LOG_UART, "uart1_tbuf_w %x: UART1 transmit buf\n", data);
+	if (m_uart_clk_out[n] != state)
+	{
+		m_uart_clk_out[n] = state;
+		m_clk_cb[n](state);
+	}
 }
 
-uint8_t m37710_cpu_device::uart0_ctrl_reg0_r()
+void m37710_cpu_device::uart_update_rts(int n)
 {
-	LOGMASKED(LOG_UART, "uart0_ctrl_reg0_r: UART0 transmit/recv ctrl 0 = %x (PC=%x)\n", m_uart_ctrl_reg0[0], REG_PG | REG_PC);
+	int state = 1;
+	if ((uart_sync(n) || uart_async(n)) && BIT(m_uart_ctrl_reg0[n], 2))
+		state = (BIT(m_uart_ctrl_reg1[n], 2) && !m_uart_rx_active[n]) ? 0 : 1;
 
-	return m_uart_ctrl_reg0[0];
+	if (m_uart_rts[n] != state)
+	{
+		m_uart_rts[n] = state;
+		m_rts_cb[n](state);
+	}
 }
 
-void m37710_cpu_device::uart0_ctrl_reg0_w(uint8_t data)
+bool m37710_cpu_device::uart_transmit_ready(int n) const
 {
-	LOGMASKED(LOG_UART, "uart0_ctrl_reg0_w %x: UART0 transmit/recv ctrl 0 = %x\n", data, m_uart_ctrl_reg0[0]);
+	return (uart_sync(n) || uart_async(n))
+			&& BIT(m_uart_ctrl_reg1[n], 0)
+			&& !(m_uart_ctrl_reg1[n] & UART_TBUF_EMPTY)
+			&& (BIT(m_uart_ctrl_reg0[n], 2) || !m_uart_cts[n]);
+}
+
+// start the transmit clock when there is something to send
+void m37710_cpu_device::uart_update_transmit(int n)
+{
+	if (m_uart_tx_clock[n] || !uart_transmit_ready(n))
+		return;
+	if (uart_sync(n) && uart_external_clock(n))
+		return; // starts with the external clock
+
+	m_uart_tx_clock[n] = true;
+	m_uart_tx_phase[n] = false;
+	m_uart_tx_start[n] = true;
+	if (uart_external_clock(n))
+		m_uart_tx_count[n] = (m_uart_baud[n] + 1) * 8;
+	else
+		m_uart_tx_timer[n]->adjust(uart_half_bit(n), n);
+}
+
+void m37710_cpu_device::uart_start_transmit(int n)
+{
+	int const bits = uart_data_bits(n);
+	uint32_t const data = m_uart_tbuf[n] & util::make_bitmask<uint32_t>(bits);
+
+	if (uart_sync(n))
+	{
+		m_uart_tx_frame[n] = data;
+		m_uart_tx_length[n] = bits;
+		m_uart_rx_active[n] = BIT(m_uart_ctrl_reg1[n], 2);
+		m_uart_rx_data[n] = 0;
+	}
+	else
+	{
+		int length = 1 + bits;
+		uint32_t frame = data << 1;
+		if (BIT(m_uart_mode[n], 6))
+			frame |= uint32_t(BIT(std::popcount(data), 0) ^ BIT(~m_uart_mode[n], 5)) << length++;
+		for (int i = 0; i <= BIT(m_uart_mode[n], 4); i++)
+			frame |= 1 << length++;
+		m_uart_tx_frame[n] = frame;
+		m_uart_tx_length[n] = length;
+	}
+
+	LOGMASKED(LOG_UART, "UART%d transmits %03x\n", n, data);
+
+	m_uart_tx_active[n] = true;
+	m_uart_tx_start[n] = false;
+	m_uart_tx_bit[n] = 0;
+	m_uart_ctrl_reg0[n] &= ~UART_TX_EMPTY;
+	m_uart_ctrl_reg1[n] |= UART_TBUF_EMPTY;
+	uart_update_rts(n);
+	uart_transmit_bit(n);
+
+	m37710_set_irq_line(n ? M37710_LINE_UART1XMIT : M37710_LINE_UART0XMIT, ASSERT_LINE);
+	signal_interrupt_trigger();
+}
+
+void m37710_cpu_device::uart_transmit_bit(int n)
+{
+	if (uart_sync(n) && !uart_external_clock(n))
+		uart_set_clk(n, 0);
+	uart_set_txd(n, BIT(m_uart_tx_frame[n], m_uart_tx_bit[n]));
+
+	if (m_uart_tx_bit[n] == m_uart_tx_length[n] - 1)
+		m_uart_tx_start[n] = uart_transmit_ready(n);
+}
+
+// falling edge of the transmit clock
+void m37710_cpu_device::uart_transmit_edge(int n)
+{
+	if (m_uart_tx_active[n])
+	{
+		if (++m_uart_tx_bit[n] < m_uart_tx_length[n])
+		{
+			uart_transmit_bit(n);
+			return;
+		}
+		m_uart_tx_active[n] = false;
+	}
+
+	if (m_uart_tx_start[n])
+		uart_start_transmit(n);
+	else if (uart_transmit_ready(n))
+		m_uart_tx_start[n] = true;
+	else
+		m_uart_tx_clock[n] = false;
+}
+
+// rising edge of the transmit clock
+void m37710_cpu_device::uart_transmit_mid_bit(int n)
+{
+	if (!m_uart_tx_active[n])
+		return;
+
+	bool const last = m_uart_tx_bit[n] == m_uart_tx_length[n] - 1;
+	if (last)
+		m_uart_ctrl_reg0[n] |= UART_TX_EMPTY;
+
+	if (uart_sync(n))
+	{
+		if (!uart_external_clock(n))
+			uart_set_clk(n, 1);
+		if (m_uart_rx_active[n])
+		{
+			m_uart_rx_data[n] |= m_uart_rxd[n] << m_uart_tx_bit[n];
+			if (last)
+				uart_receive_complete(n, m_uart_rx_data[n], 0);
+		}
+	}
+}
+
+TIMER_CALLBACK_MEMBER(m37710_cpu_device::uart_transmit_tick)
+{
+	m_uart_tx_phase[param] = !m_uart_tx_phase[param];
+	if (m_uart_tx_phase[param])
+		uart_transmit_mid_bit(param);
+	else
+		uart_transmit_edge(param);
+
+	if (m_uart_tx_clock[param])
+		m_uart_tx_timer[param]->adjust(uart_half_bit(param), param);
+}
+
+// rising edge of the receive clock
+void m37710_cpu_device::uart_receive_bit(int n)
+{
+	int const bits = uart_data_bits(n);
+	int const parity = BIT(m_uart_mode[n], 6);
+	int const bit = m_uart_rx_bit[n]++;
+	int const state = m_uart_rxd[n];
+
+	if (bit == 0)
+	{
+		// the start bit must still be low
+		if (state)
+			uart_stop_receive(n);
+		return;
+	}
+
+	if (bit <= bits)
+	{
+		m_uart_rx_data[n] |= state << (bit - 1);
+		return;
+	}
+
+	if (parity && bit == bits + 1)
+	{
+		if (state != (BIT(std::popcount(m_uart_rx_data[n]), 0) ^ BIT(~m_uart_mode[n], 5)))
+			m_uart_rx_errors[n] |= UART_PARITY_ERROR;
+		return;
+	}
+
+	if (!state)
+		m_uart_rx_errors[n] |= UART_FRAMING_ERROR;
+
+	if (bit == bits + parity + 1 + BIT(m_uart_mode[n], 4))
+		uart_receive_complete(n, m_uart_rx_data[n], m_uart_rx_errors[n]);
+}
+
+void m37710_cpu_device::uart_receive_edge(int n)
+{
+	m_uart_rx_phase[n] = !m_uart_rx_phase[n];
+	if (m_uart_rx_phase[n])
+		uart_receive_bit(n);
+}
+
+TIMER_CALLBACK_MEMBER(m37710_cpu_device::uart_receive_tick)
+{
+	uart_receive_edge(param);
+
+	if (m_uart_rx_active[param])
+		m_uart_rx_timer[param]->adjust(uart_half_bit(param), param);
+}
+
+void m37710_cpu_device::uart_receive_complete(int n, uint16_t data, uint8_t errors)
+{
+	int const bits = uart_data_bits(n);
+	bool const msb = BIT(data, bits - 1);
+
+	uart_stop_receive(n);
+
+	// sleeping until the MSB is set
+	if (uart_async(n) && BIT(m_uart_mode[n], 7) && !msb)
+		return;
+
+	LOGMASKED(LOG_UART, "UART%d received %03x, errors %02x\n", n, data, errors);
+
+	bool const overrun = m_uart_ctrl_reg1[n] & UART_RBUF_FULL;
+	if (overrun)
+		errors |= UART_OVERRUN_ERROR;
+	if (errors && uart_async(n))
+		errors |= UART_ERROR_SUM;
+
+	// the unused bits read as the MSB
+	m_uart_rbuf[n] = msb ? ((data | (0x1ff << bits)) & 0x1ff) : data;
+	m_uart_ctrl_reg1[n] |= UART_RBUF_FULL | errors;
+
+	if (!overrun)
+	{
+		m37710_set_irq_line(n ? M37710_LINE_UART1RECV : M37710_LINE_UART0RECV, ASSERT_LINE);
+		signal_interrupt_trigger();
+	}
+}
+
+void m37710_cpu_device::uart_stop_receive(int n)
+{
+	m_uart_rx_active[n] = false;
+	m_uart_rx_timer[n]->adjust(attotime::never);
+	uart_update_rts(n);
+}
+
+template <int Uart>
+void m37710_cpu_device::rxd_w(int state)
+{
+	state = state ? 1 : 0;
+	if (m_uart_rxd[Uart] == state)
+		return;
+	m_uart_rxd[Uart] = state;
+
+	// the receive clock starts with the falling edge of the start bit
+	if (!state && uart_async(Uart) && BIT(m_uart_ctrl_reg1[Uart], 2) && !m_uart_rx_active[Uart])
+	{
+		m_uart_rx_active[Uart] = true;
+		m_uart_rx_phase[Uart] = false;
+		m_uart_rx_bit[Uart] = 0;
+		m_uart_rx_data[Uart] = 0;
+		m_uart_rx_errors[Uart] = 0;
+		if (uart_external_clock(Uart))
+			m_uart_rx_count[Uart] = (m_uart_baud[Uart] + 1) * 8;
+		else
+			m_uart_rx_timer[Uart]->adjust(uart_half_bit(Uart), Uart);
+		uart_update_rts(Uart);
+	}
+}
+
+template void m37710_cpu_device::rxd_w<0>(int state);
+template void m37710_cpu_device::rxd_w<1>(int state);
+
+template <int Uart>
+void m37710_cpu_device::cts_w(int state)
+{
+	m_uart_cts[Uart] = state ? 1 : 0;
+	uart_update_transmit(Uart);
+}
+
+template void m37710_cpu_device::cts_w<0>(int state);
+template void m37710_cpu_device::cts_w<1>(int state);
+
+template <int Uart>
+void m37710_cpu_device::clk_w(int state)
+{
+	state = state ? 1 : 0;
+	if (m_uart_clk[Uart] == state)
+		return;
+	m_uart_clk[Uart] = state;
+
+	if (!uart_external_clock(Uart))
+		return;
+
+	if (uart_sync(Uart))
+	{
+		if (state)
+			uart_transmit_mid_bit(Uart);
+		else
+		{
+			if (!m_uart_tx_active[Uart] || m_uart_tx_bit[Uart] == m_uart_tx_length[Uart] - 1)
+				m_uart_tx_start[Uart] = uart_transmit_ready(Uart);
+			uart_transmit_edge(Uart);
+		}
+	}
+	else if (uart_async(Uart) && !state)
+	{
+		// input of the baud rate generator
+		if (m_uart_tx_clock[Uart] && !--m_uart_tx_count[Uart])
+		{
+			m_uart_tx_count[Uart] = (m_uart_baud[Uart] + 1) * 8;
+			m_uart_tx_phase[Uart] = !m_uart_tx_phase[Uart];
+			if (m_uart_tx_phase[Uart])
+				uart_transmit_mid_bit(Uart);
+			else
+				uart_transmit_edge(Uart);
+		}
+		if (m_uart_rx_active[Uart] && !--m_uart_rx_count[Uart])
+		{
+			m_uart_rx_count[Uart] = (m_uart_baud[Uart] + 1) * 8;
+			uart_receive_edge(Uart);
+		}
+	}
+}
+
+template void m37710_cpu_device::clk_w<0>(int state);
+template void m37710_cpu_device::clk_w<1>(int state);
+
+template <int Uart>
+uint8_t m37710_cpu_device::uart_mode_r()
+{
+	if (!machine().side_effects_disabled())
+		LOGMASKED(LOG_UART, "uart%d_mode_r: UART%d transmit/recv mode = %x (PC=%x)\n", Uart, Uart, m_uart_mode[Uart], REG_PG | REG_PC);
+
+	return m_uart_mode[Uart];
+}
+
+template <int Uart>
+void m37710_cpu_device::uart_mode_w(uint8_t data)
+{
+	LOGMASKED(LOG_UART, "uart%d_mode_w %x: UART%d transmit/recv mode = %x\n", Uart, data, Uart, m_uart_mode[Uart]);
+
+	if (m_uart_mode[Uart] == data)
+		return;
+
+	bool const changed = (m_uart_mode[Uart] ^ data) & 0x0f;
+	m_uart_mode[Uart] = data;
+	if (changed)
+	{
+		// changing the mode or the clock ends any transfer
+		m_uart_tx_clock[Uart] = false;
+		m_uart_tx_active[Uart] = false;
+		m_uart_tx_start[Uart] = false;
+		m_uart_tx_timer[Uart]->adjust(attotime::never);
+		m_uart_ctrl_reg0[Uart] |= UART_TX_EMPTY;
+		uart_stop_receive(Uart);
+		uart_set_txd(Uart, 1);
+		uart_set_clk(Uart, 1);
+		uart_update_transmit(Uart);
+	}
+}
+
+template <int Uart>
+void m37710_cpu_device::uart_baud_w(uint8_t data)
+{
+	LOGMASKED(LOG_UART, "uart%d_baud_w %x: UART%d baud rate = %x\n", Uart, data, Uart, m_uart_baud[Uart]);
+
+	m_uart_baud[Uart] = data;
+}
+
+template <int Uart>
+void m37710_cpu_device::uart_tbuf_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	LOGMASKED(LOG_UART, "uart%d_tbuf_w %x: UART%d transmit buf\n", Uart, data, Uart);
+
+	COMBINE_DATA(&m_uart_tbuf[Uart]);
+	if (ACCESSING_BITS_0_7)
+	{
+		m_uart_ctrl_reg1[Uart] &= ~UART_TBUF_EMPTY;
+		uart_update_transmit(Uart);
+	}
+}
+
+template <int Uart>
+uint8_t m37710_cpu_device::uart_ctrl_reg0_r()
+{
+	if (!machine().side_effects_disabled())
+		LOGMASKED(LOG_UART, "uart%d_ctrl_reg0_r: UART%d transmit/recv ctrl 0 = %x (PC=%x)\n", Uart, Uart, m_uart_ctrl_reg0[Uart], REG_PG | REG_PC);
+
+	return m_uart_ctrl_reg0[Uart];
+}
+
+template <int Uart>
+void m37710_cpu_device::uart_ctrl_reg0_w(uint8_t data)
+{
+	LOGMASKED(LOG_UART, "uart%d_ctrl_reg0_w %x: UART%d transmit/recv ctrl 0 = %x\n", Uart, data, Uart, m_uart_ctrl_reg0[Uart]);
 
 	// Tx empty flag is read-only
-	m_uart_ctrl_reg0[0] = (data & ~8) | (m_uart_ctrl_reg0[0] & 8);
+	m_uart_ctrl_reg0[Uart] = (data & ~UART_TX_EMPTY) | (m_uart_ctrl_reg0[Uart] & UART_TX_EMPTY);
+	uart_update_rts(Uart);
+	uart_update_transmit(Uart);
 }
 
-uint8_t m37710_cpu_device::uart1_ctrl_reg0_r()
+template <int Uart>
+uint8_t m37710_cpu_device::uart_ctrl_reg1_r()
 {
-	LOGMASKED(LOG_UART, "uart1_ctrl_reg0_r: UART1 transmit/recv ctrl 0 = %x (PC=%x)\n", m_uart_ctrl_reg0[1], REG_PG | REG_PC);
+	if (!machine().side_effects_disabled())
+		LOGMASKED(LOG_UART, "uart%d_ctrl_reg1_r: UART%d transmit/recv ctrl 1 = %x (PC=%x)\n", Uart, Uart, m_uart_ctrl_reg1[Uart], REG_PG | REG_PC);
 
-	return m_uart_ctrl_reg0[1];
+	return m_uart_ctrl_reg1[Uart];
 }
 
-void m37710_cpu_device::uart1_ctrl_reg0_w(uint8_t data)
+template <int Uart>
+void m37710_cpu_device::uart_ctrl_reg1_w(uint8_t data)
 {
-	LOGMASKED(LOG_UART, "uart1_ctrl_reg0_w %x: UART1 transmit/recv ctrl 0 = %x\n", data, m_uart_ctrl_reg0[1]);
+	LOGMASKED(LOG_UART, "uart%d_ctrl_reg1_w %x: UART%d transmit/recv ctrl 1 = %x\n", Uart, data, Uart, m_uart_ctrl_reg1[Uart]);
 
-	// Tx empty flag is read-only
-	m_uart_ctrl_reg0[1] = (data & ~8) | (m_uart_ctrl_reg0[1] & 8);
+	// disabling the receiver clears its flags
+	m_uart_ctrl_reg1[Uart] = (m_uart_ctrl_reg1[Uart] & (BIT(data, 2) ? 0xfa : UART_TBUF_EMPTY)) | (data & 0x05);
+	if (!BIT(data, 2))
+		uart_stop_receive(Uart);
+	uart_update_rts(Uart);
+	uart_update_transmit(Uart);
 }
 
-uint8_t m37710_cpu_device::uart0_ctrl_reg1_r()
+template <int Uart>
+uint16_t m37710_cpu_device::uart_rbuf_r(offs_t offset, uint16_t mem_mask)
 {
-	LOGMASKED(LOG_UART, "uart0_ctrl_reg1_r: UART0 transmit/recv ctrl 1 = %x (PC=%x)\n", m_uart_ctrl_reg1[0], REG_PG | REG_PC);
+	if (!machine().side_effects_disabled())
+	{
+		LOGMASKED(LOG_UART, "uart%d_rbuf_r: UART%d recv buf (PC=%x)\n", Uart, Uart, REG_PG | REG_PC);
 
-	return m_uart_ctrl_reg1[0];
-}
+		// reading the low byte clears the flags
+		if (ACCESSING_BITS_0_7)
+			m_uart_ctrl_reg1[Uart] &= ~(UART_RBUF_FULL | UART_OVERRUN_ERROR | UART_FRAMING_ERROR | UART_PARITY_ERROR | UART_ERROR_SUM);
+	}
 
-void m37710_cpu_device::uart0_ctrl_reg1_w(uint8_t data)
-{
-	LOGMASKED(LOG_UART, "uart0_ctrl_reg1_w %x: UART0 transmit/recv ctrl 1 = %x\n", data, m_uart_ctrl_reg1[0]);
-
-	m_uart_ctrl_reg1[0] = (m_uart_ctrl_reg1[0] & (BIT(data, 2) ? 0xfa : 0x0a)) | (data & 0x05);
-}
-
-uint8_t m37710_cpu_device::uart1_ctrl_reg1_r()
-{
-	LOGMASKED(LOG_UART, "uart1_ctrl_reg1_r: UART1 transmit/recv ctrl 1 = %x (PC=%x)\n", m_uart_ctrl_reg1[1], REG_PG | REG_PC);
-
-	return m_uart_ctrl_reg1[1];
-}
-
-void m37710_cpu_device::uart1_ctrl_reg1_w(uint8_t data)
-{
-	LOGMASKED(LOG_UART, "uart1_ctrl_reg1_w %x: UART1 transmit/recv ctrl 1 = %x\n", data, m_uart_ctrl_reg1[1]);
-
-	m_uart_ctrl_reg1[1] = (m_uart_ctrl_reg1[1] & (BIT(data, 2) ? 0xfa : 0x0a)) | (data & 0x05);
-}
-
-uint16_t m37710_cpu_device::uart0_rbuf_r()
-{
-	LOGMASKED(LOG_UART, "uart0_rbuf_r: UART0 recv buf (PC=%x)\n", REG_PG | REG_PC);
-
-	return 0;
-}
-
-uint16_t m37710_cpu_device::uart1_rbuf_r()
-{
-	LOGMASKED(LOG_UART, "uart1_rbuf_r: UART1 recv buf (PC=%x)\n", REG_PG | REG_PC);
-
-	return 0;
+	return m_uart_rbuf[Uart];
 }
 
 uint8_t m37710_cpu_device::count_start_r()
@@ -1129,8 +1527,15 @@ void m37710_cpu_device::device_reset()
 	for (i = 0; i < 2; i++)
 	{
 		m_uart_mode[i] = 0;
-		m_uart_ctrl_reg0[i] = (m_uart_ctrl_reg0[i] & 0xe0) | 8;
-		m_uart_ctrl_reg1[i] = 2;
+		m_uart_ctrl_reg0[i] = (m_uart_ctrl_reg0[i] & 0xe0) | UART_TX_EMPTY;
+		m_uart_ctrl_reg1[i] = UART_TBUF_EMPTY;
+		m_uart_tx_clock[i] = false;
+		m_uart_tx_active[i] = false;
+		m_uart_tx_start[i] = false;
+		m_uart_tx_timer[i]->adjust(attotime::never);
+		uart_stop_receive(i);
+		uart_set_txd(i, 1);
+		uart_set_clk(i, 1);
 	}
 
 	// timers
@@ -1177,6 +1582,23 @@ void m37710_cpu_device::device_reset()
 
 	/* Fetch the reset vector */
 	REG_PC = m37710_read_16(0xfffe);
+}
+
+void m37710_cpu_device::device_clock_changed()
+{
+	if (!started())
+		return;
+
+	// restart the half bits in progress, as they may be waiting for a clock that had stopped
+	for (int i = 0; i < 2; i++)
+	{
+		if (uart_external_clock(i))
+			continue;
+		if (m_uart_tx_clock[i])
+			m_uart_tx_timer[i]->adjust(uart_half_bit(i), i);
+		if (m_uart_rx_active[i] && uart_async(i))
+			m_uart_rx_timer[i]->adjust(uart_half_bit(i), i);
+	}
 }
 
 /* Execute some instructions */
@@ -1326,10 +1748,28 @@ void m37710_cpu_device::device_start()
 	m_ad_control = 0;
 	m_ad_sweep = 0;
 	std::fill(std::begin(m_ad_result), std::end(m_ad_result), 0);
-	std::fill(std::begin(m_uart_mode), std::end(m_uart_mode), 0);
 	std::fill(std::begin(m_uart_baud), std::end(m_uart_baud), 0);
 	std::fill(std::begin(m_uart_ctrl_reg0), std::end(m_uart_ctrl_reg0), 0);
 	std::fill(std::begin(m_uart_ctrl_reg1), std::end(m_uart_ctrl_reg1), 0);
+	std::fill(std::begin(m_uart_tbuf), std::end(m_uart_tbuf), 0);
+	std::fill(std::begin(m_uart_rbuf), std::end(m_uart_rbuf), 0);
+	std::fill(std::begin(m_uart_txd), std::end(m_uart_txd), 1);
+	std::fill(std::begin(m_uart_rts), std::end(m_uart_rts), 1);
+	std::fill(std::begin(m_uart_clk_out), std::end(m_uart_clk_out), 1);
+	std::fill(std::begin(m_uart_tx_frame), std::end(m_uart_tx_frame), 0);
+	std::fill(std::begin(m_uart_tx_length), std::end(m_uart_tx_length), 0);
+	std::fill(std::begin(m_uart_tx_bit), std::end(m_uart_tx_bit), 0);
+	std::fill(std::begin(m_uart_tx_clock), std::end(m_uart_tx_clock), false);
+	std::fill(std::begin(m_uart_tx_phase), std::end(m_uart_tx_phase), false);
+	std::fill(std::begin(m_uart_tx_active), std::end(m_uart_tx_active), false);
+	std::fill(std::begin(m_uart_tx_start), std::end(m_uart_tx_start), false);
+	std::fill(std::begin(m_uart_tx_count), std::end(m_uart_tx_count), 0);
+	std::fill(std::begin(m_uart_rx_data), std::end(m_uart_rx_data), 0);
+	std::fill(std::begin(m_uart_rx_bit), std::end(m_uart_rx_bit), 0);
+	std::fill(std::begin(m_uart_rx_errors), std::end(m_uart_rx_errors), 0);
+	std::fill(std::begin(m_uart_rx_phase), std::end(m_uart_rx_phase), false);
+	std::fill(std::begin(m_uart_rx_active), std::end(m_uart_rx_active), false);
+	std::fill(std::begin(m_uart_rx_count), std::end(m_uart_rx_count), 0);
 	m_count_start = 0;
 	m_one_shot_start = 0;
 	m_up_down_reg = 0;
@@ -1355,6 +1795,12 @@ void m37710_cpu_device::device_start()
 	}
 
 	m_ad_timer = timer_alloc(FUNC(m37710_cpu_device::ad_timer_cb), this);
+
+	for (int i = 0; i < 2; i++)
+	{
+		m_uart_tx_timer[i] = timer_alloc(FUNC(m37710_cpu_device::uart_transmit_tick), this);
+		m_uart_rx_timer[i] = timer_alloc(FUNC(m37710_cpu_device::uart_receive_tick), this);
+	}
 
 	save_item(NAME(m_a));
 	save_item(NAME(m_b));
@@ -1397,6 +1843,28 @@ void m37710_cpu_device::device_start()
 	save_item(NAME(m_uart_baud));
 	save_item(NAME(m_uart_ctrl_reg0));
 	save_item(NAME(m_uart_ctrl_reg1));
+	save_item(NAME(m_uart_tbuf));
+	save_item(NAME(m_uart_rbuf));
+	save_item(NAME(m_uart_rxd));
+	save_item(NAME(m_uart_cts));
+	save_item(NAME(m_uart_clk));
+	save_item(NAME(m_uart_txd));
+	save_item(NAME(m_uart_rts));
+	save_item(NAME(m_uart_clk_out));
+	save_item(NAME(m_uart_tx_frame));
+	save_item(NAME(m_uart_tx_length));
+	save_item(NAME(m_uart_tx_bit));
+	save_item(NAME(m_uart_tx_clock));
+	save_item(NAME(m_uart_tx_phase));
+	save_item(NAME(m_uart_tx_active));
+	save_item(NAME(m_uart_tx_start));
+	save_item(NAME(m_uart_tx_count));
+	save_item(NAME(m_uart_rx_data));
+	save_item(NAME(m_uart_rx_bit));
+	save_item(NAME(m_uart_rx_errors));
+	save_item(NAME(m_uart_rx_phase));
+	save_item(NAME(m_uart_rx_active));
+	save_item(NAME(m_uart_rx_count));
 	save_item(NAME(m_count_start));
 	save_item(NAME(m_one_shot_start));
 	save_item(NAME(m_up_down_reg));
