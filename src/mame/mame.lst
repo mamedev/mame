@@ -32700,6 +32700,9 @@ nostk
 @source:misc/mcm70.cpp
 mcm70
 
+@source:misc/megacrane.cpp
+megacrane
+
 @source:misc/megaphx.cpp
 afterwar
 hamboy
@@ -44482,9 +44485,6 @@ apvm110a
 
 @source:skeleton/mcc1.cpp
 mcc1
-
-@source:skeleton/megacrane.cpp
-megacrane
 
 @source:skeleton/mes.cpp
 mes
