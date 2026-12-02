@@ -16,6 +16,8 @@ M37710 CPU Emulator v0.1
 
 #include "m7700ds.h"
 
+#include <array>
+
 
 /* ======================================================================== */
 /* =============================== DEFINES ================================ */
@@ -303,6 +305,7 @@ private:
 	memory_access<24, 1, 0, ENDIANNESS_LITTLE>::cache m_cache;
 	memory_access<24, 1, 0, ENDIANNESS_LITTLE>::specific m_program;
 	uint32_t m_stopped;       /* Sets how the CPU is stopped */
+	attotime m_stop_remaining[13]; // time left in the oscillator timers during STP
 
 	// ports
 	uint8_t m_port_regs[11];
@@ -427,6 +430,9 @@ private:
 	int m37710i_execute_M0X1(int cycles);
 	int m37710i_execute_M1X0(int cycles);
 	int m37710i_execute_M1X1(int cycles);
+	std::array<emu_timer *, 13> oscillator_timers() const;
+	void stop_oscillator();
+	void start_oscillator();
 	void m37710i_update_irqs();
 	void m37710_set_pc(unsigned val);
 	unsigned m37710_get_sp();

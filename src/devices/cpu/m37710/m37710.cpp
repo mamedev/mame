@@ -82,6 +82,9 @@
 // count sources f2, f16, f64 and f512 of the timers and UARTs
 static constexpr int PRESCALERS[4] = { 2, 16, 64, 512 };
 
+// internal clocks until the CPU restarts after STP: the watchdog timer counts 2048 cycles of f32
+static constexpr int STOP_RESTART_CLOCKS = 2048 * 32 / 2;
+
 // UART transmit/receive control register 0
 static constexpr uint8_t UART_TX_EMPTY      = 0x08;
 
@@ -807,6 +810,8 @@ void m37710_cpu_device::uart_update_transmit(int n)
 		return;
 	if (uart_sync(n) && uart_external_clock(n))
 		return; // starts with the external clock
+	if ((CPU_STOPPED & STOP_LEVEL_STOP) && !uart_external_clock(n))
+		return;
 
 	m_uart_tx_clock[n] = true;
 	m_uart_tx_phase[n] = false;
@@ -1020,6 +1025,9 @@ void m37710_cpu_device::rxd_w(int state)
 	// the receive clock starts with the falling edge of the start bit
 	if (!state && uart_async(Uart) && BIT(m_uart_ctrl_reg1[Uart], 2) && !m_uart_rx_active[Uart])
 	{
+		if ((CPU_STOPPED & STOP_LEVEL_STOP) && !uart_external_clock(Uart))
+			return;
+
 		m_uart_rx_active[Uart] = true;
 		m_uart_rx_phase[Uart] = false;
 		m_uart_rx_bit[Uart] = 0;
@@ -1438,6 +1446,41 @@ const m37710_cpu_device::execute_func m37710_cpu_device::m37710i_execute[4] =
 
 /* internal functions */
 
+// the timers that run from the oscillator
+std::array<emu_timer *, 13> m37710_cpu_device::oscillator_timers() const
+{
+	std::array<emu_timer *, 13> timers;
+	std::copy(std::begin(m_timers), std::end(m_timers), timers.begin());
+	std::copy(std::begin(m_uart_tx_timer), std::end(m_uart_tx_timer), timers.begin() + 8);
+	std::copy(std::begin(m_uart_rx_timer), std::end(m_uart_rx_timer), timers.begin() + 10);
+	timers[12] = m_ad_timer;
+	return timers;
+}
+
+void m37710_cpu_device::stop_oscillator()
+{
+	CPU_STOPPED |= STOP_LEVEL_STOP;
+
+	auto const timers = oscillator_timers();
+	for (int i = 0; i < timers.size(); i++)
+	{
+		m_stop_remaining[i] = timers[i]->remaining();
+		timers[i]->adjust(attotime::never, timers[i]->param());
+	}
+}
+
+void m37710_cpu_device::start_oscillator()
+{
+	CPU_STOPPED &= ~STOP_LEVEL_STOP;
+
+	auto const timers = oscillator_timers();
+	for (int i = 0; i < timers.size(); i++)
+		timers[i]->adjust(m_stop_remaining[i], timers[i]->param());
+
+	for (int i = 0; i < 2; i++)
+		uart_update_transmit(i);
+}
+
 void m37710_cpu_device::m37710i_update_irqs()
 {
 	int curirq, pending = LINE_IRQ;
@@ -1480,6 +1523,11 @@ void m37710_cpu_device::m37710i_update_irqs()
 
 		// make sure we're running to service the interrupt
 		CPU_STOPPED &= ~STOP_LEVEL_WAI;
+		if (CPU_STOPPED & STOP_LEVEL_STOP)
+		{
+			start_oscillator();
+			CLK(STOP_RESTART_CLOCKS);
+		}
 
 		// auto-clear line
 		m37710_set_irq_line(wantedIRQ, CLEAR_LINE);
@@ -1746,6 +1794,7 @@ void m37710_cpu_device::device_start()
 	m_im4 = 0;
 	m_irq_delay = 0;
 	m_stopped = 0;
+	std::fill(std::begin(m_stop_remaining), std::end(m_stop_remaining), attotime::never);
 	std::fill(std::begin(m_port_regs), std::end(m_port_regs), 0);
 	std::fill(std::begin(m_port_dir), std::end(m_port_dir), 0);
 	m_ad_control = 0;
@@ -1837,6 +1886,7 @@ void m37710_cpu_device::device_start()
 	save_item(NAME(m_im4));
 	save_item(NAME(m_irq_delay));
 	save_item(NAME(m_stopped));
+	save_item(NAME(m_stop_remaining));
 	save_item(NAME(m_port_regs));
 	save_item(NAME(m_port_dir));
 	save_item(NAME(m_ad_control));
