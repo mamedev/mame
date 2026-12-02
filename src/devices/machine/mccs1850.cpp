@@ -12,7 +12,7 @@
 
     - auto restart
     - test mode
-    - MC68HC68T1 alarm and periodic interrupts
+    - MC68HC68T1 periodic and power sense interrupts, watchdog
 
 */
 
@@ -110,6 +110,9 @@ enum : offs_t
 	T1_DATE = 0x24,
 	T1_MONTH = 0x25,
 	T1_YEAR = 0x26,
+	T1_ALARM_SECONDS = 0x28,
+	T1_ALARM_MINUTES = 0x29,
+	T1_ALARM_HOURS = 0x2a,
 	T1_STATUS = 0x30,
 	T1_CLOCK_CONTROL = 0x31,
 	T1_INTERRUPT_CONTROL = 0x32
@@ -121,7 +124,13 @@ enum : uint8_t
 	T1_HOURS_12 = 0x80,         // hours: 12-hour mode
 	T1_HOURS_PM = 0x20,         // hours: PM in 12-hour mode
 	T1_CLOCK_START = 0x80,      // clock control: start
-	T1_POWER_DOWN = 0x40        // interrupt control: power down
+	T1_POWER_DOWN = 0x40,       // interrupt control: power down
+	T1_ALARM_ENABLE = 0x10,     // interrupt control: alarm
+	T1_FIRST_TIME_UP = 0x10,    // status: first time up
+	T1_INTERRUPT_TRUE = 0x08,   // status: interrupt true
+	T1_POWER_SENSE = 0x04,      // status: power sense interrupt
+	T1_ALARM = 0x02,            // status: alarm interrupt
+	T1_ALARM_HOURS_MASK = 0x3f  // alarm hours: the mode bits don't care
 };
 
 } // anonymous namespace
@@ -328,6 +337,23 @@ inline void mc68hc68t1_device::decode_calendar(offs_t offset)
 
 
 //-------------------------------------------------
+//  update_clock_timer - while the clock is stopped
+//  the divider is held in reset, so a full second
+//  follows the start
+//-------------------------------------------------
+
+void mc68hc68t1_device::update_clock_timer()
+{
+	const bool start = m_ram[T1_CLOCK_CONTROL] & T1_CLOCK_START;
+	if (start == m_clock_timer->expire().is_never())
+	{
+		const attotime second = attotime::from_ticks(32768, clock());
+		m_clock_timer->adjust(start ? second : attotime::never, 0, second);
+	}
+}
+
+
+//-------------------------------------------------
 //  registers_updated - set the RTC from the
 //  MC68HC68T1 calendar registers
 //-------------------------------------------------
@@ -345,7 +371,16 @@ void mc68hc68t1_device::registers_updated()
 
 uint8_t mc68hc68t1_device::read_register(offs_t offset)
 {
-	return m_ram[offset];
+	const uint8_t data = m_ram[offset];
+
+	if ((offset == T1_STATUS) && !machine().side_effects_disabled())
+	{
+		// reading clears all bits except power sense, and releases the interrupt output
+		m_ram[T1_STATUS] &= T1_POWER_SENSE;
+		int_cb(0);
+	}
+
+	return data;
 }
 
 
@@ -362,7 +397,7 @@ void mc68hc68t1_device::write_register(offs_t offset, uint8_t data)
 	if ((offset >= T1_SECONDS) && (offset <= T1_YEAR))
 		decode_calendar(offset);
 	else if (offset == T1_CLOCK_CONTROL)
-		m_clock_timer->enable(data & T1_CLOCK_START);
+		update_clock_timer();
 	else if ((offset == T1_INTERRUPT_CONTROL) && (data & T1_POWER_DOWN))
 		set_pse_line(false);
 }
@@ -396,6 +431,22 @@ offs_t mc68hc68t1_device::next_address(offs_t offset) const
 TIMER_CALLBACK_MEMBER(mc68hc68t1_device::advance_seconds)
 {
 	device_rtc_interface::advance_seconds();
+
+	if ((m_ram[T1_INTERRUPT_CONTROL] & T1_ALARM_ENABLE)
+			&& (m_ram[T1_SECONDS] == m_ram[T1_ALARM_SECONDS])
+			&& (m_ram[T1_MINUTES] == m_ram[T1_ALARM_MINUTES])
+			&& !((m_ram[T1_HOURS] ^ m_ram[T1_ALARM_HOURS]) & T1_ALARM_HOURS_MASK))
+	{
+		m_ram[T1_STATUS] |= T1_ALARM | T1_INTERRUPT_TRUE;
+		int_cb(1);
+
+		// an interrupt ends power down
+		if (m_ram[T1_INTERRUPT_CONTROL] & T1_POWER_DOWN)
+		{
+			m_ram[T1_INTERRUPT_CONTROL] &= ~T1_POWER_DOWN;
+			set_pse_line(true);
+		}
+	}
 }
 
 
@@ -522,12 +573,6 @@ void mccs1850_device::device_reset()
 	m_ram[REGISTER_CONTROL] = 0x00;
 }
 
-void mc68hc68t1_device::device_reset()
-{
-	m_ram[T1_STATUS] = 0;
-	m_ram[T1_INTERRUPT_CONTROL] = 0;
-}
-
 
 //-------------------------------------------------
 //  device_post_load - device-specific post-load
@@ -562,7 +607,13 @@ void mc68hc68t1_device::nvram_default()
 	motorola_serial_rtc_device_base::nvram_default();
 
 	m_ram[T1_HOURS] = 0; // 24-hour mode
+
+	// power-on reset
+	m_ram[T1_STATUS] = T1_FIRST_TIME_UP;
+	m_ram[T1_CLOCK_CONTROL] = 0;
+	m_ram[T1_INTERRUPT_CONTROL] = 0;
 	registers_updated();
+	update_clock_timer();
 }
 
 
@@ -582,7 +633,10 @@ bool mc68hc68t1_device::nvram_read(util::read_stream &file)
 	if (!motorola_serial_rtc_device_base::nvram_read(file))
 		return false;
 
+	// the battery keeps the registers, restoring power ends power down
+	m_ram[T1_INTERRUPT_CONTROL] &= ~T1_POWER_DOWN;
 	registers_updated();
+	update_clock_timer();
 	return true;
 }
 
@@ -611,6 +665,7 @@ void motorola_serial_rtc_device_base::ce_w(int state)
 	{
 		m_state = STATE_ADDRESS;
 		m_bits = 0;
+		m_sdo = 1; // high impedance
 	}
 }
 
@@ -621,7 +676,11 @@ void motorola_serial_rtc_device_base::ce_w(int state)
 
 void motorola_serial_rtc_device_base::sck_w(int state)
 {
-	if (!m_ce) return;
+	if (!m_ce)
+	{
+		m_sck = state;
+		return;
+	}
 
 	switch (m_state)
 	{
