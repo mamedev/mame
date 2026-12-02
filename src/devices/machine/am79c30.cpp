@@ -4,16 +4,15 @@
 
     AMD Am79C30A Digital Subscriber Controller (DSC)
 
-    Implemented: registers, interrupts, power modes, MCLK, hookswitch, line
-    activation, the D-channel data link controller, the B-channel multiplexer
-    and the main audio processor.
-
     References: AMD publication 09893, rev. E (1992/93 Telecommunications
     Products data book) and rev. H (December 1998); CCITT Recommendation
     I.430 (1988); ITU-T Recommendation G.711
 
     The S interface is exchanged at the level of INFO signals and D-channel
     bits, and B-channel bytes; the pseudo-ternary line code isn't modelled.
+    The peripheral port exchanges the octets of each frame: Bd, Be and Bf in
+    SBP mode; B1, B2, monitor 0, D and C/I0, IC1, IC2, monitor 1, C/I1 and
+    the third subframe in IOM-2 modes.
 
     Assumptions where the data sheet is silent:
     - INFO 0 is recognized after one frame without a signal. (The data sheet
@@ -47,9 +46,16 @@
     - The audio processor isn't limited in precision.
     - The band limits of the codec are simple filters that meet the limits in
       the data sheet. The ADC has no offset for the auto-zero function to remove.
+    - Enabling a PP interrupt whose status is already set raises it.
+    - PPSR bit 1 is set when the monitor channel is enabled.
+    - An EOM request without a message in progress is ignored.
+    - In IOM-2 slave mode with bus reversal, the third subframe isn't reversed.
+    - In IOM-2 slave mode with TIC bus, the stop bit within a packet is a
+      collision.
+    - In IOM-2 master mode, S/G is set to stop by a mismatch of D and E bits,
+      and while the DLC has a packet to send.
 
     TODO:
-    - Peripheral port, and its B channels
     - Multiframing (S and Q bits)
     - Disabling the F and FA bits
 
@@ -94,6 +100,12 @@ am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag,
 	, m_dch_out_callback(*this)
 	, m_bch_in_callback(*this, 0xff)
 	, m_bch_out_callback(*this)
+	, m_sbin_in_callback(*this, 0xff)
+	, m_sbin_out_callback(*this)
+	, m_sbout_in_callback(*this, 0xff)
+	, m_sbout_out_callback(*this)
+	, m_sclk_callback(*this)
+	, m_sbin_low_callback(*this)
 	, m_map_stream(nullptr)
 	, m_str_stream(nullptr)
 	, m_int_timer(nullptr)
@@ -203,11 +215,35 @@ am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag,
 	, m_mtdr(0)
 	, m_mrdr(0)
 	, m_citdr0(0)
-	, m_cirdr0(0)
 	, m_citdr1(0)
-	, m_cirdr1(0)
+	, m_cirdr{0, 0}
 	, m_ppcr2(0)
 	, m_ppcr3(0)
+	, m_pp_enabled(false)
+	, m_sclk_in(false)
+	, m_sclk_out(false)
+	, m_sbin_in(true)
+	, m_sbin_low(false)
+	, m_iom_in{}
+	, m_ci_last{0, 0}
+	, m_mtdr_full(false)
+	, m_mon_tx_state(MON_TX_IDLE)
+	, m_mon_tx_data(0xff)
+	, m_mon_tx_frames(0)
+	, m_mon_mr_off(0)
+	, m_mon_rx_state(MON_RX_IDLE)
+	, m_mon_rx_next(0xff)
+	, m_mon_rx_first(false)
+	, m_mon_rx_full(false)
+	, m_mon_rx_acknowledge(false)
+	, m_mon_rx_frames(0)
+	, m_mon_rx_gap(0)
+	, m_tic_state(TIC_IDLE)
+	, m_tic_free(0)
+	, m_tic_again(false)
+	, m_stop(true)
+	, m_iom_d_down(0xff)
+	, m_iom_d_up(0xff)
 	, m_cr(0)
 	, m_byte_seq(0)
 {
@@ -281,9 +317,8 @@ void am79c30a_device::device_start()
 	save_item(NAME(m_mtdr));
 	save_item(NAME(m_mrdr));
 	save_item(NAME(m_citdr0));
-	save_item(NAME(m_cirdr0));
 	save_item(NAME(m_citdr1));
-	save_item(NAME(m_cirdr1));
+	save_item(NAME(m_cirdr));
 	save_item(NAME(m_ppcr2));
 	save_item(NAME(m_ppcr3));
 	save_item(NAME(m_cr));
@@ -343,6 +378,31 @@ void am79c30a_device::device_start()
 	save_item(NAME(m_tone_phase));
 	save_item(NAME(m_str_count));
 	save_item(NAME(m_str_out));
+	save_item(NAME(m_pp_enabled));
+	save_item(NAME(m_sclk_in));
+	save_item(NAME(m_sclk_out));
+	save_item(NAME(m_sbin_in));
+	save_item(NAME(m_sbin_low));
+	save_item(NAME(m_iom_in));
+	save_item(NAME(m_ci_last));
+	save_item(NAME(m_mtdr_full));
+	save_item(NAME(m_mon_tx_state));
+	save_item(NAME(m_mon_tx_data));
+	save_item(NAME(m_mon_tx_frames));
+	save_item(NAME(m_mon_mr_off));
+	save_item(NAME(m_mon_rx_state));
+	save_item(NAME(m_mon_rx_next));
+	save_item(NAME(m_mon_rx_first));
+	save_item(NAME(m_mon_rx_full));
+	save_item(NAME(m_mon_rx_acknowledge));
+	save_item(NAME(m_mon_rx_frames));
+	save_item(NAME(m_mon_rx_gap));
+	save_item(NAME(m_tic_state));
+	save_item(NAME(m_tic_free));
+	save_item(NAME(m_tic_again));
+	save_item(NAME(m_stop));
+	save_item(NAME(m_iom_d_down));
+	save_item(NAME(m_iom_d_up));
 }
 
 
@@ -413,21 +473,18 @@ void am79c30a_device::device_reset()
 
 	// Set PP register defaults
 	m_ppcr1 = 0x01;
+	port_reset();
 	m_ppsr = 0x02;
 	m_ppier = 0x80;
-	m_mtdr = 0xff;
-	m_mrdr = 0;
-	m_citdr0 = 0x0f;
-	m_cirdr0 = 0x0f;
-	m_citdr1 = 0x3f;
-	m_cirdr1 = 0x3f;
 	m_ppcr2 = 0xc0; // revision-level dependent
 	m_ppcr3 = 0x17;
+	m_pp_enabled = false;
 
 	m_dch_timer->adjust(attotime::never);
 	m_frame_timer->adjust(attotime::never);
 	update_info();
 	update_mclk();
+	update_port();
 }
 
 
@@ -515,8 +572,8 @@ void am79c30a_device::set_init(u8 data)
 	}
 
 	update_dch_timer();
-	update_frame_timer();
 	update_mclk();
+	update_port();
 	update_int();
 }
 
@@ -606,6 +663,7 @@ TIMER_CALLBACK_MEMBER(am79c30a_device::power_down)
 {
 	m_powered_down = true;
 	update_mclk();
+	update_port();
 }
 
 
@@ -622,6 +680,7 @@ void am79c30a_device::wake_up()
 		m_powered_down = false;
 		m_power_down_timer->adjust(attotime::never);
 		update_mclk();
+		update_port();
 	}
 }
 
@@ -821,7 +880,7 @@ void am79c30a_device::set_liu_state(u8 state)
 	update_info();
 
 	// Transmission is terminated if synchronization is lost
-	if (old == STATE_F7 && m_tx_state != TX_IDLE && !BIT(m_lmr2, 0))
+	if (old == STATE_F7 && m_tx_state != TX_IDLE && !BIT(m_lmr2, 0) && !dlc_on_iom())
 		tx_flush();
 
 	if (state == STATE_F7 && BIT(m_lmr2, 6) && !BIT(m_init, 2))
@@ -1104,7 +1163,11 @@ void am79c30a_device::set_mcr(unsigned n, u8 data)
 
 	m_mcr[n] = data;
 	m_hsw_report = true;
-	update_frame_timer();
+
+	// SBP mode is the default, but the port isn't enabled until a connection is made
+	if (data != 0 && (m_ppcr1 & 0x03) == PORT_SBP)
+		m_pp_enabled = true;
+	update_port();
 }
 
 
@@ -1146,7 +1209,8 @@ attotime am79c30a_device::next_frame() const
 
 void am79c30a_device::update_frame_timer()
 {
-	if (!dlc_active() || (m_mcr[0] == 0 && m_mcr[1] == 0 && m_mcr[2] == 0))
+	bool const mux = m_mcr[0] != 0 || m_mcr[1] != 0 || m_mcr[2] != 0;
+	if (!dlc_active() || (!mux && port_mode() != PORT_SBP && !iom_running()))
 	{
 		m_map_stream->update();
 		m_ba_connected = false;
@@ -1182,6 +1246,13 @@ TIMER_CALLBACK_MEMBER(am79c30a_device::frame_tick)
 	from[CHANNEL_BA] = m_ba_tx;
 	from[CHANNEL_BB] = m_mpi_tx[0];
 	from[CHANNEL_BC] = m_mpi_tx[1];
+	if (port_mode() == PORT_SBP)
+	{
+		for (unsigned i = 0; i < 3; i++)
+			from[CHANNEL_BD + i] = port_read(i, true);
+	}
+	else if (iom_running())
+		iom_receive(from);
 
 	// Connections in later registers have priority over those in earlier ones
 	for (u8 const mcr : m_mcr)
@@ -1204,6 +1275,13 @@ TIMER_CALLBACK_MEMBER(am79c30a_device::frame_tick)
 	m_ba_connected = connected[CHANNEL_BA];
 	m_mpi_rx[0] = to[CHANNEL_BB];
 	m_mpi_rx[1] = to[CHANNEL_BC];
+	if (port_mode() == PORT_SBP)
+	{
+		for (unsigned i = 0; i < 3; i++)
+			port_write(i, to[CHANNEL_BD + i], false);
+	}
+	else if (iom_running())
+		iom_transmit(to);
 
 	if ((connected[CHANNEL_BB] || connected[CHANNEL_BC]) && BIT(m_mcr4, 3))
 	{
@@ -1844,14 +1922,18 @@ TIMER_CALLBACK_MEMBER(am79c30a_device::dch_tick)
 	bool const loop_liu = BIT(m_lmr2, 1);
 	bool out = true;
 
-	if (dlc_active())
+	if (dlc_active() && !dlc_on_iom())
 	{
 		// The last bit sent is echoed in the next E-channel bit
 		bool const echo = activated ? BIT(in, 1) : m_tx_last;
-		if (m_tx_check && echo != bool(m_tx_last) && !BIT(m_lmr2, 2))
+		if (echo != bool(m_tx_last))
 		{
-			raise_der(0x04);
-			tx_flush();
+			m_stop = true;
+			if (m_tx_check && !BIT(m_lmr2, 2))
+			{
+				raise_der(0x04);
+				tx_flush();
+			}
 		}
 
 		if (echo)
@@ -1865,12 +1947,27 @@ TIMER_CALLBACK_MEMBER(am79c30a_device::dch_tick)
 		// The lower priority is left when its count is reached
 		if (m_low_priority && m_e_ones >= 9 + 2 * m_lpr)
 			m_low_priority = false;
+		if (m_e_ones >= 8 + 2 * m_lpr + (m_low_priority ? 1 : 0))
+			m_stop = false;
 
-		if ((activated || loop_dsc) && !loop_liu)
+		// A downstream device that accesses the TIC bus sends its D-channel data
+		bool const downstream = tic_master() && !(m_iom_in[IOM_TIC] & TIC_BAC) && !tx_busy();
+		if (loop_liu)
+			m_tx_check = false;
+		else if (downstream && !loop_dsc)
+		{
+			m_tx_check = false;
+			if (activated && !m_stop)
+				out = BIT(m_iom_d_up, 7);
+		}
+		else if (activated || loop_dsc)
 			out = tx_bit();
 		else
 			m_tx_check = false;
+		m_iom_d_up = (m_iom_d_up << 1) | 1;
 		m_tx_last = out;
+
+		m_iom_d_down = (m_iom_d_down << 1) | BIT(in, 0);
 
 		bool const rx = loop_dsc ? out : BIT(in, 0);
 		if (!BIT(m_init, 6))
@@ -2283,6 +2380,23 @@ bool am79c30a_device::tx_next_byte(u8 &data)
 
 
 //-------------------------------------------------
+//  tx_clear - whether a packet may be started
+//-------------------------------------------------
+
+bool am79c30a_device::tx_clear() const
+{
+	if (dlc_on_iom())
+		return !BIT(m_ppcr3, 3) || (m_tic_state == TIC_OWNER && !(m_iom_in[IOM_TIC] & TIC_STOP));
+
+	// With TIC bus, the D channel may be in use by a downstream device
+	if (tic_master() && !(m_iom_in[IOM_TIC] & TIC_BAC))
+		return false;
+
+	return BIT(m_dmr4, 4) || m_e_ones >= 8 + 2 * m_lpr + (m_low_priority ? 1 : 0);
+}
+
+
+//-------------------------------------------------
 //  tx_bit - get the next bit to transmit
 //-------------------------------------------------
 
@@ -2292,7 +2406,7 @@ bool am79c30a_device::tx_bit()
 	{
 		bool const flags = BIT(m_dmr4, 4);
 		bool const between = m_tx_state == TX_IDLE || m_tx_left == 0;
-		if (between && m_tx_start && (flags || m_e_ones >= 8 + 2 * m_lpr + (m_low_priority ? 1 : 0)))
+		if (between && m_tx_start && tx_clear())
 		{
 			m_tx_state = TX_OPENING_FLAG;
 			m_tx_shift = 0x7e;
@@ -2779,6 +2893,510 @@ void am79c30a_device::set_efcr(u8 data)
 //**************************************************************************
 
 //-------------------------------------------------
+//  iom_running - whether IOM-2 frames are sent
+//  and received
+//-------------------------------------------------
+
+bool am79c30a_device::iom_running() const
+{
+	return (port_mode() == PORT_IOM_MASTER && BIT(m_ppcr1, 2)) || (port_mode() == PORT_IOM_SLAVE && m_sclk_in);
+}
+
+
+//-------------------------------------------------
+//  update_port - update clocks and activation
+//  request
+//-------------------------------------------------
+
+void am79c30a_device::update_port()
+{
+	u8 const mode = port_mode();
+
+	bool const sclk = !m_powered_down && (mode == PORT_SBP || (mode == PORT_IOM_MASTER && BIT(m_ppcr1, 2)));
+	if (m_sclk_out != sclk)
+	{
+		m_sclk_out = sclk;
+		m_sclk_callback(sclk ? 1 : 0);
+	}
+
+	bool const low = mode == PORT_IOM_SLAVE && BIT(m_ppcr1, 2);
+	if (m_sbin_low != low)
+	{
+		m_sbin_low = low;
+		m_sbin_low_callback(low ? 1 : 0);
+	}
+
+	if (!iom_running())
+	{
+		std::fill(std::begin(m_iom_in), std::end(m_iom_in), 0xff);
+		m_iom_d_down = m_iom_d_up = 0xff;
+		m_tic_state = TIC_IDLE;
+		m_tic_free = 0;
+	}
+	update_frame_timer();
+}
+
+
+//-------------------------------------------------
+//  port_reset - set defaults of the registers when
+//  the port is disabled
+//-------------------------------------------------
+
+void am79c30a_device::port_reset()
+{
+	m_citdr0 = 0x0f;
+	m_citdr1 = 0x3f;
+	m_cirdr[0] = m_ci_last[0] = 0x0f;
+	m_cirdr[1] = m_ci_last[1] = 0x3f;
+	m_ppsr &= 0x0f;
+	m_tic_again = false;
+	mon_reset();
+}
+
+
+//-------------------------------------------------
+//  mon_reset - monitor channel has been enabled or
+//  disabled
+//-------------------------------------------------
+
+void am79c30a_device::mon_reset()
+{
+	m_mtdr = 0xff;
+	m_mrdr = 0;
+	m_mtdr_full = false;
+	m_mon_tx_state = MON_TX_IDLE;
+	m_mon_mr_off = 0;
+	m_mon_rx_state = MON_RX_IDLE;
+	m_mon_rx_full = false;
+	m_mon_rx_acknowledge = false;
+	m_mon_rx_gap = 0;
+
+	m_ppsr &= 0xf0;
+	if (BIT(m_ppcr1, 6))
+		raise_ppsr(0x02);
+}
+
+
+//-------------------------------------------------
+//  raise_ppsr - set bits of peripheral port status
+//  register
+//-------------------------------------------------
+
+void am79c30a_device::raise_ppsr(u8 bits)
+{
+	m_ppsr |= bits;
+
+	if (BIT(m_ppier, 7) && (bits & m_ppier & 0x7f) != 0)
+		raise_ir(0x80);
+}
+
+
+//-------------------------------------------------
+//  sbin_w - SBIN level without clocks
+//-------------------------------------------------
+
+void am79c30a_device::sbin_w(int state)
+{
+	if (m_sbin_in && !state && port_mode() == PORT_IOM_MASTER && !BIT(m_ppcr1, 2))
+		raise_ppsr(0x40);
+	m_sbin_in = state != 0;
+}
+
+
+//-------------------------------------------------
+//  sclk_w - clocks from the IOM-2 master
+//-------------------------------------------------
+
+void am79c30a_device::sclk_w(int state)
+{
+	if (m_sclk_in != bool(state))
+	{
+		m_sclk_in = state != 0;
+		if (started())
+		{
+			if (state && port_mode() == PORT_IOM_SLAVE)
+				raise_ppsr(0x40);
+			update_port();
+		}
+	}
+}
+
+
+//-------------------------------------------------
+//  port_read, port_write - octets on SBIN or SBOUT
+//-------------------------------------------------
+
+u8 am79c30a_device::port_read(unsigned octet, bool sbin)
+{
+	return sbin ? m_sbin_in_callback(octet) : m_sbout_in_callback(octet);
+}
+
+void am79c30a_device::port_write(unsigned octet, u8 data, bool sbin)
+{
+	if (sbin)
+		m_sbin_out_callback(octet, m_sbin_low ? 0x00 : data);
+	else
+		m_sbout_out_callback(octet, data);
+}
+
+
+//-------------------------------------------------
+//  iom_up - whether an octet is sent on SBIN and
+//  received on SBOUT
+//-------------------------------------------------
+
+bool am79c30a_device::iom_up(unsigned octet) const
+{
+	return port_mode() == PORT_IOM_SLAVE && (!BIT(m_ppcr3, 4) || octet < IOM_IC1 || octet == IOM_TIC);
+}
+
+
+//-------------------------------------------------
+//  iom_receive - receive an IOM-2 frame
+//-------------------------------------------------
+
+void am79c30a_device::iom_receive(u8 (&from)[CHANNEL_BF + 1])
+{
+	for (unsigned i = 0; i < IOM_OCTETS; i++)
+		m_iom_in[i] = port_read(i, !iom_up(i));
+
+	from[CHANNEL_BD] = m_iom_in[0];
+	from[CHANNEL_BE] = m_iom_in[1];
+	from[CHANNEL_BF] = m_iom_in[IOM_IC1 + BIT(m_ppcr1, 3)];
+
+	ci_receive(0, BIT(m_iom_in[IOM_DCI0], 2, 4));
+	ci_receive(1, BIT(m_iom_in[IOM_CI1], 2, 6));
+
+	if (BIT(m_ppcr1, 6))
+	{
+		u8 const handshake = m_iom_in[BIT(m_ppcr1, 5) ? IOM_CI1 : IOM_DCI0];
+		mon_receive(m_iom_in[BIT(m_ppcr1, 5) ? IOM_MON1 : IOM_MON0], !BIT(handshake, 0), !BIT(handshake, 1));
+	}
+
+	// D-channel bits are exchanged with the DLC or with the LIU
+	u8 const d = m_iom_in[IOM_DCI0] & 0xc0;
+	if (port_mode() == PORT_IOM_SLAVE)
+	{
+		bool const loop_dsc = BIT(m_lmr2, 0);
+		if (BIT(m_ppcr3, 3) && m_tx_check && (m_iom_in[IOM_TIC] & TIC_STOP) && !BIT(m_lmr2, 2))
+		{
+			raise_der(0x04);
+			tx_flush();
+		}
+		for (int i = 7; i >= 6; i--)
+		{
+			bool const out = tx_bit();
+			m_tx_last = out;
+			m_iom_d_up = (m_iom_d_up << 1) | (out ? 1 : 0);
+			if (!BIT(m_init, 6))
+			{
+				rx_idle_detect(loop_dsc ? out : BIT(d, i));
+				rx_bit(loop_dsc ? out : BIT(d, i));
+			}
+		}
+	}
+	else
+		m_iom_d_up = d | 0x3f;
+}
+
+
+//-------------------------------------------------
+//  iom_transmit - transmit an IOM-2 frame
+//-------------------------------------------------
+
+void am79c30a_device::iom_transmit(const u8 (&to)[CHANNEL_BF + 1])
+{
+	bool const slave = port_mode() == PORT_IOM_SLAVE;
+	u8 out[IOM_OCTETS];
+	std::fill(std::begin(out), std::end(out), 0xff);
+
+	out[0] = to[CHANNEL_BD];
+	out[1] = to[CHANNEL_BE];
+	out[IOM_IC1 + BIT(m_ppcr1, 3)] = to[CHANNEL_BF];
+
+	// With TIC bus, a slave only sends C/I0 and D after accessing the bus
+	bool const tic = BIT(m_ppcr3, 3);
+	bool const access = !slave || !tic || m_tic_state == TIC_OWNER;
+	if (access)
+	{
+		u8 const d = slave ? BIT(m_iom_d_up, 0, 2) : BIT(m_iom_d_down, 0, 2);
+		u8 const ci0 = (!slave || !tic || BIT(m_citdr0, 7)) ? (m_citdr0 & 0x0f) : 0x0f;
+		out[IOM_DCI0] = (d << 6) | (ci0 << 2) | 0x03;
+	}
+	out[IOM_CI1] = ((m_citdr1 & 0x3f) << 2) | 0x03;
+
+	if (BIT(m_ppcr1, 6))
+	{
+		unsigned const mon = BIT(m_ppcr1, 5) ? IOM_MON1 : IOM_MON0;
+		mon_transmit();
+		if (m_mon_tx_state != MON_TX_IDLE && m_mon_tx_state != MON_TX_END)
+		{
+			out[mon] = m_mon_tx_data;
+			if (m_mon_tx_state != MON_TX_NEW)
+				out[mon + 1] &= ~0x01;
+		}
+		if ((m_mon_rx_state == MON_RX_BYTE || m_mon_rx_state == MON_RX_GAP) && !BIT(m_ppcr1, 7))
+		{
+			if (m_mon_rx_gap != 0)
+				m_mon_rx_gap--;
+			else
+				out[mon + 1] &= ~0x02;
+		}
+	}
+
+	if (tic && !slave && (m_stop || tx_busy()))
+		out[IOM_TIC] |= TIC_STOP;
+	else if (tic && !slave)
+		out[IOM_TIC] &= ~TIC_STOP;
+
+	for (unsigned i = 0; i < IOM_TIC; i++)
+		port_write(i, out[i], iom_up(i));
+
+	if (tic && slave)
+		tic_tick();
+	else
+		port_write(IOM_TIC, out[IOM_TIC], iom_up(IOM_TIC));
+}
+
+
+//-------------------------------------------------
+//  tic_tick - arbitration of the TIC bus, in the
+//  last octet of each frame
+//-------------------------------------------------
+
+void am79c30a_device::tic_tick()
+{
+	u8 const address = (m_ppcr3 & 0x07) << 2;
+	auto const access =
+			[this, address] (bool bac)
+			{
+				u8 const data = 0xc3 | (bac ? 0 : TIC_BAC) | address;
+				port_write(IOM_TIC, data, true);
+				return ((port_read(IOM_TIC, true) & data) & 0x1c) == address;
+			};
+	bool const request = BIT(m_citdr0, 7) || tx_busy();
+
+	// BAC must be inactive before access, and in two frames if the bus has been accessed before
+	bool const bac = !(port_read(IOM_TIC, true) & TIC_BAC);
+	if (m_tic_state == TIC_IDLE)
+		m_tic_free = bac ? 0 : std::min(m_tic_free + 1, 2);
+
+	switch (m_tic_state)
+	{
+	case TIC_IDLE:
+		if (request && m_tic_free >= (m_tic_again ? 2 : 1))
+		{
+			if (access(false))
+				m_tic_state = TIC_CLAIM;
+		}
+		else
+			port_write(IOM_TIC, 0xff, true);
+		break;
+
+	case TIC_CLAIM:
+	case TIC_OWNER:
+		if (m_tic_state == TIC_OWNER && !request)
+		{
+			m_tic_state = TIC_IDLE;
+			m_tic_free = 0;
+			m_tic_again = true;
+			port_write(IOM_TIC, 0xff, true);
+		}
+		else if (access(true))
+			m_tic_state = TIC_OWNER;
+		else if (m_tic_state == TIC_CLAIM)
+		{
+			m_tic_state = TIC_IDLE;
+			m_tic_free = 0;
+			port_write(IOM_TIC, 0xff, true);
+		}
+		break;
+	}
+}
+
+
+//-------------------------------------------------
+//  ci_receive - receive a C/I channel
+//-------------------------------------------------
+
+void am79c30a_device::ci_receive(unsigned n, u8 data)
+{
+	// Data must be valid for two frames
+	if (m_ci_last[n] == data && m_cirdr[n] != data)
+	{
+		m_cirdr[n] = data;
+		raise_ppsr(0x10 << n);
+	}
+	m_ci_last[n] = data;
+}
+
+
+//-------------------------------------------------
+//  mon_receive - receive a monitor channel and its
+//  handshake bits
+//-------------------------------------------------
+
+void am79c30a_device::mon_receive(u8 data, bool mx, bool mr)
+{
+	// Receiver
+	if (BIT(m_ppcr1, 7) && (m_mon_rx_state == MON_RX_BYTE || m_mon_rx_state == MON_RX_GAP))
+	{
+		m_mon_rx_state = MON_RX_ABORT;
+		m_mon_rx_frames = 0;
+		m_mon_rx_full = false;
+		m_mon_rx_acknowledge = false;
+	}
+
+	switch (m_mon_rx_state)
+	{
+	case MON_RX_IDLE:
+		if (mx && !BIT(m_ppsr, 0) && !BIT(m_ppcr1, 7))
+		{
+			m_mon_rx_state = MON_RX_BYTE;
+			m_mon_rx_first = true;
+			m_mon_rx_gap = 0;
+			mon_load(data);
+		}
+		break;
+
+	case MON_RX_BYTE:
+		if (!mx)
+		{
+			m_mon_rx_state = MON_RX_GAP;
+			m_mon_rx_next = data;
+		}
+		break;
+
+	case MON_RX_GAP:
+		if (mx)
+		{
+			m_mon_rx_state = MON_RX_BYTE;
+			m_mon_rx_first = false;
+			if (BIT(m_ppsr, 0))
+				m_mon_rx_full = true;
+			else
+				mon_load(m_mon_rx_next);
+		}
+		else
+		{
+			m_mon_rx_state = MON_RX_IDLE;
+			m_mon_rx_acknowledge = false;
+			raise_ppsr(0x04);
+		}
+		break;
+
+	case MON_RX_ABORT:
+		m_mon_rx_frames = mx ? 0 : (m_mon_rx_frames + 1);
+		if (m_mon_rx_frames == 2)
+			m_mon_rx_state = MON_RX_IDLE;
+		break;
+	}
+
+	// Transmitter
+	m_mon_mr_off = mr ? 0 : std::min(m_mon_mr_off + 1, 2);
+	switch (m_mon_tx_state)
+	{
+	case MON_TX_IDLE:
+		break;
+
+	case MON_TX_FIRST:
+		if (mr && !mon_next())
+			m_mon_tx_state = MON_TX_READY;
+		break;
+
+	case MON_TX_NEW:
+		m_mon_tx_state = MON_TX_BYTE;
+		break;
+
+	case MON_TX_BYTE:
+	case MON_TX_READY:
+		if (m_mon_mr_off == 2)
+		{
+			// Abort request
+			m_mon_tx_state = MON_TX_END;
+			m_mon_tx_frames = 0;
+			m_mtdr_full = false;
+			raise_ppsr(0x0a);
+		}
+		else if ((m_mon_tx_state == MON_TX_READY || m_mon_mr_off == 1) && !mon_next())
+			m_mon_tx_state = MON_TX_READY;
+		break;
+
+	case MON_TX_END:
+		if (++m_mon_tx_frames == 2)
+		{
+			m_mon_tx_state = MON_TX_IDLE;
+			m_ppcr1 &= ~0x10;
+		}
+		break;
+	}
+}
+
+
+//-------------------------------------------------
+//  mon_load - load monitor receive data register
+//-------------------------------------------------
+
+void am79c30a_device::mon_load(u8 data)
+{
+	m_mrdr = data;
+	m_mon_rx_acknowledge = !m_mon_rx_first;
+	raise_ppsr(0x01);
+}
+
+
+//-------------------------------------------------
+//  mon_next - present the next byte, or end the
+//  message
+//-------------------------------------------------
+
+bool am79c30a_device::mon_next()
+{
+	if (m_mtdr_full)
+	{
+		m_mon_tx_state = MON_TX_NEW;
+		m_mon_tx_data = m_mtdr;
+		m_mtdr_full = false;
+		raise_ppsr(0x02);
+		return true;
+	}
+	else if (BIT(m_ppcr1, 4))
+	{
+		m_mon_tx_state = MON_TX_END;
+		m_mon_tx_frames = 0;
+		return true;
+	}
+	return false;
+}
+
+
+//-------------------------------------------------
+//  mon_transmit - start a message, or complete its
+//  end
+//-------------------------------------------------
+
+void am79c30a_device::mon_transmit()
+{
+	if (m_mon_tx_state != MON_TX_IDLE)
+		return;
+
+	if (m_mtdr_full)
+	{
+		// The channel is idle after two frames without MR
+		if (m_mon_mr_off == 2)
+		{
+			m_mon_tx_state = MON_TX_FIRST;
+			m_mon_tx_data = m_mtdr;
+			m_mtdr_full = false;
+			raise_ppsr(0x02);
+		}
+	}
+	else
+		m_ppcr1 &= ~0x10;
+}
+
+
+//-------------------------------------------------
 //  set_ppcr1 - indirect write to peripheral port
 //  control register 1
 //-------------------------------------------------
@@ -2788,11 +3406,7 @@ void am79c30a_device::set_ppcr1(u8 data)
 	if (BIT(m_ppcr1, 7) != BIT(data, 7))
 		LOG("%s: Monitor channel abort request %s\n", machine().describe_context(), BIT(data, 7) ? "on" : "off");
 	if ((m_ppcr1 & 0x60) != (data & 0x60))
-	{
 		LOG("%s: Monitor channel %d %sabled\n", machine().describe_context(), (data & 0x20) >> 5, BIT(data, 6) ? "en" : "dis");
-		if (!BIT(data, 6))
-			m_ppsr &= 0xf0;
-	}
 	if (BIT(m_ppcr1, 4) != BIT(data, 4))
 		LOG("%s: Monitor end-of-message request %sabled\n", machine().describe_context(), BIT(data, 4) ? "en" : "dis");
 	if (BIT(m_ppcr1, 2) != BIT(data, 2))
@@ -2804,10 +3418,19 @@ void am79c30a_device::set_ppcr1(u8 data)
 		else if ((data & 0x03) == 0x01)
 			LOG("%s: Serial Bus Port mode enabled\n", machine().describe_context());
 		else
-			LOG("%s: IOM-2 %s mode enabled\n", machine().describe_context(), BIT(data, 1) ? "slave" : "master");
+			LOG("%s: IOM-2 %s mode enabled\n", machine().describe_context(), BIT(data, 0) ? "master" : "slave");
 	}
 
-	m_ppcr1 = data;
+	u8 const old = std::exchange(m_ppcr1, data);
+	if ((old & 0x03) != (data & 0x03))
+	{
+		if (old & 0x03)
+			port_reset();
+		m_pp_enabled = (data & 0x03) != PORT_DISABLED;
+	}
+	if ((old & 0x60) != (data & 0x60))
+		mon_reset();
+	update_port();
 }
 
 
@@ -2852,7 +3475,11 @@ void am79c30a_device::set_ppier(u8 data)
 	if (BIT(m_ppier, 7) != BIT(data, 7))
 		LOG("%s: Peripheral port/multiframing interrupt %sabled\n", machine().describe_context(), BIT(data, 7) ? "en" : "dis");
 
-	m_ppier = data;
+	u8 const old = std::exchange(m_ppier, data);
+
+	// Interrupts may be disabled while they are handled
+	if (BIT(data, 7) && (m_ppsr & data & 0x7f) != 0 && (!BIT(old, 7) || (m_ppsr & data & ~old & 0x7f) != 0))
+		raise_ir(0x80);
 }
 
 
@@ -2863,11 +3490,13 @@ void am79c30a_device::set_ppier(u8 data)
 
 void am79c30a_device::set_mtdr(u8 data)
 {
-	// Clear Monitor Channel Transmit Buffer Available bit
-	if (!machine().side_effects_disabled())
+	// The register can only be loaded while the monitor channel is enabled
+	if (BIT(m_ppcr1, 6))
+	{
 		m_ppsr &= 0xfd;
-
-	m_mtdr = data;
+		m_mtdr = data;
+		m_mtdr_full = true;
+	}
 }
 
 
@@ -2879,10 +3508,38 @@ void am79c30a_device::set_mtdr(u8 data)
 u8 am79c30a_device::get_mrdr()
 {
 	// Clear Monitor Channel Receive Buffer Available bit
-	if (!machine().side_effects_disabled())
+	u8 const data = m_mrdr;
+	if (!machine().side_effects_disabled() && BIT(m_ppsr, 0))
+	{
 		m_ppsr &= 0xfe;
 
-	return m_mrdr;
+		// MR is inactive for one frame to acknowledge any byte except the first
+		if (m_mon_rx_acknowledge)
+			m_mon_rx_gap = 1;
+		m_mon_rx_acknowledge = false;
+		if (m_mon_rx_full)
+		{
+			m_mon_rx_full = false;
+			mon_load(m_mon_rx_next);
+		}
+	}
+
+	return data;
+}
+
+
+//-------------------------------------------------
+//  get_cirdr - indirect read from C/I receive data
+//  register 0 or 1
+//-------------------------------------------------
+
+u8 am79c30a_device::get_cirdr(unsigned n)
+{
+	// Clear Change in C/I Channel Status bit
+	if (!machine().side_effects_disabled())
+		m_ppsr &= ~(0x10 << n);
+
+	return m_cirdr[n];
 }
 
 
@@ -2942,6 +3599,8 @@ void am79c30a_device::set_ppcr3(u8 data)
 		LOG("%s: TIC bus address = %d\n", machine().describe_context(), data & 0x07);
 
 	m_ppcr3 = data;
+	if (!BIT(data, 3))
+		m_tic_state = TIC_IDLE;
 }
 
 
@@ -3302,11 +3961,11 @@ u8 am79c30a_device::dr_r()
 		break;
 
 	case 0xc4:
-		data = m_cirdr0;
+		data = get_cirdr(0);
 		break;
 
 	case 0xc5:
-		data = m_cirdr1;
+		data = get_cirdr(1);
 		break;
 
 	case 0xc8:
