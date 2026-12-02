@@ -45,13 +45,15 @@
 
 #pragma once
 
+#include "machine/sdlc.h"
+
 //**************************************************************************
 //  TYPE DEFINITIONS
 //**************************************************************************
 
 // ======================> am79c30a_device
 
-class am79c30a_device : public device_t
+class am79c30a_device : public device_t, public device_sdlc_consumer_interface
 {
 public:
 	// signals on the S interface (I.430 table 4), as given to info_w and info_callback
@@ -72,6 +74,8 @@ public:
 	auto int_callback() { return m_int_callback.bind(); }
 	auto mclk_callback() { return m_mclk_callback.bind(); } // MCLK frequency in Hz (0 if stopped)
 	auto info_callback() { return m_info_callback.bind(); } // signal sent to the S interface
+	auto dch_in_callback() { return m_dch_in_callback.bind(); } // D-channel bit in bit 0, E-channel bit in bit 1
+	auto dch_out_callback() { return m_dch_out_callback.bind(); } // D-channel bit
 
 	// external signals
 	void hsw_w(int state);
@@ -122,9 +126,32 @@ private:
 		STATE_F8        // lost framing
 	};
 
+	// D-channel transmitter states
+	enum : u8
+	{
+		TX_IDLE = 0,
+		TX_OPENING_FLAG,
+		TX_DATA,
+		TX_FCS,
+		TX_CLOSING_FLAG,
+		TX_ABORT,
+		TX_IDLE_FLAG
+	};
+
+	// D-channel receive FIFO entries: data in bits 0 to 7, error bits in bits 9 to 15
+	static constexpr u16 RX_LAST = 0x0100;
+
 	// lookup tables
 	static const char *const s_mcr_channels[16];
 	static const u8 s_dch_slot[4];
+	static const u8 s_rx_threshold[2][4];
+	static const u8 s_tx_threshold[2][4];
+
+	// device_sdlc_consumer_interface implementation
+	virtual void frame_start() override;
+	virtual void frame_end() override;
+	virtual void frame_abort() override;
+	virtual void data_bit(bool value) override;
 
 	// timer callbacks
 	TIMER_CALLBACK_MEMBER(int_update);
@@ -135,14 +162,33 @@ private:
 	// internal helpers
 	bool dlc_active() const { return (m_init & 0x03) == MODE_ACTIVE_VOICE_DATA || (m_init & 0x03) == MODE_ACTIVE_DATA; }
 	void update_mclk();
+	void clock_speedup();
 	void wake_up();
 	void raise_ir(u8 mask);
 	void update_int();
 	void raise_lsr(u8 bits);
+	void raise_dsr1(u8 bits);
+	void raise_dsr2(u8 bits);
+	void raise_der(u8 bits);
 	void update_dch_timer();
 	void liu_tick();
 	void set_liu_state(u8 state);
 	void update_info();
+	void dlc_reset();
+	unsigned rx_fifo_size() const { return BIT(m_efcr, 0) ? 32 : 8; }
+	unsigned tx_fifo_size() const { return BIT(m_efcr, 0) ? 16 : 8; }
+	unsigned rx_packets() const;
+	void rx_idle_detect(bool bit);
+	void rx_address();
+	bool rx_push(u8 data);
+	void rx_finish(u8 errors);
+	void rx_report(unsigned n);
+	void drcr_next();
+	void tx_flush();
+	void tx_abort();
+	bool tx_bit();
+	bool tx_next_byte(u8 &data);
+
 
 	// indirect read/write helpers
 	void set_init(u8 data);
@@ -193,6 +239,8 @@ private:
 	devcb_write_line m_int_callback;
 	devcb_write32 m_mclk_callback;
 	devcb_write8 m_info_callback;
+	devcb_read8 m_dch_in_callback;
+	devcb_write_line m_dch_out_callback;
 
 	// timers
 	emu_timer *m_int_timer;
@@ -228,6 +276,8 @@ private:
 	bool m_synced;
 	u8 m_info_out;
 	u8 m_slot;
+	u8 m_e_ones;
+	bool m_low_priority;
 
 	// MUX registers
 	u8 m_mcr[3];
@@ -256,17 +306,48 @@ private:
 	u8 m_srar[4];
 	u16 m_drlr;
 	u16 m_dtcr;
-	u16 m_drcr;
 	u16 m_rngr;
+	bool m_rng_running;
 	u8 m_dmr1;
 	u8 m_dmr2;
 	u8 m_dmr3;
 	u8 m_dmr4;
-	u8 m_asr;
 	u8 m_dsr1;
 	u8 m_dsr2;
 	u8 m_der;
 	u8 m_efcr;
+
+	// DLC receiver
+	u16 m_rx_fifo[32];
+	u8 m_rx_count;
+	u8 m_rx_hold[3];
+	u8 m_rx_held;
+	u8 m_rx_shift;
+	u32 m_rx_bits;
+	u16 m_rx_stored;
+	bool m_rx_in_packet;
+	u8 m_rx_queued;
+	u16 m_rx_drcr[2];
+	u8 m_rx_asr[2];
+	u8 m_rx_status[2];
+	u8 m_rx_ones;
+	u8 m_rx_flags;
+	u8 m_rx_flag_shift;
+	u8 m_rx_flag_bits;
+
+	// DLC transmitter
+	u8 m_tx_fifo[16];
+	u8 m_tx_count;
+	u8 m_tx_state;
+	bool m_tx_start;
+	u16 m_tx_shift;
+	u8 m_tx_left;
+	u8 m_tx_ones;
+	u8 m_tx_address;
+	bool m_tx_end;
+	u16 m_tx_fcs;
+	u8 m_tx_last;
+	bool m_tx_check;
 
 	// PP registers
 	u8 m_ppcr1;

@@ -4,24 +4,37 @@
 
     AMD Am79C30A Digital Subscriber Controller (DSC)
 
-    Implemented: registers, interrupts, power modes, MCLK, hookswitch and
-    line activation.
+    Implemented: registers, interrupts, power modes, MCLK, hookswitch, line
+    activation and the D-channel data link controller.
 
     References: AMD publication 09893, rev. E (1992/93 Telecommunications
     Products data book) and rev. H (December 1998); CCITT Recommendation
     I.430 (1988)
 
-    The S interface is exchanged at the level of INFO signals; the
-    pseudo-ternary line code isn't modelled.
+    The S interface is exchanged at the level of INFO signals and D-channel
+    bits; the pseudo-ternary line code isn't modelled.
 
     Assumptions where the data sheet is silent:
     - INFO 0 is recognized after one frame without a signal. (The data sheet
       asks for at least 250 us with the receiver enabled before activation
       is requested.)
+    - FRAR4/SRAR4 are enabled by default. (The table of DMR1 gives no
+      default for bit 7, and these registers default to the broadcast address.)
+    - The transmit threshold counts free positions. (The FIFO can't empty to
+      a threshold of 8 bytes when it holds 8 bytes.)
+    - The transmit FIFO is flushed when a packet is aborted or collides.
+      (The data sheet says that the complete frame must be sent again. After
+      a collision, the Eurit 30 writes up to 16 bytes without checking for
+      free positions, and the Linux driver for this chip starts over.)
     - The phase of the 125 us period at which INT is updated is arbitrary.
+    - The address and end of packet status of a second packet appears when
+      DRCR of the first has been read.
+    - Received bits are examined after passing an eight-bit flag detector.
+    - With flag idle, a packet starts without waiting for the E channel.
+    - D-channel loopback at the DSC works without an activated line.
+    - The polynomial of the random number generator is unknown.
 
     TODO:
-    - D-channel data link controller
     - Multiplexer and Bb/Bc channels
     - Main audio processor
     - Peripheral port
@@ -33,6 +46,7 @@
 #include "emu.h"
 #include "am79c30.h"
 
+#include <algorithm>
 #include <utility>
 
 //#define VERBOSE 1
@@ -57,9 +71,12 @@ DEFINE_DEVICE_TYPE(AM79C30A, am79c30a_device, "am79c30a", "Am79C30A DSC")
 
 am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: device_t(mconfig, AM79C30A, tag, owner, clock)
+	, device_sdlc_consumer_interface(mconfig, *this)
 	, m_int_callback(*this)
 	, m_mclk_callback(*this)
 	, m_info_callback(*this)
+	, m_dch_in_callback(*this, 0x03) // no signal is received as ones
+	, m_dch_out_callback(*this)
 	, m_int_timer(nullptr)
 	, m_power_down_timer(nullptr)
 	, m_hsw_timer(nullptr)
@@ -85,6 +102,8 @@ am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag,
 	, m_synced(false)
 	, m_info_out(INFO_0)
 	, m_slot(0)
+	, m_e_ones(0)
+	, m_low_priority(false)
 	, m_mcr{0, 0, 0}
 	, m_mcr4(0)
 	, m_x_coeff{0, 0, 0, 0, 0, 0, 0, 0}
@@ -107,17 +126,44 @@ am79c30a_device::am79c30a_device(const machine_config &mconfig, const char *tag,
 	, m_srar{0, 0, 0, 0}
 	, m_drlr(0)
 	, m_dtcr(0)
-	, m_drcr(0)
 	, m_rngr(0)
+	, m_rng_running(false)
 	, m_dmr1(0)
 	, m_dmr2(0)
 	, m_dmr3(0)
 	, m_dmr4(0)
-	, m_asr(0)
 	, m_dsr1(0)
 	, m_dsr2(0)
 	, m_der(0)
 	, m_efcr(0)
+	, m_rx_fifo{}
+	, m_rx_count(0)
+	, m_rx_hold{}
+	, m_rx_held(0)
+	, m_rx_shift(0)
+	, m_rx_bits(0)
+	, m_rx_stored(0)
+	, m_rx_in_packet(false)
+	, m_rx_queued(0)
+	, m_rx_drcr{}
+	, m_rx_asr{}
+	, m_rx_status{}
+	, m_rx_ones(0)
+	, m_rx_flags(0)
+	, m_rx_flag_shift(0)
+	, m_rx_flag_bits(0)
+	, m_tx_fifo{}
+	, m_tx_count(0)
+	, m_tx_state(TX_IDLE)
+	, m_tx_start(false)
+	, m_tx_shift(0)
+	, m_tx_left(0)
+	, m_tx_ones(0)
+	, m_tx_address(0)
+	, m_tx_end(false)
+	, m_tx_fcs(0)
+	, m_tx_last(0)
+	, m_tx_check(false)
 	, m_ppcr1(0)
 	, m_ppsr(0)
 	, m_ppier(0)
@@ -183,13 +229,11 @@ void am79c30a_device::device_start()
 	save_item(NAME(m_srar));
 	save_item(NAME(m_drlr));
 	save_item(NAME(m_dtcr));
-	save_item(NAME(m_drcr));
 	save_item(NAME(m_rngr));
 	save_item(NAME(m_dmr1));
 	save_item(NAME(m_dmr2));
 	save_item(NAME(m_dmr3));
 	save_item(NAME(m_dmr4));
-	save_item(NAME(m_asr));
 	save_item(NAME(m_dsr1));
 	save_item(NAME(m_dsr2));
 	save_item(NAME(m_der));
@@ -218,6 +262,37 @@ void am79c30a_device::device_start()
 	save_item(NAME(m_synced));
 	save_item(NAME(m_info_out));
 	save_item(NAME(m_slot));
+	save_item(NAME(m_e_ones));
+	save_item(NAME(m_low_priority));
+	save_item(NAME(m_rng_running));
+	save_item(NAME(m_rx_fifo));
+	save_item(NAME(m_rx_count));
+	save_item(NAME(m_rx_hold));
+	save_item(NAME(m_rx_held));
+	save_item(NAME(m_rx_shift));
+	save_item(NAME(m_rx_bits));
+	save_item(NAME(m_rx_stored));
+	save_item(NAME(m_rx_in_packet));
+	save_item(NAME(m_rx_queued));
+	save_item(NAME(m_rx_drcr));
+	save_item(NAME(m_rx_asr));
+	save_item(NAME(m_rx_status));
+	save_item(NAME(m_rx_ones));
+	save_item(NAME(m_rx_flags));
+	save_item(NAME(m_rx_flag_shift));
+	save_item(NAME(m_rx_flag_bits));
+	save_item(NAME(m_tx_fifo));
+	save_item(NAME(m_tx_count));
+	save_item(NAME(m_tx_state));
+	save_item(NAME(m_tx_start));
+	save_item(NAME(m_tx_shift));
+	save_item(NAME(m_tx_left));
+	save_item(NAME(m_tx_ones));
+	save_item(NAME(m_tx_address));
+	save_item(NAME(m_tx_end));
+	save_item(NAME(m_tx_fcs));
+	save_item(NAME(m_tx_last));
+	save_item(NAME(m_tx_check));
 }
 
 
@@ -246,6 +321,8 @@ void am79c30a_device::device_reset()
 	m_hsw_timer->adjust(attotime::never);
 	m_info_frames = 0;
 	m_synced = false;
+	m_e_ones = 0;
+	m_low_priority = false;
 	m_lpr = 0;
 	m_lmr1 = 0;
 	m_lmr2 = 0;
@@ -266,14 +343,17 @@ void am79c30a_device::device_reset()
 	m_strf = 0;
 
 	// Clear DLC registers
-	m_dmr1 = 0;
+	m_frar[3] = 0xfe;
+	m_srar[3] = 0xff;
+	m_dtcr = 0;
+	m_rngr = 0;
+	m_rng_running = true;
+	m_dmr1 = 0x80;
 	m_dmr2 = 0;
-	m_dmr3 = 0;
+	m_dmr3 = 0x03;
 	m_dmr4 = 0;
-	m_asr = 0;
-	m_dsr1 = 0;
-	m_dsr2 = 0;
-	m_der = 0;
+	m_efcr = 0;
+	dlc_reset();
 
 	// Set PP register defaults
 	m_ppcr1 = 0x01;
@@ -332,10 +412,13 @@ void am79c30a_device::set_init(u8 data)
 	if (BIT(m_init, 7) != BIT(data, 7))
 		LOG("%s: DLC transmitter abort %sabled\n", machine().describe_context(), BIT(data, 7) ? "en" : "dis");
 
+	bool const was_active = dlc_active();
 	u8 const old = std::exchange(m_init, data);
 
 	if (dlc_active())
 		m_hsw_report = true;
+	else if (was_active)
+		dlc_reset();
 
 	// Power-down is entered after at least 250 cycles of MCLK
 	if ((data & 0x03) != MODE_POWER_DOWN)
@@ -343,6 +426,31 @@ void am79c30a_device::set_init(u8 data)
 	else if ((old & 0x03) != MODE_POWER_DOWN)
 		m_power_down_timer->adjust(m_mclk != 0 ? attotime::from_hz(m_mclk) * 250 : attotime::zero);
 
+	if (dlc_active())
+	{
+		if (BIT(data, 6) && !BIT(old, 6))
+		{
+			// Discard the part of an unfinished packet
+			if (m_rx_in_packet)
+			{
+				while (m_rx_count > 0 && !(m_rx_fifo[m_rx_count - 1] & RX_LAST))
+					m_rx_count--;
+				if (m_rx_queued > 0 && !BIT(m_rx_status[m_rx_queued - 1], 1))
+					m_rx_queued--;
+				if (m_rx_count == 0)
+					m_dsr2 &= 0xfd;
+				if (rx_packets() < 2)
+					m_dsr2 &= 0x7f;
+			}
+			m_rx_in_packet = false;
+			m_dsr1 &= 0xfb;
+			rx_reset();
+		}
+		if (BIT(data, 7) && !BIT(old, 7))
+			tx_abort();
+	}
+
+	update_dch_timer();
 	update_mclk();
 	update_int();
 }
@@ -405,6 +513,21 @@ void am79c30a_device::update_mclk()
 		LOG("%s: MCLK frequency = %u Hz\n", machine().describe_context(), mclk);
 		m_mclk = mclk;
 		m_mclk_callback(mclk);
+	}
+}
+
+
+//-------------------------------------------------
+//  clock_speedup - restore MCLK frequency given
+//  by INIT if this option is enabled
+//-------------------------------------------------
+
+void am79c30a_device::clock_speedup()
+{
+	if (BIT(m_init2, 3) && (BIT(m_dmr1, 1) || BIT(m_efcr, 1)))
+	{
+		m_init2 &= 0xf0;
+		update_mclk();
 	}
 }
 
@@ -503,6 +626,51 @@ void am79c30a_device::raise_lsr(u8 bits)
 
 
 //-------------------------------------------------
+//  raise_dsr1 - set bits of D-channel status
+//  register 1
+//-------------------------------------------------
+
+void am79c30a_device::raise_dsr1(u8 bits)
+{
+	m_dsr1 |= bits;
+
+	if ((BIT(bits, 0) && BIT(m_dmr3, 0)) || (BIT(bits, 1) && BIT(m_dmr1, 3)) || (BIT(bits, 6) && BIT(m_dmr3, 1)))
+		raise_ir(0x04);
+}
+
+
+//-------------------------------------------------
+//  raise_dsr2 - set bits of D-channel status
+//  register 2
+//-------------------------------------------------
+
+void am79c30a_device::raise_dsr2(u8 bits)
+{
+	m_dsr2 |= bits;
+
+	if ((BIT(bits, 0) && BIT(m_dmr3, 2)) || (BIT(bits, 1) && BIT(m_dmr3, 3)) ||
+			(BIT(bits, 3) && BIT(m_dmr3, 4)) || (BIT(bits, 4) && BIT(m_dmr3, 5)) || (BIT(bits, 7) && BIT(m_efcr, 1)))
+		raise_ir(0x40);
+	if (BIT(bits, 2) && BIT(m_dmr3, 6))
+		raise_ir(0x08);
+}
+
+
+//-------------------------------------------------
+//  raise_der - set bits of D-channel error
+//  register
+//-------------------------------------------------
+
+void am79c30a_device::raise_der(u8 bits)
+{
+	m_der |= bits;
+
+	if ((bits & m_dmr2) != 0)
+		raise_ir(0x08);
+}
+
+
+//-------------------------------------------------
 //  ir_r - direct read from interrupt register
 //-------------------------------------------------
 
@@ -586,6 +754,10 @@ void am79c30a_device::set_liu_state(u8 state)
 	LOG("LIU state F%u\n", state + 2);
 	m_lsr = (m_lsr & 0xf8) | state;
 	update_info();
+
+	// Transmission is terminated if synchronization is lost
+	if (old == STATE_F7 && m_tx_state != TX_IDLE && !BIT(m_lmr2, 0))
+		tx_flush();
 
 	if (state == STATE_F7 && BIT(m_lmr2, 6) && !BIT(m_init, 2))
 		wake_up();
@@ -700,6 +872,7 @@ void am79c30a_device::set_lpr(u8 data)
 	LOG("%s: LIU D-channel access priority level set to %d\n", machine().describe_context(), data);
 
 	m_lpr = data;
+	m_low_priority = false;
 }
 
 
@@ -783,6 +956,7 @@ void am79c30a_device::set_lmr2(u8 data)
 		m_hsw_report = true;
 
 	m_lmr2 = data;
+	update_dch_timer();
 }
 
 
@@ -1151,15 +1325,19 @@ void am79c30a_device::set_strf(u8 data)
 // Distance from each D-channel bit to the next one, in bits of the S interface frame
 const u8 am79c30a_device::s_dch_slot[4] = { 13, 11, 11, 13 };
 
+// FIFO thresholds in normal and extended mode
+const u8 am79c30a_device::s_rx_threshold[2][4] = { { 1, 2, 4, 8 }, { 1, 16, 24, 30 } };
+const u8 am79c30a_device::s_tx_threshold[2][4] = { { 1, 2, 4, 8 }, { 1, 6, 10, 14 } };
+
 
 //-------------------------------------------------
 //  update_dch_timer - run the D-channel if the LIU
-//  is enabled
+//  is enabled or looped back
 //-------------------------------------------------
 
 void am79c30a_device::update_dch_timer()
 {
-	if (BIT(m_lmr1, 6))
+	if (BIT(m_lmr1, 6) || (dlc_active() && BIT(m_lmr2, 0)))
 	{
 		if (m_dch_timer->expire().is_never())
 		{
@@ -1173,16 +1351,592 @@ void am79c30a_device::update_dch_timer()
 
 
 //-------------------------------------------------
-//  dch_tick - time of a D-channel bit
+//  dch_tick - exchange a D-channel bit
 //-------------------------------------------------
 
 TIMER_CALLBACK_MEMBER(am79c30a_device::dch_tick)
 {
 	m_dch_timer->adjust(clocks_to_attotime(64 * s_dch_slot[m_slot]));
 
+	bool const activated = (m_lsr & 0x07) == STATE_F7;
+	u8 const in = activated ? m_dch_in_callback() : 0x03;
+	bool const loop_dsc = BIT(m_lmr2, 0);
+	bool const loop_liu = BIT(m_lmr2, 1);
+	bool out = true;
+
+	if (dlc_active())
+	{
+		// The last bit sent is echoed in the next E-channel bit
+		bool const echo = activated ? BIT(in, 1) : m_tx_last;
+		if (m_tx_check && echo != bool(m_tx_last) && !BIT(m_lmr2, 2))
+		{
+			raise_der(0x04);
+			tx_flush();
+		}
+
+		if (echo)
+		{
+			if (m_e_ones < 0xff)
+				m_e_ones++;
+		}
+		else
+			m_e_ones = 0;
+
+		// The lower priority is left when its count is reached
+		if (m_low_priority && m_e_ones >= 9 + 2 * m_lpr)
+			m_low_priority = false;
+
+		if ((activated || loop_dsc) && !loop_liu)
+			out = tx_bit();
+		else
+			m_tx_check = false;
+		m_tx_last = out;
+
+		bool const rx = loop_dsc ? out : BIT(in, 0);
+		if (!BIT(m_init, 6))
+		{
+			rx_idle_detect(rx);
+			rx_bit(rx);
+		}
+	}
+
+	if (loop_liu)
+		out = BIT(in, 0);
+	if (activated)
+		m_dch_out_callback(out ? 1 : 0);
+
 	m_slot = (m_slot + 1) & 3;
 	if (m_slot == 0 && BIT(m_lmr1, 6))
 		liu_tick();
+}
+
+
+//-------------------------------------------------
+//  dlc_reset - clear read-only registers and
+//  buffers
+//-------------------------------------------------
+
+void am79c30a_device::dlc_reset()
+{
+	m_dsr1 = 0;
+	m_dsr2 = 0x10;
+	m_der = 0;
+
+	m_rx_count = 0;
+	m_rx_held = 0;
+	m_rx_bits = 0;
+	m_rx_in_packet = false;
+	m_rx_queued = 0;
+	m_rx_ones = 0;
+	m_rx_flags = 0;
+	m_rx_flag_shift = 0xff;
+	m_rx_flag_bits = 0;
+	rx_reset();
+
+	m_tx_count = 0;
+	m_tx_state = TX_IDLE;
+	m_tx_start = false;
+	m_tx_last = 1;
+	m_tx_check = false;
+}
+
+
+//-------------------------------------------------
+//  rx_idle_detect - detect mark idle and flag idle
+//-------------------------------------------------
+
+void am79c30a_device::rx_idle_detect(bool bit)
+{
+	if (!bit)
+	{
+		m_rx_ones = 0;
+		m_dsr2 &= 0xdf;
+	}
+	else if (m_rx_ones < 15 && ++m_rx_ones == 15)
+		m_dsr2 |= 0x20;
+
+	m_rx_flag_shift = (m_rx_flag_shift >> 1) | (bit ? 0x80 : 0x00);
+	if (m_rx_flag_bits < 0xff)
+		m_rx_flag_bits++;
+	if (m_rx_flag_shift == 0x7e)
+	{
+		// Flags may share a zero; the first one might close a packet
+		if (m_rx_flag_bits == 7 || m_rx_flag_bits == 8)
+		{
+			if (m_rx_flags < 3 && ++m_rx_flags == 3)
+				m_dsr2 |= 0x40;
+		}
+		else
+			m_rx_flags = 0;
+		m_rx_flag_bits = 0;
+	}
+	else if (m_rx_flag_bits > 8)
+	{
+		m_rx_flags = 0;
+		m_dsr2 &= 0xbf;
+	}
+}
+
+
+//-------------------------------------------------
+//  rx_packets - number of packets in the receive
+//  FIFO
+//-------------------------------------------------
+
+unsigned am79c30a_device::rx_packets() const
+{
+	unsigned packets = 0;
+	for (unsigned n = 0; n < m_rx_count; n++)
+		if ((m_rx_fifo[n] & RX_LAST) || n + 1 == m_rx_count)
+			packets++;
+	return packets;
+}
+
+
+//-------------------------------------------------
+//  frame_start - opening flag has been received
+//-------------------------------------------------
+
+void am79c30a_device::frame_start()
+{
+	m_rx_in_packet = true;
+	m_rx_bits = 0;
+	m_rx_held = 0;
+	m_rx_stored = 0;
+}
+
+
+//-------------------------------------------------
+//  data_bit - data bit of a packet
+//-------------------------------------------------
+
+void am79c30a_device::data_bit(bool value)
+{
+	m_rx_shift = (m_rx_shift >> 1) | (value ? 0x80 : 0x00);
+	m_rx_bits++;
+	if ((m_rx_bits & 7) != 0)
+		return;
+
+	// Packet reception is in progress
+	if (m_rx_bits == 8)
+		m_dsr1 |= 0x04;
+
+	if (!m_rx_in_packet)
+		return;
+
+	// Bytes reach the FIFO after a delay of three bytes
+	if (m_rx_held == 3)
+	{
+		u8 const data = m_rx_hold[0];
+		m_rx_hold[0] = m_rx_hold[1];
+		m_rx_hold[1] = m_rx_hold[2];
+		m_rx_held--;
+
+		// Keep the byte to mark the end of the packet if the FIFO has been emptied
+		if (m_rx_stored >= m_drlr)
+		{
+			if (m_rx_count == 0)
+				rx_push(data);
+			rx_finish(0x10);
+			return;
+		}
+		if (!rx_push(data))
+		{
+			rx_finish(0x40);
+			return;
+		}
+	}
+	m_rx_hold[m_rx_held++] = m_rx_shift;
+
+	if (m_rx_bits == 16)
+		rx_address();
+}
+
+
+//-------------------------------------------------
+//  rx_address - first two bytes of a packet have
+//  been received
+//-------------------------------------------------
+
+void am79c30a_device::rx_address()
+{
+	u8 asr = 0;
+	if ((m_dmr1 & 0xf0) != 0)
+	{
+		u8 const mask = BIT(m_dmr4, 6) ? 0xff : 0xfd;
+		for (int n = 0; n < 4; n++)
+		{
+			bool const first = ((m_rx_hold[0] ^ m_frar[n]) & mask) == 0;
+			bool const second = m_rx_hold[1] == m_srar[n];
+			bool const match = !BIT(m_dmr4, 5) ? (first && second) : BIT(m_dmr4, 7) ? second : first;
+			if (BIT(m_dmr1, n + 4) && match)
+				asr |= 1 << n;
+		}
+		if (asr == 0)
+		{
+			m_rx_in_packet = false;
+			return;
+		}
+	}
+
+	// A third packet is lost
+	if (m_rx_queued == 2 || rx_packets() >= 2)
+	{
+		m_rx_in_packet = false;
+		raise_dsr2(0x04);
+		return;
+	}
+
+	unsigned const n = m_rx_queued++;
+	m_rx_drcr[n] = 0;
+	m_rx_asr[n] = asr;
+	m_rx_status[n] = 0x01;
+	rx_report(n);
+}
+
+
+//-------------------------------------------------
+//  rx_report - set status of the packet whose
+//  count is at the output of DRCR
+//-------------------------------------------------
+
+void am79c30a_device::rx_report(unsigned n)
+{
+	if (n == 0 && m_rx_queued != 0)
+	{
+		// Each status is given only once
+		u8 const status = m_rx_status[0] & 0x03 & ~(m_rx_status[0] >> 4);
+		m_rx_status[0] |= status << 4;
+		if (status != 0)
+			raise_dsr1(status);
+	}
+}
+
+
+//-------------------------------------------------
+//  drcr_next - advance DRCR and ASR
+//-------------------------------------------------
+
+void am79c30a_device::drcr_next()
+{
+	// The count isn't valid until the packet has ended
+	if (m_rx_queued == 0 || !BIT(m_rx_status[0], 1))
+		return;
+
+	m_dsr1 &= 0xfc;
+	m_der &= 0x84;
+	m_rx_queued--;
+	m_rx_drcr[0] = m_rx_drcr[1];
+	m_rx_asr[0] = m_rx_asr[1];
+	m_rx_status[0] = m_rx_status[1];
+	rx_report(0);
+}
+
+
+//-------------------------------------------------
+//  rx_push - put a byte of a packet into the
+//  receive FIFO
+//-------------------------------------------------
+
+bool am79c30a_device::rx_push(u8 data)
+{
+	if (m_rx_count >= rx_fifo_size())
+		return false;
+
+	bool const second = m_rx_count != 0 && (m_rx_fifo[m_rx_count - 1] & RX_LAST) != 0;
+	m_rx_fifo[m_rx_count++] = data;
+	m_rx_stored++;
+	raise_dsr2(second ? 0x82 : 0x02);
+
+	bool const threshold = m_rx_count == s_rx_threshold[BIT(m_efcr, 0)][m_dmr4 & 0x03];
+	if (threshold && BIT(m_dmr1, 1))
+		raise_ir(0x02);
+	if (threshold || second)
+		clock_speedup();
+
+	return true;
+}
+
+
+//-------------------------------------------------
+//  rx_finish - end of a packet
+//-------------------------------------------------
+
+void am79c30a_device::rx_finish(u8 errors)
+{
+	m_rx_in_packet = false;
+
+	if (m_rx_count != 0 && !(m_rx_fifo[m_rx_count - 1] & RX_LAST))
+	{
+		m_rx_fifo[m_rx_count - 1] |= RX_LAST | (u16(errors) << 9);
+		m_rx_drcr[m_rx_queued - 1] = m_rx_stored;
+		m_rx_status[m_rx_queued - 1] |= 0x02;
+		rx_report(m_rx_queued - 1);
+	}
+	else if (m_rx_queued != 0)
+	{
+		// None of its bytes fit into the FIFO
+		m_rx_queued--;
+	}
+}
+
+
+//-------------------------------------------------
+//  frame_end - closing flag has been received
+//-------------------------------------------------
+
+void am79c30a_device::frame_end()
+{
+	m_dsr1 &= 0xfb;
+	if (!m_rx_in_packet || m_rx_bits < 16)
+	{
+		m_rx_in_packet = false;
+		return;
+	}
+
+	u8 errors = 0;
+	if ((m_rx_bits & 7) != 0)
+		errors |= 0x02;
+	if (!is_frame_check_good())
+		errors |= 0x08;
+	if (m_rx_bits < 5 * 8)
+		errors |= 0x20;
+
+	// The frame check sequence is only stored if this is enabled
+	unsigned const bytes = BIT(m_dmr3, 7) ? m_rx_held : (m_rx_held > 2) ? (m_rx_held - 2) : 1;
+	for (unsigned n = 0; n < bytes; n++)
+	{
+		if (m_rx_stored >= m_drlr)
+		{
+			if (m_rx_count == 0)
+				rx_push(m_rx_hold[n]);
+			errors |= 0x10;
+			break;
+		}
+		if (!rx_push(m_rx_hold[n]))
+		{
+			errors |= 0x40;
+			break;
+		}
+	}
+	rx_finish(errors);
+}
+
+
+//-------------------------------------------------
+//  frame_abort - seven ones have been received
+//-------------------------------------------------
+
+void am79c30a_device::frame_abort()
+{
+	m_dsr1 &= 0xfb;
+	if (m_rx_in_packet && m_rx_bits >= 16)
+	{
+		// The oldest byte that is held marks the end of the packet
+		rx_push(m_rx_hold[0]);
+		rx_finish(0x01);
+	}
+	m_rx_in_packet = false;
+}
+
+
+//-------------------------------------------------
+//  tx_flush - stop transmission
+//-------------------------------------------------
+
+void am79c30a_device::tx_flush()
+{
+	m_tx_state = TX_IDLE;
+	m_tx_start = false;
+	m_tx_check = false;
+	m_tx_count = 0;
+	m_dsr2 |= 0x10;
+}
+
+
+//-------------------------------------------------
+//  tx_abort - abort a packet
+//-------------------------------------------------
+
+void am79c30a_device::tx_abort()
+{
+	bool const active = m_tx_state != TX_IDLE && m_tx_state != TX_IDLE_FLAG;
+	tx_flush();
+	if (active)
+	{
+		m_tx_state = TX_ABORT;
+		m_tx_shift = 0x7f;
+		m_tx_left = 8;
+	}
+}
+
+
+//-------------------------------------------------
+//  tx_next_byte - get the next byte of a packet
+//-------------------------------------------------
+
+bool am79c30a_device::tx_next_byte(u8 &data)
+{
+	if (m_tx_address != 0)
+	{
+		data = (m_tx_address == 2) ? (m_tar & 0xff) : (m_tar >> 8);
+		m_tx_address--;
+		return true;
+	}
+	if (m_tx_count == 0)
+		return false;
+
+	data = m_tx_fifo[0];
+	m_tx_count--;
+	std::copy_n(&m_tx_fifo[1], m_tx_count, &m_tx_fifo[0]);
+	if (--m_dtcr == 0)
+	{
+		// DTCR can be loaded for the next packet from now on
+		m_tx_end = true;
+		raise_dsr2(0x08);
+	}
+	raise_dsr2(0x10);
+	if (tx_fifo_size() - m_tx_count == s_tx_threshold[BIT(m_efcr, 0)][(m_dmr4 >> 2) & 0x03] && BIT(m_dmr1, 0))
+		raise_ir(0x01);
+	return true;
+}
+
+
+//-------------------------------------------------
+//  tx_bit - get the next bit to transmit
+//-------------------------------------------------
+
+bool am79c30a_device::tx_bit()
+{
+	if (m_tx_state == TX_IDLE || m_tx_state == TX_IDLE_FLAG)
+	{
+		bool const flags = BIT(m_dmr4, 4);
+		bool const between = m_tx_state == TX_IDLE || m_tx_left == 0;
+		if (between && m_tx_start && (flags || m_e_ones >= 8 + 2 * m_lpr + (m_low_priority ? 1 : 0)))
+		{
+			m_tx_state = TX_OPENING_FLAG;
+			m_tx_shift = 0x7e;
+			m_tx_left = 8;
+		}
+		else if (between && flags)
+		{
+			m_tx_state = TX_IDLE_FLAG;
+			m_tx_shift = 0x7e;
+			m_tx_left = 8;
+		}
+		else if (between)
+		{
+			m_tx_state = TX_IDLE;
+			m_tx_check = false;
+			return true;
+		}
+	}
+
+	// Insert a zero after five ones
+	if ((m_tx_state == TX_DATA || m_tx_state == TX_FCS) && m_tx_ones == 5)
+	{
+		m_tx_ones = 0;
+		return false;
+	}
+
+	if (m_tx_left == 0)
+	{
+		u8 data;
+		switch (m_tx_state)
+		{
+		case TX_OPENING_FLAG:
+			m_tx_start = false;
+			m_tx_address = BIT(m_dmr1, 2) ? 2 : 0;
+			m_tx_end = m_dtcr == 0;
+			m_tx_fcs = 0xffff;
+			m_tx_ones = 0;
+			m_tx_state = TX_DATA;
+			[[fallthrough]];
+
+		case TX_DATA:
+			if (m_tx_address == 0 && m_tx_end)
+			{
+				// The frame check sequence is sent MSB first
+				m_tx_state = TX_FCS;
+				m_tx_shift = bitswap<16>(u16(~m_tx_fcs), 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
+				m_tx_left = 16;
+			}
+			else if (tx_next_byte(data))
+			{
+				m_tx_shift = data;
+				m_tx_left = 8;
+			}
+			else
+			{
+				tx_abort();
+				raise_der(0x80);
+			}
+			break;
+
+		case TX_FCS:
+			m_tx_state = TX_CLOSING_FLAG;
+			m_tx_shift = 0x7e;
+			m_tx_left = 8;
+			break;
+
+		default:
+			break;
+		}
+	}
+
+	bool const bit = BIT(m_tx_shift, 0);
+	m_tx_shift >>= 1;
+	m_tx_left--;
+
+	// Idle flags can't collide, since no packet is being sent
+	m_tx_check = m_tx_state != TX_IDLE_FLAG;
+
+	switch (m_tx_state)
+	{
+	case TX_DATA:
+		m_tx_fcs = update_frame_check(POLY_SDLC, m_tx_fcs, bit);
+		[[fallthrough]];
+
+	case TX_FCS:
+		m_tx_ones = bit ? (m_tx_ones + 1) : 0;
+		break;
+
+	case TX_CLOSING_FLAG:
+		if (m_tx_left == 0)
+		{
+			m_low_priority = true;
+			if (m_tx_start)
+			{
+				// The flag also opens the next packet
+				m_tx_state = TX_OPENING_FLAG;
+			}
+			else
+			{
+				m_tx_state = TX_IDLE;
+				raise_dsr1(0x40);
+			}
+		}
+		break;
+
+	case TX_ABORT:
+		if (m_tx_left == 0)
+		{
+			raise_dsr1(0x80);
+			if (BIT(m_init, 7))
+			{
+				m_tx_shift = 0x7f;
+				m_tx_left = 8;
+			}
+			else
+				m_tx_state = TX_IDLE;
+		}
+		break;
+
+	default:
+		break;
+	}
+
+	return bit;
 }
 
 
@@ -1260,6 +2014,10 @@ void am79c30a_device::set_dtcr(u8 data, bool msb)
 
 	m_dsr1 &= 0x3f;
 	m_der &= 0x7b;
+
+	// Loading the MSB starts transmission
+	if (msb && dlc_active() && (m_dtcr != 0 || BIT(m_dmr1, 2)))
+		m_tx_start = true;
 }
 
 
@@ -1276,6 +2034,9 @@ void am79c30a_device::set_rngr(u8 data, bool msb)
 		m_rngr = (m_rngr & 0x00ff) | u16(data) << 8;
 	else
 		m_rngr = (m_rngr & 0xff00) | data;
+
+	// Loading the MSB stops the generator, and loading the LSB starts it
+	m_rng_running = !msb;
 }
 
 
@@ -1287,6 +2048,13 @@ void am79c30a_device::set_rngr(u8 data, bool msb)
 void am79c30a_device::dctb_w(u8 data)
 {
 	LOG("%s: Writing %02XH to DCTB\n", machine().describe_context(), data);
+
+	if (dlc_active() && m_tx_count < tx_fifo_size())
+	{
+		m_tx_fifo[m_tx_count++] = data;
+		if (m_tx_count == tx_fifo_size())
+			m_dsr2 &= 0xef;
+	}
 }
 
 
@@ -1297,10 +2065,30 @@ void am79c30a_device::dctb_w(u8 data)
 
 u8 am79c30a_device::dcrb_r()
 {
-	if (!machine().side_effects_disabled())
-		LOG("%s: Reading from DCRB\n", machine().describe_context());
+	if (m_rx_count == 0)
+		return 0;
 
-	return 0;
+	u16 const data = m_rx_fifo[0];
+	if (!machine().side_effects_disabled())
+	{
+		LOG("%s: Reading %02XH from DCRB\n", machine().describe_context(), data & 0xff);
+
+		m_rx_count--;
+		std::copy_n(&m_rx_fifo[1], m_rx_count, &m_rx_fifo[0]);
+		if (m_rx_count == 0)
+			m_dsr2 &= 0xfd;
+		if (rx_packets() < 2)
+			m_dsr2 &= 0x7f;
+
+		// Errors are given when the last byte of the packet is read
+		if (data & RX_LAST)
+		{
+			raise_dsr2(0x01);
+			raise_der(data >> 9);
+		}
+	}
+
+	return data & 0xff;
 }
 
 
@@ -1416,6 +2204,10 @@ void am79c30a_device::set_dmr4(u8 data)
 	if (BIT(m_dmr4, 6) != BIT(data, 6))
 		LOG("%s: FRAR bit 1 compare %sabled\n", machine().describe_context(), BIT(data, 6) ? "en" : "dis");
 
+	// Thresholds can only be changed in Idle mode
+	if (dlc_active())
+		data = (data & 0xf0) | (m_dmr4 & 0x0f);
+
 	m_dmr4 = data;
 }
 
@@ -1429,9 +2221,13 @@ u8 am79c30a_device::dsr1_r()
 {
 	u8 dsr1 = m_dsr1;
 
+	// Loopback and back-off status reflect LMR2
+	if (dlc_active())
+		dsr1 |= (m_lmr2 & 0x07) << 3;
+
 	// Bits 0, 1, 6, 7 cleared when read by microprocessor
 	if (!machine().side_effects_disabled())
-		m_dsr1 &= 0x3c;
+		m_dsr1 &= 0x04;
 
 	return dsr1;
 }
@@ -1446,7 +2242,7 @@ u8 am79c30a_device::dsr2_r()
 {
 	u8 dsr2 = m_dsr2;
 
-	// Bits 0, 1, 3 cleared when read by microprocessor
+	// Bits 0, 2, 3 cleared when read by microprocessor
 	if (!machine().side_effects_disabled())
 		m_dsr2 &= 0xf2;
 
@@ -1891,10 +2687,18 @@ u8 am79c30a_device::dr_r()
 		break;
 
 	case 0x89:
-		data = (m_drcr >> (BIT(m_byte_seq, 0) ? 8 : 0)) & 0xff;
+		data = ((m_rx_queued != 0 ? m_rx_drcr[0] : 0) >> (BIT(m_byte_seq, 0) ? 8 : 0)) & 0xff;
+		if (BIT(m_byte_seq, 0) && !machine().side_effects_disabled())
+			drcr_next();
 		break;
 
 	case 0x8a: case 0x8b:
+		// Reading stops the generator
+		if (m_rng_running && !machine().side_effects_disabled())
+		{
+			m_rngr = machine().rand() & 0xffff;
+			m_rng_running = false;
+		}
 		data = (m_rngr >> (BIT(m_cr, 0) ? 8 : 0)) & 0xff;
 		break;
 
@@ -1936,7 +2740,7 @@ u8 am79c30a_device::dr_r()
 		break;
 
 	case 0x91:
-		data = m_asr;
+		data = m_rx_queued != 0 ? m_rx_asr[0] : 0;
 		break;
 
 	case 0x92:
