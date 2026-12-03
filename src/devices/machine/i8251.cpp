@@ -768,7 +768,8 @@ uint8_t i8251_device::status_r()
 	LOG("status: %02x\n", status);
 
 	// Syndet always goes off after status read
-	update_syndet(false);
+	if (!machine().side_effects_disabled())
+		update_syndet(false);
 
 	return status;
 }

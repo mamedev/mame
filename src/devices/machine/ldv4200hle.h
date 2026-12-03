@@ -4,7 +4,7 @@
 
     ldv4200hle.h
 
-    Pioneer LD-V4200 LaserDisc player simulation.
+    Pioneer LD-V4200 and partial LD-V8000 LaserDisc player simulations.
 
 *************************************************************************/
 
@@ -23,6 +23,7 @@
 
 // device type definition
 DECLARE_DEVICE_TYPE(PIONEER_LDV4200HLE, pioneer_ldv4200hle_device)
+DECLARE_DEVICE_TYPE(PIONEER_LDV8000HLE, pioneer_ldv8000hle_device)
 
 
 
@@ -49,8 +50,31 @@ public:
 	pioneer_ldv4200hle_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 
 	auto serial_tx() { return m_serial_tx.bind(); }
+	void set_serial_rate(uint32_t baud) { m_serial_rate = baud; }
+	void set_reply_delay(attotime delay) { m_reply_delay = delay; }
+	void set_as1_no_disc_errors(bool enabled) { m_as1_no_disc_errors = enabled; }
+	// Exchanges the colour-difference channels, swapping red and blue (for discs mastered that way)
+	void set_swap_red_blue(bool enabled) { m_swap_red_blue = enabled; }
 
 protected:
+	pioneer_ldv4200hle_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, uint8_t power_on_audio);
+
+	enum error_code : uint8_t
+	{
+		ERR_NONE                = 0xff,
+		ERR_COMMUNICATION       = 0,
+		ERR_NOT_AVAILABLE       = 4,
+		ERR_MISSING_ARGUMENT    = 6,
+		ERR_DISC_NOT_LOADED     = 11,
+		ERR_SEARCH              = 12,
+		ERR_DEFOCUS             = 13,
+		ERR_PICTURE_STOP        = 15,
+		ERR_OTHER_INPUT         = 16,
+		ERR_PANIC               = 99
+	};
+
+	virtual bool process_model_command(uint16_t, uint32_t, error_code &, char (&)[11]);
+
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
@@ -58,7 +82,7 @@ protected:
 	// laserdisc overrides
 	virtual void player_vsync(const vbi_metadata &vbi, int fieldnum, const attotime &curtime) override;
 	virtual int32_t player_update(const vbi_metadata &vbi, int fieldnum, const attotime &curtime) override;
-	virtual void player_overlay(bitmap_yuy16 &bitmap) override { }
+	virtual void player_overlay(bitmap_yuy16 &bitmap) override;
 
 	// diserial overrides
 	virtual void rcv_complete() override;
@@ -66,6 +90,9 @@ protected:
 	virtual void tra_callback() override;
 
 	TIMER_CALLBACK_MEMBER(process_vbi_data);
+	TIMER_CALLBACK_MEMBER(send_reply_byte);
+
+	uint8_t m_power_on_audio; // audio channels enabled after reset (bit 0 = ch1, bit 1 = ch2)
 
 private:
 	enum player_command : uint16_t
@@ -141,20 +168,6 @@ private:
 		ADDRESS_CHAPTER
 	};
 
-	enum error_code : uint8_t
-	{
-		ERR_NONE                = 0xff,
-		ERR_COMMUNICATION       = 0,
-		ERR_NOT_AVAILABLE       = 4,
-		ERR_MISSING_ARGUMENT    = 6,
-		ERR_DISC_NOT_LOADED     = 11,
-		ERR_SEARCH              = 12,
-		ERR_DEFOCUS             = 13,
-		ERR_PICTURE_STOP        = 15,
-		ERR_OTHER_INPUT         = 16,
-		ERR_PANIC               = 99
-	};
-
 	void add_command_byte(uint8_t data);
 
 	void queue_reply(const char *reply);
@@ -162,11 +175,12 @@ private:
 
 	void normalize_command_buffer();
 	void process_command_buffer();
+	void finish_running_command();
 
 	static uint32_t bcd_to_literal(uint32_t bcd);
 	static bool is_number(char value);
 	uint8_t parse_numeric_value(uint8_t cmd_index, uint32_t &value, error_code &err);
-	uint8_t process_command(uint8_t cmd_index, uint32_t value, error_code &err);
+	uint8_t process_command(uint8_t cmd_index, uint32_t value, error_code &err, char (&response)[11]);
 
 	void begin_search(uint32_t value);
 
@@ -176,9 +190,16 @@ private:
 	// internal state
 	devcb_write_line    m_serial_tx;
 	emu_timer *         m_vbi_fetch;
+	emu_timer *         m_reply_timer;
+	uint32_t            m_serial_rate;
+	attotime            m_reply_delay;
+	bool                m_as1_no_disc_errors;
+	bool                m_swap_red_blue;
 	char                m_cmd_buffer[21];
 	uint8_t             m_cmd_length;
 	bool                m_cmd_running;
+	char                m_deferred_cmd[21]; // commands queued behind a running search/stop-mark
+	uint8_t             m_deferred_length;
 	char                m_reply_buffer[64];
 	uint8_t             m_reply_write_index;
 	uint8_t             m_reply_read_index;
@@ -207,6 +228,22 @@ private:
 	uint8_t             m_reg_d;
 	uint8_t             m_aux_port;
 	uint32_t            m_curr_frame;
+};
+
+
+// Partial LD-V8000: shared LD-V4200 behavior plus Register H commands.
+class pioneer_ldv8000hle_device : public pioneer_ldv4200hle_device
+{
+public:
+	pioneer_ldv8000hle_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+
+protected:
+	virtual void device_start() override ATTR_COLD;
+	virtual bool process_model_command(uint16_t command, uint32_t value, error_code &err, char (&response)[11]) override;
+
+private:
+	// Provisional power-on switch settings; ordinary machine resets retain the register.
+	uint8_t m_reg_h;
 };
 
 #endif // MAME_MACHINE_LDV4200HLE_H

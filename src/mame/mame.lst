@@ -40795,6 +40795,12 @@ spcpostn
 @source:sega/anyworks.cpp
 unkanyw
 
+@source:sega/as1.cpp
+as1
+as1a
+as1b
+as1c
+
 @source:sega/bingoc.cpp
 bingoc
 
@@ -42147,10 +42153,6 @@ arabfgtu
 arescue
 arescuej
 arescueu
-as1
-as1a
-as1b
-as1c
 brival
 brivalj
 darkedge
