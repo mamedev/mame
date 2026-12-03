@@ -202,9 +202,8 @@ void pwrmacg3_state::cuda_power_w(int state)
 
 void pwrmacg3_state::pwrmacg3(machine_config &config)
 {
-	PPC750(config, m_maincpu, 233'000'000);
+	PPC750(config, m_maincpu, 233'000'000); // uses default /4 timebase divisor
 	m_maincpu->set_bus_frequency(66'820'000);
-	m_maincpu->set_tb_divisor(14);
 	m_maincpu->ppcdrc_set_options(PPCDRC_COMPATIBLE_OPTIONS | PPCDRC_MACOS_CACHE_HACK);
 	m_maincpu->set_addrmap(AS_PROGRAM, &pwrmacg3_state::pwrmacg3_map);
 
