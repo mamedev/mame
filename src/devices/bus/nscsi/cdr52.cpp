@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:
+// copyright-holders: BlueRain
 /**************************************************************************************************
 
 NEC CDR-52 CD-ROM drive

@@ -341,6 +341,9 @@ void pc9801_55_device::internal_map(address_map &map)
 
 			if (BIT(m_port30, 1) && !(BIT(data, 1)))
 			{
+				// Propagate the current WRS1 falling-edge reset to both the WD33C93A
+				// and the SCSI bus so attached targets restart.
+				// TODO: WRS1 should hold RST while set; RRST needs a separate read-clear latch.
 				m_wdc->reset_w(1);
 				m_wdc->reset_w(0);
 				m_wdc->bus_reset_w(1);
@@ -369,7 +372,7 @@ void pc9801_55_device::internal_map(address_map &map)
 
 	// write <prohibited>, NEC reserved
 	// read:
-	// x--- ---- SCSI RST signal on SCSI bus (active low, drives low when read)
+	// x--- ---- SCSI RST signal on SCSI bus (TODO: RRST detection latch)
 	// --xx xxxx DSW1 INT and SCSI ID
 	map(0x33, 0x33).lr8(
 		NAME([this] (offs_t offset) {

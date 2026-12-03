@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:
+// copyright-holders: BlueRain
 
 #ifndef MAME_BUS_NSCSI_CDR52_H
 #define MAME_BUS_NSCSI_CDR52_H

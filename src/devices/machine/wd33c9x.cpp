@@ -689,6 +689,8 @@ void wd33c9x_base_device::reset_w(int state)
 
 void wd33c9x_base_device::bus_reset_w(int state)
 {
+	// Allows host glue logic to assert/release SCSI RST using this
+	// controller's actual nscsi_bus reference ID.
 	m_scsi_bus->ctrl_w(m_scsi_refid, state ? S_RST : 0, S_RST);
 }
 
@@ -924,7 +926,9 @@ void wd33c9x_base_device::step(bool timeout)
 				uint8_t xfr_phase = (ctrl & S_PHASE_MASK);
 				switch (m_scsi_state) {
 				case IDLE:
-					// A firmware-driven target can assert its first REQ after selection completes.
+					// A firmware-driven target can assert REQ after Select completes or
+					// after Negate ACK; latch the new phase and raise a Service Required
+					// IRQ (0x88 | phase) instead of faulting against a stale m_xfr_phase.
 					m_xfr_phase = xfr_phase;
 					irq_fifo_push(SCSI_STATUS_REQ | m_xfr_phase);
 					if (!(m_regs[AUXILIARY_STATUS] & AUXILIARY_STATUS_INT))
@@ -933,6 +937,8 @@ void wd33c9x_base_device::step(bool timeout)
 
 				case DISC_SEL_ARBITRATION:
 				case INIT_XFR_WAIT_FIRST_REQ:
+					// Latch the initial phase once the target asserts its first REQ
+					// after selection (which may not be active yet when SEL drops).
 					m_xfr_phase = xfr_phase;
 					break;
 
@@ -1205,12 +1211,15 @@ void wd33c9x_base_device::step(bool timeout)
 				LOGMASKED(LOG_COMMANDS, "Sending command:%s (%d)\n", cmd, m_transfer_count);
 			} else
 				m_regs[COMMAND_PHASE] = COMMAND_PHASE_SELECTED;
+			// Do not enter INIT_XFR until the target actually asserts its first REQ;
+			// otherwise m_xfr_phase stays stale and triggers a spurious unexpected-phase fault.
 			set_scsi_state((ctrl & S_REQ) ? INIT_XFR : INIT_XFR_WAIT_FIRST_REQ);
 		}
 		step(false);
 		break;
 
 	case INIT_XFR_WAIT_FIRST_REQ:
+		// Wait for the target's first REQ after selection so m_xfr_phase is latched above.
 		if (!(ctrl & S_REQ))
 			break;
 		set_scsi_state(INIT_XFR);
@@ -1245,7 +1254,8 @@ void wd33c9x_base_device::step(bool timeout)
 					set_scsi_state(INIT_XFR_WAIT_REQ);
 					delay(send_byte(0, mask));
 				} else if (!sat && m_transfer_count) {
-					// Request the next CPU byte only when the target asserts REQ again.
+					// Request another CPU byte only on the next REQ with bytes remaining;
+					// an early DBR can leave an extra FIFO byte when the target changes phase.
 					m_regs[AUXILIARY_STATUS] |= AUXILIARY_STATUS_DBR;
 				}
 				break;
@@ -1264,7 +1274,8 @@ void wd33c9x_base_device::step(bool timeout)
 					set_scsi_state(INIT_XFR_WAIT_REQ);
 					delay(send_byte(0, mask));
 				} else if (!sat && m_transfer_count) {
-					// Request the next CPU byte only when the target asserts REQ again.
+					// As in COMMAND, pace CPU bytes on REQ so a switch to MESSAGE IN
+					// does not leave an extra outbound byte in the FIFO.
 					m_regs[AUXILIARY_STATUS] |= AUXILIARY_STATUS_DBR;
 				}
 				break;
@@ -1394,6 +1405,7 @@ void wd33c9x_base_device::step(bool timeout)
 			default:
 				// A target may reject a message or request another phase before
 				// the transfer finishes. Report the new phase to the initiator.
+				// CDR-52 sends MESSAGE REJECT this way during Linux SDTR negotiation.
 				LOGMASKED(LOG_ERRORS, "Unexpected phase %s -> %s\n", phase_strings[m_xfr_phase], phase_strings[xfr_phase]);
 				if (!sat && cc == COMMAND_CC_TRANSFER_INFO && !m_transfer_count && data_fifo_empty())
 					irq_fifo_push(SCSI_STATUS_TRANSFER_SUCCESS | xfr_phase);
@@ -1448,6 +1460,7 @@ void wd33c9x_base_device::step(bool timeout)
 		} else if (m_xfr_phase == S_PHASE_MSG_IN && !m_transfer_count) {
 			// Transfer Info pauses with ACK asserted after its final message
 			// byte, allowing software to accept or reject it with Negate ACK.
+			// Report 0x20 so the host can inspect MESSAGE REJECT and set ATN before releasing ACK.
 			set_scsi_state(FINISHED);
 			irq_fifo_push(SCSI_STATUS_TRANSFER_INFO_MSG_IN);
 			step(false);
