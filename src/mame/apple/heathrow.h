@@ -12,7 +12,7 @@
 #include "bus/ata/ataintf.h"
 #include "machine/pci.h"
 #include "machine/6522via.h"
-//#include "machine/am79c940.h"
+#include "machine/am79c940.h"
 #include "machine/applefdintf.h"
 #include "machine/swim3.h"
 #include "machine/z80scc.h"
@@ -44,6 +44,8 @@ public:
 	auto iobus_d_w_callback() { return write_iobus_d.bind(); }
 
 	template <typename... T> void set_maincpu_tag(T &&... args) { m_maincpu.set_tag(std::forward<T>(args)...); }
+	void set_system_id(u32 id) { m_system_id = id; }
+	void set_via_retry(bool retry) { m_via_retry = retry; } // main CPU must honor retry_access()
 
 	void cb1_w(int state);
 	void cb2_w(int state);
@@ -112,16 +114,23 @@ protected:
 private:
 	floppy_image_device *m_cur_floppy;
 	int m_hdsel;
+	u32 m_system_id;
 	u8 m_lt_timer_count;
 	attotime m_lt_timer_start;
 	u8 m_scc_rec_count;
 	u8 m_ltpc_start[2];
+	bool m_via_retry;
+	u64 m_via_access_cycle;
+	u64 m_via_last_cycle;
+	offs_t m_via_last_offset;
+	std::vector<device_execute_interface *> m_other_cpus;
 
 	u8 via_in_a();
 	u8 via_in_b();
 	void via_out_b(u8 data);
 	void hdsel_w(int hdsel);
-	void via_sync();
+	bool via_sync(offs_t offset);
+	u64 via_access_cycle(u64 cycle) const;
 	void field_interrupts();
 	void via_out_cb2(int state);
 
@@ -148,7 +157,7 @@ public:
 	auto enet_r_callback() { return read_enet.bind(); }
 	auto enet_w_callback() { return write_enet.bind(); }
 	auto enet_prom_r_callback() { return read_enet_prom.bind(); }
-	//template <typename T> void set_mace_tag(T &&tag) { m_mace.set_tag(std::forward<T>(tag)); }
+	template <typename T> void set_mace_tag(T &&tag) { m_mace.set_tag(std::forward<T>(tag)); }
 	void enet_irq(int state) { set_irq_line<14>(state); }
 	void enet_tx_drq(int state) { m_dma_enet_tx->drq_w(state); }
 	void enet_rx_drq(int state) { m_dma_enet_rx->drq_w(state); }
@@ -210,7 +219,7 @@ private:
 
 	required_device<dbdma_device> m_dma_scsi1;
 	required_device<dbdma_device> m_dma_enet_tx, m_dma_enet_rx;
-	//optional_device<am79c940_device> m_mace;
+	optional_device<am79c940_device> m_mace;
 	devcb_read8 read_enet, read_enet_prom;
 	devcb_write8 write_enet;
 	bool m_enet_tx_eof;

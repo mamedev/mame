@@ -35,14 +35,14 @@ DEFINE_DEVICE_TYPE(CDI_SLAVE_HLE, cdislave_hle_device, "cdislavehle", "CD-i Mono
 
 namespace {
 
-const u8 s_attenuation_table[46] =
+constexpr u8 s_attenuation_table[] =
 {
 	0xff, 0xe4, 0xcb, 0xb5, 0xa2, 0x90, 0x80, 0x72,
 	0x66, 0x5b, 0x51, 0x48, 0x40, 0x39, 0x33, 0x2e,
 	0x29, 0x24, 0x20, 0x1d, 0x1a, 0x17, 0x14, 0x12,
 	0x10, 0x0e, 0x0d, 0x0b, 0x0a, 0x09, 0x08, 0x07,
 	0x06, 0x06, 0x05, 0x05, 0x04, 0x04, 0x03, 0x03,
-	0x03, 0x02, 0x02, 0x02, 0x02, 0x01,
+	0x03, 0x02, 0x02, 0x02, 0x02,
 };
 
 }
@@ -227,7 +227,8 @@ void cdislave_hle_device::slave_w(offs_t offset, uint16_t data)
 					switch (m_in_buf[0])
 					{
 						case 0xf0: // Set Front Panel LCD
-							memcpy(m_lcd_state, m_in_buf + 1, 16);
+							for (uint8_t i = 0; i < 16; i++)
+								m_lcd_w(i, m_in_buf[i + 1]);
 							break;
 						default:
 							break;
@@ -297,6 +298,12 @@ void cdislave_hle_device::slave_w(offs_t offset, uint16_t data)
 						m_in_count = 0;
 						break;
 					}
+					case 0x8a: // Reset System
+						LOGMASKED(LOG_COMMANDS, "slave_w: Channel %d: Reset System (0x8a)\n", offset);
+						m_in_index = 0;
+						m_in_count = 0;
+						machine().schedule_soft_reset();
+						break;
 					case 0xc0: case 0xc1: case 0xc2: case 0xc3: case 0xc4: case 0xc5: case 0xc6: case 0xc7:
 					case 0xc8: case 0xc9: case 0xca: case 0xcb: case 0xcc: case 0xcd: case 0xce: case 0xcf:
 						LOGMASKED(LOG_COMMANDS, "slave_w: Channel %d: Set Attenuation Audio\n", offset);
@@ -358,7 +365,7 @@ void cdislave_hle_device::slave_w(offs_t offset, uint16_t data)
 						break;
 					case 0xf0: // Request SLAVE Revision
 						LOGMASKED(LOG_COMMANDS | LOG_WRITES, "slave_w: Channel %d: Request SLAVE Revision (0xf0)\n", offset);
-						prepare_readback(attotime::from_hz(10000), 2, 2, 0xf0, 0x32, 0x31, 0, 0xf0);
+						prepare_readback(attotime::from_hz(10000), 2, 3, 0xf0, 0x20, 0x20, 0, 0xf0);
 						m_in_index = 0;
 						break;
 					case 0xf3: // Request Pointer Type
@@ -373,7 +380,9 @@ void cdislave_hle_device::slave_w(offs_t offset, uint16_t data)
 						break;
 					case 0xf6: // Request NTSC/PAL Status
 						LOGMASKED(LOG_COMMANDS | LOG_WRITES, "slave_w: Channel %d: Request NTSC/PAL Status (0xf6)\n", offset);
-						prepare_readback(attotime::never, 2, 2, 0xf6, 2, 0, 0, 0xf6);
+						// the real slave answers 01 for NTSC, 02 for PAL;
+						// cdimono1n ties ntsc_callback to 1
+						prepare_readback(attotime::never, 2, 2, 0xf6, m_ntsc_cb() ? 1 : 2, 0, 0, 0xf6);
 						m_in_index = 0;
 						break;
 					case 0xf7: // TODO: Arm Developer Mode
@@ -419,7 +428,9 @@ cdislave_hle_device::cdislave_hle_device(const machine_config &mconfig, const ch
 	, m_read_mousebtn(*this, 0x00)
 	, m_dmadac(*this, ":dac%u", 1U)
 	, m_atten_w(*this)
+	, m_lcd_w(*this)
 	, m_testplug_cb(*this, 0)
+	, m_ntsc_cb(*this, 0)
 	, m_cdrom(*this, ":cdrom")
 {
 }
@@ -467,8 +478,6 @@ void cdislave_hle_device::device_start()
 
 	save_item(NAME(m_xbus_interrupt_enable));
 
-	save_item(NAME(m_lcd_state));
-
 	save_item(NAME(m_input_mouse_x));
 	save_item(NAME(m_input_mouse_y));
 
@@ -506,8 +515,6 @@ void cdislave_hle_device::device_reset()
 	m_debug_mode = 0;
 
 	m_xbus_interrupt_enable = 0;
-
-	memset(m_lcd_state, 0, 16);
 
 	m_input_mouse_x = 0xffff;
 	m_input_mouse_y = 0xffff;

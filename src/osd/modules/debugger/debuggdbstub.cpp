@@ -374,6 +374,38 @@ static const gdb_register_map gdb_register_map_m68020pmmu =
 };
 
 //-------------------------------------------------------------------------
+static const gdb_register_map gdb_register_map_m68010 =
+{
+	"m68k",
+	{
+		{
+			"org.gnu.gdb.m68k.core",
+			{
+				{ "D0", "d0", false, TYPE_INT },
+				{ "D1", "d1", false, TYPE_INT },
+				{ "D2", "d2", false, TYPE_INT },
+				{ "D3", "d3", false, TYPE_INT },
+				{ "D4", "d4", false, TYPE_INT },
+				{ "D5", "d5", false, TYPE_INT },
+				{ "D6", "d6", false, TYPE_INT },
+				{ "D7", "d7", false, TYPE_INT },
+				{ "A0", "a0", false, TYPE_INT },
+				{ "A1", "a1", false, TYPE_INT },
+				{ "A2", "a2", false, TYPE_INT },
+				{ "A3", "a3", false, TYPE_INT },
+				{ "A4", "a4", false, TYPE_INT },
+				{ "A5", "a5", false, TYPE_INT },
+				{ "A6", "fp", true,  TYPE_INT },
+				{ "SP", "sp", true,  TYPE_INT },
+				{ "SR", "ps", false, TYPE_INT }, // NOTE GDB named it ps, but it's actually sr
+				{ "CURPC","pc", true,  TYPE_CODE_POINTER },
+				//NOTE m68-elf-gdb complains about fpcontrol register not present but 68010 doesn't have floating point so...
+			}
+		}
+	}
+};
+
+//-------------------------------------------------------------------------
 static const gdb_register_map gdb_register_map_m68000 =
 {
 	"m68k",
@@ -720,6 +752,7 @@ static const std::map<std::string, const gdb_register_map &> gdb_register_maps =
 	{ "ppc601",     gdb_register_map_ppc601 },
 	{ "m68030",     gdb_register_map_m68030 },
 	{ "m68020pmmu", gdb_register_map_m68020pmmu },
+	{ "m68010",     gdb_register_map_m68010 },
 	{ "m68000",     gdb_register_map_m68000 },
 	{ "z80",        gdb_register_map_z80 },
 	{ "z80n",       gdb_register_map_z80 },
@@ -1051,7 +1084,7 @@ void debug_gdbstub::wait_for_debugger(device_t &device, bool firststop)
 				if ( reg.state_name != nullptr )
 				{
 					for ( const auto &entry: m_state->state_entries() )
-						if ( strcmp(entry->symbol(), reg.state_name) == 0 )
+						if ( entry->symbol() == reg.state_name )
 						{
 							entry_found = entry.get();
 							break;
@@ -1371,6 +1404,8 @@ debug_gdbstub::cmd_reply debug_gdbstub::handle_M(const char *buf)
 	for ( int i = 0; i < length; i++ )
 		tspace->write_byte(offset + i, data[i]);
 
+	m_machine->debugger().refresh_display();
+
 	return REPLY_OK;
 }
 
@@ -1439,6 +1474,7 @@ debug_gdbstub::cmd_reply debug_gdbstub::handle_q(const char *buf)
 		text_buffer &textbuf = m_debugger_console->get_console_textbuf();
 		text_buffer_clear(textbuf);
 		m_debugger_console->execute_command(command, false);
+		m_machine->debugger().refresh_display();
 		uint32_t nlines = text_buffer_num_lines(textbuf);
 		if ( nlines == 0 )
 			return REPLY_OK;

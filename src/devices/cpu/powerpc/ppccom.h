@@ -56,11 +56,6 @@
 #define PPC603_FIXED_TLB_ENTRIES    128
 
 
-// cycle parameters
-#define POWERPC_COUNT_READ_TBL      100
-#define POWERPC_COUNT_READ_DEC      100
-
-
 // internal capabilities flags
 #define PPCCAP_OEA                  0x01        // TRUE if we conform to the OEA
 #define PPCCAP_VEA                  0x02        // TRUE if we conform to the VEA
@@ -211,7 +206,12 @@ enum
 	SPR603_HID0         = 0x3f0,    // R/W 603 Hardware Implementation Register 0
 	SPR603_HID1         = 0x3f1,    // R/W 603 Hardware Implementation Register 1
 	SPR603_IABR         = 0x3f2,    // R/W 603 Instruction Address Breakpoint Register
-	SPR603_HID2         = 0x3f3     // R/W 603
+	SPR603_HID2         = 0x3f3,    // R/W 603
+
+	// PowerPC 740/750/755/7400/7410 thermal assist unit
+	SPR7XX_THRM1        = 0x3fc,    // R/W 7xx Thermal Management Register 1
+	SPR7XX_THRM2        = 0x3fd,    // R/W 7xx Thermal Management Register 2
+	SPR7XX_THRM3        = 0x3fe     // R/W 7xx Thermal Management Register 3
 };
 
 // PowerPC 4XX DCR register indexes
@@ -376,8 +376,10 @@ enum
 #define DSISR_INSTRUCTION   0x000fffff      /* align: instruction decoding bits FIXME: mask/shift depends on addressing mode */
 #define DSISR_NOEXEC        0x10000000      /* ISI only: fetch from a no-execute segment (SRR1[3]) */
 
-// extra VTLB entry bit used by the 603 software-loaded TLB (bits 8-11 of an entry are free)
+// extra VTLB entry bits used by the 603 software-loaded TLBs (bits 8-11 of an entry are free)
 #define VTLB_603_CHANGED    0x00000100      /* The PTE's C bit was set when the entry was loaded */
+#define VTLB_603_ITLB       0x00000200      /* The entry was loaded into the instruction TLB by tlbli */
+#define VTLB_603_DTLB       0x00000400      /* The entry was loaded into the data TLB by tlbld */
 
 
 // PowerPC 4XX IRQ bits
