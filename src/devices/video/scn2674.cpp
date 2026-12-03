@@ -1085,7 +1085,7 @@ TIMER_CALLBACK_MEMBER(scn2674_device::scanline_timer)
 		// the v4cmaze3 crystals and v4opt3 game selection menu, so there's
 		// probably a flaw in the logic
 
-		int splitline = (m_split_register[s] + 1) * m_scanline_per_char_row;
+		const int splitline = (m_split_register[s] + 1) * m_scanline_per_char_row;
 
 		if ((m_linecounter == splitline) && m_linecounter)
 		{
