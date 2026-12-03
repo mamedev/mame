@@ -12,7 +12,7 @@ Hardware info by Guru
 Note: Hardware is called 'Game Men System'. Company is Game Master System Co., Ltd.
 
 These games run on a near identical board with a slightly different sound chip.
-6899-B: YM2151 and the PIC circuit is part of the main board but not used. Pin header holes for a small PCB are present but not used.
+6899-B: YM3812 (marked 'K-666') and the PIC circuit is part of the main board but not used. Pin header holes for a small PCB are present but not used.
 9899-B: YM3812 and the PIC is on a separate PCB soldered into the same pin header holes and the PCB area under it contains nothing.
 
 No.6899-B (Shizhan Majiang Wang and Shizhan Ding Huang Maque)
@@ -45,7 +45,7 @@ Notes:
          6116 - 2kB x8-bit SRAM
         62256 - 32kB x8-bit SRAM (only one is battery-backed)
          6295 - OKI M6295 4-Channel ADPCM Voice Synthesis LSI. Clock input 1.100MHz [22/20]. Pin 7 HIGH
-      SNDCHIP - 6899-B PCB - Yamaha YM2151 FM Operator Type-M (OPM). Clock 2.750MHz [22/8]. Chip is marked 'K-666'. YM3014 chip is marked 'K-664'
+      SNDCHIP - 6899-B PCB - Yamaha YM3812 FM Operator Type-L (OPL2). Clock 2.750MHz [22/8]. Chip is marked 'K-666'. YM3014 chip is marked 'K-664'
                 9899-B PCB - Yamaha YM3812 FM Operator Type-L (OPL2). Clock 2.750MHz [22/8]. Chip is marked 'KS8001' YM3014 chip is marked 'KS8002'
             * - 6899-B PCB - Unpopulated position for PIC16F84
                 9899-B PCB - Separate PCB containing two unknown chips (SOIC16, SOIC8) and a TO92 IC marked 'H HE 9013I'
@@ -67,18 +67,101 @@ Notes:
 Hold test (F2) and press reset (F3) to enter service mode.
 The default password is usually Start eight times.
 
+About the EEPROMs. Most of these chips were read from machines that had been in
+service, so their bookkeeping screens opened on the takings of a real arcade, and the
+clear option the games offer in their menus only resets the session meters: the
+all-time ones are meant to be permanent and no game clears them. They have therefore
+been zeroed by hand here, which is why almost every EEPROM below is marked BAD_DUMP
+even where a real one was read. Three different ways of storing those counters turned
+up across the family, and there is no telling them apart other than by looking:
+
+- records of four words, a key, the value exclusive ored with it twice and the sum of
+  the three. rbmk has four of them at 0x00, 0x04, 0x30 and 0x34; sjms and tbss have
+  six, in two groups of three where the third one carries the value the checksum
+  routine computes plus the first counter of the group, so it has to be recomputed
+  along with the counters
+- a single pair per counter, complemented and rotated: the screen shows ~rol5 of what
+  is stored, and the check wants ~rol5(second copy) - ~rol5(first) to equal a key.
+  sglc keeps them in w[0x00] - w[0x07] with the key in w[0x08]
+- plain 32 bit values in dedicated words, which is what hgly, sc2in1, jinpaish and
+  cots do. These are the easy ones: the number on the screen is in the chip as it is
+
+What is not understood about the custom chips, worst first. None of this stops any
+set from running today; it is what could quietly change how a game behaves.
+
+- The handshake chip at 0x?18080 / 0x?20080 is barely emulated. It is most likely
+  the board's own MCU (a rebadged 89C51 marked GMS M06 on the hgly board): the
+  games reach it through the same library routines the AT89C51 boards use, with the
+  same commands: 0x80, 0x82 and 0x84 (the sound test of smwc at 0x688 sends 0x82 and
+  then 0x84 with the tune selected), 0xa0, 0xa7 and 0xa8. Only two answers are
+  emulated, the 0x6300 probe after 0x82 and the constant that 0xa8 returns, which
+  differs from game to game; everything else just echoes the byte that was
+  written, which is all the live code paths check for. Hooking up the AT89C51
+  showed that the framing is a multidrop serial protocol with node addresses and
+  checksums, so the real chip answers a good deal more than that. The rule that
+  singles out 0x6300 is keyed on the value and rests on three observations, so it
+  is a guess too.
+- Operation 1 of the GMS_ALU (commands 0x26 / 0x3a) is a deliberate pass through.
+  It is only ever fed random numbers, and the result is used as a random number or
+  as a key stored next to the data it encodes, never checked against anything,
+  which is why it does not matter today, but nobody knows what the chip computes.
+- The fabricated EEPROMs satisfy the checks the games make, but the real dump that
+  turned up for tbss shows what the untouched words hold on a real board: credit and
+  payout limits (0x3a98 and 0x4e20 in w[0x06] and w[0x0a]), which the fabricated tbss
+  one leaves erased. Bookkeeping, limits and statistics on all six may behave oddly
+  without anything breaking.
+- The status register (command 0x07ce) returns a constant per board, copied until
+  the games stopped complaining. Bits 4-6 are called presence flags and bits 2-3 a
+  board constant here, but that is this driver's nomenclature. If any of those bits
+  is really dynamic, a busy flag or a data line, a frozen value is wrong.
+- The results of ALU operations 0, 2 and 3 are not in doubt, the games test them
+  themselves (see alu() below), but the carry flag in register 3 bit 1 is only
+  known after addition and subtraction. What XOR, AND and the complemented AND
+  leave there is unknown, so the previous value is kept. Register 3 is also
+  refused as a source, which may not be what the chip does.
+- The indexed read of the GMS_STRING at 0x7e / 0x7f, ram[(2 * ram[addr] +
+  (addr & 1)) & 0x7f], was worked out from observed behaviour and is odd enough to
+  suspect it approximates something more regular. hgly (0x100ba) and tbss
+  (0x351cc) write the same index into all of 0x70 - 0x7f before each read, so which
+  of those bytes the chip really takes it from cannot be told. Whether the signature
+  at 0x00 - 0x1f is really read only was never verified either.
+- The identification register was only ever seen answering a few of the sixteen
+  indices, so the placement of the nibble may differ for the others. The games only
+  ever ask for indices 0, 2 and 3, one or two of them each, so the four-nibble layout
+  itself is also a guess.
+- On the MCU side the 9 bit serial channel is wired up but nothing listens to it,
+  the MCU transmits on TXD at 3/4 of the bit rate expected for serial mode 2 with
+  SMOD set at 14.318181MHz, mcu_data_r() only decodes two of the multiplexer bits,
+  and the two suspect bytes of the rbmk dump are set to the rbspm values, see its ROM
+  definition.
+
 TODO:
 - work out how Flip Flop input is read in mahjong games in mahjong keyboard mode
 - in baile, Payout key doesn't work in mahjong keyboard mode (input test
   recognises it as both Payout and Flip Flop)
 - sc2in1 recognises the Payout key in the input test but it appears to have no
   effect in the game
-- figure out the remaining weirdness in the multiplexed EEPROM interface
-- hookup MCU and YM2151 / YM3812 sound for the mahjong games
-- hookup PIC16F84 for rbspm
-- emulate protection devices correctly instead of patching
-- inputs and layout for tbss (takes a long time to enable tilemaps)
-- sglc gives a "call attendant" (通知服务员) error when attempting to start
+- redump the PIC16F84 of rbspm, the AT89C51 of ssanguoj, and ideally the AT89C51
+  of rbmk to confirm its two suspect bits
+- DIP switches, inputs and layout for tbss and sjms (takes a long time to enable
+  tilemaps). They borrow the super555 ports, but the settings differ: bit 5 of DSW3
+  (SW3:6, Card Display on super555) picks between two ways of reading the controls on
+  tbss. With the bit clear 0x17c30 leaves 0x104028 at 1 and the keys are read
+  straight from IN1; with it set 0x104028 is 0, and 0x3c86 and 0x443c select rows
+  through 0x600000 and read them back from 0x608000 instead, which looks like the
+  mahjong keyboard option of the other games. Only the first way is hooked up here
+- sc2in1 says LINK MODE OFF on its boot screen, so some of these games can be linked.
+  The only candidate for the link traffic is the second protocol that sc2in1, sscs
+  and sscs0118 speak over the handshake port, see prot_handshake_w(), which nothing
+  answers here. It is not the write to address 0x000000 that tbss makes:
+  its interrupt handler (0x1ee2c, the same for every level) shifts 0x5b5b out there
+  one bit per interrupt whatever the DIP switches say, so that is something that
+  runs all the time, a watchdog or a PAL perhaps. The 0x00ff that tbss writes to
+  0x640002 is not understood either
+- battery-backed RAM on the AT89C51 boards. The 6899-B notes say only one of the two
+  62256 is backed up, which on a 16 bit bus would keep a single byte lane, and rbmk,
+  rbspm and ssanguoj map their work RAM at different addresses, so it needs checking
+  on a board first. smatch03 has no notes on it at all
 - work out remaining magslot lamps and add layout
 - work out remaining jinpaish lamps and update layout
 - work out remaining sball2k1 I/O and update layout
@@ -92,8 +175,10 @@ TODO:
 - jinpaish seems to play the wrong sound samples?
 - broken title GFX in sglc, yyhm (transparent pen problem?)
 - the newer games seem to use range 0x9e1000-0x9e1fff during gameplay
-- smatch03 seems to use newer / different custom chips, currently not emulated
-- battery-backed RAM support
+- smatch03 has a video system of its own: nothing is ever written to the reel, the
+  scroll or the tilemap RAM inherited from super555, 0x900000 is a 32 byte register
+  block rather than a palette, and there are 8MB of packed pixel graphics. It wants
+  a driver of its own
 
 Video references:
 rbspm: https://www.youtube.com/watch?v=pPk-6N1wXoE
@@ -107,26 +192,36 @@ super555: https://www.youtube.com/watch?v=CCUKdbQ5O-U
 #include "cpu/mcs51/i80c51.h"
 #include "cpu/pic16_mid/pic16_mid.h"
 #include "machine/eepromser.h"
+#include "machine/nvram.h"
 #include "machine/ticket.h"
 #include "sound/okim6295.h"
 #include "sound/ymopl.h"
-#include "sound/ymopm.h"
 
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
 #include "tilemap.h"
 
+#include <algorithm>
+#include <iterator>
+
 
 // configurable logging
 #define LOG_TILEATTR (1U << 1)
 #define LOG_EEPROM (1U << 2)
+#define LOG_MCU (1U << 3)
+#define LOG_MCUSERIAL (1U << 4)
+#define LOG_CUSTOMS (1U << 5)
 
-// #define VERBOSE (LOG_GENERAL | LOG_TILEATTR | LOG_EEPROM)
+// #define VERBOSE (LOG_TILEATTR | LOG_EEPROM | LOG_MCU | LOG_MCUSERIAL | LOG_CUSTOMS)
 
 #include "logmacro.h"
 
 #define LOGTILEATTR(...) LOGMASKED(LOG_TILEATTR, __VA_ARGS__)
+#define LOGEEPROM(...) LOGMASKED(LOG_EEPROM, __VA_ARGS__)
+#define LOGMCU(...) LOGMASKED(LOG_MCU, __VA_ARGS__)
+#define LOGMCUSERIAL(...) LOGMASKED(LOG_MCUSERIAL, __VA_ARGS__)
+#define LOGCUSTOMS(...) LOGMASKED(LOG_CUSTOMS, __VA_ARGS__)
 
 
 #include "ballch.lh"
@@ -138,21 +233,407 @@ super555: https://www.youtube.com/watch?v=CCUKdbQ5O-U
 
 namespace {
 
-class gms_2layers_state : public driver_device
+/*
+    GMS custom protection chips
+
+    Two customs sit behind a single 16 bit port on the 68000 bus (0xf00000 on most
+    boards). The games name them in their error messages after the position they
+    occupy on the PCB, which changes from board to board, so they are named here
+    after what they do instead:
+
+      GMS_ALU     "U35 ERROR"  (hgly)       "U135 ERROR" (super555, sscs, sball2k1,
+                                             sc2in1, jinpaish, baile, cots, ballch)
+      GMS_STRING  "U30 ERROR"  (hgly)       "U181 ERROR" (sball2k1, sc2in1, jinpaish,
+                  "A88 ERROR"  (cots)        baile)
+
+    Two more names turn up in the same messages and belong to other parts: "U85
+    ERROR" is the handshake chip (sscs 0x194da, super555 0x47808) and "U136 ERROR"
+    the 93C46 (sc2in1 0x45fa2, cots 0x18674), which is where the EEPROM dumps of
+    those boards say it sits. super555 and sscs also have a "U30 ERROR", which
+    super555 raises when the AND self-test of the ALU fails (0x484d2).
+
+    All of the behaviour below was worked out from the game code. None of it has
+    been verified against real hardware.
+*/
+
+// GMS_STRING
+//
+// A 128 byte array reached through the serial channel of the multiplexer. The
+// first 32 bytes hold the maker's signature and are read only; the rest is
+// scratch RAM that the games use as a scribble area. Reading 0x7e or 0x7f does
+// not return the byte stored there but uses it as an index into the array, which
+// is how hgly and tbss walk the signature; cots, sc2in1 and jinpaish instead read
+// the first 32 addresses directly.
+
+class gms_string_device : public device_t
 {
 public:
-	gms_2layers_state(const machine_config &mconfig, device_type type, const char *tag)
+	gms_string_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+
+	// Runs one 17 bit frame given the multiplexer's byte registers. The frame is
+	// a start bit, a 2 bit opcode, a 7 bit address and 8 bits of data; a read
+	// leaves its result in register 2, which is where the games pick it up.
+	uint8_t frame(uint8_t reg0, uint8_t reg1, uint8_t reg2);
+
+protected:
+	virtual void device_start() override ATTR_COLD;
+
+private:
+	uint8_t m_ram[0x80];
+};
+
+DEFINE_DEVICE_TYPE_PRIVATE(GMS_STRING, gms_string_device, gms_string_device, "gms_string", "GMS string protection")
+
+gms_string_device::gms_string_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: device_t(mconfig, GMS_STRING, tag, owner, clock)
+{ }
+
+void gms_string_device::device_start()
+{
+	constexpr char SIGNATURE[] = "GAME MASTER SYSTEM CO,LTD. GMS98";
+
+	std::fill(std::begin(m_ram), std::end(m_ram), 0);
+	std::copy_n(SIGNATURE, std::size(SIGNATURE) - 1, m_ram);
+
+	save_item(NAME(m_ram));
+}
+
+uint8_t gms_string_device::frame(uint8_t reg0, uint8_t reg1, uint8_t reg2)
+{
+	const uint8_t addr = ((reg0 & 0x3f) << 1) | BIT(reg1, 7);
+	const uint8_t data = ((reg1 & 0x7f) << 1) | BIT(reg2, 7);
+
+	switch (BIT(reg0, 6, 2))
+	{
+		case 2: // write, ignored over the signature
+			if (addr >= 0x20)
+				m_ram[addr] = data;
+			else
+				LOGCUSTOMS("%s: string chip write of %02X over the signature at %02X, assumed read only\n", machine().describe_context(), data, addr);
+			break;
+
+		case 1: // read
+			if (addr >= 0x7e)
+			{
+				LOGCUSTOMS("%s: string chip indexed read at %02X, formula worked out from behaviour\n", machine().describe_context(), addr);
+				return m_ram[(2 * m_ram[addr] + (addr & 1)) & 0x7f];
+			}
+			else
+			{
+				return m_ram[addr];
+			}
+	}
+
+	return reg2;
+}
+
+
+// GMS_ALU
+//
+// Four byte wide registers with an arithmetic and logic unit working on them, two
+// identification registers the games probe to recognise the board, and a
+// serialiser that drives both the 93C46 EEPROM and the string chip above. The
+// whole thing is driven by 16 bit commands written to a single port; a read of
+// that port returns whichever register the last command selected.
+//
+// Command layout, for the arithmetic and logic operations (bit 7 clear, bit 1 set):
+//
+//   bits 5-6  operation
+//   bit 4     complemented variant
+//   bits 2-3  source register, the destination is always register 0
+//
+// Register 3 carries the carry or borrow in bit 1. The games read it back with
+// command 0xce and fold it into the high byte themselves, so there is no carry in.
+//
+// and for everything else (bit 7 set):
+//
+//   bit 10    serial port routed to the string chip instead of the EEPROM
+//   bit 6     clear: the next write is data for the register below
+//   bit 4     shift enable
+//   bits 2-3  register, for the data write and for reading the port back
+//   bit 1     serial clock
+//   bit 0     EEPROM chip select
+//
+// with two exceptions, 0x000e followed by the index of the identification nibble
+// in bits 12-15, and 0x07ce for the status register. Every game uses the same
+// library routines, so this covers all of them; the EEPROM routines of hgly select
+// the registers with bit 1 clear (0x80, 0xc4) where the others set it (0x82, 0xc6),
+// which costs them one leading zero on the EEPROM and nothing else.
+
+class gms_alu_device : public device_t
+{
+public:
+	gms_alu_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+
+	template <typename T> void set_eeprom(T &&tag) { m_eeprom.set_tag(std::forward<T>(tag)); }
+	template <typename T> void set_string(T &&tag) { m_string.set_tag(std::forward<T>(tag)); }
+
+	// Board constants reported by the two identification registers, compared
+	// against a value the game knows: a constant in the program ROM, or word 3 of
+	// the EEPROM for cjdlz and smwc. The status register is reported verbatim; the
+	// games treat bits 4-6 as a presence flag and bits 2-3 as the constant, and
+	// magslot expects a board where it reads back as absent.
+	void set_id(uint16_t id) { m_id = id; }
+	void set_status(uint8_t status) { m_status = status; }
+
+	uint16_t read();
+	void write(uint16_t data);
+
+protected:
+	virtual void device_start() override ATTR_COLD;
+
+private:
+	bool alu(uint16_t data);
+
+	required_device<eeprom_serial_93cxx_device> m_eeprom;
+	required_device<gms_string_device> m_string;
+
+	uint8_t m_data[4];
+	uint8_t m_command;
+	uint8_t m_sequence;
+	uint8_t m_string_bits;
+	uint16_t m_id;
+	uint8_t m_status;
+	bool m_id_pending;
+};
+
+DEFINE_DEVICE_TYPE_PRIVATE(GMS_ALU, gms_alu_device, gms_alu_device, "gms_alu", "GMS I/O multiplexer and ALU")
+
+gms_alu_device::gms_alu_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: device_t(mconfig, GMS_ALU, tag, owner, clock)
+	, m_eeprom(*this, finder_base::DUMMY_TAG)
+	, m_string(*this, finder_base::DUMMY_TAG)
+	, m_id(0)
+	, m_status(0x70)
+{ }
+
+void gms_alu_device::device_start()
+{
+	std::fill(std::begin(m_data), std::end(m_data), 0);
+	m_command = 0;
+	m_sequence = 0;
+	m_string_bits = 0;
+	m_id_pending = false;
+
+	save_item(NAME(m_data));
+	save_item(NAME(m_command));
+	save_item(NAME(m_sequence));
+	save_item(NAME(m_string_bits));
+	save_item(NAME(m_id_pending));
+}
+
+uint16_t gms_alu_device::read()
+{
+	if (!machine().side_effects_disabled())
+		LOGEEPROM("%s: reading %02X from register %d\n", machine().describe_context(), m_data[BIT(m_command, 2, 2)], BIT(m_command, 2, 2));
+
+	return m_data[BIT(m_command, 2, 2)];
+}
+
+bool gms_alu_device::alu(uint16_t data)
+{
+	// Most of the games carry self-tests that run these operations on known or
+	// random operands and compare the result with what the 68000 computes itself,
+	// so operations 0, 2 and 3 are pinned down by the games rather than guessed:
+	// jinpaish 0x26da - 0x2946 tests 0x7a, 0x6a, exclusive or and subtraction on
+	// random operands, sjms 0x1d0c - 0x1e92 (and the same code in tbss) tests 0x6a,
+	// exclusive or and subtraction on fixed ones, and hgly, sglc and ballch check
+	// that 0xde + 0x14d is 0x22b and 0x29a - 0xde is 0x1bc. They only run once the
+	// bookkeeping counters have passed some threshold. The subtraction is source
+	// minus register 0, the opposite of what one would guess, and the self-tests of
+	// all thirteen games that have one agree on it.
+	//
+	// op 0: 0x06 / 0x0a add, 0x16 / 0x1a subtract
+	// op 1: 0x26 / 0x3a. Its real function cannot be worked out from the software
+	//   and does not matter. The handful of routines that use it (sjms 0xbce, cjdlz
+	//   0x912, 0xc86 and 0x12a2, smwc 0x978) all feed it random numbers and use the
+	//   result either as a random number (cjdlz 0xdfd6) or as the obfuscation key of
+	//   a bookkeeping record, which is stored next to the data it encodes and only
+	//   ever read back, never recomputed, so any deterministic value will do. Left
+	//   as a pass-through so that key generation stays reproducible.
+	// op 2: 0x46 / 0x5a exclusive or
+	// op 3: 0x6a and, 0x7a ~register 0 | source
+	//
+	// The complemented variants of all three follow one rule: the source goes in
+	// complemented and the result, carry included, comes out complemented. That is
+	// how a - b = ~(~a + b) is usually built, but here it is only a way of writing
+	// down the three results the games want, not something anybody has seen.
+	if ((data & 0xff83) != 0x0002)
+		return false;
+
+	// Registers 0 and 3 are never a source: 0 is the destination and 3 holds the
+	// flags. This is load bearing rather than defensive, because 0x000e fits the
+	// encoding above as 'operation 0 with source register 3' and it is only this
+	// exclusion that lets it through to the identification register below.
+	const uint8_t reg = BIT(data, 2, 2);
+
+	if (reg == 0 || reg == 3)
+		return false;
+
+	const uint8_t op = BIT(data, 5, 2);
+
+	if (op == 1)
+	{
+		// see above, register 0 is left alone: the result only has to be reproducible
+		LOGCUSTOMS("%s: ALU operation 1 (%02X), real function unknown\n", machine().describe_context(), data & 0xff);
+	}
+	else
+	{
+		const bool complement = BIT(data, 4);
+		const uint8_t src = m_data[reg] ^ (complement ? 0xff : 0x00);
+		uint16_t res;
+
+		switch (op)
+		{
+			case 0: // add, source - register 0 when complemented
+				res = m_data[0] + src;
+				m_data[3] = (BIT(res, 8) != complement) ? 0x02 : 0x00;
+				break;
+
+			case 2: // exclusive or, the same when complemented
+				res = m_data[0] ^ src;
+				break;
+
+			default: // and, ~register 0 | source when complemented
+				res = m_data[0] & src;
+				break;
+		}
+
+		m_data[0] = uint8_t(complement ? ~res : res);
+	}
+
+	m_command = 0;
+	m_string_bits = 0;
+	return true;
+}
+
+void gms_alu_device::write(uint16_t data)
+{
+	// A byte written while a register is selected for writing goes into that
+	// register. This has to be tested before anything else, because the command
+	// values below also turn up as ordinary data bytes.
+	if ((m_command & 0xffc0) == 0x0080)
+	{
+		LOGEEPROM("%s: writing %02X to register %d\n", machine().describe_context(), data & 0xff, BIT(m_command, 2, 2));
+		m_data[BIT(m_command, 2, 2)] = data & 0xff;
+		m_command |= 0x40;
+		m_string_bits = 0;
+		return;
+	}
+
+	// Status register. The low byte is the ordinary 'select register 3 for reading'
+	// command, so the answer is picked up from there; the high bits are what asks for
+	// the status, and they happen to include bit 10, which is also the selector of the
+	// serial channel below, so this has to be tested first.
+	if (data == 0x07ce)
+	{
+		m_data[3] = m_status;
+		m_command = data & 0xff;
+		m_string_bits = 0;
+		return;
+	}
+
+	if (alu(data))
+		return;
+
+	// Serial channel to the string chip. It shares the byte registers and the
+	// clock line with the 93C46 but is selected by bit 10, so it must not reach
+	// the EEPROM. A frame is 17 bits long.
+	if (BIT(data, 10))
+	{
+		if (!BIT(data, 1) && BIT(m_command, 1) && ++m_string_bits == 17)
+		{
+			m_string_bits = 0;
+			m_data[2] = m_string->frame(m_data[0], m_data[1], m_data[2]);
+		}
+
+		m_command = data & 0xff;
+		return;
+	}
+
+	// The same two lines for every game. The busy wait after an EEPROM write
+	// (0xc3 / 0xc1 while polling DO) only sees the chip ready if bit 0 is the chip
+	// select, and that loop is the same in hgly as in all the others.
+	m_eeprom->cs_write(BIT(data, 0));
+	m_eeprom->clk_write(BIT(data, 1));
+
+	// every write that is not part of a frame on the string chip ends one
+	m_string_bits = 0;
+
+	if ((data & 0xfb80) == 0x0080)
+	{
+		if (BIT(data, 4))
+		{
+			if (!BIT(data, 1) && BIT(m_command, 1))
+			{
+				if (m_eeprom->do_read())
+					m_data[BIT(m_sequence, 3, 2)] |= 1 << BIT(~m_sequence, 0, 3);
+				else
+					m_data[BIT(m_sequence, 3, 2)] &= ~(1 << BIT(~m_sequence, 0, 3));
+
+				m_sequence++;
+
+				if (m_sequence == 0xff)
+					m_eeprom->di_write(1);
+				else
+					m_eeprom->di_write(BIT(m_data[BIT(m_sequence, 3, 2)], BIT(~m_sequence, 0, 3)));
+			}
+		}
+		else
+		{
+			m_eeprom->di_write(0);
+			m_sequence = 0xfe;
+		}
+		m_command = data & 0xff;
+	}
+	else if (data == 0x000e)
+	{
+		m_id_pending = true;
+	}
+	else if (m_id_pending)
+	{
+		// Identification register file: bits 12-15 of this write pick one of four
+		// nibbles and the value shows up in bits 4-7 of the next read.
+		m_id_pending = false;
+
+		// only indices 0 - 3 were ever seen being asked for, so what the others return
+		// is a guess
+		const uint8_t index = BIT(data, 12, 4);
+
+		if (index > 3)
+			LOGCUSTOMS("%s: identification register index %d, never observed\n", machine().describe_context(), index);
+
+		m_data[0] = (index < 4) ? (BIT(m_id, 4 * index, 4) << 4) : 0;
+		m_command = 0;
+	}
+	else if (data == 0x0000)
+	{
+		m_command = 0;
+	}
+	else
+	{
+		logerror("%s: unknown command %04X\n", machine().describe_context(), data);
+	}
+}
+
+
+class gms_base_state : public driver_device
+{
+public:
+	template <uint8_t Shift> ioport_value keyboard_r();
+	template <uint8_t N> void counter_w(int state);
+
+protected:
+	gms_base_state(const machine_config &mconfig, device_type type, const char *tag)
 		: driver_device(mconfig, type, tag)
 		, m_vidram(*this, "vidram%u", 1U)
 		, m_reelram(*this, "reelram%u", 1U)
 		, m_scrolly(*this, "scrolly%u", 1U)
 		, m_maincpu(*this, "maincpu")
-		, m_mcu(*this, "mcu")
 		, m_eeprom(*this, "eeprom")
 		, m_gfxdecode(*this, "gfxdecode")
 		, m_palette(*this, "palette")
 		, m_oki(*this, "oki")
-		, m_ymsnd(*this, "ymsnd")
 		, m_counters(*this, "COUNTERS")
 		, m_dsw(*this, "DSW%u", 1U)
 		, m_key(*this, "KEY%u", 0U)
@@ -160,33 +641,6 @@ public:
 	{
 	}
 
-	void rbmk(machine_config &config) ATTR_COLD;
-	void rbspm(machine_config &config) ATTR_COLD;
-	void ssanguoj(machine_config &config) ATTR_COLD;
-
-	void super555(machine_config &config) ATTR_COLD;
-	void hgly(machine_config &config) ATTR_COLD;
-	void smatch03(machine_config &config) ATTR_COLD;
-
-	void init_ballch() ATTR_COLD;
-	void init_cjdlz() ATTR_COLD;
-	void init_cots() ATTR_COLD;
-	void init_hgly() ATTR_COLD;
-	void init_rbspm() ATTR_COLD;
-	void init_sball2k1() ATTR_COLD;
-	void init_sglc() ATTR_COLD;
-	void init_sjms() ATTR_COLD;
-	void init_smwc() ATTR_COLD;
-	void init_ssanguoj() ATTR_COLD;
-	void init_sscs() ATTR_COLD;
-	void init_sscs0118() ATTR_COLD;
-	void init_super555() ATTR_COLD;
-	void init_tbss() ATTR_COLD;
-
-	template <unsigned Shift> ioport_value keyboard_r();
-	template <unsigned N> void counter_w(int state);
-
-protected:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
@@ -195,12 +649,10 @@ protected:
 	required_shared_ptr_array<uint16_t, 4> m_scrolly;
 
 	required_device<cpu_device> m_maincpu;
-	optional_device<at89c4051_device> m_mcu;
 	required_device<eeprom_serial_93cxx_device> m_eeprom;
 	required_device<gfxdecode_device> m_gfxdecode;
 	required_device<palette_device> m_palette;
 	required_device<okim6295_device> m_oki;
-	optional_device<ym2151_device> m_ymsnd;
 
 	required_ioport m_counters;
 	optional_ioport_array<4> m_dsw;
@@ -210,66 +662,148 @@ protected:
 
 	uint16_t m_reels_toggle = 0;
 	uint16_t m_tilebank = 0;
+	uint16_t m_input_matrix = 0;
 	tilemap_t *m_reel_tilemap[4];
 	tilemap_t *m_tilemap[2]{};
 
-	bool m_eeprom_mux_interface = false;
-	uint8_t m_eeprom_command = 0;
-	uint8_t m_eeprom_sequence = 0;
-	uint8_t m_eeprom_data[4] = {0, 0, 0, 0};
-
-	void super555_mem(address_map &map) ATTR_COLD;
+	void base_config(machine_config &config) ATTR_COLD;
 
 	void lamps_w(uint16_t data);
 	template <uint8_t Which> void vram_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 	template <uint8_t Which> void reelram_w(offs_t offset, uint16_t data, uint16_t mem_mask);
-
-private:
-	uint8_t m_mux_data = 0;
-	uint16_t m_input_matrix = 0;
-	//uint16_t m_prot_data = 0;
-
-	void mcu_data(address_map &map) ATTR_COLD;
-	void rbmk_mem(address_map &map) ATTR_COLD;
-	void rbspm_mem(address_map &map) ATTR_COLD;
-	void ssanguoj_mem(address_map &map) ATTR_COLD;
-	void hgly_mem(address_map &map) ATTR_COLD;
-	void smatch03_mem(address_map &map) ATTR_COLD;
-
-	uint16_t unk_r();
 	uint16_t dipsw_matrix_r();
 	void input_matrix_w(uint16_t data);
 	void tilebank_w(uint16_t data);
 	void reels_toggle_w(uint16_t data);
-	uint8_t mcu_data_r(offs_t offset);
-	void mcu_data_w(offs_t offset, uint8_t data);
-	void mcu_data_mux_w(uint8_t data);
-	uint16_t eeprom_r();
 	void eeprom_w(uint16_t data);
-	void hgly_eeprom_w(uint16_t data);
 
 	template <uint8_t Which> TILE_GET_INFO_MEMBER(get_reel_tile_info);
 	TILE_GET_INFO_MEMBER(get_tile0_info);
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 };
 
-class gms_3layers_state : public gms_2layers_state
+
+// The boards that talk to an AT89C51 instead of the two GMS customs. rbspm also has a
+// PIC16F84.
+class gms_mcu_state : public gms_base_state
 {
 public:
-	gms_3layers_state(const machine_config &mconfig, device_type type, const char *tag)
-		: gms_2layers_state(mconfig, type, tag)
+	gms_mcu_state(const machine_config &mconfig, device_type type, const char *tag)
+		: gms_base_state(mconfig, type, tag)
+		, m_mcu(*this, "mcu")
+		, m_ym3812(*this, "ym3812")
+		, m_pic(*this, "pic")
+		, m_mcu_datarom(*this, "mcu_data")
 	{
 	}
 
-	void init_baile() ATTR_COLD;
-	void init_jinpaish() ATTR_COLD;
-	void init_sc2in1() ATTR_COLD;
-	void init_yyhm() ATTR_COLD;
+	void rbmk(machine_config &config) ATTR_COLD;
+	void rbspm(machine_config &config) ATTR_COLD;
+	void ssanguoj(machine_config &config) ATTR_COLD;
 
-	void magslot(machine_config &config) ATTR_COLD;
+	void init_rbspm() ATTR_COLD;
+	void init_ssanguoj() ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+
+private:
+	required_device<at89c4051_device> m_mcu;
+	required_device<ym3812_device> m_ym3812;
+	optional_device<pic16f84_device> m_pic;
+
+	required_memory_bank m_mcu_datarom;
+
+	uint8_t m_mux_data = 0;
+	uint8_t m_mcu_port1 = 0xff;
+	uint8_t m_mcu_port2 = 0xff;
+	uint8_t m_mcu_port3 = 0xff;
+	attotime m_mcu_txd_time = attotime::zero;
+	uint16_t m_mcu_tx_frame = 0;
+	attotime m_mcu_tx_time = attotime::never;
+	uint8_t m_mcu_rx_data = 0x55;
+	uint8_t m_mcu_latch = 0;
+
+	void mcu_data(address_map &map) ATTR_COLD;
+	void rbmk_mem(address_map &map) ATTR_COLD;
+	void rbspm_mem(address_map &map) ATTR_COLD;
+	void ssanguoj_mem(address_map &map) ATTR_COLD;
+
+	uint8_t mcu_data_r(offs_t offset);
+	void mcu_data_w(offs_t offset, uint8_t data);
+	void mcu_port1_w(uint8_t data);
+	void mcu_port2_w(uint8_t data);
+	void mcu_port3_w(uint8_t data);
+	uint8_t mcu_port3_r();
+	void mcu_serial_send(uint8_t data);
+	TIMER_CALLBACK_MEMBER(mcu_tx_sync);
+	TIMER_CALLBACK_MEMBER(mcu_rx_sync);
+	uint16_t mcu_serial_r();
+	void mcu_serial_w(uint16_t data);
+	uint16_t mcu_serial_lo_r();
+	uint16_t ssanguoj_mcu_r();
+	void mcu_serial_lo_w(uint16_t data);
+
+	uint8_t pic_porta_r();
+	void pic_porta_w(uint8_t data);
+	uint8_t pic_portb_r();
+	void pic_portb_w(uint8_t data);
+};
+
+
+// The boards with the two GMS customs at 0xf00000 and the handshake chip
+class gms_prot_customs_state : public gms_base_state
+{
+public:
+	gms_prot_customs_state(const machine_config &mconfig, device_type type, const char *tag)
+		: gms_base_state(mconfig, type, tag)
+		, m_alu(*this, "alu")
+		, m_string(*this, "string")
+	{
+	}
+
+	void super555(machine_config &config) ATTR_COLD;
+	template <uint16_t Id> void super555_id(machine_config &config) ATTR_COLD;
+	template <uint8_t Status> void super555_status(machine_config &config) ATTR_COLD;
+	void hgly(machine_config &config) ATTR_COLD;
+	void tbss(machine_config &config) ATTR_COLD;
+	void smatch03(machine_config &config) ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+
+	required_device<gms_alu_device> m_alu;
+	required_device<gms_string_device> m_string;
+
+	void super555_mem(address_map &map) ATTR_COLD;
+
+private:
+	uint16_t m_prot_latch = 0;
+	uint8_t m_prot_latch_command = 0;
+	uint8_t m_prot_frame = 0;
+	uint8_t m_handshake_answer = 0x88; // what command 0xa8 returns, see prot_handshake_w()
+
+	void smatch03_mem(address_map &map) ATTR_COLD;
+
+	uint16_t prot_handshake_r();
+	void prot_handshake_w(uint16_t data);
+};
+
+class gms_3layers_state : public gms_prot_customs_state
+{
+public:
+	gms_3layers_state(const machine_config &mconfig, device_type type, const char *tag)
+		: gms_prot_customs_state(mconfig, type, tag)
+	{
+	}
+
+	template <uint16_t Id> void magslot_id(machine_config &config) ATTR_COLD;
+	template <uint8_t Status> void magslot_status(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void video_start() override ATTR_COLD;
+
+	void magslot(machine_config &config) ATTR_COLD;
 
 private:
 	void magslot_mem(address_map &map) ATTR_COLD;
@@ -277,45 +811,122 @@ private:
 	TILE_GET_INFO_MEMBER(get_tile1_info);
 };
 
-template <unsigned Shift>
-ioport_value gms_2layers_state::keyboard_r()
+
+void gms_base_state::video_start()
 {
-	unsigned const select = bitswap<5>(m_input_matrix, 6, 1, 5, 0, 4);
-	ioport_value result = 0x7f;
-	for (unsigned i = 0; 5 > i; ++i)
+	m_reel_tilemap[0] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gms_base_state::get_reel_tile_info<0>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
+	m_reel_tilemap[1] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gms_base_state::get_reel_tile_info<1>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
+	m_reel_tilemap[2] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gms_base_state::get_reel_tile_info<2>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
+	m_reel_tilemap[3] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gms_base_state::get_reel_tile_info<3>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
+	m_tilemap[0] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gms_base_state::get_tile0_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
+
+	for (uint8_t i = 0; i < 4; i++)
 	{
-		if (BIT(select, i))
-			result &= m_key[i]->read();
+		m_reel_tilemap[i]->set_scroll_cols(64);
+		m_reel_tilemap[i]->set_transparent_pen(0);
 	}
-	return result >> Shift;
+
+	m_tilemap[0]->set_transparent_pen(0);
 }
 
-template <unsigned N>
-void gms_2layers_state::counter_w(int state)
+void gms_3layers_state::video_start()
 {
-	machine().bookkeeping().coin_counter_w(N, state);
+	gms_base_state::video_start();
+
+	m_tilemap[1] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gms_3layers_state::get_tile1_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
+
+	m_tilemap[1]->set_transparent_pen(0);
 }
 
-uint16_t gms_2layers_state::unk_r()
+template <uint8_t Which>
+TILE_GET_INFO_MEMBER(gms_base_state::get_reel_tile_info)
 {
-	return machine().rand();
+	const int tile = m_reelram[Which][tile_index];
+	tileinfo.set(0, (tile & 0x0fff) + ((m_tilebank & 0x10) >> 4) * 0x1000, tile >> 12, 0);
 }
 
-uint16_t gms_2layers_state::dipsw_matrix_r()
+TILE_GET_INFO_MEMBER(gms_base_state::get_tile0_info)
 {
-	uint16_t result = 0xffff;
-
-	if (m_input_matrix & 0x1000)
-		result &= m_dsw[0]->read();
-	if (m_input_matrix & 0x2000)
-		result &= m_dsw[1].read_safe(0xffff);
-	if (m_input_matrix & 0x4000)
-		result &= m_dsw[2].read_safe(0xffff);
-
-	return result;
+	const int tile = m_vidram[0][tile_index];
+	tileinfo.set(1, (tile & 0x0fff) + ((m_tilebank >> 1) & 7) * 0x1000, tile >> 12, 0);
 }
 
-void gms_2layers_state::tilebank_w(uint16_t data)
+TILE_GET_INFO_MEMBER(gms_3layers_state::get_tile1_info)
+{
+	const int tile = m_vidram[1][tile_index];
+	tileinfo.set(2, (tile & 0x0fff) + ((m_tilebank >> 9) & 3) * 0x1000, tile >> 12, 0);
+}
+
+uint32_t gms_base_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
+{
+	if (m_reels_toggle == 0)
+	{
+		 // TODO: values hardcoded for cots, don't work correctly for magslot. Find the registers!
+		const rectangle visible1(0 * 8, 64 * 8 - 1, 0 * 8, 10 * 8 - 1);
+		const rectangle visible2(0 * 8, 64 * 8 - 1, 10 * 8, 18 * 8 - 1);
+		const rectangle visible3(0 * 8, 64 * 8 - 1, 18 * 8, 24 * 8 - 1);
+		const rectangle visible4(0 * 8, 64 * 8 - 1, 24 * 8, 32 * 8 - 1);
+
+		for (int i = 3; i >=  0; i--)
+			for (int j = 0; j < 64; j++)
+				m_reel_tilemap[i]->set_scrolly(j, m_scrolly[i][j]);
+
+		if (BIT(m_tilebank, 5))
+		{
+			for (int i = 3; i >=  0; i--)
+				m_reel_tilemap[i]->set_transparent_pen(0xff);
+			 m_reel_tilemap[0]->draw(screen, bitmap, visible1);
+			 m_reel_tilemap[1]->draw(screen, bitmap, visible2);
+			 m_reel_tilemap[2]->draw(screen, bitmap, visible3);
+			 m_reel_tilemap[3]->draw(screen, bitmap, visible4);
+		}
+
+		if (BIT(m_tilebank, 0))
+			m_tilemap[0]->draw(screen, bitmap, cliprect);
+
+		if (!BIT(m_tilebank, 5))
+		{
+			for (int i = 3; i >=  0; i--)
+				m_reel_tilemap[i]->set_transparent_pen(0x00);
+			 m_reel_tilemap[0]->draw(screen, bitmap, visible1);
+			 m_reel_tilemap[1]->draw(screen, bitmap, visible2);
+			 m_reel_tilemap[2]->draw(screen, bitmap, visible3);
+			 m_reel_tilemap[3]->draw(screen, bitmap, visible4);
+		}
+
+		if (BIT(m_tilebank, 11))
+			if (m_tilemap[1])
+				m_tilemap[1]->draw(screen, bitmap, cliprect);
+	}
+	else
+	{
+		for (int j = 0; j < 64; j++)
+			m_reel_tilemap[3]->set_scrolly(j, m_scrolly[3][j]);
+
+		if (BIT(m_tilebank, 5))
+		{
+			m_reel_tilemap[3]->draw(screen, bitmap, cliprect);
+			m_reel_tilemap[3]->set_transparent_pen(0xff);
+		}
+
+		if (BIT(m_tilebank, 0))
+			m_tilemap[0]->draw(screen, bitmap, cliprect);
+
+		if (!BIT(m_tilebank, 5))
+		{
+			m_reel_tilemap[3]->draw(screen, bitmap, cliprect);
+			m_reel_tilemap[3]->set_transparent_pen(0x00);
+		}
+
+		if (BIT(m_tilebank, 11))
+			if (m_tilemap[1])
+				m_tilemap[1]->draw(screen, bitmap, cliprect);
+	}
+
+	return 0;
+}
+
+void gms_base_state::tilebank_w(uint16_t data)
 {
 	m_tilebank = data;
 
@@ -335,7 +946,7 @@ void gms_2layers_state::tilebank_w(uint16_t data)
 		LOGTILEATTR("unknown tilemap attribute: %04x\n", m_tilebank & 0xf1c0);
 }
 
-void gms_2layers_state::reels_toggle_w(uint16_t data)
+void gms_base_state::reels_toggle_w(uint16_t data)
 {
 	m_reels_toggle = BIT(data, 0);
 
@@ -344,20 +955,87 @@ void gms_2layers_state::reels_toggle_w(uint16_t data)
 }
 
 template <uint8_t Which>
-void gms_2layers_state::vram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+void gms_base_state::vram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	COMBINE_DATA(&m_vidram[Which][offset]);
 	m_tilemap[Which]->mark_tile_dirty(offset);
 }
 
 template <uint8_t Which>
-void gms_2layers_state::reelram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+void gms_base_state::reelram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	COMBINE_DATA(&m_reelram[Which][offset]);
 	m_reel_tilemap[Which]->mark_tile_dirty(offset);
 }
 
-void gms_2layers_state::input_matrix_w(uint16_t data)
+
+void gms_base_state::machine_start()
+{
+	save_item(NAME(m_reels_toggle));
+	save_item(NAME(m_tilebank));
+	save_item(NAME(m_input_matrix));
+}
+
+void gms_mcu_state::machine_start()
+{
+	gms_base_state::machine_start();
+
+	m_mcu_datarom->configure_entries(0, 2, memregion("mcu_data")->base(), 0x10000);
+
+	save_item(NAME(m_mux_data));
+	save_item(NAME(m_mcu_port1));
+	save_item(NAME(m_mcu_port2));
+	save_item(NAME(m_mcu_port3));
+	save_item(NAME(m_mcu_txd_time));
+	save_item(NAME(m_mcu_tx_frame));
+	save_item(NAME(m_mcu_tx_time));
+	save_item(NAME(m_mcu_rx_data));
+	save_item(NAME(m_mcu_latch));
+}
+
+void gms_prot_customs_state::machine_start()
+{
+	gms_base_state::machine_start();
+
+	save_item(NAME(m_prot_latch));
+	save_item(NAME(m_prot_latch_command));
+	save_item(NAME(m_prot_frame));
+}
+
+template <uint8_t Shift>
+ioport_value gms_base_state::keyboard_r()
+{
+	uint8_t const select = bitswap<5>(m_input_matrix, 6, 1, 5, 0, 4);
+	ioport_value result = 0x7f;
+	for (uint8_t i = 0; 5 > i; ++i)
+	{
+		if (BIT(select, i))
+			result &= m_key[i]->read();
+	}
+	return result >> Shift;
+}
+
+template <uint8_t N>
+void gms_base_state::counter_w(int state)
+{
+	machine().bookkeeping().coin_counter_w(N, state);
+}
+
+uint16_t gms_base_state::dipsw_matrix_r()
+{
+	uint16_t result = 0xffff;
+
+	if (m_input_matrix & 0x1000)
+		result &= m_dsw[0]->read();
+	if (m_input_matrix & 0x2000)
+		result &= m_dsw[1].read_safe(0xffff);
+	if (m_input_matrix & 0x4000)
+		result &= m_dsw[2].read_safe(0xffff);
+
+	return result;
+}
+
+void gms_base_state::input_matrix_w(uint16_t data)
 {
 	m_counters->write(data);
 
@@ -366,7 +1044,7 @@ void gms_2layers_state::input_matrix_w(uint16_t data)
 	m_oki->set_rom_bank(BIT(data, 15));
 }
 
-void gms_2layers_state::lamps_w(uint16_t data)
+void gms_base_state::lamps_w(uint16_t data)
 {
 	// There seem to be eight lamps on the low eight bits (active high):
 	// +------+----------------------+----------+-----------+------------------+-------------+-------------+
@@ -390,216 +1068,428 @@ void gms_2layers_state::lamps_w(uint16_t data)
 	// magslot lamp 7 is Stop Reel 1 or Stop Reel 2
 	// magslot lamp 8 is Stop Reel 4, Stop Reel 5, Bet or Bet Max
 	// ballch seems to always turn lamp 1 and lamp 3 on and off simultaneously
-	for (unsigned i = 0; 8 > i; ++i)
+	for (uint8_t i = 0; 8 > i; ++i)
 		m_lamps[i] = BIT(data, i);
 }
 
-uint16_t gms_2layers_state::eeprom_r()
+void gms_base_state::eeprom_w(uint16_t data)
 {
-	assert(m_eeprom_mux_interface);
-	LOGMASKED(LOG_EEPROM, "%s: Reading %02X from EEPROM byte %d\n", machine().describe_context(), m_eeprom_data[BIT(m_eeprom_command, 2, 2)], BIT(m_eeprom_command, 2, 2));
-	return m_eeprom_data[BIT(m_eeprom_command, 2, 2)];
-}
-
-void gms_2layers_state::eeprom_w(uint16_t data)
-{
-	if (m_eeprom_mux_interface && (m_eeprom_command & 0xffc0) == 0x0080)
-	{
-		LOGMASKED(LOG_EEPROM, "%s: Writing %02X to EEPROM byte %d\n", machine().describe_context(), data & 0xff, BIT(m_eeprom_command, 2, 2));
-		m_eeprom_data[BIT(m_eeprom_command, 2, 2)] = data & 0xff;
-		m_eeprom_command |= 0x40;
-		return;
-	}
-
+	// the boards without the multiplexer wire the 93C46 straight to the port
 	m_eeprom->cs_write(BIT(data, 0));
 	m_eeprom->clk_write(BIT(data, 1));
-
-	if (m_eeprom_mux_interface)
-	{
-		if ((data & 0xff80) == 0x0080)
-		{
-			if (BIT(data, 4))
-			{
-				if (!BIT(data, 1) && BIT(m_eeprom_command, 1))
-				{
-					if (m_eeprom->do_read())
-						m_eeprom_data[BIT(m_eeprom_sequence, 3, 2)] |= 1 << BIT(~m_eeprom_sequence, 0, 3);
-					else
-						m_eeprom_data[BIT(m_eeprom_sequence, 3, 2)] &= ~(1 << BIT(~m_eeprom_sequence, 0, 3));
-					m_eeprom_sequence++;
-					if (m_eeprom_sequence == 0xff)
-						m_eeprom->di_write(1);
-					else
-						m_eeprom->di_write(BIT(m_eeprom_data[BIT(m_eeprom_sequence, 3, 2)], BIT(~m_eeprom_sequence, 0, 3)));
-				}
-			}
-			else
-			{
-				m_eeprom->di_write(0);
-				m_eeprom_sequence = 0xfe;
-			}
-			m_eeprom_command = data;
-		}
-		// additional commands checked by jinpaish
-		else if (data == 0x7a)
-			m_eeprom_data[0] = ~m_eeprom_data[0] | m_eeprom_data[2];
-		else if (data == 0x6a)
-			m_eeprom_data[0] = m_eeprom_data[0] & m_eeprom_data[2];
-		else if (data == 0x00)
-			m_eeprom_command = 0;
-		else
-			logerror("%s: Unknown EEPROM command %02X\n", machine().describe_context(), data);
-	}
-	else
-		m_eeprom->di_write(BIT(data, 2));
+	m_eeprom->di_write(BIT(data, 2));
 }
 
-void gms_2layers_state::hgly_eeprom_w(uint16_t data)
+uint16_t gms_prot_customs_state::prot_handshake_r()
 {
-	if (m_eeprom_mux_interface && (m_eeprom_command & 0xffc0) == 0x0080)
+	return m_prot_latch;
+}
+
+void gms_prot_customs_state::prot_handshake_w(uint16_t data)
+{
+	LOGMCU("%s: handshake send %04X\n", machine().describe_context(), data);
+
+	// Third chip on the board, most likely an MCU: the games drive it with the same
+	// library routines, framing and commands that the AT89C51 boards use (rbspm
+	// 0x2224 - 0x22ea, cjdlz 0x580 - 0x646). Bytes are framed as 0x01 0x00 <command>
+	// 0x00 [<parameter> 0x00 ...] 0xff 0x00 and the sender waits for each one to be
+	// read back, so by default it just latches. The commands in the library are 0x80,
+	// 0x82 and 0x84 (sent by the sound test of smwc, 0x84 with the tune selected),
+	// 0xa0, 0xa7 (hgly, sglc and ballch send 0xa7 0x18 before each frame on the
+	// string chip and 0xa7 0x27 after it) and 0xa8. Two exceptions to the echo, both
+	// simply what the ROMs require:
+	//  - 0x6300 after command 0x82 is not answered. super555 (0x46ca8) and smwc
+	//    (0x22ccc) write it straight to the port, outside the send-and-wait routine,
+	//    and treat an echo as an error.
+	//  - 0x0100 after command 0xa8 is answered with a constant that the games check
+	//    and that differs from one game to another: 0x88 for sglc, sscs, smwc and
+	//    cjdlz, 0x66 for hgly, tbss and sjms, either for sscs0118. Getting it wrong
+	//    costs nothing at first. tbss and sjms count the failures during play and
+	//    after ten of them write 1 into EEPROM word 0 and stop with error 0x0e for good
+	//    (0x1d55e, 0x31104); hgly checks once the counter at 0x104042 is past 0x8707,
+	//    then writes a random number into EEPROM word 0x1b and stops (0x4a34). That
+	//    is probably why the hardware notes say hgly is fully playable without the
+	//    chip.
+	// sc2in1, sscs and sscs0118 also speak a second protocol over this port, frames
+	// of ASCII hex digits that start with 0x01 and end with 0x0d (sc2in1 0x49c44 -
+	// 0x49e26), which may be the link.
+	if (m_prot_latch_command == 0x82 && data == 0x6300)
 	{
-		LOGMASKED(LOG_EEPROM, "%s: Writing %02X to EEPROM byte %d\n", machine().describe_context(), data & 0xff, BIT(m_eeprom_command, 2, 2));
-		m_eeprom_data[BIT(m_eeprom_command, 2, 2)] = data & 0xff;
-		m_eeprom_command |= 0x40;
-		return;
+		m_prot_latch_command = 0;
 	}
-
-	m_eeprom->cs_write(BIT(data, 4));
-	m_eeprom->clk_write(BIT(data, 1));
-
-	if ((data & 0xfb80) == 0x0080)
+	else if (m_prot_latch_command == 0xa8 && data == 0x0100)
 	{
-		if (BIT(data, 0) || BIT(data, 10))
-		{
-			if (!BIT(data, 1) && BIT(m_eeprom_command, 1))
-			{
-				if (m_eeprom->do_read())
-					m_eeprom_data[BIT(m_eeprom_sequence, 3, 2)] |= 1 << BIT(~m_eeprom_sequence, 0, 3);
-				else
-					m_eeprom_data[BIT(m_eeprom_sequence, 3, 2)] &= ~(1 << BIT(~m_eeprom_sequence, 0, 3));
-				m_eeprom_sequence++;
-				if (m_eeprom_sequence == 0xff)
-					m_eeprom->di_write(1);
-				else
-					m_eeprom->di_write(BIT(m_eeprom_data[BIT(m_eeprom_sequence, 3, 2)], BIT(~m_eeprom_sequence, 0, 3)));
-			}
-		}
-		else
-		{
-			m_eeprom->di_write(0);
-			m_eeprom_sequence = 0xfe;
-		}
-		m_eeprom_command = data & 0xff;
+		m_prot_latch = m_handshake_answer << 8;
+		m_prot_latch_command = 0;
 	}
 	else
-		logerror("%s: Unknown EEPROM command %04X\n", machine().describe_context(), data);
+	{
+		// Everything else gets the byte echoed back, which is what the presence checks
+		// want but almost certainly not what the real chip answers to a command the
+		// library does not have. Report those: a game that carries on with an echo
+		// where it wanted data is the most likely way for this driver to go quietly
+		// wrong.
+		//
+		// Only the byte in the command position counts, the third write of a frame,
+		// or the payload and the 0xff00 that ends it get reported as well. A frame
+		// opens on 0x0100 and runs to 0xff00, and since 0x0100 also turns up inside a
+		// frame as ordinary data it only opens one while none is in progress.
+		// The library commands listed above are left out: for those the games only
+		// want the echo back.
+		if (m_prot_frame == 2)
+		{
+			switch (data >> 8)
+			{
+				case 0x80: case 0x82: case 0x84: case 0xa0: case 0xa7: case 0xa8:
+					break;
+				default:
+					LOGCUSTOMS("%s: unknown handshake command %02X, answering with an echo\n", machine().describe_context(), data >> 8);
+					break;
+			}
+		}
+
+		if (m_prot_frame == 0)
+			m_prot_frame = (data == 0x0100) ? 1 : 0;
+		else if (data == 0xff00)
+			m_prot_frame = 0;
+		else if (m_prot_frame < 0x7f)
+			m_prot_frame++;
+
+		m_prot_latch = data;
+
+		if ((data >> 8) == 0x82 || (data >> 8) == 0xa8)
+			m_prot_latch_command = data >> 8;
+	}
+}
+
+// Master side of the multidrop serial bus the AT89C51 hangs off. The games write a
+// byte here and read the answer back from the port below; bit 7 is the ninth bit of
+// the serial frame, which marks a node address rather than data, so an acknowledge
+// comes back as 0x80 | node address (rbspm checks exactly that at 0x75e).
+//
+// Only the transmit half is modelled. The line is driven into the RXD pin of the MCU
+// from mcu_port3_r() below, computed from the time elapsed since the byte was sent.
+// What sits between the 68000 and the line on the real board is unknown.
+
+void gms_mcu_state::mcu_serial_send(uint8_t data)
+{
+	LOGMCU("%s: serial send %02X (%s %02X)\n", machine().describe_context(), data, BIT(data, 7) ? "address" : "data", data & 0x7f);
+
+	machine().scheduler().synchronize(timer_expired_delegate(FUNC(gms_mcu_state::mcu_tx_sync), this), data);
+}
+
+TIMER_CALLBACK_MEMBER(gms_mcu_state::mcu_tx_sync)
+{
+	const uint8_t data = param;
+
+	// start bit, eight data bits, the ninth bit taken from bit 7, then the stop bit
+	m_mcu_tx_frame = 0x400 | (((BIT(data, 7) ? 0x100 : 0) | (data & 0x7f)) << 1);
+	m_mcu_tx_time = machine().time();
+
+	// The byte goes into the latch the MCU picks up with MOVX. The value the 68000
+	// reads back is deliberately left alone: rbmk (0xb8c) polls the port until it
+	// sees the same byte again, and it is the MCU writing it back that gets it there,
+	// which is what paces the transfer.
+	m_mcu_latch = data;
+}
+
+TIMER_CALLBACK_MEMBER(gms_mcu_state::mcu_rx_sync)
+{
+	m_mcu_rx_data = param;
+}
+
+// On the 0x?18080 / 0x?20080 pair the byte sits in the high half of the word, as the
+// handshake code of super555 (0x46f1c) and sscs (0x1eab6) shows. 0x55 is what the bus
+// reads as when idle, and the games wait for it before starting a transfer.
+uint16_t gms_mcu_state::mcu_serial_r()
+{
+	return m_mcu_rx_data << 8;
+}
+
+void gms_mcu_state::mcu_serial_w(uint16_t data)
+{
+	mcu_serial_send(data >> 8);
+}
+
+// rbspm instead has a single read/write port at 0x800000 and keeps the byte in the low
+// half (write at 0x52c, read at 0x586)
+uint16_t gms_mcu_state::mcu_serial_lo_r()
+{
+	return m_mcu_rx_data;
+}
+
+// The MCU of this set is not dumped, so it is disabled and nothing ever answers on
+// the bus. Random numbers are enough to let the boot checks through; with 0x55 or any
+// fixed value the game hangs waiting for a reply that never comes.
+uint16_t gms_mcu_state::ssanguoj_mcu_r()
+{
+	return machine().rand();
+}
+
+void gms_mcu_state::mcu_serial_lo_w(uint16_t data)
+{
+	mcu_serial_send(data & 0xff);
 }
 
 
-void gms_2layers_state::rbmk_mem(address_map &map)
+uint8_t gms_mcu_state::mcu_data_r(offs_t offset)
+{
+	if (m_mux_data & 8)
+	{
+		return m_ym3812->read(offset & 1);
+	}
+	else if (m_mux_data & 4)
+	{
+		// P3.2 low, so the MCU is not driving the serial line and is reading the byte
+		// the 68000 left for it. The enumeration frame arrives here rather than over the
+		// UART: the packet reader at 0x708 fetches its bytes with MOVX (0x6fc).
+		return m_mcu_latch;
+	}
+	else if (!machine().side_effects_disabled())
+		logerror("%s: unknown MCU mux data read, mux = %02X\n", machine().describe_context(), m_mux_data);
+
+	return 0xff;
+}
+
+void gms_mcu_state::mcu_data_w(offs_t offset, uint8_t data)
+{
+	if (m_mux_data & 8)
+	{
+		LOGMCU("%s: FM %s <- %02X\n", machine().describe_context(), BIT(offset, 0) ? "data" : "address", data);
+
+		m_ym3812->write(offset & 1, data);
+	}
+	else if (m_mux_data & 4)
+	{
+		// writing the byte back is how the MCU acknowledges it, which is what the 68000
+		// polls for (rbmk 0xb92)
+		machine().scheduler().synchronize(timer_expired_delegate(FUNC(gms_mcu_state::mcu_rx_sync), this), data);
+	}
+	else
+	{
+		logerror("%s: unknown MCU mux data write, mux = %02X\n", machine().describe_context(), m_mux_data);
+	}
+}
+
+// Port 2 supplies the high address byte of a MOVX @Ri and never changes; bit 0 of
+// port 1 is the bank line of the ROM on the external bus. Both are reported on change
+// only.
+
+void gms_mcu_state::mcu_port1_w(uint8_t data)
+{
+	if (data != m_mcu_port1)
+	{
+		LOGMCU("%s: MCU port 1 <- %02X (bits %02X changed)\n", machine().describe_context(), data, data ^ m_mcu_port1);
+		m_mcu_port1 = data;
+	}
+
+	// Bit 0 is the top address line of the ROM on the external bus. The table at the
+	// start of that ROM holds 24 bit pointers, fetched three bytes at a time by the
+	// routine at 0x8c4, and this is where bit 16 of one comes out: entry 8 onwards
+	// points into the second half, which is where the sound engine picks up from.
+	m_mcu_datarom->set_entry(BIT(data, 0));
+}
+
+void gms_mcu_state::mcu_port2_w(uint8_t data)
+{
+	if (data != m_mcu_port2)
+	{
+		LOGMCU("%s: MCU port 2 <- %02X (bits %02X changed)\n", machine().describe_context(), data, data ^ m_mcu_port2);
+		m_mcu_port2 = data;
+	}
+}
+
+uint8_t gms_mcu_state::mcu_port3_r()
+{
+	int rxd = 1; // idle
+
+	if (m_mcu_tx_time != attotime::never)
+	{
+		// serial mode 2 with SMOD set: one bit lasts 32 clocks of the MCU
+		const uint64_t bit = (machine().time() - m_mcu_tx_time).as_ticks(m_mcu->clock() / 32);
+
+		if (bit < 11)
+			rxd = BIT(m_mcu_tx_frame, bit);
+	}
+
+	return 0xfe | rxd; // RXD is P3.0
+}
+
+void gms_mcu_state::mcu_port3_w(uint8_t data)
+{
+	// The AT89C51 is a node on a 9 bit multidrop serial bus. P3.1 is TXD and P3.2
+	// is the transmit enable, raised around every reply (see the reply routines at
+	// 0x270, 0x277 and 0x282 of the rbspm firmware, which all do SETB P3.2 ... CLR
+	// P3.2). The bus is not modelled yet; this only reports the activity so that the
+	// bit rate, and from it the real MCU clock, can be measured.
+	if (BIT(data ^ m_mcu_port3, 1))
+	{
+		const attotime now = machine().time();
+		LOGMCUSERIAL("%s: MCU TXD -> %d, %.3f us since the previous edge\n", machine().describe_context(), BIT(data, 1), (now - m_mcu_txd_time).as_double() * 1000000.0);
+		m_mcu_txd_time = now;
+	}
+
+	if (BIT(data ^ m_mcu_port3, 2))
+		LOGMCUSERIAL("%s: MCU transmit enable -> %d\n", machine().describe_context(), BIT(data, 2));
+
+	m_mcu_port3 = data;
+
+	// The same bits pick what the external data space at 0xff00 reaches: bit 3 low
+	// selects the FM chip, bit 2 low the latch shared with the 68000, which is
+	// consistent with bit 2 also being the transmit enable, since the latch is only
+	// read while the MCU is not driving the serial line.
+	m_mux_data = ~data;
+}
+
+void gms_mcu_state::mcu_data(address_map &map)
+{
+	// The external bus of the MCU also carries a ROM: the sound engine in the timer 0
+	// interrupt walks it with MOVX A,@DPTR and dispatches on the values it finds
+	// (rbspm firmware 0x164 onwards). It is twice the size of the address space and
+	// bit 0 of port 1 is its top address line, see mcu_port1_w().
+	map(0x00000, 0x0feff).bankr(m_mcu_datarom);
+	map(0x0ff00, 0x0ffff).rw(FUNC(gms_mcu_state::mcu_data_r), FUNC(gms_mcu_state::mcu_data_w));
+}
+
+
+// The PIC16F84 of rbspm is another node on the same bus: it is the only chip in the
+// family whose firmware contains the 0x55 the game waits for at 0x664 (MOVLW #55h at
+// word 0x119). PORTB is switched between all outputs and all inputs by the routines at
+// 0x300 and 0x308, so it is the byte wide data path, and PORTA.2 is polled at reset
+// (0x010) as a handshake line. Nothing is wired up yet; these only report the traffic.
+
+uint8_t gms_mcu_state::pic_porta_r()
+{
+	// leaving bit 2 high lets the reset poll at 0x010 fall through
+	return 0xff;
+}
+
+void gms_mcu_state::pic_porta_w(uint8_t data)
+{
+	LOGMCU("%s: PIC port A <- %02X\n", machine().describe_context(), data);
+}
+
+uint8_t gms_mcu_state::pic_portb_r()
+{
+	// deliberately quiet: the core samples the input ports every instruction, so
+	// logging reads here buries everything else
+	return 0xff;
+}
+
+void gms_mcu_state::pic_portb_w(uint8_t data)
+{
+	LOGMCU("%s: PIC port B <- %02X\n", machine().describe_context(), data);
+}
+
+
+void gms_mcu_state::rbmk_mem(address_map &map)
 {
 	map(0x000000, 0x07ffff).rom().nopw();
 	map(0x100000, 0x10ffff).ram();
-	map(0x200000, 0x200001).w(FUNC(gms_2layers_state::reels_toggle_w));
+	map(0x200000, 0x200001).w(FUNC(gms_mcu_state::reels_toggle_w));
 	map(0x500000, 0x50ffff).ram();
 	map(0x900000, 0x900fff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x940000, 0x9403ff).ram().w(FUNC(gms_2layers_state::reelram_w<0>)).share(m_reelram[0]);
-	map(0x940400, 0x9407ff).ram().w(FUNC(gms_2layers_state::reelram_w<1>)).share(m_reelram[1]);
-	map(0x940800, 0x940bff).ram().w(FUNC(gms_2layers_state::reelram_w<2>)).share(m_reelram[2]);
-	map(0x940c00, 0x940fff).ram().w(FUNC(gms_2layers_state::reelram_w<3>)).share(m_reelram[3]);
+	map(0x940000, 0x9403ff).ram().w(FUNC(gms_mcu_state::reelram_w<0>)).share(m_reelram[0]);
+	map(0x940400, 0x9407ff).ram().w(FUNC(gms_mcu_state::reelram_w<1>)).share(m_reelram[1]);
+	map(0x940800, 0x940bff).ram().w(FUNC(gms_mcu_state::reelram_w<2>)).share(m_reelram[2]);
+	map(0x940c00, 0x940fff).ram().w(FUNC(gms_mcu_state::reelram_w<3>)).share(m_reelram[3]);
 	map(0x980000, 0x983fff).ram(); // 0x2048  words ???, byte access
 	map(0x980180, 0x9801ff).ram().share(m_scrolly[0]);
 	map(0x980280, 0x9802ff).ram().share(m_scrolly[1]);
 	map(0x980300, 0x98037f).ram().share(m_scrolly[2]);
 	map(0x980380, 0x9803ff).ram().share(m_scrolly[3]);
-	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_2layers_state::vram_w<0>)).share(m_vidram[0]);
-	map(0xb00000, 0xb00001).w(FUNC(gms_2layers_state::eeprom_w));
-	map(0xc00000, 0xc00001).rw(FUNC(gms_2layers_state::dipsw_matrix_r), FUNC(gms_2layers_state::input_matrix_w));
-	map(0xc08000, 0xc08001).portr("IN1").w(FUNC(gms_2layers_state::tilebank_w));
+	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_mcu_state::vram_w<0>)).share(m_vidram[0]);
+	map(0xb00000, 0xb00001).w(FUNC(gms_mcu_state::eeprom_w));
+	map(0xc00000, 0xc00001).rw(FUNC(gms_mcu_state::dipsw_matrix_r), FUNC(gms_mcu_state::input_matrix_w));
+	map(0xc08000, 0xc08001).portr("IN1").w(FUNC(gms_mcu_state::tilebank_w));
 	map(0xc10000, 0xc10001).portr("IN2");
-	map(0xc18080, 0xc18081).r(FUNC(gms_2layers_state::unk_r));  // TODO: from MCU?
+	map(0xc18080, 0xc18081).r(FUNC(gms_mcu_state::mcu_serial_r));
 	map(0xc20000, 0xc20000).r(m_oki, FUNC(okim6295_device::read));
-	//map(0xc20080, 0xc20081) // TODO: to MCU?
+	map(0xc20080, 0xc20081).w(FUNC(gms_mcu_state::mcu_serial_w));
 	map(0xc28000, 0xc28000).w(m_oki, FUNC(okim6295_device::write));
 }
 
-void gms_2layers_state::rbspm_mem(address_map &map)
+void gms_mcu_state::rbspm_mem(address_map &map)
 {
 	map(0x000000, 0x07ffff).rom();
-	map(0x200000, 0x200001).w(FUNC(gms_2layers_state::reels_toggle_w));
-	map(0x300000, 0x300001).rw(FUNC(gms_2layers_state::dipsw_matrix_r), FUNC(gms_2layers_state::input_matrix_w));
-	map(0x308000, 0x308001).portr("IN1").w(FUNC(gms_2layers_state::tilebank_w)); // ok
+	map(0x200000, 0x200001).w(FUNC(gms_mcu_state::reels_toggle_w));
+	map(0x300000, 0x300001).rw(FUNC(gms_mcu_state::dipsw_matrix_r), FUNC(gms_mcu_state::input_matrix_w));
+	map(0x308000, 0x308001).portr("IN1").w(FUNC(gms_mcu_state::tilebank_w)); // ok
 	map(0x310000, 0x310001).portr("IN2");
-	map(0x318080, 0x318081).r(FUNC(gms_2layers_state::unk_r));
+	map(0x318080, 0x318081).r(FUNC(gms_mcu_state::mcu_serial_r));
+	map(0x320080, 0x320081).w(FUNC(gms_mcu_state::mcu_serial_w));
+	// second way into the same latch, used by the routines at 0x4e4 and 0x53e with
+	// the byte in the low half of the word instead of the high one
+	map(0x800000, 0x800001).rw(FUNC(gms_mcu_state::mcu_serial_lo_r), FUNC(gms_mcu_state::mcu_serial_lo_w));
 	map(0x320000, 0x320000).r(m_oki, FUNC(okim6295_device::read));
 	map(0x328000, 0x328000).w(m_oki, FUNC(okim6295_device::write));
 	map(0x340002, 0x340003).nopw();
 	map(0x500000, 0x50ffff).ram();
 	map(0x900000, 0x900fff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x940000, 0x9403ff).ram().w(FUNC(gms_2layers_state::reelram_w<0>)).share(m_reelram[0]);
-	map(0x940400, 0x9407ff).ram().w(FUNC(gms_2layers_state::reelram_w<1>)).share(m_reelram[1]);
-	map(0x940800, 0x940bff).ram().w(FUNC(gms_2layers_state::reelram_w<2>)).share(m_reelram[2]);
-	map(0x940c00, 0x940fff).ram().w(FUNC(gms_2layers_state::reelram_w<3>)).share(m_reelram[3]);
+	map(0x940000, 0x9403ff).ram().w(FUNC(gms_mcu_state::reelram_w<0>)).share(m_reelram[0]);
+	map(0x940400, 0x9407ff).ram().w(FUNC(gms_mcu_state::reelram_w<1>)).share(m_reelram[1]);
+	map(0x940800, 0x940bff).ram().w(FUNC(gms_mcu_state::reelram_w<2>)).share(m_reelram[2]);
+	map(0x940c00, 0x940fff).ram().w(FUNC(gms_mcu_state::reelram_w<3>)).share(m_reelram[3]);
 	map(0x980000, 0x983fff).ram(); // 0x2048  words ???, byte access, u25 and u26 according to test mode
 	map(0x980180, 0x9801ff).ram().share(m_scrolly[0]);
 	map(0x980280, 0x9802ff).ram().share(m_scrolly[1]);
 	map(0x980300, 0x98037f).ram().share(m_scrolly[2]);
 	map(0x980380, 0x9803ff).ram().share(m_scrolly[3]);
-	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_2layers_state::vram_w<0>)).share(m_vidram[0]);
+	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_mcu_state::vram_w<0>)).share(m_vidram[0]);
 }
 
-void gms_2layers_state::ssanguoj_mem(address_map &map)
+void gms_mcu_state::ssanguoj_mem(address_map &map)
 {
 	map(0x000000, 0x07ffff).rom().nopw();
 	map(0x100000, 0x10ffff).ram();
-	map(0x200000, 0x200001).w(FUNC(gms_2layers_state::reels_toggle_w));
+	map(0x200000, 0x200001).w(FUNC(gms_mcu_state::reels_toggle_w));
 	map(0x800000, 0x80ffff).ram();
 	map(0x900000, 0x900fff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x940000, 0x9403ff).ram().w(FUNC(gms_2layers_state::reelram_w<0>)).share(m_reelram[0]);
-	map(0x940400, 0x9407ff).ram().w(FUNC(gms_2layers_state::reelram_w<1>)).share(m_reelram[1]);
-	map(0x940800, 0x940bff).ram().w(FUNC(gms_2layers_state::reelram_w<2>)).share(m_reelram[2]);
-	map(0x940c00, 0x940fff).ram().w(FUNC(gms_2layers_state::reelram_w<3>)).share(m_reelram[3]);
+	map(0x940000, 0x9403ff).ram().w(FUNC(gms_mcu_state::reelram_w<0>)).share(m_reelram[0]);
+	map(0x940400, 0x9407ff).ram().w(FUNC(gms_mcu_state::reelram_w<1>)).share(m_reelram[1]);
+	map(0x940800, 0x940bff).ram().w(FUNC(gms_mcu_state::reelram_w<2>)).share(m_reelram[2]);
+	map(0x940c00, 0x940fff).ram().w(FUNC(gms_mcu_state::reelram_w<3>)).share(m_reelram[3]);
 	map(0x980000, 0x983fff).ram(); // 0x2048  words ???, byte access, u25 and u26 according to test mode
 	map(0x980180, 0x9801ff).ram().share(m_scrolly[0]);
 	map(0x980280, 0x9802ff).ram().share(m_scrolly[1]);
 	map(0x980300, 0x98037f).ram().share(m_scrolly[2]);
 	map(0x980380, 0x9803ff).ram().share(m_scrolly[3]);
-	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_2layers_state::vram_w<0>)).share(m_vidram[0]);
-	map(0xa00000, 0xa00001).rw(FUNC(gms_2layers_state::dipsw_matrix_r), FUNC(gms_2layers_state::input_matrix_w));
-	map(0xa08000, 0xa08001).portr("IN1").w(FUNC(gms_2layers_state::tilebank_w));
+	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_mcu_state::vram_w<0>)).share(m_vidram[0]);
+	map(0xa00000, 0xa00001).rw(FUNC(gms_mcu_state::dipsw_matrix_r), FUNC(gms_mcu_state::input_matrix_w));
+	map(0xa08000, 0xa08001).portr("IN1").w(FUNC(gms_mcu_state::tilebank_w));
 	map(0xa10000, 0xa10001).portr("IN2");
-	map(0xa18080, 0xa18081).r(FUNC(gms_2layers_state::unk_r));  // TODO: from MCU?
+	map(0xa18080, 0xa18081).r(FUNC(gms_mcu_state::ssanguoj_mcu_r)); // TODO: correct MCU handler, when dumped
 	map(0xa20000, 0xa20000).r(m_oki, FUNC(okim6295_device::read));
-	//map(0xa20080, 0xa20081) // TODO: to MCU?
+	map(0xa20080, 0xa20081).nopw(); // TODO: correct MCU handler, when dumped
 	map(0xa28000, 0xa28000).w(m_oki, FUNC(okim6295_device::write));
-	map(0xe00000, 0xe00001).w(FUNC(gms_2layers_state::eeprom_w));
+	map(0xe00000, 0xe00001).w(FUNC(gms_mcu_state::eeprom_w));
 }
 
-void gms_2layers_state::super555_mem(address_map &map)
+void gms_prot_customs_state::super555_mem(address_map &map)
 {
 	map(0x000000, 0x07ffff).rom();
-	map(0x100000, 0x10ffff).ram();
-	map(0x300000, 0x300001).w(FUNC(gms_2layers_state::reels_toggle_w));
-	map(0x600000, 0x600001).rw(FUNC(gms_2layers_state::dipsw_matrix_r), FUNC(gms_2layers_state::input_matrix_w));
-	map(0x608000, 0x608001).portr("IN1").w(FUNC(gms_2layers_state::tilebank_w)); // ok
+	map(0x100000, 0x10ffff).ram().share("nvram"); // battery-backed
+	map(0x300000, 0x300001).w(FUNC(gms_prot_customs_state::reels_toggle_w));
+	map(0x600000, 0x600001).rw(FUNC(gms_prot_customs_state::dipsw_matrix_r), FUNC(gms_prot_customs_state::input_matrix_w));
+	map(0x608000, 0x608001).portr("IN1").w(FUNC(gms_prot_customs_state::tilebank_w)); // ok
 	map(0x610000, 0x610001).portr("IN2");
-	map(0x618080, 0x618081).nopr();//.lr16(NAME([this] () -> uint16_t { return m_prot_data; })); // reads something here from below, if these are hooked up booting stops with '0x09 U64 ERROR', like it's failing some checksum test
+	map(0x618080, 0x618081).r(FUNC(gms_prot_customs_state::prot_handshake_r));
 	map(0x620000, 0x620000).r(m_oki, FUNC(okim6295_device::read)); // Oki controlled through a GAL at 18C
-	// map(0x620080, 0x620081).lw16(NAME([this] (uint16_t data) { m_prot_data = data; })); // writes something here that expects to read above
+	map(0x620080, 0x620081).w(FUNC(gms_prot_customs_state::prot_handshake_w));
 	map(0x628000, 0x628000).w(m_oki, FUNC(okim6295_device::write));
-	map(0x638000, 0x638001).w(FUNC(gms_2layers_state::lamps_w));
+	map(0x638000, 0x638001).w(FUNC(gms_prot_customs_state::lamps_w));
 	map(0x900000, 0x900fff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x940000, 0x9403ff).ram().w(FUNC(gms_2layers_state::reelram_w<0>)).share(m_reelram[0]);
-	map(0x940400, 0x9407ff).ram().w(FUNC(gms_2layers_state::reelram_w<1>)).share(m_reelram[1]);
-	map(0x940800, 0x940bff).ram().w(FUNC(gms_2layers_state::reelram_w<2>)).share(m_reelram[2]);
-	map(0x940c00, 0x940fff).ram().w(FUNC(gms_2layers_state::reelram_w<3>)).share(m_reelram[3]);
+	map(0x940000, 0x9403ff).ram().w(FUNC(gms_prot_customs_state::reelram_w<0>)).share(m_reelram[0]);
+	map(0x940400, 0x9407ff).ram().w(FUNC(gms_prot_customs_state::reelram_w<1>)).share(m_reelram[1]);
+	map(0x940800, 0x940bff).ram().w(FUNC(gms_prot_customs_state::reelram_w<2>)).share(m_reelram[2]);
+	map(0x940c00, 0x940fff).ram().w(FUNC(gms_prot_customs_state::reelram_w<3>)).share(m_reelram[3]);
 	map(0x980000, 0x983fff).ram(); // 0x2048  words ???, byte access, u25 and u26 according to test mode
 	map(0x980180, 0x9801ff).ram().share(m_scrolly[0]);
 	map(0x980280, 0x9802ff).ram().share(m_scrolly[1]);
 	map(0x980300, 0x98037f).ram().share(m_scrolly[2]);
 	map(0x980380, 0x9803ff).ram().share(m_scrolly[3]);
-	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_2layers_state::vram_w<0>)).share(m_vidram[0]);
-	map(0xf00000, 0xf00001).rw(FUNC(gms_2layers_state::eeprom_r), FUNC(gms_2layers_state::eeprom_w));
+	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_prot_customs_state::vram_w<0>)).share(m_vidram[0]);
+	map(0xf00000, 0xf00001).rw(m_alu, FUNC(gms_alu_device::read), FUNC(gms_alu_device::write));
 }
 
 void gms_3layers_state::magslot_mem(address_map &map)
@@ -609,96 +1499,48 @@ void gms_3layers_state::magslot_mem(address_map &map)
 	map(0x9e0000, 0x9e0fff).ram().w(FUNC(gms_3layers_state::vram_w<1>)).share(m_vidram[1]);
 }
 
-void gms_2layers_state::hgly_mem(address_map &map)
-{
-	super555_mem(map);
-
-	map(0xf00000, 0xf00001).w(FUNC(gms_2layers_state::hgly_eeprom_w));
-}
-
 // TODO: everything. All ranges need to be verified. It also writes at various addresses in the 0x800000-0x860000 range.
-void gms_2layers_state::smatch03_mem(address_map &map)
+void gms_prot_customs_state::smatch03_mem(address_map &map)
 {
 	map(0x000000, 0x07ffff).rom();
-	map(0x700000, 0x70ffff).ram(); // ok
+	map(0x700000, 0x70ffff).ram().share("nvram"); // ok
 
-	map(0x300000, 0x300001).w(FUNC(gms_2layers_state::reels_toggle_w));
-	map(0x600000, 0x600001).rw(FUNC(gms_2layers_state::dipsw_matrix_r), FUNC(gms_2layers_state::input_matrix_w));
-	map(0x608000, 0x608001).portr("IN1").w(FUNC(gms_2layers_state::tilebank_w)); // ok
+	map(0x300000, 0x300001).w(FUNC(gms_prot_customs_state::reels_toggle_w));
+	map(0x600000, 0x600001).rw(FUNC(gms_prot_customs_state::dipsw_matrix_r), FUNC(gms_prot_customs_state::input_matrix_w));
+	map(0x608000, 0x608001).portr("IN1").w(FUNC(gms_prot_customs_state::tilebank_w)); // ok
 	map(0x610000, 0x610001).portr("IN2");
-	map(0x618080, 0x618081).nopr();//.lr16(NAME([this] () -> uint16_t { return m_prot_data; })); // reads something here from below, if these are hooked up booting stops with '0x09 U64 ERROR', like it's failing some checksum test
+	// this board never touches 0x618080 / 0x620080: the program has no reference to
+	// either, even though it drives the multiplexer at 0xf00000 like the others
 	map(0x620000, 0x620000).r(m_oki, FUNC(okim6295_device::read)); // Oki controlled through a GAL at 18C
-	// map(0x620080, 0x620081).lw16(NAME([this] (uint16_t data) { m_prot_data = data; })); // writes something here that expects to read above
 	map(0x628000, 0x628000).w(m_oki, FUNC(okim6295_device::write));
-	map(0x638000, 0x638001).w(FUNC(gms_2layers_state::lamps_w));
+	map(0x638000, 0x638001).w(FUNC(gms_prot_customs_state::lamps_w));
 	map(0x900000, 0x900fff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
-	map(0x940000, 0x9403ff).ram().w(FUNC(gms_2layers_state::reelram_w<0>)).share(m_reelram[0]);
-	map(0x940400, 0x9407ff).ram().w(FUNC(gms_2layers_state::reelram_w<1>)).share(m_reelram[1]);
-	map(0x940800, 0x940bff).ram().w(FUNC(gms_2layers_state::reelram_w<2>)).share(m_reelram[2]);
-	map(0x940c00, 0x940fff).ram().w(FUNC(gms_2layers_state::reelram_w<3>)).share(m_reelram[3]);
+	map(0x940000, 0x9403ff).ram().w(FUNC(gms_prot_customs_state::reelram_w<0>)).share(m_reelram[0]);
+	map(0x940400, 0x9407ff).ram().w(FUNC(gms_prot_customs_state::reelram_w<1>)).share(m_reelram[1]);
+	map(0x940800, 0x940bff).ram().w(FUNC(gms_prot_customs_state::reelram_w<2>)).share(m_reelram[2]);
+	map(0x940c00, 0x940fff).ram().w(FUNC(gms_prot_customs_state::reelram_w<3>)).share(m_reelram[3]);
 	map(0x980000, 0x983fff).ram(); // 0x2048  words ???, byte access, u25 and u26 according to test mode
 	map(0x980180, 0x9801ff).ram().share(m_scrolly[0]);
 	map(0x980280, 0x9802ff).ram().share(m_scrolly[1]);
 	map(0x980300, 0x98037f).ram().share(m_scrolly[2]);
 	map(0x980380, 0x9803ff).ram().share(m_scrolly[3]);
-	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_2layers_state::vram_w<0>)).share(m_vidram[0]);
-	map(0xf00000, 0xf00001).rw(FUNC(gms_2layers_state::eeprom_r), FUNC(gms_2layers_state::eeprom_w));
-}
-
-
-uint8_t gms_2layers_state::mcu_data_r(offs_t offset)
-{
-	if (m_mux_data & 8)
-	{
-		return m_ymsnd->read(offset & 1);
-	}
-	else if (m_mux_data & 4)
-	{
-		// printf("%02x R\n",offset);
-		// ...
-		return 0xff;
-	}
-	else
-		printf("Warning: mux data R = %02x", m_mux_data);
-
-	return 0xff;
-}
-
-void gms_2layers_state::mcu_data_w(offs_t offset, uint8_t data)
-{
-	if (m_mux_data & 8) { m_ymsnd->write(offset & 1, data); }
-	else if (m_mux_data & 4)
-	{
-		//printf("%02x %02x W\n", offset, data);
-		// ...
-	}
-	else
-		printf("Warning: mux data W = %02x", m_mux_data);
-}
-
-void gms_2layers_state::mcu_data_mux_w(uint8_t data)
-{
-	m_mux_data = ~data;
-}
-
-void gms_2layers_state::mcu_data(address_map &map)
-{
-	map(0x0ff00, 0x0ffff).rw(FUNC(gms_2layers_state::mcu_data_r), FUNC(gms_2layers_state::mcu_data_w));
+	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_prot_customs_state::vram_w<0>)).share(m_vidram[0]);
+	map(0xf00000, 0xf00001).rw(m_alu, FUNC(gms_alu_device::read), FUNC(gms_alu_device::write));
 }
 
 
 #define GMS_MAHJONG_KEYBOARD(dsw_port, dsw_bit, dsw_on) \
 		PORT_START("COUNTERS") \
-		PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<3>)) /* key-out */ \
-		PORT_BIT( 0x0008, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<0>)) /* coin in */ \
-		PORT_BIT( 0x0100, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<2>)) /* coin out */ \
+		PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<3>)) /* key-out */ \
+		PORT_BIT( 0x0008, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<0>)) /* coin in */ \
+		PORT_BIT( 0x0100, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<2>)) /* coin out */ \
 		PORT_BIT( 0x0200, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_WRITE_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::motor_w)) \
-		PORT_BIT( 0x0800, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<1>)) /* key-in */ \
-		PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, NOTEQUALS, dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<1>)) /* key-in */ \
-		PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, NOTEQUALS, dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<0>)) /* coin in */ \
+		PORT_BIT( 0x0800, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<1>)) /* key-in */ \
+		PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, NOTEQUALS, dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<1>)) /* key-in */ \
+		PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, NOTEQUALS, dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<0>)) /* coin in */ \
 		PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, NOTEQUALS, dsw_on)  PORT_WRITE_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::motor_w)) \
-		PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, NOTEQUALS, dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<3>)) /* key-out */ \
-		PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, NOTEQUALS, dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<2>)) /* coin out */ \
+		PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, NOTEQUALS, dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<3>)) /* key-out */ \
+		PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )            PORT_CONDITION(dsw_port, dsw_bit, NOTEQUALS, dsw_on)  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<2>)) /* coin out */ \
 		PORT_START("IN1") \
 		PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_MEMORY_RESET )       PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on) \
 		PORT_BIT( 0x0002, IP_ACTIVE_LOW, IPT_SERVICE )                                                                  PORT_NAME(DEF_STR(Test)) \
@@ -706,10 +1548,10 @@ void gms_2layers_state::mcu_data(address_map &map)
 		PORT_BIT( 0x0100, IP_ACTIVE_LOW, IPT_COIN1 )              PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on) \
 		PORT_BIT( 0x0200, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )       PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on) \
 		PORT_BIT( 0x0400, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )      PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on) \
-		PORT_BIT( 0xf800, IP_ACTIVE_HIGH, IPT_CUSTOM )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_CUSTOM_MEMBER(FUNC(gms_2layers_state::keyboard_r<0>)) \
+		PORT_BIT( 0xf800, IP_ACTIVE_HIGH, IPT_CUSTOM )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_CUSTOM_MEMBER(FUNC(gms_base_state::keyboard_r<0>)) \
 		PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_COIN1 )              PORT_CONDITION(dsw_port, dsw_bit, NOTEQUALS, dsw_on) \
 		PORT_START("IN2") \
-		PORT_BIT( 0x0003, IP_ACTIVE_HIGH, IPT_CUSTOM )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_CUSTOM_MEMBER(FUNC(gms_2layers_state::keyboard_r<5>)) \
+		PORT_BIT( 0x0003, IP_ACTIVE_HIGH, IPT_CUSTOM )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_CUSTOM_MEMBER(FUNC(gms_base_state::keyboard_r<5>)) \
 		PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )        PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on) \
 		PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_CUSTOM )             PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on)  PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::line_r)) \
 		PORT_BIT( 0x1ff0, IP_ACTIVE_LOW, IPT_UNKNOWN )            PORT_CONDITION(dsw_port, dsw_bit, EQUALS,    dsw_on) \
@@ -1144,11 +1986,11 @@ INPUT_PORTS_END
 
 static INPUT_PORTS_START( magslot )
 	PORT_START("COUNTERS")
-	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<1>)) // coin 2 in
-	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<0>)) // coin 1 in
+	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<1>)) // coin 2 in
+	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<0>)) // coin 1 in
 	PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::motor_w))
-	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<3>)) // key-out
-	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<2>)) // coin out
+	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<3>)) // key-out
+	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<2>)) // coin out
 
 	PORT_START("IN1")
 	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -1269,11 +2111,11 @@ INPUT_PORTS_END
 
 static INPUT_PORTS_START( super555 )
 	PORT_START("COUNTERS")
-	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<1>)) // note in
-	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<0>)) // credit in
+	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<1>)) // note in
+	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<0>)) // credit in
 	PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::motor_w))
-	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<3>)) // key-out
-	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<2>)) // credit out
+	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<3>)) // key-out
+	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<2>)) // credit out
 
 	PORT_START("IN1")
 	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -1588,11 +2430,11 @@ static INPUT_PORTS_START( sc2in1 )
 	// Hold 4            Down                       Hold 4  Double Up     Down
 	// Hold 5            View Hole Card             Hold 5  Draw Again    Small
 	PORT_START("COUNTERS")
-	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<1>)) // key-in
-	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<0>)) // coin in
+	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<1>)) // key-in
+	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<0>)) // coin in
 	PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::motor_w))
-	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<3>)) // key-out
-	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<2>)) // coin out
+	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<3>)) // key-out
+	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<2>)) // coin out
 
 	PORT_START("IN1")
 	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -1797,11 +2639,11 @@ INPUT_PORTS_END
 
 static INPUT_PORTS_START( ballch )
 	PORT_START("COUNTERS")
-	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<1>)) // key-in
-	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<0>)) // coin in
+	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<1>)) // key-in
+	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<0>)) // coin in
 	PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::motor_w))
-	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<3>)) // key-out
-	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<2>)) // coin out
+	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<3>)) // key-out
+	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<2>)) // coin out
 
 	PORT_START("IN1")
 	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_UNKNOWN )       // seems to be an alternate Payout input?
@@ -1919,11 +2761,11 @@ INPUT_PORTS_END
 
 static INPUT_PORTS_START( cots )
 	PORT_START("COUNTERS")
-	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<1>)) // key-in
-	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<0>)) // coin in
+	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<1>)) // key-in
+	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<0>)) // coin in
 	PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::motor_w))
-	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<3>)) // key-out
-	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<2>)) // credit out
+	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<3>)) // key-out
+	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<2>)) // credit out
 
 	PORT_START("IN1")
 	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_UNKNOWN )       // seems to be an alternate Payout input?
@@ -2050,10 +2892,10 @@ static INPUT_PORTS_START( sball2k1 )
 	//PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT ) what is this?  high when "PARTITE" (games/credits) is 9 or lower
 	//PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT ) what is this?  used for something
 	PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::motor_w))
-	PORT_BIT( 0x0008, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<2>)) // coin out
+	PORT_BIT( 0x0008, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<2>)) // coin out
 	//PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT ) what is this?  high when "PARTITE" (games/credits) is 10 or higher
-	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<0>)) // coin 1 in
-	PORT_BIT( 0x0040, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<1>)) // coin 2 in
+	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<0>)) // coin 1 in
+	PORT_BIT( 0x0040, IP_ACTIVE_HIGH, IPT_OUTPUT )  PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<1>)) // coin 2 in
 
 	PORT_START("IN1")
 	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -2464,11 +3306,11 @@ static INPUT_PORTS_START( sglc )
 	// TODO: confirm double-up game controls when the game becomes playable
 
 	PORT_START("COUNTERS")
-	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )        PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<1>)) // key-in
-	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )        PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<0>)) // coin in
+	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_OUTPUT )        PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<1>)) // key-in
+	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_OUTPUT )        PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<0>)) // coin in
 	PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_OUTPUT )        PORT_WRITE_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::motor_w))
-	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )        PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<3>)) // key-out
-	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )        PORT_WRITE_LINE_MEMBER(FUNC(gms_2layers_state::counter_w<2>)) // coin out
+	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_OUTPUT )        PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<3>)) // key-out
+	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_OUTPUT )        PORT_WRITE_LINE_MEMBER(FUNC(gms_base_state::counter_w<2>)) // coin out
 
 	PORT_START("IN1")
 	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -2603,146 +3445,12 @@ static GFXDECODE_START( gfx_smatch03 ) // TODO
 	GFXDECODE_ENTRY( "gfx2", 0, gfx_8x8x4_packed_smatch03, 0x100, 16  )
 GFXDECODE_END
 
-void gms_2layers_state::machine_start()
-{
-	save_item(NAME(m_reels_toggle));
-	save_item(NAME(m_tilebank));
-	save_item(NAME(m_mux_data));
-	save_item(NAME(m_input_matrix));
 
-	if (m_eeprom_mux_interface)
-	{
-		save_item(NAME(m_eeprom_command));
-		save_item(NAME(m_eeprom_sequence));
-		save_item(NAME(m_eeprom_data));
-	}
-}
-
-void gms_2layers_state::video_start()
-{
-	m_reel_tilemap[0] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gms_2layers_state::get_reel_tile_info<0>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_reel_tilemap[1] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gms_2layers_state::get_reel_tile_info<1>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_reel_tilemap[2] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gms_2layers_state::get_reel_tile_info<2>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_reel_tilemap[3] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gms_2layers_state::get_reel_tile_info<3>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_tilemap[0] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gms_2layers_state::get_tile0_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-
-	for (uint8_t i = 0; i < 4; i++)
-	{
-		m_reel_tilemap[i]->set_scroll_cols(64);
-		m_reel_tilemap[i]->set_transparent_pen(0);
-	}
-
-	m_tilemap[0]->set_transparent_pen(0);
-}
-
-void gms_3layers_state::video_start()
-{
-	gms_2layers_state::video_start();
-
-	m_tilemap[1] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gms_3layers_state::get_tile1_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-
-	m_tilemap[1]->set_transparent_pen(0);
-}
-
-template <uint8_t Which>
-TILE_GET_INFO_MEMBER(gms_2layers_state::get_reel_tile_info)
-{
-	const int tile = m_reelram[Which][tile_index];
-	tileinfo.set(0, (tile & 0x0fff) + ((m_tilebank & 0x10) >> 4) * 0x1000, tile >> 12, 0);
-}
-
-TILE_GET_INFO_MEMBER(gms_2layers_state::get_tile0_info)
-{
-	const int tile = m_vidram[0][tile_index];
-	tileinfo.set(1, (tile & 0x0fff) + ((m_tilebank >> 1) & 7) * 0x1000, tile >> 12, 0);
-}
-
-TILE_GET_INFO_MEMBER(gms_3layers_state::get_tile1_info)
-{
-	const int tile = m_vidram[1][tile_index];
-	tileinfo.set(2, (tile & 0x0fff) + ((m_tilebank >> 9) & 3) * 0x1000, tile >> 12, 0);
-}
-
-
-uint32_t gms_2layers_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
-{
-	if (m_reels_toggle == 0)
-	{
-		 // TODO: values hardcoded for cots, don't work correctly for magslot. Find the registers!
-		const rectangle visible1(0 * 8, 64 * 8 - 1, 0 * 8, 10 * 8 - 1);
-		const rectangle visible2(0 * 8, 64 * 8 - 1, 10 * 8, 18 * 8 - 1);
-		const rectangle visible3(0 * 8, 64 * 8 - 1, 18 * 8, 24 * 8 - 1);
-		const rectangle visible4(0 * 8, 64 * 8 - 1, 24 * 8, 32 * 8 - 1);
-
-		for (int i = 3; i >=  0; i--)
-			for (int j = 0; j < 64; j++)
-				m_reel_tilemap[i]->set_scrolly(j, m_scrolly[i][j]);
-
-		if (BIT(m_tilebank, 5))
-		{
-			for (int i = 3; i >=  0; i--)
-				m_reel_tilemap[i]->set_transparent_pen(0xff);
-			 m_reel_tilemap[0]->draw(screen, bitmap, visible1);
-			 m_reel_tilemap[1]->draw(screen, bitmap, visible2);
-			 m_reel_tilemap[2]->draw(screen, bitmap, visible3);
-			 m_reel_tilemap[3]->draw(screen, bitmap, visible4);
-		}
-
-		if (BIT(m_tilebank, 0))
-			m_tilemap[0]->draw(screen, bitmap, cliprect);
-
-		if (!BIT(m_tilebank, 5))
-		{
-			for (int i = 3; i >=  0; i--)
-				m_reel_tilemap[i]->set_transparent_pen(0x00);
-			 m_reel_tilemap[0]->draw(screen, bitmap, visible1);
-			 m_reel_tilemap[1]->draw(screen, bitmap, visible2);
-			 m_reel_tilemap[2]->draw(screen, bitmap, visible3);
-			 m_reel_tilemap[3]->draw(screen, bitmap, visible4);
-		}
-
-		if (BIT(m_tilebank, 11))
-			if (m_tilemap[1])
-				m_tilemap[1]->draw(screen, bitmap, cliprect);
-	}
-	else
-	{
-		for (int j = 0; j < 64; j++)
-			m_reel_tilemap[3]->set_scrolly(j, m_scrolly[3][j]);
-
-		if (BIT(m_tilebank, 5))
-		{
-			m_reel_tilemap[3]->draw(screen, bitmap, cliprect);
-			m_reel_tilemap[3]->set_transparent_pen(0xff);
-		}
-
-		if (BIT(m_tilebank, 0))
-			m_tilemap[0]->draw(screen, bitmap, cliprect);
-
-		if (!BIT(m_tilebank, 5))
-		{
-			m_reel_tilemap[3]->draw(screen, bitmap, cliprect);
-			m_reel_tilemap[3]->set_transparent_pen(0x00);
-		}
-
-		if (BIT(m_tilebank, 11))
-			if (m_tilemap[1])
-				m_tilemap[1]->draw(screen, bitmap, cliprect);
-	}
-
-	return 0;
-}
-
-
-void gms_2layers_state::rbmk(machine_config &config)
+// everything the two families have in common. The caller sets the program map.
+void gms_base_state::base_config(machine_config &config)
 {
 	M68000(config, m_maincpu, 22_MHz_XTAL / 2);
-	m_maincpu->set_addrmap(AS_PROGRAM, &gms_2layers_state::rbmk_mem);
-	m_maincpu->set_vblank_int("screen", FUNC(gms_2layers_state::irq1_line_hold));
-
-	AT89C4051(config, m_mcu, 22_MHz_XTAL / 4); // frequency isn't right
-	m_mcu->set_addrmap(AS_DATA, &gms_2layers_state::mcu_data);
-	m_mcu->port_out_cb<3>().set(FUNC(gms_2layers_state::mcu_data_mux_w));
+	m_maincpu->set_vblank_int("screen", FUNC(gms_base_state::irq1_line_hold));
 
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_rbmk);
 
@@ -2751,7 +3459,7 @@ void gms_2layers_state::rbmk(machine_config &config)
 	screen.set_vblank_time(ATTOSECONDS_IN_USEC(0));
 	screen.set_size(64*8, 32*8);
 	screen.set_visarea(0*8, 64*8-1, 0*8, 32*8-1);
-	screen.set_screen_update(FUNC(gms_2layers_state::screen_update));
+	screen.set_screen_update(FUNC(gms_base_state::screen_update));
 	screen.set_palette(m_palette);
 
 	PALETTE(config, m_palette).set_format(palette_device::xBGR_555, 0x800);
@@ -2765,43 +3473,65 @@ void gms_2layers_state::rbmk(machine_config &config)
 	OKIM6295(config, m_oki, 22_MHz_XTAL / 20, okim6295_device::PIN7_HIGH); // pin 7 not verified, but seems to match recordings
 	m_oki->add_route(ALL_OUTPUTS, "speaker", 0.47, 0);
 	m_oki->add_route(ALL_OUTPUTS, "speaker", 0.47, 1);
-
-	YM2151(config, m_ymsnd, 22_MHz_XTAL / 8);
-	m_ymsnd->add_route(0, "speaker", 0.60, 0);
-	m_ymsnd->add_route(1, "speaker", 0.60, 1);
 }
 
-void gms_2layers_state::rbspm(machine_config &config)
+void gms_mcu_state::rbmk(machine_config &config)
 {
-	rbmk(config);
-	m_maincpu->set_addrmap(AS_PROGRAM, &gms_2layers_state::rbspm_mem);
+	base_config(config);
 
-	PIC16F84(config, "pic", 4'000'000).set_disable(); // TODO: hook up, verify clock
+	m_maincpu->set_addrmap(AS_PROGRAM, &gms_mcu_state::rbmk_mem);
+
+	AT89C4051(config, m_mcu, 14.318181_MHz_XTAL); // clock input marked on the board
+	m_mcu->set_addrmap(AS_DATA, &gms_mcu_state::mcu_data);
+
+	m_mcu->port_out_cb<1>().set(FUNC(gms_mcu_state::mcu_port1_w));
+	m_mcu->port_out_cb<2>().set(FUNC(gms_mcu_state::mcu_port2_w));
+	m_mcu->port_out_cb<3>().set(FUNC(gms_mcu_state::mcu_port3_w));
+	m_mcu->port_in_cb<3>().set(FUNC(gms_mcu_state::mcu_port3_r));
+
+	// The chip is marked 'K-666' on the 6899-B boards and 'KS8001' on the 9899-B
+	// ones, but both markings are a YM3812: the MCU drives it with OPL2 registers,
+	// including 0xbd, which a YM2151 does not have.
+	YM3812(config, m_ym3812, 22_MHz_XTAL / 8);
+	m_ym3812->add_route(ALL_OUTPUTS, "speaker", 0.60, 0);
+	m_ym3812->add_route(ALL_OUTPUTS, "speaker", 0.60, 1);
 }
 
-void gms_2layers_state::ssanguoj(machine_config &config)
+void gms_mcu_state::rbspm(machine_config &config)
+{
+	rbmk(config);
+	m_maincpu->set_addrmap(AS_PROGRAM, &gms_mcu_state::rbspm_mem);
+
+	// disabled because its code dump is unusable, see the ROM definition
+	PIC16F84(config, m_pic, 4'000'000).set_disable(); // TODO: verify clock
+	m_pic->read_a().set(FUNC(gms_mcu_state::pic_porta_r));
+	m_pic->write_a().set(FUNC(gms_mcu_state::pic_porta_w));
+	m_pic->read_b().set(FUNC(gms_mcu_state::pic_portb_r));
+	m_pic->write_b().set(FUNC(gms_mcu_state::pic_portb_w));
+}
+
+void gms_mcu_state::ssanguoj(machine_config &config)
 {
 	rbmk(config);
 
-	m_maincpu->set_addrmap(AS_PROGRAM, &gms_2layers_state::ssanguoj_mem);
+	m_maincpu->set_addrmap(AS_PROGRAM, &gms_mcu_state::ssanguoj_mem);
 
 	m_mcu->set_disable(); // undumped internal ROM
-
-	config.device_remove("ymsnd");
-
-	ym3812_device &ym(YM3812(config, "ym3812", 22_MHz_XTAL / 8));
-	ym.add_route(ALL_OUTPUTS, "speaker", 0.60);
 }
 
-void gms_2layers_state::super555(machine_config &config)
+void gms_prot_customs_state::super555(machine_config &config)
 {
-	rbmk(config);
+	base_config(config);
 
-	m_maincpu->set_addrmap(AS_PROGRAM, &gms_2layers_state::super555_mem);
-	m_eeprom_mux_interface = true;
+	m_maincpu->set_addrmap(AS_PROGRAM, &gms_prot_customs_state::super555_mem);
 
-	config.device_remove("mcu");
-	config.device_remove("ymsnd");
+	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
+
+	GMS_STRING(config, m_string, 0);
+
+	GMS_ALU(config, m_alu, 0);
+	m_alu->set_eeprom(m_eeprom);
+	m_alu->set_string(m_string);
 }
 
 void gms_3layers_state::magslot(machine_config &config)
@@ -2813,20 +3543,64 @@ void gms_3layers_state::magslot(machine_config &config)
 	m_gfxdecode->set_info(gfx_magslot);
 }
 
-void gms_2layers_state::hgly(machine_config &config)
+void gms_prot_customs_state::smatch03(machine_config &config)
 {
 	super555(config);
 
-	m_maincpu->set_addrmap(AS_PROGRAM, &gms_2layers_state::hgly_mem);
-}
-
-void gms_2layers_state::smatch03(machine_config &config)
-{
-	super555(config);
-
-	m_maincpu->set_addrmap(AS_PROGRAM, &gms_2layers_state::smatch03_mem);
+	m_maincpu->set_addrmap(AS_PROGRAM, &gms_prot_customs_state::smatch03_mem);
 
 	m_gfxdecode->set_info(gfx_smatch03);
+
+	m_alu->set_id(0x6000);
+}
+
+template <uint16_t Id>
+void gms_prot_customs_state::super555_id(machine_config &config)
+{
+	super555(config);
+
+	m_alu->set_id(Id);
+}
+
+template <uint8_t Status>
+void gms_prot_customs_state::super555_status(machine_config &config)
+{
+	super555(config);
+
+	m_alu->set_status(Status);
+}
+
+// hgly, tbss and sjms, whose handshake chip answers command 0xa8 with 0x66 instead
+// of 0x88
+
+void gms_prot_customs_state::hgly(machine_config &config)
+{
+	super555_id<0x0001>(config);
+
+	m_handshake_answer = 0x66;
+}
+
+void gms_prot_customs_state::tbss(machine_config &config)
+{
+	super555_status<0x74>(config);
+
+	m_handshake_answer = 0x66;
+}
+
+template <uint16_t Id>
+void gms_3layers_state::magslot_id(machine_config &config)
+{
+	magslot(config);
+
+	m_alu->set_id(Id);
+}
+
+template <uint8_t Status>
+void gms_3layers_state::magslot_status(machine_config &config)
+{
+	magslot(config);
+
+	m_alu->set_status(Status);
 }
 
 
@@ -2836,9 +3610,22 @@ ROM_START( rbmk )
 	ROM_LOAD( "p1.u64", 0x00000, 0x80000, CRC(83b3c505) SHA1(b943d7312dacdf46d4a55f9dc3cf92e291c40ce7) )
 
 	ROM_REGION( 0x1000, "mcu", 0 ) // protected MCU?
-	ROM_LOAD( "89c51.bin", 0x0, 0x1000, CRC(c6d58031) SHA1(5c61ce4eef1ef29bd870d0678bdba24e5aa43eae) )
+	// This decap differs from the rbspm one in exactly two bytes, and both differences
+	// are a single bit, which points at read errors rather than at a different build:
+	//   0728: FEh here, FFh in rbspm. It is the terminator the packet reader at 0x708
+	//         compares against, and the 68000 sends FFh, so with FEh reception never
+	//         completes and the MCU never leaves the loop at 0x688.
+	//   0812: LJMP 095Fh here, LJMP 094Fh in rbspm (the byte at 0814). The rest of the
+	//         code is identical so the layout must be too, and 094Fh is a RET that
+	//         this same firmware already jumps to from 094Ch, while 095Fh lands in the
+	//         middle of the routine at 0950h.
+	// The rbspm dump looks like the good one, so both bytes are set to its values
+	// until a clean read of this chip turns up.
+	ROM_LOAD( "89c51.bin", 0x0000, 0x1000, BAD_DUMP CRC(c6d58031) SHA1(5c61ce4eef1ef29bd870d0678bdba24e5aa43eae) )
+	ROM_FILL( 0x0728, 1, 0xff )
+	ROM_FILL( 0x0814, 1, 0x4f )
 
-	ROM_REGION( 0x20000, "user1", 0 ) // ??? MCU data / code
+	ROM_REGION( 0x20000, "mcu_data", 0 )
 	ROM_LOAD( "b1.u72", 0x00000, 0x20000,  CRC(1a4991ac) SHA1(523b58caa21b4a073c664c076d2d7bb07a4253cd) )
 
 	ROM_REGION( 0x040000, "oki", 0 )
@@ -2851,7 +3638,8 @@ ROM_START( rbmk )
 	ROM_LOAD( "t1.u39", 0x80000, 0x80000, CRC(adf67429) SHA1(ab03c7f68403545f9e86a069581dc3fc3fa6b9c4) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u51", 0x00, 0x080, CRC(4ca6ff01) SHA1(66c456eac5b0d1176ef9130baf2e746efdf30152) )
+	// all-time counters zeroed, see the note at the top of the file. Read 113054 in and 26928 out
+	ROM_LOAD16_WORD_SWAP( "93c46.u51", 0x00, 0x080, BAD_DUMP CRC(079b0a82) SHA1(b38b8440c50500d66887b6d8be0f0ae6cea5a04a) )
 ROM_END
 
 /*
@@ -2868,11 +3656,16 @@ ROM_START( rbspm ) // PCB NO.6899-B
 	ROM_REGION( 0x1000, "mcu", 0 ) // protected MCU
 	ROM_LOAD( "mj-dfmj_at89c51.bin", 0x0000, 0x1000, CRC(c6c48161) SHA1(c3ecf998820d758286b18896ff7860221dd0cf43) ) // decapped
 
+	// The code dump is unusable: every word whose address ends in 0xf reads back as
+	// zero, 264 zero words out of 1024 of which 69 sit between two valid instructions.
+	// One of them is at 0x01f, where the BSF EECON1,RD of the first EEPROM read should
+	// be, so the PIC cannot even read its own configuration byte and spins forever in
+	// the write loop at 0x335. Needs redumping.
 	ROM_REGION16_LE( 0x4280, "pic", ROMREGION_ERASEFF ) // pic was populated on this board
-	ROM_LOAD( "c016_pic16f84_code.bin", 0x0000, 0x0800, CRC(1eb5cd2b) SHA1(9e747235e39eaea337f9325fa55fbfec1c03168d) )
-	ROM_LOAD( "c016_pic16f84_data.bin", 0x4200, 0x0080, CRC(ee882e11) SHA1(aa5852a95a89b17270bb6f315dfa036f9f8155cf) )
+	ROM_LOAD( "c016_pic16f84_code.bin", 0x0000, 0x0800, BAD_DUMP CRC(1eb5cd2b) SHA1(9e747235e39eaea337f9325fa55fbfec1c03168d) )
+	ROM_LOAD( "c016_pic16f84_data.bin", 0x4200, 0x0080, BAD_DUMP CRC(ee882e11) SHA1(aa5852a95a89b17270bb6f315dfa036f9f8155cf) )
 
-	ROM_REGION( 0x20000, "user1", 0 ) // ??? MCU data / code
+	ROM_REGION( 0x20000, "mcu_data", 0 )
 	ROM_LOAD( "mj-dfmj-2.2-xx.bin", 0x00000, 0x20000,  CRC(58a9eea2) SHA1(1a251e9b049bc8dafbc0728b3d876fdd5a1c8dd9) )
 
 	ROM_REGION( 0x080000, "oki", 0 )
@@ -2884,8 +3677,8 @@ ROM_START( rbspm ) // PCB NO.6899-B
 	ROM_REGION( 0x100000, "gfx2", ROMREGION_ERASE00 ) // 8x8 tiles? cards etc
 	ROM_LOAD( "mj-dfmj-4.8-t1.bin", 0x80000, 0x80000, CRC(2b8b689d) SHA1(65ab643fac1e734af8b3a86caa06b532baafa0fe) )
 
-	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u51", 0x00, 0x080, NO_DUMP )
+	ROM_REGION16_BE( 0x80, "eeprom", ROMREGION_ERASEFF )
+	ROM_LOAD( "93c46.u51", 0x00, 0x80, NO_DUMP )
 ROM_END
 
 
@@ -2894,9 +3687,10 @@ ROM_START( ssanguoj )
 	ROM_LOAD( "sgc-pro_8.9_4af0.u64", 0x00000, 0x80000, CRC(c779e5c4) SHA1(d6c4833e4e2b3f8af1b7cf38fb4eef879259f214) )
 
 	ROM_REGION( 0x1000, "mcu", 0 ) // protected MCU
+	// this one seems to be different than the ones in rbmk and rbspm
 	ROM_LOAD( "at89c51.bin", 0x0000, 0x1000, NO_DUMP )
 
-	ROM_REGION( 0x20000, "user1", 0 ) // ??? MCU data / code
+	ROM_REGION( 0x20000, "mcu_data", 0 )
 	ROM_LOAD( "scg-m1.u72", 0x00000, 0x20000, CRC(9ad7be80) SHA1(c5d3a55520173662034650a4a8458200f47e76ac) )
 
 	ROM_REGION( 0x080000, "oki", 0 )
@@ -2908,8 +3702,8 @@ ROM_START( ssanguoj )
 	ROM_REGION( 0x100000, "gfx2", ROMREGION_ERASE00 )
 	ROM_LOAD( "sgc-t1.u39", 0x80000, 0x80000, CRC(50776a8f) SHA1(141bd23fc237a0e8d31ae0504ea2b9cf39859319) )
 
-	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u51", 0x00, 0x080, NO_DUMP )
+	ROM_REGION16_BE( 0x80, "eeprom", ROMREGION_ERASEFF )
+	ROM_LOAD( "93c46.u51", 0x00, 0x80, NO_DUMP )
 ROM_END
 
 
@@ -2927,7 +3721,8 @@ ROM_START( super555 ) // GMS branded chips: A66, A68, M06
 	ROM_LOAD( "super555-t1-e67d.u39", 0x80000, 0x80000,  CRC(ee092a9c) SHA1(4123d45d21ca60b0d38f36f59353c56d4fdfcddf) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u138", 0x00, 0x080, CRC(60407223) SHA1(10f766b5431709ab11b16bf5ad7adbfdced0e7ac) )
+	// all-time counters zeroed, see the note at the top of the file
+	ROM_LOAD16_WORD_SWAP( "93c46.u138", 0x00, 0x080, BAD_DUMP CRC(222702c6) SHA1(373f34a7627bbee59f7ddbfef193f0e1c65f0773) )
 ROM_END
 
 
@@ -2944,8 +3739,8 @@ ROM_START( sball2k1 ) // GMS branded chips: A66, A68, no stickers on ROMs
 	ROM_REGION( 0x100000, "gfx2", ROMREGION_ERASE00 )
 	ROM_LOAD( "a1.u41", 0x80000, 0x20000,  CRC(8567a2f7) SHA1(18f187fb533a23fbb554b941361c9d3b03d1c0ce) ) // D27010
 
-	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u138", 0x00, 0x080, NO_DUMP )
+	ROM_REGION16_BE( 0x80, "eeprom", ROMREGION_ERASEFF )
+	ROM_LOAD( "93c46.u138", 0x00, 0x80, NO_DUMP )
 ROM_END
 
 
@@ -3016,7 +3811,8 @@ ROM_START( sscs )
 	ROM_LOAD( "t1_a11u-t07d.u39", 0x000000, 0x100000, CRC(f0ecbc72) SHA1(536288d21a5720111cb3392c974ee5ccdc4a2c6b) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, CRC(9ad1b39c) SHA1(2fed7e0918119b2354a9f1944d501dc817ffd5dc) )
+	// all-time counters zeroed, see the note at the top of the file
+	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, BAD_DUMP CRC(762e3a84) SHA1(afe829cd887204099fe183be38abad5df976da20) )
 ROM_END
 
 ROM_START( sscs0118 ) // GMS PCB NO: 99-6-8, ROM stickers mostly scratched off / unreadable
@@ -3033,7 +3829,8 @@ ROM_START( sscs0118 ) // GMS PCB NO: 99-6-8, ROM stickers mostly scratched off /
 	ROM_LOAD( "u39", 0x000000, 0x100000, CRC(f0ecbc72) SHA1(536288d21a5720111cb3392c974ee5ccdc4a2c6b) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, CRC(6475eac2) SHA1(bc970e68bfa178286e191494e5b4822f8a40e952) )
+	// all-time counters zeroed, see the note at the top of the file
+	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, BAD_DUMP CRC(8b9b36cf) SHA1(56112bcf29dad69f7372f8a5fa1345fa4181046f) )
 ROM_END
 
 // Basically same PCB as magslot, but with only 1 dip bank. Most labels have been covered with other labels with 'TETRIS' hand-written
@@ -3055,7 +3852,8 @@ ROM_START( sc2in1 )
 	ROM_LOAD( "u169", 0x00000, 0x80000, CRC(f442fa70) SHA1(d06a84080e0196e1917b6f942adc29f97314be58) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "is93c46.u136", 0x00, 0x080, CRC(f0552ce8) SHA1(2dae746d9808d8a37f4f928dedda500063efdcfe) )
+	// all-time counters zeroed, see the note at the top of the file
+	ROM_LOAD16_WORD_SWAP( "is93c46.u136", 0x00, 0x080, BAD_DUMP CRC(d7d6b1c8) SHA1(e47e9af0e22088d276d893995491ed91de578906) )
 ROM_END
 
 ROM_START( jinpaish ) // some of the labels were partly unreadable, all labels have 金牌 梭哈 before what's reported below
@@ -3073,6 +3871,10 @@ ROM_START( jinpaish ) // some of the labels were partly unreadable, all labels h
 
 	ROM_REGION( 0x80000, "gfx3", 0 )
 	ROM_LOAD( "u1_2b6_.u169", 0x00000, 0x80000, CRC(31cdca7c) SHA1(eb60bc85408ecfc40dabac2b11f3d9bfc5467d3e) )
+
+	ROM_REGION16_BE( 0x80, "eeprom", 0 )
+	// all-time counters zeroed, see the note at the top of the file
+	ROM_LOAD16_WORD_SWAP( "is93c46.u136", 0x00, 0x080, BAD_DUMP CRC(c71c16f5) SHA1(eb97e3ea44edce1298901468a3933645820dea62) )
 ROM_END
 
 ROM_START( baile ) // all labels have 百乐 before what's reported below
@@ -3129,7 +3931,9 @@ ROM_START( magslot ) // All labels have SLOT canceled with a black pen. No sum m
 	ROM_LOAD( "magic u1.0c f7f6.u169", 0x00000, 0x40000, CRC(582631d3) SHA1(92d1b767bc7ef15eed6dad599392c17620210678) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "is93c46.u136", 0x00, 0x080, CRC(47ef702d) SHA1(269f3aff70cbf5144795b77953eb582d8c4da22a) )
+	// Same defect as the sc2in1 dump: every non-zero word has both bytes identical
+	// (ecec, 1d1d, 2a2a, 0202, 4545, eeee). The game copes, but it should be redumped.
+	ROM_LOAD16_WORD_SWAP( "is93c46.u136", 0x00, 0x080, BAD_DUMP CRC(47ef702d) SHA1(269f3aff70cbf5144795b77953eb582d8c4da22a) )
 ROM_END
 
 /*
@@ -3155,6 +3959,8 @@ GMS branded chips:
 GMS protection device labeled F.M.  200 (other COTS boards labeled FISHING M)
 
 ROMs not labeled
+
+the password to enter test mode is all Start
 */
 
 ROM_START( cots )
@@ -3169,6 +3975,10 @@ ROM_START( cots )
 
 	ROM_REGION( 0x100000, "gfx2", ROMREGION_ERASE00 )
 	ROM_LOAD( "2_t1_.u39", 0x80000, 0x80000,  CRC(8c85dbc7) SHA1(c860949e5a61a4426b1409cefde9651c1d3a2765) )
+
+	ROM_REGION16_BE( 0x80, "eeprom", 0 )
+	// fabricated, see the note at the top of the file. All-time counters read as zero
+	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, BAD_DUMP CRC(863d0b74) SHA1(875a299b51324c2475c0cf2058b77a29e47759e7) )
 ROM_END
 
 /*
@@ -3224,6 +4034,10 @@ ROM_START( ballch )
 
 	ROM_REGION( 0x100000, "gfx2", ROMREGION_ERASE00 )
 	ROM_LOAD( "b.challenge_t1_f4cb.u39", 0x80000, 0x80000,  CRC(a401072a) SHA1(f80ed4ef873393c36bb0446445bfb3a45e3efb97) )
+
+	ROM_REGION16_BE( 0x80, "eeprom", 0 )
+	// fabricated, see the note at the top of the file
+	ROM_LOAD( "93c46.u138", 0x00, 0x80, BAD_DUMP CRC(e0879e58) SHA1(77a2ff0310d8d7d4dac24636d7b39faccef4334f) )
 ROM_END
 
 /*
@@ -3304,7 +4118,10 @@ ROM_START( hgly )
 	ROM_LOAD( "t1.u39", 0x80000, 0x80000, CRC(272945c8) SHA1(89db8e23c58b185c1b4e44f74bcfef9b8c0baa04) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, CRC(7372eba5) SHA1(2ccaa4e4ffb8f3ff38f75f286e0ff8dc595a1541) )
+	// all-time counters zeroed, see the note at the top of the file. Read 2350350 in and
+	// 1493146 out. The separate meters in w[0x18] - w[0x1b] are checked somewhere and
+	// clearing them stops the boot at 0x139c0 with error 0x0a, so they keep their value
+	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, BAD_DUMP CRC(5b68fd0c) SHA1(430e043a8df9cef47073d399f26930ade2343357) )
 ROM_END
 
 ROM_START( cjdlz )
@@ -3322,7 +4139,8 @@ ROM_START( cjdlz )
 	ROM_LOAD( "rmj-t1-t05.u39", 0x80000, 0x80000, CRC(30638e20) SHA1(8082b7616ef759823be4265e902b503d15916197) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, CRC(28d0db8c) SHA1(fb214d10f1c3a1f2e38cb22c620dcc314896ee54) )
+	// fabricated, see the note at the top of the file
+	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x80, BAD_DUMP CRC(2e9fbb0a) SHA1(b5745d521c4416ee5b56875cbc9fd773c37e45f4) )
 ROM_END
 
 // 實戰 麻將王朝 (Shízhàn Májiàng Wángcháo)
@@ -3339,6 +4157,10 @@ ROM_START( smwc )
 	ROM_REGION( 0x100000, "gfx2", ROMREGION_ERASE00)
 	ROM_LOAD( "u29",            0x00000, 0x20000, CRC(eecacec9) SHA1(006818d53ca941b6d57270d0279f689d76dd1a85) )
 	ROM_LOAD( "rmj-t1-t05.u39", 0x80000, 0x80000, CRC(30638e20) SHA1(8082b7616ef759823be4265e902b503d15916197) )
+
+	ROM_REGION16_BE( 0x80, "eeprom", 0 )
+	// fabricated, see the note at the top of the file
+	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x80, BAD_DUMP CRC(1c075417) SHA1(f19f2d35167d94aca24304d5d2a4d02c64a70ee9) )
 ROM_END
 
 ROM_START( tbss )
@@ -3357,7 +4179,12 @@ ROM_START( tbss )
 	ROM_LOAD( "u39", 0x80000, 0x80000, CRC(4be91081) SHA1(0a3691bb2c7b5ba7fb5617cb16aacecb2fa93519) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, CRC(2c2e0cde) SHA1(ec59968b95131b35137fd948ae73e0d022dfc4b3) )
+	// fabricated, see the note at the top of the file. All-time counters read as zero
+	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x80, BAD_DUMP CRC(86354823) SHA1(b32b48a4e8c228ca00ac5fc0e3ed5635f1c9a991) )
+
+	ROM_REGION16_BE( 0x10000, "nvram", 0 )
+	// work RAM as the cold start leaves it, see the note at the top of the file
+	ROM_LOAD16_WORD_SWAP( "nvram", 0x00000, 0x10000, BAD_DUMP CRC(096ecfd7) SHA1(2ed47dc144a7356a55bf7572f217a125e3d1973d) )
 ROM_END
 
 // 神机妙算 (Shénjī Miàosuàn)
@@ -3376,7 +4203,12 @@ ROM_START( sjms )
 	ROM_LOAD( "5.u39", 0x80000, 0x80000, CRC(6b07843c) SHA1(70c873828fcf7222f617eae0edd0cfb6b1218ba1) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, CRC(82649062) SHA1(6093da95e0201277f4603147c7898e55e00c3091) )
+	// all-time counters zeroed, see the note at the top of the file. Read 266833 in and 144569 out
+	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, BAD_DUMP CRC(8eef006d) SHA1(751119ba09faee9188661008277b8a2b0e623835) )
+
+	ROM_REGION16_BE( 0x10000, "nvram", 0 )
+	// work RAM as the cold start leaves it, see the note at the top of the file
+	ROM_LOAD16_WORD_SWAP( "nvram", 0x00000, 0x10000, BAD_DUMP CRC(f73b0994) SHA1(cbc1d0cd7f7cf2f8ff856079d3dbe74f6b130c77) )
 ROM_END
 
 // 三国列车 (Sānguó Lièchē)
@@ -3396,11 +4228,12 @@ ROM_START( sglc )
 	ROM_LOAD( "t1_0_6b65.u39", 0x80000, 0x80000, CRC(5c703544) SHA1(2bd10804f0a2df577e0494274e5f89ffba850393) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, CRC(fd7411c6) SHA1(ce70ab4f0372679cfcb639d8b706cf8403736580) )
+	// fabricated, see the note at the top of the file. All-time counters read as zero
+	ROM_LOAD16_WORD_SWAP( "93c46.u136", 0x00, 0x080, BAD_DUMP CRC(f1ed69e1) SHA1(d0f6f5851eea702b8f3ac5a08f6196ce63ebd732) )
 ROM_END
 
 
-// Possibly to be moved to separate driver.
+// TODO: move to separate driver.
 // Usual standard components but much bigger GFX ROMs. 1 bank of 8 switches.
 // Custom chips: GMS 99A-A1 A80, GMS-A202, GMS A203, 2x GMS M203
 ROM_START( smatch03 )
@@ -3419,15 +4252,14 @@ ROM_START( smatch03 )
 	ROM_LOAD( "29f1610.u160", 0x400000, 0x200000, CRC(c385018f) SHA1(ba0a81c465941b2ee8e69b0d8f2fba8e0e510b0e) )
 	ROM_LOAD( "29f1610.u161", 0x600000, 0x200000, CRC(f2486028) SHA1(3bc6092dbd82b2038a46a404dd152e15bbc56fc7) )
 
-	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD16_WORD_SWAP( "93c46.u39", 0x00, 0x080, NO_DUMP )
+	ROM_REGION16_BE( 0x80, "eeprom", ROMREGION_ERASEFF )
+	ROM_LOAD( "93c46.u39", 0x00, 0x80, NO_DUMP )
 ROM_END
 
 
-// the following inits patch out protection (?) checks to allow for testing
-// unfortunately the various U errors shown don't always correspond to correct PCB locations
+// the following inits patch out MCU (AT89C51 or PIC) comms when there's no good MCU dump available
 
-void gms_2layers_state::init_rbspm()
+void gms_mcu_state::init_rbspm()
 {
 	uint16_t *rom = &memregion("maincpu")->as_u16();
 
@@ -3438,7 +4270,7 @@ void gms_2layers_state::init_rbspm()
 	rom[0x1f1fc / 2] = 0x6000;
 }
 
-void gms_2layers_state::init_ssanguoj()
+void gms_mcu_state::init_ssanguoj()
 {
 	uint16_t *rom = (uint16_t *)memregion("maincpu")->base();
 
@@ -3446,260 +4278,36 @@ void gms_2layers_state::init_ssanguoj()
 	rom[0x2fc0 / 2] = 0x6000; // loops endlessly after ROM / RAM test
 }
 
-void gms_2layers_state::init_sball2k1()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: patch protection checks
-	rom[0x14f6c / 2] = 0x4e71; // U135 ERROR
-	rom[0x14f6e / 2] = 0x4e71; // U135 ERROR
-	rom[0x14f9a / 2] = 0x6000; // U136 ERROR
-	rom[0x15528 / 2] = 0x4e71; // U135 ERROR
-	rom[0x1552a / 2] = 0x4e71; // U135 ERROR
-}
-
-void gms_3layers_state::init_baile()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: U135 ERROR
-	rom[0xb494 / 2] = 0x6000;
-	rom[0xb4a6 / 2] = 0x4e71;
-	rom[0xb4a8 / 2] = 0x4e71;
-	rom[0xb542 / 2] = 0x4e71;
-	rom[0xb544 / 2] = 0x4e71;
-}
-
-void gms_3layers_state::init_jinpaish()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: U135 ERROR
-	rom[0x319f0 / 2] = 0x4e71;
-	rom[0x319f2 / 2] = 0x4e71;
-	rom[0x31a0a / 2] = 0x6000;
-	rom[0x31a1a / 2] = 0x4e71;
-	rom[0x31a1c / 2] = 0x4e71;
-	rom[0x31f4a / 2] = 0x4e71;
-	rom[0x31f4c / 2] = 0x4e71;
-
-	// HACK: U181 ERROR
-	rom[0x31f64 / 2] = 0x6000;
-	rom[0x31f74 / 2] = 0x4e71;
-	rom[0x31f76 / 2] = 0x4e71;
-}
-
-void gms_3layers_state::init_sc2in1()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: U135 ERROR
-	rom[0x45f46 / 2] = 0x4e71;
-	rom[0x45f48 / 2] = 0x4e71;
-	rom[0x46818 / 2] = 0x4e71;
-	rom[0x4681a / 2] = 0x4e71;
-
-	// HACK: U181 ERROR
-	rom[0x45f70 / 2] = 0x4e71;
-	rom[0x45f72 / 2] = 0x4e71;
-	rom[0x46842 / 2] = 0x4e71;
-	rom[0x46844 / 2] = 0x4e71;
-}
-
-void gms_3layers_state::init_yyhm()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: REPAIR ERROR
-	rom[0x9a2 / 2] = 0x6000;
-	rom[0x9b4 / 2] = 0x4e71;
-	rom[0x9b6 / 2] = 0x4e71;
-	rom[0x9d4 / 2] = 0x6000;
-	rom[0xb7a / 2] = 0x6000;
-	rom[0xb8c / 2] = 0x4e71;
-	rom[0xb8e / 2] = 0x4e71;
-}
-
-void gms_2layers_state::init_super555()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: patch protection check
-	rom[0x46f54 / 2] = 0x6000; // loops endlessly after ROM / RAM test
-	rom[0x4782e / 2] = 0x6000; // 0x0A U135 ERROR
-}
-
-void gms_2layers_state::init_ballch()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: patch protection check
-	rom[0x1225e / 2] = 0x6000; // U64 U136 ERROR
-	rom[0x122b4 / 2] = 0x6000; // "
-	rom[0x12ee6 / 2] = 0x6026; // U135 ERROR
-}
-
-void gms_2layers_state::init_cots()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: patch protection checks
-	rom[0x1868e / 2] = 0x6000; // U64 U136 ERROR
-	rom[0x198f6 / 2] = 0x62fe; // "
-	rom[0x19566 / 2] = 0x62fe; // A88 ERROR U135 ERROR
-	rom[0x1ab9a / 2] = 0x6030; // divide by zero
-	rom[0x1abfe / 2] = 0x600a; // divide by zero
-
-	// the password to enter test mode is all Start
-}
-
-void gms_2layers_state::init_sscs()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: patch protection checks
-	rom[0x1c06 / 2] = 0x6008; // loops endlessly later on
-	rom[0x32b2 / 2] = 0x6000; // loops endlessly after ROM / RAM test
-	rom[0xcc1c / 2] = 0x6000; // U135 ERROR
-	rom[0xcc2e / 2] = 0x4e71; // U135 ERROR
-	rom[0xcc30 / 2] = 0x4e71; // U135 ERROR
-	rom[0xccaa / 2] = 0x6000; // U136 ERROR
-	rom[0xce2a / 2] = 0x6000; // U136 ERROR
-	rom[0xce3c / 2] = 0x4e71; // U136 ERROR
-	rom[0xce3e / 2] = 0x4e71; // U136 ERROR
-	rom[0x19c1a / 2] = 0x6000; // U85 ERROR
-}
-
-void gms_2layers_state::init_sscs0118()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: patch protection checks
-	rom[0x1af6 / 2] = 0x6008; // loops endlessly later on
-	rom[0x3d22 / 2] = 0x6000; // loops endlessly after ROM / RAM test
-	rom[0xd6b2 / 2] = 0x6000; // U135 ERROR
-	rom[0xd6c4 / 2] = 0x4e71; // U135 ERROR
-	rom[0xd6c6 / 2] = 0x4e71; // U135 ERROR
-	rom[0xd740 / 2] = 0x6000; // U136 ERROR
-	rom[0xd882 / 2] = 0x6000; // U136 ERROR
-	rom[0xd894 / 2] = 0x4e71; // U136 ERROR
-	rom[0xd896 / 2] = 0x4e71; // U136 ERROR
-	rom[0x1b57c / 2] = 0x6000; // U85 ERROR
-	rom[0x1b594 / 2] = 0x4e71; // loops
-	rom[0x1b596 / 2] = 0x4e71; // loops
-}
-
-void gms_2layers_state::init_cjdlz()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: patch protection checks
-	rom[0x00518 / 2] = 0x4e71; // 0xD REPAIR
-	rom[0x0c628 / 2] = 0x6000; // 0x99 REPAIR
-	rom[0x0c8e6 / 2] = 0x4e71; // loop
-	rom[0x0ca00 / 2] = 0x6000; // 0xA REPAIR
-	rom[0x0ca24 / 2] = 0x4e71; // 0xC REPAIR
-	rom[0x0ca86 / 2] = 0x6000; // 0xB REPAIR
-	rom[0x38664 / 2] = 0x6000; // 0xD REPAIR
-	rom[0x38980 / 2] = 0x6000; // 0xD REPAIR
-}
-
-void gms_2layers_state::init_smwc()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: patch protection checks
-	rom[0x00518 / 2] = 0x4e71; // 0xD REPAIR
-	rom[0x0a348 / 2] = 0x6000; // 0x99 REPAIR
-	rom[0x0a610 / 2] = 0x4e71; // loop
-	rom[0x0a72a / 2] = 0x6000; // 0xA REPAIR
-	rom[0x0a74e / 2] = 0x4e71; // 0xC REPAIR
-	rom[0x0a7b0 / 2] = 0x6000; // 0xB REPAIR
-	rom[0x2078c / 2] = 0x4e71; // 0x13 REPAIR
-	rom[0x207a4 / 2] = 0x6000; // 0x13 REPAIR
-	rom[0x2c322 / 2] = 0x6000; // 0xD REPAIR
-	rom[0x2c53c / 2] = 0x6000; // 0xD REPAIR
-}
-
-void gms_2layers_state::init_hgly()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: patch protection checks
-	rom[0x0feda / 2] = 0x6004; // U35 ERROR
-	rom[0x10128 / 2] = 0x6004; // U36 ERROR
-	rom[0x1393e / 2] = 0x6000; // U64 ERROR
-	rom[0x13994 / 2] = 0x6000; // U64 ERROR
-}
-
-void gms_2layers_state::init_tbss()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: patch protection checks
-	rom[0x11ba / 2] = 0x6000;
-	rom[0x12c2 / 2] = 0x6000;
-	rom[0x1634 / 2] = 0x6000;
-	rom[0x164e / 2] = 0x6000;
-	rom[0x1b56 / 2] = 0x6000;
-	rom[0x1ea8 / 2] = 0x6000;
-	rom[0x1ec2 / 2] = 0x6000;
-	rom[0x96f8 / 2] = 0x6000;
-}
-
-void gms_2layers_state::init_sglc()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: patch protection check
-	rom[0x129a2 / 2] = 0x4e71;
-}
-
-void gms_2layers_state::init_sjms()
-{
-	uint16_t *rom = &memregion("maincpu")->as_u16();
-
-	// HACK: patch protection checks
-	rom[0x11ba / 2] = 0x6000;
-	rom[0x12c2 / 2] = 0x6000;
-	rom[0x1630 / 2] = 0x6000;
-	rom[0x164a / 2] = 0x6000;
-	rom[0x1b5e / 2] = 0x6000;
-	rom[0x1eb6 / 2] = 0x6000;
-	rom[0x1ed0 / 2] = 0x6000;
-	rom[0x9706 / 2] = 0x6000;
-}
-
 } // anonymous namespace
 
 
 // mahjong
-GAME( 1998, rbmk,     0,    rbmk,     rbmk,     gms_2layers_state, empty_init,    ROT0,  "GMS", "Shizhan Majiang Wang (Version 8.8)",                    MACHINE_IMPERFECT_SOUND | MACHINE_NOT_WORKING ) // misses YM2151 hookup
-GAME( 1998, rbspm,    0,    rbspm,    rbspm,    gms_2layers_state, init_rbspm,    ROT0,  "GMS", "Shizhan Ding Huang Maque (Version 4.1)",                MACHINE_UNEMULATED_PROTECTION | MACHINE_IMPERFECT_SOUND | MACHINE_NOT_WORKING ) // stops during boot, patched for now. Misses YM2151 hookup
-GAME( 1998, ssanguoj, 0,    ssanguoj, ssanguoj, gms_2layers_state, init_ssanguoj, ROT0,  "GMS", "Shizhan Sanguo Ji Jiaqiang Ban (Version 8.9 980413)",   MACHINE_UNEMULATED_PROTECTION | MACHINE_IMPERFECT_SOUND | MACHINE_NOT_WORKING ) // stops during boot, patched for now. YM3812 isn't hooked up (goes through undumped MCU).
-GAME( 1998, smwc,     0,    super555, cjdlz,    gms_2layers_state, init_smwc,     ROT0,  "GMS", "Shizhan Majiang Wangchao (Version 2.0)",                MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING ) // stops during boot, patched for now. EEPROM interface doesn't quite work.
-GAME( 1999, cjdlz,    0,    super555, cjdlz,    gms_2layers_state, init_cjdlz,    ROT0,  "GMS", "Chaoji Da Lianzhuang (Version 1.1)",                    MACHINE_IMPERFECT_GRAPHICS | MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING ) // stops during boot, patched for now. EEPROM interface doesn't quite work.
-GAME( 2005, yyhm,     0,    magslot,  yyhm,     gms_3layers_state, init_yyhm,     ROT0,  "GMS", "Yuanyang Hudie Meng (Version 8.8A 2005-09-25)",         MACHINE_UNEMULATED_PROTECTION | MACHINE_IMPERFECT_SOUND | MACHINE_NOT_WORKING ) // stops during boot, patched for now.
+GAME( 1998, rbmk,     0,    rbmk,                  rbmk,     gms_mcu_state,          empty_init,    ROT0,  "GMS", "Shizhan Majiang Wang (Version 8.8)",                    MACHINE_IMPERFECT_SOUND | MACHINE_NOT_WORKING )
+GAME( 1998, rbspm,    0,    rbspm,                 rbspm,    gms_mcu_state,          init_rbspm,    ROT0,  "GMS", "Shizhan Ding Huang Maque (Version 4.1)",                MACHINE_UNEMULATED_PROTECTION | MACHINE_IMPERFECT_SOUND | MACHINE_NOT_WORKING ) // stops during boot, patched for now: the PIC16F84 dump is unusable
+GAME( 1998, ssanguoj, 0,    ssanguoj,              ssanguoj, gms_mcu_state,          init_ssanguoj, ROT0,  "GMS", "Shizhan Sanguo Ji Jiaqiang Ban (Version 8.9 980413)",   MACHINE_UNEMULATED_PROTECTION | MACHINE_IMPERFECT_SOUND | MACHINE_NOT_WORKING ) // stops during boot, patched for now: the MCU is undumped
+GAME( 1998, smwc,     0,    super555_status<0x74>, cjdlz,    gms_prot_customs_state, empty_init,    ROT0,  "GMS", "Shizhan Majiang Wangchao (Version 2.0)",                MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )
+GAME( 1999, cjdlz,    0,    super555_status<0x74>, cjdlz,    gms_prot_customs_state, empty_init,    ROT0,  "GMS", "Chaoji Da Lianzhuang (Version 1.1)",                    MACHINE_IMPERFECT_GRAPHICS | MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )
+GAME( 2005, yyhm,     0,    magslot_id<0x6000>,    yyhm,     gms_3layers_state,      empty_init,    ROT0,  "GMS", "Yuanyang Hudie Meng (Version 8.8A 2005-09-25)",         MACHINE_UNEMULATED_PROTECTION | MACHINE_IMPERFECT_SOUND | MACHINE_NOT_WORKING )
 
 // card games
-GAME( 1998, tbss,     0,    super555, super555, gms_2layers_state, init_tbss,     ROT0,  "GMS", "Tieban Shensuan (Mainland version 2.0)",                MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )                  // stops during boot, patched for now. EEPROM interface doesn't quite work.
-GAME( 1998, sjms,     0,    super555, super555, gms_2layers_state, init_sjms,     ROT0,  "GMS", "Shenji Miaosuan (Mainland version 2.0)",                MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )                  // stops during boot, patched for now. EEPROM interface doesn't quite work.
-GAME( 1999, super555, 0,    super555, super555, gms_2layers_state, init_super555, ROT0,  "GMS", "Super 555 (English version V1.5)",                      MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )                  // stops during boot, patched for now.
-GAME( 1999, sscs,     0,    super555, sscs,     gms_2layers_state, init_sscs,     ROT0,  "GMS", "San Se Caishen (Version 0502)",                         MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )                  // stops during boot, patched for now. EEPROM interface isn't fully understood.
-GAME( 1999, sscs0118, sscs, super555, sscs,     gms_2layers_state, init_sscs0118, ROT0,  "GMS", "San Se Caishen (Version 0118)",                         MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )                  // stops during boot, patched for now. EEPROM interface isn't fully understood.
-GAMEL(2001, sball2k1, 0,    super555, sball2k1, gms_2layers_state, init_sball2k1, ROT0,  "GMS", "Super Ball 2001 (Italy version 5.23)",                  MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_sball2k1 ) // stops during boot, patched for now.
-GAMEL(2001, sc2in1,   0,    magslot,  sc2in1,   gms_3layers_state, init_sc2in1,   ROT0,  "GMS", "Super Card 2 in 1 (English version 03.23)",             MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_sc2in1 )   // stops during boot, patched for now.
-GAMEL(2004, jinpaish, 0,    magslot,  jinpaish, gms_3layers_state, init_jinpaish, ROT0,  "GMS", "Jinpai Suoha - Show Hand (Chinese version 2004-09-22)", MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_jinpaish ) // stops during boot, patched for now. EEPROM interface isn't fully understood.
-GAME( 2005, baile,    0,    magslot,  baile,    gms_3layers_state, init_baile,    ROT0,  "GMS", "Baile 2005 (V3.2 2005-01-12)",                          MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )                  // stops during boot, patched for now.
+GAME( 1998, tbss,     0,    tbss,                  super555, gms_prot_customs_state, empty_init,    ROT0,  "GMS", "Tieban Shensuan (Mainland version 2.0)",                MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )
+GAME( 1998, sjms,     0,    tbss,                  super555, gms_prot_customs_state, empty_init,    ROT0,  "GMS", "Shenji Miaosuan (Mainland version 2.0)",                MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )
+GAME( 1999, super555, 0,    super555_id<0x0007>,   super555, gms_prot_customs_state, empty_init,    ROT0,  "GMS", "Super 555 (English version V1.5)",                      MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )
+GAME( 1999, sscs,     0,    super555_id<0x0200>,   sscs,     gms_prot_customs_state, empty_init,    ROT0,  "GMS", "San Se Caishen (Version 0502)",                         MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )
+GAME( 1999, sscs0118, sscs, super555_id<0x0200>,   sscs,     gms_prot_customs_state, empty_init,    ROT0,  "GMS", "San Se Caishen (Version 0118)",                         MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )
+GAMEL(2001, sball2k1, 0,    super555_id<0x3000>,   sball2k1, gms_prot_customs_state, empty_init,    ROT0,  "GMS", "Super Ball 2001 (Italy version 5.23)",                  MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_sball2k1 )
+GAMEL(2001, sc2in1,   0,    magslot_id<0x3000>,    sc2in1,   gms_3layers_state,      empty_init,    ROT0,  "GMS", "Super Card 2 in 1 (English version 03.23)",             MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_sc2in1 )
+GAMEL(2004, jinpaish, 0,    magslot_id<0x3000>,    jinpaish, gms_3layers_state,      empty_init,    ROT0,  "GMS", "Jinpai Suoha - Show Hand (Chinese version 2004-09-22)", MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_jinpaish )
+GAME( 2005, baile,    0,    magslot_id<0x2000>,    baile,    gms_3layers_state,      empty_init,    ROT0,  "GMS", "Baile 2005 (V3.2 2005-01-12)",                          MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )
 
 // slots
-GAME( 2003, magslot,  0,    magslot,  magslot,  gms_3layers_state, empty_init,    ROT0,  "GMS", "Magic Slot (normal 1.0C)",                              MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING ) // reel / tilemaps priorities are wrong, inputs to be verified.
+GAME( 2003, magslot,  0,    magslot_status<0x00>,  magslot,  gms_3layers_state,      empty_init,    ROT0,  "GMS", "Magic Slot (normal 1.0C)",                              MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING ) // reel / tilemaps priorities are wrong, inputs to be verified.
 
 // train games
-GAME( 1999, hgly,     0,    hgly,     hgly,     gms_2layers_state, init_hgly,     ROT0,  "GMS", "Huangguan Leyuan (990726 CRG1.1)",                      MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )                // stops during boot, patched for now. EEPROM interface isn't fully understood.
-GAME( 1999, sglc,     0,    hgly,     sglc,     gms_2layers_state, init_sglc,     ROT0,  "GMS", "Sanguo Lieche (880103 1.6 CHINA)",                      MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )                // stops during boot, patched for now.
-GAMEL(2002, ballch,   0,    super555, ballch,   gms_2layers_state, init_ballch,   ROT0,  "TVE", "Ball Challenge (20020607 1.0 OVERSEA)",                 MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_ballch ) // stops during boot, patched for now.
-GAMEL(2005, cots,     0,    hgly,     cots,     gms_2layers_state, init_cots,     ROT0,  "ECM", "Creatures of the Sea (20050328 USA 6.3)",               MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_cots )   // stops during boot, patched for now. EEPROM interface isn't fully understood.
+GAME( 1999, hgly,     0,    hgly,                  hgly,     gms_prot_customs_state, empty_init,    ROT0,  "GMS", "Huangguan Leyuan (990726 CRG1.1)",                      MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )
+GAME( 1999, sglc,     0,    super555_id<0x0001>,   sglc,     gms_prot_customs_state, empty_init,    ROT0,  "GMS", "Sanguo Lieche (880103 1.6 CHINA)",                      MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )
+GAMEL(2002, ballch,   0,    super555,              ballch,   gms_prot_customs_state, empty_init,    ROT0,  "TVE", "Ball Challenge (20020607 1.0 OVERSEA)",                 MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_ballch )
+GAMEL(2005, cots,     0,    super555_id<0x0001>,   cots,     gms_prot_customs_state, empty_init,    ROT0,  "ECM", "Creatures of the Sea (20050328 USA 6.3)",               MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_cots )
 
 // roulette games
-GAME( 2003, smatch03, 0,    smatch03, hgly,     gms_2layers_state, empty_init,    ROT0,  "GMS", "Super Match 2003 (Version 3.1 2003-11-04)",             MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )                // stops during boot, patched for now. EEPROM interface isn't fully understood.
+GAME( 2003, smatch03, 0,    smatch03,              hgly,     gms_prot_customs_state, empty_init,    ROT0,  "GMS", "Super Match 2003 (Version 3.1 2003-11-04)",             MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )
