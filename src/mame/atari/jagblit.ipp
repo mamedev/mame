@@ -338,7 +338,6 @@ void jaguar_state::FUNCNAME(uint32_t command, uint32_t a1flags, uint32_t a2flags
 	LOGMASKED(LOG_BLITS, "  command  = %08X\n", COMMAND);
 
 	/* check for unhandled command bits */
-	// NOTE: disabled check for GOURZ (it's pretty obvious everywhere is used)
 	// NOTE: SRCENX also unhandled (command & 4)
 	if (COMMAND & 0x24000080)
 		LOGMASKED(LOG_UNHANDLED_BLITS, "Blitter unhandled: these command bits: %08X\n", COMMAND & 0x24000000);
@@ -413,11 +412,10 @@ void jaguar_state::FUNCNAME(uint32_t command, uint32_t a1flags, uint32_t a2flags
 				}
 
 				// (GOURZ)
-				// cybermor and others
-				// TODO: iwar still cuts badly (just in a different way compared to before)
-				if (COMMAND & 0x00001000)
+				// cybermor, iwar (very sensitive)
+				if (COMMAND & 0x00002000)
 				{
-					int p = asrc_phrase_mode ? (asrc_x & 3) : 3;
+					int p = adest_phrase_mode ? 3 - ((adest_x >> 16) & 3) : 0;
 					srczdata = z_index[p] >> 16;
 				}
 
@@ -548,9 +546,9 @@ void jaguar_state::FUNCNAME(uint32_t command, uint32_t a1flags, uint32_t a2flags
 			adest_y = (adest_y + adest_yadd) & adest_ymask;
 
 			// GOURZ increments
-			if (COMMAND & 0x00001000)
+			if (COMMAND & 0x00002000)
 			{
-				int p = asrc_phrase_mode ? (asrc_x & 3) : 3;
+				int p = adest_phrase_mode ? 3 - ((adest_x >> 16) & 3) : 0;
 				z_index[p] += z_inc;
 			}
 		}
