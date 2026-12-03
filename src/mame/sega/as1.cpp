@@ -1,11 +1,14 @@
 // license:BSD-3-Clause
-// copyright-holders:OM3GAZX
+// copyright-holders:Aaron Giles, OM3GAZX
 /***************************************************************************
 
     Sega AS-1 motion simulator hardware
     Sega System Multi 32-based
 
 ****************************************************************************
+
+	System 32 base by Aaron Giles.
+	AS-1 emulation by OM3GAZX.
 
     Games on this hardware
     An "X" indicates that part is dumped/preserved.
