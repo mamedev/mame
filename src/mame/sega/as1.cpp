@@ -1,29 +1,37 @@
 // license:BSD-3-Clause
-// copyright-holders:Aaron Giles
+// copyright-holders:OM3GAZX
 /***************************************************************************
 
     Sega AS-1 motion simulator hardware
-	Sega System Multi 32-based
+    Sega System Multi 32-based
 
 ****************************************************************************
 
-	Games on this hardware
-	An "X" indicates that part is dumped/preserved.
+    Games on this hardware
+    An "X" indicates that part is dumped/preserved.
+	Dates were taken from Sega Retro's page on the AS-1.
+	[https://segaretro.org/AS-1]
 
-	TITLE											ROM					DISC
+    TITLE                                         ROM    DISC
 
-	Sega SuperCoaster (prototype, 1992)
-	Muggo! (1992)									 X
-	Scramble Training (1993?)						 X
-	Michael Jackson's Scramble Training (1993)		 X					  X
-	Megalopolis: Tokyo City Battle (1994)			 X
+    Sega SuperCoaster (prototype, 1992)
+    Muggo! (1992)                                  X
+    Scramble Training (1993?)                      X
+    Michael Jackson's Scramble Training (1993)     X       X
+    Megalopolis: Tokyo City Battle (1994)          X
 
-	Note on Michael Jackson's Scramble Training: the CHD was crafted from the
-	recovered master tape sent to Sega of Europe in 1995. It contains the full
-	contents that would've been on a pressed laserdisc shipped with the unit
-	and game.
-	Michael Jackson's Scramble Training and Scramble Training are two different
-	revisions: the latter doesn't feature Jackson's endorsement.
+    Note on Michael Jackson's Scramble Training: the CHD was crafted from the
+    recovered master tape sent to Sega of Europe in 1995. It contains the full
+    contents that would've been on a pressed laserdisc shipped with the unit
+    and game.
+
+	NOTES:
+    Michael Jackson's Scramble Training and Scramble Training are two different
+    revisions: the latter doesn't feature Jackson's endorsement.
+	Sega SuperCoaster was a tech demo showcased with prototype AS-1 units 
+	and was most likely never intended to be a full release.
+	Muggo! was repurposed for a different, much cheaper and widespread motion
+	simulator known as the "Venture S-2". It was retitled to "Muggo's Revenge".
 
 */
 
@@ -36,6 +44,9 @@
 #include "machine/ldv4200hle.h"
 
 #include "speaker.h"
+
+#include <algorithm>
+#include <iterator>
 
 #include "as1.lh"
 
@@ -82,6 +93,8 @@ protected:
 		uint8_t const reply = (request <= 3) ? m_poll(request) : (request == 4) ? 0xff : 0x00;
 		if (m_queue_count < std::size(m_queue))
 			m_queue[(m_queue_head + m_queue_count++) % std::size(m_queue)] = reply;
+		else
+			logerror("%s: AS-1 communication board reply queue overflow for request %02x\n", machine().describe_context(), request);
 		send_next();
 	}
 
@@ -148,7 +161,6 @@ private:
 	bool game_mode_active();
 	uint8_t menu_select_workaround(uint8_t menu);
 	uint32_t screen_update_overlay(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
-	template <uint32_t Which> uint8_t uart_r(offs_t offset);
 	template <uint32_t Which> void uart_w(offs_t offset, uint8_t data);
 
 	required_ioport m_menu;
@@ -181,8 +193,11 @@ void sega_as1_state::update_overlay_clip()
 void sega_as1_state::as1_videoram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	uint16_t const old = m_videoram[offset];
+	bool const mode_changed = offset == 0x1ff00/2 && BIT((old ^ data) & mem_mask, 15);
+	if (mode_changed)
+		m_player->screen().update_partial(m_player->screen().vpos());
 	videoram_w(offset, data, mem_mask);
-	if (offset == 0x1ff00/2 && BIT(old ^ m_videoram[offset], 15))
+	if (mode_changed)
 		update_overlay_clip();
 }
 
@@ -208,11 +223,11 @@ void sega_as1_state::as1_map(address_map &map)
 {
 	multi32_map(map);
 	map(0x300000, 0x31ffff).mirror(0x0e0000).w(FUNC(sega_as1_state::as1_videoram_w));
-	map(0x800000, 0x80000b).r(FUNC(sega_as1_state::external_inputs_r)).umask32(0x00ff00ff);
-	map(0x800100, 0x800103).r(FUNC(sega_as1_state::interlocks_r)).umask32(0x00ff00ff);
-	map(0x800104, 0x800109).r(FUNC(sega_as1_state::floor_mats_r)).umask32(0x00ff00ff);
-	map(0x800200, 0x800203).rw(FUNC(sega_as1_state::uart_r<0>), FUNC(sega_as1_state::uart_w<0>)).umask32(0x00ff00ff);
-	map(0x800300, 0x800303).rw(FUNC(sega_as1_state::uart_r<1>), FUNC(sega_as1_state::uart_w<1>)).umask32(0x00ff00ff);
+	map(0x800000, 0x80000b).umask32(0x00ff00ff).r(FUNC(sega_as1_state::external_inputs_r));
+	map(0x800100, 0x800103).umask32(0x00ff00ff).r(FUNC(sega_as1_state::interlocks_r));
+	map(0x800104, 0x800109).umask32(0x00ff00ff).r(FUNC(sega_as1_state::floor_mats_r));
+	map(0x800200, 0x800203).umask32(0x00ff00ff).r(m_uart[0], FUNC(i8251_device::read)).w(FUNC(sega_as1_state::uart_w<0>));
+	map(0x800300, 0x800303).umask32(0x00ff00ff).r(m_uart[1], FUNC(i8251_device::read)).w(FUNC(sega_as1_state::uart_w<1>));
 }
 
 uint8_t sega_as1_state::external_inputs_r(offs_t offset)
@@ -272,12 +287,6 @@ uint8_t sega_as1_state::interlocks_r(offs_t offset)
 uint8_t sega_as1_state::floor_mats_r()
 {
 	return 0xff;
-}
-
-template <uint32_t Which>
-uint8_t sega_as1_state::uart_r(offs_t offset)
-{
-	return m_uart[Which]->read(offset);
 }
 
 template <uint32_t Which>
@@ -434,7 +443,7 @@ static INPUT_PORTS_START( as1 )
 
 	// Operator's Start button; reads low while pressed (bit 1 of the first external input word).
 	PORT_START("mainpcb:AS1_START")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_OTHER ) PORT_NAME("AS-1 Operator Start") PORT_CODE(KEYCODE_1)
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_START1 )
 	PORT_BIT( 0xfd, IP_ACTIVE_HIGH, IPT_UNUSED )
 
 	// Player inputs arrive through the communication board (polls 0-3), eight players per poll byte.
@@ -498,8 +507,11 @@ INPUT_PORTS_END
  **************************************************************************************************************************
     AS-1 - Multi-32
     not protected?
+
+	Each ROMset was identified from the title that is shown on the operator screen.
+
 */
-ROM_START( as1 ) // 'AS-1 CONTROLLER FOR SYSTEM 32 MULTI' 'with Muggo!'
+ROM_START( as1 ) // 'AS-1 CONTROLLER FOR SYSTEM 32 MULTI' 'with Muggo!' ("Muggo" on AS-1 operator screen)
 	ROM_REGION( 0x200000, "mainpcb:maincpu", 0 ) /* v60 code */
 	ROM_LOAD32_WORD_x4( "epr-15420.ic37", 0x000000, 0x20000, CRC(1f9747b0) SHA1(51d1fbccf6960967d4458ba26fad42ac51978c67) )
 	ROM_LOAD32_WORD_x4( "epr-15421.ic40", 0x000002, 0x20000, CRC(aa96422a) SHA1(21cf327d102f5c7c4a4e41d889d9b4d10c44de35) )
@@ -522,7 +534,7 @@ ROM_START( as1 ) // 'AS-1 CONTROLLER FOR SYSTEM 32 MULTI' 'with Muggo!'
 ROM_END
 
 // 837-9414-04 sticker
-ROM_START( as1a ) // 'AS-1 CONTROLLER FOR SYSTEM MULTI 32' 'with Megalo Police' (mistitled? Could be Megalopolis)
+ROM_START( as1a ) // 'AS-1 CONTROLLER FOR SYSTEM MULTI 32' 'with Megalopolis: Tokyo City Battle' ("Megalo Police." on AS-1 operator screen)
 	ROM_REGION( 0x200000, "mainpcb:maincpu", 0 ) /* v60 code */
 	ROM_LOAD32_WORD_x4( "epr-16631.ic37", 0x000000, 0x20000, CRC(fef1a8ef) SHA1(faf530b909e936f980c1a3030aceba878d3ff191) )
 	ROM_LOAD32_WORD_x4( "epr-16632.ic40", 0x000002, 0x20000, CRC(e41dbf85) SHA1(1009c923a7c64eb419f62e499f5ee05eed525699) )
@@ -545,7 +557,7 @@ ROM_START( as1a ) // 'AS-1 CONTROLLER FOR SYSTEM MULTI 32' 'with Megalo Police' 
 ROM_END
 
 // 837-9414-01 sticker
-ROM_START( as1b ) // 'AS-1 CONTROLLER FOR SYSTEM MULTI 32' 'with Scramble training'
+ROM_START( as1b ) // 'AS-1 CONTROLLER FOR SYSTEM MULTI 32' 'with Scramble training' ("Scramble Training." on AS-1 operator screen)
 	ROM_REGION( 0x200000, "mainpcb:maincpu", 0 ) /* v60 code */
 	ROM_LOAD32_WORD_x4( "epr-17881.ic37", 0x000000, 0x20000, CRC(4f69cb5b) SHA1(c69404ff3885e28d5f44aaec15348f3cf39b037a) )
 	ROM_LOAD32_WORD_x4( "epr-17882.ic40", 0x000002, 0x20000, CRC(06de75f5) SHA1(a4bae6c60f003c402354d538752ce977bcdcbbd5) )
@@ -574,7 +586,7 @@ ROM_START( as1b ) // 'AS-1 CONTROLLER FOR SYSTEM MULTI 32' 'with Scramble traini
 ROM_END
 
 // 837-9414-02 sticker
-ROM_START( as1c ) // 'AS-1 CONTROLLER FOR SYSTEM MULTI 32' ' with Michael Jackson Scramble training'
+ROM_START( as1c ) // 'AS-1 CONTROLLER FOR SYSTEM MULTI 32' ' with Michael Jackson Scramble training' ("MJ.Scramble" on AS-1 operator screen)
 	ROM_REGION( 0x200000, "mainpcb:maincpu", 0 ) /* v60 code */
 	ROM_LOAD32_WORD_x4( "epr-15683.ic37",   0x000000, 0x20000, CRC(323426f0) SHA1(81327c1e846ba06d5869303ea9163ece33d99612) )
 	ROM_LOAD32_WORD_SWAP( "epr-15684.ic40", 0x000002, 0x20000, CRC(fc418a55) SHA1(72dfc859c7186b77ce08cd98259af0cf65e045f0) ) // weirdly, word swapped??
