@@ -719,8 +719,6 @@ void imd_format::extract_track_rich(const std::vector<bool> &bs, bool is_mfm,
 									std::vector<extracted_sector> &out) const
 {
 	out.clear();
-	if (bs.size() < 100)
-		return;
 
 	// Pass 1: locate every IDAM and every DAM in the bitstream, with
 	// the type byte of each (needed later for CRC verification).

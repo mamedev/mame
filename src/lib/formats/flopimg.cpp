@@ -1611,8 +1611,14 @@ uint8_t floppy_image_format_t::sbyte_gcr5_r(const std::vector<bool> &bitstream, 
 	return (gcr5bw_tb[gcr >> 5] << 4) | gcr5bw_tb[gcr & 0x1f];
 }
 
-void floppy_image_format_t::find_pc_marks(const std::vector<bool> &bitstream, bool mfm, std::vector<pc_mark> &idams, std::vector<pc_mark> &dams)
+void floppy_image_format_t::find_pc_marks(const std::vector<bool> &bitstream, bool mfm, std::vector<pc_mark> &idams, std::vector<pc_mark> &dams, size_t max_marks)
 {
+	// Marks past max_marks of a kind are dropped; the scan goes on
+	auto const add = [max_marks] (std::vector<pc_mark> &marks, pc_mark mark) {
+		if(marks.size() < max_marks)
+			marks.push_back(mark);
+	};
+
 	// Don't bother if it's just too small
 	if(bitstream.size() < 100)
 		return;
@@ -1638,30 +1644,30 @@ void floppy_image_format_t::find_pc_marks(const std::vector<bool> &bitstream, bo
 					for(int j=0; j<16; j++)
 						if(sbit_rp(bitstream, pos))
 							header |= 0x8000 >> j;
-					// Accept strings of sync marks as long and they're not wrapping
+					// Accept strings of sync marks as long as they're not wrapping
 
-					// Wrapping ones have already been take into account
+					// Wrapping ones have already been taken into account
 					// thanks to the precharging
 				} while(header == 0x4489 && pos > i);
 
 				switch(header) {
 				case 0x5554:
-					idams.push_back({pos, 0xfe});
+					add(idams, {pos, 0xfe});
 					break;
 				case 0x5555:
-					idams.push_back({pos, 0xff});
+					add(idams, {pos, 0xff});
 					break;
 				case 0x554a:
-					dams.push_back({pos, 0xf8});
+					add(dams, {pos, 0xf8});
 					break;
 				case 0x5549:
-					dams.push_back({pos, 0xf9});
+					add(dams, {pos, 0xf9});
 					break;
 				case 0x5544:
-					dams.push_back({pos, 0xfa});
+					add(dams, {pos, 0xfa});
 					break;
 				case 0x5545:
-					dams.push_back({pos, 0xfb});
+					add(dams, {pos, 0xfb});
 					break;
 				default:
 					continue;
@@ -1689,19 +1695,19 @@ void floppy_image_format_t::find_pc_marks(const std::vector<bool> &bitstream, bo
 
 			switch(shift_reg) {
 			case 0xf57e: // address mark
-				idams.push_back({pos, 0xfe});
+				add(idams, {pos, 0xfe});
 				break;
 			case 0xf56a: // data marks
-				dams.push_back({pos, 0xf8});
+				add(dams, {pos, 0xf8});
 				break;
 			case 0xf56b:
-				dams.push_back({pos, 0xf9});
+				add(dams, {pos, 0xf9});
 				break;
 			case 0xf56e:
-				dams.push_back({pos, 0xfa});
+				add(dams, {pos, 0xfa});
 				break;
 			case 0xf56f:
-				dams.push_back({pos, 0xfb});
+				add(dams, {pos, 0xfb});
 				break;
 			}
 		}
@@ -1730,16 +1736,10 @@ std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bi
 {
 	std::vector<std::vector<uint8_t>> sectors;
 
-	// Start by detecting all id and data blocks
+	// Start by detecting all id and data blocks; if 100 is not
+	// enough, that track is too funky to be worth bothering anyway
 	std::vector<pc_mark> idams, dams;
-	find_pc_marks(bitstream, true, idams, dams);
-
-	// If 100 is not enough, that track is too funky to be worth
-	// bothering anyway
-	if(idams.size() > 100)
-		idams.resize(100);
-	if(dams.size() > 100)
-		dams.resize(100);
+	find_pc_marks(bitstream, true, idams, dams, 100);
 
 	// Then extract the sectors
 	for(const pc_mark &idam : idams) {
@@ -1821,16 +1821,10 @@ std::vector<std::vector<uint8_t>> floppy_image_format_t::extract_sectors_from_bi
 {
 	std::vector<std::vector<uint8_t>> sectors;
 
-	// Start by detecting all id and data blocks
+	// Start by detecting all id and data blocks; if 100 is not
+	// enough, that track is too funky to be worth bothering anyway
 	std::vector<pc_mark> idams, dams;
-	find_pc_marks(bitstream, false, idams, dams);
-
-	// If 100 is not enough, that track is too funky to be worth
-	// bothering anyway
-	if(idams.size() > 100)
-		idams.resize(100);
-	if(dams.size() > 100)
-		dams.resize(100);
+	find_pc_marks(bitstream, false, idams, dams, 100);
 
 	// Then extract the sectors
 	for(const pc_mark &idam : idams) {
