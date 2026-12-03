@@ -144,6 +144,7 @@ device_centronics_peripheral_interface::~device_centronics_peripheral_interface(
 #include "bus/cbmiec/mps1224.h"
 #include "bus/cbmiec/mps1230.h"
 #include "bus/cbmiec/mps1270a.h"
+#include "bus/cbmiec/nl10.h"
 
 void centronics_devices(device_slot_interface &device)
 {
@@ -174,6 +175,7 @@ void centronics_devices(device_slot_interface &device)
 	device.option_add("mps1230", MPS1230);
 	device.option_add("mps1250", MPS1250);
 	device.option_add("mps1270a", MPS1270A);
+	device.option_add("nl10", STAR_NL10).default_bios("nlp17");
 
 	device.option_add_internal("hardlock", HARDLOCK);
 	device.option_add_internal("hasp_savquest", HASP_SAVQUEST);

@@ -126,6 +126,7 @@ protected:
 
 	// video timing and updates
 	void recompute_video();
+	void recompute_lfb_config();
 
 	// command FIFO-specific write handlers
 	virtual u32 cmdfifo_register_w(u32 offset, u32 data) override;

@@ -19,6 +19,9 @@ Palette:    2000-27ff   (low byte)
             2800-2fff   (high byte)
 VideoRAM:   7000-77ff
 ColorRAM:   7800-7fff
+Reels:      1000-10ff   (W)     reel shown on each line (see igs001_002.cpp)
+            6000-60ff   (W)     reel scroll
+            6800-6fff   (RW)    reel tiles (used with ability)
 DSW1-5:     4000-4004   (see input ports section below)
 InputPorts: 50a0        (unused in this game)
             5081-5082   (Coins and Keyboard)
@@ -29,9 +32,6 @@ Unknown:    5080        (RW)    (possibly related to ticket/hopper)
             5090-5091   (RW)    (possibly related to eprom counters)
             50b0-50b1   (W)     (OPL2 compatible chip)
             5083        (W)     (used only at reset, maybe)
-            1000-10ff   (W) ???
-            6000-67ff   (W) ???
-            6800-6fff   (W)     Expansion video layer (used with ability)
 
 ---
 
@@ -73,6 +73,7 @@ TODO:
 
 #include "emu.h"
 
+#include "igs001_002.h"
 #include "igs003.h"
 
 #include "cpu/z80/z80.h"
@@ -85,7 +86,6 @@ TODO:
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
-#include "tilemap.h"
 
 #include "igspoker.lh"
 
@@ -113,8 +113,7 @@ public:
 		, m_gfxdecode(*this, "gfxdecode")
 		, m_screen(*this, "screen")
 		, m_palette(*this, "palette")
-		, m_fg_tile_ram(*this, "fg_tile_ram")
-		, m_fg_color_ram(*this, "fg_color_ram")
+		, m_igs001_002(*this, "igs001_002")
 		, m_igs003(*this, "igs003")
 		, m_led(*this, "led0")
 		, m_lamps(*this, "lamp%u", 1U)
@@ -131,16 +130,12 @@ public:
 
 protected:
 	virtual void machine_reset() override ATTR_COLD;
-	virtual void video_start() override ATTR_COLD;
 
 	required_device<cpu_device> m_maincpu;
 	required_device<gfxdecode_device> m_gfxdecode;
 	required_device<screen_device> m_screen;
 	required_device<palette_device> m_palette;
-
-	required_shared_ptr<uint8_t> m_fg_tile_ram;
-	required_shared_ptr<uint8_t> m_fg_color_ram;
-
+	required_device<igs001_002_device> m_igs001_002;
 	required_device<igs003_device> m_igs003;
 
 	output_finder<> m_led;
@@ -148,18 +143,14 @@ protected:
 
 	uint8_t m_nmi_enable = 0;
 	uint8_t m_hopper = 0;
-	tilemap_t *m_fg_tilemap = nullptr;
 	uint8_t m_out[3]{};
 
 	uint8_t irqack_r();
 	void irqack_w(uint8_t data);
-	void fg_tile_w(offs_t offset, uint8_t data);
-	void fg_color_w(offs_t offset, uint8_t data);
 	void nmi_and_coins_w(uint8_t data);
 	void lamps_w(uint8_t data);
 	void show_out();
 
-	TILE_GET_INFO_MEMBER(get_fg_tile_info);
 	TIMER_DEVICE_CALLBACK_MEMBER(interrupt);
 
 	void program_map(address_map &map) ATTR_COLD;
@@ -176,7 +167,6 @@ class _2layers_state : public _1layer_state
 public:
 	_2layers_state(const machine_config &mconfig, device_type type, const char *tag)
 		: _1layer_state(mconfig, type, tag)
-		, m_bg_tile_ram(*this, "bg_tile_ram")
 	{ }
 
 	void igspoker(machine_config &config) ATTR_COLD;
@@ -196,16 +186,11 @@ public:
 
 protected:
 	virtual void machine_reset() override ATTR_COLD;
-	virtual void video_start() override ATTR_COLD;
 
 private:
-	required_shared_ptr<uint8_t> m_bg_tile_ram;
-
 	uint8_t m_bg_enable = 1; // set here but not live
-	tilemap_t *m_bg_tilemap = nullptr;
 	uint8_t m_prot_counter = 0;
 
-	void bg_tile_w(offs_t offset, uint8_t data);
 	uint8_t cpoker_prot_r(offs_t offset);
 	uint8_t pktet346_prot_step_r();
 	uint8_t pktet346_prot_r();
@@ -213,7 +198,6 @@ private:
 	void cpoker_program_map(address_map &map) ATTR_COLD;
 	void pktet346_program_map(address_map &map) ATTR_COLD;
 
-	TILE_GET_INFO_MEMBER(get_bg_tile_info);
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 
 	void io_map(address_map &map) ATTR_COLD;
@@ -261,66 +245,22 @@ void _1layer_state::irqack_w(uint8_t data)
 }
 
 
-TILE_GET_INFO_MEMBER(_2layers_state::get_bg_tile_info)
-{
-	int const code = m_bg_tile_ram[tile_index];
-	tileinfo.set(1 + (tile_index & 3), code, 0, 0);
-}
-
-TILE_GET_INFO_MEMBER(_1layer_state::get_fg_tile_info)
-{
-	int const code = m_fg_tile_ram[tile_index] | (m_fg_color_ram[tile_index] << 8);
-	int const tile = code & 0x1fff;
-	tileinfo.set(0, code, tile != 0x1fff ? ((code >> 12) & 0xe) + 1 : 0, 0);
-}
-
-void _2layers_state::bg_tile_w(offs_t offset, uint8_t data)
-{
-	m_bg_tile_ram[offset] = data;
-	m_bg_tilemap->mark_tile_dirty(offset);
-}
-
-void _1layer_state::fg_tile_w(offs_t offset, uint8_t data)
-{
-	m_fg_tile_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void _1layer_state::fg_color_w(offs_t offset, uint8_t data)
-{
-	m_fg_color_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void _2layers_state::video_start()
-{
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(_2layers_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(_2layers_state::get_bg_tile_info)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-
-	m_fg_tilemap->set_transparent_pen(0);
-}
-
 uint32_t _2layers_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 	bitmap.fill(m_palette->black_pen(), cliprect);
 
 	// FIX: CSK227IT must have some way to disable background, or wrong gfx?
 	if (m_bg_enable)
-		m_bg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+		m_igs001_002->draw_reels(screen, bitmap, cliprect);
 
-	m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	m_igs001_002->draw_fg(screen, bitmap, cliprect);
 
 	return 0;
 }
 
-void _1layer_state::video_start()
-{
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(_1layer_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-}
-
 uint32_t _1layer_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
-	m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	m_igs001_002->draw_fg(screen, bitmap, cliprect, TILEMAP_DRAW_OPAQUE);
 
 	return 0;
 }
@@ -478,9 +418,11 @@ void _2layers_state::io_map(address_map &map)
 	map(0x50a0, 0x50a0).portr("BUTTONS2"); // Not connected
 	map(0x50b0, 0x50b1).w("ymsnd", FUNC(ym2413_device::write));
 	map(0x50c0, 0x50c0).r(FUNC(_2layers_state::irqack_r)).w(FUNC(_2layers_state::irqack_w));
-	map(0x6800, 0x6fff).ram().w(FUNC(_2layers_state::bg_tile_w)).share(m_bg_tile_ram);
-	map(0x7000, 0x77ff).ram().w(FUNC(_2layers_state::fg_tile_w)).share(m_fg_tile_ram);
-	map(0x7800, 0x7fff).ram().w(FUNC(_2layers_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x1000, 0x10ff).w(m_igs001_002, FUNC(igs001_002_device::reel_select_w));
+	map(0x6000, 0x60ff).w(m_igs001_002, FUNC(igs001_002_device::reel_scroll_w));
+	map(0x6800, 0x6fff).rw(m_igs001_002, FUNC(igs001_002_device::reel_ram_r), FUNC(igs001_002_device::reel_ram_w));
+	map(0x7000, 0x77ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x7800, 0x7fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 }
 
 void _2layers_state::chleague_io_map(address_map &map)
@@ -1251,8 +1193,8 @@ void _1layer_state::number10_io_map(address_map &map)
 	// Sound synthesis has been patched out, replaced by ADPCM samples
 	map(0x50b0, 0x50b0).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 	map(0x50c0, 0x50c0).r(FUNC(_1layer_state::irqack_r)).w(FUNC(_1layer_state::irqack_w));
-	map(0x7000, 0x77ff).ram().w(FUNC(_1layer_state::fg_tile_w)).share(m_fg_tile_ram);
-	map(0x7800, 0x7fff).ram().w(FUNC(_1layer_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x7000, 0x77ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x7800, 0x7fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 }
 
 void _1layer_state::cpokerpk_io_map(address_map &map)
@@ -1274,8 +1216,8 @@ void _1layer_state::cpokerpk_io_map(address_map &map)
 	// Sound synthesis has been patched out, replaced by ADPCM samples
 	map(0x50b0, 0x50b0).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 	map(0x50c0, 0x50c0).r(FUNC(_1layer_state::irqack_r)).w(FUNC(_1layer_state::irqack_w));
-	map(0x7000, 0x77ff).ram().w(FUNC(_1layer_state::fg_tile_w)).share(m_fg_tile_ram);
-	map(0x7800, 0x7fff).ram().w(FUNC(_1layer_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x7000, 0x77ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x7800, 0x7fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 }
 
 static INPUT_PORTS_START( number10 )
@@ -1960,7 +1902,7 @@ static const gfx_layout charlayout =
 static const gfx_layout charlayout2 =
 {
 	8, 32,   // 8*32 characters
-	RGN_FRAC(1, 3*4),
+	RGN_FRAC(1, 3),
 	6,      // 6 bits per pixel
 	{ RGN_FRAC(0,3)+8, RGN_FRAC(0,3)+0,
 		RGN_FRAC(1,3)+8, RGN_FRAC(1,3)+0,
@@ -1973,9 +1915,6 @@ static const gfx_layout charlayout2 =
 
 static GFXDECODE_START( gfx_igspoker )
 	GFXDECODE_ENTRY( "gfx1", 0x00000, charlayout,   0, 16 )
-	GFXDECODE_ENTRY( "gfx2", 0x04000, charlayout2,  0, 16 )
-	GFXDECODE_ENTRY( "gfx2", 0x08000, charlayout2,  0, 16 )
-	GFXDECODE_ENTRY( "gfx2", 0x0c000, charlayout2,  0, 16 )
 	GFXDECODE_ENTRY( "gfx2", 0x00000, charlayout2,  0, 16 )
 GFXDECODE_END
 
@@ -1993,9 +1932,6 @@ static const gfx_layout charlayoutcpk =
 static GFXDECODE_START( gfx_cpokerpk )
 	GFXDECODE_ENTRY( "gfx1", 0x00000, charlayoutcpk,   0, 16 )
 	// these not used?
-	GFXDECODE_ENTRY( "gfx2", 0x04000, charlayout2,  0, 1 )
-	GFXDECODE_ENTRY( "gfx2", 0x08000, charlayout2,  0, 1 )
-	GFXDECODE_ENTRY( "gfx2", 0x0c000, charlayout2,  0, 1 )
 	GFXDECODE_ENTRY( "gfx2", 0x00000, charlayout2,  0, 1 )
 GFXDECODE_END
 
@@ -2025,6 +1961,8 @@ void _1layer_state::base(machine_config &config)
 
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_igspoker);
 	PALETTE(config, m_palette).set_format(palette_device::xBGR_555, 2048);
+
+	IGS001_002(config, m_igs001_002, m_gfxdecode);
 
 	// sound hardware
 	SPEAKER(config, "mono").front_center();

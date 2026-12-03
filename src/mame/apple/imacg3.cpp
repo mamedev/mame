@@ -28,15 +28,30 @@
     ======================================================================
 
     The Bondi Blue (rev A and rev B) machines have a mezzanine expansion slot
-    that was officially only used by Apple for internal testing.
+    that was officially only used by Apple for internal testing. Unofficially,
+    it would have massively expanded the trayloading iMacs' capabilities if
+    Apple had embraced it. The connector provides three PCI slots (on addresses
+    0d, 0e, 0f), send/receive lanes for the Rage video card to support things like
+    TV tuners, and a dedicated audio route to the Burgundy.
 
-    The mezzanine slot, had Apple embraced it, would have allowed the trayloading iMacs
-    to be greatly expanded. It would have allowed for up to three PCI devices
-    (on addresses 0d, 0e, 0f), Rage video expansions like TV tuners, and external sound cards.
+    The mezzanine slot was ultimately left unpopulated on the multicolored
+    Lifesavers (rev C) revision, but that wasn't before third parties reverse
+    engineered the slot's pinout and released expansion cards.
 
-    The mezzanine slot was ultimately left unpopulated on the multicolored Lifesavers (rev C) revision,
-    but that wasn't before third parties reverse engineered the slot's pinout and released
-    expansion cards like Voodoo graphic accelerators.
+    Examples of mezzanine cards include:
+
+    - Game Wizard: A Voodoo2 graphics card released by Micro Conversions, Inc.
+      with the usual Voodoo2 chipset (2 TMUs with 2 MB RAM apiece, 1 FBI with
+      4 MB RAM). There is a protection check done by the MacGlide drivers that
+      looks for a GAL16V8D on the board (U400, labeled "GW100 JED"). The drivers
+      bit-bang an I2C-like exchange to it over two of the Voodoo2's GPIO pins:
+      SST_GPIO_0 (fbiInit5 bit 3) as SCL, and SST_GPIO_2 (fbiInit6 bits 10:9,
+      read back on bit 9) as SDA. They send command 0x04 twice and expect 0x28
+      in reply the second time; if that fails, the drivers will refuse to
+      recognize the card. Other than that, it works like a PC Voodoo2: the
+      iMac's internal video is chained through the graphics card, and the
+      drivers set the passthrough disable bit (fbiInit0 bit 0) when a game is
+      running.
 
     Basic hardware:
     ======================================================================

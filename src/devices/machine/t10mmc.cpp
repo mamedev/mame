@@ -1328,14 +1328,16 @@ void t10mmc::ReadData( uint8_t *data, int dataLength )
 			case TOC_FORMAT_SESSIONS:
 				{
 					auto toc = m_image->get_toc();
-					const int tracks = toc_tracks();
 					const int last_session = m_image->get_last_session();
 					uint32_t first_track_last_session = 0;
 
-					for (int i = 0; i < tracks - 1; i++)
+					for (int i = 0; i < m_image->get_last_track(); i++)
 					{
 						if (toc.tracks[i].session == last_session - 1)
+						{
 							first_track_last_session = i;
+							break;
+						}
 					}
 
 					int len = 2 + (8 * 1);

@@ -142,6 +142,7 @@ mcpx_isalpc_device::mcpx_isalpc_device(const machine_config &mconfig, const char
 mcpx_isalpc_device::mcpx_isalpc_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: pci_device(mconfig, MCPX_ISALPC, tag, owner, clock),
 	m_smi_callback(*this),
+	m_pcirst_callback(*this),
 	m_interrupt_output(*this),
 	m_boot_state_hook(*this),
 	pic8259_1(*this, "pic8259_1"),
@@ -166,7 +167,8 @@ mcpx_isalpc_device::mcpx_isalpc_device(const machine_config &mconfig, const char
 	m_dma_eop(0),
 	m_dma_high_byte(0xff),
 	m_dma_channel(-1),
-	m_page_offset(0)
+	m_page_offset(0),
+	m_port61_control(0)
 {
 }
 
@@ -214,6 +216,8 @@ void mcpx_isalpc_device::device_reset()
 	m_refresh = false;
 	m_pit_out2 = 1;
 	m_spkrdata = 0;
+
+	m_port61_control = 0;
 }
 
 void mcpx_isalpc_device::device_add_mconfig(machine_config &config)
@@ -283,6 +287,29 @@ void mcpx_isalpc_device::update_smi_line()
 		m_smi_callback(1);
 	else
 		m_smi_callback(0);
+}
+
+void mcpx_isalpc_device::config_map(address_map &map)
+{
+	pci_device::config_map(map);
+	map(0x61, 0x61).lrw8(
+		NAME([this] () {
+			if (!machine().side_effects_disabled())
+				logerror("ISALPC: read to port $61 control (%02x)\n", m_port61_control);
+
+			return m_port61_control;
+		}),
+		NAME([this] (offs_t offset, uint8_t data) {
+			logerror("ISALPC: write to port $61 control %02x\n", data);
+			m_port61_control = data;
+			// nforcepc at CMOS exit
+			if (BIT(data, 4))
+			{
+				m_pcirst_callback(1);
+				m_pcirst_callback(0);
+			}
+		})
+	);
 }
 
 uint32_t mcpx_isalpc_device::acpi_r(offs_t offset, uint32_t mem_mask)
@@ -885,6 +912,7 @@ mcpx_ohci_device::mcpx_ohci_device(const machine_config &mconfig, const char *ta
 	m_interrupt_handler(*this),
 	timer(nullptr),
 	maincpu(*this, ":maincpu"),
+	hack_callback(nullptr),
 	connecteds_count(0)
 {
 }
@@ -961,7 +989,8 @@ uint32_t mcpx_ohci_device::ohci_r(offs_t offset)
 		return 0;
 	if (offset == 0) // hacks needed until usb (and jvs) is implemented
 	{
-		hack_callback();
+		if (hack_callback)
+			hack_callback();
 	}
 	return ohci_usb->read(offset);
 }

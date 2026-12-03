@@ -31,6 +31,8 @@ Year  Game                         Manufacturer    Notes
 
 #include "emu.h"
 
+#include "igs001_002.h"
+
 #include "cpu/z180/z180.h"
 #include "machine/i8255.h"
 #include "machine/nvram.h"
@@ -41,7 +43,6 @@ Year  Game                         Manufacturer    Notes
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
-#include "tilemap.h"
 
 
 namespace {
@@ -53,13 +54,10 @@ public:
 		: driver_device(mconfig, type, tag)
 		, m_maincpu(*this, "maincpu")
 		, m_gfxdecode(*this, "gfxdecode")
-		, m_reel_ram(*this, "reel_ram.%u", 0U)
+		, m_igs009(*this, "igs009")
 		, m_screen(*this, "screen")
 		, m_palette(*this, "palette")
 		, m_hopper(*this, "hopper")
-		, m_bg_scroll(*this, "bg_scroll.%u", 0U)
-		, m_fg_tile_ram(*this, "fg_tile_ram")
-		, m_fg_color_ram(*this, "fg_color_ram")
 		, m_prgrom(*this, "maincpu")
 		, m_dsw(*this, "DSW%u", 1U)
 		, m_leds(*this, "led%u", 0U)
@@ -72,33 +70,24 @@ public:
 protected:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
-	virtual void video_start() override ATTR_COLD;
 
 	void common_portmap(address_map &map) ATTR_COLD;
 
 protected:
 	required_device<cpu_device> m_maincpu;
 	required_device<gfxdecode_device> m_gfxdecode;
-
-	required_shared_ptr_array<uint8_t, 4> m_reel_ram;
-
-	tilemap_t *m_reel_tilemap[4]{};
-	tilemap_t *m_fg_tilemap = nullptr;
+	required_device<igs009_device> m_igs009;
 
 	void nmi_and_coins_w(uint8_t data);
 	void video_and_leds_w(uint8_t data);
 	void leds_w(uint8_t data);
 
-	TILE_GET_INFO_MEMBER(get_fg_tile_info);
+	void fg_tile(uint16_t data, uint32_t &code, uint32_t &color);
 
 private:
 	required_device<screen_device> m_screen;
 	required_device<palette_device> m_palette;
 	required_device<hopper_device> m_hopper;
-
-	required_shared_ptr_array<uint8_t, 2> m_bg_scroll;
-	required_shared_ptr<uint8_t> m_fg_tile_ram;
-	required_shared_ptr<uint8_t> m_fg_color_ram;
 
 	required_region_ptr<uint8_t> m_prgrom;
 	required_ioport_array<5> m_dsw;
@@ -107,17 +96,11 @@ private:
 	uint8_t m_video_enable = 0;
 	uint8_t m_nmi_enable = 0;
 	uint8_t m_out[3]{};
-	uint8_t m_igs_magic[2]{};
+	uint8_t m_dsw_select = 0;
 	uint8_t m_prot_counter = 0;
 	uint8_t m_prot_mode = 0;
 
-	template<uint8_t Reel> TILE_GET_INFO_MEMBER(get_reel_tile_info);
-	template<uint8_t Reel> void reel_ram_w(offs_t offset, uint8_t data);
-	void bg_scroll_w(offs_t offset, uint8_t data);
-	void fg_tile_w(offs_t offset, uint8_t data);
-	void fg_color_w(offs_t offset, uint8_t data);
-	void magic_w(offs_t offset, uint8_t data);
-	uint8_t magic_r();
+	uint8_t dsw_r();
 	uint8_t prot_r(offs_t offset);
 	void show_out();
 	void vblank_irq(int state);
@@ -134,11 +117,8 @@ public:
 
 	void gp98(machine_config &config) ATTR_COLD;
 
-protected:
-	virtual void video_start() override ATTR_COLD;
-
 private:
-	template<uint8_t Reel> TILE_GET_INFO_MEMBER(get_reel_tile_info);
+	void reel_tile(uint8_t data, uint8_t column, uint32_t &code, uint32_t &color);
 
 	void program_map(address_map &map) ATTR_COLD;
 	void portmap(address_map &map) ATTR_COLD;
@@ -150,124 +130,28 @@ private:
 ***************************************************************************/
 
 
-template<uint8_t Reel>
-void igs009_state::reel_ram_w(offs_t offset, uint8_t data)
+void igs009_state::fg_tile(uint16_t data, uint32_t &code, uint32_t &color)
 {
-	m_reel_ram[Reel][offset] = data;
-	m_reel_tilemap[Reel]->mark_tile_dirty(offset);
+	// 14-bit tile number, 2-bit colour
+	code = data & 0x3fff;
+	color = ((data >> 14) << 2) | 3;
 }
 
-template<uint8_t Reel>
-TILE_GET_INFO_MEMBER(igs009_state::get_reel_tile_info)
+void gp98_state::reel_tile(uint8_t data, uint8_t column, uint32_t &code, uint32_t &color)
 {
-	int const code = m_reel_ram[Reel][tile_index];
-
-	tileinfo.set(0,
-			(code) + (((tile_index + 1) & 0x3) * 0x100),
-			BIT(code, 7) ? 0xc : 0,
-			0);
+	// the FPGA board has the four quarters of each symbol next to each other in the ROMs
+	code = (data * 4) + (column & 3);
 }
-
-template<uint8_t Reel>
-TILE_GET_INFO_MEMBER(gp98_state::get_reel_tile_info)
-{
-	int const code = m_reel_ram[Reel][tile_index];
-
-	tileinfo.set(0,
-			(code * 4) + (tile_index & 0x3),
-			0,
-			0);
-}
-
-void igs009_state::bg_scroll_w(offs_t offset, uint8_t data)
-{
-	m_bg_scroll[0][offset] = data;
-//  bg_tilemap->set_scrolly(offset, data);
-}
-
-
-TILE_GET_INFO_MEMBER(igs009_state::get_fg_tile_info)
-{
-	int const code = m_fg_tile_ram[tile_index] | (m_fg_color_ram[tile_index] << 8);
-	tileinfo.set(1, code, (4 * (code >> 14) + 3), 0);
-}
-
-void igs009_state::fg_tile_w(offs_t offset, uint8_t data)
-{
-	m_fg_tile_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void igs009_state::fg_color_w(offs_t offset, uint8_t data)
-{
-	m_fg_color_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void igs009_state::video_start()
-{
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(igs009_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 0x80, 0x20);
-	m_fg_tilemap->set_transparent_pen(0);
-
-	m_reel_tilemap[0] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(igs009_state::get_reel_tile_info<0>)),TILEMAP_SCAN_ROWS,8, 32, 128, 8);
-	m_reel_tilemap[1] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(igs009_state::get_reel_tile_info<1>)),TILEMAP_SCAN_ROWS,8, 32, 128, 8);
-	m_reel_tilemap[2] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(igs009_state::get_reel_tile_info<2>)),TILEMAP_SCAN_ROWS,8, 32, 128, 8);
-	m_reel_tilemap[3] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(igs009_state::get_reel_tile_info<3>)),TILEMAP_SCAN_ROWS,8, 32, 128, 8);
-
-	m_reel_tilemap[0]->set_scroll_cols(128);
-	m_reel_tilemap[1]->set_scroll_cols(128);
-	m_reel_tilemap[2]->set_scroll_cols(128);
-	m_reel_tilemap[3]->set_scroll_cols(128);
-}
-
-
-void gp98_state::video_start()
-{
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gp98_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 0x80, 0x20);
-	m_fg_tilemap->set_transparent_pen(0);
-
-	m_reel_tilemap[0] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gp98_state::get_reel_tile_info<0>)),TILEMAP_SCAN_ROWS,8, 32, 128, 8);
-	m_reel_tilemap[1] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gp98_state::get_reel_tile_info<1>)),TILEMAP_SCAN_ROWS,8, 32, 128, 8);
-	m_reel_tilemap[2] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gp98_state::get_reel_tile_info<2>)),TILEMAP_SCAN_ROWS,8, 32, 128, 8);
-	m_reel_tilemap[3] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(gp98_state::get_reel_tile_info<3>)),TILEMAP_SCAN_ROWS,8, 32, 128, 8);
-
-	m_reel_tilemap[0]->set_scroll_cols(128);
-	m_reel_tilemap[1]->set_scroll_cols(128);
-	m_reel_tilemap[2]->set_scroll_cols(128);
-	m_reel_tilemap[3]->set_scroll_cols(128);
-}
-
 
 uint32_t igs009_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
-	if (!m_video_enable)
+	bitmap.fill(m_palette->black_pen(), cliprect);
+
+	if (m_video_enable)
 	{
-		bitmap.fill(m_palette->black_pen(), cliprect);
-		return 0;
+		m_igs009->draw_reels(screen, bitmap, cliprect);
+		m_igs009->draw_fg(screen, bitmap, cliprect);
 	}
-	for (int i = 0; i < 0x80; i++)
-	{
-		m_reel_tilemap[0]->set_scrolly(i, m_bg_scroll[0][i] * 2);
-		m_reel_tilemap[1]->set_scrolly(i, m_bg_scroll[0][i + 0x80] * 2);
-		m_reel_tilemap[2]->set_scrolly(i, m_bg_scroll[0][i + 0x100] * 2);
-		m_reel_tilemap[3]->set_scrolly(i, m_bg_scroll[0][i + 0x180] * 2);
-	}
-
-	for (int zz = (cliprect.top() >> 1), startclipmin = (cliprect.top() & ~1); zz < ((cliprect.bottom() + 1) >> 1); zz++, startclipmin += 2)
-	{
-		int const rowenable = m_bg_scroll[1][zz];
-
-		// draw top of screen
-		rectangle const clip(cliprect.left(), cliprect.right(), startclipmin, startclipmin + 1);
-
-		bitmap.fill(m_palette->pen(rowenable), clip);
-
-		// 0 and 1 are the same? or is there a global switchoff?
-		if (rowenable < 4)
-			m_reel_tilemap[rowenable]->draw(screen, bitmap, clip, 0, 0);
-	}
-
-	m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
 
 	return 0;
 }
@@ -330,47 +214,16 @@ void igs009_state::leds_w(uint8_t data)
 }
 
 
-void igs009_state::magic_w(offs_t offset, uint8_t data)
+// DIP switches on IGS009 port A, the bank is selected on port B (active low)
+uint8_t igs009_state::dsw_r()
 {
-	m_igs_magic[offset] = data;
-
-	if (offset == 0)
-		return;
-
-	switch (m_igs_magic[0])
+	uint8_t result = 0xff;
+	for (int i = 0; i < 5; i++)
 	{
-		case 0x01:
-			break;
-
-		default:
-//          popmessage("magic %x <- %04x",m_igs_magic[0],data);
-			logerror("%s: warning, writing to igs_magic %02x = %02x\n", machine().describe_context(), m_igs_magic[0], data);
+		if (BIT(~m_dsw_select, i))
+			result &= m_dsw[i]->read();
 	}
-}
-
-uint8_t igs009_state::magic_r()
-{
-	switch (m_igs_magic[0])
-	{
-		case 0x00:
-		{
-			uint8_t result = 0xff;
-			for (int i = 0; i < 5; i++)
-			{
-				if (BIT(~m_igs_magic[1], i))
-					result &= m_dsw[i]->read();
-			}
-			if (!machine().side_effects_disabled())
-				logerror("%s: warning, reading dsw with igs_magic[1] = %02x\n", machine().describe_context(), m_igs_magic[1]);
-			return result;
-		}
-
-		default:
-			if (!machine().side_effects_disabled())
-				logerror("%s: warning, reading with igs_magic = %02x\n", machine().describe_context(), m_igs_magic[0]);
-	}
-
-	return 0;
+	return result;
 }
 
 /*
@@ -439,19 +292,16 @@ void igs009_state::common_portmap(address_map &map)
 {
 	map(0x0000, 0x003f).ram(); // Z180 internal regs
 
-	map(0x1000, 0x11ff).ram().w(FUNC(igs009_state::bg_scroll_w)).share(m_bg_scroll[0]);
+	map(0x1000, 0x11ff).rw(m_igs009, FUNC(igs009_device::reel_scroll_r), FUNC(igs009_device::reel_scroll_w));
 
 	map(0x2000, 0x23ff).ram().w(m_palette, FUNC(palette_device::write8)).share("palette");
 	map(0x2400, 0x27ff).ram().w(m_palette, FUNC(palette_device::write8_ext)).share("palette_ext");
 
-	map(0x3000, 0x33ff).ram().w(FUNC(igs009_state::reel_ram_w<0>)).share(m_reel_ram[0]);
-	map(0x3400, 0x37ff).ram().w(FUNC(igs009_state::reel_ram_w<1>)).share(m_reel_ram[1]);
-	map(0x3800, 0x3bff).ram().w(FUNC(igs009_state::reel_ram_w<2>)).share(m_reel_ram[2]);
-	map(0x3c00, 0x3fff).ram().w(FUNC(igs009_state::reel_ram_w<3>)).share(m_reel_ram[3]);
+	map(0x3000, 0x3fff).rw(m_igs009, FUNC(igs009_device::reel_ram_r), FUNC(igs009_device::reel_ram_w));
 
-	map(0x4000, 0x407f).ram().share(m_bg_scroll[1]);
+	map(0x4000, 0x407f).rw(m_igs009, FUNC(igs009_device::reel_select_r), FUNC(igs009_device::reel_select_w));
 
-	map(0x5000, 0x5fff).ram().w(FUNC(igs009_state::fg_tile_w)).share(m_fg_tile_ram);
+	map(0x5000, 0x5fff).rw(m_igs009, FUNC(igs009_device::fg_tile_r), FUNC(igs009_device::fg_tile_w));
 
 	map(0x64a0, 0x64a0).portr("BUTTONS2");
 
@@ -459,9 +309,10 @@ void igs009_state::common_portmap(address_map &map)
 
 	map(0x64c0, 0x64c0).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 
-	map(0x64d0, 0x64d1).rw(FUNC(igs009_state::magic_r), FUNC(igs009_state::magic_w));    // DSW1-5
+	map(0x64d0, 0x64d0).w(m_igs009, FUNC(igs009_device::io_index_w));
+	map(0x64d1, 0x64d1).rw(m_igs009, FUNC(igs009_device::io_data_r), FUNC(igs009_device::io_data_w));
 
-	map(0x7000, 0x7fff).ram().w(FUNC(igs009_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x7000, 0x7fff).rw(m_igs009, FUNC(igs009_device::fg_color_r), FUNC(igs009_device::fg_color_w));
 
 	map(0x8000, 0xffff).rom().region("data", 0);
 }
@@ -691,8 +542,8 @@ static const gfx_layout layout_8x32x6 =
 };
 
 static GFXDECODE_START( gfx_jingbell )
-	GFXDECODE_ENTRY( "reels", 0, layout_8x32x6, 0, 16 )
 	GFXDECODE_ENTRY( "tiles", 0, layout_8x8x6,  0, 16 )
+	GFXDECODE_ENTRY( "reels", 0, layout_8x32x6, 0, 16 )
 GFXDECODE_END
 
 static const gfx_layout tiles8x8_layout =
@@ -718,8 +569,8 @@ static const gfx_layout tiles8x32_layout =
 };
 
 static GFXDECODE_START( gfx_gp98 )
-	GFXDECODE_ENTRY( "reels", 0, tiles8x32_layout, 0, 16 )
 	GFXDECODE_ENTRY( "tiles", 0, tiles8x8_layout, 0, 16 )
+	GFXDECODE_ENTRY( "reels", 0, tiles8x32_layout, 0, 16 )
 GFXDECODE_END
 
 
@@ -732,7 +583,7 @@ void igs009_state::machine_start()
 	save_item(NAME(m_video_enable));
 	save_item(NAME(m_nmi_enable));
 	save_item(NAME(m_out));
-	save_item(NAME(m_igs_magic));
+	save_item(NAME(m_dsw_select));
 	save_item(NAME(m_prot_counter));
 	save_item(NAME(m_prot_mode));
 }
@@ -785,6 +636,11 @@ void igs009_state::jingbell(machine_config &config)
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_jingbell);
 	PALETTE(config, m_palette).set_format(palette_device::xBGR_555, 0x400);
 
+	IGS009(config, m_igs009, m_gfxdecode);
+	m_igs009->set_fg_tile_callback(FUNC(igs009_state::fg_tile));
+	m_igs009->in_pa_callback().set(FUNC(igs009_state::dsw_r));
+	m_igs009->out_pb_callback().set([this] (uint8_t data) { m_dsw_select = data; });
+
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 	YM2413(config, "ymsnd", 3.579545_MHz_XTAL).add_route(ALL_OUTPUTS, "mono", 1.0);
@@ -801,6 +657,8 @@ void gp98_state::gp98(machine_config &config)
 	m_maincpu->set_addrmap(AS_IO, &gp98_state::portmap);
 
 	m_gfxdecode->set_info(gfx_gp98);
+
+	m_igs009->set_reel_tile_callback(FUNC(gp98_state::reel_tile));
 }
 
 

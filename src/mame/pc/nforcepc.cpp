@@ -1192,11 +1192,15 @@ void nforcepc_state::nforcepc(machine_config &config)
 
 	PCI_ROOT(config, "pci");
 	CRUSH11(config, "pci:00.0", "maincpu", "bios"); // 10de:01a4 NVIDIA Corporation nForce CPU bridge
-	CRUSH11_MEMORY(config, "pci:00.1", 0, 0x10430c11, 2); // 10de:01ac NVIDIA Corporation nForce 220/420 Memory Controller
+	CRUSH11_MEMORY(config, "pci:00.1", 0, 0x10430c11, 64); // 10de:01ac NVIDIA Corporation nForce 220/420 Memory Controller
 	// 10de:01ad NVIDIA Corporation nForce 220/420 Memory Controller
 	// 10de:01ab NVIDIA Corporation nForce 420 Memory Controller (DDR)
 	mcpx_isalpc_device &isa(MCPX_ISALPC(config, "pci:01.0", 0, 0x10430c11)); // 10de:01b2 NVIDIA Corporation nForce ISA Bridge (LPC bus)
 	isa.smi().set_inputline(":maincpu", INPUT_LINE_SMI);
+	isa.pcirst().set([this] (int state) {
+		if (state)
+			machine().schedule_soft_reset();
+	});
 	isa.boot_state_hook().set(FUNC(nforcepc_state::boot_state_award_w));
 	isa.interrupt_output().set(FUNC(nforcepc_state::maincpu_interrupt));
 	isa.set_dma_space("maincpu", AS_OPCODES);

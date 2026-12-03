@@ -44,6 +44,7 @@ protected:
 
 	// device_memory_interface override
 	virtual space_config_vector memory_space_config() const override;
+	virtual bool memory_translate(int spacenum, int intention, offs_t &address, address_space *&target_space) override;
 
 private:
 	void parse_mtrrfix(u64 mtrr, offs_t base, int kblock);
