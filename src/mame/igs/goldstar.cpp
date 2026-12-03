@@ -459,6 +459,7 @@ public:
 	void chryanglb(machine_config &config) ATTR_COLD;
 	void cm(machine_config &config) ATTR_COLD;
 	void cm99(machine_config &config) ATTR_COLD;
+	void texas99e(machine_config &config) ATTR_COLD;
 	void cmast91(machine_config &config) ATTR_COLD;
 	void cmasterc(machine_config &config) ATTR_COLD;
 	void cmfb55(machine_config &config) ATTR_COLD;
@@ -601,6 +602,7 @@ private:
 	void cm_portmap(address_map &map) ATTR_COLD;
 	void cm99_map(address_map &map) ATTR_COLD;
 	void cm99_portmap(address_map &map) ATTR_COLD;
+	void texas99e_portmap(address_map &map) ATTR_COLD;
 	void cmast91_portmap(address_map &map) ATTR_COLD;
 	void cmtetrisb_map(address_map &map) ATTR_COLD;
 	void cmtetrisb_portmap(address_map &map) ATTR_COLD;
@@ -626,6 +628,13 @@ private:
 	optional_memory_bank m_cmtetbank;
 	uint8_t m_cmtetrisb_mode = 0;
 	uint8_t m_cmtetrisb_f2 = 0;
+
+	uint8_t m_tx99e_mcu_q[4] = {};
+	uint8_t m_tx99e_mcu_len = 0;
+	uint8_t m_tx99e_mcu_pos = 0;
+	uint8_t tx99e_78_r();
+	void tx99e_78_w(uint8_t data);
+	uint8_t tx99e_7a_r();
 
 	// installed by various driver init handlers to get stuff to work
 	template <uint8_t V> uint8_t fixedval_r() { return V; }
@@ -3859,7 +3868,7 @@ void cmaster_state::bank_set_w(offs_t offset, uint8_t data)
 		return;
 	}
 
-	if (pc != 0x0320 && pc != 0x0326)
+	if (pc != 0x0320 && pc != 0x0326 && pc != 0x031e && pc != 0x0324)
 		return;
 
 	if (m_cm99_bank_seq_idx == 0)
@@ -3922,6 +3931,31 @@ void cmaster_state::bank_set_w(offs_t offset, uint8_t data)
 
 		m_cm99_bank_seq_idx = 0;
 	}
+}
+
+
+// New Texas 99 (texas99e) MCU simulation handlers
+uint8_t cmaster_state::tx99e_78_r()
+{
+	if (m_tx99e_mcu_pos < m_tx99e_mcu_len)
+		return m_tx99e_mcu_q[m_tx99e_mcu_pos++];
+	return 0xff;
+}
+
+void cmaster_state::tx99e_78_w(uint8_t data)
+{
+	if (data == 0xa1)
+	{
+		m_tx99e_mcu_q[0] = 0xd1;
+		m_tx99e_mcu_q[1] = 0x00;  // Single mode (bit 4 = 0)
+		m_tx99e_mcu_len = 2;
+		m_tx99e_mcu_pos = 0;
+	}
+}
+
+uint8_t cmaster_state::tx99e_7a_r()
+{
+	return (m_tx99e_mcu_pos < m_tx99e_mcu_len) ? 0x20 : 0x00;
 }
 
 
@@ -4782,6 +4816,19 @@ void cmaster_state::cm99_portmap(address_map &map)
 	map(0x10, 0x10).w(FUNC(cmaster_state::cm99_outport0_w));
 	map(0x38, 0x38).lr8(NAME([]() -> uint8_t { return 0x06; }));  // top7a protection check at $8f9a
 }
+
+void cmaster_state::texas99e_portmap(address_map &map)
+{
+	cm99_portmap(map);
+	map(0x31, 0x31).lr8(NAME([]() { return 0xff; }));
+	map(0x34, 0x34).nopw();
+	map(0x35, 0x35).lr8(NAME([]() { return 0x00; }));
+	map(0x36, 0x36).lr8(NAME([]() { return 0x80; }));
+	map(0x78, 0x78).rw(FUNC(cmaster_state::tx99e_78_r), FUNC(cmaster_state::tx99e_78_w));
+	map(0x7a, 0x7a).r(FUNC(cmaster_state::tx99e_7a_r));
+	map(0x7b, 0x7b).nopw();
+}
+ 
 
 void cmaster_state::reelm_portmap(address_map &map)
 {
@@ -16882,6 +16929,12 @@ void cmaster_state::cm99(machine_config &config)
 	subdevice<screen_device>("screen")->screen_vblank().set(FUNC(cmaster_state::cm99_vblank_irq));
 
 	MCFG_MACHINE_START_OVERRIDE(cmaster_state, cm99)
+}
+
+void cmaster_state::texas99e(machine_config &config)
+{
+	cm99(config);
+	m_maincpu->set_addrmap(AS_IO, &cmaster_state::texas99e_portmap);
 }
 
 
@@ -36146,7 +36199,7 @@ GAMEL( 1998, texas99,    cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99
 GAMEL( 1998, texas99b,   cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg",           "Texas '99 (QQ-1 V9B.00, bootleg)",                0,                   layout_cmv4 ) // similar to cmast99b
 GAMEL( 1998, texas99c,   cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg",           "Texas '99 (QQ-1 V9B.00, Cleco)",                  0,                   layout_cmv4 )
 GAMEL( 1998, texas99d,   cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg",           "Texas '99 (QL-1 V9B.00, USA long PCB)",           0,                   layout_cmv4 )
-GAMEL( 1998, texas99e,   cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "Kolom",             "New Texas '99 (QL-1 V9B.00, Kolom V1)",           MACHINE_NOT_WORKING, layout_cmv4 ) // DB with MCU... see the ROM load notes
+GAMEL( 1998, texas99e,   cmast99,  texas99e, cmast99,  cmaster_state,  empty_init,     ROT0, "Kolom",             "New Texas '99 (QL-1 V9B.00, Kolom V1)",           0,                   layout_cmv4 ) // DB with MCU... see the ROM load notes
 GAMEL( 1998, texas99hc,  cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99hc,    ROT0, "bootleg",           "Texas '99 (QL-1 V9B.00, Cleco, Hand Count)",      0,                   layout_cmv4 ) // lacks hand count module, injected
 
 GAME(  1993, aplan,      0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "WeaShing H.K.",     "A-Plan",                                          MACHINE_NOT_WORKING )   // doesn't boot, not investigated yet
