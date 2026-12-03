@@ -202,6 +202,7 @@ EPR-12028 - 27C256 EPROM
 #include "segaic16.h"
 #include "segaic16_m.h"
 #include "segaipt.h"
+#include "sega_837_7337.h"
 
 #include "cpu/m68000/m68000musashi.h"
 #include "cpu/z80/z80.h"
@@ -272,6 +273,7 @@ public:
 	}
 
 	void yboard_deluxe(machine_config &config) ATTR_COLD;
+	void yboard_r360(machine_config &config) ATTR_COLD;
 	void yboard_link(machine_config &config) ATTR_COLD;
 	void yboard(machine_config &config) ATTR_COLD;
 
@@ -1259,9 +1261,9 @@ static INPUT_PORTS_START( glocr360 )
 	PORT_DIPNAME( 0x04, 0x00, DEF_STR( Demo_Sounds ) ) PORT_DIPLOCATION("SWB:3")
 	PORT_DIPSETTING(    0x04, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
-	PORT_DIPNAME( 0x08, 0x00, "Ever Off" ) PORT_DIPLOCATION("SWB:4")
-	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(    0x08, DEF_STR( On ) )
+	PORT_DIPNAME( 0x08, 0x08, "Ever Off" ) PORT_DIPLOCATION("SWB:4") // On: game ignores the tower (no commands on port D)
+	PORT_DIPSETTING(    0x08, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 	PORT_DIPNAME( 0xf0, 0xf0, "Initial Credit" ) PORT_DIPLOCATION("SWB:5,6,7,8")
 	PORT_DIPSETTING(    0xf0, "1" )
 	PORT_DIPSETTING(    0xe0, "2" )
@@ -1753,6 +1755,22 @@ void segaybd_state::yboard_deluxe(machine_config &config)
 	z80_device &motorcpu(Z80(config, "motorcpu", XTAL(16'000'000)/2)); // 8 Mhz(guessed)
 	motorcpu.set_addrmap(AS_PROGRAM, &segaybd_state::motor_map);
 //  motorcpu.set_addrmap(AS_IO, &segaybd_state::motor_portmap);
+}
+
+void segaybd_state::yboard_r360(machine_config &config)
+{
+	yboard(config);
+
+	// the attendant's monitor adds a second screen
+	m_segaic16vid->set_screen(m_screen);
+
+	// 837-7337 Video & Drive board in the attendant's tower: the game sends commands on the
+	// 315-5296's port D and reads the tower's status on port C (in place of the limit switches)
+	SEGA_837_7337(config, "drivebd");
+
+	sega_315_5296_device &io(*subdevice<sega_315_5296_device>("io"));
+	io.in_pc_callback().set("drivebd", FUNC(sega_837_7337_device::status_r));
+	io.out_pd_callback().set("drivebd", FUNC(sega_837_7337_device::command_w));
 }
 
 //**************************************************************************
@@ -2395,6 +2413,21 @@ ROM_START( glocr360 )
 	ROM_LOAD( "epr-13036.107",  0x000000, 0x80000, CRC(7890c26c) SHA1(97e0678bb571de5cf732804f8909e5cbd24980f1) )
 	ROM_LOAD( "epr-13035.106",  0x080000, 0x80000, CRC(009fa13e) SHA1(c7b224b471696b12332fc7c403c127b19c297df7) )
 	ROM_LOAD( "epr-13625.105",  0x100000, 0x80000, CRC(fae71fd2) SHA1(c8468486b1ac74d3a6254d538f05034b1533e40b) )
+
+	// Driver board 837-7337 (attendant tower "Video & Drive" board), export ROMs
+	// IC22 = video Z80 (drives the V9958), IC27 = motion Z80 (encoders, motor DACs, cabinet I/O)
+	// Another board has a hand-labelled "EPR-13822 T" at IC27: CRC(5b09a9e8) SHA1(293f86c448d742f029c7987f15dbbc5411ca2bf2)
+	ROM_REGION( 0x20000, "drivebd:videocpu", 0 )
+	ROM_LOAD( "epr-13822.ic22",  0x000000, 0x20000, CRC(d9787cdb) SHA1(91b88a4c7b4c1eb7edded83dc4bd28f607cb0899) )
+
+	ROM_REGION( 0x8000, "drivebd:motioncpu", 0 )
+	ROM_LOAD( "epr-13821a.ic27", 0x000000, 0x08000, CRC(71c18447) SHA1(93482f498bc71458359e8da4e128afec3d96d716) )
+
+	ROM_REGION( 0x20000, "drivebd:kanji", 0 )
+	ROM_LOAD( "ic53.bin",        0x000000, 0x20000, CRC(88f64cd6) SHA1(4e951503b1517bc4e0824185c0530c006916f237) ) // NEC uPD23C1000 kanji ROM
+
+	ROM_REGION16_BE( 0x80, "drivebd:eeprom", 0 )
+	ROM_LOAD( "ic55.bin",        0x000000, 0x80, CRC(7b6348b1) SHA1(e274261466295e8b2ff629b6ee2dd18f39986292) ) // 93C46
 ROM_END
 
 //*************************************************************************************************************************
@@ -2472,9 +2505,16 @@ ROM_START( glocr360j )
 	ROM_LOAD( "epr-13035.106",  0x080000, 0x80000, CRC(009fa13e) SHA1(c7b224b471696b12332fc7c403c127b19c297df7) )
 	ROM_LOAD( "epr-13329.105",  0x100000, 0x80000, CRC(87a14f6b) SHA1(c2ec0b8916a0b5b1465905e2b2aeff0de3acf056) )
 
-	ROM_REGION( 0x030000, "driver", 0 ) // Driver board - 8MHz Z80 x 2, 8255AC x 2, Yamaha V9958, 32MHz OSC & 21.??727 MHz
-	ROM_LOAD( "epr-13317.ic22",  0x000000, 0x20000, CRC(b9f14f35) SHA1(a58d293640235d10eb315f74d107e7a1c973f562) ) // Z80 CPU code
-	ROM_LOAD( "epr-13316.ic27",  0x020000, 0x08000, CRC(83d6c6a3) SHA1(f72307c8c216ec918cf8bacf2a95243e114687ce) ) // Z80 CPU code
+	// Driver board 837-7337 - 8MHz Z80 x 2, 8255AC x 2, Yamaha V9958, 32MHz OSC & 21.477 MHz
+	ROM_REGION( 0x20000, "drivebd:videocpu", 0 )
+	ROM_LOAD( "epr-13317.ic22",  0x000000, 0x20000, CRC(b9f14f35) SHA1(a58d293640235d10eb315f74d107e7a1c973f562) )
+
+	ROM_REGION( 0x8000, "drivebd:motioncpu", 0 )
+	ROM_LOAD( "epr-13316.ic27",  0x000000, 0x08000, CRC(83d6c6a3) SHA1(f72307c8c216ec918cf8bacf2a95243e114687ce) )
+
+	// kanji mask ROM: dumped from an export board, assumed identical on Japanese boards
+	ROM_REGION( 0x20000, "drivebd:kanji", 0 )
+	ROM_LOAD( "ic53.bin",        0x000000, 0x20000, CRC(88f64cd6) SHA1(4e951503b1517bc4e0824185c0530c006916f237) )
 ROM_END
 
 
@@ -3503,8 +3543,8 @@ GAME( 1988, gforce2j,  gforce2,  yboard,        gforce2,  segaybd_state, init_gf
 GAME( 1990, gloc,      0,        yboard,        gloc,     segaybd_state, init_gloc,    ROT0,   "Sega", "G-LOC Air Battle (World)", MACHINE_SUPPORTS_SAVE )
 GAME( 1990, glocj,     gloc,     yboard,        gloc,     segaybd_state, init_gloc,    ROT0,   "Sega", "G-LOC Air Battle (Japan)", MACHINE_SUPPORTS_SAVE )
 GAME( 1990, glocu,     gloc,     yboard,        gloc,     segaybd_state, init_gloc,    ROT0,   "Sega", "G-LOC Air Battle (US)", MACHINE_SUPPORTS_SAVE )
-GAME( 1990, glocr360,  gloc,     yboard,        glocr360, segaybd_state, init_r360,    ROT0,   "Sega", "G-LOC R360 (World)", MACHINE_SUPPORTS_SAVE )
-GAME( 1990, glocr360j, gloc,     yboard,        glocr360, segaybd_state, init_r360,    ROT0,   "Sega", "G-LOC R360 (Japan)", MACHINE_SUPPORTS_SAVE )
+GAME( 1990, glocr360,  gloc,     yboard_r360,   glocr360, segaybd_state, init_r360,    ROT0,   "Sega", "G-LOC R360 (World)", MACHINE_SUPPORTS_SAVE )
+GAME( 1990, glocr360j, gloc,     yboard_r360,   glocr360, segaybd_state, init_r360,    ROT0,   "Sega", "G-LOC R360 (Japan)", MACHINE_SUPPORTS_SAVE )
 
 GAMEL(1988, pdrift,    0,        yboard,        pdrift,   segaybd_state, init_pdrift,  ROT0,   "Sega", "Power Drift (World, Rev A)", MACHINE_SUPPORTS_SAVE, layout_pdrift )
 GAMEL(1988, pdrifta,   pdrift,   yboard,        pdrift,   segaybd_state, init_pdrift,  ROT0,   "Sega", "Power Drift (World)", MACHINE_SUPPORTS_SAVE, layout_pdrift )
