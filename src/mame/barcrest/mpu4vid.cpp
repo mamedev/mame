@@ -585,22 +585,22 @@ uint8_t mpu4vid_state::pia_ic5_porta_track_r()
  *
  *************************************/
 INPUT_PORTS_START( mpu4vid )
-	PORT_START("ORANGE1") //0 - 7
-	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("00")//  20p level
-	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("01")// 100p level
-	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("02")// Token 1 level
-	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("03")// Token 2 level
+	PORT_START("ORANGE1") // 0 - 7
+	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("00") //  20p level
+	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("01") // 100p level
+	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("02") // Token 1 level
+	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("03") // Token 2 level
 	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("04")
 	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("05")
 	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("06")
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("07")
 
 	PORT_START("ORANGE2")
-	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("08")// 8 - 11 is JP Key
+	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("08") // 8 - 11 is JP Key
 	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("09")
 	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("10")
 	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("11")
-	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("12")// 12 - 15 is % Key
+	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("12") // 12 - 15 is % Key
 	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("13")
 	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("14")
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("15")
@@ -665,14 +665,14 @@ INPUT_PORTS_START( mpu4vid )
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("A1_7")
 
 	PORT_START("AUX2")
-	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_CUSTOM) //Lockouts, in same order as below
+	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_CUSTOM) // Lockouts, in same order as below
 	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_CUSTOM)
 	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_CUSTOM)
 	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_CUSTOM)
-	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_COIN1) PORT_NAME("10p")//PORT_IMPULSE(5)
-	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_COIN2) PORT_NAME("20p")//PORT_IMPULSE(5)
-	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_COIN3) PORT_NAME("50p")//PORT_IMPULSE(5)
-	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_COIN4) PORT_NAME("100p")//PORT_IMPULSE(5)
+	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_COIN1) PORT_NAME("10p") // PORT_IMPULSE(5)
+	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_COIN2) PORT_NAME("20p") // PORT_IMPULSE(5)
+	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_COIN3) PORT_NAME("50p") // PORT_IMPULSE(5)
+	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_COIN4) PORT_NAME("100p") // PORT_IMPULSE(5)
 INPUT_PORTS_END
 
 
@@ -694,7 +694,7 @@ static INPUT_PORTS_START( crmaze )
 	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON3) PORT_NAME("Left Red")
 	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_BUTTON4) PORT_NAME("Left Yellow")
 	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("Getout Yellow")
-	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_BUTTON5) PORT_NAME("Escape/Getout Red") /* Labelled Escape on cabinet, Getout in test */
+	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_BUTTON5) PORT_NAME("Escape/Getout Red") // Labelled Escape on cabinet, Getout in test
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("AUX1")
@@ -798,6 +798,7 @@ INPUT_PORTS_END
 
 static INPUT_PORTS_START( skiltrek )
 	PORT_INCLUDE( mpu4vid )
+
 	PORT_MODIFY("ORANGE1")
 	PORT_BIT(0xff, IP_ACTIVE_HIGH, IPT_UNUSED)
 
@@ -982,7 +983,7 @@ static INPUT_PORTS_START( bwbvid )
 	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("Button 5")
 	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("Button 6")
 	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("Button 7")
-	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_START1) //Button 8
+	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_START1) // Button 8
 
 	PORT_START("DIL1")
 	PORT_DIPNAME(0x01, 0x00, DEF_STR(Unused)) PORT_DIPLOCATION("DIL1:01")
@@ -1016,16 +1017,16 @@ static INPUT_PORTS_START( bwbvid )
 	PORT_DIPSETTING(   0xf0, "98" )
 
 	PORT_START("DIL2")
-	PORT_DIPNAME(0x01, 0x00, DEF_STR(Unused)) PORT_DIPLOCATION("DIL2:01") //Clear MPU on some machines
+	PORT_DIPNAME(0x01, 0x00, DEF_STR(Unused)) PORT_DIPLOCATION("DIL2:01") // Clear MPU on some machines
 	PORT_DIPSETTING(   0x00, DEF_STR(Off))
 	PORT_DIPSETTING(   0x01, DEF_STR(On))
 	PORT_DIPNAME(0x02, 0x00, "Enable Cash Refill") PORT_DIPLOCATION("DIL2:02")
 	PORT_DIPSETTING(   0x00, DEF_STR(No))
 	PORT_DIPSETTING(   0x02, DEF_STR(Yes))
-	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") //If on, wins are paid live, as opposed to stored
+	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") // If on, wins are paid live, as opposed to stored
 	PORT_DIPSETTING(   0x00, DEF_STR(Off))
 	PORT_DIPSETTING(   0x04, DEF_STR(On))
-	PORT_DIPNAME(0x08, 0x00, "High Prize Payout proportion (if available)") PORT_DIPLOCATION("DIL2:04") //Non Prize machines use this to inhibit OCD attract mode
+	PORT_DIPNAME(0x08, 0x00, "High Prize Payout proportion (if available)") PORT_DIPLOCATION("DIL2:04") // Non Prize machines use this to inhibit OCD attract mode
 	PORT_DIPSETTING(   0x00, DEF_STR(No))
 	PORT_DIPSETTING(   0x08, DEF_STR(Yes))
 	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty") PORT_DIPLOCATION("DIL2:05")
@@ -1052,10 +1053,10 @@ static INPUT_PORTS_START( bwbvid )
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_START("AUX2")
-	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_CUSTOM) //Lockouts, in same order as below
+	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_CUSTOM) // Lockouts, in same order as below
 	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_CUSTOM)
 	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_CUSTOM)
-	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_COIN5) PORT_NAME("Token")// If valid, then 0x04 is unused, 0x01 is token lockout, 0x02 is all other lockouts.
+	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_COIN5) PORT_NAME("Token") // If valid, then 0x04 is unused, 0x01 is token lockout, 0x02 is all other lockouts.
 	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_COIN1) PORT_NAME("10p")
 	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_COIN2) PORT_NAME("20p")
 	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_COIN3) PORT_NAME("50p")
@@ -1235,7 +1236,7 @@ static INPUT_PORTS_START( v4big40 )
 	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_START1) PORT_NAME("Start / Deal / Draw")
 	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_UNUSED)
 	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_UNUSED)
-	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_CUSTOM)  // Prize Shelf Opto
+	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_CUSTOM) // Prize Shelf Opto
 	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_SERVICE) PORT_NAME("Test Button") PORT_CODE(KEYCODE_W)
 	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_SERVICE) PORT_NAME("Refill Key") PORT_CODE(KEYCODE_R) PORT_TOGGLE
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_DOOR) PORT_NAME("Cashbox (Back) Door") PORT_CODE(KEYCODE_Q) PORT_TOGGLE
@@ -1319,10 +1320,10 @@ static INPUT_PORTS_START( v4mdice )
 	PORT_DIPNAME(0x02, 0x00, "Enable Cash Refill") PORT_DIPLOCATION("DIL2:02")
 	PORT_DIPSETTING(   0x00, DEF_STR(No))
 	PORT_DIPSETTING(   0x02, DEF_STR(Yes))
-	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") //If on, wins are paid live, as opposed to stored
+	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") // If on, wins are paid live, as opposed to stored
 	PORT_DIPSETTING(   0x00, DEF_STR(Off))
 	PORT_DIPSETTING(   0x04, DEF_STR(On))
-	PORT_DIPNAME(0x08, 0x00, "High Prize Payout proportion (if available)") PORT_DIPLOCATION("DIL2:04") //Non Prize machines use this to inhibit OCD attract mode
+	PORT_DIPNAME(0x08, 0x00, "High Prize Payout proportion (if available)") PORT_DIPLOCATION("DIL2:04") // Non Prize machines use this to inhibit OCD attract mode
 	PORT_DIPSETTING(   0x00, DEF_STR(No))
 	PORT_DIPSETTING(   0x08, DEF_STR(Yes))
 	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty") PORT_DIPLOCATION("DIL2:05")
@@ -1331,7 +1332,7 @@ static INPUT_PORTS_START( v4mdice )
 	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit") PORT_DIPLOCATION("DIL2:06")
 	PORT_DIPSETTING(   0x00, DEF_STR(Off))
 	PORT_DIPSETTING(   0x20, DEF_STR(On))
-	PORT_DIPNAME(0x40, 0x00, "Excess Token Lockout") PORT_DIPLOCATION("DIL2:07") //If an 'arcade' ROM, this flips, or is unused entirely.
+	PORT_DIPNAME(0x40, 0x00, "Excess Token Lockout") PORT_DIPLOCATION("DIL2:07") // If an 'arcade' ROM, this flips, or is unused entirely.
 	PORT_DIPSETTING(   0x00, DEF_STR(Off))
 	PORT_DIPSETTING(   0x40, DEF_STR(On))
 	PORT_DIPNAME(0x80, 0x00, "Single Credit Entry") PORT_DIPLOCATION("DIL2:08")
@@ -1443,10 +1444,10 @@ static INPUT_PORTS_START( v4reno )
 	PORT_DIPNAME(0x02, 0x00, "Enable Cash Refill") PORT_DIPLOCATION("DIL2:02")
 	PORT_DIPSETTING(   0x00, DEF_STR(No))
 	PORT_DIPSETTING(   0x02, DEF_STR(Yes))
-	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") //If on, wins are paid live, as opposed to stored
+	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") // If on, wins are paid live, as opposed to stored
 	PORT_DIPSETTING(   0x00, DEF_STR(Off))
 	PORT_DIPSETTING(   0x04, DEF_STR(On))
-	PORT_DIPNAME(0x08, 0x00, "High Prize Payout proportion (if available)") PORT_DIPLOCATION("DIL2:04") //Non Prize machines use this to inhibit OCD attract mode
+	PORT_DIPNAME(0x08, 0x00, "High Prize Payout proportion (if available)") PORT_DIPLOCATION("DIL2:04") // Non Prize machines use this to inhibit OCD attract mode
 	PORT_DIPSETTING(   0x00, DEF_STR(No))
 	PORT_DIPSETTING(   0x08, DEF_STR(Yes))
 	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty") PORT_DIPLOCATION("DIL2:05")
@@ -1455,7 +1456,7 @@ static INPUT_PORTS_START( v4reno )
 	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit") PORT_DIPLOCATION("DIL2:06")
 	PORT_DIPSETTING(   0x00, DEF_STR(Off))
 	PORT_DIPSETTING(   0x20, DEF_STR(On))
-	PORT_DIPNAME(0x40, 0x00, "Excess Token Lockout (Token ROMs)") PORT_DIPLOCATION("DIL2:07") //If an 'arcade' ROM, this flips, or is unused entirely.
+	PORT_DIPNAME(0x40, 0x00, "Excess Token Lockout (Token ROMs)") PORT_DIPLOCATION("DIL2:07") // If an 'arcade' ROM, this flips, or is unused entirely.
 	PORT_DIPSETTING(   0x00, DEF_STR(Off))
 	PORT_DIPSETTING(   0x40, DEF_STR(On))
 	PORT_DIPNAME(0x80, 0x00, "Single Credit Entry") PORT_DIPLOCATION("DIL2:08")
@@ -1490,10 +1491,10 @@ static INPUT_PORTS_START( v4bigfrt )
 	PORT_DIPNAME(0x02, 0x00, "Enable Cash Refill") PORT_DIPLOCATION("DIL2:02")
 	PORT_DIPSETTING(   0x00, DEF_STR(No))
 	PORT_DIPSETTING(   0x02, DEF_STR(Yes))
-	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") //If on, wins are paid live, as opposed to stored
+	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") // If on, wins are paid live, as opposed to stored
 	PORT_DIPSETTING(   0x00, DEF_STR(Off))
 	PORT_DIPSETTING(   0x04, DEF_STR(On))
-	PORT_DIPNAME(0x08, 0x00, "Inhibit Attract Mode") PORT_DIPLOCATION("DIL2:04") //Non Prize machines use this to inhibit OCD attract mode
+	PORT_DIPNAME(0x08, 0x00, "Inhibit Attract Mode") PORT_DIPLOCATION("DIL2:04") // Non Prize machines use this to inhibit OCD attract mode
 	PORT_DIPSETTING(   0x00, DEF_STR(Off))
 	PORT_DIPSETTING(   0x08, DEF_STR(On))
 	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty") PORT_DIPLOCATION("DIL2:05")
@@ -1502,7 +1503,7 @@ static INPUT_PORTS_START( v4bigfrt )
 	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit") PORT_DIPLOCATION("DIL2:06")
 	PORT_DIPSETTING(   0x00, DEF_STR(Off))
 	PORT_DIPSETTING(   0x20, DEF_STR(On))
-	PORT_DIPNAME(0x40, 0x00, DEF_STR(Unused)) PORT_DIPLOCATION("DIL2:07") //If an 'arcade' ROM, this flips, or is unused entirely.
+	PORT_DIPNAME(0x40, 0x00, DEF_STR(Unused)) PORT_DIPLOCATION("DIL2:07") // If an 'arcade' ROM, this flips, or is unused entirely.
 	PORT_DIPSETTING(   0x00, DEF_STR(Off))
 	PORT_DIPSETTING(   0x40, DEF_STR(On))
 	PORT_DIPNAME(0x80, 0x00, "Single Credit Entry") PORT_DIPLOCATION("DIL2:08")
@@ -1530,62 +1531,62 @@ static INPUT_PORTS_START( v4bubbnk )
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_START1)
 
 	PORT_MODIFY("DIL2")
-	PORT_DIPNAME(0x01, 0x00, "Clear MPU Memory" ) PORT_DIPLOCATION("DIL2:01")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x01, DEF_STR( Yes  ) )
+	PORT_DIPNAME(0x01, 0x00, "Clear MPU Memory") PORT_DIPLOCATION("DIL2:01")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x01, DEF_STR(Yes))
 	PORT_DIPNAME(0x02, 0x00, "Enable Cash Refill") PORT_DIPLOCATION("DIL2:02")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x02, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking" ) PORT_DIPLOCATION("DIL2:03") //If on, wins are paid live, as opposed to stored
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x04, DEF_STR( On  ) )
-	PORT_DIPNAME(0x08, 0x00, "Inhibit Attract Mode" ) PORT_DIPLOCATION("DIL2:04") //Non Prize machines use this to inhibit OCD attract mode
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x08, DEF_STR( On  ) )
-	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty" ) PORT_DIPLOCATION("DIL2:05")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x10, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit" ) PORT_DIPLOCATION("DIL2:06")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x20, DEF_STR( On  ) )
-	PORT_DIPNAME(0x40, 0x00, "Excess Token Lockout (Token ROMs)" ) PORT_DIPLOCATION("DIL2:07") //If an 'arcade' ROM, this flips, or is unused entirely.
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x40, DEF_STR( On  ) )
-	PORT_DIPNAME(0x80, 0x00, "Single Credit Entry" ) PORT_DIPLOCATION("DIL2:08")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x80, DEF_STR( On  ) )
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x02, DEF_STR(Yes))
+	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") // If on, wins are paid live, as opposed to stored
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x04, DEF_STR(On))
+	PORT_DIPNAME(0x08, 0x00, "Inhibit Attract Mode") PORT_DIPLOCATION("DIL2:04") // Non Prize machines use this to inhibit OCD attract mode
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x08, DEF_STR(On))
+	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty") PORT_DIPLOCATION("DIL2:05")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x10, DEF_STR(Yes))
+	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit") PORT_DIPLOCATION("DIL2:06")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x20, DEF_STR(On))
+	PORT_DIPNAME(0x40, 0x00, "Excess Token Lockout (Token ROMs)") PORT_DIPLOCATION("DIL2:07") // If an 'arcade' ROM, this flips, or is unused entirely.
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x40, DEF_STR(On))
+	PORT_DIPNAME(0x80, 0x00, "Single Credit Entry") PORT_DIPLOCATION("DIL2:08")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x80, DEF_STR(On))
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( v4dbltak )
 	PORT_INCLUDE( bwbvid )
 
 	PORT_MODIFY("ORANGE1")
-	PORT_CONFNAME(0xc0, 0xc0, "Stake Key" )
-	PORT_CONFSETTING(   0x80, "20p" )
-	PORT_CONFSETTING(   0xc0, "25p" )
+	PORT_CONFNAME(0xc0, 0xc0, "Stake Key")
+	PORT_CONFSETTING(   0x80, "20p")
+	PORT_CONFSETTING(   0xc0, "25p")
 	// invalid settings
-	PORT_CONFSETTING(   0x00, "Invalid (Not fitted)"  )
-	PORT_CONFSETTING(   0x40, "Invalid" )
+	PORT_CONFSETTING(   0x00, "Invalid (Not fitted)")
+	PORT_CONFSETTING(   0x40, "Invalid")
 
 	PORT_MODIFY("ORANGE2")
-	PORT_CONFNAME(0x0f, 0x07, "Jackpot / Prize Key" )
-	PORT_CONFSETTING(   0x08, "5 GBP"  )
-	PORT_CONFSETTING(   0x07, "10 GBP"  )
-	PORT_CONFSETTING(   0x09, "15 GBP"  )
+	PORT_CONFNAME(0x0f, 0x07, "Jackpot / Prize Key")
+	PORT_CONFSETTING(   0x08, "5 GBP")
+	PORT_CONFSETTING(   0x07, "10 GBP")
+	PORT_CONFSETTING(   0x09, "15 GBP")
 	// invalid settings
-	PORT_CONFSETTING(   0x00, "Invalid (Not fitted)"  )
-	PORT_CONFSETTING(   0x01, "Invalid (3 GBP)"  )
-	PORT_CONFSETTING(   0x02, "Invalid (4 GBP)"  )
-	PORT_CONFSETTING(   0x03, "Invalid (6 GBP)"  )
-	PORT_CONFSETTING(   0x04, "Invalid (6 GBP Token)"  )
-	PORT_CONFSETTING(   0x05, "Invalid (8 GBP)"  )
-	PORT_CONFSETTING(   0x06, "Invalid (8 GBP Token)"  )
-	PORT_CONFSETTING(   0x0a, "Invalid (25 GBP)"  )
-	PORT_CONFSETTING(   0x0b, "Invalid (25 GBP - Licensed Betting Office Profile)"  )
-	PORT_CONFSETTING(   0x0c, "Invalid (35 GBP)"  )
-	PORT_CONFSETTING(   0x0d, "Invalid (70 GBP)"  )
-	PORT_CONFSETTING(   0x0e, "Invalid (Reserved 0e)"  )
-	PORT_CONFSETTING(   0x0f, "Invalid (Reserved 0f)"  )
+	PORT_CONFSETTING(   0x00, "Invalid (Not fitted)")
+	PORT_CONFSETTING(   0x01, "Invalid (3 GBP)")
+	PORT_CONFSETTING(   0x02, "Invalid (4 GBP)")
+	PORT_CONFSETTING(   0x03, "Invalid (6 GBP)")
+	PORT_CONFSETTING(   0x04, "Invalid (6 GBP Token)")
+	PORT_CONFSETTING(   0x05, "Invalid (8 GBP)")
+	PORT_CONFSETTING(   0x06, "Invalid (8 GBP Token)")
+	PORT_CONFSETTING(   0x0a, "Invalid (25 GBP)")
+	PORT_CONFSETTING(   0x0b, "Invalid (25 GBP - Licensed Betting Office Profile)")
+	PORT_CONFSETTING(   0x0c, "Invalid (35 GBP)")
+	PORT_CONFSETTING(   0x0d, "Invalid (70 GBP)")
+	PORT_CONFSETTING(   0x0e, "Invalid (Reserved 0e)")
+	PORT_CONFSETTING(   0x0f, "Invalid (Reserved 0f)")
 	PORT_BIT(0xf0, IP_ACTIVE_HIGH, IPT_UNUSED) // % Key not used
 
 	PORT_MODIFY("BLACK1")
@@ -1605,53 +1606,53 @@ static INPUT_PORTS_START( v4dbltak )
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_BUTTON8) PORT_NAME("Lo/Stick")
 
 	PORT_MODIFY("DIL2")
-	PORT_DIPNAME(0x01, 0x00, DEF_STR( Unused ) ) PORT_DIPLOCATION("DIL2:01")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x01, DEF_STR( On  ) )
+	PORT_DIPNAME(0x01, 0x00, DEF_STR(Unused)) PORT_DIPLOCATION("DIL2:01")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x01, DEF_STR(On))
 	PORT_DIPNAME(0x02, 0x00, "Enable Cash Refill") PORT_DIPLOCATION("DIL2:02")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x02, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking" ) PORT_DIPLOCATION("DIL2:03") //If on, wins are paid live, as opposed to stored
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x04, DEF_STR( On  ) )
-	PORT_DIPNAME(0x08, 0x00, "High Prize Percentage?" ) PORT_DIPLOCATION("DIL2:04") //Non Prize machines use this to inhibit OCD attract mode
-	PORT_DIPSETTING(   0x00, DEF_STR( Yes ) )
-	PORT_DIPSETTING(   0x08, DEF_STR( No  ) )
-	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty" ) PORT_DIPLOCATION("DIL2:05")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x10, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit" ) PORT_DIPLOCATION("DIL2:06")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x20, DEF_STR( On  ) )
-	PORT_DIPNAME(0x40, 0x00, DEF_STR( Unused ) ) PORT_DIPLOCATION("DIL2:07")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x40, DEF_STR( On  ) )
-	PORT_DIPNAME(0x80, 0x00, "Clear MPU Memory" ) PORT_DIPLOCATION("DIL2:08")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x80, DEF_STR( Yes  ) )
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x02, DEF_STR(Yes))
+	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") // If on, wins are paid live, as opposed to stored
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x04, DEF_STR(On))
+	PORT_DIPNAME(0x08, 0x00, "High Prize Percentage?") PORT_DIPLOCATION("DIL2:04") // Non Prize machines use this to inhibit OCD attract mode
+	PORT_DIPSETTING(   0x00, DEF_STR(Yes))
+	PORT_DIPSETTING(   0x08, DEF_STR(No))
+	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty") PORT_DIPLOCATION("DIL2:05")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x10, DEF_STR(Yes))
+	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit") PORT_DIPLOCATION("DIL2:06")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x20, DEF_STR(On))
+	PORT_DIPNAME(0x40, 0x00, DEF_STR(Unused)) PORT_DIPLOCATION("DIL2:07")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x40, DEF_STR(On))
+	PORT_DIPNAME(0x80, 0x00, "Clear MPU Memory") PORT_DIPLOCATION("DIL2:08")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x80, DEF_STR(Yes))
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( v4dbltak_perc ) // requires a valid % key
 	PORT_INCLUDE( v4dbltak )
 
 	PORT_MODIFY("ORANGE2")
-	PORT_CONFNAME(0xf0, 0x60, "Percentage Key" )
-	PORT_CONFSETTING(   0x00, "Not fitted / 68% (Invalid for UK Games)"  )
-	PORT_CONFSETTING(   0x10, "70" )
-	PORT_CONFSETTING(   0x20, "72" )
-	PORT_CONFSETTING(   0x30, "74" )
-	PORT_CONFSETTING(   0x40, "76" )
-	PORT_CONFSETTING(   0x50, "78" )
-	PORT_CONFSETTING(   0x60, "80" )
-	PORT_CONFSETTING(   0x70, "82" )
-	PORT_CONFSETTING(   0x80, "84" )
-	PORT_CONFSETTING(   0x90, "86" )
-	PORT_CONFSETTING(   0xa0, "88" )
-	PORT_CONFSETTING(   0xb0, "90" )
-	PORT_CONFSETTING(   0xc0, "92" )
-	PORT_CONFSETTING(   0xd0, "94" )
-	PORT_CONFSETTING(   0xe0, "96" )
-	PORT_CONFSETTING(   0xf0, "98" )
+	PORT_CONFNAME(0xf0, 0x60, "Percentage Key")
+	PORT_CONFSETTING(   0x00, "Not fitted / 68% (Invalid for UK Games)")
+	PORT_CONFSETTING(   0x10, "70")
+	PORT_CONFSETTING(   0x20, "72")
+	PORT_CONFSETTING(   0x30, "74")
+	PORT_CONFSETTING(   0x40, "76")
+	PORT_CONFSETTING(   0x50, "78")
+	PORT_CONFSETTING(   0x60, "80")
+	PORT_CONFSETTING(   0x70, "82")
+	PORT_CONFSETTING(   0x80, "84")
+	PORT_CONFSETTING(   0x90, "86")
+	PORT_CONFSETTING(   0xa0, "88")
+	PORT_CONFSETTING(   0xb0, "90")
+	PORT_CONFSETTING(   0xc0, "92")
+	PORT_CONFSETTING(   0xd0, "94")
+	PORT_CONFSETTING(   0xe0, "96")
+	PORT_CONFSETTING(   0xf0, "98")
 INPUT_PORTS_END
 
 
@@ -1675,30 +1676,30 @@ static INPUT_PORTS_START( v4mazbel )
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_START1)
 
 	PORT_MODIFY("DIL2")
-	PORT_DIPNAME(0x01, 0x00, "Clear MPU Memory" ) PORT_DIPLOCATION("DIL2:01")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x01, DEF_STR( Yes  ) )
+	PORT_DIPNAME(0x01, 0x00, "Clear MPU Memory") PORT_DIPLOCATION("DIL2:01")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x01, DEF_STR(Yes))
 	PORT_DIPNAME(0x02, 0x00, "Enable Cash Refill") PORT_DIPLOCATION("DIL2:02")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x02, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking" ) PORT_DIPLOCATION("DIL2:03") //If on, wins are paid live, as opposed to stored
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x04, DEF_STR( On  ) )
-	PORT_DIPNAME(0x08, 0x00, "Inhibit Attract Mode" ) PORT_DIPLOCATION("DIL2:04") //Non Prize machines use this to inhibit OCD attract mode
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x08, DEF_STR( On  ) )
-	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty" ) PORT_DIPLOCATION("DIL2:05")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x10, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit" ) PORT_DIPLOCATION("DIL2:06")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x20, DEF_STR( On  ) )
-	PORT_DIPNAME(0x40, 0x00, DEF_STR( Unused ) ) PORT_DIPLOCATION("DIL2:07") //If an 'arcade' ROM, this flips, or is unused entirely.
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x40, DEF_STR( On  ) )
-	PORT_DIPNAME(0x80, 0x00, "Single Credit Entry" ) PORT_DIPLOCATION("DIL2:08")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x80, DEF_STR( On  ) )
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x02, DEF_STR(Yes))
+	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") // If on, wins are paid live, as opposed to stored
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x04, DEF_STR(On))
+	PORT_DIPNAME(0x08, 0x00, "Inhibit Attract Mode") PORT_DIPLOCATION("DIL2:04") // Non Prize machines use this to inhibit OCD attract mode
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x08, DEF_STR(On))
+	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty") PORT_DIPLOCATION("DIL2:05")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x10, DEF_STR(Yes))
+	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit") PORT_DIPLOCATION("DIL2:06")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x20, DEF_STR(On))
+	PORT_DIPNAME(0x40, 0x00, DEF_STR(Unused)) PORT_DIPLOCATION("DIL2:07") // If an 'arcade' ROM, this flips, or is unused entirely.
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x40, DEF_STR(On))
+	PORT_DIPNAME(0x80, 0x00, "Single Credit Entry") PORT_DIPLOCATION("DIL2:08")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x80, DEF_STR(On))
 INPUT_PORTS_END
 
 
@@ -1722,30 +1723,30 @@ static INPUT_PORTS_START( v4redhtp )
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_BUTTON8) PORT_NAME("Lo")
 
 	PORT_MODIFY("DIL2")
-	PORT_DIPNAME(0x01, 0x00, "Clear MPU Memory" ) PORT_DIPLOCATION("DIL2:01")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x01, DEF_STR( Yes  ) )
+	PORT_DIPNAME(0x01, 0x00, "Clear MPU Memory") PORT_DIPLOCATION("DIL2:01")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x01, DEF_STR(Yes))
 	PORT_DIPNAME(0x02, 0x00, "Enable Cash Refill") PORT_DIPLOCATION("DIL2:02")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x02, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking" ) PORT_DIPLOCATION("DIL2:03") //If on, wins are paid live, as opposed to stored
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x04, DEF_STR( On  ) )
-	PORT_DIPNAME(0x08, 0x00, "Inhibit Attract Mode" ) PORT_DIPLOCATION("DIL2:04") //Non Prize machines use this to inhibit OCD attract mode
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x08, DEF_STR( On  ) )
-	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty" ) PORT_DIPLOCATION("DIL2:05")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x10, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit" ) PORT_DIPLOCATION("DIL2:06")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x20, DEF_STR( On  ) )
-	PORT_DIPNAME(0x40, 0x00, DEF_STR( Unused ) ) PORT_DIPLOCATION("DIL2:07") //If an 'arcade' ROM, this flips, or is unused entirely.
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x40, DEF_STR( On  ) )
-	PORT_DIPNAME(0x80, 0x00, "Single Credit Entry" ) PORT_DIPLOCATION("DIL2:08")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x80, DEF_STR( On  ) )
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x02, DEF_STR(Yes))
+	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") // If on, wins are paid live, as opposed to stored
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x04, DEF_STR(On))
+	PORT_DIPNAME(0x08, 0x00, "Inhibit Attract Mode") PORT_DIPLOCATION("DIL2:04") // Non Prize machines use this to inhibit OCD attract mode
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x08, DEF_STR(On))
+	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty") PORT_DIPLOCATION("DIL2:05")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x10, DEF_STR(Yes))
+	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit") PORT_DIPLOCATION("DIL2:06")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x20, DEF_STR(On))
+	PORT_DIPNAME(0x40, 0x00, DEF_STR(Unused)) PORT_DIPLOCATION("DIL2:07") // If an 'arcade' ROM, this flips, or is unused entirely.
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x40, DEF_STR(On))
+	PORT_DIPNAME(0x80, 0x00, "Single Credit Entry") PORT_DIPLOCATION("DIL2:08")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x80, DEF_STR(On))
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( v4shpwnd )
@@ -1768,61 +1769,61 @@ static INPUT_PORTS_START( v4shpwnd )
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_START3) PORT_NAME("Start (R)")
 
 	PORT_MODIFY("DIL1")
-	PORT_DIPNAME(0x01, 0x00, DEF_STR( Unused ) ) PORT_DIPLOCATION("DIL1:01")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x01, DEF_STR( On  ) )
-	PORT_DIPNAME(0x02, 0x00, "Price of Play" ) PORT_DIPLOCATION("DIL1:02")
-	PORT_DIPSETTING(   0x00, DEF_STR( Low ) )
-	PORT_DIPSETTING(   0x02, DEF_STR( High  ) )
-	PORT_DIPNAME(0x04, 0x00, "High Token Payout Proportion" ) PORT_DIPLOCATION("DIL1:03")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x04, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x08, 0x00, "Low Token Payout Proportion" ) PORT_DIPLOCATION("DIL1:04")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x08, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0xf0, 0x00, "Target Percentage (if key not fitted)" )PORT_DIPLOCATION("DIL1:05,06,07,08")
-	PORT_DIPSETTING(   0x00, "Unset (Program Optimum)"  )
-	PORT_DIPSETTING(   0x10, "70" )
-	PORT_DIPSETTING(   0x20, "72" )
-	PORT_DIPSETTING(   0x30, "74" )
-	PORT_DIPSETTING(   0x40, "76" )
-	PORT_DIPSETTING(   0x50, "78" )
-	PORT_DIPSETTING(   0x60, "80" )
-	PORT_DIPSETTING(   0x70, "82" )
-	PORT_DIPSETTING(   0x80, "84" )
-	PORT_DIPSETTING(   0x90, "86" )
-	PORT_DIPSETTING(   0xa0, "88" )
-	PORT_DIPSETTING(   0xb0, "90" )
-	PORT_DIPSETTING(   0xc0, "92" )
-	PORT_DIPSETTING(   0xd0, "94" )
-	PORT_DIPSETTING(   0xe0, "96" )
-	PORT_DIPSETTING(   0xf0, "98" )
+	PORT_DIPNAME(0x01, 0x00, DEF_STR(Unused)) PORT_DIPLOCATION("DIL1:01")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x01, DEF_STR(On))
+	PORT_DIPNAME(0x02, 0x00, "Price of Play") PORT_DIPLOCATION("DIL1:02")
+	PORT_DIPSETTING(   0x00, DEF_STR(Low))
+	PORT_DIPSETTING(   0x02, DEF_STR(High))
+	PORT_DIPNAME(0x04, 0x00, "High Token Payout Proportion") PORT_DIPLOCATION("DIL1:03")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x04, DEF_STR(Yes))
+	PORT_DIPNAME(0x08, 0x00, "Low Token Payout Proportion") PORT_DIPLOCATION("DIL1:04")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x08, DEF_STR(Yes))
+	PORT_DIPNAME(0xf0, 0x00, "Target Percentage (if key not fitted)") PORT_DIPLOCATION("DIL1:05,06,07,08")
+	PORT_DIPSETTING(   0x00, "Unset (Program Optimum)")
+	PORT_DIPSETTING(   0x10, "70")
+	PORT_DIPSETTING(   0x20, "72")
+	PORT_DIPSETTING(   0x30, "74")
+	PORT_DIPSETTING(   0x40, "76")
+	PORT_DIPSETTING(   0x50, "78")
+	PORT_DIPSETTING(   0x60, "80")
+	PORT_DIPSETTING(   0x70, "82")
+	PORT_DIPSETTING(   0x80, "84")
+	PORT_DIPSETTING(   0x90, "86")
+	PORT_DIPSETTING(   0xa0, "88")
+	PORT_DIPSETTING(   0xb0, "90")
+	PORT_DIPSETTING(   0xc0, "92")
+	PORT_DIPSETTING(   0xd0, "94")
+	PORT_DIPSETTING(   0xe0, "96")
+	PORT_DIPSETTING(   0xf0, "98")
 
 	PORT_MODIFY("DIL2")
-	PORT_DIPNAME(0x01, 0x00, "Clear MPU Memory" ) PORT_DIPLOCATION("DIL2:01")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x01, DEF_STR( Yes  ) )
+	PORT_DIPNAME(0x01, 0x00, "Clear MPU Memory") PORT_DIPLOCATION("DIL2:01")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x01, DEF_STR(Yes))
 	PORT_DIPNAME(0x02, 0x00, "Enable Cash Refill") PORT_DIPLOCATION("DIL2:02")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x02, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking" ) PORT_DIPLOCATION("DIL2:03") //If on, wins are paid live, as opposed to stored
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x04, DEF_STR( On  ) )
-	PORT_DIPNAME(0x08, 0x00, "Spin Speed" ) PORT_DIPLOCATION("DIL2:04") //Non Prize machines use this to inhibit OCD attract mode
-	PORT_DIPSETTING(   0x00, "Normal" )
-	PORT_DIPSETTING(   0x08, "Fast" )
-	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty" ) PORT_DIPLOCATION("DIL2:05")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x10, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit" ) PORT_DIPLOCATION("DIL2:06")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x20, DEF_STR( On  ) )
-	PORT_DIPNAME(0x40, 0x00, "Excess Token Lockout (Token games only)" ) PORT_DIPLOCATION("DIL2:07") //If an 'arcade' ROM, this flips, or is unused entirely.
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x40, DEF_STR( On  ) )
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x02, DEF_STR(Yes))
+	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") // If on, wins are paid live, as opposed to stored
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x04, DEF_STR(On))
+	PORT_DIPNAME(0x08, 0x00, "Spin Speed") PORT_DIPLOCATION("DIL2:04") // Non Prize machines use this to inhibit OCD attract mode
+	PORT_DIPSETTING(   0x00, "Normal")
+	PORT_DIPSETTING(   0x08, "Fast")
+	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty") PORT_DIPLOCATION("DIL2:05")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x10, DEF_STR(Yes))
+	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit") PORT_DIPLOCATION("DIL2:06")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x20, DEF_STR(On))
+	PORT_DIPNAME(0x40, 0x00, "Excess Token Lockout (Token games only)") PORT_DIPLOCATION("DIL2:07") // If an 'arcade' ROM, this flips, or is unused entirely.
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x40, DEF_STR(On))
 	PORT_DIPNAME(0x80, 0x00, "Single Credit Entry" ) PORT_DIPLOCATION("DIL2:08")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x80, DEF_STR( On  ) )
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x80, DEF_STR(On))
 INPUT_PORTS_END
 
 
@@ -1838,7 +1839,7 @@ static INPUT_PORTS_START( v4timebn )
 
 	PORT_MODIFY("BLACK2")
 	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("Collect")
-	//Will show as 'unused' in test, but give response when connected
+	// Will show as 'unused' in test, but give response when connected
 	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_UNUSED)
 	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_UNUSED)
 	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_UNUSED)
@@ -1848,30 +1849,30 @@ static INPUT_PORTS_START( v4timebn )
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_START1)
 
 	PORT_MODIFY("DIL2")
-	PORT_DIPNAME(0x01, 0x00, "Clear MPU Memory" ) PORT_DIPLOCATION("DIL2:01")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x01, DEF_STR( Yes  ) )
+	PORT_DIPNAME(0x01, 0x00, "Clear MPU Memory") PORT_DIPLOCATION("DIL2:01")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x01, DEF_STR(Yes))
 	PORT_DIPNAME(0x02, 0x00, "Enable Cash Refill") PORT_DIPLOCATION("DIL2:02")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x02, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking" ) PORT_DIPLOCATION("DIL2:03") //If on, wins are paid live, as opposed to stored
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x04, DEF_STR( On  ) )
-	PORT_DIPNAME(0x08, 0x00, "Inhibit Attract Mode" ) PORT_DIPLOCATION("DIL2:04") //Non Prize machines use this to inhibit OCD attract mode
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x08, DEF_STR( On  ) )
-	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty" ) PORT_DIPLOCATION("DIL2:05")
-	PORT_DIPSETTING(   0x00, DEF_STR( No ) )
-	PORT_DIPSETTING(   0x10, DEF_STR( Yes  ) )
-	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit" ) PORT_DIPLOCATION("DIL2:06")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x20, DEF_STR( On  ) )
-	PORT_DIPNAME(0x40, 0x00, DEF_STR( Unused ) ) PORT_DIPLOCATION("DIL2:07") //If an 'arcade' ROM, this flips, or is unused entirely.
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x40, DEF_STR( On  ) )
-	PORT_DIPNAME(0x80, 0x00, "Single Credit Entry" ) PORT_DIPLOCATION("DIL2:08")
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ) )
-	PORT_DIPSETTING(   0x80, DEF_STR( On  ) )
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x02, DEF_STR(Yes))
+	PORT_DIPNAME(0x04, 0x00, "Inhibit Win Banking") PORT_DIPLOCATION("DIL2:03") // If on, wins are paid live, as opposed to stored
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x04, DEF_STR(On))
+	PORT_DIPNAME(0x08, 0x00, "Inhibit Attract Mode") PORT_DIPLOCATION("DIL2:04") // Non Prize machines use this to inhibit OCD attract mode
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x08, DEF_STR(On))
+	PORT_DIPNAME(0x10, 0x00, "Halt Payout when Empty") PORT_DIPLOCATION("DIL2:05")
+	PORT_DIPSETTING(   0x00, DEF_STR(No))
+	PORT_DIPSETTING(   0x10, DEF_STR(Yes))
+	PORT_DIPNAME(0x20, 0x00, "Coin Alarm Inhibit") PORT_DIPLOCATION("DIL2:06")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x20, DEF_STR(On))
+	PORT_DIPNAME(0x40, 0x00, DEF_STR(Unused)) PORT_DIPLOCATION("DIL2:07") // If an 'arcade' ROM, this flips, or is unused entirely.
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x40, DEF_STR(On))
+	PORT_DIPNAME(0x80, 0x00, "Single Credit Entry") PORT_DIPLOCATION("DIL2:08")
+	PORT_DIPSETTING(   0x00, DEF_STR(Off))
+	PORT_DIPSETTING(   0x80, DEF_STR(On))
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( v4cybcas )
@@ -1885,11 +1886,11 @@ static INPUT_PORTS_START( v4cybcas )
 
 	PORT_MODIFY("BLACK2")
 	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("Nehmen")
-	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("Halten A")
-	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_BUTTON2) PORT_NAME("Halten B")
-	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON3) PORT_NAME("Halten C")
-	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_BUTTON4) PORT_NAME("Ensatz")
-	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_BUTTON5) PORT_NAME("Exchange")
+	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_BUTTON2) PORT_NAME("Halten A")
+	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_BUTTON3) PORT_NAME("Halten B")
+	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON4) PORT_NAME("Halten C")
+	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_BUTTON5) PORT_NAME("Ensatz")
+	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_BUTTON6) PORT_NAME("Exchange")
 	PORT_BIT(0x40, IP_ACTIVE_HIGH, IPT_START2) PORT_NAME("Start Super")
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_START1) PORT_NAME("Start/Risiko")
 INPUT_PORTS_END
