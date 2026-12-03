@@ -175,7 +175,7 @@ void centronics_devices(device_slot_interface &device)
 	device.option_add("mps1230", MPS1230);
 	device.option_add("mps1250", MPS1250);
 	device.option_add("mps1270a", MPS1270A);
-	device.option_add("nl10", STAR_NL10).default_bios("nlp17");
+	device.option_add("nl10", STAR_NL10_PARALLEL);
 
 	device.option_add_internal("hardlock", HARDLOCK);
 	device.option_add_internal("hasp_savquest", HASP_SAVQUEST);
