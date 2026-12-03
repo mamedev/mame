@@ -259,15 +259,6 @@ void f1superb_state::mix_layers(screen_device &screen, bitmap_rgb32 &bitmap, con
     hayaosi3 title:    0x7070 0x0070 0x0000 0x0000  (bank 0 fades for title)
     p47aces: bomb on stage clear fade out (untested, tbd)
 */
-void ms32_state::update_color(int color)
-{
-	const int r = ((m_palram[color*2] & 0xff00) >> 8);
-	const int g = ((m_palram[color*2] & 0x00ff) >> 0);
-	const int b = ((m_palram[color*2+1] & 0x00ff) >> 0);
-
-	m_palette->set_pen_color(color,rgb_t(r,g,b));
-}
-
 void ms32_state::update_brightness_factors()
 {
 	m_brt_r = 0x100 - ((m_brt[0] & 0xff00) >> 8);
@@ -298,7 +289,7 @@ void ms32_state::draw_sprites(bitmap_ind16 &bitmap, bitmap_ind8 &bitmap_pri, con
 	// akiss uses it for double buffer animations, flips between 0 and 0x800 (and is ugly for latter)
 	const bool reverseorder = (m_sprite_ctrl[0x10/4] & 0x8000) == 0x0000;
 
-	if (reverseorder == true)
+	if (reverseorder)
 	{
 		source = sprram_top + sprite_tail;
 		finish = sprram_top;

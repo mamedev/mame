@@ -486,7 +486,8 @@ void ms32_base_state::sound_command_w(u32 data)
 u32 ms32_base_state::sound_result_r()
 {
 	// tp2m32 never pings the sound ack, so irq ack is most likely done here
-	irq_raise(1, false);
+	if (!machine().side_effects_disabled())
+		irq_raise(1, false);
 	return m_to_main ^ 0xff;
 }
 
@@ -508,17 +509,6 @@ u8 ms32_state::ms32_priram_r8(offs_t offset)
 void ms32_state::ms32_priram_w8(offs_t offset, u8 data)
 {
 	m_priram[offset] = data;
-}
-
-u16 ms32_state::ms32_palram_r16(offs_t offset)
-{
-	return m_palram[offset];
-}
-
-void ms32_state::ms32_palram_w16(offs_t offset, u16 data, u16 mem_mask)
-{
-	COMBINE_DATA(&m_palram[offset]);
-	update_color(offset / 2);
 }
 
 u16 ms32_state::ms32_rozram_r16(offs_t offset)
@@ -609,7 +599,7 @@ void ms32_state::ms32_map(address_map &map)
 //  0xfd410000 ROZ1 palette
 //  0xfd420000 ROZ0 palette?
 //  0xfd430000 ASCII palette
-	map(0xc1400000, 0xc143ffff).rw(FUNC(ms32_state::ms32_palram_r16), FUNC(ms32_state::ms32_palram_w16)).umask32(0x0000ffff).mirror(0x3c1c0000);
+	map(0xc1400000, 0xc143ffff).rw(m_palette, FUNC(palette_device::read16), FUNC(palette_device::write16)).umask32(0x0000ffff).mirror(0x3c1c0000).share("palette");
 //  map(0xc1440000, 0xc145ffff) // mirrors of palram, handled above
 
 //  0xfe000000 ROZ1 VRAM (16-bits wide, 0x10000 in size)
@@ -1636,7 +1626,8 @@ void ms32_state::ms32(machine_config &config)
 	m_screen->screen_vblank().set(FUNC(ms32_state::screen_vblank));
 
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_ms32);
-	PALETTE(config, m_palette).set_entries(0x8000);
+	PALETTE(config, m_palette).set_format(palette_device::xBRG_888, 0x8000);
+	m_palette->set_membits(16);
 
 	JALECO_MEGASYSTEM32_SPRITE(config, m_sprite, XTAL(48'000'000) / 8);
 	m_sprite->set_palette(m_palette);
