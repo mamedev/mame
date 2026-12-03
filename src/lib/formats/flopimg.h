@@ -15,6 +15,7 @@
 
 #include "utilfwd.h"
 
+#include <limits>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -369,9 +370,9 @@ protected:
 	static std::vector<std::vector<uint8_t>> extract_sectors_from_bitstream_fm_pc(const std::vector<bool> &bitstream);
 
 	//! Find the ID and data address marks on a PC-type MFM or FM track, in the order they're found,
-	//! and append them to idams and dams, at most max_marks of each.  A mark that straddles the
-	//! index is found once.
-	static void find_pc_marks(const std::vector<bool> &bitstream, bool mfm, std::vector<pc_mark> &idams, std::vector<pc_mark> &dams, size_t max_marks = SIZE_MAX);
+	//! and append them to idams and dams, which then hold at most max_marks each (no limit by
+	//! default).  A mark that straddles the index is found once.
+	static void find_pc_marks(const std::vector<bool> &bitstream, bool mfm, std::vector<pc_mark> &idams, std::vector<pc_mark> &dams, size_t max_marks = std::numeric_limits<size_t>::max());
 
 	//! Index in dams of the data mark that goes with the ID mark at idam_pos, counting across the
 	//! index, or -1 if there is none.
