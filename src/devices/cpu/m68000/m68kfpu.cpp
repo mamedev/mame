@@ -2022,6 +2022,12 @@ void m68000_musashi_device::fpgen_execute(u16 w2)
 			default:    fatalerror("fmove_rm_reg: invalid source specifier %x at %08X\n", src, m_pc-4);
 		}
 
+		// A bus error (such as an MMU page fault) while fetching the operand
+		// ends the instruction before it changes any FPU register.  The fault
+		// handler restarts it, so it must not go on with the failed read's value.
+		if (m_mmu_tmp_buserror_occurred)
+			return;
+
 		LOGMASKED(LOG_LOADSTORE, "Load source type %d = %f (PC=%08x)\n", src, fx80_to_double(source), m_ppc);
 	}
 	else
