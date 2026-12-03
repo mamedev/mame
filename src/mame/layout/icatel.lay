@@ -1,0 +1,72 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+-->
+<mamelayout version="2">
+	<element name="panel"><rect><color red="0.22" green="0.22" blue="0.24"/></rect></element>
+
+	<!-- white, colored where it is used -->
+	<element name="key" defstate="0">
+		<rect state="0"><color red="1" green="1" blue="1"/></rect>
+		<rect state="1"><color red="0.6" green="0.6" blue="0.6"/></rect>
+	</element>
+
+	<repeat count="10">
+		<param name="digit" start="0" increment="1"/>
+		<element name="label_~digit~"><text string="~digit~"><color red="0.1" green="0.1" blue="0.1"/></text></element>
+	</repeat>
+	<element name="label_star"><text string="*"><color red="0.1" green="0.1" blue="0.1"/></text></element>
+	<element name="label_hash"><text string="#"><color red="0.1" green="0.1" blue="0.1"/></text></element>
+	<element name="label_up"><text string="Vol +"><color red="0.1" green="0.1" blue="0.1"/></text></element>
+	<element name="label_down"><text string="Vol -"><color red="0.1" green="0.1" blue="0.1"/></text></element>
+
+	<element name="handset" defstate="0">
+		<text state="0" string="Handset: on hook"><color red="0.1" green="0.1" blue="0.1"/></text>
+		<text state="1" string="Handset: lifted"><color red="0.1" green="0.1" blue="0.1"/></text>
+	</element>
+	<element name="card" defstate="0">
+		<text state="0" string="Card: none"><color red="0.1" green="0.1" blue="0.1"/></text>
+		<text state="1" string="Card: in"><color red="0.1" green="0.1" blue="0.1"/></text>
+		<text state="2" string="Card: pulled out"><color red="0.1" green="0.1" blue="0.1"/></text>
+	</element>
+
+	<group name="keypad">
+		<bounds x="0" y="0" width="230" height="195"/>
+		<repeat count="3">
+			<param name="mask" start="0x01" lshift="1"/>
+			<param name="y" start="0" increment="50"/>
+			<param name="digit0" start="1" increment="3"/>
+			<param name="digit1" start="2" increment="3"/>
+			<param name="digit2" start="3" increment="3"/>
+			<element ref="key" inputtag="COL0" inputmask="~mask~"><bounds x="0" y="~y~" width="50" height="40"/><color red="0.8" green="0.75" blue="0.7"/></element>
+			<element ref="label_~digit0~"><bounds x="0" y="~y~" width="50" height="36"/></element>
+			<element ref="key" inputtag="COL1" inputmask="~mask~"><bounds x="60" y="~y~" width="50" height="40"/><color red="0.8" green="0.75" blue="0.7"/></element>
+			<element ref="label_~digit1~"><bounds x="60" y="~y~" width="50" height="36"/></element>
+			<element ref="key" inputtag="COL2" inputmask="~mask~"><bounds x="120" y="~y~" width="50" height="40"/><color red="0.8" green="0.75" blue="0.7"/></element>
+			<element ref="label_~digit2~"><bounds x="120" y="~y~" width="50" height="36"/></element>
+		</repeat>
+		<repeat count="3">
+			<param name="col" start="0" increment="1"/>
+			<param name="x" start="0" increment="60"/>
+			<element ref="key" inputtag="COL~col~" inputmask="0x08"><bounds x="~x~" y="150" width="50" height="40"/><color red="0.8" green="0.75" blue="0.7"/></element>
+		</repeat>
+		<element ref="label_star"><bounds x="0" y="152" width="50" height="36"/></element>
+		<element ref="label_0"><bounds x="60" y="150" width="50" height="36"/></element>
+		<element ref="label_hash"><bounds x="120" y="150" width="50" height="36"/></element>
+		<element ref="key" inputtag="COL3" inputmask="0x01"><bounds x="180" y="0" width="50" height="40"/><color red="0.7" green="0.75" blue="0.8"/></element>
+		<element ref="label_up"><bounds x="180" y="10" width="50" height="20"/></element>
+		<element ref="key" inputtag="COL3" inputmask="0x02"><bounds x="180" y="50" width="50" height="40"/><color red="0.7" green="0.75" blue="0.8"/></element>
+		<element ref="label_down"><bounds x="180" y="60" width="50" height="20"/></element>
+	</group>
+
+	<view name="Display and Keypad">
+		<bounds x="0" y="0" width="270" height="365"/>
+		<element ref="panel"><bounds x="0" y="0" width="270" height="365"/></element>
+		<screen index="0"><bounds x="20" y="15" width="230" height="59.6"/></screen>
+		<group ref="keypad"><bounds x="20" y="90" width="230" height="195"/></group>
+		<element ref="key" inputtag="CI15" inputmask="0x01"><bounds x="20" y="300" width="110" height="50"/><color red="0.75" green="0.75" blue="0.75"/></element>
+		<element ref="handset" inputtag="CI15" inputmask="0x01"><bounds x="24" y="317" width="102" height="16"/></element>
+		<element ref="key" inputtag="reader:CARD" inputmask="0x01"><bounds x="140" y="300" width="110" height="50"/><color red="0.75" green="0.75" blue="0.75"/></element>
+		<element ref="card" name="reader:card" inputtag="reader:CARD" inputmask="0x01"><bounds x="144" y="317" width="102" height="16"/></element>
+	</view>
+</mamelayout>
