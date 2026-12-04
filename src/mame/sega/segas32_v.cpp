@@ -138,10 +138,13 @@
          $31FF8A : ---- ---y yyyy yyyy : Bitmap Y scroll (bit 8 ONLY available when format is 4bpp)
          $31FF8C : ---- ---b bbbb b--- : Bitmap palette base? (bit 3 ONLY available when format is 4bpp)
 
-         $31FF8E : ---- 3210 ---- ---- : 1= NBG3-0 pen 0 opaque, above the background layer and
-                                         behind everything else (radr $200 on its select screen and
-                                         $800 while driving, darkedge $800, dbzvrvs $400/$c00,
-                                         titlef $c00, harddunk $f00)
+         $31FF8E : ---- 3210 ---- ---- : 1= NBG3-0 pen 0 opaque: replaces the background color, behind
+                                         everything else; on NBG0-1 it also hides the tilemap layers
+                                         below it that aren't opaque themselves (the sprites stay in
+                                         front) and a pixel of value 0 (color 0) stays transparent
+                                         (radr $200 on its select screen and $800 while driving,
+                                         darkedge $800, dbzvrvs $400/$c00, titlef $c00, harddunk $f00,
+                                         sonic $a00 on its how to play screen and $b00 on its island map)
                    ---- ---- --b- ---- : 1= Bitmap layer disable
                    ---- ---- ---3 ---- : 1= NBG3 layer disable
                    ---- ---- ---- 2--- : 1= NBG2 layer disable
@@ -929,7 +932,8 @@ void segas32_state::update_tilemap_zoom(screen_device &screen, segas32_state::la
 						srcx += srcxstep;
 						if ((pix & 0x0f) == 0)
 						{
-							if (opaque)
+							/* a pixel of value 0 (color 0, pen 0) stays transparent (sonic's how to play screen) */
+							if (opaque && pix != 0)
 								pix |= OPAQUE_PEN0_FLAG;
 							else
 								pix = 0, transparent++;
@@ -1949,6 +1953,10 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 		sprdy = 1;
 	}
 
+	/* NBG layers with an opaque pen 0 ($31FF8E bits 8-11) */
+	const int opaquemask = (m_videoram[0x1ff8e/2] >> 8) & 0x0f;
+	auto hides = [opaquemask](int laynum) { return laynum != MIXER_LAYER_BACKGROUND && !(laynum >= MIXER_LAYER_NBG0 && laynum <= MIXER_LAYER_NBG3 && BIT(opaquemask, laynum - MIXER_LAYER_NBG0)); };
+
 	/* loop over rows */
 	for (int y = cliprect.top(); y <= cliprect.bottom(); y++, spry += sprdy)
 	{
@@ -1973,6 +1981,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 			int shadow = 0;
 			mixer_layer_info const *opaque = nullptr;
 			int opaquepix = 0;
+			bool hidden = false;
 
 			/* first grab the current sprite pixel and determine the group */
 			const int sprpix = layerbase[MIXER_LAYER_SPRITES][sprx];
@@ -1988,11 +1997,17 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 				{
 					firstpix = layerbase[laynum][x];
 
-					/* an opaque pen 0 goes above the background and behind everything else */
+					/* an opaque pen 0 replaces the background color and goes behind everything else;
+					   on NBG0-1 it also hides the tilemap layers below it that aren't opaque themselves
+					   (the sprites stay in front) */
+					if (hidden && hides(laynum))
+						continue;
 					if (firstpix & OPAQUE_PEN0_FLAG)
 					{
 						if (!opaque)
 							opaque = first, opaquepix = firstpix & 0x1fff;
+						if (laynum == MIXER_LAYER_NBG0 || laynum == MIXER_LAYER_NBG1)
+							hidden = true;
 						continue;
 					}
 					firstpix &= 0x1fff;
@@ -2036,6 +2051,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 				/* the highest priority opaque pen 0 may be above the first layer */
 				mixer_layer_info const *secondopaque = opaque;
 				int secondopaquepix = opaquepix;
+				bool secondhidden = hidden;
 
 				/* now scan the layers to find the topmost non-transparent pixel */
 				for (second = first + 1; ; second++)
@@ -2046,10 +2062,14 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 					if (laynum != MIXER_LAYER_SPRITES)
 					{
 						secondpix = layerbase[laynum][x];
+						if (secondhidden && hides(laynum))
+							continue;
 						if (secondpix & OPAQUE_PEN0_FLAG)
 						{
 							if (!secondopaque)
 								secondopaque = second, secondopaquepix = secondpix & 0x1fff;
+							if (laynum == MIXER_LAYER_NBG0 || laynum == MIXER_LAYER_NBG1)
+								secondhidden = true;
 							continue;
 						}
 						secondpix &= 0x1fff;
