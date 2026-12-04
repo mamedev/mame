@@ -11,12 +11,13 @@
     TODO:
 
     - 12 hour format
-    - synchronize user buffers on falling edge of CE after write
 
 */
 
 #include "emu.h"
 #include "ds1302.h"
+
+#include <algorithm>
 
 //#define VERBOSE 1
 #include "logmacro.h"
@@ -30,7 +31,8 @@ enum
 {
 	STATE_COMMAND,
 	STATE_INPUT,
-	STATE_OUTPUT
+	STATE_OUTPUT,
+	STATE_COMPLETE
 };
 
 enum
@@ -53,7 +55,7 @@ enum
 #define COMMAND_BURST   (((m_cmd >> 1) & 0x1f) == 0x1f)
 #define CLOCK_HALT      (m_reg[REGISTER_SECONDS] & 0x80)
 #define WRITE_PROTECT   (m_reg[REGISTER_CONTROL] & 0x80)
-#define BURST_END       (COMMAND_RAM ? m_ram_size : 0x09)
+#define BURST_END       (COMMAND_RAM ? m_ram_size : (REGISTER_CONTROL + 1))
 
 
 
@@ -75,7 +77,8 @@ ds1302_device::ds1302_device(const machine_config &mconfig, device_type type, co
 		device_rtc_interface(mconfig, *this),
 		device_nvram_interface(mconfig, *this),
 		m_default_data(*this, DEVICE_SELF),
-		m_ram_size(ram_size)
+		m_ram_size(ram_size),
+		m_clock_size((type == DS1302) ? (REGISTER_TRICKLE + 1) : (REGISTER_CONTROL + 1))
 {
 }
 
@@ -107,12 +110,15 @@ void ds1302_device::device_start()
 
 	m_clk = 0;
 	m_ce = 0;
+	m_io = 0;
+	m_data = 0;
+	m_addr = 0;
 	m_state = STATE_COMMAND;
 	m_bits = 0;
 	m_cmd = 0;
 
-	for (auto & elem : m_reg)
-		elem = 0;
+	std::fill(std::begin(m_reg), std::end(m_reg), 0);
+	std::fill(std::begin(m_user), std::end(m_user), 0);
 
 	// state saving
 	save_item(NAME(m_ce));
@@ -207,14 +213,18 @@ void ds1302_device::ce_w(int state)
 		LOG("Data Transfer Initiated\n");
 
 		// synchronize user buffers
-		for (int i = 0; i < 9; i++)
-		{
-			m_user[i] = m_reg[i];
-		}
+		std::copy_n(m_reg, m_clock_size, m_user);
 	}
 	else if (!state && m_ce)
 	{
 		LOG("Data Transfer Terminated\n");
+
+		// Calendar writes transfer when CE falls. An incomplete clock burst has no effect.
+		if ((m_state == STATE_COMPLETE) && COMMAND_VALID && !COMMAND_RAM && (COMMAND_BURST || (m_addr < m_clock_size)))
+		{
+			if (!WRITE_PROTECT || (!COMMAND_BURST && (m_addr == REGISTER_CONTROL)))
+				commit_clock_write();
+		}
 
 		// terminate data transfer
 		m_state = STATE_COMMAND;
@@ -241,7 +251,7 @@ void ds1302_device::load_shift_register()
 		}
 		else
 		{
-			m_data = m_addr < 9 ? m_user[m_addr] : 0;
+			m_data = m_addr < m_clock_size ? m_user[m_addr] : 0;
 
 			LOG("Read Clock %u: %02x\n", m_addr, m_data);
 		}
@@ -252,16 +262,29 @@ void ds1302_device::load_shift_register()
 		{
 			LOG("Write RAM %u: %02x\n", m_addr, m_data);
 
-			if (m_addr < m_ram_size)
+			if (!WRITE_PROTECT && (m_addr < m_ram_size))
 				m_ram[m_addr] = m_data;
 		}
-		else if (m_addr < 9)
+		else if (m_addr < m_clock_size)
 		{
 			LOG("Write Clock %u: %02x\n", m_addr, m_data);
 
-			m_reg[m_addr] = m_data;
+			static constexpr u8 MASKS[] = { 0xff, 0x7f, 0xbf, 0x3f, 0x1f, 0x07, 0xff, 0x80, 0xff };
+			m_user[m_addr] = m_data & MASKS[m_addr];
 		}
 	}
+}
+
+
+//-------------------------------------------------
+//  commit_clock_write - transfer only the registers written
+//-------------------------------------------------
+
+void ds1302_device::commit_clock_write()
+{
+	int const first = COMMAND_BURST ? REGISTER_SECONDS : m_addr;
+	int const last = COMMAND_BURST ? (REGISTER_CONTROL + 1) : (m_addr + 1);
+	std::copy(m_user + first, m_user + last, m_reg + first);
 }
 
 
@@ -307,7 +330,7 @@ void ds1302_device::input_bit()
 			}
 			else
 			{
-				m_state = STATE_COMMAND;
+				m_state = STATE_COMPLETE;
 			}
 		}
 		break;
@@ -325,23 +348,18 @@ void ds1302_device::input_bit()
 
 			m_bits = 0;
 
-			if (!WRITE_PROTECT)
-			{
-				load_shift_register();
-			}
+			load_shift_register();
 
 			if (COMMAND_BURST)
 			{
 				m_addr++;
 
 				if (m_addr == BURST_END)
-				{
-					m_state = STATE_COMMAND;
-				}
+					m_state = STATE_COMPLETE;
 			}
 			else
 			{
-				m_state = STATE_COMMAND;
+				m_state = STATE_COMPLETE;
 			}
 		}
 		break;
@@ -365,23 +383,10 @@ void ds1302_device::output_bit()
 	{
 		m_bits = 0;
 
-		if (COMMAND_BURST)
-		{
-			m_addr++;
-
-			if (m_addr == BURST_END)
-			{
-				m_state = STATE_COMMAND;
-			}
-			else
-			{
-				load_shift_register();
-			}
-		}
-		else
-		{
-			m_state = STATE_COMMAND;
-		}
+		// Further clocks repeat the single byte or the whole burst until CE falls.
+		if (COMMAND_BURST && (++m_addr == BURST_END))
+			m_addr = 0;
+		load_shift_register();
 	}
 
 	LOG("Serial Output Bit: %u\n", m_io);
