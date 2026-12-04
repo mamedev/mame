@@ -682,6 +682,10 @@ void device_scheduler::presave()
 	for (emu_timer *timer = m_timer_list; timer; timer = timer->m_next)
 		timer->m_index = index++;
 
+	// inactive timers are not ordered on load, so their index is not state
+	for (emu_timer *timer = m_inactive_timers; timer; timer = timer->m_next)
+		timer->m_index = 0;
+
 	// the quantum list is sorted by requested quantum, and the base quantum never expires:
 	// save the live quanta up to it, as the longer ones after it are never used
 	m_saved_quanta = 0;
