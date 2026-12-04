@@ -126,6 +126,7 @@ Crown Melbourne uses regular ASP software.
 #include "cpu/sh/sh4.h"
 #include "machine/eepromser.h"
 #include "machine/ins8250.h"
+#include "machine/nvram.h"
 #include "emupal.h"
 #include "screen.h"
 
@@ -141,7 +142,8 @@ public:
 		m_uart1(*this, "uart1"),
 		m_eeprom0(*this, "eeprom0"),
 		m_palette(*this, "palette"),
-		m_vram(*this, "vram")
+		m_vram(*this, "vram"),
+		m_sram(*this, "sram%u", 0U)
 	{ }
 
 	void aristmk6(machine_config &config);
@@ -153,6 +155,7 @@ private:
 	void irqen_w(offs_t offset, uint8_t data);
 	uint8_t test_r(offs_t offset);
 	void eeprom_w(uint64_t data);
+	template <unsigned Bank> void sram_w(offs_t offset, u64 data, u64 mem_mask);
 	uint64_t hwver_r();
 	uint32_t screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 
@@ -174,6 +177,8 @@ private:
 	required_device<eeprom_serial_93cxx_device> m_eeprom0;
 	required_device<palette_device> m_palette;
 	required_shared_ptr<uint64_t> m_vram;
+	required_shared_ptr_array<u64, 3> m_sram;
+	u8 m_sram_bank = 0;
 };
 
 
@@ -182,6 +187,7 @@ void aristmk6_state::video_start()
 }
 void aristmk6_state::machine_start()
 {
+	save_item(NAME(m_sram_bank));
 	save_item(NAME(irl0pend));
 	save_item(NAME(irl0en));
 	save_item(NAME(irl1pend));
@@ -196,6 +202,7 @@ void aristmk6_state::machine_start()
 
 void aristmk6_state::machine_reset()
 {
+	m_sram_bank = 0;
 	irl0pend = irl0en = irl1pend = irl1en = irl2pend = irl2en = irl3pend0 = irl3en0 = irl3pend1 = irl3en1 = 0;
 }
 
@@ -416,20 +423,28 @@ uint64_t aristmk6_state::hwver_r()
 	return 0;
 }
 
+template <unsigned Bank>
+void aristmk6_state::sram_w(offs_t offset, u64 data, u64 mem_mask)
+{
+	if (m_sram_bank == Bank + 1)
+		COMBINE_DATA(&m_sram[Bank][offset]);
+}
+
 void aristmk6_state::aristmk6_map(address_map &map)
 {
 	map(0x00000000, 0x003fffff).rom().region("maincpu", 0);
 	map(0x04000000, 0x05ffffff).ram().share("vram"); // VRAM 32MB
 	map(0x08000000, 0x0bffffff).rom().region("game_rom", 0);
 	map(0x0c000000, 0x0cffffff).ram(); // Main RAM 16MB
-	map(0x10800000, 0x1087ffff).ram(); // SRAM0 512KB
-	map(0x11000000, 0x1107ffff).ram(); // SRAM1 512KB
-	map(0x11800000, 0x1187ffff).ram(); // SRAM2 512KB
+	map(0x10800000, 0x1087ffff).ram().w(FUNC(aristmk6_state::sram_w<0>)).share(m_sram[0]);
+	map(0x11000000, 0x1107ffff).ram().w(FUNC(aristmk6_state::sram_w<1>)).share(m_sram[1]);
+	map(0x11800000, 0x1187ffff).ram().w(FUNC(aristmk6_state::sram_w<2>)).share(m_sram[2]);
 // 12000xxx main control registers area
 //  map(0x12000000, another eeprom or SPI bus
 	map(0x12000010, 0x12000017).w(FUNC(aristmk6_state::eeprom_w));
 	map(0x12000078, 0x1200007f).nopw(); // watchdog ??
-	map(0x12000080, 0x12000087).nopw(); // 0-1-2 written here repeatedly, diag LED or smth ?
+	// Write-enable one meter SRAM at a time. Bank zero protects all three.
+	map(0x12000080, 0x12000087).lw8(NAME([this] (u8 data) { m_sram_bank = data & 3; })).umask64(0x00000000000000ff);
 	map(0x120000e0, 0x120000e7).r(FUNC(aristmk6_state::hwver_r));
 	map(0x120000e8, 0x12000107).r(FUNC(aristmk6_state::irqpend_r));
 	map(0x12000108, 0x12000127).w(FUNC(aristmk6_state::irqen_w));
@@ -473,6 +488,9 @@ void aristmk6_state::aristmk6(machine_config &config)
 	NS16550(config, "uart1", 8_MHz_XTAL);
 
 	EEPROM_93C56_16BIT(config, m_eeprom0).default_value(0xff);
+	NVRAM(config, "sram0", nvram_device::DEFAULT_ALL_0);
+	NVRAM(config, "sram1", nvram_device::DEFAULT_ALL_0);
+	NVRAM(config, "sram2", nvram_device::DEFAULT_ALL_0);
 
 	/* video hardware */
 	screen_device &screen(SCREEN(config, "screen"));
