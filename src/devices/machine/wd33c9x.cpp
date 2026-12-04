@@ -585,7 +585,7 @@ uint8_t wd33c9x_base_device::indir_reg_r()
 		ret = data_fifo_pop();
 		if (data_fifo_empty())
 			m_regs[AUXILIARY_STATUS] &= ~AUXILIARY_STATUS_DBR;
-		if (was_full)
+		if (was_full || m_scsi_state == INIT_XFR_RECV_BYTE_ACK)
 			step(false);
 		break;
 	}
@@ -1458,6 +1458,9 @@ void wd33c9x_base_device::step(bool timeout)
 				}
 			}
 		} else if (m_xfr_phase == S_PHASE_MSG_IN && !m_transfer_count) {
+			// Complete the host-side transfer before reporting the paused message.
+			if (!data_fifo_empty())
+				break;
 			// Transfer Info pauses with ACK asserted after its final message
 			// byte, allowing software to accept or reject it with Negate ACK.
 			// Report 0x20 so the host can inspect MESSAGE REJECT and set ATN before releasing ACK.
