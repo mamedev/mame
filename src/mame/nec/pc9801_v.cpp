@@ -592,6 +592,15 @@ void pc9801_state::gvram_w(offs_t offset, uint8_t data)
  *
  ************************************************/
 
+uint16_t pc9801vm_state::upd7220_grcg_gdc_r(offs_t offset, uint16_t mem_mask)
+{
+	// EGC supplies zero to the GDC's preliminary read/modify/write read.
+	if (BIT(m_grcg.mode, 7) && m_ex_video_ff[2] && !machine().side_effects_disabled())
+		return 0;
+
+	return upd7220_grcg_r(offset, mem_mask);
+}
+
 uint16_t pc9801vm_state::upd7220_grcg_r(offs_t offset, uint16_t mem_mask)
 {
 	uint16_t res = 0;

@@ -381,6 +381,7 @@ protected:
 
 	uint16_t upd7220_grcg_r(offs_t offset, uint16_t mem_mask = ~0);
 	void upd7220_grcg_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
+	uint16_t upd7220_grcg_gdc_r(offs_t offset, uint16_t mem_mask = ~0);
 
 	void upd7220_grcg_2_map(address_map &map) ATTR_COLD;
 
