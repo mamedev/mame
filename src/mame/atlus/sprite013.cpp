@@ -193,7 +193,6 @@ void sprite013_device::device_start()
 	m_max_sprite_clk = (screen().visible_area().width() > 360 ? 512 : 448) * 272 * 2; // whole screen size related?
 
 	save_item(NAME(m_sprite_bitmap));
-	save_item(NAME(m_spriteram_bank));
 	save_item(NAME(m_spriteram_bank_delay));
 }
 
