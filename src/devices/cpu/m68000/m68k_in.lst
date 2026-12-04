@@ -3104,6 +3104,9 @@ f078 f1f8 cptrapcc l .          23:4
 		m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 		m68ki_branch_16(offset);
 		m_icount -= m_cyc_dbcc_f_noexp;
+		if (CPU_TYPE_IS_010() && s16(offset) == -4)
+			m_icount += 4+4;
+			
 	} else {
 		m_pc += 2;
 		m_icount -= m_cyc_dbcc_f_exp;
@@ -3122,6 +3125,8 @@ f078 f1f8 cptrapcc l .          23:4
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (CPU_TYPE_IS_010() && s16(offset) == -4)
+				m_icount += 4+4;
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
