@@ -117,6 +117,49 @@ ALLOW_SAVE_TYPE(dsp16_device_base::cache);
 ALLOW_SAVE_TYPE(dsp16_device_base::sio_flags);
 
 /***********************************************************************
+    recompiler callbacks
+***********************************************************************/
+
+void dsp16_device_base::recompiler::callbacks::get_r(dsp16_device_base &host)
+{
+	host.m_core->cb_param = host.get_r(u16(host.m_core->cb_param >> 16));
+}
+
+void dsp16_device_base::recompiler::callbacks::set_r(dsp16_device_base &host)
+{
+	host.set_r(u16(host.m_core->cb_param >> 16), s16(u16(host.m_core->cb_param)));
+}
+
+void dsp16_device_base::recompiler::callbacks::update_iack_out(dsp16_device_base &host)
+{
+	host.update_iack_out();
+}
+
+void dsp16_device_base::recompiler::callbacks::sio_ick_active_edge(dsp16_device_base &host)
+{
+	if (host.m_core->sio_clk)
+		host.sio_ick_active_edge();
+	host.m_ick_cb(host.m_core->sio_clk);
+}
+
+void dsp16_device_base::recompiler::callbacks::sio_ock_active_edge(dsp16_device_base &host)
+{
+	host.m_ock_cb(host.m_core->sio_clk);
+	if (host.m_core->sio_clk)
+		host.sio_ock_active_edge();
+}
+
+void dsp16_device_base::recompiler::callbacks::pio_pids_active_edge(dsp16_device_base &host)
+{
+	host.pio_pids_active_edge();
+}
+
+void dsp16_device_base::recompiler::callbacks::pio_pods_active_edge(dsp16_device_base &host)
+{
+	host.pio_pods_active_edge();
+}
+
+/***********************************************************************
     control lines
 ***********************************************************************/
 

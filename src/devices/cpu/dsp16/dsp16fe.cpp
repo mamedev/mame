@@ -921,7 +921,7 @@ void dsp16_device_base::frontend::describe_f1(opcode_desc &desc, u16 op)
 		desc.set_dau_auc_used();
 		desc.set_dau_a_modified(d);
 		desc.set_dau_psw_flags_modified();
-		if (!(f1 * 0x4U))
+		if (!(f1 & 0x4U))
 		{
 			desc.set_dau_x_used();
 			desc.set_dau_y_used();
