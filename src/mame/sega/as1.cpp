@@ -625,4 +625,4 @@ ROM_END
 GAME( 1992, as1,       0,        sega_as1,                  as1,  as1_driver_state, init_holo, ROT0, "Sega",   "AS-1 Controller (set 1, with Muggo!)", MACHINE_NOT_WORKING ) // Missing disc, low-quality partial rip exists
 GAME( 1994, as1a,      as1,      sega_as1,                  as1,  as1_driver_state, init_holo, ROT0, "Sega",   "AS-1 Controller (set 2, with Megalopolis)", MACHINE_NOT_WORKING ) // Missing disc
 GAME( 1993?, as1b,      as1,      sega_as1,                  as1,  as1_driver_state, init_holo, ROT0, "Sega",   "AS-1 Controller (set 3, with Scramble Training, Japanese)", MACHINE_NOT_WORKING ) // Non-MJ version. Different disc.
-GAME( 1993, as1c,      as1,      sega_as1,                  as1,  as1_driver_state, init_holo, ROT0, "Sega",   "AS-1 Controller (set 4, with Michael Jackson's Scramble Training, English)", MACHINE_IMPERFECT_SOUND )
+GAME( 1993, as1c,      as1,      sega_as1,                  as1,  as1_driver_state, init_holo, ROT0, "Sega",   "AS-1 Controller (set 4, with Michael Jackson's Scramble Training, English)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
