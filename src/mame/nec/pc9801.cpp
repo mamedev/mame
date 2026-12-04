@@ -1034,7 +1034,7 @@ void pc9801_state::upd7220_2_map(address_map &map)
 
 void pc9801vm_state::upd7220_grcg_2_map(address_map &map)
 {
-	map(0x00000, 0x3ffff).rw(FUNC(pc9801vm_state::upd7220_grcg_r), FUNC(pc9801vm_state::upd7220_grcg_w)).share("video_ram_2");
+	map(0x00000, 0x3ffff).rw(FUNC(pc9801vm_state::upd7220_grcg_gdc_r), FUNC(pc9801vm_state::upd7220_grcg_w)).share("video_ram_2");
 }
 
 ioport_value pc98_base_state::system_type_r()
