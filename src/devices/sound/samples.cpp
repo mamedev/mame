@@ -85,8 +85,8 @@ void samples_device::start(uint8_t channel, uint32_t samplenum, bool loop)
 	// update the parameters
 	sample_t &sample = m_sample[samplenum];
 	chan.source = (sample.data.size() > 0) ? &sample.data[0] : nullptr;
-	chan.source_num = (chan.source_len > 0) ? samplenum : -1;
 	chan.source_len = sample.data.size();
+	chan.source_num = (chan.source_len > 0) ? samplenum : -1;
 	chan.pos = 0.0;
 	chan.basefreq = sample.frequency;
 	chan.curfreq = sample.frequency;
@@ -245,6 +245,7 @@ void samples_device::device_start()
 		chan.stream = stream_alloc(0, 1, rate);
 		chan.source = nullptr;
 		chan.source_num = -1;
+		chan.source_len = 0;
 		chan.pos = 0.0;
 		chan.basefreq = rate;
 		chan.curfreq = rate;
