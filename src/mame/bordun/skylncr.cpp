@@ -139,13 +139,13 @@ class skylncr_state : public driver_device
 public:
 	skylncr_state(const machine_config &mconfig, device_type type, const char *tag) :
 		driver_device(mconfig, type, tag),
+		m_gfxdecode(*this, "gfxdecode"),
 		m_videoram(*this, "videoram"),
 		m_colorram(*this, "colorram"),
 		m_reeltiles_ram(*this, "reeltiles_ram.%u", 0U),
 		m_reeltileshigh_ram(*this, "rthigh_ram.%u", 0U),
 		m_reelscroll(*this, "reelscroll.%u", 0U),
 		m_maincpu(*this, "maincpu"),
-		m_gfxdecode(*this, "gfxdecode"),
 		m_palette(*this, "palette"),
 		m_hopper(*this, "hopper"),
 		m_lamps(*this, "lamp%u", 1U),
@@ -177,6 +177,10 @@ protected:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
+	required_device<gfxdecode_device> m_gfxdecode;
+	tilemap_t *m_tmap = nullptr;
+	tilemap_t *m_reel_tilemap[4]{};
+
 private:
 	void videoram_w(offs_t offset, uint8_t data);
 	void colorram_w(offs_t offset, uint8_t data);
@@ -202,21 +206,46 @@ private:
 	void ramdac2_map(address_map &map) ATTR_COLD;
 	void ramdac_map(address_map &map) ATTR_COLD;
 
-	tilemap_t *m_tmap = nullptr;
 	required_shared_ptr<uint8_t> m_videoram;
 	required_shared_ptr<uint8_t> m_colorram;
 	required_shared_ptr_array<uint8_t, 4> m_reeltiles_ram;
 	required_shared_ptr_array<uint8_t, 4> m_reeltileshigh_ram;
-	tilemap_t *m_reel_tilemap[4]{};
 	required_shared_ptr_array<uint8_t, 4> m_reelscroll;
 	uint8_t m_nmi_enable = 0;
 	bool m_mbutrfly_prot = false;
 	required_device<cpu_device> m_maincpu;
-	required_device<gfxdecode_device> m_gfxdecode;
 	required_device<palette_device> m_palette;
 	required_device<ticket_dispenser_device> m_hopper;
 	output_finder<7> m_lamps;
 	optional_shared_ptr<uint8_t> m_decrypted_opcodes;
+};
+
+
+class sstr3in1_state : public skylncr_state
+{
+public:
+	sstr3in1_state(const machine_config &mconfig, device_type type, const char *tag) :
+		skylncr_state(mconfig, type, tag),
+		m_gfx1_rom(*this, "gfx1"),
+		m_gfx2_rom(*this, "gfx2"),
+		m_gfxbank_dsw(*this, "GFXBANK")
+	{ }
+
+	void sstr3in1(machine_config &config) ATTR_COLD;
+
+	void init_sstr3in1() ATTR_COLD;
+
+	DECLARE_INPUT_CHANGED_MEMBER(gfx_bank_changed);
+
+protected:
+	virtual void machine_reset() override ATTR_COLD;
+
+private:
+	required_region_ptr<uint8_t> m_gfx1_rom;
+	required_region_ptr<uint8_t> m_gfx2_rom;
+	required_ioport m_gfxbank_dsw;
+
+	void update_gfx_bank();
 };
 
 
@@ -604,6 +633,28 @@ static const gfx_layout layout8x32x8_bdream97 =  // for bdream97
 	8*32*8/2
 };
 
+static const gfx_layout layout8x8x8_linear =  // for sstr3in1, one 0x80000 bank of the flash ROM, selected in update_gfx_bank()
+{
+	8,8,
+	0x2000,
+	8,
+	{ STEP8(0,1) },
+	{ STEP8(0,8) },
+	{ STEP8(0,8*8) },
+	8*8*8
+};
+
+static const gfx_layout layout8x32x8_linear =  // for sstr3in1, one 0x80000 bank of the flash ROM, selected in update_gfx_bank()
+{
+	8,32,
+	0x800,
+	8,
+	{ STEP8(0,1) },
+	{ STEP8(0,8) },
+	{ STEP32(0,8*8) },
+	8*32*8
+};
+
 
 /**************************************
 *           Graphics Decode           *
@@ -631,6 +682,12 @@ static GFXDECODE_START( gfx_bdream97 )
 	GFXDECODE_ENTRY( "gfx1", 0, layout8x8x8_bdream97,    0, 2 )
 	GFXDECODE_ENTRY( "gfx2", 0, layout8x32x8_bdream97,   0, 2 )
 	GFXDECODE_ENTRY( "gfx2", 0, layout8x32x8_bdream97,   0x100, 1 )
+GFXDECODE_END
+
+static GFXDECODE_START( gfx_sstr3in1 )
+	GFXDECODE_ENTRY( "gfx1", 0, layout8x8x8_linear,    0, 2 )
+	GFXDECODE_ENTRY( "gfx2", 0, layout8x32x8_linear,   0, 2 )
+	GFXDECODE_ENTRY( "gfx2", 0, layout8x32x8_linear,   0x100, 1 )
 GFXDECODE_END
 
 
@@ -1387,6 +1444,24 @@ static INPUT_PORTS_START( sstar97b )
 	PORT_DIPSETTING(    0x00, "240" )
 INPUT_PORTS_END
 
+static INPUT_PORTS_START( sstr3in1 )
+	PORT_INCLUDE(sstar97b)
+
+	PORT_MODIFY("DSW3")
+	PORT_DIPNAME( 0xc0, 0xc0, "Minimum Bet" )
+	PORT_DIPSETTING(    0x80, "8" )
+	PORT_DIPSETTING(    0x40, "16" )
+	PORT_DIPSETTING(    0x00, "32" )
+	PORT_DIPSETTING(    0xc0, "50" )
+
+	PORT_START("GFXBANK") // TODO: assumed to be the 2-position DIP switch driving the flash ROMs A19-A20, verify on PCB
+	PORT_DIPNAME( 0x03, 0x00, "Graphics" ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(sstr3in1_state::gfx_bank_changed), 0)
+	PORT_DIPSETTING(    0x00, "Zuanshi II" )
+	PORT_DIPSETTING(    0x01, "Super Star 97 / Ming Xing 97" )
+	PORT_DIPSETTING(    0x02, "Die Wang II" )
+	PORT_DIPSETTING(    0x03, "Super Star 97 / Ming Xing 97 (duplicate)" )
+INPUT_PORTS_END
+
 
 static INPUT_PORTS_START( sonikfig )
 	PORT_START("IN1")   // $00 (PPI0 port A)
@@ -1753,6 +1828,39 @@ void skylncr_state::sstar97(machine_config &config)
 	skylncr(config);
 
 	m_gfxdecode->set_info(gfx_sstar97);
+}
+
+
+void sstr3in1_state::update_gfx_bank()
+{
+	uint32_t const offset = (m_gfxbank_dsw->read() & 0x03) * 0x80000;
+
+	m_gfxdecode->gfx(0)->set_source(&m_gfx1_rom[offset]);
+	m_gfxdecode->gfx(1)->set_source(&m_gfx2_rom[offset]);
+	m_gfxdecode->gfx(2)->set_source(&m_gfx2_rom[offset]);
+
+	m_tmap->mark_all_dirty();
+	for (auto *tmap : m_reel_tilemap)
+		tmap->mark_all_dirty();
+}
+
+INPUT_CHANGED_MEMBER(sstr3in1_state::gfx_bank_changed)
+{
+	update_gfx_bank();
+}
+
+void sstr3in1_state::machine_reset()
+{
+	skylncr_state::machine_reset();
+
+	update_gfx_bank();
+}
+
+void sstr3in1_state::sstr3in1(machine_config &config)
+{
+	skylncr(config);
+
+	m_gfxdecode->set_info(gfx_sstr3in1);
 }
 
 
@@ -2207,6 +2315,48 @@ ROM_START( zuanshi2 )
 	ROM_LOAD16_BYTE( "106.u21", 0x00001, 0x20000, CRC(35b2842e) SHA1(56c1cc51fab59d888197f40b1de6b3477794bcc7) )
 	ROM_LOAD16_BYTE( "107.u20", 0x40000, 0x20000, CRC(2a64983f) SHA1(55dcd3e145cf6589e88c5b5c55531b20f7ef79c1) )
 	ROM_LOAD16_BYTE( "105.u22", 0x40001, 0x20000, CRC(0583768a) SHA1(61855b9e0f197e3a815f05092fc45488987b0094) )
+ROM_END
+
+/*
+Unknown Bordun board
+Hardware Info by Guru
+---------------------
+
+Z80 CPU, clock input 3MHz [12/4]
+Small sub board containing 27C256 EPROM and 2 PLCC28 chips. One is a GAL22V10 the other has the surface scratched.
+27C256 EPROM on main board (read all 0xff)
+2kx8-bit SRAM (work RAM)
+5x 62256 SRAM (video RAM)
+CR2032 battery
+T518B reset IC
+JFC 95101 = AY-3-8910 clone
+Altera MAX II EPM570T144 CPLD (probably the graphics chip)
+2x SOP44 16Mbit MX29L1611MC flash ROMs (likely gfx data)
+4x 8-position DIP switch
+1x 2-position DIP switch
+AMS1117 3.3V regulator
+ADV476KN35E color palette RAMDAC
+W82C487-80 color palette RAMDAC
+LM386 Audio Amp
+12MHz crystal
+2K Volume Pot
+10 way / 28 way edge connectors (power / everything else)
+
+The program is Zuanshi II V153A with several routines patched to jump into the 0xc000-0xffff range
+(main board EPROM). That EPROM read as all 0xff, so the one loaded here is handcrafted: palette data
+from sstar97's u48 (identical in sstar97, zuanshi2 and butrflya) and stubs that execute the original
+V153 code replaced by the patches. It needs to be replaced by a proper dump.
+*/
+ROM_START( sstr3in1 )
+	ROM_REGION( 0x10000, "maincpu", 0 )
+	ROM_LOAD( "sub.bin",  0x00000, 0x08000, CRC(7cf0249e) SHA1(23d7b085eb21e8d0176275fdcd47a2921601a222) ) // on sub board, address scrambled
+	ROM_LOAD( "main.bin", 0x0c000, 0x04000, BAD_DUMP CRC(deae2167) SHA1(82d11c7b1b41c64184fdb3549c7c03b52277ebd5) ) // handcrafted, see above
+
+	ROM_REGION( 0x200000, "gfx1", 0 )
+	ROM_LOAD( "rom_a.bin", 0x000000, 0x200000, CRC(5856ed1d) SHA1(d7eb7955721c97eb17dc1b3d4a760d852cf4d4cd) )
+
+	ROM_REGION( 0x200000, "gfx2", 0 )
+	ROM_LOAD( "rom_b.bin", 0x000000, 0x200000, CRC(54fd804c) SHA1(4c8f38d1a49a0f667e2100b52136dcd1944b0ec6) )
 ROM_END
 
 // PCB has a Z84C0008PEC, 2x 82C55AC-2, AT89C2051 MCU, 2x ATF1508AS EEPLD, 24C04AN, JFC 95101 (AY-8910 clone), Altera EPM7032LC44-15
@@ -2681,6 +2831,29 @@ void skylncr_state::init_blshark() // done by comparing code to skylancr, may be
 	}
 }
 
+void sstr3in1_state::init_sstr3in1()
+{
+	uint8_t *const rom = memregion("maincpu")->base();
+	std::vector<uint8_t> buffer(&rom[0], &rom[0x8000]);
+
+	for (uint32_t i = 0; i < 0x8000; i++)
+	{
+		uint32_t addr = i & 0x7fc1;
+
+		if ((i & 0x7800) == 0x7800)
+			addr |= bitswap<5>(i, 4, 1, 5, 2, 3) << 1;
+		else
+			addr |= bitswap<5>(i, 4, 3, 1, 2, 5) << 1;
+
+		addr ^= 0x000a;
+
+		if ((i & 0x7000) != 0x3000 && (i & 0x7000) != 0x5000)
+			addr ^= 0x6000;
+
+		rom[i] = buffer[addr];
+	}
+}
+
 } // anonymous namespace
 
 
@@ -2688,34 +2861,35 @@ void skylncr_state::init_blshark() // done by comparing code to skylancr, may be
 *                  Game Drivers                     *
 ****************************************************/
 
-//    YEAR  NAME       PARENT    MACHINE   INPUT     STATE           INIT            ROT   COMPANY                 FULLNAME                                          FLAGS
-GAME( 1995, skylncr,   0,        skylncr,  skylncr,  skylncr_state,  empty_init,     ROT0, "Bordun International", "Sky Lancer (Bordun, version U450C)",             MACHINE_SUPPORTS_SAVE )
-GAME( 1995, butrfly,   0,        skylncr,  skylncr,  skylncr_state,  init_butrfly,   ROT0, "Bordun International", "Butterfly Video Game (version A00)",             MACHINE_SUPPORTS_SAVE )
-GAME( 2006, butrflya,  butrfly,  skylncr,  skylncr,  skylncr_state,  empty_init,     ROT0, "Bordun International", "Butterfly Video Game (version U863M)",           MACHINE_SUPPORTS_SAVE )
-GAME( 1995, butrflybl, butrfly,  skylncr,  skylncr,  skylncr_state,  empty_init,     ROT0, "bootleg",              "Butterfly Video Game (version U350C)",           MACHINE_SUPPORTS_SAVE )
-GAME( 1999, mbutrfly,  0,        mbutrfly, mbutrfly, skylncr_state,  init_mbutrfly,  ROT0, "Bordun International", "Magical Butterfly (version U350C, protected)",   MACHINE_SUPPORTS_SAVE )
-GAME( 1995, madzoo,    0,        skylncr,  skylncr,  skylncr_state,  empty_init,     ROT0, "Bordun International", "Mad Zoo (version U450C)",                        MACHINE_SUPPORTS_SAVE )
-GAME( 1995, leader,    0,        skylncr,  leader,   skylncr_state,  empty_init,     ROT0, "bootleg",              "Leader (version Z 2E, Greece)",                  MACHINE_SUPPORTS_SAVE )
-GAME( 1995, leadera,   leader,   skylncr,  leader,   skylncr_state,  init_leadera,   ROT0, "bootleg",              "Leader (version Z 2F, Greece)",                  MACHINE_UNEMULATED_PROTECTION | MACHINE_SUPPORTS_SAVE ) // Needs correct protection emulation instead of ROM patch
-GAME( 199?, speedway,  0,        olymp,    leader,   skylncr_state,  init_speedway,  ROT0, "hack (Drivers)",       "Speedway (set 1)",                               MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // Incomplete decryption (?)
-GAME( 199?, speedwaya, speedway, skylncr,  leader,   skylncr_state,  init_speedwaya, ROT0, "hack",                 "Speedway (set 2)",                               MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // Decryption should be correct (unless ICE dump was bad), but doesn't boot
-GAME( 199?, gallag50,  0,        skylncr,  gallag50, skylncr_state,  empty_init,     ROT0, "bootleg",              "Gallag Video Game / Petalouda (Butterfly, x50)", MACHINE_SUPPORTS_SAVE )
-GAME( 199?, neraidou,  0,        neraidou, neraidou, skylncr_state,  empty_init,     ROT0, "bootleg",              "Neraidoula",                                     MACHINE_SUPPORTS_SAVE )
-GAME( 199?, miaction,  0,        skylncr,  skylncr,  skylncr_state,  init_miaction,  ROT0, "Vegas",                "Missing In Action",                              MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
-GAME( 199?, tigerslt,  0,        skylncr,  skylncr,  skylncr_state,  init_miaction,  ROT0, "bootleg",              "Tiger (slot)",                                   MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE  )
-GAME( 199?, sstar97,   0,        sstar97,  sstar97,  skylncr_state,  empty_init,     ROT0, "Bordun International", "Super Star 97 / Ming Xing 97 (version V153B)",   MACHINE_SUPPORTS_SAVE )
-GAME( 199?, sstar97a,  sstar97,  sstar97,  sstar97,  skylncr_state,  init_sstar97a,  ROT0, "Bordun International", "Super Star 97 / Ming Xing 97 (version V168A)",   MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
-GAME( 199?, sstar97b,  sstar97,  sstar97,  sstar97b, skylncr_state,  empty_init,     ROT0, "Bordun International", "Super Star 97 / Ming Xing 97 (version V153A)",   MACHINE_SUPPORTS_SAVE )
-GAME( 199?, zuanshi2,  sstar97,  sstar97,  sstar97b, skylncr_state,  empty_init,     ROT0, "Bordun International", "Zuanshi II (version V153A)",                     MACHINE_SUPPORTS_SAVE )
-GAME( 199?, sstar97jb, sstar97,  sstar97,  sstar97,  skylncr_state,  empty_init,     ROT0, "Bordun International", "Super Star 97 / Ming Xing 97 Jianan Ban",        MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // needs decryption
-GAME( 199?, hongmayi,  0,        sstar97,  sstar97,  skylncr_state,  empty_init,     ROT0, "bootleg",              "Hong Mayi (bootleg of Super Star 97)",           MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // needs decryption
-GAME( 199?, dbsha,     0,        sstar97,  sstar97,  skylncr_state,  empty_init,     ROT0, "bootleg",              "Da Bai Sha",                                     MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // needs decryption
-GAME( 1995, bdream97,  0,        bdream97, skylncr,  skylncr_state,  empty_init,     ROT0, "bootleg (KKK)",        "Hudie Meng 97",                                  MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
-GAME( 2000?,olymp,     0,        olymp,    skylncr,  skylncr_state,  init_olymp,     ROT0, "Z Games",              "Olympus (Z Games, version 10)",                  MACHINE_WRONG_COLORS | MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // Still has Bordun International 1992 strings
-GAME( 2000, sonikfig,  0,        skylncr,  sonikfig, skylncr_state,  init_sonikfig,  ROT0, "Z Games",              "Sonik Fighter (version 02, encrypted)",          MACHINE_WRONG_COLORS | MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
-GAME( 2000, spcliner,  0,        skylncr,  sonikfig, skylncr_state,  init_sonikfig,  ROT0, "Z Games",              "Space Liner",                                    MACHINE_WRONG_COLORS | MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // game runs but screen is completely black due to palette mishandling
-GAME( 199?, rolla,     0,        skylncr,  skylncr,  skylncr_state,  empty_init,     ROT0, "Random Games",         "unknown 'Rolla' slot machine",                   MACHINE_NO_SOUND | MACHINE_NOT_WORKING ) // internal CPU ROM not dumped
-GAME( 2000?,score5,    0,        skylncr,  score5,   skylncr_state,  init_sonikfig,  ROT0, "Z Games",              "Score 5",                                        MACHINE_WRONG_COLORS | MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // game runs but screen is completely black due to palette mishandling
-GAME( 2000?,superb2k,  0,        skylncr,  skylncr,  skylncr_state,  init_superb2k,  ROT0, "Random Games",         "Super Butterfly 2000",                           MACHINE_NO_SOUND | MACHINE_NOT_WORKING ) // encrypted / different CPU type ?
-GAME( 2000, seadevil,  0,        skylncr,  score5,   skylncr_state,  init_sonikfig,  ROT0, "Z Games",              "Sea Devil",                                      MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // GFX ROM loading is wrong, causing severe GFX glitches
-GAME( 2000, blshark,   0,        skylncr,  skylncr,  skylncr_state,  init_blshark,   ROT0, "MDS Hellas",           "Blue Shark (MDS Hellas)",                        MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // protection?
+//    YEAR  NAME       PARENT    MACHINE   INPUT      STATE          INIT            ROT   COMPANY                 FULLNAME                                                            FLAGS
+GAME( 1995, skylncr,   0,        skylncr,  skylncr,  skylncr_state,  empty_init,     ROT0, "Bordun International", "Sky Lancer (Bordun, version U450C)",                               MACHINE_SUPPORTS_SAVE )
+GAME( 1995, butrfly,   0,        skylncr,  skylncr,  skylncr_state,  init_butrfly,   ROT0, "Bordun International", "Butterfly Video Game (version A00)",                               MACHINE_SUPPORTS_SAVE )
+GAME( 2006, butrflya,  butrfly,  skylncr,  skylncr,  skylncr_state,  empty_init,     ROT0, "Bordun International", "Butterfly Video Game (version U863M)",                             MACHINE_SUPPORTS_SAVE )
+GAME( 1995, butrflybl, butrfly,  skylncr,  skylncr,  skylncr_state,  empty_init,     ROT0, "bootleg",              "Butterfly Video Game (version U350C)",                             MACHINE_SUPPORTS_SAVE )
+GAME( 1999, mbutrfly,  0,        mbutrfly, mbutrfly, skylncr_state,  init_mbutrfly,  ROT0, "Bordun International", "Magical Butterfly (version U350C, protected)",                     MACHINE_SUPPORTS_SAVE )
+GAME( 1995, madzoo,    0,        skylncr,  skylncr,  skylncr_state,  empty_init,     ROT0, "Bordun International", "Mad Zoo (version U450C)",                                          MACHINE_SUPPORTS_SAVE )
+GAME( 1995, leader,    0,        skylncr,  leader,   skylncr_state,  empty_init,     ROT0, "bootleg",              "Leader (version Z 2E, Greece)",                                    MACHINE_SUPPORTS_SAVE )
+GAME( 1995, leadera,   leader,   skylncr,  leader,   skylncr_state,  init_leadera,   ROT0, "bootleg",              "Leader (version Z 2F, Greece)",                                    MACHINE_UNEMULATED_PROTECTION | MACHINE_SUPPORTS_SAVE ) // Needs correct protection emulation instead of ROM patch
+GAME( 199?, speedway,  0,        olymp,    leader,   skylncr_state,  init_speedway,  ROT0, "hack (Drivers)",       "Speedway (set 1)",                                                 MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // Incomplete decryption (?)
+GAME( 199?, speedwaya, speedway, skylncr,  leader,   skylncr_state,  init_speedwaya, ROT0, "hack",                 "Speedway (set 2)",                                                 MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // Decryption should be correct (unless ICE dump was bad), but doesn't boot
+GAME( 199?, gallag50,  0,        skylncr,  gallag50, skylncr_state,  empty_init,     ROT0, "bootleg",              "Gallag Video Game / Petalouda (Butterfly, x50)",                   MACHINE_SUPPORTS_SAVE )
+GAME( 199?, neraidou,  0,        neraidou, neraidou, skylncr_state,  empty_init,     ROT0, "bootleg",              "Neraidoula",                                                       MACHINE_SUPPORTS_SAVE )
+GAME( 199?, miaction,  0,        skylncr,  skylncr,  skylncr_state,  init_miaction,  ROT0, "Vegas",                "Missing In Action",                                                MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
+GAME( 199?, tigerslt,  0,        skylncr,  skylncr,  skylncr_state,  init_miaction,  ROT0, "bootleg",              "Tiger (slot)",                                                     MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE  )
+GAME( 199?, sstar97,   0,        sstar97,  sstar97,  skylncr_state,  empty_init,     ROT0, "Bordun International", "Super Star 97 / Ming Xing 97 (version V153B)",                     MACHINE_SUPPORTS_SAVE )
+GAME( 199?, sstar97a,  sstar97,  sstar97,  sstar97,  skylncr_state,  init_sstar97a,  ROT0, "Bordun International", "Super Star 97 / Ming Xing 97 (version V168A)",                     MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
+GAME( 199?, sstar97b,  sstar97,  sstar97,  sstar97b, skylncr_state,  empty_init,     ROT0, "Bordun International", "Super Star 97 / Ming Xing 97 (version V153A)",                     MACHINE_SUPPORTS_SAVE )
+GAME( 199?, zuanshi2,  sstar97,  sstar97,  sstar97b, skylncr_state,  empty_init,     ROT0, "Bordun International", "Zuanshi II (version V153A)",                                       MACHINE_SUPPORTS_SAVE )
+GAME( 199?, sstr3in1,  sstar97,  sstr3in1, sstr3in1, sstr3in1_state, init_sstr3in1,  ROT0, "Bordun International", "Super Star 97 / Zuanshi II / Die Wang II (version V153A, 3 in 1)", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // main board EPROM not dumped, handcrafted replacement
+GAME( 199?, sstar97jb, sstar97,  sstar97,  sstar97,  skylncr_state,  empty_init,     ROT0, "Bordun International", "Super Star 97 / Ming Xing 97 Jianan Ban",                          MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // needs decryption
+GAME( 199?, hongmayi,  0,        sstar97,  sstar97,  skylncr_state,  empty_init,     ROT0, "bootleg",              "Hong Mayi (bootleg of Super Star 97)",                             MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // needs decryption
+GAME( 199?, dbsha,     0,        sstar97,  sstar97,  skylncr_state,  empty_init,     ROT0, "bootleg",              "Da Bai Sha",                                                       MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // needs decryption
+GAME( 1995, bdream97,  0,        bdream97, skylncr,  skylncr_state,  empty_init,     ROT0, "bootleg (KKK)",        "Hudie Meng 97",                                                    MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
+GAME( 2000?,olymp,     0,        olymp,    skylncr,  skylncr_state,  init_olymp,     ROT0, "Z Games",              "Olympus (Z Games, version 10)",                                    MACHINE_WRONG_COLORS | MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // Still has Bordun International 1992 strings
+GAME( 2000, sonikfig,  0,        skylncr,  sonikfig, skylncr_state,  init_sonikfig,  ROT0, "Z Games",              "Sonik Fighter (version 02, encrypted)",                            MACHINE_WRONG_COLORS | MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
+GAME( 2000, spcliner,  0,        skylncr,  sonikfig, skylncr_state,  init_sonikfig,  ROT0, "Z Games",              "Space Liner",                                                      MACHINE_WRONG_COLORS | MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // game runs but screen is completely black due to palette mishandling
+GAME( 199?, rolla,     0,        skylncr,  skylncr,  skylncr_state,  empty_init,     ROT0, "Random Games",         "unknown 'Rolla' slot machine",                                     MACHINE_NO_SOUND | MACHINE_NOT_WORKING ) // internal CPU ROM not dumped
+GAME( 2000?,score5,    0,        skylncr,  score5,   skylncr_state,  init_sonikfig,  ROT0, "Z Games",              "Score 5",                                                          MACHINE_WRONG_COLORS | MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // game runs but screen is completely black due to palette mishandling
+GAME( 2000?,superb2k,  0,        skylncr,  skylncr,  skylncr_state,  init_superb2k,  ROT0, "Random Games",         "Super Butterfly 2000",                                             MACHINE_NO_SOUND | MACHINE_NOT_WORKING ) // encrypted / different CPU type ?
+GAME( 2000, seadevil,  0,        skylncr,  score5,   skylncr_state,  init_sonikfig,  ROT0, "Z Games",              "Sea Devil",                                                        MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // GFX ROM loading is wrong, causing severe GFX glitches
+GAME( 2000, blshark,   0,        skylncr,  skylncr,  skylncr_state,  init_blshark,   ROT0, "MDS Hellas",           "Blue Shark (MDS Hellas)",                                          MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // protection?

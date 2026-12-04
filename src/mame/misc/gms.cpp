@@ -173,7 +173,6 @@ TODO:
   be, Chi not permitted when it should be, other issues)
 - jinpaish move timer runs way too slowly
 - jinpaish seems to play the wrong sound samples?
-- broken title GFX in sglc, yyhm (transparent pen problem?)
 - the newer games seem to use range 0x9e1000-0x9e1fff during gameplay
 - smatch03 has a video system of its own: nothing is ever written to the reel, the
   scroll or the tilemap RAM inherited from super555, 0x900000 is a 32 byte register
@@ -859,6 +858,10 @@ TILE_GET_INFO_MEMBER(gms_3layers_state::get_tile1_info)
 
 uint32_t gms_base_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
+	// Bit 5 of the tile bank register sets the priority between the reels and the
+	// second tilemap, and whichever of the two is underneath is drawn opaque.
+	bitmap.fill(m_palette->black_pen(), cliprect);
+
 	if (m_reels_toggle == 0)
 	{
 		 // TODO: values hardcoded for cots, don't work correctly for magslot. Find the registers!
@@ -873,21 +876,17 @@ uint32_t gms_base_state::screen_update(screen_device &screen, bitmap_ind16 &bitm
 
 		if (BIT(m_tilebank, 5))
 		{
-			for (int i = 3; i >=  0; i--)
-				m_reel_tilemap[i]->set_transparent_pen(0xff);
-			 m_reel_tilemap[0]->draw(screen, bitmap, visible1);
-			 m_reel_tilemap[1]->draw(screen, bitmap, visible2);
-			 m_reel_tilemap[2]->draw(screen, bitmap, visible3);
-			 m_reel_tilemap[3]->draw(screen, bitmap, visible4);
+			 m_reel_tilemap[0]->draw(screen, bitmap, visible1, TILEMAP_DRAW_OPAQUE);
+			 m_reel_tilemap[1]->draw(screen, bitmap, visible2, TILEMAP_DRAW_OPAQUE);
+			 m_reel_tilemap[2]->draw(screen, bitmap, visible3, TILEMAP_DRAW_OPAQUE);
+			 m_reel_tilemap[3]->draw(screen, bitmap, visible4, TILEMAP_DRAW_OPAQUE);
 		}
 
 		if (BIT(m_tilebank, 0))
-			m_tilemap[0]->draw(screen, bitmap, cliprect);
+			m_tilemap[0]->draw(screen, bitmap, cliprect, BIT(m_tilebank, 5) ? 0 : TILEMAP_DRAW_OPAQUE);
 
 		if (!BIT(m_tilebank, 5))
 		{
-			for (int i = 3; i >=  0; i--)
-				m_reel_tilemap[i]->set_transparent_pen(0x00);
 			 m_reel_tilemap[0]->draw(screen, bitmap, visible1);
 			 m_reel_tilemap[1]->draw(screen, bitmap, visible2);
 			 m_reel_tilemap[2]->draw(screen, bitmap, visible3);
@@ -904,19 +903,13 @@ uint32_t gms_base_state::screen_update(screen_device &screen, bitmap_ind16 &bitm
 			m_reel_tilemap[3]->set_scrolly(j, m_scrolly[3][j]);
 
 		if (BIT(m_tilebank, 5))
-		{
-			m_reel_tilemap[3]->draw(screen, bitmap, cliprect);
-			m_reel_tilemap[3]->set_transparent_pen(0xff);
-		}
+			m_reel_tilemap[3]->draw(screen, bitmap, cliprect, TILEMAP_DRAW_OPAQUE);
 
 		if (BIT(m_tilebank, 0))
-			m_tilemap[0]->draw(screen, bitmap, cliprect);
+			m_tilemap[0]->draw(screen, bitmap, cliprect, BIT(m_tilebank, 5) ? 0 : TILEMAP_DRAW_OPAQUE);
 
 		if (!BIT(m_tilebank, 5))
-		{
 			m_reel_tilemap[3]->draw(screen, bitmap, cliprect);
-			m_reel_tilemap[3]->set_transparent_pen(0x00);
-		}
 
 		if (BIT(m_tilebank, 11))
 			if (m_tilemap[1])
@@ -928,7 +921,13 @@ uint32_t gms_base_state::screen_update(screen_device &screen, bitmap_ind16 &bitm
 
 void gms_base_state::tilebank_w(uint16_t data)
 {
+	const uint16_t changed = m_tilebank ^ data;
 	m_tilebank = data;
+
+	// the reel bank is applied when the tiles are fetched, so changing it invalidates them
+	if (BIT(changed, 4))
+		for (auto *reel : m_reel_tilemap)
+			reel->mark_all_dirty();
 
 	// fedcba98 76543210
 	// xxxx              // unknown (never seen set, possibly a 4th tilemap not used by the dumped games?)
