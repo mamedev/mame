@@ -1785,6 +1785,10 @@ void m68000_musashi_device::fpgen_rm_reg(u16 w2)
 
 	fpgen_execute(w2);
 
+	// abandoned on a bus error: the rerun records the command and busy state
+	if (m_mmu_tmp_buserror_occurred)
+		return;
+
 	m_fpu_command = w2;
 	switch (m_fpu_pending_exception)
 	{
@@ -2022,9 +2026,9 @@ void m68000_musashi_device::fpgen_execute(u16 w2)
 			default:    fatalerror("fmove_rm_reg: invalid source specifier %x at %08X\n", src, m_pc-4);
 		}
 
-		// A bus error (such as an MMU page fault) while fetching the operand
-		// ends the instruction before it changes any FPU register.  The fault
-		// handler restarts it, so it must not go on with the failed read's value.
+		// A bus error (such as an MMU page fault) on the operand fetch
+		// abandons the instruction; it runs again after the fault, so the
+		// failed read's value must not reach FPn or FPSR.
 		if (m_mmu_tmp_buserror_occurred)
 			return;
 
