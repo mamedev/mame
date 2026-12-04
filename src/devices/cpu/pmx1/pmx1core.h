@@ -34,8 +34,6 @@ public:
 	auto ta_status() { return m_ta_status_cb.bind(); }
 	auto dac_feed() { return m_dac_feed_cb.bind(); }
 	auto dac_busy() { return m_dac_busy_cb.bind(); }
-	auto port_read() { return m_port_r_cb.bind(); }
-	auto port_write() { return m_port_w_cb.bind(); }
 
 	// signals from the rest of the chip
 	void core_reset_w(int state);
@@ -149,8 +147,10 @@ private:
 	outcome port(thread_state &ts, u32 op);
 
 	const address_space_config m_program_config;
+	const address_space_config m_io_config;
 	memory_access<32, 2, 0, ENDIANNESS_LITTLE>::cache m_cache;
 	memory_access<32, 2, 0, ENDIANNESS_LITTLE>::specific m_program;
+	memory_access<8, 2, -2, ENDIANNESS_LITTLE>::specific m_io;
 
 	devcb_read16 m_implicit_read_cb;
 	devcb_write16 m_implicit_write_cb;
@@ -158,8 +158,6 @@ private:
 	devcb_read64 m_ta_status_cb;
 	devcb_write64 m_dac_feed_cb;
 	devcb_read_line m_dac_busy_cb;
-	devcb_read32 m_port_r_cb;
-	devcb_write32 m_port_w_cb;
 
 	// what the chip tells the core
 	u32 m_reset_vector;

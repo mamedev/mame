@@ -77,6 +77,7 @@
 #define LOG_3D          (1U << 3)
 #define LOG_TA          (1U << 4)
 #define LOG_DAC         (1U << 5)
+#define LOG_2D          (1U << 6)
 
 #define VERBOSE (0)
 #include "logmacro.h"
@@ -340,8 +341,7 @@ void powervr250_device::device_add_mconfig(machine_config &config)
 	m_core->ta_status().set(FUNC(powervr250_device::ta_status_r));
 	m_core->dac_feed().set(FUNC(powervr250_device::dac_feed_w));
 	m_core->dac_busy().set(FUNC(powervr250_device::dac_busy_r));
-	m_core->port_read().set(FUNC(powervr250_device::port_r));
-	m_core->port_write().set(FUNC(powervr250_device::port_w));
+	m_core->set_addrmap(AS_IO, &powervr250_device::port_map);
 }
 
 void powervr250_device::device_start()
@@ -421,7 +421,27 @@ void powervr250_device::device_start()
 	save_item(NAME(m_dac_feeding_count));
 	save_item(NAME(m_dac_after_blank));
 	save_item(NAME(m_dac_showing_count));
-	save_item(NAME(m_2d));
+	save_item(NAME(m_2d.mono_width));
+	save_item(NAME(m_2d.src_pos));
+	save_item(NAME(m_2d.line_start));
+	save_item(NAME(m_2d.line_diagonal));
+	save_item(NAME(m_2d.line_step));
+	save_item(NAME(m_2d.dest_pos));
+	save_item(NAME(m_2d.start));
+	save_item(NAME(m_2d.line_error));
+	save_item(NAME(m_2d.src_a));
+	save_item(NAME(m_2d.src_b));
+	save_item(NAME(m_2d.pitch_a));
+	save_item(NAME(m_2d.pitch_b));
+	save_item(NAME(m_2d.operation));
+	save_item(NAME(m_2d.fill_color));
+	save_item(NAME(m_2d.back_color));
+	save_item(NAME(m_2d.line_color));
+	save_item(NAME(m_2d.clip));
+	save_item(NAME(m_2d.size));
+	save_item(NAME(m_2d.dest));
+	save_item(NAME(m_2d.dest_pitch));
+	save_item(NAME(m_2d.control));
 
 	map_frame_buffer();
 }
@@ -501,7 +521,7 @@ void powervr250_device::device_reset()
 	m_dac_feeding_count = 0;
 	m_dac_after_blank = true;
 	m_dac_showing_count = 0;
-	std::fill(std::begin(m_2d), std::end(m_2d), 0);
+	m_2d = blit_regs();
 	m_dac_timer->adjust(attotime::never);
 }
 
@@ -2587,40 +2607,81 @@ void powervr250_device::dac_feed_w(u64 data)
 //  2D core
 //**************************************************************************
 
-u32 powervr250_device::port_r(offs_t offset)
+void powervr250_device::port_map(address_map &map)
 {
-	// TODO: the MK6 code asks port register ff, with a number or an address, after it writes the control of an operation
-	// there, and port register 54 now and then
+	// the MK6 microcode also writes ports 00-0d, 21, 22, 25, 29-2d, 35, 39, 3a, 3c, 3d, 40, 43-4a, 4c, 50, 51, 56-58, e3
+	// and fe, and asks ports 51, 54 and 63; what they do is not known
+	map(0x00, 0xff).rw(FUNC(powervr250_device::port_unknown_r), FUNC(powervr250_device::port_unknown_w));
+	map(0x23, 0x23).lw32(NAME([this] (u32 data) { m_2d.mono_width = data; }));
+	map(0x24, 0x24).lw32(NAME([this] (u32 data) { m_2d.src_pos = data; }));
+	map(0x31, 0x31).lw32(NAME([this] (u32 data) { m_2d.line_start = data; }));
+	map(0x32, 0x32).lw32(NAME([this] (u32 data) { m_2d.line_diagonal = data; }));
+	map(0x33, 0x33).lw32(NAME([this] (u32 data) { m_2d.line_step = data; }));
+	map(0x34, 0x34).lw32(NAME([this] (u32 data) { m_2d.dest_pos = data; }));
+	map(0x38, 0x38).w(FUNC(powervr250_device::blit_start_w));
+	map(0x3b, 0x3b).lw32(NAME([this] (u32 data) { m_2d.line_error = data; }));
+	map(0x3e, 0x3e).lw32(NAME([this] (u32 data) { m_2d.src_a = data; }));
+	map(0x3f, 0x3f).lw32(NAME([this] (u32 data) { m_2d.src_b = data; }));
+	map(0x41, 0x41).lw32(NAME([this] (u32 data) { m_2d.pitch_a = data; }));
+	map(0x42, 0x42).lw32(NAME([this] (u32 data) { m_2d.pitch_b = data; }));
+	map(0x4b, 0x4b).lw32(NAME([this] (u32 data) { m_2d.operation = data; }));
+	map(0x4d, 0x4d).lw32(NAME([this] (u32 data) { m_2d.fill_color = data; }));
+	map(0x4e, 0x4e).lw32(NAME([this] (u32 data) { m_2d.back_color = data; }));
+	map(0x4f, 0x4f).lw32(NAME([this] (u32 data) { m_2d.line_color = data; }));
+	map(0x52, 0x52).lw32(NAME([this] (u32 data) { m_2d.clip = data; }));
+	map(0x53, 0x53).lw32(NAME([this] (u32 data) { m_2d.size = data; }));
+	map(0x54, 0x54).lw32(NAME([this] (u32 data) { m_2d.dest = data; }));
+	map(0x55, 0x55).lw32(NAME([this] (u32 data) { m_2d.dest_pitch = data; }));
+	map(0xff, 0xff).r(FUNC(powervr250_device::blit_sync_r)).lw32(NAME([this] (u32 data) { m_2d.control = data; }));
+}
+
+u32 powervr250_device::port_unknown_r(offs_t offset)
+{
+	if (!machine().side_effects_disabled())
+		LOGMASKED(LOG_2D, "%s: ask of port %02x is not known\n", machine().describe_context(), offset);
 	return 0;
 }
 
-void powervr250_device::port_w(offs_t offset, u32 data)
+void powervr250_device::port_unknown_w(offs_t offset, u32 data)
 {
-	m_2d[offset & 0xff] = data;
-	if ((offset & 0xff) == P2D_START)
-		draw_2d();
+	LOGMASKED(LOG_2D, "%s: port %02x = %08x is not known\n", machine().describe_context(), offset, data);
+}
+
+u32 powervr250_device::blit_sync_r()
+{
+	// The MK6 microcode asks port ff once before it sets up each 2D operation, and never looks at the answer: it does not
+	// poll a FIFO flag. The ask is taken to hold the thread until the 2D core can take another operation.
+	// TODO: operations are drawn at once when they are started, so the ask never has to wait; a 2D core that takes time
+	// would hold the thread here
+	return 0;
+}
+
+void powervr250_device::blit_start_w(u32 data)
+{
+	m_2d.start = data;
+	draw_2d();
 }
 
 void powervr250_device::draw_2d()
 {
 	// the operation is done at once, as soon as it is started
 	const u32 mask = m_vram_size - 1;
-	const u32 lines = m_2d[P2D_START] & 0xffff;
-	const u32 width = m_2d[P2D_SIZE] >> 16;
-	const u32 x = m_2d[P2D_DEST_POS] >> 16, y = m_2d[P2D_DEST_POS] & 0xffff;
-	const u32 sx = m_2d[P2D_SRC_POS] >> 16, sy = m_2d[P2D_SRC_POS] & 0xffff;
+	const u32 lines = m_2d.start & 0xffff;
+	const u32 width = m_2d.size >> 16;
+	const u32 x = m_2d.dest_pos >> 16, y = m_2d.dest_pos & 0xffff;
+	const u32 sx = m_2d.src_pos >> 16, sy = m_2d.src_pos & 0xffff;
 	// bit 16 of a pitch register is set by the MK6 code for some operations and is not part of the pitch
 	// FIXME: what bit 16 of a pitch means is not known
-	const u32 dest_pitch = m_2d[P2D_DEST_PITCH] & 0xffff, pitch_a = m_2d[P2D_PITCH_A] & 0xffff, pitch_b = m_2d[P2D_PITCH_B] & 0xffff;
-	const u32 operation = m_2d[P2D_OPERATION];
+	const u32 dest_pitch = m_2d.dest_pitch & 0xffff, pitch_a = m_2d.pitch_a & 0xffff, pitch_b = m_2d.pitch_b & 0xffff;
+	const u32 operation = m_2d.operation;
 	switch (operation >> 28)
 	{
 	case 2:
 		// copy, with the positions and the width in bytes
 		for (u32 line = 0; line < lines; line++)
 		{
-			const u32 to = m_2d[P2D_DEST] + (y + line) * dest_pitch + x;
-			const u32 from = m_2d[P2D_SRC_A] + (sy + line) * pitch_a + sx;
+			const u32 to = m_2d.dest + (y + line) * dest_pitch + x;
+			const u32 from = m_2d.src_a + (sy + line) * pitch_a + sx;
 			settle(to & mask, width);
 			for (u32 i = 0; i < width; i++)
 			{
@@ -2637,9 +2698,9 @@ void powervr250_device::draw_2d()
 		// FIXME: the rounding of the blend is not known
 		for (u32 line = 0; line < lines; line++)
 		{
-			const u32 to = m_2d[P2D_DEST] + (y + line) * dest_pitch + x * 4;
-			const u32 back = m_2d[P2D_SRC_A] + (y + line) * pitch_a + x * 4;
-			const u32 front = m_2d[P2D_SRC_B] + (sy + line) * pitch_b + sx * 4;
+			const u32 to = m_2d.dest + (y + line) * dest_pitch + x * 4;
+			const u32 back = m_2d.src_a + (y + line) * pitch_a + x * 4;
+			const u32 front = m_2d.src_b + (sy + line) * pitch_b + sx * 4;
 			settle(to & mask, width * 4);
 			for (u32 i = 0; i < width; i++)
 			{
@@ -2668,23 +2729,23 @@ void powervr250_device::draw_2d()
 			// for its text (000208cc), and the known games look the same with the clear bits left alone
 			// FIXME: the bits start two bytes past the address in source B, which the MK6 code points at the last two bytes
 			// of the header of its glyphs; how the chip is told to pass over them is not known (the source position is 0)
-			const u32 bits = m_2d[P2D_SRC_B] + 2;
-			const u32 row_bytes = ((m_2d[P2D_MONO_WIDTH] & 0xffff) + 7) / 8;
-			const bool opaque = BIT(m_2d[P2D_CONTROL], 11);
-			const u32 clip_width = m_2d[P2D_CLIP] & 0xffff, clip_height = m_2d[P2D_CLIP] >> 16;
+			const u32 bits = m_2d.src_b + 2;
+			const u32 row_bytes = ((m_2d.mono_width & 0xffff) + 7) / 8;
+			const bool opaque = BIT(m_2d.control, 11);
+			const u32 clip_width = m_2d.clip & 0xffff, clip_height = m_2d.clip >> 16;
 			for (u32 line = 0; line < lines; line++)
 			{
 				if (y + line >= clip_height)
 					break;
-				const u32 to = m_2d[P2D_DEST] + (y + line) * dest_pitch + x * 4;
+				const u32 to = m_2d.dest + (y + line) * dest_pitch + x * 4;
 				settle(to & mask, width * 4);
 				for (u32 i = 0; (i < width) && (x + i < clip_width); i++)
 				{
 					const u32 s = (bits + line * row_bytes + i / 8) & mask;
 					if (BIT(m_vram[s >> 2], (s & 3) * 8 + (~i & 7)))
-						m_vram[((to + i * 4) & mask) >> 2] = m_2d[P2D_FILL_COLOR];
+						m_vram[((to + i * 4) & mask) >> 2] = m_2d.fill_color;
 					else if (opaque)
-						m_vram[((to + i * 4) & mask) >> 2] = m_2d[P2D_BACK_COLOR];
+						m_vram[((to + i * 4) & mask) >> 2] = m_2d.back_color;
 				}
 				written(to & mask, width * 4);
 			}
@@ -2694,11 +2755,11 @@ void powervr250_device::draw_2d()
 		{
 			// copy of source B, the high half of the start register the number of 64-bit words of each line; the MK6
 			// code moves frames of symbol animations with it
-			const u32 words = m_2d[P2D_START] >> 16;
+			const u32 words = m_2d.start >> 16;
 			for (u32 line = 0; line < lines; line++)
 			{
-				const u32 to = m_2d[P2D_DEST] + (y + line) * dest_pitch + x * 4;
-				const u32 from = m_2d[P2D_SRC_B] + (sy + line) * pitch_b + sx * 4;
+				const u32 to = m_2d.dest + (y + line) * dest_pitch + x * 4;
+				const u32 from = m_2d.src_b + (sy + line) * pitch_b + sx * 4;
 				settle(to & mask, words * 8);
 				for (u32 i = 0; i < words * 2; i++)
 					m_vram[((to + i * 4) & mask) >> 2] = m_vram[((from + i * 4) & mask) >> 2];
@@ -2714,10 +2775,10 @@ void powervr250_device::draw_2d()
 		// fill, in pixels of 32 bits
 		for (u32 line = 0; line < lines; line++)
 		{
-			const u32 to = m_2d[P2D_DEST] + (y + line) * dest_pitch + x * 4;
+			const u32 to = m_2d.dest + (y + line) * dest_pitch + x * 4;
 			settle(to & mask, width * 4);
 			for (u32 i = 0; i < width; i++)
-				m_vram[((to + i * 4) & mask) >> 2] = m_2d[P2D_FILL_COLOR];
+				m_vram[((to + i * 4) & mask) >> 2] = m_2d.fill_color;
 			written(to & mask, width * 4);
 		}
 		break;
@@ -2726,22 +2787,22 @@ void powervr250_device::draw_2d()
 		{
 			// line, a pixel of 32 bits at a time, moving along the main axis while the error term is negative and
 			// diagonally otherwise
-			const u32 count = m_2d[P2D_START] >> 16;
-			const s64 diagonal_add = s16(m_2d[P2D_LINE_ERROR]);
+			const u32 count = m_2d.start >> 16;
+			const s64 diagonal_add = s16(m_2d.line_error);
 			const s64 step_add = diagonal_add + 2 * (s64(count) - 1);
-			s64 error = s16(m_2d[P2D_START]);
-			s32 px = s16(m_2d[P2D_LINE_START] >> 16), py = s16(m_2d[P2D_LINE_START]);
-			const s32 clip_width = m_2d[P2D_CLIP] & 0xffff, clip_height = m_2d[P2D_CLIP] >> 16;
+			s64 error = s16(m_2d.start);
+			s32 px = s16(m_2d.line_start >> 16), py = s16(m_2d.line_start);
+			const s32 clip_width = m_2d.clip & 0xffff, clip_height = m_2d.clip >> 16;
 			for (u32 i = 0; i < count; i++)
 			{
 				if ((px >= 0) && (py >= 0) && (px < clip_width) && (py < clip_height))
 				{
-					const u32 to = (m_2d[P2D_DEST] + py * dest_pitch + px * 4) & mask;
+					const u32 to = (m_2d.dest + py * dest_pitch + px * 4) & mask;
 					settle(to, 4);
-					m_vram[to >> 2] = m_2d[P2D_LINE_COLOR];
+					m_vram[to >> 2] = m_2d.line_color;
 					written(to, 4);
 				}
-				const u32 step = (error >= 0) ? m_2d[P2D_LINE_DIAGONAL] : m_2d[P2D_LINE_STEP];
+				const u32 step = (error >= 0) ? m_2d.line_diagonal : m_2d.line_step;
 				px += s16(step >> 16);
 				py += s16(step);
 				error += (error >= 0) ? diagonal_add : step_add;

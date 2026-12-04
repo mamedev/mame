@@ -90,14 +90,13 @@ DEFINE_DEVICE_TYPE(PMX1CORE, pmx1core_device, "pmx1core", "VideoLogic PMX1 prima
 pmx1core_device::pmx1core_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
 	cpu_device(mconfig, PMX1CORE, tag, owner, clock),
 	m_program_config("program", ENDIANNESS_LITTLE, 32, 32, 0),
+	m_io_config("io", ENDIANNESS_LITTLE, 32, 8, -2),
 	m_implicit_read_cb(*this, 0),
 	m_implicit_write_cb(*this),
 	m_ta_instruction_cb(*this),
 	m_ta_status_cb(*this, 0),
 	m_dac_feed_cb(*this),
 	m_dac_busy_cb(*this, 0),
-	m_port_r_cb(*this, 0),
-	m_port_w_cb(*this),
 	m_reset_vector(0),
 	m_fb_offset(0),
 	m_in_reset(false),
@@ -109,6 +108,7 @@ void pmx1core_device::device_start()
 {
 	space(AS_PROGRAM).cache(m_cache);
 	space(AS_PROGRAM).specific(m_program);
+	space(AS_IO).specific(m_io);
 
 	std::fill(std::begin(m_reg), std::end(m_reg), 0);
 	m_current = 0;
@@ -180,7 +180,9 @@ u32 pmx1core_device::execute_max_cycles() const noexcept
 
 device_memory_interface::space_config_vector pmx1core_device::memory_space_config() const
 {
-	return space_config_vector{ std::make_pair(AS_PROGRAM, &m_program_config) };
+	return space_config_vector{
+			std::make_pair(AS_PROGRAM, &m_program_config),
+			std::make_pair(AS_IO, &m_io_config) };
 }
 
 void pmx1core_device::state_string_export(const device_state_entry &entry, std::string &str) const
@@ -1064,20 +1066,20 @@ pmx1core_device::outcome pmx1core_device::port(thread_state &ts, u32 op)
 		else
 		{
 			// an address register or a data register is written to a port register: one port register keeps
-			// the value, and the other stores what was kept at the address written to it; the others belong to the
-			// rest of the chip
+			// the value, and the other stores what was kept at the address written to it; the others are in the I/O
+			// space, which the rest of the chip maps
 			if (BIT(op, 0, 3) || !BIT(op, 4))
 				return outcome::UNKNOWN;
 			const u32 port = BIT(op, 6, 8);
 			if (!BIT(op, 5))
 			{
 				// with bit 5 clear a data register goes to a port register and what the port register gives back is
-				// read as unit 8 register 0 (the MK6 code does it with 0xff and 0x54)
+				// read as unit 8 register 0 (the MK6 code does it with ports 51, 54, 63 and ff)
 				// TODO: what the port register does with the value is not known; it is not stored, as the MK6 code sends
 				// port register ff numbers and addresses this way, not the control that it writes there with bit 5 set
 				if (!BIT(op, 3))
 					return outcome::UNKNOWN;
-				ts.port_answer = m_port_r_cb(port);
+				ts.port_answer = m_io.read_dword(port);
 				return outcome::DONE;
 			}
 			const u32 value = BIT(op, 3) ? reg(1, d) : reg(3, d & 15);
@@ -1090,7 +1092,7 @@ pmx1core_device::outcome pmx1core_device::port(thread_state &ts, u32 op)
 				m_latch = value;
 				break;
 			default:
-				m_port_w_cb(port, value);
+				m_io.write_dword(port, value);
 				break;
 			}
 		}
