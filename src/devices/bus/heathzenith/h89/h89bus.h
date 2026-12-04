@@ -298,6 +298,9 @@ protected:
 	void set_cpu_clock(u32 clock);
 	void set_bus_clock(u32 clock);
 
+	// wait states, in CPU cycles, added to every I/O read and write
+	void set_io_wait_states(u8 cycles);
+
 private:
 	h89bus_cpu_board_mod_slot_device *m_slot;
 };
@@ -410,6 +413,9 @@ public:
 	// CPU clock frequency in Hz, set by the installed modification
 	auto out_cpu_clock_callback() { return m_out_cpu_clock_cb.bind(); }
 
+	// wait states, in CPU cycles, added to every I/O operation by the installed modification
+	auto out_io_wait_callback() { return m_out_io_wait_cb.bind(); }
+
 protected:
 	h89bus_cpu_board_mod_slot_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
 
@@ -423,8 +429,10 @@ protected:
 
 private:
 	void set_cpu_clock(u32 clock) { m_out_cpu_clock_cb(clock); }
+	void set_io_wait_states(u8 cycles) { m_out_io_wait_cb(cycles); }
 
 	devcb_write32 m_out_cpu_clock_cb;
+	devcb_write8 m_out_io_wait_cb;
 };
 
 // device type declaration
@@ -749,6 +757,12 @@ inline void device_h89bus_cpu_board_mod_interface::set_cpu_clock(u32 clock)
 inline void device_h89bus_cpu_board_mod_interface::set_bus_clock(u32 clock)
 {
 	h89bus().set_clock(clock);
+}
+
+inline void device_h89bus_cpu_board_mod_interface::set_io_wait_states(u8 cycles)
+{
+	assert(m_slot);
+	m_slot->set_io_wait_states(cycles);
 }
 
 // device type declaration
