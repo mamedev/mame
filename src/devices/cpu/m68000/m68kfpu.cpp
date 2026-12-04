@@ -2029,6 +2029,7 @@ void m68000_musashi_device::fpgen_execute(u16 w2)
 		// When instruction restart is on, a bus error (such as an MMU page
 		// fault) on the operand fetch abandons the instruction; it runs again
 		// after the fault, so the failed read's value must not reach FPn or FPSR.
+		// This is the same test execute_run uses to rerun the instruction.
 		if (m_can_instruction_restart && m_mmu_tmp_buserror_occurred)
 			return;
 
