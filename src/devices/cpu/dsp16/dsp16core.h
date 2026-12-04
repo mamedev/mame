@@ -26,6 +26,8 @@ public:
 	// execution state helpers
 	constexpr bool icount_remaining() const { return 0 < icount; }
 	void decrement_icount() { --icount; }
+	flags &set_predicate(flags predicate) { return exec_flags = (exec_flags & ~FLAGS_PRED_MASK) | (predicate & FLAGS_PRED_MASK); }
+	flags &set_iack(flags iack) { return exec_flags = (exec_flags & ~FLAGS_IACK_MASK) | (iack & FLAGS_IACK_MASK); }
 
 	// XAAU helpers
 	constexpr u16 xaau_next_pc() const { return (xaau_pc & XAAU_I_EXT) | ((xaau_pc + 1) & XAAU_I_MASK); }
@@ -70,6 +72,34 @@ public:
 	constexpr bool dau_psw_llv() const { return bool(BIT(dau_psw, 13)); }
 	constexpr bool dau_psw_lmv() const { return bool(BIT(dau_psw, 12)); }
 
+	// serial I/O
+	bool sio_ld_ick() const { return !BIT(sio_sioc, 9); }
+	bool sio_ld_ock() const { return bool(BIT(sio_sioc, 9)); }
+	bool sio_lsb_first() const { return !BIT(sio_sioc, 6); }
+	bool sio_msb_first() const { return bool(BIT(sio_sioc, 6)); }
+	bool sio_old_active() const { return bool(BIT(sio_sioc, 5)); }
+	bool sio_ild_active() const { return bool(BIT(sio_sioc, 4)); }
+	bool sio_ock_active() const { return bool(BIT(sio_sioc, 3)); }
+	bool sio_ick_active() const { return bool(BIT(sio_sioc, 2)); }
+	unsigned sio_olen() const { return BIT(sio_sioc, 1) ? 8U : 16U; }
+	unsigned sio_ilen() const { return BIT(sio_sioc, 0) ? 8U : 16U; }
+
+	// parallel I/O
+	u16 pio_strobe() const { return ((pio_pioc >> 13) & 0x0003U) + 1; }
+	bool pio_pods_active() const { return bool(BIT(pio_pioc, 12)); }
+	bool pio_pids_active() const { return bool(BIT(pio_pioc, 11)); }
+	bool pio_sc_mode() const { return bool(BIT(pio_pioc, 10)); }
+	bool pio_ibf_enable() const { return bool(BIT(pio_pioc, 9)); }
+	bool pio_obe_enable() const { return bool(BIT(pio_pioc, 8)); }
+	bool pio_pids_enable() const { return bool(BIT(pio_pioc, 7)); }
+	bool pio_pods_enable() const { return bool(BIT(pio_pioc, 6)); }
+	bool pio_int_enable() const { return bool(BIT(pio_pioc, 5)); }
+	bool pio_ibf_status() const { return bool(BIT(pio_pioc, 4)); }
+	bool pio_obe_status() const { return bool(BIT(pio_pioc, 3)); }
+	bool pio_pids_status() const { return bool(BIT(pio_pioc, 2)); }
+	bool pio_pods_status() const { return bool(BIT(pio_pioc, 1)); }
+	bool pio_int_status() const { return bool(BIT(pio_pioc, 0)); }
+
 	// opcode field handling
 	constexpr s16 op_xaau_increment(u16 op) const { return op_x(op) ? xaau_i : 1; }
 	u16 &op_yaau_r(u16 op) { return yaau_r[(op >> 2) & 0x0003U]; }
@@ -82,7 +112,18 @@ public:
 	u16 const   yaau_sign;
 
 	// execution state
-	int     icount = 0;
+	int         icount = 0;
+	phase       exec_phase = phase::PURGE;
+	u32         int_enable[2] = { 0U, 0U };
+	flags       exec_flags = FLAGS_NONE;
+	u32         cache_ptr = 0U;
+	u32         cache_limit = 0U;
+	u32         cache_iterations = 0U;
+	u16         cache[16] = { 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U };
+
+	// line states
+	u32         int_in = CLEAR_LINE;            // external interrupt request
+	u32         iack_out = 1U;                  // asserted (low) while servicing interrupt
 
 	// XAAU - ROM Address Arithmetic Unit
 	u16         xaau_pc = 0U;                   // 16 bits unsigned
@@ -107,6 +148,23 @@ public:
 	u8          dau_auc = 0U;                   // 7 bits unsigned
 	u16         dau_psw = 0U;                   // 16 bits
 	s16         dau_temp = 0;                   // 16 bits
+
+	// SIO - Serial I/O
+	u32         sio_sioc = 0U;                  // 10 bits
+	u32         sio_clk = 1U;
+	u32         sio_clk_div = 0U;
+	u32         sio_clk_res = 0U;
+
+	// PIO - Parallel I/O
+	u16         pio_pioc = 0U;                  // 16 bits
+	u32         pio_pids_cnt = 0U;
+	u32         pio_pods_cnt = 0U;
+
+	// fake registers for the debugger
+	u16         st_pcbase = 0U;
+
+	// callback parameter area
+	u32         cb_param = 0U;
 
 private:
 	// internal helpers

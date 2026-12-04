@@ -54,9 +54,20 @@ dsp16_device_base::recompiler::recompiler(dsp16_device_base &host, u32 flags)
 {
 	(void)m_host;
 
-	m_uml.initialize(flags, 2, 16, 0, COMPILE_FORWARDS_BYTES);
+	m_uml.initialize(flags, 3, 16, 0, COMPILE_FORWARDS_BYTES);
 	m_core.reset(m_uml.cache_alloc_near<core_state>(host.m_yaau_bits));
 
+	m_uml.symbol_add(&m_core->icount, sizeof(m_core->icount), "icount");
+	m_uml.symbol_add(&m_core->exec_phase, sizeof(m_core->exec_phase), "phase");
+	m_uml.symbol_add(&m_core->int_enable, sizeof(m_core->int_enable), "int_enable");
+	m_uml.symbol_add(&m_core->exec_flags, sizeof(m_core->exec_flags), "flags");
+	m_uml.symbol_add(&m_core->cache_ptr, sizeof(m_core->cache_ptr), "cache_ptr");
+	m_uml.symbol_add(&m_core->cache_limit, sizeof(m_core->cache_limit), "cache_limit");
+	m_uml.symbol_add(&m_core->cache_iterations, sizeof(m_core->cache_iterations), "cache_iterations");
+	m_uml.symbol_add(&m_core->cache, sizeof(m_core->cache), "cache");
+
+	m_uml.symbol_add(&m_core->int_in, sizeof(m_core->int_in), "int_in");
+	m_uml.symbol_add(&m_core->iack_out, sizeof(m_core->iack_out), "iack_out");
 	m_uml.symbol_add(&m_core->xaau_pc, sizeof(m_core->xaau_pc), "pc");
 	m_uml.symbol_add(&m_core->xaau_pt, sizeof(m_core->xaau_pt), "pt");
 	m_uml.symbol_add(&m_core->xaau_pr, sizeof(m_core->xaau_pr), "pr");
@@ -83,6 +94,21 @@ dsp16_device_base::recompiler::recompiler(dsp16_device_base &host, u32 flags)
 	m_uml.symbol_add(&m_core->dau_auc, sizeof(m_core->dau_auc), "auc");
 	m_uml.symbol_add(&m_core->dau_psw, sizeof(m_core->dau_psw), "psw");
 	m_uml.symbol_add(&m_core->dau_temp, sizeof(m_core->dau_temp), "temp");
+
+	m_uml.symbol_add(&m_core->sio_sioc, sizeof(m_core->sio_sioc), "sioc");
+	m_uml.symbol_add(&m_core->sio_clk, sizeof(m_core->sio_clk), "sio_clk");
+	m_uml.symbol_add(&m_core->sio_clk_div, sizeof(m_core->sio_clk_div), "sio_clk_div");
+	m_uml.symbol_add(&m_core->sio_clk_res, sizeof(m_core->sio_clk_res), "sio_clk_res");
+
+	m_uml.symbol_add(&m_core->pio_pioc, sizeof(m_core->pio_pioc), "pioc");
+	m_uml.symbol_add(&m_core->pio_pids_cnt, sizeof(m_core->pio_pids_cnt), "pio_pids_cnt");
+	m_uml.symbol_add(&m_core->pio_pods_cnt, sizeof(m_core->pio_pods_cnt), "pio_pods_cnt");
+
+	m_uml.symbol_add(&m_core->st_pcbase, sizeof(m_core->st_pcbase), "st_pcbase");
+
+	m_uml.symbol_add(&m_core->cb_param, sizeof(m_core->cb_param), "cb_param");
+
+	m_uml.symbol_add(&m_host.m_workram[0], m_host.m_workram.bytes(), "workram");
 }
 
 dsp16_device_base::recompiler::~recompiler()

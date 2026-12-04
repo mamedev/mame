@@ -19,6 +19,7 @@
 class dsp16_device_base : public cpu_device, protected dsp16_disassembler::cpu
 {
 public:
+	// control lines
 	void exm_w(int state);
 
 	// interrupt output callbacks
@@ -43,24 +44,24 @@ public:
 	auto pods_cb() { return m_pods_cb.bind(); }
 
 	// interrupt outputs
-	int iack_r() { return m_iack_out; }
+	int iack_r() noexcept;
 
 	// serial outputs
-	int ick_r() { return sio_ick_active() ? m_sio_clk : 1; }
-	int ild_r() { return sio_ild_active() ? m_sio_ld : 1; }
-	int do_r() { return m_do_out; }
-	int ock_r() { return sio_ock_active() ? m_sio_clk : 1; }
-	int old_r() { return sio_old_active() ? m_sio_ld : 1; }
-	int ose_r() { return m_ose_out; }
+	int ick_r() noexcept;
+	int ild_r() noexcept;
+	int do_r() noexcept { return m_do_out; }
+	int ock_r() noexcept;
+	int old_r() noexcept;
+	int ose_r() noexcept { return m_ose_out; }
 
 	// high-level passive parallel I/O handlers
 	u16 pio_r();
 	void pio_w(u16 data);
 
 	// parallel I/O outputs
-	int psel_r() { return m_psel_out; }
-	int pids_r() { return m_pids_out; }
-	int pods_r() { return m_pods_out; }
+	int psel_r() noexcept { return m_psel_out; }
+	int pids_r() noexcept { return m_pids_out; }
+	int pods_r() noexcept { return m_pods_out; }
 
 protected:
 	// construction/destruction
@@ -114,12 +115,6 @@ private:
 		DSP16_YH, DSP16_A0H, DSP16_A1H, DSP16_YL, DSP16_A0L, DSP16_A1L
 	};
 
-	// recompiler setup
-	enum : size_t
-	{
-		CACHE_SIZE = 1U * 1024 * 1024
-	};
-
 	// masks for registers that aren't power-of-two sizes
 	enum : s16
 	{
@@ -136,8 +131,8 @@ private:
 
 	// execution state
 	enum class cache : u8 { NONE, LOAD, EXECUTE };
-	enum class phase : u8 { PURGE, OP1, OP2, PREFETCH };
-	enum flags : u8
+	enum class phase : u32 { PURGE, OP1, OP2, PREFETCH };
+	enum flags : u32
 	{
 		FLAGS_PRED_NONE     = 0x00U,
 		FLAGS_PRED_TRUE     = 0x01U,
@@ -196,13 +191,12 @@ private:
 	// inline helpers
 	static bool op_interruptible(u16 op);
 	bool check_predicate();
-	flags &set_predicate(flags predicate) { return m_flags = (m_flags & ~FLAGS_PRED_MASK) | (predicate & FLAGS_PRED_MASK); }
-	flags &set_iack(flags iack) { return m_flags = (m_flags & ~FLAGS_IACK_MASK) | (iack & FLAGS_IACK_MASK); }
 	u16 &set_xaau_pc_offset(u16 offset);
 	s16 get_r(u16 op);
 	void set_r(u16 op, s16 value);
 	s64 dau_saturate(u16 a) const;
 	bool op_dau_con(u16 op, bool inc);
+	void update_iack_out();
 
 	// opcode field handling
 	static constexpr u16 op_ja(u16 op) { return op & 0x0fffU; }
@@ -218,39 +212,17 @@ private:
 	static constexpr u16 op_k(u16 op) { return op & 0x007fU; }
 
 	// serial I/O
-	bool sio_ld_ick() const { return !BIT(m_sio_sioc, 9); }
-	bool sio_ld_ock() const { return bool(BIT(m_sio_sioc, 9)); }
-	bool sio_lsb_first() const { return !BIT(m_sio_sioc, 6); }
-	bool sio_msb_first() const { return bool(BIT(m_sio_sioc, 6)); }
-	bool sio_old_active() const { return bool(BIT(m_sio_sioc, 5)); }
-	bool sio_ild_active() const { return bool(BIT(m_sio_sioc, 4)); }
-	bool sio_ock_active() const { return bool(BIT(m_sio_sioc, 3)); }
-	bool sio_ick_active() const { return bool(BIT(m_sio_sioc, 2)); }
-	unsigned sio_olen() const { return BIT(m_sio_sioc, 1) ? 8U : 16U; }
-	unsigned sio_ilen() const { return BIT(m_sio_sioc, 0) ? 8U : 16U; }
 	void sio_sioc_write(u16 value);
 	void sio_ick_active_edge();
 	void sio_ock_active_edge();
 	void sio_step_ld_div();
 
 	// parallel I/O
-	u16 pio_strobe() const { return ((m_pio_pioc >> 13) & 0x0003U) + 1; }
-	bool pio_pods_active() const { return bool(BIT(m_pio_pioc, 12)); }
-	bool pio_pids_active() const { return bool(BIT(m_pio_pioc, 11)); }
-	bool pio_sc_mode() const { return bool(BIT(m_pio_pioc, 10)); }
-	bool pio_ibf_enable() const { return bool(BIT(m_pio_pioc, 9)); }
-	bool pio_obe_enable() const { return bool(BIT(m_pio_pioc, 8)); }
-	bool pio_pids_enable() const { return bool(BIT(m_pio_pioc, 7)); }
-	bool pio_pods_enable() const { return bool(BIT(m_pio_pioc, 6)); }
-	bool pio_int_enable() const { return bool(BIT(m_pio_pioc, 5)); }
-	bool pio_ibf_status() const { return bool(BIT(m_pio_pioc, 4)); }
-	bool pio_obe_status() const { return bool(BIT(m_pio_pioc, 3)); }
-	bool pio_pids_status() const { return bool(BIT(m_pio_pioc, 2)); }
-	bool pio_pods_status() const { return bool(BIT(m_pio_pioc, 1)); }
-	bool pio_int_status() const { return bool(BIT(m_pio_pioc, 0)); }
 	void pio_pioc_write(u16 value);
 	u16 pio_pdx_read(u16 sel);
 	void pio_pdx_write(u16 sel, u16 value);
+	void pio_pids_active_edge();
+	void pio_pods_active_edge();
 
 	// interrupt callbacks
 	devcb_write_line            m_iack_cb;
@@ -282,17 +254,10 @@ private:
 
 	// execution state
 	cache       m_cache_mode;
-	phase       m_phase;
-	u8          m_int_enable[2];
-	flags       m_flags;
-	u8          m_cache_ptr, m_cache_limit, m_cache_iterations;
-	u16         m_cache[16];
 	u16         m_rom_data;
 
 	// line states
 	u8          m_exm_in;       // internal ROM disabled when low
-	u8          m_int_in;       // external interrupt request
-	u8          m_iack_out;     // asserted (low) while servicing interrupt
 
 	// serial I/O line states
 	u8          m_ick_in;       // data input clock - sampled on rising edge
@@ -308,27 +273,19 @@ private:
 	u8          m_pods_out;     // parallel output data strobe
 
 	// SIO - Serial I/O
-	u16         m_sio_sioc;     // 10 bits
 	u16         m_sio_obuf;     // 16 bits
 	u16         m_sio_osr;      // 16 bits
 	u16         m_sio_ofsr;     // 16 bits
-	u8          m_sio_clk;
-	u8          m_sio_clk_div;
-	u8          m_sio_clk_res;
 	u8          m_sio_ld;
 	u8          m_sio_ld_div;
 	sio_flags   m_sio_flags;
 
 	// PIO - Parallel I/O
-	u16         m_pio_pioc;     // 16 bits
 	u16         m_pio_pdx_in;   // 16 bits
 	u16         m_pio_pdx_out;  // 16 bits
-	u8          m_pio_pids_cnt;
-	u8          m_pio_pods_cnt;
 
 	// fake registers for the debugger
 	u16         m_cache_pcbase;
-	u16         m_st_pcbase;
 	u16         m_st_genflags;
 	s16         m_st_yh, m_st_ah[2];
 	u16         m_st_yl, m_st_al[2];

@@ -135,12 +135,10 @@ inline void dsp16_device_base::core_state::dau_f2(u16 op)
 		d = dau_get_p_aligned();
 		break;
 	case 0x9: // aDh = aSh + 1
-		d = s64(s32(u32(u64(s)) & ~((u32(1) << 16) - 1))) + (s32(1) << 16);
-		if (BIT(dau_auc, op_s(op) + 4))
-			d |= op_dau_ad(op) & ((s64(1) << 16) - 1);
+		d = (s + (s32(1) << 16)) & ~((s64(1) << 16) - 1);
 		break;
 	case 0xa: // Reserved
-		throw emu_fatalerror("DSP16: reserved F2 value %01X (PC = %04X)\n", op_f2(op), xaau_pc/*FIXME: st_pcbase*/);
+		throw emu_fatalerror("DSP16: reserved F2 value %01X (PC = %04X)\n", op_f2(op), st_pcbase);
 	case 0xb: // aD = rnd(aS)
 		// FIXME: behaviour is not clear
 		// p 3-13: "Round upper 20 bits of accumulator."
@@ -170,7 +168,7 @@ inline s64 &dsp16_device_base::core_state::dau_set_atx(u16 op, s16 value)
 	s64 &at(op_dau_at(op));
 	if (op_x(op))
 	{
-		bool const clear(!BIT(dau_psw, 4 + op_d(~op)));
+		bool const clear(!BIT(dau_auc, 4 + op_d(~op)));
 		return at = s32((u32(u16(value)) << 16) | u32(clear ? u16(0) : u16(u64(at))));
 	}
 	else
@@ -182,7 +180,7 @@ inline s64 &dsp16_device_base::core_state::dau_set_atx(u16 op, s16 value)
 inline s64 &dsp16_device_base::core_state::dau_set_at(u16 op, s16 value)
 {
 	s64 &at(op_dau_at(op));
-	bool const clear(!BIT(dau_psw, 4 + op_d(~op)));
+	bool const clear(!BIT(dau_auc, 4 + op_d(~op)));
 	return at = s32((u32(u16(value)) << 16) | u32(clear ? u16(0) : u16(u64(at))));
 }
 
@@ -193,7 +191,7 @@ inline s64 &dsp16_device_base::core_state::dau_set_at(u16 op, s16 value)
 inline u64 dsp16_device_base::core_state::dau_get_p_aligned() const
 {
 	// TODO: manual is contradictory
-	// p 2-10: "Bits 1 and 2 of the accumulator are not changed by the load of the accumulator with the data in p, since 00 is added to or copied into these accumulator bits as indicated in Figure 2-8."
+	// p 2-10: "Bits 1 and 0 of the accumulator are not changed by the load of the accumulator with the data in p, since 00 is added to or copied into these accumulator bits as indicated in Figure 2-8."
 	// I'm reading this as copying p to aD clears the low two bits, but adding it leaves them unchanged.
 	switch (dau_auc_align())
 	{
@@ -205,7 +203,7 @@ inline u64 dsp16_device_base::core_state::dau_get_p_aligned() const
 		return u64(dau_p) << 2;
 	case 0x3:
 	default:
-		throw emu_fatalerror("DSP16: reserved ALIGN value %01X (PC = %04X)\n", dau_auc_align(), xaau_pc/*FIXME: st_pcbase*/);
+		throw emu_fatalerror("DSP16: reserved ALIGN value %01X (PC = %04X)\n", dau_auc_align(), st_pcbase);
 	}
 }
 

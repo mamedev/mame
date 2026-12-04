@@ -456,7 +456,7 @@ namespace uml {
 		// control flow operations
 		void nop() { configure(OP_NOP, 4); }
 		void break_() { configure(OP_BREAK, 4); }
-		void debug(u32 pc) { configure(OP_DEBUG, 4, pc); }
+		void debug(parameter pc) { configure(OP_DEBUG, 4, pc); }
 		void exit(parameter param) { configure(OP_EXIT, 4, param); }
 		void exit(condition_t cond, parameter param) { configure(OP_EXIT, 4, param, cond); }
 		void hashjmp(parameter mode, parameter pc, code_handle &handle) { configure(OP_HASHJMP, 4, mode, pc, handle); }

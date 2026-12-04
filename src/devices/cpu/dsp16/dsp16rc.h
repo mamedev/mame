@@ -26,6 +26,12 @@ public:
 	core_state &core() { return *m_core; }
 
 private:
+	// recompiler setup
+	enum : size_t
+	{
+		CACHE_SIZE = 4U * 1024 * 1024
+	};
+
 	// compilation boundaries
 	enum : u32
 	{
