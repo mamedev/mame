@@ -429,6 +429,8 @@ void imagetek_i4100_device::device_reset()
 	m_irq_enable = 0xff;
 	m_rombank = 0;
 	m_crtc_unlock = false;
+	m_crtc_horz = 0;
+	m_crtc_vert = 0;
 	m_sprite_count = 0;
 	m_sprite_count_latch = 0;
 	m_sprite_priority = 0;
