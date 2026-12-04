@@ -212,9 +212,9 @@ private:
 
 	void port_map(address_map &map) ATTR_COLD;
 	u32 port_unknown_r(offs_t offset);
-	void port_unknown_w(offs_t offset, u32 data);
+	void port_unknown_w(offs_t offset, u32 data, u32 mem_mask = ~0);
 	u32 blit_sync_r();
-	void blit_start_w(u32 data);
+	void blit_start_w(offs_t offset, u32 data, u32 mem_mask = ~0);
 	void draw_2d();
 
 	void update_irq();

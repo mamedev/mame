@@ -2609,30 +2609,31 @@ void powervr250_device::dac_feed_w(u64 data)
 
 void powervr250_device::port_map(address_map &map)
 {
+	// the primary core only makes 32-bit accesses; mem_mask is kept for the debugger
 	// the MK6 microcode also writes ports 00-0d, 21, 22, 25, 29-2d, 35, 39, 3a, 3c, 3d, 40, 43-4a, 4c, 50, 51, 56-58, e3
 	// and fe, and asks ports 51, 54 and 63; what they do is not known
 	map(0x00, 0xff).rw(FUNC(powervr250_device::port_unknown_r), FUNC(powervr250_device::port_unknown_w));
-	map(0x23, 0x23).lw32(NAME([this] (u32 data) { m_2d.mono_width = data; }));
-	map(0x24, 0x24).lw32(NAME([this] (u32 data) { m_2d.src_pos = data; }));
-	map(0x31, 0x31).lw32(NAME([this] (u32 data) { m_2d.line_start = data; }));
-	map(0x32, 0x32).lw32(NAME([this] (u32 data) { m_2d.line_diagonal = data; }));
-	map(0x33, 0x33).lw32(NAME([this] (u32 data) { m_2d.line_step = data; }));
-	map(0x34, 0x34).lw32(NAME([this] (u32 data) { m_2d.dest_pos = data; }));
+	map(0x23, 0x23).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.mono_width); }));
+	map(0x24, 0x24).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.src_pos); }));
+	map(0x31, 0x31).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.line_start); }));
+	map(0x32, 0x32).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.line_diagonal); }));
+	map(0x33, 0x33).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.line_step); }));
+	map(0x34, 0x34).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.dest_pos); }));
 	map(0x38, 0x38).w(FUNC(powervr250_device::blit_start_w));
-	map(0x3b, 0x3b).lw32(NAME([this] (u32 data) { m_2d.line_error = data; }));
-	map(0x3e, 0x3e).lw32(NAME([this] (u32 data) { m_2d.src_a = data; }));
-	map(0x3f, 0x3f).lw32(NAME([this] (u32 data) { m_2d.src_b = data; }));
-	map(0x41, 0x41).lw32(NAME([this] (u32 data) { m_2d.pitch_a = data; }));
-	map(0x42, 0x42).lw32(NAME([this] (u32 data) { m_2d.pitch_b = data; }));
-	map(0x4b, 0x4b).lw32(NAME([this] (u32 data) { m_2d.operation = data; }));
-	map(0x4d, 0x4d).lw32(NAME([this] (u32 data) { m_2d.fill_color = data; }));
-	map(0x4e, 0x4e).lw32(NAME([this] (u32 data) { m_2d.back_color = data; }));
-	map(0x4f, 0x4f).lw32(NAME([this] (u32 data) { m_2d.line_color = data; }));
-	map(0x52, 0x52).lw32(NAME([this] (u32 data) { m_2d.clip = data; }));
-	map(0x53, 0x53).lw32(NAME([this] (u32 data) { m_2d.size = data; }));
-	map(0x54, 0x54).lw32(NAME([this] (u32 data) { m_2d.dest = data; }));
-	map(0x55, 0x55).lw32(NAME([this] (u32 data) { m_2d.dest_pitch = data; }));
-	map(0xff, 0xff).r(FUNC(powervr250_device::blit_sync_r)).lw32(NAME([this] (u32 data) { m_2d.control = data; }));
+	map(0x3b, 0x3b).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.line_error); }));
+	map(0x3e, 0x3e).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.src_a); }));
+	map(0x3f, 0x3f).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.src_b); }));
+	map(0x41, 0x41).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.pitch_a); }));
+	map(0x42, 0x42).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.pitch_b); }));
+	map(0x4b, 0x4b).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.operation); }));
+	map(0x4d, 0x4d).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.fill_color); }));
+	map(0x4e, 0x4e).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.back_color); }));
+	map(0x4f, 0x4f).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.line_color); }));
+	map(0x52, 0x52).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.clip); }));
+	map(0x53, 0x53).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.size); }));
+	map(0x54, 0x54).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.dest); }));
+	map(0x55, 0x55).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.dest_pitch); }));
+	map(0xff, 0xff).r(FUNC(powervr250_device::blit_sync_r)).lw32(NAME([this] (offs_t offset, u32 data, u32 mem_mask) { COMBINE_DATA(&m_2d.control); }));
 }
 
 u32 powervr250_device::port_unknown_r(offs_t offset)
@@ -2642,9 +2643,9 @@ u32 powervr250_device::port_unknown_r(offs_t offset)
 	return 0;
 }
 
-void powervr250_device::port_unknown_w(offs_t offset, u32 data)
+void powervr250_device::port_unknown_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	LOGMASKED(LOG_2D, "%s: port %02x = %08x is not known\n", machine().describe_context(), offset, data);
+	LOGMASKED(LOG_2D, "%s: port %02x = %08x & %08x is not known\n", machine().describe_context(), offset, data, mem_mask);
 }
 
 u32 powervr250_device::blit_sync_r()
@@ -2656,9 +2657,9 @@ u32 powervr250_device::blit_sync_r()
 	return 0;
 }
 
-void powervr250_device::blit_start_w(u32 data)
+void powervr250_device::blit_start_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	m_2d.start = data;
+	COMBINE_DATA(&m_2d.start);
 	draw_2d();
 }
 
