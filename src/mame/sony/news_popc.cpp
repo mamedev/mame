@@ -121,7 +121,7 @@ void news_popc_device::map(address_map &map)
 	map(0x00000, 0x00001).rw(FUNC(news_popc_device::status_r), FUNC(news_popc_device::ctrl_w));
 	map(0x02000, 0x02001).m(m_crtc, FUNC(hd6345_device::map)).mirror(0xfe); // mirror is a guess
 	map(0x04000, 0x04007).m(m_ramdac, FUNC(bt458_device::map)).umask32(0x00ff00ff);
-	map(0x20000, 0x27fff).w(FUNC(news_popc_device::rop_config_w)); // TODO: data register reads
+	map(0x20000, 0x27fff).rw(FUNC(news_popc_device::rop_config_r), FUNC(news_popc_device::rop_config_w));
 	map(0x28000, 0x2ffff).w(FUNC(news_popc_device::destination_w));
 	map(0x30000, 0x37fff).w(FUNC(news_popc_device::source_w));
 	map(0x38000, 0x3ffff).w(FUNC(news_popc_device::limit_w));
@@ -288,6 +288,39 @@ void news_popc_device::limit_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 	check_operation_start(offset);
 }
 
+uint16_t news_popc_device::rop_config_r(offs_t offset, uint16_t mem_mask)
+{
+	LOGMASKED(LOG_ROP, "rop_config_r(0x%x, 0x%x)\n", offset, mem_mask);
+	check_mem_mask(mem_mask);
+	if (!m_state.enabled())
+	{
+		logerror("%s rop_config_w: framebuffer not enabled\n", machine().describe_context());
+		return 0;
+	}
+
+	offset <<= 1; // use byte offset
+
+	const uint8_t target_register = BIT(offset, 4, 3);
+	const uint8_t target_plane = BIT(offset, 1, 3);
+
+
+	switch (target_register)
+	{
+	case 0x0: // Read Data Register
+	{
+		m_state.read_plane_register = target_plane;
+		const uint16_t data = fifo_r();
+		LOGMASKED(LOG_ROP, "\tread plane %d data register -> 0x%x\n", target_plane, data);
+		return data;
+	}
+	default:
+		fatalerror("reading non-data register - is this valid?"); // TODO: ROP function, mask, command might be readable?
+		break;
+	}
+
+	return 0x0;
+}
+
 void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_ROP, "(%s) rop_config_w(0x%x, 0x%x)\n", machine().describe_context(), offset, data);
@@ -307,9 +340,8 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 
 	offset <<= 1; // use byte offset
 
-	// Register select is in address bits 6:4
 	const uint8_t target_register = BIT(offset, 4, 3);
-	const uint8_t target_plane = BIT(offset, 1, 3); // Used for ROP function and reading, as I interpret it TODO
+	const uint8_t target_plane = BIT(offset, 1, 3);
 	switch (target_register)
 	{
 	case 0x0: // Read Plane Register
@@ -434,25 +466,15 @@ void news_popc_device::pixel_w(uint16_t data)
 					  });
 }
 
-uint16_t news_popc_device::fifo_r(offs_t offset, uint16_t mem_mask)
+uint16_t news_popc_device::fifo_r()
 {
 	if (machine().side_effects_disabled())
 	{
 		// Reads only happen in the forward direction, so the shift logic to peek at the word is simple.
-		// TODO: fix
-		// uint16_t peek = coordinate_to_data(m_state.current_source_x, m_state.source_y);
-		// return uint16_t(peek >> m_state.shift | m_state.carry);
-		return 0;
+		uint16_t peek = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y);
+		return uint16_t(peek >> m_state.shift | m_state.carry[m_state.read_plane_register]);
 	}
-	logerror("fifo_r");
 
-	LOGMASKED(LOG_DATA, "(%s) fifo_r(0x%x, 0x%x)\n", machine().describe_context(), offset, mem_mask);
-	check_mem_mask(mem_mask);
-	if (!m_state.enabled())
-	{
-		logerror("%s fifo_r: framebuffer not enabled\n", machine().describe_context());
-		return 0;
-	}
 	if (!m_state.is_fb_to_host() || !m_state.exec)
 	{
 		logerror("%s fifo_r: when read op is not executing\n", machine().describe_context());
@@ -467,14 +489,14 @@ uint16_t news_popc_device::fifo_r(offs_t offset, uint16_t mem_mask)
 	{
 		// If the source row's coordinate is greater (or less when reverse), prime the shifter,
 		// because two initial reads are needed. After this, the source and destination counts will be aligned.
-		// TODO: fix word = coordinate_to_data(m_state.current_source_x, m_state.source_y);
-		// TODO: fix shift(word);
+		word = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y);
+		shift(m_state.read_plane_register, word);
 		m_state.prime_pending = false;
 		m_state.advance_sxa();
 	}
 
-	// TODO: fix word = coordinate_to_data(m_state.current_source_x, m_state.source_y);
-	// TODO: fix word = shift(word);
+	word = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y);
+	word = shift(m_state.read_plane_register, word);
 
 	// Advance ROCC state
 	m_state.advance_sxa();
@@ -611,7 +633,7 @@ void news_popc_device::check_operation_start(offs_t offset)
 	{
 		// pixel mode operations run immediately. If there is a pixel-mode fb->fb or plane->fb copy,
 		// this doesn't cover that case. The hardware might allow this even if NEWS-OS doesn't use it.
-		if (m_state.is_fb_to_fb() || m_state.plane_copy) {
+		if (m_state.is_copy() || m_state.is_pcopy()) {
 			fatalerror("pixel copy not implemented"); // TODO: figure out if this is valid
 		}
 
@@ -931,7 +953,7 @@ void news_popc_device::end_row()
 
 void news_popc_device::start_operation()
 {
-	LOGMASKED(LOG_ROP, "start_operation()\n");
+	LOGMASKED(LOG_ROP, "start_operation()\n"); // TODO: move to be after exec check
 	if (m_state.exec)
 	{
 		// op already started, ignore

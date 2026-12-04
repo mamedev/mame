@@ -202,9 +202,10 @@ private:
 	void destination_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 	void source_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 	void limit_w(offs_t offset, uint16_t data, uint16_t mem_mask);
+	uint16_t rop_config_r(offs_t offset, uint16_t mem_mask);
 	void rop_config_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 	void pixel_w(uint16_t data);
-	uint16_t fifo_r(offs_t offset, uint16_t mem_mask);
+	uint16_t fifo_r();
 	void fifo_w(uint16_t data);
 	uint16_t status_r();
 	void ctrl_w(uint16_t data);
