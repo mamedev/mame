@@ -3947,7 +3947,7 @@ void cmaster_state::tx99e_78_w(uint8_t data)
 	if (data == 0xa1)
 	{
 		m_tx99e_mcu_q[0] = 0xd1;
-		m_tx99e_mcu_q[1] = 0x00;  // Single mode (bit 4 = 0)
+		m_tx99e_mcu_q[1] = 0x00; // Single mode (bit 4 = 0)
 		m_tx99e_mcu_len = 2;
 		m_tx99e_mcu_pos = 0;
 	}
@@ -18094,7 +18094,7 @@ void wingco_state::feverchb(machine_config &config)
 
 void l8tet_state::lucky8tet(machine_config &config)
 {
-	lucky8(config);
+	lucky8p(config);  // just need f800-ffff as ROM
 
 	// basic machine hardware
 	m_maincpu->set_addrmap(AS_IO, &l8tet_state::lucky8tet_ioport);
