@@ -464,10 +464,15 @@ void kn5000_cpanel_device::process_command()
 	//                  responds with Type 2 encoder packets (absolute
 	//                  ADC values for modwheel, volume, etc.).
 	//                  Used in CPanel_ReadAllButtons with params 0x04, 0x11.
+	//                  Param 0x04 returns the left panel segment 4 button
+	//                  state, which the power-on button combo check reads.
 	// TODO: When analog controller inputs are implemented, respond with
 	// Type 2 encoder packets here instead of sync.
 	case 0xe2:
-		send_sync_packet();
+		if (param == 0x04)
+			send_button_packet(4, true);  // left panel
+		else
+			send_sync_packet();
 		break;
 
 	//   0xE3 (type 3): Right panel extended read — requests button state
@@ -528,9 +533,11 @@ void kn5000_cpanel_device::process_command()
 	// Arm idle detection for INTA-based response delivery.  The sliding
 	// window in sioclk() retriggers on every edge and fires 50µs after
 	// the last edge, handling both firmware phantom bytes and polled modes.
+	// The first wait is 150µs: the phantom byte's clock starts 75-100µs
+	// after the command, and INTA asserted before it lands mid-transmission.
 	if (!m_self_clocking && (m_tx_clock_count > 0 || !m_tx_queue.empty()))
 	{
-		m_idle_detect_timer->adjust(attotime::from_usec(50));
+		m_idle_detect_timer->adjust(attotime::from_usec(150));
 	}
 }
 
@@ -587,10 +594,14 @@ void kn5000_cpanel_device::send_button_packet(int segment, bool is_left_panel)
 	LOGMASKED(LOG_BUTTONS, "Button packet: seg=%d left=%d state=%02X\n",
 		segment, is_left_panel, state);
 
-	// Track state for change detection
-	int state_idx = is_left_panel ? (segment + 11) : segment;
-	m_last_button_state[state_idx] = state;
-	m_pending_button_state[state_idx] = state;
+	// Track state for change detection: scan segments 0-10 only, since
+	// index 11 is the left panel's segment 0
+	if (segment <= 0x0a)
+	{
+		int state_idx = is_left_panel ? (segment + 11) : segment;
+		m_last_button_state[state_idx] = state;
+		m_pending_button_state[state_idx] = state;
+	}
 }
 
 void kn5000_cpanel_device::send_all_button_states(bool is_left_panel)
@@ -790,9 +801,10 @@ TIMER_CALLBACK_MEMBER(kn5000_cpanel_device::idle_detect_callback)
 		// Reset byte counter for this INTA cycle
 		m_self_clock_bytes_sent = 0;
 
-		// Brief delay lets the CPU's INTA ISR enable receive mode
+		// Give the CPU's INTA ISR time to enable receive mode; it is
+		// serviced late under floppy interrupts
 		m_self_clocking = true;
-		m_self_clock_timer->adjust(attotime::from_usec(20), 0, attotime::from_hz(250000));
+		m_self_clock_timer->adjust(attotime::from_usec(300), 0, attotime::from_hz(250000));
 	}
 }
 
@@ -832,8 +844,9 @@ TIMER_CALLBACK_MEMBER(kn5000_cpanel_device::self_clock_callback)
 			m_self_clocking = false;
 			m_self_clock_timer->reset(attotime::never);
 
-			// Schedule next packet after 20µs (enough for INTA ISR)
-			m_idle_detect_timer->adjust(attotime::from_usec(20));
+			// Schedule next packet after 150µs: the INTRX1 handler clears
+			// the INTA request on exit
+			m_idle_detect_timer->adjust(attotime::from_usec(150));
 		}
 	}
 }
@@ -848,10 +861,11 @@ TIMER_CALLBACK_MEMBER(kn5000_cpanel_device::button_scan_callback)
 	if (!m_initialized)
 		return;
 
-	// Don't queue changes while a serial transaction is in progress
+	// Don't queue changes while a serial transaction is in progress,
+	// including between the two bytes of a command
 	if (m_self_clocking || m_inta_asserted)
 		return;
-	if (!m_rx_waiting_for_start)
+	if (!m_rx_waiting_for_start || m_cmd_index != 0)
 		return;
 
 	bool changed = false;
