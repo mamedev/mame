@@ -207,6 +207,11 @@ void votrax_sc01_device::device_start()
 	// reset outputs
 	m_ar_state = ASSERT_LINE;
 
+	// save the clocks, or a load would look like a clock change
+	save_item(NAME(m_mainclock));
+	save_item(NAME(m_sclock));
+	save_item(NAME(m_cclock));
+
 	// save inputs
 	save_item(NAME(m_inflection));
 	save_item(NAME(m_phone));
@@ -215,6 +220,7 @@ void votrax_sc01_device::device_start()
 	save_item(NAME(m_ar_state));
 
 	// save internal state
+	save_item(NAME(m_sample_count));
 	save_item(NAME(m_rom_duration));
 	save_item(NAME(m_rom_vd));
 	save_item(NAME(m_rom_cld));
