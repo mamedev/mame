@@ -466,6 +466,7 @@ void dsp16_device_base::recompiler::compile_instruction(compiler_state &compiler
 		break;
 	case 0x05: // F1 ; Z : aT[l]
 		compile_f1_move_z_at(compiler, block, description);
+		break;
 	case 0x06: // F1 ; Y
 		compile_f1_y(compiler, block, description);
 		break;
