@@ -196,6 +196,12 @@ void generalplus_gpac800_vbaby_game_state::generalplus_gpl16258vb_nand128mbyte_2
 	SOFTWARE_LIST(config, "cart_list").set_original("vbaby_cart");
 }
 
+void generalplus_gpac800_behero_game_state::generalplus_gpl16258vb_nand64mbyte_behero(machine_config &config)
+{
+	generalplus_gpac800_nand64mbyte(config);
+	I2C_24C08(config, m_eeprom);
+}
+
 static INPUT_PORTS_START( jak_car2 )
 	PORT_START("IN0")
 	PORT_DIPNAME( 0x0001, 0x0001, "IN0" )
@@ -958,7 +964,7 @@ CONS(2014, jak_wdbg, 0, 0, generalplus_gpac800_nand64mbyte, jak_car2, generalplu
 // - Infrared sensor
 // Button board marked "NEEPCB#2789BR1 / 2010-5-31"
 // Barcode reader board marked "NEEPCB#2789C / 20100506"
-CONS(2010?, behero, 0, 0, generalplus_gpac800_nand64mbyte, jak_car2, generalplus_gpac800_game_state, nand_init, "Giochi Preziosi", "Be Hero - Be your legend (Italy)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+CONS(2010?, behero, 0, 0, generalplus_gpl16258vb_nand64mbyte_behero, jak_car2, generalplus_gpac800_behero_game_state, nand_init, "Giochi Preziosi", "Be Hero - Be your legend (Italy)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 
 // ----------------------------------------------------
 // these all use RAM up to 2fff
