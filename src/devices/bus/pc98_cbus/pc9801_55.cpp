@@ -238,7 +238,9 @@ void pc9801_55_device::device_start()
 
 void pc9801_55_device::device_reset()
 {
-	m_int_line = 3;
+	// Route the interrupt selected by SW1, as the BIOS does.
+	static constexpr u8 interrupt_lines[8] = { 0, 1, 2, 3, 5, 6, 3, 3 };
+	m_int_line = interrupt_lines[(m_dsw1->read() >> 3) & 7];
 
 	m_rom_bank = 0;
 
@@ -339,8 +341,12 @@ void pc9801_55_device::internal_map(address_map &map)
 
 			if (BIT(m_port30, 1) && !(BIT(data, 1)))
 			{
+				// Propagate the current WRS1 falling-edge reset to both the WD33C93A
+				// and the SCSI bus so attached targets restart.
+				// TODO: WRS1 should hold RST while set; RRST needs a separate read-clear latch.
 				m_wdc->reset_w(1);
 				m_wdc->reset_w(0);
+				m_wdc->bus_reset_w(1);
 			}
 
 			if ((data & 0xc0) != (m_port30 & 0xc0))
@@ -366,13 +372,13 @@ void pc9801_55_device::internal_map(address_map &map)
 
 	// write <prohibited>, NEC reserved
 	// read:
-	// x--- ---- SCSI RST signal on SCSI bus (active low, drives low when read)
+	// x--- ---- SCSI RST signal on SCSI bus (TODO: RRST detection latch)
 	// --xx xxxx DSW1 INT and SCSI ID
 	map(0x33, 0x33).lr8(
 		NAME([this] (offs_t offset) {
 			u8 scsi_reset = (m_scsi_bus->ctrl_r() & nscsi_device_interface::S_RST) ? 0x80 : 0;
 			if (!machine().side_effects_disabled())
-				m_scsi_bus->ctrl_w(7, 0, nscsi_device_interface::S_RST);
+				m_wdc->bus_reset_w(0);
 			return (m_dsw1->read() & 0x3f) | scsi_reset;
 		})
 	);
