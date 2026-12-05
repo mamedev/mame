@@ -421,8 +421,8 @@ esq2x40_esq1_device::esq2x40_esq1_device(const machine_config &mconfig, const ch
 }
 
 ROM_START( esq2x40_vfx_device )
-	ROM_REGION16_BE( 192, "font", 0 )
-	ROM_LOAD( "esqvfd_font_vfx.bin", 0, 192, CRC(58dc335b) SHA1(097fc3e1930a49ab61f73ea7a6191c892004f823) )
+	ROM_REGION16_BE( 128, "font", 0 )
+	ROM_LOAD( "esqvfd_font_vfx.bin", 0, 128, CRC(0c5acbf1) SHA1(7fb7c93205b0681ddcb5f14fa4c380766f96a582) )
 ROM_END
 
 const tiny_rom_entry *esq2x40_vfx_device::device_rom_region() const
@@ -450,7 +450,7 @@ void esq2x40_vfx_device::update_display()
 			if (dirty(row, col)) {
 				uint8_t c = chars(row, col);
 
-				uint16_t char_segments = m_font[c < 96 ? c : 0];
+				uint16_t char_segments = c < 64 ? m_font[c] : 0;
 				auto attr = attrs(row, col);
 				uint16_t segments;
 
