@@ -275,6 +275,17 @@ void pc9801_state::pc9801_io(address_map &map)
  *
  ************************************/
 
+// TODO: fallback placeholder
+// KAC really determines who has the access rights wrt kanji windows
+// 0 = code access (software can access kanji only during vblank),
+// 1 = dot access (drawing HW cannot display Kanji, software can access it anytime)
+// Vanilla PC-9801 can't set this (always runs in code access), plus we have to deal with stealth
+// SRAM later on, cfr. pc9821.cpp
+uint8_t pc9801_state::kanji_bank_r()
+{
+	return !m_video_ff[KAC_REG];
+}
+
 // TODO: convert to device
 // TODO: having this non-linear makes the system to boot in BASIC for PC-9821. Perhaps it stores settings? How to change these?
 uint8_t pc9801vm_state::pc9801rs_knjram_r(offs_t offset)
@@ -298,7 +309,7 @@ uint8_t pc9801vm_state::pc9801rs_knjram_r(offs_t offset)
 	// rxtrain wants the LR setting for PCG area
 	if((m_font_addr & 0xff00) == 0x5600 || (m_font_addr & 0xff00) == 0x5700)
 	{
-		pcg_offset |= (!m_video_ff[KAC_REG] << 12);
+		pcg_offset |= (kanji_bank_r() << 12);
 		return kanji_r(pcg_offset | m_font_lr);
 	}
 
@@ -316,13 +327,7 @@ void pc9801vm_state::pc9801rs_knjram_w(offs_t offset, uint8_t data)
 
 	if((m_font_addr & 0xff00) == 0x5600 || (m_font_addr & 0xff00) == 0x5700)
 	{
-		// HACK: don't know yet how KAC works
-		// 0=code access, 1=dot access
-		// os2warp3 expects a kanjiram flag to RAM $596 -> PCG offset 000ac429,
-		// will otherwise moan for CPU not set High.
-		// This traces back by POST routines setting that location with 0x80, then it successively
-		// wipes out a good chunk of the area with KAC mode enabled ...
-		pcg_offset |= (!m_video_ff[KAC_REG] << 12);
+		pcg_offset |= (kanji_bank_r() << 12);
 		kanji_w(pcg_offset, data);
 	}
 }
