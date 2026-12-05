@@ -46,6 +46,7 @@ private:
 	void update_position();
 	void track_jump(s32 tracks);
 	void decoder_tick();
+	void update_decoder_irq();
 	u8 decoder_r(offs_t offset);
 	int subq_r();
 	bool frame_sync() const;
@@ -82,6 +83,7 @@ private:
 	bool m_tracking_phase = false;
 	u8 m_decoder_header[8] = {};
 	u8 m_decoder_status = 0x40;
+	u8 m_decoder_irq = 0;
 	s32 m_decoder_lba = -151;
 	u8 m_decoder_data[2048] = {};
 	u8 m_decoder_pending[2048] = {};

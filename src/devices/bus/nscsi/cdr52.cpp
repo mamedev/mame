@@ -81,6 +81,7 @@ void nscsi_cdr52_device::device_start()
 	save_item(NAME(m_tracking_phase));
 	save_item(NAME(m_decoder_header));
 	save_item(NAME(m_decoder_status));
+	save_item(NAME(m_decoder_irq));
 	save_item(NAME(m_decoder_lba));
 	save_item(NAME(m_decoder_data));
 	save_item(NAME(m_decoder_pending));
@@ -123,6 +124,7 @@ void nscsi_cdr52_device::device_reset()
 	m_pickup_position = -4500;
 	std::fill(std::begin(m_decoder_header), std::end(m_decoder_header), 0);
 	m_decoder_status = 0x40;
+	m_decoder_irq = 0;
 	m_decoder_lba = -151;
 	m_decoder_valid = false;
 	m_dma_address = m_dma_count = 0;
@@ -148,7 +150,7 @@ void nscsi_cdr52_device::device_reset()
 u8 nscsi_cdr52_device::gate_r(offs_t offset)
 {
 	if (offset == 3)
-		return m_decoder_status;
+		return (m_decoder_status & 0x48) | m_decoder_irq;
 	if (offset == 7 || offset == 0x0a)
 		return m_decoder_valid ? 1 : 0;
 	if (offset == 0x0f)
@@ -167,10 +169,15 @@ void nscsi_cdr52_device::gate_w(offs_t offset, u8 data)
 	if (offset == 4 && BIT(data, 1) && !BIT(previous, 1))
 		m_decoder_ready_timer->adjust(attotime::from_usec(10));
 	if (offset == 0x03)
-		m_decoder_status &= 0x48;
+	{
+		m_decoder_status &= ~m_decoder_irq;
+		m_decoder_irq = 0;
+		update_decoder_irq();
+	}
 	if (offset == 4 && BIT(data, 2))
 	{
 		m_decoder_status = 0x40;
+		m_decoder_irq = 0;
 		m_mcu->set_input_line(UPD7810_INTF2, CLEAR_LINE);
 		m_decoder_lba = -151;
 		m_decoder_valid = false;
@@ -369,6 +376,18 @@ TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::subcode_tick)
 	m_mcu->pulse_input_line(UPD7810_INTF1, attotime::from_usec(1));
 }
 
+// Latch one decoder interrupt cause until the MCU acknowledges it. The firmware
+// handles one cause per interrupt, so a later event must not replace or merge it.
+void nscsi_cdr52_device::update_decoder_irq()
+{
+	if (m_decoder_irq)
+		return;
+	u8 const pending = m_decoder_status & 0x15;
+	m_decoder_irq = BIT(pending, 0) ? 0x01 : BIT(pending, 4) ? 0x10 : (pending & 0x04);
+	if (m_decoder_irq)
+		m_mcu->pulse_input_line(UPD7810_INTF2, attotime::from_usec(1));
+}
+
 // The decoder exposes its most recently decoded header at the 0x8000 window.
 u8 nscsi_cdr52_device::decoder_r(offs_t offset)
 {
@@ -402,8 +421,8 @@ void nscsi_cdr52_device::decoder_tick()
 	m_decoder_lba = lba;
 	m_decoder_status |= 0x0c;
 	if (BIT(m_gate[4], 5))
-		m_decoder_dma_timer->adjust(attotime::from_usec(500));
-	m_mcu->pulse_input_line(UPD7810_INTF2, attotime::from_usec(1));
+		m_decoder_dma_timer->adjust(attotime::from_msec(1));
+	update_decoder_irq();
 	LOGMASKED(LOG_TRANSFER, "DECODE lba %d status %02x\n", lba, m_decoder_status);
 }
 
@@ -412,7 +431,7 @@ void nscsi_cdr52_device::decoder_tick()
 TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::decoder_ready)
 {
 	m_decoder_status |= 4;
-	m_mcu->pulse_input_line(UPD7810_INTF2, attotime::from_usec(1));
+	update_decoder_irq();
 }
 
 TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::decoder_dma_complete)
@@ -426,7 +445,7 @@ TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::decoder_dma_complete)
 	m_host[6] = next_address;
 	m_host[7] = next_address >> 8;
 	m_decoder_status |= 0x10;
-	m_mcu->pulse_input_line(UPD7810_INTF2, attotime::from_usec(1));
+	update_decoder_irq();
 	LOGMASKED(LOG_TRANSFER, "BUFFER at %04x\n", address);
 }
 
@@ -552,6 +571,7 @@ void nscsi_cdr52_device::scsi_ctrl_changed()
 			m_dma_active = m_dma_req = m_dma_acknowledged = false;
 			m_scsi_dma_timer->adjust(attotime::never);
 			m_decoder_status = 0x40;
+			m_decoder_irq = 0;
 			m_decoder_lba = -151;
 			m_decoder_valid = false;
 			m_decoder_ready_timer->adjust(attotime::never);
