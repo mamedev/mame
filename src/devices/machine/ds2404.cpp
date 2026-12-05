@@ -60,9 +60,9 @@ void ds2404_device::device_start()
 
 	time_t ref_time = mktime(&ref_tm);
 
-	time_t current_time;
-	time(&current_time);
-	current_time -= ref_time;
+	system_time systime;
+	machine().base_datetime(systime);
+	time_t current_time = systime.time - ref_time;
 
 	m_rtc[0] = 0x0;
 	m_rtc[1] = (current_time >> 0) & 0xff;

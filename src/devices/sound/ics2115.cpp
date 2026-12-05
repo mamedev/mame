@@ -54,6 +54,7 @@ ics2115_device::ics2115_device(const machine_config &mconfig, const char *tag, d
 	, m_irq_enabled(0)
 	, m_irq_pending(0)
 	, m_irq_on(false)
+	, m_regs{ }
 {
 }
 

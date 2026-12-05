@@ -202,6 +202,9 @@ intelfsh_device::intelfsh_device(const machine_config &mconfig, device_type type
 		m_bank(0),
 		m_byte_count(0),
 		m_sdp(false),
+		m_write_buffer{ },
+		m_write_buffer_start_address(0),
+		m_write_buffer_count(0),
 		m_page_address(0),
 		m_fast_mode(false)
 {

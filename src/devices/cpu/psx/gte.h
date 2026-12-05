@@ -23,7 +23,7 @@
 class gte
 {
 public:
-	gte() : m_sf(0), m_mac0(0), m_mac1(0), m_mac2(0), m_mac3(0)
+	gte() : m_cp2cr{ }, m_cp2dr{ }, m_sf(0), m_mac0(0), m_mac1(0), m_mac2(0), m_mac3(0)
 	{
 	}
 
