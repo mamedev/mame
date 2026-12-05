@@ -15,7 +15,7 @@ class nscsi_cdr52_device : public device_t, public nscsi_device_interface, publi
 public:
 	nscsi_cdr52_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
 
-	static constexpr feature_type unemulated_features() { return feature::DISK; }
+	static constexpr feature_type imperfect_features() { return feature::DISK; }
 
 protected:
 	virtual void device_start() override ATTR_COLD;

@@ -639,12 +639,13 @@ void nscsi_cdr52_device::device_add_mconfig(machine_config &config)
 	m_mcu->pc_out_cb().set(FUNC(nscsi_cdr52_device::port_c_w));
 	m_mcu->rxd_func().set(FUNC(nscsi_cdr52_device::subq_r));
 	m_mcu->an5_func().set(FUNC(nscsi_cdr52_device::limit_r));
-	CDROM(config, m_image).set_interface("cdrom");
 	// The reset routine reads the active-low SCSI ID straps through ADC channels 0-3.
 	m_mcu->an0_func().set([this]() { return BIT(m_scsi_id, 0) ? 0x00 : 0xff; });
 	m_mcu->an1_func().set([this]() { return BIT(m_scsi_id, 1) ? 0x00 : 0xff; });
 	m_mcu->an2_func().set([this]() { return BIT(m_scsi_id, 2) ? 0x00 : 0xff; });
 	m_mcu->an3_func().set_constant(0xff);
+
+	CDROM(config, m_image).set_interface("cdrom");
 }
 
 ROM_START(cdr52)
