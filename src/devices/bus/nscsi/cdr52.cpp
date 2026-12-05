@@ -67,6 +67,8 @@ void nscsi_cdr52_device::device_start()
 	save_item(NAME(m_dsp_bits));
 	save_item(NAME(m_dsp_regs));
 	save_item(NAME(m_tray_closed));
+	save_item(NAME(m_image_sequence));
+	save_item(NAME(m_media_change));
 	save_item(NAME(m_focus));
 	save_item(NAME(m_focus_ok));
 	save_item(NAME(m_focus_zero));
@@ -117,6 +119,8 @@ void nscsi_cdr52_device::device_reset()
 	m_dsp_bits = 0;
 	std::fill(std::begin(m_dsp_regs), std::end(m_dsp_regs), 0);
 	m_tray_closed = true;
+	m_image_sequence = m_image->sequence_counter();
+	m_media_change = MEDIA_IDLE;
 	m_focus = m_focus_ok = m_focus_zero = false;
 	m_focus_timer->adjust(attotime::never);
 	m_subq_bit = 80;
@@ -232,9 +236,17 @@ void nscsi_cdr52_device::port_a_w(u8 data)
 	if (motor != (m_port_a & 0xc0))
 	{
 		if (motor == 0x40 || motor == 0x80)
+		{
 			m_tray_timer->adjust(attotime::from_msec(200), motor == 0x40);
+			if (motor == 0x80 && m_media_change == MEDIA_OPEN)
+				m_media_change = MEDIA_WAIT_OPEN;
+			else if (motor == 0x40 && m_media_change == MEDIA_CLOSE)
+				m_media_change = MEDIA_WAIT_CLOSE;
+		}
 		else
 			m_tray_timer->adjust(attotime::never);
+		if (!motor && !m_tray_closed && m_media_change == MEDIA_WAIT_OPEN)
+			m_media_change = m_image->exists() ? MEDIA_CLOSE : MEDIA_IDLE;
 	}
 	m_port_a = data;
 }
@@ -247,6 +259,8 @@ u8 nscsi_cdr52_device::limit_r()
 TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::tray_complete)
 {
 	m_tray_closed = bool(param);
+	if (m_tray_closed && m_media_change == MEDIA_WAIT_CLOSE)
+		m_media_change = MEDIA_IDLE;
 	if (!m_tray_closed)
 	{
 		m_focus = m_focus_ok = m_focus_zero = false;
@@ -332,6 +346,23 @@ TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::seek_complete)
 TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::subcode_tick)
 {
 	update_position();
+	if (m_image_sequence != m_image->sequence_counter())
+	{
+		m_image_sequence = m_image->sequence_counter();
+		// Use the front-panel eject switch so the firmware reloads the TOC and
+		// reports the media change itself, even when two images are swapped at once.
+		if (m_media_change == MEDIA_IDLE)
+			m_media_change = m_tray_closed ? MEDIA_OPEN : (m_image->exists() ? MEDIA_CLOSE : MEDIA_IDLE);
+		m_focus = m_focus_ok = m_focus_zero = false;
+		m_focus_timer->adjust(attotime::never);
+		m_decoder_dma_timer->adjust(attotime::never);
+		m_decoder_status = 0x40;
+		m_decoder_irq = 0;
+		m_decoder_valid = false;
+		m_decoder_lba = -151;
+		m_subq_bit = 80;
+		m_subcode_frame = 0;
+	}
 	decoder_tick();
 	if (!frame_sync())
 		return;
@@ -658,6 +689,8 @@ void nscsi_cdr52_device::device_add_mconfig(machine_config &config)
 	m_mcu->pb_out_cb().set(FUNC(nscsi_cdr52_device::port_b_w));
 	m_mcu->pc_out_cb().set(FUNC(nscsi_cdr52_device::port_c_w));
 	m_mcu->rxd_func().set(FUNC(nscsi_cdr52_device::subq_r));
+	// The eject key shares ADC4 with the front-panel keys selected by 900F bit 7.
+	m_mcu->an4_func().set([this]() { return ((m_media_change == MEDIA_OPEN || m_media_change == MEDIA_CLOSE) && BIT(m_gate[0x0f], 7)) ? 0xff : 0x00; });
 	m_mcu->an5_func().set(FUNC(nscsi_cdr52_device::limit_r));
 	// The reset routine reads the active-low SCSI ID straps through ADC channels 0-3.
 	m_mcu->an0_func().set([this]() { return BIT(m_scsi_id, 0) ? 0x00 : 0xff; });

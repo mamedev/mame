@@ -25,6 +25,8 @@ protected:
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
 
 private:
+	enum : u8 { MEDIA_IDLE, MEDIA_OPEN, MEDIA_WAIT_OPEN, MEDIA_CLOSE, MEDIA_WAIT_CLOSE };
+
 	void mem_map(address_map &map) ATTR_COLD;
 
 	u8 gate_r(offs_t offset);
@@ -69,6 +71,8 @@ private:
 	u8 m_dsp_bits = 0;
 	u32 m_dsp_regs[16] = {};
 	bool m_tray_closed = true;
+	u32 m_image_sequence = 0;
+	u8 m_media_change = MEDIA_IDLE;
 	bool m_focus = false;
 	bool m_focus_ok = false;
 	bool m_focus_zero = false;
