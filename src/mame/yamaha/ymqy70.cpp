@@ -14,7 +14,7 @@
 #include "bus/rs232/rs232.h"
 #include "cpu/h8/h83002.h"
 #include "machine/nvram.h"
-//#include "sound/swp00.h"
+#include "sound/swp00.h"
 #include "video/t6963c.h"
 
 #include "speaker.h"
@@ -110,6 +110,8 @@ public:
 	qy70_state(const machine_config &mconfig, device_type type, const char *tag)
 		: driver_device(mconfig, type, tag)
 		, m_maincpu(*this, "maincpu")
+		, m_subcpu(*this, "subcpu")
+		, m_swp00(*this, "swp00")
 		, m_lcdc(*this, "lcdc")
 		, m_switches(*this, "SW%c", 'A')
 		, m_host(*this, "HOST")
@@ -121,6 +123,8 @@ public:
 
 private:
 	required_device<h83002_device> m_maincpu;
+	required_device<h83002_device> m_subcpu;
+	required_device<swp00_device> m_swp00;
 	required_device<t6963c_device> m_lcdc;
 
 	required_ioport_array<7> m_switches;
@@ -134,7 +138,17 @@ private:
 	u8 sw_in();
 	u16 adc_battery_r() { return 0x1cc; } // About 9 V; the firmware warns below 0x14c
 	u16 adc_bkupbat_r() { return 0x2a0; }
-	u8 pb_r() { return 0x00; } // Sub CPU not emulated: SBSY low (ready), status lines low
+	// Main to sub CPU link: a byte latch. Writing it sets SBSY (main port B bit 5) and
+	// raises the sub CPU's IRQ4; the sub CPU reads it at 0x200000. The sub CPU's port A
+	// bits 0-1 come back as main port B bits 6-7 (test 10 reads them as OK/NG).
+	u8 m_latch;
+	bool m_latch_full;
+	u8 m_sub_pa;
+	void latch_w(u8 data);
+	u16 latch_r();
+	u8 pb_r() { return (m_latch_full ? 0x20 : 0x00) | ((m_sub_pa & 3) << 6); }
+	void sub_pa_w(u8 data) { m_sub_pa = data; }
+	void sub_map(address_map &map) ATTR_COLD;
 	// Port B outputs: bit 1 REC LED, bit 2 PLAY LED (both active low), bit 3 LCD controller reset
 	void pb_w(u8 data) { m_rec_led = BIT(~data, 1); m_play_led = BIT(~data, 2); }
 	void mem_map(address_map &map) ATTR_COLD;
@@ -146,7 +160,30 @@ private:
 void qy70_state::machine_start()
 {
 	m_sw_sel = 0;
+	m_latch = 0;
+	m_latch_full = false;
+	m_sub_pa = 0;
 	save_item(NAME(m_sw_sel));
+	save_item(NAME(m_latch));
+	save_item(NAME(m_latch_full));
+	save_item(NAME(m_sub_pa));
+}
+
+void qy70_state::latch_w(u8 data)
+{
+	m_latch = data;
+	m_latch_full = true;
+	m_subcpu->set_input_line(4, ASSERT_LINE);
+}
+
+u16 qy70_state::latch_r()
+{
+	if (!machine().side_effects_disabled())
+	{
+		m_latch_full = false;
+		m_subcpu->set_input_line(4, CLEAR_LINE);
+	}
+	return m_latch * 0x0101;
 }
 
 // The firmware selects a switch row by driving its port A line low and
@@ -169,10 +206,18 @@ void qy70_state::mem_map(address_map &map)
 {
 	map(0x000000, 0x1fffff).rom().region("mainprog", 0);
 	map(0x200000, 0x21ffff).ram().share("userdata.nv");
-	//map(0x400000, 0x43ffff).rw("tosubcpu", ...);
+	map(0x400000, 0x400000).w(FUNC(qy70_state::latch_w));
 	map(0x440000, 0x440001).rw("lcdc", FUNC(t6963c_device::read), FUNC(t6963c_device::write));
 	map(0x480000, 0x480000).r(FUNC(qy70_state::sw_in));
 	map(0x600000, 0x607fff).ram().share("workdata.nv");
+}
+
+void qy70_state::sub_map(address_map &map)
+{
+	map(0x000000, 0x0fffff).rom().region("subcpu", 0);
+	map(0x200000, 0x200001).r(FUNC(qy70_state::latch_r));
+	map(0x400000, 0x4007ff).m(m_swp00, FUNC(swp00_device::map));
+	map(0x600000, 0x607fff).ram();
 }
 
 void qy70_state::lcd_map(address_map &map)
@@ -203,6 +248,12 @@ void qy70_state::qy70(machine_config &config)
 	// PORT_B bit 0 1MHz output for Mac serial, bit 1 Rec LED, bit 2 Play LED,
 	//        bit 3 lcdc reset, bit 4 GND, bit 5 subcpu SBSY, bit 6-7 subcpu
 
+	H83002(config, m_subcpu, 12_MHz_XTAL);
+	m_subcpu->set_addrmap(AS_PROGRAM, &qy70_state::sub_map);
+	m_subcpu->write_porta().set(FUNC(qy70_state::sub_pa_w));
+
+	config.set_maximum_quantum(attotime::from_usec(10));
+
 	NVRAM(config, "userdata.nv", nvram_device::DEFAULT_NONE);
 	NVRAM(config, "workdata.nv", nvram_device::DEFAULT_NONE);
 
@@ -224,6 +275,10 @@ void qy70_state::qy70(machine_config &config)
 
 	SPEAKER(config, "speaker", 2).front();
 
+	SWP00(config, m_swp00, 33.8688_MHz_XTAL);
+	m_swp00->add_route(0, "speaker", 1.0, 0);
+	m_swp00->add_route(1, "speaker", 1.0, 1);
+
 	// SCI0 is MIDI IN/OUT (always 31250 baud); SCI1 is TO HOST, set up by the HOST SELECT switch
 	// (off for MIDI, 38400 baud for PC-2, 31250 baud for PC-1 and Mac)
 	auto &mdin(MIDI_PORT(config, "mdin"));
@@ -243,6 +298,12 @@ ROM_START(qy70)
 	ROM_REGION16_BE(0x200000, "mainprog", 0)
 	ROM_LOAD("qy70main.bin", 0x000000, 0x200000, CRC(c581164b) SHA1(6f804cb6956dff50c5b64fb2f695bb36e3f278ec))
 
+	ROM_REGION(0x100000, "subcpu", 0)
+	ROM_LOAD16_WORD_SWAP("xt650a0.ic20", 0x000000, 0x100000, CRC(19c157f4) SHA1(879ae886d489136e88508826dd27d2cf54f855e4))
+
+	ROM_REGION(0x400000, "swp00", 0)
+	ROM_LOAD("xt346a0.ic24", 0x000000, 0x400000, CRC(2f9b6183) SHA1(2291642fab81032c5c98bc3fc2abef23ee0fbaf2))
+
 	ROM_REGION(0x400, "lcdc:cgrom", 0)
 	ROM_LOAD("t6963c_0101.bin", 0x000, 0x400, CRC(547d118b) SHA1(0dd3e3acd3d47e6ece644c98c390fc86587373e9))
 	// This t6963c_0101 internal CG ROM is similar to lm24014w_0101.bin which may be used as a replacement
@@ -251,4 +312,4 @@ ROM_END
 } // anonymous namespace
 
 
-CONS(1997, qy70, 0, 0, qy70, qy70, qy70_state, empty_init, "Yamaha", "QY70 Music Sequencer", MACHINE_NOT_WORKING)
+CONS(1997, qy70, 0, 0, qy70, qy70, qy70_state, empty_init, "Yamaha", "QY70 Music Sequencer", 0)
