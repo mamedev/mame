@@ -26,8 +26,12 @@
 
     The board requires the CDR86 I/O decoder PROM.
 
-    5.25" drives have no READY output, so in 5.25" mode READY comes from the head
-    load timer instead.
+    READY comes only from the 8" connector (J3-22); 5.25" drives have no READY
+    output, so READY is held true in 5.25" mode. The FD1797 HLD output drives
+    both the 8" HEAD LOAD line and the 5.25" MOTOR ON line, and the head load
+    timer (Z8) drives HLT. This follows the rev A schematic (READY from Z2,
+    combining J3-22 with 5SEL); the manual text (section 1.12) can be read as
+    the head load timer supplying READY for 5.25" drives instead.
 
     BIOS error codes (from page A1 of the FDC-880H software manual)
 
@@ -136,7 +140,8 @@ private:
 	bool m_five_in_drive;
 	bool m_mode_operate;
 	bool m_side;
-	bool m_hld;
+	bool m_intr_out;
+	u8   m_drive_sel;
 	s8   m_drive;
 
 	void write(offs_t offset, u8 data);
@@ -173,10 +178,10 @@ void cdr_fdc_880h_device::cmd_w(u8 val)
 {
 	LOGREG("%s: val: 0x%02x\n", FUNCNAME, val);
 
-	u8 const drive = BIT(val, 0, 4);
-
-	// the lowest set select bit wins, none selected = -1
-	m_drive = drive ? std::countr_zero(drive) : -1;
+	// several drives can be selected at once on the cable, the FDC is given
+	// the lowest one, none selected = -1
+	m_drive_sel = BIT(val, 0, 4);
+	m_drive = m_drive_sel ? std::countr_zero(m_drive_sel) : -1;
 
 	m_mode_operate = bool(BIT(val, ctrl_Mode_c));
 	m_five_in_drive = bool(BIT(val, ctrl_DriveType_c));
@@ -196,50 +201,49 @@ void cdr_fdc_880h_device::update_fdc()
 {
 	m_fdc->dden_w(!m_double_density);
 
+	// Clearing the mode bit holds the FD1797 in reset, which also forces
+	// SSO low. Assert it before changing drives, so that an aborted write
+	// ends on the drive being written.
+	if (!m_mode_operate)
+		m_fdc->mr_w(0);
+
 	m_fdc->set_floppy((m_drive >= 0) ? m_floppies[m_drive]->get_device() : nullptr);
+	m_fdc->set_clock(m_five_in_drive ? FIVE_IN_CLOCK : EIGHT_IN_CLOCK);
 
 	update_ready();
 
-	// Clearing the mode bit holds the FD1797 in reset, which also forces
-	// SSO low. Releasing it starts a restore on the selected drive, which the
-	// ROM and BIOS cut short with a Force Interrupt.
-	m_fdc->mr_w(m_mode_operate);
-
-	for (auto &elem : m_floppies)
-	{
-		floppy_image_device *const floppy = elem->get_device();
-
-		// 8" drive motors run continuously, they are started in device_reset()
-		if (floppy && floppy->get_form_factor() != floppy_image::FF_8)
-		{
-			floppy->mon_w(m_drive == -1);
-		}
-	}
-
-	m_fdc->set_clock(m_five_in_drive ? FIVE_IN_CLOCK : EIGHT_IN_CLOCK);
+	// Releasing reset starts a restore on the selected drive, which the ROM
+	// and BIOS cut short with a Force Interrupt.
+	if (m_mode_operate)
+		m_fdc->mr_w(1);
 }
 
-// The FD1797 READY input combines the 8" connector's READY line (J3-22) with
-// the head load timer, which supplies READY in 5.25" mode since 5.25" drives
-// have no READY output. A 5.25" drive selected in 8" mode is therefore not
-// ready, which FORMAT9 relies on to check the drive type.
+// The FD1797 READY input is the 8" connector's READY line (J3-22), held true
+// in 5.25" mode since 5.25" drives have no READY output. A 5.25" drive
+// selected in 8" mode is therefore not ready, which FORMAT9 relies on to
+// check the drive type.
 void cdr_fdc_880h_device::update_ready()
 {
 	floppy_image_device *const floppy = (m_drive >= 0) ? m_floppies[m_drive]->get_device() : nullptr;
 
-	// in 5.25" mode, the head load timer output, approximated as following HLD with no delay
 	bool const ready = m_five_in_drive
-			? m_hld
-			: (floppy && (floppy->get_form_factor() == floppy_image::FF_8) && !floppy->ready_r());
+			|| (floppy && (floppy->get_form_factor() == floppy_image::FF_8) && !floppy->ready_r());
 
 	m_fdc->ready_w(ready);
 }
 
 void cdr_fdc_880h_device::set_hld(int state)
 {
-	m_hld = bool(state);
-
-	update_ready();
+	// HLD drives the common 5.25" MOTOR ON line (J4-16), so all 5.25" motors
+	// follow it whichever drive is selected; 8" motors run continuously
+	for (auto &elem : m_floppies)
+	{
+		floppy_image_device *const floppy = elem->get_device();
+		if (floppy && floppy->get_form_factor() != floppy_image::FF_8)
+		{
+			floppy->mon_w(state ? 0 : 1);
+		}
+	}
 }
 
 void cdr_fdc_880h_device::drive_ready_w(int state)
@@ -295,8 +299,8 @@ void cdr_fdc_880h_device::write(offs_t offset, u8 data)
 
 u8 cdr_fdc_880h_device::status_r()
 {
-	// drive select bits are active low
-	u8 data = (m_drive >= 0) ? (~(1 << m_drive) & 0x0f) : 0x0f;
+	// drive select bits read back inverted, each one separately
+	u8 data = ~m_drive_sel & 0x0f;
 
 	data |= m_mode_operate ? 0x10 : 0;
 	data |= m_five_in_drive ? 0 : 0x20;
@@ -376,7 +380,8 @@ void cdr_fdc_880h_device::device_start()
 	save_item(NAME(m_five_in_drive));
 	save_item(NAME(m_mode_operate));
 	save_item(NAME(m_side));
-	save_item(NAME(m_hld));
+	save_item(NAME(m_intr_out));
+	save_item(NAME(m_drive_sel));
 	save_item(NAME(m_drive));
 }
 
@@ -410,7 +415,8 @@ void cdr_fdc_880h_device::device_reset()
 	m_five_in_drive  = false;
 	m_mode_operate   = false;
 	m_side           = false;
-	m_hld            = false;
+	m_intr_out       = false;
+	m_drive_sel      = 0;
 	m_drive          = -1;
 
 	set_slot_int5(CLEAR_LINE);
@@ -419,10 +425,10 @@ void cdr_fdc_880h_device::device_reset()
 	for (auto &elem : m_floppies)
 	{
 		floppy_image_device *const floppy = elem->get_device();
-		if (floppy && floppy->get_form_factor() == floppy_image::FF_8)
+		if (floppy)
 		{
-			// turn on motor of all installed 8" floppies
-			floppy->mon_w(0);
+			// 8" motors run continuously, 5.25" motors follow HLD, which reset clears
+			floppy->mon_w((floppy->get_form_factor() == floppy_image::FF_8) ? 0 : 1);
 		}
 	}
 
@@ -431,9 +437,8 @@ void cdr_fdc_880h_device::device_reset()
 
 void cdr_fdc_880h_device::device_post_load()
 {
-	// the FDC doesn't save its selected floppy, and device clocks aren't saved
+	// the FDC doesn't save its selected floppy
 	m_fdc->set_floppy((m_drive >= 0) ? m_floppies[m_drive]->get_device() : nullptr);
-	m_fdc->set_clock(m_five_in_drive ? FIVE_IN_CLOCK : EIGHT_IN_CLOCK);
 }
 
 static void cdr_floppies(device_slot_interface &device)
@@ -520,7 +525,14 @@ void cdr_fdc_880h_device::set_side(int state)
 void cdr_fdc_880h_device::update_intr()
 {
 	// When interrupts are enabled, both INTRQ and DRQ interrupt the CPU.
-	set_slot_int5(m_irq_allowed && (m_irq || m_drq));
+	// Only drive INT5 on a change, since other cards can share the line.
+	bool const intr = m_irq_allowed && (m_irq || m_drq);
+
+	if (intr != m_intr_out)
+	{
+		m_intr_out = intr;
+		set_slot_int5(intr);
+	}
 }
 }
 

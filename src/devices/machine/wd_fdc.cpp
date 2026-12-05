@@ -178,14 +178,20 @@ void wd_fdc_device_base::ready_w(int state)
 	if(bool(state) == ready_in)
 		return;
 
+	bool const prev_ready = is_ready();
 	ready_in = bool(state);
 
-	if(!external_ready || !ready_hooked)
+	if(!external_ready)
+		return;
+
+	// force_ready or an unhooked READY keep the effective level unchanged
+	bool const next_ready = is_ready();
+	if(next_ready == prev_ready)
 		return;
 
 	live_sync();
 
-	if(!intrq && (((intrq_cond & I_RDY) && ready_in) || ((intrq_cond & I_NRDY) && !ready_in))) {
+	if(!intrq && (((intrq_cond & I_RDY) && next_ready) || ((intrq_cond & I_NRDY) && !next_ready))) {
 		intrq = true;
 		intrq_cb(intrq);
 	}
@@ -255,6 +261,19 @@ void wd_fdc_device_base::soft_reset()
 void wd_fdc_device_base::mr_w(int state)
 {
 	if(mr && !state) {
+		// register writes made before reset have reached the chip by now,
+		// a command waiting to start is lost
+		if(t_track->enabled()) {
+			t_track->adjust(attotime::never);
+			do_track_w();
+		}
+		if(t_sector->enabled()) {
+			t_sector->adjust(attotime::never);
+			do_sector_w();
+		}
+		t_cmd->adjust(attotime::never);
+		delay_cmd = false;
+
 		command = 0x03;
 		main_state = IDLE;
 		sub_state = IDLE;
