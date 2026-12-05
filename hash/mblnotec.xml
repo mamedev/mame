@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
+<!--
+license:CC0-1.0
+
+Known undumped titles:
+- Ochame na PetMate (おちゃめなペットメイト) (2000)
+- Usapi no Game Party (うさぴのゲームパーティー) (2000)
+
+-->
+<softwarelist name="mblnotec" description="Bandai Mobile Note Club cartridges">
+
+	<software name="sakuracl" supported="no">
+		<description>Cardcaptor Sakura - Sakura no Clow Card Collection</description>
+		<year>2000</year>
+		<publisher>Bandai</publisher>
+		<info name="alt_title" value="カードキャプターさくら さくらのクロウカードコレクション"/>
+		<info name="pcb" value="MC1368C MULTI 94V-0"/>
+		<info name="serial" value="76890"/>
+		<part name="rom" interface="genius_cart">
+			<dataarea name="rom" size="0x80000">
+				<rom name="76890.u22" size="0x80000" crc="fcacadeb" sha1="807cb0e055c4ce7e026ac3a540ca0dcb411719e8"/>
+			</dataarea>
+		</part>
+	</software>
+
+</softwarelist>
