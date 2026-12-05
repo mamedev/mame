@@ -401,7 +401,7 @@ void nscsi_cdr52_device::decoder_tick()
 	m_decoder_header[6] = 1;
 	m_decoder_lba = lba;
 	m_decoder_status |= 0x0c;
-	if (BIT(m_gate[0x11], 5))
+	if (BIT(m_gate[4], 5))
 		m_decoder_dma_timer->adjust(attotime::from_usec(500));
 	m_mcu->pulse_input_line(UPD7810_INTF2, attotime::from_usec(1));
 	LOGMASKED(LOG_TRANSFER, "DECODE lba %d status %02x\n", lba, m_decoder_status);
