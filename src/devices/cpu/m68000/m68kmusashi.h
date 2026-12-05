@@ -71,6 +71,7 @@ protected:
 	typedef void (m68000_musashi_device::*opcode_handler_ptr)();
 	static u16 m68ki_instruction_state_table[NUM_CPU_TYPES][0x10000]; /* opcode handler state numbers */
 	static unsigned char m68ki_cycles[NUM_CPU_TYPES][0x10000]; /* Cycles used by CPU type */
+	static unsigned char m68ki_loopmode_cycles[0x10000]; /* Cycles saved during dbcc with loopmode */
 
 	/* This is used to generate the opcode handler state table */
 	struct opcode_handler_struct
@@ -85,6 +86,7 @@ protected:
 	static const u16 m68k_state_illegal;
 
 	static void m68ki_set_one(unsigned short opcode, u16 state, const opcode_handler_struct &s);
+	static bool is_010_loopable(u16 op);
 	static void m68ki_build_opcode_table(void);
 
 	void clear_all(void);
@@ -145,6 +147,7 @@ protected:
 	u32 m_dfc;          /* Destination Function Code Register (m68010+) */
 	u32 m_cacr;         /* Cache Control Register (m68020, unemulated) */
 	u32 m_caar;         /* Cache Address Register (m68020, unemulated) */
+	u32 m_prev_ir;      /* Previous Instruction Register value */
 	u32 m_ir;           /* Instruction Register */
 	extFloat80_t m_fpr[8]; /* FPU Data Register (m68030/040) */
 	u32 m_fpiar;        /* FPU Instruction Address Register (m68040) */

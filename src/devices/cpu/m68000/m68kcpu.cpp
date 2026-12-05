@@ -32,7 +32,7 @@ static const char copyright_notice[] =
 
 u16 m68000_musashi_device::m68ki_instruction_state_table[NUM_CPU_TYPES][0x10000]; /* opcode handler jump table */
 unsigned char m68000_musashi_device::m68ki_cycles[NUM_CPU_TYPES][0x10000]; /* Cycles used by CPU type */
-
+unsigned char m68000_musashi_device::m68ki_loopmode_cycles[0x10000]; /* Cycles saved by loopmode instructions */
 /* ======================================================================== */
 /* ================================= DATA ================================= */
 /* ======================================================================== */
@@ -932,6 +932,8 @@ void m68000_musashi_device::execute_run()
 			if (!m_can_instruction_restart)
 			{
 				m_run_mode = RUN_MODE_NORMAL;
+				/* save previous ir for dbcc lookup */
+				m_prev_ir = m_ir;
 				/* Read an instruction and call its handler */
 				m_ir = m68ki_read_imm_16();
 				u16 state = m_state_table[m_ir];
@@ -952,6 +954,8 @@ void m68000_musashi_device::execute_run()
 
 				m_mmu_tmp_buserror_occurred = false;
 
+				/* save previous ir for dbcc lookup */
+				m_prev_ir = m_ir;
 				/* Read an instruction and call its handler */
 				m_ir = m68ki_read_imm_16();
 
@@ -2195,6 +2199,13 @@ void m68000_musashi_device::init_cpu_m68010(void)
 	m_has_fpu          = 0;
 
 	define_state();
+	
+	/* 68010 2 instruction cache loop mode support */
+	for(u32 i = 0; i < 0x10000; i++)
+	{
+		/* for loopable instructions, we save 4 cycles on the dbra and 4 on the loop instruction */
+		m68ki_loopmode_cycles[i] = is_010_loopable(i) ? 8 : 0;
+	}
 }
 
 
@@ -2798,6 +2809,105 @@ void m68000_musashi_device::m68ki_set_one(unsigned short opcode, u16 state, cons
 		}
 }
 
+bool m68000_musashi_device::is_010_loopable(u16 op)
+{
+    const u16 hi4 = op >> 12;
+    const u16 ea_mode = (op >> 3) & 7;
+  //  const u16 ea_reg  = op & 7;
+
+    // Helper: single-word memory indirect modes: (An), (An)+, -(An)
+    auto is_mem_ind = [](u16 m) { return m == 2 || m == 3 || m == 4; };
+    // Helper: register or single-word memory indirect: Dn, An, (An), (An)+, -(An)
+    auto is_reg_or_mem = [](u16 m) { return m <= 4; };
+    // Helper: alterable memory indirect (excludes An): Dn, (An), (An)+, -(An)
+    auto is_data_alt = [](u16 m) { return m == 0 || m == 2 || m == 3 || m == 4; };
+
+    switch (hi4)
+    {
+        case 0x0: // Bit manipulation (dynamic only: BTST/BCHG/BCLR/BSET Dn,<ea>)
+            if ((op & 0x0100) && !(op & 0x00c0)) // BTST (bits 7..6 == 00) allows Dn or (An)
+                return ea_mode == 0 || ea_mode == 2;
+            if (op & 0x0100) // BCHG, BCLR, BSET allow (An), (An)+, -(An)
+                return is_mem_ind(ea_mode);
+            return false;
+
+        case 0x1: // MOVE.B <ea>,<ea>
+        case 0x2: // MOVE.L <ea>,<ea>
+        case 0x3: // MOVE.W <ea>,<ea>
+        {
+            const u16 dst_mode = (op >> 6) & 7;
+            // MOVEA.W / MOVEA.L (dst_mode == 1)
+            if (dst_mode == 1)
+                return (hi4 != 0x1) && is_reg_or_mem(ea_mode);
+            // Standard MOVE: src can be Dn/An/(An)/(An)+/-(An), dst can be Dn/(An)/(An)+/-(An)
+            return is_reg_or_mem(ea_mode) && is_data_alt(dst_mode);
+        }
+
+        case 0x4: // CLR, NEG, NEGX, NOT, TST, NBCD, SWAP, EXT
+            // CLR, NEG, NEGX, NOT, TST (op bits 11..8: 0=NEGX, 2=CLR, 4=NEG, 6=NOT, 10=TST)
+            if ((op & 0x00c0) != 0x00c0)
+            {
+                u16 sub = (op >> 8) & 0xf;
+                if (sub == 0x0 || sub == 0x2 || sub == 0x4 || sub == 0x6 || sub == 0xa)
+                    return is_mem_ind(ea_mode); // Only memory indirect modes loop for these
+            }
+            // NBCD (0x4800..0x483f)
+            if ((op & 0xffc0) == 0x4800)
+                return is_mem_ind(ea_mode);
+            return false;
+
+        case 0x5: // ADDQ, SUBQ (not DBcc/Scc, where bits 7..6 == 11)
+            if ((op & 0x00c0) != 0x00c0)
+                return is_mem_ind(ea_mode); // Only memory indirect modes loop
+            return false;
+
+        case 0x8: // OR, SBCD (excludes DIVU/DIVS where bits 7..6 == 11)
+            if ((op & 0x01f0) == 0x0100) // SBCD -(Ay),-(Ax)
+                return (op & 0x0008) != 0;
+            if ((op & 0x00c0) != 0x00c0)
+                return (op & 0x0100) ? is_mem_ind(ea_mode) : is_reg_or_mem(ea_mode);
+            return false;
+
+        case 0x9: // SUB, SUBA, SUBX
+            if ((op & 0x00c0) == 0x00c0) // SUBA
+                return is_reg_or_mem(ea_mode);
+            if ((op & 0x0130) == 0x0100 && ea_mode == 1) // SUBX -(Ay),-(Ax)
+                return true;
+            return (op & 0x0100) ? is_mem_ind(ea_mode) : is_reg_or_mem(ea_mode);
+
+        case 0xb: // CMP, CMPA, CMPM, EOR
+            if ((op & 0x00c0) == 0x00c0) // CMPA
+                return is_reg_or_mem(ea_mode);
+            if ((op & 0x0138) == 0x0108) // CMPM (Ay)+,(Ax)+
+                return true;
+            if (op & 0x0100) // EOR Dn,<ea>
+                return is_mem_ind(ea_mode);
+            return is_reg_or_mem(ea_mode); // CMP <ea>,Dn
+
+        case 0xc: // AND, ABCD (excludes MULU/MULS/EXG)
+            if ((op & 0x01f8) == 0x0108) // ABCD -(Ay),-(Ax)
+                return true;
+            if ((op & 0x00c0) != 0x00c0 && (op & 0x0130) != 0x0100)
+                return (op & 0x0100) ? is_mem_ind(ea_mode) : is_reg_or_mem(ea_mode);
+            return false;
+
+        case 0xd: // ADD, ADDA, ADDX
+            if ((op & 0x00c0) == 0x00c0) // ADDA
+                return is_reg_or_mem(ea_mode);
+            if ((op & 0x0130) == 0x0100 && ea_mode == 1) // ADDX -(Ay),-(Ax)
+                return true;
+            return (op & 0x0100) ? is_mem_ind(ea_mode) : is_reg_or_mem(ea_mode);
+
+        case 0xe: // Memory shifts/rotates: ASL, ASR, LSL, LSR, ROL, ROR, ROXL, ROXR (bits 7..6 == 11)
+            if ((op & 0x00c0) == 0x00c0 && (op & 0x0800) == 0)
+                return is_mem_ind(ea_mode);
+            return false;
+
+        default:
+            return false;
+    }
+}
+
 void m68000_musashi_device::m68ki_build_opcode_table()
 {
 	for(int i = 0; i < 0x10000; i++)
@@ -2808,6 +2918,9 @@ void m68000_musashi_device::m68ki_build_opcode_table()
 			m68ki_instruction_state_table[k][i] = m68k_state_illegal;
 			m68ki_cycles[k][i] = 0;
 		}
+		
+		/* default to no dbcc cycle saving */
+		m68ki_loopmode_cycles[i] = 0;
 	}
 
 	for(u16 state = 0; m68k_opcode_table[state].mask; state++)
