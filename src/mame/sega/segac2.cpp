@@ -157,6 +157,7 @@
 
 #include "emu.h"
 
+#include "315-5242.h"
 #include "315_5296.h"
 #include "m50dass.h"
 #include "segaipt.h"
@@ -465,9 +466,6 @@ uint16_t segac2_state::palette_r(offs_t offset)
 /* handle writes to the paletteram */
 void segac2_state::palette_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
-	int r, g, b, newword;
-	int tmpr, tmpg, tmpb;
-
 	/* adjust for the palette bank */
 	offset &= 0x1ff;
 	if (m_segac2_alt_palette_mode)
@@ -476,26 +474,17 @@ void segac2_state::palette_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 
 	/* combine data */
 	COMBINE_DATA(&m_paletteram[offset]);
-	newword = m_paletteram[offset];
+	const uint16_t newword = m_paletteram[offset];
 
-	/* up to 8 bits */
-	r = ((newword << 1) & 0x1e) | ((newword >> 12) & 0x01);
-	g = ((newword >> 3) & 0x1e) | ((newword >> 13) & 0x01);
-	b = ((newword >> 7) & 0x1e) | ((newword >> 14) & 0x01);
+	// the palette RAM only drives the upper four 315-5242 inputs of each component
+	const uint8_t r = BIT(newword, 0, 4) << 1;
+	const uint8_t g = BIT(newword, 4, 4) << 1;
+	const uint8_t b = BIT(newword, 8, 4) << 1;
 
-	/* set the color */
-	m_palette->set_pen_color(offset, pal5bit(r), pal5bit(g), pal5bit(b));
-
-	tmpr = r >> 1;
-	tmpg = g >> 1;
-	tmpb = b >> 1;
-	m_palette->set_pen_color(offset + 0x800, pal5bit(tmpr), pal5bit(tmpg), pal5bit(tmpb));
-
-	// how is it calculated on c2?
-	tmpr = tmpr | 0x10;
-	tmpg = tmpg | 0x10;
-	tmpb = tmpb | 0x10;
-	m_palette->set_pen_color(offset + 0x1000, pal5bit(tmpr), pal5bit(tmpg), pal5bit(tmpb));
+	// shadow and highlight come from the VDP through the SHADE and HI/LO inputs
+	m_palette->set_pen_color(offset, sega315_5242_device::convert(r, g, b));
+	m_palette->set_pen_color(offset + 0x800, sega315_5242_device::convert(r, g, b, sega315_5242_device::shade::SHADOW));
+	m_palette->set_pen_color(offset + 0x1000, sega315_5242_device::convert(r, g, b, sega315_5242_device::shade::HILIGHT));
 }
 
 
