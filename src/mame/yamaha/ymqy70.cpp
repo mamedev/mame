@@ -11,12 +11,15 @@
 
 #include "bus/midi/midiinport.h"
 #include "bus/midi/midioutport.h"
+#include "bus/rs232/rs232.h"
 #include "cpu/h8/h83002.h"
 #include "machine/nvram.h"
 //#include "sound/swp00.h"
 #include "video/t6963c.h"
 
 #include "speaker.h"
+
+#include "qy70.lh"
 
 
 namespace {
@@ -91,6 +94,14 @@ static INPUT_PORTS_START(qy70)
 	PORT_BIT(0x20, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Inc")   PORT_CODE(KEYCODE_PGDN)
 	PORT_BIT(0x40, IP_ACTIVE_LOW, IPT_UNUSED)
 	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_UNUSED)
+
+	// TO HOST type switch on the side panel, read on ADC 2
+	PORT_START("HOST")
+	PORT_CONFNAME(0x3ff, 0x000, "HOST SELECT")
+	PORT_CONFSETTING(0x3ff, "Mac")
+	PORT_CONFSETTING(0x2aa, "PC-1")
+	PORT_CONFSETTING(0x155, "PC-2")
+	PORT_CONFSETTING(0x000, "MIDI")
 INPUT_PORTS_END
 
 class qy70_state : public driver_device
@@ -101,6 +112,9 @@ public:
 		, m_maincpu(*this, "maincpu")
 		, m_lcdc(*this, "lcdc")
 		, m_switches(*this, "SW%c", 'A')
+		, m_host(*this, "HOST")
+		, m_rec_led(*this, "rec_led")
+		, m_play_led(*this, "play_led")
 	{ }
 
 	void qy70(machine_config &config);
@@ -110,6 +124,9 @@ private:
 	required_device<t6963c_device> m_lcdc;
 
 	required_ioport_array<7> m_switches;
+	required_ioport m_host;
+	output_finder<> m_rec_led;
+	output_finder<> m_play_led;
 
 	u8 m_sw_sel;
 
@@ -118,6 +135,8 @@ private:
 	u16 adc_battery_r() { return 0x1cc; } // About 9 V; the firmware warns below 0x14c
 	u16 adc_bkupbat_r() { return 0x2a0; }
 	u8 pb_r() { return 0x00; } // Sub CPU not emulated: SBSY low (ready), status lines low
+	// Port B outputs: bit 1 REC LED, bit 2 PLAY LED (both active low), bit 3 LCD controller reset
+	void pb_w(u8 data) { m_rec_led = BIT(~data, 1); m_play_led = BIT(~data, 2); }
 	void mem_map(address_map &map) ATTR_COLD;
 	void lcd_map(address_map &map) ATTR_COLD;
 	void lcd_palette(palette_device &palette) const;
@@ -175,9 +194,12 @@ void qy70_state::qy70(machine_config &config)
 	// ADC_2  Host type select: 5V Mac, 3.33V PC-1, 1.66V PC-2, 0V MIDI
 	// ADC_4  Backup battery voltage, 5 V full scale (per the test mode's display)
 	m_maincpu->read_adc<0>().set(FUNC(qy70_state::adc_battery_r));
+	m_maincpu->read_adc<1>().set_constant(0); // only ever scanned, never read
+	m_maincpu->read_adc<2>().set_ioport(m_host);
 	m_maincpu->read_adc<4>().set(FUNC(qy70_state::adc_bkupbat_r));
 	m_maincpu->write_porta().set(FUNC(qy70_state::pa_w));
 	m_maincpu->read_portb().set(FUNC(qy70_state::pb_r));
+	m_maincpu->write_portb().set(FUNC(qy70_state::pb_w));
 	// PORT_B bit 0 1MHz output for Mac serial, bit 1 Rec LED, bit 2 Play LED,
 	//        bit 3 lcdc reset, bit 4 GND, bit 5 subcpu SBSY, bit 6-7 subcpu
 
@@ -198,19 +220,23 @@ void qy70_state::qy70(machine_config &config)
 
 	PALETTE(config, "palette", FUNC(qy70_state::lcd_palette), 2);
 
+	config.set_default_layout(layout_qy70);
+
 	SPEAKER(config, "speaker", 2).front();
 
-	auto &mdin_a(MIDI_PORT(config, "mdin_a"));
-	midiin_slot(mdin_a);
-	mdin_a.rxd_handler().set(m_maincpu, FUNC(h83002_device::sci_rx_w<1>));
+	// SCI0 is MIDI IN/OUT (always 31250 baud); SCI1 is TO HOST, set up by the HOST SELECT switch
+	// (off for MIDI, 38400 baud for PC-2, 31250 baud for PC-1 and Mac)
+	auto &mdin(MIDI_PORT(config, "mdin"));
+	midiin_slot(mdin);
+	mdin.rxd_handler().set(m_maincpu, FUNC(h83002_device::sci_rx_w<0>));
 
-	auto &mdin_b(MIDI_PORT(config, "mdin_b"));
-	midiin_slot(mdin_b);
-	mdin_b.rxd_handler().set(m_maincpu, FUNC(h83002_device::sci_rx_w<0>));
-
-	auto &mdout(MIDI_PORT(config, "mdout_a"));
+	auto &mdout(MIDI_PORT(config, "mdout"));
 	midiout_slot(mdout);
 	m_maincpu->write_sci_tx<0>().set(mdout, FUNC(midi_port_device::write_txd));
+
+	rs232_port_device &tohost(RS232_PORT(config, "tohost", default_rs232_devices, nullptr));
+	tohost.rxd_handler().set(m_maincpu, FUNC(h83002_device::sci_rx_w<1>));
+	m_maincpu->write_sci_tx<1>().set(tohost, FUNC(rs232_port_device::write_txd));
 }
 
 ROM_START(qy70)

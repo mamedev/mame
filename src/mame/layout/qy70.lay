@@ -1,0 +1,116 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+-->
+<mamelayout version="2">
+	<element name="panel"><rect><color red="0.70" green="0.70" blue="0.68" /></rect></element>
+	<element name="bezel"><rect><color red="0.25" green="0.27" blue="0.27" /></rect></element>
+	<element name="led_red"><disk state="0"><color red="0.30" green="0.05" blue="0.05" /></disk><disk state="1"><color red="1.0" green="0.15" blue="0.10" /></disk></element>
+	<element name="led_green"><disk state="0"><color red="0.05" green="0.25" blue="0.05" /></disk><disk state="1"><color red="0.20" green="1.0" blue="0.20" /></disk></element>
+	<element name="key0"><rect state="0"><color red="0.45" green="0.4" blue="0.75" /></rect><rect state="1"><color red="0.27" green="0.24" blue="0.45" /></rect><text string="SONG"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key1"><rect state="0"><color red="0.45" green="0.4" blue="0.75" /></rect><rect state="1"><color red="0.27" green="0.24" blue="0.45" /></rect><text string="PATT"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key2"><rect state="0"><color red="0.62" green="0.62" blue="0.6" /></rect><rect state="1"><color red="0.37" green="0.37" blue="0.36" /></rect><text string="SHIFT"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key3"><rect state="0"><color red="0.62" green="0.62" blue="0.6" /></rect><rect state="1"><color red="0.37" green="0.37" blue="0.36" /></rect><text string="EXIT"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key4"><rect state="0"><color red="0.62" green="0.62" blue="0.6" /></rect><rect state="1"><color red="0.37" green="0.37" blue="0.36" /></rect><text string="TOP"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key5"><rect state="0"><color red="0.62" green="0.62" blue="0.6" /></rect><rect state="1"><color red="0.37" green="0.37" blue="0.36" /></rect><text string="BWD"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key6"><rect state="0"><color red="0.62" green="0.62" blue="0.6" /></rect><rect state="1"><color red="0.37" green="0.37" blue="0.36" /></rect><text string="FWD"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key7"><rect state="0"><color red="0.9" green="0.4" blue="0.35" /></rect><rect state="1"><color red="0.54" green="0.24" blue="0.21" /></rect><text string="REC"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key8"><rect state="0"><color red="0.62" green="0.62" blue="0.6" /></rect><rect state="1"><color red="0.37" green="0.37" blue="0.36" /></rect><text string="STOP"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key9"><rect state="0"><color red="0.62" green="0.62" blue="0.6" /></rect><rect state="1"><color red="0.37" green="0.37" blue="0.36" /></rect><text string="PLAY"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key10"><rect state="0"><color red="0.62" green="0.62" blue="0.6" /></rect><rect state="1"><color red="0.37" green="0.37" blue="0.36" /></rect><text string="MENU"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key11"><rect state="0"><color red="0.62" green="0.62" blue="0.6" /></rect><rect state="1"><color red="0.37" green="0.37" blue="0.36" /></rect><text string="F1"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key12"><rect state="0"><color red="0.62" green="0.62" blue="0.6" /></rect><rect state="1"><color red="0.37" green="0.37" blue="0.36" /></rect><text string="F2"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key13"><rect state="0"><color red="0.62" green="0.62" blue="0.6" /></rect><rect state="1"><color red="0.37" green="0.37" blue="0.36" /></rect><text string="F3"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key14"><rect state="0"><color red="0.62" green="0.62" blue="0.6" /></rect><rect state="1"><color red="0.37" green="0.37" blue="0.36" /></rect><text string="F4"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key15"><rect state="0"><color red="0.15" green="0.5" blue="0.45" /></rect><rect state="1"><color red="0.09" green="0.30" blue="0.27" /></rect><text string="UP"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key16"><rect state="0"><color red="0.15" green="0.5" blue="0.45" /></rect><rect state="1"><color red="0.09" green="0.30" blue="0.27" /></rect><text string="LEFT"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key17"><rect state="0"><color red="0.15" green="0.5" blue="0.45" /></rect><rect state="1"><color red="0.09" green="0.30" blue="0.27" /></rect><text string="RIGHT"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key18"><rect state="0"><color red="0.15" green="0.5" blue="0.45" /></rect><rect state="1"><color red="0.09" green="0.30" blue="0.27" /></rect><text string="DOWN"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key19"><disk state="0"><color red="0.5" green="0.5" blue="0.5" /></disk><disk state="1"><color red="0.30" green="0.30" blue="0.30" /></disk><text string="NO"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key20"><disk state="0"><color red="0.5" green="0.5" blue="0.5" /></disk><disk state="1"><color red="0.30" green="0.30" blue="0.30" /></disk><text string="YES"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key21"><disk state="0"><color red="0.5" green="0.5" blue="0.5" /></disk><disk state="1"><color red="0.30" green="0.30" blue="0.30" /></disk><text string="ENTER"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key22"><disk state="0"><color red="0.5" green="0.5" blue="0.5" /></disk><disk state="1"><color red="0.30" green="0.30" blue="0.30" /></disk><text string="OCT-"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key23"><disk state="0"><color red="0.5" green="0.5" blue="0.5" /></disk><disk state="1"><color red="0.30" green="0.30" blue="0.30" /></disk><text string="OCT+"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key24"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="E"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="INTRO"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key25"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="F"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="MAIN A"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key26"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="G"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="MAIN B"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key27"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="A"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="FILL AB"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key28"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="B"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="FILL BA"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key29"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="C"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="ENDING"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key30"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="D"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="BLANK"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key31"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="E"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="M / add9"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key32"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="F"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="M7 / M7(9)"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key33"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="G"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="6 / aug"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key34"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="A"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="7 / 7(9)"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key35"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="B"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="m / madd9"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key36"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="C"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="m7 / m7(9)"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key37"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="D"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="m6 / mM7"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key38"><rect state="0"><color red="0.93" green="0.92" blue="0.88" /></rect><rect state="1"><color red="0.56" green="0.55" blue="0.53" /></rect><text string="E"><bounds x="0.05" y="0.050" width="0.9" height="0.315" /><color red="0.0" green="0.0" blue="0.0" /></text><text string="m7b5 / m7(11)"><bounds x="0.05" y="0.500" width="0.9" height="0.248" /><color red="0.0" green="0.0" blue="0.0" /></text></element>
+	<element name="key39"><rect state="0"><color red="0.12" green="0.12" blue="0.12" /></rect><rect state="1"><color red="0.07" green="0.07" blue="0.07" /></rect><text string="F#"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key40"><rect state="0"><color red="0.12" green="0.12" blue="0.12" /></rect><rect state="1"><color red="0.07" green="0.07" blue="0.07" /></rect><text string="G#"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key41"><rect state="0"><color red="0.12" green="0.12" blue="0.12" /></rect><rect state="1"><color red="0.07" green="0.07" blue="0.07" /></rect><text string="A#"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key42"><rect state="0"><color red="0.12" green="0.12" blue="0.12" /></rect><rect state="1"><color red="0.07" green="0.07" blue="0.07" /></rect><text string="C#"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key43"><rect state="0"><color red="0.12" green="0.12" blue="0.12" /></rect><rect state="1"><color red="0.07" green="0.07" blue="0.07" /></rect><text string="D#"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key44"><rect state="0"><color red="0.12" green="0.12" blue="0.12" /></rect><rect state="1"><color red="0.07" green="0.07" blue="0.07" /></rect><text string="F# 7b9"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key45"><rect state="0"><color red="0.12" green="0.12" blue="0.12" /></rect><rect state="1"><color red="0.07" green="0.07" blue="0.07" /></rect><text string="G# 7(13)"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key46"><rect state="0"><color red="0.12" green="0.12" blue="0.12" /></rect><rect state="1"><color red="0.07" green="0.07" blue="0.07" /></rect><text string="A# 7#5"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key47"><rect state="0"><color red="0.12" green="0.12" blue="0.12" /></rect><rect state="1"><color red="0.07" green="0.07" blue="0.07" /></rect><text string="C# sus4"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<element name="key48"><rect state="0"><color red="0.12" green="0.12" blue="0.12" /></rect><rect state="1"><color red="0.07" green="0.07" blue="0.07" /></rect><text string="D# dim"><bounds x="0.05" y="0.050" width="0.9" height="0.630" /><color red="1.0" green="1.0" blue="1.0" /></text></element>
+	<view name="Front Panel">
+		<bounds x="0" y="0" width="1000" height="560" />
+		<element ref="panel"><bounds x="0" y="0" width="1000" height="560" /></element>
+		<element ref="bezel"><bounds x="230" y="60" width="400" height="290" /></element>
+		<screen index="0"><bounds x="250" y="90" width="360" height="180" /></screen>
+		<element name="rec_led" ref="led_red"><bounds x="74" y="258" width="14" height="14" /></element>
+		<element name="play_led" ref="led_green"><bounds x="124" y="258" width="14" height="14" /></element>
+		<element ref="key0" inputtag="SWA" inputmask="0x40"><bounds x="38" y="98" width="52" height="24" /></element>
+		<element ref="key1" inputtag="SWA" inputmask="0x80"><bounds x="108" y="98" width="52" height="24" /></element>
+		<element ref="key2" inputtag="SWG" inputmask="0x08"><bounds x="50" y="155" width="52" height="22" /></element>
+		<element ref="key3" inputtag="SWB" inputmask="0x40"><bounds x="120" y="155" width="52" height="22" /></element>
+		<element ref="key4" inputtag="SWA" inputmask="0x02"><bounds x="42" y="210" width="38" height="32" /></element>
+		<element ref="key5" inputtag="SWA" inputmask="0x08"><bounds x="92" y="210" width="38" height="32" /></element>
+		<element ref="key6" inputtag="SWA" inputmask="0x20"><bounds x="145" y="210" width="38" height="32" /></element>
+		<element ref="key7" inputtag="SWA" inputmask="0x01"><bounds x="62" y="285" width="38" height="32" /></element>
+		<element ref="key8" inputtag="SWA" inputmask="0x04"><bounds x="112" y="285" width="38" height="32" /></element>
+		<element ref="key9" inputtag="SWA" inputmask="0x10"><bounds x="160" y="285" width="38" height="32" /></element>
+		<element ref="key10" inputtag="SWB" inputmask="0x02"><bounds x="735" y="98" width="55" height="26" /></element>
+		<element ref="key11" inputtag="SWB" inputmask="0x04"><bounds x="677" y="128" width="36" height="22" /></element>
+		<element ref="key12" inputtag="SWB" inputmask="0x08"><bounds x="677" y="185" width="36" height="22" /></element>
+		<element ref="key13" inputtag="SWB" inputmask="0x10"><bounds x="677" y="242" width="36" height="22" /></element>
+		<element ref="key14" inputtag="SWB" inputmask="0x20"><bounds x="677" y="296" width="36" height="22" /></element>
+		<element ref="key15" inputtag="SWC" inputmask="0x08"><bounds x="765" y="140" width="42" height="36" /></element>
+		<element ref="key16" inputtag="SWC" inputmask="0x04"><bounds x="725" y="180" width="42" height="36" /></element>
+		<element ref="key17" inputtag="SWC" inputmask="0x20"><bounds x="805" y="180" width="42" height="36" /></element>
+		<element ref="key18" inputtag="SWC" inputmask="0x10"><bounds x="765" y="220" width="42" height="36" /></element>
+		<element ref="key19" inputtag="SWG" inputmask="0x10"><bounds x="727" y="262" width="40" height="40" /></element>
+		<element ref="key20" inputtag="SWG" inputmask="0x20"><bounds x="812" y="262" width="40" height="40" /></element>
+		<element ref="key21" inputtag="SWC" inputmask="0x40"><bounds x="765" y="305" width="46" height="46" /></element>
+		<element ref="key22" inputtag="SWD" inputmask="0x01"><bounds x="85" y="370" width="40" height="40" /></element>
+		<element ref="key23" inputtag="SWD" inputmask="0x02"><bounds x="130" y="370" width="40" height="40" /></element>
+		<element ref="key24" inputtag="SWD" inputmask="0x04"><bounds x="140" y="430" width="48" height="90" /></element>
+		<element ref="key25" inputtag="SWD" inputmask="0x08"><bounds x="193" y="430" width="48" height="90" /></element>
+		<element ref="key26" inputtag="SWD" inputmask="0x20"><bounds x="246" y="430" width="48" height="90" /></element>
+		<element ref="key27" inputtag="SWD" inputmask="0x80"><bounds x="299" y="430" width="48" height="90" /></element>
+		<element ref="key28" inputtag="SWE" inputmask="0x02"><bounds x="352" y="430" width="48" height="90" /></element>
+		<element ref="key29" inputtag="SWE" inputmask="0x04"><bounds x="405" y="430" width="48" height="90" /></element>
+		<element ref="key30" inputtag="SWE" inputmask="0x10"><bounds x="458" y="430" width="48" height="90" /></element>
+		<element ref="key31" inputtag="SWE" inputmask="0x40"><bounds x="511" y="430" width="48" height="90" /></element>
+		<element ref="key32" inputtag="SWE" inputmask="0x80"><bounds x="564" y="430" width="48" height="90" /></element>
+		<element ref="key33" inputtag="SWF" inputmask="0x02"><bounds x="617" y="430" width="48" height="90" /></element>
+		<element ref="key34" inputtag="SWF" inputmask="0x08"><bounds x="670" y="430" width="48" height="90" /></element>
+		<element ref="key35" inputtag="SWF" inputmask="0x20"><bounds x="723" y="430" width="48" height="90" /></element>
+		<element ref="key36" inputtag="SWF" inputmask="0x40"><bounds x="776" y="430" width="48" height="90" /></element>
+		<element ref="key37" inputtag="SWG" inputmask="0x01"><bounds x="829" y="430" width="48" height="90" /></element>
+		<element ref="key38" inputtag="SWG" inputmask="0x04"><bounds x="882" y="430" width="48" height="90" /></element>
+		<element ref="key39" inputtag="SWD" inputmask="0x10"><bounds x="170" y="380" width="40" height="56" /></element>
+		<element ref="key40" inputtag="SWD" inputmask="0x40"><bounds x="223" y="380" width="40" height="56" /></element>
+		<element ref="key41" inputtag="SWE" inputmask="0x01"><bounds x="276" y="380" width="40" height="56" /></element>
+		<element ref="key42" inputtag="SWE" inputmask="0x08"><bounds x="382" y="380" width="40" height="56" /></element>
+		<element ref="key43" inputtag="SWE" inputmask="0x20"><bounds x="435" y="380" width="40" height="56" /></element>
+		<element ref="key44" inputtag="SWF" inputmask="0x01"><bounds x="541" y="380" width="40" height="56" /></element>
+		<element ref="key45" inputtag="SWF" inputmask="0x04"><bounds x="594" y="380" width="40" height="56" /></element>
+		<element ref="key46" inputtag="SWF" inputmask="0x10"><bounds x="647" y="380" width="40" height="56" /></element>
+		<element ref="key47" inputtag="SWF" inputmask="0x80"><bounds x="753" y="380" width="40" height="56" /></element>
+		<element ref="key48" inputtag="SWG" inputmask="0x02"><bounds x="806" y="380" width="40" height="56" /></element>
+	</view>
+</mamelayout>
