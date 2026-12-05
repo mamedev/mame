@@ -435,7 +435,7 @@ const psxcd_device::cdcmd psxcd_device::cmd_table[]=
 	&psxcd_device::cdcmd_getparam,
 	&psxcd_device::cdcmd_getlocl,
 	&psxcd_device::cdcmd_getlocp,
-	&psxcd_device::cdcmd_unknown12,
+	&psxcd_device::cdcmd_setsession,
 	&psxcd_device::cdcmd_gettn,
 	&psxcd_device::cdcmd_gettd,
 	&psxcd_device::cdcmd_seekl,
@@ -911,12 +911,17 @@ void psxcd_device::cdcmd_readtoc()
 	send_result(INTR_ACKNOWLEDGE, nullptr, 0, default_irq_delay * 3); // ?
 }
 
-void psxcd_device::cdcmd_unknown12()
+void psxcd_device::cdcmd_setsession()
 {
-	LOGMASKED(LOG_CMD, "%s: unknown 12\n", machine().describe_context());
-	// set session? readt?
+	LOGMASKED(LOG_CMD, "%s: setsession %02x\n", machine().describe_context(), cmdbuf[0]);
 	if (cmdbuf[0] == 1)
+	{
+		// INT3, then INT2 when the drive has reached the session (the seek itself is not modeled)
 		send_result(INTR_COMPLETE);
+		if (!open)
+			status |= STATUS_STANDBY;
+		queue_second_response(0x12, default_irq_delay * 3);
+	}
 	else
 		send_result(INTR_DISKERROR, nullptr, 0, default_irq_delay, 0x40);
 }
@@ -1018,11 +1023,11 @@ void psxcd_device::send_result(uint8_t res, const uint8_t *data, int sz, int del
 	add_system_event(EVENT_CMD_COMPLETE, delay, prepare_result(res, data, sz, errcode));
 }
 
-// MotorOn, Stop, Pause, Init, SeekL and SeekP acknowledge with INT3 and
-// signal completion with a later INT2.  Any new command drops a pending
-// Stop INT2; a pending Pause INT2 is never dropped and has its own timer.
-// Approximation: a new MotorOn, Stop, Init, SeekL or SeekP replaces a
-// pending INT2 from any of those five.
+// MotorOn, Stop, Pause, Init, SeekL, SeekP and SetSession acknowledge with
+// INT3 and signal completion with a later INT2.  Any new command drops a
+// pending Stop INT2; a pending Pause INT2 is never dropped and has its own
+// timer.  Approximation: a new MotorOn, Stop, Init, SeekL, SeekP or
+// SetSession replaces a pending INT2 from any of those six.
 // FIXME: completion delays are not measured; hardware timing varies per command
 void psxcd_device::queue_second_response(uint8_t cmd, int delay)
 {
