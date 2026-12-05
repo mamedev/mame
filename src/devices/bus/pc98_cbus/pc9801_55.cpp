@@ -366,7 +366,8 @@ void pc9801_55_device::internal_map(address_map &map)
 		}),
 		NAME([this] (offs_t offset, u8 data) {
 			logerror("$32 PkgIdRegister %02x\n", data);
-			m_pkg_id = data;
+			// NT probes for the interface by writing 0x55 and expecting 0xaa.
+			m_pkg_id = (data == 0x55) ? 0xaa : data;
 		})
 	);
 

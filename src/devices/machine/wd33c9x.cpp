@@ -1227,6 +1227,14 @@ void wd33c9x_base_device::step(bool timeout)
 
 	case INIT_XFR:
 		if (ctrl & S_REQ) {
+			// A zero count in Select-and-Transfer pauses before the data phase.
+			if (sat && !m_transfer_count && (m_xfr_phase == S_PHASE_DATA_IN || m_xfr_phase == S_PHASE_DATA_OUT)) {
+				m_regs[COMMAND_PHASE] = COMMAND_PHASE_TRANSFER_COUNT;
+				set_scsi_state(FINISHED);
+				irq_fifo_push(SCSI_STATUS_UNEXPECTED_PHASE | m_xfr_phase);
+				step(false);
+				break;
+			}
 			switch (m_xfr_phase) {
 			case S_PHASE_DATA_OUT:
 				if ((m_regs[CONTROL] & CONTROL_DM) != CONTROL_DM_POLLED) {
@@ -1497,7 +1505,7 @@ void wd33c9x_base_device::load_transfer_count()
 			(uint32_t(m_regs[TRANSFER_COUNT])     <<  8) |
 			(uint32_t(m_regs[TRANSFER_COUNT_LSB]) <<  0)
 		);
-		if (m_transfer_count == 0) {
+		if (m_transfer_count == 0 && (m_regs[COMMAND] & COMMAND_CC) == COMMAND_CC_TRANSFER_INFO) {
 			m_transfer_count = 1;
 		}
 	}
