@@ -50,6 +50,19 @@ namespace netlist::devices {
 			m_activate = activate_delegate(& NETLIB_NAME(truth_table_t) :: incdec_active, this);
 			set_hint_deactivate(true);
 			init(desc);
+			// static-compilation probe: recognize 1/2-input, 1-output gates
+			// without ignore states; the generic process() bookkeeping (m_ign
+			// loops, state accumulation, outmask) is then provably constant
+			m_fast_kind = 0;
+			if (m_NO == 1 && (m_NI == 1 || m_NI == 2))
+			{
+				bool clean(true);
+				for (std::size_t s = 0; s < m_size; s++)
+					if ((m_ttp.m_out_state[s] >> m_NO) != 0)
+						clean = false;
+				if (clean)
+					m_fast_kind = (m_NI == 1) ? 1 : 2;
+			}
 		}
 
 	private:
@@ -78,6 +91,11 @@ namespace netlist::devices {
 
 		NETLIB_HANDLERI(inputs)
 		{
+			if (m_fast_kind != 0)
+			{
+				fast_gate();
+				return;
+			}
 #if NL_USE_TT_ALTERNATIVE
 			m_state = 0;
 			for (std::size_t i = 0; i < m_NI; ++i)
@@ -86,6 +104,29 @@ namespace netlist::devices {
 			}
 #endif
 			process<true>();
+		}
+
+		// static-compilation probe: specialized bodies for m_NI<=2, m_NO==1,
+		// no ignore states. Equivalence to process<true>() holds because
+		// m_ign is necessarily 0 for such tables (checked at construction),
+		// so both m_ign loops vanish and the output mask is bit 0. m_ign
+		// stays 0 across deactivate/reactivate because reactivation goes
+		// through process<false>() which recomputes it from the table.
+		void fast_gate() noexcept
+		{
+			const unsigned in(m_I[0]());
+			if (m_fast_kind == 1)
+			{
+				// out_state == {f0, f0^1} folds to out == in ^ f0
+				m_Q[0].push(static_cast<unsigned>(in ^ m_ttp.m_out_state[0]),
+					m_ttp.m_timing_nt[m_ttp.m_timing_index[in]]);
+			}
+			else
+			{
+				const unsigned idx(in | (m_I[1]() << 1));
+				m_Q[0].push(m_ttp.m_out_state[idx] & 1,
+					m_ttp.m_timing_nt[m_ttp.m_timing_index[idx]]);
+			}
 		}
 
 #if NL_USE_TT_ALTERNATIVE
@@ -189,6 +230,7 @@ namespace netlist::devices {
 			for (std::size_t i = 8; i < m_NO; i++)
 				m_Q[i].push((v >> i) & 1, m_ttp.m_timing_nt[t[i]]);
 		}
+		unsigned m_fast_kind; // 0=generic 1=1-in/1-out 2=2-in/1-out (see ctor)
 
 
 		plib::static_vector<logic_input_t, m_NI> m_I;
