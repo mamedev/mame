@@ -37,6 +37,13 @@ inline u8 z180_device::IN(u16 port)
 	return m_io.read_byte(port);
 }
 
+inline u8 z180_device::IN0(u8 port)
+{
+	const u8 data = IN(port);
+	_F = (_F & CF) | SZP[data];
+	return data;
+}
+
 /***************************************************************
  * Output a byte to given I/O port
  ***************************************************************/
