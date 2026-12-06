@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
 <!--
 license:CC0-1.0
@@ -6,7 +6,7 @@ license:CC0-1.0
 <softwarelist name="licocai_cart" description="Socrates Co. / C&amp;E Inc. LICO cartridges">
 
 	<!-- data seems to end abruptly in all of these, are they complete? -->
-	
+
 	<!-- has 3FFFF(2M) in the header, probably a word count, so 0x80000 bytes, so probably not bad -->
 	<software name="znfsg" supported="no">
 		<description>Zhuōná Fēnshù Guài</description>
@@ -26,7 +26,7 @@ license:CC0-1.0
 		<description>Zhùyīn Fúhào Kǎ</description>
 		<year>1994</year>
 		<publisher>Socrates Co. / C&amp;E Inc.</publisher>
-		<info name="alt_title" value="注音符號卡"/>	
+		<info name="alt_title" value="注音符號卡"/>
 		<part name="cart" interface="licocai_cart">
 			<feature name="label_color" value="pink/red" />
 			<dataarea name="rom" size="0x100000">
@@ -40,7 +40,7 @@ license:CC0-1.0
 		<description>Kuài Suàn Hǎoshǒu / Smart Kids</description>
 		<year>1994</year>
 		<publisher>Socrates Co. / C&amp;E Inc.</publisher>
-		<info name="alt_title" value="快算好手"/>	
+		<info name="alt_title" value="快算好手"/>
 		<part name="cart" interface="licocai_cart">
 			<feature name="label_color" value="orange/yellow" />
 			<dataarea name="rom" size="0x100000">
@@ -48,5 +48,5 @@ license:CC0-1.0
 			</dataarea>
 		</part>
 	</software>
-	
+
 </softwarelist>

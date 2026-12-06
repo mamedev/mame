@@ -26,17 +26,17 @@
 
       Pinout:
         A, B          -> address_w()      (pins 6, 7)
-		STROBE X      -> inhibit_x_w()    (pin 1)
-		STROBE Y      -> inhibit_y_w()    (pin 15)
+        STROBE X      -> inhibit_x_w()    (pin 1)
+        STROBE Y      -> inhibit_y_w()    (pin 15)
 
-		X0-X3         -> x_w() / x_analog_w() / x_sound_input()   (pins 2-5)
-		Y0-Y3         -> y_w() / y_analog_w() / y_sound_input()   (pins 11-14)
+        X0-X3         -> x_w() / x_analog_w() / x_sound_input()   (pins 2-5)
+        Y0-Y3         -> y_w() / y_analog_w() / y_sound_input()   (pins 11-14)
 
-		Z             -> z_callback() / z_analog_callback() / z_sound_output()   (pin 9)
-		W             -> w_callback() / w_analog_callback() / w_sound_output()   (pin 10)
+        Z             -> z_callback() / z_analog_callback() / z_sound_output()   (pin 9)
+        W             -> w_callback() / w_analog_callback() / w_sound_output()   (pin 10)
 
-		VDD = pin 16
-		VSS = pin 8
+        VDD = pin 16
+        VSS = pin 8
 
     Todo / Unimplemented:
         * Continuous ideal analog switch resistance/slew behavior.
@@ -179,7 +179,7 @@ private:
 	// this)
 	static constexpr unsigned MAX_PENDING = 4;
 
- 	void switch_selector(unsigned selector);
+	void switch_selector(unsigned selector);
 	void queue_switch_update(unsigned new_address); // channel/inhibit change: may incur tPLH/tPHL
 	void update_sound_target(unsigned address);
 	void queue_value_update(unsigned selector, unsigned channel, u8 value);

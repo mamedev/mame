@@ -71,9 +71,11 @@ void saturn_vdp2_device::device_reset()
 	m_odd_bit = 1;
 	// shouldn't really matter
 	m_old_tvmd = 0xffff;
-//	m_hreso = 0;
-//	m_vreso = 0;
-//	m_dotsel_352 = true;
+#if 0
+	m_hreso = 0;
+	m_vreso = 0;
+	m_dotsel_352 = true;
+#endif
 	reconfigure_crtc();
 }
 
@@ -287,11 +289,13 @@ void saturn_vdp2_device::reconfigure_crtc()
 	const int d_hres[4] = { 320, 352, 640, 704 };
 	int horz_res, vert_res;
 
+#if 0
 	// TODO: guard against the wrong DOTSEL being configured from SMPC.
 	// on real HW this causes monitor instability and unusable vblank IRQs.
 	// astrass will throw a fuss if we do this in scan timer, also hot path ...
-	//if (BIT(m_hreso, 0) != m_dotsel_352)
-	//	return;
+	if (BIT(m_hreso, 0) != m_dotsel_352)
+		return;
+#endif
 
 	// reset odd bit if a dynamic resolution change occurs, stv:seabass cares
 	m_odd_bit = 1;
@@ -299,9 +303,11 @@ void saturn_vdp2_device::reconfigure_crtc()
 	const u8 vres_mask = (m_is_pal << 1) | 1;
 	vert_res = d_vres[m_vreso & vres_mask];
 
+#if 0
 	// TODO: this should just be reserved and return VRESO == 2
-	//if((m_vreso & 3) == 3)
-	//	popmessage("Illegal VRES MODE");
+	if((m_vreso & 3) == 3)
+		popmessage("Illegal VRES MODE");
+#endif
 
 	// In double density interlace bump by x2 the vertical resolution
 	if(m_lsmd == 3) { vert_res *= 2;  }
@@ -432,7 +438,7 @@ int saturn_vdp2_device::get_ystep_count()
 
 TIMER_CALLBACK_MEMBER(saturn_vdp2_device::sync_timer_cb)
 {
-//	int hpos = m_screen->hpos();
+//  int hpos = m_screen->hpos();
 	int vpos = m_screen->vpos();
 	int hsync = get_hblank();
 	int vsync = get_vblank();

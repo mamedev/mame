@@ -522,15 +522,15 @@ void wsa1_state::cpu1_map(address_map &map)
 
 	// FDC data port, reached by programmed I/O and by micro-DMA channel 0.
 	map(0x7a0000, 0x7a0000).rw(m_fdc, FUNC(upd765a_device::dma_r),
-	                                  FUNC(upd765a_device::dma_w));
+									  FUNC(upd765a_device::dma_w));
 
 	// Main status / data rate select at +4, data at +5.  Read off the callers:
 	// 0x7B0004 is only ever tested for RQM and DIO, never stored, while every
 	// read of 0x7B0005 goes straight into the result buffer.
 	map(0x7b0004, 0x7b0004).r(m_fdc, FUNC(upd765a_device::msr_r))
-	                       .w(m_fdc, FUNC(upd765a_device::dsr_w));
+						   .w(m_fdc, FUNC(upd765a_device::dsr_w));
 	map(0x7b0005, 0x7b0005).rw(m_fdc, FUNC(upd765a_device::fifo_r),
-	                                  FUNC(upd765a_device::fifo_w));
+									  FUNC(upd765a_device::fifo_w));
 
 	map(0x7c0000, 0x7c0001).umask16(0x00ff).lr8(NAME([this] () -> uint8_t { return m_link[1]; })); // IC24
 	map(0x7c0000, 0x7c0001).umask16(0x00ff).w(FUNC(wsa1_state::link_w<0>)); // IC25
@@ -540,7 +540,7 @@ void wsa1_state::cpu1_map(address_map &map)
 	// so the writes are stored and nothing is synthesised from them.
 	map(0x7f0000, 0x7f0001).w(FUNC(wsa1_state::cpu1_chanreg_addr_w));
 	map(0x7f0002, 0x7f0003).rw(FUNC(wsa1_state::cpu1_chanreg_data_r),
-	                           FUNC(wsa1_state::cpu1_chanreg_data_w));
+							   FUNC(wsa1_state::cpu1_chanreg_data_w));
 
 	map(0xf00000, 0xf7ffff).rom().region("prom_ab", 0x000000);   // IC13
 	map(0xf80000, 0xffffff).rom().region("prom_ab", 0x080000);   // IC12
@@ -553,13 +553,13 @@ void wsa1_state::cpu2_map(address_map &map)
 	map(0x100000, 0x100001).umask16(0x00ff).w(FUNC(wsa1_state::link_w<1>)); // IC24
 
 	map(0x108000, 0x108001).rw(FUNC(wsa1_state::keybed_data_r),
-	                           FUNC(wsa1_state::keybed_w));
+							   FUNC(wsa1_state::keybed_w));
 	map(0x108002, 0x108003).rw(FUNC(wsa1_state::keybed_status_r),
-	                           FUNC(wsa1_state::keybed_w));
+							   FUNC(wsa1_state::keybed_w));
 
 	map(0x104000, 0x104001).w(m_modeling, FUNC(l7a1429_device::addr_w));
 	map(0x104002, 0x104003).rw(m_modeling, FUNC(l7a1429_device::data_r),
-	                                       FUNC(l7a1429_device::data_w));
+										   FUNC(l7a1429_device::data_w));
 
 	map(0x10c000, 0x10c001).w(FUNC(wsa1_state::tg_addr_w));
 	map(0x10c002, 0x10c003).w(FUNC(wsa1_state::tg_data_w));
@@ -567,7 +567,7 @@ void wsa1_state::cpu2_map(address_map &map)
 
 	map(0xe00000, 0xe00001).w(FUNC(wsa1_state::cpu2_chanreg_addr_w));
 	map(0xe00002, 0xe00003).rw(FUNC(wsa1_state::cpu2_chanreg_data_r),
-	                           FUNC(wsa1_state::cpu2_chanreg_data_w));
+							   FUNC(wsa1_state::cpu2_chanreg_data_w));
 
 	map(0xf00000, 0xf7ffff).rom().region("prom_d", 0);           // IC21, tone database
 	map(0xf80000, 0xffffff).rom().region("prom_c", 0);           // IC28

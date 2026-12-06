@@ -713,12 +713,14 @@ void scudsp_cpu_device::op_dma( uint32_t opcode )
 		m_dma.src = dsp_mem;
 		m_dma.dst = (m_wa0 << 2) & 0x27ffffff;
 
+#if 0
 		// TODO: implement this rule for B-Bus
 		// (updates destination on every 16-bit write)
-		//if ((m_dma.dst & 0x0700'0000) == 0x0500'0000 || (m_dma.dst & 0x00e0'0000) >= 0x00a0'0000)
-		//{
-		//	m_dma.add = (1 << add) & ~1;
-		//}
+		if ((m_dma.dst & 0x0700'0000) == 0x0500'0000 || (m_dma.dst & 0x00e0'0000) >= 0x00a0'0000)
+		{
+			m_dma.add = (1 << add) & ~1;
+		}
+#endif
 
 		// TODO: C-Bus uses the same add rule as B, except it's buggy for add mode = 1 and crossing 1KiB boundaries
 	}

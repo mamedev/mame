@@ -1435,11 +1435,12 @@ void wd_fdc_device_base::track_w(uint8_t val)
 {
 	if (!mr) return;
 
+#if 0
 	// No more than one write in flight
 	// C1571 accesses this register with an INC opcode,
 	// i.e. write old value, write new value, and the new value gets ignored by this
-	//if(track_buffer != -1)
-	//	return;
+	if(track_buffer != -1) return;
+#endif
 
 	track_buffer = val ^ bus_invert_value;
 	delay_cycles(t_track, dden ? delay_register_commit*2 : delay_register_commit);

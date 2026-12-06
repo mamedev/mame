@@ -46,7 +46,7 @@
 *   delays when cache misses collide on the same bank back to back.
 *
 * - Slowdown oddities:
-*	- In titles where rank decides bullet speed more than bullet count this leads to situations where
+*   - In titles where rank decides bullet speed more than bullet count this leads to situations where
 *     the lower your rank the more slowdown there is as a result of bullets remaining on screen longer
 *     rather than being a deliberate result of some code
 *   - The games only check for collisions every other frame to save some time, the other optimization

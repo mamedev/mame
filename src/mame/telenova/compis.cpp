@@ -818,7 +818,7 @@ void compis_state::compis(machine_config &config)
 	m_isbx0->mintr0().set(m_osp, FUNC(i80130_device::ir1_w));
 	m_isbx0->mintr1().set(m_osp, FUNC(i80130_device::ir0_w));
 	m_isbx0->mdrqt().set(m_maincpu, FUNC(i80186_cpu_device::drq0_w));
-	
+
 	ISBX_SLOT(config, m_isbx1, 0, isbx_cards, nullptr);
 	m_isbx1->mintr0().set(m_osp, FUNC(i80130_device::ir6_w));
 	m_isbx1->mintr1().set(m_osp, FUNC(i80130_device::ir5_w));

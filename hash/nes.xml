@@ -55478,11 +55478,11 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		</part>
 	</software>
 
-<!-- 
-	This does not work on PAL PPU due to bug in OAM handling that causes enemy sprites not being ready in time.
-	On Dendy PPU it works becuase of different timings, while on NTSC PPU it works "by chance" because when 
-	OAMADDR is not less than 8 at rendering start then some bytes are copied to OAM data so that some sprite data
-	is there when the game loop searches for them.
+<!--
+    This does not work on PAL PPU due to bug in OAM handling that causes enemy sprites not being ready in time.
+    On Dendy PPU it works becuase of different timings, while on NTSC PPU it works "by chance" because when
+    OAMADDR is not less than 8 at rendering start then some bytes are copied to OAM data so that some sprite data
+    is there when the game loop searches for them.
 -->
 	<software name="hugeins">
 		<description>Huge Insect (Taiwan)</description>

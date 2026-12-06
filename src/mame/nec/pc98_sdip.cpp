@@ -112,7 +112,7 @@ void pc98_ext_sdip_device::device_start()
 
 void pc98_ext_sdip_device::device_reset()
 {
-//	m_sdip_ram[0x0c] =
+//  m_sdip_ram[0x0c] =
 	m_sdip_ram[0x1f] = 0;
 }
 

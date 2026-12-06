@@ -2,10 +2,10 @@
 // copyright-holders:R. Belmont
 
 /*
-	Maxim MAX186/MAX188 ADC
-	Emulation by R. Belmont
+    Maxim MAX186/MAX188 ADC
+    Emulation by R. Belmont
 
-	TODO: Reference settling after power-down, analog acquisition time/droop.
+    TODO: Reference settling after power-down, analog acquisition time/droop.
 */
 #include "emu.h"
 #include "max186.h"

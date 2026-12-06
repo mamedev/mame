@@ -4,7 +4,7 @@
     AMD Am79C940 Media Access Controller for Ethernet (MACE).
     Emulation by R. Belmont
 
-	Presumably the naming means this was the follow-on to the popular LANCE.
+    Presumably the naming means this was the follow-on to the popular LANCE.
 
     Manual: https://ardent-tool.com/datasheets/AMD_Am79C940.pdf
  */
@@ -155,7 +155,7 @@ void am79c940_device::device_reset()
 	m_reg[RCVFC] = 0x01;
 	m_reg[BIUCC] = 0x20;
 	m_reg[FIFOCC] = 0x20;
-	m_reg[PHYCC] = 0x80;		// No 10BASE-T link pulses supplied.
+	m_reg[PHYCC] = 0x80;        // No 10BASE-T link pulses supplied.
 	m_address_index = 0;
 	m_address_access = true;
 	m_mpc_enabled = false;

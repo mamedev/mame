@@ -37,7 +37,7 @@
 
 // ======================> c1571_device
 
-class c1571_device : public device_t, 
+class c1571_device : public device_t,
 					 public device_cbm_iec_interface
 {
 public:

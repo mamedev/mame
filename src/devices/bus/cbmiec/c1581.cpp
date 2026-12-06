@@ -287,7 +287,7 @@ void c1581_device::device_add_mconfig(machine_config &config)
 
 	WD1772(config, m_fdc, XTAL(16'000'000)/2);
 	m_fdc->set_disable_motor_control(true);
-	
+
 	FLOPPY_CONNECTOR(config, WD1772_TAG":0", c1581_floppies, "35dd", c1581_device::floppy_formats, true).enable_sound(true);
 }
 

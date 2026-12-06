@@ -25,7 +25,7 @@
 // ======================> c1541_dolphin_dos_v2_device
 
 class c1541_dolphin_dos_v2_device : public c1541_device_base,
-					       	  	    public device_c64_floppy_parallel_interface
+									public device_c64_floppy_parallel_interface
 {
 public:
 	// construction/destruction
@@ -52,7 +52,7 @@ private:
 // ======================> c1571_dolphin_dos_v3_device
 
 class c1571_dolphin_dos_v3_device : public c1571_device,
-								 	public device_c64_floppy_parallel_interface
+									public device_c64_floppy_parallel_interface
 {
 public:
 	// construction/destruction

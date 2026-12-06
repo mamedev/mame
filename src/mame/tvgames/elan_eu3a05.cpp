@@ -874,7 +874,7 @@ ROM_END
 
 ROM_START( bratzra )
 	ROM_REGION( 0x200000, "maincpu", ROMREGION_ERASE00 )
-	ROM_LOAD( "bratzrockangels.internal", 0x000000, 0x100000, CRC(c4983d10) SHA1(e43080c61b1463e250552df3d0ab05667635d816) ) // dumped via trojan from CPU glob	
+	ROM_LOAD( "bratzrockangels.internal", 0x000000, 0x100000, CRC(c4983d10) SHA1(e43080c61b1463e250552df3d0ab05667635d816) ) // dumped via trojan from CPU glob
 	ROM_LOAD( "bratzrockangels.u1", 0x100000, 0x100000, CRC(078fa134) SHA1(e9ad3e2f0f39b2544821b9c8f71be976726aec3b) )
 
 	// there's another glob, which acts as a black-box music player with all song data embedded, unknown MCU type

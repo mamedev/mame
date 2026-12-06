@@ -538,8 +538,8 @@ void ymf271_device::write_util(uint8_t address, uint8_t data)
 	switch (address)
 	{
 	case 0x10:  // Timer A: the manual says 0x10 = low 8 bits, 0x11 = top 2 bits;
-	            // seibuspi shows it behaves like other Yamaha chips:
-	            // 0x10 = high 8 bits, 0x11 = low 2 bits.
+				// seibuspi shows it behaves like other Yamaha chips:
+				// 0x10 = high 8 bits, 0x11 = low 2 bits.
 		m_timerA = (m_timerA & 0x003) | (data << 2);
 		break;
 	case 0x11:
@@ -1009,7 +1009,7 @@ int32_t ymf271_device::op(uint32_t phase, int wave, uint32_t env) const
 		neg = p & 512;
 		break;
 	case 1: // +/-sin^2 (manual plot): twice the log-sin attenuation, sign from
-	        // phase bit 9 -- as ymfm's OPZ wave 1
+			// phase bit 9 -- as ymfm's OPZ wave 1
 		att = m_logsin[idx] << 1;
 		neg = p & 512;
 		break;

@@ -837,28 +837,36 @@ void sis85c496_host_device::port92_w(offs_t offset, u8 data)
 // NOTE: command branch is commented out because this host cannot disable I/O space access anyway
 uint8_t sis85c496_host_device::ide1_read_cs1_r(offs_t offset)
 {
-//	if (!(command & 1))
-//		return 0xff;
+#if 0
+	if (!(command & 1))
+		return 0xff;
+#endif
 	return m_ide[0]->read_cs1(1, 0xff0000) >> 16;
 }
 
 void sis85c496_host_device::ide1_write_cs1_w(offs_t offset, uint8_t data)
 {
-//	if (!(command & 1))
-//		return;
+#if 0
+	if (!(command & 1))
+		return;
+#endif
 	m_ide[0]->write_cs1(1, data << 16, 0xff0000);
 }
 
 uint8_t sis85c496_host_device::ide2_read_cs1_r(offs_t offset)
 {
-//	if (!(command & 1))
-//		return 0xff;
+#if 0
+	if (!(command & 1))
+		return 0xff;
+#endif
 	return m_ide[1]->read_cs1(1, 0xff0000) >> 16;
 }
 
 void sis85c496_host_device::ide2_write_cs1_w(offs_t offset, uint8_t data)
 {
-//	if (!(command & 1))
-//		return;
+#if 0
+	if (!(command & 1))
+		return;
+#endif
 	m_ide[1]->write_cs1(1, data << 16, 0xff0000);
 }

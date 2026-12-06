@@ -46,7 +46,7 @@ private:
 };
 
 class pc98_ext_sdip_device : public device_t,
-						     public device_nvram_interface
+							 public device_nvram_interface
 {
 public:
 	pc98_ext_sdip_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
@@ -58,9 +58,9 @@ public:
 
 	// legacy i/f
 	// TODO: as above applied to the newer format
-//	ioport_value dsw1_r() { return m_sdip_ram[0] | 1; }
-//	ioport_value dsw2_r() { return (m_sdip_ram[1] & 0xef) | (BIT(m_sdip_ram[3], 5) << 4); }
-//	ioport_value dsw3_r() { return (fdc_setting) | (m_sdip_ram[2] & 0x7c) | (0 << 7); }
+//  ioport_value dsw1_r() { return m_sdip_ram[0] | 1; }
+//  ioport_value dsw2_r() { return (m_sdip_ram[1] & 0xef) | (BIT(m_sdip_ram[3], 5) << 4); }
+//  ioport_value dsw3_r() { return (fdc_setting) | (m_sdip_ram[2] & 0x7c) | (0 << 7); }
 
 protected:
 	virtual void device_start() override ATTR_COLD;

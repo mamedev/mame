@@ -1710,10 +1710,10 @@ end
 --------------------------------------------------
 
 if opt_tool(FORMATS, "PC88_T88") then
-       files {
-               MAME_DIR.. "src/lib/formats/pc88_t88.cpp",
-               MAME_DIR.. "src/lib/formats/pc88_t88.h",
-       }
+	files {
+		MAME_DIR.. "src/lib/formats/pc88_t88.cpp",
+		MAME_DIR.. "src/lib/formats/pc88_t88.h",
+	}
 end
 
 --------------------------------------------------

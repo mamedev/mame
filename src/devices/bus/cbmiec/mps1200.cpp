@@ -497,16 +497,16 @@ u8 mps1200_device::p0_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P00		_INT1
-		P01		_INT2 (ATN)
-		P02		CNTR (CLOCK)
-		P03
-		P04
-		P05
-		P06
-		P07		_RESET
+	    P00     _INT1
+	    P01     _INT2 (ATN)
+	    P02     CNTR (CLOCK)
+	    P03
+	    P04
+	    P05
+	    P06
+	    P07     _RESET
 
 	*/
 
@@ -532,16 +532,16 @@ void mps1200_device::p0_w(u8 data)
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P00
-		P01
-		P02
-		P03		BUSYOUT (DATA)
-		P04		_HDEN
-		P05		DME
-		P06
-		P07
+	    P00
+	    P01
+	    P02
+	    P03     BUSYOUT (DATA)
+	    P04     _HDEN
+	    P05     DME
+	    P06
+	    P07
 
 	*/
 
@@ -588,16 +588,16 @@ u8 mps1200_device::p2_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P20
-		P21
-		P22		OLSW
-		P23		LFSW
-		P24		FFSW
-		P25
-		P26
-		P27		_CONT
+	    P20
+	    P21
+	    P22     OLSW
+	    P23     LFSW
+	    P24     FFSW
+	    P25
+	    P26
+	    P27     _CONT
 
 	*/
 
@@ -615,16 +615,16 @@ void mps1200_device::p2_w(u8 data)
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P20		_CMVM
-		P21
-		P22		(OLSW in)
-		P23		(LFSW in)
-		P24		(FFSW in)
-		P25		FLTL
-		P26		RDYL
-		P27
+	    P20     _CMVM
+	    P21
+	    P22     (OLSW in)
+	    P23     (LFSW in)
+	    P24     (FFSW in)
+	    P25     FLTL
+	    P26     RDYL
+	    P27
 
 	*/
 
@@ -643,16 +643,16 @@ void mps1200_device::p3_w(u8 data)
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P30		_LOAD
-		P31		DSCK
-		P32		DSDT
-		P33		HDLD
-		P34		MDLD
-		P35		_CVH1
-		P36		_CVH2
-		P37		_PMVH
+	    P30     _LOAD
+	    P31     DSCK
+	    P32     DSDT
+	    P33     HDLD
+	    P34     MDLD
+	    P35     _CVH1
+	    P36     _CVH2
+	    P37     _PMVH
 
 	*/
 
@@ -685,12 +685,12 @@ u8 mps1200_device::p4_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P40		AN0 (VMON)
-		P41		AN1
-		P42		AN2
-		P43		byte received
+	    P40     AN0 (VMON)
+	    P41     AN1
+	    P42     AN2
+	    P43     byte received
 
 	*/
 

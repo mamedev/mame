@@ -22,8 +22,8 @@
 // ======================> portfolio_ram_card_device
 
 class portfolio_ram_card_device :  public device_t,
-							  	   public device_portfolio_memory_card_slot_interface,
-							  	   public device_nvram_interface
+								   public device_portfolio_memory_card_slot_interface,
+								   public device_nvram_interface
 {
 public:
 	// construction/destruction

@@ -24,7 +24,7 @@ license:CC0-1.0
 		<notes><![CDATA[
 Requires disk
 ]]></notes>
-		
+
 		<part name="cart" interface="cbm2_cart">
 			<dataarea name="bank1" size="0x2000">
 				<rom name="cbm610-cart1-blue-right.bin" size="0x2000" crc="61a5008b" sha1="02db07ca68631aefb69e5db41fada27486263c69"/>
@@ -87,7 +87,7 @@ Requires disk
 		<year>198?</year>
 		<publisher>Commodore</publisher>
 		<notes><![CDATA[
-No cassette test 
+No cassette test
 ]]></notes>
 
 		<part name="cart" interface="cbm2_cart">

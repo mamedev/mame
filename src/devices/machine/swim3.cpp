@@ -6,7 +6,7 @@
     Emulation by Olivier Galibert, writing and GCR support by R. Belmont
 
     The copy protection read/write commands are not tested due to no
-	known users of them.
+    known users of them.
 
 *********************************************************************/
 

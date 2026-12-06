@@ -312,6 +312,6 @@ void zx_state::tk85_io_w(offs_t offset, uint8_t data)
 		else
 			m_psg->data_w(data);
 	}
-	
+
 	zx81_io_w(offset, data);
 }
