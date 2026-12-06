@@ -63,7 +63,7 @@ license:CC0-1.0
 	<software name="asm800">
 		<description>asm800</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -76,7 +76,7 @@ license:CC0-1.0
 	<software name="asm800a">
 		<description>asm800 (alt)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -89,7 +89,7 @@ license:CC0-1.0
 	<software name="catext">
 		<description>Extend 800</description>
 		<year>1984</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="usage" value="RUN EXTEND" />
 		<sharedfeat name="bus_default" value="abc832" />
 
@@ -103,7 +103,7 @@ license:CC0-1.0
 	<software name="eeprom">
 		<description>EEPROM Programmer</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="usage" value="RUN E" />
 		<sharedfeat name="bus_default" value="abc832" />
 
@@ -118,7 +118,7 @@ license:CC0-1.0
 	<software name="inprak">
 		<description>Inpräk</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -143,7 +143,7 @@ license:CC0-1.0
 	<software name="llforth">
 		<description>L&amp;L Forth</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -169,7 +169,7 @@ license:CC0-1.0
 	<software name="misc1">
 		<description>Miscellanous 1</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -182,7 +182,7 @@ license:CC0-1.0
 	<software name="misc2">
 		<description>Miscellanous 2</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -195,7 +195,7 @@ license:CC0-1.0
 	<software name="misc3">
 		<description>Miscellanous 3</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -221,7 +221,7 @@ license:CC0-1.0
 	<software name="prod856">
 		<description>Produktion 856</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -234,7 +234,7 @@ license:CC0-1.0
 	<software name="prodtest">
 		<description>PUG programutveckling</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -247,7 +247,7 @@ license:CC0-1.0
 	<software name="snoka">
 		<description>Snoka</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -273,7 +273,7 @@ license:CC0-1.0
 	<software name="syshd">
 		<description>Systemskiva HD v6.43</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -286,7 +286,7 @@ license:CC0-1.0
 	<software name="systrans">
 		<description>Systemskiva Transfor</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
