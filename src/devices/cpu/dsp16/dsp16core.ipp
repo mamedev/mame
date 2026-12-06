@@ -138,7 +138,7 @@ inline void dsp16_device_base::core_state::dau_f2(u16 op)
 		d = (s + (s32(1) << 16)) & ~((s64(1) << 16) - 1);
 		break;
 	case 0xa: // Reserved
-		throw emu_fatalerror("DSP16: reserved F2 value %01X (PC = %04X)\n", op_f2(op), st_pcbase);
+		throw emu_fatalerror("DSP16: reserved F2 value %01X (PC = %04X)", op_f2(op), st_pcbase);
 	case 0xb: // aD = rnd(aS)
 		// FIXME: behaviour is not clear
 		// p 3-13: "Round upper 20 bits of accumulator."
@@ -203,7 +203,7 @@ inline u64 dsp16_device_base::core_state::dau_get_p_aligned() const
 		return u64(dau_p) << 2;
 	case 0x3:
 	default:
-		throw emu_fatalerror("DSP16: reserved ALIGN value %01X (PC = %04X)\n", dau_auc_align(), st_pcbase);
+		throw emu_fatalerror("DSP16: reserved ALIGN value %01X (PC = %04X)", dau_auc_align(), st_pcbase);
 	}
 }
 

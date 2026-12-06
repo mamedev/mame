@@ -80,7 +80,8 @@ void dsp16_device_base::opcode_desc::log_register_list(std::ostream &stream, reg
 			{ REG_BIT_DAU_PSW_LMI, "lmi"  },
 			{ REG_BIT_DAU_PSW_LEQ, "leq"  },
 			{ REG_BIT_DAU_PSW_LLV, "llv"  },
-			{ REG_BIT_DAU_PSW_LMV, "lmv"  } };
+			{ REG_BIT_DAU_PSW_LMV, "lmv"  },
+			{ REG_BIT_PIO_PIOC,    "pioc" } };
 
 	bool first(true);
 	for (auto [bit, name] : REG_MAP)
@@ -123,6 +124,7 @@ void dsp16_device_base::opcode_desc::flag_r(regmask &flags, u16 op)
 	case 0x15: // c0 (s)
 	case 0x16: // c1 (s)
 	case 0x17: // c2 (s)
+	case 0x1c: // pioc
 		flag_reg(flags, r);
 		break;
 	case 0x0a: // pi
@@ -139,7 +141,6 @@ void dsp16_device_base::opcode_desc::flag_r(regmask &flags, u16 op)
 	case 0x19: // srta
 	case 0x1a: // sdx
 	case 0x1b: // tdms
-	case 0x1c: // pioc
 	case 0x1d: // pdx0
 	case 0x1e: // pdx1
 		break;
@@ -173,11 +174,15 @@ dsp16_device_base::opcode_desc const *dsp16_device_base::frontend::describe_code
 			startpc);
 }
 
+bool dsp16_device_base::frontend::describe_cache_loop(std::span<opcode_desc> descs, u16 pcbase, std::span<u16 const> opcodes)
+{
+	return describe_cache_loop(descs, pcbase, [&opcodes] (opcode_desc &desc, u16 i) { return opcodes[i]; });
+}
+
 bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const *prev)
 {
 	// most instructions are one word long and run in one machine cycle
 	desc.length = 1U;
-	desc.cycles = 1U;
 
 	u16 const op(m_host.m_pcache.read_word(desc.pc));
 	desc.opcode[0] = op;
@@ -187,7 +192,6 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 	case 0x01:
 	case 0x10: // call JA
 	case 0x11:
-		desc.cycles = 2U;
 		desc.targetpc = (desc.pc & XAAU_I_EXT) | (op_ja(op) & XAAU_I_MASK);
 		desc.set_is_unconditional_branch();
 		desc.set_end_sequence();
@@ -202,7 +206,6 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 
 	case 0x04: // F1 ; Y = a1[l]
 	case 0x1c: // F1 ; Y = a0[l]
-		desc.cycles = 2U;
 		desc.set_dau_a_used(BIT(~op, 14));
 		desc.set_dau_auc_used();
 		describe_f1(desc, op);
@@ -210,7 +213,6 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 		return true;
 
 	case 0x05: // F1 ; Z : aT[l]
-		desc.cycles = 2U;
 		desc.set_dau_a_used(op_d(op) ? 0 : 1);
 		desc.set_dau_auc_used();
 		desc.set_dau_a_modified(op_d(op) ? 0 : 1);
@@ -232,7 +234,6 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 		return true;
 
 	case 0x08: // aT = R
-		desc.cycles = 2U;
 		if (op & 0x000fU) // reserved field?
 			desc.set_invalid_opcode();
 		desc.set_r_used(op);
@@ -241,7 +242,6 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 
 	case 0x09: // R = a0
 	case 0x0b: // R = a1
-		desc.cycles = 2U;
 		if (op & 0x000fU) // reserved field?
 			desc.set_invalid_opcode();
 		desc.set_dau_a_used(BIT(op, 12));
@@ -251,7 +251,6 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 
 	case 0x0a: // R = N
 		desc.length = 2U;
-		desc.cycles = 2U;
 		desc.opcode[1] = read_imm(desc);
 		if (op & 0x000fU) // reserved field?
 			desc.set_invalid_opcode();
@@ -259,7 +258,6 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 		return true;
 
 	case 0x0c: // Y = R
-		desc.cycles = 2U;
 		if (op & 0x0400U) // reserved field?
 			desc.set_invalid_opcode();
 		desc.set_r_used(op);
@@ -267,7 +265,6 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 		return true;
 
 	case 0x0d: // Z : R
-		desc.cycles = 2U;
 		desc.set_r_used(op);
 		desc.set_r_modified(op);
 		describe_z(desc, op);
@@ -280,7 +277,6 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 			return describe_redo(desc, op);
 
 	case 0x0f: // R = Y
-		desc.cycles = 2U;
 		if (op & 0x0400U) // reserved field?
 			desc.set_invalid_opcode();
 		desc.set_r_modified(op);
@@ -309,14 +305,12 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 		return true;
 
 	case 0x14: // F1 ; Y = y[l]
-		desc.cycles = 2U;
 		desc.set_dau_y_used();
 		describe_f1(desc, op);
 		describe_y(desc, op, false, true);
 		return true;
 
 	case 0x15: // F1 ; Z : y[l]
-		desc.cycles = 2U;
 		desc.set_dau_y_used();
 		desc.set_dau_y_modified();
 		if (op_x(op))
@@ -345,7 +339,6 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 
 	case 0x19: // F1 ; y = a0 ; x = *pt++[i]
 	case 0x1b: // F1 ; y = a1 ; x = *pt++[i]
-		desc.cycles = 2U;
 		if (op & 0x000fU)
 			desc.set_invalid_opcode();
 		desc.set_dau_a_used(BIT(op, 12));
@@ -364,7 +357,6 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 			return describe_if_con(desc, op);
 
 	case 0x1d: // F1 ; Z : y ; x = *pt++[i]
-		desc.cycles = 2U;
 		desc.set_dau_y_used();
 		desc.set_dau_auc_used();
 		desc.set_dau_y_modified();
@@ -378,7 +370,6 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 		return true;
 
 	case 0x1f: // F1 ; y = Y ; x = *pt++[i]
-		desc.cycles = 2U;
 		desc.set_dau_y_used();
 		desc.set_dau_auc_used();
 		desc.set_dau_y_modified();
@@ -406,7 +397,6 @@ u16 dsp16_device_base::frontend::read_op(opcode_desc const &desc, u16 offset)
 
 bool dsp16_device_base::frontend::describe_goto_b(opcode_desc &desc, u16 op)
 {
-	desc.cycles = 2U;
 	if (op & 0x00ffU)
 		desc.set_invalid_opcode();
 	desc.targetpc = BRANCH_TARGET_DYNAMIC;
@@ -448,7 +438,6 @@ bool dsp16_device_base::frontend::describe_if_con(opcode_desc &desc, u16 op)
 	case 0x01:
 	case 0x10: // call JA
 	case 0x11:
-		desc.cycles = 3U;
 		desc.length = 2U;
 		desc.opcode[1] = next;
 		switch (op_con(op))
@@ -471,7 +460,6 @@ bool dsp16_device_base::frontend::describe_if_con(opcode_desc &desc, u16 op)
 		break;
 
 	case 0x18: // goto B
-		desc.cycles = 3U;
 		desc.length = 2U;
 		desc.opcode[1] = next;
 		if (op_b(next) == 0x1)
@@ -550,7 +538,6 @@ bool dsp16_device_base::frontend::describe_if_con(opcode_desc &desc, u16 op)
 
 bool dsp16_device_base::frontend::describe_icall(opcode_desc &desc, u16 op)
 {
-	desc.cycles = 3U;
 	if (0x000eU != op_con(op)) // CON must be true for icall?
 		desc.set_invalid_opcode();
 	switch (op_con(op))
@@ -580,206 +567,16 @@ bool dsp16_device_base::frontend::describe_do(opcode_desc &desc, u16 op)
 		desc.set_invalid_opcode();
 	desc.length = ni + 1;
 	desc.cache_descriptions.resize(ni);
-	u32 cycles(0U), romcycles(0U), cachecycles(0U);
-	for (u16 i = 0; ni > i; ++i)
+	if (!describe_cache_loop(desc.cache_descriptions, (desc.pc & XAAU_I_EXT) | ((desc.pc + 1) & XAAU_I_MASK), [this] (opcode_desc &desc, u16 i) { return read_op(desc); }))
 	{
-		opcode_desc &next(desc.cache_descriptions[i]);
-		next.reset((desc.pc & XAAU_I_EXT) | ((desc.pc + i + 1) & XAAU_I_MASK), false);
-		next.length = 1U;
-		next.cycles = 1U;
-		romcycles = cachecycles = 1U;
-
-		u16 const next_op(read_op(next));
-		next.opcode[0] = next_op;
-		switch (next_op >> 11)
-		{
-		case 0x02: // R = M
-		case 0x03:
-			next.set_yaau_r_modified(((next_op >> 9) & 0x0007U) ^ 0x0004U); // relies on order of values
-			break;
-
-		case 0x04: // F1 ; Y = a1[l]
-		case 0x1c: // F1 ; Y = a0[l]
-			romcycles = cachecycles = 2U;
-			next.set_dau_a_used(BIT(~next_op, 14));
-			next.set_dau_auc_used();
-			describe_f1(next, next_op);
-			describe_y(next, next_op, false, true);
-			break;
-
-		case 0x05: // F1 ; Z : aT[l]
-			romcycles = cachecycles = 2U;
-			next.set_dau_a_used(op_d(next_op) ? 0 : 1);
-			next.set_dau_auc_used();
-			next.set_dau_a_modified(op_d(next_op) ? 0 : 1);
-			describe_f1(next, next_op);
-			describe_z(next, next_op);
-			break;
-
-		case 0x06: // F1 ; Y
-			describe_f1(next, next_op);
-			describe_y(next, next_op, false, false);
-			break;
-
-		case 0x07: // F1 ; aT[l] = Y
-			next.set_dau_a_used(op_d(next_op) ? 0 : 1);
-			next.set_dau_auc_used();
-			next.set_dau_a_modified(op_d(next_op) ? 0 : 1);
-			describe_f1(next, next_op);
-			describe_y(next, next_op, true, false);
-			break;
-
-		case 0x08: // aT = R
-			romcycles = cachecycles = 2U;
-			if (next_op & 0x000fU) // reserved field?
-				next.set_invalid_opcode();
-			next.set_r_used(next_op);
-			next.set_dau_a_modified(op_d(next_op) ? 0 : 1);
-			break;
-
-		case 0x09: // R = a0
-		case 0x0b: // R = a1
-			romcycles = cachecycles = 2U;
-			if (next_op & 0x000fU) // reserved field?
-				next.set_invalid_opcode();
-			next.set_dau_a_used(BIT(next_op, 12));
-			next.set_dau_auc_used();
-			next.set_r_modified(next_op);
-			break;
-
-		case 0x0c: // Y = R
-			romcycles = cachecycles = 2U;
-			if (next_op & 0x0400U) // reserved field?
-				next.set_invalid_opcode();
-			next.set_r_used(next_op);
-			describe_y(next, next_op, false, true);
-			break;
-
-		case 0x0d: // Z : R
-			romcycles = cachecycles = 2U;
-			next.set_r_used(next_op);
-			next.set_r_modified(next_op);
-			describe_z(next, next_op);
-			break;
-
-		case 0x0f: // R = Y
-			romcycles = cachecycles = 2U;
-			if (next_op & 0x0400U) // reserved field?
-				next.set_invalid_opcode();
-			next.set_r_modified(next_op);
-			describe_y(next, next_op, true, false);
-			break;
-
-		case 0x12: // ifc CON F2
-			next.set_dau_a_used(op_d(next_op));
-			next.set_dau_c_used(1);
-			next.set_dau_psw_flags_used();
-			next.set_dau_c_modified(1);
-			next.set_dau_c_modified(2);
-			describe_con(next, next_op, false);
-			describe_f2(next, next_op);
-			break;
-
-		case 0x13: // if CON F2
-			if ((op_con(next_op) >> 1) != 0x7U)
-			{
-				next.set_dau_a_used(op_d(next_op));
-				next.set_dau_psw_flags_used();
-			}
-			describe_con(next, next_op, true);
-			if (op_con(op) != 0x0fU)
-				describe_f2(next, next_op);
-			break;
-
-		case 0x14: // F1 ; Y = y[l]
-			romcycles = cachecycles = 2U;
-			next.set_dau_y_used();
-			describe_f1(next, next_op);
-			describe_y(next, next_op, false, true);
-			break;
-
-		case 0x15: // F1 ; Z : y[l]
-			romcycles = cachecycles = 2U;
-			next.set_dau_y_used();
-			next.set_dau_y_modified();
-			if (op_x(next_op))
-				next.set_dau_auc_used();
-			describe_f1(next, next_op);
-			describe_z(next, next_op);
-			break;
-
-		case 0x16: // F1 ; x = Y
-			next.set_dau_x_modified();
-			describe_f1(next, next_op);
-			describe_y(next, next_op, true, false);
-			break;
-
-		case 0x17: // F1 ; y[l] = Y
-			next.set_dau_y_used();
-			next.set_dau_y_modified();
-			if (op_x(next_op))
-				next.set_dau_auc_used();
-			describe_f1(next, next_op);
-			describe_y(next, next_op, true, false);
-			break;
-
-		case 0x19: // F1 ; y = a0 ; x = *pt++[i]
-		case 0x1b: // F1 ; y = a1 ; x = *pt++[i]
-			romcycles = 2U;
-			if (next_op & 0x000fU)
-				next.set_invalid_opcode();
-			next.set_dau_a_used(BIT(next_op, 12));
-			next.set_dau_auc_used();
-			next.set_dau_y_modified();
-			describe_f1(next, next_op);
-			describe_x(next, next_op);
-			break;
-
-		case 0x1d: // F1 ; Z : y ; x = *pt++[i]
-			romcycles = cachecycles = 2U;
-			next.set_dau_y_used();
-			next.set_dau_auc_used();
-			next.set_dau_y_modified();
-			describe_f1(next, next_op);
-			describe_x(next, next_op);
-			describe_z(next, next_op);
-			break;
-
-		case 0x1f: // F1 ; y = Y ; x = *pt++[i]
-			romcycles = 2U;
-			next.set_dau_y_used();
-			next.set_dau_auc_used();
-			next.set_dau_y_modified();
-			describe_f1(next, next_op);
-			describe_x(next, next_op);
-			describe_y(next, next_op, true, false);
-			break;
-
-		case 0x00: // goto JA
-		case 0x01:
-		case 0x10: // call JA
-		case 0x11:
-		case 0x0a: // R = N
-		case 0x0e: // do K { instre1...instrNI } # redo K
-		case 0x18: // goto B
-		case 0x1a: // if CON # icall
-		case 0x1e: // Reserved
-			desc.set_invalid_opcode();
-			m_cache_valid = false;
-			return false; // not going to get into what happens if you cache ineligible instructions
-		}
-		desc.cycles += romcycles;
-		cycles += cachecycles;
+		desc.set_invalid_opcode();
+		m_cache_valid = false;
+		return false; // not going to get into what happens if you cache ineligible instructions
 	}
 
-	opcode_desc::regmask reqmask;
-	reqmask.set();
 	for (u16 i = ni; 0U < i--; )
 	{
 		opcode_desc &next(desc.cache_descriptions[i]);
-		next.regreq = next.regout & reqmask;
-		reqmask &= ~next.regout;
-		reqmask |= next.regin;
 		desc.regin &= ~next.regout;
 		desc.regin |= next.regin;
 		desc.regout |= next.regout;
@@ -789,21 +586,17 @@ bool dsp16_device_base::frontend::describe_do(opcode_desc &desc, u16 op)
 			desc.set_writes_memory();
 	}
 
-	m_cache_cycles = cycles;
-	m_cache_last_cycles = cycles + (romcycles - cachecycles);
 	m_cache_regin = desc.regin;
 	m_cache_regout = desc.regout;
 	m_cache_reads_memory = desc.reads_memory();
 	m_cache_writes_memory = desc.writes_memory();
 	m_cache_valid = true;
-	desc.cycles += (2U - romcycles) + ((k - 1) * cycles) + (romcycles - cachecycles);
 
 	return true;
 }
 
 bool dsp16_device_base::frontend::describe_redo(opcode_desc &desc, u16 op)
 {
-	desc.cycles = 2U;
 	u16 const k(op_k(op));
 	if (2U > k) // p3-25: "The iteration count can be between 2 and 127, inclusive"
 		desc.set_invalid_opcode();
@@ -859,6 +652,199 @@ bool dsp16_device_base::frontend::describe_redo(opcode_desc &desc, u16 op)
 }
 
 /***********************************************************************
+    cache loop helpers
+***********************************************************************/
+
+template <typename T>
+bool dsp16_device_base::frontend::describe_cache_loop(std::span<opcode_desc> descs, u16 pcbase, T &&read)
+{
+	for (u16 i = 0; descs.size() > i; ++i)
+	{
+		opcode_desc &next(descs[i]);
+		next.reset((pcbase & XAAU_I_EXT) | ((pcbase + i) & XAAU_I_MASK), false);
+		next.length = 1U;
+
+		u16 const next_op(read(next, i));
+		next.opcode[0] = next_op;
+		switch (next_op >> 11)
+		{
+		case 0x02: // R = M
+		case 0x03:
+			next.set_yaau_r_modified(((next_op >> 9) & 0x0007U) ^ 0x0004U); // relies on order of values
+			break;
+
+		case 0x04: // F1 ; Y = a1[l]
+		case 0x1c: // F1 ; Y = a0[l]
+			next.set_dau_a_used(BIT(~next_op, 14));
+			next.set_dau_auc_used();
+			describe_f1(next, next_op);
+			describe_y(next, next_op, false, true);
+			break;
+
+		case 0x05: // F1 ; Z : aT[l]
+			next.set_dau_a_used(op_d(next_op) ? 0 : 1);
+			next.set_dau_auc_used();
+			next.set_dau_a_modified(op_d(next_op) ? 0 : 1);
+			describe_f1(next, next_op);
+			describe_z(next, next_op);
+			break;
+
+		case 0x06: // F1 ; Y
+			describe_f1(next, next_op);
+			describe_y(next, next_op, false, false);
+			break;
+
+		case 0x07: // F1 ; aT[l] = Y
+			next.set_dau_a_used(op_d(next_op) ? 0 : 1);
+			next.set_dau_auc_used();
+			next.set_dau_a_modified(op_d(next_op) ? 0 : 1);
+			describe_f1(next, next_op);
+			describe_y(next, next_op, true, false);
+			break;
+
+		case 0x08: // aT = R
+			if (next_op & 0x000fU) // reserved field?
+				next.set_invalid_opcode();
+			next.set_r_used(next_op);
+			next.set_dau_a_modified(op_d(next_op) ? 0 : 1);
+			break;
+
+		case 0x09: // R = a0
+		case 0x0b: // R = a1
+			if (next_op & 0x000fU) // reserved field?
+				next.set_invalid_opcode();
+			next.set_dau_a_used(BIT(next_op, 12));
+			next.set_dau_auc_used();
+			next.set_r_modified(next_op);
+			break;
+
+		case 0x0c: // Y = R
+			if (next_op & 0x0400U) // reserved field?
+				next.set_invalid_opcode();
+			next.set_r_used(next_op);
+			describe_y(next, next_op, false, true);
+			break;
+
+		case 0x0d: // Z : R
+			next.set_r_used(next_op);
+			next.set_r_modified(next_op);
+			describe_z(next, next_op);
+			break;
+
+		case 0x0f: // R = Y
+			if (next_op & 0x0400U) // reserved field?
+				next.set_invalid_opcode();
+			next.set_r_modified(next_op);
+			describe_y(next, next_op, true, false);
+			break;
+
+		case 0x12: // ifc CON F2
+			next.set_dau_a_used(op_d(next_op));
+			next.set_dau_c_used(1);
+			next.set_dau_psw_flags_used();
+			next.set_dau_c_modified(1);
+			next.set_dau_c_modified(2);
+			describe_con(next, next_op, false);
+			describe_f2(next, next_op);
+			break;
+
+		case 0x13: // if CON F2
+			if ((op_con(next_op) >> 1) != 0x7U)
+			{
+				next.set_dau_a_used(op_d(next_op));
+				next.set_dau_psw_flags_used();
+			}
+			describe_con(next, next_op, true);
+			if (op_con(next_op) != 0x0fU)
+				describe_f2(next, next_op);
+			break;
+
+		case 0x14: // F1 ; Y = y[l]
+			next.set_dau_y_used();
+			describe_f1(next, next_op);
+			describe_y(next, next_op, false, true);
+			break;
+
+		case 0x15: // F1 ; Z : y[l]
+			next.set_dau_y_used();
+			next.set_dau_y_modified();
+			if (op_x(next_op))
+				next.set_dau_auc_used();
+			describe_f1(next, next_op);
+			describe_z(next, next_op);
+			break;
+
+		case 0x16: // F1 ; x = Y
+			next.set_dau_x_modified();
+			describe_f1(next, next_op);
+			describe_y(next, next_op, true, false);
+			break;
+
+		case 0x17: // F1 ; y[l] = Y
+			next.set_dau_y_used();
+			next.set_dau_y_modified();
+			if (op_x(next_op))
+				next.set_dau_auc_used();
+			describe_f1(next, next_op);
+			describe_y(next, next_op, true, false);
+			break;
+
+		case 0x19: // F1 ; y = a0 ; x = *pt++[i]
+		case 0x1b: // F1 ; y = a1 ; x = *pt++[i]
+			if (next_op & 0x000fU)
+				next.set_invalid_opcode();
+			next.set_dau_a_used(BIT(next_op, 12));
+			next.set_dau_auc_used();
+			next.set_dau_y_modified();
+			describe_f1(next, next_op);
+			describe_x(next, next_op);
+			break;
+
+		case 0x1d: // F1 ; Z : y ; x = *pt++[i]
+			next.set_dau_y_used();
+			next.set_dau_auc_used();
+			next.set_dau_y_modified();
+			describe_f1(next, next_op);
+			describe_x(next, next_op);
+			describe_z(next, next_op);
+			break;
+
+		case 0x1f: // F1 ; y = Y ; x = *pt++[i]
+			next.set_dau_y_used();
+			next.set_dau_auc_used();
+			next.set_dau_y_modified();
+			describe_f1(next, next_op);
+			describe_x(next, next_op);
+			describe_y(next, next_op, true, false);
+			break;
+
+		case 0x00: // goto JA
+		case 0x01:
+		case 0x10: // call JA
+		case 0x11:
+		case 0x0a: // R = N
+		case 0x0e: // do K { instre1...instrNI } # redo K
+		case 0x18: // goto B
+		case 0x1a: // if CON # icall
+		case 0x1e: // Reserved
+			return false; // not going to get into what happens if you cache ineligible instructions
+		}
+	}
+
+	opcode_desc::regmask reqmask;
+	reqmask.set();
+	for (u16 i = descs.size(); 0U < i--; )
+	{
+		opcode_desc &next(descs[i]);
+		next.regreq = next.regout & reqmask;
+		reqmask &= ~next.regout;
+		reqmask |= next.regin;
+	}
+
+	return true;
+}
+
+/***********************************************************************
     sub-operation helpers
 ***********************************************************************/
 
@@ -884,7 +870,7 @@ void dsp16_device_base::frontend::describe_con(opcode_desc &desc, u16 op, bool i
 		desc.set_dau_psw_leq_used();
 		break;
 	case 0x4: // heads/tails
-		throw emu_fatalerror("DSP16: unimplemented CON value %02X (PC = %04X)\n", con, desc.pc);
+		throw emu_fatalerror("%s(%s): unimplemented CON value %02X (PC = %04X)", m_host.shortname(), m_host.tag(), con, desc.pc);
 	case 0x5: // c0ge/c0lt
 	case 0x6: // c1ge/c1lt
 		{

@@ -16,13 +16,13 @@
 
 #include <algorithm>
 #include <iosfwd>
+#include <span>
 #include <vector>
 
 
 class dsp16_device_base::opcode_desc : public opcode_desc_base<opcode_desc, 32>
 {
 public:
-	u32 cycles;
 	u16 opcode[2];
 	std::vector<opcode_desc> cache_descriptions;
 
@@ -39,7 +39,6 @@ public:
 	{
 		opcode_desc_base::reset(curpc, in_delay_slot);
 
-		cycles = 0U;
 		std::fill(std::begin(opcode), std::end(opcode), 0U);
 		cache_descriptions.clear();
 		m_can_change_modes = false;
@@ -47,7 +46,53 @@ public:
 		m_writes_memory = false;
 	}
 
-	// check whether registers outputs are required
+	// check whether registers are used
+	bool xaau_pt_used() const { return regin[REG_BIT_XAAU_PT]; }
+	bool xaau_pr_used() const { return regin[REG_BIT_XAAU_PR]; }
+	bool xaau_pi_used() const { return regin[REG_BIT_XAAU_PI]; }
+	bool xaau_i_used() const { return regin[REG_BIT_XAAU_I]; }
+	bool yaau_r_used(unsigned n) const { return regin[REG_BIT_YAAU_R0 + n]; }
+	bool yaau_rb_used() const { return regin[REG_BIT_YAAU_RB]; }
+	bool yaau_re_used() const { return regin[REG_BIT_YAAU_RE]; }
+	bool yaau_j_used() const { return regin[REG_BIT_YAAU_J]; }
+	bool yaau_k_used() const { return regin[REG_BIT_YAAU_K]; }
+	bool dau_x_used() const { return regin[REG_BIT_DAU_X]; }
+	bool dau_y_used() const { return regin[REG_BIT_DAU_Y]; }
+	bool dau_p_used() const { return regin[REG_BIT_DAU_P]; }
+	bool dau_a_used(unsigned n) const { return regin[REG_BIT_DAU_A0 + n]; }
+	bool dau_c_used(unsigned n) const { return regin[REG_BIT_DAU_C0 + n]; }
+	bool dau_auc_used() const { return regin[REG_BIT_DAU_AUC]; }
+	bool dau_psw_lmi_used() const { return regin[REG_BIT_DAU_PSW_LMI]; }
+	bool dau_psw_leq_used() const { return regin[REG_BIT_DAU_PSW_LEQ]; }
+	bool dau_psw_llv_used() const { return regin[REG_BIT_DAU_PSW_LLV]; }
+	bool dau_psw_lmv_used() const { return regin[REG_BIT_DAU_PSW_LMV]; }
+	bool dau_psw_flags_used() const { return regin[REG_BIT_DAU_PSW_LMI] || regin[REG_BIT_DAU_PSW_LEQ] || regin[REG_BIT_DAU_PSW_LLV] || regin[REG_BIT_DAU_PSW_LMV]; }
+	bool pio_pioc_used() const { return regin[REG_BIT_PIO_PIOC]; }
+
+	// check whether registers are modified
+	bool xaau_pt_modified() const { return regout[REG_BIT_XAAU_PT]; }
+	bool xaau_pr_modified() const { return regout[REG_BIT_XAAU_PR]; }
+	bool xaau_pi_modified() const { return regout[REG_BIT_XAAU_PI]; }
+	bool xaau_i_modified() const { return regout[REG_BIT_XAAU_I]; }
+	bool yaau_r_modified(unsigned n) const { return regout[REG_BIT_YAAU_R0 + n]; }
+	bool yaau_rb_modified() const { return regout[REG_BIT_YAAU_RB]; }
+	bool yaau_re_modified() const { return regout[REG_BIT_YAAU_RE]; }
+	bool yaau_j_modified() const { return regout[REG_BIT_YAAU_J]; }
+	bool yaau_k_modified() const { return regout[REG_BIT_YAAU_K]; }
+	bool dau_x_modified() const { return regout[REG_BIT_DAU_X]; }
+	bool dau_y_modified() const { return regout[REG_BIT_DAU_Y]; }
+	bool dau_p_modified() const { return regout[REG_BIT_DAU_P]; }
+	bool dau_a_modified(unsigned n) const { return regout[REG_BIT_DAU_A0 + n]; }
+	bool dau_c_modified(unsigned n) const { return regout[REG_BIT_DAU_C0 + n]; }
+	bool dau_auc_modified() const { return regout[REG_BIT_DAU_AUC]; }
+	bool dau_psw_lmi_modified() const { return regout[REG_BIT_DAU_PSW_LMI]; }
+	bool dau_psw_leq_modified() const { return regout[REG_BIT_DAU_PSW_LEQ]; }
+	bool dau_psw_llv_modified() const { return regout[REG_BIT_DAU_PSW_LLV]; }
+	bool dau_psw_lmv_modified() const { return regout[REG_BIT_DAU_PSW_LMV]; }
+	bool dau_psw_flags_modified() const { return regout[REG_BIT_DAU_PSW_LMI] || regout[REG_BIT_DAU_PSW_LEQ] || regout[REG_BIT_DAU_PSW_LLV] || regout[REG_BIT_DAU_PSW_LMV]; }
+	bool pio_pioc_modified() const { return regout[REG_BIT_PIO_PIOC]; }
+
+	// check whether register outputs are required
 	bool xaau_pt_required() const { return regreq[REG_BIT_XAAU_PT]; }
 	bool xaau_pr_required() const { return regreq[REG_BIT_XAAU_PR]; }
 	bool xaau_pi_required() const { return regreq[REG_BIT_XAAU_PI]; }
@@ -68,6 +113,7 @@ public:
 	bool dau_psw_llv_required() const { return regreq[REG_BIT_DAU_PSW_LLV]; }
 	bool dau_psw_lmv_required() const { return regreq[REG_BIT_DAU_PSW_LMV]; }
 	bool dau_psw_flags_required() const { return regreq[REG_BIT_DAU_PSW_LMI] || regreq[REG_BIT_DAU_PSW_LEQ] || regreq[REG_BIT_DAU_PSW_LLV] || regreq[REG_BIT_DAU_PSW_LMV]; }
+	bool pio_pioc_required() const { return regreq[REG_BIT_PIO_PIOC]; }
 
 	// flag registers used as inputs
 	void set_xaau_pt_used() { flag_input_reg(REG_BIT_XAAU_PT); }
@@ -90,6 +136,7 @@ public:
 	void set_dau_psw_llv_used() { flag_input_reg(REG_BIT_DAU_PSW_LLV); }
 	void set_dau_psw_lmv_used() { flag_input_reg(REG_BIT_DAU_PSW_LMV); }
 	void set_dau_psw_flags_used() { flag_input_reg(REG_BIT_DAU_PSW_LMI, REG_BIT_DAU_PSW_LEQ, REG_BIT_DAU_PSW_LLV, REG_BIT_DAU_PSW_LMV); }
+	void set_pio_pioc_used() { flag_input_reg(REG_BIT_PIO_PIOC); }
 	void set_r_used(u16 op) { flag_r(regin, op); }
 
 	// flag registers modified
@@ -113,6 +160,7 @@ public:
 	void set_dau_psw_llv_modified() { flag_output_reg(REG_BIT_DAU_PSW_LLV); }
 	void set_dau_psw_lmv_modified() { flag_output_reg(REG_BIT_DAU_PSW_LMV); }
 	void set_dau_psw_flags_modified() { flag_output_reg(REG_BIT_DAU_PSW_LMI, REG_BIT_DAU_PSW_LEQ, REG_BIT_DAU_PSW_LLV, REG_BIT_DAU_PSW_LMV); }
+	void set_pio_pioc_modified() { flag_output_reg(REG_BIT_PIO_PIOC); }
 	void set_r_modified(u16 op) { flag_r(regout, op); }
 
 	// logging helpers
@@ -126,26 +174,28 @@ private:
 		// in the same order as the R field for convenience
 		// only include registers useful for dependency analysis here
 
-		REG_BIT_YAAU_R0 = 0x00U,
+		REG_BIT_YAAU_R0     = 0b0000'00U,
 		REG_BIT_YAAU_R1,
 		REG_BIT_YAAU_R2,
 		REG_BIT_YAAU_R3,
-		REG_BIT_YAAU_J,
+		REG_BIT_YAAU_J      = 0b0001'00U,
 		REG_BIT_YAAU_K,
 		REG_BIT_YAAU_RB,
 		REG_BIT_YAAU_RE,
 
-		REG_BIT_XAAU_PT = 0x08U,
+		REG_BIT_XAAU_PT     = 0b0010'00U,
 		REG_BIT_XAAU_PR,
 		REG_BIT_XAAU_PI, // handled specially
 		REG_BIT_XAAU_I,
 
-		REG_BIT_DAU_X = 0x10U,
+		// 0b0011'xx block reserved
+
+		REG_BIT_DAU_X       = 0b0100'00U,
 		REG_BIT_DAU_Y,
 		// yl isn't an independent register
-		REG_BIT_DAU_AUC = 0x13U,
+		REG_BIT_DAU_AUC     = 0b0100'11U,
 		// psw fields are handled independently
-		REG_BIT_DAU_C0 = 0x15U,
+		REG_BIT_DAU_C0      = 0b0101'01U,
 		REG_BIT_DAU_C1,
 		REG_BIT_DAU_C2,
 
@@ -153,17 +203,17 @@ private:
 		// srta has externally visible effects
 		// sdx has externally visible effects
 		// tdms has externally visible effects
-		// pioc has externally visible effects
+		REG_BIT_PIO_PIOC    = 0b111'00U,
 		// pdx0 has externally visible effects
 		// pdx1 has externally visible effects
 
 		// registers not accessible via the R field in gaps
-		REG_BIT_DAU_P = 0x0dU,
+		REG_BIT_DAU_P       = 0b0011'00U,
 		REG_BIT_DAU_A0,
 		REG_BIT_DAU_A1,
 
 		// flags
-		REG_BIT_DAU_PSW_LMI = 0x18U,
+		REG_BIT_DAU_PSW_LMI = 0b0110'00,
 		REG_BIT_DAU_PSW_LEQ,
 		REG_BIT_DAU_PSW_LLV,
 		REG_BIT_DAU_PSW_LMV
@@ -196,6 +246,7 @@ public:
 	~frontend();
 
 	opcode_desc const *describe_code(offs_t startpc);
+	bool describe_cache_loop(std::span<opcode_desc> descs, u16 pcbase, std::span<u16 const> opcodes);
 
 private:
 	bool describe(opcode_desc &desc, opcode_desc const *prev);
@@ -212,19 +263,21 @@ private:
 	bool describe_do(opcode_desc &desc, u16 op);
 	bool describe_redo(opcode_desc &desc, u16 op);
 
+	// cache loop helpers
+	template <typename T> bool describe_cache_loop(std::span<opcode_desc> descs, u16 pcbase, T &&read);
+
 	// sub-operation helpers
-	static void describe_con(opcode_desc &desc, u16 op, bool inc);
-	static void describe_f1(opcode_desc &desc, u16 op);
-	static void describe_f2(opcode_desc &desc, u16 op);
-	static void describe_x(opcode_desc &desc, u16 op);
-	static void describe_y(opcode_desc &desc, u16 op, bool read, bool write);
-	static void describe_z(opcode_desc &desc, u16 op);
+	void describe_con(opcode_desc &desc, u16 op, bool inc);
+	void describe_f1(opcode_desc &desc, u16 op);
+	void describe_f2(opcode_desc &desc, u16 op);
+	void describe_x(opcode_desc &desc, u16 op);
+	void describe_y(opcode_desc &desc, u16 op, bool read, bool write);
+	void describe_z(opcode_desc &desc, u16 op);
 
 	// need access to host device for program fetch
 	dsp16_device_base &m_host;
 
 	// for making sweeping assumptions
-	u32 m_cache_cycles = 0U, m_cache_last_cycles = 0U;
 	opcode_desc::regmask m_cache_regin, m_cache_regout;
 	bool m_cache_reads_memory = false, m_cache_writes_memory = false;
 	bool m_cache_valid = false;

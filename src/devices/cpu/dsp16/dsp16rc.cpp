@@ -27,7 +27,7 @@
       values can be computed at translation time.
 
     TODO:
-    * Implement compiling cached loop on encountering redo.
+    * Handle non-interruptible instructions properly.
     * Implement remaining instructions.
     * Support running from external ROM.
     * Do more testing.
@@ -48,7 +48,6 @@
 #include <algorithm>
 #include <locale>
 #include <optional>
-#include <span>
 
 
 namespace {
@@ -66,12 +65,16 @@ class dsp16_device_base::recompiler::compiler_state
 private:
 	u8 const            m_mode;
 	uml::code_label     m_label;
-	uml::code_handle    *m_redo_entry;
+	uml::code_handle    *m_loop_entry;
 
 	u8                  m_auc_value;
 	std::optional<u16>  m_yaau_r_val[4];
 	std::optional<s16>  m_yaau_j_val;
 	std::optional<s16>  m_yaau_k_val;
+
+	bool                m_update_int_enable;
+	bool                m_check_int_enable[2];
+	std::optional<u16>  m_pending_int_enable;
 
 public:
 	compiler_state(compiler_state const &) = delete;
@@ -80,8 +83,10 @@ public:
 	compiler_state(u8 mode, u8 auc_value)
 		: m_mode(mode)
 		, m_label(1U)
-		, m_redo_entry(nullptr)
+		, m_loop_entry(nullptr)
 		, m_auc_value(auc_value)
+		, m_update_int_enable(false)
+		, m_check_int_enable{ false, false }
 	{
 	}
 
@@ -90,9 +95,9 @@ public:
 	bool servicing_interrupt() const { return m_mode == 0U; }
 	bool check_interrupts() const { return m_mode == 2U; }
 
-	uml::code_handle *redo_entry() const { return m_redo_entry; }
-	void set_redo_entry(uml::code_handle &redo_entry) { m_redo_entry = &redo_entry; }
-	void clear_redo_entry() { m_redo_entry = nullptr; }
+	uml::code_handle *loop_entry() const { return m_loop_entry; }
+	void set_loop_entry(uml::code_handle &loop_entry) { m_loop_entry = &loop_entry; }
+	void clear_loop_entry() { m_loop_entry = nullptr; }
 
 	uml::code_label next_label() { return m_label++; }
 
@@ -113,6 +118,28 @@ public:
 	void set_yaau_j_unknown() { m_yaau_j_val = std::nullopt; }
 	void set_yaau_k_unknown() { m_yaau_k_val = std::nullopt; }
 
+	bool update_int_enable() const { return m_update_int_enable; }
+	bool check_int_enable() const { return !servicing_interrupt() && m_check_int_enable[0]; }
+	std::optional<u16> const &pending_int_enable() const { return m_pending_int_enable; }
+
+	void set_update_int_enable(std::optional<u16> const &value)
+	{
+		m_update_int_enable = true;
+		if (!value || (*value ? !check_interrupts() : check_interrupts()))
+			m_check_int_enable[1] = true;
+		m_pending_int_enable = value;
+	}
+	void set_check_int_enable()
+	{
+		m_check_int_enable[0] = true;
+	}
+	void int_enable_updated()
+	{
+		m_update_int_enable = false;
+		m_check_int_enable[0] = std::exchange(m_check_int_enable[1], false);
+		m_pending_int_enable = std::nullopt;
+	}
+
 	void set_registers_unknown()
 	{
 		for (auto &r_val : m_yaau_r_val)
@@ -127,10 +154,15 @@ class dsp16_device_base::recompiler::loop_info
 {
 public:
 	loop_info(compiler_state const &compiler, u16 pcbase, std::span<u16 const> opcodes)
-		: m_do_entry(nullptr)
-		, m_redo_entry(nullptr)
-		, m_mode(compiler.mode())
-		, m_auc_value(compiler.auc_value())
+		: loop_info(compiler.servicing_interrupt() ? 0U : 1U, compiler.auc_value(), pcbase, opcodes)
+	{
+	}
+
+	loop_info(u8 mode, u8 auc_value, u16 pcbase, std::span<u16 const> opcodes)
+		: m_direct_entry(nullptr)
+		, m_dispatch_entry(nullptr)
+		, m_mode(mode)
+		, m_auc_value(auc_value)
 		, m_pcbase(pcbase)
 		, m_limit(opcodes.size())
 	{
@@ -138,13 +170,16 @@ public:
 		std::fill(std::copy(opcodes.begin(), opcodes.end(), std::begin(m_opcodes)), std::end(m_opcodes), 0U);
 	}
 
-	uml::code_handle *do_entry() const { return m_do_entry; }
-	uml::code_handle *redo_entry() const { return m_redo_entry; }
+	uml::code_handle *direct_entry() const { return m_direct_entry; }
+	uml::code_handle *dispatch_entry() const { return m_dispatch_entry; }
 
-	void set_entry_points(uml::code_handle *do_entry, uml::code_handle *redo_entry)
+	u8 mode() const { return m_mode; }
+	u8 auc_value() const { return m_auc_value; }
+
+	void set_entry_points(uml::code_handle *direct_entry, uml::code_handle *dispatch_entry)
 	{
-		m_do_entry = do_entry;
-		m_redo_entry = redo_entry;
+		m_direct_entry = direct_entry;
+		m_dispatch_entry = dispatch_entry;
 	}
 
 	bool operator<(loop_info const &that) const
@@ -161,8 +196,8 @@ public:
 	}
 
 private:
-	uml::code_handle *m_do_entry;
-	uml::code_handle *m_redo_entry;
+	uml::code_handle *m_direct_entry;
+	uml::code_handle *m_dispatch_entry;
 	u8               m_mode;
 	u8               m_auc_value;
 	u16              m_pcbase;
@@ -202,6 +237,7 @@ dsp16_device_base::recompiler::recompiler(dsp16_device_base &host, u32 flags)
 	m_core.reset(m_uml.cache_alloc_near<core_state>(host.m_yaau_bits));
 
 	m_uml.symbol_add(&m_core->icount, sizeof(m_core->icount), "icount");
+	m_uml.symbol_add(&m_core->cache_mode, sizeof(m_core->cache_mode), "cache_mode");
 	m_uml.symbol_add(&m_core->exec_phase, sizeof(m_core->exec_phase), "phase");
 	m_uml.symbol_add(&m_core->int_enable, sizeof(m_core->int_enable), "int_enable");
 	m_uml.symbol_add(&m_core->exec_flags, sizeof(m_core->exec_flags), "flags");
@@ -249,6 +285,7 @@ dsp16_device_base::recompiler::recompiler(dsp16_device_base &host, u32 flags)
 	m_uml.symbol_add(&m_core->pio_pids_cnt, sizeof(m_core->pio_pids_cnt), "pio_pids_cnt");
 	m_uml.symbol_add(&m_core->pio_pods_cnt, sizeof(m_core->pio_pods_cnt), "pio_pods_cnt");
 
+	m_uml.symbol_add(&m_core->cache_pcbase, sizeof(m_core->cache_pcbase), "cache_pcbase");
 	m_uml.symbol_add(&m_core->st_pcbase, sizeof(m_core->st_pcbase), "st_pcbase");
 
 	m_uml.symbol_add(&m_core->cb_param, sizeof(m_core->cb_param), "cb_param");
@@ -274,27 +311,44 @@ void dsp16_device_base::recompiler::run()
 		m_cache_dirty = false;
 	}
 
+	auto const get_mode =
+			[this] () -> u8
+			{
+				if ((m_core->exec_flags & FLAGS_IACK_MASK) == FLAGS_IACK_SET)
+					return 0U;
+				else if ((m_core->exec_flags & FLAGS_IACK_MASK) == FLAGS_IACK_CLEAR)
+					return m_core->int_enable[0] ? 2U : 1U;
+				else if (!m_core->iack_out)
+					return 0U;
+				else
+					return m_core->int_enable[0] ? 2U : 1U;
+			};
 	while (true)
 	{
-		int const result(m_uml.execute(*m_entry));
+		int result;
+		switch (m_core->cache_mode)
+		{
+		case cache::NONE:
+			result = m_uml.execute(*m_entry);
+			break;
+		case cache::LOAD:
+		case cache::EXECUTE:
+			result = m_uml.execute(*compile_do_loop(!m_core->iack_out ? 0U : 1U, m_core->dau_auc, m_core->cache_pcbase, std::span(&m_core->cache[1], m_core->cache_limit)).second);
+			break;
+		default:
+			throw emu_fatalerror("%s(%s): unhandled cache mode %u", m_host.shortname(), m_host.tag(), u32(m_core->cache_mode));
+		}
 
 		switch (result)
 		{
+		case EXEC_CACHE_REDO:
+			if (!m_core->icount_remaining())
+				return;
+			break;
 		case EXEC_OUT_OF_CYCLES:
 			return;
 		case EXEC_MISSING_CODE:
-			{
-				u8 mode;
-				if ((m_core->exec_flags & FLAGS_IACK_MASK) == FLAGS_IACK_SET)
-					mode = 0U;
-				else if ((m_core->exec_flags & FLAGS_IACK_MASK) == FLAGS_IACK_CLEAR)
-					mode = m_core->int_enable[0] ? 2U : 1U;
-				else if (!m_core->iack_out)
-					mode = 0U;
-				else
-					mode = m_core->int_enable[0] ? 2U : 1U;
-				compile_block(mode, m_core->xaau_pc);
-			}
+			compile_block(get_mode(), m_core->xaau_pc);
 			break;
 		case EXEC_RESET_CACHE:
 			reset_cache();
@@ -302,9 +356,10 @@ void dsp16_device_base::recompiler::run()
 				return;
 			break;
 		case EXEC_INVALID_OPCODE:
-			throw emu_fatalerror("%s(%s): Executed invalid opcode (PC=0x%04x)", m_host.shortname(), m_host.tag(), m_core->xaau_pc);
+			throw emu_fatalerror("%s(%s): executed invalid opcode (PC = %04X)\n", m_host.shortname(), m_host.tag(), m_core->xaau_pc);
 		default:
-			throw emu_fatalerror("unhandled status %d", result);
+			throw emu_fatalerror("%s(%s): unhandled status from generated code %d\n", m_host.shortname(), m_host.tag(), result);
+
 		}
 	}
 }
@@ -339,10 +394,24 @@ void dsp16_device_base::recompiler::compile_block(u8 mode, u16 pc)
 					block.append_comment("-------------------------");
 
 				// find the last instruction in this sequence
+				std::optional<bool> check_auc;
 				last = head;
 				while (last && !last->end_sequence())
+				{
+					if (!check_auc)
+					{
+						if (last->dau_auc_used())
+							check_auc = true;
+						else if (last->dau_auc_modified())
+							check_auc = (last->opcode[0] >> 11) != 0x0aU;
+						else if (last->intrablock_branch() && (last->targetpc > last->pc))
+							check_auc = true;
+					}
 					last = last->next();
+				}
 				assert(last);
+				if (!check_auc)
+					check_auc = false;
 
 				if (override || !m_uml.hash_exists(mode, head->pc))
 				{
@@ -367,46 +436,57 @@ void dsp16_device_base::recompiler::compile_block(u8 mode, u16 pc)
 
 				// handle a pending purge cycle
 				uml::code_label const no_purge(compiler.next_label());
-				UML_CMP(block, mem(&m_core->exec_phase), u32(phase::PURGE));
+				UML_CMP(block, mem(&m_core->exec_phase), phase::PURGE);
 				UML_JMPc(block, COND_NE, no_purge);
-				UML_MOV(block, mem(&m_core->exec_phase), u32(phase::OP1));
+				UML_MOV(block, mem(&m_core->exec_phase), phase::OP1);
 				generate_step_cycle(compiler, block, true);
 				UML_LABEL(block, no_purge);
 
 				// check AUC value
-				UML_LOAD(block, I0, &m_core->dau_auc, 0, SIZE_BYTE, SCALE_x1);
-				UML_CMP(block, I0, compiler.auc_value());
-				UML_CALLHc(block, COND_NE, *m_no_code);
+				if (*check_auc)
+				{
+					UML_LOAD(block, I0, &m_core->dau_auc, 0, SIZE_BYTE, SCALE_x1);
+					UML_CMP(block, I0, compiler.auc_value());
+					UML_CALLHc(block, COND_NE, *m_no_code);
+				}
 
 				// check if IACK needs updating
 				UML_TEST(block, mem(&m_core->exec_flags), FLAGS_IACK_MASK);
 				UML_CALLCc(block, COND_NZ, &callbacks::update_iack_out, &m_host);
 
 				// compile each instruction in the sequence
+				compiler.set_update_int_enable(std::nullopt);
 				for (opcode_desc const *current = head; current != last->next(); current = current->next())
 				{
+					// label branch targets
 					if (current->is_branch_target())
 					{
 						UML_LABEL(block, head->pc | 0x8000'0000);
-						compiler.clear_redo_entry();
+						compiler.clear_loop_entry();
 						compiler.set_registers_unknown();
 					}
+
+					// if appropriate, check interrupts and handled delayed interrupt enable update
+					if (!compiler.servicing_interrupt() && (compiler.check_int_enable() || current->is_branch_target()))
+					{
+						uml::code_label const no_change(compiler.next_label());
+						UML_AND(block, I0, mem(&m_core->int_enable[0]), mem(&m_core->int_enable[0]));
+						UML_JMPc(block, compiler.check_interrupts() ? COND_NZ : COND_Z, no_change);
+						UML_HASHJMP(block, compiler.check_interrupts() ? 1 : 2, current->pc, *m_no_code);
+						UML_LABEL(block, no_change);
+					}
 					if (compiler.check_interrupts())
-					{
 						UML_CALLH(block, *m_check_interrupts);
-					}
-					else
+					if (compiler.update_int_enable())
 					{
-						if (!compiler.servicing_interrupt())
-						{
-							uml::code_label const no_change(compiler.next_label());
-							UML_AND(block, I0, mem(&m_core->int_enable[0]), mem(&m_core->int_enable[0]));
-							UML_JMPc(block, COND_Z, no_change);
-							UML_HASHJMP(block, 2, current->pc, *m_no_code);
-							UML_LABEL(block, no_change);
-						}
-						UML_MOV(block, mem(&m_core->int_enable[0]), mem(&m_core->int_enable[1]));
+						if (compiler.pending_int_enable())
+							UML_MOV(block, mem(&m_core->int_enable[0]), *compiler.pending_int_enable());
+						else
+							UML_MOV(block, mem(&m_core->int_enable[0]), mem(&m_core->int_enable[1]));
 					}
+					compiler.int_enable_updated();
+
+					// compile the current instruction
 					if (!current->invalid_opcode())
 						compile_instruction(compiler, block, *current);
 					else
@@ -517,52 +597,96 @@ void dsp16_device_base::recompiler::compile_instruction(compiler_state &compiler
 	case 0x1a: // if CON # icall
 		compile_if_con_icall(compiler, block, description);
 		break;
+	case 0x1d: // F1 ; Z : y ; x = *pt++[i]
+		compile_f1_move_z_y_load_x_pt(compiler, block, description);
+		break;
 	case 0x1f: // F1 ; y = Y ; x = *pt++[i]
 		compile_f1_load_y_y_load_x_pt(compiler, block, description);
 		break;
 	default:
-		throw emu_fatalerror("don't know this instruction %04X\n", description.opcode[0]);
+		throw emu_fatalerror("%s(%s): unimplemented instruction %04X (PC = %04X)", m_host.shortname(), m_host.tag(), description.opcode[0], description.pc);
 	}
 }
 
-dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::compile_do_loop(compiler_state &compiler, u16 pcbase, opcode_desc const &loop_description)
+dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::compile_do_loop(u8 mode, u8 auc_value, u16 pcbase, std::span<u16 const> opcodes)
+{
+	loop_info info(mode, auc_value, pcbase, opcodes);
+	auto const found(std::equal_range(m_loops.begin(), m_loops.end(), info));
+	if (found.first != found.second)
+	{
+		return std::make_pair(found.first->direct_entry(), found.first->dispatch_entry());
+	}
+	else
+	{
+		opcode_desc descriptions[15];
+		m_frontend.describe_cache_loop(std::span(descriptions, opcodes.size()), pcbase, opcodes);
+		while (true)
+		{
+			try
+			{
+				code_handle_pair const result(compile_do_loop(info, std::span(descriptions, opcodes.size())));
+				m_loops.emplace(found.first, std::move(info));
+				return result;
+			}
+			catch (drcuml_block::abort_compilation const &)
+			{
+				reset_cache();
+			}
+		}
+	}
+}
+
+dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::compile_do_loop(compiler_state &compiler, std::span<opcode_desc const> descriptions)
 {
 	// look for an existing compiled version
 	u16 opcodes[15];
-	for (unsigned i = 0U; loop_description.cache_descriptions.size() > i; ++i)
-		opcodes[i] = loop_description.cache_descriptions[i].opcode[0];
-	loop_info info(compiler, pcbase, std::span(opcodes, loop_description.cache_descriptions.size()));
+	for (unsigned i = 0U; descriptions.size() > i; ++i)
+		opcodes[i] = descriptions[i].opcode[0];
+	loop_info info(compiler, descriptions[0].pc, std::span(opcodes, descriptions.size()));
 	auto const found(std::equal_range(m_loops.begin(), m_loops.end(), info));
 	if (found.first != found.second)
-		return std::make_pair(found.first->do_entry(), found.first->redo_entry());
+	{
+		return std::make_pair(found.first->direct_entry(), found.first->dispatch_entry());
+	}
+	else
+	{
+		code_handle_pair const result(compile_do_loop(info, descriptions));
+		compiler.set_loop_entry(*result.first);
+		m_loops.emplace(found.first, std::move(info));
+		return result;
+	}
+}
 
+dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::compile_do_loop(loop_info &info, std::span<opcode_desc const> descriptions)
+{
 	// get handles for two entry points
-	uml::code_handle *do_entry, *redo_entry;
+	uml::code_handle *direct_entry, *dispatch_entry;
 	if (!m_free_handles.empty())
 	{
-		std::tie(do_entry, redo_entry) = m_free_handles.back();
+		std::tie(direct_entry, dispatch_entry) = m_free_handles.back();
 		m_free_handles.pop_back();
 	}
 	else
 	{
-		do_entry = m_uml.handle_alloc("cache_do");
-		redo_entry = m_uml.handle_alloc("cache_redo");
+		direct_entry = m_uml.handle_alloc("cache_do");
+		dispatch_entry = m_uml.handle_alloc("cache_do_dispatch");
 	}
-	info.set_entry_points(do_entry, redo_entry);
+	info.set_entry_points(direct_entry, dispatch_entry);
 
 	try
 	{
 		// start a block for the compiled loop
-		compiler_state loop_compiler(compiler.mode(), compiler.auc_value());
+		u16 const pcbase(descriptions[0].pc);
+		compiler_state loop_compiler(info.mode(), info.auc_value());
 		drcuml_block &block(m_uml.begin_block(8192));
 
 		// generate depending on loop phase
 		auto const generate =
-				[this, &loop_description, &loop_compiler, &block] (bool redo, bool last, unsigned n)
+				[this, &descriptions, &loop_compiler, &block] (bool redo, bool last, unsigned n)
 				{
-					opcode_desc const &description(loop_description.cache_descriptions[n]);
+					opcode_desc const &description(descriptions[n]);
 					u16 const opcode(description.opcode[0]);
-					opcode_desc const &next(loop_description.cache_descriptions[((n + 1) < loop_description.cache_descriptions.size()) ? (n + 1) : 0U]);
+					opcode_desc const &next(descriptions[((n + 1) < descriptions.size()) ? (n + 1) : 0U]);
 					switch (opcode >> 11)
 					{
 					case 0x04: // F1 ; Y = a1[l]
@@ -593,7 +717,7 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 							generate_yaau_postmodify(loop_compiler, block, &description, opcode, false);
 							generate_f1(loop_compiler, block, description);
 							if (redo || !last)
-								generate_step_cycle(loop_compiler, block, redo && last);
+								generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
 						}
 						break;
 					case 0x06: // F1 ; Y
@@ -601,7 +725,7 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 						generate_yaau_postmodify(loop_compiler, block, &description, opcode, true);
 						if (redo && !last)
 							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
-						generate_step_cycle(loop_compiler, block, redo && last);
+						generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
 						break;
 					case 0x07: // F1 ; aT[l] = Y
 						{
@@ -623,7 +747,7 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 							generate_yaau_postmodify(loop_compiler, block, &description, opcode, false);
 							if (redo && !last)
 								generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
-							generate_step_cycle(loop_compiler, block, redo && last);
+							generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
 						}
 						break;
 					case 0x0c: // Y = R
@@ -632,14 +756,14 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 						if (redo && !last)
 							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
 						if (redo || !last)
-							generate_step_cycle(loop_compiler, block, redo && last);
+							generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
 						break;
 					case 0x0f: // R = Y
 						generate_yaau_read(loop_compiler, block, opcode);
 						generate_set_r(loop_compiler, block, opcode);
 						if (op_r(opcode) == 0x13U)
 						{
-							throw emu_fatalerror("Unhandled set AUC in loop\n");
+							throw emu_fatalerror("%s(%s): setting AUC in cached loops is unimplemented (PC = %04X)", m_host.shortname(), m_host.tag(), description.pc);
 						}
 						else
 						{
@@ -649,14 +773,14 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 								generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
 							generate_step_cycle(loop_compiler, block, false);
 							if (redo || !last)
-								generate_step_cycle(loop_compiler, block, redo && last);
+								generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
 						}
 						break;
 					case 0x13: // if CON F2
 						generate_if_con_f2(loop_compiler, block, description);
 						if (redo && !last)
 							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
-						generate_step_cycle(loop_compiler, block, redo && last);
+						generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
 						break;
 					case 0x14: // F1 : Y = y[l]
 						generate_f1(loop_compiler, block, description);
@@ -665,7 +789,7 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 						generate_step_cycle(loop_compiler, block, false);
 						generate_yaau_write_y(loop_compiler, block, &description, opcode);
 						if (redo || !last)
-							generate_step_cycle(loop_compiler, block, redo && last);
+							generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
 						break;
 					case 0x16: // F1 ; x = Y
 						generate_f1(loop_compiler, block, description);
@@ -674,7 +798,7 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 						generate_yaau_postmodify(loop_compiler, block, &description, opcode, false);
 						if (redo && !last)
 							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
-						generate_step_cycle(loop_compiler, block, redo && last);
+						generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
 						break;
 					case 0x17: // F1 ; y[l] = Y
 						generate_f1(loop_compiler, block, description);
@@ -693,7 +817,7 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 						generate_yaau_postmodify(loop_compiler, block, &description, opcode, false);
 						if (redo && !last)
 							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
-						generate_step_cycle(loop_compiler, block, redo && last);
+						generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
 						break;
 					case 0x19: // F1 ; y = a0 ; x = *pt++[i]
 					case 0x1b: // F1 ; y = a1 ; x = *pt++[i]
@@ -712,7 +836,7 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 						if (redo && !last)
 							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
 						if (redo || !last)
-							generate_step_cycle(loop_compiler, block, redo && last);
+							generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
 						break;
 					case 0x1f: // F1 ; y = Y ; x = *pt++[i]
 						generate_f1(loop_compiler, block, description);
@@ -733,18 +857,39 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 						if (redo && !last)
 							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
 						if (redo || !last)
-							generate_step_cycle(loop_compiler, block, redo && last);
+							generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
 						break;
 					default:
-						throw emu_fatalerror("Unhandled loop op %04X", opcode);
+						throw emu_fatalerror("%s(%s): unimplemented instruction %04X in cached loop (PC = %04X)", m_host.shortname(), m_host.tag(), description.opcode[0], description.pc);
 					}
 				};
 
+		// create the entry points
+		uml::code_label const check_mode(loop_compiler.next_label());
+		uml::code_label const first_iteration(loop_compiler.next_label());
+		uml::code_label const prefetch(loop_compiler.next_label());
+		uml::code_label const loop(loop_compiler.next_label());
+		uml::code_label const final(loop_compiler.next_label());
+		UML_HANDLE(block, *dispatch_entry);
+		UML_MOV(block, I9, 1);
+		UML_JMP(block, check_mode);
+		UML_HANDLE(block, *direct_entry);
+		UML_MOV(block, I9, 0);
+		UML_LABEL(block, check_mode);
+		UML_CMP(block, mem(&m_core->cache_mode), cache::LOAD);
+		UML_JMPc(block, COND_E, first_iteration);
+		UML_CMP(block, mem(&m_core->exec_phase), phase::PREFETCH);
+		UML_JMPc(block, COND_NE, loop);
+		UML_MOV(block, mem(&m_core->exec_phase), phase::OP1);
+		UML_JMP(block, prefetch);
+		UML_LABEL(block, first_iteration);
+
 		// compile the first iteration of a do loop
-		UML_HANDLE(block, *do_entry);
-		for (unsigned i = 0; loop_description.cache_descriptions.size() > i; ++i)
+		if (descriptions.back().pio_pioc_modified())
+			loop_compiler.set_update_int_enable(std::nullopt);
+		for (unsigned i = 0; descriptions.size() > i; ++i)
 		{
-			bool const last((loop_description.cache_descriptions.size() - 1) == i);
+			bool const last((descriptions.size() - 1) == i);
 			u16 const next_pc((pcbase & XAAU_I_EXT) | ((pcbase + i + 1) & XAAU_I_MASK));
 			if (m_host.debugger_enabled())
 			{
@@ -752,24 +897,33 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 				UML_STORE(block, &m_core->st_pcbase, 0, I0, SIZE_WORD, SCALE_x2);
 				UML_DEBUG(block, I0);
 			}
+			if (loop_compiler.update_int_enable())
+			{
+				if (loop_compiler.pending_int_enable())
+					UML_MOV(block, mem(&m_core->int_enable[0]), *loop_compiler.pending_int_enable());
+				else
+					UML_MOV(block, mem(&m_core->int_enable[0]), mem(&m_core->int_enable[1]));
+			}
+			loop_compiler.int_enable_updated();
 			generate_update_pc(loop_compiler, block, next_pc);
 			generate(false, last, i);
 		}
 		UML_SUB(block, mem(&m_core->cache_iterations), mem(&m_core->cache_iterations), 1);
+		UML_MOV(block, mem(&m_core->cache_mode), cache::EXECUTE);
 
 		// generate overlapped read for the first instruction
-		UML_HANDLE(block, *redo_entry);
-		generate_overlapped_rom_data_read(loop_compiler, block, opcodes[0]);
-		generate_step_cycle(loop_compiler, block, false);
+		UML_LABEL(block, prefetch);
+		generate_overlapped_rom_data_read(loop_compiler, block, descriptions[0].opcode[0]);
+		generate_step_cycle(loop_compiler, block, true);
 
 		// compile subsequent loop iterations
-		uml::code_label const loop(loop_compiler.next_label());
-		uml::code_label const final(loop_compiler.next_label());
 		loop_compiler.set_registers_unknown();
+		if (descriptions.back().pio_pioc_modified())
+			loop_compiler.set_update_int_enable(std::nullopt);
 		UML_LABEL(block, loop);
-		for (unsigned i = 0U; loop_description.cache_descriptions.size() > i; ++i)
+		for (unsigned i = 0U; descriptions.size() > i; ++i)
 		{
-			if (loop_description.cache_descriptions.size() == (i + 1))
+			if (descriptions.size() == (i + 1))
 			{
 				UML_SUB(block, mem(&m_core->cache_iterations), mem(&m_core->cache_iterations), 1);
 				UML_JMPc(block, COND_Z, final);
@@ -780,6 +934,14 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 				UML_STORE(block, &m_core->st_pcbase, 0, I0, SIZE_WORD, SCALE_x2);
 				UML_DEBUG(block, I0);
 			}
+			if (loop_compiler.update_int_enable())
+			{
+				if (loop_compiler.pending_int_enable())
+					UML_MOV(block, mem(&m_core->int_enable[0]), *loop_compiler.pending_int_enable());
+				else
+					UML_MOV(block, mem(&m_core->int_enable[0]), mem(&m_core->int_enable[1]));
+			}
+			loop_compiler.int_enable_updated();
 			generate(true, false, i);
 		}
 		UML_JMP(block, loop);
@@ -788,22 +950,43 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 		// compile the last instruction as though it's outside the loop
 		if (m_host.debugger_enabled())
 		{
-			UML_MOV(block, I0, (pcbase & XAAU_I_EXT) | ((pcbase + loop_description.cache_descriptions.size() - 1) & XAAU_I_MASK));
+			UML_MOV(block, I0, (pcbase & XAAU_I_EXT) | ((pcbase + descriptions.size() - 1) & XAAU_I_MASK));
 			UML_STORE(block, &m_core->st_pcbase, 0, I0, SIZE_WORD, SCALE_x2);
 			UML_DEBUG(block, I0);
 		}
-		generate(true, true, loop_description.cache_descriptions.size() - 1);
+		if (loop_compiler.update_int_enable())
+		{
+			if (loop_compiler.pending_int_enable())
+				UML_MOV(block, mem(&m_core->int_enable[0]), *loop_compiler.pending_int_enable());
+			else
+				UML_MOV(block, mem(&m_core->int_enable[0]), mem(&m_core->int_enable[1]));
+		}
+		loop_compiler.int_enable_updated();
+		UML_MOV(block, mem(&m_core->cache_mode), cache::NONE);
+		generate(true, true, descriptions.size() - 1);
 
 		// finish off the function
-		UML_RET(block);
+		UML_TEST(block, I9, I9);
+		UML_RETc(block, COND_Z);
+		if (loop_compiler.servicing_interrupt())
+		{
+			UML_LOAD(block, I0, &m_core->xaau_pc, 0, SIZE_WORD, SCALE_x2);
+			UML_HASHJMP(block, loop_compiler.mode(), I0, *m_no_code);
+		}
+		else
+		{
+			UML_TEST(block, mem(&m_core->int_enable), mem(&m_core->int_enable));
+			UML_LOAD(block, I1, &m_core->xaau_pc, 0, SIZE_WORD, SCALE_x2);
+			UML_MOV(block, I0, 2);
+			UML_MOVc(block, COND_Z, I0, 1);
+			UML_HASHJMP(block, I0, I1, *m_no_code);
+		}
 		block.end();
-		compiler.set_redo_entry(*redo_entry);
-		m_loops.emplace(found.first, std::move(info));
-		return std::make_pair(do_entry, redo_entry);
+		return std::make_pair(direct_entry, dispatch_entry);
 	}
 	catch (...)
 	{
-		m_free_handles.emplace_back(do_entry, redo_entry);
+		m_free_handles.emplace_back(direct_entry, dispatch_entry);
 		throw;
 	}
 }
@@ -811,7 +994,7 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 void dsp16_device_base::recompiler::reset_cache()
 {
 	for (auto const &info : m_loops)
-		m_free_handles.emplace_back(info.do_entry(), info.redo_entry());
+		m_free_handles.emplace_back(info.direct_entry(), info.dispatch_entry());
 	m_loops.clear();
 	m_uml.reset();
 }
@@ -880,17 +1063,9 @@ void dsp16_device_base::recompiler::compile_static_helpers()
 
 	// check interrupts (clobbers I0 and I1)
 	m_check_interrupts = m_uml.handle_alloc("check_interrupts");
-	uml::code_label const check_int_in(next_label++);
 	uml::code_label const check_internal(next_label++);
 	uml::code_label const take_interrupt(next_label++);
 	UML_HANDLE(block, *m_check_interrupts);
-	UML_AND(block, I0, mem(&m_core->int_enable[0]), mem(&m_core->int_enable[0]));
-	UML_JMPc(block, COND_NZ, check_int_in);
-	UML_LOAD(block, I0, &m_core->xaau_pc, 0, SIZE_WORD, SCALE_x2);
-	UML_HASHJMP(block, 1, I0, *m_no_code);
-	UML_LABEL(block, check_int_in);
-	UML_BREAK(block);
-	UML_MOV(block, mem(&m_core->int_enable[0]), mem(&m_core->int_enable[1]));
 	UML_TEST(block, I0, 0x0001);
 	UML_JMPc(block, COND_Z, check_internal);
 	UML_TEST(block, mem(&m_core->int_in), mem(&m_core->int_in));
@@ -976,7 +1151,7 @@ void dsp16_device_base::recompiler::compile_goto_b(compiler_state &compiler, drc
 		generate_update_pc(compiler, block, uml::I1);
 		break;
 	default:
-		throw emu_fatalerror("Unimplemented B");
+		throw emu_fatalerror("Unimplemented B\n");
 	}
 	generate_step_cycle(compiler, block, false);
 	generate_step_cycle(compiler, block, true);
@@ -1099,7 +1274,7 @@ void dsp16_device_base::recompiler::compile_if_con_icall(compiler_state &compile
 					generate(0xc000U, 0x1U);
 					break;
 				default:
-					throw emu_fatalerror("Unimplemented CON");
+					throw emu_fatalerror("Unimplemented CON\n");
 				}
 			}
 		}
@@ -1116,20 +1291,34 @@ void dsp16_device_base::recompiler::compile_do(compiler_state &compiler, drcuml_
 	UML_MOV(block, mem(&m_core->cache_iterations), op_k(description.opcode[0]));
 	if (ni)
 	{
-		uml::code_handle *const loop_entry(compile_do_loop(compiler, next_pc, description).first);
-		UML_MOV(block, mem(&m_core->cache_limit), ni);
+		UML_MOV(block, mem(&m_core->cache_mode), cache::LOAD);
 		for (unsigned i = 0U; ni > i; ++i)
 			UML_STORE(block, &m_core->cache[i + 1], 0, description.cache_descriptions[i].opcode[0], SIZE_WORD, SCALE_x2);
-		generate_step_cycle(compiler, block, false);
+		UML_STORE(block, &m_core->cache_pcbase, 0, next_pc, SIZE_WORD, SCALE_x1);
+		uml::code_handle *const loop_entry(compile_do_loop(compiler, description.cache_descriptions).first);
+		UML_MOV(block, mem(&m_core->cache_limit), ni);
+		generate_step_cycle(compiler, block, true);
 		UML_CALLH(block, *loop_entry);
+		if (description.cache_descriptions.back().pio_pioc_modified())
+		{
+			compiler.set_update_int_enable(std::nullopt);
+			if (1U == ni)
+				compiler.set_check_int_enable();
+		}
+		if ((1U < ni) && (description.cache_descriptions[ni - 2].pio_pioc_modified()))
+			compiler.set_check_int_enable();
 	}
 	else
 	{
-		generate_step_cycle(compiler, block, false);
-		if (compiler.redo_entry())
-			UML_CALLH(block, *compiler.redo_entry());
+		UML_MOV(block, mem(&m_core->cache_mode), cache::EXECUTE);
+		UML_MOV(block, mem(&m_core->exec_phase), phase::PREFETCH);
+		generate_step_cycle(compiler, block, true);
+		if (compiler.loop_entry())
+			UML_CALLH(block, *compiler.loop_entry());
 		else
 			UML_EXH(block, *m_status_exit, EXEC_CACHE_REDO);
+		compiler.set_update_int_enable(std::nullopt);
+		compiler.set_check_int_enable();
 	}
 
 	compiler.set_registers_unknown();
@@ -1237,6 +1426,11 @@ void dsp16_device_base::recompiler::compile_move_r_n(compiler_state &compiler, d
 	case 0x16: // c1 (s)
 	case 0x17: // c2 (s)
 		UML_STORE(block, &m_core->dau_c[r - 0x15], 0, u8(n), SIZE_BYTE, SCALE_x1);
+		break;
+	case 0x1c: // pioc
+		UML_MOV(block, mem(&m_core->cb_param), (u32(description.opcode[0]) << 16) | n);
+		UML_CALLC(block, &callbacks::set_r, &m_host);
+		compiler.set_update_int_enable((n >> 5) & 0x001fU);
 		break;
 	default:
 		UML_MOV(block, mem(&m_core->cb_param), (u32(description.opcode[0]) << 16) | n);
@@ -1525,6 +1719,28 @@ void dsp16_device_base::recompiler::compile_f1_move_z_at(compiler_state &compile
 	generate_step_cycle(compiler, block, true);
 }
 
+void dsp16_device_base::recompiler::compile_f1_move_z_y_load_x_pt(compiler_state &compiler, drcuml_block &block, opcode_desc const &description)
+{
+	generate_update_pc(compiler, block, description.next_pc());
+	generate_f1(compiler, block, description);
+	UML_SAR(block, I3, mem(&m_core->dau_y), 16);
+	generate_yaau_read(compiler, block, description.opcode[0]);
+	UML_LOAD(block, I2, &m_core->xaau_pt, 0, SIZE_WORD, SCALE_x2);
+	if (BIT(compiler.auc_value(), 6))
+		UML_ROLINS(block, mem(&m_core->dau_y), I1, 16, 0xffff'0000);
+	else
+		UML_SHL(block, mem(&m_core->dau_y), I1, 16);
+	generate_yaau_postmodify(compiler, block, nullptr, description.opcode[0], false); // can't elide postmodify
+	UML_READ(block, I1, I2, SIZE_WORD, SPACE_PROGRAM);
+	generate_step_cycle(compiler, block, false);
+	generate_xaau_postmodify(compiler, block, description.opcode[0], uml::I2, uml::I0);
+	UML_STORE(block, &m_core->xaau_pt, 0, I2, SIZE_WORD, SCALE_x2);
+	generate_yaau_write(compiler, block, description.opcode[0], uml::I3);
+	UML_STORE(block, &m_core->dau_x, 0, I1, SIZE_WORD, SCALE_x2);
+	generate_yaau_postmodify_z(compiler, block, &description, description.opcode[0], false);
+	generate_step_cycle(compiler, block, true);
+}
+
 /***********************************************************************
     common operations
 ***********************************************************************/
@@ -1712,6 +1928,12 @@ void dsp16_device_base::recompiler::generate_set_r(compiler_state &compiler, drc
 	case 0x17: // c2 (s)
 		UML_STORE(block, &m_core->dau_c[r - 0x15], 0, I1, SIZE_BYTE, SCALE_x1);
 		break;
+	case 0x1c: // pioc
+		UML_ROLINS(block, I1, u32(opcode) << 16, 0, 0xffff'0000);
+		UML_MOV(block, mem(&m_core->cb_param), I1);
+		UML_CALLC(block, &callbacks::set_r, &m_host);
+		compiler.set_update_int_enable(std::nullopt);
+		break;
 	default:
 		UML_ROLINS(block, I1, u32(opcode) << 16, 0, 0xffff'0000);
 		UML_MOV(block, mem(&m_core->cb_param), I1);
@@ -1726,7 +1948,7 @@ void dsp16_device_base::recompiler::generate_f1(compiler_state &compiler, drcuml
 	uml::parameter const d(uml::mem(&m_core->op_dau_ad(description.opcode[0])));
 	u16 const f1(op_f1(description.opcode[0]));
 	auto const generate_get_p =
-			[this, &block, &compiler] ()
+			[this, &block, &compiler, &description] ()
 			{
 				UML_DLOADS(block, I0, &m_core->dau_p, 0, SIZE_DWORD, SCALE_x4);
 				switch (compiler.auc_align())
@@ -1741,7 +1963,7 @@ void dsp16_device_base::recompiler::generate_f1(compiler_state &compiler, drcuml
 					break;
 				case 0x3:
 				default:
-					throw emu_fatalerror("DSP16: reserved ALIGN value %01X\n", compiler.auc_align());
+					throw emu_fatalerror("%s(%s): reserved ALIGN value %01X (PC = %04X)", m_host.shortname(), m_host.tag(), compiler.auc_align(), description.pc);
 				}
 			};
 	auto const generate_mul =
@@ -1777,7 +1999,7 @@ void dsp16_device_base::recompiler::generate_f1(compiler_state &compiler, drcuml
 			break;
 		case 0x3:
 		default:
-			throw emu_fatalerror("DSP16: reserved ALIGN value %01X\n", compiler.auc_align());
+			throw emu_fatalerror("%s(%s): reserved ALIGN value %01X (PC = %04X)", m_host.shortname(), m_host.tag(), compiler.auc_align(), description.pc);
 		}
 		generate_mul();
 		break;
@@ -1965,7 +2187,7 @@ void dsp16_device_base::recompiler::generate_f2(compiler_state &compiler, drcuml
 			break;
 		case 0x3:
 		default:
-			throw emu_fatalerror("DSP16: reserved ALIGN value %01X\n", compiler.auc_align());
+			throw emu_fatalerror("%s(%s): reserved ALIGN value %01X (PC = %04X)", m_host.shortname(), m_host.tag(), compiler.auc_align(), description.pc);
 		}
 		break;
 	case 0x9: // aDh = aSh + 1
@@ -2021,7 +2243,7 @@ void dsp16_device_base::recompiler::generate_f2(compiler_state &compiler, drcuml
 		UML_DMOV(block, d, I3);
 		break;
 	default:
-		throw emu_fatalerror("Unimplemented F2 %01X", op_f2(description.opcode[0]));
+		throw emu_fatalerror("Unimplemented F2 %01X\n", op_f2(description.opcode[0]));
 	}
 }
 
@@ -2073,7 +2295,7 @@ void dsp16_device_base::recompiler::generate_if_con_f2(compiler_state &compiler,
 			UML_JMPc(block, BIT(con, 0) ? COND_Z : COND_NZ, skip);
 			break;
 		default:
-			throw emu_fatalerror("Unimplemented CON");
+			throw emu_fatalerror("Unimplemented CON\n");
 		}
 		generate_f2(compiler, block, description);
 		UML_LABEL(block, skip);
