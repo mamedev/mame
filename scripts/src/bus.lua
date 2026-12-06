@@ -4987,6 +4987,22 @@ end
 
 ---------------------------------------------------
 --
+--@src/devices/bus/phoneline/phoneline.h,BUSES["PHONELINE"] = true
+---------------------------------------------------
+
+if BUSES["PHONELINE"] then
+	files {
+		MAME_DIR .. "src/devices/bus/phoneline/exchange.cpp",
+		MAME_DIR .. "src/devices/bus/phoneline/exchange.h",
+		MAME_DIR .. "src/devices/bus/phoneline/g711.h",
+		MAME_DIR .. "src/devices/bus/phoneline/phoneline.cpp",
+		MAME_DIR .. "src/devices/bus/phoneline/phoneline.h",
+	}
+end
+
+
+---------------------------------------------------
+--
 --@src/devices/bus/plg1x0/plg1x0.h,BUSES["PLG1X0"] = true
 ---------------------------------------------------
 
