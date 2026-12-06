@@ -625,6 +625,12 @@ u8 swp00_device::envelope_block::decay_level_r() const
 
 void swp00_device::envelope_block::decay_level_w(u8 data)
 {
+	// A new target restarts a decay that had reached the old one.
+	// Releases write the speed (with bit 7) then the target, and when
+	// the voice was already at its sustain level the decay is done
+	// before the target arrives.
+	if(m_envelope_mode == DECAY_DONE && data != m_decay_level)
+		m_envelope_mode = DECAY;
 	m_decay_level = data;
 }
 
