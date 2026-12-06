@@ -301,13 +301,11 @@ uint16_t news_popc_device::rop_config_r(offs_t offset, uint16_t mem_mask)
 	offset <<= 1; // use byte offset
 
 	const uint8_t target_register = BIT(offset, 4, 3);
-	const uint8_t target_plane = BIT(offset, 1, 3);
-
-
 	switch (target_register)
 	{
 	case 0x0: // Read Data Register
 	{
+		const uint8_t target_plane = BIT(offset, 1, 3);
 		m_state.read_plane_register = target_plane;
 		const uint16_t data = fifo_r();
 		LOGMASKED(LOG_ROP, "\tread plane %d data register -> 0x%x\n", target_plane, data);
@@ -448,11 +446,8 @@ void news_popc_device::pixel_w(uint16_t data)
 		logerror("%s pixel_w: Pixel write in word mode\n", machine().describe_context());
 	}
 
-	// TODO: switch this to use the destination x/y value
 	const uint32_t word_offset = coordinate_to_word_offset(m_state.destination_x, m_state.destination_y);
 	const uint16_t x_bit = x_to_pixel_offset(m_state.destination_x);
-
-	// TODO: this is temporary
 	execute_with_mask([&](plane_id plane)
 					  {
 						const uint8_t destination = BIT(m_vram[plane][word_offset], x_bit);
@@ -522,6 +517,7 @@ void news_popc_device::fifo_w(uint16_t data)
 	}
 
 	// One write kickstarts the reading process when triggered op is a read
+	// TODO: not for DSC-008?
 	if (m_state.is_fb_to_host())
 	{
 		LOGMASKED(LOG_DATA, "%s fifo_w: start read operation\n", machine().describe_context());
@@ -561,9 +557,9 @@ void news_popc_device::fifo_w(uint16_t data)
 
 uint16_t news_popc_device::status_r()
 {
-	// LOG("%s status_r\n", machine().describe_context());
-	constexpr uint16_t COLOR = 0xc0; // According to the doc, bit 6 = 1 means color framebuffer, but the kernel and ROM expect bit 7 to be 1 as well
+	// According to the doc, bit 6 = 1 means color framebuffer, but the kernel and ROM expect bit 7 to be 1 as well.
 	// Bit 5, version, is 0 for DSC-008
+	constexpr uint16_t COLOR = 0xc0;
 	return COLOR |
 		   (m_state.command_complete ? 0x10 : 0x0) |
 		   (m_state.vsync_irq ? 0x8 : 0x0) |
