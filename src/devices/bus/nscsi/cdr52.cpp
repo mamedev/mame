@@ -55,6 +55,15 @@ nscsi_cdr52_device::nscsi_cdr52_device(const machine_config &mconfig, const char
 
 void nscsi_cdr52_device::device_start()
 {
+	m_scsi_dma_timer = timer_alloc(FUNC(nscsi_cdr52_device::scsi_dma_next), this);
+	m_decoder_ready_timer = timer_alloc(FUNC(nscsi_cdr52_device::decoder_ready), this);
+	m_decoder_dma_timer = timer_alloc(FUNC(nscsi_cdr52_device::decoder_dma_complete), this);
+	m_seek_timer = timer_alloc(FUNC(nscsi_cdr52_device::seek_complete), this);
+	m_subcode_timer = timer_alloc(FUNC(nscsi_cdr52_device::subcode_tick), this);
+	m_focus_timer = timer_alloc(FUNC(nscsi_cdr52_device::focus_tick), this);
+	m_tray_timer = timer_alloc(FUNC(nscsi_cdr52_device::tray_complete), this);
+	m_scsi_bus->ctrl_wait(m_scsi_refid, S_ALL, S_ALL);
+
 	save_item(NAME(m_gate));
 	save_item(NAME(m_host));
 	save_item(NAME(m_data));
@@ -63,24 +72,29 @@ void nscsi_cdr52_device::device_start()
 	save_item(NAME(m_port_a));
 	save_item(NAME(m_port_b));
 	save_item(NAME(m_port_c));
+
 	save_item(NAME(m_dsp_shift));
 	save_item(NAME(m_dsp_bits));
 	save_item(NAME(m_dsp_regs));
+
 	save_item(NAME(m_tray_closed));
 	save_item(NAME(m_image_sequence));
 	save_item(NAME(m_media_change));
 	save_item(NAME(m_focus));
 	save_item(NAME(m_focus_ok));
 	save_item(NAME(m_focus_zero));
+
 	save_item(NAME(m_subq));
 	save_item(NAME(m_subq_bit));
 	save_item(NAME(m_subcode_frame));
+
 	save_item(NAME(m_pickup_position));
 	save_item(NAME(m_position_time));
 	save_item(NAME(m_jump_tracks));
 	save_item(NAME(m_seek_busy));
 	save_item(NAME(m_manual_jump));
 	save_item(NAME(m_tracking_phase));
+
 	save_item(NAME(m_decoder_header));
 	save_item(NAME(m_decoder_status));
 	save_item(NAME(m_decoder_irq));
@@ -94,20 +108,13 @@ void nscsi_cdr52_device::device_start()
 	save_item(NAME(m_dma_acknowledged));
 	save_item(NAME(m_sector_buffer));
 	save_item(NAME(m_decoder_valid));
-	m_scsi_dma_timer = timer_alloc(FUNC(nscsi_cdr52_device::scsi_dma_next), this);
-	m_decoder_ready_timer = timer_alloc(FUNC(nscsi_cdr52_device::decoder_ready), this);
-	m_decoder_dma_timer = timer_alloc(FUNC(nscsi_cdr52_device::decoder_dma_complete), this);
-	m_seek_timer = timer_alloc(FUNC(nscsi_cdr52_device::seek_complete), this);
-	m_subcode_timer = timer_alloc(FUNC(nscsi_cdr52_device::subcode_tick), this);
-	m_focus_timer = timer_alloc(FUNC(nscsi_cdr52_device::focus_tick), this);
-	m_tray_timer = timer_alloc(FUNC(nscsi_cdr52_device::tray_complete), this);
-	m_scsi_bus->ctrl_wait(m_scsi_refid, S_ALL, S_ALL);
 }
 
 void nscsi_cdr52_device::device_reset()
 {
 	m_mcu->set_input_line(INPUT_LINE_RESET, CLEAR_LINE);
 	m_mcu->set_input_line(INPUT_LINE_NMI, CLEAR_LINE);
+
 	std::fill(std::begin(m_gate), std::end(m_gate), 0);
 	std::fill(std::begin(m_host), std::end(m_host), 0);
 	m_gate[0x0b] = 0xff;
@@ -115,17 +122,25 @@ void nscsi_cdr52_device::device_reset()
 	m_select_data = 0;
 	m_ctrl = 0;
 	m_port_a = m_port_b = m_port_c = 0;
+
 	m_dsp_shift = 0;
 	m_dsp_bits = 0;
 	std::fill(std::begin(m_dsp_regs), std::end(m_dsp_regs), 0);
+
 	m_tray_closed = true;
 	m_image_sequence = m_image->sequence_counter();
 	m_media_change = MEDIA_IDLE;
 	m_focus = m_focus_ok = m_focus_zero = false;
-	m_focus_timer->adjust(attotime::never);
+
+	std::fill(std::begin(m_subq), std::end(m_subq), 0);
 	m_subq_bit = 80;
 	m_subcode_frame = 0;
+
 	m_pickup_position = -4500;
+	m_position_time = machine().time();
+	m_jump_tracks = 0;
+	m_seek_busy = m_manual_jump = m_tracking_phase = false;
+
 	std::fill(std::begin(m_decoder_header), std::end(m_decoder_header), 0);
 	m_decoder_status = 0x40;
 	m_decoder_irq = 0;
@@ -133,19 +148,18 @@ void nscsi_cdr52_device::device_reset()
 	m_decoder_valid = false;
 	m_dma_address = m_dma_count = 0;
 	m_dma_active = m_dma_req = m_dma_acknowledged = false;
-	m_scsi_dma_timer->adjust(attotime::never);
 	std::fill(std::begin(m_decoder_pending), std::end(m_decoder_pending), 0);
 	std::fill(std::begin(m_decoder_data), std::end(m_decoder_data), 0);
 	std::fill(std::begin(m_sector_buffer), std::end(m_sector_buffer), 0);
+
+	m_focus_timer->adjust(attotime::never);
+	m_scsi_dma_timer->adjust(attotime::never);
 	m_decoder_dma_timer->adjust(attotime::never);
 	m_decoder_ready_timer->adjust(attotime::never);
-	m_position_time = machine().time();
-	m_jump_tracks = 0;
-	m_seek_busy = m_manual_jump = m_tracking_phase = false;
 	m_seek_timer->adjust(attotime::never);
-	std::fill(std::begin(m_subq), std::end(m_subq), 0);
 	m_subcode_timer->adjust(attotime::from_hz(75), 0, attotime::from_hz(75));
 	m_tray_timer->adjust(attotime::never);
+
 	m_scsi_bus->data_w(m_scsi_refid, 0);
 	m_scsi_bus->ctrl_w(m_scsi_refid, 0, S_ALL);
 }
