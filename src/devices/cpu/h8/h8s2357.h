@@ -65,6 +65,8 @@ public:
 
 	u8 syscr_r();
 	void syscr_w(u8 data);
+	u8 bsc_r(offs_t offset);
+	void bsc_w(offs_t offset, u8 data);
 
 protected:
 	required_device<h8s_intc_device> m_intc;
@@ -98,6 +100,7 @@ protected:
 
 	u32 m_ram_start;
 	unsigned char m_syscr;
+	u8 m_bsc[10];
 
 	h8s2357_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock, u32 start);
 
