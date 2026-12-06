@@ -366,6 +366,11 @@ protected:
 	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
+	// memory mapping
+	void memory_mapper(sega_315_5195_mapper_device &mapper, uint8_t index);
+
+	required_device<sega_315_5195_mapper_device> m_mapper;
+
 private:
 	// PPI read/write handlers
 	uint8_t unknown_porta_r();
@@ -376,9 +381,6 @@ private:
 	void video_control_w(uint8_t data);
 	uint8_t bankmotor_limit_r();
 	void bankmotor_control_w(uint8_t data);
-
-	// memory mapping
-	void memory_mapper(sega_315_5195_mapper_device &mapper, uint8_t index);
 
 	// main CPU read/write handlers
 	uint16_t misc_io_r(address_space &space, offs_t offset, uint16_t mem_mask = ~0);
@@ -417,7 +419,6 @@ private:
 	uint8_t analog_r();
 
 	// devices
-	required_device<sega_315_5195_mapper_device> m_mapper;
 	required_device<m68000_device> m_maincpu;
 	required_device<m68000_device> m_subcpu;
 	required_device<z80_device> m_soundcpu;
@@ -459,6 +460,22 @@ private:
 	uint8_t             m_vblank_irq_state;
 	int                 m_bankmotor_pos;
 	int                 m_bankmotor_delta;
+};
+
+
+// the Philko bootleg board has no 315-5242
+
+class outrunb_state : public segaorun_state
+{
+public:
+	outrunb_state(const machine_config &mconfig, device_type type, const char *tag) :
+		segaorun_state(mconfig, type, tag)
+	{ }
+
+	void outrunb(machine_config &config) ATTR_COLD;
+
+private:
+	void memory_mapper(sega_315_5195_mapper_device &mapper, uint8_t index);
 };
 
 
@@ -798,7 +815,7 @@ void segaorun_state::memory_mapper(sega_315_5195_mapper_device &mapper, uint8_t 
 			break;
 
 		case 2:
-			mapper.map_as_ram(0x00000, 0x02000, 0xffe000, "paletteram", write16_delegate(*this, FUNC(segaorun_state::paletteram_w)));
+			mapper.map_as_ram(0x00000, 0x02000, 0xffe000, "paletteram", write16_delegate(*this, FUNC(segaorun_state::paletteram_315_5242_w)));
 			break;
 
 		case 1:
@@ -811,6 +828,14 @@ void segaorun_state::memory_mapper(sega_315_5195_mapper_device &mapper, uint8_t 
 			mapper.map_as_rom(0x00000, 0x60000, 0xf80000, "rom0base", "decrypted_rom0base", 0x00000, write16_delegate(*this));
 			break;
 	}
+}
+
+void outrunb_state::memory_mapper(sega_315_5195_mapper_device &mapper, uint8_t index)
+{
+	if (index == 2)
+		mapper.map_as_ram(0x00000, 0x02000, 0xffe000, "paletteram", write16_delegate(*this, FUNC(outrunb_state::paletteram_w)));
+	else
+		segaorun_state::memory_mapper(mapper, index);
 }
 
 
@@ -1566,6 +1591,13 @@ void segaorun_state::outrun(machine_config &config)
 	outrundx(config);
 
 	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
+}
+
+void outrunb_state::outrunb(machine_config &config)
+{
+	outrun(config);
+
+	m_mapper->set_mapper(FUNC(outrunb_state::memory_mapper));
 }
 
 void segaorun_state::outrun_fd1094(machine_config &config)
@@ -3450,7 +3482,7 @@ GAMEL(1986, outrunra,  outrun,  outrun,          outrun,     segaorun_state, ini
 GAMEL(1986, outrundx,  outrun,  outrun,          outrundx,   segaorun_state, init_outrun,  ROT0,   "Sega",    "Out Run (deluxe sitdown)", 0,                                layout_outrun )
 GAMEL(1986, outrundxj, outrun,  outrun_fd1089a,  outrundx,   segaorun_state, init_outrun,  ROT0,   "Sega",    "Out Run (Japan, deluxe sitdown) (FD1089A 317-0019)", 0,      layout_outrun ) // No Japanese text, different course order
 GAMEL(1986, outrundxa, outrun,  outrundx,        outrundx,   segaorun_state, init_outrun,  ROT0,   "Sega",    "Out Run (deluxe sitdown earlier version)", 0,                layout_outrun )
-GAMEL(1986, outrunb,   outrun,  outrun,          outrun,     segaorun_state, init_outrunb, ROT0,   "bootleg", "Out Run (bootleg)", 0,                                       layout_outrun )
+GAMEL(1986, outrunb,   outrun,  outrunb,         outrun,     outrunb_state,  init_outrunb, ROT0,   "bootleg", "Out Run (bootleg)", 0,                                       layout_outrun )
 
 // aftermarket outrun modifications, these fix various issues in the game, including making the attract mode work correctly when set to Free Play.
 // see http://reassembler.blogspot.co.uk/2011/08/outrun-enhanced-edition.html and http://reassembler.blogspot.com/2020/04/outrun-enhanced-edition-201.html

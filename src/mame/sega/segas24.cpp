@@ -338,6 +338,7 @@ Notes:
 
 #include "emu.h"
 
+#include "315-5242.h"
 #include "315_5296.h"
 #include "fd1094.h"
 #include "segaic24.h"
@@ -351,7 +352,6 @@ Notes:
 #include "sound/dac.h"
 #include "sound/ymopm.h"
 
-#include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
 
@@ -388,7 +388,6 @@ public:
 		, m_subcpu(*this, "subcpu")
 		, m_screen(*this, "screen")
 		, m_palette(*this, "palette")
-		, m_paletteram(*this, "paletteram")
 		, m_romboard(*this, "romboard")
 		, m_floppy(*this, "floppy")
 		, m_rombank(*this, "rombank%u", 1U)
@@ -446,8 +445,7 @@ private:
 	required_device<cpu_device> m_maincpu;
 	required_device<cpu_device> m_subcpu;
 	required_device<screen_device> m_screen;
-	required_device<palette_device> m_palette;
-	required_shared_ptr<uint16_t> m_paletteram;
+	required_device<sega315_5242_device> m_palette;
 	optional_memory_region m_romboard;
 	optional_region_ptr<uint8_t> m_floppy;
 	optional_memory_bank_array<2> m_rombank;
@@ -498,8 +496,6 @@ private:
 	required_device<segas24_mixer_device> m_vmixer;
 
 	void irq_ym(int state);
-	uint16_t paletteram_r(offs_t offset);
-	void paletteram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	uint16_t irq_r(offs_t offset);
 	void irq_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	uint16_t fdc_r(offs_t offset);
@@ -1222,49 +1218,6 @@ void segas24_state::irq_ym(int state)
 }
 
 
-// 315-5242
-
-uint16_t segas24_state::paletteram_r(offs_t offset)
-{
-	return m_paletteram[offset];
-}
-
-void segas24_state::paletteram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
-{
-	COMBINE_DATA(m_paletteram + offset);
-	data = m_paletteram[offset];
-
-	int r = (data & 0x00f) << 4;
-	if(data & 0x1000)
-		r |= 8;
-
-	int g = data & 0x0f0;
-	if(data & 0x2000)
-		g |= 8;
-
-	int b = (data & 0xf00) >> 4;
-	if(data & 0x4000)
-		b |= 8;
-
-	r |= r >> 5;
-	g |= g >> 5;
-	b |= b >> 5;
-
-	m_palette->set_pen_color(offset, rgb_t(r, g, b));
-
-	if(data & 0x8000) {
-		r = 255-0.6*(255-r);
-		g = 255-0.6*(255-g);
-		b = 255-0.6*(255-b);
-	} else {
-		r = 0.6*r;
-		g = 0.6*g;
-		b = 0.6*b;
-	}
-	m_palette->set_pen_color(offset+m_palette->entries()/2, rgb_t(r, g, b));
-}
-
-
 /*
 CPU1:
 00-03 ROM (1)
@@ -1323,7 +1276,7 @@ void segas24_state::common_map(address_map &map)
 	map(0x260000, 0x260001).mirror(0x10fffe).nopw();        // Frame trigger position (XVOUT)
 	map(0x270000, 0x270001).mirror(0x10fffe).nopw();        // Synchronization mode
 	map(0x280000, 0x29ffff).mirror(0x160000).rw("tile", FUNC(segas24_tile_device::char_r), FUNC(segas24_tile_device::char_w));
-	map(0x400000, 0x403fff).mirror(0x1f8000).rw(FUNC(segas24_state::paletteram_r), FUNC(segas24_state::paletteram_w)).share("paletteram");
+	map(0x400000, 0x403fff).mirror(0x1f8000).ram().w(m_palette, FUNC(sega315_5242_device::write16)).share("palette");
 	map(0x404000, 0x40401f).mirror(0x1fbfe0).rw("mixer", FUNC(segas24_mixer_device::read), FUNC(segas24_mixer_device::write));
 	map(0x600000, 0x63ffff).mirror(0x180000).rw("sprite", FUNC(segas24_sprite_device::read), FUNC(segas24_sprite_device::write));
 	map(0x800000, 0x80003f).mirror(0x1ffe00).umask16(0x00ff).rw("io", FUNC(sega_315_5296_device::read), FUNC(sega_315_5296_device::write));
@@ -2177,7 +2130,7 @@ void segas24_state::system24(machine_config &config)
 	TIMER(config, "frc_timer").configure_generic(nullptr);
 	TIMER(config, "irq_frc").configure_periodic(FUNC(segas24_state::irq_frc_cb), attotime::from_hz(FRC_CLOCK_MODE1));
 
-	S24TILE(config, m_vtile, 0, 0xfff).set_palette("palette");
+	S24TILE(config, m_vtile, 0, 0xfff).set_palette(m_palette);
 	S24SPRITE(config, m_vsprite);
 	S24MIXER(config, m_vmixer);
 
@@ -2187,7 +2140,7 @@ void segas24_state::system24(machine_config &config)
 	m_screen->set_screen_update(FUNC(segas24_state::screen_update));
 	m_screen->set_palette(m_palette);
 
-	PALETTE(config, m_palette).set_entries(8192*2);
+	SEGA315_5242(config, m_palette, 0, 8192); // /GRAY is tied high
 
 	SPEAKER(config, "speaker", 2).front();
 
