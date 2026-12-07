@@ -1454,7 +1454,7 @@ static INPUT_PORTS_START( sstr3in1 )
 	PORT_DIPSETTING(    0x00, "32" )
 	PORT_DIPSETTING(    0xc0, "50" )
 
-	PORT_START("GFXBANK") // TODO: assumed to be the 2-position DIP switch driving the flash ROMs A19-A20, verify on PCB
+	PORT_START("GFXBANK") // confirmed to be the 2-position DIP switch driving the flash ROMs A19-A20, GFX changes live on PCB, too
 	PORT_DIPNAME( 0x03, 0x00, "Graphics" ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(sstr3in1_state::gfx_bank_changed), 0)
 	PORT_DIPSETTING(    0x00, "Zuanshi II" )
 	PORT_DIPSETTING(    0x01, "Super Star 97 / Ming Xing 97" )
@@ -2318,7 +2318,7 @@ ROM_START( zuanshi2 )
 ROM_END
 
 /*
-Unknown Bordun board
+Super Star 97 / Zuanshi II / Die Wang II (version V153A, 3 in 1)
 Hardware Info by Guru
 ---------------------
 
