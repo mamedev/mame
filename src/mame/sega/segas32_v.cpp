@@ -138,7 +138,9 @@
          $31FF8A : ---- ---y yyyy yyyy : Bitmap Y scroll (bit 8 ONLY available when format is 4bpp)
          $31FF8C : ---- ---b bbbb b--- : Bitmap palette base? (bit 3 ONLY available when format is 4bpp)
 
-         $31FF8E : ---- 3210 ---- ---- : 1= NBG3-0 pen 0 opaque: replaces the background color, behind
+         $31FF8E : ---- 3210 ---- ---- : 1= NBG3-0 pen 0 opaque, in tiles with name bit 13 set (sonic's
+                                         island map and darkedge's night stage have none; the PCB shows
+                                         the background there): replaces the background color, behind
                                          everything else; on NBG0-1 it also hides the tilemap layers
                                          below it that aren't opaque themselves (the sprites stay in
                                          front) and a pixel of value 0 (color 0) stays transparent
@@ -529,7 +531,8 @@ TILE_GET_INFO_MEMBER(segas32_state::get_tile_info)
 {
 	segas32_state::cache_entry *entry = (segas32_state::cache_entry *)tilemap.user_data();
 	const uint16_t data = m_videoram[((entry->page & 0x7f) << 9) | tile_index];
-	tileinfo.set(0, (entry->bank << 13) | (data & 0x1fff), (data >> 4) & 0x1ff, (data >> 14) & 3);
+	// name word bit 13 goes to color bit 9 (pixel bit 13): it allows an opaque pen 0
+	tileinfo.set(0, (entry->bank << 13) | (data & 0x1fff), ((data >> 4) & 0x1ff) | ((data >> 4) & 0x200), (data >> 14) & 3);
 }
 
 TILE_GET_INFO_MEMBER(segas32_state::get_text_tile_info)
@@ -930,10 +933,13 @@ void segas32_state::update_tilemap_zoom(screen_device &screen, segas32_state::la
 					{
 						uint16_t pix = src[(srcx >> 29) & 1][(srcx >> 20) & 0x1ff];
 						srcx += srcxstep;
+						const bool opaquetile = BIT(pix, 13);
+						pix &= 0x1fff;
 						if ((pix & 0x0f) == 0)
 						{
-							/* a pixel of value 0 (color 0, pen 0) stays transparent (sonic's how to play screen) */
-							if (opaque && pix != 0)
+							/* only tiles with name bit 13 have an opaque pen 0, and a pixel of value 0
+							   (color 0, pen 0) stays transparent (sonic's how to play screen) */
+							if (opaque && opaquetile && pix != 0)
 								pix |= OPAQUE_PEN0_FLAG;
 							else
 								pix = 0, transparent++;
@@ -1082,9 +1088,12 @@ void segas32_state::update_tilemap_rowscroll(screen_device &screen, segas32_stat
 					for (int x = extents[0]; x < extents[1]; x++, srcx += srcxstep)
 					{
 						uint16_t pix = src[(srcx >> 9) & 1][srcx & 0x1ff];
+						const bool opaquetile = BIT(pix, 13);
+						pix &= 0x1fff;
 						if ((pix & 0x0f) == 0)
 						{
-							if (opaque)
+							/* only tiles with name bit 13 have an opaque pen 0 */
+							if (opaque && opaquetile)
 								pix |= OPAQUE_PEN0_FLAG;
 							else
 								pix = 0, transparent++;
