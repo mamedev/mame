@@ -99,6 +99,7 @@ void scsp_dsp::step()
 		u32 const zero      = (iptr[2] >>  1) & 0x01;
 		u32 const bsel      = (iptr[2] >>  0) & 0x01;
 
+		// FIXME: NOFL's bit is unverified, Mednafen's notes put it at bit 8
 		u32 const nofl      = (iptr[3] >> 15) & 0x01;
 		u32 const coef_sel  = (iptr[3] >>  9) & 0x3f;
 		u32 const masa      = (iptr[3] >>  2) & 0x1f;

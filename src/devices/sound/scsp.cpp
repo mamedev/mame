@@ -39,6 +39,7 @@
 #define LOG_MIDI    (1U << 1)
 #define LOG_DMA     (1U << 2)
 #define LOG_EXTS    (1U << 3)
+#define LOG_CPU_IRQ (1U << 4)
 
 #define VERBOSE (0)
 #include "logmacro.h"
@@ -50,6 +51,15 @@ namespace {
 u32 next_lfsr(u32 lfsr)
 {
 	return (lfsr >> 1) | ((((lfsr >> 5) ^ lfsr) & 1) << 16);
+}
+
+// Attenuates a sample in 3 dB steps: every two steps halve it and an odd
+// step takes off a further quarter. The result has 14 more fractional bits
+// than the sample, enough for the largest send level and pan attenuation.
+s32 attenuate_3db(s32 sample, unsigned steps)
+{
+	s32 const halved = (sample * (1 << 14)) >> (steps >> 1);
+	return BIT(steps, 0) ? (halved - (halved >> 2)) : halved;
 }
 
 // TEMP, MEMS and MIXS are split over two registers: the low bits in the first,
@@ -344,6 +354,10 @@ void scsp_device::device_start()
 	save_item(STRUCT_MEMBER(m_slots, dipan));
 	save_item(STRUCT_MEMBER(m_slots, efsdl));
 	save_item(STRUCT_MEMBER(m_slots, efpan));
+	save_item(STRUCT_MEMBER(m_slots, eg_bypass));
+	save_item(STRUCT_MEMBER(m_slots, wave_mask));
+	save_item(STRUCT_MEMBER(m_slots, spare_0c));
+	save_item(STRUCT_MEMBER(m_slots, spare_14));
 	save_item(STRUCT_MEMBER(m_slots, active));
 	save_item(STRUCT_MEMBER(m_slots, backwards));
 	save_item(STRUCT_MEMBER(m_slots, cur_addr));
@@ -351,7 +365,7 @@ void scsp_device::device_start()
 	save_item(STRUCT_MEMBER(m_slots, eg_state));
 	save_item(STRUCT_MEMBER(m_slots, eg_level));
 	save_item(STRUCT_MEMBER(m_slots, lfo_phase));
-	save_item(STRUCT_MEMBER(m_slots, lfo_cycles));
+	save_item(STRUCT_MEMBER(m_slots, lfo_prescale));
 
 	save_item(NAME(m_sound_stack));
 	save_item(NAME(m_stack_ptr));
@@ -574,7 +588,7 @@ void scsp_device::slot_attack_decay_w(offs_t offset, u16 data, u16 mem_mask)
 u16 scsp_device::slot_release_r(offs_t offset)
 {
 	slot_state const &slot = m_slots[offset >> 4];
-	return (slot.lpslnk ? 0x4000 : 0) | (slot.krs << 10) | (slot.dl << 5) | slot.rr;
+	return (slot.eg_bypass ? 0x8000 : 0) | (slot.lpslnk ? 0x4000 : 0) | (slot.krs << 10) | (slot.dl << 5) | slot.rr;
 }
 
 void scsp_device::slot_release_w(offs_t offset, u16 data, u16 mem_mask)
@@ -583,6 +597,7 @@ void scsp_device::slot_release_w(offs_t offset, u16 data, u16 mem_mask)
 	slot_state &slot = m_slots[offset >> 4];
 	u16 reg = slot_release_r(offset);
 	COMBINE_DATA(&reg);
+	slot.eg_bypass = BIT(reg, 15);
 	slot.lpslnk = BIT(reg, 14);
 	slot.krs = BIT(reg, 10, 4);
 	slot.dl = BIT(reg, 5, 5);
@@ -592,7 +607,7 @@ void scsp_device::slot_release_w(offs_t offset, u16 data, u16 mem_mask)
 u16 scsp_device::slot_level_r(offs_t offset)
 {
 	slot_state const &slot = m_slots[offset >> 4];
-	return (slot.stwinh ? 0x0200 : 0) | (slot.sdir ? 0x0100 : 0) | slot.tl;
+	return (slot.spare_0c << 10) | (slot.stwinh ? 0x0200 : 0) | (slot.sdir ? 0x0100 : 0) | slot.tl;
 }
 
 void scsp_device::slot_level_w(offs_t offset, u16 data, u16 mem_mask)
@@ -601,6 +616,7 @@ void scsp_device::slot_level_w(offs_t offset, u16 data, u16 mem_mask)
 	slot_state &slot = m_slots[offset >> 4];
 	u16 reg = slot_level_r(offset);
 	COMBINE_DATA(&reg);
+	slot.spare_0c = BIT(reg, 10, 2);
 	slot.stwinh = BIT(reg, 9);
 	slot.sdir = BIT(reg, 8);
 	slot.tl = BIT(reg, 0, 8);
@@ -626,7 +642,7 @@ void scsp_device::slot_modulation_w(offs_t offset, u16 data, u16 mem_mask)
 u16 scsp_device::slot_pitch_r(offs_t offset)
 {
 	slot_state const &slot = m_slots[offset >> 4];
-	return ((slot.oct & 0x0f) << 11) | slot.fns;
+	return (slot.wave_mask ? 0x8000 : 0) | ((slot.oct & 0x0f) << 11) | slot.fns;
 }
 
 void scsp_device::slot_pitch_w(offs_t offset, u16 data, u16 mem_mask)
@@ -635,6 +651,7 @@ void scsp_device::slot_pitch_w(offs_t offset, u16 data, u16 mem_mask)
 	slot_state &slot = m_slots[offset >> 4];
 	u16 reg = slot_pitch_r(offset);
 	COMBINE_DATA(&reg);
+	slot.wave_mask = BIT(reg, 15);
 	slot.oct = util::sext(BIT(reg, 11, 4), 4);
 	slot.fns = BIT(reg, 0, 11);
 	slot.step = pitch_step(slot, 0);
@@ -663,7 +680,7 @@ void scsp_device::slot_lfo_w(offs_t offset, u16 data, u16 mem_mask)
 u16 scsp_device::slot_dsp_input_r(offs_t offset)
 {
 	slot_state const &slot = m_slots[offset >> 4];
-	return (slot.isel << 3) | slot.imxl;
+	return (slot.spare_14 ? 0x0080 : 0) | (slot.isel << 3) | slot.imxl;
 }
 
 void scsp_device::slot_dsp_input_w(offs_t offset, u16 data, u16 mem_mask)
@@ -672,6 +689,7 @@ void scsp_device::slot_dsp_input_w(offs_t offset, u16 data, u16 mem_mask)
 	slot_state &slot = m_slots[offset >> 4];
 	u16 reg = slot_dsp_input_r(offset);
 	COMBINE_DATA(&reg);
+	slot.spare_14 = BIT(reg, 7);
 	slot.isel = BIT(reg, 3, 4);
 	slot.imxl = BIT(reg, 0, 3);
 }
@@ -859,7 +877,7 @@ void scsp_device::scipd_w(offs_t offset, u16 data, u16 mem_mask)
 		// - documentation claims 7 to "not use because tied to dev board irq",
 		//   that doesn't stop this game using it anyway.
 		if (m_scieb & 0x20)
-			logerror("%s: SCIPD write CPU irq 0x20\n", machine().describe_context());
+			LOGMASKED(LOG_CPU_IRQ, "%s: SCIPD write CPU irq 0x20\n", machine().describe_context());
 	}
 	check_pending_irq();
 }
@@ -870,15 +888,14 @@ void scsp_device::scire_w(offs_t offset, u16 data, u16 mem_mask)
 	m_scipd &= ~reset;
 	reset_interrupts(reset);
 
-	// Workaround: an expired timer pops up again in SCIPD when it's reset,
-	// reported from real hardware for saturn:sakurat (crocj disagrees). Kept
-	// only while the counter still holds 0xff, and as before the 68k interrupt
-	// isn't raised again until the next check; Mednafen and Ymir don't do it.
+	// HACK: for saturn:sakurat (reported from real hardware; crocj disagrees),
+	// a timer bit reset while its counter holds 0xff is set again in SCIPD.
+	// The 68k interrupt isn't raised again until the next check.
 	u64 const now = current_sample();
 	for (int i = 0; i < 3; i++)
 	{
 		timer_state const &t = m_timers[i];
-		if ((reset & (0x40 << i)) && (now >= t.base) && (timer_counter(t, now) == 0xff))
+		if (BIT(reset, 6 + i) && (now >= t.base) && (timer_counter(t, now) == 0xff))
 			m_scipd |= 0x40 << i;
 	}
 }
@@ -1086,7 +1103,7 @@ void scsp_device::main_check_pending_irq(u16 irq_type)
 	if (state != m_main_irq_state)
 	{
 		m_main_irq_state = state;
-		m_main_irq_cb(state ? 1 : 0);
+		m_main_irq_cb(state);
 	}
 }
 
@@ -1224,21 +1241,15 @@ u32 scsp_device::eg_increment(int rate) const
 // (10 bit, 0 = full level)
 int scsp_device::eg_update(slot_state &slot)
 {
+	// 5-bit rate of the current phase, read live from the registers
+	u8 const rates[4] = { slot.ar, slot.d1r, slot.d2r, slot.rr };
+	int const rate = rates[slot.eg_state];
 	int const krs = eg_krs(slot);
 	int const prev = slot.eg_level;
-	int rate; // 5-bit rate of the current phase, read live from the registers
-	switch (slot.eg_state)
-	{
-	case EG_ATTACK: rate = slot.ar;  break;
-	case EG_DECAY1: rate = slot.d1r; break;
-	case EG_DECAY2: rate = slot.d2r; break;
-	default:        rate = slot.rr;  break;
-	}
-	u32 const inc = eg_increment(std::min((rate + krs) << 1, 0x3f));
+	int const inc = eg_increment(std::min((rate + krs) << 1, 0x3f));
 
-	switch (slot.eg_state)
+	if (slot.eg_state == EG_ATTACK)
 	{
-	case EG_ATTACK:
 		// Exponential: each step removes 1/16 (times the increment) of the
 		// remaining attenuation. With AR + KRS >= 0x20 the attack started at
 		// full level (start_slot) and doesn't step at all.
@@ -1248,19 +1259,18 @@ int scsp_device::eg_update(slot_state &slot)
 		// instead (see update_slot)
 		if (!slot.lpslnk && !prev)
 			slot.eg_state = EG_DECAY1;
-		break;
+	}
+	else
+	{
+		// Decay 1, decay 2 and release are linear in attenuation, up to the
+		// 0x3ff maximum. A rate of 0 holds the level, so D2R = 0 sustains.
+		int const step = rate ? inc : 0;
+		slot.eg_level = std::min(prev + step, 0x3ff);
 
-	case EG_DECAY1:
-		// DL is compared with the upper 5 bits of the attenuation
-		if ((prev >> 5) == slot.dl)
+		// decay 2 takes over from the next sample once the upper 5 bits of
+		// the attenuation match DL
+		if ((slot.eg_state == EG_DECAY1) && ((prev >> 5) == slot.dl))
 			slot.eg_state = EG_DECAY2;
-		[[fallthrough]];
-	case EG_DECAY2:
-	case EG_RELEASE:
-		// linear in attenuation; a rate of 0 holds the level (D2R = 0 sustains)
-		if (rate)
-			slot.eg_level = std::min<int>(prev + inc, 0x3ff);
-		break;
 	}
 
 	// the slot stops playing once the attenuation reaches 0x3c0, in any phase
@@ -1274,8 +1284,7 @@ int scsp_device::eg_update(slot_state &slot)
 }
 
 // Advances a slot's LFO by one sample. It runs all the time, whether the
-// slot is playing or not (key on doesn't reset it), and LFORE holds it at
-// the start of its cycle.
+// slot is playing or not (key on doesn't reset it).
 void scsp_device::lfo_step(slot_state &slot)
 {
 	// samples per phase step for each LFOF value; a cycle is 256 steps, so
@@ -1284,13 +1293,15 @@ void scsp_device::lfo_step(slot_state &slot)
 		1020, 892, 764, 636, 508, 444, 380, 316, 252, 220, 188, 156, 124, 108, 92, 76,
 		60, 52, 44, 36, 28, 24, 20, 16, 12, 10, 8, 6, 4, 3, 2, 1 };
 
-	if (++slot.lfo_cycles >= LFO_PERIOD[slot.lfof])
-	{
-		slot.lfo_cycles = 0;
-		++slot.lfo_phase;
-	}
+	// The prescaler wraps every LFO_PERIOD samples and the phase steps when
+	// it does. It keeps counting while LFORE holds the phase at the start of
+	// the cycle.
+	int const count = slot.lfo_prescale + 1;
+	slot.lfo_prescale = (count < LFO_PERIOD[slot.lfof]) ? count : 0;
 	if (slot.lfore)
 		slot.lfo_phase = 0;
+	else if (!slot.lfo_prescale)
+		++slot.lfo_phase;
 }
 
 // Pitch LFO (PLFOS != 0): signed offset added to the frequency number
@@ -1471,21 +1482,20 @@ s32 scsp_device::update_slot(slot_state &slot)
 
 // Send level in 6 dB steps (0 = off); pan attenuates one side in 3 dB steps
 // (0xf = off), bit 4 picks the side
+// Adds a sample to the stereo mix. The send level attenuates both sides in
+// 6 dB steps (7 is 0 dB, 0 is off). The pan attenuates one side further in
+// 3 dB steps (0x0f is off), and PAN bit 4 picks that side.
 void scsp_device::add_output(s32 (&mix)[2], s32 sample, u8 level, u8 pan)
 {
 	if (!level)
 		return;
 
-	s32 const full = (sample << 14) >> (level ^ 7);
-	s32 panned = 0;
-	if ((pan & 0x0f) != 0x0f)
-	{
-		panned = full >> ((pan & 0x0f) >> 1);
-		if (BIT(pan, 0))
-			panned -= panned >> 2;
-	}
-	mix[0] += (BIT(pan, 4) ? full : panned) >> 14;
-	mix[1] += (BIT(pan, 4) ? panned : full) >> 14;
+	unsigned const send_steps = (7 - level) * 2;
+	unsigned const pan_steps = pan & 0x0f;
+	int const panned_side = BIT(pan, 4);
+	mix[panned_side ^ 1] += attenuate_3db(sample, send_steps) >> 14;
+	if (pan_steps != 0x0f)
+		mix[panned_side] += attenuate_3db(sample, send_steps + pan_steps) >> 14;
 }
 
 void scsp_device::do_master_samples(sound_stream &stream)
@@ -1576,9 +1586,9 @@ void scsp_device::exec_dma()
 	LOGMASKED(LOG_DMA, "%s: DMA DMEA %05x DRGA %03x DTLG %03x DGATE %d DDIR %d\n",
 			machine().describe_context(), m_dma_dmea, m_dma_drga, m_dma_dtlg, m_dma_dgate ? 1 : 0, m_dma_ddir ? 1 : 0);
 
-	// the parameters are kept as they are, even if the transfer writes
-	// over the DMA registers
-	// TODO: don't know if params auto-updates, I guess not ...
+	// The parameters are kept as they are, even if the transfer writes over
+	// the DMA registers, as Mednafen does. Ymir advances DMEA and DRGA and
+	// counts DTLG down to 0 instead; which the hardware does is unknown.
 	u32 const dmea = m_dma_dmea;
 	u16 const drga = m_dma_drga;
 	u16 const dtlg = m_dma_dtlg;

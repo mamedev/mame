@@ -21,7 +21,8 @@ class scsp_device : public device_t,
 	public device_serial_interface
 {
 public:
-	static constexpr feature_type imperfect_features() { return feature::SOUND; } // DSP / EG incorrections, etc
+	// not emulated: EG bypass, the wave mask, DMA timing, and the external, MIDI output and sample interrupts
+	static constexpr feature_type imperfect_features() { return feature::SOUND; }
 
 	scsp_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 22'579'200);
 
@@ -62,7 +63,7 @@ private:
 	static constexpr u32 FM_DELAY = 5;
 
 	// fractional bits of the sample position
-	static constexpr int PHASE_SHIFT = 14;
+	static constexpr s32 PHASE_SHIFT = 14;
 
 	struct slot_state
 	{
@@ -94,6 +95,12 @@ private:
 		u8 disdl, dipan;        // direct send level and pan
 		u8 efsdl, efpan;        // effect send level and pan
 
+		// bits that read back as written, with nothing emulated behind them
+		bool eg_bypass;         // register 0x0a bit 15, EG bypass (undocumented)
+		bool wave_mask;         // register 0x10 bit 15, MSK (undocumented)
+		u8 spare_0c;            // register 0x0c bits 11-10
+		bool spare_14;          // register 0x14 bit 7
+
 		// playback state
 		bool active;
 		bool backwards;         // the wave is playing backwards
@@ -103,7 +110,7 @@ private:
 		u8 eg_state;            // eg_phase
 		s32 eg_level;           // 10-bit attenuation: 0 = full level, 0x3ff = silent
 		u8 lfo_phase;           // shared by the pitch and the amplitude LFO
-		u16 lfo_cycles;         // samples since the last LFO phase step
+		u16 lfo_prescale;       // samples since the last LFO phase step
 	};
 
 	struct timer_state
