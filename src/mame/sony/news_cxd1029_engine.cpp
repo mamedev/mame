@@ -1,0 +1,631 @@
+// license:BSD-3-Clause
+// copyright-holders:Brice Onken
+
+/*
+ * Sony CXD1029 family framebuffers
+ *
+ * The early Sony NEWS framebuffers used the CXD1029 ROP chip alongside a cycle controller to provide accelerated monochrome and color graphics.
+ * Sony iterated on this design with the WSC-SBLT ROP chip, which is an upgraded CXD1029 that also includes support for two planes at once.
+ * The Raster Operation Cycle Controller of the WSC-SBLT framebuffers (like those used in the NEWS/popNEWS 15xx series) maintains many similarities
+ * with the CXD1029 framebuffers. This class handles the common details of the CXD1029/WSC-SBLT and their associated ROCCs. Derived classes handle
+ * the card-specific differences and the outputs, as those are different between generations of card as well as between the monochrome and color cards. 
+ *
+ * Known framebuffers that could use this class (incomplete list):
+ *  - NWB-512 (DSC-001): Monochrome framebuffer expansion card (models with the original 16-bit expansion bus like the NWS-800, NWS-1700, and NWS-3800)
+ *  - NWB-225A (DSC-???): Color framebuffer expansion card (models with the original 16-bit expansion bus like the NWS-800, NWS-1700, and NWS-3800)
+ *  - DSC-007: POP-MONO framebuffer (integrated framebuffer card for NEWS/popNEWS 15xx series, and likely the 14xx)
+ *  - DSC-008: POP-COLOR framebuffer (integrated framebuffer card for NEWS/popNEWS 15xx series, and likely the 14xx)
+ *
+ * Sources:
+ *  - http://bitsavers.org/pdf/sony/news/1580/9-974-300-11_NWS-1510_1530_1580_EK_Model_Service_Manual_1989.pdf
+ *  - http://bitsavers.org/pdf/sony/news/Sony_NEWS_Technical_Manual_3ed_199103.pdf
+ *
+ * TODO:
+ *   - Add NEWS I/O Bus slot and convert this to it instead of regular device
+ *   - Cycle-accurate timing (especially for fb->fb copies and status bits)
+ *   - Determine dimming amounts for the monochrome framebuffers from real hardware
+ *   - WSC-SBLT family "continue" mode, which I have found no way to activate
+ */
+
+#include "emu.h"
+#include "news_cxd1029_engine.h"
+
+#define LOG_CTRL (1U << 1)
+#define LOG_ROP (1U << 2)
+#define LOG_DATA (1U << 3)
+
+#define VERBOSE (LOG_CTRL | LOG_ROP | LOG_GENERAL)
+#include "logmacro.h"
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
+{
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::device_reset()
+{
+	reset_state();
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::pixel_w(uint16_t data)
+{
+	LOGMASKED(LOG_ROP, "(%s) pixel_w(0x%x)\n", machine().describe_context(), data);
+	// TODO: remove redundant checks like these here and elsewhere
+	if (!m_state.enabled())
+	{
+		logerror("%s pixel_w: framebuffer not enabled\n", machine().describe_context());
+		return;
+	}
+
+	if (!m_state.pixel_mode)
+	{
+		logerror("%s pixel_w: Pixel write in word mode\n", machine().describe_context());
+	}
+
+	const uint32_t word_offset = coordinate_to_word_offset(m_state.destination_x, m_state.destination_y);
+	const uint16_t x_bit = x_to_pixel_offset(m_state.destination_x);
+	execute_with_mask([&](plane_id plane)
+					  {
+						const uint8_t destination = BIT(m_vram[plane][word_offset], x_bit);
+
+						// Use the result of the ROP engine before setting the pixel
+						const bool new_state = execute_rop(m_state.rop_function[plane], data, destination) & 1;
+						// LOGMASKED(LOG_DATA, "pixel_w(0x%x, 0x%x) => Change (0x%x, 0x%x) from %u to %u\n", offset, data, x, y, destination, new_state ? 1u : 0u);
+						uint16_t pixel = m_vram[plane][word_offset];
+						pixel = (pixel & ~(1U << x_bit)) | ((new_state ? 1U : 0U) << x_bit);
+						m_vram[plane][word_offset] = pixel;
+					  });
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+uint16_t news_cxd1029_family_device<Engine, PlaneCount>::fifo_r()
+{
+	if (machine().side_effects_disabled())
+	{
+		// Reads only happen in the forward direction, so the shift logic to peek at the word is simple.
+		uint16_t peek = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y);
+		return uint16_t(peek >> m_state.shift | m_state.carry[m_state.read_plane_register]);
+	}
+
+	if (!m_state.is_fb_to_host() || !m_state.exec)
+	{
+		logerror("%s fifo_r: when read op is not executing\n", machine().describe_context());
+		return 0;
+	}
+
+	uint16_t word = 0;
+
+	m_state.req = true; // FB executing
+
+	if (m_state.prime_pending)
+	{
+		// If the source row's coordinate is greater (or less when reverse), prime the shifter,
+		// because two initial reads are needed. After this, the source and destination counts will be aligned.
+		word = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y);
+		shift(m_state.read_plane_register, word);
+		m_state.prime_pending = false;
+		m_state.advance_sxa();
+	}
+
+	word = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y);
+	word = shift(m_state.read_plane_register, word);
+
+	// Advance ROCC state
+	m_state.advance_sxa();
+	m_state.advance_dxa();
+
+	if (m_state.dest_words_left == 0)
+	{
+		end_row();
+	}
+
+	m_state.req = false; // Waiting for data from host (or done with op)
+
+	return word;
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::fifo_w(uint16_t data)
+{
+	LOGMASKED(LOG_DATA, "(%s) fifo_w(0x%x)\n", machine().describe_context(), data);
+	if (!m_state.enabled())
+	{
+		logerror("%s fifo_w: framebuffer not enabled\n", machine().describe_context());
+		return;
+	}
+
+	// One write kickstarts the reading process when triggered op is a read
+	// TODO: not for DSC-008?
+	if (m_state.is_fb_to_host())
+	{
+		LOGMASKED(LOG_DATA, "%s fifo_w: start read operation\n", machine().describe_context());
+		start_operation();
+		return;
+	}
+
+	if (m_state.pixel_mode || !m_state.exec)
+	{
+		logerror("%s fifo_w: word write in pixel mode or not active, ignoring\n", machine().describe_context());
+		return;
+	}
+
+	m_state.req = true; // FB executing
+	if (!m_state.row_fill)
+	{
+		rop_cycle(fill_source_data(data));
+	}
+	else
+	{
+		// Assume row fill always populates the rest of the destination after running input data through the shifter
+		// I haven't found any evidence to the contrary.
+		while (m_state.dest_words_left > 0)
+		{
+			execute_with_mask([&](plane_id plane)
+							  {
+						const uint16_t shifted_data = shift(plane, data);
+						rop(plane, shifted_data); });
+			// Advance ROCC state
+			m_state.advance_dxa();
+			m_state.advance_sxa();
+		}
+		end_row();
+	}
+	m_state.req = false; // Waiting for next host read (or op complete)
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+uint16_t news_cxd1029_family_device<Engine, PlaneCount>::status_r()
+{
+	// According to the doc, bit 6 = 1 means color framebuffer, but the kernel and ROM expect bit 7 to be 1 as well.
+	// Bit 5, version, is 0 for DSC-008
+	constexpr uint16_t COLOR = 0xc0;
+	return COLOR |
+		   (m_state.command_complete ? 0x10 : 0x0) |
+		   (m_state.vsync_irq ? 0x8 : 0x0) |
+		   (m_state.vsync ? 0x4 : 0x0) |
+		   (m_state.exec ? 0x2 : 0x0) |
+		   (m_state.req ? 0x1 : 0x0);
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::ctrl_w(uint16_t data)
+{
+	LOGMASKED(LOG_CTRL, "%s ctrl_w(0x%x)\n", machine().describe_context(), data);
+
+	const bool enabled = data & 0x1;
+	if (!enabled)
+	{
+		reset_state();
+	}
+
+	m_state.ctrl = data & 0xff;
+	if (!enabled)
+	{
+		LOGMASKED(LOG_CTRL, "\t\tReset");
+	}
+	else
+	{
+		LOGMASKED(LOG_CTRL, "\t\tROM %s, VSIRQ %s, ROPIRQ %s\n", m_state.ctrl & 0x2 ? "enabled" : "disabled", m_state.ctrl & 0x8 ? "enabled" : "disabled", m_state.ctrl & 0x10 ? "enabled" : "disabled");
+	}
+
+	// IRQ enable bits also clear their latches
+	if (!m_state.vsync_irq_enabled())
+	{
+		m_state.vsync = false;
+	}
+
+	if (!m_state.command_irq_enabled())
+	{
+		m_state.command_complete = false;
+	}
+
+	update_irq(); // IRQ enable bits might have changed
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::reset_state()
+{
+	// The DSC-008 service manual does not elaborate on what is or isn't cleared on disable
+	// (and system behavior doesn't seem to care).
+	m_state = {};
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::check_mem_mask(uint16_t mem_mask)
+{
+	if (mem_mask != 0xffff)
+	{
+		// Registers are 16-bit. Log this just in case to chase down issues later.
+		logerror("%s unexpected non-word access with mem mask 0x%x!\n", machine().describe_context(), mem_mask);
+	}
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_t offset)
+{
+	if (!execution_requested(offset))
+	{
+		return;
+	}
+
+	if (m_state.pixel_mode)
+	{
+		// pixel mode operations run immediately. If there is a pixel-mode fb->fb or plane->fb copy,
+		// this doesn't cover that case. The hardware might allow this even if NEWS-OS doesn't use it.
+		if (m_state.is_copy() || m_state.is_pcopy()) {
+			fatalerror("pixel copy not implemented"); // TODO: figure out if this is valid
+		}
+
+		pixel_w(m_state.pixel_data);
+		return;
+	}
+
+	// Adjust source and destination coordinates for the reverse direction if necessary,
+	// because the left edge is always inclusive (right edge exclusive).
+	if (!m_state.x_direction)
+	{
+		--m_state.destination_x;
+		--m_state.source_x;
+		--m_state.limit_x;
+	}
+
+	start_operation();
+
+	// TODO: This executes copies immediately, faster than real hardware
+	if (m_state.is_fb_to_fb() && m_state.exec)
+	{
+		m_state.req = true; // FB executing, no input from host needed, so req will stay high throughout
+
+		if (m_state.is_pcopy())
+		{
+			while (m_state.busy())
+			{
+				const uint16_t source = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y, m_state.source_is_rom);
+				LOGMASKED(LOG_DATA, "plane->fb: sx = 0x%x sy = 0x%x data = 0x%x\n", m_state.current_source_x, m_state.source_y, source);
+				rop_cycle(fill_source_data(source)); // When the ROP is done, this will clear the status flags
+			}
+		}
+		else
+		{
+			while (m_state.busy())
+			{
+				LOGMASKED(LOG_DATA, "fb->fb: sx = 0x%x sy = 0x%x\n", m_state.current_source_x, m_state.source_y);
+				std::array<uint16_t, PlaneCount> source_data;
+				execute_all([this, &source_data] (plane_id plane) {
+					source_data[plane] = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, m_state.source_is_rom);
+				});
+				rop_cycle(source_data);
+				LOGMASKED(LOG_DATA, "fb->fb: YC = 0x%x\n", m_state.limit_y);
+			}
+		}
+	}
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+uint16_t news_cxd1029_family_device<Engine, PlaneCount>::execute_rop(uint8_t opcode, uint16_t source, uint16_t destination)
+{
+	uint16_t result;
+
+	switch (opcode)
+	{
+	case 0x0:
+		result = ~source;
+		break;
+	case 0x1:
+		result = ~(source | destination);
+		break;
+	case 0x2:
+		result = ~source & destination;
+		break;
+	case 0x3:
+		result = 0;
+		break;
+	case 0x4:
+		result = ~(source & destination);
+		break;
+	case 0x5:
+		result = ~destination;
+		break;
+	case 0x6:
+		result = source ^ destination;
+		break;
+	case 0x7:
+		result = source & ~destination;
+		break;
+	case 0x8:
+		result = ~source | destination;
+		break;
+	case 0x9:
+		result = ~(source ^ destination);
+		break;
+	case 0xa:
+		result = destination;
+		break;
+	case 0xb:
+		result = source & destination;
+		break;
+	case 0xc:
+		result = 0xffff;
+		break;
+	case 0xd:
+		result = source | ~destination;
+		break;
+	case 0xe:
+		result = source | destination;
+		break;
+	case 0xf:
+		result = source;
+		break;
+	default:
+		fatalerror("invalid ROP function code 0x%x", opcode);
+	}
+
+	LOGMASKED(LOG_DATA, "execute_rop(0x%x/%s, 0x%x, 0x%x) = 0x%x\n", opcode, RASTER_OPS[opcode], source, destination, result);
+	return result;
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+uint16_t news_cxd1029_family_device<Engine, PlaneCount>::shift(plane_id plane, uint16_t data)
+{
+	// Calculate source by shifting bits and update carryover
+	uint16_t result;
+	if (m_state.x_direction) // L -> R
+	{
+		result = uint16_t(data >> m_state.shift | m_state.carry[plane]);
+		m_state.carry[plane] = uint16_t(uint32_t(data) << (16 - m_state.shift) & 0xffff);
+	}
+	else // R -> L
+	{
+		const uint16_t shift_complement = (16 - m_state.shift) & 0xf;
+		result = uint16_t(data << shift_complement | m_state.carry[plane]);
+		m_state.carry[plane] = uint16_t(uint32_t(data) >> (16 - shift_complement) & 0xffff);
+	}
+
+	return result;
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::rop(plane_id plane, uint16_t source)
+{
+	const offs_t word_offset = coordinate_to_word_offset(m_state.current_destination_x, m_state.destination_y);
+	const uint16_t destination = coordinate_to_data(plane, m_state.current_destination_x, m_state.destination_y);
+
+	// Execute raster operation with the appropriate source and destination data
+	uint16_t result = execute_rop(m_state.rop_function[plane], source, destination);
+
+	LOGMASKED(LOG_DATA, "rop_cycle plane %d:\n", plane);
+	LOGMASKED(LOG_DATA, "\tx,y(0x%x, 0x%x) => offs 0x%x\n", m_state.current_destination_x, m_state.destination_y, word_offset);
+	LOGMASKED(LOG_DATA, "\tshift = 0x%x, source = 0x%x, carry = 0x%x, destination = 0x%x\n", m_state.shift, source, m_state.carry[plane], destination);
+	LOGMASKED(LOG_DATA, "\trop result = 0x%x\n", result);
+	const bool first_word = m_state.dest_words_left == m_state.dest_words_per_row;
+	const bool last_word = m_state.dest_words_left == 1;
+
+	if (first_word) // first word of row
+	{
+		const uint16_t mask = m_state.x_direction ? m_state.mask1 : m_state.mask2;
+		result = (result & ~mask) | (destination & mask);
+	}
+
+	if (last_word) // last word of row
+	{
+		const uint16_t mask = m_state.x_direction ? m_state.mask2 : m_state.mask1;
+		result = (result & ~mask) | (destination & mask);
+	}
+
+	// Write result back to VRAM
+	m_vram[plane][word_offset] = result;
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16_t, PlaneCount> source_data)
+{
+	if (m_state.prime_pending)
+	{
+		// If the source is ahead of the destination (in the scan direction), we need to prime the shifter so carry is correct.
+		execute_with_mask([this, source_data](plane_id plane)
+						  { shift(plane, source_data[plane]); });
+		m_state.prime_pending = false;
+		m_state.advance_sxa();
+
+		if (m_state.source_words_left == 0 && m_state.dest_words_left > 0)
+		{
+			// In this case, the prime has to be written directly, because the row consisted of one source word and one destination word
+			// which still triggers the priming mechanism (/PRED, set when), as the applied shift is still needed to align the source data properly.
+			execute_with_mask([this](plane_id plane)
+							  { rop(plane, m_state.carry[plane]); });
+			// Advance ROCC state
+			m_state.advance_dxa();
+			m_state.advance_sxa();
+		}
+
+		// Because we are writing a word, we might have to end the row
+		if (m_state.dest_words_left == 0)
+		{
+			end_row();
+		}
+
+		return;
+	}
+
+	execute_with_mask([this, source_data](plane_id plane)
+					  {
+			uint16_t source = shift(plane, source_data[plane]);
+			rop(plane, source); });
+
+	// Advance ROCC state
+	m_state.advance_dxa();
+	m_state.advance_sxa();
+
+	if (m_state.source_words_left == 0 && m_state.dest_words_left > 0)
+	{
+		execute_with_mask([this](plane_id plane)
+						  {
+							  rop(plane, m_state.carry[plane]); // shifter remainder as the transaction is complete, nothing further from the source
+						  });
+		// Advance ROCC state
+		m_state.advance_dxa();
+		m_state.advance_sxa();
+	}
+
+	if (m_state.dest_words_left == 0)
+	{
+		end_row(); // reset X, step Y, rearm mask1, clear carry, maybe finish op
+	}
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::end_row()
+{
+	m_state.current_destination_x = m_state.destination_x;
+	m_state.current_source_x = m_state.source_x;
+	m_state.advance_dya();
+	m_state.advance_sya();
+	m_state.clear_carry();
+
+	if (!m_state.limit_y)
+	{
+		end_operation();
+	}
+	else
+	{
+		m_state.dest_words_left = m_state.dest_words_per_row;
+		m_state.source_words_left = m_state.source_words_per_row;
+		m_state.prime_pending = m_state.prime;
+		--m_state.limit_y;
+	}
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::start_operation()
+{
+	LOGMASKED(LOG_ROP, "start_operation()\n"); // TODO: move to be after exec check
+	if (m_state.exec)
+	{
+		// op already started, ignore
+		return;
+	}
+
+	// The DSC-008 section of the NWS-15xx service manual implies that the direction bit is not
+	// supported/used for reads. For now, assume the same for the NWB-512.
+	if (m_state.is_fb_to_host() && !m_state.x_direction)
+	{
+		logerror("%s start_operation: Reverse reads are not supported, skipping\n", machine().describe_context());
+		return;
+	}
+
+	// Set exec flag as operation is starting.
+	// req will be set only while the fb is actively doing something
+	m_state.exec = true;
+
+	// Latch SRXA and DRXA into SXA and DXA
+	m_state.current_destination_x = m_state.destination_x;
+	m_state.current_source_x = m_state.source_x;
+
+	// Compute the phase of the source and destination (used to determine how the shifter is loaded)
+	const uint16_t src_phase = (m_state.x_direction ? m_state.source_x : ~m_state.source_x) & 15;
+	const uint16_t dest_phase = (m_state.x_direction ? m_state.destination_x : ~m_state.destination_x) & 15;
+	const bool read = !m_state.fb_write;
+
+	// fwd: [dest, limit), rev: [limit, dest), but read is inclusive rather than exclusive and only works in the forward direction.
+	const uint16_t width = (m_state.x_direction ? m_state.limit_x - m_state.destination_x : m_state.destination_x - m_state.limit_x) + (read ? 1 : 0);
+
+	m_state.prime = src_phase > dest_phase; // In this case, we will need to fetch an extra word from the source
+	m_state.prime_pending = m_state.prime;
+
+	m_state.dest_words_per_row = ((dest_phase + width + 15) >> 4)									  // Round up by adding 15 to ensure all words are captured
+								 - (read && m_state.prime ? 1 : 0);									  // Will read one fewer words per row if we need to prime the shifter to align
+	m_state.source_words_per_row = read ? m_state.dest_words_per_row : (src_phase + width + 15) >> 4; // Not used for reads
+
+	m_state.source_words_left = m_state.source_words_per_row;
+	m_state.dest_words_left = m_state.dest_words_per_row;
+	LOGMASKED(LOG_DATA, "start_operation: Source words per row: %d, Destination words per row: %d, priming required = %s\n", m_state.source_words_per_row, m_state.dest_words_per_row, m_state.prime ? "yes" : "no");
+
+	// If writing to the framebuffer, update masks to preserve bits that shouldn't be modified
+	if (m_state.fb_write)
+	{
+		uint16_t x_lo, x_hi;
+		if (m_state.x_direction)
+		{
+			x_lo = m_state.destination_x;
+			x_hi = m_state.limit_x - 1;
+		}
+		else
+		{
+			x_lo = m_state.limit_x + 1;
+			x_hi = m_state.destination_x;
+		}
+		m_state.mask1 = ~(0xffff >> (x_lo & 0xf));
+		m_state.mask2 = 0xffff >> ((x_hi & 0xf) + 1);
+	}
+
+	// Sanity-check to avoid causing unexpected member variable wrapping issues in the driver.
+	// I never saw these cases while testing, and I am not sure yet what real hardware would do here.
+	if (m_state.dest_words_per_row == 0)
+	{
+		logerror("%s start_operation: unexpected empty operation detected, skipping\n", machine().describe_context());
+		end_operation();
+	}
+	else if (m_state.x_direction ? (m_state.destination_x > m_state.limit_x) : (m_state.limit_x > m_state.destination_x))
+	{
+		logerror("%s start_operation: invalid destination/limit configuration, skipping\n", machine().describe_context());
+		end_operation();
+	}
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::end_operation()
+{
+	LOGMASKED(LOG_ROP, "ROP completed!\n");
+	m_state.req = false;
+	m_state.exec = false;
+	m_state.command_complete = true;
+
+	// The DSC-008 instruction manual mentions that SRXA/DRXA[3:0] are cleared independently (see: /CLRDEST and /SFH).
+	// This may not be accurate. Hardware confirmation is needed.
+	m_state.source_x &= ~0xf;
+	m_state.destination_x &= ~0xf;
+
+	update_irq();
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::update_irq()
+{
+	const bool vsync_irq_state = m_state.vsync_irq_enabled() && m_state.vsync;
+	if (m_state.vsync_irq != vsync_irq_state)
+	{
+		m_state.vsync_irq = vsync_irq_state;
+		m_vsync_irq(m_state.vsync_irq);
+	}
+
+	const bool command_irq_state = m_state.command_irq_enabled() && m_state.command_complete;
+	if (m_state.command_irq != command_irq_state)
+	{
+		m_state.command_irq = command_irq_state;
+		m_command_irq(m_state.command_irq);
+	}
+}
+
+template <NewsRopEngineType Engine, int PlaneCount>
+uint16_t news_cxd1029_family_device<Engine, PlaneCount>::coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool rom)
+{
+	if (is_sblt() && rom)
+	{
+		const uint32_t fb_word_offset = coordinate_to_word_offset(x, y);
+
+		// The address lines to the HN62321BPs are swizzled to transform from the framebuffer coordinates to ROM coordinates on the fly
+		// M/A16-10 map directly. MA* comes from the uPD65013G (already works in word offsets). RA1 -> MA0...RA17 -> MA16. TODO: is the top bit being chomped?
+
+		uint32_t rom_offset = fb_word_offset & 0x1fc00; // Preserve A16-10
+		rom_offset |= (fb_word_offset & 0x3f) << 4;		// Move MA5-0 to A9-4
+		rom_offset |= (fb_word_offset & 0x3c0) >> 6;	// Move MA9-6 to A3-0
+		return m_kanji_rom[rom_offset];
+	}
+	const uint32_t word_offset = coordinate_to_word_offset(x, y);
+	return m_vram[plane][word_offset];
+}
+
+template class news_cxd1029_family_device<NewsRopEngineType::CXD1029, 1>; // NWB-512
+template class news_cxd1029_family_device<NewsRopEngineType::SBLT, 8>; // POP-COLOR
