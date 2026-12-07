@@ -167,8 +167,9 @@ TODO:
 - work out remaining sball2k1 I/O and update layout
 - verify if sscs0118 uses the same I/O as the parent (seems so)
 - verify if smwc uses the same I/O as cjdlz (code base is extremely similar)
-- use real values for reel tilemaps offsets instead of hardcoded ones (would fix
-  magslot)
+- the lines where each reel is shown in the four reel mode are hardcoded per board,
+  see draw_reels(). Find out whether the games can set them. magslot and baile
+  write 0, 0, 0 and 0x90 to 0x640000-0x640007 at boot, which is not understood
 - game logic seems broken in mahjong games (Reach permitted when it shouldn't
   be, Chi not permitted when it should be, other issues)
 - jinpaish move timer runs way too slowly
@@ -665,6 +666,9 @@ protected:
 	tilemap_t *m_reel_tilemap[4];
 	tilemap_t *m_tilemap[2]{};
 
+	// first screen line of each reel in the four reel mode
+	std::array<uint8_t, 4> m_reel_band{ 0, 80, 144, 192 };
+
 	void base_config(machine_config &config) ATTR_COLD;
 
 	void lamps_w(uint16_t data);
@@ -678,6 +682,7 @@ protected:
 
 	template <uint8_t Which> TILE_GET_INFO_MEMBER(get_reel_tile_info);
 	TILE_GET_INFO_MEMBER(get_tile0_info);
+	void draw_reels(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect, uint32_t flags);
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 };
 
@@ -794,6 +799,10 @@ public:
 	gms_3layers_state(const machine_config &mconfig, device_type type, const char *tag)
 		: gms_prot_customs_state(mconfig, type, tag)
 	{
+		// magslot frames its reels at lines 24-79, 80-135 and 136-191, and the symbol bar
+		// at the top of reel 3 only lines up with the text over it if reel 3 also covers
+		// lines 0-23
+		m_reel_band = { 24, 80, 136, 192 };
 	}
 
 	template <uint16_t Id> void magslot_id(machine_config &config) ATTR_COLD;
@@ -856,6 +865,31 @@ TILE_GET_INFO_MEMBER(gms_3layers_state::get_tile1_info)
 	tileinfo.set(2, (tile & 0x0fff) + ((m_tilebank >> 9) & 3) * 0x1000, tile >> 12, 0);
 }
 
+// In the four reel mode each reel is shown from the first line of its band to the line
+// before the next one, and the last band wraps around to the top of the screen. Reel 0
+// takes its scroll from 0x980300 and reel 2 from 0x980180: the other way round, the wins
+// magslot pays don't match the symbols on its paylines.
+void gms_base_state::draw_reels(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect, uint32_t flags)
+{
+	for (int i = 0; i < 4; i++)
+	{
+		const int start = m_reel_band[i];
+		const int end = m_reel_band[(i + 1) % 4];
+		rectangle clip(cliprect.min_x, cliprect.max_x, start, ((end > start) ? end : 256) - 1);
+		clip &= cliprect;
+		if (!clip.empty())
+			m_reel_tilemap[i]->draw(screen, bitmap, clip, flags);
+
+		if ((end <= start) && (end > 0))
+		{
+			clip.set(cliprect.min_x, cliprect.max_x, 0, end - 1);
+			clip &= cliprect;
+			if (!clip.empty())
+				m_reel_tilemap[i]->draw(screen, bitmap, clip, flags);
+		}
+	}
+}
+
 uint32_t gms_base_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 	// Bit 5 of the tile bank register sets the priority between the reels and the
@@ -864,34 +898,18 @@ uint32_t gms_base_state::screen_update(screen_device &screen, bitmap_ind16 &bitm
 
 	if (m_reels_toggle == 0)
 	{
-		 // TODO: values hardcoded for cots, don't work correctly for magslot. Find the registers!
-		const rectangle visible1(0 * 8, 64 * 8 - 1, 0 * 8, 10 * 8 - 1);
-		const rectangle visible2(0 * 8, 64 * 8 - 1, 10 * 8, 18 * 8 - 1);
-		const rectangle visible3(0 * 8, 64 * 8 - 1, 18 * 8, 24 * 8 - 1);
-		const rectangle visible4(0 * 8, 64 * 8 - 1, 24 * 8, 32 * 8 - 1);
-
-		for (int i = 3; i >=  0; i--)
+		for (int i = 0; i < 4; i++)
 			for (int j = 0; j < 64; j++)
 				m_reel_tilemap[i]->set_scrolly(j, m_scrolly[i][j]);
 
 		if (BIT(m_tilebank, 5))
-		{
-			 m_reel_tilemap[0]->draw(screen, bitmap, visible1, TILEMAP_DRAW_OPAQUE);
-			 m_reel_tilemap[1]->draw(screen, bitmap, visible2, TILEMAP_DRAW_OPAQUE);
-			 m_reel_tilemap[2]->draw(screen, bitmap, visible3, TILEMAP_DRAW_OPAQUE);
-			 m_reel_tilemap[3]->draw(screen, bitmap, visible4, TILEMAP_DRAW_OPAQUE);
-		}
+			draw_reels(screen, bitmap, cliprect, TILEMAP_DRAW_OPAQUE);
 
 		if (BIT(m_tilebank, 0))
 			m_tilemap[0]->draw(screen, bitmap, cliprect, BIT(m_tilebank, 5) ? 0 : TILEMAP_DRAW_OPAQUE);
 
 		if (!BIT(m_tilebank, 5))
-		{
-			 m_reel_tilemap[0]->draw(screen, bitmap, visible1);
-			 m_reel_tilemap[1]->draw(screen, bitmap, visible2);
-			 m_reel_tilemap[2]->draw(screen, bitmap, visible3);
-			 m_reel_tilemap[3]->draw(screen, bitmap, visible4);
-		}
+			draw_reels(screen, bitmap, cliprect, 0);
 
 		if (BIT(m_tilebank, 11))
 			if (m_tilemap[1])
@@ -1393,9 +1411,9 @@ void gms_mcu_state::rbmk_mem(address_map &map)
 	map(0x940800, 0x940bff).ram().w(FUNC(gms_mcu_state::reelram_w<2>)).share(m_reelram[2]);
 	map(0x940c00, 0x940fff).ram().w(FUNC(gms_mcu_state::reelram_w<3>)).share(m_reelram[3]);
 	map(0x980000, 0x983fff).ram(); // 0x2048  words ???, byte access
-	map(0x980180, 0x9801ff).ram().share(m_scrolly[0]);
+	map(0x980180, 0x9801ff).ram().share(m_scrolly[2]);
 	map(0x980280, 0x9802ff).ram().share(m_scrolly[1]);
-	map(0x980300, 0x98037f).ram().share(m_scrolly[2]);
+	map(0x980300, 0x98037f).ram().share(m_scrolly[0]);
 	map(0x980380, 0x9803ff).ram().share(m_scrolly[3]);
 	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_mcu_state::vram_w<0>)).share(m_vidram[0]);
 	map(0xb00000, 0xb00001).w(FUNC(gms_mcu_state::eeprom_w));
@@ -1430,9 +1448,9 @@ void gms_mcu_state::rbspm_mem(address_map &map)
 	map(0x940800, 0x940bff).ram().w(FUNC(gms_mcu_state::reelram_w<2>)).share(m_reelram[2]);
 	map(0x940c00, 0x940fff).ram().w(FUNC(gms_mcu_state::reelram_w<3>)).share(m_reelram[3]);
 	map(0x980000, 0x983fff).ram(); // 0x2048  words ???, byte access, u25 and u26 according to test mode
-	map(0x980180, 0x9801ff).ram().share(m_scrolly[0]);
+	map(0x980180, 0x9801ff).ram().share(m_scrolly[2]);
 	map(0x980280, 0x9802ff).ram().share(m_scrolly[1]);
-	map(0x980300, 0x98037f).ram().share(m_scrolly[2]);
+	map(0x980300, 0x98037f).ram().share(m_scrolly[0]);
 	map(0x980380, 0x9803ff).ram().share(m_scrolly[3]);
 	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_mcu_state::vram_w<0>)).share(m_vidram[0]);
 }
@@ -1449,9 +1467,9 @@ void gms_mcu_state::ssanguoj_mem(address_map &map)
 	map(0x940800, 0x940bff).ram().w(FUNC(gms_mcu_state::reelram_w<2>)).share(m_reelram[2]);
 	map(0x940c00, 0x940fff).ram().w(FUNC(gms_mcu_state::reelram_w<3>)).share(m_reelram[3]);
 	map(0x980000, 0x983fff).ram(); // 0x2048  words ???, byte access, u25 and u26 according to test mode
-	map(0x980180, 0x9801ff).ram().share(m_scrolly[0]);
+	map(0x980180, 0x9801ff).ram().share(m_scrolly[2]);
 	map(0x980280, 0x9802ff).ram().share(m_scrolly[1]);
-	map(0x980300, 0x98037f).ram().share(m_scrolly[2]);
+	map(0x980300, 0x98037f).ram().share(m_scrolly[0]);
 	map(0x980380, 0x9803ff).ram().share(m_scrolly[3]);
 	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_mcu_state::vram_w<0>)).share(m_vidram[0]);
 	map(0xa00000, 0xa00001).rw(FUNC(gms_mcu_state::dipsw_matrix_r), FUNC(gms_mcu_state::input_matrix_w));
@@ -1483,9 +1501,9 @@ void gms_prot_customs_state::super555_mem(address_map &map)
 	map(0x940800, 0x940bff).ram().w(FUNC(gms_prot_customs_state::reelram_w<2>)).share(m_reelram[2]);
 	map(0x940c00, 0x940fff).ram().w(FUNC(gms_prot_customs_state::reelram_w<3>)).share(m_reelram[3]);
 	map(0x980000, 0x983fff).ram(); // 0x2048  words ???, byte access, u25 and u26 according to test mode
-	map(0x980180, 0x9801ff).ram().share(m_scrolly[0]);
+	map(0x980180, 0x9801ff).ram().share(m_scrolly[2]);
 	map(0x980280, 0x9802ff).ram().share(m_scrolly[1]);
-	map(0x980300, 0x98037f).ram().share(m_scrolly[2]);
+	map(0x980300, 0x98037f).ram().share(m_scrolly[0]);
 	map(0x980380, 0x9803ff).ram().share(m_scrolly[3]);
 	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_prot_customs_state::vram_w<0>)).share(m_vidram[0]);
 	map(0xf00000, 0xf00001).rw(m_alu, FUNC(gms_alu_device::read), FUNC(gms_alu_device::write));
@@ -1519,9 +1537,9 @@ void gms_prot_customs_state::smatch03_mem(address_map &map)
 	map(0x940800, 0x940bff).ram().w(FUNC(gms_prot_customs_state::reelram_w<2>)).share(m_reelram[2]);
 	map(0x940c00, 0x940fff).ram().w(FUNC(gms_prot_customs_state::reelram_w<3>)).share(m_reelram[3]);
 	map(0x980000, 0x983fff).ram(); // 0x2048  words ???, byte access, u25 and u26 according to test mode
-	map(0x980180, 0x9801ff).ram().share(m_scrolly[0]);
+	map(0x980180, 0x9801ff).ram().share(m_scrolly[2]);
 	map(0x980280, 0x9802ff).ram().share(m_scrolly[1]);
-	map(0x980300, 0x98037f).ram().share(m_scrolly[2]);
+	map(0x980300, 0x98037f).ram().share(m_scrolly[0]);
 	map(0x980380, 0x9803ff).ram().share(m_scrolly[3]);
 	map(0x9c0000, 0x9c0fff).ram().w(FUNC(gms_prot_customs_state::vram_w<0>)).share(m_vidram[0]);
 	map(0xf00000, 0xf00001).rw(m_alu, FUNC(gms_alu_device::read), FUNC(gms_alu_device::write));
