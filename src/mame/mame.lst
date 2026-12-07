@@ -36739,6 +36739,9 @@ noki8250
 noki8850
 noki8890
 
+@source:northstar/advantage.cpp
+nsadvant
+
 @source:northstar/horizon.cpp
 nshrz
 nshrz2mhz
