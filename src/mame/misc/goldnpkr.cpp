@@ -1245,6 +1245,7 @@ public:
 	void init_pk5sb() ATTR_COLD;
 	void init_jokerush() ATTR_COLD;
 	void init_gldpnw() ATTR_COLD;
+	void init_jumboch2() ATTR_COLD;
 
 protected:
 	virtual void video_start() override ATTR_COLD;
@@ -6330,6 +6331,17 @@ static const gfx_layout fixedtilelayout =
 	8*8
 };
 
+static const gfx_layout jumboch2_layout =
+{
+	8, 8,
+	RGN_FRAC(1,1),
+	4,
+	{ 0, 1, 2, 3 },
+	{ 4, 0, 12, 8, 20, 16, 28, 24 },
+	{ 0*32, 1*32, 2*32, 3*32, 4*32, 5*32, 6*32, 7*32 },
+	8*32
+};
+
 
 /**************************************************
 *           Graphics Decode Information           *
@@ -6406,6 +6418,10 @@ static GFXDECODE_START( gfx_smb_be4k )
 	GFXDECODE_ENTRY( "gfx2", 0, fixedtilelayout, 0, 16 )  // cards
 	GFXDECODE_ENTRY( "gfx3", 0, fixedtilelayout, 0, 16 )  // empty
 	GFXDECODE_ENTRY( "gfx4", 0, fixedtilelayout, 0, 16 )  // fruits & backcards
+GFXDECODE_END
+
+static GFXDECODE_START( gfx_jumboch2 )
+	GFXDECODE_ENTRY( "gfx1", 0, jumboch2_layout, 0, 16 )
 GFXDECODE_END
 
 
@@ -7215,9 +7231,12 @@ void goldnpkr_state::jumboch2(machine_config &config)
 {
 	goldnpkr_base(config);
 
+	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::jumboch2_map);
-	
 	m_pia[1]->writepa_handler().remove();
+
+	// video hardware
+	m_gfxdecode->set_info(gfx_jumboch2);
 }
 
 
@@ -16552,34 +16571,15 @@ ROM_END
   - DIP switches: 2x 8-DIP switch banks (DSW1, DSW2; DSW3 unpopulated).
 
   Program ROM is encrypted/scrambled through the Altera EPM CPLD (@ U30).
+  Graphics are packed in 4bpp instead of the common 3bpp.
 
 */
 ROM_START( jumboch2 )
 	ROM_REGION( 0x10000, "maincpu", 0 )
 	ROM_LOAD( "5.0a.u29", 0x00000, 0x10000, CRC(49ce6563) SHA1(0b96797df37fb4815d2e2f485311c8c2c1218bdf) )
 
-	ROM_REGION( 0x8000, "gfxpool", 0 )
-	ROM_LOAD( "0.u49", 0x0000, 0x8000, CRC(5dff031c) SHA1(109043c3610f6e621a0e26e30e510449be3ffc4c) )
-
-	ROM_REGION( 0x1800, "gfx1", 0 )  // chars
-	ROM_COPY( "gfxpool", 0x1000, 0x0000, 0x0800 ) // src-dest-size (data)
-	ROM_COPY( "gfxpool", 0x0000, 0x0800, 0x0800 ) // src-dest-size (data)
-	ROM_COPY( "gfxpool", 0x5000, 0x1000, 0x0800 ) // src-dest-size (data)
-
-	ROM_REGION( 0x1800, "gfx2", 0 )  // cards
-	ROM_COPY( "gfxpool", 0x1800, 0x0000, 0x0800 ) // src-dest-size (data)
-	ROM_COPY( "gfxpool", 0x0800, 0x0800, 0x0800 ) // src-dest-size (data)
-	ROM_COPY( "gfxpool", 0x5800, 0x1000, 0x0800 ) // src-dest-size (data)
-
-	ROM_REGION( 0x1800, "gfx3", 0 )  // extra 1
-	ROM_COPY( "gfxpool", 0x3000, 0x0000, 0x0800 ) // src-dest-size (data)
-	ROM_COPY( "gfxpool", 0x2000, 0x0800, 0x0800 ) // src-dest-size (data)
-	ROM_COPY( "gfxpool", 0x7000, 0x1000, 0x0800 ) // src-dest-size (data)
-
-	ROM_REGION( 0x1800, "gfx4", 0 )  // extra 2
-	ROM_COPY( "gfxpool", 0x3800, 0x0000, 0x0800 ) // src-dest-size (data)
-	ROM_COPY( "gfxpool", 0x2800, 0x0800, 0x0800 ) // src-dest-size (data)
-	ROM_COPY( "gfxpool", 0x7800, 0x1000, 0x0800 ) // src-dest-size (data)
+	ROM_REGION( 0x8000, "gfx1", 0 )
+	ROM_LOAD( "0.u49",    0x0000, 0x8000, CRC(5dff031c) SHA1(109043c3610f6e621a0e26e30e510449be3ffc4c) )
 
 	ROM_REGION( 0x0200, "proms", 0 )
 	ROM_LOAD( "prom.u17", 0x0000, 0x0200, CRC(b06dc8f6) SHA1(90b1240bdf4e3d033190cdfc509c23653392769f) )
@@ -17395,6 +17395,12 @@ void goldnpkr_state::init_gldpnw()
 	}
 }
 
+void goldnpkr_state::init_jumboch2()
+{
+	// needs program decryption
+
+}
+
 
 } // anonymous namespace
 
@@ -17691,4 +17697,4 @@ GAMEL( 198?, jokerush,  0,        jokerush, goldnpkr, goldnpkr_state, init_joker
 
 GAME(  2012, goldpnew,  goldnpkr, goldpnew, goldpnew, goldnpkr_state, init_gldpnw,   ROT0,   "PAN Electronics",          "Golden Poker Double Up (PAN Electronics)",  MACHINE_NOT_WORKING )
 
-GAME(  2012, jumboch2,  0,        jumboch2, goldnpkr, goldnpkr_state, empty_init,    ROT0,   "<unknown>",                "Jumbo Chance II",                           MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
+GAME(  2012, jumboch2,  0,        jumboch2, goldnpkr, goldnpkr_state, init_jumboch2, ROT0,   "<unknown>",                "Jumbo Chance II",                           MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
