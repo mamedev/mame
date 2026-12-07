@@ -249,15 +249,15 @@ using namespace asmjit::x86;
 //  CONSTANTS
 //**************************************************************************
 
-const u32 PTYPE_M    = 1 << parameter::PTYPE_MEMORY;
-const u32 PTYPE_I    = 1 << parameter::PTYPE_IMMEDIATE;
-const u32 PTYPE_R    = 1 << parameter::PTYPE_INT_REGISTER;
-const u32 PTYPE_F    = 1 << parameter::PTYPE_FLOAT_REGISTER;
-//const u32 PTYPE_MI   = PTYPE_M | PTYPE_I;
-//const u32 PTYPE_RI   = PTYPE_R | PTYPE_I;
-const u32 PTYPE_MR   = PTYPE_M | PTYPE_R;
-const u32 PTYPE_MRI  = PTYPE_M | PTYPE_R | PTYPE_I;
-const u32 PTYPE_MF   = PTYPE_M | PTYPE_F;
+constexpr u32 PTYPE_M    = 1 << parameter::PTYPE_MEMORY;
+constexpr u32 PTYPE_I    = 1 << parameter::PTYPE_IMMEDIATE;
+constexpr u32 PTYPE_R    = 1 << parameter::PTYPE_INT_REGISTER;
+constexpr u32 PTYPE_F    = 1 << parameter::PTYPE_FLOAT_REGISTER;
+//constexpr u32 PTYPE_MI   = PTYPE_M | PTYPE_I;
+//constexpr u32 PTYPE_RI   = PTYPE_R | PTYPE_I;
+constexpr u32 PTYPE_MR   = PTYPE_M | PTYPE_R;
+constexpr u32 PTYPE_MRI  = PTYPE_M | PTYPE_R | PTYPE_I;
+constexpr u32 PTYPE_MF   = PTYPE_M | PTYPE_F;
 
 #ifdef _WIN32
 
@@ -1071,11 +1071,8 @@ drcbe_x64::drcbe_x64(
 	m_absmask64[0] = m_absmask64[1] = 0x7fffffffffffffffU;
 
 	// get pointers to C functions we need to call
-	if (LOG_HASHJMPS)
-	{
-		m_near.debug_log_hashjmp = (x86code *)debug_log_hashjmp;
-		m_near.debug_log_hashjmp_fail = (x86code *)debug_log_hashjmp_fail;
-	}
+	m_near.debug_log_hashjmp = (x86code *)debug_log_hashjmp;
+	m_near.debug_log_hashjmp_fail = (x86code *)debug_log_hashjmp_fail;
 
 	// build the flags map
 	for (int entry = 0; entry < std::size(m_near.flagsmap); entry++)
