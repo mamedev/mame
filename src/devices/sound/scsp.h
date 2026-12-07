@@ -15,10 +15,6 @@
 #include "diserial.h"
 
 
-#define SCSP_FM_DELAY    0    // delay in number of slots processed before samples are written to the FM ring buffer
-				// driver code indicates should be 4, but sounds distorted then
-
-
 class scsp_device : public device_t,
 	public device_sound_interface,
 	public device_rom_interface<20, 1, 0, ENDIANNESS_BIG>,
@@ -41,170 +37,225 @@ public:
 	void midi_in(int state) { rx_w(state); }
 
 protected:
-	// device-level overrides
+	// device_t implementation
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
-	virtual void device_post_load() override;
+	virtual void device_post_load() override ATTR_COLD;
 	virtual void device_clock_changed() override;
 
+	// device_rom_interface implementation
 	virtual void rom_bank_pre_change() override;
 
-	// sound stream update overrides
+	// device_sound_interface implementation
 	virtual void sound_stream_update(sound_stream &stream) override;
 
-	// serial interface overrides
+	// device_serial_interface implementation
 	virtual void tra_callback() override;
 	virtual void tra_complete() override;
 	virtual void rcv_complete() override;
 
 private:
-	enum SCSP_STATE { SCSP_ATTACK, SCSP_DECAY1, SCSP_DECAY2, SCSP_RELEASE };
+	enum eg_phase : u8 { EG_ATTACK, EG_DECAY1, EG_DECAY2, EG_RELEASE };
 
-	struct SCSP_EG_t
+	// a slot's output reaches the sound stack (FM modulation source) only
+	// after the next 4 slots have been processed
+	static constexpr u32 FM_DELAY = 5;
+
+	// fractional bits of the sample position
+	static constexpr int PHASE_SHIFT = 14;
+
+	struct slot_state
 	{
-		int volume; //
-		SCSP_STATE state;
-		int step;
-		//step vals
-		int AR;     //Attack
-		int D1R;    //Decay1
-		int D2R;    //Decay2
-		int RR;     //Release
+		// register fields
+		bool key_on;            // KYONB
+		u16 sb_xor;             // SBCTL, sample bit inversion
+		u8 ssctl;               // sound source
+		u8 lpctl;               // loop mode
+		bool pcm8b;
+		u32 sa;                 // start address
+		u16 lsa;                // loop start, in samples
+		u16 lea;                // loop end, in samples
+		u8 ar, d1r, d2r, rr;    // envelope rates
+		u8 dl;                  // decay level
+		u8 krs;                 // key rate scaling
+		bool eghold;
+		bool lpslnk;
+		bool stwinh;            // no sound stack write
+		bool sdir;              // sound direct, bypasses EG, TL and ALFO
+		u8 tl;                  // total level
+		u8 mdl, mdxsl, mdysl;   // FM modulation level and inputs
+		s8 oct;                 // octave, -8 to 7
+		u16 fns;                // frequency number, 11 bits
+		bool lfore;             // LFO reset
+		u8 lfof;                // LFO frequency
+		u8 plfows, plfos;       // pitch LFO waveform and depth
+		u8 alfows, alfos;       // amplitude LFO waveform and depth
+		u8 isel, imxl;          // DSP input mix select and level
+		u8 disdl, dipan;        // direct send level and pan
+		u8 efsdl, efpan;        // effect send level and pan
 
-		int DL;     //Decay level
-		u8 EGHOLD;
-		u8 LPLINK;
+		// playback state
+		bool active;
+		bool backwards;         // the wave is playing backwards
+		u32 cur_addr;           // play position, PHASE_SHIFT fractional bits
+		u32 nxt_addr;           // position of the next sample, for interpolation
+		u32 step;               // pitch step without the pitch LFO
+		u8 eg_state;            // eg_phase
+		s32 eg_level;           // 10-bit attenuation: 0 = full level, 0x3ff = silent
+		u8 lfo_phase;           // shared by the pitch and the amplitude LFO
+		u16 lfo_cycles;         // samples since the last LFO phase step
 	};
 
-	struct SCSP_LFO_t
+	struct timer_state
 	{
-		u16 phase;
-		u32 phase_step;
-		int *table;
-		int *scale;
+		emu_timer *timer;
+		u8 ctl;                 // TxCTL: the counter steps every 2^ctl samples
+		u64 base;               // sample at which the counter holds base_value
+		u8 base_value;
 	};
 
-	struct SCSP_SLOT
-	{
-		union
-		{
-			u16 data[0x10];  //only 0x1a bytes used
-			u8 datab[0x20];
-		} udata;
+	devcb_write8 m_irq_cb;
+	devcb_write_line m_main_irq_cb;
+	devcb_write_line m_midi_out_cb;
 
-		u8 Backwards;    //the wave is playing backwards
-		u8 active;   //this slot is currently playing
-		u32 cur_addr;    //current play address (24.8)
-		u32 nxt_addr;    //next play address
-		u32 step;        //pitch step (24.8)
-		SCSP_EG_t EG;            //Envelope
-		SCSP_LFO_t PLFO;     //Phase LFO
-		SCSP_LFO_t ALFO;     //Amplitude LFO
-		int slot;
-		s16 Prev;  //Previous sample (for interpolation)
-	};
+	sound_stream *m_stream;
 
-	devcb_write8       m_irq_cb;  /* irq callback */
-	devcb_write_line   m_main_irq_cb;
-	devcb_write_line   m_midi_out_cb;
+	slot_state m_slots[32];
 
-	union
-	{
-		u16 data[0x30/2];
-		u8 datab[0x30];
-	} m_udata;
+	// sound stack: slot outputs used as FM modulation inputs
+	s16 m_sound_stack[64];
+	u8 m_stack_ptr;
+	s16 m_delay_buf[FM_DELAY];
+	bool m_delay_inhibit[FM_DELAY]; // STWINH of the slot that sent the value
+	u8 m_delay_ptr;
 
-	SCSP_SLOT m_Slots[32];
-	s16 m_RINGBUF[128];
-	u8 m_BUFPTR;
-#if SCSP_FM_DELAY
-	s16 m_DELAYBUF[SCSP_FM_DELAY];
-	u8 m_DELAYPTR;
-#endif
-	sound_stream * m_stream;
+	u32 m_lfsr;             // noise source
+	u32 m_eg_counter;       // sample counter that paces the envelope generators
+	u8 m_mvol;              // master volume
 
-	u32 m_IrqTimA;
-	u32 m_IrqTimBC;
-	u32 m_IrqMidi;
-	u32 m_IrqCPU;
-	u32 m_IrqDMA;
+	// slot monitor
+	u8 m_mslc;
+	u16 m_mslc_data;
 
-	u8 m_latched_MSLC;
-	u16 m_latched_MSLC_data;
-	u8 m_MidiOutStack[32];
-	u8 m_MidiOutW, m_MidiOutR;
-	bool m_MidiInOverflow;  // MIOVF: a byte arrived while the input FIFO was full
-	u16 m_read_mask;        // mem_mask of the register read in progress
-	u8 m_MidiStack[32];
-	u8 m_MidiW, m_MidiR;
+	// MIDI
+	u8 m_midi_in_fifo[32];
+	u8 m_midi_in_w, m_midi_in_r;
+	bool m_midi_in_overflow; // MIOVF: a byte arrived while the input FIFO was full
+	u8 m_midi_out_fifo[32];
+	u8 m_midi_out_w, m_midi_out_r;
 
-	s32 m_EG_TABLE[0x400];
+	// interrupts
+	u16 m_scieb, m_scipd;
+	u8 m_scilv[3];
+	u16 m_mcieb, m_mcipd;
+	bool m_main_irq_state;  // main CPU interrupt output level
+	u8 m_irq_tima, m_irq_timbc, m_irq_midi, m_irq_cpu, m_irq_dma;
 
-	int m_LPANTABLE[0x10000];
-	int m_RPANTABLE[0x10000];
+	timer_state m_timers[3];
 
-	int m_TimPris[3];
-	int m_TimCnt[3];
+	// DMA
+	u32 m_dma_dmea;
+	u16 m_dma_drga;
+	u16 m_dma_dtlg;
+	bool m_dma_dgate;
+	bool m_dma_ddir;
+
+	scsp_dsp m_dsp;
+
+	// registers
+	u16 slot_control_r(offs_t offset);
+	void slot_control_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 slot_start_r(offs_t offset);
+	void slot_start_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 slot_loop_start_r(offs_t offset);
+	void slot_loop_start_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 slot_loop_end_r(offs_t offset);
+	void slot_loop_end_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 slot_attack_decay_r(offs_t offset);
+	void slot_attack_decay_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 slot_release_r(offs_t offset);
+	void slot_release_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 slot_level_r(offs_t offset);
+	void slot_level_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 slot_modulation_r(offs_t offset);
+	void slot_modulation_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 slot_pitch_r(offs_t offset);
+	void slot_pitch_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 slot_lfo_r(offs_t offset);
+	void slot_lfo_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 slot_dsp_input_r(offs_t offset);
+	void slot_dsp_input_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 slot_send_r(offs_t offset);
+	void slot_send_w(offs_t offset, u16 data, u16 mem_mask);
+	void mode_w(u8 data);
+	void ringbuf_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 midi_in_r(offs_t offset, u16 mem_mask);
+	void midi_out_w(u8 data);
+	u16 monitor_r();
+	void monitor_w(u8 data);
+	void dma_mem_addr_w(offs_t offset, u16 data, u16 mem_mask);
+	void dma_reg_addr_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 dma_ctrl_r();
+	void dma_ctrl_w(offs_t offset, u16 data, u16 mem_mask);
+	void timer_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 scieb_r();
+	void scieb_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 scipd_r();
+	void scipd_w(offs_t offset, u16 data, u16 mem_mask);
+	void scire_w(offs_t offset, u16 data, u16 mem_mask);
+	u8 scilv_r(offs_t offset);
+	void scilv_w(offs_t offset, u8 data);
+	u16 mcieb_r();
+	void mcieb_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 mcipd_r();
+	void mcipd_w(offs_t offset, u16 data, u16 mem_mask);
+	void mcire_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 sound_stack_r(offs_t offset);
+	void sound_stack_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 coef_r(offs_t offset);
+	void coef_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 madrs_r(offs_t offset);
+	void madrs_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 mpro_r(offs_t offset);
+	void mpro_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 temp_r(offs_t offset);
+	void temp_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 mems_r(offs_t offset);
+	void mems_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 mixs_r(offs_t offset);
+	void mixs_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 efreg_r(offs_t offset);
+	void efreg_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 exts_r(offs_t offset);
+
+	// interrupts
+	u8 decode_sci(u8 irq) const;
+	void update_irq_levels();
+	void check_pending_irq();
+	void main_check_pending_irq(u16 irq_type);
+	void reset_interrupts(u16 reset);
 
 	// timers
-	emu_timer *m_timerA, *m_timerB, *m_timerC;
+	u64 current_sample() const;
+	static u8 timer_counter(timer_state const &t, u64 sample);
+	void timer_schedule(int which);
+	TIMER_CALLBACK_MEMBER(timer_cb);
 
-	// DMA stuff
-	struct
-	{
-		u32 dmea;
-		u16 drga;
-		u16 dtlg;
-		u8 dgate;
-		u8 ddir;
-	} m_dma;
+	// slots
+	void key_execute();
+	static void start_slot(slot_state &slot);
+	static u32 pitch_step(slot_state const &slot, s32 plfo);
+	static int eg_krs(slot_state const &slot);
+	u32 eg_increment(int rate) const;
+	int eg_update(slot_state &slot);
+	static void lfo_step(slot_state &slot);
+	s32 plfo_value(slot_state const &slot) const;
+	u32 alfo_value(slot_state const &slot) const;
+	s32 update_slot(slot_state &slot);
+	static void add_output(s32 (&mix)[2], s32 sample, u8 level, u8 pan);
+	void do_master_samples(sound_stream &stream);
 
-	u16 m_mcieb;
-	u16 m_mcipd;
-
-	int m_ARTABLE[64], m_DRTABLE[64];
-
-	SCSPDSP m_DSP;
-
-	s16 *m_RBUFDST;   //this points to where the sample will be stored in the RingBuf
-
-	//LFO
-	int m_PLFO_TRI[256], m_PLFO_SQR[256], m_PLFO_SAW[256], m_PLFO_NOI[256];
-	int m_ALFO_TRI[256], m_ALFO_SQR[256], m_ALFO_SAW[256], m_ALFO_NOI[256];
-	int m_PSCALES[8][256];
-	int m_ASCALES[8][256];
-
-	void exec_dma();       /*state DMA transfer function*/
-	u8 DecodeSCI(u8 irq);
-	void CheckPendingIRQ();
-	void MainCheckPendingIRQ(u16 irq_type);
-	void ResetInterrupts();
-	TIMER_CALLBACK_MEMBER(timerA_cb);
-	TIMER_CALLBACK_MEMBER(timerB_cb);
-	TIMER_CALLBACK_MEMBER(timerC_cb);
-	int Get_AR(int base, int R);
-	int Get_DR(int base, int R);
-	void Compute_EG(SCSP_SLOT *slot);
-	int EG_Update(SCSP_SLOT *slot);
-	u32 Step(SCSP_SLOT *slot);
-	void Compute_LFO(SCSP_SLOT *slot);
-	void StartSlot(SCSP_SLOT *slot);
-	void StopSlot(SCSP_SLOT *slot, int keyoff);
-	void init();
-	void UpdateSlotReg(int s, int r);
-	void UpdateReg(int reg);
-	void UpdateSlotRegR(int slot, int reg);
-	void UpdateRegR(int reg);
-	void w16(u32 addr, u16 val);
-	u16 r16(u32 addr);
-	inline s32 UpdateSlot(SCSP_SLOT *slot);
-	void DoMasterSamples(sound_stream &stream);
-
-	//LFO
-	void LFO_Init();
-	s32 PLFO_Step(SCSP_LFO_t *LFO);
-	s32 ALFO_Step(SCSP_LFO_t *LFO);
-	void LFO_ComputeStep(SCSP_LFO_t *LFO, u32 LFOF, u32 LFOWS, u32 LFOS, int ALFO);
+	void exec_dma();
 };
 
 DECLARE_DEVICE_TYPE(SCSP, scsp_device)
