@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:Juergen Buchmueller
+// copyright-holders:Juergen Buchmueller, Andrei I. Holub
 #ifndef MAME_CPU_Z80_Z80_H
 #define MAME_CPU_Z80_Z80_H
 
@@ -7,11 +7,13 @@
 
 #include "machine/z80daisy.h"
 
+#define Z80_INLINE inline ATTR_FORCE_INLINE
+#define Z80_NOINLINE ATTR_FORCE_NOINLINE
+
 enum
 {
 	Z80_INPUT_LINE_WAIT = INPUT_LINE_IRQ0 + 1,
 	Z80_INPUT_LINE_BUSREQ, // Zilog renamed BUSRQ to BUSREQ and BUSAK to BUSACK in 1981
-
 	Z80_INPUT_LINE_MAX
 };
 
@@ -38,13 +40,14 @@ public:
 	template <typename... T> void set_memory_map(T &&... args) { set_addrmap(AS_PROGRAM, std::forward<T>(args)...); }
 	template <typename... T> void set_m1_map(T &&... args) { set_addrmap(AS_OPCODES, std::forward<T>(args)...); }
 	template <typename... T> void set_io_map(T &&... args) { set_addrmap(AS_IO, std::forward<T>(args)...); }
+
 	auto irqack_cb() { return m_irqack_cb.bind(); }
 	auto refresh_cb() { return m_refresh_cb.bind(); }
 	auto nomreq_cb() { return m_nomreq_cb.bind(); }
 	auto halt_cb() { return m_halt_cb.bind(); }
 	auto busack_cb() { return m_busack_cb.bind(); }
 
-	// output pins state
+	// output pins
 	int halt_r() { return m_halt; }
 	int busack_r() { return m_busack_state; }
 
@@ -55,8 +58,8 @@ protected:
 	virtual void device_validity_check(validity_checker &valid) const override;
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
-	virtual void device_pre_save() override ATTR_COLD { m_af.b.l = get_f(); }
-	virtual void device_post_load() override ATTR_COLD { set_f(m_af.b.l); }
+	virtual void device_pre_save() override ATTR_COLD;
+	virtual void device_post_load() override ATTR_COLD;
 
 	// device_execute_interface implementation
 	virtual bool cpu_is_interruptible() const override { return true; }
@@ -80,50 +83,121 @@ protected:
 
 	void illegal_1();
 	void illegal_2();
-	template <u8 Bit, bool State> void set_service_attention() { static_assert(Bit < 8, "out of range bit index"); if (State) m_service_attention |= (1 << Bit); else m_service_attention &= ~(1 << Bit); };
-	template <u8 Bit> bool get_service_attention() { static_assert(Bit < 8, "out of range bit index"); return m_service_attention & (1 << Bit); };
+	template <u8 Bit, bool State> void set_service_attention() { static_assert(Bit < 8, "out of range bit index"); if (State) m_service_attention |= (1 << Bit); else m_service_attention &= ~(1 << Bit); }
+	template <u8 Bit> bool get_service_attention() { static_assert(Bit < 8, "out of range bit index"); return m_service_attention & (1 << Bit); }
+	// NMOS: P/V from LD A,I / LD A,R is lost when an interrupt is accepted right after it (HAS_LDAIR_QUIRK)
+	void reset_pv_after_ldair() { if (get_service_attention<SA_AFTER_LDAIR>()) m_f.pv_val = !0; }
 
 	void halt();
 	void leave_halt();
-	void inc(u8 &r);
-	void dec(u8 &r);
-	void rlca();
-	void rrca();
-	void rla();
-	void rra();
-	void add_a(u8 value);
-	void adc_a(u8 value);
-	void sub_a(u8 value);
-	void sbc_a(u8 value);
-	void neg();
 	void daa();
-	void and_a(u8 value);
-	void or_a(u8 value);
-	void xor_a(u8 value);
-	void cp(u8 value);
-	void exx();
-	u8 rlc(u8 value);
-	u8 rrc(u8 value);
-	u8 rl(u8 value);
-	u8 rr(u8 value);
-	u8 sla(u8 value);
-	u8 sra(u8 value);
-	u8 sll(u8 value);
-	u8 srl(u8 value);
-	void bit(int bit, u8 value);
-	void bit_hl(int bit, u8 value);
-	void bit_xy(int bit, u8 value);
-	u8 res(int bit, u8 value);
-	u8 set(int bit, u8 value);
-	void ei();
 	void block_io_interrupted_flags();
 
-	virtual u8 data_read(u16 addr);
-	virtual void data_write(u16 addr, u8 value);
+	virtual u8 data_read(u16 addr) { return m_data.read_interruptible(addr); }
+	virtual void data_write(u16 addr, u8 value) { m_data.write_interruptible(addr, value); }
 	virtual u8 stack_read(u16 addr) { return data_read(addr); }
-	virtual void stack_write(u16 addr, u8 value) { return data_write(addr, value); }
-	virtual u8 opcode_read();
-	virtual u8 arg_read();
+	virtual void stack_write(u16 addr, u8 value) { data_write(addr, value); }
+	virtual u8 opcode_read() { return m_opcodes.read_byte(m_pc.w); }
+	virtual u8 arg_read() { return m_args.read_byte(m_pc.w); }
+
+	// compile-time variant traits overridden by subclasses (z80n, r800, nsc800, t6a84)
+	static constexpr bool IS_R800 = false;
+	static constexpr bool HAS_ED_EXT = false;
+	static constexpr bool HAS_NMI_EXT = false;
+	static constexpr bool HAS_RETN_EXT = false;
+	static constexpr bool HAS_SLL_EXT = false;
+	static constexpr bool HAS_NSC800_IRQ = false;
+	static constexpr bool HAS_T6A84 = false;
+	static constexpr bool HAS_CUSTOM_STACK = false;
+
+	enum : u8
+	{
+		MODE_FETCH = 0,
+		MODE_FETCH_XY,
+		MODE_FETCH_CB,
+		MODE_FETCH_ED,
+		MODE_MAIN,
+		MODE_CB,
+		MODE_ED,
+		MODE_XYCB,
+		MODE_NMI,
+		MODE_IRQ,
+		MODE_NSC800_IRQ,
+		MODE_HALT
+	};
+	static constexpr u8 XY_DONE = 4; // m_xy bit: the opcode under DD/FD is executing; the prefix is dropped before the next fetch
+
+
+	template <typename Derived> void init_exec_fn();
+
+	Z80_INLINE void set_xy(u8 xy);
+	Z80_INLINE void clear_xy();
+	void apply_xy();
+
+	// REENTER false is the fast path: the step selector is the constant 1 and the
+	// compiler drops the step entries. REENTER true resumes at the state in m_mode/m_op/m_step.
+	template <typename Derived, bool NOMREQ_EN, bool REFRESH_EN> void execute_run_impl();
+	template <typename Derived, u8 MODE, bool NOMREQ_EN, bool REFRESH_EN> Z80_INLINE bool fetch_next();
+	template <typename Derived, bool REENTER, u8 MODE, bool REFRESH_EN> Z80_INLINE bool fetch(u8 &out, u8 step);
+	template <typename Derived, bool REENTER> Z80_NOINLINE bool take_nmi(u8 step);
+	template <typename Derived, bool REENTER> Z80_NOINLINE bool take_interrupt(u8 step);
+	template <typename Derived, bool REENTER, bool NOMREQ_EN, bool REFRESH_EN> Z80_INLINE bool decode_op(u8 op, u8 step);
+	template <typename Derived, bool REENTER, bool NOMREQ_EN> Z80_INLINE bool decode_cb(u8 op, u8 step);
+	template <typename Derived, bool REENTER, bool NOMREQ_EN> Z80_INLINE bool decode_xycb(u8 op, u8 step);
+	template <typename Derived, bool REENTER, bool NOMREQ_EN> Z80_INLINE bool decode_ed(u8 op, u8 step);
+	template <typename Derived, bool NOMREQ_EN> bool resume_step(); // Z80_NOINLINE
+	bool service_busreq(); // Z80_NOINLINE
+
+	template <typename Derived, bool REENTER, bool NOMREQ_EN> Z80_INLINE bool djnz(u8 op, u8 step);
+	template <typename Derived, bool REENTER, bool NOMREQ_EN> Z80_INLINE bool jr(u8 op, u8 step);
+	template <typename Derived, bool REENTER> Z80_INLINE bool skip_imm8(u8 op, u8 step);
+	template <typename Derived, bool REENTER> Z80_INLINE bool skip_imm16(u8 op, u8 step);
+	template <typename Derived, bool REENTER> Z80_INLINE bool jp_nn(u8 op, u8 step);
+	template <typename Derived, bool REENTER, bool NOMREQ_EN> Z80_INLINE bool call_nn(u8 op, u8 step);
+	template <typename Derived, bool REENTER, bool NOMREQ_EN> Z80_INLINE bool ret_cc(u8 op, u8 step, u8 cc);
+	template <typename Derived, bool REENTER> Z80_INLINE bool reti_retn(u8 op, u8 step, bool reti);
+	template <typename Derived, bool REENTER, bool NOMREQ_EN> Z80_INLINE bool add_hl_rp(u8 op, u8 step, u8 p);
+	template <typename Derived, bool REENTER, bool ADC, bool NOMREQ_EN> Z80_INLINE bool adc_sbc_hl_rp(u8 op, u8 step, u8 p);
+	template <typename Derived, bool REENTER, bool NOMREQ_EN> Z80_INLINE bool ex_sp(u8 op, u8 step);
+	template <typename Derived, bool REENTER, u8 MODE> Z80_INLINE bool ld_nn_rp(u8 op, u8 step, PAIR16 &r);
+	template <typename Derived, bool REENTER, u8 MODE> Z80_INLINE bool ld_rp_nn(u8 op, u8 step, PAIR16 &r);
+	template <typename Derived, bool REENTER, bool DEC, bool REPEAT, bool NOMREQ_EN> Z80_INLINE bool ldi(u8 op, u8 step);
+	template <typename Derived, bool REENTER, bool DEC, bool REPEAT, bool NOMREQ_EN> Z80_INLINE bool cpi(u8 op, u8 step);
+	template <typename Derived, bool REENTER, bool DEC, bool REPEAT, bool NOMREQ_EN> Z80_INLINE bool ini(u8 op, u8 step);
+	template <typename Derived, bool REENTER, bool DEC, bool REPEAT, bool NOMREQ_EN> Z80_INLINE bool outi(u8 op, u8 step);
+
+	// default no-op extension hooks (dead-stripped on base z80_device via if constexpr)
+	template <bool REENTER, bool NOMREQ_EN> Z80_INLINE bool decode_ed_ext(u8 op, u8 step) { illegal_2(); return false; }
+	template <bool REENTER> Z80_INLINE bool take_nmi_ext(u8 step) { return false; }
+	template <bool REENTER> Z80_INLINE bool retn_ext(u8 op, u8 step) { return false; }
+	template <bool REENTER> Z80_INLINE bool take_nsc800_irq(u8 step) { return false; }
+	Z80_INLINE u8 rot_sll(u8 value) { return value; }
+	void paged_jump() {}
+	void paged_reti() {}
+	void paged_irqfetch() {}
+
+	// the stack lives in its own address space on the t6a84
+	template <typename Derived> Z80_INLINE u8 read_stack(u16 addr);
+	template <typename Derived> Z80_INLINE void write_stack(u16 addr, u8 value);
+
+	// inlined ALU/flag helpers for the hot decode path
+	Z80_INLINE u8 get_f() const;
+	Z80_INLINE void set_f(u8 f);
+	Z80_INLINE void inc(u8 &r);
+	Z80_INLINE void dec(u8 &r);
+	Z80_INLINE void rlca();
+	Z80_INLINE void rrca();
+	Z80_INLINE void rla();
+	Z80_INLINE void rra();
+	Z80_INLINE void neg();
+	Z80_INLINE void exx();
+	Z80_INLINE void ei();
+	Z80_INLINE void bit(int bit, u8 value);
+	Z80_INLINE void bit_hl(int bit, u8 value);
+	Z80_INLINE void bit_xy(int bit, u8 value);
+	Z80_INLINE void alu(u8 op, u8 value);
+	template <typename Derived> Z80_INLINE u8 rot(u8 op, u8 value);
+	Z80_INLINE bool cond(u8 cc) const;
 
 	// address spaces
 	const address_space_config m_program_config;
@@ -147,6 +221,7 @@ protected:
 	static constexpr u8 SA_AFTER_EI      = 4;
 	static constexpr u8 SA_AFTER_LDAIR   = 5;
 	static constexpr u8 SA_NSC800_IRQ_ON = 6;
+	static constexpr u8 SA_XY            = 7;
 	u8 m_service_attention; // bitmap for required handling in service step
 
 	PAIR16 m_prvpc;
@@ -202,8 +277,6 @@ protected:
 			return ~val & 0x04;
 		}
 	} m_f;
-	u8 get_f();
-	void set_f(u8 f);
 
 	int    m_icount;
 	int    m_tmp_irq_vector;
@@ -211,13 +284,21 @@ protected:
 	PAIR16 m_shared_data2;
 	PAIR16 m_irtmp;
 
-	u32    m_ref;
 	u8     m_m1_cycles;
 	u8     m_mreq_cycles;
 	u8     m_iorq_cycles;
+
+	void (z80_device::*m_exec_fn)();
+	u8 *m_reg[8];          // B C D E H/HX/HY L/LX/LY (HL) A (slots 4,5 swapped under DD/FD)
+	u8 *m_reg_plain[8];    // B C D E H L (HL) A (for LD r,(XY+d) / LD (XY+d),r)
+	PAIR16 *m_rp[4];       // BC DE HL/IX/IY SP (slot 2 swapped under DD/FD)
+	u8 m_scratch;          // unused (HL) slot
+	u8 m_xy;               // active index prefix latch: 0 HL, 1 IX (DD), 2 IY (FD)
+	u8 m_mode;             // paused phase while m_step != 0
+	u8 m_op;               // paused opcode while m_step != 0
+	u8 m_step;             // 0 at instruction boundary; >0 resume step
 };
 
 DECLARE_DEVICE_TYPE(Z80, z80_device)
-
 
 #endif // MAME_CPU_Z80_Z80_H

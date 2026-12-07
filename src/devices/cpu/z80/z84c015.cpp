@@ -9,7 +9,7 @@
 #include "emu.h"
 #include "z84c015.h"
 
-#include "z80.inc"
+#include "z80.ipp"
 
 DEFINE_DEVICE_TYPE(Z84C015, z84c015_device, "z84c015", "Zilog Z84C015")
 
@@ -88,6 +88,7 @@ u8 z84c015_device::arg_read()
 void z84c015_device::device_start()
 {
 	tmpz84c015_device::device_start();
+	init_exec_fn<z84c015_device>();
 
 	// register for save states
 	save_item(NAME(m_scrp));
