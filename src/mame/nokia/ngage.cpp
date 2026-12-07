@@ -42,7 +42,6 @@ namespace {
 constexpr u32 UPP_ROM_SIZE = 0x1000;
 constexpr u32 CDRIVE_SIZE = 0x400000;
 constexpr ioport_value BATTERY_LEVEL_MASK = 0x70;
-constexpr ioport_value REPAIR_CALENDAR_MIRROR = 0x80;
 
 class ngage_state : public driver_device
 {
@@ -84,7 +83,6 @@ protected:
 	void common_map(address_map &map) ATTR_COLD;
 	u16 flash0_r(offs_t offset);
 	template <unsigned Chip> void flash_w(offs_t offset, u16 data, u16 mem_mask);
-	void recover_calendar_mirror() ATTR_COLD;
 	void euart_update();
 
 	virtual bool immediate_zero_timer1() const { return false; }
@@ -122,12 +120,14 @@ private:
 	static constexpr u32 CTSI_FAST_CLOCK = 32'768;
 	static constexpr u32 CTSI_NOS_CLOCK = 64;
 	static constexpr u32 CTSI_EVENT_MASK = 0x3680;
+	static constexpr u32 CTSI_UEM_EVENT = 0x8000;
 	static constexpr u32 CTSI_SOFTWARE_EVENTS = 0x3000;
 	static constexpr u32 KEYPAD_EVENTS = 0x00ee0004;
 	static constexpr u32 BLUETOOTH_EVENT = 0x00100000;
 	static constexpr u32 GENIO_ENABLE_MASK = ((KEYPAD_EVENTS | BLUETOOTH_EVENT) >> 16) * 0x10001U;
 	static constexpr u8 BLUETOOTH_CBUS_DEVICE = 5;
 	static constexpr u16 UEM_ADC_DEFAULT = 512;
+	static constexpr u8 UEM_IRQ_RTC_SECOND = 0x01;
 	static constexpr u32 MDI_RING_WORDS = 250;
 	static constexpr u32 MDI_TX_POINTERS = 0x3e8 / 4;
 	static constexpr u32 MDI_RX_POINTERS = 0x3ec / 4;
@@ -142,6 +142,7 @@ private:
 	void uem_w(u8 reg, u16 data);
 	void bt_event(int state);
 	bool bt_irq_active() const;
+	bool uem_rtc_irq_active() const;
 	void mdi_update();
 	void pcm_reply_ready(int state);
 	u16 mdi_word(u32 index) const;
@@ -174,6 +175,7 @@ private:
 	TIMER_CALLBACK_MEMBER(ctsi_compare_expired);
 	TIMER_CALLBACK_MEMBER(mdi_announce);
 	TIMER_CALLBACK_MEMBER(uem_tick);
+	void uem_interrupt();
 
 	required_device<ngage_bt_device> m_bt;
 	required_device<ngage_mmc_device> m_mmc;
@@ -207,7 +209,7 @@ private:
 	u16 m_cbus_command = 0;
 	u16 m_cbus_bt_data = 0;
 	bool m_bt_irq_pending = false;
-	u8 m_uem_alarm_status = 8;
+	u8 m_uem_irq_status = 8;
 	bool m_cbus_complete = true;
 	bool m_power_key_released = false;
 	emu_timer *m_mdi_timer = nullptr;
@@ -415,7 +417,7 @@ void ngage_state::machine_start()
 	save_item(NAME(m_cbus_command));
 	save_item(NAME(m_cbus_bt_data));
 	save_item(NAME(m_bt_irq_pending));
-	save_item(NAME(m_uem_alarm_status));
+	save_item(NAME(m_uem_irq_status));
 	save_item(NAME(m_cbus_complete));
 	save_item(NAME(m_power_key_released));
 	save_item(NAME(m_mdi_pointers_seen));
@@ -493,7 +495,7 @@ void ngage_state::machine_reset()
 	m_uem_timer->adjust(attotime::from_seconds(1), 0, attotime::from_seconds(1));
 	m_cbus_command = m_cbus_bt_data = 0;
 	m_bt_irq_pending = false;
-	m_uem_alarm_status = 8;
+	m_uem_irq_status = 8;
 	m_cbus_complete = true;
 	m_power_key_released = false;
 	m_mdi_pointers_seen = 0;
@@ -523,7 +525,6 @@ void ngage_state::machine_reset()
 void ngage_nem4_state::machine_reset()
 {
 	ngage_state::machine_reset();
-	recover_calendar_mirror();
 
 	m_adsp_controls_written = 0;
 	m_lcd_cursor = 0;
@@ -556,9 +557,15 @@ bool ngage_state::bt_irq_active() const
 	return m_bt_irq_pending && (m_ctsi_genio_enable & (BLUETOOTH_EVENT >> 16));
 }
 
+bool ngage_state::uem_rtc_irq_active() const
+{
+	return bool(m_uem_irq_status & ~m_uem_regs[0x36] & UEM_IRQ_RTC_SECOND);
+}
+
 void ngage_state::update_interrupts()
 {
-	if (m_key_pending || bt_irq_active() || (m_upp[0x50100 / 4] & (m_upp[0x50010 / 4] >> 16) & CTSI_EVENT_MASK))
+	u32 const ctsi_events = (m_upp[0x50100 / 4] & CTSI_EVENT_MASK) | (uem_rtc_irq_active() ? CTSI_UEM_EVENT : 0);
+	if (m_key_pending || bt_irq_active() || (ctsi_events & (m_upp[0x50010 / 4] >> 16)))
 		m_irq_pending[0] |= 1U << 25;
 	else
 		m_irq_pending[0] &= ~(1U << 25);
@@ -623,54 +630,6 @@ TIMER_CALLBACK_MEMBER(ngage_state::timer_expired)
 	update_interrupts();
 }
 
-void ngage_state::recover_calendar_mirror()
-{
-	if (!(m_config->read() & REPAIR_CALENDAR_MIRROR))
-		return;
-
-	// NEM-4 4.03 rejects PMM calendar mirrors saved one minute apart.
-	static constexpr u32 SECTOR_SIZE = 0x4000;
-	static constexpr u32 HEADER_SIZE = 12;
-	u8 *records[2]{};
-	u32 record_bank = PMM_SIZE;
-	for (u32 bank = 0; bank < PMM_SIZE; bank += SECTOR_SIZE)
-	{
-		u8 *const sector = m_nor[0]->base() + m_cs0_size - PMM_SIZE + bank;
-		if (std::memcmp(&sector[6], "PMMCAT", 6))
-			continue;
-		for (u32 offset = 32; offset <= SECTOR_SIZE - HEADER_SIZE; )
-		{
-			u8 *const entry = &sector[offset];
-			if (entry[0] == 0xff)
-				break;
-			u32 const length = get_u16le(&entry[8]);
-			u32 const next = get_u16le(&entry[10]);
-			if (next != offset + HEADER_SIZE + length || next > SECTOR_SIZE)
-				return;
-			u16 const record = get_u16le(&entry[2]);
-			if (entry[0] == 0xf4 && entry[1] == 0xd4 && entry[4] == 0x55 && length == 8 && record < 2)
-			{
-				if (records[record] || (record_bank != PMM_SIZE && record_bank != bank))
-					return;
-				records[record] = entry + HEADER_SIZE;
-				record_bank = bank;
-			}
-			offset = next;
-		}
-	}
-
-	if (records[0] && records[1])
-	{
-		u64 const primary = get_u64le(records[0]);
-		u64 const mirror = get_u64le(records[1]);
-		if (mirror && primary > mirror && primary - mirror == 60'000'000)
-		{
-			put_u64le(records[1], primary);
-			logerror("UEM RTC: reconciled the saved calendar mirror\n");
-		}
-	}
-}
-
 u16 ngage_state::uem_r(u8 reg) const
 {
 	// UEM RTC reads alias control writes. The calendar base is in PMM.
@@ -688,7 +647,7 @@ u16 ngage_state::uem_r(u8 reg) const
 	switch (reg)
 	{
 	case 0x24: return m_uem_rtc_calibration_written ? m_uem_regs[reg] : m_rtc_calibration;
-	case 0x35: return m_uem_alarm_status | ((!m_power_key_released || BIT(m_keys->read(), 26)) ? 0x10 : 0);
+	case 0x35: return m_uem_irq_status | ((!m_power_key_released || BIT(m_keys->read(), 26)) ? 0x10 : 0);
 	case 0x3a: return m_uem_adc_result;
 	case 0x3f: return m_uem_product_bits | ((!m_power_key_released || BIT(m_keys->read(), 26)) ? 2 : 0);
 	case 0x80: return 0x0400;
@@ -697,6 +656,12 @@ u16 ngage_state::uem_r(u8 reg) const
 }
 
 TIMER_CALLBACK_MEMBER(ngage_state::uem_tick)
+{
+	m_uem_irq_status |= UEM_IRQ_RTC_SECOND;
+	uem_interrupt();
+}
+
+void ngage_state::uem_interrupt()
 {
 	m_uem_irq = true;
 	update_interrupts();
@@ -712,7 +677,9 @@ void ngage_state::uem_w(u8 reg, u16 data)
 	if (reg == 0x24)
 		m_uem_rtc_calibration_written = true;
 	if (reg == 0x35)
-		m_uem_alarm_status &= ~data;
+		m_uem_irq_status &= ~data;
+	if (reg == 0x35 || reg == 0x36)
+		update_interrupts();
 	if (reg == 0x39 && BIT(data, 11))
 	{
 		m_uem_adc_result = UEM_ADC_DEFAULT;
@@ -730,7 +697,7 @@ void ngage_state::uem_w(u8 reg, u16 data)
 	if (reg == 0x36 && (m_upp[0x50420 / 4] & 0xffff) == 15 && (data & 0xfff8) == 0xfff0)
 		m_power_key_released = true;
 	if (reg == 0x30 && BIT(m_upp[0x20a04 / 4], 1) && m_timer[0]->enabled())
-		uem_tick(0);
+		uem_interrupt();
 }
 
 u16 ngage_state::mdi_word(u32 index) const
@@ -1174,8 +1141,8 @@ u32 ngage_state::upp_r(offs_t offset, u32 mem_mask)
 	case 0x50000: return m_upp[offset] | 0x00400000; // GSM board strap.
 	case 0x50014: return (m_upp[offset] & ~GENIO_ENABLE_MASK) | ((m_ctsi_genio_enable * 0x10001U) & GENIO_ENABLE_MASK);
 	case 0x500b8: return (u32(euart_status()) << 16) | (m_sim->status() ? 4 : 0);
-	case 0x50100: return (m_upp[offset] & ~(KEYPAD_EVENTS | BLUETOOTH_EVENT)) | m_key_pending
-		| (bt_irq_active() ? BLUETOOTH_EVENT : 0);
+	case 0x50100: return (m_upp[offset] & ~(KEYPAD_EVENTS | BLUETOOTH_EVENT | CTSI_UEM_EVENT)) | m_key_pending
+		| (bt_irq_active() ? BLUETOOTH_EVENT : 0) | (uem_rtc_irq_active() ? CTSI_UEM_EVENT : 0);
 	case 0x50110:
 	{
 		u32 const window = ctsi_window();
@@ -1793,9 +1760,6 @@ INPUT_PORTS_START(ngage)
 	PORT_CONFSETTING(0x40, "3 bars")
 	PORT_CONFSETTING(0x50, "2 bars")
 	PORT_CONFSETTING(0x60, "1 bar")
-	PORT_CONFNAME(REPAIR_CALENDAR_MIRROR, 0x00, "Repair RTC Calendar Mirror on Reset")
-	PORT_CONFSETTING(0x00, DEF_STR(No))
-	PORT_CONFSETTING(REPAIR_CALENDAR_MIRROR, DEF_STR(Yes))
 
 	PORT_START("KEYS")
 	PORT_BIT(0x00000001, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP) PORT_8WAY PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(ngage_state::key_changed), 0)
@@ -1829,9 +1793,6 @@ INPUT_PORTS_END
 
 INPUT_PORTS_START(ngageqd)
 	PORT_INCLUDE(ngage)
-
-	PORT_MODIFY("CONFIG")
-	PORT_BIT(REPAIR_CALENDAR_MIRROR, IP_ACTIVE_HIGH, IPT_UNUSED)
 
 	PORT_MODIFY("KEYS")
 	PORT_BIT(0x00000100, IP_ACTIVE_HIGH, IPT_UNUSED) // Radio
