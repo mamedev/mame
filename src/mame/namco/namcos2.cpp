@@ -564,7 +564,7 @@ static constexpr XTAL M68B09_CPU_CLOCK   = (MAIN_OSC_CLOCK / 24);       /* 2.048
 static constexpr XTAL C65_CPU_CLOCK      = (MAIN_OSC_CLOCK / 24);       /* 2.048MHz clock for 63705 (or 63B05) I/O CPU */
 static constexpr XTAL C68_CPU_CLOCK      = (MAIN_OSC_CLOCK / 6);        /* 8.192MHz clock for 37450 I/O CPU */
 static constexpr XTAL YM2151_SOUND_CLOCK = XTAL(3'579'545);             /* 3.579545MHz FM clock */
-static constexpr XTAL C140_SOUND_CLOCK   = (MAIN_OSC_CLOCK / 384 / 6);  /* 21.333kHz C140 clock (was 8000000/374 or 21.390kHz) */
+static constexpr XTAL C140_SOUND_CLOCK   = (MAIN_OSC_CLOCK / 8 / 288);  /* 21.333kHz C140 clock (was 8000000/374 or 21.390kHz) */
 
 
 /*************************************************************/

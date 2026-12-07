@@ -887,7 +887,7 @@ void namcos21_c67_state::namcos21(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "speaker", 2).front();
 
-	C140(config, m_c140, 49.152_MHz_XTAL / 384 / 6);
+	C140(config, m_c140, 49.152_MHz_XTAL / 8 / 288);
 	m_c140->set_addrmap(0, &namcos21_c67_state::c140_map);
 	m_c140->int1_callback().set_inputline(m_audiocpu, M6809_FIRQ_LINE);
 	m_c140->add_route(0, "speaker", 0.50, 0);

@@ -26,14 +26,17 @@ Led display PCB named Namco ST-M4
  CPU: Sharp LZ8415M
  Xtal: Marked "D122C5" on X1 position
  Display controller: Seiko-Epson SED1351F-0A
+
 */
 
 #include "emu.h"
+
 #include "cpu/m6809/m6809.h"
 #include "cpu/mc68hc11/mc68hc11.h"
 #include "cpu/z80/z80.h"
 #include "machine/z80sio.h"
 #include "sound/c140.h"
+
 #include "speaker.h"
 
 
@@ -54,8 +57,8 @@ protected:
 	virtual void main_map(address_map &map) ATTR_COLD;
 
 	required_device<mc68hc11_cpu_device> m_maincpu;
-private:
 
+private:
 	void audio_map(address_map &map) ATTR_COLD;
 };
 
@@ -71,6 +74,7 @@ public:
 
 protected:
 	virtual void main_map(address_map &map) override ATTR_COLD;
+
 private:
 	required_device<z80_device> m_ledcpu;
 
@@ -156,7 +160,7 @@ void sspanic_state::sspanic(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center(); // TODO: verify if stereo
 
-	C140(config, "c140", 49.152_MHz_XTAL / 384 / 6).add_route(ALL_OUTPUTS, "mono", 0.75); // 21.333kHz, copied from other Namco drivers
+	C140(config, "c140", 49.152_MHz_XTAL / 8 / 288).add_route(ALL_OUTPUTS, "mono", 0.75); // 21.333kHz, copied from other Namco drivers
 }
 
 // IM 2
