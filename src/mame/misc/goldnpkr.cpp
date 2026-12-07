@@ -7026,8 +7026,8 @@ void goldnpkr_state::goldpnew(machine_config &config)
 	G65SC02(config.replace(), m_maincpu, 20_MHz_XTAL / 16);  // 1.25 MHz (CMD G65SC02P-2 on KD003)
 	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::goldpnew_map);
 
-//	m_pia[0]->readpa_handler().set(FUNC(goldnpkr_state::pottnpkr_mux_port_r));
-//	m_pia[0]->writepa_handler().set(FUNC(goldnpkr_state::mux_port_w));
+//  m_pia[0]->readpa_handler().set(FUNC(goldnpkr_state::pottnpkr_mux_port_r));
+//  m_pia[0]->writepa_handler().set(FUNC(goldnpkr_state::mux_port_w));
 	m_pia[0]->ca2_handler().set_nop();
 	m_pia[1]->writepa_handler().remove();
 
