@@ -16570,7 +16570,9 @@ ROM_END
   - XTAL:         1x 10.000 MHz @ Y1.
   - DIP switches: 2x 8-DIP switch banks (DSW1, DSW2; DSW3 unpopulated).
 
-  Program ROM is encrypted/scrambled through the Altera EPM CPLD (@ U30).
+  Program ROM is encrypted/scrambled through the Altera EPM CPLD (@ U30), which handles
+  dynamic opcode/data decryption and bankswitching via memory mapped registers.
+
   Graphics are packed in 4bpp instead of the common 3bpp.
 
 */
