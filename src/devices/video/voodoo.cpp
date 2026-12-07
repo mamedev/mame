@@ -454,7 +454,7 @@ inline rasterizer_texture &tmu_state::prepare_texture(voodoo_renderer &renderer)
 		}
 
 		// recompute the rasterization parameters
-		renderer.alloc_texture(m_index).recompute(m_reg, m_ram, m_mask, lookup, m_basemask, m_baseshift);
+		renderer.alloc_texture(m_index).recompute(m_reg, m_ram, m_mask, lookup, m_basemask, m_baseshift, m_tiled);
 		m_regdirty = false;
 	}
 	return renderer.last_texture(m_index);

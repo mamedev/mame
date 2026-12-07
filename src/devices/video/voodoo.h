@@ -154,6 +154,7 @@ public:
 
 	// configuration
 	void set_baseaddr_mask_shift(u32 mask, u8 shift) { m_basemask = mask; m_baseshift = shift; }
+	void set_tiled(bool tiled) { m_tiled = tiled; m_regdirty = true; }
 
 	// state saving
 	void register_save(save_proxy &save);
@@ -179,6 +180,7 @@ private:
 	u32 m_mask;                          // mask to apply to pointers
 	u32 m_basemask;                      // mask to apply to the texBaseAddr
 	u8 m_baseshift;                      // shift to apply to the texBaseAddr
+	bool m_tiled = false;                // texels stored in tiles (rasterizer_texture::tiled_offset)
 
 	// register state
 	voodoo_regs m_reg;                   // TMU registers

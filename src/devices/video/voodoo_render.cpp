@@ -803,8 +803,9 @@ color_equation color_equation::from_texmode(reg_texture_mode const texmode, colo
 //  recompute - recompute state based on parameters
 //-------------------------------------------------
 
-void rasterizer_texture::recompute(voodoo_regs const &regs, u8 *ram, u32 mask, rgb_t const *lookup, u32 addrmask, u8 addrshift)
+void rasterizer_texture::recompute(voodoo_regs const &regs, u8 *ram, u32 mask, rgb_t const *lookup, u32 addrmask, u8 addrshift, bool tiled)
 {
+	m_tiled = tiled;
 	m_ram = ram;
 	m_mask = mask;
 	m_lookup = lookup;
@@ -971,7 +972,13 @@ inline rgbaint_t ATTR_FORCE_INLINE rasterizer_texture::fetch_texel(reg_texture_m
 			t = std::clamp(t, 0, tmax);
 		s &= smax;
 		t &= tmax;
-		t *= smax + 1;
+		if (m_tiled)
+		{
+			s = tiled_offset(s, t, smax, tmax);
+			t = 0;
+		}
+		else
+			t *= smax + 1;
 
 		// fetch texel data
 		result.set(lookup_single_texel(texmode.format(), texbase, s, t));
@@ -1016,6 +1023,17 @@ inline rgbaint_t ATTR_FORCE_INLINE rasterizer_texture::fetch_texel(reg_texture_m
 		}
 		t &= tmax;
 		t1 &= tmax;
+		if (m_tiled)
+		{
+			u32 const format = texmode.format();
+			result.bilinear_filter_rgbaint(
+					lookup_single_texel(format, texbase, tiled_offset(s, t, smax, tmax), 0),
+					lookup_single_texel(format, texbase, tiled_offset(s1, t, smax, tmax), 0),
+					lookup_single_texel(format, texbase, tiled_offset(s, t1, smax, tmax), 0),
+					lookup_single_texel(format, texbase, tiled_offset(s1, t1, smax, tmax), 0),
+					sfrac, tfrac);
+			return result;
+		}
 		t *= smax + 1;
 		t1 *= smax + 1;
 
