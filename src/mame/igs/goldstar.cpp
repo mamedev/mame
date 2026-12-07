@@ -1901,7 +1901,7 @@ uint32_t goldstar_state::screen_update_goldstar(screen_device &screen, bitmap_rg
 	if (!(m_enable_reg & 0x01))
 		return 0;
 
-//  if (m_enable_reg & 0x10)
+//	if (m_enable_reg & 0x10)
 	if (m_bg_tilemap && (m_enable_reg & 0x10))
 	{
 		for (int i = 0; i < 64; i++)
@@ -4824,7 +4824,7 @@ void cmaster_state::cmtetrisb_portmap(address_map &map)
 	map(0x0a, 0x0a).portr("DSW3");
 	map(0x0b, 0x0b).nopw();
 
-	// if tetris mode, then disable girls
+    // if tetris mode, then disable girls
 	map(0x10, 0x10).lw8(NAME([this](uint8_t data) { outport0_w(m_cmtetrisb_mode ? data : (data & ~0x0c)); }));
 
 	map(0x80, 0x81).w("ym2413", FUNC(ym2413_device::write));
@@ -16104,7 +16104,7 @@ static INPUT_PORTS_START( lucky8tet )
 	PORT_MODIFY("IN3")  // b810
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_K) PORT_NAME("Hidden switch for Tetris")
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_L) PORT_NAME("Hidden switch for Lucky 8 Lines")
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_J) PORT_NAME("Tetris Coin In")
+ 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_J) PORT_NAME("Tetris Coin In")
 
 	PORT_MODIFY("DSW1")
 	PORT_DIPNAME( 0x10, 0x10, "Double Up Game Payout Rate" ) PORT_DIPLOCATION("DSW1:5")      // ROM table @ 0x089F
@@ -35646,16 +35646,16 @@ void wingco_state::init_feverchb()
 void wingco_state::init_feverchc()
 {
 	u8 *const rom = memregion("maincpu")->base();
-	std::vector<u8> probe(0x8000), op(0x8000);
+    std::vector<u8> probe(0x8000), op(0x8000);
 
-	for (int v = 0; v < 256; v++)
-	{
-		std::fill(probe.begin(), probe.end(), v);
+    for (int v = 0; v < 256; v++)
+    {
+        std::fill(probe.begin(), probe.end(), v);
 		downcast<mc8123_device &>(*m_maincpu).decode(probe.data(), op.data(), 0x8000);
 
-		for (offs_t addr = 0; addr < 0x8000; addr++)
-			if (probe[addr] == rom[addr]) m_decrypted_opcodes[addr] = op[addr];
-	}
+        for (offs_t addr = 0; addr < 0x8000; addr++)
+            if (probe[addr] == rom[addr]) m_decrypted_opcodes[addr] = op[addr];
+    }
 }
 
 /*
@@ -36189,7 +36189,7 @@ void cmaster_state::init_cm99hc()
 {
 	init_cm99();
 
-	// Bypassing the missing external Hand Count module, mapped in 9140-92FF (0xFF in original dump)
+    // Bypassing the missing external Hand Count module, mapped in 9140-92FF (0xFF in original dump)
 	uint8_t *rom = memregion("maincpu")->base();
 	rom[0x9140] = 0xc9;                                                 // ret
 	rom[0x91d0] = 0x21; rom[0x91d1] = 0x23; rom[0x91d2] = 0xd0; rom[0x91d3] = 0xc9; // ld hl,$D023 ; ret
@@ -36417,7 +36417,7 @@ GAMEL( 1998, texas99hc,  cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99
 GAME(  1993, aplan,      0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "WeaShing H.K.",     "A-Plan",                                          MACHINE_NOT_WORKING )  // doesn't boot, not investigated yet
 GAMEL( 1999, top7,       0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg (UTech)",   "Jin Ji Bao Xi (Top-7, V8.8, set 1)",              0,                   layout_cmv4 ) // Jin Ji Bao Xi (金雞報喜, Top-7)
 GAMEL( 1999, top7a,      top7,     cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg (UTech)",   "Jin Ji Bao Xi (Top-7, V8.8, set 2)",              0,                   layout_cmv4 ) // Jin Ji Bao Xi (金雞報喜, Top-7)
-GAME(  1996, war3cb,     0,        war3cb,   war3cb,   cmaster_state,  init_war3cb,    ROT0, "S.B.E.",            "War III Cherry Best",                             MACHINE_NOT_WORKING )  // bet/start system is not working
+GAME(  1996, war3cb,     0,        war3cb,   war3cb,   cmaster_state,  init_war3cb,    ROT0, "S.B.E.",            "War III Cherry Best",                             MACHINE_NOT_WORKING )  // bet system is not working
 
 
 // --- Wing W-4 hardware ---
