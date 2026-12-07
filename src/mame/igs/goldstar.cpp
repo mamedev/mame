@@ -460,6 +460,8 @@ public:
 	void cm(machine_config &config) ATTR_COLD;
 	void cm99(machine_config &config) ATTR_COLD;
 	void texas99e(machine_config &config) ATTR_COLD;
+	void war3cb(machine_config &config) ATTR_COLD;
+
 	void cmast91(machine_config &config) ATTR_COLD;
 	void cmasterc(machine_config &config) ATTR_COLD;
 	void cmfb55(machine_config &config) ATTR_COLD;
@@ -533,6 +535,7 @@ public:
 	void init_reelmag() ATTR_COLD;
 	void init_rm7b() ATTR_COLD;
 	void init_wcat3a() ATTR_COLD;
+	void init_war3cb() ATTR_COLD;	
 	template <uint8_t Xor_value> void init_tsk() ATTR_COLD;
 	void coincount_w(uint8_t data);
 	DECLARE_INPUT_CHANGED_MEMBER(cmtetrisb_switch_tetris);
@@ -567,28 +570,38 @@ private:
 	void bank_set_w(offs_t offset, uint8_t data);
 	void cm99_outport0_w(uint8_t data);
 	void cm99_vblank_irq(int state);
+	void war3cb_bank_w(offs_t offset, uint8_t data);
+	void war3cb_latch_w(offs_t offset, uint8_t data);
+	void war3cb_outport0_w(uint8_t data);
+	void war3cb_vblank_irq(int state);
+	uint8_t war3cb_sega_r(offs_t offset);
+	void amaztsk_outport0_w(uint8_t data);
+	void amaztsk_oki_bank_w(uint8_t data);
+
 	uint8_t m_cm99_irq_enable = 1U;
 	uint8_t m_cm99_bank_seq_idx = 0U;
 	uint8_t m_cm99_bank_seq1 = 0U;
-	uint8_t m_cm99_bank_seq5 = 0U;
+	uint8_t m_cm99_bank_seq5 = 0U;	
+	uint8_t m_war3cb_bits = 0U;
+	uint8_t m_war3cb_bit_cnt = 0U;
+	uint8_t m_war3cb_pending = 0U;
+	uint8_t m_war3cb_latch_cnt = 0U;
 	void set_cmtetrisb_mode(uint8_t mode);
 	void cmtetrisb_f8_w(uint8_t data);
-
+	uint8_t m_amaztsk_prot[2] = { 0, 0 };
+	
 	uint32_t screen_update_amaztsk(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_amcoe1a(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_cmast91(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	void cmast91_palette(palette_device &palette) const ATTR_COLD;
 	void nfm_palette(palette_device &palette) const ATTR_COLD;
 
+	DECLARE_MACHINE_START(war3cb);
 	DECLARE_VIDEO_START(amaztsk);
 	DECLARE_MACHINE_RESET(amaztsk);
 	DECLARE_VIDEO_START(animalhs);
 	DECLARE_VIDEO_START(jkrmast);
 	DECLARE_VIDEO_START(pkrmast);
-
-	void amaztsk_outport0_w(uint8_t data);
-	void amaztsk_oki_bank_w(uint8_t data);
-	uint8_t m_amaztsk_prot[2] = { 0, 0 };
 
 	void amaztsk_map(address_map &map) ATTR_COLD;
 	void amaztsk_portmap(address_map &map) ATTR_COLD;
@@ -624,6 +637,8 @@ private:
 	void ramdac_map(address_map &map) ATTR_COLD;
 	void wcat3a_map(address_map &map) ATTR_COLD;
 	void wcat3a_portmap(address_map &map) ATTR_COLD;
+	void war3cb_map(address_map &map) ATTR_COLD;
+	void war3cb_portmap(address_map &map) ATTR_COLD;
 
 	optional_memory_bank m_cmtetbank;
 	uint8_t m_cmtetrisb_mode = 0;
@@ -1206,6 +1221,80 @@ MACHINE_START_MEMBER(cmaster_state, cm99)
 	save_item(NAME(m_cm99_bank_seq5));
 }
 
+MACHINE_START_MEMBER(cmaster_state,war3cb)
+{
+	uint8_t *rom = memregion("maincpu")->base();
+	membank("w3bank0")->configure_entries(0, 16, rom, 0x1000);
+	membank("w3bank1")->configure_entries(0, 16, rom, 0x1000);
+	membank("w3bank0")->set_entry(5);
+	membank("w3bank1")->set_entry(6);
+	m_war3cb_bits = 0U;
+	m_war3cb_bit_cnt = 0U;
+	m_war3cb_pending = 0U;
+	m_war3cb_latch_cnt = 0U;
+	save_item(NAME(m_war3cb_bits));
+	save_item(NAME(m_war3cb_bit_cnt));
+	save_item(NAME(m_war3cb_pending));
+	save_item(NAME(m_war3cb_latch_cnt));
+}
+
+void cmaster_state::war3cb_bank_w(offs_t offset, uint8_t data)
+{
+	offs_t pc = m_maincpu->pcbase();
+	if ((pc < 0x33ad || pc > 0x33b2) && (pc < 0x9bb6 || pc > 0x9bbb))
+	{
+		m_war3cb_bits = 0;
+		m_war3cb_bit_cnt = 0;
+		return;
+	}
+	m_war3cb_bits |= (data & 1) << m_war3cb_bit_cnt;
+	m_war3cb_bit_cnt++;
+	if (m_war3cb_bit_cnt >= 5)
+	{
+		m_war3cb_pending = m_war3cb_bits;
+		m_war3cb_bits = 0;
+		m_war3cb_bit_cnt = 0;
+		m_war3cb_latch_cnt = 0;
+	}
+}
+
+void cmaster_state::war3cb_latch_w(offs_t offset, uint8_t data)
+{
+	m_war3cb_latch_cnt++;
+	if (m_war3cb_latch_cnt == 10)
+	{
+		m_war3cb_latch_cnt = 0;
+		switch (m_war3cb_pending)
+		{
+			case 0x0e: membank("w3bank0")->set_entry(0x05); membank("w3bank1")->set_entry(0x06); break;
+			case 0x09: membank("w3bank0")->set_entry(0x0e); membank("w3bank1")->set_entry(0x06); break;
+			case 0x07: membank("w3bank1")->set_entry(0x09); break;
+			case 0x0c: membank("w3bank1")->set_entry(0x06); break;
+			case 0x05: membank("w3bank0")->set_entry(0x06); membank("w3bank1")->set_entry(0x06); break;
+			case 0x08: membank("w3bank1")->set_entry(0x06); break;
+			default:   membank("w3bank0")->set_entry(0x05); membank("w3bank1")->set_entry(0x06); break;
+		}
+	}
+}
+
+uint8_t cmaster_state::war3cb_sega_r(offs_t offset)
+{
+	static const uint8_t sega[4] = { 'S', 'E', 'G', 'A' };
+	return sega[offset & 3];
+}
+
+void cmaster_state::war3cb_outport0_w(uint8_t data)
+{
+	if (!BIT(data, 0))
+		m_maincpu->set_input_line(0, CLEAR_LINE);
+	m_enable_reg = data | 0x01;
+}
+
+void cmaster_state::war3cb_vblank_irq(int state)
+{
+	if (state)
+		m_maincpu->set_input_line(0, ASSERT_LINE);
+}
 
 void cmaster_state::set_cmtetrisb_mode(uint8_t mode)
 {
@@ -4916,6 +5005,21 @@ void cmaster_state::cmtetriskr_portmap(address_map &map)
 	map(0x14, 0x14).w(FUNC(cmaster_state::girl_scroll_w));
 }
 
+void cmaster_state::war3cb_map(address_map &map)
+{
+	cm_map(map);
+	map(0x3ffb, 0x4004).w(FUNC(cmaster_state::war3cb_latch_w));
+	map(0x6000, 0x6fff).bankr("w3bank0").w(FUNC(cmaster_state::war3cb_bank_w));
+	map(0x7000, 0x7fff).bankr("w3bank1").w(FUNC(cmaster_state::war3cb_bank_w));
+}
+
+void cmaster_state::war3cb_portmap(address_map &map)
+{
+	cm99_portmap(map);
+	map(0x10, 0x10).w(FUNC(cmaster_state::war3cb_outport0_w));
+	map(0x88, 0x8b).r(FUNC(cmaster_state::war3cb_sega_r));
+}
+
 void cmaster_state::cmv4zg_portmap(address_map &map)
 {
 	map.global_mask(0xff);
@@ -8027,6 +8131,101 @@ static INPUT_PORTS_START( cmast99 )
 	PORT_DIPSETTING(    0x00, DEF_STR( Normal ) )
 	PORT_DIPSETTING(    0x80, DEF_STR( Hard ) )
 INPUT_PORTS_END
+
+static INPUT_PORTS_START( war3cb )
+	PORT_START("IN0")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_OTHER )       PORT_CODE(KEYCODE_K) PORT_NAME("test1")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_OTHER )       PORT_CODE(KEYCODE_L) PORT_NAME("test2")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_HIGH ) PORT_NAME("Big")
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_OTHER )       PORT_CODE(KEYCODE_J) PORT_NAME("test3")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_TAKE ) PORT_CODE(KEYCODE_G) PORT_CODE(KEYCODE_6_PAD) PORT_NAME("Take")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_GAMBLE_BET )  PORT_CODE(KEYCODE_M) PORT_CODE(KEYCODE_4_PAD) PORT_NAME("Bet")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_LOW )  PORT_NAME("Small / Info")
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_START1 )      PORT_CODE(KEYCODE_1) PORT_CODE(KEYCODE_5_PAD) PORT_NAME("Start")
+
+	PORT_START("IN1")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SLOT_STOP2 )    PORT_CODE(KEYCODE_C) PORT_CODE(KEYCODE_2_PAD) PORT_NAME("Stop 2 / D-UP")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_SLOT_STOP1 )    PORT_CODE(KEYCODE_X) PORT_CODE(KEYCODE_1_PAD) PORT_NAME("Stop 1")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_SLOT_STOP_ALL ) PORT_CODE(KEYCODE_Z) PORT_CODE(KEYCODE_0_PAD) PORT_NAME("Stop All")
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_SLOT_STOP3 )    PORT_CODE(KEYCODE_V) PORT_CODE(KEYCODE_3_PAD) PORT_NAME("Stop 3")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_COIN4 )         PORT_IMPULSE(2) PORT_NAME("Coin D")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_COIN3 )         PORT_IMPULSE(2) PORT_NAME("Coin C")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN ) 
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_COIN1 )        PORT_IMPULSE(2) PORT_NAME("Coin A")
+
+	PORT_INCLUDE( cmv4_service )
+	PORT_MODIFY("IN2")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT ) PORT_NAME("Key Out / Attendant")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT ) PORT_NAME("Hopper Payout")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_SERVICE1 )      PORT_NAME("Settings")
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )   PORT_NAME("Stats")
+
+	PORT_START("DSW1")
+	PORT_DIPNAME( 0x03, 0x03, "DSW1:1,2" )     PORT_DIPLOCATION("DSW1:1,2")
+	PORT_DIPSETTING( 0x03, "BET 1" )
+	PORT_DIPSETTING( 0x02, "BET 16")
+	PORT_DIPSETTING( 0x01, "BET 64")
+	PORT_DIPSETTING( 0x00, "BET 80")
+	PORT_DIPNAME( 0x04, 0x04, "DSW1:3" )       PORT_DIPLOCATION("DSW1:3")
+	PORT_DIPSETTING( 0x04, DEF_STR( Off ) )
+	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x08, 0x08, "DSW1:4" )       PORT_DIPLOCATION("DSW1:4")
+	PORT_DIPSETTING( 0x08, DEF_STR( Off ) )
+	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x10, 0x10, "DSW1:5" )       PORT_DIPLOCATION("DSW1:5")
+	PORT_DIPSETTING( 0x10, DEF_STR( Off ) )
+	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x20, 0x20, "DSW1:6" )       PORT_DIPLOCATION("DSW1:6")
+	PORT_DIPSETTING( 0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x40, 0x40, "DSW1:7" )       PORT_DIPLOCATION("DSW1:7")
+	PORT_DIPSETTING( 0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x80, 0x80, "DSW1:8" )       PORT_DIPLOCATION("DSW1:8")
+	PORT_DIPSETTING( 0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
+
+	PORT_START("DSW2")
+	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "DSW2:1" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "DSW2:2" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW2:3" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW2:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "DSW2:5" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW2:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW2:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW2:8" )
+
+	PORT_START("DSW3")
+	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "DSW3:1" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "DSW3:2" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW3:3" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW3:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "DSW3:5" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW3:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW3:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW3:8" )
+
+	PORT_START("DSW4")
+	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "DSW4:1" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "DSW4:2" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW4:3" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW4:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "DSW4:5" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW4:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW4:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW4:8" )
+
+	PORT_START("DSW5")
+	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "DSW5:1" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "DSW5:2" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW5:3" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW5:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "DSW5:5" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW5:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW5:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW5:8" )
+INPUT_PORTS_END
+
 
 static INPUT_PORTS_START( tcl )
 	PORT_START("IN0")
@@ -16913,6 +17112,14 @@ void cmaster_state::cmfb55(machine_config &config)
 	m_gfxdecode->set_info(gfx_cmfb55);
 }
 
+void cmaster_state::war3cb(machine_config &config)
+{
+	cm(config);
+	m_maincpu->set_addrmap(AS_PROGRAM, &cmaster_state::war3cb_map);
+	m_maincpu->set_addrmap(AS_IO, &cmaster_state::war3cb_portmap);
+	MCFG_MACHINE_START_OVERRIDE(cmaster_state, war3cb)
+	subdevice<screen_device>("screen")->screen_vblank().set(FUNC(cmaster_state::war3cb_vblank_irq));
+}
 
 void cmaster_state::cm99_vblank_irq(int state)
 {
@@ -22194,24 +22401,24 @@ ROM_START( war3cb )
 	ROM_CONTINUE(                       0x8000, 0x2000 )
 	ROM_CONTINUE(                       0xe000, 0x2000 )
 	ROM_CONTINUE(                       0xc000, 0x2000 )
-	ROM_COPY( "maincpu" ,       0x6000, 0x7000, 0x1000 )  // verified with Z80 ICE memory dump
+//	ROM_COPY( "maincpu" ,       0x6000, 0x7000, 0x1000 )  // verified with Z80 ICE memory dump
 
 	ROM_REGION( 0x18000, "gfx1", 0 )
-	ROM_LOAD( "27c256 5.bin",   0x00000, 0x8000, CRC(5ba97822) SHA1(f089a09509c13d01a375e273eadcd4007c2054c8) )
+	ROM_LOAD( "27c256 7.bin",   0x00000, 0x8000, CRC(b2ba5c16) SHA1(4ba64eed71b3e470dbb5250fcb98ab24abc151df) )
 	ROM_LOAD( "27c256 6.bin",   0x08000, 0x8000, CRC(56f7359a) SHA1(b33b6853d05607b1a35b6f5e1a52a4b84a86759a) )
-	ROM_LOAD( "27c256 7.bin",   0x10000, 0x8000, CRC(b2ba5c16) SHA1(4ba64eed71b3e470dbb5250fcb98ab24abc151df) )
+	ROM_LOAD( "27c256 5.bin",   0x10000, 0x8000, CRC(5ba97822) SHA1(f089a09509c13d01a375e273eadcd4007c2054c8) )
 
-	ROM_REGION( 0x10000, "gfx2", 0 )
-	ROM_LOAD( "27c64 1.bin",   0x0000, 0x2000, CRC(b35c5114) SHA1(1f3e105ebc1ee59201defcea78a8abf0607608f8) )
-	ROM_LOAD( "27c64 2.bin",   0x2000, 0x2000, CRC(d65f8608) SHA1(bd68c6004a97617fbc23acbd76ac1e093a565f89) )
-	ROM_LOAD( "27c64 3.bin",   0x4000, 0x2000, CRC(7f2d9f4c) SHA1(f7f62cd09091bd8e713237c6ac4ee3b4c28350b2) )
-	ROM_LOAD( "27c64 4.bin",   0x6000, 0x2000, CRC(1d7f7f2a) SHA1(787f9d2cea1f0690445c65c0a4827b07d85571b7) )
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "27c64 4.bin",   0x0000, 0x2000, CRC(1d7f7f2a) SHA1(787f9d2cea1f0690445c65c0a4827b07d85571b7) )
+	ROM_LOAD( "27c64 3.bin",   0x2000, 0x2000, CRC(7f2d9f4c) SHA1(f7f62cd09091bd8e713237c6ac4ee3b4c28350b2) )
+	ROM_LOAD( "27c64 2.bin",   0x4000, 0x2000, CRC(d65f8608) SHA1(bd68c6004a97617fbc23acbd76ac1e093a565f89) )
+	ROM_LOAD( "27c64 1.bin",   0x6000, 0x2000, CRC(b35c5114) SHA1(1f3e105ebc1ee59201defcea78a8abf0607608f8) )
 
-	ROM_REGION( 0x10000, "user1", ROMREGION_ERASEFF )  // no girls bitmap ROM
+	ROM_REGION( 0x10000, "user1", ROMREGION_ERASE00 )  // no girls bitmap ROM
 
-	ROM_REGION( 0x200, "proms", 0 )  // not yet dumped
-	ROM_LOAD( "prom1",   0x000, 0x100, BAD_DUMP CRC(0489b760) SHA1(78f8632b17a76335183c5c204cdec856988368b0) )
-	ROM_LOAD( "prom2",   0x100, 0x100, BAD_DUMP CRC(21eb5b19) SHA1(9b8425bdb97f11f4855c998c7792c3291fd07470) )
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "16-c.u84", 0x000, 0x100, CRC(ae27b5f8) SHA1(e26e600694da75b580e7e2593a6faaa5ee52aecf) )
+	ROM_LOAD( "15-c.u79", 0x100, 0x100, CRC(49db8233) SHA1(4bb899f7c366b548bf97a938c832f6e6282ecf09) )
 
 	ROM_REGION( 0x800, "plds", 0 )
 	ROM_LOAD( "gal16v8d.f10",   0x000, 0x117, CRC(6655473e) SHA1(f7bdd98a5ec5d3fc53332c12ea81c03af02d561a) )
@@ -36026,6 +36233,11 @@ void cmaster_state::init_cmtetrisb()
 	std::copy_n(dec.begin(), 0x8000, ROM);
 }
 
+void cmaster_state::init_war3cb()
+{
+	// need a workaround to get the bet system working
+}
+
 
 } // anonymous namespace
 
@@ -36202,10 +36414,10 @@ GAMEL( 1998, texas99d,   cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99
 GAMEL( 1998, texas99e,   cmast99,  texas99e, cmast99,  cmaster_state,  empty_init,     ROT0, "Kolom",             "New Texas '99 (QL-1 V9B.00, Kolom V1)",           0,                   layout_cmv4 ) // DB with MCU... see the ROM load notes
 GAMEL( 1998, texas99hc,  cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99hc,    ROT0, "bootleg",           "Texas '99 (QL-1 V9B.00, Cleco, Hand Count)",      0,                   layout_cmv4 ) // lacks hand count module, injected
 
-GAME(  1993, aplan,      0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "WeaShing H.K.",     "A-Plan",                                          MACHINE_NOT_WORKING )   // doesn't boot, not investigated yet
+GAME(  1993, aplan,      0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "WeaShing H.K.",     "A-Plan",                                          MACHINE_NOT_WORKING )  // doesn't boot, not investigated yet
 GAMEL( 1999, top7,       0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg (UTech)",   "Jin Ji Bao Xi (Top-7, V8.8, set 1)",              0,                   layout_cmv4 ) // Jin Ji Bao Xi (金雞報喜, Top-7)
 GAMEL( 1999, top7a,      top7,     cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg (UTech)",   "Jin Ji Bao Xi (Top-7, V8.8, set 2)",              0,                   layout_cmv4 ) // Jin Ji Bao Xi (金雞報喜, Top-7)
-GAME(  1996, war3cb,     0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "S.B.E.",            "War III Cherry Best",                             MACHINE_NOT_WORKING )   // different portmap?
+GAME(  1996, war3cb,     0,        war3cb,   war3cb,   cmaster_state,  init_war3cb,    ROT0, "S.B.E.",            "War III Cherry Best",                             MACHINE_NOT_WORKING )  // bet/start system is not working
 
 
 // --- Wing W-4 hardware ---
