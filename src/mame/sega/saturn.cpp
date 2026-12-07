@@ -473,7 +473,7 @@ void saturn_state::dot_select_w(int state)
 
 	m_scu->set_unscaled_clock(xtal);
 
-//	m_vdp1->set_unscaled_clock(xtal);
+//  m_vdp1->set_unscaled_clock(xtal);
 	m_vdp2->set_unscaled_clock(xtal);
 	m_vdp2->set_dotsel(!state);
 
@@ -622,7 +622,7 @@ void saturn_state::vdp1_clear_framebuffer( int which_framebuffer )
 	start_y = VDP1_EWLR_Y1 * (m_vdp1_legacy.framebuffer_double_interlace+1);
 	end_x = VDP1_EWRR_X3 * ((VDP1_TVM() & 1) ? 16 : 8);
 	end_y = (VDP1_EWRR_Y3+1) * (m_vdp1_legacy.framebuffer_double_interlace+1);
-//  popmessage("%d %d %d %d %d",VDP1_EWLR_X1,VDP1_EWLR_Y1,VDP1_EWRR_X3,VDP1_EWRR_Y3,m_vdp1_legacy.framebuffer_double_interlace);
+	//popmessage("%d %d %d %d %d",VDP1_EWLR_X1,VDP1_EWLR_Y1,VDP1_EWRR_X3,VDP1_EWRR_Y3,m_vdp1_legacy.framebuffer_double_interlace);
 
 	if(VDP1_TVM() & 1)
 	{
@@ -7008,8 +7008,10 @@ void saturn_state::vdp2_check_tilemap(bitmap_rgb32 &bitmap, const rectangle &cli
 //  int window_applied = 0;
 	rectangle mycliprect = cliprect;
 
-//	if (current_tilemap.vertical_cell_scroll_enable)
-//		popmessage("%d %d %d %d", current_tilemap.linescroll_enable, current_tilemap.vertical_linescroll_enable, current_tilemap.linezoom_enable, current_tilemap.vertical_cell_scroll_enable);
+#if 0
+	if (current_tilemap.vertical_cell_scroll_enable)
+		popmessage("%d %d %d %d", current_tilemap.linescroll_enable, current_tilemap.vertical_linescroll_enable, current_tilemap.linezoom_enable, current_tilemap.vertical_cell_scroll_enable);
+#endif
 
 	// check for vertical cell scroll enable (sonicjamj)
 	// TODO: it is unknown how this works with vertical linescroll enable too (it may not work?)
@@ -7105,8 +7107,10 @@ void saturn_state::vdp2_check_tilemap(bitmap_rgb32 &bitmap, const rectangle &cli
 		if(current_tilemap.colour_depth == 2 && !current_tilemap.bitmap_enable)
 			popmessage("2048 color mode used on a non-bitmap plane");
 
-//      if(VDP2_SCXDN0 || VDP2_SCXDN1 || VDP2_SCYDN0 || VDP2_SCYDN1)
-//          popmessage("Fractional part scrolling write");
+#if 0
+		if(VDP2_SCXDN0 || VDP2_SCXDN1 || VDP2_SCYDN0 || VDP2_SCYDN1)
+			popmessage("Fractional part scrolling write");
+#endif
 
 		/* capgen2 - Choh Makaimura (obviously) */
 		if(VDP2_MZCTL & 0x1f && POPMESSAGE_DEBUG)
@@ -7129,10 +7133,12 @@ void saturn_state::vdp2_check_tilemap(bitmap_rgb32 &bitmap, const rectangle &cli
 		if(VDP2_SFCCMD && POPMESSAGE_DEBUG)
 			popmessage("Special Color Calculation enable %04x",VDP2_SFCCMD);
 
+#if 0
 		/* cleopatr Transparent Shadow */
 		/* prettyx Back & Transparent Shadow*/
-		//if(VDP2_SDCTL & 0x0120)
-		//  popmessage("%s shadow select bit enabled",VDP2_SDCTL & 0x100 ? "Transparent" : "Back");
+		if(VDP2_SDCTL & 0x0120)
+			popmessage("%s shadow select bit enabled",VDP2_SDCTL & 0x100 ? "Transparent" : "Back");
+#endif
 
 		/* lengris3 bit 3 normal, bit 1 during battle field */
 		/* mslug bit 0 during gameplay */
@@ -7151,17 +7157,21 @@ void saturn_state::vdp2_check_tilemap(bitmap_rgb32 &bitmap, const rectangle &cli
 		if(VDP2_SCRCTL & 0x0101 && POPMESSAGE_DEBUG)
 			popmessage("Vertical cell scroll enable %04x",VDP2_SCRCTL);
 
+#if 0
 		/* magdrop3 0x200 -> color calculation window */
 		/* ideyusmj 0x0303 */
 		/* decathlt 0x088 */
 		/* sexyparo 0x2300 */
-//      if(VDP2_WCTLD & 0x2000)
-//          popmessage("Special window enabled %04x",VDP2_WCTLD);
+		if(VDP2_WCTLD & 0x2000)
+			popmessage("Special window enabled %04x",VDP2_WCTLD);
+#endif
 
+#if 0
 		/* shinfrc3u, aburner2 (doesn't make a proper use tho?) */
 		/* layersec */
-		//if(VDP2_W0LWE || VDP2_W1LWE)
-		//  popmessage("Line Window %s %08x enabled",VDP2_W0LWE ? "0" : "1",VDP2_W0LWTA);
+		if(VDP2_W0LWE || VDP2_W1LWE)
+			popmessage("Line Window %s %08x enabled",VDP2_W0LWE ? "0" : "1",VDP2_W0LWTA);
+#endif
 
 		/* draculax bits 2-4 */
 		/* acstrike bit 5 */
@@ -8393,7 +8403,7 @@ void saturn_state::vdp2_draw_back(bitmap_rgb32 &bitmap, const rectangle &cliprec
 
 	uint8_t interlace = (m_vdp2->get_lsmd() == 3)+1;
 
-//  popmessage("Back screen %08x %08x %08x",m_vdp2->get_bdclmd(),VDP2_BKCLMD,VDP2_BKTA);
+	//popmessage("Back screen %08x %08x %08x",m_vdp2->get_bdclmd(),VDP2_BKCLMD,VDP2_BKTA);
 
 	/* draw black if BDCLMD and DISP are cleared */
 	if(!(m_vdp2->get_bdclmd()) && !(m_vdp2->get_disp()))
@@ -9075,10 +9085,12 @@ void saturn_state::draw_sprites(bitmap_rgb32 &bitmap, const rectangle &cliprect,
 	// - but pukunpa (already) uses mode 1 and wants this enabled, mistake?
 	const bool sprite_window = VDP2_SPWINEN && sprite_type >= 2 && sprite_type <= 7;
 
-//  vdp2_apply_window_on_layer(mycliprect);
+	//vdp2_apply_window_on_layer(mycliprect);
 
-	//if (VDP2_SPWINEN)
-	//	popmessage("(%d %d) enable mask %d type %d | color %d alpha %d shadow %d", interlace_framebuffer, double_x,	sprite_window, sprite_type, sprite_color_mode, alpha_enabled, sprite_shadow);
+#if 0
+	if (VDP2_SPWINEN)
+		popmessage("(%d %d) enable mask %d type %d | color %d alpha %d shadow %d", interlace_framebuffer, double_x, sprite_window, sprite_type, sprite_color_mode, alpha_enabled, sprite_shadow);
+#endif
 
 	// TODO: reminder that this is an unfollowable snippet ...
 	if (interlace_framebuffer == 0 && double_x == 0 )

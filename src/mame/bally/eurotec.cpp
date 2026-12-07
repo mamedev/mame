@@ -176,7 +176,7 @@ ROM_END
 
 ROM_START( barons5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("114-s5.0_baron_cc.ic10", 0x00000, 0x80000, CRC(5f51c6f1) SHA1(b4c4da400f03ca240e52780fc47ae106430eb232))
+	ROM_LOAD16_WORD_SWAP("114-s5.0_baron_cc.ic10", 0x00000, 0x80000, CRC(5f51c6f1) SHA1(b4c4da400f03ca240e52780fc47ae106430eb232))
 ROM_END
 
 ROM_START( bbust )
@@ -187,7 +187,7 @@ ROM_END
 
 ROM_START( bclubs4 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("115-s4.0_beach_club.ic10", 0x00000, 0x80000, CRC(c12c324b) SHA1(aefd88280b296668c11e04e56343d68376dab559))
+	ROM_LOAD16_WORD_SWAP("115-s4.0_beach_club.ic10", 0x00000, 0x80000, CRC(c12c324b) SHA1(aefd88280b296668c11e04e56343d68376dab559))
 ROM_END
 
 ROM_START( belamis3 )
@@ -204,12 +204,12 @@ ROM_END
 
 ROM_START( briscs5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("066-s5.0_big_risc.ic10", 0x00000, 0x80000, CRC(51d2943d) SHA1(39662514516600aa6e9783d809725d70e665993d))
+	ROM_LOAD16_WORD_SWAP("066-s5.0_big_risc.ic10", 0x00000, 0x80000, CRC(51d2943d) SHA1(39662514516600aa6e9783d809725d70e665993d))
 ROM_END
 
 ROM_START( briscs6 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("066-s6.0_big_risc.ic10", 0x00000, 0x80000, CRC(145d8242) SHA1(14b92aa1a5ef660b9fbaa2a757dd75bf325a73da))
+	ROM_LOAD16_WORD_SWAP("066-s6.0_big_risc.ic10", 0x00000, 0x80000, CRC(145d8242) SHA1(14b92aa1a5ef660b9fbaa2a757dd75bf325a73da))
 ROM_END
 
 ROM_START( bjagas17 )
@@ -238,12 +238,12 @@ ROM_END
 
 ROM_START( carats5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("110-s5.0_carat.ic10", 0x00000, 0x80000, CRC(25a29153) SHA1(ff1d06f59b424475e8906212c46910988eea7efb))
+	ROM_LOAD16_WORD_SWAP("110-s5.0_carat.ic10", 0x00000, 0x80000, CRC(25a29153) SHA1(ff1d06f59b424475e8906212c46910988eea7efb))
 ROM_END
 
 ROM_START( coloss3 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("809-s3.0_colosseum.ic10", 0x00000, 0x80000, CRC(3530c4dd) SHA1(4986657f1bb47dbfb088755db9963cae05d243f7))
+	ROM_LOAD16_WORD_SWAP("809-s3.0_colosseum.ic10", 0x00000, 0x80000, CRC(3530c4dd) SHA1(4986657f1bb47dbfb088755db9963cae05d243f7))
 ROM_END
 
 ROM_START( daxxs4 )
@@ -260,12 +260,12 @@ ROM_END
 
 ROM_START( diakp2 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("087-p2.0_diamant_krone.ic10", 0x00000, 0x80000, CRC(e6895563) SHA1(ce583d3808792c8db2f060bcabaab5f4e724eeaf))
+	ROM_LOAD16_WORD_SWAP("087-p2.0_diamant_krone.ic10", 0x00000, 0x80000, CRC(e6895563) SHA1(ce583d3808792c8db2f060bcabaab5f4e724eeaf))
 ROM_END
 
 ROM_START( diaks5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("087-s5.0_diamant_krone.ic10", 0x00000, 0x80000, CRC(589f77b9) SHA1(6e4286b747666bbccddaabc65e67d312f90b3e39))
+	ROM_LOAD16_WORD_SWAP("087-s5.0_diamant_krone.ic10", 0x00000, 0x80000, CRC(589f77b9) SHA1(6e4286b747666bbccddaabc65e67d312f90b3e39))
 ROM_END
 
 ROM_START( duo )
@@ -306,7 +306,7 @@ ROM_END
 
 ROM_START( gigas5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("116-s5.0_giga_cc.ic10", 0x00000, 0x80000, CRC(de5c0f82) SHA1(b9fb1414f7f723d578ec8e147d14d57337ceeb7a))
+	ROM_LOAD16_WORD_SWAP("116-s5.0_giga_cc.ic10", 0x00000, 0x80000, CRC(de5c0f82) SHA1(b9fb1414f7f723d578ec8e147d14d57337ceeb7a))
 ROM_END
 
 ROM_START( glriasl4 )
@@ -341,7 +341,7 @@ ROM_END
 
 ROM_START( heroldp5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("017-p5.0_herold.ic10", 0x00000, 0x80000, CRC(4b4bbb1d) SHA1(210af251cce21314118edc14462c98adbe40d9e1))
+	ROM_LOAD16_WORD_SWAP("017-p5.0_herold.ic10", 0x00000, 0x80000, CRC(4b4bbb1d) SHA1(210af251cce21314118edc14462c98adbe40d9e1))
 ROM_END
 
 ROM_START( hslots5 )
@@ -358,7 +358,7 @@ ROM_END
 
 ROM_START( jetsets5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("002-s5.0_jet_set.ic10", 0x00000, 0x80000, CRC(70550802) SHA1(dcbc29b02f406c371cc38387f2fb683ab95f2ca0))
+	ROM_LOAD16_WORD_SWAP("002-s5.0_jet_set.ic10", 0x00000, 0x80000, CRC(70550802) SHA1(dcbc29b02f406c371cc38387f2fb683ab95f2ca0))
 ROM_END
 
 ROM_START( jjacksl )
@@ -384,17 +384,17 @@ ROM_END
 
 ROM_START( kingpp5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("004-p5.0_king_play.ic10", 0x00000, 0x80000, CRC(11e939f9) SHA1(cbacb4af6039e5526802138af1b93bb7e3b0bd72))
+	ROM_LOAD16_WORD_SWAP("004-p5.0_king_play.ic10", 0x00000, 0x80000, CRC(11e939f9) SHA1(cbacb4af6039e5526802138af1b93bb7e3b0bd72))
 ROM_END
 
 ROM_START( kingrp1 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("010-p1.0_king_royal.ic10", 0x00000, 0x80000, CRC(26ff62d6) SHA1(01ec80217f9f5e9a7138bb9067df598d3ab521f8))
+	ROM_LOAD16_WORD_SWAP("010-p1.0_king_royal.ic10", 0x00000, 0x80000, CRC(26ff62d6) SHA1(01ec80217f9f5e9a7138bb9067df598d3ab521f8))
 ROM_END
 
 ROM_START( lanzes5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("075_s5.0_lanzelot.ic10", 0x00000, 0x80000, CRC(1c84c158) SHA1(a4abda98a106a051d6f7ed358a32da2ea417a96f))
+	ROM_LOAD16_WORD_SWAP("075_s5.0_lanzelot.ic10", 0x00000, 0x80000, CRC(1c84c158) SHA1(a4abda98a106a051d6f7ed358a32da2ea417a96f))
 ROM_END
 
 ROM_START( limbos3 )
@@ -405,17 +405,17 @@ ROM_END
 
 ROM_START( lordp5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("072-p5.0_lord_cd.ic10", 0x00000, 0x80000, CRC(eedcadc2) SHA1(014658ba26768848f20f9a043b6bf01aabd8d6c9))
+	ROM_LOAD16_WORD_SWAP("072-p5.0_lord_cd.ic10", 0x00000, 0x80000, CRC(eedcadc2) SHA1(014658ba26768848f20f9a043b6bf01aabd8d6c9))
 ROM_END
 
 ROM_START( lords2 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("072-s2.0_lord_cd.ic10", 0x00000, 0x80000, CRC(c0f7088d) SHA1(ba60abae37319d814e73ba088f55f3a3e6e7fb46))
+	ROM_LOAD16_WORD_SWAP("072-s2.0_lord_cd.ic10", 0x00000, 0x80000, CRC(c0f7088d) SHA1(ba60abae37319d814e73ba088f55f3a3e6e7fb46))
 ROM_END
 
 ROM_START( lords5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("072-s5.0_lord_cd.ic10", 0x00000, 0x80000, CRC(c1edf488) SHA1(f08fd0d6598df510afff7ab860ce7b2794596cc2))
+	ROM_LOAD16_WORD_SWAP("072-s5.0_lord_cd.ic10", 0x00000, 0x80000, CRC(c1edf488) SHA1(f08fd0d6598df510afff7ab860ce7b2794596cc2))
 ROM_END
 
 ROM_START( luxxpro )
@@ -441,17 +441,17 @@ ROM_END
 
 ROM_START( mnrchp1 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("073-p1.0_monarch.ic10", 0x00000, 0x80000, CRC(272319ab) SHA1(767a2b76726221e9e5d11b82c98d13af84e4df87))
+	ROM_LOAD16_WORD_SWAP("073-p1.0_monarch.ic10", 0x00000, 0x80000, CRC(272319ab) SHA1(767a2b76726221e9e5d11b82c98d13af84e4df87))
 ROM_END
 
 ROM_START( mnrchp5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("073-p5.0_monarch.ic10", 0x00000, 0x80000, CRC(0e5a1c92) SHA1(c6280cf60c1ccfde95485054cb8750832848af3f))
+	ROM_LOAD16_WORD_SWAP("073-p5.0_monarch.ic10", 0x00000, 0x80000, CRC(0e5a1c92) SHA1(c6280cf60c1ccfde95485054cb8750832848af3f))
 ROM_END
 
 ROM_START( mnrchs6 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("073-s6.0_monarch.ic10", 0x00000, 0x80000, CRC(80d926bd) SHA1(875fb82657fa7417059ad3143fab34bac3e2b1ad))
+	ROM_LOAD16_WORD_SWAP("073-s6.0_monarch.ic10", 0x00000, 0x80000, CRC(80d926bd) SHA1(875fb82657fa7417059ad3143fab34bac3e2b1ad))
 ROM_END
 
 ROM_START( neons12 )
@@ -510,32 +510,32 @@ ROM_END
 
 ROM_START( rexsp5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("012-p5.0_rex_super.ic10", 0x00000, 0x80000, CRC(be851587) SHA1(e3c319addb774a3d647cb95e51fd13236bf592e6))
+	ROM_LOAD16_WORD_SWAP("012-p5.0_rex_super.ic10", 0x00000, 0x80000, CRC(be851587) SHA1(e3c319addb774a3d647cb95e51fd13236bf592e6))
 ROM_END
 
 ROM_START( roys4 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("112-s4.0_roy_cc.ic10", 0x00000, 0x80000, CRC(be851587) SHA1(e3c319addb774a3d647cb95e51fd13236bf592e6))
+	ROM_LOAD16_WORD_SWAP("112-s4.0_roy_cc.ic10", 0x00000, 0x80000, CRC(be851587) SHA1(e3c319addb774a3d647cb95e51fd13236bf592e6))
 ROM_END
 
 ROM_START( rrunp1 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("018-p1.0_round_runner.ic10", 0x00000, 0x80000, CRC(98c80a3a) SHA1(cfacef4461221f78179d9f39e4ab9aba680fea68))
+	ROM_LOAD16_WORD_SWAP("018-p1.0_round_runner.ic10", 0x00000, 0x80000, CRC(98c80a3a) SHA1(cfacef4461221f78179d9f39e4ab9aba680fea68))
 ROM_END
 
 ROM_START( scoots2 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("083-s2.0_scooter.ic10", 0x00000, 0x80000, CRC(c26c559d) SHA1(6044080d69b1cf84f86ec6149e093cac06bccfbb))
+	ROM_LOAD16_WORD_SWAP("083-s2.0_scooter.ic10", 0x00000, 0x80000, CRC(c26c559d) SHA1(6044080d69b1cf84f86ec6149e093cac06bccfbb))
 ROM_END
 
 ROM_START( sfires5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("035-s5.0_sunfire.ic10", 0x00000, 0x80000, CRC(40c63bd1) SHA1(080f1ef7c37477c4b470ffaa642053c3b882b984))
+	ROM_LOAD16_WORD_SWAP("035-s5.0_sunfire.ic10", 0x00000, 0x80000, CRC(40c63bd1) SHA1(080f1ef7c37477c4b470ffaa642053c3b882b984))
 ROM_END
 
 ROM_START( sjumpe6 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("001-e6.0_super_jump.ic10", 0x00000, 0x80000, CRC(547b8981) SHA1(8c2607d60bdf43a345c11b7624414357313b64fa))
+	ROM_LOAD16_WORD_SWAP("001-e6.0_super_jump.ic10", 0x00000, 0x80000, CRC(547b8981) SHA1(8c2607d60bdf43a345c11b7624414357313b64fa))
 ROM_END
 
 ROM_START( skys6 )
@@ -564,7 +564,7 @@ ROM_END
 
 ROM_START( smacs5 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("053-s5.0_super_mac.ic10", 0x00000, 0x80000, CRC(a4a7f756) SHA1(f04492ccd4f0d875170911a9d084e35bb763d2de))
+	ROM_LOAD16_WORD_SWAP("053-s5.0_super_mac.ic10", 0x00000, 0x80000, CRC(a4a7f756) SHA1(f04492ccd4f0d875170911a9d084e35bb763d2de))
 ROM_END
 
 ROM_START( texmex )
@@ -599,7 +599,7 @@ ROM_END
 
 ROM_START( twstiis3 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("126-s3.0_twister_ii.ic10", 0x00000, 0x80000, CRC(b57b2492) SHA1(307b6bb77d5cf3f72622cd1022ab79c8b9e57143))
+	ROM_LOAD16_WORD_SWAP("126-s3.0_twister_ii.ic10", 0x00000, 0x80000, CRC(b57b2492) SHA1(307b6bb77d5cf3f72622cd1022ab79c8b9e57143))
 ROM_END
 
 ROM_START( victoria )
@@ -610,7 +610,7 @@ ROM_END
 
 ROM_START( winds2 )
 	ROM_REGION( 0x100000, "maincpu", 0 )
-    ROM_LOAD16_WORD_SWAP("041-s2.0_windsor_041.ic10", 0x00000, 0x80000, CRC(e0b14dff) SHA1(71d7ae88cb58364fb7ca0a1f6f1729ed6b433f4a))
+	ROM_LOAD16_WORD_SWAP("041-s2.0_windsor_041.ic10", 0x00000, 0x80000, CRC(e0b14dff) SHA1(71d7ae88cb58364fb7ca0a1f6f1729ed6b433f4a))
 ROM_END
 
 ROM_START( winplay )
@@ -627,18 +627,18 @@ ROM_END
 
 } // anonymous namespace
 
-GAME(1997, sjumpe6, 		0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Super Jump (E6)",        MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
-GAME(1998, kingpp5, 		0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "King Play (P5)",         MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
-GAME(1998, kingrp1, 		0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "King Royal (P1)",        MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
-GAME(1998, rexsp5, 		    0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Rex Super (P5)",         MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
-GAME(1999, rrunp1, 		    0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Round Runner (P1)",      MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
-GAME(2000, heroldp5, 	    0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Herold (P5)",            MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
-GAME(2000, jetsets5,	    0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Jet Set (S5)",           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(1997, sjumpe6,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Super Jump (E6)",        MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(1998, kingpp5,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "King Play (P5)",         MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(1998, kingrp1,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "King Royal (P1)",        MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(1998, rexsp5,          0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Rex Super (P5)",         MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(1999, rrunp1,          0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Round Runner (P1)",      MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(2000, heroldp5,        0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Herold (P5)",            MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(2000, jetsets5,        0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Jet Set (S5)",           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2000, sfires5,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Sunfire (S5)",           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
-GAME(2001, carats5,		    0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Carat (S5)",             MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
-GAME(2001, diakp2,	   diaks5, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Diamant Krone (P2)",     MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
-GAME(2001, diaks5,		    0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Diamant Krone (S5)",     MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
-GAME(2001, lanzes5,		    0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Lanzelot (S5)",          MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(2001, carats5,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Carat (S5)",             MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(2001, diakp2,     diaks5, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Diamant Krone (P2)",     MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(2001, diaks5,          0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Diamant Krone (S5)",     MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(2001, lanzes5,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Lanzelot (S5)",          MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2001, limbos3,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Limbo (S3)",             MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2001, lordp5,     lords5, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Lord CD (P5)",           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2001, lords2,     lords5, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Lord CD (S2)",           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
@@ -647,14 +647,14 @@ GAME(2001, mnrchp1,   mnrchs6, b2, ballyw, ballyw_state, empty_init, ROT0, "Ball
 GAME(2001, mnrchp5,   mnrchs6, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Monarch (P5)",           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2001, mnrchs6,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Monarch (S6)",           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2001, scoots2,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Scooter (S2)",           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
-GAME(2001, smacs5,		    0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Super Mac (S5)",         MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(2001, smacs5,          0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Super Mac (S5)",         MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2001, winds2,          0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Windsor (S2)",           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2002, barons5,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Baron CC (S5)",          MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2002, bclubs4,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Beach Club (S4)",        MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2002, briscs5,   briscs6, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Big Risc (S5)",          MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2002, briscs6,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Big Risc (S6)",          MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2002, coloss3,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Colosseum (S3)",         MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
-GAME(2002, gigas5,		    0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Giga CC (S5)",           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME(2002, gigas5,          0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Giga CC (S5)",           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2002, machmehr,        0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Mach Mehr",              MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2002, qriscs4,         0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Quick Risc (S4)",        MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
 GAME(2002, roys4,           0, b2, ballyw, ballyw_state, empty_init, ROT0, "Bally Wulff", "Roy CC (S4)",            MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )

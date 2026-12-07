@@ -3,87 +3,87 @@
 
 /*  DT7 / Dynamic Trial 7 - Toaplan 1993 (prototype)
 
-	Notes:
+    Notes:
 
-	As this is a prototype game a number of features are incomplete or broken,
-	some of these have been verified against the code.  There are also some
-	debug features left in.
+    As this is a prototype game a number of features are incomplete or broken,
+    some of these have been verified against the code.  There are also some
+    debug features left in.
 
 -------------------------------------------------------------------------------------
 
-	- The coin support is broken on the prototype
+    - The coin support is broken on the prototype
 
-	The four coinage rate lookups at 0x2b09e / 0x2b0a8 / 0x2b0c6 / 0x2b0d0
-	encode displacements to the rate tables at 0x2b13c / 0x2b15c
+    The four coinage rate lookups at 0x2b09e / 0x2b0a8 / 0x2b0c6 / 0x2b0d0
+    encode displacements to the rate tables at 0x2b13c / 0x2b15c
 
-	These displacements no longer fit in the signed 8-bit (d8,PC,Xn) field
-	so instead invalid coinage values are fetched from surrounding code bytes.
+    These displacements no longer fit in the signed 8-bit (d8,PC,Xn) field
+    so instead invalid coinage values are fetched from surrounding code bytes.
 
     Batsugun ships the identical routine with its tables still in reach
-	Every dt7 lookup misses its table by exactly 0x100.
+    Every dt7 lookup misses its table by exactly 0x100.
 
-	The following ROM patch can be used to fix the coinage behavior.
+    The following ROM patch can be used to fix the coinage behavior.
 
-	u16 *rom = reinterpret_cast<u16 *>(memregion("maincpu")->base());
-	for (int i = 0; i < 16; i++)
-		rom[0x2b11c / 2 + i] += 0x100; // 0x2b13c / 0x2b15c rate tables
-	rom[0x2abdc / 2] += 0x100; // cmpi.w #$10 -> #$110 (Europe entry)
+    u16 *rom = reinterpret_cast<u16 *>(memregion("maincpu")->base());
+    for (int i = 0; i < 16; i++)
+        rom[0x2b11c / 2 + i] += 0x100; // 0x2b13c / 0x2b15c rate tables
+    rom[0x2abdc / 2] += 0x100; // cmpi.w #$10 -> #$110 (Europe entry)
 
     For the USA regions the 'Discount Coin' setting bypasses the coinage
-	table entirely and hardcodes the game to 2 coins / 1 credit
+    table entirely and hardcodes the game to 2 coins / 1 credit
 
 
-	- Game hangs at title if "Handle, 2 Pedals & Buttons" mode is selected
+    - Game hangs at title if "Handle, 2 Pedals & Buttons" mode is selected
 
-	Does this prototype support the alt control method? there's code for
-	reading these devices in the ROM.
+    Does this prototype support the alt control method? there's code for
+    reading these devices in the ROM.
 
-	- Game at hangs car selection if "Goal De Shi-Nu" mode is selected
+    - Game at hangs car selection if "Goal De Shi-Nu" mode is selected
 
-	This might require linked cabinet support, it is unknown if the link
-	feature is complete in the prototype code.
+    This might require linked cabinet support, it is unknown if the link
+    feature is complete in the prototype code.
 
-	- If Invincibility mode is turned on the game also shows debug markers
-	  on the track, and has a very crude level selection (intentional
-	  behavior)
+    - If Invincibility mode is turned on the game also shows debug markers
+      on the track, and has a very crude level selection (intentional
+      behavior)
 
-	- The Palette Bar screen tiles sometimes get corrupted when entering
-	  service mode (TODO: check if this is a problem with the CPU comms)
+    - The Palette Bar screen tiles sometimes get corrupted when entering
+      service mode (TODO: check if this is a problem with the CPU comms)
 
-	- The arrow for the Service menu is shown on screen 2, but the text
-	  is not (TODO: check if this is just a problem in the prototype code)
+    - The arrow for the Service menu is shown on screen 2, but the text
+      is not (TODO: check if this is just a problem in the prototype code)
 
 -------------------------------------------------------------------------------------
 
-	Hidden Region Selection:
+    Hidden Region Selection:
 
-	Much like Fixeight, The region (title, notice screen and license text) come
-	from byte 2 of the EEPROM and can be rewritten with a hidden operator combo.
-	Only the factory default EEPROM is supported; the game initializes a blank
-	EEPROM to region 0 (Korea).  To change the region use the combo, exactly as
-	on real hardware:
+    Much like Fixeight, The region (title, notice screen and license text) come
+    from byte 2 of the EEPROM and can be rewritten with a hidden operator combo.
+    Only the factory default EEPROM is supported; the game initializes a blank
+    EEPROM to region 0 (Korea).  To change the region use the combo, exactly as
+    on real hardware:
 
-	in the CONFIGURATION page of service mode
+    in the CONFIGURATION page of service mode
 
-	hold 2P START plus the 1P buttons encoding the region value
-	SHOT1 = +1
-	SHOT2 = +2
-	SHOT3 = +4
-	1P START = +8
+    hold 2P START plus the 1P buttons encoding the region value
+    SHOT1 = +1
+    SHOT2 = +2
+    SHOT3 = +4
+    1P START = +8
 
-	then toggle the test switch to save.
-	Values:
-	0/1 Korea (Car Fighting title)
-	2/3 Hong Kong
-	4/5 Taiwan
-	6/7 Southeast Asia
-	8/9 Europe
-	a/b USA
-	c/d invalid
-	e/f Japan
+    then toggle the test switch to save.
+    Values:
+    0/1 Korea (Car Fighting title)
+    2/3 Hong Kong
+    4/5 Taiwan
+    6/7 Southeast Asia
+    8/9 Europe
+    a/b USA
+    c/d invalid
+    e/f Japan
 
-	Even values give a Taito license string, except for Japan where
-	the odd value does
+    Even values give a Taito license string, except for Japan where
+    the odd value does
 
 -------------------------------------------------------------------------------------
 

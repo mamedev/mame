@@ -82,7 +82,7 @@ public:
 
 	uint8_t m_xo;
 	uint8_t m_rxd[3];
-	
+
 	void compucolor2(machine_config &config) ATTR_COLD;
 	void compucolor2a(machine_config &config) ATTR_COLD;
 	void compucolor2_io(address_map &map) ATTR_COLD;

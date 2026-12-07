@@ -20,16 +20,16 @@ copyright-holders: Roberto Fresca
 	<element name="red_btn" defstate="0">
 		<rect state="0"><color red="0.18" green="0.02" blue="0.02" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
 		<rect state="1"><color red="0.48" green="0.04" blue="0.04" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
-		
+
 		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.04" y="0.04" width="0.92" height="0.92" /></rect>
-		
+
 		<!-- button face -->
 		<rect state="0"><color red="0.38" green="0.02" blue="0.02" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
-		<rect state="1"><color red="0.85" green="0.0" blue="0.0" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect> 
-		
+		<rect state="1"><color red="0.85" green="0.0" blue="0.0" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+
 		<!-- button face reflection -->
-		<rect state="0"><color red="0.44" green="0.08" blue="0.08" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect> 
-		<rect state="1"><color red="1.0" green="0.3" blue="0.3" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect> 
+		<rect state="0"><color red="0.44" green="0.08" blue="0.08" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+		<rect state="1"><color red="1.0" green="0.3" blue="0.3" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
 	</element>
 
 	<!-- Orange button -->
@@ -54,11 +54,11 @@ copyright-holders: Roberto Fresca
 		<rect state="1"><color red="0.35" green="0.35" blue="0.35" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
 
 		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.04" y="0.04" width="0.92" height="0.92" /></rect>
-		
+
 		<!-- button face -->
 		<rect state="0"><color red="0.12" green="0.12" blue="0.12" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
 		<rect state="1"><color red="0.75" green="0.75" blue="0.75" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
-		
+
 		<!-- button face reflection -->
 		<rect state="0"><color red="0.16" green="0.16" blue="0.16" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
 		<rect state="1"><color red="1.0" green="1.0" blue="1.0" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
@@ -118,38 +118,38 @@ copyright-holders: Roberto Fresca
 		<!-- Top row -->
 		<element name="lamp2" ref="orange_btn" inputtag="IN0-2" inputmask="0x01"><bounds x="0.25" y="3.13" width="0.50" height="0.24" /></element>
 		<element ref="txt_hold"><bounds x="0.30" y="3.17" width="0.40" height="0.16" /></element>
-		
+
 		<element name="lamp2" ref="orange_btn" inputtag="IN0-2" inputmask="0x02"><bounds x="0.85" y="3.13" width="0.50" height="0.24" /></element>
 		<element ref="txt_hold"><bounds x="0.90" y="3.17" width="0.40" height="0.16" /></element>
-		
+
 		<element name="lamp2" ref="orange_btn" inputtag="IN0-2" inputmask="0x04"><bounds x="1.45" y="3.13" width="0.50" height="0.24" /></element>
 		<element ref="txt_hold"><bounds x="1.50" y="3.17" width="0.40" height="0.16" /></element>
-		
+
 		<element name="lamp2" ref="orange_btn" inputtag="IN0-2" inputmask="0x08"><bounds x="2.05" y="3.13" width="0.50" height="0.24" /></element>
 		<element ref="txt_hold"><bounds x="2.10" y="3.17" width="0.40" height="0.16" /></element>
-		
+
 		<element name="lamp2" ref="orange_btn" inputtag="IN0-2" inputmask="0x10"><bounds x="2.65" y="3.13" width="0.50" height="0.24" /></element>
 		<element ref="txt_hold"><bounds x="2.70" y="3.17" width="0.40" height="0.16" /></element>
-		
+
 		<element name="lamp2" ref="red_btn" inputtag="IN0-0" inputmask="0x10"><bounds x="3.25" y="3.13" width="0.50" height="0.24" /></element>
 		<element ref="txt_cancel"><bounds x="3.30" y="3.17" width="0.40" height="0.16" /></element>
 
 		<!-- Middle row -->
 		<element name="lamp3" ref="white_btn" inputtag="IN0-1" inputmask="0x04"><bounds x="0.25" y="3.45" width="0.50" height="0.24" /></element>
 		<element ref="txt_take"><bounds x="0.30" y="3.49" width="0.40" height="0.16" /></element>
-		
+
 		<element name="lamp4" ref="white_btn" inputtag="IN0-1" inputmask="0x10"><bounds x="0.85" y="3.45" width="0.50" height="0.24" /></element>
 		<element ref="txt_small"><bounds x="0.90" y="3.49" width="0.40" height="0.16" /></element>
-		
+
 		<element name="lamp0" ref="red_btn" inputtag="IN0-0" inputmask="0x01"><bounds x="1.45" y="3.45" width="0.50" height="0.24" /></element>
 		<element ref="txt_bet"><bounds x="1.50" y="3.49" width="0.40" height="0.16" /></element>
-		
+
 		<element name="lamp4" ref="white_btn" inputtag="IN0-1" inputmask="0x08"><bounds x="2.05" y="3.45" width="0.50" height="0.24" /></element>
 		<element ref="txt_big"><bounds x="2.10" y="3.49" width="0.40" height="0.16" /></element>
-		
+
 		<element name="lamp3" ref="white_btn" inputtag="IN0-0" inputmask="0x04"><bounds x="2.65" y="3.45" width="0.50" height="0.24" /></element>
 		<element ref="txt_dup"><bounds x="2.70" y="3.49" width="0.40" height="0.16" /></element>
-		
+
 		<element name="lamp1" ref="red_btn" inputtag="IN0-0" inputmask="0x08"><bounds x="3.25" y="3.45" width="0.50" height="0.24" /></element>
 		<element ref="txt_deal"><bounds x="3.30" y="3.49" width="0.40" height="0.16" /></element>
 

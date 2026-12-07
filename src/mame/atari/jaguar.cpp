@@ -466,8 +466,8 @@ void jaguarcd_state::machine_reset()
 {
 	jaguar_state::machine_reset();
 
-	m_butch_cmd_index = 0;
-	m_butch_cmd_size = 1;
+//  m_butch_cmd_index = 0;
+//  m_butch_cmd_size = 1;
 }
 
 
@@ -1296,206 +1296,11 @@ void jaguar_state::jag_gpu_dsp_map(address_map &map)
 	map(0x800000, 0xdfffff).rom().region("cart", 0);
 }
 
-/*
-CD-Rom emulation, chip codename Butch (the HW engineer was definitely obsessed with T&J somehow ...)
-TODO: this needs to be device-ized, of course ...
+//uint16_t jaguar_state::gpu_ram_r16(offs_t offset){ if (!(offset&1)) { return gpu_ram_r(offset>>1) >> 16;  } else { return gpu_ram_r(offset>>1); } }
+//void jaguar_state::gpu_ram_w16(offs_t offset, uint16_t data, uint16_t mem_mask){ if (!(offset&1)) { gpu_ram_w(offset>>1, data << 16, mem_mask << 16); } else { gpu_ram_w(offset>>1, data, mem_mask); } }
 
-[0x00]: irq register
-(R)
--x-- ---- ---- ---- CD uncorrectable data error pending
---x- ---- ---- ---- Response from CD drive pending
----x ---- ---- ---- Command to CD drive pending
----- x--- ---- ---- Subcode data pending
----- -x-- ---- ---- Frame pending
----- --x- ---- ---- CD data FIFO half-full flag pending
-(W)
----- ---- -x-- ---- CIRC failure irq
----- ---- --x- ---- CD module command RX buffer full irq
----- ---- ---x ---- CD module command TX buffer empty irq
----- ---- ---- x--- Enable pre-set subcode time-match found irq
----- ---- ---- -x-- Enable CD subcode frame-time irq
----- ---- ---- --x- Enable CD data FIFO half full irq
----- ---- ---- ---x set to enable irq
-[0x04]: DSA control register
-[0x0a]: DSA TX/RX data (sends commands with this)
-    0x01 Play Title (?)
-    0x02 Stop
-    0x03 Read TOC
-    0x04 Pause
-    0x05 Unpause
-    0x09 Get Title Len
-    0x0a Open Tray
-    0x0b Close Tray
-    0x0d Get Comp Time
-    0x10 Goto ABS Min
-    0x11 Goto ABS Sec
-    0x12 Goto ABS Frame
-    0x14 Read Long TOC
-    0x15 Set Mode
-    0x16 Get Error
-    0x17 Clear Error
-    0x18 Spin Up
-    0x20 Play AB Min
-    0x21 Play AB Sec
-    0x22 Play AB Frame
-    0x23 Stop AB Min
-    0x24 Stop AB Sec
-    0x25 Stop AB Frame
-    0x26 AB Release
-    0x50 Get Disc Status
-    0x51 Set Volume
-    0x54 Get Maxsession
-    0x70 Set DAC mode (?)
-    0xa0-0xaf User Define (???)
-    0xf0 Service
-    0xf1 Sledge
-    0xf2 Focus
-    0xf3 Turntable
-    0xf4 Radial
-
-[0x10]: I2S bus control register
-[0x14]: CD subcode control register
-[0x18]: Subcode data register A
-[0x1C]: Subcode data register B
-[0x20]: Subcode time and compare enable
-[0x24]: I2S FIFO data
-[0x28]: I2S FIFO data (old)
-[0x2c]: EEPROM access, splash screen changes depending on what's there
-
-*/
-
-uint16_t jaguarcd_state::butch_regs_r16(offs_t offset){ if (!(offset&1)) { return butch_regs_r(offset>>1) >> 16;  } else { return butch_regs_r(offset>>1); } }
-void jaguarcd_state::butch_regs_w16(offs_t offset, uint16_t data, uint16_t mem_mask){ if (!(offset&1)) { butch_regs_w(offset>>1, data << 16, mem_mask << 16); } else { butch_regs_w(offset>>1, data, mem_mask); } }
-
-uint32_t jaguarcd_state::butch_regs_r(offs_t offset, uint32_t mem_mask)
-{
-	switch(offset*4)
-	{
-		case 8: //DS DATA
-			//m_butch_regs[0] &= ~0x2000;
-			return m_butch_cmd_response[(m_butch_cmd_index++) % m_butch_cmd_size];
-		case 0x2c:
-		{
-			return m_eeprom->do_read() << 3;
-		}
-	}
-
-	return m_butch_regs[offset];
-}
-
-void jaguarcd_state::butch_regs_w(offs_t offset, uint32_t data, uint32_t mem_mask)
-{
-	COMBINE_DATA(&m_butch_regs[offset]);
-
-	switch(offset*4)
-	{
-		case 8: //DS DATA
-			switch((m_butch_regs[offset] & 0xff00) >> 8)
-			{
-				case 0x03: // Read TOC
-				{
-					if(!m_cdrom->exists()) // No disc
-					{
-						m_butch_cmd_response[0] = 0x400;
-						m_butch_regs[0] |= 0x2000;
-						m_butch_cmd_index = 0;
-						m_butch_cmd_size = 1;
-						return;
-					}
-					if(m_butch_regs[offset] & 0xff) // Multi Session CD, TODO
-					{
-						m_butch_cmd_response[0] = 0x0029; // illegal value
-						m_butch_regs[0] |= 0x2000;
-						m_butch_cmd_index = 0;
-						m_butch_cmd_size = 1;
-						return;
-					}
-
-					uint32_t msf = m_cdrom->get_track_start(0) + 150;
-
-					/* first track number */
-					m_butch_cmd_response[0] = 0x2000 | 1;
-					/* last track number */
-					m_butch_cmd_response[1] = 0x2100 | m_cdrom->get_last_track();
-
-					/* start of first track minutes */
-					m_butch_cmd_response[2] = 0x2200 | ((msf / 60) / 60);
-					/* start of first track seconds */
-					m_butch_cmd_response[3] = 0x2300 | (msf / 60) % 60;
-					/* start of first track frame */
-					m_butch_cmd_response[4] = 0x2400 | (msf % 75);
-					m_butch_regs[0] |= 0x2000;
-					m_butch_cmd_index = 0;
-					m_butch_cmd_size = 5;
-					break;
-				}
-
-				case 0x14: // Read Long TOC
-				{
-					if(!m_cdrom->exists()) // No disc
-					{
-						m_butch_cmd_response[0] = 0x400;
-						m_butch_regs[0] |= 0x2000;
-						m_butch_cmd_index = 0;
-						m_butch_cmd_size = 1;
-						return;
-					}
-
-					int ntrks = m_cdrom->get_last_track();
-
-					for(int i=0;i<ntrks;i++)
-					{
-						uint32_t msf = m_cdrom->get_track_start(i) + 150;
-
-						/* track number */
-						m_butch_cmd_response[i*5+0] = 0x6000 | (i+1);
-						/* attributes (?) */
-						m_butch_cmd_response[i*5+1] = 0x6100 | 0x00;
-
-						/* start of track minutes */
-						m_butch_cmd_response[i*5+2] = 0x6200 | ((msf / 60) / 60);
-						/* start of track seconds */
-						m_butch_cmd_response[i*5+3] = 0x6300 | (msf / 60) % 60;
-						/* start of track frame */
-						m_butch_cmd_response[i*5+4] = 0x6400 | (msf % 75);
-					}
-					m_butch_regs[0] |= 0x2000;
-					m_butch_cmd_index = 0;
-					m_butch_cmd_size = 5*ntrks;
-					break;
-				}
-
-				case 0x15: // Set Mode
-					m_butch_regs[0] |= 0x2000;
-					m_butch_cmd_response[0] = 0x1700 | (m_butch_regs[offset] & 0xff);
-					m_butch_cmd_index = 0;
-					m_butch_cmd_size = 1;
-					break;
-
-				case 0x70: // Set DAC Mode
-					m_butch_regs[0] |= 0x2000;
-					m_butch_cmd_response[0] = 0x7000 | (m_butch_regs[offset] & 0xff);
-					m_butch_cmd_index = 0;
-					m_butch_cmd_size = 1;
-					break;
-
-				default:
-					logerror("%04x CMD\n", m_butch_regs[offset]);
-					break;
-			}
-			break;
-		case 0x2c:
-			if (ACCESSING_BITS_0_7)
-			{
-				m_eeprom->di_write(BIT(data, 2));
-				m_eeprom->clk_write(BIT(data, 1));
-				m_eeprom->cs_write(BIT(data, 0));
-			}
-			break;
-		default:
-			break;
-	}
-}
+uint16_t jaguarcd_state::butch_regs_r16(offs_t offset, uint16_t mem_mask) { if (!(offset & 1)) { return m_butch->iobus_r(offset >> 1, mem_mask << 16) >> 16;  } else { return m_butch->iobus_r(offset >> 1, mem_mask); } }
+void jaguarcd_state::butch_regs_w16(offs_t offset, uint16_t data, uint16_t mem_mask) { if (!(offset & 1)) { m_butch->iobus_w(offset >> 1, data << 16, mem_mask << 16); } else { m_butch->iobus_w(offset >> 1, data, mem_mask); } }
 
 uint32_t jaguarcd_state::cd_bios_r(address_space &space, offs_t offset)
 {
@@ -1521,7 +1326,7 @@ void jaguarcd_state::jagcd_gpu_dsp_map(address_map &map)
 {
 	console_base_gpu_map(map);
 	map(0x800000, 0x83ffff).r(FUNC(jaguarcd_state::cd_bios_r));
-	map(0xdfff00, 0xdfff3f).rw(FUNC(jaguarcd_state::butch_regs_r), FUNC(jaguarcd_state::butch_regs_w));
+	map(0xdfff00, 0xdfff3f).rw(m_butch, FUNC(jagcd_butch_device::iobus_r), FUNC(jagcd_butch_device::iobus_w));
 }
 
 
@@ -1835,8 +1640,7 @@ void jaguar_state::video_config(machine_config &config, const XTAL clock)
 	// TODO: Tom
 	// TODO: Jerry
 	// TODO: Object Processor
-
-	JAG_BLITTER(config, m_blitter, clock);
+	// TODO: Blitter
 }
 
 void jaguar_state::cojagr3k(machine_config &config)
@@ -1947,7 +1751,7 @@ void jaguarcd_state::jaguarcd(machine_config &config)
 
 	m_dsp->set_addrmap(AS_PROGRAM, &jaguarcd_state::jagcd_gpu_dsp_map);
 
-	CDROM(config, "cdrom").set_interface("cdrom");
+	JAGCD_BUTCH(config, m_butch, 0);
 
 	// TODO: software list, requires multisession support first
 }

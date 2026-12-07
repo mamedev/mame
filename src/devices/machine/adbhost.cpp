@@ -1,46 +1,46 @@
 // license:BSD-3-Clause
 // copyright-holders:R. Belmont
 /*
-	adbhost.cpp - Apple Desktop Bus host HLE mix-in
-	by R. Belmont
+    adbhost.cpp - Apple Desktop Bus host HLE mix-in
+    by R. Belmont
 
-	A mix-in to allow host devices to speak ADB without reimplementing
-	the protocol themselves.
+    A mix-in to allow host devices to speak ADB without reimplementing
+    the protocol themselves.
 
-	Intended for two users: the M68HC05PGE microcontroller in the Duos,
-	and the "ADB Cell" in Heathrow/Paddington.  And maybe also NeXT machines
-	with ADB.
+    Intended for two users: the M68HC05PGE microcontroller in the Duos,
+    and the "ADB Cell" in Heathrow/Paddington.  And maybe also NeXT machines
+    with ADB.
 
-	Things you'll want to call:
-	  adb_host_reset()            drive the reset pulse; adb_host_reset_done()
-								  fires when the line is released again
-	  adb_host_command(cmd)       start a transaction (only when idle):
-								  attention, sync, command byte, stop bit, then
-								  a Listen turnaround, a Talk response wait or
-								  nothing, according to the command's op bits
-	  adb_host_listen_data_w(b)   load the holding register with the next
-								  Listen data byte; false = holding full
-	  adb_host_abort()            release the line and go idle, no callbacks
-	  adb_host_line_w(state)      the bus line changed
+    Things you'll want to call:
+      adb_host_reset()            drive the reset pulse; adb_host_reset_done()
+                                  fires when the line is released again
+      adb_host_command(cmd)       start a transaction (only when idle):
+                                  attention, sync, command byte, stop bit, then
+                                  a Listen turnaround, a Talk response wait or
+                                  nothing, according to the command's op bits
+      adb_host_listen_data_w(b)   load the holding register with the next
+                                  Listen data byte; false = holding full
+      adb_host_abort()            release the line and go idle, no callbacks
+      adb_host_line_w(state)      the bus line changed
 
-	Overrides you can/should implement:
-	  adb_host_drive_line(state)  drive or release the bus
-	  adb_host_tx_empty()         the holding register is free: after the
-								  command byte is accepted and after every
-								  holding -> shift register transfer
-	  adb_host_listen_more()      asked at a Listen byte boundary when the
-								  holding register is empty: true = wait for
-								  more data, false = send the stop bit
-	  adb_host_command_sent(srq)  the command's stop bit has been released;
-								  srq = a device kept the line low
-	  adb_host_rx_byte(b)         a Talk data byte arrived; false = the owner
-								  cannot take it (the transaction ends OVERRUN)
-	  adb_host_transaction_done(status)
-	  adb_host_reset_done()
+    Overrides you can/should implement:
+      adb_host_drive_line(state)  drive or release the bus
+      adb_host_tx_empty()         the holding register is free: after the
+                                  command byte is accepted and after every
+                                  holding -> shift register transfer
+      adb_host_listen_more()      asked at a Listen byte boundary when the
+                                  holding register is empty: true = wait for
+                                  more data, false = send the stop bit
+      adb_host_command_sent(srq)  the command's stop bit has been released;
+                                  srq = a device kept the line low
+      adb_host_rx_byte(b)         a Talk data byte arrived; false = the owner
+                                  cannot take it (the transaction ends OVERRUN)
+      adb_host_transaction_done(status)
+      adb_host_reset_done()
 
-	Important:
-	  - adb_host_drive_line() may re-enter adb_host_line_w(), so the phase
-		and timer are always set before the line is driven.
+    Important:
+      - adb_host_drive_line() may re-enter adb_host_line_w(), so the phase
+        and timer are always set before the line is driven.
 */
 
 #include "emu.h"

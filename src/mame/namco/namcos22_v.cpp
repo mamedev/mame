@@ -1642,53 +1642,53 @@ void namcos22s_state::draw_sprites()
 	{
 		/*
 		src[0]
-			xxxx.xxxx.xxxx.xxxx  x pos
+		    xxxx.xxxx.xxxx.xxxx  x pos
 
 		src[1]
-			xxxx.xxxx.xxxx.xxxx  y pos
+		    xxxx.xxxx.xxxx.xxxx  y pos
 
 		src[2]
-			xxxx.xxxx.xxxx.xxxx  x size
+		    xxxx.xxxx.xxxx.xxxx  x size
 
 		src[3]
-			xxxx.xxxx.xxxx.xxxx  y size
+		    xxxx.xxxx.xxxx.xxxx  y size
 
 		src[4]
-			xxxx.x---.----.----  unused
-			----.-xxx.----.----  clip target
-			----.----.xxxx.xxxx  linktype
+		    xxxx.x---.----.----  unused
+		    ----.-xxx.----.----  clip target
+		    ----.----.xxxx.xxxx  linktype
 
 		src[5]
-			xxxx.xx--.----.----  no function(?) - 0x400 set in airco22b(invisible sprite)
-			----.--x-.----.----  right justify
-			----.---x.----.----  bottom justify
-			----.----.x---.----  flipx
-			----.----.-xxx.----  cols
-			----.----.----.x---  flipy
-			----.----.----.-xxx  rows
+		    xxxx.xx--.----.----  no function(?) - 0x400 set in airco22b(invisible sprite)
+		    ----.--x-.----.----  right justify
+		    ----.---x.----.----  bottom justify
+		    ----.----.x---.----  flipx
+		    ----.----.-xxx.----  cols
+		    ----.----.----.x---  flipy
+		    ----.----.----.-xxx  rows
 
 		src[6]
-			xxxx.xxxx.xxxx.xxxx  tile number
+		    xxxx.xxxx.xxxx.xxxx  tile number
 
 		src[7]
-			xxxx.xxxx.----.----  alpha
-			----.----.xxxx.xxxx  no function(?) - set in timecris when increasing alpha, it's probably not 16bit
+		    xxxx.xxxx.----.----  alpha
+		    ----.----.xxxx.xxxx  no function(?) - set in timecris when increasing alpha, it's probably not 16bit
 
 		attr[0]
-			xxxx.xxxx.----.----  unused
-			----.----.xxxx.xxxx  z pos (high)
+		    xxxx.xxxx.----.----  unused
+		    ----.----.xxxx.xxxx  z pos (high)
 
 		attr[1]
-			xxxx.xxxx.xxxx.xxxx  z pos (low)
+		    xxxx.xxxx.xxxx.xxxx  z pos (low)
 
 		attr[2]
-			xxxx.xxxx.----.----  unused
-			----.----.x---.----  cz enable
-			----.----.-xxx.xxxx  color
+		    xxxx.xxxx.----.----  unused
+		    ----.----.x---.----  cz enable
+		    ----.----.-xxx.xxxx  color
 
 		attr[3]
-			xxxx.xxxx.----.----  unknown flags? - set in airco22b(0x7/0x1, invisible sprite), propcycl score hinge(0xff), cybrcycc at boot(0x2b)
-			----.----.xxxx.xxxx  cz factor (fog aka depth cueing)
+		    xxxx.xxxx.----.----  unknown flags? - set in airco22b(0x7/0x1, invisible sprite), propcycl score hinge(0xff), cybrcycc at boot(0x2b)
+		    ----.----.xxxx.xxxx  cz factor (fog aka depth cueing)
 		*/
 		int xpos = src[0] - deltax;
 		int ypos = (src[1]) - deltay;

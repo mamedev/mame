@@ -17,6 +17,7 @@
 #include "cpu/drcuml.h"
 
 #include <memory>
+#include <span>
 #include <vector>
 #include <utility>
 
@@ -80,7 +81,9 @@ private:
 
 	// recompiling functions
 	void compile_block(u8 mode, u16 pc);
-	code_handle_pair compile_do_loop(compiler_state &compiler, u16 pcbase, opcode_desc const &loop_description);
+	code_handle_pair compile_do_loop(u8 mode, u8 auc_value, u16 pcbase, std::span<u16 const> opcodes);
+	code_handle_pair compile_do_loop(compiler_state &compiler, std::span<opcode_desc const> descriptions);
+	code_handle_pair compile_do_loop(loop_info &info, std::span<opcode_desc const> descriptions);
 	void compile_instruction(compiler_state &compiler, drcuml_block &block, opcode_desc const &description);
 	void reset_cache();
 	void compile_static_helpers();
@@ -107,6 +110,7 @@ private:
 	void compile_f1_store_y_y(compiler_state &compiler, drcuml_block &block, opcode_desc const &description);
 	void compile_f1_move_z_y(compiler_state &compiler, drcuml_block &block, opcode_desc const &description);
 	void compile_f1_move_z_at(compiler_state &compiler, drcuml_block &block, opcode_desc const &description);
+	void compile_f1_move_z_y_load_x_pt(compiler_state &compiler, drcuml_block &block, opcode_desc const &description);
 
 	// common operations
 	void generate_update_pc(compiler_state &compiler, drcuml_block &block, uml::parameter value);

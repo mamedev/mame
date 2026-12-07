@@ -4,7 +4,7 @@
 
     Commodore VIC-1515 Printer emulation
 
-	(Seikosha GP 80 with modified controller PCB)
+    (Seikosha GP 80 with modified controller PCB)
 
 **********************************************************************/
 
@@ -89,16 +89,16 @@ void vic1515_device::p1_w(uint8_t data)
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P10		_PIN
-		P11		_LFC
-		P12		_HC
-		P13		_MOT
-		P14
-		P15		_ER
-		P16		_DOF
-		P17		_DPL
+	    P10     _PIN
+	    P11     _LFC
+	    P12     _HC
+	    P13     _MOT
+	    P14
+	    P15     _ER
+	    P16     _DOF
+	    P17     _DPL
 
 	*/
 
@@ -126,23 +126,23 @@ uint8_t vic1515_device::p2_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P20		A8
-		P21		A9
-		P22		A10
-		P23		A11
-		P24		HOME
-		P25		_TEST
-		P26		4/5
-		P27		ATN
+	    P20     A8
+	    P21     A9
+	    P22     A10
+	    P23     A11
+	    P24     HOME
+	    P25     _TEST
+	    P26     4/5
+	    P27     ATN
 
 	*/
 
 	u8 data = 0x00;
-	
+
 	data |= m_printer->home_r() << 4;
-	
+
 	u8 sds = m_sds->read();
 	bool const test_mode = (sds == 2);
 	bool const addr5 = (sds == 1);

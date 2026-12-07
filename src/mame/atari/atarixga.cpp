@@ -722,7 +722,7 @@ void atari_136094_0004a_device::write16(offs_t offset, uint16_t data)
 	{
 		/*
 		The protection device must perform the transformations shown below
-		
+
 		0x2694 -> 0xbcc8 (Sauron, Diablo)
 		0x6ee0 -> 0xaed5 (Blizzard, Talon)
 		0x34f7 -> 0x9d79 (Chaos)

@@ -32,6 +32,9 @@ public:
 		return (fdc_setting) | (m_sdip_ram[2] & 0x7c) | (0 << 7);
 	}
 
+	// pc9821ap2 stealth SRAM
+	bool cg_access_r() { return BIT(m_sdip_ram[10], 2); }
+
 protected:
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
@@ -46,7 +49,7 @@ private:
 };
 
 class pc98_ext_sdip_device : public device_t,
-						     public device_nvram_interface
+							 public device_nvram_interface
 {
 public:
 	pc98_ext_sdip_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
@@ -58,9 +61,12 @@ public:
 
 	// legacy i/f
 	// TODO: as above applied to the newer format
-//	ioport_value dsw1_r() { return m_sdip_ram[0] | 1; }
-//	ioport_value dsw2_r() { return (m_sdip_ram[1] & 0xef) | (BIT(m_sdip_ram[3], 5) << 4); }
-//	ioport_value dsw3_r() { return (fdc_setting) | (m_sdip_ram[2] & 0x7c) | (0 << 7); }
+//  ioport_value dsw1_r() { return m_sdip_ram[0] | 1; }
+//  ioport_value dsw2_r() { return (m_sdip_ram[1] & 0xef) | (BIT(m_sdip_ram[3], 5) << 4); }
+//  ioport_value dsw3_r() { return (fdc_setting) | (m_sdip_ram[2] & 0x7c) | (0 << 7); }
+
+	// TODO: assumed and unconfirmed
+	bool cg_access_r() { return BIT(m_sdip_ram[6], 2); }
 
 protected:
 	virtual void device_start() override ATTR_COLD;
@@ -73,6 +79,7 @@ private:
 	u8 m_sdip_ram[0x100];
 	const u16 m_sdip_size = 0x100;
 	u8 m_address;
+	u8 m_access;
 };
 
 // device type definition

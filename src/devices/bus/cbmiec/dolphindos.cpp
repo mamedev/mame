@@ -72,12 +72,12 @@ void c1541_dolphin_dos_v2_device::device_add_mconfig(machine_config &config)
 	c1541_device_base::device_add_mconfig(config);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &c1541_dolphin_dos_v2_device::c1541dd_mem);
-	
+
 	m_via0->readpa_handler().set(FUNC(c1541_dolphin_dos_v2_device::via0_pa_r));
 	m_via0->writepa_handler().set(FUNC(c1541_dolphin_dos_v2_device::via0_pa_w));
 	m_via0->ca2_handler().set(FUNC(c1541_dolphin_dos_v2_device::via0_ca2_w));
 }
-	
+
 
 
 //**************************************************************************

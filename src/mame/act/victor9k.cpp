@@ -646,7 +646,7 @@ void victor9k_state::hd_dma_w(offs_t offset, uint8_t data)
 
 /*
 
-	BRT0-BRT2 drive R23 82K, R25 39K and R26 20K into the emitter of Q3, whose
+    BRT0-BRT2 drive R23 82K, R25 39K and R26 20K into the emitter of Q3, whose
     base is grounded, so the node sits one VBE above ground and the three
     resistors simply sum currents; R24 220K adds a fixed offset from +12V.  Q3's
     collector feeds the monitor's BRIGHTNESS input (J13 pin 5).  Its 7uA to 288uA

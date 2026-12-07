@@ -2250,7 +2250,7 @@ static INPUT_PORTS_START( ringout )
 	PORT_BIT( 0x7f, IP_ACTIVE_HIGH, IPT_UNUSED )
 
 	PORT_START("TILT.1")
-//	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_TILT )
+//  PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_TILT )
 	PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_UNUSED )
 
 	// need to unmap on-board service buttons: bit 14 at JVS end works in test mode anyway

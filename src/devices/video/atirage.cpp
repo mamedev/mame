@@ -747,9 +747,9 @@ void atirage_device::regs_0_write(offs_t offset, u32 data, u32 mem_mask)
 					| (BIT(data, 29) << 3)                      // SRC_BYTE_ALIGN
 					| (BIT(data, 19) << 4)                      // SRC_LINE_X_DIR
 					| (BIT(data, 20) << 5);                     // SRC_TRACK_DST
-			m_regs0[PAT_CNTL] = BIT(data, 23, 3);            	// MONO_EN, CLR_4x2_EN, CLR_8x1_EN
-			m_regs0[HOST_CNTL] = BIT(data, 26)               	// HOST_BYTE_ALIGN
-					| (BIT(data, 28) << 1);                  	// HOST_BIG_ENDIAN_EN
+			m_regs0[PAT_CNTL] = BIT(data, 23, 3);               // MONO_EN, CLR_4x2_EN, CLR_8x1_EN
+			m_regs0[HOST_CNTL] = BIT(data, 26)                  // HOST_BYTE_ALIGN
+					| (BIT(data, 28) << 1);                     // HOST_BIG_ENDIAN_EN
 			break;
 
 		// Initiator registers: writing one of these starts a rectangle blit

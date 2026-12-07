@@ -24,7 +24,7 @@
     - srallyc: initial enemy car placement seems to be slightly incorrect for a few cars,
                seems to be affected by i960 clock speed, may need wait state emulation to fix
     - rchase2: doesn't playback F_00 / F_01 samples when entering sound test the first time around
-	           (verify), they do after triggering some samples first;
+               (verify), they do after triggering some samples first;
 
     Notes:
     - some analog games can be calibrated in service mode via volume control item ...

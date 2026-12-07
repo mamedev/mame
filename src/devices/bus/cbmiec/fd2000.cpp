@@ -178,7 +178,7 @@ void fd2000_device::via_pa_w(uint8_t data)
 	    1       DATA OUT
 	    2
 	    3       CLK OUT
-	    4		ATNA
+	    4       ATNA
 	    5       FAST DIR
 	    6
 	    7
@@ -201,9 +201,9 @@ uint8_t fd2000_device::via_pb_r()
 
 	    0
 	    1
-	    2		DIPSW2
-	    3		DIPSW4
-	    4		DIPSW3
+	    2       DIPSW2
+	    3       DIPSW4
+	    4       DIPSW3
 	    5
 	    6
 	    7       FDC INTRQ
@@ -229,8 +229,8 @@ void fd2000_device::via_pb_w(uint8_t data)
 
 	    bit     description
 
-	    0		density select (1=ED/0=HD)
-	    1		PWRLED
+	    0       density select (1=ED/0=HD)
+	    1       PWRLED
 	    2
 	    3
 	    4
@@ -344,7 +344,7 @@ void fd2000_device::device_add_mconfig(machine_config &config)
 	add_common_devices(config);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &fd2000_device::fd2000_mem);
-	
+
 	DP8473(config, m_fdc, XTAL(24'000'000));
 
 	FLOPPY_CONNECTOR(config, DP8473V_TAG":1", fd2000_floppies, "35hd", fd2000_device::floppy_formats, true).enable_sound(true);

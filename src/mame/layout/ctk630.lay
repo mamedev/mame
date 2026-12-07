@@ -109,7 +109,7 @@ license:CC0-1.0
 		<rect state="0"><bounds x="4" y="2" width="48" height="28" /><color red="0.2" green="0.2" blue="0.2" /></rect>
 		<rect state="1"><bounds x="4" y="2" width="48" height="28" /><color red="0.1" green="0.1" blue="0.1" /></rect>
 	</element>
-	
+
 	<element name="button-circ" defstate="0">
 		<disk><bounds x="0" y="0" width="40" height="40" /><color red="0.0" green="0.0" blue="0.0" /></disk>
 		<disk state="0"><bounds x="2" y="2" width="36" height="36" /><color red="0.2" green="0.2" blue="0.2" /></disk>
@@ -261,12 +261,12 @@ license:CC0-1.0
 		<element ref="plus"><bounds x="160" y="276" width="24" height="24"/></element>
 		<element ref="button-rect-num" inputtag="maincpu:kbd:KI2" inputmask="0x04"><bounds xc="200" y="276" width="32" height="32" /></element>
 	</group>
-	
+
 	<group name="pads">
 		<element ref="greyback"><bounds x="0" y="0" width="480" height="220" /></element>
 		<element ref="pads"><bounds xc="240" y="0" width="480" height="20" /></element>
 		<element ref="border"><bounds x="0" y="25" width="480" height="195"/></element>
-		
+
 		<element ref="button-rect-pad" inputtag="maincpu:kbd:FI8" inputmask="0x01"><bounds x="3" y="28" width="55" height="110" /></element>
 		<element ref="button-rect-pad" inputtag="maincpu:kbd:FI8" inputmask="0x02"><bounds x="63" y="28" width="55" height="110" /></element>
 		<element ref="button-rect-pad" inputtag="maincpu:kbd:FI8" inputmask="0x04"><bounds x="123" y="28" width="55" height="110" /></element>
@@ -275,7 +275,7 @@ license:CC0-1.0
 		<element ref="button-rect-pad" inputtag="maincpu:kbd:FI8" inputmask="0x20"><bounds x="303" y="28" width="55" height="110" /></element>
 		<element ref="button-rect-pad" inputtag="maincpu:kbd:FI8" inputmask="0x40"><bounds x="363" y="28" width="55" height="110" /></element>
 		<element ref="button-rect-pad" inputtag="maincpu:kbd:FI8" inputmask="0x80"><bounds x="423" y="28" width="55" height="110" /></element>
-		
+
 		<element ref="greyback"><bounds x="4" y="150" width="472" height="65" /></element>
 		<element ref="pad1"><bounds xc="29" y="160" width="20" height="20" /></element>
 		<element ref="pad2"><bounds xc="89" y="160" width="20" height="20" /></element>
@@ -298,10 +298,10 @@ license:CC0-1.0
 
 		<element ref="reverb"><bounds xc="720" y="-90" width="80" height="20"/></element>
 		<element ref="button-circ" inputtag="maincpu:kbd:KI1" inputmask="0x01"><bounds xc="720" y="-60" width="40" height="40" /></element>
-		
+
 		<element ref="mode"><bounds xc="720" y="50" width="80" height="20"/></element>
 		<element ref="button-circ" inputtag="maincpu:kbd:KI0" inputmask="0x01"><bounds xc="720" y="80" width="40" height="40" /></element>
-		
+
 		<element ref="power"><bounds xc="720" y="160" width="100" height="20"/></element>
 		<element ref="button-circ" inputtag="SWITCH" inputmask="0x01"><bounds xc="720" y="190" width="40" height="40" /></element>
 
@@ -311,7 +311,7 @@ license:CC0-1.0
 		<element ref="led" name="1.1"><bounds xc="770" y="-70" width="20" height="20" /></element>
 		<element ref="room"><bounds x="785" y="-30" width="140" height="20"/></element>
 		<element ref="led" name="1.2"><bounds xc="770" y="-30" width="20" height="20" /></element>
-		
+
 		<element ref="full_range"><bounds x="785" y="15" width="140" height="20"/></element>
 		<element ref="chord_2"><bounds x="785" y="35" width="140" height="20"/></element>
 		<element ref="led" name="0.3"><bounds xc="770" y="25" width="20" height="20" /></element>
@@ -323,9 +323,9 @@ license:CC0-1.0
 		<element ref="casio"><bounds x="785" y="135" width="135" height="20"/></element>
 		<element ref="chord"><bounds x="785" y="155" width="155" height="20"/></element>
 		<element ref="led" name="0.0"><bounds xc="770" y="145" width="20" height="20" /></element>
-		
+
 		<element ref="led" name="led_power"><bounds xc="770" y="200" width="20" height="20" /></element>
-		
+
 		<element ref="accomp"><bounds xc="940" y="-90" width="140" height="20"/></element>
 		<element ref="button-circ-up" inputtag="maincpu:kbd:FI10" inputmask="0x40"><bounds xc="940" y="-60" width="40" height="40" /></element>
 		<element ref="button-circ-down" inputtag="maincpu:kbd:FI10" inputmask="0x80"><bounds xc="940" y="10" width="40" height="40" /></element>
@@ -391,11 +391,11 @@ license:CC0-1.0
 
 		<element ref="demo"><bounds xc="1920" y="30" width="240" height="20"/></element>
 		<element ref="button-demo" inputtag="maincpu:kbd:KI1" inputmask="0x80"><bounds xc="1920" y="55" width="50" height="50" /></element>
-		
+
 		<element ref="led" name="0.7"><bounds xc="1920" y="135" width="20" height="20" /></element>
 		<element ref="touch_response"><bounds xc="1920" y="160" width="100" height="20"/></element>
 		<element ref="button-circ" inputtag="maincpu:kbd:KI2" inputmask="0x80"><bounds xc="1920" y="190" width="40" height="40" /></element>
-		
+
 		<group ref="pads"><bounds x="1980" y="10" width="480" height="220" /></group>
 	</group>
 
@@ -517,7 +517,7 @@ license:CC0-1.0
 
 		<!-- keyboard -->
 		<group ref="keyboard"><bounds x="72" y="340" width="3010" height="524" /></group>
-		
+
 		<element ref="border"><bounds x="0" y="290" width="3154" height="12" /></element>
 	</view>
 </mamelayout>

@@ -2354,7 +2354,7 @@ static void do_create_ld(parameters_map &params)
 	info.interlaced = ((info.fps_times_1million / 1000000) <= 30) && (info.height % 2 == 0) && (info.height > 288);
 	info.channels = aviinfo.audio_channels;
 	info.rate = aviinfo.audio_samplerate;
-	
+
 	if (info.channels > AVHUFF_MAX_CHANNELS)
 		report_error(1, "AVI input has too many audio channels (maximum is %u)", AVHUFF_MAX_CHANNELS);
 
@@ -3046,7 +3046,7 @@ static void do_extract_ld(parameters_map &params)
 
 	if (channels < 0 || channels > AVHUFF_MAX_CHANNELS)
 		report_error(1, "Invalid audio channel count in A/V metadata");
-	
+
 	uint8_t interlace_factor = interlaced ? 2 : 1;
 
 	// determine key parameters and validate

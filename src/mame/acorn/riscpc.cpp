@@ -203,7 +203,7 @@ void riscpc_state::riscpc_map(address_map &map)
 {
 	a7000_map(map);
 	map(0x02000000, 0x027fffff).mirror(0x00800000).ram(); // VRAM
-//	map(0x03210400, 0x03210400).r("mouse", FUNC(riscpc_mouse_device::buttons_r)); // TODO: monitor ID bit
+//  map(0x03210400, 0x03210400).r("mouse", FUNC(riscpc_mouse_device::buttons_r)); // TODO: monitor ID bit
 }
 
 

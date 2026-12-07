@@ -340,7 +340,7 @@ private:
 	u8 m_mouse_pc;
 
 	u8 m_soundrdy;
-	
+
 	emu_timer *m_irq_delay_timer;
 };
 
@@ -404,7 +404,7 @@ void tek440x_state::machine_start()
 
 	// AB is this needed for external MMU?
 	m_maincpu->set_emmu_enable(true);
-	
+
 	m_irq_delay_timer = timer_alloc(FUNC(tek440x_state::raise_irq3), this);
 }
 

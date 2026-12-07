@@ -999,7 +999,7 @@ void cdicdic_device::process_disc_sector()
 		subcode_buffer[SUBCODE_Q_MODE1_ASECS] = secs_bcd;
 		subcode_buffer[SUBCODE_Q_MODE1_AFRAC] = frac_bcd;
 	}
-	
+
 	subcode_buffer[SUBCODE_Q_CRC0] = 0xff;
 	subcode_buffer[SUBCODE_Q_CRC1] = 0xff;
 

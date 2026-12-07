@@ -7,8 +7,8 @@
 
     This is the base SCRIPTS processor and SCSI implementation that appears in
     the NCR53C720, 53C770, and a variety of 53C8xx devices.  Note that there
-	are many small register differences in the 720 and 770 that will need
-	addressing, including DMODE, DCNTL, SCNTL2, CTEST3, and MACNTL.
+    are many small register differences in the 720 and 770 that will need
+    addressing, including DMODE, DCNTL, SCNTL2, CTEST3, and MACNTL.
 
     TODO: target mode, synchronous transfers, low-level arbitration, 53C810A
     extensions, the DMA FIFO, PCI retry/parity/target-abort and the DMA

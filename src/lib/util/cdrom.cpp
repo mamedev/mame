@@ -2655,7 +2655,7 @@ std::error_condition cdrom_file::parse_cue(std::string_view tocfname, toc &outto
 					osd_printf_verbose("trk %d: fname %s offset %d\n", trknum, outinfo.track[trknum].fname, outinfo.track[trknum].offset);
 				}
 			}
-			
+
 			const bool is_cdg = !strcmp(token, "CDG");
 
 			convert_type_string_to_track_info(token, &outtoc.tracks[trknum]);
@@ -3209,7 +3209,7 @@ std::error_condition cdrom_file::parse_toc(std::string_view tocfname, toc &outto
 			outtoc.tracks[trknum].padframes = 0;
 
 			const bool is_cdg = !strcmp(token, "CDG");
-			
+
 			convert_type_string_to_track_info(token, &outtoc.tracks[trknum]);
 			if (outtoc.tracks[trknum].datasize == 0)
 			{

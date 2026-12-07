@@ -113,6 +113,7 @@ public:
 
 	// execution state
 	int         icount = 0;
+	cache       cache_mode = cache::NONE;
 	phase       exec_phase = phase::PURGE;
 	u32         int_enable[2] = { 0U, 0U };
 	flags       exec_flags = FLAGS_NONE;
@@ -161,6 +162,7 @@ public:
 	u32         pio_pods_cnt = 0U;
 
 	// fake registers for the debugger
+	u16         cache_pcbase = 0U;
 	u16         st_pcbase = 0U;
 
 	// callback parameter area

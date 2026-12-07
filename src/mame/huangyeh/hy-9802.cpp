@@ -165,7 +165,7 @@ void hy9802_state::hd63484_map(address_map &map)
 {
 	// TODO: Fix banks
 	map(0x00000, 0x3ffff).ram();
-	map(0x40000, 0xfffff).rom().region("tiles", 0); 
+	map(0x40000, 0xfffff).rom().region("tiles", 0);
 }
 
 

@@ -427,8 +427,8 @@ bool ics2115_device::ics2115_voice::playing()
 int ics2115_device::fill_output(ics2115_voice& voice, sound_stream &stream)
 {
 	bool irq_invalid = false;
+#if 0
 	// measured from hardware
-	/*
 	switch (voice.vol.mode & 0x3)
 	{
 		case 0x0:
@@ -443,7 +443,7 @@ int ics2115_device::fill_output(ics2115_voice& voice, sound_stream &stream)
 			voice.vol.add = voice.vol.incr << 10;
 			break;
 	}
-	*/
+#endif
 	// kov doesn't like above...
 	const u16 fine = 1 << (3 * (voice.vol.incr >> 6));
 	voice.vol.add = (voice.vol.incr & 0x3f) << (10 - fine);

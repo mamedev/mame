@@ -442,7 +442,7 @@ void snesb51_state::hblank_w(int state)
 
 uint32_t snesb51_state::overlay_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
-//	bitmap.fill(0, cliprect);
+	//bitmap.fill(0, cliprect);
 
 	if (m_overlay_start)
 	{

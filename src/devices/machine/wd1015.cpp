@@ -384,7 +384,7 @@ void wd1015_device::begin_command()
 	{
 	case CDB_TEST_READY:
 	case CDB_DRIVE_DIAG: // the real diagnostic recalibrates and walks the drive with SCAN ID;
-	                      // simplified here to the same readiness check as TEST DRIVE READY
+						  // simplified here to the same readiness check as TEST DRIVE READY
 	{
 		bool const ready = m_hdd[drive]->exists();
 		if (!ready)

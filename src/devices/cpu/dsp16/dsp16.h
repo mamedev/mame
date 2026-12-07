@@ -19,6 +19,9 @@
 class dsp16_device_base : public cpu_device, protected dsp16_disassembler::cpu
 {
 public:
+	// configuration
+	void enable_recompiler();
+
 	// control lines
 	void exm_w(int state);
 
@@ -130,7 +133,7 @@ private:
 	};
 
 	// execution state
-	enum class cache : u8 { NONE, LOAD, EXECUTE };
+	enum class cache : u32 { NONE, LOAD, EXECUTE };
 	enum class phase : u32 { PURGE, OP1, OP2, PREFETCH };
 	enum flags : u32
 	{
@@ -253,7 +256,6 @@ private:
 	std::unique_ptr<core_state> m_heap_core;
 
 	// execution state
-	cache       m_cache_mode;
 	u16         m_rom_data;
 
 	// line states
@@ -285,10 +287,12 @@ private:
 	u16         m_pio_pdx_out;  // 16 bits
 
 	// fake registers for the debugger
-	u16         m_cache_pcbase;
 	u16         m_st_genflags;
 	s16         m_st_yh, m_st_ah[2];
 	u16         m_st_yl, m_st_al[2];
+
+	// configuration
+	bool        m_enable_recompiler;
 };
 
 

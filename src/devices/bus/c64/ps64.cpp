@@ -188,5 +188,5 @@ void c64_ps64_cartridge_device::c64_cd_w(offs_t offset, uint8_t data, int sphi2,
 
 int c64_ps64_cartridge_device::c64_exrom_r(offs_t offset, int sphi2, int ba, int rw)
 {
-    return !m_enabled;
+	return !m_enabled;
 }

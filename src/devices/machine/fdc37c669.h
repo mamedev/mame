@@ -28,7 +28,7 @@ public:
 	auto irq_d() { return m_irqd_callback.bind(); }
 	auto irq_e() { return m_irqe_callback.bind(); }
 	auto irq_f() { return m_irqf_callback.bind(); }
-//	auto irq_g() { return m_irqg_callback.bind(); }
+//  auto irq_g() { return m_irqg_callback.bind(); }
 	auto irq_h() { return m_irqh_callback.bind(); }
 
 	auto txd1() { return m_txd1_callback.bind(); }
@@ -71,7 +71,7 @@ private:
 	devcb_write_line m_irqd_callback;
 	devcb_write_line m_irqe_callback;
 	devcb_write_line m_irqf_callback;
-//	devcb_write_line m_irqg_callback; // IDE, TBD
+//  devcb_write_line m_irqg_callback; // IDE, TBD
 	devcb_write_line m_irqh_callback;
 
 	devcb_write_line m_txd1_callback;

@@ -113,7 +113,6 @@ DEFINE_DEVICE_TYPE(DSP16A, dsp16a_device, "dsp16a", "WE|AT&T DSP16A")
     DSP16 SERIES BASE IMPLEMENTATION
 ***************************************************************************/
 
-ALLOW_SAVE_TYPE(dsp16_device_base::cache);
 ALLOW_SAVE_TYPE(dsp16_device_base::sio_flags);
 
 /***********************************************************************
@@ -157,6 +156,17 @@ void dsp16_device_base::recompiler::callbacks::pio_pids_active_edge(dsp16_device
 void dsp16_device_base::recompiler::callbacks::pio_pods_active_edge(dsp16_device_base &host)
 {
 	host.pio_pods_active_edge();
+}
+
+/***********************************************************************
+    configuration
+***********************************************************************/
+
+void dsp16_device_base::enable_recompiler()
+{
+	if (started())
+		throw emu_fatalerror("%s(%s): cannot enable recompiler after starting", shortname(), tag());
+	m_enable_recompiler = true;
 }
 
 /***********************************************************************
@@ -268,14 +278,14 @@ dsp16_device_base::dsp16_device_base(
 	, m_yaau_bits(yaau_bits)
 	, m_workram(*this, "workram"), m_spaces{ nullptr, nullptr, nullptr }, m_workram_mask(0U)
 	, m_core(nullptr), m_recompiler(), m_heap_core()
-	, m_cache_mode(cache::NONE)
 	, m_exm_in(1U)
 	, m_ick_in(1U), m_ild_in(CLEAR_LINE), m_do_out(1U), m_ock_in(1U), m_old_in(CLEAR_LINE), m_ose_out(1U)
 	, m_psel_out(0U), m_pids_out(1U), m_pods_out(1U)
 	, m_sio_obuf(0U), m_sio_osr(0U), m_sio_ofsr(0U)
 	, m_sio_flags(SIO_FLAGS_NONE)
 	, m_pio_pdx_in(0U), m_pio_pdx_out(0U)
-	, m_cache_pcbase(0U), m_st_genflags(0U), m_st_yh(0), m_st_ah{ 0, 0 }, m_st_yl(0U), m_st_al{ 0U, 0U }
+	, m_st_genflags(0U), m_st_yh(0), m_st_ah{ 0, 0 }, m_st_yl(0U), m_st_al{ 0U, 0U }
+	, m_enable_recompiler(false)
 {
 }
 
@@ -285,7 +295,7 @@ dsp16_device_base::dsp16_device_base(
 
 void dsp16_device_base::device_start()
 {
-	if (allow_drc())
+	if (m_enable_recompiler && allow_drc())
 	{
 		m_recompiler.reset(new recompiler(*this, 0)); // TODO: what are UML flags for?
 		m_core = &m_recompiler->core();
@@ -337,7 +347,6 @@ void dsp16_device_base::device_start()
 
 	m_core->register_save_items(*this);
 
-	save_item(NAME(m_cache_mode));
 	save_item(NAME(m_rom_data));
 
 	save_item(NAME(m_exm_in));
@@ -363,8 +372,6 @@ void dsp16_device_base::device_start()
 	save_item(NAME(m_pio_pdx_in));
 	save_item(NAME(m_pio_pdx_out));
 
-	save_item(NAME(m_cache_pcbase));
-
 	external_memory_enable(*m_spaces[AS_PROGRAM], !m_exm_in);
 }
 
@@ -377,7 +384,7 @@ void dsp16_device_base::device_reset()
 {
 	cpu_device::device_reset();
 
-	m_cache_mode = cache::NONE;
+	m_core->cache_mode = cache::NONE;
 	m_core->exec_phase = phase::PURGE;
 	std::fill(std::begin(m_core->int_enable), std::end(m_core->int_enable), 0U);
 	m_core->exec_flags = FLAGS_NONE;
@@ -431,11 +438,15 @@ void dsp16_device_base::device_reset()
 
 void dsp16_device_base::execute_run()
 {
-	if (debugger_enabled())
+	if (m_recompiler)
+	{
+		m_recompiler->run();
+	}
+	else if (debugger_enabled())
 	{
 		while (m_core->icount_remaining())
 		{
-			switch (m_cache_mode)
+			switch (m_core->cache_mode)
 			{
 			case cache::NONE:
 				execute_some_rom<true, false>();
@@ -453,7 +464,7 @@ void dsp16_device_base::execute_run()
 	{
 		while (m_core->icount_remaining())
 		{
-			switch (m_cache_mode)
+			switch (m_core->cache_mode)
 			{
 			case cache::NONE:
 				execute_some_rom<false, false>();
@@ -712,7 +723,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 	assert(debugger_enabled() == Debugger);
 	for (bool mode_change = false; !mode_change && m_core->icount_remaining(); m_core->decrement_icount())
 	{
-		assert((cache::LOAD == m_cache_mode) == Caching);
+		assert((cache::LOAD == m_core->cache_mode) == Caching);
 
 		u16 const op(m_core->cache[m_core->cache_ptr]);
 		bool const last_cache_load(Caching && (m_core->cache_ptr == m_core->cache_limit));
@@ -886,15 +897,15 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 					{
 						mode_change = true;
 						fetch_target = &m_core->cache[m_core->cache_ptr = 1U];
-						m_cache_mode = cache::LOAD;
+						m_core->cache_mode = cache::LOAD;
 						m_core->cache_limit = ni;
-						m_cache_pcbase = m_core->st_pcbase;
+						m_core->cache_pcbase = m_core->st_pcbase;
 					}
 					else
 					{
 						mode_change = true;
 						fetch_target = nullptr;
-						m_cache_mode = cache::EXECUTE;
+						m_core->cache_mode = cache::EXECUTE;
 						m_core->exec_phase = phase::PREFETCH;
 						m_core->cache_ptr = 1U;
 					}
@@ -981,7 +992,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				case 0x5:
 				case 0x6:
 				case 0x7:
-					throw emu_fatalerror("DSP16: reserved B value %01X (PC = %04X)\n", op_b(op), m_core->st_pcbase);
+					throw emu_fatalerror("%s(%s): reserved B value %01X (PC = %04X)", shortname(), tag(), op_b(op), m_core->st_pcbase);
 				}
 				if (m_core->iack_out)
 					m_core->xaau_pi = m_core->xaau_pc;
@@ -1024,7 +1035,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				break;
 
 			case 0x1e: // Reserved
-				throw emu_fatalerror("DSP16: reserved op %u (PC = %04X)\n", op >> 11, m_core->st_pcbase);
+				throw emu_fatalerror("%s(%s): reserved op %u (PC = %04X)", shortname(), tag(), op >> 11, m_core->st_pcbase);
 
 			case 0x1f: // F1 ; y = Y ; x = *pt++[i]
 				m_core->op_dau_ad(op) = m_core->dau_f1(op);
@@ -1035,7 +1046,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				break;
 
 			default:
-				throw emu_fatalerror("DSP16: unimplemented op %u (PC = %04X)\n", op >> 11, m_core->st_pcbase);
+				throw emu_fatalerror("%s(%s): unimplemented op %u (PC = %04X)", shortname(), tag(), op >> 11, m_core->st_pcbase);
 			}
 
 			if (Caching && (phase::OP1 == m_core->exec_phase))
@@ -1045,7 +1056,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				{
 					mode_change = true;
 					fetch_target = nullptr;
-					m_cache_mode = cache::EXECUTE;
+					m_core->cache_mode = cache::EXECUTE;
 					m_core->exec_phase = phase::PREFETCH;
 					m_core->cache_ptr = 1U;
 					--m_core->cache_iterations;
@@ -1128,14 +1139,14 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				break;
 
 			default:
-				throw emu_fatalerror("DSP16: op %u doesn't take two cycles to run from ROM\n", op >> 11);
+				throw emu_fatalerror("%s(%s): op %u doesn't take two cycles to run from ROM", shortname(), tag(), op >> 11);
 			}
 
 			if (last_cache_load)
 			{
 				mode_change = true;
 				fetch_target = nullptr;
-				m_cache_mode = cache::EXECUTE;
+				m_core->cache_mode = cache::EXECUTE;
 				m_core->cache_ptr = 1U;
 				--m_core->cache_iterations;
 				overlap_rom_data_read();
@@ -1149,11 +1160,11 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 			break;
 
 		default:
-			throw emu_fatalerror("DSP16: inappropriate phase for ROM execution\n");
+			throw emu_fatalerror("%s(%s): inappropriate phase for ROM execution", shortname(), tag());
 		}
 
 		if (FLAGS_PRED_NONE != (m_core->exec_flags & FLAGS_PRED_MASK))
-			throw emu_fatalerror("DSP16: predicate applied to ineligible op %u (PC = %04X)\n", op >> 11, m_core->st_pcbase);
+			throw emu_fatalerror("%s(%s): predicate applied to ineligible op %u (PC = %04X)", shortname(), tag(), op >> 11, m_core->st_pcbase);
 		m_core->set_predicate(predicate);
 
 		if (fetch_target)
@@ -1161,10 +1172,10 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 
 		if (phase::OP1 == m_core->exec_phase)
 		{
-			if (cache::EXECUTE != m_cache_mode)
+			if (cache::EXECUTE != m_core->cache_mode)
 				m_core->st_pcbase = m_core->xaau_pc;
 			else
-				m_core->st_pcbase = (m_cache_pcbase & 0xf000U) | ((m_cache_pcbase + m_core->cache_ptr) & 0x0fffU);
+				m_core->st_pcbase = (m_core->cache_pcbase & 0xf000U) | ((m_core->cache_pcbase + m_core->cache_ptr) & 0x0fffU);
 		}
 
 		sio_step();
@@ -1333,7 +1344,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 				break;
 
 			default:
-				throw emu_fatalerror("DSP16: inelligible op %u in cache (PC = %04X)\n", op >> 11, m_core->st_pcbase);
+				throw emu_fatalerror("%s(%s): inelligible op %u in cache (PC = %04X)", shortname(), tag(), op >> 11, m_core->st_pcbase);
 			}
 			break;
 
@@ -1384,7 +1395,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 				break;
 
 			default:
-				throw emu_fatalerror("DSP16: op %u doesn't take two cycles to run from cache\n", op >> 11);
+				throw emu_fatalerror("%s(%s): op %u doesn't take two cycles to run from cache", shortname(), tag(), op >> 11);
 			}
 			break;
 
@@ -1392,14 +1403,14 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 			break;
 
 		default:
-			throw emu_fatalerror("DSP16: inappropriate phase for cache execution\n");
+			throw emu_fatalerror("%s(%s): inappropriate phase for cache execution", shortname(), tag());
 		}
 
 		if (phase::PREFETCH == m_core->exec_phase)
 		{
 			m_core->exec_phase = phase::OP1;
 			overlap_rom_data_read();
-			m_core->st_pcbase = (m_cache_pcbase & 0xf000U) | ((m_cache_pcbase + m_core->cache_ptr) & 0x0fffU);
+			m_core->st_pcbase = (m_core->cache_pcbase & 0xf000U) | ((m_core->cache_pcbase + m_core->cache_ptr) & 0x0fffU);
 		}
 		else if (phase::OP1 == m_core->exec_phase)
 		{
@@ -1407,7 +1418,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 			{
 				// overlapped fetch of next instruction from ROM
 				mode_change = true;
-				m_cache_mode = cache::NONE;
+				m_core->cache_mode = cache::NONE;
 				m_core->cache[m_core->cache_ptr = 0] = m_pcache.read_word(m_core->xaau_pc);
 				m_core->st_pcbase = m_core->xaau_pc;
 			}
@@ -1425,7 +1436,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 					m_core->cache_ptr = (m_core->cache_ptr + 1) & 0x0fU;
 				}
 				overlap_rom_data_read();
-				m_core->st_pcbase = (m_cache_pcbase & 0xf000U) | ((m_cache_pcbase + m_core->cache_ptr) & 0x0fffU);
+				m_core->st_pcbase = (m_core->cache_pcbase & 0xf000U) | ((m_core->cache_pcbase + m_core->cache_ptr) & 0x0fffU);
 			}
 		}
 
@@ -1436,7 +1447,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 
 inline void dsp16_device_base::overlap_rom_data_read()
 {
-	assert(cache::EXECUTE == m_cache_mode);
+	assert(cache::EXECUTE == m_core->cache_mode);
 	assert(phase::OP1 == m_core->exec_phase);
 	u16 const op(m_core->cache[m_core->cache_ptr]);
 	switch (op >> 11)
@@ -1697,7 +1708,7 @@ inline s16 dsp16_device_base::get_r(u16 op)
 	case 0x1e: // pdx1
 		return pio_pdx_read(BIT(op_r(op), 1));
 	default:
-		throw emu_fatalerror("DSP16: invalid R value %02X (PC = %04X)\n", op_r(op), m_core->st_pcbase);
+		throw emu_fatalerror("%s(%s): invalid R value %02X (PC = %04X)", shortname(), tag(), op_r(op), m_core->st_pcbase);
 	}
 }
 
@@ -1782,7 +1793,7 @@ inline void dsp16_device_base::set_r(u16 op, s16 value)
 		pio_pdx_write(BIT(op_r(op), 1), value);
 		break;
 	default:
-		throw emu_fatalerror("DSP16: invalid R value %02X (PC = %04X)\n", op_r(op), m_core->st_pcbase);
+		throw emu_fatalerror("%s(%s): invalid R value %02X (PC = %04X)", shortname(), tag(), op_r(op), m_core->st_pcbase);
 	}
 }
 
@@ -1813,7 +1824,7 @@ inline bool dsp16_device_base::op_dau_con(u16 op, bool inc)
 		result = m_core->dau_psw_lmv();
 		break;
 	case 0x4: // heads/tails
-		throw emu_fatalerror("DSP16: unimplemented CON value %02X (PC = %04X)\n", con, m_core->st_pcbase);
+		throw emu_fatalerror("%s(%s): unimplemented CON value %02X (PC = %04X)", shortname(), tag(), con, m_core->st_pcbase);
 	case 0x5: // c0ge/c0lt
 	case 0x6: // c1ge/c1lt
 		{
@@ -1830,7 +1841,7 @@ inline bool dsp16_device_base::op_dau_con(u16 op, bool inc)
 		result = !m_core->dau_psw_lmi() && !m_core->dau_psw_leq();
 		break;
 	default: // Reserved
-		throw emu_fatalerror("DSP16: reserved CON value %02X (PC = %04X)\n", con, m_core->st_pcbase);
+		throw emu_fatalerror("%s(%s): reserved CON value %02X (PC = %04X)", shortname(), tag(), con, m_core->st_pcbase);
 	}
 	return BIT(con, 0) ? !result : result;
 }
@@ -2147,7 +2158,7 @@ void dsp16_device::device_start()
 	dsp16_device_base::device_start();
 
 	if (m_rom.length() != 0x0800)
-		throw emu_fatalerror("dsp16(%s): Invalid ROM size (must be 2K words)", tag());
+		throw emu_fatalerror("%s(%s): invalid ROM size (must be 2K words)", shortname(), tag());
 }
 
 void dsp16_device::external_memory_enable(address_space &space, bool enable)
@@ -2194,7 +2205,7 @@ void dsp16a_device::device_start()
 	case 0x6000:
 		break;
 	default:
-		throw emu_fatalerror("dsp16a(%s): Invalid ROM size (must be 4K, 8K, 12K or 24K words)", tag());
+		throw emu_fatalerror("%s(%s): invalid ROM size (must be 4K, 8K, 12K or 24K words)", shortname(), tag());
 	}
 }
 

@@ -813,7 +813,21 @@ void pc9821_mate_a_state::cbus_43f_bank_w(offs_t offset, uint8_t data)
 	pc9801vm_state::cbus_43f_bank_w(offset, data);
 }
 
-// pc9821ap2 (at very least) plonks in some sort of SRAM in the unused gaiji area
+// - os2warp3 expects a kanjiram flag to RAM $596 -> PCG offset 000ac429,
+//   will otherwise moan for CPU not set High.
+//   This traces back by POST routines setting that location with 0x80, then it successively
+//   wipes out a good chunk of the area with KAC mode enabled.
+// - pc98_cd:dstat_10 writes with KAC in dot access, for install screens and readme
+uint8_t pc9821_mate_a_state::kanji_bank_r()
+{
+	return m_sdip->cg_access_r();
+}
+
+uint8_t pc9821as_state::kanji_bank_r()
+{
+	return m_ext_sdip->cg_access_r();
+}
+
 uint8_t pc9821_mate_a_state::kanji_r(offs_t offset)
 {
 	if (offset >= 0xad000 && offset <= 0xadfff)
@@ -835,7 +849,7 @@ void pc9821_mate_a_state::kanji_w(offs_t offset, uint8_t data)
 	pc9821_state::kanji_w(offset, data);
 }
 
-void pc9821_mate_a_state::pc9821as_map(address_map &map)
+void pc9821as_state::pc9821as_map(address_map &map)
 {
 	pc9821_map(map);
 	map(0x000f8000, 0x000fffff).view(m_bios_view);
@@ -846,7 +860,7 @@ void pc9821_mate_a_state::pc9821as_map(address_map &map)
 	m_bios_view[6](0x000f8000, 0x000fffff).rom().region("biosrom", 0x18000);
 }
 
-void pc9821_mate_a_state::pc9821as_io(address_map &map)
+void pc9821as_state::pc9821as_io(address_map &map)
 {
 	pc9821_io(map);
 	// Ap, As, Ae and Af maps CPU mode bit 7 here (1) High/Low (0) Middle
@@ -869,10 +883,21 @@ void pc9821_mate_a_state::pc9821as_io(address_map &map)
 
 void pc9821_mate_a_state::pc9821ap2_map(address_map &map)
 {
-	pc9821as_map(map);
+	pc9821_map(map);
+	map(0x000f8000, 0x000fffff).view(m_bios_view);
+	// TODO: remaining settings
+	m_bios_view[4](0x000f8000, 0x000fffff).rom().region("biosrom", 0x10000);
+	// setup mode
+	m_bios_view[6](0x000f8000, 0x000fffff).rom().region("biosrom", 0x18000);
 	map(0x01000000, 0x04ffffff).rw("simm", FUNC(pc9801_61_simm_device::read_16m_ext), FUNC(pc9801_61_simm_device::write_16m_ext));
 }
 
+void pc9821_mate_a_state::pc9821ap2_io(address_map &map)
+{
+	pc9821_io(map);
+	// TODO: we eventually need this override
+	// $0535 specific access to begin with
+}
 
 /*
  * CanBe overrides
@@ -1053,7 +1078,7 @@ static INPUT_PORTS_START( pc9821as )
 	PORT_INCLUDE( pc9821 )
 
 	PORT_MODIFY("DSW1")
-//	PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_CUSTOM )
+//  PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_CUSTOM )
 	PORT_BIT( 0x73, IP_ACTIVE_LOW, IPT_CUSTOM )
 
 	PORT_MODIFY("DSW2")
@@ -1203,20 +1228,20 @@ void pc9821_state::pc9821(machine_config &config)
 //  m_ram->set_extra_options("4M,8M,14M,15M");
 }
 
-void pc9821_mate_a_state::pc9821as(machine_config &config)
+void pc9821as_state::pc9821as(machine_config &config)
 {
 	pc9821(config);
 	const XTAL xtal = XTAL(33'000'000);
 	I486(config.replace(), m_maincpu, xtal); // i486dx
-	m_maincpu->set_addrmap(AS_PROGRAM, &pc9821_mate_a_state::pc9821as_map);
-	m_maincpu->set_addrmap(AS_IO, &pc9821_mate_a_state::pc9821as_io);
+	m_maincpu->set_addrmap(AS_PROGRAM, &pc9821as_state::pc9821as_map);
+	m_maincpu->set_addrmap(AS_IO, &pc9821as_state::pc9821as_io);
 	m_maincpu->set_irq_acknowledge_callback("pic8259_master", FUNC(pic8259_device::inta_cb));
 
 	// 9821Ap, As, Ae has no dips to port A but reads back written content
 	m_ppi_sys->in_pa_callback().set(m_ppi_sys, FUNC(i8255_device::pa_r));
 
-	MCFG_MACHINE_START_OVERRIDE(pc9821_mate_a_state, pc9821ap2)
-	MCFG_MACHINE_RESET_OVERRIDE(pc9821_mate_a_state, pc9821ap2)
+	MCFG_MACHINE_START_OVERRIDE(pc9821as_state, pc9821ap2)
+	MCFG_MACHINE_RESET_OVERRIDE(pc9821as_state, pc9821ap2)
 
 	NVRAM(config, m_nvram, nvram_device::DEFAULT_ALL_1);
 
@@ -1230,7 +1255,7 @@ void pc9821_mate_a_state::pc9821as(machine_config &config)
 	PC98_CBUS_SLOT(config, "cbus:mb1", 0, "cbus", pc98_cbus_devices, "sound_pc9821ce", true);
 
 	config.device_remove("sdip");
-	PC98_EXT_SDIP(config, "ext_sdip");
+	PC98_EXT_SDIP(config, m_ext_sdip);
 
 }
 
@@ -1240,7 +1265,7 @@ void pc9821_mate_a_state::pc9821ap2(machine_config &config)
 	const XTAL xtal = XTAL(66'000'000);
 	I486(config.replace(), m_maincpu, xtal); // i486dx2
 	m_maincpu->set_addrmap(AS_PROGRAM, &pc9821_mate_a_state::pc9821ap2_map);
-	m_maincpu->set_addrmap(AS_IO, &pc9821_mate_a_state::pc9821_io);
+	m_maincpu->set_addrmap(AS_IO, &pc9821_mate_a_state::pc9821ap2_io);
 	m_maincpu->set_irq_acknowledge_callback("pic8259_master", FUNC(pic8259_device::inta_cb));
 
 	//pit_clock_config(config, xtal / 4); // unknown, fixes timer error at POST
@@ -2074,7 +2099,7 @@ ROM_END
 COMP( 1992, pc9821,      0,          0, pc9821,        pc9821,    pc9821_state,        init_pc9801_kanji,   "NEC",   "PC-9821 (98MULTi)",             MACHINE_NOT_WORKING )
 
 // 98MATE [A] (i486, desktop, has 98 MATE local bus "ML", with optional RL-like high-reso)
-COMP( 1993, pc9821as,    0,          0, pc9821as,      pc9821as,  pc9821_mate_a_state, init_pc9801_kanji,   "NEC",   "PC-9821As (98MATE A)",          MACHINE_NOT_WORKING )
+COMP( 1993, pc9821as,    0,          0, pc9821as,      pc9821as,  pc9821as_state,      init_pc9801_kanji,   "NEC",   "PC-9821As (98MATE A)",          MACHINE_NOT_WORKING )
 COMP( 1993, pc9821ap2,   0,          0, pc9821ap2,     pc9821ap2, pc9821_mate_a_state, init_pc9801_kanji,   "NEC",   "PC-9821Ap2/U8W (98MATE A)",     0 )
 
 // SC-9821A (rebranded MATE A machines with minor differences such as SW power control)

@@ -174,11 +174,13 @@ public:
 
 protected:
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
-	void regs_map(address_map &map) ATTR_COLD;
-	virtual u32 palette_entries() const noexcept override;
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 	virtual void device_config_complete() override;
+
+	virtual u32 palette_entries() const noexcept override;
+
+	void regs_map(address_map &map) ATTR_COLD;
 	u32 screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	virtual u32 get_pixel_clock() override;
 
@@ -186,6 +188,7 @@ protected:
 	virtual bool play_fifo_sample() override;
 
 private:
+	//virtual void refresh_stereo_image(u8 channel) override;
 	void vidc20_pal_data_display_w(offs_t offset, u32 data);
 	void vidc20_pal_data_index_w(u32 data);
 	void vidc20_pal_data_cursor_w(offs_t offset, u32 data);
@@ -197,8 +200,9 @@ private:
 	void fsynreg_w(u32 data);
 	void dctl_w(u32 data);
 
+	void update_8bpp_palette(u16 index, u32 paldata);
+
 	u8 m_pal_data_index;
-	inline void update_8bpp_palette(u16 index, u32 paldata);
 	bool m_dac_serial_mode, m_sdac, m_clksel;
 	u8 m_pixel_source;
 	u8 m_pixel_rate;
@@ -210,8 +214,6 @@ private:
 	XTAL m_ext_vclk;
 	XTAL m_ext_sclk;
 	XTAL m_int_sclk;
-
-//	virtual void refresh_stereo_image(u8 channel) override;
 };
 
 DECLARE_DEVICE_TYPE(ARM_VIDC20, arm_vidc20_device)

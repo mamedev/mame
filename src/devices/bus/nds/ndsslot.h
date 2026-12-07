@@ -3,7 +3,7 @@
 /***************************************************************************
 
     Nintendo DS game card slot
-	Based on gba_slot by Ryan Holtz and Fabio Priuli
+    Based on gba_slot by Ryan Holtz and Fabio Priuli
 
 ***************************************************************************/
 #ifndef MAME_BUS_NDS_NDSSLOT_H

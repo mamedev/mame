@@ -10,7 +10,7 @@
     These keyboards are based on identical hardware with identical key matricies.
     The differences are purely cosmetic; the A9M0330 keyboard shipped with the Apple IIgs
     and has Snow White design cues, including Apple IIc-style keycaps, while the Apple
-	Keyboard II is styled to match the Macintosh Classic and LC.
+    Keyboard II is styled to match the Macintosh Classic and LC.
 
     The original ADB Apple Keyboard, model A9M0116, would likely drop in here also if
     one got dumped.

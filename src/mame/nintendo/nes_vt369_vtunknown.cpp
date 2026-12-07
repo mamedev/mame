@@ -1661,8 +1661,8 @@ ROM_START( gon100 )
 ROM_END
 
 ROM_START( 100burgr )
-    ROM_REGION( 0x800000, "mainrom", 0 )
-    ROM_LOAD( "p25d32sh.bin", 0x00000, 0x400000, CRC(db65f960) SHA1(60a9a716f83033cb0387124611c08e8c6975aa9a) )
+	ROM_REGION( 0x800000, "mainrom", 0 )
+	ROM_LOAD( "p25d32sh.bin", 0x00000, 0x400000, CRC(db65f960) SHA1(60a9a716f83033cb0387124611c08e8c6975aa9a) )
 ROM_END
 
 ROM_START( d12power )
@@ -1842,7 +1842,7 @@ CONS( 2012, jl1810gr,  0,  0,  vt36x_16mb, vt369_rot, vt36x_state, empty_init, "
 
 CONS( 2012, lxccatv,   0,  0,  vt36x_32mb, vt369,     vt36x_state, empty_init, "Lexibook", "Compact Cyber Arcade TV - 120 in 1 (JL2370)", MACHINE_IMPERFECT_GRAPHICS ) // 32MByte ROM, 2011 on case, 2012 on PCB
 
-CONS( 2012, jl2350,    0,  0,  vt36x_32mb, vt369,     vt36x_state, empty_init, "Lexibook", "Compact Cyber Arcade - 120 in 1 (JL2350)", MACHINE_IMPERFECT_GRAPHICS ) 
+CONS( 2012, jl2350,    0,  0,  vt36x_32mb, vt369,     vt36x_state, empty_init, "Lexibook", "Compact Cyber Arcade - 120 in 1 (JL2350)", MACHINE_IMPERFECT_GRAPHICS )
 
 // All Lexibook units below have 64Mbyte ROMs, must be externally banked, or different addressing scheme
 
@@ -1920,7 +1920,7 @@ CONS( 201?, red5mam,  0,  0,  vt36x_altswap_32mb_4banks_red5mam, vt369, vt36x_st
 CONS( 2016, dgun2593,  0,  0,  vt36x_altswap_32mb_4banks_red5mam, vt369, vt36x_state, empty_init, "dreamGEAR", "My Arcade Retro Arcade Machine - 300 Handheld Video Games (DGUN-2593)", MACHINE_NOT_WORKING )
 
 CONS( 201?, urban240,  0,  0,  vt36x_altswap_32mb_4banks_red5mam, vt369, vt36x_state, empty_init, "Urban Outfitters", "Mini Arcade Machine 240-in-1 (translucent case)", MACHINE_NOT_WORKING )
-// same style menu as urban240, but more games (45 Sports, 112 Arcade, 75 Puzzle, 68 Shooting) 
+// same style menu as urban240, but more games (45 Sports, 112 Arcade, 75 Puzzle, 68 Shooting)
 CONS( 201?, jl2950,    0,  0,  vt36x_altswap_32mb_4banks_red5mam, vt369, vt36x_state, empty_init, "Lexibook", "Cyber Arcade 300-in-1 (JL2950)", MACHINE_NOT_WORKING )
 
 // Not the same as the other 240-in-1 machine from Thumbs Up below (tup240) This one makes greater use of newer VT features with most games having sampled music, not APU sound.

@@ -630,7 +630,7 @@
   TURBO  ODDS
   PROGR  COUNT
   PROGR  ODDS
- 
+
   You can exit to the game pressing:
   - HOLD2 (you will exit to the normal game)
   - HOLD3 (you will exit to the "auto take" game)
@@ -1242,7 +1242,7 @@ public:
 	void init_unkdep() ATTR_COLD;
 	void init_touk() ATTR_COLD;
 	void init_pk5sb() ATTR_COLD;
-	void init_jokerush() ATTR_COLD; 
+	void init_jokerush() ATTR_COLD;
 	void init_gldpnw() ATTR_COLD;
 
 protected:
@@ -1900,7 +1900,7 @@ void goldnpkr_state::mux_w(uint8_t data)
 	m_lamps[7] = !BIT(data, 2); // diverter
 	m_lamps[8] = !BIT(data, 3); // coin lockout
 
-//	logerror("m_mux_data:%02x\n", m_mux_data );
+//  logerror("m_mux_data:%02x\n", m_mux_data );
 
 }
 
@@ -1934,9 +1934,9 @@ void goldnpkr_state::phnxjokr_mux_w(uint8_t data)
 
 	m_ay8910_control = data;
 
-	m_mux_data = (data << 2) & 0xf0;  // bits 0x3c not inv. 
+	m_mux_data = (data << 2) & 0xf0;  // bits 0x3c not inv.
 
-//	logerror("m_mux_data:%02x\n", m_mux_data );
+//  logerror("m_mux_data:%02x\n", m_mux_data );
 }
 
 
@@ -1968,13 +1968,13 @@ void goldnpkr_state::ay8910_control_w(uint8_t data)
 
 void goldnpkr_state::goldpnew_pia1_pa_w(uint8_t data)
 {
-//	logerror("written data:%02x\n", data );
+//  logerror("written data:%02x\n", data );
 }
 
 
 void goldnpkr_state::goldpnew_pia1_pb_w(uint8_t data)
 {
-//	logerror("written data:%02x\n", data );
+//  logerror("written data:%02x\n", data );
 }
 
 
@@ -5478,9 +5478,9 @@ static INPUT_PORTS_START( phnxjokr )
 
   This matrix reads 6 bits per row,
   instead of the original 5 bits from
-  Bonanza Golden Poker and others.  
+  Bonanza Golden Poker and others.
 
-*/	
+*/
 	PORT_START("IN0-0")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BET )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )    PORT_NAME("Meters")
@@ -6079,9 +6079,9 @@ static INPUT_PORTS_START( pk5_07sb )
 
   This matrix reads 6 bits per row,
   instead of the original 5 bits from
-  Bonanza Golden Poker and others.  
+  Bonanza Golden Poker and others.
 
-*/	
+*/
 	PORT_START("IN0-0")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BET )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )    PORT_NAME("Meters")
@@ -6300,7 +6300,7 @@ static GFXDECODE_START( gfx_dep_9801 )
 GFXDECODE_END
 
 static GFXDECODE_START( gfx_smb_be4k )
-	GFXDECODE_ENTRY( "gfx1", 0, fixedtilelayout, 0, 16 )  // chars 
+	GFXDECODE_ENTRY( "gfx1", 0, fixedtilelayout, 0, 16 )  // chars
 	GFXDECODE_ENTRY( "gfx2", 0, fixedtilelayout, 0, 16 )  // cards
 	GFXDECODE_ENTRY( "gfx3", 0, fixedtilelayout, 0, 16 )  // empty
 	GFXDECODE_ENTRY( "gfx4", 0, fixedtilelayout, 0, 16 )  // fruits & backcards
@@ -6977,11 +6977,11 @@ void goldnpkr_state::phnxjokr(machine_config &config)
 	goldnpkr_base(config);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::phnxjokr_map);
-	
+
 	m_pia[0]->readpa_handler().set(FUNC(goldnpkr_state::ay8910_data_r));
 	m_pia[0]->writepa_handler().set(FUNC(goldnpkr_state::ay8910_data_w));
 	m_pia[0]->writepb_handler().set(FUNC(goldnpkr_state::phnxjokr_mux_w));
-	
+
 	config.device_remove("pia1");
 
 	// video hardware
@@ -6998,7 +6998,7 @@ void goldnpkr_state::phnxjokr(machine_config &config)
 void goldnpkr_state::touksysp(machine_config &config)
 {
 	goldnpkr_base(config);
-	
+
 	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::touksysp_map);
 	m_maincpu->set_addrmap(AS_OPCODES, &goldnpkr_state::touksysp_opcodes_map);
@@ -7008,19 +7008,19 @@ void goldnpkr_state::touksysp(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 	DISCRETE(config, m_discrete, goldnpkr_discrete).add_route(ALL_OUTPUTS, "mono", 1.0);
-}	
+}
 
 void goldnpkr_state::pk5_07sb(machine_config &config)
 {
 	goldnpkr_base(config);
-	
+
 	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::pk5_07sb_map);
 
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 	DISCRETE(config, m_discrete, goldnpkr_discrete).add_route(ALL_OUTPUTS, "mono", 1.0);
-}	
+}
 
 void goldnpkr_state::jokerush(machine_config &config)
 {
@@ -7036,7 +7036,7 @@ void goldnpkr_state::jokerush(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 	DISCRETE(config, m_discrete, goldnpkr_discrete).add_route(ALL_OUTPUTS, "mono", 1.0);
-}	
+}
 
 
 void blitz_state::megadpkr(machine_config &config)
@@ -15854,7 +15854,7 @@ ROM_END
   issues....
 
   dynplus has wrong GFX ROMs.
-  they don't match the program so there are severe GFX fails. 
+  they don't match the program so there are severe GFX fails.
   Will mark these as bad dumps.
 
   lfhouse and lfhouseb have missing graphics bitplanes.
@@ -16008,9 +16008,9 @@ ROM_START( dynplus )
 	ROM_REGION( 0x10000, "maincpu", 0 )
 	ROM_LOAD( "dc1.i227.bin", 0x8000, 0x8000, CRC(75b97ef9) SHA1(3a92695b8db680f0e49e3b1d6fcba1d6e1400c6b) )
 
-    // dynchance GFX set. doesn't match title and WIN graphics.
+	// dynchance GFX set. doesn't match title and WIN graphics.
 	// need the real missing GFX ROMs
-	ROM_REGION( 0x8000, "gfxpool", 0 ) 
+	ROM_REGION( 0x8000, "gfxpool", 0 )
 	ROM_LOAD( "mk2.5l", 0x0000, 0x4000, BAD_DUMP CRC(ac69168b) SHA1(cc425aea0bc7ac5337bb79c8a63176621c8606f5) )
 	ROM_IGNORE(                 0x4000 )
 	ROM_LOAD( "mk3.5n", 0x4000, 0x4000, BAD_DUMP CRC(3f6c00cb) SHA1(fd45a515a068bf6e2dfa95d411029da0f2eb512c) )
@@ -16065,10 +16065,10 @@ ROM_START( lfhouse )
 	ROM_COPY( "gfxpool", 0x0800, 0x0800, 0x0800 ) // src-dest-size (data)
 	ROM_COPY( "gfxpool", 0x9800, 0x1000, 0x0800 ) // src-dest-size (data)
 /*
-	ROM_REGION( 0x1800, "gfx3", 0 )  // extra 1
-	ROM_COPY( "gfxpool", 0x3000, 0x0000, 0x0800 ) // src-dest-size (empty)
-	ROM_COPY( "gfxpool", 0x2000, 0x0800, 0x0800 ) // src-dest-size (empty)
-	ROM_COPY( "gfxpool", 0x7000, 0x1000, 0x0800 ) // src-dest-size (data)
+    ROM_REGION( 0x1800, "gfx3", 0 )  // extra 1
+    ROM_COPY( "gfxpool", 0x3000, 0x0000, 0x0800 ) // src-dest-size (empty)
+    ROM_COPY( "gfxpool", 0x2000, 0x0800, 0x0800 ) // src-dest-size (empty)
+    ROM_COPY( "gfxpool", 0x7000, 0x1000, 0x0800 ) // src-dest-size (data)
 */
 	ROM_REGION( 0x1800, "gfx3", 0 )  // extra 1: title (needs the 2 missing bitplanes)
 	ROM_COPY( "gfxpool", 0xf000, 0x0000, 0x0800 ) // src-dest-size (data)
@@ -16080,9 +16080,9 @@ ROM_START( lfhouse )
 	ROM_COPY( "gfxpool", 0x2800, 0x0800, 0x0800 ) // src-dest-size (data)
 	ROM_COPY( "gfxpool", 0xb800, 0x1000, 0x0800 ) // src-dest-size (data)
 
-    // scrambled addressing
+	// scrambled addressing
 	ROM_REGION( 0x0200, "proms", 0 )
-//	ROM_LOAD( "27s13.2m", 0x0000, 0x0200, CRC(b5c007e4) SHA1(d66f68ad9e637c5720e71151c360d2053090b7b8) )
+//  ROM_LOAD( "27s13.2m", 0x0000, 0x0200, CRC(b5c007e4) SHA1(d66f68ad9e637c5720e71151c360d2053090b7b8) )
 	ROM_LOAD( "27s13.2m", 0x0100, 0x0080, CRC(b5c007e4) SHA1(d66f68ad9e637c5720e71151c360d2053090b7b8) )
 	ROM_CONTINUE(         0x0080, 0x0080)    // arrange quarters.
 	ROM_CONTINUE(         0x0180, 0x0080)    // arrange quarters.
@@ -16120,9 +16120,9 @@ ROM_START( lfhouseb )
 	ROM_COPY( "gfxpool", 0x2800, 0x0800, 0x0800 ) // src-dest-size (data)
 	ROM_COPY( "gfxpool", 0x7800, 0x1000, 0x0800 ) // src-dest-size (data)
 
-    // scrambled addressing
+	// scrambled addressing
 	ROM_REGION( 0x0200, "proms", 0 )
-//	ROM_LOAD( "27s13.2m", 0x0000, 0x0200, CRC(b5c007e4) SHA1(d66f68ad9e637c5720e71151c360d2053090b7b8) )
+//  ROM_LOAD( "27s13.2m", 0x0000, 0x0200, CRC(b5c007e4) SHA1(d66f68ad9e637c5720e71151c360d2053090b7b8) )
 	ROM_LOAD( "27s13.2m", 0x0100, 0x0080, CRC(b5c007e4) SHA1(d66f68ad9e637c5720e71151c360d2053090b7b8) )
 	ROM_CONTINUE(         0x0080, 0x0080)    // arrange quarters.
 	ROM_CONTINUE(         0x0180, 0x0080)    // arrange quarters.
@@ -16232,7 +16232,7 @@ ROM_END
   1x SN74LS244N
   1x SN74LS04N
   1x 8 DIP switches bank.
-  
+
   This DSW bank seems unimplemented.
   There are no extra reads to support it.
 
@@ -16282,7 +16282,7 @@ ROM_START( touksysp )
 	ROM_REGION( 0x1800, "gfx2", 0 )
 	ROM_LOAD( "pk1.4", 0x0000, 0x0800, CRC(c40dfcee) SHA1(095cf657d4ad5f39b8cc79c9aed6ac444b671b77) )
 	ROM_CONTINUE(      0x0000, 0x0800)    // using the second half
-	ROM_LOAD( "pk2.6", 0x0800, 0x0800, CRC(5d4fa4a2) SHA1(133ebc04168c724b8dbf64e77e01db10dd742905) ) 
+	ROM_LOAD( "pk2.6", 0x0800, 0x0800, CRC(5d4fa4a2) SHA1(133ebc04168c724b8dbf64e77e01db10dd742905) )
 	ROM_CONTINUE(      0x0800, 0x0800)    // using the second half
 	ROM_LOAD( "pk4.9", 0x1000, 0x0800, CRC(0667b801) SHA1(b878c5ef792f6dada3d81787d6691d526d6a761b) )
 
@@ -16332,10 +16332,10 @@ ROM_END
 
   4 GFX banks.
 
-*/  
+*/
 ROM_START( jokerush )
 	ROM_REGION( 0x10000, "maincpu", 0 )
-	ROM_LOAD( "jr.sub", 0x8000, 0x8000, CRC(36b7bd79) SHA1(3c9e432ee512be6e5d329ab89e6e5d587924c53f) ) 
+	ROM_LOAD( "jr.sub", 0x8000, 0x8000, CRC(36b7bd79) SHA1(3c9e432ee512be6e5d329ab89e6e5d587924c53f) )
 
 	ROM_REGION( 0x8000, "gfxpool", 0 )
 	ROM_LOAD( "1.5l", 0x0000, 0x4000, CRC(1949c708) SHA1(f909caa7b1b6b30ca6c75ade162ae0975227f6ad) )
@@ -17193,7 +17193,7 @@ void goldnpkr_state::init_touk()
 	{
 		// only opcodes are encrypted
 		m_decrypted_opcodes[i] = rom[i] ^ 0x02;
-	}	
+	}
 }
 
 
@@ -17487,7 +17487,7 @@ GAME(  1989, olym65bj,  0,        goldnpkr, goldnpkr, goldnpkr_state, init_olym6
 
 /********************************* MULTIGAMES *********************************/
 
-//     YEAR  NAME       PARENT    MACHINE    INPUT     STATE           INIT         ROT      COMPANY                     FULLNAME                       FLAGS  LAYOUT  
+//     YEAR  NAME       PARENT    MACHINE    INPUT     STATE           INIT         ROT      COMPANY                     FULLNAME                       FLAGS  LAYOUT
 GAMEL( 1984, smb_be4k,  0,        smb_be4k,  smb_be4k, goldnpkr_state, empty_init,  ROT0,   "Bonanza Enterprises, Ltd", "Super Mini-Boy (BE-4000/SMB)", 0,     layout_smb_be4k )
 
 

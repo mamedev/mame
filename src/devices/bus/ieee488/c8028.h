@@ -2,7 +2,7 @@
 // copyright-holders:Curt Coder
 /**********************************************************************
 
-	Commodore 8028/MPP-1361 Printer emulation
+    Commodore 8028/MPP-1361 Printer emulation
 
 **********************************************************************/
 

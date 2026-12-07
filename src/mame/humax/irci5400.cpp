@@ -58,7 +58,7 @@ private:
 
 void irci5400_state::main_map(address_map &map)
 {
-//	map(0x00000000, 0x001fffff).rom().region("flash", 0);
+//  map(0x00000000, 0x001fffff).rom().region("flash", 0);
 }
 
 void irci5400_state::machine_start()

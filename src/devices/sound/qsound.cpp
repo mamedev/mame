@@ -197,6 +197,7 @@ void qsound_device::device_add_mconfig(machine_config &config)
 	m_dsp->ock_cb().set(FUNC(qsound_device::dsp_ock_w));
 	m_dsp->pio_r_cb().set(FUNC(qsound_device::dsp_pio_r));
 	m_dsp->pio_w_cb().set(FUNC(qsound_device::dsp_pio_w));
+	m_dsp->enable_recompiler();
 }
 
 

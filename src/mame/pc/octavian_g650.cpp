@@ -57,7 +57,7 @@ Known games on this hardware:
  Notes for Sweet Street:
 
    The first HDD has three partitions, the second one is encrypted and is mounted as a RAM disc. The third one seems encrypted too.
-   The second HDD have references to both "Admiral Parrot" and "Sweet Street" games (both from Octavian and both from 2007), but 
+   The second HDD have references to both "Admiral Parrot" and "Sweet Street" games (both from Octavian and both from 2007), but
    seems to be "Sweet Street", and that the "Admiral Parrot" stuff is just a leftover.
 
    Some partitions use a custom filesystem (or not filesystem at all), but thankfully it also uses grub:

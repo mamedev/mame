@@ -2090,7 +2090,7 @@ void ygv608_device::sprite_bank_w(u8 data)
  ***/
 u8 ygv608_device::screen_ctrl_7_r()
 {
-	return (m_dckm << 7) | (m_flip << 6) | 
+	return (m_dckm << 7) | (m_flip << 6) |
 			(m_zron << 3) | ((m_md & 3) << 1) | (m_dspe << 0);
 }
 
@@ -2163,8 +2163,8 @@ inline void ygv608_device::pattern_mode_setup()
  ***/
 u8 ygv608_device::screen_ctrl_8_r()
 {
-	return (m_h_display_size << 6) | (m_v_display_size << 4) | 
-			(m_roz_wrap_disable << 3) | (m_scroll_wrap_disable << 2) | 
+	return (m_h_display_size << 6) | (m_v_display_size << 4) |
+			(m_roz_wrap_disable << 3) | (m_scroll_wrap_disable << 2) |
 			(m_page_size << 0);
 }
 
@@ -2196,7 +2196,7 @@ void ygv608_device::screen_ctrl_8_w(u8 data)
  ***/
 u8 ygv608_device::screen_ctrl_9_r()
 {
-	return (m_pattern_size << 6) | 
+	return (m_pattern_size << 6) |
 			(m_h_div_size << 3) | (m_v_div_size << 0);
 }
 
@@ -2246,7 +2246,7 @@ void ygv608_device::screen_ctrl_10_w(u8 data)
 // R#11R - screen control 11
 u8 ygv608_device::screen_ctrl_11_r()
 {
-	return (m_scm << 6) | (m_yse << 5) | (m_cbdr << 4) | 
+	return (m_scm << 6) | (m_yse << 5) | (m_cbdr << 4) |
 			(m_priority_mode << 2) | (m_plane_trans_enable[1] << 1) | (m_plane_trans_enable[0] << 0);
 }
 

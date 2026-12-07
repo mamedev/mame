@@ -72,15 +72,16 @@ void sb16_ct2720_device::device_add_mconfig(machine_config &config)
 		return m_dma_sel;
 	});
 	m_mixer->irq_status_cb().set([this] () {
-		/*
+#if 0
 		return (m_irqs->in_r<IRQS_IRQ8>() << 0) |
 				(m_irqs->in_r<IRQS_IRQ16>() << 1) |
 				(m_irqs->in_r<IRQS_IRQ_MIDI>() << 2) |
 				(0x8 << 4);
-		*/
+#else
 		return (m_irqs->in_r<IRQS_IRQ8>() << 0) |
 				(m_irqs->in_r<IRQS_IRQ16>() << 1) |
 				(0x8 << 4);
+#endif
 	});
 
 	CT1741(config, m_dsp, XTAL(24'000'000));

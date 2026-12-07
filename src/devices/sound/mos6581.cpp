@@ -106,7 +106,9 @@ void mos6581_device::device_start()
 	m_sid->setFilter6581Curve(0.5);
 	m_sid->setFilter6581Range(19.0 / 39.0);
 	m_sid->setFilter8580Curve(0.5);
-	m_sid->enableOld6581caps(false);
+	m_sid->set6581caps(reSIDfp::CAPS470);
+	m_sid->enableStrongPS(false);
+	m_sid->noiseLevel(1);
 
 	configure_sampling();
 	m_sid->reset();

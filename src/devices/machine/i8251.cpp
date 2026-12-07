@@ -1031,7 +1031,7 @@ TIMER_CALLBACK_MEMBER(i8251_device::txrdy_delayed_assert)
 {
 	if (!m_delayed_txrdy)
 		return;
-	
+
 	m_status |= I8251_STATUS_TX_READY;
 	update_tx_ready();
 	m_delayed_txrdy = false;

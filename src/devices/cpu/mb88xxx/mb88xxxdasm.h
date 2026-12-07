@@ -2,9 +2,9 @@
 // copyright-holders:trwgQ26xxx
 /*******************************************************************************
 
-	Fujitsu MB8840x / MB8850xH series 4-bit MCU disassembler.
+    Fujitsu MB8840x / MB8850xH series 4-bit MCU disassembler.
 
-	Written by trwgQ26xxx, based on Ernesto Corvi's MB88xx series MCU disassembler.
+    Written by trwgQ26xxx, based on Ernesto Corvi's MB88xx series MCU disassembler.
 
 *******************************************************************************/
 
