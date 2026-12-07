@@ -15,6 +15,7 @@
 #include "segausb.h"
 
 #include "cpu/z80/z80.h"
+#include "machine/gen_latch.h"
 #include "segag80_m.h"
 #include "sound/ay8910.h"
 #include "sound/samples.h"
@@ -67,7 +68,6 @@ public:
 	void startrek(machine_config &config);
 	void zektor(machine_config &config);
 	void spacfury(machine_config &config);
-	void spacfurybl(machine_config &config);
 
 	void init_waitstates();
 	void init_zektor();
@@ -76,7 +76,6 @@ public:
 	void init_elim2();
 	void init_tacscan();
 	void init_spacfury();
-	void init_spacfurybl();
 
 	int elim4_joint_coin_r();
 	int draw_r();
@@ -101,7 +100,7 @@ public:
 		update_int();
 	}
 
-private:
+protected:
 	required_memory_region m_mainrom;
 	required_shared_ptr<u8> m_mainram;
 	required_shared_ptr<u8> m_vectorram;
@@ -163,8 +162,46 @@ private:
 	void main_map(address_map &map) ATTR_COLD;
 	void opcodes_map(address_map &map) ATTR_COLD;
 	void main_portmap(address_map &map) ATTR_COLD;
-	void spacfurybl_speech_prg_map(address_map &map) ATTR_COLD;
-	void spacfurybl_speech_io_map(address_map &map) ATTR_COLD;
+};
+
+
+class spacfurybl_state : public segag80v_state
+{
+public:
+	spacfurybl_state(const machine_config &mconfig, device_type type, const char *tag) :
+		segag80v_state(mconfig, type, tag),
+		m_speechcpu(*this, "speechcpu"),
+		m_speechlatch(*this, "speechlatch"),
+		m_tms(*this, "tms5100"),
+		m_speechdata(*this, "speechdata")
+	{ }
+
+	void spacfurybl(machine_config &config) ATTR_COLD;
+
+	void init_spacfurybl() ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+
+private:
+	required_device<z80_device> m_speechcpu;
+	required_device<generic_latch_8_device> m_speechlatch;
+	required_device<tms5100_device> m_tms;
+	required_region_ptr<u8> m_speechdata;
+
+	u8 m_speech_strobe = 0;
+	u16 m_speech_addr = 0;
+	u8 m_speech_bit = 0;
+
+	void speech_command_w(u8 data);
+	u8 speech_status_r();
+	void speech_addr_hi_w(u8 data);
+	void speech_addr_lo_w(u8 data);
+	void tms_ctl_w(u8 data);
+	int speech_data_r();
+
+	void speech_prg_map(address_map &map) ATTR_COLD;
+	void speech_io_map(address_map &map) ATTR_COLD;
 };
 
 #endif // MAME_SEGA_SEGAG80V_H
