@@ -294,6 +294,18 @@ Z80_INLINE void z80_device::clear_xy()
 	m_rp[2] = &m_hl;
 }
 
+
+// DD/FD before an opcode that does not use HL: logged on every model, run unprefixed on all but the R800
+template <typename Derived>
+Z80_INLINE bool z80_device::xy_opcode_skipped(u8 op)
+{
+	if (z80_detail::s_xy_opcode[op])
+		return false;
+	illegal_1(op);
+	clear_xy();
+	return Derived::IS_R800;
+}
+
 Z80_INLINE u8 z80_device::get_f() const
 {
 	u8 f = 0;
@@ -636,12 +648,8 @@ void z80_device::execute_run_impl()
 				return;
 			m_step = 0;
 			m_xy |= XY_DONE;
-			if (!z80_detail::s_xy_opcode[op])
-			{
-				illegal_1(op);
-				clear_xy();
-			}
-			goto do_decode;
+			if (!xy_opcode_skipped<Derived>(op))
+				goto do_decode;
 		}
 		else if (resume_step<Derived, NOMREQ_EN>())
 			return;
@@ -666,14 +674,11 @@ void z80_device::execute_run_impl()
 					if (fetch<Derived, false, MODE_FETCH_XY, REFRESH_EN>(op, 1))
 						return;
 					m_xy |= XY_DONE;
-					if (!z80_detail::s_xy_opcode[op])
-					{
-						illegal_1(op);
-						clear_xy();
-					}
-					goto do_decode;
+					if (!xy_opcode_skipped<Derived>(op))
+						goto do_decode;
 				}
-				clear_xy();
+				else
+					clear_xy();
 			}
 			if (get_service_attention<SA_BUSREQ>()) // pin asserted or released since the last look
 			{
@@ -2290,6 +2295,15 @@ Z80_INLINE bool z80_device::decode_xycb(u8 op, u8 step_in)
 	const u8 x = op >> 6;
 	const u8 y = (op >> 3) & 7;
 	const u8 z = op & 7;
+
+	if constexpr (Derived::IS_R800)
+	{
+		if (z != 6) // the register targets do not exist there: fetched, then nothing
+		{
+			illegal_1(op);
+			return false;
+		}
+	}
 
 	switch (step)
 	{

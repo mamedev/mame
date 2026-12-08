@@ -132,6 +132,7 @@ protected:
 
 	Z80_INLINE void set_xy(u8 xy);
 	Z80_INLINE void clear_xy();
+	template <typename Derived> Z80_INLINE bool xy_opcode_skipped(u8 op);
 	void apply_xy();
 
 	// REENTER false is the fast path: the step selector is the constant 1 and the

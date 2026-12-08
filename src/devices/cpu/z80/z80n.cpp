@@ -330,7 +330,7 @@ Z80_INLINE bool z80n_device::decode_ed_ext(u8 op, u8 step_in)
 			[[fallthrough]];
 		case 5:
 			HL += (op & 0x08) ? -1 : 1;
-			DE += (op & 0x08) ? -1 : 1;
+			DE++;
 			BC--;
 			if ((op & 0x10) && BC != 0)
 			{

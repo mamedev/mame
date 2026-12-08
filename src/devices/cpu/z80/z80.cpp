@@ -129,12 +129,15 @@ void z80_device::illegal_2(u8 prefix, u8 opcode)
 void z80_device::apply_xy()
 {
 	const u8 xy = m_xy & 3;
+	const u8 done = m_xy & XY_DONE;
 	if (xy == 1)
 		set_xy(1);
 	else if (xy == 2)
 		set_xy(2);
 	else
 		clear_xy();
+	if (xy)
+		m_xy |= done; // the instruction under the prefix may be paused mid-execution
 }
 
 
@@ -337,13 +340,13 @@ Z80_NOINLINE bool z80_device::service_busreq()
 			m_icount = 0;
 		return true;
 	}
+	// the callback may abort the timeslice; the fetch still starts, so a BUSREQ
+	// re-asserted from the callback stops the Z80 after exactly one instruction
 	set_service_attention<SA_BUSREQ, 0>();
 	if (m_busack_state)
 	{
 		m_busack_state = 0;
 		m_busack_cb(0);
-		if (UNEXPECTED(m_icount <= 0))
-			return true;
 	}
 	return false;
 }
