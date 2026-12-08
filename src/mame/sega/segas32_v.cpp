@@ -143,7 +143,7 @@
                                          the background there): replaces the background color, behind
                                          everything else; on NBG0-1 it also hides the tilemap layers
                                          below it that aren't opaque themselves (the sprites stay in
-                                         front) and a pixel of value 0 (color 0) stays transparent
+                                         front)
                                          (radr $200 on its select screen and $800 while driving,
                                          darkedge $800, dbzvrvs $400/$c00, titlef $c00, harddunk $f00,
                                          sonic $a00 on its how to play screen and $b00 on its island map)
@@ -937,9 +937,8 @@ void segas32_state::update_tilemap_zoom(screen_device &screen, segas32_state::la
 						pix &= 0x1fff;
 						if ((pix & 0x0f) == 0)
 						{
-							/* only tiles with name bit 13 have an opaque pen 0, and a pixel of value 0
-							   (color 0, pen 0) stays transparent (sonic's how to play screen) */
-							if (opaque && opaquetile && pix != 0)
+							/* only tiles with name bit 13 have an opaque pen 0 */
+							if (opaque && opaquetile)
 								pix |= OPAQUE_PEN0_FLAG;
 							else
 								pix = 0, transparent++;
