@@ -8,7 +8,7 @@
  * Sony iterated on this design with the WSC-SBLT ROP chip, which is an upgraded CXD1029 that also includes support for two planes at once.
  * The Raster Operation Cycle Controller of the WSC-SBLT framebuffers (like those used in the NEWS/popNEWS 15xx series) maintains many similarities
  * with the CXD1029 framebuffers. This class handles the common details of the CXD1029/WSC-SBLT and their associated ROCCs. Derived classes handle
- * the card-specific differences and the outputs, as those are different between generations of card as well as between the monochrome and color cards. 
+ * the card-specific differences and the outputs, as those are different between generations of card as well as between the monochrome and color cards.
  *
  * Known framebuffers that could use this class (incomplete list):
  *  - NWB-512 (DSC-001): Monochrome framebuffer expansion card (models with the original 16-bit expansion bus like the NWS-800, NWS-1700, and NWS-3800)
@@ -34,7 +34,7 @@
 #define LOG_ROP (1U << 2)
 #define LOG_DATA (1U << 3)
 
-#define VERBOSE (LOG_CTRL | LOG_ROP | LOG_GENERAL)
+#define VERBOSE 0
 #include "logmacro.h"
 
 template <NewsRopEngineType Engine, int PlaneCount>
@@ -75,8 +75,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::pixel_w(uint16_t data)
 						// LOGMASKED(LOG_DATA, "pixel_w(0x%x, 0x%x) => Change (0x%x, 0x%x) from %u to %u\n", offset, data, x, y, destination, new_state ? 1u : 0u);
 						uint16_t pixel = m_vram[plane][word_offset];
 						pixel = (pixel & ~(1U << x_bit)) | ((new_state ? 1U : 0U) << x_bit);
-						m_vram[plane][word_offset] = pixel;
-					  });
+						m_vram[plane][word_offset] = pixel; });
 }
 
 template <NewsRopEngineType Engine, int PlaneCount>
@@ -87,6 +86,12 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::fifo_r()
 		// Reads only happen in the forward direction, so the shift logic to peek at the word is simple.
 		uint16_t peek = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y);
 		return uint16_t(peek >> m_state.shift | m_state.carry[m_state.read_plane_register]);
+	}
+
+	if (!m_state.enabled())
+	{
+		logerror("%s fifo_r: framebuffer not enabled\n", machine().describe_context());
+		return 0;
 	}
 
 	if (!m_state.is_fb_to_host() || !m_state.exec)
@@ -136,12 +141,16 @@ void news_cxd1029_family_device<Engine, PlaneCount>::fifo_w(uint16_t data)
 		return;
 	}
 
-	// One write kickstarts the reading process when triggered op is a read
-	// TODO: not for DSC-008?
-	if (m_state.is_fb_to_host())
+	// One write kickstarts the reading process when triggered op for the early framebuffers
+	if (!is_sblt() && m_state.is_fb_to_host())
 	{
 		LOGMASKED(LOG_DATA, "%s fifo_w: start read operation\n", machine().describe_context());
 		start_operation();
+		return;
+	}
+	else if (m_state.is_fb_to_host())
+	{
+		logerror("%s fifo_w: write to fifo when executing readback, ignoring\n", machine().describe_context());
 		return;
 	}
 
@@ -178,10 +187,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::fifo_w(uint16_t data)
 template <NewsRopEngineType Engine, int PlaneCount>
 uint16_t news_cxd1029_family_device<Engine, PlaneCount>::status_r()
 {
-	// According to the doc, bit 6 = 1 means color framebuffer, but the kernel and ROM expect bit 7 to be 1 as well.
-	// Bit 5, version, is 0 for DSC-008
-	constexpr uint16_t COLOR = 0xc0;
-	return COLOR |
+	return STATUS_BASE |
 		   (m_state.command_complete ? 0x10 : 0x0) |
 		   (m_state.vsync_irq ? 0x8 : 0x0) |
 		   (m_state.vsync ? 0x4 : 0x0) |
@@ -207,6 +213,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::ctrl_w(uint16_t data)
 	}
 	else
 	{
+		// TODO: remove ROM from log message on CXD1029
 		LOGMASKED(LOG_CTRL, "\t\tROM %s, VSIRQ %s, ROPIRQ %s\n", m_state.ctrl & 0x2 ? "enabled" : "disabled", m_state.ctrl & 0x8 ? "enabled" : "disabled", m_state.ctrl & 0x10 ? "enabled" : "disabled");
 	}
 
@@ -254,7 +261,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 	{
 		// pixel mode operations run immediately. If there is a pixel-mode fb->fb or plane->fb copy,
 		// this doesn't cover that case. The hardware might allow this even if NEWS-OS doesn't use it.
-		if (m_state.is_copy() || m_state.is_pcopy()) {
+		if (m_state.is_copy() || m_state.is_pcopy())
+		{
 			fatalerror("pixel copy not implemented"); // TODO: figure out if this is valid
 		}
 
@@ -293,9 +301,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 			{
 				LOGMASKED(LOG_DATA, "fb->fb: sx = 0x%x sy = 0x%x\n", m_state.current_source_x, m_state.source_y);
 				std::array<uint16_t, PlaneCount> source_data;
-				execute_all([this, &source_data] (plane_id plane) {
-					source_data[plane] = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, m_state.source_is_rom);
-				});
+				execute_with_mask([this, &source_data](plane_id plane)
+								  { source_data[plane] = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, m_state.source_is_rom); });
 				rop_cycle(source_data);
 				LOGMASKED(LOG_DATA, "fb->fb: YC = 0x%x\n", m_state.limit_y);
 			}
@@ -627,5 +634,22 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::coordinate_to_data(plan
 	return m_vram[plane][word_offset];
 }
 
+template <NewsRopEngineType Engine, int PlaneCount>
+rgb_t news_cxd1029_family_device<Engine, PlaneCount>::current_dim_color()
+{
+	// Assume darkest dim is 25% brightness (0b11) with 50% (0b10) and 75% (0b01) as the other options.
+	// The DSC-001 dim functions in iopboot/mrx write 0b11 to bits 7:6 of the status register when the
+	// sxsession screen saver is active. The NWS-15xx service manual backs this up for the DSC-007 from 0b00 (brightest) -> 0b11 (darkest),
+	// but does not elaborate on the exact degree of dimming.
+	const uint8_t dim = BIT(m_state.ctrl, 6, 2);
+	if (!dim)
+	{
+		return rgb_t::white();
+	}
+
+	const uint8_t gray_value = 64 * (4 - dim);
+	return rgb_t(gray_value, gray_value, gray_value);
+}
+
 template class news_cxd1029_family_device<NewsRopEngineType::CXD1029, 1>; // NWB-512
-template class news_cxd1029_family_device<NewsRopEngineType::SBLT, 8>; // POP-COLOR
+template class news_cxd1029_family_device<NewsRopEngineType::SBLT, 8>;	  // POP-COLOR

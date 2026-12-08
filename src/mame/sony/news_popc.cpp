@@ -42,7 +42,9 @@
 
 DEFINE_DEVICE_TYPE(NEWS_POPC, news_popc_device, "popc", "Sony popNEWS Color Framebuffer")
 
-news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<NewsRopEngineType::SBLT, 8>(mconfig, NEWS_POPC, tag, owner, clock, 1024, 1024),
+// According to the doc, bit 6 = 1 means color framebuffer, but the kernel and ROM expect bit 7 to be 1 as well.
+// Bit 5, version, is 0 for DSC-008
+news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<NewsRopEngineType::SBLT, 8>(mconfig, NEWS_POPC, tag, owner, clock, 1024, 1024, 0xc0),
 																												 m_nwp_515(*this, "nwp_515"),
 																												 m_ramdac(*this, "ramdac"),
 																												 m_crtc(*this, "crtc")
@@ -63,7 +65,7 @@ void news_popc_device::map(address_map &map)
 
 void news_popc_device::device_start()
 {
-	// TODO: add new below for save state support
+	// TODO: move this to base class, only add unique stuff from this class (if any)
 	save_item(NAME(m_state.ctrl));
 
 	save_item(NAME(m_state.destination_x));
@@ -263,7 +265,7 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 		m_state.load_shift_count();
 	}
 
-	check_operation_start(offset);
+	check_operation_start(offset); // TODO: should this happen after the switch-case for pixel data to be correct?
 
 	offset <<= 1; // use byte offset
 
@@ -283,8 +285,8 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 		LOGMASKED(LOG_ROP, "\tset plane %d function -> %s (0x%x)\n", target_plane, RASTER_OPS[opcode], opcode);
 		break;
 	}
-	case 0x2: // ROP Mask
-		m_state.rop_mask = data;
+	case 0x2:					 // ROP Mask
+		m_state.rop_mask = data; // TODO: use this
 		LOGMASKED(LOG_ROP, "\tset ROP mask -> 0x%x\n", data);
 		break;
 	case 0x3: // Command Port

@@ -33,6 +33,8 @@ protected:
     const uint16_t X_MAX;
     const uint16_t Y_MAX;
 
+    const uint8_t STATUS_BASE;
+
     devcb_write_line m_vsync_irq;
     devcb_write_line m_command_irq;
 
@@ -192,13 +194,14 @@ protected:
         "~S", "~(S | D)", "~S & D", "0", "~(S & D)", "~D", "S ^ D", "S & ~D", "~S | D", "~(S ^ D)", "D", "S & D", "1", "S | ~D", "S | D", "S"};
 
     news_cxd1029_family_device(const machine_config &mconfig, device_type type,
-                               const char *tag, device_t *owner, uint32_t clock, uint16_t x_max, uint16_t y_max) : device_t(mconfig, type, tag, owner, clock),
-                                                                                                                   X_MAX(x_max),
-                                                                                                                   Y_MAX(y_max),
-                                                                                                                   m_vsync_irq(*this),
-                                                                                                                   m_command_irq(*this),
-                                                                                                                   m_vram(*this, "vramp%u", 0U, 0x100000U / 8U, ENDIANNESS_BIG), // TODO: derive size from MAX_X/MAX_Y
-                                                                                                                   m_kanji_rom(*this, finder_base::DUMMY_TAG)
+                               const char *tag, device_t *owner, uint32_t clock, uint16_t x_max, uint16_t y_max, uint8_t status_base) : device_t(mconfig, type, tag, owner, clock),
+                                                                                                                                        X_MAX(x_max),
+                                                                                                                                        Y_MAX(y_max),
+                                                                                                                                        STATUS_BASE(status_base),
+                                                                                                                                        m_vsync_irq(*this),
+                                                                                                                                        m_command_irq(*this),
+                                                                                                                                        m_vram(*this, "vramp%u", 0U, X_MAX * Y_MAX / 8U, ENDIANNESS_BIG), // X_MAX * Y_MAX = total pixels per plane, divided by 8 bits/pix per byte gives plane size in bytes
+                                                                                                                                        m_kanji_rom(*this, finder_base::DUMMY_TAG)
     {
     }
 
@@ -221,7 +224,7 @@ protected:
     rgb_t current_dim_color(); // monochrome-only
 
     // Helper functions
-    void reset_state();
+    virtual void reset_state();
     void check_mem_mask(uint16_t mem_mask);
     void check_operation_start(offs_t offset);
     uint16_t coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool rom = false);
@@ -235,14 +238,6 @@ protected:
     void start_operation();
     void end_operation();
     void update_irq();
-
-    void execute_all(std::function<void(plane_id)> operation)
-    {
-        for (plane_id plane = 0; plane < PlaneCount; ++plane)
-        {
-            operation(plane);
-        }
-    }
 
     void execute_with_mask(std::function<void(plane_id)> operation)
     {
@@ -277,7 +272,9 @@ protected:
     // Extracts the Y address from the address provided to an FB write
     constexpr uint16_t y_address(uint16_t data) // word offset
     {
-        return data & 0x7ff; // When Y is supplied, it is in A11-A1
+        // Y address is limited when ROM is mapped into the framebuffer region.
+        constexpr uint16_t Y_MASK = is_sblt() ? 0xfff : 0x7ff;
+        return data & Y_MASK; // When Y is supplied, it is in A12/11-A1
     }
 
     // True if address written specifies that the write should also load the shift
@@ -292,18 +289,18 @@ protected:
         return offset & (0x4000 >> 1);
     }
 
+    std::array<uint16_t, PlaneCount> fill_source_data(uint16_t source_data)
+    {
+        std::array<uint16_t, PlaneCount> source_data_array;
+        source_data_array.fill(source_data);
+        return source_data_array;
+    }
+
 private:
     static constexpr bool is_sblt()
     {
         return Engine == NewsRopEngineType::SBLT;
     }
-
-    std::array<uint16_t, PlaneCount> fill_source_data(uint16_t source_data)
-	{
-		std::array<uint16_t, PlaneCount> source_data_array;
-		source_data_array.fill(source_data);
-		return source_data_array;
-	}
 };
 
 extern template class news_cxd1029_family_device<NewsRopEngineType::CXD1029, 1>; // NWB-512
