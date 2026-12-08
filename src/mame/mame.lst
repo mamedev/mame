@@ -1099,6 +1099,7 @@ odeontw2
 
 @source:amiga/mquake.cpp
 mquake
+sentessd
 
 @source:amiga/upscope.cpp
 upscope
