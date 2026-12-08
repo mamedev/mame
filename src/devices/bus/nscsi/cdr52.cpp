@@ -26,14 +26,18 @@ The MCU accesses the board interface registers at 0x9000 and 0xa080.
 
 TODO:
 - Identify the interface logic and verify the register decoding against hardware.
-- Complete D6378/SLA7220 register decoding; Mode 2, audio and error handling.
+- Complete D6378/SLA7220 register decoding and EDC/ECC error handling.
+- Verify audio output controls and implement de-emphasis.
 - Verify servo and DMA timing against hardware; complete auto sequencer/SENS.
+- Complete decoder buffer flow control when the host stalls.
 - Verify the SCSI reset wiring; diagnostic mode and accurate clocks.
 
 **************************************************************************************************/
 
 #include "emu.h"
 #include "cdr52.h"
+
+#include "speaker.h"
 
 #include <cmath>
 #include <numbers>
@@ -50,6 +54,7 @@ nscsi_cdr52_device::nscsi_cdr52_device(const machine_config &mconfig, const char
 	, nscsi_slot_card_interface(mconfig, *this, DEVICE_SELF)
 	, m_mcu(*this, "mcu")
 	, m_image(*this, "image")
+	, m_cdda(*this, "cdda")
 {
 }
 
@@ -100,6 +105,7 @@ void nscsi_cdr52_device::device_start()
 	save_item(NAME(m_decoder_irq));
 	save_item(NAME(m_decoder_lba));
 	save_item(NAME(m_decoder_data));
+	save_item(NAME(m_decoder_incoming));
 	save_item(NAME(m_decoder_pending));
 	save_item(NAME(m_dma_address));
 	save_item(NAME(m_dma_count));
@@ -108,10 +114,12 @@ void nscsi_cdr52_device::device_start()
 	save_item(NAME(m_dma_acknowledged));
 	save_item(NAME(m_sector_buffer));
 	save_item(NAME(m_decoder_valid));
+	machine().save().register_postload(save_prepost_delegate(FUNC(nscsi_cdr52_device::update_audio), this));
 }
 
 void nscsi_cdr52_device::device_reset()
 {
+	m_cdda->stop_audio();
 	m_mcu->set_input_line(INPUT_LINE_RESET, CLEAR_LINE);
 	m_mcu->set_input_line(INPUT_LINE_NMI, CLEAR_LINE);
 
@@ -126,6 +134,7 @@ void nscsi_cdr52_device::device_reset()
 	m_dsp_shift = 0;
 	m_dsp_bits = 0;
 	std::fill(std::begin(m_dsp_regs), std::end(m_dsp_regs), 0);
+	update_audio_routing();
 
 	m_tray_closed = true;
 	m_image_sequence = m_image->sequence_counter();
@@ -150,6 +159,7 @@ void nscsi_cdr52_device::device_reset()
 	m_dma_active = m_dma_req = m_dma_acknowledged = false;
 	std::fill(std::begin(m_decoder_pending), std::end(m_decoder_pending), 0);
 	std::fill(std::begin(m_decoder_data), std::end(m_decoder_data), 0);
+	std::fill(std::begin(m_decoder_incoming), std::end(m_decoder_incoming), 0);
 	std::fill(std::begin(m_sector_buffer), std::end(m_sector_buffer), 0);
 
 	m_focus_timer->adjust(attotime::never);
@@ -169,8 +179,10 @@ u8 nscsi_cdr52_device::gate_r(offs_t offset)
 {
 	if (offset == 3)
 		return (m_decoder_status & 0x48) | m_decoder_irq;
-	if (offset == 7 || offset == 0x0a)
-		return m_decoder_valid ? 1 : 0;
+	if (offset == 7)
+		return m_decoder_valid ? (m_decoder_incoming[3] == 2 ? m_decoder_incoming[6] : 1) : 0;
+	if (offset == 0x0a)
+		return m_decoder_valid ? m_decoder_incoming[3] : 0;
 	if (offset == 0x0f)
 	{
 		u32 const ctrl = m_scsi_bus->ctrl_r();
@@ -340,6 +352,7 @@ void nscsi_cdr52_device::track_jump(s32 tracks)
 	m_seek_busy = true;
 	m_tracking_phase = tracks < 0;
 	m_seek_timer->adjust(attotime::from_msec(2));
+	update_audio();
 }
 
 TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::seek_complete)
@@ -354,6 +367,7 @@ TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::seek_complete)
 	m_pickup_position = std::max(-4500.0, (moved * moved - radius_squared) * std::numbers::pi / (pitch * sector_length));
 	m_tracking_phase = m_jump_tracks > 0;
 	m_seek_busy = false;
+	update_audio();
 	LOGMASKED(LOG_SERVO, "JUMP %d position %.2f at %s\n", m_jump_tracks, m_pickup_position, machine().describe_context());
 }
 
@@ -377,6 +391,7 @@ TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::subcode_tick)
 		m_subq_bit = 80;
 		m_subcode_frame = 0;
 	}
+	update_audio();
 	decoder_tick();
 	if (!frame_sync())
 		return;
@@ -446,23 +461,49 @@ void nscsi_cdr52_device::decoder_tick()
 		return;
 	auto bcd = [](unsigned v) -> u8 { return ((v / 10) << 4) | (v % 10); };
 	u32 const frame = lba + 150;
-	u8 const header[4] = { bcd(frame / (60 * 75)), bcd((frame / 75) % 60), bcd(frame % 75), 1 };
-	// Include zero-filled Mode 1 padding around the program area so that the
-	// firmware can verify consecutive headers at the first and last sectors.
 	bool const padding = lba < 0 || lba >= m_image->get_track_start(0xaa);
 	unsigned const track = lba < 0 ? 0 : padding ? m_image->get_last_track() - 1 : m_image->get_track(lba);
 	int const type = m_image->get_track_type(track);
-	// Completed data trails the live header by one sector in this pipeline.
-	std::copy(std::begin(m_decoder_data), std::end(m_decoder_data), m_decoder_pending);
-	m_decoder_valid = type == cdrom_file::CD_TRACK_MODE1 || type == cdrom_file::CD_TRACK_MODE1_RAW;
-	if (padding)
-		std::fill(std::begin(m_decoder_data), std::end(m_decoder_data), 0);
-	else if (m_decoder_valid)
-		m_decoder_valid = m_image->read_data(lba, m_decoder_data, cdrom_file::CD_TRACK_MODE1);
+	u8 sector[2352] = {};
+	sector[12] = bcd(frame / (60 * 75));
+	sector[13] = bcd((frame / 75) % 60);
+	sector[14] = bcd(frame % 75);
+	sector[15] = type >= cdrom_file::CD_TRACK_MODE2 && type <= cdrom_file::CD_TRACK_MODE2_RAW ? 2 : 1;
+	// Reconstruct unstored sectors around the program area for header acquisition.
+	m_decoder_valid = type != cdrom_file::CD_TRACK_AUDIO;
+	if (type == cdrom_file::CD_TRACK_MODE2_FORM1 || type == cdrom_file::CD_TRACK_MODE2_FORM2)
+		sector[18] = sector[22] = type == cdrom_file::CD_TRACK_MODE2_FORM2 ? 0x28 : 0x08;
+	if (!padding)
+	{
+		switch (type)
+		{
+		case cdrom_file::CD_TRACK_MODE1_RAW:
+		case cdrom_file::CD_TRACK_MODE2_RAW:
+			m_decoder_valid = m_image->read_data(lba, sector, type);
+			break;
+		case cdrom_file::CD_TRACK_MODE1:
+		case cdrom_file::CD_TRACK_MODE2:
+		case cdrom_file::CD_TRACK_MODE2_FORM_MIX:
+			m_decoder_valid = m_image->read_data(lba, sector + 16, type);
+			break;
+		case cdrom_file::CD_TRACK_MODE2_FORM1:
+		case cdrom_file::CD_TRACK_MODE2_FORM2:
+			m_decoder_valid = m_image->read_data(lba, sector + 24, type);
+			break;
+		default:
+			m_decoder_valid = false;
+			break;
+		}
+	}
 	if (!m_decoder_valid)
 		return;
-	std::copy(std::begin(header), std::end(header), m_decoder_header);
-	m_decoder_header[6] = 1;
+	// Format is available before the decoded address header. The completed
+	// data block trails that header by another sector while waiting for DMA.
+	std::copy(std::begin(m_decoder_data), std::end(m_decoder_data), m_decoder_pending);
+	std::copy(std::begin(m_decoder_incoming), std::end(m_decoder_incoming), m_decoder_data);
+	std::copy(sector + 12, std::end(sector), m_decoder_incoming);
+	std::copy_n(m_decoder_data, 4, m_decoder_header);
+	m_decoder_header[6] = 1; // TODO: EDC/ECC status
 	m_decoder_lba = lba;
 	m_decoder_status |= 0x0c;
 	if (BIT(m_gate[4], 5))
@@ -484,9 +525,13 @@ TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::decoder_dma_complete)
 	if (!m_decoder_valid)
 		return;
 	u16 const address = m_host[6] | (u16(m_host[7]) << 8);
-	for (unsigned i = 0; i < std::size(m_decoder_data); i++)
-		m_sector_buffer[u16(address + i)] = m_decoder_pending[i];
-	u16 const next_address = address + std::size(m_decoder_data);
+	// 900A selects the header-inclusive buffer format used by the firmware's
+	// raw and XA reads. Otherwise the decoder strips the four-byte header.
+	bool const raw = bool(m_gate[0x0a] & 0x82);
+	u16 const count = raw ? 2340 : m_decoder_pending[3] == 2 ? 2336 : 2048;
+	for (unsigned i = 0; i < count; i++)
+		m_sector_buffer[u16(address + i)] = m_decoder_pending[i + (raw ? 0 : 4)];
+	u16 const next_address = address + count;
 	m_host[6] = next_address;
 	m_host[7] = next_address >> 8;
 	m_decoder_status |= 0x10;
@@ -508,7 +553,10 @@ void nscsi_cdr52_device::port_c_w(u8 data)
 		m_dsp_shift = (m_dsp_shift >> 1) | (u32(BIT(data, 6)) << 31);
 		m_dsp_bits = std::min<unsigned>(32, m_dsp_bits + 1);
 	}
+	bool const mute_changed = BIT(m_port_c ^ data, 0);
 	m_port_c = data;
+	if (mute_changed)
+		update_audio_routing();
 }
 
 void nscsi_cdr52_device::dsp_latch()
@@ -518,7 +566,12 @@ void nscsi_cdr52_device::dsp_latch()
 		u8 const command = m_dsp_shift >> 24;
 		update_position();
 		// Keep the newest command byte in bits 31:24, followed by earlier DATA.
+		u32 const previous = m_dsp_regs[command >> 4];
 		m_dsp_regs[command >> 4] = m_dsp_shift;
+		if (((command >> 4) == 9 && ((previous ^ m_dsp_shift) & 0x00c0'0000))
+			|| ((command >> 4) == 0xa && ((previous ^ m_dsp_shift) & 0x03c0'0000)))
+			update_audio_routing();
+		LOGMASKED(LOG_SERVO, "DSP %08x at %s\n", m_dsp_shift, machine().describe_context());
 		// TODO: factor out the DSP once the remaining serial commands are modeled.
 		if ((command >> 4) == 0)
 		{
@@ -556,6 +609,41 @@ void nscsi_cdr52_device::dsp_latch()
 
 	}
 	m_dsp_bits = 0;
+	update_audio();
+}
+
+void nscsi_cdr52_device::update_audio()
+{
+	s32 const lba = std::floor(m_pickup_position);
+	bool const playing = !(m_ctrl & S_RST) && frame_sync()
+		&& (m_dsp_regs[2] & 0x0e00'0000) == 0x0400'0000
+		&& !BIT(m_dsp_regs[8], 27) && lba >= 0 && lba < s32(m_image->get_track_start(0xaa))
+		&& m_image->get_track_type(m_image->get_track(lba)) == cdrom_file::CD_TRACK_AUDIO;
+	if (!playing)
+	{
+		if (m_cdda->audio_active())
+			m_cdda->stop_audio();
+		return;
+	}
+
+	if (!m_cdda->audio_active() || std::abs(s32(m_cdda->get_audio_lba()) - lba) > 1)
+		m_cdda->start_audio(lba, m_image->get_track_start(0xaa) - lba);
+}
+
+void nscsi_cdr52_device::update_audio_routing()
+{
+	// PC0 mutes the analogue output during pause and seeking.
+	// CXD2500 registers A and 9 control mute, attenuation and bilingual output.
+	bool const main = BIT(m_dsp_regs[9], 23);
+	bool const sub = BIT(m_dsp_regs[9], 22);
+	bool const muted = BIT(m_port_c, 0) || BIT(m_dsp_regs[0xa], 25) || (main && sub)
+		|| (BIT(m_dsp_regs[0xa], 23) && !BIT(m_dsp_regs[0xa], 22));
+	float const gain = muted ? 0.0f : BIT(m_dsp_regs[0xa], 24) ? 0.2511886f : 1.0f;
+	auto *const speaker = subdevice<speaker_device>("speaker");
+	m_cdda->set_route_gain(0, speaker, 0, !sub ? gain : 0.0f);
+	m_cdda->set_route_gain(0, speaker, 1, main && !sub ? gain : 0.0f);
+	m_cdda->set_route_gain(1, speaker, 0, sub && !main ? gain : 0.0f);
+	m_cdda->set_route_gain(1, speaker, 1, !main ? gain : 0.0f);
 }
 
 TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::scsi_dma_next)
@@ -607,6 +695,7 @@ void nscsi_cdr52_device::scsi_ctrl_changed()
 	{
 		if (!(previous & S_RST))
 		{
+			m_cdda->stop_audio();
 			std::fill(std::begin(m_host), std::end(m_host), 0);
 			m_gate[4] = m_gate[0x11] = 0;
 			m_gate[0x0b] = 0xff;
@@ -713,6 +802,12 @@ void nscsi_cdr52_device::device_add_mconfig(machine_config &config)
 	m_mcu->an3_func().set_constant(0xff);
 
 	CDROM(config, m_image).set_interface("cdrom");
+	CDDA(config, m_cdda).set_cdrom_tag(m_image);
+	auto &speaker(SPEAKER(config, "speaker", 2).front());
+	m_cdda->add_route(0, speaker, 1.0, 0);
+	m_cdda->add_route(0, speaker, 0.0, 1);
+	m_cdda->add_route(1, speaker, 0.0, 0);
+	m_cdda->add_route(1, speaker, 1.0, 1);
 }
 
 ROM_START(cdr52)

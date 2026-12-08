@@ -9,6 +9,7 @@
 #include "machine/nscsi_bus.h"
 #include "cpu/upd7810/upd7810.h"
 #include "imagedev/cdromimg.h"
+#include "sound/cdda.h"
 
 class nscsi_cdr52_device : public device_t, public nscsi_device_interface, public nscsi_slot_card_interface
 {
@@ -46,6 +47,8 @@ private:
 	TIMER_CALLBACK_MEMBER(decoder_ready);
 	TIMER_CALLBACK_MEMBER(scsi_dma_next);
 	void update_position();
+	void update_audio();
+	void update_audio_routing();
 	void track_jump(s32 tracks);
 	void decoder_tick();
 	void update_decoder_irq();
@@ -57,6 +60,7 @@ private:
 
 	required_device<upd78c10_device> m_mcu;
 	required_device<cdrom_image_device> m_image;
+	required_device<cdda_device> m_cdda;
 	emu_timer *m_tray_timer = nullptr;
 	emu_timer *m_focus_timer = nullptr;
 	emu_timer *m_subcode_timer = nullptr;
@@ -89,8 +93,9 @@ private:
 	u8 m_decoder_status = 0x40;
 	u8 m_decoder_irq = 0;
 	s32 m_decoder_lba = -151;
-	u8 m_decoder_data[2048] = {};
-	u8 m_decoder_pending[2048] = {};
+	u8 m_decoder_data[2340] = {};
+	u8 m_decoder_incoming[2340] = {};
+	u8 m_decoder_pending[2340] = {};
 	u16 m_dma_address = 0;
 	u16 m_dma_count = 0;
 	bool m_dma_active = false;
