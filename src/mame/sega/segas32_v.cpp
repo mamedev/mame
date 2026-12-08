@@ -140,10 +140,9 @@
 
          $31FF8E : ---- 3210 ---- ---- : 1= NBG3-0 pen 0 opaque, in tiles with name bit 13 set (sonic's
                                          island map and darkedge's night stage have none; the PCB shows
-                                         the background there): replaces the background color, behind
-                                         everything else; on NBG0-1 it also hides the tilemap layers
-                                         below it that aren't opaque themselves (the sprites stay in
-                                         front)
+                                         the background there), an ordinary pixel at the layer's
+                                         priority (radm's wiper sweep in the rain: the PCB shows the
+                                         scenery hazy through it)
                                          (radr $200 on its select screen and $800 while driving,
                                          darkedge $800, dbzvrvs $400/$c00, titlef $c00, harddunk $f00,
                                          sonic $a00 on its how to play screen and $b00 on its island map)
@@ -1961,10 +1960,6 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 		sprdy = 1;
 	}
 
-	/* NBG layers with an opaque pen 0 ($31FF8E bits 8-11) */
-	const int opaquemask = (m_videoram[0x1ff8e/2] >> 8) & 0x0f;
-	auto hides = [opaquemask](int laynum) { return laynum != MIXER_LAYER_BACKGROUND && !(laynum >= MIXER_LAYER_NBG0 && laynum <= MIXER_LAYER_NBG3 && BIT(opaquemask, laynum - MIXER_LAYER_NBG0)); };
-
 	/* loop over rows */
 	for (int y = cliprect.top(); y <= cliprect.bottom(); y++, spry += sprdy)
 	{
@@ -1987,9 +1982,6 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 			mixer_layer_info const *first;
 			int laynum, firstpix;
 			int shadow = 0;
-			mixer_layer_info const *opaque = nullptr;
-			int opaquepix = 0;
-			bool hidden = false;
 
 			/* first grab the current sprite pixel and determine the group */
 			const int sprpix = layerbase[MIXER_LAYER_SPRITES][sprx];
@@ -2003,23 +1995,8 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 				/* non-sprite layers are treated similarly */
 				if (laynum != MIXER_LAYER_SPRITES)
 				{
-					firstpix = layerbase[laynum][x];
-
-					/* an opaque pen 0 replaces the background color and goes behind everything else;
-					   on NBG0-1 it also hides the tilemap layers below it that aren't opaque themselves
-					   (the sprites stay in front) */
-					if (hidden && hides(laynum))
-						continue;
-					if (firstpix & OPAQUE_PEN0_FLAG)
-					{
-						if (!opaque)
-							opaque = first, opaquepix = firstpix & 0x1fff;
-						if (laynum == MIXER_LAYER_NBG0 || laynum == MIXER_LAYER_NBG1)
-							hidden = true;
-						continue;
-					}
-					firstpix &= 0x1fff;
-					if (firstpix != 0 || laynum == MIXER_LAYER_BACKGROUND)
+					firstpix = layerbase[laynum][x] & 0x1fff;
+					if (firstpix != 0 || laynum == MIXER_LAYER_BACKGROUND || (layerbase[laynum][x] & OPAQUE_PEN0_FLAG))
 						break;
 				}
 
@@ -2038,12 +2015,8 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 				}
 			}
 
-			/* adjust the first pixel; an opaque pen 0 replaces the background color
-			   but keeps the background's color offset and blending (none) */
-			if (laynum == MIXER_LAYER_BACKGROUND && opaque)
-				firstpix = m_paletteram[which][(opaque->palbase + ((opaquepix >> opaque->mixshift) & 0xfff0)) & 0x3fff];
-			else
-				firstpix = m_paletteram[which][(first->palbase + ((firstpix >> first->mixshift) & 0xfff0) + (firstpix & 0x0f)) & 0x3fff];
+			/* adjust the first pixel */
+			firstpix = m_paletteram[which][(first->palbase + ((firstpix >> first->mixshift) & 0xfff0) + (firstpix & 0x0f)) & 0x3fff];
 
 			/* compute R, G, B */
 			int const *rgbdelta = &rgboffs[first->coloroffs][0];
@@ -2056,10 +2029,6 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 			{
 				mixer_layer_info const *second;
 				int secondpix;
-				/* the highest priority opaque pen 0 may be above the first layer */
-				mixer_layer_info const *secondopaque = opaque;
-				int secondopaquepix = opaquepix;
-				bool secondhidden = hidden;
 
 				/* now scan the layers to find the topmost non-transparent pixel */
 				for (second = first + 1; ; second++)
@@ -2069,19 +2038,8 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 					/* non-sprite layers are treated similarly */
 					if (laynum != MIXER_LAYER_SPRITES)
 					{
-						secondpix = layerbase[laynum][x];
-						if (secondhidden && hides(laynum))
-							continue;
-						if (secondpix & OPAQUE_PEN0_FLAG)
-						{
-							if (!secondopaque)
-								secondopaque = second, secondopaquepix = secondpix & 0x1fff;
-							if (laynum == MIXER_LAYER_NBG0 || laynum == MIXER_LAYER_NBG1)
-								secondhidden = true;
-							continue;
-						}
-						secondpix &= 0x1fff;
-						if (secondpix != 0 || laynum == MIXER_LAYER_BACKGROUND)
+						secondpix = layerbase[laynum][x] & 0x1fff;
+						if (secondpix != 0 || laynum == MIXER_LAYER_BACKGROUND || (layerbase[laynum][x] & OPAQUE_PEN0_FLAG))
 							break;
 					}
 
@@ -2105,10 +2063,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 					(laynum != MIXER_LAYER_SPRITES || BIT(first->sprblendmask, sprgroup)))
 				{
 					/* adjust the second pixel */
-					if (laynum == MIXER_LAYER_BACKGROUND && secondopaque)
-						secondpix = m_paletteram[which][(secondopaque->palbase + ((secondopaquepix >> secondopaque->mixshift) & 0xfff0)) & 0x3fff];
-					else
-						secondpix = m_paletteram[which][(second->palbase + ((secondpix >> second->mixshift) & 0xfff0) + (secondpix & 0x0f)) & 0x3fff];
+					secondpix = m_paletteram[which][(second->palbase + ((secondpix >> second->mixshift) & 0xfff0) + (secondpix & 0x0f)) & 0x3fff];
 
 					/* compute first RGB */
 					r *= 7 - blendfactor;
