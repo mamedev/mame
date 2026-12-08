@@ -67,6 +67,7 @@ void nscsi_cdr52_device::device_start()
 	m_subcode_timer = timer_alloc(FUNC(nscsi_cdr52_device::subcode_tick), this);
 	m_focus_timer = timer_alloc(FUNC(nscsi_cdr52_device::focus_tick), this);
 	m_tray_timer = timer_alloc(FUNC(nscsi_cdr52_device::tray_complete), this);
+	m_media_key_timer = timer_alloc(FUNC(nscsi_cdr52_device::media_key_tick), this);
 	m_scsi_bus->ctrl_wait(m_scsi_refid, S_ALL, S_ALL);
 
 	save_item(NAME(m_gate));
@@ -85,6 +86,7 @@ void nscsi_cdr52_device::device_start()
 	save_item(NAME(m_tray_closed));
 	save_item(NAME(m_image_sequence));
 	save_item(NAME(m_media_change));
+	save_item(NAME(m_media_key));
 	save_item(NAME(m_focus));
 	save_item(NAME(m_focus_ok));
 	save_item(NAME(m_focus_zero));
@@ -139,6 +141,7 @@ void nscsi_cdr52_device::device_reset()
 	m_tray_closed = true;
 	m_image_sequence = m_image->sequence_counter();
 	m_media_change = MEDIA_IDLE;
+	m_media_key = false;
 	m_focus = m_focus_ok = m_focus_zero = false;
 
 	std::fill(std::begin(m_subq), std::end(m_subq), 0);
@@ -169,6 +172,7 @@ void nscsi_cdr52_device::device_reset()
 	m_seek_timer->adjust(attotime::never);
 	m_subcode_timer->adjust(attotime::from_hz(75), 0, attotime::from_hz(75));
 	m_tray_timer->adjust(attotime::never);
+	m_media_key_timer->adjust(attotime::never);
 
 	m_scsi_bus->data_w(m_scsi_refid, 0);
 	m_scsi_bus->ctrl_w(m_scsi_refid, 0, S_ALL);
@@ -272,7 +276,11 @@ void nscsi_cdr52_device::port_a_w(u8 data)
 		else
 			m_tray_timer->adjust(attotime::never);
 		if (!motor && !m_tray_closed && m_media_change == MEDIA_WAIT_OPEN)
+		{
 			m_media_change = m_image->exists() ? MEDIA_CLOSE : MEDIA_IDLE;
+			m_media_key = false;
+			m_media_key_timer->adjust(attotime::from_msec(250));
+		}
 	}
 	m_port_a = data;
 }
@@ -280,6 +288,15 @@ void nscsi_cdr52_device::port_a_w(u8 data)
 u8 nscsi_cdr52_device::limit_r()
 {
 	return (BIT(m_gate[0x0f], 7) ? !m_tray_closed : m_tray_closed) ? 0xff : 0x00;
+}
+
+TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::media_key_tick)
+{
+	// Release between attempts so a key ignored during PREVENT can work after ALLOW.
+	m_media_key = (m_media_change == MEDIA_OPEN || m_media_change == MEDIA_CLOSE) && !m_media_key;
+	// Give the firmware time to park the pickup before pressing again.
+	if (m_media_change == MEDIA_OPEN || m_media_change == MEDIA_CLOSE)
+		m_media_key_timer->adjust(m_media_key ? attotime::from_msec(250) : attotime::from_seconds(5));
 }
 
 TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::tray_complete)
@@ -291,6 +308,14 @@ TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::tray_complete)
 	{
 		m_focus = m_focus_ok = m_focus_zero = false;
 		m_focus_timer->adjust(attotime::never);
+		m_cdda->stop_audio();
+		// A firmware-requested eject removes the image. Keep a replacement image
+		// mounted while the file manager's open/close cycle is in progress.
+		if (m_media_change == MEDIA_IDLE && m_image->exists())
+		{
+			m_image->unload();
+			m_image_sequence = m_image->sequence_counter();
+		}
 	}
 }
 
@@ -377,10 +402,16 @@ TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::subcode_tick)
 	if (m_image_sequence != m_image->sequence_counter())
 	{
 		m_image_sequence = m_image->sequence_counter();
-		// Use the front-panel eject switch so the firmware reloads the TOC and
-		// reports the media change itself, even when two images are swapped at once.
-		if (m_media_change == MEDIA_IDLE)
-			m_media_change = m_tray_closed ? MEDIA_OPEN : (m_image->exists() ? MEDIA_CLOSE : MEDIA_IDLE);
+		// Let the firmware reload the TOC and report the change. PREVENT may
+		// delay the tray cycle until the host allows removal again.
+		if (m_tray_closed)
+			m_media_change = (m_port_a & 0xc0) == 0x80 ? MEDIA_WAIT_OPEN : MEDIA_OPEN;
+		else if (m_image->exists())
+			m_media_change = (m_port_a & 0xc0) == 0x40 ? MEDIA_WAIT_CLOSE : MEDIA_CLOSE;
+		else
+			m_media_change = MEDIA_IDLE;
+		m_media_key = false;
+		m_media_key_timer->adjust(attotime::zero);
 		m_focus = m_focus_ok = m_focus_zero = false;
 		m_focus_timer->adjust(attotime::never);
 		m_decoder_dma_timer->adjust(attotime::never);
@@ -620,7 +651,7 @@ void nscsi_cdr52_device::dsp_latch()
 void nscsi_cdr52_device::update_audio()
 {
 	s32 const lba = std::floor(m_pickup_position);
-	bool const playing = !(m_ctrl & S_RST) && frame_sync()
+	bool const playing = !(m_ctrl & S_RST) && m_media_change == MEDIA_IDLE && frame_sync()
 		&& (m_dsp_regs[2] & 0x0e00'0000) == 0x0400'0000
 		&& !BIT(m_dsp_regs[8], 27) && lba >= 0 && lba < s32(m_image->get_track_start(0xaa))
 		&& m_image->get_track_type(m_image->get_track(lba)) == cdrom_file::CD_TRACK_AUDIO;
@@ -785,8 +816,9 @@ void nscsi_cdr52_device::device_add_mconfig(machine_config &config)
 	m_mcu->set_addrmap(AS_PROGRAM, &nscsi_cdr52_device::mem_map);
 
 	m_mcu->pc_in_cb().set(FUNC(nscsi_cdr52_device::port_c_r));
-	// PA2 = FOK. PA5 is held at transfer-ready for now; PA4 is inactive.
-	m_mcu->pa_in_cb().set([this]() { return (m_focus_ok && m_tray_closed && m_image->exists() ? 0x04 : 0x00) | 0x20; });
+	// PA2 = FOK. PA4 selects the decoder error path; PA5 is held at transfer-ready.
+	m_mcu->pa_in_cb().set([this]() { return (m_focus_ok && m_tray_closed && m_image->exists() ? 0x04 : 0x00)
+		| (m_media_change == MEDIA_OPEN ? 0x10 : 0x00) | 0x20; });
 	m_mcu->pb_in_cb().set([this]()
 	{
 		// PB6 = Q CRC valid; PB7 = inner pickup limit.
@@ -798,7 +830,7 @@ void nscsi_cdr52_device::device_add_mconfig(machine_config &config)
 	m_mcu->pc_out_cb().set(FUNC(nscsi_cdr52_device::port_c_w));
 	m_mcu->rxd_func().set(FUNC(nscsi_cdr52_device::subq_r));
 	// The eject key shares ADC4 with the front-panel keys selected by 900F bit 7.
-	m_mcu->an4_func().set([this]() { return ((m_media_change == MEDIA_OPEN || m_media_change == MEDIA_CLOSE) && BIT(m_gate[0x0f], 7)) ? 0xff : 0x00; });
+	m_mcu->an4_func().set([this]() { return (m_media_key && (m_media_change == MEDIA_OPEN || m_media_change == MEDIA_CLOSE) && BIT(m_gate[0x0f], 7)) ? 0xff : 0x00; });
 	m_mcu->an5_func().set(FUNC(nscsi_cdr52_device::limit_r));
 	// The reset routine reads the active-low SCSI ID straps through ADC channels 0-3.
 	m_mcu->an0_func().set([this]() { return BIT(m_scsi_id, 0) ? 0x00 : 0xff; });

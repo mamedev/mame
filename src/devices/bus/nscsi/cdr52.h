@@ -39,6 +39,7 @@ private:
 	void port_b_w(u8 data);
 	void port_c_w(u8 data);
 	u8 limit_r();
+	TIMER_CALLBACK_MEMBER(media_key_tick);
 	TIMER_CALLBACK_MEMBER(tray_complete);
 	TIMER_CALLBACK_MEMBER(focus_tick);
 	TIMER_CALLBACK_MEMBER(subcode_tick);
@@ -62,6 +63,7 @@ private:
 	required_device<cdrom_image_device> m_image;
 	required_device<cdda_device> m_cdda;
 	emu_timer *m_tray_timer = nullptr;
+	emu_timer *m_media_key_timer = nullptr;
 	emu_timer *m_focus_timer = nullptr;
 	emu_timer *m_subcode_timer = nullptr;
 	emu_timer *m_seek_timer = nullptr;
@@ -77,6 +79,7 @@ private:
 	bool m_tray_closed = true;
 	u32 m_image_sequence = 0;
 	u8 m_media_change = MEDIA_IDLE;
+	bool m_media_key = false;
 	bool m_focus = false;
 	bool m_focus_ok = false;
 	bool m_focus_zero = false;
