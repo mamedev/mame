@@ -11,12 +11,12 @@
 #pragma once
 
 #include "segag80.h"
+#include "segag80_m.h"
 #include "segaspeech.h"
 #include "segausb.h"
 
 #include "cpu/z80/z80.h"
 #include "machine/gen_latch.h"
-#include "segag80_m.h"
 #include "sound/ay8910.h"
 #include "sound/samples.h"
 #include "sound/tms5110.h"

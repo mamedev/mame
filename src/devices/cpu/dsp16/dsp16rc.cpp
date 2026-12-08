@@ -27,6 +27,7 @@
       values can be computed at translation time.
 
     TODO:
+    * Implement PC wrapping at page boundaries properly.
     * Handle non-interruptible instructions properly.
     * Implement remaining instructions.
     * Support running from external ROM.
@@ -1151,7 +1152,7 @@ void dsp16_device_base::recompiler::compile_goto_b(compiler_state &compiler, drc
 		generate_update_pc(compiler, block, uml::I1);
 		break;
 	default:
-		throw emu_fatalerror("Unimplemented B\n");
+		throw emu_fatalerror("%s(%s): reserved B value %01X (PC = %04X)", m_host.shortname(), m_host.tag(), b, description.pc);
 	}
 	generate_step_cycle(compiler, block, false);
 	generate_step_cycle(compiler, block, true);
@@ -1162,7 +1163,17 @@ void dsp16_device_base::recompiler::compile_if_con_icall(compiler_state &compile
 {
 	if (BIT(description.opcode[0], 10))
 	{
-		throw emu_fatalerror("Unimplemented icall\n");
+		UML_AND(block, I0, mem(&m_core->exec_flags), ~FLAGS_IACK_MASK);
+		UML_STORE(block, &m_core->xaau_pc, 0, description.targetpc, SIZE_WORD, SCALE_x2);
+		if (compiler.pi_shadow())
+			UML_STORE(block, &m_core->xaau_pi, 0, description.next_pc(), SIZE_WORD, SCALE_x2);
+		UML_OR(block, mem(&m_core->exec_flags), I0, FLAGS_IACK_SET);
+		generate_step_cycle(compiler, block, false);
+		generate_step_cycle(compiler, block, true);
+		if (description.intrablock_branch() && compiler.servicing_interrupt())
+			UML_JMP(block, description.targetpc | 0x8000'0000U);
+		else
+			UML_HASHJMP(block, 0, description.targetpc, *m_no_code);
 	}
 	else
 	{

@@ -48,6 +48,7 @@ private:
 	void dsp_pio_w(offs_t offset, u16 data);
 
 	// for synchronised DSP communication
+	void dsp_iack_w(int state);
 	void dsp_ock_w(int state);
 	u16 dsp_pio_r();
 	void set_dsp_ready(s32 param);
@@ -66,7 +67,7 @@ private:
 	// serial sample recovery
 	s16 m_samples[2];
 	u16 m_sr, m_fsr;
-	u8 m_ock, m_old, m_ready, m_channel;
+	u8 m_iack, m_ock, m_old, m_ready, m_channel;
 };
 
 DECLARE_DEVICE_TYPE(QSOUND, qsound_device)
