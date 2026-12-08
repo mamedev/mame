@@ -81,8 +81,8 @@ protected:
 	// device_disasm_interface implementation
 	virtual std::unique_ptr<util::disasm_interface> create_disassembler() override;
 
-	void illegal_1();
-	void illegal_2();
+	void illegal_1(u8 opcode);
+	void illegal_2(u8 prefix, u8 opcode);
 	template <u8 Bit, bool State> void set_service_attention() { static_assert(Bit < 8, "out of range bit index"); if (State) m_service_attention |= (1 << Bit); else m_service_attention &= ~(1 << Bit); }
 	template <u8 Bit> bool get_service_attention() { static_assert(Bit < 8, "out of range bit index"); return m_service_attention & (1 << Bit); }
 	// NMOS: P/V from LD A,I / LD A,R is lost when an interrupt is accepted right after it (HAS_LDAIR_QUIRK)
@@ -167,7 +167,7 @@ protected:
 	template <typename Derived, bool REENTER, bool DEC, bool REPEAT, bool NOMREQ_EN> Z80_INLINE bool outi(u8 op, u8 step);
 
 	// default no-op extension hooks (dead-stripped on base z80_device via if constexpr)
-	template <bool REENTER, bool NOMREQ_EN> Z80_INLINE bool decode_ed_ext(u8 op, u8 step) { illegal_2(); return false; }
+	template <bool REENTER, bool NOMREQ_EN> Z80_INLINE bool decode_ed_ext(u8 op, u8 step) { illegal_2(0xed, op); return false; }
 	template <bool REENTER> Z80_INLINE bool take_nmi_ext(u8 step) { return false; }
 	template <bool REENTER> Z80_INLINE bool retn_ext(u8 op, u8 step) { return false; }
 	template <bool REENTER> Z80_INLINE bool take_nsc800_irq(u8 step) { return false; }

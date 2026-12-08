@@ -638,7 +638,7 @@ void z80_device::execute_run_impl()
 			m_xy |= XY_DONE;
 			if (!z80_detail::s_xy_opcode[op])
 			{
-				illegal_1();
+				illegal_1(op);
 				clear_xy();
 			}
 			goto do_decode;
@@ -668,7 +668,7 @@ void z80_device::execute_run_impl()
 					m_xy |= XY_DONE;
 					if (!z80_detail::s_xy_opcode[op])
 					{
-						illegal_1();
+						illegal_1(op);
 						clear_xy();
 					}
 					goto do_decode;
@@ -2331,7 +2331,7 @@ Z80_INLINE bool z80_device::decode_ed(u8 op, u8 step_in)
 	default:
 		if constexpr (Derived::HAS_ED_EXT)
 			return static_cast<Derived *>(this)->template decode_ed_ext<REENTER, NOMREQ_EN>(op, step);
-		illegal_2();
+		illegal_2(0xed, op);
 		return false;
 
 	case 1:
@@ -2359,7 +2359,7 @@ Z80_INLINE bool z80_device::decode_ed(u8 op, u8 step_in)
 		case 1: // OUT (C),r
 			if constexpr (Derived::IS_R800)
 			{
-				if (y == 6) { illegal_2(); return false; }
+				if (y == 6) { illegal_2(0xed, op); return false; }
 			}
 			switch (step)
 			{
@@ -2382,7 +2382,7 @@ Z80_INLINE bool z80_device::decode_ed(u8 op, u8 step_in)
 		case 4: // NEG
 			if constexpr (Derived::IS_R800)
 			{
-				if (y != 0) { illegal_2(); return false; }
+				if (y != 0) { illegal_2(0xed, op); return false; }
 			}
 			neg();
 			return false;
@@ -2390,7 +2390,7 @@ Z80_INLINE bool z80_device::decode_ed(u8 op, u8 step_in)
 		case 5: // RETI / RETN
 			if constexpr (Derived::IS_R800)
 			{
-				if (y > 1) { illegal_2(); return false; }
+				if (y > 1) { illegal_2(0xed, op); return false; }
 			}
 			return reti_retn<Derived, REENTER>(op, step, y & 1);
 
@@ -2493,7 +2493,7 @@ Z80_INLINE bool z80_device::decode_ed(u8 op, u8 step_in)
 			default:
 				if constexpr (Derived::HAS_ED_EXT)
 					return static_cast<Derived *>(this)->template decode_ed_ext<REENTER, NOMREQ_EN>(op, step);
-				illegal_2();
+				illegal_2(0xed, op);
 				return false;
 			}
 		}
@@ -2503,7 +2503,7 @@ Z80_INLINE bool z80_device::decode_ed(u8 op, u8 step_in)
 		{
 			if constexpr (Derived::HAS_ED_EXT)
 				return static_cast<Derived *>(this)->template decode_ed_ext<REENTER, NOMREQ_EN>(op, step);
-			illegal_2();
+			illegal_2(0xed, op);
 			return false;
 		}
 		switch (z)

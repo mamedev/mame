@@ -279,7 +279,7 @@ Z80_INLINE bool z80n_device::decode_ed_ext(u8 op, u8 step_in)
 		}
 		else
 		{
-			illegal_2();
+			illegal_2(0xed, op);
 		}
 		return false;
 
@@ -379,7 +379,7 @@ Z80_INLINE bool z80n_device::decode_ed_ext(u8 op, u8 step_in)
 		return false;
 
 	default:
-		illegal_2();
+		illegal_2(0xed, op);
 		return false;
 	}
 }

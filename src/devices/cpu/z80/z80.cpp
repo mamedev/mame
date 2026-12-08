@@ -116,16 +116,14 @@ void z80_device::block_io_interrupted_flags()
 	m_f.pv_val = (pv_old ^ m_f.pv()) & PF;
 }
 
-void z80_device::illegal_1()
+void z80_device::illegal_1(u8 opcode)
 {
-	LOGMASKED(LOG_UNDOC, "ill. opcode $%02x $%02x ($%04x)\n",
-			m_opcodes.read_byte((PC - 1) & 0xffff), m_opcodes.read_byte(PC), PC - 1);
+	LOGMASKED(LOG_UNDOC, "ill. opcode $%02x ($%04x)\n", opcode, u16(PC - 1));
 }
 
-void z80_device::illegal_2()
+void z80_device::illegal_2(u8 prefix, u8 opcode)
 {
-	LOGMASKED(LOG_UNDOC, "ill. opcode $ed $%02x\n",
-			m_opcodes.read_byte((PC - 1) & 0xffff));
+	LOGMASKED(LOG_UNDOC, "ill. opcode $%02x $%02x\n", prefix, opcode);
 }
 
 void z80_device::apply_xy()

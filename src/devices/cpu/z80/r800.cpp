@@ -175,7 +175,7 @@ Z80_INLINE bool r800_device::decode_ed_ext(u8 op, u8 step_in)
 		return false;
 
 	default:
-		illegal_2();
+		illegal_2(0xed, op);
 		return false;
 	}
 }
