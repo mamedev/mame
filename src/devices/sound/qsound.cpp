@@ -225,6 +225,7 @@ void qsound_device::device_start()
 	save_item(NAME(m_samples));
 	save_item(NAME(m_sr));
 	save_item(NAME(m_fsr));
+	save_item(NAME(m_iack));
 	save_item(NAME(m_ock));
 	save_item(NAME(m_old));
 	save_item(NAME(m_ready));
