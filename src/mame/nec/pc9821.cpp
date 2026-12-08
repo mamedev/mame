@@ -20,7 +20,8 @@ TODO (pc9821):
 TODO (pc9821ap2):
 - To enter setup mode, unmap F3 or move MAME soft reset out of F3 then hold HELP key.
 \- alternative: bp 0xf8a32,1,{esi|=40;g} to simulate holding HELP key at power-on/reset;
-- Unimplemented 15MB memory hole mark for Windows NT
+\- alternative 2: enable autofire plugin (~14 Hz seems enough);
+- optional VGA core (S3 86C928 or )
 \- cfr. io_wab.txt, interfaces with VGA core thru local bus via address-data ports at $fa2-3
 
 TODO (pc9821as):
@@ -1287,7 +1288,7 @@ void pc9821_mate_a_state::pc9821ap2(machine_config &config)
 
 	// 340MB HD
 	// Expansion slot C-BUS4 (4)
-	// Graphics controller S3 86C928
+	// (optional) WAB Graphics controller S3 86C928 (1MB VRAM) or Matrox MGA-II (2MB VRAM)
 }
 
 void pc9821_canbe_state::pc9821ce(machine_config &config)

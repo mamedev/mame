@@ -35,6 +35,9 @@ TODO (pc9801rs):
 - Remove IDE hack to not make 512 to 256 sector byte translations
 \- probably need a working C-Bus IDE in place, or a SCSI option;
 
+TODO (pc9801da):
+- requires internal SASI BIOS hooked up, but in turn that bank is cooked with current dump;
+
 TODO (pc9801us):
 - "Invalid Command Byte 13" for bitmap upd7220 at POST (?)
 - RAM check detects more RAM than what's really installed (and saves previous detection in MEMSW);
@@ -2362,6 +2365,33 @@ void pc9801vm_state::pc9801rs(machine_config &config)
 //  RAM(config, m_ram).set_default_size("2M").set_extra_options("640K,4M,8M,14M,15M");
 }
 
+void pc9801us_state::pc9801da(machine_config &config)
+{
+	pc9801rs(config);
+	const XTAL xtal = XTAL(20'000'000); // ~20 MHz
+	I386SX(config.replace(), m_maincpu, xtal); 	// i386DX really
+	m_maincpu->set_addrmap(AS_PROGRAM, &pc9801us_state::pc9801rs_map);
+	m_maincpu->set_addrmap(AS_IO, &pc9801us_state::pc9801us_io);
+	m_maincpu->set_irq_acknowledge_callback("pic8259_master", FUNC(pic8259_device::inta_cb));
+
+	// alt /U versions with 3.5"
+	config_floppy_525hd(config);
+
+	pit_clock_config(config, xtal / 4);
+
+	PC98_119_KBD(config.replace(), m_keyb, 0);
+	m_keyb->rxd_callback().set("sio_kbd", FUNC(i8251_device::write_rxd));
+
+	PC98_SDIP(config, "sdip");
+
+//	PC98_CBUS_SLOT(config, "cbus:mb1", 0, "cbus", pc98_cbus_devices, "sasi_pc98", true);
+
+	// RAM 640KB ~ 14.6MB
+	// 12MB extension (EMS?)
+	// m_ram->set_default_size("2M");
+	// m_ram->set_extra_options("640K,4M,8M,14M,15M");
+}
+
 void pc9801us_state::pc9801us(machine_config &config)
 {
 	pc9801rs(config);
@@ -2723,6 +2753,36 @@ ROM_START( pc9801dx )
 //  LOAD_IDE_ROM
 ROM_END
 
+ROM_START( pc9801da )
+	ROM_REGION16_LE( 0x40000, "biosrom", ROMREGION_ERASEFF )
+	ROM_LOAD16_BYTE( "hrc02.bin",  0x000000, 0x020000, BAD_DUMP CRC(4dcd4f0e) SHA1(32a7dc9c7adbfc895182b1e3a3706c7e9741cb05) )
+	ROM_LOAD16_BYTE( "hrc01.bin",  0x000001, 0x020000, BAD_DUMP CRC(1ae6c6eb) SHA1(6caebd2e47fd9c2aee5a33059e6244afa5025d0f) )
+
+	ROM_REGION16_LE( 0x30000, "ipl", ROMREGION_ERASEFF )
+	// https://bauxite.sakura.ne.jp/wiki/mypad.cgi?p=PC-98x1%2Fmisc%2FPC-9801DA%A4%CEROM
+	// 0x0c000-0x0ffff sound ROM BIOS
+	// 0x10000-0x13fff ^ mirror
+	// 0x14000-0x16fff <empty>
+	// 0x17000-0x17fff SASI disk BIOS
+	// 0x18000-0x1ffff <empty>
+	// ... allegedly, 0x10000 ~ 0x1ffff seems rather a repeat of BASIC stuff
+	ROM_COPY( "biosrom", 0x20000, 0x10000, 0x08000 )  //ITF ROM
+	ROM_COPY( "biosrom", 0x28000, 0x18000, 0x08000 )  //BIOS ROM
+	ROM_COPY( "biosrom", 0x30000, 0x20000, 0x08000 )
+	ROM_COPY( "biosrom", 0x38000, 0x28000, 0x08000 )
+
+	ROM_REGION( 0x80000, "chargen", 0 )
+	ROM_LOAD( "font_ux.rom",     0x000000, 0x046800, BAD_DUMP CRC(19a76eeb) SHA1(96a006e8515157a624599c2b53a581ae0dd560fd) )
+
+	LOAD_KANJI_ROMS
+	// NOTE: Crashes with Japanese error for "HDD failure" when mounted with IDE BIOS
+//	LOAD_IDE_ROM
+
+//	ROM_REGION16_LE( 0x8000, "cbus:mb1:sasi_pc98:bios", 0 )
+//	ROM_COPY( "biosrom", 0x17000, 0x00000, 0x01000 )
+ROM_END
+
+
 /*
 US - i386SX @ 16 MHz
 
@@ -3068,15 +3128,14 @@ COMP( 1989, pc9801rs,   0,        0, pc9801rs,  pc9801vx, pc9801vm_state, init_p
 COMP( 1990, pc9801dx,   0,        0, pc9801dx,  pc9801vx, pc9801vm_state, init_pc9801_kanji,   "NEC",   "PC-9801DX",                     MACHINE_NOT_WORKING )
 
 // DA class (i386DX + SDIP and EMS)
-//COMP( 1991, pc9801da
-// ROM mapping at https://bauxite.sakura.ne.jp/wiki/mypad.cgi?p=PC-98x1%2Fmisc%2FPC-9801DA%A4%CEROM
+COMP( 1991, pc9801da,   0,        0, pc9801da,  pc9801vx, pc9801us_state, init_pc9801_kanji,   "NEC",   "PC-9801DA",                     MACHINE_NOT_WORKING )
 
 // UF class (V30HL, Tower form factor)
 //COMP( 1991, pc9801uf
 //COMP( 1991, pc9801ur
 
 // FS class (i386SX + ?)
-COMP( 1992, pc9801fs,   0,        0, pc9801fs,  pc9801vx, pc9801us_state, init_pc9801_kanji,   "NEC",   "PC-9801FS",                     MACHINE_NOT_WORKING )
+COMP( 1992, pc9801fs,  0,        0, pc9801fs,  pc9801vx, pc9801us_state, init_pc9801_kanji,   "NEC",   "PC-9801FS",                     MACHINE_NOT_WORKING )
 
 // US class (i386SX + SDIP, optional high-reso according to BIOS? Derivatives of UX)
 COMP( 1992, pc9801us,   0,        0, pc9801us,  pc9801vx, pc9801us_state, init_pc9801_kanji,   "NEC",   "PC-9801US",                     MACHINE_NOT_WORKING )
