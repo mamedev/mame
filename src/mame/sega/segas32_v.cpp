@@ -938,9 +938,14 @@ void segas32_state::update_tilemap_zoom(screen_device &screen, segas32_state::la
 						{
 							/* only tiles with name bit 13 have an opaque pen 0 */
 							if (opaque && opaquetile)
+							{
 								pix |= OPAQUE_PEN0_FLAG;
+							}
 							else
-								pix = 0, transparent++;
+							{
+								pix = 0;
+								transparent++;
+							}
 						}
 						dst[x] = pix;
 					}
@@ -1092,9 +1097,14 @@ void segas32_state::update_tilemap_rowscroll(screen_device &screen, segas32_stat
 						{
 							/* only tiles with name bit 13 have an opaque pen 0 */
 							if (opaque && opaquetile)
+							{
 								pix |= OPAQUE_PEN0_FLAG;
+							}
 							else
-								pix = 0, transparent++;
+							{
+								pix = 0;
+								transparent++;
+							}
 						}
 						dst[x] = pix;
 					}
@@ -1206,7 +1216,10 @@ void segas32_state::update_bitmap(screen_device &screen, segas32_state::layer_in
 							const int effx = (x + xscroll) & 0x1ff;
 							int pix = src[effx] + color;
 							if ((pix & 0xff) == 0)
-								pix = 0, transparent++;
+							{
+								pix = 0;
+								transparent++;
+							}
 							dst[x] = pix;
 						}
 					}
@@ -1220,7 +1233,10 @@ void segas32_state::update_bitmap(screen_device &screen, segas32_state::layer_in
 							const int effx = (x + xscroll) & 0x1ff;
 							int pix = ((src[effx / 4] >> (4 * (effx & 3))) & 0x0f) + color;
 							if ((pix & 0x0f) == 0)
-								pix = 0, transparent++;
+							{
+								pix = 0;
+								transparent++;
+							}
 							dst[x] = pix;
 						}
 					}
