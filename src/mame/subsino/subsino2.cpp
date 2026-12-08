@@ -124,6 +124,7 @@ public:
 	void strain(machine_config &config) ATTR_COLD;
 	void tbonusal(machine_config &config) ATTR_COLD;
 	void humlan(machine_config &config) ATTR_COLD;
+	void skillgam(machine_config &config) ATTR_COLD;
 	void queenbn(machine_config &config) ATTR_COLD;
 	void new2001(machine_config &config) ATTR_COLD;
 	void expcard(machine_config &config) ATTR_COLD;
@@ -2971,6 +2972,14 @@ void subsino2_state::queenbn(machine_config &config)
 	m_sound->set_clock(48.94_MHz_XTAL);
 }
 
+void subsino2_state::skillgam(machine_config &config)
+{
+	humlan(config);
+
+	m_screen->set_size(640, 256);
+	m_screen->set_visarea(0, 640-1, 0, 256-16-1);
+}
+
 /***************************************************************************
                                 Magic Train
 ***************************************************************************/
@@ -4413,6 +4422,23 @@ ROM_START( dongshiz ) // default password is all bet
 	ROM_FILL(              0x27, 0x01, 0x1d ) // return expected checksum for now
 ROM_END
 
+
+ROM_START( skillgam )
+	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
+	ROM_LOAD( "sp006_6433044a65f.u16",        0x000000, 0x008000, CRC(a886bd50) SHA1(9f3db0b77e68d46f44a9b7d7441d2869a1e29b4d) )
+	ROM_LOAD( "skill_game_rt_usa_1_v113.u21", 0x080000, 0x080000, CRC(af5d832d) SHA1(015f364ad9d204f891a1de008f4de63e1e3a22e2) ) // m27c4001
+
+	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_LOAD16_BYTE( "skill_game_rt_usa_3_v113.u44", 0x000000, 0x200000, CRC(41ec303c) SHA1(9d9f3f20bf0001179bf8ce78b41494c5d8aeb9fd) ) // m27c160
+	ROM_LOAD16_BYTE( "skill_game_rt_usa_4_v113.u43", 0x000001, 0x200000, CRC(1a41a8ec) SHA1(37deb868928401bfba122b1e77a9264ffb1fdb4e) ) // m27c160
+
+	ROM_REGION( 0x80000, "ss9x04", 0 )
+	ROM_LOAD( "skill_game_rt_usa_2_v113.u9", 0x00000, 0x80000, CRC(84b9ccf5) SHA1(2d9d80e3af814ea6fa2d347dc32521aed2b9df83) ) // m27c4001
+
+	ROM_REGION( 0x28, "eeprom", 0 )
+	ROM_LOAD( "ds2430.u3", 0x00, 0x28, BAD_DUMP CRC(067ff435) SHA1(786037efd519165e5020561f576427d5e0aaf63c) ) // AI-reconstructed
+ROM_END
+
 } // anonymous namespace
 
 
@@ -4475,5 +4501,7 @@ GAME( 200?, treamary,    0,        bishjan,  bishjan,  subsino2_state, empty_ini
 
 GAME( 200?, goldenti,    0,        humlan,   queenbee, subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Golden Treasure Island (Ver. Alpha 100)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2005, bigboss,     0,        new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Big Boss (Ver. Alpha 208)",             MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
-GAME( 2005, dongshiz,    bigboss,  new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",        MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // incomplete DS dump, fails start up check
+GAME( 2005, bigboss,     0,        new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Big Boss (Ver. Alpha 208)",             MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // needs I/O checking
+GAME( 2005, dongshiz,    bigboss,  new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",        MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // needs I/O checking
+
+GAME( 2007, skillgam,    0,        skillgam, humlan,   subsino2_state, empty_init,    ROT0, "Subsino (D2 Enterprises license)", "Skill Games (Ver. USA-113)",            MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // needs I/O checking
