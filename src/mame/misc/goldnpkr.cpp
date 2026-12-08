@@ -6421,7 +6421,7 @@ static GFXDECODE_START( gfx_smb_be4k )
 GFXDECODE_END
 
 static GFXDECODE_START( gfx_jumboch2 )
-	GFXDECODE_ENTRY( "gfx1", 0, jumboch2_layout, 0, 16 )
+	GFXDECODE_ENTRY( "gfx1", 0, jumboch2_layout, 0, 32 )
 GFXDECODE_END
 
 
@@ -7237,6 +7237,7 @@ void goldnpkr_state::jumboch2(machine_config &config)
 
 	// video hardware
 	m_gfxdecode->set_info(gfx_jumboch2);
+	m_palette->set_entries(512);
 }
 
 
@@ -17403,7 +17404,7 @@ void goldnpkr_state::init_jumboch2()
 
 }
 
-
+	
 } // anonymous namespace
 
 
