@@ -2,7 +2,7 @@
 // copyright-holders:Aaron Giles
 /***************************************************************************
 
-    Bally/Sente 6VB audio board emulation
+    Bally Sente 6VB audio board emulation
 
 ***************************************************************************/
 #ifndef MAME_BALLY_SENTE6VB_H

@@ -4960,7 +4960,7 @@ ROM_START( segawski ) /* Sega Water Ski Revision A, Model 2C, Sega Game ID# 833-
 ROM_END
 
 /*
- The House of the Dead know ROM board ID#:
+ The House of the Dead known ROM board ID#:
 
  834-13055    - Others
  834-13055-01 - Korea
