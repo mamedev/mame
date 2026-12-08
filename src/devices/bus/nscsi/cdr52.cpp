@@ -423,12 +423,17 @@ TIMER_CALLBACK_MEMBER(nscsi_cdr52_device::subcode_tick)
 	{
 		s32 const lba = q_lba;
 		bool const leadout = lba >= s32(m_image->get_track_start(0xaa));
-		unsigned const track = leadout ? m_image->get_last_track() - 1 : m_image->get_track(std::max(0, lba));
+		const auto &toc = m_image->get_toc();
+		unsigned track = 0;
+		// Sub-Q changes track at INDEX 00, while the image lookup changes at INDEX 01.
+		while (track + 1 < toc.numtrks && lba >= s32(toc.tracks[track + 1].logframeofs) - s32(toc.tracks[track + 1].pregap))
+			track++;
 		u8 const adr_control = m_image->get_adr_control(track);
 		m_subq[0] = (adr_control << 4) | (adr_control >> 4);
 		m_subq[1] = leadout ? 0xaa : bcd(track + 1);
-		m_subq[2] = leadout ? 1 : lba < 0 ? 0 : bcd(m_image->get_track_index(lba));
-		msf(&m_subq[3], lba < 0 ? -lba : lba - m_image->get_track_start(leadout ? 0xaa : track));
+		s32 const relative = lba - s32(m_image->get_track_start(leadout ? 0xaa : track));
+		m_subq[2] = relative < 0 ? 0 : leadout ? 1 : bcd(m_image->get_track_index(lba));
+		msf(&m_subq[3], std::abs(relative));
 		msf(&m_subq[7], lba + 150);
 	}
 	m_subq_bit = 0;
