@@ -2755,6 +2755,10 @@ ROM_END
 
 ROM_START( pc9801da )
 	ROM_REGION16_LE( 0x40000, "biosrom", ROMREGION_ERASEFF )
+	// TODO: BAD_DUMP is more of a reminder here (requires 2nd dump to verify)
+	// This may really be an early revision with neither SASI nor SCSI.
+	// Or, the ROM(s) are really overlaid from the card options themselves (so still internal just
+	// not from the main mobo)
 	ROM_LOAD16_BYTE( "hrc02.bin",  0x000000, 0x020000, BAD_DUMP CRC(4dcd4f0e) SHA1(32a7dc9c7adbfc895182b1e3a3706c7e9741cb05) )
 	ROM_LOAD16_BYTE( "hrc01.bin",  0x000001, 0x020000, BAD_DUMP CRC(1ae6c6eb) SHA1(6caebd2e47fd9c2aee5a33059e6244afa5025d0f) )
 
@@ -2765,7 +2769,7 @@ ROM_START( pc9801da )
 	// 0x14000-0x16fff <empty>
 	// 0x17000-0x17fff SASI disk BIOS
 	// 0x18000-0x1ffff <empty>
-	// ... allegedly, 0x10000 ~ 0x1ffff seems rather a repeat of BASIC stuff
+	// ... allegedly, 0x10000 ~ 0x1ffff seems rather a repeat of BASIC stuff with this dump.
 	ROM_COPY( "biosrom", 0x20000, 0x10000, 0x08000 )  //ITF ROM
 	ROM_COPY( "biosrom", 0x28000, 0x18000, 0x08000 )  //BIOS ROM
 	ROM_COPY( "biosrom", 0x30000, 0x20000, 0x08000 )
