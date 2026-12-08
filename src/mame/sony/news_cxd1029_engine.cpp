@@ -276,7 +276,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 	// TODO: This executes copies immediately, faster than real hardware
 	if (m_state.is_fb_to_fb() && m_state.exec)
 	{
-		m_state.req = true; // FB executing, no input from host needed, so req will stay high throughout
+		m_state.req = true; // FB executing and no input from host needed, so req will stay high throughout
 
 		if (m_state.is_pcopy())
 		{
@@ -284,7 +284,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 			{
 				const uint16_t source = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y, m_state.source_is_rom);
 				LOGMASKED(LOG_DATA, "plane->fb: sx = 0x%x sy = 0x%x data = 0x%x\n", m_state.current_source_x, m_state.source_y, source);
-				rop_cycle(fill_source_data(source)); // When the ROP is done, this will clear the status flags
+				rop_cycle(fill_source_data(source));
 			}
 		}
 		else
@@ -432,7 +432,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16
 		if (m_state.source_words_left == 0 && m_state.dest_words_left > 0)
 		{
 			// In this case, the prime has to be written directly, because the row consisted of one source word and one destination word
-			// which still triggers the priming mechanism (/PRED, set when), as the applied shift is still needed to align the source data properly.
+			// which still triggers the priming mechanism (/PRED), as the applied shift is still needed to align the source data properly.
 			execute_with_mask([this](plane_id plane)
 							  { rop(plane, m_state.carry[plane]); });
 			// Advance ROCC state
