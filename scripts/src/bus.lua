@@ -2479,6 +2479,8 @@ if BUSES["EPSON_SIO"] then
 	files {
 		MAME_DIR .. "src/devices/bus/epson_sio/epson_sio.cpp",
 		MAME_DIR .. "src/devices/bus/epson_sio/epson_sio.h",
+		MAME_DIR .. "src/devices/bus/epson_sio/hx20dc.cpp",
+		MAME_DIR .. "src/devices/bus/epson_sio/hx20dc.h",
 		MAME_DIR .. "src/devices/bus/epson_sio/pf10.cpp",
 		MAME_DIR .. "src/devices/bus/epson_sio/pf10.h",
 		MAME_DIR .. "src/devices/bus/epson_sio/tf20.cpp",
@@ -2930,6 +2932,50 @@ if BUSES["HP_IPC_IO"] then
 		MAME_DIR .. "src/devices/bus/hp_ipc_io/hp_ipc_io.h",
 		MAME_DIR .. "src/devices/bus/hp_ipc_io/82919.cpp",
 		MAME_DIR .. "src/devices/bus/hp_ipc_io/82919.h",
+	}
+end
+
+---------------------------------------------------
+--
+--@src/devices/bus/hx20/bcr.h,BUSES["HX20_BCR"] = true
+---------------------------------------------------
+
+if BUSES["HX20_BCR"] then
+	files {
+		MAME_DIR .. "src/devices/bus/hx20/bcr.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/bcr.h",
+		MAME_DIR .. "src/devices/bus/hx20/wand.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/wand.h",
+	}
+end
+
+---------------------------------------------------
+--
+--@src/devices/bus/hx20/exp.h,BUSES["HX20_EXP"] = true
+---------------------------------------------------
+
+if BUSES["HX20_EXP"] then
+	files {
+		MAME_DIR .. "src/devices/bus/hx20/exp.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/exp.h",
+		MAME_DIR .. "src/devices/bus/hx20/h20eu.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/h20eu.h",
+	}
+end
+
+---------------------------------------------------
+--
+--@src/devices/bus/hx20/pac.h,BUSES["HX20_PAC"] = true
+---------------------------------------------------
+
+if BUSES["HX20_PAC"] then
+	files {
+		MAME_DIR .. "src/devices/bus/hx20/mcass.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/mcass.h",
+		MAME_DIR .. "src/devices/bus/hx20/pac.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/pac.h",
+		MAME_DIR .. "src/devices/bus/hx20/romcart.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/romcart.h",
 	}
 end
 

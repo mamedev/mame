@@ -5806,6 +5806,17 @@ end
 
 ---------------------------------------------------
 --
+--@src/devices/machine/epson_m160.h,MACHINES["EPSON_M160"] = true
+---------------------------------------------------
+if MACHINES["EPSON_M160"] then
+	files {
+		MAME_DIR .. "src/devices/machine/epson_m160.cpp",
+		MAME_DIR .. "src/devices/machine/epson_m160.h",
+	}
+end
+
+---------------------------------------------------
+--
 --@src/devices/machine/alpsdpg23.h,MACHINES["ALPSDPG23"] = true
 ---------------------------------------------------
 if MACHINES["ALPSDPG23"] then
