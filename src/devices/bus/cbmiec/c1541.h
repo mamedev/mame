@@ -27,7 +27,7 @@
 // ======================> c1541_device_base
 
 class c1541_device_base :  public device_t,
-					       public device_cbm_iec_interface
+						   public device_cbm_iec_interface
 {
 protected:
 	// construction/destruction

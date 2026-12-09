@@ -489,13 +489,13 @@ ROM_START( lxplasma )
 ROM_END
 
 ROM_START( gampow50 )
-    ROM_REGION( 0x400000, "mainrom", 0 )
-    ROM_LOAD( "mx29lv320bt.u2", 0x00000, 0x400000, CRC(65ede8ed) SHA1(a7dc43a6d47a3f486e5af24cdd730dcd479fa8bb) )
+	ROM_REGION( 0x400000, "mainrom", 0 )
+	ROM_LOAD( "mx29lv320bt.u2", 0x00000, 0x400000, CRC(65ede8ed) SHA1(a7dc43a6d47a3f486e5af24cdd730dcd479fa8bb) )
 ROM_END
 
 ROM_START( pckarc50 )
-    ROM_REGION( 0x400000, "mainrom", 0 )
-    ROM_LOAD( "mx29lv320bt.u1", 0x00000, 0x400000, CRC(a38f0c89) SHA1(28e8c428394e71bcd2b19d26e271df8eb2634b2a) )
+	ROM_REGION( 0x400000, "mainrom", 0 )
+	ROM_LOAD( "mx29lv320bt.u1", 0x00000, 0x400000, CRC(a38f0c89) SHA1(28e8c428394e71bcd2b19d26e271df8eb2634b2a) )
 ROM_END
 
 ROM_START( vgtablet )

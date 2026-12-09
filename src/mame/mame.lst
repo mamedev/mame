@@ -1099,6 +1099,7 @@ odeontw2
 
 @source:amiga/mquake.cpp
 mquake
+sentessd
 
 @source:amiga/upscope.cpp
 upscope
@@ -15929,6 +15930,7 @@ bw2
 apexc
 
 @source:bordun/att.cpp
+dahuangf
 lianhp2
 lianhp2a
 lianhp3
@@ -15961,6 +15963,7 @@ sstar97
 sstar97a
 sstar97b
 sstar97jb
+sstr3in1
 superb2k
 tigerslt
 zuanshi2
@@ -18692,6 +18695,7 @@ pongboo2
 royalmah
 royalmj
 rkjanoh2
+schange
 seljan
 suzume
 tahjong
@@ -21219,6 +21223,7 @@ smondial2
 @source:hitachi/b16.cpp
 b16
 b16ex2
+b16zh
 
 @source:hitachi/bmjr.cpp
 bmjr
@@ -21802,6 +21807,17 @@ fl7_500_gs14
 fl7_500_gs15
 fl7_500_gs16
 fl7_500_gs17
+fl7_500_gs18
+fl7_500_gs19
+fl7_500_gs20
+fl7_500_gs21
+fl7_500_gs22
+fl7_500_gs23
+fl7_500_gs24
+fl7_500_gs25
+fl7_500_gs26
+fl7_500_gs27
+fl7_500_gs28
 fl7_1000
 fl7_2000
 fl7_2k16
@@ -22015,6 +22031,7 @@ lhb3
 lhbv33c
 nkishusp
 ryukobou
+ryukobouv30
 sdmg2641c
 tygn
 vbowl
@@ -22184,10 +22201,10 @@ cjddzsp122cn
 cjddzsp126cn
 cjddzsp127cn
 cjdh2
-cjdh2a
-cjdh2b
-cjdh2c
-cjdh2d
+cjdh2_215cn
+cjdh2_311cn
+cjdh2_311cna
+cjdh2_311cnb
 cjjl
 cjgdy
 dahuaxy
@@ -26638,6 +26655,9 @@ pootan
 pooyan
 pooyans
 
+@source:konami/ppstatn.cpp
+ppstatn
+
 @source:konami/qdrmfgp.cpp
 qdrmfgp
 qdrmfgp2
@@ -30389,6 +30409,9 @@ ultennis
 ultennisj
 westerns
 
+@source:misc/asahi_z80.cpp
+asset
+
 @source:misc/astrafr.cpp
 as_acp
 as_bbr
@@ -32169,6 +32192,7 @@ icproul
 jkrbonus
 jokercar
 jokerush
+jumboch2
 kmhpan
 lespendu
 lespenduj
@@ -34842,6 +34866,7 @@ valkyrie
 
 @source:namco/namcos10.cpp
 ballpom
+ccshinch
 chocovdr
 dicerom
 g13jnr
@@ -36721,6 +36746,9 @@ noki8210
 noki8250
 noki8850
 noki8890
+
+@source:northstar/advantage.cpp
+nsadvant
 
 @source:northstar/horizon.cpp
 nshrz
@@ -41410,6 +41438,7 @@ fvipersa
 fvipersb
 gunblade
 hotd
+hotdau
 hotdo
 hotdp
 hpyagu98
@@ -44896,9 +44925,11 @@ vectrix
 venteta
 
 @source:skeleton/vgame.cpp
+bsl
 cjdn
 cjlddz
 cjsjh
+cmx
 hilice
 mjxy2
 
@@ -45789,6 +45820,7 @@ queenbeei
 queenbeesa
 queenbn
 saklove
+skillgam
 squeenb
 strain
 tbonusal
@@ -45796,6 +45828,7 @@ trea2000
 treacity
 treacity202
 treamary
+trsocean121s
 wtrnymph
 xiaoao
 xplan

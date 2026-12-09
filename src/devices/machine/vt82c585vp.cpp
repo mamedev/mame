@@ -320,15 +320,17 @@ void vt82c585vp_host_device::smi_act_w(int state)
 	else
 		m_smiact = 1;
 
-//  if (m_smiact == 0)
-//      machine().debug_break();
+#if 0
+	if (m_smiact == 0)
+		machine().debug_break();
+#endif
 	remap_cb();
 }
 
 void vt82c585vp_host_device::map_extra(
 	uint64_t memory_window_start, uint64_t memory_window_end, uint64_t memory_offset, address_space *memory_space,
-	uint64_t io_window_start, uint64_t io_window_end, uint64_t io_offset, address_space *io_space
-) {
+	uint64_t io_window_start, uint64_t io_window_end, uint64_t io_offset, address_space *io_space)
+{
 	io_space->install_device(0, 0xffff,  *static_cast<pci_host_device *>(this), &pci_host_device::io_configuration_access_map);
 
 	regenerate_config_mapping();
@@ -340,13 +342,15 @@ void vt82c585vp_host_device::map_extra(
 	else
 		memory_space->install_ram      (0x00000000, 0x0009ffff, &m_ram[0x00000000/4]);
 
+#if 0
 	// TODO: different than MVP3 (hot579 and ice/calchase.cpp cares)
-	//const u8 smi_mapping = m_shadow_ram_control[2] & 3;
+	const u8 smi_mapping = m_shadow_ram_control[2] & 3;
 
-	//if ((smi_mapping == smi_bank() && m_smiact == 0) || smi_mapping == 1)
-	//{
-	//	memory_space->install_ram      (0x000a0000, 0x000bffff, &m_ram[0x000a0000/4]);
-	//}
+	if ((smi_mapping == smi_bank() && m_smiact == 0) || smi_mapping == 1)
+	{
+		memory_space->install_ram      (0x000a0000, 0x000bffff, &m_ram[0x000a0000/4]);
+	}
+#endif
 
 	// upper memory hole settings
 	memory_space->install_ram          (0x00100000, 0x00dfffff, &m_ram[0x00100000/4]);
@@ -367,10 +371,9 @@ void vt82c585vp_host_device::map_extra(
 	memory_space->install_ram          (0x01000000, m_ram_size-1, &m_ram[0x01000000/4]);
 
 	// Shadow RAM section
-	int i;
 
 	// handle both $c0000 / $d0000
-	for (i = 0; i < 8; i++)
+	for (int i = 0; i < 8; i++)
 	{
 		const offs_t start_offs = 0xc0000 + (i * 0x4000);
 		const offs_t end_offs = start_offs + 0x3fff;
@@ -381,5 +384,4 @@ void vt82c585vp_host_device::map_extra(
 
 	map_shadowram(memory_space, 0xe0000, 0xeffff, (m_shadow_ram_control[2] >> 6) & 3);
 	map_shadowram(memory_space, 0xf0000, 0xfffff, (m_shadow_ram_control[2] >> 4) & 3);
-
 }

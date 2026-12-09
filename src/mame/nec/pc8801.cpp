@@ -296,8 +296,10 @@ uint32_t pc8801_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap
 			}
 		}
 	}
-//	else
-//		bitmap.fill(0, cliprect);
+#if 0
+	else
+		bitmap.fill(0, cliprect);
+#endif
 
 	if (!m_text_layer_mask)
 	{

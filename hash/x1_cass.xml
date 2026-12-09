@@ -13,6 +13,18 @@ Titles, publishers and release dates taken from:
 
 <softwarelist name="x1_cass" description="Sharp X1 cassettes">
 
+	<software name="basic">
+		<description>HuBASIC CZ-8CB01 (v1.0)</description>
+		<year>19??</year>
+		<publisher>シャープ (Sharp)</publisher>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="163844">
+				<rom name="[os] hubasic cz-8cb01.tap" size="163844" crc="1d366f52" sha1="b618d647742566371b20e85a33652089ceb32bd6"/>
+			</dataarea>
+		</part>
+	</software>
+
+
 	<software name="198x">
 		<description>198X-nen</description>
 		<year>1983</year>
@@ -23,6 +35,20 @@ Titles, publishers and release dates taken from:
 		<part name="cass" interface="x1_cass">
 			<dataarea name="side1" size="158720">
 				<rom name="198x.tap" size="158720" crc="64e320c4" sha1="d871fb104e4778e5fc9ecd8c6f32d21b0cc4c620"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="2_slgyak" supported="no">
+		<description>2in1 Series - SL + Gyakushuu Chika Teikoku</description>
+		<year>198?</year>
+		<publisher>日本マイコン学院 (Nihon Micom Gakuin)</publisher>
+		<info name="alt_title" value="SL + 逆襲地下帝国"/>
+		<info name="usage" value="Load Tape BASIC first, then LOAD&quot;one&quot; for SL and LOAD&quot;two&quot; for Gyakushuu Chika Teikoku"/>
+		<info name="serial" value="G-6202"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="72879">
+				<rom name="2 in 1 series - sl - gyakushuu chika teikoku.tap" size="72879" crc="aa31cf51" sha1="f5d3538832ade0b1c8582598907d4fd524609c1d"/>
 			</dataarea>
 		</part>
 	</software>
@@ -104,6 +130,19 @@ Titles, publishers and release dates taken from:
 		<part name="cass" interface="x1_cass">
 			<dataarea name="side1" size="180004">
 				<rom name="bokosuka wars.tap" size="180004" crc="908fd393" sha1="8eae655a434ae4604701f965103d814754246bcf"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="brainbrk" supported="no">
+		<description>Brain Breaker</description>
+		<year>1985?</year>
+		<publisher>エニックス (Enix)</publisher>
+		<info name="alt_title" value="ブレインブレイカー"/>
+		<info name="serial" value="E-G159"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="255378">
+				<rom name="brain breaker [ct].tap" size="255378" crc="b5bde9d4" sha1="47852ad091f5e3f62f957f3a4a37f820da8866f9"/>
 			</dataarea>
 		</part>
 	</software>

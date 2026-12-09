@@ -123,6 +123,7 @@ protected:
 
 private:
 	void set_memory_overlay(int overlay);
+	void map_ram();
 	void scc_mouse_irq(int x, int y);
 	void nubus_slot_interrupt(u8 slot, u32 state);
 	void set_scc_interrupt(int state);
@@ -300,11 +301,16 @@ void macii_state::set_memory_overlay(int overlay)
 		m_overlay = overlay;
 		if (overlay)
 		{
-			space.install_rom(0x00000000, m_rom_size - 1, (void *)m_rom_ptr);
+			// With the overlay on, $00000000-$3FFFFFFF all go to the ROM and
+			// RAM can't be addressed at all (Guide pp. 131, 136; the power-up
+			// steps on p. 244 give a smaller window)
+			LOG("%s ROM overlay on\n", machine().describe_context());
+			space.unmap_readwrite(0x00000000, 0x3fffffff);
+			space.install_rom(0x00000000, m_rom_size - 1, 0x3fffffff & ~(m_rom_size - 1), m_rom_ptr);
 		}
 		else
 		{
-			via2_out_a(0x3f);
+			map_ram();
 		}
 	}
 }
@@ -579,135 +585,57 @@ u8 macii_state::iix_via2_in_b()
 
 void macii_state::via2_out_a(u8 data)
 {
-	m_glue_ram_size = data & 0xc0;
-
+	// The RAM-size bits (v2RAM1/v2RAM0) give the size of bank A's RAM ICs
+	// and so the address where the GLUE switches to bank B (Guide to the
+	// Macintosh Family Hardware, 2nd ed., pp. 166-167, table 4-10); the ROM
+	// and MODE32 both rewrite them while sizing RAM
+	u8 const bits = data & 0xc0;
+	if (bits == m_glue_ram_size)
+		return;
+	m_glue_ram_size = bits;
 	if (!m_overlay)
-	{
-		address_space &space = m_maincpu->space(AS_PROGRAM);
-		const u8 *ram = m_ram->pointer();
-		const u32 memsize = m_ram->size();
-		u32 asize = (memsize >= 0x4000000) ? 0x4000000 : memsize;
-		u32 bsize = (memsize >= 0x4000000) ? (memsize - 0x4000000) : 0;
+		map_ram();
+}
 
-		space.unmap_readwrite(0x00000000, 0x3fffffff);
+void macii_state::map_ram()
+{
+	// The RAM is two banks of four SIMMs, bank A holding the larger ICs
+	// (Guide p. 211).  The RAM-size bits give bank A's IC size (256K, 1M,
+	// 4M or 16M bits, table 4-10), so four SIMMs of them make 1, 4, 16 or
+	// 64 MiB, and the GLUE switches to bank B at that address.  The 74F258
+	// multiplexers drive the RAM address lines from A2-A25 whatever the
+	// bank (IIcx and SE/30 schematics), so a bank smaller than that repeats
+	// up to it.  The two banks then repeat through the rest of the RAM
+	// space ("The contents of RAM and ROM are repeated throughout unused
+	// address space assigned to memory", p. 193).  An empty bank B is left
+	// unmapped.  Both rules are inferred, from the ROM's RAM test: it
+	// expects a write just past 1, 4 or 16 MiB in bank A alone not to
+	// reach address 0, and one just past two full banks to wrap to it.
+	// It also expects a write at $04000000 to reach address 0 with 64 MiB
+	// in bank A alone, so that configuration stops.  Whether the real
+	// machines do is not known; a IIcx owner reports 16 MB SIMMs in bank A
+	// playing the chimes whatever was in bank B.
+	address_space &space = m_maincpu->space(AS_PROGRAM);
+	u8 *const ram = m_ram->pointer();
+	const u32 memsize = m_ram->size();
 
-		u32 blocation = 0;
-		switch (m_glue_ram_size >> 6)
-		{
-			case 0: // bank B at 1 meg
-				blocation = 0x00100000;
-				break;
+	u32 asize = 0x00100000;
+	while ((asize < 0x04000000) && ((asize << 2) <= memsize))
+		asize <<= 2;
+	const u32 bsize = memsize - asize;
+	const u32 boundary = 0x00100000 << (2 * (m_glue_ram_size >> 6));
+	const u32 repeat = 0x3fffffff & ~(2 * boundary - 1);
 
-			case 1: // bank B at 2 megs
-				blocation = 0x00200000;
-				break;
-
-			case 2: // bank B at 8 megs
-				blocation = 0x00800000;
-				break;
-
-			case 3: // bank B at 32 megs
-				blocation = 0x02000000;
-				break;
-		}
-
-		bool bNoMirroring = false;
-		bool bMirrorB = false;
-		switch (memsize/0x100000)
-		{
-			case 1:
-			case 16:
-				bNoMirroring = true;
-				break;
-
-			case 2:
-				asize = bsize = 0x100000;
-				break;
-
-			case 4:
-				bNoMirroring = true;
-				asize = bsize = 0x200000;
-				break;
-
-			case 5:
-				asize = 0x400000;
-				bsize = 0x100000;
-				bMirrorB = true;
-				break;
-
-			case 8:
-				asize = bsize = 0x400000;
-				break;
-
-			case 17:
-				asize = 0x01000000;
-				bsize = 0x00100000;
-				bMirrorB = true;
-				break;
-
-			case 20:
-				asize = 0x01000000;
-				bsize = 0x00400000;
-				bMirrorB = true;
-				break;
-
-			case 65:
-				asize = 0x04000000;
-				bsize = 0x00100000;
-				bMirrorB = true;
-				break;
-
-			case 68:
-				asize = 0x04000000;
-				bsize = 0x00400000;
-				bMirrorB = true;
-				break;
-
-			case 80:
-				asize = 0x04000000;
-				bsize = 0x01000000;
-				bMirrorB = true;
-				break;
-
-			case 128:
-				asize = 0x04000000;
-				bsize = 0x04000000;
-				break;
-		}
-
-		// Wait for a window small enough to satisfy the weird fragile ROM code in the original II
-		if (blocation <= memsize)
-		{
-			space.install_ram(0x00000000, memsize - 1, (void *)ram);
-
-			// Almost all supported sizes in the ROM need a bank A mirror afterward, but "non-power-of-2"
-			// RAM sizes (ones where the size has more than 1 "1" bit, like 5 MiB or 68 MiB) need bank B
-			// as the mirror instead.
-			if (!bNoMirroring)
-			{
-				if (bMirrorB)
-				{
-					space.install_ram(memsize, memsize + bsize - 1, (void *)&ram[asize]);
-				}
-				else
-				{
-					space.install_ram(memsize, memsize + asize - 1, (void *)ram);
-				}
-			}
-
-			// If our image is smaller than the window, plant bank B at its location to pass the initial test.
-			if ((bsize > 0) && (blocation >= (memsize + asize)))
-			{
-				space.install_ram(blocation, blocation + bsize - 1, (void *)&ram[asize]);
-			}
-		}
-		else
-		{
-			// The FDHD and later ROM system deaths if no RAM is present before running the memory
-			// sizing checks, so always have 1 MiB valid at 0.
-			space.install_ram(0x00000000, 0x000fffff, (void *)ram);
-		}
-	}
+	LOG("%s RAM: bank A %x, bank B %x, bank B at %x\n", machine().describe_context(), asize, bsize, boundary);
+	space.unmap_readwrite(0x00000000, 0x3fffffff);
+	if (asize >= boundary)
+		space.install_ram(0, boundary - 1, repeat, ram);
+	else
+		space.install_ram(0, asize - 1, repeat | ((boundary - 1) & ~(asize - 1)), ram);
+	if (bsize >= boundary)
+		space.install_ram(boundary, 2 * boundary - 1, repeat, &ram[asize]);
+	else if (bsize)
+		space.install_ram(boundary, boundary + bsize - 1, repeat | ((boundary - 1) & ~(bsize - 1)), &ram[asize]);
 }
 
 void macii_state::via2_out_b(u8 data)
@@ -793,8 +721,7 @@ void macii_state::cpu_reset_w(int state)
 
 	LOG("RESET from CPU\n");
 
-	// VIA1 first: its PA4 going high brings back the ROM overlay (p. 244), so
-	// VIA2's RAM-size outputs then leave the RAM map alone
+	// VIA1's PA4 going high brings back the ROM overlay (p. 244)
 	m_via1->reset();
 	m_via2->reset();
 	m_fdc->reset();

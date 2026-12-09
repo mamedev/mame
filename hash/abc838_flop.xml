@@ -36,7 +36,7 @@ license:CC0-1.0
 	<software name="skolbas">
 		<description>Skolbas</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="usage" value="RUN SKOLBAS" />
 		<sharedfeat name="bus_default" value="abc838" />
 
@@ -50,7 +50,7 @@ license:CC0-1.0
 	<software name="apotek">
 		<description>Artikeldiskett apotekväla</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc838" />
 
 		<part name="flop1" interface="floppy_8">

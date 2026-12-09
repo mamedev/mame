@@ -1413,12 +1413,12 @@ uint8_t c64_state::cia2_pa_r()
 
 	    bit     description
 
-	    PA0		1
-	    PA1		1
+	    PA0     1
+	    PA1     1
 	    PA2     USER PORT
-	    PA3		1
-	    PA4		1
-	    PA5		1
+	    PA3     1
+	    PA4     1
+	    PA5     1
 	    PA6     CLK
 	    PA7     DATA
 

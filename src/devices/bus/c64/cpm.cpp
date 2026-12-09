@@ -109,7 +109,7 @@ c64_cpm_cartridge_device::c64_cpm_cartridge_device(const machine_config& mconfig
 	c64_cpm_cartridge_device(mconfig, C64_CPM, tag, owner, clock)
 {
 }
-	
+
 //-------------------------------------------------
 //  device_start - device-specific startup
 //-------------------------------------------------

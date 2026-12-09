@@ -275,6 +275,17 @@ void pc9801_state::pc9801_io(address_map &map)
  *
  ************************************/
 
+// TODO: fallback placeholder
+// KAC really determines who has the access rights wrt kanji windows
+// 0 = code access (software can access kanji only during vblank),
+// 1 = dot access (drawing HW cannot display Kanji, software can access it anytime)
+// Vanilla PC-9801 can't set this (always runs in code access), plus we have to deal with stealth
+// SRAM later on, cfr. pc9821.cpp
+uint8_t pc9801_state::kanji_bank_r()
+{
+	return !m_video_ff[KAC_REG];
+}
+
 // TODO: convert to device
 // TODO: having this non-linear makes the system to boot in BASIC for PC-9821. Perhaps it stores settings? How to change these?
 uint8_t pc9801vm_state::pc9801rs_knjram_r(offs_t offset)
@@ -298,7 +309,7 @@ uint8_t pc9801vm_state::pc9801rs_knjram_r(offs_t offset)
 	// rxtrain wants the LR setting for PCG area
 	if((m_font_addr & 0xff00) == 0x5600 || (m_font_addr & 0xff00) == 0x5700)
 	{
-		pcg_offset |= (!m_video_ff[KAC_REG] << 12);
+		pcg_offset |= (kanji_bank_r() << 12);
 		return kanji_r(pcg_offset | m_font_lr);
 	}
 
@@ -316,13 +327,7 @@ void pc9801vm_state::pc9801rs_knjram_w(offs_t offset, uint8_t data)
 
 	if((m_font_addr & 0xff00) == 0x5600 || (m_font_addr & 0xff00) == 0x5700)
 	{
-		// HACK: don't know yet how KAC works
-		// 0=code access, 1=dot access
-		// os2warp3 expects a kanjiram flag to RAM $596 -> PCG offset 000ac429,
-		// will otherwise moan for CPU not set High.
-		// This traces back by POST routines setting that location with 0x80, then it successively
-		// wipes out a good chunk of the area with KAC mode enabled ...
-		pcg_offset |= (!m_video_ff[KAC_REG] << 12);
+		pcg_offset |= (kanji_bank_r() << 12);
 		kanji_w(pcg_offset, data);
 	}
 }
@@ -1034,7 +1039,7 @@ void pc9801_state::upd7220_2_map(address_map &map)
 
 void pc9801vm_state::upd7220_grcg_2_map(address_map &map)
 {
-	map(0x00000, 0x3ffff).rw(FUNC(pc9801vm_state::upd7220_grcg_r), FUNC(pc9801vm_state::upd7220_grcg_w)).share("video_ram_2");
+	map(0x00000, 0x3ffff).rw(FUNC(pc9801vm_state::upd7220_grcg_gdc_r), FUNC(pc9801vm_state::upd7220_grcg_w)).share("video_ram_2");
 }
 
 ioport_value pc98_base_state::system_type_r()
@@ -2857,14 +2862,14 @@ Floppy 5.25" x 2, otherwise same as U2
 
 ROM_START( pc9801bx2 )
 	ROM_REGION16_LE( 0x40000, "biosrom", ROMREGION_ERASEFF )
-//	ROM_LOAD( "pc98bank0.bin",  0x00000, 0x08000, BAD_DUMP CRC(bfd100cc) SHA1(cf8e6a5679cca7761481abef0ba4b35ead39efdb) )
-//	ROM_LOAD( "pc98bank1.bin",  0x08000, 0x08000, BAD_DUMP CRC(d0562af8) SHA1(2c4fd27eb598f4b8a00f3e86941ba27007d58e47) )
-//	ROM_LOAD( "pc98bank2.bin",  0x10000, 0x08000, BAD_DUMP CRC(12818a14) SHA1(9c31e8ac85d78fa779d6bbc2095557065294ec09) )
-//	ROM_LOAD( "pc98bank3.bin",  0x18000, 0x08000, BAD_DUMP CRC(d0bda44e) SHA1(c1022a3b2be4d2a1e43914df9e4605254e5f99d5) )
-//	ROM_LOAD( "pc98bank4.bin",  0x20000, 0x08000, BAD_DUMP CRC(be8092f4) SHA1(12c8a166b8c6ebbef85568b67e1f098562883365) )
-//	ROM_LOAD( "pc98bank5.bin",  0x28000, 0x08000, BAD_DUMP CRC(4e32081e) SHA1(e23571273b7cad01aa116cb7414c5115a1093f85) )
-//	ROM_LOAD( "pc98bank6.bin",  0x30000, 0x08000, BAD_DUMP CRC(f878c160) SHA1(cad47f09075ffe4f7b51bb937c9f716c709d4596) )
-//	ROM_LOAD( "pc98bank7.bin",  0x38000, 0x08000, BAD_DUMP CRC(1bd6537b) SHA1(ff9ee1c976a12b87851635ce8991ac4ad607675b) )
+//  ROM_LOAD( "pc98bank0.bin",  0x00000, 0x08000, BAD_DUMP CRC(bfd100cc) SHA1(cf8e6a5679cca7761481abef0ba4b35ead39efdb) )
+//  ROM_LOAD( "pc98bank1.bin",  0x08000, 0x08000, BAD_DUMP CRC(d0562af8) SHA1(2c4fd27eb598f4b8a00f3e86941ba27007d58e47) )
+//  ROM_LOAD( "pc98bank2.bin",  0x10000, 0x08000, BAD_DUMP CRC(12818a14) SHA1(9c31e8ac85d78fa779d6bbc2095557065294ec09) )
+//  ROM_LOAD( "pc98bank3.bin",  0x18000, 0x08000, BAD_DUMP CRC(d0bda44e) SHA1(c1022a3b2be4d2a1e43914df9e4605254e5f99d5) )
+//  ROM_LOAD( "pc98bank4.bin",  0x20000, 0x08000, BAD_DUMP CRC(be8092f4) SHA1(12c8a166b8c6ebbef85568b67e1f098562883365) )
+//  ROM_LOAD( "pc98bank5.bin",  0x28000, 0x08000, BAD_DUMP CRC(4e32081e) SHA1(e23571273b7cad01aa116cb7414c5115a1093f85) )
+//  ROM_LOAD( "pc98bank6.bin",  0x30000, 0x08000, BAD_DUMP CRC(f878c160) SHA1(cad47f09075ffe4f7b51bb937c9f716c709d4596) )
+//  ROM_LOAD( "pc98bank7.bin",  0x38000, 0x08000, BAD_DUMP CRC(1bd6537b) SHA1(ff9ee1c976a12b87851635ce8991ac4ad607675b) )
 	// TODO: ROM label, verify with actual chip level dump
 	ROM_LOAD( "getitf98_bx2.bin", 0x00000, 0x40000, CRC(e8832068) SHA1(f78958eeef283debb7eafb31b418cf8f1cbfe72e) )
 

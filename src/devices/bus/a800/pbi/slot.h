@@ -16,10 +16,10 @@ class atari_pbi_interface;
 class atari_pbi_card_device;
 
 class atari_pbi_slot_device : public device_t,
-                              public device_single_card_slot_interface<atari_pbi_interface>,
+							  public device_single_card_slot_interface<atari_pbi_interface>,
 							  public device_memory_interface
 {
-//	friend class atari_pbi_interface;
+//  friend class atari_pbi_interface;
 
 public:
 	// construction/destruction
@@ -77,7 +77,7 @@ protected:
 };
 
 class atari_pbi_card_device : public device_t,
-                              public atari_pbi_interface
+							  public atari_pbi_interface
 {
 public:
 	// construction/destruction

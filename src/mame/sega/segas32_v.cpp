@@ -7,23 +7,11 @@
       double buffering they are using seems to be out of sync with the sprite
       rendering.
 
-    - In radr, NBG1 should be opaque on select screen, and NBG3 should be
-      opaque while driving.
-      This is controlled by register $31ff8e (respectively $200 and $800),
-      likewise darkedge sets $800 on the first attract fight
-      (which has ugly black pens which should be white according to the ref).
-      harddunk sets $0f00 which completely breaks text display if current
-      hookup is enabled.
-      The theory is that opaque pens should go above background layer and
-      behind everything else like System 24.
-
     - Verify that X/Y center has 10 bits of resolution when zooming and
       9 when not.
 
     - Sonic while globally flipped via the service menu, fails to flip
       the "SEGA" and "SEGASONIC" sprite based logos on the title screen.
-
-    - Tilemap opaque behaviour is incorrect
 
     Information extracted from below, and from Modeler:
 
@@ -150,7 +138,15 @@
          $31FF8A : ---- ---y yyyy yyyy : Bitmap Y scroll (bit 8 ONLY available when format is 4bpp)
          $31FF8C : ---- ---b bbbb b--- : Bitmap palette base? (bit 3 ONLY available when format is 4bpp)
 
-         $31FF8E : ---- ---- --b- ---- : 1= Bitmap layer disable
+         $31FF8E : ---- 3210 ---- ---- : 1= NBG3-0 pen 0 opaque, in tiles with name bit 13 set (sonic's
+                                         island map and darkedge's night stage have none; the PCB shows
+                                         the background there), an ordinary pixel at the layer's
+                                         priority (radm's wiper sweep in the rain: the PCB shows the
+                                         scenery hazy through it)
+                                         (radr $200 on its select screen and $800 while driving,
+                                         darkedge $800, dbzvrvs $400/$c00, titlef $c00, harddunk $f00,
+                                         sonic $a00 on its how to play screen and $b00 on its island map)
+                   ---- ---- --b- ---- : 1= Bitmap layer disable
                    ---- ---- ---3 ---- : 1= NBG3 layer disable
                    ---- ---- ---- 2--- : 1= NBG2 layer disable
                    ---- ---- ---- -1-- : 1= NBG1 layer disable
@@ -203,6 +199,9 @@ static constexpr int MIXER_LAYER_BACKGROUND = 7;
 static constexpr int MIXER_LAYER_SPRITES_2  = 8;   /* semi-kludge to have a frame buffer for sprite backlayer */
 static constexpr int MIXER_LAYER_MULTISPR   = 9;
 static constexpr int MIXER_LAYER_MULTISPR_2 = 10;
+
+/* set on an NBG layer pixel for an opaque pen 0 ($31FF8E bits 8-11) */
+static constexpr uint16_t OPAQUE_PEN0_FLAG  = 0x8000;
 
 static constexpr int TILEMAP_CACHE_SIZE = 32;
 
@@ -531,7 +530,8 @@ TILE_GET_INFO_MEMBER(segas32_state::get_tile_info)
 {
 	segas32_state::cache_entry *entry = (segas32_state::cache_entry *)tilemap.user_data();
 	const uint16_t data = m_videoram[((entry->page & 0x7f) << 9) | tile_index];
-	tileinfo.set(0, (entry->bank << 13) | (data & 0x1fff), (data >> 4) & 0x1ff, (data >> 14) & 3);
+	// name word bit 13 goes to color bit 9 (pixel bit 13): it allows an opaque pen 0
+	tileinfo.set(0, (entry->bank << 13) | (data & 0x1fff), ((data >> 4) & 0x1ff) | ((data >> 4) & 0x200), (data >> 14) & 3);
 }
 
 TILE_GET_INFO_MEMBER(segas32_state::get_text_tile_info)
@@ -837,10 +837,7 @@ void segas32_state::update_tilemap_zoom(screen_device &screen, segas32_state::la
 	get_tilemaps(bgnum, tilemaps);
 
 	/* configure the layer */
-	int opaque = 0;
-//opaque = (m_videoram[0x1ff8e/2] >> (8 + bgnum)) & 1;
-//if (screen.machine().input().code_pressed(KEYCODE_Z) && bgnum == 0) opaque = 1;
-//if (screen.machine().input().code_pressed(KEYCODE_X) && bgnum == 1) opaque = 1;
+	const bool opaque = BIT(m_videoram[0x1ff8e/2], 8 + bgnum);
 	bool flipx, flipy;
 
 	// determine flipping
@@ -935,8 +932,21 @@ void segas32_state::update_tilemap_zoom(screen_device &screen, segas32_state::la
 					{
 						uint16_t pix = src[(srcx >> 29) & 1][(srcx >> 20) & 0x1ff];
 						srcx += srcxstep;
-						if ((pix & 0x0f) == 0 && !opaque)
-							pix = 0, transparent++;
+						const bool opaquetile = BIT(pix, 13);
+						pix &= 0x1fff;
+						if ((pix & 0x0f) == 0)
+						{
+							/* only tiles with name bit 13 have an opaque pen 0 */
+							if (opaque && opaquetile)
+							{
+								pix |= OPAQUE_PEN0_FLAG;
+							}
+							else
+							{
+								pix = 0;
+								transparent++;
+							}
+						}
 						dst[x] = pix;
 					}
 				}
@@ -994,10 +1004,7 @@ void segas32_state::update_tilemap_rowscroll(screen_device &screen, segas32_stat
 	get_tilemaps(bgnum, tilemaps);
 
 	/* configure the layer */
-	int opaque = 0;
-//opaque = (m_videoram[0x1ff8e/2] >> (8 + bgnum)) & 1;
-//if (screen.machine().input().code_pressed(KEYCODE_C) && bgnum == 2) opaque = 1;
-//if (screen.machine().input().code_pressed(KEYCODE_V) && bgnum == 3) opaque = 1;
+	const bool opaque = BIT(m_videoram[0x1ff8e/2], 8 + bgnum);
 
 	bool flipx, flipy;
 
@@ -1084,8 +1091,21 @@ void segas32_state::update_tilemap_rowscroll(screen_device &screen, segas32_stat
 					for (int x = extents[0]; x < extents[1]; x++, srcx += srcxstep)
 					{
 						uint16_t pix = src[(srcx >> 9) & 1][srcx & 0x1ff];
-						if ((pix & 0x0f) == 0 && !opaque)
-							pix = 0, transparent++;
+						const bool opaquetile = BIT(pix, 13);
+						pix &= 0x1fff;
+						if ((pix & 0x0f) == 0)
+						{
+							/* only tiles with name bit 13 have an opaque pen 0 */
+							if (opaque && opaquetile)
+							{
+								pix |= OPAQUE_PEN0_FLAG;
+							}
+							else
+							{
+								pix = 0;
+								transparent++;
+							}
+						}
 						dst[x] = pix;
 					}
 				}
@@ -1167,7 +1187,7 @@ void segas32_state::update_bitmap(screen_device &screen, segas32_state::layer_in
 	/* determine x/y scroll */
 	const int xscroll = m_videoram[0x1ff88/2] & 0x1ff;
 	const int yscroll = m_videoram[0x1ff8a/2] & 0x1ff;
-	const int color = (m_videoram[0x1ff8c/2] << 4) & 0x1fff0 & ~((1 << bpp) - 1);
+	const int color = (m_videoram[0x1ff8c/2] << 4) & 0x1ff0 & ~((1 << bpp) - 1);
 
 	/* loop over target rows */
 	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
@@ -1196,7 +1216,10 @@ void segas32_state::update_bitmap(screen_device &screen, segas32_state::layer_in
 							const int effx = (x + xscroll) & 0x1ff;
 							int pix = src[effx] + color;
 							if ((pix & 0xff) == 0)
-								pix = 0, transparent++;
+							{
+								pix = 0;
+								transparent++;
+							}
 							dst[x] = pix;
 						}
 					}
@@ -1210,7 +1233,10 @@ void segas32_state::update_bitmap(screen_device &screen, segas32_state::layer_in
 							const int effx = (x + xscroll) & 0x1ff;
 							int pix = ((src[effx / 4] >> (4 * (effx & 3))) & 0x0f) + color;
 							if ((pix & 0x0f) == 0)
-								pix = 0, transparent++;
+							{
+								pix = 0;
+								transparent++;
+							}
 							dst[x] = pix;
 						}
 					}
@@ -1986,7 +2012,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 				if (laynum != MIXER_LAYER_SPRITES)
 				{
 					firstpix = layerbase[laynum][x] & 0x1fff;
-					if (firstpix != 0 || laynum == MIXER_LAYER_BACKGROUND)
+					if (firstpix != 0 || laynum == MIXER_LAYER_BACKGROUND || (layerbase[laynum][x] & OPAQUE_PEN0_FLAG))
 						break;
 				}
 
@@ -2029,7 +2055,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 					if (laynum != MIXER_LAYER_SPRITES)
 					{
 						secondpix = layerbase[laynum][x] & 0x1fff;
-						if (secondpix != 0 || laynum == MIXER_LAYER_BACKGROUND)
+						if (secondpix != 0 || laynum == MIXER_LAYER_BACKGROUND || (layerbase[laynum][x] & OPAQUE_PEN0_FLAG))
 							break;
 					}
 

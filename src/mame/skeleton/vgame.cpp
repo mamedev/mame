@@ -327,6 +327,38 @@ ROM_START( cjsjh ) // Nov  2 2007 16:05:26 string in ROM
 	ROM_LOAD16_WORD_SWAP( "cjsjh_93c66a.u11", 0x000, 0x200, CRC(cbaeab4f) SHA1(505d91ee1b0d219aa55e3262b3bf712c4d9c2408) )
 ROM_END
 
+// VGAME-0023-00-AE-1 PCB, CPU marked VGAME-007
+// 长毛象 (Cháng Máo Xiàng) (Woolly Mammoth)
+ROM_START( cmx )
+	ROM_REGION( 0x40000, "maincpu", 0 )
+	ROM_LOAD( "internal.bin",  0x00000, 0x40000, NO_DUMP )
+
+	ROM_REGION32_LE( 0x200000, "mainrom", 0 )
+	ROM_LOAD( "s104cn.u8", 0x000000, 0x200000, CRC(17f94060) SHA1(88adb308878e696a59a7954d473ff30711aae6cb) ) // POKER V104CN BY VGAME string in ROM
+
+	ROM_REGION( 0x200000, "gfx", 0 )
+	ROM_LOAD( "cg_101c.u1", 0x000000, 0x200000, CRC(89953c6b) SHA1(012fa19940fdccb294054b803e76ad8de5f6de3b) ) // FIXED BITS (xxxxxxxx0xxxxxxx)
+
+	ROM_REGION( 0x200000, "oki", 0 )
+	ROM_LOAD( "sp_101f.u24", 0x000000, 0x200000, CRC(571e5951) SHA1(beda2c59b15aa550db5620d967ce4be807c77de6) ) // 1xxxxxxxxxxxxxxxxxxxx = 0x00
+ROM_END
+
+// VGAME-0023-00-AE-1 PCB, CPU marked VGAME-002
+// 变色龙 (Biàn Sè Lóng) (Chameleon)
+ROM_START( bsl )
+	ROM_REGION( 0x40000, "maincpu", 0 )
+	ROM_LOAD( "internal.bin",  0x00000, 0x40000, NO_DUMP )
+
+	ROM_REGION32_LE( 0x200000, "mainrom", 0 )
+	ROM_LOAD( "v304.u8", 0x000000, 0x200000, CRC(73f60865) SHA1(0fe2e420aa2602b374cbfd1962b291f91f3b8e37) ) // POKER V504CN BY VGAME string in ROM
+
+	ROM_REGION( 0x200000, "gfx", 0 )
+	ROM_LOAD( "cg_201f.u1", 0x000000, 0x200000, CRC(c446383e) SHA1(16ddafedc6b8b52f4ffafd57b18599ebe4f9239c) ) // FIXED BITS (xxxxxxxx0xxxxxxx)
+
+	ROM_REGION( 0x200000, "oki", 0 )
+	ROM_LOAD( "sp.u24", 0x000000, 0x200000, CRC(3730de43) SHA1(75edb8063d3d6d5a97a83ac128871f5c8a650691) ) // label not readable
+ROM_END
+
 ROM_START( cjlddz )
 	ROM_REGION( 0x40000, "maincpu", 0 )
 	ROM_LOAD( "internal.bin",  0x00000, 0x40000, NO_DUMP )
@@ -369,8 +401,8 @@ void vgame_state::decrypt_program_to_ram()
 	uint8_t *rom = memregion("mainrom")->base();
 	address_space &space = m_maincpu->space(AS_PROGRAM);
 
-	// In these four dumps, the initial key equals the filler byte at 0x80000:
-	// cjdn 0x0e, cjsjh 0x0c, mjxy2 0x35, cjlddz 0x76.
+	// In these six dumps, the initial key equals the filler byte at 0x80000:
+	// cjdn 0x0e, cjsjh 0x0c, mjxy2 0x35, cjlddz 0x76, cmx 0x22, bsl 0x88.
 	uint8_t key = rom[0x80000];
 	uint32_t rambase = 0x00200000;
 	for (uint32_t i = 0; i < 0x10000; ++i)
@@ -400,8 +432,10 @@ void vgame_state::init_cjlddz()
 } // anonymous namespace
 
 
-GAME( 200?, hilice,  0, vgame, hilice, vgame_state, empty_init,   ROT0, "VGame", "Hi Lice (V102FA)",                              MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, hilice,  0, vgame, hilice, vgame_state, empty_init,   ROT0, "VGame", "Hi Lice (V102FA)",                            MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 GAME( 200?, mjxy2,   0, vgame, hilice, vgame_state, init_program, ROT0, "VGame", "Majiang Xueyuan 2 - Mahjong School (V108TW)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 GAME( 2008, cjdn,    0, vgame, hilice, vgame_state, init_program, ROT0, "VGame", "Chao Ji Dou Niu (V305CN)",                    MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 GAME( 2007, cjsjh,   0, vgame, hilice, vgame_state, init_program, ROT0, "VGame", "Chao Ji Sai Jin Hua (V201CN)",                MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 GAME( 200?, cjlddz,  0, vgame, hilice, vgame_state, init_cjlddz,  ROT0, "VGame", "Chao Ji Laizi Dou Dizhu (V109CN)",            MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, cmx,     0, vgame, hilice, vgame_state, init_program, ROT0, "VGame", "Chang Mao Xiang (V104CN)",                    MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, bsl,     0, vgame, hilice, vgame_state, init_program, ROT0, "VGame", "Bian Se Long (V504CN)",                       MACHINE_NO_SOUND | MACHINE_NOT_WORKING )

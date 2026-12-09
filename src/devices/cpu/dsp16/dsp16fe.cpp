@@ -56,32 +56,32 @@ void dsp16_device_base::opcode_desc::log_registers_modified(std::ostream &stream
 void dsp16_device_base::opcode_desc::log_register_list(std::ostream &stream, regmask const &regs, regmask const *nostar)
 {
 	static constexpr std::pair<u8, char const *> REG_MAP[] = {
-			{ frontend::REG_BIT_XAAU_PT,  "pt"   },
-			{ frontend::REG_BIT_XAAU_PR,  "pr"   },
-			{ frontend::REG_BIT_XAAU_PI,  "pi"   },
-			{ frontend::REG_BIT_XAAU_I,   "i"    },
-			{ frontend::REG_BIT_YAAU_R0,  "r0"   },
-			{ frontend::REG_BIT_YAAU_R1,  "r1"   },
-			{ frontend::REG_BIT_YAAU_R2,  "r2"   },
-			{ frontend::REG_BIT_YAAU_R3,  "r3"   },
-			{ frontend::REG_BIT_YAAU_RB,  "rb"   },
-			{ frontend::REG_BIT_YAAU_RE,  "re"   },
-			{ frontend::REG_BIT_YAAU_J,   "j"    },
-			{ frontend::REG_BIT_YAAU_K,   "k"    },
-			{ frontend::REG_BIT_DAU_X,    "x"    },
-			{ frontend::REG_BIT_DAU_Y,    "y"    },
-			{ frontend::REG_BIT_DAU_P,    "p"    },
-			{ frontend::REG_BIT_DAU_A0,   "a0"   },
-			{ frontend::REG_BIT_DAU_A1,   "a1"   },
-			{ frontend::REG_BIT_DAU_C0,   "c0"   },
-			{ frontend::REG_BIT_DAU_C1,   "c1"   },
-			{ frontend::REG_BIT_DAU_C2,   "c2"   },
-			{ frontend::REG_BIT_DAU_AUC,  "auc"  },
-			{ frontend::REG_BIT_DAU_PSW,  "psw"  },
-			{ frontend::REG_BIT_SIO_SIOC, "sioc" },
-			{ frontend::REG_BIT_SIO_SRTA, "srta" },
-			{ frontend::REG_BIT_SIO_SDX,  "sdx"  },
-			{ frontend::REG_BIT_SIO_TDMS, "tdms" } };
+			{ REG_BIT_XAAU_PT,     "pt"   },
+			{ REG_BIT_XAAU_PR,     "pr"   },
+			{ REG_BIT_XAAU_PI,     "pi"   },
+			{ REG_BIT_XAAU_I,      "i"    },
+			{ REG_BIT_YAAU_R0,     "r0"   },
+			{ REG_BIT_YAAU_R1,     "r1"   },
+			{ REG_BIT_YAAU_R2,     "r2"   },
+			{ REG_BIT_YAAU_R3,     "r3"   },
+			{ REG_BIT_YAAU_RB,     "rb"   },
+			{ REG_BIT_YAAU_RE,     "re"   },
+			{ REG_BIT_YAAU_J,      "j"    },
+			{ REG_BIT_YAAU_K,      "k"    },
+			{ REG_BIT_DAU_X,       "x"    },
+			{ REG_BIT_DAU_Y,       "y"    },
+			{ REG_BIT_DAU_P,       "p"    },
+			{ REG_BIT_DAU_A0,      "a0"   },
+			{ REG_BIT_DAU_A1,      "a1"   },
+			{ REG_BIT_DAU_C0,      "c0"   },
+			{ REG_BIT_DAU_C1,      "c1"   },
+			{ REG_BIT_DAU_C2,      "c2"   },
+			{ REG_BIT_DAU_AUC,     "auc"  },
+			{ REG_BIT_DAU_PSW_LMI, "lmi"  },
+			{ REG_BIT_DAU_PSW_LEQ, "leq"  },
+			{ REG_BIT_DAU_PSW_LLV, "llv"  },
+			{ REG_BIT_DAU_PSW_LMV, "lmv"  },
+			{ REG_BIT_PIO_PIOC,    "pioc" } };
 
 	bool first(true);
 	for (auto [bit, name] : REG_MAP)
@@ -95,6 +95,57 @@ void dsp16_device_base::opcode_desc::log_register_list(std::ostream &stream, reg
 			if (nostar && !(*nostar)[bit])
 				stream << '*';
 		}
+	}
+}
+
+/***********************************************************************
+    flag manipulation helpers
+***********************************************************************/
+
+void dsp16_device_base::opcode_desc::flag_r(regmask &flags, u16 op)
+{
+	u8 const r(op_r(op));
+	switch (r)
+	{
+	case 0x00: // r0 (u)
+	case 0x01: // r1 (u)
+	case 0x02: // r2 (u)
+	case 0x03: // r3 (u)
+	case 0x04: // j (s)
+	case 0x05: // k (s)
+	case 0x06: // rb (u)
+	case 0x07: // re (u)
+	case 0x08: // pt
+	case 0x09: // pr
+	case 0x0b: // i (s)
+	case 0x10: // x
+	case 0x11: // y
+	case 0x13: // auc (u)
+	case 0x15: // c0 (s)
+	case 0x16: // c1 (s)
+	case 0x17: // c2 (s)
+	case 0x1c: // pioc
+		flag_reg(flags, r);
+		break;
+	case 0x0a: // pi
+		// FIXME: mode-sensitive and resets PRNG on write
+		flag_reg(flags, REG_BIT_XAAU_PI);
+		break;
+	case 0x12: // yl
+		flag_reg(flags, REG_BIT_DAU_Y);
+		break;
+	case 0x14: // psw
+		flag_reg(flags, REG_BIT_DAU_A0, REG_BIT_DAU_A1, REG_BIT_DAU_PSW_LMI, REG_BIT_DAU_PSW_LEQ, REG_BIT_DAU_PSW_LLV, REG_BIT_DAU_PSW_LMV);
+		break;
+	case 0x18: // sioc
+	case 0x19: // srta
+	case 0x1a: // sdx
+	case 0x1b: // tdms
+	case 0x1d: // pdx0
+	case 0x1e: // pdx1
+		break;
+	default:
+		set_invalid_opcode();
 	}
 }
 
@@ -123,11 +174,15 @@ dsp16_device_base::opcode_desc const *dsp16_device_base::frontend::describe_code
 			startpc);
 }
 
+bool dsp16_device_base::frontend::describe_cache_loop(std::span<opcode_desc> descs, u16 pcbase, std::span<u16 const> opcodes)
+{
+	return describe_cache_loop(descs, pcbase, [&opcodes] (opcode_desc &desc, u16 i) { return opcodes[i]; });
+}
+
 bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const *prev)
 {
 	// most instructions are one word long and run in one machine cycle
 	desc.length = 1U;
-	desc.cycles = 1U;
 
 	u16 const op(m_host.m_pcache.read_word(desc.pc));
 	desc.opcode[0] = op;
@@ -137,136 +192,144 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 	case 0x01:
 	case 0x10: // call JA
 	case 0x11:
-		desc.cycles = 2U;
 		desc.targetpc = (desc.pc & XAAU_I_EXT) | (op_ja(op) & XAAU_I_MASK);
 		desc.set_is_unconditional_branch();
 		desc.set_end_sequence();
 		if (BIT(op, 15))
-			flag_output_reg(desc, REG_BIT_XAAU_PR);
+			desc.set_xaau_pr_modified();
 		return true;
 
 	case 0x02: // R = M
 	case 0x03:
-		flag_output_reg(desc, REG_BIT_YAAU_R0 + (((op >> 9) & 0x0007U) ^ 0x0004U));
+		desc.set_yaau_r_modified(((op >> 9) & 0x0007U) ^ 0x0004U); // relies on order of values
 		return true;
 
 	case 0x04: // F1 ; Y = a1[l]
 	case 0x1c: // F1 ; Y = a0[l]
-		desc.cycles = 2U;
-		flag_input_reg(desc, BIT(op, 14) ? REG_BIT_DAU_A0 : REG_BIT_DAU_A1, REG_BIT_DAU_AUC);
+		desc.set_dau_a_used(BIT(~op, 14));
+		desc.set_dau_auc_used();
 		describe_f1(desc, op);
 		describe_y(desc, op, false, true);
 		return true;
 
 	case 0x05: // F1 ; Z : aT[l]
-		desc.cycles = 2U;
-		flag_input_reg(desc, op_d(op) ? REG_BIT_DAU_A0 : REG_BIT_DAU_A1, REG_BIT_DAU_AUC);
-		flag_output_reg(desc, op_d(op) ? REG_BIT_DAU_A0 : REG_BIT_DAU_A1, REG_BIT_DAU_PSW);
+		desc.set_dau_a_used(op_d(op) ? 0 : 1);
+		desc.set_dau_auc_used();
+		desc.set_dau_a_modified(op_d(op) ? 0 : 1);
 		describe_f1(desc, op);
 		describe_z(desc, op);
 		return true;
 
 	case 0x06: // F1 ; Y
 		describe_f1(desc, op);
-		describe_y(desc, op, bool(m_host.machine().debug_flags & DEBUG_FLAG_ENABLED), false); // only read memory for watchpoints
+		describe_y(desc, op, false, false);
 		return true;
 
 	case 0x07: // F1 ; aT[l] = Y
-		flag_output_reg(desc, op_d(op) ? REG_BIT_DAU_A0 : REG_BIT_DAU_A1, REG_BIT_DAU_PSW);
+		desc.set_dau_a_used(op_d(op) ? 0 : 1);
+		desc.set_dau_auc_used();
+		desc.set_dau_a_modified(op_d(op) ? 0 : 1);
 		describe_f1(desc, op);
 		describe_y(desc, op, true, false);
 		return true;
 
 	case 0x08: // aT = R
-		desc.cycles = 2U;
 		if (op & 0x000fU) // reserved field?
 			desc.set_invalid_opcode();
-		flag_output_reg(desc, op_d(op) ? REG_BIT_DAU_A0 : REG_BIT_DAU_A1, REG_BIT_DAU_PSW);
-		describe_r(desc, op, true, false);
+		desc.set_r_used(op);
+		desc.set_dau_a_modified(op_d(op) ? 0 : 1);
 		return true;
 
 	case 0x09: // R = a0
 	case 0x0b: // R = a1
-		desc.cycles = 2U;
 		if (op & 0x000fU) // reserved field?
 			desc.set_invalid_opcode();
-		flag_input_reg(desc, BIT(op, 12) ? REG_BIT_DAU_A1 : REG_BIT_DAU_A0, REG_BIT_DAU_AUC);
-		describe_r(desc, op, false, true);
+		desc.set_dau_a_used(BIT(op, 12));
+		desc.set_dau_auc_used();
+		desc.set_r_modified(op);
 		return true;
 
 	case 0x0a: // R = N
 		desc.length = 2U;
-		desc.cycles = 2U;
 		desc.opcode[1] = read_imm(desc);
 		if (op & 0x000fU) // reserved field?
 			desc.set_invalid_opcode();
-		describe_r(desc, op, false, true);
+		desc.set_r_modified(op);
 		return true;
 
 	case 0x0c: // Y = R
-		desc.cycles = 2U;
 		if (op & 0x0400U) // reserved field?
 			desc.set_invalid_opcode();
-		describe_r(desc, op, true, false);
+		desc.set_r_used(op);
 		describe_y(desc, op, false, true);
 		return true;
 
 	case 0x0d: // Z : R
-		desc.cycles = 2U;
-		describe_r(desc, op, true, true);
+		desc.set_r_used(op);
+		desc.set_r_modified(op);
 		describe_z(desc, op);
 		return true;
 
 	case 0x0e: // do K { instre1...instrNI } # redo K
-		desc.set_end_sequence();
 		if (op_ni(op))
 			return describe_do(desc, op);
 		else
 			return describe_redo(desc, op);
 
 	case 0x0f: // R = Y
-		desc.cycles = 2U;
 		if (op & 0x0400U) // reserved field?
 			desc.set_invalid_opcode();
-		describe_r(desc, op, false, true);
+		desc.set_r_modified(op);
 		describe_y(desc, op, true, false);
 		return true;
 
 	case 0x12: // ifc CON F2
-		flag_input_reg(desc, REG_BIT_DAU_C1);
-		flag_output_reg(desc, REG_BIT_DAU_C1, REG_BIT_DAU_C2);
+		desc.set_dau_a_used(op_d(op));
+		desc.set_dau_c_used(1);
+		desc.set_dau_psw_flags_used();
+		desc.set_dau_c_modified(1);
+		desc.set_dau_c_modified(2);
 		describe_con(desc, op, false);
 		describe_f2(desc, op);
 		return true;
 
 	case 0x13: // if CON F2
+		if ((op_con(op) >> 1) != 0x7U)
+		{
+			desc.set_dau_a_used(op_d(op));
+			desc.set_dau_psw_flags_used();
+		}
 		describe_con(desc, op, true);
-		describe_f2(desc, op);
+		if (op_con(op) != 0x0fU)
+			describe_f2(desc, op);
 		return true;
 
 	case 0x14: // F1 ; Y = y[l]
-		desc.cycles = 2U;
-		flag_input_reg(desc, REG_BIT_DAU_Y);
+		desc.set_dau_y_used();
 		describe_f1(desc, op);
 		describe_y(desc, op, false, true);
 		return true;
 
 	case 0x15: // F1 ; Z : y[l]
-		desc.cycles = 2U;
-		flag_input_reg(desc, REG_BIT_DAU_Y);
-		flag_output_reg(desc, REG_BIT_DAU_Y);
+		desc.set_dau_y_used();
+		desc.set_dau_y_modified();
+		if (op_x(op))
+			desc.set_dau_auc_used();
 		describe_f1(desc, op);
 		describe_z(desc, op);
 		return true;
 
 	case 0x16: // F1 ; x = Y
-		flag_output_reg(desc, REG_BIT_DAU_X);
+		desc.set_dau_x_modified();
 		describe_f1(desc, op);
 		describe_y(desc, op, true, false);
 		return true;
 
 	case 0x17: // F1 ; y[l] = Y
-		flag_output_reg(desc, REG_BIT_DAU_Y);
+		desc.set_dau_y_used();
+		desc.set_dau_y_modified();
+		if (op_x(op))
+			desc.set_dau_auc_used();
 		describe_f1(desc, op);
 		describe_y(desc, op, true, false);
 		return true;
@@ -276,11 +339,11 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 
 	case 0x19: // F1 ; y = a0 ; x = *pt++[i]
 	case 0x1b: // F1 ; y = a1 ; x = *pt++[i]
-		desc.cycles = 2U;
 		if (op & 0x000fU)
 			desc.set_invalid_opcode();
-		flag_input_reg(desc, BIT(op, 12) ? REG_BIT_DAU_A1 : REG_BIT_DAU_A0, REG_BIT_DAU_AUC);
-		flag_output_reg(desc, REG_BIT_DAU_Y);
+		desc.set_dau_a_used(BIT(op, 12));
+		desc.set_dau_auc_used();
+		desc.set_dau_y_modified();
 		describe_f1(desc, op);
 		describe_x(desc, op);
 		return true;
@@ -294,9 +357,9 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 			return describe_if_con(desc, op);
 
 	case 0x1d: // F1 ; Z : y ; x = *pt++[i]
-		desc.cycles = 2U;
-		flag_input_reg(desc, REG_BIT_DAU_Y);
-		flag_output_reg(desc, REG_BIT_DAU_Y);
+		desc.set_dau_y_used();
+		desc.set_dau_auc_used();
+		desc.set_dau_y_modified();
 		describe_f1(desc, op);
 		describe_x(desc, op);
 		describe_z(desc, op);
@@ -307,8 +370,9 @@ bool dsp16_device_base::frontend::describe(opcode_desc &desc, opcode_desc const 
 		return true;
 
 	case 0x1f: // F1 ; y = Y ; x = *pt++[i]
-		desc.cycles = 2U;
-		flag_output_reg(desc, REG_BIT_DAU_Y);
+		desc.set_dau_y_used();
+		desc.set_dau_auc_used();
+		desc.set_dau_y_modified();
 		describe_f1(desc, op);
 		describe_x(desc, op);
 		describe_y(desc, op, true, false);
@@ -333,7 +397,6 @@ u16 dsp16_device_base::frontend::read_op(opcode_desc const &desc, u16 offset)
 
 bool dsp16_device_base::frontend::describe_goto_b(opcode_desc &desc, u16 op)
 {
-	desc.cycles = 2U;
 	if (op & 0x00ffU)
 		desc.set_invalid_opcode();
 	desc.targetpc = BRANCH_TARGET_DYNAMIC;
@@ -342,18 +405,18 @@ bool dsp16_device_base::frontend::describe_goto_b(opcode_desc &desc, u16 op)
 	switch (op_b(op))
 	{
 	case 0x0: // return
-		flag_input_reg(desc, REG_BIT_XAAU_PR);
+		desc.set_xaau_pr_used();
 		break;
 	case 0x1: // ireturn
 		desc.set_can_change_modes(); // FIXME: is this flag useful for a switch in/out of interrupt service mode?
-		flag_input_reg(desc, REG_BIT_XAAU_PI);
+		desc.set_xaau_pi_used();
 		break;
 	case 0x2: // goto pt
-		flag_input_reg(desc, REG_BIT_XAAU_PT);
+		desc.set_xaau_pt_used();
 		break;
 	case 0x3: // call pt
-		flag_input_reg(desc, REG_BIT_XAAU_PT);
-		flag_output_reg(desc, REG_BIT_XAAU_PR);
+		desc.set_xaau_pt_used();
+		desc.set_xaau_pr_modified();
 		break;
 	case 0x4: // Reserved
 	case 0x5:
@@ -375,7 +438,6 @@ bool dsp16_device_base::frontend::describe_if_con(opcode_desc &desc, u16 op)
 	case 0x01:
 	case 0x10: // call JA
 	case 0x11:
-		desc.cycles = 3U;
 		desc.length = 2U;
 		desc.opcode[1] = next;
 		switch (op_con(op))
@@ -385,7 +447,7 @@ bool dsp16_device_base::frontend::describe_if_con(opcode_desc &desc, u16 op)
 			desc.set_is_unconditional_branch();
 			desc.set_end_sequence();
 			if (BIT(next, 15))
-				flag_output_reg(desc, REG_BIT_XAAU_PR);
+				desc.set_xaau_pr_modified();
 			break;
 		case 0xf: // false
 			break;
@@ -393,12 +455,11 @@ bool dsp16_device_base::frontend::describe_if_con(opcode_desc &desc, u16 op)
 			desc.targetpc = (desc.pc & XAAU_I_EXT) | (op_ja(next) & XAAU_I_MASK);
 			desc.set_is_conditional_branch();
 			if (BIT(next, 15))
-				flag_output_reg(desc, REG_BIT_XAAU_PR);
+				desc.set_xaau_pr_modified();
 		}
 		break;
 
 	case 0x18: // goto B
-		desc.cycles = 3U;
 		desc.length = 2U;
 		desc.opcode[1] = next;
 		if (op_b(next) == 0x1)
@@ -422,7 +483,7 @@ bool dsp16_device_base::frontend::describe_if_con(opcode_desc &desc, u16 op)
 			desc.set_is_unconditional_branch(); // FIXME: confirm appropriate flags
 			desc.set_end_sequence();
 			desc.set_can_change_modes();
-			flag_input_reg(desc, REG_BIT_XAAU_PI);
+			desc.set_xaau_pi_used();
 		}
 		else
 		{
@@ -435,14 +496,14 @@ bool dsp16_device_base::frontend::describe_if_con(opcode_desc &desc, u16 op)
 				switch (op_b(next))
 				{
 				case 0x0: // return
-					flag_input_reg(desc, REG_BIT_XAAU_PR);
+					desc.set_xaau_pr_used();
 					break;
 				case 0x2: // goto pt
-					flag_input_reg(desc, REG_BIT_XAAU_PT);
+					desc.set_xaau_pt_used();
 					break;
 				case 0x3: // call pt
-					flag_input_reg(desc, REG_BIT_XAAU_PT);
-					flag_output_reg(desc, REG_BIT_XAAU_PR);
+					desc.set_xaau_pt_used();
+					desc.set_xaau_pr_modified();
 					break;
 				}
 				break;
@@ -454,14 +515,14 @@ bool dsp16_device_base::frontend::describe_if_con(opcode_desc &desc, u16 op)
 				switch (op_b(next))
 				{
 				case 0x0: // return
-					flag_input_reg(desc, REG_BIT_XAAU_PR);
+					desc.set_xaau_pr_used();
 					break;
 				case 0x2: // goto pt
-					flag_input_reg(desc, REG_BIT_XAAU_PT);
+					desc.set_xaau_pt_used();
 					break;
 				case 0x3: // call pt
-					flag_input_reg(desc, REG_BIT_XAAU_PT);
-					flag_output_reg(desc, REG_BIT_XAAU_PR);
+					desc.set_xaau_pt_used();
+					desc.set_xaau_pr_modified();
 					break;
 				}
 			}
@@ -477,7 +538,6 @@ bool dsp16_device_base::frontend::describe_if_con(opcode_desc &desc, u16 op)
 
 bool dsp16_device_base::frontend::describe_icall(opcode_desc &desc, u16 op)
 {
-	desc.cycles = 3U;
 	if (0x000eU != op_con(op)) // CON must be true for icall?
 		desc.set_invalid_opcode();
 	switch (op_con(op))
@@ -506,158 +566,256 @@ bool dsp16_device_base::frontend::describe_do(opcode_desc &desc, u16 op)
 	if (2U > k) // p3-25: "The iteration count can be between 2 and 127, inclusive"
 		desc.set_invalid_opcode();
 	desc.length = ni + 1;
-	u32 cycles(0U), romcycles(0U), cachecycles(0U);
-	for (u16 i = 0; i < ni; ++i)
+	desc.cache_descriptions.resize(ni);
+	if (!describe_cache_loop(desc.cache_descriptions, (desc.pc & XAAU_I_EXT) | ((desc.pc + 1) & XAAU_I_MASK), [this] (opcode_desc &desc, u16 i) { return read_op(desc); }))
 	{
-		u16 const next(read_op(desc, i + 1));
-		desc.cache[i] = next;
-		switch (next >> 11)
+		desc.set_invalid_opcode();
+		m_cache_valid = false;
+		return false; // not going to get into what happens if you cache ineligible instructions
+	}
+
+	for (u16 i = ni; 0U < i--; )
+	{
+		opcode_desc &next(desc.cache_descriptions[i]);
+		desc.regin &= ~next.regout;
+		desc.regin |= next.regin;
+		desc.regout |= next.regout;
+		if (next.reads_memory())
+			desc.set_reads_memory();
+		if (next.writes_memory())
+			desc.set_writes_memory();
+	}
+
+	m_cache_regin = desc.regin;
+	m_cache_regout = desc.regout;
+	m_cache_reads_memory = desc.reads_memory();
+	m_cache_writes_memory = desc.writes_memory();
+	m_cache_valid = true;
+
+	return true;
+}
+
+bool dsp16_device_base::frontend::describe_redo(opcode_desc &desc, u16 op)
+{
+	u16 const k(op_k(op));
+	if (2U > k) // p3-25: "The iteration count can be between 2 and 127, inclusive"
+		desc.set_invalid_opcode();
+
+	// assume this uses and changes everything possible
+	desc.set_xaau_pt_used();
+	desc.set_xaau_pr_used();
+	desc.set_xaau_pi_used();
+	desc.set_xaau_i_used();
+	for (unsigned n = 0U; 4U > n; ++n)
+		desc.set_yaau_r_used(n);
+	desc.set_yaau_rb_used();
+	desc.set_yaau_re_used();
+	desc.set_yaau_j_used();
+	desc.set_yaau_k_used();
+	desc.set_dau_x_used();
+	desc.set_dau_y_used();
+	desc.set_dau_p_used();
+	desc.set_dau_a_used(0);
+	desc.set_dau_a_used(1);
+	desc.set_dau_c_used(0);
+	desc.set_dau_c_used(1);
+	desc.set_dau_c_used(2);
+	desc.set_dau_auc_used();
+	desc.set_dau_psw_lmi_used();
+	desc.set_dau_psw_leq_used();
+	desc.set_dau_psw_llv_used();
+	desc.set_dau_psw_lmv_used();
+	desc.set_xaau_pt_modified();
+	desc.set_xaau_pr_modified();
+	desc.set_xaau_pi_modified();
+	desc.set_xaau_i_modified();
+	for (unsigned n = 0U; 4U > n; ++n)
+		desc.set_yaau_r_modified(n);
+	desc.set_yaau_rb_modified();
+	desc.set_yaau_re_modified();
+	desc.set_yaau_j_modified();
+	desc.set_yaau_k_modified();
+	desc.set_dau_x_modified();
+	desc.set_dau_y_modified();
+	desc.set_dau_p_modified();
+	desc.set_dau_a_modified(0);
+	desc.set_dau_a_modified(1);
+	desc.set_dau_c_modified(0);
+	desc.set_dau_c_modified(1);
+	desc.set_dau_c_modified(2);
+	desc.set_dau_auc_modified();
+	desc.set_dau_psw_lmi_modified();
+	desc.set_dau_psw_leq_modified();
+	desc.set_dau_psw_llv_modified();
+	desc.set_dau_psw_lmv_modified();
+	return true;
+}
+
+/***********************************************************************
+    cache loop helpers
+***********************************************************************/
+
+template <typename T>
+bool dsp16_device_base::frontend::describe_cache_loop(std::span<opcode_desc> descs, u16 pcbase, T &&read)
+{
+	for (u16 i = 0; descs.size() > i; ++i)
+	{
+		opcode_desc &next(descs[i]);
+		next.reset((pcbase & XAAU_I_EXT) | ((pcbase + i) & XAAU_I_MASK), false);
+		next.length = 1U;
+
+		u16 const next_op(read(next, i));
+		next.opcode[0] = next_op;
+		switch (next_op >> 11)
 		{
 		case 0x02: // R = M
 		case 0x03:
-			romcycles = cachecycles = 1U;
-			flag_output_reg(desc, REG_BIT_YAAU_R0 + (((next >> 9) & 0x0007U) ^ 0x0004U));
+			next.set_yaau_r_modified(((next_op >> 9) & 0x0007U) ^ 0x0004U); // relies on order of values
 			break;
 
 		case 0x04: // F1 ; Y = a1[l]
 		case 0x1c: // F1 ; Y = a0[l]
-			romcycles = cachecycles = 2U;
-			flag_input_reg(desc, BIT(next, 14) ? REG_BIT_DAU_A0 : REG_BIT_DAU_A1, REG_BIT_DAU_AUC);
-			describe_f1(desc, next);
-			describe_y(desc, next, false, true);
+			next.set_dau_a_used(BIT(~next_op, 14));
+			next.set_dau_auc_used();
+			describe_f1(next, next_op);
+			describe_y(next, next_op, false, true);
 			break;
 
 		case 0x05: // F1 ; Z : aT[l]
-			romcycles = cachecycles = 2U;
-			flag_input_reg(desc, op_d(next) ? REG_BIT_DAU_A0 : REG_BIT_DAU_A1, REG_BIT_DAU_AUC);
-			flag_output_reg(desc, op_d(next) ? REG_BIT_DAU_A0 : REG_BIT_DAU_A1, REG_BIT_DAU_PSW);
-			describe_f1(desc, next);
-			describe_z(desc, next);
+			next.set_dau_a_used(op_d(next_op) ? 0 : 1);
+			next.set_dau_auc_used();
+			next.set_dau_a_modified(op_d(next_op) ? 0 : 1);
+			describe_f1(next, next_op);
+			describe_z(next, next_op);
 			break;
 
 		case 0x06: // F1 ; Y
-			romcycles = cachecycles = 1U;
-			describe_f1(desc, next);
-			describe_y(desc, next, bool(m_host.machine().debug_flags & DEBUG_FLAG_ENABLED), false); // only read memory for watchpoints
+			describe_f1(next, next_op);
+			describe_y(next, next_op, false, false);
 			break;
 
 		case 0x07: // F1 ; aT[l] = Y
-			romcycles = cachecycles = 1U;
-			flag_output_reg(desc, op_d(next) ? REG_BIT_DAU_A0 : REG_BIT_DAU_A1, REG_BIT_DAU_PSW);
-			describe_f1(desc, next);
-			describe_y(desc, next, true, false);
+			next.set_dau_a_used(op_d(next_op) ? 0 : 1);
+			next.set_dau_auc_used();
+			next.set_dau_a_modified(op_d(next_op) ? 0 : 1);
+			describe_f1(next, next_op);
+			describe_y(next, next_op, true, false);
 			break;
 
 		case 0x08: // aT = R
-			romcycles = cachecycles = 2U;
-			if (next & 0x000fU) // reserved field?
-				desc.set_invalid_opcode();
-			flag_output_reg(desc, op_d(next) ? REG_BIT_DAU_A0 : REG_BIT_DAU_A1, REG_BIT_DAU_PSW);
-			describe_r(desc, next, true, false);
+			if (next_op & 0x000fU) // reserved field?
+				next.set_invalid_opcode();
+			next.set_r_used(next_op);
+			next.set_dau_a_modified(op_d(next_op) ? 0 : 1);
 			break;
 
 		case 0x09: // R = a0
 		case 0x0b: // R = a1
-			romcycles = cachecycles = 2U;
-			if (next & 0x000fU) // reserved field?
-				desc.set_invalid_opcode();
-			flag_input_reg(desc, BIT(next, 12) ? REG_BIT_DAU_A1 : REG_BIT_DAU_A0, REG_BIT_DAU_AUC);
-			describe_r(desc, next, false, true);
+			if (next_op & 0x000fU) // reserved field?
+				next.set_invalid_opcode();
+			next.set_dau_a_used(BIT(next_op, 12));
+			next.set_dau_auc_used();
+			next.set_r_modified(next_op);
 			break;
 
 		case 0x0c: // Y = R
-			romcycles = cachecycles = 2U;
-			if (next & 0x0400U) // reserved field?
-				desc.set_invalid_opcode();
-			describe_r(desc, next, true, false);
-			describe_y(desc, next, false, true);
+			if (next_op & 0x0400U) // reserved field?
+				next.set_invalid_opcode();
+			next.set_r_used(next_op);
+			describe_y(next, next_op, false, true);
 			break;
 
 		case 0x0d: // Z : R
-			romcycles = cachecycles = 2U;
-			describe_r(desc, next, true, true);
-			describe_z(desc, next);
+			next.set_r_used(next_op);
+			next.set_r_modified(next_op);
+			describe_z(next, next_op);
 			break;
 
 		case 0x0f: // R = Y
-			romcycles = cachecycles = 2U;
-			if (next & 0x0400U) // reserved field?
-				desc.set_invalid_opcode();
-			describe_r(desc, next, false, true);
-			describe_y(desc, next, true, false);
+			if (next_op & 0x0400U) // reserved field?
+				next.set_invalid_opcode();
+			next.set_r_modified(next_op);
+			describe_y(next, next_op, true, false);
 			break;
 
 		case 0x12: // ifc CON F2
-			romcycles = cachecycles = 1U;
-			flag_input_reg(desc, REG_BIT_DAU_C1);
-			flag_output_reg(desc, REG_BIT_DAU_C1, REG_BIT_DAU_C2);
-			describe_con(desc, next, false);
-			describe_f2(desc, next);
+			next.set_dau_a_used(op_d(next_op));
+			next.set_dau_c_used(1);
+			next.set_dau_psw_flags_used();
+			next.set_dau_c_modified(1);
+			next.set_dau_c_modified(2);
+			describe_con(next, next_op, false);
+			describe_f2(next, next_op);
 			break;
 
 		case 0x13: // if CON F2
-			romcycles = cachecycles = 1U;
-			describe_con(desc, next, true);
-			describe_f2(desc, next);
+			if ((op_con(next_op) >> 1) != 0x7U)
+			{
+				next.set_dau_a_used(op_d(next_op));
+				next.set_dau_psw_flags_used();
+			}
+			describe_con(next, next_op, true);
+			if (op_con(next_op) != 0x0fU)
+				describe_f2(next, next_op);
 			break;
 
 		case 0x14: // F1 ; Y = y[l]
-			romcycles = cachecycles = 2U;
-			flag_input_reg(desc, REG_BIT_DAU_Y);
-			describe_f1(desc, next);
-			describe_y(desc, next, false, true);
+			next.set_dau_y_used();
+			describe_f1(next, next_op);
+			describe_y(next, next_op, false, true);
 			break;
 
 		case 0x15: // F1 ; Z : y[l]
-			romcycles = cachecycles = 2U;
-			flag_input_reg(desc, REG_BIT_DAU_Y);
-			flag_output_reg(desc, REG_BIT_DAU_Y);
-			describe_f1(desc, next);
-			describe_z(desc, next);
+			next.set_dau_y_used();
+			next.set_dau_y_modified();
+			if (op_x(next_op))
+				next.set_dau_auc_used();
+			describe_f1(next, next_op);
+			describe_z(next, next_op);
 			break;
 
 		case 0x16: // F1 ; x = Y
-			romcycles = cachecycles = 1U;
-			flag_output_reg(desc, REG_BIT_DAU_X);
-			describe_f1(desc, next);
-			describe_y(desc, next, true, false);
+			next.set_dau_x_modified();
+			describe_f1(next, next_op);
+			describe_y(next, next_op, true, false);
 			break;
 
 		case 0x17: // F1 ; y[l] = Y
-			romcycles = cachecycles = 1U;
-			flag_output_reg(desc, REG_BIT_DAU_Y);
-			describe_f1(desc, next);
-			describe_y(desc, next, true, false);
+			next.set_dau_y_used();
+			next.set_dau_y_modified();
+			if (op_x(next_op))
+				next.set_dau_auc_used();
+			describe_f1(next, next_op);
+			describe_y(next, next_op, true, false);
 			break;
 
 		case 0x19: // F1 ; y = a0 ; x = *pt++[i]
 		case 0x1b: // F1 ; y = a1 ; x = *pt++[i]
-			romcycles = 2U;
-			cachecycles = 1U;
-			if (next & 0x000fU)
-				desc.set_invalid_opcode();
-			flag_input_reg(desc, BIT(next, 12) ? REG_BIT_DAU_A1 : REG_BIT_DAU_A0, REG_BIT_DAU_AUC);
-			flag_output_reg(desc, REG_BIT_DAU_Y);
-			describe_f1(desc, next);
-			describe_x(desc, next);
+			if (next_op & 0x000fU)
+				next.set_invalid_opcode();
+			next.set_dau_a_used(BIT(next_op, 12));
+			next.set_dau_auc_used();
+			next.set_dau_y_modified();
+			describe_f1(next, next_op);
+			describe_x(next, next_op);
 			break;
 
 		case 0x1d: // F1 ; Z : y ; x = *pt++[i]
-			romcycles = cachecycles = 2U;
-			flag_input_reg(desc, REG_BIT_DAU_Y);
-			flag_output_reg(desc, REG_BIT_DAU_Y);
-			describe_f1(desc, next);
-			describe_x(desc, next);
-			describe_z(desc, next);
+			next.set_dau_y_used();
+			next.set_dau_auc_used();
+			next.set_dau_y_modified();
+			describe_f1(next, next_op);
+			describe_x(next, next_op);
+			describe_z(next, next_op);
 			break;
 
 		case 0x1f: // F1 ; y = Y ; x = *pt++[i]
-			romcycles = 2U;
-			cachecycles = 1U;
-			flag_output_reg(desc, REG_BIT_DAU_Y);
-			describe_f1(desc, next);
-			describe_x(desc, next);
-			describe_y(desc, next, true, false);
+			next.set_dau_y_used();
+			next.set_dau_auc_used();
+			next.set_dau_y_modified();
+			describe_f1(next, next_op);
+			describe_x(next, next_op);
+			describe_y(next, next_op, true, false);
 			break;
 
 		case 0x00: // goto JA
@@ -669,122 +827,26 @@ bool dsp16_device_base::frontend::describe_do(opcode_desc &desc, u16 op)
 		case 0x18: // goto B
 		case 0x1a: // if CON # icall
 		case 0x1e: // Reserved
-			desc.set_invalid_opcode();
-			m_cache_valid = false;
 			return false; // not going to get into what happens if you cache ineligible instructions
 		}
-		desc.cycles += romcycles;
-		cycles += cachecycles;
 	}
-	m_cache_cycles = cycles;
-	m_cache_last_cycles = cycles + (romcycles - cachecycles);
-	m_cache_regin = desc.regin;
-	m_cache_regout = desc.regout;
-	m_cache_regreq = desc.regreq;
-	m_cache_reads_memory = desc.reads_memory();
-	m_cache_writes_memory = desc.writes_memory();
-	m_cache_valid = true;
-	desc.cycles += (2U - romcycles) + ((k - 1) * cycles) + (romcycles - cachecycles);
+
+	opcode_desc::regmask reqmask;
+	reqmask.set();
+	for (u16 i = descs.size(); 0U < i--; )
+	{
+		opcode_desc &next(descs[i]);
+		next.regreq = next.regout & reqmask;
+		reqmask &= ~next.regout;
+		reqmask |= next.regin;
+	}
+
 	return true;
-}
-
-bool dsp16_device_base::frontend::describe_redo(opcode_desc &desc, u16 op)
-{
-	desc.cycles = 2U;
-	u16 const k(op_k(op));
-	if (2U > k) // p3-25: "The iteration count can be between 2 and 127, inclusive"
-		desc.set_invalid_opcode();
-
-	// assume that the block following the last do K { ... } we examined is still cached - we can check properly when we actually run
-	if (!m_cache_valid)
-	{
-		desc.set_invalid_opcode();
-		return false;
-	}
-	else
-	{
-		desc.cycles += ((k - 1) * m_cache_cycles) + m_cache_last_cycles;
-		desc.regin = m_cache_regin;
-		desc.regout = m_cache_regout;
-		desc.regreq = m_cache_regreq;
-		if (m_cache_reads_memory)
-			desc.set_reads_memory();
-		if (m_cache_writes_memory)
-			desc.set_writes_memory();
-		return true;
-	}
 }
 
 /***********************************************************************
     sub-operation helpers
 ***********************************************************************/
-
-void dsp16_device_base::frontend::describe_r(opcode_desc &desc, u16 op, bool read, bool write)
-{
-	u8 const r(op_r(op));
-	switch (r)
-	{
-	case 0x00: // r0 (u)
-	case 0x01: // r1 (u)
-	case 0x02: // r2 (u)
-	case 0x03: // r3 (u)
-	case 0x04: // j (s)
-	case 0x05: // k (s)
-	case 0x06: // rb (u)
-	case 0x07: // re (u)
-	case 0x08: // pt
-	case 0x09: // pr
-	case 0x0b: // i (s)
-	case 0x10: // x
-	case 0x11: // y
-	case 0x13: // auc (u)
-	case 0x15: // c0 (s)
-	case 0x16: // c1 (s)
-	case 0x17: // c2 (s)
-		if (read)
-			flag_input_reg(desc, r);
-		if (write)
-			flag_output_reg(desc, r);
-		break;
-	case 0x0a: // pi
-		// FIXME: mode-sensitive and resets PRNG
-		if (read)
-			flag_input_reg(desc, REG_BIT_XAAU_PI);
-		if (write)
-			flag_output_reg(desc, REG_BIT_XAAU_PI);
-		break;
-	case 0x12: // yl
-		if (read)
-			flag_input_reg(desc, REG_BIT_DAU_Y);
-		if (write)
-			flag_output_reg(desc, REG_BIT_DAU_Y);
-		break;
-	case 0x14: // psw
-		if (read)
-			flag_input_reg(desc, REG_BIT_DAU_PSW);
-		if (write)
-			flag_output_reg(desc, REG_BIT_DAU_A0, REG_BIT_DAU_A1, REG_BIT_DAU_PSW);
-		break;
-	case 0x18: // sioc
-	case 0x19: // srta
-	case 0x1b: // tdms
-		if (read)
-			flag_input_reg(desc, r);
-		if (write)
-			flag_required_output_reg(desc, r);
-		break;
-	case 0x1a: // sdx
-		if (write)
-			flag_required_output_reg(desc, r);
-		break;
-	case 0x1c: // pioc
-	case 0x1d: // pdx0
-	case 0x1e: // pdx1
-		break;
-	default:
-		desc.set_invalid_opcode();
-	}
-}
 
 void dsp16_device_base::frontend::describe_con(opcode_desc &desc, u16 op, bool inc)
 {
@@ -792,22 +854,31 @@ void dsp16_device_base::frontend::describe_con(opcode_desc &desc, u16 op, bool i
 	switch (con >> 1)
 	{
 	case 0x0: // mi/pl
+		desc.set_dau_psw_lmi_used();
+		break;
 	case 0x1: // eq/ne
+		desc.set_dau_psw_leq_used();
+		break;
 	case 0x2: // lvs/lvc
+		desc.set_dau_psw_llv_used();
+		break;
 	case 0x3: // mvs/mvc
+		desc.set_dau_psw_lmv_used();
+		break;
 	case 0x8: // gt/le
-		flag_input_reg(desc, REG_BIT_DAU_PSW);
+		desc.set_dau_psw_lmi_used();
+		desc.set_dau_psw_leq_used();
 		break;
 	case 0x4: // heads/tails
-		throw emu_fatalerror("DSP16: unimplemented CON value %02X (PC = %04X)\n", con, desc.pc);
+		throw emu_fatalerror("%s(%s): unimplemented CON value %02X (PC = %04X)", m_host.shortname(), m_host.tag(), con, desc.pc);
 	case 0x5: // c0ge/c0lt
 	case 0x6: // c1ge/c1lt
 		{
 
-			u8 const c(REG_BIT_DAU_C0 + (con >> 1) - 0x05);
-			flag_input_reg(desc, c);
+			u8 const c((con >> 1) - 0x05);
+			desc.set_dau_c_used(c);
 			if (inc)
-				flag_output_reg(desc, c);
+				desc.set_dau_c_modified(c);
 		}
 		break;
 	case 0x7: // true/false
@@ -819,79 +890,61 @@ void dsp16_device_base::frontend::describe_con(opcode_desc &desc, u16 op, bool i
 
 void dsp16_device_base::frontend::describe_f1(opcode_desc &desc, u16 op)
 {
-	u32 const s(op_s(op) ? REG_BIT_DAU_A1 : REG_BIT_DAU_A0);
-	u32 const d(op_d(op) ? REG_BIT_DAU_A1 : REG_BIT_DAU_A0);
-	switch (op_f1(op))
+	u16 const s(op_s(op));
+	u16 const d(op_d(op));
+	u16 const f1(op_f1(op));
+	switch (f1)
 	{
 	case 0x0: // aD = p ; p = x*y
-		flag_input_reg(desc, REG_BIT_DAU_X, REG_BIT_DAU_Y, REG_BIT_DAU_P, REG_BIT_DAU_AUC);
-		flag_output_reg(desc, d, REG_BIT_DAU_P, REG_BIT_DAU_PSW);
-		break;
 	case 0x1: // aD = aS + p ; p = x*y
-		flag_input_reg(desc, s, REG_BIT_DAU_X, REG_BIT_DAU_Y, REG_BIT_DAU_P, REG_BIT_DAU_AUC);
-		flag_output_reg(desc, d, REG_BIT_DAU_P, REG_BIT_DAU_PSW);
+	case 0x3: // aD = aS - p ; p = x*y
+	case 0x4: // aD = p
+	case 0x5: // aD = aS + p
+	case 0x7: // aD = aS - p
+		if (f1 & 0x3U)
+			desc.set_dau_a_used(s);
+		desc.set_dau_p_used();
+		desc.set_dau_auc_used();
+		desc.set_dau_a_modified(d);
+		desc.set_dau_psw_flags_modified();
+		if (!(f1 & 0x4U))
+		{
+			desc.set_dau_x_used();
+			desc.set_dau_y_used();
+			desc.set_dau_p_modified();
+		}
 		break;
 	case 0x2: // p = x*y
-		flag_input_reg(desc, REG_BIT_DAU_X, REG_BIT_DAU_Y);
-		flag_output_reg(desc, REG_BIT_DAU_P);
-		break;
-	case 0x3: // aD = aS - p ; p = x*y
-		flag_input_reg(desc, s, REG_BIT_DAU_X, REG_BIT_DAU_Y, REG_BIT_DAU_P, REG_BIT_DAU_AUC);
-		flag_output_reg(desc, d, REG_BIT_DAU_P, REG_BIT_DAU_PSW);
-		break;
-	case 0x4: // aD = p
-		flag_input_reg(desc, REG_BIT_DAU_P, REG_BIT_DAU_AUC);
-		flag_output_reg(desc, d, REG_BIT_DAU_PSW);
-		break;
-	case 0x5: // aD = aS + p
-		flag_input_reg(desc, s, REG_BIT_DAU_P, REG_BIT_DAU_AUC);
-		flag_output_reg(desc, d, REG_BIT_DAU_PSW);
+		desc.set_dau_x_used();
+		desc.set_dau_y_used();
+		desc.set_dau_p_modified();
 		break;
 	case 0x6: // NOP
 		break;
-	case 0x7: // aD = aS - p
-		flag_input_reg(desc, s, REG_BIT_DAU_P, REG_BIT_DAU_AUC);
-		flag_output_reg(desc, d, REG_BIT_DAU_PSW);
-		break;
 	case 0x8: // aD = aS | y
-		flag_input_reg(desc, s, REG_BIT_DAU_Y);
-		flag_output_reg(desc, d, REG_BIT_DAU_PSW);
-		break;
 	case 0x9: // aD = aS ^ y
-		flag_input_reg(desc, s, REG_BIT_DAU_Y);
-		flag_output_reg(desc, d, REG_BIT_DAU_PSW);
+	case 0xd: // aD = aS + y
+	case 0xe: // aD = aS & y
+	case 0xf: // aD = aS - y
+		desc.set_dau_a_used(s);
+		desc.set_dau_y_used();
+		desc.set_dau_a_modified(d);
+		desc.set_dau_psw_flags_modified();
 		break;
 	case 0xa: // aS & y
-		flag_input_reg(desc, s, REG_BIT_DAU_Y);
-		flag_output_reg(desc, REG_BIT_DAU_PSW);
-		break;
 	case 0xb: // aS - y
-		flag_input_reg(desc, s, REG_BIT_DAU_Y);
-		flag_output_reg(desc, REG_BIT_DAU_PSW);
-		break;
 	case 0xc: // aD = y
-		flag_input_reg(desc, REG_BIT_DAU_Y);
-		flag_output_reg(desc, d, REG_BIT_DAU_PSW);
-		break;
-	case 0xd: // aD = aS + y
-		flag_input_reg(desc, s, REG_BIT_DAU_Y);
-		flag_output_reg(desc, d, REG_BIT_DAU_PSW);
-		break;
-	case 0xe: // aD = aS & y
-		flag_input_reg(desc, s, REG_BIT_DAU_Y);
-		flag_output_reg(desc, d, REG_BIT_DAU_PSW);
-		break;
-	case 0xf: // aD = aS - y
-		flag_input_reg(desc, s, REG_BIT_DAU_Y);
-		flag_output_reg(desc, d, REG_BIT_DAU_PSW);
+		desc.set_dau_a_used(s);
+		desc.set_dau_y_used();
+		desc.set_dau_psw_flags_modified();
 		break;
 	}
 }
 
 void dsp16_device_base::frontend::describe_f2(opcode_desc &desc, u16 op)
 {
-	u32 const s(op_s(op) ? REG_BIT_DAU_A1 : REG_BIT_DAU_A0);
-	u32 const d(op_d(op) ? REG_BIT_DAU_A1 : REG_BIT_DAU_A0);
+	u16 const s(op_s(op));
+	u16 const d(op_d(op));
 	switch (op_f2(op))
 	{
 	case 0x0: // aD = aS >> 1
@@ -907,19 +960,23 @@ void dsp16_device_base::frontend::describe_f2(opcode_desc &desc, u16 op)
 	case 0xd: // aD = aS + 1
 	case 0xe: // aD = aS
 	case 0xf: // aD = -aS
-		flag_input_reg(desc, s);
-		flag_output_reg(desc, d, REG_BIT_DAU_PSW);
+		desc.set_dau_a_used(s);
+		desc.set_dau_a_modified(d);
+		desc.set_dau_psw_flags_modified();
 		break;
 	case 0x8: // aD = p
-		flag_input_reg(desc, REG_BIT_DAU_P, REG_BIT_DAU_AUC);
-		flag_output_reg(desc, d, REG_BIT_DAU_PSW);
+		desc.set_dau_p_used();
+		desc.set_dau_auc_used();
+		desc.set_dau_a_modified(d);
+		desc.set_dau_psw_flags_modified();
 		break;
 	case 0xa: // Reserved
 		desc.set_invalid_opcode();
 		break;
 	case 0xc: // aD = y
-		flag_input_reg(desc, REG_BIT_DAU_Y);
-		flag_output_reg(desc, d, REG_BIT_DAU_PSW);
+		desc.set_dau_y_used();
+		desc.set_dau_a_modified(d);
+		desc.set_dau_psw_flags_modified();
 		break;
 	}
 }
@@ -927,15 +984,16 @@ void dsp16_device_base::frontend::describe_f2(opcode_desc &desc, u16 op)
 void dsp16_device_base::frontend::describe_x(opcode_desc &desc, u16 op)
 {
 	desc.set_reads_memory(); // TODO: is reading ROM the same as memory for dependency purposes?
-	flag_input_reg(desc, REG_BIT_XAAU_PT);
-	flag_output_reg(desc, REG_BIT_XAAU_PT, REG_BIT_DAU_X);
+	desc.set_xaau_pt_used();
 	if (op_x(op))
-		flag_input_reg(desc, REG_BIT_XAAU_I);
+		desc.set_xaau_i_used();
+	desc.set_xaau_pt_modified();
+	desc.set_dau_x_modified();
 }
 
 void dsp16_device_base::frontend::describe_y(opcode_desc &desc, u16 op, bool read, bool write)
 {
-	u32 const r(REG_BIT_YAAU_R0 + ((op >> 2) & 0x0003U));
+	u32 const r((op >> 2) & 0x0003U);
 	if (read)
 		desc.set_reads_memory();
 	if (write)
@@ -944,40 +1002,45 @@ void dsp16_device_base::frontend::describe_y(opcode_desc &desc, u16 op, bool rea
 	{
 	case 0x0: // *rN
 		if (read || write)
-			flag_input_reg(desc, r);
+			desc.set_yaau_r_used(r);
 		break;
 	case 0x1: // *rN++
-		flag_input_reg(desc, r, REG_BIT_YAAU_RB, REG_BIT_YAAU_RE);
-		flag_output_reg(desc, r);
+		desc.set_yaau_r_used(r);
+		desc.set_yaau_rb_used();
+		desc.set_yaau_re_used();
+		desc.set_yaau_r_modified(r);
 		break;
 	case 0x2: // *rN--
-		flag_input_reg(desc, r);
-		flag_output_reg(desc, r);
+		desc.set_yaau_r_used(r);
+		desc.set_yaau_r_modified(r);
 		break;
 	case 0x3: // *rN++j
-		flag_input_reg(desc, r, REG_BIT_YAAU_J);
-		flag_output_reg(desc, r);
+		desc.set_yaau_r_used(r);
+		desc.set_yaau_j_used();
+		desc.set_yaau_r_modified(r);
 		break;
 	}
 }
 
 void dsp16_device_base::frontend::describe_z(opcode_desc &desc, u16 op)
 {
-	u32 const r(REG_BIT_YAAU_R0 + ((op >> 2) & 0x0003U));
+	u32 const r((op >> 2) & 0x0003U);
 	desc.set_reads_memory();
 	desc.set_writes_memory();
-	flag_output_reg(desc, r);
+	desc.set_yaau_r_used(r);
 	switch (op & 0x0003U)
 	{
 	case 0x0: // *rNzp
 	case 0x1: // *rNpz
-		flag_input_reg(desc, r, REG_BIT_YAAU_RB, REG_BIT_YAAU_RE);
+		desc.set_yaau_rb_used();
+		desc.set_yaau_re_used();
 		break;
 	case 0x2: // *rNm2
-		flag_input_reg(desc, r);
 		break;
 	case 0x3: // *rNjk
-		flag_input_reg(desc, r, REG_BIT_YAAU_J, REG_BIT_YAAU_K);
+		desc.set_yaau_j_used();
+		desc.set_yaau_k_used();
 		break;
 	}
+	desc.set_yaau_r_modified(r);
 }

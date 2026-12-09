@@ -571,7 +571,7 @@ inline void hd63484_device::recompute_parameters()
 				frame_period = line * m_vc;
 				break;
 		}
-	}         
+	}
 	screen().configure(htotal, m_vc, visarea, frame_period);
 	if (LOG)
 		logerror("ACRTC: full %dx%d vis (%d, %d)-(%d, %d)\n", htotal, m_vc, visarea.left(), visarea.top(), visarea.right(), visarea.bottom());

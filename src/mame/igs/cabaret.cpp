@@ -28,6 +28,8 @@ are the same of IGS.  AMT may be previous IGS name.
 
 #include "emu.h"
 
+#include "igs001_002.h"
+
 #include "cpu/z180/z180.h"
 #include "machine/i8255.h"
 #include "sound/ymopl.h"
@@ -35,7 +37,6 @@ are the same of IGS.  AMT may be previous IGS name.
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
-#include "tilemap.h"
 
 
 namespace {
@@ -48,10 +49,7 @@ public:
 		, m_maincpu(*this, "maincpu")
 		, m_gfxdecode(*this, "gfxdecode")
 		, m_palette(*this, "palette")
-		, m_fg_tile_ram(*this, "fg_tile_ram")
-		, m_fg_color_ram(*this, "fg_color_ram")
-		, m_bg_scroll(*this, "bg_scroll")
-		, m_bg_tile_ram(*this, "bg_tile_ram")
+		, m_igs001_002(*this, "igs001_002")
 		, m_led(*this, "led6")
 	{ }
 
@@ -64,39 +62,25 @@ public:
 protected:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
-	virtual void video_start() override ATTR_COLD;
 
 private:
 	required_device<cpu_device> m_maincpu;
 	required_device<gfxdecode_device> m_gfxdecode;
 	required_device<palette_device> m_palette;
-
-	required_shared_ptr<uint8_t> m_fg_tile_ram;
-	required_shared_ptr<uint8_t> m_fg_color_ram;
-	required_shared_ptr<uint8_t> m_bg_scroll;
-	required_shared_ptr<uint8_t> m_bg_tile_ram;
+	required_device<igs001_002_device> m_igs001_002;
 
 	output_finder<> m_led;
-
-	tilemap_t *m_bg_tilemap = nullptr;
-	tilemap_t *m_fg_tilemap = nullptr;
 
 	uint8_t m_nmi_enable = 0;
 	uint8_t m_out[3]{};
 	uint8_t m_prot_counter = 0;
 
 	uint8_t prot_r(offs_t offset);
-	void bg_scroll_w(offs_t offset, uint8_t data);
-	void bg_tile_w(offs_t offset, uint8_t data);
-	void fg_tile_w(offs_t offset, uint8_t data);
-	void fg_color_w(offs_t offset, uint8_t data);
 	void nmi_and_coins_w(uint8_t data);
 	void ppi2_b_w(uint8_t data);
 	void ppi2_c_w(uint8_t data);
 	void show_out();
 
-	TILE_GET_INFO_MEMBER(get_bg_tile_info);
-	TILE_GET_INFO_MEMBER(get_fg_tile_info);
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	INTERRUPT_GEN_MEMBER(interrupt_cb);
 
@@ -110,59 +94,13 @@ private:
 ***************************************************************************/
 
 
-void cabaret_state::bg_scroll_w(offs_t offset, uint8_t data)
-{
-	m_bg_scroll[offset] = data;
-	m_bg_tilemap->set_scrolly(offset,data);
-}
-
-void cabaret_state::bg_tile_w(offs_t offset, uint8_t data)
-{
-	m_bg_tile_ram[offset] = data;
-	m_bg_tilemap->mark_tile_dirty(offset);
-}
-
-TILE_GET_INFO_MEMBER(cabaret_state::get_bg_tile_info)
-{
-	int const code = m_bg_tile_ram[tile_index];
-	tileinfo.set(1, code & 0xff, 0, 0);
-}
-
-TILE_GET_INFO_MEMBER(cabaret_state::get_fg_tile_info)
-{
-	int const code = m_fg_tile_ram[tile_index] | (m_fg_color_ram[tile_index] << 8);
-	int const tile = code & 0x1fff;
-	tileinfo.set(0, code, tile != 0x1fff ? ((code >> 12) & 0xe) + 1 : 0, 0);
-}
-
-void cabaret_state::fg_tile_w(offs_t offset, uint8_t data)
-{
-	m_fg_tile_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void cabaret_state::fg_color_w(offs_t offset, uint8_t data)
-{
-	m_fg_color_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void cabaret_state::video_start()
-{
-	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(cabaret_state::get_bg_tile_info)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(cabaret_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-	m_fg_tilemap->set_transparent_pen(0);
-	m_bg_tilemap->set_scroll_cols(64);
-}
-
-
 uint32_t cabaret_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 	bitmap.fill(m_palette->black_pen(), cliprect);
 
-	m_bg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	m_igs001_002->draw_reels(screen, bitmap, cliprect);
 
-	m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	m_igs001_002->draw_fg(screen, bitmap, cliprect);
 
 	return 0;
 }
@@ -258,15 +196,15 @@ void cabaret_state::port_map(address_map &map)
 
 	map(0x00e0, 0x00e1).w("ymsnd", FUNC(ym2413_device::write));
 
-	map(0x2000, 0x27ff).ram().w(FUNC(cabaret_state::fg_tile_w)).share(m_fg_tile_ram);
-	map(0x2800, 0x2fff).ram().w(FUNC(cabaret_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x2000, 0x27ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x2800, 0x2fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 
 	map(0x3000, 0x37ff).ram().w(m_palette, FUNC(palette_device::write8)).share("palette");
 	map(0x3800, 0x3fff).ram().w(m_palette, FUNC(palette_device::write8_ext)).share("palette_ext");
 
-	map(0x1000, 0x103f).ram().w(FUNC(cabaret_state::bg_scroll_w)).share(m_bg_scroll);
+	map(0x1000, 0x103f).rw(m_igs001_002, FUNC(igs001_002_device::reel_scroll_r), FUNC(igs001_002_device::reel_scroll_w));
 
-	map(0x1800, 0x19ff).ram().w(FUNC(cabaret_state::bg_tile_w)).share(m_bg_tile_ram);
+	map(0x1800, 0x19ff).rw(m_igs001_002, FUNC(igs001_002_device::reel_ram_r), FUNC(igs001_002_device::reel_ram_w));
 	map(0x8000, 0xffff).rom().region("bgmaps", 0);
 }
 
@@ -449,6 +387,8 @@ void cabaret_state::cabaret(machine_config &config)
 
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_cabaret);
 	PALETTE(config, m_palette).set_format(palette_device::xBGR_555, 0x800);
+
+	IGS001_002(config, m_igs001_002, m_gfxdecode);
 
 	// sound hardware
 	SPEAKER(config, "mono").front_center();

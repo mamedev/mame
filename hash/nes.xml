@@ -2150,6 +2150,11 @@ license:CC0-1.0
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
 		</part>
+		<part name="cass" interface="generic">
+			<dataarea name="cass" size="38035021">
+				<rom name="athena - famicom music cassette - psycho soldier - full tape recording sides a-b.flac" size="38035021" crc="34d9aec9" sha1="6290db57bc69c202b18bbd0c570d49d11972378f" status="baddump"/>
+			</dataarea>
+		</part>
 	</software>
 
 	<software name="athlwrldu" cloneof="athlwrld">
@@ -55478,11 +55483,11 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		</part>
 	</software>
 
-<!-- 
-	This does not work on PAL PPU due to bug in OAM handling that causes enemy sprites not being ready in time.
-	On Dendy PPU it works becuase of different timings, while on NTSC PPU it works "by chance" because when 
-	OAMADDR is not less than 8 at rendering start then some bytes are copied to OAM data so that some sprite data
-	is there when the game loop searches for them.
+<!--
+    This does not work on PAL PPU due to bug in OAM handling that causes enemy sprites not being ready in time.
+    On Dendy PPU it works becuase of different timings, while on NTSC PPU it works "by chance" because when
+    OAMADDR is not less than 8 at rendering start then some bytes are copied to OAM data so that some sprite data
+    is there when the game loop searches for them.
 -->
 	<software name="hugeins">
 		<description>Huge Insect (Taiwan)</description>
@@ -61492,7 +61497,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 <!-- nointro -->
 	<software name="pukejing">
 		<description>Pu Ke Jing Ling (China)</description>
-		<!-- TOSEC title Mari, Ayami, Luka no AV Poker - Pu Nu Jing Ling, check if doubling the second rom we get  d6a102ed!! -->
+		<!-- TOSEC title Mari, Ayami, Luka no AV Poker - Pu Nu Jing Ling, check if doubling the second rom we get d6a102ed!! -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
@@ -63879,6 +63884,10 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
+			<!-- PIC16C54 dump -->
+			<dataarea name="pic16c54" size="1024">
+				<rom name="3-d block pic.bin" size="1024" crc="116c9bdf" sha1="00fdd312986a1eebf4e115c87f4c9317b2d315f0" offset="00000" />
+			</dataarea>
 		</part>
 	</software>
 
@@ -64346,6 +64355,10 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
+			<!-- PIC16C54 dump -->
+			<dataarea name="pic16c54" size="1024">
+				<rom name="block force pic.bin" size="1024" crc="590e426d" sha1="d6dbb81d0a9b6fbfeb22684a137c1618e2a3bd6c" offset="00000" />
+			</dataarea>
 		</part>
 	</software>
 
@@ -65180,8 +65193,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<year>19??</year>
 		<publisher>FengLi</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="axrom" />
-			<feature name="pcb" value="NES-AOROM" />
+			<feature name="slot" value="txc_commandos" />
+			<feature name="pcb" value="TXC-MXMDHTWO" />
 			<feature name="bus_conflict" value="no" />
 			<dataarea name="prg" size="262144">
 				<rom name="glk dance (fengli) (as).prg" size="262144" crc="75bf197e" sha1="149e455aecb86e37ac2882f56206378eeef669e7" offset="00000" status="baddump" />
@@ -65279,8 +65292,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="axrom" />
-			<feature name="pcb" value="NES-AOROM" />
+			<feature name="slot" value="txc_commandos" />
+			<feature name="pcb" value="TXC-MXMDHTWO" />
 			<feature name="bus_conflict" value="no" />
 			<dataarea name="prg" size="262144">
 				<rom name="kang ti wu wang (ch).prg" size="262144" crc="fce4f585" sha1="f56d9e055315091c65826e47c2f6c92a0e5b2aa7" offset="00000" status="baddump" />
@@ -67385,9 +67398,8 @@ from the NEStopia source, hence they would require confirmation. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="bnrom" />
-			<feature name="pcb" value="NES-BNROM" />
-			<feature name="mirroring" value="horizontal" />
+			<feature name="slot" value="txc_commandos" />
+			<feature name="pcb" value="TXC-MXMDHTWO" />
 			<feature name="bus_conflict" value="no" />
 			<dataarea name="prg" size="262144">
 				<rom name="dance xtreme - prima (unl).prg" size="262144" crc="2537b3e6" sha1="e634f17660ee95a5cb968c9aa7a93034ae55ac89" offset="00000" status="baddump" />
@@ -67811,8 +67823,8 @@ All musics were removed in this game.
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="axrom" />
-			<feature name="pcb" value="NES-AOROM" />
+			<feature name="slot" value="txc_commandos" />
+			<feature name="pcb" value="TXC-MXMDHTWO" />
 			<feature name="bus_conflict" value="no" />
 			<dataarea name="prg" size="524288">
 				<rom name="hot dance 2000 (unl).prg" size="524288" crc="c267e473" sha1="5e421bf414d78dbb3a5a649ba70c2c926ac921f4" offset="00000" status="baddump" />

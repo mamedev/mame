@@ -192,11 +192,12 @@ void dsp563xx_device::execute_run()
 				m_lc = m_lc ? m_lc-1 : 0xffff;
 			else {
 				m_lc = m_temp_lc;
-				m_npc = (m_pc + (ex ? 2 : 1)) & 0xffffff;
 				m_rep = false;
 			}
-
-		} else {
+		}
+		// The last pass of a repeated instruction carries on as normal, so
+		// a repeated instruction at LA still ends its DO loop iteration
+		if(!m_rep) {
 			m_npc = (m_pc + (ex ? 2 : 1)) & 0xffffff;
 			if(loop) {
 				if(m_lc != 1 || (m_emr & EMR_FV)) {

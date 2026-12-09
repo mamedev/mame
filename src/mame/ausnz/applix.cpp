@@ -252,10 +252,10 @@ void applix_state::applix_pa_w(u8 data)
 
 	// Reset keyboard
 	if (BIT(data ^ m_pa, 6))
- 	{
+	{
 		//logerror("%s: Keyboard reset = %d\n", machine().describe_context(), BIT(data, 6));
 		m_keyboard->clock_write_from_mb(BIT(data, 6));
- 	}
+	}
 
 	m_cass->output(BIT(data, 5) ? -1.0 : +1.0);
 
@@ -559,7 +559,7 @@ void applix_state::machine_start()
 	save_item(NAME(m_buffer_empty));
 	save_item(NAME(m_fdc_cmd));
 	save_item(NAME(m_clock_count));
- 	save_item(NAME(m_cp));
+	save_item(NAME(m_cp));
 	save_item(NAME(m_res));
 	save_item(NAME(m_cass_data));
 }

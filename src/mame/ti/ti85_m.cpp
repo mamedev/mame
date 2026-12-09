@@ -63,7 +63,7 @@ TIMER_CALLBACK_MEMBER(ti85_state::ti83_timer1_callback)
 		m_timer_interrupt_status |= 2;
 	}
 
-    if (m_ON_interrupt_status)
+	if (m_ON_interrupt_status)
 		m_maincpu->set_input_line(0, HOLD_LINE);
 }
 
@@ -79,9 +79,9 @@ TIMER_CALLBACK_MEMBER(ti85_state::ti83_timer2_callback)
 TIMER_CALLBACK_MEMBER(ti85_state::crystal_timer_tick)
 {
 	int id = param;
-    if (!m_ctimer[id].count || --m_ctimer[id].count || m_ctimer[id].loop & 4) {
-        return;
-    } else if (m_ctimer[id].loop & 1) {
+	if (!m_ctimer[id].count || --m_ctimer[id].count || m_ctimer[id].loop & 4) {
+		return;
+	} else if (m_ctimer[id].loop & 1) {
 		ti83pse_count(id, m_ctimer[id].max);
 	} else {
 		m_ctimer[id].active = false;
@@ -97,7 +97,7 @@ TIMER_CALLBACK_MEMBER(ti85_state::crystal_timer_tick)
 
 TIMER_CALLBACK_MEMBER(ti85_state::rtc_tick)
 {
-    m_ti84p_rtc_currtime++;
+	m_ti84p_rtc_currtime++;
 }
 
 void ti85_state::ti8x_update_bank(address_space &space, uint8_t bank, uint8_t *base, uint8_t page, bool is_ram)
@@ -113,9 +113,9 @@ void ti85_state::ti8x_update_bank(address_space &space, uint8_t bank, uint8_t *b
 }
 
 void ti85_state::ti8x_update_int()
-{ 
-    if (!m_ctimer_interrupt_status && !m_timer_interrupt_status && !m_ON_interrupt_status)
-        m_maincpu->set_input_line(0, CLEAR_LINE);
+{
+	if (!m_ctimer_interrupt_status && !m_timer_interrupt_status && !m_ON_interrupt_status)
+		m_maincpu->set_input_line(0, CLEAR_LINE);
 }
 
 void ti85_state::update_ti85_memory ()
@@ -127,25 +127,25 @@ void ti85_state::update_ti83_memory()
 {
 	address_space &space = m_maincpu->space(AS_PROGRAM);
 
-    if (!(m_port4_bit0)) {
-        ti8x_update_bank(space, 1, m_bios, m_ti8x_memory_page_1, false);
-        ti8x_update_bank(space, 3, m_ti8x_ram.get(), 0, true);
-    } else if (m_ti8x_port2 & 0x40) {
-        ti8x_update_bank(space, 1, m_ti8x_ram.get(), 0, true);
-        ti8x_update_bank(space, 2, m_ti8x_ram.get(), 1, true);
-    } else {
-        ti8x_update_bank(space, 1, m_bios, m_ti8x_memory_page_1 & 0x08, false);
-        ti8x_update_bank(space, 2, m_bios, m_ti8x_memory_page_1, false);
-    }  
-    
-    uint8_t bankXY = !!(m_ti8x_port2 & 0x08);
-    uint8_t slotXY = 2 + m_port4_bit0;
+	if (!(m_port4_bit0)) {
+		ti8x_update_bank(space, 1, m_bios, m_ti8x_memory_page_1, false);
+		ti8x_update_bank(space, 3, m_ti8x_ram.get(), 0, true);
+	} else if (m_ti8x_port2 & 0x40) {
+		ti8x_update_bank(space, 1, m_ti8x_ram.get(), 0, true);
+		ti8x_update_bank(space, 2, m_ti8x_ram.get(), 1, true);
+	} else {
+		ti8x_update_bank(space, 1, m_bios, m_ti8x_memory_page_1 & 0x08, false);
+		ti8x_update_bank(space, 2, m_bios, m_ti8x_memory_page_1, false);
+	}
 
-    if (m_ti8x_port2 & 0x80) {
-        ti8x_update_bank(space, slotXY, m_ti8x_ram.get(), bankXY, true);
-    } else {
-        ti8x_update_bank(space, slotXY, m_bios, (m_ti8x_memory_page_1 & 0x08) | bankXY, false);
-    }
+	uint8_t bankXY = !!(m_ti8x_port2 & 0x08);
+	uint8_t slotXY = 2 + m_port4_bit0;
+
+	if (m_ti8x_port2 & 0x80) {
+		ti8x_update_bank(space, slotXY, m_ti8x_ram.get(), bankXY, true);
+	} else {
+		ti8x_update_bank(space, slotXY, m_bios, (m_ti8x_memory_page_1 & 0x08) | bankXY, false);
+	}
 }
 
 
@@ -177,7 +177,7 @@ void ti85_state::update_ti83pse_memory ()
 		update_ti84pcse_memory();
 		return;
 	}
-	
+
 	m_membank[0]->set_bank(m_booting ? (m_model==TI84P ? 0x3f : 0x7f) : 0);
 
 	if (m_ti83p_port4 & 1)
@@ -302,8 +302,8 @@ MACHINE_RESET_MEMBER(ti85_state,ti85)
 
 void ti85_state::ti8x_flash_write(offs_t offset, uint8_t data)
 {
-    if (m_flash_unlocked)
-        m_flash->write(offset, data);
+	if (m_flash_unlocked)
+		m_flash->write(offset, data);
 }
 
 uint8_t ti85_state::ti83p_membank1_r(offs_t offset)
@@ -346,34 +346,34 @@ uint8_t ti85_state::ti83p_membank2_r(offs_t offset)
 		}
 	}
 
-    if (!m_booting && m_ti83pse_port28 && (offset < (m_ti83pse_port28 * 64)))
-        return m_nvram[offset + 0x4000];
-    else
-	    return m_membank[2]->read8(offset);
+	if (!m_booting && m_ti83pse_port28 && (offset < (m_ti83pse_port28 * 64)))
+		return m_nvram[offset + 0x4000];
+	else
+		return m_membank[2]->read8(offset);
 }
 
 void ti85_state::ti83p_membank2_w(offs_t offset, uint8_t data)
 {
-    if (!m_booting && m_ti83pse_port28 && (offset < (m_ti83pse_port28 * 64)))
-        m_nvram[offset + 0x4000] = data;
-    else
-        m_membank[2]->write8(offset, data);
+	if (!m_booting && m_ti83pse_port28 && (offset < (m_ti83pse_port28 * 64)))
+		m_nvram[offset + 0x4000] = data;
+	else
+		m_membank[2]->write8(offset, data);
 }
 
 uint8_t ti85_state::ti83p_membank3_r(offs_t offset)
 {
-    if (!m_booting && m_ti83pse_port27 && (offset >= 0x4000 - (m_ti83pse_port27 * 64)))
-        return m_nvram[offset];
-    else
-	    return m_membank[3]->read8(offset);
+	if (!m_booting && m_ti83pse_port27 && (offset >= 0x4000 - (m_ti83pse_port27 * 64)))
+		return m_nvram[offset];
+	else
+		return m_membank[3]->read8(offset);
 }
 
 void ti85_state::ti83p_membank3_w(offs_t offset, uint8_t data)
 {
-    if (!m_booting && m_ti83pse_port27 && (offset >= 0x4000 - (m_ti83pse_port27 * 64)))
-        m_nvram[offset] = data;
-    else
-        m_membank[3]->write8(offset, data);
+	if (!m_booting && m_ti83pse_port27 && (offset >= 0x4000 - (m_ti83pse_port27 * 64)))
+		m_nvram[offset] = data;
+	else
+		m_membank[3]->write8(offset, data);
 }
 
 MACHINE_RESET_MEMBER(ti85_state,ti83p)
@@ -397,7 +397,7 @@ MACHINE_RESET_MEMBER(ti85_state,ti83p)
 
 MACHINE_START_MEMBER(ti85_state,ti83)
 {
-    m_model = TI83;
+	m_model = TI83;
 
 	address_space &space = m_maincpu->space(AS_PROGRAM);
 	m_bios = memregion("bios")->base();
@@ -438,13 +438,13 @@ MACHINE_START_MEMBER(ti85_state,ti83)
 MACHINE_START_MEMBER(ti85_state,ti83p)
 {
 	m_model = TI83P;
-    ti83p_init_common();
+	ti83p_init_common();
 }
 
 MACHINE_START_MEMBER(ti85_state,ti73)
 {
 	m_model = TI73;
-    ti83p_init_common();
+	ti83p_init_common();
 }
 
 void ti85_state::ti83p_init_common()
@@ -479,7 +479,7 @@ void ti85_state::ti83p_init_common()
 	/* save states and debugging */
 	save_item(NAME(m_timer_interrupt_status));
 	save_item(NAME(m_timer_interrupt_mask));
-    save_item(NAME(m_flash_unlocked));
+	save_item(NAME(m_flash_unlocked));
 	save_item(NAME(m_ti8x_memory_page_1));
 	save_item(NAME(m_ti8x_memory_page_2));
 	save_item(NAME(m_ti8x_memory_page_3));
@@ -521,14 +521,14 @@ void ti85_state::ti8xpse_init_common()
 	m_crystal_timer2 = timer_alloc(FUNC(ti85_state::crystal_timer_tick), this);
 	m_crystal_timer3 = timer_alloc(FUNC(ti85_state::crystal_timer_tick), this);
 
-    m_ti84p_rtc = timer_alloc(FUNC(ti85_state::rtc_tick), this);
-    m_ti84p_rtc->adjust(attotime(1, 0), 0, attotime(1, 0));
+	m_ti84p_rtc = timer_alloc(FUNC(ti85_state::rtc_tick), this);
+	m_ti84p_rtc->adjust(attotime(1, 0), 0, attotime(1, 0));
 
 		/* save states and debugging */
 	save_item(NAME(m_ctimer_interrupt_status));
 	save_item(NAME(m_timer_interrupt_status));
 	save_item(NAME(m_timer_interrupt_mask));
-    save_item(NAME(m_flash_unlocked));
+	save_item(NAME(m_flash_unlocked));
 	save_item(NAME(m_ti8x_memory_page_1));
 	save_item(NAME(m_ti8x_memory_page_2));
 	save_item(NAME(m_ti8x_memory_page_3));
@@ -706,7 +706,7 @@ uint8_t ti85_state::ti83pse_port_0005_r()
 }
 
 uint8_t ti85_state::ti83_port_0000_r()
-{   
+{
 	uint8_t const tip_in((!m_link_port || m_link_port->tip_r()) ? 0x0C : 0x08);
 	uint8_t const ring_in((!m_link_port || m_link_port->ring_r()) ? 0x0C : 0x04);
 	return ((m_ti8x_memory_page_1 & 0x08) << 1) | (tip_in & ring_in) | m_PCR;
@@ -724,7 +724,7 @@ uint8_t ti85_state::ti83_port_0003_r()
 	if (m_ON_interrupt_status)
 		data |= 0x01;
 
-    if (!m_ON_pressed)
+	if (!m_ON_pressed)
 		data |= 0x08;
 
 	data |= m_timer_interrupt_status;
@@ -772,7 +772,7 @@ uint8_t ti85_state::ti83p_port_0004_r()
 
 uint8_t ti85_state::ti83p_port_0005_r()
 {
-    return m_ti83p_port5;
+	return m_ti83p_port5;
 }
 
 //------------------------
@@ -787,11 +787,11 @@ uint8_t ti85_state::ti83p_port_0005_r()
 
 uint8_t ti85_state::ti83pse_port_0002_r()
 {
-    uint8_t data = 0x83 | (m_flash_unlocked << 2);
+	uint8_t data = 0x83 | (m_flash_unlocked << 2);
 
-    if (m_model == TI84P || m_model == TI84PSE || m_model == TI84PCSE) {
-        data |= 0x20;
-    }
+	if (m_model == TI84P || m_model == TI84PSE || m_model == TI84PCSE) {
+		data |= 0x20;
+	}
 
 	return data;
 }
@@ -803,12 +803,12 @@ uint8_t ti85_state::ti83pse_port_0009_r()
 
 uint8_t ti85_state::ti83pse_port_0015_r()
 {
-    if (m_model == TI83PSE)
-        return 0x33;
-    else if (m_model == TI84PCSE)
-        return 0x45;
-    else
-        return 0x44;
+	if (m_model == TI83PSE)
+		return 0x33;
+	else if (m_model == TI84PCSE)
+		return 0x45;
+	else
+		return 0x44;
 }
 
 
@@ -845,12 +845,12 @@ void ti85_state::ti85_port_0003_w(uint8_t data)
 void ti85_state::ti85_port_0004_w(uint8_t data)
 {
 	m_port4_bit0 = data & 0x01;
-    if (m_model == TI83) {
-        update_ti83_memory();
-    } else {
-        m_video_buffer_width = (data >> 3) & 0x03;
-        m_interrupt_speed = (data >> 1) & 0x03;
-    }
+	if (m_model == TI83) {
+		update_ti83_memory();
+	} else {
+		m_video_buffer_width = (data >> 3) & 0x03;
+		m_interrupt_speed = (data >> 1) & 0x03;
+	}
 }
 
 void ti85_state::ti85_port_0005_w(uint8_t data)
@@ -906,12 +906,12 @@ void ti85_state::ti82_port_0002_w(uint8_t data)
 
 void ti85_state::ti83_port_0000_w(uint8_t data)
 {
-    if (m_link_port) {
+	if (m_link_port) {
 		m_link_port->tip_w(BIT(~data, 0));
 		m_link_port->ring_w(BIT(~data, 1));
-    }
+	}
 
-    m_PCR = ~data & 0x03;
+	m_PCR = ~data & 0x03;
 	m_ti8x_memory_page_1 = (m_ti8x_memory_page_1 & 7) | ((data & 16) >> 1);
 	update_ti83_memory();
 }
@@ -930,9 +930,9 @@ void ti85_state::ti83_int_mask_w(uint8_t data)
 
 	m_timer_interrupt_mask = data & 0x06;
 	m_timer_interrupt_status &= m_timer_interrupt_mask;
-    
-    if (!m_ctimer_interrupt_status && !m_timer_interrupt_mask && !m_ON_interrupt_mask)
-        m_maincpu->set_input_line(0, CLEAR_LINE);
+
+	if (!m_ctimer_interrupt_status && !m_timer_interrupt_mask && !m_ON_interrupt_mask)
+		m_maincpu->set_input_line(0, CLEAR_LINE);
 }
 
 void ti85_state::ti8x_plus_serial_w(uint8_t data)
@@ -969,7 +969,7 @@ void ti85_state::ti83p_port_0004_w(uint8_t data)
 
 void ti85_state::ti83p_port_0005_w(uint8_t data)
 {
-    m_ti83p_port5 = data;
+	m_ti83p_port5 = data;
 }
 
 void ti85_state::ti83p_port_0006_w(uint8_t data)
@@ -1049,10 +1049,10 @@ void ti85_state::ti83p_port_0014_w(uint8_t data)
 {
 	m_flash_unlocked = data & 0x01;
 
-    if ((m_model == TI83P) || (m_model == TI73))
-        update_ti83p_memory();
+	if ((m_model == TI83P) || (m_model == TI73))
+		update_ti83p_memory();
 	else
-        update_ti83pse_memory();
+		update_ti83pse_memory();
 }
 
 void ti85_state::ti83pse_port_0020_w(uint8_t data)
@@ -1081,11 +1081,11 @@ void ti85_state::ti83pse_port_0021_w(uint8_t data)
 uint8_t ti85_state::ti83pse_port_0021_r()
 {
 	return m_ti83pse_port21;
-}  
+}
 
 void ti85_state::ti83pse_port_0027_w(uint8_t data)
 {
-    m_ti83pse_port27 = data;
+	m_ti83pse_port27 = data;
 }
 
 uint8_t ti85_state::ti83pse_port_0027_r()
@@ -1095,7 +1095,7 @@ uint8_t ti85_state::ti83pse_port_0027_r()
 
 void ti85_state::ti83pse_port_0028_w(uint8_t data)
 {
-    m_ti83pse_port28 = data;
+	m_ti83pse_port28 = data;
 }
 
 uint8_t ti85_state::ti83pse_port_0028_r()
@@ -1105,49 +1105,49 @@ uint8_t ti85_state::ti83pse_port_0028_r()
 
 inline uint8_t ti85_state::ti84p_rtc_r(uint32_t timer, uint8_t offset)
 {
-    return (uint8_t)(timer >> offset);
+	return (uint8_t)(timer >> offset);
 }
 
 inline void ti85_state::ti84p_rtc_w(uint32_t &timer, uint8_t offset, uint8_t data)
 {
-    timer = (timer & ~(0xFF << offset)) | (data << offset);
+	timer = (timer & ~(0xFF << offset)) | (data << offset);
 }
 
 uint8_t ti85_state::ti84p_rtc_control_r()
 {
-    return m_ti84p_rtc_control;
+	return m_ti84p_rtc_control;
 }
 
 void ti85_state::ti84p_rtc_control_w(uint8_t data)
 {
-    if ((data & 0b10) && !(m_ti84p_rtc_control & 0b10))
-        m_ti84p_rtc_currtime = m_ti84p_rtc_basetime;
+	if ((data & 0b10) && !(m_ti84p_rtc_control & 0b10))
+		m_ti84p_rtc_currtime = m_ti84p_rtc_basetime;
 
-    m_ti84p_rtc->enable((data & 0b01) == 0b01);
-    m_ti84p_rtc_control = data & 0b11;
+	m_ti84p_rtc->enable((data & 0b01) == 0b01);
+	m_ti84p_rtc_control = data & 0b11;
 }
 
 uint8_t ti85_state::ti84p_rtc_basetime_r(offs_t offset)
 {
-    return ti84p_rtc_r(m_ti84p_rtc_basetime, offset * 8);
+	return ti84p_rtc_r(m_ti84p_rtc_basetime, offset * 8);
 }
 
 void ti85_state::ti84p_rtc_basetime_w(offs_t offset, uint8_t data)
 {
-    ti84p_rtc_w(m_ti84p_rtc_basetime, offset * 8, data);
+	ti84p_rtc_w(m_ti84p_rtc_basetime, offset * 8, data);
 }
 
 uint8_t ti85_state::ti84p_rtc_currtime_r(offs_t offset)
 {
-    if (!(m_ti84p_rtc_control & 0b01))
-        return 0;
+	if (!(m_ti84p_rtc_control & 0b01))
+		return 0;
 
-    return ti84p_rtc_r(m_ti84p_rtc_currtime, offset * 8);
+	return ti84p_rtc_r(m_ti84p_rtc_currtime, offset * 8);
 }
 
 void ti85_state::ti84p_rtc_currtime_w(offs_t offset, uint8_t data)
 {
-    ti84p_rtc_w(m_ti84p_rtc_currtime, offset * 8, data);
+	ti84p_rtc_w(m_ti84p_rtc_currtime, offset * 8, data);
 }
 
 
@@ -1167,11 +1167,11 @@ void ti85_state::ti83pse_count( uint8_t timer, uint8_t data)
 {
 	m_ctimer[timer].max = m_ctimer[timer].count = data;
 
-    if (m_ctimer[timer].setup & 0xC0) {
-        m_ctimer[timer].active = true;
-    }
+	if (m_ctimer[timer].setup & 0xC0) {
+		m_ctimer[timer].active = true;
+	}
 
-    float dividend = 32768.0;
+	float dividend = 32768.0;
 
 	if (m_ctimer[timer].active)
 	{
@@ -1203,10 +1203,10 @@ void ti85_state::ti83pse_count( uint8_t timer, uint8_t data)
 			break;
 		}
 
-        if (m_ctimer[timer].setup & 0x80) {
-            dividend = m_maincpu->clock();
-            m_ctimer[timer].divsor = (m_ctimer[timer].setup & 0x1F) * 2.0;
-        }
+		if (m_ctimer[timer].setup & 0x80) {
+			dividend = m_maincpu->clock();
+			m_ctimer[timer].divsor = (m_ctimer[timer].setup & 0x1F) * 2.0;
+		}
 
 		switch (timer)
 		{
@@ -1248,7 +1248,7 @@ void ti85_state::ti83pse_ctimer1_loop_w(uint8_t data)
 {
 	m_ctimer[CRYSTAL_TIMER1].loop = data & 0x03;
 	m_ctimer_interrupt_status &= 0b11000000;
-    ti8x_update_int();
+	ti8x_update_int();
 }
 
 uint8_t ti85_state::ti83pse_ctimer1_count_r()
@@ -1281,7 +1281,7 @@ void ti85_state::ti83pse_ctimer2_loop_w(uint8_t data)
 {
 	m_ctimer[CRYSTAL_TIMER2].loop = data & 0x03;
 	m_ctimer_interrupt_status &= 0b10100000;
-    ti8x_update_int();
+	ti8x_update_int();
 }
 
 uint8_t ti85_state::ti83pse_ctimer2_count_r()
@@ -1314,7 +1314,7 @@ void ti85_state::ti83pse_ctimer3_loop_w(uint8_t data)
 {
 	m_ctimer[CRYSTAL_TIMER3].loop = data & 0x03;
 	m_ctimer_interrupt_status &= 0b01100000;
-    ti8x_update_int();
+	ti8x_update_int();
 }
 
 uint8_t ti85_state::ti83pse_ctimer3_count_r()

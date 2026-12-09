@@ -195,6 +195,8 @@ protected:
 	virtual u8 kanji_r(offs_t offset);
 	virtual void kanji_w(offs_t offset, uint8_t data);
 
+	virtual u8 kanji_bank_r();
+
 	uint8_t m_nmi_ff = 0;
 
 	virtual u8 ppi_prn_portb_r();
@@ -381,6 +383,7 @@ protected:
 
 	uint16_t upd7220_grcg_r(offs_t offset, uint16_t mem_mask = ~0);
 	void upd7220_grcg_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
+	uint16_t upd7220_grcg_gdc_r(offs_t offset, uint16_t mem_mask = ~0);
 
 	void upd7220_grcg_2_map(address_map &map) ATTR_COLD;
 

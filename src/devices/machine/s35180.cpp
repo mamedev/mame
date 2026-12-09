@@ -4,7 +4,7 @@
 
     s35180.cpp
     Seiko S-35180 and S-3511A real-time clocks with an EEPROM-style 3-wire
-	interface (chip select, clock, and bi-directional data).
+    interface (chip select, clock, and bi-directional data).
 
     Note (yet?) emulated: the alarm interrupt outputs and the clock adjustment.
 

@@ -2156,18 +2156,18 @@ void i386_device::register_state_i386()
 	state_add( I386_TR_FLAGS,   "TRFLAGS", m_task.flags).mask(0xf0ff).formatstr("%04X");
 	state_add( I386_CPL,        "CPL", m_CPL).formatstr("%01X");
 
-	state_add( STATE_GENPC, "GENPC", m_pc).noshow();
+	state_add( STATE_GENPC,     "GENPC", m_pc).noshow();
 	state_add( STATE_GENPCBASE, "CURPC", m_pc).noshow();
-	state_add( STATE_GENFLAGS, "GENFLAGS", m_debugger_temp).formatstr("%32s").noshow();
+	state_add( STATE_GENFLAGS,  "GENFLAGS", m_debugger_temp).formatstr("%32s").noshow();
 }
 
 void i386_device::register_state_i386_x87()
 {
 	register_state_i386();
 
-	state_add(X87_CTRL,  "x87_CW", m_x87_cw).formatstr("%04X");
-	state_add(X87_STATUS,"x87_SW", m_x87_sw).formatstr("%04X");
-	state_add(X87_TAG,  "x87_TAG", m_x87_tw).formatstr("%04X");
+	state_add(X87_CTRL,    "x87_CW", m_x87_cw).formatstr("%04X");
+	state_add(X87_STATUS,  "x87_SW", m_x87_sw).formatstr("%04X");
+	state_add(X87_TAG,     "x87_TAG", m_x87_tw).formatstr("%04X");
 	state_add( X87_ST0,    "ST0", m_debugger_temp ).callexport().formatstr("%15s");
 	state_add( X87_ST1,    "ST1", m_debugger_temp ).callexport().formatstr("%15s");
 	state_add( X87_ST2,    "ST2", m_debugger_temp ).callexport().formatstr("%15s");
