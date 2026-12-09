@@ -68,10 +68,7 @@ protected:
 		uint8_t read_plane_register = 0;
 
 		std::array<uint8_t, PlaneCount> rop_function = {};
-
-		// TODO: gate the below WSC-SBLT family functions
 		uint16_t rop_mask = 0; // bitmask, 1 = pixel should not be changed when executing ROP
-		uint8_t rop_mode = 0;
 
 		// ROCC state
 		//  req exec: 00 = idle, 10 = command running, 01 = waiting for host data, 11 = fb busy
@@ -221,13 +218,11 @@ protected:
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 
-	void pixel_w(uint16_t data); // TODO: need set_pixel?
+	void pixel_w(uint16_t data);
 	uint16_t fifo_r();
 	void fifo_w(uint16_t data);
 	uint16_t status_r();
 	void ctrl_w(uint16_t data);
-
-	rgb_t current_dim_color(); // monochrome-only
 
 	// Helper functions
 	virtual void reset_state();
@@ -236,14 +231,13 @@ protected:
 	uint16_t coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool rom = false);
 	uint16_t execute_rop(uint8_t opcode, uint16_t source, uint16_t destination);
 	uint16_t shift(plane_id plane, uint16_t data);
-	uint16_t shift_peek(uint16_t data) const;
 	void rop(plane_id plane, uint16_t source);
-
 	void rop_cycle(std::array<uint16_t, PlaneCount> source_data);
 	void end_row();
 	void start_operation();
 	void end_operation();
 	void update_irq();
+	rgb_t current_dim_color(); // monochrome-only
 
 	void execute_with_planemask(std::function<void(plane_id)> operation)
 	{
