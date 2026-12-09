@@ -1812,6 +1812,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 {
 	const bool blendenable = BIT(m_mixer_control[which][0x4e/2], 11);
 	const int blendfactor = (m_mixer_control[which][0x4e/2] >> 8) & 7;
+	const bool penpriority = BIT(m_mixer_control[which][0x4e/2], 12);
 	struct mixer_layer_info
 	{
 		uint16_t      palbase;            /* palette base from control reg */
@@ -1821,6 +1822,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 		uint8_t       effpri;             /* effective priority = (priority << 3) | layer_priority */
 		uint8_t       mixshift;           /* shift from control reg */
 		uint8_t       coloroffs;          /* color offset index */
+		uint8_t       sprabove;           /* layers: priority + 1 of the sprites above that blend with it (0 = none); sprites: priority + 1 */
 	} layerorder[16][8], layersort[8];
 
 	/* if we are the second monitor on multi32, swap in the proper sprite bank */
@@ -1886,6 +1888,11 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 			layersort[numlayers].blendmask = blendenable ? ((m_mixer_control[which][0x30/2 + laynum] >> 6) & 0xff) : 0;
 			layersort[numlayers].sprblendmask = compute_sprite_blend(m_mixer_control[which][0x30/2 + laynum] & 0x3f);
 			layersort[numlayers].coloroffs = compute_color_offsets(which, BIT(m_mixer_control[which][0x3e/2], laynum), BIT(m_mixer_control[which][0x30/2 + laynum], 14));
+			/* a layer that blends with the sprites of exactly one value (bit 12, bits 4-5 = 0) also
+			   blends with the sprites of that priority above it: radm's and darkedge's title logos
+			   (100E) are translucent on the PCB, f1lap's car (1030) is solid */
+			const uint16_t blendreg = m_mixer_control[which][0x30/2 + laynum];
+			layersort[numlayers].sprabove = (blendenable && BIT(blendreg, 12) && ((blendreg >> 4) & 3) == 0) ? (blendreg & 0x0f) + 1 : 0;
 			numlayers++;
 		}
 	}
@@ -1898,6 +1905,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 	layersort[numlayers].blendmask = 0;
 	layersort[numlayers].sprblendmask = 0;
 	layersort[numlayers].coloroffs = compute_color_offsets(which, BIT(m_mixer_control[which][0x3e/2], 8), BIT(m_mixer_control[which][0x3e/2], 14));
+	layersort[numlayers].sprabove = 0;
 	numlayers++;
 
 	/* now bubble sort the list by effective priority */
@@ -1937,6 +1945,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 		layerorder[groupnum][sprindex].blendmask = 0;
 		layerorder[groupnum][sprindex].sprblendmask = 0;
 		layerorder[groupnum][sprindex].coloroffs = compute_color_offsets(which, BIT(m_mixer_control[which][0x3e/2], 6), BIT(m_mixer_control[which][0x4c/2], 15));
+		layerorder[groupnum][sprindex].sprabove = priority + 1;
 	}
 /*
 {
@@ -2031,6 +2040,25 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 				}
 			}
 
+			/* pen priority (mixer $4E bit 12): a tilemap layer's pens 8-F beat the sprites of its own
+			   priority, which otherwise win the tie (radm's rear view mirror frame covers the cars) */
+			if (penpriority && laynum == MIXER_LAYER_SPRITES)
+			{
+				for (mixer_layer_info const *l = first + 1; l->index != MIXER_LAYER_BACKGROUND; l++)
+				{
+					const int pix = layerbase[l->index][x];
+					if ((pix & 0x1fff) == 0 && !(pix & OPAQUE_PEN0_FLAG))
+						continue;
+					if ((l->effpri >> 3) == (first->effpri >> 3) && (pix & 8))
+					{
+						first = l;
+						laynum = l->index;
+						firstpix = pix & 0x1fff;
+					}
+					break;
+				}
+			}
+
 			/* adjust the first pixel */
 			firstpix = m_paletteram[which][(first->palbase + ((firstpix >> first->mixshift) & 0xfff0) + (firstpix & 0x0f)) & 0x3fff];
 
@@ -2040,8 +2068,8 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 			int g = ((firstpix >>  5) & 0x1f) + rgbdelta[1];
 			int b = ((firstpix >> 10) & 0x1f) + rgbdelta[2];
 
-			/* if there are potential blends, keep looking */
-			if (first->blendmask != 0)
+			/* if there are potential blends, keep looking (a sprite may blend with the layer below, sprabove) */
+			if (first->blendmask != 0 || laynum == MIXER_LAYER_SPRITES)
 			{
 				mixer_layer_info const *second;
 				int secondpix;
@@ -2075,8 +2103,9 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 				}
 
 				/* are we blending with that layer? */
-				if (BIT(first->blendmask, laynum) &&
-					(laynum != MIXER_LAYER_SPRITES || BIT(first->sprblendmask, sprgroup)))
+				if ((BIT(first->blendmask, laynum) &&
+					(laynum != MIXER_LAYER_SPRITES || BIT(first->sprblendmask, sprgroup))) ||
+					(first->index == MIXER_LAYER_SPRITES && second->sprabove == first->sprabove))
 				{
 					/* adjust the second pixel */
 					secondpix = m_paletteram[which][(second->palbase + ((secondpix >> second->mixshift) & 0xfff0) + (secondpix & 0x0f)) & 0x3fff];
