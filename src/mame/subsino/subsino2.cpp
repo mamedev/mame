@@ -3919,6 +3919,27 @@ ROM_START( trsocean121s ) // all ROM labels unreadable
 	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, BAD_DUMP CRC(34b22796) SHA1(c859a3a9709793840058993464204a910df7cb44) ) // AI-generated
 ROM_END
 
+ROM_START( trsocean206c ) // 海底城 (Hǎidǐ Chéng)
+	ROM_REGION( 0x4000, "maincpu", 0 )
+	ROM_LOAD( "ss-9600", 0x0000, 0x4000, CRC(11b7a336) SHA1(7da603e52a9fe0eafdbbcd3a8d833703ec366362) )
+
+	ROM_REGION( 0x10000, "program", 0 )
+	ROM_LOAD( "ocean_n_china_1_v206.u17", 0x00000, 0x10000, CRC(147d6173) SHA1(ec2038773e56019928d84ee41d5d81a0b79854ca) )
+
+	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_LOAD32_BYTE( "ocean_n_china_2_v2.03.u2", 0x00000, 0x40000, CRC(daf1bfc7) SHA1(bbf93e567da7120134d045aabdb1e808e471e789) )
+	ROM_LOAD32_BYTE( "ocean_n_china_3_v2.03.u3", 0x00002, 0x40000, CRC(23bc5384) SHA1(d703540a206efb7bed0735c2145dc245f0d4cfec) )
+	ROM_LOAD32_BYTE( "ocean_n_china_4_v2.03.u4", 0x00001, 0x40000, CRC(9ee9aa8e) SHA1(d53ad9fcfcd3b0b132d2f874729d1475352ee376) )
+	ROM_LOAD32_BYTE( "ocean_n_china_5_v2.03.u5", 0x00003, 0x40000, CRC(cc477e2b) SHA1(2ee14172aeca2675124947f7a90588880b9b1fb5) )
+
+	ROM_REGION( 0x80000, "oki", 0 )
+	ROM_LOAD( "ocean_n_china_6_v2.03.u27", 0x00000, 0x40000, CRC(943ac197) SHA1(4880aca75a135d1932eb8c4de05013b0b60069e9) )
+	ROM_RELOAD(                            0x40000, 0x40000 )
+
+	ROM_REGION( 0x28, "eeprom", 0 )
+	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, BAD_DUMP CRC(34b22796) SHA1(c859a3a9709793840058993464204a910df7cb44) ) // AI-generated
+ROM_END
+
 /***************************************************************************
 
   Decryption of strain (same as crsbingo)
@@ -4422,6 +4443,24 @@ ROM_START( dongshiz ) // default password is all bet
 	ROM_FILL(              0x27, 0x01, 0x1d ) // return expected checksum for now
 ROM_END
 
+// 西部王 (Xībù Wáng). SG 003 PCB, H8/3044 covered by a sticker
+ROM_START( wwwest )
+	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
+	ROM_LOAD( "sp002_6433044a3ff.u16", 0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) ) // not dumped for this set, program boot checksum uses the same polynomial as bigboss
+	ROM_LOAD( "02.u21",                0x080000, 0x040000, CRC(60bfd822) SHA1(28c03e3946f7371edabcb48efc0d8901636a0862) )
+	ROM_RELOAD(                        0x0c0000, 0x040000 )
+
+	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_LOAD16_BYTE( "03.u43", 0x000001, 0x200000, CRC(f25d042d) SHA1(63d99c5dedef69c7905e6364971e2e5c1dfff70f) )
+	ROM_LOAD16_BYTE( "04.u44", 0x000000, 0x200000, CRC(8374bfd9) SHA1(075cea4b4dc0a65d1cebb880192b1bbb01edbe60) )
+
+	ROM_REGION( 0x100000, "ss9x04", 0 )
+	ROM_LOAD( "w_w_west_china_2_v102.u9", 0x000000, 0x100000, CRC(6147a097) SHA1(4d1465a9b50d79e7e6edbfec6bb086bf5191e82e) )
+
+	ROM_REGION( 0x28, "eeprom", 0 )
+	ROM_LOAD( "ds2430.u3", 0x00, 0x28, BAD_DUMP CRC(c2b9c0c1) SHA1(ccff1526611258cf3678da6606b3defd75c6a7dd) ) // AI-reconstructed
+ROM_END
+
 
 ROM_START( skillgam )
 	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
@@ -4453,6 +4492,7 @@ GAME( 1996, wtrnymph,    0,        mtrain,   wtrnymph, subsino2_state, empty_ini
 GAME( 199?, blushark,    wtrnymph, mtrain,   wtrnymph, subsino2_state, empty_init,    ROT0, "hack?",                            "Blue Shark (Subsino, Ver. 1.0)",        MACHINE_NOT_WORKING )
 
 GAME( 1996, trsocean121s,trsocean, mtrain,   wtrnymph, subsino2_state, empty_init,    ROT0, "Subsino",                          "Treasure Ocean (Ver. 1.21-S)",          MACHINE_NOT_WORKING ) // needs inputs checking
+GAME( 1997, trsocean206c,trsocean, mtrain,   wtrnymph, subsino2_state, empty_init,    ROT0, "Subsino",                          "Haidi Cheng (China, Ver. 2.06)",        MACHINE_NOT_WORKING ) // needs inputs checking
 
 GAME( 1998, expcard,     0,        expcard,  expcard,  subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Express Card / Top Card (Ver. 1.5)",    0 )
 GAME( 1999, jgaoshou,    expcard,  jgaoshou, jgaoshou, subsino2_state, empty_init,    ROT0, "Subsino",                          "Jiyou Gaoshou (China, Ver 1.2)",        MACHINE_IMPERFECT_GRAPHICS ) // missing GFX ROM
@@ -4501,7 +4541,9 @@ GAME( 200?, treamary,    0,        bishjan,  bishjan,  subsino2_state, empty_ini
 
 GAME( 200?, goldenti,    0,        humlan,   queenbee, subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Golden Treasure Island (Ver. Alpha 100)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2005, bigboss,     0,        new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Big Boss (Ver. Alpha 208)",             MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // needs I/O checking
-GAME( 2005, dongshiz,    bigboss,  new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",        MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // needs I/O checking
+GAME( 2005, bigboss,     0,        new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Big Boss (Ver. Alpha 208)",             MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2005, dongshiz,    bigboss,  new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",        MACHINE_NOT_WORKING ) // needs I/O checking
 
-GAME( 2007, skillgam,    0,        skillgam, humlan,   subsino2_state, empty_init,    ROT0, "Subsino (D2 Enterprises license)", "Skill Games (Ver. USA-113)",            MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // needs I/O checking
+GAME( 2007, wwwest,      0,        new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Xibu Wang (China, Ver. 107)",           MACHINE_NOT_WORKING ) // needs I/O checking
+
+GAME( 2007, skillgam,    0,        skillgam, humlan,   subsino2_state, empty_init,    ROT0, "Subsino (D2 Enterprises license)", "Skill Games (Ver. USA-113)",            MACHINE_NOT_WORKING ) // needs I/O checking
