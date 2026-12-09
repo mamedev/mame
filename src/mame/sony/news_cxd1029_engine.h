@@ -10,13 +10,13 @@
 
 #include <array>
 
-enum class NewsRopEngineType
+enum class news_rop_engine_type
 {
 	CXD1029,
 	SBLT
 };
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 class news_cxd1029_family_device : public device_t
 {
 	static_assert(PlaneCount >= 1 && PlaneCount <= 8);
@@ -53,13 +53,13 @@ protected:
 		// Registers
 		uint16_t ctrl = 0;
 
-		uint16_t destination_x = 0;			// DRXA
+		uint16_t destination_x = 0;         // DRXA
 		uint16_t current_destination_x = 0; // DXA
-		uint16_t destination_y = 0;			// DYA
+		uint16_t destination_y = 0;         // DYA
 
-		uint16_t source_x = 0;		   // SRXA
+		uint16_t source_x = 0;         // SRXA
 		uint16_t current_source_x = 0; // SXA
-		uint16_t source_y = 0;		   // SYA
+		uint16_t source_y = 0;         // SYA
 
 		uint16_t limit_x = 0; // LXA
 		uint16_t limit_y = 0; // YC
@@ -81,10 +81,10 @@ protected:
 		bool req = false;  // FB executing op
 		bool exec = false; // FB executing command
 
-		bool vsync = false;			   // VSync active latch
-		bool vsync_irq = false;		   // VSync IRQ triggered
+		bool vsync = false;            // VSync active latch
+		bool vsync_irq = false;        // VSync IRQ triggered
 		bool command_complete = false; // Command completed latch
-		bool command_irq = false;	   // Command complete IRQ triggered
+		bool command_irq = false;      // Command complete IRQ triggered
 
 		// Configuration flags
 		bool x_direction = false; // true = left -> right
@@ -305,11 +305,11 @@ protected:
 private:
 	static constexpr bool is_sblt()
 	{
-		return Engine == NewsRopEngineType::SBLT;
+		return Engine == news_rop_engine_type::SBLT;
 	}
 };
 
-extern template class news_cxd1029_family_device<NewsRopEngineType::CXD1029, 1>; // NWB-512
-extern template class news_cxd1029_family_device<NewsRopEngineType::SBLT, 8>;	 // POP-COLOR
+extern template class news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>; // NWB-512
+extern template class news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>;    // POP-COLOR
 
 #endif // MAME_SONY_NEWS_CXD1029_ENGINE_H

@@ -37,18 +37,18 @@
 #define VERBOSE 0
 #include "logmacro.h"
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
 {
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::device_reset()
 {
 	reset_state();
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::pixel_w(uint16_t data)
 {
 	LOGMASKED(LOG_ROP, "(%s) pixel_w(0x%x)\n", machine().describe_context(), data);
@@ -67,17 +67,17 @@ void news_cxd1029_family_device<Engine, PlaneCount>::pixel_w(uint16_t data)
 	const uint32_t word_offset = coordinate_to_word_offset(m_state.destination_x, m_state.destination_y);
 	const uint16_t x_bit = x_to_pixel_offset(m_state.destination_x);
 	execute_with_planemask([&](plane_id plane)
-			{
-				const uint8_t destination = BIT(m_vram[plane][word_offset], x_bit);
-				const bool new_state = execute_rop(m_state.rop_function[plane], data, destination) & 1;
+	{
+		const uint8_t destination = BIT(m_vram[plane][word_offset], x_bit);
+		const bool new_state = execute_rop(m_state.rop_function[plane], data, destination) & 1;
 
-				uint16_t pixel = m_vram[plane][word_offset];
-				pixel = (pixel & ~(1U << x_bit)) | ((new_state ? 1U : 0U) << x_bit);
-				m_vram[plane][word_offset] = pixel;
-			});
+		uint16_t pixel = m_vram[plane][word_offset];
+		pixel = (pixel & ~(1U << x_bit)) | ((new_state ? 1U : 0U) << x_bit);
+		m_vram[plane][word_offset] = pixel;
+	});
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 uint16_t news_cxd1029_family_device<Engine, PlaneCount>::fifo_r()
 {
 	if (machine().side_effects_disabled())
@@ -130,7 +130,7 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::fifo_r()
 	return word;
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::fifo_w(uint16_t data)
 {
 	LOGMASKED(LOG_DATA, "(%s) fifo_w(0x%x)\n", machine().describe_context(), data);
@@ -171,10 +171,10 @@ void news_cxd1029_family_device<Engine, PlaneCount>::fifo_w(uint16_t data)
 		while (m_state.dest_words_left > 0)
 		{
 			execute_with_planemask([&](plane_id plane)
-					{
-						const uint16_t shifted_data = shift(plane, data);
-						rop(plane, shifted_data);
-					});
+			{
+				const uint16_t shifted_data = shift(plane, data);
+				rop(plane, shifted_data);
+			});
 			// Advance ROCC state
 			m_state.advance_dxa();
 			m_state.advance_sxa();
@@ -184,7 +184,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::fifo_w(uint16_t data)
 	m_state.req = false; // Waiting for next host read (or op complete)
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 uint16_t news_cxd1029_family_device<Engine, PlaneCount>::status_r()
 {
 	return STATUS_BASE |
@@ -195,7 +195,7 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::status_r()
 		   (m_state.req ? 0x1 : 0x0);
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::ctrl_w(uint16_t data)
 {
 	LOGMASKED(LOG_CTRL, "%s ctrl_w(0x%x)\n", machine().describe_context(), data);
@@ -231,7 +231,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::ctrl_w(uint16_t data)
 	update_irq(); // IRQ enable bits might have changed
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::reset_state()
 {
 	// The DSC-008 service manual does not elaborate on what is or isn't cleared on disable
@@ -239,7 +239,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::reset_state()
 	m_state = {};
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::check_mem_mask(uint16_t mem_mask)
 {
 	if (mem_mask != 0xffff)
@@ -249,7 +249,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_mem_mask(uint16_t mem
 	}
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_t offset)
 {
 	if (!execution_requested(offset))
@@ -302,9 +302,9 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 				LOGMASKED(LOG_DATA, "fb->fb: sx = 0x%x sy = 0x%x\n", m_state.current_source_x, m_state.source_y);
 				std::array<uint16_t, PlaneCount> source_data;
 				execute_with_planemask([this, &source_data](plane_id plane)
-						{
-							source_data[plane] = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, m_state.source_is_rom);
-						});
+				{
+					source_data[plane] = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, m_state.source_is_rom);
+				});
 				rop_cycle(source_data);
 				LOGMASKED(LOG_DATA, "fb->fb: YC = 0x%x\n", m_state.limit_y);
 			}
@@ -312,7 +312,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 	}
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 uint16_t news_cxd1029_family_device<Engine, PlaneCount>::execute_rop(uint8_t opcode, uint16_t source, uint16_t destination)
 {
 	uint16_t result;
@@ -375,7 +375,7 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::execute_rop(uint8_t opc
 	return result;
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 uint16_t news_cxd1029_family_device<Engine, PlaneCount>::shift(plane_id plane, uint16_t data)
 {
 	// Calculate source by shifting bits and update carryover
@@ -395,7 +395,7 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::shift(plane_id plane, u
 	return result;
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::rop(plane_id plane, uint16_t source)
 {
 	const offs_t word_offset = coordinate_to_word_offset(m_state.current_destination_x, m_state.destination_y);
@@ -427,16 +427,16 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop(plane_id plane, uint16_
 	m_vram[plane][word_offset] = result;
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16_t, PlaneCount> source_data)
 {
 	if (m_state.prime_pending)
 	{
 		// If the source is ahead of the destination (in the scan direction), we need to prime the shifter so carry is correct.
 		execute_with_planemask([this, source_data](plane_id plane)
-				{
-					shift(plane, source_data[plane]);
-				});
+		{
+			shift(plane, source_data[plane]);
+		});
 		m_state.prime_pending = false;
 		m_state.advance_sxa();
 
@@ -445,9 +445,9 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16
 			// In this case, the prime has to be written directly, because the row consisted of one source word and one destination word
 			// which still triggers the priming mechanism (/PRED), as the applied shift is still needed to align the source data properly.
 			execute_with_planemask([this](plane_id plane)
-					{
-						rop(plane, m_state.carry[plane]);
-					});
+			{
+				rop(plane, m_state.carry[plane]);
+			});
 			// Advance ROCC state
 			m_state.advance_dxa();
 			m_state.advance_sxa();
@@ -463,10 +463,10 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16
 	}
 
 	execute_with_planemask([this, source_data](plane_id plane)
-			{
-				uint16_t source = shift(plane, source_data[plane]);
-				rop(plane, source);
-			});
+	{
+		uint16_t source = shift(plane, source_data[plane]);
+		rop(plane, source);
+	});
 
 	// Advance ROCC state
 	m_state.advance_dxa();
@@ -475,9 +475,9 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16
 	if (m_state.source_words_left == 0 && m_state.dest_words_left > 0)
 	{
 		execute_with_planemask([this](plane_id plane)
-				{
-					rop(plane, m_state.carry[plane]); // shifter remainder as the transaction is complete, nothing further from the source
-				});
+		{
+			rop(plane, m_state.carry[plane]); // shifter remainder as the transaction is complete, nothing further from the source
+		});
 		// Advance ROCC state
 		m_state.advance_dxa();
 		m_state.advance_sxa();
@@ -489,7 +489,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16
 	}
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::end_row()
 {
 	m_state.current_destination_x = m_state.destination_x;
@@ -511,7 +511,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::end_row()
 	}
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::start_operation()
 {
 	LOGMASKED(LOG_ROP, "start_operation()\n"); // TODO: move to be after exec check
@@ -548,8 +548,9 @@ void news_cxd1029_family_device<Engine, PlaneCount>::start_operation()
 	m_state.prime = src_phase > dest_phase; // In this case, we will need to fetch an extra word from the source
 	m_state.prime_pending = m_state.prime;
 
-	m_state.dest_words_per_row = ((dest_phase + width + 15) >> 4)									  // Round up by adding 15 to ensure all words are captured
-								 - (read && m_state.prime ? 1 : 0);									  // Will read one fewer words per row if we need to prime the shifter to align
+	// Round up by adding 15 to ensure all words are captured.
+	// Will read one fewer words per row if we need to prime the shifter to align.
+	m_state.dest_words_per_row = ((dest_phase + width + 15) >> 4) - (read && m_state.prime ? 1 : 0);
 	m_state.source_words_per_row = read ? m_state.dest_words_per_row : (src_phase + width + 15) >> 4; // Not used for reads
 
 	m_state.source_words_left = m_state.source_words_per_row;
@@ -588,7 +589,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::start_operation()
 	}
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::end_operation()
 {
 	LOGMASKED(LOG_ROP, "ROP completed!\n");
@@ -604,7 +605,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::end_operation()
 	update_irq();
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::update_irq()
 {
 	const bool vsync_irq_state = m_state.vsync_irq_enabled() && m_state.vsync;
@@ -622,7 +623,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::update_irq()
 	}
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 uint16_t news_cxd1029_family_device<Engine, PlaneCount>::coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool rom)
 {
 	if (is_sblt() && rom)
@@ -633,15 +634,15 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::coordinate_to_data(plan
 		// M/A16-10 map directly. MA* comes from the uPD65013G (already works in word offsets). RA1 -> MA0...RA17 -> MA16. TODO: is the top bit being chomped?
 
 		uint32_t rom_offset = fb_word_offset & 0x1fc00; // Preserve A16-10
-		rom_offset |= (fb_word_offset & 0x3f) << 4;		// Move MA5-0 to A9-4
-		rom_offset |= (fb_word_offset & 0x3c0) >> 6;	// Move MA9-6 to A3-0
+		rom_offset |= (fb_word_offset & 0x3f) << 4;     // Move MA5-0 to A9-4
+		rom_offset |= (fb_word_offset & 0x3c0) >> 6;    // Move MA9-6 to A3-0
 		return m_kanji_rom[rom_offset];
 	}
 	const uint32_t word_offset = coordinate_to_word_offset(x, y);
 	return m_vram[plane][word_offset];
 }
 
-template <NewsRopEngineType Engine, int PlaneCount>
+template <news_rop_engine_type Engine, int PlaneCount>
 rgb_t news_cxd1029_family_device<Engine, PlaneCount>::current_dim_color()
 {
 	// Assume darkest dim is 25% brightness (0b11) with 50% (0b10) and 75% (0b01) as the other options.
@@ -658,5 +659,5 @@ rgb_t news_cxd1029_family_device<Engine, PlaneCount>::current_dim_color()
 	return rgb_t(gray_value, gray_value, gray_value);
 }
 
-template class news_cxd1029_family_device<NewsRopEngineType::CXD1029, 1>; // NWB-512
-template class news_cxd1029_family_device<NewsRopEngineType::SBLT, 8>;	  // POP-COLOR
+template class news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>; // NWB-512
+template class news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>;    // POP-COLOR
