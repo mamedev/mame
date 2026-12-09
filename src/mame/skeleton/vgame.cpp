@@ -331,7 +331,7 @@ ROM_END
 // 长毛象 (Cháng Máo Xiàng) (Woolly Mammoth)
 ROM_START( cmx )
 	ROM_REGION( 0x40000, "maincpu", 0 )
-	ROM_LOAD( "internal.bin",  0x00000, 0x40000, NO_DUMP )
+	ROM_LOAD( "v007_internal_256k.bin", 0x00000, 0x40000, CRC(dbd64fdc) SHA1(d85268df7815bba4ac807526e1dcd092c12c7d25) )
 
 	ROM_REGION32_LE( 0x200000, "mainrom", 0 )
 	ROM_LOAD( "s104cn.u8", 0x000000, 0x200000, CRC(17f94060) SHA1(88adb308878e696a59a7954d473ff30711aae6cb) ) // POKER V104CN BY VGAME string in ROM
@@ -341,13 +341,16 @@ ROM_START( cmx )
 
 	ROM_REGION( 0x200000, "oki", 0 )
 	ROM_LOAD( "sp_101f.u24", 0x000000, 0x200000, CRC(571e5951) SHA1(beda2c59b15aa550db5620d967ce4be807c77de6) ) // 1xxxxxxxxxxxxxxxxxxxx = 0x00
+
+	ROM_REGION16_BE( 0x200, "eeprom", 0 )
+	ROM_LOAD( "93c66.u11", 0x000, 0x200, CRC(284deace) SHA1(e7bec795446c7f4e884a3338f12484843829d779) )
 ROM_END
 
 // VGAME-0023-00-AE-1 PCB, CPU marked VGAME-002
 // 变色龙 (Biàn Sè Lóng) (Chameleon)
 ROM_START( bsl )
-	ROM_REGION( 0x40000, "maincpu", 0 )
-	ROM_LOAD( "internal.bin",  0x00000, 0x40000, NO_DUMP )
+	ROM_REGION( 0x80000, "maincpu", 0 )
+	ROM_LOAD( "v002_internal_512k.bin", 0x00000, 0x80000, CRC(40eceae4) SHA1(6feb7185d28bb38f6c17a7204dc52a6cd9564162) )
 
 	ROM_REGION32_LE( 0x200000, "mainrom", 0 )
 	ROM_LOAD( "v304.u8", 0x000000, 0x200000, CRC(73f60865) SHA1(0fe2e420aa2602b374cbfd1962b291f91f3b8e37) ) // POKER V504CN BY VGAME string in ROM
@@ -357,6 +360,9 @@ ROM_START( bsl )
 
 	ROM_REGION( 0x200000, "oki", 0 )
 	ROM_LOAD( "sp.u24", 0x000000, 0x200000, CRC(3730de43) SHA1(75edb8063d3d6d5a97a83ac128871f5c8a650691) ) // label not readable
+
+	ROM_REGION16_BE( 0x200, "eeprom", 0 )
+	ROM_LOAD( "93c66.u11", 0x000, 0x200, CRC(cdb0a0c1) SHA1(37f3727b043e7363c500c94471f2161103d0aba1) )
 ROM_END
 
 ROM_START( cjlddz )
