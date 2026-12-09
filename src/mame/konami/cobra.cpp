@@ -370,6 +370,8 @@ struct cobra_polydata
 {
 	uint32_t alpha_test;
 	uint32_t zmode;
+	bool depth_write;
+	uint32_t blend;
 	uint32_t tex_format;
 	uint32_t tex_address;
 };
@@ -424,7 +426,7 @@ public:
 	void gfx_write_reg(uint64_t data);
 
 	void display(bitmap_rgb32 *bitmap, const rectangle &cliprect);
-	inline rgb_t texture_fetch(uint32_t *texture, int u, int v, int width, int format);
+	inline rgb_t texture_fetch(uint32_t address, int u, int v, int width, int height, int format);
 
 private:
 	cobra_state &m_cobra;
@@ -442,6 +444,7 @@ private:
 
 	uint32_t m_gfx_register_select;
 	std::unique_ptr<uint64_t[]> m_gfx_register;
+	uint64_t m_gfx_display = 0;     // the last value written to the buffer flip register
 
 	uint32_t m_texram_ptr;
 
@@ -535,7 +538,6 @@ public:
 		m_host(*this, "pci:00.0"),
 		m_jvs_host(*this, "jvs_host"),
 		m_dmadac(*this, "dac%u", 1U),
-		m_generic_paletteram_32(*this, "paletteram"),
 		m_main_ram(*this, "main_ram", 0x800000, ENDIANNESS_BIG), // TODO: Verify the physical RAM size.
 		m_sub_ram(*this, "sub_ram"),
 		m_gfx_ram0(*this, "gfx_main_ram_0"),
@@ -557,7 +559,6 @@ public:
 	required_device<mpc105_host_device> m_host;
 	required_device<konppc_jvs_host_device> m_jvs_host;
 	required_device_array<dmadac_sound_device, 2> m_dmadac;
-	required_shared_ptr<uint32_t> m_generic_paletteram_32;
 	memory_share_creator<uint64_t> m_main_ram;
 	required_shared_ptr<uint32_t> m_sub_ram;
 	required_shared_ptr<uint64_t> m_gfx_ram0;
@@ -583,7 +584,6 @@ public:
 	void sub_mainbd_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 	uint32_t sub_psac2_r();
 	uint16_t sub_lan_r(offs_t offset);
-	void sub_psac_palette_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 	void sub_sound_dma_w(offs_t offset, uint32_t data);
 
 	void gfx_fifo0_w(offs_t offset, uint64_t data, uint64_t mem_mask = ~0);
@@ -718,6 +718,43 @@ private:
 	void racjamdx_sub_map(address_map &map) ATTR_COLD;
 };
 
+// the depth compare: the depth buffer holds 1/Z (it interpolates
+// linearly across the screen, Z doesn't), nearer is larger; zmode 7
+// always passes and leaves the depth buffer alone (the 2D drawn over the
+// 3D, Racing Jam DX's car select background); the others (1, 2 and 3
+// seen) as nearer or equal
+bool depth_test(uint32_t zmode, float z, float stored)
+{
+	return (zmode == 7) || (z >= stored);
+}
+
+// the blend mode: source and destination factors in bits 20-23 and 12-15
+// (0 zero, 1 one, 4 source alpha, 5 one minus source alpha, as in OpenGL);
+// 0 (before it is set) blends with the alpha of textures
+void blend_factors(uint32_t blend, bool texture, int a, int &fs, int &fd)
+{
+	int src = (blend >> 20) & 0xf;
+	int dst = (blend >> 12) & 0xf;
+	if (blend == 0)
+	{
+		src = texture ? 4 : 1;
+		dst = texture ? 5 : 0;
+	}
+	auto factor = [a] (int code, int other) -> int
+	{
+		switch (code)
+		{
+			case 0: return 0;
+			case 1: return 256;
+			case 4: return (a == 0xff) ? 256 : a;
+			case 5: return 0xff - a;
+			default: return other;
+		}
+	};
+	fs = factor(src, 256);
+	fd = factor(dst, 0);
+}
+
 void cobra_renderer::render_color_scan(int32_t scanline, const extent_t &extent, const cobra_polydata &extradata, int threadid)
 {
 	uint32_t *const fb = &m_backbuffer->pix(scanline);
@@ -732,14 +769,16 @@ void cobra_renderer::render_color_scan(int32_t scanline, const extent_t &extent,
 	float dgg = extent.param[POLY_G].dpdx;
 	float gb = extent.param[POLY_B].start;
 	float dgb = extent.param[POLY_B].dpdx;
-	[[maybe_unused]] float ga = extent.param[POLY_A].start;
-	[[maybe_unused]] float dga = extent.param[POLY_A].dpdx;
+	float ga = extent.param[POLY_A].start;
+	float dga = extent.param[POLY_A].dpdx;
 
 	uint32_t zmode = extradata.zmode;
+	bool const depth_write = extradata.depth_write;
+	uint32_t blend = extradata.blend;
 
 	for (int x = extent.startx; x < extent.stopx; x++)
 	{
-		if (z <= zb[x] || zmode == 7)
+		if (depth_test(zmode, z, zb[x]))
 		{
 			uint32_t r = (int)(gr);
 			uint32_t g = (int)(gg);
@@ -749,11 +788,21 @@ void cobra_renderer::render_color_scan(int32_t scanline, const extent_t &extent,
 			if (g > 255) g = 255;
 			if (b > 255) b = 255;
 
+			int fs, fd;
+			blend_factors(blend, false, std::clamp(int(ga), 0, 255), fs, fd);
+			if ((fs != 256) || (fd != 0))
+			{
+				r = std::min<uint32_t>(((r * fs) >> 8) + ((((fb[x] >> 16) & 0xff) * fd) >> 8), 255);
+				g = std::min<uint32_t>(((g * fs) >> 8) + ((((fb[x] >> 8) & 0xff) * fd) >> 8), 255);
+				b = std::min<uint32_t>(((b * fs) >> 8) + (((fb[x] & 0xff) * fd) >> 8), 255);
+			}
+
 			r <<= 16;
 			g <<= 8;
 
 			fb[x] = 0xff000000 | r | g | b;
-			zb[x] = z;
+			if (depth_write)
+				zb[x] = z;
 		}
 
 		z += dz;
@@ -764,9 +813,12 @@ void cobra_renderer::render_color_scan(int32_t scanline, const extent_t &extent,
 	}
 }
 
-rgb_t cobra_renderer::texture_fetch(uint32_t *texture, int u, int v, int width, int format)
+rgb_t cobra_renderer::texture_fetch(uint32_t address, int u, int v, int width, int height, int format)
 {
-	uint32_t texel = texture[((v * width) + u) / 2];
+	// the texture repeats (Racing Jam DX's roads and walls)
+	u &= width - 1;
+	v &= height - 1;
+	uint32_t texel = m_texture_ram[(address + (((v * width) + u) / 2)) & 0xfffff];
 
 	if (u & 1)
 	{
@@ -830,13 +882,14 @@ void cobra_renderer::render_texture_scan(int32_t scanline, const extent_t &exten
 
 	uint32_t alpha_test = extradata.alpha_test;
 	uint32_t zmode = extradata.zmode;
+	bool const depth_write = extradata.depth_write;
 	uint32_t tex_format = (extradata.tex_format >> 2) & 0x7;
 
 	for (int x = extent.startx; x < extent.stopx; x++)
 	{
 		int iu, iv;
 
-		if (z <= zb[x] || zmode == 7)
+		if (depth_test(zmode, z, zb[x]))
 		{
 			float oow;
 
@@ -847,25 +900,25 @@ void cobra_renderer::render_texture_scan(int32_t scanline, const extent_t &exten
 
 #if !ENABLE_BILINEAR
 
-			iu = (int)((u * oow) * texture_width) & 0x7ff;
-			iv = (int)((v * oow) * texture_height) & 0x7ff;
+			iu = int(floorf((u * oow) * texture_width));
+			iv = int(floorf((v * oow) * texture_height));
 
-			rgb_t texel = texture_fetch(&m_texture_ram[tex_address], iu, iv, texture_width, tex_format);
+			rgb_t texel = texture_fetch(tex_address, iu, iv, texture_width, texture_height, tex_format);
 
 #else
 
 			float tex_u = (u * oow) * texture_width;
 			float tex_v = (v * oow) * texture_height;
-			iu = (int)(tex_u) & 0x7ff;
-			iv = (int)(tex_v) & 0x7ff;
+			iu = int(floorf(tex_u));
+			iv = int(floorf(tex_v));
 
 			float lerp_u = tex_u - (float)(iu);
 			float lerp_v = tex_v - (float)(iv);
 
-			rgb_t texel00 = texture_fetch(&m_texture_ram[tex_address], iu, iv, texture_width, tex_format);
-			rgb_t texel01 = texture_fetch(&m_texture_ram[tex_address], iu+1, iv, texture_width, tex_format);
-			rgb_t texel10 = texture_fetch(&m_texture_ram[tex_address], iu, iv+1, texture_width, tex_format);
-			rgb_t texel11 = texture_fetch(&m_texture_ram[tex_address], iu+1, iv+1, texture_width, tex_format);
+			rgb_t texel00 = texture_fetch(tex_address, iu, iv, texture_width, texture_height, tex_format);
+			rgb_t texel01 = texture_fetch(tex_address, iu+1, iv, texture_width, texture_height, tex_format);
+			rgb_t texel10 = texture_fetch(tex_address, iu, iv+1, texture_width, texture_height, tex_format);
+			rgb_t texel11 = texture_fetch(tex_address, iu+1, iv+1, texture_width, texture_height, tex_format);
 
 			rgb_t texel = rgbaint_t::bilinear_filter(texel00, texel01, texel10, texel11, (int)(lerp_u * 255), (int)(lerp_v * 255));
 
@@ -883,15 +936,17 @@ void cobra_renderer::render_texture_scan(int32_t scanline, const extent_t &exten
 				int g = (texel.g() * goug) >> 8;
 				int b = (texel.b() * goub) >> 8;
 
-				if (a != 0xff)
+				int fs, fd;
+				blend_factors(extradata.blend, true, a, fs, fd);
+				if ((fs != 256) || (fd != 0))
 				{
 					int fb_r = (fb[x] >> 16) & 0xff;
 					int fb_g = (fb[x] >> 8) & 0xff;
 					int fb_b = fb[x] & 0xff;
 
-					r = ((r * a) >> 8) + ((fb_r * (0xff-a)) >> 8);
-					g = ((g * a) >> 8) + ((fb_g * (0xff-a)) >> 8);
-					b = ((b * a) >> 8) + ((fb_b * (0xff-a)) >> 8);
+					r = ((r * fs) >> 8) + ((fb_r * fd) >> 8);
+					g = ((g * fs) >> 8) + ((fb_g * fd) >> 8);
+					b = ((b * fs) >> 8) + ((fb_b * fd) >> 8);
 				}
 
 				if (r > 255) r = 255;
@@ -902,7 +957,8 @@ void cobra_renderer::render_texture_scan(int32_t scanline, const extent_t &exten
 				g <<= 8;
 
 				fb[x] = 0xff000000 | r | g | b;
-				zb[x] = z;
+				if (depth_write)
+					zb[x] = z;
 			}
 		}
 
@@ -1866,13 +1922,6 @@ void cobra_state::sub_comram_w(offs_t offset, uint32_t data, uint32_t mem_mask)
 	COMBINE_DATA(m_comram[page].get() + offset);
 }
 
-void cobra_state::sub_psac_palette_w(offs_t offset, uint32_t data, uint32_t mem_mask)
-{
-	COMBINE_DATA(&m_generic_paletteram_32[offset]);
-	data = m_generic_paletteram_32[offset];
-	m_palette->set_pen_color(offset, pal5bit(data >> 10), pal5bit(data >> 5), pal5bit(data >> 0));
-}
-
 uint32_t cobra_state::sub_psac2_r()
 {
 	// bits 4-6 follow the video timing (the boot ROM measures the time
@@ -1958,7 +2007,7 @@ void cobra_state::cobra_sub_map(address_map &map)
 	map(0x78080000, 0x7808000f).rw(m_ata, FUNC(ata_interface_device::cs0_swap_r), FUNC(ata_interface_device::cs0_swap_w));
 	map(0x780c0010, 0x780c001f).rw(m_ata, FUNC(ata_interface_device::cs1_swap_r), FUNC(ata_interface_device::cs1_swap_w));
 	map(0x78200000, 0x782000ff).rw(m_k001604, FUNC(k001604_device::reg_r), FUNC(k001604_device::reg_w));              // PSAC registers
-	map(0x78210000, 0x78217fff).ram().w(FUNC(cobra_state::sub_psac_palette_w)).share("paletteram");                      // PSAC palette RAM
+	map(0x78210000, 0x78217fff).ram().w(m_palette, FUNC(palette_device::write32)).share("palette");    // PSAC palette RAM, RRGGBBxx
 	map(0x78220000, 0x7823ffff).rw(m_k001604, FUNC(k001604_device::tile_r), FUNC(k001604_device::tile_w));            // PSAC tile RAM
 	map(0x78240000, 0x7827ffff).rw(m_k001604, FUNC(k001604_device::char_r), FUNC(k001604_device::char_w));            // PSAC character RAM
 	map(0x78280000, 0x782800ff).r(FUNC(cobra_state::sub_lan_r)).nopw();           // LAN controller
@@ -2013,7 +2062,7 @@ void racjamdx_state::racjamdx_sub_map(address_map &map)
 
 void cobra_renderer::display(bitmap_rgb32 *bitmap, const rectangle &cliprect)
 {
-	if (m_gfx_register[0] & 0x4)
+	if (m_gfx_display & 0x4)
 	{
 		copybitmap_trans(*bitmap, *m_framebuffer, 0, 0, cliprect.min_x, cliprect.min_y, cliprect, 0);
 	}
@@ -2030,7 +2079,7 @@ void cobra_renderer::gfx_init()
 	m_gfx_register = std::make_unique<uint64_t[]>(0x3000);
 	m_gfx_register_select = 0;
 
-	float zvalue = 10000000.0f;
+	float zvalue = 0.0f;   // 1/Z: infinitely far
 	m_zbuffer->fill(*(int*)&zvalue, m_framebuffer_size);
 }
 
@@ -2134,12 +2183,14 @@ void cobra_renderer::gfx_write_reg(uint64_t data)
 {
 	switch (m_gfx_register_select)
 	{
-		case 0x0000:
+		case 0x0000:        // Fighting Wu-Shu
+		case 0x0010:        // Racing Jam DX
 		{
+			m_gfx_display = data;
 			copybitmap_trans(*m_framebuffer, *m_backbuffer, 0, 0, 0, 0, m_framebuffer_size, 0);
 			m_backbuffer->fill(0xff000000, m_framebuffer_size);
 
-			float zvalue = 10000000.0f;
+			float zvalue = 0.0f;   // 1/Z: infinitely far
 			m_zbuffer->fill(*(int*)&zvalue, m_framebuffer_size);
 			break;
 		}
@@ -2336,10 +2387,41 @@ void cobra_renderer::gfx_fifo_exec()
 				float vp_center_x   = u2f(m_gfx_gram[0x0009c/4]);
 				float vp_center_y   = u2f(m_gfx_gram[0x000ac/4]);
 
+				// a window (Racing Jam DX's rear view mirror and select screen
+				// views): the clipped [-1, 1] of the vertices maps to it; its
+				// top and bottom are those of the clip rectangle, its left
+				// side the rectangle's left (the right is the left - 1, no
+				// horizontal clip)
+				// HACK: the width of the windows seen, else 4:3
+				// FIXME: find the register that holds the window width
+				uint32_t const clip0 = m_gfx_gram[0x40160/4];
+				uint32_t const clip1 = m_gfx_gram[0x40164/4];
+				if ((vp_width == 0.0f) && (clip0 != 0))
+				{
+					int const x0 = util::sext(clip0 >> 16, 12);
+					int const y0 = clip0 & 0xfff;
+					int const y1 = clip1 & 0xfff;
+					float const half = (y1 - y0 + 1) * 0.5f;
+					float half_width = half * (4.0f / 3.0f);
+					if ((y0 == 16) && (y1 == 63))
+						half_width = 100.0f;    // the mirror, 148-347
+					else if ((y1 - y0) == 127)
+						half_width = (x0 == 8) ? 64.0f : 112.0f;   // the course map 8-135, the 224 wide views
+					vp_width = half_width;
+					vp_center_x = x0 + half_width;
+					vp_height = -half;
+					vp_center_y = y0 + half;
+				}
+
 				if (vp_width == 0.0f)
 				{
 					vp_width = 256.0f;
 					vp_center_x = 256.0f;
+				}
+				if (vp_height == 0.0f)
+				{
+					vp_height = -200.0f;
+					vp_center_y = 200.0f;
 				}
 
 				if (LOG_DRAW_COMMANDS) m_cobra.logerror("--- Draw command %08X %08X ---\n", w1, w2);
@@ -2386,7 +2468,7 @@ void cobra_renderer::gfx_fifo_exec()
 
 					vert[i].x = ((x / z) * vp_width) + vp_center_x;
 					vert[i].y = ((y / z) * vp_height) + vp_center_y;
-					vert[i].p[POLY_Z] = z;
+					vert[i].p[POLY_Z] = 1.0f / z;   // the depth: 1/Z
 					vert[i].p[POLY_W] = w;
 					vert[i].p[POLY_R] = r * 255.0f;
 					vert[i].p[POLY_G] = g * 255.0f;
@@ -2434,6 +2516,11 @@ void cobra_renderer::gfx_fifo_exec()
 
 				extra.alpha_test = m_gfx_gram[0x40198/4] & 0x80000000;
 				extra.zmode = (m_gfx_gram[0x80020/4] >> 17) & 0x7;
+				// the depth mask: 0 for the passes drawn over others without
+				// hiding what is drawn later (Racing Jam DX's car, drawn before
+				// the road, its edges and reflection), zmode 7 neither
+				extra.depth_write = (extra.zmode != 7) && ((m_gfx_gram[0x80120/4] & 0xffff) != 0);
+				extra.blend = m_gfx_gram[0x80050/4];
 				extra.tex_format = m_gfx_gram[(0x2910 + (texture << 7)) / 4];
 				extra.tex_address = (m_gfx_gram[(0x2914 + (texture << 7)) / 4] >> 12) & 0xfffff;
 
@@ -3217,7 +3304,7 @@ void cobra_state::cobra(machine_config &config)
 	m_screen->set_size(1024, 1024);
 	m_screen->set_visarea(40, 511+40, 31, 399+31);
 	m_screen->set_screen_update(FUNC(cobra_state::screen_update_cobra));
-	PALETTE(config, m_palette).set_entries(65536);
+	PALETTE(config, m_palette).set_format(palette_device::RGBx_888, 65536);
 
 	SPEAKER(config, "speaker", 2).front();
 
