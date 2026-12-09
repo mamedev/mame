@@ -63,6 +63,32 @@ license:CC0-1.0
 		</part>
 	</software>
 
+	<software name="drgnlair" supported="no">
+		<description>Dragon Lair</description>
+		<year>1982</year>
+		<publisher>普賢電子 (Fugen Denshi)</publisher>
+		<info name="usage" value="First type MON to access Monitor and L to start loading; when the end of the section is reached, press CTRL+B to go back to BASIC and type CLOAD&quot;DRAGON&quot;, followed by RUN when the code segment is read."/>
+		<info name="alt_title" value="ドラゴンレア"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="22091">
+				<rom name="dragon lair.t88" size="22091" crc="1304e4cd" sha1="9035d29a4e44417a03fc320aa8a7f29068642b32"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="dragprn" supported="no">
+		<description>The Dragon &amp; Princess (v1.2)</description>
+		<year>1982</year>
+		<publisher>光栄マイコンシステム (Koei Micom System)</publisher>
+		<info name="alt_title" value="ドラゴン＆プリンセス"/>
+		<info name="usage" value="Type MON to enter Monitor and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="24862">
+				<rom name="dragon and princess v1.2.t88" size="24862" crc="26a08cf4" sha1="cd96de61468b9a518e2c96cccec6ac9797c53726"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="fanfun" supported="no">
 		<description>Fan Fun</description>
 		<year>1983</year>
@@ -144,6 +170,23 @@ license:CC0-1.0
 		</part>
 	</software>
 
+	<software name="mariosp" supported="no">
+		<description>Mario Bros. Special</description>
+		<year>1984</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Tape read ERROR in 10
+]]></notes>
+		<info name="usage" value="Type CLOAD&quot;*&quot; and then RUN"/>
+		<info name="alt_title" value="マリオブラザーズ スペシャル"/>
+		<info name="serial" value="YB-5006"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="46530">
+				<rom name="mario bros. special.t88" size="46530" crc="737a1f23" sha1="54f2b682ca1ad7c1990638b8da6813148a39520d"/>
+			</dataarea>
+		</part>
+	</software>
+
 <!-- 600bauds, so that it's N-BASIC, but syntax error at RUN -->
 	<software name="plazmali" supported="no">
 		<description>Plazma Line</description>
@@ -192,7 +235,7 @@ license:CC0-1.0
 	<software name="starques" supported="no">
 		<description>Star Quest</description>
 		<year>1982</year>
-		<publisher>フゲン電子 (Fugen Denshi)</publisher>
+		<publisher>普賢電子 (Fugen Denshi)</publisher>
 		<info name="usage" value="Type CLOAD&quot;STAR and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="26620">

@@ -21,6 +21,24 @@ Titles, serial #s, publishers and release dates taken from:
 
 <softwarelist name="fm7_cass" description="Fujitsu FM-7 cassettes">
 
+	<software name="2_cobmar">
+		<description>Cobra Hunter + Marine Attack</description>
+		<year>1984</year>
+		<publisher>クロスメディアソフト (Cross Media Soft)</publisher>
+		<info name="serial" value="F-1001 ~ F-1002"/>
+		<info name="alt_title" value="コブラハンター / マリーン・アタック"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="10038444">
+				<rom name="cobra hunter.wav" size="10038444" crc="1c9d4efa" sha1="b70e58496d1689f33d6118d1dd870870fd60ff69"/>
+			</dataarea>
+		</part>
+		<part name="cass2" interface="fm7_cass">
+			<dataarea name="cass" size="10505644">
+				<rom name="marine attack.wav" size="10505644" crc="96b8c3ef" sha1="74fd2192e0399b5e435d0f3d17f6801f0b450f72"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="3dufo">
 		<description>3D UFO</description>
 		<year>1984</year>
@@ -740,6 +758,19 @@ Titles, serial #s, publishers and release dates taken from:
 		<part name="cass1" interface="fm7_cass">
 			<dataarea name="cass" size="400880">
 				<rom name="gala.t77" size="400880" crc="1fb3ba9f" sha1="d70de0bb8fdc66de4aec8781df7bb1f98f41682e"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="goldswrd">
+		<description>The Golden Sword</description>
+		<year>1984</year>
+		<publisher>ポニカ (Pony Canyon)</publisher>
+		<info name="serial" value="K28M5053"/>
+		<info name="alt_title" value="黄金の剣"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="3561474">
+				<rom name="the golden sword.t77" size="3561474" crc="2b54b9f1" sha1="7873fc095c4f4aecbfafa56c630d318b6907cf6f"/>
 			</dataarea>
 		</part>
 	</software>

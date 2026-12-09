@@ -98,11 +98,12 @@ CHECK SUM ERROR, boots with Z80 clock set at 3.2 MHz (80%)
 
 <!-- !Games -->
 
+	<!-- This was a dual system release. This is side A of the tape having the MZ2000 version on side B -->
 	<software name="vosque" supported="no">
 		<description>Vosque</description>
-		<year>19??</year>
-		<!-- TODO: from title, check spelling on tape cover -->
-		<publisher>d.B Soft</publisher>
+		<year>1983</year>
+		<publisher>デービーソフト (dB-Soft)</publisher>
+		<info name="alt_title" value="ボスク"/>
 		<notes><![CDATA[
 CHECK SUM ERROR, boots with Z80 clock set at 3.2 MHz (80%)
 ]]></notes>
