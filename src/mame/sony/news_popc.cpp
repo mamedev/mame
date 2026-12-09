@@ -29,6 +29,7 @@
  */
 
 #include "emu.h"
+
 #include "news_popc.h"
 
 #define LOG_CTRL (1U << 1)
@@ -44,7 +45,7 @@ DEFINE_DEVICE_TYPE(NEWS_POPC, news_popc_device, "popc", "Sony popNEWS Color Fram
 
 // According to the doc, bit 6 = 1 means color framebuffer, but the kernel and ROM expect bit 7 to be 1 as well.
 // Bit 5, version, is 0 for DSC-008
-news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<NewsRopEngineType::SBLT, 8>(mconfig, NEWS_POPC, tag, owner, clock, 1024, 1024, 0xc0),
+news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>(mconfig, NEWS_POPC, tag, owner, clock, 1024, 1024, 0xc0),
 																												 m_nwp_515(*this, "nwp_515"),
 																												 m_ramdac(*this, "ramdac"),
 																												 m_crtc(*this, "crtc")
@@ -121,13 +122,14 @@ void news_popc_device::device_add_mconfig(machine_config &config)
 	// HD6445 CRTC
 	HD6345(config, m_crtc, 64.0_MHz_XTAL / 16);
 	m_crtc->out_vsync_callback().set([this](int state)
-									 {
-										if (state)
-										{
-											// TODO: does this clear automatically? Probably not
-											m_state.vsync = state;
-											update_irq();
-										} });
+	{
+		if (state)
+		{
+			// TODO: does this clear automatically? Probably not
+			m_state.vsync = state;
+			update_irq();
+		}
+	});
 	m_crtc->set_char_width(16);
 	m_crtc->set_show_border_area(false);
 }
@@ -285,7 +287,7 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 		LOGMASKED(LOG_ROP, "\tset plane %d function -> %s (0x%x)\n", target_plane, RASTER_OPS[opcode], opcode);
 		break;
 	}
-	case 0x2:					 // ROP Mask
+	case 0x2:                    // ROP Mask
 		m_state.rop_mask = data; // TODO: use this
 		LOGMASKED(LOG_ROP, "\tset ROP mask -> 0x%x\n", data);
 		break;
@@ -296,7 +298,7 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 		m_state.x_direction = BIT(data, 2); // Copy/PCopy modes only
 		m_state.y_direction = BIT(data, 3); // Copy/PCopy modes only
 		m_state.mask_active = BIT(data, 4); // Copy/PCopy/HWrite modes only
-		m_state.row_fill = BIT(data, 5);	// Copy/PCopy/HWrite modes only
+		m_state.row_fill = BIT(data, 5);    // Copy/PCopy/HWrite modes only
 
 		const uint8_t operation = BIT(data, 6, 2);
 		if (operation == 0)
@@ -326,12 +328,12 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 
 		static constexpr std::string_view operations[] = {"fb->fb", "plane->fb", "hb->fb", "fb->hb"};
 		LOGMASKED(LOG_ROP, "\tconfig = %s%s%s%s%s%s\n",
-				  m_state.row_fill ? "rowfill " : "",
-				  m_state.y_direction ? "yfwd " : "yrev ",
-				  m_state.x_direction ? "xfwd " : "xrev ",
-				  m_state.pixel_mode ? "pixel " : "word ",
-				  m_state.mask_active ? "mask " : "",
-				  operations[operation]);
+				m_state.row_fill ? "rowfill " : "",
+				m_state.y_direction ? "yfwd " : "yrev ",
+				m_state.x_direction ? "xfwd " : "xrev ",
+				m_state.pixel_mode ? "pixel " : "word ",
+				m_state.mask_active ? "mask " : "",
+				operations[operation]);
 		if (m_state.mask_active)
 			fatalerror("mask active not implemented");
 		break;

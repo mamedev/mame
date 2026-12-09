@@ -27,8 +27,9 @@
  *   - WSC-SBLT family "continue" mode, which I have found no way to activate
  */
 
-#include "news_cxd1029_engine.h"
 #include "emu.h"
+
+#include "news_cxd1029_engine.h"
 
 #define LOG_CTRL (1U << 1)
 #define LOG_ROP (1U << 2)

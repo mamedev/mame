@@ -12,7 +12,7 @@
 
 #include "screen.h"
 
-class nwb_512_device : public news_cxd1029_family_device<NewsRopEngineType::CXD1029, 1>
+class nwb_512_device : public news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>
 {
 public:
 	nwb_512_device(const machine_config &mconfig, const char *tag, device_t *owner) : nwb_512_device(mconfig, tag, owner, 0)

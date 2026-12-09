@@ -33,6 +33,7 @@
  */
 
 #include "emu.h"
+
 #include "nwb_512.h"
 
 #define LOG_CTRL (1U << 1)
@@ -46,7 +47,7 @@ DEFINE_DEVICE_TYPE(NWB_512, nwb_512_device, "nwb_512", "Sony NWB-512 monochrome 
 
 // The framebuffer font is only rendered properly if bit 5 is set.
 // This might be some kind of ID or revision flag for the Kanji ROM (or the framebuffer as a whole).
-nwb_512_device::nwb_512_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<NewsRopEngineType::CXD1029, 1>(mconfig, NWB_512, tag, owner, clock, 2048, 2048, 0x20),
+nwb_512_device::nwb_512_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>(mconfig, NWB_512, tag, owner, clock, 2048, 2048, 0x20),
 																											 m_nwp_512d(*this, "nwp_512d")
 {
 }
@@ -119,8 +120,8 @@ void nwb_512_device::device_add_mconfig(machine_config &config)
 	// 1106 total horizontal clocks calculated to give ~59.97 Hz refresh
 	SCREEN(config, m_nwp_512d);
 	m_nwp_512d->set_raw(70.7_MHz_XTAL,
-						1106, 0, HORIZONTAL,
-						1066, 0, VERTICAL);
+			1106, 0, HORIZONTAL,
+			1066, 0, VERTICAL);
 	m_nwp_512d->set_physical_aspect(4, 5); // portrait mode CRT, square-ish pixels/~4:5 ratio assumed
 	m_nwp_512d->set_screen_update(FUNC(nwb_512_device::screen_update));
 }
@@ -207,7 +208,7 @@ void nwb_512_device::limit_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 	// The read/write bits seem to be set here in a slightly different way from the DSC-008.
 	// This behavior is an educated guess based on what iopboot, mrx, the NWS-800 monitor, and NWS-3800 monitor expect.
 	const bool write_op_start = execution_requested(offset);
-	m_state.fb_write = write_op_start;								// A14 = start write op
+	m_state.fb_write = write_op_start;                              // A14 = start write op
 	m_state.fb_read = !write_op_start || (offset & (0x10000 >> 1)); // A14 clear = read only, otherwise read source type from A16 if writing
 
 	m_state.limit_x = x_address(data);
@@ -243,11 +244,11 @@ void nwb_512_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_mas
 	}
 
 	LOGMASKED(LOG_ROP, "\t%s%s%s%s%s\n",
-			  m_state.row_fill ? "rowfill " : "",
-			  m_state.y_direction ? "yfwd " : "yrev ",
-			  m_state.x_direction ? "xfwd " : "xrev ",
-			  m_state.pixel_mode ? "pixel " : "word ",
-			  load_rop_function ? util::string_format("func=0x%x/%s", m_state.rop_function[0], RASTER_OPS[m_state.rop_function[0]]) : "");
+			m_state.row_fill ? "rowfill " : "",
+			m_state.y_direction ? "yfwd " : "yrev ",
+			m_state.x_direction ? "xfwd " : "xrev ",
+			m_state.pixel_mode ? "pixel " : "word ",
+			load_rop_function ? util::string_format("func=0x%x/%s", m_state.rop_function[0], RASTER_OPS[m_state.rop_function[0]]) : "");
 }
 
 void nwb_512_device::pixel_w(offs_t offset, uint16_t data, uint16_t mem_mask)
@@ -286,26 +287,26 @@ uint16_t nwb_512_device::fifo_r(offs_t offset, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_DATA, "(%s) fifo_r(0x%x, 0x%x)\n", machine().describe_context(), offset, mem_mask);
 	check_mem_mask(mem_mask);
-	return news_cxd1029_family_device<NewsRopEngineType::CXD1029, 1>::fifo_r();
+	return news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>::fifo_r();
 }
 
 void nwb_512_device::fifo_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	check_mem_mask(mem_mask);
-	news_cxd1029_family_device<NewsRopEngineType::CXD1029, 1>::fifo_w(data);
+	news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>::fifo_w(data);
 }
 
 void nwb_512_device::reset_state()
 {
-	news_cxd1029_family_device<NewsRopEngineType::CXD1029, 1>::reset_state();
+	news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>::reset_state();
 	m_state.plane_mask = 0x1; // Monochrome FB always has its only plane active
 }
 
 ROM_START(nwb_512)
 // NWB-512 Kanji ROM
 ROM_REGION32_BE(0x40000, "krom", 0)
-	ROM_LOAD16_BYTE("hn62301ap-aa1.ic128", 0x0000, 0x20000, CRC(3eaa0dbc) SHA1(9c4e66cc122fd60963f51649c945cdfc39f230eb))
-	ROM_LOAD16_BYTE("hn62301ap-aa2.ic127", 0x0001, 0x20000, CRC(b8705af7) SHA1(915333f082ecbfee512f1166fc38d9dd29dcaf26))
+ROM_LOAD16_BYTE("hn62301ap-aa1.ic128", 0x0000, 0x20000, CRC(3eaa0dbc) SHA1(9c4e66cc122fd60963f51649c945cdfc39f230eb))
+ROM_LOAD16_BYTE("hn62301ap-aa2.ic127", 0x0001, 0x20000, CRC(b8705af7) SHA1(915333f082ecbfee512f1166fc38d9dd29dcaf26))
 ROM_END
 
 const tiny_rom_entry *nwb_512_device::device_rom_region() const

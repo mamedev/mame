@@ -10,11 +10,11 @@
 
 #include "news_cxd1029_engine.h"
 
+#include "screen.h"
 #include "video/bt45x.h"
 #include "video/mc6845.h"
-#include "screen.h"
 
-class news_popc_device : public news_cxd1029_family_device<NewsRopEngineType::SBLT, 8>
+class news_popc_device : public news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>
 {
 public:
 	news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner) : news_popc_device(mconfig, tag, owner, 0)
