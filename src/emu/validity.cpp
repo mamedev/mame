@@ -22,6 +22,7 @@
 #include "unicode.h"
 
 #include <cctype>
+#include <cstring>
 #include <sstream>
 #include <type_traits>
 #include <typeinfo>
@@ -2606,7 +2607,14 @@ void validity_checker::validate_condition(const ioport_condition &condition, dev
 
 	// resolve the tag, then find a matching port
 	if (m_ioport_set.find(device.subtag(condition.tag())) == m_ioport_set.end())
-		osd_printf_error("Condition referencing non-existent ioport tag '%s'\n", condition.tag());
+	{
+		if (!std::strchr(condition.tag(), ':')) // ports for subdevices aren't visible here
+			osd_printf_error("Condition referencing non-existent ioport tag '%s'\n", condition.tag());
+	}
+
+	// conditions with no mask bits set don't make sense
+	if (!condition.mask())
+		osd_printf_error("Condition mask referencing ioport tag '%s' has empty mask\n", condition.tag());
 }
 
 

@@ -729,10 +729,10 @@ static INPUT_PORTS_START( midvunit )
 	PORT_BIT( 0x0080, IP_ACTIVE_LOW, IPT_COIN3 )
 	PORT_BIT( 0x0100, IP_ACTIVE_LOW, IPT_VOLUME_DOWN )
 	PORT_BIT( 0x0200, IP_ACTIVE_LOW, IPT_VOLUME_UP )
-	PORT_BIT( 0x0400, IP_ACTIVE_HIGH, IPT_BUTTON8 ) PORT_NAME("4th Gear") PORT_CONDITION("CONF", 0x04, EQUALS, 0x00) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 4)
-	PORT_BIT( 0x0800, IP_ACTIVE_HIGH, IPT_BUTTON7 ) PORT_NAME("3rd Gear") PORT_CONDITION("CONF", 0x04, EQUALS, 0x00) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 3)
-	PORT_BIT( 0x1000, IP_ACTIVE_HIGH, IPT_BUTTON6 ) PORT_NAME("2nd Gear") PORT_CONDITION("CONF", 0x04, EQUALS, 0x00) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 2)
-	PORT_BIT( 0x2000, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("1st Gear") PORT_CONDITION("CONF", 0x04, EQUALS, 0x00) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 1)
+	PORT_BIT( 0x0400, IP_ACTIVE_HIGH, IPT_BUTTON8 ) PORT_NAME("4th Gear") HSHIFT_CONDITION_H("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 4)
+	PORT_BIT( 0x0800, IP_ACTIVE_HIGH, IPT_BUTTON7 ) PORT_NAME("3rd Gear") HSHIFT_CONDITION_H("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 3)
+	PORT_BIT( 0x1000, IP_ACTIVE_HIGH, IPT_BUTTON6 ) PORT_NAME("2nd Gear") HSHIFT_CONDITION_H("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 2)
+	PORT_BIT( 0x2000, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("1st Gear") HSHIFT_CONDITION_H("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 1)
 	PORT_BIT( 0x4000, IP_ACTIVE_LOW, IPT_COIN4 )
 	PORT_BIT( 0x8000, IP_ACTIVE_LOW, IPT_UNUSED )
 
@@ -755,12 +755,10 @@ static INPUT_PORTS_START( midvunit )
 	PORT_START("BRAKE")     // brake pedal
 	PORT_BIT( 0xff, 0x00, IPT_PEDAL2 ) PORT_SENSITIVITY(25) PORT_KEYDELTA(20)
 
-	PORT_INCLUDE( midway_shifter )
-
 	PORT_START("FAKE")
-	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_BUTTON9 ) PORT_NAME("Neutral Gear") PORT_CONDITION("CONF", 0x07, EQUALS, 0x01) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 0)
-	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("Shift Down")   PORT_CONDITION("CONF", 0x04, EQUALS, 0x04) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::shift_button), 0)
-	PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_BUTTON6 ) PORT_NAME("Shift Up")     PORT_CONDITION("CONF", 0x04, EQUALS, 0x04) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::shift_button), 1)
+	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_BUTTON9 ) PORT_NAME("Neutral Gear") HSHIFT_CONDITION_N("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 0)
+	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("Shift Down")   HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 0)
+	PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_BUTTON6 ) PORT_NAME("Shift Up")     HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 1)
 INPUT_PORTS_END
 
 
@@ -1160,7 +1158,7 @@ void midvunit_state::midvunit(machine_config &config)
 
 	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_1);
 
-	MIDWAY_SHIFTER(config, m_shifter);
+	HSHIFT_HELPER(config, m_shifter);
 
 	ADC0844(config, m_adc);
 	m_adc->intr_callback().set_inputline("maincpu", 3);

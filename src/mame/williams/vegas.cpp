@@ -273,8 +273,8 @@
 
 #include "emu.h"
 
-#include "midway_shifter.h"
 #include "midwayic.h"
+#include "hshift_helper.h"
 
 #include "dcs.h"
 
@@ -398,7 +398,7 @@ private:
 	required_device<smc91c94_device> m_ethernet;
 	required_device<dcs_audio_device> m_dcs;
 	required_device<midway_ioasic_device> m_ioasic;
-	optional_device<midway_shifter_device> m_shifter;
+	optional_device<hshift_helper_device> m_shifter;
 	optional_device<ns16550_device> m_uart1;
 	optional_device<ns16550_device> m_uart2;
 
@@ -1666,19 +1666,17 @@ static INPUT_PORTS_START( sf2049 )
 	PORT_BIT( 0x0004, IP_ACTIVE_LOW, IPT_BUTTON11 ) PORT_NAME("View 3")
 	PORT_BIT( 0x0008, IP_ACTIVE_LOW, IPT_BUTTON12 ) PORT_NAME("Music")
 	PORT_BIT( 0x0070, IP_ACTIVE_HIGH, IPT_CUSTOM) PORT_CUSTOM_MEMBER(FUNC(vegas_state::keypad_r))
-	PORT_BIT( 0x0f00, IP_ACTIVE_HIGH, IPT_CUSTOM) PORT_CUSTOM_DEVICE_MEMBER("shifter", FUNC(midway_shifter_device::gears_r))
+	PORT_BIT( 0x0f00, IP_ACTIVE_HIGH, IPT_CUSTOM) PORT_CUSTOM_DEVICE_MEMBER("shifter", FUNC(hshift_helper_device::gears_r))
 	PORT_BIT( 0xf080, IP_ACTIVE_LOW, IPT_UNUSED )
 
-	PORT_INCLUDE( midway_shifter )
-
 	PORT_START("GEAR")
-	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON4 ) PORT_NAME("1st Gear") PORT_CONDITION("CONF", 0x04, EQUALS, 0x00) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 1)
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("2nd Gear") PORT_CONDITION("CONF", 0x04, EQUALS, 0x00) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 2)
-	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_BUTTON6 ) PORT_NAME("3rd Gear") PORT_CONDITION("CONF", 0x04, EQUALS, 0x00) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 3)
-	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_BUTTON7 ) PORT_NAME("4th Gear") PORT_CONDITION("CONF", 0x04, EQUALS, 0x00) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 4)
-	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON13 ) PORT_NAME("Neutral Gear") PORT_CONDITION("CONF", 0x07, EQUALS, 0x01) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 0)
-	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_BUTTON4 ) PORT_NAME("Shift Down") PORT_CONDITION("CONF", 0x04, EQUALS, 0x04) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::shift_button), 0)
-	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("Shift Up") PORT_CONDITION("CONF", 0x04, EQUALS, 0x04) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::shift_button), 1)
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON4 )  PORT_NAME("1st Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 1)
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON5 )  PORT_NAME("2nd Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 2)
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_BUTTON6 )  PORT_NAME("3rd Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 3)
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_BUTTON7 )  PORT_NAME("4th Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 4)
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON13 ) PORT_NAME("Neutral Gear") HSHIFT_CONDITION_N("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 0)
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_BUTTON4 )  PORT_NAME("Shift Down")   HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 0)
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON5 )  PORT_NAME("Shift Up")     HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 1)
 
 	PORT_START("KEYPAD")
 	PORT_BIT(0x0200, IP_ACTIVE_LOW, IPT_KEYPAD) PORT_CHAR(UCHAR_MAMEKEY(1_PAD)) PORT_CODE(KEYCODE_1_PAD)
@@ -1767,19 +1765,17 @@ static INPUT_PORTS_START( cartfury )
 	PORT_BIT( 0x0020, IP_ACTIVE_LOW, IPT_BUTTON10 ) PORT_NAME("View 2")
 	PORT_BIT( 0x0040, IP_ACTIVE_LOW, IPT_BUTTON11 ) PORT_NAME("View 3")
 	PORT_BIT( 0x0080, IP_ACTIVE_LOW, IPT_BUTTON12 ) PORT_NAME("Boost")
-	PORT_BIT( 0x0f00, IP_ACTIVE_HIGH, IPT_CUSTOM) PORT_CUSTOM_DEVICE_MEMBER("shifter", FUNC(midway_shifter_device::gears_r))
+	PORT_BIT( 0x0f00, IP_ACTIVE_HIGH, IPT_CUSTOM) PORT_CUSTOM_DEVICE_MEMBER("shifter", FUNC(hshift_helper_device::gears_r))
 	PORT_BIT( 0xf000, IP_ACTIVE_LOW, IPT_UNUSED)
 
-	PORT_INCLUDE( midway_shifter )
-
 	PORT_START("GEAR")
-	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON4 ) PORT_NAME("1st Gear") PORT_CONDITION("CONF", 0x04, EQUALS, 0x00) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 1)
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("2nd Gear") PORT_CONDITION("CONF", 0x04, EQUALS, 0x00) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 2)
-	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_BUTTON6 ) PORT_NAME("3rd Gear") PORT_CONDITION("CONF", 0x04, EQUALS, 0x00) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 3)
-	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_BUTTON7 ) PORT_NAME("4th Gear") PORT_CONDITION("CONF", 0x04, EQUALS, 0x00) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 4)
-	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON13 ) PORT_NAME("Neutral Gear") PORT_CONDITION("CONF", 0x07, EQUALS, 0x01) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::gear_button), 0)
-	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_BUTTON4 ) PORT_NAME("Shift Down") PORT_CONDITION("CONF", 0x04, EQUALS, 0x04) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::shift_button), 0)
-	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("Shift Up") PORT_CONDITION("CONF", 0x04, EQUALS, 0x04) PORT_CHANGED_MEMBER("shifter", FUNC(midway_shifter_device::shift_button), 1)
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON4 )  PORT_NAME("1st Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 1)
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON5 )  PORT_NAME("2nd Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 2)
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_BUTTON6 )  PORT_NAME("3rd Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 3)
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_BUTTON7 )  PORT_NAME("4th Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 4)
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON13 ) PORT_NAME("Neutral Gear") HSHIFT_CONDITION_N("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 0)
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_BUTTON4 )  PORT_NAME("Shift Down")   HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 0)
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON5 )  PORT_NAME("Shift Up")     HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 1)
 
 	PORT_MODIFY("AN.0")
 	PORT_BIT( 0xff, 0x80, IPT_PADDLE ) PORT_NAME("Steering") PORT_MINMAX(0x10, 0xf0) PORT_SENSITIVITY(25) PORT_KEYDELTA(20)
@@ -2228,7 +2224,7 @@ void vegas_state::sf2049(machine_config &config)
 {
 	denver(config);
 
-	MIDWAY_SHIFTER(config, m_shifter).set_initial_gear(1);
+	HSHIFT_HELPER(config, m_shifter);
 
 	SPEAKER(config, "speaker", 5).front().headrest_left(2).headrest_right(3).backrest(4);
 
@@ -2260,7 +2256,7 @@ void vegas_state::sf2049se(machine_config &config)
 {
 	denver(config);
 
-	MIDWAY_SHIFTER(config, m_shifter).set_initial_gear(1);
+	HSHIFT_HELPER(config, m_shifter);
 
 	SPEAKER(config, "speaker", 5).front().headrest_left(2).headrest_right(3).backrest(4);
 
@@ -2292,7 +2288,7 @@ void vegas_state::sf2049te(machine_config &config)
 {
 	denver(config);
 
-	MIDWAY_SHIFTER(config, m_shifter).set_initial_gear(1);
+	HSHIFT_HELPER(config, m_shifter);
 
 	SPEAKER(config, "speaker", 5).front().headrest_left(2).headrest_right(3).backrest(4);
 
@@ -2324,7 +2320,7 @@ void vegas_state::cartfury(machine_config &config)
 {
 	vegasv3(config);
 
-	MIDWAY_SHIFTER(config, m_shifter).set_initial_gear(1);
+	HSHIFT_HELPER(config, m_shifter);
 
 	SPEAKER(config, "speaker", 2).front();
 

@@ -1908,7 +1908,7 @@ void upd7220_device::update_graphics(bitmap_rgb32 &bitmap, const rectangle &clip
 					int yval = (y*zoom)+z + (bsy + m_vbp);
 					// pc9801:duel sets up bitmap layer with height 384 vs. 400 of text layer
 					// so we scissor here, interlace wants it bumped x2 (microbx2)
-					if(yval >= cliprect.top() && yval <= cliprect.bottom() && (yval - m_vbp) < m_al << interlace)
+					if(cliprect.containsy(yval) && (yval - m_vbp) < (m_al << interlace))
 						draw_graphics_line(bitmap, addr, yval, wd, pitch_shift);
 				}
 			}
