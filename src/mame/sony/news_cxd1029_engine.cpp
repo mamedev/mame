@@ -27,8 +27,8 @@
  *   - WSC-SBLT family "continue" mode, which I have found no way to activate
  */
 
-#include "emu.h"
 #include "news_cxd1029_engine.h"
+#include "emu.h"
 
 #define LOG_CTRL (1U << 1)
 #define LOG_ROP (1U << 2)
@@ -66,16 +66,15 @@ void news_cxd1029_family_device<Engine, PlaneCount>::pixel_w(uint16_t data)
 
 	const uint32_t word_offset = coordinate_to_word_offset(m_state.destination_x, m_state.destination_y);
 	const uint16_t x_bit = x_to_pixel_offset(m_state.destination_x);
-	execute_with_mask([&](plane_id plane)
-					  {
-						const uint8_t destination = BIT(m_vram[plane][word_offset], x_bit);
+	execute_with_planemask([&](plane_id plane)
+			{
+				const uint8_t destination = BIT(m_vram[plane][word_offset], x_bit);
+				const bool new_state = execute_rop(m_state.rop_function[plane], data, destination) & 1;
 
-						// Use the result of the ROP engine before setting the pixel
-						const bool new_state = execute_rop(m_state.rop_function[plane], data, destination) & 1;
-						// LOGMASKED(LOG_DATA, "pixel_w(0x%x, 0x%x) => Change (0x%x, 0x%x) from %u to %u\n", offset, data, x, y, destination, new_state ? 1u : 0u);
-						uint16_t pixel = m_vram[plane][word_offset];
-						pixel = (pixel & ~(1U << x_bit)) | ((new_state ? 1U : 0U) << x_bit);
-						m_vram[plane][word_offset] = pixel; });
+				uint16_t pixel = m_vram[plane][word_offset];
+				pixel = (pixel & ~(1U << x_bit)) | ((new_state ? 1U : 0U) << x_bit);
+				m_vram[plane][word_offset] = pixel;
+			});
 }
 
 template <NewsRopEngineType Engine, int PlaneCount>
@@ -171,10 +170,11 @@ void news_cxd1029_family_device<Engine, PlaneCount>::fifo_w(uint16_t data)
 		// I haven't found any evidence to the contrary.
 		while (m_state.dest_words_left > 0)
 		{
-			execute_with_mask([&](plane_id plane)
-							  {
+			execute_with_planemask([&](plane_id plane)
+					{
 						const uint16_t shifted_data = shift(plane, data);
-						rop(plane, shifted_data); });
+						rop(plane, shifted_data);
+					});
 			// Advance ROCC state
 			m_state.advance_dxa();
 			m_state.advance_sxa();
@@ -301,8 +301,10 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 			{
 				LOGMASKED(LOG_DATA, "fb->fb: sx = 0x%x sy = 0x%x\n", m_state.current_source_x, m_state.source_y);
 				std::array<uint16_t, PlaneCount> source_data;
-				execute_with_mask([this, &source_data](plane_id plane)
-								  { source_data[plane] = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, m_state.source_is_rom); });
+				execute_with_planemask([this, &source_data](plane_id plane)
+						{
+							source_data[plane] = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, m_state.source_is_rom);
+						});
 				rop_cycle(source_data);
 				LOGMASKED(LOG_DATA, "fb->fb: YC = 0x%x\n", m_state.limit_y);
 			}
@@ -431,8 +433,10 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16
 	if (m_state.prime_pending)
 	{
 		// If the source is ahead of the destination (in the scan direction), we need to prime the shifter so carry is correct.
-		execute_with_mask([this, source_data](plane_id plane)
-						  { shift(plane, source_data[plane]); });
+		execute_with_planemask([this, source_data](plane_id plane)
+				{
+					shift(plane, source_data[plane]);
+				});
 		m_state.prime_pending = false;
 		m_state.advance_sxa();
 
@@ -440,8 +444,10 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16
 		{
 			// In this case, the prime has to be written directly, because the row consisted of one source word and one destination word
 			// which still triggers the priming mechanism (/PRED), as the applied shift is still needed to align the source data properly.
-			execute_with_mask([this](plane_id plane)
-							  { rop(plane, m_state.carry[plane]); });
+			execute_with_planemask([this](plane_id plane)
+					{
+						rop(plane, m_state.carry[plane]);
+					});
 			// Advance ROCC state
 			m_state.advance_dxa();
 			m_state.advance_sxa();
@@ -456,10 +462,11 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16
 		return;
 	}
 
-	execute_with_mask([this, source_data](plane_id plane)
-					  {
-			uint16_t source = shift(plane, source_data[plane]);
-			rop(plane, source); });
+	execute_with_planemask([this, source_data](plane_id plane)
+			{
+				uint16_t source = shift(plane, source_data[plane]);
+				rop(plane, source);
+			});
 
 	// Advance ROCC state
 	m_state.advance_dxa();
@@ -467,10 +474,10 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16
 
 	if (m_state.source_words_left == 0 && m_state.dest_words_left > 0)
 	{
-		execute_with_mask([this](plane_id plane)
-						  {
-							  rop(plane, m_state.carry[plane]); // shifter remainder as the transaction is complete, nothing further from the source
-						  });
+		execute_with_planemask([this](plane_id plane)
+				{
+					rop(plane, m_state.carry[plane]); // shifter remainder as the transaction is complete, nothing further from the source
+				});
 		// Advance ROCC state
 		m_state.advance_dxa();
 		m_state.advance_sxa();
