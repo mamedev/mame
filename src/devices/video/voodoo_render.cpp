@@ -223,6 +223,30 @@ inline s32 ATTR_FORCE_INLINE compute_lodbase(s64 dsdx, s64 dsdy, s64 dtdx, s64 d
 }
 
 
+//-------------------------------------------------
+//  compute_footprint_lod - compute the LOD of a
+//  perspective-corrected pixel from its texel
+//  footprint
+//-------------------------------------------------
+
+inline s32 ATTR_FORCE_INLINE compute_footprint_lod(double iters, double itert, double iterw, double dsdx, double dsdy, double dtdx, double dtdy, double dwdx, double dwdy)
+{
+	// the texel coordinate is s = S/W (S and W iterated as 32.32), so by the
+	// quotient rule ds/dx = (dS/dx * W - S * dW/dx) / W^2, and the same for t
+	// and in Y; taking only log2(|dS/dx|) - log2(W) drops the S * dW/dx term,
+	// which picks LODs that are much too coarse when the texture coordinates
+	// are far from the texture's origin
+	double const sx = dsdx * iterw - iters * dwdx;
+	double const tx = dtdx * iterw - itert * dwdx;
+	double const sy = dsdy * iterw - iters * dwdy;
+	double const ty = dtdy * iterw - itert * dwdy;
+
+	// pick whichever is larger; the log of its square root is half the log of
+	// the squared length, less the log of W^4
+	return (fast_log2(std::max(sx * sx + tx * tx, sy * sy + ty * ty)) - 2 * fast_log2(iterw * iterw)) / 2;
+}
+
+
 
 //**************************************************************************
 //  RASTERIZER PARAMS
@@ -919,9 +943,7 @@ inline rgbaint_t ATTR_FORCE_INLINE rasterizer_texture::fetch_texel(reg_texture_m
 		s = s32(iters * recip);
 		t = s32(itert * recip);
 
-		// compute the log2 of the non-reciprocal W value; negating it gives
-		// the log2 of the reciprocal, so we subtract instead of add it
-		lod -= fast_log2(iterw, 32);
+		// the LOD was computed per pixel by the caller (compute_footprint_lod)
 	}
 	else
 	{
@@ -1146,12 +1168,17 @@ inline rgbaint_t ATTR_FORCE_INLINE rasterizer_texture::combine_texture(reg_textu
 			break;
 	}
 
+	// in trilinear mode the blends are reversed when the integer LOD is odd:
+	// with the even and odd LODs split across the TMUs, the TMU that blends
+	// holds the coarser of the two levels at odd LODs
+	u32 const reverse = texmode.trilinear() & BIT(lod, 8);
+
 	// reverse the RGB blend
-	if (!texmode.tc_reverse_blend())
+	if (texmode.tc_reverse_blend() == reverse)
 		blend_factor.xor_imm_rgba(0, 0xff, 0xff, 0xff);
 
 	// reverse the alpha blend
-	if (!texmode.tca_reverse_blend())
+	if (texmode.tca_reverse_blend() == reverse)
 		blend_factor.xor_imm_rgba(0xff, 0, 0, 0);
 
 	blend_factor.add_imm(1);
@@ -2344,7 +2371,7 @@ void voodoo_renderer::rasterizer(s32 y, const voodoo_renderer::extent_t &extent,
 			rgbaint_t texel(0);
 			if (GenericFlags & rasterizer_params::GENERIC_TEX1)
 			{
-				s32 lod1 = lodbase1;
+				s32 lod1 = texmode1.enable_perspective() ? compute_footprint_lod(iters1, itert1, iterw1, deltas1, double(poly.ds1dy), deltat1, double(poly.dt1dy), deltaw1, double(poly.dw1dy)) : lodbase1;
 				rgbaint_t texel_t1 = poly.tex1->fetch_texel(texmode1, dither, x, iters1, itert1, iterw1, lod1, m_bilinear_mask);
 				if (GenericFlags & rasterizer_params::GENERIC_TEX1_IDENTITY)
 					texel = texel_t1;
@@ -2359,7 +2386,7 @@ void voodoo_renderer::rasterizer(s32 y, const voodoo_renderer::extent_t &extent,
 				// we should send the configuration byte
 				if (!texmode0.seq_8_downld())
 				{
-					s32 lod0 = lodbase0;
+					s32 lod0 = texmode0.enable_perspective() ? compute_footprint_lod(iters0, itert0, iterw0, deltas0, double(poly.ds0dy), deltat0, double(poly.dt0dy), deltaw0, double(poly.dw0dy)) : lodbase0;
 					rgbaint_t texel_t0 = poly.tex0->fetch_texel(texmode0, dither, x, iters0, itert0, iterw0, lod0, m_bilinear_mask);
 					if (GenericFlags & rasterizer_params::GENERIC_TEX0_IDENTITY)
 						texel = texel_t0;

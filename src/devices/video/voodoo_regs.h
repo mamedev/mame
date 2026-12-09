@@ -272,7 +272,7 @@ public:
 	constexpr u32 tca_reverse_blend() const    { return BIT(m_value, 26, 1); }
 	constexpr u32 tca_add_aclocal() const      { return BIT(m_value, 27, 2); }
 	constexpr u32 tca_invert_output() const    { return BIT(m_value, 29, 1); }
-	constexpr u32 trilinear() const            { return BIT(m_value, 30, 1); }  // not implemented
+	constexpr u32 trilinear() const            { return BIT(m_value, 30, 1); }
 	constexpr u32 seq_8_downld() const         { return BIT(m_value, 31, 1); }  // repurposed as send_config
 
 	constexpr u32 normalize()
