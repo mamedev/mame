@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 
 DEFINE_DEVICE_TYPE(HX20_MCASS, hx20_mcass_device, "hx20_mcass", "Epson HX-20 microcassette drive")
@@ -39,12 +40,16 @@ constexpr double HEAD_TRAVEL = 0.3;         // s
 
 double reel_radius(double length)
 {
-	return std::sqrt(HUB_RADIUS * HUB_RADIUS + length * TAPE_THICKNESS / M_PI);
+	using std::numbers::pi;
+
+	return std::sqrt(HUB_RADIUS * HUB_RADIUS + length * TAPE_THICKNESS / pi);
 }
 
 double reel_length(double radius)
 {
-	return M_PI * (radius * radius - HUB_RADIUS * HUB_RADIUS) / TAPE_THICKNESS;
+	using std::numbers::pi;
+
+	return pi * (radius * radius - HUB_RADIUS * HUB_RADIUS) / TAPE_THICKNESS;
 }
 
 } // anonymous namespace
