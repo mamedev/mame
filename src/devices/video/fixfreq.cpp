@@ -30,6 +30,7 @@
 #include "logmacro.h"
 
 #include <algorithm>
+#include <cmath>
 
 // --------------------------------------------------------------------------
 //    Fixed frequency monitor
@@ -378,6 +379,40 @@ static void draw_testpat(screen_device &screen, bitmap_rgb32 &bitmap, const rect
 	bitmap.plot_box(l, t, w, h, rgb_t(0xff, 0xc3, 0xc3, 0xc3)); // 195
 }
 
+// Draw one fragment of a line with sub-pixel precision. The pixels it covers
+// completely get its colour; the pixels at its two ends get the colour in
+// proportion to the part of the pixel the fragment covers, added to what is
+// already there. The fragments of a line follow each other without gaps, so
+// the shares of a pixel add up to one: there are no gaps between fragments,
+// and an edge that falls between two pixels is drawn as a partial pixel
+// instead of being moved to one side or the other.
+static void draw_fragment(bitmap_rgb32 &bitmap, const fixedfreq_monitor_line &f)
+{
+	const float x0 = std::max(f.x, 0.0f);
+	const float x1 = std::min(f.xr, float(bitmap.width()));
+	if (x1 <= x0 || f.y < 0.0f)
+		return;
+
+	const rgb_t col(f.col);
+	uint32_t *const line = &bitmap.pix(int(f.y));
+	const int first = int(x0);
+	const int last = int(std::ceil(x1)) - 1;
+	for (int p = first; p <= last; p++)
+	{
+		const float cover = std::min(x1, float(p + 1)) - std::max(x0, float(p));
+		if (cover >= 1.0f)
+			line[p] = col;
+		else if (cover > 0.0f)
+		{
+			const rgb_t old(line[p]);
+			line[p] = rgb_t(0xff,
+					std::min(255, old.r() + int(col.r() * cover + 0.5f)),
+					std::min(255, old.g() + int(col.g() * cover + 0.5f)),
+					std::min(255, old.b() + int(col.b() * cover + 0.5f)));
+		}
+	}
+}
+
 uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
 	// printf("%f\n", machine().time().as_double());
@@ -396,14 +431,7 @@ uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bi
 		bitmap.fill(backcol);
 		for (auto &f : m_state.m_fragments)
 			if (f.y < bitmap.height())
-			{
-				// round both ends: truncating x and the width separately left
-				// one-pixel gaps (background colour) between adjacent fragments
-				const int x0 = int(f.x + 0.5f);
-				const int x1 = int(f.xr + 0.5f);
-				if (x1 > x0)
-					bitmap.plot_box(x0, f.y, x1 - x0, 1, f.col);
-			}
+				draw_fragment(bitmap, f);
 
 		if (test_pat)
 			draw_testpat(screen, bitmap, cliprect);
