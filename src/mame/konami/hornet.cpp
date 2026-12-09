@@ -543,6 +543,7 @@ protected:
 	required_ioport m_dsw;
 	optional_ioport m_eepromout;
 	optional_ioport_array<5> m_analog;
+	bool m_rifle_invert_y = false;    // Silent Scope: the rifle's pitch potentiometer is inverted
 	output_finder<2> m_pcb_digit;
 	memory_view m_cg_view;
 
@@ -1212,11 +1213,12 @@ static INPUT_PORTS_START( sscope )
 	PORT_DIPSETTING( 0x40, DEF_STR( Off ) )
 	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
 
+	// the rifle's potentiometers (yaw and pitch), as a gun on the main screen
 	PORT_START("ANALOG1") // Gun Yaw
-	PORT_BIT( 0x7ff, 0x400, IPT_AD_STICK_X ) PORT_MINMAX(0x000, 0x7ff) PORT_SENSITIVITY(35) PORT_KEYDELTA(20) PORT_CENTERDELTA(0)
+	PORT_BIT( 0x7ff, 0x400, IPT_LIGHTGUN_X ) PORT_MINMAX(0x000, 0x7ff) PORT_SENSITIVITY(35) PORT_KEYDELTA(20)
 
-	PORT_START("ANALOG2") // Gun Pitch
-	PORT_BIT( 0x7ff, 0x3ff, IPT_AD_STICK_Y ) PORT_MINMAX(0x000, 0x7ff) PORT_SENSITIVITY(35) PORT_KEYDELTA(20) PORT_CENTERDELTA(0) PORT_INVERT
+	PORT_START("ANALOG2") // Gun Pitch (inverted for the ADC)
+	PORT_BIT( 0x7ff, 0x400, IPT_LIGHTGUN_Y ) PORT_MINMAX(0x000, 0x7ff) PORT_SENSITIVITY(35) PORT_KEYDELTA(20)
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( sscope2 )
@@ -1381,7 +1383,9 @@ double hornet_state::adc12138_input_callback(uint8_t input)
 {
 	if (input < m_analog.size())
 	{
-		int const value = m_analog[input].read_safe(0);
+		int value = m_analog[input].read_safe(0);
+		if (m_rifle_invert_y && (input == 1))
+			value = 0x7ff - value; // the rifle's pitch potentiometer: up is high
 		return (double)(value) / 2047.0;
 	}
 
@@ -1625,6 +1629,8 @@ void hornet_state::init_hornet()
 
 void hornet_state::init_sscope()
 {
+	m_rifle_invert_y = true;
+
 	m_cgboard_bank[0]->configure_entries(0, 2, memregion("cgboard_0")->base(), 0x800000);
 	m_cgboard_bank[1]->configure_entries(0, 2, memregion("cgboard_0")->base(), 0x800000);
 
@@ -1633,6 +1639,8 @@ void hornet_state::init_sscope()
 
 void sscope2_state::init_sscope2() //fixme: eventually set sscope2 to load gfx roms from the comm board
 {
+	m_rifle_invert_y = true;
+
 	m_cgboard_bank[0]->configure_entries(0, 2, memregion("cgboard_0")->base(), 0x800000);
 	m_cgboard_bank[1]->configure_entries(0, 2, memregion("cgboard_0")->base(), 0x800000);
 
