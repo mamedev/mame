@@ -2150,6 +2150,11 @@ license:CC0-1.0
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
 		</part>
+		<part name="cass" interface="generic">
+			<dataarea name="cass" size="38035021">
+				<rom name="athena - famicom music cassette - psycho soldier - full tape recording sides a-b.flac" size="38035021" crc="34d9aec9" sha1="6290db57bc69c202b18bbd0c570d49d11972378f" status="baddump"/>
+			</dataarea>
+		</part>
 	</software>
 
 	<software name="athlwrldu" cloneof="athlwrld">
