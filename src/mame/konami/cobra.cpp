@@ -323,6 +323,7 @@
 #include "bus/ata/ataintf.h"
 #include "bus/ata/hdd.h"
 #include "cpu/powerpc/ppc.h"
+#include "machine/adc1038.h"
 #include "machine/mpc105.h"
 #include "machine/timekpr.h"
 #include "sound/dmadac.h"
@@ -335,6 +336,11 @@
 #include "speaker.h"
 
 #include "corefloat.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <iterator>
 
 #define LOG_DEBUG_STATES   (1U << 1)
 
@@ -498,6 +504,7 @@ public:
 	bool is_half_full();
 	bool is_full();
 	void flush();
+	void clear() { m_num = m_rpos = m_wpos = 0; }       // empties it without an event
 
 private:
 	int m_size;
@@ -533,6 +540,7 @@ public:
 		m_sub_ram(*this, "sub_ram"),
 		m_gfx_ram0(*this, "gfx_main_ram_0"),
 		m_gfx_ram1(*this, "gfx_main_ram_1"),
+		m_adc(*this, "adc1038"),
 		m_mailbox_timeout(nullptr),
 		m_mailbox_posted(false)
 	{
@@ -554,6 +562,7 @@ public:
 	required_shared_ptr<uint32_t> m_sub_ram;
 	required_shared_ptr<uint64_t> m_gfx_ram0;
 	required_shared_ptr<uint64_t> m_gfx_ram1;
+	required_device<adc1038_device> m_adc;
 
 	uint64_t main_comram_r(offs_t offset, uint64_t mem_mask = ~0);
 	void main_comram_w(offs_t offset, uint64_t data, uint64_t mem_mask = ~0);
@@ -573,7 +582,7 @@ public:
 	uint32_t sub_mainbd_r(offs_t offset, uint32_t mem_mask = ~0);
 	void sub_mainbd_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 	uint32_t sub_psac2_r();
-	void sub_psac2_w(uint32_t data);
+	uint16_t sub_lan_r(offs_t offset);
 	void sub_psac_palette_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 	void sub_sound_dma_w(offs_t offset, uint32_t data);
 
@@ -636,8 +645,6 @@ public:
 	int m_gfx_debug_state = 0;
 	int m_gfx_debug_state_wc = 0;
 
-	uint32_t m_sub_psac_reg = 0;
-	int m_sub_psac_count = 0;
 	uint32_t m_sub_interrupt = 0;
 
 	uint8_t m_gfx_unk_flag = 0;
@@ -659,7 +666,6 @@ public:
 	std::unique_ptr<int16_t[]> m_sound_dma_buffer_r;
 	uint32_t m_sound_dma_ptr = 0;
 
-	void init_racjamdx();
 	void init_bujutsu();
 	void init_cobra();
 	virtual void machine_start() override ATTR_COLD;
@@ -676,6 +682,40 @@ public:
 	void cobra_sub_map(address_map &map) ATTR_COLD;
 
 	void rf5c400_map(address_map &map) ATTR_COLD;
+};
+
+class racjamdx_state : public cobra_state
+{
+public:
+	racjamdx_state(const machine_config &mconfig, device_type type, const char *tag)
+		: cobra_state(mconfig, type, tag),
+		m_analog(*this, "ANALOG%u", 0U),
+		m_lan_in(*this, "LAN"),
+		m_sub_in(*this, "SUB_IN")
+	{
+	}
+
+	void racjamdx(machine_config &config) ATTR_COLD;
+	void init_racjamdx() ATTR_COLD;
+
+protected:
+	virtual void machine_reset() override ATTR_COLD;
+
+private:
+	required_ioport_array<5> m_analog;
+	required_ioport m_lan_in;
+	required_ioport m_sub_in;
+
+	// the steering wheel motor on the LAN board
+	uint8_t m_wheel_motor = 0;
+	bool m_wheel_test_done = false;
+
+	int adc_input(int input);
+	uint32_t sub_config_r(offs_t offset, uint32_t mem_mask = ~0);
+	uint32_t sub_psac2_r();
+	void sub_psac2_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
+
+	void racjamdx_sub_map(address_map &map) ATTR_COLD;
 };
 
 void cobra_renderer::render_color_scan(int32_t scanline, const extent_t &extent, const cobra_polydata &extradata, int threadid)
@@ -1146,9 +1186,6 @@ void cobra_state::m2sfifo_event_callback(cobra_fifo::EventType event)
 				m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
 			}
 
-			// EXISR needs to update for the *next* instruction during FIFO tests
-			// TODO: try to abort the timeslice before the next instruction?
-			m_subcpu->set_state_int(PPC_EXISR, m_subcpu->state_int(PPC_EXISR) & ~0x10);
 			break;
 		}
 
@@ -1455,6 +1492,48 @@ void cobra_state::main_fifo_w(offs_t offset, uint64_t data, uint64_t mem_mask)
 				sub_ram[0x246c / 4] = 0x60000000;           // skip external interrupt setup
 				sub_ram[0x2510 / 4] = 0x48000014;           // skip config-dependent setup
 
+				// HACK: the disk request queue (32 entries) is indexed from 0
+				// until it empties; it does not empty while the main board
+				// loads files during the sound sample upload at boot, and the
+				// index runs past it into the ATA driver's state (a course
+				// file is then not read, and the main board crashes on it):
+				// make the indices wrap.
+				// FIXME: the queue should drain; the ATA or sound DMA timing
+				// is the suspect
+				static constexpr uint32_t queue_offs[] = { 0x105d8, 0x105dc, 0x10790, 0x10798, 0x1079c, 0x107a0, 0x107a4, 0x107a8 };
+				static constexpr uint32_t queue_old[] = { 0x91240018, 0x83640018, 0x40820014, 0x801f0018, 0x901f001c, 0x48000010, 0x801f001c, 0x30000001 };
+				static constexpr uint32_t queue_new[] = {
+					0x553b06fe,     // rlwinm r27,r9,0,27,31    head = (head + 1) & 31
+					0x93640018,     // stw r27,0x18(r4)
+					0x40820010,     // bne 0x800107a0
+					0x901f001c,     // stw r0,0x1c(r31)         emptied: tail = head = -1
+					0x48000014,     // b 0x800107b0
+					0x801f001c,     // lwz r0,0x1c(r31)
+					0x30000001,     // addic r0,r0,1
+					0x540006fe };   // rlwinm r0,r0,0,27,31     tail = (tail + 1) & 31
+				bool queue_found = true;
+				for (int i = 0; i < std::size(queue_offs); i++)
+					queue_found = queue_found && (m_sub_ram[queue_offs[i] / 4] == queue_old[i]);
+				if (queue_found)
+				{
+					for (int i = 0; i < std::size(queue_offs); i++)
+						m_sub_ram[queue_offs[i] / 4] = queue_new[i];
+					m_subcpu->signal_external_write(0x105d8, 8);
+					m_subcpu->signal_external_write(0x10790, 0x20);
+				}
+
+				// HACK: let the external interrupt dispatcher return without
+				// an error when it finds no source (it is fatal otherwise).
+				// FIXME: an input line the sub board clears itself (reading
+				// the vblank status, emptying the main-to-sub FIFO) is only
+				// cleared at the next synchronisation, so the CPU can still
+				// take that interrupt
+				if (m_sub_ram[0x2090 / 4] == 0x3860ffff)
+				{
+					m_sub_ram[0x2090 / 4] = 0x38600000;     // li r3,0
+					m_subcpu->signal_external_write(0x2090, 4);
+				}
+
 				gfx_ram[(0x386354^4) / 4] = 0x38600000;     // skip check_one_scene() in drawcheck()
 			}
 		}
@@ -1718,7 +1797,14 @@ uint32_t cobra_state::sub_config_r(offs_t offset, uint32_t mem_mask)
 	}
 	if (ACCESSING_BITS_0_7)
 	{
-		r |= m_sub_interrupt;
+		// bit 7: IDE, bit 5: vblank (acknowledged by the read), bit 1: ADC
+		// busy (SARS), bit 0: ADC data out
+		r |= (m_sub_interrupt & ~0x03) | m_adc->do_read() | (m_adc->sars_read() << 1);
+		if (!machine().side_effects_disabled() && !(m_sub_interrupt & 0x20))
+		{
+			m_sub_interrupt |= 0x20;
+			m_subcpu->set_input_line(PPC_IRQ_LINE_4, CLEAR_LINE);
+		}
 	}
 
 	return r;
@@ -1726,6 +1812,44 @@ uint32_t cobra_state::sub_config_r(offs_t offset, uint32_t mem_mask)
 
 void cobra_state::sub_config_w(offs_t offset, uint32_t data, uint32_t mem_mask)
 {
+	if (ACCESSING_BITS_8_15)
+	{
+		// ADC1038: bit 7 DI, bit 2 CLK
+		m_adc->di_write(BIT(data, 8 + 7));
+		m_adc->clk_write(BIT(data, 8 + 2));
+	}
+}
+
+uint32_t racjamdx_state::sub_config_r(offs_t offset, uint32_t mem_mask)
+{
+	uint32_t r = cobra_state::sub_config_r(offset, mem_mask);
+
+	if (ACCESSING_BITS_24_31)
+	{
+		// switches, active low
+		r |= (m_sub_in->read() & 0xff) << 24;
+	}
+
+	return r;
+}
+
+int racjamdx_state::adc_input(int input)
+{
+	if (input >= 5)
+		return 0;
+	int value = m_analog[input]->read() & 0x3ff;
+	if ((input == 0) && !m_wheel_test_done && (std::abs(value - 0x200) < 0x20))
+	{
+		// nobody holds the wheel: the motor turns it (the game checks at
+		// startup that it moves left then right)
+		// HACK: the wheel follows the motor only until the end of that
+		// test, which the hardware doesn't know of; the player holds the
+		// wheel after it.
+		// FIXME: model the wheel following the motor throughout
+		int const torque = (m_wheel_motor & 0x0f) * 0x22;
+		value = std::clamp<int>(value + ((m_wheel_motor & 0x10) ? torque : -torque), 0, 0x3ff);
+	}
+	return value;
 }
 
 uint32_t cobra_state::sub_comram_r(offs_t offset)
@@ -1751,17 +1875,40 @@ void cobra_state::sub_psac_palette_w(offs_t offset, uint32_t data, uint32_t mem_
 
 uint32_t cobra_state::sub_psac2_r()
 {
-	m_sub_psac_count++;
-	if (m_sub_psac_count >= 0x8000)
-	{
-		m_sub_psac_reg ^= 0xffffffff;
-		m_sub_psac_count = 0;
-	}
-	return m_sub_psac_reg;
+	// bits 4-6 follow the video timing (the boot ROM measures the time
+	// between their edges)
+	return m_screen->vblank() ? 0x70 : 0x00;
 }
 
-void cobra_state::sub_psac2_w(uint32_t data)
+uint32_t racjamdx_state::sub_psac2_r()
 {
+	// the LAN board's switches
+	return (m_lan_in->read() & ~0x70) | cobra_state::sub_psac2_r();
+}
+
+uint16_t cobra_state::sub_lan_r(offs_t offset)
+{
+	// the LAN controller (unemulated): the 2-bit status of each node, four
+	// nodes in the high byte of 0x0c and 0x0e, reads 1 (no node); 0 would
+	// be a packet received from it
+	if ((offset == 0x0c / 2) || (offset == 0x0e / 2))
+		return 0x5500;
+	return 0;
+}
+
+void racjamdx_state::sub_psac2_w(offs_t offset, uint32_t data, uint32_t mem_mask)
+{
+	// the steering wheel motor, bits 0-3 the torque, bit 4 the direction
+	// (to the right)
+	if ((offset == 0) && ACCESSING_BITS_24_31)
+	{
+		uint8_t const motor = data >> 24;
+
+		// the startup test ends with full torque to the right, then off
+		if ((m_wheel_motor == 0x1d) && (motor == 0x00))
+			m_wheel_test_done = true;
+		m_wheel_motor = motor;
+	}
 }
 
 void cobra_state::sub_sound_dma_w(offs_t offset, uint32_t data)
@@ -1814,8 +1961,8 @@ void cobra_state::cobra_sub_map(address_map &map)
 	map(0x78210000, 0x78217fff).ram().w(FUNC(cobra_state::sub_psac_palette_w)).share("paletteram");                      // PSAC palette RAM
 	map(0x78220000, 0x7823ffff).rw(m_k001604, FUNC(k001604_device::tile_r), FUNC(k001604_device::tile_w));            // PSAC tile RAM
 	map(0x78240000, 0x7827ffff).rw(m_k001604, FUNC(k001604_device::char_r), FUNC(k001604_device::char_w));            // PSAC character RAM
-	map(0x78280000, 0x7828000f).noprw();                                           // ???
-	map(0x78300000, 0x7830000f).rw(FUNC(cobra_state::sub_psac2_r), FUNC(cobra_state::sub_psac2_w));           // PSAC
+	map(0x78280000, 0x782800ff).r(FUNC(cobra_state::sub_lan_r)).nopw();           // LAN controller
+	map(0x78300000, 0x7830000f).r(FUNC(cobra_state::sub_psac2_r)).nopw();           // PSAC
 	map(0x7e000000, 0x7e000003).rw(FUNC(cobra_state::sub_unk7e_r), FUNC(cobra_state::sub_debug_w));
 	map(0x7e040000, 0x7e041fff).rw("m48t58", FUNC(timekeeper_device::read), FUNC(timekeeper_device::write));    /* M48T58Y RTC/NVRAM */
 	map(0x7e180000, 0x7e180003).rw(FUNC(cobra_state::sub_unk1_r), FUNC(cobra_state::sub_unk1_w));             // TMS57002?
@@ -1824,6 +1971,13 @@ void cobra_state::cobra_sub_map(address_map &map)
 	map(0x7e300000, 0x7e30ffff).noprw();                                           // LANC
 	map(0x7e380000, 0x7e380003).rw(FUNC(cobra_state::sub_mainbd_r), FUNC(cobra_state::sub_mainbd_w));
 	map(0x7ff80000, 0x7fffffff).rom().region("user2", 0);                     /* Boot ROM */
+}
+
+void racjamdx_state::racjamdx_sub_map(address_map &map)
+{
+	cobra_sub_map(map);
+	map(0x78300000, 0x7830000f).rw(FUNC(racjamdx_state::sub_psac2_r), FUNC(racjamdx_state::sub_psac2_w));     // PSAC, LAN board switches and wheel motor
+	map(0x7e200000, 0x7e200003).r(FUNC(racjamdx_state::sub_config_r));
 }
 
 
@@ -2908,6 +3062,42 @@ void cobra_state::cobra_gfx_map(address_map &map)
 INPUT_PORTS_START( cobra )
 INPUT_PORTS_END
 
+INPUT_PORTS_START( racjamdx )
+	PORT_START("LAN")
+	PORT_BIT( 0x00001fff, IP_ACTIVE_LOW, IPT_UNKNOWN )      // bits 4-6: the LAN board's video timing
+	PORT_BIT( 0x00002000, IP_ACTIVE_LOW, IPT_SERVICE1 ) PORT_NAME("Service Button")
+	PORT_BIT( 0x00004000, IP_ACTIVE_LOW, IPT_COIN1 )
+	PORT_SERVICE_NO_TOGGLE( 0x00008000, IP_ACTIVE_LOW )
+	PORT_BIT( 0x00ff0000, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	// the H-pattern gear shift: left and right select the column, up and
+	// down the gear (1-2, 3-4, 5-6)
+	PORT_BIT( 0x01000000, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT ) PORT_NAME("Gear Shift Left")
+	PORT_BIT( 0x02000000, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT ) PORT_NAME("Gear Shift Right")
+	PORT_BIT( 0x04000000, IP_ACTIVE_LOW, IPT_JOYSTICK_UP ) PORT_NAME("Gear Shift Up")
+	PORT_BIT( 0x08000000, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN ) PORT_NAME("Gear Shift Down")
+	PORT_BIT( 0x30000000, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40000000, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_NAME("View Change")
+	PORT_BIT( 0x80000000, IP_ACTIVE_LOW, IPT_START1 )
+
+	PORT_START("SUB_IN")
+	PORT_BIT( 0xff, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("ANALOG0")
+	PORT_BIT( 0x3ff, 0x200, IPT_PADDLE ) PORT_MINMAX(0x000, 0x3ff) PORT_SENSITIVITY(100) PORT_KEYDELTA(16) PORT_CENTERDELTA(16) PORT_NAME("Steering Wheel")
+
+	PORT_START("ANALOG1")
+	PORT_BIT( 0x3ff, 0x000, IPT_PEDAL ) PORT_MINMAX(0x000, 0x3ff) PORT_SENSITIVITY(100) PORT_KEYDELTA(20) PORT_NAME("Gas Pedal")
+
+	PORT_START("ANALOG2")
+	PORT_BIT( 0x3ff, 0x000, IPT_PEDAL2 ) PORT_MINMAX(0x000, 0x3ff) PORT_SENSITIVITY(100) PORT_KEYDELTA(20) PORT_NAME("Brake Pedal")
+
+	PORT_START("ANALOG3")
+	PORT_BIT( 0x3ff, 0x000, IPT_PEDAL3 ) PORT_MINMAX(0x000, 0x3ff) PORT_SENSITIVITY(100) PORT_KEYDELTA(20) PORT_NAME("Hand Brake Lever")
+
+	PORT_START("ANALOG4")
+	PORT_BIT( 0x3ff, 0x000, IPT_PEDAL3 ) PORT_MINMAX(0x000, 0x3ff) PORT_SENSITIVITY(100) PORT_KEYDELTA(20) PORT_NAME("Clutch Pedal") PORT_PLAYER(2)
+INPUT_PORTS_END
+
 void cobra_state::ide_interrupt(int state)
 {
 	if (state == CLEAR_LINE)
@@ -2923,6 +3113,9 @@ void cobra_state::ide_interrupt(int state)
 
 INTERRUPT_GEN_MEMBER(cobra_state::cobra_vblank)
 {
+	// the sub board gets vblank on its IRQ4 (status bit 5, active low)
+	m_sub_interrupt &= ~0x20;
+	m_subcpu->set_input_line(PPC_IRQ_LINE_4, ASSERT_LINE);
 	if (m_vblank_enable & 0x80)
 	{
 		device.execute().set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
@@ -2965,6 +3158,12 @@ void cobra_state::machine_start()
 void cobra_state::machine_reset()
 {
 	m_sub_interrupt = 0xff;
+
+	// the boot ROMs test the main/sub FIFOs, and expect them empty
+	m_m2sfifo->clear();
+	m_s2mfifo->clear();
+	m_m2s_int_mode = 0;
+	m_s2m_int_mode = 0;
 
 	// a reset abandons any mailbox handshake in progress
 	m_mailbox_posted = false;
@@ -3033,6 +3232,8 @@ void cobra_state::cobra(machine_config &config)
 
 	M48T58(config, "m48t58");
 
+	ADC1038(config, m_adc, 3'000'000);     // conversion clock unverified
+
 	K001604(config, m_k001604);     // on the LAN board in Racing Jam DX
 	m_k001604->set_palette(m_palette);
 
@@ -3044,6 +3245,21 @@ void cobra_state::bujutsu(machine_config &config)
 {
 	cobra(config);
 	KONAMI_WINDY2_JVS_IO_2L12B_PANEL(config, "windy2_jvsio", m_jvs_host);
+}
+
+void racjamdx_state::racjamdx(machine_config &config)
+{
+	cobra(config);
+	m_subcpu->set_addrmap(AS_PROGRAM, &racjamdx_state::racjamdx_sub_map);
+	m_adc->set_input_callback(FUNC(racjamdx_state::adc_input));
+}
+
+void racjamdx_state::machine_reset()
+{
+	cobra_state::machine_reset();
+
+	// the game tests the wheel motor again
+	m_wheel_test_done = false;
 }
 
 void cobra_state::rf5c400_map(address_map& map)
@@ -3188,7 +3404,7 @@ void cobra_state::init_bujutsu()
 	m_has_psac = false;
 }
 
-void cobra_state::init_racjamdx()
+void racjamdx_state::init_racjamdx()
 {
 	init_cobra();
 
@@ -3321,4 +3537,4 @@ ROM_END
 /*************************************************************************/
 
 GAME( 1997, bujutsu,  0, bujutsu, cobra, cobra_state, init_bujutsu,  ROT0, "Konami", "Fighting Wu-Shu 2nd! (ver JAA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_TIMING )
-GAME( 1997, racjamdx, 0, cobra,   cobra, cobra_state, init_racjamdx, ROT0, "Konami", "Racing Jam DX", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN )
+GAME( 1997, racjamdx, 0, racjamdx, racjamdx, racjamdx_state, init_racjamdx, ROT0, "Konami", "Racing Jam DX", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_TIMING | MACHINE_NODEVICE_LAN )
