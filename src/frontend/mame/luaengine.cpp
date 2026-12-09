@@ -18,6 +18,7 @@
 
 #include "imagedev/cassette.h"
 #include "imagedev/cdromimg.h"
+#include "machine/bcreader.h"
 
 #include "debugger.h"
 #include "drivenum.h"
@@ -1082,6 +1083,9 @@ void lua_engine::initialize()
 	emu["cassette_enumerator"] = sol::overload(
 			[] (device_t &dev) { return devenum<cassette_device_enumerator>(dev); },
 			[] (device_t &dev, int maxdepth) { return devenum<cassette_device_enumerator>(dev, maxdepth); });
+	emu["barcode_reader_enumerator"] = sol::overload(
+			[] (device_t &dev) { return devenum<barcode_reader_device_enumerator>(dev); },
+			[] (device_t &dev, int maxdepth) { return devenum<barcode_reader_device_enumerator>(dev, maxdepth); });
 	emu["cdplayer_enumerator"] = sol::overload(
 			[] (device_t &dev) { return devenum<cd_player_interface_enumerator>(dev); },
 			[] (device_t &dev, int maxdepth) { return devenum<cd_player_interface_enumerator>(dev, maxdepth); });
@@ -1633,6 +1637,7 @@ void lua_engine::initialize()
 	machine_type["palettes"] = sol::property([] (running_machine &m) { return devenum<palette_interface_enumerator>(m.root_device()); });
 	machine_type["screens"] = sol::property([] (running_machine &m) { return devenum<screen_device_enumerator>(m.root_device()); });
 	machine_type["cassettes"] = sol::property([] (running_machine &m) { return devenum<cassette_device_enumerator>(m.root_device()); });
+	machine_type["barcode_readers"] = sol::property([] (running_machine &m) { return devenum<barcode_reader_device_enumerator>(m.root_device()); });
 	machine_type["cdplayers"] = sol::property([] (running_machine &m) { return devenum<cd_player_interface_enumerator>(m.root_device()); });
 	machine_type["images"] = sol::property([] (running_machine &m) { return devenum<image_interface_enumerator>(m.root_device()); });
 	machine_type["slots"] = sol::property([](running_machine &m) { return devenum<slot_interface_enumerator>(m.root_device()); });
@@ -2130,6 +2135,21 @@ void lua_engine::initialize()
 	cass_type["speaker_state"] = sol::property(&cassette_image_device::speaker_on, &cassette_image_device::set_speaker);
 	cass_type["position"] = sol::property(&cassette_image_device::get_position);
 	cass_type["length"] = sol::property([] (cassette_image_device &c) { return c.exists() ? c.get_length() : 0.0; });
+
+
+	auto bcreader_type = sol().registry().new_usertype<barcode_reader_device>(
+			"barcode_reader",
+			sol::no_constructor,
+			sol::base_classes, sol::bases<device_t>());
+	bcreader_type["write_code"] =
+		[] (barcode_reader_device &r, std::string_view code)
+		{
+			if (!std::all_of(code.begin(), code.end(), [] (char c) { return (c >= '0') && (c <= '9'); }) || !r.is_valid(code.length()))
+				return false;
+			r.write_code(std::string(code).c_str(), code.length());
+			return true;
+		};
+	bcreader_type["pending"] = sol::property([] (barcode_reader_device &r) { return r.get_pending_code() != 0; });
 
 
 	auto cdplayer_type = sol().registry().new_usertype<device_cd_player_interface>("cdplayer", sol::no_constructor);

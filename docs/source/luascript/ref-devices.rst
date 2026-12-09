@@ -61,6 +61,9 @@ manager.machine.screens
 manager.machine.cassettes
     Returns a device enumerator that will iterate over
     :ref:`cassette image devices <luascript-ref-cassdev>` in the system.
+manager.machine.barcode_readers
+    Returns a device enumerator that will iterate over
+    :ref:`barcode reader devices <luascript-ref-bcreaderdev>` in the system.
 manager.machine.cdplayers
     Returns a device enumerator that will iterate over
     :ref:`audio CD player devices <luascript-ref-cdplayerdev>` in the system.
@@ -99,6 +102,14 @@ emu.cassette_enumerator(device, [depth])
     :ref:`cassette image devices <luascript-ref-cassdev>` in the sub-tree
     starting at the specified device.  The specified device will be included if
     it is a cassette image device.  If the depth is provided, it must be an
+    integer specifying the maximum number of levels to iterate below the
+    specified device (i.e. 1 will limit iteration to the device and its
+    immediate children).
+emu.barcode_reader_enumerator(device, [depth])
+    Returns a device enumerator that will iterate over
+    :ref:`barcode reader devices <luascript-ref-bcreaderdev>` in the sub-tree
+    starting at the specified device.  The specified device will be included if
+    it is a barcode reader device.  If the depth is provided, it must be an
     integer specifying the maximum number of levels to iterate below the
     specified device (i.e. 1 will limit iteration to the device and its
     immediate children).
@@ -601,6 +612,42 @@ cassette.position (read-only)
 cassette.length (read-only)
     The length of the tape as a floating-point number in units of seconds, or
     zero (0) if no tape image is mounted.
+
+
+.. _luascript-ref-bcreaderdev:
+
+Barcode reader device
+---------------------
+
+Wraps MAME’s ``barcode_reader_device`` class, which holds a code entered by the
+user for the emulated system to read, as the barcode reader menu does.
+
+Instantiation
+~~~~~~~~~~~~~
+
+manager.machine.barcode_readers[tag]
+    Gets a barcode reader device by tag relative to the root machine device, or
+    ``nil`` if no such device exists or it is not a barcode reader device.
+
+Base classes
+~~~~~~~~~~~~
+
+* :ref:`luascript-ref-device`
+
+Methods
+~~~~~~~
+
+reader:write_code(code)
+    Enters a code, given as a string of decimal digits.  Accepts the same codes
+    as the barcode reader menu (8, 12 or 13 digits).  Returns a Boolean
+    indicating whether the code was accepted.
+
+Properties
+~~~~~~~~~~
+
+reader.pending (read-only)
+    A Boolean indicating whether an entered code has not yet been read
+    completely by the emulated system.
 
 
 .. _luascript-ref-cdplayerdev:
