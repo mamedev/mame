@@ -615,10 +615,13 @@ public:
 	enum
 	{
 		MAIN_INT_M2S = 0x01,
-		MAIN_INT_S2M = 0x02
+		MAIN_INT_S2M = 0x02,
+		MAIN_INT_VBLANK = 0x04,
+		MAIN_INT_FRAME = 0x08
 	};
 
 	uint8_t m_m2s_int_enable = 0;
+	uint8_t m_frame_int_enable = 0;
 	uint8_t m_s2m_int_enable = 0;
 	uint8_t m_vblank_enable = 0;
 
@@ -626,6 +629,8 @@ public:
 	uint8_t m_s2m_int_mode = 0;
 
 	uint8_t m_main_int_active = 0;
+	bool m_main_irq = false;
+	void update_main_irq();
 
 	// The BIOS handshakes between the main and GFX CPUs through one word near the top of GFX RAM bank 1
 	static constexpr offs_t MAILBOX_MAIN_ADDR = 0xc7ff7ffc;     // as the main CPU sees it
@@ -658,7 +663,6 @@ public:
 	int m_gfx_fifo_cache_addr = 0;
 	int m_gfx_fifo_loopback = 0;
 	int m_gfx_unknown_v1 = 0;
-	int m_gfx_status_byte = 0;
 
 	bool m_has_psac = false;
 
@@ -1234,13 +1238,8 @@ void cobra_state::m2sfifo_event_callback(cobra_fifo::EventType event)
 				m_maincpu->spin_until_time(attotime::from_usec(1));
 			}
 
-			if (m_m2s_int_enable & 0x80)
-			{
-				if (!m_m2s_int_mode)
-					m_main_int_active |= MAIN_INT_M2S;
-
-				m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
-			}
+			m_main_int_active |= MAIN_INT_M2S;
+			update_main_irq();
 
 			break;
 		}
@@ -1259,6 +1258,7 @@ void cobra_state::s2mfifo_event_callback(cobra_fifo::EventType event)
 	{
 		case cobra_fifo::EVENT_EMPTY:
 			m_main_int_active &= ~MAIN_INT_S2M;
+			update_main_irq();
 			break;
 
 		case cobra_fifo::EVENT_HALF_FULL:
@@ -1360,13 +1360,15 @@ uint64_t cobra_state::main_fifo_r(offs_t offset, uint64_t mem_mask)
 		//
 		// 7 6 5 4 3 2 1 0
 		//----------------
-		//               x   Unknown, must be 0 for coins to be updated
+		//               x   Frame interrupt active (enabled and
+		//                   acknowledged by 0xffff0007 bit 7)
 		//             x     S2M FIFO interrupt active
 		//           x       Graphics board/FIFO busy flag
 		//         x         M2S FIFO interrupt active
 
 		int value = 0;
 
+		value |= (m_main_int_active & MAIN_INT_FRAME) ? 0x00 : 0x01;
 		value |= (m_main_int_active & MAIN_INT_S2M) ? 0x00 : 0x02;
 		value |= (m_main_int_active & MAIN_INT_M2S) ? 0x00 : 0x08;
 		value |= (m_gfx_unk_flag & 0x80) ? 0x00 : 0x04;
@@ -1388,6 +1390,7 @@ void cobra_state::main_fifo_w(offs_t offset, uint64_t data, uint64_t mem_mask)
 
 		if (!m_m2s_int_mode)
 			m_main_int_active &= ~MAIN_INT_M2S;
+		update_main_irq();
 
 		m_subcpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
 
@@ -1430,6 +1433,8 @@ void cobra_state::main_fifo_w(offs_t offset, uint64_t data, uint64_t mem_mask)
 			}
 		}
 
+		update_main_irq();
+
 		m_comram_page = ((data >> 32) & 0x80) ? 1 : 0;
 	}
 	if (ACCESSING_BITS_24_31)
@@ -1444,10 +1449,8 @@ void cobra_state::main_fifo_w(offs_t offset, uint64_t data, uint64_t mem_mask)
 		m_vblank_enable = (uint8_t)(data >> 24);
 
 		if ((m_vblank_enable & 0x80) == 0)
-		{
-			// clear the interrupt
-			m_maincpu->set_input_line(INPUT_LINE_IRQ0, CLEAR_LINE);
-		}
+			m_main_int_active &= ~MAIN_INT_VBLANK;     // acknowledge
+		update_main_irq();
 	}
 	if (ACCESSING_BITS_16_23)
 	{
@@ -1461,38 +1464,39 @@ void cobra_state::main_fifo_w(offs_t offset, uint64_t data, uint64_t mem_mask)
 		m_s2m_int_enable = (uint8_t)(data >> 16);
 
 		if ((m_s2m_int_enable & 0x80) == 0)
-		{
 			m_main_int_active &= ~MAIN_INT_S2M;
-
-			// clear the interrupt
-			m_maincpu->set_input_line(INPUT_LINE_IRQ0, CLEAR_LINE);
-		}
+		update_main_irq();
 	}
 	if (ACCESSING_BITS_8_15)
 	{
-		// Register 0xffff0007:
-		// ???
-
-		printf("main_fifo_w: 0xffff0006: %02X\n", (uint8_t)(data >> 8));
-	}
-	if (ACCESSING_BITS_0_7)
-	{
-		// Register 0xffff0007:
+		// Register 0xffff0006:
 		// Interrupt enable for M2SFIFO
 		//
 		// 7 6 5 4 3 2 1 0
 		//----------------
 		// x                    ?
 
-		m_m2s_int_enable = (uint8_t)(data);
+		m_m2s_int_enable = (uint8_t)(data >> 8);
 
 		if ((m_m2s_int_enable & 0x80) == 0)
-		{
 			m_main_int_active &= ~MAIN_INT_M2S;
+		update_main_irq();
+	}
+	if (ACCESSING_BITS_0_7)
+	{
+		// Register 0xffff0007:
+		// Interrupt enable for the frame interrupt, acknowledged by
+		// clearing it
+		//
+		// 7 6 5 4 3 2 1 0
+		//----------------
+		// x                    ?
 
-			// clear the interrupt
-			m_maincpu->set_input_line(INPUT_LINE_IRQ0, CLEAR_LINE);
-		}
+		m_frame_int_enable = (uint8_t)(data);
+
+		if ((m_frame_int_enable & 0x80) == 0)
+			m_main_int_active &= ~MAIN_INT_FRAME;
+		update_main_irq();
 	}
 
 	if (ACCESSING_BITS_56_63)
@@ -1764,12 +1768,7 @@ void cobra_state::sub_mainbd_w(offs_t offset, uint32_t data, uint32_t mem_mask)
 		m_s2mfifo->push(m_subcpu.target(), (uint8_t)(data >> 24));
 
 		m_main_int_active |= MAIN_INT_S2M;
-
-		// fire off an interrupt if enabled
-		if (m_s2m_int_enable & 0x80)
-		{
-			m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
-		}
+		update_main_irq();
 	}
 	if (ACCESSING_BITS_16_23)
 	{
@@ -2967,11 +2966,12 @@ uint64_t cobra_state::gfx_unk1_r(offs_t offset, uint64_t mem_mask)
 
 		v |= 0x78;
 
-		// the low 2 bits are vblank flags
+		// the low 2 bits: 1 outside vblank (the frames are swapped after
+		// the GFX CPU sees vblank start)
 		// bit 3 (0x8) may be graphics engine idle flag
 
-		v |= m_gfx_status_byte;
-		m_gfx_status_byte ^= 1;
+		if (!m_screen->vblank())
+			v |= 0x03;
 
 		r |= v << 56;
 	}
@@ -3104,6 +3104,14 @@ void cobra_state::gfx_debug_state_w(offs_t offset, uint64_t data, uint64_t mem_m
 	if (ACCESSING_BITS_40_47)
 	{
 		m_gfx_unk_flag = (uint8_t)(data >> 40);
+
+		// set when the GFX CPU waits for the main CPU to start its next
+		// frame: an interrupt
+		if ((m_gfx_unk_flag & 0x80) && (m_vblank_enable & 0x80))
+		{
+			m_main_int_active |= MAIN_INT_VBLANK;
+			update_main_irq();
+		}
 	}
 
 	if (ACCESSING_BITS_56_63)
@@ -3205,8 +3213,28 @@ INTERRUPT_GEN_MEMBER(cobra_state::cobra_vblank)
 	m_subcpu->set_input_line(PPC_IRQ_LINE_4, ASSERT_LINE);
 	if (m_vblank_enable & 0x80)
 	{
-		device.execute().set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
+		m_main_int_active |= MAIN_INT_VBLANK;
 		m_gfx_unk_flag = 0x80;
+	}
+	// the frame interrupt, the games' frame clock (Racing Jam DX
+	// timestamps it to time its frames, and reads its coins)
+	if (m_frame_int_enable & 0x80)
+		m_main_int_active |= MAIN_INT_FRAME;
+	update_main_irq();
+}
+
+// the main board's IRQ0 is the OR of its enabled sources: vblank and the
+// frame interrupt, until acknowledged by clearing their enables, and the
+// sub-to-main and main-to-sub FIFOs
+void cobra_state::update_main_irq()
+{
+	bool const irq = (m_main_int_active & (MAIN_INT_VBLANK | MAIN_INT_FRAME)) ||
+			((m_main_int_active & MAIN_INT_S2M) && (m_s2m_int_enable & 0x80)) ||
+			((m_main_int_active & MAIN_INT_M2S) && (m_m2s_int_enable & 0x80));
+	if (irq != m_main_irq)
+	{
+		m_main_irq = irq;
+		m_maincpu->set_input_line(INPUT_LINE_IRQ0, irq ? ASSERT_LINE : CLEAR_LINE);
 	}
 }
 
@@ -3251,6 +3279,15 @@ void cobra_state::machine_reset()
 	m_s2mfifo->clear();
 	m_m2s_int_mode = 0;
 	m_s2m_int_mode = 0;
+
+	// the CPU core forgets a pending interrupt on reset
+	m_main_int_active = 0;
+	m_m2s_int_enable = 0;
+	m_frame_int_enable = 0;
+	m_s2m_int_enable = 0;
+	m_vblank_enable = 0;
+	m_main_irq = false;
+	m_maincpu->set_input_line(INPUT_LINE_IRQ0, CLEAR_LINE);
 
 	// a reset abandons any mailbox handshake in progress
 	m_mailbox_posted = false;
@@ -3494,6 +3531,13 @@ void cobra_state::init_bujutsu()
 void racjamdx_state::init_racjamdx()
 {
 	init_cobra();
+
+	// HACK: the main CPU waits for the GFX CPU to free a command buffer by
+	// polling it with a delay loop (fmul, frsp, bdnz 1000 times) in between,
+	// most of its time in the race. This makes each pass of the loop take 15
+	// cycles instead of 3 under the DRC only: it changes the timing, the
+	// delay is five times longer.
+	m_maincpu->ppcdrc_add_hotspot(0x00004b84, 0xfc210032, 12);
 
 	// HACK: ROM hacks for sub board...
 	{
