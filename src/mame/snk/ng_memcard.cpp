@@ -37,6 +37,7 @@ DEFINE_DEVICE_TYPE(NG_MEMCARD, ng_memcard_device, "ng_memcard", "NeoGeo Memory C
 ng_memcard_device::ng_memcard_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: device_t(mconfig, NG_MEMCARD, tag, owner, clock)
 	, device_memcard_image_interface(mconfig, *this)
+	, m_memcard_data{ }
 	, m_lock1(1)
 	, m_unlock2(1)
 	, m_regsel(1)

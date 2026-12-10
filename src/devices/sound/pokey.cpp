@@ -281,9 +281,12 @@ void pokey_device::device_start()
 	m_p9 = 0;
 	m_p17 = 0;
 	m_ALLPOT = 0x00;
+	m_SERIN = 0;
+	m_SEROUT = 0;
 
 	m_pot_counter = 0;
 	m_kbd_cnt = 0;
+	m_kbd_latch = 0;
 	m_out_filter = 0;
 	m_out_raw = 0;
 	m_old_raw_inval = true;

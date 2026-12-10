@@ -472,6 +472,14 @@ void psxgpu_device::psx_gpu_init( int n_gputype )
 	n_lightgun_x = 0;
 	n_lightgun_y = 0;
 	b_reverseflag = 0;
+	m_n_tx = 0;
+	m_n_ty = 0;
+	n_abr = 0;
+	n_tp = 0;
+	n_ix = 0;
+	n_iy = 0;
+	n_ti = 0;
+	std::fill(std::begin(m_packet.n_entry), std::end(m_packet.n_entry), 0);
 
 	uint16_t* p_vram = m_ram->pointer<uint16_t>();
 

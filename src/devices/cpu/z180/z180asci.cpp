@@ -74,11 +74,22 @@ z180asci_channel_base::z180asci_channel_base(const machine_config &mconfig, devi
 	, m_txa_handler(*this)
 	, m_rts_handler(*this)
 	, m_cka_handler(*this)
+	, m_asci_cntla(0)
+	, m_asci_cntlb(0)
+	, m_asci_stat(0)
+	, m_asci_tdr(0)
+	, m_asci_rdr(0)
+	, m_asci_ext(0)
+	, m_asci_tc{ }
+	, m_rsr(0)
+	, m_data_fifo{ }
+	, m_error_fifo{ }
 	, m_cts(0)
 	, m_dcd(0)
 	, m_irq(0)
 	, m_rts(0)
 	, m_divisor(0)
+	, m_rx_total_bits(0)
 	, m_id(id)
 	, m_ext(ext)
 {

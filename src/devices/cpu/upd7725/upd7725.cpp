@@ -141,6 +141,7 @@ void necdsp_device::device_start()
 	m_rp = 0x0000;
 	m_dp = 0x0000;
 	m_sp = 0x0;
+	std::fill(std::begin(m_stack), std::end(m_stack), 0);
 	m_k = 0x0000;
 	m_l = 0x0000;
 	m_m = 0x0000;
