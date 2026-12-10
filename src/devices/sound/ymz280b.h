@@ -97,6 +97,10 @@ private:
 	u8 m_irq_enable;                  /* current IRQ enable */
 	u8 m_keyon_enable;                /* key on enable */
 	u8 m_ext_mem_enable;              /* external memory enable */
+
+	// Sample memory fetch for playback. Register 0xFF bit 6 (memory enable) gates the external memory
+	// interface: a real chip plays nothing (only clicks) with it clear, e.g. 0x80 instead of 0xC0/0xD0.
+	u8 sample_byte(offs_t offset) { return m_ext_mem_enable ? read_byte(offset) : 0; }
 	u8 m_ext_readlatch;               /* external memory prefetched data */
 	u32 m_ext_mem_address_hi;
 	u32 m_ext_mem_address_mid;
