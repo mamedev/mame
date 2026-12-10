@@ -1,0 +1,660 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
+<!--
+license:CC0-1.0
+
+ROM hashes cover card sectors followed by the NGAGEMMC v1 footer
+produced by mkcard.py with its default OCR (00ff8000). CID and CSD come
+from each source card, with their CRC7 and end bits regenerated.
+Per-card sector SHA-1 values identify the payload across container formats.
+Individual game compatibility still needs play testing.
+
+Missing retail game cards:
+FIFA Football 2004, MLB Slam!, MotoGP, NCAA Football 2004,
+Pandemonium!, Puyo Pop, Puzzle Bobble VS, Red Faction,
+Tom Clancy's Splinter Cell: Team Stealth Action, Tomb Raider.
+System Rush and Warhammer 40,000: Glory in Death have Gold Master
+review kit dumps. Their retail cards are also missing.
+
+Missing bundle card captures:
+Barakel: The Fallen Angel, N-Gage Freestyle, Pool Friction,
+and the TechWars / Snakes bundle.
+-->
+<softwarelist name="ngage" description="Nokia N-Gage MultiMediaCards">
+
+	<software name="ashen" supported="partial">
+		<description>Ashen</description>
+		<year>2004</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: Ashen.aaruf; sector SHA-1: 6838a9c838f0de9ad3a87e2c6fb4ce5e30512333 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="ashen.mmc" size="16773632" crc="453056c4" sha1="5b08e78ec7494b2e59c5be2d49707e0580204859"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="asphalt" supported="partial">
+		<description>Asphalt: Urban GT</description>
+		<year>2004</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: Asphalt.aaruf; sector SHA-1: e13acfcd0292caac6f5a1aa4f3d58d56e4a8b5a4 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="asphalt.mmc" size="32113152" crc="27d49568" sha1="d45ae68505799d8e334557d59de72a6900659b0c"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="asphalt2" supported="partial">
+		<description>Asphalt: Urban GT 2</description>
+		<year>2005</year>
+		<publisher>Gameloft</publisher>
+		<!-- Source: Asphalt2.aaruf; sector SHA-1: e1fd1c142238c229cfcdbb97a9ef2d1b1782936a -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="asphalt2.mmc" size="33546752" crc="585cc71a" sha1="741a00bc7709a186a16056d09ff3b2f77181508e"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="asphalt2p" cloneof="asphalt2" supported="partial">
+		<description>Asphalt: Urban GT 2 (081952.0.152PREV G2.0)</description>
+		<year>2005</year>
+		<publisher>Gameloft</publisher>
+		<!-- Source: ASPHALT_2_URBAN_GT_v081952.0.152PREV_G2.0.aaruf; sector SHA-1: 6094055327174a7e93d7b781ed6e87e3428ea908 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="64225792">
+				<rom name="asphalt2p.mmc" size="64225792" crc="d3107b78" sha1="637b6f981223c14736c3e308a91ccb1d7844fa00"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="atarimp1" supported="partial">
+		<description>Atari Masterpieces Vol. I</description>
+		<year>2005</year>
+		<publisher>Atari Interactive</publisher>
+		<!-- Source: AtariMasterpiecesV1.aaruf; sector SHA-1: 07b2b76454d643ff92c1dc89755ab9810bd8bfab -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="atarimp1.mmc" size="33546752" crc="daf82040" sha1="b3cf4bede2998ebd419682d922bfd0f7aa4c8d95"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="atarimp2" supported="partial">
+		<description>Atari Masterpieces Vol. II</description>
+		<year>2006</year>
+		<publisher>Atari Interactive</publisher>
+		<!-- Source: AtariMasterpiecesV2.aaruf; sector SHA-1: 3e20ffbac2e840d9c9388a37c089a2adf57075a4 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="atarimp2.mmc" size="33546752" crc="4b0faab3" sha1="64341a3e034dadd96fd3c9a17d4a9b8a1d18d08e"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="bomberman" supported="partial">
+		<description>Bomberman</description>
+		<year>2004</year>
+		<publisher>Hudson Soft</publisher>
+		<!-- Source: Bomberman.aaruf; sector SHA-1: f6bc5d8951cb00d256e6d9877be4ee6c3f046afd -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="bomberman.mmc" size="16773632" crc="f7cc2a51" sha1="8ef065b10790cd77125bcdbd65bdfe67f0ffa370"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="callofduty" supported="partial">
+		<description>Call of Duty</description>
+		<year>2004</year>
+		<publisher>Activision</publisher>
+		<!-- Source: CallOfDuty.aaruf; sector SHA-1: 1f2f66169575c4246af64754fe5f544d6ff0df40 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="callofduty.mmc" size="32113152" crc="69940f32" sha1="235687d5ff4caa07250394c72e4b991ec758b0e2"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="catan" supported="partial">
+		<description>Catan</description>
+		<year>2005</year>
+		<publisher>Capcom</publisher>
+		<!-- Source: Catan.aaruf; sector SHA-1: becb2466cfd54658f9d91bffff0f05a0a0998311 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="catan.mmc" size="16773632" crc="59ce105c" sha1="51d14a73c60c8a60808d1582a1be6e5c594eeaca"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="civ" supported="partial">
+		<description>Civilization</description>
+		<year>2006</year>
+		<publisher>Atari</publisher>
+		<!-- Source: Civilization.aaruf; sector SHA-1: 213426477cbc214066183b4117130902976207ab -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="civ.mmc" size="33546752" crc="20dc40fc" sha1="1333b85d2451453a2b15a0157badcaa8c5e8fd06"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cmr2005" supported="partial">
+		<description>Colin McRae Rally 2005</description>
+		<year>2004</year>
+		<publisher>Codemasters</publisher>
+		<!-- Source: CMRally2005.aaruf; sector SHA-1: a17cdacc2cdfebc8dc51324b1809c8ddf7c931d2 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="cmr2005.mmc" size="32113152" crc="3b6accc0" sha1="8870bf9ead9cde2154ee6907748abdce25e7ebcb"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="crashnk" supported="partial">
+		<description>Crash Nitro Kart</description>
+		<year>2004</year>
+		<publisher>Vivendi Universal Games</publisher>
+		<!-- Source: CrashNitroKart.aaruf; sector SHA-1: 4a5d152187de3f66fc3b0bf84625a4fd5f372110 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="crashnk.mmc" size="16773632" crc="cc8a2087" sha1="1d414ee64fd5377378dff25baed066f33621d5eb"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="crashnk182" cloneof="crashnk" supported="partial">
+		<description>Crash Nitro Kart (v1.8.2 G2.0)</description>
+		<year>2004</year>
+		<publisher>Vivendi Universal Games</publisher>
+		<!-- Source: CRASH_NITRO_KART_v1.8.2_G2.0.aaruf; sector SHA-1: 31f117622f1ecff9e8c39d1edcbbef0fdfe7834c -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16056832">
+				<rom name="crashnk182.mmc" size="16056832" crc="9ff3f3fe" sha1="14fdd6e74b4d21ab7c1830a3ce78f30a2ccdc1b2"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="fifa2005" supported="partial">
+		<description>FIFA Football 2005</description>
+		<year>2004</year>
+		<publisher>Electronic Arts</publisher>
+		<!-- Source: FIFA2005.aaruf; sector SHA-1: 5039d8019e3ca3a21b616be67fdf0923ac9ba65d -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="fifa2005.mmc" size="32113152" crc="7cff08ca" sha1="43eae34b9411169f59fa20902d6a32e6729a79a2"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="floboard" supported="partial">
+		<description>Flo-Boarding</description>
+		<year>2003</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: Nokia_N-Gage_Flo_Boarding_Retail.zip (NokiaGame.aaruf); sector SHA-1: 78cd24e0d9ac417a7b213d5a575bb6b65c883bef -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="floboard.mmc" size="32113152" crc="a135440a" sha1="a1efe6a41043e0aad1c58c6dd0dc18f65136a43a"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="glimmerati" supported="partial">
+		<description>Glimmerati</description>
+		<year>2005</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: Glimmerati.aaruf; sector SHA-1: 4776aa706c071d743a1bf1816fec2ecb8e42dabd -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="67092992">
+				<rom name="glimmerati.mmc" size="67092992" crc="4a48c2a1" sha1="477ba9b97b4de78173af2414b6661d056d89e12d"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="highseize" supported="partial">
+		<description>High Seize</description>
+		<year>2005</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: HighSeize.aaruf; sector SHA-1: ad685402784add315809e5c13b36585c3549cd0c -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="highseize.mmc" size="33546752" crc="8ef79320" sha1="52347dbe0248ae71b555852821140742abfe9b69"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mdprosoc" supported="partial">
+		<description>Marcel Desailly Pro Soccer</description>
+		<year>2004</year>
+		<publisher>Gameloft</publisher>
+		<!-- Source: MDProSoccer.aaruf; sector SHA-1: 3d024055b6b52230100abe6b43ca14830de1ebc4 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="mdprosoc.mmc" size="16773632" crc="b59f091d" sha1="31f6012bf771d9aa78a4fd2fb33f4f043e5a2ac7"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="milehigh" supported="partial">
+		<description>Mile High Pinball</description>
+		<year>2005</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: MHP.aaruf; sector SHA-1: 1d5b4dda75dcaf317c610ef51cdad5ca96897c9a -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="milehigh.mmc" size="33546752" crc="58163699" sha1="f51804589560cfee0556fac5e94a8a947a09c2b1"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="milehigha" cloneof="milehigh" supported="partial">
+		<description>Mile High Pinball (06035JUNE3 G1.5)</description>
+		<year>2005</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: MILE_HIGH_PINBALL_v06035JUNE3_G1.5.aaruf; sector SHA-1: 95dffab0fae9db5eead6e9a660c225d1cba8a161 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="milehigha.mmc" size="32113152" crc="0d44e0f6" sha1="bf9d6c1b6cd2e91cc227060d9874a082ddbba88d"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="one" supported="partial">
+		<description>ONE</description>
+		<year>2005</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: One.aaruf; sector SHA-1: e6227706177b7e0c534a797ed7d245a4fcb185c6 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="one.mmc" size="33546752" crc="a4b7fe6b" sha1="2e39d001735abd06b40abe5b165e7ea271c185ed"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="one038" cloneof="one" supported="partial">
+		<description>ONE (063050.38 G2.0)</description>
+		<year>2005</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: ONE_v063050.38_G2.0.aaruf; sector SHA-1: a5e4c755203743bd47880375168035e59d9c03d0 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="one038.mmc" size="32113152" crc="271201fe" sha1="ee01ae23e3ca6087682a2a789e42753df73c6086"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="opshadow" supported="partial">
+		<description>Operation Shadow</description>
+		<year>2004</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: OperationShadow.aaruf; sector SHA-1: 8316b0fd24d507bb6804b41b6027f1bf985608cf -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="opshadow.mmc" size="16773632" crc="b396918a" sha1="db0683d9d68dc6f8fac3f7076604a15805e6e63e"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="ptglory" supported="partial">
+		<description>Pathway to Glory</description>
+		<year>2004</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: PathwayToGlory.aaruf; sector SHA-1: 6ade007200cc76e2bd7d049b5d4c6b1fbc91ddbc -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="64225792">
+				<rom name="ptglory.mmc" size="64225792" crc="e1bba35e" sha1="0d104a0adab419f01762090d39705d0cd520f05a"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="ptgikusa" supported="partial">
+		<description>Pathway to Glory: Ikusa Islands</description>
+		<year>2005</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: PTGIkusaIslands.aaruf; sector SHA-1: e87e53f011559c48eb3aec6f1cec70aa30a8cc1b -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="64225792">
+				<rom name="ptgikusa.mmc" size="64225792" crc="de69ed18" sha1="73684698a0a798d01da0c6b6a3b5e4d6d5a3e20d"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="pocketking" supported="partial">
+		<description>Pocket Kingdom: Own the World</description>
+		<year>2004</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: PocketKingdom.aaruf; sector SHA-1: 7c4a08c025816e6d9106ec53dd6271bded524389 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="pocketking.mmc" size="32113152" crc="80dd1ae4" sha1="b82d9ae8aebd46ca9f23a96fa76b0081cd98fd6b"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="rayman3" supported="partial">
+		<description>Rayman 3</description>
+		<year>2003</year>
+		<publisher>Gameloft</publisher>
+		<!-- Source: Rayman3.aaruf; sector SHA-1: ab13434aac8dac756d4ed2c47f1a147617beee84 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="rayman3.mmc" size="16773632" crc="18538fdf" sha1="ae5633c700e8b434810ec8141780e37c0a53ab3b"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="requiem" supported="partial">
+		<description>Requiem of Hell</description>
+		<year>2004</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: RequiemOfHell.aaruf; sector SHA-1: 5babf758740aa4c3d92b9681c047db744ccf7805 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="requiem.mmc" size="32113152" crc="b347d394" sha1="c0ae72ac58d6c64c8ed257728554bef2dbb6bb91"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="rifts" supported="partial">
+		<description>Rifts: Promise of Power</description>
+		<year>2005</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: Rifts.aaruf; sector SHA-1: bafa8eac7e9d6a78cb7009381b80e602bd1a4c66 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="rifts.mmc" size="33546752" crc="362aae5c" sha1="044b75e4f135ed0d2f10527763a0022e7814d267"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="riftsa" cloneof="rifts" supported="partial">
+		<description>Rifts: Promise of Power (0605396 G1.5)</description>
+		<year>2005</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: RIFTS_PROMISE_OF_POWER_v0605396_G1.5.aaruf; sector SHA-1: d7fa3c4670effdc064aa0cdeacbd7ed38173d1d5 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="riftsa.mmc" size="32113152" crc="0139a762" sha1="6c3efb843a7ceb1bc414683d4d48b9c027a630e5"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="sdktest" supported="partial">
+		<description>N-Gage SDK v1.0 test MMC</description>
+		<year>200?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<!-- Source: SDKv10TestMMC.aaruf; sector SHA-1: b93afe9d8f970fe3fd1692d314945b9693337aca -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16056832">
+				<rom name="sdktest.mmc" size="16056832" crc="cf1fb36e" sha1="098fc48aba1b8a6de1b069c9090fc04b799c566b"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="segarally" supported="partial">
+		<description>Sega Rally Championship</description>
+		<year>2004</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: SegaRally.aaruf; sector SHA-1: d4ea9a440cfe8c48710e70e84747a3e8484bc300 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="segarally.mmc" size="16773632" crc="43bd3b6c" sha1="6fc0806e4cf8643cd2672f9ddbee59495e639247"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="sonicn" supported="partial">
+		<description>SonicN</description>
+		<year>2003</year>
+		<publisher>Sega</publisher>
+		<!-- Source: SonicN.aaruf; sector SHA-1: 9b6dc18494121c9bee93e2cf68d977200c0b8273 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="sonicn.mmc" size="16773632" crc="1fd3ee4f" sha1="5fd6790be866bffa10a4e1fe0a1296a9ad6703da"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="spiderman2" supported="partial">
+		<description>Spider-Man 2</description>
+		<year>2004</year>
+		<publisher>Activision</publisher>
+		<!-- Source: Spiderman2.aaruf; sector SHA-1: 947ffcae683f013dc29ce34c74e630847f79a52d -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="spiderman2.mmc" size="33546752" crc="abb92f50" sha1="519671dc4e022fd8ff2949cc035e2b21174fffe4"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="ssxoob" supported="partial">
+		<description>SSX Out of Bounds</description>
+		<year>2005</year>
+		<publisher>Electronic Arts</publisher>
+		<!-- Source: SSXOOB.aaruf; sector SHA-1: 2d573c3d4f41dbb582b201c0f309af66cafde75e -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="ssxoob.mmc" size="32113152" crc="22fb5037" sha1="03f4ace96a18eaf613009ffd6b9ad06150cb0275"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="smonkeyb" supported="partial">
+		<description>Super Monkey Ball</description>
+		<year>2003</year>
+		<publisher>Sega</publisher>
+		<!-- Source: SuperMonkeyBall.aaruf; sector SHA-1: acebc86242b0e378daec6bda8c8aebb377d40286 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="smonkeyb.mmc" size="16773632" crc="10a8daa3" sha1="fc722830bab86eec19597e5bec3a8120647e4f57"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="systemrush" supported="partial">
+		<description>System Rush (Gold Master Review Kit, v05195-5.19 G3.0)</description>
+		<year>2005</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: SystemRush.aaruf; sector SHA-1: 1f5bd6ef4b0aeb898131d50cdaaa064649517763 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="systemrush.mmc" size="32113152" crc="406dd8f7" sha1="5361dd9b094fbfbfe6f9c88f57b882e2c4f2bb22"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="shadowkey" supported="partial">
+		<description>The Elder Scrolls Travels: Shadowkey</description>
+		<year>2004</year>
+		<publisher>Bethesda Softworks</publisher>
+		<!-- Source: Shadowkey.aaruf; sector SHA-1: 7785245f9de711c1c63d1c75d1fe26ee32b9ffc0 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="shadowkey.mmc" size="32113152" crc="1e7fdd7f" sha1="883ccbd80fc6e4822471217b7d63bed290d0ed20"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="kofext" supported="partial">
+		<description>The King of Fighters: Extreme</description>
+		<year>2005</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: TheKingOfFightersExtreme.aaruf; sector SHA-1: 985b39aa20a2e3146a9042e79daf854bde8a15b8 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="kofext.mmc" size="33546752" crc="38a3d7f6" sha1="7c757663bea93faff9a1f250730c2b5fa32636b8"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="roots" supported="partial">
+		<description>The Roots: Gates of Chaos</description>
+		<year>2005</year>
+		<publisher>Cenega Publishing</publisher>
+		<!-- Source: TheRoots.aaruf; sector SHA-1: dc999ea2f961353c271990c44af3fad6e40a1285 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="roots.mmc" size="33546752" crc="db56d740" sha1="ebe0a2d6c1e8a1693803b482392cb8226a9bb09f"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="simsbust" supported="partial">
+		<description>The Sims Bustin' Out</description>
+		<year>2004</year>
+		<publisher>Electronic Arts</publisher>
+		<!-- Source: TheSimsBustinOut.aaruf; sector SHA-1: 1c198c96d4380aaa190ed0413a59193b56728e82 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="simsbust.mmc" size="16773632" crc="08e3b86a" sha1="091af84d4677d9d6077195775f78beba9b4c7d87"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="twpga04" supported="partial">
+		<description>Tiger Woods PGA Tour 2004</description>
+		<year>2004</year>
+		<publisher>Electronic Arts</publisher>
+		<!-- Source: PGATour2004.aaruf; sector SHA-1: a551d9ac35d541dd7c9b48d558315f63af0c2ac4 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="twpga04.mmc" size="33546752" crc="1360d9e1" sha1="302e401d450a023bfc9d4ee14eb4b528fc4d5d2d"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="ghostrecon" supported="partial">
+		<description>Tom Clancy's Ghost Recon: Jungle Storm</description>
+		<year>2004</year>
+		<publisher>Gameloft</publisher>
+		<!-- Source: GhostRecon.aaruf; sector SHA-1: 8ea886f057217c3847396c258b780bfe4269e18a -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="ghostrecon.mmc" size="16773632" crc="fd381916" sha1="2da508f6161e6befe096698a9bbdf0edcd273461"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="ghostrecona" cloneof="ghostrecon" supported="partial">
+		<description>Tom Clancy's Ghost Recon: Jungle Storm (v1.0.22)</description>
+		<year>2004</year>
+		<publisher>Gameloft</publisher>
+		<!-- Source: TOM_CLANCYS_GHOST_RECON_v1.0.22.aaruf; sector SHA-1: fdeef845d5f28825b2dcba0c0bec6777b5f0d31b -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16056832">
+				<rom name="ghostrecona.mmc" size="16056832" crc="db0a8005" sha1="4ddeb036333ac46acf9e68c9eed1f66e53176740"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="splinterct" supported="partial">
+		<description>Tom Clancy's Splinter Cell: Chaos Theory</description>
+		<year>2005</year>
+		<publisher>Gameloft</publisher>
+		<!-- Source: SplinterCellCT.aaruf; sector SHA-1: f4a723a966b1b529e18390ed31a2fa23b873af7d -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="splinterct.mmc" size="32113152" crc="d9b33503" sha1="873bf7479d534b77e9e6cced07a797d5b782b512"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="thps" supported="partial">
+		<description>Tony Hawk's Pro Skater</description>
+		<year>2003</year>
+		<publisher>Activision</publisher>
+		<!-- Source: TonyHawksProSkater.aaruf; sector SHA-1: 1545955377aef1c7fe12664f939fc29b961e3e3a -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16056832">
+				<rom name="thps.mmc" size="16056832" crc="011c139a" sha1="2d0ef7f08d16ff01eb347ded3c71fd4a13f97412"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="vtennis" supported="partial">
+		<description>Virtua Tennis</description>
+		<year>2003</year>
+		<publisher>Sega</publisher>
+		<!-- Source: VirtuaTennis.aaruf; sector SHA-1: b6fcff6fdee5a5eec9231889be53e7ec4604c782 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="vtennis.mmc" size="16773632" crc="11c06dd1" sha1="50b3b02d01cd6c5ef3fa60f9a75b76826406efb5"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="wh40kgid" supported="partial">
+		<description>Warhammer 40,000: Glory in Death (Gold Master Review Kit, v03156-0.6.9 G3.0)</description>
+		<year>2006</year>
+		<publisher>THQ Wireless</publisher>
+		<!-- Source: Warhammer.aaruf; sector SHA-1: 985d199791f472db35e5807fa8a0b098b7294fdc -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="32113152">
+				<rom name="wh40kgid.mmc" size="32113152" crc="fd545be0" sha1="73681d1482bee65429831b5565e2a31f7ea39d51"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="wormswp" supported="partial">
+		<description>Worms World Party</description>
+		<year>2005</year>
+		<publisher>THQ Wireless</publisher>
+		<!-- Source: WormsWorldParty.aaruf; sector SHA-1: 19504bc3b9ba2e8de7aca3d0df55fa0374583e17 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="wormswp.mmc" size="33546752" crc="5706aa28" sha1="8feeaf8413897df9591021e0c0870a1eeae0000c"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="wweafter" supported="partial">
+		<description>WWE Aftershock</description>
+		<year>2005</year>
+		<publisher>THQ Wireless</publisher>
+		<!-- Source: WWEAftershock.aaruf; sector SHA-1: a754631fe27c2e71c8212fee2c31e3844354a439 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="wweafter.mmc" size="16773632" crc="b7ad37a1" sha1="e8f70be50bb942715201b78fdb1fd5c519a27a6f"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xmenleg" supported="partial">
+		<description>X-Men Legends</description>
+		<year>2005</year>
+		<publisher>Activision</publisher>
+		<!-- Source: X-MenLegends.aaruf; sector SHA-1: 9e8b2f1564c13f52688a04d08673420e87c61932 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="xmenleg.mmc" size="33546752" crc="86ff2f5e" sha1="6e2a722ff7c345fd2f04ad4f8830487d121fa918"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xmenleg2" supported="partial">
+		<description>X-Men Legends II: Rise of Apocalypse</description>
+		<year>2005</year>
+		<publisher>Activision</publisher>
+		<!-- Source: X-MenLegends2.aaruf; sector SHA-1: bcabdd948530b2d187900fccf47da6e4433330a2 -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="33546752">
+				<rom name="xmenleg2.mmc" size="33546752" crc="63f9c065" sha1="efa8591ae1339083823b15ff2b485929c2a3ae00"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xanadu" supported="partial">
+		<description>Xanadu Next</description>
+		<year>2005</year>
+		<publisher>Nokia</publisher>
+		<!-- Source: XanaduNext.aaruf; sector SHA-1: 53e60a99288778e8871727800f08ed12290c618a -->
+		<part name="mmc" interface="ngage_mmc">
+			<dataarea name="card" size="16773632">
+				<rom name="xanadu.mmc" size="16773632" crc="ee7964d1" sha1="0dcc536599bdf3becfdcf030af15c96b6041c722"/>
+			</dataarea>
+		</part>
+	</software>
+</softwarelist>
