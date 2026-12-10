@@ -2916,6 +2916,48 @@ void taitotz_state::landhigh_tlcs900h_mem(address_map &map)
 	PORT_CONFSETTING(    0x00, DEF_STR( Off ) ) \
 	PORT_CONFSETTING(    0x01, DEF_STR( On ) )
 
+// the rackets: motion sensors, at rest in the middle; a swing is a fast
+// move of X or Y away from it
+static INPUT_PORTS_START( raizpin )
+	PORT_START("INPUTS1")
+	PORT_BIT( 0x00000001, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_SERVICE_NO_TOGGLE( 0x00000002, IP_ACTIVE_LOW) // Test Button
+	PORT_BIT( 0x00000004, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x00000008, IP_ACTIVE_LOW, IPT_SERVICE ) PORT_NAME("Service") PORT_CODE(KEYCODE_7)
+	PORT_BIT( 0x000000f0, IP_ACTIVE_LOW, IPT_UNUSED )
+
+	PORT_START("INPUTS2")
+	PORT_BIT( 0x00000001, IP_ACTIVE_LOW, IPT_COIN1 )
+	PORT_BIT( 0x00000002, IP_ACTIVE_LOW, IPT_COIN2 )
+	PORT_BIT( 0x000000fc, IP_ACTIVE_LOW, IPT_UNUSED )
+
+	PORT_START("INPUTS3")
+	PORT_BIT( 0x000000ff, IP_ACTIVE_LOW, IPT_UNUSED )
+
+	PORT_START("INPUTS4")
+	PORT_BIT( 0x0000000f, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x00000010, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_PLAYER(1) PORT_NAME("P1 Select")
+	PORT_BIT( 0x00000020, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_PLAYER(2) PORT_NAME("P2 Select")
+	PORT_BIT( 0x00000040, IP_ACTIVE_LOW, IPT_START1 )
+	PORT_BIT( 0x00000080, IP_ACTIVE_LOW, IPT_START2 )
+
+	PORT_START("ANALOG1")       // Racket 1 G
+	PORT_BIT( 0x3ff, 0x200, IPT_AD_STICK_Z ) PORT_PLAYER(1) PORT_MINMAX(0x000,0x3ff) PORT_SENSITIVITY(100) PORT_KEYDELTA(64) PORT_NAME("P1 Racket G")
+	PORT_START("ANALOG2")       // Racket 1 X
+	PORT_BIT( 0x3ff, 0x200, IPT_AD_STICK_X ) PORT_PLAYER(1) PORT_MINMAX(0x000,0x3ff) PORT_SENSITIVITY(100) PORT_KEYDELTA(64) PORT_NAME("P1 Racket X")
+	PORT_START("ANALOG3")       // Racket 1 Y
+	PORT_BIT( 0x3ff, 0x200, IPT_AD_STICK_Y ) PORT_PLAYER(1) PORT_MINMAX(0x000,0x3ff) PORT_SENSITIVITY(100) PORT_KEYDELTA(64) PORT_NAME("P1 Racket Y")
+	PORT_START("ANALOG4")
+	PORT_START("ANALOG5")       // Racket 2 G
+	PORT_BIT( 0x3ff, 0x200, IPT_AD_STICK_Z ) PORT_PLAYER(2) PORT_MINMAX(0x000,0x3ff) PORT_SENSITIVITY(100) PORT_KEYDELTA(64) PORT_NAME("P2 Racket G")
+	PORT_START("ANALOG6")       // Racket 2 X
+	PORT_BIT( 0x3ff, 0x200, IPT_AD_STICK_X ) PORT_PLAYER(2) PORT_MINMAX(0x000,0x3ff) PORT_SENSITIVITY(100) PORT_KEYDELTA(64) PORT_NAME("P2 Racket X")
+	PORT_START("ANALOG7")       // Racket 2 Y
+	PORT_BIT( 0x3ff, 0x200, IPT_AD_STICK_Y ) PORT_PLAYER(2) PORT_MINMAX(0x000,0x3ff) PORT_SENSITIVITY(100) PORT_KEYDELTA(64) PORT_NAME("P2 Racket Y")
+	PORT_START("ANALOG8")
+	TAITOTZ_CONFIG_PORT
+INPUT_PORTS_END
+
 static INPUT_PORTS_START( taitotz )
 	PORT_START("INPUTS1")
 	PORT_BIT( 0x00000001, IP_ACTIVE_LOW, IPT_UNUSED )
@@ -4103,5 +4145,5 @@ GAME( 2000, batlgr2,   taitotz,  taitotz,  batlgr2,  taitotz_state, init_batlgr2
 GAME( 2000, batlgr2a,  batlgr2,  taitotz,  batlgr2,  taitotz_state, init_batlgr2a, ROT0, "Taito", "Battle Gear 2 (VER.2.01J, Side by Side conversion)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // "BATTLE GEAR2(S)" on test menu
 GAME( 2000, dendego3,  taitotz,  taitotz,  dendego3, taitotz_state, init_dendego3, ROT0, "Taito", "Densha de GO 3! Tsukin-hen (VER.2.03J)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // 2001/01/27 09:52:56
 GAME( 2001, styphp,    taitotz,  taitotz,  styphp,   taitotz_state, init_styphp,   ROT0, "Taito", "Stunt Typhoon Plus (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
-GAME( 2002, raizpin,   taitotz,  taitotz,  taitotz,  taitotz_state, init_raizpin,  ROT0, "Taito", "Raizin Ping Pong (VER.2.01O)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
-GAME( 2002, raizpinj,  raizpin,  taitotz,  taitotz,  taitotz_state, init_raizpinj, ROT0, "Taito", "Raizin Ping Pong (VER.2.01J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
+GAME( 2002, raizpin,   taitotz,  taitotz,  raizpin,  taitotz_state, init_raizpin,  ROT0, "Taito", "Raizin Ping Pong (VER.2.01O)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+GAME( 2002, raizpinj,  raizpin,  taitotz,  raizpin,  taitotz_state, init_raizpinj, ROT0, "Taito", "Raizin Ping Pong (VER.2.01J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
