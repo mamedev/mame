@@ -35,11 +35,13 @@
 #include <cstring>
 #include <future>
 #include <locale>
+#include <mutex>
 #include <queue>
 #include <sstream>
 #include <type_traits>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 
 #define XML_ROOT    "mame"
@@ -56,6 +58,20 @@ class device_type_compare
 {
 public:
 	bool operator()(const std::add_pointer_t<device_type> &lhs, const std::add_pointer_t<device_type> &rhs) const;
+};
+
+
+struct media_filter
+{
+	std::unordered_set<std::string> extensions;
+	std::unordered_set<std::string> formats;
+};
+
+
+struct media_baseline
+{
+	std::string xml;
+	media_filter filter;
 };
 
 
@@ -145,6 +161,12 @@ void output_ports(std::ostream &out, const ioport_list &portlist);
 void output_adjusters(std::ostream &out, const ioport_list &portlist);
 void output_driver(std::ostream &out, game_driver const &driver, device_t::flags_type flags, device_t::feature_type unemulated, device_t::feature_type imperfect);
 void output_features(std::ostream &out, device_type type, device_t::feature_type unemulated, device_t::feature_type imperfect);
+void output_extensions(std::ostream &out, const char *extensions);
+void output_extensions(std::ostream &out, const char *extensions, const std::unordered_set<std::string> &exclude);
+void output_media_format(std::ostream &out, const image_device_format &format, const media_filter &filter);
+std::string render_media(const device_image_interface &imagedev, const char *devname, const media_filter &filter);
+const media_baseline &baseline_media_for(const device_image_interface &imagedev);
+void output_media_entry(std::ostream &out, const device_image_interface &imagedev, const char *devname);
 void output_images(std::ostream &out, device_t &device, const char *root_tag);
 void output_slots(std::ostream &out, machine_config &config, device_t &device, const char *root_tag, device_type_set *devtypes);
 void output_software_lists(std::ostream &out, device_t &root, const char *root_tag);
@@ -168,7 +190,7 @@ constexpr char f_dtd_string[] =
 		"\t<!ATTLIST __XML_ROOT__ build CDATA #IMPLIED>\n"
 		"\t<!ATTLIST __XML_ROOT__ debug (yes|no) \"no\">\n"
 		"\t<!ATTLIST __XML_ROOT__ mameconfig CDATA #REQUIRED>\n"
-		"\t<!ELEMENT __XML_TOP__ (description, year?, manufacturer?, biosset*, rom*, disk*, device_ref*, sample*, chip*, display*, sound?, input?, dipswitch*, configuration*, port*, adjuster*, driver?, feature*, device*, slot*, softwarelist*)>\n"
+		"\t<!ELEMENT __XML_TOP__ (description, year?, manufacturer?, biosset*, rom*, disk*, device_ref*, sample*, chip*, display*, sound?, input?, dipswitch*, configuration*, port*, adjuster*, driver?, feature*, device*, media*, slot*, softwarelist*)>\n"
 		"\t\t<!ATTLIST __XML_TOP__ name CDATA #REQUIRED>\n"
 		"\t\t<!ATTLIST __XML_TOP__ sourcefile CDATA #IMPLIED>\n"
 		"\t\t<!ATTLIST __XML_TOP__ isbios (yes|no) \"no\">\n"
@@ -309,6 +331,15 @@ constexpr char f_dtd_string[] =
 		"\t\t\t\t<!ATTLIST instance briefname CDATA #REQUIRED>\n"
 		"\t\t\t<!ELEMENT extension EMPTY>\n"
 		"\t\t\t\t<!ATTLIST extension name CDATA #REQUIRED>\n"
+		"\t\t<!ELEMENT media (extension*, format*)>\n"
+		"\t\t\t<!ATTLIST media devname CDATA #IMPLIED>\n"
+		"\t\t\t<!ATTLIST media type CDATA #REQUIRED>\n"
+		"\t\t\t<!ATTLIST media interface CDATA #IMPLIED>\n"
+		"\t\t\t<!ATTLIST media fixed CDATA #IMPLIED>\n"
+		"\t\t\t<!ATTLIST media mandatory CDATA #IMPLIED>\n"
+		"\t\t\t<!ELEMENT format (extension*)>\n"
+		"\t\t\t\t<!ATTLIST format name CDATA #REQUIRED>\n"
+		"\t\t\t\t<!ATTLIST format description CDATA #IMPLIED>\n"
 		"\t\t<!ELEMENT slot (slotoption*)>\n"
 		"\t\t\t<!ATTLIST slot name CDATA #REQUIRED>\n"
 		"\t\t\t<!ELEMENT slotoption EMPTY>\n"
@@ -873,6 +904,11 @@ void output_one_device(std::ostream &out, machine_config &config, device_t &devi
 	output_adjusters(out, portlist);
 	output_features(out, device.type(), overall_unemulated, overall_imperfect);
 	output_images(out, device, devtag);
+
+	device_image_interface *imagedev = nullptr;
+	if (device.interface(imagedev))
+		output_media_entry(out, *imagedev, nullptr);
+
 	output_slots(out, config, device, devtag, devtypes);
 	output_software_lists(out, device, devtag);
 	util::stream_format(out, "\t</%s>\n", XML_TOP);
@@ -2047,66 +2083,237 @@ void output_features(std::ostream &out, device_type type, device_t::feature_type
 
 
 //-------------------------------------------------
+//  output_extensions - print extension elements
+//-------------------------------------------------
+
+void output_extensions(std::ostream &out, const char *extensions)
+{
+	static const std::unordered_set<std::string> no_exclusions;
+	output_extensions(out, extensions, no_exclusions);
+}
+
+
+//-------------------------------------------------
+//  output_extensions - print extension elements not
+//  already covered by a format
+//-------------------------------------------------
+
+void output_extensions(std::ostream &out, const char *extensions, const std::unordered_set<std::string> &exclude)
+{
+	using util::xml::normalize_string;
+
+	while (extensions)
+	{
+		char const *end(extensions);
+		while (*end && (',' != *end))
+			++end;
+		std::string_view extension(extensions, end - extensions);
+		if (!extension.empty() && !exclude.count(std::string(extension)))
+			util::stream_format(out, "\t\t\t<extension name=\"%s\"/>\n", normalize_string(extension));
+		extensions = *end ? (end + 1) : nullptr;
+	}
+}
+
+
+//-------------------------------------------------
+//  output_media_format - prints a format element
+//-------------------------------------------------
+
+void output_media_format(std::ostream &out, const image_device_format &format, const media_filter &filter)
+{
+	using util::xml::normalize_string;
+
+	if (filter.formats.count(format.name()))
+		return;
+
+	util::stream_format(out, "\t\t\t<format name=\"%s\"", normalize_string(format.name()));
+	if (!format.description().empty())
+		util::stream_format(out, " description=\"%s\"", normalize_string(format.description()));
+	out << ">\n";
+	for (const std::string &extension : format.extensions())
+		if (!extension.empty() && !filter.extensions.count(extension))
+			util::stream_format(out, "\t\t\t\t<extension name=\"%s\"/>\n", normalize_string(extension));
+	out << "\t\t\t</format>\n";
+}
+
+
+//-------------------------------------------------
+//  render_media - renders media information for an
+//  image device
+//-------------------------------------------------
+
+std::string render_media(const device_image_interface &imagedev, const char *devname, const media_filter &filter)
+{
+	std::ostringstream out;
+	out.imbue(std::locale::classic());
+
+	using util::xml::normalize_string;
+
+	util::stream_format(out, "\t\t<media");
+	if (devname)
+		util::stream_format(out, " devname=\"%s\"", normalize_string(devname));
+	assert(imagedev.image_type_name() != nullptr);
+	util::stream_format(out, " type=\"%s\"", normalize_string(imagedev.image_type_name()));
+
+	if (imagedev.image_interface() && imagedev.image_interface()[0])
+		util::stream_format(out, " interface=\"%s\"", normalize_string(imagedev.image_interface()));
+
+	if (!imagedev.user_loadable())
+		out << " fixed=\"1\"";
+
+	if (imagedev.must_be_loaded())
+		out << " mandatory=\"1\"";
+
+	out << ">\n";
+
+	std::unordered_set<std::string> excluded_extensions(filter.extensions);
+	for (const auto &format : imagedev.formatlist())
+		if (!filter.formats.count(format->name()))
+			excluded_extensions.insert(format->extensions().begin(), format->extensions().end());
+
+	output_extensions(out, imagedev.file_extensions(), excluded_extensions);
+
+	for (const auto &format : imagedev.formatlist())
+		output_media_format(out, *format, filter);
+
+	out << "\t\t</media>\n";
+	return out.str();
+}
+
+
+//-------------------------------------------------
+//  baseline_media_for - gets the media information
+//  for a device type without a configured context
+//-------------------------------------------------
+
+const media_baseline &baseline_media_for(const device_image_interface &imagedev)
+{
+	static std::mutex mutex;
+	static std::unordered_map<std::string, media_baseline> cache;
+
+	const std::string key(imagedev.device().shortname());
+	std::lock_guard<std::mutex> lock(mutex);
+	auto found(cache.find(key));
+	if (found != cache.end())
+		return found->second;
+
+	machine_config config(GAME_NAME(___empty), imagedev.device().mconfig().options());
+	device_t *dev;
+	{
+		machine_config::token const tok(config.begin_configuration(config.root_device()));
+		dev = config.device_add("_tmp", imagedev.device().type(), 0);
+	}
+	for (device_t &subdev : device_enumerator(*dev))
+		if (!subdev.configured())
+			subdev.config_complete();
+
+	device_image_interface *baseline_image = nullptr;
+	const device_image_interface &source = dev->interface(baseline_image) ? *baseline_image : imagedev;
+
+	media_baseline result;
+	result.xml = render_media(source, nullptr, media_filter());
+	for (const auto &format : source.formatlist())
+	{
+		result.filter.formats.insert(format->name());
+		result.filter.extensions.insert(format->extensions().begin(), format->extensions().end());
+	}
+	const char *extensions = source.file_extensions();
+	while (extensions)
+	{
+		const char *end(extensions);
+		while (*end && (',' != *end))
+			++end;
+		result.filter.extensions.emplace(extensions, end - extensions);
+		extensions = *end ? (end + 1) : nullptr;
+	}
+
+	return cache.emplace(key, std::move(result)).first->second;
+}
+
+
+//-------------------------------------------------
+//  output_media_entry - prints media information for
+//  an image device
+//-------------------------------------------------
+
+void output_media_entry(std::ostream &out, const device_image_interface &imagedev, const char *devname)
+{
+	if (!devname)
+	{
+		out << render_media(imagedev, nullptr, media_filter());
+		return;
+	}
+
+	const media_baseline &baseline = baseline_media_for(imagedev);
+	if (render_media(imagedev, nullptr, media_filter()) == baseline.xml)
+		return;
+
+	out << render_media(imagedev, devname, baseline.filter);
+}
+
+//-------------------------------------------------
 //  output_images - prints m_output all info on
 //  image devices
 //-------------------------------------------------
 
 void output_images(std::ostream &out, device_t &device, const char *root_tag)
 {
+	std::vector<const device_image_interface *> media;
+
 	for (const device_image_interface &imagedev : image_interface_enumerator(device))
 	{
-		if (strcmp(imagedev.device().tag(), device.tag()))
+		if (!strcmp(imagedev.device().tag(), device.tag()))
+			continue;
+
+		using util::xml::normalize_string;
+
+		bool loadable = imagedev.user_loadable();
+		std::string newtag(imagedev.device().tag()), oldtag(":");
+		newtag = newtag.substr(newtag.find(oldtag.append(root_tag)) + oldtag.length());
+
+		// print m_output device type
+		assert(imagedev.image_type_name() != nullptr);
+		util::stream_format(out, "\t\t<device type=\"%s\"", normalize_string(imagedev.image_type_name()));
+
+		// does this device have a tag?
+		if (imagedev.device().tag())
+			util::stream_format(out, " tag=\"%s\"", normalize_string(newtag));
+
+		// is this device available as media switch?
+		if (!loadable)
+			out << " fixed_image=\"1\"";
+
+		// is this device mandatory?
+		if (imagedev.must_be_loaded())
+			out << " mandatory=\"1\"";
+
+		if (imagedev.image_interface() && imagedev.image_interface()[0])
+			util::stream_format(out, " interface=\"%s\"", normalize_string(imagedev.image_interface()));
+
+		// close the XML tag
+		out << ">\n";
+
+		if (loadable)
 		{
-			using util::xml::normalize_string;
-
-			bool loadable = imagedev.user_loadable();
-			std::string newtag(imagedev.device().tag()), oldtag(":");
-			newtag = newtag.substr(newtag.find(oldtag.append(root_tag)) + oldtag.length());
-
-			// print m_output device type
-			assert(imagedev.image_type_name() != nullptr);
-			util::stream_format(out, "\t\t<device type=\"%s\"", normalize_string(imagedev.image_type_name()));
-
-			// does this device have a tag?
-			if (imagedev.device().tag())
-				util::stream_format(out, " tag=\"%s\"", normalize_string(newtag));
-
-			// is this device available as media switch?
-			if (!loadable)
-				out << " fixed_image=\"1\"";
-
-			// is this device mandatory?
-			if (imagedev.must_be_loaded())
-				out << " mandatory=\"1\"";
-
-			if (imagedev.image_interface() && imagedev.image_interface()[0])
-				util::stream_format(out, " interface=\"%s\"", normalize_string(imagedev.image_interface()));
-
-			// close the XML tag
-			out << ">\n";
-
-			if (loadable)
-			{
-				char const *const name = imagedev.instance_name().c_str();
-				char const *const shortname = imagedev.brief_instance_name().c_str();
-
-				out << "\t\t\t<instance";
-				util::stream_format(out, " name=\"%s\"", normalize_string(name));
-				util::stream_format(out, " briefname=\"%s\"", normalize_string(shortname));
-				out << "/>\n";
-
-				char const *extensions(imagedev.file_extensions());
-				while (extensions)
-				{
-					char const *end(extensions);
-					while (*end && (',' != *end))
-						++end;
-					util::stream_format(out, "\t\t\t<extension name=\"%s\"/>\n", normalize_string(std::string_view(extensions, end - extensions)));
-					extensions = *end ? (end + 1) : nullptr;
-				}
-			}
-			out << "\t\t</device>\n";
+			util::stream_format(out, "\t\t\t<instance name=\"%s\" briefname=\"%s\"/>\n",
+				normalize_string(imagedev.instance_name().c_str()),
+				normalize_string(imagedev.brief_instance_name().c_str()));
+			output_extensions(out, imagedev.file_extensions());
 		}
+		out << "\t\t</device>\n";
+
+		media.push_back(&imagedev);
+	}
+
+	std::unordered_set<std::string> seen_media;
+	for (const device_image_interface *imagedev : media)
+	{
+		std::ostringstream entry;
+		entry.imbue(std::locale::classic());
+		output_media_entry(entry, *imagedev, imagedev->device().shortname());
+		std::string text(entry.str());
+		if (seen_media.insert(text).second)
+			out << text;
 	}
 }
 
