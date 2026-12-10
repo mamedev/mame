@@ -55,8 +55,8 @@ private:
 
 	// Rich extractor: walks bitstream once, captures physical sector
 	// order, IDAM contents, DAM-deleted flag, and CRC validity for
-	// both address and data records.  Self-contained so the shared
-	// flopimg.cpp extractors do not need to change.
+	// both address and data records.  Finds and pairs the marks with
+	// floppy_image_format_t::find_pc_marks() and find_pc_dam().
 	void extract_track_rich(const std::vector<bool> &bitstream, bool is_mfm,
 							std::vector<extracted_sector> &out) const;
 
