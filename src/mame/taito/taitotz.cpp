@@ -2069,6 +2069,11 @@ void taitotz_state::ppc603e_mem(address_map &map)
 
 u8 taitotz_state::tlcs_common_r(offs_t offset)
 {
+	// the mailbox interrupt (INT0, level triggered) clears when the TLCS
+	// reads the command word
+	if ((offset & ~1) == 0x1ffe && !machine().side_effects_disabled())
+		m_iocpu->set_input_line(TLCS900_INT0, CLEAR_LINE);
+
 	if (offset & 1)
 	{
 		return (u8)(m_io_share_ram[offset / 2] >> 8);
