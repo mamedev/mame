@@ -2152,7 +2152,7 @@ void pc9801_state::pc9801(machine_config &config)
 	m_maincpu->set_irq_acknowledge_callback("pic8259_master", FUNC(pic8259_device::inta_cb));
 
 	pc9801_cbus(config);
-	PC98_CBUS_SLOT(config, "cbus:0", 0, "cbus", pc98_cbus_devices, "pc9801_26");
+	PC98_CBUS_SLOT(config, "cbus:0", 0, "cbus", pc98_cbus_devices, "pc9801_03");
 	PC98_CBUS_SLOT(config, "cbus:1", 0, "cbus", pc98_cbus_devices, nullptr);
 	PC98_CBUS_SLOT(config, "cbus:2", 0, "cbus", pc98_cbus_devices, nullptr);
 	PC98_CBUS_SLOT(config, "cbus:3", 0, "cbus", pc98_cbus_devices, nullptr);
@@ -3092,13 +3092,13 @@ void pc9801vm_state::init_pc9801vm_kanji()
 // We keep track of anything undumped of note that belongs to the "PC-98" family tree here, and try to give a
 // sub-tree code in state machine if not obvious from the naming suffix.
 // This is also repeated in SW list reports, i.e. you have to use an "On RS class xxx" format to indicate a bug report
-// specifically happening for PC9801RS. This will be hopefully put into stone with driver splits at some point in future.
+// specifically happening for PC-9801RS. This will be hopefully put into stone with driver splits at some point in future.
 
 // "vanilla" class (i86, E/F/M)
-COMP( 1982, pc9801,     0,        0, pc9801,    pc9801,   pc9801_state, empty_init,   "NEC",   "PC-9801",   MACHINE_NOT_WORKING ) // genuine dump
+COMP( 1982, pc9801,     0,        0, pc9801,    pc9801,   pc9801_state, empty_init,   "NEC",   "PC-9801",   0 ) // genuine dump
 //COMP(1983, pc9801e same with 8MHz CPU bump
-COMP( 1983, pc9801f,    pc9801,   0, pc9801f,   pc9801,   pc9801_state, empty_init,   "NEC",   "PC-9801F",  MACHINE_NOT_WORKING ) // genuine dump
-COMP( 1984, pc9801m2,   pc9801,   0, pc9801m,   pc9801,   pc9801_state, empty_init,   "NEC",   "PC-9801M2", MACHINE_NOT_WORKING )
+COMP( 1983, pc9801f,    pc9801,   0, pc9801f,   pc9801,   pc9801_state, empty_init,   "NEC",   "PC-9801F",  0 ) // genuine dump
+COMP( 1984, pc9801m2,   pc9801,   0, pc9801m,   pc9801,   pc9801_state, empty_init,   "NEC",   "PC-9801M2", MACHINE_NOT_WORKING ) // off about how it behaves
 //COMP(1985, pc9801m3 same with slotted SASI + 20MB
 
 // VM class (V30)
