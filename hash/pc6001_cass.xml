@@ -51,6 +51,34 @@ Once in BASIC, enter CLOAD then press ENTER, then RUN then ENTER once loading co
 		</part>
 	</software>
 
+	<software name="asterexp">
+		<description>Asteroid Express</description>
+		<year>1982?</year>
+		<publisher>電波新聞社 (Dempa Shinbunsha)</publisher>
+		<info name="usage" value="Mode 1, Page 1"/>
+		<info name="alt_title" value="アステロイド エクスプレス"/>
+		<info name="serial" value="DP-1043"/>
+		<part name="snap" interface="pc6001_snap">
+			<dataarea name="snap" size="8678">
+				<rom name="asteroid express (m1p1).p6t" size="8678" crc="9b80789c" sha1="3730de37bdcf0d3f28aec03a868a70455c99cb3b"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="atatais1">
+		<description>Atama no Taisou No.1</description>
+		<year>1981</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="usage" value="Mode 1, Page 1"/>
+		<info name="alt_title" value="頭の体操 No.1"/>
+		<info name="serial" value="137"/>
+		<part name="snap" interface="pc6001_snap">
+			<dataarea name="snap" size="4257">
+				<rom name="atama no taiso no. 1 (m1p1).p6t" size="4257" crc="2ad2855b" sha1="56cdb3b5c0d7099c2ea49463c4d7b54e73eb8d31"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<!-- All AX entries release dates and order from tape printouts -->
 	<!-- Side B should be identical from side A -->
 
@@ -414,6 +442,61 @@ The Asterodian: [VDG] glitch for ASCII text in title (verify)
 			<feature name="part_id" value="Risuning"/>
 			<dataarea name="snap" size="23387">
 				<rom name="ax-10 (risuning).cas" size="23387" crc="e5194e79" sha1="b55f98de74291cb59b4b98a1fd6b22096a9aa376" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="backgamm">
+		<description>Backgammon</description>
+		<year>1982?</year>
+		<publisher>テクノソフト (Tecno Soft)</publisher>
+		<info name="usage" value="Mode 2, Page 2"/>
+		<info name="alt_title" value="バック ギャモン"/>
+		<info name="serial" value="TP6-007"/>
+		<part name="snap" interface="pc6001_snap">
+			<dataarea name="snap" size="16249">
+				<rom name="backgammon (m2p2).p6t" size="16249" crc="2ea4fab5" sha1="4a301bd93563751d23f97043f379bee3e67f0916"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="bfield">
+		<description>Battle Field</description>
+		<year>1982</year>
+		<publisher>アスキー (ASCII)</publisher>
+		<info name="usage" value="Mode 2, Page 2"/>
+		<info name="serial" value="CP086"/>
+		<part name="snap" interface="pc6001_snap">
+			<dataarea name="snap" size="22642">
+				<rom name="battle field (m2p2).p6t" size="22642" crc="1d15af86" sha1="94e5d92b7fabe9aa453e22f0cf8aeaed8020997c"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="bingo">
+		<description>Bingo Game</description>
+		<year>1982?</year>
+		<publisher>電波新聞社 (Dempa Shinbunsha)</publisher>
+		<info name="usage" value="Mode 1, Page 1"/>
+		<info name="alt_title" value="ビンゴ ゲーム"/>
+		<info name="serial" value="DP-1000"/>
+		<part name="snap" interface="pc6001_snap">
+			<dataarea name="snap" size="5378">
+				<rom name="bingo game (cload).p6t" size="5378" crc="61adf8ec" sha1="5a37c56db85bede23b5518fba4bbf716f816a405"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="boxing">
+		<description>Boxing</description>
+		<year>1982</year>
+		<publisher>システムソフト (System Soft)</publisher>
+		<info name="usage" value="Mode 2, Page 3"/>
+		<info name="alt_title" value="ボクシング"/>
+		<info name="serial" value="G60-9"/>
+		<part name="snap" interface="pc6001_snap">
+			<dataarea name="snap" size="41802">
+				<rom name="boxing (m2p3).p6t" size="41802" crc="8d752a33" sha1="b33a3e4a4ea30a41d3fdbf49b2312382c71b7468"/>
 			</dataarea>
 		</part>
 	</software>

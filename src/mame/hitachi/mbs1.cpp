@@ -319,6 +319,10 @@ void mbs1_state::mbs1(machine_config &config)
 
 	MBS1_MMU(config, m_mmu);
 	m_mmu->set_map(&mbs1_state::s1_mmu_map);
+
+	config.device_remove("cass_list");
+	SOFTWARE_LIST(config, "cass_list").set_original("mbs1_cass");
+	SOFTWARE_LIST(config, "bml3_list").set_compatible("bml3_cass");
 }
 
 ROM_START( mbs1 )
