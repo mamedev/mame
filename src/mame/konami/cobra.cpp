@@ -508,6 +508,7 @@ public:
 	bool is_full();
 	void flush();
 	void clear() { m_num = m_rpos = m_wpos = 0; }       // empties it without an event
+	uint64_t peek() const { return m_num ? m_data[m_rpos] : 0; }   // the next value, left in place
 
 private:
 	int m_size;
@@ -1349,8 +1350,11 @@ uint64_t cobra_state::main_fifo_r(offs_t offset, uint64_t mem_mask)
 		// Register 0xffff0002:
 		// Sub-to-Main FIFO read data
 
-		uint64_t value;
-		m_s2mfifo->pop(m_maincpu.target(), &value);
+		uint64_t value = 0;
+		if (machine().side_effects_disabled())
+			value = m_s2mfifo->peek();
+		else
+			m_s2mfifo->pop(m_maincpu.target(), &value);
 
 		r |= (uint64_t)(value & 0xff) << 40;
 	}
@@ -1721,7 +1725,10 @@ uint32_t cobra_state::sub_mainbd_r(offs_t offset, uint32_t mem_mask)
 		// M2S FIFO read
 
 		uint64_t value = 0;
-		m_m2sfifo->pop(m_subcpu.target(), &value);
+		if (machine().side_effects_disabled())
+			value = m_m2sfifo->peek();
+		else
+			m_m2sfifo->pop(m_subcpu.target(), &value);
 
 		r |= (value & 0xff) << 24;
 	}
