@@ -274,9 +274,9 @@
 #include "emu.h"
 
 #include "midwayic.h"
-#include "hshift_helper.h"
 
 #include "dcs.h"
+#include "hshift_helper.h"
 
 #include "bus/ata/hdd.h"
 #include "bus/rs232/rs232.h"

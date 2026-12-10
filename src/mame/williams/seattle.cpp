@@ -1478,12 +1478,13 @@ static INPUT_PORTS_START( sfrush )
 	PORT_BIT( 0xc000, IP_ACTIVE_LOW, IPT_UNUSED )
 
 	PORT_START("GEAR")
-	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON4 ) PORT_NAME("1st Gear")   HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 1)
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("2nd Gear")   HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 2)
-	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_BUTTON6 ) PORT_NAME("3rd Gear")   HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 3)
-	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_BUTTON7 ) PORT_NAME("4th Gear")   HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 4)
-	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_BUTTON4 ) PORT_NAME("Shift Down") HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 0)
-	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("Shift Up")   HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 1)
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON4 )  PORT_NAME("1st Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 1)
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON5 )  PORT_NAME("2nd Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 2)
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_BUTTON6 )  PORT_NAME("3rd Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 3)
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_BUTTON7 )  PORT_NAME("4th Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 4)
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON11 ) PORT_NAME("Neutral Gear") HSHIFT_CONDITION_N("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 0)
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_BUTTON4 )  PORT_NAME("Shift Down")   HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 0)
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON5 )  PORT_NAME("Shift Up")     HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 1)
 
 	PORT_MODIFY("AN4")
 	PORT_BIT( 0xff, 0x00, IPT_PEDAL ) PORT_NAME("Accel") PORT_SENSITIVITY(25) PORT_KEYDELTA(20)
@@ -1539,13 +1540,13 @@ static INPUT_PORTS_START( calspeed )
 	PORT_BIT( 0xf000, IP_ACTIVE_HIGH, IPT_CUSTOM) PORT_CUSTOM_DEVICE_MEMBER("shifter", FUNC(hshift_helper_device::gears_r))
 
 	PORT_START("GEAR")
-	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON3 ) PORT_NAME("1st Gear")      HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 1)
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON4 ) PORT_NAME("2nd Gear")      HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 2)
-	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("3rd Gear")      HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 3)
-	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_BUTTON6 ) PORT_NAME("4th Gear")      HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 4)
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON3 )  PORT_NAME("1st Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 1)
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON4 )  PORT_NAME("2nd Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 2)
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_BUTTON5 )  PORT_NAME("3rd Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 3)
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_BUTTON6 )  PORT_NAME("4th Gear")     HSHIFT_CONDITION_H("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 4)
 	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON11 ) PORT_NAME("Neutral Gear") HSHIFT_CONDITION_N("shifter")   PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::gear_button), 0)
-	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_BUTTON3 ) PORT_NAME("Shift Down")    HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 0)
-	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON4 ) PORT_NAME("Shift Up")      HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 1)
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_BUTTON3 )  PORT_NAME("Shift Down")   HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 0)
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_BUTTON4 )  PORT_NAME("Shift Up")     HSHIFT_CONDITION_SEQ("shifter") PORT_CHANGED_MEMBER("shifter", FUNC(hshift_helper_device::shift_button), 1)
 
 	PORT_MODIFY("AN0")
 	PORT_BIT( 0xff, 0x80, IPT_PADDLE ) PORT_NAME("Steering") PORT_MINMAX(0x10,0xf0) PORT_SENSITIVITY(25) PORT_KEYDELTA(20)
@@ -2151,7 +2152,7 @@ void seattle_state::sfrush(machine_config &config)
 {
 	flagstaff(config);
 
-	HSHIFT_HELPER(config, m_shifter).set_has_neutral(false);
+	HSHIFT_HELPER(config, m_shifter);
 
 	// 5 Channel output (4 Channel input connected to Quad Amp PCB)
 	SPEAKER(config, "speaker", 4).corners();
@@ -2183,7 +2184,7 @@ void seattle_state::sfrushrk(machine_config &config)
 {
 	flagstaff(config);
 
-	HSHIFT_HELPER(config, m_shifter).set_has_neutral(false);
+	HSHIFT_HELPER(config, m_shifter);
 
 	// 5 Channel output (4 Channel input connected to Quad Amp PCB)
 	SPEAKER(config, "speaker", 4).corners();

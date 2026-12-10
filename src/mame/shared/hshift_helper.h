@@ -63,6 +63,7 @@ public:
 	void set_positions(uint8_t positions) { m_positions = positions; }
 
 	ioport_value gears_r();
+	template <unsigned... Bit> ioport_value gears_swap_r() { return bitswap(gears_r(), Bit...); }
 
 	DECLARE_INPUT_CHANGED_MEMBER(gear_button);
 	DECLARE_INPUT_CHANGED_MEMBER(shift_button);

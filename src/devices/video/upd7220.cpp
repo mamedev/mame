@@ -346,12 +346,12 @@ inline void upd7220_device::dequeue(uint8_t *data, int *flag)
 
 inline void upd7220_device::update_vsync_timer(int state)
 {
-	const int vert_mult = (m_mode & UPD7220_MODE_INTERLACE_MASK) == UPD7220_MODE_INTERLACE_ON ? 2 : 1;
+	const int vert_mult = ((m_mode & UPD7220_MODE_INTERLACE_MASK) == UPD7220_MODE_INTERLACE_ON) ? 2 : 1;
 
 	// page 6-68, route vsync so that top is start of back porch, end is at sync time
 	// (at bottom of MAME vpos() mechanism)
 	// - pc9801:lemmings and pc9801:spindiz2 cares
-	int next_y = state ? 0 : (m_vbp + m_al + m_vfp) * vert_mult;
+	int next_y = state ? 0 : ((m_vbp + m_al + m_vfp) * vert_mult);
 
 	attotime duration = screen().time_until_pos(next_y, 0);
 
@@ -365,10 +365,10 @@ inline void upd7220_device::update_vsync_timer(int state)
 
 inline void upd7220_device::update_hsync_timer(int state)
 {
-	const int horiz_mult = (m_mode & UPD7220_MODE_DISPLAY_MASK) == UPD7220_MODE_DISPLAY_GRAPHICS ? 16 : m_char_dots;
+	const int horiz_mult = ((m_mode & UPD7220_MODE_DISPLAY_MASK) == UPD7220_MODE_DISPLAY_GRAPHICS) ? 16 : m_char_dots;
 	int y = screen().vpos();
 
-	int next_x = state ? m_hs * horiz_mult : 0;
+	int next_x = state ? (m_hs * horiz_mult) : 0;
 	int next_y = state ? y : ((y + 1) % (m_vs + m_vbp + m_al + m_vfp - 1));
 
 	attotime duration = screen().time_until_pos(next_y, next_x);
@@ -408,8 +408,8 @@ inline void upd7220_device::recompute_parameters()
 	// microbx2 wants horizontal multiplier of x16
 	// pc9801:diremono sets up m_mode to be specifically in character mode, wanting x8 here
 	// TODO: verify compis uhrg video & high reso Hyper 98
-	const int horiz_mult = (m_mode & UPD7220_MODE_DISPLAY_MASK) == UPD7220_MODE_DISPLAY_GRAPHICS ? 16 : m_char_dots;
-	const int vert_mult = (m_mode & UPD7220_MODE_INTERLACE_MASK) == UPD7220_MODE_INTERLACE_ON ? 2 : 1;
+	const int horiz_mult = ((m_mode & UPD7220_MODE_DISPLAY_MASK) == UPD7220_MODE_DISPLAY_GRAPHICS) ? 16 : m_char_dots;
+	const int vert_mult = ((m_mode & UPD7220_MODE_INTERLACE_MASK) == UPD7220_MODE_INTERLACE_ON) ? 2 : 1;
 
 	int horiz_pix_total = (m_hs + m_hbp + m_hfp + m_aw) * horiz_mult;
 	int vert_pix_total = (m_vs + m_vbp + m_al + m_vfp) * vert_mult;
@@ -888,11 +888,11 @@ void upd7220_device::draw_line()
 		write_vram(0, m_bitmap_mod, pattern, m_mask);
 		if (octant & 1)
 		{
-			m_figs.m_dir = (d < 0) ? (octant + 1) & 7 : octant;
+			m_figs.m_dir = (d < 0) ? ((octant + 1) & 7) : octant;
 		}
 		else
 		{
-			m_figs.m_dir = (d < 0) ? octant : (octant + 1) & 7;
+			m_figs.m_dir = (d < 0) ? octant : ((octant + 1) & 7);
 		}
 		d += ((d < 0) ? d1 : d2);
 		next_pixel(m_figs.m_dir);
@@ -921,13 +921,14 @@ void upd7220_device::draw_arc()
 		}
 		if (err < 0)
 		{
-			m_figs.m_dir = (octant & 1) ? (octant + 1) & 7 : octant;
+			m_figs.m_dir = (octant & 1) ? ((octant + 1) & 7) : octant;
+			err += (i + 1) << 1;
 		}
 		else
 		{
-			m_figs.m_dir = (octant & 1) ? octant : (octant + 1) & 7;
+			m_figs.m_dir = (octant & 1) ? octant : ((octant + 1) & 7);
+			err += (i - --d + 1) << 1;
 		}
-		err += (err < 0) ? ((i + 1) << 1) : ((i - --d + 1) << 1);
 		next_pixel(m_figs.m_dir);
 	}
 }
@@ -945,7 +946,7 @@ void upd7220_device::draw_rectangle()
 
 	for (int i = 0; i <= m_figs.m_dc; ++i)
 	{
-		const uint16_t dist = (i & 1 ? m_figs.m_d2 : m_figs.m_d);
+		const uint16_t dist = (i & 1) ? m_figs.m_d2 : m_figs.m_d;
 		for (int j = 0; j < dist; ++j)
 		{
 			const uint16_t pattern = get_pattern(j & 0xf);
@@ -1051,8 +1052,8 @@ uint16_t upd7220_device::get_pattern(uint8_t cycle)
 void upd7220_device::next_pixel(int direction)
 {
 	// GD also halves the pixel drawing pitch in graphics mode, but not word transfers.
-	const uint16_t pitch = (m_mode & UPD7220_MODE_DISPLAY_MASK) == UPD7220_MODE_DISPLAY_GRAPHICS
-		? m_pitch >> m_figs.m_gd : get_pitch();
+	const uint16_t pitch = ((m_mode & UPD7220_MODE_DISPLAY_MASK) == UPD7220_MODE_DISPLAY_GRAPHICS)
+		? (m_pitch >> m_figs.m_gd) : get_pitch();
 
 	switch(direction & 7)
 	{

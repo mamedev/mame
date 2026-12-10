@@ -13,7 +13,6 @@
 #include "midwayic.h"
 
 #include "dcs.h"
-#include "hshift_helper.h"
 
 #include "bus/ata/ataintf.h"
 #include "machine/adc0844.h"
@@ -140,7 +139,6 @@ protected:
 	midvunit_state(const machine_config &mconfig, device_type type, const char *tag)
 		: midvunit_base_state(mconfig, type, tag)
 		, m_adc(*this, "adc")
-		, m_shifter(*this, "shifter")
 		, m_nvram(*this, "nvram")
 		, m_optional_drivers(*this, "lamp%u", 0U)
 		, m_wheel_motor(*this, "wheel")
@@ -169,7 +167,6 @@ protected:
 	void midvunit_map(address_map &map) ATTR_COLD;
 
 	required_device<adc0844_device> m_adc;
-	required_device<hshift_helper_device> m_shifter;
 
 	required_shared_ptr<uint32_t> m_nvram;
 
