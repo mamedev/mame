@@ -3151,7 +3151,7 @@ COMP( 1992, pc9801us,   0,        0, pc9801us,  pc9801vx, pc9801us_state, init_p
 //COMP( 1993, pc9801bx
 COMP( 1993, pc9801bx2,  0,        0, pc9801bx2, pc9801vx, pc9801bx_state, init_pc9801_kanji,   "NEC",   "PC-9801BX2/U2 (98 FELLOW)",                 MACHINE_NOT_WORKING )
 //COMP( 1993, pc9801bx3
-//COMP( 1995, pc9801bx4
+// PC-9801BX4 in pc9821.cpp (rebranded xe10)
 
 // BS class (i486sx, "98 FELLOW")
 //COMP( 1993, pc9801bs2

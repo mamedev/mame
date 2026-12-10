@@ -1017,7 +1017,69 @@ void pc9821_canbe_state::pc9821cx3_io(address_map &map)
 
 		pc9801vm_state::cbus_43f_bank_w(offset, data);
 	}));
+}
 
+/*
+ * Mate X overrides
+ */
+
+void pc9821_mate_x_state::itf_43d_bank_w(offs_t offset, uint8_t data)
+{
+	m_bios_view.disable();
+	pc9801vm_state::itf_43d_bank_w(offset, data);
+}
+
+void pc9821_mate_x_state::cbus_43f_bank_w(offs_t offset, uint8_t data)
+{
+	if ((data & 0xf8) == 0xe0)
+	{
+		logerror("C-Bus overlay set %02x\n", data);
+		m_bios_view.select(data & 0x7);
+		return;
+	}
+
+	// Exit setup mode disarms overlay with a 0xe8 write
+	// (or writes are >> 1 and undocumented mem is wrong?)
+	if ((data & 0xf8) == 0xe8)
+	{
+		logerror("C-Bus overlay disable (%02x)\n", data);
+		m_bios_view.disable();
+		return;
+	}
+	pc9801vm_state::cbus_43f_bank_w(offset, data);
+}
+
+void pc9821_mate_x_state::pc9821xe10_map(address_map &map)
+{
+	pc9821_map(map);
+	map(0x000f8000, 0x000fffff).view(m_bios_view);
+	// TODO: remaining settings (banking to ACFG)
+	m_bios_view[4](0x000f8000, 0x000fffff).rom().region("biosrom", 0x10000);
+	// setup mode
+	m_bios_view[6](0x000f8000, 0x000fffff).rom().region("biosrom", 0x18000);
+	map(0x01000000, 0x04ffffff).rw("simm", FUNC(pc9801_61_simm_device::read_16m_ext), FUNC(pc9801_61_simm_device::write_16m_ext));
+}
+
+void pc9821_mate_x_state::pc9821xe10_io(address_map &map)
+{
+	pc9821_io(map);
+	// TODO: $0534 bit 0 used for system wide soft reset here, exiting from setup mode
+	// TODO: branches often on bit 6 at POST, xe10/bx4 identifier?
+	map(0x063d, 0x063d).lr8(NAME([this] () {
+		return 0;
+	}));
+	// NOTE: bit 3 is used as a POR reset flag
+	map(0x9894, 0x9894).lrw8(
+		NAME([this] () {
+			if (!machine().side_effects_disabled())
+				logerror("$9894: read\n");
+			return m_port9894;
+		}),
+		NAME([this] (offs_t offset, u8 data) {
+			logerror("$9894: write %02x\n", data);
+			m_port9894 = data;
+		})
+	);
 }
 
 static INPUT_PORTS_START( pc9821 )
@@ -1115,8 +1177,10 @@ INPUT_PORTS_END
 
 MACHINE_START_MEMBER(pc9821_state,pc9821)
 {
-	m_pit_delay = timer_alloc(FUNC(pc9821_state::pit_delay), this);
 	MACHINE_START_CALL_MEMBER(pc9801bx2);
+
+	m_pit_delay = timer_alloc(FUNC(pc9821_state::pit_delay), this);
+
 	save_item(STRUCT_MEMBER(m_pegc, pal_entry));
 	save_pointer(NAME(m_pegc.r), 0x100);
 	save_pointer(NAME(m_pegc.g), 0x100);
@@ -1160,6 +1224,14 @@ MACHINE_START_MEMBER(pc9821_canbe_state,pc9821_canbe)
 	// ...
 }
 
+MACHINE_START_MEMBER(pc9821_mate_x_state,pc9821xe10)
+{
+	MACHINE_START_CALL_MEMBER(pc9821);
+
+	// TODO: needs identifier flag being set here
+}
+
+
 MACHINE_RESET_MEMBER(pc9821_state,pc9821)
 {
 	MACHINE_RESET_CALL_MEMBER(pc9801rs);
@@ -1182,6 +1254,12 @@ MACHINE_RESET_MEMBER(pc9821_canbe_state,pc9821_canbe)
 	m_bios_view.disable();
 }
 
+MACHINE_RESET_MEMBER(pc9821_mate_x_state,pc9821xe10)
+{
+	MACHINE_RESET_CALL_MEMBER(pc9821);
+
+	m_bios_view.disable();
+}
 
 // TODO: setter for DMAC clock should follow up whatever is the CPU clock
 
@@ -1442,6 +1520,30 @@ void pc9821_mate_x_state::pc9821xv13(machine_config &config)
 	PCI_ROOT(config, "pci");
 	// ...
 }
+
+void pc9821_mate_x_state::pc9801bx4(machine_config &config)
+{
+	pc9821(config);
+	// Intel or AMD 486DX2
+	// or Pentium Overdrive at 63 MHz on BX4/U2-P variant
+	I486(config.replace(), m_maincpu, 66'000'000);
+	m_maincpu->set_addrmap(AS_PROGRAM, &pc9821_mate_x_state::pc9821xe10_map);
+	m_maincpu->set_addrmap(AS_IO, &pc9821_mate_x_state::pc9821xe10_io);
+	m_maincpu->set_irq_acknowledge_callback("pic8259_master", FUNC(pic8259_device::inta_cb));
+
+	// RAM 2MB ~ 64MB
+	PC9801_61_SIMM(config.replace(), "simm", pc9821ap2_simm_options, "16mb");
+
+	config_floppy_35hd(config);
+
+	MCFG_MACHINE_START_OVERRIDE(pc9821_mate_x_state, pc9821xe10);
+	MCFG_MACHINE_RESET_OVERRIDE(pc9821_mate_x_state, pc9821xe10);
+
+	// WAB: GD5430
+}
+
+// pc9821xe10: 100 MHz Intel or AMD DX4, 1 x 3.5" floppy drive
+// or Pentium Overdrive at 83 MHz on variant
 
 void pc9821_mate_r_state::pc9821ra20(machine_config &config)
 {
@@ -1984,6 +2086,62 @@ ROM_START( pc9821ra333 )
 	LOAD_IDE_ROM
 ROM_END
 
+/*
+ * PC-9801BX4
+ *
+ * The odd one out, essentially a PC-9821Xe10 rebranded with a slower clocked CPU, BIOS is
+ * reportedly the same ...
+ * https://takerun.my.coocan.jp/mypc/9801bx4.htm
+ * ... or very similar, With98 reports an internal 420 MB HDD but this reports a 340MB BIOS?
+ *
+ * https://www.pc-9800.net/db_98/data/pc-9801bx4.htm
+ * https://www.pc-9800.net/db_98/data/pc-9821xe10.htm
+ */
+ROM_START( pc9801bx4 )
+	ROM_REGION( 0x40000, "biosrom", ROMREGION_ERASEFF )
+//  pc98BANK0.BIN                                   [0x8000] CRC(5a5ba8b1) SHA1(eddbf7f8ee8e8b87eb757097ec2cce910b05b70e) SUM(4d00)
+//  pc98BANK1.BIN                                   [0x8000] CRC(bfd100cc) SHA1(cf8e6a5679cca7761481abef0ba4b35ead39efdb) SUM(3a00)
+//  pc98BANK2.BIN                                   [0x8000] CRC(9f641f1a) SHA1(eabc51307a848f7a3ed2344dd2a456ca5e4ee90d) SUM(a500)
+//                                                           11xxxxxxxxxxxxx = 0xFF
+//  pc98BANK3.BIN                                   [0x8000] CRC(ffc52615) SHA1(1558daca6166d7a5f868c10e012955a67f9ce611) SUM(3d00)
+//  pc98BANK4.BIN                                   [0x8000] CRC(484146b0) SHA1(1f8760326b79a4d85408d7e0df493f52f7b031ab) SUM(6e00)
+//  pc98BANK5.BIN                                   [0x8000] CRC(4e32081e) SHA1(e23571273b7cad01aa116cb7414c5115a1093f85) SUM(6800)
+//  pc98BANK6.BIN                                   [0x8000] CRC(273d9664) SHA1(16cf4d947063585820505db6243a1a8db1f038d0) SUM(8400)
+//  pc98BANK7.BIN                                   [0x8000] CRC(549ea4f4) SHA1(44a1f8fb60870a1f7ffd5b661ea32b2fab532d56) SUM(9100)
+	// TODO: ROM label, verify with actual chip level dump
+	ROM_SYSTEM_BIOS(0, "nec",  "pc9801bx4 (getitf98)")
+	ROMX_LOAD( "getitf98_bx4.bin", 0x00000, 0x40000, CRC(52e192e6) SHA1(baa67d3351af626f5e4db8c27e34cfcb61a5bc68), ROM_BIOS(0) )
+
+	ROM_REGION16_LE( 0x30000, "ipl", ROMREGION_ERASEFF )
+	// 0x00000-... ACFG refs
+	// 0x08000-... KBCRT X47 891105
+	// 0x1a000-0x1ffff setup menu
+	ROM_COPY( "biosrom", 0x20000, 0x10000, 0x08000 ) // ITF
+	ROM_COPY( "biosrom", 0x28000, 0x18000, 0x18000 ) // BIOS
+
+	ROM_REGION( 0x80000, "chargen", 0 )
+	// comes with "pc98font.bin", that matches this one:
+	ROM_LOAD( "font_as.rom",     0x000000, 0x046800, BAD_DUMP CRC(456d9fc7) SHA1(78ba9960f135372825ab7244b5e4e73a810002ff) )
+
+	LOAD_KANJI_ROMS(ROMREGION_ERASEFF)
+
+	ROM_REGION( 0x4000, "ide", ROMREGION_ERASEVAL(0xcb) )
+	// TODO: unconfirmed
+	ROM_COPY( "biosrom", 0x18000, 0x00000, 0x02000 )
+ROM_END
+
+// TODO: this is allegedly a Valuestar dump, pinpoint which one ...
+// pc98bank0.bin                                   [0x8000] CRC(c520b4b8) SHA1(001fd8f10a40ee97d0369b5ff8c5f53a4a984392) SUM(a900)
+// pc98bank1.bin                                   [0x8000] CRC(190b448b) SHA1(01d555cb1044ea280759c5fb724b24ca38ba67f7) SUM(8000)
+// pc98bank2.bin                                   [0x8000] CRC(41a4af89) SHA1(e6612549c12a22efd919346aacfc7cadf2ee95d3) SUM(3800)
+// pc98bank3.bin                                   [0x8000] CRC(9fe19d7f) SHA1(b8f6acfb3097e7bd9e7015390943e0b93b0eed0e) SUM(f200)
+// pc98bank4.bin                                   [0x8000] CRC(7f775a53) SHA1(8db304e098c9b357a22a10de4e091c9b91fabfe8) SUM(c500)
+// pc98bank5.bin                                   [0x8000] CRC(4e32081e) SHA1(e23571273b7cad01aa116cb7414c5115a1093f85) SUM(6800)
+// pc98bank6.bin                                   [0x8000] CRC(677f9e1a) SHA1(2240c3bb3b28984fef26a6b881e37841a632800f) SUM(7600)
+// pc98bank7.bin                                   [0x8000] CRC(9646f1a1) SHA1(4d553528a5815c791d9eab477ff7fd55fba88b25) SUM(ee00)
+//  ROM_SYSTEM_BIOS(1, "qemu", "pc9821v (getitf98, QEMU/9821)")
+//  ROMX_LOAD( "getitf98_bx4_qemu.bin", 0x00000, 0x40000, CRC(9ee2dd62) SHA1(805c3234b2283586c8523fc96428188f328c2f94), ROM_BIOS(1) )
+
 
 /*
 98MATE VALUESTAR - Pentium based
@@ -2099,7 +2257,7 @@ ROM_END
 // To mark this we intentionally add square brackets here as optional omission notation.
 
 // 98MULTi (i386, desktop)
-COMP( 1992, pc9821,      0,          0, pc9821,        pc9821,    pc9821_state,        init_pc9801_kanji,   "NEC",   "PC-9821 (98MULTi)",             MACHINE_NOT_WORKING )
+COMP( 1992, pc9821,      0,             0, pc9821,        pc9821,    pc9821_state,        init_pc9801_kanji,   "NEC",   "PC-9821 (98MULTi)",             MACHINE_NOT_WORKING )
 
 // 98MATE [A] (i486, desktop, has 98 MATE local bus "ML", with optional RL-like high-reso)
 COMP( 1993, pc9821as,    0,          0, pc9821as,      pc9821as,  pc9821as_state,      init_pc9801_kanji,   "NEC",   "PC-9821As (98MATE A)",          MACHINE_NOT_WORKING )
@@ -2127,6 +2285,8 @@ COMP( 1995, pc9821cx3,  0,         0, pc9821cx3,    pc9821,   pc9821_canbe_state
 //COMP( 1994, pc9821xs,    0,           0, pc9821xs,     pc9821,   pc9821_mate_x_state, init_pc9801_kanji,   "NEC",   "PC-9821Xs (98MATE X)",          MACHINE_NOT_WORKING )
 COMP( 1996, pc9821xa16,  0,             0, pc9821xa16,   pc9821,   pc9821_mate_x_state, init_pc9801_kanji,   "NEC",   "PC-9821Xa16 (98MATE X)",        MACHINE_NOT_WORKING )
 COMP( 1996, pc9821xv13,  pc9821xa16,    0, pc9821xv13,   pc9821,   pc9821_mate_x_state, init_pc9801_kanji,   "NEC",   "PC-9821Xv13/W16 (98MATE X)",        MACHINE_NOT_WORKING )
+
+COMP( 1995, pc9801bx4,   0,             0, pc9801bx4,        pc9821,    pc9821_mate_x_state, init_pc9801_kanji,   "NEC",   "PC-9801BX4 (98 FELLOW)",                 MACHINE_NOT_WORKING )
 
 // 98MATE VALUESTAR (Pentium, comes with Windows 95 and several programs pre-installed)
 //COMP( 1998, pc9821v13,   0,           0, pc9821v13,    pc9821,   pc9821_valuestar_state, init_pc9801_kanji,   "NEC",   "PC-9821V13 (98MATE VALUESTAR)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
