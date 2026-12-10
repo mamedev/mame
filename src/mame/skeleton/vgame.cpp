@@ -190,7 +190,7 @@ ROM_END
 // while all labels have 麻將學園 (Mahjong School) prepended to what's below, title screen shows 麻將學園 2 - Mahjong School 2
 ROM_START( mjxy2 )
 	ROM_REGION( 0x40000, "maincpu", 0 )
-	ROM_LOAD( "internal.bin",  0x00000, 0x40000, NO_DUMP )
+	ROM_LOAD( "vgame_mjschool_v100tw.bin", 0x00000, 0x40000, CRC(3aa0c245) SHA1(f2a10ee76647c88ff335bbc5a3e728674885b733) )
 
 	ROM_REGION32_LE( 0x200000, "mainrom", 0 ) // dumped as EV29LV160 (same rare ROM as some IGS titles)
 	ROM_LOAD( "u12_v108tw.u12", 0x000000, 0x200000, CRC(a6d99849) SHA1(c280635517d5ffded524e15048568817bd927bf9) )
@@ -331,7 +331,7 @@ ROM_END
 // 长毛象 (Cháng Máo Xiàng) (Woolly Mammoth)
 ROM_START( cmx )
 	ROM_REGION( 0x40000, "maincpu", 0 )
-	ROM_LOAD( "v007_internal_256k.bin", 0x00000, 0x40000, CRC(dbd64fdc) SHA1(d85268df7815bba4ac807526e1dcd092c12c7d25) )
+	ROM_LOAD( "vgame_5poker_v100cn.bin", 0x00000, 0x40000, CRC(dbd64fdc) SHA1(d85268df7815bba4ac807526e1dcd092c12c7d25) )
 
 	ROM_REGION32_LE( 0x200000, "mainrom", 0 )
 	ROM_LOAD( "s104cn.u8", 0x000000, 0x200000, CRC(17f94060) SHA1(88adb308878e696a59a7954d473ff30711aae6cb) ) // POKER V104CN BY VGAME string in ROM
@@ -350,7 +350,7 @@ ROM_END
 // 变色龙 (Biàn Sè Lóng) (Chameleon)
 ROM_START( bsl )
 	ROM_REGION( 0x80000, "maincpu", 0 )
-	ROM_LOAD( "v002_internal_512k.bin", 0x00000, 0x80000, CRC(40eceae4) SHA1(6feb7185d28bb38f6c17a7204dc52a6cd9564162) )
+	ROM_LOAD( "vgame_6poker_v300cn.bin", 0x00000, 0x80000, CRC(40eceae4) SHA1(6feb7185d28bb38f6c17a7204dc52a6cd9564162) )
 
 	ROM_REGION32_LE( 0x200000, "mainrom", 0 )
 	ROM_LOAD( "v304.u8", 0x000000, 0x200000, CRC(73f60865) SHA1(0fe2e420aa2602b374cbfd1962b291f91f3b8e37) ) // POKER V504CN BY VGAME string in ROM

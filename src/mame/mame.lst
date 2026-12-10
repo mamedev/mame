@@ -33770,6 +33770,9 @@ pushover
 sm_ngacc
 sm_ultng
 
+@source:misc/syvg.cpp
+luckyvl
+
 @source:misc/tapatune.cpp
 smartoss
 srockbwl
@@ -44824,9 +44827,6 @@ systec
 
 @source:skeleton/systel1.cpp
 systel100
-
-@source:skeleton/syvg.cpp
-luckyvl
 
 @source:skeleton/tamagotchi_pix.cpp
 precur2w
