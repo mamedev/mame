@@ -136,6 +136,7 @@ Core State/Playback Options
 | :ref:`[no]snapbilinear <mame-commandline-nosnapbilinear>`
 | :ref:`statename <mame-commandline-statename>`
 | :ref:`[no]burnin <mame-commandline-noburnin>`
+| :ref:`[no]skip_state_messages <mame-commandline-skipstatemessages>`
 
 
 Core Performance Options
