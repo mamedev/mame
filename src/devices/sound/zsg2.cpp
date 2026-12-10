@@ -468,6 +468,13 @@ uint16_t zsg2_device::chan_r(int ch, int reg)
 {
 	switch (reg)
 	{
+		case 0x0:
+			// hi byte: current address low (Taito Type Zero streams music
+			// from the HDD, refilling the buffers behind the playback)
+			return (m_chan[ch].v[0] & 0x00ff) | (m_chan[ch].cur_pos << 8 & 0xff00);
+		case 0x1:
+			// lo byte: current address high
+			return (m_chan[ch].v[1] & 0xff00) | (m_chan[ch].cur_pos >> 8 & 0x00ff);
 		case 0x3:
 			// no games read from this.
 			return m_chan[ch].status;
