@@ -29,16 +29,15 @@ class adc1038_device : public device_t
 public:
 	typedef device_delegate<int (int input)> input_delegate;
 
-	adc1038_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+	adc1038_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 	template <typename... T> void set_input_callback(T &&... args) { m_input_cb.set(std::forward<T>(args)...); }
-
-	void set_gti_club_hack(bool hack) { m_gticlub_hack = hack; }
 
 	int do_read();
 	int sars_read();
 	void di_write(int state);
 	void clk_write(int state);
+	void cs_write(int state);
 
 protected:
 	// device-level overrides
@@ -46,6 +45,8 @@ protected:
 	virtual void device_reset() override ATTR_COLD;
 
 private:
+	TIMER_CALLBACK_MEMBER(conversion_done);
+
 	// internal state
 	int m_cycle;
 	int m_clk;
@@ -54,8 +55,9 @@ private:
 	int m_data_out;
 	int m_adc_data;
 	int m_sars;
+	uint8_t m_cs;
+	emu_timer *m_conversion_timer;
 
-	bool m_gticlub_hack;
 	input_delegate m_input_cb;
 };
 
