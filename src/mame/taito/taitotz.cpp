@@ -570,6 +570,8 @@ public:
 		m_work_ram(*this, "work_ram"),
 		m_mbox_ram(*this, "mbox_ram"),
 		m_ata(*this, "ata"),
+		m_hdd_image(*this, "ata:0:hdd:image"),
+		m_config(*this, "CONFIG"),
 		m_scr_base(0),
 		m_hdd_serial_number(nullptr)
 	{
@@ -638,6 +640,8 @@ private:
 	required_shared_ptr<u64> m_work_ram;
 	required_shared_ptr<u16> m_mbox_ram;
 	required_device<ata_interface_device> m_ata;
+	optional_device<harddisk_image_device> m_hdd_image;
+	optional_ioport m_config;
 
 	std::unique_ptr<u32[]> m_screen_ram;
 	std::unique_ptr<u32[]> m_frame_ram;
@@ -658,6 +662,21 @@ private:
 	u32 m_reg105 = 0;
 
 	std::unique_ptr<taitotz_renderer> m_renderer;
+
+	// fast HDD transfers: done here rather than by the I/O CPU
+	TIMER_CALLBACK_MEMBER(hdd_sector);
+	void hdd_start(bool write);
+	void hdd_ack();
+
+	enum : u8 { HDD_IDLE, HDD_READING, HDD_REPLIED };
+
+	emu_timer *m_hdd_timer = nullptr;
+	u32 m_hdd_lba = 0;
+	u32 m_hdd_count = 0;
+	u16 m_hdd_reply = 0;
+	u8 m_hdd_state = HDD_IDLE;
+	bool m_hdd_resend = false;
+	bool m_hdd_write = false;
 };
 
 class taitotz_renderer : public poly_manager<float, taitotz_polydata, 6>
@@ -1952,7 +1971,19 @@ void taitotz_state::ppc_common_w(offs_t offset, u64 data, u64 mem_mask)
 		m_io_share_ram[offset * 2] = (u16)(data >> 32);
 	}
 
-	if (offset == 0x7ff)
+	// fast HDD transfers: the PPC cleared our answer, go on with the next sector
+	if ((offset == 0x7ff) && ACCESSING_BITS_32_47 && (m_hdd_state == HDD_REPLIED) && (m_io_share_ram[0xffe] == 0))
+		hdd_ack();
+
+	// (bit 15 of the LBA high word asks for the drive identification, left
+	// to the TLCS)
+	if ((offset == 0x7ff) && ACCESSING_BITS_0_15 && ((m_io_share_ram[0xfff] == 0x1010) || (m_io_share_ram[0xfff] == 0x1020)) && (m_hdd_state == HDD_IDLE) &&
+			!BIT(m_io_share_ram[0x1a04 / 2], 15) &&
+			m_hdd_image.found() && m_hdd_image->exists() && (m_config.read_safe(1) & 1))
+	{
+		hdd_start(m_io_share_ram[0xfff] == 0x1020);
+	}
+	else if (offset == 0x7ff)
 	{
 		const u16 tlcs_cmd = m_io_share_ram[0xfff];
 		if (tlcs_cmd != 0x0000 && tlcs_cmd != 0x1010 && tlcs_cmd != 0x1020 && tlcs_cmd != 0x6000 && tlcs_cmd != 0x6010 &&
@@ -2099,6 +2130,11 @@ void taitotz_state::tlcs_common_w(offs_t offset, u8 data)
 
 	if (offset == 0x1ffd)
 	{
+		// the TLCS answered (vblank) over our pending HDD answer: send it again
+		// once the PPC is done with this one
+		if (m_hdd_state == HDD_REPLIED)
+			m_hdd_resend = true;
+
 		if (m_io_share_ram[0xffe] != 0xd000 &&
 			m_io_share_ram[0xffe] != 0x1011 &&
 			m_io_share_ram[0xffe] != 0x1012 &&
@@ -2247,6 +2283,15 @@ void taitotz_state::landhigh_tlcs900h_mem(address_map &map)
 	map(0xfc0000, 0xffffff).rom().region("io_cpu", 0);
 }
 
+// HACK: the HDD transfers of the PPC done by the driver rather than the I/O CPU
+// FIXME: each sector is a PPC <-> TLCS round trip that the scheduler makes
+// last a timeslice; the real loading speed needs tighter interleave
+#define TAITOTZ_CONFIG_PORT \
+	PORT_START("CONFIG") \
+	PORT_CONFNAME( 0x01, 0x01, "Fast HDD access" ) \
+	PORT_CONFSETTING(    0x00, DEF_STR( Off ) ) \
+	PORT_CONFSETTING(    0x01, DEF_STR( On ) )
+
 static INPUT_PORTS_START( taitotz )
 	PORT_START("INPUTS1")
 	PORT_BIT( 0x00000001, IP_ACTIVE_LOW, IPT_UNUSED )
@@ -2294,6 +2339,7 @@ static INPUT_PORTS_START( taitotz )
 	PORT_START("ANALOG6")
 	PORT_START("ANALOG7")
 	PORT_START("ANALOG8")
+	TAITOTZ_CONFIG_PORT
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( landhigh )
@@ -2353,6 +2399,7 @@ static INPUT_PORTS_START( landhigh )
 	PORT_START("ANALOG6")
 	PORT_START("ANALOG7")
 	PORT_START("ANALOG8")
+	TAITOTZ_CONFIG_PORT
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( batlgr2 )
@@ -2408,6 +2455,7 @@ static INPUT_PORTS_START( batlgr2 )
 	PORT_START("ANALOG6")
 	PORT_START("ANALOG7")
 	PORT_START("ANALOG8")
+	TAITOTZ_CONFIG_PORT
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( pwrshovl )
@@ -2472,6 +2520,7 @@ static INPUT_PORTS_START( pwrshovl )
 
 	PORT_START("ANALOG8")       // P2_Lever Right-Y
 	PORT_BIT( 0x3ff, 0x200, IPT_AD_STICK_Y ) PORT_PLAYER(4) PORT_MINMAX(0x000,0x3ff) PORT_SENSITIVITY(35) PORT_KEYDELTA(5)
+	TAITOTZ_CONFIG_PORT
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( styphp )
@@ -2527,6 +2576,7 @@ static INPUT_PORTS_START( styphp )
 	PORT_START("ANALOG6")
 	PORT_START("ANALOG7")
 	PORT_START("ANALOG8")
+	TAITOTZ_CONFIG_PORT
 INPUT_PORTS_END
 
 static INPUT_PORTS_START(dendego3)
@@ -2577,10 +2627,15 @@ static INPUT_PORTS_START(dendego3)
 	PORT_START("ANALOG6")
 	PORT_START("ANALOG7")
 	PORT_START("ANALOG8")
+	TAITOTZ_CONFIG_PORT
 INPUT_PORTS_END
 
 void taitotz_state::machine_reset()
 {
+	m_hdd_timer->adjust(attotime::never);
+	m_hdd_state = HDD_IDLE;
+	m_hdd_resend = false;
+
 	if (m_hdd_serial_number != nullptr)
 	{
 		ide_hdd_device *hdd = m_ata->subdevice<ata_slot_device>("0")->subdevice<ide_hdd_device>("hdd");
@@ -2593,8 +2648,128 @@ void taitotz_state::machine_reset()
 	}
 }
 
+/*
+    Fast HDD transfers
+
+    The PPC reads and writes the HDD through the I/O CPU, one command per
+    transfer (0x1010 read, 0x1020 write): the TLCS moves the sectors one by
+    one through a shared RAM double buffer (0x60800/0x60a00 for reads,
+    0x60c00 for writes and presumably 0x60e00, toggled by bit 0 of
+    0x61a08), and answers for each sector (0x1011/0x1021, then
+    0x1012/0x1022 for the last one), waiting for the PPC to clear the
+    answer before the next one. Each sector costs a PPC <-> TLCS round trip
+    that the scheduler makes last a full timeslice (loads took minutes), so
+    the transfer is done here instead, with the disk image, the same way.
+
+    Parameters (TLCS addresses): 0x61a02 sector count, 0x61a04/0x61a06
+    LBA (high/low; bit 31 set: the drive identification instead, used by
+    the ID check of the later BIOS, done by the TLCS), 0x61a08 bit 1 set
+    for a write. Status at 0x61a00: ATA status in the high byte (bit 0 =
+    error, the only bit the PPC checks), ATA error in the low byte.
+*/
+
+void taitotz_state::hdd_start(bool write)
+{
+	// the TLCS takes the command and clears it
+	m_io_share_ram[0xfff] = 0;
+	m_maincpu->set_input_line(INPUT_LINE_IRQ0, CLEAR_LINE);
+
+	m_hdd_count = m_io_share_ram[0x1a02 / 2] & 0xff;
+	if (m_hdd_count == 0)
+		m_hdd_count = 256;
+	m_hdd_lba = ((m_io_share_ram[0x1a04 / 2] << 16) | m_io_share_ram[0x1a06 / 2]) & 0x0fffffff;
+	m_hdd_write = write;
+	if (write)
+		m_io_share_ram[0x1a08 / 2] |= 2;
+	else
+		m_io_share_ram[0x1a08 / 2] &= ~2;
+
+	m_hdd_state = HDD_READING;
+	m_hdd_resend = false;
+	m_hdd_reply = 0;
+	m_hdd_timer->adjust(attotime::from_usec(20));
+}
+
+TIMER_CALLBACK_MEMBER(taitotz_state::hdd_sector)
+{
+	// the answer word is still busy (vblank message for the PPC): wait
+	if (m_io_share_ram[0xffe] != 0)
+	{
+		m_hdd_timer->adjust(attotime::from_usec(20));
+		return;
+	}
+
+	if (!m_hdd_resend)
+	{
+		u8 buffer[512];
+		u16 *const data = &m_io_share_ram[((m_hdd_write ? 0xc00 : 0x800) + (m_io_share_ram[0x1a08 / 2] & 1) * 0x200) / 2];
+		bool ok;
+		if (m_hdd_write)
+		{
+			for (int i = 0; i < 256; i++)
+			{
+				buffer[i * 2] = u8(data[i]);
+				buffer[i * 2 + 1] = u8(data[i] >> 8);
+			}
+			ok = m_hdd_image->write(m_hdd_lba, buffer);
+		}
+		else
+		{
+			ok = m_hdd_image->read(m_hdd_lba, buffer);
+			for (int i = 0; i < 256; i++)
+				data[i] = buffer[i * 2] | (buffer[i * 2 + 1] << 8);
+		}
+		m_io_share_ram[0x1a08 / 2] ^= 1;
+
+		if (!ok)
+		{
+			m_io_share_ram[0x1a00 / 2] = 0x5184;  // error, ABRT
+			m_hdd_count = 1;
+		}
+		else
+		{
+			m_io_share_ram[0x1a00 / 2] = (m_hdd_count == 1) ? 0x5200 : 0x5800;
+		}
+		m_hdd_reply = (m_hdd_write ? 0x1020 : 0x1010) | ((m_hdd_count == 1) ? 2 : 1);
+	}
+
+	m_hdd_resend = false;
+	m_hdd_state = HDD_REPLIED;
+	m_io_share_ram[0xffe] = m_hdd_reply;
+	m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
+}
+
+void taitotz_state::hdd_ack()
+{
+	if (m_hdd_resend)
+	{
+		// our answer was overwritten: send it again
+		m_hdd_state = HDD_READING;
+		m_hdd_timer->adjust(attotime::from_usec(20));
+	}
+	else if (--m_hdd_count != 0)
+	{
+		m_hdd_lba++;
+		m_hdd_state = HDD_READING;
+		m_hdd_timer->adjust(attotime::from_usec(20));
+	}
+	else
+	{
+		m_hdd_state = HDD_IDLE;
+	}
+}
+
 void taitotz_state::machine_start()
 {
+	m_hdd_timer = timer_alloc(FUNC(taitotz_state::hdd_sector), this);
+
+	save_item(NAME(m_hdd_lba));
+	save_item(NAME(m_hdd_count));
+	save_item(NAME(m_hdd_reply));
+	save_item(NAME(m_hdd_state));
+	save_item(NAME(m_hdd_resend));
+	save_item(NAME(m_hdd_write));
+
 	// set conservative DRC options
 	m_maincpu->ppcdrc_set_options(PPCDRC_COMPATIBLE_OPTIONS);
 
