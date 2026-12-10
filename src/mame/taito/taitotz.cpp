@@ -182,12 +182,18 @@ Notes:
 #include "sound/zsg2.h"
 #include "video/poly.h"
 
+#include "emuopts.h"
+#include "fileio.h"
 #include "screen.h"
 #include "speaker.h"
 
 #include "corefloat.h"
+#include "multibyte.h"
 
 #include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
 
 #define LOG_PPC_TO_TLCS_COMMANDS    (1U << 1)
 #define LOG_TLCS_TO_PPC_COMMANDS    (1U << 2)
@@ -213,7 +219,8 @@ Notes:
 #define LOG_VIDEO_MEM_UNK_WR        (1U << 16)
 #define LOG_VIDEO_MEM_UNK           (LOG_VIDEO_MEM_UNK_RD | LOG_VIDEO_MEM_UNK_WR)
 #define LOG_SOUND                   (1U << 17)
-#define LOG_ALL                     (LOG_PPC_TLCS | LOG_VIDEO_REG | LOG_VIDEO_CHIP_UNK | LOG_DIRECT_FIFO | LOG_TNL_FIFO | LOG_RTC | LOG_VIDEO_MEM_UNK | LOG_SOUND)
+#define LOG_LAN                     (1U << 18)
+#define LOG_ALL                     (LOG_PPC_TLCS | LOG_VIDEO_REG | LOG_VIDEO_CHIP_UNK | LOG_DIRECT_FIFO | LOG_TNL_FIFO | LOG_RTC | LOG_VIDEO_MEM_UNK | LOG_SOUND | LOG_LAN)
 
 #define VERBOSE (0)
 
@@ -717,6 +724,46 @@ private:
 	bool m_hdd_resend = false;
 	bool m_hdd_write = false;
 
+	// IEEE1394 link layer controller and PHY
+	u32 lnk_reg_r(int reg);
+	void lnk_reg_w(int reg, u32 data);
+	void lnk_update_irq();
+	void lnk_rx_push(u32 data);
+	void lnk_transmit();
+	TIMER_CALLBACK_MEMBER(lnk_bus_reset);
+	TIMER_CALLBACK_MEMBER(lnk_tx_done);
+	TIMER_CALLBACK_MEMBER(lnk_poll);
+	void lnk_net_send(u32 type, u32 const *data, u32 count);
+	void lnk_net_receive(u32 type, u32 const *data, u32 count);
+	void lnk_net_close();
+
+	u32 m_lnk_reg[0x40]{};
+	u32 m_lnk_int = 0;
+	u8 m_lnk_phy[16]{};
+	u32 m_lnk_rx[256]{};
+	u32 m_lnk_rx_rd = 0;
+	u32 m_lnk_rx_wr = 0;
+	u32 m_lnk_tx[256]{};
+	u32 m_lnk_tx_count = 0;
+	u8 m_lnk_ack = 0;
+	bool m_lnk_irq = false;
+	emu_timer *m_lnk_reset_timer = nullptr;
+	emu_timer *m_lnk_tx_timer = nullptr;
+
+	// the bus to a second machine, over TCP (-comm_localhost/-comm_localport
+	// listen, -comm_remotehost/-comm_remoteport connect)
+	enum : u32 { LNK_NET_HELLO = 1, LNK_NET_RESET, LNK_NET_PACKET };
+	bool m_lnk_net = false;
+	std::string m_lnk_localhost;
+	std::string m_lnk_remotehost;
+	std::unique_ptr<emu_file> m_lnk_line_rx;
+	std::unique_ptr<emu_file> m_lnk_line_tx;
+	std::vector<u8> m_lnk_inbuf;
+	u32 m_lnk_token = 0;
+	bool m_lnk_peer = false;    // the other machine is on the bus
+	u8 m_lnk_id = 0;            // physical ID of this node
+	attotime m_lnk_retry;
+	emu_timer *m_lnk_poll_timer = nullptr;
 };
 
 class taitotz_renderer : public poly_manager<float, taitotz_polydata, 6>
@@ -1970,18 +2017,321 @@ void taitotz_state::video_fifo_w(offs_t offset, u64 data, u64 mem_mask)
 	}
 }
 
-u64 taitotz_state::ieee1394_r(offs_t offset, u64 mem_mask)
+/*
+    IEEE1394 link layer, 32-bit registers (byte offsets):
+    0x04 control        0x08 node address (0x8000ffc0 | physical ID)
+    0x0c FIFO/link reset, self clearing
+    0x1c TX status: bit 24 busy, bits 8-13 ack code of the last packet
+    0x20 PHY access: 0x2000|reg<<8 reads (0x4000 set when done, data in
+         bits 0-7), 0x1000|reg<<8|data writes
+    0x40 TX FIFO        0x44 RX FIFO        0x50 bit 2 RX FIFO empty
+    0x54 interrupt status, write 1 to clear: 0x4000 bus reset, 0x00800000
+         TX done, 0x00100000 RX packet, 0x400 tcode error, 0x800 ack error
+    0x5c write 1 to send the packet in the TX FIFO
+    The interrupt goes to TLCS INT1, which passes it to the PPC (0x3010).
+*/
+u32 taitotz_state::lnk_reg_r(int reg)
 {
-	if (offset == 4)
+	switch (reg)
 	{
-		return ~0ULL;
+		case 0x0c / 4: return 0;
+		case 0x1c / 4: return m_lnk_ack << 8;
+		case 0x44 / 4:
+		{
+			if (m_lnk_rx_rd == m_lnk_rx_wr)
+				return 0;
+			u32 data = m_lnk_rx[m_lnk_rx_rd & 0xff];
+			if (!machine().side_effects_disabled())
+				m_lnk_rx_rd++;
+			return data;
+		}
+		case 0x50 / 4: return (m_lnk_reg[reg] & ~4) | (m_lnk_rx_rd == m_lnk_rx_wr ? 4 : 0);
+		case 0x54 / 4: return m_lnk_int;
+		default: return m_lnk_reg[reg];
+	}
+}
+
+void taitotz_state::lnk_reg_w(int reg, u32 data)
+{
+	switch (reg)
+	{
+		case 0x0c / 4:
+			if (data & 1)
+				m_lnk_tx_count = 0;
+			if (data & 0x40)
+				m_lnk_rx_rd = m_lnk_rx_wr;
+			break;
+
+		case 0x20 / 4:
+		{
+			int phyreg = (data >> 8) & 0xf;
+			if (data & 0x2000)
+			{
+				m_lnk_reg[reg] = 0x4000 | (phyreg << 8) | m_lnk_phy[phyreg];
+			}
+			else if (data & 0x1000)
+			{
+				m_lnk_reg[reg] = data & 0xfff;
+				if (phyreg == 1 && (data & 0x40))
+				{
+					m_lnk_reset_timer->adjust(attotime::from_usec(200));
+					lnk_net_send(LNK_NET_RESET, nullptr, 0);
+				}
+				if (phyreg != 0)
+					m_lnk_phy[phyreg] = data & (phyreg == 1 ? 0xbf : 0xff);
+			}
+			break;
+		}
+
+		case 0x40 / 4:
+			if (m_lnk_tx_count < std::size(m_lnk_tx))
+				m_lnk_tx[m_lnk_tx_count++] = data;
+			break;
+
+		case 0x54 / 4:
+			m_lnk_int &= ~data;
+			lnk_update_irq();
+			break;
+
+		case 0x5c / 4:
+			if (data & 1)
+				lnk_transmit();
+			break;
+
+		default:
+			m_lnk_reg[reg] = data;
+			break;
+	}
+}
+
+void taitotz_state::lnk_update_irq()
+{
+	bool irq = m_lnk_int != 0;
+	if (irq != m_lnk_irq)
+	{
+		m_lnk_irq = irq;
+		m_iocpu->set_input_line(TLCS900_INT1, irq ? ASSERT_LINE : CLEAR_LINE);
+	}
+}
+
+void taitotz_state::lnk_rx_push(u32 data)
+{
+	if (m_lnk_rx_wr - m_lnk_rx_rd < std::size(m_lnk_rx))
+		m_lnk_rx[m_lnk_rx_wr++ & 0xff] = data;
+}
+
+TIMER_CALLBACK_MEMBER(taitotz_state::lnk_bus_reset)
+{
+	// self-IDs of the nodes: link active, gap count 63, S400, contender;
+	// alone, all three ports unconnected; with the other machine, port 0
+	// goes to it, node 1 being the root
+	int const nodes = m_lnk_peer ? 2 : 1;
+	if (!m_lnk_peer)
+		m_lnk_id = 0;
+	bool const root = m_lnk_id == nodes - 1;
+	m_lnk_phy[0] = (m_lnk_id << 2) | (root ? 0x02 : 0x00) | 0x01;
+	m_lnk_reg[0x08 / 4] = 0x8000ffc0 | m_lnk_id;
+
+	m_lnk_rx_rd = m_lnk_rx_wr = 0;
+	lnk_rx_push(0x000000e0);
+	for (int i = 0; i < nodes; i++)
+	{
+		u32 const port0 = (nodes == 1) ? 0x40 : (i == nodes - 1) ? 0xc0 : 0x80;
+		u32 const selfid = 0x807f8814 | (i << 24) | port0;
+		lnk_rx_push(selfid);
+		lnk_rx_push(~selfid);
+	}
+	lnk_rx_push(0);
+
+	m_lnk_int |= 0x4000 | 0x00100000;
+	if (m_lnk_irq)
+	{
+		// new event while the line is still up: make a fresh edge
+		m_lnk_irq = false;
+		m_iocpu->set_input_line(TLCS900_INT1, CLEAR_LINE);
+	}
+	lnk_update_irq();
+}
+
+void taitotz_state::lnk_transmit()
+{
+	const u32 count = m_lnk_tx_count;
+	m_lnk_tx_count = 0;
+	if (count < 2)
+		return;
+
+	const int tcode = (m_lnk_tx[0] >> 4) & 0xf;
+	const int dest = (m_lnk_tx[1] >> 16) & 0x3f;
+	LOGMASKED(LOG_LAN, "1394 tx tcode %x dest %02x %08x %08x %08x (%d)\n", tcode, dest, m_lnk_tx[1], count > 2 ? m_lnk_tx[2] : 0, count > 3 ? m_lnk_tx[3] : 0, count);
+
+	// to the other machine: the packet as received, the destination with
+	// the transaction code in the first quadlet, the source ID of this node
+	// in the second (TX: speed and transaction code, then destination ID)
+	bool const to_peer = m_lnk_peer && (dest == 0x3f || dest == (m_lnk_id ^ 1));
+	if (to_peer)
+	{
+		u32 packet[std::size(m_lnk_tx)];
+		std::copy_n(m_lnk_tx, count, packet);
+		packet[0] = (m_lnk_tx[1] & 0xffff0000) | (m_lnk_tx[0] & 0xffff);
+		packet[1] = ((0xffc0 | m_lnk_id) << 16) | (m_lnk_tx[1] & 0xffff);
+		lnk_net_send(LNK_NET_PACKET, packet, count);
 	}
 
-	return 0;
+	// broadcasts are not acknowledged; the other machine takes the rest
+	// at once (ack complete), they are lost without it
+	m_lnk_ack = (dest == 0x3f) ? 0x00 : to_peer ? 0x01 : 0x1f;
+	m_lnk_tx_timer->adjust(attotime::from_usec(20));
+}
+
+void taitotz_state::lnk_net_close()
+{
+	m_lnk_line_rx.reset();
+	m_lnk_line_tx.reset();
+	m_lnk_inbuf.clear();
+	if (m_lnk_peer)
+	{
+		LOGMASKED(LOG_LAN, "1394 link lost\n");
+		m_lnk_peer = false;
+		m_lnk_reset_timer->adjust(attotime::from_usec(200));
+	}
+}
+
+void taitotz_state::lnk_net_send(u32 type, u32 const *data, u32 count)
+{
+	if (!m_lnk_line_tx)
+		return;
+	// a frame: type and quadlet count, then the quadlets, big-endian
+	std::vector<u8> frame((count + 1) * 4);
+	put_u32be(&frame[0], (type << 24) | count);
+	for (u32 i = 0; i < count; i++)
+		put_u32be(&frame[(i + 1) * 4], data[i]);
+	if (m_lnk_line_tx->write(frame.data(), frame.size()) != frame.size())
+		lnk_net_close();
+}
+
+void taitotz_state::lnk_net_receive(u32 type, u32 const *data, u32 count)
+{
+	switch (type)
+	{
+		case LNK_NET_HELLO:
+			if (count < 1 || data[0] == m_lnk_token)
+			{
+				// connected to this machine: no link
+				osd_printf_warning("taitotz: the IEEE1394 link is connected to itself\n");
+				m_lnk_net = false;
+				lnk_net_close();
+				break;
+			}
+			// the cable plugged: a bus reset on both nodes, the lower token being node 0
+			m_lnk_id = (m_lnk_token < data[0]) ? 0 : 1;
+			m_lnk_peer = true;
+			LOGMASKED(LOG_LAN, "1394 link up, node %d\n", m_lnk_id);
+			m_lnk_reset_timer->adjust(attotime::from_usec(200));
+			break;
+
+		case LNK_NET_RESET:
+			m_lnk_reset_timer->adjust(attotime::from_usec(200));
+			break;
+
+		case LNK_NET_PACKET:
+		{
+			if (!m_lnk_peer || count < 2)
+				break;
+			int const dest = (data[0] >> 16) & 0x3f;
+			if (dest != 0x3f && dest != m_lnk_id)
+				break;
+			if (m_lnk_rx_wr - m_lnk_rx_rd + count + 1 > std::size(m_lnk_rx))
+				break;
+			for (u32 i = 0; i < count; i++)
+				lnk_rx_push(data[i]);
+			lnk_rx_push(0x00010000);    // trailer
+			if (m_lnk_irq && !BIT(m_lnk_int, 20))
+			{
+				m_lnk_irq = false;
+				m_iocpu->set_input_line(TLCS900_INT1, CLEAR_LINE);
+			}
+			m_lnk_int |= 0x00100000;
+			lnk_update_irq();
+			break;
+		}
+	}
+}
+
+TIMER_CALLBACK_MEMBER(taitotz_state::lnk_poll)
+{
+	if (!m_lnk_net)
+		return;
+
+	// listen, and connect to the other machine (again each second)
+	if (!m_lnk_line_rx)
+	{
+		m_lnk_line_rx = std::make_unique<emu_file>(OPEN_FLAG_WRITE | OPEN_FLAG_CREATE);
+		if (m_lnk_line_rx->open(m_lnk_localhost))
+			m_lnk_line_rx.reset();
+	}
+	if (!m_lnk_line_tx && machine().time() >= m_lnk_retry)
+	{
+		m_lnk_retry = machine().time() + attotime::from_seconds(1);
+		m_lnk_line_tx = std::make_unique<emu_file>(OPEN_FLAG_READ);
+		if (m_lnk_line_tx->open(m_lnk_remotehost))
+			m_lnk_line_tx.reset();
+		else
+			lnk_net_send(LNK_NET_HELLO, &m_lnk_token, 1);
+	}
+
+	// the frames received
+	if (m_lnk_line_rx)
+	{
+		u8 buffer[4096];
+		u32 length;
+		while ((length = m_lnk_line_rx->read(buffer, sizeof(buffer))) > 0)
+			m_lnk_inbuf.insert(m_lnk_inbuf.end(), buffer, buffer + length);
+		size_t pos = 0;
+		while (m_lnk_inbuf.size() - pos >= 4)
+		{
+			u32 const header = get_u32be(&m_lnk_inbuf[pos]);
+			u32 const count = header & 0xffff;
+			if (m_lnk_inbuf.size() - pos < (count + 1) * 4)
+				break;
+			std::vector<u32> data(count);
+			for (u32 i = 0; i < count; i++)
+				data[i] = get_u32be(&m_lnk_inbuf[pos + (i + 1) * 4]);
+			pos += (count + 1) * 4;
+			lnk_net_receive(header >> 24, data.data(), count);
+			if (!m_lnk_net)
+				return;
+		}
+		m_lnk_inbuf.erase(m_lnk_inbuf.begin(), m_lnk_inbuf.begin() + pos);
+	}
+}
+
+TIMER_CALLBACK_MEMBER(taitotz_state::lnk_tx_done)
+{
+	if (m_lnk_irq && !(m_lnk_int & 0x00800000))
+	{
+		m_lnk_irq = false;
+		m_iocpu->set_input_line(TLCS900_INT1, CLEAR_LINE);
+	}
+	m_lnk_int |= 0x00800000;
+	lnk_update_irq();
+}
+
+u64 taitotz_state::ieee1394_r(offs_t offset, u64 mem_mask)
+{
+	u64 res = 0;
+	if (ACCESSING_BITS_32_63)
+		res |= u64(lnk_reg_r(offset * 2)) << 32;
+	if (ACCESSING_BITS_0_31)
+		res |= lnk_reg_r(offset * 2 + 1);
+	return res;
 }
 
 void taitotz_state::ieee1394_w(offs_t offset, u64 data, u64 mem_mask)
 {
+	if (ACCESSING_BITS_32_63)
+		lnk_reg_w(offset * 2, data >> 32);
+	if (ACCESSING_BITS_0_31)
+		lnk_reg_w(offset * 2 + 1, u32(data));
 }
 
 u64 taitotz_state::ppc_common_r(offs_t offset, u64 mem_mask)
@@ -2729,6 +3079,22 @@ void taitotz_state::machine_reset()
 	m_hdd_state = HDD_IDLE;
 	m_hdd_resend = false;
 
+	m_lnk_reset_timer->adjust(attotime::never);
+	m_lnk_tx_timer->adjust(attotime::never);
+	std::fill(std::begin(m_lnk_reg), std::end(m_lnk_reg), 0);
+	std::fill(std::begin(m_lnk_phy), std::end(m_lnk_phy), 0);
+	m_lnk_phy[0] = 0x03;    // physical ID 0, root, cable power
+	m_lnk_phy[1] = 0x3f;    // gap count
+	m_lnk_phy[2] = 0x43;    // S400, 3 ports
+	m_lnk_int = 0;
+	m_lnk_rx_rd = m_lnk_rx_wr = 0;
+	m_lnk_tx_count = 0;
+	m_lnk_ack = 0;
+	m_lnk_irq = false;
+	m_iocpu->set_input_line(TLCS900_INT1, CLEAR_LINE);
+	if (m_lnk_net)
+		m_lnk_poll_timer->adjust(attotime::from_usec(250), 0, attotime::from_usec(250));
+
 	m_snd_timer->adjust(attotime::never);
 	m_ide_irq_timer->adjust(attotime::never);
 	m_snd_state = SND_IDLE;
@@ -2989,6 +3355,16 @@ void taitotz_state::hdd_ack()
 void taitotz_state::machine_start()
 {
 	m_hdd_timer = timer_alloc(FUNC(taitotz_state::hdd_sector), this);
+	m_lnk_reset_timer = timer_alloc(FUNC(taitotz_state::lnk_bus_reset), this);
+	m_lnk_tx_timer = timer_alloc(FUNC(taitotz_state::lnk_tx_done), this);
+	m_lnk_poll_timer = timer_alloc(FUNC(taitotz_state::lnk_poll), this);
+
+	// the link to a second machine, when the comm options set one
+	emu_options const &opts = machine().options();
+	m_lnk_net = strcmp(opts.comm_remotehost(), "127.0.0.1") || strcmp(opts.comm_localport(), opts.comm_remoteport());
+	m_lnk_localhost = util::string_format("socket.%s:%s", opts.comm_localhost(), opts.comm_localport());
+	m_lnk_remotehost = util::string_format("socket.%s:%s", opts.comm_remotehost(), opts.comm_remoteport());
+	m_lnk_token = u32(osd_ticks()) ^ machine().rand();
 	m_snd_timer = timer_alloc(FUNC(taitotz_state::snd_pulse_cb), this);
 	m_ide_irq_timer = timer_alloc(FUNC(taitotz_state::ide_irq_cb), this);
 
@@ -3053,6 +3429,17 @@ void taitotz_state::machine_start()
 	save_item(NAME(m_hdd_state));
 	save_item(NAME(m_hdd_resend));
 	save_item(NAME(m_hdd_write));
+
+	save_item(NAME(m_lnk_reg));
+	save_item(NAME(m_lnk_int));
+	save_item(NAME(m_lnk_phy));
+	save_item(NAME(m_lnk_rx));
+	save_item(NAME(m_lnk_rx_rd));
+	save_item(NAME(m_lnk_rx_wr));
+	save_item(NAME(m_lnk_tx));
+	save_item(NAME(m_lnk_tx_count));
+	save_item(NAME(m_lnk_ack));
+	save_item(NAME(m_lnk_irq));
 
 	// set conservative DRC options
 	m_maincpu->ppcdrc_set_options(PPCDRC_COMPATIBLE_OPTIONS);
@@ -3521,12 +3908,12 @@ ROM_END
 
 
 GAME( 1999, taitotz,   0,        taitotz,  taitotz,  taitotz_state, empty_init,    ROT0, "Taito", "Type Zero BIOS", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_IS_BIOS_ROOT )
-GAME( 1999, batlgear,  taitotz,  taitotz,  batlgr2,  taitotz_state, init_batlgear, ROT0, "Taito", "Battle Gear (VER.2.40A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_NODEVICE_LAN )
+GAME( 1999, batlgear,  taitotz,  taitotz,  batlgr2,  taitotz_state, init_batlgear, ROT0, "Taito", "Battle Gear (VER.2.40A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
 GAME( 1999, landhigh,  taitotz,  landhigh, landhigh, taitotz_state, init_landhigh, ROT0, "Taito", "Landing High Japan (VER.2.01OK, single monitor)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
 GAME( 1999, landhigha, landhigh, landhigh, landhigh, taitotz_state, init_landhigha,ROT0, "Taito", "Landing High Japan (VER.2.02O)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // instruments on sub monitor, requires sub monitor-compatible board
 GAME( 1999, pwrshovl,  taitotz,  taitotz,  pwrshovl, taitotz_state, init_pwrshovl, ROT0, "Taito", "Power Shovel ni Norou!! - Power Shovel Simulator (VER.2.07J)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // 1999/8/5 19:13:35
-GAME( 2000, batlgr2,   taitotz,  taitotz,  batlgr2,  taitotz_state, init_batlgr2,  ROT0, "Taito", "Battle Gear 2 (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_NODEVICE_LAN )
-GAME( 2000, batlgr2a,  batlgr2,  taitotz,  batlgr2,  taitotz_state, init_batlgr2a, ROT0, "Taito", "Battle Gear 2 (VER.2.01J, Side by Side conversion)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_NODEVICE_LAN ) // "BATTLE GEAR2(S)" on test menu
+GAME( 2000, batlgr2,   taitotz,  taitotz,  batlgr2,  taitotz_state, init_batlgr2,  ROT0, "Taito", "Battle Gear 2 (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+GAME( 2000, batlgr2a,  batlgr2,  taitotz,  batlgr2,  taitotz_state, init_batlgr2a, ROT0, "Taito", "Battle Gear 2 (VER.2.01J, Side by Side conversion)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // "BATTLE GEAR2(S)" on test menu
 GAME( 2000, dendego3,  taitotz,  taitotz,  dendego3, taitotz_state, init_dendego3, ROT0, "Taito", "Densha de GO 3! Tsukin-hen (VER.2.03J)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // 2001/01/27 09:52:56
 GAME( 2001, styphp,    taitotz,  taitotz,  styphp,   taitotz_state, init_styphp,   ROT0, "Taito", "Stunt Typhoon Plus (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
 GAME( 2002, raizpin,   taitotz,  taitotz,  taitotz,  taitotz_state, init_raizpin,  ROT0, "Taito", "Raizin Ping Pong (VER.2.01O)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
