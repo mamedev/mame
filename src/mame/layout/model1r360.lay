@@ -1,0 +1,71 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+Model 1 R360 cabinets (Wing War R360): game monitor plus the attendant's
+monitor driven by the 837-7337 Video & Drive board in the tower.
+-->
+
+<mamelayout version="2">
+	<element name="background">
+	</element>
+
+	<element name="led_red" defstate="0">
+		<disk state="0">
+			<color red="0.2" green="0.05" blue="0.05" />
+		</disk>
+		<disk state="1">
+			<color red="0.8" green="0.05" blue="0.05" />
+		</disk>
+	</element>
+
+	<element name="text_comm_err">
+		<text string="COMM_ERR"><color red="1.00" green="1.00" blue="1.00" /></text>
+	</element>
+
+	<!-- optional diagnostic LCD on the I/O board's CN6, hidden by default -->
+	<group name="diagnostics">
+		<element ref="background">
+			<bounds x="0" y="0" width="512" height="419" />
+		</element>
+		<screen tag="ioboard:screen">
+			<bounds left="8" top="392" right="129" bottom="411" />
+		</screen>
+		<element name="led_comm_err" ref="led_red">
+			<bounds x="141" y="399" width="5" height="5" />
+		</element>
+		<element ref="text_comm_err">
+			<bounds x="145" y="398" width="40" height="7" />
+		</element>
+	</group>
+
+	<view name="Game and Attendant Monitor">
+		<collection name="Diagnostics" visible="no">
+			<group ref="diagnostics">
+				<bounds x="0" y="0" width="512" height="419" />
+			</group>
+		</collection>
+		<screen tag="screen">
+			<bounds left="0" top="0" right="512" bottom="384" />
+		</screen>
+		<screen tag="drivebd:screen">
+			<bounds left="528" top="0" right="1040" bottom="384" />
+		</screen>
+	</view>
+
+	<view name="Game">
+		<collection name="Diagnostics" visible="no">
+			<group ref="diagnostics">
+				<bounds x="0" y="0" width="512" height="419" />
+			</group>
+		</collection>
+		<screen tag="screen">
+			<bounds left="0" top="0" right="512" bottom="384" />
+		</screen>
+	</view>
+
+	<view name="Attendant Monitor">
+		<screen tag="drivebd:screen">
+			<bounds left="0" top="0" right="512" bottom="384" />
+		</screen>
+	</view>
+</mamelayout>
