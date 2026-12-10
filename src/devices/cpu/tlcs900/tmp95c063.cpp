@@ -1394,6 +1394,15 @@ void tmp95c063_device::execute_set_input(int input, int level)
 		m_level[TLCS900_INT6] = level;
 		break;
 
+	case TLCS900_INT8:
+		// rising edge sets the request flag
+		if (m_level[TLCS900_INT8] == CLEAR_LINE && level == ASSERT_LINE)
+		{
+			m_int_reg[INTE78] |= 0x80;
+		}
+		m_level[TLCS900_INT8] = level;
+		break;
+
 	case TLCS900_TIO:   /* External timer input for timer 0 */
 		if (BIT(m_t8run, 0) && (m_t8_mode[0] & 0x03) == 0x00)
 		{
