@@ -176,11 +176,14 @@ Notes:
 #include "bus/ata/ataintf.h"
 #include "bus/ata/hdd.h"
 #include "cpu/powerpc/ppc.h"
+#include "cpu/mn10200/mn10200.h"
 #include "cpu/tlcs900/tmp95c063.h"
 #include "machine/nvram.h"
+#include "sound/zsg2.h"
 #include "video/poly.h"
 
 #include "screen.h"
+#include "speaker.h"
 
 #include "corefloat.h"
 
@@ -209,7 +212,8 @@ Notes:
 #define LOG_VIDEO_MEM_UNK_RD        (1U << 15)
 #define LOG_VIDEO_MEM_UNK_WR        (1U << 16)
 #define LOG_VIDEO_MEM_UNK           (LOG_VIDEO_MEM_UNK_RD | LOG_VIDEO_MEM_UNK_WR)
-#define LOG_ALL                     (LOG_PPC_TLCS | LOG_VIDEO_REG | LOG_VIDEO_CHIP_UNK | LOG_DIRECT_FIFO | LOG_TNL_FIFO | LOG_RTC | LOG_VIDEO_MEM_UNK)
+#define LOG_SOUND                   (1U << 17)
+#define LOG_ALL                     (LOG_PPC_TLCS | LOG_VIDEO_REG | LOG_VIDEO_CHIP_UNK | LOG_DIRECT_FIFO | LOG_TNL_FIFO | LOG_RTC | LOG_VIDEO_MEM_UNK | LOG_SOUND)
 
 #define VERBOSE (0)
 
@@ -568,8 +572,10 @@ public:
 		m_maincpu(*this, "maincpu"),
 		m_iocpu(*this, "iocpu"),
 		m_work_ram(*this, "work_ram"),
-		m_mbox_ram(*this, "mbox_ram"),
 		m_ata(*this, "ata"),
+		m_soundcpu(*this, "soundcpu"),
+		m_zsg2(*this, "zsg2"),
+		m_zsg2_ram(*this, "zsg2"),
 		m_hdd_image(*this, "ata:0:hdd:image"),
 		m_config(*this, "CONFIG"),
 		m_scr_base(0),
@@ -625,6 +631,7 @@ private:
 	void video_reg_w(u32 reg, u32 data);
 
 	u16 tlcs_ide0_r(offs_t offset);
+	void tlcs_ide0_w(offs_t offset, u16 data);
 	u16 tlcs_ide1_r(offs_t offset);
 	u8 tlcs_common_r(offs_t offset);
 	void tlcs_common_w(offs_t offset, u8 data);
@@ -638,8 +645,10 @@ private:
 	required_device<ppc_device> m_maincpu;
 	required_device<tmp95c063_device> m_iocpu;
 	required_shared_ptr<u64> m_work_ram;
-	required_shared_ptr<u16> m_mbox_ram;
 	required_device<ata_interface_device> m_ata;
+	required_device<mn1020012a_device> m_soundcpu;
+	required_device<zsg2_device> m_zsg2;
+	required_region_ptr<u32> m_zsg2_ram;
 	optional_device<harddisk_image_device> m_hdd_image;
 	optional_ioport m_config;
 
@@ -670,6 +679,36 @@ private:
 
 	enum : u8 { HDD_IDLE, HDD_READING, HDD_REPLIED };
 
+	// sound: the MN1020819 runs the sound program ("SOS") the I/O CPU
+	// uploads from the HDD; its undumped mask ROM is stood in for
+	void sound_mn_map(address_map &map) ATTR_COLD;
+	u8 snd_mbox_r(offs_t offset);
+	void snd_mbox_w(offs_t offset, u8 data);
+	u8 snd_mbox_mn_r(offs_t offset) { return m_snd_mbox[offset]; }
+	void snd_mbox_mn_w(offs_t offset, u8 data) { m_snd_mbox[offset] = data; }
+	void snd_zsg2_w(offs_t offset, u16 data, u16 mem_mask);
+	void snd_int8();
+	void snd_pulse(u8 status, int usec);
+	void snd_start_sos();
+	TIMER_CALLBACK_MEMBER(snd_pulse_cb);
+	TIMER_CALLBACK_MEMBER(ide_irq_cb);
+
+	enum : u8 { SND_IDLE, SND_KICK, SND_UPLOAD, SND_RUNNING };
+
+	bool m_real_sound = true;       // off for the games whose sound load doesn't work
+	u8 m_snd_mbox[0x1000]{};        // IDT7133 dual port RAM, TLCS <-> MN
+	u8 m_snd_state = SND_IDLE;
+	u8 m_snd_next_status = 0;
+	u8 m_snd_p3 = 0xff;
+	u16 m_zsg_wa_lo = 0;
+	u16 m_zsg_wa_hi = 0;
+	u16 m_zsg_wd_lo = 0;
+	bool m_fake_ide_irq = false;
+	bool m_ide_acked = true;
+	bool m_ide_lost = false;
+	emu_timer *m_snd_timer = nullptr;
+	emu_timer *m_ide_irq_timer = nullptr;
+
 	emu_timer *m_hdd_timer = nullptr;
 	u32 m_hdd_lba = 0;
 	u32 m_hdd_count = 0;
@@ -677,6 +716,7 @@ private:
 	u8 m_hdd_state = HDD_IDLE;
 	bool m_hdd_resend = false;
 	bool m_hdd_write = false;
+
 };
 
 class taitotz_renderer : public poly_manager<float, taitotz_polydata, 6>
@@ -2004,8 +2044,23 @@ void taitotz_state::ppc_common_w(offs_t offset, u64 data, u64 mem_mask)
 					m_io_share_ram[0x1c18 / 2], m_io_share_ram[0x1c1a / 2]);
 		}
 
+		// sound load: the I/O CPU uploads the SOS to the sound CPU, which
+		// is waited for by the stand-in for its mask ROM
+		if (m_real_sound && tlcs_cmd == 0x4000 && m_snd_state == SND_IDLE)
+		{
+			m_snd_state = SND_KICK;
+			m_snd_mbox[0x17] = 0;
+			snd_pulse(0x00, 2000);
+		}
+
 		// hacky way to handle some commands for now
-		if (tlcs_cmd == 0x4001)
+		if (m_real_sound && (tlcs_cmd & 0xff00) == 0x4000)
+		{
+			// sound commands: the I/O CPU deals with them
+			m_iocpu->set_input_line(TLCS900_INT0, ASSERT_LINE);
+			m_maincpu->set_input_line(INPUT_LINE_IRQ0, CLEAR_LINE);
+		}
+		else if (tlcs_cmd == 0x4001)
 		{
 			m_io_share_ram[0xfff] = 0x0000;
 			m_io_share_ram[0xe00] = 0xffff;
@@ -2013,12 +2068,6 @@ void taitotz_state::ppc_common_w(offs_t offset, u64 data, u64 mem_mask)
 		}
 		else if (tlcs_cmd == 0x4004 || tlcs_cmd == 0x4000)
 		{
-			m_io_share_ram[0xfff] = 0x0000;
-			m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
-		}
-		else if (tlcs_cmd == 0x7004)
-		{
-			// this command seems to turn off interrupts on TLCS...
 			m_io_share_ram[0xfff] = 0x0000;
 			m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
 		}
@@ -2218,8 +2267,43 @@ u16 taitotz_state::tlcs_ide0_r(offs_t offset)
 		// Type Zero doesn't like the index bit. It's defined as vendor-specific, so it probably shouldn't be up.
 		// The status check explicitly checks for 0x50 (drive ready, seek complete).
 		d &= ~0x2;
+
+		// HACK: MAME's ATA raises the next sector interrupt 400ns after the
+		// data read; when the TLCS reads the data before the status, that's
+		// before the previous interrupt was acknowledged and the TLCS (edge
+		// triggered INT2) misses it on the multi-sector reads of the sound
+		// load: raise it again after the status read
+		if (m_real_sound && !machine().side_effects_disabled())
+		{
+			if (m_fake_ide_irq)
+			{
+				m_fake_ide_irq = false;
+				m_iocpu->set_input_line(TLCS900_INT2, CLEAR_LINE);
+			}
+			if (m_ide_lost && (d & 0x88) == 0x08)
+				m_ide_irq_timer->adjust(attotime::from_usec(5));
+			m_ide_lost = false;
+			m_ide_acked = true;
+		}
 	}
 	return d;
+}
+
+void taitotz_state::tlcs_ide0_w(offs_t offset, u16 data)
+{
+	if (offset == 7)
+	{
+		// new command
+		m_ide_acked = true;
+		m_ide_lost = false;
+	}
+	m_ata->cs0_w(offset, data);
+}
+
+TIMER_CALLBACK_MEMBER(taitotz_state::ide_irq_cb)
+{
+	m_fake_ide_irq = true;
+	m_iocpu->set_input_line(TLCS900_INT2, ASSERT_LINE);
 }
 
 u16 taitotz_state::tlcs_ide1_r(offs_t offset)
@@ -2265,10 +2349,19 @@ void taitotz_state::tlcs900h_mem(address_map &map)
 	map(0x040000, 0x041fff).ram().share("nvram");                                   // Backup RAM
 	map(0x044000, 0x04400f).rw(FUNC(taitotz_state::tlcs_rtc_r), FUNC(taitotz_state::tlcs_rtc_w));
 	map(0x060000, 0x061fff).rw(FUNC(taitotz_state::tlcs_common_r), FUNC(taitotz_state::tlcs_common_w));
-	map(0x064000, 0x064fff).ram().share("mbox_ram");                                // MBox
-	map(0x068000, 0x06800f).w(m_ata, FUNC(ata_interface_device::cs0_w)).r(FUNC(taitotz_state::tlcs_ide0_r));
+	map(0x064000, 0x064fff).rw(FUNC(taitotz_state::snd_mbox_r), FUNC(taitotz_state::snd_mbox_w)); // MBox (IDT7133, to the sound CPU)
+	map(0x068000, 0x06800f).rw(FUNC(taitotz_state::tlcs_ide0_r), FUNC(taitotz_state::tlcs_ide0_w));
 	map(0x06c000, 0x06c00f).w(m_ata, FUNC(ata_interface_device::cs1_w)).r(FUNC(taitotz_state::tlcs_ide1_r));
 	map(0xfc0000, 0xffffff).rom().region("io_cpu", 0);
+}
+
+void taitotz_state::sound_mn_map(address_map &map)
+{
+	map(0x00f000, 0x00fbff).ram();                                                  // internal RAM (3K)
+	map(0x040000, 0x040fff).rw(FUNC(taitotz_state::snd_mbox_mn_r), FUNC(taitotz_state::snd_mbox_mn_w)); // MBox (IDT7133)
+	map(0x080000, 0x08ffff).rom().region("sound_cpu", 0);                           // internal mask ROM (stand-in)
+	map(0x100000, 0x1007ff).r(m_zsg2, FUNC(zsg2_device::read)).w(FUNC(taitotz_state::snd_zsg2_w));
+	map(0x800000, 0x9fffff).ram();                                                  // 2MB DRAM: SOS and its data
 }
 
 void taitotz_state::landhigh_tlcs900h_mem(address_map &map)
@@ -2277,8 +2370,8 @@ void taitotz_state::landhigh_tlcs900h_mem(address_map &map)
 	map(0x400000, 0x401fff).ram().share("nvram");                                   // Backup RAM
 	map(0x404000, 0x40400f).rw(FUNC(taitotz_state::tlcs_rtc_r), FUNC(taitotz_state::tlcs_rtc_w));
 	map(0x900000, 0x901fff).rw(FUNC(taitotz_state::tlcs_common_r), FUNC(taitotz_state::tlcs_common_w));
-	map(0x910000, 0x910fff).ram().share("mbox_ram");                                // MBox
-	map(0x908000, 0x90800f).w(m_ata, FUNC(ata_interface_device::cs0_w)).r(FUNC(taitotz_state::tlcs_ide0_r));
+	map(0x910000, 0x910fff).rw(FUNC(taitotz_state::snd_mbox_r), FUNC(taitotz_state::snd_mbox_w)); // MBox (IDT7133, to the sound CPU)
+	map(0x908000, 0x90800f).rw(FUNC(taitotz_state::tlcs_ide0_r), FUNC(taitotz_state::tlcs_ide0_w));
 	map(0x918000, 0x91800f).w(m_ata, FUNC(ata_interface_device::cs1_w)).r(FUNC(taitotz_state::tlcs_ide1_r));
 	map(0xfc0000, 0xffffff).rom().region("io_cpu", 0);
 }
@@ -2636,6 +2729,11 @@ void taitotz_state::machine_reset()
 	m_hdd_state = HDD_IDLE;
 	m_hdd_resend = false;
 
+	m_snd_timer->adjust(attotime::never);
+	m_ide_irq_timer->adjust(attotime::never);
+	m_snd_state = SND_IDLE;
+	m_fake_ide_irq = false;
+
 	if (m_hdd_serial_number != nullptr)
 	{
 		ide_hdd_device *hdd = m_ata->subdevice<ata_slot_device>("0")->subdevice<ide_hdd_device>("hdd");
@@ -2646,6 +2744,135 @@ void taitotz_state::machine_reset()
 			identify_device[10 + i] = (m_hdd_serial_number[i * 2] << 8) | m_hdd_serial_number[i * 2 + 1];
 		}
 	}
+}
+
+/*
+    Sound
+
+    The sound program (SOS, "sound OS") is on the HDD: at boot (PPC command
+    0x4000) the I/O CPU uploads it to the sound CPU DRAM through the IDT7133
+    dual port RAM, in blocks (header at 0x100: 24-bit address, length, byte
+    sum; data at 0x108; block status at 0x13: 0x10 more, 0x1f last). The
+    sound CPU asks for each block by writing its request code at 0x12 and
+    pulsing its P3.6 line, the TLCS INT8. Its mask ROM (e68-01) isn't
+    dumped: what it does is stood in for here (taking the SOS blocks), and
+    a small program in its place idles and dispatches the interrupts to the
+    SOS handler table. The SOS then loads its own data (patches, sequences,
+    6MB of samples into the ZSG-2 RAM) and plays the MIDI-like commands the
+    I/O CPU puts in the mailbox ring (0x80, 32 entries of 4 bytes).
+
+    Not done: the ZFX-2 DSP (reverb/chorus, bit banged on P4/P6) and the
+    sound CPU serial ports. The timer rates and interrupt levels the mask
+    ROM sets up are guesses.
+*/
+
+u8 taitotz_state::snd_mbox_r(offs_t offset)
+{
+	if (m_real_sound && offset == 0x17 && m_snd_state == SND_KICK && !machine().side_effects_disabled())
+	{
+		// the TLCS got past its INT8 wait and polls the ready flag: ask for
+		// the first SOS block
+		m_snd_state = SND_UPLOAD;
+		LOGMASKED(LOG_SOUND, "SOS upload start\n");
+		snd_pulse(0x10, 50);
+	}
+	return m_snd_mbox[offset];
+}
+
+void taitotz_state::snd_mbox_w(offs_t offset, u8 data)
+{
+	m_snd_mbox[offset] = data;
+	if (!m_real_sound)
+		return;
+
+	if (offset >= 0x80 && offset < 0x100 && (offset & 3) == 3 && data == 0x55)
+	{
+		// ring entry: taken by the SOS once it runs, dropped until then
+		LOGMASKED(LOG_SOUND, "ring %02x %02x %02x\n", m_snd_mbox[offset - 3], m_snd_mbox[offset - 2], m_snd_mbox[offset - 1]);
+		if (m_snd_state != SND_RUNNING)
+			m_snd_mbox[0x15] = (offset + 1 - 0x80) & 0x7f;
+	}
+	else if (offset == 0x13 && m_snd_state == SND_UPLOAD && (data == 0x10 || data == 0x1f))
+	{
+		// SOS block
+		u32 const addr = m_snd_mbox[0x100] | (m_snd_mbox[0x101] << 8) | (m_snd_mbox[0x102] << 16);
+		u32 const len = m_snd_mbox[0x104] | (m_snd_mbox[0x105] << 8);
+		address_space &space = m_soundcpu->space(AS_PROGRAM);
+		for (u32 i = 0; i < len && 0x108 + i < 0x1000; i++)
+			space.write_byte(addr + i, m_snd_mbox[0x108 + i]);
+
+		if (data == 0x10)
+		{
+			snd_pulse(0x10, 50);
+		}
+		else
+		{
+			m_snd_state = SND_RUNNING;
+			m_snd_mbox[0x12] = 0;
+			snd_start_sos();
+		}
+	}
+}
+
+void taitotz_state::snd_zsg2_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	// sample RAM write port (not in zsg2.cpp): 0x638/0x63a byte address
+	// (bit 23 = write), 0x63c/0x63e data
+	if (offset == 0x638 / 2)
+		m_zsg_wa_lo = data;
+	else if (offset == 0x63a / 2)
+		m_zsg_wa_hi = data;
+	else if (offset == 0x63c / 2)
+		m_zsg_wd_lo = data;
+	else if (offset == 0x63e / 2 && (m_zsg_wa_hi & 0x80))
+	{
+		u32 const index = (((m_zsg_wa_hi & 0x7f) << 16) | m_zsg_wa_lo) >> 2;
+		if (index < m_zsg2_ram.length())
+			m_zsg2_ram[index] = m_zsg_wd_lo | (u32(data) << 16);
+		return;
+	}
+	m_zsg2->write(offset, data, mem_mask);
+}
+
+void taitotz_state::snd_int8()
+{
+	m_iocpu->set_input_line(TLCS900_INT8, ASSERT_LINE);
+	m_iocpu->set_input_line(TLCS900_INT8, CLEAR_LINE);
+}
+
+void taitotz_state::snd_pulse(u8 status, int usec)
+{
+	m_snd_next_status = status;
+	m_snd_timer->adjust(attotime::from_usec(usec));
+}
+
+TIMER_CALLBACK_MEMBER(taitotz_state::snd_pulse_cb)
+{
+	m_snd_mbox[0x12] = m_snd_next_status;
+	snd_int8();
+
+	// keep at it until the TLCS polls the ready flag
+	if (m_snd_state == SND_KICK)
+		snd_pulse(0x00, 2000);
+}
+
+void taitotz_state::snd_start_sos()
+{
+	// HACK: what the mask ROM presumably sets up before jumping to the SOS
+	// (which doesn't touch these): 1ms timers, interrupt levels, stack
+	// FIXME: the rates and levels are guesses; needs the e68-01 dump
+	address_space &space = m_soundcpu->space(AS_PROGRAM);
+	space.write_byte(0xfe1a, 99);       // prescaler 0: 10MHz / 100
+	space.write_byte(0xfe2a, 0xc0);     // prescaler 0 run, reload
+	space.write_byte(0xfe10, 99);       // timer 0: group 1
+	space.write_byte(0xfe20, 0xc2);
+	space.write_byte(0xfe15, 99);       // timer 5: group 2 bit 5 (1ms sequencer tick)
+	space.write_byte(0xfe25, 0xc2);
+	space.write_byte(0xfc43, 0x31);     // group 1: level 3, timer 0 enabled
+	space.write_byte(0xfc45, 0x20);     // group 2: level 2 (the SOS sets the enables)
+	m_soundcpu->set_state_int(10, 0x9ffff0);  // A3 (debugger register index, private to the core)
+	m_soundcpu->set_state_int(STATE_GENPC, 0x800000);
+	LOGMASKED(LOG_SOUND, "SOS start\n");
 }
 
 /*
@@ -2762,6 +2989,63 @@ void taitotz_state::hdd_ack()
 void taitotz_state::machine_start()
 {
 	m_hdd_timer = timer_alloc(FUNC(taitotz_state::hdd_sector), this);
+	m_snd_timer = timer_alloc(FUNC(taitotz_state::snd_pulse_cb), this);
+	m_ide_irq_timer = timer_alloc(FUNC(taitotz_state::ide_irq_cb), this);
+
+	if (m_real_sound)
+	{
+		// HACK: stand-in for the undumped mask ROM: idle until the SOS is
+		// uploaded, and the interrupt entry, going to the SOS handler table
+		// at (0xf002), indexed by the interrupt group
+		// FIXME: replace with the e68-01 dump
+		static const u8 stub[] = {
+			0xf4, 0xe0, 0xfb, 0xff, 0xff,   // 080000: jmp 080000
+			0xf6, 0xf6, 0xf6,               // nop x3
+			0xd3, 0xf4,                     // 080008: add -12, a3
+			0xf5, 0x5c, 0x00,               // movx d0, (0, a3)
+			0xf5, 0x5d, 0x04,               // movx d1, (4, a3)
+			0x5c, 0x08,                     // mov a0, (8, a3)
+			0xc8, 0x0e, 0xfc,               // mov (fc0e), d0   ; IAGR = group * 2
+			0x90,                           // add d0, d0
+			0xf7, 0x30, 0x02, 0xf0,         // mov (f002), a0
+			0xf2, 0x00,                     // add d0, a0
+			0x70, 0x00,                     // mov (0, a0), a0
+			0xf0, 0x01,                     // jsr (a0)
+			0xf5, 0x7c, 0x00,               // movx (0, a3), d0
+			0xf5, 0x7d, 0x04,               // movx (4, a3), d1
+			0x7c, 0x08,                     // mov (8, a3), a0
+			0xd3, 0x0c,                     // add 12, a3
+			0xeb                            // rti
+		};
+		std::copy(std::begin(stub), std::end(stub), memregion("sound_cpu")->base());
+
+		// P3.6: the TLCS INT8
+		m_soundcpu->space(AS_PROGRAM).install_write_tap(0xffc2, 0xffc3, "snd_p3", [this](offs_t offset, u16 &data, u16 mem_mask) {
+			if (ACCESSING_BITS_8_15)
+			{
+				u8 const v = data >> 8;
+				if (!BIT(m_snd_p3, 6) && BIT(v, 6))
+					snd_int8();
+				m_snd_p3 = v;
+			}
+		});
+	}
+	else
+	{
+		// sound not hooked up for this game
+		m_soundcpu->suspend(SUSPEND_REASON_DISABLE, true);
+	}
+
+	save_item(NAME(m_snd_mbox));
+	save_item(NAME(m_snd_state));
+	save_item(NAME(m_snd_next_status));
+	save_item(NAME(m_snd_p3));
+	save_item(NAME(m_zsg_wa_lo));
+	save_item(NAME(m_zsg_wa_hi));
+	save_item(NAME(m_zsg_wd_lo));
+	save_item(NAME(m_fake_ide_irq));
+	save_item(NAME(m_ide_acked));
+	save_item(NAME(m_ide_lost));
 
 	save_item(NAME(m_hdd_lba));
 	save_item(NAME(m_hdd_count));
@@ -2787,7 +3071,14 @@ void taitotz_state::vblank(int state)
 
 void taitotz_state::ide_interrupt(int state)
 {
-	m_iocpu->set_input_line(TLCS900_INT2, state);
+	if (state)
+	{
+		if (!m_ide_acked || m_fake_ide_irq)
+			m_ide_lost = true;
+		m_ide_acked = false;
+	}
+	if (!m_fake_ide_irq)
+		m_iocpu->set_input_line(TLCS900_INT2, state);
 }
 
 void taitotz_state::taitotz(machine_config &config)
@@ -2813,7 +3104,16 @@ void taitotz_state::taitotz(machine_config &config)
 	m_iocpu->an_read<7>().set_ioport("ANALOG8");
 	m_iocpu->set_addrmap(AS_PROGRAM, &taitotz_state::tlcs900h_mem);
 
-	// MN1020819DA sound CPU (not yet dumped/implemented)
+	// MN1020819DA sound CPU (its internal ROM isn't dumped, stood in for)
+	MN1020012A(config, m_soundcpu, XTAL(20'000'000));
+	m_soundcpu->set_addrmap(AS_PROGRAM, &taitotz_state::sound_mn_map);
+
+	SPEAKER(config, "speaker", 2).front();
+	ZSG2(config, m_zsg2, XTAL(25'000'000));
+	m_zsg2->add_route(2, "speaker", 1.0, 0);   // direct L
+	m_zsg2->add_route(3, "speaker", 1.0, 1);   // direct R
+	m_zsg2->add_route(0, "speaker", 0.3, 0);   // reverb send, dry (ZFX-2 DSP not emulated)
+	m_zsg2->add_route(1, "speaker", 0.3, 1);   // chorus send, dry
 
 	config.set_maximum_quantum(attotime::from_hz(120));
 
@@ -2843,7 +3143,8 @@ void taitotz_state::init_taitotz_152()
 {
 	u32 *rom = (u32*)memregion("user1")->base();
 	// HACK: skip sound load timeout
-	rom[(0x2c87c ^ 4) / 4] = 0x38600000;
+	if (!m_real_sound)
+		rom[(0x2c87c ^ 4) / 4] = 0x38600000;
 //  rom[(0x2c620 ^ 4) / 4] = 0x48000014;    // ID check skip (not needed with correct serial number)
 
 	if (ENABLE_DEBUG_PRINTS)
@@ -2859,7 +3160,8 @@ void taitotz_state::init_taitotz_111a()
 {
 	u32 *rom = (u32*)memregion("user1")->base();
 	// HACK: skip sound load timeout
-	rom[(0x2b748^4)/4] = 0x480000b8;
+	if (!m_real_sound)
+		rom[(0x2b748^4)/4] = 0x480000b8;
 }
 
 static const char LANDHIGH_HDD_SERIAL[] =           // "824915746386        "
@@ -2959,6 +3261,7 @@ void taitotz_state::init_raizpin()
 
 void taitotz_state::init_raizpinj()
 {
+	m_real_sound = false;  // the sound files on the bad dump HDD don't load
 	init_taitotz_152();
 
 	m_hdd_serial_number = RAIZPINJ_HDD_SERIAL;
@@ -2992,7 +3295,9 @@ ROM_START( taitotz )
 	TAITOTZ_BIOS_V152
 
 	ROM_REGION16_LE( 0x40000, "io_cpu", ROMREGION_ERASE00 )
-	ROM_REGION( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Undumped internal ROM
+	ROM_REGION16_LE( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Undumped internal ROM
+
+	ROM_REGION32_LE( 0x800000, "zsg2", ROMREGION_ERASE00 ) // sample RAM, loaded from the HDD
 	ROM_REGION( 0x500, "plds", ROMREGION_ERASE00 )
 	DISK_REGION( "ata:0:hdd" )
 ROM_END
@@ -3023,8 +3328,10 @@ ROM_START( landhigh )
 	ROM_LOAD16_BYTE( "e82-03.ic14", 0x000000, 0x020000, CRC(0de65b4d) SHA1(932316f7435259b723a29843d58b2e3dca92e7b7) )
 	ROM_LOAD16_BYTE( "e82-04.ic15", 0x000001, 0x020000, CRC(b3cb0f3d) SHA1(80414f50a1593c6b849d9f37e94a32168699a5c1) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
+	ROM_REGION16_LE( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Undumped internal ROM
 	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
+
+	ROM_REGION32_LE( 0x800000, "zsg2", ROMREGION_ERASE00 ) // sample RAM, loaded from the HDD
 
 	ROM_REGION( 0x500, "plds", 0 )
 	ROM_LOAD( "e82-01.ic44", 0x000, 0x117, CRC(49eea30f) SHA1(ef97c792358f05b9214a2f58ee1e97e8208806c4) )
@@ -3043,8 +3350,10 @@ ROM_START( landhigha )
 	ROM_LOAD16_BYTE( "e82-03.ic14", 0x000000, 0x020000, CRC(0de65b4d) SHA1(932316f7435259b723a29843d58b2e3dca92e7b7) )
 	ROM_LOAD16_BYTE( "e82-04.ic15", 0x000001, 0x020000, CRC(b3cb0f3d) SHA1(80414f50a1593c6b849d9f37e94a32168699a5c1) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
+	ROM_REGION16_LE( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Undumped internal ROM
 	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
+
+	ROM_REGION32_LE( 0x800000, "zsg2", ROMREGION_ERASE00 ) // sample RAM, loaded from the HDD
 
 	ROM_REGION( 0x500, "plds", 0 )
 	ROM_LOAD( "e82-01.ic44", 0x000, 0x117, CRC(49eea30f) SHA1(ef97c792358f05b9214a2f58ee1e97e8208806c4) )
@@ -3063,8 +3372,10 @@ ROM_START( batlgear )
 	ROM_LOAD16_BYTE( "e68-07.ic14",  0x000000, 0x020000, CRC(554c6fd7) SHA1(9f203dead81c7ccf73d7fd462cab147cd17f890f) )
 	ROM_LOAD16_BYTE( "e68-08.ic15",  0x000001, 0x020000, CRC(f1932380) SHA1(64d12e858af15a9ba8254917da13863ac7c9c050) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
+	ROM_REGION16_LE( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Undumped internal ROM
 	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
+
+	ROM_REGION32_LE( 0x800000, "zsg2", ROMREGION_ERASE00 ) // sample RAM, loaded from the HDD
 
 	DISK_REGION( "ata:0:hdd" )
 	DISK_IMAGE( "batlgear", 0, SHA1(eab283839ad3e0a3e6be11f6482570db334eacca) )
@@ -3078,8 +3389,10 @@ ROM_START( batlgr2 )
 	ROM_LOAD16_BYTE( "e87-03.ic14",  0x000000, 0x020000, CRC(49ae7cd0) SHA1(15f07a6bb2044a85a2139481f1dc95a44520c929) )
 	ROM_LOAD16_BYTE( "e87-04.ic15",  0x000001, 0x020000, CRC(59f8f75f) SHA1(f5595751b10c0033f460114c43f5e2c192fe61f1) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
+	ROM_REGION16_LE( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Undumped internal ROM
 	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
+
+	ROM_REGION32_LE( 0x800000, "zsg2", ROMREGION_ERASE00 ) // sample RAM, loaded from the HDD
 
 	// BATTLE GEAR 2 M9005023A VER.2.04J
 	// FUJITSU MPE3064AT
@@ -3095,8 +3408,10 @@ ROM_START( batlgr2a )
 	ROM_LOAD16_BYTE( "e87-03.ic14",  0x000000, 0x020000, CRC(49ae7cd0) SHA1(15f07a6bb2044a85a2139481f1dc95a44520c929) )
 	ROM_LOAD16_BYTE( "e87-04.ic15",  0x000001, 0x020000, CRC(59f8f75f) SHA1(f5595751b10c0033f460114c43f5e2c192fe61f1) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
+	ROM_REGION16_LE( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Undumped internal ROM
 	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
+
+	ROM_REGION32_LE( 0x800000, "zsg2", ROMREGION_ERASE00 ) // sample RAM, loaded from the HDD
 
 	DISK_REGION( "ata:0:hdd" )
 	DISK_IMAGE( "bg2_201j", 0, SHA1(542d12682bd0f95143368578461c6a4fcc492fcc) )
@@ -3110,8 +3425,10 @@ ROM_START( pwrshovl )
 	ROM_LOAD16_BYTE( "e74-04++.ic14", 0x000000, 0x020000, CRC(ef21a261) SHA1(7398826dbf48014b9c7e9454f978f3e419ebc64b) ) // actually labeled E74-04**
 	ROM_LOAD16_BYTE( "e74-05++.ic15", 0x000001, 0x020000, CRC(2466217d) SHA1(dc814da3a1679cff001f179d3c1641af985a6490) ) // actually labeled E74-05**
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
+	ROM_REGION16_LE( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Undumped internal ROM
 	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
+
+	ROM_REGION32_LE( 0x800000, "zsg2", ROMREGION_ERASE00 ) // sample RAM, loaded from the HDD
 
 	ROM_REGION16_LE( 0x20000, "io_cpu2", 0 ) // another TMP95C063F, not hooked up yet
 	ROM_LOAD( "e74-06.ic2", 0x000000, 0x020000, CRC(cd4a99d3) SHA1(ea280e05a68308c1c5f1fc0ee8a25b33923df635) ) // located on the I/O PCB
@@ -3134,8 +3451,10 @@ ROM_START( raizpin )
 	ROM_LOAD16_BYTE( "f14-01.ic14",  0x000000, 0x020000, CRC(f86a184d) SHA1(46abd11430c08d4f384fb79a5a3a39e54f83b8d8) )
 	ROM_LOAD16_BYTE( "f14-02.ic15",  0x000001, 0x020000, CRC(bd2d0dee) SHA1(652f810702598184551de9fd69436862d48c1608) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
+	ROM_REGION16_LE( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Undumped internal ROM
 	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
+
+	ROM_REGION32_LE( 0x800000, "zsg2", ROMREGION_ERASE00 ) // sample RAM, loaded from the HDD
 
 	DISK_REGION( "ata:0:hdd" )
 	DISK_IMAGE( "raizpin", 0, SHA1(883ebcda03026df31da1cdb95af521e100c171ed) )
@@ -3149,8 +3468,10 @@ ROM_START( raizpinj )
 	ROM_LOAD16_BYTE( "f14-01.ic14",  0x000000, 0x020000, CRC(f86a184d) SHA1(46abd11430c08d4f384fb79a5a3a39e54f83b8d8) )
 	ROM_LOAD16_BYTE( "f14-02.ic15",  0x000001, 0x020000, CRC(bd2d0dee) SHA1(652f810702598184551de9fd69436862d48c1608) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
+	ROM_REGION16_LE( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Undumped internal ROM
 	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
+
+	ROM_REGION32_LE( 0x800000, "zsg2", ROMREGION_ERASE00 ) // sample RAM, loaded from the HDD
 
 	DISK_REGION( "ata:0:hdd" )
 	DISK_IMAGE( "raizin ping pong ver 2.01j", 0, BAD_DUMP SHA1(eddc803c2507d19f0a3e3cc217bb22a565c04f3e) ) // mokonaXVI says SYSROM file on HDD is corrupted
@@ -3164,8 +3485,10 @@ ROM_START( styphp )
 	ROM_LOAD16_BYTE( "e98-01.ic14", 0x000000, 0x020000, CRC(479b37ad) SHA1(a0e59d990665244a7919a104dc4b6869ccf90be1) )
 	ROM_LOAD16_BYTE( "e98-02.ic15", 0x000001, 0x020000, CRC(d8da590f) SHA1(b33a67d81e388d7863adaf03041911c7f84d193b) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
+	ROM_REGION16_LE( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Undumped internal ROM
 	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
+
+	ROM_REGION32_LE( 0x800000, "zsg2", ROMREGION_ERASE00 ) // sample RAM, loaded from the HDD
 
 	DISK_REGION( "ata:0:hdd" )
 	DISK_IMAGE( "styphp", 0, SHA1(c232d3460e37523346132544b8e23a5f9b447150) )
@@ -3179,8 +3502,10 @@ ROM_START( dendego3 )
 	ROM_LOAD16_BYTE( "e85-01.ic14", 0x000000, 0x020000, CRC(e16eba2a) SHA1(bd45117bb39cb98d93cdeb17dc72815e6000196b) )
 	ROM_LOAD16_BYTE( "e85-02.ic15", 0x000001, 0x020000, CRC(aa44e992) SHA1(9d176c150c18b085e2c2058507a34151214c1a02) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Internal ROM
+	ROM_REGION16_LE( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Internal ROM
 	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
+
+	ROM_REGION32_LE( 0x800000, "zsg2", ROMREGION_ERASE00 ) // sample RAM, loaded from the HDD
 
 	ROM_REGION16_LE( 0x20000, "io_cpu2", 0 ) // another TMP95C063F, not hooked up yet
 	ROM_LOAD( "e85-03.ic2", 0x000000, 0x020000, CRC(47712427) SHA1(69756f0331ae0a47214d430bc8942937878ddee4) ) // located on the I/O PCB
@@ -3196,13 +3521,13 @@ ROM_END
 
 
 GAME( 1999, taitotz,   0,        taitotz,  taitotz,  taitotz_state, empty_init,    ROT0, "Taito", "Type Zero BIOS", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_IS_BIOS_ROOT )
-GAME( 1999, batlgear,  taitotz,  taitotz,  batlgr2,  taitotz_state, init_batlgear, ROT0, "Taito", "Battle Gear (VER.2.40A)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_NODEVICE_LAN )
-GAME( 1999, landhigh,  taitotz,  landhigh, landhigh, taitotz_state, init_landhigh, ROT0, "Taito", "Landing High Japan (VER.2.01OK, single monitor)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
-GAME( 1999, landhigha, landhigh, landhigh, landhigh, taitotz_state, init_landhigha,ROT0, "Taito", "Landing High Japan (VER.2.02O)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // instruments on sub monitor, requires sub monitor-compatible board
-GAME( 1999, pwrshovl,  taitotz,  taitotz,  pwrshovl, taitotz_state, init_pwrshovl, ROT0, "Taito", "Power Shovel ni Norou!! - Power Shovel Simulator (VER.2.07J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // 1999/8/5 19:13:35
-GAME( 2000, batlgr2,   taitotz,  taitotz,  batlgr2,  taitotz_state, init_batlgr2,  ROT0, "Taito", "Battle Gear 2 (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_NODEVICE_LAN )
-GAME( 2000, batlgr2a,  batlgr2,  taitotz,  batlgr2,  taitotz_state, init_batlgr2a, ROT0, "Taito", "Battle Gear 2 (VER.2.01J, Side by Side conversion)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_NODEVICE_LAN ) // "BATTLE GEAR2(S)" on test menu
-GAME( 2000, dendego3,  taitotz,  taitotz,  dendego3, taitotz_state, init_dendego3, ROT0, "Taito", "Densha de GO 3! Tsukin-hen (VER.2.03J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // 2001/01/27 09:52:56
-GAME( 2001, styphp,    taitotz,  taitotz,  styphp,   taitotz_state, init_styphp,   ROT0, "Taito", "Stunt Typhoon Plus (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
-GAME( 2002, raizpin,   taitotz,  taitotz,  taitotz,  taitotz_state, init_raizpin,  ROT0, "Taito", "Raizin Ping Pong (VER.2.01O)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
+GAME( 1999, batlgear,  taitotz,  taitotz,  batlgr2,  taitotz_state, init_batlgear, ROT0, "Taito", "Battle Gear (VER.2.40A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_NODEVICE_LAN )
+GAME( 1999, landhigh,  taitotz,  landhigh, landhigh, taitotz_state, init_landhigh, ROT0, "Taito", "Landing High Japan (VER.2.01OK, single monitor)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+GAME( 1999, landhigha, landhigh, landhigh, landhigh, taitotz_state, init_landhigha,ROT0, "Taito", "Landing High Japan (VER.2.02O)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // instruments on sub monitor, requires sub monitor-compatible board
+GAME( 1999, pwrshovl,  taitotz,  taitotz,  pwrshovl, taitotz_state, init_pwrshovl, ROT0, "Taito", "Power Shovel ni Norou!! - Power Shovel Simulator (VER.2.07J)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // 1999/8/5 19:13:35
+GAME( 2000, batlgr2,   taitotz,  taitotz,  batlgr2,  taitotz_state, init_batlgr2,  ROT0, "Taito", "Battle Gear 2 (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_NODEVICE_LAN )
+GAME( 2000, batlgr2a,  batlgr2,  taitotz,  batlgr2,  taitotz_state, init_batlgr2a, ROT0, "Taito", "Battle Gear 2 (VER.2.01J, Side by Side conversion)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_NODEVICE_LAN ) // "BATTLE GEAR2(S)" on test menu
+GAME( 2000, dendego3,  taitotz,  taitotz,  dendego3, taitotz_state, init_dendego3, ROT0, "Taito", "Densha de GO 3! Tsukin-hen (VER.2.03J)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND ) // 2001/01/27 09:52:56
+GAME( 2001, styphp,    taitotz,  taitotz,  styphp,   taitotz_state, init_styphp,   ROT0, "Taito", "Stunt Typhoon Plus (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+GAME( 2002, raizpin,   taitotz,  taitotz,  taitotz,  taitotz_state, init_raizpin,  ROT0, "Taito", "Raizin Ping Pong (VER.2.01O)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
 GAME( 2002, raizpinj,  raizpin,  taitotz,  taitotz,  taitotz_state, init_raizpinj, ROT0, "Taito", "Raizin Ping Pong (VER.2.01J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
