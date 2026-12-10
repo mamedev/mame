@@ -86,10 +86,19 @@ private:
 			DECAY_DONE = 3,
 		};
 
+		enum {
+			NOT_RELEASED,
+			RELEASED,
+			DECAY_PENDING,
+		};
+
 		u8 m_attack_speed;
 		u8 m_attack_level;
 		u8 m_decay_speed;
 		u8 m_decay_level;
+		u8 m_next_decay_speed;
+		u8 m_next_decay_level;
+		u8 m_release_state;
 		s32 m_envelope_level;
 		u8  m_envelope_mode;
 
