@@ -1532,6 +1532,14 @@ void ppc_device::static_generate_memory_accessor(
 					else if (size == 2)
 					{
 						UML_XOR(block, I0, I0, fastxor & 6);                        // xor     i0,i0,fastxor & 6
+						if (ismasked)
+						{
+							UML_LOAD(block, I3, fastbase, I0, SIZE_WORD, SCALE_x1);     // load    i3,fastbase,i0,word_x1
+							UML_AND(block, I1, I1, I2);                         // and     i1,i1,i2
+							UML_XOR(block, I2, I2, 0xffff);                     // xor     i2,i2,0xffff
+							UML_AND(block, I3, I3, I2);                         // and     i3,i3,i2
+							UML_OR(block, I1, I1, I3);                          // or      i1,i1,i3
+						}
 						UML_STORE(block, fastbase, I0, I1, SIZE_WORD, SCALE_x1);        // store   fastbase,i0,i1,word_x1
 					}
 					else if (size == 4)
