@@ -1693,6 +1693,8 @@ ROM_START( cmissnx )
 ROM_END
 
 /* 22 Pro Tennis */
+/* Photo of a Japanese set shows Dongle DP-122A with Cassette DT-1221A (the "1A" is in a separate white box then the DT-122 label, the digit looks like a 1) */
+/* Small (MD) cassette, about half the length of the dongle. The Japanese cassette here is DT-1222A, so the 1A version is not dumped */
 ROM_START( cptennis )
 	DECOCASS_BIOS_B_ROMS
 
@@ -1903,6 +1905,7 @@ ROM_START( cnightst2 )
 ROM_END
 
 /* 33 Pro Soccer */
+/* Photo of Cassette shows DT-1333B (the "3B" is in a separate white box then the DT-133 label). No dongle in the photo to compare the size */
 ROM_START( cpsoccer )
 	DECOCASS_BIOS_B_ROMS
 
@@ -1910,7 +1913,7 @@ ROM_START( cpsoccer )
 	ROM_LOAD( "cprosocc.pro", 0x0000, 0x1000,  CRC(919fabb2) SHA1(3d6a0676cea7b0be0fe69d06e04ca08c36b2851a) )
 
 	ROM_REGION( 0x10000, "cassette", 0 )      /* (max) 64k for cassette image */
-	ROM_LOAD( "cprosocc.cas", 0x0000, 0x10000, CRC(76b1ad2c) SHA1(6188667e5bc001dfdf83deaf7251eae794de4702) )
+	ROM_LOAD( "cprosocc.cas", 0x0000, 0x10000, CRC(76b1ad2c) SHA1(6188667e5bc001dfdf83deaf7251eae794de4702) ) /* Is this the 3B version? */
 ROM_END
 
 ROM_START( cpsoccerj )
