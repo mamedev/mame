@@ -246,6 +246,7 @@ void segas32_state::device_start()
 	for (int bmap = 0; bmap < 9 + (m_is_multi32 ? 2 : 0); bmap++)
 	{
 		m_layer_data[bmap].bitmap.allocate(416, 224);
+		m_layer_data[bmap].blend.allocate(416, 224);
 		m_layer_data[bmap].transparent = make_unique_clear<uint8_t[]>(256);
 		m_layer_data[bmap].num = bmap;
 
@@ -1349,10 +1350,14 @@ void segas32_state::sprite_erase_buffer()
 {
 	/* erase the visible sprite buffer and clear the checksums */
 	m_layer_data[MIXER_LAYER_SPRITES].bitmap.fill(0xffff);
+	m_layer_data[MIXER_LAYER_SPRITES].blend.fill(0);
 
 	/* for multi32, erase the other buffer as well */
 	if (m_is_multi32)
+	{
 		m_layer_data[MIXER_LAYER_MULTISPR].bitmap.fill(0xffff);
+		m_layer_data[MIXER_LAYER_MULTISPR].blend.fill(0);
+	}
 }
 
 
@@ -1360,6 +1365,7 @@ void segas32_state::sprite_swap_buffers()
 {
 	/* swap between the two sprite buffers */
 	std::swap(m_layer_data[MIXER_LAYER_SPRITES].bitmap, m_layer_data[MIXER_LAYER_SPRITES_2].bitmap);
+	std::swap(m_layer_data[MIXER_LAYER_SPRITES].blend, m_layer_data[MIXER_LAYER_SPRITES_2].blend);
 	std::swap(m_layer_data[MIXER_LAYER_SPRITES].transparent, m_layer_data[MIXER_LAYER_SPRITES_2].transparent);
 	std::swap(m_layer_data[MIXER_LAYER_SPRITES].num, m_layer_data[MIXER_LAYER_SPRITES_2].num);
 
@@ -1367,6 +1373,7 @@ void segas32_state::sprite_swap_buffers()
 	if (m_is_multi32)
 	{
 		std::swap(m_layer_data[MIXER_LAYER_MULTISPR].bitmap, m_layer_data[MIXER_LAYER_MULTISPR_2].bitmap);
+		std::swap(m_layer_data[MIXER_LAYER_MULTISPR].blend, m_layer_data[MIXER_LAYER_MULTISPR_2].blend);
 		std::swap(m_layer_data[MIXER_LAYER_MULTISPR].transparent, m_layer_data[MIXER_LAYER_MULTISPR_2].transparent);
 		std::swap(m_layer_data[MIXER_LAYER_MULTISPR].num, m_layer_data[MIXER_LAYER_MULTISPR_2].num);
 	}
@@ -1410,6 +1417,7 @@ void segas32_state::sprite_swap_buffers()
  *       +8   ----yyyy yyyyyyyy  Y position
  *       +A   ----xxxx xxxxxxxx  X position
  *       +C   oooooooo oooooooo  Offset within selected sprite bank
+ *       +E   b------- --------  0 = blends with a layer below that blends with it (see mix_all_layers)
  *       +E   -----ppp pppp----  Palette
  *       +E   -------- ----rrrr  Priority?
  *
@@ -1426,7 +1434,10 @@ void segas32_state::sprite_swap_buffers()
 			if (pix != 0)                                                   \
 			{                                                               \
 				if (!shadow)                                                \
+				{                                                           \
 					dest[x] = color | pix;                                  \
+					blenddest[x] = blendabove;                              \
+				}                                                           \
 				else                                                        \
 					dest[x] &= 0x7fff;                                      \
 			}                                                               \
@@ -1437,7 +1448,10 @@ void segas32_state::sprite_swap_buffers()
 			if ((indpix & transmask) != transmask)                          \
 			{                                                               \
 				if (!shadow)                                                \
+				{                                                           \
 					dest[x] = indpix;                                       \
+					blenddest[x] = blendabove;                              \
+				}                                                           \
 				else                                                        \
 					dest[x] &= 0x7fff;                                      \
 			}                                                               \
@@ -1455,7 +1469,10 @@ void segas32_state::sprite_swap_buffers()
 			if (pix != 0)                                                   \
 			{                                                               \
 				if (!shadow)                                                \
+				{                                                           \
 					dest[x] = color | pix;                                  \
+					blenddest[x] = blendabove;                              \
+				}                                                           \
 				else                                                        \
 					dest[x] &= 0x7fff;                                      \
 			}                                                               \
@@ -1466,7 +1483,10 @@ void segas32_state::sprite_swap_buffers()
 			if ((indpix & transmask) != transmask)                          \
 			{                                                               \
 				if (!shadow)                                                \
+				{                                                           \
 					dest[x] = indpix;                                       \
+					blenddest[x] = blendabove;                              \
+				}                                                           \
 				else                                                        \
 					dest[x] &= 0x7fff;                                      \
 			}                                                               \
@@ -1483,7 +1503,8 @@ int segas32_state::draw_one_sprite(uint16_t const *data, int xoffs, int yoffs, c
 		{ 0x1fff, 0x0fff, 0x07ff, 0x03ff }
 	};
 
-	bitmap_ind16 &bitmap = m_layer_data[(!m_is_multi32 || !BIT(data[3], 11)) ? MIXER_LAYER_SPRITES_2 : MIXER_LAYER_MULTISPR_2].bitmap;
+	layer_info &layer = m_layer_data[(!m_is_multi32 || !BIT(data[3], 11)) ? MIXER_LAYER_SPRITES_2 : MIXER_LAYER_MULTISPR_2];
+	bitmap_ind16 &bitmap = layer.bitmap;
 	uint8_t numbanks = m_sprite_region.length() >> 20;
 
 	const bool indirect = BIT(data[0], 13);
@@ -1509,6 +1530,7 @@ int segas32_state::draw_one_sprite(uint16_t const *data, int xoffs, int yoffs, c
 	int xpos           = util::sext(data[5], 12);
 	uint32_t addr      = data[6] | ((data[2] & 0xf000) << 4);
 	int color          = data[7] & (bpp8 ? 0x7f00 : 0x7ff0);
+	const uint8_t blendabove = BIT(data[7], 15) ? 0 : 1;   // palette bit 15 clear: blends with a layer below (see mix_all_layers)
 	int hzoom, vzoom;
 	int xdelta = 1, ydelta = 1;
 	int xtarget, ytarget, yacc = 0, pix, transmask;
@@ -1617,6 +1639,7 @@ int segas32_state::draw_one_sprite(uint16_t const *data, int xoffs, int yoffs, c
 		{
 			bool const do_clipout = clipout.containsy(y);
 			uint16_t *const dest = &bitmap.pix(y);
+			uint8_t *const blenddest = &layer.blend.pix(y);
 			int xacc = 0;
 
 			/* 4bpp case */
@@ -1822,13 +1845,14 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 		uint8_t       effpri;             /* effective priority = (priority << 3) | layer_priority */
 		uint8_t       mixshift;           /* shift from control reg */
 		uint8_t       coloroffs;          /* color offset index */
-		uint8_t       sprabove;           /* layers: priority + 1 of the sprites above that blend with it (0 = none); sprites: priority + 1 */
+		uint8_t       sprabove;           /* layers: 1 = blends with the sprites above of the priorities in sprblendmask; sprites: priority */
 	} layerorder[16][8], layersort[8];
 
 	/* if we are the second monitor on multi32, swap in the proper sprite bank */
 	if (which == 1)
 	{
 		std::swap(m_layer_data[MIXER_LAYER_SPRITES].bitmap, m_layer_data[MIXER_LAYER_MULTISPR].bitmap);
+		std::swap(m_layer_data[MIXER_LAYER_SPRITES].blend, m_layer_data[MIXER_LAYER_MULTISPR].blend);
 		std::swap(m_layer_data[MIXER_LAYER_SPRITES].transparent, m_layer_data[MIXER_LAYER_MULTISPR].transparent);
 		std::swap(m_layer_data[MIXER_LAYER_SPRITES].num, m_layer_data[MIXER_LAYER_MULTISPR].num);
 	}
@@ -1888,11 +1912,14 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 			layersort[numlayers].blendmask = blendenable ? ((m_mixer_control[which][0x30/2 + laynum] >> 6) & 0xff) : 0;
 			layersort[numlayers].sprblendmask = compute_sprite_blend(m_mixer_control[which][0x30/2 + laynum] & 0x3f);
 			layersort[numlayers].coloroffs = compute_color_offsets(which, BIT(m_mixer_control[which][0x3e/2], laynum), BIT(m_mixer_control[which][0x30/2 + laynum], 14));
-			/* a layer that blends with the sprites of exactly one value (bit 12, bits 4-5 = 0) also
-			   blends with the sprites of that priority above it: radm's and darkedge's title logos
-			   (100E) are translucent on the PCB, f1lap's car (1030) is solid */
+			/* a layer that blends with the sprites (bit 12) by a comparison (bits 4-5 = 0-2: priority
+			   ==, <= or >= the value) also blends with the sprites above it whose priority passes it,
+			   if their palette bit 15 is clear; "always" (3) never does. On the PCB: radm's and
+			   darkedge's title logos (100E) are translucent, as is darkedge's distant city in the
+			   fights (521A); dbzvrvs's title dragon (102B) is solid until the game clears its bit 15,
+			   then fades out; alien3's title blocks (103C) and f1lap's title logo (1030) are solid */
 			const uint16_t blendreg = m_mixer_control[which][0x30/2 + laynum];
-			layersort[numlayers].sprabove = (blendenable && BIT(blendreg, 12) && ((blendreg >> 4) & 3) == 0) ? (blendreg & 0x0f) + 1 : 0;
+			layersort[numlayers].sprabove = (blendenable && BIT(blendreg, 12) && ((blendreg >> 4) & 3) != 3) ? 1 : 0;
 			numlayers++;
 		}
 	}
@@ -1945,7 +1972,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 		layerorder[groupnum][sprindex].blendmask = 0;
 		layerorder[groupnum][sprindex].sprblendmask = 0;
 		layerorder[groupnum][sprindex].coloroffs = compute_color_offsets(which, BIT(m_mixer_control[which][0x3e/2], 6), BIT(m_mixer_control[which][0x4c/2], 15));
-		layerorder[groupnum][sprindex].sprabove = priority + 1;
+		layerorder[groupnum][sprindex].sprabove = priority;
 	}
 /*
 {
@@ -2000,6 +2027,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 		layerbase[MIXER_LAYER_BITMAP] = get_layer_scanline(MIXER_LAYER_BITMAP, y);
 		layerbase[MIXER_LAYER_SPRITES] = get_layer_scanline(MIXER_LAYER_SPRITES, spry);
 		layerbase[MIXER_LAYER_BACKGROUND] = get_layer_scanline(MIXER_LAYER_BACKGROUND, y);
+		uint8_t const *const sprblend = &m_layer_data[MIXER_LAYER_SPRITES].blend.pix(spry);
 
 		/* loop over columns */
 		for (int x = cliprect.left(), sprx = sprx_start; x <= cliprect.right(); x++, sprx += sprdx)
@@ -2069,7 +2097,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 			int b = ((firstpix >> 10) & 0x1f) + rgbdelta[2];
 
 			/* if there are potential blends, keep looking (a sprite may blend with the layer below, sprabove) */
-			if (first->blendmask != 0 || laynum == MIXER_LAYER_SPRITES)
+			if (first->blendmask != 0 || (laynum == MIXER_LAYER_SPRITES && sprblend[sprx]))
 			{
 				mixer_layer_info const *second;
 				int secondpix;
@@ -2105,7 +2133,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 				/* are we blending with that layer? */
 				if ((BIT(first->blendmask, laynum) &&
 					(laynum != MIXER_LAYER_SPRITES || BIT(first->sprblendmask, sprgroup))) ||
-					(first->index == MIXER_LAYER_SPRITES && second->sprabove == first->sprabove))
+					(first->index == MIXER_LAYER_SPRITES && second->sprabove && BIT(second->sprblendmask, first->sprabove)))
 				{
 					/* adjust the second pixel */
 					secondpix = m_paletteram[which][(second->palbase + ((secondpix >> second->mixshift) & 0xfff0) + (secondpix & 0x0f)) & 0x3fff];
@@ -2161,6 +2189,7 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 	if (which == 1)
 	{
 		std::swap(m_layer_data[MIXER_LAYER_SPRITES].bitmap, m_layer_data[MIXER_LAYER_MULTISPR].bitmap);
+		std::swap(m_layer_data[MIXER_LAYER_SPRITES].blend, m_layer_data[MIXER_LAYER_MULTISPR].blend);
 		std::swap(m_layer_data[MIXER_LAYER_SPRITES].transparent, m_layer_data[MIXER_LAYER_MULTISPR].transparent);
 		std::swap(m_layer_data[MIXER_LAYER_SPRITES].num, m_layer_data[MIXER_LAYER_MULTISPR].num);
 	}
