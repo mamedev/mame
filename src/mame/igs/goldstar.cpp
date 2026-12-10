@@ -1272,7 +1272,7 @@ void cmaster_state::war3cb_latch_w(offs_t offset, uint8_t data)
 			case 0x09: membank("w3bank0")->set_entry(0x0e); membank("w3bank1")->set_entry(0x06); break;
 			case 0x07: membank("w3bank1")->set_entry(0x09); break;
 			case 0x0c: membank("w3bank1")->set_entry(0x06); break;
-			case 0x05: membank("w3bank0")->set_entry(0x06); membank("w3bank1")->set_entry(0x06); break;
+			case 0x05: membank("w3bank0")->set_entry(0x08); membank("w3bank1")->set_entry(0x06); break;
 			case 0x08: membank("w3bank1")->set_entry(0x06); break;
 			default:   membank("w3bank0")->set_entry(0x05); membank("w3bank1")->set_entry(0x06); break;
 		}
@@ -22403,7 +22403,6 @@ ROM_START( war3cb )
 	ROM_CONTINUE(                       0x8000, 0x2000 )
 	ROM_CONTINUE(                       0xe000, 0x2000 )
 	ROM_CONTINUE(                       0xc000, 0x2000 )
-//  ROM_COPY( "maincpu" ,       0x6000, 0x7000, 0x1000 )  // verified with Z80 ICE memory dump
 
 	ROM_REGION( 0x18000, "gfx1", 0 )
 	ROM_LOAD( "27c256 7.bin",   0x00000, 0x8000, CRC(b2ba5c16) SHA1(4ba64eed71b3e470dbb5250fcb98ab24abc151df) )
@@ -36438,11 +36437,6 @@ void cmaster_state::init_cmtetrisb()
 	std::copy_n(dec.begin(), 0x8000, ROM);
 }
 
-void cmaster_state::init_war3cb()
-{
-	// need a workaround to get the bet system working
-}
-
 
 } // anonymous namespace
 
@@ -36622,7 +36616,7 @@ GAMEL( 1998, texas99hc,  cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99
 GAME(  1993, aplan,      0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "WeaShing H.K.",     "A-Plan",                                          MACHINE_NOT_WORKING )  // doesn't boot, not investigated yet
 GAMEL( 1999, top7,       0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg (UTech)",   "Jin Ji Bao Xi (Top-7, V8.8, set 1)",              0,                   layout_cmv4 ) // Jin Ji Bao Xi (金雞報喜, Top-7)
 GAMEL( 1999, top7a,      top7,     cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg (UTech)",   "Jin Ji Bao Xi (Top-7, V8.8, set 2)",              0,                   layout_cmv4 ) // Jin Ji Bao Xi (金雞報喜, Top-7)
-GAME(  1996, war3cb,     0,        war3cb,   war3cb,   cmaster_state,  init_war3cb,    ROT0, "S.B.E.",            "War III Cherry Best",                             MACHINE_NOT_WORKING )  // bet system is not working
+GAME(  1996, war3cb,     0,        war3cb,   war3cb,   cmaster_state,  empty_init,     ROT0, "S.B.E.",            "War III Cherry Best",                             0 )
 
 
 // --- Wing W-4 hardware ---
