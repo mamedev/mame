@@ -191,6 +191,7 @@ Notes:
 #include "multibyte.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -566,6 +567,7 @@ struct taitotz_polydata
 	int ambient_r, ambient_g, ambient_b;
 	int specular_r, specular_g, specular_b;
 	VECTOR3 light;
+	u32 fog;
 };
 
 class taitotz_renderer;
@@ -663,6 +665,7 @@ private:
 	std::unique_ptr<u32[]> m_frame_ram;
 	std::unique_ptr<u32[]> m_texture_ram;
 	u32 m_video_unk_reg[0x10]{};
+	s64 m_last_flip = -1000;    // frame of the last frame buffer flip
 
 	u32 m_video_fifo_ptr = 0;
 	u32 m_video_ram_ptr = 0;
@@ -766,22 +769,20 @@ private:
 	emu_timer *m_lnk_poll_timer = nullptr;
 };
 
-class taitotz_renderer : public poly_manager<float, taitotz_polydata, 6>
+class taitotz_renderer : public poly_manager<float, taitotz_polydata, 8>
 {
 public:
 	taitotz_renderer(taitotz_state &state, int width, int height, u32 *scrram, u32 *texram)
-		: poly_manager<float, taitotz_polydata, 6>(state.machine()),
+		: poly_manager<float, taitotz_polydata, 8>(state.machine()),
 			m_state(state)
 	{
-		m_fb = std::make_unique<bitmap_rgb32>(width, height);
-		m_zbuffer = std::make_unique<bitmap_ind32>(width, height);
+		// the render space from the display origin down: the game draws
+		// some views below the displayed lines and reads them back
+		m_fb = std::make_unique<bitmap_rgb32>(width, 512);
+		m_front = std::make_unique<bitmap_rgb32>(width, 512);
+		m_zbuffer = std::make_unique<bitmap_ind32>(width, 512);
 		m_texture = texram;
 		m_screen_ram = scrram;
-
-		m_diffuse_intensity = 224;
-		m_ambient_intensity = 32;
-		m_specular_intensity = 256;
-		m_specular_power = 20;
 
 		m_cliprect = m_state.m_screen->visible_area();
 
@@ -793,6 +794,11 @@ public:
 	float line_plane_intersection(const vertex_t *v1, const vertex_t *v2, PLANE cp);
 	int clip_polygon(const vertex_t *v, int num_vertices, PLANE cp, vertex_t *vout);
 	void setup_viewport(int x, int y, int width, int height, int center_x, int center_y);
+	void setup_viewport(int x, int y, int width, int height, int center_x, int center_y, float focus_x, float focus_y);
+	void set_view_reg(int reg, u32 data);
+	void set_light_reg(int reg, u32 data);
+	void set_fog(u32 data) { m_fog = data; }
+	void set_display_origin(int x, int y);
 	void draw_scanline_noz(s32 scanline, const extent_t &extent, const taitotz_polydata &extradata, int threadid);
 	void draw_scanline(s32 scanline, const extent_t &extent, const taitotz_polydata &extradata, int threadid);
 
@@ -803,11 +809,11 @@ public:
 
 	void render_tnl_object(u32 address, float scale, u8 alpha);
 
-	void draw(bitmap_rgb32 &bitmap, const rectangle &cliprect);
+	void draw(bitmap_rgb32 &bitmap, const rectangle &cliprect, bool flipping);
+	void flip();
+	u16 read_pixel(int x, int y);
 	int direct_fifo_ptr() const { return m_direct_fifo_ptr; }
 
-	static float dot_product_vec3(VECTOR3 a, const VECTOR3 b);
-	static float clamp_pos(float v);
 	static u32 generate_texel_address(int iu, int iv);
 
 private:
@@ -818,13 +824,16 @@ private:
 		POLY_V      = 2,
 		POLY_NX     = 3,
 		POLY_NY     = 4,
-		POLY_NZ     = 5
+		POLY_NZ     = 5,
+		POLY_EU     = 6,
+		POLY_EV     = 7
 	};
 
 	static constexpr bool ENABLE_LIGHTING = true;
 
 	taitotz_state &m_state;
 	std::unique_ptr<bitmap_rgb32> m_fb;
+	std::unique_ptr<bitmap_rgb32> m_front;      // the frame shown, latched at the flips
 	std::unique_ptr<bitmap_ind32> m_zbuffer;
 	u32 *m_texture = nullptr;
 	u32 *m_screen_ram = nullptr;
@@ -833,11 +842,6 @@ private:
 
 	PLANE m_clip_plane[6]{};
 	float m_matrix[4][3]{};
-
-	float m_diffuse_intensity = 0;
-	float m_ambient_intensity = 0;
-	float m_specular_intensity = 0;
-	float m_specular_power = 0;
 
 	int m_ambient_r = 0;
 	int m_ambient_g = 0;
@@ -849,12 +853,26 @@ private:
 	int m_specular_g = 0;
 	int m_specular_b = 0;
 
+	void update_view();
+
 	float m_vp_center_x = 0;
 	float m_vp_center_y = 0;
-	float m_vp_focus = 0;
-	float m_vp_x = 0;
-	float m_vp_y = 0;
-	float m_vp_mul = 0;
+	float m_vp_focus_x = 0;
+	float m_vp_focus_y = 0;
+
+	// fog register 0x10000103
+	u32 m_fog = 0;
+
+	// light registers 0x10000100-0x10000102: direction, diffuse and ambient colors
+	u32 m_light_reg[3]{};
+	float m_light_dir[3] = { 0.0f, 0.0f, -1.0f };
+	float m_light_diffuse[3] = { 1.0f, 1.0f, 1.0f };
+	float m_light_ambient[3] = { 0.25f, 0.25f, 0.25f };
+
+	// view registers 0x100-0x102 and where the display starts in the render space
+	u32 m_view_reg[3]{};
+	int m_disp_x = 0;
+	int m_disp_y = 0;
 
 	u32 m_reg_100 = 0;
 	u32 m_reg_101 = 0;
@@ -869,7 +887,6 @@ private:
 	int m_direct_fifo_ptr = 0;
 	int m_direct_fifo_block_count = 0;
 
-	static const float DOT3_TEX_TABLE[32];
 };
 
 void taitotz_state::dump_video_ram()
@@ -924,27 +941,6 @@ void taitotz_state::video_start()
 	m_video_reg = 0;
 }
 
-const float taitotz_renderer::DOT3_TEX_TABLE[32] =
-{
-	-0.500000f, -0.466666f, -0.433333f, -0.400000f, -0.366666f, -0.333333f, -0.300000f, -0.266666f,
-	-0.233333f, -0.200000f, -0.166666f, -0.133333f, -0.100000f, -0.066666f, -0.033333f, -0.000000f,
-	 0.000000f,  0.033333f,  0.066666f,  0.100000f,  0.133333f,  0.166666f,  0.200000f,  0.233333f,
-	 0.266666f,  0.300000f,  0.333333f,  0.366666f,  0.400000f,  0.433333f,  0.466666f,  0.500000f,
-};
-
-float taitotz_renderer::dot_product_vec3(VECTOR3 a, const VECTOR3 b)
-{
-	return (a[0] * b[0]) + (a[1] * b[1]) + (a[2] * b[2]);
-}
-
-float taitotz_renderer::clamp_pos(float v)
-{
-	if (v < 0.0f)
-		return 0.0f;
-	else
-		return v;
-}
-
 u32 taitotz_renderer::generate_texel_address(int iu, int iv)
 {
 	// generate texel address from U and V
@@ -978,8 +974,10 @@ void taitotz_renderer::draw_scanline_noz(s32 scanline, const extent_t &extent, c
 
 		u32 addr = generate_texel_address(iu, iv);
 
-		u32 texel0 = texram[addr] & 0xffff;
-		u32 texel1 = (texram[addr] >> 16) & 0xffff;
+		// the transparency in the low half, the color in the high half or,
+		// with bits 16-17 of the third header word, in the low half
+		u32 const texel0 = texram[addr] & 0xffff;
+		u32 const texel1 = BIT(extradata.flags, 0) ? texel0 : (texram[addr] >> 16);
 		if (!BIT(texel0, 15))
 		{
 			s32 r = (texel1 & 0x7c00) >> 7;
@@ -1019,6 +1017,30 @@ void taitotz_renderer::draw_scanline_noz(s32 scanline, const extent_t &extent, c
 	}
 }
 
+/*
+    Fog, video register 0x10000103
+    x------- -------- -------- --------  enable
+    -xxxxxxx xxxxxxxx -------- --------  fog color, RGB555
+    -------- -------- ---xxxxx --------  density
+    -------- -------- -------- ---xxxxx  start
+    amount = 1 - 2^(-1.66 * max(density / 507904 * z - start / 31, 0)), z the
+    view depth; the additive polygons go toward black
+*/
+void apply_fog(s32 &r, s32 &g, s32 &b, float z, u32 fog, bool to_black)
+{
+	if (!BIT(fog, 31))
+		return;
+	float const x = ((fog >> 8) & 0x1f) / 507904.0f;
+	float const y = -float(fog & 0x1f) / 31.0f;
+	float const amount = 1.0f - exp2f(-1.66015f * std::max(x * z + y, 0.0f));
+	s32 const fr = to_black ? 0 : ((fog >> 26) & 0x1f) << 3;
+	s32 const fg = to_black ? 0 : ((fog >> 21) & 0x1f) << 3;
+	s32 const fb = to_black ? 0 : ((fog >> 16) & 0x1f) << 3;
+	r = s32(r + (fr - r) * amount);
+	g = s32(g + (fg - g) * amount);
+	b = s32(b + (fb - b) * amount);
+}
+
 void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const taitotz_polydata &extradata, int threadid)
 {
 	u32 *const fb = &m_fb->pix(scanline);
@@ -1029,6 +1051,10 @@ void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const
 	float voz = extent.param[POLY_V].start;
 	const float dooz = extent.param[POLY_Z].dpdx;
 	const float duoz = extent.param[POLY_U].dpdx;
+	float euoz = extent.param[POLY_EU].start;
+	float evoz = extent.param[POLY_EV].start;
+	const float deuoz = extent.param[POLY_EU].dpdx;
+	const float devoz = extent.param[POLY_EV].dpdx;
 	const float dvoz = extent.param[POLY_V].dpdx;
 
 	float nx = extent.param[POLY_NX].start;
@@ -1043,13 +1069,18 @@ void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const
 	u32 alpha_enable = extradata.alpha & 0x80;
 	bool addblend = extradata.addblend;
 
-	VECTOR3 view = { -0.0f, -0.0f, -1.0f };
-
-	// TODO: these might get swapped around, the color texture doesn't always seem to be tex0
-	static constexpr int TEX_SHIFTS[4][2] = { { 16, 0 }, { 16, 0 }, { 16, 0 }, { 16, 0 } };
+	// the two 16-bit halves of a texel:
+	// mode 0: color in the low half (road, terrain)
+	// mode 1: translucency levels in the high half, color in the low half
+	// mode 2: additive, color in the high half
+	// mode 3: color in the low half, an environment map in the high half
+	//         (sampled with reflection coordinates, not emulated)
+	static constexpr int TEX_SHIFTS[4][2] = { { 0, 16 }, { 16, 0 }, { 16, 0 }, { 0, 16 } };
 	int texmode = extradata.flags & 3;
 	int tex0_shift = TEX_SHIFTS[texmode][0];
 	int tex1_shift = TEX_SHIFTS[texmode][1];
+	if (BIT(extradata.flags, 2))
+		std::swap(tex0_shift, tex1_shift);
 	for (int x = extent.startx; x < extent.stopx; x++)
 	{
 		if (ooz > zb[x])
@@ -1064,7 +1095,8 @@ void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const
 
 			u32 texel = texram[addr];
 			u32 texel0 = (texel >> tex0_shift) & 0xffff;
-			if (!(texel0 & 0x8000))
+			u32 const mask = BIT(extradata.flags, 2) ? texel : texel0;
+			if (!(mask & 0x8000))
 			{
 				// extract texel0 RGB
 				s32 r0 = (texel0 & 0x7c00) >> 7;
@@ -1073,50 +1105,11 @@ void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const
 
 				if (ENABLE_LIGHTING)
 				{
-					// fetch texture1 and apply normal map
-					u32 texel1 = (texel >> tex1_shift) & 0xffff;
-
-					const float bumpx = DOT3_TEX_TABLE[(texel1 & 0x7c00) >> 10];
-					const float bumpy = DOT3_TEX_TABLE[(texel1 & 0x03e0) >>  5];
-					const float bumpz = DOT3_TEX_TABLE[(texel1 & 0x001f)];
-
-					// FIXME!!! the normal needs to be in tangent-space so the bump normal can be applied!!!
-					VECTOR3 normal;
-					normal[0] = nx + bumpx;
-					normal[1] = ny + bumpy;
-					normal[2] = nz + bumpz;
-
-					// normalize
-					float l = 1.0f / sqrtf(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]);
-					normal[0] *= l;
-					normal[1] *= l;
-					normal[2] *= l;
-
-					// calculate per-pixel lighting
-					float dot = dot_product_vec3(normal, extradata.light);
-
-					// calculate half-angle vector for specular
-					VECTOR3 half;
-					half[0] = extradata.light[0] + view[0];
-					half[1] = extradata.light[1] + view[1];
-					half[2] = extradata.light[2] + view[2];
-					// normalize it
-					l = 1.0f / sqrtf(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
-					half[0] *= l;
-					half[1] *= l;
-					half[2] *= l;
-
-					// calculate specularity
-					const s32 specular = (s32)(pow(clamp_pos(dot_product_vec3(normal, half)), m_specular_power) * m_specular_intensity);
-					const s32 intensity = (s32)(dot * m_diffuse_intensity);
-
-					// apply lighting
-					r0 = ((r0 * intensity * extradata.diffuse_r) >> 16) + ((r0 * extradata.ambient_r) >> 8) + ((specular * extradata.specular_r) >> 8);
-					g0 = ((g0 * intensity * extradata.diffuse_g) >> 16) + ((g0 * extradata.ambient_g) >> 8) + ((specular * extradata.specular_g) >> 8);
-					b0 = ((b0 * intensity * extradata.diffuse_b) >> 16) + ((b0 * extradata.ambient_b) >> 8) + ((specular * extradata.specular_b) >> 8);
-					r0 = std::clamp(r0, 0, 255);
-					g0 = std::clamp(g0, 0, 255);
-					b0 = std::clamp(b0, 0, 255);
+					// only mode 3 is lit: the normal parameters carry the
+					// per-vertex light (ambient + diffuse) of each component
+					r0 = std::clamp(s32(r0 * nx), 0, 255);
+					g0 = std::clamp(s32(g0 * ny), 0, 255);
+					b0 = std::clamp(s32(b0 * nz), 0, 255);
 				}
 
 				// texture alpha mask
@@ -1132,6 +1125,8 @@ void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const
 
 					if (!(texel1 & 0x8000))
 					{
+						apply_fog(r0, g0, b0, z, extradata.fog, true);
+
 						s32 sr = (fb[x] >> 16) & 0xff;
 						s32 sg = (fb[x] >>  8) & 0xff;
 						s32 sb = fb[x] & 0xff;
@@ -1159,6 +1154,7 @@ void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const
 					s32 r1 = (texel1 & 0x7c00) >> 7;
 					s32 g1 = (texel1 & 0x03e0) >> 2;
 					s32 b1 = (texel1 & 0x001f) << 3;
+					apply_fog(r1, g1, b1, z, extradata.fog, false);
 
 					s32 sr = (fb[x] >> 16) & 0xff;
 					s32 sg = (fb[x] >>  8) & 0xff;
@@ -1177,25 +1173,25 @@ void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const
 					s32 r0 = (texel0 & 0x7c00) >> 7;
 					s32 g0 = (texel0 & 0x03e0) >> 2;
 					s32 b0 = (texel0 & 0x001f) << 3;
+					apply_fog(r0, g0, b0, z, extradata.fog, false);
 
 					// write to framebuffer
 					fb[x] = 0xff000000 | (r0 << 16) | (g0 << 8) | b0;
 				}
 				else
 				{
+					if (BIT(extradata.flags, 3))
+					{
+						// the second texture, added
+						u32 const eaddr = generate_texel_address(s32(euoz * z) & 0x3f, s32(evoz * z) & 0x3f);
+						u32 const env = (texram[eaddr] >> tex1_shift) & 0x7fff;
+						r0 = std::min(r0 + s32((env & 0x7c00) >> 7), 255);
+						g0 = std::min(g0 + s32((env & 0x03e0) >> 2), 255);
+						b0 = std::min(b0 + s32((env & 0x001f) << 3), 255);
+					}
+
 					// polygon alpha blending
-
-					// fetch texture1
-					u32 texel1 = (texel >> tex1_shift) & 0xffff;
-					s32 r1 = (texel1 & 0x7c00) >> 7;
-					s32 g1 = (texel1 & 0x03e0) >> 2;
-					s32 b1 = (texel1 & 0x001f) << 3;
-
-					r0 = std::clamp(r0 + r1, 0, 255);
-					g0 = std::clamp(g0 + g1, 0, 255);
-					b0 = std::clamp(b0 + b1, 0, 255);
-
-					if (!(texel1 & 0x8000))
+					apply_fog(r0, g0, b0, z, extradata.fog, false);
 					{
 						if (addblend)
 						{
@@ -1230,6 +1226,8 @@ void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const
 		ooz += dooz;
 		uoz += duoz;
 		voz += dvoz;
+		euoz += deuoz;
+		evoz += devoz;
 
 		nx += dnx;
 		ny += dny;
@@ -1276,13 +1274,8 @@ int taitotz_renderer::clip_polygon(const vertex_t *v, int num_vertices, PLANE cp
 			float t = line_plane_intersection(&v[i], &v[previ], cp);
 			clipv[clip_verts].x = v[i].x + ((v[previ].x - v[i].x) * t);
 			clipv[clip_verts].y = v[i].y + ((v[previ].y - v[i].y) * t);
-			clipv[clip_verts].p[POLY_Z] = v[i].p[POLY_Z] + ((v[previ].p[POLY_Z] - v[i].p[POLY_Z]) * t);
-			clipv[clip_verts].p[POLY_U] = v[i].p[POLY_U] + ((v[previ].p[POLY_U] - v[i].p[POLY_U]) * t);
-			clipv[clip_verts].p[POLY_V] = v[i].p[POLY_V] + ((v[previ].p[POLY_V] - v[i].p[POLY_V]) * t);
-
-			clipv[clip_verts].p[POLY_NX] = v[i].p[POLY_NX] + ((v[previ].p[POLY_NX] - v[i].p[POLY_NX]) * t);
-			clipv[clip_verts].p[POLY_NY] = v[i].p[POLY_NY] + ((v[previ].p[POLY_NY] - v[i].p[POLY_NY]) * t);
-			clipv[clip_verts].p[POLY_NZ] = v[i].p[POLY_NZ] + ((v[previ].p[POLY_NZ] - v[i].p[POLY_NZ]) * t);
+			for (std::size_t p = 0; p < std::size(v[i].p); p++)
+				clipv[clip_verts].p[p] = v[i].p[p] + ((v[previ].p[p] - v[i].p[p]) * t);
 
 			++clip_verts;
 		}
@@ -1292,13 +1285,8 @@ int taitotz_renderer::clip_polygon(const vertex_t *v, int num_vertices, PLANE cp
 			float t = line_plane_intersection(&v[i], &v[previ], cp);
 			clipv[clip_verts].x = v[i].x + ((v[previ].x - v[i].x) * t);
 			clipv[clip_verts].y = v[i].y + ((v[previ].y - v[i].y) * t);
-			clipv[clip_verts].p[POLY_Z] = v[i].p[POLY_Z] + ((v[previ].p[POLY_Z] - v[i].p[POLY_Z]) * t);
-			clipv[clip_verts].p[POLY_U] = v[i].p[POLY_U] + ((v[previ].p[POLY_U] - v[i].p[POLY_U]) * t);
-			clipv[clip_verts].p[POLY_V] = v[i].p[POLY_V] + ((v[previ].p[POLY_V] - v[i].p[POLY_V]) * t);
-
-			clipv[clip_verts].p[POLY_NX] = v[i].p[POLY_NX] + ((v[previ].p[POLY_NX] - v[i].p[POLY_NX]) * t);
-			clipv[clip_verts].p[POLY_NY] = v[i].p[POLY_NY] + ((v[previ].p[POLY_NY] - v[i].p[POLY_NY]) * t);
-			clipv[clip_verts].p[POLY_NZ] = v[i].p[POLY_NZ] + ((v[previ].p[POLY_NZ] - v[i].p[POLY_NZ]) * t);
+			for (std::size_t p = 0; p < std::size(v[i].p); p++)
+				clipv[clip_verts].p[p] = v[i].p[p] + ((v[previ].p[p] - v[i].p[p]) * t);
 
 			++clip_verts;
 
@@ -1313,18 +1301,112 @@ int taitotz_renderer::clip_polygon(const vertex_t *v, int num_vertices, PLANE cp
 	return clip_verts;
 }
 
+/*
+    View registers (command 0 register writes)
+    0x100: -------- xxxxxxxx -------- --------  X projection scale, 32 / tan(horizontal fov / 2)
+           -------- -------- -------- xxxxxxxx  Y projection scale, 32 / tan(vertical fov / 2)
+    0x101: -------x xxxxxxxx -------- --------  half width of the view window
+           -------- -------- -------x xxxxxxxx  half height
+    0x102: -------x xxxxxxxx -------- --------  window center X, in the render space
+           -------- -------- -------x xxxxxxxx  window center Y
+    The display shows the render space from the origin in video register
+    0x20000004 (batlgear: line 64); a window outside it (batlgear draws one
+    at Y 480, not on the screen) is not seen.
+*/
+void taitotz_renderer::set_view_reg(int reg, u32 data)
+{
+	m_view_reg[reg] = data;
+	update_view();
+}
+
+/*
+    Light registers (command 1 register writes)
+    0x10000100: -------x xxxxxxxx -------- --------  light direction X (signed, /127)
+                -------- -------- -------x xxxxxxxx  light direction Y (signed, /127)
+    0x10000101: -------- -------x -------- --------  direction Z negative
+                -------- -------- -------- -xxxxxxx  light direction Z (/127)
+    0x10000102: -xxxxxxx xxxxxxxx -------- --------  diffuse color, RGB555
+                -------- -------- -xxxxxxx xxxxxxxx  ambient color, RGB555
+    A lit polygon gets color * (ambient + diffuse * max(0, N.L) * 224/256).
+*/
+void taitotz_renderer::set_light_reg(int reg, u32 data)
+{
+	m_light_reg[reg] = data;
+
+	auto s9 = [] (u32 v) { return float(util::sext(v & 0x1ff, 9)); };
+	float x = s9(m_light_reg[0] >> 16);
+	float y = s9(m_light_reg[0]);
+	float z = float(m_light_reg[1] & 0x7f);
+	if (BIT(m_light_reg[1], 16))
+		z = -z;
+	float const len = sqrtf(x * x + y * y + z * z);
+	if (len > 0.0f)
+	{
+		m_light_dir[0] = x / len;
+		m_light_dir[1] = y / len;
+		m_light_dir[2] = z / len;
+	}
+
+	u32 const diffuse = m_light_reg[2] >> 16;
+	u32 const ambient = m_light_reg[2];
+	for (int c = 0; c < 3; c++)
+	{
+		int const shift = 10 - c * 5;
+		m_light_diffuse[c] = ((diffuse >> shift) & 0x1f) / 31.0f;
+		m_light_ambient[c] = ((ambient >> shift) & 0x1f) / 31.0f;
+	}
+}
+
+void taitotz_renderer::set_display_origin(int x, int y)
+{
+	if (x != m_disp_x || y != m_disp_y)
+	{
+		m_disp_x = x;
+		m_disp_y = y;
+		update_view();
+	}
+}
+
+void taitotz_renderer::update_view()
+{
+	int const half_w = (m_view_reg[1] >> 16) & 0x1ff;
+	int const half_h = m_view_reg[1] & 0x1ff;
+	if (half_w == 0 || half_h == 0)
+	{
+		setup_viewport(0, 0, 256, 192, 256, 192);
+		return;
+	}
+
+	int const center_x = ((m_view_reg[2] >> 16) & 0x1ff) - m_disp_x;
+	int const center_y = (m_view_reg[2] & 0x1ff) - m_disp_y;
+	int const scale_x = (m_view_reg[0] >> 16) & 0xff;
+	int const scale_y = m_view_reg[0] & 0xff;
+
+	setup_viewport(center_x - half_w, center_y - half_h, half_w, half_h, center_x, center_y,
+			scale_x ? half_w * scale_x / 32.0f : 512.0f, scale_y ? half_h * scale_y / 32.0f : 512.0f);
+}
+
 void taitotz_renderer::setup_viewport(int x, int y, int width, int height, int center_x, int center_y)
+{
+	setup_viewport(x, y, width, height, center_x, center_y, width * 2.0f, width * 2.0f);
+}
+
+void taitotz_renderer::setup_viewport(int x, int y, int width, int height, int center_x, int center_y, float focus_x, float focus_y)
 {
 	m_vp_center_x = center_x;
 	m_vp_center_y = center_y;
-	m_vp_focus = width * 2;
-	m_vp_mul = 512.0f / m_vp_focus;
-	m_vp_x = x;
-	m_vp_y = y;
+	m_vp_focus_x = focus_x;
+	m_vp_focus_y = focus_y;
+
+	// the triangles are kept to the window
+	rectangle const window(center_x - width, center_x + width - 1, center_y - height, center_y + height - 1);
+	m_cliprect = window & m_fb->cliprect();
+	if (m_cliprect.empty())
+		m_cliprect.set(0, -1, 0, -1);
 
 	// set up clip planes
-	float angleh =  atan2(width, m_vp_focus) - 0.0001;
-	float anglev =  atan2(height, m_vp_focus) - 0.0001;
+	float angleh =  atan2(width, focus_x) - 0.0001;
+	float anglev =  atan2(height, focus_y) - 0.0001;
 	float sh = sin(angleh);
 	float sv = sin(anglev);
 	float ch = cos(angleh);
@@ -1371,8 +1453,6 @@ void taitotz_renderer::render_tnl_object(u32 address, float scale, u8 alpha)
 	int index = 0;
 	do
 	{
-		taitotz_polydata &extra = object_data().next();
-
 		int num_verts;
 
 		//m_state.machine().logerror("Value at %08x: %08x\n", (address + index) << 2, src[index]);
@@ -1387,6 +1467,15 @@ void taitotz_renderer::render_tnl_object(u32 address, float scale, u8 alpha)
 
 		int texture = src[index] & 0x7ff;
 		int tex_switch = (src[index+3] >> 26) & 0x3;
+		// mode 0: the color in the high half of the texels, the transparency
+		// still in the low half (batlgear: the start line banner)
+		bool const upper = BIT(src[index+2], 30) && (tex_switch == 0);
+		// mode 3: the high half of the texels added to the color, sampled at
+		// the texture coordinates (landhigh map names, batlgear countdown) or,
+		// with bit 25 of the third word, at coordinates from the view normal
+		// (the car paint)
+		bool const env = (tex_switch == 3) && BIT(src[index+1], 27);
+		bool const env_normal = env && BIT(src[index+2], 25);
 		bool addblend = false;//!BIT(src[index+2], 26);
 
 		index += 4;
@@ -1420,9 +1509,30 @@ void taitotz_renderer::render_tnl_object(u32 address, float scale, u8 alpha)
 			v[i].y          = (px * m_matrix[0][1]) + (py * m_matrix[1][1]) + (pz * m_matrix[2][1]) + m_matrix[3][1];
 			v[i].p[POLY_Z]  = (px * m_matrix[0][2]) + (py * m_matrix[1][2]) + (pz * m_matrix[2][2]) + m_matrix[3][2];
 
-			v[i].p[POLY_NX] = (nx * m_matrix[0][0]) + (ny * m_matrix[1][0]) + (nz * m_matrix[2][0]);
-			v[i].p[POLY_NY] = (nx * m_matrix[0][1]) + (ny * m_matrix[1][1]) + (nz * m_matrix[2][1]);
-			v[i].p[POLY_NZ] = (nx * m_matrix[0][2]) + (ny * m_matrix[1][2]) + (nz * m_matrix[2][2]);
+			// light: the vertex normal turned to the view, and the light of
+			// video registers 0x10000100-0x10000102
+			float tnx = (nx * m_matrix[0][0]) + (ny * m_matrix[1][0]) + (nz * m_matrix[2][0]);
+			float tny = (nx * m_matrix[0][1]) + (ny * m_matrix[1][1]) + (nz * m_matrix[2][1]);
+			float tnz = (nx * m_matrix[0][2]) + (ny * m_matrix[1][2]) + (nz * m_matrix[2][2]);
+			float const len = sqrtf(tnx * tnx + tny * tny + tnz * tnz);
+			float dot = 0.0f;
+			if (len > 0.0f)
+				dot = std::max(0.0f, (tnx * m_light_dir[0] + tny * m_light_dir[1] + tnz * m_light_dir[2]) / len) * (224.0f / 256.0f);
+			v[i].p[POLY_NX] = m_light_ambient[0] + dot * m_light_diffuse[0];
+			v[i].p[POLY_NY] = m_light_ambient[1] + dot * m_light_diffuse[1];
+			v[i].p[POLY_NZ] = m_light_ambient[2] + dot * m_light_diffuse[2];
+
+			// second texture coordinates
+			if (env_normal && len > 0.0f)
+			{
+				v[i].p[POLY_EU] = (tnx / len * 0.5f + 0.5f) * 63.0f;
+				v[i].p[POLY_EV] = (tny / len * 0.5f + 0.5f) * 63.0f;
+			}
+			else
+			{
+				v[i].p[POLY_EU] = v[i].p[POLY_U];
+				v[i].p[POLY_EV] = v[i].p[POLY_V];
+			}
 
 			index += 4;
 		}
@@ -1438,17 +1548,20 @@ void taitotz_renderer::render_tnl_object(u32 address, float scale, u8 alpha)
 		for (int i=0; i < num_verts; i++)
 		{
 			float ooz = 1.0f / v[i].p[POLY_Z];
-			v[i].x = (((v[i].x * ooz) * m_vp_focus) * m_vp_mul) + m_vp_center_x;
-			v[i].y = (((v[i].y * ooz) * m_vp_focus) * m_vp_mul) + m_vp_center_y;
+			v[i].x = ((v[i].x * ooz) * m_vp_focus_x) + m_vp_center_x;
+			v[i].y = ((v[i].y * ooz) * m_vp_focus_y) + m_vp_center_y;
 			v[i].p[POLY_Z] = ooz;
 			v[i].p[POLY_U] *= ooz;
 			v[i].p[POLY_V] *= ooz;
+			v[i].p[POLY_EU] *= ooz;
+			v[i].p[POLY_EV] *= ooz;
 		}
 
+		taitotz_polydata &extra = object_data().next();
 		extra.texture = texture;
 		extra.alpha = alpha;
 		extra.addblend = addblend;
-		extra.flags = tex_switch;
+		extra.flags = tex_switch | (upper ? 4 : 0) | (env ? 8 : 0);
 		extra.diffuse_r = 0xff;
 		extra.diffuse_g = 0xff;
 		extra.diffuse_b = 0xff;
@@ -1461,22 +1574,51 @@ void taitotz_renderer::render_tnl_object(u32 address, float scale, u8 alpha)
 		extra.light[0] = 0.0f;
 		extra.light[1] = 0.0f;
 		extra.light[2] = -1.0f;
+		extra.fog = m_fog;
 
 		for (int i = 2; i < num_verts; i++)
 		{
-			render_triangle<6>(m_cliprect, render_delegate(&taitotz_renderer::draw_scanline, this), v[0], v[i - 1], v[i]);
+			render_triangle<8>(m_cliprect, render_delegate(&taitotz_renderer::draw_scanline, this), v[0], v[i - 1], v[i]);
 		}
 	}
 	while (!end);
 }
 
-void taitotz_renderer::draw(bitmap_rgb32 &bitmap, const rectangle &cliprect)
+void taitotz_renderer::draw(bitmap_rgb32 &bitmap, const rectangle &cliprect, bool flipping)
 {
 	wait();
+	if (flipping)
+	{
+		copybitmap(bitmap, *m_front, 0, 0, 0, 0, cliprect);
+		return;
+	}
 	copybitmap(bitmap, *m_fb, 0, 0, 0, 0, cliprect);
 
 	float zvalue = 0.0f;
-	m_zbuffer->fill(*(int*)&zvalue, cliprect);
+	m_zbuffer->fill(*(int*)&zvalue);
+}
+
+// the game is done drawing a frame: it is shown until the next flip, and
+// the next one is drawn into a cleared frame buffer
+void taitotz_renderer::flip()
+{
+	wait();
+	copybitmap(*m_front, *m_fb, 0, 0, 0, 0, m_fb->cliprect());
+	m_fb->fill(0);
+	float zvalue = 0.0f;
+	m_zbuffer->fill(*(int*)&zvalue);
+}
+
+// a frame buffer pixel at (x, y) of the render space, RGB555
+u16 taitotz_renderer::read_pixel(int x, int y)
+{
+	wait();
+	x -= m_disp_x;
+	y = (y - m_disp_y) & 0x1ff;
+	if (x < 0 || x >= m_fb->width() || y >= m_fb->height())
+		return 0;
+	rgb_t const p = m_fb->pix(y, x);
+	return ((p.r() >> 3) << 10) | ((p.g() >> 3) << 5) | (p.b() >> 3);
 }
 
 void taitotz_renderer::push_tnl_fifo(u32 data)
@@ -1520,7 +1662,6 @@ void taitotz_renderer::process_direct_verts(const u32 *header, const u32 *vert_d
 		return;
 
 	vertex_t v[8];
-	taitotz_polydata &extra = object_data().next();
 
 	char printbuf[1024];
 	int bufpos = 0;
@@ -1532,10 +1673,11 @@ void taitotz_renderer::process_direct_verts(const u32 *header, const u32 *vert_d
 	int index = 0;
 	for (int i = 0; i < num_verts; i++, index += 4)
 	{
-		v[i].x = (vert_data[index] >> 16) & 0xffff;
-		v[i].y = vert_data[index] & 0xffff;
-		v[i].p[POLY_U] = (vert_data[index + 2] >> 20) & 0xfff;
-		v[i].p[POLY_V] = (vert_data[index + 2] >> 4) & 0xfff;
+		v[i].x = s16(vert_data[index] >> 16) - m_disp_x;
+		v[i].y = s16(vert_data[index]) - m_disp_y;
+		// signed 8-bit texel coordinates
+		v[i].p[POLY_U] = s8(vert_data[index + 2] >> 20);
+		v[i].p[POLY_V] = s8(vert_data[index + 2] >> 4);
 		//u16 z = m_direct_fifo[index+1] & 0xffff;
 		if (false)
 		{
@@ -1555,9 +1697,11 @@ void taitotz_renderer::process_direct_verts(const u32 *header, const u32 *vert_d
 		m_state.machine().logerror("%s\n", printbuf);
 	}
 
-	extra.texture = m_direct_fifo[1] & 0x7ff;
+	taitotz_polydata &extra = object_data().next();
+	extra.texture = header[1] & 0x7ff;
 	extra.alpha = header[0] & 0xff;
 	extra.addblend = false;//!BIT(header[2], 2);
+	extra.flags = (BIT(header[2], 16, 2) == 3) ? 1 : 0;
 
 	if (num_verts >= 3)
 	{
@@ -1619,7 +1763,11 @@ void taitotz_renderer::push_direct_poly_fifo(u32 data)
 
 u32 taitotz_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
-	m_renderer->draw(bitmap, cliprect);
+	// the game flips between two frame buffers when it is done drawing a
+	// frame (not at each frame when it is late); the depth is cleared at
+	// the flips, otherwise at each frame
+	bool const flipping = (screen.frame_number() - m_last_flip) <= 30;
+	m_renderer->draw(bitmap, cliprect, flipping);
 
 	u16 const *screen_src = (u16*)&m_screen_ram[m_scr_base];
 
@@ -1629,7 +1777,10 @@ u32 taitotz_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, co
 		for (int i = 0; i < 512; i++)
 		{
 			u16 p = *screen_src++;
-			if (p & 0x8000)     // draw 2D framebuffer if there's an opaque pixel
+			// opaque pixels (the games all write 0x8000 to video register
+			// 0x20000009, but keying black out would remove the black outlines
+			// of the 2D text)
+			if (p & 0x8000)
 			{
 				int r = ((p >> 10) & 0x1f) << (3 + 16);
 				int g = ((p >> 5) & 0x1f) << (3 + 8);
@@ -1690,7 +1841,11 @@ u32 taitotz_state::video_mem_r(u32 address)
 	}
 	else if (address >= 0x1800000 && address < 0x1880000)
 	{
-		return m_frame_ram[address - 0x1800000];
+		// the frame buffers, 512 x 512 words each (bit 9 of the line selects
+		// the buffer): read from the rendered frame, RGB555 in the low bits
+		// (batlgear copies its rear view mirror to the 2D layer this way)
+		u32 const offs = address - 0x1800000;
+		return m_renderer->read_pixel(offs & 0x1ff, (offs >> 9) & 0x1ff);
 	}
 	else
 	{
@@ -1791,6 +1946,14 @@ void taitotz_state::video_reg_w(u32 reg, u32 data)
 		{
 			// This register gets spammed a lot. VB IRQ ack or buffer swap?
 		}
+		else if (reg >= 0x10000100 && reg <= 0x10000102)
+		{
+			m_renderer->set_light_reg(reg - 0x10000100, data);
+		}
+		else if (reg == 0x10000103)
+		{
+			m_renderer->set_fog(data);
+		}
 		else
 		{
 			LOGMASKED(LOG_VIDEO_REG_1_WR, "%s: video_reg_w: reg %08x = %08x\n", machine().describe_context(), reg, data);
@@ -1802,7 +1965,19 @@ void taitotz_state::video_reg_w(u32 reg, u32 data)
 		int subreg = reg & 0xfffffff;
 		if (subreg < 0x10)
 		{
+			u32 const old = m_video_unk_reg[subreg];
 			m_video_unk_reg[subreg] = data;
+			if (subreg == 4)    // display origin in the render space; bit 9 flips between the frame buffers
+			{
+				if (BIT(data ^ old, 9))
+				{
+					m_renderer->flip();
+					m_last_flip = m_screen->frame_number();
+				}
+				m_renderer->set_display_origin(0, data & 0x1ff);
+			}
+			else if (subreg == 5)   // 2D layer base, in 0x10000 word units (batlgear: 0x1c07)
+				m_scr_base = ((data >> 8) & 0x1f) << 16;
 			LOGMASKED(LOG_VIDEO_REG_2_WR, "%s: video_reg_w: subreg %08x = %08x\n", machine().describe_context(), reg, data);
 		}
 		else
@@ -1811,6 +1986,12 @@ void taitotz_state::video_reg_w(u32 reg, u32 data)
 		}
 		break;
 	}
+	case 0x0:
+		if (reg >= 0x100 && reg <= 0x102)
+			m_renderer->set_view_reg(reg - 0x100, data);
+		else
+			LOGMASKED(LOG_VIDEO_REG_UNK_WR, "%s: video_reg_w: unknown reg %08x = %08x\n", machine().describe_context(), reg, data);
+		break;
 	case 0x3:       // Draw 16x16 tile
 		draw_tile((data >> 12) & 0xfff, data & 0xfff);
 		break;
@@ -3422,6 +3603,9 @@ void taitotz_state::machine_start()
 	save_item(NAME(m_fake_ide_irq));
 	save_item(NAME(m_ide_acked));
 	save_item(NAME(m_ide_lost));
+
+	save_item(NAME(m_scr_base));
+	save_item(NAME(m_video_unk_reg));
 
 	save_item(NAME(m_hdd_lba));
 	save_item(NAME(m_hdd_count));
