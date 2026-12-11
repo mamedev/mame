@@ -1608,20 +1608,18 @@ u8 model2_state::in0_r()
 		return data;
 }
 
-/*  There are three bits:
-    PORT_BIT( 0x10, ... ) // down  (2nd/4th)
-    PORT_BIT( 0x20, ... ) // up    (1st/3rd)
-    PORT_BIT( 0x40, ... ) // right (3rd/4th)
-*/
-
 // Used by Sega Rally and Daytona USA, others might be different
 ioport_value model2_state::daytona_gearbox_r()
 {
+	// Real hardware has three switches:
+	// PORT_BIT(0x10, IP_ACTIVE_LOW, ...)  // up    (1st/3rd)
+	// PORT_BIT(0x20, IP_ACTIVE_LOW, ...)  // down  (2nd/4th)
+	// PORT_BIT(0x40, IP_ACTIVE_LOW, ...)  // left  (1st/2nd)
 	u8 const res = m_gears->gears_r();
-	u8 const down = BIT(res, 1) | BIT(res, 3);
 	u8 const up = BIT(res, 0) | BIT(res, 2);
-	u8 const right = BIT(res, 2) | BIT(res, 3);
-	return (right << 2) | (up << 1) | (down << 0);
+	u8 const down = BIT(res, 1) | BIT(res, 3);
+	u8 const left = BIT(res, 0) | BIT(res, 1);
+	return (left << 2) | (down << 1) | (up << 0);
 }
 
 
@@ -1710,12 +1708,12 @@ INPUT_PORTS_END
 
 static INPUT_PORTS_START( gears )
 	PORT_START("GEARS") // fake to handle gear bits
-	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON1 ) PORT_NAME("GEAR 1")    HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 1)
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON2 ) PORT_NAME("GEAR 2")    HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 2)
-	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_BUTTON3 ) PORT_NAME("GEAR 3")    HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 3)
-	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_BUTTON4 ) PORT_NAME("GEAR 4")    HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 4)
-	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON1 ) PORT_NAME("GEAR Down") HSHIFT_CONDITION_SEQ("gears") PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::shift_button), 0)
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON2 ) PORT_NAME("GEAR Up")   HSHIFT_CONDITION_SEQ("gears") PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::shift_button), 1)
+	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("GEAR 1")    HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 1)
+	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_BUTTON2) PORT_NAME("GEAR 2")    HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 2)
+	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_BUTTON3) PORT_NAME("GEAR 3")    HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 3)
+	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON4) PORT_NAME("GEAR 4")    HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 4)
+	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("GEAR Down") HSHIFT_CONDITION_SEQ("gears") PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::shift_button), 0)
+	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_BUTTON2) PORT_NAME("GEAR Up")   HSHIFT_CONDITION_SEQ("gears") PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::shift_button), 1)
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( daytona )
@@ -1730,7 +1728,7 @@ static INPUT_PORTS_START( daytona )
 	PORT_MODIFY("IN1")
 	PORT_BIT(0x01, IP_ACTIVE_LOW, IPT_BUTTON9)  PORT_NAME("VR4 (Green)")
 	PORT_BIT(0x0e, IP_ACTIVE_LOW, IPT_UNUSED)
-	PORT_BIT(0x70, IP_ACTIVE_HIGH, IPT_CUSTOM)  PORT_CUSTOM_MEMBER(FUNC(model2_state::daytona_gearbox_r))
+	PORT_BIT(0x70, IP_ACTIVE_LOW, IPT_CUSTOM)   PORT_CUSTOM_MEMBER(FUNC(model2_state::daytona_gearbox_r))
 	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_UNUSED)
 
 	PORT_MODIFY("IN2")
@@ -1939,14 +1937,14 @@ static INPUT_PORTS_START( srallyc )
 
 	PORT_MODIFY("IN1")
 	PORT_BIT(0x0f, IP_ACTIVE_LOW, IPT_UNKNOWN)
-	PORT_BIT(0x70, IP_ACTIVE_HIGH, IPT_CUSTOM) PORT_CUSTOM_MEMBER(FUNC(model2_state::daytona_gearbox_r))
+	PORT_BIT(0x70, IP_ACTIVE_LOW, IPT_CUSTOM)  PORT_CUSTOM_MEMBER(FUNC(model2_state::daytona_gearbox_r))
 	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_UNKNOWN)
 
 	PORT_MODIFY("IN2")
 	PORT_BIT(0xff, 0x00, IPT_PEDAL3) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_NAME("Hand Brake")
 
 	PORT_MODIFY("GEARS") // fake to handle gear bits
-	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("GEAR N")    HSHIFT_CONDITION_N("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 0)
+	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_BUTTON5) PORT_NAME("GEAR N")    HSHIFT_CONDITION_N("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 0)
 
 	PORT_START("STEER")
 	PORT_BIT(0xff, 0x80, IPT_PADDLE) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_NAME("Steering Wheel")
