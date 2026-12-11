@@ -85,7 +85,7 @@ private:
 		HOLD_NONE,
 		HOLD_KICK,      // until a kicker is written
 		HOLD_FEED,      // until the display feed takes another word
-		HOLD_STOPPED    // until the core is reset
+		HOLD_STOPPED    // until the device is reset, or for thread 0 also the core
 	};
 
 	// what became of the instruction a thread was given
@@ -103,13 +103,14 @@ private:
 		u32 pc = 0;
 		u32 jump_target = 0;
 		u8 jump_delay = 0;              // instructions to complete before a jump that was made is taken
-		u32 repeat = 0;                 // stores that a repeated store has still to make
+		u32 repeat = 0;                 // stores or feeds that a repeated instruction has still to make
 		u64 reads[READ_QUEUE_SIZE] = { };
 		u8 read_first = 0;              // where the oldest read is
 		u8 read_count = 0;
 		u16 kick_count = 0;
 		bool kick_async = false;
 		u32 answer = 0;                 // from the last read of an implicit register
+		u32 port_answer = 0;            // from the last read of a port register
 		u8 flags = 0;
 		u8 hold = HOLD_NONE;
 	};
@@ -141,12 +142,15 @@ private:
 	outcome implicit(thread_state &ts, u32 op);
 	outcome move64(thread_state &ts, u32 op);
 	outcome memory(thread_state &ts, u32 op);
+	bool start_repeat(thread_state &ts, u32 pc);
 	outcome repeated_store(thread_state &ts, u32 pc, u32 op);
 	outcome port(thread_state &ts, u32 op);
 
 	const address_space_config m_program_config;
+	const address_space_config m_io_config;
 	memory_access<32, 2, 0, ENDIANNESS_LITTLE>::cache m_cache;
 	memory_access<32, 2, 0, ENDIANNESS_LITTLE>::specific m_program;
+	memory_access<8, 2, -2, ENDIANNESS_LITTLE>::specific m_io;
 
 	devcb_read16 m_implicit_read_cb;
 	devcb_write16 m_implicit_write_cb;
