@@ -1,0 +1,242 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+copyright-holders: Roberto Fresca
+***********************************************************************************
+
+  War 3 Cherry Best control panel
+  High-Realism Internal Layout
+
+  3D Plastic Buttons with Layered Bevels
+
+  .======. .======. .======. .======. .======. .======.   .======. .======. .======. .======.
+  | TAKE | | D-UP | |SMALL | | BIG  | | BET  | |START |   |STOP A| |STOP B| |STOP C| | STOP |
+  |      | |      | |INFO  | |      | |      | |      |   |      | | D-UP | |      | | ALL  |
+  '======' '======' '======' '======' '======' '======'   '======' '======' '======' '======'
+
+***********************************************************************************
+-->
+<mamelayout version="2">
+
+	<!-- BUTTON GRAPHICS -->
+
+	<!-- Amber / Orange button (BET) -->
+	<element name="amber_btn" defstate="0">
+		<rect state="0"><color red="0.18" green="0.08" blue="0.02" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+		<rect state="1"><color red="0.48" green="0.22" blue="0.04" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+
+		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.04" y="0.04" width="0.92" height="0.92" /></rect>
+
+		<!-- button face -->
+		<rect state="0"><color red="0.38" green="0.15" blue="0.02" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+		<rect state="1"><color red="0.85" green="0.40" blue="0.0" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+
+		<!-- button face reflection -->
+		<rect state="0"><color red="0.46" green="0.20" blue="0.06" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+		<rect state="1"><color red="1.0" green="0.65" blue="0.30" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+	</element>
+
+	<!-- White button (TAKE, D-UP) -->
+	<element name="white_btn" defstate="0">
+		<rect state="0"><color red="0.10" green="0.10" blue="0.10" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+		<rect state="1"><color red="0.35" green="0.35" blue="0.35" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+
+		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.04" y="0.04" width="0.92" height="0.92" /></rect>
+
+		<!-- button face -->
+		<rect state="0"><color red="0.18" green="0.18" blue="0.18" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+		<rect state="1"><color red="0.75" green="0.75" blue="0.75" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+
+		<!-- button face reflection -->
+		<rect state="0"><color red="0.24" green="0.24" blue="0.24" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+		<rect state="1"><color red="1.0" green="1.0" blue="1.0" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+	</element>
+
+	<!-- Red button (SMALL/INFO, BIG, STOP ALL, STOP A, STOP B/D-UP, STOP C) -->
+	<element name="red_btn" defstate="0">
+		<rect state="0"><color red="0.18" green="0.02" blue="0.02" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+		<rect state="1"><color red="0.48" green="0.04" blue="0.04" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+
+		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.04" y="0.04" width="0.92" height="0.92" /></rect>
+
+		<!-- button face -->
+		<rect state="0"><color red="0.38" green="0.02" blue="0.02" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+		<rect state="1"><color red="0.85" green="0.0" blue="0.0" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+
+		<!-- button face reflection -->
+		<rect state="0"><color red="0.44" green="0.08" blue="0.08" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+		<rect state="1"><color red="1.0" green="0.30" blue="0.30" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+	</element>
+
+	<!-- Green button (START) -->
+	<element name="green_btn" defstate="0">
+		<rect state="0"><color red="0.02" green="0.18" blue="0.02" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+		<rect state="1"><color red="0.04" green="0.48" blue="0.04" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+
+		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.04" y="0.04" width="0.92" height="0.92" /></rect>
+
+		<!-- button face -->
+		<rect state="0"><color red="0.02" green="0.35" blue="0.02" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+		<rect state="1"><color red="0.0" green="0.80" blue="0.0" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+
+		<!-- button face reflection -->
+		<rect state="0"><color red="0.08" green="0.44" blue="0.08" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+		<rect state="1"><color red="0.35" green="1.0" blue="0.35" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+	</element>
+
+	<!-- BUTTON TEXT LABELS -->
+
+	<!-- Main controls group -->
+	<element name="txt_take">
+		<text string="TAKE"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.16" y="0.30" width="0.68" height="0.40" /></text>
+	</element>
+
+	<element name="txt_dup">
+		<text string="D-UP"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.16" y="0.30" width="0.68" height="0.40" /></text>
+	</element>
+
+	<element name="txt_small">
+		<text string="SMALL"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.14" y="0.23" width="0.72" height="0.27" /></text>
+		<text string="INFO"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.18" y="0.50" width="0.64" height="0.27" /></text>
+	</element>
+
+	<element name="txt_big">
+		<text string="BIG"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.20" y="0.30" width="0.60" height="0.40" /></text>
+	</element>
+
+	<element name="txt_bet">
+		<text string="BET"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.18" y="0.30" width="0.64" height="0.40" /></text>
+	</element>
+
+	<element name="txt_start">
+		<text string="START"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.12" y="0.30" width="0.76" height="0.40" /></text>
+	</element>
+
+	<!-- Stop controls group -->
+	<element name="txt_stop">
+		<text string="STOP"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.16" y="0.23" width="0.68" height="0.27" /></text>
+		<text string="ALL"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.20" y="0.50" width="0.60" height="0.27" /></text>
+	</element>
+
+	<element name="txt_stop1">
+		<text string="STOP A"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.12" y="0.30" width="0.76" height="0.40" /></text>
+	</element>
+
+	<element name="txt_stop2">
+		<text string="STOP B"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.12" y="0.23" width="0.76" height="0.27" /></text>
+		<text string="D-UP"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.18" y="0.50" width="0.64" height="0.27" /></text>
+	</element>
+
+	<element name="txt_stop3">
+		<text string="STOP C"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.12" y="0.30" width="0.76" height="0.40" /></text>
+	</element>
+
+
+	<!-- CONTROL PANEL (Thin Bevel + Black Background) -->
+
+	<element name="cpanel">
+		<!-- Outer black margin -->
+		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+		<!-- Dark subtle thin bevel -->
+		<rect><color red="0.12" green="0.12" blue="0.12" /><bounds x="0.002" y="0.04" width="0.996" height="0.92" /></rect>
+		<!-- Black inner background -->
+		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.004" y="0.06" width="0.992" height="0.88" /></rect>
+	</element>
+
+	<!-- SCREEN VIEW -->
+
+	<view name="Button Lamps">
+		<screen index="0">
+			<bounds left="0" top="0" right="4" bottom="3" />
+		</screen>
+
+		<element ref="cpanel">
+			<bounds left="0" right="4" top="3" bottom="3.34" />
+		</element>
+
+		<!-- === GROUP 1: MAIN CONTROLS (6 buttons) === -->
+
+		<!-- TAKE (White) -->
+		<element name="lamp1" ref="white_btn" inputtag="IN0" inputmask="0x10">
+			<bounds x="0.12" y="3.07" width="0.32" height="0.20" />
+		</element>
+		<element ref="txt_take">
+			<bounds x="0.14" y="3.12" width="0.28" height="0.10" />
+		</element>
+
+		<!-- D-UP (White) -->
+		<element name="lamp2" ref="white_btn" inputtag="IN0" inputmask="0x08">
+			<bounds x="0.48" y="3.07" width="0.32" height="0.20" />
+		</element>
+		<element ref="txt_dup">
+			<bounds x="0.50" y="3.12" width="0.28" height="0.10" />
+		</element>
+
+		<!-- SMALL / INFO (Red) -->
+		<element name="lamp4" ref="red_btn" inputtag="IN0" inputmask="0x40">
+			<bounds x="0.84" y="3.07" width="0.32" height="0.20" />
+		</element>
+		<element ref="txt_small">
+			<bounds x="0.87" y="3.10" width="0.26" height="0.14" />
+		</element>
+
+		<!-- BIG (Red) -->
+		<element name="lamp6" ref="red_btn" inputtag="IN0" inputmask="0x04">
+			<bounds x="1.20" y="3.07" width="0.32" height="0.20" />
+		</element>
+		<element ref="txt_big">
+			<bounds x="1.22" y="3.12" width="0.28" height="0.10" />
+		</element>
+
+		<!-- BET (Amber) -->
+		<element name="lamp3" ref="amber_btn" inputtag="IN0" inputmask="0x20">
+			<bounds x="1.56" y="3.07" width="0.32" height="0.20" />
+		</element>
+		<element ref="txt_bet">
+			<bounds x="1.58" y="3.12" width="0.28" height="0.10" />
+		</element>
+
+		<!-- START (Green) -->
+		<element name="lamp5" ref="green_btn" inputtag="IN0" inputmask="0x80">
+			<bounds x="1.92" y="3.07" width="0.32" height="0.20" />
+		</element>
+		<element ref="txt_start">
+			<bounds x="1.94" y="3.12" width="0.28" height="0.10" />
+		</element>
+
+		<!-- === GROUP 2: STOP CONTROLS (4 buttons, separated) === -->
+
+		<!-- STOP A (Red) -->
+		<element name="lamp0" ref="red_btn" inputtag="IN1" inputmask="0x02">
+			<bounds x="2.48" y="3.07" width="0.32" height="0.20" />
+		</element>
+		<element ref="txt_stop1">
+			<bounds x="2.52" y="3.13" width="0.24" height="0.08" />
+		</element>
+
+		<!-- STOP B / D-UP (Red) -->
+		<element name="lamp2" ref="red_btn" inputtag="IN1" inputmask="0x01">
+			<bounds x="2.84" y="3.07" width="0.32" height="0.20" />
+		</element>
+		<element ref="txt_stop2">
+			<bounds x="2.87" y="3.10" width="0.26" height="0.14" />
+		</element>
+
+		<!-- STOP C (Red) -->
+		<element name="lamp0" ref="red_btn" inputtag="IN1" inputmask="0x08">
+			<bounds x="3.20" y="3.07" width="0.32" height="0.20" />
+		</element>
+		<element ref="txt_stop3">
+			<bounds x="3.24" y="3.13" width="0.24" height="0.08" />
+		</element>
+
+		<!-- STOP ALL (Red) -->
+		<element name="lamp7" ref="red_btn" inputtag="IN1" inputmask="0x04">
+			<bounds x="3.56" y="3.07" width="0.32" height="0.20" />
+		</element>
+		<element ref="txt_stop">
+			<bounds x="3.59" y="3.10" width="0.26" height="0.14" />
+		</element>
+
+	</view>
+</mamelayout>
