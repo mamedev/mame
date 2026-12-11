@@ -113,7 +113,7 @@ public:
 
 	// execution state
 	int         icount = 0;
-	cache       cache_mode = cache::NONE;
+	enum cache  cache_mode = cache::NONE;
 	phase       exec_phase = phase::PURGE;
 	u32         int_enable[2] = { 0U, 0U };
 	flags       exec_flags = FLAGS_NONE;
