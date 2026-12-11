@@ -1400,6 +1400,7 @@ ROM_START( cmanhat )
 ROM_END
 
 /* 04 Terranean */
+/* Photo of Dongle shows DP-1040 with Cassette DT-1040 (no revision letter on either label). Small (MD) cassette, about half the length of the dongle */
 ROM_START( cterrani )
 	DECOCASS_BIOS_B_ROMS
 
@@ -1423,14 +1424,15 @@ ROM_START( cnebula )
 ROM_END
 
 /* 07 Astro Fantasia */
+/* Photo of Dongle shows DP-1070 with Cassette DT-1070 (no revision letter on either label, same as Terranean). Small (MD) cassette, about half the length of the dongle */
 ROM_START( castfant )
 	DECOCASS_BIOS_B_ROMS
 
 	ROM_REGION( 0x00020, "dongle", 0 )    /* dongle data */
-	ROM_LOAD( "de-0061.pro", 0x0000, 0x0020, CRC(e09ae5de) SHA1(7dec067d0739a6dad2607132641b66880a5b7751) )
+	ROM_LOAD( "dp-1070.dgl", 0x0000, 0x0020, CRC(e09ae5de) SHA1(7dec067d0739a6dad2607132641b66880a5b7751) )
 
 	ROM_REGION( 0x10000, "cassette", 0 )      /* (max) 64k for cassette image */
-	ROM_LOAD( "castfant.cas", 0x0000, 0x8000, CRC(6d77d1b5) SHA1(821bd65fbe887cbeac9281a2ad3f88595918f886) )
+	ROM_LOAD( "dt-1070.cas", 0x0000, 0x8000, CRC(6d77d1b5) SHA1(821bd65fbe887cbeac9281a2ad3f88595918f886) )
 ROM_END
 
 /* 08 The Tower */
@@ -1691,6 +1693,8 @@ ROM_START( cmissnx )
 ROM_END
 
 /* 22 Pro Tennis */
+/* Photo of a Japanese set shows Dongle DP-122A with Cassette DT-1221A (the "1A" is in a separate white box then the DT-122 label, the digit looks like a 1) */
+/* Small (MD) cassette, about half the length of the dongle. The Japanese cassette here is DT-1222A, so the 1A version is not dumped */
 ROM_START( cptennis )
 	DECOCASS_BIOS_B_ROMS
 
@@ -1761,7 +1765,7 @@ ROM_START( chamburger ) // version 0-A-0
 ROM_END
 
 /* 27 Burnin' Rubber / Bump 'n' Jump */
-/* Photo of Dongle shows DP-127B with Cassette DP-1275B (the "5B" is in a separate white box then the DP-127 label) */
+/* Photo of Dongle shows DP-127B with Cassette DT-1275B (the "5B" is in a separate white box then the DT-127 label), both labels say Bump 'n' Jump. Small (MD) cassette, about half the length of the dongle */
 ROM_START( cburnrub )
 	DECOCASS_BIOS_B_ROMS
 
@@ -1769,7 +1773,7 @@ ROM_START( cburnrub )
 	ROM_LOAD( "dp-127_b.pro",   0x0000, 0x1000, CRC(9f396832) SHA1(0e302fd094474ac792882948a018c73ce76e0759) )
 
 	ROM_REGION( 0x10000, "cassette", 0 )      /* (max) 64k for cassette image */
-	ROM_LOAD( "cburnrub.cas",   0x0000, 0x8000, CRC(4528ac22) SHA1(dc0fcc5e5fd21c1c858a90f43c175e36a24b3c3d) ) /* Is this the 5B version? */
+	ROM_LOAD( "cburnrub.cas",   0x0000, 0x8000, CRC(4528ac22) SHA1(dc0fcc5e5fd21c1c858a90f43c175e36a24b3c3d) )
 ROM_END
 
 ROM_START( cburnrub2 )
@@ -1779,7 +1783,7 @@ ROM_START( cburnrub2 )
 	ROM_LOAD( "dp-127_b.pro",   0x0000, 0x1000, CRC(9f396832) SHA1(0e302fd094474ac792882948a018c73ce76e0759) )
 
 	ROM_REGION( 0x10000, "cassette", 0 )      /* (max) 64k for cassette image */
-	ROM_LOAD( "cburnrb2.cas",   0x0000, 0x8000, CRC(84a9ed66) SHA1(a9c536e46b89fc6b9c6271776292fed1241d2f3f) ) /* Is this the 5B version? */
+	ROM_LOAD( "cburnrb2.cas",   0x0000, 0x8000, CRC(84a9ed66) SHA1(a9c536e46b89fc6b9c6271776292fed1241d2f3f) )
 ROM_END
 
 ROM_START( cbnj )
@@ -1789,7 +1793,7 @@ ROM_START( cbnj )
 	ROM_LOAD( "dp-127_b.pro",   0x0000, 0x1000, CRC(9f396832) SHA1(0e302fd094474ac792882948a018c73ce76e0759) )
 
 	ROM_REGION( 0x10000, "cassette", 0 )      /* (max) 64k for cassette image */
-	ROM_LOAD( "cbnj.cas",       0x0000, 0x8000, CRC(eed41560) SHA1(85d5df76efac33cd10427f659c4259afabb3daaf) )
+	ROM_LOAD( "cbnj.cas",       0x0000, 0x8000, CRC(eed41560) SHA1(85d5df76efac33cd10427f659c4259afabb3daaf) ) /* Is this the 5B version? The 5B cassette in the photo is labelled Bump 'n' Jump */
 ROM_END
 
 ROM_START( cburnrubj )
@@ -1877,11 +1881,14 @@ ROM_START( cprobowl )
 ROM_END
 
 /* 32 Night Star */
+/* Photo of a Japanese set shows Dongle DP-132A with Cassette DT-132A (the "A" is in a separate white box then the DP-132 label), (c)1983 */
+/* The cassette in that photo is also the small (MD) type, about half the length of the dongle */
+/* Both sets here are US versions, the Japanese cassette is not dumped */
 ROM_START( cnightst )
 	DECOCASS_BIOS_B_ROMS
 
 	ROM_REGION( 0x01000, "dongle", 0 )    /* dongle data */
-	ROM_LOAD( "cnightst.pro", 0x0000, 0x1000, CRC(553b0fbc) SHA1(2cdf4560992b62e59b6de760d7996be4ed25f505) )
+	ROM_LOAD( "dp-132.dgl",   0x0000, 0x1000, CRC(553b0fbc) SHA1(2cdf4560992b62e59b6de760d7996be4ed25f505) )
 
 	ROM_REGION( 0x10000, "cassette", 0 )      /* (max) 64k for cassette image */
 	ROM_LOAD( "cnightst.cas", 0x0000, 0x8000, CRC(c6f844cb) SHA1(5fc6154c20ee4e2f4049a78df6f3cacbb96b0dc0) )
@@ -1891,13 +1898,14 @@ ROM_START( cnightst2 )
 	DECOCASS_BIOS_B_ROMS
 
 	ROM_REGION( 0x01000, "dongle", 0 )   /* dongle data */
-	ROM_LOAD( "cnightst.pro", 0x0000, 0x1000, CRC(553b0fbc) SHA1(2cdf4560992b62e59b6de760d7996be4ed25f505) )
+	ROM_LOAD( "dp-132.dgl",   0x0000, 0x1000, CRC(553b0fbc) SHA1(2cdf4560992b62e59b6de760d7996be4ed25f505) )
 
 	ROM_REGION( 0x10000, "cassette", 0 )   /* (max) 64k for cassette image */
 	ROM_LOAD( "cnights2.cas", 0x0000, 0x8000, CRC(1a28128c) SHA1(4b620a1919d02814f734aba995115c09dc2db930) )
 ROM_END
 
 /* 33 Pro Soccer */
+/* Photo of Cassette shows DT-1333B (the "3B" is in a separate white box then the DT-133 label). No dongle in the photo to compare the size */
 ROM_START( cpsoccer )
 	DECOCASS_BIOS_B_ROMS
 
@@ -1905,7 +1913,7 @@ ROM_START( cpsoccer )
 	ROM_LOAD( "cprosocc.pro", 0x0000, 0x1000,  CRC(919fabb2) SHA1(3d6a0676cea7b0be0fe69d06e04ca08c36b2851a) )
 
 	ROM_REGION( 0x10000, "cassette", 0 )      /* (max) 64k for cassette image */
-	ROM_LOAD( "cprosocc.cas", 0x0000, 0x10000, CRC(76b1ad2c) SHA1(6188667e5bc001dfdf83deaf7251eae794de4702) )
+	ROM_LOAD( "cprosocc.cas", 0x0000, 0x10000, CRC(76b1ad2c) SHA1(6188667e5bc001dfdf83deaf7251eae794de4702) ) /* Is this the 3B version? */
 ROM_END
 
 ROM_START( cpsoccerj )
