@@ -82,9 +82,9 @@ private:
 	int16_t m_new_k[10];
 
 	/* these are all used to contain the current state of the sound generation */
-	unsigned int m_current_energy;
-	unsigned int m_current_pitch;
-	int m_current_k[10];
+	uint32_t m_current_energy;
+	uint32_t m_current_pitch;
+	int32_t m_current_k[10];
 
 	int32_t m_x[10];
 

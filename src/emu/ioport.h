@@ -900,6 +900,8 @@ public:
 	void read(ioport_value &result);
 	void write(ioport_value newval);
 
+	void register_save(save_manager &save, const char *tag, int index);
+
 private:
 	// internal state
 	ioport_field &          m_field;            // reference to the input field

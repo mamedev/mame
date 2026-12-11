@@ -35,6 +35,7 @@ protected:
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
+	virtual void device_pre_save() override;
 	virtual void device_post_load() override;
 	virtual void device_stop() override ATTR_COLD;
 
@@ -82,7 +83,15 @@ protected:
 	unsigned int xa_spf;
 	unsigned int cur_frame_sample;
 	unsigned int cur_generate_sample;
-	unsigned int dirty_flags;
+	uint32_t dirty_flags;
+
+	// voices and sample cache, which point into blocks of decoded samples, saved by address
+	std::unique_ptr<uint32_t []> m_sv_cache_map;  // a bit for each cache directory entry where a block starts
+	uint32_t m_sv_play_start[24], m_sv_play_index[24];
+	uint32_t m_sv_loop_start[24], m_sv_loop_index[24];
+	uint32_t m_sv_loopcache[24][2];  // loop end and start, ~0 if none
+	uint32_t m_sv_loopcache_len[24];
+	int16_t m_sv_loopcache_data[24][4*28];
 
 	signed short xa_last[4];
 	bool status_enabled, xa_playing, cdda_playing;
@@ -94,14 +103,14 @@ protected:
 	static float freq_multiplier;
 
 	std::unique_ptr<unsigned char []> output_buf[4];
-	unsigned int output_head;
-	unsigned int output_tail;
-	unsigned int output_size;
+	uint32_t output_head;
+	uint32_t output_tail;
+	uint32_t output_size;
 	unsigned int cur_qsz;
 
-	unsigned int noise_t;
-	signed short noise_cur;
-	int noise_seed;
+	uint32_t noise_t;
+	int16_t noise_cur;
+	int32_t noise_seed;
 
 	#pragma pack(push,spureg,1)
 
@@ -206,6 +215,8 @@ protected:
 
 	bool translate_sample_addr(const unsigned int addr, cache_pointer *cp);
 	sample_cache *get_sample_cache(const unsigned int addr);
+	void save_cache_pointer(const cache_pointer &cp, uint32_t &start, uint32_t &index);
+	void load_cache_pointer(cache_pointer &cp, uint32_t start, uint32_t index);
 	void flush_cache(sample_cache *sc, const unsigned int istart, const unsigned int iend);
 	void invalidate_cache(const unsigned int st, const unsigned int en);
 
