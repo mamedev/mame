@@ -1530,7 +1530,9 @@ int segas32_state::draw_one_sprite(uint16_t const *data, int xoffs, int yoffs, c
 	int xpos           = util::sext(data[5], 12);
 	uint32_t addr      = data[6] | ((data[2] & 0xf000) << 4);
 	int color          = data[7] & (bpp8 ? 0x7f00 : 0x7ff0);
-	const uint8_t blendabove = BIT(data[7], 15) ? 0 : 1;   // palette bit 15 clear: blends with a layer below (see mix_all_layers)
+	// the palette bits above the sprite group clear (bit 15, and bit 14 in group modes C-F): blends with a layer below (see mix_all_layers)
+	const uint16_t abovegroup = ((m_mixer_control[(m_is_multi32 && BIT(data[3], 11))][0x4c/2] & 0x0c) == 0x0c) ? 0xc000 : 0x8000;
+	const uint8_t blendabove = (data[7] & abovegroup) ? 0 : 1;
 	int hzoom, vzoom;
 	int xdelta = 1, ydelta = 1;
 	int xtarget, ytarget, yacc = 0, pix, transmask;
@@ -1914,10 +1916,13 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 			layersort[numlayers].coloroffs = compute_color_offsets(which, BIT(m_mixer_control[which][0x3e/2], laynum), BIT(m_mixer_control[which][0x30/2 + laynum], 14));
 			/* a layer that blends with the sprites (bit 12) by a comparison (bits 4-5 = 0-2: priority
 			   ==, <= or >= the value) also blends with the sprites above it whose priority passes it,
-			   if their palette bit 15 is clear; "always" (3) never does. On the PCB: radm's and
-			   darkedge's title logos (100E) are translucent, as is darkedge's distant city in the
-			   fights (521A); dbzvrvs's title dragon (102B) is solid until the game clears its bit 15,
-			   then fades out; alien3's title blocks (103C) and f1lap's title logo (1030) are solid */
+			   if their palette bits above the sprite group are clear (bit 15, and bit 14 in group
+			   modes C-F, where the group ends at bit 13); "always" (3) never does. On the PCB: radm's
+			   and darkedge's title logos (100E) are translucent, as are darkedge's distant airship and
+			   towers in the fights (521A, bit 14 clear), but not the Statue of Liberty and the city on
+			   the same stage (bit 14 set); dbzvrvs's title dragon (102B) is solid until the game clears
+			   its bit 15, then fades out; alien3's title blocks (103C) and f1lap's title logo (1030)
+			   are solid */
 			const uint16_t blendreg = m_mixer_control[which][0x30/2 + laynum];
 			layersort[numlayers].sprabove = (blendenable && BIT(blendreg, 12) && ((blendreg >> 4) & 3) != 3) ? 1 : 0;
 			numlayers++;
