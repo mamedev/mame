@@ -59,11 +59,6 @@
 
 namespace netlist::devices {
 
-	// clkA->QA can be slower than the ripple stages on real silicon: TI 1976
-	// databook gives 46 ns typ for the 7493A. The 18 ns default keeps the
-	// stock race behaviour; netlists where QA must lose a race (a gated-NAND
-	// latch on the same clock edge glitching downstream clock lines) set
-	// QA_DELAY per instance.
 	static constexpr const std::array<const netlist_time, 3> out_delay { NLTIME_FROM_NS(18), NLTIME_FROM_NS(36), NLTIME_FROM_NS(54) };
 
 	NETLIB_OBJECT(7493)
@@ -72,14 +67,11 @@ namespace netlist::devices {
 		, m_CLKA(*this, "CLKA", NETLIB_DELEGATE(inputs))
 		, m_CLKB(*this, "CLKB", NETLIB_DELEGATE(inputs))
 		, m_QA(*this, "QA")
-		, m_QB(*this, "QB")
-		, m_QC(*this, "QC")
-		, m_QD(*this, "QD")
+		, m_QBCD(*this, {"QB", "QC", "QD"})
 		, m_a(*this, "m_a", 0)
 		, m_bcd(*this, "m_b", 0)
 		, m_last_A(*this, "m_lA", 0)
 		, m_last_B(*this, "m_lB", 0)
-		, m_qa_delay(*this, "QA_DELAY", 18.0)
 		, m_R1(*this, "R1", NETLIB_DELEGATE(inputs))
 		, m_R2(*this, "R2", NETLIB_DELEGATE(inputs))
 		, m_power_pins(*this)
@@ -87,63 +79,53 @@ namespace netlist::devices {
 		}
 
 	private:
-	NETLIB_RESETI()
-	{
-		m_a = m_bcd = 0;
-		m_last_A = 0;
-		m_last_B = 0;
-	}
+		NETLIB_RESETI()
+		{
+			m_a = m_bcd = 0;
+			m_last_A = 0;
+			m_last_B = 0;
+		}
 
-	// level-tracked inputs following the proven nld_7490 pattern.
-	// edge-triggered delegates lost QC/QD when clocked from another
-	// counter's delayed output net.
-	NETLIB_HANDLERI(inputs)
-	{
-		const auto new_A(m_CLKA());
-		const auto new_B(m_CLKB());
-		if (m_R1() & m_R2())
+		// The clocks are tracked by level, as in the 7490. Edge-triggered
+		// clock inputs froze the netlist when a counter output reached CLKA
+		// through a NAND gate.
+		NETLIB_HANDLERI(inputs)
 		{
-			m_a = 0;
-			m_bcd = 0;
-			const auto delay(NLTIME_FROM_NS(40));
-			m_QA.push(0, delay);
-			m_QB.push(0, delay);
-			m_QC.push(0, delay);
-			m_QD.push(0, delay);
-		}
-		else
-		{
-			if (m_last_A && !new_A)  // High - Low
+			const auto new_A(m_CLKA());
+			const auto new_B(m_CLKB());
+			if (m_R1() & m_R2())
 			{
-				m_a ^= 1;
-				m_QA.push(m_a, NLTIME_FROM_NS(static_cast<unsigned>(m_qa_delay())));
+				m_a = m_bcd = 0;
+				m_QA.push(0, NLTIME_FROM_NS(40));
+				m_QBCD.push(0, NLTIME_FROM_NS(40));
 			}
-			if (m_last_B && !new_B)  // High - Low
+			else
 			{
-				const auto cnt(++m_bcd &= 0x07);
-				m_QB.push(cnt & 1, out_delay[0]);
-				m_QC.push((cnt >> 1) & 1, out_delay[1]);
-				m_QD.push((cnt >> 2) & 1, out_delay[2]);
+				if (m_last_A && !new_A)  // High - Low
+				{
+					m_a ^= 1;
+					m_QA.push(m_a, out_delay[0]);
+				}
+				if (m_last_B && !new_B)  // High - Low
+				{
+					const auto cnt(++m_bcd &= 0x07);
+					m_QBCD.push(cnt, out_delay);
+				}
 			}
+			m_last_A = new_A;
+			m_last_B = new_B;
 		}
-		m_last_A = new_A;
-		m_last_B = new_B;
-	}
 
 		logic_input_t m_CLKA;
 		logic_input_t m_CLKB;
 
 		logic_output_t m_QA;
-		logic_output_t m_QB;
-		logic_output_t m_QC;
-		logic_output_t m_QD;
+		object_array_t<logic_output_t, 3> m_QBCD;
 
 		state_var<unsigned> m_a;
 		state_var<unsigned> m_bcd;
-		state_var<unsigned> m_last_A;
-		state_var<unsigned> m_last_B;
-
-		param_fp_t m_qa_delay;
+		state_var<netlist_sig_t> m_last_A;
+		state_var<netlist_sig_t> m_last_B;
 
 		logic_input_t m_R1;
 		logic_input_t m_R2;

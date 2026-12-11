@@ -53,6 +53,7 @@ namespace netlist::devices {
 		NETLIB_RESETI()
 		{
 			m_CLK.set_state(logic_t::STATE_INP_ACTIVE);
+			m_D.set_state(logic_t::STATE_INP_PASSIVE);
 		}
 
 		// enable high: transparent (Q follows D); enable low: Q holds
@@ -71,7 +72,9 @@ namespace netlist::devices {
 
 		NETLIB_HANDLERI(inputs)
 		{
-			newstate(m_D(), !m_D());
+			// D stays passive while enable is low and until clk() first ran
+			if (m_CLK() && !m_D.is_state(logic_t::STATE_INP_PASSIVE))
+				newstate(m_D(), !m_D());
 		}
 
 	private:

@@ -44,24 +44,24 @@ namespace netlist::devices {
 #endif
 		, m_ign(*this, "m_ign", 0)
 		, m_ttp(ttp)
+		, m_fast(false)
 		/* FIXME: the family should provide the names of the power-terminals! */
 		, m_power_pins(*this)
 		{
 			m_activate = activate_delegate(& NETLIB_NAME(truth_table_t) :: incdec_active, this);
 			set_hint_deactivate(true);
 			init(desc);
-			// static-compilation probe: recognize 1/2-input, 1-output gates
-			// without ignore states; the generic process() bookkeeping (m_ign
-			// loops, state accumulation, outmask) is then provably constant
-			m_fast_kind = 0;
-			if (m_NO == 1 && (m_NI == 1 || m_NI == 2))
+			// The bookkeeping of process() is constant for a gate with one
+			// or two inputs and one output as long as the table ignores no
+			// output: such a gate reads its output from the table directly.
+			if constexpr (m_NO == 1 && (m_NI == 1 || m_NI == 2))
 			{
-				bool clean(true);
+				m_fast = true;
 				for (std::size_t s = 0; s < m_size; s++)
+				{
 					if ((m_ttp.m_out_state[s] >> m_NO) != 0)
-						clean = false;
-				if (clean)
-					m_fast_kind = (m_NI == 1) ? 1 : 2;
+						m_fast = false;
+				}
 			}
 		}
 
@@ -91,10 +91,13 @@ namespace netlist::devices {
 
 		NETLIB_HANDLERI(inputs)
 		{
-			if (m_fast_kind != 0)
+			if constexpr (m_NO == 1 && (m_NI == 1 || m_NI == 2))
 			{
-				fast_gate();
-				return;
+				if (m_fast)
+				{
+					fast_gate();
+					return;
+				}
 			}
 #if NL_USE_TT_ALTERNATIVE
 			m_state = 0;
@@ -106,27 +109,16 @@ namespace netlist::devices {
 			process<true>();
 		}
 
-		// static-compilation probe: specialized bodies for m_NI<=2, m_NO==1,
-		// no ignore states. Equivalence to process<true>() holds because
-		// m_ign is necessarily 0 for such tables (checked at construction),
-		// so both m_ign loops vanish and the output mask is bit 0. m_ign
-		// stays 0 across deactivate/reactivate because reactivation goes
-		// through process<false>() which recomputes it from the table.
+		// process() finds nothing to ignore here, so its bookkeeping is
+		// skipped. m_ign stays 0 also after a sleep: waking up goes through
+		// process(), which computes it again from the table.
 		void fast_gate() noexcept
 		{
-			const unsigned in(m_I[0]());
-			if (m_fast_kind == 1)
-			{
-				// out_state == {f0, f0^1} folds to out == in ^ f0
-				m_Q[0].push(static_cast<unsigned>(in ^ m_ttp.m_out_state[0]),
-					m_ttp.m_timing_nt[m_ttp.m_timing_index[in]]);
-			}
-			else
-			{
-				const unsigned idx(in | (m_I[1]() << 1));
-				m_Q[0].push(m_ttp.m_out_state[idx] & 1,
-					m_ttp.m_timing_nt[m_ttp.m_timing_index[idx]]);
-			}
+			std::size_t in(m_I[0]());
+			if constexpr (m_NI == 2)
+				in |= std::size_t(m_I[1]()) << 1;
+			m_Q[0].push(m_ttp.m_out_state[in] & 1,
+				m_ttp.m_timing_nt[m_ttp.m_timing_index[in]]);
 		}
 
 #if NL_USE_TT_ALTERNATIVE
@@ -230,8 +222,6 @@ namespace netlist::devices {
 			for (std::size_t i = 8; i < m_NO; i++)
 				m_Q[i].push((v >> i) & 1, m_ttp.m_timing_nt[t[i]]);
 		}
-		unsigned m_fast_kind; // 0=generic 1=1-in/1-out 2=2-in/1-out (see ctor)
-
 
 		plib::static_vector<logic_input_t, m_NI> m_I;
 		plib::static_vector<logic_output_t, m_NO> m_Q;
@@ -241,6 +231,7 @@ namespace netlist::devices {
 #endif
 		state_var<type_t>   m_ign;
 		const truth_table_t  m_ttp;
+		bool m_fast; // the gate reads its output from the table directly
 		/* FIXME: the family should provide the names of the power-terminals! */
 		nld_power_pins m_power_pins;
 	};
