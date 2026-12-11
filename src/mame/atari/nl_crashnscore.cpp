@@ -3,77 +3,73 @@
 /**********************************************************************
 
     Crash 'n Score (Atari, 1975)
+    NOTE (game time): R10, the NE555 astable which times a game, is
+    NETDEV_ATARI_PLAYTIMER (nl_atari_playtimer.cpp), the circuit of the
+    Indy 4 coin board: R5, R11, the GAME TIME pot R4 and C5 are RA, RB,
+    RPOT and C. START resets P10 and releases the 555 from the reset by
+    END GAME (N10.10); the game ends when P10 reaches 8, at the eighth
+    period: 21.6 to 172 seconds with the pot (the manual: approximately
+    20 seconds to 2 minutes 50). The driver sets POS from its Game Time
+    option.
 
-    TODO:
-    * R10 playtime astable: fixed-frequency clock (set at runtime for the game time
-      option), not gated by END GAME and no RC reset network
+    NOTE (performance): the position counter cascade E5/D5/C5
+    (N5/M5/L5) of a car with the sprite PROM F6 (P6), the delay
+    capacitor CAP40 (CAP2) and the pixel serializer H5 (R5) behind it
+    is one device, NETDEV_ATARI_CARSER (nl_atari_carser.cpp), the
+    circuit of the car boards of this game and of Indy 4. It is
+    event-exact against the discrete chips. The sync counter chain
+    A2/C2/B2 is clocked by the crystal inverted once (A1.A), the car
+    cascade with the pixel flip-flop F5 (P5) inverted three times (A1.A,
+    A1.B, A6.E for car I, J6.E for car II). Both are clocked by the
+    crystal itself, at the edges of the gates behind it: the rising
+    edges of main_clk are moved onto those of A1.2 (main_clk.OFFSET),
+    the serializer counts two gate delays later (CLK_DELAY) and clocks
+    the pixel flip-flop with the waveform of the chain (CLKQ,
+    CLK_HIGH). No gate of these chains is evaluated: A1.A, A1.B, A6.E
+    and J6.E are parked.
 
-    NOTE (performance): the E5/D5/C5 (N5/M5/L5) position counter cascade
-    of a car with the sprite PROM F6 (P6), CAP40 (CAP2) and the pixel
-    serializer H5 (R5) behind it is one device (TTL_9316_SER, the circuit
-    of the Indy 4 car board), event-exact against the discrete chips;
-    CRASHNSCORE_CAR_SERIALIZER 0 keeps the chips. The sync counter chain
-    A2/C2/B2 is clocked by the crystal inverted once (A1.A) and the car
-    cascade, with the pixel flip-flop F5 (P5), inverted three times (A1.A,
-    A1.B, A6.E for car I, J6.E for car II). CRASHNSCORE_CAR_CLOCK_TAP
-    selects where these clocks come from:
-      1: the crystal itself, with the same edges. Its rising edges are
-         moved onto those of A1.2 (main_clk.OFFSET); the serializer counts
-         two gate delays later (CLK_DELAY) and clocks the pixel flip-flop
-         with the waveform of the chain (CLKQ, CLK_HIGH). No gate of the
-         chain is evaluated: A1.A, A1.B, A6.E and J6.E are parked. Needs
-         CRASHNSCORE_CAR_SERIALIZER 1.
-      0: the real gate chain (exact).
-
-    NOTE (sound): D10 (M10) is the NE555 of the motor sound with the speed
-    D/A at its current source (NE555_DA, the circuit of the Indy 4 B3). Its
-    output also steps the flag generator A4 through E4 for the length of
-    the C1 one-shot after a hit, so the flag that lights up depends on
-    the engine speed as on the board. The dividers B9/B8 (K9/K8) and the
-    7406 L10 are logic; the analog parts (summing, volume stage, screech,
-    crunch, noise, LM380) are the driver's sound device, which reads
-    B9.8, B9.11, B8.12, L10.12, B5.8, MN1.6, F3.8, L10.10 and K9.8,
-    K9.11, K8.12, L10.2, K5.8, L10.4. The FREQUENCY pots (250K) are the
-    RPOT parameters of the 555s, 62.5K chosen: the manual gives no
-    setting. M10 pin 4 sits on 2 PLAYER: the engine of car II only runs
-    in a two player game. The car II sound sheet is not in the scan:
-    L10.1 holds the screech capacitor of car II (the last free gate of
-    the only 7406) and R4 mutes speaker 2 on ATTRACT or not 2 PLAYER
-    (manual 3.4.24); the rest follows the car I sheet.
-
+    NOTE (sound): D10 (M10) is the NE555 of the motor sound with the
+    speed D/A at its current source (NETDEV_ATARI_MOTOR555,
+    nl_atari_motor555.cpp). Its output also steps the flag generator A4
+    through E4 for the length of the C1 one-shot after a hit, so the
+    flag that lights up depends on the engine speed as on the board.
+    The dividers B9/B8 (K9/K8) and the 7406 L10 are logic; the analog
+    parts (summing, volume stage, screech, crunch, noise, LM380) are
+    the driver's sound device, which reads B9.8, B9.11, B8.12, L10.12,
+    B5.8, MN1.6, F3.8, L10.10 and K9.8, K9.11, K8.12, L10.2, K5.8,
+    L10.4. The FREQUENCY pots (250K) are the RPOT parameters of the
+    555s, 62.5K chosen: the manual gives no setting. M10 pin 4 sits on
+    2 PLAYER: the engine of car II only runs in a two player game. The
+    car II sound sheet is not in the scan: L10.1 holds the screech
+    capacitor of car II (the last free gate of the only 7406) and R4
+    mutes speaker 2 on ATTRACT or not 2 PLAYER (manual 3.4.24); the
+    rest follows the car I sheet.
 **********************************************************************/
 
 #include "netlist/nl_dice_compat.h"
 
+#include "nl_atari_carser.h"
+#include "nl_atari_creditlatch.h"
+#include "nl_atari_motor555.h"
+#include "nl_atari_playtimer.h"
 
-#define CHIP_82S123(n) setup.register_dev(NETLIB_NAME_STR_S(PROM_82S123_DIP), n);
+// F7 and P7 (82S123) drive TTL inputs only, which read a disabled output
+// high: the open collector model drives them high while CE-bar is high.
+#define CHIP_82S23(n) \
+	setup.register_dev(NETLIB_NAME_STR_S(PROM_82S23), #n); \
+	ALIAS(n.1, n.O0) ALIAS(n.2, n.O1) ALIAS(n.3, n.O2) ALIAS(n.4, n.O3) \
+	ALIAS(n.5, n.O4) ALIAS(n.6, n.O5) ALIAS(n.7, n.O6) ALIAS(n.8, n.GND) \
+	ALIAS(n.9, n.O7) ALIAS(n.10, n.A0) ALIAS(n.11, n.A1) ALIAS(n.12, n.A2) \
+	ALIAS(n.13, n.A3) ALIAS(n.14, n.A4) ALIAS(n.15, n.CEQ) ALIAS(n.16, n.VCC)
+
 #define CHIP_82S129(n) setup.register_dev(NETLIB_NAME_STR_S(PROM_74S287_DIP), n);
-#define CHIP_82S115(n) setup.register_dev(NETLIB_NAME_STR_S(PROM_82S115_DIP), n);
 
-// Car counter clock (E5.2, N5.2), see the NOTE at the top of the file.
-#define CRASHNSCORE_CAR_CLOCK_TAP 1
-
-// Car position counter cascade, sprite PROM and pixel serializer as one
-#define CRASHNSCORE_CAR_SERIALIZER 1
-
-#if CRASHNSCORE_CAR_CLOCK_TAP
-	#if !CRASHNSCORE_CAR_SERIALIZER
-		#error CRASHNSCORE_CAR_CLOCK_TAP 1 needs CRASHNSCORE_CAR_SERIALIZER 1
-	#endif
-	// chip and pin without quotes
-	#define SYNC_CLOCK_TO(chip, pin)           NET_CSTR("main_clk.Q", #chip "." #pin)
-	#define CAR_I_COUNTER_CLOCK_TO(chip, pin)  NET_CSTR("main_clk.Q", #chip "." #pin)
-	#define CAR_II_COUNTER_CLOCK_TO(chip, pin) NET_CSTR("main_clk.Q", #chip "." #pin)
-	#define CAR_I_PIXEL_CLOCK_TO(chip, pin)    NET_CSTR("SER_I.CLKQ", #chip "." #pin)
-	#define CAR_II_PIXEL_CLOCK_TO(chip, pin)   NET_CSTR("SER_II.CLKQ", #chip "." #pin)
-#else
-	#define SYNC_CLOCK_TO(chip, pin)           CONNECTION(_CLOCK, #chip, pin)
-	#define CAR_I_COUNTER_CLOCK_TO(chip, pin)  CONNECTION(_CLOCKI, #chip, pin)
-	#define CAR_II_COUNTER_CLOCK_TO(chip, pin) CONNECTION(_CLOCKII, #chip, pin)
-	#define CAR_I_PIXEL_CLOCK_TO(chip, pin)    CONNECTION(_CLOCKI, #chip, pin)
-	#define CAR_II_PIXEL_CLOCK_TO(chip, pin)   CONNECTION(_CLOCKII, #chip, pin)
-#endif
-
+// chip and pin without quotes: the crystal clocks the sync chain and the car cascades
+#define SYNC_CLOCK_TO(chip, pin)           NET_CSTR("main_clk.Q", #chip "." #pin)
+#define CAR_I_COUNTER_CLOCK_TO(chip, pin)  NET_CSTR("main_clk.Q", #chip "." #pin)
+#define CAR_II_COUNTER_CLOCK_TO(chip, pin) NET_CSTR("main_clk.Q", #chip "." #pin)
+#define CAR_I_PIXEL_CLOCK_TO(chip, pin)    NET_CSTR("SER_I.CLKQ", #chip "." #pin)
+#define CAR_II_PIXEL_CLOCK_TO(chip, pin)   NET_CSTR("SER_II.CLKQ", #chip "." #pin)
 #define b7_555_desc_R K_OHM(39)
 #define b7_555_desc_C U_FARAD(5)
 #define c1_555_desc_R K_OHM(330)
@@ -83,6 +79,11 @@
 
 NETLIST_START(crashnscore)
 {
+	atari_ttl::register_carser(setup);
+	atari_ttl::register_creditlatch(setup);
+	atari_ttl::register_motor555(setup);
+	atari_ttl::register_playtimer(setup);
+
 	SOLVER(Solver, 48000)
 	PARAM(Solver.ACCURACY, 1e-4)
 	PARAM(NETLIST.USE_DEACTIVATE, 1)
@@ -122,37 +123,30 @@ NETLIST_START(crashnscore)
 	CHIP("C2", 9316)
 	CHIP("C3", 7404)
 	CHIP("C4", 7420)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CHIP("C5", 9316)
-#endif
 	CHIP("C6", 9316)
 	CHIP("C7", 74107)
 	CHIP("C8", 7402)
 	CHIP("C9", 7400)
 	CHIP("C10", 7404)
 	CHIP("D1", 7493)
+	// 256x4 82S129; the 0x200-byte ROM dump is overdumped, PROM_74S287 reads the first 0x100 bytes
 	CHIP_82S129("D2")
 	PARAM(D2.ROM, "004248.d2")
 	PARAM(D2.FORCE_TRISTATE_LOGIC, 1)
 	CHIP("D3", 7410)
 	CHIP("D4", 7486)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CHIP("D5", 9316)
-#endif
 	CHIP("D6", 9316)
 	CHIP("D7", 7404)
 	CHIP("D8", 7493)
 	CHIP("D9", 7485)
 	CHIP("DE1", 7474)
 	CHIP("E1", 7493)
+	// 256x4 82S129; the 0x200-byte ROM dump is overdumped, PROM_74S287 reads the first 0x100 bytes
 	CHIP_82S129("E2")
 	PARAM(E2.ROM, "004247.e2")
 	PARAM(E2.FORCE_TRISTATE_LOGIC, 1)
 	CHIP("E3", 74192)
 	CHIP("E4", 7400)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CHIP("E5", 9316)
-#endif
 	CHIP("E6", 7402)
 	CHIP("E8", 7420)
 	CHIP("E9", 74193)
@@ -162,13 +156,8 @@ NETLIST_START(crashnscore)
 	CHIP("F3", 7408)
 	CHIP("F4", 7402)
 	CHIP("F5", 74107)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CHIP_82S115("F6")
-	PARAM(F6.A.ROM, "003186.f6")
-#endif
-	CHIP_82S123("F7")
+	CHIP_82S23(F7)
 	PARAM(F7.ROM, "003187.f7")
-	PARAM(F7.FORCE_TRISTATE_LOGIC, 1)
 	CHIP("F8", 74193)
 	CHIP("F9", 7400)
 	CHIP("F10", 7410)
@@ -189,9 +178,6 @@ NETLIST_START(crashnscore)
 	NET_C(H4_R2.2, H4.14)
 	NET_C(H4_C2.1, H4.14)
 	NET_C(H4_C2.2, H4.15)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CHIP("H5", 9312)
-#endif
 	CHIP("H7", 7475)
 	CHIP("H8", 74193)
 	CHIP("H9", 7474)
@@ -218,9 +204,6 @@ NETLIST_START(crashnscore)
 	CHIP("L2", 7490)
 	CHIP("L3", 7486)
 	CHIP("L4", 7402)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CHIP("L5", 9316)
-#endif
 	CHIP("L6", 9316)
 	CHIP("L7", 74107)
 	CHIP("L8", 7402)
@@ -230,9 +213,6 @@ NETLIST_START(crashnscore)
 	CHIP("M2", 7490)
 	CHIP("M3", 7486)
 	CHIP("M4", 7474)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CHIP("M5", 9316)
-#endif
 	CHIP("M6", 9316)
 	CHIP("M7", 7404)
 	CHIP("M8", 7493)
@@ -243,9 +223,6 @@ NETLIST_START(crashnscore)
 	CHIP("N2", 74279)
 	CHIP("N3", 7420)
 	CHIP("N4", 7402)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CHIP("N5", 9316)
-#endif
 	CHIP("N6", 7402)
 	CHIP("N8", 7420)
 	CHIP("N9", 74193)
@@ -255,13 +232,8 @@ NETLIST_START(crashnscore)
 	CHIP("P3", 7400)
 	CHIP("P4", 74193)
 	CHIP("P5", 74107)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CHIP_82S115("P6")
-	PARAM(P6.A.ROM, "003186.p6")
-#endif
-	CHIP_82S123("P7")
+	CHIP_82S23(P7)
 	PARAM(P7.ROM, "003187.p7")
-	PARAM(P7.FORCE_TRISTATE_LOGIC, 1)
 	CHIP("P8", 74193)
 	CHIP("P9", 7400)
 	CHIP("P10", 7490)
@@ -281,28 +253,15 @@ NETLIST_START(crashnscore)
 	CHIP("R2", 7474)
 	CHIP("R3", 7404)
 	CHIP("R4", 7432)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CHIP("R5", 9312)
-#endif
 	CHIP("R7", 7475)
 	CHIP("R8", 74193)
 	CHIP("R9", 7474)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	NETDEV_DELAY(CAP2)
-	NETDEV_PARAMI(CAP2, L_TO_H, 45)
-	NETDEV_PARAMI(CAP2, H_TO_L, 45)
-#endif
 	NETDEV_DELAY(CAP6)
 	NETDEV_PARAMI(CAP6, L_TO_H, 45)
 	NETDEV_PARAMI(CAP6, H_TO_L, 45)
 	NETDEV_DELAY(CAP17)
 	NETDEV_PARAMI(CAP17, L_TO_H, 12)
 	NETDEV_PARAMI(CAP17, H_TO_L, 12)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	NETDEV_DELAY(CAP40)
-	NETDEV_PARAMI(CAP40, L_TO_H, 12)
-	NETDEV_PARAMI(CAP40, H_TO_L, 12)
-#endif
 	NETDEV_DELAY(CAP46)
 	NETDEV_PARAMI(CAP46, L_TO_H, 45)
 	NETDEV_PARAMI(CAP46, H_TO_L, 45)
@@ -313,15 +272,13 @@ NETLIST_START(crashnscore)
 	NETDEV_PARAMI(CAP70, L_TO_H, 12)
 	NETDEV_PARAMI(CAP70, H_TO_L, 12)
 
-#if CRASHNSCORE_CAR_SERIALIZER
 	/* E5/D5/C5 (N5/M5/L5) with the sprite PROM F6 (P6), CAP40 (CAP2) and the
 	pixel serializer H5 (R5) are one device. The board still connects the
 	load data, the clear, the PROM address A1..A8, the window strobe and
 	the outputs; strobe, A0, the select and the data lines are internal. */
-	setup.register_dev(NETLIB_NAME_STR_S(TTL_9316_SER), "SER_I");
+	setup.register_dev(pstring(atari_ttl::CAR_SERIALIZER), "SER_I");
 	ALIAS(E5.2, SER_I.CLK)
 	ALIAS(E5.1, SER_I.CLRQ)
-	NET_C(SER_I.CLRQ, SER_I.CLRQ2)
 	ALIAS(E5.9, SER_I.LOADQ)
 	ALIAS(E5.3, SER_I.A)
 	ALIAS(E5.4, SER_I.B)
@@ -345,23 +302,16 @@ NETLIST_START(crashnscore)
 	CONNECTION(VCC, "SER_I", 16)
 	CONNECTION(GND, "SER_I", 8)
 	PARAM(SER_I.ROM, "003186.f6")
-	NET_C(SER_I.T, SER_I.T_I)
-	NET_C(SER_I.TS, SER_I.TS_I)
-	NET_C(SER_I.TG, SER_I.TG_I)
-#if CRASHNSCORE_CAR_CLOCK_TAP
+	// CAP40 and CAP2 are both 100 pF: the delay is the same for both cars
 	// the chain behind A1.2: A1.B tPHL 15 ns and A6.E tPLH 22 ns. The pixel
 	// clock is high from the counting edge for 27.9 ns: A1.B tPLH 22 ns and
 	// A6.E tPHL 15 ns behind the falling crystal edge 34.9 ns later.
 	PARAM(SER_I.CLK_DELAY, 37.0)
 	PARAM(SER_I.CLK_HIGH, 27.9)
-#endif
-	NET_C(SER_I.TC, SER_I.TC_I)
-	NET_C(SER_I.TF, SER_I.TF_I)
 
-	setup.register_dev(NETLIB_NAME_STR_S(TTL_9316_SER), "SER_II");
+	setup.register_dev(pstring(atari_ttl::CAR_SERIALIZER), "SER_II");
 	ALIAS(N5.2, SER_II.CLK)
 	ALIAS(N5.1, SER_II.CLRQ)
-	ALIAS(M5.1, SER_II.CLRQ2)
 	ALIAS(N5.9, SER_II.LOADQ)
 	ALIAS(N5.3, SER_II.A)
 	ALIAS(N5.4, SER_II.B)
@@ -385,22 +335,19 @@ NETLIST_START(crashnscore)
 	CONNECTION(VCC, "SER_II", 16)
 	CONNECTION(GND, "SER_II", 8)
 	PARAM(SER_II.ROM, "003186.p6")
-	PARAM(SER_II.CAP_DELAY, 45)
-	NET_C(SER_II.T, SER_II.T_I)
-	NET_C(SER_II.TS, SER_II.TS_I)
-	NET_C(SER_II.TG, SER_II.TG_I)
-#if CRASHNSCORE_CAR_CLOCK_TAP
 	// the same chain with J6.E
 	PARAM(SER_II.CLK_DELAY, 37.0)
 	PARAM(SER_II.CLK_HIGH, 27.9)
-#endif
-	NET_C(SER_II.TC, SER_II.TC_I)
-	NET_C(SER_II.TF, SER_II.TF_I)
-#endif
 	CHIP("CARGASAND", 7408)
 
 
-	CHIP_LATCH(LATCH)
+	// the "Q" latch of the coin circuit (nl_atari_creditlatch.cpp)
+	setup.register_dev(pstring(atari_ttl::CREDIT_LATCH), "LATCH");
+	ALIAS(LATCH.1, LATCH.HOLD)
+	ALIAS(LATCH.2, LATCH.COIN1n)
+	ALIAS(LATCH.3, LATCH.Q)
+	NET_C(LATCH.VCC, V5)
+	NET_C(LATCH.GND, GND)
 	/* power pins (not drawn on the schematic) */
 	CONNECTION(VCC, "A1", 14)
 	CONNECTION(GND, "A1", 7)
@@ -638,11 +585,7 @@ NETLIST_START(crashnscore)
 
 	/* undrawn inputs: tie-offs (float-high emulation / inactive states) */
 	NET_C(high.Q, A1.11, A1.13, C10.1, C10.9, C10.11, J9.5, J9.9, J9.11, J9.13, R3.9, A8.1, A8.13, DE1.1, DE1.4, R2.10, R2.13, F2.15, FH1.10, MN2.1, MN2.2, MN2.3, MN2.5, MN2.6, MN2.10, MN2.11, MN2.12, R1.3, R1.5)
-	NET_C(low.Q, DE1.2, DE1.3, D4.1, D4.2, D4.12, D4.13, F2.10, F2.11, F2.12, F2.13, FH1.8, FH1.9, FH1.11, C8.8, C8.9, L4.5, L4.6, CARGASAND.9, CARGASAND.10, CARGASAND.12, CARGASAND.13, MN1.9, MN1.10, MN1.12, MN1.13, R4.4, R4.5, B8.6, B8.7, K8.6, K8.7, R1.4)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	NET_C(high.Q, F6.19, P6.19)
-	NET_C(low.Q, F6.20, P6.20)
-#endif
+	NET_C(low.Q, DE1.2, DE1.3, D4.1, D4.2, D4.12, D4.13, F2.10, F2.11, F2.12, F2.13, FH1.8, FH1.9, FH1.11, L4.5, L4.6, CARGASAND.9, CARGASAND.10, CARGASAND.12, CARGASAND.13, MN1.9, MN1.10, MN1.12, MN1.13, R4.4, R4.5, B8.6, B8.7, K8.6, K8.7, R1.4)
 	/* PROM power */
 	CONNECTION(VCC, "D2", 16)
 	CONNECTION(GND, "D2", 8)
@@ -653,28 +596,6 @@ NETLIST_START(crashnscore)
 	CONNECTION(VCC, "P7", 16)
 	CONNECTION(GND, "P7", 8)
 	/* power of the chips of the car position counters and pixel serializers */
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CONNECTION(VCC, "E5", 16)
-	CONNECTION(GND, "E5", 8)
-	CONNECTION(VCC, "D5", 16)
-	CONNECTION(GND, "D5", 8)
-	CONNECTION(VCC, "C5", 16)
-	CONNECTION(GND, "C5", 8)
-	CONNECTION(VCC, "F6", 24)
-	CONNECTION(GND, "F6", 12)
-	CONNECTION(VCC, "H5", 16)
-	CONNECTION(GND, "H5", 8)
-	CONNECTION(VCC, "N5", 16)
-	CONNECTION(GND, "N5", 8)
-	CONNECTION(VCC, "M5", 16)
-	CONNECTION(GND, "M5", 8)
-	CONNECTION(VCC, "L5", 16)
-	CONNECTION(GND, "L5", 8)
-	CONNECTION(VCC, "P6", 24)
-	CONNECTION(GND, "P6", 12)
-	CONNECTION(VCC, "R5", 16)
-	CONNECTION(GND, "R5", 8)
-#endif
 
 	NET_C(high.VCC, V5)
 	NET_C(high.GND, GND)
@@ -711,22 +632,31 @@ NETLIST_START(crashnscore)
 	NET_C(SW2B2.2, V5)
 	NET_C(SW2B3.1, GND)
 	NET_C(SW2B3.2, V5)
-	NET_C(R10.VCC, V5)
-	NET_C(R10.GND, GND)
 
 	/* D10/M10: the NE555 astables of the motor sound with the speed D/A at
-	their current source, see nld_ne555_da.hxx and the NOTE at the top */
-	setup.register_dev("NE555_DA", "D10");
+	their current source (nl_atari_motor555.cpp), see the NOTE at the top */
+	setup.register_dev(pstring(atari_ttl::MOTOR_555), "D10");
 	ALIAS(D10.3, D10.Q)
 	ALIAS(D10.4, D10.RESET)
 	NET_C(D10.RESET, high.Q)
-	setup.register_dev("NE555_DA", "M10");
+	setup.register_dev(pstring(atari_ttl::MOTOR_555), "M10");
 	ALIAS(M10.3, M10.Q)
 	ALIAS(M10.4, M10.RESET)
 
-	/* R10: playtime astable approximated as a fixed clock */
-	CLOCK(R10, 8.0 / 60.0) // playtime clock: game ends at P10 count 8, default = 1 minute
+	/* R10: the NE555 astable which times a game (nl_atari_playtimer.cpp) */
+	setup.register_dev(pstring(atari_ttl::PLAY_TIMER), "R10");
 	ALIAS(R10.3, R10.Q)
+	ALIAS(R10.4, R10.RESET)
+	ALIAS(R10.8, R10.VCC)
+	ALIAS(R10.1, R10.GND)
+	NET_C(R10.VCC, V5)
+	NET_C(R10.GND, GND)
+	PARAM(R10.RA, K_OHM(100))       // R5
+	PARAM(R10.RB, K_OHM(100))       // R11
+	PARAM(R10.RPOT, M_OHM(1))       // R4, GAME TIME
+	PARAM(R10.RPOT_DIS, M_OHM(1))
+	PARAM(R10.C, U_FARAD(10))       // C5
+	PARAM(R10.VD, 0.45)             // CR25
 
 	/* player inputs (wired in the connection section below) */
 	LOGIC_INPUT(W1_A)
@@ -750,19 +680,10 @@ NETLIST_START(crashnscore)
 	TTL_7404_INVERT(COIN2INV, COIN2SW.Q)
 	TTL_7404_INVERT(STARTINV1, START1_SW.Q)
 	TTL_7404_INVERT(STARTINV2, START2_SW.Q)
-	// The credit accumulator comes up empty (manual 4.4.1: neither start
-	// button is lit after energizing). Every gate of the netlist starts at 0,
-	// so the coin gates produce one COIN-shaped pulse during their first
-	// 100 ns; CREDIT_POR keeps P4 cleared until they have settled.
-	SYS_PULSE(CREDIT_POR, 1, 2000, 0, 0)
-	NET_C(CREDIT_POR.I, high.Q)
-	TTL_7432_OR(CREDIT_CLR, P3.11, CREDIT_POR.Q)
 
 	LOGIC_INPUT(START1_SW)
 	LOGIC_INPUT(START2_SW)
 	/* signals */
-	#define _CLOCK       "A1", 2
-	#define _CLOCKn      "A1", 4
 	#define _1H          "A2", 14
 	#define _4H          "A2", 12
 	#define _8H          "A2", 11
@@ -788,7 +709,7 @@ NETLIST_START(crashnscore)
 	#define _256V        "FH1", 3
 	#define _256Vn       "FH1", 2
 	#define _VCLOCKn     "C4", 8
-	#define _128Vn       "A1", 8  //wrong on diagram
+	#define _128Vn       "A1", 8  // wrong on diagram
 	#define _32Hn        "J3", 4
 	#define _1Hn         "J3", 2
 	#define _512Hn       "C3", 12
@@ -855,16 +776,16 @@ NETLIST_START(crashnscore)
 	#define _BG2n        "N1", 9
 	#define _BONUSCOIN   "P3", 6
 	#define _FREEGAMETONE "MN1", 6
-	#define _R0I         "F8", 6  //R for rotation
+	#define _R0I         "F8", 6  // R for rotation
 	#define _R1I         "F8", 7
 	#define _R2I         "H8", 3
 	#define _R3I         "H8", 2
 	#define _R4I         "H8", 6
-	#define _D1I         "H7", 16 //D for direction (latched rotation)
+	#define _D1I         "H7", 16 // D for direction (latched rotation)
 	#define _D2I         "H7", 15
 	#define _D3I         "H7", 10
 	#define _D4I         "H7", 9
-	#define _1FI         "D8", 12 //F for frame
+	#define _1FI         "D8", 12 // F for frame
 	#define _2FI         "D8", 9
 	#define _4FI         "D8", 8
 	#define _8FI         "D8", 11
@@ -883,17 +804,17 @@ NETLIST_START(crashnscore)
 	#define _CRASHIn     "B5", 8
 	#define _CLOCKI      "A6", 8
 	#define _VRESETIn    "A6", 10
-	#define _C0I         "E5", 14 //C for column
+	#define _C0I         "E5", 14 // C for column
 	#define _C1I         "E5", 13
 	#define _C2I         "E5", 12
 	#define _C3I         "E5", 11
 	#define _C4I         "D5", 14
-	#define _L0I         "D6", 13 //L for line
+	#define _L0I         "D6", 13 // L for line
 	#define _L1I         "D6", 12
 	#define _L2I         "D6", 11
 	#define _CARRESETIn  "A6", 2
 	#define _128CVI      "F5", 5
-	#define _VTCIn       "B6", 6 //Vertical Terminal Count
+	#define _VTCIn       "B6", 6 // Vertical Terminal Count
 	#define _VTCI        "A6", 6
 	#define _CARWINDOWIn "B6", 8
 	#define _CARI        "F5", 3
@@ -942,24 +863,28 @@ NETLIST_START(crashnscore)
 	#define _CARWINDOWIIn "K6", 8
 	#define _CARII       "P5", 3
 	#define _CARIIn      "P5", 2
-
-	/* composite video: grey (1500) + white (220) summed, sync injected */
-	TTL_7402_NOR(SYNC_GATE, F1.10, B3.8)
-	RES(RVID_GREY, 1500)
-	RES(RVID_WHITE, 220)
-	RES(RVID_TERM, RES_K(10))
-	RES(RVID_BIAS, 470) // black pedestal ~1.5V so sync pulses dip below it
-	NET_CSTR("C4.6", "RVID_GREY.1")
-	NET_CSTR("P2.6", "RVID_WHITE.1")
-	NET_C(RVID_GREY.2, RVID_WHITE.2, RVID_TERM.1)
-	NET_C(RVID_TERM.2, GND)
-	NET_C(RVID_BIAS.1, V5)
-	NET_C(RVID_BIAS.2, RVID_TERM.1)
-	ALIAS(VIDEO_OUT, RVID_TERM.1)
-	ALIAS(COMPOSITE_SYNC, SYNC_GATE.Q)
+	/* video output (manual 3.4.19): R23 from the gray gate C4 and R33 from
+	the bright white gate P2 meet at the output node. On the board C8 and
+	D12 pull that node down to the sync level and C9 leads to the monitor.
+	The monitor gets the sync on its own input here, and two resistors
+	which are not on the board set the levels of the node: RVIDEO_BIAS
+	from +5V the black level, RVIDEO_TERM to ground the white level. */
+	CONNECTION(_VSYNC, "C8", 8)
+	CONNECTION(_HSYNC, "C8", 9)
+	RES(R23, 1500)
+	RES(R33, 220)
+	RES(RVIDEO_TERM, RES_K(10))
+	RES(RVIDEO_BIAS, 470)
+	NET_CSTR("C4.6", "R23.1")
+	NET_CSTR("P2.6", "R33.1")
+	NET_C(R23.2, R33.2, RVIDEO_TERM.1)
+	NET_C(RVIDEO_TERM.2, GND)
+	NET_C(RVIDEO_BIAS.1, V5)
+	NET_C(RVIDEO_BIAS.2, RVIDEO_TERM.1)
+	ALIAS(VIDEO_OUT, RVIDEO_TERM.1)
+	ALIAS(COMPOSITE_SYNC, C8.10)
 
 	/* wiring */
-#if CRASHNSCORE_CAR_CLOCK_TAP
 	// the clock inverters have no consumer: park them. The crystal takes
 	// the place of A1.2: shifted by the delay of A1.A, its rising edges
 	// are those of the inverter's output.
@@ -967,10 +892,6 @@ NETLIST_START(crashnscore)
 	CONNECTION(GND, "A1", 3)
 	// A1.A tPLH 22 ns and half a clock period 34.9 ns
 	PARAM(main_clk.OFFSET, 56.9E-9)
-#else
-	NET_C(main_clk.Q, A1.1)
-	CONNECTION("A1", 2, "A1", 3)
-#endif
 	CONNECTION(GND, "A2", 3)
 	CONNECTION(GND, "A2", 4)
 	CONNECTION(VCC, "A2", 5)
@@ -1373,8 +1294,11 @@ NETLIST_START(crashnscore)
 	CONNECTION(_ENDGAME, "B5", 1)
 	CONNECTION("B5", 3, "LATCH", 1)
 	CONNECTION(_COIN1n, "LATCH", 2)
+	NET_CSTR("A8.9", "LATCH.COIN2n")
 	CONNECTION("LATCH", 3, "E10", 11)
 	CONNECTION("R10", 3, "P10", 14)
+	// END GAME-bar holds the 555 in reset until START resets P10 (manual 3.4.9)
+	CONNECTION(_ENDGAMEn, "R10", 4)
 	CONNECTION("P10", 12, "P10", 1)   // QA to CP1: decade count, required for END GAME at count 8
 	CONNECTION(_START, "P10", 2)
 	CONNECTION(_START, "P10", 3)
@@ -1395,9 +1319,11 @@ NETLIST_START(crashnscore)
 	CONNECTION(VCC, "P4", 9)
 	CONNECTION(VCC, "P4", 1)
 	CONNECTION("P4", 12, "P4", 11)
-	NET_CSTR("CREDIT_CLR.Q", "P4.14")
+	NET_CSTR("P3.11", "P4.14")
 	CONNECTION("N4", 1, "P4", 5)
 	CONNECTION("MN1", 3, "P4", 4)
+	// P3 holds the credit counter clear while the latch is off (Q low): the
+	// counter comes up empty and is empty when a game ends without credits
 	CONNECTION(_Q, "P3", 12)
 	CONNECTION("P4", 13, "P3", 13)
 	CONNECTION("P4", 6, "R4", 9)
@@ -1440,10 +1366,10 @@ NETLIST_START(crashnscore)
 	NET_C(SW2B2.Q, M3.1)
 	CONNECTION("M2", 11, "M3", 9)
 	NET_C(SW2B3.Q, M3.10)
-	CONNECTION("L3", 6, "N3", 4)
-	CONNECTION("L3", 11, "N3", 2)
-	CONNECTION("L3", 3, "N3", 1)
-	CONNECTION("L3", 8, "N3", 5)
+	CONNECTION("M3", 6, "N3", 4)
+	CONNECTION("M3", 11, "N3", 2)
+	CONNECTION("M3", 3, "N3", 1)
+	CONNECTION("M3", 8, "N3", 5)
 	CONNECTION(_ENDGAMEn, "N2", 12)
 	CONNECTION(_BG2n, "N2", 11)
 	CONNECTION("N3", 6, "N2", 10)
@@ -1563,12 +1489,8 @@ NETLIST_START(crashnscore)
 	CONNECTION(_4FI, "D9", 11)
 	CONNECTION(_2FI, "D9", 14)
 	CONNECTION(_1FI, "D9", 1)
-#if CRASHNSCORE_CAR_CLOCK_TAP
 	// the car clock inverter has no consumer: park it
 	CONNECTION(GND, "A6", 9)
-#else
-	CONNECTION(_CLOCKn, "A6", 9)
-#endif
 	CONNECTION(_VRESET, "A6", 11)
 	CONNECTION(_GOI, "D7", 13)
 	CONNECTION("D7", 12, "F7", 15)
@@ -1592,32 +1514,8 @@ NETLIST_START(crashnscore)
 	CONNECTION("D7", 8, "E5", 5)
 	CONNECTION("E6", 10, "E5", 6)
 	CONNECTION("B5", 6, "E5", 9)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CONNECTION(VCC, "E5", 7)
-	CONNECTION(VCC, "E5", 10)
-#endif
 	CAR_I_COUNTER_CLOCK_TO(E5, 2)
 	CONNECTION(_CARRESETIn, "E5", 1)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CONNECTION(VCC, "D5", 3)
-	CONNECTION(VCC, "D5", 4)
-	CONNECTION(VCC, "D5", 5)
-	CONNECTION(GND, "D5", 6)
-	CONNECTION("B5", 6, "D5", 9)
-	CONNECTION("E5", 15, "D5", 7)
-	CONNECTION(VCC, "D5", 10)
-	CONNECTION(_CLOCKI, "D5", 2)
-	CONNECTION(_CARRESETIn, "D5", 1)
-	CONNECTION(GND, "C5", 3)
-	CONNECTION(GND, "C5", 4)
-	CONNECTION(VCC, "C5", 5)
-	CONNECTION(VCC, "C5", 6)
-	CONNECTION("B5", 6, "C5", 9)
-	CONNECTION("E5", 15, "C5", 7)
-	CONNECTION("D5", 15, "C5", 10)
-	CONNECTION(_CLOCKI, "C5", 2)
-	CONNECTION(_CARRESETIn, "C5", 1)
-#endif
 	CONNECTION("E5", 15, "B5", 5)
 	CONNECTION("C5", 15, "B5", 4)
 	CONNECTION("F7", 3, "D7", 5)
@@ -1654,10 +1552,6 @@ NETLIST_START(crashnscore)
 	CONNECTION("C6", 15, "B6", 4)
 	CONNECTION("F5", 6, "B6", 5)
 	CONNECTION(_VTCIn, "A6", 5)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CONNECTION(_C3I, "F6", 18)
-	CONNECTION(_C4I, "F6", 21)
-#endif
 	CONNECTION(_L0I, "F6", 22)
 	CONNECTION(_L1I, "F6", 23)
 	CONNECTION(_L2I, "F6", 1)
@@ -1666,23 +1560,7 @@ NETLIST_START(crashnscore)
 	CONNECTION(_R2I, "F6", 4)
 	CONNECTION(_R3I, "F6", 5)
 	CONNECTION(_R4I, "F6", 6)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CONNECTION("F6", 7, "CAP40", 1)
-#endif
 	CONNECTION(_CARWINDOWIn, "H5", 10)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CONNECTION(_C0I, "H5", 11)
-	CONNECTION(_C1I, "H5", 12)
-	CONNECTION(_C2I, "H5", 13)
-	CONNECTION("CAP40", 2, "H5", 1)
-	CONNECTION("F6", 8, "H5", 2)
-	CONNECTION("F6", 9, "H5", 3)
-	CONNECTION("F6", 10, "H5", 4)
-	CONNECTION("F6", 14, "H5", 5)
-	CONNECTION("F6", 15, "H5", 6)
-	CONNECTION("F6", 16, "H5", 7)
-	CONNECTION("F6", 17, "H5", 9)
-#endif
 	CONNECTION("H5", 15, "F5", 1)
 	CAR_I_PIXEL_CLOCK_TO(F5, 12)
 	CONNECTION("H5", 14, "F5", 4)
@@ -1807,12 +1685,8 @@ NETLIST_START(crashnscore)
 	CONNECTION(_4FII, "M9", 11)
 	CONNECTION(_2FII, "M9", 14)
 	CONNECTION(_1FII, "M9", 1)
-#if CRASHNSCORE_CAR_CLOCK_TAP
 	// the car clock inverter has no consumer: park it
 	CONNECTION(GND, "J6", 9)
-#else
-	CONNECTION(_CLOCKn, "J6", 9)
-#endif
 	CONNECTION(_VRESET, "J6", 11)
 	CONNECTION(_GOII, "M7", 13)
 	CONNECTION("M7", 12, "P7", 15)
@@ -1836,34 +1710,8 @@ NETLIST_START(crashnscore)
 	CONNECTION("M7", 8, "N5", 5)
 	CONNECTION("N6", 10, "N5", 6)
 	CONNECTION("K5", 6, "N5", 9)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CONNECTION(VCC, "N5", 7)
-	CONNECTION(VCC, "N5", 10)
-#endif
 	CAR_II_COUNTER_CLOCK_TO(N5, 2)
-	// N5, the first chip of the cascade, is cleared with car I; M5 and L5
-	// are cleared with car II
-	CONNECTION(_CARRESETIn, "N5", 1)
-	CONNECTION(_CARRESETIIn, "M5", 1)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CONNECTION(VCC, "M5", 3)
-	CONNECTION(VCC, "M5", 4)
-	CONNECTION(VCC, "M5", 5)
-	CONNECTION(GND, "M5", 6)
-	CONNECTION("K5", 6, "M5", 9)
-	CONNECTION("N5", 15, "M5", 7)
-	CONNECTION(VCC, "M5", 10)
-	CONNECTION(_CLOCKII, "M5", 2)
-	CONNECTION(GND, "L5", 3)
-	CONNECTION(GND, "L5", 4)
-	CONNECTION(VCC, "L5", 5)
-	CONNECTION(VCC, "L5", 6)
-	CONNECTION("K5", 6, "L5", 9)
-	CONNECTION("N5", 15, "L5", 7)
-	CONNECTION("M5", 15, "L5", 10)
-	CONNECTION(_CLOCKII, "L5", 2)
-	CONNECTION(_CARRESETIIn, "L5", 1)
-#endif
+	CONNECTION(_CARRESETIIn, "N5", 1)
 	CONNECTION("N5", 15, "K5", 5)
 	CONNECTION("L5", 15, "K5", 4)
 	CONNECTION("P7", 3, "M7", 5)
@@ -1900,10 +1748,6 @@ NETLIST_START(crashnscore)
 	CONNECTION("L6", 15, "K6", 4)
 	CONNECTION("P5", 6, "K6", 5)
 	CONNECTION(_VTCIIn, "J6", 5)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CONNECTION(_C3II, "P6", 18)
-	CONNECTION(_C4II, "P6", 21)
-#endif
 	CONNECTION(_L0II, "P6", 22)
 	CONNECTION(_L1II, "P6", 23)
 	CONNECTION(_L2II, "P6", 1)
@@ -1912,23 +1756,7 @@ NETLIST_START(crashnscore)
 	CONNECTION(_R2II, "P6", 4)
 	CONNECTION(_R3II, "P6", 5)
 	CONNECTION(_R4II, "P6", 6)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CONNECTION("P6", 7, "CAP2", 1)
-#endif
 	CONNECTION(_CARWINDOWIIn, "R5", 10)
-#if !CRASHNSCORE_CAR_SERIALIZER
-	CONNECTION(_C0II, "R5", 11)
-	CONNECTION(_C1II, "R5", 12)
-	CONNECTION(_C2II, "R5", 13)
-	CONNECTION("CAP2", 2, "R5", 1)
-	CONNECTION("P6", 8, "R5", 2)
-	CONNECTION("P6", 9, "R5", 3)
-	CONNECTION("P6", 10, "R5", 4)
-	CONNECTION("P6", 14, "R5", 5)
-	CONNECTION("P6", 15, "R5", 6)
-	CONNECTION("P6", 16, "R5", 7)
-	CONNECTION("P6", 17, "R5", 9)
-#endif
 	CONNECTION("R5", 15, "P5", 1)
 	CAR_II_PIXEL_CLOCK_TO(P5, 12)
 	CONNECTION("R5", 14, "P5", 4)
@@ -1965,9 +1793,11 @@ NETLIST_START(crashnscore)
 	CONNECTION(_SPEED4I, "E10", 9)
 	CONNECTION("E10", 8, "D10", D)
 	CONNECTION(_SPEED5In, "D10", E)
-	// MF I buffered clocks the 7492 (divide by 6); its QA clocks the 7490,
-	// which divides by 4 and counts L2 on its second half. The set-to-nine
-	// inputs sit on ground (tie-off above); ATTRACT resets both.
+	// MF I buffered clocks both halves of the 7492 (divide by 2 and by 6);
+	// its QA clocks the first half of the 7490. The second half of the
+	// 7490 counts L2 and has no output on the board. ATTRACT resets both
+	// counters; the set-to-nine inputs of the 7490 sit on ground (tie-off
+	// above).
 	CONNECTION(_MFI, "E10", 13)
 	CONNECTION("E10", 12, "B9", 14)
 	CONNECTION("E10", 12, "B9", 1)

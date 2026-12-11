@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "netlist/nl_setup.h"
+
 NETLIST_EXTERNAL(crashnscore)
 
 #endif // MAME_ATARI_NL_CRASHNSCORE_H

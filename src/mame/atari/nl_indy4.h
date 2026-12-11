@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "netlist/nl_setup.h"
+
 NETLIST_EXTERNAL(indy4)
 
 #endif // MAME_ATARI_NL_INDY4_H

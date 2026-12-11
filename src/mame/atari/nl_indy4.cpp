@@ -1,82 +1,89 @@
 // license:BSD-3-Clause
 // copyright-holders:Andrei I. Holub
 /**********************************************************************
-	Indy 4
+    Indy 4
 
-	NOTE (performance): the H3/J2/H2 counter cascade of each car board
-	with the sprite PROM K2, CAP32 and the pixel serializer L2 behind it
-	is a single device (TTL_9316_SER) that is event-exact against the
-	discrete chips. The car boards' counter clock J4.4 (crystal buffered
-	by SYNC_C2.C, inverted by J4.B) is selected by INDY4_CAR_CLOCK_TAP:
-	1: the crystal feeds the counters directly, 37 ns (two gate delays)
-	early; car sprites sit about a quarter of a pixel off their real
-	position; the SYNC_C2.C buffer is left without a consumer and parked.
-	0: the real gate chain, on the green board only, its output shared by
-	all four car boards (exact).
+    NOTE (performance): the H3/J2/H2 counter cascade of each car board
+    with the sprite PROM K2, CAP32 and the pixel serializer L2 behind it
+    is a single device (NETDEV_ATARI_CARSER, nl_atari_carser.cpp) that is
+    event-exact against the discrete chips. The crystal clocks it and the
+    sync counters in place of two gates which are not evaluated, the NAND
+    buffer SYNC_C2.C and the inverter J4.B: the edges of main_clk are put
+    on the rising edges of SYNC_C2.8 (OFFSET below), the car counters
+    count CLK_DELAY later and CLKQ carries J4.4 to the pixel flip-flop.
 
-	The DM9312 multiplexers (L2 on each car board and nine on the score
-	board) are TTL_9312_LEAN devices instead of the TTL_9312 truth table
-	device. Their outputs are the same, but they keep other upstream
-	devices awake, see nld_9312_lean.hxx. Frames are identical to the
-	truth table device in the attract mode and in a played game.
+    The DM9312 multiplexers (L2 on each car board and nine on the score
+    board) are NETDEV_ATARI_SCOREMUX devices (nl_atari_scoremux.cpp)
+    instead of the TTL_9312 truth table device. Their outputs are the
+    same, but they keep other devices awake than the truth table device
+    does, so that outputs of the surrounding logic can appear at other
+    times; frames are identical to the truth table device in the attract
+    mode and in a played game.
 
-	Sound: the logic of the car board's sound section is in the netlist
-	(B3, the 555 of the motor sound with the speed D/A at its current
-	source, the dividers B4/A4, the horn NAND H1, the screech gate and
-	the attenuator inverters F4). The analog parts are the driver's
-	sound device, which reads B4.11, B4.8, A4TIE.Q, H1.6, F4.8, H1.8 and
-	F4.10/4/2/12. A4 QA (12) and QD (11) are wired together on the
-	board; R17 and H1.5 sit on the tie, A4TIE (a 7408 gate) stands in
-	for the wired AND. All five D/A inputs are the inverted speed bits
-	(bits 1..4 through A3, bit 5 from A1.6). The FREQUENCY pot (POT 2,
-	250K trimpot) is the RPOT parameter of B3, 62.5K chosen: the manual
-	gives no setting. The horn button is HORNn (low when pressed), the
-	master volume lines come from the sync board's switch as
-	MASTERVOL0..2 (high when their position is selected).
+    Sound: the logic of the car board's sound section is in the netlist
+    (B3, the 555 of the motor sound with the speed D/A at its current
+    source, NETDEV_ATARI_MOTOR555 in nl_atari_motor555.cpp, the dividers
+    B4/A4, the horn NAND H1, the screech gate and the attenuator
+    inverters F4). The analog parts are the driver's sound device, which
+    reads B4.11, B4.8, A4TIE.Q, H1.6, F4.8, H1.8 and F4.10/4/2/12. A4 QA
+    (12) and QD (11) are wired together on the board; R17 and H1.5 sit on
+    the tie, A4TIE (a 7408 gate) stands in for the wired AND. All five
+    D/A inputs are the inverted speed bits (bits 1..4 through A3, bit 5
+    from A1.6). The FREQUENCY pot (POT 2, 250K trimpot) is the RPOT
+    parameter of B3, 62.5K chosen: the manual gives no setting. The horn
+    button is HORNn (low when pressed), the master volume lines come from
+    the sync board's switch as MASTERVOL0..2 (high when their position is
+    selected).
+
+    Coin board: L1, the NE555 of the play time (manual 3.1.1), is
+    NETDEV_ATARI_PLAYTIMER (nl_atari_playtimer.cpp), PLAYTIME is its
+    trimpot. The five credit stores are NETDEV_ATARI_CREDITSTORE
+    (nl_atari_creditstore.cpp). The coin lockouts of the stations,
+    COIN_F5.4, COIN_F5.6, COIN_F5.2 and COIN_D5.4, are outputs: the
+    driver refuses a coin while they are low.
 **********************************************************************/
 
-// Car board counter clock (J4.4), see the NOTE at the top of the file.
-#define INDY4_CAR_CLOCK_TAP 1
+// The car boards take the crystal for the counter clock J4.4 and the sync
+// counters for SYNC_C2.8, see the NOTE at the top of the file. The buffer
+// has no input, nor has the inverter J4.B of a board.
+#define CAR_CLOCK(board) \
+	NET_CSTR("main_clk.Q", #board ".H3.2") \
+	NET_CSTR("GND", #board ".J4.3")
 
-// Car board counter cascade, sprite PROM and pixel serializer as one
-// device, see the NOTE at the top of the file.
-#define INDY4_CAR_SERIALIZER 1
-
-#if INDY4_CAR_CLOCK_TAP
-	#define CAR_CLOCK_MASTER(board) \
-		NET_CSTR("main_clk.Q", #board ".H3.2") \
-		NET_CSTR("main_clk.Q", #board ".H4.5") \
-		NET_CSTR("GND", #board ".J4.3")
-	// the buffer output has no consumer: park it
-	#define CLOCK_BUFFER_INPUT(pin) NET_CSTR("GND", "SYNC_C2" "." #pin)
-	#define CAR_CLOCK_SLAVE(board) CAR_CLOCK_MASTER(board)
-#else
-	#define CAR_CLOCK_MASTER(board) \
-		NET_CSTR("SYNC_C2.8", #board ".J4.3") \
-		NET_CSTR(#board ".J4.4", #board ".H3.2") \
-		NET_CSTR(#board ".J4.4", #board ".H4.5")
-	#define CAR_CLOCK_SLAVE(board) \
-		NET_CSTR("GREEN.J4.4", #board ".H3.2") \
-		NET_CSTR("GREEN.J4.4", #board ".H4.5") \
-		NET_CSTR("GND", #board ".J4.3")
-	#define CLOCK_BUFFER_INPUT(pin) NET_CSTR("main_clk.Q", "SYNC_C2" "." #pin)
-#endif
+#define CLOCK_BUFFER_INPUT(pin) NET_CSTR("GND", "SYNC_C2." #pin)
 
 #include "netlist/nl_dice_compat.h"
 
-#define CHIP_LATCH_INDY4(name) \
-	setup.register_dev("NETDEV_RSFF_SET", #name); \
-	ALIAS(name.1, name.S) \
-	ALIAS(name.2, name.R) \
+#include "nl_atari_carser.h"
+#include "nl_atari_creditstore.h"
+#include "nl_atari_motor555.h"
+#include "nl_atari_playtimer.h"
+#include "nl_atari_scoremux.h"
+
+// The credit store of a station, pins 1 = END GAME-bar, 2 = the coin
+// switch, 3 = the store. The E4 gates read it low when there is credit.
+#define CHIP_CREDIT_STORE(name) \
+	setup.register_dev(pstring(atari_ttl::CREDIT_STORE), #name); \
+	ALIAS(name.1, name.ENDGAMEn) \
+	ALIAS(name.2, name.COIN) \
 	ALIAS(name.3, name.Q)
 
-#define CHIP_82S123(n) setup.register_dev(NETLIB_NAME_STR_S(PROM_82S123_DIP), n);
+// The PROMs of the 82S123 type (K4, SYNC_E5) drive TTL inputs only, which
+// read a disabled output high: the open collector model drives them high
+// while CE-bar is high.
+#define CHIP_82S23(n) \
+	setup.register_dev(NETLIB_NAME_STR_S(PROM_82S23), #n); \
+	ALIAS(n.1, n.O0) ALIAS(n.2, n.O1) ALIAS(n.3, n.O2) ALIAS(n.4, n.O3) \
+	ALIAS(n.5, n.O4) ALIAS(n.6, n.O5) ALIAS(n.7, n.O6) ALIAS(n.8, n.GND) \
+	ALIAS(n.9, n.O7) ALIAS(n.10, n.A0) ALIAS(n.11, n.A1) ALIAS(n.12, n.A2) \
+	ALIAS(n.13, n.A3) ALIAS(n.14, n.A4) ALIAS(n.15, n.CEQ) ALIAS(n.16, n.VCC)
+
 #define CHIP_82S129(n) setup.register_dev(NETLIB_NAME_STR_S(PROM_74S287_DIP), n);
 #define CHIP_82S115(n) setup.register_dev(NETLIB_NAME_STR_S(PROM_82S115_DIP), n);
 
-// DM9312 on the lean model, pins as the DIP
+// DM9312 on NETDEV_ATARI_SCOREMUX, pins as the DIP
 #define CHIP_9312(n) \
-	setup.register_dev(NETLIB_NAME_STR_S(TTL_9312_LEAN), #n); \
+	setup.register_dev(pstring(atari_ttl::SCORE_MUX), #n); \
 	ALIAS(n.1, n.D0) ALIAS(n.2, n.D1) ALIAS(n.3, n.D2) ALIAS(n.4, n.D3) \
 	ALIAS(n.5, n.D4) ALIAS(n.6, n.D5) ALIAS(n.7, n.D6) ALIAS(n.8, n.GND) \
 	ALIAS(n.9, n.D7) ALIAS(n.10, n.G) ALIAS(n.11, n.A) ALIAS(n.12, n.B) \
@@ -90,7 +97,7 @@
 // are relative to the instance namespace, including its own V5/GND rails.
 #define VCC "V5", Q
 #define GND "GND", Q
-NETLIST_START(indy4_car)
+static NETLIST_START(indy4_car)
 {
 #define _CARCLOCK "J4", 4
 #define _CARVRESETn "J4", 8
@@ -106,11 +113,6 @@ NETLIST_START(indy4_car)
 #define _CARD3 "D1", 10
 #define _CARD4 "D1", 9
 #define _CARSKIDn "C1", 3
-#define _CARC0 "H3", 14
-#define _CARC1 "H3", 13
-#define _CARC2 "H3", 12
-#define _CARC3 "H3", 11
-#define _CARC4 "J2", 14
 #define _CARL0 "K3", 13
 #define _CARL1 "K3", 12
 #define _CARL2 "K3", 11
@@ -148,8 +150,8 @@ NETLIST_START(indy4_car)
 	CHIP("A3", 7404)
 	CHIP("A4", 7490)
 	CHIP("B4", 7492)
-	// B3: NE555 with the speed D/A driving its current source, see nld_ne555_da.hxx
-	setup.register_dev("NE555_DA", "B3");
+	// B3: NE555 with the speed D/A driving its current source, see the NOTE at the top of the file
+	setup.register_dev(pstring(atari_ttl::MOTOR_555), "B3");
 	ALIAS(B3.3, B3.Q)
 	ALIAS(B3.4, B3.RESET)
 	TTL_INPUT(B3_RESET, 1) // pin 4 sits on +5 V
@@ -157,7 +159,6 @@ NETLIST_START(indy4_car)
 	NET_C(B3_RESET.GND, GND)
 	NET_C(B3.RESET, B3_RESET.Q)
 	CHIP("B1", 7493)
-	PARAM(B1.A.QA_DELAY, 46)
 	CHIP("B2", 7402)
 	CHIP("C1", 7400)
 	CHIP("C2", 74193)
@@ -173,35 +174,23 @@ NETLIST_START(indy4_car)
 	CHIP("F3", 7402)
 	CHIP("F4", 7406)
 	CHIP("H1", 7400)
-#if INDY4_CAR_SERIALIZER
-	setup.register_dev(NETLIB_NAME_STR_S(TTL_9316_SER), "HC");
-#else
-	setup.register_dev(NETLIB_NAME_STR_S(TTL_9316_X3), "HC");
-#endif
+	// H3/J2/H2 with K2, CAP32 and L2 are HC. The board still connects the
+	// load data, the clear, the PROM address A1..A8, the window strobe and
+	// the outputs; strobe, A0, the select and the data lines are internal.
+	setup.register_dev(pstring(atari_ttl::CAR_SERIALIZER), "HC");
 	ALIAS(H3.2, HC.CLK)
 	ALIAS(H3.1, HC.CLRQ)
-	NET_C(HC.CLRQ, HC.CLRQ2)
 	ALIAS(H3.9, HC.LOADQ)
 	ALIAS(H3.3, HC.A)
 	ALIAS(H3.4, HC.B)
 	ALIAS(H3.5, HC.C)
 	ALIAS(H3.6, HC.D)
-	ALIAS(H3.14, HC.QA0)
-	ALIAS(H3.13, HC.QB0)
-	ALIAS(H3.12, HC.QC0)
-	ALIAS(H3.11, HC.QD0)
 	ALIAS(H3.15, HC.RC0)
-	ALIAS(J2.14, HC.QA1)
-	ALIAS(J2.15, HC.RC1)
 	ALIAS(H2.15, HC.RC2)
 	ALIAS(HC.16, HC.VCC)
 	ALIAS(HC.8, HC.GND)
 	CONNECTION(VCC, "HC", 16)
 	CONNECTION(GND, "HC", 8)
-#if INDY4_CAR_SERIALIZER
-	// K2, CAP32 and L2 are inside HC. The board still connects the PROM
-	// address A1..A8, the window strobe and the two outputs; strobe,
-	// A0, the select and the data lines are not wired.
 	ALIAS(K2.22, HC.A1)
 	ALIAS(K2.23, HC.A2)
 	ALIAS(K2.1, HC.A3)
@@ -214,38 +203,28 @@ NETLIST_START(indy4_car)
 	ALIAS(L2.15, HC.Y)
 	ALIAS(L2.14, HC.YQ)
 	PARAM(HC.ROM, "003186.p6")
-	// HC delivers the signals inside the block on local nets. The clock
-	// comes straight from the crystal, so TC and TF stay unused.
-	NET_CSTR("HC.T", "HC.T_I")
-	NET_CSTR("HC.TS", "HC.TS_I")
-	NET_CSTR("HC.TG", "HC.TG_I")
-	NET_CSTR("HC.TC", "HC.TC_I")
-	NET_CSTR("HC.TF", "HC.TF_I")
-#endif
+	// SYNC_C2.8 rises tPLH 22 ns after the crystal falls; J4.4 rises 49.9 ns
+	// later (half period 34.9 ns + 15 ns) and stays high for 34.9 ns.
+	PARAM(HC.CLK_DELAY, 49.9)
+	PARAM(HC.CLK_HIGH, 34.9)
 
-	CHIP("H4", 7404) // 7414 schmitt modeled with analog inputs; plain inverter keeps the 14MHz counter clock net pure logic
+	// H4 is a 7414. Its inputs are modelled as logic inputs: as Schmitt
+	// triggers they would put the 14 MHz clock of the pixel flip-flop into
+	// the analog solver.
+	CHIP("H4", 7404)
+	NET_C(HC.CLKQ, H4.5)
 	CHIP("J1", 74107)
 	CHIP("J3", 7404)
 	CHIP("J4", 7404)
 	CHIP("K1", 7410)
-#if !INDY4_CAR_SERIALIZER
-	CHIP_82S115("K2")
-	PARAM(K2.A.ROM, "003186.p6")
-#endif
 	CHIP("K3", 9316)
-	CHIP_82S123("K4")
-	/* 82S123 outputs float high when CE-bar is high (GO low): manual t19
-	says the disabled PROM's motion code reads all-ones. Gate the
-	always-driven tristate model with CE-bar (J3.2): out = O | !GO. */
-	CHIP("K4OA", 7432)
-	CHIP("K4OB", 7432)
-	PARAM(K4.FORCE_TRISTATE_LOGIC, 1)
+	// K4's outputs reach TTL inputs only (J3, K3, F3), which read a
+	// disabled output high: the open collector PROM drives them high while
+	// CE-bar is high.
+	CHIP_82S23(K4)
 	PARAM(K4.ROM, "003187.f7") // ROM 003187
 	CHIP_555_Mono(L1, carl1_555_desc)
 	HINT(L1.5, NC)
-#if !INDY4_CAR_SERIALIZER
-	CHIP_9312(L2)
-#endif
 	CHIP("L3", 9316)
 
 	CONNECTION("J4", 10, "E3", 10)
@@ -343,38 +322,18 @@ NETLIST_START(indy4_car)
 	CONNECTION("CAP27", 2, "J4", 9)
 	CONNECTION("D2", 5, "J3", 1)
 	CONNECTION("J3", 2, "K4", 15)
-	CONNECTION("K4", 1, "K4OA", 1)
-	CONNECTION("J3", 2, "K4OA", 2)
-	CONNECTION("K4", 2, "K4OA", 4)
-	CONNECTION("J3", 2, "K4OA", 5)
-	CONNECTION("K4", 3, "K4OA", 9)
-	CONNECTION("J3", 2, "K4OA", 10)
-	CONNECTION("K4", 4, "K4OA", 12)
-	CONNECTION("J3", 2, "K4OA", 13)
-	CONNECTION("K4", 5, "K4OB", 1)
-	CONNECTION("J3", 2, "K4OB", 2)
-	CONNECTION("K4", 6, "K4OB", 4)
-	CONNECTION("J3", 2, "K4OB", 5)
-	CONNECTION("K4", 7, "K4OB", 9)
-	CONNECTION("J3", 2, "K4OB", 10)
-	CONNECTION("K4", 9, "K4OB", 12)
-	CONNECTION("J3", 2, "K4OB", 13)
-	CONNECTION(VCC, "K4OA", 14)
-	CONNECTION(GND, "K4OA", 7)
-	CONNECTION(VCC, "K4OB", 14)
-	CONNECTION(GND, "K4OB", 7)
 	CONNECTION("D1", 9, "K4", 14)
 	CONNECTION("D1", 10, "K4", 13)
 	CONNECTION("D1", 15, "K4", 12)
 	CONNECTION("D1", 16, "K4", 11)
 	CONNECTION("E2", 6, "K4", 10)
-	CONNECTION("K4OB", 11, "F3", 8)
+	CONNECTION("K4", 9, "F3", 8)
 	CONNECTION("J4", 8, "F3", 9)
-	CONNECTION("K4OB", 8, "F3", 11)
+	CONNECTION("K4", 6, "F3", 11)
 	CONNECTION("J4", 8, "F3", 12)
-	CONNECTION("K4OB", 6, "F3", 5)
+	CONNECTION("K4", 7, "F3", 5)
 	CONNECTION("J4", 8, "F3", 6)
-	CONNECTION("K4OB", 3, "F3", 2)
+	CONNECTION("K4", 5, "F3", 2)
 	CONNECTION("J4", 8, "F3", 3)
 	CONNECTION("F3", 13, "J3", 9)
 	CONNECTION("F3", 1, "H3", 3)
@@ -385,13 +344,13 @@ NETLIST_START(indy4_car)
 	CONNECTION("J4", 6, "H3", 1)
 	CONNECTION("H3", 15, "H1", 2)
 	CONNECTION("H2", 15, "H1", 1)
-	CONNECTION("K4OA", 8, "J3", 3)
-	CONNECTION("K4OA", 6, "J3", 11)
-	CONNECTION("K4OA", 3, "J3", 13)
+	CONNECTION("K4", 3, "J3", 3)
+	CONNECTION("K4", 2, "J3", 11)
+	CONNECTION("K4", 1, "J3", 13)
 	CONNECTION("J3", 12, "K3", 3)
 	CONNECTION("J3", 10, "K3", 4)
 	CONNECTION("J3", 4, "K3", 5)
-	CONNECTION("K4OA", 11, "K3", 6)
+	CONNECTION("K4", 4, "K3", 6)
 	CONNECTION("K1", 8, "K3", 9)
 	CONNECTION("J4", 2, "K3", 2)
 	CONNECTION("J4", 6, "K3", 1)
@@ -408,10 +367,6 @@ NETLIST_START(indy4_car)
 	CONNECTION("L3", 15, "K1", 10)
 	CONNECTION("J1", 6, "K1", 11)
 	CONNECTION("K1", 8, "J4", 13)
-#if !INDY4_CAR_SERIALIZER
-	CONNECTION("H3", 11, "K2", 18)
-	CONNECTION("J2", 14, "K2", 21)
-#endif
 	CONNECTION("K3", 13, "K2", 22)
 	CONNECTION("K3", 12, "K2", 23)
 	CONNECTION("K3", 11, "K2", 1)
@@ -420,23 +375,7 @@ NETLIST_START(indy4_car)
 	CONNECTION("F2", 3, "K2", 4)
 	CONNECTION("F2", 2, "K2", 5)
 	CONNECTION("F2", 6, "K2", 6)
-#if !INDY4_CAR_SERIALIZER
-	CONNECTION("K2", 7, "CAP32", 1)
-	CONNECTION("CAP32", 2, "L2", 1)
-	CONNECTION("K2", 8, "L2", 2)
-	CONNECTION("K2", 9, "L2", 3)
-	CONNECTION("K2", 10, "L2", 4)
-	CONNECTION("K2", 14, "L2", 5)
-	CONNECTION("K2", 15, "L2", 6)
-	CONNECTION("K2", 16, "L2", 7)
-	CONNECTION("K2", 17, "L2", 9)
-#endif
 	CONNECTION("K1", 12, "L2", 10)
-#if !INDY4_CAR_SERIALIZER
-	CONNECTION("H3", 14, "L2", 11)
-	CONNECTION("H3", 13, "L2", 12)
-	CONNECTION("H3", 12, "L2", 13)
-#endif
 	CONNECTION("L2", 15, "J1", 1)
 	CONNECTION("H4", 6, "J1", 12)
 	CONNECTION("L2", 14, "J1", 4)
@@ -493,11 +432,6 @@ NETLIST_START(indy4_car)
 	NETDEV_DELAY(CAP27)
 	NETDEV_PARAMI(CAP27, L_TO_H, 12)
 	NETDEV_PARAMI(CAP27, H_TO_L, 12)
-#if !INDY4_CAR_SERIALIZER
-	NETDEV_DELAY(CAP32)
-	NETDEV_PARAMI(CAP32, L_TO_H, 12)
-	NETDEV_PARAMI(CAP32, H_TO_L, 12)
-#endif
 	CONNECTION(VCC, "E3", 1)
 	CONNECTION(VCC, "E2", 15)
 	CONNECTION(GND, "E2", 1)
@@ -590,18 +524,10 @@ NETLIST_START(indy4_car)
 	CONNECTION(GND, "J4", 7)
 	CONNECTION(VCC, "K1", 14)
 	CONNECTION(GND, "K1", 7)
-#if !INDY4_CAR_SERIALIZER
-	CONNECTION(VCC, "K2", 24)
-	CONNECTION(GND, "K2", 12)
-#endif
 	CONNECTION(VCC, "K3", 16)
 	CONNECTION(GND, "K3", 8)
 	CONNECTION(VCC, "K4", 16)
 	CONNECTION(GND, "K4", 8)
-#if !INDY4_CAR_SERIALIZER
-	CONNECTION(VCC, "L2", 16)
-	CONNECTION(GND, "L2", 8)
-#endif
 	CONNECTION(VCC, "L3", 16)
 	CONNECTION(GND, "L3", 8)
 	HINT(A1.3, NC)
@@ -626,10 +552,6 @@ NETLIST_START(indy4_car)
 	// attract park: free inverter J3 gate3 makes /CARRESET for the OR-gate below
 	CONNECTION(VCC, "J3", 5)
 	HINT(J3.6, NC)
-#if !INDY4_CAR_SERIALIZER
-	CONNECTION(VCC, "K2", 19)
-	CONNECTION(GND, "K2", 20)
-#endif
 	HINT(K3.14, NC)
 	HINT(L3.12, NC)
 	HINT(L3.13, NC)
@@ -654,11 +576,6 @@ NETLIST_START(indy4_car)
 #undef _CARD3
 #undef _CARD4
 #undef _CARSKIDn
-#undef _CARC0
-#undef _CARC1
-#undef _CARC2
-#undef _CARC3
-#undef _CARC4
 #undef _CARL0
 #undef _CARL1
 #undef _CARL2
@@ -692,6 +609,12 @@ NETLIST_START(indy4_car)
 
 NETLIST_START(indy4)
 {
+	atari_ttl::register_carser(setup);
+	atari_ttl::register_creditstore(setup);
+	atari_ttl::register_motor555(setup);
+	atari_ttl::register_playtimer(setup);
+	atari_ttl::register_scoremux(setup);
+
 	SOLVER(Solver, 48000)
 	PARAM(Solver.ACCURACY, 1e-4) // works and is sufficient
 	PARAM(Solver.PARALLEL, 0) // Don't do parallel solvers
@@ -702,6 +625,8 @@ NETLIST_START(indy4)
 	TTL_INPUT(low, 0)
 
 	MAINCLOCK(main_clk, 14318000)
+	// SYNC_C2.C tPLH 22 ns and half a clock period 34.9 ns
+	PARAM(main_clk.OFFSET, 56.9E-9)
 	ALIAS(SYNC_CRYSTAL, main_clk)
 
 #undef VCC
@@ -865,13 +790,11 @@ NETLIST_START(indy4)
 	CHIP("SYNC_D2", 7402)
 	CHIP("SYNC_D3", 7410)
 	CHIP("SYNC_D4", 7493)
-	PARAM(SYNC_D4.A.QA_DELAY, 46)
 	CHIP("SYNC_E2", 7404)
 	CHIP("SYNC_E3", 74107)
 	// V counter upper section: one 7493 (E4) clocked by 8V, producing
 	// 16V (QA), 32V (QB), 64V (QC), 128V (QD).
 	CHIP("SYNC_E4", 7493)
-	PARAM(SYNC_E4.A.QA_DELAY, 46)
 	CONNECTION("SYNC_D4", 11, "SYNC_E4", 14)
 	CONNECTION("SYNC_E4", 12, "SYNC_E4", 1)
 	CONNECTION("SYNC_C3", 6, "SYNC_E4", 2)
@@ -930,13 +853,13 @@ NETLIST_START(indy4)
 	CONNECTION(GND, "SYNC_F4", 13)
 	CONNECTION(GND, "SYNC_F4", 14)
 	CONNECTION(GND, "SYNC_F4", 8)
-	CHIP_82S123("SYNC_E5")
-	PARAM(SYNC_E5.FORCE_TRISTATE_LOGIC, 1)
+	CHIP_82S23(SYNC_E5)
 	PARAM(SYNC_E5.ROM, "005502.e5") // ROM 005502
 	CHIP("SYNC_F3", 74153)
+	// 256x4 82S129; the 0x200-byte ROM dump is overdumped, PROM_74S287 reads the first 0x100 bytes
 	CHIP_82S129("SYNC_F4")
 	PARAM(SYNC_F4.FORCE_TRISTATE_LOGIC, 1)
-	PARAM(SYNC_F4.ROM, "005503.f4") // ROM 005503
+	PARAM(SYNC_F4.ROM, "005503.f4")
 	CHIP("SYNC_F5", 7400)
 	CHIP("SYNC_H2", 9322)
 	CHIP("SYNC_H3", 7427)
@@ -948,14 +871,14 @@ NETLIST_START(indy4)
 	CLOCK_BUFFER_INPUT(9)
 	CLOCK_BUFFER_INPUT(10)
 	CONNECTION("SYNC_B3", 8, "SYNC_A4", 9)
-	NET_CSTR("main_clk.Q", "SYNC_A4" ".2")
+	NET_CSTR("main_clk.Q", "SYNC_A4.2")
 	CONNECTION("SYNC_B3", 8, "SYNC_B4", 9)
 	CONNECTION("SYNC_A4", 15, "SYNC_B4", 7)
-	NET_CSTR("main_clk.Q", "SYNC_B4" ".2")
+	NET_CSTR("main_clk.Q", "SYNC_B4.2")
 	CONNECTION("SYNC_B3", 8, "SYNC_C4", 9)
 	CONNECTION("SYNC_A4", 15, "SYNC_C4", 7)
 	CONNECTION("SYNC_B4", 15, "SYNC_C4", 10)
-	NET_CSTR("main_clk.Q", "SYNC_C4" ".2")
+	NET_CSTR("main_clk.Q", "SYNC_C4.2")
 	CONNECTION("SYNC_A4", 15, "SYNC_B3", 10)
 	CONNECTION("SYNC_C4", 15, "SYNC_B3", 9)
 	CONNECTION("SYNC_E3", 3, "SYNC_A3", 1)
@@ -1023,7 +946,16 @@ NETLIST_START(indy4)
 	CONNECTION("SYNC_B2", 8, "SYNC_B2", 5)
 	CONNECTION("SYNC_C4", 13, "SYNC_B2", 4)
 	CONNECTION("SYNC_D1", 5, "SYNC_C1", 5)
-	CONNECTION("SYNC_D4", 12, "SYNC_C1", 1)
+	// TTL_7400_NAND uses max delays (22 + 15 = 37 ns) while 7493 QA is 18 ns,
+	// creating a 19 ns glitch at SYNC_C1.6 on the falling edge of 512H (vs
+	// ~8 ns on real silicon, below the 74164's 20 ns minimum clock width).
+	// Delaying 1V's rise at SYNC_C1.1 suppresses the glitch without moving
+	// the real COMP RESET CLOCK pulse.
+	NETDEV_DELAY(SYNC_C1_1V_DLY)
+	NETDEV_PARAMI(SYNC_C1_1V_DLY, L_TO_H, 22)
+	NETDEV_PARAMI(SYNC_C1_1V_DLY, H_TO_L, 0)
+	CONNECTION("SYNC_D4", 12, "SYNC_C1_1V_DLY", 1)
+	CONNECTION("SYNC_C1_1V_DLY", 2, "SYNC_C1", 1)
 	CONNECTION("SYNC_D4", 9, "SYNC_C1", 4)
 	CONNECTION("SYNC_B2", 8, "SYNC_C1", 2)
 	CONNECTION("SYNC_C4", 13, "SYNC_H3", 11)
@@ -1116,7 +1048,6 @@ NETLIST_START(indy4)
 	CHIP("SCORE_A1", 74153)
 	CHIP_9312(SCORE_A2)
 	CHIP("SCORE_A3", 7493)
-	PARAM(SCORE_A3.A.QA_DELAY, 46)
 	CHIP("SCORE_A4", 7490)
 	CHIP_9312(SCORE_A5)
 	CHIP("SCORE_A6", 7400)
@@ -1133,7 +1064,6 @@ NETLIST_START(indy4)
 	CHIP("SCORE_D6", 7442) // 9301
 	CHIP("SCORE_E2", 7404)
 	CHIP("SCORE_E3", 7493)
-	PARAM(SCORE_E3.A.QA_DELAY, 46)
 	CHIP("SCORE_E4", 7490)
 	CHIP_9312(SCORE_E5)
 	CHIP("SCORE_E6", 7408)
@@ -1420,14 +1350,12 @@ NETLIST_START(indy4)
 	CHIP("COIN_F5", 7404)
 	CHIP("COIN_H1", 7402)
 	CHIP("COIN_J1", 7493)
-	PARAM(COIN_J1.A.QA_DELAY, 46)
 	CHIP("COIN_K1", 7493)
-	PARAM(COIN_K1.A.QA_DELAY, 46)
-	CHIP_LATCH_INDY4(COIN_DLATCH)
-	CHIP_LATCH_INDY4(COIN_GREEN_LATCH)
-	CHIP_LATCH_INDY4(COIN_CYAN_LATCH)
-	CHIP_LATCH_INDY4(COIN_VIOLET_LATCH)
-	CHIP_LATCH_INDY4(COIN_RED_LATCH)
+	CHIP_CREDIT_STORE(COIN_DLATCH)
+	CHIP_CREDIT_STORE(COIN_GREEN_LATCH)
+	CHIP_CREDIT_STORE(COIN_CYAN_LATCH)
+	CHIP_CREDIT_STORE(COIN_VIOLET_LATCH)
+	CHIP_CREDIT_STORE(COIN_RED_LATCH)
 
 	CONNECTION("COIN_F1", 4, "COIN_DLATCH", 2)
 	CONNECTION("COIN_F1", 2, "COIN_GREEN_LATCH", 2)
@@ -1466,12 +1394,10 @@ NETLIST_START(indy4)
 	CONNECTION("COIN_D5", 10, "COIN_C5", 4)
 	CONNECTION("COIN_F5", 12, "COIN_C5", 1)
 
-	/* Credit latches: pin 1 = active-low SET (ENDGAMEn pulse returns to
-	the no-credit state), pin 2 = active-low RESET (coin/dollar asserts
-	credit), Q powers up SET.
-	E4 = NAND(Qd, Qn): any credit -> E4n=1 -> CREDIT high releases the
-	1 SEC counters K1/J1 (manual t16: coin -> CREDIT -> 8 pulses ->
-	PLAY); PLAY & E4n -> ATTRACTn low = controls enabled. */
+	/* Credit stores, pins 1 = END GAME-bar, 2 = coin pulse, 3 = store:
+	low with credit. E4 = NAND(Qd, Qn): any credit -> E4n=1 -> CREDIT
+	high releases the 1 SEC counters K1/J1 (manual 2.4.1: coin -> CREDIT
+	-> 8 pulses -> PLAY); PLAY & E4n -> ATTRACTn low = controls enabled. */
 	CONNECTION("COIN_H1", 1, "COIN_RED_LATCH", 1)
 	CONNECTION("COIN_H1", 1, "COIN_VIOLET_LATCH", 1)
 	CONNECTION("COIN_H1", 1, "COIN_CYAN_LATCH", 1)
@@ -1555,7 +1481,7 @@ NETLIST_START(indy4)
 	ANALOG_INPUT(V5, 5);
 	setup.register_dev("GNDA", "GND");
 	setup.namespace_pop();
-	CAR_CLOCK_MASTER(GREEN)
+	CAR_CLOCK(GREEN)
 	CONNECTION(_VCLOCKn, "GREEN.J4", 1)
 	CONNECTION(_RT, "GREEN.CAP31", 1)
 	CONNECTION(_BUFFEREDVRESET, "GREEN.CAP27", 1)
@@ -1565,7 +1491,7 @@ NETLIST_START(indy4)
 	ANALOG_INPUT(V5, 5);
 	setup.register_dev("GNDA", "GND");
 	setup.namespace_pop();
-	CAR_CLOCK_SLAVE(CYAN)
+	CAR_CLOCK(CYAN)
 	CONNECTION(_VCLOCKn, "CYAN.J4", 1)
 	CONNECTION(_RT, "CYAN.CAP31", 1)
 	CONNECTION(_BUFFEREDVRESET, "CYAN.CAP27", 1)
@@ -1575,7 +1501,7 @@ NETLIST_START(indy4)
 	ANALOG_INPUT(V5, 5);
 	setup.register_dev("GNDA", "GND");
 	setup.namespace_pop();
-	CAR_CLOCK_SLAVE(VIOLET)
+	CAR_CLOCK(VIOLET)
 	CONNECTION(_VCLOCKn, "VIOLET.J4", 1)
 	CONNECTION(_RT, "VIOLET.CAP31", 1)
 	CONNECTION(_BUFFEREDVRESET, "VIOLET.CAP27", 1)
@@ -1585,7 +1511,7 @@ NETLIST_START(indy4)
 	ANALOG_INPUT(V5, 5);
 	setup.register_dev("GNDA", "GND");
 	setup.namespace_pop();
-	CAR_CLOCK_SLAVE(RED)
+	CAR_CLOCK(RED)
 	CONNECTION(_VCLOCKn, "RED.J4", 1)
 	CONNECTION(_RT, "RED.CAP31", 1)
 	CONNECTION(_BUFFEREDVRESET, "RED.CAP27", 1)
@@ -1690,14 +1616,25 @@ NETLIST_START(indy4)
 	NET_C(COIN4_HI.Q, COIN_B2.2)
 
 
-	/* COIN L1: 1 Hz game clock. Hardware: NE555 astable (R = 220k + 1M pot
-	+ 220k, C = 1uF). The ~1M x 1uF analog network is intractable for the
-	netlist solver (cap stalls mid-charge below the 2/3-Vcc threshold), so a
-	fixed 1 Hz logic clock stands in; the Play Time pot has no effect. */
-	CLOCK(COIN_L1_CLK, 1)
-	NET_C(COIN_L1_CLK.VCC, V5)
-	NET_C(COIN_L1_CLK.GND, GND)
-	NET_C(COIN_L1_CLK.Q, COIN_E1.5)
+	/* COIN L1, the play time: the NE555 astable of the board (R43 220K,
+	R42 1M pot above DIS, R44 220K, C28 1 uF, CR25 at TRIG). PLAYTIME
+	adjusts the pot; the game lasts 136 periods (8 before start, 128 in
+	play: ~76 s to ~181 s). */
+	setup.register_dev(pstring(atari_ttl::PLAY_TIMER), "COIN_L1");
+	ALIAS(COIN_L1.3, COIN_L1.Q)
+	ALIAS(COIN_L1.4, COIN_L1.RESET)
+	ALIAS(COIN_L1.8, COIN_L1.VCC)
+	ALIAS(COIN_L1.1, COIN_L1.GND)
+	CONNECTION(VCC, "COIN_L1", 8)
+	CONNECTION(GND, "COIN_L1", 1)
+	NET_C(COIN_L1.RESET, high.Q)
+	NET_C(COIN_L1.Q, COIN_E1.5)
+	PARAM(COIN_L1.RA, K_OHM(220))   // R43
+	PARAM(COIN_L1.RB, K_OHM(220))   // R44
+	PARAM(COIN_L1.RPOT, M_OHM(1))   // R42, PLAY TIME
+	PARAM(COIN_L1.RPOT_DIS, 0)      // pot sits above DIS pin 7
+	PARAM(COIN_L1.C, U_FARAD(1))    // C28
+	PARAM(COIN_L1.VD, 0.45)         // CR25
 	NET_C(high.VCC, V5)
 	NET_C(high.GND, GND)
 	NET_C(low.VCC, V5)
@@ -1745,9 +1682,9 @@ NETLIST_START(indy4)
 	RES(VID_REF_R,    K_OHM(1.8)) //  1.8k pull-down
 	RES(VID_REF_G,    K_OHM(1.8)) //             1.8k
 	RES(VID_REF_B,    K_OHM(1.8)) //                         1.8k
-	NET_C(VID_WHITE_R.1,  SCORE_TVTEST.AY)
-	NET_C(VID_WHITE_G.1,  SCORE_TVTEST.AY)
-	NET_C(VID_WHITE_B.1,  SCORE_TVTEST.AY)
+	NET_C(VID_WHITE_R.1,  SCORE_C6.8)
+	NET_C(VID_WHITE_G.1,  SCORE_C6.8)
+	NET_C(VID_WHITE_B.1,  SCORE_C6.8)
 	NET_C(VID_CYAN_G.1,   SCORE_H6.4)
 	NET_C(VID_CYAN_B.1,   SCORE_H6.4)
 	NET_C(VID_GREEN_G.1,  SCORE_J6.1)
@@ -1771,12 +1708,7 @@ NETLIST_START(indy4)
 	NET_C(VID_RED_R.2,    VIDEO_R)
 
 
-	TTL_7402_NOR(SYNC_GATE, SYNC_D2.1, SYNC_C3.8)
-	ALIAS(COMPOSITE_SYNC, SYNC_GATE.Q)
-
-	/* score board service jumper, manual region B-2: white-video test select
-	(normal / all-white / dot pattern / all-black); hardwired to normal. */
-	ALIAS(S128H, SYNC_B4.11)
+	ALIAS(COMPOSITE_SYNC, SYNC_D2.10)
 	NETDEV_DELAY(SCORE_CAP08)
 	NETDEV_PARAMI(SCORE_CAP08, L_TO_H, 4)
 	NETDEV_PARAMI(SCORE_CAP08, H_TO_L, 4)
@@ -1800,17 +1732,16 @@ NETLIST_START(indy4)
 	NETDEV_DELAY(COIN_CAP35)
 	NETDEV_PARAMI(COIN_CAP35, L_TO_H, 11531)
 	NETDEV_PARAMI(COIN_CAP35, H_TO_L, 11531)
-	LOGIC_INPUT(TEST_SEL0)
-	LOGIC_INPUT(TEST_SEL1)
-	NET_C(TEST_SEL0.VCC, V5); NET_C(TEST_SEL0.GND, GND)
-	NET_C(TEST_SEL1.VCC, V5); NET_C(TEST_SEL1.GND, GND)
-	TTL_7400_NAND(SCORE_TDOT_NAND, S128H, SYNC_E4.11)
-	TTL_7404_INVERT(SCORE_TDOT, SCORE_TDOT_NAND.Q) // dot grid, gating inferred
-	LOGIC_INPUT(TVTEST_HIGH)
-	LOGIC_INPUT(TVTEST_LOW)
-	NET_C(TVTEST_HIGH.VCC, V5); NET_C(TVTEST_HIGH.GND, GND)
-	NET_C(TVTEST_LOW.VCC, V5); NET_C(TVTEST_LOW.GND, GND)
-	TTL_74153(SCORE_TVTEST, SCORE_C6.8, TVTEST_HIGH, SCORE_TDOT.Q, TVTEST_LOW, TEST_SEL0.Q, TEST_SEL1.Q, TVTEST_LOW)
+	/* score board test jumper (schematic region B-2, manual 2.3): the common
+	point is ground; contact 1 = B6.13 (dot pattern), contact 2 = C6.9 (white
+	screen), contact 3 = B6.11 and the colour gates (normal picture); R3, R2
+	and R1 pull a contact up while the jumper is elsewhere */
+	LOGIC_INPUT(TEST_JMP1)
+	LOGIC_INPUT(TEST_JMP2)
+	LOGIC_INPUT(TEST_JMP3)
+	NET_C(TEST_JMP1.VCC, V5); NET_C(TEST_JMP1.GND, GND)
+	NET_C(TEST_JMP2.VCC, V5); NET_C(TEST_JMP2.GND, GND)
+	NET_C(TEST_JMP3.VCC, V5); NET_C(TEST_JMP3.GND, GND)
 
 	CONNECTION(GND, "SYNC_A4", 3)
 	CONNECTION(GND, "SYNC_A4", 4)
@@ -1891,15 +1822,17 @@ NETLIST_START(indy4)
 	CONNECTION(GND, "SCORE_A2", 6)
 	CONNECTION(VCC, "SCORE_A2", 7)
 	CONNECTION(VCC, "SCORE_A2", 9)
-	CONNECTION(VCC, "SCORE_B6", 13)
-	CONNECTION(VCC, "SCORE_C6", 9)
+	CONNECTION("TEST_JMP1", Q, "SCORE_B6", 13)
+	CONNECTION("TEST_JMP2", Q, "SCORE_C6", 9)
+	// C6.4 and C6.5 carry net P of the drawing; the track reaches the white
+	// video only while it is high
 	CONNECTION(VCC, "SCORE_C6", 5)
 	CONNECTION(VCC, "SCORE_C6", 4)
-	CONNECTION(GND, "SCORE_B6", 11)
-	CONNECTION(GND, "SCORE_J6", 11)
-	CONNECTION(GND, "SCORE_J6", 8)
-	CONNECTION(GND, "SCORE_J6", 3)
-	CONNECTION(GND, "SCORE_H6", 6)
+	CONNECTION("TEST_JMP3", Q, "SCORE_B6", 11)
+	CONNECTION("TEST_JMP3", Q, "SCORE_J6", 11)
+	CONNECTION("TEST_JMP3", Q, "SCORE_J6", 8)
+	CONNECTION("TEST_JMP3", Q, "SCORE_J6", 3)
+	CONNECTION("TEST_JMP3", Q, "SCORE_H6", 6)
 	CONNECTION(VCC, "COIN_C3", 4)
 	CONNECTION(VCC, "COIN_C3", 2)
 	CONNECTION(VCC, "COIN_C2", 1)
@@ -2096,7 +2029,6 @@ NETLIST_START(indy4)
 	HINT(SYNC_C4.11, NC)
 	HINT(SYNC_C4.12, NC)
 	HINT(SYNC_D1.2, NC)
-	HINT(SYNC_D2.10, NC)
 	CONNECTION(VCC, "SYNC_E2", 1)
 	HINT(SYNC_E2.2, NC)
 	CONNECTION(VCC, "SYNC_E2", 3)
@@ -2116,12 +2048,8 @@ NETLIST_START(indy4)
 	CONNECTION(VCC, "SYNC_F3", 5)
 	CONNECTION(VCC, "SYNC_F3", 6)
 	HINT(SYNC_F3.7, NC)
-	HINT(SYNC_F5.3, NC)
 	HINT(SYNC_F5.6, NC)
-	HINT(SYNC_F5.8, NC)
 	HINT(SYNC_F5.11, NC)
-	HINT(SYNC_H5.3, NC)
-	HINT(SYNC_H5.6, NC)
 	HINT(SYNC_H5.8, NC)
 	HINT(SYNC_H5.11, NC)
 	HINT(SYNC_J3.8, NC)
@@ -2273,7 +2201,6 @@ NETLIST_START(indy4)
 	HINT(COIN_C4.4, NC)
 	HINT(COIN_C4.5, NC)
 	HINT(COIN_C4.6, NC)
-	HINT(COIN_D5.4, NC)
 	CONNECTION(VCC, "COIN_D5", 5)
 	HINT(COIN_D5.6, NC)
 	HINT(COIN_D5.8, NC)
@@ -2294,9 +2221,6 @@ NETLIST_START(indy4)
 	CONNECTION(VCC, "COIN_F1", 11)
 	HINT(COIN_F1.12, NC)
 	CONNECTION(VCC, "COIN_F1", 13)
-	HINT(COIN_F5.2, NC)
-	HINT(COIN_F5.4, NC)
-	HINT(COIN_F5.6, NC)
 	HINT(COIN_J1.8, NC)
 	HINT(COIN_J1.9, NC)
 	HINT(COIN_K1.8, NC)

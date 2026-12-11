@@ -1,11 +1,11 @@
 // license:BSD-3-Clause
 // copyright-holders:Andrei I. Holub
 /*
- * nld_9312_lean.hxx
+ * nl_atari_scoremux.cpp
  *
- *  DM9312: One of Eight Line Data Selectors Multiplexers, as a lean
- *  variant of the TTL_9312 truth table device for netlists which are
- *  too slow with the table device.
+ *  NETDEV_ATARI_SCOREMUX: DM9312 One of Eight Line Data Selector for the
+ *  netlists of the Atari Indy 4 and Crash 'n Score boards, where the
+ *  TTL_9312 truth table device is too slow.
  *
  *          +--------------+
  *       D0 |1     ++    16| VCC
@@ -31,22 +31,26 @@
  *
  *  This is not a drop in replacement of TTL_9312. A passive input frees
  *  its driver to sleep, so the two devices keep different drivers awake
- *  and outputs of the surrounding logic can appear at other times. The
- *  netlist using it has to be verified against the table device, atari/
- *  nl_indy4 is frame by frame.
+ *  and outputs of the surrounding logic can appear at other times.
  */
 
-#include "nl_base.h"
+#include "nl_atari_scoremux.h"
+
+#include "netlist/nl_base.h"
+#include "netlist/nl_factory.h"
+#include "netlist/nl_setup.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <initializer_list>
 
-namespace netlist::devices
-{
+namespace netlist::devices {
+namespace {
 
-	NETLIB_OBJECT(9312_lean)
+	NETLIB_OBJECT(scoremux)
 	{
-		NETLIB_CONSTRUCTOR(9312_lean)
+		NETLIB_CONSTRUCTOR(scoremux)
 		, m_D(*this, {"D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7"}, NETLIB_DELEGATE(do_data))
 		, m_A(*this, "A", NETLIB_DELEGATE(do_select))
 		, m_B(*this, "B", NETLIB_DELEGATE(do_select))
@@ -54,28 +58,30 @@ namespace netlist::devices
 		, m_G(*this, "G", NETLIB_DELEGATE(do_select))
 		, m_Y(*this, "Y")
 		, m_YQ(*this, "YQ")
-		, m_sel(*this, "m_sel", 0)
+		, m_sel(*this, "m_sel", UNKNOWN)
 		, m_power_pins(*this)
 		{
 			// sleep while no input listens to an output, as the table device does
-			m_activate = activate_delegate(&NETLIB_NAME(9312_lean)::incdec_active, this);
+			m_activate = activate_delegate(&nld_scoremux::incdec_active, this);
 			set_hint_deactivate(true);
 		}
 
 	private:
 		// the strobe is high: neither a select nor a data input is active
-		static constexpr unsigned NONE = 8;
+		static constexpr std::uint8_t NONE = 8;
 		// the active inputs are not tracked: after reset and asleep all of
 		// them are passive
-		static constexpr unsigned UNKNOWN = 9;
+		static constexpr std::uint8_t UNKNOWN = 9;
 
 		NETLIB_RESETI()
 		{
-			int active_outputs = 0;
+			std::int32_t active_outputs = 0;
 			m_sel = UNKNOWN;
 			for (auto *q : {&m_Y, &m_YQ})
+			{
 				if (q->has_net() && !q->net().core_terms_empty())
 					active_outputs++;
+			}
 			set_active_outputs(active_outputs);
 		}
 
@@ -92,7 +98,7 @@ namespace netlist::devices
 				// device, start with all inputs active and deactivate
 				// the don't cares
 				activate_inputs();
-				const unsigned sel(selected());
+				const std::uint8_t sel(selected());
 				push_outputs(sel < NONE ? m_D[sel]() : 0);
 				deactivate_ignored(sel);
 				m_sel = sel;
@@ -119,13 +125,13 @@ namespace netlist::devices
 				m_C.activate();
 				m_B.activate();
 				m_A.activate();
-				const unsigned sel(selected());
+				const std::uint8_t sel(selected());
 				m_D[sel].activate();
 				push_outputs(m_D[sel]());
 				m_sel = sel;
 				return;
 			}
-			const unsigned sel(selected());
+			const std::uint8_t sel(selected());
 			if (sel != m_sel)
 			{
 				// activate before the input is read: a passive input may
@@ -158,7 +164,7 @@ namespace netlist::devices
 		void inc_active() noexcept
 		{
 			const netlist_time_ext mt(activate_inputs());
-			const unsigned sel(selected());
+			const std::uint8_t sel(selected());
 			const netlist_sig_t y(sel < NONE ? m_D[sel]() : 0);
 			m_Y.set_Q_time(y, mt + NLTIME_FROM_NS(33));
 			m_YQ.set_Q_time(1 - y, mt + (m_G() ? NLTIME_FROM_NS(19) : NLTIME_FROM_NS(28)));
@@ -176,9 +182,9 @@ namespace netlist::devices
 			m_sel = UNKNOWN;
 		}
 
-		unsigned selected() const noexcept
+		std::uint8_t selected() const noexcept
 		{
-			return m_G() ? NONE : (m_A() | (m_B() << 1) | (m_C() << 2));
+			return m_G() ? NONE : static_cast<std::uint8_t>(m_A() | (m_B() << 1) | (m_C() << 2));
 		}
 
 		void push_outputs(netlist_sig_t y)
@@ -204,7 +210,7 @@ namespace netlist::devices
 		}
 
 		// the output does not depend on these inputs
-		void deactivate_ignored(unsigned sel) noexcept
+		void deactivate_ignored(std::uint8_t sel) noexcept
 		{
 			if (sel == NONE)
 			{
@@ -212,9 +218,11 @@ namespace netlist::devices
 				m_B.inactivate();
 				m_A.inactivate();
 			}
-			for (unsigned i = 0; i < NONE; i++)
+			for (std::uint8_t i = 0; i < NONE; i++)
+			{
 				if (i != sel)
 					m_D[i].inactivate();
+			}
 		}
 
 		object_array_t<logic_input_t, 8> m_D;
@@ -227,9 +235,22 @@ namespace netlist::devices
 		logic_output_t m_YQ;
 
 		// the active data input, NONE or UNKNOWN
-		state_var<unsigned> m_sel;
+		state_var<std::uint8_t> m_sel;
 
 		nld_power_pins m_power_pins;
 	};
 
+} // anonymous namespace
 } // namespace netlist::devices
+
+namespace atari_ttl {
+
+void register_scoremux(netlist::nlparse_t &setup)
+{
+	const pstring name(SCORE_MUX);
+	if (!setup.factory().exists(name))
+		setup.factory().add<netlist::devices::NETLIB_NAME(scoremux)>(
+			name, netlist::factory::properties("", PSOURCELOC()));
+}
+
+} // namespace atari_ttl
