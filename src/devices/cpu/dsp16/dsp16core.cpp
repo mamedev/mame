@@ -27,7 +27,8 @@ void dsp16_device_base::core_state::register_save_items(device_t &host)
 	host.save_item(NAME(cache_ptr));
 	host.save_item(NAME(cache_limit));
 	host.save_item(NAME(cache_iterations));
-	host.save_item(NAME(cache));
+	host.save_item(NAME(loop_cache));
+	host.save_item(NAME(rom_data));
 
 	host.save_item(NAME(int_in));
 	host.save_item(NAME(iack_out));

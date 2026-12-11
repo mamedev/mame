@@ -255,9 +255,6 @@ private:
 	recompiler_ptr              m_recompiler;
 	std::unique_ptr<core_state> m_heap_core;
 
-	// execution state
-	u16         m_rom_data;
-
 	// line states
 	u8          m_exm_in;       // internal ROM disabled when low
 

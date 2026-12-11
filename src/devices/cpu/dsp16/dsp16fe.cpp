@@ -663,6 +663,8 @@ bool dsp16_device_base::frontend::describe_cache_loop(std::span<opcode_desc> des
 		opcode_desc &next(descs[i]);
 		next.reset((pcbase & XAAU_I_EXT) | ((pcbase + i) & XAAU_I_MASK), false);
 		next.length = 1U;
+		if ((i + 1) == descs.size())
+			next.set_last_loop_instruction();
 
 		u16 const next_op(read(next, i));
 		next.opcode[0] = next_op;
@@ -791,6 +793,8 @@ bool dsp16_device_base::frontend::describe_cache_loop(std::span<opcode_desc> des
 
 		case 0x19: // F1 ; y = a0 ; x = *pt++[i]
 		case 0x1b: // F1 ; y = a1 ; x = *pt++[i]
+			if (0U < i)
+				descs[i - 1].set_overlap_rom_data_read();
 			if (next_op & 0x000fU)
 				next.set_invalid_opcode();
 			next.set_dau_a_used(BIT(next_op, 12));
@@ -810,6 +814,8 @@ bool dsp16_device_base::frontend::describe_cache_loop(std::span<opcode_desc> des
 			break;
 
 		case 0x1f: // F1 ; y = Y ; x = *pt++[i]
+			if (0U < i)
+				descs[i - 1].set_overlap_rom_data_read();
 			next.set_dau_y_used();
 			next.set_dau_auc_used();
 			next.set_dau_y_modified();
@@ -829,6 +835,15 @@ bool dsp16_device_base::frontend::describe_cache_loop(std::span<opcode_desc> des
 		case 0x1e: // Reserved
 			return false; // not going to get into what happens if you cache ineligible instructions
 		}
+	}
+
+	switch (descs[0].opcode[0] >> 11)
+	{
+	case 0x19: // F1 ; y = a0 ; x = *pt++[i]
+	case 0x1b: // F1 ; y = a1 ; x = *pt++[i]
+	case 0x1f: // F1 ; y = Y ; x = *pt++[i]
+		descs.back().set_overlap_rom_data_read();
+		break;
 	}
 
 	opcode_desc::regmask reqmask;

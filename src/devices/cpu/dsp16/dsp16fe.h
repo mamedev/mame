@@ -29,11 +29,15 @@ public:
 	void set_can_change_modes() { m_can_change_modes = true; }
 	void set_reads_memory() { m_reads_memory = true; }
 	void set_writes_memory() { m_writes_memory = true; }
+	void set_last_loop_instruction() { m_last_loop_instruction = true; }
+	void set_overlap_rom_data_read() { m_overlap_rom_data_read = true; }
 
 	u16 next_pc() const { return (pc & XAAU_I_EXT) | ((pc + length) & XAAU_I_MASK); }
 	bool can_change_modes() const { return m_can_change_modes; }
 	bool reads_memory() const { return m_reads_memory; }
 	bool writes_memory() const { return m_writes_memory; }
+	bool last_loop_instruction() const { return m_last_loop_instruction; }
+	bool overlap_rom_data_read() const { return m_overlap_rom_data_read; }
 
 	void reset(offs_t curpc, bool in_delay_slot)
 	{
@@ -44,6 +48,8 @@ public:
 		m_can_change_modes = false;
 		m_reads_memory = false;
 		m_writes_memory = false;
+		m_last_loop_instruction = false;
+		m_overlap_rom_data_read = false;
 	}
 
 	// check whether registers are used
@@ -235,6 +241,8 @@ private:
 	bool m_can_change_modes;
 	bool m_reads_memory;
 	bool m_writes_memory;
+	bool m_last_loop_instruction;
+	bool m_overlap_rom_data_read;
 };
 
 

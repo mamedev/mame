@@ -245,7 +245,8 @@ dsp16_device_base::recompiler::recompiler(dsp16_device_base &host, u32 flags)
 	m_uml.symbol_add(&m_core->cache_ptr, sizeof(m_core->cache_ptr), "cache_ptr");
 	m_uml.symbol_add(&m_core->cache_limit, sizeof(m_core->cache_limit), "cache_limit");
 	m_uml.symbol_add(&m_core->cache_iterations, sizeof(m_core->cache_iterations), "cache_iterations");
-	m_uml.symbol_add(&m_core->cache, sizeof(m_core->cache), "cache");
+	m_uml.symbol_add(&m_core->loop_cache, sizeof(m_core->loop_cache), "cache");
+	m_uml.symbol_add(&m_core->rom_data, sizeof(m_core->rom_data), "rom_data");
 
 	m_uml.symbol_add(&m_core->int_in, sizeof(m_core->int_in), "int_in");
 	m_uml.symbol_add(&m_core->iack_out, sizeof(m_core->iack_out), "iack_out");
@@ -334,7 +335,7 @@ void dsp16_device_base::recompiler::run()
 			break;
 		case cache::LOAD:
 		case cache::EXECUTE:
-			result = m_uml.execute(*compile_do_loop(!m_core->iack_out ? 0U : 1U, m_core->dau_auc, m_core->cache_pcbase, std::span(&m_core->cache[1], m_core->cache_limit)).second);
+			result = m_uml.execute(*compile_do_loop(!m_core->iack_out ? 0U : 1U, m_core->dau_auc, m_core->cache_pcbase, std::span(&m_core->loop_cache[1], m_core->cache_limit)).second);
 			break;
 		default:
 			throw emu_fatalerror("%s(%s): unhandled cache mode %u", m_host.shortname(), m_host.tag(), u32(m_core->cache_mode));
@@ -620,7 +621,8 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 	else
 	{
 		opcode_desc descriptions[15];
-		m_frontend.describe_cache_loop(std::span(descriptions, opcodes.size()), pcbase, opcodes);
+		if (!m_frontend.describe_cache_loop(std::span(descriptions, opcodes.size()), pcbase, opcodes))
+			throw emu_fatalerror("%s(%s): invalid instruction in cached loop (PC = %04X...%04X)", m_host.shortname(), m_host.tag(), pcbase, (pcbase & XAAU_I_EXT) | ((pcbase + (opcodes.size() - 1)) & XAAU_I_MASK));
 		while (true)
 		{
 			try
@@ -681,20 +683,50 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 		compiler_state loop_compiler(info.mode(), info.auc_value());
 		drcuml_block &block(m_uml.begin_block(8192));
 
+		// reserve label numbers for key points
+		uml::code_label const check_mode(loop_compiler.next_label());
+		uml::code_label const first_iteration(loop_compiler.next_label());
+		uml::code_label const prefetch(loop_compiler.next_label());
+		uml::code_label const loop(loop_compiler.next_label());
+		uml::code_label const final(loop_compiler.next_label());
+
 		// generate depending on loop phase
-		auto const generate =
-				[this, &descriptions, &loop_compiler, &block] (bool redo, bool last, unsigned n)
+		auto const generate_housekeeping =
+				[this, &block, &loop] (bool redo, bool last, opcode_desc const &description)
 				{
-					opcode_desc const &description(descriptions[n]);
+					UML_CALLH(block, *m_step_peripherals);
+					UML_SUB(block, mem(&m_core->icount), mem(&m_core->icount), 1);
+					if (redo && description.last_loop_instruction())
+					{
+						if (!last)
+						{
+							UML_JMPc(block, COND_G, loop);
+							if (description.overlap_rom_data_read())
+								UML_STORE(block, &m_core->rom_data, 0, I5, SIZE_WORD, SCALE_x2);
+							UML_CALLH(block, *m_out_of_cycles);
+						}
+						else
+						{
+							UML_CALLHc(block, COND_LE, *m_out_of_cycles);
+						}
+					}
+				};
+		auto const generate =
+				[this, &loop_compiler, &block, &generate_housekeeping] (bool redo, bool last, opcode_desc const &description)
+				{
+					if (description.invalid_opcode())
+					{
+						UML_EXH(block, *m_status_exit, EXEC_INVALID_OPCODE);
+						return;
+					}
 					u16 const opcode(description.opcode[0]);
-					opcode_desc const &next(descriptions[((n + 1) < descriptions.size()) ? (n + 1) : 0U]);
 					switch (opcode >> 11)
 					{
 					case 0x04: // F1 ; Y = a1[l]
 					case 0x1c: // F1 ; Y = a0[l]
 						{
 							if (redo && !last)
-								generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
+								generate_overlapped_rom_data_read(loop_compiler, block, description);
 							generate_step_cycle(loop_compiler, block, false);
 							u16 const a(BIT(~opcode, 14));
 							if (loop_compiler.auc_sat(a))
@@ -718,15 +750,15 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 							generate_yaau_postmodify(loop_compiler, block, &description, opcode, false);
 							generate_f1(loop_compiler, block, description);
 							if (redo || !last)
-								generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
+								generate_housekeeping(redo, last, description);
 						}
 						break;
 					case 0x06: // F1 ; Y
 						generate_f1(loop_compiler, block, description);
 						generate_yaau_postmodify(loop_compiler, block, &description, opcode, true);
 						if (redo && !last)
-							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
-						generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
+							generate_overlapped_rom_data_read(loop_compiler, block, description);
+						generate_housekeeping(redo, last, description);
 						break;
 					case 0x07: // F1 ; aT[l] = Y
 						{
@@ -747,17 +779,17 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 							}
 							generate_yaau_postmodify(loop_compiler, block, &description, opcode, false);
 							if (redo && !last)
-								generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
-							generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
+								generate_overlapped_rom_data_read(loop_compiler, block, description);
+							generate_housekeeping(redo, last, description);
 						}
 						break;
 					case 0x0c: // Y = R
 						generate_step_cycle(loop_compiler, block, false);
 						generate_yaau_write_r(loop_compiler, block, &description, opcode);
 						if (redo && !last)
-							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
+							generate_overlapped_rom_data_read(loop_compiler, block, description);
 						if (redo || !last)
-							generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
+							generate_housekeeping(redo, last, description);
 						break;
 					case 0x0f: // R = Y
 						generate_yaau_read(loop_compiler, block, opcode);
@@ -771,26 +803,26 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 							if (((opcode >> 2) & 0x0003U) != op_r(opcode))
 								generate_yaau_postmodify(loop_compiler, block, &description, opcode, false);
 							if (redo && !last)
-								generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
+								generate_overlapped_rom_data_read(loop_compiler, block, description);
 							generate_step_cycle(loop_compiler, block, false);
 							if (redo || !last)
-								generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
+								generate_housekeeping(redo, last, description);
 						}
 						break;
 					case 0x13: // if CON F2
 						generate_if_con_f2(loop_compiler, block, description);
 						if (redo && !last)
-							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
-						generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
+							generate_overlapped_rom_data_read(loop_compiler, block, description);
+						generate_housekeeping(redo, last, description);
 						break;
 					case 0x14: // F1 : Y = y[l]
 						generate_f1(loop_compiler, block, description);
 						if (redo && !last)
-							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
+							generate_overlapped_rom_data_read(loop_compiler, block, description);
 						generate_step_cycle(loop_compiler, block, false);
 						generate_yaau_write_y(loop_compiler, block, &description, opcode);
 						if (redo || !last)
-							generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
+							generate_housekeeping(redo, last, description);
 						break;
 					case 0x16: // F1 ; x = Y
 						generate_f1(loop_compiler, block, description);
@@ -798,8 +830,8 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 						UML_STORE(block, &m_core->dau_x, 0, I1, SIZE_WORD, SCALE_x2);
 						generate_yaau_postmodify(loop_compiler, block, &description, opcode, false);
 						if (redo && !last)
-							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
-						generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
+							generate_overlapped_rom_data_read(loop_compiler, block, description);
+						generate_housekeeping(redo, last, description);
 						break;
 					case 0x17: // F1 ; y[l] = Y
 						generate_f1(loop_compiler, block, description);
@@ -817,8 +849,8 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 						}
 						generate_yaau_postmodify(loop_compiler, block, &description, opcode, false);
 						if (redo && !last)
-							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
-						generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
+							generate_overlapped_rom_data_read(loop_compiler, block, description);
+						generate_housekeeping(redo, last, description);
 						break;
 					case 0x19: // F1 ; y = a0 ; x = *pt++[i]
 					case 0x1b: // F1 ; y = a1 ; x = *pt++[i]
@@ -835,9 +867,9 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 						generate_xaau_postmodify(loop_compiler, block, opcode, (redo && !last) ? uml::I0 : uml::I2, (redo && !last) ? uml::I1 : uml::I0);
 						UML_STORE(block, &m_core->dau_x, 0, (redo && !last) ? I5 : I1, SIZE_WORD, SCALE_x2);
 						if (redo && !last)
-							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
+							generate_overlapped_rom_data_read(loop_compiler, block, description);
 						if (redo || !last)
-							generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
+							generate_housekeeping(redo, last, description);
 						break;
 					case 0x1f: // F1 ; y = Y ; x = *pt++[i]
 						generate_f1(loop_compiler, block, description);
@@ -856,9 +888,9 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 						generate_xaau_postmodify(loop_compiler, block, opcode, uml::I2, uml::I0);
 						UML_STORE(block, &m_core->dau_x, 0, (redo && !last) ? I5 : I1, SIZE_WORD, SCALE_x2);
 						if (redo && !last)
-							generate_overlapped_rom_data_read(loop_compiler, block, next.opcode[0]);
+							generate_overlapped_rom_data_read(loop_compiler, block, description);
 						if (redo || !last)
-							generate_step_cycle(loop_compiler, block, redo && ((n + 1) == descriptions.size()));
+							generate_housekeeping(redo, last, description);
 						break;
 					default:
 						throw emu_fatalerror("%s(%s): unimplemented instruction %04X in cached loop (PC = %04X)", m_host.shortname(), m_host.tag(), description.opcode[0], description.pc);
@@ -866,11 +898,6 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 				};
 
 		// create the entry points
-		uml::code_label const check_mode(loop_compiler.next_label());
-		uml::code_label const first_iteration(loop_compiler.next_label());
-		uml::code_label const prefetch(loop_compiler.next_label());
-		uml::code_label const loop(loop_compiler.next_label());
-		uml::code_label const final(loop_compiler.next_label());
 		UML_HANDLE(block, *dispatch_entry);
 		UML_MOV(block, I9, 1);
 		UML_JMP(block, check_mode);
@@ -880,21 +907,29 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 		UML_CMP(block, mem(&m_core->cache_mode), cache::LOAD);
 		UML_JMPc(block, COND_E, first_iteration);
 		UML_CMP(block, mem(&m_core->exec_phase), phase::PREFETCH);
-		UML_JMPc(block, COND_NE, loop);
-		UML_MOV(block, mem(&m_core->exec_phase), phase::OP1);
-		UML_JMP(block, prefetch);
+		if (descriptions.back().overlap_rom_data_read())
+		{
+			UML_MOV(block, mem(&m_core->exec_phase), phase::OP1);
+			UML_JMPc(block, COND_E, prefetch);
+			UML_LOAD(block, I5, &m_core->rom_data, 0, SIZE_WORD, SCALE_x2);
+			UML_JMP(block, loop);
+		}
+		else
+		{
+			UML_JMPc(block, COND_NE, loop);
+			UML_MOV(block, mem(&m_core->exec_phase), phase::OP1);
+			UML_JMP(block, prefetch);
+		}
 		UML_LABEL(block, first_iteration);
 
 		// compile the first iteration of a do loop
 		if (descriptions.back().pio_pioc_modified())
 			loop_compiler.set_update_int_enable(std::nullopt);
-		for (unsigned i = 0; descriptions.size() > i; ++i)
+		for (opcode_desc const &description : descriptions)
 		{
-			bool const last((descriptions.size() - 1) == i);
-			u16 const next_pc((pcbase & XAAU_I_EXT) | ((pcbase + i + 1) & XAAU_I_MASK));
 			if (m_host.debugger_enabled())
 			{
-				UML_MOV(block, I0, (pcbase & XAAU_I_EXT) | ((pcbase + i) & XAAU_I_MASK));
+				UML_MOV(block, I0, description.pc);
 				UML_STORE(block, &m_core->st_pcbase, 0, I0, SIZE_WORD, SCALE_x2);
 				UML_DEBUG(block, I0);
 			}
@@ -906,32 +941,43 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 					UML_MOV(block, mem(&m_core->int_enable[0]), mem(&m_core->int_enable[1]));
 			}
 			loop_compiler.int_enable_updated();
-			generate_update_pc(loop_compiler, block, next_pc);
-			generate(false, last, i);
+			generate_update_pc(loop_compiler, block, description.next_pc());
+			generate(false, description.last_loop_instruction(), description);
 		}
 		UML_SUB(block, mem(&m_core->cache_iterations), mem(&m_core->cache_iterations), 1);
 		UML_MOV(block, mem(&m_core->cache_mode), cache::EXECUTE);
 
 		// generate overlapped read for the first instruction
 		UML_LABEL(block, prefetch);
-		generate_overlapped_rom_data_read(loop_compiler, block, descriptions[0].opcode[0]);
-		generate_step_cycle(loop_compiler, block, true);
+		generate_overlapped_rom_data_read(loop_compiler, block, descriptions.back());
+		UML_CALLH(block, *m_step_peripherals);
+		UML_SUB(block, mem(&m_core->icount), mem(&m_core->icount), 1);
+		if (descriptions.back().overlap_rom_data_read())
+		{
+			UML_JMPc(block, COND_G, loop);
+			UML_STORE(block, &m_core->rom_data, 0, I5, SIZE_WORD, SCALE_x2);
+			UML_CALLH(block, *m_out_of_cycles);
+		}
+		else
+		{
+			UML_CALLHc(block, COND_LE, *m_out_of_cycles);
+		}
 
 		// compile subsequent loop iterations
 		loop_compiler.set_registers_unknown();
 		if (descriptions.back().pio_pioc_modified())
 			loop_compiler.set_update_int_enable(std::nullopt);
 		UML_LABEL(block, loop);
-		for (unsigned i = 0U; descriptions.size() > i; ++i)
+		for (opcode_desc const &description : descriptions)
 		{
-			if (descriptions.size() == (i + 1))
+			if (description.last_loop_instruction())
 			{
 				UML_SUB(block, mem(&m_core->cache_iterations), mem(&m_core->cache_iterations), 1);
 				UML_JMPc(block, COND_Z, final);
 			}
 			if (m_host.debugger_enabled())
 			{
-				UML_MOV(block, I0, (pcbase & XAAU_I_EXT) | ((pcbase + i) & XAAU_I_MASK));
+				UML_MOV(block, I0, description.pc);
 				UML_STORE(block, &m_core->st_pcbase, 0, I0, SIZE_WORD, SCALE_x2);
 				UML_DEBUG(block, I0);
 			}
@@ -943,9 +989,8 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 					UML_MOV(block, mem(&m_core->int_enable[0]), mem(&m_core->int_enable[1]));
 			}
 			loop_compiler.int_enable_updated();
-			generate(true, false, i);
+			generate(true, false, description);
 		}
-		UML_JMP(block, loop);
 		UML_LABEL(block, final);
 
 		// compile the last instruction as though it's outside the loop
@@ -964,7 +1009,7 @@ dsp16_device_base::recompiler::code_handle_pair dsp16_device_base::recompiler::c
 		}
 		loop_compiler.int_enable_updated();
 		UML_MOV(block, mem(&m_core->cache_mode), cache::NONE);
-		generate(true, true, descriptions.size() - 1);
+		generate(true, true, descriptions.back());
 
 		// finish off the function
 		UML_TEST(block, I9, I9);
@@ -1304,7 +1349,7 @@ void dsp16_device_base::recompiler::compile_do(compiler_state &compiler, drcuml_
 	{
 		UML_MOV(block, mem(&m_core->cache_mode), cache::LOAD);
 		for (unsigned i = 0U; ni > i; ++i)
-			UML_STORE(block, &m_core->cache[i + 1], 0, description.cache_descriptions[i].opcode[0], SIZE_WORD, SCALE_x2);
+			UML_STORE(block, &m_core->loop_cache[i + 1], 0, description.cache_descriptions[i].opcode[0], SIZE_WORD, SCALE_x2);
 		UML_STORE(block, &m_core->cache_pcbase, 0, next_pc, SIZE_WORD, SCALE_x1);
 		uml::code_handle *const loop_entry(compile_do_loop(compiler, description.cache_descriptions).first);
 		UML_MOV(block, mem(&m_core->cache_limit), ni);
@@ -1771,16 +1816,12 @@ void dsp16_device_base::recompiler::generate_step_cycle(compiler_state &compiler
 		UML_CALLHc(block, COND_LE, *m_out_of_cycles);
 }
 
-void dsp16_device_base::recompiler::generate_overlapped_rom_data_read(compiler_state &compiler, drcuml_block &block, u16 opcode)
+void dsp16_device_base::recompiler::generate_overlapped_rom_data_read(compiler_state &compiler, drcuml_block &block, opcode_desc const &description)
 {
-	switch (opcode >> 11)
+	if (description.overlap_rom_data_read())
 	{
-	case 0x19: // F1 ; y = a0 ; x = *pt++[i]
-	case 0x1b: // F1 ; y = a1 ; x = *pt++[i]
-	case 0x1f: // F1 ; y = Y ; x = *pt++[i]
 		UML_LOAD(block, I0, &m_core->xaau_pt, 0, SIZE_WORD, SCALE_x2);
 		UML_READ(block, I5, I0, SIZE_WORD, SPACE_PROGRAM);
-		break;
 	}
 }
 

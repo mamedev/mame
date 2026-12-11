@@ -115,7 +115,7 @@ private:
 	// common operations
 	void generate_update_pc(compiler_state &compiler, drcuml_block &block, uml::parameter value);
 	void generate_step_cycle(compiler_state &compiler, drcuml_block &block, bool check_cycles);
-	void generate_overlapped_rom_data_read(compiler_state &compiler, drcuml_block &block, u16 opcode);
+	void generate_overlapped_rom_data_read(compiler_state &compiler, drcuml_block &block, opcode_desc const &description);
 	uml::parameter generate_get_r(compiler_state &compiler, drcuml_block &block, u16 opcode);
 	void generate_set_r(compiler_state &compiler, drcuml_block &block, u16 opcode);
 	void generate_f1(compiler_state &compiler, drcuml_block &block, opcode_desc const &description);
