@@ -8174,10 +8174,11 @@ static INPUT_PORTS_START( war3cb )
 	PORT_DIPSETTING(    0x08, "64" )
 	PORT_DIPSETTING(    0x04, "80" )
 	PORT_DIPSETTING(    0x00, "99" )
-	PORT_DIPNAME( 0x10, 0x00, "Double Up Enable" )      PORT_DIPLOCATION("DSW1:5")
-	PORT_DIPSETTING(    0x10, DEF_STR( Off ) )
-	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
-	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW1:6" )  // only for visual test $5BEB
+	PORT_DIPNAME( 0x30, 0x20, "Double Up Type" )        PORT_DIPLOCATION("DSW1:5,6")
+	PORT_DIPSETTING(    0x30, "No Double Up" )
+	PORT_DIPSETTING(    0x20, "Reels Type" )
+	PORT_DIPSETTING(    0x10, "Poker Cards" )
+	PORT_DIPSETTING(    0x00, "Fruit Cards" )
 	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW1:7" )  // only for visual test $5BEB
 	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW1:8" )  // only for visual test $5BEB
 
