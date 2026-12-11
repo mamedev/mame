@@ -548,6 +548,7 @@ void lua_engine::initialize_input(sol::table &emu)
 
 	auto ioport_field_live_type = sol().registry().new_usertype<ioport_field_live>("ioport_field_live", sol::no_constructor);
 	ioport_field_live_type["name"] = &ioport_field_live::name;
+	ioport_field_live_type["lockout"] = &ioport_field_live::lockout;
 
 
 	auto input_type_entry_type = sol().registry().new_usertype<input_type_entry>("input_type_entry", sol::no_constructor);
