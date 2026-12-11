@@ -719,7 +719,7 @@ void aica_device::UpdateReg(int reg)
 		case 0x9c: //SCIEB
 		case 0x9d:
 			if (m_udata.data[0x9c / 2] & 0x631)
-				popmessage("AICA: SCIEB enabled %04x, contact MAME/MESSdev",m_udata.data[0x9c / 2]);
+				popmessage("AICA: SCIEB enabled %04x", m_udata.data[0x9c / 2]);
 			break;
 
 		case 0xa4:  //SCIRE
@@ -763,7 +763,7 @@ void aica_device::UpdateReg(int reg)
 		case 0xb4: //MCIEB
 		case 0xb5:
 			if (m_udata.data[0xb4 / 2] & 0x7df)
-				popmessage("AICA: MCIEB enabled %04x, contact MAME/MESSdev",m_udata.data[0xb4 / 2]);
+				popmessage("AICA: MCIEB enabled %04x", m_udata.data[0xb4 / 2]);
 			m_mcieb = m_udata.data[0xb4 / 2];
 			CheckPendingIRQ_SH4();
 			break;
@@ -794,9 +794,12 @@ void aica_device::UpdateRegR(int reg)
 		case 8:
 		case 9:
 			{
-				u16 v=m_udata.data[0x8 / 2];
-				v &= 0xff00;
-				v |= m_MidiStack[m_MidiR];
+				// MIDI input byte and the status flags; nothing is sent out, so the output is always empty
+				u16 v = m_MidiStack[m_MidiR] | 0x0800;
+				if (m_MidiR == m_MidiW)
+					v |= 0x0100;
+				else if (((m_MidiW + 1) & 15) == m_MidiR)
+					v |= 0x0200;
 				m_irq_cb(0);    // cancel the IRQ
 				if (m_MidiR != m_MidiW)
 				{

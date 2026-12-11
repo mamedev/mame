@@ -1647,7 +1647,7 @@ const madam_device::pixc_math_func madam_device::pixc_math_table[4] =
 	&madam_device::pixc_math_useav,
 	&madam_device::pixc_math_pxor,
 	// TODO: not exactly sure how this would work
-//	&madam_device::pixc_math_useav_pxor
+//  &madam_device::pixc_math_useav_pxor
 	&madam_device::pixc_math_pxor
 };
 
@@ -1901,7 +1901,7 @@ std::tuple<u32, u32> madam_device::get_coded_6bpp(u32 ptr, u8 frac)
 
 	// what the PLUT says should be ignored in this
 	return std::make_tuple((plut_data & 0x7fff) | p_mode, ptr);
-//	return std::make_tuple(plut_data, ptr);
+//  return std::make_tuple(plut_data, ptr);
 }
 
 // - sailormn gameplay (DF = 3, used for background shading away from camera)
@@ -1920,7 +1920,7 @@ std::tuple<u32, u32> madam_device::get_coded_8bpp(u32 ptr, u8 frac)
 
 	const u16 src_data = (m_dma8_read_cb(plut_ptr + idx) << 8) | m_dma8_read_cb(plut_ptr + idx + 1);
 
-//	const u16 dst_data = convert_8bpp_alt_multiply(src_data, alt_multiply);
+//  const u16 dst_data = convert_8bpp_alt_multiply(src_data, alt_multiply);
 
 	return std::make_tuple(src_data | (amv_extend << CEL_AMV_SHIFT), ptr + 1);
 }
@@ -2175,7 +2175,7 @@ u32 madam_device::get_pixel_invalid(int x, int y, u16 woffset)
 // - ssf2xj uses this for the 3do logo layer clearance at startup (with Projector rectangle fill)
 u32 madam_device::get_pixel_0bpp_coded_lrform0(int x, int y, u16 woffset)
 {
-//	u32 cel_address = m_cel.source_ptr;
+//  u32 cel_address = m_cel.source_ptr;
 	// assume it would still require a PLUT trip (and probably PLUTA)
 	const u32 plut_address = m_cel.plut_ptr;
 
@@ -2290,7 +2290,7 @@ u32 madam_device::get_pixel_8bpp_coded_lrform0(int x, int y, u16 woffset)
 
 	const u16 src_data = (m_dma8_read_cb(plut_address + plut_data) << 8) + (m_dma8_read_cb(plut_address + plut_data + 1));
 
-//	const u16 dst_data = convert_8bpp_alt_multiply(src_data, alt_multiply);
+//  const u16 dst_data = convert_8bpp_alt_multiply(src_data, alt_multiply);
 
 	return (src_data) | (amv_extend << CEL_AMV_SHIFT);
 }

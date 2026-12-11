@@ -101,7 +101,7 @@ public:
 	//
 	// This chip is still labeled "TS-007-Spy  TOA PLAN" like vfive and batsugun
 	// but the substitution table is different here
-	// 
+	//
 	//////////////////////////////////////////////////////////////////////////////
 
 	// single byte default-opcode

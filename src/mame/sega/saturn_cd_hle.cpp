@@ -181,9 +181,11 @@ void saturn_cd_hle_device::device_reset()
 	cr3 = ('L'<<8) | 'O';
 	cr4 = ('C'<<8) | 'K';
 
-//	cd_stat = CD_STAT_PAUSE;
-//	cd_stat |= CD_STAT_PERI;
-//	cd_next_stat = CD_STAT_PAUSE;
+#if 0
+	cd_stat = CD_STAT_PAUSE;
+	cd_stat |= CD_STAT_PERI;
+	cd_next_stat = CD_STAT_PAUSE;
+#endif
 	// clear, not supposed to be used until actual command issued
 	cd_seek_stat = CD_STAT_BUSY;
 	cur_track = 0xff;
@@ -1002,13 +1004,15 @@ void saturn_cd_hle_device::cmd_play_disc()
 
 	playtype = 0;
 
+#if 0
 	// cdda
-	//if(m_cdrom_image->get_track_type(m_cdrom_image->get_track(cd_curfad)) == cdrom_file::CD_TRACK_AUDIO)
-	//{
-	//	m_cdda->pause_audio(0);
-	//	//m_cdda->start_audio(cd_curfad, fadstoplay);
-	//	//cdda_repeat_count = 0;
-	//}
+	if(m_cdrom_image->get_track_type(m_cdrom_image->get_track(cd_curfad)) == cdrom_file::CD_TRACK_AUDIO)
+	{
+		m_cdda->pause_audio(0);
+		//m_cdda->start_audio(cd_curfad, fadstoplay);
+		//cdda_repeat_count = 0;
+	}
+#endif
 
 	if(play_mode != 0x7f)
 		cdda_maxrepeat = play_mode & 0xf;
@@ -1039,14 +1043,16 @@ void saturn_cd_hle_device::cmd_seek_disc()
 
 		if (temp == 0xffffff)
 		{
+#if 0
 			// TODO: understand the exact condition for pause to standby transition
-			//if (cd_stat == CD_STAT_PAUSE)
-			//{
-			//	cd_fad_seek = 150;
-			//	cd_change_status(CD_STAT_SEEK);
-			//	cd_seek_stat = CD_STAT_STANDBY;
-			//}
-			//else
+			if (cd_stat == CD_STAT_PAUSE)
+			{
+				cd_fad_seek = 150;
+				cd_change_status(CD_STAT_SEEK);
+				cd_seek_stat = CD_STAT_STANDBY;
+			}
+			else
+#endif
 			{
 				// chain a seek over the same position for delaying pausing a bit
 				// - amagishi
@@ -1870,9 +1876,7 @@ void saturn_cd_hle_device::cmd_read_directory()
 {
 	// Read directory entry
 	LOGCMD("%s: Read Directory Entry\n", machine().describe_context());
-//  uint32_t read_dir;
-
-//  read_dir = ((cr3&0xff)<<16)|cr4;
+	//uint32_t read_dir = ((cr3&0xff)<<16)|cr4;
 
 	if((cr3 >> 8) < MAX_FILTERS)
 		cddevice = &filters[cr3 >> 8];
@@ -2135,12 +2139,14 @@ void saturn_cd_hle_device::cd_exec_command()
 		1)
 		LOGCMDV("Command exec %04x %04x %04x %04x %04x (stat %04x)\n", hirqreg, cr1, cr2, cr3, cr4, cd_stat);
 
+#if 0
 	// execute the command even if CD isn't in tray
 	// - BIOS will otherwise draw VDP2 garbage if tray is closed (seen commands: 0x01, 0x75, 0x67)
-	//if(!m_cdrom_image->exists() && ((cr1 >> 8) & 0xff) != 0x00) {
-	//	hirqreg |= (CMOK);
-	//	return;
-	//}
+	if(!m_cdrom_image->exists() && ((cr1 >> 8) & 0xff) != 0x00) {
+		hirqreg |= (CMOK);
+		return;
+	}
+#endif
 
 	switch ((cr1 >> 8) & 0xff)
 	{

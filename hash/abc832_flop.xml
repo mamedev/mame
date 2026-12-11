@@ -38,6 +38,7 @@ license:CC0-1.0
 		<description>ABCUTE Universell Terminalemulator</description>
 		<year>1982</year>
 		<publisher>Sören Tirfing &amp; Kari Dubbelman</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -50,6 +51,7 @@ license:CC0-1.0
 		<description>ABCUTE Universell Terminalemulator (v1.4)</description>
 		<year>1982</year>
 		<publisher>Sören Tirfing &amp; Kari Dubbelman</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -61,7 +63,8 @@ license:CC0-1.0
 	<software name="asm800">
 		<description>asm800</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -73,7 +76,8 @@ license:CC0-1.0
 	<software name="asm800a">
 		<description>asm800 (alt)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -85,8 +89,9 @@ license:CC0-1.0
 	<software name="catext">
 		<description>Extend 800</description>
 		<year>1984</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="usage" value="RUN EXTEND" />
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -98,8 +103,9 @@ license:CC0-1.0
 	<software name="eeprom">
 		<description>EEPROM Programmer</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="usage" value="RUN E" />
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="eeprom_programer" />
@@ -112,7 +118,8 @@ license:CC0-1.0
 	<software name="inprak">
 		<description>Inpräk</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -136,7 +143,8 @@ license:CC0-1.0
 	<software name="llforth">
 		<description>L&amp;L Forth</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -149,6 +157,7 @@ license:CC0-1.0
 		<description>Meny0 v6.03</description>
 		<year>198?</year>
 		<publisher>Luxor</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -160,7 +169,8 @@ license:CC0-1.0
 	<software name="misc1">
 		<description>Miscellanous 1</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -172,7 +182,8 @@ license:CC0-1.0
 	<software name="misc2">
 		<description>Miscellanous 2</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -184,7 +195,8 @@ license:CC0-1.0
 	<software name="misc3">
 		<description>Miscellanous 3</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -197,6 +209,7 @@ license:CC0-1.0
 		<description>Ord 800 v2.3W</description>
 		<year>198?</year>
 		<publisher>P-Data</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -208,7 +221,8 @@ license:CC0-1.0
 	<software name="prod856">
 		<description>Produktion 856</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -220,7 +234,8 @@ license:CC0-1.0
 	<software name="prodtest">
 		<description>PUG programutveckling</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -232,7 +247,8 @@ license:CC0-1.0
 	<software name="snoka">
 		<description>Snoka</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -245,6 +261,7 @@ license:CC0-1.0
 		<description>Systemskiva för ABC850 v6.43</description>
 		<year>198?</year>
 		<publisher>Luxor</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -256,7 +273,8 @@ license:CC0-1.0
 	<software name="syshd">
 		<description>Systemskiva HD v6.43</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -268,7 +286,8 @@ license:CC0-1.0
 	<software name="systrans">
 		<description>Systemskiva Transfor</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -281,6 +300,7 @@ license:CC0-1.0
 		<description>Systemskiva v6.31 för UFD-DOS (alt)</description>
 		<year>198?</year>
 		<publisher>Luxor</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="655360">
@@ -293,6 +313,7 @@ license:CC0-1.0
 		<description>ABC16</description>
 		<year>1985</year>
 		<publisher>MYAB Mikrokonsult</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<!--
@@ -314,6 +335,7 @@ license:CC0-1.0
 		<description>Concurrent-DOS v3.1 för ABC16</description>
 		<year>198?</year>
 		<publisher>MYAB Mikrokonsult</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<!--
@@ -399,6 +421,8 @@ license:CC0-1.0
 		<description>Concurrent-DOS v4.1 för ABC16</description>
 		<year>198?</year>
 		<publisher>MYAB Mikrokonsult</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
+
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="137544">
 				<rom name="disk007.imd" size="137544" crc="f08b9876" sha1="9331b3d3cf2eaf1144d5dc5524346391dd32eb4a"/>
@@ -411,6 +435,7 @@ license:CC0-1.0
 		<year>1986</year>
 		<publisher>Luxor</publisher>
 		<sharedfeat name="requirement" value="pr:teletex800"/>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="TELETEXT 800 V1.33" />
@@ -466,6 +491,7 @@ license:CC0-1.0
 		<description>Kronstat v2.1</description>
 		<year>198?</year>
 		<publisher>ABC-klubben</publisher>
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop" interface="floppy_5_25">
 			<dataarea name="flop" size="186394">
@@ -479,6 +505,7 @@ license:CC0-1.0
 		<year>198?</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="68 29067-43" />
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop" interface="floppy_5_25">
 			<dataarea name="flop" size="77214">
@@ -492,6 +519,7 @@ license:CC0-1.0
 		<year>198?</year>
 		<publisher>P-Data</publisher>
 		<info name="serial" value="68 20037-56" />
+		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop" interface="floppy_5_25">
 			<dataarea name="flop" size="50916">

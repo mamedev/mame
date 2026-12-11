@@ -8,9 +8,9 @@
 
 /*
 
-	LOAD "$",12
+    LOAD "$",12
 
-	https://mikenaberezny.com/hardware/c64-128/cmd-hd-series/
+    https://mikenaberezny.com/hardware/c64-128/cmd-hd-series/
 
 */
 
@@ -80,7 +80,7 @@ void cmd_hd_device::mem_map(address_map &map)
 	map(0x8000, 0xffff).lr8(NAME([this](offs_t offset) { return m_ram[0x8000 + offset]; })).lw8(NAME([this](offs_t offset, uint8_t data) { if (m_wpram) m_ram[0x8000 + offset] = data; }));
 	map(0x8000, 0x800f).mirror(0x1f0).r(FUNC(cmd_hd_device::via0_r)).w(m_via0, FUNC(via6522_device::write));
 	map(0x8400, 0x840f).mirror(0x1f0).m(m_via1, FUNC(via6522_device::map));
-	map(0x8800, 0x8803).mirror(0x1fc).rw(m_ppi, FUNC(i8255_device::read), FUNC(i8255_device::write));
+	map(0x8800, 0x8803).mirror(0x1fc).rw(FUNC(cmd_hd_device::ppi_r), FUNC(cmd_hd_device::ppi_w));
 	map(0x8c00, 0x8c0f).mirror(0x1f0).rw(m_rtc, FUNC(rtc72421_device::read), FUNC(rtc72421_device::write));
 	map(0x8e00, 0x8eff).lw8(NAME([this](offs_t offset, uint8_t data) { m_ram[0x8e00 + offset] = data; }));
 	map(0x8f00, 0x8fff).lw8(NAME([this](offs_t offset, uint8_t data) { ttl_w(data); m_ram[0x8f00 + offset] = data; }));
@@ -93,14 +93,14 @@ uint8_t cmd_hd_device::via0_pa_r()
 
 	    bit     description
 
-	    0		AUX DATA IN
-	    1		
-	    2		AUX CLK IN
+	    0       AUX DATA IN
+	    1
+	    2       AUX CLK IN
 	    3
 	    4
-	    5		
-	    6		SB RESET IN
-	    7		AUX ATN
+	    5
+	    6       SB RESET IN
+	    7       AUX ATN
 
 	*/
 
@@ -117,13 +117,13 @@ void cmd_hd_device::via0_pa_w(uint8_t data)
 
 	    bit     description
 
-	    0		
-	    1		AUX DATA OUT
-	    2		
-	    3		AUX CLK OUT
+	    0
+	    1       AUX DATA OUT
+	    2
+	    3       AUX CLK OUT
 	    4
-	    5		SB RESET ENA
-	    6		
+	    5       SB RESET ENA
+	    6
 	    7
 
 	*/
@@ -145,14 +145,14 @@ uint8_t cmd_hd_device::via0_pb_r()
 
 	    bit     description
 
-	    0		DATA IN
-	    1		
-	    2		CLK IN
+	    0       DATA IN
+	    1
+	    2       CLK IN
 	    3
 	    4
-	    5		
-	    6		
-	    7		ATN IN
+	    5
+	    6
+	    7       ATN IN
 
 	*/
 
@@ -171,14 +171,14 @@ void cmd_hd_device::via0_pb_w(uint8_t data)
 
 	    bit     description
 
-	    0		
-	    1		DATA OUT
+	    0
+	    1       DATA OUT
 	    2
-	    3		CLK OUT
-	    4		_ATN ACK
-	    5		FST DIR
-	    6		_ATN OUT
-	    7		
+	    3       CLK OUT
+	    4       _ATN ACK
+	    5       FST DIR
+	    6       _ATN OUT
+	    7
 
 	*/
 
@@ -249,14 +249,14 @@ uint8_t cmd_hd_device::via1_pb_r()
 
 	    bit     description
 
-	    0		C/_D
-	    1		MSG
-	    2		I/_O
+	    0       C/_D
+	    1       MSG
+	    2       I/_O
 	    3
 	    4
-	    5		BSY
-	    6		ACK IN
-	    7		REQ
+	    5       BSY
+	    6       ACK IN
+	    7       REQ
 
 	*/
 
@@ -280,14 +280,14 @@ void cmd_hd_device::via1_pb_w(uint8_t data)
 
 	    bit     description
 
-	    0		
-	    1		
+	    0
+	    1
 	    2
-	    3		BDIRIN
-	    4		SEL OUT
+	    3       BDIRIN
+	    4       SEL OUT
 	    5
 	    6
-	    7		
+	    7
 
 	*/
 
@@ -314,15 +314,30 @@ void cmd_hd_device::via1_cb2_w(int state)
 	// FORCE
 }
 
+uint8_t cmd_hd_device::ppi_r(offs_t offset)
+{
+	if (!cmdpar_sample_ready())
+		return 0xff;
+
+	return m_ppi->read(offset);
+}
+
+void cmd_hd_device::ppi_w(offs_t offset, uint8_t data)
+{
+	if (!cmdpar_sample_ready())
+		return;
+
+	m_ppi->write(offset, data);
+}
+
 uint8_t cmd_hd_device::ppi_pa_r()
 {
-	// RamLink parallel data PD0-7
-	return 0xff;
+	return cmdpar_data_r();
 }
 
 void cmd_hd_device::ppi_pa_w(uint8_t data)
 {
-	// RamLink parallel data PD0-7
+	cmdpar_data_w(data);
 }
 
 uint8_t cmd_hd_device::ppi_pb_r()
@@ -330,23 +345,28 @@ uint8_t cmd_hd_device::ppi_pb_r()
 	/*
 	    bit     description
 
-	    0		PRDY IN
-	    1		_PBSW8
-	    2		_PBSW9
-	    3		_PBWRP
-	    4		SCSI SEL IN
-	    5		PEXT IN
-	    6		PCLK IN
-	    7		PATN
+	    0       PRDY IN
+	    1       _PBSW8
+	    2       _PBSW9
+	    3       _PBWRP
+	    4       SCSI SEL IN
+	    5       PEXT IN
+	    6       PCLK IN
+	    7       PATN
 
 	*/
 
 	u32 const ctrl = m_scsi_bus->ctrl_r();
+	u8 const lines = cmdpar_lines_r();
 	u8 data = 0;
 
+	if (!(lines & PRDY)) data |= 1 << 0;
 	data |= (m_pb->read() & 0x07) << 1;
 
 	if (ctrl & S_SEL) data |= 1 << 4;
+	if (!(lines & PEXT)) data |= 1 << 5;
+	if (!(lines & PCLK)) data |= 1 << 6;
+	if (!(lines & PATN)) data |= 1 << 7;
 
 	return data;
 }
@@ -356,14 +376,14 @@ void cmd_hd_device::ppi_pc_w(uint8_t data)
 	/*
 	    bit     description
 
-	    0		ROMOS
-	    1		_ALTMAP
-	    2		SCSI ATN OUT
-	    3		SCSI RST OUT
-	    4		SCSI BSY OUT
-	    5		_PEXT OUT
-	    6		_PCLK OUT
-	    7		_PRDY OUT
+	    0       ROMOS
+	    1       _ALTMAP
+	    2       SCSI ATN OUT
+	    3       SCSI RST OUT
+	    4       SCSI BSY OUT
+	    5       _PEXT OUT
+	    6       _PCLK OUT
+	    7       _PRDY OUT
 
 	*/
 
@@ -372,6 +392,30 @@ void cmd_hd_device::ppi_pc_w(uint8_t data)
 	m_ram_view.select(BIT(data, 1));
 
 	m_scsi_bus->ctrl_w(m_scsi_refid, (BIT(data, 2) ? S_ATN : 0) | (BIT(data, 3) ? S_RST : 0) | (BIT(data, 4) ? S_BSY : 0), S_ATN|S_RST|S_BSY);
+
+	m_ppi_pc = data;
+
+	update_prdy(!(cmdpar_lines_r() & PATN));
+}
+
+void cmd_hd_device::cmdpar_lines_changed(u8 lines, u8 old)
+{
+	int const patn = !(lines & PATN);
+
+	if (patn && (old & PATN) && BIT(m_ppi_pc, 7))
+		m_prdy_ff = 1;
+
+	update_prdy(patn);
+}
+
+void cmd_hd_device::update_prdy(int patn)
+{
+	if (!BIT(m_ppi_pc, 7))
+		m_prdy_ff = 0;
+
+	bool const prdy = !BIT(m_ppi_pc, 7) || (patn && m_prdy_ff);
+
+	cmdpar_lines_w((prdy ? 0 : PRDY) | (BIT(m_ppi_pc, 6) ? PCLK : 0) | (BIT(m_ppi_pc, 5) ? PEXT : 0) | PATN);
 }
 
 void cmd_hd_device::ttl_w(uint8_t data)
@@ -380,14 +424,14 @@ void cmd_hd_device::ttl_w(uint8_t data)
 
 	    bit     description
 
-	    0		_ACTLED
-	    1		_ERRLED
-	    2		_SW8LED
-	    3		_SW9LED
-	    4		PARITY
-	    5		_WPRAM
-	    6		_GEOLED
-	    7		_WRPLED
+	    0       _ACTLED
+	    1       _ERRLED
+	    2       _SW8LED
+	    3       _SW9LED
+	    4       PARITY
+	    5       _WPRAM
+	    6       _GEOLED
+	    7       _WRPLED
 
 	*/
 
@@ -427,13 +471,13 @@ void cmd_hd_device::device_add_mconfig(machine_config &config)
 	m_via1->writepb_handler().set(FUNC(cmd_hd_device::via1_pb_w));
 	m_via1->ca2_handler().set(FUNC(cmd_hd_device::via1_ca2_w));
 	m_via1->cb2_handler().set(FUNC(cmd_hd_device::via1_cb2_w));
-	
+
 	I8255A(config, m_ppi, 0);
 	m_ppi->in_pa_callback().set(FUNC(cmd_hd_device::ppi_pa_r));
 	m_ppi->out_pa_callback().set(FUNC(cmd_hd_device::ppi_pa_w));
 	m_ppi->in_pb_callback().set(FUNC(cmd_hd_device::ppi_pb_r));
 	m_ppi->out_pc_callback().set(FUNC(cmd_hd_device::ppi_pc_w));
-	
+
 	RTC72421(config, m_rtc, XTAL(32'768));
 
 	auto &sasi(NSCSI_BUS(config, "sasi"));
@@ -483,6 +527,7 @@ ioport_constructor cmd_hd_device::device_input_ports() const
 cmd_hd_device::cmd_hd_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
 	device_t(mconfig, CMD_HD, tag, owner, clock),
 	device_cbm_iec_interface(mconfig, *this),
+	device_cmd_parallel_interface(mconfig, *this),
 	nscsi_device_interface(mconfig, *this),
 	m_maincpu(*this, M6502_TAG),
 	m_via0(*this, M6522_1_TAG),
@@ -505,7 +550,7 @@ cmd_hd_device::cmd_hd_device(const machine_config &mconfig, const char *tag, dev
 void cmd_hd_device::device_start()
 {
 	m_ack_clear_timer = timer_alloc(FUNC(cmd_hd_device::clear_ack_tick), this);
-	
+
 	m_leds[LED_PWR] = 1;
 
 	// state saving
@@ -522,6 +567,8 @@ void cmd_hd_device::device_start()
 	save_item(NAME(m_ack_ff));
 	save_item(NAME(m_romos));
 	save_item(NAME(m_wpram));
+	save_item(NAME(m_ppi_pc));
+	save_item(NAME(m_prdy_ff));
 }
 
 
@@ -534,7 +581,7 @@ void cmd_hd_device::device_reset()
 	m_scsi_bus->ctrl_wait(m_scsi_refid, S_BSY|S_RST|S_REQ, S_ALL);
 
 	m_ram_view.select(0);
-	
+
 	m_romos = 1;
 	m_wpram = 1;
 }
@@ -605,7 +652,7 @@ void cmd_hd_device::scsi_ctrl_changed()
 		m_ack_clear_timer->adjust(attotime::zero);
 	}
 }
-	
+
 TIMER_CALLBACK_MEMBER(cmd_hd_device::clear_ack_tick)
 {
 	m_scsi_bus->ctrl_w(m_scsi_refid, 0, S_ACK);

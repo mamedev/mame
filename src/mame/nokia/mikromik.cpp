@@ -170,7 +170,7 @@ NOKIA 9923204 C
 |                                                                                   |
 |        CAPS  A   S   D   F   G   H   J   K   L   Ö   Ä  RETURN  1   2   3         |
 |        LOCK                                                                       |
-|        SHIFT  Z   X   C   V   B   N   M   ,;  .:  -_  SHIFT LF  0       .         |         
+|        SHIFT  Z   X   C   V   B   N   M   ,;  .:  -_  SHIFT LF  0       .         |
 |                                                                                   |
 |                                                                                   |
 |                                                                                   |

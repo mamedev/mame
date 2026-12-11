@@ -1058,8 +1058,8 @@ static void pc1512_isa8_cards(device_slot_interface &device)
 {
 	pc_isa8_cards(device);
 	// Amstrad MC2400 modem card
-    // Amstrad RP4 diagnostic ISA card (PC1512)
-    // Amstrad RP5-2 diagnostic ISA card (PC1512/PC1640)
+	// Amstrad RP4 diagnostic ISA card (PC1512)
+	// Amstrad RP5-2 diagnostic ISA card (PC1512/PC1640)
 }
 
 static void pc1640_isa8_cards(device_slot_interface &device)
@@ -1067,7 +1067,7 @@ static void pc1640_isa8_cards(device_slot_interface &device)
 	pc_isa8_cards(device);
 	device.option_add("mc0109a", ISA8_MC0109A);
 	// Amstrad MC2400 modem card
-    // Amstrad RP5-2 diagnostic ISA card (PC1512/PC1640)
+	// Amstrad RP5-2 diagnostic ISA card (PC1512/PC1640)
 }
 
 static void pc1640_internal_isa8_cards(device_slot_interface &device)
@@ -1197,6 +1197,7 @@ void pc1512_state::pc1512(machine_config &config)
 	AMS40041(config, m_vdu, XTAL(28'636'363));
 	m_vdu->set_screen(SCREEN_TAG);
 	m_vdu->set_show_border_area(true);
+	m_vdu->lk_rd_callback().set_ioport("LK");
 
 	// sound
 	SPEAKER(config, "mono").front_center();

@@ -105,7 +105,7 @@ void athlonxp_device::device_reset()
 	m_cpu_version = REG32(EDX);
 
 	// see FEATURE_FLAGS enum for bit names
-	m_feature_flags = 0x0383fbff;
+	m_feature_flags = 0x0383fbff - FF_SEP; // disable sysenter/sysexit until supported
 
 	CHANGE_PC(m_eip);
 }
@@ -186,6 +186,16 @@ int athlonxp_device::address_mode(offs_t address)
 	if ((m_memory_ranges_1m[address >> 12] & (1 << (3 + wr))) != 0)
 		return 0;
 	return 1;
+}
+
+bool athlonxp_device::memory_translate(int spacenum, int intention, offs_t &address, address_space *&target_space)
+{
+	target_space = &space(spacenum);
+	bool ret = true;
+	if (spacenum != AS_IO)
+		ret = i386_translate_address(intention, true, &address, nullptr);
+	address &= m_a20_mask;
+	return ret;
 }
 
 u32 athlonxp_device::debug_read_memory(offs_t offset, u32 mask)

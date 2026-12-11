@@ -10,22 +10,18 @@
 
 #pragma once
 
-#include "jag_blitter.h"
-
 #include "bus/generic/slot.h"
 #include "cpu/jaguar/jaguar.h"
-#include "imagedev/cdromimg.h"
 #include "imagedev/snapquik.h"
 #include "machine/eepromser.h"
 #include "machine/nvram.h"
 #include "machine/vt83c461.h"
 #include "sound/dac.h"
 
-#include "screen.h"
 #include "emupal.h"
+#include "screen.h"
 
-#include "cdrom.h"
-
+#include "jaguar_butch.h"
 
 #ifndef ENABLE_SPEEDUP_HACKS
 #define ENABLE_SPEEDUP_HACKS 1
@@ -43,7 +39,6 @@ public:
 		: driver_device(mconfig, type, tag)
 		, m_maincpu(*this, "maincpu")
 		, m_gpu(*this, "gpu")
-		, m_blitter(*this, "blitter")
 		, m_dsp(*this, "dsp")
 		, m_ldac(*this, "ldac")
 		, m_rdac(*this, "rdac")
@@ -127,7 +122,6 @@ protected:
 	// devices
 	required_device<cpu_device> m_maincpu;
 	required_device<jaguargpu_cpu_device> m_gpu;
-	required_device<jag_blitter_device> m_blitter;
 	required_device<jaguardsp_cpu_device> m_dsp;
 	required_device<dac_word_interface> m_ldac;
 	required_device<dac_word_interface> m_rdac;
@@ -332,7 +326,7 @@ private:
 	void blitter_x1800x01_xxxxxx_xxxxxx(uint32_t command, uint32_t a1flags, uint32_t a2flags);
 
 protected:
-	// TODO: protected because reused (differently) by jaguarcd
+	// TODO: move in cart space
 	optional_device<eeprom_serial_93cxx_device> m_eeprom;
 private:
 	optional_device<vt83c461_device> m_ide;
@@ -345,7 +339,7 @@ class jaguarcd_state : public jaguar_state
 public:
 	jaguarcd_state(const machine_config &mconfig, device_type type, const char *tag)
 		: jaguar_state(mconfig, type, tag)
-		, m_cdrom(*this, "cdrom")
+		, m_butch(*this, "butch")
 		, m_cd_bios(*this, "cdbios")
 	{
 	}
@@ -358,10 +352,8 @@ protected:
 	virtual void machine_reset() override ATTR_COLD;
 
 private:
-	uint16_t butch_regs_r16(offs_t offset);
+	uint16_t butch_regs_r16(offs_t offset, uint16_t mem_mask = ~0);
 	void butch_regs_w16(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
-	uint32_t butch_regs_r(offs_t offset, uint32_t mem_mask = ~0);
-	void butch_regs_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 
 	uint32_t cd_bios_r(address_space &space, offs_t offset);
 
@@ -369,13 +361,8 @@ private:
 	void jagcd_gpu_dsp_map(address_map &map) ATTR_COLD;
 
 	// devices
-	required_device<cdrom_image_device> m_cdrom;
+	required_device<jagcd_butch_device> m_butch;
 	required_region_ptr<uint16_t> m_cd_bios;
-
-	uint32_t m_butch_regs[0x40/4]{};
-	uint32_t m_butch_cmd_response[0x102]{};
-	uint8_t m_butch_cmd_index = 0U;
-	uint8_t m_butch_cmd_size = 0U;
 };
 
 #endif // MAME_ATARI_JAGUAR_H

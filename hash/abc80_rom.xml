@@ -9,7 +9,7 @@ license:CC0-1.0
 		<!-- Scandia Metric FD2 -->
 		<description>ABC-DOS</description>
 		<year>19??</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 
 		<part name="rom" interface="abc80_dos">
 			<dataarea name="rom" size="0x1000">
@@ -22,7 +22,7 @@ license:CC0-1.0
 		<!-- ABC 830 -->
 		<description>ABC-DOS DD</description>
 		<year>19??</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 
 		<part name="rom" interface="abc80_dos">
 			<dataarea name="rom" size="0x1000">
@@ -35,7 +35,7 @@ license:CC0-1.0
 		<!-- ABC 830 -->
 		<description>UFD-DOS v.20</description>
 		<year>19??</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 
 		<part name="rom" interface="abc80_dos">
 			<dataarea name="rom" size="0x1000">
@@ -47,7 +47,7 @@ license:CC0-1.0
 	<software name="iec">
 		<description>IEC option 4027 v1.02.4b</description>
 		<year>19??</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 
 		<part name="rom" interface="abc80_iec">
 			<dataarea name="rom" size="0x400">
@@ -59,7 +59,7 @@ license:CC0-1.0
 	<software name="printer">
 		<description>Printer option 9704</description>
 		<year>19??</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 
 		<part name="rom" interface="abc80_prn">
 			<dataarea name="rom" size="0x400">
@@ -71,7 +71,7 @@ license:CC0-1.0
 	<software name="printera" cloneof="printer">
 		<description>Printer option 9704 0.1</description>
 		<year>19??</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 
 		<part name="rom" interface="abc80_prn">
 			<dataarea name="rom" size="0x400">

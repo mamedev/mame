@@ -61,9 +61,9 @@ static const struct
 	int x, y;
 } cdi220_lcd_indicators[] =
 {
-	{ 0x2000, "MUTE",					2, LCD_SIDE_Y0 },
-	{ 0x0004, "PAUSE",					2, LCD_SIDE_Y1 },
-	{ 0x1000, "PLAY",					2, LCD_SIDE_Y2 },
+	{ 0x2000, "MUTE",                   2, LCD_SIDE_Y0 },
+	{ 0x0004, "PAUSE",                  2, LCD_SIDE_Y1 },
+	{ 0x1000, "PLAY",                   2, LCD_SIDE_Y2 },
 	{ 0x0400, "FTS",          LCD_DIGIT_X,           6 },
 	{ 0x0100, "COMPACT DISC", LCD_RIGHT_X, LCD_SIDE_Y0 },
 	{ 0x0200, "INTERACTIVE",  LCD_RIGHT_X, LCD_SIDE_Y1 },
@@ -72,7 +72,7 @@ static const struct
 	// TODO: Unused indicator lights. If these are drawn, there is an unknown behavior.
 	{ 0x0001, "ONE",      0, 0 },
 	{ 0x0002, "TWO",      0, 0 },
-	{ 0x0008, "FOUR",	  0, 0 },
+	{ 0x0008, "FOUR",     0, 0 },
 	{ 0x0010, "FIVE",     0, 0 },
 	{ 0x0020, "SIX",      0, 0 },
 	{ 0x0040, "SEVEN",    0, 0 },
@@ -198,7 +198,7 @@ void cdi220_lcd::draw(bitmap_rgb32& bitmap, const rectangle& bounds)
 	}
 
 	// Draws a small or big triangle
-	const uint16_t play_data = (lcd_state[7 * 2] << 8)	| lcd_state[7 * 2 + 1];
+	const uint16_t play_data = (lcd_state[7 * 2] << 8)  | lcd_state[7 * 2 + 1];
 	bool upper = BIT(play_data, 7);
 	bool lower = BIT(play_data, 6);
 	if (upper || lower)

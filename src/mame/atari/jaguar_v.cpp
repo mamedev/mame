@@ -165,10 +165,6 @@
 
 #define ENABLE_BORDERS      0
 
-// use the new version in jag_blitter.cpp/.h if 0
-#define USE_LEGACY_BLITTER  1
-
-
 
 // interrupts to main CPU:
 //  0 = video (on the VI scanline)
@@ -561,7 +557,6 @@ void jaguar_state::blitter_run()
 
 uint32_t jaguar_state::blitter_r(offs_t offset, uint32_t mem_mask)
 {
-#if USE_LEGACY_BLITTER
 	switch (offset)
 	{
 		// $f02238
@@ -589,15 +584,11 @@ uint32_t jaguar_state::blitter_r(offs_t offset, uint32_t mem_mask)
 				logerror("%s:Blitter read register @ F022%02X\n", machine().describe_context(), offset * 4);
 			return 0;
 	}
-	#else
-	return m_blitter->iobus_r(offset, mem_mask);
-	#endif
 }
 
 
 void jaguar_state::blitter_w(offs_t offset, uint32_t data, uint32_t mem_mask)
 {
-#if USE_LEGACY_BLITTER
 	COMBINE_DATA(&m_blitter_regs[offset]);
 	if ((offset == B_CMD) && ACCESSING_BITS_0_15)
 	{
@@ -617,9 +608,6 @@ void jaguar_state::blitter_w(offs_t offset, uint32_t data, uint32_t mem_mask)
 
 
 	LOGMASKED(LOG_BLITTER_WRITE, "%s:Blitter write register @ F022%02X = %08X\n", machine().describe_context(), offset * 4, data);
-#else
-	m_blitter->iobus_w(offset, data, mem_mask);
-#endif
 }
 
 

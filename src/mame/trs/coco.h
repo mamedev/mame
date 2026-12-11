@@ -139,7 +139,7 @@ protected:
 	virtual void machine_reset() override ATTR_COLD;
 
 	emu_timer *m_joy_timer;
- 	TIMER_CALLBACK_MEMBER(joy_timer_callback);
+	TIMER_CALLBACK_MEMBER(joy_timer_callback);
 
 	// accessors
 	pia6821_device &pia_0() { return *m_pia_0; }

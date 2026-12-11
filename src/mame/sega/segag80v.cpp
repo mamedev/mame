@@ -483,16 +483,89 @@ void segag80v_state::main_portmap(address_map &map)
 	map(0xfc, 0xfc).portr("FC");
 }
 
-// not derived from schematics
-void segag80v_state::spacfurybl_speech_prg_map(address_map &map) // TODO: everything
+
+/*************************************
+ *
+ *  Advisor (Italian bootleg) speech board
+ *
+ *  Z80 + TMS5100, speech data in two EPROMs addressed by a counter loaded by the Z80.
+ *  Everything here is derived from the Z80 code, not from schematics.
+ *
+ *************************************/
+
+void spacfurybl_state::machine_start()
+{
+	segag80v_state::machine_start();
+
+	save_item(NAME(m_speech_strobe));
+	save_item(NAME(m_speech_addr));
+	save_item(NAME(m_speech_bit));
+}
+
+void spacfurybl_state::speech_command_w(u8 data)
+{
+	// the main CPU writes the command, then writes it again with bit 7 set: latch it on the bit 7 rising edge
+	if (BIT(data, 7) && !m_speech_strobe)
+		m_speechlatch->write(data);
+
+	m_speech_strobe = BIT(data, 7);
+}
+
+u8 spacfurybl_state::speech_status_r()
+{
+	// bit 7: TMS5100 talk status (active low), polled after a TEST TALK command
+	// other bits aren't used by the code
+	return BIT(m_tms->ctl_r(), 0) ? 0x00 : 0x80;
+}
+
+void spacfurybl_state::speech_addr_hi_w(u8 data)
+{
+	m_speech_addr = (m_speech_addr & 0x00ff) | (data << 8);
+	m_speech_bit = 0;
+}
+
+void spacfurybl_state::speech_addr_lo_w(u8 data)
+{
+	m_speech_addr = (m_speech_addr & 0xff00) | data;
+	m_speech_bit = 0;
+}
+
+void spacfurybl_state::tms_ctl_w(u8 data)
+{
+	// D0 and D1 are inverted, D0 drives both CTL2 and CTL8, D1 drives CTL4 (same arrangement as cvs.cpp).
+	// This way the code issues RESET (3), SPEAK (2) and TEST TALK (0).
+	u8 const d0 = BIT(~data, 0);
+	u8 const d1 = BIT(~data, 1);
+
+	m_tms->ctl_w((d0 << 3) | (d1 << 2) | (d0 << 1));
+}
+
+int spacfurybl_state::speech_data_r()
+{
+	// data is read LSB first
+	int const bit = BIT(m_speechdata[m_speech_addr & (m_speechdata.length() - 1)], m_speech_bit);
+
+	m_speech_bit = (m_speech_bit + 1) & 7;
+	if (!m_speech_bit)
+		m_speech_addr++;
+
+	return bit;
+}
+
+void spacfurybl_state::speech_prg_map(address_map &map)
 {
 	map(0x0000, 0x03ff).rom();
 	map(0x0800, 0x087f).ram();
 }
 
-void segag80v_state::spacfurybl_speech_io_map(address_map &map) // TODO: everything
+void spacfurybl_state::speech_io_map(address_map &map)
 {
 	map.global_mask(0xff);
+	map(0x00, 0x00).r(m_speechlatch, FUNC(generic_latch_8_device::read));
+	map(0x01, 0x01).rw(FUNC(spacfurybl_state::speech_status_r), FUNC(spacfurybl_state::speech_addr_hi_w));
+	map(0x02, 0x02).w(FUNC(spacfurybl_state::speech_addr_lo_w));
+	map(0x04, 0x04).w(FUNC(spacfurybl_state::tms_ctl_w));
+	map(0x08, 0x08).lw8(NAME([this] (u8 data) { m_tms->pdc_w(BIT(data, 0)); }));
 }
 
 /*************************************
@@ -929,15 +1002,21 @@ void segag80v_state::spacfury(machine_config &config)
 	SEGA_SPEECH_BOARD(config, "speech").add_route(ALL_OUTPUTS, "speaker", 1.0);
 }
 
-void segag80v_state::spacfurybl(machine_config &config)
+void spacfurybl_state::spacfurybl(machine_config &config)
 {
 	g80v_base(config);
 
-	z80_device &speechcpu(Z80(config, "speechcpu", 15.46848_MHz_XTAL / 4)); // divider not verified
-	speechcpu.set_addrmap(AS_PROGRAM, &segag80v_state::spacfurybl_speech_prg_map);
-	speechcpu.set_addrmap(AS_IO, &segag80v_state::spacfurybl_speech_io_map);
+	Z80(config, m_speechcpu, 15.46848_MHz_XTAL / 4); // divider not verified
+	m_speechcpu->set_addrmap(AS_PROGRAM, &spacfurybl_state::speech_prg_map);
+	m_speechcpu->set_addrmap(AS_IO, &spacfurybl_state::speech_io_map);
+	// TODO: NMI queues all the phrases (test button?), not hooked up
 
-	TMS5100(config, "tms5100", 640'000).add_route(ALL_OUTPUTS, "speaker", 0.5); // clock not verified TODO: hook up
+	GENERIC_LATCH_8(config, m_speechlatch);
+	m_speechlatch->data_pending_callback().set_inputline(m_speechcpu, 0);
+
+	TMS5100(config, m_tms, 640'000); // clock not verified
+	m_tms->data().set(FUNC(spacfurybl_state::speech_data_r));
+	m_tms->add_route(ALL_OUTPUTS, "speaker", 0.5);
 
 	SPACE_FURY_AUDIO(config, m_g80_audio).add_route(ALL_OUTPUTS, "speaker", 1.0);
 }
@@ -1203,7 +1282,7 @@ ROM_START( spacfurybl )
 	ROM_REGION( 0x400, "speechcpu", 0 )
 	ROM_LOAD( "advsp_u16.u16", 0x0000, 0x0400, CRC(cb4f9737) SHA1(4ad61b1611560479308b602342279aee34cd7d09) ) // on 1047-B PCB
 
-	ROM_REGION( 0x2000, "tms5100", 0 )
+	ROM_REGION( 0x2000, "speechdata", 0 )
 	ROM_LOAD( "advsp_u4.u4", 0x0000, 0x1000, CRC(805a070e) SHA1(187e09b9866d3aab9fbfa3e253b27854bd7417b7) ) // on 1047-B PCB
 	ROM_LOAD( "advsp_u3.u3", 0x1000, 0x1000, CRC(155d8269) SHA1(3e8ea22a3d169c270d6f914db9e027f609a0b174) ) // "
 
@@ -1409,7 +1488,7 @@ void segag80v_state::init_spacfury()
 	iospace.install_write_handler(0x3e, 0x3f, write8sm_delegate(*m_g80_audio, FUNC(spacfury_audio_device::write)));
 }
 
-void segag80v_state::init_spacfurybl()
+void spacfurybl_state::init_spacfurybl()
 {
 	init_waitstates();
 
@@ -1417,6 +1496,7 @@ void segag80v_state::init_spacfurybl()
 	m_decrypt = segag80_security(0);
 
 	address_space &iospace = m_maincpu->space(AS_IO);
+	iospace.install_write_handler(0x38, 0x38, write8smo_delegate(*this, FUNC(spacfurybl_state::speech_command_w)));
 	iospace.install_write_handler(0x3e, 0x3f, write8sm_delegate(*m_g80_audio, FUNC(spacfury_audio_device::write)));
 }
 
@@ -1493,16 +1573,16 @@ void segag80v_state::init_startrek()
  *
  *************************************/
 
-//    YEAR, NAME,       PARENT,   MACHINE,    INPUT,    STATE           INIT,            MONITOR,                     COMPANY,             FULLNAME,FLAGS
-GAME( 1981, elim2,      0,        elim2,      elim2,    segag80v_state, init_elim2,      ORIENTATION_FLIP_Y,          "Gremlin",           "Eliminator (2 Players, set 1)", 0 )
-GAME( 1981, elim2a,     elim2,    elim2,      elim2,    segag80v_state, init_elim2,      ORIENTATION_FLIP_Y,          "Gremlin",           "Eliminator (2 Players, set 2)", 0 )
-GAME( 1981, elim2c,     elim2,    elim2,      elim2c,   segag80v_state, init_elim2,      ORIENTATION_FLIP_Y,          "Gremlin",           "Eliminator (2 Players, cocktail)", 0 )
-GAME( 1981, elim4,      elim2,    elim2,      elim4,    segag80v_state, init_elim4,      ORIENTATION_FLIP_Y,          "Gremlin",           "Eliminator (4 Players)", 0 )
-GAME( 1981, elim4p,     elim2,    elim2,      elim4,    segag80v_state, init_elim4,      ORIENTATION_FLIP_Y,          "Gremlin",           "Eliminator (4 Players, prototype)", 0 )
-GAME( 1981, spacfury,   0,        spacfury,   spacfury, segag80v_state, init_spacfury,   ORIENTATION_FLIP_Y,          "Sega",              "Space Fury (revision C)", 0 )
-GAME( 1981, spacfurya,  spacfury, spacfury,   spacfury, segag80v_state, init_spacfury,   ORIENTATION_FLIP_Y,          "Sega",              "Space Fury (revision A)", 0 )
-GAME( 1981, spacfuryb,  spacfury, spacfury,   spacfury, segag80v_state, init_spacfury,   ORIENTATION_FLIP_Y,          "Sega",              "Space Fury (revision B)", 0 )
-GAME( 1981, spacfurybl, spacfury, spacfurybl, spacfury, segag80v_state, init_spacfurybl, ORIENTATION_FLIP_Y,          "bootleg (Rumiano)", "Advisor (Italian bootleg of Space Fury)", MACHINE_IMPERFECT_SOUND ) // TODO: hook up TMS5100 speech
-GAME( 1982, zektor,     0,        zektor,     zektor,   segag80v_state, init_zektor,     ORIENTATION_FLIP_Y,          "Sega",              "Zektor (revision B)", 0 )
-GAME( 1982, tacscan,    0,        tacscan,    tacscan,  segag80v_state, init_tacscan,    ORIENTATION_FLIP_X ^ ROT270, "Sega",              "Tac/Scan", 0 )
-GAME( 1982, startrek,   0,        startrek,   startrek, segag80v_state, init_startrek,   ORIENTATION_FLIP_Y,          "Sega",              "Star Trek", 0 )
+//    YEAR, NAME,       PARENT,   MACHINE,    INPUT,    STATE             INIT,            MONITOR,                     COMPANY,             FULLNAME,FLAGS
+GAME( 1981, elim2,      0,        elim2,      elim2,    segag80v_state,   init_elim2,      ORIENTATION_FLIP_Y,          "Gremlin",           "Eliminator (2 Players, set 1)", 0 )
+GAME( 1981, elim2a,     elim2,    elim2,      elim2,    segag80v_state,   init_elim2,      ORIENTATION_FLIP_Y,          "Gremlin",           "Eliminator (2 Players, set 2)", 0 )
+GAME( 1981, elim2c,     elim2,    elim2,      elim2c,   segag80v_state,   init_elim2,      ORIENTATION_FLIP_Y,          "Gremlin",           "Eliminator (2 Players, cocktail)", 0 )
+GAME( 1981, elim4,      elim2,    elim2,      elim4,    segag80v_state,   init_elim4,      ORIENTATION_FLIP_Y,          "Gremlin",           "Eliminator (4 Players)", 0 )
+GAME( 1981, elim4p,     elim2,    elim2,      elim4,    segag80v_state,   init_elim4,      ORIENTATION_FLIP_Y,          "Gremlin",           "Eliminator (4 Players, prototype)", 0 )
+GAME( 1981, spacfury,   0,        spacfury,   spacfury, segag80v_state,   init_spacfury,   ORIENTATION_FLIP_Y,          "Sega",              "Space Fury (revision C)", 0 )
+GAME( 1981, spacfurya,  spacfury, spacfury,   spacfury, segag80v_state,   init_spacfury,   ORIENTATION_FLIP_Y,          "Sega",              "Space Fury (revision A)", 0 )
+GAME( 1981, spacfuryb,  spacfury, spacfury,   spacfury, segag80v_state,   init_spacfury,   ORIENTATION_FLIP_Y,          "Sega",              "Space Fury (revision B)", 0 )
+GAME( 1981, spacfurybl, spacfury, spacfurybl, spacfury, spacfurybl_state, init_spacfurybl, ORIENTATION_FLIP_Y,          "bootleg (Rumiano)", "Advisor (Italian bootleg of Space Fury)", MACHINE_IMPERFECT_SOUND ) // speech timings to be verified
+GAME( 1982, zektor,     0,        zektor,     zektor,   segag80v_state,   init_zektor,     ORIENTATION_FLIP_Y,          "Sega",              "Zektor (revision B)", 0 )
+GAME( 1982, tacscan,    0,        tacscan,    tacscan,  segag80v_state,   init_tacscan,    ORIENTATION_FLIP_X ^ ROT270, "Sega",              "Tac/Scan", 0 )
+GAME( 1982, startrek,   0,        startrek,   startrek, segag80v_state,   init_startrek,   ORIENTATION_FLIP_Y,          "Sega",              "Star Trek", 0 )

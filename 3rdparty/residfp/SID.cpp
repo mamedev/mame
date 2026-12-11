@@ -138,13 +138,14 @@ constexpr int BUS_TTL_6581 = 0x01d00;
 constexpr int BUS_TTL_8580 = 0xa2000;
 //@}
 
-// Clamp parameter in [0,1] range
-double clamp(double param)
+// Clamp parameter in defined range
+template<typename T, int min, int max>
+T clamp(T param)
 {
 #ifdef HAVE_CXX17
-     return std::clamp(param, 0.0, 1.0);
+     return std::clamp(param, (T)min, (T)max);
 #else
-     return std::max(std::min(param, 1.0), 0.0);
+     return std::max(std::min(param, (T)max), (T)min);
 #endif
 }
 
@@ -174,19 +175,19 @@ SID::~SID()
 
 void SID::setFilter6581Curve(double filterCurve)
 {
-    p->filterCurve6581 = clamp(filterCurve);
+    p->filterCurve6581 = clamp<double, 0, 1>(filterCurve);
     filter6581->setFilterCurve(filterCurve);
 }
 
 void SID::setFilter6581Range(double adjustment)
 {
-    p->filterRange6581 = clamp(adjustment);
+    p->filterRange6581 = clamp<double, 0, 1>(adjustment);
     filter6581->setFilterRange(adjustment);
 }
 
 void SID::setFilter8580Curve(double filterCurve)
 {
-    p->filterCurve8580 = clamp(filterCurve);
+    p->filterCurve8580 = clamp<double, 0, 1>(filterCurve);
     filter8580->setFilterCurve(filterCurve);
 }
 
@@ -194,12 +195,6 @@ void SID::enableFilter(bool enable)
 {
     filter6581->enable(enable);
     filter8580->enable(enable);
-}
-
-void SID::enableOld6581caps(bool enable)
-{
-    p->old6581caps = enable;
-    filter6581->enableOldCaps(enable);
 }
 
 void SID::voiceSync(bool sync)
@@ -627,20 +622,37 @@ void SID::setPaddle(uint8_t x, uint8_t y)
 
 void SID::setDacLeakage(double level)
 {
-    dacLeakage = clamp(level);
+    dacLeakage = clamp<double, 0, 1>(level);
     setChipModel(model);
 }
 
 void SID::setOffset6581(double offset)
 {
     // TODO determine a reasonable range
-    offset_6581 = 0x380 + static_cast<unsigned int>((1. - clamp(offset)) * 0x200);
+    offset_6581 = 0x380 + static_cast<unsigned int>((1. - clamp<double, 0, 1>(offset)) * 0x200);
     setChipModel(model);
 }
 
 void SID::setDCBRes(double res)
 {
-    externalFilter.setExtResistance(clamp(res));
+    externalFilter.setExtResistance(clamp<double, 0, 1>(res));
+}
+
+void SID::set6581caps(CapsType type)
+{
+    p->caps6581 = type;
+    filter6581->setCaps(type);
+}
+
+void SID::enableStrongPS(bool enable)
+{
+    for (int i = 0; i < 3; i++)
+        voice[i].wave()->setStrongPS(enable);
+}
+
+void SID::setNoiseLevel(int level)
+{
+    m_noise.setLevel(clamp<int, 0, 8>(level));
 }
 
 } // namespace reSIDfp

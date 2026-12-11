@@ -5043,7 +5043,7 @@ license:CC0-1.0
 	<software name="latnhngm">
 		<description>The Latin Hangman (Revision 1004)</description>
 		<year>1983</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="usage" value="Runs on any Apple ][ with 32K." />
 		<sharedfeat name="compatibility" value="A2,A2P,A2E,A2EE,A2C,A2GS" />
 		<!-- Dump released: 2020-04-11 -->

@@ -106855,7 +106855,7 @@ license:CC0-1.0
 	<software name="mc_98_nes">
 		<description>98 in 1 (NES)</description>
 		<year>19??</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="NES APU (RP2A03)"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 menu.vgz" />
@@ -115169,7 +115169,7 @@ license:CC0-1.0
 	<software name="mc_fcy54_nes">
 		<description>Famicom Yarou 54 (NES)</description>
 		<year>19??</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="NES APU (RP2A03)"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 menu.vgz" />
@@ -133942,7 +133942,7 @@ license:CC0-1.0
 	<software name="mc_sh300_nes">
 		<description>Super HIK 300 in 1 (NES)</description>
 		<year>19??</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="NES APU (RP2A03)"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 menu.vgz" />
@@ -187868,7 +187868,7 @@ license:CC0-1.0
 	<software name="emerfant_pc">
 		<description>Emerald Fantasy 2 (IBM PC AT)</description>
 		<year>1997</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="Adlib/OPL2 (YM3812)"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 title theme.vgz" />
@@ -238537,7 +238537,7 @@ license:CC0-1.0
 	<software name="mc_fcya1_nes">
 		<description>Famicom Yarou Vol. 1 (NES)</description>
 		<year>19??</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="NES APU (RP2A03)"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 menu.vgz" />
@@ -244903,7 +244903,7 @@ license:CC0-1.0
 	<software name="sonic3d5_gb">
 		<description>Sonic 3D Blast 5 (Nintendo Game Boy)</description>
 		<year>1997</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="Game Boy DMG (LR35902)"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 title screen.vgz" />
@@ -263192,7 +263192,7 @@ license:CC0-1.0
 	<software name="formula1_x68">
 		<description>Formula X (Sharp X68000)</description>
 		<year>1992</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="YM2151"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 get the glory.vgz" />
@@ -309986,7 +309986,7 @@ license:CC0-1.0
 	<software name="bugslife_md">
 		<description>A Bug's Life (GEN/MD)</description>
 		<year>2000</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="YM2612"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 - title.vgz" />
@@ -331981,7 +331981,7 @@ license:CC0-1.0
 	<software name="funcar_md">
 		<description>Fun Car Rally (Beta) (GEN/MD)</description>
 		<year>1993</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="SN76496, YM2612"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 - title theme.vgz" />
@@ -345980,7 +345980,7 @@ license:CC0-1.0
 	<software name="mmprfe_md">
 		<description>Mighty Morphin Power Rangers - The Fighting Edition (GEN/MD)</description>
 		<year>199?</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="YM2612"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 - title screen.vgz" />
@@ -353452,7 +353452,7 @@ license:CC0-1.0
 	<software name="pokemon2_md">
 		<description>Pocket Monster 2 (GEN/MD)</description>
 		<year>2001</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="YM2612"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 - title theme, ending theme.vgz" />
@@ -357785,7 +357785,7 @@ license:CC0-1.0
 	<software name="rockmnx3_md">
 		<description>Rockman X3 (GEN/MD)</description>
 		<year>199?</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="SN76496, YM2612"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 - title theme.vgz" />
@@ -365822,7 +365822,7 @@ license:CC0-1.0
 	<software name="squirrel_md">
 		<description>Squirrel King (Super Mario World) (GEN/MD)</description>
 		<year>1995</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="SN76496, YM2612"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 - squirrel king title.vgz" />
@@ -368519,7 +368519,7 @@ license:CC0-1.0
 	<software name="suprbubl_md">
 		<description>Super Bubble Bobble MD (GEN/MD)</description>
 		<year>1995</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="SN76496, YM2612"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 - title.vgz" />
@@ -374437,7 +374437,7 @@ license:CC0-1.0
 	<software name="lionkin2_md">
 		<description>The Lion King II (GEN/MD)</description>
 		<year>1996</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="SN76496, YM2612"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="01 - title.vgz" />
@@ -397502,7 +397502,7 @@ license:CC0-1.0
 	<software name="jangpun2_gg">
 		<description>Jang Pung II (GG)</description>
 		<year>1993</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="SN76496 (panned)"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="jang pung ii (gg) - 01 - character select.vgm" />
@@ -408466,7 +408466,7 @@ license:CC0-1.0
 	<software name="stetris_gg">
 		<description>Super Tetris (GG)</description>
 		<year>199?</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="cores" value="SuperTetris"/>
 		<part name="001" interface="vgm_quik">
 			<feature name="part_id" value="super tetris - 01 - tetremix.vgm" />

@@ -1,45 +1,26 @@
 // license:BSD-3-Clause
 // copyright-holders:Mariusz Wojcieszek
-/**************************************************************************************
+/*******************************************************************************
 
-    Sente Super System
+Sente Super System
 
-    Preliminary driver by Mariusz Wojcieszek
+Driver by Mariusz Wojcieszek
 
+TODO:
+- The internal program of the I/O MCU (68705) is undumped.
+- Moonquake is missing some background graphics (e.g. the moon)
+- Finish dipswitches
 
-    Notes:
-
-    It's possible that the Moonquake set is actually a hardware diagnostic program
-    rather than the game itself. The origin of the set and the state of the PCB
-    from which it was dumped are unknown.
-
-    * There are no references to Moonquake within the entire ROM data.
-
-    * No code paths lead out of the test mode.
-
-    * The non-test-mode data starts at 0xf03c3e. Curiously, there are no FF values
-    within the data and large sections are repeated (see 0xf20000, 0xf40092, 0xf60023
-    and 0xfa0046). Initially thought to be encrypted/compressed data, it may instead
-    be randomly-generated data for testing the ROM banks.
-
-    * ROMs 5L/5H are not present in a photo of a known-working PCB.
-
-    * The ES5503 ROMs only contain speech for the sound bank tests.
-
-    * The external interrupt (INT6) is related to the ES5503 but appears to be unused
-    by the diagnostic program.
-
-    * The internal program of the I/O MCU (68705) is undumped.
-
-**************************************************************************************/
-
+*******************************************************************************/
 
 #include "emu.h"
 #include "amiga.h"
 
 #include "cpu/m68000/m68000.h"
+#include "machine/input_merger.h"
 #include "machine/nvram.h"
 #include "sound/es5503.h"
+
 #include "speaker.h"
 
 
@@ -54,9 +35,13 @@ public:
 		, m_es5503_rom(*this, "es5503")
 	{ }
 
-	void mquake(machine_config &config);
+	void mquake(machine_config &config) ATTR_COLD;
 
-	void init_mquake();
+	void init_mquake() ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
 
 private:
 	uint8_t es5503_sample_r(offs_t offset);
@@ -71,8 +56,9 @@ private:
 
 	required_device<es5503_device> m_es5503;
 	required_region_ptr<uint8_t> m_es5503_rom;
-};
 
+	uint32_t m_doc_strobe = 0;
+};
 
 
 
@@ -84,7 +70,10 @@ private:
 
 uint8_t mquake_state::es5503_sample_r(offs_t offset)
 {
-	return m_es5503_rom[offset + (m_es5503->get_channel_strobe() * 0x10000)];
+	uint8_t data = m_es5503_rom[(offset & 0xffff) | m_doc_strobe];
+	if (!machine().side_effects_disabled())
+		m_doc_strobe = (m_es5503->get_channel_strobe() & 3) << 16;
+	return data;
 }
 
 void mquake_state::mquake_es5503_map(address_map &map)
@@ -157,7 +146,7 @@ void mquake_state::main_map(address_map &map)
 	map(0x284000, 0x28400f).w(FUNC(mquake_state::output_w));
 	map(0x286000, 0x28600f).rw(FUNC(mquake_state::coin_chip_r), FUNC(mquake_state::coin_chip_w));
 	map(0x300000, 0x3bffff).rom().region("user2", 0);
-	map(0xf00000, 0xfbffff).rom().region("user2", 0);           /* Custom ROM */
+	map(0xf00000, 0xfbffff).rom().region("user2", 0); // Custom ROM
 }
 
 
@@ -171,8 +160,8 @@ void mquake_state::main_map(address_map &map)
 static INPUT_PORTS_START( mquake )
 	PORT_START("CIA0PORTA")
 	PORT_BIT( 0x3f, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_PLAYER(1)         /* JS0SW */
-	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_PLAYER(2)         /* JS1SW */
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_PLAYER(1) // JS0SW
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_PLAYER(2) // JS1SW
 
 	PORT_START("joy_0_dat")
 	PORT_BIT( 0x0303, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_CUSTOM_MEMBER(FUNC(mquake_state::amiga_joystick_convert<0>))
@@ -205,40 +194,40 @@ static INPUT_PORTS_START( mquake )
 	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_UNKNOWN )
 
 	PORT_START("SW.LO")
-	PORT_DIPNAME( 0x0001, 0x0001, "SW3.1" )
-	PORT_DIPSETTING(      0x0001, DEF_STR( Off ) )
-	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0002, 0x0002, "SW3.2" )
-	PORT_DIPSETTING(      0x0002, DEF_STR( Off ) )
-	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0004, 0x0004, "SW3.3" )
-	PORT_DIPSETTING(      0x0004, DEF_STR( Off ) )
-	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0008, 0x0008, "SW3.4" )
+	PORT_DIPNAME( 0x0007, 0x0007, "Coins Per Credit" ) PORT_DIPLOCATION("SW3:1,2,3")
+	PORT_DIPSETTING(      0x0007, "7" ) // 3C/1C
+	PORT_DIPSETTING(      0x0006, "6" ) // 2C/1C
+	PORT_DIPSETTING(      0x0005, "5" ) // 1C/2C
+	PORT_DIPSETTING(      0x0004, "4" ) // 1C/1C
+	PORT_DIPSETTING(      0x0003, "3" ) // 3C/3C
+	PORT_DIPSETTING(      0x0002, "2" ) // 2C/1C
+	PORT_DIPSETTING(      0x0001, "1" ) // 1C/2C
+	PORT_DIPSETTING(      0x0000, "0" ) // 1C/1C
+
+	PORT_DIPNAME( 0x0008, 0x0008, "SW3.4" ) // Goes with 4,5,6
 	PORT_DIPSETTING(      0x0008, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0010, 0x0010, "SW2.1" )
-	PORT_DIPSETTING(      0x0010, DEF_STR( Off ) )
-	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0020, 0x0020, "SW2.2" )
-	PORT_DIPSETTING(      0x0020, DEF_STR( Off ) )
-	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0040, 0x0040, "SW2.3" )
-	PORT_DIPSETTING(      0x0040, DEF_STR( Off ) )
-	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0080, 0x0080, "SW2.4" )
-	PORT_DIPSETTING(      0x0080, DEF_STR( Off ) )
-	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0100, 0x0100, "SW1.1" )
+	PORT_DIPNAME( 0x0030, 0x0000, "Right Coin Mech" ) PORT_DIPLOCATION("SW2:1,2")
+	PORT_DIPSETTING(      0x0030, "6" )
+	PORT_DIPSETTING(      0x0020, "5" )
+	PORT_DIPSETTING(      0x0010, "4" )
+	PORT_DIPSETTING(      0x0000, "1" )
+	PORT_DIPNAME( 0x0040, 0x0040, "Center Coin Mech" ) PORT_DIPLOCATION("SW2:3")
+	PORT_DIPSETTING(      0x0040, "2" )
+	PORT_DIPSETTING(      0x0000, "1" )
+	PORT_DIPNAME( 0x0080, 0x0000, "Coin Counters" ) PORT_DIPLOCATION("SW2:4") // Must be on for sound
+	PORT_DIPSETTING(      0x0080, "3" )
+	PORT_DIPSETTING(      0x0000, "1" )
+	PORT_DIPNAME( 0x0100, 0x0100, "Buy-ins" ) PORT_DIPLOCATION("SW1:1")
 	PORT_DIPSETTING(      0x0100, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0200, 0x0200, "SW1.2" )
+	PORT_DIPNAME( 0x0200, 0x0200, DEF_STR( Unknown ) ) PORT_DIPLOCATION("SW1:2")
 	PORT_DIPSETTING(      0x0200, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0400, 0x0400, "SW1.3" )
+	PORT_DIPNAME( 0x0400, 0x0400, DEF_STR( Unknown ) ) PORT_DIPLOCATION("SW1:3")
 	PORT_DIPSETTING(      0x0400, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0800, 0x0800, "SW1.4" )
+	PORT_DIPNAME( 0x0800, 0x0800, DEF_STR( Unknown ) ) PORT_DIPLOCATION("SW1:4")
 	PORT_DIPSETTING(      0x0800, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
 	PORT_DIPNAME( 0x1000, 0x1000, "I/O SW00" )
@@ -261,22 +250,23 @@ static INPUT_PORTS_START( mquake )
 	PORT_DIPNAME( 0x0002, 0x0002, "SW3.6" )
 	PORT_DIPSETTING(      0x0002, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0004, 0x0004, "SW3.7" )
-	PORT_DIPSETTING(      0x0004, DEF_STR( Off ) )
-	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0008, 0x0008, "SW3.8" )
+
+	PORT_DIPNAME( 0x0004, 0x0004, "Left Coin Mech" ) PORT_DIPLOCATION("SW3:7")
+	PORT_DIPSETTING(      0x0004, "2" )
+	PORT_DIPSETTING(      0x0000, "1")
+	PORT_DIPNAME( 0x0008, 0x0008, DEF_STR( Free_Play ) )
 	PORT_DIPSETTING(      0x0008, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0010, 0x0010, "SW2.5" )
+	PORT_DIPNAME( 0x0010, 0x0010, "SW2.5" ) PORT_DIPLOCATION("SW2:5")
 	PORT_DIPSETTING(      0x0010, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0020, 0x0020, "SW2.6" )
+	PORT_DIPNAME( 0x0020, 0x0020, "SW2.6" ) PORT_DIPLOCATION("SW2:6")
 	PORT_DIPSETTING(      0x0020, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0040, 0x0040, "SW2.7" )
+	PORT_DIPNAME( 0x0040, 0x0040, "SW2.7" ) PORT_DIPLOCATION("SW2:7")
 	PORT_DIPSETTING(      0x0040, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0080, 0x0080, "SW2.8" )
+	PORT_DIPNAME( 0x0080, 0x0000, DEF_STR ( Demo_Sounds ) ) PORT_DIPLOCATION("SW2:8")
 	PORT_DIPSETTING(      0x0080, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
 	PORT_DIPNAME( 0x0100, 0x0100, "SW1.5" )
@@ -307,7 +297,6 @@ INPUT_PORTS_END
 
 
 
-
 /*************************************
  *
  *  Machine driver
@@ -316,7 +305,7 @@ INPUT_PORTS_END
 
 void mquake_state::mquake(machine_config &config)
 {
-	/* basic machine hardware */
+	// basic machine hardware
 	M68000(config, m_maincpu, amiga_state::CLK_7M_NTSC);
 	m_maincpu->set_addrmap(AS_PROGRAM, &mquake_state::main_map);
 	m_maincpu->reset_cb().set(FUNC(amiga_state::m68k_reset));
@@ -331,14 +320,14 @@ void mquake_state::mquake(machine_config &config)
 
 	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
 
-	/* video hardware */
+	// video hardware
 	ntsc_video(config);
 
 	PALETTE(config, m_palette, FUNC(mquake_state::amiga_palette), 4096);
 
 	MCFG_VIDEO_START_OVERRIDE(mquake_state,amiga)
 
-	/* sound hardware */
+	// sound hardware
 	SPEAKER(config, "speaker", 2).front();
 
 	PAULA_8364(config, m_paula, amiga_state::CLK_C1_NTSC);
@@ -349,21 +338,24 @@ void mquake_state::mquake(machine_config &config)
 	m_paula->mem_read_cb().set(FUNC(amiga_state::chip_ram_r));
 	m_paula->int_cb().set(FUNC(amiga_state::paula_int_w));
 
-	ES5503(config, m_es5503, amiga_state::CLK_7M_NTSC); /* ES5503 is likely mono due to channel strobe used as bank select */
+	ES5503(config, m_es5503, amiga_state::CLK_7M_NTSC); // ES5503 is likely mono due to channel strobe used as bank select
 	m_es5503->set_channels(1);
 	m_es5503->set_addrmap(0, &mquake_state::mquake_es5503_map);
+	m_es5503->irq_func().set("cia_1_irq", FUNC(input_merger_device::in_w<1>));
 	m_es5503->add_route(0, "speaker", 0.50, 0);
 	m_es5503->add_route(0, "speaker", 0.50, 1);
 
-	/* cia */
+	// cia
 	MOS8520(config, m_cia_0, amiga_state::CLK_E_NTSC);
 	m_cia_0->irq_wr_callback().set(FUNC(amiga_state::cia_0_irq));
 	m_cia_0->pa_rd_callback().set_ioport("CIA0PORTA");
 	m_cia_0->pa_wr_callback().set(FUNC(amiga_state::cia_0_port_a_write));
 	MOS8520(config, m_cia_1, amiga_state::CLK_E_NTSC);
-	m_cia_1->irq_wr_callback().set(FUNC(amiga_state::cia_1_irq));
+	m_cia_1->irq_wr_callback().set("cia_1_irq", FUNC(input_merger_device::in_w<0>));
 
-	/* fdc */
+	INPUT_MERGER_ANY_HIGH(config, "cia_1_irq").output_handler().set(FUNC(amiga_state::cia_1_irq));
+
+	// fdc
 	PAULA_FDC(config, m_fdc, amiga_state::CLK_7M_NTSC);
 	m_fdc->index_callback().set("cia_1", FUNC(mos8520_device::flag_w));
 	m_fdc->read_dma_callback().set(FUNC(amiga_state::chip_ram_r));
@@ -425,41 +417,67 @@ Note: The cart was silkscreened with both the chip U location and ROM function /
 006-8035-01-0A major components consist of power connections, misc board connections, ENSONIQ 5503000101
       sound chip, two NEC D4464C SRAM and three 8 switch On/Off Dip Switch blocks labeled SW1, SW2 & SW3
 
-
 Note: Flyer in the same auction shows a picture of a Moon Quake cart with U12 & U18 (ROM5L/H) populated but
       the actual cart for sale had these 2 sockets unpopulated. That cart pictured might have been a dev or
       prototype cart and the production versions were reduced down to not need the extra ROM chips.
 */
 
 ROM_START( mquake )
-	ROM_REGION16_BE(0x80000, "kickstart", 0)
-	ROM_LOAD16_WORD("315093-01.u2", 0x00000, 0x40000, CRC(a6ce1636) SHA1(11f9e62cf299f72184835b7b2a70a16333fc0d88))
-	ROM_COPY("kickstart", 0x00000, 0x40000, 0x40000)
+	ROM_REGION16_BE( 0x80000, "kickstart", 0 )
+	ROM_LOAD16_WORD( "315093-01.u2", 0x00000, 0x40000, CRC(a6ce1636) SHA1(11f9e62cf299f72184835b7b2a70a16333fc0d88) )
+	ROM_COPY( "kickstart", 0x00000, 0x40000, 0x40000 )
 
 	ROM_REGION16_BE(0xc0000, "user2", 0)
-	ROM_LOAD16_BYTE( "rom0l.u13",    0x00001, 0x10000, CRC(60c35ec3) SHA1(84fe88af54903cbd46044ef52bb50e8f94a94dcd) )
-	ROM_LOAD16_BYTE( "rom0h.u01",    0x00000, 0x10000, CRC(11551a68) SHA1(bc17e748cc7a4a547de230431ea08f0355c0eec8) )
-	ROM_LOAD16_BYTE( "rom1l.u14",    0x20001, 0x10000, CRC(0128c423) SHA1(b0465069452bd11b67c9a2f2b9021c91788bedbb) )
-	ROM_LOAD16_BYTE( "rom1h.u02",    0x20000, 0x10000, CRC(95119e65) SHA1(29f3c32ca110c9687f38fd03ccb979c1e7c7a87e) )
-	ROM_LOAD16_BYTE( "rom2l.u15",    0x40001, 0x10000, CRC(f8b8624a) SHA1(cb769581f78882a950be418dd4b35bbb6fd78a34) )
-	ROM_LOAD16_BYTE( "rom2h.u03",    0x40000, 0x10000, CRC(46e36e0d) SHA1(0813430137a31d5af2cadbd712a418e9ff339a21) )
-	ROM_LOAD16_BYTE( "rom3l.u16",    0x60001, 0x10000, CRC(c00411a2) SHA1(960d3539914f587c2186ec6eefb81b3cdd9325a0) )
-	ROM_LOAD16_BYTE( "rom3h.u04",    0x60000, 0x10000, CRC(4540c681) SHA1(cb0bc6dc506ed0c9561687964e57299a472c5cd8) )
-	ROM_LOAD16_BYTE( "rom4l.u17",    0x80001, 0x10000, CRC(f48d0730) SHA1(703a8ed47f64b3824bc6e5a4c5bdb2895f8c3d37) )
-	ROM_LOAD16_BYTE( "rom4h.u11",    0x80000, 0x10000, CRC(eee39fec) SHA1(713e24fa5f4ba0a8bc7bf67ed2d9e079fd3aa5d6) )
-	ROM_LOAD16_BYTE( "rom5l.u18",    0xa0001, 0x10000, CRC(7b6ec532) SHA1(e19005269673134431eb55053d650f747f614b89) )
-	ROM_LOAD16_BYTE( "rom5h.u12",    0xa0000, 0x10000, CRC(ed8ec9b7) SHA1(510416bc88382e7a548635dcba53a2b615272e0f) )
+	ROM_LOAD16_BYTE( "rom0h.u01", 0x00000, 0x10000, CRC(f8d32543) SHA1(b304725af3cec082446374b61f93fb0e08f55aa3) )
+	ROM_LOAD16_BYTE( "rom0l.u13", 0x00001, 0x10000, CRC(23b2c889) SHA1(01ca9731b018e0bc55e2d857803e67a6ded1b902) )
+	ROM_LOAD16_BYTE( "rom1h.u02", 0x20000, 0x10000, CRC(b2d18942) SHA1(4140cac60bdad98f319ef2c311b8dc6304c84b89) )
+	ROM_LOAD16_BYTE( "rom1l.u14", 0x20001, 0x10000, CRC(5d414755) SHA1(c9a3f090524c15db099f0a523ba0751fa3cc4ce1) )
+	ROM_LOAD16_BYTE( "rom2h.u03", 0x40000, 0x10000, CRC(0921535a) SHA1(b46cb71d70c5d8f622a3ee8781b95a5145f5a739) )
+	ROM_LOAD16_BYTE( "rom2l.u15", 0x40001, 0x10000, CRC(37204ce6) SHA1(7ba03e94e39bbb7f92f3c88465b9aad7603cb4df) )
+	ROM_LOAD16_BYTE( "rom3h.u04", 0x60000, 0x10000, CRC(a0573ed3) SHA1(47fc12a2a44fab7d8611baf9fb6e5ba2a6d4813f) )
+	ROM_LOAD16_BYTE( "rom3l.u16", 0x60001, 0x10000, CRC(12905de1) SHA1(242ded5ed1e9dfceb742090fe7ad8c2dd6213223) )
+	ROM_LOAD16_BYTE( "rom4h.u11", 0x80000, 0x10000, CRC(90e361d8) SHA1(7150a768a6dbd6e9e24d4cffb2eb55b31a891fb6) )
+	ROM_LOAD16_BYTE( "rom4l.u17", 0x80001, 0x10000, CRC(d2c5840c) SHA1(2eb0f853aaabfca99758b48d927df8fe188573ad) )
 
 	ROM_REGION( 0x0800, "mcu", 0 )
 	ROM_LOAD( "mc68705p5s.u09", 0x0000, 0x0800, NO_DUMP )
 
-	ROM_REGION(0x040000, "es5503", 0)
-	ROM_LOAD( "qrom0.u05",    0x000000, 0x010000, CRC(753e29b4) SHA1(4c7ccff02d310c7c669aa170e8efb6f2cb996432) )
-	ROM_LOAD( "qrom1.u06",    0x010000, 0x010000, CRC(e9e15629) SHA1(a0aa60357a13703f69a2a13e83f2187c9a1f63c1) )
-	ROM_LOAD( "qrom2.u07",    0x020000, 0x010000, CRC(837294f7) SHA1(99e383998105a63896096629a51b3a0e9eb16b17) )
-	ROM_LOAD( "qrom3.u08",    0x030000, 0x010000, CRC(530fd1a9) SHA1(e3e5969f0880de0a6cdb443a82b85d34ab8ff4f8) )
+	ROM_REGION( 0x040000, "es5503", 0 )
+	ROM_LOAD( "qrom0.u05", 0x000000, 0x010000, CRC(40f805ff) SHA1(26b2dc059a6dd7611a5d54d02c15426284c6c831) )
+	ROM_LOAD( "qrom1.u06", 0x010000, 0x010000, CRC(dbfc8e65) SHA1(2e19f00f62afe14ffdd121b940be29185f838b58) )
+	ROM_LOAD( "qrom2.u07", 0x020000, 0x010000, CRC(8f26bcdb) SHA1(330c934dfd7291ceabd11ed4da48c569346e3d73) )
+	ROM_LOAD( "qrom3.u08", 0x030000, 0x010000, CRC(85b22079) SHA1(42079a592ca54e67e1c74f63e10db886bbb12c92) )
 ROM_END
 
+
+ROM_START( sentessd )
+	ROM_REGION16_BE( 0x80000, "kickstart", 0 )
+	ROM_LOAD16_WORD( "315093-01.u2", 0x00000, 0x40000, CRC(a6ce1636) SHA1(11f9e62cf299f72184835b7b2a70a16333fc0d88) )
+	ROM_COPY( "kickstart", 0x00000, 0x40000, 0x40000 )
+
+	ROM_REGION16_BE(0xc0000, "user2", 0)
+	ROM_LOAD16_BYTE( "rom0h.u01", 0x00000, 0x10000, CRC(11551a68) SHA1(bc17e748cc7a4a547de230431ea08f0355c0eec8) )
+	ROM_LOAD16_BYTE( "rom0l.u13", 0x00001, 0x10000, CRC(60c35ec3) SHA1(84fe88af54903cbd46044ef52bb50e8f94a94dcd) )
+	ROM_LOAD16_BYTE( "rom1h.u02", 0x20000, 0x10000, CRC(95119e65) SHA1(29f3c32ca110c9687f38fd03ccb979c1e7c7a87e) )
+	ROM_LOAD16_BYTE( "rom1l.u14", 0x20001, 0x10000, CRC(0128c423) SHA1(b0465069452bd11b67c9a2f2b9021c91788bedbb) )
+	ROM_LOAD16_BYTE( "rom2h.u03", 0x40000, 0x10000, CRC(46e36e0d) SHA1(0813430137a31d5af2cadbd712a418e9ff339a21) )
+	ROM_LOAD16_BYTE( "rom2l.u15", 0x40001, 0x10000, CRC(f8b8624a) SHA1(cb769581f78882a950be418dd4b35bbb6fd78a34) )
+	ROM_LOAD16_BYTE( "rom3h.u04", 0x60000, 0x10000, CRC(4540c681) SHA1(cb0bc6dc506ed0c9561687964e57299a472c5cd8) )
+	ROM_LOAD16_BYTE( "rom3l.u16", 0x60001, 0x10000, CRC(c00411a2) SHA1(960d3539914f587c2186ec6eefb81b3cdd9325a0) )
+	ROM_LOAD16_BYTE( "rom4h.u11", 0x80000, 0x10000, CRC(eee39fec) SHA1(713e24fa5f4ba0a8bc7bf67ed2d9e079fd3aa5d6) )
+	ROM_LOAD16_BYTE( "rom4l.u17", 0x80001, 0x10000, CRC(f48d0730) SHA1(703a8ed47f64b3824bc6e5a4c5bdb2895f8c3d37) )
+	ROM_LOAD16_BYTE( "rom5h.u12", 0xa0000, 0x10000, CRC(ed8ec9b7) SHA1(510416bc88382e7a548635dcba53a2b615272e0f) )
+	ROM_LOAD16_BYTE( "rom5l.u18", 0xa0001, 0x10000, CRC(7b6ec532) SHA1(e19005269673134431eb55053d650f747f614b89) )
+
+	ROM_REGION( 0x0800, "mcu", 0 )
+	ROM_LOAD( "mc68705p5s.u09", 0x0000, 0x0800, NO_DUMP )
+
+	ROM_REGION( 0x040000, "es5503", 0 )
+	ROM_LOAD( "qrom0.u05", 0x000000, 0x010000, CRC(753e29b4) SHA1(4c7ccff02d310c7c669aa170e8efb6f2cb996432) )
+	ROM_LOAD( "qrom1.u06", 0x010000, 0x010000, CRC(e9e15629) SHA1(a0aa60357a13703f69a2a13e83f2187c9a1f63c1) )
+	ROM_LOAD( "qrom2.u07", 0x020000, 0x010000, CRC(837294f7) SHA1(99e383998105a63896096629a51b3a0e9eb16b17) )
+	ROM_LOAD( "qrom3.u08", 0x030000, 0x010000, CRC(530fd1a9) SHA1(e3e5969f0880de0a6cdb443a82b85d34ab8ff4f8) )
+ROM_END
 
 
 
@@ -475,8 +493,20 @@ void mquake_state::init_mquake()
 	m_denise_id = DENISE;
 }
 
+void mquake_state::machine_start()
+{
+	amiga_state::machine_start();
+	save_item(NAME(m_doc_strobe));
+}
+
+void mquake_state::machine_reset()
+{
+	amiga_state::machine_reset();
+	m_doc_strobe = 0;
+}
 
 } // anonymous namespace
+
 
 
 /*************************************
@@ -485,4 +515,5 @@ void mquake_state::init_mquake()
  *
  *************************************/
 
-GAME( 1987, mquake, 0, mquake, mquake, mquake_state, init_mquake, 0, "Sente", "Moonquake", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS )
+GAME( 1987, mquake,   0, mquake, mquake, mquake_state, init_mquake, 0, "Bally Sente", "Moonquake (prototype)", MACHINE_IMPERFECT_GRAPHICS )
+GAME( 1987, sentessd, 0, mquake, mquake, mquake_state, init_mquake, 0, "Bally Sente", "Sente Super System Diagnostic Cartridge", 0 )

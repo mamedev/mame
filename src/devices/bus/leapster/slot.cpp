@@ -122,7 +122,7 @@ std::pair<std::error_condition, std::string> leapster_slot_device::call_load()
 		if (pcb_name)
 			m_type = leapster_get_pcb_id(pcb_name);
 	}
-	
+
 	return std::make_pair(std::error_condition(), std::string());
 }
 

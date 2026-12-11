@@ -339,6 +339,19 @@ mps1250_device::mps1250_device(const machine_config &mconfig, const char *tag, d
 
 
 //-------------------------------------------------
+//  device_config_complete - default the device
+//  number switch to the slot address
+//-------------------------------------------------
+
+void mps1200_device::device_config_complete()
+{
+	int const address = configured_address();
+	if (address >= 4)
+		set_switch_default("SW", device_number_mask(), BIT(address - 4, 0) ? 0 : device_number_mask());
+}
+
+
+//-------------------------------------------------
 //  device_start - device-specific startup
 //-------------------------------------------------
 
@@ -484,16 +497,16 @@ u8 mps1200_device::p0_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P00		_INT1
-		P01		_INT2 (ATN)
-		P02		CNTR (CLOCK)
-		P03
-		P04
-		P05
-		P06
-		P07		_RESET
+	    P00     _INT1
+	    P01     _INT2 (ATN)
+	    P02     CNTR (CLOCK)
+	    P03
+	    P04
+	    P05
+	    P06
+	    P07     _RESET
 
 	*/
 
@@ -519,16 +532,16 @@ void mps1200_device::p0_w(u8 data)
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P00
-		P01
-		P02
-		P03		BUSYOUT (DATA)
-		P04		_HDEN
-		P05		DME
-		P06
-		P07
+	    P00
+	    P01
+	    P02
+	    P03     BUSYOUT (DATA)
+	    P04     _HDEN
+	    P05     DME
+	    P06
+	    P07
 
 	*/
 
@@ -575,16 +588,16 @@ u8 mps1200_device::p2_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P20
-		P21
-		P22		OLSW
-		P23		LFSW
-		P24		FFSW
-		P25
-		P26
-		P27		_CONT
+	    P20
+	    P21
+	    P22     OLSW
+	    P23     LFSW
+	    P24     FFSW
+	    P25
+	    P26
+	    P27     _CONT
 
 	*/
 
@@ -602,16 +615,16 @@ void mps1200_device::p2_w(u8 data)
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P20		_CMVM
-		P21
-		P22		(OLSW in)
-		P23		(LFSW in)
-		P24		(FFSW in)
-		P25		FLTL
-		P26		RDYL
-		P27
+	    P20     _CMVM
+	    P21
+	    P22     (OLSW in)
+	    P23     (LFSW in)
+	    P24     (FFSW in)
+	    P25     FLTL
+	    P26     RDYL
+	    P27
 
 	*/
 
@@ -630,16 +643,16 @@ void mps1200_device::p3_w(u8 data)
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P30		_LOAD
-		P31		DSCK
-		P32		DSDT
-		P33		HDLD
-		P34		MDLD
-		P35		_CVH1
-		P36		_CVH2
-		P37		_PMVH
+	    P30     _LOAD
+	    P31     DSCK
+	    P32     DSDT
+	    P33     HDLD
+	    P34     MDLD
+	    P35     _CVH1
+	    P36     _CVH2
+	    P37     _PMVH
 
 	*/
 
@@ -654,11 +667,7 @@ void mps1200_device::p3_w(u8 data)
 	if (!m_dip_load)
 		return;
 
-	u16 sw = m_sw->read();
-	if (BIT(device_cbm_iec_interface::m_slot->get_address() - 4, 0))
-		sw &= ~device_number_mask();
-	else
-		sw |= device_number_mask();
+	u16 const sw = m_sw->read();
 
 	m_dip_shift = 0;
 	for (int i = 0; i < 8; i++)
@@ -676,12 +685,12 @@ u8 mps1200_device::p4_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P40		AN0 (VMON)
-		P41		AN1
-		P42		AN2
-		P43		byte received
+	    P40     AN0 (VMON)
+	    P41     AN1
+	    P42     AN2
+	    P43     byte received
 
 	*/
 

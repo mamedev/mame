@@ -56,924 +56,870 @@ license:CC0-1.0
 		</disk>
 	</element>
 
-	<element name="scale_dot">
-		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="0" y="0" width="4" height="4"/></disk>
+	<!-- Knob body with its value; the item doubles as the knob's drag area -->
+	<element name="knob_0">
+		<disk><color red="0.9" green="0.9" blue="1.0" alpha="0.05"/><bounds x="15.2" y="19.77" width="47.62" height="48.91"/></disk>
+		<disk><color red="0.42" green="0.38" blue="0.37"/><bounds x="18.24" y="22.89" width="41.54" height="42.67"/></disk>
+		<disk><color red="0.0" green="0.0" blue="0.0" alpha="0.0"/><bounds x="0" y="0" width="77" height="77"/></disk>
+		<simplecounter maxstate="127" digits="1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="19.25" y="30.57" width="38.5" height="27.18"/></simplecounter>
 	</element>
 
-
-	<element name="transparent"><rect><color red="0.0" green="0.0" blue="0.0" alpha="0.0"/></rect></element>
-	<element name="knob_outer"><disk><color red="0.0" green="0.0" blue="0.0" alpha="0.0"/></disk></element>
-	<element name="knob_value">
-		<simplecounter maxstate="127" digits="1"><color red="0.8" green="0.8" blue="0.8"/></simplecounter>
-	</element>
-	<group name="knob">
-		<element ref="knob_outer" id="knob_~knob_input~"><bounds x="0" y="0" width="68" height="68"/></element>
-		<element ref="knob_value" inputtag="~knob_input~" inputmask="0xffff" inputraw="yes">
-			<bounds x="17" y="27" width="34" height="24"/>
-		</element>
-		<element ref="transparent" clickthrough="no"><bounds x="17" y="22" width="34" height="24"/></element>
-	</group>
-
-
-	<element name="rotating_knob">
-		<disk>
-			<color red="0.9" green="0.9" blue="1.0" alpha="0.05"/>
-			<bounds x="0" y="0" width="47" height="47"/>
-		</disk>
-
-		<!-- For now ommit the tick. I'd like to animate it later using
-		     currently unsupported element rotations with arbitrary angles:
-
-		<rect>
-		    <color red="0.6" green="0.6" blue="0.6"/>
-		    <bounds x="22" y="2" width="3" height="12"/>
-		</rect>
-		-->
-
-		<disk>
-			<color red="0.42" green="0.38" blue="0.37"/>
-			<bounds x="3" y="3" width="41" height="41"/>
-		</disk>
+	<element name="knob_1">
+		<disk><color red="0.9" green="0.9" blue="1.0" alpha="0.05"/><bounds x="21.2" y="19" width="47.62" height="47"/></disk>
+		<disk><color red="0.42" green="0.38" blue="0.37"/><bounds x="24.24" y="22" width="41.54" height="41"/></disk>
+		<disk><color red="0.0" green="0.0" blue="0.0" alpha="0.0"/><bounds x="0" y="0" width="88" height="74"/></disk>
+		<simplecounter maxstate="127" digits="1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="22" y="29.38" width="44" height="26.12"/></simplecounter>
 	</element>
 
-	<group name="knob_base">
-		<!-- body -->
-		<element ref="rotating_knob">
-			<bounds x="15" y="12" width="47" height="47"/>
-		</element>
-
-		<!-- scale dots -->
-		<element ref="scale_dot"><color red="0.8" green="0.8" blue="0.8"/><bounds x="2" y="45" width="4" height="4"/></element>
-		<element ref="scale_dot"><color red="0.8" green="0.8" blue="0.8"/><bounds x="70" y="45" width="4" height="4"/></element>
-		<element ref="scale_dot"><color red="0.8" green="0.8" blue="0.8"/><bounds x="0" y="31" width="4" height="4"/></element>
-		<element ref="scale_dot"><color red="0.8" green="0.8" blue="0.8"/><bounds x="72" y="31" width="4" height="4"/></element>
-		<element ref="scale_dot"><color red="0.8" green="0.8" blue="0.8"/><bounds x="4" y="18" width="4" height="4"/></element>
-		<element ref="scale_dot"><color red="0.8" green="0.8" blue="0.8"/><bounds x="68" y="18" width="4" height="4"/></element>
-		<element ref="scale_dot"><color red="0.8" green="0.8" blue="0.8"/><bounds x="11" y="7" width="4" height="4"/></element>
-		<element ref="scale_dot"><color red="0.8" green="0.8" blue="0.8"/><bounds x="61" y="7" width="4" height="4"/></element>
-		<element ref="scale_dot"><color red="0.8" green="0.8" blue="0.8"/><bounds x="23" y="0" width="4" height="4"/></element>
-		<element ref="scale_dot"><color red="0.8" green="0.8" blue="0.8"/><bounds x="49" y="0" width="4" height="4"/></element>
-	</group>
-
-	<element name="gray_line">
-		<rect>
-			<color red="0.6" green="0.6" blue="0.6"/>
-		</rect>
+	<element name="knob_2">
+		<disk><color red="0.9" green="0.9" blue="1.0" alpha="0.05"/><bounds x="15.2" y="16.5" width="47.62" height="51.7"/></disk>
+		<disk><color red="0.42" green="0.38" blue="0.37"/><bounds x="18.24" y="19.8" width="41.54" height="45.1"/></disk>
+		<disk><color red="0.0" green="0.0" blue="0.0" alpha="0.0"/><bounds x="0" y="0" width="77" height="77"/></disk>
+		<simplecounter maxstate="127" digits="1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="19.25" y="30.57" width="38.5" height="27.18"/></simplecounter>
 	</element>
 
-	<element name="0_text"><text string="0"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="minus1_text"><text string="-1"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="plus1_text"><text string="+1"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="1_text"><text string="1"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="2_text"><text string="2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="minus2_text"><text string="-2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="plus2_text"><text string="+2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="1plus2_text"><text string="1+2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="6_text"><text string="6"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="minus6_text"><text string="-6"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="12_text"><text string="12"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="48_text"><text string="48"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="minus48_text"><text string="-48"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="100pc_text"><text string="100%"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="minus100pc_text"><text string="-100%"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="infinity_text"><text string="∞"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="fall_text"><text string="FALL"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="rise_text"><text string="RISE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
+	<element name="knob_3">
+		<disk><color red="0.9" green="0.9" blue="1.0" alpha="0.05"/><bounds x="15.2" y="20.04" width="47.62" height="49.58"/></disk>
+		<disk><color red="0.42" green="0.38" blue="0.37"/><bounds x="18.24" y="23.2" width="41.54" height="43.25"/></disk>
+		<disk><color red="0.0" green="0.0" blue="0.0" alpha="0.0"/><bounds x="0" y="0" width="77" height="77"/></disk>
+		<simplecounter maxstate="127" digits="1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="19.25" y="30.57" width="38.5" height="27.18"/></simplecounter>
+	</element>
 
-	<element name="minus_text"><text string="-"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="plus_text"><text string="+"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<group name="knob_minus_plus">
-		<group ref="knob_base"><bounds x="0" y="7" width="77" height="59"/></group>
+	<element name="knob_4">
+		<disk><color red="0.9" green="0.9" blue="1.0" alpha="0.05"/><bounds x="14.81" y="19.77" width="46.42" height="48.91"/></disk>
+		<disk><color red="0.42" green="0.38" blue="0.37"/><bounds x="17.77" y="22.89" width="40.49" height="42.67"/></disk>
+		<disk><color red="0.0" green="0.0" blue="0.0" alpha="0.0"/><bounds x="0" y="0" width="77" height="77"/></disk>
+		<simplecounter maxstate="127" digits="1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="19.25" y="30.57" width="38.5" height="27.18"/></simplecounter>
+	</element>
 
-		<element ref="minus_text"><bounds x="9" y="62" width="6" height="12"/></element>
-		<element ref="scale_dot"><color red="0.8" green="0.8" blue="0.8"/><bounds x="37" y="4" width="4" height="4"/></element>
-		<element ref="plus_text"><bounds x="58" y="62" width="13" height="12"/></element>
-	</group>
+	<!-- Shading of the LCD's character cells -->
+	<element name="lcd_cells">
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="0" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="12" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="24" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="36" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="48" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="60" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="72" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="84" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="96" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="108" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="120" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="132" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="144" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="156" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="168" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="180" y="0" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="0" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="12" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="24" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="36" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="48" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="60" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="72" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="84" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="96" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="108" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="120" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="132" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="144" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="156" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="168" y="18" width="10" height="16"/></rect>
+		<rect><color red="0" green="0" blue="0" alpha="0.05"/><bounds x="180" y="18" width="10" height="16"/></rect>
+	</element>
 
-	<group name="knob_0_6_12">
-		<group ref="knob_base"><bounds x="0" y="7" width="77" height="59"/></group>
-
-		<element ref="0_text"><bounds x="9" y="62" width="6" height="12"/></element>
-		<element ref="6_text"><bounds x="36" y="0" width="6" height="12"/></element>
-		<element ref="12_text"><bounds x="58" y="62" width="13" height="12"/></element>
-	</group>
-
-	<group name="knob_1plus2">
-		<element ref="gray_line"><bounds x="36.5" y="15" width="4" height="8"/></element>
-		<group ref="knob_base"><bounds x="0" y="7" width="77" height="59"/></group>
-
-		<element ref="1_text"><bounds x="9" y="61" width="6" height="12"/></element>
-		<element ref="1plus2_text"><bounds x="30" y="0" width="17" height="12"/></element>
-		<element ref="2_text"><bounds x="63" y="61" width="6" height="12"/></element>
-	</group>
-
-	<group name="knob_6">
-		<element ref="gray_line"><bounds x="36.5" y="15" width="4" height="8"/></element>
-		<group ref="knob_base"><bounds x="0" y="7" width="77" height="59"/></group>
-
-		<element ref="minus6_text"><bounds x="0" y="62" width="19" height="12"/></element>
-		<element ref="0_text"><bounds x="36" y="0" width="6" height="12"/></element>
-		<element ref="6_text"><bounds x="60" y="62" width="13" height="12"/></element>
-	</group>
-
-	<element name="saturation_placeholder">
+	<!-- Everything that never changes, drawn as a single element -->
+	<element name="panel">
+		<rect><color red="0" green="0.3" blue="0.3"/><bounds x="0" y="0" width="1700" height="620"/></rect>
+		<!-- Rear connectors -->
+		<rect><color red="0.18" green="0.18" blue="0.18"/><bounds x="948" y="25" width="33" height="6"/></rect>
+		<rect><color red="0.2" green="0.2" blue="0.2"/><bounds x="954" y="26" width="9" height="5"/></rect>
+		<rect><color red="0.18" green="0.18" blue="0.18"/><bounds x="1001" y="25" width="33" height="6"/></rect>
+		<rect><color red="0.2" green="0.2" blue="0.2"/><bounds x="1007" y="26" width="9" height="5"/></rect>
+		<rect><color red="0.18" green="0.18" blue="0.18"/><bounds x="1065" y="25" width="33" height="6"/></rect>
+		<rect><color red="0.2" green="0.2" blue="0.2"/><bounds x="1071" y="26" width="9" height="5"/></rect>
+		<rect><color red="0.18" green="0.18" blue="0.18"/><bounds x="1118" y="25" width="33" height="6"/></rect>
+		<rect><color red="0.2" green="0.2" blue="0.2"/><bounds x="1124" y="26" width="9" height="5"/></rect>
+		<rect><color red="0.18" green="0.18" blue="0.18"/><bounds x="1182" y="25" width="33" height="6"/></rect>
+		<rect><color red="0.2" green="0.2" blue="0.2"/><bounds x="1188" y="26" width="9" height="5"/></rect>
+		<rect><color red="0.18" green="0.18" blue="0.18"/><bounds x="1235" y="25" width="33" height="6"/></rect>
+		<rect><color red="0.2" green="0.2" blue="0.2"/><bounds x="1241" y="26" width="9" height="5"/></rect>
+		<rect><color red="0.18" green="0.18" blue="0.18"/><bounds x="1299" y="25" width="33" height="6"/></rect>
+		<rect><color red="0.2" green="0.2" blue="0.2"/><bounds x="1305" y="26" width="9" height="5"/></rect>
+		<rect><color red="0.18" green="0.18" blue="0.18"/><bounds x="1352" y="25" width="33" height="6"/></rect>
+		<rect><color red="0.2" green="0.2" blue="0.2"/><bounds x="1358" y="26" width="9" height="5"/></rect>
+		<rect><color red="0.1" green="0.1" blue="0.1"/><bounds x="1443" y="0" width="25" height="29"/></rect>
+		<rect><color red="0.12" green="0.12" blue="0.12"/><bounds x="1449" y="4.83" width="9" height="24.17"/></rect>
+		<rect><color red="0.15" green="0.15" blue="0.15"/><bounds x="1530" y="15" width="25" height="8"/></rect>
+		<rect><color red="0.18" green="0.18" blue="0.18"/><bounds x="1517" y="23" width="52" height="6"/></rect>
+		<!-- Case -->
+		<rect><color red="0.16" green="0.16" blue="0.16"/><bounds x="40" y="29" width="1620" height="566"/></rect>
+		<rect><color red="0.3" green="0.16" blue="0.1"/><bounds x="15" y="14" width="50" height="592"/></rect>
+		<rect><color red="0.3" green="0.16" blue="0.1"/><bounds x="1635" y="14" width="50" height="592"/></rect>
+		<!-- Rear connectors -->
+		<text string="access"><color red="0.6" green="0.6" blue="0.6"/><bounds x="138" y="30" width="117" height="44"/></text>
+		<!-- Case -->
+		<text string="VIRUS C"><color red="0.6" green="0.6" blue="0.6"/><bounds x="330" y="30" width="257" height="50"/></text>
+		<text string="ADVANCED SIMULATED ANALOG SYNTHESIZER"><color red="0.6" green="0.6" blue="0.6"/><bounds x="1333" y="575" width="260" height="14"/></text>
 		<image><data><![CDATA[
-			<svg width="28" height="50">
-				<path fill="#666666" stroke="none" d="
-					m 2.675,0 -2.7,6.1 c 17.4,6.4 24.5,25.6 18.6,41.1
-					l 6,2.9 c 7.6,-18.8 -0.9,-42.1 -21.9,-50.1 z
+			<svg xmlns="http://www.w3.org/2000/svg" width="1508" height="1188" viewBox="89 81 1508 1188">
+				<!-- Section outlines -->
+				<path fill="#736e7b" stroke="none" d="M 204 84 h 119 l 16 9 h 285 v 3 L 214 326 H 204 Z m 428 0 h 132 l 16 9 h 275 v 2 L 642 326 h -10 z m 428 0 h 54 l 16 9 h 38 v 2 L 1070 566 h -10 z m 116 0 h 85 l 16 9 h 317 v 2 L 1186 426 h -10 z m 0 351 h 110 l 16 9 h 291 v 2 l -407 122 h -10 z M 92 204 h 57 l 16 9 33 0 v 2 L 102 327 h -10 z m 0 133 h 93 l 16 9 265 0 v 2 L 102 568 h -10 z"/>
+				<path fill="#1f1b18" stroke="none" d="M 214 86 H 319 L 335 96 H 625 V 326 H 214 Z m 428 0 h 117 l 16 9 H 1054 V 326 H 642 Z m 427 0 h 41 l 16 9 42 0 V 566 l -100 0 z m 116 0 h 69 l 16 9 324 0 0 331 -409 0 z m 0 351 h 95 l 16 9 297 0 V 568 l -409 0 z M 102 206 h 41 l 16 9 h 39 l 0 112 H 102 Z m 0 133 h 76 l 16 9 272 0 v 220 l -364 0 z"/>
+				<!-- Master volume, definable knobs, transpose -->
+				<path fill="none" stroke="#666666" stroke-width="1" d="M 279.5 316.5 h -4 v -101 m 91 101 h -4 v -101 m 90 101 h -4 v -101 m 92 101 h -4 v -101 m -8 -12 h 10 v -94 m -226 94 h 10 v -75"/>
+				<path fill="none" stroke="#a9abab" stroke-width="1" d="M 562 117 C 562 117 561.7 110 566.9 110 c 5.1 0 3.6 11 9.1 11 4.9 0 5 -5.6 5 -5.6"/>
+				<path fill="none" stroke="#a9abab" stroke-width="1" d="M 562.8 139.3 572 129 581.2 139.3"/>
+				<path fill="none" stroke="#a9abab" stroke-width="1" d="M 564 158 564 146 580.5 157.2"/>
+				<path fill="none" stroke="#a9abab" stroke-width="1" d="M 564 176 V 164 H 575.1 V 175 h 6.9"/>
+				<path fill="none" stroke="#666666" stroke-width="1" d="M 200 435.5 h 10.5 v -59"/>
+				<!-- OSCILLATORS -->
+				<path fill="none" stroke="#a9abab" stroke-width="1" d="M 708 131 708 119 691.5 130.2"/>
+				<path fill="none" stroke="#a9abab" stroke-width="1" d="M 723.95 192 V 180 H 734.46 V 191 h 6.54"/>
 			</svg>
-		]]></data></image>
-	</element>
-
-	<group name="knob_saturation">
-		<!-- FIXME: This one should have dots only in the left half
-		    and the word "SATURATION" along a circular path to the right.
-		    but I don't know how to draw that in the .lay schema
-		-->
-		<element ref="gray_line"><bounds x="36.5" y="15" width="4" height="8"/></element>
-		<group ref="knob_base"><bounds x="0" y="7" width="77" height="59"/></group>
-		<element ref="saturation_placeholder"><bounds x="47" y="6" width="32" height="52"/></element>
-
-		<element ref="minus6_text"><bounds x="0" y="62" width="19" height="12"/></element>
-		<element ref="0_text"><bounds x="36" y="0" width="6" height="12"/></element>
-		<element ref="6_text"><bounds x="60" y="62" width="13" height="12"/></element>
-	</group>
-
-	<group name="knob_48">
-		<element ref="gray_line"><bounds x="36.5" y="15" width="4" height="8"/></element>
-		<group ref="knob_base"><bounds x="0" y="7" width="77" height="59"/></group>
-
-		<element ref="minus48_text"><bounds x="0" y="62" width="19" height="12"/></element>
-		<element ref="0_text"><bounds x="36" y="0" width="6" height="12"/></element>
-		<element ref="48_text"><bounds x="60" y="62" width="13" height="12"/></element>
-	</group>
-
-	<group name="knob_100pc">
-		<element ref="gray_line"><bounds x="36.5" y="15" width="4" height="8"/></element>
-		<group ref="knob_base"><bounds x="0" y="7" width="77" height="59"/></group>
-
-		<element ref="minus100pc_text"><bounds x="0" y="62" width="26" height="12"/></element>
-		<element ref="0_text"><bounds x="36" y="0" width="6" height="12"/></element>
-		<element ref="100pc_text"><bounds x="52" y="62" width="26" height="12"/></element>
-	</group>
-
-	<group name="knob_fall_rise">
-		<element ref="gray_line"><bounds x="36.5" y="15" width="4" height="8"/></element>
-		<group ref="knob_base"><bounds x="0" y="7" width="77" height="59"/></group>
-
-		<element ref="fall_text"><bounds x="0" y="62" width="26" height="12"/></element>
-		<element ref="infinity_text"><bounds x="30" y="-4" width="18" height="16"/></element>
-		<element ref="rise_text"><bounds x="52" y="62" width="26" height="12"/></element>
-	</group>
-
-	<element name="panel_sheet">
-		<rect><color red="0.16" green="0.16" blue="0.16"/></rect>
-	</element>
-
-	<element name="wood">
-		<rect><color red="0.3" green="0.16" blue="0.1"/></rect>
-	</element>
-
-	<element name="screen_metalic_border"><!-- metalic frame around display -->
-		<rect><color red="0.27" green="0.23" blue="0.23"/></rect>
-	</element>
-
-	<element name="screen_red_border"><!-- a portion of the display itself -->
-		<rect><color red="0.27" green="0.09" blue="0.10"/></rect>
-	</element>
-
-	<element name="outlines">
+		]]></data><bounds x="89" y="81" width="1508" height="1188"/></image>
+		<!-- Rear connectors -->
+		<text string="MIDI THRU"><color red="0.8" green="0.8" blue="0.8"/><bounds x="698" y="42" width="65" height="9"/></text>
+		<text string="MIDI OUT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="777" y="42" width="58" height="9"/></text>
+		<text string="MIDI IN"><color red="0.8" green="0.8" blue="0.8"/><bounds x="854" y="42" width="50" height="9"/></text>
+		<text string="L/PHONES"><color red="0.8" green="0.8" blue="0.8"/><bounds x="932" y="42" width="56" height="9"/></text>
+		<text string="R/MONO"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1004" y="42" width="42" height="9"/></text>
+		<rect><color red="0.6" green="0.6" blue="0.6"/><bounds x="940" y="53" width="100" height="1"/></rect>
+		<text string="OUT 1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="975" y="56" width="35" height="9"/></text>
+		<text string="L"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1074" y="42" width="5" height="9"/></text>
+		<text string="R"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1139" y="42" width="6" height="9"/></text>
+		<rect><color red="0.6" green="0.6" blue="0.6"/><bounds x="1073" y="53" width="72" height="1"/></rect>
+		<text string="OUT 2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1092" y="56" width="35" height="9"/></text>
+		<text string="L"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1191" y="42" width="5" height="9"/></text>
+		<text string="R"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1256" y="42" width="6" height="9"/></text>
+		<rect><color red="0.6" green="0.6" blue="0.6"/><bounds x="1190" y="53" width="72" height="1"/></rect>
+		<text string="OUT 3"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1209" y="56" width="35" height="9"/></text>
+		<text string="L"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1309" y="42" width="6" height="9"/></text>
+		<text string="R"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1374" y="42" width="6" height="9"/></text>
+		<rect><color red="0.6" green="0.6" blue="0.6"/><bounds x="1308" y="53" width="72" height="1"/></rect>
+		<text string="EXT IN"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1324" y="56" width="42" height="9"/></text>
+		<text string="12V DC"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1433" y="42" width="43" height="9"/></text>
+		<text string="ON/OFF"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1522" y="42" width="43" height="9"/></text>
+		<!-- Master volume, definable knobs, transpose -->
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="101.03" y="159.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="169.92" y="159.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="99" y="144.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="171.95" y="144.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="103.05" y="131.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="167.89" y="131.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="110.14" y="119.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="160.8" y="119.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="122.3" y="112.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="148.64" y="112.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="108" y="169.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="135" y="105" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="157" y="169.51" width="13" height="12.49"/></text>
+		<text string="MASTER VOLUME"><color red="0.8" green="0.8" blue="0.8"/><bounds x="90" y="185" width="96" height="12"/></text>
+		<text string="ARP"><color red="0.8" green="0.8" blue="0.8"/><bounds x="107" y="209" width="29" height="16"/></text>
+		<text string="EDIT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="114" y="300" width="29" height="12"/></text>
+		<text string="ARP ON"><color red="0.8" green="0.8" blue="0.8"/><bounds x="151" y="300" width="42" height="12"/></text>
+		<text string="LFOS/MOD"><color red="0.8" green="0.8" blue="0.8"/><bounds x="225" y="90" width="77" height="16"/></text>
+		<text string="1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="388" y="106" width="7" height="12"/></text>
+		<text string="2/3"><color red="0.8" green="0.8" blue="0.8"/><bounds x="474" y="106" width="26" height="12"/></text>
+		<text string="EDIT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="230" y="197" width="29" height="12"/></text>
+		<text string="SELECT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="267" y="197" width="44" height="12"/></text>
+		<text string="LFO 1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="346" y="131" width="27" height="12"/></text>
+		<text string="LFO 2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="346" y="148" width="27" height="12"/></text>
+		<text string="LFO 3"><color red="0.8" green="0.8" blue="0.8"/><bounds x="346" y="165" width="27" height="12"/></text>
+		<text string="MOD"><color red="0.8" green="0.8" blue="0.8"/><bounds x="346" y="181" width="24" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="383.03" y="173.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="451.92" y="173.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="381" y="158.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="453.95" y="158.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="385.05" y="145.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="449.89" y="145.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="392.14" y="133.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="442.8" y="133.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="404.3" y="126.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="430.64" y="126.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="390" y="183.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="417" y="119" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="439" y="183.51" width="13" height="12.49"/></text>
+		<text string="RATE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="406" y="197" width="28" height="12"/></text>
+		<text string="SHAPE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="488" y="197" width="36" height="12"/></text>
+		<text string="WAVE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="562" y="183" width="29" height="12"/></text>
+		<text string="SELECT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="222" y="300" width="45" height="12"/></text>
+		<rect><color red="0.4" green="0.4" blue="0.4"/><bounds x="264" y="214" width="12" height="12"/></rect>
+		<text string="1"><color red="1.0" green="1.0" blue="1.0"/><bounds x="267" y="215" width="6" height="12"/></text>
+		<text string="OSC 1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="301" y="217" width="36" height="12"/></text>
+		<text string="OSC 2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="301" y="234" width="36" height="12"/></text>
+		<text string="PW 1+2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="301" y="251" width="43" height="12"/></text>
+		<text string="RESO 1+2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="301" y="268" width="46" height="12"/></text>
+		<text string="FILT GAIN"><color red="0.8" green="0.8" blue="0.8"/><bounds x="301" y="285" width="44" height="12"/></text>
+		<text string="ASSIGN"><color red="0.8" green="0.8" blue="0.8"/><bounds x="301" y="302" width="44" height="12"/></text>
+		<rect><color red="0.4" green="0.4" blue="0.4"/><bounds x="351" y="214" width="12" height="12"/></rect>
+		<text string="2"><color red="1.0" green="1.0" blue="1.0"/><bounds x="354" y="215" width="6" height="12"/></text>
+		<text string="FILTER 1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="387" y="217" width="42" height="12"/></text>
+		<text string="FILTER 2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="387" y="234" width="42" height="12"/></text>
+		<text string="SHAPE 1+2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="387" y="251" width="49" height="12"/></text>
+		<text string="FM AMT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="387" y="268" width="41" height="12"/></text>
+		<text string="PAN"><color red="0.8" green="0.8" blue="0.8"/><bounds x="387" y="285" width="21" height="12"/></text>
+		<text string="ASSIGN"><color red="0.8" green="0.8" blue="0.8"/><bounds x="387" y="302" width="44" height="12"/></text>
+		<rect><color red="0.4" green="0.4" blue="0.4"/><bounds x="437" y="214" width="12" height="12"/></rect>
+		<text string="3"><color red="1.0" green="1.0" blue="1.0"/><bounds x="440" y="215" width="6" height="12"/></text>
+		<text string="OSC 1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="475" y="217" width="30" height="12"/></text>
+		<text string="OSC 2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="475" y="234" width="30" height="12"/></text>
+		<text string="PW 1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="475" y="251" width="22" height="12"/></text>
+		<text string="PW 2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="475" y="268" width="23" height="12"/></text>
+		<text string="SYNC"><color red="0.8" green="0.8" blue="0.8"/><bounds x="475" y="285" width="23" height="12"/></text>
+		<text string="PHASE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="475" y="297" width="27" height="12"/></text>
+		<rect><color red="0.4" green="0.4" blue="0.4"/><bounds x="509" y="214" width="28" height="12"/></rect>
+		<text string="MOD"><color red="1.0" green="1.0" blue="1.0"/><bounds x="513" y="215" width="22" height="12"/></text>
+		<text string="ASSIGN 1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="562" y="217" width="38" height="12"/></text>
+		<text string="ASSIGN 2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="562" y="234" width="38" height="12"/></text>
+		<text string="ASSIGN 3"><color red="0.8" green="0.8" blue="0.8"/><bounds x="562" y="251" width="48" height="12"/></text>
+		<text string="ASSIGN 4"><color red="0.8" green="0.8" blue="0.8"/><bounds x="562" y="268" width="48" height="12"/></text>
+		<text string="ASSIGN 5"><color red="0.8" green="0.8" blue="0.8"/><bounds x="562" y="285" width="48" height="12"/></text>
+		<text string="ASSIGN 6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="562" y="302" width="48" height="12"/></text>
+		<text string="EFFECTS"><color red="0.8" green="0.8" blue="0.8"/><bounds x="109" y="342" width="67" height="16"/></text>
+		<text string="EDIT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="114" y="430" width="29" height="12"/></text>
+		<text string="SELECT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="151" y="430" width="43" height="12"/></text>
+		<text string="DIST"><color red="0.8" green="0.8" blue="0.8"/><bounds x="234" y="378" width="22" height="12"/></text>
+		<text string="PHA"><color red="0.8" green="0.8" blue="0.8"/><bounds x="234" y="395" width="16" height="12"/></text>
+		<text string="CHO"><color red="0.8" green="0.8" blue="0.8"/><bounds x="234" y="412" width="16" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="281.03" y="415.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="349.92" y="415.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="279" y="400.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="351.95" y="400.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="283.05" y="387.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="347.89" y="387.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="290.14" y="375.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="340.8" y="375.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="302.3" y="368.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="328.64" y="368.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="288" y="425.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="315" y="361" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="337" y="425.51" width="13" height="12.49"/></text>
+		<text string="TYPE/"><color red="0.8" green="0.8" blue="0.8"/><bounds x="300" y="437" width="36" height="12"/></text>
+		<text string="MIX"><color red="0.8" green="0.8" blue="0.8"/><bounds x="307" y="449" width="22" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="380.03" y="415.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="448.92" y="415.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="378" y="400.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="450.95" y="400.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="382.05" y="387.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="446.89" y="387.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="389.14" y="375.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="439.8" y="375.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="401.3" y="368.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="427.64" y="368.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="387" y="425.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="414" y="361" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="436" y="425.51" width="13" height="12.49"/></text>
+		<text string="INTENSITY"><color red="0.8" green="0.8" blue="0.8"/><bounds x="384" y="437" width="66" height="12"/></text>
+		<text string="DELAY/REVERB"><color red="0.8" green="0.8" blue="0.8"/><bounds x="109" y="446" width="134" height="16"/></text>
+		<text string="EDIT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="114" y="545" width="29" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="182.03" y="519.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="250.92" y="519.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="180" y="504.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="252.95" y="504.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="184.05" y="491.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="248.89" y="491.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="191.14" y="479.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="241.8" y="479.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="203.3" y="472.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="229.64" y="472.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="189" y="529.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="216" y="465" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="238" y="529.51" width="13" height="12.49"/></text>
+		<text string="SEND"><color red="0.8" green="0.8" blue="0.8"/><bounds x="204" y="542" width="29" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="281.03" y="519.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="349.92" y="519.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="279" y="504.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="351.95" y="504.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="283.05" y="491.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="347.89" y="491.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="290.14" y="479.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="340.8" y="479.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="302.3" y="472.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="328.64" y="472.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="288" y="529.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="315" y="465" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="337" y="529.51" width="13" height="12.49"/></text>
+		<text string="DELAY/"><color red="0.8" green="0.8" blue="0.8"/><bounds x="296" y="542" width="43" height="12"/></text>
+		<text string="REV TIME"><color red="0.8" green="0.8" blue="0.8"/><bounds x="289" y="553" width="58" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="380.03" y="519.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="448.92" y="519.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="378" y="504.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="450.95" y="504.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="382.05" y="491.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="446.89" y="491.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="389.14" y="479.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="439.8" y="479.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="401.3" y="472.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="427.64" y="472.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="387" y="529.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="414" y="465" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="436" y="529.51" width="13" height="12.49"/></text>
+		<text string="FEEDBACK/"><color red="0.8" green="0.8" blue="0.8"/><bounds x="384" y="542" width="65" height="12"/></text>
+		<text string="DAMPING"><color red="0.8" green="0.8" blue="0.8"/><bounds x="391" y="553" width="51" height="12"/></text>
+		<!-- OSCILLATORS -->
+		<text string="OSCILLATORS"><color red="0.8" green="0.8" blue="0.8"/><bounds x="651" y="90" width="108" height="16"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="664.03" y="170" width="4.05" height="4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="732.92" y="170" width="4.05" height="4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="662" y="156" width="4.05" height="4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="734.95" y="156" width="4.05" height="4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="666.05" y="143" width="4.05" height="4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="730.89" y="143" width="4.05" height="4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="673.14" y="132" width="4.05" height="4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="723.8" y="132" width="4.05" height="4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="685.3" y="125" width="4.05" height="4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="711.64" y="125" width="4.05" height="4"/></disk>
+		<text string="WAVE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="653" y="181" width="28" height="9"/></text>
+		<text string="SHAPE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="677" y="200" width="36" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="764.03" y="172.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="832.92" y="172.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="762" y="157.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="834.95" y="157.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="766.05" y="144.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="830.89" y="144.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="773.14" y="132.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="823.8" y="132.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="785.3" y="125.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="811.64" y="125.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="771" y="182.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="798" y="118" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="820" y="182.51" width="13" height="12.49"/></text>
+		<text string="WAVE SEL/PW"><color red="0.8" green="0.8" blue="0.8"/><bounds x="757" y="200" width="86" height="12"/></text>
+		<rect><color red="0.6" green="0.6" blue="0.6"/><bounds x="901.5" y="133.61" width="4" height="8.32"/></rect>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="867.03" y="172.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="935.92" y="172.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="865" y="157.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="937.95" y="157.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="869.05" y="144.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="933.89" y="144.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="876.14" y="132.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="926.8" y="132.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="888.3" y="125.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="914.64" y="125.28" width="4.05" height="4.16"/></disk>
+		<text string="-48"><color red="0.8" green="0.8" blue="0.8"/><bounds x="865" y="182.51" width="19" height="12.49"/></text>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="901" y="118" width="6" height="12.49"/></text>
+		<text string="48"><color red="0.8" green="0.8" blue="0.8"/><bounds x="925" y="182.51" width="13" height="12.49"/></text>
+		<text string="SEMITONE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="873" y="200" width="59" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="969.03" y="172.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1037.92" y="172.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="967" y="157.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1039.95" y="157.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="971.05" y="144.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1035.89" y="144.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="978.14" y="132.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1028.8" y="132.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="990.3" y="125.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1016.64" y="125.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="976" y="182.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1003" y="118" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1025" y="182.51" width="13" height="12.49"/></text>
+		<text string="DETUNE 2/3"><color red="0.8" green="0.8" blue="0.8"/><bounds x="968" y="200" width="74" height="12"/></text>
 		<image><data><![CDATA[
-			<svg width="1700" height="620">
-				<g stroke="none" transform="translate(66, 78)">
-					<path fill="#736e7b" d="
-						m 138,6 h 119 l 16,9 h 285 v 3 L 148,248 H 138 Z
-						m 428,0 h 132 l 16,9 h 275 v 2 L 576,248 h -10 z
-						m 428,0 h 54 l 16,9 h 38 v 2 L 1004,488 h -10 z
-						m 116,0 h 85 l 16,9 h 317 v 2 L 1120,348 h -10 z
-						m 0,351 h 110 l 16,9 h 291 v 2 l -407,122 h -10 z
-						M 26,126 h 57 l 16,9 33,-0 v 2 L 36,249 h -10 z
-						m 0,133 h 93 l 16,9 265,-0 v 2 L 36,490 h -10 z"/>
-
-					<path fill="#1f1b18" d="
-						M 148,8 H 253 L 269,18 H 559 V 248 H 148 Z
-						m 428,0 h 117 l 16,9 H 988 V 248 H 576 Z
-						m 427,0 h 41 l 16,9 42,0 V 488 l -100,-0 z
-						m 116,0 h 69 l 16,9 324,0 0,331 -409,-0 z
-						m 0,351 h 95 l 16,9 297,0 V 490 l -409,-0 z
-						M 36,128 h 41 l 16,9 h 39 l 0,112 H 36 Z
-						m 0,133 h 76 l 16,9 272,0 v 220 l -364,-0 z"/>
-				</g>
+			<svg xmlns="http://www.w3.org/2000/svg" width="382" height="31" viewBox="668 196 382 31">
+				<rect x="670" y="198" width="378" height="16" rx="8" ry="8" fill="none" stroke="#666666" stroke-width="1"/>
+				<path fill="none" stroke="#666666" stroke-width="1" d="M 979 224.5 h 15.5 c 2.6 0 4.5 -1.6 4.5 -4 v -7 m -65.5 11 h 11 m -57 0 h 11"/>
 			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="filter_connector">
+		]]></data><bounds x="668" y="196" width="382" height="31"/></image>
+		<text string="EDIT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="661" y="300" width="29" height="12"/></text>
+		<text string="SYNC"><color red="0.8" green="0.8" blue="0.8"/><bounds x="706" y="300" width="29" height="12"/></text>
+		<text string="AUDITION"><color red="0.4" green="0.4" blue="0.4"/><bounds x="679" y="312" width="38" height="9"/></text>
 		<image><data><![CDATA[
-			<svg width="254" height="28">
-				<g stroke="##666666" stroke-width="1px" fill="none">
-					<rect x="1" y="1" width="186" height="16" rx="8" ry="8"/>
-					<path d="
-						m 254,27 h -12
-						m -32.5,0 h -5.5 c -3,0 -6,-2.5 -6,-5.5
-						v -6.4 c 0,-3 -3,-6.1 -7,-6.1 h -4.5"/>
-				</g>
+			<svg xmlns="http://www.w3.org/2000/svg" width="88" height="9" viewBox="654 310 88 9">
+				<path fill="none" stroke="#666666" stroke-width="1" d="M 739.5 313 v 3.5 h -20.5 m -62.5 -3.5 v 3.5 h 20.5"/>
 			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="osc_connector">
+		]]></data><bounds x="654" y="310" width="88" height="9"/></image>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="764.03" y="276.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="832.92" y="276.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="762" y="261.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="834.95" y="261.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="766.05" y="248.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="830.89" y="248.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="773.14" y="236.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="823.8" y="236.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="785.3" y="229.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="811.64" y="229.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="771" y="286.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="798" y="222" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="820" y="286.51" width="13" height="12.49"/></text>
+		<text string="FM AMOUNT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="767" y="300" width="66" height="12"/></text>
+		<text string="OSC 1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="858" y="215" width="29" height="12"/></text>
+		<text string="OSC 2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="903" y="215" width="29" height="12"/></text>
+		<text string="OSC 3"><color red="0.8" green="0.8" blue="0.8"/><bounds x="948" y="215" width="29" height="12"/></text>
+		<text string="SELECT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="897" y="300" width="43" height="12"/></text>
+		<text string="OSC 3"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1003" y="300" width="35" height="12"/></text>
+		<text string="ON"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1013" y="313" width="15" height="12"/></text>
+		<!-- The display -->
+		<rect><color red="0" green="0" blue="0"/><bounds x="665" y="344" width="255" height="82"/></rect>
+		<rect><color red="0.27" green="0.23" blue="0.23"/><bounds x="671" y="346" width="243" height="78"/></rect>
+		<rect><color red="0.27" green="0.09" blue="0.10"/><bounds x="685" y="359" width="215" height="53"/></rect>
+		<text string="EDIT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="484" y="402" width="29" height="12"/></text>
+		<text string="SYSTEM/"><color red="0.8" green="0.8" blue="0.8"/><bounds x="520" y="402" width="47" height="12"/></text>
+		<text string="MULTI EDIT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="517" y="413" width="52" height="12"/></text>
+		<text string="RANDOM"><color red="0.8" green="0.8" blue="0.8"/><bounds x="587" y="402" width="35" height="12"/></text>
+		<text string="BPM"><color red="0.8" green="0.8" blue="0.8"/><bounds x="515" y="433" width="21" height="12"/></text>
 		<image><data><![CDATA[
-			<svg width="380" height="28">
-				<g stroke="#666666" stroke-width="1px" fill="none">
-					<rect x="1" y="1" width="378" height="16" rx="8" ry="8"/>
-					<path d="
-						m 310,27.5 h 15.5 c 2.6,0 4.5,-1.6 4.5,-4 v -7
-						m -65.5,11 h 11
-						m -57,0 h 11"/>
-				</g>
+			<svg xmlns="http://www.w3.org/2000/svg" width="133" height="26" viewBox="479 425 133 26">
+				<path fill="#666666" stroke="none" d="M 492 428 c -5 0 -10 4 -10 10 0 5 4 10 10 10 h 58 c 5 0 10 -4 10 -10 0 -5 -4 -10 -10 -10 z m 7 2 h 44 c 4 0 8 3 8 8 v 0 c 0 4 -4 8 -8 8 h -44 c -4 0 -8 -3 -8 -8 v 0 c 0 -4 4 -8 8 -8 z"/>
 			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="filt_mode_lines">
+		]]></data><bounds x="479" y="425" width="133" height="26"/></image>
+		<text string="UNDO"><color red="0.8" green="0.8" blue="0.8"/><bounds x="587" y="471" width="35" height="12"/></text>
+		<text string="-2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="481" y="462" width="12" height="12"/></text>
+		<text string="-1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="499" y="462" width="12" height="12"/></text>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="520" y="462" width="7" height="12"/></text>
+		<text string="+1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="534" y="462" width="12" height="12"/></text>
+		<text string="+2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="552" y="462" width="12" height="12"/></text>
+		<text string="TRANSPOSE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="489" y="547" width="66" height="12"/></text>
+		<text string="PANIC"><color red="0.4" green="0.4" blue="0.4"/><bounds x="511" y="560" width="24" height="10"/></text>
 		<image><data><![CDATA[
-			<svg width="81" height="79">
-				<path stroke="#666666" stroke-width="1px" fill="none" d="
-					m 14,0 v 78.5 h -14
-					m 67,-78.5 v 78.5 h 14"/>
+			<svg xmlns="http://www.w3.org/2000/svg" width="88" height="9" viewBox="480 561 88 9">
+				<path fill="none" stroke="#666666" stroke-width="1" d="M 565.5 564 v 3.5 h -20.5 m -62.5 -3.5 v 3.5 h 20.5"/>
 			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="bpm_outline">
+		]]></data><bounds x="480" y="561" width="88" height="9"/></image>
+		<text string="STORE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="587" y="547" width="35" height="12"/></text>
+		<text string="MULTISINGLE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="655" y="459" width="66" height="9"/></text>
 		<image><data><![CDATA[
-			<svg width="79" height="20">
-				<path fill="#666666" stroke="none" d="
-					m 10,0 c -5,0 -10,4 -10,10 0,5 4,10 10,10 h 58 c 5,0 10,-4 10,-10 0,-5 -4,-10 -10,-10 z
-					m 7,2 h 44 c 4,0 8,3 8,8 v 0 c 0,4 -4,8 -8,8 h -44 c -4,0 -8,-3 -8,-8 v -0 c 0,-4 4,-8 8,-8 z"/>
+			<svg xmlns="http://www.w3.org/2000/svg" width="85" height="17" viewBox="645 454 85 17">
+				<rect x="647.5" y="456.5" width="80" height="12" fill="none" stroke="#666666" stroke-width="1"/>
 			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="left_right_arrows">
+		]]></data><bounds x="645" y="454" width="85" height="17"/></image>
+		<text string="MULTI"><color red="0.8" green="0.8" blue="0.8"/><bounds x="646" y="547" width="36" height="12"/></text>
+		<text string="SINGLE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="687" y="547" width="43" height="12"/></text>
+		<text string="CATEGORY"><color red="0.8" green="0.8" blue="0.8"/><bounds x="690" y="558" width="38" height="8"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="753.03" y="519.8" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="821.92" y="519.8" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="751" y="504.4" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="823.95" y="504.4" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="755.05" y="490.1" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="819.89" y="490.1" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="762.14" y="478" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="812.8" y="478" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="774.3" y="470.3" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="800.64" y="470.3" width="4.05" height="4.4"/></disk>
+		<text string="-"><color red="0.8" green="0.8" blue="0.8"/><bounds x="760" y="530.8" width="6" height="13.2"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="788" y="467" width="4" height="4.4"/></disk>
+		<text string="+"><color red="0.8" green="0.8" blue="0.8"/><bounds x="809" y="530.8" width="13" height="13.2"/></text>
+		<text string="SOFT KNOB 1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="750" y="547" width="80" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="861.03" y="519.8" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="929.92" y="519.8" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="859" y="504.4" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="931.95" y="504.4" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="863.05" y="490.1" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="927.89" y="490.1" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="870.14" y="478" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="920.8" y="478" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="882.3" y="470.3" width="4.05" height="4.4"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="908.64" y="470.3" width="4.05" height="4.4"/></disk>
+		<text string="-"><color red="0.8" green="0.8" blue="0.8"/><bounds x="868" y="530.8" width="6" height="13.2"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="896" y="467" width="4" height="4.4"/></disk>
+		<text string="+"><color red="0.8" green="0.8" blue="0.8"/><bounds x="917" y="530.8" width="13" height="13.2"/></text>
+		<text string="SOFT KNOB 2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="858" y="547" width="81" height="12"/></text>
+		<rect><color red="0.4" green="0.4" blue="0.4"/><bounds x="878" y="561" width="42" height="14"/></rect>
+		<text string="VALUE"><color red="1.0" green="1.0" blue="1.0"/><bounds x="881" y="563" width="36" height="12"/></text>
+		<text string="PART"><color red="0.8" green="0.8" blue="0.8"/><bounds x="989" y="393" width="30" height="12"/></text>
 		<image><data><![CDATA[
-			<svg width="88" height="8">
-				<path fill="#666666" stroke="none" d="
-					m 88,4 -6.1,3.9 -0.1,-7.4 z
-					m -88.2,0 6.1,3.9 0.1,-7.4 z"/>
+			<svg xmlns="http://www.w3.org/2000/svg" width="100" height="17" viewBox="950 389 100 17">
+				<path fill="#666666" stroke="none" d="M 1047 399 l -6.1 3.9 -0.1 -7.4 z m -88.2 0 6.1 3.9 0.1 -7.4 z"/>
 			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="multisingle_rect">
+		]]></data><bounds x="950" y="389" width="100" height="17"/></image>
+		<text string="DEMO"><color red="0.4" green="0.4" blue="0.4"/><bounds x="995" y="405" width="20" height="9"/></text>
 		<image><data><![CDATA[
-			<svg width="81" height="13">
-				<rect stroke="#666666" stroke-width="1px" fill="none" x="0.5" y="0.5" width="80" height="12"/>
+			<svg xmlns="http://www.w3.org/2000/svg" width="88" height="9" viewBox="959 403 88 9">
+				<path fill="none" stroke="#666666" stroke-width="1" d="M 1044.5 406 v 3.5 h -20.5 m -62.5 -3.5 v 3.5 h 20.5"/>
 			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="lines_for_button_pair">
+		]]></data><bounds x="959" y="403" width="88" height="9"/></image>
+		<text string="PARAMETER"><color red="0.8" green="0.8" blue="0.8"/><bounds x="971" y="470" width="66" height="12"/></text>
 		<image><data><![CDATA[
-			<svg width="84" height="4">
-				<path stroke="#666666" fill="none" stroke-width="1px" d="
-					m 83.5,0 v 3.5 h -20.5
-					m -62.5,-3.5 v 3.5 h 20.5"/>
+			<svg xmlns="http://www.w3.org/2000/svg" width="100" height="17" viewBox="950 464 100 17">
+				<path fill="#666666" stroke="none" d="M 1047 474 l -6.1 3.9 -0.1 -7.4 z m -88.2 0 6.1 3.9 0.1 -7.4 z"/>
 			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="lfos_mod_lines">
+		]]></data><bounds x="950" y="464" width="100" height="17"/></image>
+		<text string="BANK"><color red="0.8" green="0.8" blue="0.8"/><bounds x="994" y="481" width="20" height="9"/></text>
+		<text string="-"><color red="0.8" green="0.8" blue="0.8"/><bounds x="961" y="548" width="10" height="12"/></text>
+		<text string="VALUE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="986" y="546" width="36" height="12"/></text>
+		<text string="+"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1044" y="548" width="6" height="12"/></text>
+		<text string="PROGRAM"><color red="0.8" green="0.8" blue="0.8"/><bounds x="986" y="558" width="38" height="9"/></text>
+		<text string="MIX"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1078" y="90" width="29" height="16"/></text>
+		<rect><color red="0.6" green="0.6" blue="0.6"/><bounds x="1116.5" y="134.82" width="4" height="8.44"/></rect>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1082.03" y="173.85" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1150.92" y="173.85" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1080" y="159.08" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1152.95" y="159.08" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1084.05" y="145.37" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1148.89" y="145.37" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1091.14" y="133.77" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1141.8" y="133.77" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1103.3" y="126.38" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1129.64" y="126.38" width="4.05" height="4.22"/></disk>
+		<text string="1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1089" y="183.34" width="6" height="12.66"/></text>
+		<text string="1+2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1110" y="119" width="17" height="12.66"/></text>
+		<text string="2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1143" y="183.34" width="6" height="12.66"/></text>
+		<text string="OSC BAL"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1092" y="190" width="52" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1082.03" y="259.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1150.92" y="259.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1080" y="244.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1152.95" y="244.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1084.05" y="231.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1148.89" y="231.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1091.14" y="219.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1141.8" y="219.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1103.3" y="212.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1129.64" y="212.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1089" y="269.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1116" y="205" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1138" y="269.51" width="13" height="12.49"/></text>
+		<text string="SUB OSC"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1093" y="278" width="51" height="12"/></text>
+		<rect><color red="0.6" green="0.6" blue="0.6"/><bounds x="1115.58" y="308.61" width="3.9" height="8.32"/></rect>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1081.98" y="347.11" width="3.95" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1149.13" y="347.11" width="3.95" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1080" y="332.54" width="3.95" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1151.1" y="332.54" width="3.95" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1083.95" y="319.01" width="3.95" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1147.15" y="319.01" width="3.95" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1090.86" y="307.57" width="3.95" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1140.24" y="307.57" width="3.95" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1102.71" y="300.28" width="3.95" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1128.39" y="300.28" width="3.95" height="4.16"/></disk>
 		<image><data><![CDATA[
-			<svg width="266" height="209">
-				<path stroke="#666666" stroke-width="1px" fill="none" d="
-					m 4.5,208.5 h -4 v -101
-					m 91,101 h -4 v -101
-					m 90,101 h -4 v -101
-					m 92,101 h -4 v -101
-					m -8,-12 h 10 v -94
-					m -226,94 h 10 v -75"/>
+			<svg xmlns="http://www.w3.org/2000/svg" width="42" height="60" viewBox="1123 296 42 60">
+				<path fill="#666666" stroke="none" d="M 1128.79 299.24 l -3.01 6.6 c 19.38 6.93 27.29 27.7 20.72 44.48 l 6.68 3.14 c 8.47 -20.34 -1 -45.56 -24.39 -54.22 z"/>
 			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="effects_lines">
+		]]></data><bounds x="1123" y="296" width="42" height="60"/></image>
+		<text string="-6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1080" y="357.51" width="18.52" height="12.49"/></text>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1115.09" y="293" width="5.85" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1138.48" y="357.51" width="12.67" height="12.49"/></text>
+		<text string="OSC VOL"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1093" y="364" width="52" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1082.03" y="433.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1150.92" y="433.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1080" y="418.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1152.95" y="418.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1084.05" y="405.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1148.89" y="405.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1091.14" y="393.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1141.8" y="393.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1103.3" y="386.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1129.64" y="386.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1089" y="443.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1116" y="379" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1138" y="443.51" width="13" height="12.49"/></text>
+		<text string="NOISE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1100" y="452" width="36" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1082.03" y="521.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1150.92" y="521.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1080" y="506.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1152.95" y="506.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1084.05" y="493.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1148.89" y="493.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1091.14" y="481.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1141.8" y="481.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1103.3" y="474.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1129.64" y="474.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1089" y="531.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1116" y="467" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1138" y="531.51" width="13" height="12.49"/></text>
+		<text string="RING MOD"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1089" y="544" width="60" height="12"/></text>
+		<!-- FILTERS -->
+		<text string="FILTERS"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1191" y="90" width="68" height="16"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1197.03" y="173.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1265.92" y="173.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1195" y="158.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1267.95" y="158.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1199.05" y="145.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1263.89" y="145.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1206.14" y="133.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1256.8" y="133.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1218.3" y="126.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1244.64" y="126.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1204" y="183.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1231" y="119" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1253" y="183.51" width="13" height="12.49"/></text>
+		<text string="CUTOFF"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1211" y="200" width="44" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1300.03" y="173.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1368.92" y="173.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1298" y="158.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1370.95" y="158.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1302.05" y="145.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1366.89" y="145.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1309.14" y="133.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1359.8" y="133.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1321.3" y="126.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1347.64" y="126.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1307" y="183.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1334" y="119" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1356" y="183.51" width="13" height="12.49"/></text>
+		<text string="RESONANCE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1303" y="200" width="66" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1403.03" y="173.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1471.92" y="173.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1401" y="158.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1473.95" y="158.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1405.05" y="145.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1469.89" y="145.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1412.14" y="133.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1462.8" y="133.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1424.3" y="126.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1450.64" y="126.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1410" y="183.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1437" y="119" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1459" y="183.51" width="13" height="12.49"/></text>
+		<text string="ENV AMOUNT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1404" y="200" width="69" height="12"/></text>
 		<image><data><![CDATA[
-			<svg width="11" height="60">
-				<path stroke="#666666" stroke-width="1px" fill="none" d="
-					m 0,59.5 h 10.5 v -59"/>
+			<svg xmlns="http://www.w3.org/2000/svg" width="258" height="115" viewBox="1292 196 258 115">
+				<rect x="1294" y="198" width="186" height="16" rx="8" ry="8" fill="none" stroke="##666666" stroke-width="1"/>
+				<path fill="none" stroke="##666666" stroke-width="1" d="M 1547 224 h -12 m -32.5 0 h -5.5 c -3 0 -6 -2.5 -6 -5.5 v -6.4 c 0 -3 -3 -6.1 -7 -6.1 h -4.5"/>
+				<path fill="none" stroke="#666666" stroke-width="1" d="M 1388 230 v 78.5 h -14 m 67 -78.5 v 78.5 h 14"/>
 			</svg>
-		]]></data></image>
+		]]></data><bounds x="1292" y="196" width="258" height="115"/></image>
+		<rect><color red="0.6" green="0.6" blue="0.6"/><bounds x="1540.5" y="134.82" width="4" height="8.44"/></rect>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1506.03" y="173.85" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1574.92" y="173.85" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1504" y="159.08" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1576.95" y="159.08" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1508.05" y="145.37" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1572.89" y="145.37" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1515.14" y="133.77" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1565.8" y="133.77" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1527.3" y="126.38" width="4.05" height="4.22"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1553.64" y="126.38" width="4.05" height="4.22"/></disk>
+		<text string="1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1513" y="183.34" width="6" height="12.66"/></text>
+		<text string="1+2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1534" y="119" width="17" height="12.66"/></text>
+		<text string="2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1567" y="183.34" width="6" height="12.66"/></text>
+		<text string="FILTER BALANCE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1500" y="200" width="84" height="12"/></text>
+		<text string="FILT 1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1506" y="216" width="27" height="12"/></text>
+		<text string="FILT 2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1551" y="216" width="28" height="12"/></text>
+		<rect><color red="0.6" green="0.6" blue="0.6"/><bounds x="1231.5" y="241.61" width="4" height="8.32"/></rect>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1197.03" y="280.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1265.92" y="280.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1195" y="265.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1267.95" y="265.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1199.05" y="252.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1263.89" y="252.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1206.14" y="240.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1256.8" y="240.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1218.3" y="233.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1244.64" y="233.28" width="4.05" height="4.16"/></disk>
+		<text string="-6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1195" y="290.51" width="19" height="12.49"/></text>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1231" y="226" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1255" y="290.51" width="13" height="12.49"/></text>
+		<text string="CUTOFF 2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1203" y="304" width="59" height="12"/></text>
+		<text string="EDIT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1299" y="300" width="29" height="12"/></text>
+		<text string="FILT 1"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1345" y="300" width="27" height="12"/></text>
+		<text string="LP"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1409" y="231" width="13" height="12"/></text>
+		<text string="HP"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1409" y="249" width="14" height="12"/></text>
+		<text string="BP"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1409" y="267" width="13" height="12"/></text>
+		<text string="BS"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1409" y="285" width="13" height="12"/></text>
+		<text string="FILT 2"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1459" y="300" width="31" height="12"/></text>
+		<text string="MODE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1400" y="300" width="30" height="12"/></text>
+		<text string="SELECT"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1520" y="300" width="44" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1197.03" y="384.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1265.92" y="384.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1195" y="369.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1267.95" y="369.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1199.05" y="356.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1263.89" y="356.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1206.14" y="344.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1256.8" y="344.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1218.3" y="337.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1244.64" y="337.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1204" y="394.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1231" y="330" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1253" y="394.51" width="13" height="12.49"/></text>
+		<text string="ATTACK"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1211" y="406" width="44" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1300.03" y="384.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1368.92" y="384.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1298" y="369.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1370.95" y="369.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1302.05" y="356.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1366.89" y="356.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1309.14" y="344.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1359.8" y="344.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1321.3" y="337.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1347.64" y="337.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1307" y="394.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1334" y="330" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1356" y="394.51" width="13" height="12.49"/></text>
+		<text string="DECAY"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1318" y="406" width="37" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1403.03" y="384.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1471.92" y="384.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1401" y="369.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1473.95" y="369.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1405.05" y="356.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1469.89" y="356.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1412.14" y="344.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1462.8" y="344.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1424.3" y="337.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1450.64" y="337.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1410" y="394.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1437" y="330" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1459" y="394.51" width="13" height="12.49"/></text>
+		<text string="SUSTAIN"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1414" y="406" width="51" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1506.03" y="384.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1574.92" y="384.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1504" y="369.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1576.95" y="369.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1508.05" y="356.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1572.89" y="356.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1515.14" y="344.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1565.8" y="344.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1527.3" y="337.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1553.64" y="337.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1513" y="394.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1540" y="330" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1562" y="394.51" width="13" height="12.49"/></text>
+		<text string="RELEASE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1517" y="406" width="51" height="12"/></text>
+		<!-- AMPLIFIER -->
+		<text string="AMPLIFIER"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1191" y="440" width="90" height="16"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1197.03" y="521.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1265.92" y="521.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1195" y="506.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1267.95" y="506.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1199.05" y="493.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1263.89" y="493.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1206.14" y="481.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1256.8" y="481.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1218.3" y="474.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1244.64" y="474.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1204" y="531.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1231" y="467" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1253" y="531.51" width="13" height="12.49"/></text>
+		<text string="ATTACK"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1211" y="544" width="44" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1300.03" y="517.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1368.92" y="517.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1298" y="502.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1370.95" y="502.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1302.05" y="489.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1366.89" y="489.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1309.14" y="477.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1359.8" y="477.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1321.3" y="470.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1347.64" y="470.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1307" y="527.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1334" y="463" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1356" y="527.51" width="13" height="12.49"/></text>
+		<text string="DECAY"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1318" y="544" width="37" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1403.03" y="521.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1471.92" y="521.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1401" y="506.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1473.95" y="506.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1405.05" y="493.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1469.89" y="493.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1412.14" y="481.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1462.8" y="481.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1424.3" y="474.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1450.64" y="474.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1410" y="531.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1437" y="467" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1459" y="531.51" width="13" height="12.49"/></text>
+		<text string="SUSTAIN"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1414" y="544" width="51" height="12"/></text>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1506.03" y="521.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1574.92" y="521.11" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1504" y="506.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1576.95" y="506.54" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1508.05" y="493.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1572.89" y="493.01" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1515.14" y="481.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1565.8" y="481.57" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1527.3" y="474.28" width="4.05" height="4.16"/></disk>
+		<disk><color red="0.8" green="0.8" blue="0.8"/><bounds x="1553.64" y="474.28" width="4.05" height="4.16"/></disk>
+		<text string="0"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1513" y="531.51" width="6" height="12.49"/></text>
+		<text string="6"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1540" y="467" width="6" height="12.49"/></text>
+		<text string="12"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1562" y="531.51" width="13" height="12.49"/></text>
+		<text string="RELEASE"><color red="0.8" green="0.8" blue="0.8"/><bounds x="1517" y="544" width="51" height="12"/></text>
 	</element>
 
-	<element name="sin_wave">
-		<image><data><![CDATA[
-			<svg width="21" height="13">
-				<path stroke="#a9abab" stroke-width="1px" fill="none" d="
-					M 1,8
-					C 1,8 0.7,1 5.9,1
-					c 5.1,0 3.6,11 9.1,11 4.9,0 5,-5.6 5,-5.6"/>
-			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="triangle_wave">
-		<image><data><![CDATA[
-			<svg width="20" height="12">
-				<path stroke="#a9abab" stroke-width="1px" fill="none"
-					d="M 0.8,11.3 10,1 19.2,11.3"/>
-			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="sawtooth_wave">
-		<image><data><![CDATA[
-			<svg width="18" height="13">
-				<path stroke="#a9abab" stroke-width="1px" fill="none"
-					d="M 1,13 1,1 17.5,12.2"/>
-			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="square_wave">
-		<image><data><![CDATA[
-			<svg width="19" height="13">
-				<path stroke="#a9abab" stroke-width="1px" fill="none"
-					d="M 1,13 V 1 H 12.1 V 12 h 6.9"/>
-			</svg>
-		]]></data></image>
-	</element>
-
-	<element name="wave_text"><text string="WAVE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<group name="knob_wave">
-		<group ref="knob_base"><bounds x="9" y="7" width="77" height="59"/></group>
-
-		<element ref="wave_text"><bounds x="0" y="63" width="28" height="9"/></element>
-		<element ref="sawtooth_wave"><orientation flipx="yes" /><bounds x="38" y="0" width="18" height="13"/></element>
-		<element ref="square_wave"><bounds x="70" y="61" width="18" height="13"/></element>
-	</group>
-
-	<element name="black_rect">
-		<rect>
-			<color red="0" green="0" blue="0"/>
-		</rect>
-	</element>
-
-	<element name="audio_conn">
-		<rect>
-			<color red="0.18" green="0.18" blue="0.18"/>
-			<bounds x="0" y="0" width="33" height="6"/>
-		</rect>
-		<rect>
-			<color red="0.2" green="0.2" blue="0.2"/>
-			<bounds x="6" y="1" width="9" height="5"/>
-		</rect>
-	</element>
-
-	<element name="power_cable">
-		<rect>
-			<color red="0.1" green="0.1" blue="0.1"/>
-			<bounds x="0" y="0" width="25" height="6"/>
-		</rect>
-		<rect>
-			<color red="0.12" green="0.12" blue="0.12"/>
-			<bounds x="6" y="1" width="9" height="5"/>
-		</rect>
-	</element>
-
-	<element name="on_off_button">
-		<rect>
-			<color red="0.15" green="0.15" blue="0.15"/>
-			<bounds x="13" y="0" width="25" height="8"/>
-		</rect>
-		<rect>
-			<color red="0.18" green="0.18" blue="0.18"/>
-			<bounds x="0" y="8" width="52" height="6"/>
-		</rect>
-	</element>
-
-	<element name="background_color">
-		<rect>
-			<color red="0" green="0.3" blue="0.3"/>
-		</rect>
-	</element>
-
-	<element name="display_rect">
-		<rect>
-			<color red="0" green="0" blue="0" alpha="0.05"/>
-		</rect>
-	</element>
-
-
-	<element name="access_logo_text"><text string="access"><color red="0.6" green="0.6" blue="0.6"/></text></element>
-	<element name="virus_logo_text"><text string="VIRUS C"><color red="0.6" green="0.6" blue="0.6"/></text></element>
-	<element name="virus_slogan_text"><text string="ADVANCED SIMULATED ANALOG SYNTHESIZER"><color red="0.6" green="0.6" blue="0.6"/></text></element>
-
-	<element name="midi_thru_text"><text string="MIDI THRU"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="midi_out_text"><text string="MIDI OUT"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="midi_in_text"><text string="MIDI IN"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="l_phones_text"><text string="L/PHONES"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="r_mono_text"><text string="R/MONO"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="l_text"><text string="L"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="r_text"><text string="R"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="out_1_text"><text string="OUT 1"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="out_2_text"><text string="OUT 2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="out_3_text"><text string="OUT 3"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="ext_in_text"><text string="EXT IN"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="12v_dc_text"><text string="12V DC"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="on_off_text"><text string="ON/OFF"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="master_volume_text"><text string="MASTER VOLUME"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="arp_text"><text string="ARP"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="edit_text"><text string="EDIT"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="arp_on_text"><text string="ARP ON"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="lfos_mod_text"><text string="LFOS/MOD"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="select_text"><text string="SELECT"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="lfo_1_text"><text string="LFO 1"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="lfo_2_text"><text string="LFO 2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="lfo_3_text"><text string="LFO 3"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="mod_text"><text string="MOD"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="2_3_text"><text string="2/3"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="rate_text"><text string="RATE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="shape_text"><text string="SHAPE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="osc_1_text"><text string="OSC 1"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="osc_2_text"><text string="OSC 2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="pw_1plus2_text"><text string="PW 1+2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="reso_1plus2_text"><text string="RESO 1+2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="filt_gain_text"><text string="FILT GAIN"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="assign_text"><text string="ASSIGN"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="filter_1_text"><text string="FILTER 1"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="filter_2_text"><text string="FILTER 2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="shape_1plus2_text"><text string="SHAPE 1+2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="fm_amt_text"><text string="FM AMT"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="pan_text"><text string="PAN"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="pw_1_text"><text string="PW 1"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="pw_2_text"><text string="PW 2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="sync_text"><text string="SYNC"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="phase_text"><text string="PHASE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="assign_1_text"><text string="ASSIGN 1"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="assign_2_text"><text string="ASSIGN 2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="assign_3_text"><text string="ASSIGN 3"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="assign_4_text"><text string="ASSIGN 4"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="assign_5_text"><text string="ASSIGN 5"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="assign_6_text"><text string="ASSIGN 6"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="1_white_text"><text string="1"><color red="1.0" green="1.0" blue="1.0"/></text></element>
-	<element name="2_white_text"><text string="2"><color red="1.0" green="1.0" blue="1.0"/></text></element>
-	<element name="3_white_text"><text string="3"><color red="1.0" green="1.0" blue="1.0"/></text></element>
-	<element name="mod_white_text"><text string="MOD"><color red="1.0" green="1.0" blue="1.0"/></text></element>
-
-
-	<element name="dist_text"><text string="DIST"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="pha_text"><text string="PHA"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="cho_text"><text string="CHO"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="type_slash_text"><text string="TYPE/"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="intensity_text"><text string="INTENSITY"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="delay_reverb_text"><text string="DELAY/REVERB"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="send_text"><text string="SEND"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="delay_slash_text"><text string="DELAY/"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="rev_time_text"><text string="REV TIME"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="feedback_slash_text"><text string="FEEDBACK/"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="damping_text"><text string="DAMPING"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="env_text"><text string="ENV"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="mode_text"><text string="MODE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="amount_text"><text string="AMOUNT"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="effects_text"><text string="EFFECTS"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="oscillators_text"><text string="OSCILLATORS"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="wave_sel_slash_pw_text"><text string="WAVE SEL/PW"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="semitone_text"><text string="SEMITONE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="detune_2_3_text"><text string="DETUNE 2/3"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="audition_text"><text string="AUDITION"><color red="0.4" green="0.4" blue="0.4"/></text></element>
-
-	<element name="fm_amount_text"><text string="FM AMOUNT"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="osc_3_text"><text string="OSC 3"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="on_text"><text string="ON"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="system_slash_text"><text string="SYSTEM/"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="multi_edit_text"><text string="MULTI EDIT"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="random_text"><text string="RANDOM"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="bpm_text"><text string="BPM"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="undo_text"><text string="UNDO"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="transpose_text"><text string="TRANSPOSE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="panic_text"><text string="PANIC"><color red="0.4" green="0.4" blue="0.4"/></text></element>
-	<element name="store_text"><text string="STORE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="multisingle_text"><text string="MULTISINGLE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="multi_text"><text string="MULTI"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="single_text"><text string="SINGLE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="category_text"><text string="CATEGORY"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="soft_knob_1_text"><text string="SOFT KNOB 1"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="soft_knob_2_text"><text string="SOFT KNOB 2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="value_white_text"><text string="VALUE"><color red="1.0" green="1.0" blue="1.0"/></text></element>
-
-	<element name="part_text"><text string="PART"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="demo_text"><text string="DEMO"><color red="0.4" green="0.4" blue="0.4"/></text></element>
-
-	<element name="parameter_text"><text string="PARAMETER"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="bank_text"><text string="BANK"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="value_text"><text string="VALUE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="program_text"><text string="PROGRAM"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="mix_text"><text string="MIX"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="osc_bal_text"><text string="OSC BAL"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="sub_osc_text"><text string="SUB OSC"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="osc_vol_text"><text string="OSC VOL"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="noise_text"><text string="NOISE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="ring_mod_text"><text string="RING MOD"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="filters_text"><text string="FILTERS"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="cutoff_text"><text string="CUTOFF"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="resonance_text"><text string="RESONANCE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="env_amount_text"><text string="ENV AMOUNT"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="keyfollow_text"><text string="KEY FOLLOW"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="filter_balance_text"><text string="FILTER BALANCE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="filt_1_text"><text string="FILT 1"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="filt_2_text"><text string="FILT 2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="cutoff_2_text"><text string="CUTOFF 2"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="lp_text"><text string="LP"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="hp_text"><text string="HP"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="bp_text"><text string="BP"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="bs_text"><text string="BS"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-	<element name="amplifier_text"><text string="AMPLIFIER"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="attack_text"><text string="ATTACK"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="decay_text"><text string="DECAY"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="sustain_text"><text string="SUSTAIN"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-	<element name="release_text"><text string="RELEASE"><color red="0.8" green="0.8" blue="0.8"/></text></element>
-
-
-	<element name="dark_grey_rect"><rect><color red="0.4" green="0.4" blue="0.4"/></rect></element>
 
 <!-- build layout -->
 
 	<view name="Default Layout">
 		<bounds x="0" y="0" width="1700" height="620"/>
-		<element ref="background_color"><bounds x="0" y="0" width="1700" height="620"/></element>
+		<element ref="panel"><bounds x="0" y="0" width="1700" height="1269"/></element>
 
-		<!-- Rear connectors -->
-		<repeat count="4">
-			<param name="xl" start="948" increment="117" />
-			<param name="xr" start="1001" increment="117" />
-			<element ref="audio_conn"><bounds x="~xl~" y="25" width="33" height="6"/></element>
-			<element ref="audio_conn"><bounds x="~xr~" y="25" width="33" height="6"/></element>
-		</repeat>
-
-		<element ref="power_cable"><bounds x="1443" y="0" width="25" height="29"/></element>
-		<element ref="on_off_button"><bounds x="1517" y="15" width="52" height="14"/></element>
-
-		<element ref="panel_sheet"><bounds x="40" y="29" width="1620" height="566"/></element>
-		<element ref="wood"><bounds x="15" y="14" width="50" height="592"/></element><!-- Left -->
-		<element ref="wood"><bounds x="1635" y="14" width="50" height="592"/></element><!-- Right -->
-
-		<element ref="access_logo_text"><bounds x="138" y="30" width="117" height="44"/></element>
-		<element ref="virus_logo_text"><bounds x="330" y="30" width="257" height="50"/></element>
-		<element ref="virus_slogan_text"><bounds x="1333" y="575" width="260" height="14"/></element>
-
-		<element ref="outlines"><bounds x="0" y="0" width="1700" height="620"/></element>
-
-		<element ref="midi_thru_text"><bounds x="698" y="42" width="65" height="9"/></element>
-		<element ref="midi_out_text"><bounds x="777" y="42" width="58" height="9"/></element>
-		<element ref="midi_in_text"><bounds x="854" y="42" width="50" height="9"/></element>
-
-		<element ref="l_phones_text"><bounds x="932" y="42" width="56" height="9"/></element>
-		<element ref="r_mono_text"><bounds x="1004" y="42" width="42" height="9"/></element>
-		<element ref="gray_line"><bounds x="940" y="53" width="100" height="1"/></element>
-		<element ref="out_1_text"><bounds x="975" y="56" width="35" height="9"/></element>
-
-		<element ref="l_text"><bounds x="1074" y="42" width="5" height="9"/></element>
-		<element ref="r_text"><bounds x="1139" y="42" width="6" height="9"/></element>
-		<element ref="gray_line"><bounds x="1073" y="53" width="72" height="1"/></element>
-		<element ref="out_2_text"><bounds x="1092" y="56" width="35" height="9"/></element>
-
-		<element ref="l_text"><bounds x="1191" y="42" width="5" height="9"/></element>
-		<element ref="r_text"><bounds x="1256" y="42" width="6" height="9"/></element>
-		<element ref="gray_line"><bounds x="1190" y="53" width="72" height="1"/></element>
-		<element ref="out_3_text"><bounds x="1209" y="56" width="35" height="9"/></element>
-
-		<element ref="l_text"><bounds x="1309" y="42" width="6" height="9"/></element>
-		<element ref="r_text"><bounds x="1374" y="42" width="6" height="9"/></element>
-		<element ref="gray_line"><bounds x="1308" y="53" width="72" height="1"/></element>
-		<element ref="ext_in_text"><bounds x="1324" y="56" width="42" height="9"/></element>
-
-		<element ref="12v_dc_text"><bounds x="1433" y="42" width="43" height="9"/></element>
-		<element ref="on_off_text"><bounds x="1522" y="42" width="43" height="9"/></element>
-
-
-		<group ref="knob_0_6_12"><!-- MASTER VOLUME --><bounds x="99" y="105" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_2"/>
-		<group ref="knob"><bounds x="99" y="105" width="77" height="77"/></group>
-		<element ref="master_volume_text"><bounds x="90" y="185" width="96" height="12"/></element>
-
-<!-- ARP -->
-		<element ref="arp_text"><bounds x="107" y="209" width="29" height="16"/></element>
-
+<!-- Master volume, definable knobs, transpose -->
+		<element ref="knob_0" id="knob_knob_2"><!-- MASTER VOLUME --><bounds x="99" y="105" width="77" height="77"/></element>
 		<element ref="led" name=""><!-- 0A0 --><bounds x="123" y="233" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 0A3 --><bounds x="168" y="233" width="11" height="11"/></element>
-
 		<element ref="button" inputtag="ROW0" inputmask="0x01"><!-- EDIT --><bounds x="106" y="250" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW0" inputmask="0x08"><!-- ARP ON --><bounds x="151" y="250" width="45" height="45"/></element>
-
-		<element ref="edit_text"><bounds x="114" y="300" width="29" height="12"/></element>
-		<element ref="arp_on_text"><bounds x="151" y="300" width="42" height="12"/></element>
-
-<!-- LFOS/MOD -->
-		<element ref="lfos_mod_text"><bounds x="225" y="90" width="77" height="16"/></element>
-
-		<element ref="lfos_mod_lines"><bounds x="275" y="108" width="266" height="209"/></element>
-
 		<element ref="led" name=""><bounds x="373" y="106" width="11" height="11"/></element>
-		<element ref="1_text"><bounds x="388" y="106" width="7" height="12"/></element>
-
 		<element ref="led" name=""><bounds x="460" y="106" width="11" height="11"/></element>
-		<element ref="2_3_text"><bounds x="474" y="106" width="26" height="12"/></element>
-
 		<element ref="led" name="0.2"><!-- 0B2 --><bounds x="240" y="127" width="11" height="11"/></element>
-
 		<element ref="button" inputtag="ROW0" inputmask="0x20"><!-- EDIT --><bounds x="222" y="146" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW1" inputmask="0x01"><!-- SELECT --><bounds x="267" y="146" width="45" height="45"/></element>
-
-		<element ref="edit_text"><bounds x="230" y="197" width="29" height="12"/></element>
-		<element ref="select_text"><bounds x="267" y="197" width="44" height="12"/></element>
-
-
 		<element ref="led" name=""><!-- 1A4 --><bounds x="330" y="130" width="11" height="11"/></element>
 		<element ref="led" name="1.0"><!-- 1B0 --><bounds x="330" y="147" width="11" height="11"/></element>
 		<element ref="led" name="1.1"><!-- 1B1 --><bounds x="330" y="164" width="11" height="11"/></element>
 		<element ref="led" name="1.2"><!-- 1B2 --><bounds x="330" y="180" width="11" height="11"/></element>
-		<element ref="lfo_1_text"><bounds x="346" y="131" width="27" height="12"/></element>
-		<element ref="lfo_2_text"><bounds x="346" y="148" width="27" height="12"/></element>
-		<element ref="lfo_3_text"><bounds x="346" y="165" width="27" height="12"/></element>
-		<element ref="mod_text"><bounds x="346" y="181" width="24" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- RATE --><bounds x="381" y="119" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_0"/>
-		<group ref="knob"><bounds x="381" y="119" width="77" height="77"/></group>
-		<element ref="rate_text"><bounds x="406" y="197" width="28" height="12"/></element>
-
-
+		<element ref="knob_0" id="knob_knob_0"><!-- RATE --><bounds x="381" y="119" width="77" height="77"/></element>
 		<element ref="button" inputtag="ROW1" inputmask="0x02"><!-- SHAPE --><bounds x="483" y="146" width="45" height="45"/></element>
-		<element ref="shape_text"><bounds x="488" y="197" width="36" height="12"/></element>
-
 		<element ref="led" name="2.4"><!-- 2B4 --><bounds x="545" y="111" width="11" height="11"/></element>
 		<element ref="led" name="3.4"><!-- 3B4 --><bounds x="545" y="128" width="11" height="11"/></element>
 		<element ref="led" name="3.3"><!-- 3B3 --><bounds x="545" y="146" width="11" height="11"/></element>
 		<element ref="led" name="3.2"><!-- 3B2 --><bounds x="545" y="164" width="11" height="11"/></element>
 		<element ref="led" name="3.1"><!-- 3B1 --><bounds x="545" y="181" width="11" height="11"/></element>
-
-		<element ref="sin_wave"><bounds x="561" y="109" width="21" height="13"/></element>
-		<element ref="triangle_wave"><bounds x="562" y="128" width="20" height="12"/></element>
-		<element ref="sawtooth_wave"><bounds x="563" y="145" width="18" height="13"/></element>
-		<element ref="square_wave"><bounds x="563" y="163" width="19" height="13"/></element>
-		<element ref="wave_text"><bounds x="562" y="183" width="29" height="12"/></element>
-
-
-
 		<element ref="button" inputtag="ROW0" inputmask="0x40"><!-- SELECT --><bounds x="222" y="250" width="45" height="45"/></element>
-		<element ref="select_text"><bounds x="222" y="300" width="45" height="12"/></element>
-
-		<element ref="dark_grey_rect"><bounds x="264" y="214" width="12" height="12"/></element>
-		<element ref="1_white_text"><bounds x="267" y="215" width="6" height="12"/></element>
-
 		<element ref="led" name="0.3"><!-- 0B3 --><bounds x="284" y="216" width="11" height="11"/></element>
 		<element ref="led" name="0.4"><!-- 0B4 --><bounds x="284" y="233" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 1A0 --><bounds x="284" y="250" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 1A1 --><bounds x="284" y="267" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 1A2 --><bounds x="284" y="284" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 1A3 --><bounds x="284" y="301" width="11" height="11"/></element>
-
-		<element ref="osc_1_text"><bounds x="301" y="217" width="36" height="12"/></element>
-		<element ref="osc_2_text"><bounds x="301" y="234" width="36" height="12"/></element>
-		<element ref="pw_1plus2_text"><bounds x="301" y="251" width="43" height="12"/></element>
-		<element ref="reso_1plus2_text"><bounds x="301" y="268" width="46" height="12"/></element>
-		<element ref="filt_gain_text"><bounds x="301" y="285" width="44" height="12"/></element>
-		<element ref="assign_text"><bounds x="301" y="302" width="44" height="12"/></element>
-
-		<element ref="dark_grey_rect"><bounds x="351" y="214" width="12" height="12"/></element>
-		<element ref="2_white_text"><bounds x="354" y="215" width="6" height="12"/></element>
-
 		<element ref="led" name="1.3"><!-- 1B3 --><bounds x="370" y="216" width="11" height="11"/></element>
 		<element ref="led" name="1.4"><!-- 1B4 --><bounds x="370" y="233" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 2A0 --><bounds x="370" y="250" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 2A1 --><bounds x="370" y="267" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 2A2 --><bounds x="370" y="284" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 2A3 --><bounds x="370" y="301" width="11" height="11"/></element>
-
-		<element ref="filter_1_text"><bounds x="387" y="217" width="42" height="12"/></element>
-		<element ref="filter_2_text"><bounds x="387" y="234" width="42" height="12"/></element>
-		<element ref="shape_1plus2_text"><bounds x="387" y="251" width="49" height="12"/></element>
-		<element ref="fm_amt_text"><bounds x="387" y="268" width="41" height="12"/></element>
-		<element ref="pan_text"><bounds x="387" y="285" width="21" height="12"/></element>
-		<element ref="assign_text"><bounds x="387" y="302" width="44" height="12"/></element>
-
-		<element ref="dark_grey_rect"><bounds x="437" y="214" width="12" height="12"/></element>
-		<element ref="3_white_text"><bounds x="440" y="215" width="6" height="12"/></element>
-
 		<element ref="led" name=""><!-- 2A4 --><bounds x="459" y="216" width="11" height="11"/></element>
 		<element ref="led" name="2.0"><!-- 2B0 --><bounds x="459" y="233" width="11" height="11"/></element>
 		<element ref="led" name="2.1"><!-- 2B1 --><bounds x="459" y="250" width="11" height="11"/></element>
 		<element ref="led" name="2.2"><!-- 2B2 --><bounds x="459" y="267" width="11" height="11"/></element>
 		<element ref="led" name="2.3"><!-- 2B3 --><bounds x="459" y="284" width="11" height="11"/></element>
-
-		<element ref="osc_1_text"><bounds x="475" y="217" width="30" height="12"/></element>
-		<element ref="osc_2_text"><bounds x="475" y="234" width="30" height="12"/></element>
-		<element ref="pw_1_text"><bounds x="475" y="251" width="22" height="12"/></element>
-		<element ref="pw_2_text"><bounds x="475" y="268" width="23" height="12"/></element>
-		<element ref="sync_text"><bounds x="475" y="285" width="23" height="12"/></element>
-		<element ref="phase_text"><bounds x="475" y="297" width="27" height="12"/></element>
-
-		<element ref="dark_grey_rect"><bounds x="509" y="214" width="28" height="12"/></element>
-		<element ref="mod_white_text"><bounds x="513" y="215" width="22" height="12"/></element>
-
 		<element ref="led" name="3.0"><!-- 3B0 --><bounds x="546" y="216" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 3A0 --><bounds x="546" y="233" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 3A1 --><bounds x="546" y="250" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 3A2 --><bounds x="546" y="267" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 3A3 --><bounds x="546" y="284" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 3A4 --><bounds x="546" y="301" width="11" height="11"/></element>
-
-		<element ref="assign_1_text"><bounds x="562" y="217" width="38" height="12"/></element>
-		<element ref="assign_2_text"><bounds x="562" y="234" width="38" height="12"/></element>
-		<element ref="assign_3_text"><bounds x="562" y="251" width="48" height="12"/></element>
-		<element ref="assign_4_text"><bounds x="562" y="268" width="48" height="12"/></element>
-		<element ref="assign_5_text"><bounds x="562" y="285" width="48" height="12"/></element>
-		<element ref="assign_6_text"><bounds x="562" y="302" width="48" height="12"/></element>
-
-
-<!-- EFFECTS -->
-		<element ref="effects_text"><bounds x="109" y="342" width="67" height="16"/></element>
-
-		<element ref="effects_lines"><bounds x="200" y="376" width="11" height="60"/></element>
-
 		<element ref="led" name=""><!-- 0A1 --><bounds x="123" y="362" width="11" height="11"/></element>
 		<element ref="button" inputtag="ROW0" inputmask="0x02"><!-- EDIT --><bounds x="106" y="378" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW0" inputmask="0x10"><!-- SELECT --><bounds x="151" y="378" width="45" height="45"/></element>
-
-		<element ref="edit_text"><bounds x="114" y="430" width="29" height="12"/></element>
-		<element ref="select_text"><bounds x="151" y="430" width="43" height="12"/></element>
-
 		<element ref="led" name=""><!-- 0A4 --><bounds x="217" y="377" width="11" height="11"/></element>
 		<element ref="led" name="0.0"><!-- 0B0 --><bounds x="217" y="394" width="11" height="11"/></element>
 		<element ref="led" name="0.1"><!-- 0B1 --><bounds x="217" y="411" width="11" height="11"/></element>
-
-		<element ref="dist_text"><bounds x="234" y="378" width="22" height="12"/></element>
-		<element ref="pha_text"><bounds x="234" y="395" width="16" height="12"/></element>
-		<element ref="cho_text"><bounds x="234" y="412" width="16" height="12"/></element>
-
-
-		<group ref="knob_0_6_12"><!-- TYPE / MIX --><bounds x="279" y="361" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_6"/>
-		<group ref="knob"><bounds x="279" y="361" width="77" height="77"/></group>
-		<element ref="type_slash_text"><bounds x="300" y="437" width="36" height="12"/></element>
-		<element ref="mix_text"><bounds x="307" y="449" width="22" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- INTENSITY --><bounds x="378" y="361" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_5"/>
-		<group ref="knob"><bounds x="378" y="361" width="77" height="77"/></group>
-		<element ref="intensity_text"><bounds x="384" y="437" width="66" height="12"/></element>
-
-<!-- DELAY/REVERB -->
-		<element ref="delay_reverb_text"><bounds x="109" y="446" width="134" height="16"/></element>
-
+		<element ref="knob_0" id="knob_knob_6"><!-- TYPE / MIX --><bounds x="279" y="361" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_5"><!-- INTENSITY --><bounds x="378" y="361" width="77" height="77"/></element>
 		<element ref="led" name=""><!-- 0A2 --><bounds x="123" y="473" width="11" height="11"/></element>
 		<element ref="button" inputtag="ROW0" inputmask="0x04"><!-- EDIT --><bounds x="106" y="493" width="45" height="45"/></element>
-		<element ref="edit_text"><bounds x="114" y="545" width="29" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- SEND --><bounds x="180" y="465" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_1"/>
-		<group ref="knob"><bounds x="180" y="465" width="77" height="77"/></group>
-		<element ref="send_text"><bounds x="204" y="542" width="29" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- DELAY/REV TIME --><bounds x="279" y="465" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_4"/>
-		<group ref="knob"><bounds x="279" y="465" width="77" height="77"/></group>
-		<element ref="delay_slash_text"><bounds x="296" y="542" width="43" height="12"/></element>
-		<element ref="rev_time_text"><bounds x="289" y="553" width="58" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- FEEDBACK/DAMPING --><bounds x="378" y="465" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_7"/>
-		<group ref="knob"><bounds x="378" y="465" width="77" height="77"/></group>
-		<element ref="feedback_slash_text"><bounds x="384" y="542" width="65" height="12"/></element>
-		<element ref="damping_text"><bounds x="391" y="553" width="51" height="12"/></element>
+		<element ref="knob_0" id="knob_knob_1"><!-- SEND --><bounds x="180" y="465" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_4"><!-- DELAY/REV TIME --><bounds x="279" y="465" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_7"><!-- FEEDBACK/DAMPING --><bounds x="378" y="465" width="77" height="77"/></element>
 
 <!-- OSCILLATORS -->
-		<element ref="oscillators_text"><bounds x="651" y="90" width="108" height="16"/></element>
-
-		<group ref="knob_wave"><!-- SHAPE --><bounds x="653" y="118" width="88" height="74"/></group>
-		<param name="knob_input" value="knob_3"/>
-		<group ref="knob"><bounds x="656" y="118" width="88" height="74"/></group>
-		<element ref="shape_text"><bounds x="677" y="200" width="36" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- WAVE SEL / PW --><bounds x="762" y="118" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_12"/>
-		<group ref="knob"><bounds x="762" y="118" width="77" height="77"/></group>
-		<element ref="wave_sel_slash_pw_text"><bounds x="757" y="200" width="86" height="12"/></element>
-
-		<group ref="knob_48"><!-- SEMITONE --><bounds x="865" y="118" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_15"/>
-		<group ref="knob"><bounds x="865" y="118" width="77" height="77"/></group>
-		<element ref="semitone_text"><bounds x="873" y="200" width="59" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- DETUNE 2/3 --><bounds x="967" y="118" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_13"/>
-		<group ref="knob"><bounds x="967" y="118" width="77" height="77"/></group>
-		<element ref="detune_2_3_text"><bounds x="968" y="200" width="74" height="12"/></element>
-
-		<element ref="osc_connector"><bounds x="669" y="197" width="380" height="28"/></element>
-
+		<element ref="knob_1" id="knob_knob_3"><!-- SHAPE --><bounds x="656" y="118" width="88" height="74"/></element>
+		<element ref="knob_0" id="knob_knob_12"><!-- WAVE SEL / PW --><bounds x="762" y="118" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_15"><!-- SEMITONE --><bounds x="865" y="118" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_13"><!-- DETUNE 2/3 --><bounds x="967" y="118" width="77" height="77"/></element>
 		<element ref="led" name="4.3"><!-- 4B3 --><bounds x="670" y="230" width="11" height="11"/></element>
 		<element ref="led" name="4.4"><!-- 4B4 --><bounds x="715" y="230" width="11" height="11"/></element>
-
 		<element ref="button" inputtag="ROW1" inputmask="0x10"><!-- EDIT --><bounds x="653" y="250" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW1" inputmask="0x20"><!-- SYNC --><bounds x="698" y="250" width="45" height="45"/></element>
-
-		<element ref="edit_text"><bounds x="661" y="300" width="29" height="12"/></element>
-		<element ref="sync_text"><bounds x="706" y="300" width="29" height="12"/></element>
-		<element ref="audition_text"><bounds x="679" y="312" width="38" height="9"/></element>
-		<element ref="lines_for_button_pair"><bounds x="656" y="313" width="84" height="4"/></element>
-
-		<group ref="knob_0_6_12"><!-- FM AMOUNT --><bounds x="762" y="222" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_14"/>
-		<group ref="knob"><bounds x="762" y="222" width="77" height="77"/></group>
-		<element ref="fm_amount_text"><bounds x="767" y="300" width="66" height="12"/></element>
-
-		<element ref="osc_1_text"><bounds x="858" y="215" width="29" height="12"/></element>
-		<element ref="osc_2_text"><bounds x="903" y="215" width="29" height="12"/></element>
-		<element ref="osc_3_text"><bounds x="948" y="215" width="29" height="12"/></element>
-
+		<element ref="knob_0" id="knob_knob_14"><!-- FM AMOUNT --><bounds x="762" y="222" width="77" height="77"/></element>
 		<element ref="led" name=""><!-- 5A2 --><bounds x="868" y="230" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 5A3 --><bounds x="913" y="230" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 5A4 --><bounds x="958" y="230" width="11" height="11"/></element>
-
 		<element ref="button" inputtag="ROW1" inputmask="0x40"><!-- Select OSC 1 --><bounds x="851" y="250" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW3" inputmask="0x01"><!-- Select OSC 2 --><bounds x="896" y="250" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW4" inputmask="0x01"><!-- Select OSC 3 --><bounds x="941" y="250" width="45" height="45"/></element>
-
-		<element ref="select_text"><bounds x="897" y="300" width="43" height="12"/></element>
-
-
 		<element ref="led" name="5.0"><!-- 5B0 --><bounds x="1015" y="230" width="11" height="11"/></element>
-
 		<element ref="button" inputtag="ROW4" inputmask="0x02"><!-- OSC 3 ON --><bounds x="998" y="250" width="45" height="45"/></element>
 
-		<element ref="osc_3_text"><bounds x="1003" y="300" width="35" height="12"/></element>
-		<element ref="on_text"><bounds x="1013" y="313" width="15" height="12"/></element>
-
-
 <!-- The display -->
-		<element ref="black_rect"><bounds x="665" y="344" width="255" height="82"/></element>
-		<element ref="screen_metalic_border"><bounds x="671" y="346" width="243" height="78"/></element>
-		<element ref="screen_red_border"><bounds x="685" y="359" width="215" height="53"/></element>
 		<screen index="0"><bounds x="696" y="370" width="192" height="34"/></screen>
-		<repeat count="2">
-			<param name="y" start="369" increment="18" />
-			<repeat count="16">
-				<param name="x" start="696" increment="12" />
-				<element ref="display_rect">
-					<bounds x="~x~" y="~y~" width="10" height="16"/>
-				</element>
-			</repeat>
-		</repeat>
-
+		<element ref="lcd_cells"><bounds x="696" y="369" width="190" height="34"/></element>
 		<element ref="led" name=""><!-- Edit? 4A0 --><bounds x="493" y="334" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- Global? 4A1 --><bounds x="538" y="334" width="11" height="11"/></element>
-
 		<element ref="button" inputtag="ROW1" inputmask="0x04"><!-- EDIT --><bounds x="476" y="351" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW1" inputmask="0x08"><!-- SYSTEM / MULTI EDIT --><bounds x="521" y="351" width="45" height="45"/></element>
-
-		<element ref="edit_text"><bounds x="484" y="402" width="29" height="12"/></element>
-		<element ref="system_slash_text"><bounds x="520" y="402" width="47" height="12"/></element>
-		<element ref="multi_edit_text"><bounds x="517" y="413" width="52" height="12"/></element>
-
 		<element ref="button" inputtag="ROW2" inputmask="0x01"><!-- RANDOM --><bounds x="582" y="351" width="45" height="45"/></element>
-		<element ref="random_text"><bounds x="587" y="402" width="35" height="12"/></element>
-
 		<element ref="led" name=""><!-- 4A2 --><bounds x="496" y="432" width="11" height="11"/></element>
-		<element ref="bpm_text"><bounds x="515" y="433" width="21" height="12"/></element>
-		<element ref="bpm_outline"><bounds x="482" y="428" width="79" height="20"/></element>
-
 		<element ref="button" inputtag="ROW2" inputmask="0x02"><!-- UNDO --><bounds x="582" y="419" width="45" height="45"/></element>
-		<element ref="undo_text"><bounds x="587" y="471" width="35" height="12"/></element>
-
-		<element ref="minus2_text"><bounds x="481" y="462" width="12" height="12"/></element>
-		<element ref="minus1_text"><bounds x="499" y="462" width="12" height="12"/></element>
-		<element ref="0_text"><bounds x="520" y="462" width="7" height="12"/></element>
-		<element ref="plus1_text"><bounds x="534" y="462" width="12" height="12"/></element>
-		<element ref="plus2_text"><bounds x="552" y="462" width="12" height="12"/></element>
 		<element ref="led" name=""><!-- 4A3 --><bounds x="482" y="476" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 4A4 --><bounds x="500" y="476" width="11" height="11"/></element>
 		<element ref="led" name="4.0"><!-- 4B0 --><bounds x="518" y="476" width="11" height="11"/></element>
@@ -981,204 +927,57 @@ license:CC0-1.0
 		<element ref="led" name="4.2"><!-- 4B2 --><bounds x="554" y="476" width="11" height="11"/></element>
 		<element ref="button" inputtag="ROW2" inputmask="0x04"><!-- TRANSPOSE [-] --><bounds x="478" y="495" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW2" inputmask="0x08"><!-- TRANSPOSE [+] --><bounds x="523" y="495" width="45" height="45"/></element>
-		<element ref="transpose_text"><bounds x="489" y="547" width="66" height="12"/></element>
-		<element ref="panic_text"><bounds x="511" y="560" width="24" height="10"/></element>
-		<element ref="lines_for_button_pair"><bounds x="482" y="564" width="84" height="4"/></element>
-
-
 		<element ref="button" inputtag="ROW2" inputmask="0x10"><!-- STORE --><bounds x="582" y="495" width="45" height="45"/></element>
-		<element ref="store_text"><bounds x="587" y="547" width="35" height="12"/></element>
-
 		<element ref="led" name=""><!-- 5A0 --><bounds x="658" y="476" width="11" height="11"/></element>
 		<element ref="led" name=""><!-- 5A1 --><bounds x="703" y="476" width="11" height="11"/></element>
-
 		<element ref="button" inputtag="ROW2" inputmask="0x20"><!-- MULTI --><bounds x="642" y="495" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW2" inputmask="0x40"><!-- SINGLE --><bounds x="687" y="495" width="45" height="45"/></element>
-
-		<element ref="multisingle_text"><bounds x="655" y="459" width="66" height="9"/></element>
-		<element ref="multisingle_rect"><bounds x="647" y="456" width="81" height="13"/></element>
-		<element ref="multi_text"><bounds x="646" y="547" width="36" height="12"/></element>
-		<element ref="single_text"><bounds x="687" y="547" width="43" height="12"/></element>
-		<element ref="category_text"><bounds x="690" y="558" width="38" height="8"/></element>
-
-
-		<group ref="knob_minus_plus"><!-- SOFT KNOB 1 --><bounds x="751" y="467" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_9"/>
-		<group ref="knob"><bounds x="751" y="467" width="77" height="77"/></group>
-		<element ref="soft_knob_1_text"><bounds x="750" y="547" width="80" height="12"/></element>
-
-		<group ref="knob_minus_plus"><!-- SOFT KNOB 2 --><bounds x="859" y="467" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_10"/>
-		<group ref="knob"><bounds x="859" y="467" width="77" height="77"/></group>
-		<element ref="soft_knob_2_text"><bounds x="858" y="547" width="81" height="12"/></element>
-		<element ref="dark_grey_rect"><bounds x="878" y="561" width="42" height="14"/></element>
-		<element ref="value_white_text"><bounds x="881" y="563" width="36" height="12"/></element>
-
-
+		<element ref="knob_2" id="knob_knob_9"><!-- SOFT KNOB 1 --><bounds x="751" y="467" width="77" height="77"/></element>
+		<element ref="knob_2" id="knob_knob_10"><!-- SOFT KNOB 2 --><bounds x="859" y="467" width="77" height="77"/></element>
 		<element ref="button" inputtag="ROW3" inputmask="0x02"><!-- PART [<] --><bounds x="959" y="343" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW3" inputmask="0x10"><!-- PART [>] --><bounds x="1004" y="343" width="45" height="45"/></element>
-
-		<element ref="part_text"><bounds x="989" y="393" width="30" height="12"/></element>
-		<element ref="left_right_arrows"><bounds x="959" y="395" width="88" height="8"/></element>
-		<element ref="demo_text"><bounds x="995" y="405" width="20" height="9"/></element>
-		<element ref="lines_for_button_pair"><bounds x="961" y="406" width="84" height="4"/></element>
-
-
 		<element ref="button" inputtag="ROW3" inputmask="0x04"><!-- PARAM [<] --><bounds x="959" y="418" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW3" inputmask="0x20"><!-- PARAM [>] --><bounds x="1004" y="418" width="45" height="45"/></element>
-
-		<element ref="parameter_text"><bounds x="971" y="470" width="66" height="12"/></element>
-		<element ref="left_right_arrows"><bounds x="959" y="470" width="88" height="8"/></element>
-		<element ref="bank_text"><bounds x="994" y="481" width="20" height="9"/></element>
-
 		<element ref="button" inputtag="ROW3" inputmask="0x08"><!-- VALUE [-] --><bounds x="959" y="494" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW3" inputmask="0x40"><!-- VALUE [+] --><bounds x="1004" y="494" width="45" height="45"/></element>
-		<element ref="minus_text"><bounds x="961" y="548" width="10" height="12"/></element>
-		<element ref="value_text"><bounds x="986" y="546" width="36" height="12"/></element>
-		<element ref="plus_text"><bounds x="1044" y="548" width="6" height="12"/></element>
-		<element ref="program_text"><bounds x="986" y="558" width="38" height="9"/></element>
-
-<!-- MIX -->
-		<element ref="mix_text"><bounds x="1078" y="90" width="29" height="16"/></element>
-
-		<group ref="knob_1plus2"><!-- OSC BAL --><bounds x="1080" y="119" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_8"/>
-		<group ref="knob"><bounds x="1080" y="119" width="77" height="77"/></group>
-		<element ref="osc_bal_text"><bounds x="1092" y="190" width="52" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- SUB OSC --><bounds x="1080" y="205" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_11"/>
-		<group ref="knob"><bounds x="1080" y="205" width="77" height="77"/></group>
-		<element ref="sub_osc_text"><bounds x="1093" y="278" width="51" height="12"/></element>
-
-		<group ref="knob_saturation"><!-- OSC VOL --><bounds x="1080" y="293" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_20"/>
-		<group ref="knob"><bounds x="1080" y="293" width="77" height="77"/></group>
-		<element ref="osc_vol_text"><bounds x="1093" y="364" width="52" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- NOISE --><bounds x="1080" y="379" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_22"/>
-		<group ref="knob"><bounds x="1080" y="379" width="77" height="77"/></group>
-		<element ref="noise_text"><bounds x="1100" y="452" width="36" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- RING MOD --><bounds x="1080" y="467" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_23"/>
-		<group ref="knob"><bounds x="1080" y="467" width="77" height="77"/></group>
-		<element ref="ring_mod_text"><bounds x="1089" y="544" width="60" height="12"/></element>
-
+		<element ref="knob_3" id="knob_knob_8"><!-- OSC BAL --><bounds x="1080" y="119" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_11"><!-- SUB OSC --><bounds x="1080" y="205" width="77" height="77"/></element>
+		<element ref="knob_4" id="knob_knob_20"><!-- OSC VOL --><bounds x="1080" y="293" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_22"><!-- NOISE --><bounds x="1080" y="379" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_23"><!-- RING MOD --><bounds x="1080" y="467" width="77" height="77"/></element>
 
 <!-- FILTERS -->
-		<element ref="filters_text"><bounds x="1191" y="90" width="68" height="16"/></element>
-
-		<group ref="knob_0_6_12"><!-- CUTOFF --><bounds x="1195" y="119" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_21"/>
-		<group ref="knob"><bounds x="1195" y="119" width="77" height="77"/></group>
-		<element ref="cutoff_text"><bounds x="1211" y="200" width="44" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- RESONANCE --><bounds x="1298" y="119" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_30"/>
-		<group ref="knob"><bounds x="1298" y="119" width="77" height="77"/></group>
-		<element ref="resonance_text"><bounds x="1303" y="200" width="66" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- ENV AMOUNT --><bounds x="1401" y="119" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_31"/>
-		<group ref="knob"><bounds x="1401" y="119" width="77" height="77"/></group>
-		<element ref="env_amount_text"><bounds x="1404" y="200" width="69" height="12"/></element>
-
-		<element ref="filter_connector"><bounds x="1293" y="197" width="254" height="28"/></element>
-
-		<group ref="knob_1plus2"><!-- FILTER BALANCE --><bounds x="1504" y="119" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_25"/>
-		<group ref="knob"><bounds x="1504" y="119" width="77" height="77"/></group>
-		<element ref="filter_balance_text"><bounds x="1500" y="200" width="84" height="12"/></element>
-		<element ref="filt_1_text"><bounds x="1506" y="216" width="27" height="12"/></element>
-		<element ref="filt_2_text"><bounds x="1551" y="216" width="28" height="12"/></element>
-		<element ref="filt_mode_lines"><bounds x="1374" y="230" width="81" height="79"/></element>
-
-		<group ref="knob_6"><!-- CUTOFF 2 --><bounds x="1195" y="226" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_18"/>
-		<group ref="knob"><bounds x="1195" y="226" width="77" height="77"/></group>
-		<element ref="cutoff_2_text"><bounds x="1203" y="304" width="59" height="12"/></element>
-
+		<element ref="knob_0" id="knob_knob_21"><!-- CUTOFF --><bounds x="1195" y="119" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_30"><!-- RESONANCE --><bounds x="1298" y="119" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_31"><!-- ENV AMOUNT --><bounds x="1401" y="119" width="77" height="77"/></element>
+		<element ref="knob_3" id="knob_knob_25"><!-- FILTER BALANCE --><bounds x="1504" y="119" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_18"><!-- CUTOFF 2 --><bounds x="1195" y="226" width="77" height="77"/></element>
 		<element ref="led" name="5.1"><!-- 5B1 --><bounds x="1310" y="230" width="11" height="11"/></element>
-
 		<element ref="button" inputtag="ROW4" inputmask="0x04"><!-- EDIT --><bounds x="1291" y="250" width="45" height="45"/></element>
-		<element ref="edit_text"><bounds x="1299" y="300" width="29" height="12"/></element>
-
 		<element ref="button" inputtag="ROW4" inputmask="0x08"><!-- FILT 1 --><bounds x="1336" y="250" width="45" height="45"/></element>
-		<element ref="filt_1_text"><bounds x="1345" y="300" width="27" height="12"/></element>
-
 		<element ref="led" name="5.2"><!-- 5B2 --><bounds x="1392" y="230" width="11" height="11"/></element>
-		<element ref="lp_text"><bounds x="1409" y="231" width="13" height="12"/></element>
 		<element ref="led" name=""><!-- 6A1 --><bounds x="1427" y="230" width="11" height="11"/></element>
-
 		<element ref="led" name="5.3"><!-- 5B3 --><bounds x="1392" y="248" width="11" height="11"/></element>
-		<element ref="hp_text"><bounds x="1409" y="249" width="14" height="12"/></element>
 		<element ref="led" name=""><!-- 6A2 --><bounds x="1427" y="248" width="11" height="11"/></element>
-
 		<element ref="led" name="5.4"><!-- 5B4 --><bounds x="1392" y="266" width="11" height="11"/></element>
-		<element ref="bp_text"><bounds x="1409" y="267" width="13" height="12"/></element>
 		<element ref="led" name=""><!-- 6A3 --><bounds x="1427" y="266" width="11" height="11"/></element>
-
 		<element ref="led" name=""><!-- 6A0 --><bounds x="1392" y="284" width="11" height="11"/></element>
-		<element ref="bs_text"><bounds x="1409" y="285" width="13" height="12"/></element>
 		<element ref="led" name=""><!-- 6A4 --><bounds x="1427" y="284" width="11" height="11"/></element>
-
 		<element ref="button" inputtag="ROW4" inputmask="0x10"><!-- FILT 2 --><bounds x="1452" y="250" width="45" height="45"/></element>
-		<element ref="filt_2_text"><bounds x="1459" y="300" width="31" height="12"/></element>
-
-		<element ref="mode_text"><bounds x="1400" y="300" width="30" height="12"/></element>
-
 		<element ref="led" name="6.0"><!-- 6B0 --><bounds x="1513" y="230" width="11" height="11"/></element>
 		<element ref="led" name="6.1"><!-- 6B1 --><bounds x="1558" y="230" width="11" height="11"/></element>
-
 		<element ref="button" inputtag="ROW4" inputmask="0x20"><!-- SELECT (Filt1) --><bounds x="1497" y="250" width="45" height="45"/></element>
 		<element ref="button" inputtag="ROW4" inputmask="0x40"><!-- SELECT (Filt2) --><bounds x="1542" y="250" width="45" height="45"/></element>
-		<element ref="select_text"><bounds x="1520" y="300" width="44" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- ATTACK --><bounds x="1195" y="330" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_17"/>
-		<group ref="knob"><bounds x="1195" y="330" width="77" height="77"/></group>
-		<element ref="attack_text"><bounds x="1211" y="406" width="44" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- DECAY --><bounds x="1298" y="330" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_28"/>
-		<group ref="knob"><bounds x="1298" y="330" width="77" height="77"/></group>
-		<element ref="decay_text"><bounds x="1318" y="406" width="37" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- SUSTAIN --><bounds x="1401" y="330" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_29"/>
-		<group ref="knob"><bounds x="1401" y="330" width="77" height="77"/></group>
-		<element ref="sustain_text"><bounds x="1414" y="406" width="51" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- RELEASE --><bounds x="1504" y="330" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_24"/>
-		<group ref="knob"><bounds x="1504" y="330" width="77" height="77"/></group>
-		<element ref="release_text"><bounds x="1517" y="406" width="51" height="12"/></element>
-
+		<element ref="knob_0" id="knob_knob_17"><!-- ATTACK --><bounds x="1195" y="330" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_28"><!-- DECAY --><bounds x="1298" y="330" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_29"><!-- SUSTAIN --><bounds x="1401" y="330" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_24"><!-- RELEASE --><bounds x="1504" y="330" width="77" height="77"/></element>
 
 <!-- AMPLIFIER -->
-		<element ref="amplifier_text"><bounds x="1191" y="440" width="90" height="16"/></element>
-
-		<group ref="knob_0_6_12"><!-- ATTACK --><bounds x="1195" y="467" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_16"/>
-		<group ref="knob"><bounds x="1195" y="467" width="77" height="77"/></group>
-		<element ref="attack_text"><bounds x="1211" y="544" width="44" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- DECAY --><bounds x="1298" y="463" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_19"/>
-		<group ref="knob"><bounds x="1298" y="463" width="77" height="77"/></group>
-		<element ref="decay_text"><bounds x="1318" y="544" width="37" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- SUSTAIN --><bounds x="1401" y="467" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_26"/>
-		<group ref="knob"><bounds x="1401" y="467" width="77" height="77"/></group>
-		<element ref="sustain_text"><bounds x="1414" y="544" width="51" height="12"/></element>
-
-		<group ref="knob_0_6_12"><!-- RELEASE --><bounds x="1504" y="467" width="77" height="77"/></group>
-		<param name="knob_input" value="knob_27"/>
-		<group ref="knob"><bounds x="1504" y="467" width="77" height="77"/></group>
-		<element ref="release_text"><bounds x="1517" y="544" width="51" height="12"/></element>
+		<element ref="knob_0" id="knob_knob_16"><!-- ATTACK --><bounds x="1195" y="467" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_19"><!-- DECAY --><bounds x="1298" y="463" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_26"><!-- SUSTAIN --><bounds x="1401" y="467" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_27"><!-- RELEASE --><bounds x="1504" y="467" width="77" height="77"/></element>
 	</view>
 
 	<script><![CDATA[
@@ -1190,6 +989,12 @@ license:CC0-1.0
 				for i = 0, 31 do
 					local knob_input = "knob_" .. i
 					add_knob(view, "knob_" .. knob_input, knob_input, 3.5, HORIZONTAL)
+
+					-- show the value without binding the item to the port, which
+					-- would make clicking the knob press the port's field
+					local port = file.device:ioport(knob_input)
+					view.items["knob_" .. knob_input]:set_element_state_callback(
+							function() return port:read() end)
 				end
 			end)
 

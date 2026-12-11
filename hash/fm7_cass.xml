@@ -21,6 +21,24 @@ Titles, serial #s, publishers and release dates taken from:
 
 <softwarelist name="fm7_cass" description="Fujitsu FM-7 cassettes">
 
+	<software name="2_cobmar">
+		<description>Cobra Hunter + Marine Attack</description>
+		<year>1984</year>
+		<publisher>クロスメディアソフト (Cross Media Soft)</publisher>
+		<info name="serial" value="F-1001 ~ F-1002"/>
+		<info name="alt_title" value="コブラハンター / マリーン・アタック"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="10038444">
+				<rom name="cobra hunter.wav" size="10038444" crc="1c9d4efa" sha1="b70e58496d1689f33d6118d1dd870870fd60ff69"/>
+			</dataarea>
+		</part>
+		<part name="cass2" interface="fm7_cass">
+			<dataarea name="cass" size="10505644">
+				<rom name="marine attack.wav" size="10505644" crc="96b8c3ef" sha1="74fd2192e0399b5e435d0f3d17f6801f0b450f72"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="3dufo">
 		<description>3D UFO</description>
 		<year>1984</year>
@@ -282,6 +300,19 @@ Titles, serial #s, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="bdasha" cloneof="bdash">
+		<description>Boulder Dash (alt)</description>
+		<year>1984</year>
+		<publisher>コンプティーク (Comptiq)</publisher>
+		<info name="alt_title" value="バルダーダッシュ"/>
+		<info name="release" value="198411xx"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="2339462">
+				<rom name="boulderdash.t77" size="2339462" crc="02ebac82" sha1="54d5e6c82664fef08af13bcec294db52144555ef"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="castle">
 		<description>The Castle</description>
 		<year>1985</year>
@@ -303,6 +334,18 @@ Titles, serial #s, publishers and release dates taken from:
 		<part name="cass1" interface="fm7_cass">
 			<dataarea name="cass" size="1807930">
 				<rom name="crash ball.t77" size="1807930" crc="0136eff6" sha1="5c7e5733db08f00e9197455a3980f66d96224d0d"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cbdash">
+		<description>Champion Boulder Dash</description>
+		<year>1984</year>
+		<publisher>コンプティーク (Comptiq)</publisher>
+		<info name="alt_title" value="チャンピオン バルダーダッシュ"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="35474476">
+				<rom name="champion boulderdash.wav" size="35474476" crc="6e7e4158" sha1="8caf70a32d1a47f295b2ef64184e112691e5552d"/>
 			</dataarea>
 		</part>
 	</software>
@@ -744,6 +787,19 @@ Titles, serial #s, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="goldswrd">
+		<description>The Golden Sword</description>
+		<year>1984</year>
+		<publisher>ポニカ (Pony Canyon)</publisher>
+		<info name="serial" value="K28M5053"/>
+		<info name="alt_title" value="黄金の剣"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="3561474">
+				<rom name="the golden sword.t77" size="3561474" crc="2b54b9f1" sha1="7873fc095c4f4aecbfafa56c630d318b6907cf6f"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="gbank">
 		<description>Gutchan Bank</description>
 		<year>1985</year>
@@ -1156,6 +1212,18 @@ Titles, serial #s, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="littlega" cloneof="littleg">
+		<description>Little Gang (alt)</description>
+		<year>1983</year>
+		<publisher>日本ソフト (Nihon Soft) / ハード (Hard)</publisher>
+		<info name="alt_title" value="リトルギャング"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="1192002">
+				<rom name="little gang.t77" size="1192002" crc="8474d24c" sha1="0c08a8d4c0ba5330e71e02c64b4e61de440d4656"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="lizard">
 		<description>Lizard</description>
 		<year>1985</year>
@@ -1471,6 +1539,20 @@ Titles, serial #s, publishers and release dates taken from:
 		<part name="cass1" interface="fm7_cass">
 			<dataarea name="cass" size="1289414">
 				<rom name="pen.t77" size="1289414" crc="c8dc8d16" sha1="dbf3abd721d2652a409aa19bebc5832ebefccf74"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="penguina" cloneof="penguin" supported="no">
+		<description>Penguin-kun (alt)</description>
+		<year>1983</year>
+		<publisher>日本ソフト (Nihon Soft) / ハード (Hard)</publisher>
+		<info name="release" value="198306xx"/>
+		<info name="alt_title" value="ペンギンくん"/>
+		<info name="usage" value="Type LOADM&quot;&quot;,R to load"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="751678">
+				<rom name="pengin-kun.t77" size="751678" crc="616befb6" sha1="2d40481f350be8e0b319e955dd6a7393b1926603"/>
 			</dataarea>
 		</part>
 	</software>
@@ -1962,6 +2044,18 @@ Titles, serial #s, publishers and release dates taken from:
 		<part name="cass3" interface="fm7_cass">
 			<dataarea name="cass" size="3896138">
 				<rom name="tera_3.t77" size="3896138" crc="e5f83f27" sha1="c5d5f0e59e63c7ff4cb037e2d9d6a0eaae018f99"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tgif">
+		<description>T.G.I.F. - Thank God It's Friday</description>
+		<year>1984</year>
+		<publisher>CSKソフトウェアプロダクツ (CSK Software Products)</publisher>
+		<info name="alt_title" value="T.G.I.F. ありがとう金曜日 ~ T.G.I.F. Arigatou kin'youbi"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="1485618">
+				<rom name="tgif.t77" size="1485618" crc="febeb504" sha1="356a5200468a92fa265ab1f02818b290fc2ad30a"/>
 			</dataarea>
 		</part>
 	</software>

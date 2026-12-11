@@ -3,9 +3,9 @@
 /**********************************************************************
 
     Data 20 Corporation Video Pak cartridge emulation
-    
-	(aka Data 20 Display Manager)
-	(aka Protecto 40/80)
+
+    (aka Data 20 Display Manager)
+    (aka Protecto 40/80)
 
     SYS 40969 for 40 column mode
     SYS 40972 for 80 column mode

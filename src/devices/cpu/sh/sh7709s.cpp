@@ -46,7 +46,7 @@
 *   delays when cache misses collide on the same bank back to back.
 *
 * - Slowdown oddities:
-*	- In titles where rank decides bullet speed more than bullet count this leads to situations where
+*   - In titles where rank decides bullet speed more than bullet count this leads to situations where
 *     the lower your rank the more slowdown there is as a result of bullets remaining on screen longer
 *     rather than being a deliberate result of some code
 *   - The games only check for collisions every other frame to save some time, the other optimization
@@ -68,7 +68,7 @@
 DEFINE_DEVICE_TYPE(SH7709S, sh7709s_device, "sh7709s", "Hitachi SH7709S")
 
 sh7709s_device::sh7709s_device(const machine_config& mconfig, const char* tag, device_t* owner, uint32_t clock, endianness_t endianness)
-	: sh3_base_device(mconfig, SH7709S, tag, owner, clock, endianness)
+	: sh7709_base_device(mconfig, SH7709S, tag, owner, clock, endianness)
 {
 }
 

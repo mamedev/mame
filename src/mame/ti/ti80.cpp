@@ -23,9 +23,9 @@ class ti80_state : public driver_device
 public:
 	ti80_state(const machine_config &mconfig, device_type type, const char *tag) :
 		driver_device(mconfig, type, tag),
-        m_maincpu(*this, "maincpu"),
-        m_link_port(*this, "linkport"),
-        m_btn_cols(*this, "COL%u", 0U)
+		m_maincpu(*this, "maincpu"),
+		m_link_port(*this, "linkport"),
+		m_btn_cols(*this, "COL%u", 0U)
 	{
 	}
 
@@ -33,23 +33,23 @@ public:
 
 private:
 	required_device<t6m53_device> m_maincpu;
-    required_device<ti8x_link_port_device> m_link_port;
+	required_device<ti8x_link_port_device> m_link_port;
 	required_ioport_array<7> m_btn_cols;
 
-    void mem(address_map &map);
-    uint8_t btns_r(offs_t cols);
-    void palette(palette_device &palette) const;
+	void mem(address_map &map);
+	uint8_t btns_r(offs_t cols);
+	void palette(palette_device &palette) const;
 };
 
 void ti80_state::mem(address_map &map)
 {
-    map(0x0000, 0x3ffd).rom();
-    map(0x3ffe, 0x3ffe).rw("t6b79", FUNC(t6b79_device::control_read), FUNC(t6b79_device::control_write));
-    map(0x3fff, 0x3fff).rw("t6b79", FUNC(t6b79_device::data_read), FUNC(t6b79_device::data_write));
-    map(0x4000, 0x4000).mirror(0x0ffe).rw("t6b79", FUNC(t6b79_device::control_read), FUNC(t6b79_device::control_write));
-    map(0x4001, 0x4001).mirror(0x0ffe).rw("t6b79", FUNC(t6b79_device::data_read), FUNC(t6b79_device::data_write));
-    map(0x5000, 0x6fff).ram();
-    map(0x8000, 0xffff).rom();
+	map(0x0000, 0x3ffd).rom();
+	map(0x3ffe, 0x3ffe).rw("t6b79", FUNC(t6b79_device::control_read), FUNC(t6b79_device::control_write));
+	map(0x3fff, 0x3fff).rw("t6b79", FUNC(t6b79_device::data_read), FUNC(t6b79_device::data_write));
+	map(0x4000, 0x4000).mirror(0x0ffe).rw("t6b79", FUNC(t6b79_device::control_read), FUNC(t6b79_device::control_write));
+	map(0x4001, 0x4001).mirror(0x0ffe).rw("t6b79", FUNC(t6b79_device::data_read), FUNC(t6b79_device::data_write));
+	map(0x5000, 0x6fff).ram();
+	map(0x8000, 0xffff).rom();
 }
 
 static INPUT_PORTS_START (ti80)
@@ -115,13 +115,13 @@ INPUT_PORTS_END
 
 uint8_t ti80_state::btns_r(offs_t cols)
 {
-    uint8_t data = 0;
-    for (int col = 0; col < 7; col++)
-        if (BIT(cols, col))
-            for (int row = 0; row < 8; row++)
-                data |= BIT(m_btn_cols[col]->read(), row) ? (1 << row) : 0;
+	uint8_t data = 0;
+	for (int col = 0; col < 7; col++)
+		if (BIT(cols, col))
+			for (int row = 0; row < 8; row++)
+				data |= BIT(m_btn_cols[col]->read(), row) ? (1 << row) : 0;
 
-    return data;
+	return data;
 }
 
 void ti80_state::palette(palette_device &palette) const
@@ -132,41 +132,41 @@ void ti80_state::palette(palette_device &palette) const
 
 void ti80_state::ti80(machine_config &config)
 {
-    T6M53(config, m_maincpu, 1'960'000);
+	T6M53(config, m_maincpu, 1'960'000);
 	m_maincpu->set_addrmap(AS_PROGRAM, &ti80_state::mem);
-    m_maincpu->btn_rows().set(FUNC(ti80_state::btns_r));
-    m_maincpu->on_btn().set_ioport("ON");
+	m_maincpu->btn_rows().set(FUNC(ti80_state::btns_r));
+	m_maincpu->on_btn().set_ioport("ON");
 
 	screen_device &screen(SCREEN(config, "screen").set_lcd());
-    screen.set_refresh_hz(60);
+	screen.set_refresh_hz(60);
 	screen.set_size(64, 48);
 	screen.set_visarea(0, 64-1, 0, 48-1);
 
-    T6B79(config, "t6b79");
+	T6B79(config, "t6b79");
 	screen.set_screen_update("t6b79", FUNC(t6b79_device::screen_update));
-    m_maincpu->lcd_stb().set("t6b79", FUNC(t6b79_device::stb_write));
+	m_maincpu->lcd_stb().set("t6b79", FUNC(t6b79_device::stb_write));
 
 	PALETTE(config, "palette", FUNC(ti80_state::palette), 2, 2);
 	screen.set_palette("palette");
 
-    // The link port is only present on viewscreen TI-80s, which have the exact same ROMs as a regular TI-80.
+	// The link port is only present on viewscreen TI-80s, which have the exact same ROMs as a regular TI-80.
 	TI8X_LINK_PORT(config, m_link_port, default_ti8x_link_devices, nullptr);
-    m_maincpu->ring_out().set(m_link_port, FUNC(ti8x_link_port_device::ring_w));
-    m_maincpu->tip_out().set(m_link_port, FUNC(ti8x_link_port_device::tip_w));
-    m_maincpu->ring_in().set(m_link_port, FUNC(ti8x_link_port_device::ring_r));
-    m_maincpu->tip_in().set(m_link_port, FUNC(ti8x_link_port_device::tip_r));
+	m_maincpu->ring_out().set(m_link_port, FUNC(ti8x_link_port_device::ring_w));
+	m_maincpu->tip_out().set(m_link_port, FUNC(ti8x_link_port_device::tip_w));
+	m_maincpu->ring_in().set(m_link_port, FUNC(ti8x_link_port_device::ring_r));
+	m_maincpu->tip_in().set(m_link_port, FUNC(ti8x_link_port_device::tip_r));
 }
 
 ROM_START (ti80)
-    ROM_REGION( 0x10000, "maincpu", 0)
+	ROM_REGION( 0x10000, "maincpu", 0)
 	ROM_DEFAULT_BIOS("v40")
 
 	ROM_SYSTEM_BIOS( 0, "v30", "V 3.0" )
-    ROMX_LOAD( "ti80v3.u1", 0x0000, 0x4000, CRC(701e2b6a) SHA1(8ffb402eabd70c3fc0750b55d5f0e4c3757fbe38), ROM_BIOS(0) )
+	ROMX_LOAD( "ti80v3.u1", 0x0000, 0x4000, CRC(701e2b6a) SHA1(8ffb402eabd70c3fc0750b55d5f0e4c3757fbe38), ROM_BIOS(0) )
 	ROMX_LOAD( "ti80v3.u2", 0x8000, 0x8000, CRC(9d9d47ac) SHA1(00f53bb4da90fb05458b031fc3a61f093652dfda), ROM_BIOS(0) )
 
 	ROM_SYSTEM_BIOS( 1, "v40", "V 4.0" )
-    ROMX_LOAD( "ti80v4.u1", 0x0000, 0x4000, CRC(5961a60c) SHA1(cb106586620d528007ea9dc04f46d7d3f5c25aeb), ROM_BIOS(1) )
+	ROMX_LOAD( "ti80v4.u1", 0x0000, 0x4000, CRC(5961a60c) SHA1(cb106586620d528007ea9dc04f46d7d3f5c25aeb), ROM_BIOS(1) )
 	ROMX_LOAD( "ti80v4.u2", 0x8000, 0x8000, CRC(f5c9edf9) SHA1(0e4bba1825f4d53f65957814f3a999f8d92a7ce4), ROM_BIOS(1) )
 ROM_END
 

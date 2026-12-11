@@ -119,6 +119,7 @@ public:
 	template <bool R> void set_dma_space(const address_space_finder<R> &finder) { m_dma_space.set_tag(finder); }
 
 	auto smi() { return m_smi_callback.bind(); }
+	auto pcirst() { return m_pcirst_callback.bind(); }
 	auto interrupt_output() { return m_interrupt_output.bind(); }
 	auto boot_state_hook() { return m_boot_state_hook.bind(); }
 
@@ -186,6 +187,8 @@ protected:
 	virtual void map_extra(uint64_t memory_window_start, uint64_t memory_window_end, uint64_t memory_offset, address_space *memory_space,
 		uint64_t io_window_start, uint64_t io_window_end, uint64_t io_offset, address_space *io_space) override;
 
+	virtual void config_map(address_map &map) override ATTR_COLD;
+
 	uint8_t get_slave_ack(offs_t offset);
 	void interrupt_ouptut_changed(int state);
 	void pit8254_out0_changed(int state);
@@ -202,6 +205,7 @@ private:
 	void portb_w(uint8_t data);
 
 	devcb_write_line m_smi_callback;
+	devcb_write_line m_pcirst_callback;
 	devcb_write_line m_interrupt_output;
 	devcb_write8 m_boot_state_hook;
 	required_device<pic8259_device> pic8259_1;
@@ -232,6 +236,8 @@ private:
 	uint8_t m_dma_high_byte;
 	int m_dma_channel;
 	offs_t m_page_offset;
+
+	uint8_t m_port61_control;
 };
 
 DECLARE_DEVICE_TYPE(MCPX_ISALPC, mcpx_isalpc_device)
@@ -481,6 +487,14 @@ public:
 	auto sec_interrupt_handler() { return m_sec_interrupt_handler.bind(); }
 
 	void class_rev_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
+	uint32_t controller_configuration_r(offs_t offset);
+	void controller_configuration_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
+	uint32_t drive_timing_r(offs_t offset);
+	void drive_timing_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
+	uint32_t cycle_time_r(offs_t offset);
+	void cycle_time_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
+	uint32_t udma_extended_timing_r(offs_t offset);
+	void udma_extended_timing_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 	uint8_t pri_read_cs1_r();
 	void pri_write_cs1_w(uint8_t data);
 	uint8_t sec_read_cs1_r();
@@ -500,6 +514,10 @@ private:
 	required_device<bus_master_ide_controller_device> m_sec;
 	devcb_write_line m_pri_interrupt_handler;
 	devcb_write_line m_sec_interrupt_handler;
+	uint32_t m_controller_configuration;
+	uint32_t m_drive_timing;
+	uint32_t m_cycle_time;
+	uint32_t m_udma_extended_timing;
 	void ide_pri_command(address_map &map) ATTR_COLD;
 	void ide_pri_control(address_map &map) ATTR_COLD;
 	void ide_sec_command(address_map &map) ATTR_COLD;

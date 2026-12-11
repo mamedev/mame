@@ -115,7 +115,7 @@ void raiden2cop_device::LEGACY_execute_130e_cupsoc(int offset, uint16_t data)
 	// len = ((trigger >> 7) & 7) + 1 words are executed, so 118e (4) only loads
 	// dx/dy, 130e (7) computes the angle, 138e (8) also stores it.
 	const bool writes_angle = m_cupsoc_mode ? ((((data >> 7) & 7) + 1) >= 8)
-	                                        : ((data & 0x80) != 0);
+											: ((data & 0x80) != 0);
 	if (writes_angle)
 		cop_write_byte(cop_regs[0] + (0x34), cop_angle);
 }

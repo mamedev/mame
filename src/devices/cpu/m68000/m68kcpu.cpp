@@ -922,6 +922,7 @@ void m68000_musashi_device::execute_run()
 
 			/* Record previous program counter */
 			m_ppc = m_pc;
+			m68ki_rerun_expire();
 
 			/* Call external hook to peek at CPU */
 			debugger_instruction_hook(m_pc);
@@ -1102,6 +1103,12 @@ void m68000_musashi_device::init_cpu_common(void)
 	save_item(NAME(m_emmu_enabled));
 	save_item(NAME(m_can_instruction_restart));
 	save_item(NAME(m_restart_instruction));
+	save_item(NAME(m_rerun_pc));
+	save_item(NAME(m_rerun_count));
+	save_item(STRUCT_MEMBER(m_rerun, address));
+	save_item(STRUCT_MEMBER(m_rerun, size));
+	save_item(STRUCT_MEMBER(m_rerun, data));
+	save_item(STRUCT_MEMBER(m_rerun, write));
 
 	save_item(STRUCT_MEMBER(m_fpr, signExp));
 	save_item(STRUCT_MEMBER(m_fpr, signif));
@@ -1111,6 +1118,12 @@ void m68000_musashi_device::init_cpu_common(void)
 	save_item(NAME(m_fpu_just_reset));
 	save_item(NAME(m_fpu_pending_exception));
 	save_item(NAME(m_fpu_frame));
+	save_item(NAME(m_fpu_running_until));
+	save_item(NAME(m_fpu_busy_pc));
+	save_item(NAME(m_fpu_busy_reg));
+	save_item(NAME(m_fpu_command));
+	save_item(NAME(m_fpu_exc_operand.signExp));
+	save_item(NAME(m_fpu_exc_operand.signif));
 
 	save_item(NAME(m_mmu_crp_aptr));
 	save_item(NAME(m_mmu_crp_limit));
@@ -1144,11 +1157,12 @@ void m68000_musashi_device::init_cpu_common(void)
 
 void m68000_musashi_device::device_reset()
 {
-	/* Disable the PMMU/HMMU on reset, if any */
+	/* Disable the on-chip PMMU/HMMU on reset. External MMU (emmu) is
+	 * board glue, not a CPU reset bit; keep it and recompute restart. */
 	m_pmmu_enabled = false;
 	m_hmmu_enabled = 0;
-	m_emmu_enabled = false;
-	m_can_instruction_restart = false;
+	m_can_instruction_restart = m_pmmu_enabled || m_emmu_enabled;
+	m_rerun_count = 0;
 
 	if (m_has_fpu)
 	{
@@ -2640,6 +2654,12 @@ void m68000_musashi_device::clear_all()
 	m_fpu_just_reset = false;
 	m_fpu_pending_exception = 0;
 	m_fpu_frame.fill(0);
+	m_fpu_running_until = 0;
+	m_fpu_busy_pc = 0;
+	m_fpu_busy_reg = 0;
+	m_fpu_command = 0;
+	m_fpu_exc_operand = extFloat80_t{};
+	m_fpu_ea = 0;
 
 	m_cyc_bcc_notake_b = 0;
 	m_cyc_bcc_notake_w = 0;
@@ -2702,6 +2722,8 @@ void m68000_musashi_device::clear_all()
 	m_mmu_tmp_buserror_address = 0;
 	m_mmu_tmp_buserror_occurred = false;
 	m_restart_instruction = false;
+	m_rerun_pc = 0;
+	m_rerun_count = 0;
 	m_mmu_tmp_buserror_fc = 0;
 	m_mmu_tmp_buserror_rw = 0;
 

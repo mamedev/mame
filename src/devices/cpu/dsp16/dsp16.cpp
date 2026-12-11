@@ -64,7 +64,9 @@
     the current value in the input register and initiates a read.
 
     TODO:
+    * A DSP16A with the 8 kiloword ROM option only has 1 kiloword of RAM
     * PSW overflow bits - are they sticky, how are they reset?
+    * Verify uninterruptible instruction handling and interrupt latency
     * Clarify rounding behaviour (F2 1011)
     * Random condition (CON 01000/01001)
     * Clarify serial behaviour
@@ -111,10 +113,65 @@ DEFINE_DEVICE_TYPE(DSP16A, dsp16a_device, "dsp16a", "WE|AT&T DSP16A")
     DSP16 SERIES BASE IMPLEMENTATION
 ***************************************************************************/
 
-ALLOW_SAVE_TYPE(dsp16_device_base::cache);
-ALLOW_SAVE_TYPE(dsp16_device_base::phase);
-ALLOW_SAVE_TYPE(dsp16_device_base::flags);
 ALLOW_SAVE_TYPE(dsp16_device_base::sio_flags);
+
+/***********************************************************************
+    recompiler callbacks
+***********************************************************************/
+
+void dsp16_device_base::recompiler::callbacks::get_r(dsp16_device_base &host)
+{
+	host.m_core->cb_param = host.get_r(u16(host.m_core->cb_param >> 16));
+}
+
+void dsp16_device_base::recompiler::callbacks::set_r(dsp16_device_base &host)
+{
+	host.set_r(u16(host.m_core->cb_param >> 16), s16(u16(host.m_core->cb_param)));
+}
+
+void dsp16_device_base::recompiler::callbacks::update_iack_out(dsp16_device_base &host)
+{
+	host.update_iack_out();
+}
+
+void dsp16_device_base::recompiler::callbacks::sio_ick_active_edge(dsp16_device_base &host)
+{
+	if (host.m_core->sio_clk)
+		host.sio_ick_active_edge();
+	host.m_ick_cb(host.m_core->sio_clk);
+}
+
+void dsp16_device_base::recompiler::callbacks::sio_ock_active_edge(dsp16_device_base &host)
+{
+	host.m_ock_cb(host.m_core->sio_clk);
+	if (host.m_core->sio_clk)
+		host.sio_ock_active_edge();
+}
+
+void dsp16_device_base::recompiler::callbacks::pio_pids_active_edge(dsp16_device_base &host)
+{
+	host.pio_pids_active_edge();
+}
+
+void dsp16_device_base::recompiler::callbacks::pio_pods_active_edge(dsp16_device_base &host)
+{
+	host.pio_pods_active_edge();
+}
+
+/***********************************************************************
+    configuration
+***********************************************************************/
+
+void dsp16_device_base::enable_recompiler()
+{
+	if (started())
+		throw emu_fatalerror("%s(%s): cannot enable recompiler after starting", shortname(), tag());
+	m_enable_recompiler = true;
+}
+
+/***********************************************************************
+    control lines
+***********************************************************************/
 
 void dsp16_device_base::exm_w(int state)
 {
@@ -127,22 +184,55 @@ void dsp16_device_base::exm_w(int state)
 }
 
 /***********************************************************************
+    interrupt outputs
+***********************************************************************/
+
+int dsp16_device_base::iack_r() noexcept
+{
+	return m_core->iack_out;
+}
+
+/***********************************************************************
+    serial outputs
+***********************************************************************/
+
+int dsp16_device_base::ick_r() noexcept
+{
+	return m_core->sio_ick_active() ? m_core->sio_clk : 1;
+}
+
+int dsp16_device_base::ild_r() noexcept
+{
+	return m_core->sio_ild_active() ? m_sio_ld : 1;
+}
+
+int dsp16_device_base::ock_r() noexcept
+{
+	return m_core->sio_ock_active() ? m_core->sio_clk : 1;
+}
+
+int dsp16_device_base::old_r() noexcept
+{
+	return m_core->sio_old_active() ? m_sio_ld : 1;
+}
+
+/***********************************************************************
     high-level passive parallel I/O handlers
 ***********************************************************************/
 
 u16 dsp16_device_base::pio_r()
 {
-	if (!pio_pods_active())
+	if (!m_core->pio_pods_active())
 	{
-		LOGPIO("DSP16: PIO host read PSEL = %u, PDX = %04X (PC = %04X)\n", m_psel_out, m_pio_pdx_out, m_st_pcbase);
-		if (!pio_pods_status())
-			LOGINT("DSP16: set PODS flag (PC = %04X)\n", m_st_pcbase);
-		m_pio_pioc |= u16(1) << 1;
+		LOGPIO("DSP16: PIO host read PSEL = %u, PDX = %04X (PC = %04X)\n", m_psel_out, m_pio_pdx_out, m_core->st_pcbase);
+		if (!m_core->pio_pods_status())
+			LOGINT("DSP16: set PODS flag (PC = %04X)\n", m_core->st_pcbase);
+		m_core->pio_pioc |= u16(1) << 1;
 		return m_pio_pdx_out;
 	}
 	else
 	{
-		logerror("DSP16: warning: PIO host read in active mode - returning line status (PC = %04X)\n", m_st_pcbase);
+		logerror("DSP16: warning: PIO host read in active mode - returning line status (PC = %04X)\n", m_core->st_pcbase);
 		// TODO: improve this when low-level interface is more complete
 		return !m_pods_out ? m_pio_pdx_out : 0xffffU;
 	}
@@ -150,17 +240,17 @@ u16 dsp16_device_base::pio_r()
 
 void dsp16_device_base::pio_w(u16 data)
 {
-	if (!pio_pids_active())
+	if (!m_core->pio_pids_active())
 	{
-		LOGPIO("DSP16: PIO host write PSEL = %u, PDX = %04X (PC = %04X)\n", m_psel_out, data, m_st_pcbase);
-		if (!pio_pids_status())
-			LOGINT("DSP16: set PIDS flag (PC = %04X)\n", m_st_pcbase);
-		m_pio_pioc |= u16(1) << 2;
+		LOGPIO("DSP16: PIO host write PSEL = %u, PDX = %04X (PC = %04X)\n", m_psel_out, data, m_core->st_pcbase);
+		if (!m_core->pio_pids_status())
+			LOGINT("DSP16: set PIDS flag (PC = %04X)\n", m_core->st_pcbase);
+		m_core->pio_pioc |= u16(1) << 2;
 		m_pio_pdx_in = data;
 	}
 	else
 	{
-		logerror("DSP16: warning: ignoring PIO host write in active mode (PC = %04X)\n", m_st_pcbase);
+		logerror("DSP16: warning: ignoring PIO host write in active mode (PC = %04X)\n", m_core->st_pcbase);
 	}
 }
 
@@ -187,15 +277,15 @@ dsp16_device_base::dsp16_device_base(
 			{ "exm", ENDIANNESS_BIG, 16, 16, -1 } }
 	, m_yaau_bits(yaau_bits)
 	, m_workram(*this, "workram"), m_spaces{ nullptr, nullptr, nullptr }, m_workram_mask(0U)
-	, m_drc_cache(CACHE_SIZE), m_core(), m_recompiler()
-	, m_cache_mode(cache::NONE), m_phase(phase::PURGE), m_int_enable{ 0U, 0U }, m_flags(FLAGS_NONE), m_cache_ptr(0U), m_cache_limit(0U), m_cache_iterations(0U)
-	, m_exm_in(1U), m_int_in(CLEAR_LINE), m_iack_out(1U)
+	, m_core(nullptr), m_recompiler(), m_heap_core()
+	, m_exm_in(1U)
 	, m_ick_in(1U), m_ild_in(CLEAR_LINE), m_do_out(1U), m_ock_in(1U), m_old_in(CLEAR_LINE), m_ose_out(1U)
 	, m_psel_out(0U), m_pids_out(1U), m_pods_out(1U)
-	, m_sio_sioc(0U), m_sio_obuf(0U), m_sio_osr(0U), m_sio_ofsr(0U)
-	, m_sio_clk(1U), m_sio_clk_div(0U), m_sio_clk_res(0U), m_sio_ld(1U), m_sio_ld_div(0U), m_sio_flags(SIO_FLAGS_NONE)
-	, m_pio_pioc(0U), m_pio_pdx_in(0U), m_pio_pdx_out(0U), m_pio_pids_cnt(0U), m_pio_pods_cnt(0U)
-	, m_cache_pcbase(0U), m_st_pcbase(0U), m_st_genflags(0U), m_st_yh(0), m_st_ah{ 0, 0 }, m_st_yl(0U), m_st_al{ 0U, 0U }
+	, m_sio_obuf(0U), m_sio_osr(0U), m_sio_ofsr(0U)
+	, m_sio_flags(SIO_FLAGS_NONE)
+	, m_pio_pdx_in(0U), m_pio_pdx_out(0U)
+	, m_st_genflags(0U), m_st_yh(0), m_st_ah{ 0, 0 }, m_st_yl(0U), m_st_al{ 0U, 0U }
+	, m_enable_recompiler(false)
 {
 }
 
@@ -205,8 +295,16 @@ dsp16_device_base::dsp16_device_base(
 
 void dsp16_device_base::device_start()
 {
-	m_drc_cache.allocate_cache(mconfig().options().drc_rwx());
-	m_core.reset(m_drc_cache.alloc_near<core_state>(m_yaau_bits));
+	if (m_enable_recompiler && allow_drc())
+	{
+		m_recompiler.reset(new recompiler(*this, 0)); // TODO: what are UML flags for?
+		m_core = &m_recompiler->core();
+	}
+	else
+	{
+		m_heap_core.reset(new core_state(m_yaau_bits));
+		m_core = m_heap_core.get();
+	}
 	set_icountptr(m_core->icount);
 
 	m_spaces[AS_PROGRAM] = &space(AS_PROGRAM);
@@ -215,11 +313,8 @@ void dsp16_device_base::device_start()
 	m_spaces[AS_PROGRAM]->cache(m_pcache);
 	m_workram_mask = u16((m_workram.bytes() >> 1) - 1);
 
-	if (allow_drc())
-		m_recompiler.reset(new recompiler(*this, 0)); // TODO: what are UML flags for?
-
 	state_add(STATE_GENPC, "PC", m_core->xaau_pc);
-	state_add(STATE_GENPCBASE, "CURPC", m_st_pcbase).noshow();
+	state_add(STATE_GENPCBASE, "CURPC", m_core->st_pcbase).noshow();
 	state_add(STATE_GENFLAGS, "GENFLAGS", m_st_genflags).mask(0x0fU).noshow().callexport().formatstr("%16s");
 	state_add(DSP16_PT, "PT", m_core->xaau_pt);
 	state_add(DSP16_PR, "PR", m_core->xaau_pr);
@@ -252,19 +347,9 @@ void dsp16_device_base::device_start()
 
 	m_core->register_save_items(*this);
 
-	save_item(NAME(m_cache_mode));
-	save_item(NAME(m_phase));
-	save_item(NAME(m_int_enable));
-	save_item(NAME(m_flags));
-	save_item(NAME(m_cache_ptr));
-	save_item(NAME(m_cache_limit));
-	save_item(NAME(m_cache_iterations));
-	save_item(NAME(m_cache));
 	save_item(NAME(m_rom_data));
 
 	save_item(NAME(m_exm_in));
-	save_item(NAME(m_int_in));
-	save_item(NAME(m_iack_out));
 
 	save_item(NAME(m_ick_in));
 	save_item(NAME(m_ild_in));
@@ -277,25 +362,15 @@ void dsp16_device_base::device_start()
 	save_item(NAME(m_pids_out));
 	save_item(NAME(m_pods_out));
 
-	save_item(NAME(m_sio_sioc));
 	save_item(NAME(m_sio_obuf));
 	save_item(NAME(m_sio_osr));
 	save_item(NAME(m_sio_ofsr));
-	save_item(NAME(m_sio_clk));
-	save_item(NAME(m_sio_clk_div));
-	save_item(NAME(m_sio_clk_res));
 	save_item(NAME(m_sio_ld));
 	save_item(NAME(m_sio_ld_div));
 	save_item(NAME(m_sio_flags));
 
-	save_item(NAME(m_pio_pioc));
 	save_item(NAME(m_pio_pdx_in));
 	save_item(NAME(m_pio_pdx_out));
-	save_item(NAME(m_pio_pids_cnt));
-	save_item(NAME(m_pio_pods_cnt));
-
-	save_item(NAME(m_cache_pcbase));
-	save_item(NAME(m_st_pcbase));
 
 	external_memory_enable(*m_spaces[AS_PROGRAM], !m_exm_in);
 }
@@ -309,29 +384,29 @@ void dsp16_device_base::device_reset()
 {
 	cpu_device::device_reset();
 
-	m_cache_mode = cache::NONE;
-	m_phase = phase::PURGE;
-	std::fill(std::begin(m_int_enable), std::end(m_int_enable), 0U);
-	m_flags = FLAGS_NONE;
-	m_cache_ptr = 0U;
+	m_core->cache_mode = cache::NONE;
+	m_core->exec_phase = phase::PURGE;
+	std::fill(std::begin(m_core->int_enable), std::end(m_core->int_enable), 0U);
+	m_core->exec_flags = FLAGS_NONE;
+	m_core->cache_ptr = 0U;
 	m_core->xaau_pc = 0U;
 	m_core->yaau_rb = 0U;
 	m_core->yaau_re = 0U;
-	m_sio_sioc = 0U;
+	m_core->sio_sioc = 0U;
 	m_sio_ofsr = 0U;
-	m_sio_clk = 1U;
-	m_sio_clk_div = 0U;
-	m_sio_clk_res = 0U;
-	m_pio_pioc = 0x0008U;
-	m_pio_pids_cnt = 0U;
-	m_pio_pods_cnt = 0U;
-	m_st_pcbase = 0U;
+	m_core->sio_clk = 1U;
+	m_core->sio_clk_div = 0U;
+	m_core->sio_clk_res = 0U;
+	m_core->pio_pioc = 0x0008U;
+	m_core->pio_pids_cnt = 0U;
+	m_core->pio_pods_cnt = 0U;
+	m_core->st_pcbase = 0U;
 
 	// interrupt reset outputs
-	if (!m_iack_out)
+	if (!m_core->iack_out)
 	{
 		LOGINT("DSP16: de-asserting IACK for reset\n");
-		m_iack_cb(m_iack_out = 1U);
+		m_iack_cb(m_core->iack_out = 1U);
 	}
 
 	// SIO reset outputs
@@ -363,11 +438,15 @@ void dsp16_device_base::device_reset()
 
 void dsp16_device_base::execute_run()
 {
-	if (debugger_enabled())
+	if (m_recompiler)
+	{
+		m_recompiler->run();
+	}
+	else if (debugger_enabled())
 	{
 		while (m_core->icount_remaining())
 		{
-			switch (m_cache_mode)
+			switch (m_core->cache_mode)
 			{
 			case cache::NONE:
 				execute_some_rom<true, false>();
@@ -385,7 +464,7 @@ void dsp16_device_base::execute_run()
 	{
 		while (m_core->icount_remaining())
 		{
-			switch (m_cache_mode)
+			switch (m_core->cache_mode)
 			{
 			case cache::NONE:
 				execute_some_rom<false, false>();
@@ -406,50 +485,50 @@ void dsp16_device_base::execute_set_input(int inputnum, int state)
 	switch (inputnum)
 	{
 	case DSP16_INT_LINE:
-		m_int_in = state;
+		m_core->int_in = state;
 		break;
 	case DSP16_ICK_LINE:
-		if (((CLEAR_LINE == state) ? 0U : 1U) != m_ick_in)
+		if ((state ? 1U : 0U) != m_ick_in)
 		{
-			if (!sio_ick_active())
+			if (!m_core->sio_ick_active())
 			{
-				if (CLEAR_LINE != state)
+				if (state)
 					sio_ick_active_edge();
 			}
 			else
 			{
-				logerror("DSP16: warning: ignoring ICK input in active mode (PC = %04X)\n", m_st_pcbase);
+				logerror("DSP16: warning: ignoring ICK input in active mode (PC = %04X)\n", m_core->st_pcbase);
 			}
-			m_ick_in = (ASSERT_LINE == state) ? 1U : 0U;
+			m_ick_in = state ? 1U : 0U;
 		}
-		if (CLEAR_LINE != state)
-			standard_irq_callback(DSP16_ICK_LINE, m_st_pcbase);
+		if (state)
+			standard_irq_callback(DSP16_ICK_LINE, m_core->st_pcbase);
 		break;
 	case DSP16_ILD_LINE:
-		if (sio_ild_active())
-			logerror("DSP16: warning: ignoring ILD input in active mode (PC = %04X)\n", m_st_pcbase);
+		if (m_core->sio_ild_active())
+			logerror("DSP16: warning: ignoring ILD input in active mode (PC = %04X)\n", m_core->st_pcbase);
 		m_ild_in = state;
 		break;
 	case DSP16_OCK_LINE:
-		if (((CLEAR_LINE == state) ? 0U : 1U) != m_ock_in)
+		if ((state ? 1U : 0U) != m_ock_in)
 		{
-			if (!sio_ock_active())
+			if (!m_core->sio_ock_active())
 			{
-				if (CLEAR_LINE != state)
+				if (state)
 					sio_ock_active_edge();
 			}
 			else
 			{
-				logerror("DSP16: warning: ignoring OCK input in active mode (PC = %04X)\n", m_st_pcbase);
+				logerror("DSP16: warning: ignoring OCK input in active mode (PC = %04X)\n", m_core->st_pcbase);
 			}
-			m_ock_in = (ASSERT_LINE == state) ? 1U : 0U;
+			m_ock_in = state ? 1U : 0U;
 		}
-		if (CLEAR_LINE != state)
-			standard_irq_callback(DSP16_OCK_LINE, m_st_pcbase);
+		if (state)
+			standard_irq_callback(DSP16_OCK_LINE, m_core->st_pcbase);
 		break;
 	case DSP16_OLD_LINE:
-		if (sio_old_active())
-			logerror("DSP16: warning: ignoring OLD input in active mode (PC = %04X)\n", m_st_pcbase);
+		if (m_core->sio_old_active())
+			logerror("DSP16: warning: ignoring OLD input in active mode (PC = %04X)\n", m_core->st_pcbase);
 		m_old_in = state;
 		break;
 	}
@@ -567,7 +646,7 @@ std::unique_ptr<util::disasm_interface> dsp16_device_base::create_disassembler()
 
 dsp16_disassembler::cpu::predicate dsp16_device_base::check_con(offs_t pc, u16 op) const
 {
-	if (pc != m_st_pcbase)
+	if (pc != m_core->st_pcbase)
 	{
 		return predicate::INDETERMINATE;
 	}
@@ -610,11 +689,11 @@ dsp16_disassembler::cpu::predicate dsp16_device_base::check_con(offs_t pc, u16 o
 
 dsp16_disassembler::cpu::predicate dsp16_device_base::check_branch(offs_t pc) const
 {
-	if (pc != m_st_pcbase)
+	if (pc != m_core->st_pcbase)
 		return predicate::INDETERMINATE;
-	else if (FLAGS_PRED_TRUE == (m_flags & FLAGS_PRED_MASK))
+	else if (FLAGS_PRED_TRUE == (m_core->exec_flags & FLAGS_PRED_MASK))
 		return predicate::TAKEN;
-	else if (FLAGS_PRED_FALSE == (m_flags & FLAGS_PRED_MASK))
+	else if (FLAGS_PRED_FALSE == (m_core->exec_flags & FLAGS_PRED_MASK))
 		return predicate::SKIPPED;
 	else
 		return predicate::INDETERMINATE;
@@ -644,28 +723,32 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 	assert(debugger_enabled() == Debugger);
 	for (bool mode_change = false; !mode_change && m_core->icount_remaining(); m_core->decrement_icount())
 	{
-		assert((cache::LOAD == m_cache_mode) == Caching);
+		assert((cache::LOAD == m_core->cache_mode) == Caching);
 
-		u16 const op(m_cache[m_cache_ptr]);
-		bool const last_cache_load(Caching && (m_cache_ptr == m_cache_limit));
-		u16 const cache_next((m_cache_ptr + (Caching ? 1 : 0)) & 0x0fU);
-		u16 *fetch_target(&m_cache[cache_next]);
+		u16 const op(m_core->cache[m_core->cache_ptr]);
+		bool const last_cache_load(Caching && (m_core->cache_ptr == m_core->cache_limit));
+		u16 const cache_next((m_core->cache_ptr + (Caching ? 1 : 0)) & 0x0fU);
+		u16 *fetch_target(&m_core->cache[cache_next]);
 		u16 fetch_addr(0U);
 		flags predicate(FLAGS_PRED_NONE);
 
-		switch (m_phase)
+		switch (m_core->exec_phase)
 		{
 		case phase::PURGE:
 			fetch_addr = m_core->xaau_pc;
-			m_phase = phase::OP1;
+			m_core->exec_phase = phase::OP1;
 			break;
 
 		case phase::OP1:
+			// IACK is updated for the next instruction
+			update_iack_out();
+
+			// call debugger if this isn't a predicated branch
 			if (Debugger)
 			{
-				if (FLAGS_PRED_NONE == (m_flags & FLAGS_PRED_MASK))
+				if (FLAGS_PRED_NONE == (m_core->exec_flags & FLAGS_PRED_MASK))
 				{
-					debugger_instruction_hook(m_st_pcbase);
+					debugger_instruction_hook(m_core->st_pcbase);
 				}
 				else
 				{
@@ -684,68 +767,40 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 						case 0x3: // call pt
 							break;
 						default:
-							debugger_instruction_hook(m_st_pcbase);
+							debugger_instruction_hook(m_core->st_pcbase);
 						}
 						break;
 					default:
-						debugger_instruction_hook(m_st_pcbase);
+						debugger_instruction_hook(m_core->st_pcbase);
 					}
 				}
 			}
 
-			// IACK is updated for the next instruction
-			switch (m_flags & FLAGS_IACK_MASK)
-			{
-			case FLAGS_IACK_SET:
-				if (m_iack_out)
-				{
-					LOGINT("DSP16: asserting IACK (PC = %04X)\n", m_st_pcbase);
-					m_iack_cb(m_iack_out = 0U);
-					standard_irq_callback(DSP16_INT_LINE, m_st_pcbase);
-				}
-				break;
-			case FLAGS_IACK_CLEAR:
-				if (!m_iack_out)
-				{
-					LOGINT("DSP16: de-asserting IACK (PC = %04X)\n", m_st_pcbase);
-					m_iack_cb(m_iack_out = 1U);
-					m_pio_pioc &= 0xfffeU;
-				}
-				break;
-			default:
-				break;
-			}
-			set_iack(FLAGS_IACK_NONE);
-
 			// if we're not servicing an interrupt or caching
-			if (m_iack_out && !Caching)
+			if (m_core->iack_out && !Caching)
 			{
 				// TODO: is INT sampled on any instruction or only interruptible instructions?
 				// if an unmasked interrupt is pending
-				if ((m_pio_pioc & m_int_enable[0] & 0x001eU) || (BIT(m_int_enable[0], 0) && (CLEAR_LINE != m_int_in)))
+				if ((m_core->pio_pioc & m_core->int_enable[0] & 0x001eU) || (BIT(m_core->int_enable[0], 0) && m_core->int_in))
 				{
 					// if the current instruction is interruptible
 					if (op_interruptible(op))
 					{
-						if (pio_int_enable() && (CLEAR_LINE != m_int_in))
-						{
-							if (ASSERT_LINE != m_int_in)
-								m_int_in = CLEAR_LINE;
-							m_pio_pioc |= 0x0001U;
-						}
+						if (m_core->pio_int_enable() && m_core->int_in)
+							m_core->pio_pioc |= 0x0001U;
 						LOGINT(
 								"DSP16: servicing interrupts%s%s%s%s%s (PC = %04X)\n",
-								(pio_ibf_enable() && pio_ibf_status()) ? " IBF" : "",
-								(pio_obe_enable() && pio_obe_status()) ? " OBE" : "",
-								(pio_pids_enable() && pio_pids_status()) ? " PIDS" : "",
-								(pio_pods_enable() && pio_pods_status()) ? " PODS" : "",
-								(pio_int_enable() && pio_int_status()) ? " INT" : "",
-								m_st_pcbase);
-						set_iack(FLAGS_IACK_SET);
+								(m_core->pio_ibf_enable() && m_core->pio_ibf_status()) ? " IBF" : "",
+								(m_core->pio_obe_enable() && m_core->pio_obe_status()) ? " OBE" : "",
+								(m_core->pio_pids_enable() && m_core->pio_pids_status()) ? " PIDS" : "",
+								(m_core->pio_pods_enable() && m_core->pio_pods_status()) ? " PODS" : "",
+								(m_core->pio_int_enable() && m_core->pio_int_status()) ? " INT" : "",
+								m_core->st_pcbase);
+						m_core->set_iack(FLAGS_IACK_SET);
 						fetch_addr = m_core->xaau_next_pc();
-						m_int_enable[0] = m_int_enable[1];
+						m_core->int_enable[0] = m_core->int_enable[1];
 						m_core->xaau_pc = 0x0001U;
-						m_phase = phase::PURGE;
+						m_core->exec_phase = phase::PURGE;
 						break;
 					}
 				}
@@ -753,7 +808,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 
 			// normal opcode execution
 			fetch_addr = set_xaau_pc_offset(m_core->xaau_pc + 1);
-			m_int_enable[0] = m_int_enable[1];
+			m_core->int_enable[0] = m_core->int_enable[1];
 			switch (op >> 11)
 			{
 			case 0x00: // goto JA
@@ -766,7 +821,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 						m_core->xaau_pr = m_core->xaau_pc;
 					set_xaau_pc_offset(op_ja(op));
 				}
-				m_phase = phase::PURGE;
+				m_core->exec_phase = phase::PURGE;
 				break;
 
 			case 0x02: // R = M
@@ -777,7 +832,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 			case 0x04: // F1 ; Y = a1[l]
 			case 0x1c: // F1 ; Y = a0[l]
 				fetch_target = nullptr;
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x05: // F1 ; Z : aT[l]
@@ -787,7 +842,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 					m_core->dau_temp = u16(u64(dau_saturate(op_d(~op))) >> (op_x(op) ? 16 : 0));
 					m_core->op_dau_ad(op) = d;
 					m_core->dau_set_atx(op, yaau_read<Debugger>(op));
-					m_phase = phase::OP2;
+					m_core->exec_phase = phase::OP2;
 				}
 				break;
 
@@ -805,7 +860,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				assert(!(op & 0x000fU)); // reserved field?
 				fetch_target = nullptr;
 				m_core->dau_set_at(op, get_r(op));
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x09: // R = a0
@@ -813,26 +868,26 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				assert(!(op & 0x040fU)); // reserved fields?
 				fetch_target = nullptr;
 				set_r(op, u16(u64(dau_saturate(BIT(op, 12))) >> 16));
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x0a: // R = N
 				assert(!(op & 0x040fU)); // reserved fields?
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				fetch_target = &m_rom_data;
 				break;
 
 			case 0x0c: // Y = R
 				assert(!(op & 0x0400U)); // reserved field?
 				fetch_target = nullptr;
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x0d: // Z : R
 				fetch_target = nullptr;
 				m_core->dau_temp = get_r(op);
 				set_r(op, yaau_read<Debugger>(op));
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x0e: // do K { instr1...instrNI } # redo K
@@ -841,21 +896,21 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 					if (ni)
 					{
 						mode_change = true;
-						fetch_target = &m_cache[m_cache_ptr = 1U];
-						m_cache_mode = cache::LOAD;
-						m_cache_limit = ni;
-						m_cache_pcbase = m_st_pcbase;
+						fetch_target = &m_core->cache[m_core->cache_ptr = 1U];
+						m_core->cache_mode = cache::LOAD;
+						m_core->cache_limit = ni;
+						m_core->cache_pcbase = m_core->st_pcbase;
 					}
 					else
 					{
 						mode_change = true;
 						fetch_target = nullptr;
-						m_cache_mode = cache::EXECUTE;
-						m_phase = phase::PREFETCH;
-						m_cache_ptr = 1U;
+						m_core->cache_mode = cache::EXECUTE;
+						m_core->exec_phase = phase::PREFETCH;
+						m_core->cache_ptr = 1U;
 					}
-					m_cache_iterations = op_k(op);
-					assert(m_cache_iterations >= 2U); // p3-25: "The iteration count can be between 2 and 127, inclusive"
+					m_core->cache_iterations = op_k(op);
+					assert(m_core->cache_iterations >= 2U); // p3-25: "The iteration count can be between 2 and 127, inclusive"
 				}
 				break;
 
@@ -863,7 +918,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				assert(!(op & 0x0400U)); // reserved field?
 				fetch_target = nullptr;
 				set_r(op, yaau_read<Debugger>(op));
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x12: // ifc CON F2
@@ -886,7 +941,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 			case 0x14: // F1 ; Y = y[l]
 				fetch_target = nullptr;
 				m_core->op_dau_ad(op) = m_core->dau_f1(op);
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x15: // F1 ; Z : y[l]
@@ -894,7 +949,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				m_core->op_dau_ad(op) = m_core->dau_f1(op);
 				m_core->dau_temp = m_core->dau_get_y(op);
 				m_core->dau_set_y(op, yaau_read<Debugger>(op));
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x16: // F1 ; x = Y
@@ -916,10 +971,10 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 						m_core->xaau_pc = m_core->xaau_pr;
 					break;
 				case 0x1: // ireturn
-					if (m_iack_out)
-						logerror("DSP16: ireturn when not servicing interrupt (PC = %04X)\n", m_st_pcbase);
-					LOGINT("DSP16: return from interrupt (PC = %04X)\n", m_st_pcbase);
-					set_iack(FLAGS_IACK_CLEAR);
+					if (m_core->iack_out)
+						logerror("DSP16: ireturn when not servicing interrupt (PC = %04X)\n", m_core->st_pcbase);
+					LOGINT("DSP16: return from interrupt (PC = %04X)\n", m_core->st_pcbase);
+					m_core->set_iack(FLAGS_IACK_CLEAR);
 					m_core->xaau_pc = m_core->xaau_pi;
 					break;
 				case 0x2: // goto pt
@@ -937,11 +992,11 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				case 0x5:
 				case 0x6:
 				case 0x7:
-					throw emu_fatalerror("DSP16: reserved B value %01X (PC = %04X)\n", op_b(op), m_st_pcbase);
+					throw emu_fatalerror("%s(%s): reserved B value %01X (PC = %04X)", shortname(), tag(), op_b(op), m_core->st_pcbase);
 				}
-				if (m_iack_out)
+				if (m_core->iack_out)
 					m_core->xaau_pi = m_core->xaau_pc;
-				m_phase = phase::PURGE;
+				m_core->exec_phase = phase::PURGE;
 				break;
 
 			case 0x19: // F1 ; y = a0 ; x = *pt++[i]
@@ -955,7 +1010,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 					m_core->op_dau_ad(op) = d;
 					fetch_target = nullptr;
 					m_rom_data = m_spaces[AS_PROGRAM]->read_word(m_core->xaau_pt);
-					m_phase = phase::OP2;
+					m_core->exec_phase = phase::OP2;
 				}
 				break;
 
@@ -966,7 +1021,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				{
 					fetch_target = nullptr;
 					assert(0x000eU == op_con(op)); // CON must be true for icall?
-					m_phase = phase::OP2;
+					m_core->exec_phase = phase::OP2;
 				}
 				break;
 
@@ -976,45 +1031,45 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				m_core->dau_set_y(yaau_read<Debugger>(op));
 				fetch_target = nullptr;
 				m_rom_data = m_spaces[AS_PROGRAM]->read_word(m_core->xaau_pt);
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x1e: // Reserved
-				throw emu_fatalerror("DSP16: reserved op %u (PC = %04X)\n", op >> 11, m_st_pcbase);
+				throw emu_fatalerror("%s(%s): reserved op %u (PC = %04X)", shortname(), tag(), op >> 11, m_core->st_pcbase);
 
 			case 0x1f: // F1 ; y = Y ; x = *pt++[i]
 				m_core->op_dau_ad(op) = m_core->dau_f1(op);
 				m_core->dau_set_y(yaau_read<Debugger>(op));
 				fetch_target = nullptr;
 				m_rom_data = m_spaces[AS_PROGRAM]->read_word(m_core->xaau_pt);
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			default:
-				throw emu_fatalerror("DSP16: unimplemented op %u (PC = %04X)\n", op >> 11, m_st_pcbase);
+				throw emu_fatalerror("%s(%s): unimplemented op %u (PC = %04X)", shortname(), tag(), op >> 11, m_core->st_pcbase);
 			}
 
-			if (Caching && (phase::OP1 == m_phase))
+			if (Caching && (phase::OP1 == m_core->exec_phase))
 			{
 				// if the last instruction loaded to the cache completes in a single cycle, there's an extra cycle for a data fetch
 				if (last_cache_load)
 				{
 					mode_change = true;
 					fetch_target = nullptr;
-					m_cache_mode = cache::EXECUTE;
-					m_phase = phase::PREFETCH;
-					m_cache_ptr = 1U;
-					--m_cache_iterations;
+					m_core->cache_mode = cache::EXECUTE;
+					m_core->exec_phase = phase::PREFETCH;
+					m_core->cache_ptr = 1U;
+					--m_core->cache_iterations;
 				}
 				else
 				{
-					m_cache_ptr = cache_next;
+					m_core->cache_ptr = cache_next;
 				}
 			}
 			break;
 
 		case phase::OP2:
-			m_phase = phase::OP1;
+			m_core->exec_phase = phase::OP1;
 			switch (op >> 11)
 			{
 			case 0x04: // F1 ; Y = a1[l]
@@ -1060,21 +1115,21 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 			case 0x1a: // icall
 				// TODO: does INT get sampled or could an external interrupt be lost here?
 				assert(BIT(op, 10));
-				assert(FLAGS_PRED_TRUE == (m_flags & FLAGS_PRED_MASK));
+				assert(FLAGS_PRED_TRUE == (m_core->exec_flags & FLAGS_PRED_MASK));
 				if (check_predicate())
 				{
 					LOGINT(
 							"DSP16: servicing software interrupt%s%s%s%s%s (PC = %04X)\n",
-							(pio_ibf_enable() && pio_ibf_status()) ? " IBF" : "",
-							(pio_obe_enable() && pio_obe_status()) ? " OBE" : "",
-							(pio_pids_enable() && pio_pids_status()) ? " PIDS" : "",
-							(pio_pods_enable() && pio_pods_status()) ? " PODS" : "",
-							(pio_int_enable() && pio_int_status()) ? " INT" : "",
-							m_st_pcbase);
-					set_iack(FLAGS_IACK_SET);
+							(m_core->pio_ibf_enable() && m_core->pio_ibf_status()) ? " IBF" : "",
+							(m_core->pio_obe_enable() && m_core->pio_obe_status()) ? " OBE" : "",
+							(m_core->pio_pids_enable() && m_core->pio_pids_status()) ? " PIDS" : "",
+							(m_core->pio_pods_enable() && m_core->pio_pods_status()) ? " PODS" : "",
+							(m_core->pio_int_enable() && m_core->pio_int_status()) ? " INT" : "",
+							m_core->st_pcbase);
+					m_core->set_iack(FLAGS_IACK_SET);
 					m_core->xaau_pc = 0x0002U;
 				}
-				m_phase = phase::PURGE;
+				m_core->exec_phase = phase::PURGE;
 				break;
 
 			case 0x1d: // F1 ; Z : y ; x = *pt++[i]
@@ -1084,43 +1139,43 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 				break;
 
 			default:
-				throw emu_fatalerror("DSP16: op %u doesn't take two cycles to run from ROM\n", op >> 11);
+				throw emu_fatalerror("%s(%s): op %u doesn't take two cycles to run from ROM", shortname(), tag(), op >> 11);
 			}
 
 			if (last_cache_load)
 			{
 				mode_change = true;
 				fetch_target = nullptr;
-				m_cache_mode = cache::EXECUTE;
-				m_cache_ptr = 1U;
-				--m_cache_iterations;
+				m_core->cache_mode = cache::EXECUTE;
+				m_core->cache_ptr = 1U;
+				--m_core->cache_iterations;
 				overlap_rom_data_read();
 			}
 			else
 			{
 				fetch_addr = m_core->xaau_pc;
 				if (Caching)
-					m_cache_ptr = cache_next;
+					m_core->cache_ptr = cache_next;
 			}
 			break;
 
 		default:
-			throw emu_fatalerror("DSP16: inappropriate phase for ROM execution\n");
+			throw emu_fatalerror("%s(%s): inappropriate phase for ROM execution", shortname(), tag());
 		}
 
-		if (FLAGS_PRED_NONE != (m_flags & FLAGS_PRED_MASK))
-			throw emu_fatalerror("DSP16: predicate applied to ineligible op %u (PC = %04X)\n", op >> 11, m_st_pcbase);
-		set_predicate(predicate);
+		if (FLAGS_PRED_NONE != (m_core->exec_flags & FLAGS_PRED_MASK))
+			throw emu_fatalerror("%s(%s): predicate applied to ineligible op %u (PC = %04X)", shortname(), tag(), op >> 11, m_core->st_pcbase);
+		m_core->set_predicate(predicate);
 
 		if (fetch_target)
 			*fetch_target = m_pcache.read_word(fetch_addr);
 
-		if (phase::OP1 == m_phase)
+		if (phase::OP1 == m_core->exec_phase)
 		{
-			if (cache::EXECUTE != m_cache_mode)
-				m_st_pcbase = m_core->xaau_pc;
+			if (cache::EXECUTE != m_core->cache_mode)
+				m_core->st_pcbase = m_core->xaau_pc;
 			else
-				m_st_pcbase = (m_cache_pcbase & 0xf000U) | ((m_cache_pcbase + m_cache_ptr) & 0x0fffU);
+				m_core->st_pcbase = (m_core->cache_pcbase & 0xf000U) | ((m_core->cache_pcbase + m_core->cache_ptr) & 0x0fffU);
 		}
 
 		sio_step();
@@ -1133,15 +1188,15 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 	assert(debugger_enabled() == Debugger);
 	for (bool mode_change = false; !mode_change && m_core->icount_remaining(); m_core->decrement_icount())
 	{
-		u16 const op(m_cache[m_cache_ptr]);
-		bool const at_limit(m_cache_ptr == m_cache_limit);
-		bool const last_instruction(at_limit && (1U == m_cache_iterations));
-		switch (m_phase)
+		u16 const op(m_core->cache[m_core->cache_ptr]);
+		bool const at_limit(m_core->cache_ptr == m_core->cache_limit);
+		bool const last_instruction(at_limit && (1U == m_core->cache_iterations));
+		switch (m_core->exec_phase)
 		{
 		case phase::OP1:
 			if (Debugger)
-				debugger_instruction_hook(m_st_pcbase);
-			m_int_enable[0] = m_int_enable[1];
+				debugger_instruction_hook(m_core->st_pcbase);
+			m_core->int_enable[0] = m_core->int_enable[1];
 			switch (op >> 11)
 			{
 			case 0x02: // R = M
@@ -1151,7 +1206,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 
 			case 0x04: // F1 ; Y = a1[l]
 			case 0x1c: // F1 ; Y = a0[l]
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x05: // F1 ; Z : aT[l]
@@ -1160,7 +1215,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 					m_core->dau_temp = u16(u64(dau_saturate(op_d(~op))) >> (op_x(op) ? 16 : 0));
 					m_core->op_dau_ad(op) = d;
 					m_core->dau_set_atx(op, yaau_read<Debugger>(op));
-					m_phase = phase::OP2;
+					m_core->exec_phase = phase::OP2;
 				}
 				break;
 
@@ -1177,31 +1232,31 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 			case 0x08: // aT = R
 				assert(!(op & 0x000fU)); // reserved field?
 				m_core->dau_set_at(op, get_r(op));
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x09: // R = a0
 			case 0x0b: // R = a1
 				assert(!(op & 0x040fU)); // reserved fields?
 				set_r(op, u16(u64(dau_saturate(BIT(op, 12))) >> 16));
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x0c: // Y = R
 				assert(!(op & 0x0400U)); // reserved field?
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x0d: // Z : R
 				m_core->dau_temp = get_r(op);
 				set_r(op, yaau_read<Debugger>(op));
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x0f: // R = Y
 				assert(!(op & 0x0400U)); // reserved field?
 				set_r(op, yaau_read<Debugger>(op));
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x12: // ifc CON F2
@@ -1223,14 +1278,14 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 
 			case 0x14: // F1 ; Y = y[l]
 				m_core->op_dau_ad(op) = m_core->dau_f1(op);
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x15: // F1 ; Z : y[l]
 				m_core->op_dau_ad(op) = m_core->dau_f1(op);
 				m_core->dau_temp = m_core->dau_get_y(op);
 				m_core->dau_set_y(op, yaau_read<Debugger>(op));
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x16: // F1 ; x = Y
@@ -1255,7 +1310,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 					if (last_instruction)
 					{
 						m_rom_data = m_pcache.read_word(m_core->xaau_pt);
-						m_phase = phase::OP2;
+						m_core->exec_phase = phase::OP2;
 					}
 					else
 					{
@@ -1270,7 +1325,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 				m_core->dau_temp = s16(m_core->dau_y >> 16);
 				m_core->dau_set_y(yaau_read<Debugger>(op));
 				m_rom_data = m_pcache.read_word(m_core->xaau_pt);
-				m_phase = phase::OP2;
+				m_core->exec_phase = phase::OP2;
 				break;
 
 			case 0x1f: // F1 ; y = Y ; x = *pt++[i]
@@ -1279,7 +1334,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 				if (last_instruction)
 				{
 					m_rom_data = m_pcache.read_word(m_core->xaau_pt);
-					m_phase = phase::OP2;
+					m_core->exec_phase = phase::OP2;
 				}
 				else
 				{
@@ -1289,12 +1344,12 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 				break;
 
 			default:
-				throw emu_fatalerror("DSP16: inelligible op %u in cache (PC = %04X)\n", op >> 11, m_st_pcbase);
+				throw emu_fatalerror("%s(%s): inelligible op %u in cache (PC = %04X)", shortname(), tag(), op >> 11, m_core->st_pcbase);
 			}
 			break;
 
 		case phase::OP2:
-			m_phase = phase::OP1;
+			m_core->exec_phase = phase::OP1;
 			switch (op >> 11)
 			{
 			case 0x04: // F1 ; Y = a1[l]
@@ -1340,7 +1395,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 				break;
 
 			default:
-				throw emu_fatalerror("DSP16: op %u doesn't take two cycles to run from cache\n", op >> 11);
+				throw emu_fatalerror("%s(%s): op %u doesn't take two cycles to run from cache", shortname(), tag(), op >> 11);
 			}
 			break;
 
@@ -1348,40 +1403,40 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 			break;
 
 		default:
-			throw emu_fatalerror("DSP16: inappropriate phase for cache execution\n");
+			throw emu_fatalerror("%s(%s): inappropriate phase for cache execution", shortname(), tag());
 		}
 
-		if (phase::PREFETCH == m_phase)
+		if (phase::PREFETCH == m_core->exec_phase)
 		{
-			m_phase = phase::OP1;
+			m_core->exec_phase = phase::OP1;
 			overlap_rom_data_read();
-			m_st_pcbase = (m_cache_pcbase & 0xf000U) | ((m_cache_pcbase + m_cache_ptr) & 0x0fffU);
+			m_core->st_pcbase = (m_core->cache_pcbase & 0xf000U) | ((m_core->cache_pcbase + m_core->cache_ptr) & 0x0fffU);
 		}
-		else if (phase::OP1 == m_phase)
+		else if (phase::OP1 == m_core->exec_phase)
 		{
 			if (last_instruction)
 			{
 				// overlapped fetch of next instruction from ROM
 				mode_change = true;
-				m_cache_mode = cache::NONE;
-				m_cache[m_cache_ptr = 0] = m_pcache.read_word(m_core->xaau_pc);
-				m_st_pcbase = m_core->xaau_pc;
+				m_core->cache_mode = cache::NONE;
+				m_core->cache[m_core->cache_ptr = 0] = m_pcache.read_word(m_core->xaau_pc);
+				m_core->st_pcbase = m_core->xaau_pc;
 			}
 			else
 			{
 				if (at_limit)
 				{
 					// loop to first cached instruction
-					m_cache_ptr = 1U;
-					--m_cache_iterations;
+					m_core->cache_ptr = 1U;
+					--m_core->cache_iterations;
 				}
 				else
 				{
 					// move to next cached instruction
-					m_cache_ptr = (m_cache_ptr + 1) & 0x0fU;
+					m_core->cache_ptr = (m_core->cache_ptr + 1) & 0x0fU;
 				}
 				overlap_rom_data_read();
-				m_st_pcbase = (m_cache_pcbase & 0xf000U) | ((m_cache_pcbase + m_cache_ptr) & 0x0fffU);
+				m_core->st_pcbase = (m_core->cache_pcbase & 0xf000U) | ((m_core->cache_pcbase + m_core->cache_ptr) & 0x0fffU);
 			}
 		}
 
@@ -1392,9 +1447,9 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 
 inline void dsp16_device_base::overlap_rom_data_read()
 {
-	assert(cache::EXECUTE == m_cache_mode);
-	assert(phase::OP1 == m_phase);
-	u16 const op(m_cache[m_cache_ptr]);
+	assert(cache::EXECUTE == m_core->cache_mode);
+	assert(phase::OP1 == m_core->exec_phase);
+	u16 const op(m_core->cache[m_core->cache_ptr]);
 	switch (op >> 11)
 	{
 	case 0x19: // F1 ; y = a0 ; x = *pt++[i]
@@ -1412,10 +1467,10 @@ inline void dsp16_device_base::yaau_short_immediate_load(u16 op)
 	switch (r)
 	{
 	case 0x0: // j
-		m_core->yaau_j = m | ((m & m_core->yaau_sign) ? ~m_core->yaau_mask : 0);
+		m_core->yaau_j = util::sext(m, 9);
 		break;
 	case 0x1: // k
-		m_core->yaau_k = m | ((m & m_core->yaau_sign) ? ~m_core->yaau_mask : 0);
+		m_core->yaau_k = util::sext(m, 9);
 		break;
 	case 0x2: // rb
 		m_core->yaau_rb = m;
@@ -1484,61 +1539,50 @@ template <bool Debugger> void dsp16_device_base::yaau_write_z(u16 op)
 inline void dsp16_device_base::sio_step()
 {
 	// step the serial I/O clock divider
-	if (m_sio_clk_div)
+	if (m_core->sio_clk_div)
 	{
-		--m_sio_clk_div;
+		--m_core->sio_clk_div;
 	}
 	else
 	{
-		bool const active(!m_sio_clk);
-		m_sio_clk = active ? 1U : 0U;
-		if (sio_ick_active())
+		bool const active(!m_core->sio_clk);
+		m_core->sio_clk = active ? 1U : 0U;
+		if (m_core->sio_ick_active())
 		{
 			if (active)
 				sio_ick_active_edge();
-			m_ick_cb(m_sio_clk);
+			m_ick_cb(m_core->sio_clk);
 		}
-		if (sio_ock_active())
+		if (m_core->sio_ock_active())
 		{
-			m_ock_cb(m_sio_clk);
+			m_ock_cb(m_core->sio_clk);
 			if (active)
 				sio_ock_active_edge();
 		}
-		m_sio_clk_div = m_sio_clk_res;
+		m_core->sio_clk_div = m_core->sio_clk_res;
 	}
 }
 
 inline void dsp16_device_base::pio_step()
 {
-	// udpate parallel input strobe
-	if (m_pio_pids_cnt)
+	// update parallel input strobe
+	if (m_core->pio_pids_cnt)
 	{
 		assert(!m_pids_out);
-		if (!--m_pio_pids_cnt)
-		{
-			if (!m_pio_r_cb.isunset())
-				m_pio_pdx_in = m_pio_r_cb(m_psel_out, 0xffffU);
-			m_pids_cb(m_pids_out = 1U);
-			LOGPIO("DSP16: PIO read active edge PSEL = %u, PDX = %04X (PC = %04X)\n", m_psel_out, m_pio_pdx_in, m_st_pcbase);
-		}
+		if (!--m_core->pio_pids_cnt)
+			pio_pids_active_edge();
 	}
 	else
 	{
 		assert(m_pids_out);
 	}
 
-	// udpate parallel output strobe
-	if (m_pio_pods_cnt)
+	// update parallel output strobe
+	if (m_core->pio_pods_cnt)
 	{
 		assert(!m_pods_out);
-		if (!--m_pio_pods_cnt)
-		{
-			LOGPIO("DSP16: PIO write active edge PSEL = %u, PDX = %04X (PC = %04X)\n", m_psel_out, m_pio_pdx_out, m_st_pcbase);
-			m_pods_cb(1U);
-			m_pio_w_cb(m_psel_out, m_pio_pdx_out, 0xffffU);
-			m_pods_out = 1U;
-			m_pdb_w_cb(m_psel_out, 0xffffU, 0x0000U);
-		}
+		if (!--m_core->pio_pods_cnt)
+			pio_pods_active_edge();
 	}
 	else
 	{
@@ -1594,15 +1638,15 @@ inline bool dsp16_device_base::op_interruptible(u16 op)
 
 inline bool dsp16_device_base::check_predicate()
 {
-	bool const result(FLAGS_PRED_FALSE != (m_flags & FLAGS_PRED_MASK));
-	set_predicate(FLAGS_PRED_NONE);
+	bool const result(FLAGS_PRED_FALSE != (m_core->exec_flags & FLAGS_PRED_MASK));
+	m_core->set_predicate(FLAGS_PRED_NONE);
 	return result;
 }
 
 inline u16 &dsp16_device_base::set_xaau_pc_offset(u16 offset)
 {
 	m_core->xaau_pc = (m_core->xaau_pc & XAAU_I_EXT) | (offset & XAAU_I_MASK);
-	if (m_iack_out)
+	if (m_core->iack_out)
 		m_core->xaau_pi = m_core->xaau_pc;
 	return m_core->xaau_pc;
 }
@@ -1648,7 +1692,7 @@ inline s16 dsp16_device_base::get_r(u16 op)
 	case 0x17: // c2 (s)
 		return m_core->dau_c[op_r(op) - 0x15];
 	case 0x18: // sioc
-		return m_sio_sioc;
+		return m_core->sio_sioc;
 	case 0x19: // srta
 		logerror("DSP16: unimplemented get SRTA\n");
 		return 0;
@@ -1659,12 +1703,12 @@ inline s16 dsp16_device_base::get_r(u16 op)
 		logerror("DSP16: unimplemented get TDMS\n");
 		return 0;
 	case 0x1c: // pioc
-		return m_pio_pioc;
+		return m_core->pio_pioc;
 	case 0x1d: // pdx0
 	case 0x1e: // pdx1
 		return pio_pdx_read(BIT(op_r(op), 1));
 	default:
-		throw emu_fatalerror("DSP16: invalid R value %02X (PC = %04X)\n", op_r(op), m_st_pcbase);
+		throw emu_fatalerror("%s(%s): invalid R value %02X (PC = %04X)", shortname(), tag(), op_r(op), m_core->st_pcbase);
 	}
 }
 
@@ -1698,7 +1742,7 @@ inline void dsp16_device_base::set_r(u16 op, s16 value)
 		break;
 	case 0x0a: // pi
 		// FIXME: reset PRNG
-		if (!m_iack_out)
+		if (!m_core->iack_out)
 			m_core->xaau_pi = value;
 		break;
 	case 0x0b: // i (s)
@@ -1732,11 +1776,11 @@ inline void dsp16_device_base::set_r(u16 op, s16 value)
 		logerror("DSP16: unimplemented SRTA = %04X\n", value);
 		break;
 	case 0x1a: // sdx
-		LOGSIO("DSP16: write SDX = %04X%s (PC = %04X)\n", value, pio_obe_status() ? "" : " - overrun", m_st_pcbase);
-		if (pio_obe_status())
-			LOGINT("DSP16 clear OBE flag (PC = %04X)\n", m_st_pcbase);
+		LOGSIO("DSP16: write SDX = %04X%s (PC = %04X)\n", value, m_core->pio_obe_status() ? "" : " - overrun", m_core->st_pcbase);
+		if (m_core->pio_obe_status())
+			LOGINT("DSP16 clear OBE flag (PC = %04X)\n", m_core->st_pcbase);
 		m_sio_obuf = value;
-		m_pio_pioc &= ~(u16(1) << 3);
+		m_core->pio_pioc &= ~(u16(1) << 3);
 		break;
 	case 0x1b: // tdms
 		logerror("DSP16: unimplemented TDMS = %04X\n", value);
@@ -1749,7 +1793,7 @@ inline void dsp16_device_base::set_r(u16 op, s16 value)
 		pio_pdx_write(BIT(op_r(op), 1), value);
 		break;
 	default:
-		throw emu_fatalerror("DSP16: invalid R value %02X (PC = %04X)\n", op_r(op), m_st_pcbase);
+		throw emu_fatalerror("%s(%s): invalid R value %02X (PC = %04X)", shortname(), tag(), op_r(op), m_core->st_pcbase);
 	}
 }
 
@@ -1780,7 +1824,7 @@ inline bool dsp16_device_base::op_dau_con(u16 op, bool inc)
 		result = m_core->dau_psw_lmv();
 		break;
 	case 0x4: // heads/tails
-		throw emu_fatalerror("DSP16: unimplemented CON value %02X (PC = %04X)\n", con, m_st_pcbase);
+		throw emu_fatalerror("%s(%s): unimplemented CON value %02X (PC = %04X)", shortname(), tag(), con, m_core->st_pcbase);
 	case 0x5: // c0ge/c0lt
 	case 0x6: // c1ge/c1lt
 		{
@@ -1797,9 +1841,35 @@ inline bool dsp16_device_base::op_dau_con(u16 op, bool inc)
 		result = !m_core->dau_psw_lmi() && !m_core->dau_psw_leq();
 		break;
 	default: // Reserved
-		throw emu_fatalerror("DSP16: reserved CON value %02X (PC = %04X)\n", con, m_st_pcbase);
+		throw emu_fatalerror("%s(%s): reserved CON value %02X (PC = %04X)", shortname(), tag(), con, m_core->st_pcbase);
 	}
 	return BIT(con, 0) ? !result : result;
+}
+
+inline void dsp16_device_base::update_iack_out()
+{
+	switch (m_core->exec_flags & FLAGS_IACK_MASK)
+	{
+	case FLAGS_IACK_SET:
+		if (m_core->iack_out)
+		{
+			LOGINT("DSP16: asserting IACK (PC = %04X)\n", m_core->st_pcbase);
+			m_iack_cb(m_core->iack_out = 0U);
+			standard_irq_callback(DSP16_INT_LINE, m_core->st_pcbase);
+		}
+		break;
+	case FLAGS_IACK_CLEAR:
+		if (!m_core->iack_out)
+		{
+			LOGINT("DSP16: de-asserting IACK (PC = %04X)\n", m_core->st_pcbase);
+			m_iack_cb(m_core->iack_out = 1U);
+			m_core->pio_pioc &= 0xfffeU;
+		}
+		break;
+	default:
+		break;
+	}
+	m_core->set_iack(FLAGS_IACK_NONE);
 }
 
 /***********************************************************************
@@ -1816,53 +1886,53 @@ void dsp16_device_base::sio_sioc_write(u16 value)
 			"OLD %s->%s, ILD %s->%s, OCK %s->%s, ICK %s->%s, OLEN %u->%u, ILEN %u->%u "
 			"(PC = %04X)\n",
 			value,
-			sio_ld_ock() ? 'O' : 'I', BIT(value, 9) ? 'O' : 'I',
-			DIVIDERS[(m_sio_sioc >> 7) & 0x0003U], DIVIDERS[(value >> 7) & 0x0003U],
-			sio_msb_first() ? 'M' : 'L', BIT(value, 6) ? 'M' : 'L',
-			sio_old_active() ? "active" : "passive", BIT(value, 5) ? "active" : "passive",
-			sio_ild_active() ? "active" : "passive", BIT(value, 4) ? "active" : "passive",
-			sio_ock_active() ? "active" : "passive", BIT(value, 3) ? "active" : "passive",
-			sio_ick_active() ? "active" : "passive", BIT(value, 2) ? "active" : "passive",
-			sio_olen(), BIT(value, 1) ? 8U : 16U,
-			sio_ilen(), BIT(value, 0) ? 8U : 16U,
-			m_st_pcbase);
+			m_core->sio_ld_ock() ? 'O' : 'I', BIT(value, 9) ? 'O' : 'I',
+			DIVIDERS[(m_core->sio_sioc >> 7) & 0x0003U], DIVIDERS[(value >> 7) & 0x0003U],
+			m_core->sio_msb_first() ? 'M' : 'L', BIT(value, 6) ? 'M' : 'L',
+			m_core->sio_old_active() ? "active" : "passive", BIT(value, 5) ? "active" : "passive",
+			m_core->sio_ild_active() ? "active" : "passive", BIT(value, 4) ? "active" : "passive",
+			m_core->sio_ock_active() ? "active" : "passive", BIT(value, 3) ? "active" : "passive",
+			m_core->sio_ick_active() ? "active" : "passive", BIT(value, 2) ? "active" : "passive",
+			m_core->sio_olen(), BIT(value, 1) ? 8U : 16U,
+			m_core->sio_ilen(), BIT(value, 0) ? 8U : 16U,
+			m_core->st_pcbase);
 
-	bool const old_change(BIT(value ^ m_sio_sioc, 5));
-	bool const ild_change(BIT(value ^ m_sio_sioc, 4));
-	bool const ock_change(BIT(value ^ m_sio_sioc, 3));
-	bool const ick_change(BIT(value ^ m_sio_sioc, 2));
-	m_sio_sioc = value;
+	bool const old_change(BIT(value ^ m_core->sio_sioc, 5));
+	bool const ild_change(BIT(value ^ m_core->sio_sioc, 4));
+	bool const ock_change(BIT(value ^ m_core->sio_sioc, 3));
+	bool const ick_change(BIT(value ^ m_core->sio_sioc, 2));
+	m_core->sio_sioc = value;
 
 	// we're using treating high-impedance and high as the same thing
 	if (!m_sio_ld)
 	{
 		if (ild_change)
-			m_ild_cb(sio_ild_active() ? 0 : 1);
+			m_ild_cb(m_core->sio_ild_active() ? 0 : 1);
 		if (old_change)
-			m_old_cb(sio_old_active() ? 0 : 1);
+			m_old_cb(m_core->sio_old_active() ? 0 : 1);
 	}
-	if (!m_sio_clk)
+	if (!m_core->sio_clk)
 	{
 		if (ick_change)
-			m_ick_cb(sio_ick_active() ? 0 : 1);
+			m_ick_cb(m_core->sio_ick_active() ? 0 : 1);
 		if (ock_change)
-			m_ock_cb(sio_ock_active() ? 0 : 1);
+			m_ock_cb(m_core->sio_ock_active() ? 0 : 1);
 	}
 
 	// precalculate divider preload
 	switch ((value >> 7) & 0x0003U)
 	{
-	case 0x0: m_sio_clk_res = (4 / 4) - 1; break; // CKI÷4
-	case 0x1: m_sio_clk_res = (12 / 4) - 1; break; // CKI÷12
-	case 0x2: m_sio_clk_res = (16 / 4) - 1; break; // CKI÷16
-	case 0x3: m_sio_clk_res = (20 / 4) - 1; break; // CKI÷20
+	case 0x0: m_core->sio_clk_res = (4 / 4) - 1; break; // CKI÷4
+	case 0x1: m_core->sio_clk_res = (12 / 4) - 1; break; // CKI÷12
+	case 0x2: m_core->sio_clk_res = (16 / 4) - 1; break; // CKI÷16
+	case 0x3: m_core->sio_clk_res = (20 / 4) - 1; break; // CKI÷20
 	}
 }
 
 inline void dsp16_device_base::sio_ick_active_edge()
 {
 	// check for start of transaction
-	bool const ild(sio_ild_active() ? !m_sio_ld : (CLEAR_LINE != m_ild_in));
+	bool const ild(m_core->sio_ild_active() ? !m_sio_ld : (CLEAR_LINE != m_ild_in));
 	if (ASSERT_LINE != m_ild_in)
 		m_ild_in = CLEAR_LINE;
 	if (ild)
@@ -1876,27 +1946,27 @@ inline void dsp16_device_base::sio_ick_active_edge()
 	}
 
 	// update internal LD divider if it's being driven by ICK
-	if (sio_ld_ick())
+	if (m_core->sio_ld_ick())
 		sio_step_ld_div();
 }
 
 inline void dsp16_device_base::sio_ock_active_edge()
 {
 	// check for load opportunity
-	bool const old(sio_old_active() ? !m_sio_ld : (CLEAR_LINE != m_old_in));
+	bool const old(m_core->sio_old_active() ? !m_sio_ld : (CLEAR_LINE != m_old_in));
 	if (ASSERT_LINE != m_old_in)
 		m_old_in = CLEAR_LINE;
 	if (old)
 	{
-		if ((SIO_FLAGS_NONE == (m_sio_flags & SIO_FLAGS_OLD)) && !m_sio_ofsr && !pio_obe_status())
+		if ((SIO_FLAGS_NONE == (m_sio_flags & SIO_FLAGS_OLD)) && !m_sio_ofsr && !m_core->pio_obe_status())
 		{
-			bool const eight_bit(8U == sio_olen());
+			bool const eight_bit(8U == m_core->sio_olen());
 			LOGSIO(
 					"DSP16: load OSR = %04X & %04X %cSB first (PC = %04X)\n",
-					m_sio_obuf, !eight_bit ? 0xffffU : sio_msb_first() ? 0xff00U : 0x00ffU, sio_msb_first() ? 'M' : 'L', m_st_pcbase);
-			LOGINT("DSP16: set OBE flag (PC = %04X)\n", m_st_pcbase);
+					m_sio_obuf, !eight_bit ? 0xffffU : m_core->sio_msb_first() ? 0xff00U : 0x00ffU, m_core->sio_msb_first() ? 'M' : 'L', m_core->st_pcbase);
+			LOGINT("DSP16: set OBE flag (PC = %04X)\n", m_core->st_pcbase);
 
-			m_sio_osr = sio_msb_first() ? bitswap<16>(m_sio_obuf, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15) : m_sio_obuf;
+			m_sio_osr = m_core->sio_msb_first() ? bitswap<16>(m_sio_obuf, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15) : m_sio_obuf;
 			m_sio_ofsr = 0xffffU;
 			if (eight_bit)
 			{
@@ -1904,7 +1974,7 @@ inline void dsp16_device_base::sio_ock_active_edge()
 				m_sio_ofsr >>= 8;
 			}
 
-			m_pio_pioc |= u16(1) << 3;
+			m_core->pio_pioc |= u16(1) << 3;
 		}
 		m_sio_flags |= SIO_FLAGS_OLD;
 	}
@@ -1918,14 +1988,14 @@ inline void dsp16_device_base::sio_ock_active_edge()
 		m_do_cb(m_do_out = BIT(m_sio_osr, 0));
 	if (BIT(~m_sio_ofsr, 0) != m_ose_out)
 	{
-		LOGSIO("DSP16: OSE %u->%u (PC = %04X)\n", m_ose_out, BIT(~m_sio_ofsr, 0), m_st_pcbase);
+		LOGSIO("DSP16: OSE %u->%u (PC = %04X)\n", m_ose_out, BIT(~m_sio_ofsr, 0), m_core->st_pcbase);
 		m_ose_cb(m_ose_out = BIT(~m_sio_ofsr, 0));
 	}
 	m_sio_osr = (m_sio_osr >> 1) | 0x8000U;
 	m_sio_ofsr >>= 1;
 
 	// update internal LD divider if it's being driven by OCK
-	if (sio_ld_ock())
+	if (m_core->sio_ld_ock())
 		sio_step_ld_div();
 }
 
@@ -1939,9 +2009,9 @@ inline void dsp16_device_base::sio_step_ld_div()
 	{
 		m_sio_ld = m_sio_ld ? 0U : 1U;
 		m_sio_ld_div = (16 / 2) - 1;
-		if (sio_ild_active())
+		if (m_core->sio_ild_active())
 			m_ild_cb(m_sio_ld);
-		if (sio_old_active())
+		if (m_core->sio_old_active())
 			m_old_cb(m_sio_ld);
 	}
 }
@@ -1958,28 +2028,28 @@ void dsp16_device_base::pio_pioc_write(u16 value)
 			"IBF %s->%s, OBE %s->%s, PIDS %s->%s, PODS %s->%s, INT %s->%s "
 			"(PC = %04X)\n",
 			value,
-			pio_strobe(), ((value >> 13) & 0x0003U) + 1,
-			pio_pods_active() ? "active" : "passive", BIT(value, 12) ? "active" : "passive",
-			pio_pids_active() ? "active" : "passive", BIT(value, 11) ? "active" : "passive",
-			BIT(m_pio_pioc, 10), BIT(value, 10),
-			pio_ibf_enable() ? "en" : "dis", BIT(value, 9) ? "en" : "dis",
-			pio_obe_enable() ? "en" : "dis", BIT(value, 8) ? "en" : "dis",
-			pio_pids_enable() ? "en" : "dis", BIT(value, 7) ? "en" : "dis",
-			pio_pods_enable() ? "en" : "dis", BIT(value, 6) ? "en" : "dis",
-			pio_int_enable() ? "en" : "dis", BIT(value, 5) ? "en" : "dis",
-			m_st_pcbase);
+			m_core->pio_strobe(), ((value >> 13) & 0x0003U) + 1,
+			m_core->pio_pods_active() ? "active" : "passive", BIT(value, 12) ? "active" : "passive",
+			m_core->pio_pids_active() ? "active" : "passive", BIT(value, 11) ? "active" : "passive",
+			BIT(m_core->pio_pioc, 10), BIT(value, 10),
+			m_core->pio_ibf_enable() ? "en" : "dis", BIT(value, 9) ? "en" : "dis",
+			m_core->pio_obe_enable() ? "en" : "dis", BIT(value, 8) ? "en" : "dis",
+			m_core->pio_pids_enable() ? "en" : "dis", BIT(value, 7) ? "en" : "dis",
+			m_core->pio_pods_enable() ? "en" : "dis", BIT(value, 6) ? "en" : "dis",
+			m_core->pio_int_enable() ? "en" : "dis", BIT(value, 5) ? "en" : "dis",
+			m_core->st_pcbase);
 
-	m_pio_pioc = (m_pio_pioc & 0x801fU) | (value & 0x7fe0U);
-	m_int_enable[1] = (value >> 5) & 0x001fU;
-	if (!pio_pids_active())
+	m_core->pio_pioc = (m_core->pio_pioc & 0x801fU) | (value & 0x7fe0U);
+	m_core->int_enable[1] = (value >> 5) & 0x001fU;
+	if (!m_core->pio_pids_active())
 	{
-		m_pio_pids_cnt = 0U;
+		m_core->pio_pids_cnt = 0U;
 		if (!m_pids_out)
 			m_pids_cb(m_pids_out = 1U); // actually high-impedance
 	}
-	if (!pio_pods_active())
+	if (!m_core->pio_pods_active())
 	{
-		m_pio_pods_cnt = 0U;
+		m_core->pio_pods_cnt = 0U;
 		if (!m_pods_out)
 		{
 			m_pods_cb(m_pods_out = 1U); // actually high-impedance
@@ -1990,31 +2060,31 @@ void dsp16_device_base::pio_pioc_write(u16 value)
 
 u16 dsp16_device_base::pio_pdx_read(u16 sel)
 {
-	bool const active(pio_pids_active());
-	LOGPIO("DSP16: read PDX%u = %04X %s (PC = %04X)\n", sel, m_pio_pdx_in, active ? "active" : "passive", m_st_pcbase);
-	if (pio_pids_status())
-		LOGINT("DSP16: clear PIDS flag (PC = %04X)\n", m_st_pcbase);
-	m_pio_pioc &= ~(u16(1) << 2);
+	bool const active(m_core->pio_pids_active());
+	LOGPIO("DSP16: read PDX%u = %04X %s (PC = %04X)\n", sel, m_pio_pdx_in, active ? "active" : "passive", m_core->st_pcbase);
+	if (m_core->pio_pids_status())
+		LOGINT("DSP16: clear PIDS flag (PC = %04X)\n", m_core->st_pcbase);
+	m_core->pio_pioc &= ~(u16(1) << 2);
 
 	if (sel != m_psel_out)
 	{
-		LOGPIO("DSP16: PSEL %u->%u (PC = %04X)\n", m_psel_out, sel, m_st_pcbase);
+		LOGPIO("DSP16: PSEL %u->%u (PC = %04X)\n", m_psel_out, sel, m_core->st_pcbase);
 		m_psel_cb(m_psel_out = sel);
 	}
 
 	if (active)
 	{
-		if (m_pio_pids_cnt)
+		if (m_core->pio_pids_cnt)
 		{
 			assert(!m_pids_out);
-			logerror("DSP16: PDX%u active read while PIDS still asserted (PC = %04X)\n", sel, m_st_pcbase);
+			logerror("DSP16: PDX%u active read while PIDS still asserted (PC = %04X)\n", sel, m_core->st_pcbase);
 		}
 		else
 		{
 			assert(m_pids_out);
 			m_pids_cb(m_pids_out = 0U);
 		}
-		m_pio_pids_cnt = pio_strobe() + 1; // decremented this cycle
+		m_core->pio_pids_cnt = m_core->pio_strobe() + 1; // decremented this cycle
 	}
 
 	return m_pio_pdx_in;
@@ -2022,25 +2092,25 @@ u16 dsp16_device_base::pio_pdx_read(u16 sel)
 
 void dsp16_device_base::pio_pdx_write(u16 sel, u16 value)
 {
-	bool const active(pio_pods_active());
-	LOGPIO("DSP16: write PDX%u = %04X %s (PC = %04X)\n", sel, value, active ? "active" : "passive", m_st_pcbase);
-	if (pio_pods_status())
-		LOGINT("DSP16: clear PODS flag (PC = %04X)\n", m_st_pcbase);
-	m_pio_pioc &= ~(u16(1) << 1);
+	bool const active(m_core->pio_pods_active());
+	LOGPIO("DSP16: write PDX%u = %04X %s (PC = %04X)\n", sel, value, active ? "active" : "passive", m_core->st_pcbase);
+	if (m_core->pio_pods_status())
+		LOGINT("DSP16: clear PODS flag (PC = %04X)\n", m_core->st_pcbase);
+	m_core->pio_pioc &= ~(u16(1) << 1);
 	m_pio_pdx_out = value;
 
 	if (sel != m_psel_out)
 	{
-		LOGPIO("DSP16: PSEL %u->%u (PC = %04X)\n", m_psel_out, sel, m_st_pcbase);
+		LOGPIO("DSP16: PSEL %u->%u (PC = %04X)\n", m_psel_out, sel, m_core->st_pcbase);
 		m_psel_cb(m_psel_out = sel);
 	}
 
 	if (active)
 	{
-		if (m_pio_pods_cnt)
+		if (m_core->pio_pods_cnt)
 		{
 			assert(!m_pods_out);
-			logerror("DSP16: PDX%u active write while PODS still asserted (PC = %04X)\n", sel, m_st_pcbase);
+			logerror("DSP16: PDX%u active write while PODS still asserted (PC = %04X)\n", sel, m_core->st_pcbase);
 		}
 		else
 		{
@@ -2048,8 +2118,25 @@ void dsp16_device_base::pio_pdx_write(u16 sel, u16 value)
 			m_pods_cb(m_pods_out = 0U);
 			m_pdb_w_cb(sel, value, 0xffffU);
 		}
-		m_pio_pods_cnt = pio_strobe() + 1; // decremented this cycle
+		m_core->pio_pods_cnt = m_core->pio_strobe() + 1; // decremented this cycle
 	}
+}
+
+inline void dsp16_device_base::pio_pids_active_edge()
+{
+	if (!m_pio_r_cb.isunset())
+		m_pio_pdx_in = m_pio_r_cb(m_psel_out, 0xffffU);
+	m_pids_cb(m_pids_out = 1U);
+	LOGPIO("DSP16: PIO read active edge PSEL = %u, PDX = %04X (PC = %04X)\n", m_psel_out, m_pio_pdx_in, m_core->st_pcbase);
+}
+
+inline void dsp16_device_base::pio_pods_active_edge()
+{
+	LOGPIO("DSP16: PIO write active edge PSEL = %u, PDX = %04X (PC = %04X)\n", m_psel_out, m_pio_pdx_out, m_core->st_pcbase);
+	m_pods_cb(1U);
+	m_pio_w_cb(m_psel_out, m_pio_pdx_out, 0xffffU);
+	m_pods_out = 1U;
+	m_pdb_w_cb(m_psel_out, 0xffffU, 0x0000U);
 }
 
 
@@ -2066,10 +2153,18 @@ dsp16_device::dsp16_device(machine_config const &mconfig, char const *tag, devic
 {
 }
 
+void dsp16_device::device_start()
+{
+	dsp16_device_base::device_start();
+
+	if (m_rom.length() != 0x0800)
+		throw emu_fatalerror("%s(%s): invalid ROM size (must be 2K words)", shortname(), tag());
+}
+
 void dsp16_device::external_memory_enable(address_space &space, bool enable)
 {
 	// manual implies the DSP16 doesn't support enabling both internal and external ROM at the same time (page 2-2)
-	// this assumes internal ROM is mirrored above 2KiB, but actual hardware behaviour is unknown
+	// this assumes internal ROM is mirrored above 2 kilowords, but actual hardware behaviour is unknown
 	space.unmap_read(0x0000, 0xffff);
 	if (enable)
 		space.install_read_handler(0x0000, 0xffff, read16s_delegate(*this, FUNC(dsp16_device::external_memory_r<0x0000>)));
@@ -2098,6 +2193,22 @@ dsp16a_device::dsp16a_device(machine_config const &mconfig, char const *tag, dev
 {
 }
 
+void dsp16a_device::device_start()
+{
+	dsp16_device_base::device_start();
+
+	switch (m_rom.length())
+	{
+	case 0x1000:
+	case 0x2000:
+	case 0x3000:
+	case 0x6000:
+		break;
+	default:
+		throw emu_fatalerror("%s(%s): invalid ROM size (must be 4K, 8K, 12K or 24K words)", shortname(), tag());
+	}
+}
+
 void dsp16a_device::external_memory_enable(address_space &space, bool enable)
 {
 	space.unmap_read(0x0000, 0xffff);
@@ -2107,8 +2218,22 @@ void dsp16a_device::external_memory_enable(address_space &space, bool enable)
 	}
 	else
 	{
-		space.install_rom(0x0000, 0x0fff, &m_rom[0]);
-		space.install_read_handler(0x1000, 0xffff, read16s_delegate(*this, FUNC(dsp16a_device::external_memory_r<0x1000>)));
+		space.install_rom(0x0000, m_rom.length() - 1, &m_rom[0]);
+		switch (m_rom.length())
+		{
+		case 0x1000:
+			space.install_read_handler(0x1000, 0xffff, read16s_delegate(*this, FUNC(dsp16a_device::external_memory_r<0x1000>)));
+			break;
+		case 0x2000:
+			space.install_read_handler(0x2000, 0xffff, read16s_delegate(*this, FUNC(dsp16a_device::external_memory_r<0x2000>)));
+			break;
+		case 0x3000:
+			space.install_read_handler(0x3000, 0xffff, read16s_delegate(*this, FUNC(dsp16a_device::external_memory_r<0x3000>)));
+			break;
+		case 0x6000:
+			space.install_read_handler(0x6000, 0xffff, read16s_delegate(*this, FUNC(dsp16a_device::external_memory_r<0x6000>)));
+			break;
+		}
 	}
 }
 
