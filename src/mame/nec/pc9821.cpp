@@ -431,8 +431,8 @@ void pc9821_state::pc9821_grcg_gvram_w(offs_t offset, uint16_t data, uint16_t me
 
 			if(cpu_data)
 			{
-				u32 src_shift = m_pegc.first_process_w ? (m_pegc.regs[0x12] & 0x1f) : 0;
-				int push_count = m_pegc.first_process_w ? (16 - src_shift) : 16;
+				u32 src_shift = m_pegc.first_process_r ? (m_pegc.regs[0x12] & 0x1f) : 0;
+				int push_count = m_pegc.first_process_r ? (16 - src_shift) : 16;
 
 				for(int i = 0; i < push_count; i++)
 				{
@@ -442,11 +442,13 @@ void pc9821_state::pc9821_grcg_gvram_w(offs_t offset, uint16_t data, uint16_t me
 					if(m_pegc.shift_cnt < sizeof(m_pegc.shift_buffer))
 						m_pegc.shift_buffer[m_pegc.shift_cnt++] = (data & (1 << bit_idx)) ? 0xff : 0x00;
 				}
+				m_pegc.first_process_r = false;
 			}
 
 			int process_count = m_pegc.first_process_w ? (16 - dst_shift) : 16;
 			if (process_count > m_pegc.remain) process_count = m_pegc.remain;
-			if (process_count > m_pegc.shift_cnt) process_count = m_pegc.shift_cnt;
+			// An underfilled shifter must not consume pixels or advance the destination.
+			if (process_count > m_pegc.shift_cnt) return;
 
 			// ROP
 			for(int i = 0; i < process_count; i++)
