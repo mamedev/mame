@@ -241,7 +241,7 @@ private:
 	required_device_array<pokey_device, 2> m_pokey;
 	required_device<z80_device> m_audiocpu;
 	required_device_array<generic_latch_8_device, 2> m_soundlatch;
-	required_device<um3482a_device> m_melody;
+	required_device<um34811a_device> m_melody;
 };
 
 class atetris_m5205_state : public atetris_mcu_state
@@ -568,11 +568,12 @@ void atetris_um3482_state::sound_w(offs_t offset, uint8_t data)
 
 
 //  The bit assignment is from the sound Z80's ROM, not traced on the PCB.
+//  AS and LP go first, so that a CE edge sees the LP written with it.
 void atetris_um3482_state::melody_ctrl_w(uint8_t data)
 {
-	m_melody->ce_w(BIT(data, 0));
 	m_melody->as_w(BIT(data, 3));
 	m_melody->lp_w(BIT(data, 4));
+	m_melody->ce_w(BIT(data, 0));
 	m_melody->sl_w(BIT(data, 5));
 }
 
@@ -769,7 +770,8 @@ void atetris_um3482_state::atetb3482(machine_config &config)
 	GENERIC_LATCH_8(config, m_soundlatch[0]);
 	GENERIC_LATCH_8(config, m_soundlatch[1]);
 
-	UM3482A(config, m_melody, 100'000); // On-chip RC oscillator
+	// The game actually uses a UM3482A, whose ROM isn't dumped
+	UM34811A(config, m_melody, 100'000); // On-chip RC oscillator
 	m_melody->add_route(ALL_OUTPUTS, "mono", 0.50);
 }
 
