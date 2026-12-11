@@ -139,6 +139,7 @@ struct namcos22_object_data
 	bool pfade_enabled;
 	bool alpha_enabled;
 	int alpha;
+	int spot_light;
 
 	// sprites
 	const u8 *source;
@@ -270,6 +271,8 @@ public:
 	int m_fog_g_per_cztype[4];
 	int m_fog_b_per_cztype[4];
 	u16 m_czattr[8] = { };
+	std::unique_ptr<bitmap_ind16> m_mix_bitmap;
+	int m_spot_light = -1;
 
 	required_device<palette_device> m_palette;
 	optional_shared_ptr<u32> m_czram;
@@ -486,7 +489,6 @@ protected:
 	bool m_LitSurfaceTriangles = false;
 
 	std::unique_ptr<u8[]> m_dirtypal;
-	std::unique_ptr<bitmap_ind16> m_mix_bitmap;
 
 	tilemap_t *m_text_tilemap;
 	u16 m_tilemapattr[8] = { };

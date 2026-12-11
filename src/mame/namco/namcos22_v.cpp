@@ -143,9 +143,11 @@ void namcos22_renderer::renderscanline_poly_ss22(int32_t scanline, const extent_
 	const bool polyfade_enabled = extra.pfade_enabled;
 	rgbaint_t fadecolor = extra.fadecolor;
 	rgbaint_t polycolor = extra.polycolor;
+	const int spot_light = extra.spot_light;
 
 	u32 *const dest = &extra.destbase->pix(scanline);
 	u8 *const primap = &extra.primap->pix(scanline);
+	u16 const *const text = &m_state.m_mix_bitmap->pix(scanline);
 	u16 *const ttmap = m_state.m_texture_tilemap;
 	u8 *const ttattr = m_state.m_texture_tileattr.get();
 	u8 *const ttdata = m_state.m_texture_tiledata;
@@ -189,6 +191,14 @@ void namcos22_renderer::renderscanline_poly_ss22(int32_t scanline, const extent_
 		if (fogfactor != 0xff)
 		{
 			rgb.blend(fogcolor, fogfactor);
+		}
+
+		// spot light without spotram: text layer palette f pixels 0-e are light levels (0 = fully lit),
+		// any other text pixel or none is level f
+		if (spot_light >= 0)
+		{
+			const int level = (BIT(primap[x], 2) && (text[x] & 0xf0) == 0xf0) ? text[x] & 0xf : 0xf;
+			rgb.scale_imm_and_clamp(0x100 - ((spot_light * (level << 3 | level >> 1)) >> 7));
 		}
 
 		// fade
@@ -364,6 +374,7 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 	extra.texture_enabled = true;
 	extra.fadefactor = 0;
 	extra.fogfactor = 0;
+	extra.spot_light = -1;
 
 	extra.pens = &m_state.m_palette->pen((color & 0x7f) << 8);
 	extra.primap = &screen.priority();
@@ -388,6 +399,9 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 		// alpha
 		extra.alpha = m_state.m_poly_alpha_factor;
 		extra.alpha_enabled = (color & 0x7f) != m_state.m_poly_alpha_color;
+
+		// spot light without spotram
+		extra.spot_light = m_state.m_spot_light;
 
 		// poly fog
 		if (BIT(~color, 7))
@@ -440,10 +454,11 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 		}
 	}
 
-	// disable poly fog
+	// disable poly fog (and the spot light)
 	if (BIT(cz_adjust, 23))
 	{
 		extra.fogfactor = 0;
+		extra.spot_light = -1;
 	}
 
 	if (m_state.m_is_ss22)
@@ -1426,6 +1441,7 @@ void namcos22_state::slavesim_handle_233002(const s32 *src)
 	    00000000: common
 	    00800000: alpinr2b cancel fogging on selection screen
 	    00800000: raverace cancel fogging on sky in attract mode
+	    00800000: alpines board and boot on highscore entry not darkened by the spot light
 	    --xx----: pen when textures are disabled with objectflags 003fffff
 	    ----xxxx: pen when textures are disabled with objectflags 005fffff / 009fffff
 
@@ -2087,6 +2103,10 @@ void namcos22s_state::namcos22s_mix_text_layer(screen_device &screen, bitmap_rgb
 			// skip if transparent or under poly/sprite
 			if (pri[x] == prival)
 			{
+				// spot light level, already applied to the polygons
+				if (m_spot_light >= 0 && (src[x] & 0xf0) == 0xf0)
+					continue;
+
 				if (spot_enabled)
 				{
 					// remap pen
@@ -2520,6 +2540,11 @@ u32 namcos22s_state::screen_update_namcos22s(screen_device &screen, bitmap_rgb32
 	update_palette();
 	recalc_czram();
 	screen.priority().fill(0, cliprect);
+
+	// spot light without spotram (alpines highscore entry): spot_factor is on, but spotram isn't, so the text layer's
+	// palette f pixels darken the polygons below them (see renderscanline_poly_ss22)
+	const bool spot_enabled = BIT(m_spotram_enable, 0) && (m_chipselect & 0xc000);
+	m_spot_light = (m_spot_factor >= 0x100 && !spot_enabled) ? (m_spot_factor & 0xff) : -1;
 
 	// background color
 	rgbaint_t bg_color(0, nthbyte(m_mixer, 0x08), nthbyte(m_mixer, 0x09), nthbyte(m_mixer, 0x0a));
