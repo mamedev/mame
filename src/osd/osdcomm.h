@@ -35,6 +35,7 @@
 #define ATTR_PRINTF(x,y)        __attribute__((format(printf, x, y)))
 #define ATTR_CONST              __attribute__((const))
 #define ATTR_FORCE_INLINE       __attribute__((always_inline))
+#define ATTR_FORCE_NOINLINE     __attribute__((noinline))
 #define ATTR_HOT                __attribute__((hot))
 #define ATTR_COLD               __attribute__((cold))
 #define UNEXPECTED(exp)         __builtin_expect(!!(exp), 0)
@@ -44,6 +45,7 @@
 #define ATTR_PRINTF(x,y)
 #define ATTR_CONST
 #define ATTR_FORCE_INLINE       __forceinline
+#define ATTR_FORCE_NOINLINE
 #define ATTR_HOT
 #define ATTR_COLD
 #define UNEXPECTED(exp)         (exp)

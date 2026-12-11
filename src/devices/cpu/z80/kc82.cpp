@@ -8,6 +8,7 @@
 
 #include "emu.h"
 #include "kc82.h"
+#include "z80.ipp"
 
 #define VERBOSE 0
 #include "logmacro.h"
@@ -75,6 +76,7 @@ void kc82_device::device_start()
 
 	save_item(NAME(m_mmu_a));
 	save_item(NAME(m_mmu_b));
+	init_exec_fn<kc82_device>();
 }
 
 

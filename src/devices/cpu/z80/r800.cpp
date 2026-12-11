@@ -18,13 +18,7 @@ TODO:
 #include "emu.h"
 #include "r800.h"
 #include "r800dasm.h"
-
-#include "z80.inc"
-
-#define LOG_INT   (1U << 1) // z80.lst
-
-//#define VERBOSE (LOG_INT)
-#include "logmacro.h"
+#include "z80.ipp"
 
 
 //**************************************************************************
@@ -65,7 +59,7 @@ void r800_device::device_validity_check(validity_checker &valid) const
 /***************************************************************
  * SLL  r8
  ***************************************************************/
-u8 r800_device::r800_sll(u8 value)
+Z80_INLINE u8 r800_device::rot_sll(u8 value)
 {
 	const u8 res = u8(value << 1);
 	{
@@ -80,7 +74,7 @@ u8 r800_device::r800_sll(u8 value)
 	return res;
 }
 
-void r800_device::mulub(u8 value)
+Z80_INLINE void r800_device::mulub(u8 value)
 {
 	HL = A * value;
 	{
@@ -94,7 +88,7 @@ void r800_device::mulub(u8 value)
 	}
 }
 
-void r800_device::muluw(u16 value)
+Z80_INLINE void r800_device::muluw(u16 value)
 {
 	const u32 res = HL * value;
 	DE = res >> 16;
@@ -110,7 +104,84 @@ void r800_device::muluw(u16 value)
 	}
 }
 
-void r800_device::execute_run()
+template <bool REENTER, bool NOMREQ_EN>
+Z80_INLINE bool r800_device::decode_ed_ext(u8 op, u8 step_in)
 {
-	#include "cpu/z80/r800.hxx"
+	constexpr u8 MODE = MODE_ED;
+	const u8 step = REENTER ? step_in : 1;
+
+	switch (op)
+	{
+	case 0x46: // IM 0
+	case 0x6e: // IM 0
+		switch (step)
+		{
+		case 1:
+			m_im = 0;
+			[[fallthrough]];
+		case TICK(2, 1)
+		}
+		return false;
+
+	case 0x56: // IM 1
+		switch (step)
+		{
+		case 1:
+			m_im = 1;
+			[[fallthrough]];
+		case TICK(2, 1)
+		}
+		return false;
+
+	case 0x5e: // IM 2
+		switch (step)
+		{
+		case 1:
+			m_im = 2;
+			[[fallthrough]];
+		case TICK(2, 1)
+		}
+		return false;
+
+	case 0xc1: case 0xc9: case 0xd1: case 0xd9: // MULUB A,B/C/D/E
+	case 0xe1: case 0xe9: case 0xf1: case 0xf9: // MULUB A,H/L/A/A (undoc)
+		switch (step)
+		{
+		case 1:
+			mulub(((op >> 3) & 7) == 6 ? A : R8((op >> 3) & 7));
+			[[fallthrough]];
+		case TICK(2, 12)
+		}
+		return false;
+
+	case 0xc3: // MULUW HL,BC
+		switch (step)
+		{
+		case 1:
+			muluw(BC);
+			[[fallthrough]];
+		case TICK(2, 34)
+		}
+		return false;
+
+	case 0xf3: // MULUW HL,SP
+		switch (step)
+		{
+		case 1:
+			muluw(SP);
+			[[fallthrough]];
+		case TICK(2, 34)
+		}
+		return false;
+
+	default:
+		illegal_2();
+		return false;
+	}
+}
+
+void r800_device::device_start()
+{
+	z80_device::device_start();
+	init_exec_fn<r800_device>();
 }
