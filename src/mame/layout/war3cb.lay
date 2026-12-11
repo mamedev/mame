@@ -156,16 +156,16 @@ copyright-holders: Roberto Fresca
 
 		<!-- === GROUP 1: MAIN CONTROLS (6 buttons) === -->
 
-		<!-- TAKE (White) -->
-		<element name="lamp1" ref="white_btn" inputtag="IN0" inputmask="0x10">
+		<!-- TAKE (White, lamp2) -->
+		<element name="lamp2" ref="white_btn" inputtag="IN0" inputmask="0x10">
 			<bounds x="0.12" y="3.07" width="0.32" height="0.20" />
 		</element>
 		<element ref="txt_take">
 			<bounds x="0.14" y="3.12" width="0.28" height="0.10" />
 		</element>
 
-		<!-- D-UP (White) -->
-		<element name="lamp2" ref="white_btn" inputtag="IN0" inputmask="0x08">
+		<!-- D-UP (White, lamp1) -->
+		<element name="lamp1" ref="white_btn" inputtag="IN0" inputmask="0x08">
 			<bounds x="0.48" y="3.07" width="0.32" height="0.20" />
 		</element>
 		<element ref="txt_dup">
