@@ -23,6 +23,7 @@
 template class dual_port_mailbox_ram_base<u8, 10, 8>;
 template class dual_port_mailbox_ram_base<u8, 11, 8>;
 template class dual_port_mailbox_ram_base<u16, 11, 16>;
+template class dual_port_mailbox_ram_base<u16, 12, 16>;
 
 template <typename Type, unsigned AddrBits, unsigned DataBits>
 constexpr Type dual_port_mailbox_ram_base<Type, AddrBits, DataBits>::DATA_MASK;
@@ -43,3 +44,5 @@ DEFINE_DEVICE_TYPE(IDT71321,            idt71321_device,         "idt71321",    
 DEFINE_DEVICE_TYPE(MB8421,              mb8421_device,           "mb8421",           "Fujitsu MB8421 8-bit Dual-Port SRAM with Interrupts")
 // 2Kx16
 DEFINE_DEVICE_TYPE(MB8421_MB8431_16BIT, mb8421_mb8431_16_device, "mb8421_mb8431_16", "Fujitsu MB8421/MB8431 16-bit Dual-Port SRAM with Interrupts")
+// 4Kx16
+DEFINE_DEVICE_TYPE(IDT7024,             idt7024_device,          "idt7024",          "IDT 7024 16-bit Dual-Port SRAM with Interrupts")

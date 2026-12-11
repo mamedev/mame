@@ -220,7 +220,7 @@ static const struct {
 	{ INTETAB,  0x80, 0x7c },     // INTTRB
 	{ INTETAB,  0x08, 0x78 },     // INTTRA
 	{ INTET89,  0x80, 0x74 },     // INTTR9
-	{ INTET89,  0x80, 0x70 },     // INTTR8
+	{ INTET89,  0x08, 0x70 },     // INTTR8
 	{ INTET67,  0x80, 0x6c },     // INTT7
 	{ INTET67,  0x08, 0x68 },     // INTT6
 	{ INTET45,  0x80, 0x64 },     // INTT5
@@ -1324,14 +1324,12 @@ void tmp95c063_device::execute_set_input(int input, int level)
 		m_level[TLCS900_INT0] = level;
 		break;
 
+	// INT1 to INT8 are edge inputs. The edge sets the interrupt request flip-flop,
+	// which the pin going back does not clear.
 	case TLCS900_INT1:
 		if (m_level[TLCS900_INT1] == CLEAR_LINE && level == ASSERT_LINE)
 		{
 			m_int_reg[INTE12] |= 0x08;
-		}
-		else if (m_level[TLCS900_INT1] == ASSERT_LINE && level == CLEAR_LINE)
-		{
-			m_int_reg[INTE12] &= ~0x08;
 		}
 		m_level[TLCS900_INT1] = level;
 		break;
@@ -1341,10 +1339,6 @@ void tmp95c063_device::execute_set_input(int input, int level)
 		{
 			m_int_reg[INTE12] |= 0x80;
 		}
-		else if (m_level[TLCS900_INT2] == ASSERT_LINE && level == CLEAR_LINE)
-		{
-			m_int_reg[INTE12] &= ~0x80;
-		}
 		m_level[TLCS900_INT2] = level;
 		break;
 
@@ -1352,10 +1346,6 @@ void tmp95c063_device::execute_set_input(int input, int level)
 		if (m_level[TLCS900_INT3] == CLEAR_LINE && level == ASSERT_LINE)
 		{
 			m_int_reg[INTE34] |= 0x08;
-		}
-		else if (m_level[TLCS900_INT3] == ASSERT_LINE && level == CLEAR_LINE)
-		{
-			m_int_reg[INTE34] &= ~0x08;
 		}
 		m_level[TLCS900_INT3] = level;
 		break;
@@ -1387,11 +1377,23 @@ void tmp95c063_device::execute_set_input(int input, int level)
 		{
 			m_int_reg[INTE56] |= 0x80;
 		}
-		else if (m_level[TLCS900_INT6] == ASSERT_LINE && level == CLEAR_LINE)
-		{
-			m_int_reg[INTE56] &= ~0x80;
-		}
 		m_level[TLCS900_INT6] = level;
+		break;
+
+	case TLCS900_INT7:
+		if (m_level[TLCS900_INT7] == CLEAR_LINE && level == ASSERT_LINE)
+		{
+			m_int_reg[INTE78] |= 0x08;
+		}
+		m_level[TLCS900_INT7] = level;
+		break;
+
+	case TLCS900_INT8:
+		if (m_level[TLCS900_INT8] == CLEAR_LINE && level == ASSERT_LINE)
+		{
+			m_int_reg[INTE78] |= 0x80;
+		}
+		m_level[TLCS900_INT8] = level;
 		break;
 
 	case TLCS900_TIO:   /* External timer input for timer 0 */
