@@ -301,6 +301,27 @@ void apple3_state::graphics_hgr(bitmap_ind16 &bitmap, const rectangle &cliprect)
 	}
 }
 
+void apple3_state::graphics_lores(bitmap_ind16 &bitmap, const rectangle &cliprect)
+{
+	/* Apple II emulation lo-res: 40x48x16, each text page byte is two blocks, low nibble on top */
+	uint8_t const *const ram = m_ram->pointer();
+	uint32_t const ram_size = m_ram->size();
+
+	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
+	{
+		offs_t const base = ram_size - 0x8000 + text_map[y / 8] + (m_flags & VAR_VM2 ? 0x0400 : 0x0000);
+		int const shift = (y & 4) ? 4 : 0;
+		uint16_t *ptr = &bitmap.pix(y);
+
+		for (int x = 0; x < 40; x++)
+		{
+			uint16_t const color = ((ram[base + x] >> shift) & 0x0F) + 16;
+			for (int i = 0; i < 14; i++)
+				*ptr++ = color;
+		}
+	}
+}
+
 void apple3_state::graphics_chgr(bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 	/* color hi-res mode: 280x192x16 */
@@ -467,6 +488,38 @@ uint32_t apple3_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap
 
 	// always update the flash timer here so it's smooth regardless of mode switches
 	m_flash = ((machine().time() * 4).seconds() & 1) ? true : false;
+
+	// Apple II emulation mode (VIA PA6 low): per the video mode PROM 342-0032,
+	// TEXT selects 40-column text whatever MIX and HIRES are; otherwise HIRES
+	// picks hi-res or lo-res, and MIX makes the bottom four text rows text.
+	if (!(m_via_1_a & 0x40))
+	{
+		if (m_flags & VAR_VM0)
+		{
+			text40(bitmap, cliprect);
+			return 0;
+		}
+
+		rectangle gfxrect = cliprect;
+		if (m_flags & VAR_VM1)
+			gfxrect.max_y = std::min(gfxrect.max_y, 159);
+		if (!gfxrect.empty())
+		{
+			if (m_flags & VAR_VM3)
+				graphics_hgr(bitmap, gfxrect);
+			else
+				graphics_lores(bitmap, gfxrect);
+		}
+
+		if (m_flags & VAR_VM1)
+		{
+			rectangle textrect = cliprect;
+			textrect.min_y = std::max(textrect.min_y, 160);
+			if (!textrect.empty())
+				text40(bitmap, textrect);
+		}
+		return 0;
+	}
 
 	switch(m_flags & (VAR_VM3|VAR_VM1|VAR_VM0))
 	{
