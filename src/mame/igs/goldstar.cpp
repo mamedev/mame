@@ -311,6 +311,7 @@
 #include "tonypok.lh"
 #include "unkch.lh"
 #include "unkchx.lh"
+#include "war3cb.lh"
 #include "wcat3.lh"
 #include "wcat3a.lh"
 
@@ -8162,30 +8163,23 @@ static INPUT_PORTS_START( war3cb )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_SERVICE1 )      PORT_NAME("Settings")
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )   PORT_NAME("Stats")
 
-	PORT_START("DSW1")
-	PORT_DIPNAME( 0x03, 0x03, "DSW1:1,2" )     PORT_DIPLOCATION("DSW1:1,2")
-	PORT_DIPSETTING( 0x03, "BET 1" )
-	PORT_DIPSETTING( 0x02, "BET 16")
-	PORT_DIPSETTING( 0x01, "BET 64")
-	PORT_DIPSETTING( 0x00, "BET 80")
-	PORT_DIPNAME( 0x04, 0x04, "DSW1:3" )       PORT_DIPLOCATION("DSW1:3")
-	PORT_DIPSETTING( 0x04, DEF_STR( Off ) )
-	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
-	PORT_DIPNAME( 0x08, 0x08, "DSW1:4" )       PORT_DIPLOCATION("DSW1:4")
-	PORT_DIPSETTING( 0x08, DEF_STR( Off ) )
-	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
-	PORT_DIPNAME( 0x10, 0x10, "DSW1:5" )       PORT_DIPLOCATION("DSW1:5")
-	PORT_DIPSETTING( 0x10, DEF_STR( Off ) )
-	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
-	PORT_DIPNAME( 0x20, 0x20, "DSW1:6" )       PORT_DIPLOCATION("DSW1:6")
-	PORT_DIPSETTING( 0x20, DEF_STR( Off ) )
-	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
-	PORT_DIPNAME( 0x40, 0x40, "DSW1:7" )       PORT_DIPLOCATION("DSW1:7")
-	PORT_DIPSETTING( 0x40, DEF_STR( Off ) )
-	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
-	PORT_DIPNAME( 0x80, 0x80, "DSW1:8" )       PORT_DIPLOCATION("DSW1:8")
-	PORT_DIPSETTING( 0x80, DEF_STR( Off ) )
-	PORT_DIPSETTING( 0x00, DEF_STR( On ) )
+	PORT_START("DSW1")  // PPI 1 port A ($08)
+	PORT_DIPNAME( 0x03, 0x03, "Minimum Bet" )           PORT_DIPLOCATION("DSW1:1,2")
+	PORT_DIPSETTING(    0x03, "1" )
+	PORT_DIPSETTING(    0x02, "16" )
+	PORT_DIPSETTING(    0x01, "64" )
+	PORT_DIPSETTING(    0x00, "80" )
+	PORT_DIPNAME( 0x0c, 0x0c, "Maximum Bet" )           PORT_DIPLOCATION("DSW1:3,4")
+	PORT_DIPSETTING(    0x0c, "40" )
+	PORT_DIPSETTING(    0x08, "64" )
+	PORT_DIPSETTING(    0x04, "80" )
+	PORT_DIPSETTING(    0x00, "99" )
+	PORT_DIPNAME( 0x10, 0x00, "Double Up Enable" )      PORT_DIPLOCATION("DSW1:5")
+	PORT_DIPSETTING(    0x10, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW1:6" )  // only for visual test $5BEB
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW1:7" )  // only for visual test $5BEB
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW1:8" )  // only for visual test $5BEB
 
 	PORT_START("DSW2")
 	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "DSW2:1" )
@@ -36616,7 +36610,7 @@ GAMEL( 1998, texas99hc,  cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99
 GAME(  1993, aplan,      0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "WeaShing H.K.",     "A-Plan",                                          MACHINE_NOT_WORKING )  // doesn't boot, not investigated yet
 GAMEL( 1999, top7,       0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg (UTech)",   "Jin Ji Bao Xi (Top-7, V8.8, set 1)",              0,                   layout_cmv4 ) // Jin Ji Bao Xi (金雞報喜, Top-7)
 GAMEL( 1999, top7a,      top7,     cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg (UTech)",   "Jin Ji Bao Xi (Top-7, V8.8, set 2)",              0,                   layout_cmv4 ) // Jin Ji Bao Xi (金雞報喜, Top-7)
-GAME(  1996, war3cb,     0,        war3cb,   war3cb,   cmaster_state,  empty_init,     ROT0, "S.B.E.",            "War III Cherry Best",                             0 )
+GAMEL( 1996, war3cb,     0,        war3cb,   war3cb,   cmaster_state,  empty_init,     ROT0, "S.B.E.",            "War III Cherry Best",                             0,                   layout_war3cb )
 
 
 // --- Wing W-4 hardware ---
