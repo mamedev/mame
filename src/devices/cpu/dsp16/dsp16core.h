@@ -123,7 +123,6 @@ public:
 	u16         loop_cache[16] = { 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U };
 	u16         rom_data = 0U;
 
-
 	// line states
 	u32         int_in = CLEAR_LINE;            // external interrupt request
 	u32         iack_out = 1U;                  // asserted (low) while servicing interrupt
