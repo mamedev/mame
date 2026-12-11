@@ -30,6 +30,7 @@
 #include "logmacro.h"
 
 #include <algorithm>
+#include <cmath>
 
 // --------------------------------------------------------------------------
 //    Fixed frequency monitor
@@ -169,20 +170,6 @@ void fixedfreq_monitor_state::update_composite_monochrome(const time_type &time,
 {
 	update_bm(time);
 	update_sync_channel(time, data);
-	set_monochrome_color(data);
-}
-
-void fixedfreq_monitor_state::update_monochrome(const time_type &time, double data)
-{
-	// video only: sync arrives through a dedicated update_sync() input. Video
-	// transitions during a sync interval must not reach the sync separator,
-	// whose filter is evaluated per callback.
-	update_bm(time);
-	set_monochrome_color(data);
-}
-
-void fixedfreq_monitor_state::set_monochrome_color(double data)
-{
 	//#int colv = int((data - m_desc.m_sync_threshold) * m_desc.m_gain * 255.0);
 	int colv = int((data - 1.5) * m_desc.m_gain * 255.0);
 	if (colv > 255)
@@ -192,6 +179,21 @@ void fixedfreq_monitor_state::set_monochrome_color(double data)
 		m_col = 0x0000000;
 	else
 		m_col = 0xff000000 | (colv << 16) | (colv << 8) | colv;
+}
+
+void fixedfreq_monitor_state::update_monochrome(const time_type &time, double data)
+{
+	// video only: sync arrives through a dedicated update_sync() input. Video
+	// transitions during a sync interval must not reach the sync separator,
+	// whose filter is evaluated per callback.
+	update_bm(time);
+
+	int colv = int((data - m_desc.m_sync_threshold) * m_desc.m_gain * 255.0);
+	if (colv > 255)
+		colv = 255;
+	if (colv < 0)
+		colv = 0;
+	m_col = 0xff000000 | (colv << 16) | (colv << 8) | colv;
 }
 
 void fixedfreq_monitor_state::update_red(const time_type &time, double data)
@@ -409,18 +411,17 @@ uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bi
 		bitmap.fill(backcol);
 		for (auto &f : m_state.m_fragments)
 		{
-			if (f.y >= bitmap.height() || f.xr <= f.x)
-				continue;
 			// fragments are float positioned: integer truncation drops
-			// sub-pixel fragments (black holes). Sample at pixel centers
-			// instead - a fragment lights every pixel whose center it
-			// covers, so sub-pixel fragments stay visible without smearing
-			// thin elements across partial-coverage pixels.
+			// sub-pixel fragments (black holes). A fragment lights every
+			// pixel whose center it covers.
 			const int y(int(f.y));
-			const int xs(int(std::floor(f.x + 0.5f)));
-			const int xe(int(std::ceil(f.xr - 0.5f)));
-			for (int x = std::max(xs, 0); x < xe && x < bitmap.width(); x++)
-				bitmap.pix(y, x) = f.col;
+			const int xs(std::max(int(std::ceil(f.x - 0.5f)), cliprect.left()));
+			const int xe(std::min(int(std::ceil(f.xr - 0.5f)), cliprect.right() + 1));
+			if (y < cliprect.top() || y > cliprect.bottom() || xe <= xs)
+				continue;
+			uint32_t *const line(&bitmap.pix(y));
+			for (int x = xs; x < xe; x++)
+				line[x] = f.col;
 		}
 
 		if (test_pat)

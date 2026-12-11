@@ -216,7 +216,6 @@ struct fixedfreq_monitor_state
 	void update_bm(const time_type &time);
 	void update_composite_monochrome(const time_type &time, double newval);
 	void update_monochrome(const time_type &time, double newval);
-	void set_monochrome_color(double newval);
 	void update_red(const time_type &time, double data);
 	void update_green(const time_type &time, double data);
 	void update_blue(const time_type &time, double data);
