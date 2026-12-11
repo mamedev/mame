@@ -126,6 +126,7 @@ Crown Melbourne uses regular ASP software.
 #include "cpu/sh/sh4.h"
 #include "machine/eepromser.h"
 #include "machine/ins8250.h"
+#include "machine/watchdog.h"
 #include "emupal.h"
 #include "screen.h"
 
@@ -139,6 +140,7 @@ public:
 		m_maincpu(*this, "maincpu"),
 		m_uart0(*this, "uart0"),
 		m_uart1(*this, "uart1"),
+		m_watchdog(*this, "watchdog"),
 		m_eeprom0(*this, "eeprom0"),
 		m_palette(*this, "palette"),
 		m_vram(*this, "vram")
@@ -153,6 +155,7 @@ private:
 	void irqen_w(offs_t offset, uint8_t data);
 	uint8_t test_r(offs_t offset);
 	void eeprom_w(uint64_t data);
+	void watchdog_w(u8 data);
 	uint64_t hwver_r();
 	uint32_t screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 
@@ -162,6 +165,7 @@ private:
 	void aristmk6_map(address_map &map) ATTR_COLD;
 	void aristmk6_port(address_map &map) ATTR_COLD;
 
+	bool m_watchdog_level = false;
 	u8 irl0pend = 0, irl0en = 0;
 	u8 irl1pend = 0, irl1en = 0;
 	u8 irl2pend = 0, irl2en = 0;    // UARTs ?
@@ -171,6 +175,7 @@ private:
 	required_device<sh7750_device> m_maincpu;
 	required_device<ns16550_device> m_uart0;
 	required_device<ns16550_device> m_uart1;
+	required_device<watchdog_timer_device> m_watchdog;
 	required_device<eeprom_serial_93cxx_device> m_eeprom0;
 	required_device<palette_device> m_palette;
 	required_shared_ptr<uint64_t> m_vram;
@@ -182,6 +187,7 @@ void aristmk6_state::video_start()
 }
 void aristmk6_state::machine_start()
 {
+	save_item(NAME(m_watchdog_level));
 	save_item(NAME(irl0pend));
 	save_item(NAME(irl0en));
 	save_item(NAME(irl1pend));
@@ -196,6 +202,7 @@ void aristmk6_state::machine_start()
 
 void aristmk6_state::machine_reset()
 {
+	m_watchdog_level = false;
 	irl0pend = irl0en = irl1pend = irl1en = irl2pend = irl2en = irl3pend0 = irl3en0 = irl3pend1 = irl3en1 = 0;
 }
 
@@ -416,6 +423,17 @@ uint64_t aristmk6_state::hwver_r()
 	return 0;
 }
 
+void aristmk6_state::watchdog_w(u8 data)
+{
+	// Both transitions on the MAX706 WDI pin restart the timeout.
+	bool const level = BIT(data, 0);
+	if (m_watchdog_level != level)
+	{
+		m_watchdog_level = level;
+		m_watchdog->watchdog_reset();
+	}
+}
+
 void aristmk6_state::aristmk6_map(address_map &map)
 {
 	map(0x00000000, 0x003fffff).rom().region("maincpu", 0);
@@ -428,7 +446,7 @@ void aristmk6_state::aristmk6_map(address_map &map)
 // 12000xxx main control registers area
 //  map(0x12000000, another eeprom or SPI bus
 	map(0x12000010, 0x12000017).w(FUNC(aristmk6_state::eeprom_w));
-	map(0x12000078, 0x1200007f).nopw(); // watchdog ??
+	map(0x12000078, 0x1200007f).w(FUNC(aristmk6_state::watchdog_w)).umask64(0x00000000000000ff);
 	map(0x12000080, 0x12000087).nopw(); // 0-1-2 written here repeatedly, diag LED or smth ?
 	map(0x120000e0, 0x120000e7).r(FUNC(aristmk6_state::hwver_r));
 	map(0x120000e8, 0x12000107).r(FUNC(aristmk6_state::irqpend_r));
@@ -472,6 +490,7 @@ void aristmk6_state::aristmk6(machine_config &config)
 	NS16550(config, "uart0", 8_MHz_XTAL);
 	NS16550(config, "uart1", 8_MHz_XTAL);
 
+	WATCHDOG_TIMER(config, m_watchdog).set_time(attotime::from_msec(1600));
 	EEPROM_93C56_16BIT(config, m_eeprom0).default_value(0xff);
 
 	/* video hardware */
