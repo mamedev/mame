@@ -470,13 +470,12 @@ void atetris_um3482_state::atetb3482_map(address_map &map)
 }
 
 
-// The Z80 polls both latches and never enables interrupts
 void atetris_um3482_state::atetb3482_sound_map(address_map &map)
 {
-	map(0x0000, 0x7fff).rom().region("audiocpu", 0); // Same 8K repeated four times
+	map(0x0000, 0x7fff).rom().region("audiocpu", 0);
 	map(0x8000, 0x9fff).ram();
-	map(0xa000, 0xa000).r(m_soundlatch[1], FUNC(generic_latch_8_device::read)); // Value
-	map(0xc000, 0xc000).r(m_soundlatch[0], FUNC(generic_latch_8_device::read)); // Pokey register
+	map(0xa000, 0xa000).r(m_soundlatch[1], FUNC(generic_latch_8_device::read));
+	map(0xc000, 0xc000).r(m_soundlatch[0], FUNC(generic_latch_8_device::read));
 	map(0xf000, 0xf000).w(FUNC(atetris_um3482_state::melody_ctrl_w));
 }
 
@@ -553,10 +552,6 @@ void atetris_mcu_state::mcu_reg_w(offs_t offset, uint8_t data)
 }
 
 
-/*  The board has no Pokeys. A pair of latches captures the register the game
-    meant to write and the value, and the sound Z80 polls them to index a
-    dispatch table in its own ROM. The write still reaches the stand-in Pokey
-    device, which answers the game's reads of that range (see atetb3482()). */
 template <unsigned N>
 void atetris_um3482_state::sound_w(offs_t offset, uint8_t data)
 {
@@ -567,7 +562,6 @@ void atetris_um3482_state::sound_w(offs_t offset, uint8_t data)
 }
 
 
-//  The bit assignment is from the sound Z80's ROM, not traced on the PCB.
 //  AS and LP go first, so that a CE edge sees the LP written with it.
 void atetris_um3482_state::melody_ctrl_w(uint8_t data)
 {
@@ -759,8 +753,7 @@ void atetris_um3482_state::atetb3482(machine_config &config)
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &atetris_um3482_state::atetb3482_map);
 
-	// FIXME: the board has no Pokeys, but the game reads ALLPOT, RANDOM and IRQST
-	// from them; these stand in, without audio routes, for whatever answers there
+	// FIXME: these stand in for whatever answers the game's ALLPOT, RANDOM and IRQST reads
 	POKEY(config.replace(), m_pokey[0], MASTER_CLOCK / 8).allpot_r().set_ioport("IN0");
 	POKEY(config.replace(), m_pokey[1], MASTER_CLOCK / 8).allpot_r().set_ioport("IN1");
 
@@ -992,15 +985,14 @@ N |PAL16R4 74LS74 14017 74LS08 74LS32 74LS04 PAL16R4 82S123 74LS32  |
   Sound path:
 
   The board has no Pokeys. A pair of latches captures the 6502's writes to the
-  Pokey range, holding the register number and the value, and the Z80 at L1
-  polls them at 0xc000 and 0xa000. It indexes a dispatch table at 0x1000-0x1fff
-  in its own ROM whose entries are page numbers, and jumps to page * 0x100.
-  Only Pokey's AUDC1 to AUDC4 and two AUDF registers appear in that table.
+  Pokey range. The Z80 at L1 never enables interrupts: it polls the latches
+  and indexes a dispatch table at 0x1000-0x1fff in its own ROM, whose entries
+  are page numbers, jumping to page * 0x100. Only Pokey's AUDC1 to AUDC4 and
+  two AUDF registers appear in that table.
 
-  Each routine drives a control latch at 0xf000 wired to the UM3482A at F1,
-  reaching its CE, AS, LP and SL pins on bits 0, 3, 4 and 5. A song is reached
-  by pulsing SL; the routine at 0x0800 does that four times before starting
-  playback. The bit assignment is read off the firmware, not traced.
+  Each routine drives a control latch wired to the CE, AS, LP and SL pins of
+  the UM3482A at F1; the routine at 0x0800 pulses SL four times before
+  starting playback. The bit assignment is read off the firmware, not traced.
 */
 ROM_START( atetb3482 )
 	ROM_REGION( 0x10000, "maincpu", 0 )
@@ -1014,9 +1006,6 @@ ROM_START( atetb3482 )
 
 	ROM_REGION( 0x20, "proms", ROMREGION_ERASE00 )
 	ROM_LOAD( "n82s123an.8n", 0x00, 0x20, NO_DUMP )
-
-	ROM_REGION( 0x200, "eeprom", ROMREGION_ERASE00 )
-	ROM_LOAD( "x2804ap.4j", 0x000, 0x200, NO_DUMP )
 
 	// Not dumped, unused
 	ROM_REGION( 0x71c, "plds", 0 )

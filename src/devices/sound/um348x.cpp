@@ -6,89 +6,22 @@
     UMC UM348x multi-instrument melody generator family
 
     The timing constants were measured against logic-level captures of real
-    parts; the datasheet gives none of them.
+    parts; the datasheet gives none of them. The tempo and timbre control
+    words account for all eight UM3481A songs and for eleven of the twelve
+    UM3482A ones in the captures.
 
     Based on previous work from:
       - Sean Riddle: https://www.seanriddle.com/um348x/
       - ArcadeHacker: https://arcadehacker.blogspot.com/2020/07/um3481a-series-multi-instrument-melody.html
 
-    Song pointers
-    -------------
-    Both parts have 16 pointer slots, all of them reachable with SL. A song
-    runs from its pointer up to the next slot's.
+    In the "unknown" region, entries 1 to 7 are one-hot, covering each of the
+    seven bit positions once, and entry 0 is the OR of entries 4 and 5.
 
-    With LP low, a rising edge on CE starts from the first song, as in the
-    datasheet's truth table, and the list ends after slot 15 or at the first
-    slot that points past the last sounding word. The part then stays silent
-    for 16 base units and stops or, with AS high, starts again from the first
-    song. The captures only show this silence before a stop.
-
-    Note ROM layout
-    ---------------
-    448 bytes = 3584 bits = 64 rows of 56 columns, i.e. 7 column-groups of 8
-    sub-columns. Row r contributes bit s of each group byte to the word of
-    sub-column s. Melodies do not run through the sub-columns in the order
-    0..7 but in the order 0,1,2,3,7,6,5,4, the second half of the array being
-    traversed in reverse, so
-
-        noteIndex = position_in_SUBCOLUMN_ORDER * 64 + row      (0..511)
-
-    Each note is a 7-bit word: bits 6-4 a duration code, bits 3-0 a tone code
-    that selects an oscillator divisor. Tone codes 1 and 3 are silent, though
-    they have divisors too; they only appear at the head of a song, to open it
-    and to set its tempo and timbre.
-
-    Timing
-    ------
-    One base unit is 1024 oscillator cycles, and one tick is as many base
-    units as the song's tempo. A word lasts ticks(duration code) ticks,
-    except the word opening a song, which always lasts 16 base units.
-
-    Every song starts at tempo 8. The silent words after the opening one
-    change it, and already last their own ticks at the new tempo:
-
-        duration code   tone code   effect
-              1             1       tempo 6
-              3             1       tempo 10
-              1             3       tempo 12
-              4             1       mandolin timbre, tempo unchanged
-
-    This accounts for all eight UM3481A songs and for eleven of the twelve
-    UM3482A ones in the captures. The datasheet lists five mask tempos; the
-    fifth has not been seen.
-
-    With the mandolin timbre only the first base unit of each tick sounds.
-
-    Tone divider
-    ------------
-    The divider never stops during a song: silent words run it at their own
-    divisors, and a new divisor only takes effect when the counter next
-    expires, so a note change completes the half cycle in progress. The
-    output flip-flop keeps toggling through silences and mandolin gaps, and
-    the first half cycle after one is what is left of the running count, at
-    the level the flip-flop has reached.
-
-    Envelope
-    --------
-    R2 and C2 sit in parallel between ENV and VDD, and MTO swings by the
-    voltage on C2. ENV is pulled low for the first base unit of every
-    sounding word, and of every tick with the mandolin, which charges C2;
-    R2 discharges it. The ENV driver is taken as the resistance that gives
-    the datasheet's minimum drive, 500 uA at 0.8 V. R2 and C2 default to the
-    datasheet's door bell circuit, 180K and 4.7 uF.
-
-    The 8 x 7 area
-    --------------
-    Identical on both parts, so fixed family logic rather than song data.
-    Entries 1 to 7 are one-hot and cover the seven bit positions exactly once;
-    entry 0 is the OR of entries 4 and 5. It is not a tempo table, since the
-    tempos come from the melody ROM. Its role is unknown and nothing reads it.
-
-    What is NOT emulated
-    --------------------
-    - Silent words other than those listed above only take their time, and
-      are logged.
-    - The organ timbre: no control word selecting it has been seen.
+    TODO:
+    - The fifth of the datasheet's five mask tempos has not been seen.
+    - No control word selecting the organ timbre has been seen.
+    - The captures only show the silence closing the list before a stop; it
+      is assumed before an AS repeat too.
 
 ***************************************************************************/
 
@@ -112,7 +45,6 @@ constexpr u8  ROM_GROUPS  = 7;
 constexpr u8  REST_TONE   = 3;
 constexpr u8  CTRL_TONE   = 1;
 
-// Duration code of the control word that selects the mandolin timbre
 constexpr u8  TIMBRE_MANDOLIN = 4;
 
 constexpr u8 SUBCOLUMN_ORDER[8] = { 0, 1, 2, 3, 7, 6, 5, 4 };
@@ -124,22 +56,17 @@ constexpr u16 BASE_UNIT_CYCLES = 1024;
 constexpr u8 FIRST_REST_BASE_UNITS = 16;
 constexpr u8 END_GAP_BASE_UNITS = 16;
 
-// Duration code -> ticks, every code checked against the UM3481A capture
+// Every code checked against the UM3481A capture
 constexpr u8 DURATION_TICKS[8] = { 2, 3, 15, 4, 1, 8, 12, 6 };
 
 constexpr u8 DEFAULT_TEMPO = 8;
 
-// Tempo set by a silent word, by duration code; 0 where none is known
 constexpr u8 CTRL_TEMPO[8] = { 0, 6, 0, 10, 0, 0, 0, 0 };
 constexpr u8 REST_TEMPO[8] = { 0, 12, 0, 0, 0, 0, 0, 0 };
 
-// ENV driver, from the datasheet's minimum drive of 500 uA at 0.8 V
+// Guessed from the datasheet's minimum drive
 constexpr double ENV_DRIVE_RES = 0.8 / 500e-6;
 
-/*  The tone ROM holds one preload value per tone code, addressed by the code
-    with its four bits reversed. The tone counter is a seven-bit shift register
-    loaded with that value and clocked until it reaches 0x02; the number of
-    clocks is the oscillator half-period N, and the tone is clock / (2N). */
 u8 tone_divisor(u8 seed)
 {
 	u8 state = seed;
@@ -177,7 +104,7 @@ DEFINE_DEVICE_TYPE(UM34811A, um34811a_device, "um34811a", "UMC UM34811A melody g
 //  ROM DEFINITIONS
 //**************************************************************************
 
-// All from visual decaps, hence the BAD_DUMP
+// All from visual decaps
 
 ROM_START( um3481a )
 	ROM_REGION( 0x1c0, "notes", 0 )
@@ -189,7 +116,7 @@ ROM_START( um3481a )
 	ROM_REGION( 0x010, "tones", 0 ) // 16 entries of 7 bits, padded to bytes
 	ROM_LOAD( "um3481a_tones.bin",   0x000, 0x010, BAD_DUMP CRC(646cdaef) SHA1(48d45db842e2dd588b58ba6aa656c6496e514d23) )
 
-	ROM_REGION( 0x008, "unknown", 0 ) // 8 entries of 7 bits, padded to bytes; the 8 x 7 area described above
+	ROM_REGION( 0x008, "unknown", 0 ) // 8 entries of 7 bits, padded to bytes
 	ROM_LOAD( "unknown.bin",         0x000, 0x008, BAD_DUMP CRC(87a9efc4) SHA1(54ec7dea890dea8fd2aac85d7bee6db3c71d5db9) )
 ROM_END
 
@@ -197,13 +124,13 @@ ROM_START( um34811a )
 	ROM_REGION( 0x1c0, "notes", 0 )
 	ROM_LOAD( "um34811a_main.bin",    0x000, 0x1c0, BAD_DUMP CRC(5871d564) SHA1(4203b6513ad08ece26177778e5defeb862d1a81d) )
 
-	ROM_REGION( 0x020, "offsets", 0 ) // 16 entries of 9 bits, padded to 16
+	ROM_REGION( 0x020, "offsets", 0 )
 	ROM_LOAD( "um34811a_offsets.bin", 0x000, 0x020, BAD_DUMP CRC(f39aff3c) SHA1(255dcea154ed04c6d1968b09e188ca5fc8821721) )
 
-	ROM_REGION( 0x010, "tones", 0 ) // 16 entries of 7 bits, padded to bytes
+	ROM_REGION( 0x010, "tones", 0 )
 	ROM_LOAD( "um34811a_tones.bin",   0x000, 0x010, BAD_DUMP CRC(c3a37f74) SHA1(67eac8c6530c202760d492f3e52c44f9cd183b46) )
 
-	ROM_REGION( 0x008, "unknown", 0 ) // 8 entries of 7 bits, padded to bytes, same as UM3481A
+	ROM_REGION( 0x008, "unknown", 0 )
 	ROM_LOAD( "unknown.bin",          0x000, 0x008, BAD_DUMP CRC(87a9efc4) SHA1(54ec7dea890dea8fd2aac85d7bee6db3c71d5db9) )
 ROM_END
 
@@ -294,7 +221,7 @@ void um348x_device::device_start()
 {
 	decode_tone_rom();
 
-	// FIXME: unknown what the part does with a pointer into the trailing filler; songs are cut at the last sounding word
+	// FIXME: unknown what the part does with a pointer into the trailing filler
 	m_data_end = 0;
 	for (u16 i = 0; i < TOTAL_NOTES; i++)
 	{
@@ -303,8 +230,6 @@ void um348x_device::device_start()
 			m_data_end = i;
 	}
 
-	// One sample per oscillator cycle, so the emulated waveform lines up
-	// cycle for cycle with a logic capture of the real part.
 	m_stream = stream_alloc(0, 1, clock());
 	update_env_rates();
 
@@ -383,6 +308,7 @@ void um348x_device::ce_w(int state)
 
 		if (state)
 		{
+			// As in the datasheet's truth table
 			if (!m_lp)
 				m_song = 0;
 
@@ -445,7 +371,6 @@ u16 um348x_device::melody_start(u8 melody) const
 }
 
 
-// A song whose pointer addresses the trailing filler stays silent
 void um348x_device::start_song()
 {
 	const u16 start = melody_start(m_song);
@@ -510,12 +435,10 @@ void um348x_device::start_word(u16 index)
 		m_word_cycles = u32(DURATION_TICKS[duration]) * m_tempo * BASE_UNIT_CYCLES;
 	}
 
-	// The counter is only loaded when the part starts; a new divisor waits for it to expire
 	m_divisor = m_divisors[tone];
 	if (!m_div_count)
 		m_div_count = m_divisor;
 
-	// The timbre pulse comes with every sounding word
 	m_sounding = (tone != REST_TONE) && (tone != CTRL_TONE);
 	m_pulse_cycles = m_sounding ? BASE_UNIT_CYCLES : 0;
 }
@@ -547,7 +470,6 @@ void um348x_device::advance_word()
 			}
 			else
 			{
-				// The list closes with a silence before stopping or repeating
 				m_song = 0;
 				m_end_gap = true;
 				m_sounding = false;
@@ -585,7 +507,6 @@ void um348x_device::sound_stream_update(sound_stream &stream)
 			m_out = -m_out;
 		}
 
-		// ENV is pulled low during the timbre pulse, charging C2
 		const bool pulse = m_pulse_cycles != 0;
 		if (pulse)
 		{
@@ -597,7 +518,6 @@ void um348x_device::sound_stream_update(sound_stream &stream)
 			m_env *= m_env_decay;
 		}
 
-		// The mandolin only sounds during the pulse at the start of each tick
 		if (m_sounding && (pulse || !m_mandolin))
 			stream.put(0, sampindex, sound_stream::sample_t(m_out * m_env * 0.5));
 
