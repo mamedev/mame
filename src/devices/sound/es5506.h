@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:Aaron Giles
+// copyright-holders:Aaron Giles, Christian Brunschen
 /**********************************************************************************************
  *
  *   Ensoniq ES5504/5505/5506 driver

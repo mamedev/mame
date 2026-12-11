@@ -13,8 +13,8 @@
         0x000000-0x007fff   QSRAM bottom (32K)
         0x200000-0x20001f   DOC II (ES5504) regs
         0x240000-0x2400ff   DMAC (68450) regs
-        0x280001-0x28001f   DUART (68681) regs
-        0x2c0001-0x2c0007   Floppy (WD1772) regs
+        0x280000-0x28001f   DUART (68681) regs
+        0x2c0000-0x2c0007   Floppy (WD1772) regs
         0x580000-0x5fffff   internal sound RAM (256K words)
         0xc00000-0xc0ffff   OS ROM (64K)
         0xff8000-0xffffff   QSRAM top (32K)
@@ -68,7 +68,8 @@ public:
 		, m_panel(*this, "panel")
 		, m_mdout(*this, "mdout")
 		, m_rom(*this, "osrom")
-		, m_ram(*this, "osram")
+		, m_soundram(*this, "soundram", 0x80000, ENDIANNESS_BIG)
+		, m_ram(*this, "osram", 0x8000, ENDIANNESS_BIG)
 	{ }
 
 	void eps(machine_config &config) ATTR_COLD;
@@ -87,7 +88,8 @@ private:
 	required_device<esqpanel_device> m_panel;
 	required_device<midi_port_device> m_mdout;
 	required_region_ptr<uint16_t> m_rom;
-	required_shared_ptr<uint16_t> m_ram;
+	memory_share_creator<uint16_t> m_soundram;
+	memory_share_creator<uint16_t> m_ram;
 
 	uint8_t m_duart_io = 0;
 	bool m_floppy_dskchg = false;
@@ -103,7 +105,6 @@ private:
 	void analog_w(offs_t offset, uint16_t data);
 
 	void duart_output(uint8_t data);
-	void doc_irq(int state);
 
 	static void floppy_drives(device_slot_interface &device);
 	static void floppy_formats(format_registration &fr);
@@ -122,7 +123,7 @@ uint16_t eps_state::lower_r(offs_t offset)
 {
 	offset &= 0x3fff;
 
-	if (!machine().side_effects_disabled() && m_maincpu->get_fc() == 0x6)
+	if (m_maincpu->get_fc() == 0x6)
 		return m_rom[offset];
 	else
 		return m_ram[offset];
@@ -135,12 +136,12 @@ void eps_state::lower_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 	if (m_maincpu->get_fc() != 0x6)
 		COMBINE_DATA(&m_ram[offset]);
 	else
-		LOG("Write to ROM: %04x @ %04x (fc=%x)\n", uint32_t(data), uint32_t(offset), uint32_t(m_maincpu->get_fc()));
+		LOG("%s:Write to ROM: %04x @ %04x (fc=%x)\n", machine().describe_context(), uint32_t(data), uint32_t(offset), uint32_t(m_maincpu->get_fc()));
 }
 
 uint16_t eps_state::analog_r()
 {
-	const int sel = (BIT(m_duart_io, 6) << 0)  // OP6 = AN0
+	const int sel = BIT(m_duart_io, 6)  // OP6 = AN0
 				  | (BIT(m_duart_io, 4) << 1)  // OP4 = AN1
 				  | (BIT(m_duart_io, 5) << 2); // OP5 = AN2
 	return m_analog_values[sel] & 0xfff8;
@@ -163,11 +164,6 @@ void eps_state::duart_output(uint8_t data)
 	floppy->mon_w(!m_floppy_is_active);
 
 	update_floppy_inputs();
-}
-
-void eps_state::doc_irq(int state)
-{
-	m_maincpu->set_input_line(M68K_IRQ_1, state);
 }
 
 void eps_state::floppy_drives(device_slot_interface &device)
@@ -221,6 +217,16 @@ void eps_state::machine_start()
 {
 	m_duart_io = 0;
 
+	// all values are 10 bits, left-justified within 16 bits
+	m_analog_values[0] = 0x7fc0; // pitch mod: start in the center
+	m_analog_values[1] = 0x0000; // patch select: nothing pressed
+	m_analog_values[2] = 0xffc0; // mod wheel: at the bottom, no modulation
+	m_analog_values[3] = 0xccc0; // data entry: somewhere in the middle
+	m_analog_values[4] = 0xffc0; // control voltage / pedal: full on
+	m_analog_values[5] = 0xffc0; // volume control: full on
+	m_analog_values[6] = 0x7fc0; // battery voltage
+	m_analog_values[7] = 0x5540; // vRef to check battery
+
 	floppy_image_device *floppy = m_floppy_connector->get_device();
 	m_fdc->set_floppy(floppy);
 	floppy->ss_w(0);
@@ -246,16 +252,6 @@ void eps_state::machine_reset()
 		floppy_unload(floppy);
 
 	duart_output(0);
-
-	// all values are 10 bits, left-justified within 16 bits
-	m_analog_values[0] = 0x7fc0; // pitch mod: start in the center
-	m_analog_values[1] = 0x0000; // patch select: nothing pressed
-	m_analog_values[2] = 0xffc0; // mod wheel: at the bottom, no modulation
-	m_analog_values[3] = 0xccc0; // data entry: somewhere in the middle
-	m_analog_values[4] = 0xffc0; // control voltage / pedal: full on
-	m_analog_values[5] = 0xffc0; // volume control: full on
-	m_analog_values[6] = 0x7fc0; // battery voltage
-	m_analog_values[7] = 0x5540; // vRef to check battery
 }
 
 void eps_state::eps_map(address_map &map)
@@ -263,16 +259,16 @@ void eps_state::eps_map(address_map &map)
 	map(0x000000, 0x007fff).rw(FUNC(eps_state::lower_r), FUNC(eps_state::lower_w));
 	map(0x200000, 0x20001f).rw(m_doc, FUNC(es5504_device::read), FUNC(es5504_device::write));
 	map(0x240000, 0x2400ff).rw(m_dmac, FUNC(hd63450_device::read), FUNC(hd63450_device::write));
-	map(0x280000, 0x28001f).rw(m_duart, FUNC(mc68681_device::read), FUNC(mc68681_device::write)).umask16(0x00ff);
-	map(0x2c0000, 0x2c0007).rw(m_fdc, FUNC(wd1772_device::read), FUNC(wd1772_device::write)).umask16(0x00ff);
-	map(0x580000, 0x5fffff).ram().share("soundram");
+	map(0x280000, 0x28001f).umask16(0x00ff).rw(m_duart, FUNC(mc68681_device::read), FUNC(mc68681_device::write));
+	map(0x2c0000, 0x2c0007).umask16(0x00ff).rw(m_fdc, FUNC(wd1772_device::read), FUNC(wd1772_device::write));
+	map(0x580000, 0x5fffff).ram().share(m_soundram);
 	map(0xc00000, 0xc0ffff).rom().region("osrom", 0);
-	map(0xff8000, 0xffffff).ram().share("osram");
+	map(0xff8000, 0xffffff).ram().share(m_ram);
 }
 
 void eps_state::doc_map(address_map &map)
 {
-	map(0x00000, 0x3ffff).ram().share("soundram");
+	map(0x00000, 0x3ffff).ram().share(m_soundram);
 }
 
 void eps_state::eps_cpu_space_map(address_map &map)
@@ -318,7 +314,7 @@ void eps_state::eps(machine_config &config)
 
 	ES5504(config, m_doc, 10_MHz_XTAL);
 	m_doc->set_addrmap(0, &eps_state::doc_map);
-	m_doc->irq_cb().set(FUNC(eps_state::doc_irq));
+	m_doc->irq_cb().set_inputline(m_maincpu, M68K_IRQ_1);
 	m_doc->read_port_cb().set(FUNC(eps_state::analog_r));
 	m_doc->add_route(0, "speaker", 1.0, 0);
 	m_doc->add_route(1, "speaker", 1.0, 1);

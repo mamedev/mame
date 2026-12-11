@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:Aaron Giles
+// copyright-holders:Aaron Giles, Christian Brunschen
 /**********************************************************************************************
 
      Ensoniq ES5504/5505/5506 driver
@@ -2439,6 +2439,8 @@ inline u16 es5504_device::read_voice(int v, offs_t offset)
 
 //-------------------------------------------------
 //  write_filter - write to a filter storage register
+//  Register order follows the ICS1399 (DOC II) register map,
+//  which differs from the ES5505 filter storage order.
 //-------------------------------------------------
 
 inline void es5504_device::write_filter(int v, offs_t offset, u16 data, u16 mem_mask)
@@ -2574,7 +2576,7 @@ void es5504_device::write(offs_t offset, u16 data, u16 mem_mask)
 				m_stream->set_sample_rate(m_sample_rate);
 				m_sample_rate_changed_cb(m_sample_rate);
 
-				LOG("active voices=%d, sample rate=%d\n", m_active_voices, m_sample_rate);
+				LOG("%s:active voices=%d, sample rate=%d\n", machine().describe_context(), m_active_voices, m_sample_rate);
 			}
 			return;
 
@@ -2609,6 +2611,8 @@ u16 es5504_device::read(offs_t offset)
 	switch (offset)
 	{
 		case 0x0c:  // A/D: 13 bit result in bits 15:3
+			// The STRT A/D control bit and conversion timing are not
+			// modelled; sample the input on read, as on the ES5505.
 			return (m_read_port_cb.isunset() ? 0xfff8 : (m_read_port_cb(0) & 0xfff8)) | 0x0004 | (m_ad_test & 0x0003);
 
 		case 0x0d:  // ACT
