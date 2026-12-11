@@ -4,6 +4,7 @@
 #include "screen.h"
 #include "tiny_vicky.h"
 #include "machine/ram.h"
+#include "multibyte.h"
 
 
 DEFINE_DEVICE_TYPE(TINY_VICKY, tiny_vicky_video_device, "tiny_vicky", "F256K Tiny Vicky")
@@ -607,7 +608,28 @@ void tiny_vicky_video_device::draw_sprites(uint32_t *row, bool enable_gamma, uin
 					sprite_size = 8;
 					break;
 			}
-			int posY = m_sprite_ram[addr_sprite + 6] + (m_sprite_ram[addr_sprite + 7] << 8) - 32;
+
+			uint16_t raw_x = get_u16le(&m_sprite_ram[addr_sprite + 4]);
+			uint16_t raw_y = get_u16le(&m_sprite_ram[addr_sprite + 6]);
+
+			bool hflip = false;
+			bool vflip = false;
+			if (m_model == model::CORE2X)
+			{
+				// bit 15 of X/Y is the horizontal/vertical flip flag
+				hflip = BIT(raw_x, 15);
+				vflip = BIT(raw_y, 15);
+
+				// Y bits 14:9 must be clear for the sprite to be visible; X bits 14:9 are ignored
+				if ((raw_y & 0x7e00) != 0)
+					continue;
+
+				// bits 8:0 are the coordinates
+				raw_x &= 0x1ff;
+				raw_y &= 0x1ff;
+			}
+
+			int posY = raw_y - 32;
 			int actualLine = line / 2;
 			if ((actualLine >= posY && actualLine < posY + sprite_size))
 			{
@@ -617,11 +639,9 @@ void tiny_vicky_video_device::draw_sprites(uint32_t *row, bool enable_gamma, uin
 				//int lut_address = 0xd000 - 0xc000 + lut_index * 0x400;
 				//bool striding = (reg & 0x80) == 0x80;
 
-				int sprite_address = (m_sprite_ram[addr_sprite + 1] +
-					(m_sprite_ram[addr_sprite + 2] << 8) +
-					(m_sprite_ram[addr_sprite + 3] << 16)) & 0x3f'ffff;
+				int sprite_address = get_u24le(&m_sprite_ram[addr_sprite + 1]) & 0x3f'ffff;
 
-				int posX = m_sprite_ram[addr_sprite + 4] + (m_sprite_ram[addr_sprite + 5] << 8) - 32;
+				int posX = raw_x - 32;
 				posX *= 2; // screen pixels
 
 				// sprite spans sprite_size source columns, but sprite_size*2 screen pixels
@@ -646,10 +666,13 @@ void tiny_vicky_video_device::draw_sprites(uint32_t *row, bool enable_gamma, uin
 				int endCol   = (drawEndX   - posX + 1) / 2; // +1 so we include the last pixel column properly
 
 				int sline = actualLine - posY;
+				if (vflip)
+					sline = sprite_size - 1 - sline;
 
 				for (int col = startCol; col < endCol; col++)
 				{
-					const uint32_t address = sprite_address + col + sline * sprite_size;
+					const int scol = hflip ? sprite_size - 1 - col : col;
+					const uint32_t address = sprite_address + scol + sline * sprite_size;
 					uint8_t pixVal = address < m_videoram_size ? m_videoram_ptr[address] : 0;
 					if (pixVal != 0)
 					{
