@@ -30,13 +30,19 @@ namespace netlist::devices
 	NETLIB_OBJECT(mainclock)
 	{
 		NETLIB_CONSTRUCTOR(mainclock)
-		, m_Q(*this, "Q"), m_freq(*this, "FREQ", nlconst::magic(7159000.0 * 5))
+		, m_Q(*this, "Q"), m_freq(*this, "FREQ", nlconst::magic(7159000.0 * 5.0))
+		, m_offset(*this, "OFFSET", nlconst::zero())
 		{
 			m_inc = netlist_time::from_fp(
 				plib::reciprocal(m_freq() * nlconst::two()));
 		}
 
-		NETLIB_RESETI() { m_Q.net().set_next_scheduled_time(exec().time()); }
+		// OFFSET (s) moves the edges after a reset
+		NETLIB_RESETI()
+		{
+			m_Q.net().set_next_scheduled_time(exec().time()
+				+ netlist_time::from_fp<param_fp_t::value_type>(m_offset()));
+		}
 
 		NETLIB_UPDATE_PARAMI()
 		{
@@ -49,6 +55,7 @@ namespace netlist::devices
 		netlist_time   m_inc; // NOLINT: needed in core
 	private:
 		param_fp_t m_freq;
+		param_fp_t m_offset;
 	};
 
 	// -----------------------------------------------------------------------------

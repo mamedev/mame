@@ -6,6 +6,8 @@
 #include "solver/nld_solver.h"
 
 #include "plib/pmath.h"
+#include "nld_ne555_da.hxx"
+
 
 #define R_OFF (1E20)
 #define R_ON  (1)
@@ -157,6 +159,8 @@ namespace netlist::devices {
 	};
 
 	NETLIB_DEVICE_IMPL(NE555,     "NE555", "")
+
+	NETLIB_DEVICE_IMPL(NE555_DA,  "NE555_DA", "")
 
 	NETLIB_DEVICE_IMPL_ALIAS(MC1455P, NE555,     "MC1455P", "")
 

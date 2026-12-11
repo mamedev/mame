@@ -215,6 +215,8 @@ struct fixedfreq_monitor_state
 	void update_sync_channel(const time_type &time, double newval);
 	void update_bm(const time_type &time);
 	void update_composite_monochrome(const time_type &time, double newval);
+	void update_monochrome(const time_type &time, double newval);
+	void set_monochrome_color(double newval);
 	void update_red(const time_type &time, double data);
 	void update_green(const time_type &time, double data);
 	void update_blue(const time_type &time, double data);
@@ -325,6 +327,7 @@ public:
 	virtual uint32_t screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 
 	NETDEV_ANALOG_CALLBACK_MEMBER(update_composite_monochrome);
+	NETDEV_ANALOG_CALLBACK_MEMBER(update_monochrome);
 	NETDEV_ANALOG_CALLBACK_MEMBER(update_red);
 	NETDEV_ANALOG_CALLBACK_MEMBER(update_green);
 	NETDEV_ANALOG_CALLBACK_MEMBER(update_blue);

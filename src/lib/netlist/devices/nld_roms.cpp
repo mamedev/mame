@@ -261,7 +261,9 @@ namespace netlist::devices {
 
 	struct desc_82S123 : public desc_base
 	{
-		// FIXME: tristate outputs, add 82S23 (open collector)
+		// The Atari TTL boards need the outputs to read high while the chip is
+		// disabled (the consumers are TTL inputs that float high); open
+		// collector models that, tristate floats freeze at the last value
 		using address_width =      desc_const<5>;
 		using data_width =         desc_const<8>;
 		using data_name_offset =   desc_const<0>; // O0, O1, ..
@@ -273,7 +275,7 @@ namespace netlist::devices {
 		using access_time =        time_ns<45>;
 
 		using output_type =        tristate_output_t;
-		using output_id   =        desc_const<1>; // 0: logic, 1: tristate, 2: open collector
+		using output_id   =        desc_const<2>; // 0: logic, 1: tristate, 2: open collector
 	};
 
 	struct desc_2716 : public desc_base
