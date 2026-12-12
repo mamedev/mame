@@ -6,6 +6,19 @@ license:CC0-1.0
 
 <softwarelist name="rwtrntcs" description="Rowtron Television Computer System cartridges">
 
+	<software name="cowboy">
+		<description>Cowboy</description>
+		<year>19??</year>
+		<publisher>Rowtron?</publisher>
+		<info name="serial" value="No.24"/>
+		<part name="cart" interface="vc4000_cart">
+			<feature name="slot" value="std" />
+			<dataarea name="rom" size="2048">
+				<rom name="cowboy.bin" size="2048" crc="de0d246c" sha1="ae31d65d03a9c699b48970817295e8edbabd70cd"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<!-- Same as VC4000 Cassette 3 -->
 	<software name="sportwld">
 		<description>SportsWorld</description>
