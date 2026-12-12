@@ -8898,7 +8898,7 @@ void upd7810_device::DAA()
 				adj = 0x66;
 		}
 	}
-	else if (l < 3)
+	else if (l < 4)
 	{
 		if (h < 10 && 0 == (PSW & CY))
 			adj = 0x06;
