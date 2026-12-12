@@ -344,7 +344,29 @@ class rasterizer_texture
 {
 public:
 	// recompute internal values based on parameters
-	void recompute(voodoo_regs const &regs, u8 *ram, u32 mask, rgb_t const *lookup, u32 addrmask, u8 addrshift);
+	void recompute(voodoo_regs const &regs, u8 *ram, u32 mask, rgb_t const *lookup, u32 addrmask, u8 addrshift, bool tiled = false);
+
+	// texel offset in a tiled texture: 32x32 tiles of linear rows, ordered by
+	// interleaving the tile S and T bits (S first), with the leftover bits of
+	// the larger dimension on top
+	static u32 tiled_offset(u32 s, u32 t, u32 smax, u32 tmax)
+	{
+		u32 wbits = 0, hbits = 0;
+		while (smax >> wbits) wbits++;
+		while (tmax >> hbits) hbits++;
+		u32 const twbits = std::min<u32>(wbits, 5);
+		u32 const thbits = std::min<u32>(hbits, 5);
+		u32 offset = ((t & ((1 << thbits) - 1)) << twbits) | (s & ((1 << twbits) - 1));
+		u32 ts = s >> twbits, tt = t >> thbits;
+		u32 sbits = wbits - twbits, tbits = hbits - thbits;
+		u32 shift = twbits + thbits;
+		while (sbits != 0 || tbits != 0)
+		{
+			if (sbits != 0) { offset |= (ts & 1) << shift++; ts >>= 1; sbits--; }
+			if (tbits != 0) { offset |= (tt & 1) << shift++; tt >>= 1; tbits--; }
+		}
+		return offset;
+	}
 
 	// look up a texel at the given coordinate
 	rgb_t lookup_single_texel(u32 format, u32 texbase, s32 s, s32 t);
@@ -358,7 +380,7 @@ public:
 	// return a write pointer based on the LOD, s/t coordinates, and format
 	u8 *write_ptr(u32 lod, u32 s, u32 t, u32 scale) const
 	{
-		u32 offs = t * ((m_wmask >> lod) + 1) + s;
+		u32 offs = m_tiled ? tiled_offset(s, t, m_wmask >> lod, m_hmask >> lod) : (t * ((m_wmask >> lod) + 1) + s);
 		return m_ram + ((m_lodoffset[lod] + ((scale * offs) & ~3)) & m_mask);
 	}
 
@@ -377,6 +399,7 @@ private:
 	s32 m_detailmax;            // detail clamp
 	s32 m_detailbias;           // detail bias
 	u32 m_lodoffset[9];         // offset of texture base for each LOD
+	bool m_tiled = false;       // texels stored in tiles (see tiled_offset)
 };
 
 
