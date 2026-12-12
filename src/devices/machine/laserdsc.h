@@ -18,6 +18,7 @@
 #include "vbiparse.h"
 
 #include <algorithm>
+#include <memory>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -218,7 +219,11 @@ protected:
 	virtual TIMER_CALLBACK_MEMBER(fetch_vbi_data);
 
 	// subclass helpers
-	void set_audio_squelch(bool squelchleft, bool squelchright) { m_stream->update(); m_audiosquelch = (squelchleft ? 1 : 0) | (squelchright ? 2 : 0); }
+	void set_audio_squelch(bool squelchleft, bool squelchright)
+	{
+		m_stream->update();
+		m_audio_flags = (m_audio_flags & ~AUDIO_SQUELCH_MASK) | (squelchleft ? 1 : 0) | (squelchright ? 2 : 0);
+	}
 	void set_video_squelch(bool squelch) { m_videosquelch = squelch; }
 	void set_slider_speed(const double tracks_per_vsync);
 	void advance_slider(int32_t numtracks);
@@ -237,7 +242,11 @@ protected:
 	emu_timer           *m_vbi_fetch_timer;     // fetcher for our VBI data
 
 private:
-	// internal type definitions
+	// internal types and constants
+	static constexpr uint8_t AUDIO_SQUELCH_MASK = 0x03;
+	static constexpr uint8_t FIELD_READ_FAILED = 0x40;
+	static constexpr uint8_t FIELD_FROM_CHD = 0x80; // old saves have only the two channel squelch bits
+
 	struct frame_data
 	{
 		bitmap_yuy16        m_bitmap;               // cached bitmap
@@ -257,6 +266,11 @@ private:
 	frame_data &current_frame();
 	void read_track_data();
 	static void *read_async_static(void *param, int threadid);
+	void wait_for_read();
+	void save_pending_field();
+	void restore_pending_field();
+	uint32_t field_hunk(uint32_t track, uint32_t parity) const;
+	void prepare_decode(frame_data &frame, uint32_t parity);
 	void process_track_data();
 	void config_load(config_type cfg_type, config_level cfg_level, util::xml::data_node const *parentnode);
 	void config_save(config_type cfg_type, util::xml::data_node *parentnode);
@@ -278,7 +292,8 @@ private:
 	int                 m_height;               // height of video
 	uint32_t            m_fps_times_1million;   // frame rate of video
 	int                 m_samplerate;           // audio samplerate
-	std::error_condition m_readresult;          // result of the most recent read
+	std::error_condition m_readresult;          // transient host codec result; read after joining
+	bool                m_read_error;          // did the most recent read fail?
 	uint32_t            m_chdtracks;            // number of tracks in the CHD
 	bitmap_yuy16        m_avhuff_video;         // decompresed frame buffer
 	avhuff_decoder::config m_avhuff_config;     // decompression configuration
@@ -288,7 +303,7 @@ private:
 	uint32_t            m_queued_hunknum;       // queued hunk
 
 	// core states
-	uint8_t             m_audiosquelch;         // audio squelch state: bit 0 = audio 1, bit 1 = audio 2
+	uint8_t             m_audio_flags;
 	uint8_t             m_videosquelch;         // video squelch state: bit 0 = on/off
 	uint8_t             m_fieldnum;             // field number (0 or 1)
 	int32_t             m_curtrack;             // current track at this end of this vsync
@@ -303,6 +318,7 @@ private:
 
 	// audio data
 	sound_stream *      m_stream;
+	std::unique_ptr<int16_t []> m_audio_decode[2];     // pending field, owned by the decoder
 	std::vector<int16_t> m_audiobuffer[2];      // buffer for audio samples
 	uint32_t            m_audiobufsize;         // size of buffer
 	uint32_t            m_audiobufin;           // input index
