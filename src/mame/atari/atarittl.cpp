@@ -1111,9 +1111,11 @@ private:
 	void jumper_update(ioport_value setting);
 	void volume_update(ioport_value setting);
 
-	// station coin lockouts (manual 2.6: low = locked out)
+	// station coin lockouts (manual 2.6: low = locked out) and counters (manual 1.3.4)
 	template <unsigned Station>
 	NETDEV_LOGIC_CALLBACK_MEMBER(coin_lockout_w) { machine().bookkeeping().coin_lockout_w(Station, !data); }
+	template <unsigned Station>
+	NETDEV_LOGIC_CALLBACK_MEMBER(coin_counter_w) { machine().bookkeeping().coin_counter_w(Station, data); }
 
 	required_device<netlist_mame_device> m_maincpu;
 	required_device<fixedfreq_device> m_video;
@@ -1391,11 +1393,15 @@ void indy4_state::indy4(machine_config &config)
 	NETLIST_ANALOG_OUTPUT(config, "maincpu:vidg").set_params("VIDEO_G", "fixfreq", FUNC(fixedfreq_device::update_green));
 	NETLIST_ANALOG_OUTPUT(config, "maincpu:vidb").set_params("VIDEO_B", "fixfreq", FUNC(fixedfreq_device::update_blue));
 	NETLIST_ANALOG_OUTPUT(config, "maincpu:sync").set_params("COMPOSITE_SYNC", "fixfreq", FUNC(fixedfreq_device::update_sync));
-	// station coin lockouts (manual 2.6: low = locked out)
+	// station coin lockouts (manual 2.6: low = locked out) and counters (manual 1.3.4: coins only, not dollar)
 	NETLIST_LOGIC_OUTPUT(config, "maincpu:lockout1").set_params("COIN_F5.4", FUNC(indy4_state::coin_lockout_w<0>));
 	NETLIST_LOGIC_OUTPUT(config, "maincpu:lockout2").set_params("COIN_F5.6", FUNC(indy4_state::coin_lockout_w<1>));
 	NETLIST_LOGIC_OUTPUT(config, "maincpu:lockout3").set_params("COIN_D5.4", FUNC(indy4_state::coin_lockout_w<2>));
 	NETLIST_LOGIC_OUTPUT(config, "maincpu:lockout4").set_params("COIN_F5.2", FUNC(indy4_state::coin_lockout_w<3>));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:coin1count").set_params("COIN1_HI.Q", FUNC(indy4_state::coin_counter_w<0>));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:coin2count").set_params("COIN2_HI.Q", FUNC(indy4_state::coin_counter_w<1>));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:coin3count").set_params("COIN3_HI.Q", FUNC(indy4_state::coin_counter_w<2>));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:coin4count").set_params("COIN4_HI.Q", FUNC(indy4_state::coin_counter_w<3>));
 
 	NETLIST_LOGIC_INPUT(config, "maincpu:coin1",  "COIN1_HI.IN", 0);
 	NETLIST_LOGIC_INPUT(config, "maincpu:coin2",  "COIN2_HI.IN", 0);
