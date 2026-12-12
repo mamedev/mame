@@ -625,13 +625,50 @@ come from... they might be eventually removed -->
 
 
 
+	<software name="eb_5">
+		<description>EB-5 Slot Expansion (3 slots)</description>
+		<year>198?</year>
+		<publisher>Sord</publisher>
+		<part name="cart" interface="m5_cart">
+			<feature name="slot" value="eb5"/>
+			<dataarea name="rom" size="1">
+				<!-- this cartridge is just an adapter -->
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="ec_5">
+		<description>EC-5 Slot Expansion (2 slots)</description>
+		<year>198?</year>
+		<publisher>Sord</publisher>
+		<part name="cart" interface="m5_cart">
+			<feature name="slot" value="ec5"/>
+			<dataarea name="rom" size="1">
+				<!-- this cartridge is just an adapter -->
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="pi_5">
+		<description>PI-5 Parallel Interface</description>
+		<year>198?</year>
+		<publisher>Sord</publisher>
+		<part name="cart" interface="m5_cart">
+			<feature name="slot" value="pi5"/>
+			<dataarea name="rom" size="1">
+				<!-- this cartridge is just an adapter -->
+			</dataarea>
+		</part>
+	</software>
+
+
 <!-- This is only Sord memory expansion -->
 	<software name="em_5" supported="yes">
 		<description>EM-5 Expansion memory 32Kb</description>
 		<year>198?</year>
 		<publisher>Sord</publisher>
 		<part name="cart" interface="m5_cart">
-			<feature name="slot" value="ram"/>
+			<feature name="slot" value="em5"/>
 			<dataarea name="ram" size="32768">
 			</dataarea>
 		</part>
@@ -644,7 +681,7 @@ come from... they might be eventually removed -->
 		<year>198?</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="m5_cart">
-			<feature name="slot" value="ram"/>
+			<feature name="slot" value="64kbi"/>
 			<dataarea name="ram" size="65536">
 			</dataarea>
 		</part>
@@ -655,7 +692,7 @@ come from... they might be eventually removed -->
 		<year>199?</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="m5_cart">
-			<feature name="slot" value="ram"/>
+			<feature name="slot" value="64kbf"/>
 			<dataarea name="ram" size="65536">
 			</dataarea>
 			<dataarea name="rom" size="20480">
@@ -669,7 +706,7 @@ come from... they might be eventually removed -->
 		<year>199?</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="m5_cart">
-			<feature name="slot" value="ram"/>
+			<feature name="slot" value="64krx"/>
 			<dataarea name="ram" size="65536">
 			</dataarea>
 			<dataarea name="rom" size="0x16000">
