@@ -97,7 +97,7 @@ public:
 		, m_spriteram(*this, "spriteram")
 	{ }
 
-	void sprcros2(machine_config &config);
+	void sprcros2(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -132,7 +132,7 @@ private:
 	tilemap_t *m_fg_tilemap = nullptr;
 
 	// handlers
-	void palette(palette_device &palette) const;
+	void palette(palette_device &palette) const ATTR_COLD;
 	TILE_GET_INFO_MEMBER(get_bg_tile_info);
 	TILE_GET_INFO_MEMBER(get_fg_tile_info);
 
@@ -685,6 +685,14 @@ ROM_START( sprcros2a ) // bootleg PCB, but ROMs look untampered, just an earlier
 	ROM_LOAD( "sc-62.3a",   0x0120, 0x0100, CRC(3c78a14f) SHA1(8f9c196a3e18bdce2d4855bc285bd5bde534bf09) ) // bg clut hi nibble
 	ROM_LOAD( "sc-61.5a",   0x0220, 0x0100, CRC(2f71185d) SHA1(974fbb52285f01f4353e9acb1992dcd6fdefedcb) ) // sprite clut
 	ROM_LOAD( "sc-60.4k",   0x0320, 0x0100, CRC(d7a4e57d) SHA1(6db02ec6aa55b05422cb505e63c71e36b4b11b4a) ) // fg clut
+
+	ROM_REGION( 0x900, "plds", ROMREGION_ERASE00 )
+	ROM_LOAD( "pal16r4-2cn.pal1", 0x000, 0x104, CRC(54ce3034) SHA1(b68e2ab539d2b722eb48bd94843098601c34d78a) ) // on sound PCB
+	ROM_LOAD( "pal16l8acn.pal2",  0x200, 0x104, CRC(e8f54fcb) SHA1(2c002a8d47e03cb8c39da996bf8c1ff531969bca) ) // on sound PCB
+	ROM_LOAD( "pal10l8cn.pal3",   0x400, 0x02c, CRC(b3a69b60) SHA1(5fcd6027c69ce637c3dc52513e6f26d0034ca0b7) ) // on main PCB
+	ROM_LOAD( "pal10l8cn.pal4",   0x500, 0x02c, CRC(2fb662d3) SHA1(a158597d74fb593d7a1b269bf070ac9c21b32b7d) ) // on main PCB
+	ROM_LOAD( "pal16r4-2cn.pal5", 0x600, 0x104, NO_DUMP ) // on main PCB, read protected
+	ROM_LOAD( "pal12h6cn.pal6",   0x800, 0x34,  NO_DUMP ) // on main PCB, read protected
 ROM_END
 
 } // anonymous namespace
