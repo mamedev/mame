@@ -2092,9 +2092,8 @@ void hcd62121_cpu_device::execute_run()
 			}
 			break;
 
-		case 0xD7:      /* movw sp,i16 */
-			m_sp = read_op() << 8;
-			m_sp |= read_op();
+		case 0xD7:      /* movw sp,i8 */
+			m_sp = read_op();
 			break;
 
 		case 0xD8:      /* movb f,reg */

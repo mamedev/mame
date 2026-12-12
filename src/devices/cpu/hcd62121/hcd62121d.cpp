@@ -140,7 +140,7 @@ const hcd62121_disassembler::dasm hcd62121_disassembler::ops[256] =
 	{ "movb",    ARG_CS,     ARG_REG  }, { "movb",    ARG_CS,     ARG_I8   },
 	{ "movb",    ARG_DSZ,    ARG_REG  }, { "movb",    ARG_DSZ,    ARG_I8   },
 	{ "movb",    ARG_SS,     ARG_REG  }, { "movb",    ARG_SS,     ARG_I8   },
-	{ "movw",    ARG_SP,     ARG_REG  }, { "movw",    ARG_SP,     ARG_I16  },
+	{ "movw",    ARG_SP,     ARG_REG  }, { "movw",    ARG_SP,     ARG_I8   },
 	{ "movb",    ARG_F,      ARG_REG  }, { "movb",    ARG_F,      ARG_I8   },
 	{ "unDA?",   ARG_NONE,   ARG_NONE }, { "unDb?",   ARG_NONE,   ARG_NONE },
 	{ "movb",    ARG_DS,     ARG_REG  }, { "movb",    ARG_DS,     ARG_I8   },
