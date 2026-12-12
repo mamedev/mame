@@ -602,9 +602,9 @@ struct namcos22_scenenode *namcos22_renderer::new_scenenode(running_machine &mac
 	struct namcos22_scenenode *prev = nullptr;
 	int hash = 0;
 
-	for (int i = 0; i < 24; i += NAMCOS22_RADIX_BITS)
+	for (int i = 0; i < 32; i += NAMCOS22_RADIX_BITS)
 	{
-		hash = (zsort >> (24 - NAMCOS22_RADIX_BITS)) & NAMCOS22_RADIX_MASK;
+		hash = (zsort >> (32 - NAMCOS22_RADIX_BITS)) & NAMCOS22_RADIX_MASK;
 		struct namcos22_scenenode *next = node->data.nonleaf.next[hash];
 		if (!next)
 		{
@@ -848,7 +848,7 @@ void namcos22_state::draw_direct_poly(const u16 *src)
 	*    --xx xxxx // zpos
 	*/
 	const u32 zsort = ((src[1] & 0xfff) << 12) | (src[0] & 0xfff);
-	struct namcos22_scenenode *node = m_poly->new_scenenode(machine(), zsort, NAMCOS22_SCENENODE_QUAD);
+	struct namcos22_scenenode *node = m_poly->new_scenenode(machine(), zsort << 8, NAMCOS22_SCENENODE_QUAD);
 
 	if (m_is_ss22)
 	{
@@ -1095,7 +1095,7 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 	}
 
 	// allocate quad
-	struct namcos22_scenenode *node = m_poly->new_scenenode(machine(), zsort, NAMCOS22_SCENENODE_QUAD);
+	struct namcos22_scenenode *node = m_poly->new_scenenode(machine(), zsort << 8, NAMCOS22_SCENENODE_QUAD);
 	node->data.quad.cmode = v[0].u >> 12 & 0xf;
 	node->data.quad.texturebank = v[0].v >> 12 & 0xf;
 	node->data.quad.color = color >> 8 & 0xff;
@@ -1594,6 +1594,36 @@ void namcos22s_state::screen_vblank(int state)
 
 /*********************************************************************************************/
 
+/*
+    The mixer compares a sprite's depth with the polygons' at lower precision than the polygons are sorted with:
+    each as a float with a 7-bit mantissa (below the 3 priority bits; it fits a 16-bit word per pixel), the sprite's
+    rounded up and the polygon's rounded down, a tie going to the polygon. On PCB, timecris' tower explosion in
+    attract mode has the tower in front of fireballs up to ~0.6% nearer, and fireballs ~1% nearer in front of it,
+    while a fireball ~0.4% nearer than the hero's polygons (at depth ~11.6k) is in front of him; no exact compare
+    or fixed offset fits all of these.
+
+    The scene is sorted on 32-bit keys: a polygon's depth << 8, and for a sprite, the key just below the first
+    polygon depth that rounds down to beyond the sprite's depth rounded up.
+*/
+u32 namcos22s_state::sprite_sort_key(u32 zcoord)
+{
+	const u32 z = zcoord & 0x1fffff;
+	int exponent = 0;
+	for (u32 t = z; t > 1; t >>= 1)
+		exponent++;
+	const u32 step = exponent > 7 ? 1 << (exponent - 7) : 1;
+	const u32 rounded = (z + step - 1) & ~(step - 1);
+
+	// the first polygon depth whose rounded down value is beyond it (rounding up may carry to the next exponent,
+	// where the step doubles; beyond 0x1fffff it's clamped, ahead of the next priority's polygons)
+	u32 beyond;
+	if (rounded > 0x1fffff)
+		beyond = 0x200000;
+	else
+		beyond = rounded + ((rounded >> exponent) > 1 ? step * 2 : step);
+	return (((zcoord & 0xe00000) + beyond) << 8) - 1; // (priority 7, 0x200000: wraps to 0xffffffff)
+}
+
 void namcos22s_state::draw_sprites()
 {
 	/*
@@ -1751,7 +1781,7 @@ void namcos22s_state::draw_sprites()
 
 		if (sizex && sizey)
 		{
-			struct namcos22_scenenode *node = m_poly->new_scenenode(machine(), zcoord, NAMCOS22_SCENENODE_SPRITE);
+			struct namcos22_scenenode *node = m_poly->new_scenenode(machine(), sprite_sort_key(zcoord), NAMCOS22_SCENENODE_SPRITE);
 
 			node->data.sprite.tile = tile;
 			node->data.sprite.flipx = flipx;

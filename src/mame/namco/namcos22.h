@@ -581,6 +581,7 @@ protected:
 	u16 mcu141_speedup_r();
 
 	void draw_sprites();
+	static u32 sprite_sort_key(u32 zcoord);
 	void vics_copy_sprite_data();
 	virtual void screen_vblank(int state) override;
 	INTERRUPT_GEN_MEMBER(namcos22s_interrupt);
