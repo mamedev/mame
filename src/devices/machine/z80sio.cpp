@@ -329,11 +329,29 @@ inline void z80sio_channel::update_wait_ready()
 		{
 			// Monitor rx
 			ready = bool(m_rr0 & RR0_RX_CHAR_AVAILABLE);
+
+			// In interrupt-on-first-character-only mode (WR1_RX_INT_FIRST), a special receive
+			// condition (such as end-of-frame or receiver overrun) locks the RX buffer and the
+			// character is not offered for DMA.  Applications such as RM Nimbus Znet (ZEND) rely
+			// on this character being sent when checking a received frame's length against the DMA
+			// count
+			if (ready && ((m_wr1 & WR1_RX_INT_MODE_MASK) == WR1_RX_INT_FIRST) && (m_rr1 & get_special_rx_mask()))
+                ready = false;
+
 		}
 		else
 		{
 			// Monitor tx
 			ready = get_tx_empty();
+
+			// In synchronous mode, the CPU writes the first character of the frame itself, and the
+			// transmitter only asks for more once a frame is under-way.  An idle transmitter with
+			// an empty buffer does not request DMA.  Applications such as RM Nimbus Znet (ZEND)
+			// switch W_RDY to transmit whilst its RX DMA is still armed, so they rely on this
+			// functionality
+			if (ready && ((m_wr4 & WR4_STOP_BITS_MASK) == WR4_STOP_BITS_SYNC) && !m_tx_in_pkt)
+                ready = false;
+
 		}
 		if (!(m_wr1 & WR1_WRDY_FUNCTION))
 		{
@@ -456,6 +474,7 @@ void z80sio_channel::tx_setup_idle()
 		break;
 	}
 	m_tx_in_pkt = false;
+	update_wait_ready();
 }
 
 void z80dart_channel::tx_setup_idle()
@@ -1437,6 +1456,7 @@ void z80sio_channel::transmit_enable()
 			set_tx_empty(false , (m_rr0 & RR0_TX_BUFFER_EMPTY) != 0);
 		}
 		m_tx_in_pkt = false;
+		update_wait_ready();
 		// Not sure if RR0_TX_UNDERRUN is set when tx is disabled. It certainly makes sense to be that way.
 		m_rr0 |= RR0_TX_UNDERRUN;
 	}
@@ -1980,7 +2000,7 @@ void z80sio_channel::do_sioreg_wr1(uint8_t data)
 	LOGSETUP(" - Wait/Ready Function %s\n",   (data & WR1_WRDY_FUNCTION) ? "Ready" : "Wait");
 	LOGSETUP(" - Wait/Ready on %s\n",         (data & WR1_WRDY_ON_RX_TX) ? "Rx" : "Tx");
 	LOGSETUP(" - Receiver Interrupt %s\n",  std::array<char const *, 4>
-		 {{"Disabled", "on First Character", "on All Characters, Parity Affects Vector", "on All Characters"}}[(m_wr2 >> 3) & 0x03]);
+		 {{"Disabled", "on First Character", "on All Characters, Parity Affects Vector", "on All Characters"}}[(data >> 3) & 0x03]);
 
 	update_wait_ready();
 
@@ -2277,6 +2297,8 @@ void z80sio_channel::update_rx_int()
 	else
 		m_uart->clear_interrupt(m_index, INT_RECEIVE);
 
+	// A special receive condition reaching the head of the FIFO buffer changes W_RDY
+	update_wait_ready();
 	update_dma_request();
 }
 

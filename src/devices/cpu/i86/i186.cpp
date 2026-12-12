@@ -121,7 +121,7 @@ const uint8_t i80186_cpu_device::m_i80186_timing[] =
 	14, 8, 8,       /* (80186) INS 16-bit */
 	14, 8, 8,       /* (80186) OUTS 8-bit */
 	14, 8, 8,       /* (80186) OUTS 16-bit */
-	14,68,83,       /* (80186) PUSH immediate, PUSHA/POPA */
+	10,36,51,       /* (80186) PUSH immediate, PUSHA/POPA */
 	22,29,          /* (80186) IMUL immediate 8-bit */
 	25,32,          /* (80186) IMUL immediate 16-bit */
 	15,25,4,16, 8,  /* (80186) ENTER/LEAVE */
@@ -251,6 +251,12 @@ void i80186_cpu_device::execute_run()
 					/* and clearing the IF */
 					interrupt(-1);
 					m_halt = false;
+
+					/* Let a pending DMA request in before the handler's first */
+					/* instruction, as the real DMA unit takes the bus between */
+					/* cycles so that it's not held off for the interrupt */
+					/* sequence and an instruction together */
+					continue;
 				}
 			}
 
