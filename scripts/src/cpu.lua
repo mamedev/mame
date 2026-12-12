@@ -4084,6 +4084,23 @@ if opt_tool(CPUS, "VT61") then
 end
 
 --------------------------------------------------
+-- Olivetti Programma 101 sequencer and delay line
+--@src/devices/cpu/p101/p101.h,CPUS["P101"] = true
+--------------------------------------------------
+
+if CPUS["P101"] then
+	files {
+		MAME_DIR .. "src/devices/cpu/p101/p101.cpp",
+		MAME_DIR .. "src/devices/cpu/p101/p101.h",
+	}
+end
+
+if opt_tool(CPUS, "P101") then
+	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/p101/p101dasm.cpp")
+	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/p101/p101dasm.h")
+end
+
+--------------------------------------------------
 -- National Semiconductor PACE/INS8900
 --@src/devices/cpu/pace/pace.h,CPUS["PACE"] = true
 --------------------------------------------------

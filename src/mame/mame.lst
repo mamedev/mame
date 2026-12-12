@@ -36924,6 +36924,9 @@ m240
 @source:olivetti/olivpc1.cpp
 olivpc1
 
+@source:olivetti/p101.cpp
+p101
+
 @source:olympia/dday.cpp
 dday
 ddayc
