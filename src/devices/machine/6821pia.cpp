@@ -149,7 +149,7 @@ void pia6821_device::device_reset()
 	m_irq_a_state = 0;
 	m_out_b = 0;
 	m_out_cb2 = 0;
-	m_last_out_cb2_z = 0;
+	m_last_out_cb2_z = 1; // reset leaves CB2 high impedance
 	m_ddr_b = 0;
 	m_ctl_b = 0;
 	m_irq_b1 = false;
@@ -1107,7 +1107,7 @@ inline bool pia6821_device::irq1_enabled(uint8_t c)    { return  bool(BIT(c, 0))
 inline bool pia6821_device::c1_low_to_high(uint8_t c)  { return  bool(BIT(c, 1)); }
 inline bool pia6821_device::c1_high_to_low(uint8_t c)  { return !bool(BIT(c, 1)); }
 inline bool pia6821_device::output_selected(uint8_t c) { return  bool(BIT(c, 2)); }
-inline bool pia6821_device::irq2_enabled(uint8_t c)    { return  bool(BIT(c, 3)); }
+inline bool pia6821_device::irq2_enabled(uint8_t c)    { return c2_input(c) && BIT(c, 3); }
 inline bool pia6821_device::strobe_e_reset(uint8_t c)  { return  bool(BIT(c, 3)); }
 inline bool pia6821_device::strobe_c1_reset(uint8_t c) { return !bool(BIT(c, 3)); }
 inline bool pia6821_device::c2_set(uint8_t c)          { return  bool(BIT(c, 3)); }
