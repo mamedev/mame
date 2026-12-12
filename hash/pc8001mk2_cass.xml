@@ -63,6 +63,19 @@ license:CC0-1.0
 		</part>
 	</software>
 
+	<software name="digdug">
+		<description>Dig Dug</description>
+		<year>1983</year>
+		<publisher>電波新聞社 (Dempa Shinbunsha)</publisher>
+		<info name="alt_title" value="ディグダグ"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="15351">
+				<rom name="dig dug (1983)(dempa shimbunsha)(namco)(hiroshi nishikawa).t88" size="15351" crc="6046c9a8" sha1="96989166923483d0987d8391bcf96396d2a940c6"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="drgnlair" supported="no">
 		<description>Dragon Lair</description>
 		<year>1982</year>
@@ -202,6 +215,19 @@ Tape read ERROR in 10
 		</part>
 	</software>
 
+	<software name="pucknboy">
+		<description>Puckn Boy</description>
+		<year>1982</year>
+		<publisher>コムパック (Compaq)</publisher>
+		<info name="alt_title" value="パックンボーイ"/>
+		<info name="usage" value="Load first with CLOAD&quot;パックンボ&quot;, and the type MON followed by L. Once loading is complete, use CTRL+B to exit monitor and type RUN"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="4834">
+				<rom name="puckn boy (1982)(compac).t88" size="4834" crc="1b763881" sha1="a692410291c18ab0ebd563f73160a54cfd8b613a"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="puzzladv" supported="no">
 		<description>Puzzle Adventure</description>
 		<year>1983</year>
@@ -212,6 +238,19 @@ Tape read ERROR in 10
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="19939">
 				<rom name="puzzle adventure.t88" size="19939" crc="df4a9f9a" sha1="6cdece913d5e2450b0fc17d6a8a2abf8fafbd8a2"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="saverp1">
+		<description>Saver Part-1</description>
+		<year>1983</year>
+		<publisher>ポニカ (Pony Canyon)</publisher>
+		<info name="alt_title" value="セーバー・パート1 "/>
+		<info name="usage" value="Type MON and then L. Once loading is complete, type GC600 and Enter."/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="10763">
+				<rom name="saver part-1 (1983)(pony canyon).t88" size="10763" crc="321c1ce1" sha1="947ef7afe984e78cb0140743b6bc972d985b9433"/>
 			</dataarea>
 		</part>
 	</software>

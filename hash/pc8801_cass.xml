@@ -438,6 +438,19 @@ kanji name, romaji name, manufacturer, release date in %MMM %YY format, notes
 		</part>
 	</software>
 
+	<software name="cannonbl">
+		<description>Cannon Ball</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="キャノンボール"/>
+		<info name="usage" value="LOAD&quot;CAS1:&quot;"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="9887">
+				<rom name="cannon ball (1983)(hudson soft)(shinichi nakamoto).t88" size="9887" crc="ebb5f10a" sha1="13942f317a74fc00caa10fad0daa8aec4d3ac899" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="cbdash" supported="no">
 		<description>Champion Boulderdash</description>
 		<year>1985</year>
@@ -629,6 +642,19 @@ kanji name, romaji name, manufacturer, release date in %MMM %YY format, notes
 		</part>
 	</software>
 
+	<software name="gomimush">
+		<description>Gomimushi-Kun</description>
+		<year>1983</year>
+		<publisher>ポニカ (Pony Canyon)</publisher>
+		<info name="alt_title" value="ゴミムシクン"/>
+		<info name="usage" value="LOAD&quot;GOMI:&quot;"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="66467">
+				<rom name="gomimushi-kun (1983)(pony canyon)(jun miyazaki)(hirotaka kadoya)(infocity).t88" size="66467" crc="9a3094e4" sha1="357d2216b78bbc6f28d2d87d911dfa15c0a924ca" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="hitsuji" supported="no">
 		<description>Hitsuji Ya-i!</description>
 		<year>1983</year>
@@ -751,6 +777,19 @@ kanji name, romaji name, manufacturer, release date in %MMM %YY format, notes
 		<part name="cass2" interface="pc8801_cass">
 			<dataarea name="cass" size="74824">
 				<rom name="kido senshi gundam 2 2.t88" size="74824" crc="668c55d9" sha1="640275f3cb50a2b7d7a2e156bf1215324cef548a"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="kansai">
+		<description>Kinasai!</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="来なさい！"/>
+		<info name="usage" value="LOAD&quot;CAS1:&quot;"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="12959">
+				<rom name="kinasai (1983)(hudson soft)(shinichi nakamoto).t88" size="12959" crc="b333951a" sha1="0b59717ad09d497b4fea5a75e298e94b00e13b26" />
 			</dataarea>
 		</part>
 	</software>
@@ -919,6 +958,19 @@ kanji name, romaji name, manufacturer, release date in %MMM %YY format, notes
 		</part>
 	</software>
 
+	<software name="polstar3">
+		<description>Polar Star III</description>
+		<year>1984</year>
+		<publisher>キャリーラボ (Carry Lab)</publisher>
+		<info name="alt_title" value="ポーラースターIII"/>
+		<info name="usage" value="Type NEW ON 1 to switch to PC8001 mode, then MON followed by L and L. Finally, type GE000 to launch the actual Polar Star III loading"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="50614">
+				<rom name="polar star iii (1984)(carry lab)(sps)(zero soft)(hiroshi hasegawa).t88" size="50614" crc="9577f8a3" sha1="a02057500a6786e944d071414ce2ce0e262bf58c" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="ponkotsu" supported="no">
 		<description>Ponkotsu-sen Survival</description>
 		<year>1983</year>
@@ -929,6 +981,19 @@ kanji name, romaji name, manufacturer, release date in %MMM %YY format, notes
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="19962">
 				<rom name="bonkotsu-sen survival.t88" size="19962" crc="2d6430a6" sha1="d9c4dea1308aec82c044d168fcc3447678132bd3"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="kantai">
+		<description>Senryaku!! Rengou Kantai</description>
+		<year>1984</year>
+		<publisher>バンダイ (Bandai)</publisher>
+		<info name="alt_title" value="戦略!!連合艦隊"/>
+		<info name="usage" value="LOAD&quot;KANTAI:&quot;"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="27551">
+				<rom name="senryaku - rengou kantai (1984)(bandai).t88" size="27551" crc="8d185938" sha1="9d70d8e2e1925f6497fae90aa9f803853e30fe4c" />
 			</dataarea>
 		</part>
 	</software>
@@ -1066,6 +1131,45 @@ kanji name, romaji name, manufacturer, release date in %MMM %YY format, notes
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="25537">
 				<rom name="ultra yonin mahjong.t88" size="25537" crc="4839239d" sha1="7d2e207e3cbf983b07717e15cd0ce64be7fa1993"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="vegcrash">
+		<description>Vegetable Crash</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ベジタブルクラッシュ"/>
+		<info name="usage" value="LOAD&quot;VEGIKU:&quot;"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="10271">
+				<rom name="vegetable crash (1983)(hudson soft)(shinichi nakamoto).t88" size="10271" crc="68a0d73c" sha1="26b2bba19640bddfacf545a7b60223876c13c67d" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="wildwest">
+		<description>Wild Western</description>
+		<year>1983</year>
+		<publisher>ニデコム (Nidecom) / タイトー (Taito)</publisher>
+		<info name="alt_title" value="ワイルド・ウエスタン"/>
+		<info name="usage" value="Type NEW ON 1 to switch to PC8001 mode, then MON followed by L and L. Finally, type GE000 to launch the actual Wild Western loading"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="68825">
+				<rom name="wild western (1983)(nidecom)(taito).t88" size="68825" crc="c01d4c75" sha1="09d4b2ef842b5610af3666a20e5047cc1128a91f" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="zerosen">
+		<description>Zerosen</description>
+		<year>1984</year>
+		<publisher>バンダイ (Bandai)</publisher>
+		<info name="alt_title" value="零戦"/>
+		<info name="usage" value="LOAD&quot;CAS1:&quot;"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="34205">
+				<rom name="zerosen (1984)(bandai).t88" size="34205" crc="2ae7a427" sha1="86b40d6e0a5dfc988c011aa9223e2522ac6b22c1" />
 			</dataarea>
 		</part>
 	</software>

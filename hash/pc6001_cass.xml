@@ -866,7 +866,7 @@ Optional [tape] user levels load and save
 		<part name="snap2" interface="pc6001_snap">
 			<feature name="part_id" value="Part 2"/>
 			<dataarea name="snap" size="7009">
-				<rom name="slender island (part 2) .p6" size="7009" crc="267a0772" sha1="83fe28232f6b0471a1e271026986894380769003" offset="0" />
+				<rom name="slender island (part 2).p6" size="7009" crc="267a0772" sha1="83fe28232f6b0471a1e271026986894380769003" offset="0" />
 			</dataarea>
 		</part>
 	</software>

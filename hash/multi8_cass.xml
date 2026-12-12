@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
+
+<softwarelist name="multi8_cass" description="Mitsubishi Multi-8 cassettes">
+
+	<software name="m8demo">
+		<description>Multi-8 Demo</description>
+		<year>1983?</year>
+		<publisher>Mitsubishi</publisher>
+		<info name="usage" value="Type CLOAD&quot;AP-1&quot;, CLOAD&quot;SHUKEI&quot; or CLOAD&quot;DEMO&quot;, and then RUN"/>
+		<part name="cass" interface="multi8_cass">
+			<dataarea name="cass" size="11320024">
+				<rom name="multi-8 demo (1983)(mitsubishi).wav" size="11320024" crc="e8ab5e31" sha1="fb6af44efd24954efa40dbf2a424bfc14b852e73"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cannonbl" supported="no">
+		<description>Cannon Ball</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Errors out with 'Missing operand' message at the end of the loading
+]]></notes>
+		<info name="alt_title" value="キャノンボール"/>
+		<info name="usage" value="Type MON and then R"/>
+		<part name="cass" interface="multi8_cass">
+			<dataarea name="cass" size="2794124">
+				<rom name="cannon ball (1983)(hudson soft)(shinichi nakamoto).wav" size="2794124" crc="80bf8c7a" sha1="df2391883e1ba5a667b7a9b8d1e6e96db7cd5320"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="superglf">
+		<description>Super Golf</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="スーパーゴルフ"/>
+		<info name="usage" value="Type CLOAD&quot;GOL&quot; and then RUN"/>
+		<part name="cass" interface="multi8_cass">
+			<dataarea name="cass" size="4026564">
+				<rom name="super golf (1983)(k. kataoka)(tsuguyuki yamamoto)(yuji kudo)(h. iida)(yoshiyuki kawaguchi).wav" size="4026564" crc="7fe63961" sha1="9041cda5064b67a4e880b3725b778d892a7242a8"/>
+			</dataarea>
+		</part>
+	</software>
+
+</softwarelist>
