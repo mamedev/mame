@@ -520,7 +520,7 @@ void nmk16_state::vandyke_map(address_map &map)
 	map(0x088000, 0x0887ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
 	map(0x08c000, 0x08c007).w(FUNC(nmk16_state::vandyke_scroll_w));
 	map(0x090000, 0x093fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
-	map(0x094000, 0x097fff).ram(); // what is this?
+	map(0x094000, 0x097fff).ram(); // the game only fills it with 0x17ff (its blank BG tile) right after clearing the BG RAM and never reads it back; unused second BG page?
 	map(0x09d000, 0x09d7ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
 	map(0x0f0000, 0x0fffff).ram().w(FUNC(nmk16_state::mainram_strange_w)).share(m_mainram);
 }
@@ -541,7 +541,7 @@ void nmk16_state::vandykeb_map(address_map &map)
 	map(0x088000, 0x0887ff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
 	map(0x08c000, 0x08c007).nopw();    // just in case...
 	map(0x090000, 0x093fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
-	map(0x094000, 0x097fff).ram(); // what is this?
+	map(0x094000, 0x097fff).ram(); // the game only fills it with 0x17ff (its blank BG tile) right after clearing the BG RAM and never reads it back; unused second BG page?
 	map(0x09d000, 0x09d7ff).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
 	map(0x0f0000, 0x0fffff).ram().w(FUNC(nmk16_state::mainram_strange_w)).share(m_mainram);
 }
