@@ -1202,7 +1202,7 @@ void nmk16_state::powerins_map(address_map &map)
 	map(0x100008, 0x100009).portr("DSW1");
 	map(0x10000a, 0x10000b).portr("DSW2");
 	map(0x100015, 0x100015).w(FUNC(nmk16_state::flipscreen_w));
-	map(0x100016, 0x100017).nopw();    // IRQ enable or Z80 sound reset like in Macross 2?
+	map(0x100016, 0x100017).nopw();    // Z80 reset on the original board (see powerins_latch_map), unknown on the bootlegs
 	map(0x100019, 0x100019).w(FUNC(nmk16_state::tilebank_w));
 	map(0x10001f, 0x10001f).w(m_soundlatch, FUNC(generic_latch_8_device::write));
 	map(0x120000, 0x120fff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
@@ -1210,6 +1210,19 @@ void nmk16_state::powerins_map(address_map &map)
 	map(0x140000, 0x143fff).ram().w(FUNC(nmk16_state::bgvideoram_w<0>)).share(m_bgvideoram[0]);
 	map(0x170000, 0x170fff).mirror(0x1000).ram().w(FUNC(nmk16_state::txvideoram_w)).share(m_txvideoram);
 	map(0x180000, 0x18ffff).ram().share(m_mainram);
+}
+
+// Original board: 100016 is the Z80 reset latch, 0 = held in reset (as Macross 2). It is cleared at power-on and the
+// program writes 0 at boot and 1 after its checks; programs that never write it get no sound on real boards.
+void nmk16_state::powerins_latch_map(address_map &map)
+{
+	powerins_map(map);
+	map(0x100016, 0x100017).w(FUNC(nmk16_state::macross2_sound_reset_w));
+}
+
+MACHINE_RESET_MEMBER(nmk16_state, powerins)
+{
+	m_audiocpu->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
 }
 
 // powerinsa: same as the original one but without the sound CPU (and inferior sound HW)
@@ -5738,12 +5751,13 @@ void nmk16_state::powerins(machine_config &config)
 {
 	// basic machine hardware
 	M68000(config, m_maincpu, XTAL(12'000'000));
-	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::powerins_map);
+	m_maincpu->set_addrmap(AS_PROGRAM, &nmk16_state::powerins_latch_map);
 	set_interrupt_timing(config);
 
 	Z80(config, m_audiocpu, XTAL(12'000'000) / 2);
 	m_audiocpu->set_addrmap(AS_PROGRAM, &nmk16_state::powerins_sound_map);
 	m_audiocpu->set_addrmap(AS_IO, &nmk16_state::macross2_sound_io_map);
+	MCFG_MACHINE_RESET_OVERRIDE(nmk16_state, powerins)
 
 	// video hardware
 	set_screen_midres(config);
