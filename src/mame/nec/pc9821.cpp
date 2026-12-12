@@ -1065,7 +1065,7 @@ void pc9821_mate_x_state::pc9821xe10_io(address_map &map)
 	pc9821_io(map);
 	// TODO: $0534 bit 0 used for system wide soft reset here, exiting from setup mode
 	// TODO: branches often on bit 6 at POST, xe10/bx4 identifier?
-	map(0x063d, 0x063d).lr8(NAME([this] () {
+	map(0x063d, 0x063d).lr8(NAME([] () {
 		return 0;
 	}));
 	// NOTE: bit 3 is used as a POR reset flag
