@@ -390,7 +390,7 @@ static const nes_mmc mmc_list[] =
 	{ 352, KAISER_KS106C },        // 4-in-1
 	{ 353, BMC_810305C },          // Super Mario Family multicart
 	{ 354, BMC_FAM250 },
-	// 355 Hwang Shinwei 3-D Block etc, currently has unemulated PIC16C54
+	{ 355, RCM_3DBLOCK },          // Hwang Shinwei 3-D Block, Block Force (PIC16C54)
 	{ 356, BMC_JY208 },
 	// 357 Bit Corp 4-in-1 (ID 4602)
 	// 358 JY multicarts, variant of mapper 282
@@ -1121,6 +1121,18 @@ void nes_cart_slot_device::call_load_ines()
 	}
 	else
 		fread(m_cart->get_prg_base(), m_cart->get_prg_size());
+
+	// NES 2.0 miscellaneous ROM after the CHR data: the PIC16C54 program of mapper 355
+	if (ines20 && m_pcb_id == RCM_3DBLOCK && (header[14] & 0x03))
+	{
+		uint32_t const misc_size = length() - ftell();
+		if (misc_size)
+		{
+			m_cart->misc_rom_alloc(misc_size);
+			fread(m_cart->get_misc_rom_base(), misc_size);
+		}
+	}
+
 #if SPLIT_PRG
 	{
 		FILE *prgout;

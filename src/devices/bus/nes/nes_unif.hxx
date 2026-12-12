@@ -70,6 +70,7 @@ static const unif unif_list[] =
 	{ "NES-TLROM",                  0,    0, CHRRAM_0,  STD_TXROM},
 	{ "NES-UOROM",                  0,    0, CHRRAM_8,  STD_UXROM},
 	{ "UNL-22211",                  0,    0, CHRRAM_0,  TXC_22211},
+	{ "3D-BLOCK",                   0,    0, CHRRAM_0,  RCM_3DBLOCK},
 	// mapper 172 & 173 are variant of this one... no UNIF?
 	{ "UNL-KOF97",                  0,    0, CHRRAM_0,  UNL_KOF97},
 	{ "UNL-SA-NROM",                0,    0, CHRRAM_0,  SACHEN_TCA01},

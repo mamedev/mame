@@ -185,7 +185,7 @@ static const nes_pcb pcb_list[] =
 	{ "gs2004",           RCM_GS2004 },
 	{ "gs2013",           RCM_GS2013 },
 	{ "tf9in1",           RCM_TF9IN1 },
-	{ "3dblock",          RCM_3DBLOCK },    // NROM + IRQ?
+	{ "3dblock",          RCM_3DBLOCK },    // mapper 355
 	{ "racermate",        UNL_RACERMATE },  // mapper 168
 	{ "agci_50282",       AGCI_50282 },
 	{ "dreamtech01",      DREAMTECH_BOARD },
@@ -768,6 +768,15 @@ void nes_cart_slot_device::call_load_pcb()
 		{
 			m_cart->misc_rom_alloc(dpcm_size);
 			memcpy(m_cart->get_misc_rom_base(), get_software_region("dpcm"), dpcm_size);
+		}
+	}
+	if (m_pcb_id == RCM_3DBLOCK)
+	{
+		uint32_t pic_size = get_software_region_length("pic16c54");
+		if (pic_size)
+		{
+			m_cart->misc_rom_alloc(pic_size);
+			memcpy(m_cart->get_misc_rom_base(), get_software_region("pic16c54"), pic_size);
 		}
 	}
 
