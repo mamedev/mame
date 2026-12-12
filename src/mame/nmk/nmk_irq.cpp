@@ -226,7 +226,8 @@ TIMER_CALLBACK_MEMBER( nmk_irq_device::scanline_callback )
 	// every PROM entry is addressed each 2 scanlines, so only even lines are actually addressing it:
 	if ((y & 0x1) == 0x0)
 	{
-		const u32 address = ((((y / 2) + m_prom_start_offset) % (m_vtiming_prom_usage - m_prom_start_offset)) + m_prom_start_offset) % len;
+		// screen line 0 is the 'start of frame', m_prom_frame_offset entries after the first addressed entry
+		const u32 address = (m_prom_start_offset + (((y / 2) + m_prom_frame_offset) % (m_vtiming_prom_usage - m_prom_start_offset))) % len;
 
 		LOG("scanline_callback: Scanline: %03d - Current PROM entry: %03d\n", y, address);
 
