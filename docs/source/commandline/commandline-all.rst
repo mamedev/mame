@@ -1899,6 +1899,21 @@ Core State/Playback Options
             mame neogeo -burnin
 
 
+.. _mame-commandline-skipstatemessages:
+
+**-[no]skip_state_messages**
+
+    Suppresses confirmation messages following state save and
+    load state operations. Error messages are still displayed.
+
+    The default is OFF (**-noskip_state_messages**).
+
+    Example:
+        .. code-block:: bash
+
+            mame neogeo -skip_state_messages
+
+
 .. _mame-commandline-perf:
 
 Core Performance Options
