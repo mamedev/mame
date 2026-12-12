@@ -2641,6 +2641,18 @@ end
 
 ---------------------------------------------------
 --
+--@src/devices/machine/md8412.h,MACHINES["MD8412"] = true
+---------------------------------------------------
+
+if MACHINES["MD8412"] then
+	files {
+		MAME_DIR .. "src/devices/machine/md8412.cpp",
+		MAME_DIR .. "src/devices/machine/md8412.h",
+	}
+end
+
+---------------------------------------------------
+--
 --@src/devices/machine/mdcr.h,MACHINES["MDCR"] = true
 ---------------------------------------------------
 
