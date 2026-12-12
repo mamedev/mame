@@ -242,6 +242,12 @@ static const struct {
 };
 static constexpr u8 NUM_MASKABLE_IRQS = sizeof(tmp95c063_irq_vector_map) / 3;
 
+// The prescaler divides fc/4: phiT1 = fc/8, phiT4 = fc/32, phiT16 = fc/128, phiT256 = fc/2048
+static constexpr int PRESCALE_T1   = 3;
+static constexpr int PRESCALE_T4   = 5;
+static constexpr int PRESCALE_T16  = 7;
+static constexpr int PRESCALE_T256 = 11;
+
 void tmp95c063_device::tlcs900_handle_timers()
 {
 	// TODO: implement timers 4-7
@@ -249,7 +255,7 @@ void tmp95c063_device::tlcs900_handle_timers()
 	uint32_t  old_pre = m_timer_pre;
 
 	/* Is the pre-scaler active */
-	if (BIT(m_t8run, 7))
+	if (BIT(m_t16run, 7))
 		m_timer_pre += m_cycles;
 
 	/* Timer 0 */
@@ -260,51 +266,64 @@ void tmp95c063_device::tlcs900_handle_timers()
 		case 0x00:  /* TIO */
 			break;
 		case 0x01:  /* T1 */
-			m_timer_change[0] += (m_timer_pre >> 7) - (old_pre >> 7);
+			m_timer_change[0] += (m_timer_pre >> PRESCALE_T1) - (old_pre >> PRESCALE_T1);
 			break;
 		case 0x02:  /* T4 */
-			m_timer_change[0] += (m_timer_pre >> 9) - (old_pre >> 9);
+			m_timer_change[0] += (m_timer_pre >> PRESCALE_T4) - (old_pre >> PRESCALE_T4);
 			break;
 		case 0x03:  /* T16 */
-			m_timer_change[0] += (m_timer_pre >> 11) - (old_pre >> 11);
+			m_timer_change[0] += (m_timer_pre >> PRESCALE_T16) - (old_pre >> PRESCALE_T16);
 			break;
 		}
 
 		for (; m_timer_change[0] > 0; m_timer_change[0]--)
 		{
 			m_timer_8[0] += 1;
-			if (m_timer_8[0] == m_t8_reg[0])
+			if ((m_t8_mode[0] & 0xc0) == 0x40)
+			{
+				/* In 16bit timer mode timer 1 counts timer 0 overflows and both clear when both match */
+				if (m_timer_8[0] == 0 && BIT(m_t8run, 1))
+				{
+					m_timer_8[1] += 1;
+				}
+
+				if (m_timer_8[0] == m_t8_reg[0] && m_timer_8[1] == m_t8_reg[1])
+				{
+					m_timer_8[0] = 0;
+					m_timer_8[1] = 0;
+					m_int_reg[INTET01] |= 0x80;
+					m_check_irqs = 1;
+				}
+			}
+			else if (m_timer_8[0] == m_t8_reg[0])
 			{
 				if (BIT(m_t8run, 1) && (m_t8_mode[0] & 0x0c) == 0x00)
 				{
 					m_timer_change[1] += 1;
 				}
 
-				/* In 16bit timer mode the timer should not be reset */
-				if ((m_t8_mode[0] & 0xc0) != 0x40)
-				{
-					m_timer_8[0] = 0;
-					m_int_reg[INTET01] |= 0x08;
-				}
+				m_timer_8[0] = 0;
+				m_int_reg[INTET01] |= 0x08;
+				m_check_irqs = 1;
 			}
 		}
 	}
 
 	/* Timer 1 */
-	if (BIT(m_t8run, 1))
+	if (BIT(m_t8run, 1) && (m_t8_mode[0] & 0xc0) != 0x40)
 	{
 		switch ((m_t8_mode[0] >> 2) & 0x03)
 		{
 		case 0x00:  /* TO0TRG */
 			break;
 		case 0x01:  /* T1 */
-			m_timer_change[1] += (m_timer_pre >> 7) - (old_pre >> 7);
+			m_timer_change[1] += (m_timer_pre >> PRESCALE_T1) - (old_pre >> PRESCALE_T1);
 			break;
 		case 0x02:  /* T16 */
-			m_timer_change[1] += (m_timer_pre >> 11) - (old_pre >> 11);
+			m_timer_change[1] += (m_timer_pre >> PRESCALE_T16) - (old_pre >> PRESCALE_T16);
 			break;
 		case 0x03:  /* T256 */
-			m_timer_change[1] += (m_timer_pre >> 15) - (old_pre >> 15);
+			m_timer_change[1] += (m_timer_pre >> PRESCALE_T256) - (old_pre >> PRESCALE_T256);
 			break;
 		}
 
@@ -315,16 +334,11 @@ void tmp95c063_device::tlcs900_handle_timers()
 			{
 				m_timer_8[1] = 0;
 				m_int_reg[INTET01] |= 0x80;
+				m_check_irqs = 1;
 
 				if (BIT(m_t8_invert[0], 1))
 				{
 					//tlcs900_change_tff(1, FF_INVERT);
-				}
-
-				/* In 16bit timer mode also reset timer 0 */
-				if ((m_t8_mode[0] & 0xc0) == 0x40)
-				{
-					m_timer_8[0] = 0;
 				}
 			}
 		}
@@ -335,53 +349,67 @@ void tmp95c063_device::tlcs900_handle_timers()
 	{
 		switch (m_t8_mode[1] & 0x03)
 		{
-		case 0x00:  /* invalid */
+		case 0x00:  /* TI2 */
+			break;
 		case 0x01:  /* T1 */
-			m_timer_change[2] += (m_timer_pre >> 7) - (old_pre >> 7);
+			m_timer_change[2] += (m_timer_pre >> PRESCALE_T1) - (old_pre >> PRESCALE_T1);
 			break;
 		case 0x02:  /* T4 */
-			m_timer_change[2] += (m_timer_pre >> 9) - (old_pre >> 9);
+			m_timer_change[2] += (m_timer_pre >> PRESCALE_T4) - (old_pre >> PRESCALE_T4);
 			break;
 		case 0x03:  /* T16 */
-			m_timer_change[2] += (m_timer_pre >> 11) - (old_pre >> 11);
+			m_timer_change[2] += (m_timer_pre >> PRESCALE_T16) - (old_pre >> PRESCALE_T16);
 			break;
 		}
 
 		for (; m_timer_change[2] > 0; m_timer_change[2]--)
 		{
 			m_timer_8[2] += 1;
-			if (m_timer_8[2] == m_t8_reg[2])
+			if ((m_t8_mode[1] & 0xc0) == 0x40)
+			{
+				/* In 16bit timer mode timer 3 counts timer 2 overflows and both clear when both match */
+				if (m_timer_8[2] == 0 && BIT(m_t8run, 3))
+				{
+					m_timer_8[3] += 1;
+				}
+
+				if (m_timer_8[2] == m_t8_reg[2] && m_timer_8[3] == m_t8_reg[3])
+				{
+					m_timer_8[2] = 0;
+					m_timer_8[3] = 0;
+					m_int_reg[INTET23] |= 0x80;
+					m_check_irqs = 1;
+				}
+			}
+			else if (m_timer_8[2] == m_t8_reg[2])
 			{
 				if (BIT(m_t8run, 3) && (m_t8_mode[1] & 0x0c) == 0x00)
 				{
 					m_timer_change[3] += 1;
 				}
 
-				/* In 16bit timer mode the timer should not be reset */
-				if ((m_t8_mode[1] & 0xc0) != 0x40)
-				{
-					m_timer_8[2] = 0;
-					m_int_reg[INTET23] |= 0x08;
-				}
+				m_timer_8[2] = 0;
+				m_int_reg[INTET23] |= 0x08;
+				m_check_irqs = 1;
 			}
 		}
 	}
 
 	/* Timer 3 */
-	if (BIT(m_t8run, 3))
+	if (BIT(m_t8run, 3) && (m_t8_mode[1] & 0xc0) != 0x40)
 	{
 		switch ((m_t8_mode[1] >> 2) & 0x03)
 		{
 		case 0x00:  /* TO2TRG */
 			break;
 		case 0x01:  /* T1 */
-			m_timer_change[3] += (m_timer_pre >> 7) - (old_pre >> 7);
+			m_timer_change[3] += (m_timer_pre >> PRESCALE_T1) - (old_pre >> PRESCALE_T1);
 			break;
 		case 0x02:  /* T16 */
-			m_timer_change[3] += (m_timer_pre >> 11) - (old_pre >> 11);
+			m_timer_change[3] += (m_timer_pre >> PRESCALE_T16) - (old_pre >> PRESCALE_T16);
 			break;
 		case 0x03:  /* T256 */
-			m_timer_change[3] += (m_timer_pre >> 15) - (old_pre >> 15);
+			m_timer_change[3] += (m_timer_pre >> PRESCALE_T256) - (old_pre >> PRESCALE_T256);
 			break;
 		}
 
@@ -392,16 +420,11 @@ void tmp95c063_device::tlcs900_handle_timers()
 			{
 				m_timer_8[3] = 0;
 				m_int_reg[INTET23] |= 0x80;
+				m_check_irqs = 1;
 
 				if (BIT(m_t8_invert[1], 5))
 				{
 					//tlcs900_change_tff(3, FF_INVERT);
-				}
-
-				/* In 16bit timer mode also reset timer 2 */
-				if ((m_t8_mode[1] & 0xc0) == 0x40)
-				{
-					m_timer_8[2] = 0;
 				}
 			}
 		}
@@ -921,6 +944,9 @@ uint8_t tmp95c063_device::t16run_r()
 
 void tmp95c063_device::t16run_w(uint8_t data)
 {
+	if (!BIT(data, 7))
+		m_timer_pre = 0;
+
 	m_t16run = data;
 }
 

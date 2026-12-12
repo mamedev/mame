@@ -6955,7 +6955,7 @@ void namcoss23_gmen_state::gmen(machine_config &config)
 	m_vpx->sda_callback().set(FUNC(namcoss23_gmen_state::vpx_i2c_sdao_w));
 	m_vpx->vref_callback().set_inputline(m_sh2, 4);
 
-	MD8412B_S23(config, m_firewire);
+	MD8412B_S23(config, m_firewire, 24.576_MHz_XTAL);
 	m_firewire->int_callback().set_inputline(m_sh2, 8);
 }
 

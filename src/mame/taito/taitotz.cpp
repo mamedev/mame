@@ -100,14 +100,15 @@ PCB Layout
 TYPE ZERO MOTHER PCB
 K11X0878A
 J1100365A
-K11X0951A (Sticker)
+K11X0951A (Sticker for Raizin Ping Pong)
+K11X0878A JC101 MOTHER PCB (Sticker for Battle Gear 2)
 |-----------------------------------------------------------|
-|   D4811650 D4811650 D4811650 D4811650 D4811650  E87-02.IC6|
-|   D4811650 D4811650 D4811650                              |
+|   D4811650 D4811650 D4811650 D4811650 D4811650  E87-02.IC6(RPP)
+|   D4811650 D4811650 D4811650                    E68-05.IC6(BG2)
 |                                                           |
 |G                                     M54V25632            |
-|                        |-----------|            E87-01.IC5|
-|   AD8073               | TAITO     |                      |
+|                        |-----------|            E87-01.IC5(RPP)
+|   AD8073               | TAITO     |            E68-04.IC5(BG2)
 |                        | TCG020AGP | M54V25632            |
 |        HY57V161610     |           |                      |
 |   ADV7120KP30          |           |                      |
@@ -120,12 +121,18 @@ K11X0951A (Sticker)
 |               QS5V991          (E68-06)                   |
 |            66.6667MHz                                     |
 |                                  |-------|M51955A         |
-|                                  |       |      |-------| |
-|                                  |IDT7024|      |PPC603E| |
-|                                  |       |      |       | |
-|                                  |-------|      |-------| |
-|                                                           |
+|XXXXXXXXXXXXXXXXXXXXXXXXXXXX      |       |      |-------| |
+|           24.576MHz       X      |IDT7024|      |PPC603E| |
+|P1    VR1                  X      |       |      |       | |
+|          MD8402A  MD8412A X      |-------|      |-------| |
+|P0                         X                               |
 |-----------------------------------------------------------|
+Notes:
+      X - This area only populated on Battle Gear 2 or other games with network linking.
+    VR1 - 5K multi-turn fine adjustment potentiometer (3106-series)
+MD8402A - Fuji MD8402A IEEE 1394 'Firewire' Physical Channel Interface IC (TQFP100)
+MD8412A - Fuji MD8412A IEEE 1394 'Firewire' Link Layer Controller IC (TQFP100)
+  P0/P1 - Firewire Connectors
 
 
 TYPE ZERO DAUGHTER PCB
@@ -133,18 +140,20 @@ K9100745A
 J9100491A
 RIZINGPINGPONG K91J0905A (Sticker)
 RIZINGPINGPONG M43J0775A (Sticker)
+BATTLE GEAR 2 M43J0756A (Sticker)
+BATTLE GEAR 2 K91J0813A (Sticker)
 |-----------------------------------------------------------|
-|RESET_SW  5.5V        RTC64613                             |
-|          SUPERCAP  MB3790               F14-02.IC15       |
+|RESET_SW  5.5V        RTC64613           E87-04.IC15(BG2)  |
+|          SUPERCAP  MB3790               F14-02.IC15(RPP)  |
 |DS14C239              LC3564                               |
-|                                         F14-01.IC14       |
-|        IDC40       LC321664                               |
+|                                         F14-01.IC14(RPP)  |
+|        IDC40       LC321664             E87-03.IC14(BG2)  |
 |TD62064                                               20MHz|
 |          TOSHIBA            IDT7133         MN1020819     |
 |          TMP95C063                          (E68-01)      |
 |                     PAL16V8                               |
-|                     (E68-03)  25MHz XC9572                |
-|                                             HY5118164     |
+|                     (E68-03)  25MHz  XC9572               |
+|                                      (E68-02)   HY5118164 |
 |             3.686MHz                                      |
 |                                                           |
 |C        SN74S1057                                         |
@@ -160,13 +169,43 @@ RIZINGPINGPONG M43J0775A (Sticker)
 |-----------------------------------------------------------|
 Notes:
       Connectors C (daughter) and G (main) join to filter board
-      IDC40 - IDE HDD connector for Quantum Fireball LCT 4.3AT LA04A011 Rev 01-A
-              Serial number 691934013492 DGPXX
-              Sticker on HDD reads.....
-              4.3GB QUANTUM
-              QML04300LA-A
-              RIZING PING PONG EXP
-              M9005557A VER. 2.01O  (note '01O' is slightly scratched and could be incorrect)
+      IDC40 - IDE HDD connector for HDD
+              Raizin Ping Pong:
+                               Quantum Fireball LCT 4.3AT LA04A011 Rev 01-A
+                               Serial number 691934013492 DGPXX
+                               Taito Stickers on HDD reads.....
+                               4.3GB QUANTUM
+                               QML04300LA-A
+
+                               RIZING PING PONG EXP
+                               M9005557A VER. 2.01O  (note '01O' is slightly scratched and could be incorrect)
+
+                 Battle Gear 2:
+                               Fujitsu MPE3064AT
+                               Serial number 05076277   DATE 2000-01
+                               Taito Stickers on HDD reads.....
+                               6.4GB FUJITSU
+                               MPE3064AT
+
+                               BATTLE GEAR 2
+                               M9005023A VER.2.04J
+
+Filter Board
+------------
+TYPE ZERO FILTER PCB
+K91X0746A
+J9100492A
+
+     IP - 4 Pin HDD Power Input Connector
+     HD - Connector for HDD Power Output (to inside of metal box)
+      P - 10 Pin Connector for Power Input
+      V - 6 Pin Connector for Video Red, Green, Blue, Sync (24kHz), Ground
+    G/C - Connectors joining to main boards
+     G1 - Multi-pin Cable Connector (for all controls)
+      S - Red/White RCA Audio Jacks (unamplified audio output)
+RS1/RS2 - 9 Pin Serial Connectors
+  P0/P1 - Cut-Out Slot for Firewire Connector Access
+      B - 2 Pin Connector
 
 
 */
@@ -179,6 +218,7 @@ Notes:
 #include "cpu/powerpc/ppc.h"
 #include "cpu/tlcs900/tmp95c063.h"
 #include "machine/mb8421.h"
+#include "machine/md8412.h"
 #include "machine/nvram.h"
 #include "sound/zsg2.h"
 #include "video/poly.h"
@@ -227,7 +267,7 @@ Notes:
 
     0x40080400...0x400807fc: PPC Interrupt handler table for TLCS900 interrupts (called from 0x4002ea80)
         0x40080440 (0x10): 0x4003b274       (0xfc06f7 on TLCS sets 0x1000)
-        0x400804c0 (0x30): 0x4003f1e4       (INT1 handler on TLCS sets 0x3010)  (comms, could be IEEE1394)
+        0x400804c0 (0x30): 0x4003f1e4       (INT1 handler on TLCS sets 0x3010)  (IEEE1394 link interrupt)
         0x40080500 (0x40): 0x4002ed94       (debug/trace)
         0x40080504 (0x41): 0x4002ede4       (debug/break)
         0x40080540 (0x50): 0x4003c21c                                                           0x5001: sets 0x00000001 in 0x40049c58
@@ -249,12 +289,12 @@ Notes:
         0x5020:            0x4003bbec()                             Write RTC
         0x6000:            ?                                        Backup RAM Read. Address in io_shared[0x1d00].
         0x6010:            ?                                        Backup RAM Write. Address in io_shared[0x1d00].
-        0x7000:            0x4003d1c4()
-        0x7001:            0x4003d28c()
-        0x7002:            0x4003d4ac()
-        0x7003:            0x4003d508()
-        0x7004:            0x4003d554()
-        0x7005:            0x4003d168()
+        0x7000:            0x4003d1c4()                             Coin counter setup and enable. Settings in io_shared[0x1900...]
+        0x7001:            0x4003d28c()                             Coin counter disable
+        0x7002:            0x4003d4ac()                             Use credits
+        0x7003:            0x4003d508()                             Use credits, variant of 0x7002
+        0x7004:            0x4003d554()                             Copy the coin and credit state to io_shared[0x1900...]
+        0x7005:            0x4003d168()                             Clear credits
         0x8000:            ?                                        Used by vibration (force feedback?) on pwrshovl
         0x9100:            ?                                        Dendego3 speedometer and brake meter. io_shared[0x1c3c] = speed, io_shared[0x1c3e] = brake
         0xa000:            ?                                        Used by vibration (force feedback?) on pwrshovl
@@ -615,19 +655,21 @@ protected:
 	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
+	void ppc603e_mem(address_map &map) ATTR_COLD;
+
+	required_device<ppc_device> m_maincpu;
+	required_device<tmp95c063_device> m_iocpu;
+
 private:
 	static constexpr bool ENABLE_DEBUG_PRINTS = false;
 	static constexpr bool ENABLE_DEBUG_RAM = false;
 
 	void landhigh_tlcs900h_mem(address_map &map) ATTR_COLD;
-	void ppc603e_mem(address_map &map) ATTR_COLD;
 	void tlcs900h_mem(address_map &map) ATTR_COLD;
 	void sound_map(address_map &map) ATTR_COLD;
 	void zsg2_map(address_map &map) ATTR_COLD;
 
 	void ppc_common_w(offs_t offset, u16 data, u16 mem_mask);
-	u64 ieee1394_r(offs_t offset, u64 mem_mask = ~0);
-	void ieee1394_w(offs_t offset, u64 data, u64 mem_mask = ~0);
 
 	void dump_video_ram();
 	u32 screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
@@ -654,8 +696,6 @@ private:
 	void init_sound_boot() ATTR_COLD;
 	void init_taitotz_152();
 
-	required_device<ppc_device> m_maincpu;
-	required_device<tmp95c063_device> m_iocpu;
 	optional_device<mn1020819_device> m_soundcpu;
 	optional_device<zsg2_device> m_zsg2;
 	required_device<idt7024_device> m_dpram;
@@ -683,6 +723,23 @@ private:
 	u32 m_reg105 = 0;
 
 	std::unique_ptr<taitotz_renderer> m_renderer;
+};
+
+class batlgear_state : public taitotz_state
+{
+public:
+	batlgear_state(const machine_config &mconfig, device_type type, const char *tag)
+		: taitotz_state(mconfig, type, tag),
+		m_md8412(*this, "md8412")
+	{
+	}
+
+	void batlgear(machine_config &config) ATTR_COLD;
+
+private:
+	void batlgear_ppc603e_mem(address_map &map) ATTR_COLD;
+
+	required_device<md8412_device> m_md8412;
 };
 
 class taitotz_renderer : public poly_manager<float, taitotz_polydata, 6>
@@ -1982,20 +2039,6 @@ void taitotz_state::video_fifo_w(offs_t offset, u64 data, u64 mem_mask)
 	}
 }
 
-u64 taitotz_state::ieee1394_r(offs_t offset, u64 mem_mask)
-{
-	if (offset == 4)
-	{
-		return ~0ULL;
-	}
-
-	return 0;
-}
-
-void taitotz_state::ieee1394_w(offs_t offset, u64 data, u64 mem_mask)
-{
-}
-
 // The sender polls until the receiver writes zero to the mailbox. Interleave
 // the CPUs during that exchange so the next disk request can start promptly.
 void taitotz_state::interleave_mailbox()
@@ -2027,9 +2070,8 @@ void taitotz_state::ppc_common_w(offs_t offset, u16 data, u16 mem_mask)
 					m_dpram->peek(0x1c18 / 2), m_dpram->peek(0x1c1a / 2));
 		}
 
-		// HACK: fake the TMP's replies to some commands. 4000, 4001 and 4004 are sound
-		// commands, faked only for raizpinj, which runs without the sound CPU because
-		// the sound program on its disk is damaged.
+		// HACK: fake the TMP's replies to sound commands 4000, 4001 and 4004 for raizpinj,
+		// which runs without the sound CPU because the sound program on its disk is damaged.
 		if (!m_soundcpu && tlcs_cmd == 0x4001)
 		{
 			m_dpram->right_w(0xfff, 0);
@@ -2038,12 +2080,6 @@ void taitotz_state::ppc_common_w(offs_t offset, u16 data, u16 mem_mask)
 		}
 		else if (!m_soundcpu && (tlcs_cmd == 0x4004 || tlcs_cmd == 0x4000))
 		{
-			m_dpram->right_w(0xfff, 0);
-			m_dpram->right_w(0xffe, m_dpram->peek(0xffe)); // INTL
-		}
-		else if (tlcs_cmd == 0x7004)
-		{
-			// this command seems to turn off interrupts on TLCS...
 			m_dpram->right_w(0xfff, 0);
 			m_dpram->right_w(0xffe, m_dpram->peek(0xffe)); // INTL
 		}
@@ -2103,10 +2139,15 @@ void taitotz_state::ppc603e_mem(address_map &map)
 	map(0x00000000, 0x0000001f).rw(FUNC(taitotz_state::video_chip_r), FUNC(taitotz_state::video_chip_w));
 	map(0x10000000, 0x1000001f).rw(FUNC(taitotz_state::video_fifo_r), FUNC(taitotz_state::video_fifo_w));
 	map(0x40000000, 0x40ffffff).ram().share("work_ram");                // Work RAM
-	map(0xa4000000, 0xa40000ff).rw(FUNC(taitotz_state::ieee1394_r), FUNC(taitotz_state::ieee1394_w));       // IEEE1394 network
 	map(0xa8000000, 0xa8003fff).umask64(0x0000ffff0000ffff).r(m_dpram, FUNC(idt7024_device::left_r)).w(FUNC(taitotz_state::ppc_common_w));   // Common RAM (with TLCS-900)
 	map(0xac000000, 0xac0fffff).rom().region("user1", 0);               // Apparently this should be flash ROM read/write access
 	map(0xfff00000, 0xffffffff).rom().region("user1", 0);
+}
+
+void batlgear_state::batlgear_ppc603e_mem(address_map &map)
+{
+	ppc603e_mem(map);
+	map(0xa4000000, 0xa400006f).m(m_md8412, FUNC(md8412_device::map));  // IEEE 1394 link, only the Battle Gear games have it
 }
 
 void taitotz_state::tlcs_common_w(offs_t offset, u16 data, u16 mem_mask)
@@ -2199,7 +2240,7 @@ u16 taitotz_state::tlcs_ide1_r(offs_t offset)
 // 0xfc0120:    NMI             -
 // 0xfc0120:    INTWD           -
 // 0xfc0122:    INT0            PPC communication
-// 0xfc0137:    INT1            IEEE1394?
+// 0xfc0137:    INT1            IEEE1394
 // 0xfc013c:    INT2            IDE
 // 0xfc0141:    INT3            VBlank? Drives a counter on PPC side
 // 0xfc0146:    INT4            -
@@ -2803,6 +2844,16 @@ void taitotz_state::landhigh(machine_config &config)
 	m_iocpu->set_addrmap(AS_PROGRAM, &taitotz_state::landhigh_tlcs900h_mem);
 }
 
+void batlgear_state::batlgear(machine_config &config)
+{
+	taitotz_sound(config);
+	m_maincpu->set_addrmap(AS_PROGRAM, &batlgear_state::batlgear_ppc603e_mem);
+
+	// the games wait for the link to come up, alone on the bus or not, before they accept Start
+	MD8412(config, m_md8412, 24.576_MHz_XTAL);
+	m_md8412->int_callback().set_inputline(m_iocpu, TLCS900_INT1);
+}
+
 
 void taitotz_state::init_sound_boot()
 {
@@ -3168,12 +3219,12 @@ ROM_END
 
 
 GAME( 1999, taitotz,   0,        taitotz,       taitotz,  taitotz_state, empty_init,     ROT0, "Taito", "Type Zero BIOS", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_IS_BIOS_ROOT )
-GAME( 1999, batlgear,  taitotz,  taitotz_sound, batlgr2,  taitotz_state, init_batlgear,  ROT0, "Taito", "Battle Gear (VER.2.40A)", MACHINE_NOT_WORKING | MACHINE_NODEVICE_LAN )
+GAME( 1999, batlgear,  taitotz,  batlgear,      batlgr2,  batlgear_state, init_batlgear, ROT0, "Taito", "Battle Gear (VER.2.40A)", MACHINE_NOT_WORKING | MACHINE_NODEVICE_LAN )
 GAME( 1999, landhigh,  taitotz,  landhigh,      landhigh, taitotz_state, init_landhigh,  ROT0, "Taito", "Landing High Japan (VER.2.01OK, single monitor)", MACHINE_NOT_WORKING )
 GAME( 1999, landhigha, landhigh, landhigh,      landhigh, taitotz_state, init_landhigha, ROT0, "Taito", "Landing High Japan (VER.2.02O)", MACHINE_NOT_WORKING ) // instruments on sub monitor, requires sub monitor-compatible board
 GAME( 1999, pwrshovl,  taitotz,  taitotz_sound, pwrshovl, taitotz_state, init_pwrshovl,  ROT0, "Taito", "Power Shovel ni Norou!! - Power Shovel Simulator (VER.2.07J)", MACHINE_NOT_WORKING ) // 1999/8/5 19:13:35
-GAME( 2000, batlgr2,   taitotz,  taitotz_sound, batlgr2,  taitotz_state, init_batlgr2,   ROT0, "Taito", "Battle Gear 2 (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_NODEVICE_LAN )
-GAME( 2000, batlgr2a,  batlgr2,  taitotz_sound, batlgr2,  taitotz_state, init_batlgr2a,  ROT0, "Taito", "Battle Gear 2 (VER.2.01J, Side by Side conversion)", MACHINE_NOT_WORKING | MACHINE_NODEVICE_LAN ) // "BATTLE GEAR2(S)" on test menu
+GAME( 2000, batlgr2,   taitotz,  batlgear,      batlgr2,  batlgear_state, init_batlgr2,  ROT0, "Taito", "Battle Gear 2 (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_NODEVICE_LAN )
+GAME( 2000, batlgr2a,  batlgr2,  batlgear,      batlgr2,  batlgear_state, init_batlgr2a, ROT0, "Taito", "Battle Gear 2 (VER.2.01J, Side by Side conversion)", MACHINE_NOT_WORKING | MACHINE_NODEVICE_LAN ) // "BATTLE GEAR2(S)" on test menu
 GAME( 2000, dendego3,  taitotz,  taitotz_sound, dendego3, taitotz_state, init_dendego3,  ROT0, "Taito", "Densha de GO 3! Tsukin-hen (VER.2.03J)", MACHINE_NOT_WORKING ) // 2001/01/27 09:52:56
 GAME( 2001, styphp,    taitotz,  taitotz_sound, styphp,   taitotz_state, init_styphp,    ROT0, "Taito", "Stunt Typhoon Plus (VER.2.04J)", MACHINE_NOT_WORKING )
 GAME( 2002, raizpin,   taitotz,  taitotz_sound, taitotz,  taitotz_state, init_raizpin,   ROT0, "Taito", "Raizin Ping Pong (VER.2.01O)", MACHINE_NOT_WORKING )
