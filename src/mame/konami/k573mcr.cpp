@@ -127,8 +127,10 @@ void k573mcr_device::write_rxd(int state)
 
 void k573mcr_device::controller_set_port(uint32_t port_no)
 {
-	m_controllers->write_dtr(!!port_no);
-	m_controllers->write_dtr(!port_no);
+	// deselect, then select the port (this resets the interface of the controller)
+	m_controllers->write_dtr(1);
+	m_controllers->write_slot(port_no ? 1 : 0);
+	m_controllers->write_dtr(0);
 }
 
 uint8_t k573mcr_device::controller_port_send_byte(uint8_t data)
