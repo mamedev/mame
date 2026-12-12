@@ -228,9 +228,16 @@ TIMER_CALLBACK_MEMBER(nes_jy_typea_device::irq_timer_tick)
 	irq_clock(false, 0);
 }
 
-void nes_jy_typea_device::scanline_irq(int scanline, bool vblank, bool blanked)
+// IRQ mode 1 counts PPU A12 rising edges (no MMC3-like filtering). We approximate them in the
+// hblank of every rendered line (visible lines and pre-render), when the sprite pattern fetches
+// happen. Games use the 3-bit prescaler (8 rises = 1 count) to get one count per scanline, like
+// an MMC3.
+void nes_jy_typea_device::hblank_irq(int scanline, bool vblank, bool blanked)
 {
-	if (scanline < ppu2c0x_device::BOTTOM_VISIBLE_SCANLINE)
+	if (vblank || blanked)
+		return;
+
+	for (int i = 0; i < 8; i++)
 		irq_clock(blanked, 1);
 }
 
