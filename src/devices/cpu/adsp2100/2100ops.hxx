@@ -563,9 +563,15 @@ inline void adsp21xx_device::modify_address(uint32_t ireg, uint32_t mreg)
 	uint32_t i = m_i[ireg];
 	uint32_t l = m_l[ireg];
 
-	i = (i + m_m[mreg]) & 0x3fff;
-	if (i < base) i += l;
-	else if (i >= base + l) i -= l;
+	// the DAG adds the signed modifier first and wraps by the length after; masking to 14 bits
+	// first sends a step below a buffer based at 0 to the top of memory instead of its end
+	int32_t n = int32_t(i) + m_m[mreg];
+	if (l != 0)
+	{
+		if (n < int32_t(base)) n += l;
+		else if (n >= int32_t(base + l)) n -= l;
+	}
+	i = uint32_t(n) & 0x3fff;
 	m_i[ireg] = i;
 }
 
@@ -591,9 +597,13 @@ inline void adsp21xx_device::data_write_dag1(uint32_t op, int32_t val)
 	else
 		data_write(i, val);
 
-	i = (i + m_m[mreg]) & 0x3fff;
-	if (i < base) i += l;
-	else if (i >= base + l) i -= l;
+	int32_t n = int32_t(i) + m_m[mreg];
+	if (l != 0)
+	{
+		if (n < int32_t(base)) n += l;
+		else if (n >= int32_t(base + l)) n -= l;
+	}
+	i = uint32_t(n) & 0x3fff;
 
 	m_i[ireg] = i;
 }
@@ -616,9 +626,13 @@ inline uint32_t adsp21xx_device::data_read_dag1(uint32_t op)
 	else
 		res = data_read(i);
 
-	i = (i + m_m[mreg]) & 0x3fff;
-	if (i < base) i += l;
-	else if (i >= base + l) i -= l;
+	int32_t n = int32_t(i) + m_m[mreg];
+	if (l != 0)
+	{
+		if (n < int32_t(base)) n += l;
+		else if (n >= int32_t(base + l)) n -= l;
+	}
+	i = uint32_t(n) & 0x3fff;
 	m_i[ireg] = i;
 
 	return res;
@@ -634,9 +648,13 @@ inline void adsp21xx_device::data_write_dag2(uint32_t op, int32_t val)
 
 	data_write(i, val);
 
-	i = (i + m_m[mreg]) & 0x3fff;
-	if (i < base) i += l;
-	else if (i >= base + l) i -= l;
+	int32_t n = int32_t(i) + m_m[mreg];
+	if (l != 0)
+	{
+		if (n < int32_t(base)) n += l;
+		else if (n >= int32_t(base + l)) n -= l;
+	}
+	i = uint32_t(n) & 0x3fff;
 	m_i[ireg] = i;
 }
 
@@ -651,9 +669,13 @@ inline uint32_t adsp21xx_device::data_read_dag2(uint32_t op)
 
 	uint32_t res = data_read(i);
 
-	i = (i + m_m[mreg]) & 0x3fff;
-	if (i < base) i += l;
-	else if (i >= base + l) i -= l;
+	int32_t n = int32_t(i) + m_m[mreg];
+	if (l != 0)
+	{
+		if (n < int32_t(base)) n += l;
+		else if (n >= int32_t(base + l)) n -= l;
+	}
+	i = uint32_t(n) & 0x3fff;
 	m_i[ireg] = i;
 
 	return res;
@@ -673,9 +695,13 @@ inline void adsp21xx_device::pgm_write_dag2(uint32_t op, int32_t val)
 
 	program_write(i, (val << 8) | m_px);
 
-	i = (i + m_m[mreg]) & 0x3fff;
-	if (i < base) i += l;
-	else if (i >= base + l) i -= l;
+	int32_t n = int32_t(i) + m_m[mreg];
+	if (l != 0)
+	{
+		if (n < int32_t(base)) n += l;
+		else if (n >= int32_t(base + l)) n -= l;
+	}
+	i = uint32_t(n) & 0x3fff;
 	m_i[ireg] = i;
 }
 
@@ -693,9 +719,13 @@ inline uint32_t adsp21xx_device::pgm_read_dag2(uint32_t op)
 	m_px = res;
 	res >>= 8;
 
-	i = (i + m_m[mreg]) & 0x3fff;
-	if (i < base) i += l;
-	else if (i >= base + l) i -= l;
+	int32_t n = int32_t(i) + m_m[mreg];
+	if (l != 0)
+	{
+		if (n < int32_t(base)) n += l;
+		else if (n >= int32_t(base + l)) n -= l;
+	}
+	i = uint32_t(n) & 0x3fff;
 	m_i[ireg] = i;
 
 	return res;
@@ -1385,7 +1415,7 @@ void adsp21xx_device::mac_op_mr(uint32_t op)
 	int8_t shift = (m_mstat & MSTAT_INTEGER) ? 0 : 1;
 	int32_t xop = BIT(op, 8, 3);
 	int32_t yop = BIT(op, 11, 2);
-	int32_t temp;
+	int64_t temp;
 	int64_t res;
 
 	switch (BIT(op, 13, 4))  //JB
@@ -1397,7 +1427,7 @@ void adsp21xx_device::mac_op_mr(uint32_t op)
 			// X * Y (RND)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = (int64_t)temp;
 #if 0
 			if ((res & 0xffff) == 0x8000) res &= ~((uint64_t)0x10000);
@@ -1413,7 +1443,7 @@ void adsp21xx_device::mac_op_mr(uint32_t op)
 			// MR + X * Y (RND)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 #if 0
 			if ((res & 0xffff) == 0x8000) res &= ~((uint64_t)0x10000);
@@ -1429,7 +1459,7 @@ void adsp21xx_device::mac_op_mr(uint32_t op)
 			// MR - X * Y (RND)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 #if 0
 			if ((res & 0xffff) == 0x8000) res &= ~((uint64_t)0x10000);
@@ -1445,84 +1475,84 @@ void adsp21xx_device::mac_op_mr(uint32_t op)
 			// X * Y (SS)       Clear when y = 0
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x05:
 			// X * Y (SU)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_UNSIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x06:
 			// X * Y (US)
 			xop = MAC_GETXREG_UNSIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x07:
 			// X * Y (UU)
 			xop = MAC_GETXREG_UNSIGNED(xop);
 			yop = MAC_GETYREG_UNSIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x08:
 			// MR + X * Y (SS)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x09:
 			// MR + X * Y (SU)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_UNSIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x0a:
 			// MR + X * Y (US)
 			xop = MAC_GETXREG_UNSIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x0b:
 			// MR + X * Y (UU)
 			xop = MAC_GETXREG_UNSIGNED(xop);
 			yop = MAC_GETYREG_UNSIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x0c:
 			// MR - X * Y (SS)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		case 0x0d:
 			// MR - X * Y (SU)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_UNSIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		case 0x0e:
 			// MR - X * Y (US)
 			xop = MAC_GETXREG_UNSIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		case 0x0f:
 			// MR - X * Y (UU)
 			xop = MAC_GETXREG_UNSIGNED(xop);
 			yop = MAC_GETYREG_UNSIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		default:
@@ -1547,7 +1577,7 @@ void adsp21xx_device::mac_op_mr_xop(uint32_t op)
 {
 	int8_t shift = (m_mstat & MSTAT_INTEGER) ? 0 : 1;
 	int32_t xop = BIT(op, 8, 3);
-	int32_t temp;
+	int64_t temp;
 	int64_t res;
 
 	switch (BIT(op, 13, 4))  //JB
@@ -1558,7 +1588,7 @@ void adsp21xx_device::mac_op_mr_xop(uint32_t op)
 		case 0x01:
 			// X * Y (RND)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = (int64_t)temp;
 #if 0
 			if ((res & 0xffff) == 0x8000) res &= ~((uint64_t)0x10000);
@@ -1573,7 +1603,7 @@ void adsp21xx_device::mac_op_mr_xop(uint32_t op)
 		case 0x02:
 			// MR + X * Y (RND)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 #if 0
 			if ((res & 0xffff) == 0x8000) res &= ~((uint64_t)0x10000);
@@ -1588,7 +1618,7 @@ void adsp21xx_device::mac_op_mr_xop(uint32_t op)
 		case 0x03:
 			// MR - X * Y (RND)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 #if 0
 			if ((res & 0xffff) == 0x8000) res &= ~((uint64_t)0x10000);
@@ -1603,73 +1633,73 @@ void adsp21xx_device::mac_op_mr_xop(uint32_t op)
 		case 0x04:
 			// X * Y (SS)       Clear when y = 0
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x05:
 			// X * Y (SU)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x06:
 			// X * Y (US)
 			xop = MAC_GETXREG_UNSIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x07:
 			// X * Y (UU)
 			xop = MAC_GETXREG_UNSIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x08:
 			// MR + X * Y (SS)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x09:
 			// MR + X * Y (SU)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x0a:
 			// MR + X * Y (US)
 			xop = MAC_GETXREG_UNSIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x0b:
 			// MR + X * Y (UU)
 			xop = MAC_GETXREG_UNSIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x0c:
 			// MR - X * Y (SS)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		case 0x0d:
 			// MR - X * Y (SU)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		case 0x0e:
 			// MR - X * Y (US)
 			xop = MAC_GETXREG_UNSIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		case 0x0f:
 			// MR - X * Y (UU)
 			xop = MAC_GETXREG_UNSIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		default:
@@ -1695,7 +1725,7 @@ void adsp21xx_device::mac_op_mf(uint32_t op)
 	int8_t shift = (m_mstat & MSTAT_INTEGER) ? 0 : 1;
 	int32_t xop = BIT(op, 8, 3);
 	int32_t yop = BIT(op, 11, 2);
-	int32_t temp;
+	int64_t temp;
 	int64_t res;
 
 	switch (BIT(op, 13, 4))  //JB
@@ -1707,7 +1737,7 @@ void adsp21xx_device::mac_op_mf(uint32_t op)
 			// X * Y (RND)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = (int64_t)temp;
 #if 0
 			if ((res & 0xffff) == 0x8000) res &= ~((uint64_t)0x10000);
@@ -1723,7 +1753,7 @@ void adsp21xx_device::mac_op_mf(uint32_t op)
 			// MR + X * Y (RND)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 #if 0
 			if ((res & 0xffff) == 0x8000) res &= ~((uint64_t)0x10000);
@@ -1739,7 +1769,7 @@ void adsp21xx_device::mac_op_mf(uint32_t op)
 			// MR - X * Y (RND)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 #if 0
 			if ((res & 0xffff) == 0x8000) res &= ~((uint64_t)0x10000);
@@ -1755,84 +1785,84 @@ void adsp21xx_device::mac_op_mf(uint32_t op)
 			// X * Y (SS)       Clear when y = 0
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x05:
 			// X * Y (SU)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_UNSIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x06:
 			// X * Y (US)
 			xop = MAC_GETXREG_UNSIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x07:
 			// X * Y (UU)
 			xop = MAC_GETXREG_UNSIGNED(xop);
 			yop = MAC_GETYREG_UNSIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x08:
 			// MR + X * Y (SS)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x09:
 			// MR + X * Y (SU)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_UNSIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x0a:
 			// MR + X * Y (US)
 			xop = MAC_GETXREG_UNSIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x0b:
 			// MR + X * Y (UU)
 			xop = MAC_GETXREG_UNSIGNED(xop);
 			yop = MAC_GETYREG_UNSIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x0c:
 			// MR - X * Y (SS)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		case 0x0d:
 			// MR - X * Y (SU)
 			xop = MAC_GETXREG_SIGNED(xop);
 			yop = MAC_GETYREG_UNSIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		case 0x0e:
 			// MR - X * Y (US)
 			xop = MAC_GETXREG_UNSIGNED(xop);
 			yop = MAC_GETYREG_SIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		case 0x0f:
 			// MR - X * Y (UU)
 			xop = MAC_GETXREG_UNSIGNED(xop);
 			yop = MAC_GETYREG_UNSIGNED(yop);
-			temp = (xop * yop) << shift;
+			temp = (int64_t(xop) * yop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		default:
@@ -1854,7 +1884,7 @@ void adsp21xx_device::mac_op_mf_xop(uint32_t op)
 {
 	int8_t shift = (m_mstat & MSTAT_INTEGER) ? 0 : 1;
 	int32_t xop = BIT(op, 8, 3);
-	int32_t temp;
+	int64_t temp;
 	int64_t res;
 
 	switch (BIT(op, 13, 4))  //JB
@@ -1865,7 +1895,7 @@ void adsp21xx_device::mac_op_mf_xop(uint32_t op)
 		case 0x01:
 			// X * Y (RND)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = (int64_t)temp;
 #if 0
 			if ((res & 0xffff) == 0x8000) res &= ~((uint64_t)0x10000);
@@ -1880,7 +1910,7 @@ void adsp21xx_device::mac_op_mf_xop(uint32_t op)
 		case 0x02:
 			// MR + X * Y (RND)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 #if 0
 			if ((res & 0xffff) == 0x8000) res &= ~((uint64_t)0x10000);
@@ -1895,7 +1925,7 @@ void adsp21xx_device::mac_op_mf_xop(uint32_t op)
 		case 0x03:
 			// MR - X * Y (RND)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 #if 0
 			if ((res & 0xffff) == 0x8000) res &= ~((uint64_t)0x10000);
@@ -1910,73 +1940,73 @@ void adsp21xx_device::mac_op_mf_xop(uint32_t op)
 		case 0x04:
 			// X * Y (SS)       Clear when y = 0
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x05:
 			// X * Y (SU)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x06:
 			// X * Y (US)
 			xop = MAC_GETXREG_UNSIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x07:
 			// X * Y (UU)
 			xop = MAC_GETXREG_UNSIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = (int64_t)temp;
 			break;
 		case 0x08:
 			// MR + X * Y (SS)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x09:
 			// MR + X * Y (SU)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x0a:
 			// MR + X * Y (US)
 			xop = MAC_GETXREG_UNSIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x0b:
 			// MR + X * Y (UU)
 			xop = MAC_GETXREG_UNSIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr + (int64_t)temp;
 			break;
 		case 0x0c:
 			// MR - X * Y (SS)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		case 0x0d:
 			// MR - X * Y (SU)
 			xop = MAC_GETXREG_SIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		case 0x0e:
 			// MR - X * Y (US)
 			xop = MAC_GETXREG_UNSIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		case 0x0f:
 			// MR - X * Y (UU)
 			xop = MAC_GETXREG_UNSIGNED(xop);
-			temp = (xop * xop) << shift;
+			temp = (int64_t(xop) * xop) << shift;
 			res = m_core.mr.mr - (int64_t)temp;
 			break;
 		default:
