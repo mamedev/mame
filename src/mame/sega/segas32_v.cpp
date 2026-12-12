@@ -219,6 +219,7 @@ void segas32_state::device_start()
 
 	m_vblank_end_int_timer = timer_alloc(FUNC(segas32_state::end_of_vblank_int), this);
 	m_update_sprites_timer = timer_alloc(FUNC(segas32_state::update_sprites), this);
+	m_sprite_list_timer = timer_alloc(FUNC(segas32_state::sprite_list_resume), this);
 
 	/* allocate a copy of spriteram in 32-bit format */
 	m_spriteram_32bit = std::make_unique<uint32_t[]>(0x20000/4);
@@ -287,6 +288,13 @@ void segas32_state::device_start()
 	save_item(NAME(m_system32_displayenable));
 	save_item(NAME(m_system32_tilebank_external));
 	save_item(NAME(m_sprite_render_count));
+	save_item(NAME(m_sprite_list_waiting));
+	save_item(NAME(m_sprite_list_num));
+	save_item(NAME(m_sprite_list_entries));
+	save_item(NAME(m_sprite_list_xoffs));
+	save_item(NAME(m_sprite_list_yoffs));
+	save_item(NAME(m_sprite_list_clip));
+	save_item(NAME(m_sprite_list_budget));
 	save_item(NAME(m_sprite_control_latched));
 	save_item(NAME(m_sprite_control));
 	save_pointer(NAME(m_spriteram_32bit), 0x20000/4);
@@ -464,6 +472,9 @@ uint16_t segas32_state::spriteram_r(offs_t offset)
 void segas32_state::spriteram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	COMBINE_DATA(&m_spriteram[offset]);
+	/* a sprite list waiting on this entry looks at it again a line later */
+	if (m_sprite_list_waiting == 1 && (offset >> 3) == (m_sprite_list_num & 0x1fff))
+		m_sprite_list_timer->adjust(m_screen->scan_period());
 	m_spriteram_32bit[offset >> 1] =
 		((m_spriteram[offset |  1] >> 8 ) & 0x000000ff) |
 		((m_spriteram[offset |  1] << 8 ) & 0x0000ff00) |
@@ -1358,6 +1369,9 @@ void segas32_state::sprite_erase_buffer()
 
 void segas32_state::sprite_swap_buffers()
 {
+	/* a list still drawing is finished first */
+	sprite_finish_list();
+
 	/* swap between the two sprite buffers */
 	std::swap(m_layer_data[MIXER_LAYER_SPRITES].bitmap, m_layer_data[MIXER_LAYER_SPRITES_2].bitmap);
 	std::swap(m_layer_data[MIXER_LAYER_SPRITES].transparent, m_layer_data[MIXER_LAYER_SPRITES_2].transparent);
@@ -1681,30 +1695,95 @@ bail:
 
 void segas32_state::sprite_render_list()
 {
-	int xoffs = 0, yoffs = 0;
-	int numentries = 0;
-	int spritenum = 0;
+	/* the offsets are kept from the last list (airescue's title: every other list doesn't set them) */
+	sprite_finish_list();
+	m_sprite_list_waiting = 0;
+	m_sprite_list_num = 0;
+	m_sprite_list_entries = 0;
+	const int32_t clip[8] = { 0, BIT(m_sprite_control_latched[0x0c/2], 0) ? 415 : 319, 0, 223, 0, -1, 0, -1 };
+	std::copy(std::begin(clip), std::end(clip), std::begin(m_sprite_list_clip));
+	sprite_run_list(false);
+}
 
+
+/*
+    The sprite engine reads the list as it draws: a jump to itself makes it wait there
+    until the CPU changes that entry (airescue's title builds a list behind a jump to
+    itself and lets the engine go on a frame later; the helicopters flicker otherwise).
+    It goes on from there, a line after that entry is written, into the same buffer, at
+    its drawing speed: the CPU writes the rest of the list behind it (airescue writes the
+    helicopter's body a line after its rotor; read at once, the body is the last one, out
+    of step with the rotor). Lists are drawn at once otherwise.
+*/
+TIMER_CALLBACK_MEMBER(segas32_state::sprite_list_resume)
+{
+	if (m_sprite_list_waiting == 1)
+	{
+		uint16_t const *const entry = &m_spriteram[8 * (m_sprite_list_num & 0x1fff)];
+		if ((entry[0] >> 14) == 2 && (entry[0] & 0x1fff) == (m_sprite_list_num & 0x1fff))
+			return;
+		m_sprite_list_budget = 0;
+	}
+	else if (m_sprite_list_waiting != 2)
+		return;
+
+	/* draw for a line, or wait until there's time again */
+	m_sprite_list_budget += SPRITE_PIXELS_PER_LINE;
+	if (m_sprite_list_budget > 0)
+	{
+		m_sprite_list_waiting = 0;
+		sprite_run_list(true);
+	}
+	else
+		m_sprite_list_waiting = 2;
+	if (m_sprite_list_waiting == 2)
+		m_sprite_list_timer->adjust(m_screen->scan_period());
+}
+
+
+void segas32_state::sprite_finish_list()
+{
+	if (m_sprite_list_waiting != 2)
+		return;
+	m_sprite_list_timer->reset();
+	m_sprite_list_waiting = 0;
+	sprite_run_list(false);
+}
+
+
+void segas32_state::sprite_run_list(bool timed)
+{
 	auto profile = g_profiler.start(PROFILER_USER2);
-
-//  logerror("----\n");
 
 	/* compute the outer clip */
 	rectangle outerclip(0, BIT(m_sprite_control_latched[0x0c/2], 0) ? 415 : 319, 0, 223);
 
-	/* initialize the cliprects */
-	rectangle clipin(outerclip);
-	rectangle clipout(0, -1, 0, -1);
+	/* the cliprects and offsets so far */
+	int32_t *const c = m_sprite_list_clip;
+	rectangle clipin(c[0], c[1], c[2], c[3]);
+	rectangle clipout(c[4], c[5], c[6], c[7]);
+	int xoffs = m_sprite_list_xoffs, yoffs = m_sprite_list_yoffs;
+	int spritenum = m_sprite_list_num;
 
 	/* now draw */
-	while (numentries++ < 0x20000/16)
+	while (!m_sprite_list_waiting && m_sprite_list_entries < 0x20000/16)
 	{
+		/* out of time for this line (sprite_list_resume) */
+		if (timed && m_sprite_list_budget <= 0)
+		{
+			m_sprite_list_waiting = 2;
+			break;
+		}
+		m_sprite_list_entries++;
+
 		/* top two bits are a command */
 		uint16_t const *const sprite = &m_spriteram[8 * (spritenum & 0x1fff)];
 		switch (sprite[0] >> 14)
 		{
 			/* command 0 = draw sprite */
 			case 0:
+				if (timed)
+					m_sprite_list_budget -= (sprite[2] & 0x3ff) * (sprite[3] & 0x3ff);
 				spritenum += 1 + draw_one_sprite(sprite, xoffs, yoffs, clipin, clipout);
 				break;
 
@@ -1741,15 +1820,29 @@ void segas32_state::sprite_render_list()
 					yoffs = util::sext(sprite[1], 12);
 					xoffs = util::sext(sprite[2], 12);
 				}
+
+				/* a jump to itself: wait there until the CPU changes it (sprite_list_resume) */
+				if ((sprite[0] & 0x1fff) == (spritenum & 0x1fff))
+				{
+					m_sprite_list_waiting = 1;
+					m_sprite_list_entries--;
+				}
 				spritenum = sprite[0] & 0x1fff;
 				break;
 
 			/* command 3 = done */
 			case 3:
-				numentries = 0x20000/16;
+				m_sprite_list_entries = 0x20000/16;
 				break;
 		}
 	}
+
+	/* keep where it got to */
+	m_sprite_list_num = spritenum;
+	m_sprite_list_xoffs = xoffs;
+	m_sprite_list_yoffs = yoffs;
+	c[0] = clipin.min_x; c[1] = clipin.max_x; c[2] = clipin.min_y; c[3] = clipin.max_y;
+	c[4] = clipout.min_x; c[5] = clipout.max_x; c[6] = clipout.min_y; c[7] = clipout.max_y;
 }
 
 
