@@ -482,12 +482,21 @@ void swp00_device::envelope_block::clear()
 	m_attack_level = 0;
 	m_decay_speed = 0;
 	m_decay_level = 0;
+	m_next_decay_speed = 0;
+	m_next_decay_level = 0;
+	m_release_state = NOT_RELEASED;
 	m_envelope_level = 0xfff;
 	m_envelope_mode = DECAY_DONE;
 }
 
 void swp00_device::envelope_block::keyon()
 {
+	if(m_release_state == DECAY_PENDING) {
+		m_decay_speed = m_next_decay_speed;
+		m_decay_level = m_next_decay_level;
+	}
+	m_release_state = NOT_RELEASED;
+
 	if(m_decay_speed & 0x80) {
 		// Immediate release
 		m_envelope_level = 0;
@@ -608,23 +617,48 @@ void swp00_device::envelope_block::attack_level_w(u8 data)
 
 u8 swp00_device::envelope_block::decay_speed_r() const
 {
-	return m_decay_speed;
+	return m_release_state == DECAY_PENDING ? m_next_decay_speed : m_decay_speed;
 }
 
 void swp00_device::envelope_block::decay_speed_w(u8 data)
 {
-	m_decay_speed = data;
-	if(data & 0x80)
+	// After a release, normal decay settings are for the next key on.
+	// The QY70 damps a channel, writes all its registers, then keys it
+	// on later when the element has a key on delay.  If the note ends
+	// before that the key on never comes, and the channel must stay
+	// silent.
+	if(data & 0x80) {
 		m_envelope_mode = DECAY;
+		m_release_state = RELEASED;
+	} else if(m_release_state != NOT_RELEASED) {
+		if(m_release_state == RELEASED) {
+			m_next_decay_level = m_decay_level;
+			m_release_state = DECAY_PENDING;
+		}
+		m_next_decay_speed = data;
+		return;
+	}
+	m_decay_speed = data;
 }
 
 u8 swp00_device::envelope_block::decay_level_r() const
 {
-	return m_decay_level;
+	return m_release_state == DECAY_PENDING ? m_next_decay_level : m_decay_level;
 }
 
 void swp00_device::envelope_block::decay_level_w(u8 data)
 {
+	if(m_release_state == DECAY_PENDING) {
+		m_next_decay_level = data;
+		return;
+	}
+
+	// A new target restarts a decay that had reached the old one.
+	// Releases write the speed (with bit 7) then the target, and when
+	// the voice was already at its sustain level the decay is done
+	// before the target arrives.
+	if(m_envelope_mode == DECAY_DONE && data != m_decay_level)
+		m_envelope_mode = DECAY;
 	m_decay_level = data;
 }
 
@@ -1158,6 +1192,9 @@ void swp00_device::device_start()
 	save_item(STRUCT_MEMBER(m_envelope, m_attack_level));
 	save_item(STRUCT_MEMBER(m_envelope, m_decay_speed));
 	save_item(STRUCT_MEMBER(m_envelope, m_decay_level));
+	save_item(STRUCT_MEMBER(m_envelope, m_next_decay_speed));
+	save_item(STRUCT_MEMBER(m_envelope, m_next_decay_level));
+	save_item(STRUCT_MEMBER(m_envelope, m_release_state));
 	save_item(STRUCT_MEMBER(m_envelope, m_envelope_level));
 	save_item(STRUCT_MEMBER(m_envelope, m_envelope_mode));
 
