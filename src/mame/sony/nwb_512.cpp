@@ -45,9 +45,14 @@
 
 DEFINE_DEVICE_TYPE(NWB_512, nwb_512_device, "nwb_512", "Sony NWB-512 monochrome framebuffer")
 
+namespace
+{
 // The framebuffer font is only rendered properly if bit 5 is set.
 // This might be some kind of ID or revision flag for the Kanji ROM (or the framebuffer as a whole).
-nwb_512_device::nwb_512_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>(mconfig, NWB_512, tag, owner, clock, 2048, 2048, 0x20),
+constexpr uint8_t NWB512_STATUS_BASE = 0x20;
+} // namespace
+
+nwb_512_device::nwb_512_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>(mconfig, NWB_512, tag, owner, clock, 2048, 2048, NWB512_STATUS_BASE),
 																											 m_nwp_512d(*this, "nwp_512d")
 {
 }
@@ -64,48 +69,6 @@ void nwb_512_device::map(address_map &map)
 	map(0xa0000, 0xa0003).noprw(); // Unknown, possibly planemask on multiplanar graphics cards with the same ROP engine
 
 	map(0xc0000, 0xfffff).rom().region("krom", 0);
-}
-
-void nwb_512_device::device_start()
-{
-	// TODO: move this to base class, only add unique stuff from this class (if any)
-	save_item(NAME(m_state.ctrl));
-
-	save_item(NAME(m_state.destination_x));
-	save_item(NAME(m_state.current_destination_x));
-	save_item(NAME(m_state.destination_y));
-
-	save_item(NAME(m_state.source_x));
-	save_item(NAME(m_state.current_source_x));
-	save_item(NAME(m_state.source_y));
-
-	save_item(NAME(m_state.limit_x));
-	save_item(NAME(m_state.limit_y));
-	save_item(NAME(m_state.rop_function));
-
-	// Status
-	save_item(NAME(m_state.req));
-	save_item(NAME(m_state.exec));
-
-	// Configuration flags
-	save_item(NAME(m_state.x_direction));
-	save_item(NAME(m_state.y_direction));
-	save_item(NAME(m_state.row_fill));
-	save_item(NAME(m_state.fb_read));
-	save_item(NAME(m_state.fb_write));
-	save_item(NAME(m_state.pixel_mode));
-
-	// Internal state
-	save_item(NAME(m_state.shift));
-	save_item(NAME(m_state.carry));
-	save_item(NAME(m_state.source_words_per_row));
-	save_item(NAME(m_state.dest_words_per_row));
-	save_item(NAME(m_state.source_words_left));
-	save_item(NAME(m_state.dest_words_left));
-	save_item(NAME(m_state.mask1));
-	save_item(NAME(m_state.mask2));
-	save_item(NAME(m_state.prime));
-	save_item(NAME(m_state.prime_pending));
 }
 
 void nwb_512_device::device_add_mconfig(machine_config &config)
@@ -305,8 +268,8 @@ void nwb_512_device::reset_state()
 ROM_START(nwb_512)
 // NWB-512 Kanji ROM
 ROM_REGION32_BE(0x40000, "krom", 0)
-ROM_LOAD16_BYTE("hn62301ap-aa1.ic128", 0x0000, 0x20000, CRC(3eaa0dbc) SHA1(9c4e66cc122fd60963f51649c945cdfc39f230eb))
-ROM_LOAD16_BYTE("hn62301ap-aa2.ic127", 0x0001, 0x20000, CRC(b8705af7) SHA1(915333f082ecbfee512f1166fc38d9dd29dcaf26))
+	ROM_LOAD16_BYTE("hn62301ap-aa1.ic128", 0x0000, 0x20000, CRC(3eaa0dbc) SHA1(9c4e66cc122fd60963f51649c945cdfc39f230eb))
+	ROM_LOAD16_BYTE("hn62301ap-aa2.ic127", 0x0001, 0x20000, CRC(b8705af7) SHA1(915333f082ecbfee512f1166fc38d9dd29dcaf26))
 ROM_END
 
 const tiny_rom_entry *nwb_512_device::device_rom_region() const

@@ -22,13 +22,9 @@ class news_cxd1029_family_device : public device_t
 	static_assert(PlaneCount >= 1 && PlaneCount <= 8);
 
 public:
-	auto vsync_irq_callback()
+	auto irq_callback()
 	{
-		return m_vsync_irq.bind();
-	}
-	auto command_irq_callback()
-	{
-		return m_command_irq.bind();
+		return m_irq.bind();
 	}
 
 protected:
@@ -41,8 +37,7 @@ protected:
 
 	const uint8_t STATUS_BASE;
 
-	devcb_write_line m_vsync_irq;
-	devcb_write_line m_command_irq;
+	devcb_write_line m_irq;
 
 	memory_share_array_creator<uint16_t, PlaneCount> m_vram;
 	optional_region_ptr<u16> m_kanji_rom;
@@ -78,10 +73,10 @@ protected:
 		bool req = false;  // FB executing op
 		bool exec = false; // FB executing command
 
-		bool vsync = false;            // VSync active latch
-		bool vsync_irq = false;        // VSync IRQ triggered
-		bool command_complete = false; // Command completed latch
-		bool command_irq = false;      // Command complete IRQ triggered
+		bool vsync = false;            // VSync active
+		bool vsync_irq = false;        // VSync IRQ triggered (triggered on VSync rising edge)
+		bool command_complete = false; // Command completed
+		bool command_irq = false;      // Command complete IRQ triggered (triggered on exec falling edge)
 
 		// Configuration flags
 		bool x_direction = false; // true = left -> right
@@ -201,8 +196,7 @@ protected:
 																													 X_MAX(x_max),
 																													 Y_MAX(y_max),
 																													 STATUS_BASE(status_base),
-																													 m_vsync_irq(*this),
-																													 m_command_irq(*this),
+																													 m_irq(*this),
 																													 m_vram(*this, "vramp%u", 0U, X_MAX * Y_MAX / 8U, ENDIANNESS_BIG), // X_MAX * Y_MAX = total pixels per plane, divided by 8 bits/pix per byte gives plane size in bytes
 																													 m_kanji_rom(*this, finder_base::DUMMY_TAG)
 	{
@@ -239,7 +233,8 @@ protected:
 	void update_irq();
 	rgb_t current_dim_color(); // monochrome-only
 
-	void execute_with_planemask(std::function<void(plane_id)> operation)
+	template <typename F>
+	void execute_with_planemask(F &&operation)
 	{
 		for (plane_id plane = 0; plane < PlaneCount; ++plane)
 		{

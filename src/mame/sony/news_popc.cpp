@@ -43,9 +43,14 @@
 
 DEFINE_DEVICE_TYPE(NEWS_POPC, news_popc_device, "popc", "Sony popNEWS Color Framebuffer")
 
+namespace
+{
 // According to the doc, bit 6 = 1 means color framebuffer, but the kernel and ROM expect bit 7 to be 1 as well.
 // Bit 5, version, is 0 for DSC-008
-news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>(mconfig, NEWS_POPC, tag, owner, clock, 1024, 1024, 0xc0),
+constexpr uint8_t DSC008_STATUS_BASE = 0xc0;
+} // namespace
+
+news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>(mconfig, NEWS_POPC, tag, owner, clock, 1024, 1024, DSC008_STATUS_BASE),
 																												 m_nwp_515(*this, "nwp_515"),
 																												 m_ramdac(*this, "ramdac"),
 																												 m_crtc(*this, "crtc")
@@ -62,48 +67,6 @@ void news_popc_device::map(address_map &map)
 	map(0x28000, 0x2ffff).w(FUNC(news_popc_device::destination_w));
 	map(0x30000, 0x37fff).w(FUNC(news_popc_device::source_w));
 	map(0x38000, 0x3ffff).w(FUNC(news_popc_device::limit_w));
-}
-
-void news_popc_device::device_start()
-{
-	// TODO: move this to base class, only add unique stuff from this class (if any)
-	save_item(NAME(m_state.ctrl));
-
-	save_item(NAME(m_state.destination_x));
-	save_item(NAME(m_state.current_destination_x));
-	save_item(NAME(m_state.destination_y));
-
-	save_item(NAME(m_state.source_x));
-	save_item(NAME(m_state.current_source_x));
-	save_item(NAME(m_state.source_y));
-
-	save_item(NAME(m_state.limit_x));
-	save_item(NAME(m_state.limit_y));
-	save_item(NAME(m_state.rop_function));
-
-	// Status
-	save_item(NAME(m_state.req));
-	save_item(NAME(m_state.exec));
-
-	// Configuration flags
-	save_item(NAME(m_state.x_direction));
-	save_item(NAME(m_state.y_direction));
-	save_item(NAME(m_state.row_fill));
-	save_item(NAME(m_state.fb_read));
-	save_item(NAME(m_state.fb_write));
-	save_item(NAME(m_state.pixel_mode));
-
-	// Internal state
-	save_item(NAME(m_state.shift));
-	save_item(NAME(m_state.carry));
-	save_item(NAME(m_state.source_words_per_row));
-	save_item(NAME(m_state.dest_words_per_row));
-	save_item(NAME(m_state.source_words_left));
-	save_item(NAME(m_state.dest_words_left));
-	save_item(NAME(m_state.mask1));
-	save_item(NAME(m_state.mask2));
-	save_item(NAME(m_state.prime));
-	save_item(NAME(m_state.prime_pending));
 }
 
 void news_popc_device::device_add_mconfig(machine_config &config)
@@ -123,9 +86,8 @@ void news_popc_device::device_add_mconfig(machine_config &config)
 	HD6345(config, m_crtc, 64.0_MHz_XTAL / 16);
 	m_crtc->out_vsync_callback().set([this](int state)
 	{
-		if (state)
+		if (m_state.vsync != state)
 		{
-			// TODO: does this clear automatically? Probably not
 			m_state.vsync = state;
 			update_irq();
 		}
@@ -277,8 +239,8 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 	{
 	case 0x0: // Read Plane Register
 		// Based on the schematic, both reads and writes most likely write the "Read Plane Register" mentioned in section 3-9-8.
-		m_state.read_plane_register = target_plane;
-		LOGMASKED(LOG_ROP, "\tset read plane register -> 0x%x\n", target_plane);
+		m_state.read_plane_register = data & 0x7; // target_plane
+		LOGMASKED(LOG_ROP, "\tset read plane register -> 0x%x\n", m_state.read_plane_register);
 		break;
 	case 0x1: // ROP Function
 	{

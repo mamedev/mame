@@ -41,6 +41,45 @@
 template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
 {
+	save_item(NAME(m_state.ctrl));
+	save_item(NAME(m_state.destination_x));
+	save_item(NAME(m_state.current_destination_x));
+	save_item(NAME(m_state.destination_y));
+	save_item(NAME(m_state.source_x));
+	save_item(NAME(m_state.current_source_x));
+	save_item(NAME(m_state.source_y));
+	save_item(NAME(m_state.limit_x));
+	save_item(NAME(m_state.limit_y));
+	save_item(NAME(m_state.plane_mask));
+	save_item(NAME(m_state.read_plane_register));
+	save_item(NAME(m_state.rop_function));
+	save_item(NAME(m_state.rop_mask));
+	save_item(NAME(m_state.req));
+	save_item(NAME(m_state.exec));
+	save_item(NAME(m_state.vsync));
+	save_item(NAME(m_state.vsync_irq));
+	save_item(NAME(m_state.command_complete));
+	save_item(NAME(m_state.command_irq));
+	save_item(NAME(m_state.x_direction));
+	save_item(NAME(m_state.y_direction));
+	save_item(NAME(m_state.row_fill));
+	save_item(NAME(m_state.fb_read));
+	save_item(NAME(m_state.fb_write));
+	save_item(NAME(m_state.pixel_mode));
+	save_item(NAME(m_state.mask_active));
+	save_item(NAME(m_state.plane_copy));
+	save_item(NAME(m_state.source_is_rom));
+	save_item(NAME(m_state.shift));
+	save_item(NAME(m_state.source_words_per_row));
+	save_item(NAME(m_state.dest_words_per_row));
+	save_item(NAME(m_state.source_words_left));
+	save_item(NAME(m_state.dest_words_left));
+	save_item(NAME(m_state.mask1));
+	save_item(NAME(m_state.mask2));
+	save_item(NAME(m_state.pixel_data));
+	save_item(NAME(m_state.prime));
+	save_item(NAME(m_state.prime_pending));
+	save_item(NAME(m_state.carry));
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
@@ -189,7 +228,7 @@ template <news_rop_engine_type Engine, int PlaneCount>
 uint16_t news_cxd1029_family_device<Engine, PlaneCount>::status_r()
 {
 	return STATUS_BASE |
-		   (m_state.command_complete ? 0x10 : 0x0) |
+		   (m_state.command_irq ? 0x10 : 0x0) |
 		   (m_state.vsync_irq ? 0x8 : 0x0) |
 		   (m_state.vsync ? 0x4 : 0x0) |
 		   (m_state.exec ? 0x2 : 0x0) |
@@ -199,8 +238,6 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::status_r()
 template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::ctrl_w(uint16_t data)
 {
-	LOGMASKED(LOG_CTRL, "%s ctrl_w(0x%x)\n", machine().describe_context(), data);
-
 	const bool enabled = data & 0x1;
 	if (!enabled)
 	{
@@ -208,28 +245,30 @@ void news_cxd1029_family_device<Engine, PlaneCount>::ctrl_w(uint16_t data)
 	}
 
 	m_state.ctrl = data & 0xff;
-	if (!enabled)
-	{
-		LOGMASKED(LOG_CTRL, "\t\tReset");
-	}
-	else
-	{
-		// TODO: remove ROM from log message on CXD1029
-		LOGMASKED(LOG_CTRL, "\t\tROM %s, VSIRQ %s, ROPIRQ %s\n", m_state.ctrl & 0x2 ? "enabled" : "disabled", m_state.ctrl & 0x8 ? "enabled" : "disabled", m_state.ctrl & 0x10 ? "enabled" : "disabled");
-	}
 
-	// IRQ enable bits also clear their latches
 	if (!m_state.vsync_irq_enabled())
 	{
-		m_state.vsync = false;
+		m_state.vsync_irq = false;
 	}
 
 	if (!m_state.command_irq_enabled())
 	{
-		m_state.command_complete = false;
+		m_state.command_irq = false;
 	}
 
 	update_irq(); // IRQ enable bits might have changed
+
+	if (!enabled)
+	{
+		LOGMASKED(LOG_CTRL, "%s ctrl_w(0x%x): Reset\n", machine().describe_context(), data);
+	}
+	else
+	{
+		LOGMASKED(LOG_CTRL, "%s ctrl_w(0x%x): %s, VSIRQ %s, ROPIRQ%s\n", machine().describe_context(), data,
+				is_sblt() ? (m_state.kanji_rom_enabled() ? "ROM enabled" : "ROM disabled") : "",
+				m_state.vsync_irq_enabled() ? "enabled" : "disabled",
+				m_state.command_irq_enabled() ? "enabled" : "disabled");
+	}
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
@@ -238,6 +277,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::reset_state()
 	// The DSC-008 service manual does not elaborate on what is or isn't cleared on disable
 	// (and system behavior doesn't seem to care).
 	m_state = {};
+	update_irq();
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
@@ -609,18 +649,16 @@ void news_cxd1029_family_device<Engine, PlaneCount>::end_operation()
 template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::update_irq()
 {
-	const bool vsync_irq_state = m_state.vsync_irq_enabled() && m_state.vsync;
-	if (m_state.vsync_irq != vsync_irq_state)
-	{
-		m_state.vsync_irq = vsync_irq_state;
-		m_vsync_irq(m_state.vsync_irq);
-	}
+	static bool irq_latch = false;
 
-	const bool command_irq_state = m_state.command_irq_enabled() && m_state.command_complete;
-	if (m_state.command_irq != command_irq_state)
+	m_state.vsync_irq = m_state.vsync_irq_enabled() && m_state.vsync;
+	m_state.command_irq = m_state.command_irq_enabled() && m_state.command_complete;
+
+	const bool irq_state = m_state.vsync_irq || m_state.command_irq;
+	if (irq_latch != irq_state)
 	{
-		m_state.command_irq = command_irq_state;
-		m_command_irq(m_state.command_irq);
+		irq_latch = irq_state;
+		m_irq(irq_latch);
 	}
 }
 
