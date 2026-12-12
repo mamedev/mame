@@ -67,15 +67,15 @@ namespace {
 		, m_RE(*this, "RE", nlconst::magic(220e3))
 		, m_RG(*this, "RG", nlconst::magic(68e3))
 		, m_C3(*this, "C3", nlconst::magic(10e-6))
-		, m_VD(*this, "VD", nlconst::magic(0.45))       // CR1
+		, m_VD(*this, "VD", nlconst::magic(0.45)) // CR1
 		, m_VOH(*this, "VOH", nlconst::magic(3.7))
 		, m_VOL(*this, "VOL", nlconst::magic(0.15))
 		, m_REMIT(*this, "REMIT", nlconst::magic(10e3)) // R22
 		, m_RPOT(*this, "RPOT", nlconst::magic(62.5e3)) // MOTOR FREQ pot
-		, m_IS(*this, "IS", nlconst::magic(8.2e-15))    // Q1, VBE 0.6 V at 100 uA
+		, m_IS(*this, "IS", nlconst::magic(8.2e-15)) // Q1, VBE 0.6 V at 100 uA
 		, m_C5(*this, "C5", nlconst::magic(10e-9))
 		, m_R21(*this, "R21", nlconst::magic(10e3))
-		, m_VD2(*this, "VD2", nlconst::magic(0.4))      // CR2
+		, m_VD2(*this, "VD2", nlconst::magic(0.4)) // CR2
 		, m_VDIS(*this, "VDIS", nlconst::magic(0.1))
 		, m_target(*this, "m_target", nlconst::zero())
 		, m_VB(*this, "m_VB", nlconst::zero())
@@ -220,7 +220,7 @@ namespace {
 			const netlist_time_ext now(exec().time());
 			const double dt((now - m_t_last()).as_double());
 			if (dt > 0.0)
-				m_VB = static_cast<nl_fptype>(m_target() + (m_VB() - m_target()) * std::exp(-dt * node_g() / double(m_C3())));
+				m_VB = nl_fptype(m_target() + (m_VB() - m_target()) * std::exp(-dt * node_g() / double(m_C3())));
 			m_t_last = now;
 		}
 
@@ -240,7 +240,7 @@ namespace {
 			const double r[5] = { double(m_RA()), double(m_RB()), double(m_RC()), double(m_RD()), double(m_RE()) };
 			for (std::size_t i = 0; i < 5; i++)
 				num += (m_I[i]() ? m_VOH() : m_VOL()) / r[i];
-			return static_cast<nl_fptype>(num / node_g());
+			return nl_fptype(num / node_g());
 		}
 
 		// (VCC - VB) = VBE(I) + I * (R22 + RPOT), VBE from the diode equation
@@ -285,7 +285,7 @@ namespace {
 		{
 			gsl_Expects(at > exec().time());
 			m_pending_at = at;
-			const auto dt(static_cast<netlist_time::internal_type>((at - exec().time()).as_raw()));
+			const auto dt(netlist_time::internal_type((at - exec().time()).as_raw()));
 			const netlist_sig_t cur(m_T_I());
 			if (m_T.net().is_queued())
 				m_T.push(cur, netlist_time::zero());
@@ -296,7 +296,7 @@ namespace {
 		logic_input_t m_RESET;
 		logic_output_t m_Q;
 		logic_output_t m_T;
-		logic_input_t  m_T_I;
+		logic_input_t m_T_I;
 
 		param_fp_t m_VCC;
 		param_fp_t m_RA;

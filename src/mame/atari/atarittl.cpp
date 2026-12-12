@@ -565,14 +565,14 @@ double indy4_sound_device::attenuation(board_t const &bd)
 //  3 and 4).  The logic around them is in the netlist; this device takes its
 //  outputs, one set per speaker:
 //
-//    B9.8, B9.11, B8.12 --100K--+-- MOTOR I -- R122 10K --+
+//    B9.8, B9.11, B8TIE.Q --100K--+-- MOTOR I -- R122 10K --+   B8TIE.Q: B8 QA and QD wired together
 //    crunch buffer (C11.7) ------ R110 10K -----------------+-- S -- C62 0.1u --(-) \       +-- R105 10K -- M -- C54 1u --+
 //    FREE GAME TONE (MN1.6) ----- R123 56K -----------------+         7.5V (R111 | R112)   >----+                            |
 //    SCORE TONE (F3.8) ---------- R124 100K ----------------+                            (+)   ^  R109 10K pot             LM380 x50 -- C66 500u -- speaker
 //    screech (C11.14) ------------- R125 1M ---------------+
 //
 //  M is grounded by the open collector of L10.10 while ATTRACT is high.
-//  Speaker 2 has the same stage with K9.8, K9.11, K8.12, R56, its own
+//  Speaker 2 has the same stage with K9.8, K9.11, K8TIE.Q, R56, its own
 //  screech and crunch, muted by L10.4 in attract and in a one player game.
 //
 //  The LM324 is the inverting stage the drawing must mean: the sheet shows
@@ -608,7 +608,7 @@ public:
 	{
 		SIG_MOTOR0,     // B9.8 (K9.8):   7492 QC, motor clock /6, one clock high in three
 		SIG_MOTOR1,     // B9.11 (K9.11): 7492 QD, motor clock /6, square
-		SIG_MOTOR2,     // B8.12 (K8.12): 7490 QA, motor clock /4, square
+		SIG_MOTOR2,     // B8TIE.Q (K8TIE.Q): B8 (K8) QA and QD tied, L2 /5 pulse train gated by the 555 /4
 		SIG_FREE,       // MN1.6: FREE GAME TONE, speaker 1 only
 		SIG_SCORE,      // F3.8:  SCORE TONE, speaker 1 only
 		SIG_SCREECH,    // L10.12 (L10.2): 7406, high while there is a skid
@@ -1560,7 +1560,7 @@ void crashnsc_state::crashnsc(machine_config &config)
 	NETLIST_LOGIC_OUTPUT(config, "maincpu:" tag).set_params(net, "snd", &crashnscore_sound_device::input<channel, crashnscore_sound_device::signal>, "crashnscore_sound_device::input");
 	CNS_SOUND_OUTPUT("snd1motor0",  0, SIG_MOTOR0,  "B9.8")
 	CNS_SOUND_OUTPUT("snd1motor1",  0, SIG_MOTOR1,  "B9.11")
-	CNS_SOUND_OUTPUT("snd1motor2",  0, SIG_MOTOR2,  "B8.12")
+	CNS_SOUND_OUTPUT("snd1motor2",  0, SIG_MOTOR2,  "B8TIE.Q")
 	CNS_SOUND_OUTPUT("snd1free",    0, SIG_FREE,    "MN1.6")
 	CNS_SOUND_OUTPUT("snd1score",   0, SIG_SCORE,   "F3.8")
 	CNS_SOUND_OUTPUT("snd1screech", 0, SIG_SCREECH, "L10.12")
@@ -1568,7 +1568,7 @@ void crashnsc_state::crashnsc(machine_config &config)
 	CNS_SOUND_OUTPUT("snd1mute",    0, SIG_MUTE,    "L10.10")
 	CNS_SOUND_OUTPUT("snd2motor0",  1, SIG_MOTOR0,  "K9.8")
 	CNS_SOUND_OUTPUT("snd2motor1",  1, SIG_MOTOR1,  "K9.11")
-	CNS_SOUND_OUTPUT("snd2motor2",  1, SIG_MOTOR2,  "K8.12")
+	CNS_SOUND_OUTPUT("snd2motor2",  1, SIG_MOTOR2,  "K8TIE.Q")
 	CNS_SOUND_OUTPUT("snd2screech", 1, SIG_SCREECH, "L10.2")
 	CNS_SOUND_OUTPUT("snd2crash",   1, SIG_CRASHn,  "K5.8")
 	CNS_SOUND_OUTPUT("snd2mute",    1, SIG_MUTE,    "L10.4")
@@ -1620,7 +1620,7 @@ static INPUT_PORTS_START( crashnsc )
 	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_OTHER ) PORT_NAME("Barriers") PORT_CODE(KEYCODE_B) NETLIST_LOGIC_PORT_CHANGED("maincpu", "barrier")
 
 	PORT_START("DIPSW")
-	/* SW1: two-position slide switch on sheet 2, "1 PLAY"/"2 PLAY" engraved on the PCB */
+	/* S1: two-position slide switch on sheet 2, "1 PLAY"/"2 PLAY" engraved on the PCB */
 	PORT_DIPNAME( 0x01, 0x00, DEF_STR( Coinage ) ) PORT_DIPLOCATION("S1:1") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(crashnsc_state::options_changed), 0)
 		PORT_DIPSETTING(    0x00, DEF_STR( 1C_1C ) )
 		PORT_DIPSETTING(    0x01, DEF_STR( 1C_2C ) )

@@ -180,7 +180,7 @@ namespace {
 		{
 			gsl_Expects(at > exec().time());
 			m_pending_at = at;
-			const auto dt(static_cast<netlist_time::internal_type>((at - exec().time()).as_raw()));
+			const auto dt(netlist_time::internal_type((at - exec().time()).as_raw()));
 			const netlist_sig_t cur(m_T_I());
 			if (m_T.net().is_queued())
 				m_T.push(cur, netlist_time::zero());

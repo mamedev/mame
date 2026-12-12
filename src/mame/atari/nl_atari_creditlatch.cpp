@@ -52,7 +52,9 @@ namespace {
 		{
 			if (m_T_SW() <= nlconst::zero()
 				|| netlist_time::from_double(m_T_SW()) == netlist_time::zero())
+			{
 				plib::terminate("NETDEV_ATARI_CREDITLATCH: T_SW must be positive\n");
+			}
 		}
 
 		NETLIB_RESETI()
@@ -91,7 +93,7 @@ namespace {
 		void arm(netlist_time_ext at) noexcept
 		{
 			gsl_Expects(at > exec().time());
-			const auto dt(static_cast<netlist_time::internal_type>((at - exec().time()).as_raw()));
+			const auto dt(netlist_time::internal_type((at - exec().time()).as_raw()));
 			const netlist_sig_t cur(m_T_I());
 			if (m_T.net().is_queued())
 				m_T.push(cur, netlist_time::zero());

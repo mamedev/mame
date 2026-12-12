@@ -3,7 +3,6 @@
 /*
  *  nl_atari_creditstore.cpp
  *
- *
  *  NETDEV_ATARI_CREDITSTORE: the credit store of a station on the coin
  *  board of the Atari Indy 4 (coin board schematic; service manual 2.4.1).
  *
@@ -56,7 +55,9 @@ namespace {
 		{
 			if (m_T_COIN() <= nlconst::zero()
 				|| netlist_time::from_double(m_T_COIN()) == netlist_time::zero())
+			{
 				plib::terminate("NETDEV_ATARI_CREDITSTORE: T_COIN must be positive\n");
+			}
 		}
 
 		NETLIB_RESETI()
@@ -73,7 +74,9 @@ namespace {
 		{
 			const netlist_time_ext now(exec().time());
 			if (m_COIN())
+			{
 				m_due = netlist_time_ext();
+			}
 			else
 			{
 				m_due = now + netlist_time::from_double(m_T_COIN());
@@ -115,7 +118,7 @@ namespace {
 		void arm(netlist_time_ext at) noexcept
 		{
 			gsl_Expects(at > exec().time());
-			const auto dt(static_cast<netlist_time::internal_type>((at - exec().time()).as_raw()));
+			const auto dt(netlist_time::internal_type((at - exec().time()).as_raw()));
 			const netlist_sig_t cur(m_T_I());
 			if (m_T.net().is_queued())
 				m_T.push(cur, netlist_time::zero());

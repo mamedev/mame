@@ -337,7 +337,7 @@ namespace {
 			// the data of a skipped load has to be sampled before it is changed
 			if (m_skip)
 				wake_at(exec().time(), m_LOADQ());
-			m_abcd = static_cast<std::uint8_t>(m_ABCD());
+			m_abcd = std::uint8_t(m_ABCD());
 		}
 
 		// A1..A8 of the PROM
@@ -345,7 +345,7 @@ namespace {
 		{
 			std::uint8_t a = 0;
 			for (std::size_t i = 0; i < 8; i++)
-				a |= static_cast<std::uint8_t>(m_A1_8[i]() << i);
+				a |= std::uint8_t(m_A1_8[i]() << i);
 			if (a == m_addr_new)
 				return;
 			m_addr_new = a;
@@ -400,7 +400,9 @@ namespace {
 			if (m_CLK.is_state(logic_t::STATE_INP_LH) && (m_t_edge.var() < now)
 				&& ((m_t_clk_delay != netlist_time::zero()) ? (m_tc_at.var() != now)
 					: (m_CLK.net().next_scheduled_time() == now)))
+			{
 				live_edge(now);
+			}
 		}
 
 		// Listen to the clock again after a span of skipped edges. The edges
@@ -491,8 +493,8 @@ namespace {
 			else
 			{
 				n0 = m_abcd & 15;
-				n1 = static_cast<std::uint8_t>(m_LOAD1() & 15);
-				n2 = static_cast<std::uint8_t>(m_LOAD2() & 15);
+				n1 = std::uint8_t(m_LOAD1() & 15);
+				n2 = std::uint8_t(m_LOAD2() & 15);
 				h2 = true;
 			}
 			m_cnt0 = n0;
@@ -850,7 +852,7 @@ namespace {
 			// Cancel any later queued transition first so pushing the toggled
 			// level always schedules a wake at `at` even with
 			// avoid_noop_queue_pushes enabled.
-			const auto dt(static_cast<netlist_time::internal_type>((at - exec().time()).as_raw()));
+			const auto dt(netlist_time::internal_type((at - exec().time()).as_raw()));
 			const netlist_sig_t cur(ti());
 			if (t.net().is_queued())
 				t.push(cur, netlist_time::zero());

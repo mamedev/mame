@@ -35,15 +35,16 @@
     flag that lights up depends on the engine speed as on the board.
     The dividers B9/B8 (K9/K8) and the 7406 L10 are logic; the analog
     parts (summing, volume stage, screech, crunch, noise, LM380) are
-    the driver's sound device, which reads B9.8, B9.11, B8.12, L10.12,
-    B5.8, MN1.6, F3.8, L10.10 and K9.8, K9.11, K8.12, L10.2, K5.8,
-    L10.4. The FREQUENCY pots (250K) are the RPOT parameters of the
-    555s, 62.5K chosen: the manual gives no setting. M10 pin 4 sits on
-    2 PLAYER: the engine of car II only runs in a two player game. The
-    car II sound sheet is not in the scan: L10.1 holds the screech
-    capacitor of car II (the last free gate of the only 7406) and R4
-    mutes speaker 2 on ATTRACT or not 2 PLAYER (manual 3.4.24); the
-    rest follows the car I sheet.
+    the driver's sound device, which reads B9.8, B9.11, B8TIE.Q,
+    L10.12, B5.8, MN1.6, F3.8, L10.10 and K9.8, K9.11, K8TIE.Q, L10.2,
+    K5.8, L10.4. B8 QA (12) and QD (11) are wired together to R115 on
+    sheet 3 (K8 QA and QD to R51 on sheet 4); B8TIE and K8TIE (7408
+    gates) stand in for those wired ANDs. The FREQUENCY pots (R94/R13,
+    250K) are the RPOT parameters of the 555s, 62.5K chosen: the manual
+    gives no setting. M10 pin 4 sits on 2 PLAYER (sheet 4): the engine
+    of car II only runs in a two player game; L10.1/2 holds its screech
+    capacitor and R4.1..3 -> L10.3/4 mutes speaker 2 on ATTRACT or not
+    2 PLAYER (sheet 4, manual 3.4.24).
 **********************************************************************/
 
 #include "netlist/nl_dice_compat.h"
@@ -726,7 +727,7 @@ NETLIST_START(crashnscore)
 	#define _SHAPES      "K3", 9
 	#define _FLAGSn      "H3", 6
 	#define _FLAGS       "J3", 8
-	#define _BARRIORSn   "H3", 11
+	#define _BARRIERSn   "H3", 11
 	#define _SLICKSn     "H3", 3
 	#define _CARIPLUSSLICKS "J4", 11
 	#define _CARIIPLUSSLICKS "J4", 3
@@ -1020,7 +1021,7 @@ NETLIST_START(crashnscore)
 	CONNECTION("J7", 8, "J7", 12)
 	CONNECTION("J8", 11, "J7", 11)
 	CONNECTION(_Q, "J7", 13)
-	CONNECTION("H3", 11, "F3", 2)
+	CONNECTION(_BARRIERSn, "F3", 2)
 	CONNECTION("J7", 9, "F3", 1)
 	CONNECTION("F3", 3, "F4", 6)
 	CONNECTION("J7", 8, "F4", 5)
@@ -1794,10 +1795,10 @@ NETLIST_START(crashnscore)
 	CONNECTION("E10", 8, "D10", D)
 	CONNECTION(_SPEED5In, "D10", E)
 	// MF I buffered clocks both halves of the 7492 (divide by 2 and by 6);
-	// its QA clocks the first half of the 7490. The second half of the
-	// 7490 counts L2 and has no output on the board. ATTRACT resets both
-	// counters; the set-to-nine inputs of the 7490 sit on ground (tie-off
-	// above).
+	// its QA clocks the first half of the 7490 and L2 I clocks the second
+	// half. B8 QA (12) and QD (11) are wired together to R115 (sheet 3);
+	// B8TIE stands in for the wired AND. ATTRACT resets both counters; the
+	// set-to-nine inputs of the 7490 sit on ground (tie-off above).
 	CONNECTION(_MFI, "E10", 13)
 	CONNECTION("E10", 12, "B9", 14)
 	CONNECTION("E10", 12, "B9", 1)
@@ -1807,7 +1808,14 @@ NETLIST_START(crashnscore)
 	CONNECTION(_L2I, "B8", 1)
 	CONNECTION(_ATTRACT, "B8", 2)
 	CONNECTION(_ATTRACT, "B8", 3)
-	// car II, the same with N10, K9, K8
+	NET_REGISTER_DEV(TTL_7408_AND, B8TIE)
+	ALIAS(B8TIE.1, B8TIE.A) ALIAS(B8TIE.2, B8TIE.B) ALIAS(B8TIE.3, B8TIE.Q)
+	ALIAS(B8TIE.7, B8TIE.GND) ALIAS(B8TIE.14, B8TIE.VCC)
+	CONNECTION("B8", 12, "B8TIE", 1)
+	CONNECTION("B8", 11, "B8TIE", 2)
+	CONNECTION(VCC, "B8TIE", 14)
+	CONNECTION(GND, "B8TIE", 7)
+	// car II, the same with N10, K9, K8 and K8TIE (sheet 4)
 	CONNECTION(_SPEED1II, "N10", 3)
 	CONNECTION("N10", 4, "M10", A)
 	CONNECTION(_SPEED2II, "N10", 5)
@@ -1827,6 +1835,13 @@ NETLIST_START(crashnscore)
 	CONNECTION(_L2II, "K8", 1)
 	CONNECTION(_ATTRACT, "K8", 2)
 	CONNECTION(_ATTRACT, "K8", 3)
+	NET_REGISTER_DEV(TTL_7408_AND, K8TIE)
+	ALIAS(K8TIE.1, K8TIE.A) ALIAS(K8TIE.2, K8TIE.B) ALIAS(K8TIE.3, K8TIE.Q)
+	ALIAS(K8TIE.7, K8TIE.GND) ALIAS(K8TIE.14, K8TIE.VCC)
+	CONNECTION("K8", 12, "K8TIE", 1)
+	CONNECTION("K8", 11, "K8TIE", 2)
+	CONNECTION(VCC, "K8TIE", 14)
+	CONNECTION(GND, "K8TIE", 7)
 	// the 7406 L10: 13 and 1 hold the screech timing capacitors discharged
 	// while there is no skid; 11 and 3 ground the output of the volume
 	// stage, speaker 1 in attract, speaker 2 in attract and in a one

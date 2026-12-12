@@ -184,7 +184,7 @@ namespace {
 
 		std::uint8_t selected() const noexcept
 		{
-			return m_G() ? NONE : static_cast<std::uint8_t>(m_A() | (m_B() << 1) | (m_C() << 2));
+			return m_G() ? NONE : std::uint8_t(m_A() | (m_B() << 1) | (m_C() << 2));
 		}
 
 		void push_outputs(netlist_sig_t y)
