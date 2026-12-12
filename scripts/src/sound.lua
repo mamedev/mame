@@ -1701,6 +1701,18 @@ if SOUNDS["GB_SOUND"] then
 end
 
 ---------------------------------------------------
+-- Telephone handset
+--@src/devices/sound/phone_handset.h,SOUNDS["PHONE_HANDSET"] = true
+---------------------------------------------------
+
+if SOUNDS["PHONE_HANDSET"] then
+	files {
+		MAME_DIR .. "src/devices/sound/phone_handset.cpp",
+		MAME_DIR .. "src/devices/sound/phone_handset.h",
+	}
+end
+
+---------------------------------------------------
 -- PCD3311
 --@src/devices/sound/pcd3311.h,SOUNDS["PCD3311"] = true
 ---------------------------------------------------
