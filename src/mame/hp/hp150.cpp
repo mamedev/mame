@@ -278,8 +278,9 @@ private:
 	bool m_tpm_irq = false;                    // TPM acknowledge / NOCINT (IR4) pending
 	emu_timer *m_beep_off_timer = nullptr;
 	uint8_t m_cmos[0x100] = {};
-	// Video attribute latch (d30be, TRM p.4-8): D4 DISPON = alpha display on,
-	// D0 GREN = graphics display enable. Blink and cursor-shape bits (D3-D1) are not modelled.
+	// Video attribute latch (d30be, TRM p.4-8): D4 DISPON = alpha display on, D3 BLRT = blank blinking
+	// characters, D2 CBLRT = cursor blink, D1 BLOB = blob cursor, D0 GREN = graphics display enable.
+	// The firmware toggles BLRT and CBLRT; the cursor shows while CBLRT is set (checked against a real unit).
 	uint8_t m_vatt = 0;
 	uint8_t m_crtc_shadow[0x40] = {};          // CRT9007 register read-back (see crtc_r)
 	uint8_t m_kbd_resp[KBD_FIFO] = {};         // 8041 data byte FIFO
@@ -571,6 +572,7 @@ void hp150_state::machine_reset()
 	m_kbd_rep_timer->reset();
 	m_touch_last_col = m_touch_last_row = 0xff;   // a finger still held is reported again on its next move
 	m_tpm_irq = false;                              // TPM acknowledge flip-flop
+	m_vatt = 0;                                     // latch cleared by the reset line (TRM fig. A-8, U313)
 }
 
 // Keyboard: a host key press sends the 8041 key address of the HP 150 key at the same position.
@@ -651,6 +653,14 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 	if (!BIT(m_vatt, 4))
 		return 0;
 
+	// Text cursor: the firmware positions the CRT9007 hardware cursor via reg 0x18 (row) and
+	// reg 0x19 (column), and shows it while CBLRT is set. BLOB selects the cursor that inverts the cell,
+	// otherwise scan lines 13-14 are OR-ed with the dots (TRM p.3-29).
+	const bool cursor_on = BIT(m_vatt, 2);
+	const bool blob = BIT(m_vatt, 1);
+	const int cursor_row = m_crtc_shadow[0x18];
+	const int cursor_col = m_crtc_shadow[0x19];
+
 	constexpr uint32_t VSIZE = 0x3000;        // 12K alpha RAM
 	const uint16_t table_start = get_u16le(&m_crtc_shadow[0x0c]) & 0x3fff;
 	for (int row = 0; row < ALPHA_ROWS; row++)
@@ -660,6 +670,7 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 		// Row pointer = 14-bit word offset from d0000 (TRM section 7); bits 14-15 select
 		// double-height/width, unsupported by HP 150 HW.
 		const uint16_t cell = (m_vram[te] | (uint16_t(m_vram[teh]) << 8)) & 0x3fff; // row start, in cells
+		bool eol = false;
 		for (int col = 0; col < ALPHA_COLS; col++)
 		{
 			const uint32_t cb = (uint32_t(cell) * 2 + col * 2) % VSIZE;           // char byte of this cell
@@ -667,14 +678,18 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 			// Bit 7 of the character byte = end-of-line marker (TRM section 7,
 			// "Character Code Structure"): when set, the video hardware blanks the rest of the
 			// line. The firmware clears, scrolls and redraws by writing that marker.
-			if (raw & 0x80)
-				break;
-			const uint8_t code = raw & 0x7f;
+			eol = eol || (raw & 0x80);
+			const bool cursor_cell = cursor_on && row == cursor_row && col == cursor_col;
+			if (eol && !cursor_cell)
+				continue;
+			const uint8_t code = eol ? 0 : (raw & 0x7f);
 			// Attribute / char-set byte (odd byte of the cell pair, TRM section 7,
-			// "Enhancement/Character Set Byte"): D4 = inverse video, D5 = underline, D6 = half-bright.
-			// D7=security and D3=blink are not modelled.
-			const uint8_t attr = m_vram[(cb + 1) % VSIZE];
-			const bool inverse = BIT(attr, 4);
+			// "Enhancement/Character Set Byte"): D3 = blink, D4 = inverse video, D5 = underline,
+			// D6 = half-bright. D7=security is not modelled.
+			const uint8_t attr = eol ? 0 : m_vram[(cb + 1) % VSIZE];
+			// Blink blanks the character dots and the underline; inverse still applies (TRM fig. A-8, AOFF).
+			const bool blink_off = BIT(attr, 3) && BIT(m_vatt, 3);
+			const bool inverse = bool(BIT(attr, 4)) != (cursor_cell && blob);
 			const bool underline = BIT(attr, 5);
 			const rgb_t fg = BIT(attr, 6) ? HALF : FULL;   // D6 half-bright
 			// Control codes 0x00-0x1f are not displayed in normal mode (the char-gen holds their
@@ -689,7 +704,8 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 			{
 				const uint8_t b = blank ? 0xff : glyph[gy];
 				// underline = scan line 13 of the 14-line cell, index 12 (TRM p. 3-28)
-				const bool ul_line = underline && gy == 12;
+				const bool ul_line = !blink_off && underline && gy == 12;
+				const bool cursor_line = cursor_cell && !blob && gy >= 12;
 				const int y = ALPHA_Y + row * CELL_H + gy;
 				if (y > cliprect.bottom())
 					break;
@@ -706,35 +722,12 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 					// Line Drawing repeats col 6 across the gap so rules join (observed on a real unit).
 					const int d = gx - BIT(b, 7);
 					const int dot = (line_draw && (d >> 1) > 6) ? 6 : (d >> 1);
-					const bool pix_on = d >= 0 && dot < 7 && !BIT(b, 6 - dot);
+					const bool pix_on = !blink_off && d >= 0 && dot < 7 && !BIT(b, 6 - dot);
 					// Dot stream mixing (TRM fig. A-8, U715): inverse video inverts
 					// alpha OR graphics, so graphics drawn inside an inverse field shows dark.
-					const bool on = pix_on || ul_line || gfx_dot(x, y);
+					const bool on = pix_on || ul_line || cursor_line || gfx_dot(x, y);
 					dst[x] = (inverse ? !on : on) ? fg : rgb_t::black();
 				}
-			}
-		}
-	}
-
-	// Text cursor: the firmware positions the CRT9007 hardware cursor via reg 0x18 (row) and
-	// reg 0x19 (column).
-	const uint8_t cr = m_crtc_shadow[0x18];
-	const uint8_t cc = m_crtc_shadow[0x19];
-	if (cr < ALPHA_ROWS && cc < ALPHA_COLS && BIT(screen.frame_number(), 4))   // ~2 Hz blink, rate guessed
-	{
-		for (int gy = 0; gy < CELL_H; gy++)
-		{
-			const int y = ALPHA_Y + cr * CELL_H + gy;
-			if (y > cliprect.bottom())
-				break;
-			if (y < cliprect.top())
-				continue;
-			uint32_t *const dst = &bitmap.pix(y);
-			for (int gx = 0; gx < CELL_W; gx++)
-			{
-				const int x = ALPHA_X + cc * CELL_W + gx;
-				if (x >= cliprect.left() && x <= cliprect.right())
-					dst[x] = (dst[x] == rgb_t::black()) ? FULL : rgb_t::black();
 			}
 		}
 	}
