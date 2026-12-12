@@ -1980,7 +1980,7 @@ void z80sio_channel::do_sioreg_wr1(uint8_t data)
 	LOGSETUP(" - Wait/Ready Function %s\n",   (data & WR1_WRDY_FUNCTION) ? "Ready" : "Wait");
 	LOGSETUP(" - Wait/Ready on %s\n",         (data & WR1_WRDY_ON_RX_TX) ? "Rx" : "Tx");
 	LOGSETUP(" - Receiver Interrupt %s\n",  std::array<char const *, 4>
-		 {{"Disabled", "on First Character", "on All Characters, Parity Affects Vector", "on All Characters"}}[(m_wr2 >> 3) & 0x03]);
+		 {{"Disabled", "on First Character", "on All Characters, Parity Affects Vector", "on All Characters"}}[(data >> 3) & 0x03]);
 
 	update_wait_ready();
 
