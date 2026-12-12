@@ -1,0 +1,3744 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
+
+<softwarelist name="super80_quik" description="Super-80 quickloads">
+<!--
+    Super-80 quickloads (Robert's Super-80 collection, 25-Apr-2006).
+
+    File name keys:   NNN + codes + .bin
+      NNN   program number (see below)
+      L1    made for the original uppercase system, V1.2
+	  L2    Dick Smith lower case generator V2.2
+      L3    homebrew systems V3.0 to V3.7
+	  L4    homebrew systems V3.8, 8R0 to 8R5
+      J     requires a joystick
+      R1..  revision of the software (always use the latest)
+	  MS    intended for a real Microbee
+      MB    runs under program 470 (Microworld BASIC)
+	  ES    intended for a real Exidy Sorcerer
+      EB    runs under program 523 (Exidy Standard BASIC 1.0)
+	  EM    runs under program 469 (Sorcerer Tandy BASIC)
+      ML    machine-language subroutine
+	  DF    data file
+      N     not working
+
+	Program number ranges:
+	A further breakup is as follows:
+	002-149 = Super-80 BASIC programs
+	150-299 = Programs ported from Microbee
+	300-399 = BASIC programs ported from Exidy Sorcerer
+	400-499 = Super-80 Machine-language programs
+	500-599 = Machine-language programs ported from Exidy Sorcerer
+	600-799 = VZ-200 programs (in another archive)
+	800-899 = Old programs or data derived from Super-80
+	900-999 = Programs or data derived from some other computer, and don't work on a Super-80
+
+    FIXME: compatibility filters have been borrowed from super80_cass, when available, or inferred based on 
+	program range, but some errors might have crawled in. Slowly testing through...
+-->
+
+	<!-- Super-80 BASIC programs (0-99: 32x16 super80; 100-149: 80x25 super80v) -->
+	<software name="pontoon">
+		<description>Shep's Casino (L4)(Pontoon)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="002L4" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3079">
+				<rom name="002l4.bin" size="3079" crc="7a7a4733" sha1="2ae935bf811dd35f522c1e5918655c8ba5127e52" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="riverboa">
+		<description>Riverboat (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="003L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1344">
+				<rom name="003l4.bin" size="1344" crc="5d6ba9ee" sha1="0377d5473c88e033c463a0cc15712e2f4fe7e6bb" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="riverboatj" cloneof="riverboa">
+		<description>Riverboat (L4, joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="003L4J" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1439">
+				<rom name="003l4j.bin" size="1439" crc="15565d6b" sha1="a1a00762a7f507c9e17d476c44e19c1f03dc1104" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tibetian">
+		<description>Tibetian Disks (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="004L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1280">
+				<rom name="004l4.bin" size="1280" crc="2a49e526" sha1="985dd0af7f0fd2ad2af2e0428670a1010cd69e86" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="matchmat">
+		<description>Match Mates (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="005L4" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1914">
+				<rom name="005l4.bin" size="1914" crc="af82e611" sha1="bb6be53fa593d7a58357ff0c0aec140514b9f4b2" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="aceyduce">
+		<description>Acey-Ducey (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="006L4" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2291">
+				<rom name="006l4.bin" size="2291" crc="f2b2494d" sha1="2566d078271d4a8da18974f7d0ab6ec0cded6672" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="hangman">
+		<description>Hangman (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="007L4" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3683">
+				<rom name="007l4.bin" size="3683" crc="da6805d3" sha1="1c6d880b5f7a09dd67e782e8ac1bf4c4ce2a7a1c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="suprtrek">
+		<description>Super Trek (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="008L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4608">
+				<rom name="008l4.bin" size="4608" crc="ea39ed45" sha1="52e9904da229ffaedd73e78b7a2a8d65307bd962" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="crash">
+		<description>Crash (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="009L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2151">
+				<rom name="009l4.bin" size="2151" crc="4080c87b" sha1="85008eada827d8ec4b381221992103670952821b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="crashj">
+		<description>Crash (L4, joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="009L4J" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2264">
+				<rom name="009l4j.bin" size="2264" crc="ffe435ee" sha1="28bd2aa1e17621dee07d9ad87c4ef2066f6aff6b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="meteor">
+		<description>Meteor Run (L4)</description>
+		<year>198?</year>
+		<publisher>Matrix Software</publisher>
+		<info name="serial" value="010L4" />
+		<info name="developer" value="George Georgiou" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1280">
+				<rom name="010l4.bin" size="1280" crc="d661aa70" sha1="7f6c4dc77c1541253a3f40c51c9e766c1ae5700d" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="meteorj">
+		<description>Meteor Run (L4, joystick)</description>
+		<year>198?</year>
+		<publisher>Matrix Software</publisher>
+		<info name="serial" value="010L4J" />
+		<info name="developer" value="George Georgiou" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1304">
+				<rom name="010l4j.bin" size="1304" crc="e63caadb" sha1="77438989f29fdb36912fa88eab0941ff8878dcf7" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="snake">
+		<description>Snake (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="011L4" />
+		<info name="developer" value="Steve Lunney" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3840">
+				<rom name="011l4.bin" size="3840" crc="8491491c" sha1="56bbb044f4eb338933d3653d518a9850b276ac14" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="snakej">
+		<description>Snake (L4, joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="011L4J" />
+		<info name="developer" value="Steve Lunney" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3106">
+				<rom name="011l4j.bin" size="3106" crc="327bcf96" sha1="4be3f9f8d0a4aed245b580758e313bd15bfca4da" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="horserac">
+		<description>Horse Race</description>
+		<year>198?</year>
+		<publisher>Dick Smith Electronics</publisher>
+		<info name="serial" value="X-3793" />
+		<info name="developer" value="George Georgiou" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3968">
+				<rom name="012l1.bin" size="3968" crc="01238f7a" sha1="4fc6ee99e2e74ade65b0fe28110ce4f819cc1078" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="horseracem" cloneof="horserac">
+		<description>Horse Race (modified)</description>
+		<year>198?</year>
+		<publisher>Matrix Software</publisher>
+		<info name="serial" value="012L1R2" />
+		<info name="developer" value="George Georgiou" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3968">
+				<rom name="012l1r2.bin" size="3968" crc="c2dbbb04" sha1="31ac32c51fdad37aa4881e0bf70c6cc8a7ecff06" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="horserace4" cloneof="horserac">
+		<description>Horse Race (L4)</description>
+		<year>198?</year>
+		<publisher>Matrix Software</publisher>
+		<info name="serial" value="012L4" />
+		<info name="developer" value="George Georgiou" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2688">
+				<rom name="012l4.bin" size="2688" crc="34dbf311" sha1="4a9ec7771525b506f5482d9770a0ab3c88b9a87a" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="missile1">
+		<description>Missile Attack (L1)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="013L1" />
+		<sharedfeat name="compatibility" value="DEF,D,E" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="5504">
+				<rom name="013l1.bin" size="5504" crc="50995f28" sha1="6275b2929f1f7f1d143310a93f774981bb49d3af" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="missile4" cloneof="missile1">
+		<description>Missile Attack (L4)</description>
+		<year>198?</year>
+		<publisher>Matrix Software</publisher>
+		<info name="serial" value="013L4" />
+		<info name="developer" value="George Georgiou" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4352">
+				<rom name="013l4.bin" size="4352" crc="ce46debd" sha1="08488e83fa575b82b47afc8c1c8de56bb8bf2a2e" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="missile4j" cloneof="missile1">
+		<description>Missile Attack (L4, joystick)</description>
+		<year>198?</year>
+		<publisher>Matrix Software</publisher>
+		<info name="serial" value="013L4J" />
+		<info name="developer" value="George Georgiou" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4139">
+				<rom name="013l4j.bin" size="4139" crc="d77419f8" sha1="784074628ee26c1f10a1ff4752fc84d120a576b1" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="onearm">
+		<description>One Armed Bandit</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="014L2" />
+		<sharedfeat name="compatibility" value="D,M,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2560">
+				<rom name="014l2.bin" size="2560" crc="6fabb679" sha1="cdb8298f3c39147ac3e0c7871a9144bc4739d9cb" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="onearm4" cloneof="onearm">
+		<description>One Armed Bandit (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="014L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="896">
+				<rom name="014l4.bin" size="896" crc="e89ae0bf" sha1="4a1702cabd6f778b117b8b6bd478adbe26b22995" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="aonearm">
+		<description>Australian One Armed Bandit (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="015L4" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2683">
+				<rom name="015l4.bin" size="2683" crc="01e81da2" sha1="d9ef6ebf9a568fb93351d21ca028f899a349a7de" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tenpin">
+		<description>Ten Pin Bowling (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="016L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2767">
+				<rom name="016l4.bin" size="2767" crc="67ddbc3b" sha1="e419f6139d24afc7600a466b26d99090a514ef91" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="findword">
+		<description>Find the Word (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="017L4" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2492">
+				<rom name="017l4.bin" size="2492" crc="4780de0a" sha1="9e7f4c2bb492d96c18b0d5c1f67cd8df43504fb8" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="hydrax">
+		<description>Hydrax (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="018L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3930">
+				<rom name="018l4.bin" size="3930" crc="cd1c1342" sha1="1b3e5e4877fe6e588785e212229bd2b7033b2a38" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="hydraxj" cloneof="hydrax">
+		<description>Hydrax (L4, joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="018L4J" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3775">
+				<rom name="018l4j.bin" size="3775" crc="7e877940" sha1="f968258e4026c8b6a59f9febbceea53e11e18c06" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="shell">
+		<description>Shell Game</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="019L1" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="896">
+				<rom name="019l1.bin" size="896" crc="cca5ac59" sha1="8caacc2c0ee9f40a1ab01a796abf60a69b5957e7" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="shell4" cloneof="shell">
+		<description>Shell Game (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="019L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="768">
+				<rom name="019l4.bin" size="768" crc="d4bc645d" sha1="319a0f8b995c294baf2a508402a237b11862a7ea" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cavemon">
+		<description>Caves and Monsters</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="020L3" />
+		<info name="developer" value="D. Wales" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="5376">
+				<rom name="020l3.bin" size="5376" crc="60ad85fb" sha1="db958be1fceccf848a9b0ff22bf4e7213ebe52bc" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cavemon4" cloneof="cavemon">
+		<description>Caves and Monsters (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="020L4" />
+		<info name="developer" value="D. Wales" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="5248">
+				<rom name="020l4.bin" size="5248" crc="95c91cb1" sha1="c45e3d045ebd84315f36d4fecf2bb4648f711d87" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="chucka">
+		<description>Chuck-A-Luck (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="021L4" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="896">
+				<rom name="021l4.bin" size="896" crc="e437b1fd" sha1="3378d1de719d5fbe1012720e5c3d9d1097033e34" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="thisisbu">
+		<description>This is a Budget</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="022L1" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1266">
+				<rom name="022l1.bin" size="1266" crc="36ef68d9" sha1="24b1241e390c9489484668235cc86fd45d4a4b1f" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="thisisbu4" cloneof="thisisbu">
+		<description>This is a Budget (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="022L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1035">
+				<rom name="022l4.bin" size="1035" crc="95c9cbd2" sha1="1bcfb2735b6361e2a032512194a021970bdcdead" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="lwriter">
+		<description>Letterwriter</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="023L1" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="DEF,D,E,R" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1527">
+				<rom name="023l1.bin" size="1527" crc="4f26d777" sha1="01c1ee8767284e8430ac8050e167aa80b0a41186" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="lwriter4" cloneof="lwriter">
+		<description>Letterwriter (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="023L4" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1410">
+				<rom name="023l4.bin" size="1410" crc="b84814aa" sha1="eb19c636b7ea60385e634a82380a5fee6255150b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="sinv">
+		<description>Super Invaders (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="024L4" />
+		<info name="developer" value="C. L. Burke" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1710">
+				<rom name="024l4.bin" size="1710" crc="4c627f25" sha1="55d5b80619811031f1ad5c6c70a6dabf8d96094e" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="sinvj" cloneof="sinv">
+		<description>Super Invaders (L4, joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="024L4J" />
+		<info name="developer" value="C. L. Burke" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1697">
+				<rom name="024l4j.bin" size="1697" crc="0b9d0494" sha1="8aa0486fa86907277a0ce99effedf85569832704" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="pi">
+		<description>PI network calculator</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="025L3" />
+		<sharedfeat name="compatibility" value="M,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="592">
+				<rom name="025l3.bin" size="592" crc="ceed8643" sha1="9e3f9fbc4fa57e77c20499355a3e6cb7db004444" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mem">
+		<description>Memory Test (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="026L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="847">
+				<rom name="026l4.bin" size="847" crc="12fb4c06" sha1="d1b21a7c88ecfb3b4b76ba4cf2b491869ba014fe" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="othello">
+		<description>Othello (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="027L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3328">
+				<rom name="027l4.bin" size="3328" crc="4721969a" sha1="808e97e6c7d0dde6d9677542443feafe534e9ab0" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="othelloa" cloneof="othello">
+		<description>Othello (version A)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="027A" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3114">
+				<rom name="027a.bin" size="3114" crc="451a8a1e" sha1="e51682503201730cec96ae1e5a4e4e98b17e3f0a" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="othellob" cloneof="othello">
+		<description>Othello (version B)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="027B" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3223">
+				<rom name="027b.bin" size="3223" crc="17c282af" sha1="f54703337f23849ee0f753556fb987b7cb1e4144" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="othelloc" cloneof="othello">
+		<description>Othello (version C)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="027C" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3317">
+				<rom name="027c.bin" size="3317" crc="47ef3cad" sha1="20b112fada4757017d20382854e7d475c2a891c7" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="othellod" cloneof="othello">
+		<description>Othello (version D)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="027D" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3322">
+				<rom name="027d.bin" size="3322" crc="0a9625b5" sha1="a95e25d570f2e1dc6920d2f06d9c3328ac7de4bb" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="othelloe" cloneof="othello">
+		<description>Othello (version E)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="027E" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3351">
+				<rom name="027e.bin" size="3351" crc="acdbdf35" sha1="da14d20c1e2a31d9f7b47fb581c5290d12b98daa" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="dungeon">
+		<description>Dungeon Dilemma</description>
+		<year>198?</year>
+		<publisher>Dick Smith Electronics</publisher>
+		<info name="serial" value="X-3792" />
+		<info name="developer" value="George Georgiou" />
+		<sharedfeat name="compatibility" value="DEF,D,E" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="8320">
+				<rom name="028l1.bin" size="8320" crc="1b51cb1a" sha1="27cb99f10190bcb2d1b79030124178e9134b4ec4" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="dungeon4" cloneof="dungeon">
+		<description>Dungeon Dilemma (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="028L4" />
+		<info name="developer" value="George Georgiou" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7808">
+				<rom name="028l4.bin" size="7808" crc="60fde1e3" sha1="3df2c35c2136aa9b5a569d1a8ffb261eaa765920" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="add">
+		<description>Adding Machine (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="029L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="459">
+				<rom name="029l4.bin" size="459" crc="2f667ca4" sha1="476fc4ba4bfd7490b6efab800fa73fce28d7c3eb" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="lcxf">
+		<description>L and C to X and F (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="032L4" />
+		<info name="alt_title" value="L &amp; C to X &amp; F" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1157">
+				<rom name="032l4.bin" size="1157" crc="58ba95fc" sha1="47e260f8ff5a9ea84f5312e06d47ece2b68f0e6b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="soundemo">
+		<description>Sound Demo (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="033L4" />
+		<info name="developer" value="George Georgiou" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3906">
+				<rom name="033l4.bin" size="3906" crc="6aee5dc9" sha1="b39d4c8de2ec34caf2bd529417f4291c6b771476" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="printdem">
+		<description>Printer Demo (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="034L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="533">
+				<rom name="034l4.bin" size="533" crc="727b8490" sha1="c34efbed0a310bd4e7b5c8cd66bacf23d0cc1c59" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="moorads">
+		<description>Moorads (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="035L4" />
+		<info name="developer" value="David Moore" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2560">
+				<rom name="035l4.bin" size="2560" crc="ca446726" sha1="03187a7d9f54da0f75c30b934b87cf307710c402" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="bunny">
+		<description>Bunny (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="036L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="942">
+				<rom name="036l4.bin" size="942" crc="2503dd98" sha1="20df923ade6b5ede0e2a65cf3e5a1693364f43f0" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="chomp">
+		<description>Chomp (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="037L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1619">
+				<rom name="037l4.bin" size="1619" crc="2c01244a" sha1="94fbce881157a6921e3a1bee508470772acc85cf" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="sword">
+		<description>Superword (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="038L4" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2610">
+				<rom name="038l4.bin" size="2610" crc="0451859c" sha1="993720925d59d0c672c09dcafa88378c4f5d7ab4" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tictac">
+		<description>Tic Tac Toe (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="039L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1152">
+				<rom name="039l4.bin" size="1152" crc="2dfd8eea" sha1="c1bf0b19a82b8d09ab2a13b771c2019e50b1d7b6" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="aim">
+		<description>Aim</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="041L1" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1024">
+				<rom name="041l1.bin" size="1024" crc="6055b29a" sha1="1d5cf6fbc99223e54ffb8d1ab7a894207688329c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="russroul">
+		<description>Russian Roulette (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="042" />
+		<info name="developer" value="David Thursby" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1037">
+				<rom name="042.bin" size="1037" crc="1c96a8b3" sha1="cb60f4d5a7bf8dde26ab1e3d7b0f228593cab7f0" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="takeaway">
+		<description>Tanterian Take-away (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="043" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1293">
+				<rom name="043.bin" size="1293" crc="289dccb9" sha1="ba99ef82073d292ead0f23124b0afef07c8d5b6c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cap1">
+		<description>Capacitance Calculator (L1)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="044L1" />
+		<sharedfeat name="compatibility" value="DEF,D,E" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="811">
+				<rom name="044l1.bin" size="811" crc="19cfce59" sha1="9ad3ee8997e87c8050ffa3a3947b845e994c7ecb" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cavepit">
+		<description>Caves and Pitfalls</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="045L2" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1408">
+				<rom name="045l2.bin" size="1408" crc="20ac23be" sha1="7518e46e062d50446d1d33852bfd4577ed83b8f7" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="camel">
+		<description>Camel (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="046" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4577">
+				<rom name="046.bin" size="4577" crc="3d2fcc5d" sha1="d5726d1e1ada602ac5015752ecb1ef8c006413e3" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="chase">
+		<description>Chase (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="048L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3456">
+				<rom name="048l4.bin" size="3456" crc="64ebceb6" sha1="cd21cd431544eefc09aaeba12fb352876ebb0c5c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cvoicei">
+		<description>Compuvoice Demonstration</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="049L2" />
+		<info name="developer" value="Jim Traeger" />
+		<info name="alt_title" value="Compuvoice Intro with Alphabet" />
+		<sharedfeat name="compatibility" value="DEF,D,E,R" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1331">
+				<rom name="049l2.bin" size="1331" crc="7600b0d1" sha1="12470b227edaef9b04f2a751694737222bef5a93" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cvoicec">
+		<description>Compuvoice conversion to ascii</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="050L2" />
+		<info name="developer" value="Jim Traeger" />
+		<sharedfeat name="compatibility" value="DEF,D,E,R" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1443">
+				<rom name="050l2.bin" size="1443" crc="4c89b27f" sha1="c8c21b7d53eeee68b751841d13c3fe550bc6efbd" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="loancalc">
+		<description>Loan and Interest Calculator</description>
+		<year>1982</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="054L1" />
+		<info name="developer" value="K. Gorie" />
+		<sharedfeat name="compatibility" value="DEF,D,E,R" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2387">
+				<rom name="054l1.bin" size="2387" crc="c10f167d" sha1="d42c0f4d88357bc61d205150312954b07e7132ff" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="invanal">
+		<description>Investment Analysis</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="055L1" />
+		<info name="developer" value="Brian Morris" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="932">
+				<rom name="055l1.bin" size="932" crc="551fc2bf" sha1="2e9c2da3976acad8b275755643b5e539cd4e8094" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="crosfire">
+		<description>Crossfire (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="056" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1115">
+				<rom name="056.bin" size="1115" crc="bbd18b06" sha1="271b31efcab75a3765a078060bb2da185700a027" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="lunar1">
+		<description>Lunar Lander (1)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="057L3" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1792">
+				<rom name="057l3.bin" size="1792" crc="d83ec792" sha1="8d812b435a2907d757a2eea6dfed9dade9a9951c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="lunar2">
+		<description>Lunar Lander (2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="058L1R1" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2227">
+				<rom name="058l1r1.bin" size="2227" crc="5c88bf99" sha1="6b040ea84898ad1f4185bf22327933914929b077" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="lunar3" cloneof="lunar2">
+		<description>Lunar Lander (3)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="058L1R2" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2304">
+				<rom name="058l1r2.bin" size="2304" crc="70e6f445" sha1="b92484590d93464d90a6777c57e885c74d836e28" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="rotate">
+		<description>Rotate (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="059" />
+		<info name="developer" value="Colin Howard" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2350">
+				<rom name="059.bin" size="2350" crc="32da0f61" sha1="89fbd03767c71369cd0e732aae7edf3d7b9c17d3" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="maths">
+		<description>Maths Test</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="060L2" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1781">
+				<rom name="060l2.bin" size="1781" crc="f3eddb17" sha1="cb556c3cfbd94f1f5b2986e445db3ed425ff001b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="monopoly">
+		<description>Monopoly (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="061L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="15872">
+				<rom name="061l4.bin" size="15872" crc="f4c3ae12" sha1="d6c3a04b97e920077d1468577509f0106adf6634" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mortor1">
+		<description>Mortor Attack (1)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="062L1" />
+		<info name="developer" value="Mal Thatcher" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3968">
+				<rom name="062l1.bin" size="3968" crc="fc994366" sha1="5bee0177702a50087d6ef961908613ff87f67098" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mortor2" cloneof="mortor1">
+		<description>Mortor Attack (2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="062L2" />
+		<info name="developer" value="Mal Thatcher" />
+		<sharedfeat name="compatibility" value="E" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3968">
+				<rom name="062l2.bin" size="3968" crc="0458ab8c" sha1="573969250c6fdd57396b8318c809c1f6a95c74ec" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mortor4" cloneof="mortor1">
+		<description>Mortar Attack (L4)(test)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="062L4" />
+		<info name="developer" value="Mal Thatcher" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3749">
+				<rom name="062l4.bin" size="3749" crc="08d567e0" sha1="7089f705ac0dfaea0133717bb08b7539c6bda2c7" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="opposite">
+		<description>Opposites (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="064L4" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2176">
+				<rom name="064l4.bin" size="2176" crc="16532c85" sha1="78f9861dbde82aee5d9510b608ba8e77f873d99d" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="juggle">
+		<description>Juggle (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="065" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1184">
+				<rom name="065.bin" size="1184" crc="445ced97" sha1="345ca858ceac549dcb66dd1147a604b4753e3840" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="petrol">
+		<description>Petrol Metric Conversion</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="066L1" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="275">
+				<rom name="066l1.bin" size="275" crc="3f68ab81" sha1="830eb612405117642d62ddf9e585ce9901f0e5fd" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="planet">
+		<description>Planet Positions 3.4.10 (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="067L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6144">
+				<rom name="067l4.bin" size="6144" crc="310de45e" sha1="61896d4f77a676e67833ff60362ce4a6c2af9d34" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="sets">
+		<description>Sets (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="068L4" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1920">
+				<rom name="068l4.bin" size="1920" crc="e239b594" sha1="e68fdd94616712a7c24df64f56016765b92bdaab" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="epromr">
+		<description>Eprom Reader (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="069" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="399">
+				<rom name="069.bin" size="399" crc="1d8bc54a" sha1="65c9bce6b0b6a39939f5e24e6c8c1538feebb67e" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="s80solit">
+		<description>Super-80 Solitaire (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="070L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3358">
+				<rom name="070l4.bin" size="3358" crc="47843b9d" sha1="9fff81a4699bd354d96945c6a7a032efb9561e71" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="solit">
+		<description>Solitaire (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="071L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1920">
+				<rom name="071l4.bin" size="1920" crc="569c7aee" sha1="ab5f2987160ae143b5c588ac555c2a41ad02518f" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="stopwatc">
+		<description>Stop Watch Timer</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="072L1" />
+		<sharedfeat name="compatibility" value="DEF,D,E,R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1529">
+				<rom name="072l1.bin" size="1529" crc="9ea828ac" sha1="fb371a246fa485b62b6cd32910ebba492e8a8bc4" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="treasure">
+		<description>Treasure Hunt (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="073L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1920">
+				<rom name="073l4.bin" size="1920" crc="6b389864" sha1="79ad9a4e2999160d0e6ed404acee46754994caaa" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="vonshrin">
+		<description>Von Shrink</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="074L1" />
+		<info name="developer" value="V.J.R. Morin" />
+		<sharedfeat name="compatibility" value="DEF,D,E,R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6784">
+				<rom name="074l1.bin" size="6784" crc="b10d2cb2" sha1="32b6f8cbd214a883442db06c445033cb9931c0b4" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="accounts">
+		<description>Accounts</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="075L2" />
+		<sharedfeat name="compatibility" value="D" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7446">
+				<rom name="075l2.bin" size="7446" crc="e0f7f4b1" sha1="e8f0b9f4d12e946e8c152494cf64bbe5513c981e" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="epromp">
+		<description>Eprom Programmer (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="078L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="512">
+				<rom name="078l4.bin" size="512" crc="df5b1f01" sha1="84513de5648c9dcb8bbb15473e930ed7c4f0bab0" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="morse">
+		<description>Morse Code Trainer 1R2 (incomplete) (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="079L4" />
+		<info name="alt_title" value="Morse Code Program" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1024">
+				<rom name="079l4.bin" size="1024" crc="b77c6523" sha1="dd1a4d39ff022ef6454b5630c3762bfa5c26241b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="carrace">
+		<description>Car Race</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="084L1" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2176">
+				<rom name="084l1.bin" size="2176" crc="362454f9" sha1="29375641832c7550e55886ffe9bb68262992fceb" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="moneytst">
+		<description>Money Test (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="085L4" />
+		<info name="developer" value="Glyn Shepherd" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1359">
+				<rom name="085l4.bin" size="1359" crc="7ecc377d" sha1="e86a8775184b7192d87ab100c8f734d23549ca6b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="bio">
+		<description>Biorhythm</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="086L2" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1679">
+				<rom name="086l2.bin" size="1679" crc="ee01dade" sha1="d8672bdb36afa91e3677611406d0f5810bb8fbce" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="share">
+		<description>Share Trust (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="087L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7441">
+				<rom name="087l4.bin" size="7441" crc="45b4f248" sha1="92908bc2284fae05078e32940da165cc3c968dd5" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="shootgal">
+		<description>Shooting Gallery (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="088" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1163">
+				<rom name="088.bin" size="1163" crc="df1366d3" sha1="8c572fb182593d4bf359e4d852430ace166f0201" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="shootgal1" cloneof="shootgal">
+		<description>Shooting Gallery (R1)(L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="088R1" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1219">
+				<rom name="088r1.bin" size="1219" crc="17ff6557" sha1="87b279a346237b35d35ebc3550933d56c5e196a4" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="puzzle">
+		<description>Puzzle (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="089" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="802">
+				<rom name="089.bin" size="802" crc="1600765d" sha1="82bfa33a8acd1898f74095ef9d0e0d63685bbd95" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="3dxo">
+		<description>3-D Noughts and Crosses (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="090" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3734">
+				<rom name="090.bin" size="3734" crc="d3c56b46" sha1="4a32c5585afdf8ddf6599bec6bd9f11e16b09a56" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="skier">
+		<description>Skier (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="091" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="826">
+				<rom name="091.bin" size="826" crc="62c936c1" sha1="31b80754bf61238f3371d2bae1737f107f495d88" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="masterm">
+		<description>Mastermind (L4)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="092L4" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1280">
+				<rom name="092l4.bin" size="1280" crc="d4cc2188" sha1="aea05e4eb224804d0bf16f00fc046d3e75b6f945" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xbreak">
+		<description>Super Breakout</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="100L3R2" />
+		<info name="alt_title" value="Breakout" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3712">
+				<rom name="100l3r2.bin" size="3712" crc="44301fe1" sha1="098e039a25fb6dd9441fcf991d7fbfb67d899c07" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xbreakj" cloneof="xbreak">
+		<description>Super Breakout (joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="100L3R2J" />
+		<info name="alt_title" value="Breakout" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3606">
+				<rom name="100l3r2j.bin" size="3606" crc="09a61582" sha1="c97f78e0513f038f089f4f3ae8c166060e6867e8" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xsub">
+		<description>Submarine Patrol</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="101L3" />
+		<info name="alt_title" value="Submarine" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4352">
+				<rom name="101l3.bin" size="4352" crc="3c1feaf2" sha1="14b4c540305ebd6d21d488660ceeebea480a5494" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xsupinv">
+		<description>Super Invaders</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="102L3" />
+		<info name="developer" value="C.L. Burke" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1760">
+				<rom name="102l3.bin" size="1760" crc="44b89eb2" sha1="efe2d14696bb5708699e53b79d63d018bacfa3c0" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xsupinvj" cloneof="xsupinv">
+		<description>Super Invaders (joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="102L3J" />
+		<info name="developer" value="C.L. Burke" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1753">
+				<rom name="102l3j.bin" size="1753" crc="54f36e69" sha1="ac42cb5821c9916a4f705c82f0d03ee810d76ae3" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xpinegap">
+		<description>Pine Gap Attack</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="103L3" />
+		<info name="developer" value="V.J.R. Morin" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="10112">
+				<rom name="103l3.bin" size="10112" crc="a0f64b83" sha1="55f538bf1d1f89ada27d4889901d0ef99883ab08" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xcorral">
+		<description>Corral</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="104" />
+		<info name="developer" value="P. Thursby" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2003">
+				<rom name="104.bin" size="2003" crc="3ed89bf4" sha1="deba3c724bc04880f9e2a5b377bfe7d602ee1988" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xgrtkitf2">
+		<description>Graphics Toolkit (L2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="105L2" />
+		<sharedfeat name="compatibility" value="R" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1862">
+				<rom name="105l2.bin" size="1862" crc="7fe6d5f0" sha1="6a13bf352f449402331b2f03f34ecd11e85367f8" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xgrtkitfml">
+		<description>Graphics Toolkit (machine-language subroutine)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="105ML" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2590">
+				<rom name="105ml.bin" size="2590" crc="fef936df" sha1="25d56b98ee994275aeb3f4c54525019685d0d64f" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="x4inarow">
+		<description>Four in a Row</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="106" />
+		<info name="developer" value="V.J.R. Morin" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3035">
+				<rom name="106.bin" size="3035" crc="6e5a3533" sha1="b9a3451a9078643cd22fba3cac80ccfe26362a4a" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xvalley">
+		<description>The Valley (L2)</description>
+		<year>1983</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="107L2" />
+		<info name="developer" value="M. Halstead" />
+		<sharedfeat name="compatibility" value="R" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="30915">
+				<rom name="107l2.bin" size="30915" crc="ba9056b3" sha1="d182ee3599523efb251457c2867b551394ffb22e" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xvalley3a" cloneof="xvalley">
+		<description>The Valley (L3)(test)</description>
+		<year>1983</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="107" />
+		<info name="developer" value="M. Halstead" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="30336">
+				<rom name="107.bin" size="30336" crc="c6972724" sha1="f193871f869e7313ecc4945b9af9a5a9ee0579ee" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xvalley3" cloneof="xvalley">
+		<description>The Valley (L3)</description>
+		<year>1983</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="107L3" />
+		<info name="developer" value="M. Halstead" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="30135">
+				<rom name="107l3.bin" size="30135" crc="61dcf9de" sha1="8a18efaefc25ac0a1ba31fc61dd63005c36cecc2" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xhangman2">
+		<description>Hangman (L2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="108L2" />
+		<sharedfeat name="compatibility" value="R" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7040">
+				<rom name="108l2.bin" size="7040" crc="d682a260" sha1="9c2f8778fd30c14bf1a36a89bc8dbae2ce0d7dff" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xhoh">
+		<description>House Of Horrors (L2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="109L2" />
+		<sharedfeat name="compatibility" value="R" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="26719">
+				<rom name="109l2.bin" size="26719" crc="1238d454" sha1="0178102c762e998c5f009bcf6645e2afdb9d47a6" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xhoh3" cloneof="xhoh">
+		<description>House of Horrors (L3)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="109L3" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="25344">
+				<rom name="109l3.bin" size="25344" crc="156d31e1" sha1="fb797704ad129c976ba9499c19de37db503c4f88" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xmerlin">
+		<description>Merlin</description>
+		<year>198?</year>
+		<publisher>Dreamcards</publisher>
+		<info name="serial" value="110L2" />
+		<info name="developer" value="Lindsay R. Ford and V.J.R. Morin" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="34688">
+				<rom name="110l2.bin" size="34688" crc="63e4f8fc" sha1="85a1dafef6fa7749f9530f753e9ff8242326c60c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xmerlin2" cloneof="xmerlin">
+		<description>Merlin (R2)</description>
+		<year>198?</year>
+		<publisher>Dreamcards</publisher>
+		<info name="serial" value="110L2R2" />
+		<info name="developer" value="Lindsay R. Ford and V.J.R. Morin" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="34635">
+				<rom name="110l2r2.bin" size="34635" crc="69dcd33f" sha1="9ebe79c397ab8a9d2f76c64c8cb6859a00a40481" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="x6845p">
+		<description>6845 Programmer</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="111L2" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1929">
+				<rom name="111l2.bin" size="1929" crc="1ae0fa51" sha1="8304b588e80a2c01d191612c1281c365cf2d9820" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xcharp">
+		<description>Character Programmer</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="112L3" />
+		<info name="developer" value="Terry Nunn" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2432">
+				<rom name="112l3.bin" size="2432" crc="2102bf75" sha1="8d0018e91fa48ab8a45620c27969299b6874ef8c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<!-- Programs ported from Microbee (80x25) -->
+	<software name="xbeez80">
+		<description>BEE-Z80</description>
+		<year>1983</year>
+		<publisher>Mytek</publisher>
+		<info name="serial" value="182" />
+		<info name="alt_title" value="Secret Disassembler" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4736">
+				<rom name="182.bin" size="4736" crc="0f3bc004" sha1="5e2d7fd9e2da4fccbf587e36dc14b24b9c941ebf" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xbemon">
+		<description>Bemon</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="186" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4736">
+				<rom name="186.bin" size="4736" crc="76e69db3" sha1="468f40e2e1b33acd932bcb715be7a0080651a74d" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xwbee">
+		<description>WordBee</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="199L2" />
+		<sharedfeat name="compatibility" value="R" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="9264">
+				<rom name="199l2.bin" size="9264" crc="cfdaa108" sha1="6bd49e6f098cafee9fad586727d5f9fe7d01d474" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xwbee2" cloneof="xwbee">
+		<description>WordBee (L3)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="199L3R2" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="9241">
+				<rom name="199l3r2.bin" size="9241" crc="ad602fb2" sha1="065dbf9cc767381caeec593328c6e17402c267c7" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xwbeedf1">
+		<description>WordBee (data file 1)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="199DF1" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="8819">
+				<rom name="199df1.bin" size="8819" crc="13adf53f" sha1="ff3e49cdf6b51639f78025d58d11e3be61b25433" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xwbeedf2">
+		<description>WordBee (data file 2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="199DF2" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1831">
+				<rom name="199df2.bin" size="1831" crc="cc0febb1" sha1="dd0019481be957ae848db398fc26037f9d880c7c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xmsinv">
+		<description>Microspace Invaders</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="242R1" />
+		<info name="developer" value="Tim Morris-Yates" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7988">
+				<rom name="242r1.bin" size="7988" crc="2bec2b8c" sha1="7f298c970639bc07d0105a43a09af33587a428b9" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xmsinvj" cloneof="xmsinv">
+		<description>Microspace Invaders (joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="242R1J" />
+		<info name="developer" value="Tim Morris-Yates" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7969">
+				<rom name="242r1j.bin" size="7969" crc="6747eb72" sha1="e65bd0e4cf434bf56c37522306836db71f3c2541" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xmsinv2" cloneof="xmsinv">
+		<description>Microspace Invaders (R2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="242R2" />
+		<info name="developer" value="Tim Morris-Yates" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7978">
+				<rom name="242r2.bin" size="7978" crc="bf1a2be8" sha1="7d2618bcaf76ca29acd3658331b6a42d6b96bfbf" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xmsinv2j" cloneof="xmsinv">
+		<description>Microspace Invaders (L2, joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="242R2J" />
+		<info name="developer" value="Tim Morris-Yates" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7978">
+				<rom name="242r2j.bin" size="7978" crc="f89dae95" sha1="4e7d4a704f0b0d52c46dd6f3511ffc6ee3396074" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="destroye">
+		<description>Destroyer</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="247R1MB" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4121">
+				<rom name="247r1mb.bin" size="4121" crc="c48970f4" sha1="625d153a1fded85cd229bc29507ed7ddaabcfc35" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="crobot">
+		<description>Robotman</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="248MB" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="8832">
+				<rom name="248mb.bin" size="8832" crc="8887f1ff" sha1="862f733695c979846d7b979d7e33a65a378e8d3f" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xkilo">
+		<description>Kilopede</description>
+		<year>1983</year>
+		<publisher>Mytek</publisher>
+		<info name="serial" value="254" />
+		<info name="developer" value="Matthew Hickey" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7454">
+				<rom name="254.bin" size="7454" crc="eb862237" sha1="2f428acb234d0bedb4451859397403d04596db1c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xkiloj" cloneof="xkilo">
+		<description>Kilopede (joystick)</description>
+		<year>1983</year>
+		<publisher>Mytek</publisher>
+		<info name="serial" value="254J" />
+		<info name="developer" value="Matthew Hickey" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7446">
+				<rom name="254j.bin" size="7446" crc="384f2aa9" sha1="91b5a626fbc3f1b0265165bd9ef78c2399f4f03c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xkilo1" cloneof="xkilo">
+		<description>Kilopede (R1)</description>
+		<year>1983</year>
+		<publisher>Mytek</publisher>
+		<info name="serial" value="254R1" />
+		<info name="developer" value="Matthew Hickey" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7455">
+				<rom name="254r1.bin" size="7455" crc="47b7635a" sha1="4abb5b177b4b38e455b91e2d8970a4158e616355" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xkilo1j" cloneof="xkilo">
+		<description>Kilopede (R1, joystick)</description>
+		<year>1983</year>
+		<publisher>Mytek</publisher>
+		<info name="serial" value="254R1J" />
+		<info name="developer" value="Matthew Hickey" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7455">
+				<rom name="254r1j.bin" size="7455" crc="e70cdf54" sha1="91d66f15ace6d4312c345adf7c607c6607ca7dd3" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xkiloml">
+		<description>Kilopede (machine-language subroutine)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="254ML" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="81">
+				<rom name="254ml.bin" size="81" crc="1114c013" sha1="2d26ee1cf824c75c00cd0f695af5feddde991518" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mined">
+		<description>Mine Drop</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="255MB" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="14626">
+				<rom name="255mb.bin" size="14626" crc="968a071b" sha1="f365f65758187df011b5cafbb3ce186125f14d67" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xastp">
+		<description>Asteroids Plus (R2)</description>
+		<year>198?</year>
+		<publisher>Mytek</publisher>
+		<info name="serial" value="258R2" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="11556">
+				<rom name="258r2.bin" size="11556" crc="b41ed190" sha1="c11fcb85100f5e9099deee99226cfef66b5e2aae" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xastpms" cloneof="xastp">
+		<description>Asteroids Plus (MS)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="258MS" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="11776">
+				<rom name="258ms.bin" size="11776" crc="a0fc5e51" sha1="a188f8b842a665182bfb85017b6f821fc5c729d2" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xastp3" cloneof="xastp">
+		<description>Asteroids Plus (R3)</description>
+		<year>198?</year>
+		<publisher>Mytek</publisher>
+		<info name="serial" value="258R3" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="11662">
+				<rom name="258r3.bin" size="11662" crc="af4466a1" sha1="c9d3be8af5e760cae6a6da787008b8fb7a5fd38f" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xastp3j" cloneof="xastp">
+		<description>Asteroids Plus (R3, joystick)</description>
+		<year>198?</year>
+		<publisher>Mytek</publisher>
+		<info name="serial" value="258R3J" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="11662">
+				<rom name="258r3j.bin" size="11662" crc="573443ad" sha1="6eaa7c5a4264499c7adbbe6a80b09db921f13628" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="pinball">
+		<description>Pinball</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="262MB" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6686">
+				<rom name="262mb.bin" size="6686" crc="4015a2d1" sha1="81f6112eabf07046ddb15563695b8be0dcaab367" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mslwar">
+		<description>Missile Wars</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="263MB" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6467">
+				<rom name="263mb.bin" size="6467" crc="f6f422b1" sha1="c7e63b91bf2494ba9fc319fd5fb28ea582d87d14" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mslwarr1mb" cloneof="mslwar">
+		<description>Missile Wars (R1)(MB)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="263R1MB" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6461">
+				<rom name="263r1mb.bin" size="6461" crc="f4c9a5e7" sha1="b562a39a905846100475280404fe997f669d83f3" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<!-- BASIC programs ported from Exidy Sorcerer (80x25) -->
+	<software name="labyr">
+		<description>Labyrinth</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="300EM" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="5376">
+				<rom name="300em.bin" size="5376" crc="bedf1030" sha1="65b56805dfb1381179c56ed6facf46004e43a141" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="qubic">
+		<description>Qubic</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="301EM" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="10240">
+				<rom name="301em.bin" size="10240" crc="5684509b" sha1="6e0ebf9b5450d24fdc23b47b25b23cbcf285fc0d" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="lem">
+		<description>Lunar Entry Module</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="302EM" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4096">
+				<rom name="302em.bin" size="4096" crc="b80e13a1" sha1="19e6e12d6e33b342ef4f8829e4b9d16a4f040069" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tank">
+		<description>Tank Trap</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="303EM" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6400">
+				<rom name="303em.bin" size="6400" crc="356d29c9" sha1="06d8c6d5e706aec2f97ed75dad81835f007ecf04" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="snake304">
+		<description>Snake</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="304EM" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3968">
+				<rom name="304em.bin" size="3968" crc="fdf9c249" sha1="02fb2bbda7567e22e8c48a606b6510898d4013ea" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="horse">
+		<description>Horse Race (Sorcerer)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="305EM" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7552">
+				<rom name="305em.bin" size="7552" crc="ed9b8897" sha1="03f91c5e257c6b0f01612f4a13862f1ce95de50d" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="black">
+		<description>Blackjack</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="306EM" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="12544">
+				<rom name="306em.bin" size="12544" crc="8050bdcf" sha1="717726f378e4977f12e7bcd08ac30172cf3c8907" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="disas">
+		<description>Disassembler</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="307EM" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="5888">
+				<rom name="307em.bin" size="5888" crc="feac4662" sha1="7b64843ad8f9b659d27f5c1b2a081e917c5db537" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="revsi">
+		<description>Reversi (Othello)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="308EM" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="12288">
+				<rom name="308em.bin" size="12288" crc="1c8fd65b" sha1="89bbf36c03bc9ff7e3a4086e240d202dd51a058c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="easterna">
+		<description>Eastern Australian Truck Driving</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="309EB" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7377">
+				<rom name="309eb.bin" size="7377" crc="fb81dcf6" sha1="9ccf90cb183c30e76dbc433fc246cb8c3f4e52a7" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="easternaem" cloneof="easterna">
+		<description>Eastern Australian Truck Driving (EM)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="309EM" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7168">
+				<rom name="309em.bin" size="7168" crc="e85be4c1" sha1="8a4f2ce7242689ba50dd4a0bb10230bcb8f51a2b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="plane">
+		<description>Plane</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="310EM" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6144">
+				<rom name="310em.bin" size="6144" crc="dc268e21" sha1="0ffaac6c0511e9b302622790ed77c47a2af95388" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="planeebn" cloneof="plane" supported="no">
+		<description>Plane (EB)(not working)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="310EBN" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6071">
+				<rom name="310ebn.bin" size="6071" crc="c360cb8e" sha1="07bafb2600123698846577c71c5a8cb10beba6d7" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="dodge">
+		<description>Dodgem</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="311EB" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4549">
+				<rom name="311eb.bin" size="4549" crc="ce940b87" sha1="bbe8d26246563199f4fa6ce364c621d78e49074b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="dodgeem" cloneof="dodge">
+		<description>Dodgem (EM)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="311EM" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4480">
+				<rom name="311em.bin" size="4480" crc="e24bcef7" sha1="93c6de165bc402bc5df2754ff9ebc3f47f9cc09c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="breakout">
+		<description>Breakout</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="312EB" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4916">
+				<rom name="312eb.bin" size="4916" crc="6001e39e" sha1="fe1e1ac5b456b1f287fff62b8524cd9507b8a75d" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="breakoutebn" cloneof="breakout" supported="no">
+		<description>Breakout (EB)(not working)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="312EBN" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6406">
+				<rom name="312ebn.bin" size="6406" crc="db7a2271" sha1="c9aa6c3256cffdacc8d7886d0a4863f3514c7fda" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xkadath">
+		<description>Kadath</description>
+		<year>1986</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="313L3R4" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="38862">
+				<rom name="313l3r4.bin" size="38862" crc="3fe43e0a" sha1="8291fb385fbc147cd567afcdb20f6437a71d320b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xkadath3" cloneof="xkadath">
+		<description>Kadath (L3)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="313L3" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="38912">
+				<rom name="313l3.bin" size="38912" crc="bcf31ded" sha1="f4bb7c8a993991d7404f7bd6814a9d159d2a52a4" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="pool">
+		<description>Cybernetic Pool</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="314EB" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6427">
+				<rom name="314eb.bin" size="6427" crc="5708c7f7" sha1="9d63e088d254892db5e002949ed082e06ec7cad8" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="trekc">
+		<description>Super Star Trek</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="315EB" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="23975">
+				<rom name="315eb.bin" size="23975" crc="16d13870" sha1="dc9ee914cf87ad9ad5fe71fe19125155af17febf" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="orb">
+		<description>Orb of Halucidon</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="321EB" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="19372">
+				<rom name="321eb.bin" size="19372" crc="09a4682d" sha1="401de1f7aa3d6b05c27c6aa0fac2874dd0be2e8b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<!-- Super-80 machine-language programs (400-449: 32x16 super80; 450-499: 80x25 super80v) -->
+	<software name="l2basic">
+		<description>TRS80 Level II Basic</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="401" />
+		<info name="developer" value="Microsoft and Bill Gluyas" />
+		<info name="alt_title" value="Tandy TRS-80 Level 2 BASIC" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="12928">
+				<rom name="401.bin" size="12928" crc="cc496dec" sha1="3c472858f1e49f5a274fd960eb43d25c9d9a6351" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="eldraw">
+		<description>El Draw 3.6.3</description>
+		<year>198?</year>
+		<publisher>El Graphix</publisher>
+		<info name="serial" value="402" />
+		<sharedfeat name="compatibility" value="E" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4992">
+				<rom name="402.bin" size="4992" crc="d586f707" sha1="9574a6cdffbe3f53581e000bf910b39cce3f7feb" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="zipzap">
+		<description>Zip Zap</description>
+		<year>198?</year>
+		<publisher>Bemak</publisher>
+		<info name="serial" value="403" />
+		<sharedfeat name="compatibility" value="D" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4480">
+				<rom name="403.bin" size="4480" crc="5dfb3828" sha1="a885817e0f98a7aa0cd6cf457c7e22ee21684b74" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="zipzap1" cloneof="zipzap">
+		<description>Zip Zap (R1)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="403R1" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4480">
+				<rom name="403r1.bin" size="4480" crc="bc954479" sha1="be275f427ceb097cbea1339432f171dcd82a7e2e" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="zipzap2j" cloneof="zipzap">
+		<description>Zip Zap (R2, joystick)</description>
+		<year>198?</year>
+		<publisher>Bemak</publisher>
+		<info name="serial" value="403R2J" />
+		<sharedfeat name="compatibility" value="D,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4398">
+				<rom name="403r2j.bin" size="4398" crc="50618c39" sha1="339891bbb91af9d5b3b910551424e69f51cdbb07" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="inva">
+		<description>Invaders</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="404" />
+		<sharedfeat name="compatibility" value="D" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6784">
+				<rom name="404.bin" size="6784" crc="472049fe" sha1="5c2583f379db37ed9cbd3739843c73da6865f55a" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="inva1" cloneof="inva">
+		<description>Invaders (R1)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="404R1" />
+		<sharedfeat name="compatibility" value="D,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6784">
+				<rom name="404r1.bin" size="6784" crc="865882d2" sha1="9b2cabf37065852aa02818a4313872ba5e26907e" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="inva1j" cloneof="inva">
+		<description>Invaders (R1, joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="404R1J" />
+		<sharedfeat name="compatibility" value="D,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6741">
+				<rom name="404r1j.bin" size="6741" crc="2ac02286" sha1="f3001499a75321dc4972e26102c5ca45acfda0ed" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="inva2" cloneof="inva">
+		<description>Invaders (R2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="404R2" />
+		<sharedfeat name="compatibility" value="D,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6741">
+				<rom name="404r2.bin" size="6741" crc="d2aec1dd" sha1="793b663d6d8eb596e5412895f7df7914f80c3666" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="inva2j" cloneof="inva">
+		<description>Invaders (R2, joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="404R2J" />
+		<sharedfeat name="compatibility" value="D,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6741">
+				<rom name="404r2j.bin" size="6741" crc="0ff547c2" sha1="cc61c4ce5fb45b0fc1eca03d61faf1f6e2fb006c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="smart">
+		<description>Smart Bomb</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="405" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2944">
+				<rom name="405.bin" size="2944" crc="cfafc05a" sha1="f3b477f5e87aa619419c8d5521116a31b1abebf6" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="life">
+		<description>Life</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="406" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="640">
+				<rom name="406.bin" size="640" crc="2b320bdc" sha1="02108538ae770228da2663c942e562819def1e05" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="minitype">
+		<description>Mini Typewriter</description>
+		<year>198?</year>
+		<publisher>Bemak</publisher>
+		<info name="serial" value="417" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1190">
+				<rom name="417.bin" size="1190" crc="4616fbab" sha1="a212c91e392897c00ae256189e97284d2497667c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="minit1" cloneof="minitype">
+		<description>Mini Typewriter (L1)</description>
+		<year>198?</year>
+		<publisher>Bemak</publisher>
+		<info name="serial" value="417L1" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1314">
+				<rom name="417l1.bin" size="1314" crc="3f9c9dae" sha1="527f78081ab50cc6ffb8635bebc2183f893ee2eb" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="minit3" cloneof="minitype">
+		<description>Mini Typewriter (L3)</description>
+		<year>198?</year>
+		<publisher>Bemak</publisher>
+		<info name="serial" value="417L3" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1314">
+				<rom name="417l3.bin" size="1314" crc="13eeb2df" sha1="96d94c70b8d1fecb8b03a1d9a46694b7f920a033" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="basic">
+		<description>Tape Basic</description>
+		<year>198?</year>
+		<publisher>Dick Smith Electronics</publisher>
+		<info name="serial" value="K-3602" />
+		<info name="alt_title" value="Super-80 Tape BASIC" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M,R" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="9600">
+				<rom name="421.bin" size="9600" crc="663451b0" sha1="4886e39cdae7b85e5f5f1e6ba92348b715466859" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="basic1" cloneof="basic">
+		<description>Tape Basic (fixed)</description>
+		<year>198?</year>
+		<publisher>Dick Smith Electronics</publisher>
+		<info name="serial" value="421R1" />
+		<info name="alt_title" value="Super-80 Tape BASIC" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="9256">
+				<rom name="421r1.bin" size="9256" crc="db421cd4" sha1="0db970a7755b4c64455c7c68cde1a43ff51f0d91" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="pelatron">
+		<description>Pelatronics Editor Assembler</description>
+		<year>198?</year>
+		<publisher>Pelatronics</publisher>
+		<info name="serial" value="427" />
+		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="8064">
+				<rom name="427.bin" size="8064" crc="03c9074d" sha1="f3372c34363590dc3de149cde00616fa0a29eab4" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="edasm">
+		<description>Edit-80</description>
+		<year>198?</year>
+		<publisher>Dick Smith Electronics</publisher>
+		<info name="serial" value="X-3791" />
+		<info name="alt_title" value="Super-80 EDASM" />
+		<sharedfeat name="compatibility" value="DEF,D,E" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6784">
+				<rom name="437l1.bin" size="6784" crc="2541e493" sha1="c640e74cee51b18c0b506966e541992bf1154316" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="edasmdf1">
+		<description>Edit-80 (data file 1)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="437DF1" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="533">
+				<rom name="437df1.bin" size="533" crc="6909e415" sha1="92d77dde266dc2d039f8c9a50bf47d3055e33b18" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="edasmdf2">
+		<description>Edit-80 (data file 2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="437DF2" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="790">
+				<rom name="437df2.bin" size="790" crc="572fb077" sha1="a3304f1801c25a9875b0e2248bdd99a53ef80ac0" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="edasmdf3">
+		<description>Edit-80 (data file 3)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="437DF3" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="790">
+				<rom name="437df3.bin" size="790" crc="81112019" sha1="9c5d527a09993cabe88515c406a190aeb60287a5" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="debug">
+		<description>Debugger</description>
+		<year>198?</year>
+		<publisher>Dick Smith Electronics</publisher>
+		<info name="serial" value="X-3790" />
+		<info name="alt_title" value="Super-80 Debug" />
+		<sharedfeat name="compatibility" value="DEF,D,E" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3968">
+				<rom name="438l1.bin" size="3968" crc="8814be95" sha1="ddaed7bc8c8e8691c5c45a715fd71df69e9b19e7" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="debug4">
+		<description>Debug (L4)</description>
+		<year>198?</year>
+		<publisher>Dick Smith Electronics</publisher>
+		<info name="serial" value="438L4" />
+		<info name="alt_title" value="Super-80 Debug" />
+		<sharedfeat name="compatibility" value="M" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3968">
+				<rom name="438l4.bin" size="3968" crc="7c8fced6" sha1="2809a4f5642717f1f1a68b02f7df975f2d950d9a" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xmart">
+		<description>Martian Attack</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="450" />
+		<info name="developer" value="Frank W. Smith" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1920">
+				<rom name="450.bin" size="1920" crc="91e9b506" sha1="39d5a3e2a4a5d11906aba8e0cde3acbfc597fc6b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xmart1j" cloneof="xmart">
+		<description>Martian Attack (R1, joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="450R1J" />
+		<info name="developer" value="Frank W. Smith" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1964">
+				<rom name="450r1j.bin" size="1964" crc="7c5750fb" sha1="c41c89c4e8b4aedf3555fd5ec56a5db0e80eb6eb" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xcstrek">
+		<description>Star Trek (CPM)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="451" />
+		<info name="alt_title" value="CP/M Trek" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="27520">
+				<rom name="451.bin" size="27520" crc="743f8e91" sha1="d0757e630fcd4b84276cef80c46782a3e40addd3" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xcaliens">
+		<description>Aliens (CPM)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="452" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="14617">
+				<rom name="452.bin" size="14617" crc="2f297c3c" sha1="bc09b07149e9c9e38fdc974cb31347ebf66d4b49" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xpenetr">
+		<description>Penetrator</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="453" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="16256">
+				<rom name="453.bin" size="16256" crc="bbd569fe" sha1="a082af0abf41ee7095c113b7886b654e5e3a2d41" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xpenetrj" cloneof="xpenetr">
+		<description>Penetrator (joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="453J" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="16152">
+				<rom name="453j.bin" size="16152" crc="5b4b65bc" sha1="ced55d9cf626a577a09f8fc87ae1b528f6758216" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xdemon">
+		<description>Demon Monitor</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="454" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1280">
+				<rom name="454.bin" size="1280" crc="2e5f0a8b" sha1="c7b44a5548d0f4e35388cf9c1f101ef76105fbd6" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xexmon">
+		<description>Exmon (L2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="455L2" />
+		<sharedfeat name="compatibility" value="R" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1043">
+				<rom name="455l2.bin" size="1043" crc="c61719b4" sha1="5d18f93a533e3e02b5c69827a352cf7759896256" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xexmon3" cloneof="xexmon">
+		<description>Exmon (L3)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="455L3" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1536">
+				<rom name="455l3.bin" size="1536" crc="a4f70d81" sha1="c902c16cdf2af74d90f2a3d7fb904bd4f4503463" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="l2s">
+		<description>Tandy BASIC Converted for Sorcerer</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="469R1" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="13886">
+				<rom name="469r1.bin" size="13886" crc="bbab74ac" sha1="d61467cdf1b3b13b3d0dabdead9e99ddf524f805" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mw">
+		<description>Microworld BASIC</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="470" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="15872">
+				<rom name="470.bin" size="15872" crc="54d26edd" sha1="b58918d19b47ae41eb76c0cf6ec5a16d3bdc342e" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<!-- Machine-language programs ported from Exidy Sorcerer (80x25) -->
+	<software name="xatc">
+		<description>Air Traffic Control</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="500R2" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2871">
+				<rom name="500r2.bin" size="2871" crc="41314353" sha1="4f59601dbb1d77acdd0b55b608af1b100db6ed7f" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xatcorig" cloneof="xatc">
+		<description>Air Traffic Control (original)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="500" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2816">
+				<rom name="500.bin" size="2816" crc="990a2c59" sha1="ca133bd6c756562e985d168d2d143c12124521b9" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xschess1">
+		<description>Sargon Chess</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="501V1" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6644">
+				<rom name="501v1.bin" size="6644" crc="6bdf4bb4" sha1="ebc28cecf1e7bacc551ce4f8b1d785d5e15dd31b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xschess1orig" cloneof="xschess1">
+		<description>Sargon Chess (original)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="501" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6912">
+				<rom name="501.bin" size="6912" crc="9d7694c6" sha1="6d9d72c417f3fea2f444b73af1942e70661f6ffc" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xschess2" cloneof="xschess1">
+		<description>Sargon Chess (newer)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="501R2" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6950">
+				<rom name="501r2.bin" size="6950" crc="04ea797b" sha1="7d4141d364b9ea7f1b2dfb3960a42f00c22ce431" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xfgam">
+		<description>Fastgammon</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="502R2" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7211">
+				<rom name="502r2.bin" size="7211" crc="d043654a" sha1="833faa263ed8d5aa1974698665078dee2ff74739" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xfgamorig" cloneof="xfgam">
+		<description>Fastgammon (original)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="502" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7168">
+				<rom name="502.bin" size="7168" crc="6b3e5bbd" sha1="88c960936ac73fdc05eea547959341277ab8868a" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xcdes">
+		<description>Character Designer</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="503" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3172">
+				<rom name="503.bin" size="3172" crc="2ec0e813" sha1="989e2d740d0892f0dd30857715424d10c2ddf5f6" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xadvland">
+		<description>Adventureland</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="504R2" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="15649">
+				<rom name="504r2.bin" size="15649" crc="c5c84ed8" sha1="eee1afa71ae4473f95fd202e222816269ff8272a" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xmission">
+		<description>Mission Impossible</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="505R2" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="15398">
+				<rom name="505r2.bin" size="15398" crc="251064cc" sha1="0f2350ffc5be41c2c43a9be574b128542bc70642" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xaa">
+		<description>Arrows and Alleys</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="506R4" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6179">
+				<rom name="506r4.bin" size="6179" crc="fdbd2ad4" sha1="88a41b62f08adf3bdbd7dbcdb3b97cc7a3a322ea" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xaa2" cloneof="xaa">
+		<description>Arrows and Alleys (R2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="506R2" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6313">
+				<rom name="506r2.bin" size="6313" crc="3b7ed1e5" sha1="d8da6ef316f062f571eb92793de427db8c9df4af" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xaa3" cloneof="xaa">
+		<description>Arrows and Alleys (R3)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="506R3" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6219">
+				<rom name="506r3.bin" size="6219" crc="4892c3d5" sha1="ac25b5f081bc5e7e759b34ee48bea69acf94f0c8" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xaaj" cloneof="xaa">
+		<description>Arrows and Alleys (joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="506R4J" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6179">
+				<rom name="506r4j.bin" size="6179" crc="f5d066c1" sha1="1dc6d456aae32dfe4c5b9f4616ae5f554064bc2c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xdefend">
+		<description>Defender</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="507R2" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="15657">
+				<rom name="507r2.bin" size="15657" crc="e3b64f19" sha1="6b4ebb26702f77a3d23f81f7c076b95f7f5e803c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xdefendorig" cloneof="xdefend">
+		<description>Defender (original)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="507" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="15616">
+				<rom name="507.bin" size="15616" crc="f2ef88a1" sha1="c19ca9811935a5a78027c4d44d211652368e1e68" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xchomp">
+		<description>Chomp</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="508R3" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="12112">
+				<rom name="508r3.bin" size="12112" crc="aac67d6e" sha1="472251159fda8529e34ba5f10b9fb7c5c18c1558" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xchompj" cloneof="xchomp">
+		<description>Chomp (joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="508R3J" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="12100">
+				<rom name="508r3j.bin" size="12100" crc="2b365e4a" sha1="dc81bddb2d473995fc43bad01b912f84db17edd6" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xaster">
+		<description>Super Asteroids</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="509R4" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="8801">
+				<rom name="509r4.bin" size="8801" crc="4b9ed77a" sha1="d3612cd44b0e753fbea23be328d4e42ca8b1d1bc" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xaster2" cloneof="xaster">
+		<description>Super Asteroids (R2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="509R2" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="8859">
+				<rom name="509r2.bin" size="8859" crc="0f92fd98" sha1="a30c6e9bf55c0bda4c1b5d04f8f382ecd0405c79" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xasterj" cloneof="xaster">
+		<description>Super Asteroids (joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="509R4J" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="8788">
+				<rom name="509r4j.bin" size="8788" crc="442bdcb6" sha1="4f56b954fc767f43ab1bab74d8c30a6e514074a5" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xgalaxj">
+		<description>Galaxians (V1) (joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="510V1J" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7706">
+				<rom name="510v1j.bin" size="7706" crc="1afc820b" sha1="b7487260f78f0938fb02df5bce16408f3b3092af" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xgalax1" cloneof="xgalaxj">
+		<description>Galaxians (V1)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="510V1" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7936">
+				<rom name="510v1.bin" size="7936" crc="94c55095" sha1="42f148863b3729e5768f86da1097e942cc7d5967" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xgalax2" cloneof="xgalaxj">
+		<description>Galaxians (V2)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="510V2" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7953">
+				<rom name="510v2.bin" size="7953" crc="be683f76" sha1="c9f1910d4d0832924fcd72b42f5d7af11203a2cc" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xgalax2j" cloneof="xgalaxj">
+		<description>Galaxians (V2) (joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="510V2J" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7945">
+				<rom name="510v2j.bin" size="7945" crc="5fb40fee" sha1="804acb5c1319f548584feef15570b31a25f186ad" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xastro">
+		<description>Astro Attacker</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="511R1" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="14890">
+				<rom name="511r1.bin" size="14890" crc="acb9953b" sha1="2bcf9c1b26b0522c924b8f540d15aff189c01f41" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xastroj" cloneof="xastro">
+		<description>Astro Attacker (joystick)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="511R1J" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="14876">
+				<rom name="511r1j.bin" size="14876" crc="87458306" sha1="6446e6285a5422b9b88945af006f22bda62d6333" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xmidas">
+		<description>Midas Word Processor</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="514" />
+		<info name="alt_title" value="Midas" />
+		<sharedfeat name="compatibility" value="R,V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="5504">
+				<rom name="514.bin" size="5504" crc="987d0341" sha1="720d9456410897d37c39dbbf8eba498ca64d130b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="xexsbas">
+		<description>Exidy Standard Basic</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="523" />
+		<sharedfeat name="compatibility" value="V" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="7064">
+				<rom name="523.bin" size="7064" crc="6e4d6e2a" sha1="d4ef737e94a388e32ee2b908b448cabca61317ee" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<!-- Old programs or data derived from Super-80 -->
+	<software name="mdsgraph815">
+		<description>MDS Graphics EPROM 32-Col</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="815" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2080">
+				<rom name="815.bin" size="2080" crc="d3ea4883" sha1="8452750228c70578624e4d79c024b636db9d5132" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="8r0monit">
+		<description>8R0 Monitor</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="817" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4121">
+				<rom name="817.bin" size="4121" crc="296c7c43" sha1="c889d4676cf9a7b811710a416f3a1d96aa8e7735" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="8r2monit">
+		<description>8R2 Monitor (Kaypro)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="818" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4139">
+				<rom name="818.bin" size="4139" crc="dd18e1d8" sha1="735a28cea94b044e60a4518d917b8b88d94a3515" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="8r4monit">
+		<description>8R4 Monitor (IBM-Serial)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="819" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4121">
+				<rom name="819.bin" size="4121" crc="74b5c234" sha1="12fa003610feadcb2d07adb780c24e5dd41bc626" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="8r3monit">
+		<description>8R3 Monitor (Kaypro)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="820" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4121">
+				<rom name="820.bin" size="4121" crc="44d94a45" sha1="db38cfed03d9332e8552c38358e1d02fc2480064" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="8r5monit">
+		<description>8R5 Monitor (IBM-Parallel)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="821" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4132">
+				<rom name="821.bin" size="4132" crc="f6c28e75" sha1="cace7709683acda6b110f9a0f802809161a1575c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="v24monit">
+		<description>V2.4 Monitor</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="822" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3257">
+				<rom name="822.bin" size="3257" crc="5e5a1d65" sha1="ff12967aa1444f8f1d3d2da5f216f9b74347483c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="ftos">
+		<description>FTOS</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="823" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1054">
+				<rom name="823.bin" size="1054" crc="98942cdd" sha1="da19de6a0f5acfb65b2c157638d9367addf3ef0b" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="64column">
+		<description>64-Column Teleprinter Driver (For V3.7 Only)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="824" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="89">
+				<rom name="824.bin" size="89" crc="2c6e22a7" sha1="d72c8d917197d9ae2dbc513ebeed89480bd4bf86" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="super80d825">
+		<description>Super-80 DOS</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="825" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2330">
+				<rom name="825.bin" size="2330" crc="1852f412" sha1="2cf896dbc9a503612b53ef8c1b3ff50812cfc309" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="super80d825v1" cloneof="super80d825">
+		<description>Super-80 DOS (V1)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="825V1" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2330">
+				<rom name="825v1.bin" size="2330" crc="a4b1e32f" sha1="83be2f70b85688583f1af80000346a1fa3fb79df" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="super80d826">
+		<description>Super-80 Disk Formatter</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="826" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="809">
+				<rom name="826.bin" size="809" crc="8a9530a2" sha1="013c9286b8ba4908255fed4d95b370c7bbacec28" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="super80t">
+		<description>Super-80 Twinboot</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="827" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="538">
+				<rom name="827.bin" size="538" crc="4dbde9a0" sha1="cd404d8a749c5d18441ec625b5dbcc020f9404c0" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="screened">
+		<description>Screen Editor V3.7 Only</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="840" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="677">
+				<rom name="840.bin" size="677" crc="84b6b2ed" sha1="318c4f7f836d4181757683f31656d0f2d462b842" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="compress">
+		<description>Compress V3.7 Only</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="841" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="100">
+				<rom name="841.bin" size="100" crc="fc4314e2" sha1="d134ac1d2402ced7c475f34e4070d2c25727537f" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tinypasc">
+		<description>Tiny Pascal</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="842" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="17428">
+				<rom name="842.bin" size="17428" crc="2545c7d2" sha1="dce6a349cba34a9316f6637a8ff11d4fa5b98053" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tinypascdf">
+		<description>Tiny Pascal (data file)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="842DF" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="281">
+				<rom name="842df.bin" size="281" crc="7d840f68" sha1="4449e3a0df842de45ceb6110ef597880d4ff46d4" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="figforth">
+		<description>FIG-FORTH 3.3.5</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="844" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="9091">
+				<rom name="844.bin" size="9091" crc="d07f8960" sha1="9be620348593b8908127e7e5e0ba15ab4d9bc6b2" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="figforthdf">
+		<description>FIG-FORTH 3.3.5 (data file)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="844DF" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1048">
+				<rom name="844df.bin" size="1048" crc="3a61dc72" sha1="ec504acbc8c72f82d3f78e391373ac36ea7ca105" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mdsgraph846">
+		<description>MDS Graphics (Needs MDS Board)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="846" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="801">
+				<rom name="846.bin" size="801" crc="420866e5" sha1="a874707b5b16a133b35068e5d38d04f0934239c8" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="renumbui">
+		<description>Renum, Build, Etc</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="847" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3328">
+				<rom name="847.bin" size="3328" crc="c9a3c99f" sha1="a13e1dc6150c9dbe5e099d45e95e9f73d4d16617" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="ibmhcomm">
+		<description>IBM 'h' Command</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="848" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="713">
+				<rom name="848.bin" size="713" crc="ddd9b648" sha1="ebf7c611428153e76885a94e1e819a46ed499f20" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="register">
+		<description>Register Dump</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="852" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="242">
+				<rom name="852.bin" size="242" crc="fdb4b065" sha1="c72c1497249863510fde46b433016b84ebb45ce9" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="transfer">
+		<description>Transfer Routines Between Kaypro and Super-80</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="853" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="203">
+				<rom name="853.bin" size="203" crc="3f7887b7" sha1="a7fd23ea184db2e4851af45217ebf2c57e1bb128" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="alltapel">
+		<description>All Tape Loader</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="854" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3869">
+				<rom name="854.bin" size="3869" crc="938d661d" sha1="9cfa34c8f8abdb07db35aa8ea337a116d6a99594" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="oldtapel">
+		<description>Old Tape Loader</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="855" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1385">
+				<rom name="855.bin" size="1385" crc="481693b3" sha1="a09c76ee330c3cd3036953e439f15d928010e1df" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="emergenc">
+		<description>Emergency Sorcerer 300 Baud Loader</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="856" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="309">
+				<rom name="856.bin" size="309" crc="0b4141f8" sha1="35227536e6f997b6cffc62bc41a1146f76ff6668" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="microbee">
+		<description>Microbee 600 Baud Loader</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="857" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="294">
+				<rom name="857.bin" size="294" crc="7e79fd78" sha1="68ab89160a585ecc3e7c189e050d3f71354ca2fb" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="converts858">
+		<description>Convert Sorcerer to S80</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="858" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="307">
+				<rom name="858.bin" size="307" crc="5719a5bf" sha1="17299a63ecbf106bf855ae27a8c57706f6536830" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="converts859">
+		<description>Convert Sorcerer to L2S</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="859" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="384">
+				<rom name="859.bin" size="384" crc="dbf452b9" sha1="e477ebacd0aab1a6b073bac79c8609d76d415544" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="dumpmceg">
+		<description>Dump MCE Graphics to Printer</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="860" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="251">
+				<rom name="860.bin" size="251" crc="22791ce5" sha1="3e1556036139be9c1b9e71b71981c7a39dcc5508" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="fixpoint">
+		<description>Fix Pointers in Mbasic Files</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="862" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="89">
+				<rom name="862.bin" size="89" crc="6c3d8e5c" sha1="e38b7afdd2a6663ef485e793a3a20d3bbe8385d9" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mcet0010">
+		<description>MCET-001, 002</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="863L2" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3110">
+				<rom name="863l2.bin" size="3110" crc="92d1c84c" sha1="0594a0bb8c969da513c3e28e3ea4d2883c62630d" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mcet0010l3" cloneof="mcet0010">
+		<description>MCET-001, 002 (L3)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="863L3" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3040">
+				<rom name="863l3.bin" size="3040" crc="3622198f" sha1="cfbf4d2269292c9377e6a653dcf32db99395eac8" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="convertt">
+		<description>Convert Tandy to Sorcerer</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="899" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="316">
+				<rom name="899.bin" size="316" crc="ca6f55f6" sha1="8265057c6f131d41fcb2248c3026b8ecaefae6c3" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<!-- Programs or data derived from some other computer; they do not work on a Super-80 -->
+	<software name="commodor900">
+		<description>Commodore Intro #1</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="900" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="10567">
+				<rom name="900.bin" size="10567" crc="7160c037" sha1="d66e4c0ad1906ef3d0a477963ecd82563c44c1f3" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="commodor901">
+		<description>Commodore Intro #2</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="901" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3227">
+				<rom name="901.bin" size="3227" crc="e3a04921" sha1="13da726e44f47a0d589177d42879d96e5288263e" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="commodor902">
+		<description>Commodore Intro #3</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="902" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3582">
+				<rom name="902.bin" size="3582" crc="250d2d2f" sha1="e96d6c35067524b09081812ac540b8422c8622c1" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="commodor903">
+		<description>Commodore Intro #4 (Unit 4 Drill)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="903" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3414">
+				<rom name="903.bin" size="3414" crc="4e57e3ce" sha1="1aad91405775d02d7bfdd990a7b333d2beb6acea" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="commodor904">
+		<description>Commodore Intro #5</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="904" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3274">
+				<rom name="904.bin" size="3274" crc="96a0a0e1" sha1="177c833e3b5469201a4c512eca637982cc85d31f" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="commodor905">
+		<description>Commodore Intro #6</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="905" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3731">
+				<rom name="905.bin" size="3731" crc="10709466" sha1="ae9e4b3ebe2a2ceedaed88e87e1ae979f0c76d6f" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="commodor906">
+		<description>Commodore Intro #7 (Unit 10 Quiz)</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="906" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="3410">
+				<rom name="906.bin" size="3410" crc="5cdb0c0b" sha1="d0655e974e4bd6806cc684754de49027daf3ba77" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="signs">
+		<description>Oric BASIC Program</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="907" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="1155">
+				<rom name="907.bin" size="1155" crc="cfd785d2" sha1="9566aa27ae9098ba565eebd900465c6342b46d23" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="p">
+		<description>Oric BASIC Word Processor</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="908" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="13029">
+				<rom name="908.bin" size="13029" crc="4b8a144b" sha1="3c0f1db8e4811392ab0faef2777952decab3a597" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cbrom">
+		<description>CB ROM</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="909" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="532">
+				<rom name="909.bin" size="532" crc="73a62c2b" sha1="21a70386afe8c2ebc234f327acfafef5d7bc4cf6" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tec1rom">
+		<description>TEC-1 ROM</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="910" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="4119">
+				<rom name="910.bin" size="4119" crc="7b07fcf5" sha1="ce5942c3b5f2c12bd46935c382ce239d1fa4a85c" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="beehived">
+		<description>Beehive DM3270 ROMs from 0-17FF</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="911" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="6225">
+				<rom name="911.bin" size="6225" crc="78e1b8db" sha1="97374a07546a4d3dc8178486936ece6d1b9277b1" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tandycol">
+		<description>Tandy Color Computer BASIC 6809 from 8000-Bfff</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="912" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="16449">
+				<rom name="912.bin" size="16449" crc="05431e49" sha1="3af9041867103169bd3da70f6693ee34b6d5255e" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="kayproro">
+		<description>Kaypro ROM from 0-7FF</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="913" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="2072">
+				<rom name="913.bin" size="2072" crc="fd4a9723" sha1="7eca141d8c73b8769b8cd8486d1f7d8fe832c9df" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<!-- Not listed in the readme -->
+	<software name="compare">
+		<description>Compare</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="serial" value="COMPARE" />
+		<part name="quik" interface="super80_quik">
+			<dataarea name="quik" size="67">
+				<rom name="compare.bin" size="67" crc="1393a6ca" sha1="08a6d029186bd6ce6b126b0ad366a7dc9b9c30da" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+</softwarelist>
