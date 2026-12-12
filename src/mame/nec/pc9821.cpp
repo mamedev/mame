@@ -1405,7 +1405,7 @@ void pc9821_canbe_state::pc9821ce(machine_config &config)
 void pc9821_canbe_state::pc9821cx3(machine_config &config)
 {
 	pc9821(config);
-	const XTAL xtal = XTAL(100'000'000); // Pentium Pro, 512 kB second cache option RAM
+	const XTAL xtal = XTAL(100'000'000); // Pentium, 512 kB second cache option RAM
 	PENTIUM(config.replace(), m_maincpu, xtal);
 	m_maincpu->set_addrmap(AS_PROGRAM, &pc9821_canbe_state::pc9821cx3_map);
 	m_maincpu->set_addrmap(AS_IO, &pc9821_canbe_state::pc9821cx3_io);
@@ -1455,6 +1455,16 @@ void pc9821_canbe_state::pc9821cx3(machine_config &config)
 	// set_ids(0x10330009, xx, 0x038000, 0x10330009);
 
 	// PCI slot(s) starts at 0xb
+}
+
+void pc9821_canbe_state::pc9821cx2(machine_config &config)
+{
+	pc9821cx3(config);
+	m_maincpu->set_clock(75'000'000);
+
+	// same as above except for:
+	// - minimum RAM (8MB here)
+	// - both FAX and MIDI boards are optionals
 }
 
 //void pc9821_mate_x_state::pc9821xs(machine_config &config)
@@ -1884,21 +1894,83 @@ getitf98 dump known to exist, in case anyone bothers to assemble a franken def .
 //  ROM_LOAD( "itf_ce2.rom",  0x10000, 0x008000, BAD_DUMP CRC(273e9e88) SHA1(9bca7d5116788776ed0f297bccb4dfc485379b41) )
 //  ROM_LOAD( "bios_ce2.rom", 0x18000, 0x018000, BAD_DUMP CRC(76affd90) SHA1(910fae6763c0cd59b3957b6cde479c72e21f33c1) )
 
+ROM_START( pc9821cx2 )
+	ROM_REGION16_LE( 0x80000, "biosrom", ROMREGION_ERASEFF )
+	ROM_SYSTEM_BIOS(0, "nec",  "pc9821cx2 (getitf98)")
+//  0.bin                                   [0x8000] CRC(c520b4b8) SHA1(001fd8f10a40ee97d0369b5ff8c5f53a4a984392) SUM(a900)
+//  1.bin                                   [0x8000] CRC(190b448b) SHA1(01d555cb1044ea280759c5fb724b24ca38ba67f7) SUM(8000)
+//  2.bin                                   [0x8000] CRC(41a4af89) SHA1(e6612549c12a22efd919346aacfc7cadf2ee95d3) SUM(3800)
+//  3.bin                                   [0x8000] CRC(9fe19d7f) SHA1(b8f6acfb3097e7bd9e7015390943e0b93b0eed0e) SUM(f200)
+//  4.bin                                   [0x8000] CRC(3ff34dc1) SHA1(e2b06115e941ae867ef9fb433b9b03f2560023ab) SUM(f300)
+//  5.bin                                   [0x8000] CRC(4e32081e) SHA1(e23571273b7cad01aa116cb7414c5115a1093f85) SUM(6800)
+//  6.bin                                   [0x8000] CRC(677f9e1a) SHA1(2240c3bb3b28984fef26a6b881e37841a632800f) SUM(7600)
+//  7.bin                                   [0x8000] CRC(9646f1a1) SHA1(4d553528a5815c791d9eab477ff7fd55fba88b25) SUM(ee00)
+//  8.bin                                   [0x8000] CRC(41263c3a) SHA1(fa415639882b266e663f36b22a8f6336258b7f93) SUM(4800)
+//                                          FIXED BITS (0xx0xx0x0xxxxxxx)
+//                                          BADADDR         -----------xxxx
+//  9.bin                                   [0x8000] CRC(37fb8f86) SHA1(37d52644fdb5b6e65a312c6ef69bfb7a2670dd11) SUM(b900)
+//  a.bin                                   [0x8000] CRC(1b43eabd) SHA1(ca711c69165e1fa5be72993b9a7870ef6d485249) SUM(8000)
+//                                          FIXED BITS (11111111)
+//  b.bin                                   [0x8000] CRC(2ec7b657) SHA1(34b9ba199b13c71d4facc4215931574d59afd928) SUM(eb00)
+//  c.bin                                   [0x8000] CRC(52e43d22) SHA1(e481df0269811c0b3ec8ed4efacd573540fbf4c8) SUM(3500)
+//  d.bin                                   [0x8000] CRC(9bc44372) SHA1(baa917086edd578d88b730ab1dca1899beb0525d) SUM(ab00)
+//  e.bin                                   [0x8000] CRC(911003f4) SHA1(a35b72130b2c3c3822a1648d1f470a6973262c73) SUM(b000)
+//  f.bin                                   [0x8000] CRC(77f6a5c7) SHA1(b8fbf104dd8a8e00855be18f0c3b71da79b6a841) SUM(2100)
+	ROMX_LOAD( "getitf98_cx2.bin", 0x00000, 0x80000, CRC(f7055cd3) SHA1(8a5c5ae71670278b7cde6e4aa74fc61c3cf1a13d), ROM_BIOS(0) )
+
+	ROM_REGION16_LE( 0x30000, "ipl", ROMREGION_ERASEFF )
+	// cfr. cx3 for mapping
+	ROM_COPY( "biosrom", 0x78000, 0x10000, 0x08000 ) // ITF?
+	ROM_COPY( "biosrom", 0x70000, 0x18000, 0x08000 ) // BIOS?
+	ROM_COPY( "biosrom", 0x68000, 0x20000, 0x08000 )
+	ROM_COPY( "biosrom", 0x60000, 0x28000, 0x08000 )
+
+	ROM_REGION( 0x80000, "chargen", 0 )
+	ROM_LOAD( "font_ce2.rom", 0x00000, 0x046800, BAD_DUMP CRC(d1c2702a) SHA1(e7781e9d35b6511d12631641d029ad2ba3f7daef) )
+
+	// NOTE: needs 0-fill erase for initialization
+	// cfr. $afe00 and $ad400 range
+	LOAD_KANJI_ROMS(ROMREGION_ERASE00)
+
+	ROM_REGION( 0x4000, "cbus:mb1:sound_pc9821cx3:bios", 0)
+	ROM_COPY( "biosrom", 0x54000, 0x00000, 0x04000 )
+
+	ROM_REGION( 0x4000, "ide", ROMREGION_ERASEVAL(0xcb) )
+	ROM_COPY( "biosrom", 0x40000, 0x00000, 0x02000 )
+ROM_END
+
 
 /*
+
 PC-9821Cx3
 
-Pentium @ 100 MHz
-16MB, max 128 MB
-3.5x1, 4xCD-ROM
-CL GD5440
-PCI VLSI Supercore594 (Wildcat), PCI Rev. 2.0
 */
 
 ROM_START( pc9821cx3 )
 	ROM_REGION16_LE( 0x80000, "biosrom", ROMREGION_ERASEFF )
 	// ROM BIOS rev. 0.13
-	ROM_LOAD( "pc-9821cx3.bin", 0x000000, 0x080000, CRC(0360ed78) SHA1(2e4fe059d001d980add1656816bda97cd11ef331) )
+	ROM_SYSTEM_BIOS(0, "nec",  "chip dump (rev. 0.13)")
+	ROMX_LOAD( "pc-9821cx3.bin", 0x000000, 0x080000, CRC(0360ed78) SHA1(2e4fe059d001d980add1656816bda97cd11ef331), ROM_BIOS(0) )
+//  ROM_LOAD( "bank0.bin",    0x000000, 0x008000, CRC(bccc5233) SHA1(1246203bebf9f04e3bac2df7fc64719304f9f1bd) )
+//  ROM_LOAD( "bank1.bin",    0x008000, 0x008000, CRC(190b448b) SHA1(01d555cb1044ea280759c5fb724b24ca38ba67f7) )
+//  ROM_LOAD( "bank2.bin",    0x010000, 0x008000, CRC(2a73461c) SHA1(745d48a33766b7f4dab84faa87014fd6f4c8ce34) )
+//  ROM_LOAD( "bank3.bin",    0x018000, 0x008000, CRC(13ffa799) SHA1(dba02689de02d4c2d6bbf10efe86a37653f3aa86) )
+//  ROM_LOAD( "bank4.bin",    0x020000, 0x008000, CRC(b5fa9408) SHA1(fd94a0da767b5de2c10da154ae336c14a1d70e4f) )
+//  ROM_LOAD( "bank5.bin",    0x028000, 0x008000, CRC(4e32081e) SHA1(e23571273b7cad01aa116cb7414c5115a1093f85) )
+//  ROM_LOAD( "bank6.bin",    0x030000, 0x008000, CRC(1021ccca) SHA1(2154b03c8650e66700a9ea83f1eb2bb32a2bad46) )
+//  ROM_LOAD( "bank7.bin",    0x038000, 0x008000, CRC(d339d36f) SHA1(fdb5e2d8bfcc723a86d4706c7c00e3adb1bc421b) )
+//  ROM_LOAD( "bank8.bin",    0x040000, 0x008000, CRC(41263c3a) SHA1(fa415639882b266e663f36b22a8f6336258b7f93) )
+//  ROM_LOAD( "bank9.bin",    0x048000, 0x008000, CRC(28ccca78) SHA1(44b10f0cfae71b34221306db5d93d5d5aaec3cd3) )
+//  ROM_LOAD( "banka.bin",    0x050000, 0x008000, CRC(1b43eabd) SHA1(ca711c69165e1fa5be72993b9a7870ef6d485249) )
+//  ROM_LOAD( "bankb.bin",    0x058000, 0x008000, CRC(2ec7b657) SHA1(34b9ba199b13c71d4facc4215931574d59afd928) )
+//  ROM_LOAD( "bankc.bin",    0x060000, 0x008000, CRC(b3559c78) SHA1(d8f177b75e96ad22393933534b0432bc0018eae5) )
+//  ROM_LOAD( "bankd.bin",    0x068000, 0x008000, CRC(9bc44372) SHA1(baa917086edd578d88b730ab1dca1899beb0525d) )
+//  ROM_LOAD( "banke.bin",    0x070000, 0x008000, CRC(911003f4) SHA1(a35b72130b2c3c3822a1648d1f470a6973262c73) )
+//  ROM_LOAD( "bankf.bin",    0x078000, 0x008000, CRC(77f6a5c7) SHA1(b8fbf104dd8a8e00855be18f0c3b71da79b6a841) )
+	// cat b.bin a.bin 9.bin 8.bin f.bin e.bin d.bin c.bin 3.bin 2.bin 1.bin 0.bin 7.bin 6.bin 5.bin 4.bin > getitf98_cx3.bin
+	// getitf98_cx3.bin            pc-9821cx3.bin            IDENTICAL
+//  ROM_SYSTEM_BIOS(1, "alt",  "getitf98 dump")
+//  ROMX_LOAD( "getitf98_cx3.bin", 0x000000, 0x080000, CRC(0360ed78) SHA1(2e4fe059d001d980add1656816bda97cd11ef331), ROM_BIOS(1))
 
 	ROM_REGION16_LE( 0x30000, "ipl", ROMREGION_ERASEFF )
 	// TODO: all of the 512k space seems valid
@@ -1919,26 +1991,6 @@ ROM_START( pc9821cx3 )
 	ROM_COPY( "biosrom", 0x70000, 0x18000, 0x08000 ) // BIOS?
 	ROM_COPY( "biosrom", 0x68000, 0x20000, 0x08000 )
 	ROM_COPY( "biosrom", 0x60000, 0x28000, 0x08000 )
-
-	// "microcode" memory dump, probably identical to above but shuffled
-	// left for consultation
-	ROM_REGION16_LE( 0x80000, "memory", ROMREGION_ERASEFF )
-	ROM_LOAD( "bank0.bin",    0x000000, 0x008000, CRC(bccc5233) SHA1(1246203bebf9f04e3bac2df7fc64719304f9f1bd) )
-	ROM_LOAD( "bank1.bin",    0x008000, 0x008000, CRC(190b448b) SHA1(01d555cb1044ea280759c5fb724b24ca38ba67f7) )
-	ROM_LOAD( "bank2.bin",    0x010000, 0x008000, CRC(2a73461c) SHA1(745d48a33766b7f4dab84faa87014fd6f4c8ce34) )
-	ROM_LOAD( "bank3.bin",    0x018000, 0x008000, CRC(13ffa799) SHA1(dba02689de02d4c2d6bbf10efe86a37653f3aa86) )
-	ROM_LOAD( "bank4.bin",    0x020000, 0x008000, CRC(b5fa9408) SHA1(fd94a0da767b5de2c10da154ae336c14a1d70e4f) )
-	ROM_LOAD( "bank5.bin",    0x028000, 0x008000, CRC(4e32081e) SHA1(e23571273b7cad01aa116cb7414c5115a1093f85) )
-	ROM_LOAD( "bank6.bin",    0x030000, 0x008000, CRC(1021ccca) SHA1(2154b03c8650e66700a9ea83f1eb2bb32a2bad46) )
-	ROM_LOAD( "bank7.bin",    0x038000, 0x008000, CRC(d339d36f) SHA1(fdb5e2d8bfcc723a86d4706c7c00e3adb1bc421b) )
-	ROM_LOAD( "bank8.bin",    0x040000, 0x008000, CRC(41263c3a) SHA1(fa415639882b266e663f36b22a8f6336258b7f93) )
-	ROM_LOAD( "bank9.bin",    0x048000, 0x008000, CRC(28ccca78) SHA1(44b10f0cfae71b34221306db5d93d5d5aaec3cd3) )
-	ROM_LOAD( "banka.bin",    0x050000, 0x008000, CRC(1b43eabd) SHA1(ca711c69165e1fa5be72993b9a7870ef6d485249) )
-	ROM_LOAD( "bankb.bin",    0x058000, 0x008000, CRC(2ec7b657) SHA1(34b9ba199b13c71d4facc4215931574d59afd928) )
-	ROM_LOAD( "bankc.bin",    0x060000, 0x008000, CRC(b3559c78) SHA1(d8f177b75e96ad22393933534b0432bc0018eae5) )
-	ROM_LOAD( "bankd.bin",    0x068000, 0x008000, CRC(9bc44372) SHA1(baa917086edd578d88b730ab1dca1899beb0525d) )
-	ROM_LOAD( "banke.bin",    0x070000, 0x008000, CRC(911003f4) SHA1(a35b72130b2c3c3822a1648d1f470a6973262c73) )
-	ROM_LOAD( "bankf.bin",    0x078000, 0x008000, CRC(77f6a5c7) SHA1(b8fbf104dd8a8e00855be18f0c3b71da79b6a841) )
 
 	ROM_REGION( 0x80000, "chargen", 0 )
 	ROM_LOAD( "font_ce2.rom", 0x00000, 0x046800, BAD_DUMP CRC(d1c2702a) SHA1(e7781e9d35b6511d12631641d029ad2ba3f7daef) )
@@ -2272,6 +2324,7 @@ COMP( 1993, pc9821ap2,   0,          0, pc9821ap2,     pc9821ap2, pc9821_mate_a_
 // 98MULTi CanBe (i486/Pentium, desktop & tower, Multimedia PC with optional TV Tuner & remote control function, Fax, Modem, MPEG-2, FX-98IF for PC-FX compatibility etc. etc.)
 COMP( 1993, pc9821ce,   0,         0, pc9821ce,     pc9821ce, pc9821_canbe_state, init_pc9801_kanji,   "NEC",   "PC-9821Ce (98MULTi CanBe)",    MACHINE_NOT_WORKING )
 //COMP( 1994, pc9821ce2,  pc9821ce,  0, pc9821ce2,    pc9821,   pc9821_canbe_state, init_pc9801_kanji,   "NEC",   "PC-9821Ce2 (98MULTi CanBe)",    MACHINE_NOT_WORKING )
+COMP( 1995, pc9821cx2,  pc9821cx3, 0, pc9821cx3,    pc9821,   pc9821_canbe_state, init_pc9801_kanji,   "NEC",   "PC-9821Cx2 (98MULTi CanBe)",    MACHINE_NOT_WORKING )
 COMP( 1995, pc9821cx3,  0,         0, pc9821cx3,    pc9821,   pc9821_canbe_state, init_pc9801_kanji,   "NEC",   "PC-9821Cx3 (98MULTi CanBe)",    MACHINE_NOT_WORKING )
 
 // 98MULTi CanBe Jam (Pentium Pro equipped, laptop, Multimedia PC as above + JEIDA 4.2/PCMCIA 2.1)

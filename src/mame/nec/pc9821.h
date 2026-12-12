@@ -154,6 +154,7 @@ public:
 
 	void pc9821ce(machine_config &config) ATTR_COLD;
 //  void pc9821ce2(machine_config &config) ATTR_COLD;
+	void pc9821cx2(machine_config &config) ATTR_COLD;
 	void pc9821cx3(machine_config &config) ATTR_COLD;
 
 protected:
