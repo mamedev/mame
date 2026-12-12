@@ -65,6 +65,9 @@ private:
 	// fractional bits of the sample position
 	static constexpr s32 PHASE_SHIFT = 14;
 
+	// bytes in each MIDI FIFO
+	static constexpr u8 MIDI_FIFO_SIZE = 4;
+
 	struct slot_state
 	{
 		// register fields
@@ -105,7 +108,6 @@ private:
 		bool active;
 		bool backwards;         // the wave is playing backwards
 		u32 cur_addr;           // play position, PHASE_SHIFT fractional bits
-		u32 nxt_addr;           // position of the next sample, for interpolation
 		u32 step;               // pitch step without the pitch LFO
 		u8 eg_state;            // eg_phase
 		s32 eg_level;           // 10-bit attenuation: 0 = full level, 0x3ff = silent
@@ -145,18 +147,18 @@ private:
 	u16 m_mslc_data;
 
 	// MIDI
-	u8 m_midi_in_fifo[32];
-	u8 m_midi_in_w, m_midi_in_r;
+	u8 m_midi_in_fifo[MIDI_FIFO_SIZE];
+	u8 m_midi_in_r, m_midi_in_count;
 	bool m_midi_in_overflow; // MIOVF: a byte arrived while the input FIFO was full
-	u8 m_midi_out_fifo[32];
-	u8 m_midi_out_w, m_midi_out_r;
+	u8 m_midi_out_fifo[MIDI_FIFO_SIZE]; // bytes waiting for the transmitter
+	u8 m_midi_out_r, m_midi_out_count;
 
 	// interrupts
 	u16 m_scieb, m_scipd;
 	u8 m_scilv[3];
 	u16 m_mcieb, m_mcipd;
+	u8 m_irq_level;         // sound CPU interrupt output level, 0 = none
 	bool m_main_irq_state;  // main CPU interrupt output level
-	u8 m_irq_tima, m_irq_timbc, m_irq_midi, m_irq_cpu, m_irq_dma;
 
 	timer_state m_timers[3];
 
@@ -170,53 +172,53 @@ private:
 	scsp_dsp m_dsp;
 
 	// registers
-	u16 slot_control_r(offs_t offset);
-	void slot_control_w(offs_t offset, u16 data, u16 mem_mask);
-	u16 slot_start_r(offs_t offset);
-	void slot_start_w(offs_t offset, u16 data, u16 mem_mask);
-	u16 slot_loop_start_r(offs_t offset);
-	void slot_loop_start_w(offs_t offset, u16 data, u16 mem_mask);
-	u16 slot_loop_end_r(offs_t offset);
-	void slot_loop_end_w(offs_t offset, u16 data, u16 mem_mask);
-	u16 slot_attack_decay_r(offs_t offset);
-	void slot_attack_decay_w(offs_t offset, u16 data, u16 mem_mask);
-	u16 slot_release_r(offs_t offset);
-	void slot_release_w(offs_t offset, u16 data, u16 mem_mask);
-	u16 slot_level_r(offs_t offset);
-	void slot_level_w(offs_t offset, u16 data, u16 mem_mask);
-	u16 slot_modulation_r(offs_t offset);
-	void slot_modulation_w(offs_t offset, u16 data, u16 mem_mask);
-	u16 slot_pitch_r(offs_t offset);
-	void slot_pitch_w(offs_t offset, u16 data, u16 mem_mask);
-	u16 slot_lfo_r(offs_t offset);
-	void slot_lfo_w(offs_t offset, u16 data, u16 mem_mask);
-	u16 slot_dsp_input_r(offs_t offset);
-	void slot_dsp_input_w(offs_t offset, u16 data, u16 mem_mask);
-	u16 slot_send_r(offs_t offset);
-	void slot_send_w(offs_t offset, u16 data, u16 mem_mask);
+	static u16 slot_control_r(slot_state const &slot);
+	void slot_control_w(slot_state &slot, u16 data, u16 mem_mask);
+	static u16 slot_start_r(slot_state const &slot);
+	void slot_start_w(slot_state &slot, u16 data, u16 mem_mask);
+	static u16 slot_loop_start_r(slot_state const &slot);
+	void slot_loop_start_w(slot_state &slot, u16 data, u16 mem_mask);
+	static u16 slot_loop_end_r(slot_state const &slot);
+	void slot_loop_end_w(slot_state &slot, u16 data, u16 mem_mask);
+	static u16 slot_attack_decay_r(slot_state const &slot);
+	void slot_attack_decay_w(slot_state &slot, u16 data, u16 mem_mask);
+	static u16 slot_release_r(slot_state const &slot);
+	void slot_release_w(slot_state &slot, u16 data, u16 mem_mask);
+	static u16 slot_level_r(slot_state const &slot);
+	void slot_level_w(slot_state &slot, u16 data, u16 mem_mask);
+	static u16 slot_modulation_r(slot_state const &slot);
+	void slot_modulation_w(slot_state &slot, u16 data, u16 mem_mask);
+	static u16 slot_pitch_r(slot_state const &slot);
+	void slot_pitch_w(slot_state &slot, u16 data, u16 mem_mask);
+	static u16 slot_lfo_r(slot_state const &slot);
+	void slot_lfo_w(slot_state &slot, u16 data, u16 mem_mask);
+	static u16 slot_dsp_input_r(slot_state const &slot);
+	void slot_dsp_input_w(slot_state &slot, u16 data, u16 mem_mask);
+	static u16 slot_send_r(slot_state const &slot);
+	void slot_send_w(slot_state &slot, u16 data, u16 mem_mask);
 	void mode_w(u8 data);
-	void ringbuf_w(offs_t offset, u16 data, u16 mem_mask);
-	u16 midi_in_r(offs_t offset, u16 mem_mask);
+	void ringbuf_w(u16 data, u16 mem_mask);
+	u16 midi_in_r(u16 mem_mask);
 	void midi_out_w(u8 data);
 	u16 monitor_r();
 	void monitor_w(u8 data);
-	void dma_mem_addr_w(offs_t offset, u16 data, u16 mem_mask);
-	void dma_reg_addr_w(offs_t offset, u16 data, u16 mem_mask);
+	void dma_mem_addr_w(u16 data, u16 mem_mask);
+	void dma_reg_addr_w(u16 data, u16 mem_mask);
 	u16 dma_ctrl_r();
-	void dma_ctrl_w(offs_t offset, u16 data, u16 mem_mask);
+	void dma_ctrl_w(u16 data, u16 mem_mask);
 	void timer_w(offs_t offset, u16 data, u16 mem_mask);
 	u16 scieb_r();
-	void scieb_w(offs_t offset, u16 data, u16 mem_mask);
+	void scieb_w(u16 data, u16 mem_mask);
 	u16 scipd_r();
-	void scipd_w(offs_t offset, u16 data, u16 mem_mask);
-	void scire_w(offs_t offset, u16 data, u16 mem_mask);
+	void scipd_w(u16 data, u16 mem_mask);
+	void scire_w(u16 data, u16 mem_mask);
 	u8 scilv_r(offs_t offset);
 	void scilv_w(offs_t offset, u8 data);
 	u16 mcieb_r();
-	void mcieb_w(offs_t offset, u16 data, u16 mem_mask);
+	void mcieb_w(u16 data, u16 mem_mask);
 	u16 mcipd_r();
-	void mcipd_w(offs_t offset, u16 data, u16 mem_mask);
-	void mcire_w(offs_t offset, u16 data, u16 mem_mask);
+	void mcipd_w(u16 data, u16 mem_mask);
+	void mcire_w(u16 data, u16 mem_mask);
 	u16 sound_stack_r(offs_t offset);
 	void sound_stack_w(offs_t offset, u16 data, u16 mem_mask);
 	u16 coef_r(offs_t offset);
@@ -237,28 +239,28 @@ private:
 
 	// interrupts
 	u8 decode_sci(u8 irq) const;
-	void update_irq_levels();
 	void check_pending_irq();
 	void main_check_pending_irq(u16 irq_type);
-	void reset_interrupts(u16 reset);
 
 	// timers
 	u64 current_sample() const;
-	static u8 timer_counter(timer_state const &t, u64 sample);
+	static constexpr u8 timer_counter(timer_state const &t, u64 sample);
 	void timer_schedule(int which);
 	TIMER_CALLBACK_MEMBER(timer_cb);
 
 	// slots
 	void key_execute();
 	static void start_slot(slot_state &slot);
-	static u32 pitch_step(slot_state const &slot, s32 plfo);
-	static int eg_krs(slot_state const &slot);
+	static constexpr u32 pitch_step(slot_state const &slot, s32 plfo);
+	static constexpr int eg_krs(slot_state const &slot);
 	u32 eg_increment(int rate) const;
 	int eg_update(slot_state &slot);
 	static void lfo_step(slot_state &slot);
 	s32 plfo_value(slot_state const &slot) const;
 	u32 alfo_value(slot_state const &slot) const;
-	s32 update_slot(slot_state &slot);
+	s32 wave_sample(slot_state const &slot, slot_state const &next);
+	static void advance_slot(slot_state &slot, u32 step);
+	s32 update_slot(slot_state &slot, slot_state const &next);
 	static void add_output(s32 (&mix)[2], s32 sample, u8 level, u8 pan);
 	void do_master_samples(sound_stream &stream);
 

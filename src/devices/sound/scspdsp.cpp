@@ -10,7 +10,7 @@
 namespace {
 
 // 24-bit value to the 16-bit floating point format used in sound memory
-u16 pack(s32 val)
+constexpr u16 pack(s32 val)
 {
 	int const sign = BIT(val, 23);
 	u32 temp = (val ^ (val << 1)) & 0xffffff;
@@ -35,7 +35,7 @@ u16 pack(s32 val)
 }
 
 // 16-bit floating point value from sound memory to 24 bits
-s32 unpack(u16 val)
+constexpr s32 unpack(u16 val)
 {
 	int const sign = BIT(val, 15);
 	int exponent = (val >> 11) & 0xf;
@@ -99,9 +99,8 @@ void scsp_dsp::step()
 		u32 const zero      = (iptr[2] >>  1) & 0x01;
 		u32 const bsel      = (iptr[2] >>  0) & 0x01;
 
-		// FIXME: NOFL's bit is unverified, Mednafen's notes put it at bit 8
-		u32 const nofl      = (iptr[3] >> 15) & 0x01;
 		u32 const coef_sel  = (iptr[3] >>  9) & 0x3f;
+		u32 const nofl      = (iptr[3] >>  8) & 0x01;
 		u32 const masa      = (iptr[3] >>  2) & 0x1f;
 		u32 const adreb     = (iptr[3] >>  1) & 0x01;
 		u32 const nxadr     = (iptr[3] >>  0) & 0x01;

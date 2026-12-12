@@ -690,10 +690,6 @@ void sat_console_state::machine_start()
 				break;
 		}
 	}
-
-	// save states
-	save_item(NAME(m_en_68k));
-	save_item(NAME(m_scsp_last_line));
 }
 
 // diehardt tests RAM address $25e7ffe bit 2 with Slave during FRT minit irq
