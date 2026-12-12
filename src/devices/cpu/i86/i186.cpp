@@ -251,6 +251,12 @@ void i80186_cpu_device::execute_run()
 					/* and clearing the IF */
 					interrupt(-1);
 					m_halt = false;
+
+					/* Let a pending DMA request in before the handler's first */
+					/* instruction, as the real DMA unit takes the bus between */
+					/* cycles so that it's not held off for the interrupt */
+					/* sequence and an instruction together */
+					continue;
 				}
 			}
 
