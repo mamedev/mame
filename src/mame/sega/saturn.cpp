@@ -187,16 +187,12 @@ constexpr uint16_t RGB_B(uint16_t color) { return (color >> 10) & 0x1f; }
 
 void saturn_state::machine_reset()
 {
-	m_scsp_last_line = 0;
-
 	// don't let the slave cpu and the 68k go anywhere
 	m_slave->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
 	m_audiocpu->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
 
 	m_maincpu->set_unscaled_clock(MASTER_CLOCK_320/2);
 	m_slave->set_unscaled_clock(MASTER_CLOCK_320/2);
-
-	m_en_68k = 0;
 
 	m_vdp2_legacy.old_crmd = -1;
 }
@@ -241,21 +237,7 @@ void saturn_state::m68k_reset_callback(int state)
 
 void saturn_state::scsp_irq(offs_t offset, uint8_t data)
 {
-	// don't bother the 68k if it's off
-	if (!m_en_68k)
-	{
-		return;
-	}
-
-	if (offset != 0)
-	{
-		if (data == ASSERT_LINE) m_scsp_last_line = offset;
-		m_audiocpu->set_input_line(offset, data);
-	}
-	else
-	{
-		m_audiocpu->set_input_line(m_scsp_last_line, data);
-	}
+	m_audiocpu->set_input_line(offset, data);
 }
 
 
@@ -434,7 +416,6 @@ void saturn_state::slave_sh2_reset_w(int state)
 void saturn_state::sound_68k_reset_w(int state)
 {
 	m_audiocpu->set_input_line(INPUT_LINE_RESET, state ? ASSERT_LINE : CLEAR_LINE);
-	m_en_68k = state ^ 1;
 }
 
 // TODO: edge triggered?

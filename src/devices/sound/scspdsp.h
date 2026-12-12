@@ -5,37 +5,49 @@
 
 #pragma once
 
-//the DSP Context
-struct SCSPDSP
+// SCSP effect DSP: 128 program steps per sample
+struct scsp_dsp
 {
-//Config
-	address_space *space;
-	u32 RBP; //Ring buf pointer
-	u32 RBL; //Delay ram (Ring buffer) size in words
+	// configuration
+	address_space *space;   // sound memory, holds the ring buffer
+	u32 rbp;                // ring buffer start, in 4K word units
+	u32 rbl;                // ring buffer length, in words
 
-//context
+	// programmable state
+	s16 coef[64];           // coefficients, 13 bits in bits 15-3
+	u16 madrs[32];          // memory address offsets, in words
+	u16 mpro[128 * 4];      // microprogram, 64 bits per step
+	s32 temp[128];          // work buffer, 24 bit signed
+	s32 mems[32];           // memory read buffer, 24 bit signed
+	u32 dec;                // ring buffer / work buffer pointer, decremented every sample
 
-	s16 COEF[64];     //16 bit signed
-	u16 MADRS[32];   //offsets (in words), 16 bit
-	u16 MPRO[128*4]; //128 steps 64 bit
-	s32 TEMP[128];    //TEMP regs,24 bit signed
-	s32 MEMS[32]; //MEMS regs,24 bit signed
-	u32 DEC;
+	// internal registers, these keep their values across samples
+	s32 acc;                // accumulator, 26 bit
+	s32 inputs;             // 24 bit
+	s32 frc_reg;            // 13 bit
+	s32 y_reg;              // 24 bit
+	u32 adrs_reg;           // 12 bit, signed when added to the address
 
-//input
-	s32 MIXS[16]; //MIXS, 24 bit signed
-	s16 EXTS[2];  //External inputs (CDDA)    16 bit signed
+	// sound memory access pipeline
+	s32 mem_val;            // data of the last memory read, stored into MEMS by IWT
+	u32 mem_addr;           // latched memory address, in bytes
+	u16 mem_wdata;          // latched memory write data
+	bool mrd_pending;
+	bool mrd_nofl;
+	bool mwt_pending;
 
-//output
-	s16 EFREG[16];    //EFREG, 16 bit signed
+	// inputs
+	s32 mixs[16];           // slot mix, 20 bit signed
+	s16 exts[2];            // external input (CD-DA)
 
-	bool Stopped;
-	int LastStep;
+	// outputs
+	s16 efreg[16];
 
-	void Init();
-	void SetSample(s32 sample, s32 SEL, s32 MXL);
-	void Step();
-	void Start();
+	int last_step;          // number of steps worth running
+
+	void init() ATTR_COLD;
+	void step();
+	void update_program_length();
 };
 
 #endif // MAME_SOUND_SCSPDSP_H
