@@ -1457,7 +1457,8 @@ void indy4_state::indy4(machine_config &config)
 	// Video content = counts 320..1023 plus 116..255 (right edge); counts 320..383
 	// are the blank back porch right after HSYNC.
 	m_video->set_horz_params(IN4_HTOTAL - 128, IN4_HTOTAL - 64, IN4_HTOTAL,      IN4_HTOTAL + 64);
-	m_video->set_vert_params(IN4_VTOTAL - 23, IN4_VTOTAL - 20, IN4_VTOTAL - 13, IN4_VTOTAL);
+	// 256V gates VCLOCK off on lines V=256..262 (vertical blanking), so crop to 232 active lines
+	m_video->set_vert_params(232, IN4_VTOTAL - 25, IN4_VTOTAL - 13, IN4_VTOTAL);
 	m_video->set_fieldcount(1);
 	m_video->set_threshold(0.2);
 	m_video->set_vsync_threshold(0.25);
