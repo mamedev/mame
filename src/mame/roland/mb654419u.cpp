@@ -55,6 +55,7 @@ void mb654419u_device::device_start()
 	std::fill(std::begin(m_out), std::end(m_out), 0);
 	m_out_count = 0;
 	m_dac = 0;
+	m_load = true;
 
 	save_item(NAME(m_address));
 	save_item(NAME(m_data));
