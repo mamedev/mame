@@ -391,7 +391,7 @@ protected:
 	void simulate_slavedsp();
 
 	virtual void init_tables();
-	void update_mixer();
+	virtual void update_mixer();
 	void update_palette();
 	void draw_direct_poly(const u16 *src);
 	void draw_polygons();
@@ -489,13 +489,11 @@ protected:
 	bool m_LitSurfaceTriangles = false;
 
 	std::unique_ptr<u8[]> m_dirtypal;
-
 	tilemap_t *m_text_tilemap;
 	u16 m_tilemapattr[8] = { };
 	u16 m_rowscroll[480] = { };
 	u16 m_lastrow = 0;
 	u64 m_rs_frame = 0;
-	int m_spot_factor = 0;
 	int m_text_palbase = 0;
 	int m_bg_palbase = 0;
 
@@ -545,6 +543,7 @@ protected:
 	virtual void machine_start() override ATTR_COLD;
 
 	virtual void init_tables() override;
+	virtual void update_mixer() override;
 	virtual void draw_text_layer(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect) override;
 
 	void install_130_speedup();
@@ -595,8 +594,10 @@ protected:
 	memory_share_creator<u16> m_vics_data;
 	required_shared_ptr<u32> m_vics_control;
 
+	bool m_spot_enabled = false;
 	int m_spotram_enable = 0;
 	int m_spotram_address = 0;
+	int m_spot_factor = 0;
 	std::unique_ptr<u16[]> m_spotram;
 	std::unique_ptr<u16[]> m_banked_czram[4];
 	u32 m_cz_was_written[4];

@@ -3723,7 +3723,6 @@ void namcos22_state::machine_start()
 	save_item(NAME(m_rowscroll));
 	save_item(NAME(m_lastrow));
 	save_item(NAME(m_rs_frame));
-	save_item(NAME(m_spot_factor));
 	save_item(NAME(m_text_palbase));
 	save_item(NAME(m_bg_palbase));
 	save_item(NAME(m_camera_zoom));
@@ -3751,8 +3750,10 @@ void namcos22s_state::machine_start()
 {
 	namcos22_state::machine_start();
 
+	save_item(NAME(m_spot_enabled));
 	save_item(NAME(m_spotram_enable));
 	save_item(NAME(m_spotram_address));
+	save_item(NAME(m_spot_factor));
 	save_item(NAME(m_mcu_iocontrol));
 	save_item(NAME(m_mcu_outdata));
 	save_item(NAME(m_chipselect));
