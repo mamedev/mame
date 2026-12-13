@@ -989,16 +989,16 @@ u8 mc68ez328_device::revision_r(offs_t offset)
 
 void mc68ez328_device::csa_w(offs_t offset, u16 data, u16 mem_mask)
 {
+	COMBINE_DATA(&m_csa);
 	static const char *const SIZ_NAMES[8] = { "128K", "256K", "512K", "1M", "2M", "4M", "8M", "16M" };
 	static const char *const WS_NAMES[8] = { "None", "1", "2", "3", "4", "5", "6", "External /DTACK" };
-	LOGMASKED(LOG_CS_SEL, "%s: csa_w: CSA = %04x\n", machine().describe_context(), data);
-	LOGMASKED(LOG_CS_SEL, "%s:        Enable: %d\n", machine().describe_context(), BIT(data, CS_EN_BIT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Chip-Select Size: %s\n", machine().describe_context(), SIZ_NAMES[(data & CS_SIZ_MASK) >> CS_SIZ_SHIFT]);
-	LOGMASKED(LOG_CS_SEL, "%s:        Wait States: %s\n", machine().describe_context(), WS_NAMES[(data & CS_WS_MASK) >> CS_WS_SHIFT]);
-	LOGMASKED(LOG_CS_SEL, "%s:        Bus Width: %d Bits\n", machine().describe_context(), BIT(data, CS_BSW_BIT) ? 16 : 8);
-	LOGMASKED(LOG_CS_SEL, "%s:        Delay /LWE and /UWE for Flash: %s\n", machine().describe_context(), BIT(data, CS_FLASH_BIT) ? "Yes" : "No");
-	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only: %d\n", machine().describe_context(), BIT(data, CS_RO_BIT));
-	m_csa = data;
+	LOGMASKED(LOG_CS_SEL, "%s: csa_w: CSA = %04x\n", machine().describe_context(), m_csa);
+	LOGMASKED(LOG_CS_SEL, "%s:        Enable: %d\n", machine().describe_context(), BIT(m_csa, CS_EN_BIT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Chip-Select Size: %s\n", machine().describe_context(), SIZ_NAMES[(m_csa & CS_SIZ_MASK) >> CS_SIZ_SHIFT]);
+	LOGMASKED(LOG_CS_SEL, "%s:        Wait States: %s\n", machine().describe_context(), WS_NAMES[(m_csa & CS_WS_MASK) >> CS_WS_SHIFT]);
+	LOGMASKED(LOG_CS_SEL, "%s:        Bus Width: %d Bits\n", machine().describe_context(), BIT(m_csa, CS_BSW_BIT) ? 16 : 8);
+	LOGMASKED(LOG_CS_SEL, "%s:        Delay /LWE and /UWE for Flash: %s\n", machine().describe_context(), BIT(m_csa, CS_FLASH_BIT) ? "Yes" : "No");
+	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only: %d\n", machine().describe_context(), BIT(m_csa, CS_RO_BIT));
 }
 
 u16 mc68ez328_device::csa_r()
@@ -1009,19 +1009,19 @@ u16 mc68ez328_device::csa_r()
 
 void mc68ez328_device::csb_w(offs_t offset, u16 data, u16 mem_mask)
 {
+	COMBINE_DATA(&m_csb);
 	static const char *const SIZ_NAMES[8] = { "128K", "256K", "512K", "1M", "2M", "4M", "8M", "16M" };
 	static const char *const WS_NAMES[8] = { "None", "1", "2", "3", "4", "5", "6", "External /DTACK" };
-	LOGMASKED(LOG_CS_SEL, "%s: csb_w: CSB = %04x\n", machine().describe_context(), data);
-	LOGMASKED(LOG_CS_SEL, "%s:        Enable: %d\n", machine().describe_context(), BIT(data, CS_EN_BIT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Chip-Select Size: %s\n", machine().describe_context(), SIZ_NAMES[(data & CS_SIZ_MASK) >> CS_SIZ_SHIFT]);
-	LOGMASKED(LOG_CS_SEL, "%s:        Wait States: %s\n", machine().describe_context(), WS_NAMES[(data & CS_WS_MASK) >> CS_WS_SHIFT]);
-	LOGMASKED(LOG_CS_SEL, "%s:        Bus Width: %d Bits\n", machine().describe_context(), BIT(data, CS_BSW_BIT) ? 16 : 8);
-	LOGMASKED(LOG_CS_SEL, "%s:        Delay /LWE and /UWE for Flash: %s\n", machine().describe_context(), BIT(data, CS_FLASH_BIT) ? "Yes" : "No");
-	LOGMASKED(LOG_CS_SEL, "%s:        Unprotected Block Size: %dK\n", machine().describe_context(), 32 << ((data & CS_UPSIZ_MASK) >> CS_UPSIZ_SHIFT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only for Protected Block: %d\n", machine().describe_context(), BIT(data, CS_ROP_BIT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Supervisor-Only for Protected Block: %d\n", machine().describe_context(), BIT(data, CS_SOP_BIT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only: %d\n", machine().describe_context(), BIT(data, CS_RO_BIT));
-	m_csb = data;
+	LOGMASKED(LOG_CS_SEL, "%s: csb_w: CSB = %04x\n", machine().describe_context(), m_csb);
+	LOGMASKED(LOG_CS_SEL, "%s:        Enable: %d\n", machine().describe_context(), BIT(m_csb, CS_EN_BIT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Chip-Select Size: %s\n", machine().describe_context(), SIZ_NAMES[(m_csb & CS_SIZ_MASK) >> CS_SIZ_SHIFT]);
+	LOGMASKED(LOG_CS_SEL, "%s:        Wait States: %s\n", machine().describe_context(), WS_NAMES[(m_csb & CS_WS_MASK) >> CS_WS_SHIFT]);
+	LOGMASKED(LOG_CS_SEL, "%s:        Bus Width: %d Bits\n", machine().describe_context(), BIT(m_csb, CS_BSW_BIT) ? 16 : 8);
+	LOGMASKED(LOG_CS_SEL, "%s:        Delay /LWE and /UWE for Flash: %s\n", machine().describe_context(), BIT(m_csb, CS_FLASH_BIT) ? "Yes" : "No");
+	LOGMASKED(LOG_CS_SEL, "%s:        Unprotected Block Size: %dK\n", machine().describe_context(), 32 << ((m_csb & CS_UPSIZ_MASK) >> CS_UPSIZ_SHIFT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only for Protected Block: %d\n", machine().describe_context(), BIT(m_csb, CS_ROP_BIT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Supervisor-Only for Protected Block: %d\n", machine().describe_context(), BIT(m_csb, CS_SOP_BIT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only: %d\n", machine().describe_context(), BIT(m_csb, CS_RO_BIT));
 }
 
 u16 mc68ez328_device::csb_r()
@@ -1032,19 +1032,19 @@ u16 mc68ez328_device::csb_r()
 
 void mc68ez328_device::csc_w(offs_t offset, u16 data, u16 mem_mask)
 {
+	COMBINE_DATA(&m_csc);
 	static const char *const SIZ_NAMES[8] = { "32K", "64K", "128K", "256K", "512K", "1M", "2M", "4M" };
 	static const char *const WS_NAMES[8] = { "None", "1", "2", "3", "4", "5", "6", "External /DTACK" };
-	LOGMASKED(LOG_CS_SEL, "%s: csc_w: CSC = %04x\n", machine().describe_context(), data);
-	LOGMASKED(LOG_CS_SEL, "%s:        Enable: %d\n", machine().describe_context(), BIT(data, CS_EN_BIT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Chip-Select Size: %s\n", machine().describe_context(), SIZ_NAMES[(data & CS_SIZ_MASK) >> CS_SIZ_SHIFT]);
-	LOGMASKED(LOG_CS_SEL, "%s:        Wait States: %s\n", machine().describe_context(), WS_NAMES[(data & CS_WS_MASK) >> CS_WS_SHIFT]);
-	LOGMASKED(LOG_CS_SEL, "%s:        Bus Width: %d Bits\n", machine().describe_context(), BIT(data, CS_BSW_BIT) ? 16 : 8);
-	LOGMASKED(LOG_CS_SEL, "%s:        Delay /LWE and /UWE for Flash: %s\n", machine().describe_context(), BIT(data, CS_FLASH_BIT) ? "Yes" : "No");
-	LOGMASKED(LOG_CS_SEL, "%s:        Unprotected Block Size: %dK\n", machine().describe_context(), 32 << ((data & CS_UPSIZ_MASK) >> CS_UPSIZ_SHIFT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only for Protected Block: %d\n", machine().describe_context(), BIT(data, CS_ROP_BIT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Supervisor-Only for Protected Block: %d\n", machine().describe_context(), BIT(data, CS_SOP_BIT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only: %d\n", machine().describe_context(), BIT(data, CS_RO_BIT));
-	m_csc = data;
+	LOGMASKED(LOG_CS_SEL, "%s: csc_w: CSC = %04x\n", machine().describe_context(), m_csc);
+	LOGMASKED(LOG_CS_SEL, "%s:        Enable: %d\n", machine().describe_context(), BIT(m_csc, CS_EN_BIT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Chip-Select Size: %s\n", machine().describe_context(), SIZ_NAMES[(m_csc & CS_SIZ_MASK) >> CS_SIZ_SHIFT]);
+	LOGMASKED(LOG_CS_SEL, "%s:        Wait States: %s\n", machine().describe_context(), WS_NAMES[(m_csc & CS_WS_MASK) >> CS_WS_SHIFT]);
+	LOGMASKED(LOG_CS_SEL, "%s:        Bus Width: %d Bits\n", machine().describe_context(), BIT(m_csc, CS_BSW_BIT) ? 16 : 8);
+	LOGMASKED(LOG_CS_SEL, "%s:        Delay /LWE and /UWE for Flash: %s\n", machine().describe_context(), BIT(m_csc, CS_FLASH_BIT) ? "Yes" : "No");
+	LOGMASKED(LOG_CS_SEL, "%s:        Unprotected Block Size: %dK\n", machine().describe_context(), 32 << ((m_csc & CS_UPSIZ_MASK) >> CS_UPSIZ_SHIFT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only for Protected Block: %d\n", machine().describe_context(), BIT(m_csc, CS_ROP_BIT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Supervisor-Only for Protected Block: %d\n", machine().describe_context(), BIT(m_csc, CS_SOP_BIT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only: %d\n", machine().describe_context(), BIT(m_csc, CS_RO_BIT));
 }
 
 u16 mc68ez328_device::csc_r()
@@ -1055,21 +1055,21 @@ u16 mc68ez328_device::csc_r()
 
 void mc68ez328_device::csd_w(offs_t offset, u16 data, u16 mem_mask)
 {
+	COMBINE_DATA(&m_csd);
 	static const char *const SIZ_NAMES[8] = { "32K", "64K", "128K", "256K", "512K", "1M", "2M", "4M" };
 	static const char *const WS_NAMES[8] = { "None", "1", "2", "3", "4", "5", "6", "External /DTACK" };
-	LOGMASKED(LOG_CS_SEL, "%s: csd_w: CSD = %04x\n", machine().describe_context(), data);
-	LOGMASKED(LOG_CS_SEL, "%s:        Enable: %d\n", machine().describe_context(), BIT(data, CS_EN_BIT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Chip-Select Size: %s\n", machine().describe_context(), SIZ_NAMES[(data & CS_SIZ_MASK) >> CS_SIZ_SHIFT]);
-	LOGMASKED(LOG_CS_SEL, "%s:        Wait States: %s\n", machine().describe_context(), WS_NAMES[(data & CS_WS_MASK) >> CS_WS_SHIFT]);
-	LOGMASKED(LOG_CS_SEL, "%s:        Bus Width: %d Bits\n", machine().describe_context(), BIT(data, CS_BSW_BIT) ? 16 : 8);
-	LOGMASKED(LOG_CS_SEL, "%s:        Delay /LWE and /UWE for Flash: %s\n", machine().describe_context(), BIT(data, CS_FLASH_BIT) ? "Yes" : "No");
-	LOGMASKED(LOG_CS_SEL, "%s:        DRAM Selection: %s\n", machine().describe_context(), BIT(data, CS_DRAM_BIT) ? "Select /CAS and /RAS" : "Select /CSC[1:0] and /CSD[1:0]");
-	LOGMASKED(LOG_CS_SEL, "%s:        Use /RAS0 for /RAS1: %s\n", machine().describe_context(), BIT(data, CS_COMB_BIT) ? "Yes" : "No");
-	LOGMASKED(LOG_CS_SEL, "%s:        Unprotected Block Size: %dK\n", machine().describe_context(), 32 << ((data & CS_UPSIZ_MASK) >> CS_UPSIZ_SHIFT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only for Protected Block: %d\n", machine().describe_context(), BIT(data, CS_ROP_BIT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Supervisor-Only for Protected Block: %d\n", machine().describe_context(), BIT(data, CS_SOP_BIT));
-	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only: %d\n", machine().describe_context(), BIT(data, CS_RO_BIT));
-	m_csd = data;
+	LOGMASKED(LOG_CS_SEL, "%s: csd_w: CSD = %04x\n", machine().describe_context(), m_csd);
+	LOGMASKED(LOG_CS_SEL, "%s:        Enable: %d\n", machine().describe_context(), BIT(m_csd, CS_EN_BIT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Chip-Select Size: %s\n", machine().describe_context(), SIZ_NAMES[(m_csd & CS_SIZ_MASK) >> CS_SIZ_SHIFT]);
+	LOGMASKED(LOG_CS_SEL, "%s:        Wait States: %s\n", machine().describe_context(), WS_NAMES[(m_csd & CS_WS_MASK) >> CS_WS_SHIFT]);
+	LOGMASKED(LOG_CS_SEL, "%s:        Bus Width: %d Bits\n", machine().describe_context(), BIT(m_csd, CS_BSW_BIT) ? 16 : 8);
+	LOGMASKED(LOG_CS_SEL, "%s:        Delay /LWE and /UWE for Flash: %s\n", machine().describe_context(), BIT(m_csd, CS_FLASH_BIT) ? "Yes" : "No");
+	LOGMASKED(LOG_CS_SEL, "%s:        DRAM Selection: %s\n", machine().describe_context(), BIT(m_csd, CS_DRAM_BIT) ? "Select /CAS and /RAS" : "Select /CSC[1:0] and /CSD[1:0]");
+	LOGMASKED(LOG_CS_SEL, "%s:        Use /RAS0 for /RAS1: %s\n", machine().describe_context(), BIT(m_csd, CS_COMB_BIT) ? "Yes" : "No");
+	LOGMASKED(LOG_CS_SEL, "%s:        Unprotected Block Size: %dK\n", machine().describe_context(), 32 << ((m_csd & CS_UPSIZ_MASK) >> CS_UPSIZ_SHIFT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only for Protected Block: %d\n", machine().describe_context(), BIT(m_csd, CS_ROP_BIT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Supervisor-Only for Protected Block: %d\n", machine().describe_context(), BIT(m_csd, CS_SOP_BIT));
+	LOGMASKED(LOG_CS_SEL, "%s:        Read-Only: %d\n", machine().describe_context(), BIT(m_csd, CS_RO_BIT));
 }
 
 u16 mc68ez328_device::csd_r()
