@@ -64,7 +64,7 @@ private:
 	required_shared_ptr<u8> m_display_ram;
 	required_ioport_array<12> m_ko_port;
 
-	u16 m_ko;   // KO lines KO1 - KO14
+	u16 m_ko;   // KO lines KO1 - KO12 + KO16 (KOH bit 7 = LCD power enable)
 	u8 m_port;  // PORT lines PORT0 - PORT7 (serial I/O)
 	u8 m_opt;   // OPT lines OPT0 - OPT7 (contrast)
 	int m_serial_rxd;
@@ -304,6 +304,13 @@ void cfx9850_state::cfx9850_palette(palette_device &palette) const
 
 u32 cfx9850_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
+	// KOH bit 7 (m_ko bit 15) controls physical LCD power/display enable
+	if (!BIT(m_ko, 15))
+	{
+		bitmap.fill(0, cliprect);
+		return 0;
+	}
+
 	u16 offset = 0;
 
 	for (int i = 0; i < 16; i++)
