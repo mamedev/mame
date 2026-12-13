@@ -242,7 +242,7 @@ bool i8271_device::set_output(uint8_t data)
 	return true;
 }
 
-bool i8271_device::get_input(uint8_t *data)
+bool i8271_device::get_input(uint8_t *data, bool request_next)
 {
 	if(main_phase == PHASE_EXEC) {
 		if(drq) {
@@ -250,7 +250,7 @@ bool i8271_device::get_input(uint8_t *data)
 			return false;
 		}
 		*data = dma_data;
-		set_drq(true);
+		set_drq(request_next);
 	}
 	return true;
 }
@@ -571,7 +571,8 @@ void i8271_device::live_run(attotime limit)
 				live_write_raw(BIT(command[0], 2) ? 0xf56a : 0xf56f);
 			} else if(cur_live.byte_counter < 7+sector_size) {
 				uint8_t data = 0;
-				if(!get_input(&data)) {
+				// No request after the last byte; write_data_continue() raises DRQ when the next sector's ID matches.
+				if(!get_input(&data, cur_live.byte_counter + 1 < 7 + sector_size)) {
 					live_delay(IDLE);
 					return;
 				}
@@ -628,7 +629,8 @@ void i8271_device::live_run(attotime limit)
 				live_write_raw(0xf57e);
 			} else if(cur_live.byte_counter < 11) {
 				uint8_t data = 0;
-				if(!get_input(&data)) {
+				// No request after the last ID byte of the last sector.
+				if(!get_input(&data, cur_live.byte_counter + 1 < 11 || (command[3] & 0x1f) > 1)) {
 					live_delay(IDLE);
 					return;
 				}
@@ -1417,7 +1419,7 @@ void i8271_device::format_track_continue(floppy_info &fi)
 		case WAIT_INDEX_DONE:
 			logerror("index found, writing track\n");
 			fi.sub_state = TRACK_DONE;
-			cur_live.pll.start_writing(machine().time(), cur_live.fi->dev);
+			cur_live.pll.start_writing(machine().time(), fi.dev);
 			set_drq(true);
 			live_start(fi, WRITE_TRACK_PRE_SECTORS);
 			return;
