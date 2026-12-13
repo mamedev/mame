@@ -20,6 +20,8 @@
 class sa16_base_device : public device_t, public device_sound_interface, public device_memory_interface
 {
 public:
+	static constexpr feature_type imperfect_features() { return feature::SOUND; }
+
 	// address space indices
 	enum
 	{
