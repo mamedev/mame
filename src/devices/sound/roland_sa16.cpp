@@ -220,10 +220,10 @@ void sa16_base_device::chanregs_map(address_map &map)
 {
 	map(0x000, 0x1ff).lrw16(
 		NAME([this] (offs_t offset) -> u16 { return reg_r(offset); }),
-		NAME([this] (offs_t offset, u16 data)
+		NAME([this] (offs_t offset, u16 data, u16 mem_mask)
 		{
 			if (const int r = row(offset); r >= 0)
-				m_regs[r] = data;
+				COMBINE_DATA(&m_regs[r]);
 		})
 	);
 }

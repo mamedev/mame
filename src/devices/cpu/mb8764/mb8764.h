@@ -64,6 +64,7 @@ private:
 
 	void execute_one(u32 op);
 	void alu(u8 code);
+	void write_d(s32 data);
 	s32 product() const;
 	u16 d_bus() const;
 	u8 index_y(u8 address) const;
@@ -89,6 +90,7 @@ private:
 	s16 m_a;
 	s16 m_b;
 	s32 m_d;
+	s8 m_d_wrap;
 	s32 m_tr[2];
 	u8 m_x;
 	u8 m_y;

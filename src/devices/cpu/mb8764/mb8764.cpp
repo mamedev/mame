@@ -19,7 +19,8 @@
       register to register MOV, JOC to a RAM address, JOC on C1, F1, PL, MI
     - ABS, AND, ORA and DIV are placed by the data sheet's table alone;
       DIV isn't implemented
-    - expansion RAM, P mode input, PCT
+    - expansion RAM, P mode input
+    - D mode input takes no cycles from the program; the cycles it steals aren't known
     - output handshake: an output completes at once, so OF is never set
 
 ***************************************************************************/
@@ -98,6 +99,7 @@ void mb8764_base_device::device_start()
 	m_a = 0;
 	m_b = 0;
 	m_d = 0;
+	m_d_wrap = 0;
 	std::fill(std::begin(m_tr), std::end(m_tr), 0);
 	m_x = 0;
 	m_y = 0;
@@ -137,6 +139,7 @@ void mb8764_base_device::device_start()
 	save_item(NAME(m_a));
 	save_item(NAME(m_b));
 	save_item(NAME(m_d));
+	save_item(NAME(m_d_wrap));
 	save_item(NAME(m_tr));
 	save_item(NAME(m_x));
 	save_item(NAME(m_y));
@@ -165,6 +168,7 @@ void mb8764_base_device::state_import(const device_state_entry &entry)
 	{
 	case MB8764_D:
 		m_d = util::sext(m_d, 26);
+		m_d_wrap = 0;
 		break;
 	}
 }
@@ -211,9 +215,27 @@ s32 mb8764_base_device::product() const
 
 u16 mb8764_base_device::d_bus() const
 {
-	if ((m_st & ST_CLP) && (BIT(m_d, 25) != BIT(m_d, 24)))
-		return BIT(m_d, 25) ? 0x8000 : 0x7fff;
+	if (m_st & ST_CLP)
+	{
+		if (m_d_wrap)
+			return (m_st & ST_PCT) ? ((m_d_wrap > 0) ? 0x7fff : 0x8000) : BIT(m_d, 9, 16);
+		if (BIT(m_d, 25) != BIT(m_d, 24))
+			return BIT(m_d, 25) ? 0x8000 : 0x7fff;
+	}
 	return (BIT(m_d, 25) << 15) | BIT(m_d, 9, 15);
+}
+
+void mb8764_base_device::write_d(s32 data)
+{
+	m_d = util::sext(data, 26);
+	m_d_wrap = (data > m_d) ? 1 : (data < m_d) ? -1 : 0;
+	m_st &= ~(ST_ZR | ST_MI);
+	if (!m_d)
+		m_st |= ST_ZR;
+	if (m_d < 0)
+		m_st |= ST_MI;
+	if (m_d_wrap || (BIT(m_d, 25) != BIT(m_d, 24)))
+		m_st |= ST_OV;
 }
 
 void mb8764_base_device::alu(u8 code)
@@ -241,14 +263,7 @@ void mb8764_base_device::alu(u8 code)
 		return;
 	}
 
-	m_d = util::sext(d, 26);
-	m_st &= ~(ST_ZR | ST_MI);
-	if (!m_d)
-		m_st |= ST_ZR;
-	if (m_d < 0)
-		m_st |= ST_MI;
-	if (BIT(m_d, 25) != BIT(m_d, 24))
-		m_st |= ST_OV;
+	write_d(d);
 }
 
 u8 mb8764_base_device::index_y(u8 address) const
@@ -297,7 +312,10 @@ void mb8764_base_device::load_regs(u8 field, u16 data)
 void mb8764_base_device::clear(u32 mask)
 {
 	if (BIT(mask, 18))
+	{
 		m_d = 0;
+		m_d_wrap = 0;
+	}
 	if (BIT(mask, 15))
 		m_dmc = 0;
 	if (BIT(mask, 14))
@@ -373,7 +391,7 @@ void mb8764_base_device::execute_one(u32 op)
 		if (BIT(op, 13))
 			m_b = data;
 		if (BIT(op, 12))
-			m_d = s32(s16(data)) * 512;
+			write_d(s32(s16(data)) * 512);
 		if (BIT(op, 11))
 			m_exa = data & 0x3ff;
 		if (BIT(op, 10))
@@ -414,7 +432,7 @@ void mb8764_base_device::execute_one(u32 op)
 		if (BIT(op, 13))
 			m_b = data;
 		if (BIT(op, 12))
-			m_d = s32(s16(data)) * 512;
+			write_d(s32(s16(data)) * 512);
 		break;
 	}
 
@@ -454,7 +472,7 @@ void mb8764_base_device::execute_one(u32 op)
 			{
 			case 0: m_eo = u16(op); break;
 			case 1: m_out_cb(m_eo); break;
-			case 2: m_d = s32(s16(op)) * 512; break;
+			case 2: write_d(s32(s16(op)) * 512); break;
 			case 3: m_b = s16(op); break;
 			case 5: m_exa = op & 0x3ff; break;
 			default:

@@ -40,6 +40,7 @@
 #include "speaker.h"
 
 #include <algorithm>
+#include <iterator>
 
 #include "roland_s330.lh"
 
@@ -63,7 +64,6 @@ public:
 		, m_vdp(*this, "vdp")
 		, m_wave(*this, "wave")
 		, m_keyscan(*this, "keyscan")
-		, m_analog(*this, "ACH%u", 0U)
 		, m_floppy_select(0)
 	{
 	}
@@ -85,10 +85,8 @@ protected:
 	void add_tvf(machine_config &config, required_device<mb654419u_device> &tvf, required_device<tvf16_device> &dsp) ATTR_COLD;
 	void add_midi(machine_config &config) ATTR_COLD;
 
-	// Analog inputs on the CPU A/D channels
-	template <int N> u16 analog_r() { return m_analog[N].read_safe(0); }
 	// Volume and expression are percentage adjusters, scaled to the 10-bit A/D range
-	template <int N> u16 adjuster_r() { return m_analog[N].read_safe(0) * 0x3ff / 100; }
+	static u16 adjuster_level(u16 data) { return data * 0x3ff / 100; }
 	// A/D reading of a DAC word, used by the firmware's output path check
 	static u16 dac_ach_level(u16 word);
 
@@ -107,7 +105,6 @@ protected:
 	optional_device<tms3556_device> m_vdp;
 	required_device<sa16_base_device> m_wave;
 	optional_device<mb63h149_device> m_keyscan;
-	optional_ioport_array<8> m_analog;
 
 	u8 m_floppy_select;
 };
@@ -147,7 +144,7 @@ public:
 	{
 	}
 
-	void s50(machine_config &config);
+	void s50(machine_config &config) ATTR_COLD;
 
 private:
 	void ioga_out_w(u8 data);
@@ -175,7 +172,7 @@ public:
 	{
 	}
 
-	void s550(machine_config &config);
+	void s550(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -474,16 +471,16 @@ void roland_s550_state::sram_bank_w(u8 data)
 u8 roland_s550_state::keysw_r()
 {
 	const u8 row = m_keyrow;
+	const bool inject = !m_boot_inject_done && row == 1;
 	u8 value = m_keysw[row]->read();
-	if (machine().side_effects_disabled())
-		return value;
+	if (inject && value == 0xff)
+		value &= ~(1 << (1 + (m_ctrltype->read() & 3)));
 
-	m_keyrow = (m_keyrow + 1) & 3;
-	if (!m_boot_inject_done && row == 1)
+	if (!machine().side_effects_disabled())
 	{
-		m_boot_inject_done = true;
-		if (value == 0xff)
-			value &= ~(1 << (1 + (m_ctrltype->read() & 3)));
+		m_keyrow = (m_keyrow + 1) & 3;
+		if (inject)
+			m_boot_inject_done = true;
 	}
 	return value;
 }
@@ -822,13 +819,13 @@ void roland_s50_state::mem_map(address_map &map)
 	m_io_view[0](0xc000, 0xc000).w(FUNC(roland_s50_state::ioga_out_w));
 	m_io_view[0](0xc200, 0xc200).rw(FUNC(roland_s50_state::floppy_status_r), FUNC(roland_s50_state::floppy_select_w));
 	m_io_view[0](0xc300, 0xc300).r(FUNC(roland_s50_state::panel_link_r));
-	m_io_view[0](0xc800, 0xc807).rw(m_fdc, FUNC(wd1772_device::read), FUNC(wd1772_device::write)).umask16(0x00ff);
+	m_io_view[0](0xc800, 0xc807).umask16(0x00ff).rw(m_fdc, FUNC(wd1772_device::read), FUNC(wd1772_device::write));
 	m_io_view[0](0xd200, 0xd200).r(m_vdp, FUNC(tms3556_device::vram_r));
 	m_io_view[0](0xd202, 0xd202).rw(m_vdp, FUNC(tms3556_device::initptr_r), FUNC(tms3556_device::vram_w));
 	m_io_view[0](0xd204, 0xd204).rw(m_vdp, FUNC(tms3556_device::reg_r), FUNC(tms3556_device::reg_w));
-	m_io_view[0](0xd800, 0xd809).r(FUNC(roland_s50_state::panel_r)).umask16(0x00ff);
+	m_io_view[0](0xd800, 0xd809).umask16(0x00ff).r(FUNC(roland_s50_state::panel_r));
 	m_io_view[0](0xd800, 0xd800).w(FUNC(roland_s50_state::panel_leds_w));
-	m_io_view[0](0xc000, 0xffff).rw(m_wave, FUNC(rf5c36_device::read), FUNC(rf5c36_device::write)).umask16(0xff00);
+	m_io_view[0](0xc000, 0xffff).umask16(0xff00).rw(m_wave, FUNC(rf5c36_device::read), FUNC(rf5c36_device::write));
 	m_io_view[1](0xc000, 0xcfff).mirror(0x3000).rw(FUNC(roland_s50_state::key_r), FUNC(roland_s50_state::key_w));
 }
 
@@ -845,18 +842,18 @@ void roland_s550_state::mem_map(address_map &map)
 	m_io_view[0](0xc300, 0xc300).r(FUNC(roland_s550_state::panel_link_r));
 	m_io_view[0](0xc500, 0xc500).r(m_ext_port, FUNC(msx_general_purpose_port_device::read)).w(FUNC(roland_s550_state::ext_w));
 	m_io_view[0](0xc600, 0xc600).w(FUNC(roland_s550_state::ext_dir_w));
-	m_io_view[0](0xc800, 0xc807).rw(m_fdc, FUNC(wd1772_device::read), FUNC(wd1772_device::write)).umask16(0x00ff);
+	m_io_view[0](0xc800, 0xc807).umask16(0x00ff).rw(m_fdc, FUNC(wd1772_device::read), FUNC(wd1772_device::write));
 	m_io_view[0](0xd000, 0xd000).r(m_vdp, FUNC(tms3556_device::vram_r));
 	m_io_view[0](0xd002, 0xd002).rw(m_vdp, FUNC(tms3556_device::initptr_r), FUNC(tms3556_device::vram_w));
 	m_io_view[0](0xd004, 0xd004).rw(m_vdp, FUNC(tms3556_device::reg_r), FUNC(tms3556_device::reg_w));
-	m_io_view[0](0xd800, 0xd807).rw(FUNC(roland_s550_state::leds_r), FUNC(roland_s550_state::leds_w)).umask16(0x00ff);
+	m_io_view[0](0xd800, 0xd807).umask16(0x00ff).rw(FUNC(roland_s550_state::leds_r), FUNC(roland_s550_state::leds_w));
 	m_io_view[0](0xd808, 0xd809).nopw();
 	m_io_view[0](0xd80a, 0xd80a).rw(FUNC(roland_s550_state::keysw_r), FUNC(roland_s550_state::keysw_w));
 	m_io_view[0](0xe000, 0xe000).w(FUNC(roland_s550_state::sram_bank_w));
-	m_io_view[0](0xe800, 0xe81f).w("outas", FUNC(bu3905_device::write)).umask16(0x00ff);
-	m_io_view[0](0xf000, 0xf01f).m(m_tvf, FUNC(mb654419u_device::map)).umask16(0x00ff);
-	m_io_view[0](0xf800, 0xf81f).m("scsic", FUNC(mb89352_device::map)).umask16(0x00ff);
-	m_io_view[0](0xc000, 0xffff).rw(m_wave, FUNC(rf5c36_device::read), FUNC(rf5c36_device::write)).umask16(0xff00);
+	m_io_view[0](0xe800, 0xe81f).umask16(0x00ff).w("outas", FUNC(bu3905_device::write));
+	m_io_view[0](0xf000, 0xf01f).umask16(0x00ff).m(m_tvf, FUNC(mb654419u_device::map));
+	m_io_view[0](0xf800, 0xf81f).umask16(0x00ff).m("scsic", FUNC(mb89352_device::map));
+	m_io_view[0](0xc000, 0xffff).umask16(0xff00).rw(m_wave, FUNC(rf5c36_device::read), FUNC(rf5c36_device::write));
 	m_io_view[1](0xc000, 0xffff).unmaprw();
 }
 
@@ -870,14 +867,14 @@ void roland_w30_state::w30_mem_map(address_map &map)
 	map(0x8000, 0xbfff).bankrw(m_psram2_bank);
 	map(0xc200, 0xc200).rw(FUNC(roland_w30_state::floppy_status_r), FUNC(roland_w30_state::floppy_select_w));
 	map(0xc600, 0xc600).rw(FUNC(roland_w30_state::psram_bank_r), FUNC(roland_w30_state::psram_bank_w));
-	map(0xc800, 0xc807).rw(m_fdc, FUNC(wd1772_device::read), FUNC(wd1772_device::write)).umask16(0x00ff);
-	map(0xd800, 0xd803).rw(FUNC(roland_w30_state::leds_r), FUNC(roland_w30_state::leds_w)).umask16(0x00ff);
+	map(0xc800, 0xc807).umask16(0x00ff).rw(m_fdc, FUNC(wd1772_device::read), FUNC(wd1772_device::write));
+	map(0xd800, 0xd803).umask16(0x00ff).rw(FUNC(roland_w30_state::leds_r), FUNC(roland_w30_state::leds_w));
 	map(0xd806, 0xd806).rw(FUNC(roland_w30_state::keysw_r), FUNC(roland_w30_state::keysw_w));
-	map(0xe000, 0xe01f).m("scsic", FUNC(mb89352_device::map)).umask16(0x00ff);
-	map(0xe400, 0xe403).rw("lcd", FUNC(lm24014h_device::read), FUNC(lm24014h_device::write)).umask16(0x00ff);
-	//map(0xe800, 0xe83f).w("output", FUNC(upd65006gf_376_3b8_device::write)).umask16(0x00ff);
-	map(0xf000, 0xf01f).m(m_tvf, FUNC(mb654419u_device::map)).umask16(0x00ff);
-	map(0xc000, 0xf7ff).rw(m_wave, FUNC(sa16_device::read), FUNC(sa16_device::write)).umask16(0xff00);
+	map(0xe000, 0xe01f).umask16(0x00ff).m("scsic", FUNC(mb89352_device::map));
+	map(0xe400, 0xe403).umask16(0x00ff).rw("lcd", FUNC(lm24014h_device::read), FUNC(lm24014h_device::write));
+	//map(0xe800, 0xe83f).umask16(0x00ff).w("output", FUNC(upd65006gf_376_3b8_device::write));
+	map(0xf000, 0xf01f).umask16(0x00ff).m(m_tvf, FUNC(mb654419u_device::map));
+	map(0xc000, 0xf7ff).umask16(0xff00).rw(m_wave, FUNC(sa16_device::read), FUNC(sa16_device::write));
 	map(0xf800, 0xffff).rw(FUNC(roland_w30_state::key_wave_r), FUNC(roland_w30_state::key_wave_w));
 }
 
@@ -889,14 +886,14 @@ void roland_s330_state::s330_mem_map(address_map &map)
 	map(0x2000, 0x3fff).rom().region("program", 0x2000);
 	map(0x4000, 0x7fff).bankrw(m_common_ram);
 	map(0x8000, 0xbfff).bankrw(m_psram2_bank);
-	map(0xc000, 0xffff).rw(m_wave, FUNC(sa16_device::read), FUNC(sa16_device::write)).umask16(0xff00);
+	map(0xc000, 0xffff).umask16(0xff00).rw(m_wave, FUNC(sa16_device::read), FUNC(sa16_device::write));
 
 	map(0xc200, 0xc200).rw(FUNC(roland_s330_state::floppy_status_r), FUNC(roland_s330_state::floppy_select_w));
-	map(0xc300, 0xc302).rw(m_lcdc, FUNC(hd44780_device::read), FUNC(hd44780_device::write)).umask16(0x00ff);
+	map(0xc300, 0xc302).umask16(0x00ff).rw(m_lcdc, FUNC(hd44780_device::read), FUNC(hd44780_device::write));
 	map(0xc400, 0xc400).r(m_ext_port, FUNC(msx_general_purpose_port_device::read)).w(FUNC(roland_s330_state::ext_w));
 	map(0xc500, 0xc500).w(FUNC(roland_s330_state::ext_dir_w));
 	map(0xc600, 0xc600).rw(FUNC(roland_s330_state::psram_bank_r), FUNC(roland_s330_state::psram_bank_w));
-	map(0xc800, 0xc806).rw(m_fdc, FUNC(wd1772_device::read), FUNC(wd1772_device::write)).umask16(0x00ff);
+	map(0xc800, 0xc806).umask16(0x00ff).rw(m_fdc, FUNC(wd1772_device::read), FUNC(wd1772_device::write));
 	map(0xd000, 0xd000).r(m_vdp, FUNC(tms3556_device::vram_r));
 	// D002 read used as dummy init-read by firmware (value is discarded and overwritten
 	// with #21h immediately after). Must be initptr_r() to set m_init_read=true so the
@@ -904,10 +901,10 @@ void roland_s330_state::s330_mem_map(address_map &map)
 	map(0xd002, 0xd002).rw(m_vdp, FUNC(tms3556_device::initptr_r), FUNC(tms3556_device::vram_w));
 	map(0xd004, 0xd004).rw(m_vdp, FUNC(tms3556_device::reg_r), FUNC(tms3556_device::reg_w));
 
-	map(0xd800, 0xd803).rw(FUNC(roland_s330_state::leds_r), FUNC(roland_s330_state::leds_w)).umask16(0x00ff);
+	map(0xd800, 0xd803).umask16(0x00ff).rw(FUNC(roland_s330_state::leds_r), FUNC(roland_s330_state::leds_w));
 	map(0xd806, 0xd806).rw(FUNC(roland_s330_state::keysw_r), FUNC(roland_s330_state::keysw_w));
-	map(0xe800, 0xe81f).w("outas", FUNC(bu3905_device::write)).umask16(0x00ff);
-	map(0xf000, 0xf01f).m(m_tvf, FUNC(mb654419u_device::map)).umask16(0x00ff);
+	map(0xe800, 0xe81f).umask16(0x00ff).w("outas", FUNC(bu3905_device::write));
+	map(0xf000, 0xf01f).umask16(0x00ff).m(m_tvf, FUNC(mb654419u_device::map));
 }
 
 void roland_s330_state::waveram_map(address_map &map)
@@ -1224,10 +1221,10 @@ void roland_s50_state::s50(machine_config &config)
 	s50_common(config);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &roland_s50_state::mem_map);
-	m_maincpu->ach4_cb().set(FUNC(roland_s50_state::analog_r<4>)); // bender
-	m_maincpu->ach5_cb().set(FUNC(roland_s50_state::adjuster_r<5>)); // volume
-	m_maincpu->ach6_cb().set(FUNC(roland_s50_state::analog_r<6>)); // aftertouch
-	m_maincpu->ach7_cb().set(FUNC(roland_s50_state::adjuster_r<7>)); // controller bend range
+	m_maincpu->ach4_cb().set_ioport("ACH4"); // bender
+	m_maincpu->ach5_cb().set_ioport("ACH5").transform(&roland_s50_state::adjuster_level); // volume
+	m_maincpu->ach6_cb().set_ioport("ACH6"); // aftertouch
+	m_maincpu->ach7_cb().set_ioport("ACH7").transform(&roland_s50_state::adjuster_level); // controller bend range
 
 	MB63H149(config, m_keyscan, 24_MHz_XTAL / 2);
 	m_keyscan->int_callback().set_inputline(m_maincpu, i8x9x_device::EXTINT_LINE);
@@ -1244,7 +1241,7 @@ void roland_s550_state::s550(machine_config &config)
 	s50_common(config);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &roland_s550_state::mem_map);
-	m_maincpu->ach4_cb().set(FUNC(roland_s550_state::adjuster_r<4>)); // volume
+	m_maincpu->ach4_cb().set_ioport("ACH4").transform(&roland_s550_state::adjuster_level); // volume
 	m_maincpu->ach5_cb().set_constant(0); // grounded
 	m_maincpu->ach6_cb().set(FUNC(roland_s550_state::analog_dac_value)); // A/D compare level
 	m_maincpu->ach7_cb().set_constant(0); // grounded
@@ -1278,10 +1275,10 @@ void roland_w30_state::w30(machine_config &config)
 {
 	N8097BH(config, m_maincpu, 24_MHz_XTAL / 2);
 	m_maincpu->set_addrmap(AS_PROGRAM, &roland_w30_state::w30_mem_map);
-	m_maincpu->ach0_cb().set(FUNC(roland_w30_state::analog_r<0>)); // pitch bender
-	m_maincpu->ach1_cb().set(FUNC(roland_w30_state::analog_r<1>)); // keyboard aftertouch
-	m_maincpu->ach2_cb().set(FUNC(roland_w30_state::adjuster_r<2>)); // volume
-	m_maincpu->ach3_cb().set(FUNC(roland_w30_state::adjuster_r<3>)); // expression pedal (optional)
+	m_maincpu->ach0_cb().set_ioport("ACH0"); // pitch bender
+	m_maincpu->ach1_cb().set_ioport("ACH1"); // keyboard aftertouch
+	m_maincpu->ach2_cb().set_ioport("ACH2").transform(&roland_w30_state::adjuster_level); // volume
+	m_maincpu->ach3_cb().set_ioport("ACH3").transform(&roland_w30_state::adjuster_level); // expression pedal (optional)
 	m_maincpu->ach7_cb().set(FUNC(roland_w30_state::analog_dac_value)); // A/D compare level (shared with S-330)
 	m_maincpu->in_p1_cb().set(FUNC(roland_w30_state::p1_r));
 	// The firmware polls with ORB/ANDB PORT1, which writes the idle wheel
@@ -1332,7 +1329,7 @@ void roland_s330_state::s330(machine_config &config)
 {
 	C8095_90(config, m_maincpu, 24_MHz_XTAL / 2); // N8097-90
 	m_maincpu->set_addrmap(AS_PROGRAM, &roland_s330_state::s330_mem_map);
-	m_maincpu->ach4_cb().set(FUNC(roland_s330_state::adjuster_r<4>)); // volume (scales the TVF levels)
+	m_maincpu->ach4_cb().set_ioport("ACH4").transform(&roland_s330_state::adjuster_level); // volume (scales the TVF levels)
 	m_maincpu->ach7_cb().set(FUNC(roland_s330_state::analog_dac_value)); // A/D compare level
 
 	WD1772(config, m_fdc, 8_MHz_XTAL); // WD1772-02
