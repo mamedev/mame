@@ -17,8 +17,30 @@ DEFINE_DEVICE_TYPE(YM2151, ym2151_device, "ym2151", "YM2151 OPM")
 
 ym2151_device::ym2151_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
 	ymfm_device_base<ymfm::ym2151>(mconfig, tag, owner, clock, YM2151),
-	m_reset_state(1)
+	m_reset_state(1),
+	m_mode_timer(nullptr)
 {
+}
+
+void ym2151_device::device_start()
+{
+	parent::device_start();
+	m_mode_timer = timer_alloc(FUNC(ym2151_device::fm_mode_write), this);
+}
+
+void ym2151_device::device_reset()
+{
+	parent::device_reset();
+	if (m_mode_timer != nullptr)
+		m_mode_timer->adjust(attotime::never);
+}
+
+void ym2151_device::ymfm_sync_mode_write(uint8_t data)
+{
+	// Real YM2151 mode-register (0x14) writes incur internal propagation latency before clearing
+	// timer flags / deasserting /IRQ, preventing an unmask immediately after STA $2401 from
+	// missing a pending timer interrupt.
+	m_mode_timer->adjust(attotime::from_ticks(8, device_t::clock()), data);
 }
 
 
@@ -59,7 +81,11 @@ void ym2151_device::reset_w(int state)
 		m_stream->update();
 		m_reset_state = state;
 		if (state != 0)
+		{
+			if (m_mode_timer != nullptr)
+				m_mode_timer->adjust(attotime::never);
 			m_chip.reset();
+		}
 	}
 }
 

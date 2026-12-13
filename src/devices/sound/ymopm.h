@@ -34,8 +34,16 @@ public:
 	void reset_w(int state);
 
 protected:
+	// device-level overrides
+	virtual void device_start() override;
+	virtual void device_reset() override;
+
+	// ymfm interface overrides
+	virtual void ymfm_sync_mode_write(uint8_t data) override;
+
 	// internal state
 	uint8_t m_reset_state;           // reset line state
+	emu_timer *m_mode_timer;         // mode-write propagation timer
 };
 
 
