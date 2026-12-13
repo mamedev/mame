@@ -87,6 +87,7 @@ void nwb_512_device::device_add_mconfig(machine_config &config)
 			1066, 0, VERTICAL);
 	m_nwp_512d->set_physical_aspect(4, 5); // portrait mode CRT, square-ish pixels/~4:5 ratio assumed
 	m_nwp_512d->set_screen_update(FUNC(nwb_512_device::screen_update));
+	m_nwp_512d->screen_vblank().set(FUNC(nwb_512_device::on_vsync_changed)); // Until timing circuits are emulated, tie this to the screen's vblank callback
 }
 
 u32 nwb_512_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)

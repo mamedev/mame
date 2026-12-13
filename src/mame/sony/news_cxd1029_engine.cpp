@@ -41,6 +41,7 @@
 template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
 {
+	save_item(NAME(m_irq_state));
 	save_item(NAME(m_state.ctrl));
 	save_item(NAME(m_state.destination_x));
 	save_item(NAME(m_state.current_destination_x));
@@ -58,7 +59,6 @@ void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
 	save_item(NAME(m_state.exec));
 	save_item(NAME(m_state.vsync));
 	save_item(NAME(m_state.vsync_irq));
-	save_item(NAME(m_state.command_complete));
 	save_item(NAME(m_state.command_irq));
 	save_item(NAME(m_state.x_direction));
 	save_item(NAME(m_state.y_direction));
@@ -264,11 +264,24 @@ void news_cxd1029_family_device<Engine, PlaneCount>::ctrl_w(uint16_t data)
 	}
 	else
 	{
-		LOGMASKED(LOG_CTRL, "%s ctrl_w(0x%x): %s, VSIRQ %s, ROPIRQ%s\n", machine().describe_context(), data,
-				is_sblt() ? (m_state.kanji_rom_enabled() ? "ROM enabled" : "ROM disabled") : "",
+		LOGMASKED(LOG_CTRL, "%s ctrl_w(0x%x): %sVSIRQ %s, ROPIRQ %s\n", machine().describe_context(), data,
+				is_sblt() ? (m_state.kanji_rom_enabled() ? "ROM enabled, " : "ROM disabled, ") : "",
 				m_state.vsync_irq_enabled() ? "enabled" : "disabled",
 				m_state.command_irq_enabled() ? "enabled" : "disabled");
 	}
+}
+
+template <news_rop_engine_type Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::on_vsync_changed(int state)
+{
+	// VSync IRQ is triggered on the Vsync rising edge
+	if (state && !m_state.vsync && m_state.vsync_irq_enabled())
+	{
+		m_state.vsync_irq = true;
+	}
+
+	m_state.vsync = state;
+	update_irq();
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
@@ -636,47 +649,46 @@ void news_cxd1029_family_device<Engine, PlaneCount>::end_operation()
 	LOGMASKED(LOG_ROP, "ROP completed!\n");
 	m_state.req = false;
 	m_state.exec = false;
-	m_state.command_complete = true;
 
 	// The DSC-008 instruction manual mentions that SRXA/DRXA[3:0] are cleared independently (see: /CLRDEST and /SFH).
 	// This may not be accurate. Hardware confirmation is needed.
 	m_state.source_x &= ~0xf;
 	m_state.destination_x &= ~0xf;
 
+	if (m_state.command_irq_enabled())
+	{
+		m_state.command_irq = true;
+	}
 	update_irq();
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::update_irq()
 {
-	static bool irq_latch = false;
-
-	m_state.vsync_irq = m_state.vsync_irq_enabled() && m_state.vsync;
-	m_state.command_irq = m_state.command_irq_enabled() && m_state.command_complete;
-
 	const bool irq_state = m_state.vsync_irq || m_state.command_irq;
-	if (irq_latch != irq_state)
+	if (m_irq_state != irq_state)
 	{
-		irq_latch = irq_state;
-		m_irq(irq_latch);
+		m_irq_state = irq_state;
+		m_irq(m_irq_state);
 	}
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
 uint16_t news_cxd1029_family_device<Engine, PlaneCount>::coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool rom)
 {
-	if (is_sblt() && rom)
+	// On WSC-SBLT cards, ROM is mapped above the framebuffer region, so if Y is greater than Y_MAX, that means ROM is the target
+	if (is_sblt() && m_state.kanji_rom_enabled() && y > Y_MAX)
 	{
-		const uint32_t fb_word_offset = coordinate_to_word_offset(x, y);
-
 		// The address lines to the HN62321BPs are swizzled to transform from the framebuffer coordinates to ROM coordinates on the fly
-		// M/A16-10 map directly. MA* comes from the uPD65013G (already works in word offsets). RA1 -> MA0...RA17 -> MA16. TODO: is the top bit being chomped?
+		// M/A16-10 map directly. MA* comes from the uPD65013G (already works in word offsets). RA1 -> MA0...RA17 -> MA16.
+		const uint32_t fb_word_offset = ((y & ROM_Y_MASK) << 6) | ((x & X_MASK) >> 4);
 
 		uint32_t rom_offset = fb_word_offset & 0x1fc00; // Preserve A16-10
 		rom_offset |= (fb_word_offset & 0x3f) << 4;     // Move MA5-0 to A9-4
 		rom_offset |= (fb_word_offset & 0x3c0) >> 6;    // Move MA9-6 to A3-0
 		return m_kanji_rom[rom_offset];
 	}
+
 	const uint32_t word_offset = coordinate_to_word_offset(x, y);
 	return m_vram[plane][word_offset];
 }

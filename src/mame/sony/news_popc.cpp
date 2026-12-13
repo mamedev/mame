@@ -50,7 +50,7 @@ namespace
 constexpr uint8_t DSC008_STATUS_BASE = 0xc0;
 } // namespace
 
-news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>(mconfig, NEWS_POPC, tag, owner, clock, 1024, 1024, DSC008_STATUS_BASE),
+news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>(mconfig, NEWS_POPC, tag, owner, clock, 1024, 1024, 2048, DSC008_STATUS_BASE),
 																												 m_nwp_515(*this, "nwp_515"),
 																												 m_ramdac(*this, "ramdac"),
 																												 m_crtc(*this, "crtc")
@@ -84,14 +84,7 @@ void news_popc_device::device_add_mconfig(machine_config &config)
 
 	// HD6445 CRTC
 	HD6345(config, m_crtc, 64.0_MHz_XTAL / 16);
-	m_crtc->out_vsync_callback().set([this](int state)
-	{
-		if (m_state.vsync != state)
-		{
-			m_state.vsync = state;
-			update_irq();
-		}
-	});
+	m_crtc->out_vsync_callback().set(FUNC(news_popc_device::on_vsync_changed));
 	m_crtc->set_char_width(16);
 	m_crtc->set_show_border_area(false);
 }
@@ -105,9 +98,11 @@ u32 news_popc_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 		for (int x = cliprect.left(); x <= cliprect.right(); ++x)
 		{
 			uint8_t color = 0;
+			const uint32_t vram_offset = coordinate_to_word_offset(x, y);
+			const uint16_t pixel_offset = x_to_pixel_offset(x);
 			for (int plane = 0; plane < 8; ++plane)
 			{
-				color |= BIT(m_vram[plane][coordinate_to_word_offset(x, y)], x_to_pixel_offset(x)) << plane;
+				color |= BIT(m_vram[plane][vram_offset], pixel_offset) << plane;
 			}
 
 			*dst_pixel++ = m_ramdac->pen_color(color);

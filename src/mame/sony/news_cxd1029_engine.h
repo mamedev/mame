@@ -9,6 +9,7 @@
 #pragma once
 
 #include <array>
+#include <bit>
 
 enum class news_rop_engine_type
 {
@@ -33,11 +34,16 @@ protected:
 	// Each plane gets a framebuffer of X_MAX x Y_MAX.
 	// The derived class will extract the necessary data in the form needed for each card
 	const uint16_t X_MAX;
+	const uint16_t X_MASK;
 	const uint16_t Y_MAX;
+	const uint16_t Y_MASK;
+	const uint16_t ROM_Y_MAX; // Max Y coordinate of ROM region
+	const uint16_t ROM_Y_MASK;
 
 	const uint8_t STATUS_BASE;
 
 	devcb_write_line m_irq;
+	bool m_irq_state = false;
 
 	memory_share_array_creator<uint16_t, PlaneCount> m_vram;
 	optional_region_ptr<u16> m_kanji_rom;
@@ -74,8 +80,7 @@ protected:
 		bool exec = false; // FB executing command
 
 		bool vsync = false;            // VSync active
-		bool vsync_irq = false;        // VSync IRQ triggered (triggered on VSync rising edge)
-		bool command_complete = false; // Command completed
+		bool vsync_irq = false;        // VSync IRQ triggered
 		bool command_irq = false;      // Command complete IRQ triggered (triggered on exec falling edge)
 
 		// Configuration flags
@@ -191,15 +196,27 @@ protected:
 	static constexpr std::array RASTER_OPS = {
 			"~S", "~(S | D)", "~S & D", "0", "~(S & D)", "~D", "S ^ D", "S & ~D", "~S | D", "~(S ^ D)", "D", "S & D", "1", "S | ~D", "S | D", "S"};
 
-	news_cxd1029_family_device(const machine_config &mconfig, device_type type,
-			const char *tag, device_t *owner, uint32_t clock, uint16_t x_max, uint16_t y_max, uint8_t status_base) : device_t(mconfig, type, tag, owner, clock),
-																													 X_MAX(x_max),
-																													 Y_MAX(y_max),
-																													 STATUS_BASE(status_base),
-																													 m_irq(*this),
-																													 m_vram(*this, "vramp%u", 0U, X_MAX * Y_MAX / 8U, ENDIANNESS_BIG), // X_MAX * Y_MAX = total pixels per plane, divided by 8 bits/pix per byte gives plane size in bytes
-																													 m_kanji_rom(*this, finder_base::DUMMY_TAG)
+	news_cxd1029_family_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, uint16_t x_max, uint16_t y_max, uint8_t status_base) : news_cxd1029_family_device(mconfig, type, tag, owner, clock, x_max, y_max, 0, status_base)
 	{
+	}
+
+	news_cxd1029_family_device(const machine_config &mconfig, device_type type,
+			const char *tag, device_t *owner, uint32_t clock, uint16_t x_max, uint16_t y_max, uint16_t rom_y_max, uint8_t status_base) : device_t(mconfig, type, tag, owner, clock),
+																																		 X_MAX(x_max),
+																																		 X_MASK(x_max - 1),
+																																		 Y_MAX(y_max),
+																																		 Y_MASK(y_max - 1),
+																																		 ROM_Y_MAX(rom_y_max),
+																																		 ROM_Y_MASK(is_sblt() ? rom_y_max - 1 : 0),
+																																		 STATUS_BASE(status_base),
+																																		 m_irq(*this),
+																																		 // X_MAX * Y_MAX = total pixels per plane, divided by 8 bits/pix per byte gives plane size in bytes
+																																		 m_vram(*this, "vramp%u", 0U, X_MAX * Y_MAX / 8U, ENDIANNESS_BIG),
+																																		 m_kanji_rom(*this, finder_base::DUMMY_TAG)
+	{
+		// Some of the math used by this class assumes X_MAX and Y_MAX are powers of two.
+		// This works for all NEWS framebuffer sizes I am aware of.
+		assert(std::has_single_bit(x_max) && std::has_single_bit(y_max) && (!is_sblt() || std::has_single_bit(rom_y_max)));
 	}
 
 	template <typename T>
@@ -217,6 +234,8 @@ protected:
 	void fifo_w(uint16_t data);
 	uint16_t status_r();
 	void ctrl_w(uint16_t data);
+
+	void on_vsync_changed(int state);
 
 	// Helper functions
 	virtual void reset_state();
@@ -248,7 +267,7 @@ protected:
 	// Takes in an x,y coordinate and returns the word offset into the framebuffer memory region
 	constexpr uint32_t coordinate_to_word_offset(uint16_t x, uint16_t y)
 	{
-		return (y % Y_MAX) * (X_MAX / 16) + ((x % X_MAX) >> 4);
+		return (y & Y_MASK) * (X_MAX >> 4) + ((x & X_MASK) >> 4);
 	}
 
 	// Gets the pixel offset of a given x coordinate
@@ -267,9 +286,7 @@ protected:
 	// Extracts the Y address from the address provided to an FB write
 	constexpr uint16_t y_address(uint16_t data) // word offset
 	{
-		// Y address is limited when ROM is mapped into the framebuffer region.
-		constexpr uint16_t Y_MASK = is_sblt() ? 0xfff : 0x7ff;
-		return data & Y_MASK; // When Y is supplied, it is in A12/11-A1
+		return data & 0xfff; // When Y is supplied, it is in A12-A1
 	}
 
 	// True if address written specifies that the write should also load the shift
