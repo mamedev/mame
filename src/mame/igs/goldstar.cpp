@@ -1121,6 +1121,11 @@ private:
 };
 
 
+/****************************************************
+    Machine Start & Reset
+
+****************************************************/
+
 void wingco_state::machine_start()
 {
 	goldstar_state::machine_start();
@@ -1242,6 +1247,65 @@ MACHINE_START_MEMBER(cmaster_state,war3cb)
 	save_item(NAME(m_war3cb_latch_cnt));
 }
 
+MACHINE_RESET_MEMBER(cmaster_state, amaztsk)
+{
+	cmaster_state::machine_reset();
+	m_amaztsk_prot[0] = 0;
+	m_amaztsk_prot[1] = 0;
+	subdevice<okim6295_device>("oki")->set_rom_bank(1);
+}
+
+MACHINE_START_MEMBER(cmaster_state, cmtetrisb)
+{
+	m_cmtetbank->configure_entries(0, 2, memregion("maincpu")->base(), 0x8000);
+	save_item(NAME(m_cmtetrisb_mode));
+	save_item(NAME(m_cmtetrisb_f2));
+}
+
+MACHINE_RESET_MEMBER(cmaster_state, cmtetrisb)
+{
+	set_cmtetrisb_mode(0);
+}
+
+void l8tet_state::machine_start()
+{
+	wingco_state::machine_start();
+
+	// the firmware writes C8051F310-only SFRs (P1MDOUT, XBR0, OSCICN...) that the 8051 core doesn't have: don't flood the log
+	if (m_tmcu->has_space(4))  // 4 = AS_SFR (protected in mcs51_cpu_device)
+		m_tmcu->space(4).set_log_unmap(false);
+
+	save_item(NAME(m_tm_p2));
+	save_item(NAME(m_tm_p1_ext));
+	save_item(NAME(m_tm_p3));
+	save_item(NAME(m_tm_strobe));
+	save_item(NAME(m_tm_write));
+	save_item(NAME(m_tm_init));
+	save_item(NAME(m_tm_last));
+	save_item(NAME(m_tm_credit));
+}
+
+void l8tet_state::machine_reset()
+{
+	wingco_state::machine_reset();
+
+	// the DIP switches are sampled once at power on, like the real MCU does
+	uint8_t const dip = ioport("DB_DIP")->read();
+
+	// wiring of the DIP switches to the MCU pins
+	m_tm_dip_p3 = 0xf9 | ((3 - (dip & 3)) << 1);  // P3.1-P3.2 select the max bet table entry
+	m_tm_dip_p0 = ((dip >> 2) & 3) << 2;          // P0.2-P0.3
+	m_tm_p2 = 0xff;
+	m_tm_p1_ext = 0xff;
+	m_tm_p3 = 0xff;
+	m_tm_strobe = false;
+	m_tm_write = false;
+	m_tm_init = false;
+	m_tm_last = machine().time();
+	m_tm_credit = 0;
+}
+
+
 void cmaster_state::war3cb_bank_w(offs_t offset, uint8_t data)
 {
 	offs_t pc = m_maincpu->pcbase();
@@ -1307,18 +1371,6 @@ void cmaster_state::set_cmtetrisb_mode(uint8_t mode)
 	m_tile_bank = m_cmtetrisb_mode;
 	if (m_fg_tilemap)
 		m_fg_tilemap->mark_all_dirty();
-}
-
-MACHINE_START_MEMBER(cmaster_state, cmtetrisb)
-{
-	m_cmtetbank->configure_entries(0, 2, memregion("maincpu")->base(), 0x8000);
-	save_item(NAME(m_cmtetrisb_mode));
-	save_item(NAME(m_cmtetrisb_f2));
-}
-
-MACHINE_RESET_MEMBER(cmaster_state, cmtetrisb)
-{
-	set_cmtetrisb_mode(0);
 }
 
 void cmaster_state::cmtetrisb_f8_w(uint8_t data)
@@ -1808,14 +1860,6 @@ VIDEO_START_MEMBER(cmaster_state, amaztsk)
 	m_amaztsk_prot[0] = 0;
 	m_amaztsk_prot[1] = 0;
 	save_item(NAME(m_amaztsk_prot));
-}
-
-MACHINE_RESET_MEMBER(cmaster_state, amaztsk)
-{
-	cmaster_state::machine_reset();
-	m_amaztsk_prot[0] = 0;
-	m_amaztsk_prot[1] = 0;
-	subdevice<okim6295_device>("oki")->set_rom_bank(1);
 }
 
 VIDEO_START_MEMBER(cmaster_state, animalhs)
@@ -3702,43 +3746,6 @@ void l8tet_state::tmcu_p1_out(uint8_t data)
 	m_mcu_p1 = data;
 }
 
-void l8tet_state::machine_start()
-{
-	wingco_state::machine_start();
-
-	// the firmware writes C8051F310-only SFRs (P1MDOUT, XBR0, OSCICN...) that the 8051 core doesn't have: don't flood the log
-	if (m_tmcu->has_space(4))  // 4 = AS_SFR (protected in mcs51_cpu_device)
-		m_tmcu->space(4).set_log_unmap(false);
-
-	save_item(NAME(m_tm_p2));
-	save_item(NAME(m_tm_p1_ext));
-	save_item(NAME(m_tm_p3));
-	save_item(NAME(m_tm_strobe));
-	save_item(NAME(m_tm_write));
-	save_item(NAME(m_tm_init));
-	save_item(NAME(m_tm_last));
-	save_item(NAME(m_tm_credit));
-}
-
-void l8tet_state::machine_reset()
-{
-	wingco_state::machine_reset();
-
-	// the DIP switches are sampled once at power on, like the real MCU does
-	uint8_t const dip = ioport("DB_DIP")->read();
-
-	// wiring of the DIP switches to the MCU pins
-	m_tm_dip_p3 = 0xf9 | ((3 - (dip & 3)) << 1);  // P3.1-P3.2 select the max bet table entry
-	m_tm_dip_p0 = ((dip >> 2) & 3) << 2;          // P0.2-P0.3
-	m_tm_p2 = 0xff;
-	m_tm_p1_ext = 0xff;
-	m_tm_p3 = 0xff;
-	m_tm_strobe = false;
-	m_tm_write = false;
-	m_tm_init = false;
-	m_tm_last = machine().time();
-	m_tm_credit = 0;
-}
 
 uint8_t cd3poker_state::armaly_prot_r()
 {
