@@ -225,6 +225,12 @@ u16 mb8764_base_device::d_bus() const
 	return (BIT(m_d, 25) << 15) | BIT(m_d, 9, 15);
 }
 
+void mb8764_base_device::load_d(u16 data)
+{
+	m_d = s32(s16(data)) * 512;
+	m_d_wrap = 0;
+}
+
 void mb8764_base_device::write_d(s32 data)
 {
 	m_d = util::sext(data, 26);
@@ -391,7 +397,7 @@ void mb8764_base_device::execute_one(u32 op)
 		if (BIT(op, 13))
 			m_b = data;
 		if (BIT(op, 12))
-			write_d(s32(s16(data)) * 512);
+			load_d(data);
 		if (BIT(op, 11))
 			m_exa = data & 0x3ff;
 		if (BIT(op, 10))
@@ -432,7 +438,7 @@ void mb8764_base_device::execute_one(u32 op)
 		if (BIT(op, 13))
 			m_b = data;
 		if (BIT(op, 12))
-			write_d(s32(s16(data)) * 512);
+			load_d(data);
 		break;
 	}
 
@@ -472,7 +478,7 @@ void mb8764_base_device::execute_one(u32 op)
 			{
 			case 0: m_eo = u16(op); break;
 			case 1: m_out_cb(m_eo); break;
-			case 2: write_d(s32(s16(op)) * 512); break;
+			case 2: load_d(op); break;
 			case 3: m_b = s16(op); break;
 			case 5: m_exa = op & 0x3ff; break;
 			default:
