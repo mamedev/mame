@@ -346,10 +346,18 @@ void tseng_vga_device::recompute_params()
 
 uint8_t tseng_vga_device::mem_r(offs_t offset)
 {
+	// TODO: actual bank enable mechanism
 	if(svga.rgb8_en || svga.rgb15_en || svga.rgb16_en || svga.rgb24_en)
 	{
+		const u8 bank = svga.bank_r;
 		offset &= 0xffff;
-		return svga_device::mem_linear_r(offset + svga.bank_r * 0x10000);
+
+		if (BIT(vga.sequencer.data[4], 3))
+		{
+			return svga_device::mem_linear_r(offset + bank * 0x10000);
+		}
+
+		return svga_device::unchained_mem_r(offset, bank * 0x40000);
 	}
 
 	return vga_device::mem_r(offset);
@@ -357,10 +365,19 @@ uint8_t tseng_vga_device::mem_r(offs_t offset)
 
 void tseng_vga_device::mem_w(offs_t offset, uint8_t data)
 {
+	// TODO: actual bank enable mechanism
 	if(svga.rgb8_en || svga.rgb15_en || svga.rgb16_en || svga.rgb24_en)
 	{
+		const u8 bank = svga.bank_w;
 		offset &= 0xffff;
-		svga_device::mem_linear_w(offset + svga.bank_w * 0x10000, data);
+
+		if (BIT(vga.sequencer.data[4], 3))
+		{
+			svga_device::mem_linear_w(offset + bank * 0x10000, data);
+			return;
+		}
+
+		svga_device::unchained_mem_w(offset, bank * 0x40000, data);
 		return;
 	}
 
@@ -508,8 +525,15 @@ uint8_t et4kw32i_vga_device::mem_r(offs_t offset)
 				return space(EXT_REG + 1).read_byte(offset & 0x7fff);
 		}
 
+		const u8 bank = svga.bank_r;
 		offset &= 0xffff;
-		return svga_device::mem_linear_r(offset + svga.bank_r * 0x10000);
+
+		if (BIT(vga.sequencer.data[4], 3))
+		{
+			return svga_device::mem_linear_r(offset + bank * 0x10000);
+		}
+
+		return svga_device::unchained_mem_r(offset, bank * 0x40000);
 	}
 
 	return vga_device::mem_r(offset);
@@ -530,8 +554,16 @@ void et4kw32i_vga_device::mem_w(offs_t offset, uint8_t data)
 			}
 		}
 
+		const u8 bank = svga.bank_w;
 		offset &= 0xffff;
-		svga_device::mem_linear_w(offset + svga.bank_w * 0x10000, data);
+
+		if (BIT(vga.sequencer.data[4], 3))
+		{
+			svga_device::mem_linear_w(offset + bank * 0x10000, data);
+			return;
+		}
+
+		svga_device::unchained_mem_w(offset, bank * 0x40000, data);
 		return;
 	}
 

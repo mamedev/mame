@@ -1974,6 +1974,40 @@ void svga_device::device_start()
 	save_item(NAME(svga.id));
 }
 
+// Helper for the non-chain 4 mode (usually sequencer $4 bit 3)
+// 0) vpool draws in non-chain 4 mode when using the specific drivers in Video Setup, these helpers.
+// 1) Scorched Earth (and sc2000 VESA drivers) puts that high so to just have linear access.
+u8 svga_device::unchained_mem_r(offs_t offset, u32 bank_offset)
+{
+	const uint32_t base_offset = bank_offset + (offset * 4);
+	uint8_t data = 0;
+
+	for(uint8_t i = 0; i < 4; i++)
+	{
+		if(vga.sequencer.map_mask & 1 << i)
+		{
+			data |= vga.memory[(base_offset + i) % vga.svga_intf.vram_size];
+		}
+	}
+
+	return data;
+}
+
+void svga_device::unchained_mem_w(offs_t offset, u32 bank_offset, u8 data)
+{
+	const uint32_t base_offset = bank_offset + (offset * 4);
+
+	for(int i = 0; i < 4; i++)
+	{
+		if (BIT(vga.sequencer.map_mask, i))
+		{
+			vga.memory[(base_offset + i) % vga.svga_intf.vram_size] =
+				BIT(vga.sequencer.data[4], 2) ? vga_latch_write(i, data) : data;
+		}
+	}
+}
+
+
 u16 svga_device::line_compare_mask()
 {
 	return 0x3ff;

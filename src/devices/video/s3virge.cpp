@@ -97,6 +97,7 @@ s3virgedx_vga_device::s3virgedx_vga_device(const machine_config &mconfig, device
 
 void s3virge_vga_device::device_start()
 {
+	// TODO: chain with subclass
 	zero();
 
 	for (int i = 0; i < 0x100; i++)
@@ -474,38 +475,26 @@ void s3virge_vga_device::recompute_params()
 	recompute_params_clock(divisor, xtal.value());
 }
 
+// TODO: repeated in Trio class except for the different non-8514/a coprocessor
 uint8_t s3virge_vga_device::mem_r(offs_t offset)
 {
 	if (svga.rgb8_en || svga.rgb15_en || svga.rgb16_en || svga.rgb24_en || svga.rgb32_en)
 	{
-		uint8_t data;
-		if(offset & 0x10000)
-			return 0;
-		data = 0xff;
-		if(vga.sequencer.data[4] & 0x8)
-		{
-			if(offset + (svga.bank_r*0x10000) < vga.svga_intf.vram_size)
-				data = vga.memory[offset + (svga.bank_r*0x10000)];
-		}
-		else
-		{
-			int i;
+		const u8 bank = svga.bank_r;
+		offset &= 0xffff;
 
-			for(i=0;i<4;i++)
-			{
-				if(vga.sequencer.map_mask & 1 << i)
-				{
-					if(offset*4+i+(svga.bank_r*0x10000) < vga.svga_intf.vram_size)
-						data |= vga.memory[offset*4+i+(svga.bank_r*0x10000)];
-				}
-			}
+		if (BIT(vga.sequencer.data[4], 3))
+		{
+			return svga_device::mem_linear_r(offset + bank * 0x10000);
 		}
-		return data;
+
+		return svga_device::unchained_mem_r(offset, bank * 0x10000);
 	}
-	if((offset + (svga.bank_r*0x10000)) < vga.svga_intf.vram_size)
-		return vga_device::mem_r(offset);
-	else
-		return 0xff;
+
+//  if((offset + (svga.bank_r*0x10000)) < vga.svga_intf.vram_size)
+	return vga_device::mem_r(offset);
+//  else
+//      return 0xff;
 }
 
 void s3virge_vga_device::mem_w(offs_t offset, uint8_t data)
@@ -518,31 +507,21 @@ void s3virge_vga_device::mem_w(offs_t offset, uint8_t data)
 
 	if (svga.rgb8_en || svga.rgb15_en || svga.rgb16_en || svga.rgb24_en || svga.rgb32_en)
 	{
-	//  printf("%08x %02x (%02x %02x) %02X\n",offset,data,vga.sequencer.map_mask,svga.bank_w,(vga.sequencer.data[4] & 0x08));
-		if(offset & 0x10000)
+		const u8 bank = svga.bank_w;
+		offset &= 0xffff;
+
+		if (BIT(vga.sequencer.data[4], 3))
+		{
+			svga_device::mem_linear_w(offset + bank * 0x10000, data);
 			return;
-		if(vga.sequencer.data[4] & 0x8)
-		{
-			if((offset + (svga.bank_w*0x10000)) < vga.svga_intf.vram_size)
-				vga.memory[(offset + (svga.bank_w*0x10000))] = data;
 		}
-		else
-		{
-			int i;
-			for(i=0;i<4;i++)
-			{
-				if(vga.sequencer.map_mask & 1 << i)
-				{
-					if((offset*4+i+(svga.bank_w*0x10000)) < vga.svga_intf.vram_size)
-						vga.memory[(offset*4+i+(svga.bank_w*0x10000))] = data;
-				}
-			}
-		}
+
+		svga_device::unchained_mem_w(offset, bank * 0x10000, data);
 		return;
 	}
 
-	if((offset + (svga.bank_w*0x10000)) < vga.svga_intf.vram_size)
-		vga_device::mem_w(offset,data);
+	//if((offset + (svga.bank_w*0x10000)) < vga.svga_intf.vram_size)
+	vga_device::mem_w(offset,data);
 }
 
 uint8_t s3virge_vga_device::fb_r(offs_t offset)
