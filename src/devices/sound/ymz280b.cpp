@@ -60,6 +60,8 @@ void ymz280b_device::update_irq_state()
 	int irq_bits = m_status_register & m_irq_mask;
 
 	/* always off if the enable is off */
+	/* (on an ESP Ra.De. board with the enable clear, the IRQ line was seen asserted after a cold power-on,
+	   so the real pin does not seem to be driven then; the Cave games all keep the enable set) */
 	if (!m_irq_enable)
 		irq_bits = 0;
 
@@ -180,7 +182,7 @@ int ymz280b_device::generate_adpcm(YMZ280BVoice *voice, s16 *buffer, int samples
 		while (samples)
 		{
 			/* compute the new amplitude and update the current step */
-			val = read_byte(position / 2) >> ((~position & 1) << 2);
+			val = sample_byte(position / 2) >> ((~position & 1) << 2);
 			signal += (step * diff_lookup[val & 15]) / 8;
 
 			/* clamp to the maximum */
@@ -217,7 +219,7 @@ int ymz280b_device::generate_adpcm(YMZ280BVoice *voice, s16 *buffer, int samples
 		while (samples)
 		{
 			/* compute the new amplitude and update the current step */
-			val = read_byte(position / 2) >> ((~position & 1) << 2);
+			val = sample_byte(position / 2) >> ((~position & 1) << 2);
 			signal += (step * diff_lookup[val & 15]) / 8;
 
 			/* clamp to the maximum */
@@ -290,7 +292,7 @@ int ymz280b_device::generate_pcm8(YMZ280BVoice *voice, s16 *buffer, int samples)
 		while (samples)
 		{
 			/* fetch the current value */
-			val = read_byte(position / 2);
+			val = sample_byte(position / 2);
 
 			/* output to the buffer, scaling by the volume */
 			*buffer++ = (s8)val * 256;
@@ -313,7 +315,7 @@ int ymz280b_device::generate_pcm8(YMZ280BVoice *voice, s16 *buffer, int samples)
 		while (samples)
 		{
 			/* fetch the current value */
-			val = read_byte(position / 2);
+			val = sample_byte(position / 2);
 
 			/* output to the buffer, scaling by the volume */
 			*buffer++ = (s8)val * 256;
@@ -360,7 +362,7 @@ int ymz280b_device::generate_pcm16(YMZ280BVoice *voice, s16 *buffer, int samples
 		while (samples)
 		{
 			/* fetch the current value */
-			val = (s16)((read_byte(position / 2 + 1) << 8) + read_byte(position / 2 + 0));
+			val = (s16)((sample_byte(position / 2 + 1) << 8) + sample_byte(position / 2 + 0));
 
 			/* output to the buffer, scaling by the volume */
 			*buffer++ = val;
@@ -383,7 +385,7 @@ int ymz280b_device::generate_pcm16(YMZ280BVoice *voice, s16 *buffer, int samples
 		while (samples)
 		{
 			/* fetch the current value */
-			val = (s16)((read_byte(position / 2 + 1) << 8) + read_byte(position / 2 + 0));
+			val = (s16)((sample_byte(position / 2 + 1) << 8) + sample_byte(position / 2 + 0));
 
 			/* output to the buffer, scaling by the volume */
 			*buffer++ = val;
