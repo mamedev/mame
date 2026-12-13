@@ -596,6 +596,7 @@ private:
 	uint32_t screen_update_amaztsk(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_amcoe1a(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_cmast91(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
+	uint32_t screen_update_war3cb(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	void cmast91_palette(palette_device &palette) const ATTR_COLD;
 	void nfm_palette(palette_device &palette) const ATTR_COLD;
 
@@ -2685,6 +2686,45 @@ uint32_t cmaster_state::screen_update_amaztsk(screen_device &screen, bitmap_rgb3
 		m_reel_tilemap[2]->draw(screen, bitmap, visible_top, 0, 0);
 		m_reel_tilemap[2]->draw(screen, bitmap, visible_bot, 0, 0);
 	}
+
+	return 0;
+}
+
+
+uint32_t cmaster_state::screen_update_war3cb(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
+{
+	bitmap.fill(rgb_t::black(), cliprect);
+
+	if (!(m_enable_reg & 0x01))
+		return 0;
+
+	if (m_enable_reg & 0x08)
+	{
+		int y_shift = 0;
+
+		if (m_maincpu->space(AS_PROGRAM).read_byte(0xd4b6) == 0x01)  // d-up state register
+		{
+			y_shift = -4;
+		}
+
+		for (int i = 0; i < 64; i++)
+		{
+			m_reel_tilemap[0]->set_scrolly(i, m_reel_scroll[0][i] + y_shift);
+			m_reel_tilemap[1]->set_scrolly(i, m_reel_scroll[1][i] + y_shift);
+			m_reel_tilemap[2]->set_scrolly(i, m_reel_scroll[2][i] + y_shift);
+		}
+
+		const rectangle visible1(0*8, (14+48)*8-1, 4*8,  (4+7)*8-1);
+		const rectangle visible2(0*8, (14+48)*8-1, 12*8, (12+7)*8-1);
+		const rectangle visible3(0*8, (14+48)*8-1, 20*8, (20+7)*8-1);
+
+		m_reel_tilemap[0]->draw(screen, bitmap, visible1, 0, 0);
+		m_reel_tilemap[1]->draw(screen, bitmap, visible2, 0, 0);
+		m_reel_tilemap[2]->draw(screen, bitmap, visible3, 0, 0);
+	}
+
+	if (m_enable_reg & 0x02)
+		m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
 
 	return 0;
 }
@@ -8179,10 +8219,10 @@ static INPUT_PORTS_START( war3cb )
 	PORT_DIPSETTING(    0x20, "Reels Type" )
 	PORT_DIPSETTING(    0x10, "Poker Cards" )
 	PORT_DIPSETTING(    0x00, "Fruit Cards" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW1:7" )  // only for visual test $5BEB
-	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW1:8" )  // only for visual test $5BEB
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW1:7" )  // only for visual port test $5BEB
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW1:8" )  // only for visual port test $5BEB
 
-	PORT_START("DSW2")
+	PORT_START("DSW2")  // PPI 1 port B ($09)
 	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "DSW2:1" )
 	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "DSW2:2" )
 	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW2:3" )
@@ -8190,23 +8230,23 @@ static INPUT_PORTS_START( war3cb )
 	PORT_DIPSETTING( 0x18, "55%" )
 	PORT_DIPSETTING( 0x10, "50%")
 	PORT_DIPSETTING( 0x08, "45%")
-	PORT_DIPSETTING( 0x00, "40%")	
-	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW2:6" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW2:7" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW2:8" )
+	PORT_DIPSETTING( 0x00, "40%")
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW2:6" )  // only for visual port test $5BF1
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW2:7" )  // only for visual port test $5BF1
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW2:8" )  // only for visual port test $5BF1
 
-	PORT_START("DSW3")
-	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "DSW3:1" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "DSW3:2" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW3:3" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW3:4" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "DSW3:5" )
+	PORT_START("DSW3")  // PPI 1 port C ($0A)
+	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "DSW3:1" )  // only for visual port test $5BFA
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "DSW3:2" )  // only for visual port test $5BFA
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW3:3" )  // only for visual port test $5BFA
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW3:4" )  // only for visual port test $5BFA
+	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "DSW3:5" )  // only for visual port test $5BFA
 	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW3:6" )
 	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW3:7" )
 	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW3:8" )
 
 	PORT_START("DSW4")
-	PORT_DIPNAME( 0x07, 0x07, "Maximum Credits" )        PORT_DIPLOCATION("DSW4:1,2,3")
+	PORT_DIPNAME( 0x07, 0x07, "Credit Limit" )           PORT_DIPLOCATION("DSW4:1,2,3")
 	PORT_DIPSETTING( 0x07, "5000" )
 	PORT_DIPSETTING( 0x06, "10000" )
 	PORT_DIPSETTING( 0x05, "20000" )
@@ -8215,7 +8255,7 @@ static INPUT_PORTS_START( war3cb )
 	PORT_DIPSETTING( 0x02, "50000" )
 	PORT_DIPSETTING( 0x01, "70000" )
 	PORT_DIPSETTING( 0x00, "100000" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW4:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW4:4" )  // only for visual port test 
 	PORT_DIPNAME( 0x30, 0x30, "Reels BG Color" )         PORT_DIPLOCATION("DSW4:5,6")
 	PORT_DIPSETTING(    0x30, "Light Grey" )
 	PORT_DIPSETTING(    0x20, "Pink" )
@@ -8231,12 +8271,14 @@ static INPUT_PORTS_START( war3cb )
 	PORT_DIPSETTING( 0x01, "60%")
 	PORT_DIPSETTING( 0x00, "50%")
 	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW5:3" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW5:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW5:4" )  // only for visual port test
 	PORT_DIPNAME( 0x10, 0x10, "Reel Speed" )             PORT_DIPLOCATION("DSW5:5")
 	PORT_DIPSETTING(    0x10, DEF_STR( Low ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( High ) )
 	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW5:6" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW5:7" )
+	PORT_DIPNAME( 0x40, 0x00, "Tobacco Counter in Stats" )  PORT_DIPLOCATION("DSW5:7")  // unknown feature
+	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW5:8" )
 INPUT_PORTS_END
 
@@ -17132,7 +17174,10 @@ void cmaster_state::war3cb(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &cmaster_state::war3cb_map);
 	m_maincpu->set_addrmap(AS_IO, &cmaster_state::war3cb_portmap);
 	MCFG_MACHINE_START_OVERRIDE(cmaster_state, war3cb)
-	subdevice<screen_device>("screen")->screen_vblank().set(FUNC(cmaster_state::war3cb_vblank_irq));
+
+	screen_device &screen(*subdevice<screen_device>("screen"));
+	screen.set_screen_update(FUNC(cmaster_state::screen_update_war3cb));
+	screen.screen_vblank().set(FUNC(cmaster_state::war3cb_vblank_irq));
 }
 
 void cmaster_state::cm99_vblank_irq(int state)
@@ -22397,12 +22442,22 @@ ROM_START( top7a )
 ROM_END
 
 /*
-  WAR 3
-  CHERRY BEST
-  1996
+  WAR 3 - CHERRY BEST
+  1996, S.B.E Company.
 
-  WANG QL-0B V1.00 in NVRAM,
-  SANGHO in GFX ROMs
+  Conversion / bootleg of Sang Ho Technology Co., Ltd.
+  "War III - Magnum Cherry" running on a modified Wing
+  Wang QL-0B V1.00 sub-board hardware.
+
+  Hardware notes:
+
+  - Main CPU: Z80
+  - Sound: AY-3-8910
+  - I/O: 2x 8255 PPI
+
+  Custom banked ROM mapping via $3FFB-$4004 latch
+  and $6000-$7FFF bank registers, plus Sega-style
+  protection check on I/O ports $88-$8B.
 
 */
 ROM_START( war3cb )
