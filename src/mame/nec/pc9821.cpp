@@ -1082,6 +1082,19 @@ void pc9821_mate_x_state::pc9821xe10_io(address_map &map)
 	);
 }
 
+void pc9821_valuestar_state::pc9821v166_map(address_map &map)
+{
+	pc9821_map(map);
+	map(0x000f8000, 0x000fffff).view(m_bios_view);
+	// TODO: assumed to be in reverse order, trying to setup PnP looks natural in early stage.
+	//m_bios_view[0](0x000f8000, 0x000fffff).rom().region("biosrom", 0x38000);
+	//m_bios_view[2](0x000f8000, 0x000fffff).rom().region("biosrom", 0x28000);
+	m_bios_view[6](0x000f8000, 0x000fffff).rom().region("biosrom", 0x08000);
+	//m_bios_view[7](0x000f8000, 0x000fffff).rom().region("biosrom", 0x00000);
+	map(0x01000000, 0x07ffffff).rw("simm", FUNC(pc9801_61_simm_device::read_16m_ext), FUNC(pc9801_61_simm_device::write_16m_ext));
+}
+
+
 static INPUT_PORTS_START( pc9821 )
 	PORT_START("DSW1")
 	PORT_BIT( 0xff, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_CUSTOM_DEVICE_MEMBER("sdip", FUNC(pc98_sdip_device::dsw1_r))
@@ -1261,12 +1274,16 @@ MACHINE_RESET_MEMBER(pc9821_mate_x_state,pc9821xe10)
 	m_bios_view.disable();
 }
 
-// TODO: setter for DMAC clock should follow up whatever is the CPU clock
+/*
+ *
+ * 98MULTi
+ *
+ */
 
 void pc9821_state::pc9821(machine_config &config)
 {
 	// TODO: specs for a vanilla MULTi doesn't match
-	// should be 386sx at 20 MHz, this may be "just" a BX4 instead by judging at
+	// should be 386sx at 20 MHz, this may be "just" an hacked BX4 instead by judging at
 	// what it access downstream
 	pc9801rs(config);
 	const auto xtal = BASE_CLOCK / 2;
@@ -1308,6 +1325,12 @@ void pc9821_state::pc9821(machine_config &config)
 //  m_ram->set_default_size("2M");
 //  m_ram->set_extra_options("4M,8M,14M,15M");
 }
+
+/*
+ *
+ * 98 MATE A
+ *
+ */
 
 void pc9821as_state::pc9821as(machine_config &config)
 {
@@ -1368,6 +1391,12 @@ void pc9821_mate_a_state::pc9821ap2(machine_config &config)
 	// Expansion slot C-BUS4 (4)
 	// (optional) WAB Graphics controller S3 86C928 (1MB VRAM) or Matrox MGA-II (2MB VRAM)
 }
+
+/*
+ *
+ * 98 MULTi (CanBe)
+ *
+ */
 
 void pc9821_canbe_state::pc9821ce(machine_config &config)
 {
@@ -1467,6 +1496,28 @@ void pc9821_canbe_state::pc9821cx2(machine_config &config)
 	// - both FAX and MIDI boards are optionals
 }
 
+/*
+ *
+ * CEREB
+ *
+ */
+
+// ...
+
+/*
+ *
+ * 98 MATE B
+ *
+ */
+
+// ...
+
+/*
+ *
+ * 98 MATE X
+ *
+ */
+
 //void pc9821_mate_x_state::pc9821xs(machine_config &config)
 //{
 //  pc9821(config);
@@ -1555,6 +1606,49 @@ void pc9821_mate_x_state::pc9801bx4(machine_config &config)
 // pc9821xe10: 100 MHz Intel or AMD DX4, 1 x 3.5" floppy drive
 // or Pentium Overdrive at 83 MHz on variant
 
+/*
+ *
+ * 98 MATE VALUESTAR
+ *
+ */
+
+void pc9821_valuestar_state::pc9821v166(machine_config &config)
+{
+	pc9821(config);
+	// Pentium MMX, secondary cache 256KB
+	PENTIUM_MMX(config.replace(), m_maincpu, 166'000'000);
+	m_maincpu->set_addrmap(AS_PROGRAM, &pc9821_valuestar_state::pc9821v166_map);
+	m_maincpu->set_addrmap(AS_IO, &pc9821_valuestar_state::pc9821xe10_io);
+	m_maincpu->set_irq_acknowledge_callback("pic8259_master", FUNC(pic8259_device::inta_cb));
+
+	// RAM 32MB ~ 64MB, SDRAM
+	// DIMM slot x1 / SIMM slot x 2
+	PC9801_61_SIMM(config.replace(), "simm", pc9821ap2_simm_options, "32mb");
+
+	// 3.5" x1 floppy
+	config_floppy_35hd(config);
+
+//	MCFG_MACHINE_START_OVERRIDE(pc9821_valuestar_state, pc9821xe10);
+//	MCFG_MACHINE_RESET_OVERRIDE(pc9821_valuestar_state, pc9821xe10);
+
+	PCI_ROOT(config, "pci");
+	// Intel 430VX Triton VX, PCI rev 2.1
+
+	// WAB MGA-1064SG Mystique with 2 MB VRAM (built in main body, fitting 1 PCI slot)
+	// built-in hard disk 2GB
+	// built-in CD-ROM 8x, in file-bay
+	// USB x2
+	// 1x empty PCI slot
+	// 2x C-Bus slots, 1 occupied by a FAX/modem board (33600 bps)
+}
+
+
+/*
+ *
+ * 98 MATE R / MATE SERVER
+ *
+ */
+
 void pc9821_mate_r_state::pc9821ra20(machine_config &config)
 {
 	pc9821(config);
@@ -1631,7 +1725,11 @@ void pc9821_mate_r_state::pc9821ra333(machine_config &config)
 	// ...
 }
 
-// 9821 NOTE machine configs
+/*
+ *
+ * 9821 NOTE machine configs
+ *
+ */
 
 void pc9821_note_lavie_state::pc9821nr15(machine_config &config)
 {
@@ -2197,15 +2295,15 @@ ROM_END
 
 /*
 98MATE VALUESTAR - Pentium based
-
-Both bad dumps, requires separate PCI-based driver anyway.
 */
 
+// bad dump
 //ROM_START( pc9821v13 )
 //  "ROM SUM ERROR"
 //  ROM_LOAD( "itf.rom",      0x10000, 0x08000, BAD_DUMP CRC(dd4c7bb8) SHA1(cf3aa193df2722899066246bccbed03f2e79a74a) )
 //  ROM_LOAD( "bios_v13.rom", 0x18000, 0x18000, BAD_DUMP CRC(0a682b93) SHA1(76a7360502fa0296ea93b4c537174610a834d367) )
 
+// bad dump
 //ROM_START( pc9821v20 )
 //  ROM_REGION16_LE( 0x30000, "ipl", ROMREGION_ERASEFF )
 //  "ROM SUM ERROR"
@@ -2214,6 +2312,33 @@ Both bad dumps, requires separate PCI-based driver anyway.
 //  ROM_LOAD( "itf_v20.rom",  0x10000, 0x08000, CRC(10e52302) SHA1(f95b8648e3f5a23e507a9fbda8ab2e317d8e5151) )
 //  ROM_LOAD( "bios_v20.rom", 0x18000, 0x18000, BAD_DUMP CRC(d5d1f13b) SHA1(bf44b5f4e138e036f1b848d6616fbd41b5549764) )
 
+ROM_START( pc9821v166 )
+	ROM_REGION( 0x40000, "biosrom", ROMREGION_ERASEFF )
+//  BANK0.BIN                       [0x8000] CRC(e818023f) SHA1(693c85714ac3929a6f18b01b137cf7cb73fd1e14) SUM(c000)
+//  BANK1.BIN                       [0x8000] CRC(e8858501) SHA1(44f0cc9879305467314dbc96bfdbdc59102b68d5) SUM(0800)
+//  BANK2.BIN                       [0x8000] CRC(cd344ad1) SHA1(6362e2d16981a368e7002c3727f2b6f8cc8085d0) SUM(0800)
+//  BANK3.BIN                       [0x8000] CRC(ee5eda6d) SHA1(b26b52714be3e973980547ad86af924c61615f51) SUM(0b00)
+//  BANK4.BIN                       [0x8000] CRC(0bdf91e3) SHA1(cf3a0e7542e10c1c4bb6026bae6022b4d19c6946) SUM(2d00)
+//  BANK5.BIN                       [0x8000] CRC(4e32081e) SHA1(e23571273b7cad01aa116cb7414c5115a1093f85) SUM(6800)
+//  BANK6.BIN                       [0x8000] CRC(e749ed04) SHA1(c8917cc8b54c46e9e9f230e4a400e69f92836b26) SUM(6100)
+//  BANK7.BIN                       [0x8000] CRC(a533f62d) SHA1(51e2a649838f4b5386e65488a6392a2fd0b1a102) SUM(5700)
+	// TODO: ROM label, verify with actual chip level dump
+	ROM_SYSTEM_BIOS(0, "nec",  "pc9801bx4 (getitf98)")
+	ROMX_LOAD( "getitf98_v166.bin", 0x00000, 0x40000, CRC(01d85b1c) SHA1(8442ba9d9dba2c5aa8dece20b4e76df8aad28e5c), ROM_BIOS(0) )
+
+	ROM_REGION16_LE( 0x30000, "ipl", ROMREGION_ERASEFF )
+	ROM_COPY( "biosrom", 0x38000, 0x10000, 0x08000 ) // ITF
+	ROM_COPY( "biosrom", 0x28000, 0x18000, 0x18000 ) // BIOS
+
+	ROM_REGION( 0x80000, "chargen", 0 )
+	ROM_LOAD( "font.rom", 0x00000, 0x46800, BAD_DUMP CRC(a61c0649) SHA1(554b87377d176830d21bd03964dc71f8e98676b1) )
+
+	LOAD_KANJI_ROMS(ROMREGION_ERASEFF)
+
+	ROM_REGION( 0x4000, "ide", ROMREGION_ERASEVAL(0xcb) )
+	// TODO: unconfirmed
+	ROM_COPY( "biosrom", 0x18000, 0x00000, 0x02000 )
+ROM_END
 
 /*
 PC-9821Nr15
@@ -2339,11 +2464,12 @@ COMP( 1995, pc9821cx3,  0,         0, pc9821cx3,    pc9821,   pc9821_canbe_state
 COMP( 1996, pc9821xa16,  0,             0, pc9821xa16,   pc9821,   pc9821_mate_x_state, init_pc9801_kanji,   "NEC",   "PC-9821Xa16 (98MATE X)",        MACHINE_NOT_WORKING )
 COMP( 1996, pc9821xv13,  pc9821xa16,    0, pc9821xv13,   pc9821,   pc9821_mate_x_state, init_pc9801_kanji,   "NEC",   "PC-9821Xv13/W16 (98MATE X)",        MACHINE_NOT_WORKING )
 
-COMP( 1995, pc9801bx4,   0,             0, pc9801bx4,        pc9821,    pc9821_mate_x_state, init_pc9801_kanji,   "NEC",   "PC-9801BX4 (98 FELLOW)",                 MACHINE_NOT_WORKING )
+COMP( 1995, pc9801bx4,   0,             0, pc9801bx4,    pc9821,   pc9821_mate_x_state, init_pc9801_kanji,   "NEC",   "PC-9801BX4 (98 FELLOW)",                 MACHINE_NOT_WORKING )
 
 // 98MATE VALUESTAR (Pentium, comes with Windows 95 and several programs pre-installed)
-//COMP( 1998, pc9821v13,   0,           0, pc9821v13,    pc9821,   pc9821_valuestar_state, init_pc9801_kanji,   "NEC",   "PC-9821V13 (98MATE VALUESTAR)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
-//COMP( 1998, pc9821v20,   pc9821v13,   0, pc9821v20,    pc9821,   pc9821_valuestar_state, init_pc9801_kanji,   "NEC",   "PC-9821V20 (98MATE VALUESTAR)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+//COMP( 1996, pc9821v13,   0,           0, pc9821v13,    pc9821,   pc9821_valuestar_state, init_pc9801_kanji,   "NEC",   "PC-9821V13 (98MATE VALUESTAR)", MACHINE_NOT_WORKING )
+//COMP( 1996, pc9821v20,   pc9821v13,   0, pc9821v20,    pc9821,   pc9821_valuestar_state, init_pc9801_kanji,   "NEC",   "PC-9821V20 (98MATE VALUESTAR)", MACHINE_NOT_WORKING )
+COMP( 1997, pc9821v166,  0,           0, pc9821v166,   pc9821,   pc9821_valuestar_state, init_pc9801_kanji,   "NEC",   "PC-9821V166 (98MATE VALUESTAR)", MACHINE_NOT_WORKING )
 
 // 98MATE R (Pentium Pro, otherwise same as 98MATE X?)
 COMP( 1996, pc9821ra20,  0,            0, pc9821ra20,  pc9821,   pc9821_mate_r_state, init_pc9801_kanji,   "NEC",   "PC-9821Ra20 (98MATE R)",        MACHINE_NOT_WORKING )
@@ -2359,7 +2485,7 @@ COMP( 1998, pc9821ra333, pc9821ra20,   0, pc9821ra333, pc9821,   pc9821_mate_r_s
 
 // PC-9821 NOTE[book] class
 // 98NOTE
-//COMP( 1994, pc9821ne,    0,            0, pc9821ne,    pc9821,   pc9821_note_state,       init_pc9801_kanji,   "NEC",   "PC-9821Ne (98NOTE)",              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+//COMP( 1994, pc9821ne,    0,            0, pc9821ne,    pc9821,   pc9821_note_state,       init_pc9801_kanji,   "NEC",   "PC-9821Ne (98NOTE)",              MACHINE_NOT_WORKING )
 
 // 98NOTE Lavie
 COMP( 1996, pc9821nr15,  0,            0, pc9821nr15,  pc9821,   pc9821_note_lavie_state, init_pc9801_kanji,   "NEC",   "PC-9821Nr15 (98NOTE Lavie)",    MACHINE_NOT_WORKING )

@@ -223,7 +223,6 @@ public:
 	void pc9821ra333(machine_config &config) ATTR_COLD;
 };
 
-#if 0
 // VLSI Supercore594 (Wildcat) or Intel 430FX (Triton) PCI 2.0
 // V166 / V200 / V233 uses an Intel 430VX PCI 2.1
 // https://www.pc-9800.net/db_98/data/pc-9821v13.htm
@@ -236,12 +235,18 @@ public:
 	{
 	}
 
-	void pc9821v13(machine_config &config) ATTR_COLD;
-	void pc9821v20(machine_config &config) ATTR_COLD;
+//	void pc9821v13(machine_config &config) ATTR_COLD;
+//	void pc9821v20(machine_config &config) ATTR_COLD;
+	void pc9821v166(machine_config &config) ATTR_COLD;
+
+protected:
+	void pc9821v166_map(address_map &map) ATTR_COLD;
+
 };
 
 // 9821NOTE
 
+#if 0
 // https://www.pc-9800.net/db_98/data/pc-9821ne.htm
 // https://www.pc-9800.net/db_98/data/pc-9821ne2.htm
 class pc9821_note_state : public pc9821_state
