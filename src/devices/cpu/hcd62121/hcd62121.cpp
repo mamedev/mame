@@ -110,6 +110,7 @@ u8 hcd62121_cpu_device::read_op()
 {
 	u8 d = m_program->read_byte( ( m_cseg << 16 ) | m_ip );
 	m_ip++;
+	m_icount -= 3;
 	return d;
 }
 
@@ -133,6 +134,7 @@ u8 hcd62121_cpu_device::datasize(u8 op)
 
 void hcd62121_cpu_device::read_reg(int size, u8 op1)
 {
+	m_icount -= size;
 	if (op1 & 0x80)
 	{
 		for (int i = 0; i < size; i++)
@@ -163,6 +165,7 @@ void hcd62121_cpu_device::write_reg(int size, u8 op1)
 
 void hcd62121_cpu_device::read_ireg(int size, u8 op1)
 {
+	m_icount -= size;
 	u16 ad = m_reg[(0x40 | op1) & 0x7f ] | (m_reg[(0x40 | (op1 + 1)) & 0x7f] << 8);
 
 	for (int i = 0; i < size; i++)
@@ -189,6 +192,7 @@ void hcd62121_cpu_device::write_ireg(int size, u8 op1)
 
 void hcd62121_cpu_device::read_regreg(int size, u8 op1, u8 op2, bool copy_extend_immediate)
 {
+	m_icount -= size;
 	for (int i = 0; i < size; i++)
 		m_temp1[i] = m_reg[(op1 + i) & 0x7f];
 
@@ -238,6 +242,7 @@ void hcd62121_cpu_device::write_regreg(int size, u8 arg1, u8 arg2)
 
 void hcd62121_cpu_device::read_iregreg(int size, u8 op1, u8 op2, bool copy_extend_immediate)
 {
+	m_icount -= size;
 	u16 ad = m_reg[(0x40 | op1) & 0x7f ] | (m_reg[(0x40 | (op1 + 1)) & 0x7f] << 8);
 
 	for (int i = 0; i < size; i++)
@@ -893,6 +898,7 @@ inline void hcd62121_cpu_device::op_pushw(u16 source)
 	m_sp--;
 	m_program->write_byte((m_sseg << 16) | m_sp, source >> 8);
 	m_sp--;
+	m_icount -= 9;
 }
 
 
@@ -902,6 +908,7 @@ inline u16 hcd62121_cpu_device::op_popw()
 	u16 res = m_program->read_byte((m_sseg << 16) | m_sp) << 8;
 	m_sp++;
 	res |= m_program->read_byte((m_sseg << 16) | m_sp);
+	m_icount -= 9;
 
 	return res;
 }
@@ -969,8 +976,8 @@ void hcd62121_cpu_device::execute_run()
 
 		u8 op = read_op();
 
-		// actual instruction timings unknown
-		m_icount -= 4;
+		// Instruction cycle counts approximated from CFX-9850 9600-baud bit-bang loops
+		// (read_op charges 3 cycles/byte, reg/mem ops charge datasize, stack ops charge push/pop).
 		switch (op)
 		{
 		case 0x00:      /* shrb/shlb r1,8 */ // Yes, this just sets a register to 0!
@@ -1647,6 +1654,7 @@ void hcd62121_cpu_device::execute_run()
 				u8 a1 = read_op();
 				u8 a2 = read_op();
 				m_ip = (a1 << 8) | a2;
+				m_icount -= 2;
 			}
 			break;
 
@@ -1658,6 +1666,7 @@ void hcd62121_cpu_device::execute_run()
 
 				m_cseg = cs;
 				m_ip = (a1 << 8) | a2;
+				m_icount -= 2;
 			}
 			break;
 
@@ -1766,6 +1775,7 @@ void hcd62121_cpu_device::execute_run()
 
 				if (check_cond(op))
 					m_ip = (a1 << 8) | a2;
+				m_icount -= 2;
 			}
 			break;
 
@@ -1948,6 +1958,7 @@ void hcd62121_cpu_device::execute_run()
 		case 0xC7:      /* movt (lar),r1 / r1,(lar) */
 			{
 				int size = datasize(op);
+				m_icount -= 2 + size;
 				u8 arg1 = read_op();
 				u8 arg2 = read_op();
 				int pre_inc = 0;

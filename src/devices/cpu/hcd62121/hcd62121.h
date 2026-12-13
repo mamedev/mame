@@ -41,8 +41,8 @@ protected:
 	virtual void device_reset() override ATTR_COLD;
 
 	// device_execute_interface overrides
-	virtual u32 execute_min_cycles() const noexcept override { return 4; }
-	virtual u32 execute_max_cycles() const noexcept override { return 48; }
+	virtual u32 execute_min_cycles() const noexcept override { return 3; }
+	virtual u32 execute_max_cycles() const noexcept override { return 64; }
 	virtual void execute_run() override;
 
 	// device_memory_interface overrides
