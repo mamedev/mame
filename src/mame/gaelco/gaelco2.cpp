@@ -39,6 +39,7 @@
 #include "gaelco2.h"
 
 #include "gaelco_ds5002fp.h"
+#include "gaelco_ds5002fp_hle.h"
 #include "novadesitec_ds5002fp_hle.h"
 
 #include "cpu/mcs51/ds5002fp.h"
@@ -1701,6 +1702,17 @@ void gaelco2_state::alighunt_d5002fp(machine_config &config)
 	config.set_perfect_quantum("gaelco_ds5002fp:mcu");
 }
 
+void gaelco2_state::aligatorp(machine_config &config)
+{
+	alighunt(config);
+
+	// the DS5002FP SRAM isn't dumped
+	gaelco_alighunt_hle_device &mcu(GAELCO_ALIGHUNT_HLE(config, "mcu", XTAL(24'000'000) / 2)); // 12 MHz
+	mcu.set_addrmap(0, &gaelco2_state::mcu_hostmem_map);
+	mcu.set_address_offset(-0x12e); // the scripts come from the release version, whose program is 0x12e bytes longer
+	mcu.set_checksum(0x627d); // the sum this program expects
+}
+
 /*
 PCB Layout:
 
@@ -1794,6 +1806,9 @@ ROM_START( aligatorp )
 	DS5002FP_SET_MON( 0x19 )
 	DS5002FP_SET_RPCTL( 0x00 )
 	DS5002FP_SET_CRCR( 0x80 )
+
+	ROM_REGION( 0x8000, "mcu", 0 ) // scripts for the simulation, from the release version
+	ROM_LOAD( "aligator_ds5002fp_sram.bin", 0x00000, 0x8000, CRC(6558f215) SHA1(c961a9c81aa6b746294baf83ea5d1fcf7acab9db) )
 
 	ROM_REGION( 0x1400000, "gfx", 0 ) // GFX + Sound
 	// data 100% matches final version, just different arrangement
@@ -3320,7 +3335,7 @@ GAME( 1994, aligator,    0,         alighunt_d5002fp, alighunt, gaelco2_state,  
 GAME( 1994, aligators,   aligator,  alighunt_d5002fp, alighunt, gaelco2_state,      init_alighunt,  ROT0, "Gaelco", "Alligator Hunt (Spain, protected, checksum 2B34128B)",      0 )
 GAME( 1994, aligatorun,  aligator,  alighunt,         alighunt, gaelco2_state,      init_alighunt,  ROT0, "Gaelco", "Alligator Hunt (unprotected, checksum F9C6891D)",           0 ) // 14/Mar
 GAME( 1994, aligatoruna, aligator,  alighunt,         alighunt, gaelco2_state,      init_alighunt,  ROT0, "Gaelco", "Alligator Hunt (unprotected, checksum 25A83609)",           0 ) // 21/Feb. Strange version, starts on space stages, but clearly a recompile not a trivial hack of the above, show version maybe?
-GAME( 1994, aligatorp,   aligator,  alighunt_d5002fp, alighunt, gaelco2_state,      empty_init,     ROT0, "Gaelco", "Alligator Hunt (protected, prototype?, checksum B975CB0B)", MACHINE_NOT_WORKING ) // requires different protection program / data
+GAME( 1994, aligatorp,   aligator,  aligatorp,        alighunt, gaelco2_state,      empty_init,     ROT0, "Gaelco", "Alligator Hunt (protected, prototype?, checksum B975CB0B)", MACHINE_NOT_WORKING ) // DS5002FP simulated with the release version's scripts
 GAME( 1994, lizardhunt,  aligator,  alighunt,         alighunt, gaelco2_state,      init_alighunt,  ROT0, "Gaelco", "Lizard Hunt (unprotected, checksum 25A83609)",              0 ) // 29/Mar. Same as 'aligatoruna', but with a single different byte to activate the alternate title screen
 
 GAME( 1995, wrally2,     0,         wrally2,          wrally2,  wrally2_state,      empty_init,     ROT0, "Gaelco", "World Rally 2: Twin Racing (version 20-07, checksum B1B8)",                   0 ) // 31/Jul/1995 (but version 20/Jul on screen). Marked as "USA" internally at Gaelco.

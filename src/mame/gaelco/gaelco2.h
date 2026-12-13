@@ -36,6 +36,7 @@ public:
 	void maniacsq_d5002fp(machine_config &config) ATTR_COLD;
 	void alighunt(machine_config &config) ATTR_COLD;
 	void alighunt_d5002fp(machine_config &config) ATTR_COLD;
+	void aligatorp(machine_config &config) ATTR_COLD;
 	void maniacsq(machine_config &config) ATTR_COLD;
 	void saltcrdi(machine_config &config) ATTR_COLD;
 
