@@ -202,7 +202,7 @@ void gba_lcd_device::device_start()
 	{
 		set_vram_page(VRAM_BG, page, &m_vram[page * (0x4000 / 4)]);
 	}
-	
+
 	for (int page = 0; page < 2; page++)
 	{
 		set_vram_page(VRAM_OBJ, page, &m_vram[(0x10000 / 4) + (page * (0x4000 / 4))]);

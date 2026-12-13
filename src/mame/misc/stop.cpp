@@ -2,37 +2,37 @@
 // copyright-holders:
 /***************************************************************************
 
-	Driver for "Stop", a screenless coinop machine from Spain (unknown
-	manufacturer and date).
+    Driver for "Stop", a screenless coinop machine from Spain (unknown
+    manufacturer and date).
 
-	The RAM holds no valid data at power up, so the game has to be set up
-	before it can be played. In MAME:
+    The RAM holds no valid data at power up, so the game has to be set up
+    before it can be played. In MAME:
 
-	  1. hold Stop (button 1) and Coin 1 down;
-	  2. reset the machine with F3 while both are held;
-	  3. release Stop, keeping Coin 1 held;
-	  4. release Coin 1.
+      1. hold Stop (button 1) and Coin 1 down;
+      2. reset the machine with F3 while both are held;
+      3. release Stop, keeping Coin 1 held;
+      4. release Coin 1.
 
-	The machine answers with a long buzz and restarts ready to play. Until
-	then the four figures of the big display all address the same latch, so
-	one digit flickers through hexadecimal letters while the other three
-	stay dark. Releasing Stop at step 3 with the coin input idle enters a
-	bookkeeping mode instead, where the button steps through the coin
-	counter and the five prize counters, and the last screen clears the
-	payout counter.
+    The machine answers with a long buzz and restarts ready to play. Until
+    then the four figures of the big display all address the same latch, so
+    one digit flickers through hexadecimal letters while the other three
+    stay dark. Releasing Stop at step 3 with the coin input idle enters a
+    bookkeeping mode instead, where the button steps through the coin
+    counter and the five prize counters, and the last screen clears the
+    payout counter.
 
-	One coin buys five games. A four digit counter, each digit built from
-	28 leds, runs freely on the marquee until the player presses the only
-	button or the time runs out. The aim is to stop it as close as possible
-	to the target number rolled on the smaller seven segment display, but
-	without going over it. The closer the result, the higher a light climbs
-	the row of lamps on the cabinet front and the bigger the prize won.
-	Prizes are charged to a payout counter fed by the coins taken, and when
-	there is not enough left the program nudges one digit of the counter so
-	that the player just misses. The single seven segment digit next to the
-	target display shows the remaining games.
+    One coin buys five games. A four digit counter, each digit built from
+    28 leds, runs freely on the marquee until the player presses the only
+    button or the time runs out. The aim is to stop it as close as possible
+    to the target number rolled on the smaller seven segment display, but
+    without going over it. The closer the result, the higher a light climbs
+    the row of lamps on the cabinet front and the bigger the prize won.
+    Prizes are charged to a payout counter fed by the coins taken, and when
+    there is not enough left the program nudges one digit of the counter so
+    that the player just misses. The single seven segment digit next to the
+    target display shows the remaining games.
 
-	Four PCBs:
+    Four PCBs:
 
    _____________________________________________________________
   | _____________                                              |
@@ -44,7 +44,7 @@
   ||____________|    |_____________________| 8.000 MHz MC7805CT|
   |                        __________________                  |
   |_______________________|      DB25       |__________________|
-						  |_________________|
+                          |_________________|
    CPU PCB
 
    __________________________________________________________
@@ -91,15 +91,15 @@
   |___|oooo|____________________________________|
  Lamp driver PCB
 
-	The ROM contains the string "Programa desarrollado y realizado por
-	Victoriano Angel Martinez Sanchez TORREJON DE ARDOZ (Madrid)".
+    The ROM contains the string "Programa desarrollado y realizado por
+    Victoriano Angel Martinez Sanchez TORREJON DE ARDOZ (Madrid)".
 
-	The five prize levels stop the climbing light on lamps 3, 6, 9, 12 and
-	15, from the smallest prize to the exact hit, and the animation repeats
-	until the player presses Stop again.
+    The five prize levels stop the climbing light on lamps 3, 6, 9, 12 and
+    15, from the smallest prize to the exact hit, and the animation repeats
+    until the player presses Stop again.
 
-	TODO:
-	- Lamp order on the cabinet front not verified.
+    TODO:
+    - Lamp order on the cabinet front not verified.
 
 ***************************************************************************/
 

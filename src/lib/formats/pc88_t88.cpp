@@ -31,9 +31,9 @@
 
 #include "pc88_t88.h"
 
-#include "coretmpl.h" 	// util::BIT
-#include "multibyte.h"	// get_u16le / get_u32le
-#include "osdcore.h"  	// osd_printf_*
+#include "coretmpl.h"   // util::BIT
+#include "multibyte.h"  // get_u16le / get_u32le
+#include "osdcore.h"    // osd_printf_*
 
 
 namespace {
@@ -316,7 +316,7 @@ static cassette_image::error t88_cassette_load(cassette_image *cassette)
 			{
 				const uint32_t start_tick = get_u32le(payload);
 				const uint32_t length     = get_u32le(payload + 4);
-				LOG_T88("T88 LOAD BLANK (%x) [start %u - length %u]\n", tag_id, 
+				LOG_T88("T88 LOAD BLANK (%x) [start %u - length %u]\n", tag_id,
 					start_tick, length);
 
 				if (length && uint64_t(start_tick) + length <= T88_MAX_TICKS)
@@ -341,7 +341,7 @@ static cassette_image::error t88_cassette_load(cassette_image *cassette)
 				const uint32_t area_len   = get_u32le(payload + 4);
 				const uint16_t byte_count = get_u16le(payload + 8);
 				const uint16_t data_type  = get_u16le(payload + 10);
-				LOG_T88("T88 LOAD DATA (%x) [start %u - length %u - baud %u]\n", 
+				LOG_T88("T88 LOAD DATA (%x) [start %u - length %u - baud %u]\n",
 					tag_id, start_tick, area_len, (data_type & 0x0100) ? 1200 : 600);
 
 				// the byte count is authoritative, but never trust it past the tag

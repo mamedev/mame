@@ -43,7 +43,7 @@
   * dayto2pe - works
   * daytona2 - works
     spikeout/spikeofe - works, severe texture glitches (mip mapping?),
-	                    throws "invalid config detected" when exiting service mode
+                        throws "invalid config detected" when exiting service mode
  ** dirtdvls/dirtdvlau/dirtdvlj/dirtdvlu - works
     swtrilgy - works, black screen in service mode
     swtrilga - doesn't pass "Wait Setup the Feedback Leaver"

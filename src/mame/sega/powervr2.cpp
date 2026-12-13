@@ -4134,9 +4134,11 @@ INPUT_PORTS_START( powervr2 )
 	PORT_CONFNAME( 0x01, 0x00, "Bilinear Filtering" )
 	PORT_CONFSETTING(    0x00, DEF_STR( No ) )
 	PORT_CONFSETTING(    0x01, DEF_STR( Yes ) )
-//	PORT_CONFNAME( 0x02, 0x00, "Disable Render Calls" )
-//	PORT_CONFSETTING(    0x00, DEF_STR( No ) )
-//	PORT_CONFSETTING(    0x02, DEF_STR( Yes ) )
+#if 0
+	PORT_CONFNAME( 0x02, 0x00, "Disable Render Calls" )
+	PORT_CONFSETTING(    0x00, DEF_STR( No ) )
+	PORT_CONFSETTING(    0x02, DEF_STR( Yes ) )
+#endif
 INPUT_PORTS_END
 
 ioport_constructor powervr2_device::device_input_ports() const

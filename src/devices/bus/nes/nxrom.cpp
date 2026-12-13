@@ -332,6 +332,9 @@ void nes_bxrom_device::write_h(offs_t offset, uint8_t data)
  similar hardware but with an additional sound chip which
  gets writes to 0x6000 (currently unemulated in MAME)
 
+ Notice also that some pirate PCBs 2209 used by Hacker Int.
+ is analogous, with CHR banking and no PRG banking.
+
  In MAME: Supported
 
  -------------------------------------------------*/

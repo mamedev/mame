@@ -62,6 +62,18 @@ RUN "CAS0:(F)"
 		</part>
 	</software>
 
+	<software name="cannonbl" supported="no">
+		<description>Cannon Ball</description>
+		<year>1983?</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="キャノンボール" />
+		<part name="cass1" interface="fp1100_cass">
+			<dataarea name="cass" size="3569202">
+				<rom name="cannon ball (1983)(hudson soft)(shinichi nakamoto).wav" size="3569202" crc="be4474c7" sha1="5f139fa75c1f8bbf0214d634e58d96274dd4c149"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="golf" supported="no">
 		<description>Golf Game</description>
 		<year>1983?</year>

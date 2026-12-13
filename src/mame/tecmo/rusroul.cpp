@@ -87,8 +87,8 @@ public:
 	void vroulet(machine_config &config);
 
 protected:
-//	virtual void machine_start() override ATTR_COLD;
-//	virtual void machine_reset() override ATTR_COLD;
+//  virtual void machine_start() override ATTR_COLD;
+//  virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
 	required_device<cpu_device> m_maincpu;
@@ -464,7 +464,7 @@ static gfx_layout const layout_8x8_1bpp =
 static GFXDECODE_START( gfx_rusroul )
 	GFXDECODE_ENTRY( "gfx",  0x0000, layout_8x8_3bpp,   0, 16 )
 	GFXDECODE_ENTRY( "gfx",  0x0000, layout_8x8_1bpp,   0, 16 )
-//	GFXDECODE_ENTRY( "prom", 0x0000, layout_8x8_sprite, 0, 16 )
+//  GFXDECODE_ENTRY( "prom", 0x0000, layout_8x8_sprite, 0, 16 )
 GFXDECODE_END
 
 
@@ -485,7 +485,7 @@ void rusroul_state::rusroul(machine_config &config)
 	m_ppi[0]->in_pc_callback().set_ioport("IN2");
 
 	I8255(config, m_ppi[1]);
-//	m_ppi[1]->in_pc_callback().set_ioport("DSW3");
+//  m_ppi[1]->in_pc_callback().set_ioport("DSW3");
 	m_ppi[1]->out_pa_callback().set([this] (uint8_t data) {
 		machine().bookkeeping().coin_counter_w(0, BIT(data, 6));
 		machine().bookkeeping().coin_counter_w(1, BIT(data, 7));

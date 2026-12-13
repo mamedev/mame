@@ -59,7 +59,10 @@ TODO:
   the games' periodic echo check. The chip (no UART is visible on the PCBs),
   the baud rate, the meaning of the control bits and what is connected to
   the port on real hardware (another cabinet, a device, a loopback plug?)
-  are unknown.
+  are unknown. On the tygn PCB no UART is visible. Next to connector JP13 there
+  are unpopulated footprints for a line interface (two 8-pin "4502", probably
+  HCPL-4502 optocouplers, a 74LS368 and two transistors). The registers are
+  interleaved with the IGS011 ones, so the UART is probably inside IGS011.
 
 - tygn: payout and clear inputs shown in input test don't work,
   joystick left/right show incorrect names in input test
@@ -4021,7 +4024,7 @@ PCB Layout
 
 IGS PCB NO- 0127-2
 |-----------------------------------------|
-|UPC1242          U3587   K668   S0503.U42|
+|UPC1242          U3567   K668   S0503.U42|
 |                     3.579545MHz         |
 |                            SW1          |
 |   M0502.U3                 SW2          |
@@ -4043,7 +4046,7 @@ IGS PCB NO- 0127-2
 Notes:
       68000 - Clock 7.33333MHz [22/3]
        K668 - Oki M6295 clone. Clock 1.047619048MHz [22/21]
-      U3587 - This is a YM2412 clone. Clock input 3.579545MHz
+      U3567 - This is a YM2413 clone. Clock input 3.579545MHz
   SW1/2/3/4 - 8-Position DIP Switch. SW3 and SW4 not populated
         SW5 - Reset / NVRAM Clear
        6164 - 8kBx8-bit SRAM
@@ -4063,7 +4066,7 @@ ROM_START( tygn ) // GFX ROMs same as lhb2 and nkishusp, sound ROM same as lhb2
 	ROM_LOAD( "m0502.u3", 0x00000, 0x80000, CRC(5d73ae99) SHA1(7283aa3d6b15ceb95db80756892be46eb997ef15) )
 
 	ROM_REGION( 0x80000, "oki", 0 )
-	ROM_LOAD( "s0502.u42", 0x00000, 0x80000, CRC(c9609c9c) SHA1(f036e682b792033409966e84292a69275eaa05e5) )
+	ROM_LOAD( "s0503.u42", 0x00000, 0x80000, CRC(c9609c9c) SHA1(f036e682b792033409966e84292a69275eaa05e5) )
 ROM_END
 
 

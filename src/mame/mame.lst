@@ -1099,6 +1099,7 @@ odeontw2
 
 @source:amiga/mquake.cpp
 mquake
+sentessd
 
 @source:amiga/upscope.cpp
 upscope
@@ -15929,6 +15930,7 @@ bw2
 apexc
 
 @source:bordun/att.cpp
+dahuangf
 lianhp2
 lianhp2a
 lianhp3
@@ -15961,6 +15963,7 @@ sstar97
 sstar97a
 sstar97b
 sstar97jb
+sstr3in1
 superb2k
 tigerslt
 zuanshi2
@@ -21220,6 +21223,7 @@ smondial2
 @source:hitachi/b16.cpp
 b16
 b16ex2
+b16zh
 
 @source:hitachi/bmjr.cpp
 bmjr
@@ -21392,6 +21396,9 @@ hp86b_004
 
 @source:hp/hp95lx.cpp
 hp95lx
+
+@source:hp/hp150.cpp
+hp150
 
 @source:hp/hp620lx.cpp
 hp620lx
@@ -21809,6 +21816,15 @@ fl7_500_gs20
 fl7_500_gs21
 fl7_500_gs22
 fl7_500_gs23
+fl7_500_gs24
+fl7_500_gs25
+fl7_500_gs26
+fl7_500_gs27
+fl7_500_gs28
+fl7_500_gs29
+fl7_500_gs30
+fl7_500_gs31
+fl7_500_gs32
 fl7_1000
 fl7_2000
 fl7_2k16
@@ -30400,6 +30416,9 @@ ultennis
 ultennisj
 westerns
 
+@source:misc/asahi_z80.cpp
+asset
+
 @source:misc/astrafr.cpp
 as_acp
 as_bbr
@@ -32180,6 +32199,7 @@ icproul
 jkrbonus
 jokercar
 jokerush
+jumboch2
 kmhpan
 lespendu
 lespenduj
@@ -33751,6 +33771,9 @@ pushover
 @source:misc/sumt8035.cpp
 sm_ngacc
 sm_ultng
+
+@source:misc/syvg.cpp
+luckyvl
 
 @source:misc/tapatune.cpp
 smartoss
@@ -35345,6 +35368,7 @@ pc88va2
 @source:nec/pc9801.cpp
 pc9801
 pc9801bx2
+pc9801da
 pc9801dx
 pc9801f
 pc9801fs
@@ -35367,10 +35391,12 @@ pc486se
 pc486mu
 
 @source:nec/pc9821.cpp
+pc9801bx4
 pc9821
 pc9821ap2
 pc9821as
 pc9821ce
+pc9821cx2
 pc9821cx3
 pc9821nr15
 pc9821nr166
@@ -36733,6 +36759,9 @@ noki8210
 noki8250
 noki8850
 noki8890
+
+@source:northstar/advantage.cpp
+nsadvant
 
 @source:northstar/horizon.cpp
 nshrz
@@ -41422,6 +41451,7 @@ fvipersa
 fvipersb
 gunblade
 hotd
+hotdau
 hotdo
 hotdp
 hpyagu98
@@ -44803,9 +44833,6 @@ systec
 @source:skeleton/systel1.cpp
 systel100
 
-@source:skeleton/syvg.cpp
-luckyvl
-
 @source:skeleton/tamagotchi_pix.cpp
 precur2w
 rotom800
@@ -44908,9 +44935,11 @@ vectrix
 venteta
 
 @source:skeleton/vgame.cpp
+bsl
 cjdn
 cjlddz
 cjsjh
+cmx
 hilice
 mjxy2
 
@@ -45801,6 +45830,7 @@ queenbeei
 queenbeesa
 queenbn
 saklove
+skillgam
 squeenb
 strain
 tbonusal
@@ -45809,7 +45839,9 @@ treacity
 treacity202
 treamary
 trsocean121s
+trsocean206c
 wtrnymph
+wwwest
 xiaoao
 xplan
 xreel

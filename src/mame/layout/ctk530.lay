@@ -381,7 +381,7 @@ license:CC0-1.0
 
 		<!-- keyboard -->
 		<group ref="keyboard"><bounds x="72" y="340" width="3010" height="524" /></group>
-		
+
 		<element ref="border"><bounds x="0" y="290" width="3154" height="12" /></element>
 	</view>
 </mamelayout>

@@ -70464,7 +70464,7 @@ Japanese version of ibm5170:iomega
 	</software>
 
 
-<!-- !Disk copiers -->
+<!-- !Disk copiers / backup tools -->
 
 	<software name="copyaid">
 		<description>Copy Aid 98 II v2.20</description>
@@ -70473,17 +70473,6 @@ Japanese version of ibm5170:iomega
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="1156336">
 				<rom name="copyaid_ver2.20.d88" size="1156336" crc="31c824bd" sha1="46e7e7b890a0f160471720fcac748596b15b41d3" offset="0" />
-			</dataarea>
-		</part>
-	</software>
-
-	<software name="mifes">
-		<description>MIFES 5.0</description>
-		<year>19??</year>
-		<publisher>&lt;unknown&gt;</publisher>
-		<part name="flop1" interface="floppy_5_25">
-			<dataarea name="flop" size="1265664">
-				<rom name="mifes 5.0.fdi" size="1265664" crc="b8d57d4f" sha1="137f0cd823707ff3a7a42dacb4e80f0ff94cadd6" offset="0" />
 			</dataarea>
 		</part>
 	</software>
@@ -70555,10 +70544,85 @@ Looks same as elecom with extra non-autobootable COMMAND.COM copy
 		</part>
 	</software>
 
-	<software name="wiz98">
-		<description>Wizard98 v3</description>
+	<!-- metadata from list 10000-10080 -->
+	<software name="fm98" supported="partial">
+		<description>The File Master 98 (2HD, ver 1.103)</description>
+		<year>1987</year>
+		<publisher>Kyoto Media</publisher>
+		<notes><![CDATA[
+Not extensively tested
+Header on top when hopping back from a menu looks odd (verify)
+]]></notes>
+		<!-- "System: Doyle." -->
+		<!-- "Analyzer: Momoco [P.E.C. original]" -->
+		<!-- "Special thanks to Makoto." -->
+		<info name="release" value="19870614"/>
+		<info name="usage" value="Set dip switch 1-8 to digital a.k.a. 8 colors"/>
+
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="1089808">
+				<rom name="fm98.nfd" size="1089808" crc="73033ae1" sha1="290a6d1ead32caa7d3539ba1680d87d6b9c6dae0"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="fm98v2" supported="partial">
+		<description>The File Master 98 (ver 2.0)</description>
+		<year>1989?</year>
+		<publisher>Kyoto Media</publisher>
+		<notes><![CDATA[
+Not extensively tested
+]]></notes>
+		<!-- "system programed by Doyle." -->
+		<!-- "Menu & parameter programed by Kaz" -->
+		<!-- "Special thanks to Macoto. [Dancing] Hack" -->
+		<!-- "Inclide N88basic MS-DOS Function. 00.03.06 TMF98 Version" -->
+		<!-- "Copyright DATA PLUS, 1988-99" -->
+		<info name="usage" value="Set dip switch 1-8 to digital a.k.a. 8 colors for version 1"/>
+
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="1086448">
+				<rom name="fm98v2.d88" size="1086448" crc="0b3c75d3" sha1="520a696dd1c88daca987c5e67a1e472ab36e4175"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="fm98v3" supported="partial">
+		<description>The File Master 98 (ver 3.0)</description>
+		<year>1992</year>
+		<publisher>Kyoto Media</publisher>
+		<notes><![CDATA[
+Not extensively tested
+]]></notes>
+		<info name="usage" value="Requires HDD DOS install."/>
+
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="1261568">
+				<rom name="fm98v3.hdm" size="1261568" crc="8a6fef02" sha1="b20911a696b6b016da0118d767d804bcc299a6ad"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mifes">
+		<description>MIFES 5.0</description>
 		<year>19??</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="1265664">
+				<rom name="mifes 5.0.fdi" size="1265664" crc="b8d57d4f" sha1="137f0cd823707ff3a7a42dacb4e80f0ff94cadd6" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="wiz98" supported="no">
+		<description>Wizard98 V3 (ver 1.00)</description>
+		<!-- from file timestamps, program is 1990 -->
+		<year>1991?</year>
 		<publisher>ウエストサイド (WestSide)</publisher>
+		<notes><![CDATA[
+Doesn't boot standalone, mangled DOS, bad dump?
+Not extensively tested
+]]></notes>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="1350240">
 				<rom name="wizard98-v3 systemdisk.nfd" size="1350240" crc="4419e57c" sha1="ea69af5e51174ba545fe689b5d9597b9e3ea5a56" offset="0" />
@@ -70606,6 +70670,35 @@ Looks same as elecom with extra non-autobootable COMMAND.COM copy
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="1265664">
 				<rom name="wizard98r3.fdi" size="1265664" crc="54775a20" sha1="46a2961e535c9b0b9c778271da2a8e1ec7cfc68f" offset="0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="wiz98a" cloneof="wiz98" supported="partial">
+		<description>Wizard98 V3.1 (ver 1.10)</description>
+		<year>1993</year>
+		<publisher>ウエストサイド (WestSide)</publisher>
+		<notes><![CDATA[
+Not extensively tested (wants to create an MS-DOS boot floppy when booted standalone)
+]]></notes>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="1261568">
+				<rom name="wizv3_1.hdm" size="1261568" crc="31c06334" sha1="cd325f12c388bbd8b1013da74da9b6e44e698f5b"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="wizv5" supported="partial">
+		<description>Wizard98 V5</description>
+		<year>1995</year>
+		<publisher>ウエストサイド (WestSide)</publisher>
+		<notes><![CDATA[
+Not extensively tested
+]]></notes>
+		<info name="usage" value="Requires HDD DOS install."/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="1261568">
+				<rom name="wizv5.hdm" size="1261568" crc="95149907" sha1="47181648f6bc01871e562df7776c3fa91bd6e5fe"/>
 			</dataarea>
 		</part>
 	</software>

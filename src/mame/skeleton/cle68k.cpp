@@ -23,11 +23,16 @@ U6295 sound chip
 
 
 TODO:
-* correct GFX decode (address/data encrypted?);
-* colors / attribute RAM;
+* reel windows position / size are deduced from the layer 1 frames, how does the hardware
+  set them?
+* is the 8-bit palette offset of 4bpp tiles wrapping inside RAMDAC 0?
+* $1e0031: bit 0 toggles every IRQ (acknowledge?), bit 5 and the meaning of bit 4 vs bit 3 are
+  unknown;
+* screen size / visible area;
 * complete inputs;
 * what role does the AT90S4414 play?
-* $1e002x accesses during transitions (MCU flushes attribute/graphic RAM data?)
+* $1e0020/$1e0022 index/data pair: Honey-Bee writes it only on the title screen (lamps?),
+  Diamond Heart never uses it.
 */
 
 
@@ -42,6 +47,9 @@ TODO:
 #include "speaker.h"
 #include "tilemap.h"
 
+#include <algorithm>
+#include <memory>
+
 
 namespace {
 
@@ -52,6 +60,7 @@ public:
 		driver_device(mconfig, type, tag),
 		m_maincpu(*this, "maincpu"),
 		m_gfxdecode(*this, "gfxdecode"),
+		m_palette(*this, "palette"),
 		m_ramdac(*this, "ramdac%u", 0U),
 		m_videoram(*this, "videoram%u", 0U),
 		m_attrram(*this, "attrram%u", 0U)
@@ -59,37 +68,64 @@ public:
 
 	void cle68k(machine_config &config) ATTR_COLD;
 
+	void init_dmndhrt() ATTR_COLD;
+	void init_honeybee() ATTR_COLD;
+
 protected:
 	virtual void video_start() override ATTR_COLD;
 
 private:
 	required_device<cpu_device> m_maincpu;
 	required_device<gfxdecode_device> m_gfxdecode;
+	required_device<palette_device> m_palette;
 	required_device_array<ramdac_device, 2> m_ramdac;
 	required_shared_ptr_array<uint16_t, 2> m_videoram;
 	required_shared_ptr_array<uint16_t, 2> m_attrram;
 
+	std::unique_ptr<uint8_t []> m_tiles_4bpp;
+	uint8_t m_reel_window_start = 0;
+	uint8_t m_reel_window_pitch = 0;
+	uint8_t m_reel_window_height = 0;
+
 	tilemap_t *m_tilemap[2]{};
+	uint8_t m_video_ctrl = 0;
 
 	template <uint8_t Which> void videoram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	template <uint8_t Which> void attrram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
+	void video_ctrl_w(uint8_t data);
 	template <uint8_t Which> TILE_GET_INFO_MEMBER(get_tile_info);
+	void draw_reels(bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 
 	void program_map(address_map &map) ATTR_COLD;
 	template <uint8_t Which> void ramdac_map(address_map &map) ATTR_COLD;
+
+	void decrypt_gfx() ATTR_COLD;
 };
 
 
 template <uint8_t Which>
 TILE_GET_INFO_MEMBER(cle68k_state::get_tile_info)
 {
-	// TODO: out-of-range bit 15 used for gameplay reels (different tile layout?)
-	int const tile = m_videoram[Which][tile_index];
-	// TODO: 4 bits for tile entry then rowscroll?
-	int const color = 0; //(m_attrram[Which][tile_index] >> 0) & 0xf;
+	uint16_t const data = m_videoram[Which][tile_index];
 
-	tileinfo.set(Which, tile, color, 0);
+	if (!BIT(data, 15))
+	{
+		// 8bpp tile, RAMDAC 1
+		tileinfo.set(0, data, 0, 0);
+	}
+	else if ((Which == 0) && BIT(m_video_ctrl, 1))
+	{
+		// reels mode: layer 0 entries with bit 15 set are drawn by draw_reels (tile 0 is blank)
+		tileinfo.set(0, 0, 0, 0);
+	}
+	else
+	{
+		// 4bpp tile, RAMDAC 0; the palette offset is the low byte of the layer 1 attribute for
+		// layer 1 and its high byte for layer 0
+		uint16_t const attr = m_attrram[1][tile_index];
+		tileinfo.set(1, data & 0x7fff, (Which == 0) ? (attr >> 8) : (attr & 0xff), 0);
+	}
 }
 
 template <uint8_t Which>
@@ -103,23 +139,114 @@ template <uint8_t Which>
 void cle68k_state::attrram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	COMBINE_DATA(&m_attrram[Which][offset]);
-	m_tilemap[Which]->mark_tile_dirty(offset);
+	// layer 1 attributes hold the palette offsets for both layers
+	if (Which == 1)
+	{
+		m_tilemap[0]->mark_tile_dirty(offset);
+		m_tilemap[1]->mark_tile_dirty(offset);
+	}
+}
+
+void cle68k_state::video_ctrl_w(uint8_t data)
+{
+	// bit 1: reels mode for layer 0
+	// bit 3: layer 1 above layer 0 (TODO: or bit 4, they always change together)
+	// other bits unknown
+	if (BIT(m_video_ctrl ^ data, 1))
+		m_tilemap[0]->mark_all_dirty();
+
+	m_video_ctrl = data;
+}
+
+/*
+Reels (layer 0 entries with bit 15 set, when reels mode is enabled):
+each tilemap row holds a whole reel symbol: a symbol is 96x32 pixels, made of 12 columns of
+8x32 4bpp pixels each, and the code in each cell is the column (symbols use codes
+1 + 12 * n + column). The palette offset of each symbol is the high byte of the layer 1
+attribute at the same position.
+There are three reel windows, using the symbols in tilemap rows 8-15, 16-23 and 24-31. The line
+in the 256 line strip made of the 8 symbols is the screen line plus the low byte of the layer 0
+attribute of the first row of the block.
+The position of the windows isn't set by the 68000 and differs between games (maybe decoded by
+the undumped PALs): it's deduced from the holes in the layer 1 frame around the reels.
+*/
+void cle68k_state::draw_reels(bitmap_rgb32 &bitmap, const rectangle &cliprect)
+{
+	gfx_element *const gfx = m_gfxdecode->gfx(2);
+	pen_t const *const pens = m_palette->pens() + gfx->colorbase();
+	int const min_col = cliprect.left() / 8;
+	int const max_col = cliprect.right() / 8;
+
+	for (int window = 0; window < 3; window++)
+	{
+		int const block = 8 + window * 8;
+		int const start = m_reel_window_start + window * m_reel_window_pitch;
+		int const end = start + m_reel_window_height - 1;
+
+		for (int y = std::max(start, cliprect.top()); y <= std::min(end, cliprect.bottom()); y++)
+		{
+			uint32_t *const dst = &bitmap.pix(y);
+
+			for (int col = min_col; col <= max_col; col++)
+			{
+				uint8_t const scroll = m_attrram[0][block * 64 + col] & 0xff;
+				uint8_t const strip_line = (scroll + y) & 0xff;
+				int const offset = (block + (strip_line >> 5)) * 64 + col;
+				uint16_t const code = m_videoram[0][offset];
+
+				if (!BIT(code, 15))
+					continue;
+
+				pen_t const *const sym_pens = pens + (m_attrram[1][offset] >> 8);
+				uint8_t const *const src = gfx->get_data((code & 0x7fff) % gfx->elements()) + (strip_line & 0x1f) * gfx->rowbytes();
+
+				for (int x = 0; x < 8; x++)
+				{
+					int const sx = col * 8 + x;
+
+					if (src[x] && (sx >= cliprect.left()) && (sx <= cliprect.right()))
+						dst[sx] = sym_pens[src[x]];
+				}
+			}
+		}
+	}
 }
 
 uint32_t cle68k_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
+	bool const layer1_above = BIT(m_video_ctrl, 3);
+
+	bitmap.fill(m_palette->pen(0x100), cliprect);
+
+	if (!layer1_above)
+		m_tilemap[1]->draw(screen, bitmap, cliprect, 0, 0);
+
 	m_tilemap[0]->draw(screen, bitmap, cliprect, 0, 0);
-	m_tilemap[1]->draw(screen, bitmap, cliprect, 0, 0);
+
+	if (BIT(m_video_ctrl, 1))
+		draw_reels(bitmap, cliprect);
+
+	if (layer1_above)
+		m_tilemap[1]->draw(screen, bitmap, cliprect, 0, 0);
 
 	return 0;
 }
 
 void cle68k_state::video_start()
 {
+	// 4bpp tiles and reel columns use their own decoded data, 4bpp tiles use a palette offset
+	// with single color granularity
+	m_gfxdecode->gfx(1)->set_source(m_tiles_4bpp.get());
+	m_gfxdecode->gfx(1)->set_granularity(1);
+	m_gfxdecode->gfx(2)->set_source(m_tiles_4bpp.get());
+
 	m_tilemap[0] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(cle68k_state::get_tile_info<0>)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
 	m_tilemap[1] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(cle68k_state::get_tile_info<1>)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
 
+	m_tilemap[0]->set_transparent_pen(0);
 	m_tilemap[1]->set_transparent_pen(0);
+
+	save_item(NAME(m_video_ctrl));
 }
 
 
@@ -139,7 +266,8 @@ void cle68k_state::program_map(address_map &map)
 	map(0x1e0014, 0x1e0014).w(m_ramdac[0], FUNC(ramdac_device::mask_w));
 	map(0x1e0015, 0x1e0015).w(m_ramdac[1], FUNC(ramdac_device::mask_w));
 //  map(0x1e0020, 0x1e0023) 8-bit address/data pair for a device (MCU or RAMDAC)
-	map(0x1e0030, 0x1e0031).portr("IN1").nopw(); // TODO: video reg? outputs?
+	map(0x1e0030, 0x1e0031).portr("IN1");
+	map(0x1e0031, 0x1e0031).w(FUNC(cle68k_state::video_ctrl_w));
 	map(0x1e0032, 0x1e0033).portr("DSW1");
 	map(0x1e0034, 0x1e0035).portr("DSW2");
 	map(0x1e0036, 0x1e0037).portr("DSW3");
@@ -550,9 +678,45 @@ INPUT_PORTS_START( honeybee ) // TODO: inputs
 INPUT_PORTS_END
 
 
-static GFXDECODE_START( gfx_cle68k ) // TODO: correct decoding
-	GFXDECODE_ENTRY( "tiles", 0, gfx_8x8x4_packed_msb, 0x000, 16 )
-	GFXDECODE_ENTRY( "tiles", 0, gfx_8x8x4_packed_msb, 0x100, 16 )
+// 8bpp tiles are 4 pixels wide, each pixel lasting two dots
+static const gfx_layout gfx_8x8x8 =
+{
+	8, 8,
+	RGN_FRAC(1, 1),
+	8,
+	{ STEP8(0, 1) },
+	{ 0, 0, 8, 8, 16, 16, 24, 24 },
+	{ STEP8(0, 4*8) },
+	4*8*8
+};
+
+// 4bpp tiles: the two pixels of each u11 byte are in reverse order
+static const gfx_layout gfx_8x8x4 =
+{
+	8, 8,
+	RGN_FRAC(1, 1),
+	4,
+	{ STEP4(0, 1) },
+	{ 0, 4, 12, 8, 16, 20, 28, 24 },
+	{ STEP8(0, 8*4) },
+	8*8*4
+};
+
+static const gfx_layout gfx_8x32x4 =
+{
+	8, 32,
+	RGN_FRAC(1, 1),
+	4,
+	{ STEP4(0, 1) },
+	{ 0, 4, 12, 8, 16, 20, 28, 24 },
+	{ STEP32(0, 8*4) },
+	8*32*4
+};
+
+static GFXDECODE_START( gfx_cle68k )
+	GFXDECODE_ENTRY( "tiles", 0, gfx_8x8x8,   0x100, 1 )
+	GFXDECODE_ENTRY( "tiles", 0, gfx_8x8x4,   0x000, 0x100 ) // source and granularity set in video_start
+	GFXDECODE_ENTRY( "tiles", 0, gfx_8x32x4,  0x000, 0x100 ) // reel symbol columns, source set in video_start
 GFXDECODE_END
 
 
@@ -573,7 +737,7 @@ void cle68k_state::cle68k(machine_config &config)
 
 	GFXDECODE(config, "gfxdecode", "palette", gfx_cle68k);
 
-	PALETTE(config, "palette").set_entries(0x200); // TODO
+	PALETTE(config, m_palette).set_entries(0x200);
 
 	RAMDAC(config, m_ramdac[0], "palette");
 	m_ramdac[0]->set_addrmap(0, &cle68k_state::ramdac_map<0>);
@@ -678,10 +842,74 @@ ROM_START( honeybee ) // u51 was scratched for this set but believed to be AT90S
 	ROM_LOAD( "gal20v8b.pl7", 0x600, 0x157, NO_DUMP )
 ROM_END
 
+void cle68k_state::decrypt_gfx()
+{
+	uint8_t *const rom = memregion("tiles")->base();
+	uint32_t const size = memregion("tiles")->bytes();
+
+	/*
+	4bpp tiles (bit 15 set in tilemap entries): each nibble is a pixel (8 pixels per row, see
+	gfx_8x8x4 for their order). In each nibble one bit, when set, inverts the other three: bit 1
+	of the high nibble and bit 0 of the low nibble for u10, bit 3 of the high nibble and bit 2 of
+	the low nibble for u11. Derived from data and compared with PCB photos, no schematics.
+	*/
+	m_tiles_4bpp = std::make_unique<uint8_t []>(size);
+	for (uint32_t i = 0; i < size; i++)
+	{
+		uint8_t data = rom[i];
+		if ((i & 1) == 0)
+		{
+			// u10
+			if (BIT(data, 5))
+				data ^= 0xd0;
+			if (BIT(data, 0))
+				data ^= 0x0e;
+		}
+		else
+		{
+			// u11
+			if (BIT(data, 7))
+				data ^= 0x70;
+			if (BIT(data, 2))
+				data ^= 0x0b;
+		}
+		m_tiles_4bpp[i] = data;
+	}
+
+	// 8bpp tiles use the ROM bits rotated left, u10 by 1 bit and u11 by 2 bits (4bpp tiles use them
+	// in ROM order)
+	for (uint32_t i = 0; i < size; i += 2)
+	{
+		rom[i + 0] = bitswap<8>(rom[i + 0], 6, 5, 4, 3, 2, 1, 0, 7);
+		rom[i + 1] = bitswap<8>(rom[i + 1], 5, 4, 3, 2, 1, 0, 7, 6);
+	}
+}
+
+void cle68k_state::init_dmndhrt()
+{
+	decrypt_gfx();
+
+	// reel windows: lines 72-111, 120-159 and 168-207
+	m_reel_window_start = 72;
+	m_reel_window_pitch = 48;
+	m_reel_window_height = 40;
+}
+
+void cle68k_state::init_honeybee()
+{
+	decrypt_gfx();
+
+	// reel windows: lines 32-79, 88-135 and 144-191
+	m_reel_window_start = 32;
+	m_reel_window_pitch = 56;
+	m_reel_window_height = 48;
+}
+
+
 } // anonymous namespace
 
 
-GAME( 2001, dmndhrt,  0, cle68k, dmndhrt,  cle68k_state, empty_init, ROT0, "LSE", "Diamond Heart (v1.06)",      MACHINE_NOT_WORKING ) // 2001/02/15
-GAME( 2001, dmndhrtp, 0, cle68k, dmndhrtn, cle68k_state, empty_init, ROT0, "LSE", "Diamond Heart Plus (v18.0)", MACHINE_NOT_WORKING ) // 2001/02/15
-GAME( 2003, dmndhrtn, 0, cle68k, dmndhrtn, cle68k_state, empty_init, ROT0, "CLE", "Diamond Heart New (v20.0)",  MACHINE_NOT_WORKING ) // 2003/04/25
-GAME( 2004, honeybee, 0, cle68k, honeybee, cle68k_state, empty_init, ROT0, "LSE", "Honey-Bee (v3.0)",           MACHINE_NOT_WORKING ) // 2004/07/01
+GAME( 2001, dmndhrt,  0, cle68k, dmndhrt,  cle68k_state, init_dmndhrt,  ROT0, "LSE", "Diamond Heart (v1.06)",      MACHINE_NOT_WORKING ) // 2001/02/15
+GAME( 2001, dmndhrtp, 0, cle68k, dmndhrtn, cle68k_state, init_dmndhrt,  ROT0, "LSE", "Diamond Heart Plus (v18.0)", MACHINE_NOT_WORKING ) // 2001/02/15
+GAME( 2003, dmndhrtn, 0, cle68k, dmndhrtn, cle68k_state, init_dmndhrt,  ROT0, "CLE", "Diamond Heart New (v20.0)",  MACHINE_NOT_WORKING ) // 2003/04/25
+GAME( 2004, honeybee, 0, cle68k, honeybee, cle68k_state, init_honeybee, ROT0, "LSE", "Honey-Bee (v3.0)",           MACHINE_NOT_WORKING ) // 2004/07/01

@@ -739,20 +739,22 @@ void wd90c30_vga_device::crtc_map(address_map &map)
 void wd90c30_vga_device::sequencer_map(address_map &map)
 {
 	wd90c11a_vga_device::sequencer_map(map);
+#if 0
 	// handled by svga_device under the hood
-//	map(0x04, 0x04).lrw8(
-//		NAME([this] (offs_t offset) {
-//			return vga.sequencer.data[0x04];
-//		}),
-//		NAME([this] (offs_t offset, u8 data) {
-//			LOG("Memory Mode: %02x\n", data);
-//			vga.sequencer.data[0x04] = data;
-//			//svga.ignore_chain4 = BIT(data, 3);
-//		})
-//	);
-//  m_ext_seq_view[1](0x13, 0x13) PR33 DRAM Timing and zero Wait State Control
-//  m_ext_seq_view[1](0x14, 0x14) PR34 Video Memory Mapping
-//  m_ext_seq_view[1](0x15, 0x15) PR35 USR0, USR1 Output Select, <reserved> on 'C31A
+	map(0x04, 0x04).lrw8(
+		NAME([this] (offs_t offset) {
+			return vga.sequencer.data[0x04];
+		}),
+		NAME([this] (offs_t offset, u8 data) {
+			LOG("Memory Mode: %02x\n", data);
+			vga.sequencer.data[0x04] = data;
+			//svga.ignore_chain4 = BIT(data, 3);
+		})
+	);
+	m_ext_seq_view[1](0x13, 0x13) // PR33 DRAM Timing and zero Wait State Control
+	m_ext_seq_view[1](0x14, 0x14) // PR34 Video Memory Mapping
+	m_ext_seq_view[1](0x15, 0x15) // PR35 USR0, USR1 Output Select, <reserved> on 'C31A
+#endif
 }
 
 /*

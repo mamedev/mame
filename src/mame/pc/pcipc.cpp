@@ -687,7 +687,7 @@ void pcipc_state::pcipctx(machine_config &config)
 	i82371eb_isa_device &isa(I82371EB_ISA(config, "pci:07.0", "maincpu", true));
 	isa.boot_state_hook().set(FUNC(pcipc_state::boot_state_award_w));
 //  isa.smi().set_inputline("maincpu", INPUT_LINE_SMI);
-//	isa.a20m().set_inputline("maincpu", INPUT_LINE_A20);
+//  isa.a20m().set_inputline("maincpu", INPUT_LINE_A20);
 
 	i82371eb_ide_device &ide(I82371EB_IDE(config, "pci:07.1", "maincpu"));
 	ide.irq_pri().set("pci:07.0", FUNC(i82371eb_isa_device::pc_irq14_w));

@@ -383,7 +383,7 @@ Gunbarl       GNB4/VER.A   Same PCB but sticker says....                  KC042 
                                                                                    (the ones used on System 11 Point Blank 2)
 
 Quest for     QF2/VER.A    Same PCB but sticker says....                  KC051    QF1 WAVE0.IC2
-Fame	                   'SYSTEM 12 M4F0 PCB 8661962000'                         QF1 PRG0U.IC11, QF1 PRG0L.IC12
+Fame                       'SYSTEM 12 M4F0 PCB 8661962000'                         QF1 PRG0U.IC11, QF1 PRG0L.IC12
                            (i.e no FlashROMs)
 
 Super World   SS81/VER.A   SYSTEM 12 M4F6 PCB 8661960901 (8661970901)     KC025    SS81 WAVE0, SS81 WAVE1
