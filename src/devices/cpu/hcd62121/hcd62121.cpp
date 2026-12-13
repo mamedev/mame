@@ -67,10 +67,15 @@ hcd62121_cpu_device::hcd62121_cpu_device(const machine_config &mconfig, const ch
 	, m_time(0)
 	, m_time_op(0)
 	, m_unk_f5(0)
+	, m_interrupt_mask(0)
 	, m_cycles_until_timeout(0)
 	, m_is_timer_started(false)
 	, m_is_timer_irq_enabled(false)
 	, m_is_timer_irq_asserted(false)
+	, m_interrupts_enabled(false)
+	, m_is_in0_interrupt_asserted(false)
+	, m_in0_rx_interrupt_pending(false)
+	, m_previous_in0_rx(false)
 	, m_is_timer_wait_elapsed(true)
 	, m_is_infinite_timeout(false)
 	, m_timer_cycles(0)
@@ -376,10 +381,15 @@ void hcd62121_cpu_device::device_start()
 	save_item(NAME(m_time));
 	save_item(NAME(m_time_op));
 	save_item(NAME(m_unk_f5));
+	save_item(NAME(m_interrupt_mask));
 	save_item(NAME(m_cycles_until_timeout));
 	save_item(NAME(m_is_timer_started));
 	save_item(NAME(m_is_timer_irq_enabled));
 	save_item(NAME(m_is_timer_irq_asserted));
+	save_item(NAME(m_interrupts_enabled));
+	save_item(NAME(m_is_in0_interrupt_asserted));
+	save_item(NAME(m_in0_rx_interrupt_pending));
+	save_item(NAME(m_previous_in0_rx));
 	save_item(NAME(m_is_timer_wait_elapsed));
 	save_item(NAME(m_is_infinite_timeout));
 	save_item(NAME(m_timer_cycles));
@@ -600,10 +610,15 @@ void hcd62121_cpu_device::device_reset()
 	m_time = 0;
 	m_time_op = 0;
 	m_unk_f5 = 0;
+	m_interrupt_mask = 0;
 	m_cycles_until_timeout = 0;
 	m_is_timer_started = false;
 	m_is_timer_irq_enabled = false;
 	m_is_timer_irq_asserted = false;
+	m_interrupts_enabled = false;
+	m_is_in0_interrupt_asserted = false;
+	m_in0_rx_interrupt_pending = false;
+	m_previous_in0_rx = false;
 	m_is_timer_wait_elapsed = true;
 	m_is_infinite_timeout = false;
 	m_timer_cycles = 0;
@@ -967,6 +982,22 @@ void hcd62121_cpu_device::execute_run()
 		if (m_icount <= 0)
 		{
 			break;
+		}
+
+		// Monitor IN0 bit 2 (serial RX) rising edge for vector CS:000C interrupt
+		const bool current_in0_rx = BIT(m_in0_cb(), 2);
+		if (current_in0_rx && !m_previous_in0_rx && (m_interrupt_mask & 0x04))
+		{
+			m_in0_rx_interrupt_pending = true;
+		}
+		m_previous_in0_rx = current_in0_rx;
+
+		if (m_in0_rx_interrupt_pending && m_interrupts_enabled && (m_interrupt_mask & 0x04) && !m_is_in0_interrupt_asserted)
+		{
+			m_in0_rx_interrupt_pending = false;
+			m_is_in0_interrupt_asserted = true;
+			op_pushw(m_ip);
+			m_ip = 0x000c;
 		}
 
 		offs_t pc = (m_cseg << 16) | m_ip;
@@ -1707,9 +1738,9 @@ void hcd62121_cpu_device::execute_run()
 			}
 			break;
 
-		case 0x8E:      /* unk_8E */
+		case 0x8E:      /* ei (enable interrupts) */
 			{
-				logerror("%02x:%04x: unimplemented instruction %02x encountered\n", m_cseg, m_ip-1, op);
+				m_interrupts_enabled = true;
 				if (m_unk_f5 == 0xd0)
 				{
 					/*
@@ -1755,6 +1786,8 @@ void hcd62121_cpu_device::execute_run()
 		case 0x9E:      /* reti */
 			m_ip = op_popw();
 			m_is_timer_irq_asserted = false;
+			m_is_in0_interrupt_asserted = false;
+			m_interrupts_enabled = true;
 			break;
 
 		case 0x9F:      /* ret */
@@ -1902,9 +1935,12 @@ void hcd62121_cpu_device::execute_run()
 			read_op();
 			break;
 
-		case 0xB9:      /* unk_B9 i8 - timer/irq related? */
-			logerror("%02x:%04x: unimplemented instruction %02x encountered\n", m_cseg, m_ip-1, op);
-			read_op();
+		case 0xB9:      /* interrupt mask / control i8 */
+			m_interrupt_mask = read_op();
+			if (m_interrupt_mask == 0)
+			{
+				m_in0_rx_interrupt_pending = false;
+			}
 			break;
 
 		case 0xBB:      /* jmpcl a16 */
@@ -2225,11 +2261,12 @@ void hcd62121_cpu_device::execute_run()
 			read_op();
 			break;
 
-		case 0xFC:      /* timer_clear */
+		case 0xFC:      /* di / timer_clear */
 			// FIXME: Needs to be validated with hardware tests.
 			m_cycles_until_timeout = m_timer_cycles = 0;
 			m_is_timer_irq_enabled = false;
 			m_is_timer_irq_asserted = false;
+			m_interrupts_enabled = false;
 			m_is_timer_wait_elapsed = true;
 			break;
 

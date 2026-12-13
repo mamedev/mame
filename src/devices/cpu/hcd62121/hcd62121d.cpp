@@ -94,7 +94,7 @@ const hcd62121_disassembler::dasm hcd62121_disassembler::ops[256] =
 	{ "jump",    ARG_A16,    ARG_NONE }, { "jump",    ARG_A24,    ARG_NONE },
 	{ "call",    ARG_A16,    ARG_NONE }, { "un8b?",   ARG_NONE,   ARG_NONE },
 	{ "bstack_to_dmem", ARG_NONE, ARG_NONE }, { "fstack_to_dmem", ARG_NONE, ARG_NONE },
-	{ "un8E?",   ARG_NONE,   ARG_NONE }, { "un8F?",   ARG_NONE,   ARG_NONE },
+	{ "ei",      ARG_NONE,   ARG_NONE }, { "un8F?",   ARG_NONE,   ARG_NONE },
 
 	/* 0x90 */
 	{ "retzh",   ARG_NONE,   ARG_NONE }, { "retzl",   ARG_NONE,   ARG_NONE },
@@ -121,7 +121,7 @@ const hcd62121_disassembler::dasm hcd62121_disassembler::ops[256] =
 	{ "unB2?",   ARG_I8,     ARG_NONE }, { "timer_set", ARG_I8,     ARG_NONE },
 	{ "out",     ARG_KHI,    ARG_REG  }, { "out",       ARG_KHI,    ARG_I8   },
 	{ "out",     ARG_KLO,    ARG_REG  }, { "out",       ARG_KLO,    ARG_I8   },
-	{ "unB8?",   ARG_NONE,   ARG_NONE }, { "unB9?",     ARG_I8,     ARG_NONE },
+	{ "unB8?",   ARG_NONE,   ARG_NONE }, { "irq_mask",  ARG_I8,     ARG_NONE },
 	{ "unBA?",   ARG_NONE,   ARG_NONE }, { "jmpcl",     ARG_A16,    ARG_NONE },
 	{ "unBC?",   ARG_I8,     ARG_NONE }, { "unBD?",     ARG_NONE,   ARG_NONE },
 	{ "unBE?",   ARG_NONE,   ARG_NONE }, { "jmpncl",    ARG_A16,    ARG_NONE },

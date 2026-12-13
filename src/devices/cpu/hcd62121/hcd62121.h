@@ -102,10 +102,15 @@ private:
 	u8 m_time;
 	u8 m_time_op;
 	u8 m_unk_f5;
+	u8 m_interrupt_mask;
 	s32 m_cycles_until_timeout;
 	bool m_is_timer_started;
 	bool m_is_timer_irq_enabled;
 	bool m_is_timer_irq_asserted;
+	bool m_interrupts_enabled;
+	bool m_is_in0_interrupt_asserted;
+	bool m_in0_rx_interrupt_pending;
+	bool m_previous_in0_rx;
 	bool m_is_timer_wait_elapsed;
 	bool m_is_infinite_timeout;
 	s32 m_timer_cycles;
