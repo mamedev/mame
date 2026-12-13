@@ -1905,15 +1905,16 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 	for (int laynum = MIXER_LAYER_TEXT; laynum <= MIXER_LAYER_BITMAP; laynum++)
 	{
 		const int priority = m_mixer_control[which][0x20/2 + laynum] & 0x0f;
+		const uint16_t blendreg = m_mixer_control[which][0x30/2 + laynum];
 		if (BIT(enablemask, laynum) && priority != 0)
 		{
 			layersort[numlayers].index = laynum;
 			layersort[numlayers].effpri = (priority << 3) | (6 - laynum);
 			layersort[numlayers].palbase = (m_mixer_control[which][0x20/2 + laynum] & 0x00f0) << 6;
 			layersort[numlayers].mixshift = (m_mixer_control[which][0x20/2 + laynum] >> 8) & 3;
-			layersort[numlayers].blendmask = blendenable ? ((m_mixer_control[which][0x30/2 + laynum] >> 6) & 0xff) : 0;
-			layersort[numlayers].sprblendmask = compute_sprite_blend(m_mixer_control[which][0x30/2 + laynum] & 0x3f);
-			layersort[numlayers].coloroffs = compute_color_offsets(which, BIT(m_mixer_control[which][0x3e/2], laynum), BIT(m_mixer_control[which][0x30/2 + laynum], 14));
+			layersort[numlayers].blendmask = blendenable ? ((blendreg >> 6) & 0xff) : 0;
+			layersort[numlayers].sprblendmask = compute_sprite_blend(blendreg & 0x3f);
+			layersort[numlayers].coloroffs = compute_color_offsets(which, BIT(m_mixer_control[which][0x3e/2], laynum), BIT(blendreg, 14));
 			/* a layer that blends with the sprites (bit 12) by a comparison (bits 4-5 = 0-2: priority
 			   ==, <= or >= the value) also blends with the sprites above it whose priority passes it,
 			   if their palette bits above the sprite group are clear (bit 15, and bit 14 in group
@@ -1923,7 +1924,6 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 			   the same stage (bit 14 set); dbzvrvs's title dragon (102B) is solid until the game clears
 			   its bit 15, then fades out; alien3's title blocks (103C) and f1lap's title logo (1030)
 			   are solid */
-			const uint16_t blendreg = m_mixer_control[which][0x30/2 + laynum];
 			layersort[numlayers].sprabove = (blendenable && BIT(blendreg, 12) && ((blendreg >> 4) & 3) != 3) ? 1 : 0;
 			numlayers++;
 		}
