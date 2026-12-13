@@ -84,9 +84,7 @@ private:
 	void op_addb(int size);
 	void op_subb(int size);
 	void op_sub(int size);
-	void op_pushb(u8 source);
 	void op_pushw(u16 source);
-	u8 op_popb();
 	u16 op_popw();
 	void set_reg(u8 i, u8 val) { m_reg[i] = val; /*logerror("R%02X = %02x @ %06X\n", i, val, (m_cseg << 16) | m_ip);*/ }
 	void timer_elapsed();

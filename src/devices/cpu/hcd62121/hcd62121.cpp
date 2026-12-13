@@ -887,26 +887,12 @@ inline void hcd62121_cpu_device::op_sub(int size)
 }
 
 
-inline void hcd62121_cpu_device::op_pushb(u8 source)
-{
-	m_program->write_byte((m_sseg << 16) | m_sp, source);
-	m_sp--;
-}
-
-
 inline void hcd62121_cpu_device::op_pushw(u16 source)
 {
 	m_program->write_byte((m_sseg << 16) | m_sp, source & 0xff);
 	m_sp--;
 	m_program->write_byte((m_sseg << 16) | m_sp, source >> 8);
 	m_sp--;
-}
-
-
-inline u8 hcd62121_cpu_device::op_popb()
-{
-	m_sp++;
-	return m_program->read_byte((m_sseg << 16) | m_sp);
 }
 
 
@@ -928,10 +914,9 @@ void hcd62121_cpu_device::timer_elapsed()
 	{
 		m_is_timer_irq_asserted = true;
 
-		// Call timer interrupt vector.
-		op_pushb(m_cseg);
+		// Call timer interrupt vector in the current code segment (only IP is pushed;
+		// verified on HCD62121 hardware that reti only pops IP and does not restore CS).
 		op_pushw(m_ip);
-		m_cseg = 0x00;
 		m_ip = 0x0008;
 	}
 }
@@ -1760,7 +1745,6 @@ void hcd62121_cpu_device::execute_run()
 
 		case 0x9E:      /* reti */
 			m_ip = op_popw();
-			m_cseg = op_popb();
 			m_is_timer_irq_asserted = false;
 			break;
 
