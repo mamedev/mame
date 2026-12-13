@@ -514,6 +514,8 @@ public:
 		, m_sdip(*this, "sdip")
 	{
 	}
+
+	void pc9801da(machine_config &config);
 	void pc9801us(machine_config &config);
 	void pc9801fs(machine_config &config);
 

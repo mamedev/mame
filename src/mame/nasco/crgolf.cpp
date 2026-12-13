@@ -79,16 +79,28 @@
          the box must contain at least a Z80
 
 DASM Notes:
-- Main CPU currently stalls with a RAM buffer check ($63fe), then it
-  tries to see if $612c onward has a "MASTERJ" string on it, resets itself
-  otherwise.
-- During irq routines it also checks if bit 7 is active for $640a-$6415,
-  modifies this area if condition is true.
-- Afterwards it seems to expect RAM "blitting" tasks at $6000-$63ff;
-- Neither of above matches what we have in the ROM data banks, so something
-  must provide those;
+- The main CPU doesn't read any input directly: at boot the sound CPU uploads
+  its RAM ($8000-$8153) to main RAM at $6000 through the sound
+  latches (command $92 + address + length + data, $91 escapes the $90-$9f
+  values, $98 sends DSW2, $94 ends the transfer and sets $63fe).
+  Inputs are then sent the same way whenever they change.
+- Before the upload the sound CPU calls RST 28h (IX = $812c, HL = 0), which
+  must fill $812c-$8133 with "MASTERSJ": the main CPU checks it at $612c and
+  resets itself otherwise. The EPROM only contains a decoy at $0028, so the
+  epoxy module must answer that call. It's simulated here.
 - Otherwise HW more or less matches base crgolf, including VRAM
   banking, screen enable/disable etc. It doesn't seem worth of a driver split;
+- Mainlatch Q0-Q3 select one of 16 palette banks, which matches the
+  256 entries PROMs. Q6/Q7 (screen enable) are active high, unlike crgolf.
+
+TODO (mastrglf):
+- dump the palette PROMs;
+- MSM5205 hook-up: the sound CPU writes the two bytes of each entry of the
+  table at $0dab to ports $18 and $14, then 0 to $1c, and polls port $04 bit 4
+  as busy flag. Unlike crgolfhi, the second byte isn't a linear offset.
+  $7000-$7fff and $ba00-$bfff of the ADPCM ROMs are leftovers identical to
+  crgolfhi samples, so they're probably unused;
+- verify DIP switches and inputs against a manual.
 
 ***************************************************************************/
 
@@ -115,13 +127,13 @@ public:
 		m_maincpu(*this, "maincpu"),
 		m_audiocpu(*this, "audiocpu"),
 		m_palette(*this, "palette"),
-		m_videoram(*this, "vram%u", 0U, 0x6000U, ENDIANNESS_LITTLE),
 		m_mainbank(*this, "mainbank"),
+		m_videoram(*this, "vram%u", 0U, 0x6000U, ENDIANNESS_LITTLE),
 		m_stick(*this, "STICK%u", 0U),
 		m_ioport(*this, { "IN0", "IN1", "P1", "P2", "DSW", "UNUSED0", "UNUSED1" })
 	{ }
 
-	void crgolf(machine_config &config);
+	void crgolf(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -132,17 +144,22 @@ protected:
 	required_device<cpu_device> m_audiocpu;
 	required_device<palette_device> m_palette;
 
+	required_memory_bank m_mainbank;
+
+	uint8_t analog_input_r();
+	template <uint8_t Bit> void palette_bank_w(int state);
+	template <uint8_t Which> void screen_enable_w(int state);
+
 	void sound_map(address_map &map) ATTR_COLD;
 
 private:
 	// memory pointers
 	memory_share_array_creator<uint8_t, 2> m_videoram;
-	required_memory_bank m_mainbank;
 
 	required_ioport_array<2> m_stick;
-	required_ioport_array<7> m_ioport;
+	optional_ioport_array<7> m_ioport;
 
-	bool m_color_select = false;
+	uint8_t m_palette_bank = 0;
 	bool m_screen_flip = false;
 	bool m_screen_enable[2] = { false, false };
 
@@ -151,14 +168,10 @@ private:
 
 	void rom_bank_select_w(uint8_t data);
 	uint8_t switch_input_r();
-	uint8_t analog_input_r();
 	void switch_input_select_w(uint8_t data);
 	void unknown_w(uint8_t data);
-	void color_select_w(int state);
 	void screen_flip_w(int state);
-	void screen_select_w(int state);
-	template <uint8_t Which> void screen_enable_w(int state);
-	void palette(palette_device &palette) const;
+	void palette(palette_device &palette) const ATTR_COLD;
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	void main_map(address_map &map) ATTR_COLD;
 };
@@ -172,7 +185,7 @@ public:
 		m_msm(*this, "msm")
 	{ }
 
-	void crgolfhi(machine_config &config);
+	void crgolfhi(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -199,17 +212,25 @@ class mastrglf_state : public crgolfhi_state
 {
 public:
 	mastrglf_state(const machine_config &mconfig, device_type type, const char *tag) :
-		crgolfhi_state(mconfig, type, tag)
+		crgolfhi_state(mconfig, type, tag),
+		m_inputs(*this, "IN%u", 1U)
 	{ }
 
-	void mastrglf(machine_config &config);
+	void mastrglf(machine_config &config) ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
 
 private:
-	uint8_t unk_sound_02_r();
-	uint8_t unk_sound_05_r();
-	uint8_t unk_sound_07_r();
-	void unk_sound_0c_w(uint8_t data);
-	void palette(palette_device &palette) const;
+	required_ioport_array<6> m_inputs;
+
+	uint8_t m_input_select = 0xff;
+
+	void rom_bank_w(uint8_t data);
+	uint8_t input_r();
+	void output_w(uint8_t data);
+	uint8_t prot_rst28_r();
+	void palette(palette_device &palette) const ATTR_COLD;
 	void main_io_map(address_map &map) ATTR_COLD;
 	void main_prg_map(address_map &map) ATTR_COLD;
 	void sound_io_map(address_map &map) ATTR_COLD;
@@ -255,7 +276,9 @@ void crgolf_state::palette(palette_device &palette) const
 
 void mastrglf_state::palette(palette_device &palette) const
 {
-	// TODO: once PROMs are dumped
+	// TODO: PROMs not dumped, use a placeholder
+	for (int i = 0; i < palette.entries(); i++)
+		palette.set_pen_color(i, pal1bit(BIT(i, 0)), pal1bit(BIT(i, 1)), pal1bit(BIT(i, 2)));
 }
 
 /*************************************
@@ -307,11 +330,7 @@ uint32_t crgolf_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap
 			else
 				color = data_b | 0x08;
 
-			// add HI bit if enabled
-			if (m_color_select)
-				color = color | 0x10;
-
-			bitmap.pix(y, x) = color;
+			bitmap.pix(y, x) = color | (m_palette_bank << 4);
 
 			// next pixel
 			data_a0 = data_a0 << 1;
@@ -340,7 +359,16 @@ uint32_t crgolf_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap
 
 void crgolf_state::rom_bank_select_w(uint8_t data)
 {
-	m_mainbank->set_entry(data & 15); // TODO: mastrglf has more banks
+	m_mainbank->set_entry(data & 15);
+}
+
+void mastrglf_state::rom_bank_w(uint8_t data)
+{
+	// TODO: how many bits are latched? The game only uses banks 0x00-0x17
+	if (data < 0x18)
+		m_mainbank->set_entry(data);
+	else
+		logerror("%s: unexpected ROM bank %02x\n", machine().describe_context(), data);
 }
 
 
@@ -356,7 +384,7 @@ void crgolf_state::machine_start()
 
 	// register for save states
 	save_item(NAME(m_port_select));
-	save_item(NAME(m_color_select));
+	save_item(NAME(m_palette_bank));
 	save_item(NAME(m_screen_flip));
 	save_item(NAME(m_screen_enable));
 }
@@ -367,6 +395,13 @@ void crgolfhi_state::machine_start()
 
 	save_item(NAME(m_sample_offset));
 	save_item(NAME(m_sample_count));
+}
+
+void mastrglf_state::machine_start()
+{
+	crgolfhi_state::machine_start();
+
+	save_item(NAME(m_input_select));
 }
 
 void crgolf_state::machine_reset()
@@ -412,6 +447,57 @@ void crgolf_state::switch_input_select_w(uint8_t data)
 void crgolf_state::unknown_w(uint8_t data)
 {
 	logerror("%04X:unknown_w = %02X\n", m_audiocpu->pc(), data);
+}
+
+
+uint8_t mastrglf_state::input_r()
+{
+	uint8_t data = 0xff;
+
+	for (int i = 0; i < 6; i++)
+		if (!BIT(m_input_select, i + 1))
+			data &= m_inputs[i]->read();
+
+	return data;
+}
+
+
+void mastrglf_state::output_w(uint8_t data)
+{
+	// bit 0 is pulsed after reading the analog inputs
+	// bits 1-6 select the switch inputs (active low)
+	// bit 7 is pulsed when a coin is inserted
+	m_input_select = data;
+
+	machine().bookkeeping().coin_counter_w(0, BIT(data, 7));
+}
+
+
+uint8_t mastrglf_state::prot_rst28_r()
+{
+	// TODO: the EPROM only has a decoy at 0x0028, the RST 28h call is answered by the epoxy module.
+	// The game calls it once at boot with IX = 0x812c and HL = 0 and the main CPU then
+	// expects "MASTERSJ" there, so simulate the chip providing the string is dumped.
+	if (!machine().side_effects_disabled())
+	{
+		uint16_t const hl = m_audiocpu->state_int(Z80_HL);
+		uint16_t const ix = m_audiocpu->state_int(Z80_IX);
+
+		if (hl == 0)
+		{
+			static constexpr char KEY[] = "MASTERSJ";
+			address_space &space = m_audiocpu->space(AS_PROGRAM);
+
+			for (int i = 0; i < 8; i++)
+				space.write_byte(ix + i, KEY[i]);
+		}
+		else
+		{
+			logerror("%s: unknown RST 28h call HL = %04x IX = %04x\n", machine().describe_context(), hl, ix);
+		}
+	}
+
+	return 0xc9; // RET
 }
 
 
@@ -473,9 +559,10 @@ void crgolfhi_state::sample_w(offs_t offset, uint8_t data)
 }
 
 
-void crgolf_state::color_select_w(int state)
+template <uint8_t Bit>
+void crgolf_state::palette_bank_w(int state)
 {
-	m_color_select = state;
+	m_palette_bank = (m_palette_bank & ~(1 << Bit)) | (state << Bit);
 }
 
 
@@ -543,11 +630,9 @@ void crgolfhi_state::sound_map(address_map &map)
 void mastrglf_state::main_prg_map(address_map &map)
 {
 	map(0x0000, 0x3fff).rom();
-	map(0x4000, 0x5fff).bankr("mainbank");
-	map(0x6000, 0x8fff).ram(); // maybe RAM and ROM here?
-	map(0x9000, 0x9fff).ram();
+	map(0x4000, 0x5fff).bankr(m_mainbank);
+	map(0x6000, 0x9fff).ram();
 	map(0xa000, 0xffff).bankrw("vrambank");
-
 }
 
 
@@ -555,7 +640,7 @@ void mastrglf_state::main_io_map(address_map &map)
 {
 	map.global_mask(0xff);
 	map(0x00, 0x07).w("mainlatch", FUNC(ls259_device::write_d0));
-//  map(0x20, 0x20).w(FUNC(crgolf_state::rom_bank_select_w));
+	map(0x20, 0x20).w(FUNC(mastrglf_state::rom_bank_w));
 	map(0x40, 0x40).w("soundlatch1", FUNC(generic_latch_8_device::write));
 	map(0xa0, 0xa0).r("soundlatch2", FUNC(generic_latch_8_device::read));
 }
@@ -565,41 +650,26 @@ void mastrglf_state::main_io_map(address_map &map)
 void mastrglf_state::sound_prg_map(address_map &map)
 {
 	map(0x0000, 0x7fff).rom();
+	map(0x0028, 0x0028).r(FUNC(mastrglf_state::prot_rst28_r));
 	map(0x8000, 0x87ff).ram();
-}
-
-
-uint8_t mastrglf_state::unk_sound_02_r()
-{
-	return 0x00;
-}
-
-uint8_t mastrglf_state::unk_sound_05_r()
-{
-	return 0x00;
-}
-
-uint8_t mastrglf_state::unk_sound_07_r()
-{
-	return 0x00;
-}
-
-void mastrglf_state::unk_sound_0c_w(uint8_t data)
-{
 }
 
 
 void mastrglf_state::sound_io_map(address_map &map)
 {
 	map.global_mask(0xff);
-	map(0x00, 0x00).r("soundlatch1", FUNC(generic_latch_8_device::read)).nopw();
-	map(0x02, 0x02).r(FUNC(mastrglf_state::unk_sound_02_r));
-	map(0x05, 0x05).r(FUNC(mastrglf_state::unk_sound_05_r));
-	map(0x06, 0x06).nopr();
-	map(0x07, 0x07).r(FUNC(mastrglf_state::unk_sound_07_r));
+	map(0x00, 0x00).rw(FUNC(mastrglf_state::analog_input_r), FUNC(mastrglf_state::output_w));
+	map(0x02, 0x02).r(FUNC(mastrglf_state::input_r));
+	map(0x04, 0x04).nopr(); // TODO: bit 4 is the ADPCM busy flag
+	map(0x05, 0x05).portr("DSW1");
+	map(0x06, 0x06).r("soundlatch1", FUNC(generic_latch_8_device::read));
+	map(0x07, 0x07).portr("DSW2");
 	map(0x08, 0x08).w("soundlatch2", FUNC(generic_latch_8_device::write));
-	map(0x0c, 0x0c).w(FUNC(mastrglf_state::unk_sound_0c_w));
+	map(0x0c, 0x0c).nopw(); // TODO: only written once at boot (0)
 	map(0x10, 0x11).w("aysnd", FUNC(ay8910_device::address_data_w));
+	map(0x14, 0x14).nopw(); // TODO: ADPCM
+	map(0x18, 0x18).nopw(); // TODO: ADPCM
+	map(0x1c, 0x1c).nopw(); // TODO: ADPCM start
 }
 
 
@@ -700,6 +770,103 @@ static INPUT_PORTS_START(crgolfb)
 	PORT_DIPSETTING( 0x06, "15 Credits" )
 INPUT_PORTS_END
 
+// all switches are read by the sound CPU through a multiplexer, see mastrglf_state::input_r()
+static INPUT_PORTS_START(mastrglf)
+	PORT_START("IN1")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SERVICE1 )
+	PORT_BIT( 0xfe, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("IN2")
+	PORT_BIT( 0x7f, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_SERVICE( 0x80, IP_ACTIVE_LOW ) // only read at boot
+
+	// TODO: button assignments taken from crgolf
+	PORT_START("IN3")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON6 ) PORT_COCKTAIL     // club select
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON2 ) PORT_COCKTAIL     // backward address
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_BUTTON3 ) PORT_COCKTAIL     // forward address
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_BUTTON4 ) PORT_COCKTAIL     // open stance
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_BUTTON5 ) PORT_COCKTAIL     // closed stance
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT ) PORT_COCKTAIL   // direction left
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT ) PORT_COCKTAIL  // direction right
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_COCKTAIL     // shot switch
+
+	PORT_START("IN4")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON6 ) PORT_PLAYER(1)            // club select
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON2 ) PORT_PLAYER(1)            // backward address
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_BUTTON3 ) PORT_PLAYER(1)            // forward address
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_BUTTON4 ) PORT_PLAYER(1)            // open stance
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_BUTTON5 ) PORT_PLAYER(1)            // closed stance
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT ) PORT_PLAYER(1)  // direction left
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT ) PORT_PLAYER(1) // direction right
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_PLAYER(1)            // shot switch
+
+	PORT_START("IN5")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_START1 )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_START2 )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_START3 )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_START4 )
+	PORT_BIT( 0xe0, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("IN6")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_COIN1 )
+	PORT_BIT( 0xfe, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	// standard Sega coinage table, without free play
+	PORT_START("DSW1")
+	PORT_DIPNAME( 0x0f, 0x0f, DEF_STR( Coin_A ) ) PORT_DIPLOCATION("DSW1:1,2,3,4")
+	PORT_DIPSETTING(    0x07, DEF_STR( 4C_1C ) )
+	PORT_DIPSETTING(    0x08, DEF_STR( 3C_1C ) )
+	PORT_DIPSETTING(    0x09, DEF_STR( 2C_1C ) )
+	PORT_DIPSETTING(    0x05, "2 Coins/1 Credit, 5/3, 6/4" )
+	PORT_DIPSETTING(    0x04, "2 Coins/1 Credit, 4/3" )
+	PORT_DIPSETTING(    0x0f, DEF_STR( 1C_1C ) )
+	PORT_DIPSETTING(    0x00, "1 Coin/1 Credit" )
+	PORT_DIPSETTING(    0x03, "1 Coin/1 Credit, 5/6" )
+	PORT_DIPSETTING(    0x02, "1 Coin/1 Credit, 4/5" )
+	PORT_DIPSETTING(    0x01, "1 Coin/1 Credit, 2/3" )
+	PORT_DIPSETTING(    0x06, DEF_STR( 2C_3C ) )
+	PORT_DIPSETTING(    0x0e, DEF_STR( 1C_2C ) )
+	PORT_DIPSETTING(    0x0d, DEF_STR( 1C_3C ) )
+	PORT_DIPSETTING(    0x0c, DEF_STR( 1C_4C ) )
+	PORT_DIPSETTING(    0x0b, DEF_STR( 1C_5C ) )
+	PORT_DIPSETTING(    0x0a, DEF_STR( 1C_6C ) )
+	PORT_DIPNAME( 0xf0, 0xf0, DEF_STR( Coin_B ) ) PORT_DIPLOCATION("DSW1:5,6,7,8") // not used by the game code
+	PORT_DIPSETTING(    0x70, DEF_STR( 4C_1C ) )
+	PORT_DIPSETTING(    0x80, DEF_STR( 3C_1C ) )
+	PORT_DIPSETTING(    0x90, DEF_STR( 2C_1C ) )
+	PORT_DIPSETTING(    0x50, "2 Coins/1 Credit, 5/3, 6/4" )
+	PORT_DIPSETTING(    0x40, "2 Coins/1 Credit, 4/3" )
+	PORT_DIPSETTING(    0xf0, DEF_STR( 1C_1C ) )
+	PORT_DIPSETTING(    0x00, "1 Coin/1 Credit" )
+	PORT_DIPSETTING(    0x30, "1 Coin/1 Credit, 5/6" )
+	PORT_DIPSETTING(    0x20, "1 Coin/1 Credit, 4/5" )
+	PORT_DIPSETTING(    0x10, "1 Coin/1 Credit, 2/3" )
+	PORT_DIPSETTING(    0x60, DEF_STR( 2C_3C ) )
+	PORT_DIPSETTING(    0xe0, DEF_STR( 1C_2C ) )
+	PORT_DIPSETTING(    0xd0, DEF_STR( 1C_3C ) )
+	PORT_DIPSETTING(    0xc0, DEF_STR( 1C_4C ) )
+	PORT_DIPSETTING(    0xb0, DEF_STR( 1C_5C ) )
+	PORT_DIPSETTING(    0xa0, DEF_STR( 1C_6C ) )
+
+	PORT_START("DSW2")
+	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "DSW2:1" ) // with 0x02 selects 1, 2, 3 or 5 for something in the sound CPU
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "DSW2:2" ) // with 0x04 selects 5, 8, 10 or 3 for something in the main CPU
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW2:3" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW2:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "DSW2:5" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW2:6" ) // forces the sound CPU RAM initialization at boot
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW2:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW2:8" ) // same as the service switch
+
+	PORT_START("STICK0")
+	PORT_BIT( 0xff, 0x80, IPT_AD_STICK_Y ) PORT_SENSITIVITY(70) PORT_KEYDELTA(16) PORT_REVERSE
+
+	PORT_START("STICK1")
+	PORT_BIT( 0xff, 0x80, IPT_AD_STICK_Y ) PORT_SENSITIVITY(70) PORT_KEYDELTA(16) PORT_REVERSE PORT_COCKTAIL
+INPUT_PORTS_END
+
 
 /*************************************
  *
@@ -723,7 +890,7 @@ void crgolf_state::crgolf(machine_config &config)
 	config.set_maximum_quantum(attotime::from_hz(6000));
 
 	ls259_device &mainlatch(LS259(config, "mainlatch")); // 1H
-	mainlatch.q_out_cb<3>().set(FUNC(crgolf_state::color_select_w));
+	mainlatch.q_out_cb<3>().set(FUNC(crgolf_state::palette_bank_w<0>));
 	mainlatch.q_out_cb<4>().set(FUNC(crgolf_state::screen_flip_w));
 	mainlatch.q_out_cb<5>().set_membank("vrambank");
 	mainlatch.q_out_cb<6>().set(FUNC(crgolf_state::screen_enable_w<1>));
@@ -772,6 +939,14 @@ void mastrglf_state::mastrglf(machine_config &config)
 	m_audiocpu->set_addrmap(AS_PROGRAM, &mastrglf_state::sound_prg_map);
 	m_audiocpu->set_addrmap(AS_IO, &mastrglf_state::sound_io_map);
 	m_audiocpu->set_vblank_int("screen", FUNC(mastrglf_state::irq0_line_hold));
+
+	ls259_device &mainlatch(*subdevice<ls259_device>("mainlatch"));
+	mainlatch.q_out_cb<0>().set(FUNC(mastrglf_state::palette_bank_w<0>));
+	mainlatch.q_out_cb<1>().set(FUNC(mastrglf_state::palette_bank_w<1>));
+	mainlatch.q_out_cb<2>().set(FUNC(mastrglf_state::palette_bank_w<2>));
+	mainlatch.q_out_cb<3>().set(FUNC(mastrglf_state::palette_bank_w<3>));
+	mainlatch.q_out_cb<6>().set(FUNC(mastrglf_state::screen_enable_w<1>)).invert(); // active high here
+	mainlatch.q_out_cb<7>().set(FUNC(mastrglf_state::screen_enable_w<0>)).invert();
 
 	PALETTE(config.replace(), m_palette, FUNC(mastrglf_state::palette), 0x100);
 }
@@ -968,12 +1143,12 @@ ROM_START( mastrglf )
 	ROM_LOAD( "m-gf_a1.4a.27128", 0x00000, 0x04000, CRC(55b89e8f) SHA1(2860fd3f8e4241dc25bb9a14e8967cdcaf769432) )
 
 	ROM_REGION( 0x30000, "maindata", 0 ) // 24 (0x18) * 0x2000 banks
-	ROM_LOAD( "m-gf_a2.5a.27256.rom5",   0x00000, 0x08000, CRC(98aa20d8) SHA1(64007c4706f8e2e3b57c4a8467b37d44e8be9a01) )
-	ROM_LOAD( "m-gf_a3.7a.27256.rom4",   0x08000, 0x08000, CRC(3f62b979) SHA1(90cc784230f6ed7fd3dd943e0808f0c3d722806a) )
-	ROM_LOAD( "m-gf_a4.8a.27256.rom3",   0x10000, 0x08000, CRC(08a470d1) SHA1(4dabff8fc915406b1d4f7936d925378eec0df915) )
-	ROM_LOAD( "m-gf_a5.10a.27256.rom2",  0x18000, 0x08000, CRC(4397c8a0) SHA1(deb9de1cf7ce6ddc69addf18ff5bf2f25ed11602) )
-	ROM_LOAD( "m-gf_a6.12a.27256.rom1",  0x20000, 0x08000, CRC(b1fccecf) SHA1(8fb5e40f34596d9faa73255afc2c2635e9008954) )
-	ROM_LOAD( "m-gf_a7.13a.27256.rom0",  0x28000, 0x08000, CRC(06075e41) SHA1(3426f4ede8449288519e25bc8a1d679bb5137279) )
+	ROM_LOAD( "m-gf_a7.13a.27256.rom0",  0x00000, 0x08000, CRC(06075e41) SHA1(3426f4ede8449288519e25bc8a1d679bb5137279) )
+	ROM_LOAD( "m-gf_a6.12a.27256.rom1",  0x08000, 0x08000, CRC(b1fccecf) SHA1(8fb5e40f34596d9faa73255afc2c2635e9008954) )
+	ROM_LOAD( "m-gf_a5.10a.27256.rom2",  0x10000, 0x08000, CRC(4397c8a0) SHA1(deb9de1cf7ce6ddc69addf18ff5bf2f25ed11602) )
+	ROM_LOAD( "m-gf_a4.8a.27256.rom3",   0x18000, 0x08000, CRC(08a470d1) SHA1(4dabff8fc915406b1d4f7936d925378eec0df915) )
+	ROM_LOAD( "m-gf_a3.7a.27256.rom4",   0x20000, 0x08000, CRC(3f62b979) SHA1(90cc784230f6ed7fd3dd943e0808f0c3d722806a) )
+	ROM_LOAD( "m-gf_a2.5a.27256.rom5",   0x28000, 0x08000, CRC(98aa20d8) SHA1(64007c4706f8e2e3b57c4a8467b37d44e8be9a01) )
 
 	ROM_REGION( 0x10000, "audiocpu", 0 ) // next to large module
 	ROM_LOAD( "m-gf_a10.12k.27256", 0x00000, 0x08000, CRC(d145b144) SHA1(52370d56106f0280c52266b5a727493a3396a8e3) )
@@ -988,7 +1163,7 @@ ROM_START( mastrglf )
 	ROM_REGION( 0x0300,  "proms", 0 )
 	ROM_LOAD( "tbp24s10n.1", 0x0000, 0x0100, NO_DUMP )
 	ROM_LOAD( "tbp24s10n.2", 0x0100, 0x0100, NO_DUMP )
-	ROM_LOAD( "tbp24s10n.2", 0x0200, 0x0100, NO_DUMP )
+	ROM_LOAD( "tbp24s10n.3", 0x0200, 0x0100, NO_DUMP )
 ROM_END
 
 } // anonymous namespace
@@ -1000,11 +1175,11 @@ ROM_END
  *
  *************************************/
 
-GAME( 1984, crgolf,   0,      crgolf,   crgolf,  crgolf_state,   empty_init, ROT0, "Nasco Japan", "Crowns Golf (834-5419-04)", MACHINE_SUPPORTS_SAVE )
-GAME( 1984, crgolfa,  crgolf, crgolf,   crgolfa, crgolf_state,   empty_init, ROT0, "Nasco Japan", "Crowns Golf (834-5419-03)", MACHINE_SUPPORTS_SAVE )
-GAME( 1984, crgolfb,  crgolf, crgolf,   crgolfb, crgolf_state,   empty_init, ROT0, "Nasco Japan", "Crowns Golf (set 3)",       MACHINE_SUPPORTS_SAVE )
-GAME( 1984, crgolfc,  crgolf, crgolf,   crgolfb, crgolf_state,   empty_init, ROT0, "Nasco Japan", "Champion Golf",             MACHINE_SUPPORTS_SAVE )
-GAME( 1984, crgolfbt, crgolf, crgolf,   crgolfb, crgolf_state,   empty_init, ROT0, "bootleg",     "Champion Golf (bootleg)",   MACHINE_SUPPORTS_SAVE )
-GAME( 1985, crgolfhi, 0,      crgolfhi, crgolfa, crgolfhi_state, empty_init, ROT0, "Nasco Japan", "Crowns Golf in Hawaii",     MACHINE_SUPPORTS_SAVE )
+GAME( 1984, crgolf,   0,      crgolf,   crgolf,   crgolf_state,   empty_init, ROT0, "Nasco Japan", "Crowns Golf (834-5419-04)", MACHINE_SUPPORTS_SAVE )
+GAME( 1984, crgolfa,  crgolf, crgolf,   crgolfa,  crgolf_state,   empty_init, ROT0, "Nasco Japan", "Crowns Golf (834-5419-03)", MACHINE_SUPPORTS_SAVE )
+GAME( 1984, crgolfb,  crgolf, crgolf,   crgolfb,  crgolf_state,   empty_init, ROT0, "Nasco Japan", "Crowns Golf (set 3)",       MACHINE_SUPPORTS_SAVE )
+GAME( 1984, crgolfc,  crgolf, crgolf,   crgolfb,  crgolf_state,   empty_init, ROT0, "Nasco Japan", "Champion Golf",             MACHINE_SUPPORTS_SAVE )
+GAME( 1984, crgolfbt, crgolf, crgolf,   crgolfb,  crgolf_state,   empty_init, ROT0, "bootleg",     "Champion Golf (bootleg)",   MACHINE_SUPPORTS_SAVE )
+GAME( 1985, crgolfhi, 0,      crgolfhi, crgolfa,  crgolfhi_state, empty_init, ROT0, "Nasco Japan", "Crowns Golf in Hawaii",     MACHINE_SUPPORTS_SAVE )
 
-GAME( 1985, mastrglf, 0,      mastrglf, crgolf,  mastrglf_state, empty_init, ROT0, "Nasco",       "Master's Golf",             MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION ) // shared RAM with an undumped device or CPU, cfr. notes on top
+GAME( 1985, mastrglf, 0,      mastrglf, mastrglf, mastrglf_state, empty_init, ROT0, "Nasco",       "Master's Golf",             MACHINE_NOT_WORKING | MACHINE_WRONG_COLORS | MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // undumped PROMs, ADPCM not hooked up, protection simulated

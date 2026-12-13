@@ -876,9 +876,9 @@ ROM_START( dahuangf )
 	ROM_CONTINUE(         0x0000, 0x8000 )
 	ROM_IGNORE(                   0x10000 )
 
-	ROM_REGION( 0x100000, "tiles", 0 )
+	ROM_REGION( 0x100000, "tiles", 0 ) // all GFX ROM ideally should be dumped from another PCB, to be 100% sure
 	ROM_LOAD32_BYTE( "romi.bin",   0x00000, 0x40000, CRC(8fb47616) SHA1(b245ae882aa7b268281d8fdf07b997a2e3966813) )
-	ROM_LOAD32_BYTE( "romii.bin",  0x00001, 0x40000, CRC(9da11a59) SHA1(057382c4fbc48fc8daeae49bc7b371ceda641325) BAD_DUMP ) // bit 1 unreliable
+	ROM_LOAD32_BYTE( "romii.bin",  0x00001, 0x40000, CRC(4e42dd73) SHA1(69fe2dfb5edc40e0ddf83257edfe7974a95873a3) BAD_DUMP )
 	ROM_LOAD32_BYTE( "romiii.bin", 0x00002, 0x40000, CRC(9c362008) SHA1(7e32e9bc607761606782442400c26fd7f0503d71) )
 	ROM_LOAD32_BYTE( "romiv.bin",  0x00003, 0x40000, CRC(6fec3ac4) SHA1(b4e97d9da63d8bb756ae122df3c56c6477974e50) )
 

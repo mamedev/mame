@@ -10,8 +10,8 @@ copyright-holders: Roberto Fresca
   3D Plastic Buttons with Layered Bevels
 
   .======. .======. .======. .======. .======. .======.
-  | BET  | |DOUBLE| | TAKE | | BIG  | |SMALL | |START |
-  |      | |      | |      | |STOP A| |INFO  | |      |
+  | TAKE | |DOUBLE| | BIG  | |SMALL | | BET  | |START |
+  |      | |      | | STOP | |INFO  | |      | |      |
   '======' '======' '======' '======' '======' '======'
 
 *********************************************************
@@ -137,11 +137,11 @@ copyright-holders: Roberto Fresca
 			<bounds left="0" right="4" top="3" bottom="3.34" />
 		</element>
 
-		<!-- BET (Amber) -->
-		<element name="lamp3" ref="amber_btn" inputtag="IN0" inputmask="0x20">
+		<!-- TAKE (White) -->
+		<element name="lamp2" ref="white_btn" inputtag="IN0" inputmask="0x10">
 			<bounds x="0.54" y="3.07" width="0.42" height="0.20" />
 		</element>
-		<element ref="txt_bet">
+		<element ref="txt_take">
 			<bounds x="0.57" y="3.12" width="0.36" height="0.10" />
 		</element>
 
@@ -153,28 +153,28 @@ copyright-holders: Roberto Fresca
 			<bounds x="1.07" y="3.12" width="0.36" height="0.10" />
 		</element>
 
-		<!-- TAKE (White) -->
-		<element name="lamp2" ref="white_btn" inputtag="IN0" inputmask="0x10">
-			<bounds x="1.54" y="3.07" width="0.42" height="0.20" />
-		</element>
-		<element ref="txt_take">
-			<bounds x="1.57" y="3.12" width="0.36" height="0.10" />
-		</element>
-
 		<!-- BIG / STOP (Red) -->
 		<element name="lamp0" ref="red_btn" inputtag="IN0" inputmask="0x04">
-			<bounds x="2.04" y="3.07" width="0.42" height="0.20" />
+			<bounds x="1.54" y="3.07" width="0.42" height="0.20" />
 		</element>
 		<element ref="txt_big">
-			<bounds x="2.08" y="3.09" width="0.34" height="0.16" />
+			<bounds x="1.58" y="3.09" width="0.34" height="0.16" />
 		</element>
 
 		<!-- SMALL / INFO (Red) -->
 		<element name="lamp4" ref="red_btn" inputtag="IN0" inputmask="0x40">
-			<bounds x="2.54" y="3.07" width="0.42" height="0.20" />
+			<bounds x="2.04" y="3.07" width="0.42" height="0.20" />
 		</element>
 		<element ref="txt_small">
-			<bounds x="2.58" y="3.09" width="0.34" height="0.16" />
+			<bounds x="2.08" y="3.09" width="0.34" height="0.16" />
+		</element>
+
+		<!-- BET (Amber) -->
+		<element name="lamp3" ref="amber_btn" inputtag="IN0" inputmask="0x20">
+			<bounds x="2.54" y="3.07" width="0.42" height="0.20" />
+		</element>
+		<element ref="txt_bet">
+			<bounds x="2.57" y="3.12" width="0.36" height="0.10" />
 		</element>
 
 		<!-- START (Green) -->

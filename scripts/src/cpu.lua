@@ -1622,6 +1622,23 @@ if opt_tool(CPUS, "MB86235") then
 end
 
 --------------------------------------------------
+-- Fujitsu MB8764
+--@src/devices/cpu/mb8764/mb8764.h,CPUS["MB8764"] = true
+--------------------------------------------------
+
+if CPUS["MB8764"] then
+	files {
+		MAME_DIR .. "src/devices/cpu/mb8764/mb8764.cpp",
+		MAME_DIR .. "src/devices/cpu/mb8764/mb8764.h",
+	}
+end
+
+if opt_tool(CPUS, "MB8764") then
+	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/mb8764/mb8764d.cpp")
+	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/mb8764/mb8764d.h")
+end
+
+--------------------------------------------------
 -- Microchip PIC16C5x
 --@src/devices/cpu/pic16c5x/pic16c5x.h,CPUS["PIC16C5X"] = true
 --------------------------------------------------
@@ -2195,6 +2212,8 @@ if CPUS["M6805"] then
 		MAME_DIR .. "src/devices/cpu/m6805/m68hc05_sci.h",
 		MAME_DIR .. "src/devices/cpu/m6805/m68hc05_spi.cpp",
 		MAME_DIR .. "src/devices/cpu/m6805/m68hc05_spi.h",
+		MAME_DIR .. "src/devices/cpu/m6805/m68hc05_ssi.cpp",
+		MAME_DIR .. "src/devices/cpu/m6805/m68hc05_ssi.h",
 		MAME_DIR .. "src/devices/cpu/m6805/m68hc05e1.cpp",
 		MAME_DIR .. "src/devices/cpu/m6805/m68hc05e1.h",
 		MAME_DIR .. "src/devices/cpu/m6805/m68hc05pge.cpp",

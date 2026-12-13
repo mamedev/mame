@@ -13,6 +13,7 @@
 #include "segabill.h"
 #include "segaic24.h"
 
+#include "hshift_helper.h"
 #include "segam1audio.h"
 
 #include "cpu/i960/i960.h"
@@ -69,12 +70,12 @@ public:
 		m_palette(*this, "palette"),
 		m_scsp(*this, "scsp"),
 		m_timers(*this, "timer%u", 0U),
+		m_gears(*this, "gears"),
 		m_cryptdevice(*this, "315_5881"),
 		m_0229crypt(*this, "317_0229"),
 		m_0229ram(*this, "0229ram"),
 		m_copro_data(*this, "copro_data"),
 		m_in0(*this, "IN0"),
-		m_gears(*this, "GEARS"),
 		m_lightgun_ports(*this, {"P1_Y", "P1_X", "P2_Y", "P2_X"}),
 		m_lamps(*this, "lamp%u", 0U)
 	{ }
@@ -89,19 +90,17 @@ public:
 	std::unique_ptr<model2_renderer> m_renderer;
 
 	/* Public for access by the ioports */
-	ioport_value daytona_gearbox_r();
-
+	ioport_value daytona_gearbox_r() ATTR_COLD;
 
 	/* Public for access by GAME() */
-	void init_overrev();
-	void init_pltkids();
-	void init_rchase2();
-	void init_manxttdx();
-	void init_zerogun();
-	void init_sgt24h();
-	void init_srallyc();
-	void init_powsledm();
-	void lamp_output_w(u8 data);
+	void init_overrev() ATTR_COLD;
+	void init_pltkids() ATTR_COLD;
+	void init_rchase2() ATTR_COLD;
+	void init_manxttdx() ATTR_COLD;
+	void init_zerogun() ATTR_COLD;
+	void init_sgt24h() ATTR_COLD;
+	void init_srallyc() ATTR_COLD;
+	void init_powsledm() ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -130,13 +129,13 @@ protected:
 	required_device<palette_device> m_palette;
 	optional_device<scsp_device> m_scsp;
 	required_device_array<timer_device, 4> m_timers;
+	optional_device<hshift_helper_device> m_gears;
 	optional_device<sega_315_5881_crypt_device> m_cryptdevice;
 	optional_device<sega_315_5838_comp_device> m_0229crypt;
 	optional_shared_ptr<u32> m_0229ram;
 	optional_memory_region m_copro_data;
 
 	required_ioport m_in0;
-	optional_ioport m_gears;
 	optional_ioport_array<4> m_lightgun_ports;
 	output_finder<6> m_lamps;
 
@@ -196,6 +195,7 @@ protected:
 	u8 lightgun_mux_r();
 	void lightgun_mux_w(u8 data);
 	u8 lightgun_offscreen_r(offs_t offset);
+	void lamp_output_w(u8 data);
 	u32 irq_request_r();
 	void irq_ack_w(u32 data);
 	u32 irq_enable_r();

@@ -8,6 +8,7 @@
     CMOS 16K-bit (2KB) dual-port SRAM (pinouts : see below)
     IDT 71321 16K-bit (2Kx8) dual port SRAM
     IDT 7130 8K-bit (1Kx8) dual port SRAM
+    IDT 7024 64K-bit (4Kx16) dual port SRAM
     Cypress CY7C131 8K-bit (1Kx8) dual port SRAM
 
 ***********************************************************************
@@ -80,6 +81,7 @@
 // device type definition
 DECLARE_DEVICE_TYPE(CY7C131,             cy7c131_device)
 DECLARE_DEVICE_TYPE(IDT7130,             idt7130_device)
+DECLARE_DEVICE_TYPE(IDT7024,             idt7024_device)
 DECLARE_DEVICE_TYPE(MB8421,              mb8421_device)
 DECLARE_DEVICE_TYPE(IDT71321,            idt71321_device)
 DECLARE_DEVICE_TYPE(MB8421_MB8431_16BIT, mb8421_mb8431_16_device)
@@ -245,6 +247,17 @@ public:
 	}
 };
 
+// ======================> idt7024_device
+
+class idt7024_device : public dual_port_mailbox_ram_base<u16, 12, 16>
+{
+public:
+	idt7024_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0)
+		: dual_port_mailbox_ram_base<u16, 12, 16>(mconfig, IDT7024, tag, owner, clock) // 4kx16
+	{
+	}
+};
+
 // ======================> mb8421_device
 
 class mb8421_device : public dual_port_mailbox_ram_base<u8, 11, 8>
@@ -274,5 +287,6 @@ public:
 extern template class dual_port_mailbox_ram_base<u8, 10, 8>;
 extern template class dual_port_mailbox_ram_base<u8, 11, 8>;
 extern template class dual_port_mailbox_ram_base<u16, 11, 16>;
+extern template class dual_port_mailbox_ram_base<u16, 12, 16>;
 
 #endif // MAME_MACHINE_MB8421_H

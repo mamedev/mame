@@ -2641,6 +2641,18 @@ end
 
 ---------------------------------------------------
 --
+--@src/devices/machine/md8412.h,MACHINES["MD8412"] = true
+---------------------------------------------------
+
+if MACHINES["MD8412"] then
+	files {
+		MAME_DIR .. "src/devices/machine/md8412.cpp",
+		MAME_DIR .. "src/devices/machine/md8412.h",
+	}
+end
+
+---------------------------------------------------
+--
 --@src/devices/machine/mdcr.h,MACHINES["MDCR"] = true
 ---------------------------------------------------
 
@@ -5801,6 +5813,17 @@ if MACHINES["UNIHAMMER"] then
 	files {
 		MAME_DIR .. "src/devices/machine/unihammer.cpp",
 		MAME_DIR .. "src/devices/machine/unihammer.h",
+	}
+end
+
+---------------------------------------------------
+--
+--@src/devices/machine/epson_m160.h,MACHINES["EPSON_M160"] = true
+---------------------------------------------------
+if MACHINES["EPSON_M160"] then
+	files {
+		MAME_DIR .. "src/devices/machine/epson_m160.cpp",
+		MAME_DIR .. "src/devices/machine/epson_m160.h",
 	}
 end
 

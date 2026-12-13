@@ -24,14 +24,27 @@ license:CC0-1.0
 	-->
 
 	<software name="comefrut" supported="no">
-		<description>Come frutas</description>
+		<description>Come Frutas</description>
 		<year>198?</year>
 		<publisher>TRQ</publisher>
 		<info name="serial" value="7" />
 		<part name="cart" interface="h21_cart">
 			<feature name="slot" value="rom4k" />
 			<dataarea name="rom" size="4096">
-				<rom name="comefrutas.bin" size="4096" crc="f66c8e3a" sha1="c695bd36b572dff2c8f6c49edfcfda6dda3675c1"/>
+				<rom name="comefrutas-a.bin" size="4096" crc="640ae5e2" sha1="cf1176651a2b38dd3e4c1c2ae56240e796e0d781"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="comefruta" cloneof="comefrut" supported="no">
+		<description>Come Frutas (alt)</description>
+		<year>198?</year>
+		<publisher>TRQ</publisher>
+		<info name="serial" value="7" />
+		<part name="cart" interface="h21_cart">
+			<feature name="slot" value="rom4k" />
+			<dataarea name="rom" size="4096">
+				<rom name="comefrutas-b.bin" size="4096" crc="f66c8e3a" sha1="c695bd36b572dff2c8f6c49edfcfda6dda3675c1"/>
 			</dataarea>
 		</part>
 	</software>

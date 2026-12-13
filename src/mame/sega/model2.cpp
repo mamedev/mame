@@ -1608,32 +1608,18 @@ u8 model2_state::in0_r()
 		return data;
 }
 
-/*  PORT_DIPSETTING(    0x00, "0" ) // 0: neutral
-    PORT_DIPSETTING(    0x10, "1" ) // 2nd gear
-    PORT_DIPSETTING(    0x20, "2" ) // 1st gear
-    PORT_DIPSETTING(    0x30, "3" )
-    PORT_DIPSETTING(    0x40, "4" )
-    PORT_DIPSETTING(    0x50, "5" ) // 4th gear
-    PORT_DIPSETTING(    0x60, "6" ) // 3rd gear
-    PORT_DIPSETTING(    0x70, "7" )
-*/
-
 // Used by Sega Rally and Daytona USA, others might be different
 ioport_value model2_state::daytona_gearbox_r()
 {
-	u8 res = m_gears.read_safe(0);
-	const u8 gearvalue[5] = { 0, 2, 1, 6, 5 };
-
-	for (int i = 0; i < 5; i++)
-	{
-		if (BIT(res, i))
-		{
-			m_gearsel = i;
-			return gearvalue[i];
-		}
-	}
-
-	return gearvalue[m_gearsel];
+	// Real hardware has three switches:
+	// PORT_BIT(0x10, IP_ACTIVE_LOW, ...)  // up    (1st/3rd)
+	// PORT_BIT(0x20, IP_ACTIVE_LOW, ...)  // down  (2nd/4th)
+	// PORT_BIT(0x40, IP_ACTIVE_LOW, ...)  // left  (1st/2nd)
+	u8 const res = m_gears->gears_r();
+	u8 const up = BIT(res, 0) | BIT(res, 2);
+	u8 const down = BIT(res, 1) | BIT(res, 3);
+	u8 const left = BIT(res, 0) | BIT(res, 1);
+	return (left << 2) | (down << 1) | (up << 0);
 }
 
 
@@ -1722,11 +1708,12 @@ INPUT_PORTS_END
 
 static INPUT_PORTS_START( gears )
 	PORT_START("GEARS") // fake to handle gear bits
-	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("GEAR N")
-	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_BUTTON2) PORT_NAME("GEAR 1")
-	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_BUTTON3) PORT_NAME("GEAR 2")
-	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON4) PORT_NAME("GEAR 3")
-	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_BUTTON5) PORT_NAME("GEAR 4")
+	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("GEAR 1")    HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 1)
+	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_BUTTON2) PORT_NAME("GEAR 2")    HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 2)
+	PORT_BIT(0x04, IP_ACTIVE_HIGH, IPT_BUTTON3) PORT_NAME("GEAR 3")    HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 3)
+	PORT_BIT(0x08, IP_ACTIVE_HIGH, IPT_BUTTON4) PORT_NAME("GEAR 4")    HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 4)
+	PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_BUTTON1) PORT_NAME("GEAR Down") HSHIFT_CONDITION_SEQ("gears") PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::shift_button), 0)
+	PORT_BIT(0x02, IP_ACTIVE_HIGH, IPT_BUTTON2) PORT_NAME("GEAR Up")   HSHIFT_CONDITION_SEQ("gears") PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::shift_button), 1)
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( daytona )
@@ -1741,7 +1728,7 @@ static INPUT_PORTS_START( daytona )
 	PORT_MODIFY("IN1")
 	PORT_BIT(0x01, IP_ACTIVE_LOW, IPT_BUTTON9)  PORT_NAME("VR4 (Green)")
 	PORT_BIT(0x0e, IP_ACTIVE_LOW, IPT_UNUSED)
-	PORT_BIT(0x70, IP_ACTIVE_HIGH, IPT_CUSTOM)  PORT_CUSTOM_MEMBER(FUNC(model2_state::daytona_gearbox_r))
+	PORT_BIT(0x70, IP_ACTIVE_LOW, IPT_CUSTOM)   PORT_CUSTOM_MEMBER(FUNC(model2_state::daytona_gearbox_r))
 	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_UNUSED)
 
 	PORT_MODIFY("IN2")
@@ -1950,11 +1937,14 @@ static INPUT_PORTS_START( srallyc )
 
 	PORT_MODIFY("IN1")
 	PORT_BIT(0x0f, IP_ACTIVE_LOW, IPT_UNKNOWN)
-	PORT_BIT(0x70, IP_ACTIVE_HIGH, IPT_CUSTOM) PORT_CUSTOM_MEMBER(FUNC(model2_state::daytona_gearbox_r))
+	PORT_BIT(0x70, IP_ACTIVE_LOW, IPT_CUSTOM)  PORT_CUSTOM_MEMBER(FUNC(model2_state::daytona_gearbox_r))
 	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_UNKNOWN)
 
 	PORT_MODIFY("IN2")
 	PORT_BIT(0xff, 0x00, IPT_PEDAL3) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_NAME("Hand Brake")
+
+	PORT_MODIFY("GEARS") // fake to handle gear bits
+	PORT_BIT(0x10, IP_ACTIVE_HIGH, IPT_BUTTON5) PORT_NAME("GEAR N")    HSHIFT_CONDITION_N("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 0)
 
 	PORT_START("STEER")
 	PORT_BIT(0xff, 0x80, IPT_PADDLE) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_NAME("Steering Wheel")
@@ -2686,7 +2676,9 @@ void model2o_state::daytona(machine_config &config)
 	ioboard.an_callback<0>().set_ioport("STEER");
 	ioboard.an_callback<1>().set_ioport("ACCEL");
 	ioboard.an_callback<2>().set_ioport("BRAKE");
-	ioboard.output_callback().set(FUNC(model2_state::lamp_output_w));
+	ioboard.output_callback().set(FUNC(model2o_state::lamp_output_w));
+
+	HSHIFT_HELPER(config, m_gears).set_has_neutral(false);
 }
 
 void model2o_maxx_state::daytona_maxx(machine_config &config)
@@ -2711,7 +2703,7 @@ void model2o_state::desert(machine_config &config)
 	ioboard.an_callback<0>().set_ioport("STEER");
 	ioboard.an_callback<1>().set_ioport("ACCEL");
 	ioboard.an_callback<2>().set_ioport("BRAKE");
-	ioboard.output_callback().set(FUNC(model2_state::lamp_output_w));
+	ioboard.output_callback().set(FUNC(model2o_state::lamp_output_w));
 }
 
 void model2o_state::vcop(machine_config &config)
@@ -2725,7 +2717,7 @@ void model2o_state::vcop(machine_config &config)
 	ioboard.in_callback<0>().set_ioport("IN0");
 	ioboard.in_callback<1>().set_ioport("IN1");
 	ioboard.in_callback<2>().set_ioport("IN2");
-	ioboard.output_callback().set(FUNC(model2_state::lamp_output_w));
+	ioboard.output_callback().set(FUNC(model2o_state::lamp_output_w));
 	ioboard.set_lightgun_p1x_tag("P1_X");
 	ioboard.set_lightgun_p1y_tag("P1_Y");
 	ioboard.set_lightgun_p2x_tag("P2_X");
@@ -2759,7 +2751,7 @@ void model2a_state::model2a(machine_config &config)
 	io.in_pd_callback().set_ioport("IN2");
 	io.in_pg_callback().set_ioport("SW");
 	io.out_pe_callback().set([this] (u8 data) { m_billboard->write(data); });
-	io.out_pf_callback().set(FUNC(model2_state::lamp_output_w));
+	io.out_pf_callback().set(FUNC(model2a_state::lamp_output_w));
 
 	model2_timers(config);
 	model2_screen(config);
@@ -2812,10 +2804,12 @@ void model2a_state::srallyc(machine_config &config)
 
 	sega_315_5649_device &io(*subdevice<sega_315_5649_device>("io"));
 	io.out_pe_callback().set(FUNC(model2a_state::drive_board_w));
-	io.out_pf_callback().set(FUNC(model2_state::lamp_output_w));
+	io.out_pf_callback().set(FUNC(model2a_state::lamp_output_w));
 	io.an_port_callback<0>().set_ioport("STEER");
 	io.an_port_callback<1>().set_ioport("ACCEL");
 	io.an_port_callback<2>().set_ioport("BRAKE");
+
+	HSHIFT_HELPER(config, m_gears);
 }
 
 void model2a_state::vcop2(machine_config &config)
@@ -2898,7 +2892,7 @@ void model2b_state::model2b(machine_config &config)
 	io.in_pd_callback().set_ioport("IN2");
 	io.in_pg_callback().set_ioport("SW");
 	io.out_pe_callback().set([this] (u8 data) { m_billboard->write(data); });
-	io.out_pf_callback().set(FUNC(model2_state::lamp_output_w));
+	io.out_pf_callback().set(FUNC(model2b_state::lamp_output_w));
 
 	model2_timers(config);
 	model2_screen(config);
@@ -3045,7 +3039,7 @@ void model2c_state::model2c(machine_config &config)
 	io.in_pc_callback().set_ioport("IN1");
 	io.in_pd_callback().set_ioport("IN2");
 	io.in_pg_callback().set_ioport("SW");
-	io.out_pf_callback().set(FUNC(model2_state::lamp_output_w));
+	io.out_pf_callback().set(FUNC(model2c_state::lamp_output_w));
 
 	model2_timers(config);
 	model2_screen(config);
@@ -3068,7 +3062,7 @@ void model2c_state::stcc(machine_config &config)
 	model2c(config);
 
 	sega_315_5649_device &io(*subdevice<sega_315_5649_device>("io"));
-	io.out_pf_callback().set(FUNC(model2_state::lamp_output_w));
+	io.out_pf_callback().set(FUNC(model2c_state::lamp_output_w));
 	io.an_port_callback<0>().set_ioport("STEER");
 	io.an_port_callback<1>().set_ioport("ACCEL");
 	io.an_port_callback<2>().set_ioport("BRAKE");
@@ -3126,7 +3120,7 @@ void model2c_state::overrev2c(machine_config &config)
 	model2c(config);
 
 	sega_315_5649_device &io(*subdevice<sega_315_5649_device>("io"));
-	io.out_pf_callback().set(FUNC(model2_state::lamp_output_w));
+	io.out_pf_callback().set(FUNC(model2c_state::lamp_output_w));
 	io.an_port_callback<0>().set_ioport("STEER");
 	io.an_port_callback<1>().set_ioport("ACCEL");
 	io.an_port_callback<2>().set_ioport("BRAKE");

@@ -679,8 +679,8 @@ void tmp95c061_device::tlcs900_change_tff(int which, int change)
 }
 
 
-// 8-bit timer prescaler taps, as the original core has always had them, and
-// as tmp95c063 still has them.  Taking the databook's phiT1 = fc/8 literally
+// 8-bit timer prescaler taps, as the original core has always had them
+// (tmp95c063 uses the databook's).  Taking the databook's phiT1 = fc/8 literally
 // puts all four four bits lower, which runs every 8-bit timer sixteen times
 // faster and garbles ngp/ngpc music -- do not change these without testing
 // the machines that use this CPU.

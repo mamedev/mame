@@ -195,6 +195,9 @@ void upd7227_device::cs_w(int state)
 		m_bits = 0;
 
 	m_cs = state;
+
+	if (m_cs)
+		m_so = 1;
 }
 
 
@@ -205,6 +208,9 @@ void upd7227_device::cs_w(int state)
 void upd7227_device::cd_w(int state)
 {
 	m_cd = state;
+
+	if (m_cd)
+		m_so = 1;
 }
 
 
@@ -214,6 +220,9 @@ void upd7227_device::cd_w(int state)
 
 void upd7227_device::sck_w(int state)
 {
+	if (!m_cs && m_sck && !state && !m_cd && (m_mode == CMD_SRM))
+		m_so = BIT(space().read_byte(m_pa), 7 - m_bits);
+
 	if (!m_cs && !m_sck && state)
 	{
 		m_data = (m_data >> 1) | (m_si << 7);

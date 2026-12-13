@@ -37,6 +37,7 @@ enum mn10200_flag
 
 
 DEFINE_DEVICE_TYPE(MN1020012A, mn1020012a_device, "mn1020012a", "Panasonic MN1020012A")
+DEFINE_DEVICE_TYPE(MN1020819, mn1020819_device, "mn1020819", "Panasonic MN1020819")
 
 // internal memory maps
 void mn10200_device::mn1020012a_internal_map(address_map &map)
@@ -44,10 +45,17 @@ void mn10200_device::mn1020012a_internal_map(address_map &map)
 	map(0x00fc00, 0x00ffff).rw(FUNC(mn10200_device::io_control_r), FUNC(mn10200_device::io_control_w));
 }
 
+void mn10200_device::mn1020819_internal_map(address_map &map)
+{
+	mn1020012a_internal_map(map);
+	map(0x00f000, 0x00fbff).ram();
+	map(0x080000, 0x08ffff).rom().region(DEVICE_SELF, 0);
+}
 
-mn10200_device::mn10200_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, address_map_constructor program)
+mn10200_device::mn10200_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, address_map_constructor program, uint8_t port3_mask)
 	: cpu_device(mconfig, type, tag, owner, clock)
 	, m_program_config("program", ENDIANNESS_LITTLE, 16, 24, 0, program), m_program(nullptr)
+	, m_port3_mask(port3_mask)
 	, m_read_port(*this, 0xff)
 	, m_write_port(*this)
 	, m_cycles(0), m_pc(0), m_psw(0), m_mdr(0), m_nmicr(0), m_iagr(0)
@@ -56,8 +64,13 @@ mn10200_device::mn10200_device(const machine_config &mconfig, device_type type, 
 
 // device definitions
 mn1020012a_device::mn1020012a_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: mn10200_device(mconfig, MN1020012A, tag, owner, clock, address_map_constructor(FUNC(mn1020012a_device::mn1020012a_internal_map), this))
+	: mn10200_device(mconfig, MN1020012A, tag, owner, clock, address_map_constructor(FUNC(mn1020012a_device::mn1020012a_internal_map), this), 0x1f)
 { }
+
+mn1020819_device::mn1020819_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: mn10200_device(mconfig, MN1020819, tag, owner, clock, address_map_constructor(FUNC(mn1020819_device::mn1020819_internal_map), this), 0xff)
+{
+}
 
 
 device_memory_interface::space_config_vector mn10200_device::memory_space_config() const
@@ -160,6 +173,9 @@ void mn10200_device::device_start()
 		save_item(NAME(m_simple_timer[i].base), i);
 		save_item(NAME(m_simple_timer[i].cur), i);
 	}
+
+	m_tmio = 0;
+	save_item(NAME(m_tmio));
 
 	for (int i = 0; i < MN10200_NUM_PRESCALERS; i++)
 	{
@@ -344,6 +360,12 @@ void mn10200_device::check_ext_irq()
 
 void mn10200_device::execute_set_input(int irqnum, int state)
 {
+	if (irqnum >= MN10200_TM0IO)
+	{
+		timer_io_w(irqnum - MN10200_TM0IO, state);
+		return;
+	}
+
 	// take an external IRQ
 	assert(((uint32_t)irqnum) < MN10200_MAX_EXT_IRQ);
 
@@ -420,9 +442,29 @@ int mn10200_device::timer_tick_simple(int tmr)
 	}
 }
 
+void mn10200_device::timer_io_w(int tmr, int state)
+{
+	assert(((uint32_t)tmr) < MN10200_NUM_TIMERS_8BIT);
+
+	// the active edge is assumed
+	const bool edge = state && !BIT(m_tmio, tmr);
+	m_tmio = (m_tmio & ~(1 << tmr)) | ((state ? 1 : 0) << tmr);
+
+	// enabled, and source is the external pin?
+	if (edge && (m_simple_timer[tmr].mode & 0x83) == 0x80)
+	{
+		// did it underflow?
+		if (--m_simple_timer[tmr].cur == 0xff)
+		{
+			if (timer_tick_simple(tmr) != 2)
+				m_simple_timer[tmr].cur = m_simple_timer[tmr].base;
+		}
+	}
+}
+
 void mn10200_device::refresh_timer(int tmr)
 {
-	// 0: external pin
+	// 0: external pin (handled elsewhere)
 	// 1: cascaded (handled elsewhere)
 	// 2: prescaler 0
 	// 3: prescaler 1
@@ -2084,8 +2126,8 @@ void mn10200_device::io_control_w(offs_t offset, uint8_t data)
 			m_write_port[2](MN10200_PORT2, m_port[2].out | (m_port[2].dir ^ 0x0f), 0xff);
 			break;
 		case 0x3c3:
-			m_port[3].out = data & 0x1f;
-			m_write_port[3](MN10200_PORT3, m_port[3].out | (m_port[3].dir ^ 0x1f), 0xff);
+			m_port[3].out = data & m_port3_mask;
+			m_write_port[3](MN10200_PORT3, m_port[3].out | (m_port[3].dir ^ m_port3_mask), 0xff);
 			break;
 
 		// directions (0=input, 1=output)
@@ -2099,7 +2141,7 @@ void mn10200_device::io_control_w(offs_t offset, uint8_t data)
 			m_port[2].dir = data & 0x0f;
 			break;
 		case 0x3e3:
-			m_port[3].dir = data & 0x1f;
+			m_port[3].dir = data & m_port3_mask;
 			break;
 
 		// port 3 output mode
@@ -2222,7 +2264,7 @@ uint8_t mn10200_device::io_control_r(offs_t offset)
 		case 0x3d2:
 			return (m_read_port[2](MN10200_PORT2, 0xff) & 0x0f) | m_port[2].dir;
 		case 0x3d3:
-			return (m_read_port[3](MN10200_PORT3, 0xff) & 0x1f) | m_port[3].dir;
+			return (m_read_port[3](MN10200_PORT3, 0xff) & m_port3_mask) | m_port[3].dir;
 
 		// directions (0=input, 1=output)
 		case 0x3e0:

@@ -29,7 +29,10 @@ enum
 	MN10200_IRQ2,
 	MN10200_IRQ3,
 
-	MN10200_MAX_EXT_IRQ
+	MN10200_MAX_EXT_IRQ,
+
+	// 8-bit timer count inputs, add the timer number
+	MN10200_TM0IO = MN10200_MAX_EXT_IRQ
 };
 
 
@@ -43,6 +46,7 @@ public:
 	uint8_t io_control_r(offs_t offset);
 	void io_control_w(offs_t offset, uint8_t data);
 
+	void mn1020819_internal_map(address_map &map) ATTR_COLD;
 	void mn1020012a_internal_map(address_map &map) ATTR_COLD;
 protected:
 	static constexpr unsigned MN10200_NUM_PRESCALERS = 2;
@@ -51,7 +55,7 @@ protected:
 
 
 	// construction/destruction
-	mn10200_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, address_map_constructor program);
+	mn10200_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, address_map_constructor program, uint8_t port3_mask);
 
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
@@ -79,6 +83,7 @@ private:
 	address_space *m_program;
 
 	// i/o handlers
+	const uint8_t m_port3_mask;
 	devcb_read8::array<5> m_read_port;
 	devcb_write8::array<5> m_write_port;
 
@@ -109,6 +114,7 @@ private:
 	void refresh_timer(int tmr);
 	void refresh_all_timers();
 	int timer_tick_simple(int tmr);
+	void timer_io_w(int tmr, int state);
 	TIMER_CALLBACK_MEMBER( simple_timer_cb );
 
 	attotime m_sysclock_base;
@@ -120,6 +126,7 @@ private:
 		uint8_t base;
 		uint8_t cur;
 	} m_simple_timer[MN10200_NUM_TIMERS_8BIT];
+	uint16_t m_tmio;
 
 	struct
 	{
@@ -191,8 +198,13 @@ public:
 	mn1020012a_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 };
 
+class mn1020819_device : public mn10200_device
+{
+public:
+	mn1020819_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+};
 
-
+DECLARE_DEVICE_TYPE(MN1020819, mn1020819_device)
 DECLARE_DEVICE_TYPE(MN1020012A, mn1020012a_device)
 
 
