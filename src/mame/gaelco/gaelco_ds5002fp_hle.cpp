@@ -42,11 +42,34 @@
     works on the shared RAM, so the simulation accesses it at the program's
     machine cycles.
 
+    Quick Shots
+
+    The DS5002FP only keeps the gun calibration, the settings and the high
+    scores. The 68000 talks to it like Target Hits does, except that it
+    sends 0x0001 instead of 0xea01 to start, so the simulation follows the
+    Target Hits program with that change. MOVX space:
+
+    0x8001       store the calibration and the settings
+    0x8006       0x0001 from the 68000 (word): the MCU answers 0xa53e and
+                 restores the calibration and the settings, and only then
+                 starts taking commands
+    0x8009       power failure
+    0x800e-8011  gun 1 calibration
+    0x8016-8019  gun 2 calibration
+    0x84ea-84eb  settings
+    0x84ec-884b  high scores
+    0x884d       restore the high scores, if their sum matches
+    0x884f       store the high scores
+
+    The Target Hits program also runs part of the game logic when 0x801b
+    is set, which Quick Shots doesn't do.
+
 ***************************************************************************/
 
 #include "emu.h"
 #include "gaelco_ds5002fp_hle.h"
 
+#include <algorithm>
 #include <utility>
 
 
@@ -77,6 +100,7 @@ constexpr offs_t HANDSHAKE = 0xff7c;
 
 
 DEFINE_DEVICE_TYPE(GAELCO_ALIGHUNT_HLE, gaelco_alighunt_hle_device, "gaelco_alighunt_hle", "Gaelco Alligator Hunt DS5002FP (HLE)")
+DEFINE_DEVICE_TYPE(GAELCO_QUICKSHTS_HLE, gaelco_quickshts_hle_device, "gaelco_quickshts_hle", "Gaelco Quick Shots DS5002FP (HLE)")
 
 
 gaelco_alighunt_hle_device::gaelco_alighunt_hle_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
@@ -519,4 +543,172 @@ u8 gaelco_alighunt_hle_device::scores_sum() const
 	for (int i = 0; i < 0x20; i++)
 		sum += m_scores[i];
 	return ~sum;
+}
+
+
+gaelco_quickshts_hle_device::gaelco_quickshts_hle_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
+	device_t(mconfig, GAELCO_QUICKSHTS_HLE, tag, owner, clock),
+	device_memory_interface(mconfig, *this),
+	m_hostmem_config("hostmem", ENDIANNESS_BIG, 8, 16),
+	m_nvram(*this, "nvram")
+{
+}
+
+void gaelco_quickshts_hle_device::device_add_mconfig(machine_config &config)
+{
+	NVRAM(config, m_nvram, nvram_device::DEFAULT_ALL_0);
+}
+
+void gaelco_quickshts_hle_device::device_start()
+{
+	space(0).specific(m_hostmem);
+	m_nvram->set_base(m_data, sizeof(m_data));
+
+	m_timer = timer_alloc(FUNC(gaelco_quickshts_hle_device::tick), this);
+
+	save_item(NAME(m_data));
+	save_item(NAME(m_phase));
+	save_item(NAME(m_ready));
+}
+
+void gaelco_quickshts_hle_device::device_reset()
+{
+	m_ready = false;
+	m_hostmem.write_byte(POWER_FAIL, 0);
+
+	// the program sets the defaults when the signature is missing
+	bool const initialised = (m_data[SIGNATURE] == 0xa5) && (m_data[SIGNATURE + 1] == 0xeb);
+	if (!initialised)
+	{
+		std::fill_n(&m_data[CALIBRATION], 8, 0x00);
+		std::fill_n(&m_data[SETTINGS], 2, 0xff);
+		m_data[SIGNATURE] = 0xa5;
+		m_data[SIGNATURE + 1] = 0xeb;
+	}
+	next(PHASE_HANDSHAKE, initialised ? 64 : 82);
+}
+
+device_memory_interface::space_config_vector gaelco_quickshts_hle_device::memory_space_config() const
+{
+	return space_config_vector{ std::make_pair(0, &m_hostmem_config) };
+}
+
+TIMER_CALLBACK_MEMBER(gaelco_quickshts_hle_device::tick)
+{
+	switch (m_phase)
+	{
+	case PHASE_HANDSHAKE: handshake(); break;
+	case PHASE_ANSWER:    answer(); break;
+	case PHASE_COMMANDS:  commands(); break;
+	case PHASE_RESTORE:   restore_scores(); break;
+	}
+}
+
+// the cycles are the program's machine cycles to its next step
+void gaelco_quickshts_hle_device::next(u8 phase, u32 cycles)
+{
+	m_phase = phase;
+	m_timer->adjust(clocks_to_attotime(u64(cycles) * 12));
+}
+
+void gaelco_quickshts_hle_device::handshake()
+{
+	// compared a byte at a time
+	u8 const high = m_hostmem.read_byte(HANDSHAKE);
+	if (!high && (m_hostmem.read_byte(HANDSHAKE + 1) == 0x01))
+	{
+		m_ready = true;
+		next(PHASE_ANSWER, 15);
+	}
+	else if (!m_ready)
+	{
+		next(PHASE_HANDSHAKE, high ? 9 : 15);
+	}
+	else
+	{
+		next(PHASE_COMMANDS, high ? 27 : 33);
+	}
+}
+
+void gaelco_quickshts_hle_device::answer()
+{
+	// written at once (the program takes the next 55 cycles)
+	m_hostmem.write_word(HANDSHAKE, 0xa53e);
+	for (offs_t i = 0; i < 4; i++)
+	{
+		m_hostmem.write_byte(HOST_CALIBRATION1 + i, m_data[CALIBRATION + i]);
+		m_hostmem.write_byte(HOST_CALIBRATION2 + i, m_data[CALIBRATION + 4 + i]);
+	}
+	m_hostmem.write_byte(HOST_SETTINGS, m_data[SETTINGS]);
+	m_hostmem.write_byte(HOST_SETTINGS + 1, m_data[SETTINGS + 1]);
+	next(PHASE_COMMANDS, 80);
+}
+
+void gaelco_quickshts_hle_device::commands()
+{
+	u32 cycles = 0;
+
+	if (m_hostmem.read_byte(SAVE_SETTINGS) == 0x01)
+	{
+		m_hostmem.write_byte(SAVE_SETTINGS, 0);
+		for (offs_t i = 0; i < 4; i++)
+		{
+			m_data[CALIBRATION + i] = m_hostmem.read_byte(HOST_CALIBRATION1 + i);
+			m_data[CALIBRATION + 4 + i] = m_hostmem.read_byte(HOST_CALIBRATION2 + i);
+		}
+		m_data[SETTINGS] = m_hostmem.read_byte(HOST_SETTINGS);
+		m_data[SETTINGS + 1] = m_hostmem.read_byte(HOST_SETTINGS + 1);
+		cycles += 53;
+	}
+
+	if (m_hostmem.read_byte(SAVE_SCORES) == 0x01)
+	{
+		// read at once (the program takes the next 22444 cycles)
+		m_hostmem.write_byte(SAVE_SCORES, 0);
+		for (offs_t i = 0; i < SCORES_SIZE; i++)
+			m_data[SCORES + i] = m_hostmem.read_byte(HOST_SCORES + i);
+		u16 const sum = scores_sum();
+		m_data[SUM] = u8(sum);
+		m_data[SUM + 1] = u8(sum >> 8);
+		cycles += 32893;
+	}
+
+	if (m_hostmem.read_byte(RESTORE_SCORES) == 0x01)
+	{
+		m_hostmem.write_byte(RESTORE_SCORES, 0);
+
+		// compared a byte at a time
+		u16 const sum = scores_sum();
+		if (m_data[SUM] != u8(sum))
+		{
+			cycles += 10397;
+		}
+		else if (m_data[SUM + 1] != u8(sum >> 8))
+		{
+			cycles += 10403;
+		}
+		else
+		{
+			next(PHASE_RESTORE, cycles + 10451);
+			return;
+		}
+	}
+
+	next(PHASE_HANDSHAKE, cycles + 28);
+}
+
+void gaelco_quickshts_hle_device::restore_scores()
+{
+	// written at once (the program takes the next 22444 cycles)
+	for (offs_t i = 0; i < SCORES_SIZE; i++)
+		m_hostmem.write_byte(HOST_SCORES + i, m_data[SCORES + i]);
+	next(PHASE_HANDSHAKE, 22470);
+}
+
+u16 gaelco_quickshts_hle_device::scores_sum() const
+{
+	u16 sum = 0;
+	for (offs_t i = 0; i < SCORES_SIZE; i++)
+		sum += u8(m_data[SCORES + i] + 3);
+	return sum;
 }
