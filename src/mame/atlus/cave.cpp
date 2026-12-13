@@ -175,7 +175,7 @@ INTERRUPT_GEN_MEMBER(ppsatan_state::interrupt_ppsatan)
     guwange     0           0 -> vblank + 6,4   1 -> + 6,4  2 must be 0     read sound
     mazinger    0           0 -> vblank + 4     rest -> scroll + 6
 
-    Read back on an ESP Ra.De. board (013 sprite chip):
+    Read back on an ESP Ra.De. board (013 sprite chip), tested by TwistedSymphony:
     - only the first word holds the causes, the other three words read 0xffff
     - the unused upper bits of the first word read 1
     - bit 0 (vblank) stays low until the word at +4 is read, reading the first word does not clear it
