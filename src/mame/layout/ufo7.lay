@@ -9,16 +9,9 @@ Derived from ufo21.lay: grey panel and three buttons per player.
 	<element name="black"><rect><color red="0" green="0" blue="0" /></rect></element>
 	<element name="gray"><rect><color red="0.6" green="0.6" blue="0.6" /></rect></element>
 	<element name="ufo"><text string="~UFO~" /></element>
-	<element name="text0"><text string="X:" align="1" /></element>
-	<element name="text1"><text string="Y:" align="1" /></element>
-	<element name="text2"><text string="Z:" align="1" /></element>
-	<element name="text3"><text string="C:" align="1" /></element>
 
 	<element name="digit" defstate="0">
 		<led7seg><color red="1" green="0.3" blue="0.2" /></led7seg>
-	</element>
-	<element name="counter" defstate="0">
-		<simplecounter digits="3" align="1"><color red="0.95" green="0.95" blue="0.95" /></simplecounter>
 	</element>
 
 	<repeat count="3">
@@ -57,24 +50,6 @@ Derived from ufo21.lay: grey panel and three buttons per player.
 			<param name="dx" start="61" increment="68" />
 			<element ref="black"><bounds x="~x~" y="70" width="12" height="17" /></element>
 			<element name="digit~n~" ref="digit"><bounds x="~dx~" y="71" width="10" height="15" /></element>
-		</repeat>
-
-		<!-- position counters -->
-		<repeat count="4">
-			<param name="n" start="0" increment="1" />
-			<param name="m" start="4" increment="1" />
-			<param name="y" start="5" increment="5" />
-
-			<element ref="text~n~">
-				<bounds x="5" y="~y~" width="10" height="4" />
-				<color red="0.85" green="0.85" blue="0.85" />
-			</element>
-			<element ref="text~n~">
-				<bounds x="105" y="~y~" width="10" height="4" />
-				<color red="0.85" green="0.85" blue="0.85" />
-			</element>
-			<element name="counter~n~" ref="counter"><bounds x="12" y="~y~" width="20" height="4" /></element>
-			<element name="counter~m~" ref="counter"><bounds x="112" y="~y~" width="20" height="4" /></element>
 		</repeat>
 
 		<element ref="ufo">
