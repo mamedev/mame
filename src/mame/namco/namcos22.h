@@ -353,6 +353,8 @@ protected:
 	void handle_coinage(u16 flags);
 	void handle_cybrcomm_io();
 	void pdp_handle_commands(u16 offs);
+	void pdp_scatter(u16 &offs);
+	void pdp_polygonram_written(offs_t offset);
 	inline u32 pdp_polygonram_read(offs_t offs) { return m_polygonram[offs & 0x7fff]; }
 	inline void pdp_polygonram_write(offs_t offs, u32 data) { m_polygonram[offs & 0x7fff] = data; }
 	void point_write(offs_t offs, u32 data);
@@ -515,6 +517,10 @@ protected:
 	bool m_render_refresh = false;
 	u64 m_pdp_frame = 0;
 	u16 m_pdp_base = 0;
+	bool m_pdp_waiting = false; // waiting on a "goto self" until it's changed
+	u16 m_pdp_wait_at = 0;
+	bool m_pdp_running = false;
+	u32 m_pdp_table = 0; // command 0xfff8: point address of the table for 0xfff9
 };
 
 class namcos22s_state : public namcos22_state

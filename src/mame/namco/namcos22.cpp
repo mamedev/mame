@@ -46,7 +46,6 @@ TODO:
   + what is the high bit in spot_factor for? not used anywhere
   + high bits in spot_data are unknown, maybe blend mode
   + testmode looks wrong, spot_data high bits is 0 here (2 in dirtdash)
-- PDP command 0xfff9, used in alpinr2b to modify titlescreen logo animation in pointram (should show a snow melting effect)
 - alpha blended sprite/poly with priority over alpha blended text doesn't work right
 - ss22 poly/sprite alpha is probably more limited than currently emulated, not supporting stacked layers
   + airco22 attract mode, see-through plane looks weird (they probably meant to just darken it)
@@ -1522,6 +1521,7 @@ void namcos22_state::namcos22_dspram_w(offs_t offset, u32 data, u32 mem_mask)
 		data = signed24(data); // !
 	}
 	COMBINE_DATA(&m_polygonram[offset]);
+	pdp_polygonram_written(offset);
 }
 
 
@@ -2015,6 +2015,7 @@ void namcos22_state::namcos22_dspram16_w(offs_t offset, u16 data, u16 mem_mask)
 	}
 
 	m_polygonram[offset] = hi << 16 | lo;
+	pdp_polygonram_written(offset);
 }
 
 void namcos22_state::namcos22_dspram16_bank_w(offs_t offset, u16 data, u16 mem_mask)
@@ -2120,9 +2121,17 @@ u16 namcos22_state::pdp_begin_r()
 	return 0;
 }
 
+/*
+    The master DSP adds to the display list while the PDP is going through it: it ends
+    what it has written with a "goto self", where the PDP waits until the DSP changes
+    that goto to go on (pdp_polygonram_written). The render commands are skipped here,
+    they're handled in simulate_slavedsp.
+*/
 void namcos22_state::pdp_handle_commands(u16 offs)
 {
-	for (;;)
+	m_pdp_waiting = false;
+	m_pdp_running = true;
+	for (int guard = 0; guard < 0x8000; guard++)
 	{
 		offs &= 0x7fff;
 		const u16 start = offs;
@@ -2165,14 +2174,14 @@ void namcos22_state::pdp_handle_commands(u16 offs)
 				break;
 
 			case 0xfff8:
-				// unknown
-				data = pdp_polygonram_read(offs++); // address probably, whatfor?
+				// point address of the table for 0xfff9
+				m_pdp_table = pdp_polygonram_read(offs++) & 0xffffff;
 				break;
 
 			case 0xfff9:
-				// unknown, modify pointram somehow?
-				logerror("unknown PDP cmd=0x%04x, offs=0x%x\n", cmd, 4 * (offs - 1));
-				return;
+				// vertices, each written to every place it's used in pointram
+				pdp_scatter(offs);
+				break;
 
 			case 0xfffa:
 				// read block from point ram
@@ -2230,17 +2239,81 @@ void namcos22_state::pdp_handle_commands(u16 offs)
 				offs = pdp_polygonram_read(offs) & 0x7fff;
 				if (offs == start)
 				{
-					// MAME will get stuck with a "goto self", so bail out
-					// in reality, the cpu can overwrite this address or retrigger pdp_begin
+					// wait here until the goto is changed (or pdp_begin is retriggered)
+					m_pdp_waiting = true;
+					m_pdp_wait_at = start;
+					m_pdp_running = false;
 					return;
 				}
 				break;
 
 			default:
+			{
+				// render command (code, length, data): skipped
+				const u16 len = pdp_polygonram_read(offs) & 0xffff;
+				if (cmd < 0xfff0 && (len == 0x15 || len == 0x10 || len == 0x0a || len == 0x0d))
+				{
+					offs += 1 + len;
+					break;
+				}
 				logerror("unknown PDP cmd=0x%04x, offs=0x%x\n", cmd, 4 * (offs - 1));
+				m_pdp_running = false;
 				return;
+			}
 		}
 	}
+	m_pdp_running = false;
+}
+
+/*
+    Command 0xfff9 (alpinr2b titlescreen: the logo morphing between two meshes, the
+    master DSP blends them): 0xfff9, fields (bits 0-3, and again in 4-7), count, then
+    that many vertices. For each field, a vertex has: bit 0, 1 word (brightness);
+    bit 1, 2 words (u, v); bit 2, 3 words (x, y, z); bit 3, 3 words.
+    The table from command 0xfff8 has for each vertex the number of places it's used,
+    then for each field that many pointram addresses (a quad's word holding the
+    corner's brightness, its u and v, its x y z).
+*/
+void namcos22_state::pdp_scatter(u16 &offs)
+{
+	static const int field_words[4] = { 1, 2, 3, 3 };
+	const u32 fields = pdp_polygonram_read(offs++) & 0xf;
+	u32 count = pdp_polygonram_read(offs++) & 0xffff;
+	while (count--)
+	{
+		const u32 uses = point_read(m_pdp_table++) & 0xffff;
+		for (int f = 0; f < 4; f++)
+		{
+			if (!BIT(fields, f))
+				continue;
+			for (u32 i = 0; i < uses; i++)
+			{
+				const u32 dst = point_read(m_pdp_table++);
+				for (int w = 0; w < field_words[f]; w++)
+				{
+					const u32 value = pdp_polygonram_read(offs + w) & 0xffff;
+					const u32 old = point_read(dst + w) & 0xffffff;
+					if (f == 0) // brightness: bits 16-23
+						point_write(dst, (old & 0x00ffff) | (value & 0xff) << 16);
+					else if (f == 1) // u, v: bits 0-15
+						point_write(dst + w, (old & 0xff0000) | value);
+					else
+						point_write(dst + w, s16(value));
+				}
+			}
+			offs += field_words[f];
+		}
+	}
+}
+
+void namcos22_state::pdp_polygonram_written(offs_t offset)
+{
+	// the PDP goes on if it was waiting on this goto, and it now goes somewhere else
+	offset &= 0x7fff;
+	if (!m_is_ss22 || !m_pdp_waiting || m_pdp_running || offset != ((m_pdp_wait_at + 1) & 0x7fff))
+		return;
+	if ((m_polygonram[offset] & 0x7fff) != m_pdp_wait_at)
+		pdp_handle_commands(m_pdp_wait_at);
 }
 
 u16 namcos22_state::dsp_hold_signal_r()
@@ -3654,6 +3727,9 @@ void namcos22_state::machine_reset()
 	master_enable(false);
 	slave_enable(false);
 	m_dsp_irq_enabled = false;
+	m_pdp_waiting = false;
+	m_pdp_running = false;
+	m_pdp_table = 0;
 
 	m_mcu->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
 }
@@ -3744,6 +3820,9 @@ void namcos22_state::machine_start()
 	save_item(NAME(m_render_refresh));
 	save_item(NAME(m_pdp_frame));
 	save_item(NAME(m_pdp_base));
+	save_item(NAME(m_pdp_waiting));
+	save_item(NAME(m_pdp_wait_at));
+	save_item(NAME(m_pdp_table));
 }
 
 void namcos22s_state::machine_start()
