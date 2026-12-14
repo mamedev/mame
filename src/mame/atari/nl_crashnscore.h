@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:Andrei I. Holub
+// copyright-holders:Adam Bousley, Andrei I. Holub
 #ifndef MAME_ATARI_NL_CRASHNSCORE_H
 #define MAME_ATARI_NL_CRASHNSCORE_H
 

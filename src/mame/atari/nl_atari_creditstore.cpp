@@ -25,6 +25,7 @@
  */
 
 #include "nl_atari_creditstore.h"
+#include "nl_atari_timer.h"
 
 #include "netlist/nl_base.h"
 #include "netlist/nl_factory.h"
@@ -117,12 +118,7 @@ namespace {
 		// schedules the due tick, replacing any previous one still queued
 		void arm(netlist_time_ext at) noexcept
 		{
-			gsl_Expects(at > exec().time());
-			const auto dt(netlist_time::internal_type((at - exec().time()).as_raw()));
-			const netlist_sig_t cur(m_T_I());
-			if (m_T.net().is_queued())
-				m_T.push(cur, netlist_time::zero());
-			m_T.push(cur ^ 1, netlist_time::from_raw(dt));
+			atari_ttl::arm_loopback(m_T, m_T_I, exec().time(), at);
 		}
 
 		logic_input_t m_COIN;

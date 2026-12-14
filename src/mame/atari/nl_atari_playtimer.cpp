@@ -30,11 +30,13 @@
  */
 
 #include "nl_atari_playtimer.h"
+#include "nl_atari_timer.h"
 
 #include "netlist/nl_base.h"
 #include "netlist/nl_factory.h"
 #include "netlist/nl_setup.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace netlist::devices {
@@ -60,6 +62,8 @@ namespace {
 		, m_in_reset(*this, "m_in_reset", false)
 		, m_from_zero(*this, "m_from_zero", true)
 		, m_pending_at(*this, "m_pending_at", netlist_time_ext())
+		, m_r_chg(*this, "m_r_chg", 0.0)
+		, m_r_dis(*this, "m_r_dis", 0.0)
 		, m_power_pins(*this)
 		{
 			connect("T", "T_I");
@@ -80,16 +84,40 @@ namespace {
 					" RPOT, VD and VDIS not negative, RPOT_DIS within RPOT, POS within 0..1"
 					" and VDIS below the trigger level\n");
 			}
+
+			const double new_r_chg(charge_r());
+			const double new_r_dis(discharge_r());
+			const double old_r_chg(m_r_chg());
+			const double old_r_dis(m_r_dis());
+			m_r_chg = new_r_chg;
+			m_r_dis = new_r_dis;
+
+			// If a charge or discharge period is already in progress, keep the
+			// capacitor's present charge and scale the remaining time by the
+			// new/old RC resistance ratio. Leave the 100 ns reset-release delay
+			// (!m_high && m_from_zero) untouched.
+			const netlist_time_ext now(exec().time());
+			if (!m_in_reset() && m_pending_at() > now && (m_high() || !m_from_zero()))
+			{
+				const double old_r(m_high() ? old_r_chg : old_r_dis);
+				const double new_r(m_high() ? new_r_chg : new_r_dis);
+				if (old_r > 0.0 && new_r != old_r)
+				{
+					const double rem((m_pending_at() - now).as_double() * (new_r / old_r));
+					const netlist_time dt(std::max(netlist_time::from_raw(1), netlist_time::from_double(rem)));
+					arm(now + dt);
+				}
+			}
 		}
 
 		NETLIB_RESETI()
 		{
-			update_param();
 			m_high = 1;
 			m_in_reset = false;
 			m_from_zero = true;
 			m_pending_at = netlist_time_ext();
 			m_Q.initial(1);
+			update_param();
 		}
 
 		// The end of a period, and once at the startup sweep of the netlist
@@ -159,32 +187,28 @@ namespace {
 		// the part of the pot in the circuit (POS in 0..1)
 		double pot() const noexcept { return double(m_RPOT()) * double(m_POS()); }
 
+		double charge_r() const noexcept { return double(m_RA()) + double(m_RB()) + pot(); }
+		double discharge_r() const noexcept { return double(m_RB()) + double(m_RPOT_DIS()) * double(m_POS()); }
+
 		// the time C charges from the level v0 up to the threshold
 		netlist_time charge_time(double v0) const noexcept
 		{
-			const double r(double(m_RA()) + double(m_RB()) + pot());
-			return netlist_time::from_double(r * double(m_C())
+			return netlist_time::from_double(charge_r() * double(m_C())
 				* std::log((double(m_VCC()) - v0) / (double(m_VCC()) - threshold())));
 		}
 
 		// the time C discharges from the threshold down to the trigger level
 		netlist_time discharge_time() const noexcept
 		{
-			const double r(double(m_RB()) + double(m_RPOT_DIS()) * double(m_POS()));
-			return netlist_time::from_double(r * double(m_C())
+			return netlist_time::from_double(discharge_r() * double(m_C())
 				* std::log((threshold() - double(m_VDIS())) / (trigger_level() - double(m_VDIS()))));
 		}
 
 		// schedules the tick which ends the period running, replacing any still queued
 		void arm(netlist_time_ext at) noexcept
 		{
-			gsl_Expects(at > exec().time());
 			m_pending_at = at;
-			const auto dt(netlist_time::internal_type((at - exec().time()).as_raw()));
-			const netlist_sig_t cur(m_T_I());
-			if (m_T.net().is_queued())
-				m_T.push(cur, netlist_time::zero());
-			m_T.push(cur ^ 1, netlist_time::from_raw(dt));
+			atari_ttl::arm_loopback(m_T, m_T_I, exec().time(), at);
 		}
 
 		logic_input_t m_RESET;
@@ -209,6 +233,9 @@ namespace {
 		state_var<bool> m_from_zero;
 		// the time of the tick which ends the period running
 		state_var<netlist_time_ext> m_pending_at;
+		// active charge/discharge resistances used to schedule m_pending_at
+		state_var<double> m_r_chg;
+		state_var<double> m_r_dis;
 
 		nld_power_pins m_power_pins;
 	};

@@ -24,7 +24,7 @@
  *  timestamps and spends time on a count only when it can reach the
  *  picture:
  *
- *  - While G is high the outputs of the multiplexer are 0. The changes
+ *  - While G is high the multiplexer is disabled (Y is 0, YQ is 1). The changes
  *    of the PROM inputs are queued in a short list and the PROM is read
  *    lazily, in time order, its output changes stamped with the times
  *    they have in the discrete circuit. What is not due to be delivered
@@ -43,16 +43,17 @@
  *    inputs, of the PROM inputs and of the PROM and delay outputs at
  *    its timestamp.
  *
- *  The outputs are event-exact against the discrete chips, except for
- *  the pulses of RC0 between the windows: H1, the NAND of RC0 and RC2,
- *  does not change its output on them. RC1 only enables the third
- *  counter and is not delivered. The device does not sleep: its timer
- *  nets always have a listener.
+ *  The outputs match the discrete chain closely, except for the pulses
+ *  of RC0 between the windows (H1, the NAND of RC0 and RC2, does not
+ *  change its output on them) and the PROM strobe delay (tK2_EDGE is
+ *  15 ns, Signetics N82S115 tS typ, whereas MAME's discrete 82S115
+ *  uses 40 ns). RC1 only enables the third counter and is not
+ *  delivered. The device does not sleep: its timer nets always have a
+ *  listener.
  *
- *  The timing constants are those of the discrete models: counter
- *  20/27/36 ns, PROM 15 ns on a strobe edge (Signetics N82S115 tS typ)
- *  and 40 ns on an address change, delay CAP_DELAY (12 ns on Indy 4),
- *  multiplexer Y 33 ns and YQ 19/28 ns. LOAD1 and LOAD2 are the levels
+ *  The remaining timing constants match the discrete models: counter
+ *  20/27/36 ns, PROM 40 ns on an address change, delay CAP_DELAY
+ *  (12 ns on Indy 4), multiplexer Y 33 ns and YQ 19/28 ns. LOAD1 and LOAD2 are the levels
  *  strapped to the data inputs of the second and the third counter.
  *  A netlist may take CLK from the crystal instead of from the gates
  *  behind it (see nl_indy4.cpp and nl_crashnscore.cpp). CLK_DELAY (ns)
@@ -63,6 +64,7 @@
  */
 
 #include "nl_atari_carser.h"
+#include "nl_atari_timer.h"
 
 #include "netlist/nl_base.h"
 #include "netlist/nl_factory.h"
@@ -262,8 +264,9 @@ namespace {
 		NETLIB_HANDLERI(ev_tc)
 		{
 			const netlist_time_ext now(exec().time());
-			// a cleared chain does not listen to the clock
-			if (m_CLK.is_state(logic_t::STATE_INP_LH) && (m_t_edge.var() < now))
+			// qualify delayed edges with CLRQ so edges already in flight
+			// through the gate chain survive clear release
+			if (m_CLRQ() && !m_skip && (m_t_edge.var() < now))
 				live_edge(now);
 		}
 
@@ -301,16 +304,20 @@ namespace {
 			arm(m_TF, m_TF_I, now + m_t_clk_high);
 		}
 
-		// While the chain is cleared the clock is not listened to
+		// While the chain is cleared the clock is inactivated once its period
+		// is known; on release, any delayed edge still in flight through the
+		// CLK_DELAY gate chain is reconstructed from the clock lattice.
 		NETLIB_HANDLERI(clrq)
 		{
+			const netlist_time_ext now(exec().time());
 			if (m_skip)
-				wake_at(exec().time(), m_LOADQ());
+				wake_at(now, m_LOADQ());
 			if (!m_CLRQ())
 			{
-				// asynchronous clear
-				const netlist_time_ext now(exec().time());
-				m_CLK.inactivate();
+				// asynchronous clear: keep m_CLK active until the period is
+				// locked so delayed startup edges are never dropped
+				if (m_t_clk_delay == netlist_time::zero() || m_period_ok)
+					m_CLK.inactivate();
 				m_cnt0 = m_cnt1 = m_cnt2 = 0;
 				m_RC0.push(0, tRC);
 				m_RC2.push(0, tRC);
@@ -321,6 +328,25 @@ namespace {
 			else
 			{
 				m_CLK.activate_lh();
+				if (m_period_ok && m_period.var() != netlist_time_ext() && now >= m_t_edge.var())
+				{
+					const auto period_raw(m_period.var().as_raw());
+					const auto elapsed((now - m_t_edge.var()).as_raw());
+					const netlist_time_ext t_next(m_t_edge.var()
+						+ netlist_time_ext::from_raw(((elapsed / period_raw) + 1) * period_raw));
+					if (m_t_clk_delay != netlist_time::zero() && t_next - now <= m_t_clk_delay)
+					{
+						// source clock edge already fired while cleared and
+						// arrives after release
+						m_tc_at = t_next;
+						arm(m_TC, m_TC_I, t_next);
+						arm(m_TG, m_TG_I, t_next + m_period.var());
+					}
+					else
+					{
+						arm(m_TG, m_TG_I, t_next);
+					}
+				}
 			}
 		}
 
@@ -396,8 +422,8 @@ namespace {
 			const netlist_time_ext now(exec().time());
 			// The clock has not delivered the edge, but had it scheduled:
 			// the transition was dropped. The device has to count it; a
-			// device which is cleared does not listen to the clock.
-			if (m_CLK.is_state(logic_t::STATE_INP_LH) && (m_t_edge.var() < now)
+			// device which is cleared does not count.
+			if (m_CLRQ() && !m_skip && (m_t_edge.var() < now)
 				&& ((m_t_clk_delay != netlist_time::zero()) ? (m_tc_at.var() != now)
 					: (m_CLK.net().next_scheduled_time() == now)))
 			{
@@ -527,7 +553,7 @@ namespace {
 			rearm();
 		}
 
-		// While the window strobe is high the multiplexer outputs 0, and it
+		// While the window strobe is high the multiplexer is disabled (Y=0, YQ=1), and it
 		// can only go low while RC2 is high: the last sixteen counts of a
 		// line, from the edge which counts to 0xff0. Up to that edge nothing
 		// reaches the picture, so the clock is not listened to: a timer
@@ -769,13 +795,13 @@ namespace {
 			}
 		}
 
-		// NETDEV_ATARI_SCOREMUX: while the strobe is high the outputs are 0,
+		// NETDEV_ATARI_SCOREMUX: while the strobe is high Y is 0 and YQ is 1,
 		// else they follow the input selected by QA0..QC0
 		void l2_out() noexcept
 		{
 			if (m_G())
 			{
-				// the strobe is high: the outputs are 0
+				// the strobe is high: disabled (Y=0, YQ=1)
 				if (m_sel != NONE)
 				{
 					push_y(0);
@@ -848,15 +874,7 @@ namespace {
 		{
 			if (t.net().is_queued() && t.net().next_scheduled_time() <= at)
 				return;
-			gsl_Expects(at > exec().time());
-			// Cancel any later queued transition first so pushing the toggled
-			// level always schedules a wake at `at` even with
-			// avoid_noop_queue_pushes enabled.
-			const auto dt(netlist_time::internal_type((at - exec().time()).as_raw()));
-			const netlist_sig_t cur(ti());
-			if (t.net().is_queued())
-				t.push(cur, netlist_time::zero());
-			t.push(cur ^ 1, netlist_time::from_raw(dt));
+			atari_ttl::arm_loopback(t, ti, exec().time(), at);
 		}
 
 		void set_due(netlist_time_ext t) noexcept

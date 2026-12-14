@@ -1,23 +1,28 @@
 // license:BSD-3-Clause
-// copyright-holders:Andrei I. Holub
+// copyright-holders:Adam Bousley, Andrei I. Holub
 /**********************************************************************
 
     Crash 'n Score (Atari, 1975)
+
     NOTE (game time): R10, the NE555 astable which times a game, is
     NETDEV_ATARI_PLAYTIMER (nl_atari_playtimer.cpp), the circuit of the
     Indy 4 coin board: R5, R11, the GAME TIME pot R4 and C5 are RA, RB,
     RPOT and C. START resets P10 and releases the 555 from the reset by
     END GAME (N10.10); the game ends when P10 reaches 8, at the eighth
-    period: 21.6 to 172 seconds with the pot (the manual: approximately
-    20 seconds to 2 minutes 50). The driver sets POS from its Game Time
-    option.
+    period: 21, 92 and 164 seconds with the pot at 0, 50 and 100 %
+    (the manual: approximately 20 seconds to 2 minutes 50).
+
+    NOTE (operator controls): S1 and S2 are the DIP switches Coinage
+    (default 1 Coin 1 Play) and Bonus Option (default 50 Points); R4 is
+    the slider "R4 - Game Time", default 50 %.
 
     NOTE (performance): the position counter cascade E5/D5/C5
     (N5/M5/L5) of a car with the sprite PROM F6 (P6), the delay
     capacitor CAP40 (CAP2) and the pixel serializer H5 (R5) behind it
     is one device, NETDEV_ATARI_CARSER (nl_atari_carser.cpp), the
-    circuit of the car boards of this game and of Indy 4. It is
-    event-exact against the discrete chips. The sync counter chain
+    circuit of the car boards of this game and of Indy 4, using the
+    Signetics N82S115 typical 15 ns strobe delay (MAME's discrete
+    82S115 uses 40 ns). The sync counter chain
     A2/C2/B2 is clocked by the crystal inverted once (A1.A), the car
     cascade with the pixel flip-flop F5 (P5) inverted three times (A1.A,
     A1.B, A6.E for car I, J6.E for car II). Both are clocked by the
@@ -35,11 +40,11 @@
     flag that lights up depends on the engine speed as on the board.
     The dividers B9/B8 (K9/K8) and the 7406 L10 are logic; the analog
     parts (summing, volume stage, screech, crunch, noise, LM380) are
-    the driver's sound device, which reads B9.8, B9.11, B8TIE.Q,
-    L10.12, B5.8, MN1.6, F3.8, L10.10 and K9.8, K9.11, K8TIE.Q, L10.2,
-    K5.8, L10.4. B8 QA (12) and QD (11) are wired together to R115 on
-    sheet 3 (K8 QA and QD to R51 on sheet 4); B8TIE and K8TIE (7408
-    gates) stand in for those wired ANDs. The FREQUENCY pots (R94/R13,
+    the driver's sound device, which reads B9.8, B9.11, B8.12,
+    L10.12, B5.8, MN1.6, F3.8, L10.10 and K9.8, K9.11, K8.12, L10.2,
+    K5.8, L10.4. On sheets 3 and 4, B8 pin 12 (QA) alone feeds R115
+    and K8 pin 12 (QA) alone feeds R51 (pin 11 is unconnected on both
+    7490s). The FREQUENCY pots (R94/R13,
     250K) are the RPOT parameters of the 555s, 62.5K chosen: the manual
     gives no setting. M10 pin 4 sits on 2 PLAYER (sheet 4): the engine
     of car II only runs in a two player game; L10.1/2 holds its screech
@@ -585,8 +590,8 @@ NETLIST_START(crashnscore)
 
 
 	/* undrawn inputs: tie-offs (float-high emulation / inactive states) */
-	NET_C(high.Q, A1.11, A1.13, C10.1, C10.9, C10.11, J9.5, J9.9, J9.11, J9.13, R3.9, A8.1, A8.13, DE1.1, DE1.4, R2.10, R2.13, F2.15, FH1.10, MN2.1, MN2.2, MN2.3, MN2.5, MN2.6, MN2.10, MN2.11, MN2.12, R1.3, R1.5)
-	NET_C(low.Q, DE1.2, DE1.3, D4.1, D4.2, D4.12, D4.13, F2.10, F2.11, F2.12, F2.13, FH1.8, FH1.9, FH1.11, L4.5, L4.6, CARGASAND.9, CARGASAND.10, CARGASAND.12, CARGASAND.13, MN1.9, MN1.10, MN1.12, MN1.13, R4.4, R4.5, B8.6, B8.7, K8.6, K8.7, R1.4)
+	NET_C(high.Q, A1.11, A1.13, C10.1, C10.9, C10.11, J9.5, J9.9, J9.11, J9.13, A8.1, A8.13, DE1.1, DE1.4, R2.10, R2.13, F2.15, FH1.10, MN2.1, MN2.2, MN2.3, MN2.5, MN2.6, MN2.10, MN2.11, MN2.12, R1.3, R1.5)
+	NET_C(low.Q, DE1.2, DE1.3, D4.1, D4.2, D4.12, D4.13, F2.10, F2.11, F2.12, F2.13, FH1.8, FH1.9, FH1.11, L4.5, L4.6, CARGASAND.9, CARGASAND.10, CARGASAND.12, CARGASAND.13, MN1.12, MN1.13, R4.4, R4.5, B8.6, B8.7, K8.6, K8.7, R1.4)
 	/* PROM power */
 	CONNECTION(VCC, "D2", 16)
 	CONNECTION(GND, "D2", 8)
@@ -657,7 +662,7 @@ NETLIST_START(crashnscore)
 	PARAM(R10.RPOT, M_OHM(1))       // R4, GAME TIME
 	PARAM(R10.RPOT_DIS, M_OHM(1))
 	PARAM(R10.C, U_FARAD(10))       // C5
-	PARAM(R10.VD, 0.45)             // CR25
+	PARAM(R10.VD, 0.45)             // D3
 
 	/* player inputs (wired in the connection section below) */
 	LOGIC_INPUT(W1_A)
@@ -671,7 +676,7 @@ NETLIST_START(crashnscore)
 	LOGIC_INPUT(BARRIER)
 	LOGIC_INPUT(COINSW)
 	LOGIC_INPUT(COIN2SW)
-	/* owner options (manual 2.4/3.3.4): coinage slide switch SW1, bonus credit pack S2 */
+	/* owner options (manual 2.4/3.3.4): coinage slide switch S1, bonus credit pack S2 */
 	SWITCH2(SW2B0)
 	SWITCH2(SW2B1)
 	SWITCH2(SW2B2)
@@ -679,209 +684,192 @@ NETLIST_START(crashnscore)
 	SWITCH2(COINAGESW)
 	TTL_7404_INVERT(COININV, COINSW.Q)
 	TTL_7404_INVERT(COIN2INV, COIN2SW.Q)
-	TTL_7404_INVERT(STARTINV1, START1_SW.Q)
-	TTL_7404_INVERT(STARTINV2, START2_SW.Q)
 
+	// Start push buttons: N.O. switches to ground pulled up to +5V (R55/R54), active low
 	LOGIC_INPUT(START1_SW)
+	PARAM(START1_SW.IN, 1)
 	LOGIC_INPUT(START2_SW)
+	PARAM(START2_SW.IN, 1)
 	/* signals */
-	#define _1H          "A2", 14
-	#define _4H          "A2", 12
-	#define _8H          "A2", 11
-	#define _16H         "C2", 14
-	#define _32H         "C2", 13
-	#define _64H         "C2", 12
-	#define _128H        "C2", 11
-	#define _256H        "B2", 14
-	#define _512H        "B2", 13
-	#define _HRESETn     "A3", 8
-	#define _VRESETn     "B3", 5
-	#define _VRESET      "B3", 6
-	#define _VSYNC       "F1", 10
-	#define _VSYNCn      "F1", 13
-	#define _1V          "E1", 12
-	#define _2V          "E1", 9
-	#define _4V          "E1", 8
-	#define _8V          "E1", 11
-	#define _16V         "D1", 12
-	#define _32V         "D1", 9
-	#define _64V         "D1", 8
-	#define _128V        "D1", 11
-	#define _256V        "FH1", 3
-	#define _256Vn       "FH1", 2
-	#define _VCLOCKn     "C4", 8
-	#define _128Vn       "A1", 8  // wrong on diagram
-	#define _32Hn        "J3", 4
-	#define _1Hn         "J3", 2
-	#define _512Hn       "C3", 12
-	#define _128Hn       "C3", 10
-	#define _64Hn        "C3", 8
-	#define _256Hn       "C3", 4
-	#define _8Vn         "A1", 6
-	#define _64Vn        "C3", 6
-	#define _HSYNC       "B3", 8
-	#define _OBJ0        "D2", 12
-	#define _OBJ1        "D2", 11
-	#define _OBJ2        "D2", 10
-	#define _OBJ3        "D2", 9
-	#define _SHAPES      "K3", 9
-	#define _FLAGSn      "H3", 6
-	#define _FLAGS       "J3", 8
-	#define _BARRIERSn   "H3", 11
-	#define _SLICKSn     "H3", 3
-	#define _CARIPLUSSLICKS "J4", 11
-	#define _CARIIPLUSSLICKS "J4", 3
-	#define _BARRIERVIDEO "R3", 12
-	#define _BBFI        "F4", 13
-	#define _BBFII       "F4", 10
-	#define _SCOREWINDOW "F1", 1
-	#define _WHITESCORE  "H2", 4
-	#define _BLACKSCOREn "H3", 8
-	#define _HIT1        "H4", 6
-	#define _HIT1n       "H4", 7
-	#define _HIT2        "H4", 10
-	#define _HIT2n       "H4", 9
-	#define _HIT         "D4", 6
-	#define _SCORETONE   "F3", 8
-	#define _SA          "E4", 3
-	#define _SB          "E4", 6
-	#define _WHITEFLAG   "C3", 2
-	#define _BLACKFLAGS  "N4", 13
-	#define _BLACKFLAGSn "R3", 10
-	#define _FC          "C1", 3
-	#define _CARRESETI   "M4", 5
-	#define _CARRESET2   "N4", 10
-	#define _COIN        "P3", 8
-	#define _COIN1n      "A7", 9
-	#define _1CRSTARTn   "K4", 8
-	#define _2CRSTARTn   "K4", 6
-	#define _2PLAYERn    "M4", 9
-	#define _2PLAYER     "M4", 8
-	#define _STARTn      "C10", 4
-	#define _START       "K5", 3
-	#define _ATTRACTn    "J7", 5
-	#define _ATTRACT     "J7", 6
-	#define _ATTRACTI    "C10", 12
-	#define _GT1         "P10", 9
-	#define _GT2         "P10", 8
-	#define _ENDGAME     "P10", 11
-	#define _ENDGAMEn    "N10", 10
-	#define _FLASHn      "F10", 8
-	#define _2CREDITn    "N4",4
-	#define _2CREDIT     "R3", 2
-	#define _1OR2CREDIT  "P3", 3
-	#define _1OR2CREDITn "R3", 6
-	#define _Qn          "LATCH", 3
-	#define _Q           "E10", 10
-	#define _BG1n        "N1", 5
-	#define _BG2n        "N1", 9
-	#define _BONUSCOIN   "P3", 6
-	#define _FREEGAMETONE "MN1", 6
-	#define _R0I         "F8", 6  // R for rotation
-	#define _R1I         "F8", 7
-	#define _R2I         "H8", 3
-	#define _R3I         "H8", 2
-	#define _R4I         "H8", 6
-	#define _D1I         "H7", 16 // D for direction (latched rotation)
-	#define _D2I         "H7", 15
-	#define _D3I         "H7", 10
-	#define _D4I         "H7", 9
-	#define _1FI         "D8", 12 // F for frame
-	#define _2FI         "D8", 9
-	#define _4FI         "D8", 8
-	#define _8FI         "D8", 11
-	#define _16FIn       "C7", 6
-	#define _SPEED1I     "E9", 3
-	#define _SPEED2I     "E9", 2
-	#define _SPEED3I     "E9", 6
-	#define _SPEED4I     "E9", 7
-	#define _SPEED5I     "C7", 3
-	#define _SPEED5In    "C7", 2
-	#define _STOPI       "C9", 6
-	#define _GOI         "D9", 5
-	#define _SKIDI       "B7", 3
-	#define _SKIDIn      "D7", 10
-	#define _CRASHSEQIn  "A5", 9
-	#define _CRASHIn     "B5", 8
-	#define _CLOCKI      "A6", 8
-	#define _VRESETIn    "A6", 10
-	#define _C0I         "E5", 14 // C for column
-	#define _C1I         "E5", 13
-	#define _C2I         "E5", 12
-	#define _C3I         "E5", 11
-	#define _C4I         "D5", 14
-	#define _L0I         "D6", 13 // L for line
-	#define _L1I         "D6", 12
-	#define _L2I         "D6", 11
-	#define _CARRESETIn  "A6", 2
-	#define _128CVI      "F5", 5
-	#define _VTCIn       "B6", 6 // Vertical Terminal Count
-	#define _VTCI        "A6", 6
-	#define _CARWINDOWIn "B6", 8
-	#define _CARI        "F5", 3
-	#define _CARIn       "F5", 2
-	#define _MFI         "D10", 3
-	#define _R0II        "P8", 6
-	#define _R1II        "P8", 7
-	#define _R2II        "R8", 3
-	#define _R3II        "R8", 2
-	#define _R4II        "R8", 6
-	#define _D1II        "R7", 16
-	#define _D2II        "R7", 15
-	#define _D3II        "R7", 10
-	#define _D4II        "R7", 9
-	#define _1FII        "M8", 12
-	#define _2FII        "M8", 9
-	#define _4FII        "M8", 8
-	#define _8FII        "M8", 11
-	#define _16FIIn      "L7", 6
-	#define _SPEED1II    "N9", 3
-	#define _SPEED2II    "N9", 2
-	#define _SPEED3II    "N9", 6
-	#define _SPEED4II    "N9", 7
-	#define _SPEED5II    "L7", 3
-	#define _SPEED5IIn   "L7", 2
-	#define _STOPII      "L9", 6
-	#define _GOII        "M9", 5
-	#define _SKIDII      "K7", 3
-	#define _SKIDIIn     "M7", 10
-	#define _CRASHSEQIIn "J5", 9
-	#define _CRASHIIn    "K5", 8
-	#define _CLOCKII     "J6", 8
-	#define _VRESETIIn   "J6", 10
-	#define _C0II        "N5", 14
-	#define _C1II        "N5", 13
-	#define _C2II        "N5", 12
-	#define _C3II        "N5", 11
-	#define _C4II        "M5", 14
-	#define _L0II        "M6", 13
-	#define _L1II        "M6", 12
-	#define _L2II        "M6", 11
-	#define _CARRESETIIn "J6", 2
-	#define _128CVII     "P5", 5
-	#define _VTCIIn      "K6", 6
-	#define _VTCII       "J6", 6
-	#define _CARWINDOWIIn "K6", 8
-	#define _CARII       "P5", 3
-	#define _CARIIn      "P5", 2
-	/* video output (manual 3.4.19): R23 from the gray gate C4 and R33 from
-	the bright white gate P2 meet at the output node. On the board C8 and
-	D12 pull that node down to the sync level and C9 leads to the monitor.
-	The monitor gets the sync on its own input here, and two resistors
-	which are not on the board set the levels of the node: RVIDEO_BIAS
-	from +5V the black level, RVIDEO_TERM to ground the white level. */
-	CONNECTION(_VSYNC, "C8", 8)
-	CONNECTION(_HSYNC, "C8", 9)
+	#define N_1H          "A2", 14
+	#define N_4H          "A2", 12
+	#define N_8H          "A2", 11
+	#define N_16H         "C2", 14
+	#define N_32H         "C2", 13
+	#define N_64H         "C2", 12
+	#define N_128H        "C2", 11
+	#define N_256H        "B2", 14
+	#define N_512H        "B2", 13
+	#define N_HRESETn     "A3", 8
+	#define N_VRESETn     "B3", 5
+	#define N_VRESET      "B3", 6
+	#define N_VSYNC       "F1", 10
+	#define N_VSYNCn      "F1", 13
+	#define N_1V          "E1", 12
+	#define N_2V          "E1", 9
+	#define N_4V          "E1", 8
+	#define N_8V          "E1", 11
+	#define N_16V         "D1", 12
+	#define N_32V         "D1", 9
+	#define N_64V         "D1", 8
+	#define N_128V        "D1", 11
+	#define N_256V        "FH1", 3
+	#define N_256Vn       "FH1", 2
+	#define N_VCLOCKn     "C4", 8
+	#define N_128Vn       "A1", 8  // wrong on diagram
+	#define N_32Hn        "J3", 4
+	#define N_1Hn         "J3", 2
+	#define N_512Hn       "C3", 12
+	#define N_128Hn       "C3", 10
+	#define N_64Hn        "C3", 8
+	#define N_256Hn       "C3", 4
+	#define N_8Vn         "A1", 6
+	#define N_HSYNC       "B3", 8
+	#define N_OBJ0        "D2", 12
+	#define N_OBJ1        "D2", 11
+	#define N_OBJ2        "D2", 10
+	#define N_OBJ3        "D2", 9
+	#define N_SHAPES      "K3", 9
+	#define N_FLAGSn      "H3", 6
+	#define N_FLAGS       "J3", 8
+	#define N_BARRIERSn   "H3", 11
+	#define N_SLICKSn     "H3", 3
+	#define N_CARIPLUSSLICKS "J4", 11
+	#define N_CARIIPLUSSLICKS "J4", 3
+	#define N_BARRIERVIDEO "R3", 12
+	#define N_BBFI        "F4", 13
+	#define N_BBFII       "F4", 10
+	#define N_SCOREWINDOW "F1", 1
+	#define N_WHITESCORE  "H2", 4
+	#define N_BLACKSCOREn "H3", 8
+	#define N_HIT1        "H4", 6
+	#define N_HIT1n       "H4", 7
+	#define N_HIT2        "H4", 10
+	#define N_HIT2n       "H4", 9
+	#define N_HIT         "D4", 6
+	#define N_SA          "E4", 3
+	#define N_SB          "E4", 6
+	#define N_WHITEFLAG   "C3", 2
+	#define N_BLACKFLAGS  "N4", 13
+	#define N_BLACKFLAGSn "R3", 10
+	#define N_FC          "C1", 3
+	#define N_CARRESETI   "M4", 5
+	#define N_CARRESET2   "N4", 10
+	#define N_COIN        "P3", 8
+	#define N_COIN1n      "A7", 9
+	#define N_1CRSTARTn   "K4", 8
+	#define N_2CRSTARTn   "K4", 6
+	#define N_2PLAYERn    "M4", 9
+	#define N_2PLAYER     "M4", 8
+	#define N_STARTn      "C10", 4
+	#define N_START       "K5", 3
+	#define N_ATTRACTn    "J7", 5
+	#define N_ATTRACT     "J7", 6
+	#define N_ATTRACTI    "C10", 12
+	#define N_GT1         "P10", 9
+	#define N_GT2         "P10", 8
+	#define N_ENDGAME     "P10", 11
+	#define N_ENDGAMEn    "N10", 10
+	#define N_FLASHn      "F10", 8
+	#define N_2CREDITn    "N4",4
+	#define N_1OR2CREDIT  "P3", 3
+	#define N_1OR2CREDITn "R3", 6
+	#define N_Qn          "LATCH", 3
+	#define N_Q           "E10", 10
+	#define N_BG1n        "N1", 5
+	#define N_BG2n        "N1", 9
+	#define N_BONUSCOIN   "P3", 6
+	#define N_R0I         "F8", 6  // R for rotation
+	#define N_R1I         "F8", 7
+	#define N_R2I         "H8", 3
+	#define N_R3I         "H8", 2
+	#define N_R4I         "H8", 6
+	#define N_D1I         "H7", 16 // D for direction (latched rotation)
+	#define N_D2I         "H7", 15
+	#define N_D3I         "H7", 10
+	#define N_D4I         "H7", 9
+	#define N_1FI         "D8", 12 // F for frame
+	#define N_2FI         "D8", 9
+	#define N_4FI         "D8", 8
+	#define N_8FI         "D8", 11
+	#define N_16FIn       "C7", 6
+	#define N_SPEED1I     "E9", 3
+	#define N_SPEED2I     "E9", 2
+	#define N_SPEED3I     "E9", 6
+	#define N_SPEED4I     "E9", 7
+	#define N_SPEED5I     "C7", 3
+	#define N_SPEED5In    "C7", 2
+	#define N_STOPI       "C9", 6
+	#define N_GOI         "D9", 5
+	#define N_SKIDI       "B7", 3
+	#define N_SKIDIn      "D7", 10
+	#define N_CRASHSEQIn  "A5", 9
+	#define N_CRASHIn     "B5", 8
+	#define N_VRESETIn    "A6", 10
+	#define N_L0I         "D6", 13 // L for line
+	#define N_L1I         "D6", 12
+	#define N_L2I         "D6", 11
+	#define N_CARRESETIn  "A6", 2
+	#define N_128CVI      "F5", 5
+	#define N_VTCIn       "B6", 6 // Vertical Terminal Count
+	#define N_VTCI        "A6", 6
+	#define N_CARWINDOWIn "B6", 8
+	#define N_CARI        "F5", 3
+	#define N_CARIn       "F5", 2
+	#define N_MFI         "D10", 3
+	#define N_R0II        "P8", 6
+	#define N_R1II        "P8", 7
+	#define N_R2II        "R8", 3
+	#define N_R3II        "R8", 2
+	#define N_R4II        "R8", 6
+	#define N_D1II        "R7", 16
+	#define N_D2II        "R7", 15
+	#define N_D3II        "R7", 10
+	#define N_D4II        "R7", 9
+	#define N_1FII        "M8", 12
+	#define N_2FII        "M8", 9
+	#define N_4FII        "M8", 8
+	#define N_8FII        "M8", 11
+	#define N_16FIIn      "L7", 6
+	#define N_SPEED1II    "N9", 3
+	#define N_SPEED2II    "N9", 2
+	#define N_SPEED3II    "N9", 6
+	#define N_SPEED4II    "N9", 7
+	#define N_SPEED5II    "L7", 3
+	#define N_SPEED5IIn   "L7", 2
+	#define N_STOPII      "L9", 6
+	#define N_GOII        "M9", 5
+	#define N_SKIDII      "K7", 3
+	#define N_SKIDIIn     "M7", 10
+	#define N_CRASHSEQIIn "J5", 9
+	#define N_CRASHIIn    "K5", 8
+	#define N_VRESETIIn   "J6", 10
+	#define N_L0II        "M6", 13
+	#define N_L1II        "M6", 12
+	#define N_L2II        "M6", 11
+	#define N_CARRESETIIn "J6", 2
+	#define N_128CVII     "P5", 5
+	#define N_VTCIIn      "K6", 6
+	#define N_VTCII       "J6", 6
+	#define N_CARWINDOWIIn "K6", 8
+	#define N_CARII       "P5", 3
+	#define N_CARIIn      "P5", 2
+	/* video output (manual 3.4.19, sheet 1): R23 (1.5K) from the gray gate
+	C4, R33 (220) from the bright white gate P2, and pull-up R24 (470 to
+	+5V) meet at the output node. On the board C8 and D12 pull that node
+	down to the sync level and C9 leads to the monitor; here sync goes to
+	the monitor's own input and RVIDEO_TERM stands in for the monitor load. */
+	CONNECTION(N_VSYNC, "C8", 8)
+	CONNECTION(N_HSYNC, "C8", 9)
 	RES(R23, 1500)
 	RES(R33, 220)
+	RES(R24, 470)
 	RES(RVIDEO_TERM, RES_K(10))
-	RES(RVIDEO_BIAS, 470)
 	NET_CSTR("C4.6", "R23.1")
 	NET_CSTR("P2.6", "R33.1")
-	NET_C(R23.2, R33.2, RVIDEO_TERM.1)
+	NET_C(R23.2, R33.2, R24.2, RVIDEO_TERM.1)
+	NET_C(R24.1, V5)
 	NET_C(RVIDEO_TERM.2, GND)
-	NET_C(RVIDEO_BIAS.1, V5)
-	NET_C(RVIDEO_BIAS.2, RVIDEO_TERM.1)
 	ALIAS(VIDEO_OUT, RVIDEO_TERM.1)
 	ALIAS(COMPOSITE_SYNC, C8.10)
 
@@ -897,7 +885,7 @@ NETLIST_START(crashnscore)
 	CONNECTION(GND, "A2", 4)
 	CONNECTION(VCC, "A2", 5)
 	CONNECTION(GND, "A2", 6)
-	CONNECTION(_HRESETn, "A2", 9)
+	CONNECTION(N_HRESETn, "A2", 9)
 	CONNECTION(VCC, "A2", 7)
 	CONNECTION(VCC, "A2", 10)
 	SYNC_CLOCK_TO(A2, 2)
@@ -906,7 +894,7 @@ NETLIST_START(crashnscore)
 	CONNECTION(VCC, "C2", 4)
 	CONNECTION(VCC, "C2", 5)
 	CONNECTION(GND, "C2", 6)
-	CONNECTION(_HRESETn, "C2", 9)
+	CONNECTION(N_HRESETn, "C2", 9)
 	CONNECTION("A2", 15, "C2", 7)
 	CONNECTION(VCC, "C2", 10)
 	SYNC_CLOCK_TO(C2, 2)
@@ -915,165 +903,165 @@ NETLIST_START(crashnscore)
 	CONNECTION(GND, "B2", 4)
 	CONNECTION(VCC, "B2", 5)
 	CONNECTION(VCC, "B2", 6)
-	CONNECTION(_HRESETn, "B2", 9)
+	CONNECTION(N_HRESETn, "B2", 9)
 	CONNECTION("A2", 15, "B2", 7)
 	CONNECTION("C2", 15, "B2", 10)
 	SYNC_CLOCK_TO(B2, 2)
 	CONNECTION(VCC, "B2", 1)
 	CONNECTION("A2", 15, "A3", 9)
 	CONNECTION("B2", 15, "A3", 10)
-	CONNECTION(_256V, "D3", 13)
-	CONNECTION(_4V, "D3", 1)
-	CONNECTION(_2V, "D3", 2)
+	CONNECTION(N_256V, "D3", 13)
+	CONNECTION(N_4V, "D3", 1)
+	CONNECTION(N_2V, "D3", 2)
 	CONNECTION(VCC, "B3", 4)
 	CONNECTION("D3", 12, "B3", 2)
-	CONNECTION(_512H, "B3", 3)
+	CONNECTION(N_512H, "B3", 3)
 	CONNECTION(VCC, "B3", 1)
-	CONNECTION(_4V, "F1", 8)
-	CONNECTION(_VSYNCn, "F1", 9)
-	CONNECTION(_VSYNC, "F1", 11)
-	CONNECTION(_VRESET, "F1", 12)
-	CONNECTION(_VRESET, "E1", 2)
-	CONNECTION(_VRESET, "E1", 3)
-	CONNECTION(_512H, "E1", 14)
-	CONNECTION(_1V, "E1", 1)
-	CONNECTION(_VRESET, "D1", 2)
-	CONNECTION(_VRESET, "D1", 3)
-	CONNECTION(_8V, "D1", 14)
-	CONNECTION(_16V, "D1", 1)
+	CONNECTION(N_4V, "F1", 8)
+	CONNECTION(N_VSYNCn, "F1", 9)
+	CONNECTION(N_VSYNC, "F1", 11)
+	CONNECTION(N_VRESET, "F1", 12)
+	CONNECTION(N_VRESET, "E1", 2)
+	CONNECTION(N_VRESET, "E1", 3)
+	CONNECTION(N_512H, "E1", 14)
+	CONNECTION(N_1V, "E1", 1)
+	CONNECTION(N_VRESET, "D1", 2)
+	CONNECTION(N_VRESET, "D1", 3)
+	CONNECTION(N_8V, "D1", 14)
+	CONNECTION(N_16V, "D1", 1)
 	CONNECTION(VCC, "FH1", 1)
-	CONNECTION(_128V, "FH1", 12)
+	CONNECTION(N_128V, "FH1", 12)
 	CONNECTION(VCC, "FH1", 4)
-	CONNECTION(_VRESETn, "FH1", 13)
-	CONNECTION(_VSYNCn, "C4", 13)
-	CONNECTION(_HSYNC, "C4", 12)
-	CONNECTION(_256Vn, "C4", 10)
-	CONNECTION(_16H, "C4", 9)
-	CONNECTION(_256H, "A3", 4)
-	CONNECTION(_64H, "A3", 5)
+	CONNECTION(N_VRESETn, "FH1", 13)
+	CONNECTION(N_VSYNCn, "C4", 13)
+	CONNECTION(N_HSYNC, "C4", 12)
+	CONNECTION(N_256Vn, "C4", 10)
+	CONNECTION(N_16H, "C4", 9)
+	CONNECTION(N_256H, "A3", 4)
+	CONNECTION(N_64H, "A3", 5)
 	CONNECTION("A3", 6, "B3", 10)
-	CONNECTION(_512H, "B3", 12)
-	CONNECTION(_256H, "B3", 11)
+	CONNECTION(N_512H, "B3", 12)
+	CONNECTION(N_256H, "B3", 11)
 	CONNECTION(VCC, "B3", 13)
-	CONNECTION(_128V, "A1", 9)
-	CONNECTION(_32H, "J3", 3)
-	CONNECTION(_1H, "J3", 1)
-	CONNECTION(_512H, "C3", 13)
-	CONNECTION(_128H, "C3", 11)
-	CONNECTION(_64H, "C3", 9)
-	CONNECTION(_256H, "C3", 3)
-	CONNECTION(_64V, "C3", 5)
-	CONNECTION(_8V, "A1", 5)
-	CONNECTION(_32H, "D2", 5)
-	CONNECTION(_64H, "D2", 6)
-	CONNECTION(_128H, "D2", 7)
-	CONNECTION(_256H, "D2", 4)
-	CONNECTION(_16V, "D2", 3)
-	CONNECTION(_32V, "D2", 2)
-	CONNECTION(_64V, "D2", 1)
-	CONNECTION(_128V, "D2", 15)
+	CONNECTION(N_128V, "A1", 9)
+	CONNECTION(N_32H, "J3", 3)
+	CONNECTION(N_1H, "J3", 1)
+	CONNECTION(N_512H, "C3", 13)
+	CONNECTION(N_128H, "C3", 11)
+	CONNECTION(N_64H, "C3", 9)
+	CONNECTION(N_256H, "C3", 3)
+	CONNECTION(N_64V, "C3", 5)
+	CONNECTION(N_8V, "A1", 5)
+	CONNECTION(N_32H, "D2", 5)
+	CONNECTION(N_64H, "D2", 6)
+	CONNECTION(N_128H, "D2", 7)
+	CONNECTION(N_256H, "D2", 4)
+	CONNECTION(N_16V, "D2", 3)
+	CONNECTION(N_32V, "D2", 2)
+	CONNECTION(N_64V, "D2", 1)
+	CONNECTION(N_128V, "D2", 15)
 	CONNECTION(GND, "D2", 13)
 	CONNECTION(GND, "D2", 14)
-	CONNECTION(_16H, "E2", 5)
-	CONNECTION(_1V, "E2", 6)
-	CONNECTION(_2V, "E2", 7)
-	CONNECTION(_4V, "E2", 4)
-	CONNECTION(_OBJ0, "E2", 3)
-	CONNECTION(_OBJ1, "E2", 2)
-	CONNECTION(_OBJ2, "E2", 1)
-	CONNECTION(_OBJ3, "E2", 15)
+	CONNECTION(N_16H, "E2", 5)
+	CONNECTION(N_1V, "E2", 6)
+	CONNECTION(N_2V, "E2", 7)
+	CONNECTION(N_4V, "E2", 4)
+	CONNECTION(N_OBJ0, "E2", 3)
+	CONNECTION(N_OBJ1, "E2", 2)
+	CONNECTION(N_OBJ2, "E2", 1)
+	CONNECTION(N_OBJ3, "E2", 15)
 	CONNECTION(GND, "E2", 13)
 	CONNECTION(GND, "E2", 14)
-	CONNECTION(_512Hn, "F2", 1)
+	CONNECTION(N_512Hn, "F2", 1)
 	CONNECTION("E2", 12, "F2", 6)
 	CONNECTION("E2", 11, "F2", 5)
 	CONNECTION("E2", 10, "F2", 4)
 	CONNECTION("E2", 9, "F2", 3)
-	CONNECTION(_4H, "F2", 14)
-	CONNECTION(_8H, "F2", 2)
+	CONNECTION(N_4H, "F2", 14)
+	CONNECTION(N_8H, "F2", 2)
 	CONNECTION(VCC, "K3", 10)
 	CONNECTION("F2", 7, "K3", 12)
-	CONNECTION(_1Hn, "K3", 11)
-	CONNECTION(_8V, "K3", 13)
-	CONNECTION(_OBJ3, "J3", 11)
+	CONNECTION(N_1Hn, "K3", 11)
+	CONNECTION(N_8V, "K3", 13)
+	CONNECTION(N_OBJ3, "J3", 11)
 	CONNECTION("J3", 10, "H3", 5)
-	CONNECTION(_SHAPES, "H3", 4)
-	CONNECTION(_FLAGSn, "J3", 9)
-	CONNECTION(_OBJ1, "D3", 3)
-	CONNECTION(_OBJ2, "D3", 4)
-	CONNECTION(_OBJ3, "D3", 5)
+	CONNECTION(N_SHAPES, "H3", 4)
+	CONNECTION(N_FLAGSn, "J3", 9)
+	CONNECTION(N_OBJ1, "D3", 3)
+	CONNECTION(N_OBJ2, "D3", 4)
+	CONNECTION(N_OBJ3, "D3", 5)
 	CONNECTION("D3", 6, "J3", 13)
-	CONNECTION(_SHAPES, "H3", 1)
+	CONNECTION(N_SHAPES, "H3", 1)
 	CONNECTION("J3", 12, "H3", 2)
-	CONNECTION(_CARIn, "J4", 13)
-	CONNECTION(_SLICKSn, "J4", 12)
-	CONNECTION(_SLICKSn, "J4", 2)
-	CONNECTION(_CARIIn, "J4", 1)
+	CONNECTION(N_CARIn, "J4", 13)
+	CONNECTION(N_SLICKSn, "J4", 12)
+	CONNECTION(N_SLICKSn, "J4", 2)
+	CONNECTION(N_CARIIn, "J4", 1)
 	CONNECTION("J3", 12, "H2", 2)
 	CONNECTION("J3", 10, "H2", 3)
-	CONNECTION(_SHAPES, "H3", 12)
+	CONNECTION(N_SHAPES, "H3", 12)
 	CONNECTION("H2", 1, "H3", 13)
-	CONNECTION(_Qn, "L8", 9)
-	CONNECTION(_ATTRACTn, "L8", 8)
+	CONNECTION(N_Qn, "L8", 9)
+	CONNECTION(N_ATTRACTn, "L8", 8)
 	CONNECTION("L8", 10, "J8", 12)
 	NET_C(BARRIER.Q, J8.13)
 	CONNECTION(VCC, "J7", 10)
 	CONNECTION("J7", 8, "J7", 12)
 	CONNECTION("J8", 11, "J7", 11)
-	CONNECTION(_Q, "J7", 13)
-	CONNECTION(_BARRIERSn, "F3", 2)
+	CONNECTION(N_Q, "J7", 13)
+	CONNECTION(N_BARRIERSn, "F3", 2)
 	CONNECTION("J7", 9, "F3", 1)
 	CONNECTION("F3", 3, "F4", 6)
 	CONNECTION("J7", 8, "F4", 5)
 	CONNECTION("F4", 4, "R3", 13)
 	CONNECTION("F4", 4, "F4", 3)
-	CONNECTION(_BLACKFLAGS, "F4", 2)
-	CONNECTION(_HIT1, "F4", 11)
+	CONNECTION(N_BLACKFLAGS, "F4", 2)
+	CONNECTION(N_HIT1, "F4", 11)
 	CONNECTION("F4", 1, "F4", 12)
 	CONNECTION("F4", 1, "F4", 8)
-	CONNECTION(_HIT2, "F4", 9)
-	CONNECTION(_CARI, "J4", 4)
-	CONNECTION(_WHITEFLAG, "J4", 5)
-	CONNECTION(_WHITEFLAG, "J4", 9)
-	CONNECTION(_CARII, "J4", 10)
+	CONNECTION(N_HIT2, "F4", 9)
+	CONNECTION(N_CARI, "J4", 4)
+	CONNECTION(N_WHITEFLAG, "J4", 5)
+	CONNECTION(N_WHITEFLAG, "J4", 9)
+	CONNECTION(N_CARII, "J4", 10)
 	CONNECTION("J4", 6, "H4", 5)
-	CONNECTION(_HIT1, "H4", 4)
-	CONNECTION(_HIT2n, "H4", 3)
+	CONNECTION(N_HIT1, "H4", 4)
+	CONNECTION(N_HIT2n, "H4", 3)
 	CONNECTION("J4", 8, "H4", 11)
-	CONNECTION(_HIT2, "H4", 12)
-	CONNECTION(_HIT1n, "H4", 13)
-	CONNECTION(_HIT1n, "D4", 4)
-	CONNECTION(_HIT2n, "D4", 5)
-	CONNECTION(_2FI, "F3", 4)
+	CONNECTION(N_HIT2, "H4", 12)
+	CONNECTION(N_HIT1n, "H4", 13)
+	CONNECTION(N_HIT1n, "D4", 4)
+	CONNECTION(N_HIT2n, "D4", 5)
+	CONNECTION(N_2FI, "F3", 4)
 	CONNECTION("E3", 13, "F3", 5)
 	CONNECTION(GND, "E3", 15)
-	CONNECTION(_OBJ0, "E3", 1)
-	CONNECTION(_OBJ1, "E3", 10)
-	CONNECTION(_OBJ2, "E3", 9)
-	CONNECTION(_ATTRACTn, "E3", 5)
+	CONNECTION(N_OBJ0, "E3", 1)
+	CONNECTION(N_OBJ1, "E3", 10)
+	CONNECTION(N_OBJ2, "E3", 9)
+	CONNECTION(N_ATTRACTn, "E3", 5)
 	CONNECTION("F3", 6, "E3", 4)
 	CONNECTION("DE1", 8, "E3", 11)
-	CONNECTION(_START, "E3", 14)
+	CONNECTION(N_START, "E3", 14)
 	CONNECTION("E3", 13, "J3", 5)
 	CONNECTION(VCC, "DE1", 10)
 	CONNECTION(VCC, "DE1", 12)
-	CONNECTION(_HIT, "DE1", 11)
+	CONNECTION(N_HIT, "DE1", 11)
 	CONNECTION("J3", 6, "DE1", 13)
 	CONNECTION("E4", 11, "F3", 13)
 	CONNECTION("E3", 3, "F3", 12)
-	CONNECTION(_8V, "F3", 9)
+	CONNECTION(N_8V, "F3", 9)
 	CONNECTION("F3", 11, "F3", 10)
-	CONNECTION(_HIT1, "E4", 2)
+	CONNECTION(N_HIT1, "E4", 2)
 	CONNECTION("F3", 11, "E4", 1)
 	CONNECTION("F3", 11, "E4", 4)
-	CONNECTION(_HIT2, "E4", 5)
-	CONNECTION(_1FI, "C10", 5)
-	CONNECTION(_GT1, "J8", 9)
-	CONNECTION(_GT2, "J8", 10)
+	CONNECTION(N_HIT2, "E4", 5)
+	CONNECTION(N_1FI, "C10", 5)
+	CONNECTION(N_GT1, "J8", 9)
+	CONNECTION(N_GT2, "J8", 10)
 	CONNECTION("C10", 6, "E4", 12)
 	CONNECTION("J8", 8, "E4", 13)
-	CONNECTION(_MFI, "E4", 10)
-	CONNECTION(_FC, "E4", 9)
+	CONNECTION(N_MFI, "E4", 10)
+	CONNECTION(N_FC, "E4", 9)
 	CONNECTION("E4", 8, "CAP70", 1)
 	CONNECTION(GND, "A4", 2)
 	CONNECTION(GND, "A4", 3)
@@ -1086,54 +1074,54 @@ NETLIST_START(crashnscore)
 	CONNECTION(GND, "B4", 4)
 	CONNECTION(VCC, "B4", 3)
 	CONNECTION(GND, "B4", 2)
-	CONNECTION(_128H, "B4", 9)
-	CONNECTION(_256H, "B4", 11)
-	CONNECTION(_64V, "B4", 14)
-	CONNECTION(_128V, "B4", 1)
-	CONNECTION(_FLAGS, "A3", 13)
+	CONNECTION(N_128H, "B4", 9)
+	CONNECTION(N_256H, "B4", 11)
+	CONNECTION(N_64V, "B4", 14)
+	CONNECTION(N_128V, "B4", 1)
+	CONNECTION(N_FLAGS, "A3", 13)
 	CONNECTION("B4", 6, "A3", 12)
 	CONNECTION("A3", 11, "C3", 1)
 	CONNECTION("B4", 6, "N4", 11)
-	CONNECTION(_FLAGSn, "N4", 12)
-	CONNECTION(_BLACKFLAGS, "R3", 11)
-	CONNECTION(_HIT, "C1", 2)
-	CONNECTION(_HIT, "C1", 4)
+	CONNECTION(N_FLAGSn, "N4", 12)
+	CONNECTION(N_BLACKFLAGS, "R3", 11)
+	CONNECTION(N_HIT, "C1", 2)
+	CONNECTION(N_HIT, "C1", 4)
 	CONNECTION(GND, "L1", 6)
 	CONNECTION(GND, "L1", 7)
-	CONNECTION(_START, "L1", 2)
+	CONNECTION(N_START, "L1", 2)
 	CONNECTION(VCC, "L1", 3)
-	CONNECTION(_SA, "L1", 14)
+	CONNECTION(N_SA, "L1", 14)
 	CONNECTION("L1", 12, "L1", 1)
 	CONNECTION(GND, "L2", 6)
 	CONNECTION(GND, "L2", 7)
-	CONNECTION(_START, "L2", 2)
+	CONNECTION(N_START, "L2", 2)
 	CONNECTION(VCC, "L2", 3)
 	CONNECTION("L1", 11, "L2", 14)
 	CONNECTION("L2", 12, "L2", 1)
 	CONNECTION(GND, "M1", 6)
 	CONNECTION(GND, "M1", 7)
-	CONNECTION(_START, "M1", 2)
+	CONNECTION(N_START, "M1", 2)
 	CONNECTION(VCC, "M1", 3)
-	CONNECTION(_SB, "M1", 14)
+	CONNECTION(N_SB, "M1", 14)
 	CONNECTION("M1", 12, "M1", 1)
 	CONNECTION(GND, "M2", 6)
 	CONNECTION(GND, "M2", 7)
-	CONNECTION(_START, "M2", 2)
+	CONNECTION(N_START, "M2", 2)
 	CONNECTION(VCC, "M2", 3)
 	CONNECTION("M1", 11, "M2", 14)
 	CONNECTION("M2", 12, "M2", 1)
-	CONNECTION(_256H, "D4", 9)
-	CONNECTION(_64Hn, "D4", 10)
-	CONNECTION(_512Hn, "B1", 12)
-	CONNECTION(_128H, "B1", 2)
+	CONNECTION(N_256H, "D4", 9)
+	CONNECTION(N_64Hn, "D4", 10)
+	CONNECTION(N_512Hn, "B1", 12)
+	CONNECTION(N_128H, "B1", 2)
 	CONNECTION("D4", 8, "B1", 1)
-	CONNECTION(_128Vn, "B1", 4)
-	CONNECTION(_64V, "B1", 6)
-	CONNECTION(_32V, "B1", 5)
-	CONNECTION(_16V, "B1", 3)
+	CONNECTION(N_128Vn, "B1", 4)
+	CONNECTION(N_64V, "B1", 6)
+	CONNECTION(N_32V, "B1", 5)
+	CONNECTION(N_16V, "B1", 3)
 	CONNECTION(VCC, "B1", 11)
-	CONNECTION(_64H, "F1", 5)
-	CONNECTION(_2PLAYER, "F1", 6)
+	CONNECTION(N_64H, "F1", 5)
+	CONNECTION(N_2PLAYER, "F1", 6)
 	CONNECTION("B1", 8, "F1", 2)
 	CONNECTION("F1", 4, "F1", 3)
 	CONNECTION("L2", 12, "K1", 3)
@@ -1144,8 +1132,8 @@ NETLIST_START(crashnscore)
 	CONNECTION("L1", 9, "K1", 12)
 	CONNECTION("M2", 9, "K1", 11)
 	CONNECTION("M1", 9, "K1", 10)
-	CONNECTION(_32Hn, "K1", 14)
-	CONNECTION(_256H, "K1", 2)
+	CONNECTION(N_32Hn, "K1", 14)
+	CONNECTION(N_256H, "K1", 2)
 	CONNECTION(GND, "K1", 1)
 	CONNECTION(GND, "K1", 15)
 	CONNECTION("L2", 8, "K2", 3)
@@ -1156,15 +1144,15 @@ NETLIST_START(crashnscore)
 	CONNECTION("L1", 11, "K2", 12)
 	CONNECTION("M2", 11, "K2", 11)
 	CONNECTION("M1", 11, "K2", 10)
-	CONNECTION(_32Hn, "K2", 14)
-	CONNECTION(_256H, "K2", 2)
+	CONNECTION(N_32Hn, "K2", 14)
+	CONNECTION(N_256H, "K2", 2)
 	CONNECTION(GND, "K2", 1)
 	CONNECTION(GND, "K2", 15)
 	CONNECTION("K1", 7, "J1", 7)
 	CONNECTION("K1", 9, "J1", 1)
 	CONNECTION("K2", 7, "J1", 2)
 	CONNECTION("K2", 9, "J1", 6)
-	CONNECTION(_FLASHn, "J1", 4)
+	CONNECTION(N_FLASHn, "J1", 4)
 	CONNECTION(VCC, "J1", 3)
 	CONNECTION(VCC, "J1", 5)
 	CONNECTION("J1", 11, "J2", 9)
@@ -1175,9 +1163,9 @@ NETLIST_START(crashnscore)
 	CONNECTION(GND, "J2", 3)
 	CONNECTION("J1", 15, "J2", 2)
 	CONNECTION(GND, "J2", 1)
-	CONNECTION(_8H, "J2", 11)
-	CONNECTION(_16H, "J2", 12)
-	CONNECTION(_8V, "J2", 13)
+	CONNECTION(N_8H, "J2", 11)
+	CONNECTION(N_16H, "J2", 12)
+	CONNECTION(N_8V, "J2", 13)
 	CONNECTION(GND, "J2", 10)
 	CONNECTION("J1", 10, "H1", 9)
 	CONNECTION("J1", 10, "H1", 7)
@@ -1187,56 +1175,56 @@ NETLIST_START(crashnscore)
 	CONNECTION(GND, "H1", 3)
 	CONNECTION("J1", 13, "H1", 2)
 	CONNECTION("J1", 13, "H1", 1)
-	CONNECTION(_2V, "H1", 11)
-	CONNECTION(_4V, "H1", 12)
-	CONNECTION(_8V, "H1", 13)
+	CONNECTION(N_2V, "H1", 11)
+	CONNECTION(N_4V, "H1", 12)
+	CONNECTION(N_8V, "H1", 13)
 	CONNECTION("H2", 10, "H1", 10)
-	CONNECTION(_8H, "H2", 8)
-	CONNECTION(_16H, "H2", 9)
+	CONNECTION(N_8H, "H2", 8)
+	CONNECTION(N_16H, "H2", 9)
 	CONNECTION("J2", 15, "H2", 12)
 	CONNECTION("H1", 15, "H2", 11)
-	CONNECTION(_SCOREWINDOW, "K3", 4)
+	CONNECTION(N_SCOREWINDOW, "K3", 4)
 	CONNECTION("H2", 13, "K3", 2)
-	CONNECTION(_1Hn, "K3", 3)
+	CONNECTION(N_1Hn, "K3", 3)
 	CONNECTION(VCC, "K3", 1)
-	CONNECTION(_256Hn, "H2", 5)
+	CONNECTION(N_256Hn, "H2", 5)
 	CONNECTION("K3", 5, "H2", 6)
 	CONNECTION("K3", 6, "H3", 9)
-	CONNECTION(_256Hn, "H3", 10)
-	CONNECTION(_STARTn, "M4", 4)
+	CONNECTION(N_256Hn, "H3", 10)
+	CONNECTION(N_STARTn, "M4", 4)
 	CONNECTION(GND, "M4", 2)
-	CONNECTION(_256V, "M4", 3)
+	CONNECTION(N_256V, "M4", 3)
 	CONNECTION(VCC, "M4", 1)
-	CONNECTION(_256Hn, "D3", 11)
-	CONNECTION(_128Hn, "D3", 10)
-	CONNECTION(_64Hn, "D3", 9)
+	CONNECTION(N_256Hn, "D3", 11)
+	CONNECTION(N_128Hn, "D3", 10)
+	CONNECTION(N_64Hn, "D3", 9)
 	CONNECTION("M4", 6, "N4", 9)
 	CONNECTION("D3", 8, "N4", 8)
-	CONNECTION(_CARIIn, "C4", 1)
-	CONNECTION(_BLACKSCOREn, "C4", 2)
-	CONNECTION(_BLACKFLAGSn, "C4", 4)
-	CONNECTION(_SLICKSn, "C4", 5)
-	CONNECTION(_WHITEFLAG, "A3", 2)
-	CONNECTION(_8FI, "A3", 1)
-	CONNECTION(_CARI, "L4", 9)
-	CONNECTION(_WHITESCORE, "L4", 8)
-	CONNECTION(_BARRIERVIDEO, "P2", 5)
+	CONNECTION(N_CARIIn, "C4", 1)
+	CONNECTION(N_BLACKSCOREn, "C4", 2)
+	CONNECTION(N_BLACKFLAGSn, "C4", 4)
+	CONNECTION(N_SLICKSn, "C4", 5)
+	CONNECTION(N_WHITEFLAG, "A3", 2)
+	CONNECTION(N_8FI, "A3", 1)
+	CONNECTION(N_CARI, "L4", 9)
+	CONNECTION(N_WHITESCORE, "L4", 8)
+	CONNECTION(N_BARRIERVIDEO, "P2", 5)
 	CONNECTION("A3", 3, "P2", 3)
 	CONNECTION("L4", 10, "P2", 4)
 	NET_C(COINSW.Q, A7.4)
 	NET_C(COININV.Q, A7.2)
-	CONNECTION(_64V, "A7", 3)
+	CONNECTION(N_64V, "A7", 3)
 	CONNECTION(VCC, "A7", 1)
 	NET_C(COINSW.Q, A7.10)
 	CONNECTION("A7", 5, "A7", 12)
-	CONNECTION(_64V, "A7", 11)
+	CONNECTION(N_64V, "A7", 11)
 	CONNECTION(VCC, "A7", 13)
 	CONNECTION(VCC, "R2", 4)
 	CONNECTION("A7", 8, "R2", 2)
-	CONNECTION(_16V, "R2", 3)
+	CONNECTION(N_16V, "R2", 3)
 	CONNECTION(VCC, "R2", 1)
 	CONNECTION("R2", 5, "N2", 15)
-	CONNECTION(_16V, "N2", 14)
+	CONNECTION(N_16V, "N2", 14)
 	/* SW1 coinage: position 0 = 1 credit/coin (VCC), position 1 = 2 credits/coin (4V timing) */
 	NET_C(COINAGESW.1, V5)
 	NET_C(COINAGESW.Q, P2.2)
@@ -1247,73 +1235,77 @@ NETLIST_START(crashnscore)
 	NET_C(COIN2SW.Q, A8.4)
 	NET_C(COIN2SW.Q, A8.10)
 	NET_C(COIN2INV.Q, A8.2)
-	CONNECTION(_64V, "A8", 3)
-	CONNECTION(_64V, "A8", 11)
+	CONNECTION(N_64V, "A8", 3)
+	CONNECTION(N_64V, "A8", 11)
 	CONNECTION("A8", 5, "A8", 12)
 	CONNECTION("A8", 8, "R2", 12)
-	CONNECTION(_16V, "R2", 11)
+	CONNECTION(N_16V, "R2", 11)
 	CONNECTION("R2", 9, "N2", 6)
-	CONNECTION(_16V, "N2", 5)
+	CONNECTION(N_16V, "N2", 5)
 	CONNECTION("N2", 7, "P2", 9)
 	CONNECTION("R2", 9, "P2", 10)
 	NET_C(COINAGESW.Q, P2.11)
 	NET_C(COINAGESW.2, E1.8)
 	CONNECTION("P2", 8, "P3", 10)
-	NET_C(STARTINV1.Q, J9.3)
-	CONNECTION(_1OR2CREDITn, "L4", 12)
-	CONNECTION(_ATTRACTn, "L4", 11)
+	/* coin counter (manual 3.4.5, sheet 2): COIN #1-bar and COIN #2-bar combined by MN1 -> R3 -> SCR Q12 */
+	CONNECTION(N_COIN1n, "MN1", 10)
+	CONNECTION("A8", 9, "MN1", 9)
+	CONNECTION("MN1", 8, "R3", 9)
+	NET_C(START1_SW.Q, J9.3)
+	CONNECTION(N_1OR2CREDITn, "L4", 12)
+	CONNECTION(N_ATTRACTn, "L4", 11)
 	CONNECTION(VCC, "K4", 10)
 	CONNECTION("J9", 4, "K4", 12)
-	CONNECTION(_64V, "K4", 11)
+	CONNECTION(N_64V, "K4", 11)
 	CONNECTION("L4", 13, "K4", 13)
-	NET_C(STARTINV2.Q, J9.1)
-	CONNECTION(_128V, "MN2", 15)
-	CONNECTION(_2CREDITn, "MN2", 14)
-	CONNECTION(_ATTRACTn, "L4", 2)
+	NET_C(START2_SW.Q, J9.1)
+	CONNECTION(N_128V, "MN2", 15)
+	CONNECTION(N_2CREDITn, "MN2", 14)
+	CONNECTION(N_ATTRACTn, "L4", 2)
 	CONNECTION("MN2", 13, "L4", 3)
 	CONNECTION(VCC, "K4", 4)
 	CONNECTION("J9", 2, "K4", 2)
-	CONNECTION(_64V, "K4", 3)
+	CONNECTION(N_64V, "K4", 3)
 	CONNECTION("L4", 1, "K4", 1)
-	CONNECTION(_1CRSTARTn, "M4", 10)
+	CONNECTION(N_1CRSTARTn, "M4", 10)
 	CONNECTION(VCC, "M4", 12)
 	CONNECTION(VCC, "M4", 11)
-	CONNECTION(_2CRSTARTn, "M4", 13)
-	CONNECTION(_1CRSTARTn, "K5", 1)
-	CONNECTION(_2CRSTARTn, "K5", 2)
+	CONNECTION(N_2CRSTARTn, "M4", 13)
+	CONNECTION(N_1CRSTARTn, "K5", 1)
+	CONNECTION(N_2CRSTARTn, "K5", 2)
 	CONNECTION("K5", 3, "C10", 3)
 	CONNECTION(VCC, "J7", 4)
-	CONNECTION(_START, "J7", 2)
+	CONNECTION(N_START, "J7", 2)
 	CONNECTION("J8", 3, "J7", 3)
 	CONNECTION("J8", 6, "J7", 1)
-	CONNECTION(_32V, "J8", 1)
+	CONNECTION(N_32V, "J8", 1)
 	CONNECTION("J7", 6, "J8", 2)
-	CONNECTION(_Q, "J8", 5)
-	CONNECTION(_ENDGAMEn, "J8", 4)
-	CONNECTION(_ATTRACTn, "C10", 13)
-	CONNECTION(_1OR2CREDITn, "B5", 2)
-	CONNECTION(_ENDGAME, "B5", 1)
+	CONNECTION(N_Q, "J8", 5)
+	CONNECTION(N_ENDGAMEn, "J8", 4)
+	CONNECTION(N_ATTRACTn, "C10", 13)
+	CONNECTION(N_1OR2CREDITn, "B5", 2)
+	CONNECTION(N_ENDGAME, "B5", 1)
 	CONNECTION("B5", 3, "LATCH", 1)
-	CONNECTION(_COIN1n, "LATCH", 2)
+	CONNECTION(N_COIN1n, "LATCH", 2)
 	NET_CSTR("A8.9", "LATCH.COIN2n")
 	CONNECTION("LATCH", 3, "E10", 11)
 	CONNECTION("R10", 3, "P10", 14)
 	// END GAME-bar holds the 555 in reset until START resets P10 (manual 3.4.9)
-	CONNECTION(_ENDGAMEn, "R10", 4)
+	CONNECTION(N_ENDGAMEn, "R10", 4)
 	CONNECTION("P10", 12, "P10", 1)   // QA to CP1: decade count, required for END GAME at count 8
-	CONNECTION(_START, "P10", 2)
-	CONNECTION(_START, "P10", 3)
-	CONNECTION(_Qn, "P10", 6)
-	CONNECTION(_Qn, "P10", 7)
-	CONNECTION(_ENDGAME, "N10", 11)
-	CONNECTION(_GT1, "F10", 9)
-	CONNECTION(_GT2, "F10", 10)
-	CONNECTION(_8FI, "F10", 11)
-	CONNECTION(_BONUSCOIN, "N4", 2)
-	CONNECTION(_COIN, "N4", 3)
-	CONNECTION(_8Vn, "R4", 12)
-	CONNECTION(_2CRSTARTn, "R4", 13)
-	CONNECTION(_1CRSTARTn, "MN1", 1)
+	CONNECTION(N_START, "P10", 2)
+	CONNECTION(N_START, "P10", 3)
+	CONNECTION(N_Qn, "P10", 6)
+	CONNECTION(N_Qn, "P10", 7)
+	CONNECTION(N_ENDGAME, "N10", 11)
+	CONNECTION(N_GT1, "F10", 9)
+	CONNECTION(N_GT2, "F10", 10)
+	CONNECTION(N_8FI, "F10", 11)
+	CONNECTION(N_BONUSCOIN, "N4", 2)
+	CONNECTION(N_COIN, "N4", 3)
+	CONNECTION(N_8Vn, "R4", 12)
+	CONNECTION(N_2CRSTARTn, "R4", 13)
+	CONNECTION(N_1CRSTARTn, "MN1", 1)
 	CONNECTION("R4", 11, "MN1", 2)
 	CONNECTION(VCC, "P4", 15)
 	CONNECTION(VCC, "P4", 10)
@@ -1325,17 +1317,17 @@ NETLIST_START(crashnscore)
 	CONNECTION("MN1", 3, "P4", 4)
 	// P3 holds the credit counter clear while the latch is off (Q low): the
 	// counter comes up empty and is empty when a game ends without credits
-	CONNECTION(_Q, "P3", 12)
+	CONNECTION(N_Q, "P3", 12)
 	CONNECTION("P4", 13, "P3", 13)
 	CONNECTION("P4", 6, "R4", 9)
 	CONNECTION("P4", 2, "R4", 10)
 	CONNECTION("P4", 7, "N4", 6)
 	CONNECTION("R4", 8, "N4", 5)
-	CONNECTION(_2CREDITn, "R3", 1)
+	CONNECTION(N_2CREDITn, "R3", 1)
 	CONNECTION("P4", 3, "R3", 3)
-	CONNECTION(_2CREDITn, "P3", 1)
+	CONNECTION(N_2CREDITn, "P3", 1)
 	CONNECTION("R3", 4, "P3", 2)
-	CONNECTION(_1OR2CREDIT, "R3", 5)
+	CONNECTION(N_1OR2CREDIT, "R3", 5)
 	CONNECTION("L2", 12, "L3", 5)
 	NET_C(SW2B0.Q, L3.4)
 	CONNECTION("L2", 9, "L3", 12)
@@ -1348,17 +1340,17 @@ NETLIST_START(crashnscore)
 	CONNECTION("L3", 11, "N3", 12)
 	CONNECTION("L3", 3, "N3", 13)
 	CONNECTION("L3", 8, "N3", 9)
-	CONNECTION(_ENDGAMEn, "N2", 3)
-	CONNECTION(_BG1n, "N2", 2)
+	CONNECTION(N_ENDGAMEn, "N2", 3)
+	CONNECTION(N_BG1n, "N2", 2)
 	CONNECTION("N3", 8, "N2", 1)
-	CONNECTION(_Q, "N1", 4)
+	CONNECTION(N_Q, "N1", 4)
 	CONNECTION("N2", 4, "N1", 2)
-	CONNECTION(_ENDGAME, "N1", 3)
+	CONNECTION(N_ENDGAME, "N1", 3)
 	CONNECTION(VCC, "N1", 1)
-	CONNECTION(_ATTRACTn, "P1", 1)
+	CONNECTION(N_ATTRACTn, "P1", 1)
 	CONNECTION("N2", 4, "P1", 12)
 	CONNECTION(GND, "P1", 4)
-	CONNECTION(_HRESETn, "P1", 13)
+	CONNECTION(N_HRESETn, "P1", 13)
 	CONNECTION("M2", 12, "M3", 5)
 	NET_C(SW2B0.Q, M3.4)
 	CONNECTION("M2", 9, "M3", 12)
@@ -1371,37 +1363,37 @@ NETLIST_START(crashnscore)
 	CONNECTION("M3", 11, "N3", 2)
 	CONNECTION("M3", 3, "N3", 1)
 	CONNECTION("M3", 8, "N3", 5)
-	CONNECTION(_ENDGAMEn, "N2", 12)
-	CONNECTION(_BG2n, "N2", 11)
+	CONNECTION(N_ENDGAMEn, "N2", 12)
+	CONNECTION(N_BG2n, "N2", 11)
 	CONNECTION("N3", 6, "N2", 10)
-	CONNECTION(_Q, "N1", 10)
+	CONNECTION(N_Q, "N1", 10)
 	CONNECTION("N2", 9, "N1", 12)
-	CONNECTION(_ENDGAME, "N1", 11)
+	CONNECTION(N_ENDGAME, "N1", 11)
 	CONNECTION(VCC, "N1", 13)
-	CONNECTION(_ATTRACTn, "P1", 8)
+	CONNECTION(N_ATTRACTn, "P1", 8)
 	CONNECTION("N2", 9, "P1", 9)
 	CONNECTION(GND, "P1", 11)
-	CONNECTION(_HRESETn, "P1", 10)
+	CONNECTION(N_HRESETn, "P1", 10)
 	CONNECTION("P1", 2, "P3", 5)
 	CONNECTION("P1", 6, "P3", 4)
 	CONNECTION(VCC, "R1", 11)
-	CONNECTION(_BONUSCOIN, "R1", 12)
+	CONNECTION(N_BONUSCOIN, "R1", 12)
 	CONNECTION(VCC, "R1", 13)
-	CONNECTION(_4V, "MN1", 4)
+	CONNECTION(N_4V, "MN1", 4)
 	CONNECTION("R1", 10, "MN1", 5)
-	CONNECTION(_ATTRACTI, "A6", 13)
+	CONNECTION(N_ATTRACTI, "A6", 13)
 	NET_C(W1_A.Q, H10.3)
 	CONNECTION(VCC, "H9", 4)
 	CONNECTION("A6", 12, "H9", 2)
 	CONNECTION("H10", 4, "H9", 3)
-	CONNECTION(_VTCIn, "H9", 1)
+	CONNECTION(N_VTCIn, "H9", 1)
 	NET_C(W1_B.Q, H10.5)
 	CONNECTION("A6", 12, "H9", 10)
 	CONNECTION("H10", 4, "H9", 12)
 	CONNECTION("H10", 6, "H9", 11)
 	CONNECTION(VCC, "H9", 13)
-	CONNECTION(_SKIDI, "F9", 10)
-	CONNECTION(_VTCI, "F9", 9)
+	CONNECTION(N_SKIDI, "F9", 10)
+	CONNECTION(N_VTCI, "F9", 9)
 	CONNECTION("F9", 8, "F9", 13)
 	CONNECTION("H9", 6, "F9", 12)
 	CONNECTION("F9", 11, "F9", 1)
@@ -1414,7 +1406,7 @@ NETLIST_START(crashnscore)
 	CONNECTION(GND, "F8", 1)
 	CONNECTION(VCC, "F8", 10)
 	CONNECTION(GND, "F8", 9)
-	CONNECTION(_CARRESETIn, "F8", 11)
+	CONNECTION(N_CARRESETIn, "F8", 11)
 	CONNECTION(GND, "F8", 14)
 	CONNECTION("F8", 12, "H8", 5)
 	CONNECTION("F8", 13, "H8", 4)
@@ -1422,31 +1414,31 @@ NETLIST_START(crashnscore)
 	CONNECTION(VCC, "H8", 1)
 	CONNECTION(GND, "H8", 10)
 	CONNECTION(VCC, "H8", 9)
-	CONNECTION(_CARRESETIn, "H8", 11)
+	CONNECTION(N_CARRESETIn, "H8", 11)
 	CONNECTION(GND, "H8", 14)
-	CONNECTION(_SKIDIn, "H7", 4)
-	CONNECTION(_SKIDIn, "H7", 13)
-	CONNECTION(_R1I, "H7", 2)
-	CONNECTION(_R2I, "H7", 3)
-	CONNECTION(_R3I, "H7", 6)
-	CONNECTION(_R4I, "H7", 7)
-	CONNECTION(_128CVI, "D8", 14)
-	CONNECTION(_1FI, "D8", 1)
+	CONNECTION(N_SKIDIn, "H7", 4)
+	CONNECTION(N_SKIDIn, "H7", 13)
+	CONNECTION(N_R1I, "H7", 2)
+	CONNECTION(N_R2I, "H7", 3)
+	CONNECTION(N_R3I, "H7", 6)
+	CONNECTION(N_R4I, "H7", 7)
+	CONNECTION(N_128CVI, "D8", 14)
+	CONNECTION(N_1FI, "D8", 1)
 	CONNECTION(GND, "D8", 2)
 	CONNECTION(GND, "D8", 3)
 	CONNECTION(VCC, "C7", 8)
-	CONNECTION(_8FI, "C7", 9)
+	CONNECTION(N_8FI, "C7", 9)
 	CONNECTION(VCC, "C7", 11)
 	CONNECTION(VCC, "C7", 10)
-	CONNECTION(_VTCI, "E8", 12)
-	CONNECTION(_1FI, "E8", 13)
-	CONNECTION(_2FI, "E8", 10)
-	CONNECTION(_4FI, "E8", 9)
-	CONNECTION(_SPEED5I, "E8", 1)
-	CONNECTION(_SPEED4I, "E8", 2)
-	CONNECTION(_SPEED3I, "E8", 4)
-	CONNECTION(_SPEED2I, "E8", 5)
-	CONNECTION(_ATTRACT, "L10", 9)
+	CONNECTION(N_VTCI, "E8", 12)
+	CONNECTION(N_1FI, "E8", 13)
+	CONNECTION(N_2FI, "E8", 10)
+	CONNECTION(N_4FI, "E8", 9)
+	CONNECTION(N_SPEED5I, "E8", 1)
+	CONNECTION(N_SPEED4I, "E8", 2)
+	CONNECTION(N_SPEED3I, "E8", 4)
+	CONNECTION(N_SPEED2I, "E8", 5)
+	CONNECTION(N_ATTRACT, "L10", 9)
 	CONNECTION("L10", 8, "CARGASAND", 1)
 	NET_C(GAS1.Q, CARGASAND.2)
 	CONNECTION("CARGASAND", 3, "H10", 13)
@@ -1455,8 +1447,8 @@ NETLIST_START(crashnscore)
 	CONNECTION("E8", 6, "F10", 13)
 	CONNECTION("CARGASAND", 3, "C9", 1)
 	CONNECTION("E8", 8, "C9", 2)
-	CONNECTION(_SPEED1I, "C9", 13)
-	CONNECTION(_16FIn, "C9", 12)
+	CONNECTION(N_SPEED1I, "C9", 13)
+	CONNECTION(N_16FIn, "C9", 12)
 	CONNECTION(GND, "E9", 15)
 	CONNECTION(GND, "E9", 1)
 	CONNECTION(GND, "E9", 10)
@@ -1464,43 +1456,43 @@ NETLIST_START(crashnscore)
 	CONNECTION(VCC, "E9", 11)
 	CONNECTION("F10", 12, "E9", 5)
 	CONNECTION("C9", 3, "E9", 4)
-	CONNECTION(_STOPI, "E9", 14)
+	CONNECTION(N_STOPI, "E9", 14)
 	CONNECTION("E9", 12, "C9", 9)
 	CONNECTION("E9", 13, "C9", 10)
 	CONNECTION("C8", 1, "C9", 5)
-	CONNECTION(_STARTn, "C9", 4)
+	CONNECTION(N_STARTn, "C9", 4)
 	CONNECTION(VCC, "C7", 1)
 	CONNECTION("C9", 8, "C7", 12)
 	CONNECTION(VCC, "C7", 4)
 	CONNECTION("C8", 1, "C7", 13)
-	CONNECTION(_SPEED5I, "C8", 6)
+	CONNECTION(N_SPEED5I, "C8", 6)
 	CONNECTION("E9", 13, "C8", 5)
-	CONNECTION(_CRASHIn, "C8", 11)
-	CONNECTION(_CRASHIn, "C8", 12)
+	CONNECTION(N_CRASHIn, "C8", 11)
+	CONNECTION(N_CRASHIn, "C8", 12)
 	CONNECTION("C8", 13, "C8", 2)
 	CONNECTION("C8", 4, "C8", 3)
-	CONNECTION(_SPEED2I, "D9", 10)
-	CONNECTION(_SPEED3I, "D9", 12)
-	CONNECTION(_SPEED4I, "D9", 13)
-	CONNECTION(_SPEED5I, "D9", 15)
+	CONNECTION(N_SPEED2I, "D9", 10)
+	CONNECTION(N_SPEED3I, "D9", 12)
+	CONNECTION(N_SPEED4I, "D9", 13)
+	CONNECTION(N_SPEED5I, "D9", 15)
 	CONNECTION(VCC, "D9", 4)
 	CONNECTION("C9", 11, "D9", 3)
 	CONNECTION(VCC, "D9", 2)
-	CONNECTION(_8FI, "D9", 9)
-	CONNECTION(_4FI, "D9", 11)
-	CONNECTION(_2FI, "D9", 14)
-	CONNECTION(_1FI, "D9", 1)
+	CONNECTION(N_8FI, "D9", 9)
+	CONNECTION(N_4FI, "D9", 11)
+	CONNECTION(N_2FI, "D9", 14)
+	CONNECTION(N_1FI, "D9", 1)
 	// the car clock inverter has no consumer: park it
 	CONNECTION(GND, "A6", 9)
-	CONNECTION(_VRESET, "A6", 11)
-	CONNECTION(_GOI, "D7", 13)
+	CONNECTION(N_VRESET, "A6", 11)
+	CONNECTION(N_GOI, "D7", 13)
 	CONNECTION("D7", 12, "F7", 15)
-	CONNECTION(_D4I, "F7", 14)
-	CONNECTION(_D3I, "F7", 13)
-	CONNECTION(_D2I, "F7", 12)
-	CONNECTION(_D1I, "F7", 11)
-	CONNECTION(_R0I, "F7", 10)
-	CONNECTION(_VRESETIn, "CAP46", 1)
+	CONNECTION(N_D4I, "F7", 14)
+	CONNECTION(N_D3I, "F7", 13)
+	CONNECTION(N_D2I, "F7", 12)
+	CONNECTION(N_D1I, "F7", 11)
+	CONNECTION(N_R0I, "F7", 10)
+	CONNECTION(N_VRESETIn, "CAP46", 1)
 	CONNECTION("F7", 9, "E6", 9)
 	CONNECTION("CAP46", 2, "E6", 8)
 	CONNECTION("F7", 7, "E6", 12)
@@ -1516,88 +1508,88 @@ NETLIST_START(crashnscore)
 	CONNECTION("E6", 10, "E5", 6)
 	CONNECTION("B5", 6, "E5", 9)
 	CAR_I_COUNTER_CLOCK_TO(E5, 2)
-	CONNECTION(_CARRESETIn, "E5", 1)
+	CONNECTION(N_CARRESETIn, "E5", 1)
 	CONNECTION("E5", 15, "B5", 5)
 	CONNECTION("C5", 15, "B5", 4)
 	CONNECTION("F7", 3, "D7", 5)
 	CONNECTION("F7", 2, "D7", 3)
 	CONNECTION("F7", 1, "D7", 1)
-	CONNECTION(_VCLOCKn, "A6", 3)
-	CONNECTION(_CARRESETI, "A6", 1)
+	CONNECTION(N_VCLOCKn, "A6", 3)
+	CONNECTION(N_CARRESETI, "A6", 1)
 	CONNECTION("D7", 2, "D6", 3)
 	CONNECTION("D7", 4, "D6", 4)
 	CONNECTION("D7", 6, "D6", 5)
 	CONNECTION("F7", 4, "D6", 6)
-	CONNECTION(_VTCIn, "D6", 9)
+	CONNECTION(N_VTCIn, "D6", 9)
 	CONNECTION(VCC, "D6", 7)
 	CONNECTION(VCC, "D6", 10)
 	CONNECTION("A6", 4, "D6", 2)
-	CONNECTION(_CARRESETIn, "D6", 1)
+	CONNECTION(N_CARRESETIn, "D6", 1)
 	CONNECTION(GND, "C6", 3)
 	CONNECTION(GND, "C6", 4)
 	CONNECTION(GND, "C6", 5)
 	CONNECTION(GND, "C6", 6)
-	CONNECTION(_VTCIn, "C6", 9)
+	CONNECTION(N_VTCIn, "C6", 9)
 	CONNECTION("D6", 15, "C6", 7)
 	CONNECTION(VCC, "C6", 10)
 	CONNECTION("A6", 4, "C6", 2)
-	CONNECTION(_CARRESETIn, "C6", 1)
+	CONNECTION(N_CARRESETIn, "C6", 1)
 	CONNECTION(VCC, "F5", 8)
 	CONNECTION("C6", 11, "F5", 9)
 	CONNECTION(VCC, "F5", 11)
-	CONNECTION(_CARRESETIn, "F5", 10)
+	CONNECTION(N_CARRESETIn, "F5", 10)
 	CONNECTION("C5", 15, "B6", 9)
 	CONNECTION("C6", 15, "B6", 11)
 	CONNECTION("F5", 6, "B6", 10)
 	CONNECTION("D6", 15, "B6", 3)
 	CONNECTION("C6", 15, "B6", 4)
 	CONNECTION("F5", 6, "B6", 5)
-	CONNECTION(_VTCIn, "A6", 5)
-	CONNECTION(_L0I, "F6", 22)
-	CONNECTION(_L1I, "F6", 23)
-	CONNECTION(_L2I, "F6", 1)
-	CONNECTION(_R0I, "F6", 2)
-	CONNECTION(_R1I, "F6", 3)
-	CONNECTION(_R2I, "F6", 4)
-	CONNECTION(_R3I, "F6", 5)
-	CONNECTION(_R4I, "F6", 6)
-	CONNECTION(_CARWINDOWIn, "H5", 10)
+	CONNECTION(N_VTCIn, "A6", 5)
+	CONNECTION(N_L0I, "F6", 22)
+	CONNECTION(N_L1I, "F6", 23)
+	CONNECTION(N_L2I, "F6", 1)
+	CONNECTION(N_R0I, "F6", 2)
+	CONNECTION(N_R1I, "F6", 3)
+	CONNECTION(N_R2I, "F6", 4)
+	CONNECTION(N_R3I, "F6", 5)
+	CONNECTION(N_R4I, "F6", 6)
+	CONNECTION(N_CARWINDOWIn, "H5", 10)
 	CONNECTION("H5", 15, "F5", 1)
 	CAR_I_PIXEL_CLOCK_TO(F5, 12)
 	CONNECTION("H5", 14, "F5", 4)
 	CONNECTION("C5", 15, "F5", 13)
-	CONNECTION(_CRASHSEQIn, "B6", 1)
-	CONNECTION(_CARI, "B6", 2)
-	CONNECTION(_CARIIPLUSSLICKS, "B6", 13)
-	CONNECTION(_CRASHSEQIn, "B7", 4)
+	CONNECTION(N_CRASHSEQIn, "B6", 1)
+	CONNECTION(N_CARI, "B6", 2)
+	CONNECTION(N_CARIIPLUSSLICKS, "B6", 13)
+	CONNECTION(N_CRASHSEQIn, "B7", 4)
 	CONNECTION("B6", 12, "B7", 2)
 	CONNECTION("B7", 3, "D7", 11)
-	CONNECTION(_BBFI, "CAP58", 1)
-	CONNECTION(_CARI, "B5", 13)
+	CONNECTION(N_BBFI, "CAP58", 1)
+	CONNECTION(N_CARI, "B5", 13)
 	CONNECTION("CAP58", 2, "B5", 12)
 	CONNECTION(VCC, "A5", 4)
 	CONNECTION(VCC, "A5", 2)
-	CONNECTION(_VRESETIn, "A5", 3)
+	CONNECTION(N_VRESETIn, "A5", 3)
 	CONNECTION("B5", 11, "A5", 1)
 	CONNECTION(VCC, "A5", 10)
 	CONNECTION("A5", 5, "A5", 12)
-	CONNECTION(_VRESETIn, "A5", 11)
+	CONNECTION(N_VRESETIn, "A5", 11)
 	CONNECTION(VCC, "A5", 13)
 	CONNECTION("A5", 9, "B5", 9)
 	CONNECTION("A5", 6, "B5", 10)
-	CONNECTION(_ATTRACT, "J6", 13)
+	CONNECTION(N_ATTRACT, "J6", 13)
 	NET_C(W2_A.Q, H10.9)
 	CONNECTION(VCC, "R9", 4)
 	CONNECTION("J6", 12, "R9", 2)
 	CONNECTION("H10", 8, "R9", 3)
-	CONNECTION(_VTCIIn, "R9", 1)
+	CONNECTION(N_VTCIIn, "R9", 1)
 	NET_C(W2_B.Q, H10.1)
 	CONNECTION("J6", 12, "R9", 10)
 	CONNECTION("H10", 8, "R9", 12)
 	CONNECTION("H10", 2, "R9", 11)
 	CONNECTION(VCC, "R9", 13)
-	CONNECTION(_SKIDII, "P9", 10)
-	CONNECTION(_VTCII, "P9", 9)
+	CONNECTION(N_SKIDII, "P9", 10)
+	CONNECTION(N_VTCII, "P9", 9)
 	CONNECTION("P9", 8, "P9", 13)
 	CONNECTION("R9", 6, "P9", 12)
 	CONNECTION("P9", 11, "P9", 1)
@@ -1610,7 +1602,7 @@ NETLIST_START(crashnscore)
 	CONNECTION(GND, "P8", 1)
 	CONNECTION(GND, "P8", 10)
 	CONNECTION(GND, "P8", 9)
-	CONNECTION(_CARRESETIIn, "P8", 11)
+	CONNECTION(N_CARRESETIIn, "P8", 11)
 	CONNECTION(GND, "P8", 14)
 	CONNECTION("P8", 12, "R8", 5)
 	CONNECTION("P8", 13, "R8", 4)
@@ -1618,31 +1610,31 @@ NETLIST_START(crashnscore)
 	CONNECTION(VCC, "R8", 1)
 	CONNECTION(VCC, "R8", 10)
 	CONNECTION(VCC, "R8", 9)
-	CONNECTION(_CARRESETIIn, "R8", 11)
+	CONNECTION(N_CARRESETIIn, "R8", 11)
 	CONNECTION(GND, "R8", 14)
-	CONNECTION(_SKIDIIn, "R7", 4)
-	CONNECTION(_SKIDIIn, "R7", 13)
-	CONNECTION(_R1II, "R7", 2)
-	CONNECTION(_R2II, "R7", 3)
-	CONNECTION(_R3II, "R7", 6)
-	CONNECTION(_R4II, "R7", 7)
-	CONNECTION(_128CVII, "M8", 14)
-	CONNECTION(_1FII, "M8", 1)
+	CONNECTION(N_SKIDIIn, "R7", 4)
+	CONNECTION(N_SKIDIIn, "R7", 13)
+	CONNECTION(N_R1II, "R7", 2)
+	CONNECTION(N_R2II, "R7", 3)
+	CONNECTION(N_R3II, "R7", 6)
+	CONNECTION(N_R4II, "R7", 7)
+	CONNECTION(N_128CVII, "M8", 14)
+	CONNECTION(N_1FII, "M8", 1)
 	CONNECTION(GND, "M8", 2)
 	CONNECTION(GND, "M8", 3)
 	CONNECTION(VCC, "L7", 8)
-	CONNECTION(_8FII, "L7", 9)
+	CONNECTION(N_8FII, "L7", 9)
 	CONNECTION(VCC, "L7", 11)
 	CONNECTION(VCC, "L7", 10)
-	CONNECTION(_VTCII, "N8", 12)
-	CONNECTION(_1FII, "N8", 13)
-	CONNECTION(_2FII, "N8", 10)
-	CONNECTION(_4FII, "N8", 9)
-	CONNECTION(_SPEED5II, "N8", 1)
-	CONNECTION(_SPEED4II, "N8", 2)
-	CONNECTION(_SPEED3II, "N8", 4)
-	CONNECTION(_SPEED2II, "N8", 5)
-	CONNECTION(_ATTRACT, "L10", 5)
+	CONNECTION(N_VTCII, "N8", 12)
+	CONNECTION(N_1FII, "N8", 13)
+	CONNECTION(N_2FII, "N8", 10)
+	CONNECTION(N_4FII, "N8", 9)
+	CONNECTION(N_SPEED5II, "N8", 1)
+	CONNECTION(N_SPEED4II, "N8", 2)
+	CONNECTION(N_SPEED3II, "N8", 4)
+	CONNECTION(N_SPEED2II, "N8", 5)
+	CONNECTION(N_ATTRACT, "L10", 5)
 	CONNECTION("L10", 6, "CARGASAND", 4)
 	NET_C(GAS2.Q, CARGASAND.5)
 	CONNECTION("CARGASAND", 6, "H10", 11)
@@ -1651,8 +1643,8 @@ NETLIST_START(crashnscore)
 	CONNECTION("N8", 6, "F10", 4)
 	CONNECTION("CARGASAND", 6, "L9", 1)
 	CONNECTION("N8", 8, "L9", 2)
-	CONNECTION(_SPEED1II, "L9", 13)
-	CONNECTION(_16FIIn, "L9", 12)
+	CONNECTION(N_SPEED1II, "L9", 13)
+	CONNECTION(N_16FIIn, "L9", 12)
 	CONNECTION(GND, "N9", 15)
 	CONNECTION(GND, "N9", 1)
 	CONNECTION(GND, "N9", 10)
@@ -1660,43 +1652,43 @@ NETLIST_START(crashnscore)
 	CONNECTION(VCC, "N9", 11)
 	CONNECTION("F10", 6, "N9", 5)
 	CONNECTION("L9", 3, "N9", 4)
-	CONNECTION(_STOPII, "N9", 14)
+	CONNECTION(N_STOPII, "N9", 14)
 	CONNECTION("N9", 12, "L9", 9)
 	CONNECTION("N9", 13, "L9", 10)
 	CONNECTION("L8", 1, "L9", 5)
-	CONNECTION(_STARTn, "L9", 4)
+	CONNECTION(N_STARTn, "L9", 4)
 	CONNECTION(VCC, "L7", 1)
 	CONNECTION("L9", 8, "L7", 12)
 	CONNECTION(VCC, "L7", 4)
 	CONNECTION("L8", 1, "L7", 13)
-	CONNECTION(_SPEED5II, "L8", 6)
+	CONNECTION(N_SPEED5II, "L8", 6)
 	CONNECTION("N9", 13, "L8", 5)
-	CONNECTION(_CRASHIIn, "L8", 11)
-	CONNECTION(_CRASHIIn, "L8", 12)
+	CONNECTION(N_CRASHIIn, "L8", 11)
+	CONNECTION(N_CRASHIIn, "L8", 12)
 	CONNECTION("L8", 13, "L8", 2)
 	CONNECTION("L8", 4, "L8", 3)
-	CONNECTION(_SPEED2II, "M9", 10)
-	CONNECTION(_SPEED3II, "M9", 12)
-	CONNECTION(_SPEED4II, "M9", 13)
-	CONNECTION(_SPEED5II, "M9", 15)
+	CONNECTION(N_SPEED2II, "M9", 10)
+	CONNECTION(N_SPEED3II, "M9", 12)
+	CONNECTION(N_SPEED4II, "M9", 13)
+	CONNECTION(N_SPEED5II, "M9", 15)
 	CONNECTION(VCC, "M9", 4)
 	CONNECTION("L9", 11, "M9", 3)
 	CONNECTION(VCC, "M9", 2)
-	CONNECTION(_8FII, "M9", 9)
-	CONNECTION(_4FII, "M9", 11)
-	CONNECTION(_2FII, "M9", 14)
-	CONNECTION(_1FII, "M9", 1)
+	CONNECTION(N_8FII, "M9", 9)
+	CONNECTION(N_4FII, "M9", 11)
+	CONNECTION(N_2FII, "M9", 14)
+	CONNECTION(N_1FII, "M9", 1)
 	// the car clock inverter has no consumer: park it
 	CONNECTION(GND, "J6", 9)
-	CONNECTION(_VRESET, "J6", 11)
-	CONNECTION(_GOII, "M7", 13)
+	CONNECTION(N_VRESET, "J6", 11)
+	CONNECTION(N_GOII, "M7", 13)
 	CONNECTION("M7", 12, "P7", 15)
-	CONNECTION(_D4II, "P7", 14)
-	CONNECTION(_D3II, "P7", 13)
-	CONNECTION(_D2II, "P7", 12)
-	CONNECTION(_D1II, "P7", 11)
-	CONNECTION(_R0II, "P7", 10)
-	CONNECTION(_VRESETIIn, "CAP6", 1)
+	CONNECTION(N_D4II, "P7", 14)
+	CONNECTION(N_D3II, "P7", 13)
+	CONNECTION(N_D2II, "P7", 12)
+	CONNECTION(N_D1II, "P7", 11)
+	CONNECTION(N_R0II, "P7", 10)
+	CONNECTION(N_VRESETIIn, "CAP6", 1)
 	CONNECTION("P7", 9, "N6", 9)
 	CONNECTION("CAP6", 2, "N6", 8)
 	CONNECTION("P7", 7, "N6", 12)
@@ -1712,14 +1704,14 @@ NETLIST_START(crashnscore)
 	CONNECTION("N6", 10, "N5", 6)
 	CONNECTION("K5", 6, "N5", 9)
 	CAR_II_COUNTER_CLOCK_TO(N5, 2)
-	CONNECTION(_CARRESETIIn, "N5", 1)
+	CONNECTION(N_CARRESETIIn, "N5", 1)
 	CONNECTION("N5", 15, "K5", 5)
 	CONNECTION("L5", 15, "K5", 4)
 	CONNECTION("P7", 3, "M7", 5)
 	CONNECTION("P7", 2, "M7", 3)
 	CONNECTION("P7", 1, "M7", 1)
-	CONNECTION(_VCLOCKn, "J6", 3)
-	CONNECTION(_CARRESET2, "J6", 1)
+	CONNECTION(N_VCLOCKn, "J6", 3)
+	CONNECTION(N_CARRESET2, "J6", 1)
 	CONNECTION("M7", 2, "M6", 3)
 	CONNECTION("M7", 4, "M6", 4)
 	CONNECTION("M7", 6, "M6", 5)
@@ -1728,56 +1720,56 @@ NETLIST_START(crashnscore)
 	CONNECTION(VCC, "M6", 7)
 	CONNECTION(VCC, "M6", 10)
 	CONNECTION("J6", 4, "M6", 2)
-	CONNECTION(_CARRESETIIn, "M6", 1)
+	CONNECTION(N_CARRESETIIn, "M6", 1)
 	CONNECTION(GND, "L6", 3)
 	CONNECTION(GND, "L6", 4)
 	CONNECTION(GND, "L6", 5)
 	CONNECTION(GND, "L6", 6)
 	CONNECTION("K6", 6, "L6", 9)
 	CONNECTION("M6", 15, "L6", 7)
-	CONNECTION(_2PLAYER, "L6", 10)
+	CONNECTION(N_2PLAYER, "L6", 10)
 	CONNECTION("J6", 4, "L6", 2)
-	CONNECTION(_CARRESETIIn, "L6", 1)
+	CONNECTION(N_CARRESETIIn, "L6", 1)
 	CONNECTION(VCC, "P5", 8)
 	CONNECTION("L6", 11, "P5", 9)
 	CONNECTION(VCC, "P5", 11)
-	CONNECTION(_CARRESETIIn, "P5", 10)
+	CONNECTION(N_CARRESETIIn, "P5", 10)
 	CONNECTION("L5", 15, "K6", 9)
 	CONNECTION("L6", 15, "K6", 11)
 	CONNECTION("P5", 6, "K6", 10)
 	CONNECTION("M6", 15, "K6", 3)
 	CONNECTION("L6", 15, "K6", 4)
 	CONNECTION("P5", 6, "K6", 5)
-	CONNECTION(_VTCIIn, "J6", 5)
-	CONNECTION(_L0II, "P6", 22)
-	CONNECTION(_L1II, "P6", 23)
-	CONNECTION(_L2II, "P6", 1)
-	CONNECTION(_R0II, "P6", 2)
-	CONNECTION(_R1II, "P6", 3)
-	CONNECTION(_R2II, "P6", 4)
-	CONNECTION(_R3II, "P6", 5)
-	CONNECTION(_R4II, "P6", 6)
-	CONNECTION(_CARWINDOWIIn, "R5", 10)
+	CONNECTION(N_VTCIIn, "J6", 5)
+	CONNECTION(N_L0II, "P6", 22)
+	CONNECTION(N_L1II, "P6", 23)
+	CONNECTION(N_L2II, "P6", 1)
+	CONNECTION(N_R0II, "P6", 2)
+	CONNECTION(N_R1II, "P6", 3)
+	CONNECTION(N_R2II, "P6", 4)
+	CONNECTION(N_R3II, "P6", 5)
+	CONNECTION(N_R4II, "P6", 6)
+	CONNECTION(N_CARWINDOWIIn, "R5", 10)
 	CONNECTION("R5", 15, "P5", 1)
 	CAR_II_PIXEL_CLOCK_TO(P5, 12)
 	CONNECTION("R5", 14, "P5", 4)
 	CONNECTION("L5", 15, "P5", 13)
-	CONNECTION(_CRASHSEQIIn, "K6", 1)
-	CONNECTION(_CARII, "K6", 2)
-	CONNECTION(_CARIPLUSSLICKS, "K6", 13)
-	CONNECTION(_CRASHSEQIIn, "K7", 4)
+	CONNECTION(N_CRASHSEQIIn, "K6", 1)
+	CONNECTION(N_CARII, "K6", 2)
+	CONNECTION(N_CARIPLUSSLICKS, "K6", 13)
+	CONNECTION(N_CRASHSEQIIn, "K7", 4)
 	CONNECTION("K6", 12, "K7", 2)
 	CONNECTION("K7", 3, "M7", 11)
-	CONNECTION(_BBFII, "CAP17", 1)
-	CONNECTION(_CARII, "K5", 13)
+	CONNECTION(N_BBFII, "CAP17", 1)
+	CONNECTION(N_CARII, "K5", 13)
 	CONNECTION("CAP17", 2, "K5", 12)
 	CONNECTION(VCC, "J5", 4)
 	CONNECTION(VCC, "J5", 2)
-	CONNECTION(_VRESETIIn, "J5", 3)
+	CONNECTION(N_VRESETIIn, "J5", 3)
 	CONNECTION("K5", 11, "J5", 1)
 	CONNECTION(VCC, "J5", 10)
 	CONNECTION("J5", 5, "J5", 12)
-	CONNECTION(_VRESETIIn, "J5", 11)
+	CONNECTION(N_VRESETIIn, "J5", 11)
 	CONNECTION(VCC, "J5", 13)
 	CONNECTION("J5", 9, "K5", 9)
 	CONNECTION("J5", 6, "K5", 10)
@@ -1785,72 +1777,221 @@ NETLIST_START(crashnscore)
 	/* Sound, see the NOTE at the top of the file */
 	// car I: the inverted speed bits 1..4 through E10, bit 5 from the Q-bar
 	// output of its flip-flop
-	CONNECTION(_SPEED1I, "E10", 3)
+	CONNECTION(N_SPEED1I, "E10", 3)
 	CONNECTION("E10", 4, "D10", A)
-	CONNECTION(_SPEED2I, "E10", 5)
+	CONNECTION(N_SPEED2I, "E10", 5)
 	CONNECTION("E10", 6, "D10", B)
-	CONNECTION(_SPEED3I, "E10", 1)
+	CONNECTION(N_SPEED3I, "E10", 1)
 	CONNECTION("E10", 2, "D10", C)
-	CONNECTION(_SPEED4I, "E10", 9)
+	CONNECTION(N_SPEED4I, "E10", 9)
 	CONNECTION("E10", 8, "D10", D)
-	CONNECTION(_SPEED5In, "D10", E)
+	CONNECTION(N_SPEED5In, "D10", E)
 	// MF I buffered clocks both halves of the 7492 (divide by 2 and by 6);
-	// its QA clocks the first half of the 7490 and L2 I clocks the second
-	// half. B8 QA (12) and QD (11) are wired together to R115 (sheet 3);
-	// B8TIE stands in for the wired AND. ATTRACT resets both counters; the
-	// set-to-nine inputs of the 7490 sit on ground (tie-off above).
-	CONNECTION(_MFI, "E10", 13)
+	// its QA clocks the first half of the 7490 (QA pin 12 feeds R115; the
+	// second half is clocked by L2 I with QB..QD unconnected on sheet 3).
+	// ATTRACT resets both counters; the set-to-nine inputs of the 7490 sit
+	// on ground (tie-off above).
+	CONNECTION(N_MFI, "E10", 13)
 	CONNECTION("E10", 12, "B9", 14)
 	CONNECTION("E10", 12, "B9", 1)
-	CONNECTION(_ATTRACT, "B9", 6)
-	CONNECTION(_ATTRACT, "B9", 7)
+	CONNECTION(N_ATTRACT, "B9", 6)
+	CONNECTION(N_ATTRACT, "B9", 7)
 	CONNECTION("B9", 12, "B8", 14)
-	CONNECTION(_L2I, "B8", 1)
-	CONNECTION(_ATTRACT, "B8", 2)
-	CONNECTION(_ATTRACT, "B8", 3)
-	NET_REGISTER_DEV(TTL_7408_AND, B8TIE)
-	ALIAS(B8TIE.1, B8TIE.A) ALIAS(B8TIE.2, B8TIE.B) ALIAS(B8TIE.3, B8TIE.Q)
-	ALIAS(B8TIE.7, B8TIE.GND) ALIAS(B8TIE.14, B8TIE.VCC)
-	CONNECTION("B8", 12, "B8TIE", 1)
-	CONNECTION("B8", 11, "B8TIE", 2)
-	CONNECTION(VCC, "B8TIE", 14)
-	CONNECTION(GND, "B8TIE", 7)
-	// car II, the same with N10, K9, K8 and K8TIE (sheet 4)
-	CONNECTION(_SPEED1II, "N10", 3)
+	CONNECTION(N_L2I, "B8", 1)
+	CONNECTION(N_ATTRACT, "B8", 2)
+	CONNECTION(N_ATTRACT, "B8", 3)
+	// car II, the same with N10, K9 and K8 (sheet 4)
+	CONNECTION(N_SPEED1II, "N10", 3)
 	CONNECTION("N10", 4, "M10", A)
-	CONNECTION(_SPEED2II, "N10", 5)
+	CONNECTION(N_SPEED2II, "N10", 5)
 	CONNECTION("N10", 6, "M10", B)
-	CONNECTION(_SPEED3II, "N10", 1)
+	CONNECTION(N_SPEED3II, "N10", 1)
 	CONNECTION("N10", 2, "M10", C)
-	CONNECTION(_SPEED4II, "N10", 9)
+	CONNECTION(N_SPEED4II, "N10", 9)
 	CONNECTION("N10", 8, "M10", D)
-	CONNECTION(_SPEED5IIn, "M10", E)
-	CONNECTION(_2PLAYER, "M10", 4)
+	CONNECTION(N_SPEED5IIn, "M10", E)
+	CONNECTION(N_2PLAYER, "M10", 4)
 	CONNECTION("M10", 3, "N10", 13)
 	CONNECTION("N10", 12, "K9", 14)
 	CONNECTION("N10", 12, "K9", 1)
-	CONNECTION(_ATTRACT, "K9", 6)
-	CONNECTION(_ATTRACT, "K9", 7)
+	CONNECTION(N_ATTRACT, "K9", 6)
+	CONNECTION(N_ATTRACT, "K9", 7)
 	CONNECTION("K9", 12, "K8", 14)
-	CONNECTION(_L2II, "K8", 1)
-	CONNECTION(_ATTRACT, "K8", 2)
-	CONNECTION(_ATTRACT, "K8", 3)
-	NET_REGISTER_DEV(TTL_7408_AND, K8TIE)
-	ALIAS(K8TIE.1, K8TIE.A) ALIAS(K8TIE.2, K8TIE.B) ALIAS(K8TIE.3, K8TIE.Q)
-	ALIAS(K8TIE.7, K8TIE.GND) ALIAS(K8TIE.14, K8TIE.VCC)
-	CONNECTION("K8", 12, "K8TIE", 1)
-	CONNECTION("K8", 11, "K8TIE", 2)
-	CONNECTION(VCC, "K8TIE", 14)
-	CONNECTION(GND, "K8TIE", 7)
+	CONNECTION(N_L2II, "K8", 1)
+	CONNECTION(N_ATTRACT, "K8", 2)
+	CONNECTION(N_ATTRACT, "K8", 3)
 	// the 7406 L10: 13 and 1 hold the screech timing capacitors discharged
 	// while there is no skid; 11 and 3 ground the output of the volume
 	// stage, speaker 1 in attract, speaker 2 in attract and in a one
 	// player game
-	CONNECTION(_SKIDIn, "L10", 13)
-	CONNECTION(_SKIDIIn, "L10", 1)
-	CONNECTION(_ATTRACT, "L10", 11)
-	CONNECTION(_ATTRACT, "R4", 1)
-	CONNECTION(_2PLAYERn, "R4", 2)
+	CONNECTION(N_SKIDIn, "L10", 13)
+	CONNECTION(N_SKIDIIn, "L10", 1)
+	CONNECTION(N_ATTRACT, "L10", 11)
+	CONNECTION(N_ATTRACT, "R4", 1)
+	CONNECTION(N_2PLAYERn, "R4", 2)
 	CONNECTION("R4", 3, "L10", 3)
 
+#undef N_1H
+#undef N_4H
+#undef N_8H
+#undef N_16H
+#undef N_32H
+#undef N_64H
+#undef N_128H
+#undef N_256H
+#undef N_512H
+#undef N_HRESETn
+#undef N_VRESETn
+#undef N_VRESET
+#undef N_VSYNC
+#undef N_VSYNCn
+#undef N_1V
+#undef N_2V
+#undef N_4V
+#undef N_8V
+#undef N_16V
+#undef N_32V
+#undef N_64V
+#undef N_128V
+#undef N_256V
+#undef N_256Vn
+#undef N_VCLOCKn
+#undef N_128Vn
+#undef N_32Hn
+#undef N_1Hn
+#undef N_512Hn
+#undef N_128Hn
+#undef N_64Hn
+#undef N_256Hn
+#undef N_8Vn
+#undef N_HSYNC
+#undef N_OBJ0
+#undef N_OBJ1
+#undef N_OBJ2
+#undef N_OBJ3
+#undef N_SHAPES
+#undef N_FLAGSn
+#undef N_FLAGS
+#undef N_BARRIERSn
+#undef N_SLICKSn
+#undef N_CARIPLUSSLICKS
+#undef N_CARIIPLUSSLICKS
+#undef N_BARRIERVIDEO
+#undef N_BBFI
+#undef N_BBFII
+#undef N_SCOREWINDOW
+#undef N_WHITESCORE
+#undef N_BLACKSCOREn
+#undef N_HIT1
+#undef N_HIT1n
+#undef N_HIT2
+#undef N_HIT2n
+#undef N_HIT
+#undef N_SA
+#undef N_SB
+#undef N_WHITEFLAG
+#undef N_BLACKFLAGS
+#undef N_BLACKFLAGSn
+#undef N_FC
+#undef N_CARRESETI
+#undef N_CARRESET2
+#undef N_COIN
+#undef N_COIN1n
+#undef N_1CRSTARTn
+#undef N_2CRSTARTn
+#undef N_2PLAYERn
+#undef N_2PLAYER
+#undef N_STARTn
+#undef N_START
+#undef N_ATTRACTn
+#undef N_ATTRACT
+#undef N_ATTRACTI
+#undef N_GT1
+#undef N_GT2
+#undef N_ENDGAME
+#undef N_ENDGAMEn
+#undef N_FLASHn
+#undef N_2CREDITn
+#undef N_1OR2CREDIT
+#undef N_1OR2CREDITn
+#undef N_Qn
+#undef N_Q
+#undef N_BG1n
+#undef N_BG2n
+#undef N_BONUSCOIN
+#undef N_R0I
+#undef N_R1I
+#undef N_R2I
+#undef N_R3I
+#undef N_R4I
+#undef N_D1I
+#undef N_D2I
+#undef N_D3I
+#undef N_D4I
+#undef N_1FI
+#undef N_2FI
+#undef N_4FI
+#undef N_8FI
+#undef N_16FIn
+#undef N_SPEED1I
+#undef N_SPEED2I
+#undef N_SPEED3I
+#undef N_SPEED4I
+#undef N_SPEED5I
+#undef N_SPEED5In
+#undef N_STOPI
+#undef N_GOI
+#undef N_SKIDI
+#undef N_SKIDIn
+#undef N_CRASHSEQIn
+#undef N_CRASHIn
+#undef N_VRESETIn
+#undef N_L0I
+#undef N_L1I
+#undef N_L2I
+#undef N_CARRESETIn
+#undef N_128CVI
+#undef N_VTCIn
+#undef N_VTCI
+#undef N_CARWINDOWIn
+#undef N_CARI
+#undef N_CARIn
+#undef N_MFI
+#undef N_R0II
+#undef N_R1II
+#undef N_R2II
+#undef N_R3II
+#undef N_R4II
+#undef N_D1II
+#undef N_D2II
+#undef N_D3II
+#undef N_D4II
+#undef N_1FII
+#undef N_2FII
+#undef N_4FII
+#undef N_8FII
+#undef N_16FIIn
+#undef N_SPEED1II
+#undef N_SPEED2II
+#undef N_SPEED3II
+#undef N_SPEED4II
+#undef N_SPEED5II
+#undef N_SPEED5IIn
+#undef N_STOPII
+#undef N_GOII
+#undef N_SKIDII
+#undef N_SKIDIIn
+#undef N_CRASHSEQIIn
+#undef N_CRASHIIn
+#undef N_VRESETIIn
+#undef N_L0II
+#undef N_L1II
+#undef N_L2II
+#undef N_CARRESETIIn
+#undef N_128CVII
+#undef N_VTCIIn
+#undef N_VTCII
+#undef N_CARWINDOWIIn
+#undef N_CARII
+#undef N_CARIIn
 }

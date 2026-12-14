@@ -1,33 +1,34 @@
 // license:BSD-3-Clause
-// copyright-holders:Andrei I. Holub
+// copyright-holders:Adam Bousley, Andrei I. Holub
 /**********************************************************************
-    Indy 4
+    Indy 4 (Atari / Kee Games, 1976)
 
     NOTE (performance): the H3/J2/H2 counter cascade of each car board
     with the sprite PROM K2, CAP32 and the pixel serializer L2 behind it
-    is a single device (NETDEV_ATARI_CARSER, nl_atari_carser.cpp) that is
-    event-exact against the discrete chips. The crystal clocks it and the
-    sync counters in place of two gates which are not evaluated, the NAND
-    buffer SYNC_C2.C and the inverter J4.B: the edges of main_clk are put
-    on the rising edges of SYNC_C2.8 (OFFSET below), the car counters
-    count CLK_DELAY later and CLKQ carries J4.4 to the pixel flip-flop.
+    is a single device (NETDEV_ATARI_CARSER, nl_atari_carser.cpp) using
+    the Signetics N82S115 typical 15 ns strobe delay (MAME's discrete
+    82S115 uses 40 ns). The crystal clocks it and the sync counters in
+    place of two gates which are not evaluated, the NAND buffer
+    SYNC_C2.C and the inverter J4.B: the edges of main_clk are put on
+    the rising edges of SYNC_C2.8 (OFFSET below), the car counters count
+    CLK_DELAY later and CLKQ carries J4.4 to the pixel flip-flop.
 
-    The DM9312 multiplexers (L2 on each car board and nine on the score
-    board) are NETDEV_ATARI_SCOREMUX devices (nl_atari_scoremux.cpp)
-    instead of the TTL_9312 truth table device. Their outputs are the
-    same, but they keep other devices awake than the truth table device
-    does, so that outputs of the surrounding logic can appear at other
-    times; frames are identical to the truth table device in the attract
-    mode and in a played game.
+    The nine DM9312 score multiplexers on the score board are
+    NETDEV_ATARI_SCOREMUX devices (nl_atari_scoremux.cpp) instead of
+    TTL_9312 (L2 on each car board is inside NETDEV_ATARI_CARSER). Their
+    outputs are the same, but they keep other devices awake than the
+    truth table device does, so that outputs of the surrounding logic
+    can appear at other times; frames are identical to the truth table
+    device in the attract mode and in a played game.
 
     Sound: the logic of the car board's sound section is in the netlist
     (B3, the 555 of the motor sound with the speed D/A at its current
     source, NETDEV_ATARI_MOTOR555 in nl_atari_motor555.cpp, the dividers
     B4/A4, the horn NAND H1, the screech gate and the attenuator
     inverters F4). The analog parts are the driver's sound device, which
-    reads B4.11, B4.8, A4TIE.Q, H1.6, F4.8, H1.8 and F4.10/4/2/12. A4 QA
-    (12) and QD (11) are wired together on the board; R17 and H1.5 sit on
-    the tie, A4TIE (a 7408 gate) stands in for the wired AND. All five
+    reads B4.11, B4.8, A4.12, H1.6, F4.8, H1.8 and F4.10/4/2/12. A4 QA
+    (12) feeds R17 while A4 QD (11) feeds the 760 Hz horn NAND H1.5
+    separately (crossing the pin 12 wire without a junction). All five
     D/A inputs are the inverted speed bits (bits 1..4 through A3, bit 5
     from A1.6). The FREQUENCY pot (POT 2, 250K trimpot) is the RPOT
     parameter of B3, 62.5K chosen: the manual gives no setting. The horn
@@ -99,50 +100,8 @@
 #define GND "GND", Q
 static NETLIST_START(indy4_car)
 {
-#define _CARCLOCK "J4", 4
-#define _CARVRESETn "J4", 8
-#define _CARATTRACTn "J4", 10
-#define _CARATTRACT "J4", 11
-#define _CARR0 "E2", 6
-#define _CARR1 "E2", 7
-#define _CARR2 "F2", 3
-#define _CARR3 "F2", 2
-#define _CARR4 "F2", 6
-#define _CARD1 "D1", 16
-#define _CARD2 "D1", 15
-#define _CARD3 "D1", 10
-#define _CARD4 "D1", 9
-#define _CARSKIDn "C1", 3
-#define _CARL0 "K3", 13
-#define _CARL1 "K3", 12
-#define _CARL2 "K3", 11
-#define _CARVTCn "K1", 8
-#define _CARVTC "J4", 12
-#define _CARCARWINDOWn "K1", 12
-#define _CAR128CV "J1", 5
-#define _CARCAR "J1", 3
-#define _CARCARn "J1", 2
-#define _CAR1F "B1", 12
-#define _CAR2F "B1", 9
-#define _CAR4F "B1", 8
-#define _CAR8F "B1", 11
-#define _CAR16F "A1", 3
-#define _CAR16Fn "A1", 2
-#define _CARSPEED1 "C2", 3
-#define _CARSPEED2 "C2", 2
-#define _CARSPEED3 "C2", 6
-#define _CARSPEED4 "C2", 7
-#define _CARSPEED4n "A3", 10
-#define _CARSPEED5 "A1", 5
-#define _CARSPEED5n "A1", 6
-#define _CARSTOP "B2", 10
-#define _CARGO "D2", 5
-#define _CARCOLLISION "L1", 3
-#define _CARCOLLISIONn "A3", 8
-#define _CARRESETn "J4", 6
-#define _CARCRASHSEQn "F1", 9
-#define _CARCRASHn "H1", 8
-
+#define N_CARATTRACT "J4", 11
+#define N_CARL2 "K3", 11
 
 	// car board
 	CHIP("A1", 74107)
@@ -395,30 +354,25 @@ static NETLIST_START(indy4_car)
 	CONNECTION("B3", 3, "A3", 5)
 	CONNECTION("A3", 6, "B4", 14)
 	CONNECTION("A3", 6, "B4", 1)
-	CONNECTION(_CARL2, "A4", 1)
+	CONNECTION(N_CARL2, "A4", 1)
 	CONNECTION("B4", 12, "A4", 14)
 	CONNECTION(GND, "A4", 6)
 	CONNECTION(GND, "A4", 7)
-	CONNECTION(_CARATTRACT, "A4", 2)
-	CONNECTION(_CARATTRACT, "A4", 3)
-	CONNECTION(_CARATTRACT, "B4", 6)
-	CONNECTION(_CARATTRACT, "B4", 7)
-	// A4 QA (12) and QD (11) are wired together; R17 and H1.5 sit on the
-	// tie. A4TIE stands in for the wired AND: a 7408 gate A on its own
-	// (pins 1, 2, 3, 7, 14).
-	NET_REGISTER_DEV(TTL_7408_AND, A4TIE)
-	ALIAS(A4TIE.1, A4TIE.A) ALIAS(A4TIE.2, A4TIE.B) ALIAS(A4TIE.3, A4TIE.Q)
-	ALIAS(A4TIE.7, A4TIE.GND) ALIAS(A4TIE.14, A4TIE.VCC)
-	CONNECTION("A4", 12, "A4TIE", 1)
-	CONNECTION("A4", 11, "A4TIE", 2)
-	CONNECTION("A4TIE", 3, "H1", 5)
-	CONNECTION(VCC, "A4TIE", 14)
-	CONNECTION(GND, "A4TIE", 7)
+	CONNECTION(N_CARATTRACT, "A4", 2)
+	CONNECTION(N_CARATTRACT, "A4", 3)
+	CONNECTION(N_CARATTRACT, "B4", 6)
+	CONNECTION(N_CARATTRACT, "B4", 7)
+	// A4 QA (12) feeds R17 (motor); A4 QD (11) feeds H1.5 (760 Hz horn)
+	CONNECTION("A4", 11, "H1", 5)
 	// horn: H4.8 is high while the button is pressed
 	CONNECTION("H4", 8, "H1", 4)
+	// gas (edge pin 7 -> H4.3/4 -> D3.2) and brake (edge pin 8 -> H4.1/2 -> D3.14, C1.9)
+	CONNECTION("H4", 4, "D3", 2)
+	CONNECTION("H4", 2, "D3", 14)
+	CONNECTION("H4", 2, "C1", 9)
 	// screech gate and the attract mute of the attenuator
 	CONNECTION("C1", 3, "F4", 9)
-	CONNECTION(_CARATTRACT, "F4", 11)
+	CONNECTION(N_CARATTRACT, "F4", 11)
 	// the master volume lines reach F4.3/1/13 from the main board
 	CONNECTION(VCC, "A4", 5)
 	CONNECTION(GND, "A4", 10)
@@ -544,12 +498,8 @@ static NETLIST_START(indy4_car)
 	HINT(F2.7, NC)
 	HINT(F2.12, NC)
 	HINT(F2.13, NC)
-	CONNECTION(VCC, "H4", 1)
-	HINT(H4.2, NC) // unused gate output
-	CONNECTION(VCC, "H4", 3)
-	HINT(H4.4, NC) // unused gate output
 	HINT(J1.2, NC)
-	// attract park: free inverter J3 gate3 makes /CARRESET for the OR-gate below
+	// unused inverter J3.5/6 tied high
 	CONNECTION(VCC, "J3", 5)
 	HINT(J3.6, NC)
 	HINT(K3.14, NC)
@@ -562,49 +512,8 @@ static NETLIST_START(indy4_car)
 	HINT(A4.9, NC)
 	HINT(B4.9, NC)
 
-#undef _CARCLOCK
-#undef _CARVRESETn
-#undef _CARATTRACTn
-#undef _CARATTRACT
-#undef _CARR0
-#undef _CARR1
-#undef _CARR2
-#undef _CARR3
-#undef _CARR4
-#undef _CARD1
-#undef _CARD2
-#undef _CARD3
-#undef _CARD4
-#undef _CARSKIDn
-#undef _CARL0
-#undef _CARL1
-#undef _CARL2
-#undef _CARVTCn
-#undef _CARVTC
-#undef _CARCARWINDOWn
-#undef _CAR128CV
-#undef _CARCAR
-#undef _CARCARn
-#undef _CAR1F
-#undef _CAR2F
-#undef _CAR4F
-#undef _CAR8F
-#undef _CAR16F
-#undef _CAR16Fn
-#undef _CARSPEED1
-#undef _CARSPEED2
-#undef _CARSPEED3
-#undef _CARSPEED4
-#undef _CARSPEED4n
-#undef _CARSPEED5
-#undef _CARSPEED5n
-#undef _CARSTOP
-#undef _CARGO
-#undef _CARCOLLISION
-#undef _CARCOLLISIONn
-#undef _CARRESETn
-#undef _CARCRASHSEQn
-#undef _CARCRASHn
+#undef N_CARATTRACT
+#undef N_CARL2
 }
 
 NETLIST_START(indy4)
@@ -636,141 +545,22 @@ NETLIST_START(indy4)
 #define GND "GND", Q
 
 
-#define _CLOCKn "SYNC_C2", 8
-#define _1H "SYNC_A4", 14
-#define _2H "SYNC_A4", 13
-#define _4H "SYNC_A4", 12
-#define _8H "SYNC_A4", 11
-#define _16H "SYNC_B4", 14
-#define _32H "SYNC_B4", 13
-#define _64H "SYNC_B4", 12
-#define _128H "SYNC_B4", 11
-#define _256H "SYNC_C4", 14
-#define _512H "SYNC_C4", 13
-#define _VRESETn "SYNC_C3", 5
-#define _VRESET "SYNC_C3", 6
-#define _1V "SYNC_D4", 12
-#define _2V "SYNC_D4", 9
-#define _4V "SYNC_D4", 8
-#define _8V "SYNC_D4", 11
-#define _64V "SYNC_E4", 8
-#define _256V "SYNC_E3", 3
-#define _256Vn "SYNC_E3", 2
-#define _COMPRESETCLOCK "SYNC_C1", 6
-#define _BOUNDS "SYNC_B3", 6
-#define _OTHERCARSVIOLET "SYNC_F5", 8
-#define _OTHERCARSRED "SYNC_F5", 3
-#define _OTHERCARSGREEN "SYNC_H5", 3
-#define _OTHERCARSCYAN "SYNC_H5", 6
-#define _FLASH "SYNC_J3", 11
-#define _BUFFEREDVRESET "SYNC_C2", 3
-#define _VSYNCn "SYNC_D2", 13
-#define _VSYNC "SYNC_D2", 1
-#define _HSYNCn "SYNC_C3", 9
-#define _HSYNC "SYNC_C3", 8
-#define _50VSYNC "SYNC_E2", 8
-#define _COMPSYNC "SYNC_D2", 10
-#define _VCLOCKn "SYNC_C2", 6
-#define _CHPT1 "SCORE_CAP10", 2
-#define _CHPT2 "SCORE_CAP13", 2
-#define _CHPT3 "SCORE_CAP12", 2
-#define _CHPT4 "SCORE_CAP14", 2
-#define _CHPT5 "SCORE_CAP11", 2
-#define _SPS "SYNC_E5", 3
-#define _SL1 "SYNC_E5", 2
-#define _SL2 "SYNC_E5", 1
-#define _SCOREWINDOWn "SYNC_C1", 8
-#define _RT "SYNC_C2", 11
-#define _16VXOR32H "SYNC_B1", 11
-#define _FA "SYNC_H2", 4
-#define _FB "SYNC_H2", 7
-#define _FC "SYNC_H2", 12
-#define _FD "SYNC_H2", 9
-#define _SCORERESET "SCORE_B6", 8
-#define _NOLEADER "SCORE_K2", 3
-#define _LEADERID1 "SCORE_K2", 7
-#define _LEADERID2 "SCORE_K2", 10
-#define _LEADERID3 "SCORE_K2", 15
-#define _SCORE "SCORE_C2", 15
-#define _SCOREn "SCORE_CAP08", 2
-#define _GREENSCOREn "SCORE_D6", 3
-#define _VIOLETSCOREn "SCORE_D6", 4
-#define _CYANSCOREn "SCORE_D6", 5
-#define _REDSCOREn "SCORE_D6", 6
-#define _3D "SCORE_F4", 12
-#define _3A "SCORE_F4", 9
-#define _3B "SCORE_F4", 8
-#define _3C "SCORE_F4", 11
-#define _3E "SCORE_E4", 12
-#define _4A "SCORE_E4", 9
-#define _4B "SCORE_E4", 8
-#define _4C "SCORE_E4", 11
-#define _3F "SCORE_E3", 12
-#define _4D "SCORE_E3", 9
-#define _4E "SCORE_E3", 8
-#define _4F "SCORE_E3", 11
-#define _7D "SCORE_B4", 12
-#define _7A "SCORE_B4", 9
-#define _7B "SCORE_B4", 8
-#define _7C "SCORE_B4", 11
-#define _7E "SCORE_A4", 12
-#define _8A "SCORE_A4", 9
-#define _8B "SCORE_A4", 8
-#define _8C "SCORE_A4", 11
-#define _7F "SCORE_A3", 12
-#define _8D "SCORE_A3", 9
-#define _8E "SCORE_A3", 8
-#define _8F "SCORE_A3", 11
-#define _A "SCORE_L3", 15
-#define _B "SCORE_K3", 15
-#define _C "SCORE_J3", 15
-#define _D "SCORE_F3", 15
-#define _E "SCORE_D3", 15
-#define _F "SCORE_B3", 15
-#define _a "SCORE_F1", 13
-#define _b "SCORE_F1", 12
-#define _c "SCORE_F1", 11
-#define _d "SCORE_F1", 10
-#define _e "SCORE_F1", 9
-#define _f "SCORE_F1", 15
-#define _g "SCORE_F1", 14
-#define _VIDEOWHITE "SCORE_C6", 8
-#define _VIDEOVIOLET "SCORE_J6", 13
-#define _VIDEORED "SCORE_J6", 10
-#define _VIDEOGREEN "SCORE_J6", 1
-#define _VIDEOCYAN "SCORE_H6", 4
-#define _DOLLARCREDITn "COIN_F1", 4
-#define _CREDIT "COIN_C5", 8
-#define _CREDITn "COIN_CAP35", 2
-#define _PLAY "COIN_H1", 10
-#define _CRCGREEN "COIN_C4", 10
-#define _CRCCYAN "COIN_C4", 11
-#define _CRCVIOLET "COIN_C4", 12
-#define _CRCRED "COIN_C4", 13
-#define _ENDGAMEn "COIN_H1", 1
-#define _ENDGAME "COIN_H1", 4
-#define _QGREENn "COIN_F5", 10
-#define _QCYANn "COIN_F5", 8
-#define _QVIOLETn "COIN_D5", 10
-#define _QREDn "COIN_F5", 12
-#define _LOGREENn "COIN_F5", 4
-#define _LOCYANn "COIN_F5", 6
-#define _LOVIOLETn "COIN_D5", 4
-#define _LOREDn "COIN_F5", 2
-#define _ATTRACTGREEN "COIN_F4", 6
-#define _ATTRACTCYAN "COIN_F4", 3
-#define _ATTRACTVIOLET "COIN_F4", 8
-#define _ATTRACTRED "COIN_F4", 11
-#define _CARRESETGREEN "COIN_A4", 5
-#define _CARRESETCYAN "COIN_A4", 9
-#define _CARRESETVIOLET "COIN_A3", 9
-#define _CARRESETRED "COIN_B3", 5
-#define _SCORERESETn "COIN_D5", 2
-#define _1SEC "COIN_E1", 6
-#define _GREENCOIN "COIN1_HI", Q
-#define _CYANCOIN "COIN2_HI", Q
-#define _VIOLETCOIN "COIN3_HI", Q
-#define _REDCOIN "COIN4_HI", Q
+#define N_OTHERCARSVIOLET "SYNC_F5", 8
+#define N_OTHERCARSRED "SYNC_F5", 3
+#define N_OTHERCARSGREEN "SYNC_H5", 3
+#define N_OTHERCARSCYAN "SYNC_H5", 6
+#define N_BUFFEREDVRESET "SYNC_C2", 3
+#define N_VCLOCKn "SYNC_C2", 6
+#define N_RT "SYNC_C2", 11
+#define N_CREDITn "COIN_CAP35", 2
+#define N_ATTRACTGREEN "COIN_F4", 6
+#define N_ATTRACTCYAN "COIN_F4", 3
+#define N_ATTRACTVIOLET "COIN_F4", 8
+#define N_ATTRACTRED "COIN_F4", 11
+#define N_CARRESETGREEN "COIN_A4", 5
+#define N_CARRESETCYAN "COIN_A4", 9
+#define N_CARRESETVIOLET "COIN_A3", 9
+#define N_CARRESETRED "COIN_B3", 5
 
 
 	// sync board
@@ -1409,15 +1199,15 @@ NETLIST_START(indy4)
 	CONNECTION("COIN_K1", 12, "COIN_K1", 1)
 	CONNECTION("COIN_E1", 4, "COIN_CAP35", 1)
 	CONNECTION("COIN_CAP35", 2, "COIN_K1", 2)
-	CONNECTION(_CREDITn, "COIN_K1", 3)
+	CONNECTION(N_CREDITn, "COIN_K1", 3)
 	CONNECTION("COIN_K1", 11, "COIN_J1", 14)
 	CONNECTION("COIN_J1", 12, "COIN_J1", 1)
-	CONNECTION(_CREDITn, "COIN_J1", 2)
-	CONNECTION(_CREDITn, "COIN_J1", 3)
+	CONNECTION(N_CREDITn, "COIN_J1", 2)
+	CONNECTION(N_CREDITn, "COIN_J1", 3)
 	CONNECTION("COIN_K1", 11, "COIN_H1", 12)
 	CONNECTION("COIN_H1", 10, "COIN_H1", 11)
 	CONNECTION("COIN_H1", 13, "COIN_H1", 9)
-	CONNECTION(_CREDITn, "COIN_H1", 8)
+	CONNECTION(N_CREDITn, "COIN_H1", 8)
 	CONNECTION("COIN_H1", 13, "COIN_C2", 10)
 	CONNECTION("COIN_C5", 8, "COIN_C2", 11)
 	CONNECTION("COIN_H1", 1, "COIN_C2", 9)
@@ -1482,9 +1272,9 @@ NETLIST_START(indy4)
 	setup.register_dev("GNDA", "GND");
 	setup.namespace_pop();
 	CAR_CLOCK(GREEN)
-	CONNECTION(_VCLOCKn, "GREEN.J4", 1)
-	CONNECTION(_RT, "GREEN.CAP31", 1)
-	CONNECTION(_BUFFEREDVRESET, "GREEN.CAP27", 1)
+	CONNECTION(N_VCLOCKn, "GREEN.J4", 1)
+	CONNECTION(N_RT, "GREEN.CAP31", 1)
+	CONNECTION(N_BUFFEREDVRESET, "GREEN.CAP27", 1)
 
 	SUBMODEL(indy4_car, CYAN)
 	setup.namespace_push("CYAN");
@@ -1492,9 +1282,9 @@ NETLIST_START(indy4)
 	setup.register_dev("GNDA", "GND");
 	setup.namespace_pop();
 	CAR_CLOCK(CYAN)
-	CONNECTION(_VCLOCKn, "CYAN.J4", 1)
-	CONNECTION(_RT, "CYAN.CAP31", 1)
-	CONNECTION(_BUFFEREDVRESET, "CYAN.CAP27", 1)
+	CONNECTION(N_VCLOCKn, "CYAN.J4", 1)
+	CONNECTION(N_RT, "CYAN.CAP31", 1)
+	CONNECTION(N_BUFFEREDVRESET, "CYAN.CAP27", 1)
 
 	SUBMODEL(indy4_car, VIOLET)
 	setup.namespace_push("VIOLET");
@@ -1502,9 +1292,9 @@ NETLIST_START(indy4)
 	setup.register_dev("GNDA", "GND");
 	setup.namespace_pop();
 	CAR_CLOCK(VIOLET)
-	CONNECTION(_VCLOCKn, "VIOLET.J4", 1)
-	CONNECTION(_RT, "VIOLET.CAP31", 1)
-	CONNECTION(_BUFFEREDVRESET, "VIOLET.CAP27", 1)
+	CONNECTION(N_VCLOCKn, "VIOLET.J4", 1)
+	CONNECTION(N_RT, "VIOLET.CAP31", 1)
+	CONNECTION(N_BUFFEREDVRESET, "VIOLET.CAP27", 1)
 
 	SUBMODEL(indy4_car, RED)
 	setup.namespace_push("RED");
@@ -1512,24 +1302,24 @@ NETLIST_START(indy4)
 	setup.register_dev("GNDA", "GND");
 	setup.namespace_pop();
 	CAR_CLOCK(RED)
-	CONNECTION(_VCLOCKn, "RED.J4", 1)
-	CONNECTION(_RT, "RED.CAP31", 1)
-	CONNECTION(_BUFFEREDVRESET, "RED.CAP27", 1)
+	CONNECTION(N_VCLOCKn, "RED.J4", 1)
+	CONNECTION(N_RT, "RED.CAP31", 1)
+	CONNECTION(N_BUFFEREDVRESET, "RED.CAP27", 1)
 
 
 	// main board glue
-	CONNECTION(_ATTRACTGREEN, "GREEN.J4", 11)
-	CONNECTION(_CARRESETGREEN, "GREEN.J4", 5)
-	CONNECTION(_OTHERCARSGREEN, "GREEN.K1", 3)
-	CONNECTION(_ATTRACTCYAN, "CYAN.J4", 11)
-	CONNECTION(_CARRESETCYAN, "CYAN.J4", 5)
-	CONNECTION(_OTHERCARSCYAN, "CYAN.K1", 3)
-	CONNECTION(_ATTRACTVIOLET, "VIOLET.J4", 11)
-	CONNECTION(_CARRESETVIOLET, "VIOLET.J4", 5)
-	CONNECTION(_OTHERCARSVIOLET, "VIOLET.K1", 3)
-	CONNECTION(_ATTRACTRED, "RED.J4", 11)
-	CONNECTION(_CARRESETRED, "RED.J4", 5)
-	CONNECTION(_OTHERCARSRED, "RED.K1", 3)
+	CONNECTION(N_ATTRACTGREEN, "GREEN.J4", 11)
+	CONNECTION(N_CARRESETGREEN, "GREEN.J4", 5)
+	CONNECTION(N_OTHERCARSGREEN, "GREEN.K1", 3)
+	CONNECTION(N_ATTRACTCYAN, "CYAN.J4", 11)
+	CONNECTION(N_CARRESETCYAN, "CYAN.J4", 5)
+	CONNECTION(N_OTHERCARSCYAN, "CYAN.K1", 3)
+	CONNECTION(N_ATTRACTVIOLET, "VIOLET.J4", 11)
+	CONNECTION(N_CARRESETVIOLET, "VIOLET.J4", 5)
+	CONNECTION(N_OTHERCARSVIOLET, "VIOLET.K1", 3)
+	CONNECTION(N_ATTRACTRED, "RED.J4", 11)
+	CONNECTION(N_CARRESETRED, "RED.J4", 5)
+	CONNECTION(N_OTHERCARSRED, "RED.K1", 3)
 
 	/* sound inputs: the horn button reaches H4.9 through CR6 (low when
 	pressed); the three MASTER VOLUME lines come from the sync board's
@@ -1558,45 +1348,40 @@ NETLIST_START(indy4)
 	NET_C(MASTERVOL1.Q, RED.F4.1)
 	NET_C(MASTERVOL2.Q, RED.F4.13)
 
-	/* player inputs: quadrature wheels, gas/brake (active high logic levels).
-	Real hardware: wheels feed 7414 Schmitt inverters H4-11/H4-13 (Fig 2-6),
-	gas/brake are grounded switches pulled through the control harness. */
+	/* player inputs: quadrature wheels feed H4-11/H4-13 (Fig 2-6); gas and
+	brake are grounded switches pulled high, inverted by H4-3/4 and H4-1/2. */
 	LOGIC_INPUT(GREEN_WHELA)
 	NET_C(GREEN_WHELA.Q, GREEN.H4.11)
 	LOGIC_INPUT(GREEN_WHEELB)
 	NET_C(GREEN_WHEELB.Q, GREEN.H4.13)
-	LOGIC_INPUT(GREEN_GAS)
-	NET_C(GREEN_GAS.Q, GREEN.D3.2)
-	LOGIC_INPUT(GREEN_BRAKE)
-	NET_C(GREEN_BRAKE.Q, GREEN.C1.9)
-	NET_C(GREEN_BRAKE.Q, GREEN.D3.14)
+	TTL_INPUT(GREEN_GASBAR, 1)
+	NET_C(GREEN_GASBAR.Q, GREEN.H4.3)
+	TTL_INPUT(GREEN_BRAKEBAR, 1)
+	NET_C(GREEN_BRAKEBAR.Q, GREEN.H4.1)
 	LOGIC_INPUT(CYAN_WHELA)
 	NET_C(CYAN_WHELA.Q, CYAN.H4.11)
 	LOGIC_INPUT(CYAN_WHEELB)
 	NET_C(CYAN_WHEELB.Q, CYAN.H4.13)
-	LOGIC_INPUT(CYAN_GAS)
-	NET_C(CYAN_GAS.Q, CYAN.D3.2)
-	LOGIC_INPUT(CYAN_BRAKE)
-	NET_C(CYAN_BRAKE.Q, CYAN.C1.9)
-	NET_C(CYAN_BRAKE.Q, CYAN.D3.14)
+	TTL_INPUT(CYAN_GASBAR, 1)
+	NET_C(CYAN_GASBAR.Q, CYAN.H4.3)
+	TTL_INPUT(CYAN_BRAKEBAR, 1)
+	NET_C(CYAN_BRAKEBAR.Q, CYAN.H4.1)
 	LOGIC_INPUT(VIOLET_WHELA)
 	NET_C(VIOLET_WHELA.Q, VIOLET.H4.11)
 	LOGIC_INPUT(VIOLET_WHEELB)
 	NET_C(VIOLET_WHEELB.Q, VIOLET.H4.13)
-	LOGIC_INPUT(VIOLET_GAS)
-	NET_C(VIOLET_GAS.Q, VIOLET.D3.2)
-	LOGIC_INPUT(VIOLET_BRAKE)
-	NET_C(VIOLET_BRAKE.Q, VIOLET.C1.9)
-	NET_C(VIOLET_BRAKE.Q, VIOLET.D3.14)
+	TTL_INPUT(VIOLET_GASBAR, 1)
+	NET_C(VIOLET_GASBAR.Q, VIOLET.H4.3)
+	TTL_INPUT(VIOLET_BRAKEBAR, 1)
+	NET_C(VIOLET_BRAKEBAR.Q, VIOLET.H4.1)
 	LOGIC_INPUT(RED_WHELA)
 	NET_C(RED_WHELA.Q, RED.H4.11)
 	LOGIC_INPUT(RED_WHEELB)
 	NET_C(RED_WHEELB.Q, RED.H4.13)
-	LOGIC_INPUT(RED_GAS)
-	NET_C(RED_GAS.Q, RED.D3.2)
-	LOGIC_INPUT(RED_BRAKE)
-	NET_C(RED_BRAKE.Q, RED.C1.9)
-	NET_C(RED_BRAKE.Q, RED.D3.14)
+	TTL_INPUT(RED_GASBAR, 1)
+	NET_C(RED_GASBAR.Q, RED.H4.3)
+	TTL_INPUT(RED_BRAKEBAR, 1)
+	NET_C(RED_BRAKEBAR.Q, RED.H4.1)
 
 	/* coin switches and dollar bill reader (active high, LM339 latch outputs on
 	the real Coin Control PCB - see service manual section 2.4) */
@@ -1618,8 +1403,8 @@ NETLIST_START(indy4)
 
 	/* COIN L1, the play time: the NE555 astable of the board (R43 220K,
 	R42 1M pot above DIS, R44 220K, C28 1 uF, CR25 at TRIG). PLAYTIME
-	adjusts the pot; the game lasts 136 periods (8 before start, 128 in
-	play: ~76 s to ~181 s). */
+	adjusts the pot; the cycle runs 128 periods (PLAY starts on pulse 8
+	and ends on pulse 128, giving 120 driving periods: ~71 s to ~170 s). */
 	setup.register_dev(pstring(atari_ttl::PLAY_TIMER), "COIN_L1");
 	ALIAS(COIN_L1.3, COIN_L1.Q)
 	ALIAS(COIN_L1.4, COIN_L1.RESET)
@@ -1646,20 +1431,20 @@ NETLIST_START(indy4)
 	NET_C(DOLLAR_HI.VCC, V5); NET_C(DOLLAR_HI.GND, GND)
 	NET_C(GREEN_WHELA.VCC, V5); NET_C(GREEN_WHELA.GND, GND)
 	NET_C(GREEN_WHEELB.VCC, V5); NET_C(GREEN_WHEELB.GND, GND)
-	NET_C(GREEN_GAS.VCC, V5); NET_C(GREEN_GAS.GND, GND)
-	NET_C(GREEN_BRAKE.VCC, V5); NET_C(GREEN_BRAKE.GND, GND)
+	NET_C(GREEN_GASBAR.VCC, V5); NET_C(GREEN_GASBAR.GND, GND)
+	NET_C(GREEN_BRAKEBAR.VCC, V5); NET_C(GREEN_BRAKEBAR.GND, GND)
 	NET_C(CYAN_WHELA.VCC, V5); NET_C(CYAN_WHELA.GND, GND)
 	NET_C(CYAN_WHEELB.VCC, V5); NET_C(CYAN_WHEELB.GND, GND)
-	NET_C(CYAN_GAS.VCC, V5); NET_C(CYAN_GAS.GND, GND)
-	NET_C(CYAN_BRAKE.VCC, V5); NET_C(CYAN_BRAKE.GND, GND)
+	NET_C(CYAN_GASBAR.VCC, V5); NET_C(CYAN_GASBAR.GND, GND)
+	NET_C(CYAN_BRAKEBAR.VCC, V5); NET_C(CYAN_BRAKEBAR.GND, GND)
 	NET_C(VIOLET_WHELA.VCC, V5); NET_C(VIOLET_WHELA.GND, GND)
 	NET_C(VIOLET_WHEELB.VCC, V5); NET_C(VIOLET_WHEELB.GND, GND)
-	NET_C(VIOLET_GAS.VCC, V5); NET_C(VIOLET_GAS.GND, GND)
-	NET_C(VIOLET_BRAKE.VCC, V5); NET_C(VIOLET_BRAKE.GND, GND)
+	NET_C(VIOLET_GASBAR.VCC, V5); NET_C(VIOLET_GASBAR.GND, GND)
+	NET_C(VIOLET_BRAKEBAR.VCC, V5); NET_C(VIOLET_BRAKEBAR.GND, GND)
 	NET_C(RED_WHELA.VCC, V5); NET_C(RED_WHELA.GND, GND)
 	NET_C(RED_WHEELB.VCC, V5); NET_C(RED_WHEELB.GND, GND)
-	NET_C(RED_GAS.VCC, V5); NET_C(RED_GAS.GND, GND)
-	NET_C(RED_BRAKE.VCC, V5); NET_C(RED_BRAKE.GND, GND)
+	NET_C(RED_GASBAR.VCC, V5); NET_C(RED_GASBAR.GND, GND)
+	NET_C(RED_BRAKEBAR.VCC, V5); NET_C(RED_BRAKEBAR.GND, GND)
 	NET_C(GREEN_HORNBAR.VCC, V5); NET_C(GREEN_HORNBAR.GND, GND)
 	NET_C(CYAN_HORNBAR.VCC, V5); NET_C(CYAN_HORNBAR.GND, GND)
 	NET_C(VIOLET_HORNBAR.VCC, V5); NET_C(VIOLET_HORNBAR.GND, GND)
@@ -2225,4 +2010,21 @@ NETLIST_START(indy4)
 	HINT(COIN_J1.9, NC)
 	HINT(COIN_K1.8, NC)
 	HINT(COIN_K1.9, NC)
+
+#undef N_OTHERCARSVIOLET
+#undef N_OTHERCARSRED
+#undef N_OTHERCARSGREEN
+#undef N_OTHERCARSCYAN
+#undef N_BUFFEREDVRESET
+#undef N_VCLOCKn
+#undef N_RT
+#undef N_CREDITn
+#undef N_ATTRACTGREEN
+#undef N_ATTRACTCYAN
+#undef N_ATTRACTVIOLET
+#undef N_ATTRACTRED
+#undef N_CARRESETGREEN
+#undef N_CARRESETCYAN
+#undef N_CARRESETVIOLET
+#undef N_CARRESETRED
 }
