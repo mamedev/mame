@@ -52,6 +52,13 @@ mc68328_base_device::mc68328_base_device(const machine_config &mconfig, device_t
 	, m_pwm(nullptr)
 	, m_rtc(nullptr)
 	, m_spim(nullptr)
+	, m_out_port_a_byte_cb(*this)
+	, m_out_port_b_byte_cb(*this)
+	, m_out_port_c_byte_cb(*this)
+	, m_out_port_d_byte_cb(*this)
+	, m_out_port_e_byte_cb(*this)
+	, m_out_port_f_byte_cb(*this)
+	, m_out_port_g_byte_cb(*this)
 	, m_out_port_a_cb(*this)
 	, m_out_port_b_cb(*this)
 	, m_out_port_c_cb(*this)
@@ -79,6 +86,9 @@ mc68328_base_device::mc68328_base_device(const machine_config &mconfig, device_t
 
 mc68328_device::mc68328_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: mc68328_base_device(mconfig, MC68328, tag, owner, clock)
+	, m_out_port_j_byte_cb(*this)
+	, m_out_port_k_byte_cb(*this)
+	, m_out_port_m_byte_cb(*this)
 	, m_out_port_j_cb(*this)
 	, m_out_port_k_cb(*this)
 	, m_out_port_m_cb(*this)
@@ -974,12 +984,13 @@ u16 mc68328_device::csd_lsw_r() // 0x11e, 0x12e, 0x13e, 0x14e
 
 void mc68ez328_device::scr_w(u8 data)
 {
-	if (data & SCR_WDTH8)
-	{
-		m_pasel = 0xff;
-	}
+	u8 const select = (data & SCR_WDTH8) ? 0xff : 0x00;
+	u8 const changed = m_pasel ^ select;
+	m_pasel = select;
 	mc68328_base_device::scr_w(data);
+	update_gpio_outputs(m_padata, m_padir, m_pasel, changed, m_out_port_a_byte_cb, m_out_port_a_cb);
 }
+
 
 u8 mc68ez328_device::revision_r(offs_t offset)
 {
@@ -1483,13 +1494,53 @@ u32 mc68ez328_device::get_irq_mask_for_level(int level)
 
 
 //-------------------------------------------------
+//  GPIO helpers
+//-------------------------------------------------
+
+void mc68328_base_device::update_gpio_outputs(u8 data, u8 direction, u8 select, u8 changed, devcb_write8 &port_callback, devcb_write_line::array<8> &callbacks)
+{
+	// Direction and mux changes can alter drive without a DATA write.
+	// Both callback forms report high when the GPIO driver is released.
+	u8 const levels = data | ~(direction & select);
+	if (changed)
+		port_callback(levels);
+	for (int i = 0; i < 8; i++)
+		if (BIT(changed, i))
+			callbacks[i](BIT(levels, i));
+}
+
+u8 mc68328_base_device::read_gpio(u8 data, u8 direction, u8 pullup, u8 select, devcb_read_line::array<8> &callbacks)
+{
+	// Input callbacks supply the external pin level. A released output
+	// notification does not imply that a pull-up is enabled.
+	u8 result = 0;
+	for (int i = 0; i < 8; i++)
+	{
+		if (BIT(select, i))
+		{
+			// A driven low wins over an external pull-up. An external low
+			// can still pull an output-high pin low (section 7 of MC68328UM
+			// and MC68EZ328UM).
+			int const level = BIT(direction, i)
+				? BIT(data, i) && (callbacks[i].isunset() || callbacks[i]())
+				: callbacks[i].isunset() ? BIT(pullup, i) : callbacks[i]();
+			result |= level << i;
+		}
+	}
+	return result;
+}
+
+
+//-------------------------------------------------
 //  GPIO hardware - Port A
 //-------------------------------------------------
 
 void mc68328_base_device::padir_w(u8 data) // 0x400
 {
 	LOGMASKED(LOG_GPIO_A, "%s: padir_w: PADIR = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_padir ^ data;
 	m_padir = data;
+	update_gpio_outputs(m_padata, m_padir, m_pasel, changed, m_out_port_a_byte_cb, m_out_port_a_cb);
 }
 
 u8 mc68328_base_device::padir_r() // 0x400
@@ -1502,32 +1553,12 @@ void mc68328_base_device::padata_w(u8 data) // 0x401
 {
 	LOGMASKED(LOG_GPIO_A, "%s: padata_w: PADATA = %02x\n", machine().describe_context(), data);
 	m_padata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_padir & m_pasel, i))
-		{
-			m_out_port_a_cb[i](BIT(m_padata, i));
-		}
-	}
+	update_gpio_outputs(m_padata, m_padir, m_pasel, 0xff, m_out_port_a_byte_cb, m_out_port_a_cb);
 }
 
 u8 mc68328_base_device::padata_r() // 0x401
 {
-	u8 data = 0;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pasel, i))
-		{
-			if (BIT(m_padir, i))
-			{
-				data |= m_padata & (1 << i);
-			}
-			else if (!m_in_port_a_cb[i].isunset())
-			{
-				data |= m_in_port_a_cb[i]() << i;
-			}
-		}
-	}
+	u8 const data = read_gpio(m_padata, m_padir, 0x00, m_pasel, m_in_port_a_cb);
 	LOGMASKED(LOG_GPIO_A, "%s: padata_r: PADATA: %02x\n", machine().describe_context(), data);
 	return data;
 }
@@ -1535,7 +1566,9 @@ u8 mc68328_base_device::padata_r() // 0x401
 void mc68328_device::pasel_w(u8 data) // 0x403
 {
 	LOGMASKED(LOG_GPIO_A, "%s: pasel_w: PASEL = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pasel ^ data;
 	m_pasel = data;
+	update_gpio_outputs(m_padata, m_padir, m_pasel, changed, m_out_port_a_byte_cb, m_out_port_a_cb);
 }
 
 u8 mc68328_device::pasel_r() // 0x403
@@ -1552,7 +1585,9 @@ u8 mc68328_device::pasel_r() // 0x403
 void mc68328_base_device::pbdir_w(u8 data) // 0x408
 {
 	LOGMASKED(LOG_GPIO_B, "%s: pbdir_w: PBDIR = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pbdir ^ data;
 	m_pbdir = data;
+	update_gpio_outputs(m_pbdata, m_pbdir, m_pbsel, changed, m_out_port_b_byte_cb, m_out_port_b_cb);
 }
 
 u8 mc68328_base_device::pbdir_r() // 0x408
@@ -1565,32 +1600,12 @@ void mc68328_base_device::pbdata_w(u8 data) // 0x409
 {
 	LOGMASKED(LOG_GPIO_B, "%s: pbdata_w: PBDATA = %02x (outputing %02x)\n", machine().describe_context(), data, data & m_pbdir & m_pbsel);
 	m_pbdata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pbdir & m_pbsel, i))
-		{
-			m_out_port_b_cb[i](BIT(m_pbdata, i));
-		}
-	}
+	update_gpio_outputs(m_pbdata, m_pbdir, m_pbsel, 0xff, m_out_port_b_byte_cb, m_out_port_b_cb);
 }
 
 u8 mc68328_base_device::pbdata_r() // 0x409
 {
-	u8 data = 0;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pbsel, i))
-		{
-			if (BIT(m_pbdir, i))
-			{
-				data |= m_pbdata & (1 << i);
-			}
-			else if (!m_in_port_b_cb[i].isunset())
-			{
-				data |= m_in_port_b_cb[i]() << i;
-			}
-		}
-	}
+	u8 const data = read_gpio(m_pbdata, m_pbdir, 0x00, m_pbsel, m_in_port_b_cb);
 	LOGMASKED(LOG_GPIO_B, "%s: pbdata_r: PBDATA: %02x\n", machine().describe_context(), data);
 	return data;
 }
@@ -1598,7 +1613,9 @@ u8 mc68328_base_device::pbdata_r() // 0x409
 void mc68328_base_device::pbsel_w(u8 data) // 0x40b
 {
 	LOGMASKED(LOG_GPIO_B, "%s: pbsel_w: PBSEL = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pbsel ^ data;
 	m_pbsel = data;
+	update_gpio_outputs(m_pbdata, m_pbdir, m_pbsel, changed, m_out_port_b_byte_cb, m_out_port_b_cb);
 }
 
 u8 mc68328_base_device::pbsel_r() // 0x40b
@@ -1615,7 +1632,9 @@ u8 mc68328_base_device::pbsel_r() // 0x40b
 void mc68328_base_device::pcdir_w(u8 data) // 0x410
 {
 	LOGMASKED(LOG_GPIO_C, "%s: pcdir_w: PCDIR = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pcdir ^ data;
 	m_pcdir = data;
+	update_gpio_outputs(m_pcdata, m_pcdir, m_pcsel, changed, m_out_port_c_byte_cb, m_out_port_c_cb);
 }
 
 u8 mc68328_base_device::pcdir_r() // 0x410
@@ -1628,36 +1647,12 @@ void mc68328_base_device::pcdata_w(u8 data) // 0x411
 {
 	LOGMASKED(LOG_GPIO_C, "%s: pcdata_w: PCDATA = %02x (outputing %02x)\n", machine().describe_context(), data, data & m_pcdir & m_pcsel);
 	m_pcdata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pcdir & m_pcsel, i))
-		{
-			m_out_port_c_cb[i](BIT(m_pcdata, i));
-		}
-		else if (BIT(~m_pcdir & m_pcsel, i))
-		{
-			m_out_port_c_cb[i](1);
-		}
-	}
+	update_gpio_outputs(m_pcdata, m_pcdir, m_pcsel, 0xff, m_out_port_c_byte_cb, m_out_port_c_cb);
 }
 
 u8 mc68328_base_device::pcdata_r() // 0x411
 {
-	u8 data = 0;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pcsel, i))
-		{
-			if (BIT(m_pcdir, i))
-			{
-				data |= m_pcdata & (1 << i);
-			}
-			else if (!m_in_port_c_cb[i].isunset())
-			{
-				data |= m_in_port_c_cb[i]() << i;
-			}
-		}
-	}
+	u8 const data = read_gpio(m_pcdata, m_pcdir, 0x00, m_pcsel, m_in_port_c_cb);
 	LOGMASKED(LOG_GPIO_C, "%s: pcdata_r: PCDATA: %02x\n", machine().describe_context(), data);
 	return data;
 }
@@ -1665,7 +1660,9 @@ u8 mc68328_base_device::pcdata_r() // 0x411
 void mc68328_base_device::pcsel_w(u8 data) // 0x413
 {
 	LOGMASKED(LOG_GPIO_C, "%s: pcsel_w: PCSEL = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pcsel ^ data;
 	m_pcsel = data;
+	update_gpio_outputs(m_pcdata, m_pcdir, m_pcsel, changed, m_out_port_c_byte_cb, m_out_port_c_cb);
 }
 
 u8 mc68328_base_device::pcsel_r() // 0x413
@@ -1706,7 +1703,9 @@ void mc68328_base_device::port_d_in_w(int state, int bit)
 void mc68328_base_device::pddir_w(u8 data) // 0x418
 {
 	LOGMASKED(LOG_GPIO_D, "%s: pddir_w: PDDIR = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pddir ^ data;
 	m_pddir = data;
+	update_gpio_outputs(m_pddata, m_pddir, 0xff, changed, m_out_port_d_byte_cb, m_out_port_d_cb);
 }
 
 u8 mc68328_base_device::pddir_r() // 0x418
@@ -1728,33 +1727,12 @@ void mc68328_base_device::pddata_w(u8 data) // 0x419
 		}
 	}
 
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pddir, i))
-		{
-			m_out_port_d_cb[i](BIT(m_pddata, i));
-		}
-	}
+	update_gpio_outputs(m_pddata, m_pddir, 0xff, 0xff, m_out_port_d_byte_cb, m_out_port_d_cb);
 }
 
 u8 mc68328_base_device::pddata_r() // 0x419
 {
-	u8 data = 0;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pddir, i))
-		{
-			data |= m_pddata & (1 << i);
-		}
-		else if (!m_in_port_d_cb[i].isunset())
-		{
-			data |= m_in_port_d_cb[i]() << i;
-		}
-		else
-		{
-			data |= m_pdpuen & (1 << i);
-		}
-	}
+	u8 const data = read_gpio(m_pddata, m_pddir, m_pdpuen, 0xff, m_in_port_d_cb);
 	LOGMASKED(LOG_GPIO_D, "%s: pddata_r: PDDATA: %02x\n", machine().describe_context(), data);
 	return data;
 }
@@ -1815,7 +1793,9 @@ u8 mc68328_base_device::pdirqedge_r() // 0x41f
 void mc68328_base_device::pedir_w(u8 data) // 0x420
 {
 	LOGMASKED(LOG_GPIO_E, "%s: pedir_w: PEDIR = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pedir ^ data;
 	m_pedir = data;
+	update_gpio_outputs(m_pedata, m_pedir, m_pesel, changed, m_out_port_e_byte_cb, m_out_port_e_cb);
 }
 
 u8 mc68328_base_device::pedir_r() // 0x420
@@ -1828,36 +1808,12 @@ void mc68328_base_device::pedata_w(u8 data) // 0x421
 {
 	LOGMASKED(LOG_GPIO_E, "%s: pedata_w: PEDATA = %02x (outputing %02x)\n", machine().describe_context(), data, data & m_pedir & m_pesel);
 	m_pedata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pedir & m_pesel, i))
-		{
-			m_out_port_e_cb[i](BIT(m_pedata, i));
-		}
-	}
+	update_gpio_outputs(m_pedata, m_pedir, m_pesel, 0xff, m_out_port_e_byte_cb, m_out_port_e_cb);
 }
 
 u8 mc68328_base_device::pedata_r() // 0x421
 {
-	u8 data = 0;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pesel, i))
-		{
-			if (BIT(m_pedir, i))
-			{
-				data |= m_pedata & (1 << i);
-			}
-			else if (!m_in_port_e_cb[i].isunset())
-			{
-				data |= m_in_port_e_cb[i]() << i;
-			}
-			else
-			{
-				data |= m_pepuen & (1 << i);
-			}
-		}
-	}
+	u8 const data = read_gpio(m_pedata, m_pedir, m_pepuen, m_pesel, m_in_port_e_cb);
 	LOGMASKED(LOG_GPIO_E, "%s: pedata_r: PEDATA: %02x\n", machine().describe_context(), data);
 	return data;
 }
@@ -1877,7 +1833,9 @@ u8 mc68328_base_device::pepuen_r() // 0x422
 void mc68328_base_device::pesel_w(u8 data) // 0x423
 {
 	LOGMASKED(LOG_GPIO_E, "%s: pesel_w: PESEL = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pesel ^ data;
 	m_pesel = data;
+	update_gpio_outputs(m_pedata, m_pedir, m_pesel, changed, m_out_port_e_byte_cb, m_out_port_e_cb);
 }
 
 u8 mc68328_base_device::pesel_r() // 0x423
@@ -1894,7 +1852,9 @@ u8 mc68328_base_device::pesel_r() // 0x423
 void mc68328_base_device::pfdir_w(u8 data) // 0x428
 {
 	LOGMASKED(LOG_GPIO_F, "%s: pfdir_w: PFDIR = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pfdir ^ data;
 	m_pfdir = data;
+	update_gpio_outputs(m_pfdata, m_pfdir, m_pfsel, changed, m_out_port_f_byte_cb, m_out_port_f_cb);
 }
 
 u8 mc68328_base_device::pfdir_r() // 0x428
@@ -1907,36 +1867,12 @@ void mc68328_base_device::pfdata_w(u8 data) // 0x429
 {
 	LOGMASKED(LOG_GPIO_F, "%s: pfdata_w: PFDATA = %02x (outputing %02x)\n", machine().describe_context(), data, data & m_pfdir & m_pfsel);
 	m_pfdata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pfdir & m_pfsel, i))
-		{
-			m_out_port_f_cb[i](BIT(m_pfdata, i));
-		}
-	}
+	update_gpio_outputs(m_pfdata, m_pfdir, m_pfsel, 0xff, m_out_port_f_byte_cb, m_out_port_f_cb);
 }
 
 u8 mc68328_base_device::pfdata_r() // 0x429
 {
-	u8 data = 0;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pfsel, i))
-		{
-			if (BIT(m_pfdir, i))
-			{
-				data |= m_pfdata & (1 << i);
-			}
-			else if (!m_in_port_f_cb[i].isunset())
-			{
-				data |= m_in_port_f_cb[i]() << i;
-			}
-			else
-			{
-				data |= m_pfpuen & (1 << i);
-			}
-		}
-	}
+	u8 const data = read_gpio(m_pfdata, m_pfdir, m_pfpuen, m_pfsel, m_in_port_f_cb);
 	LOGMASKED(LOG_GPIO_F, "%s: pfdata_r: PFDATA: %02x\n", machine().describe_context(), data);
 	return data;
 }
@@ -1956,7 +1892,9 @@ u8 mc68328_base_device::pfpuen_r() // 0x42a
 void mc68328_base_device::pfsel_w(u8 data) // 0x42b
 {
 	LOGMASKED(LOG_GPIO_F, "%s: pfsel_w: PFSEL = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pfsel ^ data;
 	m_pfsel = data;
+	update_gpio_outputs(m_pfdata, m_pfdir, m_pfsel, changed, m_out_port_f_byte_cb, m_out_port_f_cb);
 }
 
 u8 mc68328_base_device::pfsel_r() // 0x42b
@@ -1973,7 +1911,9 @@ u8 mc68328_base_device::pfsel_r() // 0x42b
 void mc68328_base_device::pgdir_w(u8 data) // 0x430
 {
 	LOGMASKED(LOG_GPIO_G, "%s: pgdir_w: PGDIR = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pgdir ^ data;
 	m_pgdir = data;
+	update_gpio_outputs(m_pgdata, m_pgdir, m_pgsel, changed, m_out_port_g_byte_cb, m_out_port_g_cb);
 }
 
 u8 mc68328_base_device::pgdir_r() // 0x430
@@ -1986,36 +1926,12 @@ void mc68328_base_device::pgdata_w(u8 data) // 0x431
 {
 	LOGMASKED(LOG_GPIO_G, "%s: pgdata_w: PGDATA = %02x (outputing %02x)\n", machine().describe_context(), data, data & m_pgdir & m_pgsel);
 	m_pgdata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pgdir & m_pgsel, i))
-		{
-			m_out_port_g_cb[i](BIT(m_pgdata, i));
-		}
-	}
+	update_gpio_outputs(m_pgdata, m_pgdir, m_pgsel, 0xff, m_out_port_g_byte_cb, m_out_port_g_cb);
 }
 
 u8 mc68328_base_device::pgdata_r() // 0x431
 {
-	u8 data = 0;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pgsel, i))
-		{
-			if (BIT(m_pgdir, i))
-			{
-				data |= m_pgdata & (1 << i);
-			}
-			else if (!m_in_port_g_cb[i].isunset())
-			{
-				data |= m_in_port_g_cb[i]() << i;
-			}
-			else
-			{
-				data |= m_pgpuen & (1 << i);
-			}
-		}
-	}
+	u8 const data = read_gpio(m_pgdata, m_pgdir, m_pgpuen, m_pgsel, m_in_port_g_cb);
 	LOGMASKED(LOG_GPIO_G, "%s: pgdata_r: PGDATA: %02x\n", machine().describe_context(), data);
 	return data;
 }
@@ -2035,7 +1951,9 @@ u8 mc68328_base_device::pgpuen_r() // 0x432
 void mc68328_base_device::pgsel_w(u8 data) // 0x433
 {
 	LOGMASKED(LOG_GPIO_G, "%s: pgsel_w: PGSEL = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pgsel ^ data;
 	m_pgsel = data;
+	update_gpio_outputs(m_pgdata, m_pgdir, m_pgsel, changed, m_out_port_g_byte_cb, m_out_port_g_cb);
 }
 
 u8 mc68328_base_device::pgsel_r() // 0x433
@@ -2052,7 +1970,9 @@ u8 mc68328_base_device::pgsel_r() // 0x433
 void mc68328_device::pjdir_w(u8 data) // 0x438
 {
 	LOGMASKED(LOG_GPIO_J, "%s: pjdir_w: PJDIR = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pjdir ^ data;
 	m_pjdir = data;
+	update_gpio_outputs(m_pjdata, m_pjdir, m_pjsel, changed, m_out_port_j_byte_cb, m_out_port_j_cb);
 }
 
 u8 mc68328_device::pjdir_r() // 0x438
@@ -2065,32 +1985,12 @@ void mc68328_device::pjdata_w(u8 data) // 0x439
 {
 	LOGMASKED(LOG_GPIO_J, "%s: pjdata_w: PJDATA = %02x\n", machine().describe_context(), data);
 	m_pjdata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pjdir & m_pjsel, i))
-		{
-			m_out_port_j_cb[i](BIT(m_pjdata, i));
-		}
-	}
+	update_gpio_outputs(m_pjdata, m_pjdir, m_pjsel, 0xff, m_out_port_j_byte_cb, m_out_port_j_cb);
 }
 
 u8 mc68328_device::pjdata_r() // 0x439
 {
-	u8 data = 0;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pjsel, i))
-		{
-			if (BIT(m_pjdir, i))
-			{
-				data |= m_pjdata & (1 << i);
-			}
-			else if (!m_in_port_j_cb[i].isunset())
-			{
-				data |= m_in_port_j_cb[i]() << i;
-			}
-		}
-	}
+	u8 const data = read_gpio(m_pjdata, m_pjdir, 0x00, m_pjsel, m_in_port_j_cb);
 	LOGMASKED(LOG_GPIO_J, "%s: pjdata_r: PJDATA: %02x\n", machine().describe_context(), data);
 	return data;
 }
@@ -2098,7 +1998,9 @@ u8 mc68328_device::pjdata_r() // 0x439
 void mc68328_device::pjsel_w(u8 data) // 0x43b
 {
 	LOGMASKED(LOG_GPIO_J, "%s: pjsel_w: PJSEL = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pjsel ^ data;
 	m_pjsel = data;
+	update_gpio_outputs(m_pjdata, m_pjdir, m_pjsel, changed, m_out_port_j_byte_cb, m_out_port_j_cb);
 }
 
 u8 mc68328_device::pjsel_r() // 0x43b
@@ -2115,7 +2017,9 @@ u8 mc68328_device::pjsel_r() // 0x43b
 void mc68328_device::pkdir_w(u8 data) // 0x440
 {
 	LOGMASKED(LOG_GPIO_K, "%s: pkdir_w: PKDIR = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pkdir ^ data;
 	m_pkdir = data;
+	update_gpio_outputs(m_pkdata, m_pkdir, m_pksel, changed, m_out_port_k_byte_cb, m_out_port_k_cb);
 }
 
 u8 mc68328_device::pkdir_r() // 0x440
@@ -2128,36 +2032,12 @@ void mc68328_device::pkdata_w(u8 data) // 0x441
 {
 	LOGMASKED(LOG_GPIO_K, "%s: pkdata_w: PKDATA = %02x\n", machine().describe_context(), data);
 	m_pkdata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pkdir & m_pksel, i))
-		{
-			m_out_port_k_cb[i](BIT(m_pkdata, i));
-		}
-	}
+	update_gpio_outputs(m_pkdata, m_pkdir, m_pksel, 0xff, m_out_port_k_byte_cb, m_out_port_k_cb);
 }
 
 u8 mc68328_device::pkdata_r() // 0x441
 {
-	u8 data = 0;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pksel, i))
-		{
-			if (BIT(m_pkdir, i))
-			{
-				data |= m_pkdata & (1 << i);
-			}
-			else if (!m_in_port_k_cb[i].isunset())
-			{
-				data |= m_in_port_k_cb[i]() << i;
-			}
-			else
-			{
-				data |= m_pkpuen & (1 << i);
-			}
-		}
-	}
+	u8 const data = read_gpio(m_pkdata, m_pkdir, m_pkpuen, m_pksel, m_in_port_k_cb);
 	LOGMASKED(LOG_GPIO_K, "%s: pkdata_r: PKDATA: %02x\n", machine().describe_context(), data);
 	return data;
 }
@@ -2177,7 +2057,9 @@ u8 mc68328_device::pkpuen_r() // 0x442
 void mc68328_device::pksel_w(u8 data) // 0x443
 {
 	LOGMASKED(LOG_GPIO_K, "%s: pksel_w: PKSEL = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pksel ^ data;
 	m_pksel = data;
+	update_gpio_outputs(m_pkdata, m_pkdir, m_pksel, changed, m_out_port_k_byte_cb, m_out_port_k_cb);
 }
 
 u8 mc68328_device::pksel_r() // 0x443
@@ -2194,7 +2076,9 @@ u8 mc68328_device::pksel_r() // 0x443
 void mc68328_device::pmdir_w(u8 data) // 0x448
 {
 	LOGMASKED(LOG_GPIO_M, "%s: pmdir_w: PMDIR = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pmdir ^ data;
 	m_pmdir = data;
+	update_gpio_outputs(m_pmdata, m_pmdir, m_pmsel, changed, m_out_port_m_byte_cb, m_out_port_m_cb);
 }
 
 u8 mc68328_device::pmdir_r() // 0x448
@@ -2207,36 +2091,12 @@ void mc68328_device::pmdata_w(u8 data) // 0x449
 {
 	LOGMASKED(LOG_GPIO_M, "%s: pmdata_w: PMDATA = %02x\n", machine().describe_context(), data);
 	m_pmdata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pmdir & m_pmsel, i))
-		{
-			m_out_port_m_cb[i](BIT(m_pmdata, i));
-		}
-	}
+	update_gpio_outputs(m_pmdata, m_pmdir, m_pmsel, 0xff, m_out_port_m_byte_cb, m_out_port_m_cb);
 }
 
 u8 mc68328_device::pmdata_r() // 0x449
 {
-	u8 data = 0;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pmsel, i))
-		{
-			if (BIT(m_pmdir, i))
-			{
-				data |= m_pmdata & (1 << i);
-			}
-			else if (!m_in_port_m_cb[i].isunset())
-			{
-				data |= m_in_port_m_cb[i]() << i;
-			}
-			else
-			{
-				data |= m_pmpuen & (1 << i);
-			}
-		}
-	}
+	u8 const data = read_gpio(m_pmdata, m_pmdir, m_pmpuen, m_pmsel, m_in_port_m_cb);
 	LOGMASKED(LOG_GPIO_M, "%s: pmdata_r: PMDATA: %02x\n", machine().describe_context(), data);
 	return data;
 }
@@ -2256,7 +2116,9 @@ u8 mc68328_device::pmpuen_r() // 0x44a
 void mc68328_device::pmsel_w(u8 data) // 0x44b
 {
 	LOGMASKED(LOG_GPIO_M, "%s: pmsel_w: PMSEL = %02x\n", machine().describe_context(), data);
+	u8 const changed = m_pmsel ^ data;
 	m_pmsel = data;
+	update_gpio_outputs(m_pmdata, m_pmdir, m_pmsel, changed, m_out_port_m_byte_cb, m_out_port_m_cb);
 }
 
 u8 mc68328_device::pmsel_r() // 0x44b

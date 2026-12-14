@@ -95,6 +95,16 @@ class mc68328_base_device : public m68000_device
 public:
 	typedef device_delegate<void (double, int, int, u8, u8)> lcd_info_changed_delegate;
 
+	// Whole-port callbacks report GPIO drive levels atomically; input and
+	// unselected pins are released high, not resolved external pin voltages.
+	auto out_port_a() { return m_out_port_a_byte_cb.bind(); }
+	auto out_port_b() { return m_out_port_b_byte_cb.bind(); }
+	auto out_port_c() { return m_out_port_c_byte_cb.bind(); }
+	auto out_port_d() { return m_out_port_d_byte_cb.bind(); }
+	auto out_port_e() { return m_out_port_e_byte_cb.bind(); }
+	auto out_port_f() { return m_out_port_f_byte_cb.bind(); }
+	auto out_port_g() { return m_out_port_g_byte_cb.bind(); }
+
 	template <int Line> auto out_port_a() { return m_out_port_a_cb[Line].bind(); }
 	template <int Line> auto out_port_b() { return m_out_port_b_cb[Line].bind(); }
 	template <int Line> auto out_port_c() { return m_out_port_c_cb[Line].bind(); }
@@ -443,6 +453,9 @@ protected:
 	void ipr_msw_w(offs_t offset, u16 data, u16 mem_mask);
 	void ipr_lsw_w(offs_t offset, u16 data, u16 mem_mask);
 
+	void update_gpio_outputs(u8 data, u8 direction, u8 select, u8 changed, devcb_write8 &port_callback, devcb_write_line::array<8> &callbacks);
+	u8 read_gpio(u8 data, u8 direction, u8 pullup, u8 select, devcb_read_line::array<8> &callbacks);
+
 	void padir_w(u8 data);
 	void padata_w(u8 data);
 	void pbdir_w(u8 data);
@@ -772,6 +785,14 @@ protected:
 	bool m_lsclk;
 	std::unique_ptr<u16[]> m_lcd_line_buffer;
 
+	devcb_write8 m_out_port_a_byte_cb;
+	devcb_write8 m_out_port_b_byte_cb;
+	devcb_write8 m_out_port_c_byte_cb;
+	devcb_write8 m_out_port_d_byte_cb;
+	devcb_write8 m_out_port_e_byte_cb;
+	devcb_write8 m_out_port_f_byte_cb;
+	devcb_write8 m_out_port_g_byte_cb;
+
 	devcb_write_line::array<8> m_out_port_a_cb;
 	devcb_write_line::array<8> m_out_port_b_cb;
 	devcb_write_line::array<8> m_out_port_c_cb;
@@ -806,6 +827,10 @@ class mc68328_device : public mc68328_base_device
 {
 public:
 	mc68328_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
+
+	auto out_port_j() { return m_out_port_j_byte_cb.bind(); }
+	auto out_port_k() { return m_out_port_k_byte_cb.bind(); }
+	auto out_port_m() { return m_out_port_m_byte_cb.bind(); }
 
 	template <int Line> auto out_port_j() { return m_out_port_j_cb[Line].bind(); }
 	template <int Line> auto out_port_k() { return m_out_port_k_cb[Line].bind(); }
@@ -1029,6 +1054,10 @@ private:
 	virtual bool rtc_get_alarm_match() override;
 
 	emu_timer   *m_gptimer[2];
+
+	devcb_write8 m_out_port_j_byte_cb;
+	devcb_write8 m_out_port_k_byte_cb;
+	devcb_write8 m_out_port_m_byte_cb;
 
 	devcb_write_line::array<8> m_out_port_j_cb;
 	devcb_write_line::array<8> m_out_port_k_cb;
