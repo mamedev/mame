@@ -401,7 +401,7 @@ u32 sis630_host_device::agp_status_r()
 	// ---- -1-- 4X transfer capable
 	// ---- --1- 2X transfer capable
 	// ---- ---1 1X transfer capable
-	// NB: documentation claims a RATE of 0x03 then contradicts with "111b" value, do the math
+	// NOTE: documentation claims a RATE of 0x03 then contradicts with "111b" value
 	// It gets setup with a 4X at POST, assume 0x07 is right
 
 	// Stuff that isn't enabled here:

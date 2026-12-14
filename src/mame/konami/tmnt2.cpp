@@ -2850,7 +2850,7 @@ void punkshot_state::thndrx2(machine_config &config)
 	K054000(config, m_k054000);
 
 	/* sound hardware */
-	// NB: game defaults in mono
+	// NOTE: game defaults in mono
 	SPEAKER(config, "speaker", 2).front();
 
 	ym2151_device &ymsnd(YM2151(config, "ymsnd", 3.579545_MHz_XTAL));

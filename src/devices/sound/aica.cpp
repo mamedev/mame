@@ -845,7 +845,7 @@ void aica_device::UpdateRegR(int reg)
 				//m_stream->update();
 				int slotnum = MSLC();
 				AICA_SLOT *slot = m_Slots + slotnum;
-				// NB: despite previous implementation this does not depend on PCMS setting.
+				// NOTE: despite previous implementation this does not depend on PCMS setting.
 				// Was "CA = (slot->cur_addr >> (SHIFT - 1)) & ~1;" on 16-bit path,
 				// causing repeated samples/hangs in several ADX driven entries.
 				u32 CA = (slot->cur_addr >> SHIFT);

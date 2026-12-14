@@ -2430,7 +2430,7 @@ ROM_END
 
 
 // PC9821 [desktop] class
-// NB: several of these sub-models don't have the final letter in the original flyers but present in later docs as an afterthought.
+// NOTE: early sub-models don't have the final letter in the original flyers but present in later docs as an afterthought.
 // To mark this we intentionally add square brackets here as optional omission notation.
 
 // 98MULTi (i386, desktop)
