@@ -70,6 +70,7 @@
 #include "cpu/dsp563xx/dsp56364.h"
 #include "cpu/mcs51/sab80c535.h"
 #include "machine/intelfsh.h"
+#include "machine/nvram.h"
 #include "video/hd44780.h"
 #include "video/pwm.h"
 
@@ -94,6 +95,7 @@ public:
 		driver_device(mconfig, type, tag),
 		m_maincpu(*this, "maincpu"),
 		m_banked_ram(*this, "banked_ram", 4 * 0x8000, ENDIANNESS_LITTLE),
+		m_banked_nvram(*this, "banked_nvram"),
 		m_lcdc(*this, "lcdc"),
 		m_dsp(*this, "dsp"),
 		m_rombank(*this, "rombank"),
@@ -128,6 +130,7 @@ protected:
 private:
 	required_device<sab80c535_device> m_maincpu;
 	memory_share_creator<u8> m_banked_ram;
+	required_device<nvram_device> m_banked_nvram;
 	required_device<hd44780_device> m_lcdc;
 	required_device<dsp563xx_device> m_dsp;
 	required_memory_bank m_rombank;
@@ -177,6 +180,7 @@ void acvirus_state::machine_start()
 	m_rombank->set_entry(3);
 
 	m_rambank->configure_entries(0, 4, m_banked_ram, 0x8000);
+	m_banked_nvram->set_base(&m_banked_ram[0], m_banked_ram.bytes());
 	m_rambank->set_entry(0);
 
 	save_item(NAME(m_scan));
@@ -296,7 +300,7 @@ void acvirus_state::prog_map(address_map &map)
 
 void acvirus_state::data_map(address_map &map)
 {
-	map(0x0000, 0x7fff).ram();
+	map(0x0000, 0x7fff).ram().share("nvram");
 	map(0x0400, 0x0407).rw(m_dsp, FUNC(dsp563xx_device::hi08_r), FUNC(dsp563xx_device::hi08_w));
 	map(0x8000, 0xffff).bankrw(m_rambank);
 }
@@ -341,6 +345,10 @@ void acvirus_state::virus_common(machine_config &config)
 
 	auto &mdout(MIDI_PORT(config, "mdout"));
 	midiout_slot(mdout);
+
+	// battery-backed SRAM
+	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
+	NVRAM(config, m_banked_nvram, nvram_device::DEFAULT_ALL_0);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &acvirus_state::prog_map);
 	m_maincpu->set_addrmap(AS_DATA, &acvirus_state::data_map);
