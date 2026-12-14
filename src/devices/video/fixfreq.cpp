@@ -21,6 +21,8 @@
 #include "render.h"
 #include "ui/uimain.h"
 
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 
 // for debug logging
@@ -28,9 +30,6 @@
 #define LOG_OUTPUT_STREAM std::cerr
 
 #include "logmacro.h"
-
-#include <algorithm>
-#include <cmath>
 
 // --------------------------------------------------------------------------
 //    Fixed frequency monitor
@@ -188,11 +187,7 @@ void fixedfreq_monitor_state::update_monochrome(const time_type &time, double da
 	// whose filter is evaluated per callback.
 	update_bm(time);
 
-	int colv = int((data - m_desc.m_sync_threshold) * m_desc.m_gain * 255.0);
-	if (colv > 255)
-		colv = 255;
-	if (colv < 0)
-		colv = 0;
+	const int colv = std::clamp(int((data - m_desc.m_sync_threshold) * m_desc.m_gain * 255.0), 0, 255);
 	m_col = 0xff000000 | (colv << 16) | (colv << 8) | colv;
 }
 
@@ -408,7 +403,7 @@ uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bi
 	if (!force_vector)
 	{
 		screen.set_video_attributes(0);
-		bitmap.fill(backcol);
+		bitmap.fill(backcol, cliprect);
 		for (auto &f : m_state.m_fragments)
 		{
 			// fragments are float positioned: integer truncation drops
@@ -417,7 +412,7 @@ uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bi
 			const int y(int(f.y));
 			const int xs(std::max(int(std::ceil(f.x - 0.5f)), cliprect.left()));
 			const int xe(std::min(int(std::ceil(f.xr - 0.5f)), cliprect.right() + 1));
-			if (y < cliprect.top() || y > cliprect.bottom() || xe <= xs)
+			if (!cliprect.containsy(y) || xe <= xs)
 				continue;
 			uint32_t *const line(&bitmap.pix(y));
 			for (int x = xs; x < xe; x++)
