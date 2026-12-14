@@ -53,7 +53,7 @@ namespace netlist::devices {
 			init(desc);
 			// The bookkeeping of process() is constant for a gate with one
 			// or two inputs and one output as long as the table ignores no
-			// output: such a gate reads its output from the table directly.
+			// inputs: such a gate reads its output from the table directly.
 			if constexpr (m_NO == 1 && (m_NI == 1 || m_NI == 2))
 			{
 				m_fast = true;

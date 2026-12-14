@@ -9,10 +9,10 @@
  *        B |1     ++    14| A
  *       NC |2           13| NC
  *       NC |3           12| QA
- *       NC |4    7492   11| QD
+ *       NC |4    7492   11| QB
  *      VCC |5           10| GND
- *      R01 |6            9| QB
- *      R02 |7            8| QC
+ *      R01 |6            9| QC
+ *      R02 |7            8| QD
  *          +--------------+
  *
  *          Counter Sequence

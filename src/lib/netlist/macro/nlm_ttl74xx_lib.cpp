@@ -1312,10 +1312,10 @@ static NETLIST_START(TTL_7492_DIP)
 		A.B, A.A,     //  CLKB |1     ++    14| CLKA
 		NC.I, NC.I,   //    NC |2           13| NC
 		NC.I, A.QA,   //    NC |3           12| QA
-		NC.I, A.QD,   //    NC |4    7492   11| QD
+		NC.I, A.QB,   //    NC |4    7492   11| QB
 		A.VCC, A.GND, //   VCC |5           10| GND
-		A.R1, A.QB,   //   R01 |6            9| QB
-		A.R2, A.QC    //   R02 |7            8| QC
+		A.R1, A.QC,   //   R01 |6            9| QC
+		A.R2, A.QD    //   R02 |7            8| QD
 					  //       +--------------+
 	)
 }
