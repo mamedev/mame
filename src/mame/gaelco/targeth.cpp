@@ -14,12 +14,6 @@ Driver by Manuel Abadia <emumanu+mame@gmail.com>
           screen then scene 5 of desert chariots doesn't cover the entire
           screen either.
 
-          the instructions say to reload the gun after each shot, but
-          there is no reload button listed in service mode, and it doesn't
-          seem to be required, was it a mechanical feature of the gun or
-          is our logic inverted somewhere, the gun test shows 'ON' when
-          you're not pressing fire too.
-
 REF.940531
 +-------------------------------------------------+
 |       C1                                 6116   |
@@ -52,12 +46,18 @@ Sound: OKI M6295
    SW: Two 8 switch dipswitches (SW1 unpopulated)
   JP4: 5 pin header for light gun player 2
   JP5: 5 pin header for light gun player 1
+       1 +12V, 2 trigger, 3 light sensor, 4 +5V, 5 GND
 
 DS5002FP Box contains:
   Dallas DS5002SP @ 12MHz
   KM62256BLG-7L - 32Kx8 Low Power CMOS SRAM
   3.6v Battery
   JP1 - 5 pin port to program SRAM
+
+Light gun (ESCOPETA schematic, rev 7):
+  SFH216 photodiode, LM393 comparators and a 74LS74 latch for the light sensor
+  Trigger switch latched by a 74LS74: high at rest ("ON" in Setup Carbine)
+  No reload signal: reloading after each shot is mechanical
 
 * NOTE: PCB can use four 27C040 EPROMs at I7, I9, I11 & I13 or two 8Meg MASK
         ROMs at H8 & H12.  Same set up as used on the World Rally PCBs
@@ -357,12 +357,12 @@ void targeth_state::main_map(address_map &map)
 	map(0x700000, 0x700001).portr("DSW2");
 	map(0x700002, 0x700003).portr("DSW1");
 	map(0x700006, 0x700007).portr("SYSTEM");                          // Coins, Start & Fire buttons
-	map(0x700008, 0x700009).portr("SERVICE");                         // Service & Guns Reload?
+	map(0x700008, 0x700009).portr("SERVICE");
 	map(0x70000a, 0x70000b).r(FUNC(targeth_state::service_mirror_r)); // quickshts reads the service switch here instead
 	map(0x70000a, 0x70000b).select(0x000070).w(FUNC(targeth_state::output_latch_w));
 	map(0x70000d, 0x70000d).w(FUNC(targeth_state::oki_bankswitch_w));
 	map(0x70000f, 0x70000f).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
-	map(0x700010, 0x700011).nopw();                                   // ??? Guns reload related?
+	map(0x700010, 0x700011).nopw();                                   // ???
 	map(0xfe0000, 0xfe7fff).ram();                                    // Work RAM
 	map(0xfe8000, 0xfeffff).ram().share(m_shareram);                  // Work RAM (shared with D5002FP)
 }
@@ -403,20 +403,13 @@ static INPUT_PORTS_START( targeth )
 	PORT_BIT( 0xfe00, IP_ACTIVE_HIGH, IPT_UNKNOWN )
 
 	// coinage, difficulty, demo sounds and gun alarm are set in service mode and kept in the DS5002FP
-	PORT_START("DSW1")
-	PORT_DIPUNUSED( 0x01, 0x01 )
-	PORT_DIPUNUSED( 0x02, 0x02 )
-	PORT_DIPUNUSED( 0x04, 0x04 )
-	PORT_DIPUNUSED( 0x08, 0x08 )
-	PORT_DIPUNUSED( 0x10, 0x10 )
-	PORT_DIPUNUSED( 0x20, 0x20 )
-	PORT_DIPUNUSED( 0x40, 0x40 )
-	PORT_DIPUNUSED( 0x80, 0x80 )
+	PORT_START("DSW1") // SW1, not populated
+	PORT_BIT( 0xff, IP_ACTIVE_LOW, IPT_UNUSED )
 
 	PORT_START("DSW2")
-	PORT_DIPUNUSED( 0x01, 0x01 )
-	PORT_DIPUNUSED( 0x02, 0x02 )
-	PORT_DIPNAME( 0x1c, 0x1c, "Lives (Range/Chariots/Wagons)" )
+	PORT_DIPUNUSED_DIPLOC( 0x01, 0x01, "SW2:8" )
+	PORT_DIPUNUSED_DIPLOC( 0x02, 0x02, "SW2:7" )
+	PORT_DIPNAME( 0x1c, 0x1c, "Lives (Range/Chariots/Wagons)" ) PORT_DIPLOCATION("SW2:6,5,4")
 	PORT_DIPSETTING(    0x00, "5/5/3" )
 	PORT_DIPSETTING(    0x10, "5/6/3" )
 	PORT_DIPSETTING(    0x08, "5/5/4" )
@@ -425,9 +418,9 @@ static INPUT_PORTS_START( targeth )
 	PORT_DIPSETTING(    0x04, "6/7/5" )
 	PORT_DIPSETTING(    0x14, "7/7/6" )
 	PORT_DIPSETTING(    0x0c, "7/7/7" )
-	PORT_DIPUNUSED( 0x20, 0x20 )
-	PORT_DIPUNUSED( 0x40, 0x40 )
-	PORT_SERVICE( 0x80, IP_ACTIVE_LOW )
+	PORT_DIPUNUSED_DIPLOC( 0x20, 0x20, "SW2:3" )
+	PORT_DIPUNUSED_DIPLOC( 0x40, 0x40, "SW2:2" )
+	PORT_SERVICE_DIPLOC( 0x80, IP_ACTIVE_LOW, "SW2:1" )
 
 	PORT_START("SYSTEM")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_COIN1 )
@@ -442,8 +435,8 @@ static INPUT_PORTS_START( targeth )
 	PORT_START("SERVICE")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SERVICE1 )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )    // this MUST be low or the game doesn't boot
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_BUTTON2 ) PORT_PLAYER(1) // Reload 1P?
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_BUTTON2 ) PORT_PLAYER(2) // Reload 2P?
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN )    // P1, the program drives output latch Q0 from it
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )    // P2, the program drives output latch Q1 from it
 	PORT_BIT( 0xf0, IP_ACTIVE_LOW, IPT_UNKNOWN )
 INPUT_PORTS_END
 
@@ -451,8 +444,8 @@ static INPUT_PORTS_START( targethb )
 	PORT_INCLUDE( targeth )
 
 	PORT_MODIFY("DSW2")
-	PORT_DIPUNUSED( 0x04, 0x04 )
-	PORT_DIPNAME( 0x18, 0x18, "Lives (Range/Chariots/Wagons)" )
+	PORT_DIPUNUSED_DIPLOC( 0x04, 0x04, "SW2:6" )
+	PORT_DIPNAME( 0x18, 0x18, "Lives (Range/Chariots/Wagons)" ) PORT_DIPLOCATION("SW2:5,4")
 	PORT_DIPSETTING(    0x00, "5/5/3" )
 	PORT_DIPSETTING(    0x10, "5/5/4" )
 	PORT_DIPSETTING(    0x18, "5/6/4" )
@@ -463,16 +456,16 @@ static INPUT_PORTS_START( targeth10 )
 	PORT_INCLUDE( targeth )
 
 	PORT_MODIFY("DSW2")
-	PORT_DIPUNUSED( 0x04, 0x04 )
-	PORT_DIPUNUSED( 0x08, 0x08 )
-	PORT_DIPUNUSED( 0x10, 0x10 )
+	PORT_DIPUNUSED_DIPLOC( 0x04, 0x04, "SW2:6" )
+	PORT_DIPUNUSED_DIPLOC( 0x08, 0x08, "SW2:5" )
+	PORT_DIPUNUSED_DIPLOC( 0x10, 0x10, "SW2:4" )
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( quickshts )
 	PORT_INCLUDE( targeth10 )
 
 	PORT_MODIFY("DSW2")
-	PORT_DIPNAME( 0x40, 0x40, "Gun alarm" ) // checks the guns while booting, before the DS5002FP answers
+	PORT_DIPNAME( 0x40, 0x40, "Gun alarm" ) PORT_DIPLOCATION("SW2:2") // checks the guns while booting, before the DS5002FP answers
 	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 INPUT_PORTS_END
@@ -513,7 +506,7 @@ void targeth_state::targeth(machine_config &config)
 {
 	targeth_base(config);
 
-	gaelco_ds5002fp_device &ds5002fp(GAELCO_DS5002FP(config, "gaelco_ds5002fp", XTAL(24'000'000) / 2));
+	gaelco_ds5002fp_device &ds5002fp(GAELCO_DS5002FP(config, "gaelco_ds5002fp", 24_MHz_XTAL / 2));
 	ds5002fp.set_addrmap(0, &targeth_state::mcu_hostmem_map);
 	config.set_perfect_quantum("gaelco_ds5002fp:mcu");
 }
@@ -522,7 +515,7 @@ void targeth_state::quickshts(machine_config &config)
 {
 	targeth_base(config);
 
-	gaelco_quickshts_hle_device &mcu(GAELCO_QUICKSHTS_HLE(config, "mcu", XTAL(24'000'000) / 2));
+	gaelco_quickshts_hle_device &mcu(GAELCO_QUICKSHTS_HLE(config, "mcu", 24_MHz_XTAL / 2));
 	mcu.set_addrmap(0, &targeth_state::mcu_hostmem_map);
 }
 

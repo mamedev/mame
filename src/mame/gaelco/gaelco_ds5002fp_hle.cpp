@@ -69,6 +69,8 @@
 #include "emu.h"
 #include "gaelco_ds5002fp_hle.h"
 
+#include "multibyte.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -667,9 +669,7 @@ void gaelco_quickshts_hle_device::commands()
 		m_hostmem.write_byte(SAVE_SCORES, 0);
 		for (offs_t i = 0; i < SCORES_SIZE; i++)
 			m_data[SCORES + i] = m_hostmem.read_byte(HOST_SCORES + i);
-		u16 const sum = scores_sum();
-		m_data[SUM] = u8(sum);
-		m_data[SUM + 1] = u8(sum >> 8);
+		put_u16le(&m_data[SUM], scores_sum());
 		cycles += 32893;
 	}
 
