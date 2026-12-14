@@ -221,6 +221,7 @@ RS1/RS2 - 9 Pin Serial Connectors
 #include "machine/md8412.h"
 #include "machine/nvram.h"
 #include "sound/zsg2.h"
+#include "video/mn89304.h"
 #include "video/poly.h"
 
 #include "screen.h"
@@ -632,6 +633,7 @@ public:
 	void taitotz(machine_config &config) ATTR_COLD;
 	void taitotz_sound(machine_config &config) ATTR_COLD;
 	void landhigh(machine_config &config) ATTR_COLD;
+	void landhigha(machine_config &config) ATTR_COLD;
 
 	void init_batlgr2a() ATTR_COLD;
 	void init_batlgr2() ATTR_COLD;
@@ -664,6 +666,7 @@ private:
 	static constexpr bool ENABLE_DEBUG_RAM = false;
 
 	void landhigh_tlcs900h_mem(address_map &map) ATTR_COLD;
+	void landhigha_tlcs900h_mem(address_map &map) ATTR_COLD;
 	void tlcs900h_mem(address_map &map) ATTR_COLD;
 	void sound_map(address_map &map) ATTR_COLD;
 	void zsg2_map(address_map &map) ATTR_COLD;
@@ -2274,16 +2277,19 @@ void taitotz_state::landhigh_tlcs900h_mem(address_map &map)
 	map(0x200000, 0x21ffff).ram();                                                  // Work RAM
 	map(0x400000, 0x401fff).ram().share("nvram");                                   // Backup RAM
 	map(0x404000, 0x40400f).rw(FUNC(taitotz_state::tlcs_rtc_r), FUNC(taitotz_state::tlcs_rtc_w));
-	// HACK: MN89306 VGA lives here, this is a stub so the game doesn't hang up
-	map(0x8003da, 0x8003da).lr8(NAME([this] () -> u8 {
-		const u32 scanline = (machine().time().as_ticks(25'175'000) / (104 * 8)) % 526;
-		return (scanline >= 490 && scanline < 493) ? 0x08 : 0x00;
-	}));
 	map(0x900000, 0x901fff).r(m_dpram, FUNC(idt7024_device::right_r)).w(FUNC(taitotz_state::tlcs_common_w));
 	map(0x910000, 0x910fff).ram().share("mbox_ram");                                // MBox
 	map(0x908000, 0x90800f).w(m_ata, FUNC(ata_interface_device::cs0_w)).r(FUNC(taitotz_state::tlcs_ide0_r));
 	map(0x918000, 0x91800f).w(m_ata, FUNC(ata_interface_device::cs1_w)).r(FUNC(taitotz_state::tlcs_ide1_r));
 	map(0xfc0000, 0xffffff).rom().region("io_cpu", 0);
+}
+
+void taitotz_state::landhigha_tlcs900h_mem(address_map &map)
+{
+	landhigh_tlcs900h_mem(map);
+	// VGA wakeup at $3c3
+	map(0x8003b0, 0x8003df).m("vga", FUNC(mn89306_vga_device::io_map));
+	map(0x8a0000, 0x8bffff).rw("vga", FUNC(mn89306_vga_device::mem_r), FUNC(mn89306_vga_device::mem_w));
 }
 
 void taitotz_state::sound_map(address_map &map)
@@ -2754,6 +2760,26 @@ void taitotz_state::landhigh(machine_config &config)
 	m_iocpu->set_addrmap(AS_PROGRAM, &taitotz_state::landhigh_tlcs900h_mem);
 }
 
+void taitotz_state::landhigha(machine_config &config)
+{
+	landhigh(config);
+	m_iocpu->set_addrmap(AS_PROGRAM, &taitotz_state::landhigha_tlcs900h_mem);
+
+	// TODO: pinpoint source clock, 14 MHz ~ 33 MHz
+	// LVDS receiver PCB
+	// Panel is Sharp LQ084V1DG21 bridged thru a THine THC63LVDM63A connection
+	screen_device &screen(SCREEN(config, "screen_lcd").set_lcd());
+	screen.set_raw(25'174'800, 832, 0, 640, 526, 0, 480);
+	screen.set_screen_update("vga", FUNC(mn89306_vga_device::screen_update));
+
+	mn89306_vga_device &vga(MN89306_VGA(config, "vga"));
+	vga.set_screen("screen_lcd");
+	// HY57V161610D SDRAM
+	vga.set_vram_size(2*1024*1024);
+}
+
+
+
 void batlgear_state::batlgear(machine_config &config)
 {
 	taitotz_sound(config);
@@ -3078,7 +3104,7 @@ ROM_END
 GAME( 1999, taitotz,   0,        taitotz,       taitotz,  taitotz_state, empty_init,     ROT0, "Taito", "Type Zero BIOS", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_IS_BIOS_ROOT )
 GAME( 1999, batlgear,  taitotz,  batlgear,      batlgr2,  batlgear_state, init_batlgear, ROT0, "Taito", "Battle Gear (VER.2.40A)", MACHINE_NOT_WORKING | MACHINE_NODEVICE_LAN )
 GAME( 1999, landhigh,  taitotz,  landhigh,      landhigh, taitotz_state, init_landhigh,  ROT0, "Taito", "Landing High Japan (VER.2.01OK, single monitor)", MACHINE_NOT_WORKING )
-GAME( 1999, landhigha, landhigh, landhigh,      landhigh, taitotz_state, init_landhigha, ROT0, "Taito", "Landing High Japan (VER.2.02O)", MACHINE_NOT_WORKING ) // instruments on sub monitor, requires sub monitor-compatible board
+GAME( 1999, landhigha, landhigh, landhigha,     landhigh, taitotz_state, init_landhigha, ROT0, "Taito", "Landing High Japan (VER.2.02O)", MACHINE_NOT_WORKING ) // instruments on sub monitor, requires sub monitor-compatible board
 GAME( 1999, pwrshovl,  taitotz,  taitotz_sound, pwrshovl, taitotz_state, init_pwrshovl,  ROT0, "Taito", "Power Shovel ni Norou!! - Power Shovel Simulator (VER.2.07J)", MACHINE_NOT_WORKING ) // 1999/8/5 19:13:35
 GAME( 2000, batlgr2,   taitotz,  batlgear,      batlgr2,  batlgear_state, init_batlgr2,  ROT0, "Taito", "Battle Gear 2 (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_NODEVICE_LAN )
 GAME( 2000, batlgr2a,  batlgr2,  batlgear,      batlgr2,  batlgear_state, init_batlgr2a, ROT0, "Taito", "Battle Gear 2 (VER.2.01J, Side by Side conversion)", MACHINE_NOT_WORKING | MACHINE_NODEVICE_LAN ) // "BATTLE GEAR2(S)" on test menu

@@ -24,6 +24,7 @@ Notes:
 
 References:
 - http://www.osdever.net/FreeVGA/vga/vga.htm
+- https://wiki.osdev.org/VGA_Hardware
 
 ROM declarations (move to pc_vga_oak):
 
@@ -947,8 +948,7 @@ void vga_device::crtc_map(address_map &map)
 			return res;
 		}),
 		NAME([this](offs_t offset, u8 data) {
-			if (vga.crtc.sync_en != BIT(data, 7))
-				recompute_params();
+			const u8 old_sync = vga.crtc.sync_en;
 			vga.crtc.sync_en = BIT(data, 7);
 			vga.crtc.word_mode = BIT(data, 6);
 			vga.crtc.aw = BIT(data, 5);
@@ -956,6 +956,9 @@ void vga_device::crtc_map(address_map &map)
 			vga.crtc.sldiv = BIT(data, 2);
 			vga.crtc.map14 = BIT(data, 1);
 			vga.crtc.map13 = BIT(data, 0);
+			if (vga.crtc.sync_en != old_sync)
+				recompute_params();
+
 			LOGCRTC("CR17 Mode control %02x -> Sync Enable %d Word/Byte %d Address Wrap select %d\n"
 				, data
 				, vga.crtc.sync_en
