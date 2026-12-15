@@ -2130,7 +2130,6 @@ u16 namcos22_state::pdp_begin_r()
 void namcos22_state::pdp_handle_commands(u16 offs)
 {
 	m_pdp_waiting = false;
-	m_pdp_running = true;
 	for (int guard = 0; guard < 0x8000; guard++)
 	{
 		offs &= 0x7fff;
@@ -2242,7 +2241,6 @@ void namcos22_state::pdp_handle_commands(u16 offs)
 					// wait here until the goto is changed (or pdp_begin is retriggered)
 					m_pdp_waiting = true;
 					m_pdp_wait_at = start;
-					m_pdp_running = false;
 					return;
 				}
 				break;
@@ -2257,12 +2255,10 @@ void namcos22_state::pdp_handle_commands(u16 offs)
 					break;
 				}
 				logerror("unknown PDP cmd=0x%04x, offs=0x%x\n", cmd, 4 * (offs - 1));
-				m_pdp_running = false;
 				return;
 			}
 		}
 	}
-	m_pdp_running = false;
 }
 
 /*
@@ -2276,7 +2272,7 @@ void namcos22_state::pdp_handle_commands(u16 offs)
 */
 void namcos22_state::pdp_scatter(u16 &offs)
 {
-	static const int field_words[4] = { 1, 2, 3, 3 };
+	static constexpr int FIELD_WORDS[4] = { 1, 2, 3, 3 };
 	const u32 fields = pdp_polygonram_read(offs++) & 0xf;
 	u32 count = pdp_polygonram_read(offs++) & 0xffff;
 	while (count--)
@@ -2289,7 +2285,7 @@ void namcos22_state::pdp_scatter(u16 &offs)
 			for (u32 i = 0; i < uses; i++)
 			{
 				const u32 dst = point_read(m_pdp_table++);
-				for (int w = 0; w < field_words[f]; w++)
+				for (int w = 0; w < FIELD_WORDS[f]; w++)
 				{
 					const u32 value = pdp_polygonram_read(offs + w) & 0xffff;
 					const u32 old = point_read(dst + w) & 0xffffff;
@@ -2301,7 +2297,7 @@ void namcos22_state::pdp_scatter(u16 &offs)
 						point_write(dst + w, s16(value));
 				}
 			}
-			offs += field_words[f];
+			offs += FIELD_WORDS[f];
 		}
 	}
 }
@@ -2309,11 +2305,17 @@ void namcos22_state::pdp_scatter(u16 &offs)
 void namcos22_state::pdp_polygonram_written(offs_t offset)
 {
 	// the PDP goes on if it was waiting on this goto, and it now goes somewhere else; if the goto
-	// itself was overwritten, the list is being rebuilt (the DSP tests do this) and pdp_begin restarts it
+	// itself is overwritten, the list is being rebuilt (the DSP tests do this): the wait ends, and
+	// pdp_begin restarts the PDP
 	offset &= 0x7fff;
-	if (!m_is_ss22 || !m_pdp_waiting || m_pdp_running || offset != ((m_pdp_wait_at + 1) & 0x7fff))
+	if (!m_pdp_waiting)
 		return;
-	if ((m_polygonram[m_pdp_wait_at] & 0xffff) == 0xffff && (m_polygonram[offset] & 0x7fff) != m_pdp_wait_at)
+	if (offset == m_pdp_wait_at)
+	{
+		if ((m_polygonram[offset] & 0xffff) != 0xffff)
+			m_pdp_waiting = false;
+	}
+	else if (offset == ((m_pdp_wait_at + 1) & 0x7fff) && (m_polygonram[offset] & 0x7fff) != m_pdp_wait_at)
 		pdp_handle_commands(m_pdp_wait_at);
 }
 
@@ -3729,7 +3731,6 @@ void namcos22_state::machine_reset()
 	slave_enable(false);
 	m_dsp_irq_enabled = false;
 	m_pdp_waiting = false;
-	m_pdp_running = false;
 	m_pdp_table = 0;
 
 	m_mcu->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);

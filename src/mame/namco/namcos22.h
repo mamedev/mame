@@ -519,7 +519,6 @@ protected:
 	u16 m_pdp_base = 0;
 	bool m_pdp_waiting = false; // waiting on a "goto self" until it's changed
 	u16 m_pdp_wait_at = 0;
-	bool m_pdp_running = false;
 	u32 m_pdp_table = 0; // command 0xfff8: point address of the table for 0xfff9
 };
 
