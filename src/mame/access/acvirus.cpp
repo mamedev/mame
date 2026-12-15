@@ -100,12 +100,15 @@ public:
 		m_rambank(*this, "rambank"),
 		m_row(*this, "ROW%u", 0U),
 		m_knob(*this, "knob_%u", 0U),
+		m_encoder(*this, "encoder_%u", 0U),
 		m_leds(*this, "leds"),
 		m_mdin(*this, "mdin"),
 		m_scan(0),
 		m_an_select(0),
 		m_led_pattern(0),
-		m_mdin_bit(false)
+		m_mdin_bit(false),
+		m_encoder_timer(nullptr),
+		m_encoder_pos{ 0, 0, 0, 0, 0 }
 	{ }
 
 	void virus_common(machine_config &config) ATTR_COLD;
@@ -130,7 +133,8 @@ private:
 	required_memory_bank m_rombank;
 	required_memory_bank m_rambank;
 	required_ioport_array<8> m_row;
-	required_ioport_array<32> m_knob;
+	optional_ioport_array<32> m_knob;
+	optional_ioport_array<5> m_encoder;
 	required_device<pwm_display_device> m_leds;
 	required_device<midi_port_device> m_mdin;
 
@@ -144,12 +148,16 @@ private:
 	u8 p1_r();
 	u8 p3_r();
 	u8 p4_r();
+	u8 p6_r();
 	void p1_w(u8 data);
 	void p3_w(u8 data);
 	void p4_w(u8 data);
 	void p5_w(u8 data);
 
 	u8 p402_r();
+
+	TIMER_CALLBACK_MEMBER(encoder_step);
+	u8 encoder_ab(unsigned n) const;
 
 	void red_palette_init(palette_device &palette) ATTR_COLD;
 	void green_palette_init(palette_device &palette) ATTR_COLD;
@@ -158,6 +166,8 @@ private:
 	u8 m_an_select;
 	u8 m_led_pattern;
 	bool m_mdin_bit;
+	emu_timer *m_encoder_timer;
+	u8 m_encoder_pos[5];
 };
 
 
@@ -173,10 +183,40 @@ void acvirus_state::machine_start()
 	save_item(NAME(m_an_select));
 	save_item(NAME(m_led_pattern));
 	save_item(NAME(m_mdin_bit));
+	save_item(NAME(m_encoder_pos));
+
+	if (m_encoder[0])
+	{
+		// one quadrature transition per 4 ms, slower than the firmware polls the encoders
+		m_encoder_timer = timer_alloc(FUNC(acvirus_state::encoder_step), this);
+		m_encoder_timer->adjust(attotime::from_msec(4), 0, attotime::from_msec(4));
+	}
 }
 
 void acvirus_state::machine_reset()
 {
+	for (unsigned i = 0; i < 5; i++)
+		m_encoder_pos[i] = m_encoder[i].read_safe(0);
+}
+
+// The Rack and Rack XL have five endless rotary encoders, exposed as adjusters that wrap round in the
+// layout.  Each encoder's quadrature position follows its adjuster one transition at a time, taking the
+// shorter way round, so the firmware sees every state in turn.
+TIMER_CALLBACK_MEMBER(acvirus_state::encoder_step)
+{
+	for (unsigned i = 0; i < 5; i++)
+	{
+		u8 const diff = (m_encoder[i]->read() - m_encoder_pos[i]) & 0x7f;
+		if (diff)
+			m_encoder_pos[i] = (m_encoder_pos[i] + ((diff < 0x40) ? 1 : -1)) & 0x7f;
+	}
+}
+
+// phase A in bit 1 and phase B in bit 0, as the firmware assembles them
+u8 acvirus_state::encoder_ab(unsigned n) const
+{
+	static constexpr u8 GRAY[4] = { 0, 2, 3, 1 };
+	return GRAY[m_encoder_pos[n] & 3];
 }
 
 u8 acvirus_state::p1_r()
@@ -187,7 +227,26 @@ u8 acvirus_state::p1_r()
 
 u8 acvirus_state::p3_r()
 {
-	return m_mdin_bit ? 0xfe : 0xff; // MIDI in at P3.0
+	u8 data = m_mdin_bit ? 0xfe : 0xff; // MIDI in at P3.0
+	if (m_encoder[0])
+	{
+		// Rack encoder 0: phase A at P3.4 (T0), phase B at P3.5 (T1)
+		u8 const ab = encoder_ab(0);
+		data = (data & ~0x30) | (BIT(ab, 1) << 4) | (BIT(ab, 0) << 5);
+	}
+	return data;
+}
+
+// Rack encoders 1-4 on the analog inputs, read as port 6: phase A at P6.(2n-2), phase B at P6.(2n-1)
+u8 acvirus_state::p6_r()
+{
+	u8 data = 0;
+	for (unsigned i = 1; i < 5; i++)
+	{
+		u8 const ab = encoder_ab(i);
+		data |= ((BIT(ab, 1) << 0) | (BIT(ab, 0) << 1)) << ((i - 1) * 2);
+	}
+	return data;
 }
 
 void acvirus_state::p1_w(u8 data)
@@ -293,14 +352,14 @@ void acvirus_state::virus_common(machine_config &config)
 	m_maincpu->port_in_cb<4>().set(FUNC(acvirus_state::p4_r));
 	m_maincpu->port_out_cb<4>().set(FUNC(acvirus_state::p4_w));
 	m_maincpu->port_out_cb<5>().set(FUNC(acvirus_state::p5_w));
-	m_maincpu->an0_func().set([this] { return m_knob[4*0 + m_an_select]->read(); });
-	m_maincpu->an1_func().set([this] { return m_knob[4*1 + m_an_select]->read(); });
-	m_maincpu->an2_func().set([this] { return m_knob[4*2 + m_an_select]->read(); });
-	m_maincpu->an3_func().set([this] { return m_knob[4*3 + m_an_select]->read(); });
-	m_maincpu->an4_func().set([this] { return m_knob[4*4 + m_an_select]->read(); });
-	m_maincpu->an5_func().set([this] { return m_knob[4*5 + m_an_select]->read(); });
-	m_maincpu->an6_func().set([this] { return m_knob[4*6 + m_an_select]->read(); });
-	m_maincpu->an7_func().set([this] { return m_knob[4*7 + m_an_select]->read(); });
+	m_maincpu->an0_func().set([this] { return m_knob[4*0 + m_an_select].read_safe(0x40); });
+	m_maincpu->an1_func().set([this] { return m_knob[4*1 + m_an_select].read_safe(0x40); });
+	m_maincpu->an2_func().set([this] { return m_knob[4*2 + m_an_select].read_safe(0x40); });
+	m_maincpu->an3_func().set([this] { return m_knob[4*3 + m_an_select].read_safe(0x40); });
+	m_maincpu->an4_func().set([this] { return m_knob[4*4 + m_an_select].read_safe(0x40); });
+	m_maincpu->an5_func().set([this] { return m_knob[4*5 + m_an_select].read_safe(0x40); });
+	m_maincpu->an6_func().set([this] { return m_knob[4*6 + m_an_select].read_safe(0x40); });
+	m_maincpu->an7_func().set([this] { return m_knob[4*7 + m_an_select].read_safe(0x40); });
 
 	screen_device &screen(SCREEN(config, "screen").set_lcd());
 	screen.set_refresh_hz(60);
@@ -375,12 +434,14 @@ void acvirus_state::viruscl(machine_config &config)
 void acvirus_state::virusrck(machine_config &config)
 {
 	virusb(config);
+	m_maincpu->port_in_cb<6>().set(FUNC(acvirus_state::p6_r));
 	config.set_default_layout(layout_virusrck);
 }
 
 void acvirus_state::virusrckxl(machine_config &config)
 {
 	virusc(config);
+	m_maincpu->port_in_cb<6>().set(FUNC(acvirus_state::p6_r));
 	config.set_default_layout(layout_virusrckxl);
 }
 
@@ -759,7 +820,20 @@ static INPUT_PORTS_START( virusc )
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( virusrck )
-	PORT_INCLUDE( virusa_knobs )
+	PORT_START("encoder_0")
+	PORT_ADJUSTER(0, "Knob 1") PORT_MINMAX(0, 127)
+
+	PORT_START("encoder_1")
+	PORT_ADJUSTER(0, "Knob 2") PORT_MINMAX(0, 127)
+
+	PORT_START("encoder_2")
+	PORT_ADJUSTER(0, "Knob 3") PORT_MINMAX(0, 127)
+
+	PORT_START("encoder_3")
+	PORT_ADJUSTER(0, "Knob 4") PORT_MINMAX(0, 127)
+
+	PORT_START("encoder_4")
+	PORT_ADJUSTER(0, "Knob 5") PORT_MINMAX(0, 127)
 
 	PORT_START("ROW0")
 	PORT_BIT(0xff, IP_ACTIVE_LOW, IPT_UNUSED)
