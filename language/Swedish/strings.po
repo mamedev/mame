@@ -4754,7 +4754,7 @@ msgstr "???"
 #, c-format
 msgctxt "input-name"
 msgid "%p Up"
-msgstr "%p Upp"
+msgstr "%p upp"
 
 #: src/emu/inpttype.ipp:23 src/emu/inpttype.ipp:140 src/emu/inpttype.ipp:221
 #: src/emu/inpttype.ipp:302 src/emu/inpttype.ipp:383 src/emu/inpttype.ipp:417
@@ -4763,7 +4763,7 @@ msgstr "%p Upp"
 #, c-format
 msgctxt "input-name"
 msgid "%p Down"
-msgstr "%p Ner"
+msgstr "%p ner"
 
 #: src/emu/inpttype.ipp:24 src/emu/inpttype.ipp:141 src/emu/inpttype.ipp:222
 #: src/emu/inpttype.ipp:303 src/emu/inpttype.ipp:384 src/emu/inpttype.ipp:418
@@ -4772,7 +4772,7 @@ msgstr "%p Ner"
 #, c-format
 msgctxt "input-name"
 msgid "%p Left"
-msgstr "%p Vänster"
+msgstr "%p vänster"
 
 #: src/emu/inpttype.ipp:25 src/emu/inpttype.ipp:142 src/emu/inpttype.ipp:223
 #: src/emu/inpttype.ipp:304 src/emu/inpttype.ipp:385 src/emu/inpttype.ipp:419
@@ -4781,7 +4781,7 @@ msgstr "%p Vänster"
 #, c-format
 msgctxt "input-name"
 msgid "%p Right"
-msgstr "%p Höger"
+msgstr "%p höger"
 
 #: src/emu/inpttype.ipp:26 src/emu/inpttype.ipp:143 src/emu/inpttype.ipp:224
 #: src/emu/inpttype.ipp:305 src/emu/inpttype.ipp:386 src/emu/inpttype.ipp:420
@@ -4790,7 +4790,7 @@ msgstr "%p Höger"
 #, c-format
 msgctxt "input-name"
 msgid "%p Right Stick/Up"
-msgstr "%p Högerspak/upp"
+msgstr "%p högerspak/upp"
 
 #: src/emu/inpttype.ipp:27 src/emu/inpttype.ipp:144 src/emu/inpttype.ipp:225
 #: src/emu/inpttype.ipp:306 src/emu/inpttype.ipp:387 src/emu/inpttype.ipp:421
@@ -4799,7 +4799,7 @@ msgstr "%p Högerspak/upp"
 #, c-format
 msgctxt "input-name"
 msgid "%p Right Stick/Down"
-msgstr "%p Högerspak/ner"
+msgstr "%p högerspak/ner"
 
 #: src/emu/inpttype.ipp:28 src/emu/inpttype.ipp:145 src/emu/inpttype.ipp:226
 #: src/emu/inpttype.ipp:307 src/emu/inpttype.ipp:388 src/emu/inpttype.ipp:422
@@ -4808,7 +4808,7 @@ msgstr "%p Högerspak/ner"
 #, c-format
 msgctxt "input-name"
 msgid "%p Right Stick/Left"
-msgstr "%p Högerspak/vänster"
+msgstr "%p högerspak/vänster"
 
 #: src/emu/inpttype.ipp:29 src/emu/inpttype.ipp:146 src/emu/inpttype.ipp:227
 #: src/emu/inpttype.ipp:308 src/emu/inpttype.ipp:389 src/emu/inpttype.ipp:423
@@ -4817,7 +4817,7 @@ msgstr "%p Högerspak/vänster"
 #, c-format
 msgctxt "input-name"
 msgid "%p Right Stick/Right"
-msgstr "%p Högerspak/höger"
+msgstr "%p högerspak/höger"
 
 #: src/emu/inpttype.ipp:30 src/emu/inpttype.ipp:147 src/emu/inpttype.ipp:228
 #: src/emu/inpttype.ipp:309 src/emu/inpttype.ipp:390 src/emu/inpttype.ipp:424
@@ -4826,7 +4826,7 @@ msgstr "%p Högerspak/höger"
 #, c-format
 msgctxt "input-name"
 msgid "%p Left Stick/Up"
-msgstr "%p Vänsterspak/upp"
+msgstr "%p vänsterspak/upp"
 
 #: src/emu/inpttype.ipp:31 src/emu/inpttype.ipp:148 src/emu/inpttype.ipp:229
 #: src/emu/inpttype.ipp:310 src/emu/inpttype.ipp:391 src/emu/inpttype.ipp:425
@@ -4835,7 +4835,7 @@ msgstr "%p Vänsterspak/upp"
 #, c-format
 msgctxt "input-name"
 msgid "%p Left Stick/Down"
-msgstr "%p Vänsterspak/ner"
+msgstr "%p vänsterspak/ner"
 
 #: src/emu/inpttype.ipp:32 src/emu/inpttype.ipp:149 src/emu/inpttype.ipp:230
 #: src/emu/inpttype.ipp:311 src/emu/inpttype.ipp:392 src/emu/inpttype.ipp:426
@@ -4844,7 +4844,7 @@ msgstr "%p Vänsterspak/ner"
 #, c-format
 msgctxt "input-name"
 msgid "%p Left Stick/Left"
-msgstr "%p Vänsterspak/vänster"
+msgstr "%p vänsterspak/vänster"
 
 #: src/emu/inpttype.ipp:33 src/emu/inpttype.ipp:150 src/emu/inpttype.ipp:231
 #: src/emu/inpttype.ipp:312 src/emu/inpttype.ipp:393 src/emu/inpttype.ipp:427
@@ -4853,7 +4853,7 @@ msgstr "%p Vänsterspak/vänster"
 #, c-format
 msgctxt "input-name"
 msgid "%p Left Stick/Right"
-msgstr "%p Vänsterspak/höger"
+msgstr "%p vänsterspak/höger"
 
 #: src/emu/inpttype.ipp:34 src/emu/inpttype.ipp:151 src/emu/inpttype.ipp:232
 #: src/emu/inpttype.ipp:313 src/emu/inpttype.ipp:394 src/emu/inpttype.ipp:428
@@ -4862,7 +4862,7 @@ msgstr "%p Vänsterspak/höger"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 1"
-msgstr "%p Knapp 1"
+msgstr "%p knapp 1"
 
 #: src/emu/inpttype.ipp:35 src/emu/inpttype.ipp:152 src/emu/inpttype.ipp:233
 #: src/emu/inpttype.ipp:314 src/emu/inpttype.ipp:395 src/emu/inpttype.ipp:429
@@ -4871,7 +4871,7 @@ msgstr "%p Knapp 1"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 2"
-msgstr "%p Knapp 2"
+msgstr "%p knapp 2"
 
 #: src/emu/inpttype.ipp:36 src/emu/inpttype.ipp:153 src/emu/inpttype.ipp:234
 #: src/emu/inpttype.ipp:315 src/emu/inpttype.ipp:396 src/emu/inpttype.ipp:430
@@ -4880,7 +4880,7 @@ msgstr "%p Knapp 2"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 3"
-msgstr "%p Knapp 3"
+msgstr "%p knapp 3"
 
 #: src/emu/inpttype.ipp:37 src/emu/inpttype.ipp:154 src/emu/inpttype.ipp:235
 #: src/emu/inpttype.ipp:316 src/emu/inpttype.ipp:397 src/emu/inpttype.ipp:431
@@ -4889,7 +4889,7 @@ msgstr "%p Knapp 3"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 4"
-msgstr "%p Knapp 4"
+msgstr "%p knapp 4"
 
 #: src/emu/inpttype.ipp:38 src/emu/inpttype.ipp:155 src/emu/inpttype.ipp:236
 #: src/emu/inpttype.ipp:317 src/emu/inpttype.ipp:398 src/emu/inpttype.ipp:432
@@ -4898,7 +4898,7 @@ msgstr "%p Knapp 4"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 5"
-msgstr "%p Knapp 5"
+msgstr "%p knapp 5"
 
 #: src/emu/inpttype.ipp:39 src/emu/inpttype.ipp:156 src/emu/inpttype.ipp:237
 #: src/emu/inpttype.ipp:318 src/emu/inpttype.ipp:399 src/emu/inpttype.ipp:433
@@ -4907,7 +4907,7 @@ msgstr "%p Knapp 5"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 6"
-msgstr "%p Knapp 6"
+msgstr "%p knapp 6"
 
 #: src/emu/inpttype.ipp:40 src/emu/inpttype.ipp:157 src/emu/inpttype.ipp:238
 #: src/emu/inpttype.ipp:319 src/emu/inpttype.ipp:400 src/emu/inpttype.ipp:434
@@ -4916,7 +4916,7 @@ msgstr "%p Knapp 6"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 7"
-msgstr "%p Knapp 7"
+msgstr "%p knapp 7"
 
 #: src/emu/inpttype.ipp:41 src/emu/inpttype.ipp:158 src/emu/inpttype.ipp:239
 #: src/emu/inpttype.ipp:320 src/emu/inpttype.ipp:401 src/emu/inpttype.ipp:435
@@ -4925,7 +4925,7 @@ msgstr "%p Knapp 7"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 8"
-msgstr "%p Knapp 8"
+msgstr "%p knapp 8"
 
 #: src/emu/inpttype.ipp:42 src/emu/inpttype.ipp:159 src/emu/inpttype.ipp:240
 #: src/emu/inpttype.ipp:321 src/emu/inpttype.ipp:402 src/emu/inpttype.ipp:436
@@ -4934,7 +4934,7 @@ msgstr "%p Knapp 8"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 9"
-msgstr "%p Knapp 9"
+msgstr "%p knapp 9"
 
 #: src/emu/inpttype.ipp:43 src/emu/inpttype.ipp:160 src/emu/inpttype.ipp:241
 #: src/emu/inpttype.ipp:322 src/emu/inpttype.ipp:403 src/emu/inpttype.ipp:437
@@ -4943,7 +4943,7 @@ msgstr "%p Knapp 9"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 10"
-msgstr "%p Knapp 10"
+msgstr "%p knapp 10"
 
 #: src/emu/inpttype.ipp:44 src/emu/inpttype.ipp:161 src/emu/inpttype.ipp:242
 #: src/emu/inpttype.ipp:323 src/emu/inpttype.ipp:404 src/emu/inpttype.ipp:438
@@ -4952,7 +4952,7 @@ msgstr "%p Knapp 10"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 11"
-msgstr "%p Knapp 11"
+msgstr "%p knapp 11"
 
 #: src/emu/inpttype.ipp:45 src/emu/inpttype.ipp:162 src/emu/inpttype.ipp:243
 #: src/emu/inpttype.ipp:324 src/emu/inpttype.ipp:405 src/emu/inpttype.ipp:439
@@ -4961,7 +4961,7 @@ msgstr "%p Knapp 11"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 12"
-msgstr "%p Knapp 12"
+msgstr "%p knapp 12"
 
 #: src/emu/inpttype.ipp:46 src/emu/inpttype.ipp:163 src/emu/inpttype.ipp:244
 #: src/emu/inpttype.ipp:325 src/emu/inpttype.ipp:406 src/emu/inpttype.ipp:440
@@ -4970,7 +4970,7 @@ msgstr "%p Knapp 12"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 13"
-msgstr "%p Knapp 13"
+msgstr "%p knapp 13"
 
 #: src/emu/inpttype.ipp:47 src/emu/inpttype.ipp:164 src/emu/inpttype.ipp:245
 #: src/emu/inpttype.ipp:326 src/emu/inpttype.ipp:407 src/emu/inpttype.ipp:441
@@ -4979,7 +4979,7 @@ msgstr "%p Knapp 13"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 14"
-msgstr "%p Knapp 14"
+msgstr "%p knapp 14"
 
 #: src/emu/inpttype.ipp:48 src/emu/inpttype.ipp:165 src/emu/inpttype.ipp:246
 #: src/emu/inpttype.ipp:327 src/emu/inpttype.ipp:408 src/emu/inpttype.ipp:442
@@ -4988,7 +4988,7 @@ msgstr "%p Knapp 14"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 15"
-msgstr "%p Knapp 15"
+msgstr "%p knapp 15"
 
 #: src/emu/inpttype.ipp:49 src/emu/inpttype.ipp:166 src/emu/inpttype.ipp:247
 #: src/emu/inpttype.ipp:328 src/emu/inpttype.ipp:409 src/emu/inpttype.ipp:443
@@ -4997,7 +4997,7 @@ msgstr "%p Knapp 15"
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 16"
-msgstr "%p Knapp 16"
+msgstr "%p knapp 16"
 
 #: src/emu/inpttype.ipp:50 src/emu/inpttype.ipp:167 src/emu/inpttype.ipp:248
 #: src/emu/inpttype.ipp:329 src/emu/inpttype.ipp:410 src/emu/inpttype.ipp:444
@@ -5006,7 +5006,7 @@ msgstr "%p Knapp 16"
 #, c-format
 msgctxt "input-name"
 msgid "%p Start"
-msgstr "%p Start"
+msgstr "%p start"
 
 #: src/emu/inpttype.ipp:51 src/emu/inpttype.ipp:168 src/emu/inpttype.ipp:249
 #: src/emu/inpttype.ipp:330 src/emu/inpttype.ipp:411 src/emu/inpttype.ipp:445
@@ -5015,7 +5015,7 @@ msgstr "%p Start"
 #, c-format
 msgctxt "input-name"
 msgid "%p Select"
-msgstr "%p Select"
+msgstr "%p select"
 
 #: src/emu/inpttype.ipp:56 src/emu/inpttype.ipp:173 src/emu/inpttype.ipp:254
 #: src/emu/inpttype.ipp:335
@@ -5582,7 +5582,7 @@ msgstr "Volym upp"
 #, c-format
 msgctxt "input-name"
 msgid "%p Pedal 1"
-msgstr "%p Pedal 1"
+msgstr "%p pedal 1"
 
 #: src/emu/inpttype.ipp:649 src/emu/inpttype.ipp:650 src/emu/inpttype.ipp:651
 #: src/emu/inpttype.ipp:652 src/emu/inpttype.ipp:653 src/emu/inpttype.ipp:654
@@ -5591,7 +5591,7 @@ msgstr "%p Pedal 1"
 #, c-format
 msgctxt "input-name"
 msgid "%p Pedal 2"
-msgstr "%p Pedal 2"
+msgstr "%p pedal 2"
 
 #: src/emu/inpttype.ipp:663 src/emu/inpttype.ipp:664 src/emu/inpttype.ipp:665
 #: src/emu/inpttype.ipp:666 src/emu/inpttype.ipp:667 src/emu/inpttype.ipp:668
@@ -5600,7 +5600,7 @@ msgstr "%p Pedal 2"
 #, c-format
 msgctxt "input-name"
 msgid "%p Pedal 3"
-msgstr "%p Pedal 3"
+msgstr "%p pedal 3"
 
 #: src/emu/inpttype.ipp:677
 msgctxt "input-name"
