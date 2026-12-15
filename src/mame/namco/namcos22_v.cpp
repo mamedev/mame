@@ -1496,12 +1496,9 @@ void namcos22_state::simulate_slavedsp()
 		const u16 len = *src++;
 		const s32 index = src - (s32 *)m_polygonram.target();
 
-		// alpinr2b titlescreen includes commands to modify pointram on the fly
+		// alpinr2b titlescreen includes PDP commands (handled by the PDP), skip to end for now
 		if (m_gametype == NAMCOS22_ALPINE_RACER_2 && code == 0xfff8)
 		{
-			pdp_handle_commands(index - 2);
-
-			// skip to end for now
 			src += 0x56;
 			continue;
 		}
