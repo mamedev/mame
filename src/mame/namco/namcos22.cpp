@@ -2308,11 +2308,12 @@ void namcos22_state::pdp_scatter(u16 &offs)
 
 void namcos22_state::pdp_polygonram_written(offs_t offset)
 {
-	// the PDP goes on if it was waiting on this goto, and it now goes somewhere else
+	// the PDP goes on if it was waiting on this goto, and it now goes somewhere else; if the goto
+	// itself was overwritten, the list is being rebuilt (the DSP tests do this) and pdp_begin restarts it
 	offset &= 0x7fff;
 	if (!m_is_ss22 || !m_pdp_waiting || m_pdp_running || offset != ((m_pdp_wait_at + 1) & 0x7fff))
 		return;
-	if ((m_polygonram[offset] & 0x7fff) != m_pdp_wait_at)
+	if ((m_polygonram[m_pdp_wait_at] & 0xffff) == 0xffff && (m_polygonram[offset] & 0x7fff) != m_pdp_wait_at)
 		pdp_handle_commands(m_pdp_wait_at);
 }
 
