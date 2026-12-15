@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: MAME\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-14 20:49+0100\n"
-"PO-Revision-Date: 2026-12-15 06:52+0100\n"
+"PO-Revision-Date: 2026-12-15 07:12+0100\n"
 "Last-Translator: Daniel Nylander <github@danielnylander.se>\n"
 "Language-Team: MAME Language Team\n"
 "Language: sv\n"
@@ -149,7 +149,7 @@ msgstr "Rotera"
 
 #: src/frontend/mame/ui/videoopt.cpp:168
 msgid "Zoom to Screen Area"
-msgstr "Zooma till Skärmområde"
+msgstr "Zooma till skärmområde"
 
 #: src/frontend/mame/ui/videoopt.cpp:177 src/frontend/mame/ui/miscmenu.cpp:979
 #: src/frontend/mame/ui/menu.cpp:541 src/frontend/mame/ui/menu.cpp:882
@@ -186,12 +186,12 @@ msgstr "Icke-heltalsskalning"
 
 #: src/frontend/mame/ui/videoopt.cpp:199
 msgid "Maintain Aspect Ratio"
-msgstr "Behåll Bildförhållande"
+msgstr "Behåll bildförhållande"
 
 #: src/frontend/mame/ui/videoopt.cpp:216 src/frontend/mame/ui/videoopt.cpp:222
 #: src/frontend/mame/ui/videoopt.cpp:225
 msgid "Hide Inactive Pointers After Delay"
-msgstr "Dölj Inaktiva Pekare Efter Fördröjning"
+msgstr "Dölj inaktiva pekare efter fördröjning"
 
 #: src/frontend/mame/ui/videoopt.cpp:217
 #, c-format
@@ -332,7 +332,7 @@ msgstr "Fungerar"
 #: src/frontend/mame/ui/utils.cpp:93
 msgctxt "machine-filter"
 msgid "Not Working"
-msgstr "Fungerar Inte"
+msgstr "Fungerar inte"
 
 #: src/frontend/mame/ui/utils.cpp:94
 msgctxt "machine-filter"
@@ -342,7 +342,7 @@ msgstr "Mekaniska"
 #: src/frontend/mame/ui/utils.cpp:95
 msgctxt "machine-filter"
 msgid "Not Mechanical"
-msgstr "Inte Mekaniska"
+msgstr "Inte mekaniska"
 
 #: src/frontend/mame/ui/utils.cpp:96
 msgctxt "machine-filter"
@@ -392,37 +392,37 @@ msgstr "Källfil"
 #: src/frontend/mame/ui/utils.cpp:105
 msgctxt "machine-filter"
 msgid "Save Supported"
-msgstr "Stöd för Sparning"
+msgstr "Stöd för sparning"
 
 #: src/frontend/mame/ui/utils.cpp:106
 msgctxt "machine-filter"
 msgid "Save Unsupported"
-msgstr "Inte Stöd för Sparning"
+msgstr "Inte stöd för sparning"
 
 #: src/frontend/mame/ui/utils.cpp:107
 msgctxt "machine-filter"
 msgid "CHD Required"
-msgstr "CHD-avbildning Krävs"
+msgstr "CHD-avbildning krävs"
 
 #: src/frontend/mame/ui/utils.cpp:108
 msgctxt "machine-filter"
 msgid "No CHD Required"
-msgstr "Ingen CHD-avbildning Krävs"
+msgstr "Ingen CHD-avbildning krävs"
 
 #: src/frontend/mame/ui/utils.cpp:109
 msgctxt "machine-filter"
 msgid "Vertical Screen"
-msgstr "Vertikal Skärm"
+msgstr "Vertikal skärm"
 
 #: src/frontend/mame/ui/utils.cpp:110
 msgctxt "machine-filter"
 msgid "Horizontal Screen"
-msgstr "Horisontell Skärm"
+msgstr "Horisontell skärm"
 
 #: src/frontend/mame/ui/utils.cpp:111
 msgctxt "machine-filter"
 msgid "Custom Filter"
-msgstr "Anpassat Filter"
+msgstr "Anpassat filter"
 
 #: src/frontend/mame/ui/utils.cpp:115
 msgctxt "software-filter"
@@ -492,7 +492,7 @@ msgstr "Stöds"
 #: src/frontend/mame/ui/utils.cpp:128
 msgctxt "software-filter"
 msgid "Partially Supported"
-msgstr "Delvis Stöd"
+msgstr "Delvis stöd"
 
 #: src/frontend/mame/ui/utils.cpp:129
 msgctxt "software-filter"
@@ -517,7 +517,7 @@ msgstr "Programvarulista"
 #: src/frontend/mame/ui/utils.cpp:133
 msgctxt "software-filter"
 msgid "Custom Filter"
-msgstr "Anpassat Filter"
+msgstr "Anpassat filter"
 
 #: src/frontend/mame/ui/utils.cpp:213
 msgid "Filter"
@@ -529,7 +529,7 @@ msgstr "<konfigurera filter>"
 
 #: src/frontend/mame/ui/utils.cpp:389
 msgid "Select Filters"
-msgstr "Välj Filter"
+msgstr "Välj filter"
 
 #: src/frontend/mame/ui/utils.cpp:537
 #, c-format
@@ -546,7 +546,7 @@ msgstr "Lägg till filter"
 
 #: src/frontend/mame/ui/utils.cpp:976
 msgid "Select Category"
-msgstr "Välj Kategori"
+msgstr "Välj kategori"
 
 #: src/frontend/mame/ui/utils.cpp:1025
 msgid "[no category INI files]"
@@ -643,7 +643,7 @@ msgstr "%1$s, kanal %d, volym"
 
 #: src/frontend/mame/ui/ui.cpp:2055
 msgid "Global Speed"
-msgstr "Global Hastighet"
+msgstr "Global hastighet"
 
 #: src/frontend/mame/ui/ui.cpp:2059
 #, c-format
@@ -730,19 +730,19 @@ msgstr "Vektorflimmer"
 
 #: src/frontend/mame/ui/ui.cpp:2139
 msgid "Beam Width Minimum"
-msgstr "Minsta Strålbredd"
+msgstr "Minsta strålbredd"
 
 #: src/frontend/mame/ui/ui.cpp:2140
 msgid "Beam Width Maximum"
-msgstr "Största Strålbredd"
+msgstr "Största strålbredd"
 
 #: src/frontend/mame/ui/ui.cpp:2141
 msgid "Beam Dot Size"
-msgstr "Strålpunktens Storlek"
+msgstr "Strålpunktens storlek"
 
 #: src/frontend/mame/ui/ui.cpp:2142
 msgid "Beam Intensity Weight"
-msgstr "Viktning av Strålintensitet"
+msgstr "Viktning av strålintensitet"
 
 #: src/frontend/mame/ui/ui.cpp:2155
 #, c-format
@@ -893,7 +893,7 @@ msgstr "Spola tillbaka"
 
 #: src/frontend/mame/ui/tapectrl.cpp:128
 msgid "Fast Forward"
-msgstr "Snabbspola Framåt"
+msgstr "Snabbspola framåt"
 
 #: src/frontend/mame/ui/swlist.cpp:69 src/frontend/mame/ui/swlist.cpp:119
 #, c-format
@@ -915,7 +915,7 @@ msgstr "[programvarulista]"
 
 #: src/frontend/mame/ui/swlist.cpp:271
 msgid "Switch Item Ordering"
-msgstr "Växla Sortering"
+msgstr "Växla sortering"
 
 #: src/frontend/mame/ui/swlist.cpp:334
 msgid "Switched Order: entries now ordered by shortname"
@@ -935,7 +935,7 @@ msgstr "[kompatibla listor]"
 
 #: src/frontend/mame/ui/submenu.cpp:35
 msgid "Miscellaneous Options"
-msgstr "Övriga Inställningar"
+msgstr "Övriga inställningar"
 
 #: src/frontend/mame/ui/submenu.cpp:36
 msgid "Automatically pause when showing menus"
@@ -1000,7 +1000,7 @@ msgstr ""
 
 #: src/frontend/mame/ui/submenu.cpp:56
 msgid "Advanced Options"
-msgstr "Avancerade Inställningar"
+msgstr "Avancerade inställningar"
 
 #: src/frontend/mame/ui/submenu.cpp:57
 msgid "Performance Options"
@@ -1068,7 +1068,7 @@ msgstr "Vänd Y"
 
 #: src/frontend/mame/ui/submenu.cpp:76
 msgid "Artwork Options"
-msgstr "Inställningar för Grafik"
+msgstr "Inställningar för grafik"
 
 #: src/frontend/mame/ui/submenu.cpp:77
 msgid "Zoom to screen area"
@@ -1076,7 +1076,7 @@ msgstr "Zooma till skärmområde"
 
 #: src/frontend/mame/ui/submenu.cpp:79
 msgid "State/Playback Options"
-msgstr "Inställningar för Tillstånd och Uppspelning"
+msgstr "Inställningar för tillstånd och uppspelning"
 
 #: src/frontend/mame/ui/submenu.cpp:80
 msgid "Automatic save/restore"
@@ -1096,7 +1096,7 @@ msgstr "Bilinjär filtrering för skärmbilder"
 
 #: src/frontend/mame/ui/submenu.cpp:84
 msgid "Burn-in"
-msgstr "Skapa Bilder av Simulerad Inbränning"
+msgstr "Skapa bilder av simulerad inbränning"
 
 #: src/frontend/mame/ui/submenu.cpp:86
 msgid "Input Options"
@@ -1160,19 +1160,19 @@ msgstr "Myntimpuls"
 
 #: src/frontend/mame/ui/submenu.cpp:106
 msgid "Input Device Options"
-msgstr "Inställningar för Inmatningsenheter"
+msgstr "Inställningar för inmatningsenheter"
 
 #: src/frontend/mame/ui/submenu.cpp:107
 msgid "Lightgun Device Assignment"
-msgstr "Tilldelning för Ljuspistol"
+msgstr "Tilldelning för ljuspistol"
 
 #: src/frontend/mame/ui/submenu.cpp:108
 msgid "Trackball Device Assignment"
-msgstr "Tilldelning för Styrkula"
+msgstr "Tilldelning för styrkula"
 
 #: src/frontend/mame/ui/submenu.cpp:109
 msgid "Pedal Device Assignment"
-msgstr "Tilldelning av Pedalenhet"
+msgstr "Tilldelning av pedalenhet"
 
 #: src/frontend/mame/ui/submenu.cpp:110
 msgid "AD Stick Device Assignment"
@@ -1180,35 +1180,35 @@ msgstr "Tilldelning av AD-styrspak"
 
 #: src/frontend/mame/ui/submenu.cpp:111
 msgid "Paddle Device Assignment"
-msgstr "Tilldelning av Paddelenhet"
+msgstr "Tilldelning av paddelenhet"
 
 #: src/frontend/mame/ui/submenu.cpp:112
 msgid "Dial Device Assignment"
-msgstr "Tilldelning av Vridreglage"
+msgstr "Tilldelning av vridreglage"
 
 #: src/frontend/mame/ui/submenu.cpp:113
 msgid "Positional Device Assignment"
-msgstr "Tilldelning av Positionsenhet"
+msgstr "Tilldelning av positionsenhet"
 
 #: src/frontend/mame/ui/submenu.cpp:114
 msgid "Mouse Device Assignment"
-msgstr "Tilldelning av Musenhet"
+msgstr "Tilldelning av musenhet"
 
 #: src/frontend/mame/ui/submenu.cpp:116
 msgid "Keyboard Input Provider"
-msgstr "Inmatningskälla för Tangentbord"
+msgstr "Inmatningskälla för tangentbord"
 
 #: src/frontend/mame/ui/submenu.cpp:117
 msgid "Mouse Input Provider"
-msgstr "Inmatningskälla för Mus"
+msgstr "Inmatningskälla för mus"
 
 #: src/frontend/mame/ui/submenu.cpp:118
 msgid "Lightgun Input Provider"
-msgstr "Inmatningskälla för Ljuspistol"
+msgstr "Inmatningskälla för ljuspistol"
 
 #: src/frontend/mame/ui/submenu.cpp:119
 msgid "Joystick Input Provider"
-msgstr "Inmatningskälla för Styrspak"
+msgstr "Inmatningskälla för styrspak"
 
 #: src/frontend/mame/ui/submenu.cpp:126
 msgid "Video Mode"
@@ -1216,7 +1216,7 @@ msgstr "Videoläge"
 
 #: src/frontend/mame/ui/submenu.cpp:127
 msgid "Number Of Screens"
-msgstr "Antal Skärmar"
+msgstr "Antal skärmar"
 
 #: src/frontend/mame/ui/submenu.cpp:129
 msgid "Triple Buffering"
@@ -1232,11 +1232,11 @@ msgstr "GLSL"
 
 #: src/frontend/mame/ui/submenu.cpp:133
 msgid "Bilinear Filtering"
-msgstr "Bilinjär Filtrering"
+msgstr "Bilinjär filtrering"
 
 #: src/frontend/mame/ui/submenu.cpp:134
 msgid "Bitmap Prescaling"
-msgstr "Förskalning av Rasterbild"
+msgstr "Förskalning av rasterbild"
 
 #: src/frontend/mame/ui/submenu.cpp:135
 msgid "Window Mode"
@@ -1244,19 +1244,19 @@ msgstr "Fönsterläge"
 
 #: src/frontend/mame/ui/submenu.cpp:136
 msgid "Enforce Aspect Ratio"
-msgstr "Tvinga Bildförhållande"
+msgstr "Tvinga bildförhållande"
 
 #: src/frontend/mame/ui/submenu.cpp:137
 msgid "Start Out Maximized"
-msgstr "Starta Maximerat"
+msgstr "Starta maximerat"
 
 #: src/frontend/mame/ui/submenu.cpp:138
 msgid "Synchronized Refresh"
-msgstr "Synkroniserad Uppdatering"
+msgstr "Synkroniserad uppdatering"
 
 #: src/frontend/mame/ui/submenu.cpp:139
 msgid "Wait Vertical Sync"
-msgstr "Vänta på Vertikal Synkronisering"
+msgstr "Vänta på vertikal synkronisering"
 
 #: src/frontend/mame/ui/state.cpp:223
 msgctxt "menu-savestate"
@@ -1295,7 +1295,7 @@ msgstr "Tryck på %1$s för att ta bort"
 #: src/frontend/mame/ui/state.cpp:556
 msgctxt "menu-savestate"
 msgid "Load State"
-msgstr "Läs In Tillstånd"
+msgstr "Läs in tillstånd"
 
 #: src/frontend/mame/ui/state.cpp:556
 msgctxt "menu-savestate"
@@ -1305,7 +1305,7 @@ msgstr "Välj vilket tillstånd som ska läsas in"
 #: src/frontend/mame/ui/state.cpp:580
 msgctxt "menu-savestate"
 msgid "Save State"
-msgstr "Spara Tillstånd"
+msgstr "Spara tillstånd"
 
 #: src/frontend/mame/ui/state.cpp:580
 msgctxt "menu-savestate"
@@ -1328,7 +1328,7 @@ msgstr "Ljud"
 
 #: src/frontend/mame/ui/sndmenu.cpp:140
 msgid "Use External Samples"
-msgstr "Använd Externa Ljudsamplingar"
+msgstr "Använd externa ljudsamplingar"
 
 #: src/frontend/mame/ui/slotopt.cpp:48
 msgid "Slot Devices"
@@ -1342,7 +1342,7 @@ msgstr "%s [intern]"
 #: src/frontend/mame/ui/slotopt.cpp:204 src/frontend/mame/ui/filemngr.cpp:236
 #: src/frontend/mame/ui/confswitch.cpp:181
 msgid "Reset System"
-msgstr "Starta om System"
+msgstr "Starta om system"
 
 #: src/frontend/mame/ui/sliders.cpp:32
 msgid "Slider Controls"
@@ -1350,7 +1350,7 @@ msgstr "Reglage"
 
 #: src/frontend/mame/ui/simpleselgame.cpp:278
 msgid "Configure Options"
-msgstr "Konfigurera Inställningar"
+msgstr "Konfigurera inställningar"
 
 #: src/frontend/mame/ui/simpleselgame.cpp:279
 #: src/frontend/mame/ui/selmenu.cpp:1482
@@ -1360,7 +1360,7 @@ msgstr "Avsluta"
 #: src/frontend/mame/ui/simpleselgame.cpp:283
 #: src/frontend/mame/ui/selmenu.cpp:1482 src/frontend/mame/ui/menu.cpp:1979
 msgid "Return to Previous Menu"
-msgstr "Tillbaka till Föregående Meny"
+msgstr "Tillbaka till föregående meny"
 
 #: src/frontend/mame/ui/simpleselgame.cpp:313
 #, c-format
@@ -1497,7 +1497,7 @@ msgstr "%1$s – välj programvara"
 #: src/frontend/mame/ui/selsoft.cpp:733 src/frontend/mame/ui/selgame.cpp:1037
 #, c-format
 msgid "%1$s: %2$s - Search: %3$s_"
-msgstr "%1$s: %2$s - Sök: %3$s_"
+msgstr "%1$s: %2$s - sök: %3$s_"
 
 #: src/frontend/mame/ui/selsoft.cpp:735 src/frontend/mame/ui/selgame.cpp:1039
 #, c-format
@@ -1620,11 +1620,11 @@ msgstr "Visa DAT-vyn"
 
 #: src/frontend/mame/ui/selmenu.cpp:276
 msgid "Select Software Package Part"
-msgstr "Välj Del av Programvarupaket"
+msgstr "Välj del av programvarupaket"
 
 #: src/frontend/mame/ui/selmenu.cpp:347
 msgid "Select System BIOS"
-msgstr "Välj System-BIOS"
+msgstr "Välj system-BIOS"
 
 #: src/frontend/mame/ui/selmenu.cpp:830 src/frontend/mame/ui/selmenu.cpp:861
 #: src/frontend/mame/ui/filemngr.cpp:113
@@ -1726,11 +1726,11 @@ msgstr " (standard)"
 
 #: src/frontend/mame/ui/selmenu.cpp:4004 src/frontend/mame/ui/datmenu.cpp:100
 msgid "Software List Info"
-msgstr "Info om Programvarulista"
+msgstr "Info om programvarulista"
 
 #: src/frontend/mame/ui/selmenu.cpp:4041
 msgid "General Info"
-msgstr "Allmän Information"
+msgstr "Allmän information"
 
 #: src/frontend/mame/ui/selmenu.cpp:4137
 #, c-format
@@ -2035,7 +2035,7 @@ msgstr "Källfil\t%1$s\n"
 
 #: src/frontend/mame/ui/selgame.cpp:407 src/frontend/mame/ui/optsmenu.cpp:49
 msgid "General Settings"
-msgstr "Allmänna Inställningar"
+msgstr "Allmänna inställningar"
 
 #: src/frontend/mame/ui/selgame.cpp:408
 msgid "System Settings"
@@ -2055,7 +2055,7 @@ msgstr "System: %1$-.100s"
 #, c-format
 msgctxt "menu-selector"
 msgid "%1$s - Search: %2$s_"
-msgstr "%1$s - Sök: %2$s_"
+msgstr "%1$s - sök: %2$s_"
 
 #: src/frontend/mame/ui/selector.cpp:111
 msgctxt "menu-selector"
@@ -2101,12 +2101,12 @@ msgstr "Tilläggsinställningar"
 #: src/frontend/mame/ui/pluginopt.cpp:191
 msgctxt "menu-pluginopts"
 msgid "Close Menu"
-msgstr "Stäng Menyn"
+msgstr "Stäng menyn"
 
 #: src/frontend/mame/ui/pluginopt.cpp:191
 msgctxt "menu-pluginopts"
 msgid "Return to Plugin Options Menu"
-msgstr "Tillbaka till Menyn för Tilläggsinställningar"
+msgstr "Tillbaka till menyn för tilläggsinställningar"
 
 #: src/frontend/mame/ui/optsmenu.cpp:82
 msgid "Input Assignments"
@@ -2122,7 +2122,7 @@ msgstr "Inmatningsenheter"
 
 #: src/frontend/mame/ui/optsmenu.cpp:89
 msgid "Save Settings"
-msgstr "Spara Inställningar"
+msgstr "Spara inställningar"
 
 #: src/frontend/mame/ui/optsmenu.cpp:184 src/frontend/mame/ui/optsmenu.cpp:226
 msgid "System Filter"
@@ -2130,11 +2130,11 @@ msgstr "Systemfilter"
 
 #: src/frontend/mame/ui/optsmenu.cpp:196 src/frontend/mame/ui/custui.cpp:84
 msgid "Customize UI"
-msgstr "Anpassa Gränssnittet"
+msgstr "Anpassa gränssnittet"
 
 #: src/frontend/mame/ui/optsmenu.cpp:197 src/frontend/mame/ui/dirmenu.cpp:586
 msgid "Configure Folders"
-msgstr "Konfigurera Mappar"
+msgstr "Konfigurera mappar"
 
 #: src/frontend/mame/ui/miscmenu.cpp:58
 msgid "BIOS Selection"
@@ -2235,18 +2235,18 @@ msgstr "När flyttad"
 #, c-format
 msgctxt "menu-crosshair"
 msgid "P%1$d Visibility"
-msgstr "P%1$d Synlighet"
+msgstr "P%1$d synlighet"
 
 #: src/frontend/mame/ui/miscmenu.cpp:594
 #, c-format
 msgctxt "menu-crosshair"
 msgid "P%1$d Crosshair"
-msgstr "P%1$d Siktkors"
+msgstr "P%1$d siktkors"
 
 #: src/frontend/mame/ui/miscmenu.cpp:616
 msgctxt "menu-crosshair"
 msgid "Auto-Hide Delay"
-msgstr "Fördröjning för Dölj Automatiskt"
+msgstr "Fördröjning innan automatisk döljning"
 
 #: src/frontend/mame/ui/miscmenu.cpp:617
 #, c-format
@@ -2256,7 +2256,7 @@ msgstr "%1$d s"
 
 #: src/frontend/mame/ui/miscmenu.cpp:638
 msgid "Export Displayed List to File"
-msgstr "Exportera Visad Lista till Fil"
+msgstr "Exportera visad lista till fil"
 
 #: src/frontend/mame/ui/miscmenu.cpp:698
 #, c-format
@@ -2303,15 +2303,15 @@ msgstr "[detta system har inga BIOS-inställningar]"
 
 #: src/frontend/mame/ui/miscmenu.cpp:888
 msgid "Add To Favorites"
-msgstr "Lägg till i Favoriter"
+msgstr "Lägg till i favoriter"
 
 #: src/frontend/mame/ui/miscmenu.cpp:890
 msgid "Remove From Favorites"
-msgstr "Ta Bort från Favoriter"
+msgstr "Ta bort från favoriter"
 
 #: src/frontend/mame/ui/miscmenu.cpp:893
 msgid "Save System Settings"
-msgstr "Spara Systeminställningar"
+msgstr "Spara systeminställningar"
 
 #: src/frontend/mame/ui/miscmenu.cpp:943
 msgctxt "menu-plugins"
@@ -2460,12 +2460,12 @@ msgstr "Extern DAT-vy"
 #: src/frontend/mame/ui/mainmenu.cpp:195
 msgctxt "menu-main"
 msgid "Add To Favorites"
-msgstr "Lägg till i Favoriter"
+msgstr "Lägg till i favoriter"
 
 #: src/frontend/mame/ui/mainmenu.cpp:197
 msgctxt "menu-main"
 msgid "Remove From Favorites"
-msgstr "Ta Bort från Favoriter"
+msgstr "Ta bort från favoriter"
 
 #: src/frontend/mame/ui/mainmenu.cpp:201
 #, c-format
@@ -2476,17 +2476,17 @@ msgstr "Om %1$s"
 #: src/frontend/mame/ui/mainmenu.cpp:209
 msgctxt "menu-main"
 msgid "Start System"
-msgstr "Starta System"
+msgstr "Starta system"
 
 #: src/frontend/mame/ui/mainmenu.cpp:213
 msgctxt "menu-main"
 msgid "Select New System"
-msgstr "Välj Nytt System"
+msgstr "Välj nytt system"
 
 #: src/frontend/mame/ui/mainmenu.cpp:214
 msgctxt "menu-main"
 msgid "Close Menu"
-msgstr "Stäng Meny"
+msgstr "Stäng meny"
 
 #: src/frontend/mame/ui/keyboard.cpp:29
 msgctxt "menu-keyboard"
@@ -2532,7 +2532,7 @@ msgstr "Inaktiverad"
 #: src/frontend/mame/ui/inputtoggle.cpp:22
 msgctxt "menu-inputtoggle"
 msgid "Toggle Inputs"
-msgstr "Växla Inmatningar"
+msgstr "Växla inmatningar"
 
 #: src/frontend/mame/ui/inputtoggle.cpp:75
 #: src/frontend/mame/ui/inputmap.cpp:619 src/frontend/mame/ui/filemngr.cpp:202
@@ -2560,7 +2560,7 @@ msgstr "Inmatningstilldelningar (det här systemet)"
 #: src/frontend/mame/ui/inputopts.cpp:99
 msgctxt "menu-inputopts"
 msgid "Analog Input Adjustments"
-msgstr "Justera Analoga Inmatningar"
+msgstr "Justera analoga inmatningar"
 
 #: src/frontend/mame/ui/inputopts.cpp:101
 msgctxt "menu-inputopts"
@@ -2570,7 +2570,7 @@ msgstr "Tangentbordsval"
 #: src/frontend/mame/ui/inputopts.cpp:103
 msgctxt "menu-inputopts"
 msgid "Toggle Inputs"
-msgstr "Växla Inmatningar"
+msgstr "Växla inmatningar"
 
 #: src/frontend/mame/ui/inputopts.cpp:108
 msgctxt "menu-inputopts"
@@ -2597,7 +2597,7 @@ msgstr "Kontroller för spelare %1$d"
 
 #: src/frontend/mame/ui/inputmap.cpp:54
 msgid "Other Controls"
-msgstr "Andra Kontroller"
+msgstr "Andra kontroller"
 
 #: src/frontend/mame/ui/inputmap.cpp:66
 #, c-format
@@ -2667,17 +2667,17 @@ msgstr "%1$s (%2$s %3$d)"
 #: src/frontend/mame/ui/inputdevices.cpp:117
 msgctxt "menu-inputdev"
 msgid "Copy Device ID"
-msgstr "Kopiera Enhetens Id"
+msgstr "Kopiera enhetens ID"
 
 #: src/frontend/mame/ui/inputdevices.cpp:149
 msgctxt "menu-inputdev"
 msgid "Copied device ID to clipboard"
-msgstr "Kopierade enhets-id till urklipp"
+msgstr "Kopierade enhets-ID till urklipp"
 
 #: src/frontend/mame/ui/inputdevices.cpp:151
 msgctxt "menu-inputdev"
 msgid "Error copying device ID to clipboard"
-msgstr "Fel vid kopiering av enhets-id till urklipp"
+msgstr "Fel vid kopiering av enhets-ID till urklipp"
 
 #: src/frontend/mame/ui/inputdevices.cpp:198
 msgctxt "menu-inputdev"
@@ -3384,12 +3384,12 @@ msgstr "Ta bort mappen %1$s"
 #: src/frontend/mame/ui/dirmenu.cpp:363
 #, c-format
 msgid "Add %1$s Folder - Search: %2$s_"
-msgstr "Lägg till mappen %1$s – Sök: %2$s_"
+msgstr "Lägg till mappen %1$s – sök: %2$s_"
 
 #: src/frontend/mame/ui/dirmenu.cpp:363
 #, c-format
 msgid "Change %1$s Folder - Search: %2$s_"
-msgstr "Ändra mappen %1$s – Sök: %2$s_"
+msgstr "Ändra mappen %1$s – sök: %2$s_"
 
 #: src/frontend/mame/ui/dirmenu.cpp:374
 msgid "Press TAB to set"
@@ -3407,15 +3407,15 @@ msgstr "Mapp för %1$s"
 
 #: src/frontend/mame/ui/dirmenu.cpp:530
 msgid "Add Folder"
-msgstr "Lägg till Katalog"
+msgstr "Lägg till katalog"
 
 #: src/frontend/mame/ui/dirmenu.cpp:532
 msgid "Remove Folder"
-msgstr "Ta Bort Katalog"
+msgstr "Ta bort katalog"
 
 #: src/frontend/mame/ui/dirmenu.cpp:537
 msgid "Change Folder"
-msgstr "Ändra Katalog"
+msgstr "Ändra katalog"
 
 #: src/frontend/mame/ui/devopt.cpp:74
 #, c-format
@@ -3574,19 +3574,19 @@ msgstr "Revision: %1$s"
 
 #: src/frontend/mame/ui/custui.cpp:54
 msgid "Show All"
-msgstr "Visa Alla"
+msgstr "Visa alla"
 
 #: src/frontend/mame/ui/custui.cpp:55
 msgid "Hide Filters"
-msgstr "Dölj Filter"
+msgstr "Dölj filter"
 
 #: src/frontend/mame/ui/custui.cpp:56
 msgid "Hide Info/Image"
-msgstr "Dölj Info/bild"
+msgstr "Dölj info/bild"
 
 #: src/frontend/mame/ui/custui.cpp:57
 msgid "Hide Both"
-msgstr "Dölj Båda"
+msgstr "Dölj båda"
 
 #: src/frontend/mame/ui/custui.cpp:145
 msgid "UI Language"
@@ -3598,7 +3598,7 @@ msgstr "Systemnamn"
 
 #: src/frontend/mame/ui/custui.cpp:198 src/frontend/mame/ui/custui.cpp:229
 msgid "Show Side Panels"
-msgstr "Visa Sidopaneler"
+msgstr "Visa sidopaneler"
 
 #: src/frontend/mame/ui/custui.cpp:219
 msgid "Fonts"
@@ -3887,15 +3887,15 @@ msgstr "[inga fusk hittades]"
 
 #: src/frontend/mame/ui/cheatopt.cpp:162
 msgid "Enable Cheats"
-msgstr "Aktivera Fusk"
+msgstr "Aktivera fusk"
 
 #: src/frontend/mame/ui/cheatopt.cpp:166 plugins/cheat/init.lua:712
 msgid "Reset All"
-msgstr "Återställ Alla"
+msgstr "Återställ alla"
 
 #: src/frontend/mame/ui/cheatopt.cpp:170 plugins/cheat/init.lua:713
 msgid "Reload All"
-msgstr "Läs om Alla"
+msgstr "Läs om alla"
 
 #: src/frontend/mame/ui/cdctrl.cpp:44
 msgid "paused"
@@ -3924,11 +3924,11 @@ msgstr "Stoppa"
 
 #: src/frontend/mame/ui/cdctrl.cpp:116
 msgid "Previous Track"
-msgstr "Föregående Spår"
+msgstr "Föregående spår"
 
 #: src/frontend/mame/ui/cdctrl.cpp:117
 msgid "Next Track"
-msgstr "Nästa Spår"
+msgstr "Nästa spår"
 
 #: src/frontend/mame/ui/barcode.cpp:40
 msgid "Barcode Reader"
@@ -3940,7 +3940,7 @@ msgstr "Ny streckkod:"
 
 #: src/frontend/mame/ui/barcode.cpp:68
 msgid "Enter Code"
-msgstr "Ange Kod"
+msgstr "Ange kod"
 
 #: src/frontend/mame/ui/barcode.cpp:101
 msgid "Barcode length invalid!"
@@ -3948,7 +3948,7 @@ msgstr "Streckkodens längd är felaktig!"
 
 #: src/frontend/mame/ui/auditmenu.cpp:62
 msgid "Audit Media"
-msgstr "Granska Media"
+msgstr "Granska media"
 
 #: src/frontend/mame/ui/auditmenu.cpp:66
 #, c-format
@@ -4231,7 +4231,7 @@ msgstr "Stereobredd"
 #: src/frontend/mame/ui/audio_effect_reverb.cpp:711
 msgctxt "menu-aeffect-reverb"
 msgid "Early Reflections"
-msgstr "Tidiga Reflektioner"
+msgstr "Tidiga reflektioner"
 
 #: src/frontend/mame/ui/audio_effect_reverb.cpp:712
 #: src/frontend/mame/ui/audio_effect_reverb.cpp:719
@@ -4259,12 +4259,12 @@ msgstr "Nivå"
 #: src/frontend/mame/ui/audio_effect_reverb.cpp:716
 msgctxt "menu-aeffect-reverb"
 msgid "Send to Late"
-msgstr "Skicka till Sena Reflektioner"
+msgstr "Skicka till sena reflektioner"
 
 #: src/frontend/mame/ui/audio_effect_reverb.cpp:718
 msgctxt "menu-aeffect-reverb"
 msgid "Late Reflections"
-msgstr "Sena Reflektioner"
+msgstr "Sena reflektioner"
 
 #: src/frontend/mame/ui/audio_effect_reverb.cpp:721
 msgctxt "menu-aeffect-reverb"
@@ -4294,7 +4294,7 @@ msgstr "Modulationsfrekvens"
 #: src/frontend/mame/ui/audio_effect_reverb.cpp:728
 msgctxt "menu-aeffect-reverb"
 msgid "Reset All"
-msgstr "Återställ Allt"
+msgstr "Återställ allt"
 
 #: src/frontend/mame/ui/audio_effect_filter.cpp:173
 #: src/frontend/mame/ui/audio_effect_filter.cpp:201
@@ -4365,7 +4365,7 @@ msgstr "Lågpassfilter"
 #: src/frontend/mame/ui/audio_effect_filter.cpp:493
 msgctxt "menu-aeffect-filter"
 msgid "Reset All"
-msgstr "Återställ Allt"
+msgstr "Återställ allt"
 
 #: src/frontend/mame/ui/audio_effect_eq.cpp:356
 #, c-format
@@ -4420,7 +4420,7 @@ msgstr "Förstärkning"
 #: src/frontend/mame/ui/audio_effect_eq.cpp:476
 msgctxt "menu-aeffect-eq"
 msgid "Low Band"
-msgstr "Lågt Frekvensband"
+msgstr "Lågt frekvensband"
 
 #: src/frontend/mame/ui/audio_effect_eq.cpp:481
 #: src/frontend/mame/ui/audio_effect_eq.cpp:510
@@ -4437,7 +4437,7 @@ msgstr "Toppfilter"
 #: src/frontend/mame/ui/audio_effect_eq.cpp:487
 msgctxt "menu-aeffect-eq"
 msgid "Low Mid Band"
-msgstr "Lågt Mellanregister"
+msgstr "Lågt mellanregister"
 
 #: src/frontend/mame/ui/audio_effect_eq.cpp:493
 msgctxt "menu-aeffect-eq"
@@ -4447,17 +4447,17 @@ msgstr "Mellanregister"
 #: src/frontend/mame/ui/audio_effect_eq.cpp:499
 msgctxt "menu-aeffect-eq"
 msgid "High Mid Band"
-msgstr "Övre Mellanregister"
+msgstr "Övre mellanregister"
 
 #: src/frontend/mame/ui/audio_effect_eq.cpp:505
 msgctxt "menu-aeffect-eq"
 msgid "High Band"
-msgstr "Högt Frekvensband"
+msgstr "Högt frekvensband"
 
 #: src/frontend/mame/ui/audio_effect_eq.cpp:516
 msgctxt "menu-aeffect-eq"
 msgid "Reset All"
-msgstr "Återställ Allt"
+msgstr "Återställ allt"
 
 #: src/frontend/mame/ui/audio_effect_compressor.cpp:68
 #: src/frontend/mame/ui/audio_effect_compressor.cpp:302
@@ -4580,7 +4580,7 @@ msgstr "Maxnivå"
 #: src/frontend/mame/ui/audio_effect_compressor.cpp:495
 msgctxt "menu-aeffect-compressor"
 msgid "Reset All"
-msgstr "Återställ Allt"
+msgstr "Återställ allt"
 
 #: src/frontend/mame/ui/analogipt.cpp:30
 #, c-format
@@ -4605,7 +4605,7 @@ msgstr ""
 #: src/frontend/mame/ui/analogipt.cpp:96
 msgctxt "menu-analoginput"
 msgid "Analog Input Adjustments"
-msgstr "Justera Analoga Inmatningar"
+msgstr "Justera analoga inmatningar"
 
 #: src/frontend/mame/ui/analogipt.cpp:134
 #, c-format
@@ -4616,13 +4616,13 @@ msgstr "Tryck på %s för att visa inställningar"
 #: src/frontend/mame/ui/analogipt.cpp:428
 msgctxt "menu-analoginput"
 msgid "Analog Input Adjustments Help"
-msgstr "Justeringshjälp för Analog Inmatning"
+msgstr "Justeringshjälp för analog inmatning"
 
 #: src/frontend/mame/ui/analogipt.cpp:638
 #, c-format
 msgctxt "menu-analoginput"
 msgid "%1$s Increment/Decrement Speed"
-msgstr "%1$s Öka/minska hastighet"
+msgstr "%1$s öka/minska hastighet"
 
 #: src/frontend/mame/ui/analogipt.cpp:643
 #, c-format
@@ -4634,13 +4634,13 @@ msgstr "%1$s automatisk centreringshastighet"
 #, c-format
 msgctxt "menu-analoginput"
 msgid "%1$s Reverse"
-msgstr "%1$s Omvänd"
+msgstr "%1$s omvänd"
 
 #: src/frontend/mame/ui/analogipt.cpp:653
 #, c-format
 msgctxt "menu-analoginput"
 msgid "%1$s Sensitivity"
-msgstr "%1$s Känslighet"
+msgstr "%1$s känslighet"
 
 #: src/frontend/mame/ui/analogipt.cpp:668
 msgctxt "menu-analoginput"
@@ -4679,13 +4679,13 @@ msgstr "Lo-fi"
 #, c-format
 msgctxt "view-name"
 msgid "Screen %1$u Standard (%2$u:%3$u)"
-msgstr "Skärm %1$u Standard (%2$u:%3$u)"
+msgstr "Skärm %1$u standard (%2$u:%3$u)"
 
 #: src/emu/render.cpp:2107
 #, c-format
 msgctxt "view-name"
 msgid "Screen %1$u Pixel Aspect (%2$u:%3$u)"
-msgstr "Skärm %1$u Bildpunktsförhållande (%2$u:%3$u)"
+msgstr "Skärm %1$u bildpunktsförhållande (%2$u:%3$u)"
 
 #: src/emu/render.cpp:2129 src/emu/render.cpp:2264
 msgctxt "view-name"
@@ -7460,7 +7460,7 @@ msgstr "Annat: "
 
 #: plugins/cheatfind/init.lua:390
 msgid "Save Cheat"
-msgstr "Spara Fusk"
+msgstr "Spara fusk"
 
 #: plugins/cheatfind/init.lua:393
 msgid "Default"
@@ -7554,7 +7554,7 @@ msgstr "Växla automatiskt pausläget när skärmmenyer visas"
 
 #: plugins/cheatfind/init.lua:545
 msgid "All slots cleared and current state saved to Slot 1"
-msgstr "Alla platser tömda och aktuella tillståndet sparat till Plats 1"
+msgstr "Alla platser tömda och aktuella tillståndet sparat till plats 1"
 
 #: plugins/cheatfind/init.lua:557
 msgid "Start new search"
@@ -7563,12 +7563,12 @@ msgstr "Starta ny sökning"
 #: plugins/cheatfind/init.lua:568
 #, lua-format
 msgid "Memory state saved to Slot %d"
-msgstr "Minnestillstånd sparat till Plats %d"
+msgstr "Minnestillstånd sparat till plats %d"
 
 #: plugins/cheatfind/init.lua:585
 #, lua-format
 msgid "Save current memory state to Slot %d"
-msgstr "Spara aktuellt minnestillstånd till Plats %d"
+msgstr "Spara aktuellt minnestillstånd till plats %d"
 
 #: plugins/cheatfind/init.lua:616
 #, lua-format
@@ -7658,15 +7658,15 @@ msgstr "Dataformat"
 
 #: plugins/cheatfind/init.lua:739
 msgid "Slot 1 Value"
-msgstr "Värde i Plats 1"
+msgstr "Värde i plats 1"
 
 #: plugins/cheatfind/init.lua:739
 msgid "Last Slot Value"
-msgstr "Värde i Senaste Platsen"
+msgstr "Värde i senaste platsen"
 
 #: plugins/cheatfind/init.lua:742
 msgid "Test/Write Poke Value"
-msgstr "Testa/skriv Värde i Minnet"
+msgstr "Testa/skriv värde i minnet"
 
 #: plugins/cheatfind/init.lua:749
 msgid ""
@@ -7732,7 +7732,7 @@ msgstr "Sida"
 
 #: plugins/cheatfind/init.lua:1041
 msgid "Clear Watches"
-msgstr "Töm Övervakningar"
+msgstr "Töm övervakningar"
 
 #: plugins/cheatfind/init.lua:1057
 msgid "Cheat Finder"
