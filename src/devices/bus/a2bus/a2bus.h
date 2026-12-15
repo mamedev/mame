@@ -66,6 +66,10 @@ class a2bus_device : public device_t
 	// multi-card devices need to access m_device_list, so they get friended here.
 	friend class a2bus_mcms2_device;
 public:
+	// optional Q3 from the host, for a machine where it is not a steady clock (see machine/wozfdc.h)
+	using q3_count_delegate = device_delegate<uint64_t (const attotime &tm)>;
+	using q3_time_delegate = device_delegate<attotime (uint64_t clocks)>;
+
 	// construction/destruction
 	a2bus_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 
@@ -76,6 +80,8 @@ public:
 	auto inh_w() { return m_out_inh_cb.bind(); }
 	auto dma_w() { return m_out_dma_cb.bind(); }
 	auto open_bus_r() { return m_in_open_bus_cb.bind(); }
+	template <typename... T> void set_q3_count(T &&... args) { m_q3_count.set(std::forward<T>(args)...); }
+	template <typename... T> void set_q3_time(T &&... args) { m_q3_time.set(std::forward<T>(args)...); }
 
 	void add_a2bus_card(int slot, device_a2bus_card_interface *card);
 	device_a2bus_card_interface *get_a2bus_card(int slot);
@@ -96,6 +102,10 @@ public:
 
 	void defer_host_access();
 
+	// for a card to pass on to its disk controller
+	const q3_count_delegate &q3_count() const { return m_q3_count; }
+	const q3_time_delegate &q3_time() const { return m_q3_time; }
+
 	void irq_w(int state);
 	void nmi_w(int state);
 
@@ -114,6 +124,8 @@ protected:
 	devcb_write8        m_out_inh_cb;
 	devcb_write_line    m_out_dma_cb;
 	devcb_read8         m_in_open_bus_cb;
+	q3_count_delegate   m_q3_count;
+	q3_time_delegate    m_q3_time;
 
 	device_a2bus_card_interface *m_device_list[8];
 
