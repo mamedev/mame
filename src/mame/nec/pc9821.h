@@ -190,9 +190,11 @@ public:
 	{
 	}
 
+	void pc9821xa7(machine_config &config) ATTR_COLD;
 	void pc9821xa16(machine_config &config) ATTR_COLD;
-	void pc9821xv13(machine_config &config) ATTR_COLD;
 //  void pc9821xs(machine_config &config) ATTR_COLD;
+	void pc9821xv13(machine_config &config) ATTR_COLD;
+
 	void pc9801bx4(machine_config &config) ATTR_COLD;
 
 protected:
@@ -221,6 +223,7 @@ public:
 	void pc9821ra20(machine_config &config) ATTR_COLD;
 	void pc9821ra266(machine_config &config) ATTR_COLD;
 	void pc9821ra333(machine_config &config) ATTR_COLD;
+	void pc9821ra40(machine_config &config) ATTR_COLD;
 };
 
 // VLSI Supercore594 (Wildcat) or Intel 430FX (Triton) PCI 2.0
@@ -235,9 +238,10 @@ public:
 	{
 	}
 
-//	void pc9821v13(machine_config &config) ATTR_COLD;
-//	void pc9821v20(machine_config &config) ATTR_COLD;
+//  void pc9821v13(machine_config &config) ATTR_COLD;
+//  void pc9821v20(machine_config &config) ATTR_COLD;
 	void pc9821v166(machine_config &config) ATTR_COLD;
+	void pc9821v200(machine_config &config) ATTR_COLD;
 
 protected:
 	void pc9821v166_map(address_map &map) ATTR_COLD;
