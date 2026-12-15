@@ -3335,7 +3335,7 @@ GAME( 1994, aligator,    0,         alighunt_d5002fp, alighunt, gaelco2_state,  
 GAME( 1994, aligators,   aligator,  alighunt_d5002fp, alighunt, gaelco2_state,      init_alighunt,  ROT0, "Gaelco", "Alligator Hunt (Spain, protected, checksum 2B34128B)",      0 )
 GAME( 1994, aligatorun,  aligator,  alighunt,         alighunt, gaelco2_state,      init_alighunt,  ROT0, "Gaelco", "Alligator Hunt (unprotected, checksum F9C6891D)",           0 ) // 14/Mar
 GAME( 1994, aligatoruna, aligator,  alighunt,         alighunt, gaelco2_state,      init_alighunt,  ROT0, "Gaelco", "Alligator Hunt (unprotected, checksum 25A83609)",           0 ) // 21/Feb. Strange version, starts on space stages, but clearly a recompile not a trivial hack of the above, show version maybe?
-GAME( 1994, aligatorp,   aligator,  aligatorp,        alighunt, gaelco2_state,      empty_init,     ROT0, "Gaelco", "Alligator Hunt (protected, prototype?, checksum B975CB0B)", MACHINE_NOT_WORKING ) // DS5002FP simulated with the release version's scripts
+GAME( 1994, aligatorp,   aligator,  aligatorp,        alighunt, gaelco2_state,      empty_init,     ROT0, "Gaelco", "Alligator Hunt (protected, prototype?, checksum B975CB0B)", MACHINE_UNEMULATED_PROTECTION ) // DS5002FP simulated with the release version's scripts
 GAME( 1994, lizardhunt,  aligator,  alighunt,         alighunt, gaelco2_state,      init_alighunt,  ROT0, "Gaelco", "Lizard Hunt (unprotected, checksum 25A83609)",              0 ) // 29/Mar. Same as 'aligatoruna', but with a single different byte to activate the alternate title screen
 
 GAME( 1995, wrally2,     0,         wrally2,          wrally2,  wrally2_state,      empty_init,     ROT0, "Gaelco", "World Rally 2: Twin Racing (version 20-07, checksum B1B8)",                   0 ) // 31/Jul/1995 (but version 20/Jul on screen). Marked as "USA" internally at Gaelco.
@@ -3378,13 +3378,13 @@ GAME( 1999, play2000,    0,         play2000,         play2000, play2000_state, 
 GAME( 1999, play2000_50i,play2000,  play2000,         play2000, play2000_state,     empty_init,     ROT0, "Nova Desitec", "Play 2000 (Super Slot & Gran Tesoro) (v5.0i) (Italy)", MACHINE_NOT_WORKING ) // bad dump
 GAME( 1999, play2000_40i,play2000,  play2000,         play2000, play2000_state,     empty_init,     ROT0, "Nova Desitec", "Play 2000 (Super Slot & Gran Tesoro) (v4.0i) (Italy)", 0 )
 
-GAME( 1999, luckyclrs,   0,         luckyclrs,        play2000, play2000_state,     empty_init,     ROT0, "Nova Desitec", "Lucky Colors (v1.1i) (Italy)", MACHINE_NOT_WORKING ) // missing ds5002fp dump
+GAME( 1999, luckyclrs,   0,         luckyclrs,        play2000, play2000_state,     empty_init,     ROT0, "Nova Desitec", "Lucky Colors (v1.1i) (Italy)", 0 ) // DS5002FP simulated
 
-GAME( 1998, srollnd,     0,         srollnd,          play2000, play2000_state,     empty_init,     ROT0, "Nova Desitec", "Super Roller (v7.0)",  MACHINE_NOT_WORKING ) // missing ds5002fp dump
+GAME( 1998, srollnd,     0,         srollnd,          play2000, play2000_state,     empty_init,     ROT0, "Nova Desitec", "Super Roller (v7.0)",  0 ) // DS5002FP simulated
 
-GAME( 1999, chmppool,    0,         chmppool,         chmppool, play2000_state,     empty_init,     ROT0, "Nova Desitec", "Champion Pool (v1.0)", MACHINE_NOT_WORKING ) // missing ds5002fp dump
+GAME( 1999, chmppool,    0,         chmppool,         chmppool, play2000_state,     empty_init,     ROT0, "Nova Desitec", "Champion Pool (v1.0)", 0 ) // DS5002FP simulated
 
-GAME( 1999, jungleani,   0,         jungleani,        jungleani, play2000_state,    empty_init,     ROT0, "New Impeuropex Corp. / New Chitarrina", "Jungle's Animals (v3.0)", MACHINE_NOT_WORKING ) // Developed by Nova Desitec, missing ds5002fp dump
+GAME( 1999, jungleani,   0,         jungleani,        jungleani, play2000_state,    empty_init,     ROT0, "New Impeuropex Corp. / New Chitarrina", "Jungle's Animals (v3.0)", MACHINE_UNEMULATED_PROTECTION ) // Developed by Nova Desitec, DS5002FP simulated, accepts every card
 
 
 /* Gym equipment.

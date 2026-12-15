@@ -7,15 +7,19 @@
     Only the Play 2000 DS5002FP is dumped. After reset its program sends a
     bitstream out of port 1, flags that it is ready and waits for the 68000
     to clear the flag. Then it polls a mailbox in the shared RAM: it saves
-    and restores 4 KB of the 68000's RAM in its battery-backed SRAM, drives
-    its serial port and reports power failures. The other games talk to
-    their MCUs in the same way through other mailboxes.
+    and restores 4 KB of the 68000's RAM in its battery-backed SRAM and
+    drives its serial port. The other games talk to their MCUs in the same
+    way through other mailboxes.
+
+    The program has a power-fail handler that sets 0x4006 and stops the
+    MCU, but neither dump enables its interrupt (PCON is cleared and EPFW
+    is never set), so it never runs.
 
     Offsets in the shared RAM (the MCU sees it at 0x8000):
 
     Play 2000 protocol (also chmppool and luckyclrs)
     0x4001       ping from the 68000, cleared by the MCU
-    0x4006       set by the MCU on a power failure
+    0x4006       set by the power-fail handler (disabled, see above)
     0x4008       save request (chmppool 0x400c, luckyclrs 0x400e)
     0x4009       load request (chmppool 0x400b, luckyclrs 0x400f)
     0x4020       serial command from the 68000:
