@@ -152,7 +152,8 @@ void voodoo_2_pci_device::device_start()
 void voodoo_banshee_pci_device::device_start()
 {
 	// FIXME: proper PCI values (check manual)
-	set_ids(0x121a0003, 0x02, 0x030000, 0x000000);
+	// Production Banshee silicon is rev 3 (rev < 3 inverted fogTable writes, which MAME does not emulate).
+	set_ids(0x121a0003, 0x03, 0x030000, 0x000000);
 
 	voodoo_pci_device::device_start();
 
