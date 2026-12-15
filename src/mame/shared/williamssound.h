@@ -15,6 +15,7 @@
 #include "machine/6821pia.h"
 #include "cpu/m6800/m6800.h"
 #include "cpu/m6809/m6809.h"
+#include "sound/flt_biquad.h"
 #include "sound/hc55516.h"
 #include "sound/okim6295.h"
 #include "sound/ymopm.h"
@@ -185,6 +186,11 @@ protected:
 private:
 	// devices
 	required_device<mc6809e_device> m_cpu;
+	required_device<filter_biquad_device> m_ym_filter_l;
+	required_device<filter_biquad_device> m_ym_filter_r;
+	required_device<filter_biquad_device> m_dac_filter;
+	required_device<filter_biquad_device> m_oki_filter1;
+	required_device<filter_biquad_device> m_oki_filter2;
 
 	required_memory_bank m_rombank;
 	required_memory_bank m_okibank;
