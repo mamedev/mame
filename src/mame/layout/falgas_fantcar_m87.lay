@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!--
 license:CC0-1.0
-copyright-holders:Tomás García-Merás Capote (ClawGrip)
+copyright-holders:Tomás García-Merás Capote
 -->
 <!--
 Fantastic Car (Falgàs Micro-87 hardware): the car dashboard and the front
@@ -156,9 +156,14 @@ panel of the 9187B board, laid out as on the real machine.
 	</element>
 
 	<element name="arrow">
-		<rect>
+		<image>
+			<data><![CDATA[
+				<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 22 10">
+					<polygon points="0,3 12,3 12,0 22,5 12,10 12,7 0,7" fill="#ffffff" />
+				</svg>
+			]]></data>
 			<color red="0.85" green="0.25" blue="0.20" />
-		</rect>
+		</image>
 	</element>
 
 	<element name="lbl_turbo">
@@ -452,6 +457,7 @@ panel of the 9187B board, laid out as on the real machine.
 		</element>
 		<element ref="arrow">
 			<bounds x="544" y="151" width="22" height="10" />
+			<orientation flipx="yes" />
 		</element>
 		<element ref="lbl_start">
 			<bounds x="486" y="204" width="64" height="12" />

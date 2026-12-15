@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:Tomás García-Merás Capote (ClawGrip)
+// copyright-holders:Tomás García-Merás Capote
 /***************************************************************************
 
    M89 hardware for kiddie rides from Falgàs.
@@ -135,6 +135,7 @@ SN74LS14N -> | |       _________________|
 #include "emu.h"
 
 #include "cpu/i8085/i8085.h"
+#include "machine/clock.h"
 #include "machine/i8155.h"
 #include "machine/i8255.h"
 #include "machine/timer.h"
@@ -191,7 +192,6 @@ private:
 	void mem_map(address_map &map) ATTR_COLD;
 
 	void psg_pa_w(u8 data);
-	TIMER_DEVICE_CALLBACK_MEMBER(timebase);
 };
 
 class fantcar_state : public falgasm89_state
@@ -238,11 +238,11 @@ private:
 	u8 m_psg2_pa = 0;
 	u16 m_shift[2] = { 0, 0 };
 
+	void fantcar_io_map(address_map &map) ATTR_COLD;
+
 	void fantcar_pa_w(u8 data);
 	void psg2_pa_w(u8 data);
-	void chain_w(unsigned chain, u16 data);
-
-	void fantcar_io_map(address_map &map) ATTR_COLD;
+	void chain_w(u32 chain, u16 data);
 };
 
 class falgasm89_video_state : public falgasm89_state
@@ -338,7 +338,6 @@ public:
 		, m_maincpu(*this, "maincpu")
 		, m_psg(*this, "psg")
 		, m_dac(*this, "dac")
-		, m_traptimer(*this, "traptimer")
 		, m_ridetimer(*this, "ridetimer")
 		, m_watchdog(*this, "watchdog")
 		, m_controls(*this, "CONTROLS")
@@ -368,7 +367,6 @@ private:
 	required_device<i8085a_cpu_device> m_maincpu;
 	required_device<ay8910_device> m_psg;
 	required_device<dac_4bit_r2r_device> m_dac;
-	required_device<timer_device> m_traptimer;
 	required_device<timer_device> m_ridetimer;
 	required_device<watchdog_timer_device> m_watchdog;
 	required_ioport m_controls;
@@ -386,17 +384,13 @@ private:
 	output_finder<> m_blink_lamp;
 	output_finder<> m_start_lamp;
 
-	u8 m_display;
 	u8 m_latched[2];
-	u8 m_display_on;
-	u8 m_sod;
-	u8 m_trap;
+	bool m_display_on;
 
 	void mem_map(address_map &map) ATTR_COLD;
 	void io_map(address_map &map) ATTR_COLD;
 
 	void psg_pa_w(u8 data);
-	u8 controls_r();
 	void d8_w(u8 data);
 	void lamps_e0_w(u8 data);
 	void display_w(u8 data);
@@ -407,7 +401,6 @@ private:
 
 	attotime dial_period() const;
 
-	TIMER_DEVICE_CALLBACK_MEMBER(trap_tick);
 	TIMER_DEVICE_CALLBACK_MEMBER(ride_tick);
 };
 
@@ -434,15 +427,12 @@ ioport_value falgasm89_state::dsw_rows_r()
 
 	ioport_value result = 0x03;
 	for (int i = 0; i < 4; i++)
+	{
 		if (!BIT(m_psg_pa, i))
 			result &= rows[i];
+	}
 
 	return result;
-}
-
-TIMER_DEVICE_CALLBACK_MEMBER(falgasm89_state::timebase)
-{
-	m_maincpu->pulse_input_line(I8085_RST75_LINE, attotime::zero);
 }
 
 void falgasm89_state::mem_map(address_map &map)
@@ -545,18 +535,22 @@ void fantcar_state::psg2_pa_w(u8 data)
 	if (BIT(m_psg2_pa, 0) && !BIT(data, 0))
 	{
 		for (int i = 0; i < 2; i++)
+		{
 			if (BIT(data, 1 + i))
 				m_shift[i] = (m_shift[i] >> 1) | (BIT(data, 7) << 15);
+		}
 	}
 
 	for (int i = 0; i < 2; i++)
+	{
 		if (BIT(m_psg2_pa, 1 + i) && !BIT(data, 1 + i))
 			chain_w(i, m_shift[i]);
+	}
 
 	m_psg2_pa = data;
 }
 
-void fantcar_state::chain_w(unsigned chain, u16 data)
+void fantcar_state::chain_w(u32 chain, u16 data)
 {
 	if (!chain)
 	{
@@ -607,22 +601,18 @@ void fantcar_state::fantcar_io_map(address_map &map)
 
 void falgasm87_state::machine_start()
 {
-	m_display = 0;
 	m_latched[0] = m_latched[1] = 0;
-	m_display_on = 0;
-	m_sod = 0;
-	m_trap = 0;
+	m_display_on = false;
 
-	save_item(NAME(m_display));
 	save_item(NAME(m_latched));
 	save_item(NAME(m_display_on));
-	save_item(NAME(m_sod));
-	save_item(NAME(m_trap));
 }
 
 void falgasm87_state::machine_reset()
 {
-	m_ridetimer->adjust(dial_period());
+	// the knob can't be read at start; once armed, the astable runs through resets
+	if (!m_ridetimer->enabled())
+		m_ridetimer->adjust(dial_period());
 }
 
 void falgasm87_state::mem_map(address_map &map)
@@ -640,7 +630,7 @@ void falgasm87_state::io_map(address_map &map)
 	map(0xe0, 0xe7).w(FUNC(falgasm87_state::lamps_e0_w));
 	map(0xe8, 0xef).w(FUNC(falgasm87_state::display_w));
 	map(0xf0, 0xf7).w(FUNC(falgasm87_state::scanner_w));
-	map(0xf8, 0xff).rw(FUNC(falgasm87_state::controls_r), FUNC(falgasm87_state::lamps_f8_w));
+	map(0xf8, 0xff).portr(m_controls).w(FUNC(falgasm87_state::lamps_f8_w));
 }
 
 void falgasm87_state::psg_pa_w(u8 data)
@@ -651,11 +641,6 @@ void falgasm87_state::psg_pa_w(u8 data)
 	// the COIN INPUT LED
 	m_start_lamp = BIT(data, 1);
 	m_leds[1] = BIT(data, 1);
-}
-
-u8 falgasm87_state::controls_r()
-{
-	return m_controls->read();
 }
 
 void falgasm87_state::d8_w(u8 data)
@@ -693,7 +678,8 @@ void falgasm87_state::lamps_e0_w(u8 data)
 }
 
 // bits 3-6 are the BCD digit, in the only order that decodes the R.P.M table;
-// bits 7 and 2 latch it into the tens and units HCF4511
+// bits 7 and 2 are the LE inputs of the tens and units HCF4511, whose latches
+// follow the BCD while LE is low
 void falgasm87_state::display_w(u8 data)
 {
 	// CD4511 patterns: tail-less 6 and 9, 10-15 blank
@@ -704,11 +690,10 @@ void falgasm87_state::display_w(u8 data)
 	};
 
 	u8 const bcd = bitswap<4>(data, 4, 5, 6, 3);
-	if (BIT(data, 7) && !BIT(m_display, 7))
+	if (!BIT(data, 7))
 		m_latched[0] = PATTERNS[bcd];
-	if (BIT(data, 2) && !BIT(m_display, 2))
+	if (!BIT(data, 2))
 		m_latched[1] = PATTERNS[bcd];
-	m_display = data;
 	update_display();
 
 	m_pattern[0] = BIT(data, 0);
@@ -748,9 +733,7 @@ void falgasm87_state::lamps_f8_w(u8 data)
 
 void falgasm87_state::sod_w(int state)
 {
-	if (m_sod != state)
-		logerror("%s: SOD = %d\n", machine().describe_context(), state);
-	m_sod = state;
+	logerror("%s: SOD = %d\n", machine().describe_context(), state);
 	m_leds[0] = state; // motor on
 }
 
@@ -763,13 +746,6 @@ attotime falgasm87_state::dial_period() const
 {
 	const double seconds = 60.0 + (m_dial->read() & 0xff) * 0.9;
 	return attotime::from_hz(2040.0 / seconds);
-}
-
-// TRAP needs the line held high until it is taken: square wave from the astable
-TIMER_DEVICE_CALLBACK_MEMBER(falgasm87_state::trap_tick)
-{
-	m_trap = !m_trap;
-	m_maincpu->set_input_line(I8085_TRAP_LINE, m_trap ? ASSERT_LINE : CLEAR_LINE);
 }
 
 TIMER_DEVICE_CALLBACK_MEMBER(falgasm87_state::ride_tick)
@@ -916,7 +892,7 @@ void falgasm89_state::falgasm89_simple(machine_config &config)
 	m_maincpu->set_addrmap(AS_IO, &falgasm89_state::io_map);
 	m_maincpu->out_sod_func().set_output("motor");
 
-	TIMER(config, "timebase").configure_periodic(FUNC(falgasm89_state::timebase), attotime::from_hz(5'000));
+	CLOCK(config, "timebase", 5'000).signal_handler().set_inputline(m_maincpu, I8085_RST75_LINE);
 
 	SPEAKER(config, "mono").front_center();
 
@@ -947,7 +923,7 @@ void falgasm87_state::falgasm87(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &falgasm87_state::mem_map);
 	m_maincpu->set_addrmap(AS_IO, &falgasm87_state::io_map);
 	m_maincpu->out_sod_func().set(FUNC(falgasm87_state::sod_w));
-	TIMER(config, m_traptimer).configure_periodic(FUNC(falgasm87_state::trap_tick), attotime::from_hz(4800 * 2));
+	CLOCK(config, "trapclock", 4'800).signal_handler().set_inputline(m_maincpu, I8085_TRAP_LINE);
 	TIMER(config, m_ridetimer).configure_generic(FUNC(falgasm87_state::ride_tick));
 
 	WATCHDOG_TIMER(config, m_watchdog).set_time(attotime::from_msec(500)); // period guessed
@@ -1037,8 +1013,8 @@ ROM_END
 } // anonymous namespace
 
 //    YEAR  NAME         PARENT   MACHINE           INPUT        CLASS                  INIT        ROT   COMPANY     FULLNAME                                    FLAGS                                                                 LAYOUT
-GAMEL(1991, cbully,      0,       falgasm89_simple, cbully,      falgasm89_state,       empty_init, ROT0, u8"Falgàs", "Coche Bully",                              MACHINE_IMPERFECT_SOUND | MACHINE_MECHANICAL | MACHINE_SUPPORTS_SAVE, layout_falgas_m89 )
-GAMEL(19??, fantcar,     0,       fantcar,          fantcar,     fantcar_state,         empty_init, ROT0, u8"Falgàs", "Fantastic Car (M89 hardware)",             MACHINE_IMPERFECT_SOUND | MACHINE_MECHANICAL | MACHINE_SUPPORTS_SAVE, layout_falgas_fantcar )
-GAMEL(1988, fantcar87,   fantcar, falgasm87,        fantcar87,   falgasm87_state,       empty_init, ROT0, u8"Falgàs", "Fantastic Car (Micro-87 hardware, newer)", MACHINE_IMPERFECT_SOUND | MACHINE_MECHANICAL | MACHINE_SUPPORTS_SAVE, layout_falgas_fantcar_m87 )
-GAMEL(1987, fantcar87a,  fantcar, falgasm87,        fantcar87a,  falgasm87_state,       empty_init, ROT0, u8"Falgàs", "Fantastic Car (Micro-87 hardware, older)", MACHINE_IMPERFECT_SOUND | MACHINE_MECHANICAL | MACHINE_SUPPORTS_SAVE, layout_falgas_fantcar_m87 )
-GAMEL(1991, rmontecarlo, 0,       falgasm89_video,  rmontecarlo, falgasm89_video_state, empty_init, ROT0, u8"Falgàs", "Rally Montecarlo / Grand-Prix",            MACHINE_IMPERFECT_SOUND | MACHINE_MECHANICAL | MACHINE_SUPPORTS_SAVE, layout_falgas_rmontecarlo )
+GAMEL(1991, cbully,      0,       falgasm89_simple, cbully,      falgasm89_state,       empty_init, ROT0, u8"Falgàs", "Coche Bully",                              MACHINE_IMPERFECT_SOUND | MACHINE_MECHANICAL | MACHINE_SUPPORTS_SAVE, layout_falgas_m89)
+GAMEL(19??, fantcar,     0,       fantcar,          fantcar,     fantcar_state,         empty_init, ROT0, u8"Falgàs", "Fantastic Car (M89 hardware)",             MACHINE_IMPERFECT_SOUND | MACHINE_MECHANICAL | MACHINE_SUPPORTS_SAVE, layout_falgas_fantcar)
+GAMEL(1988, fantcar87,   fantcar, falgasm87,        fantcar87,   falgasm87_state,       empty_init, ROT0, u8"Falgàs", "Fantastic Car (Micro-87 hardware, newer)", MACHINE_IMPERFECT_SOUND | MACHINE_MECHANICAL | MACHINE_SUPPORTS_SAVE, layout_falgas_fantcar_m87)
+GAMEL(1987, fantcar87a,  fantcar, falgasm87,        fantcar87a,  falgasm87_state,       empty_init, ROT0, u8"Falgàs", "Fantastic Car (Micro-87 hardware, older)", MACHINE_IMPERFECT_SOUND | MACHINE_MECHANICAL | MACHINE_SUPPORTS_SAVE, layout_falgas_fantcar_m87)
+GAMEL(1991, rmontecarlo, 0,       falgasm89_video,  rmontecarlo, falgasm89_video_state, empty_init, ROT0, u8"Falgàs", "Rally Montecarlo / Grand-Prix",            MACHINE_IMPERFECT_SOUND | MACHINE_MECHANICAL | MACHINE_SUPPORTS_SAVE, layout_falgas_rmontecarlo)
