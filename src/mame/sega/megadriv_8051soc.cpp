@@ -18,7 +18,7 @@
     effect on Sonic title screen fails)
 
     TODO:
-     - dump 8051 boot area and hook up MCU properly
+     - hook up 8051 properly, remove HLE
      - determine audio/video differences between this SoC and a real MD VDP and implement them
      - pxp3_51: find fake cartridge jumper for alt game lists
 */
@@ -225,8 +225,7 @@ uint8_t megadriv_8051soc_state::rom_8051_r(offs_t offset)
 
 void megadriv_8051soc_state::mcu_program_map(address_map &map)
 {
-	// the code at 6000 in ROM maps to 6000, but what is at 0 in the ROM does not
-	// which suggests an internal area is used
+	map(0x0000, 0x5fff).rom();
 	map(0x6000, 0x7fff).r(FUNC(megadriv_8051soc_state::rom_8051_r));
 }
 
@@ -317,21 +316,22 @@ static INPUT_PORTS_START( dgunl_1player )
 	PORT_CONFSETTING(    0x01, DEF_STR( Yes ) )
 INPUT_PORTS_END
 
+#define MEGADRIV_8051_INTERNAL \
+	ROM_REGION( 0x6000, "mcu", ROMREGION_ERASE00 ) \
+	ROM_LOAD( "pxp3_8051_mcu_irom_0000-5fff.bin", 0x0000, 0x6000, CRC(95870614) SHA1(88f05790b67ebb4bd3a6df11260552b5a88822ca) )
 
 ROM_START( dgunl3227 )
 	ROM_REGION( 0x400000, "maincpu", ROMREGION_ERASE00 )
 	ROMX_LOAD( "pacmantc58fvm5t2a.bin", 0x000000, 0x400000, CRC(b09fa599) SHA1(3cc50bee7ef91608848fb34185a0723d2b82b46f), ROM_GROUPDWORD | ROM_REVERSE )
 
-	ROM_REGION( 0x1000, "mcu", ROMREGION_ERASE00 )
-	ROM_LOAD( "8051.mcu", 0x0000, 0x1000, NO_DUMP )
+	MEGADRIV_8051_INTERNAL
 ROM_END
 
 ROM_START( dgunl3227a )
 	ROM_REGION( 0x400000, "maincpu", ROMREGION_ERASE00 )
 	ROMX_LOAD( "myarcadepacman_s99jl032hbt1_9991227e_as_s29jl032h55tai01.bin", 0x000000, 0x400000, CRC(ecead966) SHA1(971e8da6eb720f670f4148c7e07922e4f24eb609), ROM_GROUPDWORD | ROM_REVERSE )
 
-	ROM_REGION( 0x1000, "mcu", ROMREGION_ERASE00 )
-	ROM_LOAD( "8051.mcu", 0x0000, 0x1000, NO_DUMP )
+	MEGADRIV_8051_INTERNAL
 ROM_END
 
 ROM_START( ra145 )
@@ -356,16 +356,14 @@ ROM_START( ra145 )
 	ROM_REGION( 0x8000000, "maincpu", ROMREGION_ERASE00 )
 	ROM_LOAD16_WORD_SWAP( "ra145.bin", 0x000000, 0x8000000, BAD_DUMP CRC(30583950) SHA1(855eae232e3830a505f9bc1a26edb3a7d15ce4d1) )
 
-	ROM_REGION( 0x1000, "mcu", ROMREGION_ERASE00 )
-	ROM_LOAD( "8051.mcu", 0x0000, 0x1000, NO_DUMP )
+	MEGADRIV_8051_INTERNAL
 ROM_END
 
 ROM_START(pxp3_51)
 	ROM_REGION(0x8000000, "maincpu", ROMREGION_ERASEFF)
 	ROM_LOAD16_WORD_SWAP( "pxp3_red.bin", 0x0000,  0x8000000, CRC(2099e6c8) SHA1(da068db534809a4b34ae532f9404b37910992f92) )
 
-	ROM_REGION( 0x1000, "mcu", ROMREGION_ERASE00 )
-	ROM_LOAD( "8051.mcu", 0x0000, 0x1000, NO_DUMP )
+	MEGADRIV_8051_INTERNAL
 ROM_END
 
 void megadriv_8051soc_logohle_state::init_pxp()
