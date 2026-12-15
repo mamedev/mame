@@ -2851,8 +2851,8 @@ bool m68000_musashi_device::is_010_loopable(u16 op)
             // MOVEA.W / MOVEA.L (dst_mode == 1)
             if (dst_mode == 1)
                 return (hi4 != 0x1) && is_reg_or_mem(ea_mode);
-            // Standard MOVE: src can be Dn/An/(An)/(An)+/-(An), dst can be Dn/(An)/(An)+/-(An)
-            return is_reg_or_mem(ea_mode) && is_data_alt(dst_mode);
+            // Standard MOVE: src can be Dn/An/(An)/(An)+/-(An), dst can be (An)/(An)+/-(An)
+            return is_reg_or_mem(ea_mode) && is_data_alt(dst_mode) && is_mem_ind(dst_mode);
         }
 
         case 0x4: // CLR, NEG, NEGX, NOT, TST, NBCD, SWAP, EXT
