@@ -44,6 +44,7 @@ private:
 	void adcon_w(u8 data);
 	u8 adcon_r();
 	u8 addat_r();
+	u8 p6_r();
 };
 
 DECLARE_DEVICE_TYPE(SAB80C535, sab80c535_device)

@@ -92,12 +92,19 @@ u8 sab80c535_device::addat_r()
 	return m_an_func[m_adcon & 7]() * 2;
 }
 
+// P6 is input only: the logic levels on the analog inputs AN0-AN7, read through port_in_cb<6>
+u8 sab80c535_device::p6_r()
+{
+	return m_port_in_cb[6]();
+}
+
 
 void sab80c535_device::sfr_map(address_map &map)
 {
 	i8052_device::sfr_map(map);
 	map(0xd8, 0xd8).rw(FUNC(sab80c535_device::adcon_r), FUNC(sab80c535_device::adcon_w));
 	map(0xd9, 0xd9).r(FUNC(sab80c535_device::addat_r));
+	map(0xdb, 0xdb).r(FUNC(sab80c535_device::p6_r));
 	map(0xe8, 0xe8).rw(FUNC(sab80c535_device::p4_r), FUNC(sab80c535_device::p4_w));
 	map(0xf8, 0xf8).rw(FUNC(sab80c535_device::p5_r), FUNC(sab80c535_device::p5_w));
 }
