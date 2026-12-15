@@ -2882,14 +2882,14 @@ bool m68000_musashi_device::is_010_loopable(u16 op)
 
         case 0x9: // SUB, SUBA, SUBX
             if ((op & 0x00c0) == 0x00c0) // SUBA
-                return is_reg_or_mem(ea_mode);
+                return is_mem_ind(ea_mode);
             if ((op & 0x0130) == 0x0100 && ea_mode == 1) // SUBX -(Ay),-(Ax)
                 return true;
             return (op & 0x0100) ? is_mem_ind(ea_mode) : is_reg_or_mem(ea_mode);
 
         case 0xb: // CMP, CMPA, CMPM, EOR
             if ((op & 0x00c0) == 0x00c0) // CMPA
-                return is_reg_or_mem(ea_mode);
+                return is_mem_ind(ea_mode);
             if ((op & 0x0138) == 0x0108) // CMPM (Ay)+,(Ax)+
                 return true;
             if (op & 0x0100) // EOR Dn,<ea>
@@ -2905,7 +2905,7 @@ bool m68000_musashi_device::is_010_loopable(u16 op)
 
         case 0xd: // ADD, ADDA, ADDX
             if ((op & 0x00c0) == 0x00c0) // ADDA
-                return is_reg_or_mem(ea_mode);
+                return is_mem_ind(ea_mode);
             if ((op & 0x0130) == 0x0100 && ea_mode == 1) // ADDX -(Ay),-(Ax)
                 return true;
             return (op & 0x0100) ? is_mem_ind(ea_mode) : is_reg_or_mem(ea_mode);
