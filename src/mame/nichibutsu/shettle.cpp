@@ -30,6 +30,7 @@ TODO:
 
 #include "cpu/z80/z80.h"
 #include "machine/74259.h"
+#include "machine/timer.h"
 #include "video/resnet.h"
 
 #include "emupal.h"
@@ -91,7 +92,7 @@ private:
 	u32 screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 
 	INTERRUPT_GEN_MEMBER(vblank_irq);
-	INTERRUPT_GEN_MEMBER(sound_timer_irq);
+	TIMER_DEVICE_CALLBACK_MEMBER(scanline);
 
 	void main_map(address_map &map) ATTR_COLD;
 	void sound_map(address_map &map) ATTR_COLD;
@@ -259,10 +260,13 @@ INTERRUPT_GEN_MEMBER(shettle_state::vblank_irq)
 		device.execute().set_input_line(0, HOLD_LINE);
 }
 
-INTERRUPT_GEN_MEMBER(shettle_state::sound_timer_irq)
+TIMER_DEVICE_CALLBACK_MEMBER(shettle_state::scanline)
 {
-	if (m_sound_irq_mask)
-		device.execute().set_input_line(0, HOLD_LINE);
+	const int scanline = param;
+
+	// 2 sound interrupts per frame
+	if ((scanline == 224 || scanline == 96) && m_sound_irq_mask)
+		m_audiocpu->set_input_line(0, HOLD_LINE);
 }
 
 
@@ -400,9 +404,10 @@ void shettle_state::shettle(machine_config &config)
 
 	Z80(config, m_audiocpu, 18.432_MHz_XTAL / 6); // 3.072 MHz
 	m_audiocpu->set_addrmap(AS_PROGRAM, &shettle_state::sound_map);
-	m_audiocpu->set_periodic_int(FUNC(shettle_state::sound_timer_irq), attotime::from_hz(120));    // periodic interrupt, don't know about the frequency
 
 	config.set_maximum_quantum(attotime::from_hz(18.432_MHz_XTAL / 6 / 512)); // 6000 Hz
+
+	TIMER(config, "scantimer").configure_scanline(FUNC(shettle_state::scanline), "screen", 0, 1);
 
 	ls259_device &mainlatch(LS259(config, "mainlatch")); // 5A
 	mainlatch.q_out_cb<0>().set_inputline(m_audiocpu, INPUT_LINE_RESET).invert();
@@ -422,7 +427,7 @@ void shettle_state::shettle(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
-	WIPING_CUSTOM(config, "wiping", 96'000 / 2).add_route(ALL_OUTPUTS, "mono", 1.0); // 48000 Hz?
+	WIPING_CUSTOM(config, "wiping", 18.432_MHz_XTAL / 3 / 128).add_route(ALL_OUTPUTS, "mono", 1.0); // 48000 Hz?
 }
 
 
