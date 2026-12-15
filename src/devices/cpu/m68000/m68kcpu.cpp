@@ -2831,8 +2831,8 @@ bool m68000_musashi_device::is_010_loopable(u16 op)
     auto is_mem_ind = [](u16 m) { return m == 2 || m == 3 || m == 4; };
     // Helper: register or single-word memory indirect: Dn, An, (An), (An)+, -(An)
     auto is_reg_or_mem = [](u16 m) { return m <= 4; };
-    // Helper: alterable memory indirect (excludes An): Dn, (An), (An)+, -(An)
-    auto is_data_alt = [](u16 m) { return m == 0 || m == 2 || m == 3 || m == 4; };
+    // Helper: alterable memory indirect (excludes An): Dn, (An), (An)+, -(An), d(An), d(An,ix)
+    auto is_data_alt = [](u16 m) { return m == 0 || m == 2 || m == 3 || m == 4 || m == 5 || m == 6; };
 
     switch (hi4)
     {
