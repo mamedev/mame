@@ -110,7 +110,9 @@ public:
 		m_led_pattern(0),
 		m_mdin_bit(true),
 		m_encoder_timer(nullptr),
-		m_encoder_pos{ 0, 0, 0, 0, 0 }
+		m_encoder_pos{ 0, 0, 0, 0, 0 },
+		m_lcd_ctrl(0xe0), // P1 resets high
+		m_lcd_data(0xff)
 	{ }
 
 	void virus_common(machine_config &config) ATTR_COLD;
@@ -171,6 +173,8 @@ private:
 	bool m_mdin_bit;
 	emu_timer *m_encoder_timer;
 	u8 m_encoder_pos[5];
+	u8 m_lcd_ctrl;
+	u8 m_lcd_data;
 };
 
 
@@ -187,6 +191,8 @@ void acvirus_state::machine_start()
 	save_item(NAME(m_an_select));
 	save_item(NAME(m_led_pattern));
 	save_item(NAME(m_mdin_bit));
+	save_item(NAME(m_lcd_ctrl));
+	save_item(NAME(m_lcd_data));
 	save_item(NAME(m_encoder_pos));
 
 	if (m_encoder[0])
@@ -223,9 +229,16 @@ u8 acvirus_state::encoder_ab(unsigned n) const
 	return GRAY[m_encoder_pos[n] & 3];
 }
 
+// The LCD drives DB4-DB7 onto P1.1-P1.4 while E and R/W are high.  The firmware polls the busy flag
+// that way, and the Rack and Rack XL service boot reads the address counter to identify the controller.
 u8 acvirus_state::p1_r()
 {
-	return ~0x10; // m_lcdc ready?
+	if (BIT(m_lcd_ctrl, 5) && BIT(m_lcd_ctrl, 6))
+	{
+		u8 const db = BIT(m_lcd_ctrl, 7) ? m_lcd_data : m_lcdc->db_r();
+		return 0xe1 | ((db >> 3) & 0x1e);
+	}
+	return 0xff;
 }
 
 
@@ -255,10 +268,25 @@ u8 acvirus_state::p6_r()
 
 void acvirus_state::p1_w(u8 data)
 {
+	// RS and R/W take effect before a rising E and after a falling one
 	m_lcdc->db_w(((data << 3) & 0xf0) | 0x08);
-	m_lcdc->e_w(BIT(data, 5));
-	m_lcdc->rw_w(BIT(data, 6));
-	m_lcdc->rs_w(BIT(data, 7));
+	if (BIT(data, 5))
+	{
+		m_lcdc->rw_w(BIT(data, 6));
+		m_lcdc->rs_w(BIT(data, 7));
+		m_lcdc->e_w(1);
+
+		// a data read advances the address counter, so fetch it once per E pulse
+		if (!BIT(m_lcd_ctrl, 5) && BIT(data, 6) && BIT(data, 7))
+			m_lcd_data = m_lcdc->db_r();
+	}
+	else
+	{
+		m_lcdc->e_w(0);
+		m_lcdc->rw_w(BIT(data, 6));
+		m_lcdc->rs_w(BIT(data, 7));
+	}
+	m_lcd_ctrl = data & 0xe0;
 }
 
 void acvirus_state::p3_w(u8 data)
