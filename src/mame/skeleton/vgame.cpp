@@ -113,6 +113,7 @@ private:
 	u32 m_gfx_unit_words = 1;
 
 	void native_common(machine_config &config) ATTR_COLD;
+	void poker_map(address_map &map) ATTR_COLD;
 	void oki_map(address_map &map) ATTR_COLD;
 	u32 screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	u32 pioa_r();
@@ -142,7 +143,7 @@ private:
 
 	void mjxy2_map(address_map &map) ATTR_COLD;
 	u16 keyboard_r();
-	void keyboard_w(u16 data);
+	void keyboard_w(offs_t offset, u16 data, u16 mem_mask = ~0);
 };
 
 
@@ -182,7 +183,7 @@ u32 vgame_native_state::screen_update(screen_device &screen, bitmap_rgb32 &bitma
 		{
 			int const sy = (y + row) & 0xff;
 
-			if (sy < cliprect.top() || sy > cliprect.bottom())
+			if (!cliprect.containsy(sy))
 				continue;
 
 			u32 *const dest = &bitmap.pix(sy);
@@ -202,7 +203,7 @@ u32 vgame_native_state::screen_update(screen_device &screen, bitmap_rgb32 &bitma
 					u8 const pixel = (data >> (lane * 5)) & 0x1f;
 					int const sx = x + int(group * 3 + lane);
 
-					if (!pixel || sx < cliprect.left() || sx > cliprect.right())
+					if (!pixel || !cliprect.containsx(sx))
 						continue;
 
 					u32 const pen = palette + pixel;
@@ -274,11 +275,11 @@ u16 vgame_mj_state::keyboard_r()
 	return data;
 }
 
-void vgame_mj_state::keyboard_w(u16 data)
+void vgame_mj_state::keyboard_w(offs_t offset, u16 data, u16 mem_mask)
 {
-	m_key_select = data;
+	COMBINE_DATA(&m_key_select);
 
-	m_hopper->motor_w(BIT(data, 4));
+	m_hopper->motor_w(BIT(m_key_select, 4));
 }
 
 void vgame_native_state::oki_bank_w(u8 data)
@@ -308,8 +309,13 @@ void vgame_native_state::ext_map(address_map &map)
 	map(0x50001000, 0x50001fff).ram().share(m_palram);
 	map(0x50002000, 0x50003fff).ram(); // TODO: video control and board I/O
 	map(0x50002800, 0x50002803).umask32(0x000000ff).w(FUNC(vgame_native_state::oki_bank_w));
-	map(0x50003800, 0x50003803).umask32(0x000000ff).lw8(NAME([this] (u8 data) { m_hopper->motor_w(BIT(data, 0)); }));
 	map(0x60000000, 0x60000003).umask32(0x0000ffff).portr("EXT");
+}
+
+void vgame_native_state::poker_map(address_map &map)
+{
+	ext_map(map);
+	map(0x50003800, 0x50003803).umask32(0x000000ff).lw8(NAME([this] (u8 data) { m_hopper->motor_w(BIT(data, 0)); }));
 }
 
 void vgame_mj_state::mjxy2_map(address_map &map)
@@ -335,10 +341,11 @@ static INPUT_PORTS_START( cmx )
 	PORT_BIT( 0x10000000, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )
 	PORT_BIT( 0x20000000, IP_ACTIVE_LOW, IPT_GAMBLE_BET )
 	PORT_BIT( 0x80000000, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::line_r))
-	PORT_DIPNAME( 0x00020000, 0x00000000, "Cabinet Link" ) // Physical switch location not yet identified
-	PORT_DIPSETTING(        0x00000000, "Standalone" )
-	PORT_DIPSETTING(        0x00020000, "Linked" )
+	PORT_CONFNAME( 0x00020000, 0x00000000, "Cabinet Link" ) // physical implementation not identified
+	PORT_CONFSETTING(        0x00000000, "Standalone" )
+	PORT_CONFSETTING(        0x00020000, "Linked" )
 	PORT_BIT( 0x4ffdfffc, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
 	PORT_START("PB")
 	PORT_BIT( 0x00040000, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
 	PORT_BIT( 0x00100000, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )
@@ -354,6 +361,7 @@ static INPUT_PORTS_START( cmx )
 	PORT_BIT( 0x40000000, IP_ACTIVE_LOW, IPT_SERVICE )
 	PORT_BIT( 0x80000000, IP_ACTIVE_LOW, IPT_START1 ) PORT_NAME("Start / Draw")
 	PORT_BIT( 0x000bffff, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
 	PORT_START("EXT")
 	PORT_BIT( 0xffff, IP_ACTIVE_LOW, IPT_UNKNOWN )
 INPUT_PORTS_END
@@ -467,7 +475,7 @@ void vgame_skeleton_state::vgame(machine_config &config)
 
 void vgame_native_state::native_common(machine_config &config)
 {
-	m_maincpu->set_addrmap(AS_PROGRAM, &vgame_native_state::ext_map);
+	m_maincpu->set_addrmap(AS_PROGRAM, &vgame_native_state::poker_map);
 	m_maincpu->pio_in<0>().set(FUNC(vgame_native_state::pioa_r));
 	m_maincpu->pio_in<1>().set_ioport("PB");
 	m_maincpu->pio_out<0>().set(m_eeprom, FUNC(eeprom_serial_93cxx_device::di_write)).bit(25);

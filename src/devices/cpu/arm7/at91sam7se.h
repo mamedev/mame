@@ -74,7 +74,8 @@ private:
 	template <u32 N> void pio_sodr_w(offs_t offset, u32 data, u32 mem_mask = ~0U);
 	template <u32 N> void pio_codr_w(offs_t offset, u32 data, u32 mem_mask = ~0U);
 	template <u32 N> u32 pio_pdsr_r();
-	void pio_update(u32 port, u32 old_psr, u32 old_osr, u32 old_odsr);
+	u32 pio_level(u32 port) const;
+	void pio_update(u32 port, u32 old_level);
 
 	// PMC
 	void ckgr_mor_w(offs_t offset, u32 data, u32 mem_mask = ~0U);
@@ -85,13 +86,19 @@ private:
 
 	// TC
 	template <u32 N> void tc_ccr_w(offs_t offset, u32 data, u32 mem_mask = ~0U);
+	template <u32 N> u32 tc_cmr_r();
 	template <u32 N> void tc_cmr_w(offs_t offset, u32 data, u32 mem_mask = ~0U);
+	template <u32 N> u32 tc_cv_r();
+	template <u32 N> u32 tc_rc_r();
 	template <u32 N> void tc_rc_w(offs_t offset, u32 data, u32 mem_mask = ~0U);
 	template <u32 N> u32 tc_sr_r();
 	template <u32 N> void tc_ier_w(offs_t offset, u32 data, u32 mem_mask = ~0U);
 	template <u32 N> void tc_idr_w(offs_t offset, u32 data, u32 mem_mask = ~0U);
-	u32 tc_clock(u32 ch) const;
+	template <u32 N> u32 tc_imr_r();
+	u32 tc_divider(u32 ch) const;
+	u64 tc_edge(u32 ch) const;
 	u16 tc_counter(u32 ch) const;
+	void tc_sync(u32 ch);
 	void tc_schedule(u32 ch);
 	void tc_update_irq(u32 ch);
 	template <u32 N> TIMER_CALLBACK_MEMBER(tc_tick);
@@ -127,6 +134,8 @@ private:
 	u32 m_ckgr_mor;
 	u32 m_ckgr_pllr;
 	u32 m_pmc_mckr;
+	attotime m_mosc_ready;  // when MOSCS sets
+	attotime m_pll_ready;   // when LOCK sets
 
 	// TC
 	emu_timer *m_tc_timer[3];
@@ -134,7 +143,9 @@ private:
 	u32 m_tc_rc[3];
 	u32 m_tc_sr[3];
 	u32 m_tc_imr[3];
-	u16 m_tc_count[3];
+	u16 m_tc_count[3];      // counter value at m_tc_last
+	u64 m_tc_last[3];       // last selected clock edge accounted for in m_tc_count
+	u64 m_tc_target[3];     // clock edge of the next scheduled event
 	bool m_tc_clken[3];
 	bool m_tc_running[3];
 };

@@ -11,7 +11,8 @@
     - AIC: SMR/SVR, IVR/FVR, IECR/IDCR/ICCR, EOICR, SPU
     - PIO A/B/C: PIO and output enable/disable, set/clear output data,
       pin data status
-    - PMC: clock generator registers and status
+    - PMC: clock generator registers, main oscillator and PLL start-up
+      delays in the status register
     - TC: capture mode with TIMER_CLOCK5 and RC compare trigger
     - DBGU: chip ID
 
@@ -50,9 +51,9 @@ namespace {
 // FIQ, IRQ0 and IRQ1 are the external interrupt sources
 constexpr u32 AIC_EXTERNAL = (1U << 0) | (1U << 29) | (1U << 30);
 
-// slow clock, used as TIMER_CLOCK5
-// TODO: this is an RC oscillator on the SAM7SE, nominal frequency not verified
-constexpr u32 SLOW_CLOCK = 32'768;
+// slow clock: internal RC oscillator, 22 to 42 kHz, 32 kHz typical
+// (datasheet table 40-9); clocks the main oscillator and PLL start-up counters
+constexpr u32 SLOW_CLOCK = 32'000;
 
 } // anonymous namespace
 
@@ -151,12 +152,14 @@ template <u32 N>
 void at91sam7se_device::tc_map(address_map &map)
 {
 	map(0x00, 0x03).w(FUNC(at91sam7se_device::tc_ccr_w<N>));
-	map(0x04, 0x07).w(FUNC(at91sam7se_device::tc_cmr_w<N>));
+	map(0x04, 0x07).rw(FUNC(at91sam7se_device::tc_cmr_r<N>), FUNC(at91sam7se_device::tc_cmr_w<N>));
+	map(0x10, 0x13).r(FUNC(at91sam7se_device::tc_cv_r<N>));
 	map(0x10, 0x1b).nopw(); // TC_CV is read-only, TC_RA/TC_RB are read-only in capture mode
-	map(0x1c, 0x1f).w(FUNC(at91sam7se_device::tc_rc_w<N>));
+	map(0x1c, 0x1f).rw(FUNC(at91sam7se_device::tc_rc_r<N>), FUNC(at91sam7se_device::tc_rc_w<N>));
 	map(0x20, 0x23).r(FUNC(at91sam7se_device::tc_sr_r<N>));
 	map(0x24, 0x27).w(FUNC(at91sam7se_device::tc_ier_w<N>));
 	map(0x28, 0x2b).w(FUNC(at91sam7se_device::tc_idr_w<N>));
+	map(0x2c, 0x2f).r(FUNC(at91sam7se_device::tc_imr_r<N>));
 }
 
 
@@ -184,12 +187,16 @@ void at91sam7se_device::device_start()
 	save_item(NAME(m_ckgr_mor));
 	save_item(NAME(m_ckgr_pllr));
 	save_item(NAME(m_pmc_mckr));
+	save_item(NAME(m_mosc_ready));
+	save_item(NAME(m_pll_ready));
 
 	save_item(NAME(m_tc_cmr));
 	save_item(NAME(m_tc_rc));
 	save_item(NAME(m_tc_sr));
 	save_item(NAME(m_tc_imr));
 	save_item(NAME(m_tc_count));
+	save_item(NAME(m_tc_last));
+	save_item(NAME(m_tc_target));
 	save_item(NAME(m_tc_clken));
 	save_item(NAME(m_tc_running));
 }
@@ -214,6 +221,8 @@ void at91sam7se_device::device_reset()
 	m_ckgr_mor = 0;
 	m_ckgr_pllr = 0x3f00;
 	m_pmc_mckr = 0;
+	m_mosc_ready = attotime::never; // main oscillator disabled
+	m_pll_ready = attotime::never; // MUL is zero, PLL disabled
 
 	for (u32 ch = 0; ch < 3; ++ch)
 	{
@@ -223,6 +232,8 @@ void at91sam7se_device::device_reset()
 		m_tc_sr[ch] = 0;
 		m_tc_imr[ch] = 0;
 		m_tc_count[ch] = 0;
+		m_tc_last[ch] = 0;
+		m_tc_target[ch] = 0;
 		m_tc_clken[ch] = false;
 		m_tc_running[ch] = false;
 	}
@@ -361,7 +372,17 @@ u32 at91sam7se_device::aic_ivr_r()
 	int const irq = aic_highest_irq();
 
 	if ((irq < 0) || (m_aic_sp && ((m_aic_smr[irq] & 7) <= m_aic_stack_prio[m_aic_sp - 1])))
-		return m_aic_spu; // spurious interrupt
+	{
+		// spurious interrupt: the handler still writes AIC_EOICR, so keep the
+		// current level on the stack for it to pop and preserve any outer level
+		if (!machine().side_effects_disabled() && m_aic_sp && (m_aic_sp < std::size(m_aic_stack_prio)))
+		{
+			m_aic_stack_prio[m_aic_sp] = m_aic_stack_prio[m_aic_sp - 1];
+			++m_aic_sp;
+		}
+
+		return m_aic_spu;
+	}
 
 	if (!machine().side_effects_disabled())
 	{
@@ -380,6 +401,10 @@ u32 at91sam7se_device::aic_ivr_r()
 
 u32 at91sam7se_device::aic_fvr_r()
 {
+	// AIC_SPU when there is no fast interrupt
+	if (!BIT(aic_pending() & m_aic_imr, 0))
+		return m_aic_spu;
+
 	if (!machine().side_effects_disabled() && BIT(m_aic_smr[0], 5))
 	{
 		m_aic_edge &= ~1U;
@@ -434,64 +459,76 @@ void at91sam7se_device::aic_spu_w(offs_t offset, u32 data, u32 mem_mask)
 //  PIO
 //**************************************************************************
 
-void at91sam7se_device::pio_update(u32 port, u32 old_psr, u32 old_osr, u32 old_odsr)
+u32 at91sam7se_device::pio_level(u32 port) const
 {
-	if ((old_psr != m_pio_psr[port]) || (old_osr != m_pio_osr[port]) || (old_odsr != m_pio_odsr[port]))
-		m_pio_out_cb[port](0, m_pio_odsr[port], m_pio_psr[port] & m_pio_osr[port]);
+	// lines not driven by the PIO controller read high through the internal
+	// pull-ups, which are all enabled after reset
+	// TODO: PIO_PUER/PIO_PUDR, lines driven by peripherals
+	u32 const drive = m_pio_psr[port] & m_pio_osr[port];
+
+	return (m_pio_odsr[port] & drive) | ~drive;
+}
+
+void at91sam7se_device::pio_update(u32 port, u32 old_level)
+{
+	u32 const level = pio_level(port);
+
+	if (level != old_level)
+		m_pio_out_cb[port](0, level, 0xffff'ffff);
 }
 
 template <u32 N>
 void at91sam7se_device::pio_per_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	u32 const old = m_pio_psr[N];
+	u32 const old = pio_level(N);
 	m_pio_psr[N] |= data & mem_mask;
 
-	pio_update(N, old, m_pio_osr[N], m_pio_odsr[N]);
+	pio_update(N, old);
 }
 
 template <u32 N>
 void at91sam7se_device::pio_pdr_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	u32 const old = m_pio_psr[N];
+	u32 const old = pio_level(N);
 	m_pio_psr[N] &= ~(data & mem_mask);
 
-	pio_update(N, old, m_pio_osr[N], m_pio_odsr[N]);
+	pio_update(N, old);
 }
 
 template <u32 N>
 void at91sam7se_device::pio_oer_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	u32 const old = m_pio_osr[N];
+	u32 const old = pio_level(N);
 	m_pio_osr[N] |= data & mem_mask;
 
-	pio_update(N, m_pio_psr[N], old, m_pio_odsr[N]);
+	pio_update(N, old);
 }
 
 template <u32 N>
 void at91sam7se_device::pio_odr_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	u32 const old = m_pio_osr[N];
+	u32 const old = pio_level(N);
 	m_pio_osr[N] &= ~(data & mem_mask);
 
-	pio_update(N, m_pio_psr[N], old, m_pio_odsr[N]);
+	pio_update(N, old);
 }
 
 template <u32 N>
 void at91sam7se_device::pio_sodr_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	u32 const old = m_pio_odsr[N];
+	u32 const old = pio_level(N);
 	m_pio_odsr[N] |= data & mem_mask;
 
-	pio_update(N, m_pio_psr[N], m_pio_osr[N], old);
+	pio_update(N, old);
 }
 
 template <u32 N>
 void at91sam7se_device::pio_codr_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	u32 const old = m_pio_odsr[N];
+	u32 const old = pio_level(N);
 	m_pio_odsr[N] &= ~(data & mem_mask);
 
-	pio_update(N, m_pio_psr[N], m_pio_osr[N], old);
+	pio_update(N, old);
 }
 
 template <u32 N>
@@ -510,11 +547,27 @@ u32 at91sam7se_device::pio_pdsr_r()
 void at91sam7se_device::ckgr_mor_w(offs_t offset, u32 data, u32 mem_mask)
 {
 	COMBINE_DATA(&m_ckgr_mor);
+
+	// MOSCS: set immediately when bypassed, after 8 * OSCOUNT slow clock
+	// cycles when enabled, cleared when both are off
+	if (BIT(m_ckgr_mor, 1))
+		m_mosc_ready = machine().time();
+	else if (BIT(m_ckgr_mor, 0))
+		m_mosc_ready = machine().time() + attotime::from_ticks(8 * BIT(m_ckgr_mor, 8, 8), SLOW_CLOCK);
+	else
+		m_mosc_ready = attotime::never;
 }
 
 void at91sam7se_device::ckgr_pllr_w(offs_t offset, u32 data, u32 mem_mask)
 {
 	COMBINE_DATA(&m_ckgr_pllr);
+
+	// LOCK: cleared on every write, set after PLLCOUNT slow clock cycles
+	// unless MUL is zero (PLL disabled)
+	if (BIT(m_ckgr_pllr, 16, 11))
+		m_pll_ready = machine().time() + attotime::from_ticks(BIT(m_ckgr_pllr, 8, 6), SLOW_CLOCK);
+	else
+		m_pll_ready = attotime::never;
 }
 
 u32 at91sam7se_device::pmc_mckr_r()
@@ -529,8 +582,10 @@ void at91sam7se_device::pmc_mckr_w(offs_t offset, u32 data, u32 mem_mask)
 
 u32 at91sam7se_device::pmc_sr_r()
 {
-	// MCKRDY; PLL LOCK when the multiplier is not zero; MOSCS when the main oscillator is enabled or bypassed
-	return 0x08 | (BIT(m_ckgr_pllr, 16, 11) ? 0x04 : 0x00) | ((m_ckgr_mor & 0x03) ? 0x01 : 0x00);
+	// MCKRDY; LOCK and MOSCS once their start-up time has elapsed
+	attotime const now = machine().time();
+
+	return 0x08 | ((now >= m_pll_ready) ? 0x04 : 0x00) | ((now >= m_mosc_ready) ? 0x01 : 0x00);
 }
 
 
@@ -538,27 +593,47 @@ u32 at91sam7se_device::pmc_sr_r()
 //  TC
 //**************************************************************************
 
-u32 at91sam7se_device::tc_clock(u32 ch) const
+u32 at91sam7se_device::tc_divider(u32 ch) const
 {
-	// TIMER_CLOCK5 only
-	return ((m_tc_cmr[ch] & 7) == 4) ? SLOW_CLOCK : 0;
+	// TIMER_CLOCK5 (MCK / 1024) only
+	return ((m_tc_cmr[ch] & 7) == 4) ? 1024 : 0;
+}
+
+u64 at91sam7se_device::tc_edge(u32 ch) const
+{
+	// index of the last selected clock edge, counted from the free-running
+	// MCK prescaler; only valid while a supported clock is selected
+	return attotime_to_clocks(machine().time()) / tc_divider(ch);
 }
 
 u16 at91sam7se_device::tc_counter(u32 ch) const
 {
-	u32 const clock = tc_clock(ch);
+	if (m_tc_clken[ch] && m_tc_running[ch] && tc_divider(ch))
+	{
+		u64 const edge = tc_edge(ch);
 
-	if (m_tc_clken[ch] && m_tc_running[ch] && clock)
-		return m_tc_count[ch] + m_tc_timer[ch]->elapsed().as_ticks(clock);
+		if (edge > m_tc_last[ch])
+			return m_tc_count[ch] + (edge - m_tc_last[ch]);
+	}
 
 	return m_tc_count[ch];
 }
 
+void at91sam7se_device::tc_sync(u32 ch)
+{
+	// account for the clock edges up to now, keeping the prescaler phase
+	if (tc_divider(ch))
+	{
+		m_tc_count[ch] = tc_counter(ch);
+		m_tc_last[ch] = std::max(m_tc_last[ch], tc_edge(ch));
+	}
+}
+
 void at91sam7se_device::tc_schedule(u32 ch)
 {
-	u32 const clock = tc_clock(ch);
+	u32 const divider = tc_divider(ch);
 
-	if (!m_tc_clken[ch] || !m_tc_running[ch] || !clock)
+	if (!m_tc_clken[ch] || !m_tc_running[ch] || !divider)
 	{
 		m_tc_timer[ch]->adjust(attotime::never);
 
@@ -572,7 +647,11 @@ void at91sam7se_device::tc_schedule(u32 ch)
 	if (compare)
 		ticks = std::min(ticks, compare);
 
-	m_tc_timer[ch]->adjust(attotime::from_ticks(ticks, clock), ticks);
+	m_tc_target[ch] = m_tc_last[ch] + ticks;
+
+	attotime const when = clocks_to_attotime(m_tc_target[ch] * divider);
+	attotime const now = machine().time();
+	m_tc_timer[ch]->adjust((when > now) ? (when - now) : attotime::zero);
 }
 
 void at91sam7se_device::tc_update_irq(u32 ch)
@@ -584,7 +663,8 @@ void at91sam7se_device::tc_update_irq(u32 ch)
 template <u32 N>
 TIMER_CALLBACK_MEMBER(at91sam7se_device::tc_tick)
 {
-	m_tc_count[N] += param;
+	m_tc_count[N] += m_tc_target[N] - m_tc_last[N];
+	m_tc_last[N] = m_tc_target[N];
 
 	if (!m_tc_count[N])
 		m_tc_sr[N] |= 0x01; // COVFS
@@ -605,11 +685,15 @@ TIMER_CALLBACK_MEMBER(at91sam7se_device::tc_tick)
 template <u32 N>
 void at91sam7se_device::tc_ccr_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	// CLKDIS has priority over CLKEN
-	m_tc_count[N] = tc_counter(N);
-
 	data &= mem_mask;
 
+	// a command without CLKEN, CLKDIS or SWTRG changes nothing
+	if (!(data & 7))
+		return;
+
+	tc_sync(N);
+
+	// CLKDIS has priority over CLKEN
 	if (BIT(data, 1))
 		m_tc_clken[N] = false;
 	else if (BIT(data, 0))
@@ -627,10 +711,21 @@ void at91sam7se_device::tc_ccr_w(offs_t offset, u32 data, u32 mem_mask)
 }
 
 template <u32 N>
+u32 at91sam7se_device::tc_cmr_r()
+{
+	return m_tc_cmr[N];
+}
+
+template <u32 N>
 void at91sam7se_device::tc_cmr_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	m_tc_count[N] = tc_counter(N);
+	tc_sync(N);
+	u32 const old_divider = tc_divider(N);
 	COMBINE_DATA(&m_tc_cmr[N]);
+
+	// count the edges of a newly selected clock from now
+	if (tc_divider(N) && (tc_divider(N) != old_divider))
+		m_tc_last[N] = tc_edge(N);
 
 	if (BIT(m_tc_cmr[N], 15))
 		LOGUNHANDLED("%s: TC%u waveform mode not supported\n", machine().describe_context(), N);
@@ -642,9 +737,21 @@ void at91sam7se_device::tc_cmr_w(offs_t offset, u32 data, u32 mem_mask)
 }
 
 template <u32 N>
+u32 at91sam7se_device::tc_cv_r()
+{
+	return tc_counter(N);
+}
+
+template <u32 N>
+u32 at91sam7se_device::tc_rc_r()
+{
+	return m_tc_rc[N];
+}
+
+template <u32 N>
 void at91sam7se_device::tc_rc_w(offs_t offset, u32 data, u32 mem_mask)
 {
-	m_tc_count[N] = tc_counter(N);
+	tc_sync(N);
 	mem_mask &= 0xffff;
 	COMBINE_DATA(&m_tc_rc[N]);
 
@@ -680,6 +787,12 @@ void at91sam7se_device::tc_idr_w(offs_t offset, u32 data, u32 mem_mask)
 	m_tc_imr[N] &= ~(data & mem_mask & 0xff);
 
 	tc_update_irq(N);
+}
+
+template <u32 N>
+u32 at91sam7se_device::tc_imr_r()
+{
+	return m_tc_imr[N];
 }
 
 
