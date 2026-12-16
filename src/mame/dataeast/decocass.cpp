@@ -1770,7 +1770,7 @@ ROM_START( chamburger ) // version 0-A-0
 ROM_END
 
 /* 27 Burnin' Rubber / Bump 'n' Jump */
-/* Photo of a Japanese set shows Dongle DP-127A (c)1982 with Cassette DT-127 and "A" in the box (the digit before it can't be read). Small (MD) cassette, about half the length of the dongle */
+/* Photo of a Japanese set shows Dongle DP-127A (c)1982 with Cassette DT-1271A (the "1A" is in a separate white box then the DT-127 label). Small (MD) cassette, about half the length of the dongle */
 /* Photo of a Japanese MT set shows Dongle DP-227A (c)1982 with Cassette DT-227A. Big (MT) cassette, about the same size as the dongle, not dumped */
 /* The box of both says game number 27 */
 /* Photo of Dongle shows DP-127B with Cassette DT-1275B (the "5B" is in a separate white box then the DT-127 label), both labels say Bump 'n' Jump. Small (MD) cassette, about half the length of the dongle */
