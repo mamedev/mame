@@ -26,6 +26,9 @@ protected:
 	template <typename T> T read();
 	template <typename T> void write(T data);
 
+	// ST0=1 ST1=1
+	void write_id(u16 data);
+	
 	// execution helpers
 	bool decode(u8 const idbyte, u16 const opword);
 	void execute();
@@ -70,6 +73,8 @@ public:
 	virtual u16 slow_status(int *icount = nullptr) override;
 	virtual u16 slow_read() override;
 	virtual void slow_write(u16 data) override;
+
+	void slow_write_id(u16 data);
 
 protected:
 	// device_t implementation
