@@ -57842,7 +57842,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		</part>
 	</software>
 
-<!-- This should be unimplemented mapper 558. nes20db also flags it as a bad dump (with graffiti?). Good dump available? -->
+<!-- This is flagged as a bad dump [dumper graffiti] in nes20db -->
 	<software name="sanguo2" cloneof="sango2ht" supported="no">
 		<description>Sānguózhì II - Zhōngwén (China, hacked)</description>
 		<year>19??</year>
@@ -57850,8 +57850,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1084"/>
 		<info name="alt_title" value="三国志Ⅱ中文"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_ffv" />
-			<feature name="pcb" value="WAIXING-FFV" />
+			<feature name="slot" value="yc0309" />
+			<feature name="pcb" value="WAIXING-YANCHENG" /> <!-- unknown exact PCB, compatible with YANCHENG Y-03-09 but BWRAM instead of EEPROM -->
 			<dataarea name="prg" size="1048576">
 				<rom name="san guo zhi ii (199x)(waixing)(cn)[p].prg" size="1048576" crc="0b1e9726" sha1="130422bc8a79c306396e54eb770d1ec6918ebaaf" offset="00000" status="baddump" />
 			</dataarea>
@@ -57864,15 +57864,15 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		</part>
 	</software>
 
-	<software name="cwjhs" supported="no">  <!-- AKA Pet Evolve? -->
-		<description>Chong Wu Jin Hua Shi (China)</description>
+	<software name="cwjhs">
+		<description>Pet Evolve - Chong Wu Jin Hua Shi (China)</description>
 		<year>19??</year>
 		<publisher>Waixing</publisher>
 		<info name="serial" value="ES-1085"/>
 		<info name="alt_title" value="宠物进化史"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="unknown" />
-			<feature name="pcb" value="UNKNOWN" />  <!-- unimplemented mapper 558 -->
+			<feature name="slot" value="yc0309" />
+			<feature name="pcb" value="WAIXING-YANCHENG" /> <!-- unknown exact PCB, compatible with YANCHENG Y-03-09 but BWRAM instead of EEPROM -->
 			<dataarea name="prg" size="1048576">
 				<rom name="[es-1085] chong wu jin hua shi (c).prg" size="1048576" crc="8b41d49c" sha1="db969702b2adeb77fa07e99bc1f14838c03f48aa" offset="00000" status="baddump" />
 			</dataarea>
@@ -57936,8 +57936,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1090"/>
 		<info name="alt_title" value="口袋妖怪钻石 (Pokemon Diamond)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_ffv" />
-			<feature name="pcb" value="WAIXING-FFV" />
+			<feature name="slot" value="yc0309" />
+			<feature name="pcb" value="WAIXING-YANCHENG" /> <!-- unknown exact PCB, compatible with YANCHENG Y-03-09 but BWRAM instead of EEPROM -->
 			<dataarea name="prg" size="1048576">
 				<rom name="koudai yaoguai - zuanshi ban (unl) (waixing).prg" size="1048576" crc="e7aeb114" sha1="8770036f5520ce0960e068c3eb572cbc39e45d4f" offset="00000" status="baddump" />
 			</dataarea>
@@ -57977,8 +57977,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1092"/>
 		<info name="alt_title" value="盟军赶死队 ?"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="txc_commandos" />
-			<feature name="pcb" value="TXC-MXMDHTWO" />
+			<feature name="slot" value="yc0309" />
+			<feature name="pcb" value="TXC-YANCHENG" /> <!-- unknown exact PCB, compatible with YANCHENG Y-03-09 but BWRAM instead of EEPROM -->
 			<dataarea name="prg" size="524288">
 				<rom name="commandos (ch).prg" size="524288" crc="081caaff" sha1="ad350f001db2e3c640b2bd9107b86a8f29b68ac0" offset="00000" status="baddump" />
 			</dataarea>
@@ -59005,7 +59005,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="2097152">
-				<rom name="kou dai bao shi - lan (ch).prg" size="2097152" crc="b41cf445" sha1="558d3e3667358329e45087d3c6335ee134e67bd5" offset="00000" status="baddump" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="b41cf445" sha1="558d3e3667358329e45087d3c6335ee134e67bd5" -->
+				<rom name="kou dai bao shi - lan (ch).prg" size="2097152" crc="b6f72a18" sha1="f649b6832dc937b52e5f825c8b6b5e1c1d8b5c9d" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -59027,7 +59028,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="2097152">
-				<rom name="kou dai bao shi - hong (ch).prg" size="2097152" crc="852bdb36" sha1="4a453b62995bcf0c8abb5b038ff0f6fe37c36ebb" offset="00000" status="baddump" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="852bdb36" sha1="4a453b62995bcf0c8abb5b038ff0f6fe37c36ebb" -->
+				<rom name="kou dai bao shi - hong (ch).prg" size="2097152" crc="a026ae52" sha1="2c344b0ca950276d0b8632cd8cfb16ec462737bd" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -59049,7 +59051,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="2097152">
-				<rom name="kou dai bao shi - jin (ch).prg" size="2097152" crc="7829c3a9" sha1="04461ba52364056dd1078c11eabc7d77468b633f" offset="00000" status="baddump" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="7829c3a9" sha1="04461ba52364056dd1078c11eabc7d77468b633f" -->
+				<rom name="kou dai bao shi - jin (ch).prg" size="2097152" crc="5108ab7f" sha1="f35fb15308f0b757dc7ee2063c50208f502a732c" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -59154,7 +59157,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 
 <!-- [NJ009] 口袋水晶 ~ Kou Dai Shou Jing (Pokémon Crystal) -->
 
-	<software name="kdzs" supported="no">
+	<software name="kdzs">
 		<description>Kou Dai Zuan Shi (China)</description>
 		<year>19??</year>
 		<publisher>Nanjing</publisher>
@@ -59165,7 +59168,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="2097152">
-				<rom name="kou dai zuan shi (nj010)(ch).prg" size="2097152" crc="a9c4712a" sha1="f5da161695014e086e5d19d7c0f52e3428c66be8" offset="00000" status="baddump" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="a9c4712a" sha1="f5da161695014e086e5d19d7c0f52e3428c66be8" -->
+				<rom name="kou dai zuan shi (nj010)(ch).prg" size="2097152" crc="a66756ad" sha1="d58c32a8245b26112901bb971b1378bb9b15fdb5" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -59430,8 +59434,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="NJ023"/>
 		<info name="alt_title" value="梁山英雄 (Liangshan Heroes)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="nanjing" />
-			<feature name="pcb" value="UNL-NANJING" />
+			<feature name="slot" value="fs304" />
+			<feature name="pcb" value="UNL-FS304" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="2097152">
 				<rom name="liang shan ying xiong (nj023) (ch).prg" size="2097152" crc="82f204ae" sha1="6fe7375f426a8f90514808ddec87baf15f151f35" offset="00000" status="baddump" />
@@ -59729,7 +59733,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="2097152">
-				<rom name="[nj040] san guo zhi lv bu zhuan (c).prg" size="2097152" crc="696d98e3" sha1="e8e147af40757b1dfb7d776b7908909cd8bfd9dc" offset="00000" status="baddump" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="696d98e3" sha1="e8e147af40757b1dfb7d776b7908909cd8bfd9dc" -->
+				<rom name="[nj040] san guo zhi lv bu zhuan (c).prg" size="2097152" crc="8c60cecf" sha1="806c860bc7871693b81d89f560d55ae0c6eb903d" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -60398,7 +60403,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="2097152">
-				<rom name="naruto.prg" size="2097152" crc="5e66e6c4" sha1="58a154a3696ba27a6e70984ee5d9eeacd88e80ca" offset="00000" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="5e66e6c4" sha1="58a154a3696ba27a6e70984ee5d9eeacd88e80ca" -->
+				<rom name="naruto.prg" size="2097152" crc="d6cbb05d" sha1="344357c4514091a2ec6f46271827da4918de3e0a" offset="00000" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -60441,7 +60447,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="1048576">
-				<rom name="[nj083] san guo zhi liu bei zhuan (c).prg" size="1048576" crc="c2b02b71" sha1="287ae8dc8aa3a4f82232ab3b19356fae70b00e39" offset="00000" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="c2b02b71" sha1="287ae8dc8aa3a4f82232ab3b19356fae70b00e39" -->
+				<rom name="[nj083] san guo zhi liu bei zhuan (c).prg" size="1048576" crc="3a613060" sha1="918830e61a127ffb99bbaacb60cb109709bf1fba" offset="00000" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -60463,7 +60470,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="1048576">
-				<rom name="saint seiya (china) (unl).prg" size="1048576" crc="054444a0" sha1="d2e034b948291e03808e2544b865aceea89fd73e" offset="00000" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="054444a0" sha1="d2e034b948291e03808e2544b865aceea89fd73e" -->
+				<rom name="saint seiya (china) (unl).prg" size="1048576" crc="b35be92f" sha1="ff37f3d7ac067bdd2541d0daafe5ad5aa7cf48c6" offset="00000" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge-->
 			<dataarea name="vram" size="8192" />
@@ -60487,7 +60495,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="524288">
-				<rom name="[nj086] quan huang r-1 zui qiang ge dou wang (c).prg" size="524288" crc="4ce082f8" sha1="83ac9b8f277ee1342b98f438ec850ed2a3ccb8f8" offset="00000" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="4ce082f8" sha1="83ac9b8f277ee1342b98f438ec850ed2a3ccb8f8" -->
+				<rom name="[nj086] quan huang r-1 zui qiang ge dou wang (c).prg" size="524288" crc="bbab3a61" sha1="109778d7f656ea1d2c7c7b87848c07012989b6bd" offset="00000" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge-->
 			<dataarea name="vram" size="8192" />
@@ -60529,7 +60538,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="1048576">
-				<rom name="[nj088] chong wu gao da zhan ji (c).prg" size="1048576" crc="9ba518ba" sha1="b2960129366b126e01cae44bba401db7db4205b1" offset="00000" status="baddump" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="9ba518ba" sha1="b2960129366b126e01cae44bba401db7db4205b1" -->
+				<rom name="[nj088] chong wu gao da zhan ji (c).prg" size="1048576" crc="15e50ecd" sha1="cbcbf01353462275c29deec0b92e07188c61ab97" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -60598,7 +60608,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="1048576">
-				<rom name="dragonball (chi) (unl).prg" size="1048576" crc="9de10a91" sha1="68711e149b067808c135f8b67d9ade1489b019af" offset="00000" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="9de10a91" sha1="68711e149b067808c135f8b67d9ade1489b019af" -->
+				<rom name="dragonball (chi) (unl).prg" size="1048576" crc="d7a4cba5" sha1="e34d9cb76e203e020668c0e7d6ef509e3cf66695" offset="00000" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -60609,7 +60620,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		</part>
 	</software>
 
-	<software name="wuxiatd" supported="no">
+	<software name="wuxiatd">
 		<description>Wu Xia Tian Di (China)</description>
 		<year>19??</year>
 		<publisher>Nanjing</publisher>
@@ -60620,7 +60631,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="1048576">
-				<rom name="[nj096] wu xia tian di (c).prg" size="1048576" crc="57414fb6" sha1="872750e5dc53c86bd3bc99488479e8ce56e3c352" offset="00000" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="57414fb6" sha1="872750e5dc53c86bd3bc99488479e8ce56e3c352" -->
+				<rom name="[nj096] wu xia tian di (c).prg" size="1048576" crc="222a136a" sha1="d7c652ffbc52c85d2e163d99c3af8724f418aeb3" offset="00000" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -60642,7 +60654,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="1048576">
-				<rom name="[nj097] mo shou shi jie e mo lie ren (c).prg" size="1048576" crc="eff96e8a" sha1="0f40d08e1d685f863b4e70b66780c2134d02209a" offset="00000" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="eff96e8a" sha1="0f40d08e1d685f863b4e70b66780c2134d02209a" -->
+				<rom name="[nj097] mo shou shi jie e mo lie ren (c).prg" size="1048576" crc="e08ab52e" sha1="549434cd768c1fe027af060dde6391d89a90e83d" offset="00000" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -60664,7 +60677,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="1048576">
-				<rom name="nj098 zui zhong huan xiang iv guang yu an shui jing fen zheng (c).prg" size="1048576" crc="9d8aa034" sha1="a064257943c85fe1ed1084810a6f7a270921d0cc" offset="00000" status="baddump" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="9d8aa034" sha1="a064257943c85fe1ed1084810a6f7a270921d0cc" -->
+				<rom name="nj098 zui zhong huan xiang iv guang yu an shui jing fen zheng (c).prg" size="1048576" crc="6f94c5e5" sha1="1bf0cfb67bf4b0ea3a1a8d5d67f0258eaf1293d2" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -60686,7 +60700,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			<feature name="pcb" value="UNL-NANJING" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="1048576">
-				<rom name="orochi (nj099) (c).prg" size="1048576" crc="fc209609" sha1="2495daa7b0747443ad4cc9f9a5c35416dabe356c" offset="00000" status="baddump" />
+				<!-- OLDER DUMP HAD PRG CHUNKS IN WRONG ORDER crc="fc209609" sha1="2495daa7b0747443ad4cc9f9a5c35416dabe356c" -->
+				<rom name="orochi (nj099) (c).prg" size="1048576" crc="df27b96c" sha1="1b422359c90e6f9f6965930ae7c20d9283579a16" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -60988,17 +61003,18 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="G-0003"/>
 		<info name="alt_title" value="太空战士5"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_ffv" />
-			<feature name="pcb" value="WAIXING-FFV" />
+			<feature name="slot" value="cy2000_3_ee" />
+			<feature name="pcb" value="UNL-YANCHENG-CY2000-3" />
 			<dataarea name="prg" size="524288">
 				<rom name="final fantasy v (unl).prg" size="524288" crc="56a0d271" sha1="d09ef8127c64cbe817b45df33c4d43e7b441e381" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
-			<!-- 8k WRAM on cartridge, battery backed up -->
-			<dataarea name="bwram" size="8192">
-				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
+			<!-- 2k WRAM on cartridge (no battery, progresses go into EEPROM) -->
+			<dataarea name="wram" size="2048">
+				<rom value="0x00" size="2048" offset="0" loadflag="fill" />
 			</dataarea>
+			<!-- 93C66 EEPROM to save progress -->
 		</part>
 	</software>
 
@@ -61029,17 +61045,14 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<publisher>Union Bond</publisher>
 		<info name="serial" value="G-0005"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="nanjing" /> <!-- header actually says 164... -->
-			<feature name="pcb" value="UNL-NANJING" />
+			<feature name="slot" value="cy2000_3_ee" />
+			<feature name="pcb" value="UNL-YANCHENG-CY2000-3" />
 			<dataarea name="prg" size="524288">
 				<rom name="ying tao xiao wan zi (g-005) (ch).prg" size="524288" crc="8209ba79" sha1="fa56608d8dcf5a144dd1fc81282cd86fd51060fe" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
-			<!-- 8k WRAM on cartridge, battery backed up -->
-			<dataarea name="bwram" size="8192">
-				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
-			</dataarea>
+			<!-- 93C66 EEPROM to save progress -->
 		</part>
 	</software>
 
@@ -61071,22 +61084,19 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="G-0009"/>
 		<info name="alt_title" value="黑暗之蛊"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_ffv" />
-			<feature name="pcb" value="WAIXING-FFV" />
+			<feature name="slot" value="cy2000_3_ee" />
+			<feature name="pcb" value="UNL-YANCHENG-CY2000-3" />
 			<dataarea name="prg" size="524288">
 				<rom name="darkseed (unl).prg" size="524288" crc="0878a7ee" sha1="ace42a9ea6154ca814a87ee32e8bd9570410f0d4" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
-			<!-- 8k WRAM on cartridge, battery backed up -->
-			<dataarea name="bwram" size="8192">
-				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
-			</dataarea>
+			<!-- 93C66 EEPROM to save progress -->
 		</part>
 	</software>
 
 	<software name="darkseeda" cloneof="darkseed">
-		<description>Darkseed (Asia, alt)</description>
+		<description>Darkseed (Asia, hacked to different PCB)</description>
 		<year>19??</year>
 		<publisher>Union Bond?</publisher>
 		<info name="serial" value="G-0009"/>
@@ -65557,17 +65567,14 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<year>19??</year>
 		<publisher>Mars</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_ffv" />
-			<feature name="pcb" value="WAIXING-FFV" />
+			<feature name="slot" value="yc0309_ee" />
+			<feature name="pcb" value="YC-03-09" />
 			<dataarea name="prg" size="1048576">
 				<rom name="koudai jingling - pocket monster - shuijing (unl) (mars).prg" size="1048576" crc="228559a7" sha1="8b64515ad7838a6309a00a5e2c0861e6ed2c6d45" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
-			<!-- 8k WRAM on cartridge, battery backed up -->
-			<dataarea name="bwram" size="8192">
-				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
-			</dataarea>
+			<!-- 93C66 EEPROM to save progress -->
 		</part>
 	</software>
 
@@ -67524,13 +67531,17 @@ from the NEStopia source, hence they would require confirmation. -->
 		<publisher>Waixing</publisher>
 		<info name="alt_title" value="数码暴龙4水晶版"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_ffv" />
-			<feature name="pcb" value="WAIXING-FFV" />
+			<feature name="slot" value="yc0309" />
+			<feature name="pcb" value="WAIXING-YANCHENG" /> <!-- unknown exact PCB, compatible with YANCHENG Y-03-09 but BWRAM instead of EEPROM -->
 			<dataarea name="prg" size="1048576">
 				<rom name="digital dragon (ch).prg" size="1048576" crc="88cb68a7" sha1="08b88255f184fb005c5f16f7a9e6b2f99491f839" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
+			<!-- 8k WRAM on cartridge, battery backed up -->
+			<dataarea name="bwram" size="8192">
+				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
+			</dataarea>
 		</part>
 	</software>
 
@@ -68315,15 +68326,17 @@ All musics were removed in this game.
 		<publisher>Waixing</publisher>
 		<info name="alt_title" value="口袋妖怪红"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_ffv" />
-			<feature name="pcb" value="WAIXING-FFV" />
+			<feature name="slot" value="yc0309" />
+			<feature name="pcb" value="WAIXING-YANCHENG" /> <!-- unknown exact PCB, compatible with YANCHENG Y-03-09 but BWRAM instead of EEPROM -->
 			<dataarea name="prg" size="1048576">
 				<rom name="pocket monsters red (ch).prg" size="1048576" crc="48244391" sha1="c7f98d75930395be4fdc61f191c815f868b8aa1b" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
-			<!-- 8k WRAM on cartridge -->
-			<dataarea name="wram" size="8192" />
+			<!-- 8k WRAM on cartridge, battery backed up -->
+			<dataarea name="bwram" size="8192">
+				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
+			</dataarea>
 		</part>
 	</software>
 

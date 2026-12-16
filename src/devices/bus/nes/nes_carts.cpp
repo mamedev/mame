@@ -245,7 +245,10 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("waixing_j",        NES_WAIXING_J);
 	device.option_add_internal("waixing_sgzlz",    NES_WAIXING_SGZLZ);
 	device.option_add_internal("waixing_sec",      NES_WAIXING_SEC);
-	device.option_add_internal("waixing_ffv",      NES_WAIXING_FFV);
+	device.option_add_internal("cy2000_3",         NES_YANCHENG_CY2000_3);
+	device.option_add_internal("cy2000_3_ee",      NES_YANCHENG_CY2000_3_EE);
+	device.option_add_internal("yc0309",           NES_YANCHENG_YC0309);
+	device.option_add_internal("yc0309_ee",        NES_YANCHENG_YC0309_EE);
 	device.option_add_internal("waixing_wxzs",     NES_WAIXING_WXZS);
 	device.option_add_internal("waixing_wxzs2",    NES_WAIXING_WXZS2);
 	device.option_add_internal("waixing_dq8",      NES_WAIXING_DQ8);

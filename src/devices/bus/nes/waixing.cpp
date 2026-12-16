@@ -7,10 +7,6 @@
 
  Here we emulate the various PCBs used by Waixing for its games
 
- TODO:
- - investigate the PPU issues causing some games not to have sprites (e.g. some games using mappers 15, 164,
-   242, 249)
-
  ***********************************************************************************************************/
 
 
@@ -47,7 +43,10 @@ DEFINE_DEVICE_TYPE(NES_WAIXING_J,     nes_waixing_j_device,     "nes_waixing_j",
 DEFINE_DEVICE_TYPE(NES_WAIXING_SH2,   nes_waixing_sh2_device,   "nes_waixing_sh2",   "NES Cart Waixing SH2 PCB")
 DEFINE_DEVICE_TYPE(NES_WAIXING_SEC,   nes_waixing_sec_device,   "nes_waixing_sec",   "NES Cart Waixing Security Chip PCB")
 DEFINE_DEVICE_TYPE(NES_WAIXING_SGZLZ, nes_waixing_sgzlz_device, "nes_waixing_sgzlz", "NES Cart Waixing San Guo Zhong Lie Zhuan PCB")
-DEFINE_DEVICE_TYPE(NES_WAIXING_FFV,   nes_waixing_ffv_device,   "nes_waixing_ffv",   "NES Cart Waixing Final Fantasy V PCB")
+DEFINE_DEVICE_TYPE(NES_YANCHENG_CY2000_3,    nes_cy2000_3_device,    "nes_yancheng_cy2000_3",    "NES Cart Yancheng cy2000-3 PCB")
+DEFINE_DEVICE_TYPE(NES_YANCHENG_CY2000_3_EE, nes_cy2000_3_ee_device, "nes_yancheng_cy2000_3_ee", "NES Cart Yancheng cy2000-3 PCB with EEPROM")
+DEFINE_DEVICE_TYPE(NES_YANCHENG_YC0309,      nes_yc0309_device,      "nes_yancheng_yc0309",      "NES Cart Yancheng YC-03-09 compatible PCB (Waixing)")
+DEFINE_DEVICE_TYPE(NES_YANCHENG_YC0309_EE,   nes_yc0309_ee_device,   "nes_yancheng_yc0309_ee",   "NES Cart Yancheng YC-03-09 PCB with EEPROM")
 DEFINE_DEVICE_TYPE(NES_WAIXING_WXZS,  nes_waixing_wxzs_device,  "nes_waixing_wxzs",  "NES Cart Waixing Wai Xing Zhan Shi PCB")
 DEFINE_DEVICE_TYPE(NES_WAIXING_DQ8,   nes_waixing_dq8_device,   "nes_waixing_dq8",   "NES Cart Waixing Dragon Quest VIII PCB")
 DEFINE_DEVICE_TYPE(NES_WAIXING_WXZS2, nes_waixing_wxzs2_device, "nes_waixing_wxzs2", "NES Cart Waixing Wai Xing Zhan Shi 2 PCB")
@@ -149,8 +148,38 @@ nes_waixing_sgzlz_device::nes_waixing_sgzlz_device(const machine_config &mconfig
 {
 }
 
-nes_waixing_ffv_device::nes_waixing_ffv_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: nes_nrom_device(mconfig, NES_WAIXING_FFV, tag, owner, clock)
+nes_cy2000_3_device::nes_cy2000_3_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
+	: nes_nrom_device(mconfig, type, tag, owner, clock)
+	, m_mirr(0)
+	, m_latch(0)
+{
+}
+
+nes_cy2000_3_device::nes_cy2000_3_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: nes_cy2000_3_device(mconfig, NES_YANCHENG_CY2000_3, tag, owner, clock)
+{
+}
+
+nes_cy2000_3_ee_device::nes_cy2000_3_ee_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: nes_cy2000_3_device(mconfig, NES_YANCHENG_CY2000_3_EE, tag, owner, clock)
+	, m_eeprom(*this, "eeprom")
+{
+}
+
+nes_yc0309_device::nes_yc0309_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
+	: nes_nrom_device(mconfig, type, tag, owner, clock)
+	, m_mode(0)
+{
+}
+
+nes_yc0309_device::nes_yc0309_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: nes_yc0309_device(mconfig, NES_YANCHENG_YC0309, tag, owner, clock)
+{
+}
+
+nes_yc0309_ee_device::nes_yc0309_ee_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: nes_yc0309_device(mconfig, NES_YANCHENG_YC0309_EE, tag, owner, clock)
+	, m_eeprom(*this, "eeprom")
 {
 }
 
@@ -171,6 +200,7 @@ nes_waixing_wxzs2_device::nes_waixing_wxzs2_device(const machine_config &mconfig
 
 nes_waixing_fs304_device::nes_waixing_fs304_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: nes_nrom_device(mconfig, NES_WAIXING_FS304, tag, owner, clock)
+	, m_chr_a12(0)
 {
 }
 
@@ -264,33 +294,67 @@ void nes_waixing_sgzlz_device::pcb_reset()
 	std::fill(std::begin(m_reg), std::end(m_reg), 0x00);
 }
 
-void nes_waixing_ffv_device::device_start()
+void nes_cy2000_3_device::device_start()
 {
 	common_start();
 	save_item(NAME(m_reg));
+	save_item(NAME(m_mirr));
+	save_item(NAME(m_latch));
 }
 
-void nes_waixing_ffv_device::pcb_reset()
+void nes_cy2000_3_ee_device::device_add_mconfig(machine_config &config)
 {
-	prg16_89ab(0);
-	prg16_cdef(0x1f);
+	EEPROM_93C66_8BIT(config, m_eeprom); // ORG pin tied to GND: 8-bit words
+}
+
+void nes_cy2000_3_device::pcb_reset()
+{
 	chr8(0, m_chr_source);
 
+	// all registers are cleared on reset: UxROM mode, the game boots in 16 KiB bank #31
 	m_reg[0] = m_reg[1] = 0;
+	m_mirr = 0;
+	m_latch = 0;
+	update_banks();
+}
+
+void nes_yc0309_device::device_start()
+{
+	common_start();
+	save_item(NAME(m_reg));
+	save_item(NAME(m_mode));
+}
+
+void nes_yc0309_ee_device::device_add_mconfig(machine_config &config)
+{
+	EEPROM_93C66_8BIT(config, m_eeprom); // ORG pin tied to GND: 8-bit words
+}
+
+void nes_yc0309_device::pcb_reset()
+{
+	chr8(0, m_chr_source);
+
+	// all registers are cleared on reset: the game boots in 32 KiB bank #3
+	m_reg[0] = m_reg[1] = 0;
+	m_mode = 0;
+	update_prg();
 }
 
 void nes_waixing_fs304_device::device_start()
 {
 	common_start();
 	save_item(NAME(m_reg));
+	save_item(NAME(m_chr_a12));
 }
 
 void nes_waixing_fs304_device::pcb_reset()
 {
-	prg32(0);
 	chr8(0, m_chr_source);
 
+	// all registers are cleared on reset: the game boots in 32 KiB bank #2
 	std::fill(std::begin(m_reg), std::end(m_reg), 0x00);
+	m_chr_a12 = 0;
+	update_prg();
 }
 
 
@@ -918,10 +982,14 @@ void nes_waixing_sgzlz_device::write_l(offs_t offset, uint8_t data)
 
 /*-------------------------------------------------
 
- Waixing Final Fantasy V Board
+ Dongda PEC-9588 / Yancheng cy2000-3 board
 
- Games: Darkseed, Digital Dragon, Final Fantasy V, Pocket
- Monster Red
+ Games: Final Fantasy V, Da Hua Xi You, Chibi Maruko-chan,
+ Yue Fei Zhuan, Dark Seed, Pokemon Gold (Yancheng)
+
+ All known carts save to a 93C66 EEPROM, but there 
+ are address lines for PRG-RAM and we support the same
+ board without EEPROM in the cy2000_3 variant.
 
  iNES: mapper 164
 
@@ -929,34 +997,156 @@ void nes_waixing_sgzlz_device::write_l(offs_t offset, uint8_t data)
 
  -------------------------------------------------*/
 
-void nes_waixing_ffv_device::write_l(offs_t offset, uint8_t data)
+void nes_cy2000_3_device::update_banks()
 {
-	uint8_t helper;
-	LOG("waixing_ffv write_l, offset: %04x, data: %02x\n", offset, data);
-	offset += 0x100; /* the checks work better on addresses */
-
-	if ((offset & 0x1200) == 0x1000)
+	u8 const outer = m_reg[1] & 0x03;
+	if (BIT(m_reg[0], 4))
 	{
-		m_reg[BIT(offset, 8)] = data;
-		helper = BIT(m_reg[1], 0) << 5;
-		switch (m_reg[0] & 0x70)
-		{
-			case 0x00:
-			case 0x20:
-			case 0x40:
-			case 0x60:
-				prg16_89ab(helper | ((m_reg[0] >> 1) & 0x10) | (m_reg[0] & 0x0f));
-				prg16_cdef(helper & 0x1f);
-				break;
-			case 0x50:
-				prg32((helper >> 1) | (m_reg[0] & 0x0f));
-				break;
-			case 0x70:
-				prg16_89ab(helper | ((m_reg[0] << 1) & 0x10) | (m_reg[0] & 0x0f));
-				prg16_cdef(helper & 0x1f);
-				break;
-		}
+		prg32(outer << 4 | (m_reg[0] & 0x0f));
+		set_nt_mirroring(BIT(m_mirr, 7) ? PPU_MIRROR_VERT : PPU_MIRROR_HORZ);
 	}
+	else
+	{
+		prg16_89ab(outer << 5 | BIT(m_reg[0], 5) << 4 | (m_reg[0] & 0x0f));
+		prg16_cdef(outer << 5 | (BIT(m_reg[0], 6) ? (0x1c | BIT(m_reg[0], 0) << 1) : 0x1f));
+		set_nt_mirroring(PPU_MIRROR_VERT);
+	}
+}
+
+void nes_cy2000_3_device::write_l(offs_t offset, uint8_t data)
+{
+	LOG("cy2000_3 write_l, offset: %04x, data: %02x\n", offset, data);
+
+	offset += 0x100;
+	switch (offset & 0xff00)
+	{
+		case 0x1000:
+			m_reg[0] = data;
+			update_banks();
+			break;
+
+		case 0x1100:
+			m_reg[1] = data;
+			update_banks();
+			break;
+
+		case 0x1300:
+			m_mirr = data;
+			update_banks();
+			break;
+	}
+}
+
+// 93C66 EEPROM on $5200 (write) and $5500 (read, inverted data)
+void nes_cy2000_3_ee_device::write_l(offs_t offset, uint8_t data)
+{
+	if (((offset + 0x100) & 0xff00) == 0x1200)
+	{
+		m_eeprom->di_write(BIT(data, 0));
+		m_eeprom->cs_write(BIT(data, 4));
+		m_eeprom->clk_write(BIT(data, 1));
+	}
+	else
+		nes_cy2000_3_device::write_l(offset, data);
+}
+
+uint8_t nes_cy2000_3_ee_device::read_l(offs_t offset)
+{
+	if (((offset + 0x100) & 0xff00) == 0x1500)
+		return (get_open_bus() & ~0x04) | (m_eeprom->do_read() ? 0 : 0x04);
+
+	return nes_cy2000_3_device::read_l(offset);
+}
+
+// Board can set 1bpp mode, and 8 KiB CHR-RAM are used to cover entire screen
+// page is set similarly to the A12 latch in Nanjing boards (mapper 163)
+uint8_t nes_cy2000_3_device::nt_r(offs_t offset)
+{
+	if ((offset & 0x3ff) < 0x3c0)
+		m_latch = BIT(offset, 9) << 1 | BIT(offset, 0);
+	return device_nes_cart_interface::nt_r(offset);
+}
+
+uint8_t nes_cy2000_3_device::chr_r(offs_t offset)
+{
+	if (BIT(m_reg[0], 7))
+		offset = (offset & ~0x1008) | BIT(m_latch, 1) << 12 | BIT(m_latch, 0) << 3;
+	return device_nes_cart_interface::chr_r(offset);
+}
+
+/*-------------------------------------------------
+
+ Yancheng YC-03-09 board and compatible Waixing board
+
+ Games: Pokemon Crystal, Da Hua San Guo (Yancheng); original 
+ editions of Pet Family, Pet Evolve, Pokemon Diamond, Pokemon
+ Red, Digimon 4 Crystal and Commandos (Waixing)
+
+ CPU D0 and D1 are connected in reverse compared to mappers
+ 162 and 163, hence the opposite meaning of $5300.0. The PRG
+ bank order is the one read with $5300=$07.
+
+ Yancheng games save to a 93C66 EEPROM, while Waixing games
+ use battery backed WRAM.
+
+ NES 2.0: mapper 558
+
+ In MAME: Supported.
+
+ -------------------------------------------------*/
+
+void nes_yc0309_device::update_prg()
+{
+	u8 bank = (m_reg[1] & 0x03) << 4 | (m_reg[0] & 0x0f);
+	if (!BIT(m_mode, 2))
+		bank |= 0x03;
+	prg32(bank);
+}
+
+void nes_yc0309_device::write_l(offs_t offset, uint8_t data)
+{
+	LOG("yc0309 write_l, offset: %04x, data: %02x\n", offset, data);
+
+	offset += 0x100;
+	u8 const swapped = swap_data(data);
+
+	if ((offset & 0xff00) == 0x1000)
+	{
+		m_reg[0] = swapped;
+		update_prg();
+	}
+	else if ((offset & 0xfb00) == 0x1100)
+	{
+		m_reg[1] = swapped;
+		update_prg();
+	}
+	else if ((offset & 0xff00) == 0x1300)
+	{
+		m_mode = data;
+		update_prg();
+	}
+}
+
+// 93C66 EEPROM on $5200 (write, data and clock subject to the bit swap) and $5500 (read)
+void nes_yc0309_ee_device::write_l(offs_t offset, uint8_t data)
+{
+	if (((offset + 0x100) & 0xff00) == 0x1200)
+	{
+		u8 const swapped = swap_data(data);
+		m_eeprom->di_write(BIT(swapped, 0));
+		m_eeprom->cs_write(BIT(swapped, 2));
+		m_eeprom->clk_write(BIT(swapped, 1));
+	}
+	else
+		nes_yc0309_device::write_l(offset, data);
+}
+
+uint8_t nes_yc0309_ee_device::read_l(offs_t offset)
+{
+	if (((offset + 0x100) & 0xff00) == 0x1500)
+		return (get_open_bus() & ~0x04) | (m_eeprom->do_read() ? 0x04 : 0);
+
+	return nes_yc0309_device::read_l(offset);
 }
 
 /*-------------------------------------------------
@@ -1075,26 +1265,53 @@ void nes_waixing_wxzs2_device::write_h(offs_t offset, uint8_t data)
 
 /*-------------------------------------------------
 
- Board UNL-FS304
+ Waixing FS304 board
 
- Games: A Link to the Past by Waixing
+ Games: Zelda - A Link to the Past, Pharaoh, Fire Emblem -
+ Seisen no Keifu, Mummy by Waixing; three Nanjing games
+ on a compatible board (NJ023, NJ024, NJ025)
 
- iNES: mapper 162? (only found in UNIF format)
+ iNES: mapper 162
 
  In MAME: Supported.
 
  -------------------------------------------------*/
+
+void nes_waixing_fs304_device::update_prg()
+{
+	u8 const a16 = BIT(m_reg[3], 2) ? BIT(m_reg[0], 1) : 1;
+	u8 const a15 = !BIT(m_reg[3], 0) ? BIT(m_reg[1], 1) : BIT(m_reg[3], 2) ? BIT(m_reg[0], 0) : 1;
+	prg32((m_reg[2] & 0x03) << 4 | (m_reg[0] & 0x0c) | a16 << 1 | a15);
+}
 
 void nes_waixing_fs304_device::write_l(offs_t offset, uint8_t data)
 {
 	LOG("fs304 write_l, offset: %04x, data: %02x\n", offset, data);
 
 	offset += 0x100;
-	if (offset >= 0x1000)
+	switch (offset & 0xff00)
 	{
-		m_reg[BIT(offset, 8, 2)] = data;
-		int bank = ((m_reg[2] & 0x0f) << 4) | BIT(m_reg[1], 1) | (m_reg[0] & 0x0e);
-		prg32(bank);
-		chr8(0, CHRRAM);
+		case 0x1000:
+		case 0x1100:
+		case 0x1200:
+		case 0x1300:
+			m_reg[BIT(offset, 8, 2)] = data;
+			update_prg();
+			break;
 	}
+}
+
+// Automatic 4 KiB CHR-RAM switch, as in Nanjing boards (mapper 163).
+uint8_t nes_waixing_fs304_device::nt_r(offs_t offset)
+{
+	if ((offset & 0x3ff) < 0x3c0)
+		m_chr_a12 = BIT(offset, 9);
+	return device_nes_cart_interface::nt_r(offset);
+}
+
+uint8_t nes_waixing_fs304_device::chr_r(offs_t offset)
+{
+	if (BIT(m_reg[0], 7))
+		offset = (offset & 0x0fff) | (m_chr_a12 << 12);
+	return device_nes_cart_interface::chr_r(offset);
 }
