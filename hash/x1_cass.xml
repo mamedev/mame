@@ -58,9 +58,9 @@ Titles, publishers and release dates taken from:
 		<year>198?</year>
 		<publisher>日本マイコン学院 (Nihon Micom Gakuin)</publisher>
 		<info name="alt_title" value="SL + 逆襲地下帝国"/>
+		<info name="serial" value="G-6202"/>
 		<info name="usage" value="In BASIC, type LOAD&quot;one&quot; for SL or LOAD&quot;two&quot; for Gyakushuu Chika Teikoku and then RUN"/>
 		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
-		<info name="serial" value="G-6202"/>
 		<part name="cass" interface="x1_cass">
 			<dataarea name="side1" size="72879">
 				<rom name="2 in 1 series - sl - gyakushuu chika teikoku.tap" size="72879" crc="aa31cf51" sha1="f5d3538832ade0b1c8582598907d4fd524609c1d"/>

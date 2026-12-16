@@ -44,7 +44,7 @@ Titles, serial #s, publishers and release dates taken from:
 		<year>1983</year>
 		<publisher>ハドソン (Hudson Soft)</publisher>
 		<info name="alt_title" value="3びきの子ぶたの大ぼうけん"/>
-		<info name="usage" value="Type LOADM&quot;&quot;,,R to load"/>				
+		<info name="usage" value="Type LOADM&quot;&quot;,,R to load"/>
 		<part name="cass1" interface="fm7_cass">
 			<dataarea name="cass" size="2031090">
 				<rom name="the great adventures of the three little pigs step2 (1983)(honey bee soft)(masaaki kikuta).t77" size="2031090" crc="74c0cc02" sha1="6008b4c508e85ef2e4bc32b045df9736c19cb4c1" />
@@ -140,7 +140,7 @@ Titles, serial #s, publishers and release dates taken from:
 		<publisher>富士音響マイコンセンターRAM (FujiOnkyou MicomCenter RAM)</publisher>
 		<info name="alt_title" value="アレンジャーⅡ ~ Arranger II"/>
 		<info name="usage" value="Type LOADM&quot;&quot;,,R to load"/>
-		<part name="cass1" interface="fm7_cass">	
+		<part name="cass1" interface="fm7_cass">
 			<dataarea name="cass" size="3877246">
 				<rom name="arranger ii (1984)(fujionkyo micom center ram)(masaki matsumoto).t77" size="3877246" crc="54201243" sha1="d258dee1b2086276c75accdda312bad0f8d64e8f" />
 			</dataarea>
