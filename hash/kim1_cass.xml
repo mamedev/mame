@@ -22,6 +22,7 @@ kimtape -m -a0 -da1 a1.bin a1.wav
 		<description>Baseball</description>
 		<year>1979</year>
 		<publisher>Robert Leedom</publisher>
+		<!-- Featured in 6502 User Notes, No. 16 -->
 		<info name="usage" value="Loads in 3 parts. ID 01, ID 02, ID 03, GO 0200" />
 		<part name="cass" interface="kim1_cass">
 			<dataarea name="cass" size="26518684">
@@ -46,6 +47,7 @@ kimtape -m -a0 -da1 a1.bin a1.wav
 		<description>Hexpawn</description>
 		<year>1978</year>
 		<publisher>Robert Leedom</publisher>
+		<!-- Featured in 6502 User Notes, No. 13 -->
 		<info name="usage" value="ID 01, GO 0100" />
 		<part name="cass" interface="kim1_cass">
 			<dataarea name="cass" size="2361357">
@@ -82,6 +84,7 @@ kimtape -m -a0 -da1 a1.bin a1.wav
 		<description>Micro-ADE</description>
 		<year>1977</year>
 		<publisher>MicroWare Ltd</publisher>
+		<info name="author" value="Peter Jennings" />
 		<info name="usage" value="terminal, ID 01, GO 2000" />
 		<part name="cass" interface="kim1_cass">
 			<dataarea name="cass" size="10984941">
@@ -94,6 +97,7 @@ kimtape -m -a0 -da1 a1.bin a1.wav
 		<description>Microchess</description>
 		<year>1976</year>
 		<publisher>Micro-Ware Ltd.</publisher>
+		<info name="author" value="Peter Jennings" />
 		<info name="usage" value="Enter 'R -00F1=00 -17F9=C0 -1873X'. Play tape, pause when display shows 0000 (P). 'R -17F9=C1 -1873X', (P), 'R X'." />
 		<part name="cass" interface="kim1_cass">
 			<dataarea name="cass" size="9953338">
@@ -106,7 +110,8 @@ kimtape -m -a0 -da1 a1.bin a1.wav
 	<software name="kimvent">
 		<description>KIM-Venture</description>
 		<year>1979</year>
-		<publisher>Robert C. Leedom.</publisher>
+		<publisher>Aresco</publisher>
+		<info name="author" value="Robert C. Leedom" />
 		<info name="usage" value="Enter 'R -00F1=00 -17F9=A1 -1873X'. Play tape, pause when display shows 0000 (P). '-17F9=A2 -1873X', (P), '-17F9=A3 -1873X', (P), '-0100X'." />
 		<part name="cass" interface="kim1_cass">
 			<dataarea name="cass" size="9515290">
