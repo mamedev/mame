@@ -319,9 +319,14 @@ bool ns32081_device_base::decode(u8 const idbyte, u16 const opword)
 
 void ns32081_device_base::execute()
 {
-	u32 const fsr = m_fsr;
-	m_fsr &= ~FSR_TT;
-
+	u32 const unmasked_fsr = m_fsr;
+	
+	// not lfsr or sfsr
+	if (!((m_idbyte == FORMAT_9) && (BIT(m_opword, 3, 3) == 1 || BIT(m_opword, 3, 3) == 6)))
+	{
+		m_fsr &= ~FSR_TT;
+	}
+	
 	softfloat_exceptionFlags = 0;
 	m_status = 0;
 	m_tcy = 0;
@@ -351,7 +356,8 @@ void ns32081_device_base::execute()
 			// LFSR src
 			//      gen
 			//      read.D
-			m_fsr = u16(m_op[0].value);
+			
+			m_fsr = m_op[0].value >> 16;
 
 			switch (m_fsr & FSR_RM)
 			{
@@ -410,7 +416,7 @@ void ns32081_device_base::execute()
 			// SFSR dest
 			//      gen
 			//      write.D
-			m_op[2].value = fsr;
+			m_op[2].value = unmasked_fsr << 16;
 
 			m_tcy = 13;
 			break;
