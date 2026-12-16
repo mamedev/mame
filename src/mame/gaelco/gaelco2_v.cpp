@@ -367,7 +367,7 @@ void gaelco2_state::draw_sprites(screen_device &screen, bitmap_ind16 &bitmap, co
 					// for each x,y of the sprite, fetch the sprite data
 					const u16 data5 = buffered_spriteram16[((data4 / 2) + (y * xsize + x)) & 0x7fff];
 					const u32 number = ((data & 0x1ff) << 10) + (data5 & 0x0fff);
-					const u32 color = ((data >> 9) & 0x7f) + ((data5 >> 12) & 0x0f);
+					const u8 color = (((data >> 9) & 0x7f) + ((data5 >> 12) & 0x0f)) & 0x7f; // 7-bit adder, carry discarded
 					const bool color_effect = m_dual_monitor ? ((color & 0x3f) == 0x3f) : (color == 0x7f);
 
 					const int ex = xflip ? (xsize - 1 - x) : x;
