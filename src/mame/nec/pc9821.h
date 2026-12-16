@@ -76,6 +76,7 @@ private:
 
 		bool first_process_w = true;
 		bool first_process_r = true;
+		bool latch_valid = false;
 		uint8_t shift_buffer[64]{};
 		uint32_t shift_cnt = 0;
 	} m_pegc;
