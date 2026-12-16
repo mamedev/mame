@@ -97,8 +97,6 @@ Multi monitor notes:
 #include "emu.h"
 #include "gaelco2.h"
 
-#include "screen.h"
-
 #include <algorithm>
 
 
@@ -192,34 +190,14 @@ void gaelco2_state::vram_w(offs_t offset, u16 data, u16 mem_mask)
 
 }
 
-void gaelco2_state::vblank_irq(int state)
-{
-	if (state)
-		m_maincpu->set_input_line(M68K_IRQ_6, ASSERT_LINE);
-}
-
 void gaelco2_state::vregs_w(offs_t offset, u16 data, u16 mem_mask)
 {
 	const u16 old = m_vregs[offset];
 	if ((offset == 0) && !m_dual_monitor && ((old ^ data) & mem_mask & 0x0080))
-	{
-		for (screen_device &screen : screen_device_enumerator(*this))
-			screen.update_partial(screen.vpos());
-	}
+		m_screen->update_partial(m_screen->vpos());
 	data = COMBINE_DATA(&m_vregs[offset]);
-	switch (offset)
-	{
-		case 0:
-		case 1:
-			if (((old ^ data) >> 9) & 7) // tilemap ram offset
-			{
-				m_pant[offset]->mark_all_dirty();
-			}
-			break;
-		case 2: // clear video interrupt
-			m_maincpu->set_input_line(M68K_IRQ_6, CLEAR_LINE);
-			break;
-	}
+	if (((old ^ data) >> 9) & 7) // tilemap ram offset
+		m_pant[offset]->mark_all_dirty();
 }
 
 /***************************************************************************
@@ -452,7 +430,7 @@ void gaelco2_state::draw_sprites(screen_device &screen, bitmap_ind16 &bitmap, co
 
 ***************************************************************************/
 
-void gaelco2_state::draw_tilemap(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect, unsigned layer)
+void gaelco2_state::draw_tilemap(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect, u32 layer)
 {
 	// dual monitor intro scenes align better with 0x13, but its test screen is definitely 0x14
 	const int xoff = layer ? 0x10 : 0x14;
@@ -462,7 +440,7 @@ void gaelco2_state::draw_tilemap(screen_device &screen, bitmap_ind16 &bitmap, co
 	const bool step_up = BIT(m_vregs[layer], 14);
 	const u16 scrollx = m_videoram[(0x2802 / 2) + (layer * 2)];
 
-	// TODO: the chip loads the line counter in vblank, but each partial update restarts it from the current registers
+	// FIXME: latch the line counters at vblank instead of restarting them from the current registers on each partial update
 	// tilemap line for the first scanline, stepped once from the y scroll register
 	int line = m_videoram[(0x2800 / 2) + (layer * 2)] + (step_up ? -1 : 1);
 
@@ -475,13 +453,14 @@ void gaelco2_state::draw_tilemap(screen_device &screen, bitmap_ind16 &bitmap, co
 		return;
 	}
 
+	rectangle clip = cliprect;
 	for (int y = 0; y <= cliprect.bottom(); y++)
 	{
 		line &= 0x1ff;
 		const u16 entry = linescroll_en ? linescroll[line] : scrollx;
 		if (y >= cliprect.top())
 		{
-			const rectangle clip(cliprect.left(), cliprect.right(), y, y);
+			clip.sety(y, y);
 			m_pant[layer]->set_scrollx(0, (entry + xoff) & 0x3ff);
 			m_pant[layer]->set_scrolly(0, (line - y) & 0x1ff);
 			m_pant[layer]->draw(screen, bitmap, clip, 0, 0);
