@@ -1229,7 +1229,6 @@ TIMER_DEVICE_CALLBACK_MEMBER(apple2gs_state::apple2_vgc)
 			// trigger the interrupt if enabled
 			if (m_vgcint & VGCINT_SCANLINEEN)
 			{
-				m_vgcint |= VGCINT_ANYVGCINT;
 				raise_irq(IRQS_SCAN);
 			}
 		}
@@ -1245,7 +1244,6 @@ void apple2gs_state::rtc_vgc(int cko)
 		m_vgcint |= VGCINT_SECOND;
 		if (m_vgcint & VGCINT_SECONDENABLE)
 		{
-			m_vgcint |= VGCINT_ANYVGCINT;
 			raise_irq(IRQS_SECOND);
 		}
 	}
@@ -1679,10 +1677,6 @@ void apple2gs_state::clear_vgcint(u8 data)
 		m_vgcint &= ~VGCINT_SCANLINE;
 		lower_irq(IRQS_SCAN);
 	}
-	if (!(m_vgcint & (VGCINT_SECOND | VGCINT_SCANLINE)))
-	{
-		m_vgcint &= ~VGCINT_ANYVGCINT;
-	}
 }
 
 u8 apple2gs_state::c000_r(offs_t offset)
@@ -1773,7 +1767,8 @@ u8 apple2gs_state::c000_r(offs_t offset)
 			return m_video->get_GS_textcol();
 
 		case 0x23:  // VGCINT
-			return m_vgcint;
+			// bit 7 is the VGC's interrupt output
+			return (m_vgcint & 0x7f) | ((m_irqmask & ((1 << IRQS_SCAN) | (1 << IRQS_SECOND))) ? VGCINT_ANYVGCINT : 0);
 
 		case 0x24:  // MOUSEDATA
 			return keyglu_816_read(GLU_MOUSEX);
@@ -2084,16 +2079,18 @@ void apple2gs_state::c000_w(offs_t offset, u8 data)
 			break;
 
 		case 0x23:  // VGCINT
-			// clearing enable bits may clear VGCINT_ANYVGCINT
-			// but it does not clear VGCINT status bits or lower IRQs
-			if (!((m_vgcint &   (VGCINT_SECOND | VGCINT_SCANLINE))
-				& (data & (VGCINT_SECONDENABLE | VGCINT_SCANLINEEN))))
-			{
-				m_vgcint &= ~(VGCINT_ANYVGCINT);
-			}
-
-			m_vgcint &= 0xf0;
+			// clearing an enable bit drops that source's interrupt but not its status bit
+			// (the ROM self-test's handlers only clear the enables)
+			m_vgcint &= 0x70;
 			m_vgcint |= (data & 0x07);
+			if (!(data & VGCINT_SECONDENABLE))
+			{
+				lower_irq(IRQS_SECOND);
+			}
+			if (!(data & VGCINT_SCANLINEEN))
+			{
+				lower_irq(IRQS_SCAN);
+			}
 			//printf("%02x to VGCINT, now %02x\n", data, m_vgcint);
 			break;
 
