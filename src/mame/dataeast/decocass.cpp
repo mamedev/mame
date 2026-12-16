@@ -18,6 +18,9 @@ One DE-0070C-0 BIO-3 pcb with an analog ADC0908 8-bit adc.
 One DE-0066B-0 card rack board that the other three boards plug into.
 This boardset has two versions: MD, known as "shokase" in Japan, and MT, known as "daikase",
 which is using bigger data tapes. (MT was only sold in Japan, not emulated yet)
+Photos of MT sets (Pro Golf, Burnin' Rubber) show a cassette that looks like a regular audio cassette,
+about the same size as the dongle, and labels numbered DT-2xxx / DP-2xxx (DT-2130, DT-227).
+The small MD cassettes are about half the length of the dongle and are numbered DT-1xxx / DP-1xxx (DT-1130, DT-127).
 
 **** Later boardset: (1984 onward, schematic is dated October 1983) ****
 
@@ -1516,6 +1519,7 @@ ROM_END
 
 /* 13 */
 /* Photo of Dongle shows DP-1130B (the "B" is in a separate white box then the DP-1130 label) */
+/* Photo of a Japanese MT set shows Dongle DP-2130 (the white box is empty) with Cassette DT-2130 1A (the "1A" is in a separate white box). Big (MT) cassette, not dumped */
 ROM_START( cprogolf ) // version 9-B-0
 	DECOCASS_BIOS_B_ROMS
 
@@ -1695,6 +1699,7 @@ ROM_END
 /* 22 Pro Tennis */
 /* Photo of a Japanese set shows Dongle DP-122A with Cassette DT-1221A (the "1A" is in a separate white box then the DT-122 label, the digit looks like a 1) */
 /* Small (MD) cassette, about half the length of the dongle. The Japanese cassette here is DT-1222A, so the 1A version is not dumped */
+/* Photo of another Japanese set shows Dongle DP-122A with a Cassette that looks like DT-1222A, same small cassette. The box says game number 22 */
 ROM_START( cptennis )
 	DECOCASS_BIOS_B_ROMS
 
@@ -1765,6 +1770,9 @@ ROM_START( chamburger ) // version 0-A-0
 ROM_END
 
 /* 27 Burnin' Rubber / Bump 'n' Jump */
+/* Photo of a Japanese set shows Dongle DP-127A (c)1982 with Cassette DT-127 and "A" in the box (the digit before it can't be read). Small (MD) cassette, about half the length of the dongle */
+/* Photo of a Japanese MT set shows Dongle DP-227A (c)1982 with Cassette DT-227A. Big (MT) cassette, about the same size as the dongle, not dumped */
+/* The box of both says game number 27 */
 /* Photo of Dongle shows DP-127B with Cassette DT-1275B (the "5B" is in a separate white box then the DT-127 label), both labels say Bump 'n' Jump. Small (MD) cassette, about half the length of the dongle */
 ROM_START( cburnrub )
 	DECOCASS_BIOS_B_ROMS
@@ -1800,7 +1808,7 @@ ROM_START( cburnrubj )
 	DECOCASS_BIOS_A_ROMS
 
 	ROM_REGION( 0x01000, "dongle", 0 )    /* dongle data */
-	ROM_LOAD( "dp-127_b.pro",   0x0000, 0x1000, CRC(9f396832) SHA1(0e302fd094474ac792882948a018c73ce76e0759) )
+	ROM_LOAD( "dp-127_a.pro",   0x0000, 0x1000, CRC(9f396832) SHA1(0e302fd094474ac792882948a018c73ce76e0759) )
 
 	ROM_REGION( 0x10000, "cassette", 0 )      /* (max) 64k for cassette image */
 	ROM_LOAD( "dt-1271-a-0.bin",   0x0000, 0x7800, CRC(6bd0adab) SHA1(4c536991e4ec6cbdf4b74497dae9f0dba17ebb95) )
@@ -1906,6 +1914,7 @@ ROM_END
 
 /* 33 Pro Soccer */
 /* Photo of Cassette shows DT-1333B (the "3B" is in a separate white box then the DT-133 label). No dongle in the photo to compare the size */
+/* Photo of a Japanese set shows Dongle DP-133A (c)1983 with Cassette DT-133 and "A" in the box. Small (MD) cassette, about half the length of the dongle. The box says game number 33 */
 ROM_START( cpsoccer )
 	DECOCASS_BIOS_B_ROMS
 
