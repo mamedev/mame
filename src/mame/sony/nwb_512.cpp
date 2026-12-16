@@ -26,9 +26,6 @@
  * TODO:
  *   - Add NEWS I/O Bus slot and convert this to it instead of regular device
  *   - Cycle-accurate timing (especially for fb->fb copies and status bits)
- *   - Interrupt support for CPU-only models (iopboot, mrx, and the monitor don't use them because they have the free cycles to poll)
- *   - Refactoring for multiplanar framebuffer support (NWB-225A color framebuffer, etc.). The implementation uses the same raster operation controller,
- *     so the eventual drivers for those (when ROM dumps and board pictures are available) will be able to share code with the NWB-512.
  *   - Determine dimming amounts from real hardware
  */
 
@@ -52,8 +49,8 @@ namespace
 constexpr uint8_t NWB512_STATUS_BASE = 0x20;
 } // namespace
 
-nwb_512_device::nwb_512_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>(mconfig, NWB_512, tag, owner, clock, 2048, 2048, NWB512_STATUS_BASE),
-																											 m_nwp_512d(*this, "nwp_512d")
+nwb_512_device::nwb_512_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) : news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>(mconfig, NWB_512, tag, owner, clock, 2048, 2048, NWB512_STATUS_BASE),
+																												  m_nwp_512d(*this, "nwp_512d")
 {
 }
 
@@ -90,7 +87,7 @@ void nwb_512_device::device_add_mconfig(machine_config &config)
 	m_nwp_512d->screen_vblank().set(FUNC(nwb_512_device::on_vsync_changed)); // Until timing circuits are emulated, tie this to the screen's vblank callback
 }
 
-u32 nwb_512_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
+uint32_t nwb_512_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
 	const rgb_t white = current_dim_color();
 	const rgb_t black = rgb_t::black();

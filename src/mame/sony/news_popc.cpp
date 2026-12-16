@@ -2,19 +2,17 @@
 // copyright-holders:Brice Onken
 
 /*
- * Sony popNEWS Color Framebuffer + NWP-515 15" Color CRT Monitor
+ * Sony NEWS/popNEWS POP-COLOR Framebuffer + NWP-515 15" Color CRT Monitor
  *
  * TODO: update below
  * The NWB-512 is a NEWS expansion card (board DSC-001) that provides a single-plane monochrome output at 816x1024
  * resolution. It has hardware-accelerated graphics, provided by the Sony CXD1029 raster operation controller, and pairs
  * with the NWP-512D 15" monochrome CRT display.
  *
- * This expansion card supports the following NEWS workstations:
- *  - All NWS-800/900 machines
- *  - NWS-1410/1510
- *  - PWS-1630
- *  - All NWS-1700/1800/1900 machines
- *  - All NWS-3800 machines
+ * This expansion card supports at least the following NEWS workstations:
+ *  - NWS-1460
+ *  - NWS-1530/80
+ *  - PWS-1560
  *
  * Sources:
  *  - http://bitsavers.org/pdf/sony/news/1580/9-974-300-11_NWS-1510_1530_1580_EK_Model_Service_Manual_1989.pdf
@@ -22,10 +20,10 @@
  *
  * TODO:
  *   - Cycle-accurate timing (especially for fb->fb copies and status bits)
- *   - Interrupt support for CPU-only models (iopboot, mrx, and the monitor don't use them because they have the free cycles to poll)
- *   - Refactoring for multiplanar framebuffer support (NWB-225A color framebuffer, etc.). The implementation uses the same raster operation controller,
- *     so the eventual drivers for those (when ROM dumps and board pictures are available) will be able to share code with the NWB-512.
- *   - Emulate DIP switches that set the address range
+ *   - Emulate the DIP switches that set the address range.
+ *   - ROP Mask mode
+ *   - CONTM
+ *   - Convert to NEWS I/O bus slot interface
  */
 
 #include "emu.h"
@@ -41,19 +39,20 @@
 
 #include <array>
 
-DEFINE_DEVICE_TYPE(NEWS_POPC, news_popc_device, "popc", "Sony popNEWS Color Framebuffer")
+DEFINE_DEVICE_TYPE(NEWS_POPC, news_popc_device, "news_popc", "Sony POP-COLOR framebuffer")
 
 namespace
 {
 // According to the doc, bit 6 = 1 means color framebuffer, but the kernel and ROM expect bit 7 to be 1 as well.
+// It is a floating LS541 input pin in the schematic, which means it will (more or less) always return 1.
 // Bit 5, version, is 0 for DSC-008
-constexpr uint8_t DSC008_STATUS_BASE = 0xc0;
+constexpr uint8_t POPCOLOR_STATUS_BASE = 0xc0;
 } // namespace
 
-news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) : news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>(mconfig, NEWS_POPC, tag, owner, clock, 1024, 1024, 2048, DSC008_STATUS_BASE),
-																												 m_nwp_515(*this, "nwp_515"),
-																												 m_ramdac(*this, "ramdac"),
-																												 m_crtc(*this, "crtc")
+news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) : news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>(mconfig, NEWS_POPC, tag, owner, clock, 1024, 1024, POPCOLOR_STATUS_BASE),
+																													  m_nwp_515(*this, "nwp_515"),
+																													  m_ramdac(*this, "ramdac"),
+																													  m_crtc(*this, "crtc")
 {
 	set_kanji_rom("krom");
 }
@@ -89,7 +88,7 @@ void news_popc_device::device_add_mconfig(machine_config &config)
 	m_crtc->set_show_border_area(false);
 }
 
-u32 news_popc_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
+uint32_t news_popc_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
 	for (int y = cliprect.top(); y <= cliprect.bottom(); ++y)
 	{
@@ -184,7 +183,7 @@ uint16_t news_popc_device::rop_config_r(offs_t offset, uint16_t mem_mask)
 	check_mem_mask(mem_mask);
 	if (!m_state.enabled())
 	{
-		logerror("%s rop_config_w: framebuffer not enabled\n", machine().describe_context());
+		logerror("%s rop_config_r: framebuffer not enabled\n", machine().describe_context());
 		return 0;
 	}
 
@@ -232,9 +231,8 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 	const uint8_t target_plane = BIT(offset, 1, 3);
 	switch (target_register)
 	{
-	case 0x0: // Read Plane Register
-		// Based on the schematic, both reads and writes most likely write the "Read Plane Register" mentioned in section 3-9-8.
-		m_state.read_plane_register = data & 0x7; // target_plane
+	case 0x0: // Read Plane Register (for inter-plane copies)
+		m_state.read_plane_register = data & 0x7;
 		LOGMASKED(LOG_ROP, "\tset read plane register -> 0x%x\n", m_state.read_plane_register);
 		break;
 	case 0x1: // ROP Function
@@ -251,7 +249,7 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 	case 0x3: // Command Port
 	{
 		m_state.pixel_mode = !BIT(data, 0);
-		// TODO: does bit 2, XEDR, need any special handling? (0 = HD BUS, 1 = Framebuffer, but the operation may be enough to distinguish them)
+		m_state.xedr = BIT(data, 1);
 		m_state.x_direction = BIT(data, 2); // Copy/PCopy modes only
 		m_state.y_direction = BIT(data, 3); // Copy/PCopy modes only
 		m_state.mask_active = BIT(data, 4); // Copy/PCopy/HWrite modes only
@@ -307,7 +305,7 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 		}
 		break;
 	case 0x6: // Write Plane Register
-	case 0x7: // Write Plane Register (DSC-008 driver writes to 0x6, but manual states 0x7 is the register)
+	case 0x7: // Write Plane Register (POP-COLOR driver writes to 0x6, but manual states 0x7 is the register)
 	{
 		const uint8_t mask = data & 0xff;
 		m_state.plane_mask = mask;
@@ -323,10 +321,9 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 
 ROM_START(news_popc)
 // 2 x HN62321BP (128K x 8-bit mask ROM)
-// TODO (reminder): indent ROM_LOAD back, leaving for now to be able to run autoformatter
-ROM_REGION16_BE(0x40000, "krom", ROMREGION_ERASEFF)
-ROM_LOAD16_BYTE("aa1.ic14", 0x00000, 0x20000, CRC(db274954) SHA1(4bc9b8a862ce9bdbf43c70f84921253876e21e58))
-ROM_LOAD16_BYTE("aa2.ic15", 0x00001, 0x20000, CRC(0d7686c7) SHA1(b0be18166b4690518e6a11ea194cc1c7a1ea6347))
+ROM_REGION16_BE(0x40000, "krom", 0)
+	ROM_LOAD16_BYTE("hn62321bp-aa1.ic14", 0x00000, 0x20000, CRC(db274954) SHA1(4bc9b8a862ce9bdbf43c70f84921253876e21e58))
+	ROM_LOAD16_BYTE("hn62321bp-aa2.ic15", 0x00001, 0x20000, CRC(0d7686c7) SHA1(b0be18166b4690518e6a11ea194cc1c7a1ea6347))
 ROM_END
 
 const tiny_rom_entry *news_popc_device::device_rom_region() const

@@ -21,7 +21,7 @@ public:
 	{
 	}
 
-	news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
+	news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 	void map(address_map &map) ATTR_COLD;
 
@@ -37,7 +37,7 @@ private:
 	required_device<bt458_device> m_ramdac;
 	required_device<hd6345_device> m_crtc;
 
-	u32 screen_update(screen_device &screen, bitmap_rgb32 &bitmap, rectangle const &cliprect);
+	uint32_t screen_update(screen_device &screen, bitmap_rgb32 &bitmap, rectangle const &cliprect);
 
 	// Register read/write ports
 	void destination_w(offs_t offset, uint16_t data, uint16_t mem_mask);

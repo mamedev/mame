@@ -38,6 +38,12 @@
 #define VERBOSE 0
 #include "logmacro.h"
 
+namespace
+{
+	constexpr uint16_t KROM_SELECT = 0x800; // Y[11] is used as the ROM select line
+	constexpr uint16_t KROM_Y_MASK = 0x7ff; // Y bits that reach the ROM (Y[10:0] -> MA[16:6])
+}
+
 template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
 {
@@ -311,7 +317,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 		return;
 	}
 
-	if (m_state.pixel_mode)
+	if (is_sblt() && m_state.pixel_mode) // CXD1029 handles pixels as an ongoing operation instead
 	{
 		// pixel mode operations run immediately. If there is a pixel-mode fb->fb or plane->fb copy,
 		// this doesn't cover that case. The hardware might allow this even if NEWS-OS doesn't use it.
@@ -674,14 +680,15 @@ void news_cxd1029_family_device<Engine, PlaneCount>::update_irq()
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
-uint16_t news_cxd1029_family_device<Engine, PlaneCount>::coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool rom)
+uint16_t news_cxd1029_family_device<Engine, PlaneCount>::coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool source)
 {
-	// On WSC-SBLT cards, ROM is mapped above the framebuffer region, so if Y is greater than Y_MAX, that means ROM is the target
-	if (is_sblt() && m_state.kanji_rom_enabled() && y > Y_MAX)
+	// On WSC-SBLT cards, ROM is mapped above the framebuffer region starting at KROM_SELECT (0x800).
+	if (is_sblt() && source && m_state.kanji_rom_enabled() && (y & KROM_SELECT) && !m_state.xedr)
 	{
+		// Note: the math here assumes the SBLT's coordinate widths. If later cards use a similar engine but use bits above X[9], this will need to be made generic.
 		// The address lines to the HN62321BPs are swizzled to transform from the framebuffer coordinates to ROM coordinates on the fly
 		// M/A16-10 map directly. MA* comes from the uPD65013G (already works in word offsets). RA1 -> MA0...RA17 -> MA16.
-		const uint32_t fb_word_offset = ((y & ROM_Y_MASK) << 6) | ((x & X_MASK) >> 4);
+		const uint32_t fb_word_offset = ((y & KROM_Y_MASK) << 6) | ((x & X_MASK) >> 4);
 
 		uint32_t rom_offset = fb_word_offset & 0x1fc00; // Preserve A16-10
 		rom_offset |= (fb_word_offset & 0x3f) << 4;     // Move MA5-0 to A9-4

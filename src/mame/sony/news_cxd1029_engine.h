@@ -37,8 +37,6 @@ protected:
 	const uint16_t X_MASK;
 	const uint16_t Y_MAX;
 	const uint16_t Y_MASK;
-	const uint16_t ROM_Y_MAX; // Max Y coordinate of ROM region
-	const uint16_t ROM_Y_MASK;
 
 	const uint8_t STATUS_BASE;
 
@@ -46,10 +44,9 @@ protected:
 	bool m_irq_state = false;
 
 	memory_share_array_creator<uint16_t, PlaneCount> m_vram;
-	optional_region_ptr<u16> m_kanji_rom;
+	optional_region_ptr<uint16_t> m_kanji_rom;
 
-	// ROCC state
-	struct state
+	struct rocc_state // TODO: sort members
 	{
 		// Registers
 		uint16_t ctrl = 0;
@@ -79,9 +76,9 @@ protected:
 		bool req = false;  // FB executing op
 		bool exec = false; // FB executing command
 
-		bool vsync = false;            // VSync active
-		bool vsync_irq = false;        // VSync IRQ triggered
-		bool command_irq = false;      // Command complete IRQ triggered (triggered on exec falling edge)
+		bool vsync = false;       // VSync active
+		bool vsync_irq = false;   // VSync IRQ triggered
+		bool command_irq = false; // Command complete IRQ triggered (triggered on exec falling edge)
 
 		// Configuration flags
 		bool x_direction = false; // true = left -> right
@@ -90,6 +87,7 @@ protected:
 		bool fb_read = false;
 		bool fb_write = false;
 		bool pixel_mode = false;
+		bool xedr = false; // 0 = HD BUS (ROM, host, or another plane), 1 = Framebuffer (Use internal shift register)
 
 		// WSC-SBLT family-specific configuration flags
 		bool mask_active = false; // TODO: change to per-word mask
@@ -104,7 +102,7 @@ protected:
 		uint16_t dest_words_left = 0;
 		uint16_t mask1 = 0;
 		uint16_t mask2 = 0;
-		uint16_t pixel_data;
+		uint16_t pixel_data = 0;
 		bool prime = false; // /PRED - when src phase > dst phase, there are two source words needed to get/set first dst/src (or one source word that needs to be shifted for alignment purposes)
 		bool prime_pending = false;
 		std::array<uint16_t, PlaneCount> carry = {}; // leftover bits after shifting
@@ -196,27 +194,21 @@ protected:
 	static constexpr std::array RASTER_OPS = {
 			"~S", "~(S | D)", "~S & D", "0", "~(S & D)", "~D", "S ^ D", "S & ~D", "~S | D", "~(S ^ D)", "D", "S & D", "1", "S | ~D", "S | D", "S"};
 
-	news_cxd1029_family_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, uint16_t x_max, uint16_t y_max, uint8_t status_base) : news_cxd1029_family_device(mconfig, type, tag, owner, clock, x_max, y_max, 0, status_base)
-	{
-	}
-
-	news_cxd1029_family_device(const machine_config &mconfig, device_type type,
-			const char *tag, device_t *owner, uint32_t clock, uint16_t x_max, uint16_t y_max, uint16_t rom_y_max, uint8_t status_base) : device_t(mconfig, type, tag, owner, clock),
-																																		 X_MAX(x_max),
-																																		 X_MASK(x_max - 1),
-																																		 Y_MAX(y_max),
-																																		 Y_MASK(y_max - 1),
-																																		 ROM_Y_MAX(rom_y_max),
-																																		 ROM_Y_MASK(is_sblt() ? rom_y_max - 1 : 0),
-																																		 STATUS_BASE(status_base),
-																																		 m_irq(*this),
-																																		 // X_MAX * Y_MAX = total pixels per plane, divided by 8 bits/pix per byte gives plane size in bytes
-																																		 m_vram(*this, "vramp%u", 0U, X_MAX * Y_MAX / 8U, ENDIANNESS_BIG),
-																																		 m_kanji_rom(*this, finder_base::DUMMY_TAG)
+	news_cxd1029_family_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, uint16_t x_max, uint16_t y_max, uint8_t status_base)
+		: device_t(mconfig, type, tag, owner, clock),
+		  X_MAX(x_max),
+		  X_MASK(x_max - 1),
+		  Y_MAX(y_max),
+		  Y_MASK(y_max - 1),
+		  STATUS_BASE(status_base),
+		  m_irq(*this),
+		  // X_MAX * Y_MAX = total pixels per plane, divided by 8 bits/pix per byte gives plane size in bytes
+		  m_vram(*this, "vramp%u", 0U, X_MAX * Y_MAX / 8U, ENDIANNESS_BIG),
+		  m_kanji_rom(*this, finder_base::DUMMY_TAG)
 	{
 		// Some of the math used by this class assumes X_MAX and Y_MAX are powers of two.
 		// This works for all NEWS framebuffer sizes I am aware of.
-		assert(std::has_single_bit(x_max) && std::has_single_bit(y_max) && (!is_sblt() || std::has_single_bit(rom_y_max)));
+		assert(std::has_single_bit(x_max) && std::has_single_bit(y_max));
 	}
 
 	template <typename T>
@@ -241,7 +233,7 @@ protected:
 	virtual void reset_state();
 	void check_mem_mask(uint16_t mem_mask);
 	void check_operation_start(offs_t offset);
-	uint16_t coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool rom = false);
+	uint16_t coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool source = false);
 	uint16_t execute_rop(uint8_t opcode, uint16_t source, uint16_t destination);
 	uint16_t shift(plane_id plane, uint16_t data);
 	void rop(plane_id plane, uint16_t source);
@@ -279,14 +271,15 @@ protected:
 	// Extracts the X address from the data provided to an FB write
 	constexpr uint16_t x_address(uint16_t data)
 	{
-		// When X is supplied, it is in D11-D0. (the manual sometimes excludes D11 unlike the 2048 NWB-512 does, sometimes not)
+		// When X is supplied, it is in D11-D0
 		return data & 0xfff;
 	}
 
 	// Extracts the Y address from the address provided to an FB write
 	constexpr uint16_t y_address(uint16_t data) // word offset
 	{
-		return data & 0xfff; // When Y is supplied, it is in A12-A1
+		// When Y is supplied, it is in A12-A1
+		return data & 0xfff;
 	}
 
 	// True if address written specifies that the write should also load the shift
