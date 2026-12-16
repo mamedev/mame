@@ -14,20 +14,19 @@
 
   The code is 8K, in two 2732 EPROMs.  These use both ROM sockets on
   the board: the bottom socket (U422 on an H19, U437 on the newer H19A)
-  holds 0x0000-0x0fff, and the top socket (U423 on an H19, U436 on an
-  H19A) holds 0x1000-0x1fff.  Jumpers on the board are changed so both
-  sockets take 2732s and the ROM select is split on A12.  A13 is not
-  decoded, so the pair repeats at 0x2000-0x3fff.  Scratchpad RAM, video
-  RAM, I/O ports, the font ROM and the keyboard encoder ROM are all
-  stock.
+  holds ROM 1 at 0x0000-0x0fff, and the top socket (U423 on an H19, U436
+  on an H19A) holds ROM 2 at 0x1000-0x1fff.  Jumpers on the board are
+  changed so both sockets take 2732s and the ROM select is split on A12.
+  A13 is not decoded, so the pair repeats at 0x2000-0x3fff.  Scratchpad
+  RAM, video RAM, I/O ports, the font ROM and the keyboard encoder ROM
+  are all stock.
 
   Each terminal's ROM 2 was programmed with its own 6-digit PSU serial
   number in the last 6 bytes (0x1ffa-0x1fff), which the terminal sends
   as its answerback.  The image here has the default "000000".
 
-  The current ROM images were made from the assembler's Intel hex output, with
-  unused bytes filled with 0xff, not dumped from actual EPROMs, so flagged
-  with BAD_DUMP.
+  The ROM images were built from the assembler's Intel hex output (unused
+  bytes filled with 0xff), not dumped from EPROMs.
 
   The DEC special graphics character set is shown using glyphs from the
   stock H19 font, so some characters are approximations.
@@ -57,6 +56,7 @@ protected:
 	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 
+private:
 	void mem_map(address_map &map) ATTR_COLD;
 };
 
@@ -122,8 +122,8 @@ INPUT_PORTS_END
 ROM_START( v19 )
 	ROM_REGION( 0x2000, "maincpu", ROMREGION_ERASEFF )
 	// V19 code, built from the assembler's Intel hex file
-	ROM_LOAD( "2732_h19_v19_lo.u437",             0x0000, 0x1000, BAD_DUMP CRC(83a1da63) SHA1(5a63a4d9465bc4441b141a90a0bc9c3840921ee0))
-	ROM_LOAD( "2732_h19_v19_hi.u436",             0x1000, 0x1000, BAD_DUMP CRC(c4d5e329) SHA1(9db6e50feccf1eae901210cc2c73544130c837b7))
+	ROM_LOAD( "2732_h19_v19_rom1.u437",           0x0000, 0x1000, BAD_DUMP CRC(83a1da63) SHA1(5a63a4d9465bc4441b141a90a0bc9c3840921ee0))
+	ROM_LOAD( "2732_h19_v19_rom2.u436",           0x1000, 0x1000, BAD_DUMP CRC(c4d5e329) SHA1(9db6e50feccf1eae901210cc2c73544130c837b7))
 
 	// Original font
 	ROM_REGION( 0x0800, "chargen", 0 )
