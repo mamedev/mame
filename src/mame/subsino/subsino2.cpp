@@ -4408,7 +4408,7 @@ ROM_END
 
 ROM_START( bigboss )
 	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
-	ROM_LOAD( "sp002_6433044a3ff.u16",     0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
+	ROM_LOAD( "sp002_6433044a63f.u16",     0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
 	ROM_LOAD( "big_boss_alpha_1_v108.u21", 0x080000, 0x040000, CRC(6fe041bd) SHA1(40d535978f5537e90f53bc4003fb3e7cb165b913) )
 	ROM_RELOAD(                            0x0c0000, 0x040000 )
 
@@ -4424,9 +4424,9 @@ ROM_START( bigboss )
 ROM_END
 
 // 董事长 (Dǒngshìzhǎng)
-ROM_START( dongshiz ) // default password is all bet
+ROM_START( dongshiz212 ) // default password is all bet
 	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
-	ROM_LOAD( "sp002_6433044a3ff.u16",   0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
+	ROM_LOAD( "sp002_6433044a63f.u16",   0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
 	ROM_LOAD( "mrboss_china_1_v212.u21", 0x080000, 0x040000, CRC(6148ea97) SHA1(7231b470b6279315e94f26ea7729340854f339a7) )
 	ROM_RELOAD(                          0x0c0000, 0x040000 )
 
@@ -4443,10 +4443,31 @@ ROM_START( dongshiz ) // default password is all bet
 	ROM_FILL(              0x27, 0x01, 0x1d ) // return expected checksum for now
 ROM_END
 
+// 董事长 (Dǒngshìzhǎng)
+// weirdly says v415 on program ROM label but shows W200 in test mode
+// also one of the GFX ROMs shows has a v416 label and the other v616
+ROM_START( dongshizw200 ) // default password is all bet
+	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
+	ROM_LOAD( "sp002_6433044a63f.u16",       0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
+	ROM_LOAD( "mr_boss_nt_china_1_v415.u21", 0x080000, 0x080000, CRC(96d5796b) SHA1(4f93ac6305defd977003fe4393043877bc0add0d) ) // 1xxxxxxxxxxxxxxxxxx = 0xFF
+
+	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_LOAD16_BYTE( "mr_boss_nt_china_3_v416.u43", 0x000000, 0x200000, CRC(4786cdf4) SHA1(ecc9ac4cc0e8e112cdcda89a9897a7f0ececc347) )
+	ROM_LOAD16_BYTE( "mr_boss_nt_china_4_v616.u44", 0x000001, 0x200000, CRC(62115b97) SHA1(19cf67763ead5fa3045c00edc9602d2620784c5f) )
+
+	ROM_REGION( 0x100000, "ss9x04", 0 )
+	ROM_LOAD( "mr_boss_nt_china_2_v416.u9", 0x000000, 0x100000, CRC(07b95872) SHA1(dc7e0629ebd446e2e5467566075a29362134b2e2) )
+
+	ROM_REGION( 0x28, "eeprom", 0 )
+	ROM_LOAD( "ds2430.u3", 0x00, 0x28, BAD_DUMP CRC(b653cf03) SHA1(6b64dbe6c58a38b63ce7971964f2f8cafd19844e) ) // the '64-bit registration number' (0x20-0x27) is all 0xff
+	ROM_FILL(              0x20, 0x01, 0x14 ) // return correct device ID for now
+	ROM_FILL(              0x27, 0x01, 0x1d ) // return expected checksum for now
+ROM_END
+
 // 西部王 (Xībù Wáng). SG 003 PCB, H8/3044 covered by a sticker
 ROM_START( wwwest )
 	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
-	ROM_LOAD( "sp002_6433044a3ff.u16", 0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) ) // not dumped for this set, program boot checksum uses the same polynomial as bigboss
+	ROM_LOAD( "sp002_6433044a63f.u16", 0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
 	ROM_LOAD( "02.u21",                0x080000, 0x040000, CRC(60bfd822) SHA1(28c03e3946f7371edabcb48efc0d8901636a0862) )
 	ROM_RELOAD(                        0x0c0000, 0x040000 )
 
@@ -4542,7 +4563,8 @@ GAME( 200?, treamary,    0,        bishjan,  bishjan,  subsino2_state, empty_ini
 GAME( 200?, goldenti,    0,        humlan,   queenbee, subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Golden Treasure Island (Ver. Alpha 100)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
 GAME( 2005, bigboss,     0,        new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Big Boss (Ver. Alpha 208)",             MACHINE_NOT_WORKING ) // needs I/O checking
-GAME( 2005, dongshiz,    bigboss,  new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",        MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2005, dongshiz212, bigboss,  new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",        MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2005, dongshizw200,bigboss,  new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. W200)",       MACHINE_NOT_WORKING ) // needs I/O checking
 
 GAME( 2007, wwwest,      0,        new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Xibu Wang (China, Ver. 107)",           MACHINE_NOT_WORKING ) // needs I/O checking
 

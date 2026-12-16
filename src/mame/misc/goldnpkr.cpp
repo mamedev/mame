@@ -16545,8 +16545,8 @@ ROM_START( goldpnew )
 	ROM_COPY( "gfxpool", 0x3800, 0x0800, 0x0800 ) // src-dest-size (data)
 	ROM_COPY( "gfxpool", 0x5800, 0x1000, 0x0800 ) // src-dest-size (data)
 
-	ROM_REGION( 0x8000, "unknown", 0 )
-	ROM_LOAD( "06.bin",  0x0000, 0x8000, NO_DUMP )
+	ROM_REGION( 0x10000, "speech", 0 ) // according to the dumper it's a speech ROM, but it contains just 0x100 of data repeated every 0x2000, rest is 0xff padding..
+	ROM_LOAD( "06.bin",  0x00000, 0x10000, CRC(536db7c7) SHA1(c8c0f96fb627d952e39e9fba4facc13c6dd69d73) ) // BADADDR        ---xxxxxxxxxxxxx
 
 	ROM_REGION( 0x0100, "proms", 0 )
 	ROM_LOAD( "tbp24s10n.7d",       0x0000, 0x0100, BAD_DUMP CRC(7f31066b) SHA1(15420780ec6b2870fc4539ec3afe4f0c58eedf12) )
@@ -17404,7 +17404,7 @@ void goldnpkr_state::init_jumboch2()
 
 }
 
-	
+
 } // anonymous namespace
 
 
