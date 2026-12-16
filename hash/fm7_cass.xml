@@ -39,6 +39,19 @@ Titles, serial #s, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="3bikist2">
+		<description>3biki no Kobuta no Daibouken - STEP2</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="3びきの子ぶたの大ぼうけん"/>
+		<info name="usage" value="Type LOADM&quot;&quot;,,R to load"/>				
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="2031090">
+				<rom name="the great adventures of the three little pigs step2 (1983)(honey bee soft)(masaaki kikuta).t77" size="2031090" crc="74c0cc02" sha1="6008b4c508e85ef2e4bc32b045df9736c19cb4c1" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="3dufo">
 		<description>3D UFO</description>
 		<year>1984</year>
@@ -76,6 +89,19 @@ Titles, serial #s, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="amehiois">
+		<description>Ame no Hi wa Ouisogashi</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="雨の日は大忙し"/>
+		<info name="usage" value="Type LOADM&quot;&quot;,,R to load"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="851232">
+				<rom name="ame no hi wa ooisogashi (1983)(hudson soft)(yoshio motosako).t77" size="851232" crc="4ec14b04" sha1="8ba34432f22847eb2be95ecf8efcc9abb262d921" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="amtruck">
 		<description>American Truck</description>
 		<year>1985</year>
@@ -104,6 +130,19 @@ Titles, serial #s, publishers and release dates taken from:
 		<part name="cass2" interface="fm7_cass">
 			<dataarea name="cass" size="4009486">
 				<rom name="anko_b.t77" size="4009486" crc="640ee586" sha1="275456a29cd7017f43c66c5c6eabbcfd760355aa"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="arrange2">
+		<description>Arranger2</description>
+		<year>1984</year>
+		<publisher>富士音響マイコンセンターRAM (FujiOnkyou MicomCenter RAM)</publisher>
+		<info name="alt_title" value="アレンジャーⅡ ~ Arranger II"/>
+		<info name="usage" value="Type LOADM&quot;&quot;,,R to load"/>
+		<part name="cass1" interface="fm7_cass">	
+			<dataarea name="cass" size="3877246">
+				<rom name="arranger ii (1984)(fujionkyo micom center ram)(masaki matsumoto).t77" size="3877246" crc="54201243" sha1="d258dee1b2086276c75accdda312bad0f8d64e8f" />
 			</dataarea>
 		</part>
 	</software>
@@ -326,6 +365,19 @@ Titles, serial #s, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="cannonbl">
+		<description>Cannon Ball</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="キャノンボール"/>
+		<info name="usage" value="Type LOADM&quot;&quot;,,R to load"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="440262">
+				<rom name="cannon ball (1983)(hudson soft)(shinichi nakamoto).t77" size="440262" crc="996a1191" sha1="0d93d451b8104c59488735961d955ea36834a2d6" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="cball" supported="no">
 		<description>Crash Ball</description>
 		<year>1984</year>
@@ -413,6 +465,21 @@ Titles, serial #s, publishers and release dates taken from:
 		<part name="cass1" interface="fm7_cass">
 			<dataarea name="cass" size="987856">
 				<rom name="fli.t77" size="987856" crc="76fe23af" sha1="ec50d145be3eed6b1d1da43c4e6d25e7023784f9"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="conan" supported="no">
+		<description>Conan</description>
+		<year>1986</year>
+		<publisher>コンプティーク (Comptiq)</publisher>
+		<notes><![CDATA[
+Does not load correctly, plus graphics is corrupted
+]]></notes>
+		<info name="alt_title" value="コナン"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="12119158">
+				<rom name="conan (1986)(comptiq)(datasoft)(eric parker)(eric robinson).t77" size="12119158" crc="a0c62bd2" sha1="6c5efedb3bbbd3eae30ef21f0645b57604a83c1f" />
 			</dataarea>
 		</part>
 	</software>
@@ -682,6 +749,19 @@ Titles, serial #s, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="fireresc">
+		<description>Fire Rescue</description>
+		<year>1984</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ファイヤーレスキュー"/>
+		<info name="usage" value="Type LOADM&quot;&quot;,,R to load"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="1012390">
+				<rom name="fire rescue (1984)(hudson soft).t77" size="1012390" crc="1140f89c" sha1="c6b3e7138d8d5c1d6ef7ad9db5e04ea9503b6461" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="flappy">
 		<description>Flappy</description>
 		<year>1984</year>
@@ -867,6 +947,18 @@ Titles, serial #s, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="gundaml2">
+		<description>Mobile Suit Gundam - Lunar 2 no Tatakai</description>
+		<year>1984</year>
+		<publisher>バンダイ (Bandai)</publisher>
+		<info name="alt_title" value="MOBILE SUIT ガンダム ルナ・ツーの戦い"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="1879014">
+				<rom name="mobile suit gundam luna two no tatakai (1984)(bandai).t77" size="1879014" crc="adba5569" sha1="b633593a5d0d59de1bf615a820ec8bd25004479e" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="gunman">
 		<description>Gunman</description>
 		<year>1983</year>
@@ -1036,6 +1128,19 @@ Titles, serial #s, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="jelda">
+		<description>Jelda</description>
+		<year>1984</year>
+		<publisher>キャリーラボ (Carry Lab)</publisher>
+		<info name="alt_title" value="ジェルダ"/>
+		<info name="release" value="198402xx"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="1971824">
+				<rom name="jelda (1984)(carry lab)(zero soft)(hiroto sasaki).t77" size="1971824" crc="42336475" sha1="dab6d925f10ba098e01c626848314895d3adbac0" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="jelda2">
 		<description>Jelda 2</description>
 		<year>1984</year>
@@ -1199,6 +1304,19 @@ Titles, serial #s, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="kumokkun">
+		<description>Kumo no Okkun</description>
+		<year>1985</year>
+		<publisher>アスキー (ASCII)</publisher>
+		<info name="alt_title" value="雲のオッ君"/>
+		<info name="release" value="198509xx"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="973868">
+				<rom name="kumo no o kun (1985)(tecno soft)(otsuka).t77" size="973868" crc="a5cccd4b" sha1="739744bfbc400c5518d78ce1bb75eda7bba2138f" />
+			</dataarea>
+		</part>
+	</software>
+
 <!-- Nothing more than a single-screen version of Mappy... -->
 	<software name="littleg">
 		<description>Little Gang</description>
@@ -1342,6 +1460,31 @@ Titles, serial #s, publishers and release dates taken from:
 		<part name="cass1" interface="fm7_cass">
 			<dataarea name="cass" size="3789260">
 				<rom name="majin.t77" size="3789260" crc="3aa0b3da" sha1="f28e2d3c0eb564c55114e43cc8bd393d499c3454"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="medaka">
+		<description>Medaka no Kyoudai</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="めだかのきょうだい"/>
+		<info name="usage" value="Type LOADM&quot;&quot;,,R to load"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="2471926">
+				<rom name="medaka no kyoudai (1983)(hudson soft)(tv asahi music)(masaaki kikuta).t77" size="2471926" crc="cea347c6" sha1="0791bd2a3ffedba73a19cf770de05fe82551c717" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mockindh">
+		<description>Mock in Dynamite House</description>
+		<year>19??</year>
+		<publisher>オオカド (Ookado)</publisher>
+		<info name="alt_title" value="モックのダイナマイトハウス"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="1279658">
+				<rom name="mock in dynamite house (1983)(ookado)(kazuhiro yunoki).t77" size="1279658" crc="2afd2c4f" sha1="77b13d253e276258ce08000f5528e01a8dabcafe" />
 			</dataarea>
 		</part>
 	</software>
@@ -1576,6 +1719,19 @@ Titles, serial #s, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="policedg">
+		<description>Police Dog</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ポリスドッグ"/>
+		<info name="usage" value="Type LOADM&quot;&quot;,,R to load"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="1584486">
+				<rom name="police dog (1983)(hudson soft)(toshiyuki sasagawa)(isamu hirano).t77" size="1584486" crc="0b7fa05c" sha1="ef7a5f61825bb527b63204ef2abd26c823e809a1" />
+			</dataarea>
+		</part>
+	</software>
+
 	<!-- This dump is missing side B, which contains the FM-8 version of the game -->
 	<software name="portopia">
 		<description>Portopia Renzoku Satsujin Jiken</description>
@@ -1597,6 +1753,19 @@ Titles, serial #s, publishers and release dates taken from:
 		<part name="cass3" interface="fm7_cass">
 			<dataarea name="cass" size="1467646">
 				<rom name="portopia3.t77" size="1467646" crc="0d9ffa8a" sha1="9f31ae89d2f54c9eb8615d73a60156022683e882"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="powfail">
+		<description>Power Fail</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="パワーフェイル"/>
+		<info name="usage" value="Type LOADM&quot;&quot;,,R to load"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="958878">
+				<rom name="power fail (1983)(hudson soft)(fumihiko itagaki).t77" size="958878" crc="17db8ea0" sha1="f872bb430063fc1174505df376cbe3ff968e2824" />
 			</dataarea>
 		</part>
 	</software>
@@ -1689,6 +1858,18 @@ Titles, serial #s, publishers and release dates taken from:
 		<part name="cass1" interface="fm7_cass">
 			<dataarea name="cass" size="1570538">
 				<rom name="push pull ii (1985)(compac).t77" size="1570538" crc="40cd4fcb" sha1="b3919c5b46d4d840b45650ddee1f16c722c1accd"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="rarirapp">
+		<description>Raripappa Yakyuu-dan</description>
+		<year>1984</year>
+		<publisher>HOT・B</publisher>
+		<info name="alt_title" value="ラリパッパ野球団"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="3831588">
+				<rom name="raripappa baseball team (1984)(hot-b)(ga dream)(hidetoshi shimodaira).t77" size="3831588" crc="9a28a3c8" sha1="dd4df8ae33db9f83bb754f145459ada13f5917e1" />
 			</dataarea>
 		</part>
 	</software>
@@ -1811,6 +1992,19 @@ Titles, serial #s, publishers and release dates taken from:
 		<part name="cass3" interface="fm7_cass">
 			<dataarea name="cass" size="34030">
 				<rom name="clear data (side 1).t77" size="34030" crc="bb3ad189" sha1="1a959989704b3616e9e9ea8112595a86e6e2936c"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="seabomb">
+		<description>Sea Bomber</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="シーボンバー"/>
+		<info name="usage" value="Type LOADM&quot;&quot;,,R to load"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="1138678">
+				<rom name="sea bomber (1983)(hudson soft).t77" size="1138678" crc="e6abdfab" sha1="caa741bf78bdc415d57274546b18049223f696d4" />
 			</dataarea>
 		</part>
 	</software>
