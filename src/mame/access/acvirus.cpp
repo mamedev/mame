@@ -106,7 +106,7 @@ public:
 		m_scan(0),
 		m_an_select(0),
 		m_led_pattern(0),
-		m_mdin_bit(false),
+		m_mdin_bit(true),
 		m_encoder_timer(nullptr),
 		m_encoder_pos{ 0, 0, 0, 0, 0 }
 	{ }
@@ -227,7 +227,7 @@ u8 acvirus_state::p1_r()
 
 u8 acvirus_state::p3_r()
 {
-	u8 data = m_mdin_bit ? 0xfe : 0xff; // MIDI in at P3.0
+	u8 data = m_mdin_bit ? 0xff : 0xfe; // MIDI in at P3.0 (RXD)
 	if (m_encoder[0])
 	{
 		// Rack encoder 0: phase A at P3.4 (T0), phase B at P3.5 (T1)
