@@ -35,14 +35,14 @@
 #define LOG_ROP (1U << 2)
 #define LOG_DATA (1U << 3)
 
-#define VERBOSE 0
+#define VERBOSE (0)
 #include "logmacro.h"
 
 namespace
 {
-	constexpr uint16_t KROM_SELECT = 0x800; // Y[11] is used as the ROM select line
-	constexpr uint16_t KROM_Y_MASK = 0x7ff; // Y bits that reach the ROM (Y[10:0] -> MA[16:6])
-}
+constexpr uint16_t KROM_SELECT = 0x800; // Y[11] is used as the ROM select line
+constexpr uint16_t KROM_Y_MASK = 0x7ff; // Y bits that reach the ROM (Y[10:0] -> MA[16:6])
+} // namespace
 
 template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
@@ -317,26 +317,22 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 		return;
 	}
 
-	if (is_sblt() && m_state.pixel_mode) // CXD1029 handles pixels as an ongoing operation instead
+	if (m_state.pixel_mode) // CXD1029 handles pixels as an ongoing operation instead
 	{
-		// pixel mode operations run immediately. If there is a pixel-mode fb->fb or plane->fb copy,
-		// this doesn't cover that case. The hardware might allow this even if NEWS-OS doesn't use it.
-		if (m_state.is_copy() || m_state.is_pcopy())
+		// On SBLT, pixel mode operations run immediately using the pixel/location data written before.
+		// The CXD1029 engine has a separate port for pixel writes that is written to after the
+		// setup process, with the coordinates set by the write instead.
+		if (is_sblt())
 		{
-			fatalerror("pixel copy not implemented"); // TODO: figure out if this is valid
+			if (m_state.is_copy() || m_state.is_pcopy())
+			{
+				fatalerror("pixel copy not implemented"); // TODO: figure out if this is valid
+			}
+
+			pixel_w(m_state.pixel_data);
 		}
 
-		pixel_w(m_state.pixel_data);
 		return;
-	}
-
-	// Adjust source and destination coordinates for the reverse direction if necessary,
-	// because the left edge is always inclusive (right edge exclusive).
-	if (!m_state.x_direction)
-	{
-		--m_state.destination_x;
-		--m_state.source_x;
-		--m_state.limit_x;
 	}
 
 	start_operation();
@@ -552,8 +548,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16
 template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::end_row()
 {
-	m_state.current_destination_x = m_state.destination_x;
-	m_state.current_source_x = m_state.source_x;
+	m_state.current_destination_x = m_state.start_destination_x();
+	m_state.current_source_x = m_state.start_source_x();
 	m_state.advance_dya();
 	m_state.advance_sya();
 	m_state.clear_carry();
@@ -594,12 +590,12 @@ void news_cxd1029_family_device<Engine, PlaneCount>::start_operation()
 	m_state.exec = true;
 
 	// Latch SRXA and DRXA into SXA and DXA
-	m_state.current_destination_x = m_state.destination_x;
-	m_state.current_source_x = m_state.source_x;
+	m_state.current_destination_x = m_state.start_destination_x();
+	m_state.current_source_x = m_state.start_source_x();
 
 	// Compute the phase of the source and destination (used to determine how the shifter is loaded)
-	const uint16_t src_phase = (m_state.x_direction ? m_state.source_x : ~m_state.source_x) & 15;
-	const uint16_t dest_phase = (m_state.x_direction ? m_state.destination_x : ~m_state.destination_x) & 15;
+	const uint16_t src_phase = (m_state.x_direction ? m_state.start_source_x() : ~m_state.start_source_x()) & 15;
+	const uint16_t dest_phase = (m_state.x_direction ? m_state.start_destination_x() : ~m_state.start_destination_x()) & 15;
 	const bool read = !m_state.fb_write;
 
 	// fwd: [dest, limit), rev: [limit, dest), but read is inclusive rather than exclusive and only works in the forward direction.
@@ -620,17 +616,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::start_operation()
 	// If writing to the framebuffer, update masks to preserve bits that shouldn't be modified
 	if (m_state.fb_write)
 	{
-		uint16_t x_lo, x_hi;
-		if (m_state.x_direction)
-		{
-			x_lo = m_state.destination_x;
-			x_hi = m_state.limit_x - 1;
-		}
-		else
-		{
-			x_lo = m_state.limit_x + 1;
-			x_hi = m_state.destination_x;
-		}
+		const uint16_t x_lo = m_state.x_direction ? m_state.destination_x : m_state.limit_x;
+		const uint16_t x_hi = (m_state.x_direction ? m_state.limit_x : m_state.destination_x) - 1; // exclusive edge
 		m_state.mask1 = ~(0xffff >> (x_lo & 0xf));
 		m_state.mask2 = 0xffff >> ((x_hi & 0xf) + 1);
 	}
@@ -642,7 +629,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::start_operation()
 		logerror("%s start_operation: unexpected empty operation detected, skipping\n", machine().describe_context());
 		end_operation();
 	}
-	else if (m_state.x_direction ? (m_state.destination_x > m_state.limit_x) : (m_state.limit_x > m_state.destination_x))
+	else if (m_state.x_direction ? (m_state.start_destination_x() > m_state.limit_x) : (m_state.limit_x > m_state.start_destination_x()))
 	{
 		logerror("%s start_operation: invalid destination/limit configuration, skipping\n", machine().describe_context());
 		end_operation();

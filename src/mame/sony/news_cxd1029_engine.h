@@ -188,6 +188,18 @@ protected:
 			}
 		}
 
+		// The below helpers adjust the destination and source for the reverse direction,
+		// where the right edge is always exclusive and thus the source/destination start one pixel left.
+		uint16_t start_destination_x() const
+		{
+			return x_direction ? destination_x : destination_x - 1;
+		}
+
+		uint16_t start_source_x() const
+		{
+			return x_direction ? source_x : source_x - 1;
+		}
+
 	} m_state;
 
 	// Hardware raster operations for logging

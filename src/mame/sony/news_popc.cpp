@@ -34,7 +34,7 @@
 #define LOG_ROP (1U << 2)
 #define LOG_DATA (1U << 3)
 
-#define VERBOSE (LOG_CTRL | LOG_ROP | LOG_GENERAL)
+#define VERBOSE (0)
 #include "logmacro.h"
 
 #include <array>
