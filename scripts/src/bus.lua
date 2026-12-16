@@ -2704,6 +2704,8 @@ if BUSES["HEATHZENITH_H19"] then
 		MAME_DIR .. "src/devices/bus/heathzenith/h19/tlbbase.h",
 		MAME_DIR .. "src/devices/bus/heathzenith/h19/ultra.cpp",
 		MAME_DIR .. "src/devices/bus/heathzenith/h19/ultra.h",
+		MAME_DIR .. "src/devices/bus/heathzenith/h19/v19.cpp",
+		MAME_DIR .. "src/devices/bus/heathzenith/h19/v19.h",
 		MAME_DIR .. "src/devices/bus/heathzenith/h19/watz.cpp",
 		MAME_DIR .. "src/devices/bus/heathzenith/h19/watz.h",
 	}
