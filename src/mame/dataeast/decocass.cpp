@@ -1699,7 +1699,7 @@ ROM_END
 /* 22 Pro Tennis */
 /* Photo of a Japanese set shows Dongle DP-122A with Cassette DT-1221A (the "1A" is in a separate white box then the DT-122 label, the digit looks like a 1) */
 /* Small (MD) cassette, about half the length of the dongle. The Japanese cassette here is DT-1222A, so the 1A version is not dumped */
-/* Photo of another Japanese set shows Dongle DP-122A with a Cassette that looks like DT-1222A, same small cassette. The box says game number 22 */
+/* Photo of another Japanese set shows Dongle DP-122A with Cassette DT-1222A (the "2A" is in a separate white box then the DT-122 label), same small cassette. The box says game number 22 */
 ROM_START( cptennis )
 	DECOCASS_BIOS_B_ROMS
 
@@ -1914,7 +1914,7 @@ ROM_END
 
 /* 33 Pro Soccer */
 /* Photo of Cassette shows DT-1333B (the "3B" is in a separate white box then the DT-133 label). No dongle in the photo to compare the size */
-/* Photo of a Japanese set shows Dongle DP-133A (c)1983 with Cassette DT-133 and "A" in the box. Small (MD) cassette, about half the length of the dongle. The box says game number 33 */
+/* Photo of a Japanese set shows Dongle DP-133A (c)1983 with Cassette DT-133A (only the "A" is in the white box, no digit). Small (MD) cassette, about half the length of the dongle. The box says game number 33 */
 ROM_START( cpsoccer )
 	DECOCASS_BIOS_B_ROMS
 
