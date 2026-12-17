@@ -57,7 +57,7 @@ Addons (w/ yellow Smartridges)
 +========+===================+============================================================================+
 |   XX   | 80-091320(US)     | V.Smile Jammin' Gym Class (52-91320(US) on back label)                     |
 |        | 80-091322(NL)     | V.Smile Muziek en Leer Mat                                                 |
-|   XX   | 80-091323(UK)     | V.Smile Dance'n'Learn (ROM identical to 80-091320)                         |
+|   XX   | 80-091323(UK)     | V.Smile Dance 'n Learn (ROM identical to 80-091320)                         |
 |   XX   | 80-091324(GE)     | V.Smile Tanz Mit Center (cart labeled as "Lern- und Tanzmatte")            |
 |   XX   | 80-091325(FR)     | V.Smile Défi Gym (box labeled as "Tapis Multisport")                       |
 |   XX   | 80-091327(SP)     | V.Smile Gimnasio Interactivo                                               |
@@ -2354,7 +2354,7 @@ V.Smile Smartbook Smartidges (need a Smartbook touch tablet connected to a regul
 
 	<!-- 91323 - Dance 'n Learn (UK) ROM is identical -->
 	<software name="jamgym" supported="yes">
-		<description>V.Smile Jammin' Gym Class (USA)</description>
+		<description>V.Smile Jammin' Gym Class (USA) / V.Smile Dance 'n Learn (UK)</description>
 		<year>200?</year>
 		<publisher>VTech</publisher>
 		<info name="serial" value="80-091320(US)" />
