@@ -60,12 +60,14 @@ private:
 	TIMER_CALLBACK_MEMBER(clock_tick);
 
 	void load_shift_register();
+	void commit_clock_write();
 	void input_bit();
 	void output_bit();
 
 	optional_region_ptr<uint8_t> m_default_data;
 
 	const uint8_t m_ram_size;
+	const uint8_t m_clock_size;
 
 	int m_ce;
 	int m_clk;
