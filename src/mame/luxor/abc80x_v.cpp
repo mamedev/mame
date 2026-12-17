@@ -196,7 +196,7 @@ void abc800m_state::hr_update(bitmap_rgb32 &bitmap, const rectangle &cliprect)
 	{
 		uint32_t *dest = &bitmap.pix(y, HORIZONTAL_PORCH_HACK);
 
-		for (int sx = 0; sx < 64; sx++)
+		for (int sx = 0; sx < 60; sx++)
 		{
 			uint8_t data = m_video_ram[addr++];
 
@@ -208,6 +208,9 @@ void abc800m_state::hr_update(bitmap_rgb32 &bitmap, const rectangle &cliprect)
 				data <<= 2;
 			}
 		}
+
+		// a line is 64 bytes, but only 240 of its 256 dots are shown (the width of the 80 column text)
+		addr += 4;
 	}
 }
 
