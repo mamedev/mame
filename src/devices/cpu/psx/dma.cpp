@@ -49,6 +49,9 @@ void psxdma_device::device_start()
 		psx_dma_channel *dma = &m_channel[index];
 
 		dma->timer = timer_alloc(FUNC(psxdma_device::dma_finished), this);
+		dma->n_base = 0;
+		dma->n_blockcontrol = 0;
+		dma->n_ticks = 0;
 		dma->b_running = 0;
 
 		save_item(NAME(dma->n_base), index);

@@ -65,6 +65,10 @@ void psxmdec_device::device_start()
 		p_n_b5[ n + 512 ] = ( 255 >> 3 ) << 10;
 	}
 
+	std::fill(std::begin(p_n_quantize_y), std::end(p_n_quantize_y), 0);
+	std::fill(std::begin(p_n_quantize_uv), std::end(p_n_quantize_uv), 0);
+	std::fill(std::begin(p_n_cos), std::end(p_n_cos), 0);
+
 	save_item( NAME( n_0_command ) );
 	save_item( NAME( n_0_address ) );
 	save_item( NAME( n_0_size ) );
