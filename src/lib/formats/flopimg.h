@@ -15,6 +15,7 @@
 
 #include "utilfwd.h"
 
+#include <limits>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -343,6 +344,14 @@ protected:
 		uint8_t *data;
 	};
 
+	//! An address mark on a PC-type track: pos is the first cell after the mark's type byte
+	//! (0xfe or 0xff for an ID mark, 0xf8 to 0xfb for a data mark).
+	struct pc_mark
+	{
+		uint32_t pos;
+		uint8_t type;
+	};
+
 	static int calc_default_pc_gap3_size(uint32_t form_factor, int sector_size);
 	static void build_wd_track_fm(int track, int head, floppy_image &image, int cell_count, int sector_count, const desc_pc_sector *sects, int gap_3, int gap_1, int gap_2);
 	static void build_wd_track_mfm(int track, int head, floppy_image &image, int cell_count, int sector_count, const desc_pc_sector *sects, int gap_3, int gap_1, int gap_2=22);
@@ -359,6 +368,15 @@ protected:
 
 	//! PC-type sectors with FM encoding
 	static std::vector<std::vector<uint8_t>> extract_sectors_from_bitstream_fm_pc(const std::vector<bool> &bitstream);
+
+	//! Find the ID and data address marks on a PC-type MFM or FM track, in the order they're found,
+	//! and append them to idams and dams, which then hold at most max_marks each (no limit by
+	//! default).  A mark that straddles the index is found once.
+	static void find_pc_marks(const std::vector<bool> &bitstream, bool mfm, std::vector<pc_mark> &idams, std::vector<pc_mark> &dams, size_t max_marks = std::numeric_limits<size_t>::max());
+
+	//! Index in dams of the data mark that goes with the ID mark at idam_pos, counting across the
+	//! index, or -1 if there is none.
+	static int find_pc_dam(const std::vector<pc_mark> &dams, uint32_t idam_pos, uint32_t track_size, bool mfm);
 
 	//! Commodore type sectors with GCR5 encoding
 	static std::vector<std::vector<uint8_t>> extract_sectors_from_bitstream_gcr5(const std::vector<bool> &bitstream, int head, int tracks);
