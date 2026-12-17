@@ -31,11 +31,12 @@ psxsio1_device::psxsio1_device(const machine_config &mconfig, const char *tag, d
 psxsio_device::psxsio_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock) :
 	device_t(mconfig, type, tag, owner, clock),
 	m_status(SIO_STATUS_TX_EMPTY | SIO_STATUS_TX_RDY), m_mode(0), m_control(0), m_baud(0),
-	m_rxd(1), m_tx_data(0), m_rx_data(0), m_tx_shift(0), m_rx_shift(0), m_tx_bits(0), m_rx_bits(0), m_timer(nullptr),
+	m_rxd(1), m_tx_data(0), m_rx_data(0), m_tx_shift(0), m_rx_shift(0), m_tx_bits(0), m_rx_bits(0), m_tx_ena_latch(false), m_timer(nullptr),
 	m_irq_handler(*this),
 	m_sck_handler(*this),
 	m_txd_handler(*this),
 	m_dtr_handler(*this),
+	m_slot_handler(*this),
 	m_rts_handler(*this)
 {
 }
@@ -57,6 +58,7 @@ void psxsio_device::device_start()
 	m_tx_shift = 0;
 	m_rx_bits = 0;
 	m_tx_bits = 0;
+	m_tx_ena_latch = false;
 
 	save_item(NAME(m_status));
 	save_item(NAME(m_mode));
@@ -69,6 +71,7 @@ void psxsio_device::device_start()
 	save_item(NAME(m_tx_shift));
 	save_item(NAME(m_rx_bits));
 	save_item(NAME(m_tx_bits));
+	save_item(NAME(m_tx_ena_latch));
 }
 
 void psxsio_device::sio_interrupt()
@@ -127,9 +130,10 @@ TIMER_CALLBACK_MEMBER( psxsio_device::sio_tick )
 	LOGMASKED( LOG_TIMER, "sio tick\n" );
 
 	if( m_tx_bits == 0 &&
-		( m_control & SIO_CONTROL_TX_ENA ) != 0 &&
+		( ( m_control & SIO_CONTROL_TX_ENA ) != 0 || m_tx_ena_latch ) &&
 		( m_status & SIO_STATUS_TX_EMPTY ) == 0 )
 	{
+		m_tx_ena_latch = false;
 		m_tx_bits = 8;
 		m_tx_shift = m_tx_data;
 
@@ -200,6 +204,8 @@ void psxsio_device::write(offs_t offset, uint32_t data, uint32_t mem_mask)
 	case 0:
 		LOG( "%s: psx_sio_w data %02x (%08x)\n", machine().describe_context(), data, mem_mask );
 		m_tx_data = data;
+		// the transfer starts even if TX enable is cleared after the write
+		m_tx_ena_latch = ( m_control & SIO_CONTROL_TX_ENA ) != 0;
 		m_status &= ~( SIO_STATUS_TX_RDY );
 		m_status &= ~( SIO_STATUS_TX_EMPTY );
 		sio_timer_adjust();
@@ -218,6 +224,9 @@ void psxsio_device::write(offs_t offset, uint32_t data, uint32_t mem_mask)
 			LOG( "%s: psx_sio_w control %04x\n", machine().describe_context(), data >> 16 );
 			m_control = data >> 16;
 
+			// bit 13 selects the port and bit 1 asserts /DTR (the port select line) for it
+			m_slot_handler( ( m_control & SIO_CONTROL_SLOT ) ? 1 : 0 );
+
 			if( ( m_control & SIO_CONTROL_RESET ) != 0 )
 			{
 				LOG( "%s: psx_sio_w reset\n", machine().describe_context() );
@@ -225,12 +234,11 @@ void psxsio_device::write(offs_t offset, uint32_t data, uint32_t mem_mask)
 				m_status &= ~( SIO_STATUS_RX_RDY | SIO_STATUS_OVERRUN | SIO_STATUS_IRQ );
 				m_irq_handler(0);
 
-				// toggle DTR to reset controllers, Star Ocean 2, at least, requires it
-				// the precise mechanism of the reset is unknown
-				// maybe it's related to the bottom 2 bits of control which are usually set
+				// pulse /DTR so the devices on the selected port reset, Star Ocean 2, at least, requires it
 				m_dtr_handler(0);
 				m_dtr_handler(1);
 
+				m_tx_ena_latch = false;
 				m_tx_bits = 0;
 				m_rx_bits = 0;
 				m_txd_handler(1);
@@ -242,14 +250,7 @@ void psxsio_device::write(offs_t offset, uint32_t data, uint32_t mem_mask)
 				m_control &= ~( SIO_CONTROL_IACK );
 				m_irq_handler(0);
 			}
-			if( ( m_control & SIO_CONTROL_DTR ) != 0 )
-			{
-				m_dtr_handler(0);
-			}
-			else
-			{
-				m_dtr_handler(1);
-			}
+			m_dtr_handler( ( m_control & SIO_CONTROL_DTR ) ? 0 : 1 );
 		}
 		break;
 	case 3:

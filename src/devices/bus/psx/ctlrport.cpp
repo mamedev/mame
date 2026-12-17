@@ -46,7 +46,9 @@ psxcontrollerports_device::psxcontrollerports_device(const machine_config &mconf
 	m_port0(*this, "^port1"),
 	m_port1(*this, "^port2"),
 	m_dsr_handler(*this),
-	m_rxd_handler(*this)
+	m_rxd_handler(*this),
+	m_dtr(1),
+	m_slot(0)
 {
 }
 
@@ -54,6 +56,9 @@ void psxcontrollerports_device::device_start()
 {
 	m_port0->set_ack_cb(*this, FUNC(psxcontrollerports_device::ack));
 	m_port1->set_ack_cb(*this, FUNC(psxcontrollerports_device::ack));
+
+	save_item(NAME(m_dtr));
+	save_item(NAME(m_slot));
 }
 
 // add controllers to define so they can be connected to the multitap
@@ -75,8 +80,21 @@ void psx_controllers_nomulti(device_slot_interface &device)
 
 void psxcontrollerports_device::write_dtr(int state)
 {
-	m_port0->sel_w(!state);
-	m_port1->sel_w(state);
+	m_dtr = state ? 1 : 0;
+	update_select();
+}
+
+void psxcontrollerports_device::write_slot(int state)
+{
+	m_slot = state ? 1 : 0;
+	update_select();
+}
+
+void psxcontrollerports_device::update_select()
+{
+	// /DTR is active low; with it deasserted neither port is selected
+	m_port0->sel_w(m_dtr || m_slot);
+	m_port1->sel_w(m_dtr || !m_slot);
 }
 
 void psxcontrollerports_device::write_sck(int state)

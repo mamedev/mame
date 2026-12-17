@@ -524,6 +524,7 @@ void psx1_state::psx_base(machine_config &config)
 
 	auto &sio0(*m_maincpu->subdevice<psxsio0_device>("sio0"));
 	sio0.dtr_handler().set("controllers", FUNC(psxcontrollerports_device::write_dtr));
+	sio0.slot_handler().set("controllers", FUNC(psxcontrollerports_device::write_slot));
 	sio0.sck_handler().set("controllers", FUNC(psxcontrollerports_device::write_sck));
 	sio0.txd_handler().set("controllers", FUNC(psxcontrollerports_device::write_txd));
 
