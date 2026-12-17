@@ -188,14 +188,6 @@ template <typename T> void ns32081_device_base::write(T data)
 		execute();
 }
 
-void ns32081_device_base::write_id(u16 data)
-{
-	// force restart
-	if (m_state != IDLE) LOG("write_id: state was %d\n", m_state);
-	m_state = IDLE;
-	write<u16>(data);
-}
-
 bool ns32081_device_base::decode(u8 const idbyte, u16 const opword)
 {
 	LOG("decode idbyte 0x%02x opword 0x%04x (%s)\n", idbyte, opword, machine().describe_context());
@@ -757,11 +749,6 @@ u16 ns32081_device::slow_read()
 void ns32081_device::slow_write(u16 data)
 {
 	write<u16>(data);
-}
-
-void ns32081_device::slow_write_id(u16 data)
-{
-	write_id(data);
 }
 
 ns32381_device::ns32381_device(machine_config const &mconfig, char const *tag, device_t *owner, u32 clock)
