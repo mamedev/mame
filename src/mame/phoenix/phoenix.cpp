@@ -39,7 +39,7 @@ TODO:
 Phoenix:
 - Emulate the different sound system used at least by phoenixc2, griffono,
   and nextfase.
-- Some of the bootlegs use MN6221AB instead of MN6221AA.
+- Identify other PCB sets with MN6221AB instead of MN6221AA.
 - Better documentation of the bootlegs.
 
 Survival:
@@ -481,10 +481,10 @@ void phoenix_state::phoenix(machine_config &config)
 	DISCRETE(config, "discrete", 120000, phoenix_discrete).add_route(ALL_OUTPUTS, "mono", 0.6);
 }
 
-// Preliminary MN6221AB parameters fitted to the Eleken bench recording,
-// not measured on an Assa PCB. The model clock is not the physical oscillator.
-// Sound B bits 7:6 select 3 at game start and 2 after the mothership score;
-// their correspondence to the physical MI/ALON pins is not verified.
+// Preliminary MN6221AB parameters fitted to the Eleken bench recording.
+// The configured clock is a model parameter. In phoenixa and phoenixass,
+// Sound B bits 7:6 select 3 at game start and 2 during mothership scoring.
+// The mapping from Sound B to the physical MI/ALON pins remains unverified.
 void phoenix_state::phoenix_mn6221ab(machine_config &config)
 {
 	phoenix(config);
@@ -622,6 +622,10 @@ ROM_START( phoenix2 )
 	ROM_LOAD( "mmi6301.ic41", 0x0100, 0x0100, CRC(e176b768) SHA1(e2184dd495ed579f10b6da0b78379e02d7a6229f) ) // palette high bits
 ROM_END
 
+// f205v's PCB documentation for this set identifies the MN6221AB melody chip.
+// https://citylan.it/index.php/Phoenix_(Centuri,_set_1)
+// Centuri's upright parts list identifies it as IC49 (part 50010302) on CPU board 50330008.
+// https://arcarc.xmission.com/PDF_Misc/Centuri%20Part%20List.pdf#page=21
 ROM_START( phoenixa )
 	ROM_REGION( 0x10000, "maincpu", 0 )
 	ROM_LOAD( "1-ic45.1a",    0x0000, 0x0800, CRC(c7a9b499) SHA1(cda61de47956b3603ff6e48556ce528b5f45deab) )
@@ -1862,7 +1866,7 @@ void phoenix_state::init_oneprom_coindsw()
 /*** Phoenix (& clones) ***/
 GAME( 1980, phoenix,    0,       phoenix,  phoenix,  phoenix_state, empty_init,           ROT90, "Amstar",                                 "Phoenix (Amstar, set 1)",                                    MACHINE_SUPPORTS_SAVE )
 GAME( 1980, phoenix2,   phoenix, phoenix,  phoenix,  phoenix_state, empty_init,           ROT90, "Amstar",                                 "Phoenix (Amstar, set 2)",                                    MACHINE_SUPPORTS_SAVE )
-GAME( 1980, phoenixa,   phoenix, phoenix,  phoenixa, phoenix_state, empty_init,           ROT90, "Amstar (Centuri license)",               "Phoenix (Centuri, set 1)",                                   MACHINE_SUPPORTS_SAVE )
+GAME( 1980, phoenixa,   phoenix, phoenix_mn6221ab, phoenixa, phoenix_state, empty_init,   ROT90, "Amstar (Centuri license)",               "Phoenix (Centuri, set 1)",                                   MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE )
 GAME( 1980, phoenixb,   phoenix, phoenix,  phoenixa, phoenix_state, empty_init,           ROT90, "Amstar (Centuri license)",               "Phoenix (Centuri, set 2)",                                   MACHINE_SUPPORTS_SAVE )
 GAME( 1980, phoenixt,   phoenix, phoenix,  phoenixt, phoenix_state, empty_init,           ROT90, "Amstar (Taito license)",                 "Phoenix (Taito)",                                            MACHINE_SUPPORTS_SAVE )
 GAME( 1980, phoenixj,   phoenix, phoenix,  phoenixt, phoenix_state, empty_init,           ROT90, "Amstar (Taito Japan license)",           "Phoenix (Taito Japan)",                                      MACHINE_SUPPORTS_SAVE )
