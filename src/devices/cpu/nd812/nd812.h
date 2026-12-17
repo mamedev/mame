@@ -102,6 +102,7 @@ protected:
 	virtual space_config_vector memory_space_config() const override;
 
 	// device_state_interface implementation
+	virtual void state_import(const device_state_entry &entry) override;
 	virtual void state_export(const device_state_entry &entry) override;
 
 private:
@@ -224,6 +225,9 @@ private:
 	bool m_xctff;   // XCT is executing an instruction: the second word phase leaves the PC alone
 	u8 m_field;     // memory field of the operand
 	u16 m_ppc;
+	u16 m_genpc;
+	bool m_burst;
+	u16 m_burst_addr;
 	u16 m_status;
 	u16 m_sr;
 	s32 m_icount;

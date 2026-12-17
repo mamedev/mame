@@ -34,6 +34,17 @@ u32 nd812_disassembler::opcode_alignment() const
 	return 1;
 }
 
+// the PC wraps within its 4K field
+u32 nd812_disassembler::interface_flags() const
+{
+	return PAGED;
+}
+
+u32 nd812_disassembler::page_address_bits() const
+{
+	return 12;
+}
+
 void nd812_disassembler::dasm_register(std::ostream &stream, u16 inst)
 {
 	// Bit 4 (ND numbering) selects K, bit 5 selects J
@@ -111,10 +122,11 @@ offs_t nd812_disassembler::dasm_two_word(std::ostream &stream, u16 inst, offs_t 
 	case 13: name = k ? nullptr : "TWJPS"; flags = STEP_OVER; break;
 	}
 
+	// the K bit of TWDSZ, TWISZ, TWJMP and TWJPS is ignored, so these are shown as numbers
 	if (name == nullptr)
 	{
-		util::stream_format(stream, "%04o", inst);
-		return 1 | SUPPORTED;
+		util::stream_format(stream, "%04o; %04o", inst, addr);
+		return 2 | SUPPORTED | flags;
 	}
 
 	stream << name;
@@ -328,8 +340,9 @@ offs_t nd812_disassembler::disassemble(std::ostream &stream, offs_t pc, const da
 	case 4:
 		if (inst < 02100)
 		{
-			// ANDF: forward only, never indirect
-			util::stream_format(stream, "ANDF %04o", (pc + (inst & 077)) & 07777);
+			// ANDF: forward only, never indirect; displacement 00 selects location 0000
+			const u16 disp = inst & 077;
+			util::stream_format(stream, "ANDF %04o", disp ? (pc + disp) & 07777 : 00000);
 		}
 		else
 		{

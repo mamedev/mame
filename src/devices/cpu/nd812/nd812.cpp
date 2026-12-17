@@ -160,6 +160,9 @@ nd812_cpu_device::nd812_cpu_device(const machine_config &config, const char *tag
 	, m_xctff(false)
 	, m_field(0)
 	, m_ppc(0)
+	, m_genpc(0)
+	, m_burst(false)
+	, m_burst_addr(0)
 	, m_status(0)
 	, m_sr(0)
 	, m_icount(0)
@@ -193,8 +196,8 @@ void nd812_cpu_device::device_start()
 	set_icountptr(m_icount);
 
 	state_add(ND812_PC, "PC", m_pc).mask(07777).formatstr("%04O");
-	state_add(STATE_GENPC, "GENPC", m_ppc).mask(037777).formatstr("%05O").noshow();
-	state_add(STATE_GENPCBASE, "CURPC", m_ppc).mask(037777).formatstr("%05O").noshow();
+	state_add(STATE_GENPC, "GENPC", m_genpc).mask(037777).formatstr("%05O").callimport().callexport().noshow();
+	state_add(STATE_GENPCBASE, "CURPC", m_ppc).mask(037777).formatstr("%05O").callimport().noshow();
 	state_add(ND812_J, "J", m_j).mask(07777).formatstr("%04O");
 	state_add(ND812_K, "K", m_k).mask(07777).formatstr("%04O");
 	state_add(ND812_R, "R", m_r).mask(07777).formatstr("%04O");
@@ -247,6 +250,8 @@ void nd812_cpu_device::device_start()
 	save_item(NAME(m_xctff));
 	save_item(NAME(m_field));
 	save_item(NAME(m_ppc));
+	save_item(NAME(m_burst));
+	save_item(NAME(m_burst_addr));
 }
 
 void nd812_cpu_device::device_reset()
@@ -267,15 +272,36 @@ void nd812_cpu_device::device_reset()
 	m_xctff = false;
 	m_field = 0;
 	m_ppc = 0;
+	m_burst = false;
 	m_start = false;
 
 	go(false);
+}
+
+void nd812_cpu_device::state_import(const device_state_entry &entry)
+{
+	switch (entry.index())
+	{
+	case STATE_GENPC:
+		m_mf = BIT(m_genpc, 12, 2);
+		m_pc = m_genpc & 07777;
+		break;
+
+	case STATE_GENPCBASE:
+		m_mf = BIT(m_ppc, 12, 2);
+		m_pc = m_ppc & 07777;
+		break;
+	}
 }
 
 void nd812_cpu_device::state_export(const device_state_entry &entry)
 {
 	switch (entry.index())
 	{
+	case STATE_GENPC:
+		m_genpc = u16(m_mf) << 12 | m_pc;
+		break;
+
 	case ND812_STATUS:
 		m_status = status();
 		break;
@@ -619,9 +645,10 @@ void nd812_cpu_device::fetch_phase()
 	m_indff = false;
 	m_xctff = false;
 
-	m_ppc = u16(m_mf) << 12 | m_pc;
-	debugger_instruction_hook(m_ppc);
+	debugger_instruction_hook(u16(m_mf) << 12 | m_pc);
 
+	// the debugger can change the PC or the field at the hook
+	m_ppc = u16(m_mf) << 12 | m_pc;
 	m_ir = m_cache.read_word(m_ppc) & 07777;
 	m_ar = m_pc;
 	m_mr = m_ir;
@@ -1233,7 +1260,7 @@ bool nd812_cpu_device::take_interrupt()
 		return false;
 
 	// the PC goes to the trap address + 1 in field 0 and the routine starts at the trap address + 2
-	const u16 trap = standard_irq_callback(line, m_ppc) & 07777;
+	const u16 trap = standard_irq_callback(line, u16(m_mf) << 12 | m_pc) & 07777;
 	m_enint = false;
 	m_intf = m_mf;
 	m_mf = 0;
@@ -1245,42 +1272,39 @@ bool nd812_cpu_device::take_interrupt()
 }
 
 // MM 4.6.6: the processor's registers other than the address and memory data registers are not touched
+// One cycle per call. While SDCS* is asserted the next cycle follows at the next address.
 void nd812_cpu_device::cycle_steal()
 {
-	u16 addr = m_dma_address_callback() & 07777;
-	bool next;
-	do
+	const u16 addr = m_burst ? m_burst_addr : (m_dma_address_callback() & 07777);
+	const u8 lines = m_dma_lines_callback();
+	const u8 field = BIT(lines, 4, 2);
+	u16 data;
+	if (lines & DMA_ALTER)
 	{
-		const u8 lines = m_dma_lines_callback();
-		const u8 field = BIT(lines, 4, 2);
-		u16 data;
-		if (lines & DMA_ALTER)
-		{
-			data = (read(field, addr) + ((lines & DMA_DIN) ? 1 : 07777)) & 07777;
-			write(field, addr, data);
-			if (!data)
-				m_csmrz_callback(1);
-		}
-		else if (lines & DMA_DIN)
-		{
-			data = m_dma_data_in_callback() & 07777;
-			write(field, addr, data);
-		}
-		else
-		{
-			data = read(field, addr);
-			m_dma_data_out_callback(data);
-		}
+		data = (read(field, addr) + ((lines & DMA_DIN) ? 1 : 07777)) & 07777;
+		write(field, addr, data);
+		if (!data)
+			m_csmrz_callback(1);
+	}
+	else if (lines & DMA_DIN)
+	{
+		data = m_dma_data_in_callback() & 07777;
+		write(field, addr, data);
+	}
+	else
+	{
+		data = read(field, addr);
+		m_dma_data_out_callback(data);
+	}
 
-		m_mrdy_callback(1);
-		next = bool(m_dma_lines_callback() & DMA_SDCS);
-		m_mrdy_callback(0);
-		if ((lines & DMA_ALTER) && !data)
-			m_csmrz_callback(0);
+	m_mrdy_callback(1);
+	m_burst = bool(m_dma_lines_callback() & DMA_SDCS);
+	m_mrdy_callback(0);
+	if ((lines & DMA_ALTER) && !data)
+		m_csmrz_callback(0);
 
-		addr = (addr + 1) & 07777;
-		m_icount -= CYCLE;
-	} while (next);
+	m_burst_addr = (addr + 1) & 07777;
+	m_icount -= CYCLE;
 }
 
 
@@ -1292,8 +1316,15 @@ void nd812_cpu_device::execute_run()
 {
 	while (m_icount > 0)
 	{
+		if (m_burst)
+		{
+			cycle_steal();
+			continue;
+		}
+
 		if (!m_run)
 		{
+			debugger_wait_hook();
 			m_icount = 0;
 			break;
 		}
