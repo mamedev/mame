@@ -345,7 +345,17 @@ void trs80_state::machine_reset()
 	if (m_io_baud)
 	{
 		const uint16_t s_bauds[8]={ 110, 300, 600, 1200, 2400, 4800, 9600, 19200 };
-		u16 s_clock = s_bauds[m_io_baud->read()] << 4;
+		u32 s_clock = s_bauds[m_io_baud->read()] << 4;
 		m_uart_clock->set_unscaled_clock(s_clock);
+
+		// Initialise the UART control inputs from the DIP switches.
+		const u8 uart_config = ioport("E9")->read();
+		m_uart->write_cs(0);
+		m_uart->write_np(BIT(uart_config, 3));
+		m_uart->write_tsb(BIT(uart_config, 4));
+		m_uart->write_nb1(BIT(uart_config, 5));
+		m_uart->write_nb2(BIT(uart_config, 6));
+		m_uart->write_eps(BIT(uart_config, 7));
+		m_uart->write_cs(1);
 	}
 }
