@@ -112,6 +112,7 @@ void h8s2357_device::map(address_map &map)
 	map(0xfffebe, 0xfffebe).rw(m_portf, FUNC(h8_port_device::ff_r), FUNC(h8_port_device::ddr_w));
 	map(0xfffebf, 0xfffebf).rw(m_portg, FUNC(h8_port_device::ff_r), FUNC(h8_port_device::ddr_w));
 	map(0xfffec4, 0xfffece).rw(m_intc, FUNC(h8s_intc_device::ipr_r), FUNC(h8s_intc_device::ipr_w));
+	map(0xfffed0, 0xfffed9).rw(FUNC(h8s2357_device::bsc_r), FUNC(h8s2357_device::bsc_w));
 	map(0xfffee0, 0xfffee1).rw(m_dma0, FUNC(h8s_dma_channel_device::marah_r), FUNC(h8s_dma_channel_device::marah_w));
 	map(0xfffee2, 0xfffee3).rw(m_dma0, FUNC(h8s_dma_channel_device::maral_r), FUNC(h8s_dma_channel_device::maral_w));
 	map(0xfffee4, 0xfffee5).rw(m_dma0, FUNC(h8s_dma_channel_device::ioara_r), FUNC(h8s_dma_channel_device::ioara_w));
@@ -415,12 +416,30 @@ void h8s2357_device::device_start()
 {
 	h8s2000_device::device_start();
 	save_item(NAME(m_syscr));
+	save_item(NAME(m_bsc));
 }
 
 void h8s2357_device::device_reset()
 {
 	h8s2000_device::device_reset();
 	m_syscr = 0x01;
+
+	// bus controller: ABWCR is H'00 in mode 4 and H'FF in modes 5 to 7,
+	// the mode pins aren't emulated here so use H'FF
+	static const u8 bsc_init[10] = { 0xff, 0xff, 0xff, 0xff, 0xd0, 0x3c, 0x00, 0x00, 0x00, 0xff };
+	std::copy(std::begin(bsc_init), std::end(bsc_init), std::begin(m_bsc));
+}
+
+// bus controller registers (ABWCR, ASTCR, WCRH, WCRL, BCRH, BCRL, MCR, DRAMCR, RTCNT, RTCOR)
+// only stored for now, wait states and DRAM refresh aren't emulated
+u8 h8s2357_device::bsc_r(offs_t offset)
+{
+	return m_bsc[offset];
+}
+
+void h8s2357_device::bsc_w(offs_t offset, u8 data)
+{
+	m_bsc[offset] = data;
 }
 
 u8 h8s2357_device::syscr_r()
