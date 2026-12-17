@@ -78,7 +78,7 @@ license:CC0-1.0
 		<publisher>JPM</publisher>
 		<part name="flop1" interface="floppy_3_5">
 			<dataarea name="flop" size="737280">
-				<rom name="guab10r.dsk" size="737280" crc="3ecffc9d" sha1="a6675f57cab81d070f17ecba4ec54dda3142e4b9"/>
+				<rom name="guab10t.dsk" size="737280" crc="3ecffc9d" sha1="a6675f57cab81d070f17ecba4ec54dda3142e4b9"/>
 			</dataarea>
 		</part>
 	</software>
