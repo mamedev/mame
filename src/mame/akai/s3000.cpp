@@ -203,7 +203,7 @@ protected:
 	uint8_t klcs_porta_r();
 	void klcs_portb_w(uint8_t data);
 
-	uint8_t ts_r();
+	int ts_r();
 
 	HD44780_PIXEL_UPDATE(lcd_pixel_update);
 
@@ -517,7 +517,7 @@ TIMER_DEVICE_CALLBACK_MEMBER(s3000_state::dial_timer_tick)
 	}
 }
 
-uint8_t s3000_state::ts_r()
+int s3000_state::ts_r()
 {
 	const auto imagedev = m_floppy->get_device();
 	return imagedev->dskchg_r();

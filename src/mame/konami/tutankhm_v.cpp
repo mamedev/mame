@@ -432,13 +432,13 @@ void tutankhm_state::scramble_draw_background(bitmap_rgb32 &bitmap, const rectan
 	scramble_draw_stars(bitmap, cliprect, 256);
 }
 
-void tutankhm_state::stars_enable_w(uint8_t data)
+void tutankhm_state::stars_enable_w(int state)
 {
-	if (BIT(m_stars_enabled ^ data, 0))
+	if (BIT(m_stars_enabled ^ state, 0))
 	{
 //      m_screen->update_now();
 		m_screen->update_partial(m_screen->vpos());
 	}
 
-	m_stars_enabled = BIT(data, 0);
+	m_stars_enabled = BIT(state, 0);
 }

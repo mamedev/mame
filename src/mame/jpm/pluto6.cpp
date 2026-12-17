@@ -214,21 +214,21 @@ public:
 	void auxout_callback(offs_t offset, uint8_t data);
 
 	// UART Stuff
-	void cfuart_tx1_w(uint8_t state) { m_fpga->cfuart_tx1_w(state); }
-	void cfuart_tx2_w(uint8_t state) { m_fpga->cfuart_tx2_w(state); }
-	void cfuart_rx_a_w(uint8_t state) { m_maincpu->rx1_w(state); }
-	void cfuart_rx_b_w(uint8_t state) { m_maincpu->rx2_w(state); }
+	void cfuart_tx1_w(int state) { m_fpga->cfuart_tx1_w(state); }
+	void cfuart_tx2_w(int state) { m_fpga->cfuart_tx2_w(state); }
+	void cfuart_rx_a_w(int state) { m_maincpu->rx1_w(state); }
+	void cfuart_rx_b_w(int state) { m_maincpu->rx2_w(state); }
 
 	// I2C Stuff
-	void pluto_sda(uint8_t state);
-	void pluto_scl(uint8_t state);
+	void pluto_sda(int state);
+	void pluto_scl(int state);
 
 	uint8_t duart_read(offs_t offset) { return m_duart->read(offset); }
 	void duart_write(offs_t offset, uint8_t data){ m_duart->write(offset, data); }
-	void duart_rx_a_w(uint8_t state) { m_duart->rx_a_w(state); }
-	void duart_rx_b_w(uint8_t state) { m_duart->rx_b_w(state); }
-	void duart_tx_a_w(uint8_t state) { m_fpga->duart_tx_a_w(state); }
-	void duart_tx_b_w(uint8_t state) { m_fpga->duart_tx_b_w(state); }
+	void duart_rx_a_w(int state) { m_duart->rx_a_w(state); }
+	void duart_rx_b_w(int state) { m_duart->rx_b_w(state); }
+	void duart_tx_a_w(int state) { m_fpga->duart_tx_a_w(state); }
+	void duart_tx_b_w(int state) { m_fpga->duart_tx_b_w(state); }
 
 	static constexpr feature_type unemulated_features() { return feature::PROTECTION; }
 
@@ -452,13 +452,13 @@ void pluto6_state::auxout_callback(offs_t offset, uint8_t data){
 }
 
 // I2C BUS
-void pluto6_state::pluto_sda(uint8_t state){
+void pluto6_state::pluto_sda(int state){
 	m_maincpu->sda_write(state);
 	m_pic->sda_write(state);
 	if(eeprom_installed) m_i2cmem->write_sda(state);    // i2cmem seems to not have a write_line call back?
 }
 
-void pluto6_state::pluto_scl(uint8_t state){
+void pluto6_state::pluto_scl(int state){
 	m_pic->scl_write(state);
 	if(eeprom_installed) m_i2cmem->write_scl(state);
 }

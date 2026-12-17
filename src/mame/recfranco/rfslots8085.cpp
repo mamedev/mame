@@ -167,7 +167,7 @@ private:
 	void sound_map(address_map &map) ATTR_COLD;
 
 	// Main MCU Interface
-	u8 sid_r();
+	int sid_r();
 
 	// Sound MCU Interface
 	u8 sound_io_r(offs_t offset);
@@ -181,7 +181,7 @@ private:
 	// I8155 Interface
 	void m_miot_pa_w(u8 data);
 	void memiot_pb_w(u8 data);
-	void rst65_w(u8 state);
+	void rst65_w(int state);
 	void latch_update();
 	u8 m_latch_sel = 0xff;
 	u8 m_datalatch = 0x00;
@@ -197,7 +197,7 @@ private:
 	u8 kbd_rl_r();
 	void kbd_sl_w(u8 data);
 	void disp_w(u8 data);
-	void rst55_w(u8 state);
+	void rst55_w(int state);
 	void output_digit(u8 i, u8 data);
 	u8 m_kbd_sl = 0x00;
 
@@ -268,7 +268,7 @@ void rfslots8085_state::sound_io_map(address_map &map)
 *                                                *
 *************************************************/
 
-u8 rfslots8085_state::sid_r()
+int rfslots8085_state::sid_r()
 {
 	return BIT(m_soundcpu->p2_r(), 7);
 }
@@ -516,7 +516,7 @@ void rfslots8085_state::memiot_pb_w(u8 data)
 	m_datalatch = data;
 }
 
-void rfslots8085_state::rst65_w(u8 state)
+void rfslots8085_state::rst65_w(int state)
 {
 	// i8155 timer out goes low when timer finishes counting.
 	// i8085 rst_65 interrupt line is active on rising edge signal.
@@ -702,7 +702,7 @@ void rfslots8085_state::output_digit(u8 i, u8 data)
 	m_lamps[55 + i] = led_map[data & 0x0f];  // lamps 55 to 62
 }
 
-void rfslots8085_state::rst55_w(u8 state)
+void rfslots8085_state::rst55_w(int state)
 {
 //  KBD Interrupt
 //  On each INT main cpu send commands:

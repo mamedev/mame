@@ -171,7 +171,7 @@ private:
 	void ata_drq_w(int state);
 	void recalc_fdc_ata();
 
-	uint8_t ts_r();
+	int ts_r();
 
 	TIMER_DEVICE_CALLBACK_MEMBER(dial_timer_tick);
 
@@ -566,7 +566,7 @@ void mpc2000_state::recalc_fdc_ata()
 	}
 }
 
-uint8_t mpc2000_state::ts_r()
+int mpc2000_state::ts_r()
 {
 	const auto imagedev = m_floppy->get_device();
 	return imagedev->dskchg_r();

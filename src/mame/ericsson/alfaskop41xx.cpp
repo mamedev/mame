@@ -381,7 +381,7 @@ void alfaskop4110_state::alfaskop4110(machine_config &config)
 
 	PIA6821(config, m_mic_pia); // Main board PIA
 	m_mic_pia->cb1_w(0);
-	m_mic_pia->cb2_handler().set([this](offs_t offset, uint8_t data) { LOGMIC("->MIC PIA: CB2 write %d\n", data); });
+	m_mic_pia->cb2_handler().set([this](int state) { LOGMIC("->MIC PIA: CB2 write %d\n", state); });
 
 	/*
 	 * MIC PIA interface
@@ -443,7 +443,7 @@ void alfaskop4110_state::alfaskop4110(machine_config &config)
 
 	PIA6821(config, m_dia_pia); // Display PIA, controls how the CRTC accesses memory etc
 	m_dia_pia->cb1_w(0);
-	m_dia_pia->cb2_handler().set([this](offs_t offset, uint8_t data) { LOGDIA("DIA PIA: CB2_w %d\n", data); });
+	m_dia_pia->cb2_handler().set([this](int state) { LOGDIA("DIA PIA: CB2_w %d\n", state); });
 	m_dia_pia->writepa_handler().set([this](offs_t offset, uint8_t data) { LOGDIA("DIA PIA: PA_w %02x\n", data); });
 	m_dia_pia->writepb_handler().set([this](offs_t offset, uint8_t data) { LOGDIA("DIA PIA: PB_w %02x\n", data); });
 	m_dia_pia->readpa_handler().set([this](offs_t offset) -> uint8_t { LOGDIA("DIA PIA: PA_r\n"); return 0;});

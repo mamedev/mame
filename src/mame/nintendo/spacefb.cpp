@@ -195,8 +195,8 @@ private:
 	void port_2_w(u8 data);
 	void spacedem_port_2_w(u8 data);
 	u8 audio_p2_r();
-	u8 audio_t0_r();
-	u8 audio_t1_r();
+	int audio_t0_r();
+	int audio_t1_r();
 
 	TIMER_CALLBACK_MEMBER(interrupt_callback);
 	IRQ_CALLBACK_MEMBER(cpu_acknowledge_irq);
@@ -219,13 +219,13 @@ u8 spacefb_state::audio_p2_r()
 }
 
 
-u8 spacefb_state::audio_t0_r()
+int spacefb_state::audio_t0_r()
 {
 	return BIT(m_sound_latch, 5);
 }
 
 
-u8 spacefb_state::audio_t1_r()
+int spacefb_state::audio_t1_r()
 {
 	return BIT(m_sound_latch, 2);
 }

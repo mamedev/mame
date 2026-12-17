@@ -76,8 +76,8 @@ private:
 	static void floppy_formats(format_registration &fr);
 
 	// fdc handlers
-	void fdc_intrq_w(uint8_t state);
-	void fdc_drq_w(uint8_t state);
+	void fdc_intrq_w(int state);
+	void fdc_drq_w(int state);
 
 	required_device<fd1797_device> m_fdc;
 	required_device_array<floppy_connector, 4> m_floppy;
@@ -295,13 +295,13 @@ uint8_t a2bus_vistaa800_device::read_c800(uint16_t offset)
 //    fdc handlers
 //-------------------------------------------------
 
-void a2bus_vistaa800_device::fdc_intrq_w(uint8_t state)
+void a2bus_vistaa800_device::fdc_intrq_w(int state)
 {
 	m_dmaenable_read = false;
 	m_dmaenable_write = false;
 }
 
-void a2bus_vistaa800_device::fdc_drq_w(uint8_t state)
+void a2bus_vistaa800_device::fdc_drq_w(int state)
 {
 	if (state)
 	{

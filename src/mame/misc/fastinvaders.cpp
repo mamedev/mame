@@ -79,8 +79,8 @@ private:
 	void hsync_w(int state);
 	uint8_t memory_read_byte(offs_t offset);
 	void memory_write_byte(offs_t offset, uint8_t data);
-	void dark_1_clr(uint8_t data);
-	void dark_2_clr(uint8_t data);
+	void dark_1_clr(int state);
+	void dark_2_clr(int state);
 	uint32_t screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 
 	void fastinvaders_map(address_map &map) ATTR_COLD;
@@ -179,14 +179,14 @@ TIMER_DEVICE_CALLBACK_MEMBER(fastinvaders_state::count_ar)
 	}
 }
 
-void fastinvaders_state::dark_1_clr(uint8_t data)
+void fastinvaders_state::dark_1_clr(int state)
 {
 	//address_space& prog_space = m_maincpu->space(AS_PROGRAM);
-	if (data)
+	if (state)
 	{
 		m_dma8257->dreq1_w(0x00);
 	}
-	if (!data)
+	if (!state)
 	{
 		m_dma1 = 0;
 	}
@@ -198,14 +198,14 @@ void fastinvaders_state::dark_1_clr(uint8_t data)
 	//return 0x00;
 }
 
-void fastinvaders_state::dark_2_clr(uint8_t data)
+void fastinvaders_state::dark_2_clr(int state)
 {
 	//address_space& prog_space = m_maincpu->space(AS_PROGRAM);
-	if (data)
+	if (state)
 	{
 		m_dma8257->dreq2_w(0x00);
 	}
-/*  if (!data)
+/*  if (!state)
     {
         m_dma1 = 0;
     }

@@ -193,7 +193,7 @@ void adbmodem_device::portb_w(u8 data)
 	write_irq(BIT(data, 4) ^ 1);
 }
 
-void adbmodem_device::set_via_data(u8 dat)
+void adbmodem_device::set_via_data(int state)
 {
 	/*
 	    There is a race condition we sometimes lose on fast CPUs like the IIci where
@@ -213,6 +213,6 @@ void adbmodem_device::set_via_data(u8 dat)
 	*/
 	if (!m_last_via_clock)
 	{
-		m_via_data = dat;
+		m_via_data = state;
 	}
 }

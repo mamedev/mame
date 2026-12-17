@@ -130,7 +130,7 @@ private:
 	void swim_w(offs_t offset, u16 data, u16 mem_mask);
 	void phases_w(uint8_t phases);
 	void devsel_w(uint8_t devsel);
-	void hdsel_w(uint8_t hdsel);
+	void hdsel_w(int hdsel);
 	u16 scc_r(offs_t offset);
 	void scc_w(offs_t offset, u16 data);
 	u8 vsc_r(offs_t offset);
@@ -389,7 +389,7 @@ void duodock_device::devsel_w(uint8_t devsel)
 		m_cur_floppy->ss_w(m_hdsel);
 }
 
-void duodock_device::hdsel_w(uint8_t hdsel)
+void duodock_device::hdsel_w(int hdsel)
 {
 	if (m_cur_floppy)
 	{

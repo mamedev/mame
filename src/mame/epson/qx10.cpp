@@ -123,7 +123,7 @@ private:
 	void fdd_motor_w(uint8_t data);
 	uint8_t qx10_30_r();
 	void tc_w(int state);
-	void sqw_out(uint8_t state);
+	void sqw_out(int state);
 	IRQ_CALLBACK_MEMBER( inta_call );
 	uint8_t get_slave_ack(offs_t offset);
 	uint8_t memory_read_byte(offs_t offset);
@@ -132,11 +132,11 @@ private:
 	uint8_t portb_r();
 	void portc_w(uint8_t data);
 
-	void centronics_busy_handler(uint8_t state);
-	void centronics_fault_handler(uint8_t state);
-	void centronics_perror_handler(uint8_t state);
-	void centronics_select_handler(uint8_t state);
-	void centronics_sense_handler(uint8_t state);
+	void centronics_busy_handler(int state);
+	void centronics_fault_handler(int state);
+	void centronics_perror_handler(int state);
+	void centronics_select_handler(int state);
+	void centronics_sense_handler(int state);
 
 	void keyboard_clk(int state);
 	void keyboard_irq(int state);
@@ -389,27 +389,27 @@ uint8_t qx10_state::qx10_30_r()
 			m_membank << 4;
 }
 
-void qx10_state::centronics_busy_handler(uint8_t state)
+void qx10_state::centronics_busy_handler(int state)
 {
 	m_centronics_busy = state;
 }
 
-void qx10_state::centronics_perror_handler(uint8_t state)
+void qx10_state::centronics_perror_handler(int state)
 {
 	m_centronics_paper = state;
 }
 
-void qx10_state::centronics_fault_handler(uint8_t state)
+void qx10_state::centronics_fault_handler(int state)
 {
 	m_centronics_error = state;
 }
 
-void qx10_state::centronics_select_handler(uint8_t state)
+void qx10_state::centronics_select_handler(int state)
 {
 	m_centronics_select = state;
 }
 
-void qx10_state::centronics_sense_handler(uint8_t state)
+void qx10_state::centronics_sense_handler(int state)
 {
 	m_centronics_sense = state;
 }
@@ -480,7 +480,7 @@ void qx10_state::memory_write_byte(offs_t offset, uint8_t data)
 /*
     MC146818
 */
-void qx10_state::sqw_out(uint8_t state)
+void qx10_state::sqw_out(int state)
 {
 	uint8_t clk = !(state || BIT(m_counter, 11));
 	uint16_t cnt = m_counter;

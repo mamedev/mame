@@ -183,12 +183,12 @@ void multifont_device::device_reset()
 	m_bus_reset = true;
 }
 
-uint8_t multifont_device::t0_r()
+int multifont_device::t0_r()
 {
 	return BIT(m_status, 0);
 }
 
-uint8_t multifont_device::t1_r()
+int multifont_device::t1_r()
 {
 	return BIT(m_status, 7);
 }

@@ -692,23 +692,23 @@ uint8_t zbi_s8k_cpu10_card_device::pa_data_r()
 	return data;
 }
 
-void zbi_s8k_cpu10_card_device::centronics_busy_w(uint8_t data)
+void zbi_s8k_cpu10_card_device::centronics_busy_w(int state)
 {
-	m_centronics_busy = data;
+	m_centronics_busy = state;
 }
-void zbi_s8k_cpu10_card_device::centronics_select_w(uint8_t data)
+void zbi_s8k_cpu10_card_device::centronics_select_w(int state)
 {
-	m_centronics_select = data;
-}
-
-void zbi_s8k_cpu10_card_device::centronics_fault_w(uint8_t data)
-{
-	m_centronics_fault = data;
+	m_centronics_select = state;
 }
 
-void zbi_s8k_cpu10_card_device::centronics_ack_w(uint8_t data)
+void zbi_s8k_cpu10_card_device::centronics_fault_w(int state)
 {
-	m_centronics_ack = data;
+	m_centronics_fault = state;
+}
+
+void zbi_s8k_cpu10_card_device::centronics_ack_w(int state)
+{
+	m_centronics_ack = state;
 }
 
 //**************************************************************************

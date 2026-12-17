@@ -1147,7 +1147,7 @@ uint8_t tms5110_device::ctl_r()
 	}
 }
 
-uint8_t m58817_device::status_r()
+int m58817_device::status_r()
 {
 	/* bring up to date first */
 	m_stream->update();

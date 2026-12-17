@@ -69,8 +69,8 @@ protected:
 
 	TIMER_CALLBACK_MEMBER(slave_write_sync);
 
-	uint8_t pts_sensor() { return 0; }
-	uint8_t home_sensor() { return 0; }
+	int pts_sensor() { return 0; }
+	int home_sensor() { return 0; }
 
 	required_device<upd7810_device> m_maincpu;
 	required_device<i8042ah_device> m_slavecpu;

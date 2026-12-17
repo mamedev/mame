@@ -203,9 +203,9 @@ uint8_t t6b79_device::data_read()
 	return x;
 }
 
-void t6b79_device::stb_write(uint8_t data)
+void t6b79_device::stb_write(int state)
 {
-	m_stb = data & 1;
+	m_stb = state & 1;
 }
 
 uint8_t t6b79_device::stb_read()

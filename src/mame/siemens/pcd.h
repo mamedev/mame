@@ -68,7 +68,7 @@ private:
 		int yb;
 	} m_mouse;
 
-	uint8_t t1_r();
+	int t1_r();
 	uint8_t p1_r();
 	void p2_w(uint8_t data);
 	TIMER_DEVICE_CALLBACK_MEMBER(mouse_timer);

@@ -28,14 +28,14 @@ public:
 	void zero_default_pram() { m_zero_default_pram = true; }
 
 	// VIA interface routines
-	u8 get_treq() { return m_treq; }
-	void set_tip(u8 val) { m_tip = val; }
-	void set_byteack(u8 val) { m_byteack = val; }
-	u8 get_via_data() { return m_via_data; }
-	void set_via_data(u8 dat) { m_via_data = dat; }
+	int get_treq() { return m_treq; }
+	void set_tip(int state) { m_tip = state; }
+	void set_byteack(int state) { m_byteack = state; }
+	int get_via_data() { return m_via_data; }
+	void set_via_data(int state) { m_via_data = state; }
 	void set_adb_line(int linestate) { m_adb_in = (linestate == ASSERT_LINE); }
 	void set_adb_power(int linestate) { m_adb_power = (linestate == CLEAR_LINE); }
-	void set_iic_sda(u8 data) { m_iic_sda = (data & 1); }
+	void set_iic_sda(int state) { m_iic_sda = (state & 1); }
 	int get_adb_dtime() { return m_adb_dtime; }
 
 	int rom_offset;
