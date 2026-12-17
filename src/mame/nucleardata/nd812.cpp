@@ -59,6 +59,8 @@ void nd812_state::nd812(machine_config &config)
 }
 
 ROM_START(nd812)
+	// none: the computer has core memory only, and programs are keyed in on
+	// the front panel or loaded from paper tape
 ROM_END
 
 } // anonymous namespace
