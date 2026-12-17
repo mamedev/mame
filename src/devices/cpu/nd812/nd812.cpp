@@ -645,7 +645,8 @@ void nd812_cpu_device::fetch_phase()
 	m_indff = false;
 	m_xctff = false;
 
-	debugger_instruction_hook(u16(m_mf) << 12 | m_pc);
+	m_ppc = u16(m_mf) << 12 | m_pc;
+	debugger_instruction_hook(m_ppc);
 
 	// the debugger can change the PC or the field at the hook
 	m_ppc = u16(m_mf) << 12 | m_pc;
