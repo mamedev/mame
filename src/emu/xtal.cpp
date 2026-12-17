@@ -108,6 +108,7 @@ const double XTAL::known_xtals[] = {
 	  3'580'000, // 3.58_MHz_XTAL          Resonator - Ritam Monty
 	  3'680'000, // 3.68_MHz_XTAL          Resonator - Baud rate clock for the 6551 in the MTU-130
 	  3'686'400, // 3.6864_MHz_XTAL        Baud rate clock for MC68681 and similar UARTs
+	  3'770'000, // 3.77_MHz_XTAL          Resonator - Yamaha DX9 CPU
 	  3'840'000, // 3.84_MHz_XTAL          Fairlight CMI Alphanumeric Keyboard
 	  3'900'000, // 3.9_MHz_XTAL           Resonator - Used on some Fidelity boards
 	  3'932'160, // 3.93216_MHz_XTAL       Apple Lisa COP421 (197-0016A)
