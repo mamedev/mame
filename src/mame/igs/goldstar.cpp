@@ -8262,7 +8262,7 @@ static INPUT_PORTS_START( war3cb )
 	PORT_DIPSETTING( 0x02, "50000" )
 	PORT_DIPSETTING( 0x01, "70000" )
 	PORT_DIPSETTING( 0x00, "100000" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW4:4" )  // only for visual port test 
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW4:4" )  // only for visual port test
 	PORT_DIPNAME( 0x30, 0x30, "Reels BG Color" )         PORT_DIPLOCATION("DSW4:5,6")
 	PORT_DIPSETTING(    0x30, "Light Grey" )
 	PORT_DIPSETTING(    0x20, "Pink" )

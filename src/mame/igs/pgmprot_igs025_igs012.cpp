@@ -115,8 +115,6 @@ u8 pgm_012_025_state::source_data_r(u32 region, u8 addr)
 
 void pgm_012_025_state::drgw2_common_init()
 {
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xd80000, 0xd80003, read16sm_delegate(*m_igs025, FUNC(igs025_device::prot_r)), write16sm_delegate(*m_igs025, FUNC(igs025_device::drgw2_prot_w)));
-
 	pgm_basic_init();
 	pgm_drgw2_decrypt();
 }
@@ -140,6 +138,8 @@ void pgm_012_025_state::drgw2_mem(address_map &map)
 	m_rom_view[0](0x100000, 0x1fffff).bankr("bank1"); // Game ROM
 	m_rom_view[1](0x100000, 0x1fffff).r(m_igs012, FUNC(igs012_device::overlay_r));
 	map(0xd00000, 0xd00fff).nopr().w(FUNC(pgm_012_025_state::igs012_regs_w));
+	map(0xd80000, 0xd80001).umask16(0x00ff).nopr().w(m_igs025, FUNC(igs025_device::address_w)); // clr.w dummy read
+	map(0xd80002, 0xd80003).umask16(0x00ff).rw(m_igs025, FUNC(igs025_device::data_r), FUNC(igs025_device::data_w));
 }
 
 void pgm_012_025_state::pgm_012_025_drgw2(machine_config &config)
