@@ -73,6 +73,12 @@ void taito_sj_security_mcu_device::data_w(offs_t offset, u8 data)
 void taito_sj_security_mcu_device::busak_w(int state)
 {
 	m_busak = (ASSERT_LINE == state);
+
+	// let the MCU carry on, and keep it in step with the CPU for a bus cycle (a write takes 31 MCU cycles)
+	m_mcu->trigger(TRIGGER_BUSAK);
+	machine().scheduler().abort_timeslice();
+	if (m_busak)
+		machine().scheduler().add_quantum(m_mcu->cycles_to_attotime(1), m_mcu->cycles_to_attotime(40));
 }
 
 void taito_sj_security_mcu_device::reset_w(int state)
@@ -172,7 +178,14 @@ void taito_sj_security_mcu_device::mcu_pb_w(u8 data)
 
 	// BUSRQ
 	if (BIT(diff, 3))
-		m_busrq_cb(BIT(data, 3) ? CLEAR_LINE : ASSERT_LINE);
+	{
+		bool const busrq(BIT(~data, 3));
+		m_busrq_cb(busrq ? ASSERT_LINE : CLEAR_LINE);
+
+		// the CPU responds before the MCU's next instruction, but can be ahead of the MCU here
+		if (m_busak != busrq)
+			m_mcu->spin_until_trigger(TRIGGER_BUSAK);
+	}
 
 	// 68WRITE
 	if (BIT(diff, 4))
