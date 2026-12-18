@@ -1266,6 +1266,7 @@ protected:
 	void super21p_palette(palette_device &palette) const ATTR_COLD;
 	void wing_w90_palette(palette_device &palette) const ATTR_COLD;
 	void phnxjokr_palette(palette_device &palette) const ATTR_COLD;
+	void goldpnew_palette(palette_device &palette) const ATTR_COLD;
 
 	void goldnpkr_base(machine_config &config) ATTR_COLD;
 
@@ -1831,6 +1832,30 @@ void goldnpkr_state::phnxjokr_palette(palette_device &palette) const
 		int const r = pal4bit(color_prom[i]);
 		int const g = pal4bit(color_prom[i + 0x100]);
 		int const b = pal4bit(color_prom[i + 0x200]);
+
+		palette.set_pen_color(i, rgb_t(r, g, b));
+	}
+}
+
+
+void goldnpkr_state::goldpnew_palette(palette_device &palette) const
+{
+/*  prom bits
+    7654 3210
+    ---- -xxx   red component.
+    --xx x---   green component.
+    xx-- ----   blue component.
+*/
+	// BBGGGRRR
+	uint8_t const *const color_prom = memregion("proms")->base();
+	if (!color_prom)
+		return;
+
+	for (int i = 0; i < palette.entries(); i++)
+	{
+		int const r = pal3bit(color_prom[i] >> 0);
+		int const g = pal3bit(color_prom[i] >> 3);
+		int const b = pal2bit(color_prom[i] >> 6);
 
 		palette.set_pen_color(i, rgb_t(r, g, b));
 	}
@@ -7033,6 +7058,7 @@ void goldnpkr_state::goldpnew(machine_config &config)
 
 	// video hardware
 	MCFG_VIDEO_START_OVERRIDE(goldnpkr_state, smb_be4k)
+	m_palette->set_init(FUNC(goldnpkr_state::goldpnew_palette));  // 8-bit PROM repeated inside ROM 06
 	m_gfxdecode->set_info(gfx_smb_be4k);
 
 	// sound hardware
@@ -16518,11 +16544,11 @@ ROM_START( goldpnew )
 	ROM_CONTINUE(       0x0000, 0x8000)    // program is in the seconf half.
 
 	ROM_REGION( 0x6000, "gfxpool", 0 )
-	ROM_LOAD( "1.bin", 0x0000, 0x2000, CRC(8fd87614) SHA1(1b48343db986fd2c16b6c5e7f426f78d23aff592) )  // gfx, bitplane1
+	ROM_LOAD( "3.bin", 0x0000, 0x2000, CRC(5332df66) SHA1(1ba0dde79332ae04711b01ef496ecd7a4c39fca9) )  // gfx, bitplane1
 	ROM_IGNORE(                0x6000 )
 	ROM_LOAD( "2.bin", 0x2000, 0x2000, CRC(70acbc30) SHA1(3741ec6ad4972b54343f2c41f346c01e14810b5a) )  // gfx, bitplane2
 	ROM_IGNORE(                0x6000 )
-	ROM_LOAD( "3.bin", 0x4000, 0x2000, CRC(5332df66) SHA1(1ba0dde79332ae04711b01ef496ecd7a4c39fca9) )  // gfx, bitplane3
+	ROM_LOAD( "1.bin", 0x4000, 0x2000, CRC(8fd87614) SHA1(1b48343db986fd2c16b6c5e7f426f78d23aff592) )  // gfx, bitplane3
 	ROM_IGNORE(                0x6000 )
 
 	ROM_REGION( 0x1800, "gfx1", 0 )  // chars
@@ -16545,11 +16571,11 @@ ROM_START( goldpnew )
 	ROM_COPY( "gfxpool", 0x3800, 0x0800, 0x0800 ) // src-dest-size (data)
 	ROM_COPY( "gfxpool", 0x5800, 0x1000, 0x0800 ) // src-dest-size (data)
 
-	ROM_REGION( 0x10000, "speech", 0 ) // according to the dumper it's a speech ROM, but it contains just 0x100 of data repeated every 0x2000, rest is 0xff padding..
-	ROM_LOAD( "06.bin",  0x00000, 0x10000, CRC(536db7c7) SHA1(c8c0f96fb627d952e39e9fba4facc13c6dd69d73) ) // BADADDR        ---xxxxxxxxxxxxx
-
+	// According to the dumper it's a speech ROM, but it's actually a
+	// 0x100-byte block of an 8-bit palette repeated every 0x2000.
 	ROM_REGION( 0x0100, "proms", 0 )
-	ROM_LOAD( "tbp24s10n.7d",       0x0000, 0x0100, BAD_DUMP CRC(7f31066b) SHA1(15420780ec6b2870fc4539ec3afe4f0c58eedf12) )
+	ROM_LOAD( "06.bin",  0x00000, 0x0100, CRC(536db7c7) SHA1(c8c0f96fb627d952e39e9fba4facc13c6dd69d73) )  // BADADDR  ---xxxxxxxxxxxxx
+	ROM_IGNORE(                   0xff00 )
 ROM_END
 
 /*
