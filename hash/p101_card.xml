@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
+
+<!-- 
+license:CC0-1.0
+
+    Card images in text format (borrowed from P101Emul): one instruction per line in programming
+    sheet notation with CP437 symbols, then `#0` and the constants in d, D, e, E, f, F.
+
+    Both programs `condjump` and `grm_ex` are taken from the Olivetti Underwood "General Reference 
+    Manual" of the Programma 101.
+-->
+
+<softwarelist name="p101_card" description="Olivetti Programma 101 cards">
+
+	<software name="condjump">
+		<description>Conditional Jump</description>
+		<year>19??</year>
+		<publisher>&lt;type-in&gt;</publisher>
+		<info name="source" value="General Reference Manual page 33"/>
+		<info name="usage" value="Click on V, then insert a number 'a' followed by S, then a second number 'b' followed by S. Program will check sign of the diff and print its absolute value."/>
+		<part name="card" interface="p101_card">
+			<dataarea name="card" size="87">
+				<rom name="grm_conditional.p101" size="87" crc="fc217094" sha1="cb4e142f85536a57d45569d6319d1175e1761702" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="grm_ex">
+		<description>Exercise</description>
+		<year>19??</year>
+		<publisher>&lt;type-in&gt;</publisher>
+		<info name="source" value="General Reference Manual pages 40-41"/>
+		<info name="usage" value="Click on V, then insert a number 'a' followed by S, then a second number 'b' followed by S. Program will print sum, diff, mult and div of the two numbers, as well as sqrt(a) and the sum of all these values."/>
+		<part name="card" interface="p101_card">
+			<dataarea name="card" size="149">
+				<rom name="grm_exercise.p101" size="149" crc="e618e43e" sha1="a0d9f9ac543a628b73c8d9931c9308756cca972b" />
+			</dataarea>
+		</part>
+	</software>
+
+</softwarelist>
