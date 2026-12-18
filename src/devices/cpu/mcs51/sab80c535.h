@@ -36,6 +36,9 @@ private:
 	u8 m_p4;
 	u8 m_p5;
 	u8 m_adcon;
+	u8 m_ien1;
+	u8 m_ip0;
+	u8 m_ip1;
 
 	void p4_w(u8 data);
 	u8 p4_r();
@@ -44,6 +47,14 @@ private:
 	void adcon_w(u8 data);
 	u8 adcon_r();
 	u8 addat_r();
+	u8 p6_r();
+	u8 ien1_r();
+	void ien1_w(u8 data);
+	u8 ip0_r();
+	void ip0_w(u8 data);
+	u8 ip1_r();
+	void ip1_w(u8 data);
+	void update_irq_levels();
 };
 
 DECLARE_DEVICE_TYPE(SAB80C535, sab80c535_device)
