@@ -6456,6 +6456,21 @@ end
 
 ---------------------------------------------------
 --
+--@src/devices/bus/tutor/slot.h,BUSES["TUTOR"] = true
+---------------------------------------------------
+
+if (BUSES["TUTOR"]~=null) then
+	files {
+		MAME_DIR .. "src/devices/bus/tutor/slot.cpp",
+		MAME_DIR .. "src/devices/bus/tutor/slot.h",
+		MAME_DIR .. "src/devices/bus/tutor/rom.cpp",
+		MAME_DIR .. "src/devices/bus/tutor/rom.h",
+	}
+end
+
+
+---------------------------------------------------
+--
 --@src/devices/bus/tvc/tvc.h,BUSES["TVC"] = true
 ---------------------------------------------------
 
