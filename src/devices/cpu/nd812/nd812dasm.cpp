@@ -11,13 +11,6 @@
 #include "emu.h"
 #include "nd812dasm.h"
 
-const char *const nd812_disassembler::s_mri_names[16] =
-{
-	nullptr, nullptr, nullptr, nullptr, nullptr,
-	"SMJ", "DSZ", "ISZ", "SBJ", "ADJ", "LDJ", "STJ", "JMP", "JPS", "XCT",
-	nullptr
-};
-
 u32 nd812_disassembler::opcode_alignment() const
 {
 	return 1;
@@ -50,7 +43,7 @@ offs_t nd812_disassembler::dasm_memory_reference(std::ostream &stream, u16 inst,
 	const bool backward = BIT(inst, 6);
 	const u16 disp = inst & 077;
 
-	stream << s_mri_names[op];
+	stream << MRI_NAMES[op];
 	if (indirect)
 		stream << '@';
 
@@ -61,7 +54,9 @@ offs_t nd812_disassembler::dasm_memory_reference(std::ostream &stream, u16 inst,
 			stream << "      /AUTO-INDEX";
 	}
 	else
+	{
 		util::stream_format(stream, " %04o", (backward ? pc - disp : pc + disp) & 07777);
+	}
 
 	switch (op)
 	{
@@ -157,7 +152,9 @@ offs_t nd812_disassembler::dasm_group1(std::ostream &stream, u16 inst)
 
 	default:
 		if (BIT(inst, 6, 2) == 0)
+		{
 			util::stream_format(stream, "%04o", inst);
+		}
 		else if (BIT(inst, 5))
 		{
 			stream << (BIT(inst, 4) ? "ROTD" : "SFTZ");
@@ -166,12 +163,12 @@ offs_t nd812_disassembler::dasm_group1(std::ostream &stream, u16 inst)
 		}
 		else
 		{
-			static const char *const s_arith[16] =
+			static constexpr char const *const ARITH_NAMES[16] =
 			{
 				"AJK", "SJK", "ADR", "SBR", "ADS", "SBS", nullptr, nullptr,
 				"NAJK", "NSJK", "NADR", "NSBR", "NADS", "NSBS", nullptr, nullptr
 			};
-			const char *name = BIT(inst, 4) ? s_arith[inst & 017] : nullptr;
+			const char *name = BIT(inst, 4) ? ARITH_NAMES[inst & 017] : nullptr;
 			if (name != nullptr && BIT(inst, 6, 2) == 3 && (inst & 06) != 0)
 				name = nullptr;
 			if (name != nullptr)
@@ -180,7 +177,9 @@ offs_t nd812_disassembler::dasm_group1(std::ostream &stream, u16 inst)
 				dasm_register(stream, inst);
 			}
 			else
+			{
 				util::stream_format(stream, "%04o", inst);
+			}
 		}
 		break;
 	}
@@ -206,15 +205,15 @@ offs_t nd812_disassembler::dasm_group2(std::ostream &stream, u16 inst)
 		return 1 | SUPPORTED;
 	}
 
-	static const char *const s_modify[4] = { "", "CLR", "CMP", "SET" };
-	static const char *const s_skip[8] = { "", "SNZ", "SIP", "SNZ SIP", "INC", "SIZ", "SIN", "SIZ SIN" };
+	static constexpr char const *const MODIFY_NAMES[4] = { "", "CLR", "CMP", "SET" };
+	static constexpr char const *const SKIP_NAMES[8] = { "", "SNZ", "SIP", "SNZ SIP", "INC", "SIZ", "SIN", "SIZ SIN" };
 
 	if (modify == 2 && skip == 4)
 		stream << "NEG";
 	else if (modify != 0 && skip != 0)
-		util::stream_format(stream, "%s %s", s_modify[modify], s_skip[skip]);
+		util::stream_format(stream, "%s %s", MODIFY_NAMES[modify], SKIP_NAMES[skip]);
 	else
-		stream << (modify != 0 ? s_modify[modify] : s_skip[skip]);
+		stream << (modify != 0 ? MODIFY_NAMES[modify] : SKIP_NAMES[skip]);
 
 	dasm_register(stream, inst);
 	if (BIT(inst, 5))
@@ -321,8 +320,8 @@ offs_t nd812_disassembler::disassemble(std::ostream &stream, offs_t pc, const da
 		}
 		else
 		{
-			static const char *const s_literal[4] = { nullptr, "ANDL", "ADDL", "SUBL" };
-			util::stream_format(stream, "%s %02o", s_literal[BIT(inst, 6, 2)], inst & 077);
+			static constexpr char const *const LITERAL_NAMES[4] = { nullptr, "ANDL", "ADDL", "SUBL" };
+			util::stream_format(stream, "%s %02o", LITERAL_NAMES[BIT(inst, 6, 2)], inst & 077);
 		}
 		return 1 | SUPPORTED;
 

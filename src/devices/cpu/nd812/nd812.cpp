@@ -26,10 +26,11 @@
 #include "nd812.h"
 #include "nd812dasm.h"
 
-#define LOG_UNDEFINED (1U << 1)
-#define LOG_STOP      (1U << 2)
+#include <utility>
 
-#define VERBOSE (LOG_GENERAL | LOG_UNDEFINED)
+#define LOG_STOP (1U << 1)
+
+#define VERBOSE (0)
 #include "logmacro.h"
 
 // device type definition
@@ -55,37 +56,19 @@ nd812_cpu_device::nd812_cpu_device(const machine_config &config, const char *tag
 	, m_k(0)
 	, m_r(0)
 	, m_s(0)
-	, m_pc(0)
 	, m_ar(0)
 	, m_mr(0)
 	, m_ir(0)
 	, m_flag(false)
 	, m_ov(false)
-	, m_mf(0)
-	, m_jpsf(0)
-	, m_intf(0)
-	, m_jpsa(0)
-	, m_inta(0)
-	, m_enint(false)
-	, m_ion_delay(false)
-	, m_latch(0)
-	, m_pfint(false)
 	, m_int_input{false, false, false, false}
 	, m_csr(false)
 	, m_run(false)
-	, m_start(false)
 	, m_si(false)
 	, m_ss(false)
 	, m_stop(false)
 	, m_bdpwr(false)
-	, m_phase(PH_FETCH)
-	, m_tw(false)
-	, m_indff(false)
-	, m_xctff(false)
-	, m_field(0)
-	, m_ppc(0)
 	, m_genpc(0)
-	, m_burst(false)
 	, m_burst_addr(0)
 	, m_status(0)
 	, m_sr(0)
@@ -223,7 +206,7 @@ void nd812_cpu_device::state_export(const device_state_entry &entry)
 	switch (entry.index())
 	{
 	case STATE_GENPC:
-		m_genpc = u16(m_mf) << 12 | m_pc;
+		m_genpc = (u16(m_mf) << 12) | m_pc;
 		break;
 
 	case ND812_STATUS:
@@ -347,10 +330,10 @@ void nd812_cpu_device::stop()
 
 u16 nd812_cpu_device::status() const
 {
-	return u16(m_flag) << 11 | u16(m_ov) << 10 | u16(m_jpsf) << 8 | u16(m_intf) << 6 | u16(m_latch) << 2 | m_mf;
+	return (u16(m_flag) << 11) | (u16(m_ov) << 10) | (u16(m_jpsf) << 8) | (u16(m_intf) << 6) | (u16(m_latch) << 2) | m_mf;
 }
 
-u16 nd812_cpu_device::add(u16 a, u16 b, bool carry_in, bool &carry_out) const
+u16 nd812_cpu_device::add(u16 a, u16 b, bool carry_in, bool &carry_out)
 {
 	const u16 sum = a + b + (carry_in ? 1 : 0);
 	carry_out = BIT(sum, 12);
@@ -555,11 +538,11 @@ void nd812_cpu_device::fetch_phase()
 	m_indff = false;
 	m_xctff = false;
 
-	m_ppc = u16(m_mf) << 12 | m_pc;
+	m_ppc = (u16(m_mf) << 12) | m_pc;
 	debugger_instruction_hook(m_ppc);
 
 	// the debugger may have changed PC or MF
-	m_ppc = u16(m_mf) << 12 | m_pc;
+	m_ppc = (u16(m_mf) << 12) | m_pc;
 	m_ir = m_cache.read_word(m_ppc) & 07777;
 	m_ar = m_pc;
 	m_mr = m_ir;
@@ -720,7 +703,7 @@ void nd812_cpu_device::multiply()
 	for (int count = 1; count <= 12; count++)
 	{
 		m_ov = false;
-		m_k = (m_k << 1 | BIT(m_j, 11)) & 07777;
+		m_k = ((m_k << 1) | BIT(m_j, 11)) & 07777;
 		m_j = (m_j << 1) & 07777;
 		if (count < 12 && BIT(m_k, 11))
 		{
@@ -739,8 +722,8 @@ void nd812_cpu_device::multiply()
 	if (m_ov)
 		m_j = (m_j + 1) & 07777;
 
-	m_r = (m_k & 1) << 11 | m_j >> 1;
-	m_s = (m_j & 1) << 11 | m_k >> 1;
+	m_r = ((m_k & 1) << 11) | (m_j >> 1);
+	m_s = ((m_j & 1) << 11) | (m_k >> 1);
 }
 
 void nd812_cpu_device::divide()
@@ -759,7 +742,7 @@ void nd812_cpu_device::divide()
 	for (int count = 1; count <= 12; count++)
 	{
 		m_ov = BIT(m_k, 11);
-		m_k = (m_k << 1 | BIT(m_j, 11)) & 07777;
+		m_k = ((m_k << 1) | BIT(m_j, 11)) & 07777;
 		m_j = (m_j << 1) & 07777;
 
 		m_s = m_k;
@@ -784,7 +767,7 @@ void nd812_cpu_device::arithmetic(u16 inst)
 
 	if ((!to_j && !to_k) || (use_r && use_s) || (to_j && to_k && (use_r || use_s)))
 	{
-		LOGMASKED(LOG_UNDEFINED, "%05o: undefined arithmetic code %04o\n", m_ppc, inst);
+		logerror("%05o: undefined arithmetic code %04o\n", m_ppc, inst);
 		return;
 	}
 
@@ -825,7 +808,7 @@ void nd812_cpu_device::shift(u16 inst)
 	switch (BIT(inst, 6, 2))
 	{
 	case 0:
-		LOGMASKED(LOG_UNDEFINED, "%05o: shift with no register %04o\n", m_ppc, inst);
+		logerror("%05o: shift with no register %04o\n", m_ppc, inst);
 		break;
 
 	case 1:
@@ -833,15 +816,15 @@ void nd812_cpu_device::shift(u16 inst)
 		{
 			u16 &reg = BIT(inst, 7) ? m_k : m_j;
 			for (unsigned n = 0; n < count; n++)
-				reg = (reg << 1 | (rotate ? BIT(reg, 11) : 0)) & 07777;
+				reg = ((reg << 1) | (rotate ? BIT(reg, 11) : 0)) & 07777;
 		}
 		break;
 
 	case 3:
 		{
-			u32 pair = u32(m_k) << 12 | m_j;
+			u32 pair = (u32(m_k) << 12) | m_j;
 			for (unsigned n = 0; n < count; n++)
-				pair = (pair << 1 | (rotate ? BIT(pair, 23) : 0)) & 077777777;
+				pair = ((pair << 1) | (rotate ? BIT(pair, 23) : 0)) & 077777777;
 			m_k = pair >> 12;
 			m_j = pair & 07777;
 		}
@@ -962,7 +945,7 @@ void nd812_cpu_device::group1(u16 inst)
 		break;
 
 	default:
-		LOGMASKED(LOG_UNDEFINED, "%05o: undefined group 1 code %04o\n", m_ppc, inst);
+		logerror("%05o: undefined group 1 code %04o\n", m_ppc, inst);
 		break;
 	}
 }
@@ -1146,7 +1129,7 @@ bool nd812_cpu_device::take_interrupt()
 	else
 		return false;
 
-	const u16 trap = standard_irq_callback(line, u16(m_mf) << 12 | m_pc) & 07777;
+	const u16 trap = standard_irq_callback(line, (u16(m_mf) << 12) | m_pc) & 07777;
 	m_enint = false;
 	m_intf = m_mf;
 	m_mf = 0;
@@ -1238,10 +1221,7 @@ void nd812_cpu_device::execute_run()
 
 		if (m_phase == PH_FETCH && m_run)
 		{
-			if (m_si || m_stop)
-				go(false);
-
-			else if (m_bdpwr && !m_pfint)
+			if (m_si || m_stop || (m_bdpwr && !m_pfint))
 				go(false);
 		}
 

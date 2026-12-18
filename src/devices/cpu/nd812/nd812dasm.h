@@ -19,15 +19,20 @@ protected:
 	virtual offs_t disassemble(std::ostream &stream, offs_t pc, const data_buffer &opcodes, const data_buffer &params) override;
 
 private:
-	static const char *const s_mri_names[16];
+	static constexpr char const *const MRI_NAMES[16] =
+	{
+		nullptr, nullptr, nullptr, nullptr, nullptr,
+		"SMJ", "DSZ", "ISZ", "SBJ", "ADJ", "LDJ", "STJ", "JMP", "JPS", "XCT",
+		nullptr
+	};
 
 	static void dasm_register(std::ostream &stream, u16 inst);
-	offs_t dasm_memory_reference(std::ostream &stream, u16 inst, offs_t pc);
-	offs_t dasm_two_word(std::ostream &stream, u16 inst, offs_t pc, const data_buffer &opcodes);
-	offs_t dasm_group1(std::ostream &stream, u16 inst);
-	offs_t dasm_group2(std::ostream &stream, u16 inst);
-	offs_t dasm_io(std::ostream &stream, u16 inst);
-	offs_t dasm_twio(std::ostream &stream, u16 word);
+	static offs_t dasm_memory_reference(std::ostream &stream, u16 inst, offs_t pc);
+	static offs_t dasm_two_word(std::ostream &stream, u16 inst, offs_t pc, const data_buffer &opcodes);
+	static offs_t dasm_group1(std::ostream &stream, u16 inst);
+	static offs_t dasm_group2(std::ostream &stream, u16 inst);
+	static offs_t dasm_io(std::ostream &stream, u16 inst);
+	static offs_t dasm_twio(std::ostream &stream, u16 word);
 };
 
 #endif // MAME_CPU_ND812_ND812DASM_H

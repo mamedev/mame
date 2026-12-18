@@ -37,7 +37,7 @@ private:
 
 void nd812_state::machine_reset()
 {
-	m_maincpu->run_w(1);
+	m_maincpu->run_w(1); // TODO: remove when the front panel is emulated
 }
 
 void nd812_state::mem_map(address_map &map)

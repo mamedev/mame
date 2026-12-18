@@ -16,7 +16,8 @@ class nd812_cpu_device : public cpu_device
 public:
 	static constexpr int AS_DEVCTL = AS_OPCODES + 1;
 
-	enum {
+	enum
+	{
 		ND812_PC,
 		ND812_J, ND812_K, ND812_R, ND812_S,
 		ND812_FLAG, ND812_OV,
@@ -25,8 +26,9 @@ public:
 		ND812_IR, ND812_SR, ND812_AR, ND812_MR
 	};
 
-	// interrupt request lines, one per priority level
-	enum {
+	// interrupt request lines; the vector is the trap address of the device
+	enum
+	{
 		INTH_LINE = 0,
 		INTA_LINE,
 		INTB_LINE,
@@ -35,14 +37,16 @@ public:
 	};
 
 	// device control flags
-	enum : u8 {
+	enum : u8
+	{
 		EXSKP = 1 << 0,
 		DIN = 1 << 1,
 		EXTK = 1 << 2
 	};
 
 	// cycle steal lines
-	enum : u8 {
+	enum : u8
+	{
 		DMA_DIN = 1 << 0,
 		DMA_ALTER = 1 << 1,
 		DMA_SDCS = 1 << 2,
@@ -82,7 +86,7 @@ public:
 	void ext_examine();
 
 	// one access per peripheral control pulse (PCP0 to PCP3)
-	static constexpr offs_t io_address(u16 word, unsigned pulse) { return offs_t(word & 07777) << 2 | pulse; }
+	static constexpr offs_t io_address(u16 word, unsigned pulse) { return (offs_t(word & 07777) << 2) | pulse; }
 
 protected:
 	// device_t implementation
@@ -90,6 +94,8 @@ protected:
 	virtual void device_reset() override ATTR_COLD;
 
 	// device_execute_interface implementation
+	virtual u32 execute_min_cycles() const noexcept override { return CYCLE; }
+	virtual u32 execute_max_cycles() const noexcept override { return 88; } // DIV
 	virtual void execute_run() override;
 	virtual void execute_set_input(int linenum, int state) override;
 
@@ -97,7 +103,7 @@ protected:
 	virtual std::unique_ptr<util::disasm_interface> create_disassembler() override;
 
 	// device_memory_interface implementation
-	virtual space_config_vector memory_space_config() const override;
+	virtual space_config_vector memory_space_config() const override ATTR_COLD;
 
 	// device_state_interface implementation
 	virtual void state_import(const device_state_entry &entry) override;
@@ -120,18 +126,18 @@ private:
 	u16 read(u8 field, u16 addr)
 	{
 		m_ar = addr;
-		m_mr = m_program.read_word(offs_t(field) << 12 | addr) & 07777;
+		m_mr = m_program.read_word((offs_t(field) << 12) | addr) & 07777;
 		return m_mr;
 	}
 	void write(u8 field, u16 addr, u16 data)
 	{
 		m_ar = addr;
 		m_mr = data & 07777;
-		m_program.write_word(offs_t(field) << 12 | addr, m_mr);
+		m_program.write_word((offs_t(field) << 12) | addr, m_mr);
 	}
 
 	u16 status() const;
-	u16 add(u16 a, u16 b, bool carry_in, bool &carry_out) const;
+	static u16 add(u16 a, u16 b, bool carry_in, bool &carry_out);
 	u8 return_field(u16 pointer, bool jump);
 	u16 relative_address() const;
 	void increment_pc() { m_pc = (m_pc + 1) & 07777; }
