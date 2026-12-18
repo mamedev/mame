@@ -1001,7 +1001,7 @@ void nd812_cpu_device::group1(u16 inst)
 	case 01007: // IONN
 		m_enint = true;
 		m_ion_delay = true;
-		m_latch = 1 | (BIT(inst, 0) ? 2 : 0) | (BIT(inst, 1) ? 4 : 0) | ((inst & 3) == 3 ? 010 : 0);
+		m_latch = ((inst & 3) == 3 ? 8 : 0) | ((inst & 3) << 1) | 1;
 		break;
 
 	case 01010: // LJSW
