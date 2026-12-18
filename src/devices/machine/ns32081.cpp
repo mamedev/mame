@@ -311,7 +311,7 @@ bool ns32081_device_base::decode(u8 const idbyte, u16 const opword)
 
 void ns32081_device_base::execute()
 {
-	u32 const unmasked_fsr = m_fsr;
+	u32 const fsr = m_fsr;
 	
 	// not lfsr or sfsr
 	if (!((m_idbyte == FORMAT_9) && (BIT(m_opword, 3, 3) == 1 || BIT(m_opword, 3, 3) == 6)))
@@ -408,7 +408,7 @@ void ns32081_device_base::execute()
 			// SFSR dest
 			//      gen
 			//      write.D
-			m_op[2].value = unmasked_fsr << 16;
+			m_op[2].value = fsr << 16;
 
 			m_tcy = 13;
 			break;
