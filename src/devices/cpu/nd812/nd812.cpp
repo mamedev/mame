@@ -13,6 +13,13 @@
     * BASC-12 General Assembler, IM41-0001 (1971)
     * ND4420 program tapes
 
+    TODO (the manuals are unclear or conflict):
+    * interrupt delay of one instruction after IONx
+    * power fail priority over the other interrupts
+    * overflow after INC JK and NEG JK
+    * second pass of NAJK JK and NSJK JK
+    * K bit in two-word DSZ, ISZ, JMP and JPS (ignored)
+
 ***************************************************************************/
 
 #include "emu.h"
@@ -1114,7 +1121,7 @@ bool nd812_cpu_device::take_interrupt()
 	if (!m_enint)
 		return false;
 
-	// power fail has no trap address; its priority over the other levels is assumed
+	// power fail has no trap address
 	if (m_bdpwr && m_pfint)
 	{
 		m_enint = false;
@@ -1214,7 +1221,6 @@ void nd812_cpu_device::execute_run()
 				continue;
 			}
 
-			// the one-instruction delay after ION is assumed from the interrupt routines on the tapes
 			if (m_ion_delay)
 				m_ion_delay = false;
 			else if (!m_ss && take_interrupt())
