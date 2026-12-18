@@ -359,6 +359,7 @@ uint16_t pc9821_state::pc9821_grcg_gvram_r(offs_t offset, uint16_t mem_mask)
 			// VRAM to VRAM
 			if(!cpu_data && !machine().side_effects_disabled())
 			{
+				m_pegc.latch_valid = false;
 				if(m_pegc.remain == 0)
 				{
 					m_pegc.remain = ((m_pegc.regs[0x10] | (m_pegc.regs[0x11] << 8)) & 0x0fff) + 1;
@@ -432,6 +433,7 @@ void pc9821_state::pc9821_grcg_gvram_w(offs_t offset, uint16_t data, uint16_t me
 
 			if(cpu_data)
 			{
+				m_pegc.latch_valid = false;
 				u32 src_shift = m_pegc.first_process_r ? (m_pegc.regs[0x12] & 0x1f) : 0;
 				int push_count = m_pegc.first_process_r ? (16 - src_shift) : 16;
 
@@ -448,8 +450,13 @@ void pc9821_state::pc9821_grcg_gvram_w(offs_t offset, uint16_t data, uint16_t me
 
 			int process_count = m_pegc.first_process_w ? (16 - dst_shift) : 16;
 			if (process_count > m_pegc.remain) process_count = m_pegc.remain;
-			// An underfilled shifter must not consume pixels or advance the destination.
-			if (process_count > m_pegc.shift_cnt) return;
+			if (process_count > m_pegc.shift_cnt)
+			{
+				// An unshifted word can reuse the source latch without another read.
+				if (!m_pegc.latch_valid || m_pegc.remain != 16 || dst_shift || (m_pegc.regs[0x12] & 0x1f))
+					return;
+				m_pegc.shift_cnt = 16;
+			}
 
 			// ROP
 			for(int i = 0; i < process_count; i++)
@@ -512,6 +519,7 @@ void pc9821_state::pc9821_grcg_gvram_w(offs_t offset, uint16_t data, uint16_t me
 
 			if(m_pegc.remain == 0)
 			{
+				m_pegc.latch_valid = (process_count == 16 && m_pegc.shift_cnt == 16);
 				m_pegc.first_process_w = true;
 				m_pegc.first_process_r = true;
 				m_pegc.shift_cnt = 0;
@@ -1208,6 +1216,7 @@ MACHINE_START_MEMBER(pc9821_state,pc9821)
 	save_item(STRUCT_MEMBER(m_pegc, remain));
 	save_item(STRUCT_MEMBER(m_pegc, first_process_w));
 	save_item(STRUCT_MEMBER(m_pegc, first_process_r));
+	save_item(STRUCT_MEMBER(m_pegc, latch_valid));
 	save_pointer(NAME(m_pegc.shift_buffer), 64);
 	save_item(STRUCT_MEMBER(m_pegc, shift_cnt));
 
@@ -1250,6 +1259,7 @@ MACHINE_RESET_MEMBER(pc9821_state,pc9821)
 	MACHINE_RESET_CALL_MEMBER(pc9801rs);
 
 	m_pc9821_window_bank = 0x08;
+	m_pegc.latch_valid = false;
 	m_pegc_mmio_view.disable();
 }
 
