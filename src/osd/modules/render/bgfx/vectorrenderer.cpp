@@ -22,6 +22,7 @@
 #include "osdcore.h"
 #include "render.h"
 #include "strformat.h"
+#include "util/xmlfile.h"
 
 #include <bx/math.h>
 
@@ -609,5 +610,33 @@ void bgfx_vector_renderer::append_sliders(std::vector<ui::menu_item> &items)
 		ui::menu_item item(ui::menu_item_type::SLIDER, slider.get());
 		item.set_text(slider->description);
 		items.emplace_back(std::move(item));
+	}
+}
+
+
+void bgfx_vector_renderer::load_config(util::xml::data_node const &node)
+{
+	for (size_t id = 0; id < m_sliders.size(); ++id)
+	{
+		slider_state const &slider = *m_sliders[id];
+		auto const value = node.get_attribute_int(s_config_names[id], slider.defval);
+		slider.update(nullptr, std::clamp<long long>(value, slider.minval, slider.maxval));
+	}
+}
+
+
+void bgfx_vector_renderer::save_config(util::xml::data_node &windownode) const
+{
+	util::xml::data_node *node = nullptr;
+	for (size_t id = 0; id < m_sliders.size(); ++id)
+	{
+		slider_state const &slider = *m_sliders[id];
+		auto const value = slider.update(nullptr, SLIDER_NOCHANGE);
+		if (value != slider.defval)
+		{
+			if (!node)
+				node = windownode.add_child("vectorcrt", nullptr);
+			node->set_attribute_int(s_config_names[id], value);
+		}
 	}
 }

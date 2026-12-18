@@ -650,11 +650,8 @@ renderer_bgfx::renderer_bgfx(osd_window &window, parent_module &parent)
 		}
 		else
 		{
-			if (!m_config)
-			{
-				m_config = util::xml::file::create();
-				windownode->copy_into(*m_config);
-			}
+			if (!m_config && !m_vector_config)
+				cache_config(*windownode);
 			std::exchange(windownode, windownode->get_next_sibling("window"))->delete_node();
 		}
 	}
@@ -669,10 +666,7 @@ renderer_bgfx::renderer_bgfx(osd_window &window, parent_module &parent)
 renderer_bgfx::~renderer_bgfx()
 {
 	// persist settings across fullscreen toggle
-	if (m_config)
-		m_config->get_first_child()->copy_into(m_module().persistent_settings());
-	else if (m_chains)
-		m_chains->save_config(m_module().persistent_settings());
+	save_config(m_module().persistent_settings());
 
 	bgfx::reset(0, 0, BGFX_RESET_NONE);
 
@@ -1259,6 +1253,13 @@ int renderer_bgfx::draw(int update)
 		return 0;
 	}
 
+	// A vector-only view can have no screen textures for the chain manager.
+	if (m_vector_config && m_vector_renderer && m_vector_renderer->available())
+	{
+		m_vector_renderer->load_config(*m_vector_config->get_first_child());
+		m_vector_config.reset();
+	}
+
 	if (num_screens)
 	{
 		// Restore config after counting screens the first time
@@ -1787,22 +1788,50 @@ void renderer_bgfx::load_config(util::xml::data_node const &parentnode)
 			continue;
 		}
 
-		if (!m_config)
-			m_config = util::xml::file::create();
-		else
-			m_config->get_first_child()->delete_node();
-		windownode->copy_into(*m_config);
-		m_config->get_first_child()->set_attribute("persist", "0");
+		cache_config(*windownode);
+		if (m_config)
+			m_config->get_first_child()->set_attribute("persist", "0");
 		osd_printf_verbose("BGFX: Found configuration for window %d\n", window().index());
 		break;
 	}
 }
 
 
+void renderer_bgfx::cache_config(util::xml::data_node const &windownode)
+{
+	// Keep each part until its renderer can use it, including across a window recreation.
+	m_config = util::xml::file::create();
+	auto *const window = windownode.copy_into(*m_config);
+	m_vector_config.reset();
+	if (auto *const vector = window->get_child("vectorcrt"))
+	{
+		m_vector_config = util::xml::file::create();
+		vector->copy_into(*m_vector_config);
+		vector->delete_node();
+	}
+	if (!window->get_first_child())
+		m_config.reset();
+}
+
+
 void renderer_bgfx::save_config(util::xml::data_node &parentnode)
 {
+	util::xml::data_node *windownode;
 	if (m_config)
-		m_config->get_first_child()->copy_into(parentnode);
+		windownode = m_config->get_first_child()->copy_into(parentnode);
 	else
-		m_chains->save_config(parentnode);
+	{
+		windownode = parentnode.add_child("window", nullptr);
+		windownode->set_attribute_int("index", window().index());
+		if (m_chains)
+			m_chains->save_config(*windownode);
+	}
+
+	if (m_vector_config)
+		m_vector_config->get_first_child()->copy_into(*windownode);
+	else if (m_vector_renderer)
+		m_vector_renderer->save_config(*windownode);
+
+	if (!windownode->get_first_child())
+		windownode->delete_node();
 }

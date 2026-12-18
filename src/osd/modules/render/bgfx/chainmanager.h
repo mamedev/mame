@@ -85,7 +85,7 @@ public:
 	void restore_slider_settings(int32_t id, std::vector<std::vector<float>>& settings);
 
 	void load_config(util::xml::data_node const &screennode);
-	void save_config(util::xml::data_node &parentnode);
+	void save_config(util::xml::data_node &windownode);
 
 private:
 	class chain_desc
