@@ -4,10 +4,7 @@
 
     Nuclear Data ND812 computer
 
-    Skeleton: the central processor and 16K of core memory only. The I/O
-    bus, the Teletype interface with its auto loader and the front panel
-    are not emulated yet, so the computer starts running at location 0 of
-    whatever the debugger put in memory.
+    Skeleton: no I/O or front panel yet.
 
 ***************************************************************************/
 
@@ -53,14 +50,12 @@ INPUT_PORTS_END
 
 void nd812_state::nd812(machine_config &config)
 {
-	// the pulser period is 0.125 microseconds
 	ND812_CPU(config, m_maincpu, 8'000'000);
 	m_maincpu->set_addrmap(AS_PROGRAM, &nd812_state::mem_map);
 }
 
 ROM_START(nd812)
-	// none: the computer has core memory only, and programs are keyed in on
-	// the front panel or loaded from paper tape
+	// core memory only
 ROM_END
 
 } // anonymous namespace

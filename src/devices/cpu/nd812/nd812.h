@@ -14,7 +14,6 @@
 class nd812_cpu_device : public cpu_device
 {
 public:
-	// programmed I/O: one access per peripheral control pulse
 	static constexpr int AS_DEVCTL = AS_OPCODES + 1;
 
 	enum {
@@ -35,14 +34,14 @@ public:
 		CSR_LINE    // cycle steal request
 	};
 
-	// device control flags (EXSKP*, DIN* and EXTK* asserted)
+	// device control flags
 	enum : u8 {
 		EXSKP = 1 << 0,
 		DIN = 1 << 1,
 		EXTK = 1 << 2
 	};
 
-	// lines a peripheral holds during a cycle steal (DIN*, ALTER* and SDCS* asserted, field on SMF00* and SMF01*)
+	// cycle steal lines
 	enum : u8 {
 		DMA_DIN = 1 << 0,
 		DMA_ALTER = 1 << 1,
@@ -66,24 +65,23 @@ public:
 	auto csmrz_callback() { return m_csmrz_callback.bind(); }
 	auto mrdy_callback() { return m_mrdy_callback.bind(); }
 
-	// GO flip-flop: START clears the control latches while it is down and sets GO when it is let go,
-	// run_w(1) is CONT and run_w(0) is STOP, which waits for the end of the instruction
+	// START, CONT (1) and STOP (0)
 	void start_w(int state);
 	void run_w(int state);
 	bool running() const { return m_run; }
 
-	// SINGLE INSTR and SINGLE STEP switches (SI*, SS*)
+	// SINGLE INSTR, SINGLE STEP and power going
 	void si_w(int state) { m_si = bool(state); }
 	void ss_w(int state) { m_ss = bool(state); }
 	void bdpwr_w(int state) { m_bdpwr = bool(state); }
 
-	// loading and examining while stopped, for the front panel and the auto loaders (EXCLJ*, XLDPR*, XLDMR*, EEXAM*, TSTD*)
+	// front panel and auto loaders
 	void ext_clear_j();
 	void ext_load_pr(u16 data, u8 field, bool checksum);
 	void ext_load_mr(u16 data, bool checksum);
 	void ext_examine();
 
-	// address of one peripheral control pulse in the I/O spaces
+	// one access per peripheral control pulse (PCP0 to PCP3)
 	static constexpr offs_t io_address(u16 word, unsigned pulse) { return offs_t(word & 07777) << 2 | pulse; }
 
 protected:
@@ -106,20 +104,19 @@ protected:
 	virtual void state_export(const device_state_entry &entry) override;
 
 private:
-	// times in units of 0.125 microseconds; a phase is one memory cycle
+	// memory cycle, in units of 0.125 us
 	static constexpr int CYCLE = 16;
 
-	// the phase that comes next (MM 4.3.3)
+	// instruction phases (MM 4.3.3)
 	enum : u8
 	{
-		PH_FETCH,    // basic phase: the instruction at the PC
-		PH_XFETCH,   // basic phase: the instruction that XCT executes
-		PH_SECOND,   // basic phase: the second word of a two-word instruction
-		PH_INDIRECT, // basic phase: the word that holds the address
-		PH_EXECUTE   // execute phase
+		PH_FETCH,
+		PH_XFETCH, // instruction executed by XCT
+		PH_SECOND, // second word
+		PH_INDIRECT,
+		PH_EXECUTE
 	};
 
-	// every memory cycle leaves its address in the address register and its word in the memory data register
 	u16 read(u8 field, u16 addr)
 	{
 		m_ar = addr;
@@ -220,10 +217,10 @@ private:
 	bool m_stop;
 	bool m_bdpwr;
 	u8 m_phase;
-	bool m_tw;      // two-word latch: the instruction register holds a shifted two-word instruction
-	bool m_indff;   // the effective address is in the memory data register
-	bool m_xctff;   // XCT is executing an instruction: the second word phase leaves the PC alone
-	u8 m_field;     // memory field of the operand
+	bool m_tw;    // two-word instruction
+	bool m_indff; // effective address is in m_mr
+	bool m_xctff; // instruction executed by XCT
+	u8 m_field;   // operand field
 	u16 m_ppc;
 	u16 m_genpc;
 	bool m_burst;

@@ -4,97 +4,14 @@
 
     Nuclear Data ND812 central processor
 
-    The ND812 (1970) is a 12-bit minicomputer built from TTL on a single
-    board, with a 2 microsecond core memory of up to four 4K fields. It has
-    two accumulators (J, K) and two sub-accumulators (R, S), hardware
-    multiply and divide, single-word instructions that address memory
-    relative to themselves and two-word instructions with a full 12-bit
-    address and a field.
-
-    Nuclear Data numbers bit 0 as the most significant bit of a word and
-    bit 11 as the least. MAME numbers bits the other way.
+    12-bit minicomputer (1970) built from TTL, with up to 16K of core
+    memory. Nuclear Data numbers bit 0 as the most significant.
 
     Sources:
     * Principles of Programming the ND812 Computer (1971)
-    * ND812 maintenance manual and logic diagrams 88-0397
+    * ND812 maintenance manual (MM) and logic diagrams 88-0397
     * BASC-12 General Assembler, IM41-0001 (1971)
     * ND4420 program tapes
-
-    Programmed I/O uses two address spaces the way hd6120 does. Each
-    peripheral control pulse (PCP0 to PCP3) of an I/O instruction is one
-    access at io_address(word, pulse), where word is the instruction word
-    (or the second word of TWIO) as put on the IOM lines. Bit 8 of the
-    word generates PCP0 and bit 11 PCP3. The device control space is read
-    first for EXSKP, DIN and EXTK. In PCP1 and PCP2 the I/O space is then
-    read into J or K, or written from J or K; in PCP0 and PCP3 it is
-    written with no data. The IOCOM callback gets the word before the
-    pulses, for a device that acts on its address alone.
-
-    Power fail (MM 4.6.5.3, PoP 4.7.7): bdpwr_w is BDPWR, the signal of
-    the power supply that the power is going. SKPL skips while it is
-    asserted. With the power fail interrupt enabled (PION) it requests
-    an interrupt, which has no trap address. With it disabled (PIOF, or
-    never enabled) RGPWR* clears GO when the instruction is complete.
-    What takes the power away about 1 ms later is up to the machine.
-
-    An instruction is done in the phases of the maintenance manual (4.3.3
-    and 4.4), one memory cycle each: basic phases that fetch the
-    instruction, the second word of a two-word instruction, the word of
-    an indirect address and the instruction that XCT executes, and one
-    execute phase for a memory reference. The address register, the
-    memory data register and the PC change phase by phase as the manual
-    describes. With SINGLE STEP up (ss_w) GO is cleared after every
-    phase, and the interrupt circuits are disabled.
-
-    START clears the instruction register, the flag, the overflow, the
-    interrupt latches and the interrupt enable, sets the basic phase and
-    pulses STCLR for the peripherals, before the computer runs. run_w(1)
-    is CONT. run_w(0) is STOP, which stops at the end of the instruction.
-
-    An interrupting device supplies its trap address as the interrupt
-    vector. The default vector of 0 is the address a device with no trap
-    address generator leaves on the EXT lines.
-
-    A cycle steal is taken when the instruction is complete, before an
-    interrupt, while CSR_LINE is asserted. It is one memory cycle. The
-    address callback is EXCSP* (the peripheral puts the address on the
-    EXT lines); the lines callback is read for DIN*, ALTER* and the
-    memory field, the data callbacks carry the word of a transfer, CSMRZ
-    is asserted when an increment or decrement leaves 0000, and the
-    lines callback is read again for SDCS* while MRDY is asserted. With
-    SDCS* the next cycle follows at the next address.
-
-    The illegal codes 0000-0237 and 0700-0737 stop the computer (the
-    assembler's STOP is 0000).
-
-    Known issues:
-    * Times are per phase, not per pulser period. The registers change
-      at once at the start of a phase.
-    * The done, two-word, indirect and XCT latches are not modelled one
-      by one; the phase that comes next stands for them.
-    * An interrupt is not taken between IONH, IONA, IONB or IONN and the
-      instruction that follows. Every interrupt routine on the ND4420
-      tapes returns with one of these followed by JMP@, but the manuals
-      only say that ENINT is set in period 7 of the instruction.
-    * The power fail interrupt is tested first, before the four levels.
-      The manuals say only that it needs the interrupt system enabled
-      and that it has no trap address.
-    * A cycle steal is done at once, not period by period, and the order
-      of CSMRZ and MRDY within it is all a peripheral sees of its timing.
-    * The front panel and auto loader operations (ext_load_pr,
-      ext_load_mr and ext_examine) are done at once, not as a memory
-      cycle.
-    * A cycle steal is taken while SINGLE STEP is up, between two
-      instructions. The manual says only that GO is not cleared while a
-      cycle steal is in progress (4.2.2.5).
-    * Codes the manuals do not define are logged and do nothing: group 1
-      load and exchange codes without a name, arithmetic with both R and
-      S or with R or S into both J and K, and shifts with no register.
-    * INC JK and NEG JK treat J and K separately. PoP lists them but the
-      maintenance manual does not.
-    * The second pass of NAJK JK and NSJK JK negates the first result;
-      the TS multiplexer selects both J and K there.
-    * Bit 8 (K) of a two-word DSZ, ISZ, JMP or JPS is ignored.
 
 ***************************************************************************/
 
@@ -330,7 +247,6 @@ void nd812_cpu_device::go(bool state)
 	}
 }
 
-// MM Table 3-1: STOP stops the processor at the end of the current instruction
 void nd812_cpu_device::run_w(int state)
 {
 	if (state)
@@ -351,7 +267,6 @@ void nd812_cpu_device::start_clear()
 	m_latch = 0;
 	m_pfint = false;
 
-	// the major state control goes to the basic phase (MM Table 4-12, A)
 	m_phase = PH_FETCH;
 	m_tw = false;
 	m_indff = false;
@@ -361,7 +276,6 @@ void nd812_cpu_device::start_clear()
 	m_stclr_callback(0);
 }
 
-// MM Table 3-1: the latches are cleared when START is pushed, and the run state begins when it is let go
 void nd812_cpu_device::start_w(int state)
 {
 	if (state && !m_start && !m_run)
@@ -386,7 +300,6 @@ void nd812_cpu_device::ext_load_pr(u16 data, u8 field, bool checksum)
 	if (m_run)
 		return;
 
-	// the front panel's memory field switches are on the same lines as the field of an auto loader
 	m_pc = data & 07777;
 	m_mf = (field | m_mfsw_callback()) & 3;
 	read(m_mf, m_pc);
@@ -405,7 +318,6 @@ void nd812_cpu_device::ext_load_mr(u16 data, bool checksum)
 		m_j = (m_j + data) & 07777;
 }
 
-// NEXT WORD: the PC goes to the address register and is incremented, and the word there is read
 void nd812_cpu_device::ext_examine()
 {
 	if (m_run)
@@ -426,13 +338,11 @@ void nd812_cpu_device::stop()
 //  REGISTERS
 //**************************************************************************
 
-// LJST: flag, OV, the saved fields, the interrupt latch and the current field
 u16 nd812_cpu_device::status() const
 {
 	return u16(m_flag) << 11 | u16(m_ov) << 10 | u16(m_jpsf) << 8 | u16(m_intf) << 6 | u16(m_latch) << 2 | m_mf;
 }
 
-// the 12-bit adder; the carry out complements OV in most uses
 u16 nd812_cpu_device::add(u16 a, u16 b, bool carry_in, bool &carry_out) const
 {
 	const u16 sum = a + b + (carry_in ? 1 : 0);
@@ -440,9 +350,7 @@ u16 nd812_cpu_device::add(u16 a, u16 b, bool carry_in, bool &carry_out) const
 	return sum & 07777;
 }
 
-// An indirect reference through the location that holds a cross-field return
-// address or an interrupt return address uses the saved field. A jump also
-// goes back to that field.
+// returns through 0000 and 7777 are disallowed (MM 4-288)
 u8 nd812_cpu_device::return_field(u16 pointer, bool jump)
 {
 	if (pointer == 0 || pointer == 07777)
@@ -520,8 +428,7 @@ void nd812_cpu_device::operand(unsigned op, bool k, u8 field, u16 ea)
 	}
 }
 
-// The address a single-word instruction names: the address register, which holds the address of the
-// instruction, plus or minus the displacement. Displacement 00 selects the auto-index locations.
+// displacement 0 selects the auto-index locations 0000 and 7777
 u16 nd812_cpu_device::relative_address() const
 {
 	const u16 disp = m_ir & 077;
@@ -531,7 +438,6 @@ u16 nd812_cpu_device::relative_address() const
 		return (BIT(m_ir, 6) ? m_ar - disp : m_ar + disp) & 07777;
 }
 
-// ANL, ADL and SBL; ANDF has an execute phase
 void nd812_cpu_device::literal(u16 inst)
 {
 	const u16 value = inst & 077;
@@ -562,8 +468,6 @@ void nd812_cpu_device::literal(u16 inst)
 //  PHASES
 //**************************************************************************
 
-// The instruction register was loaded in this basic phase. An instruction that needs one phase is
-// done here, with the PC incremented in period 4; the others set the phase that follows.
 void nd812_cpu_device::decode()
 {
 	m_phase = PH_FETCH;
@@ -638,7 +542,6 @@ void nd812_cpu_device::decode()
 	}
 }
 
-// MM 4.4.1: the PC goes to the address register and the word there to the instruction register
 void nd812_cpu_device::fetch_phase()
 {
 	m_tw = false;
@@ -648,7 +551,7 @@ void nd812_cpu_device::fetch_phase()
 	m_ppc = u16(m_mf) << 12 | m_pc;
 	debugger_instruction_hook(m_ppc);
 
-	// the debugger can change the PC or the field at the hook
+	// the debugger may have changed PC or MF
 	m_ppc = u16(m_mf) << 12 | m_pc;
 	m_ir = m_cache.read_word(m_ppc) & 07777;
 	m_ar = m_pc;
@@ -656,9 +559,6 @@ void nd812_cpu_device::fetch_phase()
 	decode();
 }
 
-// MM 4.4.5.2: the last basic phase of XCT is the first of the instruction it executes. The address
-// register gets the effective address and not the PC, and the PC is left alone until that
-// instruction increments it.
 void nd812_cpu_device::xct_fetch_phase()
 {
 	const u16 addr = m_indff ? m_mr : relative_address();
@@ -672,9 +572,6 @@ void nd812_cpu_device::xct_fetch_phase()
 	decode();
 }
 
-// MM 4.4.4.2.2: the address register is incremented and goes to the PC too, the second word is read
-// into the memory data register and the instruction register shifts three places, which puts the
-// fields of a two-word instruction where a single-word instruction has them
 void nd812_cpu_device::second_word_phase()
 {
 	const u16 addr = (m_ar + 1) & 07777;
@@ -715,8 +612,6 @@ void nd812_cpu_device::second_word_phase()
 	}
 }
 
-// MM 4.4.3.5.2, 4.4.4.3.3 and 4.4.7.4: the word that holds the address is read. The address is left
-// in the memory data register for the phase that follows.
 void nd812_cpu_device::indirect_phase()
 {
 	const unsigned op = BIT(m_ir, 8, 4);
@@ -734,7 +629,6 @@ void nd812_cpu_device::indirect_phase()
 	}
 	else if ((m_ir & 077) == 0)
 	{
-		// auto-index: the incremented word is written back and goes to the address register
 		const u16 pointer = relative_address();
 		ea = (read(m_mf, pointer) + 1) & 07777;
 		write(m_mf, pointer, ea);
@@ -768,8 +662,6 @@ void nd812_cpu_device::indirect_phase()
 	}
 }
 
-// MM 4.4.3.4.1: the effective address goes to the address register, the PC is incremented and the
-// operand is processed
 void nd812_cpu_device::execute_phase()
 {
 	const unsigned op = BIT(m_ir, 8, 4);
@@ -811,7 +703,6 @@ void nd812_cpu_device::execute_phase()
 //  GROUP 1 OPERATE
 //**************************************************************************
 
-// 12 shifts and conditional adds; the product ends up in S (high) and R
 void nd812_cpu_device::multiply()
 {
 	const bool kom = BIT(m_k, 11);
@@ -841,17 +732,14 @@ void nd812_cpu_device::multiply()
 	if (m_ov)
 		m_j = (m_j + 1) & 07777;
 
-	// J and K go to R and S, which then rotate right one bit as a pair
 	m_r = (m_k & 1) << 11 | m_j >> 1;
 	m_s = (m_j & 1) << 11 | m_k >> 1;
 }
 
-// K,J divided by R: quotient in J, remainder in K
 void nd812_cpu_device::divide()
 {
 	bool carry;
 
-	// the divisor must be greater than K; this test is a one's complement subtraction
 	m_ov = false;
 	add(m_r, m_k ^ 07777, false, carry);
 	m_s = m_k;
@@ -893,7 +781,6 @@ void nd812_cpu_device::arithmetic(u16 inst)
 		return;
 	}
 
-	// the MX multiplexer takes J, R or S; the TS multiplexer takes J or K and can complement
 	u16 mx, ts;
 	if (use_r || use_s)
 	{
@@ -923,7 +810,6 @@ void nd812_cpu_device::arithmetic(u16 inst)
 		m_k = result;
 }
 
-// SFTZ and ROTD; with both registers K is the high half
 void nd812_cpu_device::shift(u16 inst)
 {
 	const unsigned count = inst & 017;
@@ -1104,7 +990,6 @@ void nd812_cpu_device::group2(u16 inst)
 		return;
 	}
 
-	// the skip conditions see the registers as they were; a register that is not selected passes
 	bool skip_taken = false;
 	if (sel_flag)
 	{
@@ -1114,6 +999,7 @@ void nd812_cpu_device::group2(u16 inst)
 	else
 	{
 		const bool zero = (!sel_j || m_j == 0) && (!sel_k || m_k == 0) && (!sel_ov || !m_ov);
+		// every selected register must be non-zero (MM Table 4-46)
 		const bool nonzero = (!sel_j || m_j != 0) && (!sel_k || m_k != 0) && (!sel_ov || m_ov);
 		const bool positive = (!sel_j || !BIT(m_j, 11)) && (!sel_k || !BIT(m_k, 11));
 		const bool negative = (!sel_j || BIT(m_j, 11)) && (!sel_k || BIT(m_k, 11));
@@ -1129,7 +1015,6 @@ void nd812_cpu_device::group2(u16 inst)
 		}
 	}
 
-	// clear, then complement, then increment
 	const bool clear = BIT(inst, 3);
 	const bool complement = BIT(inst, 4);
 	if (sel_flag)
@@ -1177,10 +1062,8 @@ void nd812_cpu_device::group2(u16 inst)
 //  INPUT/OUTPUT
 //**************************************************************************
 
-// Bits 8 to 11 of the word select PCP3 down to PCP0, which run in order from PCP0
 void nd812_cpu_device::io(u16 word)
 {
-	// the memory field control logic decodes three codes of its own
 	switch (word)
 	{
 	case 07720: // LDREG
@@ -1199,10 +1082,8 @@ void nd812_cpu_device::io(u16 word)
 		return;
 	}
 
-	// IOCOM* is asserted with the word on the IOM lines, whether or not a pulse follows
 	m_iocom_callback(word);
 
-	// PCP0 to PCP3 follow one another, each generated if its bit (8 to 11) is set
 	for (unsigned pulse = 0; pulse < 4; pulse++)
 	{
 		if (!BIT(word, 3 - pulse))
@@ -1220,11 +1101,9 @@ void nd812_cpu_device::io(u16 word)
 		}
 		else
 		{
-			// the OUT lines are driven in PCP1 and PCP2 only
 			m_io.write_word(address, 0);
 		}
 
-		// PCP3 is for control only
 		if (pulse != 3 && (control & EXSKP))
 			skip();
 	}
@@ -1235,7 +1114,7 @@ bool nd812_cpu_device::take_interrupt()
 	if (!m_enint)
 		return false;
 
-	// the power fail request has no trap address
+	// power fail has no trap address; its priority over the other levels is assumed
 	if (m_bdpwr && m_pfint)
 	{
 		m_enint = false;
@@ -1260,7 +1139,6 @@ bool nd812_cpu_device::take_interrupt()
 	else
 		return false;
 
-	// the PC goes to the trap address + 1 in field 0 and the routine starts at the trap address + 2
 	const u16 trap = standard_irq_callback(line, u16(m_mf) << 12 | m_pc) & 07777;
 	m_enint = false;
 	m_intf = m_mf;
@@ -1272,8 +1150,6 @@ bool nd812_cpu_device::take_interrupt()
 	return true;
 }
 
-// MM 4.6.6: the processor's registers other than the address and memory data registers are not touched
-// One cycle per call. While SDCS* is asserted the next cycle follows at the next address.
 void nd812_cpu_device::cycle_steal()
 {
 	const u16 addr = m_burst ? m_burst_addr : (m_dma_address_callback() & 07777);
@@ -1332,14 +1208,13 @@ void nd812_cpu_device::execute_run()
 
 		if (m_phase == PH_FETCH)
 		{
-			// cycle steals are not taken while SINGLE INSTR is up
 			if (m_csr && !m_si)
 			{
 				cycle_steal();
 				continue;
 			}
 
-			// the interrupt circuits are disabled while SINGLE STEP is up (MM Table 3-1)
+			// the one-instruction delay after ION is assumed from the interrupt routines on the tapes
 			if (m_ion_delay)
 				m_ion_delay = false;
 			else if (!m_ss && take_interrupt())
@@ -1357,16 +1232,13 @@ void nd812_cpu_device::execute_run()
 
 		if (m_phase == PH_FETCH && m_run)
 		{
-			// SINGLE INSTR and STOP: GO is cleared when the instruction is done
 			if (m_si || m_stop)
 				go(false);
 
-			// RGPWR*: with the power going and the power fail interrupt disabled, GO is cleared
 			else if (m_bdpwr && !m_pfint)
 				go(false);
 		}
 
-		// SINGLE STEP: pulse PU6B clears GO in every basic and execute phase (MM 4.2.2.5)
 		if (m_ss && m_run)
 			go(false);
 	}
