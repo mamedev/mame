@@ -2,9 +2,10 @@
 // copyright-holders:David Haywood, ElSemi, Luca Elia
 /*
 
- IGS025 is some kind of state machine / logic device which the game
- uses for various security checks, and to determine the region of the
- game based on string sequences.
+ IGS025 is a custom device of unknown type (an MCU or programmable logic) with four 8-bit
+ ports, which the boards use for I/O and to connect other protection devices, and which the
+ games use for various security checks, and to determine the region of the game based on
+ string sequences.
 
  The IGS025 can _NOT_ be swapped between games, so contains at least
  some game specific configuration / programming even if there is a

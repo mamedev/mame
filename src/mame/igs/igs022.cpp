@@ -2,7 +2,8 @@
 // copyright-holders:David Haywood, ElSemi
 /************************************************************************************************************
 
- IGS022 is an encrypted DMA device, most likely an MCU of some sort.
+ IGS022 is an encrypted DMA device, most likely an MCU of some sort, with a register file and
+ register operations.
  It can safely be swapped between games, so doesn't appear to have any kind of game specific programming.
 
  The host writes a command to shared RAM 0x200 and its parameters to 0x284-0x29e, then triggers its

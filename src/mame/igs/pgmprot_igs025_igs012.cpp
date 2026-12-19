@@ -15,8 +15,8 @@
  page of RAM page n in the IGS012 and enables it, then calls that page of
  the ROM. The game doesn't use the IGS012 protection commands.
 
- IGS025 is some kind of state machine / logic device which the game
- uses for various security checks bitswap checks.
+ IGS025 provides the I/O ports and protections (see igs025.cpp), the
+ game uses it for various security checks.
 
  ***********************************************************************/
 

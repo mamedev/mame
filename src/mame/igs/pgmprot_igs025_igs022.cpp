@@ -19,7 +19,7 @@
 #include "pgmprot_igs025_igs022.h"
 
 /*
- The IGS022 is an MCU which performs encrypted DMA used by:
+ The IGS022 is probably an MCU, which performs encrypted DMA, used by:
  - The Killing Blade
  - Dragon World 3
  - Dragon World 3 Ex

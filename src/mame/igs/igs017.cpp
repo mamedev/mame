@@ -8,7 +8,7 @@
 
 CPU:   Z180 or 68000
 Video: IGS017 or IGS031 (2 tilemaps, variable size sprites, protection)
-Other: IGS025 (8255), IGS022 (protection, MCU), IGS029 (protection)
+Other: IGS025 (I/O, protection), IGS022 (protection, MCU), IGS026 (inputs, address decoding), IGS029 (I/O, protection, MCU)
 Sound: M6295(K668/AR17961) + [YM2413(U3567)]
 
 --------------------------------------------------------------------------------------------------------------
@@ -43,9 +43,6 @@ TODO:
 
 - Protection emulation in some games, instead of patching the ROMs.
 - Do iqblocka and clones, genius6 and clones, tjsb support NVRAM?
-- All the Tarzan/Jungle King games will eventually fail a protection
-  check on a win, draw sprites of the matching symbol over the game
-  screen and lock up
 
 Notes:
 
@@ -97,6 +94,7 @@ Notes:
 #include "igs017_igs031.h"
 #include "igs022.h"
 #include "igs025.h"
+#include "igs029.h"
 #include "igsmahjong.h"
 
 #include "cpu/m68000/m68000.h"
@@ -124,10 +122,9 @@ Notes:
 #define LOG_PROT_SCRAMBLE   (1U << 3)
 #define LOG_PROT_REMAP      (1U << 4)
 #define LOG_PROT_IGS022     (1U << 5)
-#define LOG_PROT_IGS029     (1U << 6)
-#define LOG_PROT_INCALT     (1U << 7)
+#define LOG_PROT_INCALT     (1U << 6)
 
-//#define VERBOSE (LOG_GENERAL | LOG_PROT_INCDEC | LOG_PROT_INC | LOG_PROT_SCRAMBLE | LOG_PROT_REMAP | LOG_PROT_IGS022 | LOG_PROT_IGS029 | LOG_PROT_INCALT)
+//#define VERBOSE (LOG_GENERAL | LOG_PROT_INCDEC | LOG_PROT_INC | LOG_PROT_SCRAMBLE | LOG_PROT_REMAP | LOG_PROT_IGS022 | LOG_PROT_INCALT)
 #define VERBOSE (0)
 #include "logmacro.h"
 
@@ -388,6 +385,7 @@ public:
 		, m_igs_inc(*this, "igs_inc")
 		, m_igs_incalt(*this, "igs_incalt")
 		, m_igs022(*this,"igs022")
+		, m_igs029(*this, "igs029")
 		// Optional I/O
 		, m_io_coins(*this, "COINS")
 		, m_io_joy(*this, "JOY")
@@ -405,6 +403,7 @@ public:
 	void spkrform(machine_config &config) ATTR_COLD;
 	void starzan(machine_config &config) ATTR_COLD;
 	void tarzan(machine_config &config) ATTR_COLD;
+	void tarzana(machine_config &config) ATTR_COLD;
 	void tjsb(machine_config &config) ATTR_COLD;
 	// 68000
 	void hjdmg(machine_config &config) ATTR_COLD;
@@ -477,6 +476,7 @@ private:
 	optional_device<igs_inc_device> m_igs_inc;
 	optional_device<igs_incalt_device> m_igs_incalt;
 	optional_device<igs022_device> m_igs022;
+	optional_device<igs029_device> m_igs029;
 
 	// Optional I/O
 	optional_ioport m_io_coins;
@@ -491,18 +491,9 @@ private:
 	u8 m_scramble_data;
 	u8 m_igs022_latch;
 
-	// IGS029 protection (communication)
-	u8 m_igs029_send_data, m_igs029_recv_data;
-	u8 m_igs029_send_buf[256], m_igs029_recv_buf[256];
-	int m_igs029_send_len, m_igs029_recv_len;
-	u32 m_igs029_reg[0x60];
-	void igs029_get_reg(u8 reg_offset);
-	void igs029_get_ret(u32 ret);
-	void igs029_set_reg(u8 reg_offset, u8 data_offset);
-	void common_igs029_run();
-
 	void dsw_select_w(u8 data);
 	u8 dsw_r();
+	u8 igs029_dsw_r();
 
 	template<u8 WarnMask>
 	void input_select_w(u8 data)
@@ -584,15 +575,13 @@ private:
 
 	u8 lhzb2b_scramble_data_r();
 	void lhzb2b_igs029_scramble_irq_w(u8 data);
-	void lhzb2b_igs029_run();
+	void lhzb2b_igs029_port_w(offs_t offset, u8 data);
 
 	u8 mgcs_keys_joy_r();
 	void mgcs_keys_hopper_igs029_w(u8 data);
 	u8 mgcs_scramble_data_r();
 	void mgcs_scramble_data_w(u8 data);
-	u8 mgcs_igs029_data_r();
-	void mgcs_igs029_data_w(u8 data);
-	void mgcs_igs029_run();
+	void mgcs_igs029_port_w(offs_t offset, u8 data);
 
 	u16 mgcsb_input_r(offs_t offset);
 	void mgcsb_remap_addr_w(address_space &space, u16 data);
@@ -614,14 +603,16 @@ private:
 
 	void jking302us_sound_scramble_w(u8 data);
 	u8 jking302us_scramble_coin_r();
-	void jking302us_igs029_irq_w(u8 data);
-	void jking302us_igs029_run();
+	void jking302us_igs029_port_w(offs_t offset, u8 data);
 
 	void starzan_counter_w(u8 data);
 	void starzan_lamps_sound_w(u8 data);
 
 	void tarzan_counter_w(u8 data);
 	void tarzan_dsw_sound_w(u8 data);
+	void tarzana_input_select_w(u8 data);
+	void tarzana_counter_w(u8 data);
+	void tarzana_igs029_port_w(offs_t offset, u8 data);
 	void tarzan_incdec_remap_addr_w(offs_t offset, u8 data);
 
 	// Machine
@@ -691,22 +682,12 @@ void igs017_state::machine_start()
 	save_item(NAME(m_dsw_select));
 	save_item(NAME(m_scramble_data));
 	save_item(NAME(m_igs022_latch));
-
-	save_item(NAME(m_igs029_send_data));
-	save_item(NAME(m_igs029_recv_data));
-	save_item(NAME(m_igs029_send_buf));
-	save_item(NAME(m_igs029_recv_buf));
-	save_item(NAME(m_igs029_send_len));
-	save_item(NAME(m_igs029_recv_len));
-	save_item(NAME(m_igs029_reg));
 }
 
 void igs017_state::machine_reset()
 {
 	m_input_select = m_dsw_select = 0xff;
 	m_scramble_data = 0;
-
-	m_igs029_send_len = m_igs029_recv_len = 0;
 }
 
 void igs017_state::dsw_select_w(u8 data)
@@ -723,281 +704,16 @@ u8 igs017_state::dsw_r()
 	return ret;
 }
 
-inline void igs017_state::igs029_get_reg(u8 reg_offset)
+u8 igs017_state::igs029_dsw_r()
 {
-		put_u32be(m_igs029_recv_buf, m_igs029_reg[reg_offset]);
-
-		m_igs029_recv_len = 4;
-		m_igs029_recv_buf[m_igs029_recv_len++] = 0x05;
-}
-
-inline void igs017_state::igs029_get_ret(u32 ret)
-{
-		put_u32be(m_igs029_recv_buf, ret);
-
-		m_igs029_recv_len = 4;
-		m_igs029_recv_buf[m_igs029_recv_len++] = 0x05;
-}
-
-inline void igs017_state::igs029_set_reg(u8 reg_offset, u8 data_offset)
-{
-		m_igs029_reg[reg_offset] = get_u32le(&m_igs029_send_buf[data_offset]);
-
-		m_igs029_recv_len = 0;
-		m_igs029_recv_buf[m_igs029_recv_len++] = 0x01;
-}
-
-void igs017_state::common_igs029_run()
-{
-	if (m_igs029_send_buf[0] == 0x03 && m_igs029_send_buf[1] == 0x04)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "GET 050 cmd\n");
-
-		igs029_get_reg(0x50);
-	}
-	else if (m_igs029_send_buf[0] == 0x03 && m_igs029_send_buf[1] == 0x0f)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "GET 010 cmd\n");
-
-		igs029_get_reg(0x10);
-	}
-	else if (m_igs029_send_buf[0] == 0x03 && m_igs029_send_buf[1] == 0x19)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "GET 055 cmd\n");
-
-		igs029_get_reg(0x55);
-	}
-	else if (m_igs029_send_buf[0] == 0x03 && m_igs029_send_buf[1] == 0x1c)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "NOP ??? cmd\n");
-
-		m_igs029_recv_len = 0;
-		m_igs029_recv_buf[m_igs029_recv_len++] = 0x01;
-	}
-	else if (m_igs029_send_buf[0] == 0x03 && m_igs029_send_buf[1] == 0x31)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "NOP ??? cmd\n");
-
-		m_igs029_recv_len = 0;
-		m_igs029_recv_buf[m_igs029_recv_len++] = 0x01;
-	}
-	else if (m_igs029_send_buf[0] == 0x03 && m_igs029_send_buf[1] == 0x39)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "GET DSW cmd\n");
-
-		u8 ret = 0xff;
-		if (!BIT(m_dsw_select, 0))
-			ret &= m_io_dsw[0]->read();
-		if (!BIT(m_dsw_select, 1))
-			ret &= m_io_dsw[1]->read();
-		if (BIT(m_dsw_select, 0) && BIT(m_dsw_select, 1))
-			logerror("%s: warning, reading dsw with dsw_select = %02x\n", machine().describe_context(), m_dsw_select);
-
-		m_igs029_recv_len = 0;
-		m_igs029_recv_buf[m_igs029_recv_len++] = ret;
-		m_igs029_recv_buf[m_igs029_recv_len++] = 0x02;
-	}
-	else if (m_igs029_send_buf[0] == 0x03 && m_igs029_send_buf[1] == 0x3c)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "GET 058 cmd\n");
-
-		igs029_get_reg(0x58);
-	}
-	else if (m_igs029_send_buf[0] == 0x03 && m_igs029_send_buf[1] == 0x55)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "GET 020 cmd\n");
-
-		igs029_get_reg(0x20);
-	}
-	else if (m_igs029_send_buf[0] == 0x04 && m_igs029_send_buf[1] == 0x02)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "NOP ??? cmd\n");
-
-		m_igs029_recv_len = 0;
-		m_igs029_recv_buf[m_igs029_recv_len++] = 0x01;
-	}
-	else if (m_igs029_send_buf[0] == 0x04 && m_igs029_send_buf[1] == 0x48)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "RESET\n");
-
-		m_igs029_recv_len = 0;
-		m_igs029_recv_buf[m_igs029_recv_len++] = 0x01;
-	}
-	else if (m_igs029_send_buf[0] == 0x04 && m_igs029_send_buf[1] == 0x58)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "GET REG cmd\n");
-
-		u8 offset = m_igs029_send_buf[2];
-
-		igs029_get_reg(offset);
-	}
-	else if (m_igs029_send_buf[0] == 0x07 && m_igs029_send_buf[1] == 0x15)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "SET 050 cmd\n");
-
-		igs029_set_reg(0x50, 2);
-	}
-	else if (m_igs029_send_buf[0] == 0x07 && m_igs029_send_buf[1] == 0x21)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "SET 010 cmd\n");
-
-		igs029_set_reg(0x10, 2);
-	}
-	else if (m_igs029_send_buf[0] == 0x07 && m_igs029_send_buf[1] == 0x2c)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "007 02C cmd\n");
-
-		bool no_ret = true;
-
-		if (m_igs029_send_buf[2] == 0x03)
-		{
-			m_igs029_reg[m_igs029_send_buf[5]] = m_igs029_reg[m_igs029_send_buf[3]] & m_igs029_reg[m_igs029_send_buf[4]];
-		}
-		else if (m_igs029_send_buf[2] == 0x15)
-		{
-			u32 ret = m_igs029_reg[m_igs029_send_buf[3]] + m_igs029_reg[m_igs029_send_buf[4]];
-
-			igs029_get_ret(ret);
-
-			no_ret = false;
-		}
-		else if (m_igs029_send_buf[2] == 0x1e)
-		{
-			u32 ret = m_igs029_reg[m_igs029_send_buf[4]] - m_igs029_reg[m_igs029_send_buf[3]];
-
-			igs029_get_ret(ret);
-
-			no_ret = false;
-		}
-		else if (m_igs029_send_buf[2] == 0x28)
-			m_igs029_reg[m_igs029_send_buf[5]] = m_igs029_reg[m_igs029_send_buf[3]] - 1;
-		else if (m_igs029_send_buf[2] == 0x43)
-		{
-			u32 ret = m_igs029_reg[m_igs029_send_buf[5]] + 1;
-
-			igs029_get_ret(ret);
-
-			no_ret = false;
-		}
-		else if (m_igs029_send_buf[2] == 0x67)
-		{
-			m_igs029_reg[m_igs029_send_buf[4]] = m_igs029_reg[m_igs029_send_buf[5]];    //unconfirmed
-		}
-		else if (m_igs029_send_buf[2] == 0xc2)
-		{
-			m_igs029_reg[m_igs029_send_buf[3]] = m_igs029_reg[m_igs029_send_buf[4]] + m_igs029_reg[m_igs029_send_buf[5]];
-		}
-		else if (m_igs029_send_buf[2] == 0xe8)
-		{
-			m_igs029_reg[m_igs029_send_buf[4]] = m_igs029_reg[m_igs029_send_buf[3]] - m_igs029_reg[m_igs029_send_buf[5]];
-		}
-		else if (m_igs029_send_buf[2] == 0xf2)
-		{
-			m_igs029_reg[m_igs029_send_buf[5]] = m_igs029_reg[m_igs029_send_buf[4]];
-		}
-		else
-		{
-			logerror("07 2C cmd %02x %02x %02x %02x %02x %02x\n", m_igs029_send_buf[0], m_igs029_send_buf[1], m_igs029_send_buf[2], m_igs029_send_buf[3], m_igs029_send_buf[4], m_igs029_send_buf[5]);
-		}
-
-		if (no_ret)
-		{
-			m_igs029_recv_len = 0;
-			m_igs029_recv_buf[m_igs029_recv_len++] = 0x01;
-		}
-	}
-	else if (m_igs029_send_buf[0] == 0x07 && m_igs029_send_buf[1] == 0x3b)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "007 03B cmd\n");
-
-		bool no_ret = true;
-
-		if  (m_igs029_send_buf[2] == 0x00)
-		{
-			m_igs029_reg[m_igs029_send_buf[3]] = m_igs029_reg[m_igs029_send_buf[5]] >> m_igs029_reg[m_igs029_send_buf[4]];
-		}
-		else if (m_igs029_send_buf[2] == 0x34)
-		{
-			m_igs029_reg[m_igs029_send_buf[5]] = m_igs029_reg[m_igs029_send_buf[4]] - 1;
-
-			u32 ret = m_igs029_reg[m_igs029_send_buf[5]];
-
-			igs029_get_ret(ret);
-
-			no_ret = false;
-		}
-		else if (m_igs029_send_buf[2] == 0x71)
-		{
-			m_igs029_reg[m_igs029_send_buf[3]] = m_igs029_reg[m_igs029_send_buf[5]] + 1;
-		}
-		else if (m_igs029_send_buf[2] == 0x9c)
-		{
-			u32 ret = m_igs029_reg[m_igs029_send_buf[4]] + 1;
-
-			igs029_get_ret(ret);
-
-			no_ret = false;
-		}
-		else if (m_igs029_send_buf[2] == 0xa5)
-		{
-			m_igs029_reg[m_igs029_send_buf[4]] = m_igs029_reg[m_igs029_send_buf[5]] + 1;    //unconfirmed
-		}
-		else if (m_igs029_send_buf[2] == 0xb6)
-		{
-			m_igs029_reg[m_igs029_send_buf[5]] = m_igs029_reg[m_igs029_send_buf[3]] * m_igs029_reg[m_igs029_send_buf[4]];
-		}
-		else
-		{
-			logerror("07 3B cmd %02x %02x %02x %02x %02x %02x\n", m_igs029_send_buf[0], m_igs029_send_buf[1], m_igs029_send_buf[2], m_igs029_send_buf[3], m_igs029_send_buf[4], m_igs029_send_buf[5]);
-		}
-
-		if (no_ret)
-		{
-			m_igs029_recv_len = 0;
-			m_igs029_recv_buf[m_igs029_recv_len++] = 0x01;
-		}
-	}
-	else if (m_igs029_send_buf[0] == 0x07 && m_igs029_send_buf[1] == 0x44)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "SET 020 cmd\n");
-
-		igs029_set_reg(0x20, 2);
-	}
-	else if (m_igs029_send_buf[0] == 0x07 && m_igs029_send_buf[1] == 0x50)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "SET 055 cmd\n");
-
-		igs029_set_reg(0x55, 2);
-	}
-	else if (m_igs029_send_buf[0] == 0x07 && m_igs029_send_buf[1] == 0x64)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "SET 058 cmd\n");
-
-		igs029_set_reg(0x58, 2);
-	}
-	else if (m_igs029_send_buf[0] == 0x08 && m_igs029_send_buf[1] == 0x23)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "SET 00X cmd\n");
-
-		u8 offset = m_igs029_send_buf[6];
-
-		igs029_set_reg(offset, 2);
-	}
-	else if (m_igs029_send_buf[0] == 0x08 && m_igs029_send_buf[1] == 0x73)
-	{
-		LOGMASKED(LOG_PROT_IGS029, "SET 03X cmd\n");
-
-		u8 offset = m_igs029_send_buf[2];
-
-		igs029_set_reg(offset + 0x30, 3);
-	}
-	else
-	{
-		logerror("UNKNOWN cmd %02x %02x %02x %02x %02x %02x %02x\n", m_igs029_send_buf[0], m_igs029_send_buf[1], m_igs029_send_buf[2], m_igs029_send_buf[3], m_igs029_send_buf[4], m_igs029_send_buf[5], m_igs029_send_buf[6]);
-
-		m_igs029_recv_len = 0;
-		m_igs029_recv_buf[m_igs029_recv_len++] = 0x01;
-	}
+	u8 ret = 0xff;
+	if (!BIT(m_dsw_select, 0))
+		ret &= m_io_dsw[0]->read();
+	if (!BIT(m_dsw_select, 1))
+		ret &= m_io_dsw[1]->read();
+	if (BIT(m_dsw_select, 0) && BIT(m_dsw_select, 1))
+		logerror("%s: warning, reading dsw with dsw_select = %02x\n", machine().describe_context(), m_dsw_select);
+	return ret;
 }
 
 /***************************************************************************
@@ -2592,61 +2308,83 @@ void igs017_state::tarzan_dsw_sound_w(u8 data)
 		logerror("%s: warning, unknown bits written in dsw_sound_w = %02x\n", machine().describe_context(), data);
 }
 
+// tarzana
+
+void igs017_state::tarzana_input_select_w(u8 data)
+{
+	// 7654 3--- Key matrix select
+	// ---- -2-- IRQ on IGS029
+	// ---- --1- IGS029 ready (input)
+	m_input_select = data;
+	m_igs029->irq_w(BIT(data, 2));
+}
+
+void igs017_state::tarzana_counter_w(u8 data)
+{
+	// 7654 ---- IGS029 handshake
+	// ---- 32-- Counters
+	// ---- --1- Hopper
+	m_hopper->motor_w(                        BIT(data, 1)); // hopper
+	machine().bookkeeping().coin_counter_w(0, BIT(data, 2)); // key out
+	machine().bookkeeping().coin_counter_w(1, BIT(data, 3)); // key in
+	m_igs029->seq_w(bitswap<4>(data >> 4, 0, 1, 2, 3));
+}
+
+void igs017_state::tarzana_igs029_port_w(offs_t offset, u8 data)
+{
+	switch (offset)
+	{
+		case 0x01:
+			m_oki->set_rom_bank(BIT(data, 4));
+			if (data & ~0x10)
+				logerror("%s: warning, unknown bits written in port %02x = %02x\n", machine().describe_context(), offset, data);
+			break;
+
+		case 0x03:
+			// bits 0-2: DSW select, bits 3-4: ?
+			m_dsw_select = data;
+			if (data & ~0x1f)
+				logerror("%s: warning, unknown bits written in port %02x = %02x\n", machine().describe_context(), offset, data);
+			break;
+
+		default:
+			logerror("%s: warning, unknown port %02x written with %02x\n", machine().describe_context(), offset, data);
+	}
+}
+
 
 // mgcs
 
-// IGS029 appears to be an MCU that receives commands (write port with value, read port, etc.)
-// Sound banking and DSW are accessed through it. It also performs some game specific calculations.
-void igs017_state::mgcs_igs029_run()
+// IGS029 drives the sound banking and coin counters, and reads the DSWs
+void igs017_state::mgcs_igs029_port_w(offs_t offset, u8 data)
 {
-	LOGMASKED(LOG_PROT_IGS029, "%s: running igs029 command ", machine().describe_context());
-	for (int i = 0; i < m_igs029_send_len; i++)
-		LOGMASKED(LOG_PROT_IGS029, "%02x ", m_igs029_send_buf[i]);
-
-	if (m_igs029_send_buf[0] == 0x05 && m_igs029_send_buf[1] == 0x5a)
+	switch (offset)
 	{
-		u8 data = m_igs029_send_buf[2];
-		u8 port = m_igs029_send_buf[3];
+		case 0x01:
+			m_oki->set_rom_bank(                       BIT(data, 4)); // oki
+			machine().bookkeeping().coin_counter_w(0, !BIT(data, 5)); // coin in
+			machine().bookkeeping().coin_counter_w(1, !BIT(data, 6)); // coin out
 
-		LOGMASKED(LOG_PROT_IGS029, "PORT %02x = %02x\n", port, data);
+//          popmessage("PORT1 %02X", data);
 
-		switch (port)
-		{
-			case 0x01:
-				m_oki->set_rom_bank(                       BIT(data, 4)); // oki
-				machine().bookkeeping().coin_counter_w(0, !BIT(data, 5)); // coin in
-				machine().bookkeeping().coin_counter_w(1, !BIT(data, 6)); // coin out
+			if (data & ~0x70)
+				logerror("%s: warning, unknown bits written in port %02x = %02x\n", machine().describe_context(), offset, data);
 
-//              popmessage("PORT1 %02X", data);
+			break;
 
-				if (data & ~0x70)
-					logerror("%s: warning, unknown bits written in port %02x = %02x\n", machine().describe_context(), port, data);
+		case 0x03:
+			m_dsw_select = data;
 
-				break;
+//          popmessage("PORT3 %02X", data);
 
-			case 0x03:
-				m_dsw_select = data;
+			if (data & ~0x03)
+				logerror("%s: warning, unknown bits written in port %02x = %02x\n", machine().describe_context(), offset, data);
 
-//              popmessage("PORT3 %02X", data);
+			break;
 
-				if (data & ~0x03)
-					logerror("%s: warning, unknown bits written in port %02x = %02x\n", machine().describe_context(), port, data);
-
-				break;
-
-			default:
-				logerror("%s: warning, unknown port %02x written with %02x\n", machine().describe_context(), port, data);
-		}
-
-		m_igs029_recv_len = 0;
-		m_igs029_recv_buf[m_igs029_recv_len++] = 0x01;
+		default:
+			logerror("%s: warning, unknown port %02x written with %02x\n", machine().describe_context(), offset, data);
 	}
-	else
-	{
-		common_igs029_run();
-	}
-
-	m_igs029_send_len = 0;
 }
 
 void igs017_state::mgcs_keys_hopper_igs029_w(u8 data)
@@ -2655,41 +2393,9 @@ void igs017_state::mgcs_keys_hopper_igs029_w(u8 data)
 	// ---- -2-- IRQ on IGS029
 	// ---- --1-
 	// ---- ---0 Hopper Motor
-	const bool igs029_irq = !BIT(m_input_select, 2) && BIT(data, 2); // 0 -> 1
 	m_input_select = data;
 	m_hopper->motor_w(BIT(data, 0));
-
-	if (igs029_irq)
-	{
-		if (!m_igs029_recv_len)
-		{
-			// SEND
-			if (m_igs029_send_len < sizeof(m_igs029_send_buf))
-				m_igs029_send_buf[m_igs029_send_len++] = m_igs029_send_data;
-
-			LOGMASKED(LOG_PROT_IGS029, "%s: igs029 send", machine().describe_context());
-			for (int i = 0; i < m_igs029_send_len; i++)
-				LOGMASKED(LOG_PROT_IGS029, " %02x", m_igs029_send_buf[i]);
-			LOGMASKED(LOG_PROT_IGS029, "\n");
-
-			if (m_igs029_send_buf[0] == m_igs029_send_len)
-				mgcs_igs029_run();
-		}
-
-		if (m_igs029_recv_len)
-		{
-			// RECV
-			LOGMASKED(LOG_PROT_IGS029, "%s: igs029 recv", machine().describe_context());
-			for (int i = 0; i < m_igs029_recv_len; i++)
-				LOGMASKED(LOG_PROT_IGS029, " %02x", m_igs029_recv_buf[i]);
-			LOGMASKED(LOG_PROT_IGS029, "\n");
-
-			if (m_igs029_recv_len)
-				--m_igs029_recv_len;
-
-			m_igs029_recv_data = m_igs029_recv_buf[m_igs029_recv_len];
-		}
-	}
+	m_igs029->irq_w(BIT(data, 2));
 
 	if (m_input_select & ~0xfd)
 		logerror("%s: warning, unknown bits written in input_select = %02x\n", machine().describe_context(), m_input_select);
@@ -2706,19 +2412,6 @@ u8 igs017_state::mgcs_scramble_data_r()
 	u8 ret = bitswap<8>( (bitswap<8>(m_scramble_data, 0,1,2,3,4,5,6,7) + 1) & 3, 4,5,6,7, 0,1,2,3 );
 	LOGMASKED(LOG_PROT_SCRAMBLE, "%s: reading scrambled data %02x from igs025\n", machine().describe_context(), ret);
 	return ret;
-}
-
-u8 igs017_state::mgcs_igs029_data_r()
-{
-	u8 ret = m_igs029_recv_data;
-	LOGMASKED(LOG_PROT_IGS029, "%s: reading IGS029 data %02x from igs025\n", machine().describe_context(), ret);
-	return ret;
-}
-
-void igs017_state::mgcs_igs029_data_w(u8 data)
-{
-	m_igs029_send_data = data;
-	LOGMASKED(LOG_PROT_IGS029, "%s: writing %02x to igs025\n", machine().describe_context(), data & 0xff);
 }
 
 u8 igs017_state::mgcs_keys_joy_r()
@@ -3204,77 +2897,26 @@ u8 igs017_state::lhzb2b_scramble_data_r()
 	return ret;
 }
 
-void igs017_state::lhzb2b_igs029_run()
+void igs017_state::lhzb2b_igs029_port_w(offs_t offset, u8 data)
 {
-	LOGMASKED(LOG_PROT_IGS029, "%s: running igs029 command ", machine().describe_context());
-	for (int i = 0; i < m_igs029_send_len; i++)
-		LOGMASKED(LOG_PROT_IGS029, "%02x ", m_igs029_send_buf[i]);
-
-	if (m_igs029_send_buf[0] == 0x05 && m_igs029_send_buf[1] == 0x5a)
+	switch (offset)
 	{
-		u8 data = m_igs029_send_buf[2];
-		u8 port = m_igs029_send_buf[3];
+		case 0x01:
+			m_dsw_select = data;
+			if (data & ~0x03)
+				logerror("%s: warning, unknown bits written in port %02x = %02x\n", machine().describe_context(), offset, data);
+			break;
 
-		LOGMASKED(LOG_PROT_IGS029, "PORT %02x = %02x\n", port, data);
-
-		switch (port)
-		{
-			case 0x01:
-				m_dsw_select = data;
-				if (data & ~0x03)
-					logerror("%s: warning, unknown bits written in port %02x = %02x\n", machine().describe_context(), port, data);
-				break;
-
-			default:
-				logerror("%s: warning, unknown port %02x written with %02x\n", machine().describe_context(), port, data);
-		}
-
-		m_igs029_recv_len = 0;
-		m_igs029_recv_buf[m_igs029_recv_len++] = 0x01;
+		default:
+			logerror("%s: warning, unknown port %02x written with %02x\n", machine().describe_context(), offset, data);
 	}
-	else
-		common_igs029_run();
-
-	m_igs029_send_len = 0;
 }
 
 void igs017_state::lhzb2b_igs029_scramble_irq_w(u8 data)
 {
 	// ---- 3--- IRQ on IGS029
-	const bool igs029_irq = BIT(data, 3);
 	m_scramble_data = data;
-
-	if (igs029_irq)
-	{
-		if (!m_igs029_recv_len)
-		{
-			// SEND
-			if (m_igs029_send_len < sizeof(m_igs029_send_buf))
-				m_igs029_send_buf[m_igs029_send_len++] = m_igs029_send_data;
-
-			LOGMASKED(LOG_PROT_IGS029, "%s: igs029 send", machine().describe_context());
-			for (int i = 0; i < m_igs029_send_len; i++)
-				LOGMASKED(LOG_PROT_IGS029, " %02x", m_igs029_send_buf[i]);
-			LOGMASKED(LOG_PROT_IGS029, "\n");
-
-			if (m_igs029_send_buf[0] == m_igs029_send_len)
-				lhzb2b_igs029_run();
-		}
-
-		if (m_igs029_recv_len)
-		{
-			// RECV
-			LOGMASKED(LOG_PROT_IGS029, "%s: igs029 recv", machine().describe_context());
-			for (int i = 0; i < m_igs029_recv_len; i++)
-				LOGMASKED(LOG_PROT_IGS029, " %02x", m_igs029_recv_buf[i]);
-			LOGMASKED(LOG_PROT_IGS029, "\n");
-
-			if (m_igs029_recv_len)
-				--m_igs029_recv_len;
-
-			m_igs029_recv_data = m_igs029_recv_buf[m_igs029_recv_len];
-		}
-	}
+	m_igs029->irq_w(BIT(data, 3));
 }
 
 void igs017_state::lhzb2b_map(address_map &map)
@@ -3362,77 +3004,18 @@ u8 igs017_state::slqz2_scramble_data_r()
 
 // jking302us
 
-void igs017_state::jking302us_igs029_run()
+void igs017_state::jking302us_igs029_port_w(offs_t offset, u8 data)
 {
-	LOGMASKED(LOG_PROT_IGS029, "%s: running igs029 command ", machine().describe_context());
-	for (int i = 0; i < m_igs029_send_len; i++)
-		LOGMASKED(LOG_PROT_IGS029, "%02x ", m_igs029_send_buf[i]);
-
-	if (m_igs029_send_buf[0] == 0x05 && m_igs029_send_buf[1] == 0x5a)
+	switch (offset)
 	{
-		u8 data = m_igs029_send_buf[2];
-		u8 port = m_igs029_send_buf[3];
+		case 0x03:
+			m_dsw_select = data;
+			if (data & ~0x03)
+				logerror("%s: warning, unknown bits written in port %02x = %02x\n", machine().describe_context(), offset, data);
+			break;
 
-		LOGMASKED(LOG_PROT_IGS029, "PORT %02x = %02x\n", port, data);
-
-		switch (port)
-		{
-			case 0x03:
-				m_dsw_select = data;
-				if (data & ~0x03)
-					logerror("%s: warning, unknown bits written in port %02x = %02x\n", machine().describe_context(), port, data);
-				break;
-
-			default:
-				logerror("%s: warning, unknown port %02x written with %02x\n", machine().describe_context(), port, data);
-		}
-
-		m_igs029_recv_len = 0;
-		m_igs029_recv_buf[m_igs029_recv_len++] = 0x01;
-	}
-	else
-	{
-		common_igs029_run();
-	}
-
-	m_igs029_send_len = 0;
-}
-
-void igs017_state::jking302us_igs029_irq_w(u8 data)
-{
-	// 7--- ---- IRQ on IGS029
-	const bool igs029_irq = BIT(data, 7);
-
-	if (igs029_irq)
-	{
-		if (!m_igs029_recv_len)
-		{
-			// SEND
-			if (m_igs029_send_len < sizeof(m_igs029_send_buf))
-				m_igs029_send_buf[m_igs029_send_len++] = m_igs029_send_data;
-
-			LOGMASKED(LOG_PROT_IGS029, "%s: igs029 send", machine().describe_context());
-			for (int i = 0; i < m_igs029_send_len; i++)
-				LOGMASKED(LOG_PROT_IGS029, " %02x", m_igs029_send_buf[i]);
-			LOGMASKED(LOG_PROT_IGS029, "\n");
-
-			if (m_igs029_send_buf[0] == m_igs029_send_len)
-				jking302us_igs029_run();
-		}
-
-		if (m_igs029_recv_len)
-		{
-			// RECV
-			LOGMASKED(LOG_PROT_IGS029, "%s: igs029 recv", machine().describe_context());
-			for (int i = 0; i < m_igs029_recv_len; i++)
-				LOGMASKED(LOG_PROT_IGS029, " %02x", m_igs029_recv_buf[i]);
-			LOGMASKED(LOG_PROT_IGS029, "\n");
-
-			if (m_igs029_recv_len)
-				--m_igs029_recv_len;
-
-			m_igs029_recv_data = m_igs029_recv_buf[m_igs029_recv_len];
-		}
+		default:
+			logerror("%s: warning, unknown port %02x written with %02x\n", machine().describe_context(), offset, data);
 	}
 }
 
@@ -3466,7 +3049,7 @@ void igs017_state::jking302us_map(address_map &map)
 
 	map(0xb12001, 0xb12001).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 
-	map(0xb14000, 0xb14001).r(FUNC(igs017_state::mgcs_igs029_data_r));
+	map(0xb14000, 0xb14001).r(m_igs029, FUNC(igs029_device::data_r));
 }
 
 
@@ -4990,6 +4573,25 @@ void igs017_state::tarzan(machine_config &config)
 	YM2413(config, "ymsnd", 3.579545_MHz_XTAL).add_route(ALL_OUTPUTS, "mono", 0.5);
 }
 
+void igs017_state::tarzana(machine_config &config)
+{
+	tarzan(config);
+
+	// I/O
+	m_igs025->in_port_cb<0>().set([this] () -> u8 { return m_igs029->ready_r() << 1; });
+	m_igs025->out_port_cb<0>().set(FUNC(igs017_state::tarzana_input_select_w));
+	m_igs025->out_port_cb<1>().set(FUNC(igs017_state::tarzana_counter_w));
+	m_igs025->in_port_cb<2>().set(m_igs029, FUNC(igs029_device::data_r));
+	m_igs025->out_port_cb<3>().set(m_igs029, FUNC(igs029_device::data_w));
+
+	m_igs017_igs031->in_pc_callback().set(m_igs029, FUNC(igs029_device::seq_r));
+
+	// protection
+	IGS029(config, m_igs029);
+	m_igs029->in_port_cb().set(FUNC(igs017_state::dsw_r));
+	m_igs029->out_port_cb().set(FUNC(igs017_state::tarzana_igs029_port_w));
+}
+
 
 // starzan
 
@@ -5201,14 +4803,19 @@ void igs017_state::mgcs(machine_config &config)
 	m_igs025->out_port_cb<0>().set(FUNC(igs017_state::mgcs_keys_hopper_igs029_w));
 	m_igs025->in_port_cb<1>().set(FUNC(igs017_state::mgcs_scramble_data_r));
 	m_igs025->out_port_cb<1>().set(FUNC(igs017_state::mgcs_scramble_data_w));
-	m_igs025->in_port_cb<2>().set(FUNC(igs017_state::mgcs_igs029_data_r));
-	m_igs025->out_port_cb<3>().set(FUNC(igs017_state::mgcs_igs029_data_w));
+	m_igs025->in_port_cb<2>().set(m_igs029, FUNC(igs029_device::data_r));
+	m_igs025->out_port_cb<3>().set(m_igs029, FUNC(igs029_device::data_w));
 
 	m_igs017_igs031->in_pa_callback().set_ioport("COINS");
 	m_igs017_igs031->in_pb_callback().set(FUNC(igs017_state::mgcs_keys_joy_r));
 	m_igs017_igs031->in_pc_callback().set_ioport("JOY");
 
 	HOPPER(config, m_hopper, attotime::from_msec(50));
+
+	// protection
+	IGS029(config, m_igs029);
+	m_igs029->in_port_cb().set(FUNC(igs017_state::igs029_dsw_r));
+	m_igs029->out_port_cb().set(FUNC(igs017_state::mgcs_igs029_port_w));
 
 	// video
 	m_igs017_igs031->set_palette_scramble_cb(FUNC(igs017_state::mgcs_palette_bitswap));
@@ -5335,17 +4942,21 @@ void igs017_state::lhzb2b(machine_config &config)
 	m_igs025->out_port_cb<0>().set(FUNC(igs017_state::lhzb2_keys_hopper_w));
 	m_igs025->in_port_cb<1>().set(FUNC(igs017_state::lhzb2_keys_r));
 	m_igs025->out_port_cb<1>().set(NAME((&igs017_state::oki_sound_bank_w<7, 0x7f>)));
-	m_igs025->out_port_cb<2>().set(FUNC(igs017_state::mgcs_igs029_data_w));
+	m_igs025->out_port_cb<2>().set(m_igs029, FUNC(igs029_device::data_w));
 	m_igs025->out_port_cb<3>().set(FUNC(igs017_state::lhzb2b_igs029_scramble_irq_w));
 
 	m_igs017_igs031->in_pa_callback().set_ioport("COINS");
-	m_igs017_igs031->in_pb_callback().set(FUNC(igs017_state::mgcs_igs029_data_r));
+	m_igs017_igs031->in_pb_callback().set(m_igs029, FUNC(igs029_device::data_r));
 	m_igs017_igs031->in_pc_callback().set(FUNC(igs017_state::lhzb2b_scramble_data_r));
 
 	HOPPER(config, m_hopper, attotime::from_msec(50));
 
 	// protection
 	IGS_INCDEC(config, m_igs_incdec);
+
+	IGS029(config, m_igs029);
+	m_igs029->in_port_cb().set(FUNC(igs017_state::igs029_dsw_r));
+	m_igs029->out_port_cb().set(FUNC(igs017_state::lhzb2b_igs029_port_w));
 
 	// video
 	m_igs017_igs031->set_palette_scramble_cb(FUNC(igs017_state::lhzb2a_palette_bitswap));
@@ -5546,13 +5157,18 @@ void igs017_state::jking302us(machine_config &config)
 	IGS025(config, m_igs025);
 	m_igs025->in_port_cb<0>().set_ioport("PLAYER2"); // port 0 also written by lamp code
 	m_igs025->in_port_cb<1>().set_ioport("PLAYER1");
-	m_igs025->out_port_cb<1>().set(FUNC(igs017_state::jking302us_igs029_irq_w));
+	m_igs025->out_port_cb<1>().set([this] (u8 data) { m_igs029->irq_w(BIT(data, 7)); }); // IRQ on IGS029
 	m_igs025->out_port_cb<2>().set(FUNC(igs017_state::jking302us_sound_scramble_w));
-	m_igs025->out_port_cb<3>().set(FUNC(igs017_state::mgcs_igs029_data_w));
+	m_igs025->out_port_cb<3>().set(m_igs029, FUNC(igs029_device::data_w));
 
 	m_igs017_igs031->in_pa_callback().set(FUNC(igs017_state::jking302us_scramble_coin_r));
 
 	HOPPER(config, m_hopper, attotime::from_msec(50));
+
+	// protection
+	IGS029(config, m_igs029, 8_MHz_XTAL);
+	m_igs029->in_port_cb().set(FUNC(igs017_state::igs029_dsw_r));
+	m_igs029->out_port_cb().set(FUNC(igs017_state::jking302us_igs029_port_w));
 }
 
 
@@ -7009,7 +6625,7 @@ GAME ( 1998,  slqz2a,      slqz2,    slqz2,      slqz2,       igs017_state, init
 GAME ( 1998,  slqz2b,      slqz2,    slqz2,      slqz2,       igs017_state, init_slqz2b,     ROT0, "IGS", "Shuang Long Qiang Zhu 2 VS (China, VS203J, set 2)",                  MACHINE_SUPPORTS_SAVE ) // 双龙抢珠
 GAME ( 1999,  tarzanc,     0,        tarzan,     tarzan,      igs017_state, init_tarzanc,    ROT0, "IGS", "Tarzan Chuang Tian Guan (China, V109C, set 1)",                      MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION ) // 泰山闯天关
 GAME ( 1999,  tarzan,      tarzanc,  tarzan,     tarzan,      igs017_state, init_tarzan,     ROT0, "IGS", "Tarzan Chuang Tian Guan (China, V109C, set 2)",                      MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION ) // missing sprites and sound ROM, imperfect tiles decryption
-GAME ( 1999,  tarzana,     tarzanc,  tarzan,     tarzan,      igs017_state, init_tarzana,    ROT0, "IGS", "Tarzan (V107)",                                                      MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION ) // missing IGS029 protection, missing sprites and sound ROM
+GAME ( 1999,  tarzana,     tarzanc,  tarzana,    tarzan,      igs017_state, init_tarzana,    ROT0, "IGS", "Tarzan (V107)",                                                      MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION ) // incomplete IGS029 protection, missing sprites and sound ROM
 GAME ( 1999,  tarzanb,     tarzanc,  tarzan,     tarzan,      igs017_state, init_tarzanc,    ROT0, "IGS", "Tarzan Chuang Tian Guan (China, V110)",                              MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
 GAME ( 2000,  sdmg2p,      0,        sdmg2p,     sdmg2p,      igs017_state, init_sdmg2p,     ROT0, "IGS", "Maque Wangchao / Chaoji Da Manguan 2 - Jiaqiang Ban (China, V100C)", MACHINE_SUPPORTS_SAVE ) // 麻雀王朝 / 超級大滿貫 2 -加強版
 GAMEL( 2000?, starzan,     0,        starzan,    starzan,     igs017_state, init_starzan,    ROT0, "IGS (G.F. Gioca license)", "Super Tarzan (Italy, V100I)",                   MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION, layout_starzan )

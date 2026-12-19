@@ -74,29 +74,29 @@ game region code..
 ASIC 3:
     state based device?
     see
-    machine/pgmprot_orlegend.cpp
+    pgmprot_orlegend.cpp
 
 ASIC 25 + ASIC 12
-    state based device + ROM overlays
+    I/O ports and protections + ROM overlays
     see
-    machine/pgmprot_igs025_igs012.cpp
+    pgmprot_igs025_igs012.cpp
 
 ASIC 25 + ASIC 22
-    state based device + encrypted DMA device
+    I/O ports and protections + encrypted DMA device (probably an MCU)
     see
-    machine/pgmprot_igs025_igs022.cpp
+    pgmprot_igs025_igs022.cpp
 
 ASIC 25 + ASIC 28
-    state based device + encrypted DMA device?
+    I/O ports and protections + encrypted DMA device (probably a revision of ASIC 22)
     see
-    machine/pgmprot_igs025_igs028.cpp
+    pgmprot_igs025_igs028.cpp
 
 ASIC 027A(55857F/55857G):
     ARM based CPUs with internal ROM
     see
-    machine/pgmprot_igs027a_type1.cpp
-    machine/pgmprot_igs027a_type2.cpp
-    machine/pgmprot_igs027a_type3.cpp
+    pgmprot_igs027a_type1.cpp
+    pgmprot_igs027a_type2.cpp
+    pgmprot_igs027a_type3.cpp
 
 
 there are probably more...

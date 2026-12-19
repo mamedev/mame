@@ -11,12 +11,11 @@
  ----
 
  IGS28 is some kind of encrypted DMA device, works with data in an
- external ROM, more advaned version of IGS022?
+ external ROM, probably a revision of the IGS022 (see igs028.cpp)
 
- IGS025 is some kind of state machine, bitswaps etc.
+ IGS025 provides the I/O ports and protections (see igs025.cpp)
 
- Simulation is incomplete
- - DMA Mode 0 decryption unknown
+ Simulation is incomplete (see igs028.cpp)
 
  ***********************************************************************/
 
@@ -193,9 +192,10 @@ void pgm_028_025_state::olds_mem(address_map &map)
 
 /*
  How the IGS025 ports are connected (deduced from the game code):
- port 2 bits 0-3 are looped back to port 2 bits 6, 7, 5, 4 (bit 7 reads as 1, checked at startup).
- The game writes a counter to port 3 bits 4-7, which also executes an IGS028 command, and waits
- for the counter + 1 in port 3 bits 0-1.
+ port 2 bits 0-3 are looped back to port 2 bits 6, 7, 5, 4 (checked at startup).
+ The game writes a counter to port 3 bits 4-5, which also executes an IGS028 command, sets port 1 bit 1,
+ waits for port 2 bit 7 (ready) and for the counter + 1 in port 3 bits 0-1, then clears port 1 bit 1.
+ Port 3 bit 3 is an error flag (the game then shows the IGS028 registers), not emulated.
 */
 void pgm_028_025_state::igs025_port3_w(u8 data)
 {
