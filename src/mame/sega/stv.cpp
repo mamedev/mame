@@ -1172,7 +1172,6 @@ void stv_state::pdr1_output_w(uint8_t data)
 void stv_state::pdr2_output_w(uint8_t data)
 {
 	m_audiocpu->set_input_line(INPUT_LINE_RESET, (data & 0x10) ? ASSERT_LINE : CLEAR_LINE);
-	m_en_68k = ((data & 0x10) >> 4) ^ 1;
 
 	// TODO: SCSP reset line (at bit 3?)
 	if(data & 8)
@@ -1483,11 +1482,9 @@ void stv_state::machine_start()
 	saturn_state::machine_start();
 
 	// save states
-	save_item(NAME(m_en_68k));
 	save_item(NAME(m_prev_gamebank_select));
 	save_item(NAME(m_port_sel));
 	save_item(NAME(m_mux_data));
-	save_item(NAME(m_scsp_last_line));
 
 	save_item(NAME(m_5838_bank));
 	save_item(NAME(m_5838_control));
