@@ -115,12 +115,6 @@ INPUT_PORTS_START( ultra19 )
 	PORT_CONFSETTING(   0x10, DEF_STR( Yes ) )
 INPUT_PORTS_END
 
-INPUT_PORTS_START( igc_ultra )
-	PORT_INCLUDE( ultra19 )
-
-	PORT_INCLUDE( igc_common )
-INPUT_PORTS_END
-
 
 ROM_START( ultra19 )
 	// Ultra ROM
@@ -210,7 +204,7 @@ heath_igc_ultra_tlb_device::heath_igc_ultra_tlb_device(const machine_config &mco
 
 ioport_constructor heath_igc_ultra_tlb_device::device_input_ports() const
 {
-	return INPUT_PORTS_NAME(igc_ultra);
+	return INPUT_PORTS_NAME(ultra19);
 }
 
 } // anonymous namespace

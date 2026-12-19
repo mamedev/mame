@@ -73,12 +73,6 @@ INPUT_PORTS_START( watz19 )
 	PORT_DIPSETTING(    0x80, "Full")
 INPUT_PORTS_END
 
-INPUT_PORTS_START( igc_watz )
-	PORT_INCLUDE( watz19 )
-
-	PORT_INCLUDE( igc_common )
-INPUT_PORTS_END
-
 
 ROM_START( watz19 )
 	ROM_REGION( 0x1000, "maincpu", ROMREGION_ERASEFF )
@@ -137,7 +131,7 @@ const tiny_rom_entry *heath_igc_watz_tlb_device::device_rom_region() const
 
 ioport_constructor heath_igc_watz_tlb_device::device_input_ports() const
 {
-	return INPUT_PORTS_NAME(igc_watz);
+	return INPUT_PORTS_NAME(watz19);
 }
 
 } // anonymous namespace

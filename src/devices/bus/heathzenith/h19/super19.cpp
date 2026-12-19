@@ -89,12 +89,6 @@ INPUT_PORTS_START( super19 )
 	PORT_DIPSETTING(    0x80, DEF_STR( On ) )
 INPUT_PORTS_END
 
-INPUT_PORTS_START( igc_super19 )
-	PORT_INCLUDE( super19 )
-
-	PORT_INCLUDE( igc_common )
-INPUT_PORTS_END
-
 
 ROM_START( super19 )
 	// Super19 ROM
@@ -147,7 +141,7 @@ const tiny_rom_entry *heath_igc_super19_tlb_device::device_rom_region() const
 
 ioport_constructor heath_igc_super19_tlb_device::device_input_ports() const
 {
-	return INPUT_PORTS_NAME(igc_super19);
+	return INPUT_PORTS_NAME(super19);
 }
 
 } // anonymous namespace
