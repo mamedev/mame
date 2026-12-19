@@ -12149,6 +12149,8 @@ void m68000_musashi_device::x51c8_dbf_w_071234fc()
 		m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 		m68ki_branch_16(offset);
 		m_icount -= m_cyc_dbcc_f_noexp;
+		if (s16(offset) == -4)
+			m_icount += m68ki_loopmode_cycles[m_prev_ir];
 	} else {
 		m_pc += 2;
 		m_icount -= m_cyc_dbcc_f_exp;
@@ -12169,6 +12171,8 @@ void m68000_musashi_device::x52c8_dbhi_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12192,6 +12196,8 @@ void m68000_musashi_device::x53c8_dbls_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12215,6 +12221,8 @@ void m68000_musashi_device::x54c8_dbcc_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12238,6 +12246,8 @@ void m68000_musashi_device::x55c8_dbcs_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12261,6 +12271,8 @@ void m68000_musashi_device::x56c8_dbne_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12284,6 +12296,8 @@ void m68000_musashi_device::x57c8_dbeq_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12307,6 +12321,8 @@ void m68000_musashi_device::x58c8_dbvc_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12330,6 +12346,8 @@ void m68000_musashi_device::x59c8_dbvs_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12353,6 +12371,8 @@ void m68000_musashi_device::x5ac8_dbpl_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12376,6 +12396,8 @@ void m68000_musashi_device::x5bc8_dbmi_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12399,6 +12421,8 @@ void m68000_musashi_device::x5cc8_dbge_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12422,6 +12446,8 @@ void m68000_musashi_device::x5dc8_dblt_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12445,6 +12471,8 @@ void m68000_musashi_device::x5ec8_dbgt_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
@@ -12468,6 +12496,8 @@ void m68000_musashi_device::x5fc8_dble_w_071234fc()
 			m68ki_trace_t0();              /* auto-disable (see m68kcpu.h) */
 			m68ki_branch_16(offset);
 			m_icount -= m_cyc_dbcc_f_noexp;
+			if (s16(offset) == -4)
+				m_icount += m68ki_loopmode_cycles[m_prev_ir];
 		} else {
 			m_pc += 2;
 			m_icount -= m_cyc_dbcc_f_exp;
