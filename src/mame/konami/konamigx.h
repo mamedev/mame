@@ -149,7 +149,7 @@ public:
 
 
 	void gx_draw_basic_tilemaps(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect, int mixerflags, u8 layer, u8 pri, u8 part);
-	void gx_draw_tilemap_category(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect, u8 layer, u8 category, u32 flags, int level, u8 topmost);
+	void gx_draw_tilemap_category(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect, u8 layer, u8 category, u32 flags, int level, u8 topmost, u8 priority, bool effect);
 	void gx_draw_deferred_shadows(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect, const std::vector<GX_OBJ> &shadows, u8 shdprisel);
 	void gx_draw_basic_extended_tilemaps_1(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect, int mixerflags, int code, tilemap_t *sub1, int sub1flags, int rushingheroes_hack, int offs);
 	void gx_draw_basic_extended_tilemaps_2(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect, int mixerflags, int code, tilemap_t *sub2, int sub2flags, bitmap_ind16 *extra_bitmap, int offs);
@@ -268,6 +268,8 @@ protected:
 	// 2nd-Tier GX/MW Graphics Variables
 	std::unique_ptr<u8[]> m_gx_objzbuf;
 	std::unique_ptr<u8[]> m_gx_shdzbuf;
+	bool m_gx_separate_blend = false;
+	k053247_device::gx_blend_buffer m_gx_blend_buffer;
 	bool m_gx_topmost_on; // screen.priority() tracks the topmost screen's priority code, see gx_draw_deferred_shadows
 	s32 m_layer_colorbase[4]{};
 	s32 m_gx_tilebanks[8]{}, m_gx_oldbanks[8]{};

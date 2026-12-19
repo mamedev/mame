@@ -80,6 +80,40 @@ public:
 	u16 k053247_read_register(offs_t offset);
 	void k053247_set_z_rejection(s32 zcode); // common to k053246/7
 	void k053247_set_gx_topmost(bitmap_ind8 *topmost, const bool *shadow_enable); // GX mixer only
+	struct gx_blend_buffer
+	{
+		static constexpr u16 no_priority = 0xffff;
+		static constexpr u8 sprite_rank = 4;
+		bitmap_ind16 opaque_priority;
+		bitmap_ind16 effect_priority;
+		bitmap_ind16 effect_level;
+		bitmap_ind8 effect_z;
+		bitmap_rgb32 effect_color;
+
+		static constexpr u16 priority_key(u8 priority, u8 rank) { return (u16(priority) << 3) | rank; }
+		bool opaque(int y, int x, u16 key)
+		{
+			u16 &current = opaque_priority.pix(y, x);
+			if (key > current)
+				return false;
+			current = key;
+			return true;
+		}
+		void effect(int y, int x, u16 key, u16 level, u32 color)
+		{
+			u16 &current = effect_priority.pix(y, x);
+			if (key <= current)
+			{
+				current = key;
+				effect_level.pix(y, x) = level;
+				effect_color.pix(y, x) = color;
+			}
+		}
+
+		void clear(const rectangle &cliprect, int width, int height);
+		void resolve(bitmap_rgb32 &bitmap, const rectangle &cliprect) const;
+	};
+	void k053247_set_gx_blend_buffer(gx_blend_buffer *buffer) { m_gx_blend = buffer; }
 	void k053247_get_ram(u16 **ram);
 	int k053247_get_dx(void);
 	int k053247_get_dy(void);
@@ -101,6 +135,7 @@ public:
 	u8    m_objcha_line;
 	s32   m_z_rejection;
 	bitmap_ind8 *m_gx_topmost;
+	gx_blend_buffer *m_gx_blend = nullptr;
 	const bool *m_gx_topmost_shadow;
 
 	sprite_delegate m_k053247_cb;
