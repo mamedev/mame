@@ -620,5 +620,5 @@ bool legacy_floppy_image_device::is_creatable() const noexcept
 
 const char *legacy_floppy_image_device::image_interface() const noexcept
 {
-	return m_config->interface;
+	return m_config ? m_config->interface : nullptr;
 }
