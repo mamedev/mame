@@ -482,7 +482,7 @@ protected:
 	void spimdata_w(u16 data);
 	void spimcont_w(u16 data);
 
-	void ustcnt_w(u16 data);
+	virtual void ustcnt_w(offs_t offset, u16 data, u16 mem_mask);
 	void ubaud_w(u16 data);
 	void urx_w(u16 data);
 	void utx_w(u16 data);
@@ -726,8 +726,8 @@ protected:
 	u8 irq_callback(offs_t offset);
 	virtual void register_state_save();
 
-	void update_ipr_state(u32 changed_mask);
-	void update_imr_state(u32 changed_mask);
+	virtual void update_ipr_state(u32 changed_mask);
+	virtual void update_imr_state(u32 changed_mask);
 	void set_interrupt_line(u32 line, u32 active);
 	virtual u32 get_irq_mask_for_level(int level) = 0;
 	virtual int get_irq_level_for_mask(u32 level) = 0;
@@ -1045,6 +1045,9 @@ public:
 	mc68ez328_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
 
 protected:
+	mc68ez328_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock, address_map_constructor imap);
+	void internal_map(address_map &map) ATTR_COLD;
+
 	// device_t implementation
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
@@ -1151,7 +1154,7 @@ private:
 	void dayr_w(offs_t offset, u16 data, u16 mem_mask);
 	void dayalarm_w(offs_t offset, u16 data, u16 mem_mask);
 
-	u8 revision_r(offs_t offset);
+	virtual u8 revision_r(offs_t offset);
 
 	u16 csa_r();
 	u16 csb_r();
@@ -1200,7 +1203,6 @@ private:
 	u16  m_dayalarm;    // RTC Day Alarm Register
 	u8   m_sam_cnt;     // RTC Sample Timer Counter (internal, not readable)
 
-	void internal_map(address_map &map) ATTR_COLD;
 	void cpu_space_map(address_map &map) ATTR_COLD;
 
 	// internal state
@@ -1236,7 +1238,71 @@ private:
 	emu_timer *m_rtc_sample_timer;
 };
 
+// The Super VZ shares a subset of its peripherals with the EZ.
+// TODO: clock generation, chip selects, DMA, GPIO interrupts, CSPI receive and slave modes.
+class mc68sz328_device : public mc68ez328_device
+{
+public:
+	static constexpr feature_type imperfect_features() { return feature::TIMING; }
+
+	enum : u8 { PORT_J, PORT_K, PORT_M, PORT_N, PORT_P, PORT_R, PORT_COUNT };
+
+	mc68sz328_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
+
+	template <u32 Port> auto in_port() { return m_in_port_cb[Port].bind(); }
+	template <u32 Port> auto out_port() { return m_out_port_cb[Port].bind(); }
+	auto spi_tx() { return m_spi_tx.bind(); }
+	u8 port_c_output_mask() const { return m_pcdir & m_pcsel; }
+	void irq3_w(int state) { set_interrupt_line(INT_IRQ3, state); }
+
+protected:
+	// device_t implementation
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
+
+	// mc68328_base_device implementation
+	virtual void ustcnt_w(offs_t offset, u16 data, u16 mem_mask) override;
+	virtual void update_ipr_state(u32 changed_mask) override;
+	virtual void update_imr_state(u32 changed_mask) override;
+
+private:
+	static constexpr u16 SPICONT_MODE  = 0x0400;
+	static constexpr u16 SPICONT_SPIEN = 0x0200;
+	static constexpr u16 SPICONT_XCH   = 0x0100;
+
+	void sz_map(address_map &map) ATTR_COLD;
+	virtual u8 revision_r(offs_t offset) override;
+	void update_interrupts();
+	u16 ilcr_r(offs_t offset);
+	void ilcr_w(offs_t offset, u16 data, u16 mem_mask);
+	u8 gpio_r(offs_t offset);
+	void gpio_w(offs_t offset, u8 data);
+	void spi_data_w(u16 data);
+	u16 spi_control_r() { return m_control; }
+	void spi_control_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 spi_int_r();
+	void spi_int_w(offs_t offset, u16 data, u16 mem_mask);
+	void update_spi_irq();
+	void start_word();
+	TIMER_CALLBACK_MEMBER(shift_complete);
+
+	devcb_read8::array<PORT_COUNT> m_in_port_cb;
+	devcb_write8::array<PORT_COUNT> m_out_port_cb;
+	devcb_write16 m_spi_tx;
+	emu_timer *m_shift_timer;
+
+	u16 m_ilcr[7];
+	u8 m_irq_levels;
+	u8 m_gpio[PORT_COUNT][8];
+	u16 m_fifo[8];
+	u16 m_control;
+	u16 m_int_enable;
+	u8 m_head;
+	u8 m_count;
+};
+
 DECLARE_DEVICE_TYPE(MC68328, mc68328_device)
 DECLARE_DEVICE_TYPE(MC68EZ328, mc68ez328_device)
+DECLARE_DEVICE_TYPE(MC68SZ328, mc68sz328_device)
 
 #endif // MAME_MACHINE_MC68328_H
