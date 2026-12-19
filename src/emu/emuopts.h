@@ -71,6 +71,7 @@
 #define OPTION_SNAPBILINEAR         "snapbilinear"
 #define OPTION_STATENAME            "statename"
 #define OPTION_BURNIN               "burnin"
+#define OPTION_SKIP_STATE_MESSAGES  "skip_state_messages"
 
 // core performance options
 #define OPTION_AUTOFRAMESKIP        "autoframeskip"
@@ -356,6 +357,7 @@ public:
 	bool snap_bilinear() const { return bool_value(OPTION_SNAPBILINEAR); }
 	const char *state_name() const { return value(OPTION_STATENAME); }
 	bool burnin() const { return bool_value(OPTION_BURNIN); }
+	bool skip_state_messages() const { return bool_value(OPTION_SKIP_STATE_MESSAGES); }
 
 	// core performance options
 	bool auto_frameskip() const { return bool_value(OPTION_AUTOFRAMESKIP); }
