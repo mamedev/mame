@@ -756,6 +756,16 @@ void nes_cart_slot_device::call_load_ines()
 		{
 			pcb_id = SOMARI_HUANG2; // Mapper 116 is used for 2 diff boards
 		}
+		// iNES Mapper 176: 8025 chipset, used for several boards
+		else if (mapper == 176)
+		{
+			if (submapper == 1)
+				pcb_id = BMC_FK23C;
+			else if (submapper == 2)
+				pcb_id = WAIXING_FS005;
+			else
+				logerror("Unimplemented NES 2.0 submapper: %d\n", submapper);
+		}
 		// iNES Mapper 185
 		else if (mapper == 185)
 		{
@@ -1300,6 +1310,16 @@ const char * nes_cart_slot_device::get_default_card_ines(get_default_card_softwa
 		else if (mapper == 116 && submapper == 2)
 		{
 			pcb_id = SOMARI_HUANG2; // Mapper 116 is used for 2 diff boards
+		}
+		// iNES Mapper 176: 8025 chipset, used for several boards
+		else if (mapper == 176)
+		{
+			if (submapper == 1)
+				pcb_id = BMC_FK23C;
+			else if (submapper == 2)
+				pcb_id = WAIXING_FS005;
+			else
+				logerror("Unimplemented NES 2.0 submapper: %d\n", submapper);
 		}
 		// iNES Mapper 232
 		else if (mapper == 232 && submapper == 1)

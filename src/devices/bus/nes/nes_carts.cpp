@@ -231,7 +231,6 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("txc_strikew",      NES_TXC_STRIKEW);
 	device.option_add_internal("txc_commandos",    NES_TXC_COMMANDOS);
 	device.option_add_internal("waixing_a",        NES_WAIXING_A);
-	device.option_add_internal("waixing_a1",       NES_WAIXING_A1);   // FIXME: Made up boards the different CHRRAM banks (see Ji Jia Zhan Shi)
 	device.option_add_internal("waixing_b",        NES_WAIXING_B);
 	device.option_add_internal("waixing_c",        NES_WAIXING_C);
 	device.option_add_internal("waixing_d",        NES_WAIXING_D);
@@ -240,7 +239,6 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("waixing_f1",       NES_WAIXING_F1);
 	device.option_add_internal("waixing_g",        NES_WAIXING_G);
 	device.option_add_internal("waixing_h",        NES_WAIXING_H);
-	device.option_add_internal("waixing_h1",       NES_WAIXING_H1);   // FIXME: Made up boards the different WRAM protect banks (see Shen Mi Jin San Jiao)
 	device.option_add_internal("waixing_i",        NES_WAIXING_I);
 	device.option_add_internal("waixing_j",        NES_WAIXING_J);
 	device.option_add_internal("waixing_sgzlz",    NES_WAIXING_SGZLZ);
@@ -254,6 +252,7 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("waixing_dq8",      NES_WAIXING_DQ8);
 	device.option_add_internal("waixing_sh2",      NES_WAIXING_SH2);
 	device.option_add_internal("fs304",            NES_WAIXING_FS304);  // used in Zelda 3 by Waixing
+	device.option_add_internal("waixing_fs005",    NES_WAIXING_FS005);
 	device.option_add_internal("cony",             NES_CONY);
 	device.option_add_internal("cony1k",           NES_CONY1K);
 	device.option_add_internal("yoko",             NES_YOKO);

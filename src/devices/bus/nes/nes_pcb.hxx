@@ -139,7 +139,6 @@ static const nes_pcb pcb_list[] =
 	{ "txc_strikew",      TXC_STRIKEW },
 	{ "txc_commandos",    TXC_COMMANDOS },
 	{ "waixing_a",        WAIXING_TYPE_A },
-	{ "waixing_a1",       WAIXING_TYPE_A1 },    /* FIXME: Made up boards the different CHRRAM banks (see Ji Jia Zhan Shi },  */
 	{ "waixing_b",        WAIXING_TYPE_B },
 	{ "waixing_c",        WAIXING_TYPE_C },
 	{ "waixing_d",        WAIXING_TYPE_D },
@@ -148,7 +147,6 @@ static const nes_pcb pcb_list[] =
 	{ "waixing_f1",       WAIXING_TYPE_F1 },
 	{ "waixing_g",        WAIXING_TYPE_G },
 	{ "waixing_h",        WAIXING_TYPE_H },
-	{ "waixing_h1",       WAIXING_TYPE_H1 },
 	{ "waixing_i",        WAIXING_TYPE_I },
 	{ "waixing_j",        WAIXING_TYPE_J },
 	{ "waixing_sgzlz",    WAIXING_SGZLZ },
@@ -162,6 +160,7 @@ static const nes_pcb pcb_list[] =
 	{ "waixing_dq8",      WAIXING_DQ8 },
 	{ "waixing_sh2",      WAIXING_SH2 },
 	{ "fs304",            WAIXING_FS304 },   // used in Zelda 3 by Waixing
+	{ "waixing_fs005",    WAIXING_FS005 },
 	{ "cony",             CONY_BOARD },
 	{ "cony1k",           CONY1K_BOARD },
 	{ "yoko",             YOKO_BOARD },
