@@ -26,6 +26,7 @@ Debugging information:
 ***************************************************************************/
 
 #include "emu.h"
+#include "bus/rs232/rs232.h"
 #include "cpu/hcd62121/hcd62121.h"
 #include "emupal.h"
 #include "screen.h"
@@ -39,32 +40,40 @@ public:
 	cfx9850_state(const machine_config &mconfig, device_type type, const char *tag)
 		: driver_device(mconfig, type, tag)
 		, m_maincpu(*this, "maincpu")
+		, m_serial(*this, "serial")
 		, m_video_ram(*this, "video_ram")
 		, m_display_ram(*this, "display_ram")
 		, m_ko_port(*this, "KO%u", 1)
 		, m_ko(0)
 		, m_port(0)
 		, m_opt(0)
+		, m_serial_rxd(1)
 	{ }
 
 	void cfx9850(machine_config &config);
 
 protected:
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
+
 	required_device<hcd62121_cpu_device> m_maincpu;
+	required_device<rs232_port_device> m_serial;
 
 private:
 	required_shared_ptr<u8> m_video_ram;
 	required_shared_ptr<u8> m_display_ram;
 	required_ioport_array<12> m_ko_port;
 
-	u16 m_ko;   // KO lines KO1 - KO14
+	u16 m_ko;   // KO lines KO1 - KO12 + KO16 (KOH bit 7 = LCD power enable)
 	u8 m_port;  // PORT lines PORT0 - PORT7 (serial I/O)
 	u8 m_opt;   // OPT lines OPT0 - OPT7 (contrast)
+	int m_serial_rxd;
 
 	void kol_w(u8 data);
 	void koh_w(u8 data);
 	void port_w(u8 data);
 	void opt_w(u8 data);
+	void serial_rxd_w(int state);
 	u8 ki_r();
 	u8 port_r();
 	u8 in0_r();
@@ -88,6 +97,24 @@ void cfx9850_state::cfx9850_mem(address_map &map)
 }
 
 
+void cfx9850_state::machine_start()
+{
+	save_item(NAME(m_ko));
+	save_item(NAME(m_port));
+	save_item(NAME(m_opt));
+	save_item(NAME(m_serial_rxd));
+}
+
+
+void cfx9850_state::machine_reset()
+{
+	m_ko = 0;
+	m_port = 0;
+	m_opt = 0;
+	m_serial->write_txd(1);
+}
+
+
 void cfx9850_state::kol_w(u8 data)
 {
 	m_ko = (m_ko & 0xff00) | data;
@@ -106,10 +133,10 @@ u8 cfx9850_state::port_r()
 	return m_port;
 }
 
-// 7------- PORT7 - RX enable?
+// 7------- PORT7 - serial RX receiver enable (active high, verified on hardware)
 // -6------ PORT6 - NC / CP45
-// --5----- PORT5 - TX enable?
-// ---4---- PORT4 - data out (see code at 2225A0)
+// --5----- PORT5 - serial TX driver enable (active high, verified on hardware)
+// ---4---- PORT4 - serial TX data out (inverted, see code at 2225A0)
 // ----3--- PORT3 - NC / CP28
 // -----2-- PORT2 - NC / CP29
 // ------1- PORT1 - NC / CP30
@@ -117,7 +144,15 @@ u8 cfx9850_state::port_r()
 void cfx9850_state::port_w(u8 data)
 {
 	m_port = data;
+	// PORT5 gates the serial TX driver; PORT4 drives TX inverted (PORT4=1 -> SPACE/0, PORT4=0 -> MARK/1)
+	m_serial->write_txd((BIT(data, 5) && BIT(data, 4)) ? 0 : 1);
 	logerror("PORT is now %02x\n", m_port);
+}
+
+
+void cfx9850_state::serial_rxd_w(int state)
+{
+	m_serial_rxd = state;
 }
 
 
@@ -160,8 +195,9 @@ u8 cfx9850_state::in0_r()
 	// bit 5 -> 0 = low battery
 
 	// --XX ---- VDET
-	// ---- -X-- data-in
-	return 0x30 & ~ 0x00;
+	// ---- -X-- data-in (gated by PORT7, inverted: MARK/1 -> 0, SPACE/0 -> 1)
+	const bool rx_active = BIT(m_port, 7) && !m_serial_rxd;
+	return 0x30 | (rx_active ? 0x04 : 0x00);
 }
 
 
@@ -268,6 +304,13 @@ void cfx9850_state::cfx9850_palette(palette_device &palette) const
 
 u32 cfx9850_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
+	// KOH bit 7 (m_ko bit 15) controls physical LCD power/display enable
+	if (!BIT(m_ko, 15))
+	{
+		bitmap.fill(0, cliprect);
+		return 0;
+	}
+
 	u16 offset = 0;
 
 	for (int i = 0; i < 16; i++)
@@ -294,6 +337,15 @@ u32 cfx9850_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, co
 }
 
 
+static DEVICE_INPUT_DEFAULTS_START(cfx9850_serial)
+	DEVICE_INPUT_DEFAULTS("RS232_TXBAUD",   0xff, RS232_BAUD_9600)
+	DEVICE_INPUT_DEFAULTS("RS232_RXBAUD",   0xff, RS232_BAUD_9600)
+	DEVICE_INPUT_DEFAULTS("RS232_DATABITS", 0xff, RS232_DATABITS_8)
+	DEVICE_INPUT_DEFAULTS("RS232_PARITY",   0xff, RS232_PARITY_NONE)
+	DEVICE_INPUT_DEFAULTS("RS232_STOPBITS", 0xff, RS232_STOPBITS_2)
+DEVICE_INPUT_DEFAULTS_END
+
+
 void cfx9850_state::cfx9850(machine_config &config)
 {
 	HCD62121(config, m_maincpu, 4300000); /* X1 - 4.3 MHz */
@@ -305,6 +357,10 @@ void cfx9850_state::cfx9850(machine_config &config)
 	m_maincpu->ki_cb().set(FUNC(cfx9850_state::ki_r));
 	m_maincpu->port_r_cb().set(FUNC(cfx9850_state::port_r));
 	m_maincpu->in0_cb().set(FUNC(cfx9850_state::in0_r));
+
+	RS232_PORT(config, m_serial, default_rs232_devices, nullptr);
+	m_serial->rxd_handler().set(FUNC(cfx9850_state::serial_rxd_w));
+	m_serial->set_option_device_input_defaults("null_modem", DEVICE_INPUT_DEFAULTS_NAME(cfx9850_serial));
 
 	screen_device &screen(SCREEN(config, "screen").set_lcd());
 	screen.set_refresh_hz(60);
