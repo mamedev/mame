@@ -12,6 +12,7 @@
         * should f1lap be set up as a twin cabinet / direct link or can it
           be operated as a single screen, unlike f1en/air rescue
         * also see segas32_v.cpp for gfx issues
+        * hookup 315-5242 for color
 
 ****************************************************************************
 

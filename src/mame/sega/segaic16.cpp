@@ -355,6 +355,8 @@ Quick review of the system16 hardware:
 #include "emu.h"
 #include "segaic16.h"
 
+#include "315-5242.h"
+
 #include "video/resnet.h"
 #include "screen.h"
 
@@ -385,6 +387,19 @@ sega_16bit_common_base::sega_16bit_common_base(const machine_config &mconfig, de
 	, m_palette(*this, "palette")
 {
 	palette_init();
+}
+
+
+//-------------------------------------------------
+//  device_resolve_objects - the shaded pens start
+//  right after one pen per palette RAM entry
+//-------------------------------------------------
+
+void sega_16bit_common_base::device_resolve_objects()
+{
+	driver_device::device_resolve_objects();
+
+	m_palette_entries = m_paletteram.bytes() / 2;
 }
 
 
@@ -449,10 +464,6 @@ void sega_16bit_common_base::palette_init()
 
 void sega_16bit_common_base::paletteram_w(address_space &space, offs_t offset, uint16_t data, uint16_t mem_mask)
 {
-	// compute the number of entries
-	if (m_palette_entries == 0)
-		m_palette_entries = memshare("paletteram")->bytes() / 2;
-
 	// get the new value
 	u16 newval = m_paletteram[offset];
 	COMBINE_DATA(&newval);
@@ -473,12 +484,33 @@ void sega_16bit_common_base::paletteram_w(address_space &space, offs_t offset, u
 	m_palette->set_pen_color(offset + 1 * m_palette_entries, effects);
 }
 
+
+//-------------------------------------------------
+//  paletteram_315_5242_w - handle writes to
+//  palette RAM feeding a 315-5242
+//-------------------------------------------------
+
+void sega_16bit_common_base::paletteram_315_5242_w(address_space &space, offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	COMBINE_DATA(&m_paletteram[offset]);
+	update_palette_315_5242(offset);
+}
+
+
+//-------------------------------------------------
+//  update_palette_315_5242 - set the normal and
+//  shaded pens for one palette RAM entry
+//-------------------------------------------------
+
+void sega_16bit_common_base::update_palette_315_5242(offs_t index, bool grey)
+{
+	const u16 data = m_paletteram[index];
+	m_palette->set_pen_color(index, sega315_5242_device::convert_raw(data, false, grey));
+	m_palette->set_pen_color(index + m_palette_entries, sega315_5242_device::convert_raw(data, true, grey));
+}
+
 void sega_16bit_common_base::hangon_paletteram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
-	// compute the number of entries
-	if (m_palette_entries == 0)
-		m_palette_entries = memshare("paletteram")->bytes() / 2;
-
 	// get the new value
 	u16 newval = m_paletteram[offset];
 	COMBINE_DATA(&newval);
@@ -499,10 +531,6 @@ void sega_16bit_common_base::hangon_paletteram_w(offs_t offset, uint16_t data, u
 
 void sega_16bit_common_base::philko_paletteram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
-	// compute the number of entries
-	if (m_palette_entries == 0)
-		m_palette_entries = memshare("paletteram")->bytes() / 2;
-
 	// get the new value
 	u16 newval = m_paletteram[offset];
 	COMBINE_DATA(&newval);

@@ -999,7 +999,7 @@ void segaybd_state::suby_map(address_map &map)
 	map(0x0c0000, 0x0cffff).ram().share("shareram");
 	map(0x180000, 0x1807ff).mirror(0x007800).ram().share("rotateram");
 	map(0x188000, 0x188fff).mirror(0x007000).ram().share("bsprites");
-	map(0x190000, 0x193fff).mirror(0x004000).ram().w(FUNC(segaybd_state::paletteram_w)).share("paletteram");
+	map(0x190000, 0x193fff).mirror(0x004000).ram().w(FUNC(segaybd_state::paletteram_315_5242_w)).share("paletteram");
 	map(0x198000, 0x19ffff).r(m_segaic16vid, FUNC(segaic16_video_device::rotate_control_r));
 	map(0x1f0000, 0x1fffff).ram();
 }
