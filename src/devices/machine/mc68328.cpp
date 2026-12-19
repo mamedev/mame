@@ -11,6 +11,9 @@
 #include "emu.h"
 #include "mc68328.h"
 
+#include <algorithm>
+#include <iterator>
+
 #define LOG_SCR         (1U << 1)
 #define LOG_CS_GRP      (1U << 2)
 #define LOG_CS_SEL      (1U << 3)
@@ -44,6 +47,7 @@
 
 DEFINE_DEVICE_TYPE(MC68328, mc68328_device, "mc68328", "MC68328 DragonBall Processor")
 DEFINE_DEVICE_TYPE(MC68EZ328, mc68ez328_device, "mc68ez328", "MC68EZ328 DragonBall-EZ Processor")
+DEFINE_DEVICE_TYPE(MC68SZ328, mc68sz328_device, "mc68sz328", "MC68SZ328 DragonBall Super VZ Processor")
 
 const u32 mc68328_base_device::VCO_DIVISORS[8] = { 2, 4, 8, 16, 1, 1, 1, 1 };
 
@@ -95,7 +99,12 @@ mc68328_device::mc68328_device(const machine_config &mconfig, const char *tag, d
 }
 
 mc68ez328_device::mc68ez328_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: mc68328_base_device(mconfig, MC68EZ328, tag, owner, clock)
+	: mc68ez328_device(mconfig, MC68EZ328, tag, owner, clock, address_map_constructor(FUNC(mc68ez328_device::internal_map), this))
+{
+}
+
+mc68ez328_device::mc68ez328_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock, address_map_constructor imap)
+	: mc68328_base_device(mconfig, type, tag, owner, clock)
 {
 	m_cpu_space_config.m_internal_map = address_map_constructor(FUNC(mc68ez328_device::cpu_space_map), this);
 	m_cpu_space_config.m_addr_width = 32;
@@ -103,7 +112,6 @@ mc68ez328_device::mc68ez328_device(const machine_config &mconfig, const char *ta
 	m_opcodes_config.m_addr_width = 32;
 	m_uprogram_config.m_addr_width = 32;
 	m_uopcodes_config.m_addr_width = 32;
-	auto imap = address_map_constructor(FUNC(mc68ez328_device::internal_map), this);
 	m_program_config.m_internal_map = imap;
 	m_opcodes_config.m_internal_map = imap;
 	m_uprogram_config.m_internal_map = imap;
@@ -548,6 +556,7 @@ void mc68ez328_device::device_reset()
 	m_pwmfifo_cnt = 0;
 	m_pwm_rep_cnt = 1;
 
+	m_timer_regs.tcmp = 0xffff;
 	m_gptimer->adjust(attotime::never);
 
 	m_lrra = 0xff;
@@ -2995,10 +3004,10 @@ u16 mc68328_base_device::spimcont_r() // 0x802
 //  UART hardware
 //-------------------------------------------------
 
-void mc68328_base_device::ustcnt_w(u16 data) // 0x900
+void mc68328_base_device::ustcnt_w(offs_t offset, u16 data, u16 mem_mask) // 0x900
 {
 	LOGMASKED(LOG_UART, "%s: ustcnt_w: USTCNT = %04x\n", machine().describe_context(), data);
-	m_ustcnt = data;
+	COMBINE_DATA(&m_ustcnt);
 }
 
 u16 mc68328_base_device::ustcnt_r() // 0x900
@@ -3975,4 +3984,249 @@ u16 mc68ez328_device::dayalarm_r() // 0xb1c
 {
 	LOGMASKED(LOG_RTC, "%s: dayalarm_r: DAYALARM: %04x\n", machine().describe_context(), m_dayalarm);
 	return m_dayalarm;
+}
+
+//-------------------------------------------------
+//  MC68SZ328 - additional Super VZ registers
+//-------------------------------------------------
+
+mc68sz328_device::mc68sz328_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
+	: mc68ez328_device(mconfig, MC68SZ328, tag, owner, clock, address_map_constructor(FUNC(mc68sz328_device::sz_map), this))
+	, m_in_port_cb(*this, 0xff)
+	, m_out_port_cb(*this)
+	, m_spi_tx(*this)
+{
+}
+
+void mc68sz328_device::sz_map(address_map &map)
+{
+	internal_map(map);
+
+	// Clock and chip-select registers are currently for readback only.
+	map(0xfffff008, 0xfffff009).ram(); // IODCR
+	map(0xfffff180, 0xfffff185).ram(); // CSGBE-G
+	map(0xfffff18a, 0xfffff18b).ram(); // CSCTRL1
+	map(0xfffff190, 0xfffff195).ram(); // CSE-G
+	map(0xfffff204, 0xfffff205).ram(); // MPFSR1
+	map(0xfffff20c, 0xfffff20d).ram(); // CSCR
+	map(0xfffff314, 0xfffff321).rw(FUNC(mc68sz328_device::ilcr_r), FUNC(mc68sz328_device::ilcr_w));
+	map(0xfffff438, 0xfffff467).rw(FUNC(mc68sz328_device::gpio_r), FUNC(mc68sz328_device::gpio_w));
+	map(0xfffff702, 0xfffff703).w(FUNC(mc68sz328_device::spi_data_w));
+	map(0xfffff704, 0xfffff705).rw(FUNC(mc68sz328_device::spi_control_r), FUNC(mc68sz328_device::spi_control_w));
+	map(0xfffff706, 0xfffff707).rw(FUNC(mc68sz328_device::spi_int_r), FUNC(mc68sz328_device::spi_int_w));
+	map(0xfffff910, 0xfffff913).ram(); // UART 2 control and baud readback
+	map(0xfffffd0c, 0xfffffd0d).ram(); // ICE control readback
+}
+
+void mc68sz328_device::device_start()
+{
+	mc68ez328_device::device_start();
+	m_shift_timer = timer_alloc(FUNC(mc68sz328_device::shift_complete), this);
+
+	save_item(NAME(m_ilcr));
+	save_item(NAME(m_irq_levels));
+	save_item(NAME(m_gpio));
+	save_item(NAME(m_fifo));
+	save_item(NAME(m_control));
+	save_item(NAME(m_int_enable));
+	save_item(NAME(m_head));
+	save_item(NAME(m_count));
+
+	m_irq_levels = 0;
+	std::fill(std::begin(m_fifo), std::end(m_fifo), 0);	
+
+}
+
+void mc68sz328_device::device_reset()
+{
+	mc68ez328_device::device_reset();
+
+	static constexpr u16 ILCR_RESET[] = { 0x6533, 0x4553, 0x4666, 0x4444, 0x4444, 0x4444, 0x0646 };
+	std::copy(std::begin(ILCR_RESET), std::end(ILCR_RESET), m_ilcr);
+	m_imr = 0xffffffff;
+	update_interrupts();
+
+	static constexpr u8 GPIO_RESET[PORT_COUNT][8] =
+	{
+		{ 0x00, 0xff, 0xff, 0xef }, // J
+		{ 0x00, 0x0f, 0xff, 0x00 }, // K
+		{ 0x00, 0x20, 0x3f, 0x3f }, // M
+		{ 0x00, 0x0f, 0xff, 0xff }, // N
+		{ 0x00, 0x0f, 0xff, 0xff }, // P
+		{ 0x00, 0x0f, 0xff, 0xff }  // R
+	};
+	for (u32 port = 0; port < PORT_COUNT; ++port)
+	{
+		if (m_gpio[port][0] & m_gpio[port][3])
+			m_out_port_cb[port](0);
+		std::copy(std::begin(GPIO_RESET[port]), std::end(GPIO_RESET[port]), m_gpio[port]);
+	}
+
+	m_utx = UTX_CTS_STATUS;
+	m_shift_timer->enable(false);
+	m_control = m_int_enable = 0;
+	m_head = m_count = 0;
+}
+
+u8 mc68sz328_device::revision_r(offs_t offset)
+{
+	static constexpr u8 ID[] = { 0x53, 0x10, 0x00, 0x00 }; // mask 0L95J
+	return ID[offset];
+}
+
+u16 mc68sz328_device::ilcr_r(offs_t offset)
+{
+	return m_ilcr[offset];
+}
+
+void mc68sz328_device::ilcr_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_ilcr[offset]);
+	m_ilcr[offset] &= (offset == 6) ? 0x0777 : 0x7777;
+	update_interrupts();
+}
+
+void mc68sz328_device::update_ipr_state(u32 changed_mask)
+{
+	if ((m_gisr ^ (m_ipr & ~m_imr)) & changed_mask)
+		update_interrupts();
+}
+
+void mc68sz328_device::update_imr_state(u32 changed_mask)
+{
+	if (m_ipr & changed_mask)
+		update_interrupts();
+}
+
+void mc68sz328_device::update_interrupts()
+{
+	// External IRQ1, IRQ2, IRQ3, IRQ6 and the emulator interrupt have fixed levels.
+	m_gisr = m_ipr & ~m_imr;
+	u8 levels = (BIT(m_gisr, 16, 3) << 1) | (BIT(m_gisr, 19) << 6) | (BIT(m_gisr, 23) << 7);
+
+	// IPR bit for each field of ILCR1-7, least significant field first
+	// (MC68SZ328 Reference Manual, section 15.8.6). Sources may share a level.
+	static constexpr u8 SOURCES[] =
+	{
+		 5, 13, 12, 21, // TMR2, PWM2, UART2, CSPI
+		24,  0, 29, 30, // ADC, LCDC, MMCSD/MS, I2C
+		 7, 14, 15, 22, // PWM1, DMA2, DMA1, RTI
+		 2,  3,  4, 28, // UART1, WDT, RTC, PK
+		11, 25, 26, 27, // PD, PP, PN, PM
+		 6,  8,  9, 10, // PJ, PG, PF, PE
+		 1, 20, 31      // TMR1, PR, USB
+	};
+	for (u32 field = 0; field < std::size(SOURCES); ++field)
+	{
+		if (BIT(m_gisr, SOURCES[field]))
+		{
+			u8 const level = BIT(m_ilcr[field / 4], (field % 4) * 4, 3);
+			if (level && level < 7)
+				levels |= 1U << level;
+		}
+	}
+	for (int level = 1; level <= 7; ++level)
+	{
+		if (BIT(levels ^ m_irq_levels, level))
+			set_input_line(level, BIT(levels, level) ? ASSERT_LINE : CLEAR_LINE);
+	}
+	m_irq_levels = levels;
+}
+
+// Each port has direction, data, pull and select registers, followed by
+// four interrupt registers (readback only). Only GPIO pins drive callbacks.
+u8 mc68sz328_device::gpio_r(offs_t offset)
+{
+	u32 const port = offset / 8;
+	u8 const *const regs = m_gpio[port];
+	if ((offset & 7) != 1)
+		return regs[offset & 7];
+
+	u8 const inputs = regs[3] & ~regs[0];
+	return (regs[1] & regs[0] & regs[3]) | (m_in_port_cb[port]() & inputs);
+}
+
+void mc68sz328_device::gpio_w(offs_t offset, u8 data)
+{
+	u32 const port = offset / 8;
+	u8 *const regs = m_gpio[port];
+	u8 const old_mask = regs[0] & regs[3];
+	u8 const old_data = regs[1];
+	regs[offset & 7] = data;
+	u8 const mask = regs[0] & regs[3];
+	if ((mask != old_mask) || ((old_data ^ regs[1]) & mask))
+		m_out_port_cb[port](regs[1] & mask);
+}
+
+u16 mc68sz328_device::spi_int_r()
+{
+	// TxFIFO empty, at least half empty, full.
+	return m_int_enable | (!m_count ? 1 : 0) | ((m_count <= 4) ? 2 : 0) | ((m_count == 8) ? 4 : 0);
+}
+
+void mc68sz328_device::update_spi_irq()
+{
+	set_interrupt_line(INT_SPIS, (m_control & SPICONT_SPIEN) && (spi_int_r() & (m_int_enable >> 8)));
+}
+
+void mc68sz328_device::spi_data_w(u16 data)
+{
+	if (m_count < std::size(m_fifo))
+	{
+		m_fifo[(m_head + m_count) & 7] = data;
+		++m_count;
+		update_spi_irq();
+	}
+}
+
+void mc68sz328_device::spi_int_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_int_enable);
+	m_int_enable &= 0xff00;
+	update_spi_irq();
+}
+
+void mc68sz328_device::spi_control_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_control);
+	if (!(m_control & SPICONT_SPIEN))
+	{
+		m_shift_timer->enable(false);
+		m_control &= ~SPICONT_XCH;
+		m_head = m_count = 0;
+	}
+	else if ((m_control & SPICONT_MODE) && (m_control & SPICONT_XCH) && !m_shift_timer->enabled())
+	{
+		if (m_count)
+			start_word();
+		else
+			m_control &= ~SPICONT_XCH;
+	}
+	update_spi_irq();
+}
+
+void mc68sz328_device::start_word()
+{
+	u32 const bits = BIT(m_control, 0, 4) + 1;
+	u32 const divisor = 4U << BIT(m_control, 13, 3);
+	m_shift_timer->adjust(clocks_to_attotime(bits * divisor));
+}
+
+TIMER_CALLBACK_MEMBER(mc68sz328_device::shift_complete)
+{
+	m_spi_tx(m_fifo[m_head] & util::make_bitmask<u16>(BIT(m_control, 0, 4) + 1));
+	m_head = (m_head + 1) & 7;
+	if (--m_count)
+		start_word();
+	else
+		m_control &= ~SPICONT_XCH;
+	update_spi_irq();
+}
+
+void mc68sz328_device::ustcnt_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	mc68328_base_device::ustcnt_w(offset, data, mem_mask);
+	// The current UART model always has room in the transmit FIFO.
+	bool const enabled = (m_ustcnt & (USTCNT_UART_EN | USTCNT_TX_EN)) == (USTCNT_UART_EN | USTCNT_TX_EN);
+	set_interrupt_line(INT_UART, enabled && (m_ustcnt & (USTCNT_TX_AVAIL_EN | USTCNT_TX_HALF_EN | USTCNT_TX_EMPTY_EN)));
 }
