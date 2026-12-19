@@ -42,7 +42,6 @@ Year + Game                                    PCB        CPU    Sound          
 TODO:
 
 - Protection emulation in some games, instead of patching the ROMs.
-- Do iqblocka and clones, genius6 and clones, tjsb support NVRAM?
 
 Notes:
 
@@ -637,10 +636,6 @@ private:
 	void tarzana_decrypt_program_rom() ATTR_COLD;
 
 	// ROM Patches
-//  void lhzb2_patch_rom() ATTR_COLD;
-//  void mgcs_patch_rom() ATTR_COLD;
-//  void slqz2_patch_rom() ATTR_COLD;
-//  void mgdh_patch_rom() ATTR_COLD;
 	void spkrform_patch_rom() ATTR_COLD;
 
 	// Construct
@@ -992,24 +987,9 @@ void igs017_state::mgcsb_decrypt_program_rom()
 }
 
 
-#if 0
-void igs017_state::mgcs_patch_rom()
-{
-	u16 *const rom = (u16 *)memregion("maincpu")->base();
-
-	rom[0x20666/2] = 0x601e; // 020666: 671E    beq $20686 (rom check)
-
-	// IGS029 send command
-	rom[0x4dfce/2] = 0x6010; // 04DFCE: 6610    bne $4dfe0
-	rom[0x4e00e/2] = 0x4e75;
-	rom[0x4e036/2] = 0x6006; // 04E036: 6306    bls     $4e03e
-}
-#endif
-
 void igs017_state::init_mgcs()
 {
 	mgcs_decrypt_program_rom();
-//  mgcs_patch_rom();
 
 	m_igs017_igs031->mgcs_decrypt_tiles();
 	m_igs017_igs031->mgcs_flip_sprites(0);
@@ -1500,31 +1480,8 @@ void igs017_state::init_mgdha()
 //  dump_igs025_string("mgdha_string.key", 0x7b214, 0x7b128, true);
 }
 
-#if 0
-void igs017_state::mgdh_patch_rom()
-{
-	u16 *const rom = (u16 *)memregion("maincpu")->base();
-
-	// game id check
-	rom[0x4ad50/2] = 0x4e71;
-}
-#endif
-
 
 // lhzb2
-
-#if 0
-void igs017_state::lhzb2_patch_rom()
-{
-	u16 *const rom = (u16 *)memregion("maincpu")->base();
-
-	// Prot. checks:
-	rom[0x14786/2] = 0x6044; // 014786: 6744    beq $147cc
-
-	// ROM check:
-	rom[0x0b48a/2] = 0x604e; // 00B48A: 674E    beq $b4da
-}
-#endif
 
 void igs017_state::init_lhzb2()
 {
@@ -1611,8 +1568,6 @@ void igs017_state::init_lhzb2()
 
 	m_igs017_igs031->lhzb2_decrypt_tiles();
 	m_igs017_igs031->lhzb2_decrypt_sprites();
-
-//  lhzb2_patch_rom();
 
 //  dump_igs025_string("lhzb2_string.key", 0x7b214, 0x7b128, true);
 }
@@ -1819,19 +1774,6 @@ void igs017_state::init_lhzb2c()
 
 // slqz2
 
-#if 0
-void igs017_state::slqz2_patch_rom()
-{
-	u16 *const rom = (u16 *)memregion("maincpu")->base();
-
-	// Prot. checks:
-	rom[0x1489c/2] = 0x6044; // 01489C: 6744    beq $148e2
-
-	// ROM check:
-	rom[0x0b77a/2] = 0x604e; // 00B77A: 674E    beq $b7ca
-}
-#endif
-
 void igs017_state::init_slqz2()
 {
 	const int rom_size = memregion("maincpu")->bytes();
@@ -1909,8 +1851,6 @@ void igs017_state::init_slqz2()
 	m_igs017_igs031->slqz2_decrypt_tiles();
 	m_igs017_igs031->lhzb2_decrypt_sprites();
 
-//  slqz2_patch_rom();
-
 //  dump_igs025_string("slqz2_string.key", 0x7b214, 0x7b128, true);
 }
 
@@ -1984,8 +1924,6 @@ void igs017_state::init_slqz2b()
 	m_igs017_igs031->slqz2_decrypt_tiles();
 	m_igs017_igs031->lhzb2_decrypt_sprites();
 
-//  slqz2_patch_rom();
-
 //  dump_igs025_string("slqz2_string.key", 0x7b214, 0x7b128, true);
 }
 
@@ -1996,6 +1934,10 @@ void igs017_state::spkrform_patch_rom()
 {
 	u8 *const rom = memregion("maincpu")->base();
 
+	// The poker game is enabled only if the data at I/O 0xa000-0xa050 passes a check at boot (0x32d42),
+	// otherwise only Formosa is playable. The device that answers there is unknown and its contents aren't
+	// dumped. The order of the password to switch back to poker also depends on that data: with these
+	// patches (and 0xff read there) it's Bet, Hold 1..5.
 	rom[0x32ea9] = 0; // enable poker ($e9be = 0)
 	rom[0x32ef9] = 0; // start with poker ($e9bf = 0)
 }
@@ -2084,8 +2026,7 @@ void igs017_state::init_jking302us()
 void igs017_state::iqblocka_map(address_map &map)
 {
 	map(0x00000, 0x0dfff).rom();
-	map(0x0e000, 0x0efff).ram().share("nvram");
-	map(0x0f000, 0x0ffff).ram();
+	map(0x0e000, 0x0ffff).ram().share("nvram");
 	map(0x10000, 0x3ffff).rom();
 }
 
@@ -2732,7 +2673,7 @@ void igs017_state::spkrform_io(address_map &map)
 
 	map(0x9000, 0x9001).w("ymsnd", FUNC(ym2413_device::write));
 
-//  map(0xa000, 0xa0??).ram(); // read/written during poker game enabling at boot (patched out)
+	// 0xa000-0xa050: poker game enabling data, only read (at boot) by this program: device unknown and not dumped, check patched out
 
 	map(0xb000, 0xb000).w (m_igs025, FUNC(igs025_device::address_w));
 	map(0xb001, 0xb001).rw(m_igs025, FUNC(igs025_device::data_r), FUNC(igs025_device::data_w));
@@ -4499,7 +4440,7 @@ void igs017_state::iqblocka(machine_config &config)
 	m_maincpu->set_addrmap(AS_IO, &igs017_state::iqblocka_io);
 	TIMER(config, "scantimer").configure_scanline(FUNC(igs017_state::iqblocka_interrupt), "screen", 0, 1);
 
-	// NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
+	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
 
 	// i/o
 	IGS003(config, m_igs003); // 8255 in the iqblocka PCB layout, IGS003c on genius6
