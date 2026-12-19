@@ -38,7 +38,10 @@
 #include "cpu/m6809/m6809.h"
 #include "cpu/m6800/m6800.h"
 #include "sound/dac.h"
+#include "sound/flt_biquad.h"
+#include "sound/flt_rc.h"
 #include "sound/hc55516.h"
+#include "sound/mixer.h"
 #include "sound/okim6295.h"
 #include "sound/ymopm.h"
 
@@ -630,6 +633,11 @@ williams_adpcm_sound_device::williams_adpcm_sound_device(const machine_config &m
 	: device_t(mconfig, WILLIAMS_ADPCM_SOUND, tag, owner, clock),
 		device_mixer_interface(mconfig, *this),
 		m_cpu(*this, "cpu"),
+		m_ym_filter_l(*this, "ym_filter_l"),
+		m_ym_filter_r(*this, "ym_filter_r"),
+		m_dac_filter(*this, "dac_filter"),
+		m_oki_filter1(*this, "oki_filter1"),
+		m_oki_filter2(*this, "oki_filter2"),
 		m_rombank(*this, "rombank"),
 		m_okibank(*this, "okibank"),
 		m_latch(0),
@@ -768,15 +776,50 @@ void williams_adpcm_sound_device::device_add_mconfig(machine_config &config)
 	MC6809E(config, m_cpu, ADPCM_MASTER_CLOCK / 4);
 	m_cpu->set_addrmap(AS_PROGRAM, &williams_adpcm_sound_device::williams_adpcm_map);
 
+	// Common inverting summing mixer (U33 12-14, feedback R88 = 27k).
+	// Final conversion from mixer voltage to MAME space includes headroom so all channels remain unclipped (~0.838 / ~1.19 V full scale).
+	static constexpr double R88 = RES_K(27);
+	mixer_device &output(MIXER(config, "output"));
+	output.add_route(ALL_OUTPUTS, *this, 0.838);
+
+	// YM2151 + YM3012 (Y1=3.579545 MHz)
+	// YM3012 scaled to 0.934 V peak (1.87 Vpp) per channel (calibrated against A-14733 PCB recordings).
+	// A-14733 2nd-order MFB LPF (U33 5-7 / U32 8-10): R40/R44=150k, R52/R46=150k, R51/R45=62k, C61/C54=220pF, C60/C59=33pF (fc=19369 Hz, Q=0.9088, gain=-62/150).
+	// Mixer (U33 12-14): R77/R78=56k, R88=27k.
 	ym2151_device &ym2151(YM2151(config, "ym2151", ADPCM_FM_CLOCK));
 	ym2151.irq_handler().set_inputline("cpu", M6809_FIRQ_LINE);
-	ym2151.add_route(ALL_OUTPUTS, *this, 0.10);
+	ym2151.add_route(0, "ym_filter_l", 0.934);
+	ym2151.add_route(1, "ym_filter_r", 0.934);
 
-	AD7524(config, "dac", 0).add_route(ALL_OUTPUTS, *this, 0.10);
+	FILTER_BIQUAD(config, m_ym_filter_l).opamp_mfb_lowpass_setup(RES_K(150), RES_K(150), RES_K(62), CAP_P(220), CAP_P(33)); // R40, R52, R51, C61, C60
+	m_ym_filter_l->add_route(ALL_OUTPUTS, output, -R88 / RES_K(56)); // R88, R77
 
-	okim6295_device &oki(OKIM6295(config, "oki", ADPCM_MASTER_CLOCK/8, okim6295_device::PIN7_HIGH)); // clock frequency & pin 7 not verified
+	FILTER_BIQUAD(config, m_ym_filter_r).opamp_mfb_lowpass_setup(RES_K(150), RES_K(150), RES_K(62), CAP_P(220), CAP_P(33)); // R44, R46, R45, C54, C59
+	m_ym_filter_r->add_route(ALL_OUTPUTS, output, -R88 / RES_K(56)); // R88, R78
+
+	// AD7524 8-bit DAC (+9V via R69=8.2k / R68=1k -> 0.978 Vpp = +-0.489 V around midpoint).
+	// MAME AD7524 outputs [-1, +1] and sits at -1 at idle, so AC-couple to remove DC offset.
+	// A-14733 2nd-order MFB LPF (U33 1-3): R62=10k, R64=12k, R63=10k, C69=2200pF, C71=470pF (fc=14288 Hz, Q=0.6971, gain=-1.0).
+	// Mixer (U33 12-14): R79=82k, R88=27k.
+	AD7524(config, "dac", 0).add_route(ALL_OUTPUTS, "dac_filter", 9.0 * RES_VOLTAGE_DIVIDER(RES_K(8.2), RES_K(1)) / 2.0);
+	FILTER_BIQUAD(config, m_dac_filter).opamp_mfb_lowpass_setup(RES_K(10), RES_K(12), RES_K(10), CAP_P(2200), CAP_P(470)); // R62, R64, R63, C69, C71
+	m_dac_filter->add_route(ALL_OUTPUTS, "dac_ac", 1.0);
+	FILTER_RC(config, "dac_ac").set_ac().add_route(ALL_OUTPUTS, output, -R88 / RES_K(82)); // R88, R79
+
+	// OKI MSM6295 (Y2=8 MHz / 8 = 1.000 MHz via U22/U23/U9, pin 7 tied to +5V -> 7575.76 Hz; ~0.3115 V peak per voice).
+	// A-14733 4th-order Chebyshev Sallen-Key LPF (U32 12-14 & 5-7):
+	// Stage 1: R39=130k, R38=62k, C52=3900pF, C50=68pF   (fc=3442 Hz, Q=3.542)
+	// Stage 2: R36=39k,  R35=75k, C58=2700pF, C48=1000pF (fc=1791 Hz, Q=0.780)
+	// Mixer (U33 12-14): R81=47k, R88=27k.
+	okim6295_device &oki(OKIM6295(config, "oki", ADPCM_MASTER_CLOCK / 8, okim6295_device::PIN7_HIGH));
 	oki.set_addrmap(0, &williams_adpcm_sound_device::williams_adpcm_oki_map);
-	oki.add_route(ALL_OUTPUTS, *this, 0.15);
+	oki.add_route(ALL_OUTPUTS, "oki_filter1", 0.3115);
+
+	FILTER_BIQUAD(config, m_oki_filter1).opamp_sk_lowpass_setup(RES_K(130), RES_K(62), RES_M(999.99), RES_R(0.001), CAP_P(3900), CAP_P(68)); // R39, R38, <open>, <short>, C52, C50
+	m_oki_filter1->add_route(ALL_OUTPUTS, "oki_filter2", 1.0);
+
+	FILTER_BIQUAD(config, m_oki_filter2).opamp_sk_lowpass_setup(RES_K(39), RES_K(75), RES_M(999.99), RES_R(0.001), CAP_P(2700), CAP_P(1000)); // R36, R35, <open>, <short>, C58, C48
+	m_oki_filter2->add_route(ALL_OUTPUTS, output, -R88 / RES_K(47)); // R88, R81
 }
 
 
