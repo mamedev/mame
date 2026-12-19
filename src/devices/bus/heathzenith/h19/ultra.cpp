@@ -29,6 +29,7 @@ protected:
 	heath_ultra_tlb_base(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock);
 
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
+	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 
@@ -46,9 +47,6 @@ class heath_ultra_tlb_device : public heath_ultra_tlb_base<heath_tlb_device>
 {
 public:
 	heath_ultra_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
-
-protected:
-	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
 };
 
 /**
@@ -58,9 +56,6 @@ class heath_igc_ultra_tlb_device : public heath_ultra_tlb_base<heath_igc_tlb_dev
 {
 public:
 	heath_igc_ultra_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
-
-protected:
-	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
 };
 
 
@@ -182,15 +177,16 @@ const tiny_rom_entry *heath_ultra_tlb_base<Base>::device_rom_region() const
 	return ROM_NAME(ultra19);
 }
 
+template <typename Base>
+ioport_constructor heath_ultra_tlb_base<Base>::device_input_ports() const
+{
+	return INPUT_PORTS_NAME(ultra19);
+}
+
 
 heath_ultra_tlb_device::heath_ultra_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: heath_ultra_tlb_base<heath_tlb_device>(mconfig, HEATH_ULTRA, tag, owner, clock)
 {
-}
-
-ioport_constructor heath_ultra_tlb_device::device_input_ports() const
-{
-	return INPUT_PORTS_NAME(ultra19);
 }
 
 
@@ -200,11 +196,6 @@ ioport_constructor heath_ultra_tlb_device::device_input_ports() const
 heath_igc_ultra_tlb_device::heath_igc_ultra_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: heath_ultra_tlb_base<heath_igc_tlb_device>(mconfig, HEATH_IGC_ULTRA, tag, owner, clock)
 {
-}
-
-ioport_constructor heath_igc_ultra_tlb_device::device_input_ports() const
-{
-	return INPUT_PORTS_NAME(ultra19);
 }
 
 } // anonymous namespace

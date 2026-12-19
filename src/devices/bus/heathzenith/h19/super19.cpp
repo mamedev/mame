@@ -23,29 +23,34 @@ namespace bus::heathzenith::h19 {
 namespace {
 
 /**
- * Heath TLB with Super19 ROM
+ * Super19 ROM, shared by the TLB and TLB plus IGC versions
  */
-class heath_super19_tlb_device : public heath_tlb_device
+template <typename Base>
+class heath_super19_tlb_base : public Base
 {
-public:
-	heath_super19_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
-
 protected:
+	heath_super19_tlb_base(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock);
+
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
 	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
 };
 
 /**
+ * Heath TLB with Super19 ROM
+ */
+class heath_super19_tlb_device : public heath_super19_tlb_base<heath_tlb_device>
+{
+public:
+	heath_super19_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
+};
+
+/**
  * Heath TLB with the Super19 ROM plus SigmaSoft Interactive Graphics Controller
  */
-class heath_igc_super19_tlb_device : public heath_igc_tlb_device
+class heath_igc_super19_tlb_device : public heath_super19_tlb_base<heath_igc_tlb_device>
 {
 public:
 	heath_igc_super19_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
-
-protected:
-	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
-	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
 };
 
 INPUT_PORTS_START( super19 )
@@ -110,19 +115,28 @@ ROM_END
  *
  * Developed by ATG Systems
  */
-heath_super19_tlb_device::heath_super19_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: heath_tlb_device(mconfig, HEATH_SUPER19, tag, owner, clock)
+template <typename Base>
+heath_super19_tlb_base<Base>::heath_super19_tlb_base(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock)
+	: Base(mconfig, type, tag, owner, clock)
 {
 }
 
-const tiny_rom_entry *heath_super19_tlb_device::device_rom_region() const
+template <typename Base>
+const tiny_rom_entry *heath_super19_tlb_base<Base>::device_rom_region() const
 {
 	return ROM_NAME(super19);
 }
 
-ioport_constructor heath_super19_tlb_device::device_input_ports() const
+template <typename Base>
+ioport_constructor heath_super19_tlb_base<Base>::device_input_ports() const
 {
 	return INPUT_PORTS_NAME(super19);
+}
+
+
+heath_super19_tlb_device::heath_super19_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
+	: heath_super19_tlb_base<heath_tlb_device>(mconfig, HEATH_SUPER19, tag, owner, clock)
+{
 }
 
 
@@ -130,18 +144,8 @@ ioport_constructor heath_super19_tlb_device::device_input_ports() const
  * SigmaSoft and Systems IGC plus TLB with Super19 ROM
  */
 heath_igc_super19_tlb_device::heath_igc_super19_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: heath_igc_tlb_device(mconfig, HEATH_IGC_SUPER19, tag, owner, clock)
+	: heath_super19_tlb_base<heath_igc_tlb_device>(mconfig, HEATH_IGC_SUPER19, tag, owner, clock)
 {
-}
-
-const tiny_rom_entry *heath_igc_super19_tlb_device::device_rom_region() const
-{
-	return ROM_NAME(super19);
-}
-
-ioport_constructor heath_igc_super19_tlb_device::device_input_ports() const
-{
-	return INPUT_PORTS_NAME(super19);
 }
 
 } // anonymous namespace
