@@ -235,9 +235,6 @@ void raiden2_state::video_start()
 	common_video_start();
 	m_screen->register_screen_bitmap(m_tile_bitmap);
 	m_screen->register_screen_bitmap(m_sprite_bitmap);
-
-	save_item(NAME(m_tile_bitmap));
-	save_item(NAME(m_sprite_bitmap));
 }
 
 u32 xsedae_state::pri_callback(u8 pri)

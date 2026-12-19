@@ -78,6 +78,9 @@ protected:
 
 private:
 	uint32_t sum_colors(const pen_t *pal, int c1_idx, int c2_idx);
+	uint32_t noise();
+
+	uint32_t m_noise = 1; // not machine().rand(): drawing must not change machine state
 };
 
 DECLARE_DEVICE_TYPE(TECMO_MIXER, tecmo_mix_device)

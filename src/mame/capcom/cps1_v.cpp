@@ -2583,7 +2583,6 @@ void cps_state::video_start()
 	m_screen->register_screen_bitmap(m_dummy_bitmap);
 
 	// state save register
-	save_item(NAME(m_last_sprite_offset));
 	save_pointer(NAME(m_buffered_obj), m_obj_size / 2);
 #if 0
 	// these do not need to be saved, because they are recovered from cps_a_regs in cps1_postload
