@@ -167,6 +167,32 @@ private:
 	static constexpr u32 MAX_SPANS = 64;
 	static constexpr u32 PAGE_SHIFT = 12;
 
+	// 2D core: the registers that the primary core writes through its I/O space
+	struct blit_regs
+	{
+		u32 mono_width = 0;     // width in pixels of a row of a 1-bit image
+		u32 src_pos = 0;        // source x << 16 | y
+		u32 line_start = 0;     // first pixel of a line, x << 16 | y
+		u32 line_diagonal = 0;  // step of a line along both axes, x << 16 | y
+		u32 line_step = 0;      // step of a line along its main axis, x << 16 | y
+		u32 dest_pos = 0;       // destination x << 16 | y
+		u32 start = 0;          // 64-bit words of a line of a copy of source B << 16 | lines, or for a line pixels << 16 | error term
+		u32 line_error = 0;     // what a diagonal step of a line adds to its error term
+		u32 src_a = 0;          // source of a copy, background of a blend
+		u32 src_b = 0;          // foreground of a blend, source of a 1-bit image and of a copy of source B
+		u32 pitch_a = 0;
+		u32 pitch_b = 0;
+		u32 operation = 0;
+		u32 fill_color = 0;     // also the colour of the set bits of a 1-bit image
+		u32 back_color = 0;     // colour of the clear bits of a 1-bit image
+		u32 line_color = 0;
+		u32 clip = 0;           // height << 16 | width
+		u32 size = 0;           // width << 16 | x
+		u32 dest = 0;
+		u32 dest_pitch = 0;
+		u32 control = 0;        // written before each operation; the low byte looks like a raster operation
+	};
+
 	template <u16 Reg> u16 immediate_r(offs_t offset);
 	template <u16 Reg> void immediate_w(offs_t offset, u16 data, u16 mem_mask = ~0);
 	void write_access_w(offs_t offset, u32 data, u32 mem_mask = ~0);
@@ -183,6 +209,13 @@ private:
 	u32 ta_find_tile();
 	void dac_feed_w(u64 data);
 	int dac_busy_r();
+
+	void port_map(address_map &map) ATTR_COLD;
+	u32 port_unknown_r(offs_t offset);
+	void port_unknown_w(offs_t offset, u32 data, u32 mem_mask = ~0);
+	u32 blit_sync_r();
+	void blit_start_w(offs_t offset, u32 data, u32 mem_mask = ~0);
+	void draw_2d();
 
 	void update_irq();
 	void set_irq(u16 bits);
@@ -259,7 +292,10 @@ private:
 	dac_span m_dac_feeding[MAX_SPANS];
 	dac_span m_dac_showing[MAX_SPANS];
 	u8 m_dac_feeding_count;
+	bool m_dac_after_blank;     // the span fed before was blank
 	u8 m_dac_showing_count;
+
+	blit_regs m_2d;
 };
 
 DECLARE_DEVICE_TYPE(POWERVR250, powervr250_device)
