@@ -32438,6 +32438,9 @@ hotstuff
 @source:misc/houseball.cpp
 houseball
 
+@source:misc/icatel.cpp
+icatel
+
 @source:misc/imolagp.cpp
 imolagp
 imolagpo
@@ -44411,9 +44414,6 @@ poemzet2
 
 @source:skeleton/i7000.cpp
 i7000
-
-@source:skeleton/icatel.cpp
-icatel
 
 @source:skeleton/icebox.cpp
 icebox
