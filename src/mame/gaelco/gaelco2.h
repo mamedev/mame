@@ -12,6 +12,7 @@
 #include "video/bufsprite.h"
 
 #include "emupal.h"
+#include "screen.h"
 #include "tilemap.h"
 
 
@@ -19,17 +20,7 @@ class gaelco2_state : public driver_device
 {
 public:
 	gaelco2_state(const machine_config &mconfig, device_type type, const char *tag) :
-		driver_device(mconfig, type, tag),
-		m_maincpu(*this, "maincpu"),
-		m_mainlatch(*this, "mainlatch"),
-		m_spriteram(*this, "spriteram"),
-		m_eeprom(*this, "eeprom"),
-		m_gfxdecode(*this, "gfxdecode"),
-		m_palette(*this, "palette"),
-		m_vregs(*this, "vregs"),
-		m_paletteram(*this, "paletteram"),
-		m_shareram(*this, "shareram"),
-		m_global_spritexoff(0)
+		gaelco2_state(mconfig, type, tag, "screen")
 	{ }
 
 	void maniacsq_d5002fp(machine_config &config) ATTR_COLD;
@@ -42,11 +33,27 @@ public:
 
 	void init_alighunt() ATTR_COLD;
 	void init_luckyclrs() ATTR_COLD;
-	void init_play2000() ATTR_COLD;
 
 protected:
+	gaelco2_state(const machine_config &mconfig, device_type type, const char *tag, const char *screen_tag) :
+		driver_device(mconfig, type, tag),
+		m_maincpu(*this, "maincpu"),
+		m_mainlatch(*this, "mainlatch"),
+		m_spriteram(*this, "spriteram"),
+		m_eeprom(*this, "eeprom"),
+		m_gfxdecode(*this, "gfxdecode"),
+		m_palette(*this, "palette"),
+		m_screen(*this, screen_tag),
+		m_vregs(*this, "vregs"),
+		m_paletteram(*this, "paletteram"),
+		m_shareram(*this, "shareram"),
+		m_global_spritexoff(0)
+	{ }
+
 	virtual void video_start() override ATTR_COLD;
 
+	template <int Line> void vblank_irq(int state);
+	template <int Line> void irq_ack_w(u16 data);
 	void vram_w(offs_t offset, u16 data, u16 mem_mask = ~0);
 	void vregs_w(offs_t offset, u16 data, u16 mem_mask = ~0);
 	void palette_w(offs_t offset, u16 data, u16 mem_mask = ~0);
@@ -63,6 +70,7 @@ protected:
 
 	template <unsigned Layer> TILE_GET_INFO_MEMBER(get_tile_info);
 	void draw_sprites(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect, int mask);
+	void draw_tilemap(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect, u32 layer);
 	u32 screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 
 	void mcu_hostmem_map(address_map &map) ATTR_COLD;
@@ -73,6 +81,7 @@ protected:
 	optional_device<eeprom_serial_93cxx_device> m_eeprom;
 	required_device<gfxdecode_device> m_gfxdecode;
 	required_device<palette_device> m_palette;
+	required_device<screen_device> m_screen;
 
 	required_shared_ptr<u16> m_vregs;
 	required_shared_ptr<u16> m_paletteram;
@@ -100,7 +109,7 @@ class gaelco2_dual_state : public gaelco2_state
 {
 public:
 	gaelco2_dual_state(const machine_config &mconfig, device_type type, const char *tag) :
-		gaelco2_state(mconfig, type, tag)
+		gaelco2_state(mconfig, type, tag, "lscreen")
 	{ }
 
 	void touchgo(machine_config &config) ATTR_COLD;
@@ -116,7 +125,6 @@ protected:
 
 private:
 	template<unsigned Layer> TILE_GET_INFO_MEMBER(get_tile_info_dual);
-	int get_rowscrollmode_yscroll(bool first_screen);
 
 	u32 dual_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect, int index);
 

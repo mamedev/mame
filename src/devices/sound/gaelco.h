@@ -64,6 +64,7 @@ private:
 	// live
 	sound_channel m_channel[NUM_CHANNELS];      /* 7 stereo channels */
 	uint16_t m_sndregs[0x38];
+	u8 m_line;                                  // low bits of the scanline count, for the rates
 
 	// Table for converting from 8 to 16 bits with volume control
 	int16_t m_volume_table[VOLUME_LEVELS][256];
