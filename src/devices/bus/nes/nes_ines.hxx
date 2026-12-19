@@ -231,8 +231,8 @@ static const nes_mmc mmc_list[] =
 	{ 195, WAIXING_TYPE_E },
 	{ 196, BTL_SBROS11 },
 	{ 197, UNL_SF3 },
-	{ 198, WAIXING_TYPE_F },
-	{ 199, WAIXING_TYPE_F1 },
+	{ 198, XIANFENG_BOARD },
+	{ 199, WAIXING_FS309 },
 	{ 200, BMC_36IN1 },
 	{ 201, BMC_21IN1 },
 	{ 202, BMC_150IN1 },
@@ -256,7 +256,7 @@ static const nes_mmc mmc_list[] =
 	// 220 Unused - reserved for emulator debugging
 	{ 221, UNL_N625092 },
 	{ 222, BTL_DRAGONNINJA },
-	{ 223, WAIXING_TYPE_I },    // (according to NEStopia source, it's MMC3 with more WRAM)
+	{ 223, WAIXING_FS309 },   // duplicate of 199
 	{ 224, WAIXING_TYPE_J },    // (according to NEStopia source, it's MMC3 with more WRAM)
 	{ 225, BMC_72IN1 },
 	{ 226, BMC_76IN1 },

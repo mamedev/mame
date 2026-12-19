@@ -32,11 +32,10 @@ DEFINE_DEVICE_TYPE(NES_WAIXING_B,     nes_waixing_b_device,     "nes_waixing_b",
 DEFINE_DEVICE_TYPE(NES_WAIXING_C,     nes_waixing_c_device,     "nes_waixing_c",     "NES Cart Waixing Type C PCB")
 DEFINE_DEVICE_TYPE(NES_WAIXING_D,     nes_waixing_d_device,     "nes_waixing_d",     "NES Cart Waixing Type D PCB")
 DEFINE_DEVICE_TYPE(NES_WAIXING_E,     nes_waixing_e_device,     "nes_waixing_e",     "NES Cart Waixing FS-303 PCB")
-DEFINE_DEVICE_TYPE(NES_WAIXING_F,     nes_waixing_f_device,     "nes_waixing_f",     "NES Cart Waixing Type F PCB")
-DEFINE_DEVICE_TYPE(NES_WAIXING_F1,    nes_waixing_f1_device,    "nes_waixing_f1",    "NES Cart Waixing Type F1 PCB")
+DEFINE_DEVICE_TYPE(NES_XIANFENG,      nes_xianfeng_device,      "nes_xianfeng",      "NES Cart Xiangfeng Cartoon PCB")
+DEFINE_DEVICE_TYPE(NES_WAIXING_FS309, nes_waixing_fs309_device, "nes_waixing_fs309", "NES Cart Waixing FS-309 PCB")
 DEFINE_DEVICE_TYPE(NES_WAIXING_G,     nes_waixing_g_device,     "nes_waixing_g",     "NES Cart Waixing Type G PCB")
 DEFINE_DEVICE_TYPE(NES_WAIXING_H,     nes_waixing_h_device,     "nes_waixing_h",     "NES Cart Waixing Type H PCB")
-DEFINE_DEVICE_TYPE(NES_WAIXING_I,     nes_waixing_i_device,     "nes_waixing_i",     "NES Cart Waixing Type I PCB")
 DEFINE_DEVICE_TYPE(NES_WAIXING_J,     nes_waixing_j_device,     "nes_waixing_j",     "NES Cart Waixing Type J PCB")
 DEFINE_DEVICE_TYPE(NES_WAIXING_SH2,   nes_waixing_sh2_device,   "nes_waixing_sh2",   "NES Cart Waixing SH2 PCB")
 DEFINE_DEVICE_TYPE(NES_WAIXING_SEC,   nes_waixing_sec_device,   "nes_waixing_sec",   "NES Cart Waixing Security Chip PCB")
@@ -84,18 +83,13 @@ nes_waixing_e_device::nes_waixing_e_device(const machine_config &mconfig, const 
 {
 }
 
-nes_waixing_f_device::nes_waixing_f_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock)
-	: nes_txrom_device(mconfig, type, tag, owner, clock)
+nes_xianfeng_device::nes_xianfeng_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
+	: nes_txrom_device(mconfig, NES_XIANFENG, tag, owner, clock)
 {
 }
 
-nes_waixing_f_device::nes_waixing_f_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: nes_waixing_f_device(mconfig, NES_WAIXING_F, tag, owner, clock)
-{
-}
-
-nes_waixing_f1_device::nes_waixing_f1_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: nes_waixing_f_device(mconfig, NES_WAIXING_F1, tag, owner, clock)
+nes_waixing_fs309_device::nes_waixing_fs309_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
+	: nes_txrom_device(mconfig, NES_WAIXING_FS309, tag, owner, clock)
 {
 }
 
@@ -111,11 +105,6 @@ nes_waixing_h_device::nes_waixing_h_device(const machine_config &mconfig, device
 
 nes_waixing_h_device::nes_waixing_h_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: nes_waixing_h_device(mconfig, NES_WAIXING_H, tag, owner, clock)
-{
-}
-
-nes_waixing_i_device::nes_waixing_i_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: nes_waixing_a_device(mconfig, NES_WAIXING_I, tag, owner, clock)
 {
 }
 
@@ -389,26 +378,6 @@ void nes_waixing_fs304_device::pcb_reset()
  -------------------------------------------------*/
 
 /* MIRROR_LOW and MIRROR_HIGH are swapped! */
-void nes_waixing_a_device::set_mirror(uint8_t nt)
-{
-	switch (nt)
-	{
-		case 0:
-		case 1:
-			set_nt_mirroring(nt ? PPU_MIRROR_HORZ : PPU_MIRROR_VERT);
-			break;
-		case 2:
-			set_nt_mirroring(PPU_MIRROR_LOW);
-			break;
-		case 3:
-			set_nt_mirroring(PPU_MIRROR_HIGH);
-			break;
-		default:
-			LOG("Mapper set NT to invalid value %02x", nt);
-			break;
-	}
-}
-
 void nes_waixing_a_device::chr_cb(int start, int bank, int source)
 {
 	if ((bank == 8) || (bank == 9))
@@ -423,10 +392,6 @@ void nes_waixing_a_device::waixing_write(offs_t offset, uint8_t data)
 
 	switch (offset & 0x6001)
 	{
-		case 0x2000:
-			set_mirror(data);    //maybe data & 0x03?
-			break;
-
 		case 0x2001:
 			break;
 
@@ -473,8 +438,10 @@ void nes_waixing_a_device::write_l(offs_t offset, uint8_t data)
 
 void nes_waixing_b_device::chr_cb(int start, int bank, int source)
 {
-	int chr_src = BIT(bank, 7) ? CHRRAM : CHRROM;
-	chr1_x(start, bank, chr_src);
+	if (BIT(bank, 7))
+		chr1_x(start, chr_ram_bank(bank), CHRRAM);
+	else
+		chr1_x(start, bank, CHRROM);
 }
 
 /*-------------------------------------------------
@@ -495,8 +462,10 @@ void nes_waixing_b_device::chr_cb(int start, int bank, int source)
 
 void nes_waixing_c_device::chr_cb(int start, int bank, int source)
 {
-	int chr_src = ((bank == 0x08) || (bank == 0x09) || (bank == 0x0a) || (bank == 0x0b)) ? CHRRAM : CHRROM;
-	chr1_x(start, bank, chr_src);
+	if ((bank >= 0x08) && (bank <= 0x0b))
+		chr1_x(start, chr_ram_bank(bank), CHRRAM);
+	else
+		chr1_x(start, bank, CHRROM);
 }
 
 /*-------------------------------------------------
@@ -517,8 +486,10 @@ void nes_waixing_c_device::chr_cb(int start, int bank, int source)
 
 void nes_waixing_d_device::chr_cb(int start, int bank, int source)
 {
-	int chr_src = (bank < 0x02) ? CHRRAM : CHRROM;
-	chr1_x(start, bank, chr_src);
+	if (bank < 0x02)
+		chr1_x(start, chr_ram_bank(bank), CHRRAM);
+	else
+		chr1_x(start, bank, CHRROM);
 }
 
 /*-------------------------------------------------
@@ -610,25 +581,30 @@ void nes_waixing_e_device::write_l(offs_t offset, uint8_t data)
 
 /*-------------------------------------------------
 
- Waixing Board Type F, F1
+ Xiangfeng Cartoon board
 
- Games: Tenchi wo Kurau II translations (mapper 198),
- and (mapper 199) Chengjisihan, Tangmu Lixian Ji,
- Fengse Huanxiang, Datang Fengyun VI Dai
+ Games: Tunshi Tiandi - Sanguo Waizhuan (Xiangfeng Cartoon's
+ 1994 translation of Tenchi wo Kurau II)
 
- MMC3 clone with an extra 4K WRAM at 0x5000-0x5fff.
- Mapper 198 banks its 8K CHR RAM and 199 does not.
+ MMC3 clone with 8 KiB of CHR-RAM, 8 KiB of battery-backed
+ WRAM at $6000-$7FFF, and 4 KiB of non-backed WRAM at
+ $5000-$5FFF (wram in the software list). The 640 KiB of
+ PRG-ROM are in two chips: banks $00-$3F in the first
+ (512 KiB), banks $40-$4F in the second (128 KiB), which
+ also has the two fixed MMC3 banks, $4E and $4F.
 
- iNES: mappers 198, 199
+ iNES: mapper 198
 
  In MAME: Supported.
 
- TODO: Sort out G board games which were assigned
- to mapper 199 previously.
-
  -------------------------------------------------*/
 
-u8 nes_waixing_f_device::read_l(offs_t offset)
+void nes_xianfeng_device::prg_cb(int start, int bank)
+{
+	prg8_x(start, BIT(bank, 6) ? (0x40 | (bank & 0x0f)) : (bank & 0x3f));
+}
+
+u8 nes_xianfeng_device::read_l(offs_t offset)
 {
 	LOGMASKED(LOG_HIFREQ, "waixing_f read_l, offset: %04x\n", offset);
 
@@ -639,7 +615,7 @@ u8 nes_waixing_f_device::read_l(offs_t offset)
 	return get_open_bus();
 }
 
-void nes_waixing_f_device::write_l(offs_t offset, u8 data)
+void nes_xianfeng_device::write_l(offs_t offset, u8 data)
 {
 	LOGMASKED(LOG_HIFREQ, "waixing_f write_l, offset: %04x, data: %02x\n", offset, data);
 
@@ -648,9 +624,55 @@ void nes_waixing_f_device::write_l(offs_t offset, u8 data)
 		m_prgram[offset & 0x0fff & (m_prgram.size() - 1)] = data;
 }
 
-void nes_waixing_f1_device::set_chr(u8 chr, int chr_base, int chr_mask)
+/*-------------------------------------------------
+
+ Waixing FS-309 board
+
+ Games: Chengjisihan, Fengse Huanxiang / Tangmu Lixian Ji,
+ Tunshi Tiandi - Sanguo Waizhuan (1 MiB re-release),
+ Datang Fengyun VI Dai
+
+ TNROM-compatible MMC3 clone that supports more than 512 KiB
+ of PRG-ROM, with 8 KiB of unbanked CHR-RAM and 32 KiB of
+ battery-backed PRG-RAM, of which 12 KiB are mapped at
+ $5000-$7FFF.
+
+ iNES: mappers 199, 223
+
+ In MAME: Supported.
+
+ -------------------------------------------------*/
+
+// the games do not set the CHR bank registers to a contiguous 8 KiB block
+void nes_waixing_fs309_device::set_chr(u8 chr, int chr_base, int chr_mask)
 {
-// ignore CHR banking as all F1 games use 8K unbanked CHR RAM
+}
+
+// $5000-$7FFF is one contiguous 12 KiB window of the PRG-RAM
+u8 nes_waixing_fs309_device::read_l(offs_t offset)
+{
+	offset += 0x100;
+	if (offset >= 0x1000)
+		return nes_txrom_device::read_m(offset - 0x1000);
+
+	return get_open_bus();
+}
+
+void nes_waixing_fs309_device::write_l(offs_t offset, u8 data)
+{
+	offset += 0x100;
+	if (offset >= 0x1000)
+		nes_txrom_device::write_m(offset - 0x1000, data);
+}
+
+u8 nes_waixing_fs309_device::read_m(offs_t offset)
+{
+	return nes_txrom_device::read_m(offset + 0x1000);
+}
+
+void nes_waixing_fs309_device::write_m(offs_t offset, u8 data)
+{
+	nes_txrom_device::write_m(offset + 0x1000, data);
 }
 
 /*-------------------------------------------------
