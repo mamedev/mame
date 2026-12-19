@@ -49,8 +49,8 @@ protected:
 	void p2_w(uint8_t data);
 	template<int Shift> void rom_addr_w(uint8_t data);
 	void rom_select_w(uint8_t data);
-	uint8_t t0_r();
-	uint8_t t1_r();
+	int t0_r();
+	int t1_r();
 
 	void write_bus(uint8_t data);
 	uint8_t read_bus();

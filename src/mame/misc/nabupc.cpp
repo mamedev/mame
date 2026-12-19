@@ -207,7 +207,7 @@ private:
 	uint8_t psg_portb_r();
 	void psg_porta_w(uint8_t data);
 	void control_w(uint8_t data);
-	void centronics_busy_handler(uint8_t state);
+	void centronics_busy_handler(int state);
 	void update_irq();
 
 	void hcca_fe_w(int state);
@@ -418,7 +418,7 @@ void nabupc_state::psg_porta_w(uint8_t data)
 }
 
 // Printer Busy State
-void nabupc_state::centronics_busy_handler(uint8_t state)
+void nabupc_state::centronics_busy_handler(int state)
 {
 	BIT_SET(m_portb, 4, state);
 }

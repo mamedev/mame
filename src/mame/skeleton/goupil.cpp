@@ -68,8 +68,8 @@ public:
 
 	uint8_t kbd1_r();
 	uint8_t kbd2_r();
-	uint8_t shift_kb1_r();
-	uint8_t ctrl_kb1_r();
+	int shift_kb1_r();
+	int ctrl_kb1_r();
 
 	void scanlines_kbd1_w(uint8_t data);
 	void scanlines_kbd2_w(uint8_t data);
@@ -233,12 +233,12 @@ void goupil_base_state::scanlines_kbd1_w(uint8_t data)
 	m_row_kbd1 = data;
 }
 
-uint8_t goupil_base_state::ctrl_kb1_r()
+int goupil_base_state::ctrl_kb1_r()
 {
 	return BIT(m_ctrl->read(), 1);
 }
 
-uint8_t goupil_base_state::shift_kb1_r()
+int goupil_base_state::shift_kb1_r()
 {
 	return BIT(m_ctrl->read(), 0);
 }

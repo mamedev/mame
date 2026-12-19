@@ -227,7 +227,7 @@ class m58817_device : public tms5110_device
 public:
 	m58817_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
-	uint8_t status_r();
+	int status_r();
 };
 
 

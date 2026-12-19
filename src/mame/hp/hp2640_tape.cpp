@@ -243,7 +243,7 @@ void hp2640_tape_device::device_add_mconfig(machine_config &config)
 		finder->tacho_tick().set([this , i](int state) { tacho_tick_w(i , state); });
 		finder->motion_event().set([this , i](int state) { motion_w(i , state); });
 		finder->rd_bit().set([this , i](int state) { rd_bit_w(i , state); });
-		finder->wr_bit().set([this , i](int state) { return wr_bit_r(i); });
+		finder->wr_bit().set([this , i]() { return wr_bit_r(i); });
 	}
 }
 

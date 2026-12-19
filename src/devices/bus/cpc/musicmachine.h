@@ -29,7 +29,7 @@ public:
 	void irqsel_w(uint8_t data);
 	void irq_w(int state);
 
-	void write_acia_clock(u8 data) { m_acia->write_txc(data); m_acia->write_rxc(data); }
+	void write_acia_clock(int state) { m_acia->write_txc(state); m_acia->write_rxc(state); }
 
 protected:
 	// device-level overrides

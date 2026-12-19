@@ -38,7 +38,7 @@ public:
 #endif
 
 	// interface routines
-	void set_via_data(u8 dat);
+	void set_via_data(int state);
 	void set_adb_line(int linestate) { m_adb_in = (linestate == ASSERT_LINE) ? true : false; }
 	void set_via_state(u8 state) { m_via_state = state; }
 

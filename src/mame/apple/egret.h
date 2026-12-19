@@ -30,12 +30,12 @@ public:
 	virtual bool nvram_write(util::write_stream &file) override;
 
 	// interface routines
-	u8 get_xcvr_session() { return m_xcvr_session; }
-	void set_via_full(u8 val) { m_via_full = val; }
-	void set_sys_session(u8 val) { m_sys_session = val; }
-	u8 get_via_data() { return m_via_data; }
-	void set_via_data(u8 dat) { m_via_data = dat; }
-	u8 get_via_clock() { return m_via_clock; }
+	int get_xcvr_session() { return m_xcvr_session; }
+	void set_via_full(int state) { m_via_full = state; }
+	void set_sys_session(int state) { m_sys_session = state; }
+	int get_via_data() { return m_via_data; }
+	void set_via_data(int state) { m_via_data = state; }
+	int get_via_clock() { return m_via_clock; }
 	void set_adb_line(int linestate) { m_adb_in = (linestate == ASSERT_LINE) ? true : false; }
 
 	auto reset_callback() { return write_reset.bind(); }

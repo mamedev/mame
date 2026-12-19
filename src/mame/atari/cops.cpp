@@ -126,7 +126,7 @@ private:
 	void via1_a_w(uint8_t data);
 	void via1_a_revlatns_w(uint8_t data);
 	void via1_b_w(uint8_t data);
-	void via1_cb1_w(uint8_t data);
+	void via1_cb1_w(int state);
 	void cdrom_data_w(uint8_t data);
 	void cdrom_ctrl_w(uint8_t data);
 	uint8_t cdrom_data_r();
@@ -493,9 +493,9 @@ void cops_state::via1_b_w(uint8_t data)
 	}
 }
 
-void cops_state::via1_cb1_w(uint8_t data)
+void cops_state::via1_cb1_w(int state)
 {
-	m_sn_cb1 = data;
+	m_sn_cb1 = state;
 }
 
 /*************************************

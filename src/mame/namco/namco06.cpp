@@ -108,10 +108,10 @@ TIMER_CALLBACK_MEMBER( namco_06xx_device::nmi_generate )
 
 	if (m_timer_state)
 	{
-		m_rw[0](0, BIT(m_control, 4));
-		m_rw[1](0, BIT(m_control, 4));
-		m_rw[2](0, BIT(m_control, 4));
-		m_rw[3](0, BIT(m_control, 4));
+		m_rw[0](BIT(m_control, 4));
+		m_rw[1](BIT(m_control, 4));
+		m_rw[2](BIT(m_control, 4));
+		m_rw[3](BIT(m_control, 4));
 	}
 
 	// During reads, the first NMI pulse is suppressed to give the chip a
@@ -126,10 +126,10 @@ TIMER_CALLBACK_MEMBER( namco_06xx_device::nmi_generate )
 	}
 	m_read_stretch = false;
 
-	m_chipsel[0](0, BIT(m_control, 0) && m_timer_state);
-	m_chipsel[1](0, BIT(m_control, 1) && m_timer_state);
-	m_chipsel[2](0, BIT(m_control, 2) && m_timer_state);
-	m_chipsel[3](0, BIT(m_control, 3) && m_timer_state);
+	m_chipsel[0](BIT(m_control, 0) && m_timer_state);
+	m_chipsel[1](BIT(m_control, 1) && m_timer_state);
+	m_chipsel[2](BIT(m_control, 2) && m_timer_state);
+	m_chipsel[3](BIT(m_control, 3) && m_timer_state);
 }
 
 uint8_t namco_06xx_device::data_r(offs_t offset)

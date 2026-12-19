@@ -92,7 +92,7 @@ private:
 	void spi_port_77_w(offs_t offset, u8 data);
 	u8 spi_port_57_r(offs_t offset);
 	void spi_port_57_w(offs_t offset, u8 data);
-	void spi_miso_w(u8 data);
+	void spi_miso_w(int state);
 	u8 nemo_ata_r(u8 cmd);
 	void nemo_ata_w(u8 cmd, u8 data);
 	u8 gluk_data_r(offs_t offset);
@@ -508,10 +508,10 @@ void pentevo_state::spi_port_57_w(offs_t offset, u8 data)
 	}
 }
 
-void pentevo_state::spi_miso_w(u8 data)
+void pentevo_state::spi_miso_w(int state)
 {
 	m_zctl_di <<= 1;
-	m_zctl_di |= data;
+	m_zctl_di |= state;
 }
 
 u8 pentevo_state::gluk_data_r(offs_t offset)

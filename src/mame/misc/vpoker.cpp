@@ -530,7 +530,7 @@ void vpoker_state::vpoker(machine_config &config)
 	ptm6840_device &ptm(PTM6840(config, "6840ptm", XTAL(4'000'000) / 4));
 	ptm.set_external_clocks(500, 0, 3000);
 	ptm.irq_callback().set(FUNC(vpoker_state::ptm_irq));
-	ptm.o2_callback().set("dac", FUNC(dac_1bit_device::data_w));
+	ptm.o2_callback().set("dac", FUNC(dac_1bit_device::write));
 
 	// sound hardware
 	SPEAKER(config, "speaker").front_center();
@@ -555,7 +555,7 @@ void vpoker_state::fiveaces(machine_config &config)
 	ptm6840_device &ptm(PTM6840(config.replace(), "6840ptm", XTAL(4'000'000) / 4));
 	ptm.set_external_clocks(500, 0, 1000000);
 	ptm.irq_callback().set(FUNC(vpoker_state::ptm_5_irq));
-	ptm.o2_callback().set("dac", FUNC(dac_1bit_device::data_w));
+	ptm.o2_callback().set("dac", FUNC(dac_1bit_device::write));
 }
 
 

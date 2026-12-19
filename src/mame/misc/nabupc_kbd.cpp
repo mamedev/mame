@@ -313,12 +313,12 @@ void nabupc_keyboard_device::port1_w(uint8_t data)
 	m_port1 = data & 0x7f;
 }
 
-void nabupc_keyboard_device::irq_w(uint8_t data)
+void nabupc_keyboard_device::irq_w(int state)
 {
-	if (data && !m_eoc) {
+	if (state && !m_eoc) {
 		m_mcu->set_input_line(0, ASSERT_LINE);
 	}
-	m_eoc = data;
+	m_eoc = state;
 }
 
 uint8_t nabupc_keyboard_device::gameport_r(offs_t offset)
@@ -344,7 +344,7 @@ void nabupc_keyboard_device::cpu_ack_irq_w(offs_t offset, uint8_t data)
 	m_mcu->set_input_line(0, CLEAR_LINE);
 }
 
-void nabupc_keyboard_device::ser_tx_w(uint8_t data)
+void nabupc_keyboard_device::ser_tx_w(int state)
 {
-	m_rxd_cb(data & 1);
+	m_rxd_cb(state & 1);
 }

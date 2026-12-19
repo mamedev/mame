@@ -98,9 +98,9 @@ private:
 	// I8279 Interface
 	uint8_t kbd_rl_r();
 	void kbd_sl_w(uint8_t data);
-	void kbd_bd_w(uint8_t data);
+	void kbd_bd_w(int state);
 	void disp_w(uint8_t data);
-	void rst65_w(uint8_t state);
+	void rst65_w(int state);
 	void output_digit(uint8_t i, uint8_t data);
 
 	void io00(uint8_t data) ATTR_COLD;
@@ -213,9 +213,9 @@ void stella8085_state::kbd_sl_w(uint8_t data)
 		m_maincpu->set_input_line(I8085_RST75_LINE, CLEAR_LINE);
 }
 
-void stella8085_state::kbd_bd_w(uint8_t data)
+void stella8085_state::kbd_bd_w(int state)
 {
-	m_kbd_bd = data;
+	m_kbd_bd = state;
 }
 
 uint8_t stella8085_state::kbd_rl_r()
@@ -283,7 +283,7 @@ TIMER_CALLBACK_MEMBER(stella8085_state::sound_stop)
 	m_beep->set_state(0);
 }
 
-void stella8085_state::rst65_w(uint8_t state)
+void stella8085_state::rst65_w(int state)
 {
 	m_maincpu->set_input_line(I8085_RST55_LINE, state ? ASSERT_LINE : CLEAR_LINE);
 }

@@ -24,7 +24,7 @@ public:
 	// construction/destruction
 	spectrum_musicmachine_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
 
-	void write_acia_clock(u8 data);
+	void write_acia_clock(int state);
 
 protected:
 	// device_t implementation
@@ -88,10 +88,10 @@ void spectrum_musicmachine_device::device_reset()
 	m_irq_select = false;
 }
 
-void spectrum_musicmachine_device::write_acia_clock(u8 data)
+void spectrum_musicmachine_device::write_acia_clock(int state)
 {
-	m_acia->write_txc(data);
-	m_acia->write_rxc(data);
+	m_acia->write_txc(state);
+	m_acia->write_rxc(state);
 }
 
 u8 spectrum_musicmachine_device::iorq_r(offs_t offset)

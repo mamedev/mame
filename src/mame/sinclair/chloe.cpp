@@ -87,7 +87,7 @@ protected:
 	void port_e3_w(u8 data);
 	u8 spi_data_r();
 	void spi_data_w(u8 data);
-	void spi_miso_w(u8 data);
+	void spi_miso_w(int state);
 
 	void update_memory();
 	u32 screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
@@ -297,10 +297,10 @@ void chloe_state::spi_data_w(u8 data)
 #endif
 }
 
-void chloe_state::spi_miso_w(u8 data)
+void chloe_state::spi_miso_w(int state)
 {
 	m_spi_miso_dat <<= 1;
-	m_spi_miso_dat |= data;
+	m_spi_miso_dat |= state;
 }
 
 TIMER_CALLBACK_MEMBER(chloe_state::spi_clock)

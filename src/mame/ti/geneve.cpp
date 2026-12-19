@@ -302,7 +302,7 @@ private:
 
 	void external_operation(offs_t offset, uint8_t data);
 
-	void tms9901_interrupt(offs_t offset, uint8_t data);
+	void tms9901_interrupt(int state);
 
 	void keyboard_interrupt(int state);
 
@@ -984,10 +984,10 @@ void geneve_state::keyboard_reset(int state)
     but again it is ignored. Anyway, the TMS9995 has only two external inputs
     (INT1 and INT4).
 */
-void geneve_state::tms9901_interrupt(offs_t offset, uint8_t data)
+void geneve_state::tms9901_interrupt(int state)
 {
 	/* INTREQ is connected to INT1. */
-	m_cpu->set_input_line(INT_9995_INT1, data);
+	m_cpu->set_input_line(INT_9995_INT1, state);
 }
 
 /*******************************************************************

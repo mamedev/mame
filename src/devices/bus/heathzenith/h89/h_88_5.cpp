@@ -57,8 +57,8 @@ protected:
 	virtual void device_reset() override ATTR_COLD;
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 
-	void uart_rts(u8 data);
-	void uart_tx_empty(u8 data);
+	void uart_rts(int state);
+	void uart_tx_empty(int state);
 
 	TIMER_DEVICE_CALLBACK_MEMBER(kansas_r);
 	TIMER_DEVICE_CALLBACK_MEMBER(kansas_w);
@@ -119,18 +119,18 @@ TIMER_DEVICE_CALLBACK_MEMBER(h_88_5_device::kansas_r)
 	}
 }
 
-void h_88_5_device::uart_rts(u8 data)
+void h_88_5_device::uart_rts(int state)
 {
-	LOGLINES("%s: data: %d\n", FUNCNAME, data);
+	LOGLINES("%s: state: %d\n", FUNCNAME, state);
 
-	m_cass_player->change_state(bool(data) ? CASSETTE_STOPPED : CASSETTE_PLAY, CASSETTE_MASK_UISTATE);
+	m_cass_player->change_state(state ? CASSETTE_STOPPED : CASSETTE_PLAY, CASSETTE_MASK_UISTATE);
 }
 
-void h_88_5_device::uart_tx_empty(u8 data)
+void h_88_5_device::uart_tx_empty(int state)
 {
-	LOGLINES("%s: data: %d\n", FUNCNAME, data);
+	LOGLINES("%s: state: %d\n", FUNCNAME, state);
 
-	m_cass_recorder->change_state(bool(data) ? CASSETTE_STOPPED : CASSETTE_RECORD, CASSETTE_MASK_UISTATE);
+	m_cass_recorder->change_state(state ? CASSETTE_STOPPED : CASSETTE_RECORD, CASSETTE_MASK_UISTATE);
 }
 
 void h_88_5_device::device_start()

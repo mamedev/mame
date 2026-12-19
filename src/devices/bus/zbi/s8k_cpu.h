@@ -172,10 +172,10 @@ private:
 
 	uint8_t pa_data_r();
 
-	void centronics_busy_w(uint8_t data);
-	void centronics_select_w(uint8_t data);
-	void centronics_fault_w(uint8_t data);
-	void centronics_ack_w(uint8_t data);
+	void centronics_busy_w(int state);
+	void centronics_select_w(int state);
+	void centronics_fault_w(int state);
+	void centronics_ack_w(int state);
 
 	// Board registers
 	uint8_t m_reg_scr   = 0; // System Configuration Register

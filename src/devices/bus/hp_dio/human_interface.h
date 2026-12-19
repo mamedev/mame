@@ -39,7 +39,7 @@ private:
 	void iocpu_port1_w(uint8_t data);
 	void iocpu_port2_w(uint8_t data);
 	uint8_t iocpu_port1_r();
-	uint8_t iocpu_test0_r();
+	int iocpu_test0_r();
 
 	/* GPIB */
 	uint8_t gpib_r(offs_t offset);
