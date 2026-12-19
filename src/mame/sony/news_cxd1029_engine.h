@@ -11,24 +11,26 @@
 #include <array>
 #include <bit>
 
-#define CHECK_ENABLED()                                                               \
-	do                                                                                \
-	{                                                                                 \
-		if (!m_state.fb_enabled())                                                    \
-		{                                                                             \
-			logerror("%s: framebuffer not enabled!\n", machine().describe_context()); \
-			return;                                                                   \
-		}                                                                             \
+#define CHECK_ENABLED()                                                                   \
+	do                                                                                    \
+	{                                                                                     \
+		if (!m_state.fb_enabled())                                                        \
+		{                                                                                 \
+			if (!machine().side_effects_disabled())                                       \
+				logerror("%s: framebuffer not enabled!\n", machine().describe_context()); \
+			return;                                                                       \
+		}                                                                                 \
 	} while (false)
 
-#define CHECK_ENABLED_WITH_RETURN()                                                   \
-	do                                                                                \
-	{                                                                                 \
-		if (!m_state.fb_enabled())                                                    \
-		{                                                                             \
-			logerror("%s: framebuffer not enabled!\n", machine().describe_context()); \
-			return 0;                                                                 \
-		}                                                                             \
+#define CHECK_ENABLED_WITH_RETURN()                                                       \
+	do                                                                                    \
+	{                                                                                     \
+		if (!m_state.fb_enabled())                                                        \
+		{                                                                                 \
+			if (!machine().side_effects_disabled())                                       \
+				logerror("%s: framebuffer not enabled!\n", machine().describe_context()); \
+			return 0;                                                                     \
+		}                                                                                 \
 	} while (false)
 
 enum class news_rop_engine_type
@@ -121,7 +123,7 @@ protected:
 		uint16_t dest_words_left = 0;
 		uint16_t mask1 = 0;
 		uint16_t mask2 = 0;
-		uint16_t pixel_data = 0;
+		uint16_t write_data = 0;
 		bool prime = false; // /PRED - when src phase > dst phase, there are two source words needed to get/set first dst/src (or one source word that needs to be shifted for alignment purposes)
 		bool prime_pending = false;
 		std::array<uint16_t, PlaneCount> carry = {}; // leftover bits after shifting
@@ -284,7 +286,7 @@ protected:
 	}
 
 	// Takes in an x,y coordinate and returns the word offset into the framebuffer memory region
-	constexpr uint32_t coordinate_to_word_offset(uint16_t x, uint16_t y)
+	uint32_t coordinate_to_word_offset(uint16_t x, uint16_t y)
 	{
 		return (y & Y_MASK) * (X_MAX >> 4) + ((x & X_MASK) >> 4);
 	}
@@ -326,6 +328,13 @@ protected:
 		std::array<uint16_t, PlaneCount> source_data_array;
 		source_data_array.fill(source_data);
 		return source_data_array;
+	}
+
+	uint16_t peek(plane_id plane)
+	{
+		// Reads only happen in the forward direction, so the shift logic to peek at the word is simple.
+		uint16_t word = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, true);
+		return uint16_t(word >> m_state.shift | m_state.carry[plane]);
 	}
 
 private:

@@ -81,7 +81,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
 	save_item(NAME(m_state.dest_words_left));
 	save_item(NAME(m_state.mask1));
 	save_item(NAME(m_state.mask2));
-	save_item(NAME(m_state.pixel_data));
+	save_item(NAME(m_state.write_data));
 	save_item(NAME(m_state.prime));
 	save_item(NAME(m_state.prime_pending));
 	save_item(NAME(m_state.carry));
@@ -120,9 +120,7 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::fifo_read()
 {
 	if (machine().side_effects_disabled())
 	{
-		// Reads only happen in the forward direction, so the shift logic to peek at the word is simple.
-		uint16_t peek = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y, true);
-		return uint16_t(peek >> m_state.shift | m_state.carry[m_state.read_plane_register]);
+		return peek(m_state.read_plane_register);
 	}
 
 	if (!m_state.is_read() || !m_state.exec)
@@ -346,7 +344,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 			}
 			else
 			{
-				pixel_write(m_state.pixel_data);
+				pixel_write(m_state.write_data);
 			}
 		}
 

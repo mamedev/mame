@@ -33,7 +33,7 @@
 #define LOG_ROP (1U << 2)
 #define LOG_DATA (1U << 3)
 
-#define VERBOSE (LOG_CTRL|LOG_ROP)
+#define VERBOSE (0)
 #include "logmacro.h"
 
 #include <array>
@@ -172,17 +172,19 @@ uint16_t news_popc_device::rop_config_r(offs_t offset, uint16_t mem_mask)
 	offset <<= 1; // use byte offset
 
 	const uint8_t target_register = BIT(offset, 4, 3);
-	if (target_register != 0 && !machine().side_effects_disabled())
+	const uint8_t target_plane = BIT(offset, 1, 3);
+
+	if (machine().side_effects_disabled())
+	{
+		return peek(target_plane);
+	}
+	else if (target_register != 0)
 	{
 		// This doesn't seem to be possible, but I might have missed something on the schematic.
 		logerror("%s rop_config_r: register offset 0x%x other than the Read Data Register!\n", machine().describe_context(), target_register);
 	}
 
-	const uint8_t target_plane = BIT(offset, 1, 3);
-	if (!machine().side_effects_disabled())
-	{
-		m_state.read_plane_register = target_plane;
-	}
+	m_state.read_plane_register = target_plane;
 
 	const uint16_t data = fifo_read();
 	LOGMASKED(LOG_ROP, "\tread plane %d data register -> 0x%x\n", target_plane, data);
@@ -270,16 +272,7 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 	}
 	case 0x5: // Write Data Register
 		LOGMASKED(LOG_ROP, "\twrite data register -> 0x%x\n", data);
-		m_state.pixel_data = data;
-		// if (m_state.pixel_mode)
-		// {
-		// 	// Assume if exec bit is set, it uses the newly-written data
-		// 	m_state.pixel_data = data;
-		// }
-		// else
-		// {
-		// 	fifo_write(data);
-		// }
+		m_state.write_data = data;
 		break;
 	case 0x6: // Write Plane Register
 	case 0x7: // Write Plane Register (POP-COLOR driver writes to 0x6, but manual states 0x7 is the register)
@@ -300,7 +293,7 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 	// When a write op is running, this write allows the next ROP to run.
 	if (target_register == 0x5 && !m_state.pixel_mode)
 	{
-		fifo_write(m_state.pixel_data);
+		fifo_write(m_state.write_data);
 	}
 }
 
