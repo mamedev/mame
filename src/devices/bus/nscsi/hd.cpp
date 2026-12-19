@@ -624,7 +624,7 @@ void nscsi_harddisk_device::scsi_command()
 			for(int cyl = 0; cyl < info.cylinders; cyl++) {
 				for(int head = 0; head < info.heads; head++) {
 					for(int sector = 0; sector < info.sectors; sector++) {
-						image->write(cyl * head * sector, block.get());
+						image->write((cyl * info.heads + head) * info.sectors + sector, block.get());
 					}
 				}
 			}
