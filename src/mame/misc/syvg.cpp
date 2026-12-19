@@ -26,7 +26,8 @@ Notes (derived from the program code and from PCB photos, nothing verified on ha
   0xfffb        bits 0-3 select what appears at 0x8000-0xdfff (0-n ROM, 0xe RAM), bits 4-7 unknown
                 (0xc0 or 0xd0 written at boot, preserved by the far call / ISR code)
   0xfffc        bit 0 enables RAM at 0x0100-0x017f, only visible to opcode fetches (bank call trampolines for
-                the I.A.M. games, which checksum the ROM underneath). luckyvl writes 0xff, but has no code there
+                the I.A.M. games, which checksum the ROM underneath). luckyvl writes 0xff, but has no code there.
+                Bit 1 moves it to 0x0300-0x037f, only mgjinpai sets it (its trampolines are there)
   0xfffd        r: bit 0 polled before page flip (display active?), bit 1 blitter busy
 - far call helper at 0x0206 (luckyvl): bank = L & 0x0f, function index = ~H, jump table at 0x8000 of the bank.
   Only banks 1 and 2 are used, and ROM 0x10000 / 0x18000 begin with such tables;
@@ -130,6 +131,8 @@ protected:
 	required_region_ptr<uint8_t> m_mainrom;
 	required_region_ptr<uint16_t> m_gfx;
 
+	bool m_opcode_ram_movable = false;
+
 private:
 	required_device<palette_device> m_palette;
 
@@ -160,6 +163,8 @@ private:
 	void update_irq();
 	IRQ_CALLBACK_MEMBER(irq_ack);
 
+	bool opcode_ram_selected(offs_t address) const;
+	uint8_t opcode_r(offs_t offset);
 	void opcode_ram_w(offs_t offset, uint8_t data);
 	void blitter_w(offs_t offset, uint8_t data);
 	uint8_t ctrl_r();
@@ -211,7 +216,9 @@ protected:
 		m_oki(*this, "oki"),
 		m_dsw(*this, "DSW%u", 1U),
 		m_in2(*this, "IN2")
-	{ }
+	{
+		m_opcode_ram_movable = true;
+	}
 
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
@@ -224,7 +231,7 @@ protected:
 
 	required_device<okim6295_device> m_oki;
 	required_ioport_array<4> m_dsw;
-	required_ioport m_in2;
+	optional_ioport m_in2;
 
 	uint8_t m_dsw_select = 0;
 };
@@ -236,12 +243,18 @@ public:
 	zhonggmj_state(const machine_config &mconfig, device_type type, const char *tag) :
 		iam2_state(mconfig, type, tag),
 		m_hopper(*this, "hopper"),
-		m_keys(*this, "KEY%u", 0U)
+		m_keys(*this, "KEY%u", 0U),
+		m_keys_ext(*this, "IN3")
 	{ }
 
+	void mahjong(machine_config &config) ATTR_COLD;
 	void zhonggmj(machine_config &config) ATTR_COLD;
+	void mgjinpai(machine_config &config) ATTR_COLD;
 
 	void init_zhonggmj() ATTR_COLD;
+	void init_zhonggmj25cn() ATTR_COLD;
+	void init_zhsihai() ATTR_COLD;
+	void init_mgjinpai() ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -250,14 +263,22 @@ protected:
 private:
 	required_device<hopper_device> m_hopper;
 	required_ioport_array<5> m_keys;
+	optional_ioport m_keys_ext;
 
 	uint8_t m_key_select = 0;
 
 	uint8_t keys_r();
+	uint8_t zhonggmj_keys_r();
+	uint8_t mgjinpai_keys_r();
 	void outputs_w(uint8_t data);
 	void key_select_w(uint8_t data);
 
+	void decrypt_program() ATTR_COLD;
+	void descramble_gfx() ATTR_COLD;
+
 	void io_map(address_map &map) ATTR_COLD;
+	void zhonggmj_io_map(address_map &map) ATTR_COLD;
+	void mgjinpai_io_map(address_map &map) ATTR_COLD;
 };
 
 
@@ -450,10 +471,28 @@ void syvg_state::opcode_ctrl_w(uint8_t data)
 	m_opcode_ctrl = data;
 }
 
+bool syvg_state::opcode_ram_selected(offs_t address) const
+{
+	// bit 1 moves the RAM to 0x0300-0x037f on the I.A.M. PCBs (only mgjinpai sets it, its trampolines are there).
+	// TODO: luckyvl writes 0xff and has code at 0x0300, so its chip either ignores bit 1 or doesn't have the RAM
+	offs_t const base = (m_opcode_ram_movable && BIT(m_opcode_ctrl, 1)) ? 0x0300 : 0x0100;
+
+	return BIT(m_opcode_ctrl, 0) && ((address & ~0x7f) == base);
+}
+
+uint8_t syvg_state::opcode_r(offs_t offset)
+{
+	offs_t const address = 0x0100 + offset;
+
+	return opcode_ram_selected(address) ? m_opcode_ram[address & 0x7f] : m_mainrom[address];
+}
+
 void syvg_state::opcode_ram_w(offs_t offset, uint8_t data)
 {
-	if (BIT(m_opcode_ctrl, 0))
-		m_opcode_ram[offset] = data;
+	offs_t const address = 0x0100 + offset;
+
+	if (opcode_ram_selected(address))
+		m_opcode_ram[address & 0x7f] = data;
 }
 
 uint8_t syvg_state::status_r()
@@ -522,10 +561,6 @@ uint8_t iam2_state::dsw_r()
 
 uint8_t zhonggmj_state::keys_r()
 {
-	// the direct-button harness replaces the matrix in the Buttons setting
-	if ((m_dsw[1]->read() & 0x03) == 0x02)
-		return m_in2->read();
-
 	uint8_t data = 0xff;
 
 	for (int i = 0; i < 5; i++)
@@ -534,7 +569,26 @@ uint8_t zhonggmj_state::keys_r()
 			data &= m_keys[i]->read() | 0xc0;
 	}
 
-	return data;
+	// bits 6-7 aren't part of the matrix (mgjinpai has the hopper sensor there)
+	return data & m_keys_ext.read_safe(0xff);
+}
+
+uint8_t zhonggmj_state::zhonggmj_keys_r()
+{
+	// the direct-button harness replaces the matrix in the Buttons setting
+	if ((m_dsw[1]->read() & 0x03) == 0x02)
+		return m_in2->read();
+
+	return keys_r();
+}
+
+uint8_t zhonggmj_state::mgjinpai_keys_r()
+{
+	// in the joystick setting the program reads this directly, without scanning the matrix
+	if (!BIT(m_dsw[1]->read(), 1))
+		return m_in2->read() & m_keys_ext->read();
+
+	return keys_r();
 }
 
 void zhonggmj_state::outputs_w(uint8_t data)
@@ -585,7 +639,7 @@ void szjl_state::eeprom_w(uint8_t data)
 void syvg_state::program_map(address_map &map)
 {
 	map(0x0000, 0x7fff).rom();
-	map(0x0100, 0x017f).w(FUNC(syvg_state::opcode_ram_w));
+	map(0x0100, 0x037f).w(FUNC(syvg_state::opcode_ram_w));
 	map(0x8000, 0xdfff).view(m_bankview);
 	m_bankview[0](0x8000, 0xdfff).bankr(m_rombank);
 	m_bankview[1](0x8000, 0x81ff).ram().w(m_palette, FUNC(palette_device::write8)).share("palette");
@@ -601,7 +655,7 @@ void syvg_state::program_map(address_map &map)
 void syvg_state::opcodes_map(address_map &map)
 {
 	map(0x0000, 0xffff).lr8(NAME([this] (offs_t offset) -> uint8_t { return m_program.read_byte(offset); }));
-	map(0x0100, 0x017f).lr8(NAME([this] (offs_t offset) -> uint8_t { return BIT(m_opcode_ctrl, 0) ? m_opcode_ram[offset] : m_mainrom[0x100 + offset]; }));
+	map(0x0100, 0x037f).r(FUNC(syvg_state::opcode_r));
 }
 
 
@@ -638,6 +692,20 @@ void zhonggmj_state::io_map(address_map &map)
 	map(0x4180, 0x4180).w(FUNC(zhonggmj_state::outputs_w));
 	map(0x4200, 0x4200).w(FUNC(zhonggmj_state::key_select_w));
 	map(0x4280, 0x4280).r(FUNC(zhonggmj_state::dsw_r));
+}
+
+void zhonggmj_state::zhonggmj_io_map(address_map &map)
+{
+	io_map(map);
+
+	map(0x4100, 0x4100).r(FUNC(zhonggmj_state::zhonggmj_keys_r));
+}
+
+void zhonggmj_state::mgjinpai_io_map(address_map &map)
+{
+	io_map(map);
+
+	map(0x4100, 0x4100).r(FUNC(zhonggmj_state::mgjinpai_keys_r));
 }
 
 void szjl_state::io_map(address_map &map)
@@ -796,6 +864,195 @@ static INPUT_PORTS_START( zhonggmj )
 	PORT_DIPNAME( 0x80, 0x80, "Maximum Bet" ) PORT_DIPLOCATION("SW3:8")
 	PORT_DIPSETTING(    0x80, "10" )
 	PORT_DIPSETTING(    0x00, "20" )
+
+	PORT_START("DSW4")
+	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "SW4:1" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "SW4:2" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "SW4:3" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "SW4:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "SW4:5" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "SW4:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "SW4:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "SW4:8" )
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( zhsihai )
+	PORT_INCLUDE(mahjong_matrix_1p_bet_wup)
+
+	PORT_START("IN0")
+	PORT_SERVICE_NO_TOGGLE( 0x01, IP_ACTIVE_LOW )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_COIN1 ) PORT_IMPULSE(5)
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::line_r))
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("IN1")
+	PORT_BIT( 0xff, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	// only DSW1 and DSW2 are shown on the DIP switch page
+	PORT_START("DSW1")
+	PORT_DIPNAME( 0x01, 0x01, DEF_STR( Demo_Sounds ) ) PORT_DIPLOCATION("SW1:1")
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x01, DEF_STR( On ) )
+	PORT_DIPNAME( 0x06, 0x06, "Key-In Credits" ) PORT_DIPLOCATION("SW1:2,3")
+	PORT_DIPSETTING(    0x00, "5" )
+	PORT_DIPSETTING(    0x06, "10" )
+	PORT_DIPSETTING(    0x04, "50" )
+	PORT_DIPSETTING(    0x02, "100" )
+	PORT_DIPNAME( 0x08, 0x08, "Maximum Credits" ) PORT_DIPLOCATION("SW1:4")
+	PORT_DIPSETTING(    0x08, "100" )
+	PORT_DIPSETTING(    0x00, "500" )
+	PORT_DIPNAME( 0x30, 0x30, "Minimum Bet for Manguan Bonus" ) PORT_DIPLOCATION("SW1:5,6")
+	PORT_DIPSETTING(    0x10, "10" )
+	PORT_DIPSETTING(    0x20, "6" )
+	PORT_DIPSETTING(    0x30, "3" )
+	PORT_DIPSETTING(    0x00, "0" )
+	PORT_DIPNAME( 0xc0, 0xc0, "Minimum Bet" ) PORT_DIPLOCATION("SW1:7,8")
+	PORT_DIPSETTING(    0xc0, "1" )
+	PORT_DIPSETTING(    0x80, "2" )
+	PORT_DIPSETTING(    0x40, "3" )
+	PORT_DIPSETTING(    0x00, "5" )
+
+	PORT_START("DSW2")
+	PORT_DIPNAME( 0x01, 0x01, "Continue" ) PORT_DIPLOCATION("SW2:1")
+	PORT_DIPSETTING(    0x01, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x0e, 0x0e, DEF_STR( Coinage ) ) PORT_DIPLOCATION("SW2:2,3,4")
+	PORT_DIPSETTING(    0x00, DEF_STR( 2C_1C ) )
+	PORT_DIPSETTING(    0x0e, DEF_STR( 1C_1C ) )
+	PORT_DIPSETTING(    0x0c, DEF_STR( 1C_2C ) )
+	PORT_DIPSETTING(    0x0a, DEF_STR( 1C_3C ) )
+	PORT_DIPSETTING(    0x08, DEF_STR( 1C_5C ) )
+	PORT_DIPSETTING(    0x06, DEF_STR( 1C_6C ) )
+	PORT_DIPSETTING(    0x04, DEF_STR( 1C_8C ) )
+	PORT_DIPSETTING(    0x02, DEF_STR( 1C_10C ) )
+	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "SW2:5" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "SW2:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "SW2:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "SW2:8" )
+
+	PORT_START("DSW3")
+	// turns the exit item of the DIP switch page into a button, probably the touch screen setting
+	PORT_DIPNAME( 0x01, 0x01, "Controls" ) PORT_DIPLOCATION("SW3:1")
+	PORT_DIPSETTING(    0x01, "Mahjong Panel" )
+	PORT_DIPSETTING(    0x00, "Touch Screen" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "SW3:2" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "SW3:3" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "SW3:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "SW3:5" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "SW3:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "SW3:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "SW3:8" )
+
+	PORT_START("DSW4")
+	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "SW4:1" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "SW4:2" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "SW4:3" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "SW4:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "SW4:5" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "SW4:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "SW4:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "SW4:8" )
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( mgjinpai )
+	PORT_INCLUDE(mahjong_matrix_1p_bet_wup)
+
+	PORT_START("IN0") // names from the input test (hold service while booting)
+	PORT_SERVICE_NO_TOGGLE( 0x01, IP_ACTIVE_LOW )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN ) // TK in the input test
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_COIN1 ) PORT_IMPULSE(5)
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_START1 ) PORT_CONDITION("DSW2", 0x02, EQUALS, 0x00)
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
+
+	PORT_START("IN1")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_JOYSTICK_UP )    PORT_CONDITION("DSW2", 0x02, EQUALS, 0x00)
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN )  PORT_CONDITION("DSW2", 0x02, EQUALS, 0x00)
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT )  PORT_CONDITION("DSW2", 0x02, EQUALS, 0x00)
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT ) PORT_CONDITION("DSW2", 0x02, EQUALS, 0x00)
+	PORT_BIT( 0xf0, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("IN2") // read instead of the mahjong matrix when SW2:2 is set to Joystick
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )     PORT_CONDITION("DSW2", 0x02, EQUALS, 0x00) PORT_NAME("Draw / Discard")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_MAHJONG_BET ) PORT_CONDITION("DSW2", 0x02, EQUALS, 0x00)
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_BUTTON2 )     PORT_CONDITION("DSW2", 0x02, EQUALS, 0x00) PORT_NAME("Confirm")
+	PORT_BIT( 0x38, IP_ACTIVE_LOW, IPT_UNKNOWN )     PORT_CONDITION("DSW2", 0x02, EQUALS, 0x00)
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNUSED ) // the hopper sensor still comes from IN3
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )     PORT_CONDITION("DSW2", 0x02, EQUALS, 0x00)
+
+	PORT_START("IN3") // read together with the mahjong matrix
+	PORT_BIT( 0x3f, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::line_r)) // HP in the input test
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	// DSW1 - DSW3 are shown on the DIP switch page together with the input test
+	PORT_START("DSW1")
+	PORT_DIPNAME( 0x01, 0x01, "Nudity" ) PORT_DIPLOCATION("SW1:1")
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x01, DEF_STR( On ) )
+	PORT_DIPNAME( 0x06, 0x06, "Key-In Credits" ) PORT_DIPLOCATION("SW1:2,3")
+	PORT_DIPSETTING(    0x06, "5" )
+	PORT_DIPSETTING(    0x04, "10" )
+	PORT_DIPSETTING(    0x02, "50" )
+	PORT_DIPSETTING(    0x00, "100" )
+	PORT_DIPNAME( 0x08, 0x08, "Maximum Credits" ) PORT_DIPLOCATION("SW1:4")
+	PORT_DIPSETTING(    0x08, "100" )
+	PORT_DIPSETTING(    0x00, "500" )
+	PORT_DIPNAME( 0x30, 0x30, "Minimum Bet for Manguan Bonus" ) PORT_DIPLOCATION("SW1:5,6")
+	PORT_DIPSETTING(    0x10, "10" )
+	PORT_DIPSETTING(    0x20, "6" )
+	PORT_DIPSETTING(    0x30, "3" )
+	PORT_DIPSETTING(    0x00, "0" )
+	PORT_DIPNAME( 0xc0, 0xc0, "Minimum Bet" ) PORT_DIPLOCATION("SW1:7,8")
+	PORT_DIPSETTING(    0xc0, "1" )
+	PORT_DIPSETTING(    0x80, "2" )
+	PORT_DIPSETTING(    0x40, "3" )
+	PORT_DIPSETTING(    0x00, "5" )
+
+	PORT_START("DSW2")
+	PORT_DIPNAME( 0x01, 0x01, DEF_STR( Demo_Sounds ) ) PORT_DIPLOCATION("SW2:1")
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x01, DEF_STR( On ) )
+	PORT_DIPNAME( 0x02, 0x02, "Controls" ) PORT_DIPLOCATION("SW2:2")
+	PORT_DIPSETTING(    0x02, "Mahjong Panel" )
+	PORT_DIPSETTING(    0x00, "Joystick" )
+	PORT_DIPNAME( 0x04, 0x04, "Continue" ) PORT_DIPLOCATION("SW2:3")
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x04, DEF_STR( On ) )
+	PORT_DIPNAME( 0x18, 0x18, DEF_STR( Coinage ) ) PORT_DIPLOCATION("SW2:4,5")
+	PORT_DIPSETTING(    0x00, DEF_STR( 2C_1C ) )
+	PORT_DIPSETTING(    0x18, DEF_STR( 1C_1C ) )
+	PORT_DIPSETTING(    0x10, DEF_STR( 1C_2C ) )
+	PORT_DIPSETTING(    0x08, DEF_STR( 1C_3C ) )
+	PORT_DIPNAME( 0xe0, 0xe0, "Hopper Pulses per Coin" ) PORT_DIPLOCATION("SW2:6,7,8") // TK ratio on the DIP switch page
+	PORT_DIPSETTING(    0xe0, "1" )
+	PORT_DIPSETTING(    0xc0, "2" )
+	PORT_DIPSETTING(    0xa0, "5" )
+	PORT_DIPSETTING(    0x80, "6" )
+	PORT_DIPSETTING(    0x60, "7" )
+	PORT_DIPSETTING(    0x40, "8" )
+	PORT_DIPSETTING(    0x20, "9" )
+	PORT_DIPSETTING(    0x00, "10" )
+
+	PORT_START("DSW3")
+	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "SW3:1" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "SW3:2" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "SW3:3" )
+	PORT_DIPNAME( 0x08, 0x08, "Fan Count Hint" ) PORT_DIPLOCATION("SW3:4")
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x08, DEF_STR( On ) )
+	PORT_DIPNAME( 0x10, 0x10, "Discard Hint" ) PORT_DIPLOCATION("SW3:5")
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x10, DEF_STR( On ) )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "SW3:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "SW3:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "SW3:8" ) // read as 10 / 20 like the zhonggmj maximum bet, not shown on the DIP switch page
 
 	PORT_START("DSW4")
 	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "SW4:1" )
@@ -1062,13 +1319,27 @@ void iam2_state::iam2_base(machine_config &config)
 	OKIM6295(config, m_oki, 24_MHz_XTAL / 24, okim6295_device::PIN7_HIGH).add_route(ALL_OUTPUTS, "mono", 1.0); // TODO: divider and pin 7 not verified
 }
 
-void zhonggmj_state::zhonggmj(machine_config &config)
+void zhonggmj_state::mahjong(machine_config &config)
 {
 	iam2_base(config);
 
 	m_maincpu->set_addrmap(AS_IO, &zhonggmj_state::io_map);
 
 	HOPPER(config, m_hopper, attotime::from_msec(100)); // TODO: period not verified
+}
+
+void zhonggmj_state::zhonggmj(machine_config &config)
+{
+	mahjong(config);
+
+	m_maincpu->set_addrmap(AS_IO, &zhonggmj_state::zhonggmj_io_map);
+}
+
+void zhonggmj_state::mgjinpai(machine_config &config)
+{
+	mahjong(config);
+
+	m_maincpu->set_addrmap(AS_IO, &zhonggmj_state::mgjinpai_io_map);
 }
 
 void szjl_state::szjl(machine_config &config)
@@ -1139,6 +1410,47 @@ ROM_START( zhonggmj )
 
 	ROM_REGION( 0x80000, "oki", 0 )
 	ROM_LOAD( "zhonggmjmajiang_data.u15", 0x00000, 0x80000, CRC(99cb835d) SHA1(3f74e9dcfb9dfcc798fb9abb93afd865a1c6e200) )
+ROM_END
+
+// 中國麻將 (Zhōngguó Májiàng), older version
+// This set came as LZHUF compressed files, no PCB info / ROM labels / ROM locations
+ROM_START( zhonggmj25cn )
+	ROM_REGION( 0x40000, "maincpu", 0 )
+	ROM_LOAD( "chmj.cin", 0x00000, 0x40000, CRC(f6109846) SHA1(09ddb699ce06d6e235a900fbcd32ea0f1bb98684) ) // encrypted
+
+	ROM_REGION16_LE( 0x400000, "gfx", 0 )
+	ROM_LOAD( "chmj.cmg", 0x000000, 0x400000, CRC(2efb84a5) SHA1(f87a0f0d74e15c5bebec8f56e023c2a65a792ea7) ) // FIXED BITS (0xxxxxxxxxxxxxxx)
+
+	ROM_REGION( 0x80000, "oki", 0 )
+	ROM_LOAD( "chmj.cce", 0x00000, 0x80000, CRC(99cb835d) SHA1(3f74e9dcfb9dfcc798fb9abb93afd865a1c6e200) )
+ROM_END
+
+// 縱橫四海 (Zònghéng Sìhǎi). The program ROM identifies itself as DHSH 2.02
+// This set came as LZHUF compressed files, no PCB info / ROM labels / ROM locations
+ROM_START( zhsihai )
+	ROM_REGION( 0x40000, "maincpu", 0 )
+	ROM_LOAD( "dhsh.bxp", 0x00000, 0x40000, CRC(6cc40015) SHA1(fcf87178d1e6ed1d6eb39493634366c40def4c03) ) // encrypted
+
+	// 4M + 128K, the last 128K are used (A21 high), probably from the U5 position unpopulated on the zhonggmj PCB
+	ROM_REGION16_LE( 0x420000, "gfx", 0 )
+	ROM_LOAD( "dhsh.exp", 0x000000, 0x420000, CRC(76e5340b) SHA1(2568708f3e54eeaf9e6c4104f4ef8bc518a8512c) ) // FIXED BITS (0xxxxxxxxxxxxxxx)
+
+	ROM_REGION( 0x80000, "oki", 0 )
+	ROM_LOAD( "dhsh.cce", 0x00000, 0x80000, CRC(946e54d3) SHA1(3aa58f1e1a313502757472b20156cb847265fec0) )
+ROM_END
+
+// 滿貫金牌 (Mǎnguàn Jīnpái). The program ROM identifies itself as IAM MG-26-TW and also contains the string
+// "YUE TA CO., LTD.", the title screen shows Copyright by I.T.F. Co., Ltd.
+// This set came as LZHUF compressed files, no PCB info / ROM labels / ROM locations
+ROM_START( mgjinpai )
+	ROM_REGION( 0x40000, "maincpu", 0 )
+	ROM_LOAD( "mgin.cin", 0x00000, 0x40000, CRC(ddfdaa33) SHA1(6b08d51ef5425ba92dfcc24860fafdf9715af1b9) ) // encrypted
+
+	ROM_REGION16_LE( 0x400000, "gfx", 0 )
+	ROM_LOAD( "mgin.cmg", 0x000000, 0x400000, CRC(6ab02b4b) SHA1(fe5883ba20fa459cec942e04ca138948fbc54768) ) // FIXED BITS (0xxxxxxxxxxxxxxx)
+
+	ROM_REGION( 0x80000, "oki", 0 )
+	ROM_LOAD( "mgin.cce", 0x00000, 0x80000, CRC(8418f9e5) SHA1(1de28be4d995675dd9b470b349733ae31e8caf53) )
 ROM_END
 
 // 神州接龙 (Shénzhōu Jiēlóng)
@@ -1218,18 +1530,52 @@ void luckyvl_state::init_luckyvl()
 		m_gfx[i] = bitswap<15>(gfx[(i & ~0x7f) | bitswap<7>(i, 4, 0, 6, 2, 1, 5, 3)], 8, 4, 12, 6, 10, 14, 2, 5, 7, 11, 9, 15, 13, 3, 1);
 }
 
-void zhonggmj_state::init_zhonggmj()
+void zhonggmj_state::decrypt_program()
 {
 	std::vector<uint8_t> const rom(m_mainrom.target(), m_mainrom.target() + m_mainrom.bytes());
 
 	for (offs_t i = 0; i < rom.size(); i++)
 		m_mainrom[i] = bitswap<8>(rom[bitswap<18>(i, 17, 16, 15, 14, 3, 2, 1, 0, 9, 8, 7, 6, 5, 4, 13, 12, 11, 10)], 3, 2, 1, 0, 7, 6, 5, 4) ^ program_xor(i);
+}
 
+void zhonggmj_state::descramble_gfx()
+{
 	// same pixel arrangement as luckyvl
 	std::vector<uint16_t> const gfx(m_gfx.target(), m_gfx.target() + m_gfx.length());
 
 	for (offs_t i = 0; i < gfx.size(); i++)
-		m_gfx[i] = bitswap<15>(gfx[bitswap<21>(i, 20, 19, 18, 17, 16, 5, 4, 13, 12, 1, 0, 9, 8, 7, 6, 15, 14, 3, 2, 11, 10)], 11, 10, 9, 8, 14, 13, 12, 3, 2, 1, 0, 7, 6, 5, 4);
+		m_gfx[i] = bitswap<15>(gfx[bitswap<22>(i, 21, 20, 19, 18, 17, 16, 5, 4, 13, 12, 1, 0, 9, 8, 7, 6, 15, 14, 3, 2, 11, 10)], 11, 10, 9, 8, 14, 13, 12, 3, 2, 1, 0, 7, 6, 5, 4);
+}
+
+void zhonggmj_state::init_zhonggmj()
+{
+	decrypt_program();
+	descramble_gfx();
+}
+
+void zhonggmj_state::init_zhonggmj25cn()
+{
+	decrypt_program();
+
+	// the gfx ROM data isn't scrambled for this set
+}
+
+void zhonggmj_state::init_zhsihai()
+{
+	decrypt_program();
+
+	// on top of the zhonggmj encryption
+	for (offs_t i = 0; i < m_mainrom.bytes(); i++)
+		m_mainrom[i] ^= bitswap<8>(i, 13, 12, 11, 10, 7, 6, 5, 4);
+
+	descramble_gfx();
+}
+
+void zhonggmj_state::init_mgjinpai()
+{
+	// only the address based XOR, neither address nor data lines are swapped. The gfx ROM data isn't scrambled either
+	for (offs_t i = 0; i < m_mainrom.bytes(); i++)
+		m_mainrom[i] ^= program_xor(i);
 }
 
 void szjl_state::init_szjl()
@@ -1249,6 +1595,9 @@ void szjl_state::init_szjl()
 } // anonymous namespace
 
 
-GAME( 2003,  luckyvl,  0, luckyvl,  luckyvl,  luckyvl_state,  init_luckyvl,  ROT0, "Shyh-Yuan Electronics", "Lucky V Line (V202)",          MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
-GAME( 1999?, zhonggmj, 0, zhonggmj, zhonggmj, zhonggmj_state, init_zhonggmj, ROT0, "I.A.M.",                "Zhongguo Majiang (CMJ-32CN)",  MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
-GAME( 2000?, szjl,     0, szjl,     szjl,     szjl_state,     init_szjl,     ROT0, "I.A.M.",                "Shenzhou Jielong (GLPK-15CN)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
+GAME( 2003,  luckyvl,      0,        luckyvl,  luckyvl,  luckyvl_state,  init_luckyvl,      ROT0, "Shyh-Yuan Electronics", "Lucky V Line (V202)",             MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
+GAME( 1999?, zhonggmj,     0,        zhonggmj, zhonggmj, zhonggmj_state, init_zhonggmj,     ROT0, "I.A.M.",                "Zhongguo Majiang (CMJ-32CN)",     MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
+GAME( 1999?, zhonggmj25cn, zhonggmj, zhonggmj, zhonggmj, zhonggmj_state, init_zhonggmj25cn, ROT0, "I.A.M.",                "Zhongguo Majiang (CMJ-25CN)",     MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
+GAME( 199?,  zhsihai,      0,        mahjong,  zhsihai,  zhonggmj_state, init_zhsihai,      ROT0, "I.A.M.",                "Zongheng Sihai (GSE-596, V2.02)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
+GAME( 199?,  mgjinpai,     0,        mgjinpai, mgjinpai, zhonggmj_state, init_mgjinpai,     ROT0, "I.T.F.",                "Manguan Jinpai (MG-26-TW)",       MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
+GAME( 2000?, szjl,         0,        szjl,     szjl,     szjl_state,     init_szjl,         ROT0, "I.A.M.",                "Shenzhou Jielong (GLPK-15CN)",    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )

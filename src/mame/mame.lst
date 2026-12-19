@@ -33782,9 +33782,12 @@ sm_ngacc
 sm_ultng
 
 @source:misc/syvg.cpp
-luckyvl
-szjl
-zhonggmj
+ luckyvl
+ mgjinpai
+ szjl
+ zhonggmj
+ zhonggmj25cn
+ zhsihai
 
 @source:misc/tapatune.cpp
 smartoss
