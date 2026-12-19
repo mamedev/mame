@@ -115,22 +115,19 @@ uint32_t nwb_512_device::screen_update(screen_device &screen, bitmap_rgb32 &bitm
 
 void nwb_512_device::destination_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
+	LOGMASKED(LOG_ROP, "%s destination_w(0x%x, 0x%x, 0x%x)\n", machine().describe_context(), offset, data, mem_mask);
 	check_mem_mask(mem_mask);
-	if (!m_state.enabled())
-	{
-		logerror("%s destination_w: framebuffer not enabled\n", machine().describe_context());
-		return;
-	}
+	CHECK_ENABLED();
 
 	m_state.destination_x = x_address(data);
 	m_state.destination_y = y_address(offset);
-	LOGMASKED(LOG_ROP, "%s destination_w(0x%x, 0x%x) x word offset = 0x%x\n", machine().describe_context(), m_state.destination_x, m_state.destination_y, m_state.destination_x >> 4);
 
 	if (shift_load_requested(offset))
 	{
 		m_state.load_shift_count();
 	}
 
+	LOGMASKED(LOG_ROP, "%s Destination set to (0x%x, 0x%x)\n", machine().describe_context(), m_state.destination_x, m_state.destination_y);
 	check_operation_start(offset);
 }
 
@@ -138,11 +135,7 @@ void nwb_512_device::source_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_ROP, "%s source_w(0x%x, 0x%x, 0x%x)\n", machine().describe_context(), offset, data, mem_mask);
 	check_mem_mask(mem_mask);
-	if (!m_state.enabled())
-	{
-		logerror("%s source_w: framebuffer not enabled\n", machine().describe_context());
-		return;
-	}
+	CHECK_ENABLED();
 
 	m_state.source_x = x_address(data);
 	m_state.source_y = y_address(offset);
@@ -160,11 +153,7 @@ void nwb_512_device::limit_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_ROP, "%s limit_w(0x%x, 0x%x, 0x%x)\n", machine().describe_context(), offset, data, mem_mask);
 	check_mem_mask(mem_mask);
-	if (!m_state.enabled())
-	{
-		logerror("%s limit_w: framebuffer not enabled\n", machine().describe_context());
-		return;
-	}
+	CHECK_ENABLED();
 
 	// The read/write bits seem to be set here in a slightly different way from the DSC-008.
 	// This behavior is an educated guess based on what iopboot, mrx, the NWS-800 monitor, and NWS-3800 monitor expect.
@@ -175,7 +164,7 @@ void nwb_512_device::limit_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 	m_state.limit_x = x_address(data);
 	m_state.limit_y = y_address(offset);
 
-	LOGMASKED(LOG_ROP, "Limit set to (0x%x, 0x%x) x word offset = 0x%x, source=%s destination=%s\n", m_state.limit_x, m_state.limit_y, (m_state.limit_x - 1) >> 4, m_state.fb_read ? "fb" : "host", m_state.fb_write ? "fb" : "host");
+	LOGMASKED(LOG_ROP, "Limit set to (0x%x, 0x%x)\n", m_state.limit_x, m_state.limit_y);
 	check_operation_start(offset);
 }
 
@@ -183,11 +172,7 @@ void nwb_512_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_mas
 {
 	LOGMASKED(LOG_ROP, "(%s) rop_config_w(0x%x, 0x%x)\n", machine().describe_context(), offset, data);
 	check_mem_mask(mem_mask);
-	if (!m_state.enabled())
-	{
-		logerror("%s rop_config_w: framebuffer not enabled\n", machine().describe_context());
-		return;
-	}
+	CHECK_ENABLED();
 
 	// These mappings are an educated guess based on NWS-1500 service manual and iopboot/mrx behavior
 	// Experimentation on hardware or an NWB-512/DSC-001 service manual would be required to determine the function of the
@@ -216,16 +201,7 @@ void nwb_512_device::pixel_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_ROP, "(%s) pixel_w(0x%x, 0x%x)\n", machine().describe_context(), offset, data);
 	check_mem_mask(mem_mask);
-	if (!m_state.enabled())
-	{
-		logerror("%s pixel_w: framebuffer not enabled\n", machine().describe_context());
-		return;
-	}
-
-	if (!m_state.pixel_mode)
-	{
-		logerror("%s pixel_w: Pixel write in word mode\n", machine().describe_context());
-	}
+	CHECK_ENABLED();
 
 	// Set pixel to 1 at X (data), Y (offset[12:1])
 	const uint16_t x = x_address(data);
@@ -248,13 +224,16 @@ uint16_t nwb_512_device::fifo_r(offs_t offset, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_DATA, "(%s) fifo_r(0x%x, 0x%x)\n", machine().describe_context(), offset, mem_mask);
 	check_mem_mask(mem_mask);
-	return news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>::fifo_r();
+	CHECK_ENABLED_WITH_RETURN();
+
+	return fifo_read();
 }
 
 void nwb_512_device::fifo_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	check_mem_mask(mem_mask);
-	news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>::fifo_w(data);
+	CHECK_ENABLED();
+	fifo_write(data);
 }
 
 void nwb_512_device::reset_state()

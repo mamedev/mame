@@ -1,7 +1,7 @@
 // license:BSD-3-Clause
 // copyright-holders:Brice Onken
 
-// Sony NEWS CXD1029 family framebuffer shared library
+// Sony NEWS CXD1029-family framebuffer shared library
 
 #ifndef MAME_SONY_NEWS_CXD1029_ENGINE_H
 #define MAME_SONY_NEWS_CXD1029_ENGINE_H
@@ -10,6 +10,26 @@
 
 #include <array>
 #include <bit>
+
+#define CHECK_ENABLED()                                                               \
+	do                                                                                \
+	{                                                                                 \
+		if (!m_state.fb_enabled())                                                    \
+		{                                                                             \
+			logerror("%s: framebuffer not enabled!\n", machine().describe_context()); \
+			return;                                                                   \
+		}                                                                             \
+	} while (false)
+
+#define CHECK_ENABLED_WITH_RETURN()                                                   \
+	do                                                                                \
+	{                                                                                 \
+		if (!m_state.fb_enabled())                                                    \
+		{                                                                             \
+			logerror("%s: framebuffer not enabled!\n", machine().describe_context()); \
+			return 0;                                                                 \
+		}                                                                             \
+	} while (false)
 
 enum class news_rop_engine_type
 {
@@ -70,7 +90,7 @@ protected:
 
 		// ROCC state
 		//  req exec: 00 = idle, 10 = command running, 01 = waiting for host data, 11 = fb busy
-		// While req is set by fifo_w/fifo_r and on fb->fb copies, it is mostly a placeholder
+		// While req is set by fifo_write/fifo_read and on fb->fb copies, it is mostly a placeholder
 		// for now because fb ops are executed instantly. Once the timing is emulated, then
 		// req will be more important.
 		bool req = false;  // FB executing op
@@ -92,7 +112,6 @@ protected:
 		// WSC-SBLT family-specific configuration flags
 		bool mask_active = false; // TODO: change to per-word mask
 		bool plane_copy = false;
-		bool source_is_rom = false;
 
 		// Internal state
 		uint16_t shift = 0;
@@ -107,19 +126,14 @@ protected:
 		bool prime_pending = false;
 		std::array<uint16_t, PlaneCount> carry = {}; // leftover bits after shifting
 
-		bool is_fb_to_host() const
+		bool is_read() const
 		{
 			return fb_read && !fb_write;
 		}
 
-		bool is_fb_to_fb() const // TODO: are is_copy and is_pcopy enough?
-		{
-			return fb_read && fb_write;
-		}
-
 		bool is_copy() const
 		{
-			return fb_write && fb_read && !plane_copy;
+			return fb_write && fb_read;
 		}
 
 		bool is_pcopy() const
@@ -127,7 +141,7 @@ protected:
 			return news_cxd1029_family_device::is_sblt() && fb_write && fb_read && plane_copy;
 		}
 
-		bool enabled() const
+		bool fb_enabled() const
 		{
 			return ctrl & 0x1;
 		}
@@ -233,9 +247,9 @@ protected:
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 
-	void pixel_w(uint16_t data);
-	uint16_t fifo_r();
-	void fifo_w(uint16_t data);
+	void pixel_write(uint16_t data);
+	uint16_t fifo_read();
+	void fifo_write(uint16_t data);
 	uint16_t status_r();
 	void ctrl_w(uint16_t data);
 
@@ -245,7 +259,8 @@ protected:
 	virtual void reset_state();
 	void check_mem_mask(uint16_t mem_mask);
 	void check_operation_start(offs_t offset);
-	uint16_t coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool source = false);
+	uint16_t coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool source);
+	void execute_copy_op();
 	uint16_t execute_rop(uint8_t opcode, uint16_t source, uint16_t destination);
 	uint16_t shift(plane_id plane, uint16_t data);
 	void rop(plane_id plane, uint16_t source);

@@ -74,7 +74,6 @@ void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
 	save_item(NAME(m_state.pixel_mode));
 	save_item(NAME(m_state.mask_active));
 	save_item(NAME(m_state.plane_copy));
-	save_item(NAME(m_state.source_is_rom));
 	save_item(NAME(m_state.shift));
 	save_item(NAME(m_state.source_words_per_row));
 	save_item(NAME(m_state.dest_words_per_row));
@@ -95,19 +94,12 @@ void news_cxd1029_family_device<Engine, PlaneCount>::device_reset()
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::pixel_w(uint16_t data)
+void news_cxd1029_family_device<Engine, PlaneCount>::pixel_write(uint16_t data)
 {
-	LOGMASKED(LOG_ROP, "(%s) pixel_w(0x%x)\n", machine().describe_context(), data);
-	// TODO: remove redundant checks like these here and elsewhere
-	if (!m_state.enabled())
-	{
-		logerror("%s pixel_w: framebuffer not enabled\n", machine().describe_context());
-		return;
-	}
-
+	LOGMASKED(LOG_ROP, "(%s) pixel_write(0x%x)\n", machine().describe_context(), data);
 	if (!m_state.pixel_mode)
 	{
-		logerror("%s pixel_w: Pixel write in word mode\n", machine().describe_context());
+		logerror("%s pixel_write: Pixel write in word mode\n", machine().describe_context());
 	}
 
 	const uint32_t word_offset = coordinate_to_word_offset(m_state.destination_x, m_state.destination_y);
@@ -124,24 +116,18 @@ void news_cxd1029_family_device<Engine, PlaneCount>::pixel_w(uint16_t data)
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
-uint16_t news_cxd1029_family_device<Engine, PlaneCount>::fifo_r()
+uint16_t news_cxd1029_family_device<Engine, PlaneCount>::fifo_read()
 {
 	if (machine().side_effects_disabled())
 	{
 		// Reads only happen in the forward direction, so the shift logic to peek at the word is simple.
-		uint16_t peek = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y);
+		uint16_t peek = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y, true);
 		return uint16_t(peek >> m_state.shift | m_state.carry[m_state.read_plane_register]);
 	}
 
-	if (!m_state.enabled())
+	if (!m_state.is_read() || !m_state.exec)
 	{
-		logerror("%s fifo_r: framebuffer not enabled\n", machine().describe_context());
-		return 0;
-	}
-
-	if (!m_state.is_fb_to_host() || !m_state.exec)
-	{
-		logerror("%s fifo_r: when read op is not executing\n", machine().describe_context());
+		logerror("%s fifo_read: when read op is not executing\n", machine().describe_context());
 		return 0;
 	}
 
@@ -153,13 +139,13 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::fifo_r()
 	{
 		// If the source row's coordinate is greater (or less when reverse), prime the shifter,
 		// because two initial reads are needed. After this, the source and destination counts will be aligned.
-		word = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y);
+		word = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y, true);
 		shift(m_state.read_plane_register, word);
 		m_state.prime_pending = false;
 		m_state.advance_sxa();
 	}
 
-	word = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y);
+	word = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y, true);
 	word = shift(m_state.read_plane_register, word);
 
 	// Advance ROCC state
@@ -177,31 +163,26 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::fifo_r()
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::fifo_w(uint16_t data)
+void news_cxd1029_family_device<Engine, PlaneCount>::fifo_write(uint16_t data)
 {
-	LOGMASKED(LOG_DATA, "(%s) fifo_w(0x%x)\n", machine().describe_context(), data);
-	if (!m_state.enabled())
-	{
-		logerror("%s fifo_w: framebuffer not enabled\n", machine().describe_context());
-		return;
-	}
+	LOGMASKED(LOG_DATA, "(%s) fifo_write(0x%x)\n", machine().describe_context(), data);
 
 	// One write kickstarts the reading process when triggered op for the early framebuffers
-	if (!is_sblt() && m_state.is_fb_to_host())
+	if (!is_sblt() && m_state.is_read())
 	{
-		LOGMASKED(LOG_DATA, "%s fifo_w: start read operation\n", machine().describe_context());
+		LOGMASKED(LOG_DATA, "%s fifo_write: start read operation\n", machine().describe_context());
 		start_operation();
 		return;
 	}
-	else if (m_state.is_fb_to_host())
+	else if (m_state.is_read())
 	{
-		logerror("%s fifo_w: write to fifo when executing readback, ignoring\n", machine().describe_context());
+		logerror("%s fifo_write: write to fifo when executing readback, ignoring\n", machine().describe_context());
 		return;
 	}
 
 	if (m_state.pixel_mode || !m_state.exec)
 	{
-		logerror("%s fifo_w: word write in pixel mode or not active, ignoring\n", machine().describe_context());
+		logerror("%s fifo_write: word write in pixel mode or not active, ignoring\n", machine().describe_context());
 		return;
 	}
 
@@ -295,7 +276,10 @@ void news_cxd1029_family_device<Engine, PlaneCount>::reset_state()
 {
 	// The DSC-008 service manual does not elaborate on what is or isn't cleared on disable
 	// (and system behavior doesn't seem to care).
+	const bool preserve_vsync = m_state.vsync; // VSYNC is not latched
 	m_state = {};
+	m_state.vsync = preserve_vsync;
+
 	update_irq();
 }
 
@@ -305,7 +289,38 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_mem_mask(uint16_t mem
 	if (mem_mask != 0xffff)
 	{
 		// Registers are 16-bit. Log this just in case to chase down issues later.
-		logerror("%s unexpected non-word access with mem mask 0x%x!\n", machine().describe_context(), mem_mask);
+		logerror("%s: unexpected non-word access with mem mask 0x%x!\n", machine().describe_context(), mem_mask);
+	}
+}
+
+// TODO: This executes copies immediately, faster than real hardware.
+template <news_rop_engine_type Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::execute_copy_op()
+{
+	m_state.req = true; // FB executing and no input from host needed, so req will stay high throughout
+
+	if (m_state.is_pcopy())
+	{
+		while (m_state.busy())
+		{
+			const uint16_t source = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y, true);
+			LOGMASKED(LOG_DATA, "plane->fb: sx = 0x%x sy = 0x%x data = 0x%x\n", m_state.current_source_x, m_state.source_y, source);
+			rop_cycle(fill_source_data(source));
+		}
+	}
+	else
+	{
+		while (m_state.busy())
+		{
+			LOGMASKED(LOG_DATA, "fb->fb: sx = 0x%x sy = 0x%x\n", m_state.current_source_x, m_state.source_y);
+			std::array<uint16_t, PlaneCount> source_data;
+			execute_with_planemask([this, &source_data](plane_id plane)
+			{
+				source_data[plane] = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, true);
+			});
+			rop_cycle(source_data);
+			LOGMASKED(LOG_DATA, "fb->fb: YC = 0x%x\n", m_state.limit_y);
+		}
 	}
 }
 
@@ -317,19 +332,22 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 		return;
 	}
 
-	if (m_state.pixel_mode) // CXD1029 handles pixels as an ongoing operation instead
+	if (m_state.pixel_mode)
 	{
 		// On SBLT, pixel mode operations run immediately using the pixel/location data written before.
-		// The CXD1029 engine has a separate port for pixel writes that is written to after the
+		// The CXD1029 flavor has a separate port for pixel writes that is written to after the
 		// setup process, with the coordinates set by the write instead.
 		if (is_sblt())
 		{
-			if (m_state.is_copy() || m_state.is_pcopy())
+			if (m_state.is_copy())
 			{
-				fatalerror("pixel copy not implemented"); // TODO: figure out if this is valid
+				// The service manual does not mention a pixel copy mode, so it most likely doesn't exist.
+				logerror("%s: pixel copy not implemented\n", machine().describe_context());
 			}
-
-			pixel_w(m_state.pixel_data);
+			else
+			{
+				pixel_write(m_state.pixel_data);
+			}
 		}
 
 		return;
@@ -337,43 +355,18 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 
 	start_operation();
 
-	// TODO: This executes copies immediately, faster than real hardware
-	if (m_state.is_fb_to_fb() && m_state.exec)
+	if (m_state.is_copy() && m_state.exec)
 	{
-		m_state.req = true; // FB executing and no input from host needed, so req will stay high throughout
-
-		if (m_state.is_pcopy())
-		{
-			while (m_state.busy())
-			{
-				const uint16_t source = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y, m_state.source_is_rom);
-				LOGMASKED(LOG_DATA, "plane->fb: sx = 0x%x sy = 0x%x data = 0x%x\n", m_state.current_source_x, m_state.source_y, source);
-				rop_cycle(fill_source_data(source));
-			}
-		}
-		else
-		{
-			while (m_state.busy())
-			{
-				LOGMASKED(LOG_DATA, "fb->fb: sx = 0x%x sy = 0x%x\n", m_state.current_source_x, m_state.source_y);
-				std::array<uint16_t, PlaneCount> source_data;
-				execute_with_planemask([this, &source_data](plane_id plane)
-				{
-					source_data[plane] = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, m_state.source_is_rom);
-				});
-				rop_cycle(source_data);
-				LOGMASKED(LOG_DATA, "fb->fb: YC = 0x%x\n", m_state.limit_y);
-			}
-		}
+		execute_copy_op();
 	}
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
 uint16_t news_cxd1029_family_device<Engine, PlaneCount>::execute_rop(uint8_t opcode, uint16_t source, uint16_t destination)
 {
-	uint16_t result;
+	uint16_t result = 0;
 
-	switch (opcode)
+	switch (opcode & 0xf)
 	{
 	case 0x0:
 		result = ~source;
@@ -423,8 +416,6 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::execute_rop(uint8_t opc
 	case 0xf:
 		result = source;
 		break;
-	default:
-		fatalerror("invalid ROP function code 0x%x", opcode);
 	}
 
 	LOGMASKED(LOG_DATA, "execute_rop(0x%x/%s, 0x%x, 0x%x) = 0x%x\n", opcode, RASTER_OPS[opcode], source, destination, result);
@@ -455,7 +446,7 @@ template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::rop(plane_id plane, uint16_t source)
 {
 	const offs_t word_offset = coordinate_to_word_offset(m_state.current_destination_x, m_state.destination_y);
-	const uint16_t destination = coordinate_to_data(plane, m_state.current_destination_x, m_state.destination_y);
+	const uint16_t destination = coordinate_to_data(plane, m_state.current_destination_x, m_state.destination_y, false);
 
 	// Execute raster operation with the appropriate source and destination data
 	uint16_t result = execute_rop(m_state.rop_function[plane], source, destination);
@@ -570,16 +561,17 @@ void news_cxd1029_family_device<Engine, PlaneCount>::end_row()
 template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::start_operation()
 {
-	LOGMASKED(LOG_ROP, "start_operation()\n"); // TODO: move to be after exec check
 	if (m_state.exec)
 	{
 		// op already started, ignore
 		return;
 	}
 
+	LOGMASKED(LOG_ROP, "%s start_operation()\n", machine().describe_context());
+
 	// The DSC-008 section of the NWS-15xx service manual implies that the direction bit is not
 	// supported/used for reads. For now, assume the same for the NWB-512.
-	if (m_state.is_fb_to_host() && !m_state.x_direction)
+	if (m_state.is_read() && !m_state.x_direction)
 	{
 		logerror("%s start_operation: Reverse reads are not supported, skipping\n", machine().describe_context());
 		return;
@@ -629,7 +621,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::start_operation()
 		logerror("%s start_operation: unexpected empty operation detected, skipping\n", machine().describe_context());
 		end_operation();
 	}
-	else if (m_state.x_direction ? (m_state.start_destination_x() > m_state.limit_x) : (m_state.limit_x > m_state.start_destination_x()))
+	else if (m_state.x_direction ? (m_state.destination_x > m_state.limit_x) : (m_state.limit_x > m_state.destination_x))
 	{
 		logerror("%s start_operation: invalid destination/limit configuration, skipping\n", machine().describe_context());
 		end_operation();

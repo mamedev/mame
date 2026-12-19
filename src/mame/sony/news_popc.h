@@ -29,11 +29,8 @@ protected:
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
 
-	using plane_id = uint8_t;
-
 private:
-	// todo: mention the types of monitors it works with here
-	required_device<screen_device> m_nwp_515;
+	required_device<screen_device> m_nwp_515; // NWP-515 (14") or NWP-519 (17")
 	required_device<bt458_device> m_ramdac;
 	required_device<hd6345_device> m_crtc;
 

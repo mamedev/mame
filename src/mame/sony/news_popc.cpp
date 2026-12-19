@@ -2,12 +2,11 @@
 // copyright-holders:Brice Onken
 
 /*
- * Sony NEWS/popNEWS POP-COLOR Framebuffer + NWP-515 15" Color CRT Monitor
+ * Sony NEWS/popNEWS POP-COLOR Framebuffer
  *
- * TODO: update below
- * The NWB-512 is a NEWS expansion card (board DSC-001) that provides a single-plane monochrome output at 816x1024
- * resolution. It has hardware-accelerated graphics, provided by the Sony CXD1029 raster operation controller, and pairs
- * with the NWP-512D 15" monochrome CRT display.
+ * The POP-COLOR is an internal NEWS card (board DSC-008) that provides an 8-plane color output at 1024x768
+ * resolution. It has hardware-accelerated graphics, provided by the Sony WSC-SBLT raster operation controllers,
+ * and pairs with the NWP-515 14" or NWP-519 17" color CRT displays.
  *
  * This expansion card supports at least the following NEWS workstations:
  *  - NWS-1460
@@ -34,7 +33,7 @@
 #define LOG_ROP (1U << 2)
 #define LOG_DATA (1U << 3)
 
-#define VERBOSE (0)
+#define VERBOSE (LOG_CTRL|LOG_ROP)
 #include "logmacro.h"
 
 #include <array>
@@ -114,11 +113,7 @@ uint32_t news_popc_device::screen_update(screen_device &screen, bitmap_rgb32 &bi
 void news_popc_device::destination_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	check_mem_mask(mem_mask);
-	if (!m_state.enabled())
-	{
-		logerror("%s destination_w: framebuffer not enabled\n", machine().describe_context());
-		return;
-	}
+	CHECK_ENABLED();
 
 	m_state.destination_x = x_address(data);
 	m_state.destination_y = y_address(offset);
@@ -136,16 +131,11 @@ void news_popc_device::source_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_ROP, "%s source_w(0x%x, 0x%x, 0x%x)\n", machine().describe_context(), offset, data, mem_mask);
 	check_mem_mask(mem_mask);
-	if (!m_state.enabled())
-	{
-		logerror("%s source_w: framebuffer not enabled\n", machine().describe_context());
-		return;
-	}
+	CHECK_ENABLED();
 
 	m_state.source_x = x_address(data);
 	m_state.source_y = y_address(offset);
-	m_state.source_is_rom = offset & (0x1000 >> 1); // A12 switches from FB to ROM
-	LOGMASKED(LOG_ROP, "Source set to (0x%x, 0x%x) in %s\n", m_state.source_x, m_state.source_y, m_state.source_is_rom ? "ROM" : "FB");
+	LOGMASKED(LOG_ROP, "Source set to (0x%x, 0x%x)\n", m_state.source_x, m_state.source_y);
 
 	if (shift_load_requested(offset))
 	{
@@ -159,11 +149,7 @@ void news_popc_device::limit_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_ROP, "%s limit_w(0x%x, 0x%x, 0x%x)\n", machine().describe_context(), offset, data, mem_mask);
 	check_mem_mask(mem_mask);
-	if (!m_state.enabled())
-	{
-		logerror("%s limit_w: framebuffer not enabled\n", machine().describe_context());
-		return;
-	}
+	CHECK_ENABLED();
 
 	m_state.limit_x = x_address(data);
 	m_state.limit_y = y_address(offset);
@@ -181,49 +167,38 @@ uint16_t news_popc_device::rop_config_r(offs_t offset, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_ROP, "rop_config_r(0x%x, 0x%x)\n", offset, mem_mask);
 	check_mem_mask(mem_mask);
-	if (!m_state.enabled())
-	{
-		logerror("%s rop_config_r: framebuffer not enabled\n", machine().describe_context());
-		return 0;
-	}
+	CHECK_ENABLED_WITH_RETURN();
 
 	offset <<= 1; // use byte offset
 
 	const uint8_t target_register = BIT(offset, 4, 3);
-	switch (target_register)
+	if (target_register != 0 && !machine().side_effects_disabled())
 	{
-	case 0x0: // Read Data Register
-	{
-		const uint8_t target_plane = BIT(offset, 1, 3);
-		m_state.read_plane_register = target_plane;
-		const uint16_t data = fifo_r();
-		LOGMASKED(LOG_ROP, "\tread plane %d data register -> 0x%x\n", target_plane, data);
-		return data;
-	}
-	default:
-		fatalerror("reading non-data register - is this valid?"); // TODO: ROP function, mask, command might be readable?
-		break;
+		// This doesn't seem to be possible, but I might have missed something on the schematic.
+		logerror("%s rop_config_r: register offset 0x%x other than the Read Data Register!\n", machine().describe_context(), target_register);
 	}
 
-	return 0x0;
+	const uint8_t target_plane = BIT(offset, 1, 3);
+	if (!machine().side_effects_disabled())
+	{
+		m_state.read_plane_register = target_plane;
+	}
+
+	const uint16_t data = fifo_read();
+	LOGMASKED(LOG_ROP, "\tread plane %d data register -> 0x%x\n", target_plane, data);
+	return data;
 }
 
 void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_ROP, "(%s) rop_config_w(0x%x, 0x%x)\n", machine().describe_context(), offset, data);
 	check_mem_mask(mem_mask);
-	if (!m_state.enabled())
-	{
-		logerror("%s rop_config_w: framebuffer not enabled\n", machine().describe_context());
-		return;
-	}
+	CHECK_ENABLED();
 
 	if (shift_load_requested(offset))
 	{
 		m_state.load_shift_count();
 	}
-
-	check_operation_start(offset); // TODO: should this happen after the switch-case for pixel data to be correct?
 
 	offset <<= 1; // use byte offset
 
@@ -295,14 +270,16 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 	}
 	case 0x5: // Write Data Register
 		LOGMASKED(LOG_ROP, "\twrite data register -> 0x%x\n", data);
-		if (m_state.pixel_mode)
-		{
-			m_state.pixel_data = data; // TODO: if execute is not set, it probably just loads the data register (AMSKSEL/DOTM?)
-		}
-		else
-		{
-			fifo_w(data);
-		}
+		m_state.pixel_data = data;
+		// if (m_state.pixel_mode)
+		// {
+		// 	// Assume if exec bit is set, it uses the newly-written data
+		// 	m_state.pixel_data = data;
+		// }
+		// else
+		// {
+		// 	fifo_write(data);
+		// }
 		break;
 	case 0x6: // Write Plane Register
 	case 0x7: // Write Plane Register (POP-COLOR driver writes to 0x6, but manual states 0x7 is the register)
@@ -316,6 +293,14 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 	default:
 		logerror("Unknown ROP config register 0x%x\n", target_register);
 		break;
+	}
+
+	check_operation_start(offset >> 1);
+
+	// When a write op is running, this write allows the next ROP to run.
+	if (target_register == 0x5 && !m_state.pixel_mode)
+	{
+		fifo_write(m_state.pixel_data);
 	}
 }
 
