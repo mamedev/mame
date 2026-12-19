@@ -17,33 +17,40 @@ public:
 	// construction/destruction
 	m5_rom_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
-	// reading and writing
-	virtual uint8_t read_rom(offs_t offset) override;
+	virtual std::error_condition initialize_cartridge(std::string &message) override;
 
 protected:
 	m5_rom_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
 
 	// device_t implementation
-	virtual void device_start() override {}
+	virtual void device_start() override ATTR_COLD { }
 };
 
-// ======================> m5_ram_device
 
-class m5_ram_device : public m5_rom_device
+// ======================> m5_em5_device
+
+class m5_em5_device : public device_t,
+						public device_m5_cart_interface
 {
 public:
 	// construction/destruction
-	m5_ram_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+	m5_em5_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
-	// reading and writing
-	virtual uint8_t read_ram(offs_t offset) override;
-	virtual void write_ram(offs_t offset, uint8_t data) override;
+	virtual std::error_condition initialize_cartridge(std::string &message) override;
+
+protected:
+	// device_t implementation
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
+
+private:
+	memory_share_creator<u8> m_cart_ram;
+	bool m_installed;
 };
-
 
 
 // device type declaration
 DECLARE_DEVICE_TYPE(M5_ROM_STD, m5_rom_device)
-DECLARE_DEVICE_TYPE(M5_ROM_RAM, m5_ram_device)
+DECLARE_DEVICE_TYPE(M5_ROM_EM5, m5_em5_device)
 
 #endif // MAME_BUS_M5_ROM_H

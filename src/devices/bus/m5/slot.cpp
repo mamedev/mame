@@ -5,16 +5,26 @@
     M5 cart emulation
     (through slot devices)
 
+    The m.5 has a single cartridge slot. The system memory map gives the slot a view entry covering the
+    whole address space (with the monitor ROM and the internal RAM in it), and the card maps itself there
+    once its contents are loaded (initialize_cartridge). Slot expansions (EB-5, EC-5) pass the same entry
+    on to the cards plugged into them, so the cards are layered in loading order.
+
+    TODO:
+    - verify what happens with card replaced at runtime
+
  ***********************************************************************************************************/
 
 #include "emu.h"
 #include "slot.h"
+
 
 //**************************************************************************
 //  GLOBAL VARIABLES
 //**************************************************************************
 
 DEFINE_DEVICE_TYPE(M5_CART_SLOT, m5_cart_slot_device, "m5_cart_slot", "M5 Cartridge Slot")
+
 
 //**************************************************************************
 //    M5 Cartridges Interface
@@ -27,7 +37,9 @@ DEFINE_DEVICE_TYPE(M5_CART_SLOT, m5_cart_slot_device, "m5_cart_slot", "M5 Cartri
 device_m5_cart_interface::device_m5_cart_interface(const machine_config &mconfig, device_t &device) :
 	device_interface(device, "m5cart"),
 	m_rom(nullptr),
-	m_rom_size(0)
+	m_rom_size(0),
+	m_slot(dynamic_cast<m5_cart_slot_device *>(device.owner())),
+	m_page(nullptr)
 {
 }
 
@@ -40,11 +52,27 @@ device_m5_cart_interface::~device_m5_cart_interface()
 {
 }
 
+
+//-------------------------------------------------
+//  bus access
+//-------------------------------------------------
+
+address_space *device_m5_cart_interface::io_space() const
+{
+	return m_slot ? m_slot->io_space() : nullptr;
+}
+
+u8 *device_m5_cart_interface::monitor() const
+{
+	return m_slot ? m_slot->monitor() : nullptr;
+}
+
+
 //-------------------------------------------------
 //  rom_alloc - alloc the space for the cart
 //-------------------------------------------------
 
-void device_m5_cart_interface::rom_alloc(uint32_t size)
+void device_m5_cart_interface::rom_alloc(u32 size)
 {
 	if (m_rom == nullptr)
 	{
@@ -56,11 +84,14 @@ void device_m5_cart_interface::rom_alloc(uint32_t size)
 
 //-------------------------------------------------
 //  ram_alloc - alloc the space for the ram
+//  (memory expansions allocate and save their RAM
+//  at start, so it is never shrunk or moved here)
 //-------------------------------------------------
 
-void device_m5_cart_interface::ram_alloc(uint32_t size)
+void device_m5_cart_interface::ram_alloc(u32 size)
 {
-	m_ram.resize(size);
+	if (m_ram.size() < size)
+		m_ram.resize(size);
 }
 
 
@@ -71,12 +102,15 @@ void device_m5_cart_interface::ram_alloc(uint32_t size)
 //-------------------------------------------------
 //  m5_cart_slot_device - constructor
 //-------------------------------------------------
+
 m5_cart_slot_device::m5_cart_slot_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
 	device_t(mconfig, M5_CART_SLOT, tag, owner, clock),
 	device_cartrom_image_interface(mconfig, *this),
 	device_single_card_slot_interface(mconfig, *this),
-	m_type(M5_STD),
-	m_cart(nullptr)
+	m_io(*this, finder_base::DUMMY_TAG, -1),
+	m_monitor(*this, finder_base::DUMMY_TAG),
+	m_cart(nullptr),
+	m_page(nullptr)
 {
 }
 
@@ -89,55 +123,28 @@ m5_cart_slot_device::~m5_cart_slot_device()
 {
 }
 
+
 //-------------------------------------------------
-//  device_start - device-specific startup
+//  configure_subslot - for slot expansions
 //-------------------------------------------------
 
-void m5_cart_slot_device::device_start()
+void m5_cart_slot_device::configure_subslot(m5_cart_slot_device &subslot)
+{
+	subslot.m_io.set_tag(m_io);
+	subslot.m_monitor.set_tag(m_monitor);
+}
+
+
+//-------------------------------------------------
+//  device_resolve_objects - pass the view entry on
+//  to the card (the slot is resolved before it)
+//-------------------------------------------------
+
+void m5_cart_slot_device::device_resolve_objects()
 {
 	m_cart = get_card_device();
-}
-
-
-//-------------------------------------------------
-//  M5 PCB
-//-------------------------------------------------
-
-struct m5_slot
-{
-	int                     pcb_id;
-	const char              *slot_option;
-};
-
-// Here, we take the feature attribute from .xml (i.e. the PCB name) and we assign a unique ID to it
-static const m5_slot slot_list[] =
-{
-	{EM_5,"em_5"},
-	{MEM64KBI,"64kbi"},
-	{MEM64KBF,"64kbf"},
-	{MEM64KRX,"64krx"}
-};
-
-static int m5_get_pcb_id(const char *slot)
-{
-	for (int i = 0; i < std::size(slot_list); i++)
-	{
-		if (!strcmp(slot_list[i].slot_option, slot))
-			return slot_list[i].pcb_id;
-	}
-
-	return 0;
-}
-
-static const char *m5_get_slot(int type)
-{
-	for (int i = 0; i < std::size(slot_list); i++)
-	{
-		if (slot_list[i].pcb_id == type)
-			return slot_list[i].slot_option;
-	}
-
-	return "std";
+	if (m_cart)
+		m_cart->m_page = m_page;
 }
 
 
@@ -149,29 +156,18 @@ std::pair<std::error_condition, std::string> m5_cart_slot_device::call_load()
 {
 	if (m_cart)
 	{
-		m_type=M5_STD;
+		u32 const size = !loaded_through_softlist() ? length() : get_software_region_length("rom");
 
-		if (loaded_through_softlist())
-		{
-			const char *pcb_name = get_feature("slot");
-			if (pcb_name) //is it ram cart?
-				m_type = m5_get_pcb_id(full_software_name().c_str());
-			else
-				m_type=M5_STD; //standard cart(no feature line in xml)
-		}
+		// files outside the software list are plain ROM carts
+		if (!loaded_through_softlist() && size > MAX_ROM_SIZE)
+			return std::make_pair(image_error::INVALIDLENGTH, util::string_format("Image file exceeds the expected size for an M5 cart (%uK)", MAX_ROM_SIZE / 1024));
 
-		uint32_t size = !loaded_through_softlist() ? length() : get_software_region_length("rom");
-
-		if (size > 0x5000 && m_type == M5_STD)
-			return std::make_pair(image_error::INVALIDLENGTH, "Image file exceeds the expected size for an M5 cart (20K)");
-
-		if (m_type == M5_STD || m_type>2) //carts with roms
+		if (size)
 		{
 			if (loaded_through_softlist())
 			{
 				m_cart->set_rom_base(get_software_region("rom"));
 				m_cart->set_rom_size(size);
-
 			}
 			else
 			{
@@ -180,11 +176,14 @@ std::pair<std::error_condition, std::string> m5_cart_slot_device::call_load()
 			}
 		}
 
-		if (loaded_through_softlist()) //even rom cart can have ram
-			if (get_software_region("ram"))
-				m_cart->ram_alloc(get_software_region_length("ram"));
+		// even ROM carts can have RAM (BASIC-G, BASIC-F)
+		if (loaded_through_softlist() && get_software_region("ram"))
+			m_cart->ram_alloc(get_software_region_length("ram"));
 
-		//printf("Type: %s\n", m5_get_slot(m_type));
+		std::string message;
+		std::error_condition const result = m_cart->initialize_cartridge(message);
+		if (result)
+			return std::make_pair(result, message);
 	}
 
 	return std::make_pair(std::error_condition(), std::string());
@@ -197,55 +196,10 @@ std::pair<std::error_condition, std::string> m5_cart_slot_device::call_load()
 
 std::string m5_cart_slot_device::get_default_card_software(get_default_card_software_hook &hook) const
 {
-	std::string result;
+	// files outside the software list are plain ROM carts; for the software list, the card is the
+	// "slot" feature of the entry
 	if (hook.image_file())
-	{
-		const char *slot_string = "std";
-		//uint32_t size = core_fsize(m_file);
-		int type = M5_STD;
-
-
-		slot_string = m5_get_slot(type);
-
-		//printf("type: %s\n", slot_string);
-
-		result.assign(slot_string);
-		return result;
-	}
+		return "std";
 
 	return software_get_default_slot("std");
-}
-
-/*-------------------------------------------------
- read
- -------------------------------------------------*/
-
-uint8_t m5_cart_slot_device::read_rom(offs_t offset)
-{
-	if (m_cart)
-		return m_cart->read_rom(offset);
-	else
-		return 0xff;
-}
-
-/*-------------------------------------------------
- read
- -------------------------------------------------*/
-
-uint8_t m5_cart_slot_device::read_ram(offs_t offset)
-{
-	if (m_cart)
-		return m_cart->read_ram(offset);
-	else
-		return 0xff;
-}
-
-/*-------------------------------------------------
- write
- -------------------------------------------------*/
-
-void m5_cart_slot_device::write_ram(offs_t offset, uint8_t data)
-{
-	if (m_cart)
-		m_cart->write_ram(offset, data);
 }

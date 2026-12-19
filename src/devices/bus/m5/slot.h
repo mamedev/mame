@@ -12,52 +12,51 @@
  TYPE DEFINITIONS
  ***************************************************************************/
 
-
-/* PCB */
-enum
-{
-	EM_5 = 1,
-	MEM64KBI,
-	MEM64KBF,
-	MEM64KRX
-};
-
-
-#define M5_STD  0
+class m5_cart_slot_device;
 
 
 // ======================> device_m5_cart_interface
 
 class device_m5_cart_interface : public device_interface
 {
+	friend class m5_cart_slot_device;
+
 public:
 	// construction/destruction
 	virtual ~device_m5_cart_interface();
 
-	// reading and writing
-	virtual uint8_t read_rom(offs_t offset) { return 0xff; }
-	virtual uint8_t read_ram(offs_t offset) { return 0xff; }
-	virtual void write_ram(offs_t offset, uint8_t data) {}
+	// Called after loading the cartridge contents: the card maps itself in the view entry of its slot,
+	// and only where it answers (what it does not map is left as it was).
+	virtual std::error_condition initialize_cartridge(std::string &message) { return std::error_condition(); }
 
-	void rom_alloc(uint32_t size);
-	void ram_alloc(uint32_t size);
-	uint8_t* get_rom_base() { return m_rom; }
-	uint8_t* get_ram_base() { return m_ram.empty() ? nullptr : &m_ram[0]; }
-	uint32_t get_rom_size() { return m_rom_size; }
-	uint32_t get_ram_size() { return m_ram.size(); }
-	void set_rom_size(uint32_t size) { m_rom_size = size; }
-	void set_rom_base(uint8_t* ptr) { m_rom = ptr; }
+	// direct access to the cart ROM, for systems which do not use the standard bus (BRNO mod)
+	virtual u8 read_rom(offs_t offset) { return (offset < m_rom_size) ? m_rom[offset] : 0xff; }
 
-	void save_ram() { device().save_item(NAME(m_ram)); }
-
+	void rom_alloc(u32 size);
+	void ram_alloc(u32 size);
+	u8 *get_rom_base() { return m_rom; }
+	u8 *get_ram_base() { return m_ram.empty() ? nullptr : &m_ram[0]; }
+	u32 get_rom_size() { return m_rom_size; }
+	u32 get_ram_size() { return m_ram.size(); }
+	void set_rom_size(u32 size) { m_rom_size = size; }
+	void set_rom_base(u8 *ptr) { m_rom = ptr; }
 
 protected:
 	device_m5_cart_interface(const machine_config &mconfig, device_t &device);
 
+	m5_cart_slot_device *parent_slot() const { return m_slot; }
+	memory_view::memory_view_entry *page() const { return m_page; }    // nullptr if the system has no cart bus (BRNO mod)
+	address_space *io_space() const;
+	u8 *monitor() const;
+
 	// internal state
-	uint8_t *m_rom;
-	uint32_t m_rom_size;
-	std::vector<uint8_t> m_ram;
+	u8 *m_rom;
+	u32 m_rom_size;
+	std::vector<u8> m_ram;
+
+private:
+	m5_cart_slot_device *const m_slot;
+	memory_view::memory_view_entry *m_page;
 };
 
 
@@ -68,16 +67,30 @@ class m5_cart_slot_device : public device_t,
 								public device_single_card_slot_interface<device_m5_cart_interface>
 {
 public:
+	// largest plain ROM cart: 20KB at 0x2000-0x6fff
+	static constexpr u32 MAX_ROM_SIZE = 0x5000;
+
 	// construction/destruction
 	template <typename T>
 	m5_cart_slot_device(machine_config const &mconfig, char const *tag, device_t *owner, T &&opts, char const *dflt)
 		: m5_cart_slot_device(mconfig, tag, owner, 0)
 	{
-		set_options(std::forward<T>(opts), dflt, false);
+		option_reset();
+		opts(*this);
+		set_default_option(dflt);
+		set_fixed(false);
 	}
 
 	m5_cart_slot_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 	virtual ~m5_cart_slot_device();
+
+	// configuration helpers
+	template <typename T> void set_io_space(T &&tag, int spacenum) { m_io.set_tag(std::forward<T>(tag), spacenum); }
+	template <typename... T> void set_monitor(T &&... args) { m_monitor.set_tag(std::forward<T>(args)...); }
+	void configure_subslot(m5_cart_slot_device &subslot);
+
+	// view entry where the card maps itself (from the memory map of the system, or from an expansion)
+	void install(memory_view::memory_view_entry *page) { m_page = page; }
 
 	// device_image_interface implementation
 	virtual std::pair<std::error_condition, std::string> call_load() override;
@@ -90,49 +103,24 @@ public:
 	// device_slot_interface implementation
 	virtual std::string get_default_card_software(get_default_card_software_hook &hook) const override;
 
-	int get_type() { return m_type; }
+	bool has_card() const { return m_cart != nullptr; }
+	u32 get_rom_size() const { return m_cart ? m_cart->get_rom_size() : 0; }
+	u8 read_rom(offs_t offset) { return m_cart ? m_cart->read_rom(offset) : 0xff; }
 
-	uint32_t get_rom_size() const noexcept
-	{
-		auto* cart = this->get_card_device();
-		return cart ? cart->get_rom_size() : 0;
-	}
-
-
-	uint32_t get_ram_size() const noexcept
-	{
-		auto* cart = this->get_card_device();
-		return cart ? cart->get_ram_size() : 0;
-	}
-
-
-	uint8_t* get_rom_base() const noexcept
-	{
-		auto* cart = this->get_card_device();
-		return cart ? cart->get_rom_base() : nullptr;
-	}
-
-	uint8_t* get_ram_base() const noexcept
-	{
-		auto* cart = this->get_card_device();
-		return cart ? cart->get_ram_base() : nullptr;
-	}
-
-	void save_ram() { if (m_cart && m_cart->get_ram_size()) m_cart->save_ram(); }
-
-	// reading and writing
-	uint8_t read_rom(offs_t offset);
-	uint8_t read_ram(offs_t offset);
-	void write_ram(offs_t offset, uint8_t data);
+	address_space *io_space() const { return m_io.found() ? m_io.target() : nullptr; }
+	u8 *monitor() const { return m_monitor.target(); }
 
 protected:
 	// device_t implementation
-	virtual void device_start() override ATTR_COLD;
+	virtual void device_resolve_objects() override ATTR_COLD;
+	virtual void device_start() override ATTR_COLD { }
 
-	int m_type;
+	optional_address_space m_io;
+	optional_region_ptr<u8> m_monitor;
+
 	device_m5_cart_interface *m_cart;
+	memory_view::memory_view_entry *m_page;
 };
-
 
 
 // device type declaration
