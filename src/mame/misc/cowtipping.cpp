@@ -2,7 +2,7 @@
 // copyright-holders:Peter Wilhelmsen
 
 /*
-    Cow Tipping - Shake Cattle & Roll (Game Refuge / Team Play, 2004)
+    Cow Tipping - Shake Cattle & Roll (Cosmodog / Game Refuge / Team Play, 2004)
     Sputnik rev. 1.1 - Motorola MC68SZ328AVH66, Altera Cyclone EP1C6Q240C7,
     TDA8771AH video DAC, AMD Am29LV640MB, PIC12C508.
     Crystals: 80 MHz near the Cyclone, 32.768 kHz near the SoC and PIC.
@@ -16,8 +16,8 @@
     Preliminary hardware model. The firmware configures the Cyclone via
     CSPI and submits draw lists via the 0x0700003c register pair.
     The boot logo, game screens and text are all landscape (320 x 240).
-    The switch-test tables describe general Sputnik inputs, some of
-    which may not be connected on this cabinet.
+    The cabinet has one play button. The operator menus also use the
+    Sputnik P1 right and P2 left/right lines for navigation and adjustment.
 
     The OS uses a bank of 32 PCM oscillators and three IMA ADPCM
     decoders (there is also a fourth address pair). All fetch from
@@ -31,17 +31,11 @@
       ee     PCM clock divider
       f0     ADPCM busy bits
 
-    In emulation, selecting Test Pattern sometimes leaves the menu visible.
-    The logo is drawn on the back page, but after acknowledging the draw IRQ
-    the CPU can write the menu page's X origin to 0x0700001a again.  The menu
-    and Test Pattern use separate page selectors (0x05005888 and 0x05000da0
-    respectively).  The result depends on how many times the menu redraws.
-
     TODO:
     - Verify the configuration, video, blitter and interrupt timings.
     - Verify the sound mix, dividers and ADPCM control bits on hardware.
     - Dump the PIC and verify the protocol, output wiring and ticket timing.
-    - Compare the Test Pattern draw destination and display X writes on a PCB.
+    - Test Pattern sometimes leaves the menu visible. Compare the draw page and display X on a PCB.
     - Redump set 2. D5 errors affect the tty0 string terminator and
       both multimedia signatures in the OS, among other locations.
 */
@@ -76,15 +70,14 @@ public:
 		, m_board_id(*this, "flash")
 		, m_counter(*this, "counter%u", 0U)
 		, m_motor(*this, "ticket_motor")
+		, m_regs(*this, "regs")
 		, m_vram(*this, "vram")
 		, m_texture(*this, "texture")
 		, m_inputs(*this, "P%u", 1U)
-		, m_axes(*this, "XY%u", 1U)
 		, m_system(*this, "SYSTEM")
 	{ }
 
 	void cowtipping(machine_config &config) ATTR_COLD;
-	INPUT_CHANGED_MEMBER(ticket_supply_changed);
 
 protected:
 	// driver_device implementation
@@ -116,10 +109,10 @@ private:
 	required_region_ptr<u16> m_board_id;
 	output_finder<4> m_counter;
 	output_finder<> m_motor;
+	required_shared_ptr<u16> m_regs;
 	required_shared_ptr<u16> m_vram;
 	required_shared_ptr<u16> m_texture;
 	required_ioport_array<2> m_inputs;
-	required_ioport_array<2> m_axes;
 	required_ioport m_system;
 
 	sound_stream *m_stream;
@@ -131,7 +124,6 @@ private:
 	u32 m_adpcm_pos[4];
 	u8 m_adpcm_busy;
 
-	u16 m_regs[0x80];
 	u16 m_display_x;
 	u16 m_display_y;
 	emu_timer *m_origin_timer;
@@ -146,12 +138,15 @@ private:
 	u32 m_config_bytes;
 	u8 m_trailer;
 	bool m_configured;
-	bool m_motor_on;
 
 	u8 sample_byte(u32 address) const;
 	void reset_playback();
-	u16 sound_r(offs_t offset);
 	void sound_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 pcm_r(offs_t offset);
+	void pcm_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 pcm_status_r(offs_t offset);
+	u16 adpcm_status_r();
+	void adpcm_volume_w(offs_t offset, u16 data, u16 mem_mask);
 	void pcm_tick();
 
 	TIMER_CALLBACK_MEMBER(latch_origin);
@@ -165,13 +160,20 @@ private:
 	template <u32 N> void counter_w(int state);
 	void spi_w(u16 data);
 	void update_irq();
-	u16 fpga_r(offs_t offset);
-	void fpga_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 inputs_r();
+	void origin_w(offs_t offset, u16 data, u16 mem_mask);
+	void irq_enable_w(offs_t offset, u16 data, u16 mem_mask);
+	void status_w(offs_t offset, u16 data, u16 mem_mask);
+	void list_w(offs_t offset, u16 data, u16 mem_mask);
+	void draw_reset_w(u16 data);
+	void draw_sprite(u32 const *d, const rectangle &clip);
+	rgb_t pixel_color(u16 pixel) const;
 	void draw_list(u32 address);
 	void vblank(int state);
 	u16 color_bars(int x, int y) const;
 	u32 screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	void main_map(address_map &map) ATTR_COLD;
+	void fpga_map(address_map &map) ATTR_COLD;
 };
 
 void cowtipping_state::machine_start()
@@ -190,7 +192,6 @@ void cowtipping_state::machine_start()
 	m_origin_timer = timer_alloc(FUNC(cowtipping_state::latch_origin), this);
 	save_item(NAME(m_display_x));
 	save_item(NAME(m_display_y));
-	save_item(NAME(m_regs));
 	save_item(NAME(m_nconfig));
 	save_item(NAME(m_pic_clk));
 	save_item(NAME(m_pic_bit));
@@ -200,7 +201,6 @@ void cowtipping_state::machine_start()
 	save_item(NAME(m_config_bytes));
 	save_item(NAME(m_trailer));
 	save_item(NAME(m_configured));
-	save_item(NAME(m_motor_on));
 }
 
 void cowtipping_state::machine_reset()
@@ -209,16 +209,12 @@ void cowtipping_state::machine_reset()
 	m_nconfig = false;
 	m_pic_clk = false;
 	m_pic_bit = m_pic_address = m_pic_response = m_pic_parity = 0;
-	ticket_w(0);
-	machine().bookkeeping().coin_counter_w(0, 0);
-	for (auto &counter : m_counter)
-		counter = 0;
 }
 
 void cowtipping_state::reset_fpga()
 {
 	reset_playback();
-	std::fill(std::begin(m_regs), std::end(m_regs), 0);
+	std::fill_n(&m_regs[0], m_regs.length(), 0);
 	m_config_bytes = m_trailer = 0;
 	m_configured = false;
 	m_draw_timer->enable(false);
@@ -272,25 +268,13 @@ void cowtipping_state::pic_w(u8 data)
 void cowtipping_state::ticket_w(int state)
 {
 	m_motor = state;
-	m_motor_on = state;
-	m_ticket->motor_w(state && !BIT(m_system->read(), 5));
-}
-
-INPUT_CHANGED_MEMBER(cowtipping_state::ticket_supply_changed)
-{
-	// An empty dispenser has motor power but gives no sensor pulses.
-	// Let the firmware detect the timeout and handle a refill.
-	m_ticket->motor_w(m_motor_on && !newval);
+	m_ticket->motor_w(state);
 }
 
 template <u32 N>
 void cowtipping_state::counter_w(int state)
 {
 	// Outputs 0 and 1 are the common coin meter and the ticket meter.
-	// Ignore pull-ups while port C is still configured for input at reset.
-	static constexpr u8 BITS[] = { 5, 3, 2, 1 };
-	if (!BIT(m_maincpu->port_c_output_mask(), BITS[N]))
-		return;
 	m_counter[N] = state;
 	if constexpr (N == 0)
 		machine().bookkeeping().coin_counter_w(0, state);
@@ -349,21 +333,13 @@ void cowtipping_state::vblank(int state)
 	}
 }
 
-u16 cowtipping_state::fpga_r(offs_t offset)
+u16 cowtipping_state::inputs_r()
 {
-	if (offset >= 0x80 / 2)
-		return sound_r(offset);
-	if (offset == 0x38 / 2 || offset == 0x2e / 2)
-		return m_axes[(offset == 0x38 / 2) ? 0 : 1]->read();
-	if (offset == 0x2c / 2)
-		return (m_inputs[0]->read() & 0x0f) | ((m_inputs[1]->read() & 0x0f) << 4);
-	return m_regs[offset];
+	return (m_inputs[0]->read() & 0x0f) | ((m_inputs[1]->read() & 0x0f) << 4);
 }
 
-// The CPU reads the origin registers immediately. The EP1C6 display
-// address generator reloads X from a separate register bank on a pulse
-// derived from horizontal terminal count. Approximate the transfer across
-// clock domains and the Y address pipeline at the start of horizontal blank.
+// Assume the Cyclone reloads the display address near horizontal blank.
+// CPU reads see the written origin immediately, scanout uses the latched copy.
 TIMER_CALLBACK_MEMBER(cowtipping_state::latch_origin)
 {
 	if (!m_screen->vblank())
@@ -373,49 +349,50 @@ TIMER_CALLBACK_MEMBER(cowtipping_state::latch_origin)
 	m_display_y = m_regs[REG_Y] & 0x01ff;
 }
 
-void cowtipping_state::fpga_w(offs_t offset, u16 data, u16 mem_mask)
+void cowtipping_state::origin_w(offs_t offset, u16 data, u16 mem_mask)
 {
-	// A write to 0xfe pulses reset in the Cyclone. The effect on
-	// the draw and interrupt logic is provisional.
-	if (offset == 0xfe / 2)
-	{
-		m_draw_timer->enable(false);
-		m_regs[REG_IRQ_ENABLE] = 0;
-		m_regs[REG_STATUS] = 0;
-		update_irq();
-		return;
-	}
-	if (offset >= 0x80 / 2)
-	{
-		sound_w(offset, data, mem_mask);
-		return;
-	}
-
-	// Both halves of the list pointer require a word write while idle.
-	if ((offset == REG_LIST_HI || offset == REG_LIST_LO) && ((mem_mask != 0xffff) || (m_regs[REG_STATUS] & DRAW_BUSY)))
-		return;
-
-	if (offset == REG_IRQ_ENABLE)
-		mem_mask &= 0x00ff;
-	if (offset == REG_STATUS)
-		m_regs[offset] &= ~(data & mem_mask & (IRQ_VBLANK | IRQ_DRAW));
-	else
-		COMBINE_DATA(&m_regs[offset]);
-
-	// Both byte enables feed the same word. A later write before the
-	// boundary (including the other coordinate) shares the pending load.
-	if ((offset == REG_Y || offset == REG_X) && m_configured && !m_origin_timer->enabled()
+	COMBINE_DATA(&m_regs[REG_Y + offset]);
+	// Both coordinates share a pending load until the next horizontal blank.
+	if (m_configured && !m_origin_timer->enabled()
 			&& (m_display_x != (m_regs[REG_X] & 0x03ff) || m_display_y != (m_regs[REG_Y] & 0x01ff)))
 	{
 		int const end = m_screen->visible_area().right() + 1;
-		int const line = m_screen->vpos() + (m_screen->hpos() >= end);
+		int const line = m_screen->vpos() + int(m_screen->hpos() >= end);
 		m_origin_timer->adjust(m_screen->time_until_pos(line % m_screen->height(), end));
 	}
+}
 
-	if (offset == REG_LIST_LO && m_configured)
+void cowtipping_state::irq_enable_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	mem_mask &= 0x00ff;
+	COMBINE_DATA(&m_regs[REG_IRQ_ENABLE]);
+	update_irq();
+}
+
+void cowtipping_state::status_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	m_regs[REG_STATUS] &= ~(data & mem_mask & (IRQ_VBLANK | IRQ_DRAW));
+	update_irq();
+}
+
+void cowtipping_state::list_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	// Both halves require a word write while idle. Writing the low word starts the list.
+	if ((mem_mask != 0xffff) || (m_regs[REG_STATUS] & DRAW_BUSY))
+		return;
+
+	m_regs[REG_LIST_HI + offset] = data;
+	if (offset && m_configured)
 		draw_list((u32(m_regs[REG_LIST_HI]) << 16) | m_regs[REG_LIST_LO]);
-	if (offset == REG_IRQ_ENABLE || offset == REG_STATUS)
-		update_irq();
+}
+
+void cowtipping_state::draw_reset_w(u16 data)
+{
+	// The effect of the reset strobe on the draw and interrupt logic is provisional.
+	m_draw_timer->enable(false);
+	m_regs[REG_IRQ_ENABLE] = 0;
+	m_regs[REG_STATUS] = 0;
+	update_irq();
 }
 
 // The OS copies its wave data to the same 4 MiB RAM used by the blitter.
@@ -441,62 +418,70 @@ void cowtipping_state::reset_playback()
 	}
 }
 
-u16 cowtipping_state::sound_r(offs_t offset)
+void cowtipping_state::sound_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	COMBINE_DATA(&m_regs[0x80 / 2 + offset]);
+}
+
+// The oscillator registers are banked, but status covers all 32 voices.
+u16 cowtipping_state::pcm_r(offs_t offset)
+{
+	if (!machine().side_effects_disabled())
+		m_stream->update();
+	return m_pcm[m_regs[0xe4 / 2] & 31][offset];
+}
+
+void cowtipping_state::pcm_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	COMBINE_DATA(&m_pcm[m_regs[0xe4 / 2] & 31][offset]);
+}
+
+u16 cowtipping_state::pcm_status_r(offs_t offset)
 {
 	if (!machine().side_effects_disabled())
 		m_stream->update();
 
-	// The oscillator registers are banked, but status covers all 32 voices.
-	if (offset >= 0xc0 / 2 && offset <= 0xd2 / 2)
-		return m_pcm[m_regs[0xe4 / 2] & 31][offset - 0xc0 / 2];
-
-	if (offset == 0xe6 / 2 || offset == 0xe8 / 2)
-	{
-		u16 result = 0;
-		u32 const start = (offset == 0xe6 / 2) ? 16 : 0;
-		for (u32 i = 0; i < 16; ++i)
-			result |= (m_pcm[start + i][9] & 1) << i;
-		return result;
-	}
-	if (offset == 0xf0 / 2)
-		return m_adpcm_busy;
-	return m_regs[offset];
+	u16 result = 0;
+	u32 const start = offset ? 0 : 16;
+	for (u32 i = 0; i < 16; ++i)
+		result |= BIT(m_pcm[start + i][9], 0) << i;
+	return result;
 }
 
-void cowtipping_state::sound_w(offs_t offset, u16 data, u16 mem_mask)
+u16 cowtipping_state::adpcm_status_r()
+{
+	if (!machine().side_effects_disabled())
+		m_stream->update();
+	return m_adpcm_busy;
+}
+
+void cowtipping_state::adpcm_volume_w(offs_t offset, u16 data, u16 mem_mask)
 {
 	m_stream->update();
-	if (offset >= 0xc0 / 2 && offset <= 0xd2 / 2)
+	u16 &volume = m_regs[0xa0 / 2 + offset];
+	u16 const old = volume;
+	COMBINE_DATA(&volume);
+
+	// Zero volume stops the decoder. A rising gate starts it at the
+	// programmed byte address, with the high nibble first.
+	if (!(volume & 0x3f))
 	{
-		COMBINE_DATA(&m_pcm[m_regs[0xe4 / 2] & 31][offset - 0xc0 / 2]);
-		return;
+		m_adpcm_busy &= ~(1U << offset);
 	}
-
-	u16 const old = m_regs[offset];
-	COMBINE_DATA(&m_regs[offset]);
-
-	// The OS stops a decoder by writing zero volume, waits for idle, sets
-	// inclusive start/end addresses, then starts it with a nonzero volume.
-	if (offset >= 0xa0 / 2 && offset <= 0xa6 / 2)
+	else if (!(old & 0x3f))
 	{
-		u32 const ch = offset - 0xa0 / 2;
-		if (!(m_regs[offset] & 0x3f))
+		u16 const *const reg = &m_regs[0x80 / 2 + 4 * offset];
+		u32 const start = (u32(reg[0]) << 16) | reg[1];
+		u32 const end = (u32(reg[2]) << 16) | reg[3];
+		if (start <= end && end < m_texture.bytes())
 		{
-			m_adpcm_busy &= ~(1U << ch);
-		}
-		else if (!(old & 0x3f))
-		{
-			u16 const *const reg = &m_regs[0x80 / 2 + 4 * ch];
-			u32 const start = (u32(reg[0]) << 16) | reg[1];
-			u32 const end = (u32(reg[2]) << 16) | reg[3];
-			if (start <= end && end < m_texture.bytes())
-			{
-				m_adpcm[ch].reset();
-				m_adpcm_clock[ch] = 0;
-				m_adpcm_pos[ch] = 2 * start;
-				m_adpcm[ch].clock(sample_byte(start) >> 4);
-				m_adpcm_busy |= 1U << ch;
-			}
+			m_adpcm[offset].reset();
+			m_adpcm_clock[offset] = 0;
+			m_adpcm_pos[offset] = 2 * start;
+			m_adpcm[offset].clock(sample_byte(start) >> 4);
+			m_adpcm_busy |= 1U << offset;
 		}
 	}
 }
@@ -608,70 +593,13 @@ void cowtipping_state::draw_list(u32 address)
 		for (u32 i = 0; i < std::size(d); ++i)
 			d[i] = (u32(m_vram[base + 2 * i]) << 16) | m_vram[base + 2 * i + 1];
 
-		int const left = s32(d[4]) >> 10;
-		int const top = s32(d[3]) >> 10;
-		int const right = std::min<int>(s32(d[13]) >> 10, 1023);
-		int const bottom = std::min<int>(s32(d[12]) >> 10, 511);
+		rectangle clip(s32(d[4]) >> 10, s32(d[13]) >> 10, s32(d[3]) >> 10, s32(d[12]) >> 10);
+		clip &= rectangle(0, 1023, 0, 511);
 		clocks += 34;
-
-		// Static RLE textures use pairs of control bytes followed by the
-		// corresponding runs. Each run contains 1-128 literal or repeated pixels.
-		u32 tex = d[9] >> 10;
-		// The firmware supplies the address of the first sample, including
-		// the initial U and integer V offsets. Recover the texture origin.
-		u32 const width = (d[11] >> 10) + 1;
-		u32 const origin = ((d[9] - d[2]) >> 10) - (s32(d[1]) >> 10) * width;
-		u16 control = 0;
-		u16 color = 0;
-		bool high = true;
-		bool repeated = false;
-		int remaining = 0;
-		auto const next_word = [this, &tex] () { return m_texture[tex++ & 0x1fffff]; };
-		for (int y = std::max(0, top); y <= bottom; ++y)
+		if (!clip.empty())
 		{
-			clocks += std::max(0, right - std::max(0, left) + 1);
-			for (int x = std::max(0, left); x <= right; ++x)
-			{
-				u16 pixel;
-				if (BIT(d[0], 30))
-				{
-					if (!remaining)
-					{
-						if (high)
-							control = next_word();
-						u8 const code = high ? (control >> 8) : control;
-						high = !high;
-						remaining = (code & 0x7f) + 1;
-						repeated = BIT(code, 7);
-						if (repeated)
-							color = next_word();
-					}
-					pixel = repeated ? color : next_word();
-					--remaining;
-				}
-				else
-				{
-					u32 const u = d[2] + (x - left) * d[5] + (y - top) * d[7];
-					u32 const v = d[1] + (x - left) * d[6] + (y - top) * d[8];
-					if ((v >> 10) > (d[10] >> 10) || (u >> 10) > (d[11] >> 10))
-						continue;
-					u32 const src = origin + (v >> 10) * width + (u >> 10);
-					pixel = m_texture[src & 0x1fffff];
-				}
-				if (BIT(pixel, 15))
-				{
-					// Signed RGB offsets select the highlighted diagnostic
-					// menu entry and tint the background tile.
-					if (d[16])
-					{
-						int const r = std::clamp(int(BIT(pixel, 10, 5)) + s8(d[16] >> 16), 0, 31);
-						int const g = std::clamp(int(BIT(pixel, 5, 5)) + s8(d[16] >> 8), 0, 31);
-						int const b = std::clamp(int(BIT(pixel, 0, 5)) + s8(d[16]), 0, 31);
-						pixel = 0x8000 | (r << 10) | (g << 5) | b;
-					}
-					m_vram[1024 * y + x] = pixel;
-				}
-			}
+			clocks += clip.width() * clip.height();
+			draw_sprite(d, clip);
 		}
 		address = d[0] & 0x0fffffff;
 	}
@@ -679,6 +607,88 @@ void cowtipping_state::draw_list(u32 address)
 	// transfer finishes. Assume two clocks of the 80 MHz crystal per pixel.
 	m_regs[REG_STATUS] |= DRAW_BUSY;
 	m_draw_timer->adjust(attotime::from_ticks(clocks, (FPGA_CLOCK / 2).value()));
+}
+
+void cowtipping_state::draw_sprite(u32 const *d, const rectangle &clip)
+{
+	int const left = s32(d[4]) >> 10;
+	int const top = s32(d[3]) >> 10;
+	int const stride = (s32(d[13]) >> 10) - left + 1;
+
+	// Static RLE textures use pairs of control bytes followed by the
+	// corresponding runs. Each run contains 1-128 literal or repeated pixels.
+	u32 tex = d[9] >> 10;
+	// The firmware supplies the address of the first sample, including
+	// the initial U and integer V offsets. Recover the texture origin.
+	u32 const width = (d[11] >> 10) + 1;
+	u32 const origin = ((d[9] - d[2]) >> 10) - (s32(d[1]) >> 10) * width;
+	u16 control = 0;
+	u16 color = 0;
+	bool high = true;
+	bool repeated = false;
+	u32 remaining = 0;
+	// Runs span scanlines. Consume clipped pixels, including the right
+	// margin of the preceding row, before fetching the next visible pixel.
+	u64 skip = u64(clip.top() - top) * stride + (clip.left() - left);
+	auto const next_word = [this, &tex] () -> u16 { return m_texture[tex++ & 0x1fffff]; };
+	for (int y = clip.top(); y <= clip.bottom(); ++y)
+	{
+		u16 *const dst = &m_vram[1024 * y];
+		for (int x = clip.left(); x <= clip.right(); ++x)
+		{
+			u16 pixel;
+			if (BIT(d[0], 30))
+			{
+				while (skip >= remaining)
+				{
+					skip -= remaining;
+					if (!repeated)
+						tex += remaining;
+					// Limit traversal of malformed lists to one pass through texture RAM.
+					if ((tex - (d[9] >> 10)) >= m_texture.length())
+						return;
+
+					if (high)
+						control = next_word();
+					u8 const code = high ? (control >> 8) : control;
+					high = !high;
+					remaining = (code & 0x7f) + 1;
+					repeated = BIT(code, 7);
+					if (repeated)
+						color = next_word();
+				}
+				if (!repeated)
+					tex += u32(skip);
+				remaining -= u32(skip);
+				skip = 0;
+				pixel = repeated ? color : next_word();
+				--remaining;
+			}
+			else
+			{
+				u32 const u = d[2] + (x - left) * d[5] + (y - top) * d[7];
+				u32 const v = d[1] + (x - left) * d[6] + (y - top) * d[8];
+				if ((v >> 10) > (d[10] >> 10) || (u >> 10) > (d[11] >> 10))
+					continue;
+				u32 const src = origin + (v >> 10) * width + (u >> 10);
+				pixel = m_texture[src & 0x1fffff];
+			}
+			if (BIT(pixel, 15))
+			{
+				// Signed RGB offsets select the highlighted diagnostic
+				// menu entry and tint the background tile.
+				if (d[16])
+				{
+					int const r = std::clamp(int(BIT(pixel, 10, 5)) + s8(d[16] >> 16), 0, 31);
+					int const g = std::clamp(int(BIT(pixel, 5, 5)) + s8(d[16] >> 8), 0, 31);
+					int const b = std::clamp(int(BIT(pixel, 0, 5)) + s8(d[16]), 0, 31);
+					pixel = 0x8000 | (r << 10) | (g << 5) | b;
+				}
+				dst[x] = pixel;
+			}
+		}
+		skip = stride - clip.width();
+	}
 }
 
 TIMER_CALLBACK_MEMBER(cowtipping_state::draw_done)
@@ -709,74 +719,89 @@ u16 cowtipping_state::color_bars(int x, int y) const
 	return PLUGE[std::min((x - 4 * step) / std::max<int>(1, m_regs[0x32 / 2]), 3)];
 }
 
+rgb_t cowtipping_state::pixel_color(u16 pixel) const
+{
+	u16 const r = m_regs[0x40 / 2 + BIT(pixel, 10, 5)];
+	u16 const g = m_regs[0x40 / 2 + BIT(pixel, 5, 5)];
+	u16 const b = m_regs[0x40 / 2 + BIT(pixel, 0, 5)];
+	return rgb_t(pal5bit(r >> 10), pal5bit(g >> 5), pal5bit(b));
+}
+
 u32 cowtipping_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
-	for (int y = cliprect.top(); y <= cliprect.bottom(); ++y)
+	switch (m_regs[0x1c / 2] >> 14)
 	{
-		u32 *const dst = &bitmap.pix(y);
-		u16 const *const src = &m_vram[((m_display_y + y) & 511) * 1024];
-		for (int x = cliprect.left(); x <= cliprect.right(); ++x)
+	case 1:
+		for (int y = cliprect.top(); y <= cliprect.bottom(); ++y)
 		{
-			u16 c;
-			switch (m_regs[0x1c / 2] >> 14)
-			{
-			case 1:
-				c = color_bars(x, y);
-				break;
-			case 2:
-				c = m_regs[0x1e / 2];
-				break;
-			default:
-				c = src[(m_display_x + x) & 1023];
-				break;
-			}
-			u16 const r = m_regs[0x40 / 2 + BIT(c, 10, 5)];
-			u16 const g = m_regs[0x40 / 2 + BIT(c, 5, 5)];
-			u16 const b = m_regs[0x40 / 2 + BIT(c, 0, 5)];
-			dst[x] = rgb_t(pal5bit(r >> 10), pal5bit(g >> 5), pal5bit(b));
+			u32 *const dst = &bitmap.pix(y);
+			for (int x = cliprect.left(); x <= cliprect.right(); ++x)
+				dst[x] = pixel_color(color_bars(x, y));
 		}
+		break;
+	case 2:
+		bitmap.fill(pixel_color(m_regs[0x1e / 2]), cliprect);
+		break;
+	default:
+		for (int y = cliprect.top(); y <= cliprect.bottom(); ++y)
+		{
+			u32 *const dst = &bitmap.pix(y);
+			u16 const *const src = &m_vram[((m_display_y + y) & 511) * 1024];
+			for (int x = cliprect.left(); x <= cliprect.right(); ++x)
+				dst[x] = pixel_color(src[(m_display_x + x) & 1023]);
+		}
+		break;
 	}
 	return 0;
+}
+
+void cowtipping_state::fpga_map(address_map &map)
+{
+	// Unhandled registers read back the last value written.
+	map(0x00, 0xff).ram().share(m_regs);
+	map(0x18, 0x1b).w(FUNC(cowtipping_state::origin_w));
+	map(0x20, 0x21).w(FUNC(cowtipping_state::irq_enable_w));
+	map(0x22, 0x23).w(FUNC(cowtipping_state::status_w));
+	map(0x2c, 0x2d).r(FUNC(cowtipping_state::inputs_r));
+	map(0x2e, 0x2f).nopr(); // unused quadrature counters
+	map(0x38, 0x39).nopr();
+	map(0x3c, 0x3f).w(FUNC(cowtipping_state::list_w));
+
+	map(0x80, 0xfd).w(FUNC(cowtipping_state::sound_w));
+	map(0xa0, 0xa7).w(FUNC(cowtipping_state::adpcm_volume_w));
+	map(0xc0, 0xd3).rw(FUNC(cowtipping_state::pcm_r), FUNC(cowtipping_state::pcm_w));
+	map(0xe6, 0xe9).r(FUNC(cowtipping_state::pcm_status_r));
+	map(0xf0, 0xf1).r(FUNC(cowtipping_state::adpcm_status_r));
+	map(0xfe, 0xff).w(FUNC(cowtipping_state::draw_reset_w));
 }
 
 void cowtipping_state::main_map(address_map &map)
 {
 	map(0x00000000, 0x007fffff).rw(m_flash, FUNC(intelfsh16_device::read), FUNC(intelfsh16_device::write));
 	map(0x00800000, 0x00ffffff).noprw(); // U6
-	map(0x05000000, 0x05018fff).ram(); // 100 KiB embedded SRAM
 	map(0x06000000, 0x060fffff).ram();
-	map(0x07000000, 0x070000ff).rw(FUNC(cowtipping_state::fpga_r), FUNC(cowtipping_state::fpga_w));
+	map(0x07000000, 0x070000ff).m(*this, FUNC(cowtipping_state::fpga_map));
 	map(0x07200000, 0x072fffff).ram().share(m_vram);
 	map(0x07400000, 0x077fffff).ram().share(m_texture);
 }
 
-// Switch-test order in the application, sampled by the OS at VBLANK.
+// Only the large play button is used in the game. The switch test also
+// reports unused inputs from the general-purpose Sputnik connector.
 static INPUT_PORTS_START( cowtipping )
 	PORT_START("P1")
-	PORT_BIT(0x0001, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN) PORT_8WAY PORT_PLAYER(1)
-	PORT_BIT(0x0002, IP_ACTIVE_LOW, IPT_JOYSTICK_UP) PORT_8WAY PORT_PLAYER(1)
-	PORT_BIT(0x0004, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT) PORT_8WAY PORT_PLAYER(1)
-	PORT_BIT(0x0008, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT) PORT_8WAY PORT_PLAYER(1)
-	PORT_BIT(0x0010, IP_ACTIVE_LOW, IPT_BUTTON1) PORT_PLAYER(1)
-	PORT_BIT(0x0020, IP_ACTIVE_LOW, IPT_BUTTON2) PORT_PLAYER(1)
-	PORT_BIT(0x0040, IP_ACTIVE_LOW, IPT_BUTTON3) PORT_PLAYER(1)
-	PORT_BIT(0x0080, IP_ACTIVE_LOW, IPT_BUTTON4) PORT_PLAYER(1)
-	PORT_BIT(0x0100, IP_ACTIVE_LOW, IPT_BUTTON5) PORT_PLAYER(1)
-	PORT_BIT(0x0200, IP_ACTIVE_LOW, IPT_START1)
+	PORT_BIT(0x0003, IP_ACTIVE_LOW, IPT_UNKNOWN)
+	PORT_BIT(0x0004, IP_ACTIVE_LOW, IPT_SERVICE2) PORT_NAME("Menu Next")
+	PORT_BIT(0x0008, IP_ACTIVE_LOW, IPT_UNKNOWN)
+	PORT_BIT(0x0010, IP_ACTIVE_LOW, IPT_BUTTON1)
+	PORT_BIT(0x03e0, IP_ACTIVE_LOW, IPT_UNKNOWN)
 	PORT_BIT(0x0400, IP_ACTIVE_LOW, IPT_COIN1)
 	PORT_BIT(0xf800, IP_ACTIVE_LOW, IPT_UNUSED)
 
 	PORT_START("P2")
-	PORT_BIT(0x0001, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN) PORT_8WAY PORT_PLAYER(2)
-	PORT_BIT(0x0002, IP_ACTIVE_LOW, IPT_JOYSTICK_UP) PORT_8WAY PORT_PLAYER(2)
-	PORT_BIT(0x0004, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT) PORT_8WAY PORT_PLAYER(2)
-	PORT_BIT(0x0008, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT) PORT_8WAY PORT_PLAYER(2)
-	PORT_BIT(0x0010, IP_ACTIVE_LOW, IPT_BUTTON1) PORT_PLAYER(2)
-	PORT_BIT(0x0020, IP_ACTIVE_LOW, IPT_BUTTON2) PORT_PLAYER(2)
-	PORT_BIT(0x0040, IP_ACTIVE_LOW, IPT_BUTTON3) PORT_PLAYER(2)
-	PORT_BIT(0x0080, IP_ACTIVE_LOW, IPT_BUTTON4) PORT_PLAYER(2)
-	PORT_BIT(0x0100, IP_ACTIVE_LOW, IPT_BUTTON5) PORT_PLAYER(2)
-	PORT_BIT(0x0200, IP_ACTIVE_LOW, IPT_START2)
+	PORT_BIT(0x0003, IP_ACTIVE_LOW, IPT_UNKNOWN)
+	PORT_BIT(0x0004, IP_ACTIVE_LOW, IPT_SERVICE4) PORT_NAME("Menu Increase")
+	PORT_BIT(0x0008, IP_ACTIVE_LOW, IPT_SERVICE3) PORT_NAME("Menu Decrease")
+	PORT_BIT(0x03f0, IP_ACTIVE_LOW, IPT_UNKNOWN)
 	PORT_BIT(0x0400, IP_ACTIVE_LOW, IPT_COIN2)
 	PORT_BIT(0xf800, IP_ACTIVE_LOW, IPT_UNUSED)
 
@@ -784,25 +809,20 @@ static INPUT_PORTS_START( cowtipping )
 	PORT_BIT(0x01, IP_ACTIVE_LOW, IPT_TILT)
 	PORT_BIT(0x02, IP_ACTIVE_LOW, IPT_VOLUME_UP)
 	PORT_BIT(0x04, IP_ACTIVE_LOW, IPT_VOLUME_DOWN)
+	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_UNUSED)
 	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_SERVICE1)
+	PORT_BIT(0x60, IP_ACTIVE_LOW, IPT_UNUSED)
 	PORT_SERVICE_NO_TOGGLE(0x80, IP_ACTIVE_LOW)
-	PORT_BIT(0x20, IP_ACTIVE_HIGH, IPT_OTHER) PORT_NAME("Ticket Dispenser Empty") PORT_CODE(KEYCODE_T) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(cowtipping_state::ticket_supply_changed), 0)
-	PORT_BIT(0x48, IP_ACTIVE_LOW, IPT_UNUSED)
-
-	// Optional quadrature inputs exposed by the Sputnik switch test.
-	// The game itself only uses the buttons.
-	PORT_START("XY1")
-	PORT_BIT(0xff00, 0, IPT_TRACKBALL_X) PORT_SENSITIVITY(50) PORT_KEYDELTA(10) PORT_PLAYER(1)
-	PORT_BIT(0x00ff, 0, IPT_TRACKBALL_Y) PORT_SENSITIVITY(50) PORT_KEYDELTA(10) PORT_PLAYER(1)
-
-	PORT_START("XY2")
-	PORT_BIT(0xff00, 0, IPT_TRACKBALL_X) PORT_SENSITIVITY(50) PORT_KEYDELTA(10) PORT_PLAYER(2)
-	PORT_BIT(0x00ff, 0, IPT_TRACKBALL_Y) PORT_SENSITIVITY(50) PORT_KEYDELTA(10) PORT_PLAYER(2)
 INPUT_PORTS_END
 
 void cowtipping_state::cowtipping(machine_config &config)
 {
-	MC68SZ328(config, m_maincpu, 66'000'000);
+	// MPFSR0 = 0x7af0, MPFSR1 = 0x1bfd. The OS selects a predivider of
+	// four, divides the MCU PLL by two for DMA and uses that clock for SYSCLK.
+	MC68SZ328(config, m_maincpu, 32.768_kHz_XTAL * 512 * 2 * (15 + 752.0 / 1022) / 4 / 2);
+	// Assume external pull-downs hold the active-high drivers off while the pins float.
+	m_maincpu->set_port_c_pulldowns(0x2e);
+	m_maincpu->set_port_d_pulldowns(0x20);
 	m_maincpu->set_addrmap(AS_PROGRAM, &cowtipping_state::main_map);
 	m_maincpu->in_port_c<0>().set_ioport(m_system).bit(2);
 	m_maincpu->out_port_c<5>().set(FUNC(cowtipping_state::counter_w<0>));
@@ -814,7 +834,7 @@ void cowtipping_state::cowtipping(machine_config &config)
 	m_maincpu->in_port_f<0>().set_ioport(m_system).bit(1);
 	m_maincpu->in_port_g<3>().set_ioport(m_inputs[0]).bit(10);
 	m_maincpu->in_port_g<4>().set_ioport(m_inputs[1]).bit(10);
-	m_maincpu->in_port_g<7>().set([this] () { return m_flash->is_ready() ? 1 : 0; }); // RY/BY#
+	m_maincpu->in_port_g<7>().set([this] () -> int { return m_flash->is_ready(); }); // RY/BY#
 	m_maincpu->in_port<mc68sz328_device::PORT_J>().set([this] () -> u8 { return m_nconfig ? 0x02 : 0x00; }); // nSTATUS
 	m_maincpu->out_port<mc68sz328_device::PORT_J>().set(FUNC(cowtipping_state::nconfig_w)).bit(3);
 	m_maincpu->in_port<mc68sz328_device::PORT_K>().set(FUNC(cowtipping_state::port_k_r));
@@ -823,7 +843,7 @@ void cowtipping_state::cowtipping(machine_config &config)
 	m_maincpu->in_port<mc68sz328_device::PORT_P>().set(FUNC(cowtipping_state::port_p_r));
 	m_maincpu->in_port<mc68sz328_device::PORT_R>().set([this] () -> u8 { return m_pic_response << 2; });
 	m_maincpu->out_port<mc68sz328_device::PORT_R>().set(FUNC(cowtipping_state::pic_w));
-	m_maincpu->spi_tx().set(FUNC(cowtipping_state::spi_w));
+	m_maincpu->cspi_tx().set(FUNC(cowtipping_state::spi_w));
 
 	AMD_29LV640MB(config, m_flash);
 

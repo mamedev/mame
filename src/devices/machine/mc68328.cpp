@@ -53,6 +53,8 @@ const u32 mc68328_base_device::VCO_DIVISORS[8] = { 2, 4, 8, 16, 1, 1, 1, 1 };
 
 mc68328_base_device::mc68328_base_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock)
 	: m68000_device(mconfig, type, tag, owner, clock)
+	, m_pc_pulldowns(0)
+	, m_pd_pulldowns(0)
 	, m_pwm(nullptr)
 	, m_rtc(nullptr)
 	, m_spim(nullptr)
@@ -180,7 +182,7 @@ void mc68328_base_device::base_internal_map(u32 addr_bits, address_map &map)
 
 	map(addr_bits | 0x900, addr_bits | 0x901).rw(FUNC(mc68328_base_device::ustcnt_r), FUNC(mc68328_base_device::ustcnt_w));
 	map(addr_bits | 0x902, addr_bits | 0x903).rw(FUNC(mc68328_base_device::ubaud_r), FUNC(mc68328_base_device::ubaud_w));
-	map(addr_bits | 0x904, addr_bits | 0x905).rw(FUNC(mc68328_base_device::urx_r), FUNC(mc68328_base_device::urx_w));
+	map(addr_bits | 0x904, addr_bits | 0x905).r(FUNC(mc68328_base_device::urx_r)).nopw();
 	map(addr_bits | 0x906, addr_bits | 0x907).rw(FUNC(mc68328_base_device::utx_r), FUNC(mc68328_base_device::utx_w));
 	map(addr_bits | 0x908, addr_bits | 0x909).rw(FUNC(mc68328_base_device::umisc_r), FUNC(mc68328_base_device::umisc_w));
 
@@ -345,6 +347,8 @@ void mc68328_base_device::device_resolve_objects()
 void mc68328_base_device::device_start()
 {
 	m68000_device::device_start();
+	std::fill(std::begin(m_port_drive), std::end(m_port_drive), 0);
+	std::fill(std::begin(m_port_output), std::end(m_port_output), 0);
 
 	m_refclk = timer_alloc(FUNC(mc68328_base_device::refclk_tick), this);
 	m_pwm = timer_alloc(FUNC(mc68328_base_device::pwm_tick), this);
@@ -411,9 +415,11 @@ void mc68328_base_device::device_reset()
 	m_pcdir = 0x00;
 	m_pcdata = 0x00;
 	m_pcsel = 0x00;
+	m_pcpuen = 0xff;
 	m_pddir = 0x00;
 	m_pddata = 0x00;
 	m_pdpuen = 0xff;
+	m_pdsel = 0xff;
 	m_pdpol = 0x00;
 	m_pdirqen = 0x00;
 	m_pdirqedge = 0x00;
@@ -430,6 +436,7 @@ void mc68328_base_device::device_reset()
 	m_pgdata = 0x00;
 	m_pgpuen = 0xff;
 	m_pgsel = 0xff;
+	update_port_outputs(true);
 
 	m_spimdata = 0x0000;
 	m_spimcont = 0x0000;
@@ -556,6 +563,7 @@ void mc68ez328_device::device_reset()
 	m_pwmfifo_cnt = 0;
 	m_pwm_rep_cnt = 1;
 
+	m_timer_regs = {};
 	m_timer_regs.tcmp = 0xffff;
 	m_gptimer->adjust(attotime::never);
 
@@ -592,6 +600,10 @@ void mc68328_base_device::register_state_save()
 	save_item(NAME(m_pbsel));
 	save_item(NAME(m_pcdir));
 	save_item(NAME(m_pcdata));
+	save_item(NAME(m_port_drive));
+	save_item(NAME(m_port_output));
+	save_item(NAME(m_pcpuen));
+	save_item(NAME(m_pdsel));
 	save_item(NAME(m_pcsel));
 	save_item(NAME(m_pddir));
 	save_item(NAME(m_pddata));
@@ -986,6 +998,7 @@ void mc68ez328_device::scr_w(u8 data)
 	if (data & SCR_WDTH8)
 	{
 		m_pasel = 0xff;
+		update_port_outputs();
 	}
 	mc68328_base_device::scr_w(data);
 }
@@ -1152,62 +1165,23 @@ u8 mc68328_base_device::pctlr_r() // 0x207
 //  Interrupt-related hardware - standard MC68328
 //-------------------------------------------------
 
-void mc68328_base_device::update_ipr_state(u32 changed_mask)
+void mc68328_base_device::update_interrupts(u32 changed_mask)
 {
-	const int irq_level = get_irq_level_for_mask(changed_mask);
-	const u32 irq_mask = get_irq_mask_for_level(irq_level);
-
-	if (!irq_level || !irq_mask)
+	// Several sources, including the UART, can share a level. Recompute
+	// only the levels for which an unmasked pending bit has changed.
+	changed_mask &= m_gisr ^ (m_ipr & ~m_imr);
+	while (changed_mask)
 	{
-		return;
-	}
+		int const level = get_irq_level_for_mask(changed_mask);
+		if (!level)
+			break;
 
-	if (m_ipr & changed_mask)
-	{
-		// If a pending interrupt has changed, it's not masked, and it's not currently in service, raise the corresponding 68k IRQ line and mark it as
-		// in-service.
-		if ((~m_imr & irq_mask) && !(m_gisr & changed_mask))
-		{
-			m_gisr |= changed_mask;
-			set_input_line(irq_level, ASSERT_LINE);
-		}
-	}
-	else
-	{
-		m_gisr &= ~changed_mask;
-
-		// If there are no other pending, unmasked interrupts at this level, lower the corresponding 68k IRQ line.
-		if (!(m_ipr & ~m_imr & irq_mask))
-		{
-			set_input_line(irq_level, CLEAR_LINE);
-		}
-	}
-}
-
-void mc68328_base_device::update_imr_state(u32 changed_mask)
-{
-	int irq_level = get_irq_level_for_mask(changed_mask);
-	u32 irq_mask = get_irq_mask_for_level(irq_level);
-	u32 level_mask = irq_mask & changed_mask;
-
-	while (irq_level && irq_mask)
-	{
-		if (m_ipr & ~m_gisr & ~m_imr & level_mask)
-		{
-			// If a newly-unmasked interrupt is pending and not currently in-service, raise the relevant line.
-			m_gisr |= level_mask;
-			set_input_line(irq_level, ASSERT_LINE);
-		}
-		else if (m_gisr & m_imr & level_mask)
-		{
-			// If a newly-masked interrupt is in-service, lower the relevant line.
-			set_input_line(irq_level, CLEAR_LINE);
-		}
-
-		changed_mask &= ~irq_mask;
-		irq_level = get_irq_level_for_mask(changed_mask);
-		irq_mask = get_irq_mask_for_level(irq_level);
-		level_mask = irq_mask & changed_mask;
+		u32 const mask = get_irq_mask_for_level(level);
+		u32 const pending = m_ipr & ~m_imr & mask;
+		if (bool(m_gisr & mask) != bool(pending))
+			set_input_line(level, pending ? ASSERT_LINE : CLEAR_LINE);
+		m_gisr = (m_gisr & ~mask) | pending;
+		changed_mask &= ~mask;
 	}
 }
 
@@ -1224,7 +1198,7 @@ void mc68328_base_device::set_interrupt_line(u32 line, u32 active)
 		m_ipr &= ~mask;
 	}
 
-	update_ipr_state(mask);
+	update_interrupts(mask);
 }
 
 int mc68328_device::get_irq_level_for_mask(u32 mask)
@@ -1315,7 +1289,7 @@ void mc68328_base_device::imr_msw_w(offs_t offset, u16 data, u16 mem_mask) // 0x
 	m_imr &= ~(mem_mask << 16);
 	m_imr |= (data & mem_mask) << 16;
 
-	update_imr_state(imr_old ^ m_imr);
+	update_interrupts(imr_old ^ m_imr);
 }
 
 u16 mc68328_base_device::imr_msw_r() // 0x304
@@ -1331,7 +1305,7 @@ void mc68328_base_device::imr_lsw_w(offs_t offset, u16 data, u16 mem_mask) // 0x
 	m_imr &= 0xffff0000 | (~mem_mask);
 	m_imr |= data & mem_mask;
 
-	update_imr_state(imr_old ^ m_imr);
+	update_interrupts(imr_old ^ m_imr);
 }
 
 u16 mc68328_base_device::imr_lsw_r() // 0x306
@@ -1492,6 +1466,43 @@ u32 mc68ez328_device::get_irq_mask_for_level(int level)
 
 
 //-------------------------------------------------
+//  GPIO hardware - shared outputs
+//-------------------------------------------------
+
+void mc68328_base_device::update_port_outputs(bool reset)
+{
+	// On reset only release pins that were driven before reset. In particular,
+	// don't call other devices for undriven pins during initialisation.
+	auto const update = [this, reset] (u32 port, devcb_write_line::array<8> &cb, u8 drive, u8 data, u8 pullups = 0)
+	{
+		u8 const level = (drive & data) | (~drive & pullups);
+		u8 changed = m_port_drive[port] ^ drive;
+		if (!reset)
+			changed |= m_port_output[port] ^ level;
+		m_port_drive[port] = drive;
+		m_port_output[port] = level;
+		if (!changed)
+			return;
+
+		for (int bit = 0; bit < 8; ++bit)
+		{
+			if (BIT(changed, bit))
+				cb[bit](BIT(level, bit));
+		}
+	};
+
+	// External pull-downs take precedence over weak internal pull-ups.
+	update(0, m_out_port_a_cb, m_pasel & m_padir, m_padata);
+	update(1, m_out_port_b_cb, m_pbsel & m_pbdir, m_pbdata);
+	update(2, m_out_port_c_cb, m_pcsel & m_pcdir, m_pcdata, m_pcsel & m_pcpuen & ~m_pc_pulldowns);
+	update(3, m_out_port_d_cb, m_pdsel & m_pddir, m_pddata, m_pdsel & m_pdpuen & ~m_pd_pulldowns);
+	update(4, m_out_port_e_cb, m_pesel & m_pedir, m_pedata, m_pesel & m_pepuen);
+	update(5, m_out_port_f_cb, m_pfsel & m_pfdir, m_pfdata, m_pfsel & m_pfpuen);
+	update(6, m_out_port_g_cb, m_pgsel & m_pgdir, m_pgdata, m_pgsel & m_pgpuen);
+}
+
+
+//-------------------------------------------------
 //  GPIO hardware - Port A
 //-------------------------------------------------
 
@@ -1499,6 +1510,7 @@ void mc68328_base_device::padir_w(u8 data) // 0x400
 {
 	LOGMASKED(LOG_GPIO_A, "%s: padir_w: PADIR = %02x\n", machine().describe_context(), data);
 	m_padir = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::padir_r() // 0x400
@@ -1511,13 +1523,7 @@ void mc68328_base_device::padata_w(u8 data) // 0x401
 {
 	LOGMASKED(LOG_GPIO_A, "%s: padata_w: PADATA = %02x\n", machine().describe_context(), data);
 	m_padata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_padir & m_pasel, i))
-		{
-			m_out_port_a_cb[i](BIT(m_padata, i));
-		}
-	}
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::padata_r() // 0x401
@@ -1545,6 +1551,7 @@ void mc68328_device::pasel_w(u8 data) // 0x403
 {
 	LOGMASKED(LOG_GPIO_A, "%s: pasel_w: PASEL = %02x\n", machine().describe_context(), data);
 	m_pasel = data;
+	update_port_outputs();
 }
 
 u8 mc68328_device::pasel_r() // 0x403
@@ -1562,6 +1569,7 @@ void mc68328_base_device::pbdir_w(u8 data) // 0x408
 {
 	LOGMASKED(LOG_GPIO_B, "%s: pbdir_w: PBDIR = %02x\n", machine().describe_context(), data);
 	m_pbdir = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pbdir_r() // 0x408
@@ -1572,15 +1580,9 @@ u8 mc68328_base_device::pbdir_r() // 0x408
 
 void mc68328_base_device::pbdata_w(u8 data) // 0x409
 {
-	LOGMASKED(LOG_GPIO_B, "%s: pbdata_w: PBDATA = %02x (outputing %02x)\n", machine().describe_context(), data, data & m_pbdir & m_pbsel);
+	LOGMASKED(LOG_GPIO_B, "%s: pbdata_w: PBDATA = %02x (outputting %02x)\n", machine().describe_context(), data, data & m_pbdir & m_pbsel);
 	m_pbdata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pbdir & m_pbsel, i))
-		{
-			m_out_port_b_cb[i](BIT(m_pbdata, i));
-		}
-	}
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pbdata_r() // 0x409
@@ -1608,6 +1610,7 @@ void mc68328_base_device::pbsel_w(u8 data) // 0x40b
 {
 	LOGMASKED(LOG_GPIO_B, "%s: pbsel_w: PBSEL = %02x\n", machine().describe_context(), data);
 	m_pbsel = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pbsel_r() // 0x40b
@@ -1625,6 +1628,7 @@ void mc68328_base_device::pcdir_w(u8 data) // 0x410
 {
 	LOGMASKED(LOG_GPIO_C, "%s: pcdir_w: PCDIR = %02x\n", machine().describe_context(), data);
 	m_pcdir = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pcdir_r() // 0x410
@@ -1635,19 +1639,9 @@ u8 mc68328_base_device::pcdir_r() // 0x410
 
 void mc68328_base_device::pcdata_w(u8 data) // 0x411
 {
-	LOGMASKED(LOG_GPIO_C, "%s: pcdata_w: PCDATA = %02x (outputing %02x)\n", machine().describe_context(), data, data & m_pcdir & m_pcsel);
+	LOGMASKED(LOG_GPIO_C, "%s: pcdata_w: PCDATA = %02x (outputting %02x)\n", machine().describe_context(), data, data & m_pcdir & m_pcsel);
 	m_pcdata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pcdir & m_pcsel, i))
-		{
-			m_out_port_c_cb[i](BIT(m_pcdata, i));
-		}
-		else if (BIT(~m_pcdir & m_pcsel, i))
-		{
-			m_out_port_c_cb[i](1);
-		}
-	}
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pcdata_r() // 0x411
@@ -1665,6 +1659,10 @@ u8 mc68328_base_device::pcdata_r() // 0x411
 			{
 				data |= m_in_port_c_cb[i]() << i;
 			}
+			else
+			{
+				data |= m_pcpuen & ~m_pc_pulldowns & (1 << i);
+			}
 		}
 	}
 	LOGMASKED(LOG_GPIO_C, "%s: pcdata_r: PCDATA: %02x\n", machine().describe_context(), data);
@@ -1675,6 +1673,7 @@ void mc68328_base_device::pcsel_w(u8 data) // 0x413
 {
 	LOGMASKED(LOG_GPIO_C, "%s: pcsel_w: PCSEL = %02x\n", machine().describe_context(), data);
 	m_pcsel = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pcsel_r() // 0x413
@@ -1716,6 +1715,7 @@ void mc68328_base_device::pddir_w(u8 data) // 0x418
 {
 	LOGMASKED(LOG_GPIO_D, "%s: pddir_w: PDDIR = %02x\n", machine().describe_context(), data);
 	m_pddir = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pddir_r() // 0x418
@@ -1726,7 +1726,7 @@ u8 mc68328_base_device::pddir_r() // 0x418
 
 void mc68328_base_device::pddata_w(u8 data) // 0x419
 {
-	LOGMASKED(LOG_GPIO_D, "%s: pddata_w: PDDATA = %02x (outputing %02x)\n", machine().describe_context(), data, data & m_pddir);
+	LOGMASKED(LOG_GPIO_D, "%s: pddata_w: PDDATA = %02x (outputting %02x)\n", machine().describe_context(), data, data & m_pddir);
 	m_pddata = data;
 
 	for (int bit = 0; bit < 4; bit++)
@@ -1736,14 +1736,7 @@ void mc68328_base_device::pddata_w(u8 data) // 0x419
 			set_interrupt_line(INT_KBDINTS + bit, 0);
 		}
 	}
-
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pddir, i))
-		{
-			m_out_port_d_cb[i](BIT(m_pddata, i));
-		}
-	}
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pddata_r() // 0x419
@@ -1751,6 +1744,9 @@ u8 mc68328_base_device::pddata_r() // 0x419
 	u8 data = 0;
 	for (int i = 0; i < 8; i++)
 	{
+		if (!BIT(m_pdsel, i))
+			continue;
+
 		if (BIT(m_pddir, i))
 		{
 			data |= m_pddata & (1 << i);
@@ -1761,7 +1757,7 @@ u8 mc68328_base_device::pddata_r() // 0x419
 		}
 		else
 		{
-			data |= m_pdpuen & (1 << i);
+			data |= m_pdpuen & ~m_pd_pulldowns & (1 << i);
 		}
 	}
 	LOGMASKED(LOG_GPIO_D, "%s: pddata_r: PDDATA: %02x\n", machine().describe_context(), data);
@@ -1772,6 +1768,7 @@ void mc68328_base_device::pdpuen_w(u8 data) // 0x41a
 {
 	LOGMASKED(LOG_GPIO_D, "%s: pdpuen_w: PDPUEN = %02x\n", machine().describe_context(), data);
 	m_pdpuen = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pdpuen_r() // 0x41a
@@ -1825,6 +1822,7 @@ void mc68328_base_device::pedir_w(u8 data) // 0x420
 {
 	LOGMASKED(LOG_GPIO_E, "%s: pedir_w: PEDIR = %02x\n", machine().describe_context(), data);
 	m_pedir = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pedir_r() // 0x420
@@ -1835,15 +1833,9 @@ u8 mc68328_base_device::pedir_r() // 0x420
 
 void mc68328_base_device::pedata_w(u8 data) // 0x421
 {
-	LOGMASKED(LOG_GPIO_E, "%s: pedata_w: PEDATA = %02x (outputing %02x)\n", machine().describe_context(), data, data & m_pedir & m_pesel);
+	LOGMASKED(LOG_GPIO_E, "%s: pedata_w: PEDATA = %02x (outputting %02x)\n", machine().describe_context(), data, data & m_pedir & m_pesel);
 	m_pedata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pedir & m_pesel, i))
-		{
-			m_out_port_e_cb[i](BIT(m_pedata, i));
-		}
-	}
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pedata_r() // 0x421
@@ -1875,6 +1867,7 @@ void mc68328_base_device::pepuen_w(u8 data) // 0x422
 {
 	LOGMASKED(LOG_GPIO_E, "%s: pepuen_w: PEPUEN = %02x\n", machine().describe_context(), data);
 	m_pepuen = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pepuen_r() // 0x422
@@ -1887,6 +1880,7 @@ void mc68328_base_device::pesel_w(u8 data) // 0x423
 {
 	LOGMASKED(LOG_GPIO_E, "%s: pesel_w: PESEL = %02x\n", machine().describe_context(), data);
 	m_pesel = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pesel_r() // 0x423
@@ -1904,6 +1898,7 @@ void mc68328_base_device::pfdir_w(u8 data) // 0x428
 {
 	LOGMASKED(LOG_GPIO_F, "%s: pfdir_w: PFDIR = %02x\n", machine().describe_context(), data);
 	m_pfdir = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pfdir_r() // 0x428
@@ -1914,15 +1909,9 @@ u8 mc68328_base_device::pfdir_r() // 0x428
 
 void mc68328_base_device::pfdata_w(u8 data) // 0x429
 {
-	LOGMASKED(LOG_GPIO_F, "%s: pfdata_w: PFDATA = %02x (outputing %02x)\n", machine().describe_context(), data, data & m_pfdir & m_pfsel);
+	LOGMASKED(LOG_GPIO_F, "%s: pfdata_w: PFDATA = %02x (outputting %02x)\n", machine().describe_context(), data, data & m_pfdir & m_pfsel);
 	m_pfdata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pfdir & m_pfsel, i))
-		{
-			m_out_port_f_cb[i](BIT(m_pfdata, i));
-		}
-	}
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pfdata_r() // 0x429
@@ -1954,6 +1943,7 @@ void mc68328_base_device::pfpuen_w(u8 data) // 0x42a
 {
 	LOGMASKED(LOG_GPIO_F, "%s: pfpuen_w: PFPUEN = %02x\n", machine().describe_context(), data);
 	m_pfpuen = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pfpuen_r() // 0x42a
@@ -1966,6 +1956,7 @@ void mc68328_base_device::pfsel_w(u8 data) // 0x42b
 {
 	LOGMASKED(LOG_GPIO_F, "%s: pfsel_w: PFSEL = %02x\n", machine().describe_context(), data);
 	m_pfsel = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pfsel_r() // 0x42b
@@ -1983,6 +1974,7 @@ void mc68328_base_device::pgdir_w(u8 data) // 0x430
 {
 	LOGMASKED(LOG_GPIO_G, "%s: pgdir_w: PGDIR = %02x\n", machine().describe_context(), data);
 	m_pgdir = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pgdir_r() // 0x430
@@ -1993,15 +1985,9 @@ u8 mc68328_base_device::pgdir_r() // 0x430
 
 void mc68328_base_device::pgdata_w(u8 data) // 0x431
 {
-	LOGMASKED(LOG_GPIO_G, "%s: pgdata_w: PGDATA = %02x (outputing %02x)\n", machine().describe_context(), data, data & m_pgdir & m_pgsel);
+	LOGMASKED(LOG_GPIO_G, "%s: pgdata_w: PGDATA = %02x (outputting %02x)\n", machine().describe_context(), data, data & m_pgdir & m_pgsel);
 	m_pgdata = data;
-	for (int i = 0; i < 8; i++)
-	{
-		if (BIT(m_pgdir & m_pgsel, i))
-		{
-			m_out_port_g_cb[i](BIT(m_pgdata, i));
-		}
-	}
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pgdata_r() // 0x431
@@ -2033,6 +2019,7 @@ void mc68328_base_device::pgpuen_w(u8 data) // 0x432
 {
 	LOGMASKED(LOG_GPIO_G, "%s: pgpuen_w: PGPUEN = %02x\n", machine().describe_context(), data);
 	m_pgpuen = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pgpuen_r() // 0x432
@@ -2045,6 +2032,7 @@ void mc68328_base_device::pgsel_w(u8 data) // 0x433
 {
 	LOGMASKED(LOG_GPIO_G, "%s: pgsel_w: PGSEL = %02x\n", machine().describe_context(), data);
 	m_pgsel = data;
+	update_port_outputs();
 }
 
 u8 mc68328_base_device::pgsel_r() // 0x433
@@ -3008,6 +2996,10 @@ void mc68328_base_device::ustcnt_w(offs_t offset, u16 data, u16 mem_mask) // 0x9
 {
 	LOGMASKED(LOG_UART, "%s: ustcnt_w: USTCNT = %04x\n", machine().describe_context(), data);
 	COMBINE_DATA(&m_ustcnt);
+
+	// The current UART model always has room in the transmit FIFO.
+	bool const enabled = (m_ustcnt & (USTCNT_UART_EN | USTCNT_TX_EN)) == (USTCNT_UART_EN | USTCNT_TX_EN);
+	set_interrupt_line(INT_UART, enabled && (m_ustcnt & (USTCNT_TX_AVAIL_EN | USTCNT_TX_HALF_EN | USTCNT_TX_EMPTY_EN)));
 }
 
 u16 mc68328_base_device::ustcnt_r() // 0x900
@@ -3016,10 +3008,10 @@ u16 mc68328_base_device::ustcnt_r() // 0x900
 	return m_ustcnt;
 }
 
-void mc68328_base_device::ubaud_w(u16 data) // 0x902
+void mc68328_base_device::ubaud_w(offs_t offset, u16 data, u16 mem_mask) // 0x902
 {
 	LOGMASKED(LOG_UART, "%s: ubaud_w: UBAUD = %04x\n", machine().describe_context(), data);
-	m_ubaud = data;
+	COMBINE_DATA(&m_ubaud);
 }
 
 u16 mc68328_base_device::ubaud_r() // 0x902
@@ -3028,20 +3020,18 @@ u16 mc68328_base_device::ubaud_r() // 0x902
 	return m_ubaud;
 }
 
-void mc68328_base_device::urx_w(u16 data) // 0x904
-{
-	LOGMASKED(LOG_UART, "%s: urx_w: URX = %04x (Not Yet Implemented)\n", machine().describe_context(), data);
-}
-
 u16 mc68328_base_device::urx_r() // 0x904
 {
 	LOGMASKED(LOG_UART, "%s: urx_r: URX: %04x\n", machine().describe_context(), m_urx);
 	return m_urx;
 }
 
-void mc68328_base_device::utx_w(u16 data) // 0x906
+void mc68328_base_device::utx_w(offs_t offset, u16 data, u16 mem_mask) // 0x906
 {
-	LOGMASKED(LOG_UART, "%s: utx_w: UTX = %04x (Not Yet Implemented)\n", machine().describe_context(), data);
+	LOGMASKED(LOG_UART, "%s: utx_w: UTX = %04x\n", machine().describe_context(), data);
+	// The transmitter currently consumes data immediately. Only the control bits latch.
+	mem_mask &= UTX_SEND_BREAK | UTX_IGNORE_CTS;
+	COMBINE_DATA(&m_utx);
 }
 
 u16 mc68328_base_device::utx_r() // 0x906
@@ -3051,10 +3041,10 @@ u16 mc68328_base_device::utx_r() // 0x906
 	return data;
 }
 
-void mc68328_base_device::umisc_w(u16 data) // 0x908
+void mc68328_base_device::umisc_w(offs_t offset, u16 data, u16 mem_mask) // 0x908
 {
-	LOGMASKED(LOG_UART, "%s: umisc_w: UMISC = %04x (Not Yet Implemented)\n", machine().describe_context(), data);
-	m_umisc = data;
+	LOGMASKED(LOG_UART, "%s: umisc_w: UMISC = %04x\n", machine().describe_context(), data);
+	COMBINE_DATA(&m_umisc);
 }
 
 u16 mc68328_base_device::umisc_r() // 0x908
@@ -3992,9 +3982,10 @@ u16 mc68ez328_device::dayalarm_r() // 0xb1c
 
 mc68sz328_device::mc68sz328_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: mc68ez328_device(mconfig, MC68SZ328, tag, owner, clock, address_map_constructor(FUNC(mc68sz328_device::sz_map), this))
+	, m_esram(*this, "esram", 0x19000, ENDIANNESS_BIG)
 	, m_in_port_cb(*this, 0xff)
 	, m_out_port_cb(*this)
-	, m_spi_tx(*this)
+	, m_cspi_tx(*this)
 {
 }
 
@@ -4002,18 +3993,24 @@ void mc68sz328_device::sz_map(address_map &map)
 {
 	internal_map(map);
 
-	// Clock and chip-select registers are currently for readback only.
+	map(0xfffff004, 0xfffff007).r(FUNC(mc68sz328_device::revision_r));
+
+	// The clock and external chip-select registers currently only support readback.
 	map(0xfffff008, 0xfffff009).ram(); // IODCR
-	map(0xfffff180, 0xfffff185).ram(); // CSGBE-G
+	map(0xfffff180, 0xfffff183).ram(); // CSGBE-F
+	map(0xfffff184, 0xfffff185).rw(FUNC(mc68sz328_device::csgbg_r), FUNC(mc68sz328_device::csgbg_w));
 	map(0xfffff18a, 0xfffff18b).ram(); // CSCTRL1
-	map(0xfffff190, 0xfffff195).ram(); // CSE-G
+	map(0xfffff190, 0xfffff193).ram(); // CSE-F
+	map(0xfffff194, 0xfffff195).rw(FUNC(mc68sz328_device::csg_r), FUNC(mc68sz328_device::csg_w));
 	map(0xfffff204, 0xfffff205).ram(); // MPFSR1
 	map(0xfffff20c, 0xfffff20d).ram(); // CSCR
 	map(0xfffff314, 0xfffff321).rw(FUNC(mc68sz328_device::ilcr_r), FUNC(mc68sz328_device::ilcr_w));
+	map(0xfffff412, 0xfffff412).rw(FUNC(mc68sz328_device::pcpuen_r), FUNC(mc68sz328_device::pcpuen_w));
+	map(0xfffff41b, 0xfffff41b).rw(FUNC(mc68sz328_device::pdsel_r), FUNC(mc68sz328_device::pdsel_w));
 	map(0xfffff438, 0xfffff467).rw(FUNC(mc68sz328_device::gpio_r), FUNC(mc68sz328_device::gpio_w));
-	map(0xfffff702, 0xfffff703).w(FUNC(mc68sz328_device::spi_data_w));
-	map(0xfffff704, 0xfffff705).rw(FUNC(mc68sz328_device::spi_control_r), FUNC(mc68sz328_device::spi_control_w));
-	map(0xfffff706, 0xfffff707).rw(FUNC(mc68sz328_device::spi_int_r), FUNC(mc68sz328_device::spi_int_w));
+	map(0xfffff702, 0xfffff703).w(FUNC(mc68sz328_device::cspi_data_w));
+	map(0xfffff704, 0xfffff705).rw(FUNC(mc68sz328_device::cspi_control_r), FUNC(mc68sz328_device::cspi_control_w));
+	map(0xfffff706, 0xfffff707).rw(FUNC(mc68sz328_device::cspi_int_r), FUNC(mc68sz328_device::cspi_int_w));
 	map(0xfffff910, 0xfffff913).ram(); // UART 2 control and baud readback
 	map(0xfffffd0c, 0xfffffd0d).ram(); // ICE control readback
 }
@@ -4021,25 +4018,35 @@ void mc68sz328_device::sz_map(address_map &map)
 void mc68sz328_device::device_start()
 {
 	mc68ez328_device::device_start();
-	m_shift_timer = timer_alloc(FUNC(mc68sz328_device::shift_complete), this);
+	m_cspi_shift_timer = timer_alloc(FUNC(mc68sz328_device::cspi_shift_complete), this);
 
+	m_esram_base = 0xffffffff;
+	m_irq_levels = 0;
+	for (auto &port : m_gpio)
+		std::fill(std::begin(port), std::end(port), 0);
+	std::fill(std::begin(m_cspi_fifo), std::end(m_cspi_fifo), 0);
+
+	save_item(NAME(m_csgbg));
+	save_item(NAME(m_csg));
 	save_item(NAME(m_ilcr));
 	save_item(NAME(m_irq_levels));
 	save_item(NAME(m_gpio));
-	save_item(NAME(m_fifo));
-	save_item(NAME(m_control));
-	save_item(NAME(m_int_enable));
-	save_item(NAME(m_head));
-	save_item(NAME(m_count));
-
-	m_irq_levels = 0;
-	std::fill(std::begin(m_fifo), std::end(m_fifo), 0);	
-
+	save_item(NAME(m_cspi_fifo));
+	save_item(NAME(m_cspi_control));
+	save_item(NAME(m_cspi_int_enable));
+	save_item(NAME(m_cspi_head));
+	save_item(NAME(m_cspi_count));
 }
 
 void mc68sz328_device::device_reset()
 {
 	mc68ez328_device::device_reset();
+
+	m_csgbg = 0;
+	m_csg = 0;
+	update_esram();
+	m_pcsel = 0xff;
+	update_port_outputs(true);
 
 	static constexpr u16 ILCR_RESET[] = { 0x6533, 0x4553, 0x4666, 0x4444, 0x4444, 0x4444, 0x0646 };
 	std::copy(std::begin(ILCR_RESET), std::end(ILCR_RESET), m_ilcr);
@@ -4063,9 +4070,65 @@ void mc68sz328_device::device_reset()
 	}
 
 	m_utx = UTX_CTS_STATUS;
-	m_shift_timer->enable(false);
-	m_control = m_int_enable = 0;
-	m_head = m_count = 0;
+	m_cspi_shift_timer->enable(false);
+	m_cspi_control = m_cspi_int_enable = 0;
+	m_cspi_head = m_cspi_count = 0;
+}
+
+void mc68sz328_device::device_post_load()
+{
+	mc68ez328_device::device_post_load();
+	update_esram();
+}
+
+// Chip select G owns the 100 KiB of embedded SRAM. CSGBG[15:2] supplies
+// A31-A18. CSG bit 0 is the write-only enable (MC68SZ328RM, section 7.3).
+void mc68sz328_device::csgbg_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_csgbg);
+	m_csgbg &= 0xfffc;
+	update_esram();
+}
+
+void mc68sz328_device::csg_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_csg);
+	m_csg &= 0xfc01;
+	update_esram();
+}
+
+void mc68sz328_device::update_esram()
+{
+	// The installed address is derived from the two saved registers.
+	u32 const base = BIT(m_csg, 0) ? (u32(m_csgbg) << 16) : 0xffffffff;
+	if (base == m_esram_base)
+		return;
+
+	static constexpr int SPACES[] = { AS_PROGRAM, AS_OPCODES, AS_USER_PROGRAM, AS_USER_OPCODES };
+	for (int const index : SPACES)
+	{
+		if (!has_space(index))
+			continue;
+
+		address_space &target = space(index);
+		if (m_esram_base != 0xffffffff)
+			target.unmap_readwrite(m_esram_base, m_esram_base + m_esram.bytes() - 1);
+		if (base != 0xffffffff)
+			target.install_ram(base, base + m_esram.bytes() - 1, &m_esram[0]);
+	}
+	m_esram_base = base;
+}
+
+void mc68sz328_device::pcpuen_w(u8 data)
+{
+	m_pcpuen = data;
+	update_port_outputs();
+}
+
+void mc68sz328_device::pdsel_w(u8 data)
+{
+	m_pdsel = data;
+	update_port_outputs();
 }
 
 u8 mc68sz328_device::revision_r(offs_t offset)
@@ -4086,15 +4149,9 @@ void mc68sz328_device::ilcr_w(offs_t offset, u16 data, u16 mem_mask)
 	update_interrupts();
 }
 
-void mc68sz328_device::update_ipr_state(u32 changed_mask)
+void mc68sz328_device::update_interrupts(u32 changed_mask)
 {
 	if ((m_gisr ^ (m_ipr & ~m_imr)) & changed_mask)
-		update_interrupts();
-}
-
-void mc68sz328_device::update_imr_state(u32 changed_mask)
-{
-	if (m_ipr & changed_mask)
 		update_interrupts();
 }
 
@@ -4158,75 +4215,67 @@ void mc68sz328_device::gpio_w(offs_t offset, u8 data)
 		m_out_port_cb[port](regs[1] & mask);
 }
 
-u16 mc68sz328_device::spi_int_r()
+u16 mc68sz328_device::cspi_int_r()
 {
 	// TxFIFO empty, at least half empty, full.
-	return m_int_enable | (!m_count ? 1 : 0) | ((m_count <= 4) ? 2 : 0) | ((m_count == 8) ? 4 : 0);
+	return m_cspi_int_enable | (!m_cspi_count ? 1 : 0) | ((m_cspi_count <= 4) ? 2 : 0) | ((m_cspi_count == 8) ? 4 : 0);
 }
 
-void mc68sz328_device::update_spi_irq()
+void mc68sz328_device::update_cspi_irq()
 {
-	set_interrupt_line(INT_SPIS, (m_control & SPICONT_SPIEN) && (spi_int_r() & (m_int_enable >> 8)));
+	set_interrupt_line(INT_SPIS, (m_cspi_control & SPICONT_SPIEN) && (cspi_int_r() & (m_cspi_int_enable >> 8)));
 }
 
-void mc68sz328_device::spi_data_w(u16 data)
+void mc68sz328_device::cspi_data_w(u16 data)
 {
-	if (m_count < std::size(m_fifo))
+	if (m_cspi_count < std::size(m_cspi_fifo))
 	{
-		m_fifo[(m_head + m_count) & 7] = data;
-		++m_count;
-		update_spi_irq();
+		m_cspi_fifo[(m_cspi_head + m_cspi_count) & 7] = data;
+		++m_cspi_count;
+		update_cspi_irq();
 	}
 }
 
-void mc68sz328_device::spi_int_w(offs_t offset, u16 data, u16 mem_mask)
+void mc68sz328_device::cspi_int_w(offs_t offset, u16 data, u16 mem_mask)
 {
-	COMBINE_DATA(&m_int_enable);
-	m_int_enable &= 0xff00;
-	update_spi_irq();
+	COMBINE_DATA(&m_cspi_int_enable);
+	m_cspi_int_enable &= 0xff00;
+	update_cspi_irq();
 }
 
-void mc68sz328_device::spi_control_w(offs_t offset, u16 data, u16 mem_mask)
+void mc68sz328_device::cspi_control_w(offs_t offset, u16 data, u16 mem_mask)
 {
-	COMBINE_DATA(&m_control);
-	if (!(m_control & SPICONT_SPIEN))
+	COMBINE_DATA(&m_cspi_control);
+	if (!(m_cspi_control & SPICONT_SPIEN))
 	{
-		m_shift_timer->enable(false);
-		m_control &= ~SPICONT_XCH;
-		m_head = m_count = 0;
+		m_cspi_shift_timer->enable(false);
+		m_cspi_control &= ~SPICONT_XCH;
+		m_cspi_head = m_cspi_count = 0;
 	}
-	else if ((m_control & SPICONT_MODE) && (m_control & SPICONT_XCH) && !m_shift_timer->enabled())
+	else if ((m_cspi_control & SPICONT_MODE) && (m_cspi_control & SPICONT_XCH) && !m_cspi_shift_timer->enabled())
 	{
-		if (m_count)
-			start_word();
+		if (m_cspi_count)
+			cspi_start_word();
 		else
-			m_control &= ~SPICONT_XCH;
+			m_cspi_control &= ~SPICONT_XCH;
 	}
-	update_spi_irq();
+	update_cspi_irq();
 }
 
-void mc68sz328_device::start_word()
+void mc68sz328_device::cspi_start_word()
 {
-	u32 const bits = BIT(m_control, 0, 4) + 1;
-	u32 const divisor = 4U << BIT(m_control, 13, 3);
-	m_shift_timer->adjust(clocks_to_attotime(bits * divisor));
+	u32 const bits = BIT(m_cspi_control, 0, 4) + 1;
+	u32 const divisor = 4U << BIT(m_cspi_control, 13, 3);
+	m_cspi_shift_timer->adjust(clocks_to_attotime(bits * divisor));
 }
 
-TIMER_CALLBACK_MEMBER(mc68sz328_device::shift_complete)
+TIMER_CALLBACK_MEMBER(mc68sz328_device::cspi_shift_complete)
 {
-	m_spi_tx(m_fifo[m_head] & util::make_bitmask<u16>(BIT(m_control, 0, 4) + 1));
-	m_head = (m_head + 1) & 7;
-	if (--m_count)
-		start_word();
+	m_cspi_tx(m_cspi_fifo[m_cspi_head] & util::make_bitmask<u16>(BIT(m_cspi_control, 0, 4) + 1));
+	m_cspi_head = (m_cspi_head + 1) & 7;
+	if (--m_cspi_count)
+		cspi_start_word();
 	else
-		m_control &= ~SPICONT_XCH;
-	update_spi_irq();
-}
-
-void mc68sz328_device::ustcnt_w(offs_t offset, u16 data, u16 mem_mask)
-{
-	mc68328_base_device::ustcnt_w(offset, data, mem_mask);
-	// The current UART model always has room in the transmit FIFO.
-	bool const enabled = (m_ustcnt & (USTCNT_UART_EN | USTCNT_TX_EN)) == (USTCNT_UART_EN | USTCNT_TX_EN);
-	set_interrupt_line(INT_UART, enabled && (m_ustcnt & (USTCNT_TX_AVAIL_EN | USTCNT_TX_HALF_EN | USTCNT_TX_EMPTY_EN)));
+		m_cspi_control &= ~SPICONT_XCH;
+	update_cspi_irq();
 }

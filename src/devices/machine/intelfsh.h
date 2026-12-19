@@ -52,7 +52,7 @@ protected:
 	bool                     m_sector_is_16k;
 	bool                     m_top_boot_sector;
 	bool                     m_bot_boot_sector;
-	bool                     m_sector_erase_selection; // multi-sector erase with eight 8 KiB top sectors
+	bool                     m_sector_erase_selection; // multi-sector erase with eight 8 KiB boot sectors
 	uint32_t                 m_erase_bank_boundary; // byte offset; zero for a single bank
 	bool                     m_erase_time_per_sector;
 	uint16_t                 m_page_size;
