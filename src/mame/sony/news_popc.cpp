@@ -68,45 +68,41 @@ void news_popc_device::map(address_map &map)
 
 void news_popc_device::device_add_mconfig(machine_config &config)
 {
-	constexpr uint16_t HORIZONTAL = 1024;
-	constexpr uint16_t VERTICAL = 768;
-
 	// Sony NWP-515 15" Color CRT Monitor
 	SCREEN(config, m_nwp_515);
-	m_nwp_515->set_raw(64.0_MHz_XTAL, 1312, 0, HORIZONTAL, 813, 0, VERTICAL);
-	m_nwp_515->set_screen_update(FUNC(news_popc_device::screen_update));
 
 	// AM81C458-80JC
 	BT458(config, m_ramdac, 64.0_MHz_XTAL);
 
 	// HD6445 CRTC
 	HD6345(config, m_crtc, 64.0_MHz_XTAL / 16);
+	m_crtc->set_screen(m_nwp_515);
 	m_crtc->out_vsync_callback().set(FUNC(news_popc_device::on_vsync_changed));
+	m_crtc->set_update_row_callback(FUNC(news_popc_device::update_row));
 	m_crtc->set_char_width(16);
 	m_crtc->set_show_border_area(false);
+	m_nwp_515->set_screen_update(m_crtc, FUNC(hd6345_device::screen_update));
 }
 
-uint32_t news_popc_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
+MC6845_UPDATE_ROW(news_popc_device::update_row)
 {
-	for (int y = cliprect.top(); y <= cliprect.bottom(); ++y)
-	{
-		uint32_t *dst_pixel = &bitmap.pix(y, cliprect.min_x);
+	uint32_t *dst = &bitmap.pix(y); // Starting address of row we are drawing
+	const uint32_t line = ((ma & 0x1fc0) >> 3) | (ra & 7); // VY9-VY0 on schematic comes from MA12-MA6, RA2-RA0
 
-		for (int x = cliprect.left(); x <= cliprect.right(); ++x)
+	for (int x = 0; x < x_count; x++) // Runs for each character column we are drawing
+	{
+		const uint32_t word = (line << 6) | x; // Each row is 64 words, so x is the lower 6 bits of the word address.
+
+		for (int bit = 15; bit >= 0; bit--)
 		{
 			uint8_t color = 0;
-			const uint32_t vram_offset = coordinate_to_word_offset(x, y);
-			const uint16_t pixel_offset = x_to_pixel_offset(x);
-			for (int plane = 0; plane < 8; ++plane)
+			for (int plane = 0; plane < 8; plane++)
 			{
-				color |= BIT(m_vram[plane][vram_offset], pixel_offset) << plane;
+				color |= BIT(m_vram[plane][word], bit) << plane;
 			}
-
-			*dst_pixel++ = m_ramdac->pen_color(color);
+			*dst++ = m_ramdac->pen_color(color);
 		}
 	}
-
-	return 0;
 }
 
 void news_popc_device::destination_w(offs_t offset, uint16_t data, uint16_t mem_mask)

@@ -34,7 +34,7 @@ private:
 	required_device<bt458_device> m_ramdac;
 	required_device<hd6345_device> m_crtc;
 
-	uint32_t screen_update(screen_device &screen, bitmap_rgb32 &bitmap, rectangle const &cliprect);
+	MC6845_UPDATE_ROW(update_row);
 
 	// Register read/write ports
 	void destination_w(offs_t offset, uint16_t data, uint16_t mem_mask);

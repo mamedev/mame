@@ -911,5 +911,5 @@ ROM_END
 
 
 //   YEAR  NAME     PARENT  COMPAT  MACHINE  INPUT    CLASS                   INIT         COMPANY  FULLNAME    FLAGS
-COMP(1988, nws1580, 0,      0,      nws1580, nws15x0, news_68k_desktop_state, init_common, "Sony",  "NWS-1580", MACHINE_NOT_WORKING)
+COMP(1988, nws1580, 0,      0,      nws1580, nws15x0, news_68k_desktop_state, init_common, "Sony",  "NWS-1580", MACHINE_NO_SOUND)
 COMP(1990, nws1250, 0,      0,      nws1250, nws12x0, news_68k_laptop_state,  init_common, "Sony",  "NWS-1250", MACHINE_NO_SOUND)
