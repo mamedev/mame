@@ -788,8 +788,8 @@ void williams_adpcm_sound_device::device_add_mconfig(machine_config &config)
 	// Mixer (U33 12-14): R77/R78=56k, R88=27k.
 	ym2151_device &ym2151(YM2151(config, "ym2151", ADPCM_FM_CLOCK));
 	ym2151.irq_handler().set_inputline("cpu", M6809_FIRQ_LINE);
-	ym2151.add_route(0, "ym_filter_l", 0.934);
-	ym2151.add_route(1, "ym_filter_r", 0.934);
+	ym2151.add_route(0, "ym_filter_l", 0.934); // gain estimated from PCB recordings
+	ym2151.add_route(1, "ym_filter_r", 0.934); // gain estimated from PCB recordings
 
 	FILTER_BIQUAD(config, m_ym_filter_l).opamp_mfb_lowpass_setup(RES_K(150), RES_K(150), RES_K(62), CAP_P(220), CAP_P(33)); // R40, R52, R51, C61, C60
 	m_ym_filter_l->add_route(ALL_OUTPUTS, output, -R88 / RES_K(56)); // R88, R77
@@ -813,7 +813,7 @@ void williams_adpcm_sound_device::device_add_mconfig(machine_config &config)
 	// Mixer (U33 12-14): R81=47k, R88=27k.
 	okim6295_device &oki(OKIM6295(config, "oki", ADPCM_MASTER_CLOCK / 8, okim6295_device::PIN7_HIGH));
 	oki.set_addrmap(0, &williams_adpcm_sound_device::williams_adpcm_oki_map);
-	oki.add_route(ALL_OUTPUTS, "oki_filter1", 0.3115);
+	oki.add_route(ALL_OUTPUTS, "oki_filter1", 0.3115); // gain estimated from PCB recordings
 
 	FILTER_BIQUAD(config, m_oki_filter1).opamp_sk_lowpass_setup(RES_K(130), RES_K(62), RES_M(999.99), RES_R(0.001), CAP_P(3900), CAP_P(68)); // R39, R38, <open>, <short>, C52, C50
 	m_oki_filter1->add_route(ALL_OUTPUTS, "oki_filter2", 1.0);
