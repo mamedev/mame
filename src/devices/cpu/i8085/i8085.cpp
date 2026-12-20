@@ -1484,6 +1484,8 @@ void i8085a_cpu_device::execute_one(int opcode)
 			set_status(0x10);
 			m_WZ.d = read_arg();
 			m_io.write_byte(m_WZ.d, m_AF.b.h);
+			if (access_to_be_redone()) // the device wait-stated the cycle; restart
+				m_PC.w.l -= 2;
 			break;
 		case 0xd4: // CNC nnnn
 			op_call(!(m_AF.b.l & CF));
@@ -1519,7 +1521,11 @@ void i8085a_cpu_device::execute_one(int opcode)
 		case 0xdb: // IN nn
 			set_status(0x42);
 			m_WZ.d = read_arg();
-			m_AF.b.h = m_io.read_byte(m_WZ.d);
+			m_WZ.b.l = m_io.read_byte(m_WZ.d);
+			if (access_to_be_redone()) // the device wait-stated the cycle; restart
+				m_PC.w.l -= 2;
+			else
+				m_AF.b.h = m_WZ.b.l;
 			break;
 		case 0xdc: // CC nnnn
 			op_call(m_AF.b.l & CF);
