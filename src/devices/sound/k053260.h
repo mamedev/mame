@@ -66,6 +66,7 @@ private:
 	// live state
 	u8           m_portdata[4];
 	u8           m_keyon;
+	u8           m_reloaded;    // voices given a new sample since last key on
 	u8           m_mode;
 	u32          m_timer_state;
 	u32          m_tim2_count;

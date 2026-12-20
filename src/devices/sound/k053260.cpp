@@ -97,6 +97,7 @@ k053260_device::k053260_device(const machine_config &mconfig, const char *tag, d
 	, m_stream(nullptr)
 	, m_timer(nullptr)
 	, m_keyon(0)
+	, m_reloaded(0)
 	, m_mode(0)
 	, m_timer_state(0)
 	, m_tim2_count(0)
@@ -117,6 +118,7 @@ void k053260_device::device_start()
 	/* register with the save state system */
 	save_item(NAME(m_portdata));
 	save_item(NAME(m_keyon));
+	save_item(NAME(m_reloaded));
 	save_item(NAME(m_mode));
 	save_item(NAME(m_timer_state));
 	save_item(NAME(m_tim2_count));
@@ -266,6 +268,9 @@ void k053260_device::write(offs_t offset, u8 data)
 	if ((offset >= 0x08) && (offset <= 0x27))
 	{
 		m_voice[(offset - 8) / 8].set_register(offset, data);
+		// remember voices that were given a new sample (length or start)
+		if ((offset & 7) >= 2 && (offset & 7) <= 6)
+			m_reloaded |= 1 << ((offset - 8) / 8);
 		return;
 	}
 
@@ -283,6 +288,17 @@ void k053260_device::write(offs_t offset, u8 data)
 		case 0x28: // key on/off and reverse
 		{
 			u8 rising_edge = data & ~m_keyon;
+
+			// A voice that has reached the end of a non-looping sample and
+			// has since been given a new length or start address is restarted
+			// by writing 1 again, even if its key on bit was never cleared.
+			// glfgreat's sound driver relies on this to chain music segments.
+			// Idle voices that were not reloaded are left alone, so stale bits
+			// rewritten from a shadow copy do not retrigger old samples.
+			for (int i = 0; i < 4; i++)
+				if (BIT(data & m_keyon & m_reloaded, i) && !m_voice[i].playing())
+					rising_edge |= 1 << i;
+			m_reloaded &= ~rising_edge;
 
 			for (int i = 0; i < 4; i++)
 			{
