@@ -34,7 +34,6 @@
         - Move floppy controller to a card
     - add 8" drives and 96 tpi 5.25" drives to the floppy controller
     - memory test hangs on the first pass;
-    - support switching between 8085 and 8088 CPUs
     - add winchester (hard drive)/controller option
 
 ============================================================================
@@ -208,6 +207,7 @@ Motherboard Jumpers
 #include "imagedev/floppy.h"
 #include "machine/74123.h"
 #include "machine/6821pia.h"
+#include "machine/bankdev.h"
 #include "machine/input_merger.h"
 #include "machine/pit8253.h"
 #include "machine/pic8259.h"
@@ -251,7 +251,10 @@ public:
 		: driver_device(mconfig, type, tag)
 		, m_maincpu(*this, "maincpu")
 		, m_sec_cpu(*this, "sec_cpu")
+		, m_sysbus(*this, "sysbus")
+		, m_rom_view(*this, "rom_view")
 		, m_ram(*this, "ram")
+		, m_memdec(*this, "memdec")
 		, m_pia(*this, "pia%u", 0U)
 		, m_picm(*this, "pic8259_master")
 		, m_pics(*this, "pic8259_slave")
@@ -283,9 +286,18 @@ private:
 	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
+	u8 i8088_mem_r(offs_t offset);
+	void i8088_mem_w(offs_t offset, u8 data);
+	u8 i8085_mem_r(offs_t offset);
+	void i8085_mem_w(offs_t offset, u8 data);
+	offs_t ram_map(offs_t offset) const;
 	u8 ram_r(offs_t offset);
 	void ram_w(offs_t offset, u8 data);
 	void memory_ctrl_w(u8 data);
+	void high_addr_w(u8 data);
+	void cpu_swap_w(u8 data);
+	void pic_int_w(int state);
+	void update_cpus();
 	offs_t vram_map(offs_t offset) const;
 	u8 z100_vram_r(offs_t offset);
 	void z100_vram_w(offs_t offset, u8 data);
@@ -316,11 +328,16 @@ private:
 	MC6845_UPDATE_ROW(update_row);
 
 	void z100_io(address_map &map) ATTR_COLD;
-	void z100_mem(address_map &map) ATTR_COLD;
+	void sysbus_mem(address_map &map) ATTR_COLD;
+	void i8088_mem(address_map &map) ATTR_COLD;
+	void i8085_mem(address_map &map) ATTR_COLD;
 
-	required_device<cpu_device> m_maincpu;
-	required_device<cpu_device> m_sec_cpu;
+	required_device<i8088_cpu_device> m_maincpu;
+	required_device<i8085a_cpu_device> m_sec_cpu;
+	required_device<address_map_bank_device> m_sysbus;
+	memory_view m_rom_view;
 	required_shared_ptr<u8> m_ram;
+	required_region_ptr<u8> m_memdec;
 	required_device_array<pia6821_device, 2> m_pia;
 	required_device<pic8259_device> m_picm;
 	required_device<pic8259_device> m_pics;
@@ -352,6 +369,10 @@ private:
 	u8 m_start_addr;
 	bool m_vidint_enable;
 	u8 m_memory_ctrl;
+	u8 m_high_addr;
+	bool m_i8088_selected;
+	bool m_int_mask;
+	bool m_pic_int;
 	u8 m_floppy_ctrl;
 	bool m_motor_delay_active;
 
@@ -366,6 +387,7 @@ void z100_state::machine_start()
 
 	m_parity = make_unique_clear<u32[]>(parity_size);
 
+	m_pic_int = false;
 	m_floppy_ctrl = 0;
 	m_motor_delay_active = false;
 	m_motor_delay_timer = timer_alloc(FUNC(z100_state::floppy_motor_delay), this);
@@ -381,6 +403,10 @@ void z100_state::machine_start()
 	save_item(NAME(m_start_addr));
 	save_item(NAME(m_vidint_enable));
 	save_item(NAME(m_memory_ctrl));
+	save_item(NAME(m_high_addr));
+	save_item(NAME(m_i8088_selected));
+	save_item(NAME(m_int_mask));
+	save_item(NAME(m_pic_int));
 	save_item(NAME(m_floppy_ctrl));
 	save_item(NAME(m_motor_delay_active));
 	save_pointer(NAME(m_parity), parity_size);
@@ -395,8 +421,39 @@ void z100_state::video_start()
 	m_vidint_enable = false;
 }
 
+u8 z100_state::i8088_mem_r(offs_t offset)
+{
+	return m_sysbus->read8(BIT(m_high_addr, 4, 4) << 20 | offset);
+}
+
+void z100_state::i8088_mem_w(offs_t offset, u8 data)
+{
+	m_sysbus->write8(BIT(m_high_addr, 4, 4) << 20 | offset, data);
+}
+
+u8 z100_state::i8085_mem_r(offs_t offset)
+{
+	return m_sysbus->read8(m_high_addr << 16 | offset);
+}
+
+void z100_state::i8085_mem_w(offs_t offset, u8 data)
+{
+	m_sysbus->write8(m_high_addr << 16 | offset, data);
+}
+
+offs_t z100_state::ram_map(offs_t offset) const
+{
+	// The memory decoder PROM has an active low select for each of the three 64K banks on the main board.
+	// None of them is selected from 192K to 256K, which is left to an expansion card.
+	u8 const select = m_memdec[BIT(m_memory_ctrl, 0, 2) << 6 | BIT(offset, 12, 6)];
+
+	return std::countr_one(u8(select & 7)) << 16 | BIT(offset, 0, 16);
+}
+
 u8 z100_state::ram_r(offs_t offset)
 {
+	offset = ram_map(offset);
+
 	if (!machine().side_effects_disabled() && BIT(m_memory_ctrl, 5))
 	{
 		u32 parity = m_parity[offset >> 5];
@@ -409,6 +466,8 @@ u8 z100_state::ram_r(offs_t offset)
 
 void z100_state::ram_w(offs_t offset, u8 data)
 {
+	offset = ram_map(offset);
+
 	u32 &parity = m_parity[offset >> 5];
 
 	if (!BIT(m_memory_ctrl, 4) && BIT(std::popcount(data), 0))
@@ -421,10 +480,76 @@ void z100_state::ram_w(offs_t offset, u8 data)
 
 void z100_state::memory_ctrl_w(u8 data)
 {
+	// 7654 3210
+	// --x- ---- -> 0 = disable parity checking and clear the parity error
+	// ---x ---- -> 0 = force the parity bits to zero
+	// ---- xx-- -> ROM: 0 = all reads, 1 = top of every 64K, 2 = top of the first 1M, 3 = disabled
+	// ---- --xx -> RAM: 0 = contiguous, 1 = swap first 48K of banks 0 and 1,
+	//              2 = swap first 48K of banks 0 and 2, 3 = swap 4K-60K of banks 0 and 1
+
 	m_memory_ctrl = data & 0x3f;
+
+	if (BIT(data, 2, 2) == 3)
+		m_rom_view.disable();
+	else
+		m_rom_view.select(BIT(data, 2, 2));
 
 	if (!BIT(data, 5))
 		m_picm->ir0_w(0);
+}
+
+void z100_state::high_addr_w(u8 data)
+{
+	// 7654 3210
+	// xxxx ---- -> A23-A20
+	// ---- xxxx -> A19-A16, only used by the 8085
+
+	m_high_addr = data;
+}
+
+void z100_state::cpu_swap_w(u8 data)
+{
+	// 7654 3210
+	// x--- ---- -> 0 = select the 8085, 1 = select the 8088
+	// ---- --x- -> generate a swap interrupt
+	// ---- ---x -> 0 = the selected CPU handles interrupts, 1 = interrupts select the 8088
+
+	m_i8088_selected = BIT(data, 7);
+	m_int_mask = BIT(data, 0);
+
+	update_cpus();
+
+	m_picm->ir1_w(BIT(data, 1));
+}
+
+void z100_state::pic_int_w(int state)
+{
+	if (m_pic_int != bool(state))
+	{
+		m_pic_int = bool(state);
+		update_cpus();
+	}
+}
+
+void z100_state::update_cpus()
+{
+	if (m_pic_int && m_int_mask)
+		m_i8088_selected = true;
+
+	m_maincpu->set_input_line(INPUT_LINE_IRQ0, (m_pic_int && m_i8088_selected) ? ASSERT_LINE : CLEAR_LINE);
+	m_sec_cpu->set_input_line(I8085_INTR_LINE, (m_pic_int && !m_i8088_selected) ? ASSERT_LINE : CLEAR_LINE);
+
+	// the CPU that isn't selected is held, and continues from where it was when it's selected again
+	if (m_i8088_selected)
+	{
+		m_sec_cpu->suspend(SUSPEND_REASON_HALT, true);
+		m_maincpu->resume(SUSPEND_REASON_HALT);
+	}
+	else
+	{
+		m_maincpu->suspend(SUSPEND_REASON_HALT, true);
+		m_sec_cpu->resume(SUSPEND_REASON_HALT);
+	}
 }
 
 MC6845_UPDATE_ROW(z100_state::update_row)
@@ -489,16 +614,32 @@ void z100_state::z100_vram_w(offs_t offset, u8 data)
 	}
 }
 
-void z100_state::z100_mem(address_map &map)
+void z100_state::sysbus_mem(address_map &map)
 {
 	map.unmap_value_high();
-	map(0x00000, 0x3ffff).rw(FUNC(z100_state::ram_r), FUNC(z100_state::ram_w)).share("ram"); // 128*2 KB RAM
-//  map(0xb0000,0xbffff).rom(); // expansion ROM
-	map(0xc0000, 0xeffff).rw(FUNC(z100_state::z100_vram_r), FUNC(z100_state::z100_vram_w)); // Blue / Red / Green
-//  map(0xf0000,0xf0fff) // network card (NET-100)
-//  map(0xf4000,0xf7fff) // MTRET-100 Firmware I expansion ROM
-//  map(0xf8000,0xfbfff) // MTRET-100 Firmware II expansion ROM check ID 0x4550
-	map(0xfc000, 0xfffff).rom().region("ipl", 0);
+	map(0x000000, 0x03ffff).rw(FUNC(z100_state::ram_r), FUNC(z100_state::ram_w)).share("ram"); // 192 KB on the main board, plus a 64 KB expansion card
+//  map(0x0b0000, 0x0bffff).rom(); // expansion ROM
+	map(0x0c0000, 0x0effff).rw(FUNC(z100_state::z100_vram_r), FUNC(z100_state::z100_vram_w)); // Blue / Red / Green
+//  map(0x0f0000, 0x0f0fff) // network card (NET-100)
+//  map(0x0f4000, 0x0f7fff) // MTRET-100 Firmware I expansion ROM
+//  map(0x0f8000, 0x0fbfff) // MTRET-100 Firmware II expansion ROM check ID 0x4550
+
+	// The top 32K selector PAL (444-129-1) enables the ROM for reads only, writes go to the RAM.
+	// J101 disconnects A14 from 8K and 16K ROMs.
+	map(0x000000, 0xffffff).view(m_rom_view);
+	m_rom_view[0](0x000000, 0x003fff).mirror(0xffc000).rom().region("ipl", 0);
+	m_rom_view[1](0x008000, 0x00bfff).mirror(0xff4000).rom().region("ipl", 0);
+	m_rom_view[2](0x0f8000, 0x0fbfff).mirror(0x004000).rom().region("ipl", 0);
+}
+
+void z100_state::i8088_mem(address_map &map)
+{
+	map(0x00000, 0xfffff).rw(FUNC(z100_state::i8088_mem_r), FUNC(z100_state::i8088_mem_w));
+}
+
+void z100_state::i8085_mem(address_map &map)
+{
+	map(0x0000, 0xffff).rw(FUNC(z100_state::i8085_mem_r), FUNC(z100_state::i8085_mem_w));
 }
 
 void z100_state::kbd_col_w(u8 data)
@@ -550,7 +691,10 @@ bool z100_state::fdc_wait()
 	if (!BIT(m_floppy_ctrl, 6) || m_fdc->drq_r() || m_fdc->intrq_r())
 		return false;
 
-	m_maincpu->defer_access();
+	if (m_i8088_selected)
+		m_maincpu->defer_access();
+	else
+		m_sec_cpu->defer_access();
 	return true;
 }
 
@@ -718,8 +862,8 @@ void z100_state::z100_io(address_map &map)
 //  map(0xf6, 0xf6) expansion ROM is present (bit 0, active low)
 	map(0xfb, 0xfb).rw(FUNC(z100_state::tmr_status_r), FUNC(z100_state::tmr_status_w));
 	map(0xfc, 0xfc).w(FUNC(z100_state::memory_ctrl_w));
-//  map(0xfd, 0xfd) Hi-address latch
-//  map(0xfe, 0xfe) Processor swap port
+	map(0xfd, 0xfd).w(FUNC(z100_state::high_addr_w));
+	map(0xfe, 0xfe).w(FUNC(z100_state::cpu_swap_w));
 	map(0xff, 0xff).portr("S101");
 }
 
@@ -969,6 +1113,8 @@ void z100_state::machine_reset()
 	}
 
 	memory_ctrl_w(0);
+	high_addr_w(0);
+	cpu_swap_w(0);
 	floppy_ctrl_w(0);
 }
 
@@ -981,11 +1127,16 @@ void z100_state::z100(machine_config &config)
 {
 	// basic machine hardware
 	I8088(config, m_maincpu, 15_MHz_XTAL / 3); // 5 MHz or 8 MHz depending on XTAL
-	m_maincpu->set_addrmap(AS_PROGRAM, &z100_state::z100_mem);
+	m_maincpu->set_addrmap(AS_PROGRAM, &z100_state::i8088_mem);
 	m_maincpu->set_addrmap(AS_IO, &z100_state::z100_io);
 	m_maincpu->set_irq_acknowledge_callback("pic8259_master", FUNC(pic8259_device::inta_cb));
 
-	I8085A(config, m_sec_cpu, 10_MHz_XTAL / 2).set_disable();
+	I8085A(config, m_sec_cpu, 10_MHz_XTAL);
+	m_sec_cpu->set_addrmap(AS_PROGRAM, &z100_state::i8085_mem);
+	m_sec_cpu->set_addrmap(AS_IO, &z100_state::z100_io);
+	m_sec_cpu->in_inta_func().set(m_picm, FUNC(pic8259_device::acknowledge));
+
+	ADDRESS_MAP_BANK(config, m_sysbus).set_map(&z100_state::sysbus_mem).set_options(ENDIANNESS_LITTLE, 8, 24);
 
 	I8041A(config, m_kbdc, 6_MHz_XTAL);
 	m_kbdc->p1_in_cb().set(FUNC(z100_state::kbd_rows_r));
@@ -1027,7 +1178,7 @@ void z100_state::z100(machine_config &config)
 	m_crtc->out_vsync_callback().set(FUNC(z100_state::vidint_w));
 
 	PIC8259(config, m_picm);
-	m_picm->out_int_callback().set_inputline(m_maincpu, 0);
+	m_picm->out_int_callback().set(FUNC(z100_state::pic_int_w));
 	m_picm->in_sp_callback().set_constant(1);
 	m_picm->read_slave_ack_callback().set(FUNC(z100_state::get_slave_ack));
 
