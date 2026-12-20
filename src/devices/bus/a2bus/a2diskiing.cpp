@@ -30,7 +30,7 @@ namespace {
 
 static void a2_floppies(device_slot_interface &device)
 {
-	device.option_add("525", FLOPPY_525_SD);
+	device.option_add("525", FLOPPY_525_APPLE);
 }
 
 ROM_START( diskiing )

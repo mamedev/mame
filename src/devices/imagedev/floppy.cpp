@@ -67,6 +67,7 @@ DEFINE_DEVICE_TYPE(FLOPPY_525_SSSD_35T, floppy_525_sssd_35t, "floppy_525_sssd_35
 DEFINE_DEVICE_TYPE(FLOPPY_525_SD_35T,   floppy_525_sd_35t,   "floppy_525_sd_35t",   "5.25\" double-sided single density 35-track floppy drive")
 DEFINE_DEVICE_TYPE(FLOPPY_525_VTECH,    floppy_525_vtech,    "floppy_525_vtech",    "5.25\" single-sided single density VTECH floppy drive")
 DEFINE_DEVICE_TYPE(FLOPPY_525_COMPUCOLOR, floppy_525_compucolor, "floppy_525_compucolor", "5.25\" single-sided single density Compucolor floppy drive")
+DEFINE_DEVICE_TYPE(FLOPPY_525_APPLE,    floppy_525_apple,    "floppy_525_apple",    "5.25\" single density Apple floppy drive")
 DEFINE_DEVICE_TYPE(FLOPPY_525_SSSD,     floppy_525_sssd,     "floppy_525_sssd",     "5.25\" single-sided single density floppy drive")
 DEFINE_DEVICE_TYPE(FLOPPY_525_SD,       floppy_525_sd,       "floppy_525_sd",       "5.25\" single density floppy drive")
 DEFINE_DEVICE_TYPE(FLOPPY_525_SSDD,     floppy_525_ssdd,     "floppy_525_ssdd",     "5.25\" single-sided double density floppy drive")
@@ -298,6 +299,7 @@ floppy_image_device::floppy_image_device(const machine_config &mconfig, device_t
 	m_cyl(0),
 	m_subcyl(0),
 	m_amplifier_freakout_time(attotime::from_usec(16)),
+	m_amplifier_freakout_delay(attotime::from_usec(16)),
 	m_image_dirty(false),
 	m_track_dirty(false),
 	m_writing(false),
@@ -1164,6 +1166,11 @@ bool is_neutral(u32 entry)
 constexpr s64 WEAK_SLOT_NS = 60000;
 constexpr u32 WEAK_SPREAD_NS = 50000;
 
+// Chances out of 65536 of an Apple drive weak zone pulse
+// Tuned based on analysis of every .WOZ in the software list
+constexpr u32 APPLE_WEAK_FIRST = 29491;
+constexpr u32 APPLE_WEAK_BURST = 8192;
+
 } // anonymous namespace
 
 void floppy_image_device::cache_fill_index(const std::vector<uint32_t> &buf, int &index, attotime &base)
@@ -1272,7 +1279,7 @@ void floppy_image_device::cache_weakness_setup()
 		m_cache_weak_start = attotime::never;
 		return;
 	}
-	m_cache_weak_start = m_cache_start_time + attotime::from_usec(16);
+	m_cache_weak_start = m_cache_start_time + m_amplifier_freakout_delay;
 }
 
 attotime floppy_image_device::get_next_transition(const attotime &from_when)
@@ -1286,6 +1293,11 @@ attotime floppy_image_device::get_next_transition(const attotime &from_when)
 	if(!m_cache_weak)
 		return m_cache_end_time;
 
+	return weak_transition(from_when);
+}
+
+attotime floppy_image_device::weak_transition(const attotime &from_when) const
+{
 	u32 const key = hash32(hash32(m_revolution_count ^ 0x4242) + m_cache_weak_id);
 	u64 slot = from_when > m_cache_weak_start
 		? (from_when - m_cache_weak_start).as_ticks(1000000) / (WEAK_SLOT_NS / 1000)
@@ -1871,6 +1883,70 @@ void floppy_525_vtech::setup_characteristics()
 	set_rpm(85);
 
 	add_variant(floppy_image::SSSD);
+}
+
+//-------------------------------------------------
+//  5.25" single density, Apple edition
+//-------------------------------------------------
+
+floppy_525_apple::floppy_525_apple(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	floppy_image_device(mconfig, FLOPPY_525_APPLE, tag, owner, clock)
+{
+	// Four empty 4us cells make the MC3470 noisy from the second one on
+	m_amplifier_freakout_time = attotime::from_usec(18);
+	m_amplifier_freakout_delay = attotime::from_usec(8);
+}
+
+void floppy_525_apple::setup_characteristics()
+{
+	m_form_factor = floppy_image::FF_525;
+	m_tracks = 42;
+	m_sides = 2;
+	set_rpm(300);
+
+	add_variant(floppy_image::SSSD);
+}
+
+attotime floppy_525_apple::weak_transition(const attotime &from_when) const
+{
+	// One possible pulse per cell, but not in the 6us before a flux change.
+	// MC3470 spurious pulses typically come in pairs.  A short gap that follows
+	// data is where a capture froze a noisy zone, so make it noisy from the start.
+	bool boost = !is_neutral(m_cache_entry) && !m_cache_end_time.is_never() && m_cache_end_time - m_cache_start_time < attotime::from_usec(26);
+	if(boost)
+	{
+		const std::vector<uint32_t> &buf = m_image->get_buffer(m_cyl, m_ss, m_subcyl);
+		u32 const prev = buf[(m_cache_index ? m_cache_index : buf.size()) - 1] & floppy_image::TIME_MASK;
+		boost = position_to_time(attotime::zero, (m_cache_weak_id + 200000000 - prev) % 200000000) < m_amplifier_freakout_time;
+	}
+
+	u32 const key = hash32(hash32(m_revolution_count ^ 0x1e8c) + m_cache_weak_id);
+	auto const burst = [this, key, boost] (u64 slot)
+	{
+		u32 const h = hash32(key + u32(slot) * 0x9e3779b9U);
+		if((h & 0xffff) >= ((boost && !slot) ? APPLE_WEAK_FIRST : APPLE_WEAK_BURST))
+		{
+			return 0;
+		}
+		return BIT(h, 16, 3) ? 2 : 1;
+	};
+
+	u64 slot = from_when > m_cache_weak_start
+		? (from_when - m_cache_weak_start).as_ticks(250000)
+		: 0;
+	for(;; slot++)
+	{
+		attotime const trigger = m_cache_weak_start + attotime::from_usec(4 * slot);
+		if(!m_cache_end_time.is_never() && trigger + attotime::from_usec(6) > m_cache_end_time)
+		{
+			return m_cache_end_time;
+		}
+
+		if(trigger > from_when && (burst(slot) || (slot && burst(slot - 1) == 2)))
+		{
+			return trigger;
+		}
+	}
 }
 
 //-------------------------------------------------
