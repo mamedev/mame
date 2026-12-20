@@ -207,7 +207,7 @@ void nd812_cpu_device::state_export(const device_state_entry &entry)
 	switch (entry.index())
 	{
 	case STATE_GENPC:
-		m_genpc = (u16(m_mf) << 12) | m_pc;
+		m_genpc = program_address();
 		break;
 
 	case ND812_STATUS:
@@ -383,38 +383,38 @@ void nd812_cpu_device::operand(unsigned op, bool k, u8 field, u16 ea)
 
 	switch (op)
 	{
-	case 5: // SMJ, TWSMJ, TWSMK
+	case OP_SMJ:
 		if (read(field, ea) != reg)
 			skip();
 		break;
 
-	case 6: // DSZ
-	case 7: // ISZ
+	case OP_DSZ:
+	case OP_ISZ:
 		{
-			const u16 data = (read(field, ea) + (op == 6 ? 07777 : 1)) & WORD_MASK;
+			const u16 data = (read(field, ea) + (op == OP_DSZ ? 07777 : 1)) & WORD_MASK;
 			write(field, ea, data);
 			if (data == 0)
 				skip();
 		}
 		break;
 
-	case 8: // SBJ, TWSBJ, TWSBK
+	case OP_SBJ:
 		std::tie(reg, carry) = add(reg, read(field, ea) ^ WORD_MASK, true);
 		if (!carry)
 			m_ov = !m_ov;
 		break;
 
-	case 9: // ADJ, TWADJ, TWADK
+	case OP_ADJ:
 		std::tie(reg, carry) = add(reg, read(field, ea), false);
 		if (carry)
 			m_ov = !m_ov;
 		break;
 
-	case 10: // LDJ, TWLDJ, TWLDK
+	case OP_LDJ:
 		reg = read(field, ea);
 		break;
 
-	case 11: // STJ, TWSTJ, TWSTK
+	case OP_STJ:
 		write(field, ea, reg);
 		break;
 	}
@@ -468,12 +468,12 @@ void nd812_cpu_device::decode()
 
 	switch (BIT(m_ir, 8, 4))
 	{
-	case 0:
-	case 1:
+	case OP_TW0:
+	case OP_TW1:
 		{
 			const unsigned op = BIT(m_ir, 5, 4);
 			m_icount -= CYCLE;
-			if (op < 5 || op == 14)
+			if (op < OP_SMJ || op == OP_XCT)
 			{
 				increment_pc();
 				stop();
@@ -486,17 +486,17 @@ void nd812_cpu_device::decode()
 		}
 		break;
 
-	case 2:
+	case OP_GROUP1:
 		increment_pc();
 		group1(m_ir);
 		break;
 
-	case 3:
+	case OP_GROUP2:
 		increment_pc();
 		group2(m_ir);
 		break;
 
-	case 4:
+	case OP_ANDF:
 		if (BIT(m_ir, 6, 2) == 0)
 		{
 			// ANDF
@@ -510,7 +510,7 @@ void nd812_cpu_device::decode()
 		}
 		break;
 
-	case 12: // JMP
+	case OP_JMP:
 		m_icount -= CYCLE;
 		if (BIT(m_ir, 7))
 			m_phase = PH_INDIRECT;
@@ -518,15 +518,15 @@ void nd812_cpu_device::decode()
 			m_pc = relative_address();
 		break;
 
-	case 14: // XCT
+	case OP_XCT:
 		m_icount -= CYCLE;
 		m_phase = BIT(m_ir, 7) ? PH_INDIRECT : PH_XFETCH;
 		break;
 
-	case 15:
+	case OP_IO:
 		increment_pc();
 		io(m_ir);
-		m_icount -= 3 * CYCLE / 2;
+		m_icount -= IO_CYCLE;
 		break;
 
 	default:
@@ -542,11 +542,11 @@ void nd812_cpu_device::fetch_phase()
 	m_indff = false;
 	m_xctff = false;
 
-	m_ppc = (u16(m_mf) << 12) | m_pc;
+	m_ppc = program_address();
 	debugger_instruction_hook(m_ppc);
 
 	// the debugger may have changed PC or MF
-	m_ppc = (u16(m_mf) << 12) | m_pc;
+	m_ppc = program_address();
 	m_ir = m_cache.read_word(m_ppc) & WORD_MASK;
 	m_ar = m_pc;
 	m_mr = m_ir;
@@ -576,12 +576,11 @@ void nd812_cpu_device::second_word_phase()
 	m_phase = PH_FETCH;
 
 	const unsigned op = BIT(m_ir, 8, 4);
-	if (op == 15)
+	if (op == OP_IO)
 	{
-		// TWIO
 		increment_pc();
 		io(word);
-		m_icount -= 3 * CYCLE / 2;
+		m_icount -= IO_CYCLE;
 		return;
 	}
 
@@ -592,9 +591,8 @@ void nd812_cpu_device::second_word_phase()
 	{
 		m_phase = PH_INDIRECT;
 	}
-	else if (op == 12)
+	else if (op == OP_JMP)
 	{
-		// TWJMP
 		if (field_change)
 			m_mf = m_field;
 		m_pc = word;
@@ -619,7 +617,7 @@ void nd812_cpu_device::indirect_phase()
 		const u16 pointer = m_mr;
 		ea = read(m_mf, pointer);
 		if (!BIT(m_ir, 5))
-			m_field = return_field(pointer, op == 12);
+			m_field = return_field(pointer, op == OP_JMP);
 	}
 	else if ((m_ir & 077) == 0)
 	{
@@ -633,18 +631,18 @@ void nd812_cpu_device::indirect_phase()
 	{
 		const u16 pointer = relative_address();
 		ea = read(m_mf, pointer);
-		m_field = return_field(pointer, op == 12);
+		m_field = return_field(pointer, op == OP_JMP);
 	}
 
 	switch (op)
 	{
-	case 12: // JMP, TWJMP
+	case OP_JMP:
 		if (m_tw && BIT(m_ir, 5))
 			m_mf = m_field;
 		m_pc = ea;
 		break;
 
-	case 14: // XCT
+	case OP_XCT:
 		m_indff = true;
 		m_phase = PH_XFETCH;
 		break;
@@ -671,11 +669,11 @@ void nd812_cpu_device::execute_phase()
 
 	switch (op)
 	{
-	case 4: // ANDF
+	case OP_ANDF:
 		m_j &= read(field, ea);
 		break;
 
-	case 13: // JPS, TWJPS
+	case OP_JPS:
 		if (tw && BIT(m_ir, 5))
 		{
 			m_jpsf = m_mf;
@@ -735,7 +733,7 @@ void nd812_cpu_device::divide()
 		return;
 	}
 
-	m_icount -= 88 - CYCLE;
+	m_icount -= DIV_CYCLES - CYCLE;
 	for (int count = 1; count <= 12; count++)
 	{
 		m_ov = BIT(m_k, 11);
@@ -856,7 +854,7 @@ void nd812_cpu_device::group1(u16 inst)
 	{
 	case 01000: // MPY
 		multiply();
-		m_icount -= 86 - CYCLE;
+		m_icount -= MPY_CYCLES - CYCLE;
 		break;
 
 	case 01001: // DIV
@@ -1131,7 +1129,7 @@ bool nd812_cpu_device::take_interrupt()
 	else
 		return false;
 
-	const u16 trap = standard_irq_callback(line, (u16(m_mf) << 12) | m_pc) & WORD_MASK;
+	const u16 trap = standard_irq_callback(line, program_address()) & WORD_MASK;
 	m_enint = false;
 	m_intf = m_mf;
 	m_mf = 0;

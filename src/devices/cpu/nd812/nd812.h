@@ -97,7 +97,7 @@ protected:
 
 	// device_execute_interface implementation
 	virtual u32 execute_min_cycles() const noexcept override { return CYCLE; }
-	virtual u32 execute_max_cycles() const noexcept override { return 88; } // DIV
+	virtual u32 execute_max_cycles() const noexcept override { return DIV_CYCLES; }
 	virtual void execute_run() override;
 	virtual void execute_set_input(int linenum, int state) override;
 
@@ -112,10 +112,34 @@ protected:
 	virtual void state_export(const device_state_entry &entry) override;
 
 private:
-	// memory cycle, in units of 0.125 us
+	// times in units of 0.125 us
 	static constexpr int CYCLE = 16;
+	static constexpr int IO_CYCLE = 24;
+	static constexpr int MPY_CYCLES = 86;
+	static constexpr int DIV_CYCLES = 88;
 
 	static constexpr u16 WORD_MASK = 07777;
+
+	// operation codes, bits 0 to 3 of the instruction
+	enum : u8
+	{
+		OP_TW0, // two-word instructions
+		OP_TW1,
+		OP_GROUP1,
+		OP_GROUP2,
+		OP_ANDF, // and literals
+		OP_SMJ,
+		OP_DSZ,
+		OP_ISZ,
+		OP_SBJ,
+		OP_ADJ,
+		OP_LDJ,
+		OP_STJ,
+		OP_JMP,
+		OP_JPS,
+		OP_XCT,
+		OP_IO
+	};
 
 	// instruction phases (MM 4.3.3)
 	enum : u8
@@ -145,6 +169,7 @@ private:
 	static u16 &increment(u16 &reg, u16 n = 1) { return reg = (reg + n) & WORD_MASK; }
 	u8 return_field(u16 pointer, bool jump);
 	u16 relative_address() const;
+	u16 program_address() const { return (u16(m_mf) << 12) | m_pc; }
 	void increment_pc() { increment(m_pc); }
 	void skip() { increment_pc(); }
 
