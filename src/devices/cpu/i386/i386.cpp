@@ -2491,6 +2491,8 @@ void i386_device::zero_state()
 	m_x87_data_ptr = 0;
 	m_x87_inst_ptr = 0;
 	m_x87_opcode = 0;
+	m_x87_cs = 0;
+	m_x87_ds = 0;
 	memset( m_sse_reg, 0, sizeof(m_sse_reg) );
 	m_mxcsr = 0;
 	m_smm = false;

@@ -159,6 +159,8 @@ raiden2cop_device::raiden2cop_device(const machine_config &mconfig, device_type 
 
 	cop_hit_status(0),
 	cop_hit_baseadr(0),
+	cop_hit_val{ 0, 0, 0 },
+	cop_hit_val_stat(0),
 	cop_sort_ram_addr(0),
 	cop_sort_lookup(0),
 	cop_sort_param(0),
