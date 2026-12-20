@@ -24,7 +24,6 @@
  *   - Add NEWS I/O Bus slot and convert this to it instead of regular device
  *   - Cycle-accurate timing (especially for fb->fb copies and status bits)
  *   - Determine dimming amounts for the monochrome framebuffers from real hardware
- *   - WSC-SBLT family "continue" mode, which I have found no way to activate
  */
 
 #include "emu.h"
@@ -72,7 +71,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
 	save_item(NAME(m_state.fb_read));
 	save_item(NAME(m_state.fb_write));
 	save_item(NAME(m_state.pixel_mode));
-	save_item(NAME(m_state.mask_active));
+	save_item(NAME(m_state.mask_mode));
 	save_item(NAME(m_state.plane_copy));
 	save_item(NAME(m_state.shift));
 	save_item(NAME(m_state.source_words_per_row));
@@ -91,6 +90,18 @@ template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::device_reset()
 {
 	reset_state();
+}
+
+template <news_rop_engine_type Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::reset_state()
+{
+	// The DSC-008 service manual does not elaborate on what is or isn't cleared on disable
+	// (and system behavior doesn't seem to care).
+	const bool preserve_vsync = m_state.vsync; // VSYNC is not latched
+	m_state = {};
+	m_state.vsync = preserve_vsync;
+
+	update_irq();
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
@@ -270,55 +281,12 @@ void news_cxd1029_family_device<Engine, PlaneCount>::on_vsync_changed(int state)
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::reset_state()
-{
-	// The DSC-008 service manual does not elaborate on what is or isn't cleared on disable
-	// (and system behavior doesn't seem to care).
-	const bool preserve_vsync = m_state.vsync; // VSYNC is not latched
-	m_state = {};
-	m_state.vsync = preserve_vsync;
-
-	update_irq();
-}
-
-template <news_rop_engine_type Engine, int PlaneCount>
 void news_cxd1029_family_device<Engine, PlaneCount>::check_mem_mask(uint16_t mem_mask)
 {
 	if (mem_mask != 0xffff)
 	{
 		// Registers are 16-bit. Log this just in case to chase down issues later.
 		logerror("%s: unexpected non-word access with mem mask 0x%x!\n", machine().describe_context(), mem_mask);
-	}
-}
-
-// TODO: This executes copies immediately, faster than real hardware.
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::execute_copy_op()
-{
-	m_state.req = true; // FB executing and no input from host needed, so req will stay high throughout
-
-	if (m_state.is_pcopy())
-	{
-		while (m_state.busy())
-		{
-			const uint16_t source = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y, true);
-			LOGMASKED(LOG_DATA, "plane->fb: sx = 0x%x sy = 0x%x data = 0x%x\n", m_state.current_source_x, m_state.source_y, source);
-			rop_cycle(fill_source_data(source));
-		}
-	}
-	else
-	{
-		while (m_state.busy())
-		{
-			LOGMASKED(LOG_DATA, "fb->fb: sx = 0x%x sy = 0x%x\n", m_state.current_source_x, m_state.source_y);
-			std::array<uint16_t, PlaneCount> source_data;
-			execute_with_planemask([this, &source_data](plane_id plane)
-			{
-				source_data[plane] = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, true);
-			});
-			rop_cycle(source_data);
-			LOGMASKED(LOG_DATA, "fb->fb: YC = 0x%x\n", m_state.limit_y);
-		}
 	}
 }
 
@@ -356,6 +324,37 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 	if (m_state.is_copy() && m_state.exec)
 	{
 		execute_copy_op();
+	}
+}
+
+// TODO: This executes copies immediately, faster than real hardware.
+template <news_rop_engine_type Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::execute_copy_op()
+{
+	m_state.req = true; // FB executing and no input from host needed, so req will stay high throughout
+
+	if (m_state.is_pcopy())
+	{
+		while (m_state.busy())
+		{
+			const uint16_t source = coordinate_to_data(m_state.read_plane_register, m_state.current_source_x, m_state.source_y, true);
+			LOGMASKED(LOG_DATA, "plane->fb: sx = 0x%x sy = 0x%x data = 0x%x\n", m_state.current_source_x, m_state.source_y, source);
+			rop_cycle(fill_source_data(source));
+		}
+	}
+	else
+	{
+		while (m_state.busy())
+		{
+			LOGMASKED(LOG_DATA, "fb->fb: sx = 0x%x sy = 0x%x\n", m_state.current_source_x, m_state.source_y);
+			std::array<uint16_t, PlaneCount> source_data;
+			execute_with_planemask([this, &source_data](plane_id plane)
+			{
+				source_data[plane] = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, true);
+			});
+			rop_cycle(source_data);
+			LOGMASKED(LOG_DATA, "fb->fb: YC = 0x%x\n", m_state.limit_y);
+		}
 	}
 }
 
@@ -467,6 +466,9 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop(plane_id plane, uint16_
 		const uint16_t mask = m_state.x_direction ? m_state.mask2 : m_state.mask1;
 		result = (result & ~mask) | (destination & mask);
 	}
+
+	// Apply global ROP mask (always 0 for CXD1029 since it doesn't seem to have this feature)
+	result = (result & ~m_state.rop_mask) | (destination & m_state.rop_mask);
 
 	// Write result back to VRAM
 	m_vram[plane][word_offset] = result;

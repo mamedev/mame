@@ -68,7 +68,7 @@ protected:
 	memory_share_array_creator<uint16_t, PlaneCount> m_vram;
 	optional_region_ptr<uint16_t> m_kanji_rom;
 
-	struct rocc_state // TODO: sort members
+	struct rocc_state
 	{
 		// Registers
 		uint16_t ctrl = 0;
@@ -87,8 +87,8 @@ protected:
 		uint8_t plane_mask = 0;
 		uint8_t read_plane_register = 0;
 
+		uint16_t rop_mask = 0; // global bitmask, 1 = pixel should not be changed when executing ROP
 		std::array<uint8_t, PlaneCount> rop_function = {};
-		uint16_t rop_mask = 0; // bitmask, 1 = pixel should not be changed when executing ROP
 
 		// ROCC state
 		//  req exec: 00 = idle, 10 = command running, 01 = waiting for host data, 11 = fb busy
@@ -112,7 +112,7 @@ protected:
 		bool xedr = false; // 0 = HD BUS (ROM, host, or another plane), 1 = Framebuffer (Use internal shift register)
 
 		// WSC-SBLT family-specific configuration flags
-		bool mask_active = false; // TODO: change to per-word mask
+		bool mask_mode = false; // TODO: this is not implemented yet - it is mentioned in the DSC-008 manual.
 		bool plane_copy = false;
 
 		// Internal state
@@ -248,6 +248,7 @@ protected:
 
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
+	virtual void reset_state();
 
 	void pixel_write(uint16_t data);
 	uint16_t fifo_read();
@@ -257,11 +258,9 @@ protected:
 
 	void on_vsync_changed(int state);
 
-	// Helper functions
-	virtual void reset_state();
 	void check_mem_mask(uint16_t mem_mask);
 	void check_operation_start(offs_t offset);
-	uint16_t coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool source);
+
 	void execute_copy_op();
 	uint16_t execute_rop(uint8_t opcode, uint16_t source, uint16_t destination);
 	uint16_t shift(plane_id plane, uint16_t data);
@@ -271,6 +270,8 @@ protected:
 	void start_operation();
 	void end_operation();
 	void update_irq();
+
+	uint16_t coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool source);
 	rgb_t current_dim_color(); // monochrome-only
 
 	template <typename F>

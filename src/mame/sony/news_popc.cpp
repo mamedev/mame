@@ -20,8 +20,7 @@
  * TODO:
  *   - Cycle-accurate timing (especially for fb->fb copies and status bits)
  *   - Emulate the DIP switches that set the address range.
- *   - ROP Mask mode
- *   - CONTM
+ *   - Per-word ROP Mask mode (NEWS-OS seems not to use it, but some other software could)
  *   - Convert to NEWS I/O bus slot interface
  */
 
@@ -33,7 +32,7 @@
 #define LOG_ROP (1U << 2)
 #define LOG_DATA (1U << 3)
 
-#define VERBOSE (0)
+#define VERBOSE (LOG_CTRL | LOG_ROP)
 #include "logmacro.h"
 
 #include <array>
@@ -219,8 +218,8 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 		LOGMASKED(LOG_ROP, "\tset plane %d function -> %s (0x%x)\n", target_plane, RASTER_OPS[opcode], opcode);
 		break;
 	}
-	case 0x2:                    // ROP Mask
-		m_state.rop_mask = data; // TODO: use this
+	case 0x2: // ROP Mask
+		m_state.rop_mask = data;
 		LOGMASKED(LOG_ROP, "\tset ROP mask -> 0x%x\n", data);
 		break;
 	case 0x3: // Command Port
@@ -229,7 +228,7 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 		m_state.xedr = BIT(data, 1);
 		m_state.x_direction = BIT(data, 2); // Copy/PCopy modes only
 		m_state.y_direction = BIT(data, 3); // Copy/PCopy modes only
-		m_state.mask_active = BIT(data, 4); // Copy/PCopy/HWrite modes only
+		m_state.mask_mode = BIT(data, 4);   // Copy/PCopy/HWrite modes only
 		m_state.row_fill = BIT(data, 5);    // Copy/PCopy/HWrite modes only
 
 		const uint8_t operation = BIT(data, 6, 2);
@@ -264,10 +263,8 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 				m_state.y_direction ? "yfwd " : "yrev ",
 				m_state.x_direction ? "xfwd " : "xrev ",
 				m_state.pixel_mode ? "pixel " : "word ",
-				m_state.mask_active ? "mask " : "",
+				m_state.mask_mode ? "mask " : "",
 				operations[operation]);
-		if (m_state.mask_active)
-			fatalerror("mask active not implemented");
 		break;
 	}
 	case 0x5: // Write Data Register
