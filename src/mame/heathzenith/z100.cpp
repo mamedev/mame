@@ -32,7 +32,7 @@
     TODO:
     - implement S-100 bus features;
         - Move floppy controller to a card
-    - complete floppy controller implementation
+    - add 8" drives and 96 tpi 5.25" drives to the floppy controller
     - memory test hangs on the first pass;
     - support switching between 8085 and 8088 CPUs
     - add winchester (hard drive)/controller option
@@ -269,7 +269,6 @@ public:
 		, m_kbdc(*this, "kbdc")
 		, m_keys(*this, "COL%u", 0U)
 		, m_ctrl(*this, "CTRL")
-		, m_floppy(nullptr)
 	{ }
 
 	void z100(machine_config &config);
@@ -277,6 +276,9 @@ public:
 	DECLARE_INPUT_CHANGED_MEMBER(kbd_reset);
 
 private:
+	// Z-207 one-shot (U15), "about 18 seconds" according to the service manual
+	static constexpr attotime MOTOR_DELAY = attotime::from_seconds(18);
+
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
@@ -291,8 +293,13 @@ private:
 	u8 kbd_rows_r();
 	int kbd_shift_row_r();
 	void beep_update(int state);
-	void floppy_select_w(u8 data);
-	void floppy_motor_w(u8 data);
+	bool fdc_wait();
+	u8 fdc_r(offs_t offset);
+	void fdc_w(offs_t offset, u8 data);
+	void floppy_ctrl_w(u8 data);
+	u8 floppy_status_r();
+	void floppy_motor_update();
+	TIMER_CALLBACK_MEMBER(floppy_motor_delay);
 	u8 tmr_status_r();
 	void tmr_status_w(u8 data);
 	void timer_flipflop0_w(int state);
@@ -345,8 +352,10 @@ private:
 	u8 m_start_addr;
 	bool m_vidint_enable;
 	u8 m_memory_ctrl;
+	u8 m_floppy_ctrl;
+	bool m_motor_delay_active;
 
-	floppy_image_device *m_floppy;
+	emu_timer *m_motor_delay_timer;
 };
 
 
@@ -356,6 +365,10 @@ void z100_state::machine_start()
 	u32 parity_size = m_ram.bytes() / 32;
 
 	m_parity = make_unique_clear<u32[]>(parity_size);
+
+	m_floppy_ctrl = 0;
+	m_motor_delay_active = false;
+	m_motor_delay_timer = timer_alloc(FUNC(z100_state::floppy_motor_delay), this);
 
 	save_item(NAME(m_kbd_col));
 	save_item(NAME(m_vram_enable));
@@ -368,6 +381,8 @@ void z100_state::machine_start()
 	save_item(NAME(m_start_addr));
 	save_item(NAME(m_vidint_enable));
 	save_item(NAME(m_memory_ctrl));
+	save_item(NAME(m_floppy_ctrl));
+	save_item(NAME(m_motor_delay_active));
 	save_pointer(NAME(m_parity), parity_size);
 }
 
@@ -529,18 +544,98 @@ void z100_state::beep_update(int state)
 	m_beeper->set_state(m_keyclick->q_r() | m_keybeep->q_r());
 }
 
-// todo: side select?
-
-void z100_state::floppy_select_w(u8 data)
+bool z100_state::fdc_wait()
 {
-	m_floppy = m_floppies[BIT(data, 0, 2)]->get_device();
-	m_fdc->set_floppy(m_floppy);
+	// when WAITEN is set, data register accesses are stretched until the 1797 raises DRQ or INTRQ
+	if (!BIT(m_floppy_ctrl, 6) || m_fdc->drq_r() || m_fdc->intrq_r())
+		return false;
+
+	m_maincpu->defer_access();
+	return true;
 }
 
-void z100_state::floppy_motor_w(u8 data)
+u8 z100_state::fdc_r(offs_t offset)
 {
-	if (m_floppy)
-		m_floppy->mon_w(!BIT(data, 1));
+	if (offset == 3 && !machine().side_effects_disabled() && fdc_wait())
+		return 0xff;
+
+	return m_fdc->read(offset);
+}
+
+void z100_state::fdc_w(offs_t offset, u8 data)
+{
+	if (offset == 3 && fdc_wait())
+		return;
+
+	m_fdc->write(offset, data);
+}
+
+void z100_state::floppy_ctrl_w(u8 data)
+{
+	// 7654 3210
+	// x--- ---- -> single density
+	// -x-- ---- -> enable wait states for data register accesses
+	// --x- ---- -> run the 1797 at 8" speed, for fast stepping 5.25" drives
+	// ---x ---- -> write precompensation (5.25": disable, 8": tracks 44-76 only)
+	// ---- x--- -> enable the drive selected by bits 0-2
+	// ---- -x-- -> 0 = 5.25" drives, 1 = 8" drives
+	// ---- --xx -> drive select
+
+	bool const prev_selected = BIT(m_floppy_ctrl, 2, 2) == 2;
+	bool const selected = BIT(data, 2, 2) == 2;
+
+	m_floppy_ctrl = data;
+
+	m_fdc->dden_w(BIT(data, 7));
+	m_fdc->set_unscaled_clock((BIT(data, 2) || BIT(data, 5)) ? 4_MHz_XTAL / 2 : 4_MHz_XTAL / 4);
+
+	// only the 8" drive interface has a READY signal
+	m_fdc->set_force_ready(!BIT(data, 2));
+
+	// TODO: 8" drives
+	m_fdc->set_floppy(selected ? m_floppies[BIT(data, 0, 2)]->get_device() : nullptr);
+
+	// the 5.25" motors are kept running for a while after the drives are deselected
+	if (prev_selected && !selected)
+	{
+		m_motor_delay_active = true;
+		m_motor_delay_timer->adjust(MOTOR_DELAY);
+	}
+
+	floppy_motor_update();
+}
+
+u8 z100_state::floppy_status_r()
+{
+	// 7654 3210
+	// x--- ---- -> 1797 DRQ
+	// -x-- ---- -> 8" diskette is two-sided
+	// ---x ---- -> DIP switch section 1 (5.25" drives need write precompensation)
+	// ---- x--- -> DIP switch section 0 (5.25" drives are 96 tpi)
+	// ---- --x- -> 5.25" motor on delay is active
+	// ---- ---x -> 1797 INTRQ
+
+	return (m_fdc->drq_r() ? 0x80 : 0x00)
+		| (m_motor_delay_active ? 0x02 : 0x00)
+		| (m_fdc->intrq_r() ? 0x01 : 0x00);
+}
+
+void z100_state::floppy_motor_update()
+{
+	bool const motor_on = (BIT(m_floppy_ctrl, 2, 2) == 2) || m_motor_delay_active;
+
+	for (auto &connector : m_floppies)
+	{
+		floppy_image_device *const floppy = connector->get_device();
+		if (floppy)
+			floppy->mon_w(!motor_on);
+	}
+}
+
+TIMER_CALLBACK_MEMBER(z100_state::floppy_motor_delay)
+{
+	m_motor_delay_active = false;
+	floppy_motor_update();
 }
 
 u8 z100_state::tmr_status_r()
@@ -603,9 +698,9 @@ void z100_state::z100_io(address_map &map)
 //  map(0xa4, 0xa7) gateway (reserved)
 //  map(0xac, 0xad) Z-217 secondary disk controller (winchester)
 //  map(0xae, 0xaf) Z-217 primary disk controller (winchester)
-	map(0xb0, 0xb3).rw(m_fdc, FUNC(fd1797_device::read), FUNC(fd1797_device::write));
-	map(0xb4, 0xb4).w(FUNC(z100_state::floppy_select_w));
-	map(0xb5, 0xb5).w(FUNC(z100_state::floppy_motor_w));
+	map(0xb0, 0xb3).rw(FUNC(z100_state::fdc_r), FUNC(z100_state::fdc_w)); // Z-207 primary disk controller
+	map(0xb4, 0xb4).w(FUNC(z100_state::floppy_ctrl_w));
+	map(0xb5, 0xb5).r(FUNC(z100_state::floppy_status_r));
 //  z-207 secondary disk controller (wd1797)
 //  map(0xcd, 0xce) ET-100 CRT Controller
 //  map(0xd4, 0xd7) ET-100 Trainer Parallel I/O
@@ -874,6 +969,7 @@ void z100_state::machine_reset()
 	}
 
 	memory_ctrl_w(0);
+	floppy_ctrl_w(0);
 }
 
 static void z100_floppies(device_slot_interface &device)
