@@ -336,13 +336,14 @@ private:
 	void lnc_palette(palette_device &palette) const ATTR_COLD;
 	uint32_t screen_update_bnj(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_btime(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
+	uint32_t screen_update_tisland(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_disco(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_cookrace(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_lnc(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_zoar(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 
 	void draw_chars(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t transparency, uint8_t color, int priority);
-	void draw_background(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t *tmap, uint8_t color);
+	void draw_background(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t *tmap, uint8_t color, int xoffset = -1);
 	void draw_sprites(
 			bitmap_ind16 &bitmap, const rectangle &cliprect,
 			uint8_t color,
@@ -725,7 +726,7 @@ void btime_state::draw_sprites(
 }
 
 
-void btime_state::draw_background(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t *tmap, uint8_t color)
+void btime_state::draw_background(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t *tmap, uint8_t color, int xoffset)
 {
 	int scroll = -(m_bnj_scroll[1] | ((m_bnj_scroll[0] & 0x03) << 8));
 
@@ -742,7 +743,7 @@ void btime_state::draw_background(bitmap_ind16 &bitmap, const rectangle &cliprec
 
 		for (offs_t offs = 0; offs < 0x100; offs++)
 		{
-			int x = 240 - (16 * (offs / 16) + scroll) - 1;
+			int x = 240 - (16 * (offs / 16) + scroll) + xoffset;
 			int y = 16 * (offs % 16);
 
 			if (flip_screen())
@@ -785,6 +786,26 @@ uint32_t btime_state::screen_update_btime(screen_device &screen, bitmap_ind16 &b
 	else
 		draw_chars(bitmap, cliprect, false, 0, -1);
 
+	draw_sprites(bitmap, cliprect, 0, 1, 0, m_videoram, 0x20);
+
+	return 0;
+}
+
+
+uint32_t btime_state::screen_update_tisland(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
+{
+	bool const background = BIT(m_bnj_scroll[0], 4);
+	if (background)
+	{
+		// D3-D2 select one of four 1 KiB maps, with pages in scroll order.
+		for (int i = 0; i < 4; i++)
+			m_btime_tilemap[i] = (m_bnj_scroll[0] & 0x0c) | i;
+
+		// Use pens 8-15 without the one-pixel Burger Time offset.
+		draw_background(bitmap, cliprect, m_btime_tilemap, 1, 0);
+	}
+
+	draw_chars(bitmap, cliprect, background, 0, -1);
 	draw_sprites(bitmap, cliprect, 0, 1, 0, m_videoram, 0x20);
 
 	return 0;
@@ -2489,6 +2510,7 @@ void btime_state::tisland(machine_config &config)
 
 	// video hardware
 	m_gfxdecode->set_info(gfx_zoar);
+	m_screen->set_screen_update(FUNC(btime_state::screen_update_tisland));
 }
 
 void scregg_state::dommy(machine_config &config)
@@ -3203,9 +3225,15 @@ void btime_state::init_tisland()
 	   wrong going on in the encryption scheme.
 
 	   There are other locations with similar problems. These ROMs have NOT yet been
-	   confirmed on multiple PCBs, so this could still be a bad dump.
+	   confirmed on multiple PCBs, so this could still be a bad dump, but the nature of
+	   the changes, and the similar issue with zoar makes that unlikely.
 	   */
 	memset(&m_maincpu_rom[0xa2b6], 0x24, 1);
+
+	// Match the cassette version's BIT $5b checks. The other opcodes corrupt game state.
+	memset(&m_maincpu_rom[0xb4b7], 0x24, 1);
+	memset(&m_maincpu_rom[0xb586], 0x24, 1);
+	memset(&m_maincpu_rom[0xb787], 0x24, 1);
 
 	m_audio_nmi_enable_type = btime_state::AUDIO_ENABLE_DIRECT;
 }
