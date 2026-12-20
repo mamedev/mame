@@ -16648,6 +16648,9 @@ ROM_START( goldpnew )
 	ROM_COPY( "gfxpool", 0x3800, 0x0800, 0x0800 ) // src-dest-size (data)
 	ROM_COPY( "gfxpool", 0x5800, 0x1000, 0x0800 ) // src-dest-size (data)
 
+	ROM_REGION( 0x800, "nvram", 0 )  // default clean NVRAM
+	ROM_LOAD( "goldpnew_nvram.bin", 0x0000, 0x0800, CRC(c256befe) SHA1(c6e5a2b7f384a9ec35e89003aaf6b973a4a65494) )
+
 	// According to the dumper it's a speech ROM, but it's actually a
 	// 0x100-byte block of an 8-bit palette repeated every 0x2000.
 	ROM_REGION( 0x0100, "proms", 0 )
@@ -17801,6 +17804,6 @@ GAMEL( 1986, touksysp,  0,        touksysp, touksysp, goldnpkr_state, init_touk,
 GAMEL( 198?, pk5_07sb,  goldnpkr, pk5_07sb, pk5_07sb, goldnpkr_state, init_pk5sb,    ROT0,   "<unknown>",                "Fever Poker (pk5-07sb, encrypted)",       0,                layout_goldnpkr )  // no lamps. layout for clickable controls only.
 GAMEL( 198?, jokerush,  0,        jokerush, goldnpkr, goldnpkr_state, init_jokerush, ROT0,   "<unknown>",                "Joker Rush!! (SMH-803-J)",                0,                layout_goldnpkr )  // no lamps. layout for clickable controls only.
 
-GAME(  2012, goldpnew,  goldnpkr, goldpnew, goldpnew, goldnpkr_state, init_gldpnw,   ROT0,   "PAN Electronics",          "Golden Poker (fruits/cards, PAN Electronics)",  MACHINE_NOT_WORKING )
+GAME(  2012, goldpnew,  goldnpkr, goldpnew, goldpnew, goldnpkr_state, init_gldpnw,   ROT0,   "PAN Electronics",          "Golden Poker (fruits/cards, PAN Electronics)", 0 )
 
 GAME(  2012, jumboch2,  0,        jumboch2, goldnpkr, goldnpkr_state, init_jumboch2, ROT0,   "<unknown>",                "Jumbo Chance II",                           MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
