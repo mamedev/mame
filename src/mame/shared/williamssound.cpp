@@ -64,6 +64,7 @@
 DEFINE_DEVICE_TYPE(WILLIAMS_CVSD_SOUND, williams_cvsd_sound_device, "wmscvsd", "Williams CVSD Sound Board")
 DEFINE_DEVICE_TYPE(WILLIAMS_NARC_SOUND, williams_narc_sound_device, "wmsnarc", "Williams NARC Sound Board")
 DEFINE_DEVICE_TYPE(WILLIAMS_ADPCM_SOUND, williams_adpcm_sound_device, "wmsadpcm", "Williams ADPCM Sound Board")
+DEFINE_DEVICE_TYPE(WILLIAMS_ADPCM_A14732_SOUND, williams_adpcm_a14732_sound_device, "wmsadpcm_a14732", "Williams ADPCM Sound Board (A-14732-40023)")
 DEFINE_DEVICE_TYPE(WILLIAMS_S4_SOUND, williams_s4_sound_device, "wmss4", "Williams System 4 Sound Board")
 DEFINE_DEVICE_TYPE(WILLIAMS_S6_SOUND, williams_s6_sound_device, "wmss6", "Williams System 6 Sound Board")
 DEFINE_DEVICE_TYPE(WILLIAMS_S9_SOUND, williams_s9_sound_device, "wmss9", "Williams System 9 Sound Board")
@@ -630,7 +631,12 @@ TIMER_CALLBACK_MEMBER(williams_narc_sound_device::sync_clear)
 //-------------------------------------------------
 
 williams_adpcm_sound_device::williams_adpcm_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: device_t(mconfig, WILLIAMS_ADPCM_SOUND, tag, owner, clock),
+	: williams_adpcm_sound_device(mconfig, WILLIAMS_ADPCM_SOUND, tag, owner, clock)
+{
+}
+
+williams_adpcm_sound_device::williams_adpcm_sound_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock)
+	: device_t(mconfig, type, tag, owner, clock),
 		device_mixer_interface(mconfig, *this),
 		m_cpu(*this, "cpu"),
 		m_ym_filter_l(*this, "ym_filter_l"),
@@ -643,6 +649,11 @@ williams_adpcm_sound_device::williams_adpcm_sound_device(const machine_config &m
 		m_latch(0),
 		m_talkback(0),
 		m_sound_int_state(0)
+{
+}
+
+williams_adpcm_a14732_sound_device::williams_adpcm_a14732_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
+	: williams_adpcm_sound_device(mconfig, WILLIAMS_ADPCM_A14732_SOUND, tag, owner, clock)
 {
 }
 
@@ -798,28 +809,45 @@ void williams_adpcm_sound_device::device_add_mconfig(machine_config &config)
 	m_ym_filter_r->add_route(ALL_OUTPUTS, output, -R88 / RES_K(56)); // R88, R78
 
 	// AD7524 8-bit DAC (+9V via R69=8.2k / R68=1k -> 0.978 Vpp = +-0.489 V around midpoint).
-	// MAME AD7524 outputs [-1, +1] and sits at -1 at idle, so AC-couple before the filter to remove DC offset.
+	// MAME AD7524 outputs [-1, +1] and sits at -1 at idle, so AC-couple before the filter (C67=10uF, R55=100k, R60=100k -> fc=0.318 Hz).
 	// A-14733 2nd-order MFB LPF (U33 1-3): R62=10k, R64=12k, R63=10k, C69=2200pF, C71=470pF (fc=14288 Hz, Q=0.6971, gain=-1.0).
 	// Mixer (U33 12-14): R79=82k, R88=27k.
 	AD7524(config, "dac", 0).add_route(ALL_OUTPUTS, "dac_ac", 9.0 * RES_VOLTAGE_DIVIDER(RES_K(8.2), RES_K(1)) / 2.0);
-	FILTER_RC(config, "dac_ac").set_ac().add_route(ALL_OUTPUTS, "dac_filter", 1.0);
+	FILTER_RC(config, "dac_ac").set_rc(filter_rc_device::HIGHPASS, RES_2_PARALLEL(RES_K(100), RES_K(100)), 0, 0, CAP_U(10)).add_route(ALL_OUTPUTS, "dac_filter", 1.0); // C67, R55 || R60
 	FILTER_BIQUAD(config, m_dac_filter).opamp_mfb_lowpass_setup(RES_K(10), RES_K(12), RES_K(10), CAP_P(2200), CAP_P(470)); // R62, R64, R63, C69, C71
 	m_dac_filter->add_route(ALL_OUTPUTS, output, -R88 / RES_K(82)); // R88, R79
 
 	// OKI MSM6295 (Y2=8 MHz / 8 = 1.000 MHz via U22/U23/U9, pin 7 tied to +5V -> 7575.76 Hz; ~0.3115 V peak per voice).
-	// A-14733 4th-order Chebyshev Sallen-Key LPF (U32 12-14 & 5-7):
-	// Stage 1: R39=130k, R38=62k, C52=3900pF, C50=68pF   (fc=3442 Hz, Q=3.542)
-	// Stage 2: R36=39k,  R35=75k, C58=2700pF, C48=1000pF (fc=1791 Hz, Q=0.780)
-	// Mixer (U33 12-14): R81=47k, R88=27k.
+	// 4th-order Sallen-Key LPF (U32 12-14 & 5-7), Mixer (U33 12-14): R81=47k, R88=27k.
 	okim6295_device &oki(OKIM6295(config, "oki", ADPCM_MASTER_CLOCK / 8, okim6295_device::PIN7_HIGH));
 	oki.set_addrmap(0, &williams_adpcm_sound_device::williams_adpcm_oki_map);
 	oki.add_route(ALL_OUTPUTS, "oki_filter1", 0.3115); // gain estimated from PCB recordings
 
-	FILTER_BIQUAD(config, m_oki_filter1).opamp_sk_lowpass_setup(RES_K(130), RES_K(62), RES_M(999.99), RES_R(0.001), CAP_P(3900), CAP_P(68)); // R39, R38, <open>, <short>, C52, C50
+	FILTER_BIQUAD(config, m_oki_filter1);
 	m_oki_filter1->add_route(ALL_OUTPUTS, "oki_filter2", 1.0);
 
-	FILTER_BIQUAD(config, m_oki_filter2).opamp_sk_lowpass_setup(RES_K(39), RES_K(75), RES_M(999.99), RES_R(0.001), CAP_P(2700), CAP_P(1000)); // R36, R35, <open>, <short>, C58, C48
+	FILTER_BIQUAD(config, m_oki_filter2);
 	m_oki_filter2->add_route(ALL_OUTPUTS, output, -R88 / RES_K(47)); // R88, R81
+
+	configure_oki_filters();
+}
+
+void williams_adpcm_sound_device::configure_oki_filters()
+{
+	// A-14733 4th-order Chebyshev Sallen-Key LPF (U32 12-14 & 5-7):
+	// Stage 1: R39=130k, R38=62k, C52=3900pF, C50=68pF   (fc=3442 Hz, Q=3.542)
+	// Stage 2: R36=39k,  R35=75k, C58=2700pF, C48=1000pF (fc=1791 Hz, Q=0.780)
+	m_oki_filter1->opamp_sk_lowpass_setup(RES_K(130), RES_K(62), RES_M(999.99), RES_R(0.001), CAP_P(3900), CAP_P(68)); // R39, R38, <open>, <short>, C52, C50
+	m_oki_filter2->opamp_sk_lowpass_setup(RES_K(39), RES_K(75), RES_M(999.99), RES_R(0.001), CAP_P(2700), CAP_P(1000)); // R36, R35, <open>, <short>, C58, C48
+}
+
+void williams_adpcm_a14732_sound_device::configure_oki_filters()
+{
+	// A-14732-40023 (NBA Jam) 4th-order Sallen-Key LPF (U32 12-14 & 5-7):
+	// Stage 1: R39=10k, R38=10k, C52=6800pF, C50=3300pF (fc=3360 Hz, Q=0.717)
+	// Stage 2: R36=10k, R35=10k, C58=6800pF, C48=3300pF (fc=3360 Hz, Q=0.717)
+	m_oki_filter1->opamp_sk_lowpass_setup(RES_K(10), RES_K(10), RES_M(999.99), RES_R(0.001), CAP_P(6800), CAP_P(3300)); // R39, R38, <open>, <short>, C52, C50
+	m_oki_filter2->opamp_sk_lowpass_setup(RES_K(10), RES_K(10), RES_M(999.99), RES_R(0.001), CAP_P(6800), CAP_P(3300)); // R36, R35, <open>, <short>, C58, C48
 }
 
 

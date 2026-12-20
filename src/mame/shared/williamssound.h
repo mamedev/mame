@@ -29,6 +29,7 @@
 DECLARE_DEVICE_TYPE(WILLIAMS_CVSD_SOUND, williams_cvsd_sound_device)
 DECLARE_DEVICE_TYPE(WILLIAMS_NARC_SOUND, williams_narc_sound_device)
 DECLARE_DEVICE_TYPE(WILLIAMS_ADPCM_SOUND, williams_adpcm_sound_device)
+DECLARE_DEVICE_TYPE(WILLIAMS_ADPCM_A14732_SOUND, williams_adpcm_a14732_sound_device)
 DECLARE_DEVICE_TYPE(WILLIAMS_S4_SOUND, williams_s4_sound_device)
 DECLARE_DEVICE_TYPE(WILLIAMS_S6_SOUND, williams_s6_sound_device)
 DECLARE_DEVICE_TYPE(WILLIAMS_S9_SOUND, williams_s9_sound_device)
@@ -175,10 +176,13 @@ public:
 	mc6809e_device *get_cpu() { return m_cpu; }
 
 protected:
+	williams_adpcm_sound_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock);
+
 	// device-level overrides
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
+	virtual void configure_oki_filters() ATTR_COLD;
 
 	TIMER_CALLBACK_MEMBER(sync_command);
 	TIMER_CALLBACK_MEMBER(irq_clear);
@@ -189,9 +193,12 @@ private:
 	required_device<filter_biquad_device> m_ym_filter_l;
 	required_device<filter_biquad_device> m_ym_filter_r;
 	required_device<filter_biquad_device> m_dac_filter;
+
+protected:
 	required_device<filter_biquad_device> m_oki_filter1;
 	required_device<filter_biquad_device> m_oki_filter2;
 
+private:
 	required_memory_bank m_rombank;
 	required_memory_bank m_okibank;
 
@@ -201,6 +208,18 @@ private:
 	u8 m_latch;
 	u8 m_talkback;
 	u8 m_sound_int_state;
+};
+
+
+// ======================> williams_adpcm_a14732_sound_device
+
+class williams_adpcm_a14732_sound_device : public williams_adpcm_sound_device
+{
+public:
+	williams_adpcm_a14732_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
+
+protected:
+	virtual void configure_oki_filters() override ATTR_COLD;
 };
 
 
