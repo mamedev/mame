@@ -207,7 +207,6 @@ Motherboard Jumpers
 #include "imagedev/floppy.h"
 #include "machine/74123.h"
 #include "machine/6821pia.h"
-#include "machine/bankdev.h"
 #include "machine/input_merger.h"
 #include "machine/pit8253.h"
 #include "machine/pic8259.h"
@@ -229,7 +228,7 @@ Motherboard Jumpers
 #define LOG_KBD    (1U << 1)
 #define LOG_INTR   (1U << 2)
 
-#define VERBOSE (0xff)
+#define VERBOSE (0)
 #include "logmacro.h"
 
 #define LOGKBD(...)    LOGMASKED(LOG_KBD,    __VA_ARGS__)
@@ -244,14 +243,15 @@ Motherboard Jumpers
 
 namespace {
 
-class z100_state : public driver_device
+class z100_state : public driver_device, public device_memory_interface
 {
 public:
 	z100_state(const machine_config &mconfig, device_type type, const char *tag)
 		: driver_device(mconfig, type, tag)
+		, device_memory_interface(mconfig, *this)
+		, m_sysbus_config("sysbus", ENDIANNESS_LITTLE, 8, 24, 0, address_map_constructor(FUNC(z100_state::sysbus_mem), this))
 		, m_maincpu(*this, "maincpu")
 		, m_sec_cpu(*this, "sec_cpu")
-		, m_sysbus(*this, "sysbus")
 		, m_rom_view(*this, "rom_view")
 		, m_ram(*this, "ram")
 		, m_memdec(*this, "memdec")
@@ -286,6 +286,8 @@ private:
 	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
+	virtual space_config_vector memory_space_config() const override;
+
 	u8 i8088_mem_r(offs_t offset);
 	void i8088_mem_w(offs_t offset, u8 data);
 	u8 i8085_mem_r(offs_t offset);
@@ -306,8 +308,8 @@ private:
 	int kbd_shift_row_r();
 	void beep_update(int state);
 	bool fdc_wait();
-	u8 fdc_r(offs_t offset);
-	void fdc_w(offs_t offset, u8 data);
+	u8 fdc_data_r();
+	void fdc_data_w(u8 data);
 	void floppy_ctrl_w(u8 data);
 	u8 floppy_status_r();
 	void floppy_motor_update();
@@ -332,9 +334,11 @@ private:
 	void i8088_mem(address_map &map) ATTR_COLD;
 	void i8085_mem(address_map &map) ATTR_COLD;
 
+	address_space_config m_sysbus_config;
+	memory_access<24, 0, 0, ENDIANNESS_LITTLE>::specific m_sysbus;
+
 	required_device<i8088_cpu_device> m_maincpu;
 	required_device<i8085a_cpu_device> m_sec_cpu;
-	required_device<address_map_bank_device> m_sysbus;
 	memory_view m_rom_view;
 	required_shared_ptr<u8> m_ram;
 	required_region_ptr<u8> m_memdec;
@@ -382,6 +386,7 @@ private:
 
 void z100_state::machine_start()
 {
+	space(AS_PROGRAM).specific(m_sysbus);
 
 	u32 parity_size = m_ram.bytes() / 32;
 
@@ -421,24 +426,29 @@ void z100_state::video_start()
 	m_vidint_enable = false;
 }
 
+device_memory_interface::space_config_vector z100_state::memory_space_config() const
+{
+	return space_config_vector{ std::make_pair(AS_PROGRAM, &m_sysbus_config) };
+}
+
 u8 z100_state::i8088_mem_r(offs_t offset)
 {
-	return m_sysbus->read8(BIT(m_high_addr, 4, 4) << 20 | offset);
+	return m_sysbus.read_byte(BIT(m_high_addr, 4, 4) << 20 | offset);
 }
 
 void z100_state::i8088_mem_w(offs_t offset, u8 data)
 {
-	m_sysbus->write8(BIT(m_high_addr, 4, 4) << 20 | offset, data);
+	m_sysbus.write_byte(BIT(m_high_addr, 4, 4) << 20 | offset, data);
 }
 
 u8 z100_state::i8085_mem_r(offs_t offset)
 {
-	return m_sysbus->read8(m_high_addr << 16 | offset);
+	return m_sysbus.read_byte(m_high_addr << 16 | offset);
 }
 
 void z100_state::i8085_mem_w(offs_t offset, u8 data)
 {
-	m_sysbus->write8(m_high_addr << 16 | offset, data);
+	m_sysbus.write_byte(m_high_addr << 16 | offset, data);
 }
 
 offs_t z100_state::ram_map(offs_t offset) const
@@ -481,6 +491,8 @@ void z100_state::ram_w(offs_t offset, u8 data)
 void z100_state::memory_ctrl_w(u8 data)
 {
 	// 7654 3210
+	// xx-- ---- -> not stored: the latch (U176) only holds D5-D0, though the software defines bit 6 as
+	//              "0 = disable parity error flag" (ZMCLPF)
 	// --x- ---- -> 0 = disable parity checking and clear the parity error
 	// ---x ---- -> 0 = force the parity bits to zero
 	// ---- xx-- -> ROM: 0 = all reads, 1 = top of every 64K, 2 = top of the first 1M, 3 = disabled
@@ -698,20 +710,20 @@ bool z100_state::fdc_wait()
 	return true;
 }
 
-u8 z100_state::fdc_r(offs_t offset)
+u8 z100_state::fdc_data_r()
 {
-	if (offset == 3 && !machine().side_effects_disabled() && fdc_wait())
+	if (!machine().side_effects_disabled() && fdc_wait())
 		return 0xff;
 
-	return m_fdc->read(offset);
+	return m_fdc->data_r();
 }
 
-void z100_state::fdc_w(offs_t offset, u8 data)
+void z100_state::fdc_data_w(u8 data)
 {
-	if (offset == 3 && fdc_wait())
+	if (fdc_wait())
 		return;
 
-	m_fdc->write(offset, data);
+	m_fdc->data_w(data);
 }
 
 void z100_state::floppy_ctrl_w(u8 data)
@@ -842,7 +854,8 @@ void z100_state::z100_io(address_map &map)
 //  map(0xa4, 0xa7) gateway (reserved)
 //  map(0xac, 0xad) Z-217 secondary disk controller (winchester)
 //  map(0xae, 0xaf) Z-217 primary disk controller (winchester)
-	map(0xb0, 0xb3).rw(FUNC(z100_state::fdc_r), FUNC(z100_state::fdc_w)); // Z-207 primary disk controller
+	map(0xb0, 0xb2).rw(m_fdc, FUNC(fd1797_device::read), FUNC(fd1797_device::write)); // Z-207 primary disk controller
+	map(0xb3, 0xb3).rw(FUNC(z100_state::fdc_data_r), FUNC(z100_state::fdc_data_w));
 	map(0xb4, 0xb4).w(FUNC(z100_state::floppy_ctrl_w));
 	map(0xb5, 0xb5).r(FUNC(z100_state::floppy_status_r));
 //  z-207 secondary disk controller (wd1797)
@@ -1054,7 +1067,7 @@ u8 z100_state::get_slave_ack(offs_t offset)
 
 	if (offset == 7) // IRQ = 7
 	{
-		LOGINTR("%s: m_pics->acknowledge()\n", FUNCNAME, offset);
+		LOGINTR("%s: m_pics->acknowledge()\n", FUNCNAME);
 
 		return m_pics->acknowledge();
 	}
@@ -1135,8 +1148,6 @@ void z100_state::z100(machine_config &config)
 	m_sec_cpu->set_addrmap(AS_PROGRAM, &z100_state::i8085_mem);
 	m_sec_cpu->set_addrmap(AS_IO, &z100_state::z100_io);
 	m_sec_cpu->in_inta_func().set(m_picm, FUNC(pic8259_device::acknowledge));
-
-	ADDRESS_MAP_BANK(config, m_sysbus).set_map(&z100_state::sysbus_mem).set_options(ENDIANNESS_LITTLE, 8, 24);
 
 	I8041A(config, m_kbdc, 6_MHz_XTAL);
 	m_kbdc->p1_in_cb().set(FUNC(z100_state::kbd_rows_r));
