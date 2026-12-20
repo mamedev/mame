@@ -237,18 +237,17 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("waixing_e",        NES_WAIXING_E);
 	device.option_add_internal("xianfeng",         NES_XIANFENG);
 	device.option_add_internal("waixing_fs309",    NES_WAIXING_FS309);
-	device.option_add_internal("waixing_g",        NES_WAIXING_G);
 	device.option_add_internal("waixing_h",        NES_WAIXING_H);
 	device.option_add_internal("waixing_j",        NES_WAIXING_J);
 	device.option_add_internal("waixing_sgzlz",    NES_WAIXING_SGZLZ);
-	device.option_add_internal("waixing_sec",      NES_WAIXING_SEC);
+	device.option_add_internal("waixing_t9552",    NES_WAIXING_T9552);
 	device.option_add_internal("cy2000_3",         NES_YANCHENG_CY2000_3);
 	device.option_add_internal("cy2000_3_ee",      NES_YANCHENG_CY2000_3_EE);
 	device.option_add_internal("yc0309",           NES_YANCHENG_YC0309);
 	device.option_add_internal("yc0309_ee",        NES_YANCHENG_YC0309_EE);
 	device.option_add_internal("waixing_wxzs",     NES_WAIXING_WXZS);
 	device.option_add_internal("waixing_wxzs2",    NES_WAIXING_WXZS2);
-	device.option_add_internal("waixing_dq8",      NES_WAIXING_DQ8);
+	device.option_add_internal("waixing_fw01",     NES_WAIXING_FW01);
 	device.option_add_internal("waixing_sh2",      NES_WAIXING_SH2);
 	device.option_add_internal("fs304",            NES_WAIXING_FS304);  // used in Zelda 3 by Waixing
 	device.option_add_internal("waixing_fs005",    NES_WAIXING_FS005);
@@ -373,6 +372,7 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("tf1201",           NES_TF1201);
 	device.option_add_internal("th21311",          NES_TH21311);
 	device.option_add_internal("waixing_sgz",      NES_WAIXING_SGZ);
+	device.option_add_internal("waixing_fs306",    NES_WAIXING_FS306);
 // misc multigame cart boards
 	device.option_add_internal("benshieng",        NES_BENSHIENG);
 	device.option_add_internal("action52",         NES_ACTION52);

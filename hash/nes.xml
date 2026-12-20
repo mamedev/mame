@@ -56534,8 +56534,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1004"/>
 		<info name="alt_title" value="超級大富翁"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="bmc_1200in1" />
-			<feature name="pcb" value="BMC-1200IN1" /> <!-- header says mapper 227, probably variant -->
+			<feature name="slot" value="waixing_fw01" />
+			<feature name="pcb" value="WAIXING-FW01" />
 			<dataarea name="prg" size="1048576">
 				<rom name="[es-1004] da fu weng (c).prg" size="1048576" crc="1898f423" sha1="86ba00549a7c05938d291cdf359169bcbfc82caf" offset="00000" status="baddump" />
 			</dataarea>
@@ -56671,20 +56671,24 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		</part>
 	</software>
 
-	<software name="sanshilj">
-		<description>San Shi Liu Ji (China, decrypted SmyNES)</description>
+	<software name="sanshilj" supported="partial">
+		<description>San Shi Liu Ji (China)</description>
 		<year>19??</year>
 		<publisher>Waixing</publisher>
 		<info name="serial" value="ES-1008"/>
 		<info name="alt_title" value="三十六计"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sec" />
-			<feature name="pcb" value="WAIXING-SEC" />
+			<feature name="slot" value="waixing_t9552" />
+			<feature name="pcb" value="WAIXING-T9552" />
+			<!-- OLDER DUMP HAD PRG/CHR CHUNKS IN WRONG ORDER TO BYPASS T9552 SECURITY CHIP
+			CHR: crc="3986eee0" sha1="f42daf681c5fa1ca753e6e913c55b489f648ffbb"
+			PRG: crc="c4372b5a" sha1="2d6b77733cada368aab5ad27340e403cba222b52"
+			-->
 			<dataarea name="chr" size="262144">
-				<rom name="san shi liu ji (as) [decrypted].chr" size="262144" crc="3986eee0" sha1="f42daf681c5fa1ca753e6e913c55b489f648ffbb" offset="00000" status="baddump" />
+				<rom name="san shi liu ji (as).chr" size="262144" crc="43b189c3" sha1="b829ff831b4dd7a9363d4ee631c52f1081fb1e90" offset="00000" status="baddump" />
 			</dataarea>
 			<dataarea name="prg" size="262144">
-				<rom name="san shi liu ji (as) [decrypted].prg" size="262144" crc="c4372b5a" sha1="2d6b77733cada368aab5ad27340e403cba222b52" offset="00000" status="baddump" />
+				<rom name="san shi liu ji (as).prg" size="262144" crc="032d7c8e" sha1="8a9fcc723019916996d3a4accfbe116ef3962023" offset="00000" status="baddump" />
 			</dataarea>
 		</part>
 	</software>
@@ -56900,19 +56904,23 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 	</software>
 
 	<software name="duobaoxy">
-		<description>Duó Bǎo Xiǎo Yīngháo - Guāngmíng Yǔ Hēi'àn Chuánshuō (China, decrypted SmyNES)</description>
+		<description>Duó Bǎo Xiǎo Yīngháo - Guāngmíng Yǔ Hēi'àn Chuánshuō (China)</description>
 		<year>1996</year>
 		<publisher>Waixing</publisher>
 		<info name="serial" value="ES-1021"/>
 		<info name="alt_title" value="夺宝小英豪 光明與黑暗傳說"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sec" />
-			<feature name="pcb" value="WAIXING-SEC" />
+			<feature name="slot" value="waixing_t9552" />
+			<feature name="pcb" value="WAIXING-T9552" />
+			<!-- OLDER DUMP HAD PRG/CHR CHUNKS IN WRONG ORDER TO BYPASS T9552 SECURITY CHIP
+			CHR: crc="a9a2e7ab" sha1="5ad8181f7d05bb0faf7fd2fd03b6fdc2b4843948"
+			PRG: crc="a98f1b42" sha1="c5039f774198443e9d0ef452b59ff63f3ec50cce"
+			-->
 			<dataarea name="chr" size="262144">
-				<rom name="duo bao xiao ying hao - guang ming yu an hei chuan shuo (as) [decrypted].chr" size="262144" crc="a9a2e7ab" sha1="5ad8181f7d05bb0faf7fd2fd03b6fdc2b4843948" offset="00000" status="baddump" />
+				<rom name="duo bao xiao ying hao - guang ming yu an hei chuan shuo (as).chr" size="262144" crc="17edb80f" sha1="f27da5077640572c1de98d5d88a807a5cb102676" offset="00000" status="baddump" />
 			</dataarea>
 			<dataarea name="prg" size="262144">
-				<rom name="duo bao xiao ying hao - guang ming yu an hei chuan shuo (as) [decrypted].prg" size="262144" crc="a98f1b42" sha1="c5039f774198443e9d0ef452b59ff63f3ec50cce" offset="00000" status="baddump" />
+				<rom name="duo bao xiao ying hao - guang ming yu an hei chuan shuo (as).prg" size="262144" crc="d03df591" sha1="3be265b14e571f06f2603c3b598d0eb86bb73ef2" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k WRAM on cartridge, battery backed up -->
 			<dataarea name="bwram" size="8192">
@@ -56922,14 +56930,13 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 	</software>
 
 	<software name="duobaoxya" cloneof="duobaoxy">
-		<description>Duó Bǎo Xiǎo Yīngháo - Guāngmíng Yǔ Hēi'àn Chuánshuō (China)</description>
+		<description>Duó Bǎo Xiǎo Yīngháo - Guāngmíng Yǔ Hēi'àn Chuánshuō (China, hacked to run on Tx-ROM)</description>
 		<year>1996</year>
 		<publisher>Waixing</publisher>
 		<info name="serial" value="ES-1021"/>
 		<info name="alt_title" value="夺宝小英豪 光明與黑暗傳說"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sec" />
-			<feature name="pcb" value="WAIXING-SEC" />
+			<feature name="slot" value="txrom" />
 			<dataarea name="chr" size="262144">
 				<rom name="duo bao xiao ying hao - guang ming yu an hei chuan shuo (ch) [a1].chr" size="262144" crc="17edb80f" sha1="f27da5077640572c1de98d5d88a807a5cb102676" offset="00000" status="baddump" />
 			</dataarea>
@@ -57026,8 +57033,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1025"/>
 		<info name="alt_title" value="决战太平洋"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="bmc_1200in1" />
-			<feature name="pcb" value="BMC-1200IN1" />
+			<feature name="slot" value="waixing_fw01" />
+			<feature name="pcb" value="WAIXING-FW01" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="prg" size="524288">
 				<rom name="[es-1025] zheng jiu shi ji (c).prg" size="524288" crc="4b33aa32" sha1="0106993db0540201a7f1f75729f807927edbfb60" offset="00000" status="baddump" />
@@ -57042,19 +57049,23 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 	</software>
 
 	<software name="shuihuzh">
-		<description>Shui Hu Zhuan (China, decrypted SmyNES)</description>
+		<description>Shui Hu Zhuan (China)</description>
 		<year>19??</year>
 		<publisher>Waixing</publisher>
 		<info name="serial" value="ES-1030"/>
 		<info name="alt_title" value="水浒传"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sec" />
-			<feature name="pcb" value="WAIXING-SEC" />
+			<feature name="slot" value="waixing_t9552" />
+			<feature name="pcb" value="WAIXING-T9552" />
+			<!-- OLDER DUMP HAD PRG/CHR CHUNKS IN WRONG ORDER TO BYPASS T9552 SECURITY CHIP
+			CHR: crc="8043f13b" sha1="ee7e7ae3899b022262bdd3eafba21decedbfd715"
+			PRG: crc="024a0f5f" sha1="12afcc2fed62cd8b33197d2c63ce6a607ec871c7"
+			-->
 			<dataarea name="chr" size="262144">
-				<rom name="shui hu zhuan (as) [decrypted].chr" size="262144" crc="8043f13b" sha1="ee7e7ae3899b022262bdd3eafba21decedbfd715" offset="00000" status="baddump" />
+				<rom name="shui hu zhuan (as).chr" size="262144" crc="62380b16" sha1="988620b529d875e0a356b4f6fd24dfc0c05dc31c" offset="00000" status="baddump" />
 			</dataarea>
 			<dataarea name="prg" size="262144">
-				<rom name="shui hu zhuan (as) [decrypted].prg" size="262144" crc="024a0f5f" sha1="12afcc2fed62cd8b33197d2c63ce6a607ec871c7" offset="00000" status="baddump" />
+				<rom name="shui hu zhuan (as).prg" size="262144" crc="73f9dd2d" sha1="b43ccccadf42b10756449de428a03fdd544894b5" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k WRAM on cartridge, battery backed up -->
 			<dataarea name="bwram" size="8192">
@@ -57064,13 +57075,12 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 	</software>
 
 	<software name="shuihuzha" cloneof="shuihuzh">
-		<description>Shui Hu Zhuan (China)</description>
+		<description>Shui Hu Zhuan (China, hacked to run on Tx-ROM)</description>
 		<year>19??</year>
 		<publisher>Waixing</publisher>
 		<info name="serial" value="ES-1030"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sec" />
-			<feature name="pcb" value="WAIXING-SEC" />
+			<feature name="slot" value="txrom" />
 			<dataarea name="chr" size="262144">
 				<rom name="shui hu zhuan (ch) [a1].chr" size="262144" crc="62380b16" sha1="988620b529d875e0a356b4f6fd24dfc0c05dc31c" offset="00000" status="baddump" />
 			</dataarea>
@@ -57286,7 +57296,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1047"/>
 		<info name="alt_title" value="勇者斗恶龙Ⅳ"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_g" />
+			<feature name="slot" value="txrom" />
 			<feature name="pcb" value="WAIXING-G" />
 			<dataarea name="prg" size="262144">
 				<rom name="dragon quest (j) [p1] [decrypted].prg" size="262144" crc="d78638ec" sha1="97074c63fb4b442a304c08026793b30aa57baac5" offset="00000" status="baddump" />
@@ -57675,8 +57685,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1071"/>
 		<info name="alt_title" value="三侠五义"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="bmc_1200in1" />
-			<feature name="pcb" value="BMC-1200IN1" />
+			<feature name="slot" value="waixing_fw01" />
+			<feature name="pcb" value="WAIXING-FW01" />
 			<dataarea name="prg" size="1048576">
 				<rom name="[es-1071] san xia wu yi (c) (alt).prg" size="1048576" crc="a76b8d4f" sha1="fb44a1cc74c062dd928d2d811d58517827e420c3" offset="00000" status="baddump" />
 			</dataarea>
@@ -57760,8 +57770,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1077"/>
 		<info name="alt_title" value="勇者斗恶龙Ⅷ"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_dq8" />
-			<feature name="pcb" value="WAIXING-DQ8" />
+			<feature name="slot" value="waixing_fw01" />
+			<feature name="pcb" value="WAIXING-FW01" />
 			<dataarea name="prg" size="524288">
 				<rom name="dragon quest viii (es-1077) (ch).prg" size="524288" crc="30f9bb46" sha1="5d9d519b84e245891928f3482a42a071e4402b6c" offset="00000" status="baddump" />
 			</dataarea>
@@ -57781,7 +57791,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1078"/>
 		<info name="alt_title" value="格兰蒂亚"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="bmc_1200in1" />
+			<feature name="slot" value="waixing_fw01" />
+			<feature name="pcb" value="WAIXING-FW01" />
 			<dataarea name="prg" size="1048576">
 				<rom name="[es-1078] ge lan di ya (c).prg" size="1048576" crc="d176696b" sha1="2da44453b8276e5c2906c358cbb0f14e694f5125" offset="00000" status="baddump" />
 			</dataarea>
@@ -57800,7 +57811,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<publisher>CoolBoy</publisher>
 		<info name="alt_title" value="格兰蒂亚"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="bmc_1200in1" />
+			<feature name="slot" value="waixing_fw01" />
+			<feature name="pcb" value="WAIXING-FW01" />
 			<dataarea name="prg" size="1048576">
 				<rom name="[cb] ge lan di ya (c).prg" size="1048576" crc="60b892cc" sha1="a7398436a77953a17f14fdf06422875c72fb9e76" offset="00000" status="baddump" />
 			</dataarea>
@@ -58569,6 +58581,29 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 	</software>
 
 
+	<software name="bwddl" cloneof="sango2ht" supported="partial">
+		<description>Bawang de Dalu - Zhongwen Jiaqiang Ban (China)</description>
+		<year>19??</year>
+		<publisher>CoolBoy</publisher>
+		<info name="alt_title" value="覇王的大陸 - 中文加强版"/>
+		<part name="cart" interface="nes_cart">
+			<feature name="slot" value="waixing_fs306" />
+			<feature name="pcb" value="WAIXING-FS306" />
+			<dataarea name="chr" size="524288">
+				<rom name="bawang de dalu - zhongwen jiaqiang ban (china) (pirate).chr" size="524288" crc="e420eb16" sha1="16d6d56a7581c2f08b00590734bd7c5d4e9694d2" offset="00000" status="baddump" />
+			</dataarea>
+			<dataarea name="prg" size="262144">
+				<rom name="bawang de dalu - zhongwen jiaqiang ban (china) (pirate).prg" size="262144" crc="54d0245e" sha1="69cb4f78efa356f991f2e4690da990b5f435a79b" offset="00000" status="baddump" />
+			</dataarea>
+			<!-- 2k VRAM on cartridge -->
+			<dataarea name="vram" size="2048" />
+			<!-- 8k WRAM on cartridge, battery backed up -->
+			<dataarea name="bwram" size="8192">
+				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
+			</dataarea>
+		</part>
+	</software>
+
 <!-- Shenzhen Jncota -->
 <!-- Some of these partially work with mapper 4, 74, 227 or 240, but we need to figure out the proper behavior! -->
 
@@ -58692,7 +58727,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="KT-1007"/>
 		<info name="alt_title" value="香帅传奇"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="bmc_1200in1" /> <!-- mapper 227 is supposedly correct -->
+			<feature name="slot" value="waixing_fw01" />
+			<feature name="pcb" value="WAIXING-FW01" />
 			<dataarea name="prg" size="1048576">
 				<rom name="[kt-1007] xiang shuai chuan qi (c).prg" size="1048576" crc="f41f61d9" sha1="c5498e1778e88895a7b34b92c24f18b36d12b9eb" offset="00000" status="baddump" />
 			</dataarea>
@@ -60240,8 +60276,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="NJ072"/>
 		<info name="alt_title" value="(塞尔达) 封印岛 ~ (Zelda) Link's Awakening"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_g" />
-			<feature name="pcb" value="WAIXING-G" />
+			<feature name="slot" value="smd133" />
+			<feature name="smd133-addr" value="6K" />
 			<dataarea name="prg" size="524288">
 				<rom name="feng yin dao (nj072) (ch).prg" size="524288" crc="1fb4022d" sha1="b50c82a4018a7a361c471f8789c2d11fe1777a4b" offset="00000" status="baddump" />
 			</dataarea>
@@ -60261,8 +60297,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="NJ073"/>
 		<info name="alt_title" value="武林外传"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_g" />
-			<feature name="pcb" value="WAIXING-G" />
+			<feature name="slot" value="smd133" />
+			<feature name="smd133-addr" value="6K" />
 			<dataarea name="prg" size="524288">
 				<rom name="wulin waizhuan (unl) (nanjing).prg" size="524288" crc="fc334c0c" sha1="46e283344b9e7ab4e2279031e30adf8774164be3" offset="00000" status="baddump" />
 			</dataarea>
@@ -60282,8 +60318,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="NJ074"/>
 		<info name="alt_title" value="异形 ~ Aliens vs. Predator"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_g" />
-			<feature name="pcb" value="WAIXING-G" />
+			<feature name="slot" value="smd133" />
+			<feature name="smd133-addr" value="6K" />
 			<dataarea name="prg" size="524288">
 				<rom name="yixing zhi taikong tanxianzhe (unl) (nanjing).prg" size="524288" crc="17d3759e" sha1="891dee588262e366101dce3212c482998a08d1bc" offset="00000" status="baddump" />
 			</dataarea>
@@ -61739,7 +61775,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<year>19??</year>
 		<publisher>Waixing</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_g" />
+			<feature name="slot" value="txrom" />
 			<feature name="pcb" value="WAIXING-G" />
 			<dataarea name="prg" size="131072">
 				<rom name="dong fang de chuan shuo - the hyrule fantasy (as) [decrypted].prg" size="131072" crc="b5766659" sha1="f1d4b6f60ea92d86d6f15944148dff0d1dd60c07" offset="00000" status="baddump" />
@@ -61949,7 +61985,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<publisher>Waixing</publisher>
 		<info name="alt_title" value="龙珠英雄"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_g" />
+			<feature name="slot" value="txrom" />
 			<feature name="pcb" value="WAIXING-G" />
 			<dataarea name="prg" size="262144">
 				<rom name="long zhu ying xiong (ch).prg" size="262144" crc="77efb5d9" sha1="6d082c627d6503d6701f5d79a5f15be3e86f2dbd" offset="00000" status="baddump" />
@@ -62510,7 +62546,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<publisher>Waixing</publisher>
 		<info name="alt_title" value="宇宙战将"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_g" />
+			<feature name="slot" value="txrom" />
 			<feature name="pcb" value="WAIXING-G" />
 			<dataarea name="prg" size="524288">
 				<rom name="yu zhou zhan jiang - space general (as) [decrypted].prg" size="524288" crc="f4445037" sha1="94dd48ae52684916ba9e3fc692a8af82a3ec6838" offset="00000" status="baddump" />
@@ -66124,8 +66160,8 @@ We don't include these hacks because they were not burned into real carts nor so
 		<publisher>HengGedianzi</publisher>
 		<info name="alt_title" value="塞外奇侠传"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_g" />
-			<feature name="pcb" value="WAIXING-G" />
+			<feature name="slot" value="smd133" />
+			<feature name="smd133-addr" value="6K" />
 			<dataarea name="prg" size="524288">
 				<rom name="sai wai qi xia zhuan (china) (unl).prg" size="524288" crc="7abf0aaf" sha1="7389f765d0dc0ccab68853d2a2384e571a644276" offset="00000" />
 			</dataarea>
@@ -67236,8 +67272,8 @@ from the NEStopia source, hence they would require confirmation. -->
 		<publisher>&lt;unknown&gt;</publisher>
 		<info name="alt_title" value="百万富翁"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="bmc_1200in1" />
-			<feature name="pcb" value="BMC-1200IN1" /> <!-- header says mapper 227, probably variant -->
+			<feature name="slot" value="waixing_fw01" />
+			<feature name="pcb" value="WAIXING-FW01" />
 			<dataarea name="prg" size="1048576">
 				<rom name="bai wan fu weng (c).prg" size="1048576" crc="1d6c6879" sha1="9549ee48ee8cb0cc769190c4dec2f75fa4589f5b" offset="00000" status="baddump" />
 			</dataarea>
@@ -67293,8 +67329,8 @@ from the NEStopia source, hence they would require confirmation. -->
 		<publisher>Waixing</publisher>
 		<info name="alt_title" value="生化危机"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="bmc_1200in1" />
-			<feature name="pcb" value="BMC-1200IN1" /> <!-- header says mapper 227, probably variant -->
+			<feature name="slot" value="waixing_fw01" />
+			<feature name="pcb" value="WAIXING-FW01" />
 			<dataarea name="prg" size="1048576">
 				<rom name="bio hazard (no-bug) (unl).prg" size="1048576" crc="2e27e0af" sha1="3703c3f28174d5544f10b8d5ab8aa6660f1c1b7d" offset="00000" status="baddump" />
 			</dataarea>
@@ -68259,13 +68295,17 @@ All musics were removed in this game.
 		<publisher>Waixing</publisher>
 		<info name="alt_title" value="封神榜格斗版 (Myth Struggle)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sec" />
-			<feature name="pcb" value="WAIXING-SEC" />
+			<feature name="slot" value="waixing_t9552" />
+			<feature name="pcb" value="WAIXING-T9552" />
+			<!-- OLDER DUMP HAD PRG/CHR CHUNKS IN WRONG ORDER TO BYPASS T9552 SECURITY CHIP
+			CHR: crc="667754c8" sha1="eed4aebe183d0cdf22bf3e3894aa8401f1006b21"
+			PRG: crc="2fae5d6f" sha1="3c5074afea77801a0201fea57e2abdee3a2870d3"
+			-->
 			<dataarea name="chr" size="262144">
-				<rom name="myth struggle (ch).chr" size="262144" crc="667754c8" sha1="eed4aebe183d0cdf22bf3e3894aa8401f1006b21" offset="00000" status="baddump" />
+				<rom name="myth struggle (ch).chr" size="262144" crc="6177917b" sha1="b438e47caf96a0e0e28e96113beb823311f31504" offset="00000" status="baddump" />
 			</dataarea>
 			<dataarea name="prg" size="262144">
-				<rom name="myth struggle (ch).prg" size="262144" crc="2fae5d6f" sha1="3c5074afea77801a0201fea57e2abdee3a2870d3" offset="00000" status="baddump" />
+				<rom name="myth struggle (ch).prg" size="262144" crc="641fe4a7" sha1="6974b8c244580d32a966e8d38b46bdbffc9d1b2a" offset="00000" status="baddump" />
 			</dataarea>
 		</part>
 	</software>
@@ -68960,8 +69000,8 @@ All musics were removed in this game.
 		<publisher>Waixing</publisher>
 		<info name="alt_title" value="外星战士"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs" />
-			<feature name="pcb" value="WAIXING-ZS" />
+			<feature name="slot" value="waixing_fw01" />
+			<feature name="pcb" value="WAIXING-FW01" />
 			<dataarea name="prg" size="524288">
 				<rom name="wai xing zhan shi (ch) [a1].prg" size="524288" crc="c0303aa3" sha1="04a483b692f834757a60e17a3f3cdeb44ed244ca" offset="00000" status="baddump" />
 			</dataarea>
@@ -68980,8 +69020,8 @@ All musics were removed in this game.
 		<publisher>Waixing</publisher>
 		<info name="alt_title" value="外星战士"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs" />
-			<feature name="pcb" value="WAIXING-ZS" />
+			<feature name="slot" value="waixing_fw01" />
+			<feature name="pcb" value="WAIXING-FW01" />
 			<dataarea name="prg" size="524288">
 				<rom name="wai xing zhan shi (ch).prg" size="524288" crc="a63c6793" sha1="9bdff9a19265d84979f43f0f6e925a735ddeb38b" offset="00000" status="baddump" />
 			</dataarea>
