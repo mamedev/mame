@@ -6270,9 +6270,9 @@ INPUT_PORTS_END
 static INPUT_PORTS_START( goldpnew )
 
 	PORT_START("IN0-0") // $54 / $5c (mux 0x10)
-	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BET )    PORT_NAME("Bet")                      // swapped to $5f bit 3 at $d493 ($db09)
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BET )    PORT_NAME("Bet")                  // swapped to $5f bit 3 at $d493 ($db09)
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )   PORT_NAME("Books / Accounting")
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_BUTTON1 )       PORT_NAME("Left (Setup) / Auto Bet")  // cursor in setup and a sort of autobet
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_D_UP )   PORT_NAME("D-UP / Left (Setup)")  // cursor in setup and a sort of autobet
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_DEAL )   PORT_NAME("Deal / Draw")
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_POKER_CANCEL )  PORT_NAME("Cancel")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -6281,8 +6281,8 @@ static INPUT_PORTS_START( goldpnew )
 
 	PORT_START("IN0-1") // $55 / $5d (mux 0x20)
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT ) PORT_NAME("Payout / Take Score")
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_START1 )        PORT_NAME("Start / Draw (Alt)")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT ) PORT_NAME("Payout")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_TAKE )   PORT_NAME("Take Score")
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_HIGH )   PORT_NAME("Big / Up (Setup)")
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_LOW )    PORT_NAME("Small / Down (Setup)")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -6376,6 +6376,11 @@ static INPUT_PORTS_START( goldpnew )
 	PORT_DIPNAME( 0x80, 0x80, "SW2-8" )         PORT_DIPLOCATION("SW2:8")
 	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+	PORT_START("JP1")  // $0844 bit 6 (PA6 polled at $deab)
+	PORT_DIPNAME( 0x40, 0x00, "Double Up Game" )  PORT_DIPLOCATION("JP1:1")
+	PORT_DIPSETTING(    0x00, "Enabled" )
+	PORT_DIPSETTING(    0x40, "Disabled" )
 INPUT_PORTS_END
 
 
@@ -7101,15 +7106,16 @@ void goldnpkr_state::kmhpan(machine_config &config)
 
 uint8_t goldnpkr_state::goldpnew_mux_port_r()
 {
+	uint8_t data = 0xff;
 	switch (m_mux_data & 0xf0)
 	{
-		case 0x10: return ioport("IN0-0")->read();
-		case 0x20: return ioport("IN0-1")->read();
-		case 0x40: return ioport("IN0-2")->read();
-		case 0x80: return ioport("IN0-3")->read();
-		case 0x00: return ioport("IN0-0")->read() & ioport("IN0-1")->read() & ioport("IN0-2")->read() & ioport("IN0-3")->read();
+		case 0x10: data = ioport("IN0-0")->read(); break;
+		case 0x20: data = ioport("IN0-1")->read(); break;
+		case 0x40: data = ioport("IN0-2")->read(); break;
+		case 0x80: data = ioport("IN0-3")->read(); break;
+		case 0x00: data = ioport("IN0-0")->read() & ioport("IN0-1")->read() & ioport("IN0-2")->read() & ioport("IN0-3")->read(); break;
 	}
-	return 0xff;
+	return (data & 0x1f) | 0xa0 | (ioport("JP1")->read() & 0x40);
 }
 
 void goldnpkr_state::goldpnew(machine_config &config)
