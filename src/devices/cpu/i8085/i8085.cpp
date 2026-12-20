@@ -310,6 +310,7 @@ void i8085a_cpu_device::device_start()
 	m_trap_im_copy = 0;
 	m_sod_state = 1; // SOD will go low at reset
 	m_in_acknowledge = false;
+	m_io_wait = false;
 	m_ietemp = 0;
 
 	init_tables();
@@ -366,6 +367,7 @@ void i8085a_cpu_device::device_start()
 	save_item(NAME(m_trap_im_copy));
 	save_item(NAME(m_sod_state));
 	save_item(NAME(m_in_acknowledge));
+	save_item(NAME(m_io_wait));
 
 	set_icountptr(m_icount);
 }
@@ -384,6 +386,7 @@ void i8085a_cpu_device::device_reset()
 	m_after_ei = 0;
 	m_trap_pending = false;
 	m_trap_im_copy = 0;
+	m_io_wait = false;
 	set_inte(0);
 	set_sod(0);
 }
@@ -872,15 +875,16 @@ void i8085a_cpu_device::op_rst(u8 v)
 
 void i8085a_cpu_device::execute_run()
 {
-	// check for TRAPs before diving in (can't do others because of after_ei)
-	if (m_trap_pending || m_after_ei == 0)
+	// check for TRAPs before diving in (can't do others because of after_ei);
+	// interrupts aren't sampled while an I/O access is held
+	if (!m_io_wait && (m_trap_pending || m_after_ei == 0))
 		check_for_interrupts();
 
 	do
 	{
 		// the instruction after an EI does not take an interrupt, so
 		// we cannot check immediately; handle post-EI behavior here
-		if (m_after_ei != 0 && --m_after_ei == 0)
+		if (!m_io_wait && m_after_ei != 0 && --m_after_ei == 0)
 			check_for_interrupts();
 
 		m_in_acknowledge = false;
@@ -1483,8 +1487,10 @@ void i8085a_cpu_device::execute_one(int opcode)
 		case 0xd3: // OUT nn
 			set_status(0x10);
 			m_WZ.d = read_arg();
+			access_to_be_redone(); // discard a deferral left over from a memory access
 			m_io.write_byte(m_WZ.d, m_AF.b.h);
-			if (access_to_be_redone()) // the device wait-stated the cycle; restart
+			m_io_wait = access_to_be_redone();
+			if (m_io_wait) // the device wait-stated the cycle; restart
 				m_PC.w.l -= 2;
 			break;
 		case 0xd4: // CNC nnnn
@@ -1521,8 +1527,10 @@ void i8085a_cpu_device::execute_one(int opcode)
 		case 0xdb: // IN nn
 			set_status(0x42);
 			m_WZ.d = read_arg();
+			access_to_be_redone(); // discard a deferral left over from a memory access
 			m_WZ.b.l = m_io.read_byte(m_WZ.d);
-			if (access_to_be_redone()) // the device wait-stated the cycle; restart
+			m_io_wait = access_to_be_redone();
+			if (m_io_wait) // the device wait-stated the cycle; restart
 				m_PC.w.l -= 2;
 			else
 				m_AF.b.h = m_WZ.b.l;

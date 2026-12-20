@@ -113,6 +113,7 @@ protected:
 	u8 m_trap_im_copy;   // copy of IM register when TRAP was taken
 	u8 m_sod_state;      // state of the SOD line
 	bool m_in_acknowledge;
+	bool m_io_wait;      // a device is holding an IN or OUT; retry it before anything else
 
 	u8 m_ietemp;         // import/export temp space
 
