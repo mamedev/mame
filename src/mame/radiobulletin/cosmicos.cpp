@@ -2,9 +2,9 @@
 // copyright-holders:Curt Coder
 /*
 
-    COSMICOS (COsmac MIni COmputer System)
+    COSMICOS (COSmac MIni COmputer System)
 
-    http://retro.hansotten.nl/index.php?page=1802-cosmicos
+    http://retro.hansotten.nl/radio-bulletin/1802-cosmicos/
 
     Press G to start, and to enable the debugger (if -debug used).
     The video options include 8-digit LEDs, 2-digit LEDs, and CRT,
