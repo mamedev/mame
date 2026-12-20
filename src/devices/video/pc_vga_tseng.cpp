@@ -372,12 +372,9 @@ void tseng_vga_device::mem_w(offs_t offset, uint8_t data)
 		offset &= 0xffff;
 
 		if (BIT(vga.sequencer.data[4], 3))
-		{
 			svga_device::mem_linear_w(offset + bank * 0x10000, data);
-			return;
-		}
-
-		svga_device::unchained_mem_w(offset, bank * 0x40000, data);
+		else
+			svga_device::unchained_mem_w(offset, bank * 0x40000, data);
 		return;
 	}
 
