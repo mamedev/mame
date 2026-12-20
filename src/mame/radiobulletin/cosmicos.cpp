@@ -2,7 +2,7 @@
 // copyright-holders:Curt Coder
 /*
 
-    COSMICOS
+    COSMICOS (COsmac MIni COmputer System)
 
     http://retro.hansotten.nl/index.php?page=1802-cosmicos
 
@@ -716,4 +716,4 @@ ROM_END
 /* System Drivers */
 
 //    YEAR  NAME      PARENT  COMPAT  MACHINE   INPUT     CLASS           INIT        COMPANY           FULLNAME    FLAGS
-COMP( 1979, cosmicos, 0,      0,      cosmicos, cosmicos, cosmicos_state, empty_init, "Radio Bulletin", "Cosmicos", MACHINE_SUPPORTS_SAVE | MACHINE_IMPERFECT_GRAPHICS )
+COMP( 1979, cosmicos, 0,      0,      cosmicos, cosmicos, cosmicos_state, empty_init, "Radio Bulletin", "COSMICOS", MACHINE_SUPPORTS_SAVE | MACHINE_IMPERFECT_GRAPHICS )
