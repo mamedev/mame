@@ -43,7 +43,7 @@ Fanpage with technical details:
 http://www.baersch-online.de/tech1984.htm
 
 TODO:
-Coin sequencing (string and security sensors)
+Verify coin sensor order and timing against hardware
 Spinning discs (both position detection and layout)
 */
 
@@ -95,6 +95,8 @@ public:
 
 	void gse1(machine_config &config) ATTR_COLD;
 
+	INPUT_CHANGED_MEMBER(coin_inserted);
+
 protected:
 	virtual void machine_start() override ATTR_COLD;
 
@@ -127,6 +129,10 @@ private:
 
 	uint8_t m_adress = 0;
 	bool m_battery = false;
+	emu_timer *m_coin_timer = nullptr;
+	uint8_t m_coin_sensor = 0;
+
+	TIMER_CALLBACK_MEMBER(coin_step);
 
 	void mem_map(address_map &map) ATTR_COLD;
 	void io_map(address_map &map) ATTR_COLD;
@@ -148,6 +154,8 @@ private:
 
 void gse1_state::machine_start()
 {
+	m_coin_timer = timer_alloc(FUNC(gse1_state::coin_step), this);
+	save_item(NAME(m_coin_sensor));
 	save_item(NAME(m_adress));
 	save_item(NAME(m_battery));
 }
@@ -166,7 +174,7 @@ void gse1_state::io_map(address_map &map)
 	map(0x00, 0x03).rw(m_ctc2, FUNC(z80ctc_device::read), FUNC(z80ctc_device::write));
 	map(0x04, 0x07).rw(m_ctc1, FUNC(z80ctc_device::read), FUNC(z80ctc_device::write));
 	map(0x08, 0x0b).rw(m_pio2, FUNC(z80pio_device::read), FUNC(z80pio_device::write));
-	map(0x0c, 0x0f).rw(m_pio1, FUNC(z80pio_device::read_alt), FUNC(z80pio_device::write_alt));
+	map(0x0c, 0x0f).rw(m_pio1, FUNC(z80pio_device::read), FUNC(z80pio_device::write));
 	map(0x10, 0x13).w(FUNC(gse1_state::adresse_w)); //74C373/3
 	map(0x14, 0x17).w(FUNC(gse1_state::daten_w)); //74C373/2
 	map(0x18, 0x1b).r(FUNC(gse1_state::daten_r)); //74C373/1
@@ -263,11 +271,16 @@ uint8_t gse1_state::daten_r()
 
 	switch (m_adress & 0x07)
 	{
-		case 0x06:
-			data = m_io_t6->read();
+		// Corsar reads SW1:7 at $1f66, the service switch at $2206
+		// and the start button at $1fc6.
+		case 0x04:
+			data = (m_io_t6->read() << 5) | (m_io_t7->read() >> 3) | 0x01;
 			break;
-		case 0x07:
-			data = m_io_t7->read();
+		case 0x05:
+			data = m_io_t7->read() | 0xf0;
+			break;
+		case 0x06:
+			data = (m_io_t6->read() >> 3) | 0xe0;
 			break;
 		default:
 			if (!machine().side_effects_disabled())
@@ -279,12 +292,34 @@ uint8_t gse1_state::daten_r()
 }
 
 //PIO1
+INPUT_CHANGED_MEMBER(gse1_state::coin_inserted)
+{
+	if (newval && !m_coin_sensor)
+	{
+		// string barrier
+		m_coin_sensor = 0x04;
+		m_coin_timer->adjust(attotime::from_msec(20), field.mask());
+		m_pio1->port_a_write(pio1_pa_r());
+	}
+}
+
+TIMER_CALLBACK_MEMBER(gse1_state::coin_step)
+{
+	m_coin_sensor = param;
+	if (m_coin_sensor & 0xf0)
+	{
+		m_coin_timer->adjust(attotime::from_msec(40), 0x08);
+	}
+	else if (m_coin_sensor == 0x08)
+		m_coin_timer->adjust(attotime::from_msec(20), 0);
+
+	m_pio1->port_a_write(pio1_pa_r());
+}
+
 uint8_t gse1_state::pio1_pa_r()
 {
 	// Steckerleiste 15 - J15
-	// TODO: The coin sequencing is missing
-	// Specifically PA2 and/or PA3 have to be triggered shortly after a coin passes PA5-7
-	return m_io_coin->read();
+	return m_io_coin->read() & ~m_coin_sensor;
 }
 
 void gse1_state::pio1_pb_w(uint8_t data)
@@ -377,13 +412,13 @@ static INPUT_PORTS_START( gse1 )
 	PORT_START("COIN")
 	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_OTHER ) PORT_TOGGLE PORT_NAME("Level switch 10Pf") // Pegelschalter -,10
 	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_OTHER ) PORT_TOGGLE PORT_NAME("Level switch 1DM")  // Pegelschalter 1,-
-	// TODO: These next 2 light barriers are triggered by the falling coin.
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_OTHER ) PORT_NAME("String light barrier") // Fadenfalle-Lichtschranke
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_OTHER ) PORT_NAME("Safety light barrier") // Sicherheits-Lichtschranke
-	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_COIN1 ) // 5DM
-	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_COIN2 ) // 2DM
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_COIN3 ) // 1DM
-	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_COIN4 ) // 0.10 DM
+	PORT_BIT( 0xfc, IP_ACTIVE_LOW, IPT_UNUSED ) // Coin sensors
+
+	PORT_START("INSERT")
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_COIN1 ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(gse1_state::coin_inserted), 0) // 5DM
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_COIN2 ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(gse1_state::coin_inserted), 0) // 2DM
+	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_COIN3 ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(gse1_state::coin_inserted), 0) // 1DM
+	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_COIN4 ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(gse1_state::coin_inserted), 0) // 0.10 DM
 
 	PORT_START("T6")
 	PORT_DIPNAME( 0x01, 0x01, "Program start" ) PORT_DIPLOCATION("SW1:6") // Programmstart
