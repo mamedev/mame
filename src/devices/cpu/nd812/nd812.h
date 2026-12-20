@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <utility>
+
 class nd812_cpu_device : public cpu_device
 {
 public:
@@ -86,7 +88,7 @@ public:
 	void ext_examine();
 
 	// one access per peripheral control pulse (PCP0 to PCP3)
-	static constexpr offs_t io_address(u16 word, unsigned pulse) { return (offs_t(word & 07777) << 2) | pulse; }
+	static constexpr offs_t io_address(u16 word, unsigned pulse) { return (offs_t(word & WORD_MASK) << 2) | pulse; }
 
 protected:
 	// device_t implementation
@@ -113,6 +115,8 @@ private:
 	// memory cycle, in units of 0.125 us
 	static constexpr int CYCLE = 16;
 
+	static constexpr u16 WORD_MASK = 07777;
+
 	// instruction phases (MM 4.3.3)
 	enum : u8
 	{
@@ -126,21 +130,22 @@ private:
 	u16 read(u8 field, u16 addr)
 	{
 		m_ar = addr;
-		m_mr = m_program.read_word((offs_t(field) << 12) | addr) & 07777;
+		m_mr = m_program.read_word((offs_t(field) << 12) | addr) & WORD_MASK;
 		return m_mr;
 	}
 	void write(u8 field, u16 addr, u16 data)
 	{
 		m_ar = addr;
-		m_mr = data & 07777;
+		m_mr = data & WORD_MASK;
 		m_program.write_word((offs_t(field) << 12) | addr, m_mr);
 	}
 
 	u16 status() const;
-	static u16 add(u16 a, u16 b, bool carry_in, bool &carry_out);
+	static std::pair<u16, bool> add(u16 a, u16 b, bool carry_in); // returns sum and carry
+	static u16 &increment(u16 &reg, u16 n = 1) { return reg = (reg + n) & WORD_MASK; }
 	u8 return_field(u16 pointer, bool jump);
 	u16 relative_address() const;
-	void increment_pc() { m_pc = (m_pc + 1) & 07777; }
+	void increment_pc() { increment(m_pc); }
 	void skip() { increment_pc(); }
 
 	void decode();
@@ -233,7 +238,7 @@ private:
 	u16 m_burst_addr;
 	u16 m_status;
 	u16 m_sr;
-	s32 m_icount;
+	int m_icount;
 };
 
 // device type declaration

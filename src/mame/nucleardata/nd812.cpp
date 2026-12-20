@@ -11,6 +11,7 @@
 #include "emu.h"
 
 #include "cpu/nd812/nd812.h"
+#include "machine/nvram.h"
 
 
 namespace {
@@ -42,7 +43,7 @@ void nd812_state::machine_reset()
 
 void nd812_state::mem_map(address_map &map)
 {
-	map(000000, 037777).ram();
+	map(000000, 037777).ram().share("core");
 }
 
 static INPUT_PORTS_START(nd812)
@@ -52,6 +53,9 @@ void nd812_state::nd812(machine_config &config)
 {
 	ND812_CPU(config, m_maincpu, 8'000'000);
 	m_maincpu->set_addrmap(AS_PROGRAM, &nd812_state::mem_map);
+
+	// core memory keeps its contents with the power off
+	NVRAM(config, "core", nvram_device::DEFAULT_ALL_0);
 }
 
 ROM_START(nd812)

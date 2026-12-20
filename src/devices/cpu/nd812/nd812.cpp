@@ -26,6 +26,7 @@
 #include "nd812.h"
 #include "nd812dasm.h"
 
+#include <tuple>
 #include <utility>
 
 #define LOG_STOP (1U << 1)
@@ -102,27 +103,27 @@ void nd812_cpu_device::device_start()
 
 	set_icountptr(m_icount);
 
-	state_add(ND812_PC, "PC", m_pc).mask(07777).formatstr("%04O");
+	state_add(ND812_PC, "PC", m_pc).mask(WORD_MASK).formatstr("%04O");
 	state_add(STATE_GENPC, "GENPC", m_genpc).mask(037777).formatstr("%05O").callimport().callexport().noshow();
 	state_add(STATE_GENPCBASE, "CURPC", m_ppc).mask(037777).formatstr("%05O").callimport().noshow();
-	state_add(ND812_J, "J", m_j).mask(07777).formatstr("%04O");
-	state_add(ND812_K, "K", m_k).mask(07777).formatstr("%04O");
-	state_add(ND812_R, "R", m_r).mask(07777).formatstr("%04O");
-	state_add(ND812_S, "S", m_s).mask(07777).formatstr("%04O");
+	state_add(ND812_J, "J", m_j).mask(WORD_MASK).formatstr("%04O");
+	state_add(ND812_K, "K", m_k).mask(WORD_MASK).formatstr("%04O");
+	state_add(ND812_R, "R", m_r).mask(WORD_MASK).formatstr("%04O");
+	state_add(ND812_S, "S", m_s).mask(WORD_MASK).formatstr("%04O");
 	state_add(ND812_FLAG, "FLAG", m_flag);
 	state_add(ND812_OV, "OV", m_ov);
 	state_add(ND812_MF, "MF", m_mf).mask(3);
 	state_add(ND812_JPSF, "JPSF", m_jpsf).mask(3);
 	state_add(ND812_INTF, "INTF", m_intf).mask(3);
-	state_add(ND812_JPSA, "JPSA", m_jpsa).mask(07777).formatstr("%04O");
-	state_add(ND812_INTA, "INTA", m_inta).mask(07777).formatstr("%04O");
+	state_add(ND812_JPSA, "JPSA", m_jpsa).mask(WORD_MASK).formatstr("%04O");
+	state_add(ND812_INTA, "INTA", m_inta).mask(WORD_MASK).formatstr("%04O");
 	state_add(ND812_ENINT, "ENINT", m_enint);
 	state_add(ND812_LATCH, "LATCH", m_latch).mask(017).formatstr("%02O");
-	state_add(ND812_STATUS, "STATUS", m_status).mask(07777).formatstr("%04O").readonly().callexport();
-	state_add(ND812_IR, "IR", m_ir).mask(07777).formatstr("%04O");
-	state_add(ND812_SR, "SR", m_sr).mask(07777).formatstr("%04O").readonly().callexport();
-	state_add(ND812_AR, "AR", m_ar).mask(07777).formatstr("%04O");
-	state_add(ND812_MR, "MR", m_mr).mask(07777).formatstr("%04O");
+	state_add(ND812_STATUS, "STATUS", m_status).mask(WORD_MASK).formatstr("%04O").readonly().callexport();
+	state_add(ND812_IR, "IR", m_ir).mask(WORD_MASK).formatstr("%04O");
+	state_add(ND812_SR, "SR", m_sr).mask(WORD_MASK).formatstr("%04O").readonly().callexport();
+	state_add(ND812_AR, "AR", m_ar).mask(WORD_MASK).formatstr("%04O");
+	state_add(ND812_MR, "MR", m_mr).mask(WORD_MASK).formatstr("%04O");
 
 	save_item(NAME(m_j));
 	save_item(NAME(m_k));
@@ -191,12 +192,12 @@ void nd812_cpu_device::state_import(const device_state_entry &entry)
 	{
 	case STATE_GENPC:
 		m_mf = BIT(m_genpc, 12, 2);
-		m_pc = m_genpc & 07777;
+		m_pc = m_genpc & WORD_MASK;
 		break;
 
 	case STATE_GENPCBASE:
 		m_mf = BIT(m_ppc, 12, 2);
-		m_pc = m_ppc & 07777;
+		m_pc = m_ppc & WORD_MASK;
 		break;
 	}
 }
@@ -214,7 +215,7 @@ void nd812_cpu_device::state_export(const device_state_entry &entry)
 		break;
 
 	case ND812_SR:
-		m_sr = m_sr_callback() & 07777;
+		m_sr = m_sr_callback() & WORD_MASK;
 		break;
 	}
 }
@@ -290,11 +291,11 @@ void nd812_cpu_device::ext_load_pr(u16 data, u8 field, bool checksum)
 	if (m_run)
 		return;
 
-	m_pc = data & 07777;
+	m_pc = data & WORD_MASK;
 	m_mf = (field | m_mfsw_callback()) & 3;
 	read(m_mf, m_pc);
 	if (checksum)
-		m_j = (m_j + m_pc) & 07777;
+		increment(m_j, m_pc);
 }
 
 void nd812_cpu_device::ext_load_mr(u16 data, bool checksum)
@@ -303,9 +304,9 @@ void nd812_cpu_device::ext_load_mr(u16 data, bool checksum)
 		return;
 
 	write(m_mf, m_pc, data);
-	m_pc = (m_pc + 1) & 07777;
+	increment_pc();
 	if (checksum)
-		m_j = (m_j + data) & 07777;
+		increment(m_j, data);
 }
 
 void nd812_cpu_device::ext_examine()
@@ -314,7 +315,7 @@ void nd812_cpu_device::ext_examine()
 		return;
 
 	read(m_mf, m_pc);
-	m_pc = (m_pc + 1) & 07777;
+	increment_pc();
 }
 
 void nd812_cpu_device::stop()
@@ -333,11 +334,10 @@ u16 nd812_cpu_device::status() const
 	return (u16(m_flag) << 11) | (u16(m_ov) << 10) | (u16(m_jpsf) << 8) | (u16(m_intf) << 6) | (u16(m_latch) << 2) | m_mf;
 }
 
-u16 nd812_cpu_device::add(u16 a, u16 b, bool carry_in, bool &carry_out)
+std::pair<u16, bool> nd812_cpu_device::add(u16 a, u16 b, bool carry_in)
 {
 	const u16 sum = a + b + (carry_in ? 1 : 0);
-	carry_out = BIT(sum, 12);
-	return sum & 07777;
+	return std::make_pair(u16(sum & WORD_MASK), bool(BIT(sum, 12)));
 }
 
 // returns through 0000 and 7777 are disallowed (MM 4-288)
@@ -391,7 +391,7 @@ void nd812_cpu_device::operand(unsigned op, bool k, u8 field, u16 ea)
 	case 6: // DSZ
 	case 7: // ISZ
 		{
-			const u16 data = (read(field, ea) + (op == 6 ? 07777 : 1)) & 07777;
+			const u16 data = (read(field, ea) + (op == 6 ? 07777 : 1)) & WORD_MASK;
 			write(field, ea, data);
 			if (data == 0)
 				skip();
@@ -399,13 +399,15 @@ void nd812_cpu_device::operand(unsigned op, bool k, u8 field, u16 ea)
 		break;
 
 	case 8: // SBJ, TWSBJ, TWSBK
-		reg = add(reg, read(field, ea) ^ 07777, true, carry);
-		m_ov ^= !carry;
+		std::tie(reg, carry) = add(reg, read(field, ea) ^ WORD_MASK, true);
+		if (!carry)
+			m_ov = !m_ov;
 		break;
 
 	case 9: // ADJ, TWADJ, TWADK
-		reg = add(reg, read(field, ea), false, carry);
-		m_ov ^= carry;
+		std::tie(reg, carry) = add(reg, read(field, ea), false);
+		if (carry)
+			m_ov = !m_ov;
 		break;
 
 	case 10: // LDJ, TWLDJ, TWLDK
@@ -425,7 +427,7 @@ u16 nd812_cpu_device::relative_address() const
 	if (disp == 0)
 		return BIT(m_ir, 6) ? 07777 : 0;
 	else
-		return (BIT(m_ir, 6) ? m_ar - disp : m_ar + disp) & 07777;
+		return (BIT(m_ir, 6) ? (m_ar - disp) : (m_ar + disp)) & WORD_MASK;
 }
 
 void nd812_cpu_device::literal(u16 inst)
@@ -442,13 +444,15 @@ void nd812_cpu_device::literal(u16 inst)
 		break;
 
 	case 2: // ADDL
-		m_j = add(m_j, value, false, carry);
-		m_ov ^= carry;
+		std::tie(m_j, carry) = add(m_j, value, false);
+		if (carry)
+			m_ov = !m_ov;
 		break;
 
 	case 3: // SUBL
-		m_j = add(m_j, value ^ 07777, true, carry);
-		m_ov ^= !carry;
+		std::tie(m_j, carry) = add(m_j, value ^ WORD_MASK, true);
+		if (!carry)
+			m_ov = !m_ov;
 		break;
 	}
 }
@@ -543,7 +547,7 @@ void nd812_cpu_device::fetch_phase()
 
 	// the debugger may have changed PC or MF
 	m_ppc = (u16(m_mf) << 12) | m_pc;
-	m_ir = m_cache.read_word(m_ppc) & 07777;
+	m_ir = m_cache.read_word(m_ppc) & WORD_MASK;
 	m_ar = m_pc;
 	m_mr = m_ir;
 	decode();
@@ -564,11 +568,11 @@ void nd812_cpu_device::xct_fetch_phase()
 
 void nd812_cpu_device::second_word_phase()
 {
-	const u16 addr = (m_ar + 1) & 07777;
+	const u16 addr = (m_ar + 1) & WORD_MASK;
 	if (!m_xctff)
 		m_pc = addr;
 	const u16 word = read(m_mf, addr);
-	m_ir = (m_ir << 3) & 07777;
+	m_ir = (m_ir << 3) & WORD_MASK;
 	m_phase = PH_FETCH;
 
 	const unsigned op = BIT(m_ir, 8, 4);
@@ -620,7 +624,7 @@ void nd812_cpu_device::indirect_phase()
 	else if ((m_ir & 077) == 0)
 	{
 		const u16 pointer = relative_address();
-		ea = (read(m_mf, pointer) + 1) & 07777;
+		ea = (read(m_mf, pointer) + 1) & WORD_MASK;
 		write(m_mf, pointer, ea);
 		m_ar = ea;
 		m_field = m_mf;
@@ -679,7 +683,7 @@ void nd812_cpu_device::execute_phase()
 			m_jpsa = ea;
 		}
 		write(field, ea, m_pc);
-		m_pc = (ea + 1) & 07777;
+		m_pc = (ea + 1) & WORD_MASK;
 		break;
 
 	default:
@@ -696,31 +700,26 @@ void nd812_cpu_device::execute_phase()
 void nd812_cpu_device::multiply()
 {
 	const bool kom = BIT(m_k, 11);
-	bool carry = false;
 
 	m_r = m_j;
 	m_j = 0;
 	for (int count = 1; count <= 12; count++)
 	{
 		m_ov = false;
-		m_k = ((m_k << 1) | BIT(m_j, 11)) & 07777;
-		m_j = (m_j << 1) & 07777;
+		m_k = ((m_k << 1) | BIT(m_j, 11)) & WORD_MASK;
+		m_j = (m_j << 1) & WORD_MASK;
 		if (count < 12 && BIT(m_k, 11))
 		{
-			m_j = add(m_r, m_j, false, carry);
-			m_ov = carry;
+			std::tie(m_j, m_ov) = add(m_r, m_j, false);
 			if (m_ov)
-				m_k = (m_k + 1) & 07777;
+				increment(m_k);
 		}
 	}
 
 	if (kom)
-	{
-		m_k = add(m_r, m_k, false, carry);
-		m_ov = carry;
-	}
+		std::tie(m_k, m_ov) = add(m_r, m_k, false);
 	if (m_ov)
-		m_j = (m_j + 1) & 07777;
+		increment(m_j);
 
 	m_r = ((m_k & 1) << 11) | (m_j >> 1);
 	m_s = ((m_j & 1) << 11) | (m_k >> 1);
@@ -728,12 +727,9 @@ void nd812_cpu_device::multiply()
 
 void nd812_cpu_device::divide()
 {
-	bool carry;
-
 	m_ov = false;
-	add(m_r, m_k ^ 07777, false, carry);
 	m_s = m_k;
-	if (!carry)
+	if (!add(m_r, m_k ^ WORD_MASK, false).second)
 	{
 		m_ov = true;
 		return;
@@ -742,14 +738,16 @@ void nd812_cpu_device::divide()
 	for (int count = 1; count <= 12; count++)
 	{
 		m_ov = BIT(m_k, 11);
-		m_k = ((m_k << 1) | BIT(m_j, 11)) & 07777;
-		m_j = (m_j << 1) & 07777;
+		m_k = ((m_k << 1) | BIT(m_j, 11)) & WORD_MASK;
+		m_j = (m_j << 1) & WORD_MASK;
 
 		m_s = m_k;
-		m_k = add(m_k, (m_r ^ 07777) + 1, false, carry);
-		m_ov ^= carry;
+		bool carry;
+		std::tie(m_k, carry) = add(m_k, (m_r ^ WORD_MASK) + 1, false);
+		if (carry)
+			m_ov = !m_ov;
 		if (m_ov)
-			m_j = (m_j + 1) & 07777;
+			increment(m_j);
 		else
 			m_k = m_s;
 	}
@@ -783,13 +781,16 @@ void nd812_cpu_device::arithmetic(u16 inst)
 		ts = m_k;
 	}
 
+	u16 result;
 	bool carry;
-	u16 result = add(mx, subtract ? ts ^ 07777 : ts, subtract, carry);
-	m_ov ^= carry;
+	std::tie(result, carry) = add(mx, subtract ? (ts ^ WORD_MASK) : ts, subtract);
+	if (carry)
+		m_ov = !m_ov;
 	if (negate)
 	{
-		result = add(0, result ^ 07777, true, carry);
-		m_ov ^= carry;
+		std::tie(result, carry) = add(0, result ^ WORD_MASK, true);
+		if (carry)
+			m_ov = !m_ov;
 	}
 	if (subtract != negate)
 		m_ov = !m_ov;
@@ -816,7 +817,7 @@ void nd812_cpu_device::shift(u16 inst)
 		{
 			u16 &reg = BIT(inst, 7) ? m_k : m_j;
 			for (unsigned n = 0; n < count; n++)
-				reg = ((reg << 1) | (rotate ? BIT(reg, 11) : 0)) & 07777;
+				reg = ((reg << 1) | (rotate ? BIT(reg, 11) : 0)) & WORD_MASK;
 		}
 		break;
 
@@ -826,7 +827,7 @@ void nd812_cpu_device::shift(u16 inst)
 			for (unsigned n = 0; n < count; n++)
 				pair = ((pair << 1) | (rotate ? BIT(pair, 23) : 0)) & 077777777;
 			m_k = pair >> 12;
-			m_j = pair & 07777;
+			m_j = pair & WORD_MASK;
 		}
 		break;
 	}
@@ -881,7 +882,7 @@ void nd812_cpu_device::group1(u16 inst)
 		break;
 
 	case 01010: // LJSW
-		m_j = m_sr_callback() & 07777;
+		m_j = m_sr_callback() & WORD_MASK;
 		break;
 
 	case 01011: // LJST
@@ -1028,20 +1029,21 @@ void nd812_cpu_device::group2(u16 inst)
 		if (clear)
 			m_j = 0;
 		if (complement)
-			m_j ^= 07777;
+			m_j ^= WORD_MASK;
 		if (code == 4)
-			m_j = add(m_j, 0, true, carry_j);
+			std::tie(m_j, carry_j) = add(m_j, 0, true);
 	}
 	if (sel_k)
 	{
 		if (clear)
 			m_k = 0;
 		if (complement)
-			m_k ^= 07777;
+			m_k ^= WORD_MASK;
 		if (code == 4)
-			m_k = add(m_k, 0, true, carry_k);
+			std::tie(m_k, carry_k) = add(m_k, 0, true);
 	}
-	m_ov ^= carry_j != carry_k;
+	if (carry_j != carry_k)
+		m_ov = !m_ov;
 
 	if (skip_taken)
 		skip();
@@ -1085,7 +1087,7 @@ void nd812_cpu_device::io(u16 word)
 		{
 			u16 &reg = (control & EXTK) ? m_k : m_j;
 			if (control & DIN)
-				reg = m_io.read_word(address) & 07777;
+				reg = m_io.read_word(address) & WORD_MASK;
 			else
 				m_io.write_word(address, reg);
 		}
@@ -1129,33 +1131,33 @@ bool nd812_cpu_device::take_interrupt()
 	else
 		return false;
 
-	const u16 trap = standard_irq_callback(line, (u16(m_mf) << 12) | m_pc) & 07777;
+	const u16 trap = standard_irq_callback(line, (u16(m_mf) << 12) | m_pc) & WORD_MASK;
 	m_enint = false;
 	m_intf = m_mf;
 	m_mf = 0;
-	m_inta = (trap + 1) & 07777;
+	m_inta = (trap + 1) & WORD_MASK;
 	write(0, m_inta, m_pc);
-	m_pc = (trap + 2) & 07777;
+	m_pc = (trap + 2) & WORD_MASK;
 	m_icount -= CYCLE;
 	return true;
 }
 
 void nd812_cpu_device::cycle_steal()
 {
-	const u16 addr = m_burst ? m_burst_addr : (m_dma_address_callback() & 07777);
+	const u16 addr = m_burst ? m_burst_addr : (m_dma_address_callback() & WORD_MASK);
 	const u8 lines = m_dma_lines_callback();
 	const u8 field = BIT(lines, 4, 2);
 	u16 data;
 	if (lines & DMA_ALTER)
 	{
-		data = (read(field, addr) + ((lines & DMA_DIN) ? 1 : 07777)) & 07777;
+		data = (read(field, addr) + ((lines & DMA_DIN) ? 1 : 07777)) & WORD_MASK;
 		write(field, addr, data);
 		if (!data)
 			m_csmrz_callback(1);
 	}
 	else if (lines & DMA_DIN)
 	{
-		data = m_dma_data_in_callback() & 07777;
+		data = m_dma_data_in_callback() & WORD_MASK;
 		write(field, addr, data);
 	}
 	else
@@ -1170,7 +1172,7 @@ void nd812_cpu_device::cycle_steal()
 	if ((lines & DMA_ALTER) && !data)
 		m_csmrz_callback(0);
 
-	m_burst_addr = (addr + 1) & 07777;
+	m_burst_addr = (addr + 1) & WORD_MASK;
 	m_icount -= CYCLE;
 }
 
