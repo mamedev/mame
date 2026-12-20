@@ -1953,6 +1953,8 @@ project "residfp"
 		MAME_DIR .. "3rdparty/residfp/Integrator6581.h",
 		MAME_DIR .. "3rdparty/residfp/Integrator8580.cpp",
 		MAME_DIR .. "3rdparty/residfp/Integrator8580.h",
+		MAME_DIR .. "3rdparty/residfp/Limiter.h",
+		MAME_DIR .. "3rdparty/residfp/Noise.h",
 		MAME_DIR .. "3rdparty/residfp/OpAmp.cpp",
 		MAME_DIR .. "3rdparty/residfp/OpAmp.h",
 		MAME_DIR .. "3rdparty/residfp/SID.cpp",
@@ -1969,7 +1971,6 @@ project "residfp"
 		MAME_DIR .. "3rdparty/residfp/array.h",
 		MAME_DIR .. "3rdparty/residfp/siddefs-fp.h",
 		MAME_DIR .. "3rdparty/residfp/version.cc",
-		MAME_DIR .. "3rdparty/residfp/resample/Limiter.h",
 		MAME_DIR .. "3rdparty/residfp/resample/PassThrough.h",
 		MAME_DIR .. "3rdparty/residfp/resample/Resampler.h",
 		MAME_DIR .. "3rdparty/residfp/resample/SincResampler.cpp",
@@ -2176,29 +2177,5 @@ project "asmjit"
 		MAME_DIR .. "3rdparty/asmjit/asmjit/x86/x86operand.h",
 		MAME_DIR .. "3rdparty/asmjit/asmjit/x86/x86rapass.cpp",
 		MAME_DIR .. "3rdparty/asmjit/asmjit/x86/x86rapass_p.h",
-	}
-end
-
---------------------------------------------------
--- OpenH264 portable decoder (Hantro G1)
---------------------------------------------------
-if VIDEOS["HANTRO_G1"] then
-	project "openh264dec"
-	uuid "8812e9bd-a62e-49ce-a7f3-734080a2e19c"
-	kind "StaticLib"
-	defines { "MAME_H264_DECODE_ORDER" }
-	includedirs {
-		MAME_DIR .. "3rdparty/openh264/codec/api/wels",
-		MAME_DIR .. "3rdparty/openh264/codec/common/inc",
-		MAME_DIR .. "3rdparty/openh264/codec/decoder/core/inc",
-		MAME_DIR .. "3rdparty/openh264/codec/decoder/plus/inc",
-	}
-	configuration { "gmake or ninja or jcdb" }
-	buildoptions { "-Wno-error=implicit-fallthrough" }
-	configuration { }
-	files {
-		MAME_DIR .. "3rdparty/openh264/codec/common/src/*.cpp",
-		MAME_DIR .. "3rdparty/openh264/codec/decoder/core/src/*.cpp",
-		MAME_DIR .. "3rdparty/openh264/codec/decoder/plus/src/*.cpp",
 	}
 end

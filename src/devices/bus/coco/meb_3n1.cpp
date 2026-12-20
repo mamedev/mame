@@ -37,6 +37,7 @@ namespace
 		protected:
 			// device-level overrides
 			virtual void device_start() override ATTR_COLD;
+			virtual void device_reset() override ATTR_COLD;
 			virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 			virtual u8 meb_read(offs_t offset) override;
 			virtual void meb_write(offs_t offset, u8 data) override;
@@ -85,6 +86,16 @@ namespace
 	}
 
 	//-------------------------------------------------
+	//  device_reset - device-specific reset
+	//-------------------------------------------------
+
+	void disto_3n1_device::device_reset()
+	{
+		// STROBE is active low and idles high
+		m_centronics->write_strobe(1);
+	}
+
+	//-------------------------------------------------
 	//  device_add_mconfig - add device configuration
 	//-------------------------------------------------
 
@@ -101,7 +112,7 @@ namespace
 		rs232.dsr_handler().set(m_acia, FUNC(mos6551_device::write_dsr));
 		rs232.cts_handler().set(m_acia, FUNC(mos6551_device::write_cts));
 
- 		MSM6242(config, m_rtc,  XTAL(32'768));
+		MSM6242(config, m_rtc,  XTAL(32'768));
 		m_rtc->set_default_24h(false);
 
 		CENTRONICS(config, m_centronics, centronics_devices, "printer");
@@ -164,10 +175,10 @@ namespace
 				m_rtc_address = data;
 				break;
 
- 			case 0x02: /* FF52 */
+			case 0x02: /* FF52 */
 				m_latch->write(data);
-				m_centronics->write_strobe(1);
 				m_centronics->write_strobe(0);
+				m_centronics->write_strobe(1);
 				break;
 
 			case 0x03: /* FF53 */

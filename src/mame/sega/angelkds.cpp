@@ -23,12 +23,17 @@ for details on this encryption scheme
 /* notes / TODO:
 
 * Unknown Reads / Writes
-* Whats the PROM for? nothing important?
-  the progress sprite on the side of the screen re-appears at the bottom when you get
+* Whats the PROM for? Guru verified that removing it from the PCB causes sprites to be invisible
+  (so maybe sprite priority or enable)
+* the progress sprite on the side of the screen re-appears at the bottom when you get
   to the top, but the wrap-around is needed for other things, actual game bug?
 * Angel Kids service mode doesn't seem to work, did it ever?
 * Enable / disable tilemap bits might be wrong
 
+BTANB:
+angelkds: Start the emulation and watch the attract. When the kids get near to the top
+there is a small glitch in the vine for about 2 seconds. Guru verified on working board
+that it also happens on real hardware.
 */
 
 /* readme's
@@ -156,8 +161,8 @@ public:
 		m_gfxdecode(*this, "gfxdecode")
 	{ }
 
-	void angelkds(machine_config &config);
-	void spcpostn(machine_config &config);
+	void angelkds(machine_config &config) ATTR_COLD;
+	void spcpostn(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -861,7 +866,7 @@ ROM_START( angelkds )
 	ROM_LOAD( "epr-11438",  0x38000, 0x08000, CRC(d640f89e) SHA1(38fb67bcb2a3d1ad614fc62e42f22a66bc757137) )
 
 	ROM_REGION( 0x20, "proms", 0 )
-	ROM_LOAD( "63s081n.u5",   0x00,    0x20,    CRC(36b98627) SHA1(d2d54d92d1d47e7cc85104989ee421ce5d80a42a) )
+	ROM_LOAD( "63s081n.u5",   0x00,    0x20,    CRC(36b98627) SHA1(d2d54d92d1d47e7cc85104989ee421ce5d80a42a) ) // sprite priority or enable
 ROM_END
 
 ROM_START( spcpostn )
@@ -898,7 +903,7 @@ ROM_START( spcpostn )
 	ROM_LOAD( "epr-10129.08",  0x00000, 0x08000, CRC(a6f21023) SHA1(8d573446a2d3d3428409707d0c59b118d1463131) )
 
 	ROM_REGION( 0x20, "proms", 0 )
-	ROM_LOAD( "63s081n.u5",   0x00,    0x20,    CRC(36b98627) SHA1(d2d54d92d1d47e7cc85104989ee421ce5d80a42a) )
+	ROM_LOAD( "63s081n.u5",   0x00,    0x20,    CRC(36b98627) SHA1(d2d54d92d1d47e7cc85104989ee421ce5d80a42a) ) // sprite priority or enable
 ROM_END
 
 } // anonymous namespace

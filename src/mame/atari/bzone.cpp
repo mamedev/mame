@@ -12,8 +12,8 @@
 
     Known bugs:
         * None at this time on the Atari sets
-	
-	TODO:
+
+    TODO:
         * Desert Wars: AY-3-8910 clock and random number counter clock aren't verified
 
 ****************************************************************************

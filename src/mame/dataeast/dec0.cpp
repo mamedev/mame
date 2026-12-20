@@ -1562,7 +1562,7 @@ static INPUT_PORTS_START( midres2 )
 
 	// game reads positional buffers but discards the result and instead reads the rotation state from b3
 	// Press once for rotating clockwise, depress and press again for counterclockwise
-	// NB: this matches MD port B-1 control scheme
+	// NOTE: this matches megadriv:midres B-1 control scheme
 	PORT_MODIFY("INPUTS")
 	PORT_BIT( 0x0040, IP_ACTIVE_LOW, IPT_BUTTON3 ) PORT_NAME("P1 Rotation") PORT_PLAYER(1)
 	PORT_BIT( 0x4000, IP_ACTIVE_LOW, IPT_BUTTON3 ) PORT_NAME("P2 Rotation") PORT_PLAYER(2)

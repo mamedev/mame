@@ -67,10 +67,36 @@ nes_tf9_device::nes_tf9_device(const machine_config &mconfig, const char *tag, d
 
 nes_3dblock_device::nes_3dblock_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: nes_nrom_device(mconfig, NES_3DBLOCK, tag, owner, clock)
+	, m_pic(*this, "pic")
+	, m_address(0)
 {
 }
 
 
+
+void nes_3dblock_device::device_start()
+{
+	common_start();
+	save_item(NAME(m_address));
+
+	// the PIC samples the CPU bus and drives /IRQ for a few instructions: interleave at every PIC instruction
+	machine().scheduler().add_quantum(attotime::from_hz(clock() / 4), attotime::never);
+}
+
+void nes_3dblock_device::pcb_start(running_machine &machine, u8 *ciram_ptr, bool cart_mounted)
+{
+	nes_nrom_device::pcb_start(machine, ciram_ptr, cart_mounted);
+
+	// the PIC program comes from the pic16c54 data area of the software list
+	if (get_misc_rom_size())
+	{
+		memory_region *const region = memregion("pic");
+		memcpy(region->base(), get_misc_rom_base(), std::min<u32>(get_misc_rom_size(), region->bytes()));
+	}
+	else
+		logerror("PIC16C54 program missing\n");
+
+}
 
 
 /*-------------------------------------------------
@@ -159,12 +185,57 @@ void nes_tf9_device::write_h(offs_t offset, u8 data)
 
  Bootleg Board by RCM for 3-D Block
 
- Games: 3-D Block Hwang Shinwei version
+ Games: 3-D Block Hwang Shinwei version, Block Force
+
+ NROM with 8K CHR-RAM, plus a PIC16C54 clocked by M2.
 
  NES 2.0: mapper 355
 
- In MAME: Not supported.
-
- TODO: implement PIC16C54 protection
+ In MAME: Supported with the PIC program in the
+ pic16c54 data area of the software list, or in the
+ miscellaneous ROM of a NES 2.0 file.
 
  -------------------------------------------------*/
+
+// the PIC gets requests from the game at E180-E1FF
+u8 nes_3dblock_device::read_h(offs_t offset)
+{
+	if (!machine().side_effects_disabled())
+		m_address = 0x8000 | offset;
+	return hi_access_rom(offset);
+}
+
+// RA0 /IRQ (output), RA1 A6, RA2 A5, RA3 A4
+u8 nes_3dblock_device::pic_porta_r()
+{
+	return (bitswap<3>(m_address, 4, 5, 6) << 1) | 1;
+}
+
+void nes_3dblock_device::pic_porta_w(offs_t offset, u8 data, u8 mem_mask)
+{
+	set_irq_line((BIT(mem_mask, 0) && !BIT(data, 0)) ? ASSERT_LINE : CLEAR_LINE);
+}
+
+// RB0 A12, RB1 A7, RB2 A10, RB3 A11, RB4 A9, RB5 A8, RB6 A13, RB7 A14
+u8 nes_3dblock_device::pic_portb_r()
+{
+	return bitswap<8>(m_address, 14, 13, 8, 9, 11, 10, 7, 12);
+}
+
+void nes_3dblock_device::device_add_mconfig(machine_config &config)
+{
+	// clocked by M2: one instruction every four CPU cycles
+	PIC16C54(config, m_pic, DERIVED_CLOCK(1, 1));
+	m_pic->read_a().set(FUNC(nes_3dblock_device::pic_porta_r));
+	m_pic->write_a().set(FUNC(nes_3dblock_device::pic_porta_w));
+	m_pic->read_b().set(FUNC(nes_3dblock_device::pic_portb_r));
+}
+
+ROM_START( 3dblock_pic )
+	ROM_REGION16_LE( 0x400, "pic", ROMREGION_ERASE00 )
+ROM_END
+
+const tiny_rom_entry *nes_3dblock_device::device_rom_region() const
+{
+	return ROM_NAME( 3dblock_pic );
+}

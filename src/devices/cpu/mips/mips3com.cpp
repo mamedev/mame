@@ -36,15 +36,21 @@ void mips3_device::execute_set_input(int inputnum, int state)
 ***************************************************************************/
 
 /*-------------------------------------------------
-    mips3com_update_cycle_counting - update cycle
-    counts and the timers
+    mips3com_update_cycle_counting - re-time the
+    compare interrupt after a Count or Compare
+    write
 -------------------------------------------------*/
 
 void mips3_device::mips3com_update_cycle_counting()
 {
-	/* a Count write has to re-time an armed compare as well */
+	// Nothing else may call this, because the CPU can run a few cycles past a compare whose
+	// timer has not fired yet, and re-calculating it then would wait for Count to wrap
 	if (m_core->compare_armed || m_compare_int_timer->enabled())
 	{
+		// A Count write recalculates a pending compare, but first delivers one that is already due
+		if (!m_core->compare_armed && m_compare_int_timer->remaining().is_zero())
+			m_core->cpr[0][COP0_Cause] |= 0x8000;
+
 		uint32_t count = (total_cycles() - m_core->count_zero_time) / 2;
 		uint32_t compare = m_core->cpr[0][COP0_Compare];
 		uint32_t delta = compare - count;

@@ -1363,6 +1363,8 @@ void duart_channel::device_start()
 	m_uart = downcast<duart_base_device *>(owner());
 	m_ch = m_uart->get_ch(this);    // get our channel number
 
+	set_data_frame(1, 5, PARITY_EVEN, STOP_BITS_1);
+
 	save_item(NAME(CR));
 	save_item(NAME(CSR));
 	save_item(NAME(MR1));
@@ -1391,10 +1393,7 @@ void duart_channel::device_reset()
 	write_CR(0x30); // reset Tx
 	write_CR(0x40); // reset errors
 
-	set_data_frame(1, 8, PARITY_NONE, STOP_BITS_1);
-
 	tx_baud_rate = rx_baud_rate = 0;
-	CSR = 0;
 	m_tx_break = false;
 }
 
@@ -1458,7 +1457,8 @@ void duart_channel::tra_complete()
 	// per the datasheet the THR->shift transfer is where the TxRDY conditions
 	// are re-asserted, providing "one full character time of buffering".  If the
 	// THR is empty the transmitter is now idle, so set TxEMT (TxRDY is already
-	// set from the previous transfer).
+	// set from the previous transfer) -- unless the transmitter has been disabled,
+	// which resets TxRDY and TxEMT and keeps them reset.
 	//
 	// Asserting TxRDY here, at the transfer -- rather than in the idle branch --
 	// both prevents the transmitter from deadlocking when TxRDY would otherwise
@@ -1473,7 +1473,7 @@ void duart_channel::tra_complete()
 		SR |= STATUS_TRANSMITTER_READY;
 		update_interrupts();
 	}
-	else
+	else if (m_tx_enabled)
 	{
 		SR |= STATUS_TRANSMITTER_EMPTY;
 		update_interrupts();

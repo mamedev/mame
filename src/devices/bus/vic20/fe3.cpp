@@ -4,7 +4,7 @@
 
     Final Expansion v3 cartridge emulation
 
-	The SD2IEC on-board is implemented in src/devices/bus/cbmiec/sd2iec.cpp
+    The SD2IEC on-board is implemented in src/devices/bus/cbmiec/sd2iec.cpp
 
 **********************************************************************/
 

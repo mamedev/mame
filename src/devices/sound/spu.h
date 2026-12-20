@@ -167,7 +167,7 @@ protected:
 	void key_on(const int v);
 	void key_off(const int v);
 	bool update_envelope(const int v);
-	
+
 	uint16_t ram_read(uint32_t address);
 	void ram_write(uint32_t address, const uint16_t data);
 	uint16_t *packet_read(uint32_t address);

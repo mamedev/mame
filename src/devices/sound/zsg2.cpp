@@ -13,9 +13,9 @@ Properly working emulation by superctr
 Register map:
 000-5fe : Channel specific registers (48 channels)
           (high)   (low)
-   +000 : xxxxxxxx -------- : Start address (low)
+   +000 : xxxxxxxx -------- : Start address (low), current position when read during playback
    +000 : -------- xxxxxxxx :   Unknown register (usually cleared)
-   +002 : xxxxxxxx -------- : Address page
+   +002 : xxxxxxxx -------- : Address page, current address when read during playback
         : -------- xxxxxxxx : Start address (high)
    +004 : -------- -------- :   Unknown register (usually cleared)
    +006 : -----x-- -------- :   Unknown bit, always set
@@ -42,10 +42,10 @@ Register map:
 620     : Unknown register (usually 0x0128 is written)
 628     : Unknown register (usually 0x0066 is written)
 630     : Unknown register (usually 0x0001 is written)
-638     : ROM readback address low
-63a     : ROM readback address high
-63c     : ROM readback word low
-63e     : ROM readback word high
+638     : Sample memory byte address low
+63a     : Sample memory byte address high
+63c     : Sample memory data low
+63e     : Sample memory data high
 
 ---------------------------------------------------------
 
@@ -120,10 +120,21 @@ DEFINE_DEVICE_TYPE(ZSG2, zsg2_device, "zsg2", "ZOOM ZSG-2")
 zsg2_device::zsg2_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: device_t(mconfig, ZSG2, tag, owner, clock)
 	, device_sound_interface(mconfig, *this)
+	, device_memory_interface(mconfig, *this)
+	, m_sample_config("samples", ENDIANNESS_LITTLE, 32, 32) // byte address as taken by the host port
 	, m_mem_base(*this, DEVICE_SELF)
 	, m_read_address(0)
-	, m_ext_read_handler(*this, 0)
 {
+}
+
+//-------------------------------------------------
+//  memory_space_config - return a description of
+//  any address spaces owned by this device
+//-------------------------------------------------
+
+device_memory_interface::space_config_vector zsg2_device::memory_space_config() const
+{
+	return space_config_vector{ std::make_pair(0, &m_sample_config) };
 }
 
 //-------------------------------------------------
@@ -133,16 +144,20 @@ zsg2_device::zsg2_device(const machine_config &mconfig, const char *tag, device_
 void zsg2_device::device_start()
 {
 	memset(&m_chan, 0, sizeof(m_chan));
+	std::fill(std::begin(m_reg), std::end(m_reg), 0);
 
 	m_stream = stream_alloc(0, 4, clock() / 768);
 
-	m_mem_blocks = m_mem_base.length();
-	m_mem_copy = make_unique_clear<uint32_t[]>(m_mem_blocks);
-	m_full_samples = make_unique_clear<int16_t[]>(m_mem_blocks * 4 + 4); // +4 is for empty block
+	// the sample ROM is the default sample memory, reads beyond its end return 0
+	space(0).cache(m_cache);
+	if (!has_configured_map(0) && m_mem_base.found())
+	{
+		space(0).nop_read(0, space(0).addrmask());
+		space(0).install_rom(0, m_mem_base.bytes() - 1, m_mem_base.target());
+	}
 
 	// register for savestates
-	save_pointer(NAME(m_mem_copy), m_mem_blocks / sizeof(uint32_t));
-	save_pointer(NAME(m_full_samples), (m_mem_blocks * 4 + 4) / sizeof(int16_t));
+	save_item(NAME(m_reg));
 	save_item(NAME(m_read_address));
 
 	// Generate the output gain table. Assuming -1dB per step for now.
@@ -203,71 +218,35 @@ void zsg2_device::device_reset()
 		for (int reg = 0; reg < 0x10; reg++)
 			chan_w(ch, reg, 0);
 	m_sample_count = 0;
-
-#if 0
-	for (int i = 0; i < m_mem_blocks; i++)
-		prepare_samples(i);
-
-	FILE* f;
-
-	f = fopen("zoom_samples.bin","wb");
-	fwrite(m_mem_copy.get(),1,m_mem_blocks*4,f);
-	fclose(f);
-
-	f = fopen("zoom_samples.raw","wb");
-	fwrite(m_full_samples.get(),2,m_mem_blocks*4,f);
-	fclose(f);
-#endif
 }
 
 /******************************************************************************/
 
 uint32_t zsg2_device::read_memory(uint32_t offset)
 {
-	if (offset >= m_mem_blocks)
-		return 0;
-
-	if (m_ext_read_handler.isunset())
-		return m_mem_base[offset];
-
-	return m_ext_read_handler(offset);
-}
-
-int16_t *zsg2_device::prepare_samples(uint32_t offset)
-{
-	uint32_t block = read_memory(offset);
-
-	if (block == 0)
-		return &m_full_samples[m_mem_blocks]; // overflow or 0
-
-	if (block == m_mem_copy[offset])
-		return &m_full_samples[offset * 4]; // cached
-
-	m_mem_copy[offset] = block;
-	offset *= 4;
-
-	// decompress 32 bit block to 4 16-bit samples
-	// 42222222 51111111 60000000 ssss3333
-	m_full_samples[offset|0] = block >> 8 & 0x7f;
-	m_full_samples[offset|1] = block >> 16 & 0x7f;
-	m_full_samples[offset|2] = block >> 24 & 0x7f;
-	m_full_samples[offset|3] = (block >> (8+1) & 0x40) | (block >> (16+2) & 0x20) | (block >> (24+3) & 0x10) | (block & 0xf);
-
-	// sign-extend and shift
-	uint8_t shift = block >> 4 & 0xf;
-	for (int i = offset; i < (offset + 4); i++)
-	{
-		m_full_samples[i] <<= 9;
-		m_full_samples[i] >>= shift;
-	}
-
-	return &m_full_samples[offset];
+	return m_cache.read_dword(offset << 2);
 }
 
 // Fill the buffer with filtered samples
 void zsg2_device::filter_samples(zchan *ch)
 {
-	int16_t *raw_samples = prepare_samples(ch->page | ch->cur_pos);
+	// decompress 32 bit block to 4 16-bit samples
+	// 42222222 51111111 60000000 ssss3333
+	const uint32_t block = read_memory(ch->page | ch->cur_pos);
+	int16_t raw_samples[4];
+	raw_samples[0] = block >> 8 & 0x7f;
+	raw_samples[1] = block >> 16 & 0x7f;
+	raw_samples[2] = block >> 24 & 0x7f;
+	raw_samples[3] = (block >> (8+1) & 0x40) | (block >> (16+2) & 0x20) | (block >> (24+3) & 0x10) | (block & 0xf);
+
+	// sign-extend and shift
+	const uint8_t shift = block >> 4 & 0xf;
+	for (int i = 0; i < 4; i++)
+	{
+		raw_samples[i] <<= 9;
+		raw_samples[i] >>= shift;
+	}
+
 	ch->samples[0] = ch->samples[4]; // we want to remember the last sample
 
 	for (int i = 0; i < 4; i++)
@@ -466,8 +445,22 @@ void zsg2_device::chan_w(int ch, int reg, uint16_t data)
 
 uint16_t zsg2_device::chan_r(int ch, int reg)
 {
+	// Key-on primes the decoder one block before the start with a pending step.
+	// Report the start position even if the CPU reads before the first sample clock.
+	const uint32_t pos = m_chan[ch].cur_pos + (m_chan[ch].step_ptr >> 16);
 	switch (reg)
 	{
+		case 0x0:
+			// The Type Zero streaming player uses the live position to refill each 1 KiB buffer.
+			if (m_chan[ch].status & STATUS_ACTIVE)
+				return (pos << 8) | ((m_chan[ch].step_ptr >> 8) & 0xff);
+			break;
+
+		case 0x1:
+			if (m_chan[ch].status & STATUS_ACTIVE)
+				return (m_chan[ch].page >> 8) | ((pos >> 8) & 0xff);
+			break;
+
 		case 0x3:
 			// no games read from this.
 			return m_chan[ch].status;
@@ -563,13 +556,22 @@ void zsg2_device::control_w(int reg, uint16_t data)
 //          break;
 
 		case 0x1c:
-			// rom readback address low (low 2 bits always 0)
+			// sample memory address low (low 2 bits always 0)
 			if (data & 3) popmessage("ZSG2 address %04X, contact MAMEdev", data);
 			m_read_address = (m_read_address & 0x3fffc000) | (data >> 2 & 0x00003fff);
 			break;
 		case 0x1d:
-			// rom readback address high
+			// sample memory address high
 			m_read_address = (m_read_address & 0x00003fff) | (data << 14 & 0x3fffc000);
+			break;
+
+		case 0x1e:
+			// sample memory data low
+			m_cache.write_dword(m_read_address << 2, data, 0x0000ffff);
+			break;
+		case 0x1f:
+			// sample memory data high
+			m_cache.write_dword(m_read_address << 2, uint32_t(data) << 16, 0xffff0000);
 			break;
 
 		default:
@@ -590,10 +592,10 @@ uint16_t zsg2_device::control_r(int reg)
 			return 0;
 
 		case 0x1e:
-			// rom readback word low
+			// sample memory data low
 			return read_memory(m_read_address) & 0xffff;
 		case 0x1f:
-			// rom readback word high
+			// sample memory data high
 			return read_memory(m_read_address) >> 16;
 
 		default:

@@ -25,6 +25,14 @@ class wozfdc_device:
 	public device_t
 {
 public:
+	// optional Q3 from the host, for a machine where it is not a steady clock:
+	// the number of clocks up to a time, and the time the count first reaches a number
+	using q3_count_delegate = device_delegate<uint64_t (const attotime &tm)>;
+	using q3_time_delegate = device_delegate<attotime (uint64_t clocks)>;
+
+	template <typename... T> void set_q3_count(T &&... args) { m_q3_count.set(std::forward<T>(args)...); }
+	template <typename... T> void set_q3_time(T &&... args) { m_q3_time.set(std::forward<T>(args)...); }
+
 	uint8_t read(offs_t offset);
 	void write(offs_t offset, uint8_t data);
 
@@ -59,6 +67,9 @@ protected:
 
 	required_region_ptr<uint8_t> m_rom_p6;
 	required_device<addressable_latch_device> m_phaselatch;
+
+	q3_count_delegate m_q3_count;
+	q3_time_delegate m_q3_time;
 
 	uint64_t cycles;
 	uint8_t data_reg, address;

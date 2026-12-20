@@ -1084,7 +1084,7 @@ Fails to LOAD "$",8
 		<year>1984</year>
 		<publisher>Inkwell Systems</publisher>
 		<sharedfeat name="joy1_default" value="inkwell184c"/>
-		
+
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Side A"/>
 			<dataarea name="flop" size="287512">
@@ -1104,7 +1104,7 @@ Fails to LOAD "$",8
 		<year>1984</year>
 		<publisher>Inkwell Systems</publisher>
 		<sharedfeat name="joy1_default" value="lpl"/>
-		
+
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Side A"/>
 			<dataarea name="flop" size="287512">

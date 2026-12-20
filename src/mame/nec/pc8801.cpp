@@ -296,8 +296,10 @@ uint32_t pc8801_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap
 			}
 		}
 	}
-//	else
-//		bitmap.fill(0, cliprect);
+#if 0
+	else
+		bitmap.fill(0, cliprect);
+#endif
 
 	if (!m_text_layer_mask)
 	{
@@ -722,7 +724,7 @@ void pc8801_state::palram_w(offs_t offset, uint8_t data)
 	m_palette->set_pen_color(offset, pal3bit(m_palram[offset].r), pal3bit(m_palram[offset].g), pal3bit(m_palram[offset].b));
 	// TODO: at least analog mode can do rasters, unconfirmed for digital mode
 	// p8suite Analog RGB test cross bars (reportedly works in 24 kHz / 80 column only)
-	// NB: it uses a bunch of non-waitstate related opcodes to cycle time it right,
+	// NOTE: it uses a bunch of non-waitstate related opcodes to cycle time it right,
 	// implying a stress-test for Z80 opcode cycles.
 	m_screen->update_partial(m_screen->vpos());
 }

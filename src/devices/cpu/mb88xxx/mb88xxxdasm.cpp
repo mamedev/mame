@@ -2,16 +2,16 @@
 // copyright-holders:trwgQ26xxx
 /*******************************************************************************
 
-	Fujitsu MB8840x / MB8850xH series 4-bit MCU disassembler.
+    Fujitsu MB8840x / MB8850xH series 4-bit MCU disassembler.
 
-	Written by trwgQ26xxx, based on Ernesto Corvi's MB88xx series MCU disassembler.
+    Written by trwgQ26xxx, based on Ernesto Corvi's MB88xx series MCU disassembler.
 
-	Instruction set differences vs. the older MB88xx (MB8841/MB8843 etc.):
-		- 0x3D is a two-byte EXT prefix, not the single-byte JPA
-		- CALL uses opcodes 0x60-0x6F (16 variants, 4-bit page), not 0x60-0x67
-		- JPL  uses opcodes 0x70-0x7F (16 variants, 4-bit page), not 0x68-0x6F
-		- AI / ICA / DCA live under the EXT prefix (3D 8x), not at 0x70-0x7F
-		- Added: JPXY, LRXA, LXID, SBA, RBA, ICX, RST (all under EXT)
+    Instruction set differences vs. the older MB88xx (MB8841/MB8843 etc.):
+        - 0x3D is a two-byte EXT prefix, not the single-byte JPA
+        - CALL uses opcodes 0x60-0x6F (16 variants, 4-bit page), not 0x60-0x67
+        - JPL  uses opcodes 0x70-0x7F (16 variants, 4-bit page), not 0x68-0x6F
+        - AI / ICA / DCA live under the EXT prefix (3D 8x), not at 0x70-0x7F
+        - Added: JPXY, LRXA, LXID, SBA, RBA, ICX, RST (all under EXT)
 
 *******************************************************************************/
 
@@ -22,7 +22,7 @@ offs_t mb88xxx_disassembler::disassemble(std::ostream &stream, offs_t pc, const 
 {
 	const offs_t startpc = pc;
 	const u8 op = opcodes.r8(pc++);
-	const u8 arg = opcodes.r8(pc);	// second byte - peeked, may not be consumed
+	const u8 arg = opcodes.r8(pc);  // second byte - peeked, may not be consumed
 
 	switch (op)
 	{

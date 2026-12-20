@@ -688,11 +688,11 @@ Reload after saving doesn't work, access [cart] EEPROM (verify, should be fixed)
 		<publisher>Atari</publisher>
 		<notes><![CDATA[
 Has [object] or [blitter] pitch issues in ship select transitions
-Uses a mix of [blitter] BCOMPEN and GOURD + GOURZ, zooming transitions are off
+Uses a mix of [blitter] BCOMPEN and GOURD + GOURZ, zooming transitions are off on main menu
 Uses [GPU] irq 3
 Access [cart] EEPROM
 Incorrect gouraud fills during gameplay
-Has Z clipping issues during gameplay [blitter]
+Has Z clipping issues during gameplay [blitter] (fixed?)
 ]]></notes>
 
 		<info name="serial" value="J9043E 705043-002"/>

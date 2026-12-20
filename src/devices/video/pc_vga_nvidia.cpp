@@ -253,7 +253,7 @@ void nvidia_nv3_vga_device::crtc_map(address_map &map)
 			if (data & 0xfc)
 				LOGWARN("PIXEL_FMT: attempt to write to undocumented bits %02x\n", data);
 			data &= 3;
-			// NB: NV3 VESA doesn't have 15bpp support
+			// NOTE: NV3 VESA doesn't have 15bpp support
 			svga.rgb32_en = svga.rgb16_en = svga.rgb15_en = svga.rgb8_en = 0;
 			switch(data)
 			{

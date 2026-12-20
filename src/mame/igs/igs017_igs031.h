@@ -47,6 +47,10 @@ private:
 	void nmi_enable_w(u8 data);
 	void irq_enable_w(u8 data);
 
+	u8 prot_r(offs_t offset);
+	void prot_w(offs_t offset, u8 data);
+	void prot_reset_w(u8 data);
+
 	TILE_GET_INFO_MEMBER(get_fg_tile_info);
 	TILE_GET_INFO_MEMBER(get_bg_tile_info);
 
@@ -112,6 +116,9 @@ private:
 
 	bool m_nmi_enable = false;
 	bool m_irq_enable = false;
+
+	u16 m_prot_data = 0;
+	u16 m_prot_state = 0;
 };
 
 DECLARE_DEVICE_TYPE(IGS017_IGS031, igs017_igs031_device)

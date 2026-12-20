@@ -57,7 +57,7 @@ void device_pc8801_exp_interface::interface_post_start()
 }
 
 // generic passthroughs to INT* lines
-// NB: clients are responsible to handle irq masking just like base HW if available
+// NOTE: clients are responsible to handle irq masking just like base HW if available
 void device_pc8801_exp_interface::int3_w(int state) { m_slot->m_int3_cb(state); }
 void device_pc8801_exp_interface::int4_w(int state) { m_slot->m_int4_cb(state); }
 void device_pc8801_exp_interface::int5_w(int state) { m_slot->m_int5_cb(state); }

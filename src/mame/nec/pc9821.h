@@ -26,7 +26,7 @@ public:
 	{
 	}
 
-	void pc9821(machine_config &config);
+	void pc9821(machine_config &config) ATTR_COLD;
 
 protected:
 	void pc9821_io(address_map &map) ATTR_COLD;
@@ -97,32 +97,53 @@ public:
 	{
 	}
 
-	void pc9821as(machine_config &config);
-	void pc9821ap2(machine_config &config);
+	void pc9821ap2(machine_config &config) ATTR_COLD;
 
 protected:
-	void pc9821as_map(address_map &map) ATTR_COLD;
 	void pc9821ap2_map(address_map &map) ATTR_COLD;
-	void pc9821as_io(address_map &map) ATTR_COLD;
+	void pc9821ap2_io(address_map &map) ATTR_COLD;
 
 	virtual void itf_43d_bank_w(offs_t offset, uint8_t data) override;
 	virtual void cbus_43f_bank_w(offs_t offset, uint8_t data) override;
 
+	virtual u8 kanji_bank_r() override;
+
 	virtual uint8_t kanji_r(offs_t offset) override;
 	virtual void kanji_w(offs_t offset, uint8_t data) override;
 
-private:
 	DECLARE_MACHINE_START(pc9821ap2);
 	DECLARE_MACHINE_RESET(pc9821ap2);
 
 	required_device<nvram_device> m_nvram;
+private:
 	std::unique_ptr<uint8_t[]> m_nvram_ptr;
 
 	void sram_init();
 };
 
-// CanBe
+// PC-9821Ap, As, Ae
+class pc9821as_state : public pc9821_mate_a_state
+{
+public:
+	pc9821as_state(const machine_config &mconfig, device_type type, const char *tag)
+		: pc9821_mate_a_state(mconfig, type, tag)
+		, m_ext_sdip(*this, "ext_sdip")
+	{
+	}
 
+	void pc9821as(machine_config &config) ATTR_COLD;
+
+protected:
+	void pc9821as_map(address_map &map) ATTR_COLD;
+	void pc9821as_io(address_map &map) ATTR_COLD;
+
+	virtual u8 kanji_bank_r() override;
+
+private:
+	required_device<pc98_ext_sdip_device> m_ext_sdip;
+};
+
+// CanBe
 class pc9821_canbe_state : public pc9821_state
 {
 public:
@@ -131,9 +152,10 @@ public:
 	{
 	}
 
-	void pc9821ce(machine_config &config);
-//  void pc9821ce2(machine_config &config);
-	void pc9821cx3(machine_config &config);
+	void pc9821ce(machine_config &config) ATTR_COLD;
+//  void pc9821ce2(machine_config &config) ATTR_COLD;
+	void pc9821cx2(machine_config &config) ATTR_COLD;
+	void pc9821cx3(machine_config &config) ATTR_COLD;
 
 protected:
 	void pc9821ce_map(address_map &map) ATTR_COLD;
@@ -150,7 +172,6 @@ private:
 	DECLARE_MACHINE_RESET(pc9821_canbe);
 
 	virtual void hole_15m_control_w(offs_t offset, u8 data) override;
-
 };
 
 // class pc9821_cereb_state : public pc9821_canbe_state
@@ -169,9 +190,24 @@ public:
 	{
 	}
 
-	void pc9821xa16(machine_config &config);
-	void pc9821xv13(machine_config &config);
-//  void pc9821xs(machine_config &config);
+	void pc9821xa7(machine_config &config) ATTR_COLD;
+	void pc9821xa16(machine_config &config) ATTR_COLD;
+//  void pc9821xs(machine_config &config) ATTR_COLD;
+	void pc9821xv13(machine_config &config) ATTR_COLD;
+
+	void pc9801bx4(machine_config &config) ATTR_COLD;
+
+protected:
+	void pc9821xe10_map(address_map &map) ATTR_COLD;
+	void pc9821xe10_io(address_map &map) ATTR_COLD;
+
+	virtual void itf_43d_bank_w(offs_t offset, uint8_t data) override;
+	virtual void cbus_43f_bank_w(offs_t offset, uint8_t data) override;
+private:
+	DECLARE_MACHINE_START(pc9821xe10);
+	DECLARE_MACHINE_RESET(pc9821xe10);
+
+	u8 m_port9894;
 };
 
 // Mate R
@@ -184,48 +220,57 @@ public:
 	{
 	}
 
-	void pc9821ra20(machine_config &config);
-	void pc9821ra266(machine_config &config);
-	void pc9821ra333(machine_config &config);
+	void pc9821ra20(machine_config &config) ATTR_COLD;
+	void pc9821ra266(machine_config &config) ATTR_COLD;
+	void pc9821ra333(machine_config &config) ATTR_COLD;
+	void pc9821ra40(machine_config &config) ATTR_COLD;
 };
 
 // VLSI Supercore594 (Wildcat) or Intel 430FX (Triton) PCI 2.0
 // V166 / V200 / V233 uses an Intel 430VX PCI 2.1
 // https://www.pc-9800.net/db_98/data/pc-9821v13.htm
 // https://www.pc-9800.net/db_98/data/pc-9821v20.htm
-//class pc9821_valuestar_state : public pc9821_mate_x_state
-//{
-//public:
-//  pc9821_valuestar_state(const machine_config &mconfig, device_type type, const char *tag)
-//      : pc9821_mate_x_state(mconfig, type, tag)
-//  {
-//  }
-//
-//  void pc9821v13(machine_config &config);
-//  void pc9821v20(machine_config &config);
-//};
+class pc9821_valuestar_state : public pc9821_mate_x_state
+{
+public:
+	pc9821_valuestar_state(const machine_config &mconfig, device_type type, const char *tag)
+		: pc9821_mate_x_state(mconfig, type, tag)
+	{
+	}
+
+//  void pc9821v13(machine_config &config) ATTR_COLD;
+//  void pc9821v20(machine_config &config) ATTR_COLD;
+	void pc9821v166(machine_config &config) ATTR_COLD;
+	void pc9821v200(machine_config &config) ATTR_COLD;
+
+protected:
+	void pc9821v166_map(address_map &map) ATTR_COLD;
+
+};
 
 // 9821NOTE
 
+#if 0
 // https://www.pc-9800.net/db_98/data/pc-9821ne.htm
 // https://www.pc-9800.net/db_98/data/pc-9821ne2.htm
-//class pc9821_note_state : public pc9821_state
-//{
-//public:
-//  pc9821_note_state(const machine_config &mconfig, device_type type, const char *tag)
-//      : pc9821_state(mconfig, type, tag)
-//      , m_pmc(*this, "pmc")
-//  {
-//  }
-//
-//  void pc9821ne(machine_config &config);
-//
-//protected:
-//  void pc9821ne_io(address_map &map) ATTR_COLD;
-//
-//private:
-//  required_device<redwood1_device> m_pmc;
-//};
+class pc9821_note_state : public pc9821_state
+{
+public:
+	pc9821_note_state(const machine_config &mconfig, device_type type, const char *tag)
+		: pc9821_state(mconfig, type, tag)
+		, m_pmc(*this, "pmc")
+	{
+	}
+
+	void pc9821ne(machine_config &config) ATTR_COLD;
+
+protected:
+	void pc9821ne_io(address_map &map) ATTR_COLD;
+
+private:
+	required_device<redwood1_device> m_pmc;
+};
+#endif
 
 class pc9821_note_lavie_state : public pc9821_state
 {
@@ -235,10 +280,9 @@ public:
 	{
 	}
 
-	void pc9821nr15(machine_config &config);
-	void pc9821nr166(machine_config &config);
-	void pc9821nw150(machine_config &config);
+	void pc9821nr15(machine_config &config) ATTR_COLD;
+	void pc9821nr166(machine_config &config) ATTR_COLD;
+	void pc9821nw150(machine_config &config) ATTR_COLD;
 };
-
 
 #endif // MAME_NEC_PC9821_H

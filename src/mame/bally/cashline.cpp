@@ -1,7 +1,7 @@
 // license:BSD-3-Clause
 // copyright-holders:
 /*
-  Skeleton driver for Bally/Sente "Cashline" slot machine.
+  Skeleton driver for Bally Sente "Cashline" slot machine.
   Six reels, three up, three down.
   Large 6 digits 7 segments (plus dot) display up, a smaller 12 digits 7 segments display down,
   plus another two digits 7 sements display as credits counter.
@@ -225,4 +225,4 @@ ROM_END
 
 
 //    YEAR   NAME      PARENT  MACHINE   INPUT     CLASS           INIT        ROTATION  COMPANY        FULLNAME    FLAGS
-GAME( 1995?, cashline, 0,      cashline, cashline, cashline_state, empty_init, ROT0,     "Bally/Sente", "Cashline", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )
+GAME( 1995?, cashline, 0,      cashline, cashline, cashline_state, empty_init, ROT0,     "Bally Sente", "Cashline", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_MECHANICAL | MACHINE_REQUIRES_ARTWORK )

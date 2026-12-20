@@ -72,14 +72,15 @@ private:
 	required_device<epson_sio_device> m_sio_output;
 	required_device_array<floppy_connector, 2> m_fd;
 	required_ioport m_tf20_dip;
+	memory_view m_rom_view;
 
 	emu_timer *m_timer_serial;
 	emu_timer *m_timer_tc;
 
-	int m_rxc;
-	int m_txda;
-	int m_dtra;
-	int m_pinc;
+	uint8_t m_rxc;
+	uint8_t m_txda;
+	uint8_t m_dtra;
+	uint8_t m_pinc;
 
 	epson_sio_device *m_sio_input;
 

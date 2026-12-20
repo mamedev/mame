@@ -236,6 +236,18 @@ if SOUNDS["CEM3320"] then
 end
 
 ---------------------------------------------------
+-- CEM 3328 voltage-controlled filter chip
+--@src/devices/sound/cem3328.h,SOUNDS["CEM3328"] = true
+---------------------------------------------------
+
+if SOUNDS["CEM3328"] then
+	files {
+		MAME_DIR .. "src/devices/sound/cem3328.cpp",
+		MAME_DIR .. "src/devices/sound/cem3328.h",
+	}
+end
+
+---------------------------------------------------
 -- CEM 3340 voltage-controlled oscillator chip
 --@src/devices/sound/cem3340.h,SOUNDS["CEM3340"] = true
 ---------------------------------------------------
@@ -1748,6 +1760,30 @@ if SOUNDS["TDA7433"] then
 end
 
 ---------------------------------------------------
+-- Mitsubishi M61545AFP dual electronic volume
+--@src/devices/sound/m61545.h,SOUNDS["M61545"] = true
+---------------------------------------------------
+
+if SOUNDS["M61545"] then
+	files {
+		MAME_DIR .. "src/devices/sound/m61545.cpp",
+		MAME_DIR .. "src/devices/sound/m61545.h",
+	}
+end
+
+---------------------------------------------------
+-- Mitsubishi M62429P/FP dual electronic volume
+--@src/devices/sound/m62429.h,SOUNDS["M62429"] = true
+---------------------------------------------------
+
+if SOUNDS["M62429"] then
+	files {
+		MAME_DIR .. "src/devices/sound/m62429.cpp",
+		MAME_DIR .. "src/devices/sound/m62429.h",
+	}
+end
+
+---------------------------------------------------
 -- Sanyo LC7535
 --@src/devices/sound/lc7535.h,SOUNDS["LC7535"] = true
 ---------------------------------------------------
@@ -1937,6 +1973,18 @@ if SOUNDS["ROLANDRPP324"] then
 		MAME_DIR .. "src/devices/sound/roland_rpp324.cpp",
 		MAME_DIR .. "src/devices/sound/roland_rpp324.h",
 		MAME_DIR .. "src/devices/sound/roland_rpp324_codec.h",
+	}
+end
+
+---------------------------------------------------
+-- Roland RF5C36/SA-16 sample players
+--@src/devices/sound/roland_sa16.h,SOUNDS["ROLANDSA16"] = true
+---------------------------------------------------
+
+if SOUNDS["ROLANDSA16"] then
+	files {
+		MAME_DIR .. "src/devices/sound/roland_sa16.cpp",
+		MAME_DIR .. "src/devices/sound/roland_sa16.h",
 	}
 end
 

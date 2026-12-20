@@ -630,7 +630,7 @@
   TURBO  ODDS
   PROGR  COUNT
   PROGR  ODDS
- 
+
   You can exit to the game pressing:
   - HOLD2 (you will exit to the normal game)
   - HOLD3 (you will exit to the "auto take" game)
@@ -1139,6 +1139,7 @@
 
 #include "goldnpkr.lh"
 #include "goldnswp.lh"
+#include "goldnpkr_nl.lh"
 #include "lespendu.lh"
 #include "pmpoker.lh"
 #include "upndown.lh"
@@ -1166,9 +1167,9 @@ public:
 		m_gfxdecode(*this, "gfxdecode"),
 		m_palette(*this, "palette"),
 		m_discrete(*this, "discrete"),
+		m_snsnd(*this, "snsnd"),
 		m_hopper(*this, "hopper"),
 		m_ay8910(*this, "ay8910"),
-		m_snsnd(*this, "snsnd"),
 		m_decrypted_opcodes(*this, "decrypted_opcodes")
 	{ }
 
@@ -1204,6 +1205,8 @@ public:
 	void touksysp(machine_config &config) ATTR_COLD;
 	void pk5_07sb(machine_config &config) ATTR_COLD;
 	void jokerush(machine_config &config) ATTR_COLD;
+	void goldpnew(machine_config &config) ATTR_COLD;
+	void jumboch2(machine_config &config) ATTR_COLD;
 
 	void init_vkdlswwh() ATTR_COLD;
 	void init_icp1db() ATTR_COLD;
@@ -1215,6 +1218,7 @@ public:
 	void init_vkdlswwu() ATTR_COLD;
 	void init_vkdlswwo() ATTR_COLD;
 	void init_vkdlswwa() ATTR_COLD;
+	void init_vkdlswwb() ATTR_COLD;
 	void init_vkdlsa() ATTR_COLD;
 	void init_vkdlswwt() ATTR_COLD;
 	void init_vkdlswwd() ATTR_COLD;
@@ -1223,7 +1227,7 @@ public:
 	void init_vkdlswwc() ATTR_COLD;
 	void init_vkdlswwr() ATTR_COLD;
 	void init_vkdlswwv() ATTR_COLD;
-	void init_vkdlswww() ATTR_COLD;	
+	void init_vkdlswww() ATTR_COLD;
 	void init_bchancep() ATTR_COLD;
 	void init_bonuspkr() ATTR_COLD;
 	void init_super98() ATTR_COLD;
@@ -1240,12 +1244,15 @@ public:
 	void init_unkdep() ATTR_COLD;
 	void init_touk() ATTR_COLD;
 	void init_pk5sb() ATTR_COLD;
-	void init_jokerush() ATTR_COLD; 
+	void init_jokerush() ATTR_COLD;
+	void init_gldpnw() ATTR_COLD;
+	void init_jumboch2() ATTR_COLD;
 
 protected:
 	virtual void video_start() override ATTR_COLD;
 
 	uint8_t pottnpkr_mux_port_r();
+	uint8_t goldpnew_mux_port_r();
 	void lamps_a_w(uint8_t data);
 	void sound_w(uint8_t data);
 	void mux_w(uint8_t data);
@@ -1261,6 +1268,7 @@ protected:
 	void super21p_palette(palette_device &palette) const ATTR_COLD;
 	void wing_w90_palette(palette_device &palette) const ATTR_COLD;
 	void phnxjokr_palette(palette_device &palette) const ATTR_COLD;
+	void goldpnew_palette(palette_device &palette) const ATTR_COLD;
 
 	void goldnpkr_base(machine_config &config) ATTR_COLD;
 
@@ -1277,6 +1285,7 @@ protected:
 	required_device<gfxdecode_device> m_gfxdecode;
 	required_device<palette_device> m_palette;
 	optional_device<discrete_device> m_discrete;
+	optional_device<sn76489a_device> m_snsnd;
 
 	uint8_t m_mux_data = 0;
 
@@ -1295,6 +1304,7 @@ private:
 	TILE_GET_INFO_MEMBER(kmhpan_get_bg_tile_info);
 	TILE_GET_INFO_MEMBER(phnxjokr_get_bg_tile_info);
 	TILE_GET_INFO_MEMBER(smb_be4k_get_bg_tile_info);
+	TILE_GET_INFO_MEMBER(goldpnew_get_bg_tile_info);
 	void goldnpkr_palette(palette_device &palette) const ATTR_COLD;
 	DECLARE_VIDEO_START(wcrdxtnd);
 	DECLARE_VIDEO_START(super21p);
@@ -1302,6 +1312,7 @@ private:
 	DECLARE_VIDEO_START(kmhpan);
 	DECLARE_VIDEO_START(phnxjokr);
 	DECLARE_VIDEO_START(smb_be4k);
+	DECLARE_VIDEO_START(goldpnew);
 	void wcrdxtnd_palette(palette_device &palette) const ATTR_COLD;
 	DECLARE_MACHINE_START(mondial);
 	DECLARE_MACHINE_RESET(mondial);
@@ -1338,10 +1349,11 @@ private:
 	void touksysp_opcodes_map(address_map &map) ATTR_COLD;
 	void pk5_07sb_map(address_map &map) ATTR_COLD;
 	void jokerush_map(address_map &map) ATTR_COLD;
+	void goldpnew_map(address_map &map) ATTR_COLD;
+	void jumboch2_map(address_map &map) ATTR_COLD;
 
 	optional_device<ticket_dispenser_device> m_hopper;
 	optional_device<ay8910_device> m_ay8910;
-	optional_device<sn76489a_device> m_snsnd;
 	optional_shared_ptr<uint8_t> m_decrypted_opcodes;
 
 	tilemap_t *m_bg_tilemap = nullptr;
@@ -1559,6 +1571,34 @@ TILE_GET_INFO_MEMBER(goldnpkr_state::smb_be4k_get_bg_tile_info)
 	tileinfo.set(bank, code, color, 0);
 }
 
+TILE_GET_INFO_MEMBER(goldnpkr_state::goldpnew_get_bg_tile_info)
+{
+/* 4 graphics banks system with 32 color palettes (256-byte PROM)...
+
+    - bits -
+    7654 3210
+    x--- ----   fruit body color modifier (inverts palette bit 2 on even colors).
+    -x-- --x-   tiles bank (0..3).
+    --xx xx--   tiles color (subpalette 0..15).
+    ---- ---x   palette bank bit 4 (subpalettes 16..31, 0x80-0xff).
+*/
+	uint16_t const attr = m_colorram[tile_index];
+	uint16_t const code = m_videoram[tile_index];
+
+	uint16_t const select0 = (attr & 0x02) >> 1;  // bit1 to bit0
+	uint16_t const select1 = (attr & 0x40) >> 5;  // bit6 to bit1
+	uint16_t const bank = select1 | select0;
+
+	uint16_t color = ((attr & 0x01) << 4) | ((attr & 0x3c) >> 2);
+	if (attr == 0x7e)
+		color = 11;  // 0x58-0x5f: Joker with blue corners (0xc0) and black border/suit (0x00)
+	else if (((attr & 0x80) || bank == 3) && !(color & 0x01))
+		color ^= 0x04;  // aligns both fruit bodies and fruit number boxes (0->4 yellow, 6->2 green)
+
+	tileinfo.set(bank, code, color, 0);
+}
+
+
 TILE_GET_INFO_MEMBER(goldnpkr_state::phnxjokr_get_bg_tile_info)
 {
 	/*  - bits -
@@ -1610,6 +1650,11 @@ VIDEO_START_MEMBER(goldnpkr_state, kmhpan)
 VIDEO_START_MEMBER(goldnpkr_state, smb_be4k)
 {
 	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(goldnpkr_state::smb_be4k_get_bg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 32, 32);
+}
+
+VIDEO_START_MEMBER(goldnpkr_state, goldpnew)
+{
+	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(goldnpkr_state::goldpnew_get_bg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 32, 32);
 }
 
 VIDEO_START_MEMBER(goldnpkr_state, phnxjokr)
@@ -1829,6 +1874,42 @@ void goldnpkr_state::phnxjokr_palette(palette_device &palette) const
 	}
 }
 
+void goldnpkr_state::goldpnew_palette(palette_device &palette) const
+{
+/*  prom bits
+    7654 3210
+    ---- -xxx   red component.
+    --xx x---   green component.
+    xx-- ----   blue component.
+*/
+	// BBGGGRRR
+	uint8_t const *const color_prom = memregion("proms")->base();
+	if (!color_prom)
+		return;
+
+	for (int i = 0; i < 0x100; i++)
+	{
+		uint8_t val = color_prom[i];
+
+		// Subpalette 11 (0x58-0x5f, black Joker): copy Joker palette 0x78-0x7f with index 0 (0x00) and index 6 (0xc0) swapped
+		if (i >= 0x58 && i <= 0x5f)
+		{
+			uint8_t idx = 0x78 + (i & 0x07);
+			if ((idx & 0x07) == 0 || (idx & 0x07) == 6)
+				idx ^= 0x06;
+			val = color_prom[idx];
+		}
+		else if (i == 0x89)
+			val = 0xc0;  // match mouse background (pen 0x89) with screen blue
+
+		int const r = pal3bit(val >> 0);
+		int const g = pal3bit(val >> 3);
+		int const b = pal2bit(val >> 6);
+
+		palette.set_pen_color(i, rgb_t(r, g, b));
+	}
+}
+
 
 /*******************************************
 *               R/W Handlers               *
@@ -1894,7 +1975,7 @@ void goldnpkr_state::mux_w(uint8_t data)
 	m_lamps[7] = !BIT(data, 2); // diverter
 	m_lamps[8] = !BIT(data, 3); // coin lockout
 
-//	logerror("m_mux_data:%02x\n", m_mux_data );
+//  logerror("m_mux_data:%02x\n", m_mux_data );
 
 }
 
@@ -1928,9 +2009,9 @@ void goldnpkr_state::phnxjokr_mux_w(uint8_t data)
 
 	m_ay8910_control = data;
 
-	m_mux_data = (data << 2) & 0xf0;  // bits 0x3c not inv. 
+	m_mux_data = (data << 2) & 0xf0;  // bits 0x3c not inv.
 
-//	logerror("m_mux_data:%02x\n", m_mux_data );
+//  logerror("m_mux_data:%02x\n", m_mux_data );
 }
 
 
@@ -2094,7 +2175,7 @@ void goldnpkr_state::goldnpkr_map(address_map &map)
 
 	common_io_map(map);
 
-	map(0x0000, 0x07ff).ram().share("nvram");   // battery backed RAM
+	map(0x0000, 0x07ff).ram().share("nvram");  // battery backed RAM
 	map(0x2000, 0x7fff).rom();  // superdbl uses 0x2000..0x3fff address space
 }
 
@@ -2112,7 +2193,7 @@ void goldnpkr_state::pottnpkr_map(address_map &map)
 
 	common_io_map(map);
 
-	map(0x0000, 0x07ff).ram().share("nvram");   // battery backed RAM
+	map(0x0000, 0x07ff).ram().share("nvram");  // battery backed RAM
 	map(0x2000, 0x3fff).rom();
 }
 
@@ -2122,11 +2203,11 @@ void goldnpkr_state::witchcrd_map(address_map &map)
 
 	common_io_map(map);
 
-	map(0x0000, 0x07ff).ram().share("nvram");   // battery backed RAM
+	map(0x0000, 0x07ff).ram().share("nvram");  // battery backed RAM
 	map(0x2000, 0x2000).portr("SW2");
-//  map(0x2108, 0x210b).noprw(); // unknown 40-pin device
+//  map(0x2108, 0x210b).noprw();  // unknown 40-pin device
 	map(0x2800, 0x2fff).ram();
-	map(0x4000, 0x7fff).rom();
+	map(0x3000, 0x7fff).rom();
 }
 /*
    Witch Card (Video klein)
@@ -2144,7 +2225,7 @@ void goldnpkr_state::witchcrd_falcon_map(address_map &map)
 {
 	map.global_mask(0x7fff);
 
-	map(0x0000, 0x07ff).ram().share("nvram");   // battery backed RAM
+	map(0x0000, 0x07ff).ram().share("nvram");  // battery backed RAM
 	map(0x0844, 0x0847).rw("pia0", FUNC(pia6821_device::read), FUNC(pia6821_device::write));
 	map(0x0848, 0x084b).rw("pia1", FUNC(pia6821_device::read), FUNC(pia6821_device::write));
 	map(0x1000, 0x13ff).ram().w(FUNC(goldnpkr_state::goldnpkr_videoram_w)).share(m_videoram);
@@ -2159,7 +2240,7 @@ void goldnpkr_state::wildcard_map(address_map &map)
 {
 	common_io_map(map);
 
-	map(0x0000, 0x07ff).ram().share("nvram");   // battery backed RAM
+	map(0x0000, 0x07ff).ram().share("nvram");  // battery backed RAM
 	map(0x2000, 0x2000).portr("SW2");
 	map(0x2200, 0x27ff).rom();  // for VK set
 	map(0x2800, 0x2fff).ram();  // for VK set
@@ -2174,10 +2255,10 @@ void goldnpkr_state::wcrdxtnd_map(address_map &map)
 {
 	common_io_map(map);
 
-	map(0x0000, 0x07ff).ram(); //.share("nvram"); // battery backed RAM
+	map(0x0000, 0x07ff).ram().share("nvram");  // battery backed RAM
 	map(0x2000, 0x2000).portr("SW2");
 	map(0x2200, 0x27ff).rom();  // for VK hardware
-	map(0x2800, 0x2fff).ram().share("nvram");   // Dallas ds1210 + battery backed RAM
+	map(0x2800, 0x2fff).ram().share("ds1210");  // Dallas DS1210
 	map(0x3000, 0xffff).rom();  // for VK hardware. bootleg starts from 4000
 }
 
@@ -2485,6 +2566,42 @@ void goldnpkr_state::jokerush_map(address_map &map)
 	common_io_map(map);
 
 	map(0x0000, 0x07ff).ram().share("nvram");  // battery backed RAM
+	map(0x8000, 0xffff).rom();
+}
+
+
+void goldnpkr_state::goldpnew_map(address_map &map)
+{
+	map(0x0000, 0x07ff).ram().share("nvram");  // Atmel AT28C16-25PC 2KB Parallel EEPROM
+
+	// CRTC & PIAs are simulated inside the CPLD/FPGA (under "DZ" sticker)
+	map(0x0800, 0x0800).w("crtc", FUNC(mc6845_device::address_w));
+	map(0x0801, 0x0801).rw("crtc", FUNC(mc6845_device::register_r), FUNC(mc6845_device::register_w));
+	map(0x0844, 0x0847).rw("pia0", FUNC(pia6821_device::read), FUNC(pia6821_device::write));
+	map(0x0848, 0x084b).rw("pia1", FUNC(pia6821_device::read), FUNC(pia6821_device::write));
+
+	map(0x0880, 0x0880).portr("IN2");
+
+	map(0x1000, 0x13ff).ram().w(FUNC(goldnpkr_state::goldnpkr_videoram_w)).share(m_videoram);
+	map(0x1800, 0x1bff).ram().w(FUNC(goldnpkr_state::goldnpkr_colorram_w)).share(m_colorram);
+
+	map(0x2000, 0x2000).portr("DSW2");
+
+	map(0x2400, 0x2400).w(m_snsnd, FUNC(sn76489_device::write));
+	map(0x2800, 0x2800).nopw();  // Leftover: initializes a non-existent second SN76489
+
+	map(0x3000, 0x37ff).ram().share("nvram2");
+	map(0x3000, 0x3000).portr("IN3");
+
+	map(0x4000, 0x7fff).rom().region("maincpu", 0x0000);
+	map(0xc000, 0xffff).rom().region("maincpu", 0x4000);
+}
+
+void goldnpkr_state::jumboch2_map(address_map &map)
+{
+	common_io_map(map);
+
+	map(0x0000, 0x07ff).ram().share("nvram");
 	map(0x8000, 0xffff).rom();
 }
 
@@ -3351,65 +3468,79 @@ static INPUT_PORTS_START( witchjol )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNUSED )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNUSED )
-	PORT_DIPNAME( 0x10, 0x10, DEF_STR( Unknown ) )
+	PORT_DIPNAME( 0x10, 0x10, DEF_STR( Unknown ) )        PORT_DIPLOCATION("SW1:1")
 	PORT_DIPSETTING(    0x10, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
-	PORT_DIPNAME( 0x20, 0x20, DEF_STR( Unknown ) )
+	PORT_DIPNAME( 0x20, 0x20, DEF_STR( Unknown ) )        PORT_DIPLOCATION("SW1:2")
 	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
-	PORT_DIPNAME( 0x40, 0x40, DEF_STR( Unknown ) )
-	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
-	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
-	PORT_DIPNAME( 0x80, 0x80, DEF_STR( Unknown ) )
-	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
-	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0xc0, 0x00, "Prozente (Payout Rate)" )  PORT_DIPLOCATION("SW1:3,4")
+	PORT_DIPSETTING(    0xc0, "40%" )
+	PORT_DIPSETTING(    0x80, "50%" )
+	PORT_DIPSETTING(    0x40, "60%" )
+	PORT_DIPSETTING(    0x00, "70%" )
 
-/*  DIP Switches (as shown in the epoxy block)
+/*
+  DIP Switches (as shown in the epoxy block)
 
-    Schalter      1   2   3   4   5   6   7   8
-    --------------------------------------------
-    Bet >  10    OFF OFF
-    Bet >  20    ON  OFF
-    Bet >  50    OFF ON
-    Bet > 100    ON  ON
-    --------------------------------------------
-    Jolli-Witch          OFF
-    Witch-Card           ON
-    --------------------------------------------
-     6 Taster                ON
-    12 Taster                OFF
-    --------------------------------------------
-    Hohes Paar                   ON
-    2 Paar                       OFF
-    --------------------------------------------
-    1 DM - 1 PKT                     OFF OFF
-    1 DM - 10 PKT                    OFF ON
-    --------------------------------------------
-    RF                                       ON
-    RF NO                                    OFF
-    --------------------------------------------
+  Schalter      1   2   3   4   5   6   7   8
+  --------------------------------------------
+  Bet >  10    OFF OFF
+  Bet >  20    ON  OFF
+  Bet >  50    OFF ON
+  Bet > 100    ON  ON
+  --------------------------------------------
+  Jolli-Witch          OFF
+  Witch-Card           ON
+  --------------------------------------------
+   6 Taster                ON
+  12 Taster                OFF
+  --------------------------------------------
+  Hohes Paar                   ON
+  2 Paar                       OFF
+  --------------------------------------------
+  1 DM - 1 PKT                     OFF OFF
+  1 DM - 10 PKT                    OFF ON
+  --------------------------------------------
+  RF                                       ON
+  RF NO                                    OFF
+  --------------------------------------------
+
+  These are not accurate and confusing.
+
+  When I've seen the use of two DSW for only dual coinage, start to reverse the code.
+  Found that the missing SW2:6 (undocumented) draws on screen the complete GFX
+  bank #6 as a logo/nag for nearly one second. This function was unused in this game
+  due to the lack of logo/nag tiles.
+
+  Regarding SW2:8, it has nothing to do with Royal Flush.
+  The real behaviour is enabling/disabling the payout rate.
+
 */
 	PORT_MODIFY("SW2")
-	PORT_DIPNAME( 0x03, 0x00, "Max Bet" )           PORT_DIPLOCATION("SW2:1,2")
-	PORT_DIPSETTING(    0x03, "10" )    // OFF-OFF
-	PORT_DIPSETTING(    0x02, "20" )    // ON-OFF
-	PORT_DIPSETTING(    0x01, "50" )    // OFF-ON
-	PORT_DIPSETTING(    0x00, "100" )   // ON-ON
-	PORT_DIPNAME( 0x04, 0x04, "Game Type" )         PORT_DIPLOCATION("SW2:3")
-	PORT_DIPSETTING(    0x04, "Jolli Witch" )
-	PORT_DIPSETTING(    0x00, "Witch Card" )
-	PORT_DIPNAME( 0x08, 0x08, "Control Type" )      PORT_DIPLOCATION("SW2:4")
+	PORT_DIPNAME( 0x03, 0x00, "Max Bet" )            PORT_DIPLOCATION("SW2:1,2")
+	PORT_DIPSETTING(    0x03, "10" )
+	PORT_DIPSETTING(    0x02, "20" )
+	PORT_DIPSETTING(    0x01, "50" )
+	PORT_DIPSETTING(    0x00, "100" )
+	PORT_DIPNAME( 0x04, 0x04, "Jokers" )             PORT_DIPLOCATION("SW2:3")
+	PORT_DIPSETTING(    0x04, "Yes (Jolli Witch)" )
+	PORT_DIPSETTING(    0x00, "No  (Witch Card)" )
+	PORT_DIPNAME( 0x08, 0x08, "Control Type" )       PORT_DIPLOCATION("SW2:4")
 	PORT_DIPSETTING(    0x00, "6-Button" )
 	PORT_DIPSETTING(    0x08, "12-Button" )
-	PORT_DIPNAME( 0x10, 0x00, "Minimal Hand" )      PORT_DIPLOCATION("SW2:5")
+	PORT_DIPNAME( 0x10, 0x00, "Minimal Hand" )       PORT_DIPLOCATION("SW2:5")
 	PORT_DIPSETTING(    0x10, "Two Pairs" )
 	PORT_DIPSETTING(    0x00, "High Pair" )
-	PORT_DIPNAME( 0x60, 0x20, "Uncommented 1" )     PORT_DIPLOCATION("SW2:6,7")
-	PORT_DIPSETTING(    0x60, "1 DM - 1 PKT" )
-	PORT_DIPSETTING(    0x20, "1 DM - 10 PKT" )
-	PORT_DIPNAME( 0x80, 0x00, "Royal Flush" )       PORT_DIPLOCATION("SW2:8")
-	PORT_DIPSETTING(    0x80, DEF_STR( No ) )
-	PORT_DIPSETTING(    0x00, DEF_STR( Yes ) )
+	PORT_DIPNAME( 0x20, 0x20, "Title Logo Display" ) PORT_DIPLOCATION("SW2:6") // draws from GFX bank 6 (blank in Witch Jolli)
+	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x40, 0x00, "Initial Coinage" )    PORT_DIPLOCATION("SW2:7")
+	PORT_DIPSETTING(    0x00, "1 Coin = 10 Credits" )
+	PORT_DIPSETTING(    0x40, "1 Coin = 1 Credit" )
+	PORT_DIPNAME( 0x80, 0x00, "Payout Control" )     PORT_DIPLOCATION("SW2:8")
+	PORT_DIPSETTING(    0x80, "Off (Random)" )
+	PORT_DIPSETTING(    0x00, "On (Regulated)" )
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( witchcdf )
@@ -3483,6 +3614,55 @@ static INPUT_PORTS_START( witchcdf )
 	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 INPUT_PORTS_END
+
+static INPUT_PORTS_START( witchgme )
+	// Multiplexed - 4x5bits
+	PORT_INCLUDE( witchcrd )
+
+	PORT_MODIFY("SW1")
+	// only bits 4-7 are connected here and were routed to SW1 1-4
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNUSED )
+	PORT_DIPNAME( 0x10, 0x10, DEF_STR( Unused ) )       PORT_DIPLOCATION("SW1:1")  // unused. only checked to draw the status on screen
+	PORT_DIPSETTING(    0x10, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x20, 0x20, DEF_STR( Unused ) )       PORT_DIPLOCATION("SW1:2")  // unused. only checked to draw the status on screen
+	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0xc0, 0x00, "Prozente (Payout Rate)" )  PORT_DIPLOCATION("SW1:3,4")
+	PORT_DIPSETTING(    0xc0, "40%" )
+	PORT_DIPSETTING(    0x80, "50%" )
+	PORT_DIPSETTING(    0x40, "60%" )
+	PORT_DIPSETTING(    0x00, "70%" )
+
+	PORT_MODIFY("SW2")
+	PORT_DIPNAME( 0x03, 0x03, "Max Bet" )               PORT_DIPLOCATION("SW2:1,2")
+	PORT_DIPSETTING(    0x03, "10" )
+	PORT_DIPSETTING(    0x02, "20" )
+	PORT_DIPSETTING(    0x01, "50" )
+	PORT_DIPSETTING(    0x00, "100" )
+	PORT_DIPNAME( 0x04, 0x04, "Coin Lockout" )          PORT_DIPLOCATION("SW2:3")  // coin lock function need to be connected to pia0, porta, bit1
+	PORT_DIPSETTING(    0x04, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x08, 0x00, "NVRAM Reset" )           PORT_DIPLOCATION("SW2:4")
+	PORT_DIPSETTING(    0x08, "Reset" )
+	PORT_DIPSETTING(    0x00, "Normal" )
+	PORT_DIPNAME( 0x10, 0x10, DEF_STR( Unused ) )       PORT_DIPLOCATION("SW2:5")  // unused. only checked to draw the status on screen
+	PORT_DIPSETTING(    0x10, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x20, 0x00, "50hz/60hz" )             PORT_DIPLOCATION("SW2:6")
+	PORT_DIPSETTING(    0x20, "50hz" )
+	PORT_DIPSETTING(    0x00, "60hz" )
+	PORT_DIPNAME( 0x40, 0x00, "Initial Harcoded Coinage" )  PORT_DIPLOCATION("SW2:7")
+	PORT_DIPSETTING(    0x40, "1 Coin 1 Credits; 1 Note 5 Credits" )
+	PORT_DIPSETTING(    0x00, "1 Coin 10 Credits; 1 Note 50 Credits" )
+	PORT_DIPNAME( 0x80, 0x80, DEF_STR( Unknown ) )      PORT_DIPLOCATION("SW2:8")  // checked, but noped. maybe functional in other sets
+	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+INPUT_PORTS_END
+
 
 static INPUT_PORTS_START( wldwitch )
 	// Multiplexed - 4x5bits
@@ -3620,9 +3800,9 @@ static INPUT_PORTS_START( wldwitch )
 	PORT_DIPNAME( 0x20, 0x20, "Uncommented 1" )     PORT_DIPLOCATION("SW2:6")
 	PORT_DIPSETTING(    0x20, "64er" )
 	PORT_DIPSETTING(    0x00, "128er" )
-	PORT_DIPNAME( 0x40, 0x40, "Uncommented 2" )     PORT_DIPLOCATION("SW2:7")
-	PORT_DIPSETTING(    0x40, "1 Credit" )
-	PORT_DIPSETTING(    0x00, "10 Credits" )
+	PORT_DIPNAME( 0x40, 0x40, DEF_STR( Coinage ) )  PORT_DIPLOCATION("SW2:7")
+	PORT_DIPSETTING(    0x40, "1 DM = 1 Credit" )
+	PORT_DIPSETTING(    0x00, "1 DM = 10 Credits" )
 	PORT_DIPNAME( 0x80, 0x00, "Royal Flush" )       PORT_DIPLOCATION("SW2:8")
 	PORT_DIPSETTING(    0x80, DEF_STR( No ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( Yes ) )
@@ -5373,9 +5553,9 @@ static INPUT_PORTS_START( phnxjokr )
 
   This matrix reads 6 bits per row,
   instead of the original 5 bits from
-  Bonanza Golden Poker and others.  
+  Bonanza Golden Poker and others.
 
-*/	
+*/
 	PORT_START("IN0-0")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BET )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )    PORT_NAME("Meters")
@@ -5974,9 +6154,9 @@ static INPUT_PORTS_START( pk5_07sb )
 
   This matrix reads 6 bits per row,
   instead of the original 5 bits from
-  Bonanza Golden Poker and others.  
+  Bonanza Golden Poker and others.
 
-*/	
+*/
 	PORT_START("IN0-0")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BET )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )    PORT_NAME("Meters")
@@ -6088,6 +6268,123 @@ static INPUT_PORTS_START( pk5_07sb )
 INPUT_PORTS_END
 
 
+static INPUT_PORTS_START( goldpnew )
+
+	PORT_START("IN0-0") // $54 / $5c (mux 0x10)
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BET )    PORT_NAME("Bet")                  // swapped to $5f bit 3 at $d493 ($db09)
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )   PORT_NAME("Books / Accounting")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_D_UP )   PORT_NAME("D-UP / Left (Setup)")  // cursor in setup and a sort of autobet
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_DEAL )   PORT_NAME("Deal / Draw")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_POKER_CANCEL )  PORT_NAME("Cancel")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )       // must read 0 at $deab or bet/deal loop is bypassed
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("IN0-1") // $55 / $5d (mux 0x20)
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT ) PORT_NAME("Payout")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_TAKE )   PORT_NAME("Take Score")
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_HIGH )   PORT_NAME("Big / Up (Setup)")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_LOW )    PORT_NAME("Small / Down (Setup)")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("IN0-2") // $56 / $5e (mux 0x40)
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_POKER_HOLD1 )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_POKER_HOLD2 )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_POKER_HOLD3 )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_POKER_HOLD4 )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_POKER_HOLD5 )
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("IN0-3") // $57 / $5f (mux 0x80)
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SERVICE )       PORT_NAME("Setup / Confirm")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT ) PORT_NAME("Key Out")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_COIN1 )         PORT_NAME("Coin A")
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_COIN2 )         PORT_NAME("Coin B") // swapped to $5c bit 0 at $d4a5
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_DOOR )          PORT_NAME("Door Switch")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("IN1")
+	PORT_BIT( 0xff, IP_ACTIVE_LOW, IPT_UNUSED )
+
+	PORT_START("IN2") // $0880 (CPLD extra inputs)
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_OTHER ) PORT_NAME("CPLD Input 0") PORT_CODE(KEYCODE_7_PAD)
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_OTHER ) PORT_NAME("CPLD Input 1") PORT_CODE(KEYCODE_8_PAD)
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_OTHER ) PORT_NAME("CPLD Input 2") PORT_CODE(KEYCODE_9_PAD)
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_OTHER ) PORT_NAME("CPLD Input 3") PORT_CODE(KEYCODE_0_PAD)
+	PORT_BIT( 0xf0, IP_ACTIVE_LOW, IPT_UNUSED )
+
+	PORT_START("IN3") // $3000 read (4-bit buttons)
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_OTHER ) PORT_NAME("Setup Key 1") PORT_CODE(KEYCODE_1_PAD)
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_OTHER ) PORT_NAME("Setup Key 2") PORT_CODE(KEYCODE_2_PAD)
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_OTHER ) PORT_NAME("Setup Key 3") PORT_CODE(KEYCODE_3_PAD)
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_OTHER ) PORT_NAME("Setup Key 4") PORT_CODE(KEYCODE_4_PAD)
+	PORT_BIT( 0xf0, IP_ACTIVE_HIGH, IPT_UNUSED )
+
+	PORT_START("SW1") // $0848 (PIA1 PA)
+	PORT_DIPNAME( 0x01, 0x01, "SW1-1" )         PORT_DIPLOCATION("SW1:1")
+	PORT_DIPSETTING(    0x01, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x02, 0x02, "SW1-2" )         PORT_DIPLOCATION("SW1:2")
+	PORT_DIPSETTING(    0x02, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x04, 0x04, "SW1-3" )         PORT_DIPLOCATION("SW1:3")
+	PORT_DIPSETTING(    0x04, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x08, 0x08, "SW1-4" )         PORT_DIPLOCATION("SW1:4")
+	PORT_DIPSETTING(    0x08, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x10, 0x10, "SW1-5" )         PORT_DIPLOCATION("SW1:5")
+	PORT_DIPSETTING(    0x10, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x20, 0x20, "SW1-6" )         PORT_DIPLOCATION("SW1:6")
+	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x40, 0x40, "SW1-7" )         PORT_DIPLOCATION("SW1:7")
+	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	// SN76489 ready line connected to PIA1 port A, bit7
+	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("snsnd", FUNC(sn76489a_device::ready_r))
+
+	PORT_START("DSW2") // $2000 (CPLD DIP bank)
+	PORT_DIPNAME( 0x01, 0x00, "Card Graphics" ) PORT_DIPLOCATION("SW2:1")
+	PORT_DIPSETTING(    0x01, "Standard" )
+	PORT_DIPSETTING(    0x00, "Extended" )
+	PORT_DIPNAME( 0x02, 0x02, "SW2-2" )         PORT_DIPLOCATION("SW2:2")
+	PORT_DIPSETTING(    0x02, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x04, 0x04, "SW2-3" )         PORT_DIPLOCATION("SW2:3")
+	PORT_DIPSETTING(    0x04, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x08, 0x08, "SW2-4" )         PORT_DIPLOCATION("SW2:4")
+	PORT_DIPSETTING(    0x08, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x10, 0x10, "SW2-5" )         PORT_DIPLOCATION("SW2:5")
+	PORT_DIPSETTING(    0x10, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x20, 0x20, "SW2-6" )         PORT_DIPLOCATION("SW2:6")
+	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x40, 0x40, "SW2-7" )         PORT_DIPLOCATION("SW2:7")
+	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x80, 0x80, "SW2-8" )         PORT_DIPLOCATION("SW2:8")
+	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+	PORT_START("JP1")  // $0844 bit 6 (PA6 polled at $deab)
+	PORT_DIPNAME( 0x40, 0x00, "Double Up Game" )  PORT_DIPLOCATION("JP1:1")
+	PORT_DIPSETTING(    0x00, "Enabled" )
+	PORT_DIPSETTING(    0x40, "Disabled" )
+INPUT_PORTS_END
+
+
 /*********************************************
 *              Graphics Layouts              *
 *********************************************/
@@ -6112,6 +6409,17 @@ static const gfx_layout fixedtilelayout =
 	{ 0, 1, 2, 3, 4, 5, 6, 7 },
 	{ 0*8, 1*8, 2*8, 3*8, 4*8, 5*8, 6*8, 7*8 },
 	8*8
+};
+
+static const gfx_layout jumboch2_layout =
+{
+	8, 8,
+	RGN_FRAC(1,1),
+	4,
+	{ 0, 1, 2, 3 },
+	{ 4, 0, 12, 8, 20, 16, 28, 24 },
+	{ 0*32, 1*32, 2*32, 3*32, 4*32, 5*32, 6*32, 7*32 },
+	8*32
 };
 
 
@@ -6186,10 +6494,21 @@ static GFXDECODE_START( gfx_dep_9801 )
 GFXDECODE_END
 
 static GFXDECODE_START( gfx_smb_be4k )
-	GFXDECODE_ENTRY( "gfx1", 0, fixedtilelayout, 0, 16 )  // chars 
+	GFXDECODE_ENTRY( "gfx1", 0, fixedtilelayout, 0, 16 )  // chars
 	GFXDECODE_ENTRY( "gfx2", 0, fixedtilelayout, 0, 16 )  // cards
 	GFXDECODE_ENTRY( "gfx3", 0, fixedtilelayout, 0, 16 )  // empty
 	GFXDECODE_ENTRY( "gfx4", 0, fixedtilelayout, 0, 16 )  // fruits & backcards
+GFXDECODE_END
+
+static GFXDECODE_START( gfx_goldpnew )
+	GFXDECODE_ENTRY( "gfx1", 0, fixedtilelayout, 0, 32 )  // chars
+	GFXDECODE_ENTRY( "gfx2", 0, fixedtilelayout, 0, 32 )  // cards
+	GFXDECODE_ENTRY( "gfx3", 0, fixedtilelayout, 0, 32 )  // fruits
+	GFXDECODE_ENTRY( "gfx4", 0, fixedtilelayout, 0, 32 )  // jokers, mouse & numbers
+GFXDECODE_END
+
+static GFXDECODE_START( gfx_jumboch2 )
+	GFXDECODE_ENTRY( "gfx1", 0, jumboch2_layout, 0, 32 )
 GFXDECODE_END
 
 
@@ -6443,6 +6762,10 @@ void goldnpkr_state::witchcrd(machine_config &config)
 	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::witchcrd_map);
 
+//  code checks the first 0x2f positions of nvram if values are greater than 10
+//  to take the correct init of the game coinage.
+	subdevice<nvram_device>("nvram")->set_default_value(nvram_device::DEFAULT_ALL_1);
+
 	m_pia[0]->readpa_handler().set(FUNC(goldnpkr_state::pottnpkr_mux_port_r));
 	m_pia[0]->writepa_handler().set(FUNC(goldnpkr_state::mux_port_w));
 
@@ -6560,6 +6883,8 @@ void goldnpkr_state::wcrdxtnd(machine_config &config)
 
 	m_pia[0]->readpa_handler().set(FUNC(goldnpkr_state::pottnpkr_mux_port_r));
 	m_pia[0]->writepa_handler().set(FUNC(goldnpkr_state::mux_port_w));
+
+	NVRAM(config, "ds1210", nvram_device::DEFAULT_ALL_1);  // Dallas DS1210
 
 	// video hardware
 	m_screen->set_raw(PIXEL_CLOCK, (39 + 1) * 8, 0, 32 * 8, (38 + 1) * 8, 0, 32 * 8);
@@ -6780,6 +7105,46 @@ void goldnpkr_state::kmhpan(machine_config &config)
 	SN76489A(config, "sn", MASTER_CLOCK / 4).add_route(ALL_OUTPUTS, "mono", 0.5); // divider unknown
 }
 
+uint8_t goldnpkr_state::goldpnew_mux_port_r()
+{
+	uint8_t data = 0xff;
+	switch (m_mux_data & 0xf0)
+	{
+		case 0x10: data = ioport("IN0-0")->read(); break;
+		case 0x20: data = ioport("IN0-1")->read(); break;
+		case 0x40: data = ioport("IN0-2")->read(); break;
+		case 0x80: data = ioport("IN0-3")->read(); break;
+		case 0x00: data = ioport("IN0-0")->read() & ioport("IN0-1")->read() & ioport("IN0-2")->read() & ioport("IN0-3")->read(); break;
+	}
+	return (data & 0x1f) | 0xa0 | (ioport("JP1")->read() & 0x40);
+}
+
+void goldnpkr_state::goldpnew(machine_config &config)
+{
+	goldnpkr_base(config);
+
+	// basic machine hardware
+	G65SC02(config.replace(), m_maincpu, 20_MHz_XTAL / 24);  // 833.333 kHz (CMD G65SC02P-2 on KD003)
+	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::goldpnew_map);
+
+	m_pia[0]->readpa_handler().set(FUNC(goldnpkr_state::goldpnew_mux_port_r));
+	m_pia[0]->ca2_handler().set_nop();
+	m_pia[1]->writepa_handler().remove();
+
+	subdevice<nvram_device>("nvram")->set_default_value(nvram_device::DEFAULT_ALL_1);
+	NVRAM(config, "nvram2", nvram_device::DEFAULT_ALL_1);
+
+	// video hardware
+	MCFG_VIDEO_START_OVERRIDE(goldnpkr_state, goldpnew)
+	m_palette->set_init(FUNC(goldnpkr_state::goldpnew_palette));  // 8-bit PROM repeated inside ROM 06
+	m_gfxdecode->set_info(gfx_goldpnew);
+
+	// sound hardware
+	SPEAKER(config, "mono").front_center();
+	SN76489A(config, m_snsnd, 20_MHz_XTAL / 8).add_route(ALL_OUTPUTS, "mono", 0.85);
+}
+
+
 void goldnpkr_state::unkicpf40(machine_config &config)
 {
 	goldnpkr_base(config);
@@ -6817,11 +7182,11 @@ void goldnpkr_state::phnxjokr(machine_config &config)
 	goldnpkr_base(config);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::phnxjokr_map);
-	
+
 	m_pia[0]->readpa_handler().set(FUNC(goldnpkr_state::ay8910_data_r));
 	m_pia[0]->writepa_handler().set(FUNC(goldnpkr_state::ay8910_data_w));
 	m_pia[0]->writepb_handler().set(FUNC(goldnpkr_state::phnxjokr_mux_w));
-	
+
 	config.device_remove("pia1");
 
 	// video hardware
@@ -6838,7 +7203,7 @@ void goldnpkr_state::phnxjokr(machine_config &config)
 void goldnpkr_state::touksysp(machine_config &config)
 {
 	goldnpkr_base(config);
-	
+
 	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::touksysp_map);
 	m_maincpu->set_addrmap(AS_OPCODES, &goldnpkr_state::touksysp_opcodes_map);
@@ -6848,19 +7213,19 @@ void goldnpkr_state::touksysp(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 	DISCRETE(config, m_discrete, goldnpkr_discrete).add_route(ALL_OUTPUTS, "mono", 1.0);
-}	
+}
 
 void goldnpkr_state::pk5_07sb(machine_config &config)
 {
 	goldnpkr_base(config);
-	
+
 	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::pk5_07sb_map);
 
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 	DISCRETE(config, m_discrete, goldnpkr_discrete).add_route(ALL_OUTPUTS, "mono", 1.0);
-}	
+}
 
 void goldnpkr_state::jokerush(machine_config &config)
 {
@@ -6876,7 +7241,7 @@ void goldnpkr_state::jokerush(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 	DISCRETE(config, m_discrete, goldnpkr_discrete).add_route(ALL_OUTPUTS, "mono", 1.0);
-}	
+}
 
 
 void blitz_state::megadpkr(machine_config &config)
@@ -6963,6 +7328,20 @@ void goldnpkr_state::unkdep(machine_config &config)
 	dash_a37(config);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::unkdep_map);
+}
+
+
+void goldnpkr_state::jumboch2(machine_config &config)
+{
+	goldnpkr_base(config);
+
+	// basic machine hardware
+	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::jumboch2_map);
+	m_pia[1]->writepa_handler().remove();
+
+	// video hardware
+	m_gfxdecode->set_info(gfx_jumboch2);
+	m_palette->set_entries(512);
 }
 
 
@@ -9357,6 +9736,12 @@ ROM_START( wldwitcha )
 ROM_END
 
 
+/*
+  This ROM was designed for test.
+  So we had to patch it and inject a default NVRAM
+  to enter the state 01 (game).
+
+*/
 ROM_START( wldwitchb )
 	ROM_REGION( 0x10000, "maincpu", 0 ) // Ver 157-TE, 1992-12-25
 	ROM_LOAD( "ww157-te.bin",   0x8000, 0x8000, CRC(9bf25a7c) SHA1(a78f946403254a30d9afa3c43ca42dfc02edd8fb) )
@@ -9367,7 +9752,7 @@ ROM_START( wldwitchb )
 	ROM_LOAD( "01.a1",  0x08000, 0x8000, CRC(6d644987) SHA1(26243abe051f3266e2d1743ec599d4e8bbb692e4) )
 
 	ROM_REGION( 0x1800, "gfx0", 0 )
-	ROM_FILL(           0x0000, 0x1000, 0x0000 )         // filling bitplanes
+	ROM_FILL(           0x0000, 0x1000, 0x0000 )    // filling bitplanes
 	ROM_COPY( "temp",   0x0000, 0x1000, 0x0800 )    // 0000-07ff of 03.a3 - char rom, bitplane 3
 
 	ROM_REGION( 0x1800, "gfx1", 0 )
@@ -9444,6 +9829,9 @@ ROM_START( wldwitchb )
 	ROM_COPY( "temp",   0x0f000, 0x0000, 0x0800 )   // 7000-77ff of 01.a1 - empty, bitplane 1
 	ROM_COPY( "temp",   0x17000, 0x0800, 0x0800 )   // 7000-77ff of 02.a2 - empty, bitplane 2
 	ROM_COPY( "temp",   0x07800, 0x1000, 0x0800 )   // 7800-7fff of 03.a3 - empty, bitplane 3
+
+	ROM_REGION( 0x800, "nvram", 0 )  // Default clean NVRAM
+	ROM_LOAD( "wldwitchb_nvram.bin", 0x0000, 0x0800, CRC(50a16357) SHA1(688dd38b48d4ea521a89c57994b1c425b9aede93) )
 
 	ROM_REGION( 0x0100, "proms", 0 )
 	ROM_LOAD( "wldwitch_tbp.bin",   0x0000, 0x0100, BAD_DUMP CRC(ed15125b) SHA1(56fc00f2ce4ebe9cee73a45b142c33c00432b66b) )
@@ -15685,7 +16073,7 @@ ROM_END
   issues....
 
   dynplus has wrong GFX ROMs.
-  they don't match the program so there are severe GFX fails. 
+  they don't match the program so there are severe GFX fails.
   Will mark these as bad dumps.
 
   lfhouse and lfhouseb have missing graphics bitplanes.
@@ -15839,9 +16227,9 @@ ROM_START( dynplus )
 	ROM_REGION( 0x10000, "maincpu", 0 )
 	ROM_LOAD( "dc1.i227.bin", 0x8000, 0x8000, CRC(75b97ef9) SHA1(3a92695b8db680f0e49e3b1d6fcba1d6e1400c6b) )
 
-    // dynchance GFX set. doesn't match title and WIN graphics.
+	// dynchance GFX set. doesn't match title and WIN graphics.
 	// need the real missing GFX ROMs
-	ROM_REGION( 0x8000, "gfxpool", 0 ) 
+	ROM_REGION( 0x8000, "gfxpool", 0 )
 	ROM_LOAD( "mk2.5l", 0x0000, 0x4000, BAD_DUMP CRC(ac69168b) SHA1(cc425aea0bc7ac5337bb79c8a63176621c8606f5) )
 	ROM_IGNORE(                 0x4000 )
 	ROM_LOAD( "mk3.5n", 0x4000, 0x4000, BAD_DUMP CRC(3f6c00cb) SHA1(fd45a515a068bf6e2dfa95d411029da0f2eb512c) )
@@ -15896,10 +16284,10 @@ ROM_START( lfhouse )
 	ROM_COPY( "gfxpool", 0x0800, 0x0800, 0x0800 ) // src-dest-size (data)
 	ROM_COPY( "gfxpool", 0x9800, 0x1000, 0x0800 ) // src-dest-size (data)
 /*
-	ROM_REGION( 0x1800, "gfx3", 0 )  // extra 1
-	ROM_COPY( "gfxpool", 0x3000, 0x0000, 0x0800 ) // src-dest-size (empty)
-	ROM_COPY( "gfxpool", 0x2000, 0x0800, 0x0800 ) // src-dest-size (empty)
-	ROM_COPY( "gfxpool", 0x7000, 0x1000, 0x0800 ) // src-dest-size (data)
+    ROM_REGION( 0x1800, "gfx3", 0 )  // extra 1
+    ROM_COPY( "gfxpool", 0x3000, 0x0000, 0x0800 ) // src-dest-size (empty)
+    ROM_COPY( "gfxpool", 0x2000, 0x0800, 0x0800 ) // src-dest-size (empty)
+    ROM_COPY( "gfxpool", 0x7000, 0x1000, 0x0800 ) // src-dest-size (data)
 */
 	ROM_REGION( 0x1800, "gfx3", 0 )  // extra 1: title (needs the 2 missing bitplanes)
 	ROM_COPY( "gfxpool", 0xf000, 0x0000, 0x0800 ) // src-dest-size (data)
@@ -15911,9 +16299,9 @@ ROM_START( lfhouse )
 	ROM_COPY( "gfxpool", 0x2800, 0x0800, 0x0800 ) // src-dest-size (data)
 	ROM_COPY( "gfxpool", 0xb800, 0x1000, 0x0800 ) // src-dest-size (data)
 
-    // scrambled addressing
+	// scrambled addressing
 	ROM_REGION( 0x0200, "proms", 0 )
-//	ROM_LOAD( "27s13.2m", 0x0000, 0x0200, CRC(b5c007e4) SHA1(d66f68ad9e637c5720e71151c360d2053090b7b8) )
+//  ROM_LOAD( "27s13.2m", 0x0000, 0x0200, CRC(b5c007e4) SHA1(d66f68ad9e637c5720e71151c360d2053090b7b8) )
 	ROM_LOAD( "27s13.2m", 0x0100, 0x0080, CRC(b5c007e4) SHA1(d66f68ad9e637c5720e71151c360d2053090b7b8) )
 	ROM_CONTINUE(         0x0080, 0x0080)    // arrange quarters.
 	ROM_CONTINUE(         0x0180, 0x0080)    // arrange quarters.
@@ -15951,9 +16339,9 @@ ROM_START( lfhouseb )
 	ROM_COPY( "gfxpool", 0x2800, 0x0800, 0x0800 ) // src-dest-size (data)
 	ROM_COPY( "gfxpool", 0x7800, 0x1000, 0x0800 ) // src-dest-size (data)
 
-    // scrambled addressing
+	// scrambled addressing
 	ROM_REGION( 0x0200, "proms", 0 )
-//	ROM_LOAD( "27s13.2m", 0x0000, 0x0200, CRC(b5c007e4) SHA1(d66f68ad9e637c5720e71151c360d2053090b7b8) )
+//  ROM_LOAD( "27s13.2m", 0x0000, 0x0200, CRC(b5c007e4) SHA1(d66f68ad9e637c5720e71151c360d2053090b7b8) )
 	ROM_LOAD( "27s13.2m", 0x0100, 0x0080, CRC(b5c007e4) SHA1(d66f68ad9e637c5720e71151c360d2053090b7b8) )
 	ROM_CONTINUE(         0x0080, 0x0080)    // arrange quarters.
 	ROM_CONTINUE(         0x0180, 0x0080)    // arrange quarters.
@@ -16063,7 +16451,7 @@ ROM_END
   1x SN74LS244N
   1x SN74LS04N
   1x 8 DIP switches bank.
-  
+
   This DSW bank seems unimplemented.
   There are no extra reads to support it.
 
@@ -16113,7 +16501,7 @@ ROM_START( touksysp )
 	ROM_REGION( 0x1800, "gfx2", 0 )
 	ROM_LOAD( "pk1.4", 0x0000, 0x0800, CRC(c40dfcee) SHA1(095cf657d4ad5f39b8cc79c9aed6ac444b671b77) )
 	ROM_CONTINUE(      0x0000, 0x0800)    // using the second half
-	ROM_LOAD( "pk2.6", 0x0800, 0x0800, CRC(5d4fa4a2) SHA1(133ebc04168c724b8dbf64e77e01db10dd742905) ) 
+	ROM_LOAD( "pk2.6", 0x0800, 0x0800, CRC(5d4fa4a2) SHA1(133ebc04168c724b8dbf64e77e01db10dd742905) )
 	ROM_CONTINUE(      0x0800, 0x0800)    // using the second half
 	ROM_LOAD( "pk4.9", 0x1000, 0x0800, CRC(0667b801) SHA1(b878c5ef792f6dada3d81787d6691d526d6a761b) )
 
@@ -16163,10 +16551,10 @@ ROM_END
 
   4 GFX banks.
 
-*/  
+*/
 ROM_START( jokerush )
 	ROM_REGION( 0x10000, "maincpu", 0 )
-	ROM_LOAD( "jr.sub", 0x8000, 0x8000, CRC(36b7bd79) SHA1(3c9e432ee512be6e5d329ab89e6e5d587924c53f) ) 
+	ROM_LOAD( "jr.sub", 0x8000, 0x8000, CRC(36b7bd79) SHA1(3c9e432ee512be6e5d329ab89e6e5d587924c53f) )
 
 	ROM_REGION( 0x8000, "gfxpool", 0 )
 	ROM_LOAD( "1.5l", 0x0000, 0x4000, CRC(1949c708) SHA1(f909caa7b1b6b30ca6c75ade162ae0975227f6ad) )
@@ -16194,6 +16582,117 @@ ROM_START( jokerush )
 
 	ROM_REGION( 0x0100, "proms", 0 )
 	ROM_LOAD( "prom.2m",    0x0000, 0x0100, CRC(c4dcb312) SHA1(777c5c557a8623dd3db7dc558888f3f44ade1890) )
+ROM_END
+
+/*
+  Golden Poker Double Up (PAN Electronics, 2012 re-release)
+  ---------------------------------------------------------
+
+  Mainboard etched "TAI WAN 2010" with PAN Electronics logo,
+  plus KD003 / CHK00126 CPU daughterboard also with PAN Electronics logo.
+
+  Mainboard components:
+
+  - Unknown 44-pin QFP CPLD/FPGA (covered by "DZ" security sticker)
+      with AMS1117 3.3V regulator, simulating MC6845 CRTC, 2x MC6821
+      PIAs and dynamic bus/address protection.
+
+  - 20.000 MHz XTAL (KYOCERA).
+  - SN76489AN PSG for sound.
+  - 3x 27C256 GFX EPROMs (labeled "1", "2", "3").
+  - 1x EPROM/PROM (labeled "06" with "DZ" stickers, undumped)
+  - 1x 10-DIP switch bank (SW1) + 1x 2-DIP switch bank (SW2) + Battery backup.
+
+  KD003 / CHK00126 daughterboard (PAN Electronics) components:
+
+  - CPU: CMD G65SC02P-2 (U1).
+  - Program ROM: AM27C512-205DC (labeled "4").
+  - NVRAM: Atmel AT28C16-25PC (2KB parallel EEPROM).
+  - Security PLD: 20-pin PAL/GAL (unmarked/scratched) + 74HC logic.
+
+
+  Protection notes:
+  - Program ROM data lines (D0-D7) are unencrypted G65SC02 code, but address lines
+    are dynamically scrambled/banked through the KD003 GAL and mainboard CPLD.
+
+*/
+ROM_START( goldpnew )
+	ROM_REGION( 0x10000, "maincpu", 0 )
+	ROM_LOAD( "4.bin",  0x0000, 0x8000, CRC(f0b598f4) SHA1(e6cf6ec2fa2aedbc9e0091ab6dd482c98b2918f9) )
+	ROM_CONTINUE(       0x0000, 0x8000)    // program is in the seconf half.
+
+	ROM_REGION( 0x6000, "gfxpool", 0 )
+	ROM_LOAD( "3.bin", 0x0000, 0x2000, CRC(5332df66) SHA1(1ba0dde79332ae04711b01ef496ecd7a4c39fca9) )  // gfx, bitplane1
+	ROM_IGNORE(                0x6000 )
+	ROM_LOAD( "2.bin", 0x2000, 0x2000, CRC(70acbc30) SHA1(3741ec6ad4972b54343f2c41f346c01e14810b5a) )  // gfx, bitplane2
+	ROM_IGNORE(                0x6000 )
+	ROM_LOAD( "1.bin", 0x4000, 0x2000, CRC(8fd87614) SHA1(1b48343db986fd2c16b6c5e7f426f78d23aff592) )  // gfx, bitplane3
+	ROM_IGNORE(                0x6000 )
+
+	ROM_REGION( 0x1800, "gfx1", 0 )  // chars
+	ROM_COPY( "gfxpool", 0x0000, 0x0000, 0x0800 ) // src-dest-size (empty)
+	ROM_COPY( "gfxpool", 0x2000, 0x0800, 0x0800 ) // src-dest-size (empty)
+	ROM_COPY( "gfxpool", 0x4000, 0x1000, 0x0800 ) // src-dest-size (data)
+
+	ROM_REGION( 0x1800, "gfx2", 0 )  // cards
+	ROM_COPY( "gfxpool", 0x0800, 0x0000, 0x0800 ) // src-dest-size (data)
+	ROM_COPY( "gfxpool", 0x2800, 0x0800, 0x0800 ) // src-dest-size (data)
+	ROM_COPY( "gfxpool", 0x4800, 0x1000, 0x0800 ) // src-dest-size (data)
+
+	ROM_REGION( 0x1800, "gfx3", 0 )  // fruits
+	ROM_COPY( "gfxpool", 0x1000, 0x0000, 0x0800 ) // src-dest-size (empty)
+	ROM_COPY( "gfxpool", 0x3000, 0x0800, 0x0800 ) // src-dest-size (empty)
+	ROM_COPY( "gfxpool", 0x5000, 0x1000, 0x0800 ) // src-dest-size (data)
+
+	ROM_REGION( 0x1800, "gfx4", 0 )  // jokers + mouse + numbers
+	ROM_COPY( "gfxpool", 0x1800, 0x0000, 0x0800 ) // src-dest-size (data)
+	ROM_COPY( "gfxpool", 0x3800, 0x0800, 0x0800 ) // src-dest-size (data)
+	ROM_COPY( "gfxpool", 0x5800, 0x1000, 0x0800 ) // src-dest-size (data)
+
+	ROM_REGION( 0x800, "nvram", 0 )  // default clean NVRAM
+	ROM_LOAD( "goldpnew_nvram.bin", 0x0000, 0x0800, CRC(c256befe) SHA1(c6e5a2b7f384a9ec35e89003aaf6b973a4a65494) )
+
+	// According to the dumper it's a speech ROM, but it's actually a
+	// 0x100-byte block of an 8-bit palette repeated every 0x2000.
+	ROM_REGION( 0x0100, "proms", 0 )
+	ROM_LOAD( "06.bin",  0x00000, 0x0100, CRC(536db7c7) SHA1(c8c0f96fb627d952e39e9fba4facc13c6dd69d73) )  // BADADDR  ---xxxxxxxxxxxxx
+	ROM_IGNORE(                   0xff00 )
+ROM_END
+
+/*
+  Jumbo Chance II
+  2012.
+
+  PCB etched "JP-2".
+  Sticker on board: "ORIGINAL / JUMBO II / CHANCE 04A6".
+
+  Hardware specs (from PCB picture inspection):
+
+  - CPU:          1x Rockwell R6502AP (R6502-13) @ U12.
+  - Video CRTC:   1x 6845 @ U24.
+  - I/O:          2x 6821 PIAs @ U17, U23.
+  - Custom/PLD:   1x Altera EPM series CPLD (DIL-40, stickered "JUMBO II / CHANCE 04A6") @ U30.
+  - PRG ROM:      1x 27C512 (labeled "5.0A") @ U29.
+  - GFX ROM:      1x 27C256 (labeled "0") @ U49.
+  - Bipolar PROM: 1x 82S129 / equivalent @ U17 (or U28).
+  - XTAL:         1x 10.000 MHz @ Y1.
+  - DIP switches: 2x 8-DIP switch banks (DSW1, DSW2; DSW3 unpopulated).
+
+  Program ROM is encrypted/scrambled through the Altera EPM CPLD (@ U30), which handles
+  dynamic opcode/data decryption and bankswitching via memory mapped registers.
+
+  Graphics are packed in 4bpp instead of the common 3bpp.
+
+*/
+ROM_START( jumboch2 )
+	ROM_REGION( 0x10000, "maincpu", 0 )
+	ROM_LOAD( "5.0a.u29", 0x00000, 0x10000, CRC(49ce6563) SHA1(0b96797df37fb4815d2e2f485311c8c2c1218bdf) )
+
+	ROM_REGION( 0x8000, "gfx1", 0 )
+	ROM_LOAD( "0.u49",    0x0000, 0x8000, CRC(5dff031c) SHA1(109043c3610f6e621a0e26e30e510449be3ffc4c) )
+
+	ROM_REGION( 0x0200, "proms", 0 )
+	ROM_LOAD( "prom.u17", 0x0000, 0x0200, CRC(b06dc8f6) SHA1(90b1240bdf4e3d033190cdfc509c23653392769f) )
 ROM_END
 
 
@@ -16293,6 +16792,20 @@ void goldnpkr_state::init_vkdlswwa()
 	// after compare with Dallas TK data
 	ROM[0xdf80] = 0xea;
 	ROM[0xdf81] = 0xea;
+}
+
+void goldnpkr_state::init_vkdlswwb()
+{
+	uint8_t *ROM = memregion("maincpu")->base();
+
+	ROM[0xd7e0] = 0x78; // sei - mask IRQs on reset ($FFFE vector points to $0000)
+	ROM[0xd7e1] = 0xea; // nop
+
+	// Keep game in State 0x01 ($B829) when credits = 0 instead of entering State 0x00 simulator
+	ROM[0xb95a] = 0x4c; // jmp $b8ad
+	ROM[0xb95b] = 0xad;
+	ROM[0xb95c] = 0xb8;
+	ROM[0xc2fd] = 0x01; // lda #$01
 }
 
 void goldnpkr_state::init_vkdlswwc()
@@ -16938,7 +17451,7 @@ void goldnpkr_state::init_touk()
 	{
 		// only opcodes are encrypted
 		m_decrypted_opcodes[i] = rom[i] ^ 0x02;
-	}	
+	}
 }
 
 
@@ -16964,6 +17477,38 @@ void goldnpkr_state::init_jokerush()
 
 	for (offs_t i = 0x9000; i < 0x10000; i++)
 		rom[i] = bitswap<8>(rom[i], 7, 6, 0, 4, 3, 2, 1, 5) ^ 0x14;
+}
+
+
+
+void goldnpkr_state::init_gldpnw()
+{
+	uint8_t *const rom = memregion("maincpu")->base();
+	size_t const len = memregion("maincpu")->bytes();
+	std::vector<uint8_t> buffer(rom, rom + len);
+
+	for (offs_t i = 0; i < 0x8000; i++)
+	{
+		offs_t addr = bitswap<15>(i, 14, 13, 12, 11, 10, 9, 8, 0, 1, 2, 3, 4, 5, 6, 7);
+		rom[i] = buffer[addr];  //   +------- straight -----+  +----- inverted -----+
+	}
+
+	// D6 inversion across the upper 4KB block ($7000-$7FFF / $F000-$FFFF) when (addr & 0x0a) == 0
+	for (offs_t addr = 0x7000; addr < 0x8000; addr++)
+	{
+		unsigned int offset = addr & 0x0f;
+
+		if (offset == 0x0 || offset == 0x1 || offset == 0x4 || offset == 0x5)
+		{
+			rom[addr] ^= 0x40;
+		}
+	}
+}
+
+void goldnpkr_state::init_jumboch2()
+{
+	// needs program decryption
+
 }
 
 
@@ -17100,25 +17645,25 @@ GAMEL( 1994, witchcrdh, witchcrd, witchcrd, witchcdd, goldnpkr_state, empty_init
 GAMEL( 1994, witchcrdi, witchcrd, witchcrd, witchcdd, goldnpkr_state, empty_init,    ROT0,   "Proma",                    "Witch Card (German, WC3050, 27-4-94)",       0,                   layout_goldnpkr )
 GAME(  199?, witchcrdj, witchcrd, witchcdj, witchcrd, goldnpkr_state, init_icp1db,   ROT0,   "<unknown>",                "Witch Card (ICP-1, encrypted)",              0 )
 
-GAMEL( 1991, witchgme,  0,        witchcrd, witchcrd, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (WG12T1)",                        0,                   layout_goldnpkr )
-GAMEL( 1997, witchgmea, witchgme, witchcrd, witchcrd, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (Export, WG12T1E)",               MACHINE_NOT_WORKING, layout_goldnpkr )
-GAMEL( 1997, witchgmeb, witchgme, witchcrd, witchcrd, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (Export, WG12T1F)",               MACHINE_NOT_WORKING, layout_goldnpkr )
-GAMEL( 1997, witchgmec, witchgme, witchcrd, witchcrd, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (Export, WG12T1FL)",              MACHINE_NOT_WORKING, layout_goldnpkr )
-GAMEL( 1994, witchgmed, witchgme, witchcrd, witchcrd, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (WG12T1H)",                       0,                   layout_goldnpkr )
-GAMEL( 1991, witchgmee, witchgme, witchcrd, witchcrd, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (WG12T1L)",                       0,                   layout_goldnpkr )
-GAMEL( 1997, witchgmef, witchgme, witchcrd, witchcrd, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (Export, WG6T1E)",                MACHINE_NOT_WORKING, layout_goldnpkr )
-GAMEL( 1997, witchgmeg, witchgme, witchcrd, witchcrd, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (Export, WG6T1F)",                MACHINE_NOT_WORKING, layout_goldnpkr )
-GAMEL( 1994, witchgmeh, witchgme, witchcrd, witchcrd, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (WG6T1H)",                        0,                   layout_goldnpkr )
-GAMEL( 1991, witchgmei, witchgme, witchcrd, witchcrd, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (WG6T1L)",                        0,                   layout_goldnpkr )
+GAMEL( 1991, witchgme,  0,        witchcrd, witchgme, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (WG12T1)",                        0,                   layout_goldnpkr )
+GAMEL( 1997, witchgmea, witchgme, witchcrd, witchgme, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (Export, WG12T1E)",               0,                   layout_goldnpkr )
+GAMEL( 1997, witchgmeb, witchgme, witchcrd, witchgme, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (Export, WG12T1F)",               0,                   layout_goldnpkr )
+GAMEL( 1997, witchgmec, witchgme, witchcrd, witchgme, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (Export, WG12T1FL)",              0,                   layout_goldnpkr )
+GAMEL( 1994, witchgmed, witchgme, witchcrd, witchgme, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (WG12T1H)",                       0,                   layout_goldnpkr )
+GAMEL( 1991, witchgmee, witchgme, witchcrd, witchgme, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (WG12T1L)",                       0,                   layout_goldnpkr )
+GAMEL( 1997, witchgmef, witchgme, witchcrd, witchgme, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (Export, WG6T1E)",                0,                   layout_goldnpkr )
+GAMEL( 1997, witchgmeg, witchgme, witchcrd, witchgme, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (Export, WG6T1F)",                0,                   layout_goldnpkr )
+GAMEL( 1994, witchgmeh, witchgme, witchcrd, witchgme, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (WG6T1H)",                        0,                   layout_goldnpkr )
+GAMEL( 1991, witchgmei, witchgme, witchcrd, witchgme, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Witch Game (WG6T1L)",                        0,                   layout_goldnpkr )
 
 
-GAME(  199?, jokercar,  witchcrd, witchcrd, witchcda, goldnpkr_state, empty_init,    ROT0,   "<unknown>",                "Joker Card (witch game)",                    0 )
+GAME(  199?, jokercar,  witchcrd, witchcrd, witchcda, goldnpkr_state, empty_init,    ROT0,   "<unknown>",                "Joker Card (witch game)",                    0 )  // similar style than witchcrda-b-c with jokers.
 
 GAMEL( 1994, witchjol,  0,        wcrdxtnd, witchjol, goldnpkr_state, init_vkdlsa,   ROT0,   "Video Klein",              "Jolli Witch (Export, 6T/12T ver 1.57D)",     0,                   layout_goldnpkr )
 
 GAMEL( 2001, wldwitch,  0,        wcrdxtnd, wldwitch, goldnpkr_state, init_vkdlsww,  ROT0,   "Video Klein",              "Wild Witch (Export, 6T/12T ver 1.84A)",       0,                   layout_goldnpkr )  // Ver 184A, 2001-09-12
 GAMEL( 1992, wldwitcha, wldwitch, wcrdxtnd, wldwitch, goldnpkr_state, init_vkdlswwa, ROT0,   "Video Klein",              "Wild Witch (Export, 6T/12T ver 1.57-SP)",     0,                   layout_goldnpkr )  // Ver 157-SP, 1992-12-25
-GAMEL( 1992, wldwitchb, wldwitch, wcrdxtnd, wldwitch, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Wild Witch (Export, 6T/12T ver 1.57-TE)",     MACHINE_NOT_WORKING, layout_goldnpkr )  // Ver 157-TE, 1992-12-25
+GAMEL( 1992, wldwitchb, wldwitch, wcrdxtnd, wldwitch, goldnpkr_state, init_vkdlswwb, ROT0,   "Video Klein",              "Wild Witch (Export, 6T/12T ver 1.57-TE)",     0,                   layout_goldnpkr )  // Ver 157-TE, 1992-12-25 - testing ROM
 GAMEL( 1994, wldwitchc, wldwitch, wcrdxtnd, wldwitch, goldnpkr_state, init_vkdlswwc, ROT0,   "Video Klein",              "Wild Witch (Export, 6T/12T ver 1.62A)",       0,                   layout_goldnpkr )  // Ver 162A, 1994-04-26
 GAMEL( 1994, wldwitchd, wldwitch, wcrdxtnd, wldwitch, goldnpkr_state, init_vkdlswwd, ROT0,   "Video Klein",              "Wild Witch (Export, 6T/12T ver 1.62B)",       0,                   layout_goldnpkr )  // Ver 162B, 1994-04-26
 GAMEL( 1994, wldwitche, wldwitch, wcrdxtnd, wldwitch, goldnpkr_state, empty_init,    ROT0,   "Video Klein",              "Wild Witch (Export, 6T/12T ver 1.62A-F)",     MACHINE_NOT_WORKING, layout_goldnpkr )  // Ver 162A-F, 1994-04-26
@@ -17206,7 +17751,7 @@ GAME(  1989, olym65bj,  0,        goldnpkr, goldnpkr, goldnpkr_state, init_olym6
 
 /********************************* MULTIGAMES *********************************/
 
-//     YEAR  NAME       PARENT    MACHINE    INPUT     STATE           INIT         ROT      COMPANY                     FULLNAME                       FLAGS  LAYOUT  
+//     YEAR  NAME       PARENT    MACHINE    INPUT     STATE           INIT         ROT      COMPANY                     FULLNAME                       FLAGS  LAYOUT
 GAMEL( 1984, smb_be4k,  0,        smb_be4k,  smb_be4k, goldnpkr_state, empty_init,  ROT0,   "Bonanza Enterprises, Ltd", "Super Mini-Boy (BE-4000/SMB)", 0,     layout_smb_be4k )
 
 
@@ -17260,3 +17805,6 @@ GAMEL( 1986, touksysp,  0,        touksysp, touksysp, goldnpkr_state, init_touk,
 GAMEL( 198?, pk5_07sb,  goldnpkr, pk5_07sb, pk5_07sb, goldnpkr_state, init_pk5sb,    ROT0,   "<unknown>",                "Fever Poker (pk5-07sb, encrypted)",       0,                layout_goldnpkr )  // no lamps. layout for clickable controls only.
 GAMEL( 198?, jokerush,  0,        jokerush, goldnpkr, goldnpkr_state, init_jokerush, ROT0,   "<unknown>",                "Joker Rush!! (SMH-803-J)",                0,                layout_goldnpkr )  // no lamps. layout for clickable controls only.
 
+GAMEL( 2012, goldpnew,  goldnpkr, goldpnew, goldpnew, goldnpkr_state, init_gldpnw,   ROT0,   "PAN Electronics",          "Golden Poker (fruits/cards, PAN Electronics)", 0,           layout_goldnpkr_nl )
+
+GAME(  2012, jumboch2,  0,        jumboch2, goldnpkr, goldnpkr_state, init_jumboch2, ROT0,   "<unknown>",                "Jumbo Chance II",                           MACHINE_NOT_WORKING | MACHINE_NO_SOUND )

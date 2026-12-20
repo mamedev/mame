@@ -1476,6 +1476,7 @@ end
 --
 --@src/devices/machine/eeprom.h,MACHINES["EEPROMDEV"] = true
 --@src/devices/machine/eepromser.h,MACHINES["EEPROMDEV"] = true
+--@src/devices/machine/eepromspi.h,MACHINES["EEPROMDEV"] = true
 --@src/devices/machine/eeprompar.h,MACHINES["EEPROMDEV"] = true
 ---------------------------------------------------
 
@@ -1485,6 +1486,8 @@ if MACHINES["EEPROMDEV"] then
 		MAME_DIR .. "src/devices/machine/eeprom.h",
 		MAME_DIR .. "src/devices/machine/eepromser.cpp",
 		MAME_DIR .. "src/devices/machine/eepromser.h",
+		MAME_DIR .. "src/devices/machine/eepromspi.cpp",
+		MAME_DIR .. "src/devices/machine/eepromspi.h",
 		MAME_DIR .. "src/devices/machine/eeprompar.cpp",
 		MAME_DIR .. "src/devices/machine/eeprompar.h",
 	}
@@ -2333,30 +2336,6 @@ end
 
 ---------------------------------------------------
 --
---@src/devices/machine/m950x0.h,MACHINES["M950X0"] = true
----------------------------------------------------
-
-if MACHINES["M950X0"] then
-	files {
-		MAME_DIR .. "src/devices/machine/m950x0.cpp",
-		MAME_DIR .. "src/devices/machine/m950x0.h",
-	}
-end
-
----------------------------------------------------
---
---@src/devices/machine/m95320.h,MACHINES["M95320"] = true
----------------------------------------------------
-
-if MACHINES["M95320"] then
-	files {
-		MAME_DIR .. "src/devices/machine/m95320.cpp",
-		MAME_DIR .. "src/devices/machine/m95320.h",
-	}
-end
-
----------------------------------------------------
---
 --@src/devices/machine/macseconds.h,MACHINES["MACSECONDS"] = true
 ---------------------------------------------------
 
@@ -2662,6 +2641,18 @@ end
 
 ---------------------------------------------------
 --
+--@src/devices/machine/md8412.h,MACHINES["MD8412"] = true
+---------------------------------------------------
+
+if MACHINES["MD8412"] then
+	files {
+		MAME_DIR .. "src/devices/machine/md8412.cpp",
+		MAME_DIR .. "src/devices/machine/md8412.h",
+	}
+end
+
+---------------------------------------------------
+--
 --@src/devices/machine/mdcr.h,MACHINES["MDCR"] = true
 ---------------------------------------------------
 
@@ -2963,6 +2954,18 @@ end
 
 ---------------------------------------------------
 --
+--@src/devices/machine/nrf2401.h,MACHINES["NRF2401"] = true
+---------------------------------------------------
+
+if MACHINES["NRF2401"] then
+	files {
+		MAME_DIR .. "src/devices/machine/nrf2401.cpp",
+		MAME_DIR .. "src/devices/machine/nrf2401.h",
+	}
+end
+
+---------------------------------------------------
+--
 --@src/devices/machine/nscsi_bus.h,MACHINES["NSCSI"] = true
 --@src/devices/machine/nscsi_cb.h,MACHINES["NSCSI"] = true
 --@src/devices/machine/nscsi_hle.h,MACHINES["NSCSI"] = true
@@ -3144,6 +3147,8 @@ if MACHINES["PCI"] then
 		MAME_DIR .. "src/devices/machine/sis85c496.h",
 		MAME_DIR .. "src/devices/machine/vt8231_acpi.cpp",
 		MAME_DIR .. "src/devices/machine/vt8231_acpi.h",
+		MAME_DIR .. "src/devices/machine/vt8231_ide.cpp",
+		MAME_DIR .. "src/devices/machine/vt8231_ide.h",
 		MAME_DIR .. "src/devices/machine/vt8231_isa.cpp",
 		MAME_DIR .. "src/devices/machine/vt8231_isa.h",
 		MAME_DIR .. "src/devices/machine/vt82c585vp.cpp",
@@ -3986,6 +3991,18 @@ end
 
 ---------------------------------------------------
 --
+--@src/devices/machine/tlc5620.h,MACHINES["TLC5620"] = true
+---------------------------------------------------
+
+if MACHINES["TLC5620"] then
+	files {
+		MAME_DIR .. "src/devices/machine/tlc5620.cpp",
+		MAME_DIR .. "src/devices/machine/tlc5620.h",
+	}
+end
+
+---------------------------------------------------
+--
 --@src/devices/machine/tmc0430.h,MACHINES["TMC0430"] = true
 ---------------------------------------------------
 
@@ -4487,6 +4504,42 @@ if MACHINES["X76F100"] then
 	files {
 		MAME_DIR .. "src/devices/machine/x76f100.cpp",
 		MAME_DIR .. "src/devices/machine/x76f100.h",
+	}
+end
+
+---------------------------------------------------
+-- XaviX System-on-Chip Family
+--@src/devices/machine/xavix_soc.h,MACHINES["XAVIX_SOC"] = true
+---------------------------------------------------
+
+if MACHINES["XAVIX_SOC"] then
+	files {
+		MAME_DIR .. "src/devices/machine/xavix_soc.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_soc.h",
+		MAME_DIR .. "src/devices/machine/xavix_intc.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_intc.h",
+		MAME_DIR .. "src/devices/machine/xavix_video.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_video_render.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_video_timing.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_video.h",
+		MAME_DIR .. "src/devices/machine/xavix_plotter.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_plotter.h",
+		MAME_DIR .. "src/devices/machine/xavix_timer.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_timer.h",
+		MAME_DIR .. "src/devices/machine/xavix_dma.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_dma.h",
+		MAME_DIR .. "src/devices/machine/xavix_sound.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_sound.h",
+		MAME_DIR .. "src/devices/machine/xavix_adc.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_adc.h",
+		MAME_DIR .. "src/devices/machine/xavix_anport.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_anport.h",
+		MAME_DIR .. "src/devices/machine/xavix_math.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_math.h",
+		MAME_DIR .. "src/devices/machine/xavix_io.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_io.h",
+		MAME_DIR .. "src/devices/machine/xavix_pio.cpp",
+		MAME_DIR .. "src/devices/machine/xavix_pio.h",
 	}
 end
 
@@ -5765,12 +5818,42 @@ end
 
 ---------------------------------------------------
 --
+--@src/devices/machine/epson_m160.h,MACHINES["EPSON_M160"] = true
+---------------------------------------------------
+if MACHINES["EPSON_M160"] then
+	files {
+		MAME_DIR .. "src/devices/machine/epson_m160.cpp",
+		MAME_DIR .. "src/devices/machine/epson_m160.h",
+	}
+end
+
+---------------------------------------------------
+--
 --@src/devices/machine/alpsdpg23.h,MACHINES["ALPSDPG23"] = true
 ---------------------------------------------------
 if MACHINES["ALPSDPG23"] then
 	files {
 		MAME_DIR .. "src/devices/machine/alpsdpg23.cpp",
 		MAME_DIR .. "src/devices/machine/alpsdpg23.h",
+	}
+end
+
+---------------------------------------------------
+--
+--@src/devices/machine/cgp220.h,MACHINES["CGP220"] = true
+---------------------------------------------------
+if MACHINES["CGP220"] then
+	files {
+		MAME_DIR .. "src/devices/machine/cgp220.cpp",
+		MAME_DIR .. "src/devices/machine/cgp220.h",
+	}
+
+	dependency {
+		{ MAME_DIR .. "src/devices/machine/cgp220.cpp", GEN_DIR .. "emu/layout/cgp220.lh" },
+	}
+
+	custombuildtask {
+		layoutbuildtask("emu/layout", "cgp220"),
 	}
 end
 

@@ -14,12 +14,13 @@
     Commands work by writing an address/data word pair to be written to
     DSP's internal RAM.  In theory it's possible to write anywhere in
     DSP RAM, but the glue logic only allows writing to the first 256
-    words.  The host writes the high and low bytes the data word to
+    words.  The host writes the high and low bytes of the data word to
     offsets 0 and 1, respectively, and the address to offset 2.  Writing
     the address also asserts the DSP's INT pin.  The host can read back
-    a single bit, which I've assumed reflects the current state of the
-    DSP's INT pin (low when asserted).  The host won't send further
-    commands until this bit goes high.
+    a single bit, which I've assumed is set when writing a command, and
+    cleared when the DSP raises its IACK pin output after returning from
+    the interrupt handler.  The host won't send further commands until
+    this bit goes high.
 
     On servicing an external interrupt, the DSP reads pdx0 three times,
     expecting to get the address and data in that order (the third read
@@ -41,9 +42,9 @@
     theoretical maximum of 2 gigasamples.  The bank applies to the next
     read, not the current read.  A dummy read is required to set the
     bank for the very first read.  This latency could just be a quirk of
-    how Capcom hooks the DSP up to the sample ROMs.  In theory, samples
+    how Capcom hooked the DSP up to the sample ROMs.  In theory, samples
     are 16-bit signed values, but Capcom only has 8-bit ROMs connected.
-    I'm assuming byte smearing, but it may be zero-padded in the LSBs.
+    On CPS2, the low eight bits are tied to ground.
 
     The DSP sends out 16-bit samples on its SIO port clocked at 5 MHz.
     The stereo samples aren't loaded fast enough for consecutive frames
@@ -53,16 +54,9 @@
     for the DAC from the PSEL line and the SIO control lines, but it
     isn't clear exactly how this is achieved.
 
-    The DSP writes values to pdx1 every sample cycle (alternating
+    The DSP writes values to PDX1 every sample cycle (alternating
     between zero and non-zero values).  This may be for the volume
     control chip or something else.
-
-    The photographs of the DL-1425 die (WEDSP16A-M14) show 12 kilowords
-    of internal ROM compared to 4 kilowords as documented.  It's unknown
-    if/how the additional ROM is mapped in the DSP's internal ROM space.
-    The internal program only uses internal ROM from 0x0000 to 0x0fff
-    and external space from 0x8000 onwards.  The additional ROM could
-    be anywhere in between.
 
     Meanings for known command words:
     (((ch - 1) << 3) & 0x78     sample bank
@@ -119,9 +113,8 @@ DEFINE_DEVICE_TYPE(QSOUND, qsound_device, "qsound", "QSound")
 
 // DSP internal ROM region
 ROM_START( qsound )
-	ROM_REGION16_BE( 0x2000, "dsp", 0 )
-	ROM_LOAD16_WORD_SWAP( "dl-1425.bin", 0x0000, 0x2000, CRC(d6cf5ef5) SHA1(555f50fe5cdf127619da7d854c03f4a244a0c501) )
-	ROM_IGNORE( 0x4000 )
+	ROM_REGION16_BE( 0x6000, "dsp", 0 )
+	ROM_LOAD16_WORD_SWAP( "dl-1425.bin", 0x0000, 0x6000, CRC(d6cf5ef5) SHA1(555f50fe5cdf127619da7d854c03f4a244a0c501) )
 ROM_END
 
 
@@ -133,9 +126,10 @@ qsound_device::qsound_device(machine_config const &mconfig, char const *tag, dev
 	: device_t(mconfig, QSOUND, tag, owner, clock)
 	, device_sound_interface(mconfig, *this)
 	, device_rom_interface(mconfig, *this)
+	, m_dsp_ready_cb(*this)
 	, m_dsp(*this, "dsp"), m_stream(nullptr)
 	, m_rom_bank(0U), m_rom_offset(0U), m_cmd_addr(0U), m_cmd_data(0U), m_new_data(0U), m_cmd_pending(0U), m_dsp_ready(1U)
-	, m_samples{ 0, 0 }, m_sr(0U), m_fsr(0U), m_ock(1U), m_old(1U), m_ready(0U), m_channel(0U)
+	, m_samples{ 0, 0 }, m_sr(0U), m_fsr(0U), m_iack(1U), m_ock(1U), m_old(1U), m_ready(0U), m_channel(0U)
 {
 }
 
@@ -161,7 +155,11 @@ void qsound_device::qsound_w(offs_t offset, u8 data)
 		m_new_data = (m_new_data & 0xff00U) | data;
 		break;
 	case 2:
-		m_dsp_ready = 0U;
+		if (m_dsp_ready)
+		{
+			m_dsp_ready = 0U;
+			m_dsp_ready_cb(0);
+		}
 		machine().scheduler().synchronize(
 				timer_expired_delegate(FUNC(qsound_device::set_cmd), this),
 				(unsigned(data) << 16) | m_new_data);
@@ -197,9 +195,11 @@ void qsound_device::device_add_mconfig(machine_config &config)
 {
 	DSP16A(config, m_dsp, DERIVED_CLOCK(1, 1));
 	m_dsp->set_addrmap(AS_IO, &qsound_device::dsp_io_map);
+	m_dsp->iack_cb().set(FUNC(qsound_device::dsp_iack_w));
 	m_dsp->ock_cb().set(FUNC(qsound_device::dsp_ock_w));
 	m_dsp->pio_r_cb().set(FUNC(qsound_device::dsp_pio_r));
 	m_dsp->pio_w_cb().set(FUNC(qsound_device::dsp_pio_w));
+	m_dsp->enable_recompiler();
 }
 
 
@@ -225,6 +225,7 @@ void qsound_device::device_start()
 	save_item(NAME(m_samples));
 	save_item(NAME(m_sr));
 	save_item(NAME(m_fsr));
+	save_item(NAME(m_iack));
 	save_item(NAME(m_ock));
 	save_item(NAME(m_old));
 	save_item(NAME(m_ready));
@@ -248,7 +249,11 @@ void qsound_device::device_reset()
 {
 	// TODO: does this get automatically cleared on reset or not?
 	m_cmd_pending = 0U;
-	m_dsp_ready = 1U;
+	if (!m_dsp_ready)
+	{
+		m_dsp_ready = 1U;
+		m_dsp_ready_cb(1);
+	}
 	m_dsp->set_input_line(DSP16_INT_LINE, CLEAR_LINE);
 }
 
@@ -285,11 +290,21 @@ void qsound_device::dsp_io_map(address_map &map)
 
 u16 qsound_device::dsp_sample_r(offs_t offset)
 {
-	// on CPS2, bit 0-7 of external ROM data is tied to ground
+	// on CPS2, bits 0-7 of external ROM data are tied to ground
 	u8 const byte(read_byte((u32(m_rom_bank) << 16) | m_rom_offset));
 	if (!machine().side_effects_disabled())
 		m_rom_bank = (m_rom_bank & 0x8000U) | offset;
 	return u16(byte) << 8;
+}
+
+void qsound_device::dsp_iack_w(int state)
+{
+	if (bool(state) == bool(m_iack))
+		return;
+	m_iack = state;
+
+	if (state)
+		machine().scheduler().synchronize(timer_expired_delegate(FUNC(qsound_device::set_dsp_ready), this));
 }
 
 void qsound_device::dsp_ock_w(int state)
@@ -338,7 +353,7 @@ void qsound_device::dsp_pio_w(offs_t offset, u16 data)
 {
 	// PDX0 is used for QSound ROM offset, and PDX1 is used for ADPCM ROM offset
 	// this prevents spurious PSEL transitions between sending samples to the DAC
-	// it could still be used to have separate QSound/ADPCM ROM banks
+	// it could also be used to have separate QSound and ADPCM ROM banks
 	m_rom_bank = (m_rom_bank & 0x7fffU) | u16(offset << 15);
 	m_rom_offset = data;
 }
@@ -353,7 +368,6 @@ u16 qsound_device::dsp_pio_r()
 	{
 		m_cmd_pending = 0U;
 		m_dsp->set_input_line(DSP16_INT_LINE, CLEAR_LINE);
-		machine().scheduler().synchronize(timer_expired_delegate(FUNC(qsound_device::set_dsp_ready), this));
 		return m_cmd_addr;
 	}
 	else
@@ -364,32 +378,24 @@ u16 qsound_device::dsp_pio_r()
 
 void qsound_device::set_dsp_ready(s32 param)
 {
-	m_dsp_ready = 1U;
+	if (!m_dsp_ready)
+	{
+		m_dsp_ready = 1U;
+		m_dsp_ready_cb(1);
+	}
 }
 
 void qsound_device::set_cmd(s32 param)
 {
 	/*
 	 *  I don't believe the data word is actually double-buffered in
-	 *  real life.  In practice it works because the DSP's instruction
-	 *  throughput is so much higher than the Z80's that it can always
-	 *  read the data word before the Z80 can realise it's read the
-	 *  address.
-	 *
-	 *  In MAME, there's a scheduler synchronisation barrier when the
-	 *  DSP reads the address but before it reads the data.  When this
-	 *  happens, MAME may give the Z80 enough time to see that the DSP
-	 *  has read the address and write more data before scheduling the
-	 *  DSP again.  The DSP then reads the new data and stores it at
-	 *  the old command address.
-	 *
-	 *  You can see this happening in megaman2 test mode by playing
-	 *  command 0x11 (Gyro Man's theme).  Within two minutes, some
-	 *  channels' sample banks/offsets will likely be overwritten.
+	 *  real life.  It's done this way to deal with scheduling
+	 *  granularity.
 	 */
 	LOGCOMMAND("QSound: DSP command @%02X = %04X\n", u32(param) >> 16, u16(u32(param)));
 	m_cmd_addr = u16(u32(param) >> 16);
 	m_cmd_data = u16(u32(param));
 	m_cmd_pending = 1U;
 	m_dsp->set_input_line(DSP16_INT_LINE, ASSERT_LINE);
+	machine().scheduler().add_quantum(attotime::from_ticks(2 * 128, clock()), attotime::from_ticks(2 * 1248, clock()));
 }

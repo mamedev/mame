@@ -13,9 +13,9 @@
 
 #include <cstdarg>
 
-#define LOG_LCD_SPI		(1U << 1)
-#define LOG_LCD_SPI_RD	(1U << 2)
-#define LOG_LCD_SPI_WR	(1U << 3)
+#define LOG_LCD_SPI     (1U << 1)
+#define LOG_LCD_SPI_RD  (1U << 2)
+#define LOG_LCD_SPI_WR  (1U << 3)
 #define VERBOSE ( 0 )
 #include "logmacro.h"
 

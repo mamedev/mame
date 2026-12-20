@@ -21,6 +21,8 @@ public:
 	qsound_device(machine_config const &mconfig, char const *tag, device_t *owner, u32 clock = 60'000'000);
 	virtual ~qsound_device();
 
+	auto dsp_ready_cb() { return m_dsp_ready_cb.bind(); }
+
 	void qsound_w(offs_t offset, u8 data);
 	u8 qsound_r();
 
@@ -46,12 +48,14 @@ private:
 	void dsp_pio_w(offs_t offset, u16 data);
 
 	// for synchronised DSP communication
+	void dsp_iack_w(int state);
 	void dsp_ock_w(int state);
 	u16 dsp_pio_r();
 	void set_dsp_ready(s32 param);
 	void set_cmd(s32 param);
 
 	// MAME resources
+	devcb_write_line m_dsp_ready_cb;
 	required_device<dsp16_device_base> m_dsp;
 	sound_stream *m_stream;
 
@@ -63,7 +67,7 @@ private:
 	// serial sample recovery
 	s16 m_samples[2];
 	u16 m_sr, m_fsr;
-	u8 m_ock, m_old, m_ready, m_channel;
+	u8 m_iack, m_ock, m_old, m_ready, m_channel;
 };
 
 DECLARE_DEVICE_TYPE(QSOUND, qsound_device)

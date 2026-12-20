@@ -50,25 +50,25 @@ ALLOW_SAVE_TYPE(filter_biquad_device::biquad_type);
 //-------------------------------------------------
 
 // initialize with some sane defaults for a highpass filter with a cutoff at 16hz, same as flt_rc's 'ac' mode.
-filter_biquad_device::filter_biquad_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: device_t(mconfig, FILTER_BIQUAD, tag, owner, clock),
-		device_sound_interface(mconfig, *this),
-		m_stream(nullptr),
-		m_type(biquad_type::HIGHPASS),
-		m_last_sample_rate(0),
-		m_fc(16.0),
-		m_q(std::numbers::sqrt2 / 2.0),
-		m_gain(1.0),
-		m_input(0.0),
-		m_w0(0.0),
-		m_w1(0.0),
-		m_w2(0.0),
-		m_output(0.0),
-		m_a1(0.0),
-		m_a2(0.0),
-		m_b0(1.0),
-		m_b1(0.0),
-		m_b2(0.0)
+filter_biquad_device::filter_biquad_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	device_t(mconfig, FILTER_BIQUAD, tag, owner, clock),
+	device_sound_interface(mconfig, *this),
+	m_stream(nullptr),
+	m_type(biquad_type::HIGHPASS),
+	m_last_sample_rate(0),
+	m_fc(16.0),
+	m_q(std::numbers::sqrt2 / 2.0),
+	m_gain(1.0),
+	m_input(0.0),
+	m_w0(0.0),
+	m_w1(0.0),
+	m_w2(0.0),
+	m_output(0.0),
+	m_a1(0.0),
+	m_a2(0.0),
+	m_b0(1.0),
+	m_b1(0.0),
+	m_b2(0.0)
 {
 }
 
@@ -271,7 +271,7 @@ void filter_biquad_device::opamp_sk_highpass_modify(double r1, double r2, double
  *                                     |
  *                                    gnd
  */
-/*
+#if 0
 filter_biquad_device& filter_biquad_device::opamp_sk_bandpass_setup(double r1, double r2, double r3, double r4, double r5, double c1, double c2)
 {
 	filter_biquad_device::biquad_params p = opamp_sk_bandpass_calc(r1, r2, r3, r4, r5, c1, c2);
@@ -297,7 +297,8 @@ filter_biquad_device::biquad_params filter_biquad_device::opamp_sk_bandpass_calc
 	r.q = sqrt((r1 + r3) * r1 * r2 * r3 * c1 * c2) / (((r1 * r3) * (c1 + c2)) + ((r2 * c2) * (r3 + ((1.0 - r.gain) * r1))));
 	LOGMASKED(LOG_SETUP,"filter_biquad_device::opamp_sk_bandpass_calc(%f, %f, %f, %f, %f, %f, %f) yields: fc = %f, Q = %f, gain = %f\n", r1, r2, r3, r4, r5, c1*1000000, c2*1000000, r.fc, r.q, r.gain);
 	return r;
-}*/
+}
+#endif
 
 // Multiple-Feedback filters
 
@@ -508,8 +509,8 @@ filter_biquad_device::biquad_params filter_biquad_device::opamp_diff_bandpass_ca
  *                        ,--|+ /
  *                        |  | /
  *                vRef >--'  |/
- *
- *
+ */
+#if 0
 filter_biquad_device& filter_biquad_device::opamp_inv_lowpass_setup(double r1, double r2, double c1)
 {
 	filter_biquad_device::biquad_params p = opamp_inv_lowpass_calc(r1, r2, c1);
@@ -535,7 +536,8 @@ filter_biquad_device::biquad_params filter_biquad_device::opamp_inv_lowpass_calc
 	r.type = biquad_type::LOWPASS1P;
 	LOGMASKED(LOG_SETUP,"filter_biquad_device::opamp_inv_lowpass_calc(%f, %f, %f) yields:\n\ttype = %d, fc = %f, Q = %f, gain = %f\n", r1, r2, c1*1000000, static_cast<int>(r.type), r.fc, r.q, r.gain);
 	return r;
-} */
+}
+#endif
 
 
 /* RC-based band-pass filters:

@@ -2,7 +2,7 @@
 // copyright-holders:Curt Coder
 /**********************************************************************
 
-	RCA "COSMAC" CDP1800 series CPU emulation
+    RCA "COSMAC" CDP1800 series CPU emulation
 
 **********************************************************************
                             _____   _____

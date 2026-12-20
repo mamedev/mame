@@ -108,11 +108,12 @@ void pc98_ext_sdip_device::device_start()
 {
 	save_item(NAME(m_sdip_ram));
 	save_item(NAME(m_address));
+	save_item(NAME(m_access));
 }
 
 void pc98_ext_sdip_device::device_reset()
 {
-//	m_sdip_ram[0x0c] =
+//  m_sdip_ram[0x0c] =
 	m_sdip_ram[0x1f] = 0;
 }
 
@@ -181,6 +182,7 @@ void pc98_ext_sdip_device::data_w(offs_t offset, u8 data)
 void pc98_ext_sdip_device::access_w(offs_t offset, u8 data)
 {
 	logerror("%s: access pattern write [%02x] -> %02x\n", machine().describe_context(), m_address, data);
+	m_access = data;
 }
 
 void pc98_ext_sdip_device::address_w(offs_t offset, uint8_t data)

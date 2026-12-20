@@ -396,10 +396,10 @@ void x68k_state::ioc_w(offs_t offset, uint8_t data)
 	{
 	case 0x00:
 		m_ioc.irqstatus = (m_ioc.irqstatus & 0xf0) | (data & 0x0f);
-//		if(BIT(data,IOC_FDC_INT)) ioc_irq<IOC_FDC_INT>(0);
-//		if(BIT(data,IOC_FDD_INT)) ioc_irq<IOC_FDD_INT>(0);
-//		if(BIT(data,IOC_HDD_INT)) ioc_irq<IOC_HDD_INT>(0);
-//		if(BIT(data,IOC_PRT_INT)) ioc_irq<IOC_PRT_INT>(0);
+		//if(BIT(data,IOC_FDC_INT)) ioc_irq<IOC_FDC_INT>(0);
+		//if(BIT(data,IOC_FDD_INT)) ioc_irq<IOC_FDD_INT>(0);
+		//if(BIT(data,IOC_HDD_INT)) ioc_irq<IOC_HDD_INT>(0);
+		//if(BIT(data,IOC_PRT_INT)) ioc_irq<IOC_PRT_INT>(0);
 		LOGMASKED(LOG_SYS, "I/O: Status register write %02x\n",data);
 		break;
 	case 0x01:
@@ -701,8 +701,10 @@ uint8_t x68k_state::iack1()
 	{
 		// TODO: Internal SCSI IRQ vector 0x6c, External SCSI IRQ vector 0xf6 (really?)
 		vector = 0x6c;
-//		if (!machine().side_effects_disabled())
-//			ioc_irq<IOC_HDD_INT>(0);
+#if 0
+		if (!machine().side_effects_disabled())
+			ioc_irq<IOC_HDD_INT>(0);
+#endif
 	}
 	else if (BIT(m_ioc.irqstatus, IOC_FDC_INT) && BIT(m_ioc.irqstatus, IOC_FDC_IEN))
 	{

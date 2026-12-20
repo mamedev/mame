@@ -11,12 +11,11 @@
  ----
 
  IGS28 is some kind of encrypted DMA device, works with data in an
- external ROM, more advaned version of IGS022?
+ external ROM, probably a revision of the IGS022 (see igs028.cpp)
 
- IGS025 is some kind of state machine, bitswaps etc.
+ IGS025 provides the I/O ports and protections (see igs025.cpp)
 
- Simulation is incomplete
- - DMA Mode 0 decryption unknown
+ Simulation is incomplete (see igs028.cpp)
 
  ***********************************************************************/
 
@@ -156,6 +155,14 @@ u8 pgm_028_025_state::source_data_r(u32 region, u8 addr)
 	return (region < 8) ? source_data[region][addr] : 0;
 }
 
+void pgm_028_025_state::machine_start()
+{
+	pgm_state::machine_start();
+
+	save_item(NAME(m_igs025_port2));
+	save_item(NAME(m_igs028_ack));
+}
+
 void pgm_028_025_state::machine_reset()
 {
 	const int region = (ioport(":Region")->read()) & 0xff;
@@ -163,14 +170,15 @@ void pgm_028_025_state::machine_reset()
 	m_igs025->set_region(region);
 	m_igs025->set_game_id(0x00900000 | region);
 
+	m_igs025_port2 = 0;
+	m_igs028_ack = 0;
+
 	pgm_state::machine_reset();
 }
 
 void pgm_028_025_state::init_olds()
 {
 	pgm_basic_init();
-
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xdcb400, 0xdcb403, read16sm_delegate(*m_igs025, FUNC(igs025_device::prot_r)), write16sm_delegate(*m_igs025, FUNC(igs025_device::olds_w)));
 }
 
 void pgm_028_025_state::olds_mem(address_map &map)
@@ -178,12 +186,22 @@ void pgm_028_025_state::olds_mem(address_map &map)
 	pgm_mem(map);
 	map(0x100000, 0x3fffff).bankr("bank1"); /* Game ROM */
 	map(0x400000, 0x403fff).ram().share("igs028:sharedprotram"); // Shared with protection device
+	map(0xdcb400, 0xdcb401).umask16(0x00ff).nopr().w(m_igs025, FUNC(igs025_device::address_w)); // clr.w dummy read
+	map(0xdcb402, 0xdcb403).umask16(0x00ff).rw(m_igs025, FUNC(igs025_device::data_r), FUNC(igs025_device::data_w));
 }
 
-void pgm_028_025_state::igs025_to_igs028_callback()
+/*
+ How the IGS025 ports are connected (deduced from the game code):
+ port 2 bits 0-3 are looped back to port 2 bits 6, 7, 5, 4 (checked at startup).
+ The game writes a counter to port 3 bits 4-5, which also executes an IGS028 command, sets port 1 bit 1,
+ waits for port 2 bit 7 (ready) and for the counter + 1 in port 3 bits 0-1, then clears port 1 bit 1.
+ Port 3 bit 3 is an error flag (the game then shows the IGS028 registers), not emulated.
+*/
+void pgm_028_025_state::igs025_port3_w(u8 data)
 {
-//  printf("igs025_to_igs028_callback\n");
 	m_igs028->handle_command();
+
+	m_igs028_ack = ((data >> 4) + 1) & 0x3;
 }
 
 
@@ -194,7 +212,10 @@ void pgm_028_025_state::pgm_028_025_ol(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &pgm_028_025_state::olds_mem);
 
 	IGS025(config, m_igs025);
-	m_igs025->set_external_cb(FUNC(pgm_028_025_state::igs025_to_igs028_callback));
+	m_igs025->in_port_cb<2>().set([this] () -> u8 { return m_igs025_port2 | 0x80; });
+	m_igs025->out_port_cb<2>().set([this] (u8 data) { m_igs025_port2 = ((data & 0x03) << 6) | ((data & 0x04) << 3) | ((data & 0x08) << 1); });
+	m_igs025->in_port_cb<3>().set([this] () -> u8 { return m_igs028_ack; });
+	m_igs025->out_port_cb<3>().set(FUNC(pgm_028_025_state::igs025_port3_w));
 	m_igs025->set_source_cb(FUNC(pgm_028_025_state::source_data_r));
 
 	IGS028(config, m_igs028);

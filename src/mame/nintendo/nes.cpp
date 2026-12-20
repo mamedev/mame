@@ -200,6 +200,7 @@ void nes_state::machine_start()
 			KAISER_KS7031,
 			KAISER_KS7037,
 			KAISER_KS7057,
+			RCM_3DBLOCK,
 			SACHEN_3013,
 			SACHEN_3014,
 			STD_DISKSYS,

@@ -146,8 +146,10 @@ uint32_t _3do_state::svf_r(offs_t offset)
 	uint32_t addr = ( offset & ( 0x07fc / 4 ) ) << 9;
 	uint32_t *p = m_vram + addr;
 
-	//if (!machine().side_effects_disabled())
-	//	logerror( "%08X: SVF read offset = %08X\n", m_maincpu->pc(), offset * 4 );
+#if 0
+	if (!machine().side_effects_disabled())
+		logerror( "%08X: SVF read offset = %08X\n", m_maincpu->pc(), offset * 4 );
+#endif
 
 	switch( offset & ( 0xE000 / 4 ) )
 	{

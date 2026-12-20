@@ -8,6 +8,7 @@ TODO:
 - NESA bus in place of C-Bus plus a billion overrides from the base PC-98 ...
 - needs a specific chargen "FONT24.ROM" for anything that isn't a H98S;
 - Hookup AGDC upd72120_device;
+- dalk has an option for high reso, check;
 
 **************************************************************************************************/
 

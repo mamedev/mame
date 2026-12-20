@@ -136,6 +136,9 @@ a2bus_iwm_card_device::a2bus_iwm_card_device(const machine_config &mconfig, cons
 
 void a2bus_iwm_device::device_start()
 {
+	// a host whose Q3 is not a steady clock supplies it
+	m_iwm->set_q3_count(a2bus().q3_count());
+	m_iwm->set_q3_time(a2bus().q3_time());
 }
 
 void a2bus_iwm_device::device_reset()
