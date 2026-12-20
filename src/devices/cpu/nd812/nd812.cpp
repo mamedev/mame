@@ -735,6 +735,7 @@ void nd812_cpu_device::divide()
 		return;
 	}
 
+	m_icount -= 88 - CYCLE;
 	for (int count = 1; count <= 12; count++)
 	{
 		m_ov = BIT(m_k, 11);
@@ -860,7 +861,6 @@ void nd812_cpu_device::group1(u16 inst)
 
 	case 01001: // DIV
 		divide();
-		m_icount -= 88 - CYCLE;
 		break;
 
 	case 01002: // RFOV
