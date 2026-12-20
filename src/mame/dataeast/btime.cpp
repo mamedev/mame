@@ -3205,14 +3205,9 @@ void btime_state::init_btime()
 
 void btime_state::init_zoar()
 {
-	/* At location 0xD50A is what looks like an undocumented opcode. I tried
-	   implementing it given what opcode 0x23 should do, but it still didn't
-	   work in demo mode, this could be another protection.
-
-	   The ROM has been confirmed as good on multiple working PCBs, so this
-	   isn't a bitrot issue */
-	memset(&m_maincpu_rom[0xd50a], 0xea, 8);
-
+	/* 0xd50a holds 0x23, which the CPU-7 executes as BIT $14 (see decocpu7.cpp).
+	   It guards a leftover debug hook (JSR into the high score text at $034b)
+	   behind a zero page flag the game never sets, so it is always skipped. */
 	m_audio_nmi_enable_type = btime_state::AUDIO_ENABLE_AY8910;
 }
 
