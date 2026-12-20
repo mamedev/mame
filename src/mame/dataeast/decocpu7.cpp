@@ -32,6 +32,14 @@ uint8_t deco_cpu7_device::mi_decrypt::read_sync(uint16_t adr)
 		if((adr & 0x0104) == 0x0104)
 			res = bitswap<8>(res, 6,5,3,4,2,7,1,0);
 	}
+	// Second layer: an opcode of the form xx1x0011 (0x23, 0x33, 0x73, 0xe3 in the
+	// dumps) is executed as BIT zp (0x24). Every column-3 opcode is undocumented
+	// on a 6502 and the bitswap above can't produce one from a documented opcode,
+	// so this never touches legitimate code. Treasure Island has four such bytes
+	// and Zoar one, all at places where only BIT makes sense (the cassette version
+	// of Treasure Island has BIT there) and Zoar's ROMs are verified good.
+	if((res & 0x2f) == 0x23)
+		res = 0x24;
 	return res;
 }
 
@@ -57,5 +65,11 @@ u32 deco_cpu7_device::disassembler::interface_flags() const
 
 u8 deco_cpu7_device::disassembler::decrypt8(u8 value, offs_t pc, bool opcode) const
 {
-	return opcode && m_mintf->m_had_written && ((pc & 0x104) == 0x104) ? bitswap<8>(value,6,5,3,4,2,7,1,0) : value;
+	if(!opcode)
+		return value;
+	if(m_mintf->m_had_written && ((pc & 0x104) == 0x104))
+		value = bitswap<8>(value,6,5,3,4,2,7,1,0);
+	if((value & 0x2f) == 0x23)
+		value = 0x24;
+	return value;
 }

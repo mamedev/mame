@@ -256,7 +256,6 @@ public:
 	void init_lnc() ATTR_COLD;
 	void init_protennb() ATTR_COLD;
 	void init_sdtennis() ATTR_COLD;
-	void init_tisland() ATTR_COLD;
 	void init_wtennis() ATTR_COLD;
 	void init_zoar() ATTR_COLD;
 
@@ -3217,27 +3216,6 @@ void btime_state::init_zoar()
 	m_audio_nmi_enable_type = btime_state::AUDIO_ENABLE_AY8910;
 }
 
-void btime_state::init_tisland()
-{
-	/* At location 0xa2b6 there's a strange RLA followed by a BPL that reads from an
-	   unmapped area that causes the game to fail in several circumstances.On the Cassette
-	   version the RLA (33) is in reality a BIT (24),so I'm guessing that there's something
-	   wrong going on in the encryption scheme.
-
-	   There are other locations with similar problems. These ROMs have NOT yet been
-	   confirmed on multiple PCBs, so this could still be a bad dump, but the nature of
-	   the changes, and the similar issue with zoar makes that unlikely.
-	   */
-	memset(&m_maincpu_rom[0xa2b6], 0x24, 1);
-
-	// Match the cassette version's BIT $5b checks. The other opcodes corrupt game state.
-	memset(&m_maincpu_rom[0xb4b7], 0x24, 1);
-	memset(&m_maincpu_rom[0xb586], 0x24, 1);
-	memset(&m_maincpu_rom[0xb787], 0x24, 1);
-
-	m_audio_nmi_enable_type = btime_state::AUDIO_ENABLE_DIRECT;
-}
-
 void btime_state::init_lnc()
 {
 	m_audio_nmi_enable_type = btime_state::AUDIO_ENABLE_AY8910;
@@ -3303,7 +3281,7 @@ GAME( 1982, btime2,   btime,   btime,    btime,    btime_state,   init_btime,   
 GAME( 1982, btime3,   btime,   btime,    btime3,   btime_state,   init_btime,    ROT270, "Data East USA Inc.",                    "Burger Time (Data East USA)",    MACHINE_SUPPORTS_SAVE )
 GAME( 1982, btimem,   btime,   btime,    btimem,   btime_state,   init_btime,    ROT270, "Data East (Bally Midway license)",      "Burger Time (Midway)",           MACHINE_SUPPORTS_SAVE )
 GAME( 1982, cookrace, btime,   cookrace, cookrace, btime_state,   init_cookrace, ROT270, "bootleg",                               "Cook Race",                      MACHINE_SUPPORTS_SAVE )
-GAME( 1981, tisland,  0,       tisland,  btime,    btime_state,   init_tisland,  ROT270, "Data East Corporation",                 "Treasure Island (Data East)",    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_SUPPORTS_SAVE )
+GAME( 1981, tisland,  0,       tisland,  btime,    btime_state,   init_btime,    ROT270, "Data East Corporation",                 "Treasure Island (Data East)",    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_SUPPORTS_SAVE )
 GAME( 1981, lnc,      0,       lnc,      lnc,      btime_state,   init_lnc,      ROT270, "Data East Corporation",                 "Lock'n'Chase",                   MACHINE_SUPPORTS_SAVE )
 GAME( 1982, protenn,  0,       protenn,  protenn,  btime_state,   init_protennb, ROT270, "Data East Corporation",                 "Pro Tennis (Japan)",             MACHINE_SUPPORTS_SAVE )
 GAME( 1982, protennb, protenn, protenn,  protenn,  btime_state,   init_protennb, ROT270, "bootleg",                               "Tennis (bootleg of Pro Tennis)", MACHINE_SUPPORTS_SAVE )
