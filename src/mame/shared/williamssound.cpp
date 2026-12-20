@@ -798,13 +798,13 @@ void williams_adpcm_sound_device::device_add_mconfig(machine_config &config)
 	m_ym_filter_r->add_route(ALL_OUTPUTS, output, -R88 / RES_K(56)); // R88, R78
 
 	// AD7524 8-bit DAC (+9V via R69=8.2k / R68=1k -> 0.978 Vpp = +-0.489 V around midpoint).
-	// MAME AD7524 outputs [-1, +1] and sits at -1 at idle, so AC-couple to remove DC offset.
+	// MAME AD7524 outputs [-1, +1] and sits at -1 at idle, so AC-couple before the filter to remove DC offset.
 	// A-14733 2nd-order MFB LPF (U33 1-3): R62=10k, R64=12k, R63=10k, C69=2200pF, C71=470pF (fc=14288 Hz, Q=0.6971, gain=-1.0).
 	// Mixer (U33 12-14): R79=82k, R88=27k.
-	AD7524(config, "dac", 0).add_route(ALL_OUTPUTS, "dac_filter", 9.0 * RES_VOLTAGE_DIVIDER(RES_K(8.2), RES_K(1)) / 2.0);
+	AD7524(config, "dac", 0).add_route(ALL_OUTPUTS, "dac_ac", 9.0 * RES_VOLTAGE_DIVIDER(RES_K(8.2), RES_K(1)) / 2.0);
+	FILTER_RC(config, "dac_ac").set_ac().add_route(ALL_OUTPUTS, "dac_filter", 1.0);
 	FILTER_BIQUAD(config, m_dac_filter).opamp_mfb_lowpass_setup(RES_K(10), RES_K(12), RES_K(10), CAP_P(2200), CAP_P(470)); // R62, R64, R63, C69, C71
-	m_dac_filter->add_route(ALL_OUTPUTS, "dac_ac", 1.0);
-	FILTER_RC(config, "dac_ac").set_ac().add_route(ALL_OUTPUTS, output, -R88 / RES_K(82)); // R88, R79
+	m_dac_filter->add_route(ALL_OUTPUTS, output, -R88 / RES_K(82)); // R88, R79
 
 	// OKI MSM6295 (Y2=8 MHz / 8 = 1.000 MHz via U22/U23/U9, pin 7 tied to +5V -> 7575.76 Hz; ~0.3115 V peak per voice).
 	// A-14733 4th-order Chebyshev Sallen-Key LPF (U32 12-14 & 5-7):
