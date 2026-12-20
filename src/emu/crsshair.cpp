@@ -121,6 +121,7 @@ render_crosshair::render_crosshair(running_machine &machine, int player)
 	, m_y(0.0f)
 	, m_last_x(0.0f)
 	, m_last_y(0.0f)
+	, m_manual_position(false)
 	, m_time(0)
 {
 	// for now, use the main screen
@@ -135,6 +136,18 @@ render_crosshair::render_crosshair(running_machine &machine, int player)
 render_crosshair::~render_crosshair()
 {
 	m_machine.render().texture_free(m_texture);
+}
+
+
+//-------------------------------------------------
+//  setxy - supply a driver-mapped screen position
+//-------------------------------------------------
+
+void render_crosshair::setxy(float x, float y)
+{
+	m_x = std::clamp(x, 0.0f, 1.0f);
+	m_y = std::clamp(y, 0.0f, 1.0f);
+	m_manual_position = true;
 }
 
 
@@ -247,6 +260,9 @@ void render_crosshair::create_bitmap()
 
 void render_crosshair::update_position()
 {
+	if (m_manual_position)
+		return;
+
 	// read all the lightgun values
 	bool gotx = false, goty = false;
 	for (auto const &port : m_machine.ioport().ports())

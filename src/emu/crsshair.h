@@ -63,7 +63,9 @@ public:
 	void set_mode(u8 mode) { m_mode = mode; }
 	void set_visible(bool visible) { m_visible = visible; }
 	void set_screen(screen_device *screen) { m_screen = screen; }
-	//void setxy(float x, float y);
+	// Drivers with orientation-dependent pointer mapping can supply the final
+	// screen-space position instead of relying on a fixed pair of input axes.
+	void setxy(float x, float y);
 	void set_bitmap_name(const char *name);
 	void set_default_bitmap();
 
@@ -89,6 +91,7 @@ private:
 	float               m_y;        // current Y position
 	float               m_last_x;   // last X position
 	float               m_last_y;   // last Y position
+	bool                m_manual_position; // position supplied by the driver
 	u16                 m_time;     // time since last movement
 	std::string         m_name;     // name of png file
 };
