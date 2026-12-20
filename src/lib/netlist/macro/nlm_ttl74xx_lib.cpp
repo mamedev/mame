@@ -1312,10 +1312,10 @@ static NETLIST_START(TTL_7492_DIP)
 		A.B, A.A,     //  CLKB |1     ++    14| CLKA
 		NC.I, NC.I,   //    NC |2           13| NC
 		NC.I, A.QA,   //    NC |3           12| QA
-		NC.I, A.QD,   //    NC |4    7492   11| QD
+		NC.I, A.QB,   //    NC |4    7492   11| QB
 		A.VCC, A.GND, //   VCC |5           10| GND
-		A.R1, A.QB,   //   R01 |6            9| QB
-		A.R2, A.QC    //   R02 |7            8| QC
+		A.R1, A.QC,   //   R01 |6            9| QC
+		A.R2, A.QD    //   R02 |7            8| QD
 					  //       +--------------+
 	)
 }
@@ -3284,7 +3284,7 @@ static TRUTH_TABLE(TTL_7438_NAND, 2, 1, "+A,+B")
 
 static TRUTH_TABLE(TTL_7442, 4, 10, "")
 {
-	TT_HEAD("D,C,B,A|0,1,2,3,4,5,6,7,8,9")
+	TT_HEAD("D,C,B,A|Q0,Q1,Q2,Q3,Q4,Q5,Q6,Q7,Q8,Q9")
 	TT_LINE("0,0,0,0|0,1,1,1,1,1,1,1,1,1|30,30,30,30,30,30,30,30,30,30")
 	TT_LINE("0,0,0,1|1,0,1,1,1,1,1,1,1,1|30,30,30,30,30,30,30,30,30,30")
 	TT_LINE("0,0,1,0|1,1,0,1,1,1,1,1,1,1|30,30,30,30,30,30,30,30,30,30")
