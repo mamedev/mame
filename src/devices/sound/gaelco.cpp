@@ -8,8 +8,9 @@
 CG-1V/GAE1 (Gaelco custom GFX & Sound chip):
     The CG-1V/GAE1 can handle up to 7 stereo channels.
     The chip output is connected to a TDA1543 (16 bit DAC).
-    Channels are mixed once per scanline. Each channel plays unsigned 8-bit
-    samples, with its left and right volumes applied to the same sample.
+    Channels are mixed once per scanline, so the device clock is the line
+    rate. Each channel plays unsigned 8-bit samples, with its left and right
+    volumes applied to the same sample.
 
 Registers per channel:
 ======================
@@ -42,17 +43,12 @@ Registers per channel:
 #include "emu.h"
 #include "gaelco.h"
 
-#include "wavwrite.h"
-
 #define LOG_SOUND       (1U << 1)
 #define LOG_READ_WRITES (1U << 2)
 #define VERBOSE (0)
 #include "logmacro.h"
 
 //#define ALT_MIX
-
-#define LOG_WAVE  0
-static util::wav_file_ptr wavraw; // Raw waveform
 
 
 /*============================================================================
@@ -165,9 +161,6 @@ void gaelco_gae1_device::sound_stream_update(sound_stream &stream)
 
 		m_line = (m_line + 1) & 3;
 	}
-
-//  if (wavraw)
-//      util::wav_add_data_buffer(*wavraw, outputs[0], outputs[1]);
 }
 
 /*============================================================================
@@ -255,16 +248,12 @@ void gaelco_gae1_device::gaelcosnd_w(offs_t offset, uint16_t data, uint16_t mem_
 
 void gaelco_gae1_device::device_start()
 {
-	const u32 rate = clock() / 64; // one sample per scanline
-	m_stream = stream_alloc(0, 2, rate);
+	m_stream = stream_alloc(0, 2, clock());
 
 	/* init volume table */
 	for (int vol = 0; vol < VOLUME_LEVELS; vol++)
 		for (int j = -128; j <= 127; j++)
 			m_volume_table[vol][(j ^ 0x80) & 0xff] = (vol*j*256)/(VOLUME_LEVELS - 1);
-
-	if (LOG_WAVE)
-		wavraw = util::wav_open("gae1_snd.wav", rate, 2);
 
 	for (int ch = 0; ch < NUM_CHANNELS; ch++)
 	{
@@ -290,11 +279,6 @@ void gaelco_gae1_device::device_reset()
 	m_line = 0;
 }
 
-void gaelco_gae1_device::device_stop()
-{
-	wavraw.reset();
-}
-
 
 void gaelco_gae1_device::device_post_load()
 {
@@ -304,12 +288,7 @@ void gaelco_gae1_device::device_post_load()
 
 void gaelco_gae1_device::device_clock_changed()
 {
-	const u32 rate = clock() / 64; // one sample per scanline
-	m_stream->set_sample_rate(rate);
-	wavraw.reset();
-
-	if (LOG_WAVE)
-		wavraw = util::wav_open("gae1_snd.wav", rate, 2);
+	m_stream->set_sample_rate(clock());
 }
 
 

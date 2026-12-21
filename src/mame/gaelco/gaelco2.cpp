@@ -209,10 +209,7 @@ void gaelco2_state::maniacsq(machine_config &config)
 	BUFFERED_SPRITERAM16(config, m_spriteram);
 
 	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(59.1);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
-	screen.set_size(64*16, 32*16);
-	screen.set_visarea(0, 320-1, 16, 256-1);
+	screen.set_raw(30_MHz_XTAL / 4, 480, 0, 320, 264, 16, 256);
 	screen.set_screen_update(FUNC(gaelco2_state::screen_update));
 	screen.screen_vblank().set(m_spriteram, FUNC(buffered_spriteram16_device::vblank_copy_rising));
 	screen.screen_vblank().append(FUNC(gaelco2_state::vblank_irq<M68K_IRQ_6>));
@@ -224,7 +221,7 @@ void gaelco2_state::maniacsq(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "speaker", 2).front();
 
-	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", XTAL(30'000'000) / 30));
+	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", 30_MHz_XTAL / 4 / 480));
 	gaelco.set_device_rom_tag("gfx");
 	gaelco.set_bank_offsets(0 * 0x0080000, 1 * 0x0080000, 0, 0);
 	gaelco.add_route(0, "speaker", 1.0, 0);
@@ -524,7 +521,6 @@ void gaelco2_state::saltcrdi_map(address_map &map)
 	map(0xfe8000, 0xfeffff).ram().share(m_shareram);
 }
 
-// 34'000'000 XTAL for the video?
 void gaelco2_state::saltcrdi(machine_config &config)
 {
 	// basic machine hardware
@@ -536,10 +532,7 @@ void gaelco2_state::saltcrdi(machine_config &config)
 	m_global_spritexoff = 1; // aligns flashing sprites with backgrounds
 
 	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(59.1);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
-	screen.set_size(64*16, 32*16);
-	screen.set_visarea(0, 384-1, 16, 256-1);
+	screen.set_raw(34_MHz_XTAL / 4, 544, 0, 384, 264, 16, 256);
 	screen.set_screen_update(FUNC(gaelco2_state::screen_update));
 	screen.screen_vblank().set(m_spriteram, FUNC(buffered_spriteram16_device::vblank_copy_rising));
 	screen.screen_vblank().append(FUNC(gaelco2_state::vblank_irq<M68K_IRQ_6>));
@@ -552,7 +545,7 @@ void gaelco2_state::saltcrdi(machine_config &config)
 	SPEAKER(config, "speaker", 2).front();
 
 	// unused? ROMs contain no sound data
-	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", XTAL(24'000'000) / 24)); // TODO : Correct OSC?
+	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", 34_MHz_XTAL / 4 / 544));
 	gaelco.set_device_rom_tag("gfx");
 	gaelco.set_bank_offsets(0 * 0x0080000, 1 * 0x0080000, 0, 0);
 	gaelco.add_route(0, "speaker", 1.0, 0);
@@ -1198,10 +1191,7 @@ void gaelco2_state::play2000(machine_config &config)
 	m_global_spritexoff = 1; // aligns flashing sprites with backgrounds
 
 	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(59.1);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
-	screen.set_size(64*16, 32*16);
-	screen.set_visarea(0, 384-1, 16, 256-1);
+	screen.set_raw(34_MHz_XTAL / 4, 544, 0, 384, 264, 16, 256);
 	screen.set_screen_update(FUNC(gaelco2_state::screen_update));
 	screen.screen_vblank().set(m_spriteram, FUNC(buffered_spriteram16_device::vblank_copy_rising));
 	screen.screen_vblank().append(FUNC(gaelco2_state::vblank_irq<M68K_IRQ_6>));
@@ -1213,7 +1203,7 @@ void gaelco2_state::play2000(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "speaker", 2).front();
 
-	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", XTAL(34'000'000) / 34));
+	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", 34_MHz_XTAL / 4 / 544));
 	gaelco.set_device_rom_tag("gfx");
 	gaelco.set_bank_offsets(0 * 0x080000, 0 * 0x080000, 0 * 0x080000, 0 * 0x080000);
 	gaelco.add_route(0, "speaker", 1.0, 0);
@@ -1235,10 +1225,7 @@ void gaelco2_state::srollnd(machine_config& config)
 	m_global_spritexoff = 1; // aligns flashing sprites with backgrounds
 
 	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(59.1);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
-	screen.set_size(64*16, 32*16);
-	screen.set_visarea(0, 384-1, 16, 256-1);
+	screen.set_raw(34_MHz_XTAL / 4, 544, 0, 384, 264, 16, 256);
 	screen.set_screen_update(FUNC(gaelco2_state::screen_update));
 	screen.screen_vblank().set(m_spriteram, FUNC(buffered_spriteram16_device::vblank_copy_rising));
 	screen.screen_vblank().append(FUNC(gaelco2_state::vblank_irq<M68K_IRQ_6>));
@@ -1250,7 +1237,7 @@ void gaelco2_state::srollnd(machine_config& config)
 	// sound hardware
 	SPEAKER(config, "speaker", 2).front();
 
-	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", XTAL(34'000'000) / 34));
+	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", 34_MHz_XTAL / 4 / 544));
 	gaelco.set_device_rom_tag("gfx");
 	gaelco.set_bank_offsets(0 * 0x080000, 0 * 0x080000, 0 * 0x080000, 0 * 0x080000);
 	gaelco.add_route(0, "speaker", 1.0, 0);
@@ -1336,10 +1323,7 @@ void bang_state::bang(machine_config &config)
 	BUFFERED_SPRITERAM16(config, m_spriteram);
 
 	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(59.1);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
-	screen.set_size(64*16, 32*16);
-	screen.set_visarea(0, 320-1, 16, 256-1);
+	screen.set_raw(30_MHz_XTAL / 4, 480, 0, 320, 264, 16, 256);
 	screen.set_screen_update(FUNC(bang_state::screen_update));
 	screen.screen_vblank().set(m_spriteram, FUNC(buffered_spriteram16_device::vblank_copy_rising));
 	screen.screen_vblank().append(FUNC(bang_state::vblank_irq<M68K_IRQ_2>));
@@ -1351,7 +1335,7 @@ void bang_state::bang(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "speaker", 2).front();
 
-	gaelco_cg1v_device &gaelco(GAELCO_CG1V(config, "gaelco", XTAL(30'000'000) / 30));
+	gaelco_cg1v_device &gaelco(GAELCO_CG1V(config, "gaelco", 30_MHz_XTAL / 4 / 480));
 	gaelco.set_device_rom_tag("gfx");
 	gaelco.set_bank_offsets(0 * 0x0200000, 1 * 0x0200000, 2 * 0x0200000, 3 * 0x0200000);
 	gaelco.add_route(0, "speaker", 1.0, 0);
@@ -1699,10 +1683,7 @@ void gaelco2_state::alighunt(machine_config &config)
 	BUFFERED_SPRITERAM16(config, m_spriteram);
 
 	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(59.1);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
-	screen.set_size(64*16, 32*16);
-	screen.set_visarea(0, 320-1, 16, 256-1);
+	screen.set_raw(30_MHz_XTAL / 4, 480, 0, 320, 264, 16, 256);
 	screen.set_screen_update(FUNC(gaelco2_state::screen_update));
 	screen.screen_vblank().set(m_spriteram, FUNC(buffered_spriteram16_device::vblank_copy_rising));
 	screen.screen_vblank().append(FUNC(gaelco2_state::vblank_irq<M68K_IRQ_6>));
@@ -1714,7 +1695,7 @@ void gaelco2_state::alighunt(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "speaker", 2).front();
 
-	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", XTAL(30'000'000) / 30));
+	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", 30_MHz_XTAL / 4 / 480));
 	gaelco.set_device_rom_tag("gfx");
 	gaelco.set_bank_offsets(0 * 0x0400000, 1 * 0x0400000, 2 * 0x0400000, 3 * 0x0400000);
 	gaelco.add_route(0, "speaker", 1.0, 0);
@@ -2105,19 +2086,13 @@ void gaelco2_dual_state::touchgo(machine_config &config)
 	config.set_default_layout(layout_dualhsxs);
 
 	screen_device &lscreen(SCREEN(config, "lscreen"));
-	lscreen.set_refresh_hz(59.1);
-	lscreen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
-	lscreen.set_size(64*16, 32*16);
-	lscreen.set_visarea(0, 480-1, 16, 256-1);
+	lscreen.set_raw(40_MHz_XTAL / 4, 640, 0, 480, 264, 16, 256);
 	lscreen.set_screen_update(FUNC(gaelco2_dual_state::screen_update_left));
 	lscreen.screen_vblank().set(FUNC(gaelco2_dual_state::vblank_irq<M68K_IRQ_6>));
 	lscreen.set_palette(m_palette);
 
 	screen_device &rscreen(SCREEN(config, "rscreen"));
-	rscreen.set_refresh_hz(59.1);
-	rscreen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
-	rscreen.set_size(64*16, 32*16);
-	rscreen.set_visarea(0, 480-1, 16, 256-1);
+	rscreen.set_raw(40_MHz_XTAL / 4, 640, 0, 480, 264, 16, 256);
 	rscreen.set_screen_update(FUNC(gaelco2_dual_state::screen_update_right));
 	rscreen.screen_vblank().set(m_spriteram, FUNC(buffered_spriteram16_device::vblank_copy_rising));
 	rscreen.set_palette(m_palette);
@@ -2127,7 +2102,7 @@ void gaelco2_dual_state::touchgo(machine_config &config)
 	   output is for cabinet 1 and the left channel output is for cabinet 2 */
 	SPEAKER(config, "speaker", 2).front();
 
-	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", XTAL(40'000'000) / 40));
+	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", 40_MHz_XTAL / 4 / 640));
 	gaelco.set_device_rom_tag("gfx");
 	gaelco.set_bank_offsets(0 * 0x0400000, 1 * 0x0400000, 0, 0);
 	gaelco.add_route(0, "speaker", 1.0, 1);
@@ -2586,10 +2561,7 @@ void snowboar_state::snowboar(machine_config &config)
 	BUFFERED_SPRITERAM16(config, m_spriteram);
 
 	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(59.1);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
-	screen.set_size(64*16, 32*16);
-	screen.set_visarea(0, 384-1, 16, 256-1);
+	screen.set_raw(34_MHz_XTAL / 4, 544, 0, 384, 264, 16, 256);
 	screen.set_screen_update(FUNC(snowboar_state::screen_update));
 	screen.screen_vblank().set(m_spriteram, FUNC(buffered_spriteram16_device::vblank_copy_rising));
 	screen.screen_vblank().append(FUNC(snowboar_state::vblank_irq<M68K_IRQ_6>));
@@ -2601,7 +2573,7 @@ void snowboar_state::snowboar(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "speaker", 2).front();
 
-	gaelco_cg1v_device &gaelco(GAELCO_CG1V(config, "gaelco", XTAL(34'000'000) / 34));
+	gaelco_cg1v_device &gaelco(GAELCO_CG1V(config, "gaelco", 34_MHz_XTAL / 4 / 544));
 	gaelco.set_device_rom_tag("gfx");
 	gaelco.set_bank_offsets(0 * 0x0400000, 1 * 0x0400000, 0, 0);
 	gaelco.add_route(0, "speaker", 1.0, 0);
@@ -2627,10 +2599,7 @@ void snowboar_state::maniacsqs(machine_config &config)
 	BUFFERED_SPRITERAM16(config, m_spriteram);
 
 	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(59.1);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
-	screen.set_size(64*16, 32*16);
-	screen.set_visarea(0, 320-1, 16, 256-1);
+	screen.set_raw(30_MHz_XTAL / 4, 480, 0, 320, 264, 16, 256);
 	screen.set_screen_update(FUNC(snowboar_state::screen_update));
 	screen.screen_vblank().set(m_spriteram, FUNC(buffered_spriteram16_device::vblank_copy_rising));
 	screen.screen_vblank().append(FUNC(snowboar_state::vblank_irq<M68K_IRQ_6>));
@@ -2642,7 +2611,7 @@ void snowboar_state::maniacsqs(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "speaker", 2).front();
 
-	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", XTAL(30'000'000) / 30));
+	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", 30_MHz_XTAL / 4 / 480));
 	gaelco.set_device_rom_tag("gfx");
 	gaelco.set_bank_offsets(0 * 0x0080000, 1 * 0x0080000, 0, 0);
 	gaelco.add_route(0, "speaker", 1.0, 0);
@@ -2922,19 +2891,13 @@ void wrally2_state::wrally2(machine_config &config)
 	config.set_default_layout(layout_dualhsxs);
 
 	screen_device &lscreen(SCREEN(config, "lscreen"));
-	lscreen.set_refresh_hz(59.1);
-	lscreen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
-	lscreen.set_size(384, 32*16);
-	lscreen.set_visarea(0, 384-1, 16, 256-1);
+	lscreen.set_raw(34_MHz_XTAL / 4, 544, 0, 384, 264, 16, 256);
 	lscreen.set_screen_update(FUNC(wrally2_state::screen_update_left));
 	lscreen.screen_vblank().set(FUNC(wrally2_state::vblank_irq<M68K_IRQ_6>));
 	lscreen.set_palette(m_palette);
 
 	screen_device &rscreen(SCREEN(config, "rscreen"));
-	rscreen.set_refresh_hz(59.1);
-	rscreen.set_vblank_time(ATTOSECONDS_IN_USEC(2500)); // not accurate
-	rscreen.set_size(384, 32*16);
-	rscreen.set_visarea(0, 384-1, 16, 256-1);
+	rscreen.set_raw(34_MHz_XTAL / 4, 544, 0, 384, 264, 16, 256);
 	rscreen.set_screen_update(FUNC(wrally2_state::screen_update_right));
 	rscreen.screen_vblank().set(m_spriteram, FUNC(buffered_spriteram16_device::vblank_copy_rising));
 	rscreen.set_palette(m_palette);
@@ -2944,7 +2907,7 @@ void wrally2_state::wrally2(machine_config &config)
 	   output is for cabinet 1 and the left channel output is for cabinet 2 */
 	SPEAKER(config, "speaker", 2).front();
 
-	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", XTAL(34'000'000) / 34));
+	gaelco_gae1_device &gaelco(GAELCO_GAE1(config, "gaelco", 34_MHz_XTAL / 4 / 544));
 	gaelco.set_device_rom_tag("gfx");
 	gaelco.set_bank_offsets(0 * 0x0200000, 1 * 0x0200000, 0, 0);
 	gaelco.add_route(0, "speaker", 1.0, 1);

@@ -50,7 +50,7 @@
                   0  | -------x -------- | not used?
                   0  | -------- x------- | tilemap #1 over sprites (GAE1 PRI)
                   0  | -------- -x------ | not used?
-                  0  | -------- --xx---- | visible area size? (=0,480x240;=1,384x240;=2,320x240)
+                  0  | -------- --xx---- | visible area size (=0,480x240;=1,384x240;=2,320x240;=3,256x240) (7)
                   0  | -------- ----xxxx | not used?
                   1  | x------- -------- | tilemap #2 linescroll enable
                   1  | -x------ -------- | tilemap #2 vertical step direction (=0 down, =1 up) (6)
@@ -72,6 +72,9 @@ Notes:
         during vblank, and steps it once per scanline. In linescroll mode the
         extra step from the entry of the current tilemap line is added, which
         Touch & Go uses to squash part of its background vertically.
+    (7) The pixel clock is the video oscillator divided by 4, and a line is
+        160 pixels longer than the visible area. Each board's oscillator
+        gives a 15.625 kHz line rate in the mode its game selects.
 
 Multi monitor notes:
     Some games have two RGB outputs to allow two or four simultaneous
