@@ -268,7 +268,7 @@ void k053260_device::write(offs_t offset, u8 data)
 	if ((offset >= 0x08) && (offset <= 0x27))
 	{
 		m_voice[(offset - 8) / 8].set_register(offset, data);
-		// remember voices that were given a new sample (length or start)
+		// voices given a new sample
 		if ((offset & 7) >= 2 && (offset & 7) <= 6)
 			m_reloaded |= 1 << ((offset - 8) / 8);
 		return;
@@ -289,12 +289,7 @@ void k053260_device::write(offs_t offset, u8 data)
 		{
 			u8 rising_edge = data & ~m_keyon;
 
-			// A voice that has reached the end of a non-looping sample and
-			// has since been given a new length or start address is restarted
-			// by writing 1 again, even if its key on bit was never cleared.
-			// glfgreat's sound driver relies on this to chain music segments.
-			// Idle voices that were not reloaded are left alone, so stale bits
-			// rewritten from a shadow copy do not retrigger old samples.
+			// restart idle voices reloaded since the last key on
 			for (int i = 0; i < 4; i++)
 				if (BIT(data & m_keyon & m_reloaded, i) && !m_voice[i].playing())
 					rising_edge |= 1 << i;
