@@ -603,8 +603,7 @@ uint32_t cdrom_file::get_track_index(uint32_t frame) const
 {
 	const uint32_t track = get_track(frame);
 	const uint32_t track_start = get_track_start(track);
-	// CUE INDEX positions are relative to the file, not to the start of the track.
-	const uint32_t index_offset = frame - track_start + std::max(cdtrack_info.track[track].idx[1], 0);
+	const uint32_t index_offset = frame - track_start;
 	int index = 0;
 
 	for (int i = 0; i < std::size(cdtrack_info.track[track].idx); i++)
