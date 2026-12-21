@@ -308,9 +308,7 @@ void acvirus_state::p4_w(u8 data)
 void acvirus_state::p5_w(u8 data)
 {
 	m_rombank->set_entry((data >> 4) & 15);
-
-	if (BIT(data, 3))
-		m_rambank->set_entry((data >> 4) & 3);
+	m_rambank->set_entry((data >> 4) & 3);
 
 	m_scan = data & 15;
 	m_leds->matrix(1 << m_scan, m_led_pattern);
