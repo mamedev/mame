@@ -13,9 +13,8 @@ driver by Nicola Salmoria
 
 Notes:
 - Golfing Greats has a peculiar way to know where the ball is laying: the
-  hardware latches the raw 053936 (roz) pixel wherever the 053245 draws an
-  object pixel with all color and pen bits set (the invisible ball marker
-  sprite), and the game reads it at 0x121000 to tell water, fairway etc.
+  hardware latches the roz pixel under an invisible ball marker sprite, and
+  uses that to determine if it's water, fairway etc.
 - glfgreatj uses a special controller.
   1 "shot controller (with stance selection button on the top of it)" and 3
   buttons for shot direction (right/left) and club selection.
@@ -357,8 +356,7 @@ private:
 	uint8_t m_roz_rom_bank = 0;
 	uint8_t m_roz_rom_mode = 0;
 
-	// ball lie detection: the hardware latches the raw 053936 pixel wherever the
-	// 053245 outputs an object pixel whose color and pen bits (8:1) are all set
+	// ball lie latch
 	bitmap_ind16 m_hit_obj_bitmap;
 	bitmap_ind16 m_hit_roz_bitmap;
 	bitmap_ind8 m_hit_pri_bitmap;
@@ -1144,7 +1142,6 @@ uint32_t lgtnfght_state::screen_update_lgtnfght(screen_device &screen, bitmap_in
 
 uint16_t glfgreat_state::glfgreat_ball_r()
 {
-	// raw 053936 pixel latched where the ball marker object was drawn
 	return m_ball_latch;
 }
 
@@ -1152,7 +1149,7 @@ K053244_CB_MEMBER(glfgreat_state::glfgreat_sprite_callback)
 {
 	if (m_hit_pass)
 	{
-		// raw object pixel: color in bits 8-4, pen in bits 3-0, no priority masking
+		// raw color and pen, no priority
 		color &= 0x1f;
 		priority = 0;
 	}
@@ -1164,18 +1161,18 @@ K053244_CB_MEMBER(glfgreat_state::glfgreat_sprite_callback)
 
 void glfgreat_state::update_ball_latch(screen_device &screen, const rectangle &cliprect)
 {
-	// raw 053936 output (pen 0 included), independent of the 053251 mixing
+	// raw roz layer
 	m_hit_roz_bitmap.fill(0, cliprect);
 	m_k053936->zoom_draw(screen, m_hit_roz_bitmap, cliprect, m_roz_tilemap, TILEMAP_DRAW_OPAQUE, 0, 1);
 
-	// raw 053245 output
+	// raw sprites
 	m_hit_obj_bitmap.fill(0, cliprect);
 	m_hit_pri_bitmap.fill(0, cliprect);
 	m_hit_pass = true;
 	m_k053245->sprites_draw(m_hit_obj_bitmap, cliprect, m_hit_pri_bitmap);
 	m_hit_pass = false;
 
-	// the latch follows the beam, so the last marker pixel in raster order wins
+	// last marker pixel in raster order wins
 	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
 	{
 		uint16_t const *const obj = &m_hit_obj_bitmap.pix(y);
