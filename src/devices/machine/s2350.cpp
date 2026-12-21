@@ -227,11 +227,14 @@ void s2350_device::receiver_sync_reg_w(u8 data)
 
 u8 s2350_device::receiver_sync_search()
 {
-	set_sync_character_received(false);
-	m_sync_search_active = true;
-	m_in_sync = false;
-	m_serial_rx_state = 0;
-	m_receiver_shift_reg = 0;
+	if (!machine().side_effects_disabled())
+	{
+		set_sync_character_received(false);
+		m_sync_search_active = true;
+		m_in_sync = false;
+		m_serial_rx_state = 0;
+		m_receiver_shift_reg = 0;
+	}
 
 	LOGREG("%s: 0x%02x\n", FUNCNAME, m_receiver_sync_reg);
 
@@ -240,7 +243,10 @@ u8 s2350_device::receiver_sync_search()
 
 u8 s2350_device::receiver_output_reg_r()
 {
-	set_received_data_available(false);
+	if (!machine().side_effects_disabled())
+	{
+		set_received_data_available(false);
+	}
 
 	LOGREG("%s: 0x%02x\n", FUNCNAME, m_receiver_output_reg);
 
