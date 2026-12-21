@@ -238,19 +238,20 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("xianfeng",         NES_XIANFENG);
 	device.option_add_internal("waixing_fs309",    NES_WAIXING_FS309);
 	device.option_add_internal("waixing_h",        NES_WAIXING_H);
-	device.option_add_internal("waixing_j",        NES_WAIXING_J);
 	device.option_add_internal("waixing_sgzlz",    NES_WAIXING_SGZLZ);
 	device.option_add_internal("waixing_t9552",    NES_WAIXING_T9552);
 	device.option_add_internal("cy2000_3",         NES_YANCHENG_CY2000_3);
 	device.option_add_internal("cy2000_3_ee",      NES_YANCHENG_CY2000_3_EE);
 	device.option_add_internal("yc0309",           NES_YANCHENG_YC0309);
 	device.option_add_internal("yc0309_ee",        NES_YANCHENG_YC0309_EE);
-	device.option_add_internal("waixing_wxzs",     NES_WAIXING_WXZS);
 	device.option_add_internal("waixing_wxzs2",    NES_WAIXING_WXZS2);
 	device.option_add_internal("waixing_fw01",     NES_WAIXING_FW01);
 	device.option_add_internal("waixing_sh2",      NES_WAIXING_SH2);
 	device.option_add_internal("fs304",            NES_WAIXING_FS304);  // used in Zelda 3 by Waixing
 	device.option_add_internal("waixing_fs005",    NES_WAIXING_FS005);
+	device.option_add_internal("8025_lp8002kb",    NES_8025_LP8002KB);
+	device.option_add_internal("8025_fk23c",       NES_8025_FK23C);
+	device.option_add_internal("8025_hst162",      NES_8025_HST162);
 	device.option_add_internal("cony",             NES_CONY);
 	device.option_add_internal("cony1k",           NES_CONY1K);
 	device.option_add_internal("yoko",             NES_YOKO);
@@ -447,7 +448,9 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("bmc_190in1",       NES_BMC_190IN1);
 	device.option_add_internal("bmc_500in1",       NES_BMC_500IN1);
 	device.option_add_internal("bmc_800in1",       NES_BMC_800IN1);     // mapper 236
-	device.option_add_internal("bmc_1200in1",      NES_BMC_1200IN1);
+	device.option_add_internal("bmc_810449",       NES_BMC_810449);
+	device.option_add_internal("bmc_810449rw",     NES_BMC_810449RW);
+	device.option_add_internal("bmc_et113",        NES_BMC_ET113);
 	device.option_add_internal("bmc_gold260",      NES_BMC_GOLD260);    // mapper 235
 	device.option_add_internal("bmc_th22913",      NES_BMC_TH22913);    // mapper 63
 	device.option_add_internal("bmc_reset4",       NES_BMC_4IN1RESET);  // mapper 60 with 64k prg and 32k chr

@@ -60878,8 +60878,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<publisher>HengGedianzi?</publisher>
 		<info name="alt_title" value="口袋怪兽 ~ Pokemon (Title screen) / Pokemon Diamond (Box?)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="txrom" />
-			<feature name="pcb" value="NES-TLROM" />
+			<feature name="slot" value="8025_fk23c" />
 			<dataarea name="prg" size="1048576">
 				<rom name="pokemon diamond (hengge, abc-51pcb, mmc3 based 8m)(ch).prg" size="1048576" crc="5f4f0b07" sha1="8cb9657d92619452afe3b8606c2d2647de22b1d7" offset="00000" status="baddump" />
 			</dataarea>
@@ -60918,8 +60917,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<publisher>HengGedianzi?</publisher>
 		<info name="alt_title" value="口袋怪兽 III ~ Pokemon III (Title screen) / Pokemon Diamond III (Box?)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="txrom" />
-			<feature name="pcb" value="NES-TLROM" />
+			<feature name="slot" value="8025_fk23c" />
 			<dataarea name="prg" size="1048576">
 				<rom name="pokemon diamond iii (hengge, abc-51pcb, mmc3 based 8m)(ch).prg" size="1048576" crc="a78f5f44" sha1="739f655e4865e137bd802461b413c030213ae3c7" offset="00000" status="baddump" />
 			</dataarea>
@@ -62480,7 +62478,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<year>19??</year>
 		<publisher>Waixing</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_j" />
+			<feature name="slot" value="8025_fk23c" />
 			<feature name="pcb" value="WAIXING-J" />
 			<dataarea name="prg" size="524288">
 				<rom name="final fantasy iii (j) [t+chi]" size="524288" crc="3bb6c55e" sha1="4cb43d2e9268ee94df315120b69a2dd1c3a8a430" offset="00000" />
@@ -62500,7 +62498,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<publisher>Waixing</publisher>
 		<info name="alt_title" value="最终幻想Ⅲ"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_j" />
+			<feature name="slot" value="8025_fk23c" />
 			<feature name="pcb" value="WAIXING-J" />
 			<dataarea name="prg" size="1048576">
 				<rom name="final fantasy iii (j) [t+chi][a1]" size="1048576" crc="6fdc2a7a" sha1="c9b62fa2928153576acb10e8e15d3ef36e3488ce" offset="00000" />
@@ -62585,13 +62583,16 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<publisher>XingXing</publisher>
 		<info name="alt_title" value="英雄传奇 (Hero Legend?)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="txrom" />
-			<feature name="pcb" value="NES-TLROM" /> <!-- Maybe Waixing Type J -->
+			<feature name="slot" value="8025_fk23c" />
 			<dataarea name="prg" size="1048576">
 				<rom name="ying xiong chuan qi (ch).prg" size="1048576" crc="8980d0e8" sha1="dbfcc70cc2dec7a889429ed542267f0f1bd967bf" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
+			<!-- 8k WRAM on cartridge, battery backed up -->
+			<dataarea name="bwram" size="8192">
+				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
+			</dataarea>
 		</part>
 	</software>
 
@@ -63872,7 +63873,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="2-in-1 sonic 5 + earth worm jim 3 (unl)[u].chr" size="524288" crc="4c9840af" sha1="3f498a18f5e62869325c0bb8421980e0b12ff8a2" offset="00000" status="baddump" />
@@ -65841,8 +65842,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<publisher>HengGedianzi</publisher>
 		<info name="alt_title" value="梦幻仙境"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="txrom" />
-			<feature name="pcb" value="NES-TLROM" />
+			<feature name="slot" value="8025_fk23c" />
 			<dataarea name="prg" size="1048576">
 				<rom name="[hengge] meng huan xian jing (c).prg" size="1048576" crc="c326a098" sha1="784e243c65cee0c9173014bccab5cfdb24f385c1" offset="00000" status="baddump" />
 			</dataarea>
@@ -66368,7 +66368,7 @@ We don't include these hacks because they were not burned into real carts nor so
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="xiaozy" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="UNL-XZY" />
 			<dataarea name="chr" size="65536">
 				<rom name="shu qi yu - zhi li xiao zhuan yuan (china) (unl).chr" size="65536" crc="240c180b" sha1="0e585dd23a99966efded364cbead9c9f7241fbe3" offset="00000" status="baddump" />
@@ -66388,7 +66388,7 @@ We don't include these hacks because they were not burned into real carts nor so
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="xiaozy" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="UNL-XZY" />
 			<dataarea name="chr" size="65536">
 				<rom name="shuqiyu - shuxue xiaozhuanyuan (c).chr" size="65536" crc="8b87f264" sha1="64952db706d13ee457d3cc3638bdbbe81d500cc2" offset="00000" status="baddump" />
@@ -67066,7 +67066,7 @@ We don't include these hacks because they were not burned into real carts nor so
 		<publisher>HengGedianzi</publisher>
 		<info name="alt_title" value="星河战士"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="hengg_xhzs" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="HENGGEDIANZI-XJZB" />
 			<dataarea name="prg" size="524288">
 				<rom name="xing he zhan shi (china) (unl).prg" size="524288" crc="02c41438" sha1="17473c223453d2d80fcb9dcfa317947287dc5c52" offset="00000" status="baddump" />
@@ -67216,8 +67216,7 @@ We don't include these hacks because they were not burned into real carts nor so
 		<publisher>HengGedianzi?</publisher>
 		<info name="alt_title" value="最终幻想2-光明篇"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="txrom" />
-			<feature name="pcb" value="NES-TLROM" />
+			<feature name="slot" value="8025_fk23c" />
 			<dataarea name="prg" size="1048576">
 				<rom name="[hengge] zui zhong huan xiang 2 - guang ming pian (c).prg" size="1048576" crc="80ca9faf" sha1="2835c5701de84056ab981bd3a3413587a90378e5" offset="00000" />
 			</dataarea>
@@ -68530,7 +68529,7 @@ All musics were removed in this game.
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23ca" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23CA" />
 			<dataarea name="chr" size="524288">
 				<rom name="6-in-1 rockman (unl)[u].chr" size="524288" crc="775b088c" sha1="6b4ed379be4d7948a20f171251629338f243bd8e" offset="00000" status="baddump" />
@@ -68548,7 +68547,7 @@ All musics were removed in this game.
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23ca" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23CA" />
 			<dataarea name="prg" size="2097152">
 				<rom name="rockman 6-in-1 (rev1).prg" size="2097152" crc="9cd36298" sha1="35a6d451f5c439f167ff153580fa3d8196bf6fe9" status="baddump" />
@@ -78780,7 +78779,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="mortal kombat 3 (18p) (yh2001) [p1][u].chr" size="524288" crc="52c50a47" sha1="2976ad3a3ee5dd8eed3c948add700330159e16ad" offset="00000" status="baddump" />
@@ -78942,7 +78941,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="mortal kombat trilogy - mk5 (8player) (unl) [u][p1].chr" size="524288" crc="9f24edf3" sha1="f24200df66911c6abe81512e23361e8cbd98830f" offset="00000" status="baddump" />
@@ -81007,13 +81006,13 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23ca" />
-			<feature name="pcb" value="BMC-FK23CA" />
+			<feature name="slot" value="waixing_fs005" />
+			<feature name="pcb" value="WAIXING-FS005" />
 			<dataarea name="prg" size="2097152">
 				<rom name="10-in-1 omake game (fc mobile)[u].prg" size="2097152" crc="6c979bac" sha1="581d70dfd68c65261887ea5969ca2cae6acc6b92" offset="00000" status="baddump" />
 			</dataarea>
-			<!-- 8k VRAM on cartridge -->
-			<dataarea name="vram" size="8192" />
+			<!-- 128k VRAM on cartridge -->
+			<dataarea name="vram" size="131072" />
 		</part>
 	</software>
 
@@ -81354,7 +81353,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;pirate&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="xiaozy" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="UNL-XZY" />
 			<dataarea name="chr" size="1048576">
 				<rom name="12-in-1 console tv game cartridge (unl).chr" size="1048576" crc="ce50a0ef" sha1="cc2dbf94d94b60ae7b77dceaddbf4405c2991b37" offset="00000" status="baddump" />
@@ -81374,13 +81373,13 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23ca" />  <!-- UNIF header pointed to FK23C, but the menu does not appear with that mapper... investigate! -->
-			<feature name="pcb" value="BMC-FK23C" />
+			<feature name="slot" value="waixing_fs005" />
+			<feature name="pcb" value="WAIXING-FS005" />
 			<dataarea name="prg" size="8388608">
 				<rom name="120-in-1 (unl)[u].prg" size="8388608" crc="678de5aa" sha1="01da22ddf1897b47d6b03ecb4ff0c093f9b39dfc" offset="00000" status="baddump" />
 			</dataarea>
-			<!-- 8k? VRAM on cartridge -->
-			<dataarea name="vram" size="8192" />
+			<!-- 256k VRAM on cartridge -->
+			<dataarea name="vram" size="262144" />
 		</part>
 	</software>
 
@@ -81389,7 +81388,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="xiaozy" />  <!-- header give 176, but is it correct? -->
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="UNL-XZY" />
 			<dataarea name="chr" size="1048576">
 				<rom name="125-in-1 [p1].chr" size="1048576" crc="56520c13" sha1="9490fdcc34bbf5905098835d748c56ec89d3d5ba" offset="00000" status="baddump" />
@@ -81406,7 +81405,7 @@ be better to redump them properly. -->
 		<publisher>&lt;unknown&gt;</publisher>
 		<info name="alt_title" value="5 in 1, 16 in 1, 22 in 1, 42 in 1, 56 in 1, 62 in 1 (by resetting the game)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_fk23c" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="65536">
 				<rom name="126-in-1 (5in1, 16in1, 22in1, 42in1, 56in1, 62in1) [p1][u].chr" size="65536" crc="52c9be4e" sha1="3cfbd38aaadaa755c07fdb384b12a80b9014902f" offset="00000" status="baddump" />
@@ -81438,8 +81437,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;pirate&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="bmc_1200in1" />
-			<feature name="pcb" value="BMC-1200IN1" />
+			<feature name="slot" value="bmc_et113" />
+			<feature name="pcb" value="BMC-ET113" />
 			<dataarea name="prg" size="524288">
 				<rom name="1200-in-1 [p1].prg" size="524288" crc="4962c024" sha1="067cab3002da9e30b6e6162eaa36724410ece603" offset="00000" status="baddump" />
 			</dataarea>
@@ -81618,8 +81617,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23ca" /> <!-- FIXME: really is unsupported mapper 176, submapper 2 -->
-			<feature name="pcb" value="BMC-FK23CA" />
+			<feature name="slot" value="waixing_fs005" />
+			<feature name="pcb" value="WAIXING-FS005" />
 			<dataarea name="prg" size="16777216">
 				<rom name="he jin zhuang bei 150-in-1 real game (unl)[u].prg" size="16777216" crc="d14617d7" sha1="5052b5566d2dc7840464bcf6668b1905669e2aec" offset="00000" status="baddump" />
 			</dataarea>
@@ -81691,7 +81690,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_fk23c" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="65536">
 				<rom name="16 in 1 (kd-1512).chr" size="65536" crc="366bfd38" sha1="413b1aca0ee40dfcef2c96b07b26eca1fedb98a4" offset="00000" status="baddump" />
@@ -81708,7 +81707,7 @@ be better to redump them properly. -->
 		<publisher>&lt;unknown&gt;</publisher>
 		<info name="alt_title" value="15 in 1, 18 in 1, 30 in 1, 52 in 1, 58 in 1, 160 in 1, 288 in 1 (by resetting the game)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_fk23c" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="131072">
 				<rom name="180-in-1 (15in1, 18in1, 30in1, 52in1, 58in1, 160in1, 288in1) (sj-0027) [p1][u].chr" size="131072" crc="6e02c6f3" sha1="79701a80d59356cb1ac7811d439a9bc3f3c38354" offset="00000" status="baddump" />
@@ -82013,7 +82012,7 @@ be better to redump them properly. -->
 		<publisher>&lt;unknown&gt;</publisher>
 		<info name="alt_title" value="15 in 1, 80 in 1, 160 in 1 (by resetting the game)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_fk23c" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="131072">
 				<rom name="20-in-1 (15in1, 80in1, 160in1) [p1][u].chr" size="131072" crc="13434400" sha1="6742c43507a2921e8808cb08f5daf5238a189da5" offset="00000" status="baddump" />
@@ -82197,8 +82196,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23ca" /> <!-- FIXME: really is unsupported mapper 176, submapper 2 -->
-			<feature name="pcb" value="BMC-FK23CA" />
+			<feature name="slot" value="waixing_fs005" />
+			<feature name="pcb" value="WAIXING-FS005" />
 			<dataarea name="prg" size="16777216">
 				<rom name="23 plus 222-in-1 (unl)[u].prg" size="16777216" crc="e79f157e" sha1="63b37851ee0716472d20e2f27b3f708dfc16a8af" offset="00000" status="baddump" />
 			</dataarea>
@@ -82243,8 +82242,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;pirate&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="bmc_1200in1" />
-			<feature name="pcb" value="BMC-1200IN1" />
+			<feature name="slot" value="bmc_et113" />
+			<feature name="pcb" value="BMC-ET113" />
 			<dataarea name="prg" size="524288">
 				<rom name="295-in-1 [p1].prg" size="524288" crc="7b53123c" sha1="d52b16613c2c57456c75ca13a2d06228d52b9ab3" offset="00000" status="baddump" />
 			</dataarea>
@@ -82390,7 +82389,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="3-in-1 lion king 5, the (unl)[u].chr" size="524288" crc="0c9ee8f3" sha1="96bb2054437e9ac241ee60468a82b68ea90111ed" offset="00000" status="baddump" />
@@ -82835,8 +82834,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_fk23c" />
+			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="4-in-1 (fk23c8021)[p1].chr" size="1048576" crc="305c8efe" sha1="59c5975a5dc0faca601f585b390f69b9da13866d" offset="0" />
 			</dataarea>
@@ -82851,7 +82850,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_fk23c" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="4-in-1 (fk23c8026) [p1].chr" size="1048576" crc="879c76f9" sha1="6e50c9901c47f8f5917a7141e08456b56b06314a" offset="00000" status="baddump" />
@@ -82867,8 +82866,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_fk23c" />
+			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="4-in-1 (fk23c8033)[p1].chr" size="1048576" crc="e4ed226a" sha1="2fc564d112581b4033e10c3a9ab08693b198b316" offset="0" />
 			</dataarea>
@@ -82883,8 +82882,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_fk23c" />
+			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="4-in-1 (fk23c8043)[p1].chr" size="1048576" crc="2cea02f3" sha1="4d9e34f524c01ac9ff99a13fa19fb87c7ce91e5c" offset="0" />
 			</dataarea>
@@ -82899,7 +82898,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_fk23c" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="4-in-1 (fk23c8045) [p1].chr" size="1048576" crc="b0c61532" sha1="855551304ca2dad32b15de075b52350c4d822207" offset="00000" status="baddump" />
@@ -82915,8 +82914,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_fk23c" />
+			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="4-in-1 (fk23c8052)[p1].chr" size="1048576" crc="69a66737" sha1="0ecc9957bcf161ff14fea369b04b6e582db0cc28" offset="0" />
 			</dataarea>
@@ -82931,7 +82930,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_fk23c" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="4-in-1 (fk23c8056) [p1].chr" size="1048576" crc="10f93195" sha1="fc3e2cf8a814c388e4e83bc27cb65708d2cb5809" offset="00000" status="baddump" />
@@ -82947,7 +82946,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_fk23c" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="4-in-1 (fk23c8078) [p1][u].chr" size="1048576" crc="e8360af6" sha1="f58fddad891bd824b5ab48732f3af9b3e416e142" offset="00000" status="baddump" />
@@ -82963,7 +82962,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_fk23c" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="4-in-1 (fk23c8079) [p1].chr" size="1048576" crc="01deb116" sha1="7d9cf76ef370522a7a410aeffc9b6c7129f72c4d" offset="00000" status="baddump" />
@@ -82979,7 +82978,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_fk23c" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="4-in-1 (fk23c8244) [p1][u].chr" size="1048576" crc="4a895184" sha1="1057cfe7c68d538c824ee161f594dcf15ad5bf3b" offset="00000" status="baddump" />
@@ -82999,12 +82998,12 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
-			<dataarea name="chr" size="1048576">
+			<feature name="slot" value="8025_fk23c" />
+			<feature name="pcb" value="BMC-FK23C" />
+			<dataarea name="chr" size="524288">
 				<rom name="4-in-1 (fk23cxxxx, s-0210a pcb)[p1].chr" size="524288" crc="ffb23418" sha1="d3a028dc1f6df4fc82039bcf5281bf13183a1fd5" offset="00000" status="baddump" />
 			</dataarea>
-			<dataarea name="prg" size="1048576">
+			<dataarea name="prg" size="524288">
 				<rom name="4-in-1 (fk23cxxxx, s-0210a pcb)[p1].prg" size="524288" crc="7b6a9dd2" sha1="93f62f1c80004c1e32bc9b1a35f0b68d9ee3ca3d" offset="00000" status="baddump" />
 			</dataarea>
 		</part>
@@ -83015,8 +83014,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_fk23c" />
+			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="4-in-1 (bs-8088)[p1].chr" size="1048576" crc="ff3e4986" sha1="c5f683398ad56d6d0f622d680150ed2b2cb6819e" offset="00000" status="baddump" />
 			</dataarea>
@@ -83031,8 +83030,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23ca" />
-			<feature name="pcb" value="BMC-FK23CA" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_fk23c" />
+			<feature name="pcb" value="BMC-FK23CA" />
 			<dataarea name="chr" size="524288">
 				<rom name="4-in-1 (fk-8008)[p1].chr" size="524288" crc="728641c2" sha1="af719cb6687e29935a8e11bc1046fbc2868f9c0f" offset="00000" status="baddump" />
 			</dataarea>
@@ -83047,8 +83046,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_fk23c" />
+			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="4-in-1 (fk-8050)[p1].chr" size="1048576" crc="31c94555" sha1="225eba69706605525bf7f26ee7487ec0311327af" offset="00000" status="baddump" />
 			</dataarea>
@@ -83144,8 +83143,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_fk23c" />
+			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="4-in-1 (kt-3445ab)[p1].chr" size="524288" crc="b2ca3bbc" sha1="84bff553437983a5b06c4e145d0fe1629aab99dc" offset="00000" status="baddump" />
 			</dataarea>
@@ -83218,8 +83217,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_lp8002kb" />
+			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="4-in-1 (vt087)[p1].chr" size="524288" crc="8390138a" sha1="86cc9e94e5a990d9a188f6c28b62d656758043d2" offset="00000" status="baddump" />
 			</dataarea>
@@ -83234,8 +83233,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_lp8002kb" />
+			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="4-in-1 (vt089)[p1].chr" size="524288" crc="462e5ee1" sha1="c74473ae4b1906eec23ad6a31c9f8c3aee6bffdc" offset="00000" status="baddump" />
 			</dataarea>
@@ -83250,8 +83249,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_lp8002kb" />
+			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="4-in-1 (vtxxx, 0208 pcb)[p1].chr" size="524288" crc="e2a40dad" sha1="8cd91cf4da7c0c83186c48816d7f1cab0d025f4a" offset="00000" status="baddump" />
 			</dataarea>
@@ -83285,7 +83284,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23ca" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23CA" />
 			<dataarea name="chr" size="524288">
 				<rom name="4-in-1 yh-481 (20-in-1 ky2001, 228-in-1, 999999-in-1)(unl).chr" size="524288" crc="34a1cd85" sha1="9cee7136c3a9e7b8bde094d089305486a608a329" offset="00000" status="baddump" />
@@ -83507,7 +83506,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<feature name="mirroring" value="vertical" />
 			<dataarea name="chr" size="524288">
@@ -83554,8 +83553,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;pirate&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="bmc_1200in1" />
-			<feature name="pcb" value="BMC-1200IN1" />
+			<feature name="slot" value="bmc_810449rw" />
+			<feature name="pcb" value="BMC-810449" />
 			<dataarea name="prg" size="1048576">
 				<rom name="400-in-1 (001-contra &amp; 400-tank 2a).prg" size="1048576" crc="8c046478" sha1="ead679fadfd0470f8649bc88a53ba5f6b5f88720" offset="00000" status="baddump" />
 			</dataarea>
@@ -83569,7 +83568,7 @@ be better to redump them properly. -->
 		<year>201?</year>
 		<publisher>&lt;pirate&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23ca" /> <!-- FIXME: really is unsupported mapper 176, submapper 2 -->
+			<feature name="slot" value="waixing_fs005" />
 			<dataarea name="prg" size="67108864">
 				<rom name="400-in-1 (200-in-1 real game x2).prg" size="67108864" crc="3ae35ec1" sha1="e77f527dababdc9bc9ee558f6d40a4d4c756f9f9" status="baddump" />
 			</dataarea>
@@ -83764,8 +83763,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_fk23c" />
+			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="5-in-1 (k5003)[p1].chr" size="1048576" crc="f3cf76f3" sha1="8bd4bddc62116f857c19c3ce90af509ca5f0f621" offset="00000" status="baddump" />
 			</dataarea>
@@ -83942,8 +83941,8 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
-			<feature name="pcb" value="BMC-FK23C" /> <!-- header says mapper 176, but it's wrong -->
+			<feature name="slot" value="8025_fk23c" />
+			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="1048576">
 				<rom name="6-in-1 (fk-3004)[p1].chr" size="1048576" crc="04ce4569" sha1="c3c29c70a99d5db56574b1e15c666329c8a55d88" offset="0" />
 			</dataarea>
@@ -84002,7 +84001,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="6-in-1 (ky-6006) [p1][u].chr" size="524288" crc="387c16fd" sha1="6c5c8f5553c67902dbcc5d32e58f9e14f5b7f432" offset="00000" status="baddump" />
@@ -84022,7 +84021,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="6-in-1 (ky-6009) [p1][u].chr" size="524288" crc="bddf9f82" sha1="e588b5c02334fcd526ece2e8e72eaa2da744abf1" offset="00000" status="baddump" />
@@ -84038,7 +84037,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="super 6-in-1 (ky-6011)[p1].chr" size="524288" crc="b1543694" sha1="c756a38ac84d8db59db39b60e37fbdfb8e74c180" offset="00000" status="baddump" />
@@ -84630,7 +84629,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="8-in-1 supergame (ky8002) [p1][u].chr" size="524288" crc="e826915c" sha1="05bee8940fdbe54c4376c080b788b3ff6a052be0" offset="00000" status="baddump" />
@@ -84864,7 +84863,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="9-in-1 (ky-9005) [p1][u].chr" size="524288" crc="113db3ad" sha1="9ba21c2991db301175ee9cd58d0cc85a46a4590a" offset="00000" status="baddump" />
@@ -85494,7 +85493,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="fk23c" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-FK23C" />
 			<dataarea name="chr" size="524288">
 				<rom name="new 4-in-1 supergame (yh4239) [p1][u].chr" size="524288" crc="5c80f1ea" sha1="4305fed9f07044c77442a4b09314329fe75aa129" offset="00000" status="baddump" />
@@ -85742,7 +85741,7 @@ be better to redump them properly. -->
 		<year>19??</year>
 		<publisher>&lt;pirate&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="s24in1c03" />
+			<feature name="slot" value="8025_lp8002kb" />
 			<feature name="pcb" value="BMC-SUPER24IN1SC03" />
 			<dataarea name="chr" size="2097152">
 				<!-- whole image -->
@@ -86828,7 +86827,7 @@ that the real dumps might surface -->
 		<year>201?</year>
 		<publisher>&lt;pirate&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="nrom" /> <!-- FIXME: really unemulated mapper 176 submapper 5 -->
+			<feature name="slot" value="8025_hst162" />
 			<feature name="pcb_model" value="HST-162" />
 			<dataarea name="prg" size="33554432">
 				<rom name="game 500-in-1.prg" size="33554432" crc="b50d8fbc" sha1="a782669be175ea235663dd8764f3d24d3a54c2eb" status="baddump" />

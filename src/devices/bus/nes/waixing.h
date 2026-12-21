@@ -156,27 +156,6 @@ protected:
 };
 
 
-// ======================> nes_waixing_j_device
-
-class nes_waixing_j_device : public nes_waixing_a_device
-{
-public:
-	// construction/destruction
-	nes_waixing_j_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
-
-	virtual void write_h(offs_t offset, uint8_t data) override;
-
-	virtual void pcb_reset() override;
-
-protected:
-	// device-level overrides
-	virtual void device_start() override ATTR_COLD;
-
-	virtual void set_prg(int prg_base, int prg_mask) override;
-	uint8_t m_reg[4];
-};
-
-
 // ======================> nes_waixing_sh2_device
 
 class nes_waixing_sh2_device : public nes_txrom_device
@@ -339,18 +318,6 @@ private:
 };
 
 
-// ======================> nes_waixing_wxzs_device
-
-class nes_waixing_wxzs_device : public nes_nrom_device
-{
-public:
-	// construction/destruction
-	nes_waixing_wxzs_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
-
-	virtual void write_h(offs_t offset, uint8_t data) override;
-};
-
-
 // ======================> nes_8025_device
 
 // 8025 enhanced MMC3 chipset (mapper 176): common part of the boards
@@ -363,7 +330,7 @@ public:
 	virtual void pcb_reset() override;
 
 protected:
-	nes_8025_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, int mmc3_prg_bits);
+	nes_8025_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, int mmc3_prg_bits, bool ext_mode, uint8_t reg_mask);
 
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
@@ -373,7 +340,12 @@ protected:
 
 	// board specific parts
 	virtual uint32_t prg_high() const { return 0; }		// 8 KiB PRG bank bits above PRG A20
+	virtual uint8_t prg_outer() const { return m_prg_outer; }	// bits of $5xx1 used for PRG
 	virtual uint8_t chr_outer() const { return m_chr_outer; }	// bits of $5xx2 used for CHR
+	virtual uint32_t chr_high() const { return 0; }		// 1 KiB CHR bank bits above CHR A20
+	virtual uint32_t nrom_chr_bank() const { return (chr_outer() << 3 | chr_high()) >> 3; }	// 8 KiB bank in NROM CHR mode
+	virtual void write_extra(int reg, uint8_t data) { }	// registers $5xx4-$5xx7
+	virtual uint8_t solder_pad() { return 0; }
 	virtual int chr_source(int bank) const { return m_chr_source; }
 	virtual bool regs_enabled() const { return true; }	// outer bank registers visible in $5000-$5FFF
 
@@ -388,7 +360,89 @@ protected:
 
 private:
 	int const m_mmc3_prg_bits;
+	bool const m_ext_mode;		// extended MMC3 mode available ($5xx3)
+	uint8_t const m_reg_mask;	// outer bank register select
 	uint8_t m_pad;		// solder pad: registers answer when A(4 + pad) is set
+};
+
+
+// ======================> nes_8025_bmc_device
+
+// multicart boards, with the solder pad set by a jumper
+class nes_8025_bmc_device : public nes_8025_device
+{
+protected:
+	nes_8025_bmc_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, int mmc3_prg_bits, bool ext_mode, uint8_t reg_mask);
+
+	virtual ioport_constructor device_input_ports() const override;
+
+	virtual uint8_t solder_pad() override { return m_jumper->read(); }
+
+	// boards with both CHR-ROM and CHR-RAM select them with $5xx0.5
+	bool chr_rom_and_ram() const { return get_vrom_size() && get_vram_size(); }
+	virtual int chr_source(int bank) const override { return (chr_rom_and_ram() && BIT(m_mode, 5)) ? CHRRAM : m_chr_source; }
+
+private:
+	required_ioport m_jumper;
+};
+
+
+// ======================> nes_8025_lp8002kb_device
+
+class nes_8025_lp8002kb_device : public nes_8025_bmc_device
+{
+public:
+	// construction/destruction
+	nes_8025_lp8002kb_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+};
+
+
+// ======================> nes_8025_fk23c_device
+
+class nes_8025_fk23c_device : public nes_8025_bmc_device
+{
+public:
+	// construction/destruction
+	nes_8025_fk23c_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+
+	virtual void write_h(offs_t offset, uint8_t data) override;
+
+	virtual void pcb_reset() override;
+
+protected:
+	// device-level overrides
+	virtual void device_start() override ATTR_COLD;
+
+	virtual uint32_t nrom_chr_bank() const override;
+
+private:
+	bool cnrom_mode() const { return BIT(m_mode, 6) && !BIT(m_mode, 5) && !chr_rom_and_ram(); }
+
+	uint8_t m_cnrom_latch;
+};
+
+
+// ======================> nes_8025_hst162_device
+
+class nes_8025_hst162_device : public nes_8025_bmc_device
+{
+public:
+	// construction/destruction
+	nes_8025_hst162_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+
+	virtual void write_l(offs_t offset, uint8_t data) override;
+
+	virtual void pcb_reset() override;
+
+protected:
+	// device-level overrides
+	virtual void device_start() override ATTR_COLD;
+
+	virtual uint32_t prg_high() const override { return m_prg_msb << 6; }
+	virtual uint8_t prg_outer() const override { return m_prg_outer & 0x1f; }
+
+private:
+	uint8_t m_prg_msb;	// $4800: PRG A24-A19
 };
 
 
@@ -485,7 +539,6 @@ DECLARE_DEVICE_TYPE(NES_WAIXING_E,     nes_waixing_e_device)
 DECLARE_DEVICE_TYPE(NES_XIANFENG,      nes_xianfeng_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_FS309, nes_waixing_fs309_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_H,     nes_waixing_h_device)
-DECLARE_DEVICE_TYPE(NES_WAIXING_J,     nes_waixing_j_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_SH2,   nes_waixing_sh2_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_T9552, nes_waixing_t9552_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_SGZLZ, nes_waixing_sgzlz_device)
@@ -493,10 +546,12 @@ DECLARE_DEVICE_TYPE(NES_YANCHENG_CY2000_3,    nes_cy2000_3_device)
 DECLARE_DEVICE_TYPE(NES_YANCHENG_CY2000_3_EE, nes_cy2000_3_ee_device)
 DECLARE_DEVICE_TYPE(NES_YANCHENG_YC0309,      nes_yc0309_device)
 DECLARE_DEVICE_TYPE(NES_YANCHENG_YC0309_EE,   nes_yc0309_ee_device)
-DECLARE_DEVICE_TYPE(NES_WAIXING_WXZS,  nes_waixing_wxzs_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_FW01,  nes_waixing_fw01_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_WXZS2, nes_waixing_wxzs2_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_FS304, nes_waixing_fs304_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_FS005, nes_8025_fs005_device)
+DECLARE_DEVICE_TYPE(NES_8025_LP8002KB, nes_8025_lp8002kb_device)
+DECLARE_DEVICE_TYPE(NES_8025_FK23C,    nes_8025_fk23c_device)
+DECLARE_DEVICE_TYPE(NES_8025_HST162,   nes_8025_hst162_device)
 
 #endif // MAME_BUS_NES_WAIXING_H

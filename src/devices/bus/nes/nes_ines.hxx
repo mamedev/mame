@@ -209,7 +209,7 @@ static const nes_mmc mmc_list[] =
 	{ 173, TXC_MJBLOCK },
 	{ 174, BMC_2751 },
 	{ 175, KAISER_KS7022 },
-	{ 176, UNL_XIAOZY },
+	{ 176, BMC_8025_LP8002KB },  // NES 2.0 submappers and battery choose the other 8025 boards
 	{ 177, HENGG_SRICH },
 	{ 178, WAIXING_SGZLZ },
 	{ 179, HENGG_XHZS },
@@ -260,7 +260,7 @@ static const nes_mmc mmc_list[] =
 	{ 224, SMD133_BOARD },      // Jncota KT-008, same chip as 268 submapper 1
 	{ 225, BMC_72IN1 },
 	{ 226, BMC_76IN1 },
-	{ 227, BMC_1200IN1 },
+	{ 227, BMC_810449 },
 	{ 228, ACTENT_ACT52 },
 	{ 229, BMC_31IN1 },
 	{ 230, BMC_22GAMES },
@@ -275,7 +275,7 @@ static const nes_mmc mmc_list[] =
 	// 239 Unused
 	{ 240, CNE_SHLZ },
 	{ 241, TXC_COMMANDOS },
-	{ 242, WAIXING_WXZS },
+	{ 242, BMC_ET113 },
 	{ 243, SACHEN_74LS374_ALT },
 	{ 244, CNE_DECATHLON },
 	{ 245, WAIXING_TYPE_H },
@@ -766,9 +766,15 @@ void nes_cart_slot_device::call_load_ines()
 		else if (mapper == 176)
 		{
 			if (submapper == 1)
-				pcb_id = BMC_FK23C;
+				pcb_id = BMC_8025_FK23C;
 			else if (submapper == 2)
 				pcb_id = WAIXING_FS005;
+			//else if (submapper == 3)
+			//	pcb_id = BMC_8025_JX9003B;
+			//else if (submapper == 4)
+			//	pcb_id = BMC_8025_GAMESTAR;
+			else if (submapper == 5)
+				pcb_id = BMC_8025_HST162;
 			else
 				logerror("Unimplemented NES 2.0 submapper: %d\n", submapper);
 		}
@@ -1066,11 +1072,20 @@ void nes_cart_slot_device::call_load_ines()
 				m_pcb_id = JALECO_JF16;    // Mapper 78 is used for 2 diff boards
 			break;
 
-		case WAIXING_WXZS:
-		case BMC_1200IN1:
+		case BMC_8025_LP8002KB:
+			// mapper 176 without submapper: the battery-backed games are on the Waixing FS-005 board
+			if (!ines20 && battery_size)
+				m_pcb_id = WAIXING_FS005;
+			break;
+
+		case BMC_810449:
+		case BMC_ET113:
 			// Waixing FW-01 board: the version of mappers 242 and 227 with battery-backed WRAM
 			if (battery_size)
 				m_pcb_id = WAIXING_FW01;
+			// mapper 227 submapper 0: CHR-RAM not write-protected
+			else if (m_pcb_id == BMC_810449 && ines20 && submapper == 0)
+				m_pcb_id = BMC_810449RW;
 			break;
 
 		case BTL_MARIOBABY:
@@ -1360,9 +1375,15 @@ const char * nes_cart_slot_device::get_default_card_ines(get_default_card_softwa
 		else if (mapper == 176)
 		{
 			if (submapper == 1)
-				pcb_id = BMC_FK23C;
+				pcb_id = BMC_8025_FK23C;
 			else if (submapper == 2)
 				pcb_id = WAIXING_FS005;
+			//else if (submapper == 3)
+			//	pcb_id = BMC_8025_JX9003B;
+			//else if (submapper == 4)
+			//	pcb_id = BMC_8025_GAMESTAR;
+			else if (submapper == 5)
+				pcb_id = BMC_8025_HST162;
 			else
 				logerror("Unimplemented NES 2.0 submapper: %d\n", submapper);
 		}
@@ -1419,11 +1440,20 @@ const char * nes_cart_slot_device::get_default_card_ines(get_default_card_softwa
 				pcb_id = JALECO_JF16;    // Mapper 78 is used for 2 diff boards
 			break;
 
-		case WAIXING_WXZS:
-		case BMC_1200IN1:
+		case BMC_8025_LP8002KB:
+			// mapper 176 without submapper: the battery-backed games are on the Waixing FS-005 board
+			if (!ines20 && BIT(ROM[6], 1))
+				pcb_id = WAIXING_FS005;
+			break;
+
+		case BMC_810449:
+		case BMC_ET113:
 			// Waixing FW-01 board: the version of mappers 242 and 227 with battery-backed WRAM
 			if (BIT(ROM[6], 1))
 				pcb_id = WAIXING_FW01;
+			// mapper 227 submapper 0: CHR-RAM not write-protected
+			else if (pcb_id == BMC_810449 && ines20 && submapper == 0)
+				pcb_id = BMC_810449RW;
 			break;
 
 		case BTL_MARIOBABY:
