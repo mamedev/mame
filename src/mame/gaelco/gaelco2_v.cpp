@@ -193,7 +193,7 @@ void gaelco2_state::vram_w(offs_t offset, u16 data, u16 mem_mask)
 void gaelco2_state::vregs_w(offs_t offset, u16 data, u16 mem_mask)
 {
 	const u16 old = m_vregs[offset];
-	if ((offset == 0) && !m_dual_monitor && ((old ^ data) & mem_mask & 0x0080))
+	if ((offset == 0) && ((old ^ data) & mem_mask & 0x0080))
 		m_screen->update_partial(m_screen->vpos());
 	data = COMBINE_DATA(&m_vregs[offset]);
 	if (((old ^ data) >> 9) & 7) // tilemap ram offset
@@ -444,15 +444,31 @@ void gaelco2_state::draw_tilemap(screen_device &screen, bitmap_ind16 &bitmap, co
 	// tilemap line for the first scanline, stepped once from the y scroll register
 	int line = m_videoram[(0x2800 / 2) + (layer * 2)] + (step_up ? -1 : 1);
 
-	// without linescroll every step is one line down, so the layer can be drawn in one go
-	if (!linescroll_en && !step_up)
+	// when every step is one line down, the layer can be drawn in one go
+	bool single_steps = !step_up;
+	if (linescroll_en)
+		for (int y = 0; single_steps && (y < cliprect.bottom()); y++)
+			single_steps = !BIT(linescroll[(line + y) & 0x1ff], 12, 4);
+
+	if (single_steps)
 	{
-		m_pant[layer]->set_scrollx(0, (scrollx + xoff) & 0x3ff);
+		if (linescroll_en)
+		{
+			m_pant[layer]->set_scroll_rows(512);
+			for (int row = 0; row < 512; row++)
+				m_pant[layer]->set_scrollx(row, (linescroll[row] + xoff) & 0x3ff);
+		}
+		else
+		{
+			m_pant[layer]->set_scroll_rows(1);
+			m_pant[layer]->set_scrollx(0, (scrollx + xoff) & 0x3ff);
+		}
 		m_pant[layer]->set_scrolly(0, line & 0x1ff);
 		m_pant[layer]->draw(screen, bitmap, cliprect, 0, 0);
 		return;
 	}
 
+	m_pant[layer]->set_scroll_rows(1);
 	rectangle clip = cliprect;
 	for (int y = 0; y <= cliprect.bottom(); y++)
 	{

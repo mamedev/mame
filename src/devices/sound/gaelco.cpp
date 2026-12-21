@@ -205,7 +205,7 @@ void gaelco_gae1_device::gaelcosnd_w(offs_t offset, uint16_t data, uint16_t mem_
 		// if sample end position isn't 0, and length isn't 0
 		if ((m_sndregs[offset - 1] != 0) && (data != 0))
 		{
-			LOGMASKED(LOG_SOUND, "(GAE1) Playing or Queuing 1st chunk in channel: %02d, type: %02x, bank: %02x, end: %08x, Length: %04x\n", offset >> 3, (m_sndregs[offset - 2] >> 4) & 0x0f, m_sndregs[offset - 2] & 0x03, m_sndregs[offset - 1] << 8, data);
+			LOGMASKED(LOG_SOUND, "(GAE1) Playing or Queuing 1st chunk in channel: %02d, rate: %d, bank: %02x, end: %08x, Length: %04x\n", offset >> 3, (m_sndregs[offset - 2] >> 6) & 0x03, m_sndregs[offset - 2] & 0x03, m_sndregs[offset - 1] << 8, data);
 
 			channel->loop = 1;
 
@@ -228,7 +228,7 @@ void gaelco_gae1_device::gaelcosnd_w(offs_t offset, uint16_t data, uint16_t mem_
 		// if sample end position isn't 0, and length isn't 0
 		if ((m_sndregs[offset - 1] != 0) && (data != 0))
 		{
-			LOGMASKED(LOG_SOUND, "(GAE1) Playing or Queuing 2nd chunk in channel: %02d, type: %02x, bank: %02x, end: %08x, Length: %04x\n", offset >> 3, (m_sndregs[offset - 2] >> 4) & 0x0f, m_sndregs[offset - 2] & 0x03, m_sndregs[offset - 1] << 8, data);
+			LOGMASKED(LOG_SOUND, "(GAE1) Playing or Queuing 2nd chunk in channel: %02d, rate: %d, bank: %02x, end: %08x, Length: %04x\n", offset >> 3, (m_sndregs[offset - 2] >> 6) & 0x03, m_sndregs[offset - 2] & 0x03, m_sndregs[offset - 1] << 8, data);
 
 			channel->loop = 1;
 
@@ -255,7 +255,7 @@ void gaelco_gae1_device::gaelcosnd_w(offs_t offset, uint16_t data, uint16_t mem_
 
 void gaelco_gae1_device::device_start()
 {
-	u32 rate = clock() / 64; // one sample per scanline
+	const u32 rate = clock() / 64; // one sample per scanline
 	m_stream = stream_alloc(0, 2, rate);
 
 	/* init volume table */
@@ -304,7 +304,7 @@ void gaelco_gae1_device::device_post_load()
 
 void gaelco_gae1_device::device_clock_changed()
 {
-	u32 rate = clock() / 64; // one sample per scanline
+	const u32 rate = clock() / 64; // one sample per scanline
 	m_stream->set_sample_rate(rate);
 	wavraw.reset();
 
