@@ -11,28 +11,6 @@
 #include <array>
 #include <bit>
 
-#define CHECK_ENABLED()                                                                   \
-	do                                                                                    \
-	{                                                                                     \
-		if (!m_state.fb_enabled())                                                        \
-		{                                                                                 \
-			if (!machine().side_effects_disabled())                                       \
-				logerror("%s: framebuffer not enabled!\n", machine().describe_context()); \
-			return;                                                                       \
-		}                                                                                 \
-	} while (false)
-
-#define CHECK_ENABLED_WITH_RETURN()                                                       \
-	do                                                                                    \
-	{                                                                                     \
-		if (!m_state.fb_enabled())                                                        \
-		{                                                                                 \
-			if (!machine().side_effects_disabled())                                       \
-				logerror("%s: framebuffer not enabled!\n", machine().describe_context()); \
-			return 0;                                                                     \
-		}                                                                                 \
-	} while (false)
-
 enum class news_rop_engine_type
 {
 	CXD1029,
@@ -220,7 +198,7 @@ protected:
 
 	// Hardware raster operations for logging
 	static constexpr std::array RASTER_OPS = {
-			"~S", "~(S | D)", "~S & D", "0", "~(S & D)", "~D", "S ^ D", "S & ~D", "~S | D", "~(S ^ D)", "D", "S & D", "1", "S | ~D", "S | D", "S"};
+		"~S", "~(S | D)", "~S & D", "0", "~(S & D)", "~D", "S ^ D", "S & ~D", "~S | D", "~(S ^ D)", "D", "S & D", "1", "S | ~D", "S | D", "S"};
 
 	news_cxd1029_family_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, uint16_t x_max, uint16_t y_max, uint8_t status_base)
 		: device_t(mconfig, type, tag, owner, clock),
@@ -255,6 +233,8 @@ protected:
 	void fifo_write(uint16_t data);
 	uint16_t status_r();
 	void ctrl_w(uint16_t data);
+	void destination_w(offs_t offset, uint16_t data, uint16_t mem_mask);
+	void source_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 
 	void on_vsync_changed(int state);
 
@@ -265,7 +245,7 @@ protected:
 	uint16_t execute_rop(uint8_t opcode, uint16_t source, uint16_t destination);
 	uint16_t shift(plane_id plane, uint16_t data);
 	void rop(plane_id plane, uint16_t source);
-	void rop_cycle(std::array<uint16_t, PlaneCount> source_data);
+	void rop_cycle(std::array<uint16_t, PlaneCount> const &source_data);
 	void end_row();
 	void start_operation();
 	void end_operation();
@@ -336,6 +316,16 @@ protected:
 		// Reads only happen in the forward direction, so the shift logic to peek at the word is simple.
 		uint16_t word = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, true);
 		return uint16_t(word >> m_state.shift | m_state.carry[plane]);
+	}
+
+	bool check_enabled()
+	{
+		if (!m_state.fb_enabled() && !machine().side_effects_disabled())
+		{
+			logerror("%s: framebuffer not enabled!\n", machine().describe_context());
+		}
+
+		return m_state.fb_enabled();
 	}
 
 private:

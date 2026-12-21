@@ -131,8 +131,6 @@ __|              |         |  |ALS05A| |N82077   |   __             6 x 74F00J->
 #include "machine/upd765.h"
 #include "machine/z80scc.h"
 
-#include "screen.h"
-
 #define LOG_INTERRUPT (1U << 1)
 #define LOG_TIMER (1U << 2)
 #define LOG_PARALLEL (1U << 3)

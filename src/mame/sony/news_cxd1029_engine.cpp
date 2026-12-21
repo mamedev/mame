@@ -71,6 +71,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
 	save_item(NAME(m_state.fb_read));
 	save_item(NAME(m_state.fb_write));
 	save_item(NAME(m_state.pixel_mode));
+	save_item(NAME(m_state.xedr));
 	save_item(NAME(m_state.mask_mode));
 	save_item(NAME(m_state.plane_copy));
 	save_item(NAME(m_state.shift));
@@ -265,6 +266,44 @@ void news_cxd1029_family_device<Engine, PlaneCount>::ctrl_w(uint16_t data)
 				m_state.vsync_irq_enabled() ? "enabled" : "disabled",
 				m_state.command_irq_enabled() ? "enabled" : "disabled");
 	}
+}
+
+template <news_rop_engine_type Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::destination_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	LOGMASKED(LOG_ROP, "%s destination_w(0x%x, 0x%x, 0x%x)\n", machine().describe_context(), offset, data, mem_mask);
+	check_mem_mask(mem_mask);
+	if (!check_enabled()) return;
+
+	m_state.destination_x = x_address(data);
+	m_state.destination_y = y_address(offset);
+
+	if (shift_load_requested(offset))
+	{
+		m_state.load_shift_count();
+	}
+
+	LOGMASKED(LOG_ROP, "%s Destination set to (0x%x, 0x%x)\n", machine().describe_context(), m_state.destination_x, m_state.destination_y);
+	check_operation_start(offset);
+}
+
+template <news_rop_engine_type Engine, int PlaneCount>
+void news_cxd1029_family_device<Engine, PlaneCount>::source_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	LOGMASKED(LOG_ROP, "%s source_w(0x%x, 0x%x, 0x%x)\n", machine().describe_context(), offset, data, mem_mask);
+	check_mem_mask(mem_mask);
+	if (!check_enabled()) return;
+
+	m_state.source_x = x_address(data);
+	m_state.source_y = y_address(offset);
+
+	if (shift_load_requested(offset))
+	{
+		m_state.load_shift_count();
+	}
+
+	LOGMASKED(LOG_ROP, "Source set to (0x%x, 0x%x)\n", m_state.source_x, m_state.source_y);
+	check_operation_start(offset);
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
@@ -475,12 +514,12 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop(plane_id plane, uint16_
 }
 
 template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16_t, PlaneCount> source_data)
+void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16_t, PlaneCount> const &source_data)
 {
 	if (m_state.prime_pending)
 	{
 		// If the source is ahead of the destination (in the scan direction), we need to prime the shifter so carry is correct.
-		execute_with_planemask([this, source_data](plane_id plane)
+		execute_with_planemask([this, &source_data](plane_id plane)
 		{
 			shift(plane, source_data[plane]);
 		});
@@ -509,7 +548,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16
 		return;
 	}
 
-	execute_with_planemask([this, source_data](plane_id plane)
+	execute_with_planemask([this, &source_data](plane_id plane)
 	{
 		uint16_t source = shift(plane, source_data[plane]);
 		rop(plane, source);

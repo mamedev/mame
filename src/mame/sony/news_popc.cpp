@@ -32,7 +32,7 @@
 #define LOG_ROP (1U << 2)
 #define LOG_DATA (1U << 3)
 
-#define VERBOSE (LOG_CTRL | LOG_ROP)
+#define VERBOSE (0)
 #include "logmacro.h"
 
 #include <array>
@@ -68,7 +68,7 @@ void news_popc_device::map(address_map &map)
 
 void news_popc_device::device_add_mconfig(machine_config &config)
 {
-	// Sony NWP-515 15" Color CRT Monitor
+	// Sony NWP-515 14" Color CRT Monitor
 	SCREEN(config, m_nwp_515);
 
 	// AM81C458-80JC
@@ -105,46 +105,11 @@ MC6845_UPDATE_ROW(news_popc_device::update_row)
 	}
 }
 
-void news_popc_device::destination_w(offs_t offset, uint16_t data, uint16_t mem_mask)
-{
-	check_mem_mask(mem_mask);
-	CHECK_ENABLED();
-
-	m_state.destination_x = x_address(data);
-	m_state.destination_y = y_address(offset);
-	LOGMASKED(LOG_ROP, "%s destination_w(0x%x, 0x%x) x word offset = 0x%x\n", machine().describe_context(), m_state.destination_x, m_state.destination_y, m_state.destination_x >> 4);
-
-	if (shift_load_requested(offset))
-	{
-		m_state.load_shift_count();
-	}
-
-	check_operation_start(offset);
-}
-
-void news_popc_device::source_w(offs_t offset, uint16_t data, uint16_t mem_mask)
-{
-	LOGMASKED(LOG_ROP, "%s source_w(0x%x, 0x%x, 0x%x)\n", machine().describe_context(), offset, data, mem_mask);
-	check_mem_mask(mem_mask);
-	CHECK_ENABLED();
-
-	m_state.source_x = x_address(data);
-	m_state.source_y = y_address(offset);
-	LOGMASKED(LOG_ROP, "Source set to (0x%x, 0x%x)\n", m_state.source_x, m_state.source_y);
-
-	if (shift_load_requested(offset))
-	{
-		m_state.load_shift_count();
-	}
-
-	check_operation_start(offset);
-}
-
 void news_popc_device::limit_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_ROP, "%s limit_w(0x%x, 0x%x, 0x%x)\n", machine().describe_context(), offset, data, mem_mask);
 	check_mem_mask(mem_mask);
-	CHECK_ENABLED();
+	if (!check_enabled()) return;
 
 	m_state.limit_x = x_address(data);
 	m_state.limit_y = y_address(offset);
@@ -162,7 +127,7 @@ uint16_t news_popc_device::rop_config_r(offs_t offset, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_ROP, "rop_config_r(0x%x, 0x%x)\n", offset, mem_mask);
 	check_mem_mask(mem_mask);
-	CHECK_ENABLED_WITH_RETURN();
+	if (!check_enabled()) return 0;
 
 	offset <<= 1; // use byte offset
 
@@ -190,7 +155,7 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 {
 	LOGMASKED(LOG_ROP, "(%s) rop_config_w(0x%x, 0x%x)\n", machine().describe_context(), offset, data);
 	check_mem_mask(mem_mask);
-	CHECK_ENABLED();
+	if (!check_enabled()) return;
 
 	if (shift_load_requested(offset))
 	{

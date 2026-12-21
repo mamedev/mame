@@ -37,8 +37,6 @@ private:
 	MC6845_UPDATE_ROW(update_row);
 
 	// Register read/write ports
-	void destination_w(offs_t offset, uint16_t data, uint16_t mem_mask);
-	void source_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 	void limit_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 	uint16_t rop_config_r(offs_t offset, uint16_t mem_mask);
 	void rop_config_w(offs_t offset, uint16_t data, uint16_t mem_mask);
