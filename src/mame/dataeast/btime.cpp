@@ -135,7 +135,6 @@ A few notes:
     settings below). This is normal, the tests are in sets btime3 & btimem
 * How do country codes affect disco? are there other values other than
     the ones in the manual?
-* If/when tisland is fixed/working it needs its own inputs/DIPs (currently wrong using btime inputs/DIPs)
 * Most games have SW2.8 on. This is normal because that bit is part of the vblank circuit.
     Currently MAME can't show that as a DIPSW but it must be on regardless or those games won't boot.
 * Some games have no sound or bad sound after a manual soft reset (F3). Use shift-F3 (hard reset).
@@ -1445,6 +1444,48 @@ static INPUT_PORTS_START( cookrace )
 	PORT_DIPSETTING(    0x80, DEF_STR( Normal ) )
 	PORT_DIPSETTING(    0x40, DEF_STR( Hard ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( Hardest ) )
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( tisland )
+	PORT_INCLUDE( btime )
+
+	PORT_MODIFY("P1")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNUSED ) // never read
+
+	PORT_MODIFY("P2")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNUSED )
+
+	PORT_MODIFY("SYSTEM")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNUSED ) // no tilt handling in the code
+
+	PORT_MODIFY("DSW1")
+	PORT_DIPUNUSED_DIPLOC( 0x10, IP_ACTIVE_LOW, "SW1:5" ) // never read
+	PORT_DIPNAME( 0x20, 0x20, "Leave Off" )           PORT_DIPLOCATION("SW1:6") // on: reset and the coin IRQ jump to the empty test ROM socket at $9000
+	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+	PORT_MODIFY("DSW2")
+	PORT_DIPNAME( 0x01, 0x01, DEF_STR( Lives ) )      PORT_DIPLOCATION("SW2:1")
+	PORT_DIPSETTING(    0x01, "3" )
+	PORT_DIPSETTING(    0x00, "5" )
+	PORT_DIPNAME( 0x06, 0x06, DEF_STR( Bonus_Life ) ) PORT_DIPLOCATION("SW2:2,3")
+	PORT_DIPSETTING(    0x06, "15000" )
+	PORT_DIPSETTING(    0x04, "20000" )
+	PORT_DIPSETTING(    0x02, "25000" )
+	PORT_DIPSETTING(    0x00, "30000" )
+	PORT_DIPNAME( 0x08, 0x08, DEF_STR( Difficulty ) ) PORT_DIPLOCATION("SW2:4") // selects the larger per-round target tables at $bdfb/$be5b
+	PORT_DIPSETTING(    0x08, DEF_STR( Normal ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( Hard ) )
+	PORT_DIPNAME( 0x10, 0x10, "Round Layout" )        PORT_DIPLOCATION("SW2:5") // group count per round: ramps up at round 4, or maximum from round 1
+	PORT_DIPSETTING(    0x10, DEF_STR( Normal ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( Hard ) )
+	PORT_DIPNAME( 0xe0, 0xe0, "Country Code" )        PORT_DIPLOCATION("SW2:6,7,8") // credit limit 9 (A,B,F) or 16 (C,D,E); D turns 1C/3C into 1C/6C; E fixes coin 1 at 8 and coin 2 at 3 credits
+	PORT_DIPSETTING(    0xe0, "A" )
+	PORT_DIPSETTING(    0xc0, "B" )
+	PORT_DIPSETTING(    0xa0, "C" )
+	PORT_DIPSETTING(    0x80, "D" )
+	PORT_DIPSETTING(    0x60, "E" )
+	PORT_DIPSETTING(    0x40, "F" )
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( zoar )
@@ -3276,7 +3317,7 @@ GAME( 1982, btime2,   btime,   btime,    btime,    btime_state,   init_btime,   
 GAME( 1982, btime3,   btime,   btime,    btime3,   btime_state,   init_btime,    ROT270, "Data East USA Inc.",                    "Burger Time (Data East USA)",    MACHINE_SUPPORTS_SAVE )
 GAME( 1982, btimem,   btime,   btime,    btimem,   btime_state,   init_btime,    ROT270, "Data East (Bally Midway license)",      "Burger Time (Midway)",           MACHINE_SUPPORTS_SAVE )
 GAME( 1982, cookrace, btime,   cookrace, cookrace, btime_state,   init_cookrace, ROT270, "bootleg",                               "Cook Race",                      MACHINE_SUPPORTS_SAVE )
-GAME( 1981, tisland,  0,       tisland,  btime,    btime_state,   init_btime,    ROT270, "Data East Corporation",                 "Treasure Island (Data East)",    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_SUPPORTS_SAVE )
+GAME( 1981, tisland,  0,       tisland,  tisland,  btime_state,   init_btime,    ROT270, "Data East Corporation",                 "Treasure Island (Data East)",     MACHINE_SUPPORTS_SAVE )
 GAME( 1981, lnc,      0,       lnc,      lnc,      btime_state,   init_lnc,      ROT270, "Data East Corporation",                 "Lock'n'Chase",                   MACHINE_SUPPORTS_SAVE )
 GAME( 1982, protenn,  0,       protenn,  protenn,  btime_state,   init_protennb, ROT270, "Data East Corporation",                 "Pro Tennis (Japan)",             MACHINE_SUPPORTS_SAVE )
 GAME( 1982, protennb, protenn, protenn,  protenn,  btime_state,   init_protennb, ROT270, "bootleg",                               "Tennis (bootleg of Pro Tennis)", MACHINE_SUPPORTS_SAVE )
