@@ -77,7 +77,7 @@ protected:
 	virtual void palette_init(palette_device &palette) const override;
 	virtual void upd7220_map(address_map &map) override ATTR_COLD;
 	virtual UPD7220_DISPLAY_PIXELS_MEMBER(hgdc_display_pixels) override;
-	virtual uint8_t id_r() override { return 0x00; }
+	virtual uint8_t id_r() override { return 0xfe; }
 	virtual uint8_t text_color(uint8_t attr) const override { return (attr & 4) ? 2 : 1; }
 };
 
@@ -100,7 +100,7 @@ protected:
 	virtual void palette_init(palette_device &palette) const override;
 	virtual void upd7220_map(address_map &map) override ATTR_COLD;
 	virtual UPD7220_DISPLAY_PIXELS_MEMBER(hgdc_display_pixels) override;
-	virtual uint8_t id_r() override { return 0x01; }
+	virtual uint8_t id_r() override { return 0xfd; }
 	virtual uint8_t text_color(uint8_t attr) const override { return 1; }
 
 private:
