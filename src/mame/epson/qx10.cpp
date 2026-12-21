@@ -55,11 +55,14 @@
 #include "machine/ram.h"
 #include "machine/upd765.h"
 #include "machine/z80sio.h"
+#include "sound/flt_biquad.h"
 #include "sound/spkrdev.h"
 
 #include "speaker.h"
 #include "screen.h"
 #include "softlist_dev.h"
+
+#include <numbers>
 
 
 namespace {
@@ -832,7 +835,12 @@ void qx10_state::qx10(machine_config &config)
 
 	/* sound hardware */
 	SPEAKER(config, "mono").front_center();
-	SPEAKER_SOUND(config, m_speaker).add_route(ALL_OUTPUTS, "mono", 1.00);
+	// The small built-in speaker: it gives little below 300 Hz (the step when
+	// a tone starts or stops from the idle level) or above 3 kHz (a square
+	// wave's upper harmonics)
+	FILTER_BIQUAD(config, "spkr_hp").setup(filter_biquad_device::biquad_type::HIGHPASS, 300, 1.0 / std::numbers::sqrt2, 1.0).add_route(0, "spkr_lp", 1.0);
+	FILTER_BIQUAD(config, "spkr_lp").setup(filter_biquad_device::biquad_type::LOWPASS, 3000, 1.0 / std::numbers::sqrt2, 1.0).add_route(0, "mono", 1.0);
+	SPEAKER_SOUND(config, m_speaker).add_route(ALL_OUTPUTS, "spkr_hp", 1.00);
 
 	/* internal ram */
 	RAM(config, RAM_TAG).set_default_size("256K");
