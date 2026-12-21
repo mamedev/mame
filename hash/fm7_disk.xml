@@ -388,6 +388,19 @@ Titles, serial #s, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="frontlin">
+		<description>Front Line</description>
+		<year>1983</year>
+		<publisher>ニデコム (Nidecom)</publisher>
+		<info name="release" value="198308xx"/>
+		<info name="alt_title" value="フロントライン"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="348848">
+				<rom name="front line (1983)(nidecom carry soft)(taito)(hiroshi hasegawa)(tetsuya sasaki).d77" size="348848" crc="d26b00ec" sha1="cd3e7cd136d1cce093f4d301ac2b5118680c15d5" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="gambler">
 	<!-- Keys listed in readme are as follows:
 	     キー操作/ リターン:チー F1:リーチ F2:ポン F3:カン F4:和了 F10:九種九牌
@@ -599,6 +612,19 @@ Titles, serial #s, publishers and release dates taken from:
 		<part name="flop2" interface="floppy_5_25">
 			<dataarea name="flop" size="348848">
 				<rom name="ishtar_b.d77" size="348848" crc="87d3dec0" sha1="237d55d296d1179f4373e0f9c03d65f4f1fce05f"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="jelda">
+		<description>Jelda</description>
+		<year>1984</year>
+		<publisher>キャリーラボ (Carry Lab)</publisher>
+		<info name="alt_title" value="ジェルダ"/>
+		<info name="release" value="198402xx"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="348848">
+				<rom name="jelda (1984)(carry lab)(zero soft)(hiroto sasaki).d77" size="348848" crc="7c32128e" sha1="ac884805a4df248a1a4c7435cff68b72c698ce85" />
 			</dataarea>
 		</part>
 	</software>
@@ -1097,6 +1123,19 @@ Titles, serial #s, publishers and release dates taken from:
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="392368">
 				<rom name="solitareloyal.d77" size="392368" crc="8d4c47d2" sha1="5154a77c8db86f1e61a2ab6fbd5c400345cf4a92"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="spacebee">
+		<description>Space Bee</description>
+		<year>1983</year>
+		<publisher>キャリーラボ (Carry Lab)</publisher>
+		<info name="alt_title" value="スペースビー"/>
+		<info name="release" value="198306xx"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="348848">
+				<rom name="space bee (1983)(carry lab)(zero soft)(hiroshi hasegawa).d77" size="348848" crc="b7a3f132" sha1="70057ed7471613a8e5c2ca978220e920855b108d" />
 			</dataarea>
 		</part>
 	</software>

@@ -236,7 +236,7 @@ protected:
 	int m_cyl, m_subcyl;
 	/* Current floppy zone cache */
 	attotime m_cache_start_time, m_cache_end_time, m_cache_weak_start;
-	attotime m_amplifier_freakout_time;
+	attotime m_amplifier_freakout_time, m_amplifier_freakout_delay;
 	int m_cache_index;
 	u32 m_cache_entry;
 	u32 m_cache_weak_id;
@@ -285,6 +285,7 @@ protected:
 	void cache_fill_index(const std::vector<uint32_t> &buf, int &index, attotime &base);
 	void cache_fill(const attotime &when);
 	void cache_weakness_setup();
+	virtual attotime weak_transition(const attotime &from_when) const;
 
 	// Sound support
 	bool m_make_sound;
@@ -345,6 +346,19 @@ DECLARE_FLOPPY_IMAGE_DEVICE(TEAC_FD_55G,         teac_fd_55g,         "floppy_5_
 DECLARE_FLOPPY_IMAGE_DEVICE(ALPS_3255190X,       alps_3255190x,       "floppy_5_25")
 DECLARE_FLOPPY_IMAGE_DEVICE(IBM_6360,            ibm_6360,            "floppy_8")
 DECLARE_FLOPPY_IMAGE_DEVICE(FLOPPY_TWIGGY,       floppy_twiggy,       "floppy_twiggy")
+
+// Apple 5.25" drives, with an MC3470 read amplifier or equivalent on the analog board
+class floppy_525_apple : public floppy_image_device {
+public:
+	floppy_525_apple(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+	virtual ~floppy_525_apple() = default;
+	virtual const char *image_interface() const noexcept override { return "floppy_5_25"; }
+protected:
+	virtual void setup_characteristics() override;
+	virtual attotime weak_transition(const attotime &from_when) const override;
+};
+
+DECLARE_DEVICE_TYPE(FLOPPY_525_APPLE, floppy_525_apple)
 
 class mac_floppy_device : public floppy_image_device {
 public:

@@ -5,7 +5,7 @@ license:CC0-1.0
 
 This cartridge is inserted into the mainboard slot, enclosed inside the console.
 -->
-<softwarelist name="carbeena" description="Car Beena cartridge">
+<softwarelist name="carbeena_cart" description="Car Beena cartridge">
 
 	<software name="carbeena" supported="yes">
 		<description>Car Beena Tentou-you Demo 1</description>

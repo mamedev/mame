@@ -489,7 +489,7 @@ void imagetek_i4100_device::irq_cause_w(u8 data)
 		return;
 
 	LOGINT("%s: Interrupts acknowledged (%02X)\n", machine().describe_context(), data);
-	// NB: at least i4100 device doesn't have control over bits 5-6-7
+	// NOTE: at least i4100 device doesn't have control over bits 5-6-7
 	// it's cleared on top of irq services in karatour & ladykill with a 0xffea
 	// bit 5 seems more like an external irq service that is acknowledged separately,
 	// and is necessary for those + 3kokushi for updating scroll registers.

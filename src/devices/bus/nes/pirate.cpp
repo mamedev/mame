@@ -224,10 +224,9 @@ void nes_43272_device::device_start()
 
 void nes_43272_device::pcb_reset()
 {
-	prg32((m_prg_chunks - 1) >> 1);
+	m_latch = 0;
 	chr8(0, m_chr_source);
-
-	m_latch = 0x81;
+	update_banks();
 }
 
 void nes_eh8813a_device::device_start()
@@ -646,29 +645,39 @@ void nes_jy830623c_device::write_h(offs_t offset, u8 data)
 
  UNL-43272
 
- Games: Gaau Hok Gwong Cheung
+ Games: Gaau Hok Gwong Cheung (Waixing)
 
- In MAME: Preliminary Supported
+ Address latch board for up to 512 KiB of PRG-ROM and 8 KiB of
+ CHR-RAM. It is very similar to the BMC ET-113 multicart board
+ (multigame.cpp), but it does not write-protect CHR-RAM in the
+ NROM modes: the game runs in NROM-256 mode and draws its tiles
+ in CHR-RAM. 
+
+ iNES: mapper 242 (UNIF: UNL-43272)
+
+ In MAME: Supported.
 
  -------------------------------------------------*/
+
+void nes_43272_device::update_banks()
+{
+	uint8_t const inner = BIT(m_latch, 2, 3);
+	uint8_t const outer = BIT(m_latch, 5, 2) << 3;
+
+	prg16_89ab(outer | (BIT(m_latch, 0) ? (inner & ~1) : inner));
+	if (BIT(m_latch, 7))
+		prg16_cdef(outer | (BIT(m_latch, 0) ? (inner | 1) : inner));
+	else
+		prg16_cdef(outer | (BIT(m_latch, 9) ? 7 : 0));
+	set_nt_mirroring(BIT(m_latch, 1) ? PPU_MIRROR_HORZ : PPU_MIRROR_VERT);
+}
 
 void nes_43272_device::write_h(offs_t offset, uint8_t data)
 {
 	LOG("unl_43272 write_h, offset: %04x, data: %02x\n", offset, data);
 
-	if ((m_latch & 0x81) == 0x81)
-		prg32(BIT(m_latch, 3, 3));
-
-	m_latch = offset & 0xffff;
-}
-
-
-uint8_t nes_43272_device::read_h(offs_t offset)
-{
-	uint8_t mask = (m_latch & 0x400) ? 0xfe : 0xff;
-	LOG("unl_43272 read_h, offset: %04x\n", offset);
-
-	return hi_access_rom(offset & mask);
+	m_latch = offset;
+	update_banks();
 }
 
 /*-------------------------------------------------

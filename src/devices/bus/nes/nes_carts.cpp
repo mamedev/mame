@@ -231,26 +231,27 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("txc_strikew",      NES_TXC_STRIKEW);
 	device.option_add_internal("txc_commandos",    NES_TXC_COMMANDOS);
 	device.option_add_internal("waixing_a",        NES_WAIXING_A);
-	device.option_add_internal("waixing_a1",       NES_WAIXING_A1);   // FIXME: Made up boards the different CHRRAM banks (see Ji Jia Zhan Shi)
 	device.option_add_internal("waixing_b",        NES_WAIXING_B);
 	device.option_add_internal("waixing_c",        NES_WAIXING_C);
 	device.option_add_internal("waixing_d",        NES_WAIXING_D);
 	device.option_add_internal("waixing_e",        NES_WAIXING_E);
-	device.option_add_internal("waixing_f",        NES_WAIXING_F);
-	device.option_add_internal("waixing_f1",       NES_WAIXING_F1);
-	device.option_add_internal("waixing_g",        NES_WAIXING_G);
+	device.option_add_internal("xianfeng",         NES_XIANFENG);
+	device.option_add_internal("waixing_fs309",    NES_WAIXING_FS309);
 	device.option_add_internal("waixing_h",        NES_WAIXING_H);
-	device.option_add_internal("waixing_h1",       NES_WAIXING_H1);   // FIXME: Made up boards the different WRAM protect banks (see Shen Mi Jin San Jiao)
-	device.option_add_internal("waixing_i",        NES_WAIXING_I);
-	device.option_add_internal("waixing_j",        NES_WAIXING_J);
 	device.option_add_internal("waixing_sgzlz",    NES_WAIXING_SGZLZ);
-	device.option_add_internal("waixing_sec",      NES_WAIXING_SEC);
-	device.option_add_internal("waixing_ffv",      NES_WAIXING_FFV);
-	device.option_add_internal("waixing_wxzs",     NES_WAIXING_WXZS);
+	device.option_add_internal("waixing_t9552",    NES_WAIXING_T9552);
+	device.option_add_internal("cy2000_3",         NES_YANCHENG_CY2000_3);
+	device.option_add_internal("cy2000_3_ee",      NES_YANCHENG_CY2000_3_EE);
+	device.option_add_internal("yc0309",           NES_YANCHENG_YC0309);
+	device.option_add_internal("yc0309_ee",        NES_YANCHENG_YC0309_EE);
 	device.option_add_internal("waixing_wxzs2",    NES_WAIXING_WXZS2);
-	device.option_add_internal("waixing_dq8",      NES_WAIXING_DQ8);
+	device.option_add_internal("waixing_fw01",     NES_WAIXING_FW01);
 	device.option_add_internal("waixing_sh2",      NES_WAIXING_SH2);
 	device.option_add_internal("fs304",            NES_WAIXING_FS304);  // used in Zelda 3 by Waixing
+	device.option_add_internal("waixing_fs005",    NES_WAIXING_FS005);
+	device.option_add_internal("8025_lp8002kb",    NES_8025_LP8002KB);
+	device.option_add_internal("8025_fk23c",       NES_8025_FK23C);
+	device.option_add_internal("8025_hst162",      NES_8025_HST162);
 	device.option_add_internal("cony",             NES_CONY);
 	device.option_add_internal("cony1k",           NES_CONY1K);
 	device.option_add_internal("yoko",             NES_YOKO);
@@ -372,6 +373,7 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("tf1201",           NES_TF1201);
 	device.option_add_internal("th21311",          NES_TH21311);
 	device.option_add_internal("waixing_sgz",      NES_WAIXING_SGZ);
+	device.option_add_internal("waixing_fs306",    NES_WAIXING_FS306);
 // misc multigame cart boards
 	device.option_add_internal("benshieng",        NES_BENSHIENG);
 	device.option_add_internal("action52",         NES_ACTION52);
@@ -446,7 +448,9 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("bmc_190in1",       NES_BMC_190IN1);
 	device.option_add_internal("bmc_500in1",       NES_BMC_500IN1);
 	device.option_add_internal("bmc_800in1",       NES_BMC_800IN1);     // mapper 236
-	device.option_add_internal("bmc_1200in1",      NES_BMC_1200IN1);
+	device.option_add_internal("bmc_810449",       NES_BMC_810449);
+	device.option_add_internal("bmc_810449rw",     NES_BMC_810449RW);
+	device.option_add_internal("bmc_et113",        NES_BMC_ET113);
 	device.option_add_internal("bmc_gold260",      NES_BMC_GOLD260);    // mapper 235
 	device.option_add_internal("bmc_th22913",      NES_BMC_TH22913);    // mapper 63
 	device.option_add_internal("bmc_reset4",       NES_BMC_4IN1RESET);  // mapper 60 with 64k prg and 32k chr

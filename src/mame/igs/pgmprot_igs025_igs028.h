@@ -20,13 +20,17 @@ public:
 	void pgm_028_025_ol(machine_config &config) ATTR_COLD;
 
 protected:
+	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
 
 private:
 	required_device<igs025_device> m_igs025;
 	required_device<igs028_device> m_igs028;
 
-	void igs025_to_igs028_callback();
+	u8 m_igs025_port2 = 0;
+	u8 m_igs028_ack = 0;
+
+	void igs025_port3_w(u8 data);
 
 	u8 source_data_r(u32 region, u8 addr);
 

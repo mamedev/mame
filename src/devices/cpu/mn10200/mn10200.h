@@ -43,15 +43,23 @@ public:
 	uint8_t io_control_r(offs_t offset);
 	void io_control_w(offs_t offset, uint8_t data);
 
+	void mn1020819_internal_map(address_map &map) ATTR_COLD;
 	void mn1020012a_internal_map(address_map &map) ATTR_COLD;
 protected:
 	static constexpr unsigned MN10200_NUM_PRESCALERS = 2;
 	static constexpr unsigned MN10200_NUM_TIMERS_8BIT = 10;
 	static constexpr unsigned MN10200_NUM_IRQ_GROUPS = 31;
 
+	// interrupt sources, as group * 4 + position in the group, negative for none
+	struct irq_sources
+	{
+		int8_t timer[MN10200_NUM_TIMERS_8BIT];
+		int8_t ext[MN10200_MAX_EXT_IRQ];
+	};
+
 
 	// construction/destruction
-	mn10200_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, address_map_constructor program);
+	mn10200_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, address_map_constructor program, uint8_t port3_mask, const irq_sources &sources);
 
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
@@ -79,6 +87,7 @@ private:
 	address_space *m_program;
 
 	// i/o handlers
+	const uint8_t m_port3_mask;
 	devcb_read8::array<5> m_read_port;
 	devcb_write8::array<5> m_write_port;
 
@@ -95,7 +104,9 @@ private:
 	void take_irq(int level, int group);
 	void check_irq();
 	void check_ext_irq();
+	void request_irq(int source);
 
+	const irq_sources m_irq_sources;
 	uint8_t m_icrl[MN10200_NUM_IRQ_GROUPS];
 	uint8_t m_icrh[MN10200_NUM_IRQ_GROUPS];
 
@@ -191,8 +202,13 @@ public:
 	mn1020012a_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 };
 
+class mn1020819_device : public mn10200_device
+{
+public:
+	mn1020819_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+};
 
-
+DECLARE_DEVICE_TYPE(MN1020819, mn1020819_device)
 DECLARE_DEVICE_TYPE(MN1020012A, mn1020012a_device)
 
 

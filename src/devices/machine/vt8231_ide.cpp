@@ -195,7 +195,7 @@ void vt8231_ide_device::prog_if_w(uint8_t data)
 {
 	data &= ~0x70; // bits fixed at 0
 	data |= 0x8a; // bits fixed at 1
-	LOG("prog_if_w: %02x (primary: %s mode, secondary: %s mode)\n",	data,
+	LOG("prog_if_w: %02x (primary: %s mode, secondary: %s mode)\n", data,
 		BIT(data, 0) ? "native" : "compatibility",
 		BIT(data, 2) ? "native" : "compatibility");
 	pclass = (pclass & ~0xff) | data;
@@ -224,7 +224,7 @@ void vt8231_ide_device::bar_w(offs_t offset, uint32_t data, uint32_t mem_mask)
 		case 1: data &= ~0xffff0003; break; // primary channel control/status
 		case 2: data &= ~0xffff0007; break; // secondary channel data/command
 		case 3: data &= ~0xffff0003; break; // secondary channel control/status
-		case 4:	data &= ~0xffff000f; break; // bus master control
+		case 4: data &= ~0xffff000f; break; // bus master control
 	}
 
 	COMBINE_DATA(&m_bar[offset]);

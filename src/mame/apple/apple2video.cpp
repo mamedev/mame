@@ -47,6 +47,7 @@ a2_video_device::a2_video_device(const machine_config &mconfig, device_type type
 	, device_video_interface(mconfig, *this)
 	, m_base_model(model::II)
 	, m_vidconfig(*this, "a2_video_config")
+	, m_beam_pos(*this)
 {
 }
 
@@ -71,6 +72,8 @@ void a2_video_device::device_start()
 	// initialise for device_palette_interface
 	init_palette();
 
+	m_beam_pos.resolve();
+
 	save_item(NAME(m_hgr2));
 	save_item(NAME(m_page2));
 	save_item(NAME(m_flash));
@@ -92,6 +95,7 @@ void a2_video_device::device_start()
 	save_item(NAME(m_rgbmode));
 	save_item(NAME(m_shr_palette));
 	save_item(NAME(m_shr_scbs));
+	save_item(NAME(m_shr_fill));
 }
 
 void a2_video_device::device_reset()
@@ -330,7 +334,7 @@ void a2_video_device::set_GS_textcol(u8 textcol)
 	const u8 bg = textcol & 0xf;
 	if ((m_GSfg != fg) || (m_GSbg != bg))
 	{
-		screen().update_now();
+		delayed_update(m_delay_bias);
 		m_GSfg = fg;
 		m_GSbg = bg;
 	}
@@ -341,7 +345,7 @@ void a2_video_device::set_GS_border(u8 border)
 	// select border color
 	if (m_GSborder != border)
 	{
-		screen().update_now();
+		delayed_update(m_delay_bias);
 		m_GSborder = border;
 	}
 }
@@ -350,7 +354,9 @@ void a2_video_device::set_newvideo(u8 newvideo)
 {
 	// select super hi-res and monochrome modes
 	if ((m_newvideo & 0xa0) != (newvideo & 0xa0))
-		screen().update_now();
+	{
+		delayed_update(m_delay_bias);
+	}
 	m_newvideo = newvideo;
 }
 
@@ -401,8 +407,18 @@ public:
 
 void a2_video_device::delayed_update(int cycles)
 {
-	int hpos = screen().hpos() + (cycles - m_delay_bias) * m_scanner_period;
-	int vpos = screen().vpos();
+	int hpos, vpos;
+	if (!m_beam_pos.isnull())
+	{
+		m_beam_pos(vpos, hpos);
+	}
+	else
+	{
+		hpos = screen().hpos();
+		vpos = screen().vpos();
+	}
+
+	hpos += (cycles - m_delay_bias) * m_scanner_period;
 	if (hpos >= screen().width())
 	{
 		hpos -= screen().width();
@@ -1022,6 +1038,10 @@ uint32_t a2_video_device::screen_update_GS(screen_device &screen, bitmap_rgb32 &
 	const int right = (cliprect.right() + 1) & ~0xf; // inclusive bounds
 	const bool shr = BIT(m_newvideo, 7);
 
+	// Start a new fill run even if the line begins in a legacy video mode.
+	if (!left)
+		m_shr_fill = 0;
+
 	const int beamy = cliprect.top();
 	{
 		uint32_t *const scanline = &bitmap.pix(beamy);
@@ -1077,7 +1097,9 @@ uint32_t a2_video_device::screen_update_GS(screen_device &screen, bitmap_rgb32 &
 					0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf,
 				};
 
-				uint32_t last_pixel = fillmode_init[scb & 0x1f];
+				// A partial update can split a fill run.  Carry the last index
+				// already fetched by the scanner, even if that RAM has changed.
+				uint32_t last_pixel = m_shr_fill ? m_shr_fill : fillmode_init[scb & 0x1f];
 				for (int col = gsleft; col < gsright; col++)
 				{
 					uint8_t b;
@@ -1125,6 +1147,7 @@ uint32_t a2_video_device::screen_update_GS(screen_device &screen, bitmap_rgb32 &
 					scanline[col * 8 + 6 + BORDER_LEFT] = m_shr_palette[pixel];
 					scanline[col * 8 + 7 + BORDER_LEFT] = m_shr_palette[pixel];
 				}
+				m_shr_fill = last_pixel;
 			}
 		}
 		else

@@ -657,7 +657,7 @@ int mac_window_info::complete_create()
 		expected = std::max(expected, slot + 1);
 
 		const int gap = 16;
-		const int titlebar = 28;		// guesstimated value
+		const int titlebar = 28;        // guesstimated value
 		const int cols_fit = std::max(1, (work.width() + gap) / (window_dim.width() + gap));
 		const int cols = std::min(expected, cols_fit);
 		const int rows = (expected + cols - 1) / cols;

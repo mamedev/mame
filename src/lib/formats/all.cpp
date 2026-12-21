@@ -1510,7 +1510,7 @@ void mame_formats_full_list(mame_formats_enumerator &en)
 	en.add(FLOPPY_VGI_FORMAT); // vgi_dsk.h
 #endif
 
-    en.category("NEC");
+	en.category("NEC");
 #ifdef HAS_FORMATS_PC88_T88
   en.add(t88_cassette_formats); // pc88_t88.h
 #endif

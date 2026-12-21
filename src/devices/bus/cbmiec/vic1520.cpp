@@ -148,17 +148,17 @@ uint8_t vic1520_device::pa_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		PA0		ATTN
-		PA1		_CLK
-		PA2	
-		PA3
-		PA4
-		PA5
-		PA6
-		PA7		_DATA IN
-	
+	    PA0     ATTN
+	    PA1     _CLK
+	    PA2
+	    PA3
+	    PA4
+	    PA5
+	    PA6
+	    PA7     _DATA IN
+
 	*/
 
 	u8 data = 0x7c;
@@ -179,17 +179,17 @@ void vic1520_device::pa_w(uint8_t data)
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		PA0		
-		PA1
-		PA2
-		PA3
-		PA4
-		PA5		ATTN ACK
-		PA6		NRFD
-		PA7
-	
+	    PA0
+	    PA1
+	    PA2
+	    PA3
+	    PA4
+	    PA5     ATTN ACK
+	    PA6     NRFD
+	    PA7
+
 	*/
 
 	m_attn_ack = BIT(data, 5);
@@ -217,17 +217,17 @@ uint8_t vic1520_device::pb_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		PB0		IEEE SELECT E1
-		PB1		IEEE SELECT E2
-		PB2		IEEE SELECT E3
-		PB3
-		PB4
-		PB5		REMOVE
-		PB6		CHANGE
-		PB7		FEED
-	
+	    PB0     IEEE SELECT E1
+	    PB1     IEEE SELECT E2
+	    PB2     IEEE SELECT E3
+	    PB3
+	    PB4
+	    PB5     REMOVE
+	    PB6     CHANGE
+	    PB7     FEED
+
 	*/
 
 	u8 data = 0;
@@ -246,18 +246,18 @@ uint8_t vic1520_device::pb_r()
 void vic1520_device::pb_w(uint8_t data)
 {
 	/*
-	
-		bit		description
 
-		PB0		
-		PB1
-		PB2
-		PB3
-		PB4		LED
-		PB5
-		PB6
-		PB7
-	
+	    bit     description
+
+	    PB0
+	    PB1
+	    PB2
+	    PB3
+	    PB4     LED
+	    PB5
+	    PB6
+	    PB7
+
 	*/
 
 	m_led = BIT(data, 4);
@@ -272,16 +272,16 @@ uint8_t vic1520_device::pc_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		PC0
-		PC1
-		PC2
-		PC3
-		PC4
-		PC5
-		PC6
-		PC7		COLOR SENSOR SW
+	    PC0
+	    PC1
+	    PC2
+	    PC3
+	    PC4
+	    PC5
+	    PC6
+	    PC7     COLOR SENSOR SW
 
 	*/
 

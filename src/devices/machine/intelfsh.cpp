@@ -113,6 +113,7 @@ DEFINE_DEVICE_TYPE(AMD_29F800T,              amd_29f800t_device,              "a
 DEFINE_DEVICE_TYPE(AMD_29F800B_16BIT,        amd_29f800b_16bit_device,        "amd_29f800b_16bit",        "AMD 29F800B Flash (16-bit)")
 DEFINE_DEVICE_TYPE(AMD_29LV160DT,            amd_29lv160dt_device,            "amd_29lv160dt",            "AMD 29LV160DT Flash")
 DEFINE_DEVICE_TYPE(AMD_29LV160DB_16BIT,       amd_29lv160db_16bit_device,       "amd_29lv160db_16bit",       "AMD 29LV160DB Flash (16-bit)")
+DEFINE_DEVICE_TYPE(AMD_29LV640MB,            amd_29lv640mb_device,            "amd_29lv640mb",            "AMD 29LV640MB Flash (16-bit)")
 DEFINE_DEVICE_TYPE(AMD_29LV200T,             amd_29lv200t_device,             "amd_29lv200t",             "AMD 29LV200T Flash")
 DEFINE_DEVICE_TYPE(FUJITSU_29F160TE,         fujitsu_29f160te_device,         "mbm29f160te",              "Fujitsu MBM29F160TE Flash")
 DEFINE_DEVICE_TYPE(FUJITSU_29F160TE_16BIT,   fujitsu_29f160te_16bit_device,   "mbm29f160te_16bit",        "Fujitsu MBM29F160TE Flash (16-bit)")
@@ -292,6 +293,17 @@ amd_29lv160db_16bit_device::amd_29lv160db_16bit_device(const machine_config &mco
 	: intelfsh16_device(mconfig, AMD_29LV160DB_16BIT, tag, owner, clock, 0x200000, MFG_AMD, 0x2249)
 {
 	m_bot_boot_sector = true;
+}
+
+amd_29lv640mb_device::amd_29lv640mb_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: intelfsh16_device(mconfig, AMD_29LV640MB, tag, owner, clock, 0x800000, MFG_AMD, 0x227e)
+{
+	m_device_id2 = 0x2210;
+	m_device_id3 = 0x2200;
+	m_bot_boot_sector = true;
+	m_sector_erase_selection = true;
+	m_has_reset_pin = true;
+	m_addrmask = 0x7ff;
 }
 
 amd_29lv200t_device::amd_29lv200t_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
@@ -496,7 +508,7 @@ TIMER_CALLBACK_MEMBER(intelfsh_device::delay_tick)
 		uint32_t sectors = 0;
 		for (uint32_t base = 0; base < m_size; )
 		{
-			uint32_t const length = (base >= m_size - 64 * 1024) ? ERASE_BLOCK_SIZE : (64 * 1024);
+			uint32_t const length = erase_sector_size(base);
 			if (m_erase_selected[base / ERASE_BLOCK_SIZE])
 			{
 				std::fill_n(&m_data[base], length, 0xff);
@@ -677,6 +689,8 @@ uint32_t intelfsh_device::read_full(uint32_t address)
 				case 0: data = m_maker_id; break;
 				case 1: data = m_device_id; break;
 				case 2: data = 0; break;
+				case 14: data = m_device_id2; break;
+				case 15: data = m_device_id3; break;
 			}
 		}
 		break;
@@ -772,14 +786,25 @@ uint32_t intelfsh_device::read_full(uint32_t address)
 
 
 //-------------------------------------------------
+//  erase_sector_size - size of the sector in bytes
+//-------------------------------------------------
+
+uint32_t intelfsh_device::erase_sector_size(uint32_t byte_address) const
+{
+	// Multi-sector erase parts split the first or last 64 KiB into eight 8 KiB sectors.
+	bool const boot = m_bot_boot_sector ? (byte_address < 64 * 1024) : (byte_address >= m_size - 64 * 1024);
+	return boot ? ERASE_BLOCK_SIZE : 64 * 1024;
+}
+
+
+//-------------------------------------------------
 //  select_erase_sector - extend the pending erase
 //-------------------------------------------------
 
 void intelfsh_device::select_erase_sector(uint32_t address)
 {
-	// M29W640FT has 64 KiB sectors, with eight 8 KiB sectors at the top.
 	uint32_t const byte_address = address * (m_bits / 8);
-	uint32_t const length = (byte_address >= m_size - 64 * 1024) ? ERASE_BLOCK_SIZE : (64 * 1024);
+	uint32_t const length = erase_sector_size(byte_address);
 	uint32_t const base = byte_address & ~(length - 1);
 	std::fill_n(&m_erase_selected[base / ERASE_BLOCK_SIZE], length / ERASE_BLOCK_SIZE, true);
 	m_erase_sector = base / (m_bits / 8);

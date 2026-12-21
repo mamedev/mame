@@ -630,15 +630,15 @@ void qx10_state::qx10_io(address_map &map)
 static INPUT_PORTS_START( qx10 )
 	PORT_START("DSW")
 /*
-	SW1 when ON, Zapple uses MC146818 NVRAM byte 0x20 as a CP/M IOBYTE to
-	select the console device. When OFF, bits 0-1 are forced to 01
-	(keyboard in, CRT out).
+    SW1 when ON, Zapple uses MC146818 NVRAM byte 0x20 as a CP/M IOBYTE to
+    select the console device. When OFF, bits 0-1 are forced to 01
+    (keyboard in, CRT out).
 */
 	PORT_DIPNAME( 0x01, 0x00, "Zapple Console" )           PORT_DIPLOCATION("SW:1")
 	PORT_DIPSETTING(    0x00, "Normal" )
 	PORT_DIPSETTING(    0x01, "Reset IOBYTE" )
 /*
-	SW2 under TPM-II/III decides if the OS or the Zapple monitor is launched.
+    SW2 under TPM-II/III decides if the OS or the Zapple monitor is launched.
 */
 	PORT_DIPNAME( 0x02, 0x00, "TPM Boot Mode" )            PORT_DIPLOCATION("SW:2")
 	PORT_DIPSETTING(    0x00, "Normal" )
@@ -650,15 +650,15 @@ static INPUT_PORTS_START( qx10 )
 	PORT_DIPSETTING(    0x08, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 /*
-	SW5 is used for testing the CMOS Battery with the diagnostic disk.
+    SW5 is used for testing the CMOS Battery with the diagnostic disk.
 */
 	PORT_DIPNAME( 0x10, 0x00, "CMOS Battery Backup Test" ) PORT_DIPLOCATION("SW:5")
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 	PORT_DIPSETTING(    0x10, DEF_STR( Off ) )
 /*
-	SW6 + SW7 + SW8 below are informational only, read by the QX-10
-	diagnostic disk to know what to test. They do not control how much
-	RAM or Video RAM is actually installed.
+    SW6 + SW7 + SW8 below are informational only, read by the QX-10
+    diagnostic disk to know what to test. They do not control how much
+    RAM or Video RAM is actually installed.
 */
 	PORT_DIPNAME( 0x20, 0x20, "Video RAM" )                PORT_DIPLOCATION("SW:6")
 	PORT_DIPSETTING(    0x00, "32K" )

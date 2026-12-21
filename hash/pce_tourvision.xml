@@ -35,7 +35,6 @@ Cyber Cross
 Deep Blue
 Eternal City
 F1 Circus
-Galaga '88
 Hatris
 Heavy Unit
 Hanii in the Sky
@@ -55,7 +54,6 @@ P-47
 Populous
 Power Golf
 Rabio Lepus
-Rock-On
 R-Type I
 SG Darius
 Shanghai
@@ -65,8 +63,6 @@ Space Invader
 Strange Zone
 Taito Motor Bike
 Tales Of Monster Path
-TV Sports Football
-World Beach Volley
 World Court Tennis
 Zipang
 
@@ -623,6 +619,19 @@ Parasol Stars
 		</part>
 	</software>
 
+	<software name="galaga88">
+		<description>Galaga '88 (TourVisión PCE bootleg)</description>
+		<year>1988</year>
+		<publisher>bootleg (TourVisión) / Namcot</publisher>
+		<info name="alt_title" value="ギャラガ'88"/>
+		<part name="cart" interface="tourvision_cart">
+			<feature name="id" value="0x77"/>
+			<dataarea name="rom" size="262144">
+				<rom name="galaga '88 (japan).pce" size="262144" crc="1a8393c6" sha1="246079bbf7c8aca0ca66a381986785a39f39ed06" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="ganbgolf">
 		<description>Ganbare! Golf Boys (TourVisión PCE bootleg)</description>
 		<year>1989</year>
@@ -1153,6 +1162,19 @@ Parasol Stars
 		</part>
 	</software>
 
+	<software name="rockon">
+		<description>Rock-on (TourVisión PCE bootleg)</description>
+		<year>1989</year>
+		<publisher>bootleg (TourVisión) / Big Club</publisher>
+		<info name="alt_title" value="ロック・オン"/>
+		<part name="cart" interface="tourvision_cart">
+			<feature name="id" value="0x11"/>
+			<dataarea name="rom" size="393216">
+				<rom name="rock-on (japan).pce" size="393216" crc="2fd65312" sha1="19a7744bc8355076f481446978f49175dbd132b9" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="rtypep2a">
 		<description>R-Type II (hack, no copyright string) (TourVisión PCE bootleg)</description>
 		<year>1991</year>
@@ -1479,6 +1501,19 @@ Parasol Stars
 		</part>
 	</software>
 
+	<software name="tvfootbl">
+		<description>TV Sports Football (TourVisión PCE bootleg)</description>
+		<year>1991</year>
+		<publisher>bootleg (TourVisión) / Victor Interactive Software</publisher>
+		<info name="alt_title" value="TVスポーツ・フットボール"/>
+		<part name="cart" interface="tourvision_cart">
+			<feature name="id" value="0x3b"/>
+			<dataarea name="rom" size="393216">
+				<rom name="tv sports football (japan).pce" size="393216" crc="968d908a" sha1="2ba8e2da6e2aa26722cdc5f1646163444b2bb98f" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="usaprobs">
 		<description>USA Pro Basketball (TourVisión PCE bootleg)</description>
 		<year>1989</year>
@@ -1566,6 +1601,19 @@ Parasol Stars
 			<feature name="id" value="0x15"/>
 			<dataarea name="rom" size="262144">
 				<rom name="winning shot (japan).pce" size="262144" crc="9b5ebc58" sha1="039ff38e6221b4b7722144e85dc7c84873d7efe6" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="wbeach">
+		<description>World Beach Volley (TourVisión PCE bootleg)</description>
+		<year>1990</year>
+		<publisher>bootleg (TourVisión) / IGS</publisher>
+		<info name="alt_title" value="ワールドビーチバレー"/>
+		<part name="cart" interface="tourvision_cart">
+			<feature name="id" value="0x30"/>
+			<dataarea name="rom" size="262144">
+				<rom name="world beach volley (japan).pce" size="262144" crc="be850530" sha1="8aa42b9024820e7e503e9b9e8ac05e424643ef81" />
 			</dataarea>
 		</part>
 	</software>

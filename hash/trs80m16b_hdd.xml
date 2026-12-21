@@ -6,7 +6,7 @@ license:CC0-1.0
 <softwarelist name="trs80m16b_hdd" description="Tandy TRS-80 Model 16B hard disk images">
 
 	<software name="tdos42">
-		<description>TRSDOS II v4.2</description>
+		<description>TRSDOS II v4.2 &amp; TRSDOS16 v4.1</description>
 		<year>1983</year>
 		<publisher>Tandy</publisher>
 		<info name="usage" value="Requires the second RAM bank set to 16K, pages 14/15 (E38-E39)" />
@@ -14,7 +14,7 @@ license:CC0-1.0
 		<!-- Tandon TM503 -->
 		<part name="hdd" interface="st506_hdd">
 			<diskarea name="harddriv">
-				<disk name="tdos42" sha1="0c9bb736dd8aaa6149131b4ecdba355b8261dce3" writeable="yes" />
+				<disk name="tdos42" sha1="8e093e8c5c59eaa5e7f12b13dab832865c3d3520" writeable="yes" />
 			</diskarea>
 		</part>
 	</software>

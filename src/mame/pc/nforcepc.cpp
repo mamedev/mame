@@ -1122,7 +1122,18 @@ const nforcepc_state::boot_state_info nforcepc_state::boot_state_infos_award[] =
 
 void nforcepc_state::boot_state_award_w(uint8_t data)
 {
+	static int last = -1;
+	static int count = 0;
 	const char *desc = "";
+
+	if ((int)data == last)
+		if (count > 3)
+			return;
+		else
+			count++;
+	else
+		count = 0;
+	last = (int)data;
 	for (int i = 0; boot_state_infos_award[i].message; i++)
 		if (boot_state_infos_award[i].val == data)
 		{

@@ -112,16 +112,16 @@ uint8_t sd2iec_device::pa_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		PA0
-		PA1
-		PA2		DEVICE 8/9
-		PA3		DEVICE 10/11
-		PA4
-		PA5
-		PA6
-		PA7
+	    PA0
+	    PA1
+	    PA2     DEVICE 8/9
+	    PA3     DEVICE 10/11
+	    PA4
+	    PA5
+	    PA6
+	    PA7
 
 	*/
 
@@ -132,16 +132,16 @@ void sd2iec_device::pa_w(uint8_t data)
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		PA0		LED_GREEN
-		PA1		LED_RED
-		PA2
-		PA3
-		PA4
-		PA5
-		PA6
-		PA7
+	    PA0     LED_GREEN
+	    PA1     LED_RED
+	    PA2
+	    PA3
+	    PA4
+	    PA5
+	    PA6
+	    PA7
 
 	*/
 
@@ -153,16 +153,16 @@ uint8_t sd2iec_device::pb_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		PB0
-		PB1
-		PB2
-		PB3
-		PB4
-		PB5
-		PB6		SD_DATA_IN (MISO)
-		PB7
+	    PB0
+	    PB1
+	    PB2
+	    PB3
+	    PB4
+	    PB5
+	    PB6     SD_DATA_IN (MISO)
+	    PB7
 
 	*/
 
@@ -173,16 +173,16 @@ void sd2iec_device::pb_w(uint8_t data)
 {
 		/*
 
-		bit		description
+		bit     description
 
 		PB0
 		PB1
 		PB2
 		PB3
-		PB4		SD_CARD_SELECT (SS)
-		PB5		SD_DATA_OUT (MOSI)
+		PB4     SD_CARD_SELECT (SS)
+		PB5     SD_DATA_OUT (MOSI)
 		PB6
-		PB7		SD_CLOCK (SCK)
+		PB7     SD_CLOCK (SCK)
 
 	*/
 
@@ -195,16 +195,16 @@ uint8_t sd2iec_device::pc_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		PC0		IEC_ATN
-		PC1		IEC_DATA
-		PC2		IEC_CLK
-		PC3
-		PC4		1
-		PC5		RTC SDA
-		PC6		1
-		PC7
+	    PC0     IEC_ATN
+	    PC1     IEC_DATA
+	    PC2     IEC_CLK
+	    PC3
+	    PC4     1
+	    PC5     RTC SDA
+	    PC6     1
+	    PC7
 
 	*/
 
@@ -223,16 +223,16 @@ void sd2iec_device::pc_w(uint8_t data)
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		PC0		IEC_ATN
-		PC1		IEC_DATA
-		PC2		IEC_CLK
-		PC3
-		PC4
-		PC5		RTC SDA
-		PC6		RTC SCL
-		PC7		JP8.2
+	    PC0     IEC_ATN
+	    PC1     IEC_DATA
+	    PC2     IEC_CLK
+	    PC3
+	    PC4
+	    PC5     RTC SDA
+	    PC6     RTC SCL
+	    PC7     JP8.2
 
 	*/
 
@@ -248,16 +248,16 @@ uint8_t sd2iec_device::pd_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		PD0
-		PD1
-		PD2		SD_CARD_DETECT
-		PD3
-		PD4
-		PD5
-		PD6		SD_WRITE_PROTECT
-		PD7
+	    PD0
+	    PD1
+	    PD2     SD_CARD_DETECT
+	    PD3
+	    PD4
+	    PD5
+	    PD6     SD_WRITE_PROTECT
+	    PD7
 
 	*/
 

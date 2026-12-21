@@ -487,6 +487,14 @@ public:
 	auto sec_interrupt_handler() { return m_sec_interrupt_handler.bind(); }
 
 	void class_rev_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
+	uint32_t controller_configuration_r(offs_t offset);
+	void controller_configuration_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
+	uint32_t drive_timing_r(offs_t offset);
+	void drive_timing_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
+	uint32_t cycle_time_r(offs_t offset);
+	void cycle_time_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
+	uint32_t udma_extended_timing_r(offs_t offset);
+	void udma_extended_timing_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 	uint8_t pri_read_cs1_r();
 	void pri_write_cs1_w(uint8_t data);
 	uint8_t sec_read_cs1_r();
@@ -506,6 +514,10 @@ private:
 	required_device<bus_master_ide_controller_device> m_sec;
 	devcb_write_line m_pri_interrupt_handler;
 	devcb_write_line m_sec_interrupt_handler;
+	uint32_t m_controller_configuration;
+	uint32_t m_drive_timing;
+	uint32_t m_cycle_time;
+	uint32_t m_udma_extended_timing;
 	void ide_pri_command(address_map &map) ATTR_COLD;
 	void ide_pri_control(address_map &map) ATTR_COLD;
 	void ide_sec_command(address_map &map) ATTR_COLD;

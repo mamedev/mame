@@ -202,7 +202,6 @@ public:
 	// construction/destruction
 	nes_43272_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
-	virtual uint8_t read_h(offs_t offset) override;
 	virtual void write_h(offs_t offset, uint8_t data) override;
 
 	virtual void pcb_reset() override;
@@ -212,6 +211,8 @@ protected:
 	virtual void device_start() override ATTR_COLD;
 
 private:
+	void update_banks();
+
 	uint16_t m_latch;
 };
 

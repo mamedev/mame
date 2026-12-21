@@ -13,6 +13,18 @@ Titles, publishers and release dates taken from:
 
 <softwarelist name="x1_cass" description="Sharp X1 cassettes">
 
+	<software name="basic">
+		<description>HuBASIC CZ-8CB01 (v1.0)</description>
+		<year>19??</year>
+		<publisher>シャープ (Sharp)</publisher>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="163844">
+				<rom name="[os] hubasic cz-8cb01.tap" size="163844" crc="1d366f52" sha1="b618d647742566371b20e85a33652089ceb32bd6"/>
+			</dataarea>
+		</part>
+	</software>
+
+
 	<software name="198x">
 		<description>198X-nen</description>
 		<year>1983</year>
@@ -23,6 +35,35 @@ Titles, publishers and release dates taken from:
 		<part name="cass" interface="x1_cass">
 			<dataarea name="side1" size="158720">
 				<rom name="198x.tap" size="158720" crc="64e320c4" sha1="d871fb104e4778e5fc9ecd8c6f32d21b0cc4c620"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="2_mbsz">
+		<description>Mighty Buster + Shinryakusha Zerog</description>
+		<year>1983</year>
+		<publisher>コムパック (Compaq)</publisher>
+		<info name="alt_title" value="マイティ・バスター + 侵略者ゼローグ"/>
+		<info name="usage" value="In DB-BASIC, type LOAD&quot;BUSTER&quot; or LOAD&quot;ZEROG&quot; and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:dbbasic"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="303196">
+				<rom name="mighty buster &amp; shinryakusha zerog (1983)(compac).tap" size="303196" crc="0389e119" sha1="d31cc36e3b1dd649df762c01e5d2fa9506dd66ad" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="2_slgyak">
+		<description>2in1 Series - SL + Gyakushuu Chika Teikoku</description>
+		<year>198?</year>
+		<publisher>日本マイコン学院 (Nihon Micom Gakuin)</publisher>
+		<info name="alt_title" value="SL + 逆襲地下帝国"/>
+		<info name="serial" value="G-6202"/>
+		<info name="usage" value="In BASIC, type LOAD&quot;one&quot; for SL or LOAD&quot;two&quot; for Gyakushuu Chika Teikoku and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="72879">
+				<rom name="2 in 1 series - sl - gyakushuu chika teikoku.tap" size="72879" crc="aa31cf51" sha1="f5d3538832ade0b1c8582598907d4fd524609c1d"/>
 			</dataarea>
 		</part>
 	</software>
@@ -82,6 +123,18 @@ Titles, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="bablkund">
+		<description>Babbulkund 1999</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="バブルクンド1999"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="81575">
+				<rom name="bubble kund 1999 (1983)(hudson soft).tap" size="81575" crc="eb4dc887" sha1="c547c567b225c4d700c400c055359451e112720f" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="blckonyx" supported="no">
 		<description>The Black Onyx</description>
 		<year>1985</year>
@@ -95,6 +148,18 @@ Titles, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="binary">
+		<description>Binary Land</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="バイナリィランド"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="557202">
+				<rom name="binary land (1983)(hudson soft)(h. konno).tap" size="557202" crc="1c59f697" sha1="0f354c3cf5d2759a219a4fba75ef2371176a9c40" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="bokosuka">
 		<description>Bokosuka Wars</description>
 		<year>1985</year>
@@ -104,6 +169,67 @@ Titles, publishers and release dates taken from:
 		<part name="cass" interface="x1_cass">
 			<dataarea name="side1" size="180004">
 				<rom name="bokosuka wars.tap" size="180004" crc="908fd393" sha1="8eae655a434ae4604701f965103d814754246bcf"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="bombermn">
+		<description>Bomber Man</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ボンバーマン"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="180004">
+				<rom name="bomber man.tap" size="180004" crc="c7d4af37" sha1="f4160c8e2234dcabe0d822eb1c011f6436c70140"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="bombermna" cloneof="bombermn">
+		<description>Bomber Man (alt)</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ボンバーマン"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="65540">
+				<rom name="bomber man (1983)(hudson soft)(yuji tanaka)(toshiyuki sasagawa).tap" size="65540" crc="1e892877" sha1="f4be2f1fc401f87f372657b87d28862049f2bc37" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="boomhunt">
+		<description>Boomerang Hunting</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ブーメラン・ハンティング"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="228091">
+				<rom name="boomerang hunting (1983)(hudson soft).tap" size="228091" crc="73d8e823" sha1="6b2dd4b80bfd28a46eb7dde01309ca44df9188a9" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="btsos">
+		<description>Bousou Tokkyuu SOS</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="暴走特急SOS"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="148634">
+				<rom name="bousou tokkyuu sos (1983)(hudson soft)(fumihiko itagaki).tap" size="148634" crc="76a44929" sha1="964fd62d19ab460236646ffe068ca24367d241bd" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="brainbrk" supported="no">
+		<description>Brain Breaker</description>
+		<year>1985?</year>
+		<publisher>エニックス (Enix)</publisher>
+		<info name="alt_title" value="ブレインブレイカー"/>
+		<info name="serial" value="E-G159"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="255378">
+				<rom name="brain breaker [ct].tap" size="255378" crc="b5bde9d4" sha1="47852ad091f5e3f62f957f3a4a37f820da8866f9"/>
 			</dataarea>
 		</part>
 	</software>
@@ -147,7 +273,7 @@ Titles, publishers and release dates taken from:
 		</part>
 	</software>
 
-	<software name="cball">
+	<software name="cannonbl">
 		<description>Cannon Ball</description>
 		<year>1983</year>
 		<publisher>ハドソン (Hudson Soft)</publisher>
@@ -155,6 +281,33 @@ Titles, publishers and release dates taken from:
 		<part name="cass" interface="x1_cass">
 			<dataarea name="side1" size="4857558">
 				<rom name="cball.wav" size="4857558" crc="4405cf21" sha1="769a43d97f69b5d72347ca8b72547e464b9d059b"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cannonbla" cloneof="cannonbl">
+		<description>Cannon Ball (alt)</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="キャノンボール" />
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="49156">
+				<rom name="cannon ball (1983)(hudson soft)(shinichi nakamoto).tap" size="49156" crc="15ce5040" sha1="fcda8ffd61d235e35c7096263c712ac70b35bb49" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cloderun" supported="no">
+		<description>Championship Lode Runner</description>
+		<year>1983</year>
+		<publisher>システムソフト (System Soft)</publisher>	<!-- Soft Pro International? -->
+		<notes><![CDATA[
+Error after loading
+]]></notes>
+		<info name="alt_title" value="チャンピオンシップロードランナー"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="600004">
+				<rom name="championship lode runner (1985)(broderbund software)(soft pro international)(doug smith).tap" size="600004" crc="631e361f" sha1="a4b2edade0999a37575c27adcbaf4bbc002139ce" />
 			</dataarea>
 		</part>
 	</software>
@@ -265,6 +418,20 @@ Titles, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="disairp">
+		<description>D.I.S Airport</description>
+		<year>1983</year>
+		<publisher>エニックス (Enix)</publisher>
+		<info name="alt_title" value="D・I・Sエアポート" />
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="143030">
+				<rom name="d.i.s airport (1983)(enix)(seiji fujiwara).tap" size="143030" crc="b4a1345a" sha1="381be7b25d55a820561c4a24d2b146ff73576144" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="excitbik">
 		<description>Excite Bike</description>
 		<year>1985</year>
@@ -313,6 +480,69 @@ Titles, publishers and release dates taken from:
 		<part name="cass" interface="x1_cass">
 			<dataarea name="side1" size="1545939">
 				<rom name="onyx2t.tap" size="1545939" crc="e1f706b2" sha1="1a3e5f4c6087d96b03a5891391a3b0dcd57feff3"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="fobos">
+		<description>Fobos</description>
+		<year>1983</year>
+		<publisher>デービーソフト (dB-Soft)</publisher>
+		<info name="alt_title" value="スーパー・フォボス ~ Super Phobos (Box?)"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="333066">
+				<rom name="super phobos (1982)(db-soft).tap" size="333066" crc="9f00e8d4" sha1="0eef12ce5d4911f2e0c1234978fe5823f3b6e19e" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="fruitcir">
+		<description>Fruit Circuit</description>
+		<year>1983</year>
+		<publisher>デービーソフト (dB-Soft)</publisher>
+		<info name="usage" value="In DB-BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:dbbasic"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="300004">
+				<rom name="fruit circuit (db-basic).tap" size="300004" crc="2ef4d190" sha1="c7e0aca450c41155b3229538f132064bade9349a" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="fukuchan">
+		<description>Fuku-chan no Daibouken</description>
+		<year>1984</year>
+		<publisher>コムパック (Compaq)</publisher>
+		<info name="alt_title" value="フクちゃんの大冒険"/>
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="176680">
+				<rom name="fuku-chan's great adventure (1984)(compac)(yoshichika tamada).tap" size="176680" crc="8b486a8a" sha1="3cab72b9042628f7b4d68fc776ce28b14068475c" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="gangman">
+		<description>Gang Man</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ギャングマン"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="65540">
+				<rom name="gang man (1983)(hudson soft)(fumihiko itagaki).tap" size="65540" crc="45ca74e8" sha1="47cda385949898d83e60f40424cb3b2ea2f59b01" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="hitsuyai">
+		<description>Hitsuji Ya-i!</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ひつじや～い！"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="65540">
+				<rom name="hitsuji-yaai (1983)(hudson soft)(masaaki kikuta).tap" size="65540" crc="a2cea807" sha1="2c9edfaabb08f75e796a3a298cf91dcc27bf683c" />
 			</dataarea>
 		</part>
 	</software>
@@ -381,6 +611,18 @@ Titles, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="itasand">
+		<description>Itasandrias</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="イタサンドリアス"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="65540">
+				<rom name="itasandrias (1983)(hudson soft)(fumihiko itagaki).tap" size="65540" crc="1012b5b3" sha1="068917c32f43767a589bcbebf10e9ef287cd871a" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="dstuka">
 		<description>JU87A DSTUKA</description>
 		<year>1987</year>
@@ -431,6 +673,18 @@ Titles, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="medaka">
+		<description>Medaka No Kyoudai</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="めだかのきょうだい"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="190334">
+				<rom name="medaka no kyoudai (1983)(hudson soft)(tv asahi music)(masaaki kikuta).tap" size="190334" crc="b13d5764" sha1="93e76963d08cb9e3011e8692b05f41c753ed093e" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="mappy">
 		<description>Mappy</description>
 		<year>1986</year>
@@ -470,6 +724,32 @@ Titles, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="momotaro">
+		<description>Momotarou no Onitaiji</description>
+		<year>1983</year>
+		<publisher>デービーソフト (dB-Soft)</publisher>
+		<info name="alt_title" value="桃太郎の鬼退治"/>
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="229623">
+				<rom name="momotaro no onitaiji (1983)(db-soft).tap" size="229623" crc="336aa931" sha1="68c55402fd5d44a917b05290bff026cba823ea1a" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mystmnt">
+		<description>Mystery Mountain</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ミステリーマウンテン"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="87222">
+				<rom name="mystery mountain (1983)(hudson soft).tap" size="87222" crc="61c85142" sha1="5dbce047dc946d1ce4f0cdeaa1175c7ed2e98a99" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="nankaih">
 		<description>Nankai no Hyoteki</description>
 		<year>1986</year>
@@ -479,6 +759,20 @@ Titles, publishers and release dates taken from:
 		<part name="cass" interface="x1_cass">
 			<dataarea name="side1" size="540004">
 				<rom name="nankai no hyouteki.tap" size="540004" crc="70840736" sha1="f79fcfc546ef3e42e39c0378b622e496f9d61484"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="nihonkkp">
+		<description>Nihon Kokkenpou</description>
+		<year>1982</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="日本国憲法"/>
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="237859">
+				<rom name="my study notes (1982)(hudson soft).tap" size="237859" crc="26d0264f" sha1="7287c56ad5991277e627be70f27e92a1c009f685" />
 			</dataarea>
 		</part>
 	</software>
@@ -539,6 +833,33 @@ Titles, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="pcgedit">
+		<description>PCG Editor</description>
+		<year>1983</year>
+		<publisher>デービーソフト (dB-Soft)</publisher>
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="80216">
+				<rom name="pcg editor (1983)(db-soft).tap" size="80216" crc="31d9d594" sha1="e6f04914ce68363e85a26f38f92b48337e04a1ae" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="pennant">
+		<description>Pennant Race</description>
+		<year>19??</year>
+		<publisher>光栄 (Koei)</publisher>
+		<info name="alt_title" value="ペナント レース"/>
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="649145">
+				<rom name="pennant race.tap" size="649145" crc="4f8039fc" sha1="741ffea333b80d12192d0ecf3ae1edbb33c0c5a3" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="pinball">
 		<description>Pinball</description>
 		<year>1982</year>
@@ -549,6 +870,34 @@ Titles, publishers and release dates taken from:
 		<part name="cass" interface="x1_cass">
 			<dataarea name="side1" size="12021244">
 				<rom name="pinball.wav" size="12021244" crc="0ecdd227" sha1="2b521b68a1e302ee508d72c7ef16b5ebc41edc7a"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="pinballa" cloneof="pinball">
+		<description>Pinball (alt)</description>
+		<year>1982</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ピンボール"/>
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="133534">
+				<rom name="pinball (1982)(hudson soft)(mikio ueyama).tap" size="133534" crc="3e1c0278" sha1="d4294090afc3f45c705ff0d1c54d42241a4322e4" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="piranha">
+		<description>Piranha-kun no Isshuukan</description>
+		<year>1983</year>
+		<publisher>エニックス (Enix)</publisher>
+		<info name="alt_title" value="ピラニア君の一週間" />
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="110691">
+				<rom name="piranha-kun no isshukan (1983)(enix)(atsushi shirai).tap" size="110691" crc="04f93840" sha1="37954b73c6ed102ef57d6abbb4dda1b510d7c48c" />
 			</dataarea>
 		</part>
 	</software>
@@ -575,6 +924,21 @@ Titles, publishers and release dates taken from:
 		<part name="cass" interface="x1_cass">
 			<dataarea name="side1" size="1205036">
 				<rom name="plazma line alt.tap" size="1205036" crc="41c909f4" sha1="ef90b132d16c57a4a55b007512ee06f88a817929"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="pockkun">
+		<description>Pock-Kun</description>
+		<year>1986</year>
+		<publisher>&lt;type-in&gt;?</publisher>
+		<info name="alt_title" value="ポツククン"/>
+		<info name="magazine" value="プログラムポシェット ~ Program Pochette" />
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="40888">
+				<rom name="pock-kun (1986)(program pochette).tap" size="40888" crc="7762613f" sha1="e17f361cb33a17590778c097125ce0c29d1855cb" />
 			</dataarea>
 		</part>
 	</software>
@@ -636,6 +1000,144 @@ Titles, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="sasuninj">
+		<description>Sasurai no Ninja</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="さすらいの忍者"/>
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="128777">
+				<rom name="sazurai no ninja (1983)(hudson soft).tap" size="128777" crc="fb48a0a4" sha1="57a4030e5c5a53163297ec7598be128d96df9c09" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="seabomb">
+		<description>Sea Bomber</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="シーボンバー"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="75681">
+				<rom name="sea bomber (1983)(hudson soft).tap" size="75681" crc="4e685b10" sha1="6a3313d669d30f846b9e728c82c0087e27eb472b" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="skydiver">
+		<description>Sky Diver</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="スカイダイバー"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="81924">
+				<rom name="sky diver (1983)(hudson soft)(piano man)(toshiyuki sasagawa).tap" size="81924" crc="a7b03082" sha1="f7dc5e9cc38cf3e893cde40f9c8840c716de83f5" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="slalom">
+		<description>Slalom</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="スラローム"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="61599">
+				<rom name="slalom (1983)(hudson soft).tap" size="61599" crc="380793ef" sha1="253f7c0fd54be68e1dce26c4fd96b846cce4cea2" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="sniper">
+		<description>Sniper</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="スナイパー"/>
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="146694">
+				<rom name="sniper (1983)(hudson soft).tap" size="146694" crc="20a9e498" sha1="c53e384bad1f0c633afe5ae5adf46f2e22be6f68" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="spider">
+		<description>The Spider</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ザ・スパイダー" />
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="144150">
+				<rom name="the spider (1983)(hudson soft)(toshiyuki sasagawa)(fumihiko itagaki).tap" size="144150" crc="575ed9ba" sha1="6d0f5a2d960094e68c948f9b615dae6687a0c56c" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="squaregd">
+		<description>Square Garden</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="スクウェアーガーデン"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="81423">
+				<rom name="square garden (1983)(hudson soft).tap" size="81423" crc="f585f9a8" sha1="2186f6876bb29159bc12a614a76cc090a52093f9" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="stardust">
+		<description>Star Dust</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="スターダスト"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="81924">
+				<rom name="star dust (1983)(hudson soft)(fumihiko itagaki).tap" size="81924" crc="e834e308" sha1="71790e0d92a77c4dfc3b6f7a09e65c59728b989d" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="supdoors">
+		<description>Super Doors</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="スーパードアーズ"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="65540">
+				<rom name="super doors (1983)(hudson soft)(tnt).tap" size="65540" crc="bcf67670" sha1="c197f8f615a235609b244da0cb7efb910d913d7c" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="superfrs">
+		<description>Super Fresnel</description>
+		<year>1983</year>
+		<publisher>デービーソフト (dB-Soft)</publisher>
+		<info name="alt_title" value="スーパー・フレネル"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="257487">
+				<rom name="super fresnel (1982)(db-soft).tap" size="257487" crc="dc032bf5" sha1="6f9051e9d5c08817aede20b27321a882d7facb9a" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="thespy">
+		<description>The Spy</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ザ・スパイ"/>
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="124929">
+				<rom name="the spy (1983)(hudson soft)(micom club).tap" size="124929" crc="71983351" sha1="c8ef7c6cc66c22caa80d3e970ada8f1244b30e43" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="triton">
 		<description>Triton</description>
 		<year>1985</year>
@@ -670,6 +1172,20 @@ Titles, publishers and release dates taken from:
 		<part name="cass" interface="x1_cass">
 			<dataarea name="side1" size="428309">
 				<rom name="ultra.tap" size="428309" crc="ebe8c22f" sha1="953736c2d66178db781b2f203b4ba70d6acde645"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="viking">
+		<description>Ore wa Viking</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="俺はバイキング"/>
+		<info name="usage" value="In BASIC, type LOAD and then RUN"/>
+		<sharedfeat name="requirement" value="x1_flop:tapbas"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="91404">
+				<rom name="ora ha viking (1983)(hudson soft)(kozue sato).tap" size="91404" crc="62fc72ac" sha1="18e8d225c76c259fd93d337476dfc2de8819d4a8" />
 			</dataarea>
 		</part>
 	</software>
@@ -748,6 +1264,30 @@ Titles, publishers and release dates taken from:
 		</part>
 	</software>
 
+	<software name="zerofght">
+		<description>Zero Fighter</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="ゼロファイター"/>
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="41311">
+				<rom name="zero fighter (1983)(hudson soft).tap" size="41311" crc="51deb5cf" sha1="c4cc1495f457e56b5211c06712d0e7141b612bbe" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="zunou">
+		<description>Zonou 4989</description>
+		<year>1984</year>
+		<publisher>エニックス (Enix)</publisher>
+		<info name="alt_title" value="頭脳4989" />
+		<part name="cass" interface="x1_cass">
+			<dataarea name="side1" size="600004">
+				<rom name="zonou 4989 (1984)(enix)(kazuo ohashi).tap" size="600004" crc="7eb70014" sha1="ccc5ac2fa14cb5ddf4f97e70728905998e9caf8f" />
+			</dataarea>
+		</part>
+	</software>
+
 
 <!-- Look for info -->
 	<software name="2001nen">
@@ -806,18 +1346,6 @@ Titles, publishers and release dates taken from:
 		<part name="cass" interface="x1_cass">
 			<dataarea name="side1" size="300004">
 				<rom name="bat.tap" size="300004" crc="8c83d6ef" sha1="64912a85a34b0ae3fbdce152d394271748998b0a"/>
-			</dataarea>
-		</part>
-	</software>
-
-	<software name="bombermn">
-		<description>Bomber Man</description>
-		<year>1983?</year>
-		<publisher>ハドソン (Hudson Soft)</publisher>
-		<info name="alt_title" value="ボンバーマン"/>
-		<part name="cass" interface="x1_cass">
-			<dataarea name="side1" size="180004">
-				<rom name="bomber man.tap" size="180004" crc="c7d4af37" sha1="f4160c8e2234dcabe0d822eb1c011f6436c70140"/>
 			</dataarea>
 		</part>
 	</software>

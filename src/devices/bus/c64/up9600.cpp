@@ -5,7 +5,7 @@
     UP9600 RS-232 adapter emulation
 
     https://www.pagetable.com/?p=1656
-	https://www.c64-wiki.com/wiki/UP9600
+    https://www.c64-wiki.com/wiki/UP9600
 
 **********************************************************************/
 

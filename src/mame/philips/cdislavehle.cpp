@@ -347,7 +347,7 @@ void cdislave_hle_device::slave_w(offs_t offset, uint16_t data)
 			{
 				switch (data & 0x00ff)
 				{
-					case 0x80: // TODO: Set some memory. 
+					case 0x80: // TODO: Set some memory.
 						LOGMASKED(LOG_COMMANDS | LOG_WRITES, "slave_w: Channel %d: Set UNKWN memory (0x80). Unimplemented\n", offset);
 						m_in_count = 4;
 						break;

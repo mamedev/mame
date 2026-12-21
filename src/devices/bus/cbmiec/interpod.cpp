@@ -42,7 +42,7 @@ Notes:
     CN5     - 2x12 PCB edge IEEE-488 connector
     LD1     - LED
 
-	http://mikenaberezny.com/hardware/c64-128/interpod-ieee-488-interface/
+    http://mikenaberezny.com/hardware/c64-128/interpod-ieee-488-interface/
 
 */
 
@@ -163,19 +163,19 @@ uint8_t cbm_interpod_device::via_pb_r()
 
 	    bit     description
 
-	    PB0     
-	    PB1     
+	    PB0
+	    PB1
 	    PB2     ATN sense
-	    PB3     
+	    PB3
 	    PB4     CLK sense
 	    PB5     DATA sense
 	    PB6     EOI sense
-	    PB7     
+	    PB7
 
 	*/
 
 	uint8_t data = 0xff;
-	
+
 	if (!m_bus->atn_r()) data &= ~0x04;
 	if (!m_bus->clk_r()) data &= ~0x10;
 	if (!m_bus->data_r()) data &= ~0x20;
@@ -190,13 +190,13 @@ void cbm_interpod_device::via_pb_w(uint8_t data)
 
 	    bit     description
 
-	    PB0     
+	    PB0
 	    PB1     LED
-	    PB2     
+	    PB2
 	    PB3     EOI drive
-	    PB4     
-	    PB5     
-	    PB6     
+	    PB4
+	    PB5
+	    PB6
 	    PB7     ACIA TXCLK (T1 PB7 square wave output)
 
 	*/
@@ -313,7 +313,7 @@ void cbm_interpod_device::cbm_iec_atn(int state)
 void cbm_interpod_device::cbm_iec_reset(int state)
 {
 	m_ieee->host_ifc_w(state);
-	
+
 	if (!state)
 	{
 		reset();

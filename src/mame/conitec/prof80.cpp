@@ -6,7 +6,7 @@
     GRIP-1/2/3/4/5 (Grafik-Interface-Prozessor)
     UNIO-1 (?)
 
-	https://www.wolfgangrobel.de/prof80/
+    https://www.wolfgangrobel.de/prof80/
 
 */
 
@@ -209,7 +209,7 @@ uint8_t prof80_state::status2_r()
 
 	    bit     signal
 
-	    0		MTR
+	    0       MTR
 	    1
 	    2
 	    3
@@ -465,7 +465,7 @@ void prof80_state::prof80(machine_config &config)
 	m_flra->q_out_cb<5>().set(FUNC(prof80_state::inuse_w)); // IN USE
 	m_flra->q_out_cb<6>().set(FUNC(prof80_state::motor_w)); // _MOTOR
 	m_flra->q_out_cb<7>().set(FUNC(prof80_state::select_w)); // SELECT
-	
+
 	LS259(config, m_flrb);
 	m_flrb->q_out_cb<0>().set(m_fdc, FUNC(upd765a_device::reset_w)); // RESF
 	m_flrb->q_out_cb<1>().set(FUNC(prof80_state::mini_w)); // MINI
@@ -483,7 +483,7 @@ void prof80_state::prof80(machine_config &config)
 	ECBBUS_SLOT(config, "bus3", m_ecb, 3, ecbbus_cards, nullptr);
 	ECBBUS_SLOT(config, "bus4", m_ecb, 4, ecbbus_cards, nullptr);
 	ECBBUS_SLOT(config, "bus5", m_ecb, 5, ecbbus_cards, nullptr);
-	
+
 	// V24
 	RS232_PORT(config, m_rs232a, default_rs232_devices, nullptr);
 	m_rs232a->rxd_handler().set_inputline(m_maincpu, INPUT_LINE_IRQ0).invert();

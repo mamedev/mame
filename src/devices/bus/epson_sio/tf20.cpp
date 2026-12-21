@@ -15,6 +15,10 @@
 #include "emu.h"
 #include "tf20.h"
 
+//#define VERBOSE 1
+#include "logmacro.h"
+
+
 #define XTAL_CR1    XTAL(8'000'000)
 #define XTAL_CR2    XTAL(4'915'200)
 
@@ -31,8 +35,8 @@ DEFINE_DEVICE_TYPE(EPSON_TF20, epson_tf20_device, "epson_tf20", "EPSON TF-20 Dua
 
 void epson_tf20_device::cpu_mem(address_map &map)
 {
-	map(0x0000, 0x7fff).bankrw("bank1");
-	map(0x8000, 0xffff).bankrw("bank2");
+	map(0x0000, 0x7fff).view(m_rom_view);
+	m_rom_view[0](0x0000, 0x07ff).mirror(0x7800).rom().region("rom", 0);
 }
 
 void epson_tf20_device::cpu_io(address_map &map)
@@ -134,6 +138,7 @@ epson_tf20_device::epson_tf20_device(const machine_config &mconfig, const char *
 	m_sio_output(*this, "sio"),
 	m_fd(*this, "5a:%u", 0U),
 	m_tf20_dip(*this, "tf20_dip"),
+	m_rom_view(*this, "rom_view"),
 	m_timer_serial(nullptr), m_timer_tc(nullptr),
 	m_rxc(1), m_txda(0), m_dtra(0), m_pinc(0)
 {
@@ -153,9 +158,13 @@ void epson_tf20_device::device_start()
 	m_timer_serial = timer_alloc(FUNC(epson_tf20_device::serial_tick), this);
 	m_timer_tc = timer_alloc(FUNC(epson_tf20_device::tc_tick), this);
 
-	// enable second half of ram
+	m_rom_view[1].install_ram(0x0000, 0x7fff, m_ram->pointer());
 	m_cpu->space(AS_PROGRAM).install_ram(0x8000, 0xffff, m_ram->pointer() + 0x8000);
 
+	save_item(NAME(m_rxc));
+	save_item(NAME(m_txda));
+	save_item(NAME(m_dtra));
+	save_item(NAME(m_pinc));
 }
 
 //-------------------------------------------------
@@ -171,8 +180,7 @@ void epson_tf20_device::device_reset()
 	m_mpsc->rxa_w(1);
 	m_mpsc->rxb_w(1);
 
-	// enable rom
-	m_cpu->space(AS_PROGRAM).install_rom(0x0000, 0x07ff, 0x7800, memregion("rom")->base());
+	m_rom_view.select(0);
 }
 
 //-------------------------------------------------
@@ -219,8 +227,9 @@ IRQ_CALLBACK_MEMBER( epson_tf20_device::irq_callback )
 // a read from this location disables the rom
 uint8_t epson_tf20_device::rom_disable_r()
 {
-	// switch in ram
-	m_cpu->space(AS_PROGRAM).install_ram(0x0000, 0x7fff, m_ram->pointer());
+	if (!machine().side_effects_disabled())
+		m_rom_view.select(1);
+
 	return 0xff;
 }
 
@@ -235,11 +244,14 @@ uint8_t epson_tf20_device::rom_disable_r()
 
 uint8_t epson_tf20_device::upd765_tc_r()
 {
-	logerror("%s: upd765_tc_r\n", machine().describe_context());
+	if (!machine().side_effects_disabled())
+	{
+		LOG("%s: upd765_tc_r\n", machine().describe_context());
 
-	// toggle tc on read
-	m_fdc->tc_w(true);
-	m_timer_tc->adjust(attotime::zero);
+		// toggle tc on read
+		m_fdc->tc_w(true);
+		m_timer_tc->adjust(attotime::zero);
+	}
 
 	return 0xff;
 }

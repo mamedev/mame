@@ -19,7 +19,7 @@
 #include "pgmprot_igs025_igs022.h"
 
 /*
- The IGS022 is an MCU which performs encrypted DMA used by:
+ The IGS022 is probably an MCU, which performs encrypted DMA, used by:
  - The Killing Blade
  - Dragon World 3
  - Dragon World 3 Ex
@@ -327,6 +327,9 @@ MACHINE_RESET_MEMBER(pgm_022_025_state,killbld)
 	m_igs025->set_region(region - 0x16);
 	m_igs025->set_game_id(0x89911400 | region);
 
+	m_igs022_counter = 0;
+	m_igs025_port2 = 0;
+
 	pgm_state::machine_reset();
 }
 
@@ -337,14 +340,54 @@ MACHINE_RESET_MEMBER(pgm_022_025_state, dw3)
 	m_igs025->set_region(region);
 	m_igs025->set_game_id(0x00060000 | region);
 
+	m_igs022_counter = 0;
+	m_igs025_port2 = 0;
+
 	pgm_state::machine_reset();
 }
 
 
-void pgm_022_025_state::igs025_to_igs022_callback()
+void pgm_022_025_state::machine_start()
 {
-//  printf("igs025_to_igs022_callback\n");
-	m_igs022->handle_command();
+	pgm_state::machine_start();
+
+	save_item(NAME(m_igs022_counter));
+	save_item(NAME(m_igs025_port2));
+}
+
+
+/*
+ The IGS025 ports are used to execute IGS022 commands and to wait for their completion: the game writes
+ a counter, triggers the execution and waits for the counter + 1 (bit 7 is an error flag, not emulated).
+ How the IGS025 ports are connected depends on the PCB (deduced from the game code).
+*/
+
+// The Killing Blade: port 0 = counter, port 1 = counter + 1, port 2 bit 0 = execute
+void pgm_022_025_state::killbld_igs025_port2_w(u8 data)
+{
+	if (data == 0x01)
+	{
+		m_igs022->handle_command();
+		m_igs022_counter++;
+	}
+}
+
+// Dragon World 3: port 3 = counter, port 0 = counter + 1 (bit reversed), port 1 bit 1 = execute
+u8 pgm_022_025_state::dw3_igs025_port0_r()
+{
+	return bitswap<8>((m_igs022_counter + 1) & 0x7f, 0, 1, 2, 3, 4, 5, 6, 7);
+}
+
+// port 2 bits 2-7 are looped back to port 1 bits 7-2, checked by the hidden "TEST ASIC25 IO" (0x13697c in drgw3)
+u8 pgm_022_025_state::dw3_igs025_port1_r()
+{
+	return bitswap<8>(m_igs025_port2, 2, 3, 4, 5, 6, 7, 1, 0) & 0xfc;
+}
+
+void pgm_022_025_state::dw3_igs025_port1_w(u8 data)
+{
+	if (BIT(data, 1))
+		m_igs022->handle_command();
 }
 
 
@@ -352,18 +395,12 @@ void pgm_022_025_state::init_killbld()
 {
 	pgm_basic_init();
 	pgm_killbld_decrypt();
-
-	// install and configure protection device(s)
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xd40000, 0xd40003, read16sm_delegate(*m_igs025, FUNC(igs025_device::prot_r)), write16sm_delegate(*m_igs025, FUNC(igs025_device::killbld_igs025_prot_w)));
 }
 
 void pgm_022_025_state::init_drgw3()
 {
 	pgm_basic_init();
 	pgm_dw3_decrypt();
-
-	// install and configure protection device(s)
-	m_maincpu->space(AS_PROGRAM).install_readwrite_handler(0xda5610, 0xda5613, read16sm_delegate(*m_igs025, FUNC(igs025_device::prot_r)), write16sm_delegate(*m_igs025, FUNC(igs025_device::killbld_igs025_prot_w)));
 }
 
 
@@ -372,6 +409,17 @@ void pgm_022_025_state::killbld_mem(address_map &map)
 	pgm_mem(map);
 	map(0x100000, 0x2fffff).bankr("bank1"); /* Game ROM */
 	map(0x300000, 0x303fff).ram().share("igs022:sharedprotram"); // Shared with protection device
+	map(0xd40000, 0xd40001).umask16(0x00ff).nopr().w(m_igs025, FUNC(igs025_device::address_w)); // clr.w dummy read
+	map(0xd40002, 0xd40003).umask16(0x00ff).rw(m_igs025, FUNC(igs025_device::data_r), FUNC(igs025_device::data_w));
+}
+
+void pgm_022_025_state::dw3_mem(address_map &map)
+{
+	pgm_mem(map);
+	map(0x100000, 0x2fffff).bankr("bank1"); /* Game ROM */
+	map(0x300000, 0x303fff).ram().share("igs022:sharedprotram"); // Shared with protection device
+	map(0xda5610, 0xda5611).umask16(0x00ff).nopr().w(m_igs025, FUNC(igs025_device::address_w)); // clr.w dummy read
+	map(0xda5612, 0xda5613).umask16(0x00ff).rw(m_igs025, FUNC(igs025_device::data_r), FUNC(igs025_device::data_w));
 }
 
 
@@ -382,7 +430,6 @@ void pgm_022_025_state::pgm_022_025(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &pgm_022_025_state::killbld_mem);
 
 	IGS025(config, m_igs025);
-	m_igs025->set_external_cb(FUNC(pgm_022_025_state::igs025_to_igs022_callback));
 
 	IGS022(config, m_igs022);
 }
@@ -390,6 +437,12 @@ void pgm_022_025_state::pgm_022_025(machine_config &config)
 void pgm_022_025_state::pgm_022_025_dw3(machine_config &config)
 {
 	pgm_022_025(config);
+	m_maincpu->set_addrmap(AS_PROGRAM, &pgm_022_025_state::dw3_mem);
+	m_igs025->in_port_cb<0>().set(FUNC(pgm_022_025_state::dw3_igs025_port0_r));
+	m_igs025->in_port_cb<1>().set(FUNC(pgm_022_025_state::dw3_igs025_port1_r));
+	m_igs025->out_port_cb<1>().set(FUNC(pgm_022_025_state::dw3_igs025_port1_w));
+	m_igs025->out_port_cb<2>().set([this] (u8 data) { m_igs025_port2 = data; });
+	m_igs025->out_port_cb<3>().set([this] (u8 data) { m_igs022_counter = data; });
 	m_igs025->set_source_cb(FUNC(pgm_022_025_state::drgw3_source_data_r));
 	MCFG_MACHINE_RESET_OVERRIDE(pgm_022_025_state, dw3)
 }
@@ -397,6 +450,9 @@ void pgm_022_025_state::pgm_022_025_dw3(machine_config &config)
 void pgm_022_025_state::pgm_022_025_killbld(machine_config &config)
 {
 	pgm_022_025(config);
+	m_igs025->out_port_cb<0>().set([this] (u8 data) { m_igs022_counter = data; });
+	m_igs025->in_port_cb<1>().set([this] () -> u8 { return m_igs022_counter & 0x7f; });
+	m_igs025->out_port_cb<2>().set(FUNC(pgm_022_025_state::killbld_igs025_port2_w));
 	m_igs025->set_source_cb(FUNC(pgm_022_025_state::killbld_source_data_r));
 	MCFG_MACHINE_RESET_OVERRIDE(pgm_022_025_state, killbld)
 }

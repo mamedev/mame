@@ -66,8 +66,10 @@ void bt54x_device::remap(int space_id, offs_t start, offs_t end)
 	{
 		m_isa->install_rom(this, 0xdc000, 0xdffff, "bios");
 	}
-//	else if (space_id == AS_IO)
-//		m_isa->install_device(0x0330, 0x0333, *this, ...
+#if 0
+	else if (space_id == AS_IO)
+		m_isa->install_device(0x0330, 0x0333, *this, ...
+#endif
 }
 
 u8 bt54x_device::local_status_r()

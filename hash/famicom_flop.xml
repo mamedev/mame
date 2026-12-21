@@ -993,6 +993,11 @@ Re-releases (probably the same as the original release, but listed while waiting
 				<rom name="ginga denshou - galaxy odyssey (japan).fds" size="131000" crc="631d9fa8" sha1="a69c12b4ea58eea91088ccc88517e651d4bdc4b9"/>
 			</dataarea>
 		</part>
+		<part name="cass" interface="generic">
+			<dataarea name="cass" size="14465859">
+				<rom name="ginga denshou - galaxy odyssey cassette.ogg" size="14465859" crc="af5ee232" sha1="2048d18d16b71c78f7ffd234c272304ce918bb2e" status="baddump"/>
+			</dataarea>
+		</part>
 	</software>
 
 	<software name="golfa" cloneof="golf">
@@ -1183,6 +1188,11 @@ Re-releases (probably the same as the original release, but listed while waiting
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="131000">
 				<rom name="kieta princess (japan).fds" size="131000" crc="60d55cea" sha1="38148d65001c9784b7ce6b59348e1bf9ddc3fff1"/>
+			</dataarea>
+		</part>
+		<part name="cass" interface="generic">
+			<dataarea name="cass" size="17173978">
+				<rom name="kieta princess compact cassette.ogg" size="17173978" crc="2170573d" sha1="cc65ee95327553e16d0835566ad6ae918163ed27" status="baddump"/>
 			</dataarea>
 		</part>
 	</software>
@@ -1822,6 +1832,11 @@ Re-releases (probably the same as the original release, but listed while waiting
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="131000">
 				<rom name="seiken psychocalibur - majuu no mori densetsu (japan).fds" size="131000" crc="c41be40d" sha1="359a02325660092c5c2b6d13aa43b20f178901ca"/>
+			</dataarea>
+		</part>
+		<part name="cass" interface="generic">
+			<dataarea name="cass" size="14976310">
+				<rom name="seiken psycho calibur cassette.ogg" size="14976310" crc="34406a41" sha1="ffe0109915ea6005bf2f09c35889f7e6bcf1b4b2" status="baddump"/>
 			</dataarea>
 		</part>
 	</software>

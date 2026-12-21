@@ -289,6 +289,7 @@
 #include "cmaster.lh"
 #include "cmasterb.lh"
 #include "cmasterc.lh"
+#include "cmasterd.lh"
 #include "cmezspin.lh"
 #include "cmpacman.lh"
 #include "cmv4.lh"
@@ -302,13 +303,16 @@
 #include "nfb96.lh"
 #include "nfb96tx.lh"
 #include "pokonl97.lh"
+#include "rolling.lh"
 #include "roypok96.lh"
 #include "skill98.lh"
 #include "skillch.lh"
 #include "skillcha.lh"
+#include "super7.lh"
 #include "tonypok.lh"
 #include "unkch.lh"
 #include "unkchx.lh"
+#include "war3cb.lh"
 #include "wcat3.lh"
 #include "wcat3a.lh"
 
@@ -459,6 +463,9 @@ public:
 	void chryanglb(machine_config &config) ATTR_COLD;
 	void cm(machine_config &config) ATTR_COLD;
 	void cm99(machine_config &config) ATTR_COLD;
+	void texas99e(machine_config &config) ATTR_COLD;
+	void war3cb(machine_config &config) ATTR_COLD;
+
 	void cmast91(machine_config &config) ATTR_COLD;
 	void cmasterc(machine_config &config) ATTR_COLD;
 	void cmfb55(machine_config &config) ATTR_COLD;
@@ -532,6 +539,7 @@ public:
 	void init_reelmag() ATTR_COLD;
 	void init_rm7b() ATTR_COLD;
 	void init_wcat3a() ATTR_COLD;
+	void init_war3cb() ATTR_COLD;
 	template <uint8_t Xor_value> void init_tsk() ATTR_COLD;
 	void coincount_w(uint8_t data);
 	DECLARE_INPUT_CHANGED_MEMBER(cmtetrisb_switch_tetris);
@@ -566,28 +574,39 @@ private:
 	void bank_set_w(offs_t offset, uint8_t data);
 	void cm99_outport0_w(uint8_t data);
 	void cm99_vblank_irq(int state);
+	void war3cb_bank_w(offs_t offset, uint8_t data);
+	void war3cb_latch_w(offs_t offset, uint8_t data);
+	void war3cb_outport0_w(uint8_t data);
+	void war3cb_vblank_irq(int state);
+	uint8_t war3cb_sega_r(offs_t offset);
+	void amaztsk_outport0_w(uint8_t data);
+	void amaztsk_oki_bank_w(uint8_t data);
+
 	uint8_t m_cm99_irq_enable = 1U;
 	uint8_t m_cm99_bank_seq_idx = 0U;
 	uint8_t m_cm99_bank_seq1 = 0U;
 	uint8_t m_cm99_bank_seq5 = 0U;
+	uint8_t m_war3cb_bits = 0U;
+	uint8_t m_war3cb_bit_cnt = 0U;
+	uint8_t m_war3cb_pending = 0U;
+	uint8_t m_war3cb_latch_cnt = 0U;
 	void set_cmtetrisb_mode(uint8_t mode);
 	void cmtetrisb_f8_w(uint8_t data);
+	uint8_t m_amaztsk_prot[2] = { 0, 0 };
 
 	uint32_t screen_update_amaztsk(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_amcoe1a(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_cmast91(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
+	uint32_t screen_update_war3cb(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	void cmast91_palette(palette_device &palette) const ATTR_COLD;
 	void nfm_palette(palette_device &palette) const ATTR_COLD;
 
+	DECLARE_MACHINE_START(war3cb);
 	DECLARE_VIDEO_START(amaztsk);
 	DECLARE_MACHINE_RESET(amaztsk);
 	DECLARE_VIDEO_START(animalhs);
 	DECLARE_VIDEO_START(jkrmast);
 	DECLARE_VIDEO_START(pkrmast);
-
-	void amaztsk_outport0_w(uint8_t data);
-	void amaztsk_oki_bank_w(uint8_t data);
-	uint8_t m_amaztsk_prot[2] = { 0, 0 };
 
 	void amaztsk_map(address_map &map) ATTR_COLD;
 	void amaztsk_portmap(address_map &map) ATTR_COLD;
@@ -601,6 +620,7 @@ private:
 	void cm_portmap(address_map &map) ATTR_COLD;
 	void cm99_map(address_map &map) ATTR_COLD;
 	void cm99_portmap(address_map &map) ATTR_COLD;
+	void texas99e_portmap(address_map &map) ATTR_COLD;
 	void cmast91_portmap(address_map &map) ATTR_COLD;
 	void cmtetrisb_map(address_map &map) ATTR_COLD;
 	void cmtetrisb_portmap(address_map &map) ATTR_COLD;
@@ -622,10 +642,19 @@ private:
 	void ramdac_map(address_map &map) ATTR_COLD;
 	void wcat3a_map(address_map &map) ATTR_COLD;
 	void wcat3a_portmap(address_map &map) ATTR_COLD;
+	void war3cb_map(address_map &map) ATTR_COLD;
+	void war3cb_portmap(address_map &map) ATTR_COLD;
 
 	optional_memory_bank m_cmtetbank;
 	uint8_t m_cmtetrisb_mode = 0;
 	uint8_t m_cmtetrisb_f2 = 0;
+
+	uint8_t m_tx99e_mcu_q[4] = {};
+	uint8_t m_tx99e_mcu_len = 0;
+	uint8_t m_tx99e_mcu_pos = 0;
+	uint8_t tx99e_78_r();
+	void tx99e_78_w(uint8_t data);
+	uint8_t tx99e_7a_r();
 
 	// installed by various driver init handlers to get stuff to work
 	template <uint8_t V> uint8_t fixedval_r() { return V; }
@@ -672,7 +701,6 @@ public:
 		goldstar_state(mconfig, type, tag),
 		m_fl7w4_id(*this, "fl7w4_id"),
 		m_mcu(*this, "mcu"),
-		m_tmcu(*this, "tmcu"),
 		m_nvram(*this, "nvram"),
 		m_draw8sn(*this, "draw8sn")
 	{ }
@@ -694,7 +722,6 @@ public:
 	void mirjoker(machine_config &config) ATTR_COLD;
 	void lucky8p(machine_config &config) ATTR_COLD;
 	void lucky8t(machine_config &config) ATTR_COLD;
-	void lucky8tet(machine_config &config) ATTR_COLD;
 	void luckybar(machine_config &config) ATTR_COLD;
 	void luckylad(machine_config &config) ATTR_COLD;
 	void magodds(machine_config &config) ATTR_COLD;
@@ -736,7 +763,6 @@ public:
 	void init_super972() ATTR_COLD;
 	void init_wcat() ATTR_COLD;
 	void init_wcat3() ATTR_COLD;
-	void init_l8tet() ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -796,29 +822,17 @@ private:
 
 	void masked_irq(int state);
 
-	void z80_io_w(offs_t offset, uint8_t data);
-	uint8_t z80_io_r(offs_t offset);
-	void tmcu_data_w(offs_t offset, uint8_t data);
-	uint8_t tmcu_data_r(offs_t offset);
-	void tmcu_p1_out(uint8_t data);
-	uint8_t m_z80_io_c0;
-	uint8_t tetin3_r();
-
 	TILE_GET_INFO_MEMBER(get_magical_fg_tile_info);
 	//virtual void machine_start() override { goldstar_state::machine_start(); m_tile_bank = 0; }
 
 private:
 	optional_device<ds2401_device> m_fl7w4_id;
 	optional_device<m68705p_device> m_mcu;
-	optional_device<i80c51_device> m_tmcu;
 	optional_shared_ptr<uint8_t> m_nvram;
 	optional_device<sn76489a_device> m_draw8sn;
 
 	uint8_t m_nmi_enable = 0U;
 	uint8_t m_vidreg = 0U;
-	uint8_t m_tcount = 0;
-	bool m_z80_p02 = false;
-	uint8_t m_mcu_p1;
 	uint8_t m_bgreels = 0;
 
 	void animalw_map(address_map &map) ATTR_COLD;
@@ -831,7 +845,6 @@ private:
 	void lucky8_map(address_map &map) ATTR_COLD;
 	void mirjoker_map(address_map &map) ATTR_COLD;
 	void lucky8p_map(address_map &map) ATTR_COLD;
-	void lucky8tet_ioport(address_map &map) ATTR_COLD;
 	void luckybar_map(address_map &map) ATTR_COLD;
 	void magodds_map(address_map &map) ATTR_COLD;
 	void mbstar_map(address_map &map) ATTR_COLD;
@@ -845,8 +858,62 @@ private:
 	void lucky8x_map(address_map &map) ATTR_COLD;
 	void lucky8z_map(address_map &map) ATTR_COLD;
 	void wcat3_map(address_map &map) ATTR_COLD;
+};
+
+// The MCU is executed from inside the Z80 I/O handlers, which the scheduler can't do.  execute_run() and m_icount of the
+// 8051 core are protected, so they are reached through pointers to members (explicit instantiation ignores access checks).
+template <typename Tag, typename Tag::type Member>
+struct l8tet_rob { friend typename Tag::type l8tet_get(Tag) { return Member; } };
+struct l8tet_icount_tag { using type = int mcs51_cpu_device::*; friend type l8tet_get(l8tet_icount_tag); };
+struct l8tet_run_tag { using type = void (mcs51_cpu_device::*)(); friend type l8tet_get(l8tet_run_tag); };
+template struct l8tet_rob<l8tet_icount_tag, &mcs51_cpu_device::m_icount>;
+template struct l8tet_rob<l8tet_run_tag, &mcs51_cpu_device::execute_run>;
+
+class l8tet_state : public wingco_state
+{
+public:
+	l8tet_state(const machine_config &mconfig, device_type type, const char *tag) :
+		wingco_state(mconfig, type, tag),
+		m_tmcu(*this, "tmcu")
+	{ }
+
+	void lucky8tet(machine_config &config) ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
+
+private:
+	uint8_t z80_io_r(offs_t offset);
+	void z80_io_w(offs_t offset, uint8_t data);
+	void tmcu_p1_out(uint8_t data);
+	uint8_t tmcu_p0_r();
+	uint8_t tmcu_p1_r();
+	uint8_t tmcu_p2_r();
+	uint8_t tmcu_p3_r();
+	void tmcu_p3_out(uint8_t data);
+	int tmcu_run(int cycles);
+	void tmcu_catch_up();
+	uint8_t tmcu_access(uint8_t reg, bool write, uint8_t data);
+
+	void lucky8tet_ioport(address_map &map) ATTR_COLD;
 	void tmcu_program_map(address_map &map) ATTR_COLD;
 	void tmcu_data_map(address_map &map) ATTR_COLD;
+
+	required_device<i80c51_device> m_tmcu;
+
+	// sub-PCB MCU (firmware run in lock-step with the Z80)
+	uint8_t m_mcu_p1 = 0xff;      // value left by the MCU on P1
+	uint8_t m_tm_p2 = 0xff;       // Z80 port number -> P2
+	uint8_t m_tm_p1_ext = 0xff;   // data from Z80 -> P1 (when the MCU does not drive it)
+	uint8_t m_tm_p3 = 0xff;       // P3 output latch (P3.3 = done / ready, P3.4 = heartbeat)
+	uint8_t m_tm_dip_p3 = 0xf9;   // P3.0-P3.2 as set by DB_DIP
+	uint8_t m_tm_dip_p0 = 0x00;   // P0.2-P0.3 as set by DB_DIP
+	bool m_tm_strobe = false;     // P0.6 active (low)
+	bool m_tm_write = false;      // P0.1 = 1 write cycle
+	bool m_tm_init = false;
+	attotime m_tm_last;
+	double m_tm_credit = 0;
 };
 
 
@@ -948,6 +1015,7 @@ public:
 	void init_unkch4() ATTR_COLD;
 	void init_bonch() ATTR_COLD;
 	void init_boncha() ATTR_COLD;
+	void init_rolling() ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -1055,6 +1123,11 @@ private:
 };
 
 
+/****************************************************
+    Machine Start & Reset
+
+****************************************************/
+
 void wingco_state::machine_start()
 {
 	goldstar_state::machine_start();
@@ -1159,14 +1232,29 @@ MACHINE_START_MEMBER(cmaster_state, cm99)
 	save_item(NAME(m_cm99_bank_seq5));
 }
 
-
-void cmaster_state::set_cmtetrisb_mode(uint8_t mode)
+MACHINE_START_MEMBER(cmaster_state,war3cb)
 {
-	m_cmtetrisb_mode = mode & 1;
-	m_cmtetbank->set_entry(m_cmtetrisb_mode);
-	m_tile_bank = m_cmtetrisb_mode;
-	if (m_fg_tilemap)
-		m_fg_tilemap->mark_all_dirty();
+	uint8_t *rom = memregion("maincpu")->base();
+	membank("w3bank0")->configure_entries(0, 16, rom, 0x1000);
+	membank("w3bank1")->configure_entries(0, 16, rom, 0x1000);
+	membank("w3bank0")->set_entry(5);
+	membank("w3bank1")->set_entry(6);
+	m_war3cb_bits = 0U;
+	m_war3cb_bit_cnt = 0U;
+	m_war3cb_pending = 0U;
+	m_war3cb_latch_cnt = 0U;
+	save_item(NAME(m_war3cb_bits));
+	save_item(NAME(m_war3cb_bit_cnt));
+	save_item(NAME(m_war3cb_pending));
+	save_item(NAME(m_war3cb_latch_cnt));
+}
+
+MACHINE_RESET_MEMBER(cmaster_state, amaztsk)
+{
+	cmaster_state::machine_reset();
+	m_amaztsk_prot[0] = 0;
+	m_amaztsk_prot[1] = 0;
+	subdevice<okim6295_device>("oki")->set_rom_bank(1);
 }
 
 MACHINE_START_MEMBER(cmaster_state, cmtetrisb)
@@ -1179,6 +1267,112 @@ MACHINE_START_MEMBER(cmaster_state, cmtetrisb)
 MACHINE_RESET_MEMBER(cmaster_state, cmtetrisb)
 {
 	set_cmtetrisb_mode(0);
+}
+
+void l8tet_state::machine_start()
+{
+	wingco_state::machine_start();
+
+	// the firmware writes C8051F310-only SFRs (P1MDOUT, XBR0, OSCICN...) that the 8051 core doesn't have: don't flood the log
+	if (m_tmcu->has_space(4))  // 4 = AS_SFR (protected in mcs51_cpu_device)
+		m_tmcu->space(4).set_log_unmap(false);
+
+	save_item(NAME(m_tm_p2));
+	save_item(NAME(m_tm_p1_ext));
+	save_item(NAME(m_tm_p3));
+	save_item(NAME(m_tm_strobe));
+	save_item(NAME(m_tm_write));
+	save_item(NAME(m_tm_init));
+	save_item(NAME(m_tm_last));
+	save_item(NAME(m_tm_credit));
+}
+
+void l8tet_state::machine_reset()
+{
+	wingco_state::machine_reset();
+
+	// the DIP switches are sampled once at power on, like the real MCU does
+	uint8_t const dip = ioport("DB_DIP")->read();
+
+	// wiring of the DIP switches to the MCU pins
+	m_tm_dip_p3 = 0xf9 | ((3 - (dip & 3)) << 1);  // P3.1-P3.2 select the max bet table entry
+	m_tm_dip_p0 = ((dip >> 2) & 3) << 2;          // P0.2-P0.3
+	m_tm_p2 = 0xff;
+	m_tm_p1_ext = 0xff;
+	m_tm_p3 = 0xff;
+	m_tm_strobe = false;
+	m_tm_write = false;
+	m_tm_init = false;
+	m_tm_last = machine().time();
+	m_tm_credit = 0;
+}
+
+
+void cmaster_state::war3cb_bank_w(offs_t offset, uint8_t data)
+{
+	offs_t pc = m_maincpu->pcbase();
+	if ((pc < 0x33ad || pc > 0x33b2) && (pc < 0x9bb6 || pc > 0x9bbb))
+	{
+		m_war3cb_bits = 0;
+		m_war3cb_bit_cnt = 0;
+		return;
+	}
+	m_war3cb_bits |= (data & 1) << m_war3cb_bit_cnt;
+	m_war3cb_bit_cnt++;
+	if (m_war3cb_bit_cnt >= 5)
+	{
+		m_war3cb_pending = m_war3cb_bits;
+		m_war3cb_bits = 0;
+		m_war3cb_bit_cnt = 0;
+		m_war3cb_latch_cnt = 0;
+	}
+}
+
+void cmaster_state::war3cb_latch_w(offs_t offset, uint8_t data)
+{
+	m_war3cb_latch_cnt++;
+	if (m_war3cb_latch_cnt == 10)
+	{
+		m_war3cb_latch_cnt = 0;
+		switch (m_war3cb_pending)
+		{
+			case 0x0e: membank("w3bank0")->set_entry(0x05); membank("w3bank1")->set_entry(0x06); break;
+			case 0x09: membank("w3bank0")->set_entry(0x0e); membank("w3bank1")->set_entry(0x06); break;
+			case 0x07: membank("w3bank1")->set_entry(0x09); break;
+			case 0x0c: membank("w3bank1")->set_entry(0x06); break;
+			case 0x05: membank("w3bank0")->set_entry(0x08); membank("w3bank1")->set_entry(0x06); break;
+			case 0x08: membank("w3bank1")->set_entry(0x06); break;
+			default:   membank("w3bank0")->set_entry(0x05); membank("w3bank1")->set_entry(0x06); break;
+		}
+	}
+}
+
+uint8_t cmaster_state::war3cb_sega_r(offs_t offset)
+{
+	static const uint8_t sega[4] = { 'S', 'E', 'G', 'A' };
+	return sega[offset & 3];
+}
+
+void cmaster_state::war3cb_outport0_w(uint8_t data)
+{
+	if (!BIT(data, 0))
+		m_maincpu->set_input_line(0, CLEAR_LINE);
+	m_enable_reg = data | 0x01;
+}
+
+void cmaster_state::war3cb_vblank_irq(int state)
+{
+	if (state)
+		m_maincpu->set_input_line(0, ASSERT_LINE);
+}
+
+void cmaster_state::set_cmtetrisb_mode(uint8_t mode)
+{
+	m_cmtetrisb_mode = mode & 1;
+	m_cmtetbank->set_entry(m_cmtetrisb_mode);
+	m_tile_bank = m_cmtetrisb_mode;
+	if (m_fg_tilemap)
+		m_fg_tilemap->mark_all_dirty();
 }
 
 void cmaster_state::cmtetrisb_f8_w(uint8_t data)
@@ -1670,14 +1864,6 @@ VIDEO_START_MEMBER(cmaster_state, amaztsk)
 	save_item(NAME(m_amaztsk_prot));
 }
 
-MACHINE_RESET_MEMBER(cmaster_state, amaztsk)
-{
-	cmaster_state::machine_reset();
-	m_amaztsk_prot[0] = 0;
-	m_amaztsk_prot[1] = 0;
-	subdevice<okim6295_device>("oki")->set_rom_bank(1);
-}
-
 VIDEO_START_MEMBER(cmaster_state, animalhs)
 {
 	m_reel_tilemap[0] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(cmaster_state::get_reel_tile_info<0>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
@@ -1765,7 +1951,7 @@ uint32_t goldstar_state::screen_update_goldstar(screen_device &screen, bitmap_rg
 	if (!(m_enable_reg & 0x01))
 		return 0;
 
-//	if (m_enable_reg & 0x10)
+//  if (m_enable_reg & 0x10)
 	if (m_bg_tilemap && (m_enable_reg & 0x10))
 	{
 		for (int i = 0; i < 64; i++)
@@ -2546,6 +2732,45 @@ uint32_t cmaster_state::screen_update_amaztsk(screen_device &screen, bitmap_rgb3
 		m_reel_tilemap[2]->draw(screen, bitmap, visible_top, 0, 0);
 		m_reel_tilemap[2]->draw(screen, bitmap, visible_bot, 0, 0);
 	}
+
+	return 0;
+}
+
+
+uint32_t cmaster_state::screen_update_war3cb(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
+{
+	bitmap.fill(rgb_t::black(), cliprect);
+
+	if (!(m_enable_reg & 0x01))
+		return 0;
+
+	if (m_enable_reg & 0x08)
+	{
+		int y_shift = 0;
+
+		if (m_maincpu->space(AS_PROGRAM).read_byte(0xd4b6) == 0x01)  // d-up state register
+		{
+			y_shift = -4;
+		}
+
+		for (int i = 0; i < 64; i++)
+		{
+			m_reel_tilemap[0]->set_scrolly(i, m_reel_scroll[0][i] + y_shift);
+			m_reel_tilemap[1]->set_scrolly(i, m_reel_scroll[1][i] + y_shift);
+			m_reel_tilemap[2]->set_scrolly(i, m_reel_scroll[2][i] + y_shift);
+		}
+
+		const rectangle visible1(0*8, (14+48)*8-1, 4*8,  (4+7)*8-1);
+		const rectangle visible2(0*8, (14+48)*8-1, 12*8, (12+7)*8-1);
+		const rectangle visible3(0*8, (14+48)*8-1, 20*8, (20+7)*8-1);
+
+		m_reel_tilemap[0]->draw(screen, bitmap, visible1, 0, 0);
+		m_reel_tilemap[1]->draw(screen, bitmap, visible2, 0, 0);
+		m_reel_tilemap[2]->draw(screen, bitmap, visible3, 0, 0);
+	}
+
+	if (m_enable_reg & 0x02)
+		m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
 
 	return 0;
 }
@@ -3386,76 +3611,143 @@ void wingco_state::ay8910_outputb_w(uint8_t data)
 }
 
 
-uint8_t wingco_state::tetin3_r()
-{
-	uint8_t ret = ioport("IN3")->read();
+// ---- sub-PCB MCU glue (the 16L8 PLD isn't dumped; wiring inferred from the firmware) ----
+//  P2   = Z80 port number         P1 = data bus (MCU drives it on reads)
+//  P0.1 = 1 write / 0 read        P0.6 = strobe (active low)
+//  P3.3 = MCU 'done' (high while idle, low once the request has been served)
+//  P0.2-P0.3, P3.1-P3.2 = DB_DIP
+static constexpr double L8TET_SYSCLK = 24'500'000;           // internal oscillator (OSCICN = 0x83), max rating of the C8051F310 is 25MHz
+static constexpr double L8TET_MCU_HZ = L8TET_SYSCLK / 4;     // the firmware runs timer 0 at SYSCLK/4 (CKCON = 0x01); one MAME 'cycle' = one timer tick
 
-	if (ret == 0xfe)  // r > lucky to tetris
+uint8_t l8tet_state::tmcu_p0_r()
+{
+	uint8_t data = 0xff & ~0x4e;
+	data |= m_tm_dip_p0;
+	if (!m_tm_strobe)
+		data |= 0x40;
+	if (m_tm_write)
+		data |= 0x02;
+	return data;
+}
+
+uint8_t l8tet_state::tmcu_p1_r()
+{
+	return m_tm_p1_ext;
+}
+
+uint8_t l8tet_state::tmcu_p2_r()
+{
+	return m_tm_p2;
+}
+
+uint8_t l8tet_state::tmcu_p3_r()
+{
+	return m_tm_dip_p3;
+}
+
+void l8tet_state::tmcu_p3_out(uint8_t data)
+{
+	m_tm_p3 = data;
+}
+
+int l8tet_state::tmcu_run(int cycles)
+{
+	mcs51_cpu_device &cpu = *m_tmcu;
+	int &icount = cpu.*l8tet_get(l8tet_icount_tag());
+	icount = cycles;
+	(cpu.*l8tet_get(l8tet_run_tag()))();
+	int const used = cycles - icount;
+	icount = 0;
+	return used;
+}
+
+// let the MCU run for the time elapsed since the last access, with the bus idle
+void l8tet_state::tmcu_catch_up()
+{
+	attotime const now = machine().time();
+	m_tm_credit += (now - m_tm_last).as_double() * L8TET_MCU_HZ;
+	m_tm_last = now;
+
+	if (!m_tm_init)
 	{
-		if (m_tcount++ == 2)
-		{
-			m_z80_p02 = true;
-			m_tcount = 0;
-		}
-		ret = 0xfe;
+		// first access: let the firmware finish its start-up
+		m_tm_init = true;
+		m_tm_credit = std::max(m_tm_credit, 60000.0);
 	}
 
-	if (ret == 0xfd)  // t > tetris to lucky
+	m_tm_strobe = false;
+	m_tm_write = true;
+	m_tm_p1_ext = 0xff;
+
+	int budget = (m_tm_credit > 400000.0) ? 400000 : int(m_tm_credit);
+	if (m_tm_credit > 400000.0)
+		m_tm_credit = 400000.0;  // never get further behind than ~65 ms
+	while (budget > 0)
 	{
-		if (m_tcount++ == 2)
-		{
-			m_z80_p02 = false;
-			m_tcount = 0;
-		}
-		ret = 0xfd;
+		int const used = tmcu_run(std::min(budget, 64));
+		budget -= used;
+		m_tm_credit -= used;
 	}
-	return ret;
 }
 
-uint8_t wingco_state::z80_io_r(offs_t offset)
+uint8_t l8tet_state::tmcu_access(uint8_t reg, bool write, uint8_t data)
 {
-	if (offset == 0x01)
-		return  0x00;  // returning a different value inhibits the game swap (comprobed). Asign an input toggle to give functionality.
+	tmcu_catch_up();
 
-	if (offset == 0x02)
-		return  m_z80_p02;
+	m_tm_p2 = reg;
+	m_tm_write = write;
+	m_tm_p1_ext = write ? data : 0xff;
+	m_tm_strobe = true;
 
-	if (offset == 0x32)
-		return  00;
-
-	if (offset == 0xc0)
+	int used = 0;
+	int guard = 0;
+	while ((m_tm_p3 & 0x08) && guard < 20000)  // wait for 'done' (P3.3 low)
 	{
-		logerror("z80_io_r: offset:%02x\n", offset);
-		return  m_z80_io_c0;
+		int const n = tmcu_run(1);
+		used += n;
+		guard += n;
 	}
+	if (guard >= 20000)
+		logerror("MCU: timeout waiting for P3.3 low (reg %02x %s)\n", reg, write ? "write" : "read");
 
-//  logerror("z80_io_r: offset:%02x\n", offset);  // investigate functionality ports 0x31, 0x32, 0xc0.
-	return machine().rand() & 0x0f;
+	uint8_t const result = m_mcu_p1;  // value left by the MCU on P1
+
+	m_tm_strobe = false;
+	m_tm_write = true;
+	m_tm_p1_ext = 0xff;
+	guard = 0;
+	while (!(m_tm_p3 & 0x08) && guard < 20000)  // back to idle (P3.3 high)
+	{
+		int const n = tmcu_run(1);
+		used += n;
+		guard += n;
+	}
+	if (guard >= 20000)
+		logerror("MCU: timeout waiting for P3.3 high (reg %02x)\n", reg);
+
+	m_tm_credit -= used;
+	return result;
 }
 
-void wingco_state::z80_io_w(offs_t offset, uint8_t data)
+uint8_t l8tet_state::z80_io_r(offs_t offset)
 {
-	if (offset == 0xc0)
-		m_z80_io_c0 = data;
-	logerror("Z80_io_w(): offset:%02x - data: %02x\n", offset, data);  // investigate functionality port 0xc0
+	if (machine().side_effects_disabled())
+		return 0xff;  // reading a register changes the MCU state: don't let the debugger do it
+
+	return tmcu_access(offset, false, 0);
 }
 
-void wingco_state::tmcu_data_w(offs_t offset, uint8_t data)
+void l8tet_state::z80_io_w(offs_t offset, uint8_t data)
 {
-	if ((offset != 0x122) & (offset != 0x123))
-	logerror("tmcu_data Write: Offs:%04x - Data:%02x\n", offset, data);
+	if (!machine().side_effects_disabled())
+		tmcu_access(offset, true, data);
 }
 
-uint8_t wingco_state::tmcu_data_r(offs_t offset)
-{
-	return 0x00;
-}
-
-void wingco_state::tmcu_p1_out(uint8_t data)
+void l8tet_state::tmcu_p1_out(uint8_t data)
 {
 	m_mcu_p1 = data;
-//  logerror("MCU Port1:%02x\n", tmcu_p1_out);
 }
+
 
 uint8_t cd3poker_state::armaly_prot_r()
 {
@@ -3717,7 +4009,7 @@ void cmaster_state::bank_set_w(offs_t offset, uint8_t data)
 		return;
 	}
 
-	if (pc != 0x0320 && pc != 0x0326)
+	if (pc != 0x0320 && pc != 0x0326 && pc != 0x031e && pc != 0x0324)
 		return;
 
 	if (m_cm99_bank_seq_idx == 0)
@@ -3780,6 +4072,31 @@ void cmaster_state::bank_set_w(offs_t offset, uint8_t data)
 
 		m_cm99_bank_seq_idx = 0;
 	}
+}
+
+
+// New Texas 99 (texas99e) MCU simulation handlers
+uint8_t cmaster_state::tx99e_78_r()
+{
+	if (m_tx99e_mcu_pos < m_tx99e_mcu_len)
+		return m_tx99e_mcu_q[m_tx99e_mcu_pos++];
+	return 0xff;
+}
+
+void cmaster_state::tx99e_78_w(uint8_t data)
+{
+	if (data == 0xa1)
+	{
+		m_tx99e_mcu_q[0] = 0xd1;
+		m_tx99e_mcu_q[1] = 0x00; // Single mode (bit 4 = 0)
+		m_tx99e_mcu_len = 2;
+		m_tx99e_mcu_pos = 0;
+	}
+}
+
+uint8_t cmaster_state::tx99e_7a_r()
+{
+	return (m_tx99e_mcu_pos < m_tx99e_mcu_len) ? 0x20 : 0x00;
 }
 
 
@@ -4559,7 +4876,7 @@ void cmaster_state::cmtetrisb_portmap(address_map &map)
 	map(0x0a, 0x0a).portr("DSW3");
 	map(0x0b, 0x0b).nopw();
 
-    // if tetris mode, then disable girls
+	// if tetris mode, then disable girls
 	map(0x10, 0x10).lw8(NAME([this](uint8_t data) { outport0_w(m_cmtetrisb_mode ? data : (data & ~0x0c)); }));
 
 	map(0x80, 0x81).w("ym2413", FUNC(ym2413_device::write));
@@ -4640,6 +4957,19 @@ void cmaster_state::cm99_portmap(address_map &map)
 	map(0x10, 0x10).w(FUNC(cmaster_state::cm99_outport0_w));
 	map(0x38, 0x38).lr8(NAME([]() -> uint8_t { return 0x06; }));  // top7a protection check at $8f9a
 }
+
+void cmaster_state::texas99e_portmap(address_map &map)
+{
+	cm99_portmap(map);
+	map(0x31, 0x31).lr8(NAME([]() { return 0xff; }));
+	map(0x34, 0x34).nopw();
+	map(0x35, 0x35).lr8(NAME([]() { return 0x00; }));
+	map(0x36, 0x36).lr8(NAME([]() { return 0x80; }));
+	map(0x78, 0x78).rw(FUNC(cmaster_state::tx99e_78_r), FUNC(cmaster_state::tx99e_78_w));
+	map(0x7a, 0x7a).r(FUNC(cmaster_state::tx99e_7a_r));
+	map(0x7b, 0x7b).nopw();
+}
+
 
 void cmaster_state::reelm_portmap(address_map &map)
 {
@@ -4725,6 +5055,21 @@ void cmaster_state::cmtetriskr_portmap(address_map &map)
 	map(0x12, 0x12).w(FUNC(cmaster_state::p1_lamps_w));
 	map(0x13, 0x13).w(FUNC(cmaster_state::background_col_w));
 	map(0x14, 0x14).w(FUNC(cmaster_state::girl_scroll_w));
+}
+
+void cmaster_state::war3cb_map(address_map &map)
+{
+	cm_map(map);
+	map(0x3ffb, 0x4004).w(FUNC(cmaster_state::war3cb_latch_w));
+	map(0x6000, 0x6fff).bankr("w3bank0").w(FUNC(cmaster_state::war3cb_bank_w));
+	map(0x7000, 0x7fff).bankr("w3bank1").w(FUNC(cmaster_state::war3cb_bank_w));
+}
+
+void cmaster_state::war3cb_portmap(address_map &map)
+{
+	cm99_portmap(map);
+	map(0x10, 0x10).w(FUNC(cmaster_state::war3cb_outport0_w));
+	map(0x88, 0x8b).r(FUNC(cmaster_state::war3cb_sega_r));
 }
 
 void cmaster_state::cmv4zg_portmap(address_map &map)
@@ -5583,20 +5928,20 @@ void unkch_state::bonusch_portmap(address_map &map)
 	map(0x74, 0x74).portr("DSW5");
 }
 
-void wingco_state::lucky8tet_ioport(address_map &map)
+void l8tet_state::lucky8tet_ioport(address_map &map)
 {
 	map.global_mask(0xff);
-	map(0x00, 0xff).rw(FUNC(wingco_state::z80_io_r), FUNC(wingco_state::z80_io_w));
+	map(0x00, 0xff).rw(FUNC(l8tet_state::z80_io_r), FUNC(l8tet_state::z80_io_w));
 }
 
-void wingco_state::tmcu_program_map(address_map &map)
+void l8tet_state::tmcu_program_map(address_map &map)
 {
 	map(0x0000, 0x1fff).rom().region("tmcu",0);
 }
 
-void wingco_state::tmcu_data_map(address_map &map)
+void l8tet_state::tmcu_data_map(address_map &map)
 {
-	map(0x0000, 0x01ff).rw(FUNC(wingco_state::tmcu_data_r), FUNC(wingco_state::tmcu_data_w));
+	map(0x0000, 0x04ff).ram();  // C8051F310 on-chip XRAM (the firmware keeps its tables and timers here)
 }
 
 
@@ -7838,6 +8183,114 @@ static INPUT_PORTS_START( cmast99 )
 	PORT_DIPSETTING(    0x00, DEF_STR( Normal ) )
 	PORT_DIPSETTING(    0x80, DEF_STR( Hard ) )
 INPUT_PORTS_END
+
+static INPUT_PORTS_START( war3cb )
+	PORT_START("IN0")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_OTHER )       PORT_CODE(KEYCODE_K) PORT_NAME("test1")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_OTHER )       PORT_CODE(KEYCODE_L) PORT_NAME("test2")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_HIGH ) PORT_NAME("Big")
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_D_UP ) PORT_CODE(KEYCODE_D) PORT_NAME("D-UP (cards)")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_TAKE ) PORT_CODE(KEYCODE_G) PORT_CODE(KEYCODE_6_PAD) PORT_NAME("Take")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_GAMBLE_BET )  PORT_CODE(KEYCODE_M) PORT_CODE(KEYCODE_4_PAD) PORT_NAME("Bet")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_LOW )  PORT_NAME("Small / Info")
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_START1 )      PORT_CODE(KEYCODE_1) PORT_CODE(KEYCODE_5_PAD) PORT_NAME("Start")
+
+	PORT_START("IN1")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SLOT_STOP2 )    PORT_CODE(KEYCODE_C) PORT_CODE(KEYCODE_2_PAD) PORT_NAME("Stop 2 / D-UP (reels)")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_SLOT_STOP1 )    PORT_CODE(KEYCODE_X) PORT_CODE(KEYCODE_1_PAD) PORT_NAME("Stop 1")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_SLOT_STOP_ALL ) PORT_CODE(KEYCODE_Z) PORT_CODE(KEYCODE_0_PAD) PORT_NAME("Stop All")
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_SLOT_STOP3 )    PORT_CODE(KEYCODE_V) PORT_CODE(KEYCODE_3_PAD) PORT_NAME("Stop 3")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_COIN4 )         PORT_IMPULSE(2) PORT_NAME("Coin D")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_COIN3 )         PORT_IMPULSE(2) PORT_NAME("Coin C")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_COIN1 )        PORT_IMPULSE(2) PORT_NAME("Coin A")
+
+	PORT_INCLUDE( cmv4_service )
+	PORT_MODIFY("IN2")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT ) PORT_NAME("Key Out / Attendant")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT ) PORT_NAME("Hopper Payout")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_SERVICE1 )      PORT_NAME("Settings")
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )   PORT_NAME("Stats")
+
+	PORT_START("DSW1")  // PPI 1 port A ($08)
+	PORT_DIPNAME( 0x03, 0x03, "Minimum Bet" )           PORT_DIPLOCATION("DSW1:1,2")
+	PORT_DIPSETTING(    0x03, "1" )
+	PORT_DIPSETTING(    0x02, "16" )
+	PORT_DIPSETTING(    0x01, "64" )
+	PORT_DIPSETTING(    0x00, "80" )
+	PORT_DIPNAME( 0x0c, 0x0c, "Maximum Bet" )           PORT_DIPLOCATION("DSW1:3,4")
+	PORT_DIPSETTING(    0x0c, "40" )
+	PORT_DIPSETTING(    0x08, "64" )
+	PORT_DIPSETTING(    0x04, "80" )
+	PORT_DIPSETTING(    0x00, "99" )
+	PORT_DIPNAME( 0x30, 0x20, "Double Up Type" )        PORT_DIPLOCATION("DSW1:5,6")
+	PORT_DIPSETTING(    0x30, "No Double Up" )
+	PORT_DIPSETTING(    0x20, "Reels Type" )
+	PORT_DIPSETTING(    0x10, "Poker Cards" )
+	PORT_DIPSETTING(    0x00, "Fruit Cards" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW1:7" )  // only for visual port test $5BEB
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW1:8" )  // only for visual port test $5BEB
+
+	PORT_START("DSW2")  // PPI 1 port B ($09)
+	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "DSW2:1" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "DSW2:2" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW2:3" )
+	PORT_DIPNAME( 0x18, 0x18, "Double Up Game Pay Rate" )   PORT_DIPLOCATION("DSW2:4,5")
+	PORT_DIPSETTING( 0x18, "55%" )
+	PORT_DIPSETTING( 0x10, "50%")
+	PORT_DIPSETTING( 0x08, "45%")
+	PORT_DIPSETTING( 0x00, "40%")
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW2:6" )  // only for visual port test $5BF1
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW2:7" )  // only for visual port test $5BF1
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW2:8" )  // only for visual port test $5BF1
+
+	PORT_START("DSW3")  // PPI 1 port C ($0A)
+	PORT_DIPUNKNOWN_DIPLOC( 0x01, 0x01, "DSW3:1" )  // only for visual port test $5BFA
+	PORT_DIPUNKNOWN_DIPLOC( 0x02, 0x02, "DSW3:2" )  // only for visual port test $5BFA
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW3:3" )  // only for visual port test $5BFA
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW3:4" )  // only for visual port test $5BFA
+	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "DSW3:5" )  // only for visual port test $5BFA
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW3:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW3:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW3:8" )
+
+	PORT_START("DSW4")
+	PORT_DIPNAME( 0x07, 0x07, "Credit Limit" )           PORT_DIPLOCATION("DSW4:1,2,3")
+	PORT_DIPSETTING( 0x07, "5000" )
+	PORT_DIPSETTING( 0x06, "10000" )
+	PORT_DIPSETTING( 0x05, "20000" )
+	PORT_DIPSETTING( 0x04, "30000" )
+	PORT_DIPSETTING( 0x03, "40000" )
+	PORT_DIPSETTING( 0x02, "50000" )
+	PORT_DIPSETTING( 0x01, "70000" )
+	PORT_DIPSETTING( 0x00, "100000" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW4:4" )  // only for visual port test
+	PORT_DIPNAME( 0x30, 0x30, "Reels BG Color" )         PORT_DIPLOCATION("DSW4:5,6")
+	PORT_DIPSETTING(    0x30, "Light Grey" )
+	PORT_DIPSETTING(    0x20, "Pink" )
+	PORT_DIPSETTING(    0x10, "Cyan" )
+	PORT_DIPSETTING(    0x00, "Turquoise" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW4:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW4:8" )
+
+	PORT_START("DSW5")
+	PORT_DIPNAME( 0x03, 0x03, "Main Game Pay Rate" )     PORT_DIPLOCATION("DSW5:1,2")
+	PORT_DIPSETTING( 0x03, "80%" )
+	PORT_DIPSETTING( 0x02, "70%")
+	PORT_DIPSETTING( 0x01, "60%")
+	PORT_DIPSETTING( 0x00, "50%")
+	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW5:3" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW5:4" )  // only for visual port test
+	PORT_DIPNAME( 0x10, 0x10, "Reel Speed" )             PORT_DIPLOCATION("DSW5:5")
+	PORT_DIPSETTING(    0x10, DEF_STR( Low ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( High ) )
+	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW5:6" )
+	PORT_DIPNAME( 0x40, 0x00, "Tobacco Counter in Stats" )  PORT_DIPLOCATION("DSW5:7")  // unknown feature
+	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW5:8" )
+INPUT_PORTS_END
+
 
 static INPUT_PORTS_START( tcl )
 	PORT_START("IN0")
@@ -13943,6 +14396,169 @@ static INPUT_PORTS_START( unkchx )
 INPUT_PORTS_END
 
 
+static INPUT_PORTS_START( rolling )
+/*
+  This will be placed in the game notes
+  once the game emulation gets shape
+
+  Service modes:
+
+  Girl Test: Hold "Bookkeeping Page / Girl Test" (key 0) and press Reset.
+
+  Port Test: Hold "Service" (key 9) and press Reset.
+
+  Books/Stats: Press "Payout" (key 4, IN1 0x02) + "Service" (key 9) simultaneously.
+  Press "Bookkeeping Page / Girl Test" (key 0) to cycle through the stats pages.
+  Press "Big / Stop 1" (key A) to exit the Books Mode.
+
+*/
+	PORT_START("IN0")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BET )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_COIN2 )          PORT_NAME("Coin B (Meter Only)") // patched to avoid adding credits, but counts in books
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_COIN1 )          PORT_NAME("Coin A")              // only functional coin slot
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_COIN3 )          PORT_NAME("Coin C (Meter Only)") // patched to avoid adding credits, but counts in books
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_LOW )     PORT_NAME("Small / Stop 2")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_START1 )         PORT_NAME("Start / Take")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_SLOT_STOP_ALL )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_D_UP )    PORT_NAME("Double-Up / Stop 3")
+
+	PORT_START("IN1")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )    PORT_NAME("Bookkeeping Page / Girl Test")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_OTHER )          PORT_NAME("Hopper Sensor")
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE1 )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_HIGH )    PORT_NAME("Big / Stop 1")
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("DSW1")  // stored in $d015
+	PORT_DIPNAME( 0x01, 0x01, "Double-Up Pay Rate" )    PORT_DIPLOCATION("DSW1:1")  // var RAM $d0b0
+	PORT_DIPSETTING(    0x01, "90%" )
+	PORT_DIPSETTING(    0x00, "80%" )
+	PORT_DIPNAME( 0x02, 0x00, "Double-Up Enable" )      PORT_DIPLOCATION("DSW1:2")  // var RAM $d0b1 
+	PORT_DIPSETTING(    0x02, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x04, 0x04, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW1:3")
+	PORT_DIPSETTING(    0x04, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x08, 0x08, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW1:4")
+	PORT_DIPSETTING(    0x08, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x10, 0x10, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW1:5")
+	PORT_DIPSETTING(    0x10, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x20, 0x20, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW1:6")
+	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x40, 0x40, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW1:7")
+	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x80, 0x80, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW1:8")
+	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+	PORT_START("DSW2")  // stored in $d016
+	PORT_DIPNAME( 0x0f, 0x0f, "Main Game Pay Rate" )    PORT_DIPLOCATION("DSW2:1,2,3,4")  // var RAM $d0b8, Table: $6166-$6175
+	PORT_DIPSETTING(    0x0f, "95%" )
+	PORT_DIPSETTING(    0x0e, "92%" )
+	PORT_DIPSETTING(    0x0d, "89%" )
+	PORT_DIPSETTING(    0x0c, "86%" )
+	PORT_DIPSETTING(    0x0b, "83%" )
+	PORT_DIPSETTING(    0x0a, "80%" )
+	PORT_DIPSETTING(    0x09, "77%" )
+	PORT_DIPSETTING(    0x08, "74%" )
+	PORT_DIPSETTING(    0x07, "71%" )
+	PORT_DIPSETTING(    0x06, "68%" )
+	PORT_DIPSETTING(    0x05, "65%" )
+	PORT_DIPSETTING(    0x04, "62%" )
+	PORT_DIPSETTING(    0x03, "59%" )
+	PORT_DIPSETTING(    0x02, "56%" )
+	PORT_DIPSETTING(    0x01, "53%" )
+	PORT_DIPSETTING(    0x00, "50%" )
+	PORT_DIPNAME( 0x30, 0x30, "Maximum Bet" )           PORT_DIPLOCATION("DSW2:5,6")  // var RAM $d0b9, Table: $6176-$6179
+	PORT_DIPSETTING(    0x00, "8" )
+	PORT_DIPSETTING(    0x30, "24" )
+	PORT_DIPSETTING(    0x10, "32" )
+	PORT_DIPSETTING(    0x20, "64" )
+	PORT_DIPNAME( 0x40, 0x40, "DSW2-7" )                PORT_DIPLOCATION("DSW2:7")  // var RAM $d0ba
+	PORT_DIPSETTING(    0x40, "16" )
+	PORT_DIPSETTING(    0x00, "8" )
+	PORT_DIPNAME( 0x80, 0x80, "DSW2-8" )                PORT_DIPLOCATION("DSW2:8")  // var RAM $d0bb
+	PORT_DIPSETTING(    0x80, "8/16" )  // from former switch
+	PORT_DIPSETTING(    0x00, "1" )
+
+	PORT_START("DSW3")  // Coinage: var RAM $d0c0, Table: $617a-$6181 (Coin C)
+	PORT_DIPNAME( 0x07, 0x00, DEF_STR( Coinage ) )      PORT_DIPLOCATION("DSW3:1,2,3")
+	PORT_DIPSETTING(    0x00, "1 Coin/5 Credits" )      PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x01, "1 Coin/10 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x02, "1 Coin/20 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x03, "1 Coin/25 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x04, "1 Coin/40 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x05, "1 Coin/50 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x06, "1 Coin/100 Credits" )    PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x07, "1 Coin/125 Credits" )    PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x00, "1 Coin/10 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x01, "1 Coin/20 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x02, "1 Coin/40 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x03, "1 Coin/50 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x04, "1 Coin/80 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x05, "1 Coin/100 Credits" )    PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x06, "1 Coin/200 Credits" )    PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x07, "1 Coin/250 Credits" )    PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPNAME( 0x18, 0x00, "Minimum Bet" )           PORT_DIPLOCATION("DSW3:4,5")
+	PORT_DIPSETTING(    0x00, "8" )
+	PORT_DIPSETTING(    0x08, "8 (alt)" )
+	PORT_DIPSETTING(    0x10, "16" )
+	PORT_DIPSETTING(    0x18, "32" )
+	PORT_DIPNAME( 0x20, 0x20, "Coinage Multiplier" )    PORT_DIPLOCATION("DSW3:6")
+	PORT_DIPSETTING(    0x00, "x5" )
+	PORT_DIPSETTING(    0x20, "x10" )
+	PORT_DIPNAME( 0x40, 0x40, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW3:7")
+	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x80, 0x80, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW3:8")
+	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+	PORT_START("DSW4")
+	PORT_DIPNAME( 0x07, 0x07, "Credit Limit" )              PORT_DIPLOCATION("DSW4:1,2,3")
+	PORT_DIPSETTING(    0x07, "5000" )
+	PORT_DIPSETTING(    0x06, "10000" )
+	PORT_DIPSETTING(    0x05, "20000" )
+	PORT_DIPSETTING(    0x04, "30000" )
+	PORT_DIPSETTING(    0x03, "40000" )
+	PORT_DIPSETTING(    0x02, "50000" )
+	PORT_DIPSETTING(    0x01, "100000" )
+	PORT_DIPSETTING(    0x00, "Unlimited" )
+	PORT_DIPNAME( 0x08, 0x08, "Show Credit Limit" )         PORT_DIPLOCATION("DSW4:4")
+	PORT_DIPSETTING(    0x08, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+	// tables are ok, but bits seems unchecked by the code 
+	PORT_DIPNAME( 0x30, 0x30, "Double-Up Limit" )           PORT_DIPLOCATION("DSW4:5,6")
+	PORT_DIPSETTING(    0x30, "300" )
+	PORT_DIPSETTING(    0x20, "500" )
+	PORT_DIPSETTING(    0x10, "1000" )
+	PORT_DIPSETTING(    0x00, "Unlimited" )
+	PORT_DIPNAME( 0x40, 0x00, "Reel Stop" )                 PORT_DIPLOCATION("DSW4:7")
+	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+/*  loads 09 05 01 02 into $D0D5-$D0D8
+    (looks like values to trigger the bonus game)
+    Then compare $D30C/$D30D with $D0D5/$D0D6.
+	If these values are bigger, write $D081 = 1.
+	Then call $3770, that evaluate to trigger the
+	bonus mode at $3792
+*/
+	PORT_DIPNAME( 0x80, 0x80, "Bonus Game" )                PORT_DIPLOCATION("DSW4:8")
+	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+INPUT_PORTS_END
+
+
 static INPUT_PORTS_START( magoddsc )
 	PORT_START("IN0")
 	PORT_DIPNAME( 0x01, 0x01, "IN0")
@@ -15708,11 +16324,16 @@ static INPUT_PORTS_START( lucky8tet )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_BUTTON3 ) PORT_CODE(KEYCODE_N) PORT_CODE(KEYCODE_LEFT)  PORT_NAME("P1 - Small / Info")
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_BUTTON2 ) PORT_CODE(KEYCODE_X) PORT_CODE(KEYCODE_DOWN)  PORT_NAME("P1 - Start")
 
+	PORT_MODIFY("IN2")  // b802
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_0_PAD) PORT_CODE(KEYCODE_3_PAD) PORT_NAME("Stop 3")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_0_PAD) PORT_CODE(KEYCODE_2_PAD) PORT_NAME("Stop 2")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_0_PAD) PORT_CODE(KEYCODE_1_PAD) PORT_NAME("Stop 1")
+
 	PORT_MODIFY("IN3")  // b810
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_K) PORT_NAME("Hidden switch for Tetris")
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_L) PORT_NAME("Hidden switch for Lucky 8 Lines")
- 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_J) PORT_NAME("Tetris Coin In")
- 
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_J) PORT_NAME("Tetris Coin In")
+
 	PORT_MODIFY("DSW1")
 	PORT_DIPNAME( 0x10, 0x10, "Double Up Game Payout Rate" ) PORT_DIPLOCATION("DSW1:5")      // ROM table @ 0x089F
 	PORT_DIPSETTING(    0x10, "60%" )
@@ -15729,18 +16350,20 @@ static INPUT_PORTS_START( lucky8tet )
 	PORT_DIPSETTING(    0x01, "82%" )
 	PORT_DIPSETTING(    0x00, "86%" )
 
+	// 4-position DIP on the sub-PCB, wired to the MCU (P3.1-P3.2 and P0.2-P0.3)
+	// the firmware polls it once at power on
 	PORT_START("DB_DIP")
-	PORT_DIPNAME( 0x01, 0x01, DEF_STR( Unknown ) )    PORT_DIPLOCATION("DB_DIP:1")  // MCU P3.0
-	PORT_DIPSETTING(    0x01, DEF_STR( Off ) )
+	PORT_DIPNAME( 0x03, 0x03, "Maximum Bet" )         PORT_DIPLOCATION("DB_DIP:1,2")  // Z80 port 0x31
+	PORT_DIPSETTING(    0x00, "8" )
+	PORT_DIPSETTING(    0x01, "16" )
+	PORT_DIPSETTING(    0x02, "32" )
+	PORT_DIPSETTING(    0x03, "64" )
+	PORT_DIPNAME( 0x04, 0x04, "DIP3 (unused)" )       PORT_DIPLOCATION("DB_DIP:3")    // Z80 port 0x32 bit 0 - never read by the code
+	PORT_DIPSETTING(    0x04, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
-	PORT_DIPNAME( 0x02, 0x02, DEF_STR( Unknown ) )    PORT_DIPLOCATION("DB_DIP:2")  // MCU P3.1
-	PORT_DIPSETTING(    0x02, DEF_STR( Off ) )
+	PORT_DIPNAME( 0x08, 0x08, "Force data check error" ) PORT_DIPLOCATION("DB_DIP:4") // Z80 port 0x32 bit 1 - if clear the data check at $7888 always fails and the game shows SERVICE
+	PORT_DIPSETTING(    0x08, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
-	PORT_DIPNAME(0x0c, 0x0c, "DIP2 (TBD)")            PORT_DIPLOCATION("DB_DIP:3,4")  // MCU port 0.2-0.3
-	PORT_DIPSETTING(0x00, "0")
-	PORT_DIPSETTING(0x04, "1")
-	PORT_DIPSETTING(0x08, "2")
-	PORT_DIPSETTING(0x0c, "3")
 INPUT_PORTS_END
 
 
@@ -16717,6 +17340,17 @@ void cmaster_state::cmfb55(machine_config &config)
 	m_gfxdecode->set_info(gfx_cmfb55);
 }
 
+void cmaster_state::war3cb(machine_config &config)
+{
+	cm(config);
+	m_maincpu->set_addrmap(AS_PROGRAM, &cmaster_state::war3cb_map);
+	m_maincpu->set_addrmap(AS_IO, &cmaster_state::war3cb_portmap);
+	MCFG_MACHINE_START_OVERRIDE(cmaster_state, war3cb)
+
+	screen_device &screen(*subdevice<screen_device>("screen"));
+	screen.set_screen_update(FUNC(cmaster_state::screen_update_war3cb));
+	screen.screen_vblank().set(FUNC(cmaster_state::war3cb_vblank_irq));
+}
 
 void cmaster_state::cm99_vblank_irq(int state)
 {
@@ -16733,6 +17367,12 @@ void cmaster_state::cm99(machine_config &config)
 	subdevice<screen_device>("screen")->screen_vblank().set(FUNC(cmaster_state::cm99_vblank_irq));
 
 	MCFG_MACHINE_START_OVERRIDE(cmaster_state, cm99)
+}
+
+void cmaster_state::texas99e(machine_config &config)
+{
+	cm99(config);
+	m_maincpu->set_addrmap(AS_IO, &cmaster_state::texas99e_portmap);
 }
 
 
@@ -17626,6 +18266,10 @@ void unkch_state::rolling(machine_config &config)
 {
 	unkch(config);
 
+	// basic machine hardware
+	NVRAM(config.replace(), "nvram", nvram_device::DEFAULT_ALL_0);
+
+	// video hardware
 	m_gfxdecode->set_info(gfx_rolling);
 }
 
@@ -17634,11 +18278,13 @@ void unkch_state::unkchx(machine_config &config)
 {
 	unkch(config);
 
+	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &unkch_state::unkchx_map);
 	m_maincpu->set_addrmap(AS_IO, &unkch_state::unkchx_portmap);
 
 	MCFG_MACHINE_START_OVERRIDE(unkch_state, unkchx)
 
+	// video hardware
 	m_gfxdecode->set_info(gfx_unkchx);
 	subdevice<screen_device>("screen")->set_screen_update(FUNC(unkch_state::screen_update_unkchx));
 }
@@ -17890,21 +18536,27 @@ void wingco_state::feverchb(machine_config &config)
 	m_maincpu->set_addrmap(AS_OPCODES, &wingco_state::common_decrypted_opcodes_map);
 }
 
-void wingco_state::lucky8tet(machine_config &config)
+void l8tet_state::lucky8tet(machine_config &config)
 {
-	lucky8(config);
+	lucky8p(config);  // just need f800-ffff as ROM
 
 	// basic machine hardware
-	m_maincpu->set_addrmap(AS_IO, &wingco_state::lucky8tet_ioport);
+	m_maincpu->set_addrmap(AS_IO, &l8tet_state::lucky8tet_ioport);
 
-	I80C51(config, m_tmcu, 24'500'000);  // Internal Clock
-	m_tmcu->set_addrmap(AS_PROGRAM, &wingco_state::tmcu_program_map);
-	m_tmcu->set_addrmap(AS_DATA, &wingco_state::tmcu_data_map);
+	I80C51(config, m_tmcu, 24'500'000);  // internal oscillator (SYSCLK)
+	m_tmcu->set_disable();               // it isn't scheduled: it is run in lock-step from the Z80 I/O handlers (see L8TET_MCU_HZ)
+	m_tmcu->set_addrmap(AS_PROGRAM, &l8tet_state::tmcu_program_map);
+	m_tmcu->set_addrmap(AS_DATA, &l8tet_state::tmcu_data_map);
 
-	m_tmcu->port_out_cb<1>().set(FUNC(wingco_state::tmcu_p1_out));
+	m_tmcu->port_in_cb<0>().set(FUNC(l8tet_state::tmcu_p0_r));
+	m_tmcu->port_in_cb<1>().set(FUNC(l8tet_state::tmcu_p1_r));
+	m_tmcu->port_in_cb<2>().set(FUNC(l8tet_state::tmcu_p2_r));
+	m_tmcu->port_in_cb<3>().set(FUNC(l8tet_state::tmcu_p3_r));
+	m_tmcu->port_out_cb<0>().set_nop();  // P0.7: heartbeat output, not connected to anything emulated
+	m_tmcu->port_out_cb<1>().set(FUNC(l8tet_state::tmcu_p1_out));
+	m_tmcu->port_out_cb<3>().set(FUNC(l8tet_state::tmcu_p3_out));
 
-	m_tmcu->port_in_cb<3>().set_ioport("DB_DIP").mask(0x0f);  // P3.0-P3.3  I8255A(config.replace(), m_ppi[1]);
-	m_ppi[1]->in_pa_callback().set(FUNC(wingco_state::tetin3_r));
+	m_ppi[1]->in_pa_callback().set_ioport("IN3");
 	m_ppi[1]->in_pb_callback().set_ioport("IN4");
 	m_ppi[1]->in_pc_callback().set_ioport("DSW1");
 }
@@ -21860,8 +22512,8 @@ ROM_START( aplan )  // Has "DYNA QL-1  V1.01" string.
 
 	ROM_REGION( 0x10000, "gfx2", 0 )  // reels
 	ROM_LOAD( "u60",   0x0000, 0x4000, CRC(ba6cc02d) SHA1(80f06761eeb08b3852041f7a1773059c69420c44) )
-	ROM_LOAD( "u56",   0x4000, 0x4000, CRC(e1ea0658) SHA1(1f31c493556f6ff6564be439040914a18a56ea64) )
-	ROM_LOAD( "u62",   0x8000, 0x4000, CRC(609a6300) SHA1(ec8301c603a2af2aeecbef83d5cfba1796209988) )
+	ROM_LOAD( "u62",   0x4000, 0x4000, CRC(609a6300) SHA1(ec8301c603a2af2aeecbef83d5cfba1796209988) )
+	ROM_LOAD( "u56",   0x8000, 0x4000, CRC(e1ea0658) SHA1(1f31c493556f6ff6564be439040914a18a56ea64) )
 	ROM_LOAD( "u58",   0xc000, 0x4000, CRC(aa5ae1a5) SHA1(f4a9b3d97ac4df81fc071962698eab4b63e2e608) )
 
 	ROM_REGION( 0x10000, "user1", 0 )
@@ -21968,12 +22620,22 @@ ROM_START( top7a )
 ROM_END
 
 /*
-  WAR 3
-  CHERRY BEST
-  1996
+  WAR 3 - CHERRY BEST
+  1996, S.B.E Company.
 
-  WANG QL-0B V1.00 in NVRAM,
-  SANGHO in GFX ROMs
+  Conversion / bootleg of Sang Ho Technology Co., Ltd.
+  "War III - Magnum Cherry" running on a modified Wing
+  Wang QL-0B V1.00 sub-board hardware.
+
+  Hardware notes:
+
+  - Main CPU: Z80
+  - Sound: AY-3-8910
+  - I/O: 2x 8255 PPI
+
+  Custom banked ROM mapping via $3FFB-$4004 latch
+  and $6000-$7FFF bank registers, plus Sega-style
+  protection check on I/O ports $88-$8B.
 
 */
 ROM_START( war3cb )
@@ -21986,24 +22648,23 @@ ROM_START( war3cb )
 	ROM_CONTINUE(                       0x8000, 0x2000 )
 	ROM_CONTINUE(                       0xe000, 0x2000 )
 	ROM_CONTINUE(                       0xc000, 0x2000 )
-	ROM_COPY( "maincpu" ,       0x6000, 0x7000, 0x1000 )  // verified with Z80 ICE memory dump
 
 	ROM_REGION( 0x18000, "gfx1", 0 )
-	ROM_LOAD( "27c256 5.bin",   0x00000, 0x8000, CRC(5ba97822) SHA1(f089a09509c13d01a375e273eadcd4007c2054c8) )
+	ROM_LOAD( "27c256 7.bin",   0x00000, 0x8000, CRC(b2ba5c16) SHA1(4ba64eed71b3e470dbb5250fcb98ab24abc151df) )
 	ROM_LOAD( "27c256 6.bin",   0x08000, 0x8000, CRC(56f7359a) SHA1(b33b6853d05607b1a35b6f5e1a52a4b84a86759a) )
-	ROM_LOAD( "27c256 7.bin",   0x10000, 0x8000, CRC(b2ba5c16) SHA1(4ba64eed71b3e470dbb5250fcb98ab24abc151df) )
+	ROM_LOAD( "27c256 5.bin",   0x10000, 0x8000, CRC(5ba97822) SHA1(f089a09509c13d01a375e273eadcd4007c2054c8) )
 
-	ROM_REGION( 0x10000, "gfx2", 0 )
-	ROM_LOAD( "27c64 1.bin",   0x0000, 0x2000, CRC(b35c5114) SHA1(1f3e105ebc1ee59201defcea78a8abf0607608f8) )
-	ROM_LOAD( "27c64 2.bin",   0x2000, 0x2000, CRC(d65f8608) SHA1(bd68c6004a97617fbc23acbd76ac1e093a565f89) )
-	ROM_LOAD( "27c64 3.bin",   0x4000, 0x2000, CRC(7f2d9f4c) SHA1(f7f62cd09091bd8e713237c6ac4ee3b4c28350b2) )
-	ROM_LOAD( "27c64 4.bin",   0x6000, 0x2000, CRC(1d7f7f2a) SHA1(787f9d2cea1f0690445c65c0a4827b07d85571b7) )
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "27c64 4.bin",   0x0000, 0x2000, CRC(1d7f7f2a) SHA1(787f9d2cea1f0690445c65c0a4827b07d85571b7) )
+	ROM_LOAD( "27c64 3.bin",   0x2000, 0x2000, CRC(7f2d9f4c) SHA1(f7f62cd09091bd8e713237c6ac4ee3b4c28350b2) )
+	ROM_LOAD( "27c64 2.bin",   0x4000, 0x2000, CRC(d65f8608) SHA1(bd68c6004a97617fbc23acbd76ac1e093a565f89) )
+	ROM_LOAD( "27c64 1.bin",   0x6000, 0x2000, CRC(b35c5114) SHA1(1f3e105ebc1ee59201defcea78a8abf0607608f8) )
 
-	ROM_REGION( 0x10000, "user1", ROMREGION_ERASEFF )  // no girls bitmap ROM
+	ROM_REGION( 0x10000, "user1", ROMREGION_ERASE00 )  // no girls bitmap ROM
 
-	ROM_REGION( 0x200, "proms", 0 )  // not yet dumped
-	ROM_LOAD( "prom1",   0x000, 0x100, BAD_DUMP CRC(0489b760) SHA1(78f8632b17a76335183c5c204cdec856988368b0) )
-	ROM_LOAD( "prom2",   0x100, 0x100, BAD_DUMP CRC(21eb5b19) SHA1(9b8425bdb97f11f4855c998c7792c3291fd07470) )
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "16-c.u84", 0x000, 0x100, CRC(ae27b5f8) SHA1(e26e600694da75b580e7e2593a6faaa5ee52aecf) )
+	ROM_LOAD( "15-c.u79", 0x100, 0x100, CRC(49db8233) SHA1(4bb899f7c366b548bf97a938c832f6e6282ecf09) )
 
 	ROM_REGION( 0x800, "plds", 0 )
 	ROM_LOAD( "gal16v8d.f10",   0x000, 0x117, CRC(6655473e) SHA1(f7bdd98a5ec5d3fc53332c12ea81c03af02d561a) )
@@ -23577,8 +24238,10 @@ ROM_END
 
   Lucky 8 Lines with Tetris front game.
 
-  Runs on W-4 hardware with a daughterboard with program,
-  a C8051F310 (8051) MCU, a 16l8 PLD, and a 4 DIP switches bank.
+  Runs on W-4 hardware with a daughterboard silkscreened
+  "W4BET-V1D VER.01" and "401P097", containing a Z80, a
+  C8051F310 (8051) MCU, a 27C512 program ROM, a 16L8 PLD,
+  and a 4-position DIP switch bank.
 
 */
 ROM_START( lucky8tet )
@@ -32535,6 +33198,296 @@ ROM_START( fl7_500_gs22 )  // Serial 000000125873.
 	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
 ROM_END
 
+/*
+  Flaming 7's
+  Cyberdyne Systems.
+
+  Cyberdyne Systems 7V5.00 (CB500), 500 bonus.
+  Custom Hardware.
+
+  GS23: Moon Over SA, Diamonds 7's, Cherry Bonus, Nevada Numbers.
+
+*/
+ROM_START( fl7_500_gs23 )  // Serial 000000125873.
+	ROM_REGION( 0x8000, "maincpu", 0 )
+	ROM_LOAD( "500-main.u22",  0x0000, 0x8000, CRC(e2c82c67) SHA1(951b0044de9b6104f51aa5a3176d0ea475415f7c) )
+
+	ROM_REGION( 0x20000, "gfx1", 0 )
+	ROM_LOAD( "27c1001.u6",  0x00000, 0x20000, CRC(00eac3c1) SHA1(1a955f8bc044e17f0885b4b126a66d7ad191e410) )
+
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "fl7_gs23.u3",   0x0000, 0x8000, CRC(a82b7646) SHA1(fa172566a23c8852a277332e75472eeaad531448) )
+
+	// Proper bipolar PROM dump
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "am27s29.u1", 0x0000, 0x0100, CRC(3fe7e369) SHA1(cf4ae287cb58581a4bf9e9ff1994426461fb38cc) )
+	ROM_CONTINUE(           0x0000, 0x0100)  // palette data is stored in the second half.
+
+	ROM_REGION(0x8, "fl7w4_id", 0)  // Electronic Serial. Hand built to match our ROM set
+	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
+ROM_END
+
+/*
+  Flaming 7's
+  Cyberdyne Systems.
+
+  Cyberdyne Systems 7V5.00 (CB500), 500 bonus.
+  Custom Hardware.
+
+  GS24: Sturgeon 7's, Native American Gold, Cherry Bonus, Nevada Numbers.
+
+*/
+ROM_START( fl7_500_gs24 )  // Serial 000000125873.
+	ROM_REGION( 0x8000, "maincpu", 0 )
+	ROM_LOAD( "500-main.u22",  0x0000, 0x8000, CRC(e2c82c67) SHA1(951b0044de9b6104f51aa5a3176d0ea475415f7c) )
+
+	ROM_REGION( 0x20000, "gfx1", 0 )
+	ROM_LOAD( "27c1001.u6",  0x00000, 0x20000, CRC(00eac3c1) SHA1(1a955f8bc044e17f0885b4b126a66d7ad191e410) )
+
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "fl7_gs24.u3",   0x0000, 0x8000, CRC(4e5fceb9) SHA1(9fdc6f8c46c2f34340395b1ed6f21fc0843309e9) )
+
+	// Proper bipolar PROM dump
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "am27s29.u1", 0x0000, 0x0100, CRC(3fe7e369) SHA1(cf4ae287cb58581a4bf9e9ff1994426461fb38cc) )
+	ROM_CONTINUE(           0x0000, 0x0100)  // palette data is stored in the second half.
+
+	ROM_REGION(0x8, "fl7w4_id", 0)  // Electronic Serial. Hand built to match our ROM set
+	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
+ROM_END
+
+/*
+  Flaming 7's
+  Cyberdyne Systems.
+
+  Cyberdyne Systems 7V5.00 (CB500), 500 bonus.
+  Custom Hardware.
+
+  GS25: Native Nickels, Diamonds 7's, Cherry Bonus, Nevada Numbers.
+
+*/
+ROM_START( fl7_500_gs25 )  // Serial 000000125873.
+	ROM_REGION( 0x8000, "maincpu", 0 )
+	ROM_LOAD( "500-main.u22",  0x0000, 0x8000, CRC(e2c82c67) SHA1(951b0044de9b6104f51aa5a3176d0ea475415f7c) )
+
+	ROM_REGION( 0x20000, "gfx1", 0 )
+	ROM_LOAD( "27c1001.u6",  0x00000, 0x20000, CRC(00eac3c1) SHA1(1a955f8bc044e17f0885b4b126a66d7ad191e410) )
+
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "fl7_gs25.u3",   0x0000, 0x8000, CRC(c8408a85) SHA1(e0fb7390541db4d4d4e36aadc7c2e2e3668541c7) )
+
+	// Proper bipolar PROM dump
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "am27s29.u1", 0x0000, 0x0100, CRC(3fe7e369) SHA1(cf4ae287cb58581a4bf9e9ff1994426461fb38cc) )
+	ROM_CONTINUE(           0x0000, 0x0100)  // palette data is stored in the second half.
+
+	ROM_REGION(0x8, "fl7w4_id", 0)  // Electronic Serial. Hand built to match our ROM set
+	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
+ROM_END
+
+/*
+  Flaming 7's
+  Cyberdyne Systems.
+
+  Cyberdyne Systems 7V5.00 (CB500), 500 bonus.
+  Custom Hardware.
+
+  GS26: Native Nickels, Sun God, Cherry Bonus, Nevada Numbers.
+
+*/
+ROM_START( fl7_500_gs26 )  // Serial 000000125873.
+	ROM_REGION( 0x8000, "maincpu", 0 )
+	ROM_LOAD( "500-main.u22",  0x0000, 0x8000, CRC(e2c82c67) SHA1(951b0044de9b6104f51aa5a3176d0ea475415f7c) )
+
+	ROM_REGION( 0x20000, "gfx1", 0 )
+	ROM_LOAD( "27c1001.u6",  0x00000, 0x20000, CRC(00eac3c1) SHA1(1a955f8bc044e17f0885b4b126a66d7ad191e410) )
+
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "fl7_gs26.u3",   0x0000, 0x8000, CRC(454702d9) SHA1(c700b8151df81b7d5bc129574183b102ebd43e9e) )
+
+	// Proper bipolar PROM dump
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "am27s29.u1", 0x0000, 0x0100, CRC(3fe7e369) SHA1(cf4ae287cb58581a4bf9e9ff1994426461fb38cc) )
+	ROM_CONTINUE(           0x0000, 0x0100)  // palette data is stored in the second half.
+
+	ROM_REGION(0x8, "fl7w4_id", 0)  // Electronic Serial. Hand built to match our ROM set
+	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
+ROM_END
+
+/*
+  Flaming 7's
+  Cyberdyne Systems.
+
+  Cyberdyne Systems 7V5.00 (CB500), 500 bonus.
+  Custom Hardware.
+
+  GS27: Palace of Riches, Diamonds 7's, Cherry Bonus, Nevada Numbers.
+
+*/
+ROM_START( fl7_500_gs27 )  // Serial 000000125873.
+	ROM_REGION( 0x8000, "maincpu", 0 )
+	ROM_LOAD( "500-main.u22",  0x0000, 0x8000, CRC(e2c82c67) SHA1(951b0044de9b6104f51aa5a3176d0ea475415f7c) )
+
+	ROM_REGION( 0x20000, "gfx1", 0 )
+	ROM_LOAD( "27c1001.u6",  0x00000, 0x20000, CRC(00eac3c1) SHA1(1a955f8bc044e17f0885b4b126a66d7ad191e410) )
+
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "fl7_gs27.u3",   0x0000, 0x8000, CRC(7c47f2b2) SHA1(a0d7afa7af68e2a2206a7c17fb02d65ca71afa13) )
+
+	// Proper bipolar PROM dump
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "am27s29.u1", 0x0000, 0x0100, CRC(3fe7e369) SHA1(cf4ae287cb58581a4bf9e9ff1994426461fb38cc) )
+	ROM_CONTINUE(           0x0000, 0x0100)  // palette data is stored in the second half.
+
+	ROM_REGION(0x8, "fl7w4_id", 0)  // Electronic Serial. Hand built to match our ROM set
+	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
+ROM_END
+
+/*
+  Flaming 7's
+  Cyberdyne Systems.
+
+  Cyberdyne Systems 7V5.00 (CB500), 500 bonus.
+  Custom Hardware.
+
+  GS28: Phantom, Diamonds 7's, Cherry Bonus, Nevada Numbers.
+
+*/
+ROM_START( fl7_500_gs28 )  // Serial 000000125873.
+	ROM_REGION( 0x8000, "maincpu", 0 )
+	ROM_LOAD( "500-main.u22",  0x0000, 0x8000, CRC(e2c82c67) SHA1(951b0044de9b6104f51aa5a3176d0ea475415f7c) )
+
+	ROM_REGION( 0x20000, "gfx1", 0 )
+	ROM_LOAD( "27c1001.u6",  0x00000, 0x20000, CRC(00eac3c1) SHA1(1a955f8bc044e17f0885b4b126a66d7ad191e410) )
+
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "fl7_gs28.u3",   0x0000, 0x8000, CRC(67792bb7) SHA1(fe0fc827db976cb34def0bb2d4058be36beb17bc) )
+
+	// Proper bipolar PROM dump
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "am27s29.u1", 0x0000, 0x0100, CRC(3fe7e369) SHA1(cf4ae287cb58581a4bf9e9ff1994426461fb38cc) )
+	ROM_CONTINUE(           0x0000, 0x0100)  // palette data is stored in the second half.
+
+	ROM_REGION(0x8, "fl7w4_id", 0)  // Electronic Serial. Hand built to match our ROM set
+	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
+ROM_END
+
+/*
+  Flaming 7's
+  Cyberdyne Systems.
+
+  Cyberdyne Systems 7V5.00 (CB500), 500 bonus.
+  Custom Hardware.
+
+  GS29: Prospector's Gold, Red Hot Ice, Cherry Bonus, Nevada Numbers.
+
+*/
+ROM_START( fl7_500_gs29 )  // Serial 000000125873.
+	ROM_REGION( 0x8000, "maincpu", 0 )
+	ROM_LOAD( "500-main.u22",  0x0000, 0x8000, CRC(e2c82c67) SHA1(951b0044de9b6104f51aa5a3176d0ea475415f7c) )
+
+	ROM_REGION( 0x20000, "gfx1", 0 )
+	ROM_LOAD( "fl7_gs29.u6",  0x00000, 0x20000, CRC(5a2157bb) SHA1(2b170102caf1224df7a6d33bb84d19114f453d89) )
+
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "fl7_gs29.u3",  0x0000, 0x8000, CRC(6a53384e) SHA1(c4f88e8cb4f3d79fd4af46a732d7fce06410a983) )
+
+	// Proper bipolar PROM dump
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "am27s29.u1", 0x0000, 0x0100, CRC(3fe7e369) SHA1(cf4ae287cb58581a4bf9e9ff1994426461fb38cc) )
+	ROM_CONTINUE(           0x0000, 0x0100)  // palette data is stored in the second half.
+
+	ROM_REGION(0x8, "fl7w4_id", 0)  // Electronic Serial. Hand built to match our ROM set
+	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
+ROM_END
+
+/*
+  Flaming 7's
+  Cyberdyne Systems.
+
+  Cyberdyne Systems 7V5.00 (CB500), 500 bonus.
+  Custom Hardware.
+
+  GS30: Prospector's Gold, Red White & Blue 7's, Cherry Bonus, Nevada Numbers.
+
+*/
+ROM_START( fl7_500_gs30 )  // Serial 000000125873.
+	ROM_REGION( 0x8000, "maincpu", 0 )
+	ROM_LOAD( "500-main.u22",  0x0000, 0x8000, CRC(e2c82c67) SHA1(951b0044de9b6104f51aa5a3176d0ea475415f7c) )
+
+	ROM_REGION( 0x20000, "gfx1", 0 )
+	ROM_LOAD( "fl7_gs30.u6",  0x00000, 0x20000, CRC(5a2157bb) SHA1(2b170102caf1224df7a6d33bb84d19114f453d89) )
+
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "fl7_gs30.u3",  0x0000, 0x8000, CRC(75921001) SHA1(6574c262d6a1b14c543bbd0ca6a9213094c30bd7) )
+
+	// Proper bipolar PROM dump
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "am27s29.u1", 0x0000, 0x0100, CRC(3fe7e369) SHA1(cf4ae287cb58581a4bf9e9ff1994426461fb38cc) )
+	ROM_CONTINUE(           0x0000, 0x0100)  // palette data is stored in the second half.
+
+	ROM_REGION(0x8, "fl7w4_id", 0)  // Electronic Serial. Hand built to match our ROM set
+	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
+ROM_END
+
+/*
+  Flaming 7's
+  Cyberdyne Systems.
+
+  Cyberdyne Systems 7V5.00 (CB500), 500 bonus.
+  Custom Hardware.
+
+  GS31: Red Hot Ice, Red White & Blue 7's, Cherry Bonus, Nevada Numbers.
+
+*/
+ROM_START( fl7_500_gs31 )  // Serial 000000125873.
+	ROM_REGION( 0x8000, "maincpu", 0 )
+	ROM_LOAD( "500-main.u22",  0x0000, 0x8000, CRC(e2c82c67) SHA1(951b0044de9b6104f51aa5a3176d0ea475415f7c) )
+
+	ROM_REGION( 0x20000, "gfx1", 0 )
+	ROM_LOAD( "27c1001.u6",  0x00000, 0x20000, CRC(00eac3c1) SHA1(1a955f8bc044e17f0885b4b126a66d7ad191e410) )
+
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "fl7_gs31.u3",  0x0000, 0x8000, CRC(e7e8090e) SHA1(009ab188c5a4b5186735a8c1cac1a479d1994ea5) )
+
+	// Proper bipolar PROM dump
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "am27s29.u1", 0x0000, 0x0100, CRC(3fe7e369) SHA1(cf4ae287cb58581a4bf9e9ff1994426461fb38cc) )
+	ROM_CONTINUE(           0x0000, 0x0100)  // palette data is stored in the second half.
+
+	ROM_REGION(0x8, "fl7w4_id", 0)  // Electronic Serial. Hand built to match our ROM set
+	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
+ROM_END
+
+/*
+  Flaming 7's
+  Cyberdyne Systems.
+
+  Cyberdyne Systems 7V5.00 (CB500), 500 bonus.
+  Custom Hardware.
+
+  GS32: Rising Star, Trophy Bucks, Cherry Bonus, Nevada Numbers.
+
+*/
+ROM_START( fl7_500_gs32 )  // Serial 000000125873.
+	ROM_REGION( 0x8000, "maincpu", 0 )
+	ROM_LOAD( "500-main.u22",  0x0000, 0x8000, CRC(e2c82c67) SHA1(951b0044de9b6104f51aa5a3176d0ea475415f7c) )
+
+	ROM_REGION( 0x20000, "gfx1", 0 )
+	ROM_LOAD( "27c1001.u6",  0x00000, 0x20000, CRC(00eac3c1) SHA1(1a955f8bc044e17f0885b4b126a66d7ad191e410) )
+
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "fl7_gs32.u3",  0x0000, 0x8000, CRC(79270e42) SHA1(11ef4728572b6997008dae4144443a4124bfdf27) )
+
+	// Proper bipolar PROM dump
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "am27s29.u1", 0x0000, 0x0100, CRC(3fe7e369) SHA1(cf4ae287cb58581a4bf9e9ff1994426461fb38cc) )
+	ROM_CONTINUE(           0x0000, 0x0100)  // palette data is stored in the second half.
+
+	ROM_REGION(0x8, "fl7w4_id", 0)  // Electronic Serial. Hand built to match our ROM set
+	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
+ROM_END
+
 
 /*
   Flaming 7's (unknown version)
@@ -35200,16 +36153,16 @@ void wingco_state::init_feverchb()
 void wingco_state::init_feverchc()
 {
 	u8 *const rom = memregion("maincpu")->base();
-    std::vector<u8> probe(0x8000), op(0x8000);
+	std::vector<u8> probe(0x8000), op(0x8000);
 
-    for (int v = 0; v < 256; v++)
-    {
-        std::fill(probe.begin(), probe.end(), v);
+	for (int v = 0; v < 256; v++)
+	{
+		std::fill(probe.begin(), probe.end(), v);
 		downcast<mc8123_device &>(*m_maincpu).decode(probe.data(), op.data(), 0x8000);
 
-        for (offs_t addr = 0; addr < 0x8000; addr++)
-            if (probe[addr] == rom[addr]) m_decrypted_opcodes[addr] = op[addr];
-    }
+		for (offs_t addr = 0; addr < 0x8000; addr++)
+			if (probe[addr] == rom[addr]) m_decrypted_opcodes[addr] = op[addr];
+	}
 }
 
 /*
@@ -35502,17 +36455,6 @@ void cmaster_state::init_cmezspina()
 	init_cmv4();
 }
 
-// tetris + lucky 8 lines
-void wingco_state::init_l8tet()
-{
-	uint8_t *rom = memregion("maincpu")->base();
-
-	// HACK: get rid of these copy protection patches
-	rom[0x120e] = 0x00;   // skip bet protection
-	rom[0x01c9] = 0x68;   // alt MCU protection
-	rom[0x788f] = 0x20;   // alt MCU protection
-}
-
 void cmaster_state::init_reelmag()
 {
 	uint8_t *rom = memregion("maincpu")->base();
@@ -35754,7 +36696,7 @@ void cmaster_state::init_cm99hc()
 {
 	init_cm99();
 
-    // Bypassing the missing external Hand Count module, mapped in 9140-92FF (0xFF in original dump)
+	// Bypassing the missing external Hand Count module, mapped in 9140-92FF (0xFF in original dump)
 	uint8_t *rom = memregion("maincpu")->base();
 	rom[0x9140] = 0xc9;                                                 // ret
 	rom[0x91d0] = 0x21; rom[0x91d1] = 0x23; rom[0x91d2] = 0xd0; rom[0x91d3] = 0xc9; // ld hl,$D023 ; ret
@@ -35796,6 +36738,12 @@ void cmaster_state::init_cmtetrisb()
 	}
 
 	std::copy_n(dec.begin(), 0x8000, ROM);
+}
+
+void unkch_state::init_rolling()
+{
+	u8 *rom = memregion("maincpu")->base();
+	rom[0x1220] = 0xc9;  // ret (bypass NVRAM signature check that gets broken at $D000 during gameplay)
 }
 
 
@@ -35875,7 +36823,7 @@ GAMEL( 199?, cmezspina,  cmaster,  cm,       cmezspin, cmaster_state,  init_cmez
 GAMEL( 199?, cmezspinb,  cmaster,  cm,       cmezspin, cmaster_state,  init_cmezspina, ROT0, "bootleg",           "Cherry Master I (E-Z Spin Hands Count bootleg / hack, set 2)", 0,  layout_cmezspin )
 GAMEL( 1991, cmasterc,   cmaster,  cmasterc, cmasterc, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 3)",           0,                   layout_cmasterc )
 GAMEL( 1991, cmasterbv,  cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 4, with Blitz Poker ROM?)", MACHINE_NOT_WORKING, layout_cmasterb ) // Cherry Master works, but no idea how to use the Blitz ROM
-GAMEL( 1991, cmasterd,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 5)",           0,                   layout_cmasterb )
+GAMEL( 1991, cmasterd,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 5)",           0,                   layout_cmasterd )
 GAMEL( 1991, cmastere,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 6)",           0,                   layout_cmasterb )
 GAMEL( 1991, cmasterf,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 7)",           0,                   layout_cmasterb )
 GAMEL( 1991, cmasterg,   cmaster,  cm,       cmasterg, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 8, V4-B-)",    0,                   layout_cmasterb )
@@ -35896,7 +36844,7 @@ GAMEL( 1991, lonestar,   cmaster,  cm,       cmasterh, cmaster_state,  init_cmv4
 GAMEL( 1991, lonestara,  cmaster,  cm,       cmasterh, cmaster_state,  init_cmv4,      ROT0, "bootleg",           "Lonestar Roundup (set 2)",                    0,                   layout_cmasterb )
 GAMEL( 1991, skdelux2k,  cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "bootleg",           "Florida Skill Deluxe 2K (FBV2 ver.T)",        0,                   layout_cmasterb )
 GAMEL( 1991, skdelux99,  cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "bootleg",           "Florida Skill Deluxe 99 (FBV2 ver.T)",        0,                   layout_cmasterb )
-GAMEL( 199?, super7,     cmaster,  super7,   super7,   cmaster_state,  init_super7,    ROT0, "bootleg",           "Super Seven (ver. 2.3)",                      MACHINE_NOT_WORKING, layout_cmasterb ) // inputs / outputs needs verifying
+GAMEL( 199?, super7,     cmaster,  super7,   super7,   cmaster_state,  init_super7,    ROT0, "bootleg",           "Super Seven (ver. 2.3)",                      MACHINE_NOT_WORKING, layout_super7 ) // inputs / outputs needs verifying
 GAMEL( 1993, wcat3a,     wcat3,    wcat3a,   wcat3a,   cmaster_state,  init_wcat3a,    ROT0, "E.A.I.",            "Wild Cat S (CMV4 hardware)",                  0,                   layout_wcat3a ) // CAT2 101893
 GAMEL( 1993, ll3,        0,        ll3,      ll3,      cmaster_state,  init_ll3,       ROT0, "bootleg",           "Lucky Line III (ver 2.00, Wang QL-1 v3.03, set 1)",            0,  layout_ll3 )
 GAMEL( 1993, ll3a,       ll3,      ll3,      ll3a,     cmaster_state,  init_ll3,       ROT0, "bootleg",           "Lucky Line III (ver 2.00, Wang QL-1 v3.03, set 2, Macedonia)", 0,  layout_ll3 )
@@ -35971,13 +36919,13 @@ GAMEL( 1998, texas99,    cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99
 GAMEL( 1998, texas99b,   cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg",           "Texas '99 (QQ-1 V9B.00, bootleg)",                0,                   layout_cmv4 ) // similar to cmast99b
 GAMEL( 1998, texas99c,   cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg",           "Texas '99 (QQ-1 V9B.00, Cleco)",                  0,                   layout_cmv4 )
 GAMEL( 1998, texas99d,   cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg",           "Texas '99 (QL-1 V9B.00, USA long PCB)",           0,                   layout_cmv4 )
-GAMEL( 1998, texas99e,   cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "Kolom",             "New Texas '99 (QL-1 V9B.00, Kolom V1)",           MACHINE_NOT_WORKING, layout_cmv4 ) // DB with MCU... see the ROM load notes
+GAMEL( 1998, texas99e,   cmast99,  texas99e, cmast99,  cmaster_state,  empty_init,     ROT0, "Kolom",             "New Texas '99 (QL-1 V9B.00, Kolom V1)",           0,                   layout_cmv4 ) // DB with MCU... see the ROM load notes
 GAMEL( 1998, texas99hc,  cmast99,  cm99,     cmast99,  cmaster_state,  init_cm99hc,    ROT0, "bootleg",           "Texas '99 (QL-1 V9B.00, Cleco, Hand Count)",      0,                   layout_cmv4 ) // lacks hand count module, injected
 
-GAME(  1993, aplan,      0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "WeaShing H.K.",     "A-Plan",                                          MACHINE_NOT_WORKING )   // doesn't boot, not investigated yet
+GAME(  1993, aplan,      0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "WeaShing H.K.",     "A-Plan",                                          MACHINE_NOT_WORKING )  // doesn't boot, not investigated yet
 GAMEL( 1999, top7,       0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg (UTech)",   "Jin Ji Bao Xi (Top-7, V8.8, set 1)",              0,                   layout_cmv4 ) // Jin Ji Bao Xi (金雞報喜, Top-7)
 GAMEL( 1999, top7a,      top7,     cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "bootleg (UTech)",   "Jin Ji Bao Xi (Top-7, V8.8, set 2)",              0,                   layout_cmv4 ) // Jin Ji Bao Xi (金雞報喜, Top-7)
-GAME(  1996, war3cb,     0,        cm99,     cmast99,  cmaster_state,  init_cm99,      ROT0, "S.B.E.",            "War III Cherry Best",                             MACHINE_NOT_WORKING )   // different portmap?
+GAMEL( 1996, war3cb,     0,        war3cb,   war3cb,   cmaster_state,  empty_init,     ROT0, "S.B.E.",            "War III Cherry Best",                             0,                   layout_war3cb )
 
 
 // --- Wing W-4 hardware ---
@@ -36151,6 +37099,16 @@ GAME(  199?, fl7_500_gs19, fl7_50, flaming7, flaming7, wingco_state,   init_flam
 GAME(  199?, fl7_500_gs20, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS20: Midnight 7's, Diamonds 7's, Cherry Bonus, Nevada Numbers)",              0 )
 GAME(  199?, fl7_500_gs21, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS21: Mighty Buffalo, Diamonds 7's, Cherry Bonus, Nevada Numbers)",            0 )
 GAME(  199?, fl7_500_gs22, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS22: Moolah, Diamonds 7's, Cherry Bonus, Nevada Numbers)",                    0 )
+GAME(  199?, fl7_500_gs23, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS23: Moon Over SA, Diamonds 7's, Cherry Bonus, Nevada Numbers)",              0 )
+GAME(  199?, fl7_500_gs24, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS24: Sturgeon 7's, Native American Gold, Cherry Bonus, Nevada Numbers)",      0 )
+GAME(  199?, fl7_500_gs25, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS25: Native Nickels, Diamonds 7's, Cherry Bonus, Nevada Numbers)",            0 )
+GAME(  199?, fl7_500_gs26, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS26: Native Nickels, Sun God, Cherry Bonus, Nevada Numbers)",                 0 )
+GAME(  199?, fl7_500_gs27, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS27: Palace of Riches, Diamonds 7's, Cherry Bonus, Nevada Numbers)",          0 )
+GAME(  199?, fl7_500_gs28, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS28: Phantom, Diamonds 7's, Cherry Bonus, Nevada Numbers)",                   0 )
+GAME(  199?, fl7_500_gs29, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS29: Prospector's Gold, Red Hot Ice, Cherry Bonus, Nevada Numbers)",          0 )
+GAME(  199?, fl7_500_gs30, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS30: Prospector's Gold, Red White & Blue 7's, Cherry Bonus, Nevada Numbers)", 0 )
+GAME(  199?, fl7_500_gs31, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS31: Red Hot Ice, Red White & Blue 7's, Cherry Bonus, Nevada Numbers)",       0 )
+GAME(  199?, fl7_500_gs32, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS32: Rising Star, Trophy Bucks, Cherry Bonus, Nevada Numbers)",               0 )
 
 // special 7 sets
 GAME(  199?, special7,   0,        flam7_tw, flaming7, wingco_state,   init_special7,  ROT0, "unknown",           "Special 7 (Taiwanese Hardware, encrypted, set 1)",         0 )
@@ -36243,7 +37201,7 @@ GAMEL( 1999, unkch4,      scmaster,  unkch,    unkch4,    unkch_state,    init_u
 GAMEL( 1996, cherry96,    0,         unkchx,   unkch5,    unkch_state,    init_unkch4,    ROT0, "bootleg", "New Cherry '96 (ver 3.7, 1997/01/04, bootleg)",                0,    layout_unkchx )
 GAMEL( 1996, cherry96a,   cherry96,  unkchx,   unkch5,    unkch_state,    init_unkch4,    ROT0, "bootleg", "New Cherry '96 (ver 3.2, 1996/06/01, bootleg)",                0,    layout_unkchx )
 
-GAME(  1998, rolling,     scmaster,  rolling,  unkch4,    unkch_state,    empty_init,     ROT0, "bootleg", "Rolling",                                                      MACHINE_NOT_WORKING ) // inputs, outputs
+GAMEL( 1998, rolling,     scmaster,  rolling,  rolling,   unkch_state,    init_rolling,   ROT0, "bootleg", "Rolling",                                                      MACHINE_NOT_WORKING,    layout_rolling )
 
 GAMEL( 1997, cmast97bl18, cmast97,   unkchx,   unkchx,    unkch_state,    empty_init,     ROT0, "bootleg", "Cherry Master '97 (v1.8, bootleg)",                            0,    layout_unkchx )
 GAMEL( 1997, cmast97bl16, cmast97,   unkchx,   unkchx,    unkch_state,    empty_init,     ROT0, "bootleg", "Cherry Master '97 (v1.6, bootleg)",                            0,    layout_unkchx )
@@ -36275,7 +37233,7 @@ GAMEL( 198?, cmtetrise,  cmtetris, cm,        cmtetris, cmaster_state,  empty_in
 GAMEL( 198?, cmtetrisf,  cmtetris, cm,        cmtetris, cmaster_state,  empty_init,     ROT0, "bootleg",                 "Tetris + Cherry Master (unencrypted bootleg, set 2)",                      0,                                              layout_cmpacman ) // seems to have been hacked to run the slot game as default, see 0x8ba8
 GAMEL( 198?, cmtetriskr, cmtetris, cmtetriskr,cmtetris, cmaster_state,  init_cmtetriskr,ROT0, "<unknown>",               "Tetris + Global Money Fever (Corsica, v8.01, Korean bootleg)",             MACHINE_NOT_WORKING,                            layout_cmpacman ) // starts with coins already inserted in Tetris mode, need to press K/L to switch between games...
 GAMEL( 1992, cmasteroid, cmtetris, cm,        cmtetris, cmaster_state,  empty_init,     ROT0, "bootleg (Aidonis Games)", "Asteroids 1981 (Tetris + Cherry Master with space graphics)",              0,                                              layout_cmpacman ) // needs layout
-GAMEL( 1988, lucky8tet,  lucky8,   lucky8tet, lucky8tet, wingco_state,  init_l8tet,     ROT0, "bootleg",                 "Tetris + New Lucky 8 Lines (W-4 + W4BET-VID sub board with MCU)",          MACHINE_UNEMULATED_PROTECTION,                  layout_lucky8 )
+GAMEL( 1988, lucky8tet,  lucky8,   lucky8tet, lucky8tet, l8tet_state,   empty_init,     ROT0, "bootleg",                 "Tetris + New Lucky 8 Lines (W-4 + W4BET-V1D sub board with MCU)",          0,                                              layout_lucky8 )
 
 
 /* other possible stealth sets:

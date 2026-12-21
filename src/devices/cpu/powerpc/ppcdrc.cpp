@@ -1174,11 +1174,11 @@ void ppc_device::static_generate_exception(uint8_t exception, int recover, const
 	alloc_handle(&exception_handle, name);
 	UML_HANDLE(block, *exception_handle);                                               // handle  name
 
-	// DSIs and alignment exceptions report the faulting data address in DAR (ISIs uses SRR0/SRR1 instead)
+	// DSIs and alignment exceptions report the faulting data address in DAR, DEAR on the 4xx (ISIs uses SRR0/SRR1 instead)
 	if (exception == EXCEPTION_DSI || exception == EXCEPTION_ALIGN)
 	{
 		UML_GETEXP(block, I0);                                                          // getexp  i0
-		UML_MOV(block, SPR32(SPROEA_DAR), I0);                                          // mov     [dar],i0
+		UML_MOV(block, SPR32((m_cap & PPCCAP_4XX) ? SPR4XX_DEAR : SPROEA_DAR), I0);     // mov     [dar/dear],i0
 	}
 
 	// fetch the PC and uncounted cycles
@@ -1532,6 +1532,14 @@ void ppc_device::static_generate_memory_accessor(
 					else if (size == 2)
 					{
 						UML_XOR(block, I0, I0, fastxor & 6);                        // xor     i0,i0,fastxor & 6
+						if (ismasked)
+						{
+							UML_LOAD(block, I3, fastbase, I0, SIZE_WORD, SCALE_x1);     // load    i3,fastbase,i0,word_x1
+							UML_AND(block, I1, I1, I2);                         // and     i1,i1,i2
+							UML_XOR(block, I2, I2, 0xffffffff);                 // xor     i2,i2,0xffffffff
+							UML_AND(block, I3, I3, I2);                         // and     i3,i3,i2
+							UML_OR(block, I1, I1, I3);                          // or      i1,i1,i3
+						}
 						UML_STORE(block, fastbase, I0, I1, SIZE_WORD, SCALE_x1);        // store   fastbase,i0,i1,word_x1
 					}
 					else if (size == 4)
@@ -1822,8 +1830,7 @@ void ppc_device::static_generate_memory_accessor(
 
 		if (m_cap & PPCCAP_4XX)
 		{
-			// 4XX case: protection exception
-			UML_MOV(block, SPR32(SPR4XX_DEAR), I0);          // mov     [dear],i0
+			// 4XX case: protection exception (DEAR set by handler)
 			UML_EXH(block, *m_exception[EXCEPTION_DSI], I0); // exh     dsi,i0
 		}
 		else if (m_cap & PPCCAP_603_MMU)
@@ -3219,15 +3226,29 @@ bool ppc_device::generate_opcode(drcuml_block &block, compiler_state *compiler, 
 
 		case 0x2e:  // LMW
 			UML_MAPVAR(block, MAPVAR_DSISR, DSISR_IMMU(op));                                // mapvar  dsisr,DSISR_IMMU(op)
-			UML_MOV(block, mem(&m_core->tempaddr), R32Z(G_RA(op)));                  // mov     [tempaddr],ra
+
+			// multiples always take an alignment exception in little-endian mode
+			if (m_core->mode & MODE_LITTLE_ENDIAN)
+			{
+				UML_ADD(block, I0, R32Z(G_RA(op)), (int16_t)G_SIMM(op));                   // add     i0,ra,simm
+				UML_MOV(block, SPR32(SPROEA_DSISR), DSISR_IMMU(op));                       // mov     [dsisr],DSISR_IMMU(op)
+				UML_EXH(block, *m_exception[EXCEPTION_ALIGN], I0);                         // exh     align,i0
+				return true;
+			}
 
 			for (int regnum = G_RD(op); regnum < 32; regnum++)
 			{
-				UML_ADD(block, I0, mem(&m_core->tempaddr), (int16_t)G_SIMM(op) + 4 * (regnum - G_RD(op)));
-																							// add     i0,[tempaddr],simm + 4*(regnum-rd)
-				UML_CALLH(block, *m_read32align[m_core->mode]);         // callh   read32align
+				// a split access uses [tempaddr], so read ra each time
+				UML_ADD(block, I0, R32Z(G_RA(op)), (int16_t)G_SIMM(op) + 4 * (regnum - G_RD(op)));
+																							// add     i0,ra,simm + 4*(regnum-rd)
+				// the 601 and the 4xx apply their single-word alignment rules to multiples
+				if ((m_cap & PPCCAP_4XX) || (m_flavor == PPC_MODEL_601))
+					UML_CALLH(block, *m_read32[m_core->mode]);          // callh   read32
+				else
+					UML_CALLH(block, *m_read32align[m_core->mode]);     // callh   read32align
 
-				if (regnum != G_RA(op) || ((m_cap & PPCCAP_4XX) && regnum == 31))
+				// the 601 loads r0 when it is ra, the 4xx load r31 when it is ra
+				if (regnum != G_RA(op) || (regnum == 0 && m_flavor == PPC_MODEL_601) || ((m_cap & PPCCAP_4XX) && regnum == 31))
 					UML_MOV(block, R32(regnum), I0);                                        // mov     regnum,i0
 			}
 			generate_update_cycles(block, compiler, desc->pc + 4, true);           // <update cycles>
@@ -3235,13 +3256,26 @@ bool ppc_device::generate_opcode(drcuml_block &block, compiler_state *compiler, 
 
 		case 0x2f:  // STMW
 			UML_MAPVAR(block, MAPVAR_DSISR, DSISR_IMMU(op));                                // mapvar  dsisr,DSISR_IMMU(op)
-			UML_MOV(block, mem(&m_core->tempaddr), R32Z(G_RA(op)));                  // mov     [tempaddr],ra
+
+			// multiples always take an alignment exception in little-endian mode
+			if (m_core->mode & MODE_LITTLE_ENDIAN)
+			{
+				UML_ADD(block, I0, R32Z(G_RA(op)), (int16_t)G_SIMM(op));                   // add     i0,ra,simm
+				UML_MOV(block, SPR32(SPROEA_DSISR), DSISR_IMMU(op));                       // mov     [dsisr],DSISR_IMMU(op)
+				UML_EXH(block, *m_exception[EXCEPTION_ALIGN], I0);                         // exh     align,i0
+				return true;
+			}
+
 			for (int regnum = G_RS(op); regnum < 32; regnum++)
 			{
-				UML_ADD(block, I0, mem(&m_core->tempaddr), (int16_t)G_SIMM(op) + 4 * (regnum - G_RS(op)));
-																							// add     i0,[tempaddr],simm + 4*(regnum-rs)
+				UML_ADD(block, I0, R32Z(G_RA(op)), (int16_t)G_SIMM(op) + 4 * (regnum - G_RS(op)));
+																							// add     i0,ra,simm + 4*(regnum-rs)
 				UML_MOV(block, I1, R32(regnum));                                        // mov     i1,regnum
-				UML_CALLH(block, *m_write32align[m_core->mode]);            // callh   write32align
+				// the 601 and the 4xx apply their single-word alignment rules to multiples
+				if ((m_cap & PPCCAP_4XX) || (m_flavor == PPC_MODEL_601))
+					UML_CALLH(block, *m_write32[m_core->mode]);         // callh   write32
+				else
+					UML_CALLH(block, *m_write32align[m_core->mode]);    // callh   write32align
 			}
 			generate_update_cycles(block, compiler, desc->pc + 4, true);           // <update cycles>
 			return true;
@@ -4172,7 +4206,7 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 		case 0x216:  // LWBRX
 			UML_ADD(block, I0, R32Z(G_RA(op)), R32(G_RB(op)));                          // add     i0,ra,rb
 			UML_MAPVAR(block, MAPVAR_DSISR, DSISR_IDX(op));                                 // mapvar  dsisr,DSISR_IDX(op)
-			UML_CALLH(block, *m_read32align[m_core->mode]);             // callh   read32align
+			UML_CALLH(block, *m_read32[m_core->mode]);                  // callh   read32
 			UML_BSWAP(block, R32(G_RD(op)), I0);                                        // bswap   rd,i0
 			generate_update_cycles(block, compiler, desc->pc + 4, true);           // <update cycles>
 			return true;
@@ -4247,6 +4281,14 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 			return true;
 
 		case 0x255:  // LSWI
+			// strings always take an alignment exception in little-endian mode
+			if (m_core->mode & MODE_LITTLE_ENDIAN)
+			{
+				UML_MOV(block, SPR32(SPROEA_DSISR), DSISR_IDXU(op));                       // mov     [dsisr],DSISR_IDXU(op)
+				UML_EXH(block, *m_exception[EXCEPTION_ALIGN], R32Z(G_RA(op)));             // exh     align,ra
+				return true;
+			}
+
 			UML_MOV(block, mem(&m_core->updateaddr), R32Z(G_RA(op)));                // mov     [updateaddr],ra
 			UML_MOV(block, mem(&m_core->swcount), ((G_NB(op) - 1) & 0x1f) + 1);  // mov     [swcount],G_NB
 			UML_CALLH(block, *m_lsw[m_core->mode][G_RD(op)]);           // call    lsw[rd]
@@ -4254,6 +4296,15 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 			return true;
 
 		case 0x215:  // LSWX
+			// strings always take an alignment exception in little-endian mode, even with a zero count
+			if (m_core->mode & MODE_LITTLE_ENDIAN)
+			{
+				UML_ADD(block, I0, R32Z(G_RA(op)), R32(G_RB(op)));                         // add     i0,ra,rb
+				UML_MOV(block, SPR32(SPROEA_DSISR), DSISR_IDXU(op));                       // mov     [dsisr],DSISR_IDXU(op)
+				UML_EXH(block, *m_exception[EXCEPTION_ALIGN], I0);                         // exh     align,i0
+				return true;
+			}
+
 			UML_ADD(block, mem(&m_core->updateaddr), R32Z(G_RA(op)), R32(G_RB(op))); // add     [updateaddr],ra,rb
 			UML_AND(block, I0, SPR32(SPR_XER), 0x7f);   // and     i0,[xer],0x7f
 			UML_SUB(block, mem(&m_core->icount), mem(&m_core->icount), I0);// sub  icount,icount,i0
@@ -4394,6 +4445,14 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 			return true;
 
 		case 0x2d5:  // STSWI
+			// strings always take an alignment exception in little-endian mode
+			if (m_core->mode & MODE_LITTLE_ENDIAN)
+			{
+				UML_MOV(block, SPR32(SPROEA_DSISR), DSISR_IDXU(op));                       // mov     [dsisr],DSISR_IDXU(op)
+				UML_EXH(block, *m_exception[EXCEPTION_ALIGN], R32Z(G_RA(op)));             // exh     align,ra
+				return true;
+			}
+
 			UML_MOV(block, mem(&m_core->updateaddr), R32Z(G_RA(op)));           // mov     [updateaddr],ra
 			UML_MOV(block, mem(&m_core->swcount), ((G_NB(op) - 1) & 0x1f) + 1); // mov     [swcount],G_NB
 			UML_CALLH(block, *m_stsw[m_core->mode][G_RD(op)]);                  // call    stsw[rd]
@@ -4401,6 +4460,15 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 			return true;
 
 		case 0x295:  // STSWX
+			// strings always take an alignment exception in little-endian mode, even with a zero count
+			if (m_core->mode & MODE_LITTLE_ENDIAN)
+			{
+				UML_ADD(block, I0, R32Z(G_RA(op)), R32(G_RB(op)));                         // add     i0,ra,rb
+				UML_MOV(block, SPR32(SPROEA_DSISR), DSISR_IDXU(op));                       // mov     [dsisr],DSISR_IDXU(op)
+				UML_EXH(block, *m_exception[EXCEPTION_ALIGN], I0);                         // exh     align,i0
+				return true;
+			}
+
 			UML_ADD(block, mem(&m_core->updateaddr), R32Z(G_RA(op)), R32(G_RB(op))); // add     [updateaddr],ra,rb
 			UML_AND(block, I0, SPR32(SPR_XER), 0x7f);   // and     i0,[xer],0x7f
 			UML_SUB(block, mem(&m_core->icount), mem(&m_core->icount), I0);     // sub     icount,icount,i0

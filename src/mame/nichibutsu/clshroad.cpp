@@ -18,12 +18,10 @@ Sound Chips :   Custom (Nichibutsu?)
 XTAL        :   18.432 MHz
 
 TODO:
-- clshroad: erratic gameplay/sound speed.
+- clshroad: erratic gameplay speed with 1 vblank irq per frame.
   Being pretty logical that CPUs runs at master clock / 6 then we also need to
   halve the vblank irq rate so that opponents won't pop up in the middle of the
   screen. Main CPU would also overrun the sound CPU way too much otherwise.
-  We also need to hand tune the sound frequencies compared to the other games
-  so that it won't cut off BGMs abruptly during playback.
   TL;DR needs verification of all clocks with a PCB;
 - firebatl: video (https://tmblr.co/ZgJvzv2E2C_z-) shows transparency for the
   text layer is not correctly emulated, fixed by initializing VRAM to 0xf0?
@@ -47,6 +45,7 @@ TODO:
 
 #include "cpu/z80/z80.h"
 #include "machine/74259.h"
+#include "machine/timer.h"
 
 #include "emupal.h"
 #include "screen.h"
@@ -129,7 +128,7 @@ protected:
 
 	INTERRUPT_GEN_MEMBER(vblank_irq);
 	INTERRUPT_GEN_MEMBER(half_vblank_irq);
-	INTERRUPT_GEN_MEMBER(sound_timer_irq);
+	TIMER_DEVICE_CALLBACK_MEMBER(scanline);
 	void main_map(address_map &map) ATTR_COLD;
 	void sound_map(address_map &map) ATTR_COLD;
 };
@@ -710,7 +709,6 @@ static GFXDECODE_START( gfx_clshroad )
 GFXDECODE_END
 
 
-
 INTERRUPT_GEN_MEMBER(clshroad_state::vblank_irq)
 {
 	if (m_main_irq_mask)
@@ -728,66 +726,34 @@ INTERRUPT_GEN_MEMBER(clshroad_state::half_vblank_irq)
 		device.execute().set_input_line(0, HOLD_LINE);
 }
 
-INTERRUPT_GEN_MEMBER(clshroad_state::sound_timer_irq)
+TIMER_DEVICE_CALLBACK_MEMBER(clshroad_state::scanline)
 {
-	if (m_sound_irq_mask)
-		device.execute().set_input_line(0, HOLD_LINE);
+	const int scanline = param;
+
+	// 2 sound interrupts per frame
+	if ((scanline == 240 || scanline == 112) && m_sound_irq_mask)
+		m_audiocpu->set_input_line(0, HOLD_LINE);
 }
 
-void firebatl_state::firebatl(machine_config &config)
-{
-	static constexpr XTAL MASTER_CLOCK = XTAL(18'432'000);
-
-	// basic machine hardware
-	Z80(config, m_maincpu, MASTER_CLOCK / 6); // μPD780C running at 3.072 MHz? Overruns max frequency of 2.5 MHz ...
-	m_maincpu->set_addrmap(AS_PROGRAM, &firebatl_state::main_map);
-	m_maincpu->set_vblank_int("screen", FUNC(firebatl_state::vblank_irq));
-
-	Z80(config, m_audiocpu, MASTER_CLOCK / 6); // μPD780C running at 3.072 MHz? Overruns max frequency of 2.5 MHz ...
-	m_audiocpu->set_addrmap(AS_PROGRAM, &firebatl_state::sound_map);
-	m_audiocpu->set_periodic_int(FUNC(firebatl_state::sound_timer_irq), attotime::from_hz(120)); // periodic interrupt, exact frequency unknown
-
-	config.set_maximum_quantum(attotime::from_hz(MASTER_CLOCK / 6 / 512)); // 6000 Hz
-
-	ls259_device &mainlatch(LS259(config, "mainlatch"));
-	mainlatch.q_out_cb<0>().set_inputline(m_audiocpu, INPUT_LINE_RESET).invert();
-	mainlatch.q_out_cb<1>().set(FUNC(firebatl_state::main_irq_mask_w));
-	mainlatch.q_out_cb<3>().set(FUNC(firebatl_state::sound_irq_mask_w));
-	mainlatch.q_out_cb<4>().set(FUNC(firebatl_state::flip_screen_set));
-
-	// video hardware
-	SCREEN(config, m_screen);
-	m_screen->set_raw(MASTER_CLOCK / 3, 384, 0, 288, 264, 16, 240); // unknown, single XTAL on PCB & 288x224 suggests 60.606060 Hz like Galaxian HW
-	m_screen->set_screen_update(FUNC(firebatl_state::screen_update));
-	m_screen->set_palette(m_palette);
-
-	GFXDECODE(config, m_gfxdecode, m_palette, gfx_firebatl);
-	PALETTE(config, m_palette, FUNC(firebatl_state::palette), 512+64*4, 256);
-
-	// sound hardware
-	SPEAKER(config, "mono").front_center();
-
-	WIPING_CUSTOM(config, "custom", 96000 / 2).add_route(ALL_OUTPUTS, "mono", 1.0); // 48000 Hz?
-}
 
 void clshroad_state::clshroad(machine_config &config)
 {
 	static constexpr XTAL MASTER_CLOCK = XTAL(18'432'000);
 
 	// basic machine hardware
-	Z80(config, m_maincpu, MASTER_CLOCK / 6);  // LH0080A running at 3.072 MHz? /5 is too fast, /6 matches wiping.cpp
+	Z80(config, m_maincpu, MASTER_CLOCK / 6); // LH0080A running at 3.072 MHz? /5 is too fast, /6 matches wiping.cpp
 	m_maincpu->set_addrmap(AS_PROGRAM, &clshroad_state::main_map);
 	m_maincpu->set_vblank_int("screen", FUNC(clshroad_state::half_vblank_irq));
 
 	Z80(config, m_audiocpu, MASTER_CLOCK / 6); // LH0080A running at 3.072 MHz?
 	m_audiocpu->set_addrmap(AS_PROGRAM, &clshroad_state::sound_map);
-	// TODO: by logic this should be MASTER_CLOCK / 3 / 65536 = 93.75 Hz, but it quite doesn't work right.
-	m_audiocpu->set_periodic_int(FUNC(clshroad_state::sound_timer_irq), attotime::from_hz(82.75)); // periodic interrupt, exact frequency unknown
 
 	config.set_maximum_quantum(attotime::from_hz(MASTER_CLOCK / 6 / 512)); // 6000 Hz
 
+	TIMER(config, "scantimer").configure_scanline(FUNC(clshroad_state::scanline), "screen", 0, 1);
+
 	ls259_device &mainlatch(LS259(config, "mainlatch"));
-	mainlatch.q_out_cb<0>().set_nop(); // never writes here?
+	mainlatch.q_out_cb<0>().set_nop(); // never writes here? (firebatl does)
 	mainlatch.q_out_cb<1>().set(FUNC(clshroad_state::main_irq_mask_w));
 	mainlatch.q_out_cb<3>().set(FUNC(clshroad_state::sound_irq_mask_w));
 	mainlatch.q_out_cb<4>().set(FUNC(clshroad_state::flip_screen_set));
@@ -804,7 +770,21 @@ void clshroad_state::clshroad(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
-	WIPING_CUSTOM(config, "custom", MASTER_CLOCK / 3 / 256).add_route(ALL_OUTPUTS, "mono", 1.0); // 24000 Hz?
+	WIPING_CUSTOM(config, "custom", MASTER_CLOCK / 3 / 128).add_route(ALL_OUTPUTS, "mono", 1.0); // 48000 Hz
+}
+
+void firebatl_state::firebatl(machine_config &config)
+{
+	clshroad(config);
+
+	// basic machine hardware
+	m_maincpu->set_vblank_int("screen", FUNC(firebatl_state::vblank_irq));
+
+	subdevice<ls259_device>("mainlatch")->q_out_cb<0>().set_inputline(m_audiocpu, INPUT_LINE_RESET).invert();
+
+	// video hardware
+	GFXDECODE(config.replace(), m_gfxdecode, m_palette, gfx_firebatl);
+	PALETTE(config.replace(), m_palette, FUNC(firebatl_state::palette), 512+64*4, 256);
 }
 
 

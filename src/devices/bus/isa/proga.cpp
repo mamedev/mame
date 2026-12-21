@@ -2,23 +2,23 @@
 // copyright-holders:Miodrag Milanovic
 /***************************************************************************
 
-	PROGA graphics card
-	made by Institut Ivo Lola Ribar (Yugoslavia)
+    PROGA graphics card
+    made by Institut Ivo Lola Ribar (Yugoslavia)
 
-	HD63484P8 ACRTC, 25 MHz XTAL
-	16x 41264 64Kx4 multiport VRAM (512KB)
-	27256 EPROM, two DE-9 TTL video connectors
-	HM65728K - 2Kx8 static RAM
+    HD63484P8 ACRTC, 25 MHz XTAL
+    16x 41264 64Kx4 multiport VRAM (512KB)
+    27256 EPROM, two DE-9 TTL video connectors
+    HM65728K - 2Kx8 static RAM
 
-	Option ROM only programs the ACRTC registers, card is used by
-	drawing commands from software.
+    Option ROM only programs the ACRTC registers, card is used by
+    drawing commands from software.
 
-	ROM contains initialization data for HD63484 after which fonts are located.
+    ROM contains initialization data for HD63484 after which fonts are located.
 
-	Board available is missing GAL/PALs.
+    Board available is missing GAL/PALs.
 
-	TODO:
-		- Find software using this card
+    TODO:
+        - Find software using this card
 
 ***************************************************************************/
 
@@ -110,7 +110,7 @@ void isa8_proga_device::remap(int space_id, offs_t start, offs_t end)
 		// TODO: There is DIPSW on board, code is relocatable
 		m_isa->install_rom(this, 0xc0000, 0xc6fff, "rom");
 		// TODO: Assume static RAM is located right after ROM and before ACRTC mapping
-		m_isa->install_memory(0xc7800, 0xc7802,	read8sm_delegate(*this, FUNC(isa8_proga_device::acrtc_r)), write8sm_delegate(*this, FUNC(isa8_proga_device::acrtc_w)));
+		m_isa->install_memory(0xc7800, 0xc7802, read8sm_delegate(*this, FUNC(isa8_proga_device::acrtc_r)), write8sm_delegate(*this, FUNC(isa8_proga_device::acrtc_w)));
 	}
 }
 

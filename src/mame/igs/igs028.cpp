@@ -3,8 +3,29 @@
 /* IGS 028 */
 
 // this seems to be very similar to the igs022 - encrypted DMA + some other ops with shared RAM
+// the DMA operations are the same as the IGS022 ones with different mode numbers, so it's
+// probably a revision of it
 // used by
 // Oriental Legend Super / Special
+
+/*
+ Deduced from the Oriental Legend Special ver. 100 program and from a dump of the shared RAM of that PCB:
+ - at startup the device fills 0x1000-0x2573 (see device_reset) and writes 0xb315 to 0x3064; the game
+   waits for both before sending commands
+ - the game writes the command number to 0x3026, executes it through the IGS025, waits for completion and
+   then overwrites 0x3026 with a random value (0x49, 0x38, 0x66, 0x58 or 0x30), so the value found there
+   is not always a command
+ - commands and their parameters, as sent by the game:
+   03 (long 0x3032), 09, 11 (word 0x3028), 12 (DMA), 17 (result long 0x302c), 18, 22 (0x3084, 0x30a2),
+   36, 39, 43, 48 (long 0x300a), 50 (0x3096, 0x309e), 51, 59 (result long 0x3060), 61, 64, 73
+   Only 11, 12, 22, 36, 51, 64 and 73 are sent by the game, 22 and 36 rarely.
+
+ TODO:
+ - commands 11, 22, 36, 51, 73 are not emulated (and logged), 64 is incomplete
+ - DMA modes 3, 4 and 7 are not emulated
+ - the error flag (see pgmprot_igs025_igs028.cpp) is not emulated
+ - the internal ROM isn't dumped: a decap / dump is needed for a complete emulation
+*/
 
 
 #include "emu.h"
@@ -28,15 +49,14 @@ void igs028_device::device_start()
 
 void igs028_device::device_reset()
 {
-	//logerror("igs028_device::device_reset()");
+	// At startup the device copies data ROM 0x2000-0x3573 to shared RAM 0x1000-0x2573, decrypted like DMA mode 0
+	// with parameter 0x32 (it starts with 'IGS.28').
+	// Verified against the shared RAM dump from a ver. 100 PCB.
+	do_dma(0x1000, 0x1000 / 2, 0xaba, 0x3200);
 
-//  written by protection device
-//  there seems to be an auto-dma that writes from $401000-402573?
-	m_sharedprotram[0x1000/2] = 0x4749; // 'IGS.28'
-	m_sharedprotram[0x1002/2] = 0x2E53;
-	m_sharedprotram[0x1004/2] = 0x3832;
-
-	m_sharedprotram[0x3064/2] = 0xB315; // crc?
+	// checked by the game before it sends any command (it hangs otherwise, 0x12e5f0 in olds), also present
+	// in the PCB shared RAM dump; its meaning is unknown (internal ROM CRC?)
+	m_sharedprotram[0x3064/2] = 0xb315;
 }
 
 
@@ -213,8 +233,9 @@ void igs028_device::handle_command()
 			break;
 		}
 
-	//  default:
-	//      logerror("unemulated command!\n");
+		default:
+			logerror("%s: command %04x not implemented\n", machine().describe_context(), cmd);
+			break;
 	}
 }
 

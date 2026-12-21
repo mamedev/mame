@@ -2,7 +2,7 @@
 // copyright-holders:R. Belmont
 /*
     adbhost.h - Apple Desktop Bus host HLE mix-in
-	by R. Belmont
+    by R. Belmont
 */
 
 #ifndef MAME_MACHINE_ADBHOST_H

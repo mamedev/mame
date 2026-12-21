@@ -51,6 +51,8 @@ protected:
 	void mcu_pb_w(u8 data);
 
 private:
+	static constexpr int TRIGGER_BUSAK = 1;
+
 	u8 const get_bus_val() const
 	{ return (BIT(~m_pb_val, 1) ? m_host_data : 0xffU) & m_pa_val & ((m_busak && BIT(~m_pb_val, 5)) ? m_read_data : 0xffU); }
 

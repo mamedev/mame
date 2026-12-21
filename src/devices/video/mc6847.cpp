@@ -772,7 +772,7 @@ void mc6847_base_device::load_font(uint8_t (*textfont)[96][12])
 	const uint8_t *raw_rom = m_font_rom_region->base();
 
 	// vdg (internal 64 character compact 5x7 font)
-	constexpr int NUM_CHARS	 = 64;
+	constexpr int NUM_CHARS  = 64;
 	constexpr int LINE_STRIDE = NUM_CHARS / 8;
 	constexpr int GLYPH_ROWS = 7;
 	constexpr int GLYPH_COLS = 5;

@@ -52,7 +52,7 @@ protected:
 	bool                     m_sector_is_16k;
 	bool                     m_top_boot_sector;
 	bool                     m_bot_boot_sector;
-	bool                     m_sector_erase_selection; // multi-sector erase with eight 8 KiB top sectors
+	bool                     m_sector_erase_selection; // multi-sector erase with eight 8 KiB boot sectors
 	uint32_t                 m_erase_bank_boundary; // byte offset; zero for a single bank
 	bool                     m_erase_time_per_sector;
 	uint16_t                 m_page_size;
@@ -83,6 +83,7 @@ protected:
 private:
 	static constexpr uint32_t ERASE_BLOCK_SIZE = 8 * 1024;
 
+	uint32_t erase_sector_size(uint32_t byte_address) const;
 	void select_erase_sector(uint32_t address);
 
 	std::unique_ptr<bool[]>    m_erase_selected;
@@ -455,6 +456,12 @@ public:
 	amd_29lv160db_16bit_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 };
 
+class amd_29lv640mb_device : public intelfsh16_device
+{
+public:
+	amd_29lv640mb_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+};
+
 class sharp_lh28f016s_16bit_device : public intelfsh16_device
 {
 public:
@@ -490,6 +497,7 @@ DECLARE_DEVICE_TYPE(AMD_29F800T,             amd_29f800t_device)
 DECLARE_DEVICE_TYPE(AMD_29F800B_16BIT,       amd_29f800b_16bit_device)
 DECLARE_DEVICE_TYPE(AMD_29LV160DB_16BIT,     amd_29lv160db_16bit_device)
 DECLARE_DEVICE_TYPE(AMD_29LV160DT,           amd_29lv160dt_device)
+DECLARE_DEVICE_TYPE(AMD_29LV640MB,           amd_29lv640mb_device)
 DECLARE_DEVICE_TYPE(AMD_29LV200T,            amd_29lv200t_device)
 DECLARE_DEVICE_TYPE(FUJITSU_29F160TE,        fujitsu_29f160te_device)
 DECLARE_DEVICE_TYPE(FUJITSU_29F160TE_16BIT,  fujitsu_29f160te_16bit_device)

@@ -1051,25 +1051,65 @@ public:
 };
 
 
-// ======================> nes_bmc_1200in1_device
+// ======================> nes_bmc_810449_device
 
-class nes_bmc_1200in1_device : public nes_nrom_device
+class nes_bmc_810449_device : public nes_nrom_device
 {
 public:
 	// construction/destruction
-	nes_bmc_1200in1_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+	nes_bmc_810449_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
+	virtual uint8_t read_h(offs_t offset) override;
 	virtual void write_h(offs_t offset, uint8_t data) override;
 	virtual void chr_w(offs_t offset, uint8_t data) override;
 
 	virtual void pcb_reset() override;
 
 protected:
+	nes_bmc_810449_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, int pad_bit, uint8_t pad_mask, bool chr_protect);
+
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
+	virtual ioport_constructor device_input_ports() const override;
+
+	virtual uint32_t outer_bank() const { return BIT(m_latch, 5, 2) << 3 | BIT(m_latch, 8) << 5; }	// PRG A17-A19, 16 KiB banks
+	virtual uint32_t chip_bank(uint32_t bank) const { return bank; }
+
+	void update_banks();
+
+	uint16_t m_latch;
 
 private:
-	uint8_t m_vram_protect;
+	required_ioport m_jumper;
+	int const m_pad_bit;		// address bit that enables the solder pad readout
+	uint8_t const m_pad_mask;	// PRG address lines replaced by the solder pads
+	bool const m_chr_protect;	// CHR-RAM write-protected in the NROM modes
+};
+
+
+// ======================> nes_bmc_810449rw_device
+
+class nes_bmc_810449rw_device : public nes_bmc_810449_device
+{
+public:
+	// construction/destruction
+	nes_bmc_810449rw_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+};
+
+
+// ======================> nes_bmc_et113_device
+
+class nes_bmc_et113_device : public nes_bmc_810449_device
+{
+public:
+	// construction/destruction
+	nes_bmc_et113_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+
+protected:
+	virtual ioport_constructor device_input_ports() const override;
+
+	virtual uint32_t outer_bank() const override { return BIT(m_latch, 5, 2) << 3; }	// PRG A17-A18, 16 KiB banks
+	virtual uint32_t chip_bank(uint32_t bank) const override;
 };
 
 
@@ -1386,7 +1426,9 @@ DECLARE_DEVICE_TYPE(NES_BMC_150IN1,     nes_bmc_150in1_device)
 DECLARE_DEVICE_TYPE(NES_BMC_190IN1,     nes_bmc_190in1_device)
 DECLARE_DEVICE_TYPE(NES_BMC_500IN1,     nes_bmc_500in1_device)
 DECLARE_DEVICE_TYPE(NES_BMC_800IN1,     nes_bmc_800in1_device)
-DECLARE_DEVICE_TYPE(NES_BMC_1200IN1,    nes_bmc_1200in1_device)
+DECLARE_DEVICE_TYPE(NES_BMC_810449,     nes_bmc_810449_device)
+DECLARE_DEVICE_TYPE(NES_BMC_810449RW,   nes_bmc_810449rw_device)
+DECLARE_DEVICE_TYPE(NES_BMC_ET113,      nes_bmc_et113_device)
 DECLARE_DEVICE_TYPE(NES_BMC_GOLD260,    nes_bmc_gold260_device)
 DECLARE_DEVICE_TYPE(NES_BMC_4IN1RESET,  nes_bmc_4in1reset_device)
 DECLARE_DEVICE_TYPE(NES_BMC_42IN1RESET, nes_bmc_42in1reset_device)

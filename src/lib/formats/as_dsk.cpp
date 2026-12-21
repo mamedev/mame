@@ -9,6 +9,7 @@
 #include "multibyte.h"
 
 #include <cstring>
+#include <vector>
 
 
 namespace {
@@ -41,6 +42,53 @@ uint32_t find_tag(T &&data, size_t size, uint32_t tag)
 	return 0;
 }
 
+// Bring a bitstream down to a target size by shortening its
+// unformatted zones (runs of more than 64 zeroes), if they allow it.
+// Jump Jet in the software list has a track that's way over length but checksums
+// (and boots) correctly when trimmed.
+std::vector<uint8_t> shorten_unformatted(const uint8_t *src, uint32_t size, uint32_t target)
+{
+	auto const run_end = [src, size] (uint32_t pos) {
+		while(pos != size && !(src[pos >> 3] & (0x80 >> (pos & 7))))
+			pos++;
+		return pos;
+	};
+
+	uint32_t spare = 0;
+	for(uint32_t pos = 0; pos != size; pos++) {
+		uint32_t const end = run_end(pos);
+		if(end - pos > 64)
+			spare += end - pos - 64;
+		if(end == size)
+			break;
+		pos = end;
+	}
+
+	std::vector<uint8_t> dest;
+	if(spare < size - target)
+		return dest;
+
+	dest.resize((target + 7) / 8, 0);
+	uint64_t seen = 0;
+	uint32_t dpos = 0, removed = 0;
+	for(uint32_t pos = 0; pos != size; pos++) {
+		uint32_t const end = run_end(pos);
+		if(end - pos > 64) {
+			seen += end - pos - 64;
+			uint32_t const goal = seen * (size - target) / spare;
+			dpos += end - pos - (goal - removed);
+			removed = goal;
+		} else
+			dpos += end - pos;
+		if(end == size)
+			break;
+		dest[dpos >> 3] |= 0x80 >> (dpos & 7);
+		dpos++;
+		pos = end;
+	}
+	return dest;
+}
+
 } // anonymous namespace
 
 
@@ -65,12 +113,22 @@ bool as_format::load_bitstream_track(const uint8_t *img, floppy_image &image, in
 
 	bool short_track = may_be_short && track_size < 48535;
 
+	// A track with unformatted zones may also be too long, the
+	// number of bits found in them being arbitrary.  Past 105% of
+	// 51090, take the excess out of these zones when possible
+
+	std::vector<uint8_t> shortened;
+	if(may_be_short && track_size > 53645)
+		shortened = shorten_unformatted(&img[boff], track_size, 51090);
+
 	if(short_track) {
 		std::vector<uint8_t> buffer(6387, 0);
 		memcpy(buffer.data(), &img[boff], (track_size + 7) / 8);
 		generate_track_from_bitstream(track, head, buffer.data(), 51090, image, subtrack, 0xffff);
 
-	} else
+	} else if(!shortened.empty())
+		generate_track_from_bitstream(track, head, shortened.data(), 51090, image, subtrack, 0xffff);
+	else
 		generate_track_from_bitstream(track, head, &img[boff], track_size, image, subtrack, 0xffff);
 
 	if(set_variant)

@@ -9,7 +9,7 @@
     special thanks to Howard Delman, Roger Hector and Ed Rotberg for
     allowing distribution of the Gridlee ROMs
 
-    Based on the Bally/Sente SAC system
+    Based on the Bally Sente SAC system
 
     Games supported:
         * Gridlee

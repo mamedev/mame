@@ -134,7 +134,7 @@ void sis496_state::sis496(machine_config &config)
 	sis85c496_host_device &host(SIS85C496_HOST(config, "pci:05.0", 0, "maincpu", 32*1024*1024));
 
 	SPEAKER(config, "headphone", 2).front();
-	host.subdevice<bus_master_ide_controller_device>("ide2")->slot(0).set_option_machine_config("cdrom", cdrom_config);
+	host.subdevice<abstract_ata_interface_device>("ide2")->slot(0).set_option_machine_config("cdrom", cdrom_config);
 
 	// FIXME: determine ISA bus clock
 	ISA16_SLOT(config, "board4", 0, "pci:05.0:isabus", isa_internal_devices, "w83787f", true).set_option_machine_config("w83787f", winbond_superio_config);

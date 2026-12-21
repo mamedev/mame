@@ -64,12 +64,14 @@ namespace netlist::devices {
 	NETLIB_OBJECT(7493)
 	{
 		NETLIB_CONSTRUCTOR(7493)
-		, m_CLKA(*this, "CLKA", NETLIB_DELEGATE(updA))
-		, m_CLKB(*this, "CLKB", NETLIB_DELEGATE(updB))
+		, m_CLKA(*this, "CLKA", NETLIB_DELEGATE(inputs))
+		, m_CLKB(*this, "CLKB", NETLIB_DELEGATE(inputs))
 		, m_QA(*this, "QA")
 		, m_QBCD(*this, {"QB", "QC", "QD"})
 		, m_a(*this, "m_a", 0)
 		, m_bcd(*this, "m_b", 0)
+		, m_last_A(*this, "m_lA", 0)
+		, m_last_B(*this, "m_lB", 0)
 		, m_R1(*this, "R1", NETLIB_DELEGATE(inputs))
 		, m_R2(*this, "R2", NETLIB_DELEGATE(inputs))
 		, m_power_pins(*this)
@@ -80,37 +82,38 @@ namespace netlist::devices {
 		NETLIB_RESETI()
 		{
 			m_a = m_bcd = 0;
-			m_CLKA.set_state(logic_t::STATE_INP_HL);
-			m_CLKB.set_state(logic_t::STATE_INP_HL);
+			m_last_A = 0;
+			m_last_B = 0;
 		}
 
+		// The clocks are tracked by level, as in the 7490. Edge-triggered
+		// clock inputs froze the netlist when a counter output reached CLKA
+		// through a NAND gate.
 		NETLIB_HANDLERI(inputs)
 		{
-			if (!(m_R1() && m_R2()))
+			const auto new_A(m_CLKA());
+			const auto new_B(m_CLKB());
+			if (m_R1() & m_R2())
 			{
-				m_CLKA.activate_hl();
-				m_CLKB.activate_hl();
+				m_a = m_bcd = 0;
+				m_QA.push(0, NLTIME_FROM_NS(40));
+				m_QBCD.push(0, NLTIME_FROM_NS(40));
 			}
 			else
 			{
-				m_CLKA.inactivate();
-				m_CLKB.inactivate();
-				m_QA.push(0, NLTIME_FROM_NS(40));
-				m_QBCD.push(0, NLTIME_FROM_NS(40));
-				m_a = m_bcd = 0;
+				if (m_last_A && !new_A)  // High - Low
+				{
+					m_a ^= 1;
+					m_QA.push(m_a, out_delay[0]);
+				}
+				if (m_last_B && !new_B)  // High - Low
+				{
+					const auto cnt(++m_bcd &= 0x07);
+					m_QBCD.push(cnt, out_delay);
+				}
 			}
-		}
-
-		NETLIB_HANDLERI(updA)
-		{
-			m_a ^= 1;
-			m_QA.push(m_a, out_delay[0]);
-		}
-
-		NETLIB_HANDLERI(updB)
-		{
-			const auto cnt(++m_bcd &= 0x07);
-			m_QBCD.push(cnt, out_delay);
+			m_last_A = new_A;
+			m_last_B = new_B;
 		}
 
 		logic_input_t m_CLKA;
@@ -121,6 +124,8 @@ namespace netlist::devices {
 
 		state_var<unsigned> m_a;
 		state_var<unsigned> m_bcd;
+		state_var<netlist_sig_t> m_last_A;
+		state_var<netlist_sig_t> m_last_B;
 
 		logic_input_t m_R1;
 		logic_input_t m_R2;

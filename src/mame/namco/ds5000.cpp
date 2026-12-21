@@ -301,7 +301,7 @@ void ds5000_state::ds5000(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 
-	C140(config, "c140", 49.152_MHz_XTAL / 384 / 6).add_route(ALL_OUTPUTS, "mono", 0.75); // 21.333kHz, copied from other Namco drivers
+	C140(config, "c140", 49.152_MHz_XTAL / 8 / 288).add_route(ALL_OUTPUTS, "mono", 0.75); // 21.333kHz, copied from other Namco drivers
 }
 
 

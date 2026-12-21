@@ -33,6 +33,7 @@ Konami PWB 452093A boards
 
 Konami PWB 452574A boards
 
+ Kung Fu Kid (カンフーキッド)
  Dam Dam Boy (ダムダムボーイ)
  Buttobi Striker (ぶっとびストライカー)
 
@@ -105,6 +106,7 @@ public:
 
 	void shuriboy(machine_config &config);
 	void ddboy(machine_config &config);
+	void kungfukd(machine_config &config) ATTR_COLD;
 	void chusenoh(machine_config &config);
 	void tsukande(machine_config &config);
 	void fuusenpn(machine_config &config);
@@ -667,6 +669,35 @@ static INPUT_PORTS_START( ddboy )
 	PORT_DIPSETTING(    0x00, "18 sec" )
 INPUT_PORTS_END
 
+static INPUT_PORTS_START( kungfukd )
+	PORT_INCLUDE( ddboy )
+
+	PORT_MODIFY("DSW1")
+	PORT_DIPNAME( 0x78, 0x00, "Coin Slot 2" )        PORT_DIPLOCATION("SW1:4,5,6,7")
+	PORT_DIPSETTING(    0x78, "1 Medal" )
+	PORT_DIPSETTING(    0x70, "2 Medals" )
+	PORT_DIPSETTING(    0x68, "3 Medals" )
+	PORT_DIPSETTING(    0x60, "4 Medals" )
+	PORT_DIPSETTING(    0x58, "5 Medals" )
+	PORT_DIPSETTING(    0x50, "6 Medals" )
+	PORT_DIPSETTING(    0x48, "7 Medals" )
+	PORT_DIPSETTING(    0x40, "8 Medals" )
+	PORT_DIPSETTING(    0x38, "9 Medals" )
+	PORT_DIPSETTING(    0x30, "10 Medals" )
+	PORT_DIPSETTING(    0x28, "11 Medals" )
+	PORT_DIPSETTING(    0x20, "12 Medals" )
+	PORT_DIPSETTING(    0x18, "13 Medals" )
+	PORT_DIPSETTING(    0x10, "14 Medals" )
+	PORT_DIPSETTING(    0x08, "15 Medals" )
+	PORT_DIPSETTING(    0x00, "16 Medals" )
+	PORT_DIPNAME( 0x80, 0x80, DEF_STR( Unused ) )    PORT_DIPLOCATION("SW1:8")
+	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+	PORT_MODIFY("IN2")
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::line_r))
+INPUT_PORTS_END
+
 static INPUT_PORTS_START( shuriboy )
 	PORT_INCLUDE( konmedal )
 
@@ -966,6 +997,23 @@ void konmedal_state::ddboy(machine_config &config)
 	K051649(config, "k051649", 14.318181_MHz_XTAL / 4).add_route(ALL_OUTPUTS, "mono", 0.45);
 }
 
+void konmedal_state::kungfukd(machine_config &config)
+{
+	ddboy(config);
+	m_nvram->set_custom_handler(FUNC(konmedal_state::fuusenpn_nvram_init));
+
+	// TODO: derive layer priority and palette bank directly from the priority PROM (340a10.14g) for all GX-based sets
+	m_layer_colorbase[0] = 8;
+	m_layer_colorbase[1] = 0;
+	m_layer_colorbase[2] = 8;
+	m_layer_colorbase[3] = 8;
+
+	m_layer_order[0] = 0;
+	m_layer_order[1] = 1;
+	m_layer_order[2] = 3;
+	m_layer_order[3] = 2;
+}
+
 void konmedal_state::chusenoh(machine_config &config)
 {
 	ddboy(config);
@@ -1234,6 +1282,26 @@ ROM_START( ddboya )
 	ROM_LOAD( "342_a10.82s129.14g", 0x000300, 0x000100, CRC(1fa443f9) SHA1(84b0a36a4e49bf75bda1871bf52090ee5a75cd03) ) // P(riority?)
 ROM_END
 
+ROM_START( kungfukd )
+	ROM_REGION( 0x20000, "maincpu", 0 ) // main program
+	ROM_LOAD( "340_b02.4d", 0x000000, 0x020000, CRC(9d3d5a4a) SHA1(58b33b66ae4c559697e6792140062ac189374203) )
+
+	ROM_REGION( 0x80000, "k056832", 0 ) // tilemaps
+	ROM_LOAD32_BYTE( "340_a03.4f", 0x000002, 0x020000, CRC(32255977) SHA1(0bf0075689787003e55c8a8d0131cbe02abfd502) )
+	ROM_LOAD32_BYTE( "340_a04.4g", 0x000003, 0x020000, CRC(ca75939a) SHA1(fc4d1157203a1ffca822ad0b624c31cf51316e14) )
+	ROM_LOAD32_BYTE( "340_a05.4h", 0x000000, 0x020000, CRC(7762dd88) SHA1(e266503dc691c18a66a0df380aad1d5f3ce410d9) )
+	ROM_LOAD32_BYTE( "340_a06.4j", 0x000001, 0x020000, CRC(6f7a65ef) SHA1(0e91af0f15d95d8851ad04c0760090622fc544c4) )
+
+	ROM_REGION( 0x400, "proms", 0 )
+	ROM_LOAD( "340a07.13f", 0x000000, 0x000100, CRC(564aa494) SHA1(2502ad58770d754f3133e990cfa8d0b1d6de8879) ) // R
+	ROM_LOAD( "340a08.14f", 0x000100, 0x000100, CRC(0e6ad038) SHA1(b04789f2d51edb80b86df5acb85f8149c5c84ab4) ) // G
+	ROM_LOAD( "340a09.15f", 0x000200, 0x000100, CRC(4177117c) SHA1(85ac73368bb1f47823c53ee256f5c2d8e42a3ca5) ) // B
+	ROM_LOAD( "340a10.14g", 0x000300, 0x000100, CRC(8f13a215) SHA1(2f0e62f194f73c877f07a69ed2dd136fcd44cf9e) ) // Priority
+
+	ROM_REGION( 0x40000, "oki", 0 )
+	ROM_LOAD( "340_a01.8b", 0x000000, 0x040000, CRC(63355e23) SHA1(5738f90fc5eb71a490bb57cb0ebf4133981c5078) )
+ROM_END
+
 ROM_START( buttobi )
 	ROM_REGION( 0x20000, "maincpu", 0 ) /* main program */
 
@@ -1427,6 +1495,7 @@ GAME( 1993, shuriboy, 0,     shuriboy, shuriboy, konmedal_state, shuri_init,    
 GAME( 1993, fuusenpn, 0,     fuusenpn, fuusenpn, konmedal_state, fuusen_init,   ROT0, "Konami", "Fuusen Penta", MACHINE_SUPPORTS_SAVE )
 
 // Konami PWB 452574A boards (GX tilemaps)
+GAME( 1993, kungfukd, 0,     kungfukd, kungfukd, konmedal_state, empty_init,    ROT0, "Konami", "Kung Fu Kid", MACHINE_SUPPORTS_SAVE )
 GAME( 1994, buttobi,  0,     ddboy,    ddboy,    konmedal_state, buttobi_init,  ROT0, "Konami", "Buttobi Striker", MACHINE_IMPERFECT_GRAPHICS | MACHINE_SUPPORTS_SAVE )
 GAME( 1994, ddboy,    0,     ddboy,    ddboy,    konmedal_state, ddboy_init,    ROT0, "Konami", "Dam Dam Boy (on dedicated PCB)", MACHINE_IMPERFECT_GRAPHICS | MACHINE_SUPPORTS_SAVE )
 
