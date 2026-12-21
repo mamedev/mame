@@ -182,7 +182,6 @@ protected:
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
-	virtual void configure_oki_filters() ATTR_COLD;
 
 	TIMER_CALLBACK_MEMBER(sync_command);
 	TIMER_CALLBACK_MEMBER(irq_clear);
@@ -219,7 +218,8 @@ public:
 	williams_adpcm_a14732_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
 
 protected:
-	virtual void configure_oki_filters() override ATTR_COLD;
+	// device-level overrides
+	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 };
 
 
