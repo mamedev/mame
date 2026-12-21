@@ -1988,6 +1988,13 @@ void z80sio_channel::do_sioreg_wr1(uint8_t data)
 	// afterwards presents a condition that has not been reset yet
 	if ((data & WR1_EXT_INT_ENABLE) && m_ext_latched)
 		m_uart->trigger_interrupt(m_index, INT_EXTERNAL);
+
+	// the external/status interrupt request is gated by its enable bit, so a request that is
+	// still pending when it is disabled is withdrawn; it is presented again if the interrupt is
+	// re-enabled while the condition is still latched (ABCenix enables and immediately disables
+	// external/status interrupts on the ABC 1600 keyboard channel)
+	if (!(data & WR1_EXT_INT_ENABLE))
+		m_uart->clear_interrupt(m_index, INT_EXTERNAL);
 }
 
 void z80sio_channel::do_sioreg_wr2(uint8_t data)
