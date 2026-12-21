@@ -803,6 +803,8 @@ void qx10_state::qx10(machine_config &config)
 	m_ppi->out_pc_callback().set(FUNC(qx10_state::portc_w));
 
 	MC146818(config, m_rtc, 32.768_kHz_XTAL);
+	// the clock as TPM-III sets it up (register B 0Ah): BCD, 24 hours
+	m_rtc->set_24hrs(true);
 	m_rtc->irq().set(m_pic_s, FUNC(pic8259_device::ir2_w));
 	m_rtc->sqw().set(FUNC(qx10_state::sqw_out));
 
