@@ -91,7 +91,7 @@ public:
 		m_kbd(*this, "kbd"),
 		m_centronics(*this, "centronics"),
 		m_bus(*this, "bus"),
-		m_video_slot(*this, "video"),
+		m_video_slot(*this, "videocard"),
 		m_speaker(*this, "speaker"),
 		m_maincpu(*this, "maincpu"),
 		m_screen(*this, "screen"),
