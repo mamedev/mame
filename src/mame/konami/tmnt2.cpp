@@ -27,9 +27,6 @@ Notes:
   trick to disable sprites by simply not triggering OBJDMA.
 
 TODO:
-- glfgreat: putting to MAX power on green has been reported to make the game
-  detect a bunker/rough/water hazard; needs retesting with the ball marker
-  latch.
 - prmrsocr: when the field rotates before the penalty kicks, parts of the
   053936 tilemap that shouldn't be seen are visible. Maybe the tilemap ROM is
   banked, or there are controls to clip the visible region (registers 0x06 and
@@ -344,8 +341,8 @@ private:
 	TILE_GET_INFO_MEMBER(glfgreat_get_roz_tile_info);
 	K053244_CB_MEMBER(glfgreat_sprite_callback);
 
-	uint32_t screen_update_glfgreat(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
-	void update_ball_latch(screen_device &screen, const rectangle &cliprect);
+	void find_ball_marker(int state);
+	TIMER_CALLBACK_MEMBER(update_ball_latch);
 
 	void glfgreat_audio_map(address_map &map) ATTR_COLD;
 	void glfgreat_main_map(address_map &map) ATTR_COLD;
@@ -360,6 +357,7 @@ private:
 	bitmap_ind16 m_hit_obj_bitmap;
 	bitmap_ind16 m_hit_roz_bitmap;
 	bitmap_ind8 m_hit_pri_bitmap;
+	emu_timer *m_ball_latch_timer = nullptr;
 	bool m_hit_pass = false;
 	uint8_t m_ball_latch = 0;
 };
@@ -865,6 +863,8 @@ void glfgreat_state::video_start()
 	m_screen->register_screen_bitmap(m_hit_roz_bitmap);
 	m_screen->register_screen_bitmap(m_hit_pri_bitmap);
 
+	m_ball_latch_timer = timer_alloc(FUNC(glfgreat_state::update_ball_latch), this);
+
 	save_item(NAME(m_ball_latch));
 }
 
@@ -1159,37 +1159,44 @@ K053244_CB_MEMBER(glfgreat_state::glfgreat_sprite_callback)
 	}
 }
 
-void glfgreat_state::update_ball_latch(screen_device &screen, const rectangle &cliprect)
+void glfgreat_state::find_ball_marker(int state)
 {
-	// raw roz layer
-	m_hit_roz_bitmap.fill(0, cliprect);
-	m_k053936->zoom_draw(screen, m_hit_roz_bitmap, cliprect, m_roz_tilemap, TILEMAP_DRAW_OPAQUE, 0, 1);
+	// sprites are already buffered when the visible area starts
+	if (state)
+		return;
 
 	// raw sprites
-	m_hit_obj_bitmap.fill(0, cliprect);
-	m_hit_pri_bitmap.fill(0, cliprect);
+	rectangle const &visarea = m_screen->visible_area();
+	m_hit_obj_bitmap.fill(0, visarea);
+	m_hit_pri_bitmap.fill(0, visarea);
 	m_hit_pass = true;
-	m_k053245->sprites_draw(m_hit_obj_bitmap, cliprect, m_hit_pri_bitmap);
+	m_k053245->sprites_draw(m_hit_obj_bitmap, visarea, m_hit_pri_bitmap);
 	m_hit_pass = false;
 
 	// last marker pixel in raster order wins
-	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
+	for (int y = visarea.bottom(); y >= visarea.top(); y--)
 	{
 		uint16_t const *const obj = &m_hit_obj_bitmap.pix(y);
-		uint16_t const *const roz = &m_hit_roz_bitmap.pix(y);
-		for (int x = cliprect.left(); x <= cliprect.right(); x++)
+		for (int x = visarea.right(); x >= visarea.left(); x--)
 		{
 			if ((obj[x] & 0x1fe) == 0x1fe)
-				m_ball_latch = roz[x] & 0xff;
+			{
+				m_ball_latch_timer->adjust(m_screen->time_until_pos(y, x), (y << 16) | x);
+				return;
+			}
 		}
 	}
 }
 
-uint32_t glfgreat_state::screen_update_glfgreat(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
+TIMER_CALLBACK_MEMBER(glfgreat_state::update_ball_latch)
 {
-	tmnt2_roz_base_state::screen_update(screen, bitmap, cliprect);
-	update_ball_latch(screen, cliprect);
-	return 0;
+	// raw roz pixel, sampled when the beam reaches the marker
+	int const x = param & 0xffff;
+	int const y = param >> 16;
+	rectangle const pixel(x, x, y, y);
+	m_hit_roz_bitmap.fill(0, pixel);
+	m_k053936->zoom_draw(*m_screen, m_hit_roz_bitmap, pixel, m_roz_tilemap, TILEMAP_DRAW_OPAQUE, 0, 1);
+	m_ball_latch = m_hit_roz_bitmap.pix(y, x) & 0xff;
 }
 
 uint32_t tmnt2_roz_base_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
@@ -2617,7 +2624,8 @@ void glfgreat_state::glfgreat(machine_config &config)
 	/* video hardware */
 	SCREEN(config, m_screen);
 	m_screen->set_raw(24_MHz_XTAL / 4, 384, 0+16, 320-16, 264, 16, 240);
-	m_screen->set_screen_update(FUNC(glfgreat_state::screen_update_glfgreat));
+	m_screen->set_screen_update(FUNC(glfgreat_state::screen_update));
+	m_screen->screen_vblank().set(FUNC(glfgreat_state::find_ball_marker));
 	m_screen->set_palette(m_palette);
 
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_glfgreat);
