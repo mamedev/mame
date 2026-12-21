@@ -42,9 +42,9 @@
     identical, so there's probably additional bank switching logic to match.
     All display a charming "DO NOT TOUCH ME" message while programming. :)
 
-    The same bank switching also seems to affect external memory, but I'm
-    not sure how the smaller SRAM is mapped. Some external memory locations
-    are used for other tasks, like communicating with the DSP.
+    The 8051's SRAM has its first 32K at 0x0000 and any of its four 32K
+    pages at 0x8000, selected by P5 bits 5:4 (the firmware only uses pages
+    1-3 there). The DSP host port is at 0x0400.
 
     The initial DSP program and data upload routine is at 0x1FAA. After
     setting up the bus, it churns out all the 24-bit words in banks 3-6
@@ -96,11 +96,12 @@ protected:
 		driver_device(mconfig, type, tag),
 		m_maincpu(*this, "maincpu"),
 		m_an_select(0),
-		m_banked_ram(*this, "banked_ram", 4 * 0x8000, ENDIANNESS_LITTLE),
-		m_banked_nvram(*this, "banked_nvram"),
+		m_ram(*this, "ram", 0x20000, ENDIANNESS_LITTLE),
+		m_nvram(*this, "nvram"),
 		m_lcdc(*this, "lcdc"),
 		m_dsp(*this, "dsp"),
 		m_rombank(*this, "rombank"),
+		m_fixedram(*this, "fixedram"),
 		m_rambank(*this, "rambank"),
 		m_row(*this, "ROW%u", 0U),
 		m_leds(*this, "leds"),
@@ -126,11 +127,12 @@ protected:
 	u8 m_an_select;
 
 private:
-	memory_share_creator<u8> m_banked_ram;
-	required_device<nvram_device> m_banked_nvram;
+	memory_share_creator<u8> m_ram;
+	required_device<nvram_device> m_nvram;
 	required_device<hd44780_device> m_lcdc;
 	required_device<dsp563xx_device> m_dsp;
 	required_memory_bank m_rombank;
+	required_memory_bank m_fixedram;
 	required_memory_bank m_rambank;
 	required_ioport_array<8> m_row;
 	required_device<pwm_display_device> m_leds;
@@ -211,8 +213,9 @@ void acvirus_state::machine_start()
 	m_rombank->configure_entries(0, 16, memregion("maincpu")->base(), 0x8000);
 	m_rombank->set_entry(3);
 
-	m_rambank->configure_entries(0, 4, m_banked_ram, 0x8000);
-	m_banked_nvram->set_base(&m_banked_ram[0], m_banked_ram.bytes());
+	m_nvram->set_base(&m_ram[0], m_ram.bytes());
+	m_fixedram->set_base(&m_ram[0]);
+	m_rambank->configure_entries(0, 4, m_ram, 0x8000);
 	m_rambank->set_entry(0);
 
 	save_item(NAME(m_scan));
@@ -322,7 +325,7 @@ void acvirus_state::prog_map(address_map &map)
 
 void acvirus_state::data_map(address_map &map)
 {
-	map(0x0000, 0x7fff).ram().share("nvram");
+	map(0x0000, 0x7fff).bankrw(m_fixedram); // first 32K of the 128K SRAM
 	map(0x0400, 0x0407).rw(m_dsp, FUNC(dsp563xx_device::hi08_r), FUNC(dsp563xx_device::hi08_w));
 	map(0x8000, 0xffff).bankrw(m_rambank);
 }
@@ -368,9 +371,7 @@ void acvirus_state::virus_common(machine_config &config)
 	auto &mdout(MIDI_PORT(config, "mdout"));
 	midiout_slot(mdout);
 
-	// battery-backed SRAM
-	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
-	NVRAM(config, m_banked_nvram, nvram_device::DEFAULT_ALL_0);
+	NVRAM(config, m_nvram, nvram_device::DEFAULT_ALL_0); // battery-backed SRAM
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &acvirus_state::prog_map);
 	m_maincpu->set_addrmap(AS_DATA, &acvirus_state::data_map);
