@@ -1458,6 +1458,7 @@ inline void cosmac_device::execute_instruction()
 	}
 	else
 	{
+		debugger_wait_hook();
 		m_exec_cycle = 1;
 	}
 }
