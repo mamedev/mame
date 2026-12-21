@@ -95,7 +95,8 @@ protected:
 	virtual void device_start() override ATTR_COLD;
 
 private:
-	void select_chr_ram(uint8_t data);
+	uint8_t chr_bank(int slot) const;
+	void select_chr_ram(uint8_t bank);
 
 	uint8_t m_chr_ram_page[8];	// 1 KiB CHR slots currently mapped to CHR-RAM
 	uint8_t m_ram_start;		// first CHR bank mapped to CHR-RAM

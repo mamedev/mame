@@ -203,7 +203,7 @@ void nes_waixing_e_device::device_start()
 void nes_waixing_e_device::pcb_reset()
 {
 	// the GAL powers on with CHR-RAM at banks $28-$2B
-	select_chr_ram(0x82);
+	select_chr_ram(0x80);
 	nes_waixing_a_device::pcb_reset();
 }
 
@@ -475,7 +475,8 @@ void nes_waixing_d_device::chr_cb(int start, int bank, int source)
  $5000-$5FFF in addition to WRAM at $6000-$6FFF
 
  MMC3 clone with a GAL that maps 2 or 4 KiB of CHR-RAM in
- place of some CHR-ROM banks, selected by writing to CHR-ROM.
+ place of some CHR-ROM banks, selected by the number of the
+ CHR-ROM bank that the PPU writes to.
  The common Captain Tsubasa Vol. II dumps are hacked to use
  a fixed setting, and do not work.
 
@@ -496,18 +497,18 @@ void nes_waixing_e_device::chr_cb(int start, int bank, int source)
 }
 
 // the GAL decodes the value written to CHR-ROM
-void nes_waixing_e_device::select_chr_ram(uint8_t data)
+void nes_waixing_e_device::select_chr_ram(uint8_t bank)
 {
-	if (!BIT(data, 7))
+	if (!BIT(bank, 7))
 		return;
 
 	// ROM only: empty range
 	m_ram_start = 0xff;
 	m_ram_end = 0x00;
-	if (BIT(data, 4))
+	if (BIT(bank, 4))
 		return;
 
-	switch (data & 0xca)
+	switch (bank & 0xca)
 	{
 		case 0x80: m_ram_start = 0x28; m_ram_end = 0x2b; break;
 		case 0x82: m_ram_start = 0x00; m_ram_end = 0x03; break;
@@ -520,13 +521,22 @@ void nes_waixing_e_device::select_chr_ram(uint8_t data)
 	}
 }
 
+
+uint8_t nes_waixing_e_device::chr_bank(int slot) const
+{
+	int const reg = slot ^ ((m_latch & 0x80) >> 5);
+	uint8_t const bank = (reg < 4) ? ((m_mmc_vrom_bank[reg >> 1] & ~0x01) | (reg & 0x01)) : m_mmc_vrom_bank[reg - 2];
+	return m_chr_base | (bank & m_chr_mask);
+}
+
+// a write to a CHR-ROM bank selects the CHR-RAM banks from the number of that bank
 void nes_waixing_e_device::chr_w(offs_t offset, uint8_t data)
 {
 	if (m_chr_ram_page[BIT(offset, 10, 3)])
 		nes_waixing_a_device::chr_w(offset, data);
 	else
 	{
-		select_chr_ram(data);
+		select_chr_ram(chr_bank(BIT(offset, 10, 3)));
 		set_chr(m_chr_source, m_chr_base, m_chr_mask);
 	}
 }

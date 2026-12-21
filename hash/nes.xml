@@ -56671,7 +56671,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		</part>
 	</software>
 
-	<software name="sanshilj" supported="partial">
+	<software name="sanshilj">
 		<description>San Shi Liu Ji (China)</description>
 		<year>19??</year>
 		<publisher>Waixing</publisher>
@@ -56689,6 +56689,10 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			</dataarea>
 			<dataarea name="prg" size="262144">
 				<rom name="san shi liu ji (as).prg" size="262144" crc="032d7c8e" sha1="8a9fcc723019916996d3a4accfbe116ef3962023" offset="00000" status="baddump" />
+			</dataarea>
+			<!-- 8k WRAM on cartridge, battery backed up -->
+			<dataarea name="bwram" size="8192">
+				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
 			</dataarea>
 		</part>
 	</software>
@@ -60325,6 +60329,10 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
+			<!-- 8k WRAM on cartridge, battery backed up -->
+			<dataarea name="bwram" size="8192">
+				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
+			</dataarea>
 		</part>
 	</software>
 
@@ -62317,97 +62325,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		</part>
 	</software>
 
-	<software name="tszya" cloneof="ctsuba2" supported="partial">
-		<description>Tian Shi Zhi Yi (China, alt)</description>
-		<year>19??</year>
-		<publisher>Waixing</publisher>
-		<info name="alt_title" value="天使之翼"/>
-		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_e" />
-			<feature name="pcb" value="WAIXING-E" />
-			<dataarea name="chr" size="262144">
-				<rom name="captain tsubasa vol. ii - super striker (ch) [a1].chr" size="262144" crc="1253977f" sha1="9bd0394162d21e37b5e700f67f6888453edbc304" offset="00000" status="baddump" />
-			</dataarea>
-			<dataarea name="prg" size="524288">
-				<rom name="captain tsubasa vol. ii - super striker (ch) [a1].prg" size="524288" crc="e2b43a70" sha1="5d68a7c5f3053f052fa9acab1ce3fe181da4c6ba" offset="00000" status="baddump" />
-			</dataarea>
-			<!-- 8k VRAM on cartridge -->
-			<dataarea name="vram" size="8192" />
-			<!-- 8k WRAM on cartridge, battery backed up -->
-			<dataarea name="bwram" size="8192">
-				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
-			</dataarea>
-		</part>
-	</software>
-
-	<software name="tszyb" cloneof="ctsuba2" supported="partial">
-		<description>Tian Shi Zhi Yi (China, alt 2)</description>
-		<year>19??</year>
-		<publisher>Waixing</publisher>
-		<info name="alt_title" value="天使之翼"/>
-		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_e" />
-			<feature name="pcb" value="WAIXING-E" />
-			<dataarea name="chr" size="262144">
-				<rom name="captain tsubasa vol. ii - super striker (ch) [a2].chr" size="262144" crc="1253977f" sha1="9bd0394162d21e37b5e700f67f6888453edbc304" offset="00000" status="baddump" />
-			</dataarea>
-			<dataarea name="prg" size="524288">
-				<rom name="captain tsubasa vol. ii - super striker (ch) [a2].prg" size="524288" crc="3f3036d7" sha1="2b053e07fc9030355e73994bb3d8d4b6b05535fc" offset="00000" status="baddump" />
-			</dataarea>
-			<!-- 8k VRAM on cartridge -->
-			<dataarea name="vram" size="8192" />
-			<!-- 8k WRAM on cartridge, battery backed up -->
-			<dataarea name="bwram" size="8192">
-				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
-			</dataarea>
-		</part>
-	</software>
-
-	<software name="tszyc" cloneof="ctsuba2">
-		<description>Tian Shi Zhi Yi (China, alt 3)</description>
-		<year>19??</year>
-		<publisher>Waixing</publisher>
-		<info name="serial" value="ES-1095?"/>
-		<info name="alt_title" value="天使之翼"/>
-		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_e" />
-			<feature name="pcb" value="WAIXING-E" />
-			<dataarea name="chr" size="262144">
-				<rom name="[es-1095] tian shi zhi yi (c) (a).chr" size="262144" crc="8bba0d40" sha1="7ef1463a62841b27f6d4446659f5bb4e5aa64d0c" offset="00000" status="baddump" />
-			</dataarea>
-			<dataarea name="prg" size="524288">
-				<rom name="[es-1095] tian shi zhi yi (c) (a).prg" size="524288" crc="06f2ecf4" sha1="7bf4171d33e4c760bc2669e6cb932ea20743a010" offset="00000" status="baddump" />
-			</dataarea>
-			<!-- 8k VRAM on cartridge -->
-			<dataarea name="vram" size="8192" />
-		</part>
-	</software>
-
-	<software name="tszy" cloneof="ctsuba2" supported="partial">
-		<description>Tian Shi Zhi Yi (China)</description>
-		<year>19??</year>
-		<publisher>Waixing</publisher>
-		<info name="alt_title" value="天使之翼"/>
-		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_e" />
-			<feature name="pcb" value="WAIXING-E" />
-			<dataarea name="chr" size="262144">
-				<rom name="captain tsubasa vol. ii - super striker (ch).chr" size="262144" crc="1253977f" sha1="9bd0394162d21e37b5e700f67f6888453edbc304" offset="00000" status="baddump" />
-			</dataarea>
-			<dataarea name="prg" size="524288">
-				<rom name="captain tsubasa vol. ii - super striker (ch).prg" size="524288" crc="c69233dc" sha1="baeff77afe81a3b1179091e83ae430d830cc0696" offset="00000" status="baddump" />
-			</dataarea>
-			<!-- 8k VRAM on cartridge -->
-			<dataarea name="vram" size="8192" />
-			<!-- 8k WRAM on cartridge, battery backed up -->
-			<dataarea name="bwram" size="8192">
-				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
-			</dataarea>
-		</part>
-	</software>
-
 <!-- These "Alt 4" dumps come from tszone_fc, so they can be probably trusted as unaltered dumps from real carts! -->
-	<software name="tszyd" cloneof="ctsuba2" supported="partial">
+	<software name="tszyd" cloneof="ctsuba2">
 		<description>Tian Shi Zhi Yi (China, alt 4)</description>
 		<year>19??</year>
 		<publisher>Waixing</publisher>
@@ -62421,54 +62340,6 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 			</dataarea>
 			<dataarea name="prg" size="524288">
 				<rom name="[es-1095] tian shi zhi yi (c).prg" size="524288" crc="d918e6ac" sha1="8a5f12bbf08eb956d954dc07651c8003a5b6e3e7" offset="00000" status="baddump" />
-			</dataarea>
-			<!-- 8k VRAM on cartridge -->
-			<dataarea name="vram" size="8192" />
-			<!-- 8k WRAM on cartridge, battery backed up -->
-			<dataarea name="bwram" size="8192">
-				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
-			</dataarea>
-		</part>
-	</software>
-
-	<software name="tszye" cloneof="ctsuba2">
-		<description>Tian Shi Zhi Yi (China, alt 4 fixed?)</description>
-		<year>19??</year>
-		<publisher>Waixing</publisher>
-		<info name="serial" value="ES-1095?"/>
-		<info name="alt_title" value="天使之翼"/>
-		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_e" />
-			<feature name="pcb" value="WAIXING-E" />    <!-- probably wrong -->
-			<dataarea name="chr" size="262144">
-				<rom name="[es-1095] tian shi zhi yi (c) (fix).chr" size="262144" crc="d143c644" sha1="28fa0442cbbd053e242f98ef9e343452b00f9047" offset="00000" status="baddump" />
-			</dataarea>
-			<dataarea name="prg" size="524288">
-				<rom name="[es-1095] tian shi zhi yi (c) (fix).prg" size="524288" crc="810b5274" sha1="5408aef702887b293afb00dea5a82d44c6511190" offset="00000" status="baddump" />
-			</dataarea>
-			<!-- 8k VRAM on cartridge -->
-			<dataarea name="vram" size="8192" />
-			<!-- 8k WRAM on cartridge, battery backed up -->
-			<dataarea name="bwram" size="8192">
-				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
-			</dataarea>
-		</part>
-	</software>
-
-	<software name="tszy2" cloneof="ctsuba2" supported="partial">
-		<description>Tian Shi Zhi Yi II (China)</description>
-		<year>19??</year>
-		<publisher>Waixing</publisher>
-		<info name="serial" value="ES-1095?"/>
-		<info name="alt_title" value="天使之翼Ⅱ"/>
-		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_e" />
-			<feature name="pcb" value="WAIXING-E" />
-			<dataarea name="chr" size="262144">
-				<rom name="[es-1095] tian shi zhi yi ii (c).chr" size="262144" crc="d143c644" sha1="28fa0442cbbd053e242f98ef9e343452b00f9047" offset="00000" status="baddump" />
-			</dataarea>
-			<dataarea name="prg" size="524288">
-				<rom name="[es-1095] tian shi zhi yi ii (c).prg" size="524288" crc="1a13ba25" sha1="b7256ad224f696eccf78423cd67ef9c1c1cfa72f" offset="00000" status="baddump" />
 			</dataarea>
 			<!-- 8k VRAM on cartridge -->
 			<dataarea name="vram" size="8192" />
@@ -62580,31 +62451,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		</part>
 	</software>
 
-	<software name="zqxja" cloneof="ctsuba2">
-		<description>Zu Qiu Xiao Jiang (China, fixed)</description>
-		<year>19??</year>
-		<publisher>Waixing</publisher>
-		<info name="serial" value="ES-1095?"/>
-		<info name="alt_title" value="足球小将"/>
-		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_e" />
-			<feature name="pcb" value="WAIXING-E" />
-			<dataarea name="chr" size="262144">
-				<rom name="zu qiu xiao jiang (ch) [f1].chr" size="262144" crc="69ffbfbb" sha1="8b983bdce0dc934773045775e34008f8d9e62969" offset="00000" status="baddump" />
-			</dataarea>
-			<dataarea name="prg" size="524288">
-				<rom name="zu qiu xiao jiang (ch) [f1].prg" size="524288" crc="ae185a13" sha1="ca363262cfaf098a33a17ea2a64f9a1fc709af59" offset="00000" status="baddump" />
-			</dataarea>
-			<!-- 8k VRAM on cartridge -->
-			<dataarea name="vram" size="8192" />
-			<!-- 8k WRAM on cartridge, battery backed up -->
-			<dataarea name="bwram" size="8192">
-				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
-			</dataarea>
-		</part>
-	</software>
-
-	<software name="zqxj" cloneof="ctsuba2" supported="no">
+	<software name="zqxj" cloneof="ctsuba2">
 		<description>Zu Qiu Xiao Jiang (China)</description>
 		<year>19??</year>
 		<publisher>Waixing</publisher>
@@ -63243,6 +63090,168 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		</part>
 	</software>
 
+<!-- These are currently under review. Hypothesis is that they have been hacked to run on emulators with incomplete FS-303 implementation. If confirmed, we will remove them.  -->
+
+	<software name="zqxja" cloneof="ctsuba2" supported="partial">
+		<description>Zu Qiu Xiao Jiang (China, fixed)</description>
+		<year>19??</year>
+		<publisher>Waixing</publisher>
+		<info name="serial" value="ES-1095?"/>
+		<info name="alt_title" value="足球小将"/>
+		<part name="cart" interface="nes_cart">
+			<feature name="slot" value="waixing_e" />
+			<feature name="pcb" value="WAIXING-E" />
+			<dataarea name="chr" size="262144">
+				<rom name="zu qiu xiao jiang (ch) [f1].chr" size="262144" crc="69ffbfbb" sha1="8b983bdce0dc934773045775e34008f8d9e62969" offset="00000" status="baddump" />
+			</dataarea>
+			<dataarea name="prg" size="524288">
+				<rom name="zu qiu xiao jiang (ch) [f1].prg" size="524288" crc="ae185a13" sha1="ca363262cfaf098a33a17ea2a64f9a1fc709af59" offset="00000" status="baddump" />
+			</dataarea>
+			<!-- 8k VRAM on cartridge -->
+			<dataarea name="vram" size="8192" />
+			<!-- 8k WRAM on cartridge, battery backed up -->
+			<dataarea name="bwram" size="8192">
+				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tszya" cloneof="ctsuba2" supported="partial">
+		<description>Tian Shi Zhi Yi (China, alt)</description>
+		<year>19??</year>
+		<publisher>Waixing</publisher>
+		<info name="alt_title" value="天使之翼"/>
+		<part name="cart" interface="nes_cart">
+			<feature name="slot" value="waixing_e" />
+			<feature name="pcb" value="WAIXING-E" />
+			<dataarea name="chr" size="262144">
+				<rom name="captain tsubasa vol. ii - super striker (ch) [a1].chr" size="262144" crc="1253977f" sha1="9bd0394162d21e37b5e700f67f6888453edbc304" offset="00000" status="baddump" />
+			</dataarea>
+			<dataarea name="prg" size="524288">
+				<rom name="captain tsubasa vol. ii - super striker (ch) [a1].prg" size="524288" crc="e2b43a70" sha1="5d68a7c5f3053f052fa9acab1ce3fe181da4c6ba" offset="00000" status="baddump" />
+			</dataarea>
+			<!-- 8k VRAM on cartridge -->
+			<dataarea name="vram" size="8192" />
+			<!-- 8k WRAM on cartridge, battery backed up -->
+			<dataarea name="bwram" size="8192">
+				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tszyb" cloneof="ctsuba2" supported="partial">
+		<description>Tian Shi Zhi Yi (China, alt 2)</description>
+		<year>19??</year>
+		<publisher>Waixing</publisher>
+		<info name="alt_title" value="天使之翼"/>
+		<part name="cart" interface="nes_cart">
+			<feature name="slot" value="waixing_e" />
+			<feature name="pcb" value="WAIXING-E" />
+			<dataarea name="chr" size="262144">
+				<rom name="captain tsubasa vol. ii - super striker (ch) [a2].chr" size="262144" crc="1253977f" sha1="9bd0394162d21e37b5e700f67f6888453edbc304" offset="00000" status="baddump" />
+			</dataarea>
+			<dataarea name="prg" size="524288">
+				<rom name="captain tsubasa vol. ii - super striker (ch) [a2].prg" size="524288" crc="3f3036d7" sha1="2b053e07fc9030355e73994bb3d8d4b6b05535fc" offset="00000" status="baddump" />
+			</dataarea>
+			<!-- 8k VRAM on cartridge -->
+			<dataarea name="vram" size="8192" />
+			<!-- 8k WRAM on cartridge, battery backed up -->
+			<dataarea name="bwram" size="8192">
+				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tszyc" cloneof="ctsuba2" supported="partial">
+		<description>Tian Shi Zhi Yi (China, alt 3)</description>
+		<year>19??</year>
+		<publisher>Waixing</publisher>
+		<info name="serial" value="ES-1095?"/>
+		<info name="alt_title" value="天使之翼"/>
+		<part name="cart" interface="nes_cart">
+			<feature name="slot" value="waixing_e" />
+			<feature name="pcb" value="WAIXING-E" />
+			<dataarea name="chr" size="262144">
+				<rom name="[es-1095] tian shi zhi yi (c) (a).chr" size="262144" crc="8bba0d40" sha1="7ef1463a62841b27f6d4446659f5bb4e5aa64d0c" offset="00000" status="baddump" />
+			</dataarea>
+			<dataarea name="prg" size="524288">
+				<rom name="[es-1095] tian shi zhi yi (c) (a).prg" size="524288" crc="06f2ecf4" sha1="7bf4171d33e4c760bc2669e6cb932ea20743a010" offset="00000" status="baddump" />
+			</dataarea>
+			<!-- 8k VRAM on cartridge -->
+			<dataarea name="vram" size="8192" />
+		</part>
+	</software>
+
+	<software name="tszy" cloneof="ctsuba2" supported="partial">
+		<description>Tian Shi Zhi Yi (China)</description>
+		<year>19??</year>
+		<publisher>Waixing</publisher>
+		<info name="alt_title" value="天使之翼"/>
+		<part name="cart" interface="nes_cart">
+			<feature name="slot" value="waixing_e" />
+			<feature name="pcb" value="WAIXING-E" />
+			<dataarea name="chr" size="262144">
+				<rom name="captain tsubasa vol. ii - super striker (ch).chr" size="262144" crc="1253977f" sha1="9bd0394162d21e37b5e700f67f6888453edbc304" offset="00000" status="baddump" />
+			</dataarea>
+			<dataarea name="prg" size="524288">
+				<rom name="captain tsubasa vol. ii - super striker (ch).prg" size="524288" crc="c69233dc" sha1="baeff77afe81a3b1179091e83ae430d830cc0696" offset="00000" status="baddump" />
+			</dataarea>
+			<!-- 8k VRAM on cartridge -->
+			<dataarea name="vram" size="8192" />
+			<!-- 8k WRAM on cartridge, battery backed up -->
+			<dataarea name="bwram" size="8192">
+				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tszye" cloneof="ctsuba2" supported="partial">
+		<description>Tian Shi Zhi Yi (China, alt 4 fixed?)</description>
+		<year>19??</year>
+		<publisher>Waixing</publisher>
+		<info name="serial" value="ES-1095?"/>
+		<info name="alt_title" value="天使之翼"/>
+		<part name="cart" interface="nes_cart">
+			<feature name="slot" value="waixing_e" />
+			<feature name="pcb" value="WAIXING-E" />    <!-- probably wrong -->
+			<dataarea name="chr" size="262144">
+				<rom name="[es-1095] tian shi zhi yi (c) (fix).chr" size="262144" crc="d143c644" sha1="28fa0442cbbd053e242f98ef9e343452b00f9047" offset="00000" status="baddump" />
+			</dataarea>
+			<dataarea name="prg" size="524288">
+				<rom name="[es-1095] tian shi zhi yi (c) (fix).prg" size="524288" crc="810b5274" sha1="5408aef702887b293afb00dea5a82d44c6511190" offset="00000" status="baddump" />
+			</dataarea>
+			<!-- 8k VRAM on cartridge -->
+			<dataarea name="vram" size="8192" />
+			<!-- 8k WRAM on cartridge, battery backed up -->
+			<dataarea name="bwram" size="8192">
+				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="tszy2" cloneof="ctsuba2" supported="partial">
+		<description>Tian Shi Zhi Yi II (China)</description>
+		<year>19??</year>
+		<publisher>Waixing</publisher>
+		<info name="serial" value="ES-1095?"/>
+		<info name="alt_title" value="天使之翼Ⅱ"/>
+		<part name="cart" interface="nes_cart">
+			<feature name="slot" value="waixing_e" />
+			<feature name="pcb" value="WAIXING-E" />
+			<dataarea name="chr" size="262144">
+				<rom name="[es-1095] tian shi zhi yi ii (c).chr" size="262144" crc="d143c644" sha1="28fa0442cbbd053e242f98ef9e343452b00f9047" offset="00000" status="baddump" />
+			</dataarea>
+			<dataarea name="prg" size="524288">
+				<rom name="[es-1095] tian shi zhi yi ii (c).prg" size="524288" crc="1a13ba25" sha1="b7256ad224f696eccf78423cd67ef9c1c1cfa72f" offset="00000" status="baddump" />
+			</dataarea>
+			<!-- 8k VRAM on cartridge -->
+			<dataarea name="vram" size="8192" />
+			<!-- 8k WRAM on cartridge, battery backed up -->
+			<dataarea name="bwram" size="8192">
+				<rom value="0x00" size="8192" offset="0" loadflag="fill" />
+			</dataarea>
+		</part>
+	</software>
 
 
 <!-- The following images have been probably ripped from multicarts / educational computers or hacked to run on different mappers -->
