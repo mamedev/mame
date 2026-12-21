@@ -7,6 +7,17 @@
     10-Bit Serial I/O A/D Converters with Analog Multiplexer and
     Track/hold Function
 
+    DI is latched on the rising edges of the serial clock (CLK here): the
+    multiplexer address (A2, A1, A0), then the output format bit (not
+    emulated: left-justified, 10 bits MSB first). DO shifts out the result
+    of the previous conversion, the next bit on each falling edge. The
+    conversion starts 4.5 clocks after the fourth rising edge, once the
+    channel has been sampled, and takes 41 periods of the conversion clock
+    (the device clock), during which SARS is high; when SARS goes low, the
+    result is in the output register and its MSB on DO, and the next frame
+    starts. While CS is high, CLK is ignored; CS going low starts a frame
+    (drivers that leave CS low synchronise on SARS).
+
 ***************************************************************************/
 
 #include "emu.h"
@@ -24,7 +35,8 @@ adc1038_device::adc1038_device(const machine_config &mconfig, const char *tag, d
 	, m_data_out(0)
 	, m_adc_data(0)
 	, m_sars(0)
-	, m_gticlub_hack(false)
+	, m_cs(0)
+	, m_conversion_timer(nullptr)
 	, m_input_cb(*this)
 {
 }
@@ -36,6 +48,7 @@ adc1038_device::adc1038_device(const machine_config &mconfig, const char *tag, d
 void adc1038_device::device_start()
 {
 	m_input_cb.resolve();
+	m_conversion_timer = timer_alloc(FUNC(adc1038_device::conversion_done), this);
 
 	save_item(NAME(m_cycle));
 	save_item(NAME(m_clk));
@@ -44,6 +57,7 @@ void adc1038_device::device_start()
 	save_item(NAME(m_data_out));
 	save_item(NAME(m_adc_data));
 	save_item(NAME(m_sars));
+	save_item(NAME(m_cs));
 }
 
 //-------------------------------------------------
@@ -52,13 +66,13 @@ void adc1038_device::device_start()
 
 void adc1038_device::device_reset()
 {
+	// CLK, DI and CS are inputs: they keep their levels
 	m_cycle = 0;
-	m_clk = 0;
 	m_adr = 0;
-	m_data_in = 0;
 	m_data_out = 0;
 	m_adc_data = 0;
-	m_sars = 1;
+	m_sars = 0;
+	m_conversion_timer->adjust(attotime::never);
 }
 
 /*****************************************************************************
@@ -67,11 +81,12 @@ void adc1038_device::device_reset()
 
 int adc1038_device::do_read()
 {
-	m_data_out = (m_adc_data & 0x200) ? 1 : 0;
-	m_adc_data <<= 1;
-
-	//printf("ADC DO\n");
 	return m_data_out;
+}
+
+int adc1038_device::sars_read()
+{
+	return m_sars;
 }
 
 void adc1038_device::di_write(int state)
@@ -81,49 +96,47 @@ void adc1038_device::di_write(int state)
 
 void adc1038_device::clk_write(int state)
 {
-	// GTI Club doesn't sync on SARS
-	if (m_gticlub_hack)
+	// while not selected, the clock is ignored
+	if (!m_cs)
 	{
-		if (m_clk == 0 && state == 0)
+		if (state && !m_clk)
 		{
-			m_cycle = 0;
-
-			/* notice that m_adr is always < 7! */
-			m_adc_data = m_input_cb(m_adr);
+			// the multiplexer address on the first three rising edges
+			if (m_cycle < 3)
+				m_adr = (m_cycle == 0) ? (m_data_in << 2) : (m_adr | (m_data_in << (2 - m_cycle)));
+			m_cycle++;
 		}
-	}
-
-	if (state == 1)
-	{
-		//printf("ADC CLK, DI = %d, cycle = %d\n", m_data_in, m_cycle);
-
-		if (m_cycle == 0)            // A2
+		else if (!state && m_clk)
 		{
-			m_adr = 0;
-			m_adr |= (m_data_in << 2);
-		}
-		else if (m_cycle == 1)   // A1
-		{
-			m_adr |= (m_data_in << 1);
-		}
-		else if (m_cycle == 2)   // A0
-		{
-			m_adr |= (m_data_in << 0);
-		}
+			// the next bit of the result on the falling edges
+			m_adc_data <<= 1;
+			m_data_out = BIT(m_adc_data, 9);
 
-		m_cycle++;
+			// 4.5 clocks after the fourth rising edge: the conversion starts
+			if ((m_cycle == 8) && !m_sars)
+			{
+				m_sars = 1;
+				m_conversion_timer->adjust(clocks_to_attotime(41));
+			}
+		}
 	}
 
 	m_clk = state;
 }
 
-int adc1038_device::sars_read()
+void adc1038_device::cs_write(int state)
 {
-	m_cycle = 0;
+	// selected: a frame starts
+	if (m_cs && !state)
+		m_cycle = 0;
+	m_cs = state ? 1 : 0;
+}
 
-	/* notice that m_adr is always < 7! */
+TIMER_CALLBACK_MEMBER(adc1038_device::conversion_done)
+{
+	// the result in the output register, the next frame starts
 	m_adc_data = m_input_cb(m_adr);
-
-	m_sars ^= 1;
-	return m_sars;
+	m_data_out = BIT(m_adc_data, 9);
+	m_sars = 0;
+	m_cycle = 0;
 }
