@@ -1363,19 +1363,21 @@ void segas32_state::sprite_erase_buffer()
 
 void segas32_state::sprite_swap_buffers()
 {
+	using std::swap;
+
 	/* swap between the two sprite buffers */
-	std::swap(m_layer_data[MIXER_LAYER_SPRITES].bitmap, m_layer_data[MIXER_LAYER_SPRITES_2].bitmap);
-	std::swap(m_layer_data[MIXER_LAYER_SPRITES].blend, m_layer_data[MIXER_LAYER_SPRITES_2].blend);
-	std::swap(m_layer_data[MIXER_LAYER_SPRITES].transparent, m_layer_data[MIXER_LAYER_SPRITES_2].transparent);
-	std::swap(m_layer_data[MIXER_LAYER_SPRITES].num, m_layer_data[MIXER_LAYER_SPRITES_2].num);
+	swap(m_layer_data[MIXER_LAYER_SPRITES].bitmap, m_layer_data[MIXER_LAYER_SPRITES_2].bitmap);
+	swap(m_layer_data[MIXER_LAYER_SPRITES].blend, m_layer_data[MIXER_LAYER_SPRITES_2].blend);
+	swap(m_layer_data[MIXER_LAYER_SPRITES].transparent, m_layer_data[MIXER_LAYER_SPRITES_2].transparent);
+	swap(m_layer_data[MIXER_LAYER_SPRITES].num, m_layer_data[MIXER_LAYER_SPRITES_2].num);
 
 	/* for multi32, swap the other buffer as well */
 	if (m_is_multi32)
 	{
-		std::swap(m_layer_data[MIXER_LAYER_MULTISPR].bitmap, m_layer_data[MIXER_LAYER_MULTISPR_2].bitmap);
-		std::swap(m_layer_data[MIXER_LAYER_MULTISPR].blend, m_layer_data[MIXER_LAYER_MULTISPR_2].blend);
-		std::swap(m_layer_data[MIXER_LAYER_MULTISPR].transparent, m_layer_data[MIXER_LAYER_MULTISPR_2].transparent);
-		std::swap(m_layer_data[MIXER_LAYER_MULTISPR].num, m_layer_data[MIXER_LAYER_MULTISPR_2].num);
+		swap(m_layer_data[MIXER_LAYER_MULTISPR].bitmap, m_layer_data[MIXER_LAYER_MULTISPR_2].bitmap);
+		swap(m_layer_data[MIXER_LAYER_MULTISPR].blend, m_layer_data[MIXER_LAYER_MULTISPR_2].blend);
+		swap(m_layer_data[MIXER_LAYER_MULTISPR].transparent, m_layer_data[MIXER_LAYER_MULTISPR_2].transparent);
+		swap(m_layer_data[MIXER_LAYER_MULTISPR].num, m_layer_data[MIXER_LAYER_MULTISPR_2].num);
 	}
 
 	/* latch any pending info */
@@ -1853,10 +1855,11 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 	/* if we are the second monitor on multi32, swap in the proper sprite bank */
 	if (which == 1)
 	{
-		std::swap(m_layer_data[MIXER_LAYER_SPRITES].bitmap, m_layer_data[MIXER_LAYER_MULTISPR].bitmap);
-		std::swap(m_layer_data[MIXER_LAYER_SPRITES].blend, m_layer_data[MIXER_LAYER_MULTISPR].blend);
-		std::swap(m_layer_data[MIXER_LAYER_SPRITES].transparent, m_layer_data[MIXER_LAYER_MULTISPR].transparent);
-		std::swap(m_layer_data[MIXER_LAYER_SPRITES].num, m_layer_data[MIXER_LAYER_MULTISPR].num);
+		using std::swap;
+		swap(m_layer_data[MIXER_LAYER_SPRITES].bitmap, m_layer_data[MIXER_LAYER_MULTISPR].bitmap);
+		swap(m_layer_data[MIXER_LAYER_SPRITES].blend, m_layer_data[MIXER_LAYER_MULTISPR].blend);
+		swap(m_layer_data[MIXER_LAYER_SPRITES].transparent, m_layer_data[MIXER_LAYER_MULTISPR].transparent);
+		swap(m_layer_data[MIXER_LAYER_SPRITES].num, m_layer_data[MIXER_LAYER_MULTISPR].num);
 	}
 
 	/* extract the RGB offsets */
@@ -2193,10 +2196,11 @@ void segas32_state::mix_all_layers(int which, int xoffs, bitmap_rgb32 &bitmap, c
 	/* if we are the second monitor on multi32, swap back the sprite layer */
 	if (which == 1)
 	{
-		std::swap(m_layer_data[MIXER_LAYER_SPRITES].bitmap, m_layer_data[MIXER_LAYER_MULTISPR].bitmap);
-		std::swap(m_layer_data[MIXER_LAYER_SPRITES].blend, m_layer_data[MIXER_LAYER_MULTISPR].blend);
-		std::swap(m_layer_data[MIXER_LAYER_SPRITES].transparent, m_layer_data[MIXER_LAYER_MULTISPR].transparent);
-		std::swap(m_layer_data[MIXER_LAYER_SPRITES].num, m_layer_data[MIXER_LAYER_MULTISPR].num);
+		using std::swap;
+		swap(m_layer_data[MIXER_LAYER_SPRITES].bitmap, m_layer_data[MIXER_LAYER_MULTISPR].bitmap);
+		swap(m_layer_data[MIXER_LAYER_SPRITES].blend, m_layer_data[MIXER_LAYER_MULTISPR].blend);
+		swap(m_layer_data[MIXER_LAYER_SPRITES].transparent, m_layer_data[MIXER_LAYER_MULTISPR].transparent);
+		swap(m_layer_data[MIXER_LAYER_SPRITES].num, m_layer_data[MIXER_LAYER_MULTISPR].num);
 	}
 }
 

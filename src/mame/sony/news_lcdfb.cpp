@@ -15,7 +15,9 @@ DEFINE_DEVICE_TYPE(NEWS_LCD,  news_lcd_device,  "news_lcd",  "Sony NEWS Laptop L
 news_lcd_device::news_lcd_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
 	device_t(mconfig, NEWS_LCD, tag, owner, clock),
 	m_lcd(*this, "lcd"),
-	m_vram(*this, finder_base::DUMMY_TAG)
+	m_vram(*this, finder_base::DUMMY_TAG),
+	m_lcd_enable(false),
+	m_lcd_dim(false)
 {
 }
 
@@ -49,7 +51,7 @@ void news_lcd_device::device_add_mconfig(machine_config &config)
 {
 	// LCD panel
 	SCREEN(config, m_lcd).set_lcd();
-	m_lcd->set_raw(52416000, 1120, 0, 1120, 780, 0, 780);
+	m_lcd->set_raw(52'416'000, 1120, 0, 1120, 780, 0, 780);
 	m_lcd->set_screen_update(FUNC(news_lcd_device::screen_update));
 
 	// TODO: Hitachi HD64646FS LCD Timing Controller (software-compatible with Hitachi's CRTC)
@@ -80,13 +82,14 @@ u32 news_lcd_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, 
 
 	for (int y = screen.visible_area().top(); y <= screen.visible_area().bottom(); y++)
 	{
+		auto *const dest = &bitmap.pix(y);
 		for (int x = screen.visible_area().left(); x <= screen.visible_area().right(); x += 32)
 		{
 			u32 const pixel_data = *pixel_pointer++;
 
 			for (int i = 0; i < 32; i++)
 			{
-				bitmap.pix(y, x + i) = BIT(pixel_data, 31 - i) ? black : white;
+				dest[x + i] = BIT(pixel_data, 31 - i) ? black : white;
 			}
 		}
 	}
