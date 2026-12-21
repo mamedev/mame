@@ -107,9 +107,10 @@ private:
 	void bank_map(address_map &map) ATTR_COLD;
 	uint8_t vram_bank_r() { return m_vram_bank_val; }
 	void vram_bank_w(uint8_t data);
+	uint16_t vram_r(offs_t offset);
+	void vram_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 
-	memory_bank_creator m_vram_bank;
-	uint8_t m_vram_bank_val;
+	uint8_t m_vram_bank_val; // the planes selected (bit 0 B, 1 G, 2 R)
 };
 
 
