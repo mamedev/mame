@@ -230,7 +230,7 @@ public:
 	// not the ISV/Programmer's Reference keycode values.
 	DECLARE_INPUT_CHANGED_MEMBER(key_changed);
 	// Host pointer -> HP 150 touchscreen IR grid. Reported through the 8041 as tagged bytes, not
-	// through a command: row (0-26) tagged 0x4, then screen column (0-79) halved and tagged 0x5.
+	// through a command: row (0-26) tagged 0x4, then touch column (0-40) tagged 0x5.
 	DECLARE_INPUT_CHANGED_MEMBER(touch_changed);
 
 protected:
@@ -586,11 +586,11 @@ INPUT_CHANGED_MEMBER(hp150_state::key_changed)
 	kbd_key(raw, make);
 }
 
-// HP 150 touchscreen (27x40 IR beam grid, HLE). Protocol from the TRM section 3
-// (p.3-44..3-49): a touch is reported on the normal 8041 data FIFO (port 0018) with a status qualifier
+// HP 150 touchscreen (27x41 IR beam grid, HLE). Protocol from the TRM section 3
+// (p.3-41..3-49): a touch is reported on the normal 8041 data FIFO (port 0018) with a status qualifier
 // (port 0019 bits 7-4) -- a pair [row addr, 0100][col addr, 0101], then an 0011 "release" code (data 0)
-// when the scan finds no touch. Grid = 27 rows x 40 columns -> row = screen row (0-26), col reported =
-// screen column / 2; the firmware scales to the AGIOS 0-79 x 0-47 space. Command 0x60 is a pre-scan
+// when the scan finds no touch. Grid = 27 rows x 41 columns: row = screen row (0-26), column n (0-40)
+// covers screen columns 2n-2 and 2n-1; the firmware scales to AGIOS 0-79 x 0-47. Command 0x60 is a pre-scan
 // dead-pair diagnostic, not this path (see kbd_cmd_w). Reporting is IR3-driven like a key event.
 // param 0 = the contact itself, param 1 = a coordinate moved. A finger that slides keeps the beams
 // broken at a new spot, so the grid reports the new row/col.
@@ -736,15 +736,16 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 
 void hp150_state::touch_report()
 {
-	// The lightgun range spans the whole screen (graphics area); the touch grid covers the alpha area only.
-	const uint8_t col = std::clamp((int(m_touch_x->read()) * GFX_W * 3 / 256 - ALPHA_X) / CELL_W, 0, ALPHA_COLS - 1);
+	// The lightgun range spans the whole screen (graphics area); the touch grid covers the alpha area and the margin left of it.
+	// column n covers screen columns 2n-2 and 2n-1; 0 is the margin left of column 0 (TRM p.3-43)
+	const uint8_t col = std::clamp((int(m_touch_x->read()) * GFX_W * 3 / 256 - ALPHA_X + 2 * CELL_W) / (2 * CELL_W), 0, ALPHA_COLS / 2);
 	const uint8_t row = std::clamp((int(m_touch_y->read()) * GFX_H / 256 - ALPHA_Y) / CELL_H, 0, ALPHA_ROWS - 1);
 	if (col == m_touch_last_col && row == m_touch_last_row)
 		return;                     // same cell: a rescan has nothing new to report
 	m_touch_last_col = col;
 	m_touch_last_row = row;
 	kbd_queue(row,      0x4);   // 0100 = touchscreen row address (0-26)
-	kbd_queue(col >> 1, 0x5);   // 0101 = touchscreen column address (= screen col / 2)
+	kbd_queue(col,      0x5);   // 0101 = touchscreen column address (0-40)
 	m_pic->ir3_w(1);
 }
 
@@ -874,7 +875,7 @@ INPUT_PORTS_START( hp150 )
 	PORT_BIT(0x00004000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_ASTERISK) PORT_CHAR(UCHAR_MAMEKEY(ASTERISK)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x67)
 	PORT_BIT(0x00008000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_SLASH_PAD) PORT_CHAR(UCHAR_MAMEKEY(SLASH_PAD)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x65)
 
-	// Touchscreen (27x40 IR beam grid): 0-255 across the whole screen, scaled to a cell by touch_report().
+	// Touchscreen (27x41 IR beam grid): 0-255 across the whole screen, scaled to a cell by touch_report().
 	PORT_START("TOUCH_X")
 	PORT_BIT(0xff, 128, IPT_LIGHTGUN_X) PORT_MINMAX(0, 255) PORT_CROSSHAIR(X, 1.0, 0.0, 0) PORT_SENSITIVITY(50) PORT_KEYDELTA(3) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::touch_changed), 1)
 	PORT_START("TOUCH_Y")
