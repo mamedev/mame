@@ -170,9 +170,6 @@ void pgm_028_025_state::machine_reset()
 	m_igs025->set_region(region);
 	m_igs025->set_game_id(0x00900000 | region);
 
-	m_igs025_port2 = 0;
-	m_igs028_ack = 0;
-
 	pgm_state::machine_reset();
 }
 
@@ -192,16 +189,22 @@ void pgm_028_025_state::olds_mem(address_map &map)
 
 /*
  How the IGS025 ports are connected (deduced from the game code):
- port 2 bits 0-3 are looped back to port 2 bits 6, 7, 5, 4 (checked at startup).
- The game writes a counter to port 3 bits 4-5, which also executes an IGS028 command, sets port 1 bit 1,
- waits for port 2 bit 7 (ready) and for the counter + 1 in port 3 bits 0-1, then clears port 1 bit 1.
+ port 2 bits 0, 2, 3 are looped back to port 2 bits 6, 5, 4 (checked at startup).
+ The game writes a counter to port 3 bits 4-5, sets port 2 bit 1 to execute an IGS028 command, waits for
+ port 2 bit 7 (ready) and for the counter + 1 in port 3 bits 0-1, then clears port 2 bit 1.
  Port 3 bit 3 is an error flag (the game then shows the IGS028 registers), not emulated.
 */
-void pgm_028_025_state::igs025_port3_w(u8 data)
+u8 pgm_028_025_state::igs025_port2_r()
 {
-	m_igs028->handle_command();
+	return 0x80 | (BIT(m_igs025_port2, 0) << 6) | (BIT(m_igs025_port2, 2) << 5) | (BIT(m_igs025_port2, 3) << 4);
+}
 
-	m_igs028_ack = ((data >> 4) + 1) & 0x3;
+void pgm_028_025_state::igs025_port2_w(u8 data)
+{
+	if (!BIT(m_igs025_port2, 1) && BIT(data, 1)) // 0 -> 1 executes
+		m_igs028->handle_command();
+
+	m_igs025_port2 = data;
 }
 
 
@@ -212,10 +215,10 @@ void pgm_028_025_state::pgm_028_025_ol(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &pgm_028_025_state::olds_mem);
 
 	IGS025(config, m_igs025);
-	m_igs025->in_port_cb<2>().set([this] () -> u8 { return m_igs025_port2 | 0x80; });
-	m_igs025->out_port_cb<2>().set([this] (u8 data) { m_igs025_port2 = ((data & 0x03) << 6) | ((data & 0x04) << 3) | ((data & 0x08) << 1); });
+	m_igs025->in_port_cb<2>().set(FUNC(pgm_028_025_state::igs025_port2_r));
+	m_igs025->out_port_cb<2>().set(FUNC(pgm_028_025_state::igs025_port2_w));
 	m_igs025->in_port_cb<3>().set([this] () -> u8 { return m_igs028_ack; });
-	m_igs025->out_port_cb<3>().set(FUNC(pgm_028_025_state::igs025_port3_w));
+	m_igs025->out_port_cb<3>().set([this] (u8 data) { m_igs028_ack = (BIT(data, 4, 2) + 1) & 0x3; });
 	m_igs025->set_source_cb(FUNC(pgm_028_025_state::source_data_r));
 
 	IGS028(config, m_igs028);

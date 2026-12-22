@@ -30,7 +30,8 @@ private:
 	u8 m_igs025_port2 = 0;
 	u8 m_igs028_ack = 0;
 
-	void igs025_port3_w(u8 data);
+	u8 igs025_port2_r();
+	void igs025_port2_w(u8 data);
 
 	u8 source_data_r(u32 region, u8 addr);
 

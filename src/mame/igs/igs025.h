@@ -57,6 +57,7 @@ private:
 	uint32_t m_region;
 
 	uint8_t m_address;
+	uint8_t m_port_out[4];
 	uint8_t m_dir[4];
 	uint8_t m_key[5];
 
@@ -74,6 +75,8 @@ private:
 	uint8_t m_bitswap_mf;
 	uint16_t m_bitswap_val;
 	uint16_t m_bitswap_word;
+
+	void update_port_output(uint8_t port);
 
 	uint8_t string_result_r();
 	void string_hold_w(uint8_t bit, uint8_t data);

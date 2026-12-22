@@ -24,7 +24,7 @@
 
  Registers:
  00-03  ports
- 04-07  port direction
+ 04-07  port direction (1 = input), passed as mem_mask to the port callbacks
  08-0b  key: the games write it before reading the game ID (the ID probably depends on it)
  0c     written (ff) after the key
  10-13  version (Chess Challenge II and Gone Fishing II check it)
@@ -43,8 +43,6 @@
    read them back; the string protection results of Tian Jiang Shen Bing don't depend on them
  - Dragon World 2 writes 15, 17, f2 and reads 13, f4, f6 (also 1f, f8 in V100HK), Dragon World 3
    reads f4, f6: the reads go to a scratch variable that's overwritten before being used
- - Chaoji Da Manguan II and Huangjin Da Manguan clear 60-62 every frame, and set up the
-   parametric bitswap protection without reading its result
 
  This is deduced from the game code.
 
@@ -57,7 +55,8 @@
 
  TODO:
  - the key isn't used, the game ID and version are configured per game
- - the direction registers are only stored
+ - the state of the ports at power on and after a reset is unknown (the games set them at boot, nothing is
+   changed on reset)
 */
 
 #include "emu.h"
@@ -82,7 +81,8 @@ igs025_device::igs025_device(const machine_config &mconfig, const char *tag, dev
 	, m_version(0)
 	, m_region(0)
 	, m_address(0)
-	, m_dir{0}
+	, m_port_out{0}
+	, m_dir{ 0xff, 0xff, 0xff, 0xff }
 	, m_key{0}
 	, m_prot_hold(0)
 	, m_prot_hilo(0)
@@ -125,6 +125,7 @@ void igs025_device::device_start()
 	save_item(NAME(m_region));
 
 	save_item(NAME(m_address));
+	save_item(NAME(m_port_out));
 	save_item(NAME(m_dir));
 	save_item(NAME(m_key));
 
@@ -167,10 +168,10 @@ uint8_t igs025_device::data_r()
 		case 0x00:
 		case 0x01:
 		case 0x02:
-			return m_in_port_cb[m_address]();
+			return m_in_port_cb[m_address](0, m_dir[m_address]);
 
 		case 0x03:
-			return m_has_bitswap ? bitswap_result_r() : m_in_port_cb[3]();
+			return m_has_bitswap ? bitswap_result_r() : m_in_port_cb[3](0, m_dir[3]);
 
 		case 0x05:
 			return string_result_r();
@@ -190,7 +191,6 @@ uint8_t igs025_device::data_r()
 		// to them with clr.w, which reads them first
 		case 0x04: case 0x06: case 0x07:
 		case 0x20: case 0x21: case 0x22: case 0x23: case 0x24: case 0x25: case 0x26: case 0x27:
-		case 0x60: case 0x61: case 0x62:
 			return 0;
 
 		default:
@@ -208,14 +208,19 @@ void igs025_device::data_w(uint8_t data)
 		case 0x01:
 		case 0x02:
 		case 0x03:
-			m_out_port_cb[m_address](data);
+			m_port_out[m_address] = data;
+			update_port_output(m_address);
 			return;
 
 		case 0x04:
 		case 0x05:
 		case 0x06:
 		case 0x07:
-			m_dir[m_address & 3] = data;
+			if (m_dir[m_address & 3] != data)
+			{
+				m_dir[m_address & 3] = data;
+				update_port_output(m_address & 3);
+			}
 			return;
 
 		case 0x08:
@@ -281,6 +286,16 @@ void igs025_device::data_w(uint8_t data)
 	}
 
 	logerror("%s: unknown register %02x = %02x\n", machine().describe_context(), m_address, data);
+}
+
+
+/****************************************/
+/* PORTS */
+/****************************************/
+
+void igs025_device::update_port_output(uint8_t port)
+{
+	m_out_port_cb[port](0, m_port_out[port], uint8_t(~m_dir[port]));
 }
 
 

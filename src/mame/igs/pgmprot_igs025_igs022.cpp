@@ -327,9 +327,6 @@ MACHINE_RESET_MEMBER(pgm_022_025_state,killbld)
 	m_igs025->set_region(region - 0x16);
 	m_igs025->set_game_id(0x89911400 | region);
 
-	m_igs022_counter = 0;
-	m_igs025_port2 = 0;
-
 	pgm_state::machine_reset();
 }
 
@@ -339,9 +336,6 @@ MACHINE_RESET_MEMBER(pgm_022_025_state, dw3)
 
 	m_igs025->set_region(region);
 	m_igs025->set_game_id(0x00060000 | region);
-
-	m_igs022_counter = 0;
-	m_igs025_port2 = 0;
 
 	pgm_state::machine_reset();
 }

@@ -16,6 +16,7 @@ Year + Game                                    PCB        CPU    Sound          
 --------------------------------------------------------------------------------------------------------------
 96  Shuzi Leyuan (V127M)                       NO-0131-4  Z180   AR17961 U3567   IGS017 8255           Battery
 97  Chaoji Da Manguan II (V754C)               NO-0147-6  68000  K668            IGS031 8255           Battery
+97  Huangjin Da Manguan (V739C)                NO-0147    68000  K668            IGS017 IGS003e        Battery
 97  Tian Jiang Shen Bing (V137C)               NO-0157-2  Z180   AR17961 U3567   IGS017 IGS025         Battery
 97  Manguan Daheng (V123T1)                    NO-0252    68000  M6295           IGS031 IGS025 IGS???* Battery
 98  Genius 6 (V110F)                           NO-0131-4  Z180   K668    U3567   IGS017 IGS003c        Battery
@@ -2508,8 +2509,8 @@ void igs017_state::sdmg2_map(address_map &map)
 
 	map(0x210001, 0x210001).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 
-	map(0x300000, 0x300001).nopr().w(m_igs025, FUNC(igs025_device::address_w)).umask16(0x00ff); // clr.w dummy read
-	map(0x300002, 0x300003).rw(m_igs025, FUNC(igs025_device::data_r), FUNC(igs025_device::data_w)).umask16(0x00ff);
+	map(0x300000, 0x300001).nopr().w(m_igs003, FUNC(igs003_device::index_w)).umask16(0x00ff); // clr.w dummy read
+	map(0x300002, 0x300003).rw(m_igs003, FUNC(igs003_device::data_r), FUNC(igs003_device::data_w)).umask16(0x00ff);
 }
 
 template <typename T, unsigned B, unsigned R>
@@ -2551,8 +2552,8 @@ void igs017_state::hjdmg_map(address_map &map)
 
 	map(0x210001, 0x210001).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 
-	map(0x212000, 0x212001).nopr().w(m_igs025, FUNC(igs025_device::address_w)).umask16(0x00ff); // clr.w dummy read
-	map(0x212002, 0x212003).rw(m_igs025, FUNC(igs025_device::data_r), FUNC(igs025_device::data_w)).umask16(0x00ff);
+	map(0x212000, 0x212001).nopr().w(m_igs003, FUNC(igs003_device::index_w)).umask16(0x00ff); // clr.w dummy read
+	map(0x212002, 0x212003).rw(m_igs003, FUNC(igs003_device::data_r), FUNC(igs003_device::data_w)).umask16(0x00ff);
 }
 
 // mgdh, mgdha
@@ -4984,11 +4985,11 @@ void igs017_state::sdmg2(machine_config &config)
 	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
 
 	// i/o
-	IGS025(config, m_igs025);
-	m_igs025->in_port_cb<0>().set_ioport("COINS");
-	m_igs025->out_port_cb<1>().set(FUNC(igs017_state::sdmg2_keys_hopper_w));
-	m_igs025->in_port_cb<2>().set_ioport("MATRIX");
-	m_igs025->out_port_cb<2>().set(NAME((&igs017_state::oki_sound_bank_w<7, 0x7f>)));
+	IGS003(config, m_igs003); // IGS003e verified on the hjdmg PCB, deduced from the code for the sdmg2 sets
+	m_igs003->in_pa_callback().set_ioport("COINS");
+	m_igs003->out_pb_callback().set(FUNC(igs017_state::sdmg2_keys_hopper_w));
+	m_igs003->in_pc_callback().set_ioport("MATRIX");
+	m_igs003->out_pc_callback().set(NAME((&igs017_state::oki_sound_bank_w<7, 0x7f>)));
 
 	m_igs017_igs031->in_pa_callback().set_ioport("DSW1");
 	m_igs017_igs031->in_pb_callback().set_ioport("DSW2");
