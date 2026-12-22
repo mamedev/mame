@@ -27,15 +27,15 @@
  *   - Add NEWS I/O Bus slot and convert this to it instead of regular device
  *   - Cycle-accurate timing (especially for fb->fb copies and status bits)
  *   - Determine dimming amounts from real hardware
+ *   - Determine if IRQ should be wired for the IOP machines. iopboot and mrx don't use them, but they technically could be connected.
  */
 
 #include "emu.h"
 
 #include "nwb_512.h"
 
-#define LOG_CTRL (1U << 1)
-#define LOG_ROP (1U << 2)
-#define LOG_DATA (1U << 3)
+#define LOG_ROP (1U << 1)
+#define LOG_DATA (1U << 2)
 
 #define VERBOSE (0)
 #include "logmacro.h"
@@ -49,8 +49,9 @@ namespace
 constexpr uint8_t NWB512_STATUS_BASE = 0x20;
 } // namespace
 
-nwb_512_device::nwb_512_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) : news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>(mconfig, NWB_512, tag, owner, clock, 2048, 2048, NWB512_STATUS_BASE),
-																												  m_nwp_512d(*this, "nwp_512d")
+nwb_512_device::nwb_512_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	news_cxd1029_family_device<1, 2048, 2048>(mconfig, NWB_512, tag, owner, clock, NWB512_STATUS_BASE),
+	m_nwp_512d(*this, "nwp_512d")
 {
 }
 
@@ -70,6 +71,8 @@ void nwb_512_device::map(address_map &map)
 
 void nwb_512_device::device_add_mconfig(machine_config &config)
 {
+	news_cxd1029_family_device<1, 2048, 2048>::device_add_mconfig(config);
+
 	// Sony NWP-512D 15" Monochrome CRT Monitor
 	constexpr uint16_t HORIZONTAL = 816;
 	constexpr uint16_t VERTICAL = 1024;
@@ -170,18 +173,7 @@ void nwb_512_device::pixel_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 	// Set pixel to 1 at X (data), Y (offset[12:1])
 	const uint16_t x = x_address(data);
 	const uint16_t y = y_address(offset);
-	const uint32_t word_offset = coordinate_to_word_offset(x, y);
-	const uint16_t x_bit = x_to_pixel_offset(x);
-	const uint8_t destination = BIT(m_vram[0][word_offset], x_bit);
-
-	// Use the result of the ROP engine before setting the pixel
-	const bool new_state = execute_rop(m_state.rop_function[0], 1, destination) & 1;
-	LOGMASKED(LOG_DATA, "pixel_w(0x%x, 0x%x) => Change (0x%x, 0x%x) from %u to %u\n", offset, data, x, y, destination, new_state ? 1u : 0u);
-
-	// Set desired pixel
-	uint16_t pixel = m_vram[0][word_offset];
-	pixel = (pixel & ~(1U << x_bit)) | ((new_state ? 1U : 0U) << x_bit);
-	m_vram[0][word_offset] = pixel;
+	pixel_write(x, y, 1);
 }
 
 uint16_t nwb_512_device::fifo_r(offs_t offset, uint16_t mem_mask)
@@ -197,18 +189,27 @@ void nwb_512_device::fifo_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	check_mem_mask(mem_mask);
 	if (!check_enabled()) return;
+
+	// One write kickstarts the reading process when triggered op for the early framebuffers
+	if (m_state.is_read())
+	{
+		LOGMASKED(LOG_DATA, "%s fifo_write: start read operation\n", machine().describe_context());
+		start_operation();
+		return;
+	}
+
 	fifo_write(data);
 }
 
 void nwb_512_device::reset_state()
 {
-	news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>::reset_state();
+	news_cxd1029_family_device<1, 2048, 2048>::reset_state();
 	m_state.plane_mask = 0x1; // Monochrome FB always has its only plane active
 }
 
 ROM_START(nwb_512)
-// NWB-512 Kanji ROM
-ROM_REGION32_BE(0x40000, "krom", 0)
+	// NWB-512 Kanji ROM
+	ROM_REGION32_BE(0x40000, "krom", 0)
 	ROM_LOAD16_BYTE("hn62301ap-aa1.ic128", 0x0000, 0x20000, CRC(3eaa0dbc) SHA1(9c4e66cc122fd60963f51649c945cdfc39f230eb))
 	ROM_LOAD16_BYTE("hn62301ap-aa2.ic127", 0x0001, 0x20000, CRC(b8705af7) SHA1(915333f082ecbfee512f1166fc38d9dd29dcaf26))
 ROM_END

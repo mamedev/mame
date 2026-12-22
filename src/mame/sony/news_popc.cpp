@@ -28,38 +28,42 @@
 
 #include "news_popc.h"
 
-#define LOG_CTRL (1U << 1)
-#define LOG_ROP (1U << 2)
-#define LOG_DATA (1U << 3)
+#include <string_view>
+
+#define LOG_ROP (1U << 1)
 
 #define VERBOSE (0)
 #include "logmacro.h"
-
-#include <array>
 
 DEFINE_DEVICE_TYPE(NEWS_POPC, news_popc_device, "news_popc", "Sony POP-COLOR framebuffer")
 
 namespace
 {
+
 // According to the doc, bit 6 = 1 means color framebuffer, but the kernel and ROM expect bit 7 to be 1 as well.
 // It is a floating LS541 input pin in the schematic, which means it will (more or less) always return 1.
 // Bit 5, version, is 0 for DSC-008
 constexpr uint8_t POPCOLOR_STATUS_BASE = 0xc0;
+
+constexpr uint16_t KROM_SELECT = 0x800; // Y[11] is used as the ROM select line
+constexpr uint16_t KROM_Y_MASK = 0x7ff; // Y bits that reach the ROM (Y[10:0] -> MA[16:6])
+
 } // namespace
 
-news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) : news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>(mconfig, NEWS_POPC, tag, owner, clock, 1024, 1024, POPCOLOR_STATUS_BASE),
-																													  m_nwp_515(*this, "nwp_515"),
-																													  m_ramdac(*this, "ramdac"),
-																													  m_crtc(*this, "crtc")
+news_popc_device::news_popc_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	news_cxd1029_family_device<8, 1024, 1024>(mconfig, NEWS_POPC, tag, owner, clock, POPCOLOR_STATUS_BASE),
+	m_nwp_515(*this, "nwp_515"),
+	m_ramdac(*this, "ramdac"),
+	m_crtc(*this, "crtc"),
+	m_kanji_rom(*this, "krom")
 {
-	set_kanji_rom("krom");
 }
 
 void news_popc_device::map(address_map &map)
 {
 	map(0x00000, 0x00001).rw(FUNC(news_popc_device::status_r), FUNC(news_popc_device::ctrl_w));
-	map(0x02000, 0x02001).m(m_crtc, FUNC(hd6345_device::map)).mirror(0xfe); // mirror is a guess
-	map(0x04000, 0x04007).m(m_ramdac, FUNC(bt458_device::map)).umask32(0x00ff00ff);
+	map(0x02000, 0x02001).mirror(0xfe).m(m_crtc, FUNC(hd6345_device::map)); // mirror is a guess
+	map(0x04000, 0x04007).umask32(0x00ff00ff).m(m_ramdac, FUNC(bt458_device::map));
 	map(0x20000, 0x27fff).rw(FUNC(news_popc_device::rop_config_r), FUNC(news_popc_device::rop_config_w));
 	map(0x28000, 0x2ffff).w(FUNC(news_popc_device::destination_w));
 	map(0x30000, 0x37fff).w(FUNC(news_popc_device::source_w));
@@ -68,6 +72,8 @@ void news_popc_device::map(address_map &map)
 
 void news_popc_device::device_add_mconfig(machine_config &config)
 {
+	news_cxd1029_family_device<8, 1024, 1024>::device_add_mconfig(config);
+
 	// Sony NWP-515 14" Color CRT Monitor
 	SCREEN(config, m_nwp_515);
 
@@ -84,21 +90,68 @@ void news_popc_device::device_add_mconfig(machine_config &config)
 	m_nwp_515->set_screen_update(m_crtc, FUNC(hd6345_device::screen_update));
 }
 
+void news_popc_device::check_operation_start(offs_t offset)
+{
+	// On SBLT, pixel mode operations run immediately using the pixel/location data written before.
+	// The CXD1029 flavor has a separate port for pixel writes that is written to after the
+	// setup process, with the coordinates set by the write instead.
+	if (execution_requested(offset) && m_state.pixel_mode)
+	{
+		if (m_state.is_copy())
+		{
+			// The service manual does not mention a pixel copy mode
+			logerror("%s: pixel copy not implemented\n", machine().describe_context());
+		}
+		else
+		{
+			pixel_write(m_state.destination_x, m_state.destination_y, m_state.write_data);
+		}
+		return;
+	}
+
+	news_cxd1029_family_device<8, 1024, 1024>::check_operation_start(offset);
+}
+
+uint16_t news_popc_device::coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool source) const
+{
+	// On WSC-SBLT cards, ROM is mapped above the framebuffer region starting at KROM_SELECT (0x800).
+	if (source && m_state.kanji_rom_enabled() && (y & KROM_SELECT) && !m_state.xedr)
+	{
+		// Note: the math here assumes the SBLT's coordinate widths. If later cards use a similar engine but use bits above X[9], this will need to be made generic.
+		// The address lines to the HN62321BPs are swizzled to transform from the framebuffer coordinates to ROM coordinates on the fly
+		// M/A16-10 map directly. MA* comes from the uPD65013G (already works in word offsets). RA1 -> MA0...RA17 -> MA16.
+		const uint32_t fb_word_offset = ((y & KROM_Y_MASK) << 6) | ((x & X_MASK) >> 4);
+
+		uint32_t rom_offset = fb_word_offset & 0x1fc00; // Preserve A16-10
+		rom_offset |= (fb_word_offset & 0x3f) << 4;     // Move MA5-0 to A9-4
+		rom_offset |= (fb_word_offset & 0x3c0) >> 6;    // Move MA9-6 to A3-0
+		return m_kanji_rom[rom_offset];
+	}
+
+	return news_cxd1029_family_device<8, 1024, 1024>::coordinate_to_data(plane, x, y, source);
+}
+
 MC6845_UPDATE_ROW(news_popc_device::update_row)
 {
 	uint32_t *dst = &bitmap.pix(y); // Starting address of row we are drawing
-	const uint32_t line = ((ma & 0x1fc0) >> 3) | (ra & 7); // VY9-VY0 on schematic comes from MA12-MA6, RA2-RA0
+	const uint32_t line = (BIT(ma, 6, 7) << 3) | (ra & 7); // VY9-VY0 on schematic comes from MA12-MA6, RA2-RA0
 
 	for (int x = 0; x < x_count; x++) // Runs for each character column we are drawing
 	{
 		const uint32_t word = (line << 6) | x; // Each row is 64 words, so x is the lower 6 bits of the word address.
+
+		std::array<uint16_t, 8> data{};
+		for (int plane = 0; plane < 8; plane++)
+		{
+			data[plane] = m_vram[plane][word];
+		}
 
 		for (int bit = 15; bit >= 0; bit--)
 		{
 			uint8_t color = 0;
 			for (int plane = 0; plane < 8; plane++)
 			{
-				color |= BIT(m_vram[plane][word], bit) << plane;
+				color |= BIT(data[plane], bit) << plane;
 			}
 			*dst++ = m_ramdac->pen_color(color);
 		}
@@ -256,8 +309,8 @@ void news_popc_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_m
 }
 
 ROM_START(news_popc)
-// 2 x HN62321BP (128K x 8-bit mask ROM)
-ROM_REGION16_BE(0x40000, "krom", 0)
+	// DSC-008 Kanji ROM, 2 x HN62321BP (128K x 8-bit mask ROM)
+	ROM_REGION16_BE(0x40000, "krom", 0)
 	ROM_LOAD16_BYTE("hn62321bp-aa1.ic14", 0x00000, 0x20000, CRC(db274954) SHA1(4bc9b8a862ce9bdbf43c70f84921253876e21e58))
 	ROM_LOAD16_BYTE("hn62321bp-aa2.ic15", 0x00001, 0x20000, CRC(0d7686c7) SHA1(b0be18166b4690518e6a11ea194cc1c7a1ea6347))
 ROM_END

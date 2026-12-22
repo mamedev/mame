@@ -11,15 +11,12 @@
 #include <array>
 #include <bit>
 
-enum class news_rop_engine_type
-{
-	CXD1029,
-	SBLT
-};
-
-template <news_rop_engine_type Engine, int PlaneCount>
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
 class news_cxd1029_family_device : public device_t
 {
+	// Some of the math used by this class assumes XMax and YMax are powers of two.
+	// This works for all NEWS framebuffer sizes I am aware of.
+	static_assert(std::has_single_bit(XMax) && std::has_single_bit(YMax));
 	static_assert(PlaneCount >= 1 && PlaneCount <= 8);
 
 public:
@@ -31,20 +28,14 @@ public:
 protected:
 	using plane_id = uint8_t;
 
-	// Each plane gets a framebuffer of X_MAX x Y_MAX.
+	// Each plane gets a framebuffer of XMax x YMax.
 	// The derived class will extract the necessary data in the form needed for each card
-	const uint16_t X_MAX;
-	const uint16_t X_MASK;
-	const uint16_t Y_MAX;
-	const uint16_t Y_MASK;
+	static constexpr uint16_t X_MASK = XMax - 1;
+	static constexpr uint16_t Y_MASK = YMax - 1;
 
-	const uint8_t STATUS_BASE;
-
-	devcb_write_line m_irq;
-	bool m_irq_state = false;
-
-	memory_share_array_creator<uint16_t, PlaneCount> m_vram;
-	optional_region_ptr<uint16_t> m_kanji_rom;
+	// Hardware raster operations for logging
+	static constexpr std::array RASTER_OPS = {
+		"~S", "~(S | D)", "~S & D", "0", "~(S & D)", "~D", "S ^ D", "S & ~D", "~S | D", "~(S ^ D)", "D", "S & D", "1", "S | ~D", "S | D", "S"};
 
 	struct rocc_state
 	{
@@ -118,7 +109,7 @@ protected:
 
 		bool is_pcopy() const
 		{
-			return news_cxd1029_family_device::is_sblt() && fb_write && fb_read && plane_copy;
+			return fb_write && fb_read && plane_copy;
 		}
 
 		bool fb_enabled() const
@@ -196,39 +187,23 @@ protected:
 
 	} m_state;
 
-	// Hardware raster operations for logging
-	static constexpr std::array RASTER_OPS = {
-		"~S", "~(S | D)", "~S & D", "0", "~(S & D)", "~D", "S ^ D", "S & ~D", "~S | D", "~(S ^ D)", "D", "S & D", "1", "S | ~D", "S | D", "S"};
+	const uint8_t m_status_base;
+	memory_share_array_creator<uint16_t, PlaneCount> m_vram;
 
-	news_cxd1029_family_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, uint16_t x_max, uint16_t y_max, uint8_t status_base)
-		: device_t(mconfig, type, tag, owner, clock),
-		  X_MAX(x_max),
-		  X_MASK(x_max - 1),
-		  Y_MAX(y_max),
-		  Y_MASK(y_max - 1),
-		  STATUS_BASE(status_base),
-		  m_irq(*this),
-		  // X_MAX * Y_MAX = total pixels per plane, divided by 8 bits/pix per byte gives plane size in bytes
-		  m_vram(*this, "vramp%u", 0U, X_MAX * Y_MAX / 8U, ENDIANNESS_BIG),
-		  m_kanji_rom(*this, finder_base::DUMMY_TAG)
+	news_cxd1029_family_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, uint8_t status_base) :
+		device_t(mconfig, type, tag, owner, clock),
+		m_status_base(status_base),
+		// XMax * YMax = total pixels per plane, divided by 8 bits/pix per byte gives plane size in bytes
+		m_vram(*this, "vramp%u", 0U, XMax * YMax / 8U, ENDIANNESS_BIG),
+		m_irq(*this)
 	{
-		// Some of the math used by this class assumes X_MAX and Y_MAX are powers of two.
-		// This works for all NEWS framebuffer sizes I am aware of.
-		assert(std::has_single_bit(x_max) && std::has_single_bit(y_max));
-	}
-
-	template <typename T>
-	void set_kanji_rom(T &&kanji_rom)
-	{
-		static_assert(is_sblt());
-		m_kanji_rom.set_tag(*this, std::forward<T>(kanji_rom));
 	}
 
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 	virtual void reset_state();
 
-	void pixel_write(uint16_t data);
+	void pixel_write(uint16_t x, uint16_t y, uint16_t data);
 	uint16_t fifo_read();
 	void fifo_write(uint16_t data);
 	uint16_t status_r();
@@ -239,7 +214,7 @@ protected:
 	void on_vsync_changed(int state);
 
 	void check_mem_mask(uint16_t mem_mask);
-	void check_operation_start(offs_t offset);
+	virtual void check_operation_start(offs_t offset);
 
 	void execute_copy_op();
 	uint16_t execute_rop(uint8_t opcode, uint16_t source, uint16_t destination);
@@ -251,15 +226,15 @@ protected:
 	void end_operation();
 	void update_irq();
 
-	uint16_t coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool source);
-	rgb_t current_dim_color(); // monochrome-only
+	virtual uint16_t coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool source) const;
+	rgb_t current_dim_color(); // monochrome-only, across both CXD1029 and WSC-SBLT framebuffers
 
 	template <typename F>
 	void execute_with_planemask(F &&operation)
 	{
 		for (plane_id plane = 0; plane < PlaneCount; ++plane)
 		{
-			if (m_state.plane_mask & (1 << plane))
+			if (BIT(m_state.plane_mask, plane))
 			{
 				operation(plane);
 			}
@@ -267,51 +242,51 @@ protected:
 	}
 
 	// Takes in an x,y coordinate and returns the word offset into the framebuffer memory region
-	uint32_t coordinate_to_word_offset(uint16_t x, uint16_t y)
+	static constexpr uint32_t coordinate_to_word_offset(uint16_t x, uint16_t y)
 	{
-		return (y & Y_MASK) * (X_MAX >> 4) + ((x & X_MASK) >> 4);
+		return (y & Y_MASK) * (XMax >> 4) + ((x & X_MASK) >> 4);
 	}
 
 	// Gets the pixel offset of a given x coordinate
-	constexpr uint16_t x_to_pixel_offset(uint16_t x)
+	static constexpr uint16_t x_to_pixel_offset(uint16_t x)
 	{
 		return ~x & 15; // pixel 0 = bit 15
 	}
 
 	// Extracts the X address from the data provided to an FB write
-	constexpr uint16_t x_address(uint16_t data)
+	static constexpr uint16_t x_address(uint16_t data)
 	{
 		// When X is supplied, it is in D11-D0
 		return data & 0xfff;
 	}
 
 	// Extracts the Y address from the address provided to an FB write
-	constexpr uint16_t y_address(uint16_t data) // word offset
+	static constexpr uint16_t y_address(uint16_t data) // word offset
 	{
 		// When Y is supplied, it is in A12-A1
 		return data & 0xfff;
 	}
 
 	// True if address written specifies that the write should also load the shift
-	constexpr bool shift_load_requested(offs_t offset) // word offset
+	static constexpr bool shift_load_requested(offs_t offset) // word offset
 	{
 		return offset & (0x2000 >> 1);
 	}
 
 	// True if address written specifies operation start
-	constexpr bool execution_requested(offs_t offset) // word offset
+	static constexpr bool execution_requested(offs_t offset) // word offset
 	{
 		return offset & (0x4000 >> 1);
 	}
 
-	std::array<uint16_t, PlaneCount> fill_source_data(uint16_t source_data)
+	static std::array<uint16_t, PlaneCount> fill_source_data(uint16_t source_data)
 	{
 		std::array<uint16_t, PlaneCount> source_data_array;
 		source_data_array.fill(source_data);
 		return source_data_array;
 	}
 
-	uint16_t peek(plane_id plane)
+	uint16_t peek(plane_id plane) const
 	{
 		// Reads only happen in the forward direction, so the shift logic to peek at the word is simple.
 		uint16_t word = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, true);
@@ -329,13 +304,11 @@ protected:
 	}
 
 private:
-	static constexpr bool is_sblt()
-	{
-		return Engine == news_rop_engine_type::SBLT;
-	}
+	devcb_write_line m_irq;
+	bool m_irq_state = false;
 };
 
-extern template class news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>; // NWB-512
-extern template class news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>;    // POP-COLOR
+extern template class news_cxd1029_family_device<1, 2048, 2048>; // NWB-512
+extern template class news_cxd1029_family_device<8, 1024, 1024>; // POP-COLOR
 
 #endif // MAME_SONY_NEWS_CXD1029_ENGINE_H

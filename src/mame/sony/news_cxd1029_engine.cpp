@@ -37,14 +37,8 @@
 #define VERBOSE (0)
 #include "logmacro.h"
 
-namespace
-{
-constexpr uint16_t KROM_SELECT = 0x800; // Y[11] is used as the ROM select line
-constexpr uint16_t KROM_Y_MASK = 0x7ff; // Y bits that reach the ROM (Y[10:0] -> MA[16:6])
-} // namespace
-
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::device_start()
 {
 	save_item(NAME(m_irq_state));
 	save_item(NAME(m_state.ctrl));
@@ -87,14 +81,14 @@ void news_cxd1029_family_device<Engine, PlaneCount>::device_start()
 	save_item(NAME(m_state.carry));
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::device_reset()
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::device_reset()
 {
 	reset_state();
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::reset_state()
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::reset_state()
 {
 	// The DSC-008 service manual does not elaborate on what is or isn't cleared on disable
 	// (and system behavior doesn't seem to care).
@@ -105,8 +99,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::reset_state()
 	update_irq();
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::pixel_write(uint16_t data)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::pixel_write(uint16_t x, uint16_t y, uint16_t data)
 {
 	LOGMASKED(LOG_ROP, "(%s) pixel_write(0x%x)\n", machine().describe_context(), data);
 	if (!m_state.pixel_mode)
@@ -114,9 +108,9 @@ void news_cxd1029_family_device<Engine, PlaneCount>::pixel_write(uint16_t data)
 		logerror("%s pixel_write: Pixel write in word mode\n", machine().describe_context());
 	}
 
-	const uint32_t word_offset = coordinate_to_word_offset(m_state.destination_x, m_state.destination_y);
-	const uint16_t x_bit = x_to_pixel_offset(m_state.destination_x);
-	execute_with_planemask([&](plane_id plane)
+	const uint32_t word_offset = coordinate_to_word_offset(x, y);
+	const uint16_t x_bit = x_to_pixel_offset(x);
+	execute_with_planemask([this, &data, &word_offset, &x_bit](plane_id plane)
 	{
 		const uint8_t destination = BIT(m_vram[plane][word_offset], x_bit);
 		const bool new_state = execute_rop(m_state.rop_function[plane], data, destination) & 1;
@@ -127,8 +121,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::pixel_write(uint16_t data)
 	});
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-uint16_t news_cxd1029_family_device<Engine, PlaneCount>::fifo_read()
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+uint16_t news_cxd1029_family_device<PlaneCount, XMax, YMax>::fifo_read()
 {
 	if (machine().side_effects_disabled())
 	{
@@ -172,19 +166,12 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::fifo_read()
 	return word;
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::fifo_write(uint16_t data)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::fifo_write(uint16_t data)
 {
 	LOGMASKED(LOG_DATA, "(%s) fifo_write(0x%x)\n", machine().describe_context(), data);
 
-	// One write kickstarts the reading process when triggered op for the early framebuffers
-	if (!is_sblt() && m_state.is_read())
-	{
-		LOGMASKED(LOG_DATA, "%s fifo_write: start read operation\n", machine().describe_context());
-		start_operation();
-		return;
-	}
-	else if (m_state.is_read())
+	if (m_state.is_read())
 	{
 		logerror("%s fifo_write: write to fifo when executing readback, ignoring\n", machine().describe_context());
 		return;
@@ -207,7 +194,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::fifo_write(uint16_t data)
 		// I haven't found any evidence to the contrary.
 		while (m_state.dest_words_left > 0)
 		{
-			execute_with_planemask([&](plane_id plane)
+			execute_with_planemask([this, &data](plane_id plane)
 			{
 				const uint16_t shifted_data = shift(plane, data);
 				rop(plane, shifted_data);
@@ -221,10 +208,10 @@ void news_cxd1029_family_device<Engine, PlaneCount>::fifo_write(uint16_t data)
 	m_state.req = false; // Waiting for next host read (or op complete)
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-uint16_t news_cxd1029_family_device<Engine, PlaneCount>::status_r()
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+uint16_t news_cxd1029_family_device<PlaneCount, XMax, YMax>::status_r()
 {
-	return STATUS_BASE |
+	return m_status_base |
 		   (m_state.command_irq ? 0x10 : 0x0) |
 		   (m_state.vsync_irq ? 0x8 : 0x0) |
 		   (m_state.vsync ? 0x4 : 0x0) |
@@ -232,8 +219,8 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::status_r()
 		   (m_state.req ? 0x1 : 0x0);
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::ctrl_w(uint16_t data)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::ctrl_w(uint16_t data)
 {
 	const bool enabled = data & 0x1;
 	if (!enabled)
@@ -262,14 +249,14 @@ void news_cxd1029_family_device<Engine, PlaneCount>::ctrl_w(uint16_t data)
 	else
 	{
 		LOGMASKED(LOG_CTRL, "%s ctrl_w(0x%x): %sVSIRQ %s, ROPIRQ %s\n", machine().describe_context(), data,
-				is_sblt() ? (m_state.kanji_rom_enabled() ? "ROM enabled, " : "ROM disabled, ") : "",
+				m_state.kanji_rom_enabled() ? "ROM enabled, " : "ROM disabled, ",
 				m_state.vsync_irq_enabled() ? "enabled" : "disabled",
 				m_state.command_irq_enabled() ? "enabled" : "disabled");
 	}
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::destination_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::destination_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_ROP, "%s destination_w(0x%x, 0x%x, 0x%x)\n", machine().describe_context(), offset, data, mem_mask);
 	check_mem_mask(mem_mask);
@@ -287,8 +274,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::destination_w(offs_t offset
 	check_operation_start(offset);
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::source_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::source_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	LOGMASKED(LOG_ROP, "%s source_w(0x%x, 0x%x, 0x%x)\n", machine().describe_context(), offset, data, mem_mask);
 	check_mem_mask(mem_mask);
@@ -306,8 +293,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::source_w(offs_t offset, uin
 	check_operation_start(offset);
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::on_vsync_changed(int state)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::on_vsync_changed(int state)
 {
 	// VSync IRQ is triggered on the Vsync rising edge
 	if (state && !m_state.vsync && m_state.vsync_irq_enabled())
@@ -319,8 +306,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::on_vsync_changed(int state)
 	update_irq();
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::check_mem_mask(uint16_t mem_mask)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::check_mem_mask(uint16_t mem_mask)
 {
 	if (mem_mask != 0xffff)
 	{
@@ -329,32 +316,11 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_mem_mask(uint16_t mem
 	}
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_t offset)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::check_operation_start(offs_t offset)
 {
-	if (!execution_requested(offset))
+	if (!execution_requested(offset) || m_state.pixel_mode)
 	{
-		return;
-	}
-
-	if (m_state.pixel_mode)
-	{
-		// On SBLT, pixel mode operations run immediately using the pixel/location data written before.
-		// The CXD1029 flavor has a separate port for pixel writes that is written to after the
-		// setup process, with the coordinates set by the write instead.
-		if (is_sblt())
-		{
-			if (m_state.is_copy())
-			{
-				// The service manual does not mention a pixel copy mode, so it most likely doesn't exist.
-				logerror("%s: pixel copy not implemented\n", machine().describe_context());
-			}
-			else
-			{
-				pixel_write(m_state.write_data);
-			}
-		}
-
 		return;
 	}
 
@@ -367,8 +333,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::check_operation_start(offs_
 }
 
 // TODO: This executes copies immediately, faster than real hardware.
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::execute_copy_op()
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::execute_copy_op()
 {
 	m_state.req = true; // FB executing and no input from host needed, so req will stay high throughout
 
@@ -386,7 +352,7 @@ void news_cxd1029_family_device<Engine, PlaneCount>::execute_copy_op()
 		while (m_state.busy())
 		{
 			LOGMASKED(LOG_DATA, "fb->fb: sx = 0x%x sy = 0x%x\n", m_state.current_source_x, m_state.source_y);
-			std::array<uint16_t, PlaneCount> source_data;
+			std::array<uint16_t, PlaneCount> source_data{};
 			execute_with_planemask([this, &source_data](plane_id plane)
 			{
 				source_data[plane] = coordinate_to_data(plane, m_state.current_source_x, m_state.source_y, true);
@@ -397,8 +363,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::execute_copy_op()
 	}
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-uint16_t news_cxd1029_family_device<Engine, PlaneCount>::execute_rop(uint8_t opcode, uint16_t source, uint16_t destination)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+uint16_t news_cxd1029_family_device<PlaneCount, XMax, YMax>::execute_rop(uint8_t opcode, uint16_t source, uint16_t destination)
 {
 	uint16_t result = 0;
 
@@ -458,8 +424,8 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::execute_rop(uint8_t opc
 	return result;
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-uint16_t news_cxd1029_family_device<Engine, PlaneCount>::shift(plane_id plane, uint16_t data)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+uint16_t news_cxd1029_family_device<PlaneCount, XMax, YMax>::shift(plane_id plane, uint16_t data)
 {
 	// Calculate source by shifting bits and update carryover
 	uint16_t result;
@@ -478,8 +444,8 @@ uint16_t news_cxd1029_family_device<Engine, PlaneCount>::shift(plane_id plane, u
 	return result;
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::rop(plane_id plane, uint16_t source)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::rop(plane_id plane, uint16_t source)
 {
 	const offs_t word_offset = coordinate_to_word_offset(m_state.current_destination_x, m_state.destination_y);
 	const uint16_t destination = coordinate_to_data(plane, m_state.current_destination_x, m_state.destination_y, false);
@@ -513,8 +479,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop(plane_id plane, uint16_
 	m_vram[plane][word_offset] = result;
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16_t, PlaneCount> const &source_data)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::rop_cycle(std::array<uint16_t, PlaneCount> const &source_data)
 {
 	if (m_state.prime_pending)
 	{
@@ -575,8 +541,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::rop_cycle(std::array<uint16
 	}
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::end_row()
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::end_row()
 {
 	m_state.current_destination_x = m_state.start_destination_x();
 	m_state.current_source_x = m_state.start_source_x();
@@ -597,8 +563,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::end_row()
 	}
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::start_operation()
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::start_operation()
 {
 	if (m_state.exec)
 	{
@@ -667,8 +633,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::start_operation()
 	}
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::end_operation()
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::end_operation()
 {
 	LOGMASKED(LOG_ROP, "ROP completed!\n");
 	m_state.req = false;
@@ -686,8 +652,8 @@ void news_cxd1029_family_device<Engine, PlaneCount>::end_operation()
 	update_irq();
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-void news_cxd1029_family_device<Engine, PlaneCount>::update_irq()
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+void news_cxd1029_family_device<PlaneCount, XMax, YMax>::update_irq()
 {
 	const bool irq_state = m_state.vsync_irq || m_state.command_irq;
 	if (m_irq_state != irq_state)
@@ -697,29 +663,15 @@ void news_cxd1029_family_device<Engine, PlaneCount>::update_irq()
 	}
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-uint16_t news_cxd1029_family_device<Engine, PlaneCount>::coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool source)
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+uint16_t news_cxd1029_family_device<PlaneCount, XMax, YMax>::coordinate_to_data(plane_id plane, uint16_t x, uint16_t y, bool source) const
 {
-	// On WSC-SBLT cards, ROM is mapped above the framebuffer region starting at KROM_SELECT (0x800).
-	if (is_sblt() && source && m_state.kanji_rom_enabled() && (y & KROM_SELECT) && !m_state.xedr)
-	{
-		// Note: the math here assumes the SBLT's coordinate widths. If later cards use a similar engine but use bits above X[9], this will need to be made generic.
-		// The address lines to the HN62321BPs are swizzled to transform from the framebuffer coordinates to ROM coordinates on the fly
-		// M/A16-10 map directly. MA* comes from the uPD65013G (already works in word offsets). RA1 -> MA0...RA17 -> MA16.
-		const uint32_t fb_word_offset = ((y & KROM_Y_MASK) << 6) | ((x & X_MASK) >> 4);
-
-		uint32_t rom_offset = fb_word_offset & 0x1fc00; // Preserve A16-10
-		rom_offset |= (fb_word_offset & 0x3f) << 4;     // Move MA5-0 to A9-4
-		rom_offset |= (fb_word_offset & 0x3c0) >> 6;    // Move MA9-6 to A3-0
-		return m_kanji_rom[rom_offset];
-	}
-
 	const uint32_t word_offset = coordinate_to_word_offset(x, y);
 	return m_vram[plane][word_offset];
 }
 
-template <news_rop_engine_type Engine, int PlaneCount>
-rgb_t news_cxd1029_family_device<Engine, PlaneCount>::current_dim_color()
+template <int PlaneCount, uint16_t XMax, uint16_t YMax>
+rgb_t news_cxd1029_family_device<PlaneCount, XMax, YMax>::current_dim_color()
 {
 	// Assume darkest dim is 25% brightness (0b11) with 50% (0b10) and 75% (0b01) as the other options.
 	// The DSC-001 dim functions in iopboot/mrx write 0b11 to bits 7:6 of the status register when the
@@ -735,5 +687,5 @@ rgb_t news_cxd1029_family_device<Engine, PlaneCount>::current_dim_color()
 	return rgb_t(gray_value, gray_value, gray_value);
 }
 
-template class news_cxd1029_family_device<news_rop_engine_type::CXD1029, 1>; // NWB-512
-template class news_cxd1029_family_device<news_rop_engine_type::SBLT, 8>;    // POP-COLOR
+template class news_cxd1029_family_device<1, 2048, 2048>; // NWB-512
+template class news_cxd1029_family_device<8, 1024, 1024>; // POP-COLOR
