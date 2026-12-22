@@ -442,6 +442,7 @@ protected:
 	bool m_ll_active;
 	bool m_bus_error;
 	bool m_timer_interrupt_disabled;
+	u8 m_status_delay;
 	struct tlb_entry
 	{
 		u64 mask;
