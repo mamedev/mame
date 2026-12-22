@@ -273,7 +273,7 @@ void ql_trump_card_device::write(offs_t offset, uint8_t data)
 
 	if (offset >= 0xc0000)
 	{
-		if (!m_rom_en)
+		if (!m_rom_en && (offset - 0x40000) < m_ram_size)
 		{
 			m_ram[offset - 0x40000] = data;
 		}
