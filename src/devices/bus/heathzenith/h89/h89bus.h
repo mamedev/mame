@@ -650,15 +650,20 @@ public:
 	// inline configuration
 	template <typename T> void set_program_space(T &&tag, int spacenum) { m_program_space.set_tag(std::forward<T>(tag), spacenum); }
 	template <typename T> void set_io_space(T &&tag, int spacenum) { m_io_space.set_tag(std::forward<T>(tag), spacenum); }
+	// 1.8432 MHz serial port clock on the right slots (P510 - P512 pin 14)
+	void set_serial_clock(const XTAL &clock) { m_serial_clock = clock.value(); }
 	auto out_int3_callback() { return m_out_int3_cb.bind(); }
 	auto out_int4_callback() { return m_out_int4_cb.bind(); }
 	auto out_int5_callback() { return m_out_int5_cb.bind(); }
 	auto out_wait_callback() { return m_out_wait_cb.bind(); }
 
+	u32 serial_clock() const { return m_serial_clock; }
+
 protected:
 	h89bus_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
 
 	// device_t implementation
+	virtual void device_validity_check(validity_checker &valid) const override ATTR_COLD;
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 	virtual void device_reset_after_children() override ATTR_COLD;
@@ -694,6 +699,8 @@ private:
 	std::vector<u8 *> select_line_targets(cpu_board_mem const &mem, u8 pri, offs_t addr) const ATTR_COLD;
 	void install_mem_view_entry(cpu_board_mem const &mem, memory_view::memory_view_entry &entry, u32 map, bool fmwe, u8 jumpers) ATTR_COLD;
 	void update_mem_view();
+
+	u32 m_serial_clock;
 
 	devcb_write_line m_out_int3_cb, m_out_int4_cb, m_out_int5_cb;
 	devcb_write_line m_out_wait_cb;
