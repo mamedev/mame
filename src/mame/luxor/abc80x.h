@@ -302,8 +302,8 @@ public:
 	void read_pal_p4(offs_t offset, bool m1l, bool xml, offs_t &m, bool &romd, bool &ramd, bool &hre, bool &vr);
 	void hr_update(bitmap_rgb32 &bitmap, const rectangle &cliprect);
 
-	uint8_t videoram_read(offs_t offset) const { return m_ram->pointer()[(0x8000 + offset) & videoram_mask()]; }
-	void videoram_write(offs_t offset, uint8_t data) { m_ram->pointer()[(0x8000 + offset) & videoram_mask()] = data; }
+	uint8_t videoram_read(offs_t offset) const { return m_ram->pointer()[0x8000 + (offset & videoram_mask())]; }
+	void videoram_write(offs_t offset, uint8_t data) { m_ram->pointer()[0x8000 + (offset & videoram_mask())] = data; }
 	offs_t videoram_mask() const { return m_ram->size() - 0x8001; }
 
 	uint8_t read(offs_t offset);
