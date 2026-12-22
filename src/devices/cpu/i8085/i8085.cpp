@@ -875,19 +875,25 @@ void i8085a_cpu_device::op_rst(u8 v)
 
 void i8085a_cpu_device::execute_run()
 {
-	// check for TRAPs before diving in (can't do others because of after_ei);
-	// interrupts aren't sampled while an I/O access is held
-	if (!m_io_wait && (m_trap_pending || m_after_ei == 0))
-		check_for_interrupts();
-
+	bool first = true;
 	do
 	{
-		// the instruction after an EI does not take an interrupt, so
-		// we cannot check immediately; handle post-EI behavior here
-		if (!m_io_wait && m_after_ei != 0 && --m_after_ei == 0)
-			check_for_interrupts();
+		// interrupts aren't sampled while an I/O access is held
+		if (!m_io_wait)
+		{
+			// check for TRAPs before diving in (can't do others because of after_ei)
+			if (first && (m_trap_pending || m_after_ei == 0))
+				check_for_interrupts();
+			first = false;
+
+			// the instruction after an EI does not take an interrupt, so
+			// we cannot check immediately; handle post-EI behavior here
+			if (m_after_ei != 0 && --m_after_ei == 0)
+				check_for_interrupts();
+		}
 
 		m_in_acknowledge = false;
+		m_io_wait = false;
 		debugger_instruction_hook(m_PC.d);
 
 		// here we go...
@@ -1489,9 +1495,11 @@ void i8085a_cpu_device::execute_one(int opcode)
 			m_WZ.d = read_arg();
 			access_to_be_redone(); // discard a deferral left over from a memory access
 			m_io.write_byte(m_WZ.d, m_AF.b.h);
-			m_io_wait = access_to_be_redone();
-			if (m_io_wait) // the device wait-stated the cycle; restart
+			if (access_to_be_redone()) // the device wait-stated the cycle; restart
+			{
+				m_io_wait = true;
 				m_PC.w.l -= 2;
+			}
 			break;
 		case 0xd4: // CNC nnnn
 			op_call(!(m_AF.b.l & CF));
@@ -1529,9 +1537,11 @@ void i8085a_cpu_device::execute_one(int opcode)
 			m_WZ.d = read_arg();
 			access_to_be_redone(); // discard a deferral left over from a memory access
 			m_WZ.b.l = m_io.read_byte(m_WZ.d);
-			m_io_wait = access_to_be_redone();
-			if (m_io_wait) // the device wait-stated the cycle; restart
+			if (access_to_be_redone()) // the device wait-stated the cycle; restart
+			{
+				m_io_wait = true;
 				m_PC.w.l -= 2;
+			}
 			else
 				m_AF.b.h = m_WZ.b.l;
 			break;
