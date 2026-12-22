@@ -285,8 +285,9 @@ private:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
+	virtual void device_post_load() override ATTR_COLD;
 
-	virtual space_config_vector memory_space_config() const override;
+	virtual space_config_vector memory_space_config() const override ATTR_COLD;
 
 	u8 i8088_mem_r(offs_t offset);
 	void i8088_mem_w(offs_t offset, u8 data);
@@ -415,6 +416,12 @@ void z100_state::machine_start()
 	save_item(NAME(m_floppy_ctrl));
 	save_item(NAME(m_motor_delay_active));
 	save_pointer(NAME(m_parity), parity_size);
+}
+
+void z100_state::device_post_load()
+{
+	// wd_fdc doesn't save its drive or clock; reconnect them from the floppy control latch
+	floppy_ctrl_w(m_floppy_ctrl);
 }
 
 void z100_state::video_start()
