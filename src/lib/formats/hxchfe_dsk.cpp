@@ -263,7 +263,7 @@ bool hfe_format::eval_header(header_info& header, uint8_t* headerbytes, int driv
 
 	header.track_encoding = encoding_t(headerbytes[11] & 0xff);
 
-	if (header.track_encoding > EMU_FM_ENCODING)
+	if ((header.track_encoding > EMU_FM_ENCODING) && (header.track_encoding != UNKNOWN_ENCODING))
 	{
 		osd_printf_error("hxchfe: Unsupported track encoding 0x%02x.\n", header.track_encoding);
 		// Don't exit on a property that currently has only documentary value
@@ -280,7 +280,8 @@ bool hfe_format::eval_header(header_info& header, uint8_t* headerbytes, int driv
 
 	header.interface_mode = (floppymode_t)(headerbytes[16] & 0xff);
 
-	if (header.interface_mode != DISABLE_FLOPPYMODE)
+	// 0xff = not set (written by some imaging tools); like "disabled" it only has documentary value here
+	if ((header.interface_mode != DISABLE_FLOPPYMODE) && (header.interface_mode != 0xff))
 	{
 		if ((header.interface_mode < IBMPC_DD_FLOPPYMODE) ||
 			(header.interface_mode > S950_HD_FLOPPYMODE))
