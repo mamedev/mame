@@ -357,7 +357,7 @@ public:
 	virtual void write(offs_t offset, uint8_t data) override;
 
 protected:
-	ncr53cf94_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
+	ncr53cf94_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, u8 chip_id);
 
 	// 53cf94 has additional features attached to bit 6 of config2
 	enum conf2_mask : u8
@@ -372,8 +372,7 @@ protected:
 
 private:
 	u8 config4;
-	u8 family_id;
-	u8 revision_level;
+	const u8 m_chip_id;
 	bool tcount_hi2_loaded;
 };
 
@@ -383,11 +382,18 @@ public:
 	ncr53cf96_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 };
 
+class fas216_device : public ncr53cf94_device
+{
+public:
+	fas216_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+};
+
 DECLARE_DEVICE_TYPE(NCR53C90, ncr53c90_device)
 DECLARE_DEVICE_TYPE(NCR53C90A, ncr53c90a_device)
 DECLARE_DEVICE_TYPE(NCR53C94, ncr53c94_device)
 DECLARE_DEVICE_TYPE(NCR53C96, ncr53c96_device)
 DECLARE_DEVICE_TYPE(NCR53CF94, ncr53cf94_device)
 DECLARE_DEVICE_TYPE(NCR53CF96, ncr53cf96_device)
+DECLARE_DEVICE_TYPE(FAS216, fas216_device)
 
 #endif // MAME_MACHINE_NCR53C90_H
