@@ -128,6 +128,7 @@ uint16_t news_cxd1029_family_device<PlaneCount, XMax, YMax>::fifo_read()
 	{
 		return peek(m_state.read_plane_register);
 	}
+	LOGMASKED(LOG_DATA, "(%s) fifo_read()\n", machine().describe_context());
 
 	if (!m_state.is_read() || !m_state.exec)
 	{

@@ -178,7 +178,6 @@ void nwb_512_device::pixel_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 
 uint16_t nwb_512_device::fifo_r(offs_t offset, uint16_t mem_mask)
 {
-	LOGMASKED(LOG_DATA, "(%s) fifo_r(0x%x, 0x%x)\n", machine().describe_context(), offset, mem_mask);
 	check_mem_mask(mem_mask);
 	if (!check_enabled()) return 0;
 

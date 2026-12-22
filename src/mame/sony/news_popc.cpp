@@ -178,7 +178,6 @@ void news_popc_device::limit_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 
 uint16_t news_popc_device::rop_config_r(offs_t offset, uint16_t mem_mask)
 {
-	LOGMASKED(LOG_ROP, "rop_config_r(0x%x, 0x%x)\n", offset, mem_mask);
 	check_mem_mask(mem_mask);
 	if (!check_enabled()) return 0;
 
@@ -200,7 +199,7 @@ uint16_t news_popc_device::rop_config_r(offs_t offset, uint16_t mem_mask)
 	m_state.read_plane_register = target_plane;
 
 	const uint16_t data = fifo_read();
-	LOGMASKED(LOG_ROP, "\tread plane %d data register -> 0x%x\n", target_plane, data);
+	LOGMASKED(LOG_ROP, "%s rop_config_r: read plane %d data register -> 0x%x\n", machine().describe_context(), target_plane, data);
 	return data;
 }
 
