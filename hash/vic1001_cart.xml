@@ -759,7 +759,7 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="cannonbb" supported="no">
+	<software name="cannonbb">
 		<description>Cannonball Blitz (NTSC)</description>
 		<year>1982</year>
 		<publisher>Sierra</publisher>
@@ -767,7 +767,7 @@ B-2007 : Innovative Computing
 		<sharedfeat name="compatibility" value="NTSC"/>
 		<part name="cart" interface="vic1001_cart">
 			<dataarea name="blk1" size="0x2000">
-				<rom name="cannonball blitz (sierra)(1982)(cbl-401)(ju).20" size="0x1000" crc="a72e825a" sha1="1e9ca737475b7bb6f87bba66f69125f8c894e1e7" offset="0x0000" />
+				<rom name="cannonball blitz (sierra)(1982)(cbl-401)(ju).20" size="0x1000" crc="a72e825a" sha1="1e9ca737475b7bb6f87bba66f69125f8c894e1e7" offset="0x1000" />
 			</dataarea>
 			<dataarea name="blk5" size="0x2000">
 				<rom name="cannonball blitz (sierra)(1982)(cbl-401)(ju).a0" size="0x2000" crc="0007facf" sha1="35dd45295f074b4aaff7026e9bd006794187edd0" offset="0x0000" />
@@ -775,7 +775,7 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="capflag" supported="no">
+	<software name="capflag">
 		<description>Capture the Flag (NTSC)</description>
 		<year>1983</year>
 		<publisher>Sirius</publisher>
@@ -788,7 +788,7 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="capflag1" cloneof="capflag" supported="no">
+	<software name="capflag1" cloneof="capflag">
 		<description>Capture the Flag (NTSC-M)</description>
 		<!-- Requires 6560-101 (NTSC-M) video timing. -->
 		<year>1983</year>
@@ -2046,7 +2046,7 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="moneywar" supported="no">
+	<software name="moneywar">
 		<description>Money Wars (NTSC)</description>
 		<year>1982</year>
 		<publisher>Commodore</publisher>
@@ -2059,7 +2059,7 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="moneywar1" cloneof="moneywar" supported="no">
+	<software name="moneywar1" cloneof="moneywar">
 		<description>Money Wars (NTSC, alt)</description>
 		<year>1982</year>
 		<publisher>Commodore</publisher>
@@ -2074,7 +2074,7 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="moneywar2" cloneof="moneywar" supported="no">
+	<software name="moneywar2" cloneof="moneywar">
 		<description>Money Wars (NTSC, alt 2)</description>
 		<year>1982</year>
 		<publisher>Commodore</publisher>
@@ -3664,6 +3664,7 @@ B-2007 : Innovative Computing
 		<publisher>Commodore</publisher>
 		<sharedfeat name="compatibility" value="NTSC"/>
 		<part name="cart" interface="vic1001_cart">
+			<feature name="slot" value="3k" />
 			<dataarea name="blk5" size="0x2000">
 				<rom name="vic20 diagnostic cartridge (commodore)(1980)(ju).a0" size="0x1000" crc="a351a316" sha1="bf90b19e175d60bff7a52e9a9feee6ad20f3b38b" offset="0x0000" />
 			</dataarea>
@@ -3676,6 +3677,7 @@ B-2007 : Innovative Computing
 		<publisher>Commodore</publisher>
 		<sharedfeat name="compatibility" value="PAL"/>
 		<part name="cart" interface="vic1001_cart">
+			<feature name="slot" value="3k" />
 			<dataarea name="blk5" size="0x2000">
 				<rom name="324173-01 vc 20 diag" size="0x1000" crc="bead85aa" sha1="b0f54a7a736f92c2a47fbb7fa44854407033b8ec" offset="0x0000" />
 			</dataarea>
