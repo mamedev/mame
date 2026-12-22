@@ -86,7 +86,7 @@ static floperr_t get_offset(floppy_image_legacy *floppy, int head, int track, in
 
 	/* check to see if we are out of range */
 	if ((head < 0) || (head >= get_tag(floppy)->heads) || (track < 0) || (track >= get_tag(floppy)->tracks)
-			|| (sector < 0) )
+			|| (sector < 0) || (sector >= (0x100 - 0x18) / 8) ) // sector info entries that fit in the track header
 		return FLOPPY_ERROR_SEEKERROR;
 
 	track_offset = dsk_get_track_offset(floppy, head, track);
@@ -187,6 +187,8 @@ static floperr_t dsk_get_indexed_sector_info(floppy_image_legacy *floppy, int he
 	int pos;
 
 	retVal = get_offset(floppy, head, track, sector_index, false, nullptr);
+	if (retVal)
+		return retVal;
 	offset = dsk_get_track_offset(floppy,head,track);
 	pos = 0x18 + (sector_index << 3);
 	floppy_image_read(floppy, sector_info, offset, 0x100);
@@ -233,6 +235,10 @@ FLOPPY_CONSTRUCT( dsk_dsk_construct )
 		floppy_image_read(floppy,tmp_copy.get(),0x100,temp_size - 0x100);
 		printf("CRC16: %d\n", ccitt_crc16(0xffff, tmp_copy.get(), temp_size - 0x100));
 	}
+
+	// track_offsets only has room for 84 tracks of 2 heads
+	if ((header[0x30] > 84) || (header[0x31] > 2))
+		return FLOPPY_ERROR_INVALIDIMAGE;
 
 	tag = (struct dskdsk_tag *) floppy_create_tag(floppy, sizeof(struct dskdsk_tag));
 	if (!tag)
