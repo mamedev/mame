@@ -618,6 +618,8 @@ void victor_9000_fdc_device::update_stepper_motor(floppy_image_device *floppy, i
 
 void victor_9000_fdc_device::update_spindle_motor(floppy_image_device *floppy, emu_timer *t_tach, bool start, bool stop, bool sel, float tach_hz)
 {
+	if (!floppy) return;
+
 	if (start && !stop && floppy->mon_r())
 	{
 		LOGSCP("%s: motor start\n", floppy->tag());
@@ -635,7 +637,7 @@ void victor_9000_fdc_device::update_spindle_motor(floppy_image_device *floppy, e
 
 void victor_9000_fdc_device::update_rpm(floppy_image_device *floppy, emu_timer *t_tach, bool sel, uint8_t dacval, float &tach_hz)
 {
-	if (sel)
+	if (floppy && sel)
 	{
 		// Map DAC value to RPM, using the range of RPMs for zones 0 to 8,
 		// and adding some margin.  The SCP will adjust the DAC value
