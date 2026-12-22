@@ -42,7 +42,8 @@ h8_device::h8_device(const machine_config &mconfig, device_type type, const char
 	m_TMP1(0), m_TMP2(0), m_TMPR(0), m_dma_dest(0), m_dma_mode16(0),
 	m_inst_state(0), m_inst_substate(0), m_icount(0), m_bcount(0),
 	m_irq_vector(0), m_taken_irq_vector(0), m_irq_level(0), m_taken_irq_level(0), m_irq_nmi(false),
-	m_standby_pending(false), m_standby_time(0), m_nvram_defval(0), m_nvram_battery(true)
+	m_standby_pending(false), m_standby_time(0), m_nvram_defval(0), m_nvram_battery(true),
+	m_adc_logged(0), m_port_logged(0)
 {
 	m_supports_advanced = false;
 	m_mode_advanced = false;
@@ -63,8 +64,11 @@ h8_device::h8_device(const machine_config &mconfig, device_type type, const char
 
 u16 h8_device::adc_default(int adc)
 {
-	if(!machine().side_effects_disabled())
+	// only log the first read, some games poll unused channels all the time
+	if(!machine().side_effects_disabled() && !BIT(m_adc_logged, adc)) {
+		m_adc_logged |= 1 << adc;
 		logerror("read of un-hooked adc %d\n", adc);
+	}
 	return 0;
 }
 
@@ -72,8 +76,10 @@ const char h8_device::port_names[] = "123456789abcdefg";
 
 u8 h8_device::port_default_r(int port)
 {
-	if(!machine().side_effects_disabled())
+	if(!machine().side_effects_disabled() && !BIT(m_port_logged, port)) {
+		m_port_logged |= 1 << port;
 		logerror("read of un-hooked port %c (PC=%X)\n", port_names[port], m_PPC);
+	}
 	return 0xff;
 }
 

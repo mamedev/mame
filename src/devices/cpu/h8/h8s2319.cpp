@@ -132,6 +132,7 @@ void h8s2319_device::map(address_map &map)
 	map(0xfffebf, 0xfffebf).rw(m_porta[6], FUNC(h8_port_device::ff_r), FUNC(h8_port_device::ddr_w));
 
 	map(0xfffec4, 0xfffece).rw(m_intc, FUNC(h8s_intc_device::ipr_r), FUNC(h8s_intc_device::ipr_w));
+	map(0xfffed0, 0xfffed5).rw(FUNC(h8s2319_device::bsc_r), FUNC(h8s2319_device::bsc_w));
 	map(0xffff2c, 0xffff2c).rw(m_intc, FUNC(h8s_intc_device::iscrh_r), FUNC(h8s_intc_device::iscrh_w));
 	map(0xffff2d, 0xffff2d).rw(m_intc, FUNC(h8s_intc_device::iscrl_r), FUNC(h8s_intc_device::iscrl_w));
 	map(0xffff2e, 0xffff2e).rw(m_intc, FUNC(h8s_intc_device::ier_r), FUNC(h8s_intc_device::ier_w));
@@ -416,6 +417,7 @@ void h8s2319_device::device_start()
 	save_item(NAME(m_md));
 	save_item(NAME(m_sbycr));
 	save_item(NAME(m_syscr));
+	save_item(NAME(m_bsc));
 }
 
 void h8s2319_device::device_reset()
@@ -425,6 +427,25 @@ void h8s2319_device::device_reset()
 	m_sbycr = 0x08;
 	m_syscr = 0x01;
 	m_ram_view.select(0);
+
+	// bus controller, ABWCR is H'00 in mode 4 and H'FF in modes 5 to 7
+	static const u8 bsc_init[10] = { 0xff, 0xff, 0xff, 0xff, 0xd0, 0x3c, 0x00, 0x00, 0x00, 0xff };
+	std::copy(std::begin(bsc_init), std::end(bsc_init), std::begin(m_bsc));
+	if(m_md == 4)
+		m_bsc[0] = 0x00;
+}
+
+// bus controller registers (ABWCR, ASTCR, WCRH, WCRL, BCRH, BCRL, and on
+// H8S/2320 group also MCR, DRAMCR, RTCNT, RTCOR)
+// only stored for now, wait states and DRAM refresh aren't emulated
+u8 h8s2319_device::bsc_r(offs_t offset)
+{
+	return m_bsc[offset];
+}
+
+void h8s2319_device::bsc_w(offs_t offset, u8 data)
+{
+	m_bsc[offset] = data;
 }
 
 u8 h8s2319_device::sbycr_r()
