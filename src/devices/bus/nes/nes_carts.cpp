@@ -238,13 +238,12 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("xianfeng",         NES_XIANFENG);
 	device.option_add_internal("waixing_fs309",    NES_WAIXING_FS309);
 	device.option_add_internal("waixing_h",        NES_WAIXING_H);
-	device.option_add_internal("waixing_sgzlz",    NES_WAIXING_SGZLZ);
+	device.option_add_internal("waixing_fs305",    NES_WAIXING_FS305);
 	device.option_add_internal("waixing_t9552",    NES_WAIXING_T9552);
 	device.option_add_internal("cy2000_3",         NES_YANCHENG_CY2000_3);
 	device.option_add_internal("cy2000_3_ee",      NES_YANCHENG_CY2000_3_EE);
 	device.option_add_internal("yc0309",           NES_YANCHENG_YC0309);
 	device.option_add_internal("yc0309_ee",        NES_YANCHENG_YC0309_EE);
-	device.option_add_internal("waixing_wxzs2",    NES_WAIXING_WXZS2);
 	device.option_add_internal("waixing_fw01",     NES_WAIXING_FW01);
 	device.option_add_internal("waixing_sh2",      NES_WAIXING_SH2);
 	device.option_add_internal("fs304",            NES_WAIXING_FS304);  // used in Zelda 3 by Waixing
@@ -295,6 +294,7 @@ void nes_cart(device_slot_interface &device)
 	device.option_add_internal("edu2k",            NES_EDU2K);
 	device.option_add_internal("jy830623c",        NES_JY830623C);
 	device.option_add_internal("unl_43272",        NES_43272);     // used in Gaau Hok Gwong Cheung
+	device.option_add_internal("fujiya",           NES_FUJIYA);
 	device.option_add_internal("ninjaryu",         NES_NINJARYU);  // used by Ninja Ryukenden Chinese
 	device.option_add_internal("unl_eh8813a",      NES_EH8813A);   // used by Dr. Mario II
 	device.option_add_internal("zemina",           NES_ZEMINA);    // mapper 190 - Magic Kid GooGoo

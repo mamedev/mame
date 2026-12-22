@@ -24,12 +24,7 @@ license:CC0-1.0
     - mapper 5: NES-EKROM
     etc. Proper PCB should be used when the cart is documented. -->
 
-<!-- Note on Waixing dumps: many roms are assigned to the wrong mapper. Common mistakes:
-    - HENGGEDIANZI-XJZB carts use mapper 176
-    - a lot of BMC-FK23C/BMC-FK23CA use mapper 176
-    - a few WAIXING-A carts use mapper 4
-    - mapper 178 seems to be used for both waixing_sgzlz and edu2k
-    Also, a few images are not proper dumps:
+<!-- A few chinese bootleg images are not proper dumps:
     - the Decrypted SmyNES ones have been ripped from SmyNES encrypted files and decrypted (by CaH4e3?)
     - the Decrypted WXN ones have been found as encrypted exes for a famiclone and decrypted (by Byemu?)
     In both cases it would be better to confirm them from real carts
@@ -56576,7 +56571,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1005"/>
 		<info name="alt_title" value="爆笑三国"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<dataarea name="prg" size="1048576">
 				<rom name="bao xiao tien guo (explosion sangokushi) (ch).prg" size="1048576" crc="021cc811" sha1="fdb8bd4665ba817cfbe24ec054f7e8807bf922bc" offset="00000" status="baddump" />
@@ -56596,7 +56591,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<publisher>Waixing</publisher>
 		<info name="serial" value="ES-1005"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<dataarea name="prg" size="1048576">
 				<rom name="bao xiao tien guo (explosion sangokushi) (ch) [a1].prg" size="1048576" crc="ce102393" sha1="7f5f6b3ec9ddc262129cecfaccc3bb1bb4d1ba3a" offset="00000" status="baddump" />
@@ -56617,7 +56612,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1006?"/>
 		<info name="alt_title" value="外星战士2"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<dataarea name="prg" size="1048576">
 				<rom name="[es-1006] wai xing zhan shi 2 (c).prg" size="1048576" crc="abe469ad" sha1="dd0f70ab20c4f8590807b7a304e2e3d77b07899a" offset="00000" status="baddump" />
@@ -56636,7 +56631,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<year>19??</year>
 		<publisher>Waixing</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<dataarea name="prg" size="1048576">
 				<rom name="wai xing zhan shi 2 (ch) (simp).prg" size="1048576" crc="64f9db18" sha1="f20b425ce894112f1e8b8ce6cc0dd0bd21cde306" offset="00000" status="baddump" />
@@ -56811,8 +56806,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1014"/>
 		<info name="alt_title" value="大航海7"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
-			<feature name="pcb" value="WAIXING-SGZLZ" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="524288">
 				<rom name="da hang hai vii (c).prg" size="524288" crc="97b945f6" sha1="ee32e57122256925af045584b063050938408ab3" offset="00000" status="baddump" />
 			</dataarea>
@@ -56832,8 +56827,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1016"/>
 		<info name="alt_title" value="三国忠烈传"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
-			<feature name="pcb" value="WAIXING-SGZLZ" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="524288">
 				<rom name="san guo zhong lie zhuan (china) (unl).prg" size="524288" crc="1a2a7ef7" sha1="5437f45450954ef46b97e92517a9b48304772596" offset="00000" status="baddump" />
 			</dataarea>
@@ -57836,7 +57831,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1079"/>
 		<info name="alt_title" value="笑傲江湖"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<dataarea name="prg" size="1048576">
 				<rom name="xiao au jiang wu (ch).prg" size="1048576" crc="b051c67b" sha1="951bdeb32f483119783731d67f5fd2690e5eff08" offset="00000" status="baddump" />
@@ -57857,8 +57852,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="ES-1081"/>
 		<info name="alt_title" value="宠物大家族-部落纷争"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
-			<feature name="pcb" value="WAIXING-SGZLZ" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="1048576">
 				<rom name="[es-1081] chong wu da jia zu bu luo fen zheng (c).prg" size="1048576" crc="ec08cc36" sha1="1075e1216e484b1d17c59a6b5f9de3b93588a63a" offset="00000" status="baddump" />
 			</dataarea>
@@ -60482,8 +60477,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="NJ082"/>
 		<info name="alt_title" value="齐天大圣"/> <!-- Is this correct? (大话西游2) 齐天大圣 ~ (Da Hua Xi You 2) Qi Tian Da Sheng -->
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
-			<feature name="pcb" value="WAIXING-SGZLZ" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="524288">
 				<rom name="qitian dasheng.prg" size="524288" crc="90558b45" sha1="6220c429d095d329e892130eafaee47542f95594" />
 			</dataarea>
@@ -60574,7 +60569,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="NJ087"/>
 		<info name="alt_title" value="拳皇R-2 大蛇四天王"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="524288">
 				<rom name="[nj087] quan huang r-2 da she si tian wang (c).prg" size="524288" crc="4d0ae59b" sha1="a6ddea87888ea75899caaf0380ec11409b88cabc" offset="00000" />
 			</dataarea>
@@ -60619,7 +60615,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="NJ090"/>
 		<info name="alt_title" value="勇者传说"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="524288">
 				<rom name="[nj090] yong zhe chuan shuo (c).prg" size="524288" crc="f814ec57" sha1="caa5b056c7cee9b8822647a69d2e9aa949e8e9c0" offset="00000" status="baddump" />
 			</dataarea>
@@ -60644,7 +60641,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="NJ094"/>
 		<info name="alt_title" value="王者无双"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="524288">
 				<rom name="[nj094] wang zhe wu shuang (c).prg" size="524288" crc="1dcc4a14" sha1="ca7366f3a4b80952d7690b02bd8b9c2a0d52bbae" offset="00000" />
 			</dataarea>
@@ -61083,7 +61081,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="G-0004"/>
 		<info name="alt_title" value="大话西游 ~ Da Hua Xi You - A Chinese Odyssey"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<dataarea name="prg" size="524288">
 				<rom name="da hua xi you (ch).prg" size="524288" crc="a64eda7e" sha1="99afcc520fb2b316e503e2b7adadaa9fa02f1ab8" offset="00000" status="baddump" />
@@ -61121,7 +61119,7 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<info name="serial" value="G-0006"/>
 		<info name="alt_title" value="岳飛傳"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<dataarea name="prg" size="524288">
 				<rom name="yuefei (unl) [h1].prg" size="524288" crc="548d0245" sha1="78e32c7069447d86d2c2129db0944a2a97ed4159" offset="00000" status="baddump" />
@@ -62543,8 +62541,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<publisher>CoolBoy</publisher>
 		<info name="alt_title" value="口袋钻石之宠物小精灵2"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
-			<feature name="pcb" value="WAIXING-SGZLZ" />    <!-- mapper 178? -->
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="1048576">
 				<rom name="[coolboy] kou dai zuan shi zhi chong wu xiao jing ling 2 (c).prg" size="1048576" crc="925926bc" sha1="41acb3938636bc1f964005aafc54c74c47e27913" offset="00000" status="baddump" />
 			</dataarea>
@@ -65211,8 +65209,8 @@ preliminary proto for the PAL version, still running on NTSC systems) or the gfx
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />       <!-- Mapper 178 in header, is it really? -->
-			<feature name="pcb" value="WAIXING-SGZLZ" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="524288">
 				<rom name="gameinis pingpong (unl).prg" size="524288" crc="d065b311" sha1="a74cddff12eb57735c770542b87af38171d54e8a" offset="00000" status="baddump" />
 			</dataarea>
@@ -67317,7 +67315,7 @@ from the NEStopia source, hence they would require confirmation. -->
 		<publisher>Waixing</publisher>
 		<info name="alt_title" value="生化危机"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<dataarea name="prg" size="1048576">
 				<rom name="bio hazard (unl).prg" size="1048576" crc="babe5c1c" sha1="8e79bdd5f79bb6d16991b45a23475c35403b02a9" offset="00000" status="baddump" />
@@ -68410,7 +68408,7 @@ All musics were removed in this game.
 		<year>19??</year>
 		<publisher>Mars</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<dataarea name="prg" size="1048576">
 				<rom name="pokemon gold (unl) [a1].prg" size="1048576" crc="c877ff91" sha1="8866ea3c99a2c74237d89f7158c15f3f27a438c5" offset="00000" status="baddump" />
@@ -68425,7 +68423,7 @@ All musics were removed in this game.
 		<year>19??</year>
 		<publisher>Mars</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<dataarea name="prg" size="1048576">
 				<rom name="pokemon gold (unl).prg" size="1048576" crc="7d60e97f" sha1="2d19cddd50a88d9bf9b5a4aee80933292529dc80" offset="00000" status="baddump" />
@@ -68601,7 +68599,7 @@ All musics were removed in this game.
 		<publisher>Waixing</publisher>
 		<info name="alt_title" value="大富翁2-上海大亨 (Shanghai Tycoon)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<dataarea name="prg" size="524288">
 				<rom name="shanghai tycoon (unl).prg" size="524288" crc="0d2e5680" sha1="17b74fc75e12ff2320c7fa92b590abd7f6bbd202" offset="00000" status="baddump" />
@@ -69201,6 +69199,22 @@ All musics were removed in this game.
 			</dataarea>
 			<dataarea name="prg" size="32768">
 				<rom name="zhong guo xiang qi (unl) [a1].prg" size="32768" crc="75fd1b85" sha1="f895f7446e725fe3b0813a89d82470f261cfc83b" offset="00000" status="baddump" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="shikogam">
+		<description>Shikou Game-shuu (China)</description>
+		<year>1987</year>
+		<publisher>Fujiya</publisher>
+		<info name="alt_title" value="思考ゲーム集"/>
+		<part name="cart" interface="nes_cart">
+			<feature name="slot" value="fujiya" />
+			<dataarea name="chr" size="8192">
+				<rom name="shiko game syu (unl).chr" size="8192" crc="cf44f48d" sha1="3f81ea8fadeae86373a5c3517e1d243c7be25797" offset="00000" status="baddump" />
+			</dataarea>
+			<dataarea name="prg" size="32768">
+				<rom name="shiko game syu (unl).prg" size="32768" crc="092a5e4e" sha1="e97430aca409fd3cca1a1b61e97eb129410d5ada" offset="00000" status="baddump" />
 			</dataarea>
 		</part>
 	</software>
@@ -72757,8 +72771,7 @@ Also notice that VRAM, WRAM & mirror are probably incorrect for some of these se
 		<year>19??</year>
 		<publisher>Game Star</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="txc_commandos" />
-			<feature name="pcb" value="TXC-MXMDHTWO" />
+			<feature name="slot" value="waixing_fs305" />
 			<feature name="peripheral" value="subor_keyboard" /> <!-- but you can also navigate menu with pad -->
 			<dataarea name="prg" size="1048576">
 				<rom name="education computer 32-in-1 (game star)(unl).prg" size="1048576" crc="f834f634" sha1="156a81a1c1e0d2238cbdc261f8c71d71afe17d73" offset="00000" status="baddump" />
@@ -72777,8 +72790,8 @@ Also notice that VRAM, WRAM & mirror are probably incorrect for some of these se
 		<year>19??</year>
 		<publisher>Game Star</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
-			<feature name="pcb" value="WAIXING-SGZLZ" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="524288">
 				<rom name="education computer 48-in-1 (game star)(unl).prg" size="524288" crc="6d378420" sha1="1b6da86ea95ca2b8e0793b09b60b4df24c3cc74c" offset="00000" status="baddump" />
 			</dataarea>
@@ -72796,8 +72809,8 @@ Also notice that VRAM, WRAM & mirror are probably incorrect for some of these se
 		<year>2004?</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
-			<feature name="pcb" value="WAIXING-SGZLZ" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<feature name="peripheral" value="subor_keyboard" /> <!-- G-BASIC also refuses to start/crashes unless you attach a keyboard -->
 			<dataarea name="prg" size="524288">
 				<rom name="education computer 2000 48-in-1 (unl)[f1].prg" size="524288" crc="b6463801" sha1="c8770f4285e7600b15b2e728533575b41db7b612" offset="00000" status="baddump" />
@@ -72852,8 +72865,8 @@ Also notice that VRAM, WRAM & mirror are probably incorrect for some of these se
 		<publisher>FengLi</publisher>
 		<info name="serial" value="FL-E8MF"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
-			<feature name="pcb" value="WAIXING-SGZLZ" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="1048576">
 				<rom name="glk book 48-in-1 (unl).prg" size="1048576" crc="1bc6fe3d" sha1="c9853f1530c0e557e3098b9ad228c3df111a4fb0" offset="00000" status="baddump" />
 			</dataarea>
@@ -72873,8 +72886,8 @@ Also notice that VRAM, WRAM & mirror are probably incorrect for some of these se
 		<publisher>Gao Sheng Da</publisher>
 		<info name="alt_title" value="高升达超级学生电脑卡"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
-			<feature name="pcb" value="WAIXING-SGZLZ" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<feature name="mirroring" value="vertical" />
 			<feature name="peripheral" value="subor_keyboard" />
 			<dataarea name="prg" size="524288">
@@ -72914,8 +72927,8 @@ Also notice that VRAM, WRAM & mirror are probably incorrect for some of these se
 		<publisher>New Game</publisher>
 		<info name="alt_title" value="Магистр Гений 2 Говорящий Картридж"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
-			<feature name="pcb" value="WAIXING-SGZLZ" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="2097152">
 				<rom name="magistr-genie 2 (unl).prg" size="2097152" crc="7b027ff0" sha1="c022b8b023c2d1e14ad8f45f487fbe420ae13d53" offset="00000" status="baddump" />
 			</dataarea>
@@ -72950,8 +72963,7 @@ Also notice that VRAM, WRAM & mirror are probably incorrect for some of these se
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="txc_commandos" />
-			<feature name="pcb" value="TXC-MXMDHTWO" />
+			<feature name="slot" value="waixing_fs305" />
 			<feature name="peripheral" value="subor_keyboard" />
 			<dataarea name="prg" size="524288">
 				<rom name="windows 2000 (ch).prg" size="524288" crc="047cb81c" sha1="3e12b73a4e357c3bce55fffaf673c65692c944b3" offset="00000" status="baddump" />
@@ -73502,8 +73514,8 @@ Subor v15.0 (this shows Windows 2002 on the title screen)
 		<publisher>Subor</publisher>
 		<info name="alt_title" value="小霸王中英文电脑学习卡(V10.0)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_sgzlz" />
-			<feature name="pcb" value="WAIXING-SGZLZ" />
+			<feature name="slot" value="waixing_fs305" />
+			<feature name="pcb" value="WAIXING-FS305" />
 			<dataarea name="prg" size="524288">
 				<rom name="subor v10.0 (c).prg" size="524288" crc="6f84076d" sha1="efcd2a421f6ce4cbf0f18fdce9837869d788d551" offset="00000" status="baddump" />
 			</dataarea>
@@ -73600,7 +73612,7 @@ Subor v15.0 (this shows Windows 2002 on the title screen)
 		<publisher>Subor</publisher>
 		<info name="alt_title" value="小霸王中英文电脑学习卡(V3.0)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<feature name="mirroring" value="vertical" />
 			<feature name="peripheral" value="subor_keyboard" />
@@ -73659,7 +73671,7 @@ Subor v15.0 (this shows Windows 2002 on the title screen)
 		<publisher>Subor</publisher>
 		<info name="alt_title" value="Сюбор Обучающий Картридж (V1.0)"/>
 		<part name="cart" interface="nes_cart">
-			<feature name="slot" value="waixing_wxzs2" />
+			<feature name="slot" value="bmc_k1029" />
 			<feature name="pcb" value="WAIXING-PS2" />
 			<feature name="peripheral" value="subor_keyboard" />
 			<dataarea name="prg" size="131072">

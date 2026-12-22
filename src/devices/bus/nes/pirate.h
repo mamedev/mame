@@ -241,8 +241,6 @@ private:
 };
 
 
-
-#ifdef UNUSED_FUNCTION
 // ======================> nes_fujiya_device
 
 class nes_fujiya_device : public nes_nrom_device
@@ -263,7 +261,7 @@ protected:
 private:
 	uint8_t m_latch;
 };
-#endif
+
 
 
 // device type definition
@@ -279,6 +277,6 @@ DECLARE_DEVICE_TYPE(NES_EDU2K,       nes_edu2k_device)
 DECLARE_DEVICE_TYPE(NES_JY830623C,   nes_jy830623c_device)
 DECLARE_DEVICE_TYPE(NES_43272,       nes_43272_device)
 DECLARE_DEVICE_TYPE(NES_EH8813A,     nes_eh8813a_device)
-//DECLARE_DEVICE_TYPE(NES_FUJIYA,      nes_fujiya_device)
+DECLARE_DEVICE_TYPE(NES_FUJIYA,      nes_fujiya_device)
 
 #endif // MAME_BUS_NES_PIRATE_H

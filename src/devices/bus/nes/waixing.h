@@ -202,13 +202,13 @@ private:
 };
 
 
-// ======================> nes_waixing_sgzlz_device
+// ======================> nes_waixing_fs305_device
 
-class nes_waixing_sgzlz_device : public nes_nrom_device
+class nes_waixing_fs305_device : public nes_nrom_device
 {
 public:
 	// construction/destruction
-	nes_waixing_sgzlz_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+	nes_waixing_fs305_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 	virtual void write_l(offs_t offset, uint8_t data) override;
 
@@ -218,7 +218,10 @@ protected:
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
 
-	uint8_t m_reg[4];
+private:
+	void update_banks();
+
+	uint8_t m_reg[4];	// $4800 mode, $4801 inner PRG bank, $4802 outer PRG bank, $4803 PRG-RAM bank
 };
 
 
@@ -492,18 +495,6 @@ public:
 };
 
 
-// ======================> nes_waixing_wxzs2_device
-
-class nes_waixing_wxzs2_device : public nes_nrom_device
-{
-public:
-	// construction/destruction
-	nes_waixing_wxzs2_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
-
-	virtual void write_h(offs_t offset, uint8_t data) override;
-};
-
-
 // ======================> nes_waixing_fs304_device
 
 class nes_waixing_fs304_device : public nes_nrom_device
@@ -541,13 +532,12 @@ DECLARE_DEVICE_TYPE(NES_WAIXING_FS309, nes_waixing_fs309_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_H,     nes_waixing_h_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_SH2,   nes_waixing_sh2_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_T9552, nes_waixing_t9552_device)
-DECLARE_DEVICE_TYPE(NES_WAIXING_SGZLZ, nes_waixing_sgzlz_device)
+DECLARE_DEVICE_TYPE(NES_WAIXING_FS305, nes_waixing_fs305_device)
 DECLARE_DEVICE_TYPE(NES_YANCHENG_CY2000_3,    nes_cy2000_3_device)
 DECLARE_DEVICE_TYPE(NES_YANCHENG_CY2000_3_EE, nes_cy2000_3_ee_device)
 DECLARE_DEVICE_TYPE(NES_YANCHENG_YC0309,      nes_yc0309_device)
 DECLARE_DEVICE_TYPE(NES_YANCHENG_YC0309_EE,   nes_yc0309_ee_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_FW01,  nes_waixing_fw01_device)
-DECLARE_DEVICE_TYPE(NES_WAIXING_WXZS2, nes_waixing_wxzs2_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_FS304, nes_waixing_fs304_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_FS005, nes_8025_fs005_device)
 DECLARE_DEVICE_TYPE(NES_8025_LP8002KB, nes_8025_lp8002kb_device)

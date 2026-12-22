@@ -203,7 +203,7 @@ static const nes_mmc mmc_list[] =
 	{ 167, SUBOR_TYPE0 },
 	{ 168, UNL_RACERMATE },
 	// 169 Unused
-	// 170 Fujiya
+	{ 170, UNL_FUJIYA },
 	{ 171, KAISER_KS7058 },
 	{ 172, TXC_DUMARACING },
 	{ 173, TXC_MJBLOCK },
@@ -211,7 +211,7 @@ static const nes_mmc mmc_list[] =
 	{ 175, KAISER_KS7022 },
 	{ 176, BMC_8025_LP8002KB },  // NES 2.0 submappers and battery choose the other 8025 boards
 	{ 177, HENGG_SRICH },
-	{ 178, WAIXING_SGZLZ },
+	{ 178, WAIXING_FS305 },
 	{ 179, HENGG_XHZS },
 	{ 180, UXROM_CC },
 	// 181 Unused

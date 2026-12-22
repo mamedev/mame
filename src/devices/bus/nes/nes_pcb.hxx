@@ -146,13 +146,12 @@ static const nes_pcb pcb_list[] =
 	{ "xianfeng",         XIANFENG_BOARD },
 	{ "waixing_fs309",    WAIXING_FS309 },
 	{ "waixing_h",        WAIXING_TYPE_H },
-	{ "waixing_sgzlz",    WAIXING_SGZLZ },
+	{ "waixing_fs305",    WAIXING_FS305 },
 	{ "waixing_t9552",    WAIXING_T9552 },
 	{ "cy2000_3",         YANCHENG_CY2000_3 },
 	{ "cy2000_3_ee",      YANCHENG_CY2000_3_EE },
 	{ "yc0309",           YANCHENG_YC0309 },
 	{ "yc0309_ee",        YANCHENG_YC0309_EE },
-	{ "waixing_wxzs2",    WAIXING_WXZS2 },
 	{ "waixing_fw01",     WAIXING_FW01 },
 	{ "waixing_sh2",      WAIXING_SH2 },
 	{ "fs304",            WAIXING_FS304 },   // used in Zelda 3 by Waixing
@@ -401,6 +400,7 @@ static const nes_pcb pcb_list[] =
 	{ "unl_malisb",       UNL_MALISB },
 	{ "rt01",             UNL_RT01 },   // Russian Test Cart
 	{ "unl_43272",        UNL_43272 },
+	{ "fujiya",           UNL_FUJIYA },
 	{ "ninjaryu",         UNL_NINJARYU },
 	{ "unl_eh8813a",      UNL_EH8813A },  // Dr. Mario II
 	{ "nocash_nochr",     NOCASH_NOCHR },
