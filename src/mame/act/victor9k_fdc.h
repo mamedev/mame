@@ -72,34 +72,34 @@ private:
 
 	struct live_info {
 		attotime tm;
-		int state, next_state;
+		int state = IDLE, next_state = -1;
 
-		int drive;
-		int side;
-		int drw;
+		int drive = 0;
+		int side = 0;
+		int drw = 1;
 
 		// common
-		offs_t i;
-		uint8_t e;
+		offs_t i = 0;
+		uint8_t e = 0;
 
 		// read
-		uint16_t shift_reg;
-		int bit_counter;
-		int sync_bit_counter;
-		int sync_byte_counter;
-		int brdy;
-		bool lbrdy_changed;
-		int sync;
-		int syn;
-		bool syn_changed;
-		int gcr_err;
+		uint16_t shift_reg = 0;
+		int bit_counter = 0;
+		int sync_bit_counter = 0;
+		int sync_byte_counter = 0;
+		int brdy = 1;
+		bool lbrdy_changed = false;
+		int sync = 1;
+		int syn = 1;
+		bool syn_changed = false;
+		int gcr_err = 1;
 
 		// write
-		uint16_t shift_reg_write;
-		uint8_t wd;
-		int wrsync;
-		int gcr_data;
-		int erase;
+		uint16_t shift_reg_write = 0;
+		uint8_t wd = 0;
+		int wrsync = 1;
+		int gcr_data = 0;
+		int erase = 1;
 	};
 
 	devcb_write_line m_irq_cb;

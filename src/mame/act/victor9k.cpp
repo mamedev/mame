@@ -731,10 +731,8 @@ void victor9k_state::machine_start()
 	if (ramsize > 0)
 	{
 		address_space& space = m_maincpu->space(AS_PROGRAM);
-		if (ramsize > 0xdffff)   //the 896KB option overlaps 1 bit with
-			ramsize = 0xdffff;   //the I/O memory space, truncating
 		LOGCONF("install_ram ramsize %x\n", ramsize);
-		space.install_ram(0x0, ramsize, m_ram_ptr);
+		space.install_ram(0x0, ramsize - 1, m_ram_ptr);
 	}
 }
 
