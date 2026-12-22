@@ -309,7 +309,7 @@ void news_cxd1029_family_device<PlaneCount, XMax, YMax>::on_vsync_changed(int st
 template <int PlaneCount, uint16_t XMax, uint16_t YMax>
 void news_cxd1029_family_device<PlaneCount, XMax, YMax>::check_mem_mask(uint16_t mem_mask)
 {
-	if (mem_mask != 0xffff)
+	if (mem_mask != 0xffff && !machine().side_effects_disabled())
 	{
 		// Registers are 16-bit. Log this just in case to chase down issues later.
 		logerror("%s: unexpected non-word access with mem mask 0x%x!\n", machine().describe_context(), mem_mask);
