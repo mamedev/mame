@@ -32,9 +32,8 @@
     TODO:
     - implement S-100 bus features;
         - Move floppy controller to a card
-    - complete floppy controller implementation
+    - add 8" drives and 96 tpi 5.25" drives to the floppy controller
     - memory test hangs on the first pass;
-    - support switching between 8085 and 8088 CPUs
     - add winchester (hard drive)/controller option
 
 ============================================================================
@@ -229,7 +228,7 @@ Motherboard Jumpers
 #define LOG_KBD    (1U << 1)
 #define LOG_INTR   (1U << 2)
 
-#define VERBOSE (0xff)
+#define VERBOSE (0)
 #include "logmacro.h"
 
 #define LOGKBD(...)    LOGMASKED(LOG_KBD,    __VA_ARGS__)
@@ -244,14 +243,18 @@ Motherboard Jumpers
 
 namespace {
 
-class z100_state : public driver_device
+class z100_state : public driver_device, public device_memory_interface
 {
 public:
 	z100_state(const machine_config &mconfig, device_type type, const char *tag)
 		: driver_device(mconfig, type, tag)
+		, device_memory_interface(mconfig, *this)
+		, m_sysbus_config("sysbus", ENDIANNESS_LITTLE, 8, 24, 0, address_map_constructor(FUNC(z100_state::sysbus_mem), this))
 		, m_maincpu(*this, "maincpu")
 		, m_sec_cpu(*this, "sec_cpu")
+		, m_rom_view(*this, "rom_view")
 		, m_ram(*this, "ram")
+		, m_memdec(*this, "memdec")
 		, m_pia(*this, "pia%u", 0U)
 		, m_picm(*this, "pic8259_master")
 		, m_pics(*this, "pic8259_slave")
@@ -269,7 +272,6 @@ public:
 		, m_kbdc(*this, "kbdc")
 		, m_keys(*this, "COL%u", 0U)
 		, m_ctrl(*this, "CTRL")
-		, m_floppy(nullptr)
 	{ }
 
 	void z100(machine_config &config);
@@ -277,13 +279,28 @@ public:
 	DECLARE_INPUT_CHANGED_MEMBER(kbd_reset);
 
 private:
+	// Z-207 one-shot (U15), "about 18 seconds" according to the service manual
+	static constexpr attotime MOTOR_DELAY = attotime::from_seconds(18);
+
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
+	virtual void device_post_load() override ATTR_COLD;
 
+	virtual space_config_vector memory_space_config() const override ATTR_COLD;
+
+	u8 i8088_mem_r(offs_t offset);
+	void i8088_mem_w(offs_t offset, u8 data);
+	u8 i8085_mem_r(offs_t offset);
+	void i8085_mem_w(offs_t offset, u8 data);
+	offs_t ram_map(offs_t offset) const;
 	u8 ram_r(offs_t offset);
 	void ram_w(offs_t offset, u8 data);
 	void memory_ctrl_w(u8 data);
+	void high_addr_w(u8 data);
+	void cpu_swap_w(u8 data);
+	void pic_int_w(int state);
+	void update_cpus();
 	offs_t vram_map(offs_t offset) const;
 	u8 z100_vram_r(offs_t offset);
 	void z100_vram_w(offs_t offset, u8 data);
@@ -291,8 +308,13 @@ private:
 	u8 kbd_rows_r();
 	int kbd_shift_row_r();
 	void beep_update(int state);
-	void floppy_select_w(u8 data);
-	void floppy_motor_w(u8 data);
+	bool fdc_wait();
+	u8 fdc_data_r();
+	void fdc_data_w(u8 data);
+	void floppy_ctrl_w(u8 data);
+	u8 floppy_status_r();
+	void floppy_motor_update();
+	TIMER_CALLBACK_MEMBER(floppy_motor_delay);
 	u8 tmr_status_r();
 	void tmr_status_w(u8 data);
 	void timer_flipflop0_w(int state);
@@ -309,11 +331,18 @@ private:
 	MC6845_UPDATE_ROW(update_row);
 
 	void z100_io(address_map &map) ATTR_COLD;
-	void z100_mem(address_map &map) ATTR_COLD;
+	void sysbus_mem(address_map &map) ATTR_COLD;
+	void i8088_mem(address_map &map) ATTR_COLD;
+	void i8085_mem(address_map &map) ATTR_COLD;
 
-	required_device<cpu_device> m_maincpu;
-	required_device<cpu_device> m_sec_cpu;
+	address_space_config m_sysbus_config;
+	memory_access<24, 0, 0, ENDIANNESS_LITTLE>::specific m_sysbus;
+
+	required_device<i8088_cpu_device> m_maincpu;
+	required_device<i8085a_cpu_device> m_sec_cpu;
+	memory_view m_rom_view;
 	required_shared_ptr<u8> m_ram;
+	required_region_ptr<u8> m_memdec;
 	required_device_array<pia6821_device, 2> m_pia;
 	required_device<pic8259_device> m_picm;
 	required_device<pic8259_device> m_pics;
@@ -345,17 +374,29 @@ private:
 	u8 m_start_addr;
 	bool m_vidint_enable;
 	u8 m_memory_ctrl;
+	u8 m_high_addr;
+	bool m_i8088_selected;
+	bool m_int_mask;
+	bool m_pic_int;
+	u8 m_floppy_ctrl;
+	bool m_motor_delay_active;
 
-	floppy_image_device *m_floppy;
+	emu_timer *m_motor_delay_timer;
 };
 
 
 void z100_state::machine_start()
 {
+	space(AS_PROGRAM).specific(m_sysbus);
 
 	u32 parity_size = m_ram.bytes() / 32;
 
 	m_parity = make_unique_clear<u32[]>(parity_size);
+
+	m_pic_int = false;
+	m_floppy_ctrl = 0;
+	m_motor_delay_active = false;
+	m_motor_delay_timer = timer_alloc(FUNC(z100_state::floppy_motor_delay), this);
 
 	save_item(NAME(m_kbd_col));
 	save_item(NAME(m_vram_enable));
@@ -368,7 +409,19 @@ void z100_state::machine_start()
 	save_item(NAME(m_start_addr));
 	save_item(NAME(m_vidint_enable));
 	save_item(NAME(m_memory_ctrl));
+	save_item(NAME(m_high_addr));
+	save_item(NAME(m_i8088_selected));
+	save_item(NAME(m_int_mask));
+	save_item(NAME(m_pic_int));
+	save_item(NAME(m_floppy_ctrl));
+	save_item(NAME(m_motor_delay_active));
 	save_pointer(NAME(m_parity), parity_size);
+}
+
+void z100_state::device_post_load()
+{
+	// wd_fdc doesn't save its drive or clock; reconnect them from the floppy control latch
+	floppy_ctrl_w(m_floppy_ctrl);
 }
 
 void z100_state::video_start()
@@ -380,8 +433,44 @@ void z100_state::video_start()
 	m_vidint_enable = false;
 }
 
+device_memory_interface::space_config_vector z100_state::memory_space_config() const
+{
+	return space_config_vector{ std::make_pair(AS_PROGRAM, &m_sysbus_config) };
+}
+
+u8 z100_state::i8088_mem_r(offs_t offset)
+{
+	return m_sysbus.read_byte(BIT(m_high_addr, 4, 4) << 20 | offset);
+}
+
+void z100_state::i8088_mem_w(offs_t offset, u8 data)
+{
+	m_sysbus.write_byte(BIT(m_high_addr, 4, 4) << 20 | offset, data);
+}
+
+u8 z100_state::i8085_mem_r(offs_t offset)
+{
+	return m_sysbus.read_byte(m_high_addr << 16 | offset);
+}
+
+void z100_state::i8085_mem_w(offs_t offset, u8 data)
+{
+	m_sysbus.write_byte(m_high_addr << 16 | offset, data);
+}
+
+offs_t z100_state::ram_map(offs_t offset) const
+{
+	// The memory decoder PROM has an active low select for each of the three 64K banks on the main board.
+	// None of them is selected from 192K to 256K, which is left to an expansion card.
+	u8 const select = m_memdec[BIT(m_memory_ctrl, 0, 2) << 6 | BIT(offset, 12, 6)];
+
+	return std::countr_one(u8(select & 7)) << 16 | BIT(offset, 0, 16);
+}
+
 u8 z100_state::ram_r(offs_t offset)
 {
+	offset = ram_map(offset);
+
 	if (!machine().side_effects_disabled() && BIT(m_memory_ctrl, 5))
 	{
 		u32 parity = m_parity[offset >> 5];
@@ -394,6 +483,8 @@ u8 z100_state::ram_r(offs_t offset)
 
 void z100_state::ram_w(offs_t offset, u8 data)
 {
+	offset = ram_map(offset);
+
 	u32 &parity = m_parity[offset >> 5];
 
 	if (!BIT(m_memory_ctrl, 4) && BIT(std::popcount(data), 0))
@@ -406,10 +497,78 @@ void z100_state::ram_w(offs_t offset, u8 data)
 
 void z100_state::memory_ctrl_w(u8 data)
 {
+	// 7654 3210
+	// xx-- ---- -> not stored: the latch (U176) only holds D5-D0, though the software defines bit 6 as
+	//              "0 = disable parity error flag" (ZMCLPF)
+	// --x- ---- -> 0 = disable parity checking and clear the parity error
+	// ---x ---- -> 0 = force the parity bits to zero
+	// ---- xx-- -> ROM: 0 = all reads, 1 = top of every 64K, 2 = top of the first 1M, 3 = disabled
+	// ---- --xx -> RAM: 0 = contiguous, 1 = swap first 48K of banks 0 and 1,
+	//              2 = swap first 48K of banks 0 and 2, 3 = swap 4K-60K of banks 0 and 1
+
 	m_memory_ctrl = data & 0x3f;
+
+	if (BIT(data, 2, 2) == 3)
+		m_rom_view.disable();
+	else
+		m_rom_view.select(BIT(data, 2, 2));
 
 	if (!BIT(data, 5))
 		m_picm->ir0_w(0);
+}
+
+void z100_state::high_addr_w(u8 data)
+{
+	// 7654 3210
+	// xxxx ---- -> A23-A20
+	// ---- xxxx -> A19-A16, only used by the 8085
+
+	m_high_addr = data;
+}
+
+void z100_state::cpu_swap_w(u8 data)
+{
+	// 7654 3210
+	// x--- ---- -> 0 = select the 8085, 1 = select the 8088
+	// ---- --x- -> generate a swap interrupt
+	// ---- ---x -> 0 = the selected CPU handles interrupts, 1 = interrupts select the 8088
+
+	m_i8088_selected = BIT(data, 7);
+	m_int_mask = BIT(data, 0);
+
+	update_cpus();
+
+	m_picm->ir1_w(BIT(data, 1));
+}
+
+void z100_state::pic_int_w(int state)
+{
+	if (m_pic_int != bool(state))
+	{
+		m_pic_int = bool(state);
+		update_cpus();
+	}
+}
+
+void z100_state::update_cpus()
+{
+	if (m_pic_int && m_int_mask)
+		m_i8088_selected = true;
+
+	m_maincpu->set_input_line(INPUT_LINE_IRQ0, (m_pic_int && m_i8088_selected) ? ASSERT_LINE : CLEAR_LINE);
+	m_sec_cpu->set_input_line(I8085_INTR_LINE, (m_pic_int && !m_i8088_selected) ? ASSERT_LINE : CLEAR_LINE);
+
+	// the CPU that isn't selected is held, and continues from where it was when it's selected again
+	if (m_i8088_selected)
+	{
+		m_sec_cpu->suspend(SUSPEND_REASON_HALT, true);
+		m_maincpu->resume(SUSPEND_REASON_HALT);
+	}
+	else
+	{
+		m_maincpu->suspend(SUSPEND_REASON_HALT, true);
+		m_sec_cpu->resume(SUSPEND_REASON_HALT);
+	}
 }
 
 MC6845_UPDATE_ROW(z100_state::update_row)
@@ -474,16 +633,32 @@ void z100_state::z100_vram_w(offs_t offset, u8 data)
 	}
 }
 
-void z100_state::z100_mem(address_map &map)
+void z100_state::sysbus_mem(address_map &map)
 {
 	map.unmap_value_high();
-	map(0x00000, 0x3ffff).rw(FUNC(z100_state::ram_r), FUNC(z100_state::ram_w)).share("ram"); // 128*2 KB RAM
-//  map(0xb0000,0xbffff).rom(); // expansion ROM
-	map(0xc0000, 0xeffff).rw(FUNC(z100_state::z100_vram_r), FUNC(z100_state::z100_vram_w)); // Blue / Red / Green
-//  map(0xf0000,0xf0fff) // network card (NET-100)
-//  map(0xf4000,0xf7fff) // MTRET-100 Firmware I expansion ROM
-//  map(0xf8000,0xfbfff) // MTRET-100 Firmware II expansion ROM check ID 0x4550
-	map(0xfc000, 0xfffff).rom().region("ipl", 0);
+	map(0x000000, 0x03ffff).rw(FUNC(z100_state::ram_r), FUNC(z100_state::ram_w)).share("ram"); // 192 KB on the main board, plus a 64 KB expansion card
+//  map(0x0b0000, 0x0bffff).rom(); // expansion ROM
+	map(0x0c0000, 0x0effff).rw(FUNC(z100_state::z100_vram_r), FUNC(z100_state::z100_vram_w)); // Blue / Red / Green
+//  map(0x0f0000, 0x0f0fff) // network card (NET-100)
+//  map(0x0f4000, 0x0f7fff) // MTRET-100 Firmware I expansion ROM
+//  map(0x0f8000, 0x0fbfff) // MTRET-100 Firmware II expansion ROM check ID 0x4550
+
+	// The top 32K selector PAL (444-129-1) enables the ROM for reads only, writes go to the RAM.
+	// J101 disconnects A14 from 8K and 16K ROMs.
+	map(0x000000, 0xffffff).view(m_rom_view);
+	m_rom_view[0](0x000000, 0x003fff).mirror(0xffc000).rom().region("ipl", 0);
+	m_rom_view[1](0x008000, 0x00bfff).mirror(0xff4000).rom().region("ipl", 0);
+	m_rom_view[2](0x0f8000, 0x0fbfff).mirror(0x004000).rom().region("ipl", 0);
+}
+
+void z100_state::i8088_mem(address_map &map)
+{
+	map(0x00000, 0xfffff).rw(FUNC(z100_state::i8088_mem_r), FUNC(z100_state::i8088_mem_w));
+}
+
+void z100_state::i8085_mem(address_map &map)
+{
+	map(0x0000, 0xffff).rw(FUNC(z100_state::i8085_mem_r), FUNC(z100_state::i8085_mem_w));
 }
 
 void z100_state::kbd_col_w(u8 data)
@@ -529,18 +704,101 @@ void z100_state::beep_update(int state)
 	m_beeper->set_state(m_keyclick->q_r() | m_keybeep->q_r());
 }
 
-// todo: side select?
-
-void z100_state::floppy_select_w(u8 data)
+bool z100_state::fdc_wait()
 {
-	m_floppy = m_floppies[BIT(data, 0, 2)]->get_device();
-	m_fdc->set_floppy(m_floppy);
+	// when WAITEN is set, data register accesses are stretched until the 1797 raises DRQ or INTRQ
+	if (!BIT(m_floppy_ctrl, 6) || m_fdc->drq_r() || m_fdc->intrq_r())
+		return false;
+
+	if (m_i8088_selected)
+		m_maincpu->defer_access();
+	else
+		m_sec_cpu->defer_access();
+	return true;
 }
 
-void z100_state::floppy_motor_w(u8 data)
+u8 z100_state::fdc_data_r()
 {
-	if (m_floppy)
-		m_floppy->mon_w(!BIT(data, 1));
+	if (!machine().side_effects_disabled() && fdc_wait())
+		return 0xff;
+
+	return m_fdc->data_r();
+}
+
+void z100_state::fdc_data_w(u8 data)
+{
+	if (fdc_wait())
+		return;
+
+	m_fdc->data_w(data);
+}
+
+void z100_state::floppy_ctrl_w(u8 data)
+{
+	// 7654 3210
+	// x--- ---- -> single density
+	// -x-- ---- -> enable wait states for data register accesses
+	// --x- ---- -> run the 1797 at 8" speed, for fast stepping 5.25" drives
+	// ---x ---- -> write precompensation (5.25": disable, 8": tracks 44-76 only)
+	// ---- x--- -> enable the drive selected by bits 0-2
+	// ---- -x-- -> 0 = 5.25" drives, 1 = 8" drives
+	// ---- --xx -> drive select
+
+	bool const prev_selected = BIT(m_floppy_ctrl, 2, 2) == 2;
+	bool const selected = BIT(data, 2, 2) == 2;
+
+	m_floppy_ctrl = data;
+
+	m_fdc->dden_w(BIT(data, 7));
+	m_fdc->set_unscaled_clock((BIT(data, 2) || BIT(data, 5)) ? 4_MHz_XTAL / 2 : 4_MHz_XTAL / 4);
+
+	// only the 8" drive interface has a READY signal
+	m_fdc->set_force_ready(!BIT(data, 2));
+
+	// TODO: 8" drives
+	m_fdc->set_floppy(selected ? m_floppies[BIT(data, 0, 2)]->get_device() : nullptr);
+
+	// the 5.25" motors are kept running for a while after the drives are deselected
+	if (prev_selected && !selected)
+	{
+		m_motor_delay_active = true;
+		m_motor_delay_timer->adjust(MOTOR_DELAY);
+	}
+
+	floppy_motor_update();
+}
+
+u8 z100_state::floppy_status_r()
+{
+	// 7654 3210
+	// x--- ---- -> 1797 DRQ
+	// -x-- ---- -> 8" diskette is two-sided
+	// ---x ---- -> DIP switch section 1 (5.25" drives need write precompensation)
+	// ---- x--- -> DIP switch section 0 (5.25" drives are 96 tpi)
+	// ---- --x- -> 5.25" motor on delay is active
+	// ---- ---x -> 1797 INTRQ
+
+	return (m_fdc->drq_r() ? 0x80 : 0x00)
+		| (m_motor_delay_active ? 0x02 : 0x00)
+		| (m_fdc->intrq_r() ? 0x01 : 0x00);
+}
+
+void z100_state::floppy_motor_update()
+{
+	bool const motor_on = (BIT(m_floppy_ctrl, 2, 2) == 2) || m_motor_delay_active;
+
+	for (auto &connector : m_floppies)
+	{
+		floppy_image_device *const floppy = connector->get_device();
+		if (floppy)
+			floppy->mon_w(!motor_on);
+	}
+}
+
+TIMER_CALLBACK_MEMBER(z100_state::floppy_motor_delay)
+{
+	m_motor_delay_active = false;
+	floppy_motor_update();
 }
 
 u8 z100_state::tmr_status_r()
@@ -603,9 +861,10 @@ void z100_state::z100_io(address_map &map)
 //  map(0xa4, 0xa7) gateway (reserved)
 //  map(0xac, 0xad) Z-217 secondary disk controller (winchester)
 //  map(0xae, 0xaf) Z-217 primary disk controller (winchester)
-	map(0xb0, 0xb3).rw(m_fdc, FUNC(fd1797_device::read), FUNC(fd1797_device::write));
-	map(0xb4, 0xb4).w(FUNC(z100_state::floppy_select_w));
-	map(0xb5, 0xb5).w(FUNC(z100_state::floppy_motor_w));
+	map(0xb0, 0xb2).rw(m_fdc, FUNC(fd1797_device::read), FUNC(fd1797_device::write)); // Z-207 primary disk controller
+	map(0xb3, 0xb3).rw(FUNC(z100_state::fdc_data_r), FUNC(z100_state::fdc_data_w));
+	map(0xb4, 0xb4).w(FUNC(z100_state::floppy_ctrl_w));
+	map(0xb5, 0xb5).r(FUNC(z100_state::floppy_status_r));
 //  z-207 secondary disk controller (wd1797)
 //  map(0xcd, 0xce) ET-100 CRT Controller
 //  map(0xd4, 0xd7) ET-100 Trainer Parallel I/O
@@ -623,8 +882,8 @@ void z100_state::z100_io(address_map &map)
 //  map(0xf6, 0xf6) expansion ROM is present (bit 0, active low)
 	map(0xfb, 0xfb).rw(FUNC(z100_state::tmr_status_r), FUNC(z100_state::tmr_status_w));
 	map(0xfc, 0xfc).w(FUNC(z100_state::memory_ctrl_w));
-//  map(0xfd, 0xfd) Hi-address latch
-//  map(0xfe, 0xfe) Processor swap port
+	map(0xfd, 0xfd).w(FUNC(z100_state::high_addr_w));
+	map(0xfe, 0xfe).w(FUNC(z100_state::cpu_swap_w));
 	map(0xff, 0xff).portr("S101");
 }
 
@@ -815,7 +1074,7 @@ u8 z100_state::get_slave_ack(offs_t offset)
 
 	if (offset == 7) // IRQ = 7
 	{
-		LOGINTR("%s: m_pics->acknowledge()\n", FUNCNAME, offset);
+		LOGINTR("%s: m_pics->acknowledge()\n", FUNCNAME);
 
 		return m_pics->acknowledge();
 	}
@@ -874,6 +1133,9 @@ void z100_state::machine_reset()
 	}
 
 	memory_ctrl_w(0);
+	high_addr_w(0);
+	cpu_swap_w(0);
+	floppy_ctrl_w(0);
 }
 
 static void z100_floppies(device_slot_interface &device)
@@ -885,11 +1147,14 @@ void z100_state::z100(machine_config &config)
 {
 	// basic machine hardware
 	I8088(config, m_maincpu, 15_MHz_XTAL / 3); // 5 MHz or 8 MHz depending on XTAL
-	m_maincpu->set_addrmap(AS_PROGRAM, &z100_state::z100_mem);
+	m_maincpu->set_addrmap(AS_PROGRAM, &z100_state::i8088_mem);
 	m_maincpu->set_addrmap(AS_IO, &z100_state::z100_io);
 	m_maincpu->set_irq_acknowledge_callback("pic8259_master", FUNC(pic8259_device::inta_cb));
 
-	I8085A(config, m_sec_cpu, 10_MHz_XTAL / 2).set_disable();
+	I8085A(config, m_sec_cpu, 10_MHz_XTAL);
+	m_sec_cpu->set_addrmap(AS_PROGRAM, &z100_state::i8085_mem);
+	m_sec_cpu->set_addrmap(AS_IO, &z100_state::z100_io);
+	m_sec_cpu->in_inta_func().set(m_picm, FUNC(pic8259_device::acknowledge));
 
 	I8041A(config, m_kbdc, 6_MHz_XTAL);
 	m_kbdc->p1_in_cb().set(FUNC(z100_state::kbd_rows_r));
@@ -931,7 +1196,7 @@ void z100_state::z100(machine_config &config)
 	m_crtc->out_vsync_callback().set(FUNC(z100_state::vidint_w));
 
 	PIC8259(config, m_picm);
-	m_picm->out_int_callback().set_inputline(m_maincpu, 0);
+	m_picm->out_int_callback().set(FUNC(z100_state::pic_int_w));
 	m_picm->in_sp_callback().set_constant(1);
 	m_picm->read_slave_ack_callback().set(FUNC(z100_state::get_slave_ack));
 
