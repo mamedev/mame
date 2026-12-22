@@ -920,6 +920,7 @@ void h89_base_state::h89_base(machine_config &config)
 	m_tlbc->reset_cb().set(FUNC(h89_base_state::reset_line));
 
 	H89BUS(config, m_h89bus, H89_CLOCK);
+	m_h89bus->set_serial_clock(INS8250_CLOCK);
 	m_h89bus->set_program_space(m_maincpu, AS_PROGRAM);
 	m_h89bus->set_io_space(m_maincpu, AS_IO);
 	m_h89bus->out_int3_callback().set(FUNC(h89_base_state::slot_irq<3>));

@@ -824,6 +824,7 @@ h89bus_device::h89bus_device(const machine_config &mconfig, device_type type, co
 	m_io_decoder_socket(*this, "io_decoder"),
 	m_pri_mem_decoder(*this, "pri_mem_decoder"),
 	m_sec_mem_decoder(*this, "sec_mem_decoder"),
+	m_serial_clock(0),
 	m_out_int3_cb(*this),
 	m_out_int4_cb(*this),
 	m_out_int5_cb(*this),
@@ -838,6 +839,17 @@ h89bus_device::h89bus_device(const machine_config &mconfig, device_type type, co
 
 h89bus_device::~h89bus_device()
 {
+}
+
+//-------------------------------------------------
+//  device_validity_check - serial cards don't
+//  run at all without the clock
+//-------------------------------------------------
+
+void h89bus_device::device_validity_check(validity_checker &valid) const
+{
+	if (!m_serial_clock)
+		osd_printf_error("Serial port clock not set\n");
 }
 
 //-------------------------------------------------
