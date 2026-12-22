@@ -413,6 +413,21 @@ void news_68k_desktop_state::desktop_cpu_map(address_map &map)
 	// external I/O
 	map(0xf0000000, 0xffffffff).r(FUNC(news_68k_desktop_state::bus_error_r));
 
+	// 0xf0c30000 expansion lance #1
+	// 0xf0c20000   lance #1 memory
+	// 0xf0c38000   lance #1 etherid
+	// 0xf0c70000 expansion lance #2
+	// 0xf0c60000   lance #2 memory
+	// 0xf0c78000   lance #2 etherid
+
+	// 0xf0d04000 isdn?
+
+	// This group is only for single-proc 68k systems without included framebuffer cards
+	// 0xf0f00000 nwb512_base
+	// 0xf0fc0000 nwb512krom_base
+	// 0xf0700000 nwb225_base
+	// 0xf0600000 nwb225krom_base
+
 	// POPC Color Framebuffer (DSC-008)
 	map(0xf0fc0000, 0xf0ffffff).m(m_fb, FUNC(news_popc_device::map));
 }
