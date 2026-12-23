@@ -5,19 +5,21 @@
 
 #pragma once
 
-#include "cpu/z80/z80.h"
-#include "machine/z80daisy.h"
-#include "machine/z80pio.h"
 #include "bus/centronics/ctronics.h"
+#include "cpu/z80/z80.h"
 #include "imagedev/floppy.h"
 #include "imagedev/snapquik.h"
+#include "machine/mm58167.h"
+#include "machine/wd1010.h"
+#include "machine/wd_fdc.h"
+#include "machine/z80daisy.h"
+#include "machine/z80pio.h"
 #include "sound/beep.h"
 #include "video/mc6845.h"
-#include "machine/mm58167.h"
-#include "machine/wd_fdc.h"
-#include "machine/wd1010.h"
+
 #include "emupal.h"
 #include "screen.h"
+
 
 class kaypro_state : public driver_device
 {
@@ -28,18 +30,15 @@ public:
 		, m_screen(*this, "screen")
 		, m_maincpu(*this, "maincpu")
 		, m_p_chargen(*this, "chargen")
+		, m_vram(*this, "vram")
 		, m_centronics(*this, "centronics")
 		, m_fdc(*this, "fdc")
 		, m_floppy0(*this, "fdc:0")
 		, m_floppy1(*this, "fdc:1")
 		, m_beep(*this, "beeper")
-		, m_bankr(*this, "bankr")
-		, m_bankw(*this, "bankw")
-		, m_bank3(*this, "bank3")
+		, m_bank(*this, "bank")
 		, m_leds(*this, "led%c", unsigned('A'))
 	{ }
-
-	void init_kaypro();
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -59,9 +58,6 @@ protected:
 	DECLARE_QUICKLOAD_LOAD_MEMBER(quickload_cb);
 
 	u8 m_framecnt = 0U;
-	std::unique_ptr<u8[]> m_ram;
-	std::unique_ptr<u8[]> m_vram; // video ram
-	std::unique_ptr<u8[]> m_dummy;  // black hole for write to rom
 	int m_centronics_busy = 0;
 	bool m_cpu_halted = false;
 	u8 m_fdc_rq = 0U;
@@ -72,14 +68,13 @@ protected:
 	required_device<screen_device> m_screen;
 	required_device<z80_device> m_maincpu;
 	required_region_ptr<u8> m_p_chargen;
+	required_shared_ptr<u8> m_vram; // video ram
 	required_device<centronics_device> m_centronics;
 	required_device<fd1793_device> m_fdc;
 	required_device<floppy_connector> m_floppy0;
 	optional_device<floppy_connector> m_floppy1;
 	required_device<beep_device> m_beep;
-	required_memory_bank m_bankr;
-	required_memory_bank m_bankw;
-	required_memory_bank m_bank3;
+	memory_view m_bank;
 	output_finder<2> m_leds;
 };
 
@@ -92,9 +87,9 @@ public:
 		, m_pio_s(*this, "z80pio_s")
 	{}
 
-	void omni2(machine_config &config);
-	void kayproiv(machine_config &config);
-	void kayproii(machine_config &config);
+	void omni2(machine_config &config) ATTR_COLD;
+	void kayproiv(machine_config &config) ATTR_COLD;
+	void kayproii(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -122,11 +117,11 @@ public:
 		, m_rtc(*this, "rtc")
 	{}
 
-	void kaypronew2(machine_config &config);
-	void kaypro484(machine_config &config);
-	void kaypro284(machine_config &config);
-	void kaypro4x(machine_config &config);
-	void kaypro1(machine_config &config);
+	void kaypronew2(machine_config &config) ATTR_COLD;
+	void kaypro484(machine_config &config) ATTR_COLD;
+	void kaypro284(machine_config &config) ATTR_COLD;
+	void kaypro4x(machine_config &config) ATTR_COLD;
+	void kaypro1(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -170,8 +165,8 @@ public:
 		, m_hdd(*this, "hdc:0")
 	{}
 
-	void kaypro10(machine_config &config);
-	void kaypro1084(machine_config &config);
+	void kaypro10(machine_config &config) ATTR_COLD;
+	void kaypro1084(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;

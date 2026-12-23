@@ -71,8 +71,8 @@ end
 
 #include <cstdarg>
 
-#define LOG_ADC		(1U << 1)
-#define LOG_NAND	(1U << 2)
+#define LOG_ADC     (1U << 1)
+#define LOG_NAND    (1U << 2)
 
 #define VERBOSE ( 0 )
 #include "logmacro.h"

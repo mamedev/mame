@@ -465,7 +465,7 @@ bool ppc_device::frontend::describe(opcode_desc &desc, const opcode_desc *prev, 
 
 			for (regnum = G_RD(op); regnum < 32; regnum++)
 			{
-				if (regnum != G_RA(op) || ((m_ppc.m_cap & PPCCAP_4XX) && regnum == 31))
+				if (regnum != G_RA(op) || (regnum == 0 && m_ppc.m_flavor == PPC_MODEL_601) || ((m_ppc.m_cap & PPCCAP_4XX) && regnum == 31))
 					desc.set_gpr_modified(regnum);
 			}
 			desc.set_reads_memory();

@@ -80,6 +80,9 @@ voodoo_2_pci_device::voodoo_2_pci_device(const machine_config &mconfig, const ch
 voodoo_banshee_pci_device::voodoo_banshee_pci_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock)
 	: voodoo_pci_device(mconfig, type, tag, owner, clock), m_voodoo(*this, "voodoo")
 {
+	// Production Banshee silicon is rev 3 (rev < 3 inverted fogTable writes, which MAME does not emulate).
+	// 1 = .35u, 2 = .25u
+	set_ids(0x121a0003, 0x03, 0x030000, 0x000000);
 }
 
 voodoo_banshee_pci_device::voodoo_banshee_pci_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
@@ -151,9 +154,6 @@ void voodoo_2_pci_device::device_start()
 
 void voodoo_banshee_pci_device::device_start()
 {
-	// FIXME: proper PCI values (check manual)
-	set_ids(0x121a0003, 0x02, 0x030000, 0x000000);
-
 	voodoo_pci_device::device_start();
 
 	add_map(32 * 1024 * 1024, M_MEM, *m_voodoo, FUNC(voodoo_banshee_device::core_map));

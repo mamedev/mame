@@ -510,7 +510,7 @@ void banprestoms_state::tvdenwam(machine_config &config)
 
 	// TODO: tvdenwam wants a Y shift of +16 pixels
 	// This comes from the CRTC register $42, it's not static
-    m_spritegen->set_offset(0, +16);
+	m_spritegen->set_offset(0, +16);
 
 	// TODO: need to adjust by 0x1c1 rather than 0x1c0 in X direction
 	// needed for sprite & tilemap to stay aligned, cfr. coin in.

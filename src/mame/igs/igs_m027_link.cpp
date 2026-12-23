@@ -197,8 +197,8 @@ void host_state::host_map(address_map &map)
 	map(0x08000000, 0x0800ffff).rom().region("user1", 0); // Game ROM (does it really map here? it appears to be connected indirectly via the 025)
 
 	// TODO: IGS025?
-	//map(0x28007000, 0x28007000).w(m_igs_mux, FUNC(igs_mux_device::address_w));
-	//map(0x28007001, 0x28007001).rw(m_igs_mux, FUNC(igs_mux_device::data_r), FUNC(igs_mux_device::data_w));
+	//map(0x28007000, 0x28007000).w(m_igs025, FUNC(igs025_device::address_w));
+	//map(0x28007001, 0x28007001).rw(m_igs025, FUNC(igs025_device::data_r), FUNC(igs025_device::data_w));
 }
 
 void extension_state::cjsll_map(address_map &map)
@@ -207,8 +207,8 @@ void extension_state::cjsll_map(address_map &map)
 	map(0x600000, 0x603fff).ram();
 
 	// TODO: IGS025?
-	//map(0x876000, 0x876001).nopr().w(m_igs_mux, FUNC(igs_mux_device::address_w)).umask16(0x00ff); // clr.w dummy read
-	//map(0x876002, 0x876003).rw(m_igs_mux, FUNC(igs_mux_device::data_r), FUNC(igs_mux_device::data_w)).umask16(0x00ff);
+	//map(0x876000, 0x876001).nopr().w(m_igs025, FUNC(igs025_device::address_w)).umask16(0x00ff); // clr.w dummy read
+	//map(0x876002, 0x876003).rw(m_igs025, FUNC(igs025_device::data_r), FUNC(igs025_device::data_w)).umask16(0x00ff);
 
 	map(0xa00000, 0xa0ffff).rw(m_igs017_igs031, FUNC(igs017_igs031_device::read), FUNC(igs017_igs031_device::write)).umask16(0x00ff);
 
@@ -221,8 +221,8 @@ void extension_state::mgcs2l_map(address_map &map)
 	map(0x600000, 0x603fff).ram();
 
 	// TODO: IGS025?
-	//map(0x893000, 0x893001).nopr().w(m_igs_mux, FUNC(igs_mux_device::address_w)).umask16(0x00ff); // clr.w dummy read
-	//map(0x893002, 0x893003).rw(m_igs_mux, FUNC(igs_mux_device::data_r), FUNC(igs_mux_device::data_w)).umask16(0x00ff);
+	//map(0x893000, 0x893001).nopr().w(m_igs025, FUNC(igs025_device::address_w)).umask16(0x00ff); // clr.w dummy read
+	//map(0x893002, 0x893003).rw(m_igs025, FUNC(igs025_device::data_r), FUNC(igs025_device::data_w)).umask16(0x00ff);
 
 	map(0xa00000, 0xa0ffff).rw(m_igs017_igs031, FUNC(igs017_igs031_device::read), FUNC(igs017_igs031_device::write)).umask16(0x00ff);
 

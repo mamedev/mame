@@ -1132,10 +1132,10 @@ ROM_START( mag_coco )
 ROM_END
 
 /*
-	"DD EC": complete read 1 with graphics sector 0x5ec00 reconstructed.
-	Read 2 physical 0x5d400 restores the phase-damaged tail (read 3 corroborates).
-	The sole unresolved byte at logical 0x5ece4 uses DD TEST read 1: 0x05.
-	The cross-revision pixel inference requires BAD_DUMP; program bytes are unchanged.
+    "DD EC": complete read 1 with graphics sector 0x5ec00 reconstructed.
+    Read 2 physical 0x5d400 restores the phase-damaged tail (read 3 corroborates).
+    The sole unresolved byte at logical 0x5ece4 uses DD TEST read 1: 0x05.
+    The cross-revision pixel inference requires BAD_DUMP; program bytes are unchanged.
 */
 ROM_START( mag_ddrg )
 	BIOS_ROM
@@ -1145,8 +1145,8 @@ ROM_START( mag_ddrg )
 ROM_END
 
 /*
-	"DD TEST  15/6/88": read 1 has independently corroborated shared graphics.
-	The inconsistent late sector at 0xea000 remains unresolved: retain BAD_DUMP.
+    "DD TEST  15/6/88": read 1 has independently corroborated shared graphics.
+    The inconsistent late sector at 0xea000 remains unresolved: retain BAD_DUMP.
 */
 ROM_START( mag_ddrgdd )
 	BIOS_ROM
@@ -1255,7 +1255,7 @@ ROM_END
     A fourth, mislabeled SC cc capture corroborates 0x1800, 0x1c00, 0x2400 and
     0x2800, but cannot recover the remaining six damaged boot sectors. Other
     SC cc data is preserved; the damaged originals are archived separately.
-	Harder set, with more enemies.
+    Harder set, with more enemies.
 */
 ROM_START( mag_sconcc )
 	BIOS_ROM

@@ -175,4 +175,16 @@ or a change out-of-hand, however it must be mentioned so that additional
 scrutiny can be given to the change or changes.
 
 As the contributor, you are responsible for understanding and describing
-your changes.
+your changes.  The description of your pull request must be written in
+English and not generated via an AI/LLM service.  The pull request
+description must contain a relatively precise description of the
+associated changes, the intention behind the changes, and what (if any)
+side effects might come from the changes.  Machine-translated
+descriptions are acceptable.  Comparative screenshots issued from an
+AI/LLM-assisted testing run are acceptable, but they must be backed up
+in your own words as to what they are intended to show.
+
+Responses to feedback on pull requests must be in your own words, and in
+English.  If necessary, use machine translation through a service like
+Google Translate, do not rely on an LLM to interpret your words for you,
+as this can introduce a level of unintended reinterpretation.

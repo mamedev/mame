@@ -1022,8 +1022,12 @@ void i386_device::i386_task_switch(uint16_t selector, uint8_t nested)
 		m_NT = 1;
 	}
 	m_cr[3] = READ32(tss+0x1c);  // CR3 (PDBR)
-	if(oldcr3 != m_cr[3])
+	if (oldcr3 != m_cr[3])
+	{
+		// if the processor has an internal cache flush it to avoid problems
+		cache_writeback();
 		vtlb_flush_dynamic();
+	}
 
 	/* Set the busy bit in the new task's descriptor */
 	if(selector & 0x0004)

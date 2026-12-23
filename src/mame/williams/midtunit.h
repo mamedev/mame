@@ -61,6 +61,7 @@ public:
 	{ }
 
 	void tunit_adpcm(machine_config &config);
+	void tunit_adpcm_a14732(machine_config &config);
 
 	void init_mktunit();
 	void init_mkturbo();

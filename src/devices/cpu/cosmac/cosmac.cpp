@@ -2,7 +2,7 @@
 // copyright-holders:Curt Coder
 /**********************************************************************
 
-	RCA "COSMAC" CDP1800 series CPU emulation
+    RCA "COSMAC" CDP1800 series CPU emulation
 
 TODO:
 - the core steps whole 8-clock machine cycles and samples WAIT only between
@@ -1458,6 +1458,7 @@ inline void cosmac_device::execute_instruction()
 	}
 	else
 	{
+		debugger_wait_hook();
 		m_exec_cycle = 1;
 	}
 }

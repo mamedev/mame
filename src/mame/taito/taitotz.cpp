@@ -100,14 +100,15 @@ PCB Layout
 TYPE ZERO MOTHER PCB
 K11X0878A
 J1100365A
-K11X0951A (Sticker)
+K11X0951A (Sticker for Raizin Ping Pong)
+K11X0878A JC101 MOTHER PCB (Sticker for Battle Gear 2)
 |-----------------------------------------------------------|
-|   D4811650 D4811650 D4811650 D4811650 D4811650  E87-02.IC6|
-|   D4811650 D4811650 D4811650                              |
+|   D4811650 D4811650 D4811650 D4811650 D4811650  E87-02.IC6(RPP)
+|   D4811650 D4811650 D4811650                    E68-05.IC6(BG2)
 |                                                           |
 |G                                     M54V25632            |
-|                        |-----------|            E87-01.IC5|
-|   AD8073               | TAITO     |                      |
+|                        |-----------|            E87-01.IC5(RPP)
+|   AD8073               | TAITO     |            E68-04.IC5(BG2)
 |                        | TCG020AGP | M54V25632            |
 |        HY57V161610     |           |                      |
 |   ADV7120KP30          |           |                      |
@@ -120,12 +121,18 @@ K11X0951A (Sticker)
 |               QS5V991          (E68-06)                   |
 |            66.6667MHz                                     |
 |                                  |-------|M51955A         |
-|                                  |       |      |-------| |
-|                                  |IDT7024|      |PPC603E| |
-|                                  |       |      |       | |
-|                                  |-------|      |-------| |
-|                                                           |
+|XXXXXXXXXXXXXXXXXXXXXXXXXXXX      |       |      |-------| |
+|           24.576MHz       X      |IDT7024|      |PPC603E| |
+|P1    VR1                  X      |       |      |       | |
+|          MD8402A  MD8412A X      |-------|      |-------| |
+|P0                         X                               |
 |-----------------------------------------------------------|
+Notes:
+      X - This area only populated on Battle Gear 2 or other games with network linking.
+    VR1 - 5K multi-turn fine adjustment potentiometer (3106-series)
+MD8402A - Fuji MD8402A IEEE 1394 'Firewire' Physical Channel Interface IC (TQFP100)
+MD8412A - Fuji MD8412A IEEE 1394 'Firewire' Link Layer Controller IC (TQFP100)
+  P0/P1 - Firewire Connectors
 
 
 TYPE ZERO DAUGHTER PCB
@@ -133,18 +140,20 @@ K9100745A
 J9100491A
 RIZINGPINGPONG K91J0905A (Sticker)
 RIZINGPINGPONG M43J0775A (Sticker)
+BATTLE GEAR 2 M43J0756A (Sticker)
+BATTLE GEAR 2 K91J0813A (Sticker)
 |-----------------------------------------------------------|
-|RESET_SW  5.5V        RTC64613                             |
-|          SUPERCAP  MB3790               F14-02.IC15       |
+|RESET_SW  5.5V        RTC64613           E87-04.IC15(BG2)  |
+|          SUPERCAP  MB3790               F14-02.IC15(RPP)  |
 |DS14C239              LC3564                               |
-|                                         F14-01.IC14       |
-|        IDC40       LC321664                               |
+|                                         F14-01.IC14(RPP)  |
+|        IDC40       LC321664             E87-03.IC14(BG2)  |
 |TD62064                                               20MHz|
 |          TOSHIBA            IDT7133         MN1020819     |
 |          TMP95C063                          (E68-01)      |
 |                     PAL16V8                               |
-|                     (E68-03)  25MHz XC9572                |
-|                                             HY5118164     |
+|                     (E68-03)  25MHz  XC9572               |
+|                                      (E68-02)   HY5118164 |
 |             3.686MHz                                      |
 |                                                           |
 |C        SN74S1057                                         |
@@ -160,13 +169,43 @@ RIZINGPINGPONG M43J0775A (Sticker)
 |-----------------------------------------------------------|
 Notes:
       Connectors C (daughter) and G (main) join to filter board
-      IDC40 - IDE HDD connector for Quantum Fireball LCT 4.3AT LA04A011 Rev 01-A
-              Serial number 691934013492 DGPXX
-              Sticker on HDD reads.....
-              4.3GB QUANTUM
-              QML04300LA-A
-              RIZING PING PONG EXP
-              M9005557A VER. 2.01O  (note '01O' is slightly scratched and could be incorrect)
+      IDC40 - IDE HDD connector for HDD
+              Raizin Ping Pong:
+                               Quantum Fireball LCT 4.3AT LA04A011 Rev 01-A
+                               Serial number 691934013492 DGPXX
+                               Taito Stickers on HDD reads.....
+                               4.3GB QUANTUM
+                               QML04300LA-A
+
+                               RIZING PING PONG EXP
+                               M9005557A VER. 2.01O  (note '01O' is slightly scratched and could be incorrect)
+
+                 Battle Gear 2:
+                               Fujitsu MPE3064AT
+                               Serial number 05076277   DATE 2000-01
+                               Taito Stickers on HDD reads.....
+                               6.4GB FUJITSU
+                               MPE3064AT
+
+                               BATTLE GEAR 2
+                               M9005023A VER.2.04J
+
+Filter Board
+------------
+TYPE ZERO FILTER PCB
+K91X0746A
+J9100492A
+
+     IP - 4 Pin HDD Power Input Connector
+     HD - Connector for HDD Power Output (to inside of metal box)
+      P - 10 Pin Connector for Power Input
+      V - 6 Pin Connector for Video Red, Green, Blue, Sync (24kHz), Ground
+    G/C - Connectors joining to main boards
+     G1 - Multi-pin Cable Connector (for all controls)
+      S - Red/White RCA Audio Jacks (unamplified audio output)
+RS1/RS2 - 9 Pin Serial Connectors
+  P0/P1 - Cut-Out Slot for Firewire Connector Access
+      B - 2 Pin Connector
 
 
 */
@@ -175,16 +214,24 @@ Notes:
 
 #include "bus/ata/ataintf.h"
 #include "bus/ata/hdd.h"
+#include "cpu/mn10200/mn10200.h"
 #include "cpu/powerpc/ppc.h"
 #include "cpu/tlcs900/tmp95c063.h"
+#include "machine/mb8421.h"
+#include "machine/md8412.h"
 #include "machine/nvram.h"
+#include "sound/zsg2.h"
+#include "video/mn89304.h"
 #include "video/poly.h"
 
 #include "screen.h"
+#include "speaker.h"
 
 #include "corefloat.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 
 #define LOG_PPC_TO_TLCS_COMMANDS    (1U << 1)
 #define LOG_TLCS_TO_PPC_COMMANDS    (1U << 2)
@@ -220,7 +267,7 @@ Notes:
 
     0x40080400...0x400807fc: PPC Interrupt handler table for TLCS900 interrupts (called from 0x4002ea80)
         0x40080440 (0x10): 0x4003b274       (0xfc06f7 on TLCS sets 0x1000)
-        0x400804c0 (0x30): 0x4003f1e4       (INT1 handler on TLCS sets 0x3010)  (comms, could be IEEE1394)
+        0x400804c0 (0x30): 0x4003f1e4       (INT1 handler on TLCS sets 0x3010)  (IEEE1394 link interrupt)
         0x40080500 (0x40): 0x4002ed94       (debug/trace)
         0x40080504 (0x41): 0x4002ede4       (debug/break)
         0x40080540 (0x50): 0x4003c21c                                                           0x5001: sets 0x00000001 in 0x40049c58
@@ -232,22 +279,22 @@ Notes:
         0x1001:            0x4003aa14()                             HDD Init. Writes HDD status and error to io_shared[0x1a00].
         0x1010:            0x4003aaf4(), 0x4003ab8c()               HDD Read Sector
         0x1020:            0x4003ac1c()                             HDD Write Sector
-        0x4000:            ?                                        Related to sound loading?
-        0x4001:            0x400429b0()                             MBox related
+        0x4000:            0x4002c1c8()                             Load SOS, PAT, TIM, SEQ and WAV from disk
+        0x4001:            0x400429b0()                             Queue a sound packet in the TMP/MN mailbox
         0x4002:            ?                                        Loads a byte from MBox ram. Address in io_shared[0x1c04]
         0x4003:            ?                                        Writes a byte into MBox ram. Address in io_shared[0x1c04], data in io_shared[0x1c06].
-        0x4004:            0x40042bc4(), 0x40042c50()               Play music/sound? Params in io_shared[0x1c08...0x1c12]
+        0x4004:            0x40042bc4(), 0x40042c50()               Set up a disk audio stream. Params in io_shared[0x1c08...0x1c12]
         0x5000:            0x4003bc68()                             Reset RTC?
         0x5010:            0x4003bb68()                             Read RTC
         0x5020:            0x4003bbec()                             Write RTC
         0x6000:            ?                                        Backup RAM Read. Address in io_shared[0x1d00].
         0x6010:            ?                                        Backup RAM Write. Address in io_shared[0x1d00].
-        0x7000:            0x4003d1c4()
-        0x7001:            0x4003d28c()
-        0x7002:            0x4003d4ac()
-        0x7003:            0x4003d508()
-        0x7004:            0x4003d554()
-        0x7005:            0x4003d168()
+        0x7000:            0x4003d1c4()                             Coin counter setup and enable. Settings in io_shared[0x1900...]
+        0x7001:            0x4003d28c()                             Coin counter disable
+        0x7002:            0x4003d4ac()                             Use credits
+        0x7003:            0x4003d508()                             Use credits, variant of 0x7002
+        0x7004:            0x4003d554()                             Copy the coin and credit state to io_shared[0x1900...]
+        0x7005:            0x4003d168()                             Clear credits
         0x8000:            ?                                        Used by vibration (force feedback?) on pwrshovl
         0x9100:            ?                                        Dendego3 speedometer and brake meter. io_shared[0x1c3c] = speed, io_shared[0x1c3e] = brake
         0xa000:            ?                                        Used by vibration (force feedback?) on pwrshovl
@@ -440,7 +487,8 @@ Notes:
 
     Word 1:
                     x------- -------- -------- --------     ?
-                    ----xx-- -------- -------- --------     ?
+                    ----xx-- -------- -------- --------     In texture mode 00: 00 = bump data, 11 = pre-lit color in high word
+                    ----xxx- -------- -------- --------     In texture mode 11: 011 with a tangent basis uses a height map
                     -------- xxxxxxxx -------- --------     Polygon Normal X (signed 1.7 fixed point)
                     -------- -------- xxxxxxxx --------     Polygon Normal Y (signed 1.7 fixed point)
                     -------- -------- -------- xxxxxxxx     Polygon Normal Z (signed 1.7 fixed point)
@@ -458,10 +506,11 @@ Notes:
     Word 3:
                     x------- -------- -------- --------     ?
                     ----xx-- -------- -------- --------     Tex mode? (more than 2 bits?)
-                                                            00: Tex 0: color, Tex 1: color with pre-lighting (used by BG2 attract mode trackpieces)
+                                                            00: Low word: base color. High word: bump data (Battle Gear) or pre-lit color (Battle Gear 2)
                                                             01: Tex 0: alpha mask?, Tex 1: inverse alpha? (used by car shadow)
                                                             10: Tex 0: alpha mask, Tex 1: color (additive alpha, used by headlights, etc.)
-                                                            11: Tex 0: color, Tex 1: environment map? (used by cars)
+                                                            11: Material dependent. Height-mapped surfaces have RGB555 color in the low word,
+                                                                U/V slopes and height in the high word. Also used by cars with environment maps.
                     -------x -------- -------- --------     ?
                     -------- xxxxxxxx -------- --------     Bi-normal X (signed 1.7 fixed point)
                     -------- -------- xxxxxxxx --------     Bi-normal Y (signed 1.7 fixed point)
@@ -530,13 +579,13 @@ Notes:
     0x10000104:
 
     0x10000105:
+
+    0x20000004:     -------- -------- ------x- --------     Framebuffer page
+                    -------- -------- -------x xxxxxxxx     First displayed row within the page
 */
 
 
 namespace {
-
-#define PPC_TLCS_COMM_TRIGGER           12345
-#define TLCS_PPC_COMM_TRIGGER           12346
 
 struct PLANE
 {
@@ -550,6 +599,9 @@ struct taitotz_polydata
 	u32 texture;
 	u32 alpha;
 	u32 flags;
+	bool bumpmap;
+	bool heightmap;
+	VECTOR3 tangent, bitangent;
 	bool addblend;
 	int diffuse_r, diffuse_g, diffuse_b;
 	int ambient_r, ambient_g, ambient_b;
@@ -567,6 +619,9 @@ public:
 		m_screen(*this, "screen"),
 		m_maincpu(*this, "maincpu"),
 		m_iocpu(*this, "iocpu"),
+		m_soundcpu(*this, "soundcpu"),
+		m_zsg2(*this, "zsg2"),
+		m_dpram(*this, "dpram"),
 		m_work_ram(*this, "work_ram"),
 		m_mbox_ram(*this, "mbox_ram"),
 		m_ata(*this, "ata"),
@@ -576,7 +631,9 @@ public:
 	}
 
 	void taitotz(machine_config &config) ATTR_COLD;
+	void taitotz_sound(machine_config &config) ATTR_COLD;
 	void landhigh(machine_config &config) ATTR_COLD;
+	void landhigha(machine_config &config) ATTR_COLD;
 
 	void init_batlgr2a() ATTR_COLD;
 	void init_batlgr2() ATTR_COLD;
@@ -589,6 +646,9 @@ public:
 	void init_raizpinj() ATTR_COLD;
 	void init_styphp() ATTR_COLD;
 
+	u32 light_reg(u32 index) const { return m_light_regs[index]; }
+	int framebuffer_y_origin() const { return m_video_unk_reg[4] & 0x1ff; }
+
 	required_device<screen_device> m_screen;
 
 protected:
@@ -596,18 +656,22 @@ protected:
 	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
+	void ppc603e_mem(address_map &map) ATTR_COLD;
+
+	required_device<ppc_device> m_maincpu;
+	required_device<tmp95c063_device> m_iocpu;
+
 private:
 	static constexpr bool ENABLE_DEBUG_PRINTS = false;
 	static constexpr bool ENABLE_DEBUG_RAM = false;
 
 	void landhigh_tlcs900h_mem(address_map &map) ATTR_COLD;
-	void ppc603e_mem(address_map &map) ATTR_COLD;
+	void landhigha_tlcs900h_mem(address_map &map) ATTR_COLD;
 	void tlcs900h_mem(address_map &map) ATTR_COLD;
+	void sound_map(address_map &map) ATTR_COLD;
+	void zsg2_map(address_map &map) ATTR_COLD;
 
-	u64 ppc_common_r(offs_t offset, u64 mem_mask = ~0);
-	void ppc_common_w(offs_t offset, u64 data, u64 mem_mask = ~0);
-	u64 ieee1394_r(offs_t offset, u64 mem_mask = ~0);
-	void ieee1394_w(offs_t offset, u64 data, u64 mem_mask = ~0);
+	void ppc_common_w(offs_t offset, u16 data, u16 mem_mask);
 
 	void dump_video_ram();
 	u32 screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
@@ -624,32 +688,34 @@ private:
 
 	u16 tlcs_ide0_r(offs_t offset);
 	u16 tlcs_ide1_r(offs_t offset);
-	u8 tlcs_common_r(offs_t offset);
-	void tlcs_common_w(offs_t offset, u8 data);
+	void tlcs_common_w(offs_t offset, u16 data, u16 mem_mask);
+	void interleave_mailbox();
 	u8 tlcs_rtc_r(offs_t offset);
 	void tlcs_rtc_w(offs_t offset, u8 data);
 	void ide_interrupt(int state);
+	void sound_control_w(u8 data);
 
 	void init_taitotz_152();
-	void init_taitotz_111a();
 
-	required_device<ppc_device> m_maincpu;
-	required_device<tmp95c063_device> m_iocpu;
+	optional_device<mn1020819_device> m_soundcpu;
+	optional_device<zsg2_device> m_zsg2;
+	required_device<idt7024_device> m_dpram;
 	required_shared_ptr<u64> m_work_ram;
 	required_shared_ptr<u16> m_mbox_ram;
 	required_device<ata_interface_device> m_ata;
+
+	u8 m_sound_control = 0;
 
 	std::unique_ptr<u32[]> m_screen_ram;
 	std::unique_ptr<u32[]> m_frame_ram;
 	std::unique_ptr<u32[]> m_texture_ram;
 	u32 m_video_unk_reg[0x10]{};
+	std::array<u32, 3> m_light_regs{};
 
 	u32 m_video_fifo_ptr = 0;
 	u32 m_video_ram_ptr = 0;
 	u32 m_video_reg = 0;
 	u32 m_scr_base = 0;
-
-	u16 m_io_share_ram[0x2000]{};
 
 	const char *m_hdd_serial_number = nullptr;
 
@@ -658,6 +724,23 @@ private:
 	u32 m_reg105 = 0;
 
 	std::unique_ptr<taitotz_renderer> m_renderer;
+};
+
+class batlgear_state : public taitotz_state
+{
+public:
+	batlgear_state(const machine_config &mconfig, device_type type, const char *tag)
+		: taitotz_state(mconfig, type, tag),
+		m_md8412(*this, "md8412")
+	{
+	}
+
+	void batlgear(machine_config &config) ATTR_COLD;
+
+private:
+	void batlgear_ppc603e_mem(address_map &map) ATTR_COLD;
+
+	required_device<md8412_device> m_md8412;
 };
 
 class taitotz_renderer : public poly_manager<float, taitotz_polydata, 6>
@@ -700,7 +783,8 @@ public:
 	void draw(bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	int direct_fifo_ptr() const { return m_direct_fifo_ptr; }
 
-	static float dot_product_vec3(VECTOR3 a, const VECTOR3 b);
+	static float dot_product_vec3(const VECTOR3 a, const VECTOR3 b);
+	static rgb_t shade_diffuse(const taitotz_polydata &extra, const VECTOR3 normal, u16 color, u16 prelit);
 	static float clamp_pos(float v);
 	static u32 generate_texel_address(int iu, int iv);
 
@@ -733,16 +817,6 @@ private:
 	float m_specular_intensity = 0;
 	float m_specular_power = 0;
 
-	int m_ambient_r = 0;
-	int m_ambient_g = 0;
-	int m_ambient_b = 0;
-	int m_diffuse_r = 0;
-	int m_diffuse_g = 0;
-	int m_diffuse_b = 0;
-	int m_specular_r = 0;
-	int m_specular_g = 0;
-	int m_specular_b = 0;
-
 	float m_vp_center_x = 0;
 	float m_vp_center_y = 0;
 	float m_vp_focus = 0;
@@ -753,9 +827,6 @@ private:
 	u32 m_reg_100 = 0;
 	u32 m_reg_101 = 0;
 	u32 m_reg_102 = 0;
-
-	u32 m_reg_10000100 = 0;
-	u32 m_reg_10000101 = 0;
 
 	u32 m_tnl_fifo[128]{};
 	u32 m_direct_fifo[128]{};
@@ -826,9 +897,25 @@ const float taitotz_renderer::DOT3_TEX_TABLE[32] =
 	 0.266666f,  0.300000f,  0.333333f,  0.366666f,  0.400000f,  0.433333f,  0.466666f,  0.500000f,
 };
 
-float taitotz_renderer::dot_product_vec3(VECTOR3 a, const VECTOR3 b)
+float taitotz_renderer::dot_product_vec3(const VECTOR3 a, const VECTOR3 b)
 {
 	return (a[0] * b[0]) + (a[1] * b[1]) + (a[2] * b[2]);
+}
+
+rgb_t taitotz_renderer::shade_diffuse(const taitotz_polydata &extra, const VECTOR3 normal, u16 color, u16 prelit)
+{
+	const float length = std::sqrt(dot_product_vec3(normal, normal));
+	const float incidence = (ENABLE_LIGHTING && length > 0.0f) ? std::max(0.0f, dot_product_vec3(normal, extra.light) / length) : 0.0f;
+
+	auto channel = [prelit, color, incidence] (u32 shift, int ambient, int diffuse)
+	{
+		const int light = ambient + int(diffuse * incidence);
+		return std::min(255, int(BIT(prelit, shift, 5) << 3) + int((BIT(color, shift, 5) * light) >> 5));
+	};
+	return rgb_t(
+			channel(10, extra.ambient_r, extra.diffuse_r),
+			channel(5, extra.ambient_g, extra.diffuse_g),
+			channel(0, extra.ambient_b, extra.diffuse_b));
 }
 
 float taitotz_renderer::clamp_pos(float v)
@@ -956,20 +1043,21 @@ void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const
 
 			u32 addr = generate_texel_address(iu, iv);
 
-			u32 texel = texram[addr];
-			u32 texel0 = (texel >> tex0_shift) & 0xffff;
-			if (!(texel0 & 0x8000))
+			const u32 texel = texram[addr];
+			const u16 texel0 = texel >> tex0_shift;
+			const u16 texel1 = texel >> tex1_shift;
+
+			// Test both active masks before writing color or depth.
+			if (!BIT(texel0, 15) && (!BIT(texmode, 1) || !BIT(texel1, 15)))
 			{
 				// extract texel0 RGB
 				s32 r0 = (texel0 & 0x7c00) >> 7;
 				s32 g0 = (texel0 & 0x03e0) >> 2;
 				s32 b0 = (texel0 & 0x001f) << 3;
 
-				if (ENABLE_LIGHTING)
+				if (ENABLE_LIGHTING && texmode == 3 && !extradata.heightmap)
 				{
-					// fetch texture1 and apply normal map
-					u32 texel1 = (texel >> tex1_shift) & 0xffff;
-
+					// apply normal map
 					const float bumpx = DOT3_TEX_TABLE[(texel1 & 0x7c00) >> 10];
 					const float bumpy = DOT3_TEX_TABLE[(texel1 & 0x03e0) >>  5];
 					const float bumpz = DOT3_TEX_TABLE[(texel1 & 0x001f)];
@@ -1021,22 +1109,16 @@ void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const
 					s32 g0 = (texel0 & 0x03e0) >> 2;
 					s32 b0 = (texel0 & 0x001f) << 3;
 
-					// fetch texture1
-					u32 texel1 = (texel >> tex1_shift) & 0xffff;
+					s32 sr = (fb[x] >> 16) & 0xff;
+					s32 sg = (fb[x] >>  8) & 0xff;
+					s32 sb = fb[x] & 0xff;
 
-					if (!(texel1 & 0x8000))
-					{
-						s32 sr = (fb[x] >> 16) & 0xff;
-						s32 sg = (fb[x] >>  8) & 0xff;
-						s32 sb = fb[x] & 0xff;
+					sr = std::clamp(r0 + sr, 0, 255);
+					sg = std::clamp(g0 + sg, 0, 255);
+					sb = std::clamp(b0 + sb, 0, 255);
 
-						sr = std::clamp(r0 + sr, 0, 255);
-						sg = std::clamp(g0 + sg, 0, 255);
-						sb = std::clamp(b0 + sb, 0, 255);
-
-						// write to framebuffer
-						fb[x] = 0xff000000 | (sr << 16) | (sg << 8) | sb;
-					}
+					// write to framebuffer
+					fb[x] = 0xff000000 | (sr << 16) | (sg << 8) | sb;
 				}
 				else if (texmode == 1)
 				{
@@ -1046,9 +1128,6 @@ void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const
 					s32 r0 = (texel0 >> 10) & 0x1f;
 					s32 g0 = (texel0 >> 5) & 0x1f;
 					s32 b0 = texel0 & 0x1f;
-
-					// fetch texture1
-					u32 texel1 = (texel >> tex1_shift) & 0xffff;
 
 					s32 r1 = (texel1 & 0x7c00) >> 7;
 					s32 g1 = (texel1 & 0x03e0) >> 2;
@@ -1067,58 +1146,66 @@ void taitotz_renderer::draw_scanline(s32 scanline, const extent_t &extent, const
 				}
 				else if (texmode == 0)
 				{
-					// extract texel0 RGB
-					s32 r0 = (texel0 & 0x7c00) >> 7;
-					s32 g0 = (texel0 & 0x03e0) >> 2;
-					s32 b0 = (texel0 & 0x001f) << 3;
+					// The high word of a bump-mapped surface encodes slopes, with R=G=16 for flat asphalt.
+					// TODO: perturb the normal with the slopes in the polygon's tangent basis.
+					const u16 baked = extradata.bumpmap ? 0 : texel0;
+					VECTOR3 normal = { nx, ny, nz };
+					fb[x] = shade_diffuse(extradata, normal, texel1, baked);
+				}
+				else
+				{
+					if (extradata.heightmap)
+					{
+						// The high R/G fields are signed surface slopes biased by 16.
+						const float du = (int(BIT(texel0, 10, 5)) - 16) / 16.0f;
+						const float dv = (int(BIT(texel0, 5, 5)) - 16) / 16.0f;
+						VECTOR3 normal = { nx, ny, nz };
+						for (int i = 0; i < 3; i++)
+							normal[i] += du * extradata.tangent[i] + dv * extradata.bitangent[i];
+
+						const rgb_t color = shade_diffuse(extradata, normal, texel1, 0);
+						r0 = color.r();
+						g0 = color.g();
+						b0 = color.b();
+					}
+					else
+					{
+						s32 r1 = (texel1 & 0x7c00) >> 7;
+						s32 g1 = (texel1 & 0x03e0) >> 2;
+						s32 b1 = (texel1 & 0x001f) << 3;
+
+						r0 = std::clamp(r0 + r1, 0, 255);
+						g0 = std::clamp(g0 + g1, 0, 255);
+						b0 = std::clamp(b0 + b1, 0, 255);
+					}
+
+					if (addblend)
+					{
+						s32 sr = (fb[x] >> 16) & 0xff;
+						s32 sg = (fb[x] >>  8) & 0xff;
+						s32 sb = fb[x] & 0xff;
+
+						sr = std::clamp(r0 + sr, 0, 255);
+						sg = std::clamp(g0 + sg, 0, 255);
+						sb = std::clamp(b0 + sb, 0, 255);
+					}
+					else if (alpha_enable && alpha < 0x1f)
+					{
+						s32 sr = (fb[x] >> 16) & 0xff;
+						s32 sg = (fb[x] >>  8) & 0xff;
+						s32 sb = fb[x] & 0xff;
+						s32 a = alpha + 1;
+						r0 = ((r0 * a) >> 5) + ((sr * (31 - a)) >> 5);
+						g0 = ((g0 * a) >> 5) + ((sg * (31 - a)) >> 5);
+						b0 = ((b0 * a) >> 5) + ((sb * (31 - a)) >> 5);
+					}
 
 					// write to framebuffer
 					fb[x] = 0xff000000 | (r0 << 16) | (g0 << 8) | b0;
 				}
-				else
-				{
-					// polygon alpha blending
 
-					// fetch texture1
-					u32 texel1 = (texel >> tex1_shift) & 0xffff;
-					s32 r1 = (texel1 & 0x7c00) >> 7;
-					s32 g1 = (texel1 & 0x03e0) >> 2;
-					s32 b1 = (texel1 & 0x001f) << 3;
-
-					r0 = std::clamp(r0 + r1, 0, 255);
-					g0 = std::clamp(g0 + g1, 0, 255);
-					b0 = std::clamp(b0 + b1, 0, 255);
-
-					if (!(texel1 & 0x8000))
-					{
-						if (addblend)
-						{
-							s32 sr = (fb[x] >> 16) & 0xff;
-							s32 sg = (fb[x] >>  8) & 0xff;
-							s32 sb = fb[x] & 0xff;
-
-							sr = std::clamp(r0 + sr, 0, 255);
-							sg = std::clamp(g0 + sg, 0, 255);
-							sb = std::clamp(b0 + sb, 0, 255);
-						}
-						else if (alpha_enable && alpha < 0x1f)
-						{
-							s32 sr = (fb[x] >> 16) & 0xff;
-							s32 sg = (fb[x] >>  8) & 0xff;
-							s32 sb = fb[x] & 0xff;
-							s32 a = alpha + 1;
-							r0 = ((r0 * a) >> 5) + ((sr * (31 - a)) >> 5);
-							g0 = ((g0 * a) >> 5) + ((sg * (31 - a)) >> 5);
-							b0 = ((b0 * a) >> 5) + ((sb * (31 - a)) >> 5);
-						}
-
-						// write to framebuffer
-						fb[x] = 0xff000000 | (r0 << 16) | (g0 << 8) | b0;
-					}
-				}
+				zb[x] = ooz;
 			}
-
-			zb[x] = ooz;
 		}
 
 		ooz += dooz;
@@ -1261,6 +1348,17 @@ void taitotz_renderer::render_tnl_object(u32 address, float scale, u8 alpha)
 	u32 *src = &m_screen_ram[address];
 	vertex_t v[10];
 
+	// The game packs its light direction at a scale of 127. Z points towards the viewer.
+	const u32 xy = m_state.light_reg(0);
+	VECTOR3 light = { float(util::sext(xy >> 16, 9)), float(util::sext(xy, 9)), -float(m_state.light_reg(1) & 0x7f) };
+	const float length = std::sqrt(dot_product_vec3(light, light));
+	if (length > 0.0f)
+	{
+		for (float &component : light)
+			component /= length;
+	}
+
+	const u32 colors = m_state.light_reg(2);
 	bool end = false;
 	int index = 0;
 	do
@@ -1280,7 +1378,26 @@ void taitotz_renderer::render_tnl_object(u32 address, float scale, u8 alpha)
 			num_verts = 3;
 
 		int texture = src[index] & 0x7ff;
+		extra.bumpmap = BIT(src[index+1], 26, 2) == 0;
 		int tex_switch = (src[index+3] >> 26) & 0x3;
+
+		const u32 tangent = src[index+2] & 0xffffff;
+		const u32 bitangent = src[index+3] & 0xffffff;
+		extra.heightmap = tex_switch == 3 && BIT(src[index+1], 25, 3) == 3 && tangent && bitangent;
+		if (extra.heightmap)
+		{
+			// Transform the two signed 1.7 basis vectors into the same space as the vertex normals.
+			auto transform = [this] (u32 packed, VECTOR3 out)
+			{
+				const float x = s8(packed >> 16) / 128.0f;
+				const float y = s8(packed >> 8) / 128.0f;
+				const float z = s8(packed) / 128.0f;
+				for (int i = 0; i < 3; i++)
+					out[i] = x * m_matrix[0][i] + y * m_matrix[1][i] + z * m_matrix[2][i];
+			};
+			transform(tangent, extra.tangent);
+			transform(bitangent, extra.bitangent);
+		}
 		bool addblend = false;//!BIT(src[index+2], 26);
 
 		index += 4;
@@ -1343,22 +1460,23 @@ void taitotz_renderer::render_tnl_object(u32 address, float scale, u8 alpha)
 		extra.alpha = alpha;
 		extra.addblend = addblend;
 		extra.flags = tex_switch;
-		extra.diffuse_r = 0xff;
-		extra.diffuse_g = 0xff;
-		extra.diffuse_b = 0xff;
-		extra.ambient_r = 0x00;
-		extra.ambient_g = 0x00;
-		extra.ambient_b = 0x00;
+		extra.diffuse_r = pal5bit(colors >> 26);
+		extra.diffuse_g = pal5bit(colors >> 21);
+		extra.diffuse_b = pal5bit(colors >> 16);
+		extra.ambient_r = pal5bit(colors >> 10);
+		extra.ambient_g = pal5bit(colors >> 5);
+		extra.ambient_b = pal5bit(colors);
 		extra.specular_r = 0xff;
 		extra.specular_g = 0xff;
 		extra.specular_b = 0xff;
-		extra.light[0] = 0.0f;
-		extra.light[1] = 0.0f;
-		extra.light[2] = -1.0f;
+		std::copy_n(light, 3, extra.light);
 
 		for (int i = 2; i < num_verts; i++)
 		{
-			render_triangle<6>(m_cliprect, render_delegate(&taitotz_renderer::draw_scanline, this), v[0], v[i - 1], v[i]);
+			// Clockwise faces are visible in screen coordinates (Y increases downwards).
+			const vertex_t &a = v[0], &b = v[i - 1], &c = v[i];
+			if ((b.x - a.x) * (c.y - a.y) > (b.y - a.y) * (c.x - a.x))
+				render_triangle<6>(m_cliprect, render_delegate(&taitotz_renderer::draw_scanline, this), a, b, c);
 		}
 	}
 	while (!end);
@@ -1423,11 +1541,13 @@ void taitotz_renderer::process_direct_verts(const u32 *header, const u32 *vert_d
 		bufpos = sprintf(printbuf, "Direct: [%08x %08x %08x %08x] ", header[0], header[1], header[2], header[3]);
 	}
 
+	// Direct vertices are in framebuffer coordinates. Battle Gear scans out from row 64.
+	const int y_origin = m_state.framebuffer_y_origin();
 	int index = 0;
 	for (int i = 0; i < num_verts; i++, index += 4)
 	{
 		v[i].x = (vert_data[index] >> 16) & 0xffff;
-		v[i].y = vert_data[index] & 0xffff;
+		v[i].y = int(vert_data[index] & 0xffff) - y_origin;
 		v[i].p[POLY_U] = (vert_data[index + 2] >> 20) & 0xfff;
 		v[i].p[POLY_V] = (vert_data[index + 2] >> 4) & 0xfff;
 		//u16 z = m_direct_fifo[index+1] & 0xffff;
@@ -1619,6 +1739,11 @@ u32 taitotz_state::video_reg_r(u32 reg)
 	switch ((reg >> 28) & 0xf)
 	{
 	case 0x1:
+		if (reg >= 0x10000100 && reg <= 0x10000102)
+		{
+			return light_reg(reg - 0x10000100);
+		}
+
 		if (reg == 0x10000105)      // Gets spammed a lot. Probably a status register.
 		{
 			m_reg105 ^= 0xffffffff;
@@ -1681,7 +1806,11 @@ void taitotz_state::video_reg_w(u32 reg, u32 data)
 	switch ((reg >> 28) & 0xf)
 	{
 	case 0x1:       // Register write?
-		if (reg == 0x10000105)
+		if (reg >= 0x10000100 && reg <= 0x10000102)
+		{
+			m_light_regs[reg - 0x10000100] = data;
+		}
+		else if (reg == 0x10000105)
 		{
 			// This register gets spammed a lot. VB IRQ ack or buffer swap?
 		}
@@ -1911,50 +2040,19 @@ void taitotz_state::video_fifo_w(offs_t offset, u64 data, u64 mem_mask)
 	}
 }
 
-u64 taitotz_state::ieee1394_r(offs_t offset, u64 mem_mask)
+// The sender polls until the receiver writes zero to the mailbox. Interleave
+// the CPUs during that exchange so the next disk request can start promptly.
+void taitotz_state::interleave_mailbox()
 {
-	if (offset == 4)
-	{
-		return ~0ULL;
-	}
-
-	return 0;
+	machine().scheduler().add_quantum(attotime::from_usec(10), attotime::from_msec(2));
 }
 
-void taitotz_state::ieee1394_w(offs_t offset, u64 data, u64 mem_mask)
+void taitotz_state::ppc_common_w(offs_t offset, u16 data, u16 mem_mask)
 {
-}
-
-u64 taitotz_state::ppc_common_r(offs_t offset, u64 mem_mask)
-{
-	u64 res = 0;
-
-	if (ACCESSING_BITS_0_15)
+	if (offset == 0xfff)
 	{
-		res |= m_io_share_ram[offset * 2 + 1];
-	}
-	if (ACCESSING_BITS_32_47)
-	{
-		res |= (u64)m_io_share_ram[offset * 2] << 32;
-	}
-
-	return res;
-}
-
-void taitotz_state::ppc_common_w(offs_t offset, u64 data, u64 mem_mask)
-{
-	if (ACCESSING_BITS_0_15)
-	{
-		m_io_share_ram[offset * 2 + 1] = (u16)data;
-	}
-	if (ACCESSING_BITS_32_47)
-	{
-		m_io_share_ram[offset * 2] = (u16)(data >> 32);
-	}
-
-	if (offset == 0x7ff)
-	{
-		const u16 tlcs_cmd = m_io_share_ram[0xfff];
+		u16 tlcs_cmd = m_dpram->peek(offset);
+		COMBINE_DATA(&tlcs_cmd);
 		if (tlcs_cmd != 0x0000 && tlcs_cmd != 0x1010 && tlcs_cmd != 0x1020 && tlcs_cmd != 0x6000 && tlcs_cmd != 0x6010 &&
 			tlcs_cmd != 0x7004 && tlcs_cmd != 0x4001 && tlcs_cmd != 0x4002 && tlcs_cmd != 0x4003)
 		{
@@ -1964,80 +2062,61 @@ void taitotz_state::ppc_common_w(offs_t offset, u64 data, u64 mem_mask)
 		if (tlcs_cmd == 0x4000)
 		{
 			LOGMASKED(LOG_PPC_TO_TLCS_COMMANDS, "   %04x %04x %04x %04x %04x %04x %04x %04x %04x %04x\n",
-					m_io_share_ram[0x1c34 / 2], m_io_share_ram[0x1c36 / 2], m_io_share_ram[0x1c38 / 2], m_io_share_ram[0x1c3a / 2],
-					m_io_share_ram[0x1c2c / 2], m_io_share_ram[0x1c2e / 2], m_io_share_ram[0x1c30 / 2], m_io_share_ram[0x1c32 / 2],
-					m_io_share_ram[0x1c24 / 2], m_io_share_ram[0x1c26 / 2]);
+					m_dpram->peek(0x1c34 / 2), m_dpram->peek(0x1c36 / 2), m_dpram->peek(0x1c38 / 2), m_dpram->peek(0x1c3a / 2),
+					m_dpram->peek(0x1c2c / 2), m_dpram->peek(0x1c2e / 2), m_dpram->peek(0x1c30 / 2), m_dpram->peek(0x1c32 / 2),
+					m_dpram->peek(0x1c24 / 2), m_dpram->peek(0x1c26 / 2));
 			LOGMASKED(LOG_PPC_TO_TLCS_COMMANDS, "   %04x %04x %04x %04x %04x %04x %04x %04x %04x %04x\n",
-					m_io_share_ram[0x1c28 / 2], m_io_share_ram[0x1c2a / 2], m_io_share_ram[0x1c1c / 2], m_io_share_ram[0x1c1e / 2],
-					m_io_share_ram[0x1c20 / 2], m_io_share_ram[0x1c22 / 2], m_io_share_ram[0x1c14 / 2], m_io_share_ram[0x1c16 / 2],
-					m_io_share_ram[0x1c18 / 2], m_io_share_ram[0x1c1a / 2]);
+					m_dpram->peek(0x1c28 / 2), m_dpram->peek(0x1c2a / 2), m_dpram->peek(0x1c1c / 2), m_dpram->peek(0x1c1e / 2),
+					m_dpram->peek(0x1c20 / 2), m_dpram->peek(0x1c22 / 2), m_dpram->peek(0x1c14 / 2), m_dpram->peek(0x1c16 / 2),
+					m_dpram->peek(0x1c18 / 2), m_dpram->peek(0x1c1a / 2));
 		}
 
-		// hacky way to handle some commands for now
-		if (tlcs_cmd == 0x4001)
+		// HACK: fake the TMP's replies to sound commands 4000, 4001 and 4004 for raizpinj,
+		// which runs without the sound CPU because the sound program on its disk is damaged.
+		if (!m_soundcpu && tlcs_cmd == 0x4001)
 		{
-			m_io_share_ram[0xfff] = 0x0000;
-			m_io_share_ram[0xe00] = 0xffff;
-			m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
+			m_dpram->right_w(0xfff, 0);
+			m_dpram->right_w(0xe00, 0xffff);
+			m_dpram->right_w(0xffe, m_dpram->peek(0xffe)); // INTL
 		}
-		else if (tlcs_cmd == 0x4004 || tlcs_cmd == 0x4000)
+		else if (!m_soundcpu && (tlcs_cmd == 0x4004 || tlcs_cmd == 0x4000))
 		{
-			m_io_share_ram[0xfff] = 0x0000;
-			m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
-		}
-		else if (tlcs_cmd == 0x7004)
-		{
-			// this command seems to turn off interrupts on TLCS...
-			m_io_share_ram[0xfff] = 0x0000;
-			m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
+			m_dpram->right_w(0xfff, 0);
+			m_dpram->right_w(0xffe, m_dpram->peek(0xffe)); // INTL
 		}
 		else
 		{
-			// normally just raise INT0 on TLCS and let it handle the command
-			m_iocpu->set_input_line(TLCS900_INT0, ASSERT_LINE);
-			m_maincpu->set_input_line(INPUT_LINE_IRQ0, CLEAR_LINE);
-
-			// The PPC always goes to busy loop waiting for TLCS here, so we can free up the timeslice.
-			// Only do it for HDD access and backup RAM for now...
-			if (tlcs_cmd == 0x1010 || tlcs_cmd == 0x1020 ||
-				tlcs_cmd == 0x6000 || tlcs_cmd == 0x6010)
-			{
-				//m_maincpu->spin_until_trigger(PPC_TLCS_COMM_TRIGGER);
-				//m_maincpu->spin_until_interrupt();
-			}
-
-			// pwrshovl sometimes writes commands during command handling... make sure that doesn't happen
-			if (tlcs_cmd == 0x0000)
-			{
-				m_maincpu->spin_until_time(attotime::from_usec(100));
-			}
-
-			machine().scheduler().trigger(TLCS_PPC_COMM_TRIGGER);
+			m_dpram->left_w(offset, data, mem_mask);
+			interleave_mailbox();
 		}
+	}
+	else
+	{
+		m_dpram->left_w(offset, data, mem_mask);
 	}
 
 	if (ENABLE_DEBUG_PRINTS)
 	{
 		// debug hookup
-		if ((u8)m_io_share_ram[0xd82] == 0xff)
+		if ((u8)m_dpram->peek(0xd82) == 0xff)
 		{
 			for (int i = 0; i < 0x80; i++)
 			{
-				u16 w = m_io_share_ram[0x900 + i];
+				u16 w = m_dpram->peek(0x900 + i);
 				printf("%c%c", (s8)w, (s8)(w >> 8));
 			}
 			printf("\n");
-			m_io_share_ram[0xd82] = 0;
+			m_dpram->left_w(0xd82, 0);
 		}
-		if ((u8)m_io_share_ram[0xd8a] == 0xff)
+		if ((u8)m_dpram->peek(0xd8a) == 0xff)
 		{
 			for (int i = 0; i < 0x80; i++)
 			{
-				u16 w = m_io_share_ram[0xb00 + i];
+				u16 w = m_dpram->peek(0xb00 + i);
 				printf("%c%c", (s8)w, (s8)(w >> 8));
 			}
 			printf("\n");
-			m_io_share_ram[0xd8a] = 0;
+			m_dpram->left_w(0xd8a, 0);
 		}
 	}
 }
@@ -2061,65 +2140,28 @@ void taitotz_state::ppc603e_mem(address_map &map)
 	map(0x00000000, 0x0000001f).rw(FUNC(taitotz_state::video_chip_r), FUNC(taitotz_state::video_chip_w));
 	map(0x10000000, 0x1000001f).rw(FUNC(taitotz_state::video_fifo_r), FUNC(taitotz_state::video_fifo_w));
 	map(0x40000000, 0x40ffffff).ram().share("work_ram");                // Work RAM
-	map(0xa4000000, 0xa40000ff).rw(FUNC(taitotz_state::ieee1394_r), FUNC(taitotz_state::ieee1394_w));       // IEEE1394 network
-	map(0xa8000000, 0xa8003fff).rw(FUNC(taitotz_state::ppc_common_r), FUNC(taitotz_state::ppc_common_w));   // Common RAM (with TLCS-900)
+	map(0xa8000000, 0xa8003fff).umask64(0x0000ffff0000ffff).r(m_dpram, FUNC(idt7024_device::left_r)).w(FUNC(taitotz_state::ppc_common_w));   // Common RAM (with TLCS-900)
 	map(0xac000000, 0xac0fffff).rom().region("user1", 0);               // Apparently this should be flash ROM read/write access
 	map(0xfff00000, 0xffffffff).rom().region("user1", 0);
 }
 
-u8 taitotz_state::tlcs_common_r(offs_t offset)
+void batlgear_state::batlgear_ppc603e_mem(address_map &map)
 {
-	if (offset & 1)
-	{
-		return (u8)(m_io_share_ram[offset / 2] >> 8);
-	}
-	else
-	{
-		return (u8)(m_io_share_ram[offset / 2]);
-	}
+	ppc603e_mem(map);
+	map(0xa4000000, 0xa400006f).m(m_md8412, FUNC(md8412_device::map));  // IEEE 1394 link, only the Battle Gear games have it
 }
 
-void taitotz_state::tlcs_common_w(offs_t offset, u8 data)
+void taitotz_state::tlcs_common_w(offs_t offset, u16 data, u16 mem_mask)
 {
-	if (offset & 1)
+	m_dpram->right_w(offset, data, mem_mask);
+	if (offset == 0xffe)
 	{
-		m_io_share_ram[offset / 2] &= 0x00ff;
-		m_io_share_ram[offset / 2] |= (u16)data << 8;
-	}
-	else
-	{
-		m_io_share_ram[offset / 2] &= 0xff00;
-		m_io_share_ram[offset / 2] |= data;
-	}
-
-	if (offset == 0x1ffd)
-	{
-		if (m_io_share_ram[0xffe] != 0xd000 &&
-			m_io_share_ram[0xffe] != 0x1011 &&
-			m_io_share_ram[0xffe] != 0x1012 &&
-			m_io_share_ram[0xffe] != 0x1022)
-		{
-			LOGMASKED(LOG_TLCS_TO_PPC_COMMANDS, "TLCS -> PPC cmd %04X\n", m_io_share_ram[0xffe]);
-		}
-
-		m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
-		m_iocpu->set_input_line(TLCS900_INT0, CLEAR_LINE);
+		const u16 ppc_cmd = m_dpram->peek(offset);
+		if (ppc_cmd != 0xd000 && ppc_cmd != 0x1011 && ppc_cmd != 0x1012 && ppc_cmd != 0x1022)
+			LOGMASKED(LOG_TLCS_TO_PPC_COMMANDS, "TLCS -> PPC cmd %04X\n", ppc_cmd);
 
 		m_iocpu->set_input_line(TLCS900_INT3, CLEAR_LINE);
-
-		// The PPC is now free to continue running
-		//machine().scheduler().trigger(PPC_TLCS_COMM_TRIGGER);
-		//m_iocpu->yield();
-	}
-
-	if (offset == 0x1ffe)
-	{
-		if (m_io_share_ram[0xfff] == 0 && m_io_share_ram[0xffe] == 0x1012)
-		{
-			//m_iocpu->spin_until_trigger(TLCS_PPC_COMM_TRIGGER);
-			m_iocpu->yield();
-			machine().scheduler().trigger(PPC_TLCS_COMM_TRIGGER);
-		}
+		interleave_mailbox();
 	}
 }
 
@@ -2199,7 +2241,7 @@ u16 taitotz_state::tlcs_ide1_r(offs_t offset)
 // 0xfc0120:    NMI             -
 // 0xfc0120:    INTWD           -
 // 0xfc0122:    INT0            PPC communication
-// 0xfc0137:    INT1            IEEE1394?
+// 0xfc0137:    INT1            IEEE1394
 // 0xfc013c:    INT2            IDE
 // 0xfc0141:    INT3            VBlank? Drives a counter on PPC side
 // 0xfc0146:    INT4            -
@@ -2223,7 +2265,7 @@ void taitotz_state::tlcs900h_mem(address_map &map)
 	map(0x010000, 0x02ffff).ram();                                                  // Work RAM
 	map(0x040000, 0x041fff).ram().share("nvram");                                   // Backup RAM
 	map(0x044000, 0x04400f).rw(FUNC(taitotz_state::tlcs_rtc_r), FUNC(taitotz_state::tlcs_rtc_w));
-	map(0x060000, 0x061fff).rw(FUNC(taitotz_state::tlcs_common_r), FUNC(taitotz_state::tlcs_common_w));
+	map(0x060000, 0x061fff).r(m_dpram, FUNC(idt7024_device::right_r)).w(FUNC(taitotz_state::tlcs_common_w));
 	map(0x064000, 0x064fff).ram().share("mbox_ram");                                // MBox
 	map(0x068000, 0x06800f).w(m_ata, FUNC(ata_interface_device::cs0_w)).r(FUNC(taitotz_state::tlcs_ide0_r));
 	map(0x06c000, 0x06c00f).w(m_ata, FUNC(ata_interface_device::cs1_w)).r(FUNC(taitotz_state::tlcs_ide1_r));
@@ -2235,11 +2277,34 @@ void taitotz_state::landhigh_tlcs900h_mem(address_map &map)
 	map(0x200000, 0x21ffff).ram();                                                  // Work RAM
 	map(0x400000, 0x401fff).ram().share("nvram");                                   // Backup RAM
 	map(0x404000, 0x40400f).rw(FUNC(taitotz_state::tlcs_rtc_r), FUNC(taitotz_state::tlcs_rtc_w));
-	map(0x900000, 0x901fff).rw(FUNC(taitotz_state::tlcs_common_r), FUNC(taitotz_state::tlcs_common_w));
+	map(0x900000, 0x901fff).r(m_dpram, FUNC(idt7024_device::right_r)).w(FUNC(taitotz_state::tlcs_common_w));
 	map(0x910000, 0x910fff).ram().share("mbox_ram");                                // MBox
 	map(0x908000, 0x90800f).w(m_ata, FUNC(ata_interface_device::cs0_w)).r(FUNC(taitotz_state::tlcs_ide0_r));
 	map(0x918000, 0x91800f).w(m_ata, FUNC(ata_interface_device::cs1_w)).r(FUNC(taitotz_state::tlcs_ide1_r));
 	map(0xfc0000, 0xffffff).rom().region("io_cpu", 0);
+}
+
+void taitotz_state::landhigha_tlcs900h_mem(address_map &map)
+{
+	landhigh_tlcs900h_mem(map);
+	// VGA wakeup at $3c3
+	map(0x8003b0, 0x8003df).m("vga", FUNC(mn89306_vga_device::io_map));
+	map(0x8a0000, 0x8bffff).rw("vga", FUNC(mn89306_vga_device::mem_r), FUNC(mn89306_vga_device::mem_w));
+}
+
+void taitotz_state::sound_map(address_map &map)
+{
+	map(0x040000, 0x040fff).ram().share(m_mbox_ram);
+	map(0x060000, 0x067fff).nopw(); // E68-01 clears the work RAM of its stand-alone mode, not fitted here
+	map(0x100000, 0x1007ff).rw(m_zsg2, FUNC(zsg2_device::read), FUNC(zsg2_device::write));
+	map(0x800000, 0x9fffff).ram(); // HY5118164, 1M x 16 (Raizin Ping Pong loads past 0x840000)
+}
+
+void taitotz_state::zsg2_map(address_map &map)
+{
+	// GM71C17403 x4, 4M x 4. The sound program adds 0x800000 to the address when writing.
+	map(0x00000000, 0x007fffff).readonly().share("wave_ram");
+	map(0x00800000, 0x00ffffff).writeonly().share("wave_ram");
 }
 
 static INPUT_PORTS_START( taitotz )
@@ -2576,6 +2641,11 @@ INPUT_PORTS_END
 
 void taitotz_state::machine_reset()
 {
+	m_video_unk_reg[4] = 0;
+	m_light_regs.fill(0);
+	if (m_soundcpu)
+		sound_control_w(0x01);
+
 	if (m_hdd_serial_number != nullptr)
 	{
 		ide_hdd_device *hdd = m_ata->subdevice<ata_slot_device>("0")->subdevice<ide_hdd_device>("hdd");
@@ -2590,6 +2660,10 @@ void taitotz_state::machine_reset()
 
 void taitotz_state::machine_start()
 {
+	save_item(NAME(m_video_unk_reg));
+	save_item(NAME(m_sound_control));
+	save_item(NAME(m_light_regs));
+
 	// set conservative DRC options
 	m_maincpu->ppcdrc_set_options(PPCDRC_COMPATIBLE_OPTIONS);
 
@@ -2612,6 +2686,10 @@ void taitotz_state::ide_interrupt(int state)
 
 void taitotz_state::taitotz(machine_config &config)
 {
+	IDT7024(config, m_dpram);
+	m_dpram->intl_callback().set_inputline(m_maincpu, INPUT_LINE_IRQ0);
+	m_dpram->intr_callback().set_inputline(m_iocpu, TLCS900_INT0);
+
 	// IBM EMPPC603eBG-100
 	PPC603E(config, m_maincpu, 100000000);
 	m_maincpu->set_bus_frequency(XTAL(66'666'700)); // Multiplier 1.5, Bus = 66MHz, Core = 100MHz
@@ -2633,8 +2711,6 @@ void taitotz_state::taitotz(machine_config &config)
 	m_iocpu->an_read<7>().set_ioport("ANALOG8");
 	m_iocpu->set_addrmap(AS_PROGRAM, &taitotz_state::tlcs900h_mem);
 
-	// MN1020819DA sound CPU (not yet dumped/implemented)
-
 	config.set_maximum_quantum(attotime::from_hz(120));
 
 	ata_interface_device &ata(ATA_INTERFACE(config, "ata").options(ata_devices, "hdd", nullptr, true));
@@ -2651,10 +2727,67 @@ void taitotz_state::taitotz(machine_config &config)
 	m_screen->screen_vblank().set(FUNC(taitotz_state::vblank));
 }
 
-void taitotz_state::landhigh(machine_config &config)
+void taitotz_state::sound_control_w(u8 data)
+{
+	m_sound_control = data;
+	m_soundcpu->set_input_line(INPUT_LINE_RESET, BIT(data, 0) ? ASSERT_LINE : CLEAR_LINE);
+	// The sound program takes this pulse as interrupt group 1, source 0, assumed to be
+	// external interrupt 0. The path through the XC9572 is not traced.
+	m_soundcpu->set_input_line(MN10200_IRQ0, BIT(data, 3) ? ASSERT_LINE : CLEAR_LINE);
+}
+
+void taitotz_state::taitotz_sound(machine_config &config)
 {
 	taitotz(config);
+	m_iocpu->port8_read().set([this] () -> u8 { return m_sound_control; });
+	m_iocpu->port8_write().set(FUNC(taitotz_state::sound_control_w));
+
+	MN1020819(config, m_soundcpu, 20_MHz_XTAL);
+	m_soundcpu->set_addrmap(AS_PROGRAM, &taitotz_state::sound_map);
+	m_soundcpu->write_port<3>().set_inputline(m_iocpu, TLCS900_INT8).bit(6);
+
+	SPEAKER(config, "speaker", 2).front();
+	ZSG2(config, m_zsg2, 25_MHz_XTAL);
+	m_zsg2->set_addrmap(0, &taitotz_state::zsg2_map);
+	// Dry stereo. The ZFX-2 also receives the chorus and reverb sends.
+	m_zsg2->add_route(2, "speaker", 1.0, 0);
+	m_zsg2->add_route(3, "speaker", 1.0, 1);
+}
+
+void taitotz_state::landhigh(machine_config &config)
+{
+	taitotz_sound(config);
 	m_iocpu->set_addrmap(AS_PROGRAM, &taitotz_state::landhigh_tlcs900h_mem);
+}
+
+void taitotz_state::landhigha(machine_config &config)
+{
+	landhigh(config);
+	m_iocpu->set_addrmap(AS_PROGRAM, &taitotz_state::landhigha_tlcs900h_mem);
+
+	// TODO: pinpoint source clock, 14 MHz ~ 33 MHz
+	// LVDS receiver PCB
+	// Panel is Sharp LQ084V1DG21 bridged thru a THine THC63LVDM63A connection
+	screen_device &screen(SCREEN(config, "screen_lcd").set_lcd());
+	screen.set_raw(25'174'800, 832, 0, 640, 526, 0, 480);
+	screen.set_screen_update("vga", FUNC(mn89306_vga_device::screen_update));
+
+	mn89306_vga_device &vga(MN89306_VGA(config, "vga"));
+	vga.set_screen("screen_lcd");
+	// HY57V161610D SDRAM
+	vga.set_vram_size(2*1024*1024);
+}
+
+
+
+void batlgear_state::batlgear(machine_config &config)
+{
+	taitotz_sound(config);
+	m_maincpu->set_addrmap(AS_PROGRAM, &batlgear_state::batlgear_ppc603e_mem);
+
+	// the games wait for the link to come up, alone on the bus or not, before they accept Start
+	MD8412(config, m_md8412, 24.576_MHz_XTAL);
+	m_md8412->int_callback().set_inputline(m_iocpu, TLCS900_INT1);
 }
 
 
@@ -2662,8 +2795,9 @@ void taitotz_state::landhigh(machine_config &config)
 void taitotz_state::init_taitotz_152()
 {
 	u32 *rom = (u32*)memregion("user1")->base();
-	// HACK: skip sound load timeout
-	rom[(0x2c87c ^ 4) / 4] = 0x38600000;
+	if (!m_soundcpu)
+		rom[(0x2c87c ^ 4) / 4] = 0x38600000; // HACK: skip sound load timeout, for raizpinj's damaged sound program
+
 //  rom[(0x2c620 ^ 4) / 4] = 0x48000014;    // ID check skip (not needed with correct serial number)
 
 	if (ENABLE_DEBUG_PRINTS)
@@ -2672,14 +2806,6 @@ void taitotz_state::init_taitotz_152()
 		rom[(0x2c174 ^ 4) / 4] = 0x39200001;
 		rom[(0x2c978 ^ 4) / 4] = 0x48000028;
 	}
-}
-
-// Init for BIOS 1.11a
-void taitotz_state::init_taitotz_111a()
-{
-	u32 *rom = (u32*)memregion("user1")->base();
-	// HACK: skip sound load timeout
-	rom[(0x2b748^4)/4] = 0x480000b8;
 }
 
 static const char LANDHIGH_HDD_SERIAL[] =           // "824915746386        "
@@ -2732,8 +2858,6 @@ void taitotz_state::init_landhigha()
 
 void taitotz_state::init_batlgear()
 {
-	init_taitotz_111a();
-
 	// unknown, not used by BIOS 1.11a
 	m_hdd_serial_number = nullptr;
 
@@ -2760,8 +2884,6 @@ void taitotz_state::init_batlgr2a()
 
 void taitotz_state::init_pwrshovl()
 {
-	init_taitotz_111a();
-
 	// unknown, not used by BIOS 1.11a
 	m_hdd_serial_number = nullptr;
 
@@ -2798,21 +2920,25 @@ void taitotz_state::init_styphp()
 
 // Type-Zero System v1.52
 #define TAITOTZ_BIOS_V152   \
+	ROM_REGION64_BE( 0x100000, "user1", 0 )    \
 	ROM_LOAD32_WORD_SWAP( "e68-05-1.ic6", 0x000000, 0x080000, CRC(6ad9b006) SHA1(f05a0ae26b6abaeda9c7944aee96c72b08fff7a5) )    \
-	ROM_LOAD32_WORD_SWAP( "e68-04-1.ic5", 0x000002, 0x080000, CRC(c7c2dc6b) SHA1(bf88c818166c285130c5c73d6982f009da26e143) )
+	ROM_LOAD32_WORD_SWAP( "e68-04-1.ic5", 0x000002, 0x080000, CRC(c7c2dc6b) SHA1(bf88c818166c285130c5c73d6982f009da26e143) )    \
+	ROM_REGION16_LE( 0x10000, "soundcpu", 0 ) /* internal ROM */    \
+	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, CRC(df28478f) SHA1(0d4b467ad135cacb26d145a63ba47712c9814185) )
 
 // Type-Zero System v1.11a (This was obtained from Battle Gear harddisk. An exact copy is also included in pwrshovl harddisk.)
 #define TAITOTZ_BIOS_V111A  \
+	ROM_REGION64_BE( 0x100000, "user1", 0 ) \
 	ROM_LOAD32_WORD_SWAP( "ic6", 0x000000, 0x080000, CRC(29654245) SHA1(aaa34ff363eb96cf4a785fa6f9f7fc650b5ee93d) ) \
-	ROM_LOAD32_WORD_SWAP( "ic5", 0x000002, 0x080000, CRC(8784804a) SHA1(fe9eed5289dcc89f2bc98cb752895b13e44b6097) )
+	ROM_LOAD32_WORD_SWAP( "ic5", 0x000002, 0x080000, CRC(8784804a) SHA1(fe9eed5289dcc89f2bc98cb752895b13e44b6097) ) \
+	ROM_REGION16_LE( 0x10000, "soundcpu", 0 ) /* internal ROM */ \
+	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, CRC(df28478f) SHA1(0d4b467ad135cacb26d145a63ba47712c9814185) )
 
 
 ROM_START( taitotz )
-	ROM_REGION64_BE( 0x100000, "user1", 0 )
 	TAITOTZ_BIOS_V152
 
 	ROM_REGION16_LE( 0x40000, "io_cpu", ROMREGION_ERASE00 )
-	ROM_REGION( 0x10000, "sound_cpu", ROMREGION_ERASE00 ) // Undumped internal ROM
 	ROM_REGION( 0x500, "plds", ROMREGION_ERASE00 )
 	DISK_REGION( "ata:0:hdd" )
 ROM_END
@@ -2836,15 +2962,11 @@ Buffer Size     128K
 */
 
 ROM_START( landhigh )
-	ROM_REGION64_BE( 0x100000, "user1", 0 )
 	TAITOTZ_BIOS_V152
 
 	ROM_REGION16_LE( 0x40000, "io_cpu", 0 )
 	ROM_LOAD16_BYTE( "e82-03.ic14", 0x000000, 0x020000, CRC(0de65b4d) SHA1(932316f7435259b723a29843d58b2e3dca92e7b7) )
 	ROM_LOAD16_BYTE( "e82-04.ic15", 0x000001, 0x020000, CRC(b3cb0f3d) SHA1(80414f50a1593c6b849d9f37e94a32168699a5c1) )
-
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
-	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
 
 	ROM_REGION( 0x500, "plds", 0 )
 	ROM_LOAD( "e82-01.ic44", 0x000, 0x117, CRC(49eea30f) SHA1(ef97c792358f05b9214a2f58ee1e97e8208806c4) )
@@ -2856,15 +2978,11 @@ ROM_START( landhigh )
 ROM_END
 
 ROM_START( landhigha )
-	ROM_REGION64_BE( 0x100000, "user1", 0 )
 	TAITOTZ_BIOS_V152
 
 	ROM_REGION16_LE( 0x40000, "io_cpu", 0 )
 	ROM_LOAD16_BYTE( "e82-03.ic14", 0x000000, 0x020000, CRC(0de65b4d) SHA1(932316f7435259b723a29843d58b2e3dca92e7b7) )
 	ROM_LOAD16_BYTE( "e82-04.ic15", 0x000001, 0x020000, CRC(b3cb0f3d) SHA1(80414f50a1593c6b849d9f37e94a32168699a5c1) )
-
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
-	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
 
 	ROM_REGION( 0x500, "plds", 0 )
 	ROM_LOAD( "e82-01.ic44", 0x000, 0x117, CRC(49eea30f) SHA1(ef97c792358f05b9214a2f58ee1e97e8208806c4) )
@@ -2876,30 +2994,22 @@ ROM_START( landhigha )
 ROM_END
 
 ROM_START( batlgear )
-	ROM_REGION64_BE( 0x100000, "user1", 0 )
 	TAITOTZ_BIOS_V111A
 
 	ROM_REGION16_LE( 0x40000, "io_cpu", 0 )
 	ROM_LOAD16_BYTE( "e68-07.ic14",  0x000000, 0x020000, CRC(554c6fd7) SHA1(9f203dead81c7ccf73d7fd462cab147cd17f890f) )
 	ROM_LOAD16_BYTE( "e68-08.ic15",  0x000001, 0x020000, CRC(f1932380) SHA1(64d12e858af15a9ba8254917da13863ac7c9c050) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
-	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
-
 	DISK_REGION( "ata:0:hdd" )
 	DISK_IMAGE( "batlgear", 0, SHA1(eab283839ad3e0a3e6be11f6482570db334eacca) )
 ROM_END
 
 ROM_START( batlgr2 )
-	ROM_REGION64_BE( 0x100000, "user1", 0 )
 	TAITOTZ_BIOS_V152
 
 	ROM_REGION16_LE( 0x40000, "io_cpu", 0 )
 	ROM_LOAD16_BYTE( "e87-03.ic14",  0x000000, 0x020000, CRC(49ae7cd0) SHA1(15f07a6bb2044a85a2139481f1dc95a44520c929) )
 	ROM_LOAD16_BYTE( "e87-04.ic15",  0x000001, 0x020000, CRC(59f8f75f) SHA1(f5595751b10c0033f460114c43f5e2c192fe61f1) )
-
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
-	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
 
 	// BATTLE GEAR 2 M9005023A VER.2.04J
 	// FUJITSU MPE3064AT
@@ -2908,30 +3018,22 @@ ROM_START( batlgr2 )
 ROM_END
 
 ROM_START( batlgr2a )
-	ROM_REGION64_BE( 0x100000, "user1", 0 )
 	TAITOTZ_BIOS_V152
 
 	ROM_REGION16_LE( 0x40000, "io_cpu", 0 )
 	ROM_LOAD16_BYTE( "e87-03.ic14",  0x000000, 0x020000, CRC(49ae7cd0) SHA1(15f07a6bb2044a85a2139481f1dc95a44520c929) )
 	ROM_LOAD16_BYTE( "e87-04.ic15",  0x000001, 0x020000, CRC(59f8f75f) SHA1(f5595751b10c0033f460114c43f5e2c192fe61f1) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
-	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
-
 	DISK_REGION( "ata:0:hdd" )
 	DISK_IMAGE( "bg2_201j", 0, SHA1(542d12682bd0f95143368578461c6a4fcc492fcc) )
 ROM_END
 
 ROM_START( pwrshovl )
-	ROM_REGION64_BE( 0x100000, "user1", 0 )
 	TAITOTZ_BIOS_V111A
 
 	ROM_REGION16_LE( 0x40000, "io_cpu", 0 )
 	ROM_LOAD16_BYTE( "e74-04++.ic14", 0x000000, 0x020000, CRC(ef21a261) SHA1(7398826dbf48014b9c7e9454f978f3e419ebc64b) ) // actually labeled E74-04**
 	ROM_LOAD16_BYTE( "e74-05++.ic15", 0x000001, 0x020000, CRC(2466217d) SHA1(dc814da3a1679cff001f179d3c1641af985a6490) ) // actually labeled E74-05**
-
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
-	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
 
 	ROM_REGION16_LE( 0x20000, "io_cpu2", 0 ) // another TMP95C063F, not hooked up yet
 	ROM_LOAD( "e74-06.ic2", 0x000000, 0x020000, CRC(cd4a99d3) SHA1(ea280e05a68308c1c5f1fc0ee8a25b33923df635) ) // located on the I/O PCB
@@ -2947,60 +3049,44 @@ ROM_START( pwrshovl )
 ROM_END
 
 ROM_START( raizpin )
-	ROM_REGION64_BE( 0x100000, "user1", 0 )
 	TAITOTZ_BIOS_V152
 
 	ROM_REGION16_LE( 0x40000, "io_cpu", 0 )
 	ROM_LOAD16_BYTE( "f14-01.ic14",  0x000000, 0x020000, CRC(f86a184d) SHA1(46abd11430c08d4f384fb79a5a3a39e54f83b8d8) )
 	ROM_LOAD16_BYTE( "f14-02.ic15",  0x000001, 0x020000, CRC(bd2d0dee) SHA1(652f810702598184551de9fd69436862d48c1608) )
-
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
-	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
 
 	DISK_REGION( "ata:0:hdd" )
 	DISK_IMAGE( "raizpin", 0, SHA1(883ebcda03026df31da1cdb95af521e100c171ed) )
 ROM_END
 
 ROM_START( raizpinj )
-	ROM_REGION64_BE( 0x100000, "user1", 0 )
 	TAITOTZ_BIOS_V152
 
 	ROM_REGION16_LE( 0x40000, "io_cpu", 0 )
 	ROM_LOAD16_BYTE( "f14-01.ic14",  0x000000, 0x020000, CRC(f86a184d) SHA1(46abd11430c08d4f384fb79a5a3a39e54f83b8d8) )
 	ROM_LOAD16_BYTE( "f14-02.ic15",  0x000001, 0x020000, CRC(bd2d0dee) SHA1(652f810702598184551de9fd69436862d48c1608) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
-	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
-
 	DISK_REGION( "ata:0:hdd" )
-	DISK_IMAGE( "raizin ping pong ver 2.01j", 0, BAD_DUMP SHA1(eddc803c2507d19f0a3e3cc217bb22a565c04f3e) ) // mokonaXVI says SYSROM file on HDD is corrupted
+	DISK_IMAGE( "raizin ping pong ver 2.01j", 0, BAD_DUMP SHA1(eddc803c2507d19f0a3e3cc217bb22a565c04f3e) ) // Damaged SYSROM (reported by mokonaXVI) and PINGPONG.SOS
 ROM_END
 
 ROM_START( styphp )
-	ROM_REGION64_BE( 0x100000, "user1", 0 )
 	TAITOTZ_BIOS_V152
 
 	ROM_REGION16_LE( 0x40000, "io_cpu", 0 )
 	ROM_LOAD16_BYTE( "e98-01.ic14", 0x000000, 0x020000, CRC(479b37ad) SHA1(a0e59d990665244a7919a104dc4b6869ccf90be1) )
 	ROM_LOAD16_BYTE( "e98-02.ic15", 0x000001, 0x020000, CRC(d8da590f) SHA1(b33a67d81e388d7863adaf03041911c7f84d193b) )
 
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Undumped internal ROM
-	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
-
 	DISK_REGION( "ata:0:hdd" )
 	DISK_IMAGE( "styphp", 0, SHA1(c232d3460e37523346132544b8e23a5f9b447150) )
 ROM_END
 
 ROM_START( dendego3 )
-	ROM_REGION64_BE( 0x100000, "user1", 0 )
 	TAITOTZ_BIOS_V152
 
 	ROM_REGION16_LE( 0x40000, "io_cpu", 0 )
 	ROM_LOAD16_BYTE( "e85-01.ic14", 0x000000, 0x020000, CRC(e16eba2a) SHA1(bd45117bb39cb98d93cdeb17dc72815e6000196b) )
 	ROM_LOAD16_BYTE( "e85-02.ic15", 0x000001, 0x020000, CRC(aa44e992) SHA1(9d176c150c18b085e2c2058507a34151214c1a02) )
-
-	ROM_REGION( 0x10000, "sound_cpu", 0 ) // Internal ROM
-	ROM_LOAD( "e68-01.ic7", 0x000000, 0x010000, NO_DUMP )
 
 	ROM_REGION16_LE( 0x20000, "io_cpu2", 0 ) // another TMP95C063F, not hooked up yet
 	ROM_LOAD( "e85-03.ic2", 0x000000, 0x020000, CRC(47712427) SHA1(69756f0331ae0a47214d430bc8942937878ddee4) ) // located on the I/O PCB
@@ -3015,14 +3101,14 @@ ROM_END
 } // anonymous namespace
 
 
-GAME( 1999, taitotz,   0,        taitotz,  taitotz,  taitotz_state, empty_init,    ROT0, "Taito", "Type Zero BIOS", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_IS_BIOS_ROOT )
-GAME( 1999, batlgear,  taitotz,  taitotz,  batlgr2,  taitotz_state, init_batlgear, ROT0, "Taito", "Battle Gear (VER.2.40A)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_NODEVICE_LAN )
-GAME( 1999, landhigh,  taitotz,  landhigh, landhigh, taitotz_state, init_landhigh, ROT0, "Taito", "Landing High Japan (VER.2.01OK, single monitor)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
-GAME( 1999, landhigha, landhigh, landhigh, landhigh, taitotz_state, init_landhigha,ROT0, "Taito", "Landing High Japan (VER.2.02O)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // instruments on sub monitor, requires sub monitor-compatible board
-GAME( 1999, pwrshovl,  taitotz,  taitotz,  pwrshovl, taitotz_state, init_pwrshovl, ROT0, "Taito", "Power Shovel ni Norou!! - Power Shovel Simulator (VER.2.07J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // 1999/8/5 19:13:35
-GAME( 2000, batlgr2,   taitotz,  taitotz,  batlgr2,  taitotz_state, init_batlgr2,  ROT0, "Taito", "Battle Gear 2 (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_NODEVICE_LAN )
-GAME( 2000, batlgr2a,  batlgr2,  taitotz,  batlgr2,  taitotz_state, init_batlgr2a, ROT0, "Taito", "Battle Gear 2 (VER.2.01J, Side by Side conversion)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_NODEVICE_LAN ) // "BATTLE GEAR2(S)" on test menu
-GAME( 2000, dendego3,  taitotz,  taitotz,  dendego3, taitotz_state, init_dendego3, ROT0, "Taito", "Densha de GO 3! Tsukin-hen (VER.2.03J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // 2001/01/27 09:52:56
-GAME( 2001, styphp,    taitotz,  taitotz,  styphp,   taitotz_state, init_styphp,   ROT0, "Taito", "Stunt Typhoon Plus (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
-GAME( 2002, raizpin,   taitotz,  taitotz,  taitotz,  taitotz_state, init_raizpin,  ROT0, "Taito", "Raizin Ping Pong (VER.2.01O)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
-GAME( 2002, raizpinj,  raizpin,  taitotz,  taitotz,  taitotz_state, init_raizpinj, ROT0, "Taito", "Raizin Ping Pong (VER.2.01J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
+GAME( 1999, taitotz,   0,        taitotz,       taitotz,  taitotz_state, empty_init,     ROT0, "Taito", "Type Zero BIOS", MACHINE_NO_SOUND | MACHINE_NOT_WORKING | MACHINE_IS_BIOS_ROOT )
+GAME( 1999, batlgear,  taitotz,  batlgear,      batlgr2,  batlgear_state, init_batlgear, ROT0, "Taito", "Battle Gear (VER.2.40A)", MACHINE_NOT_WORKING | MACHINE_NODEVICE_LAN )
+GAME( 1999, landhigh,  taitotz,  landhigh,      landhigh, taitotz_state, init_landhigh,  ROT0, "Taito", "Landing High Japan (VER.2.01OK, single monitor)", MACHINE_NOT_WORKING )
+GAME( 1999, landhigha, landhigh, landhigha,     landhigh, taitotz_state, init_landhigha, ROT0, "Taito", "Landing High Japan (VER.2.02O)", MACHINE_NOT_WORKING ) // instruments on sub monitor, requires sub monitor-compatible board
+GAME( 1999, pwrshovl,  taitotz,  taitotz_sound, pwrshovl, taitotz_state, init_pwrshovl,  ROT0, "Taito", "Power Shovel ni Norou!! - Power Shovel Simulator (VER.2.07J)", MACHINE_NOT_WORKING ) // 1999/8/5 19:13:35
+GAME( 2000, batlgr2,   taitotz,  batlgear,      batlgr2,  batlgear_state, init_batlgr2,  ROT0, "Taito", "Battle Gear 2 (VER.2.04J)", MACHINE_NOT_WORKING | MACHINE_NODEVICE_LAN )
+GAME( 2000, batlgr2a,  batlgr2,  batlgear,      batlgr2,  batlgear_state, init_batlgr2a, ROT0, "Taito", "Battle Gear 2 (VER.2.01J, Side by Side conversion)", MACHINE_NOT_WORKING | MACHINE_NODEVICE_LAN ) // "BATTLE GEAR2(S)" on test menu
+GAME( 2000, dendego3,  taitotz,  taitotz_sound, dendego3, taitotz_state, init_dendego3,  ROT0, "Taito", "Densha de GO 3! Tsukin-hen (VER.2.03J)", MACHINE_NOT_WORKING ) // 2001/01/27 09:52:56
+GAME( 2001, styphp,    taitotz,  taitotz_sound, styphp,   taitotz_state, init_styphp,    ROT0, "Taito", "Stunt Typhoon Plus (VER.2.04J)", MACHINE_NOT_WORKING )
+GAME( 2002, raizpin,   taitotz,  taitotz_sound, taitotz,  taitotz_state, init_raizpin,   ROT0, "Taito", "Raizin Ping Pong (VER.2.01O)", MACHINE_NOT_WORKING )
+GAME( 2002, raizpinj,  raizpin,  taitotz,       taitotz,  taitotz_state, init_raizpinj,  ROT0, "Taito", "Raizin Ping Pong (VER.2.01J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // no sound CPU, PINGPONG.SOS is damaged on this disk

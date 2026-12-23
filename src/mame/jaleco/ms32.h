@@ -80,7 +80,6 @@ public:
 		, m_tx_scroll(*this, "tx_scroll")
 		, m_bg_scroll(*this, "bg_scroll")
 		, m_mahjong_input_select(*this, "mahjong_select")
-		, m_palram(*this, "palram", 0x20000, ENDIANNESS_LITTLE)
 		, m_sprram(*this, "sprram", 0x10000, ENDIANNESS_LITTLE)
 		, m_bgram(*this, "bgram", 0x4000, ENDIANNESS_LITTLE)
 		, m_io_mj(*this, "KEY%u", 0U)
@@ -147,7 +146,6 @@ private:
 	required_shared_ptr<u32> m_tx_scroll;
 	required_shared_ptr<u32> m_bg_scroll;
 	required_shared_ptr<u32> m_mahjong_input_select;
-	memory_share_creator<u16> m_palram;
 	memory_share_creator<u16> m_sprram;
 	memory_share_creator<u16> m_bgram;
 	optional_ioport_array<5> m_io_mj;
@@ -176,8 +174,6 @@ private:
 	void ms32_nvram_w8(offs_t offset, u8 data);
 	u8 ms32_priram_r8(offs_t offset);
 	void ms32_priram_w8(offs_t offset, u8 data);
-	u16 ms32_palram_r16(offs_t offset);
-	void ms32_palram_w16(offs_t offset, u16 data, u16 mem_mask = ~0);
 	u16 ms32_rozram_r16(offs_t offset);
 	void ms32_rozram_w16(offs_t offset, u16 data, u16 mem_mask = ~0);
 	u16 ms32_lineram_r16(offs_t offset);

@@ -218,14 +218,14 @@ void at_ssrt_device::clk_w(int state)
 
 TIMER_CALLBACK_MEMBER( at_ssrt_device::rx_timeout )
 {
-    if (rx_busy())
-    {
-        LOG("rx timeout\n");
+	if (rx_busy())
+	{
+		LOG("rx timeout\n");
 
-        m_state = RX_START;
-        m_shift = 0;
-        m_parity = false;
-    }
+		m_state = RX_START;
+		m_shift = 0;
+		m_parity = false;
+	}
 }
 
 void at_ssrt_device::rxd_w(int state)

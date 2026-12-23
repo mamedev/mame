@@ -5,7 +5,7 @@
     gba_ppu.h
 
     Nintendo Game Boy Advance / DS 2D graphics engine
-	Formerly gba_lcd.cpp, now base class for GBA and NDS A & B 2D engines
+    Formerly gba_lcd.cpp, now base class for GBA and NDS A & B 2D engines
 
 ***************************************************************************/
 #ifndef MAME_VIDEO_GBA_PPU_H

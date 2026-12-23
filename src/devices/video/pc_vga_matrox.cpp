@@ -16,6 +16,7 @@ matrox_vga_device::matrox_vga_device(const machine_config &mconfig, const char *
 	// 3 bits of address space?
 	m_crtcext_space_config = address_space_config("crtcext_regs", ENDIANNESS_LITTLE, 8, 8, 0, address_map_constructor(FUNC(matrox_vga_device::crtcext_map), this));
 	// TODO: docs mentions using 0x22 / 0x24 / 0x26 for regular CRTC (coming from plain VGA?)
+	// TODO: Scorched Earth uses GC reg $9 for banking alias, undocumented or bad driver?
 
 	m_ramdac_indexed_space_config = address_space_config("ramdac_indexed_regs", ENDIANNESS_LITTLE, 8, 8, 0, address_map_constructor(FUNC(matrox_vga_device::ramdac_indexed_map), this));
 }

@@ -66,6 +66,7 @@ public:
 	auto tracky_callback() { return m_tracky_cb.bind(); }
 	auto gunx_callback() { return m_gunx_cb.bind(); }
 	auto guny_callback() { return m_guny_cb.bind(); }
+	auto reset_callback() { return m_reset_cb.bind(); }
 
 protected:
 	virtual void device_start() override ATTR_COLD;
@@ -85,6 +86,7 @@ private:
 	devcb_read8 m_tracky_cb;
 	devcb_read16 m_gunx_cb;
 	devcb_read16 m_guny_cb;
+	devcb_write_line m_reset_cb;
 
 	emu_timer *m_timer;
 	int m_irq_num;

@@ -2428,7 +2428,7 @@ license:CC0-1.0
 	<software name="caalgebb">
 		<description>Computer Assisted Problem Solving for Beginning Algebra (cleanly cracked)</description>
 		<year>1984</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="programmer" value="Chris W. Avery" />
 		<info name="programmer" value="Charles B. Barker" />
 		<info name="release" value="2017-09-06"/>
@@ -2452,7 +2452,7 @@ license:CC0-1.0
 	<software name="caalgebi">
 		<description>Computer Assisted Problem Solving for Intermediate Algebra (cleanly cracked)</description>
 		<year>1984</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="programmer" value="Chris W. Avery" />
 		<info name="programmer" value="Charles B. Barker" />
 		<info name="release" value="2017-09-06"/>
@@ -2476,7 +2476,7 @@ license:CC0-1.0
 	<software name="caalgebpa">
 		<description>Computer Assisted Problem Solving for Pre-Algebra (cleanly cracked)</description>
 		<year>1984</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="programmer" value="Chris W. Avery" />
 		<info name="programmer" value="Charles B. Barker" />
 		<info name="release" value="2017-09-05"/>
@@ -14164,7 +14164,7 @@ license:CC0-1.0
 	<software name="latnhngm">
 		<description>The Latin Hangman (Revision 1004) (cleanly cracked)</description>
 		<year>1983</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="release" value="2020-04-10"/>
 
 		<part name="flop1" interface="floppy_5_25">
@@ -14295,7 +14295,7 @@ license:CC0-1.0
 	<software name="capalgr2">
 		<description>Computer Assisted Problem Solving for Intermediate Algebra (Revision 2) (cleanly cracked)</description>
 		<year>1984</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="programmer" value="Chris W. Avery" />
 		<info name="programmer" value="Charles B. Barker" />
 		<info name="release" value="2020-07-16"/>
@@ -54506,7 +54506,7 @@ license:CC0-1.0
 	<software name="storywr">
 		<description>Story Writing (4am crack)</description>
 		<year>????</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="usage" value="Requires a 48K Apple ][+ or later." />
 		<sharedfeat name="compatibility" value="A2P,A2E,A2EE,A2C,A2GS" />
 		<!-- Dump released: 2022-07-06 -->

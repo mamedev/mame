@@ -1413,12 +1413,12 @@ uint8_t c64_state::cia2_pa_r()
 
 	    bit     description
 
-	    PA0		1
-	    PA1		1
+	    PA0     1
+	    PA1     1
 	    PA2     USER PORT
-	    PA3		1
-	    PA4		1
-	    PA5		1
+	    PA3     1
+	    PA4     1
+	    PA5     1
 	    PA6     CLK
 	    PA7     DATA
 
@@ -2329,7 +2329,7 @@ ROM_START( c64 )
 	ROMX_LOAD( "901227-03.u4", 0x0000, 0x2000, CRC(dbe3e7c7) SHA1(1d503e56df85a62fee696e7618dc5b4e781df1bb), ROM_BIOS(2) )
 	ROM_SYSTEM_BIOS(3, "jiffydos", "JiffyDOS v6.01" )
 	ROMX_LOAD( "jiffydos c64.u4", 0x0000, 0x2000, CRC(2f79984c) SHA1(31e73e66eccb28732daea8ec3ad1addd9b39a017), ROM_BIOS(3) )
-	ROM_SYSTEM_BIOS(4, "speeddos", "SpeedDOS" )
+	ROM_SYSTEM_BIOS(4, "speeddos", "SpeedDOS (PAL)" )
 	ROMX_LOAD( "speed-dos.u4", 0x0000, 0x2000, CRC(5beb9ac8) SHA1(8896c8de9e26ef1396eb46020b2de346a3eeab7e), ROM_BIOS(4) )
 	ROM_SYSTEM_BIOS(5, "speeddos20", "SpeedDOS-Plus+ v2.0" )
 	ROMX_LOAD( "speed-dosplus.u4", 0x0000, 0x2000, CRC(10aee0ae) SHA1(6cebd4dc0c5e8c0b073586a3f1c43cc3349b9736), ROM_BIOS(5) )
@@ -2530,7 +2530,7 @@ ROM_START( dx64 )
 	ROM_LOAD( "901226-01.ud4", 0x0000, 0x2000, CRC(f833d117) SHA1(79015323128650c742a3694c9429aa91f355905e) )
 
 	ROM_REGION( 0x2000, "kernal", 0 )
-	ROM_LOAD( "dx64kern.ud3", 0x0000, 0x2000, NO_DUMP )
+	ROM_LOAD( "251104-04.ud3", 0x0000, 0x2000, CRC(2c5965d4) SHA1(aa136e91ecf3c5ac64f696b3dbcbfc5ba0871c98) )
 
 	ROM_REGION( 0x1000, "charom", 0 )
 	ROM_LOAD( "901225-01.ud1", 0x0000, 0x1000, CRC(ec4272ee) SHA1(adc7c31e18c7c7413d54802ef2f4193da14711aa) )
@@ -2684,7 +2684,7 @@ COMP( 1983, edu64,    c64,    0,      pet64,   c64,     c64_state,     empty_ini
 COMP( 1984, sx64,     c64,    0,      ntsc_sx, c64,     sx64_state,    empty_init, "Commodore Business Machines", "SX-64 / Executive 64 (NTSC)",             MACHINE_SUPPORTS_SAVE )
 COMP( 1984, sx64p,    c64,    0,      pal_sx,  c64,     sx64_state,    empty_init, "Commodore Business Machines", "SX-64 / Executive 64 (PAL)",              MACHINE_SUPPORTS_SAVE )
 COMP( 1984, vip64,    c64,    0,      pal_sx,  c64sw,   sx64_state,    empty_init, "Commodore Business Machines", "VIP-64 (Sweden/Finland)",                 MACHINE_SUPPORTS_SAVE )
-COMP( 1984, dx64,     c64,    0,      ntsc_dx, c64,     sx64_state,    empty_init, "Commodore Business Machines", "DX-64 (Prototype)",                       MACHINE_NOT_WORKING )
+COMP( 1984, dx64,     c64,    0,      ntsc_dx, c64,     sx64_state,    empty_init, "Commodore Business Machines", "DX-64 (Prototype)",                       MACHINE_SUPPORTS_SAVE )
 COMP( 1984, tesa6240, c64,    0,      pal_sx,  c64,     sx64_state,    empty_init, "Tesa Etikett",                "Etikettendrucker 6240",                   MACHINE_NOT_WORKING )
 COMP( 1984, clipper,  c64,    0,      clipper, clipper, clipper_state, empty_init, "Professional Data Computer",  "Clipper",                                 MACHINE_SUPPORTS_SAVE )
 COMP( 1986, c64c,     c64,    0,      ntsc_c,  c64,     c64c_state,    empty_init, "Commodore Business Machines", "Commodore 64C (NTSC)",                    MACHINE_SUPPORTS_SAVE )

@@ -443,7 +443,7 @@ void namcos21_c67_state::mix_layer0_sprites(screen_device &screen, bitmap_ind16 
 	// create priority table, this is not accurate
 	u16 pri[0x10];
 	for (int i = 0; i < 0x10; i++)
-		pri[i] = (i == 0) ? 0x7fc0 : pri[i - 1] / 1.24;
+		pri[i] = (i == 0) ? 0x7fc0 : (pri[i - 1] / 1.24);
 
 	// mix layer 0 sprites with polygons
 	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
@@ -887,7 +887,7 @@ void namcos21_c67_state::namcos21(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "speaker", 2).front();
 
-	C140(config, m_c140, 49.152_MHz_XTAL / 384 / 6);
+	C140(config, m_c140, 49.152_MHz_XTAL / 8 / 288);
 	m_c140->set_addrmap(0, &namcos21_c67_state::c140_map);
 	m_c140->int1_callback().set_inputline(m_audiocpu, M6809_FIRQ_LINE);
 	m_c140->add_route(0, "speaker", 0.50, 0);

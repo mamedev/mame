@@ -904,7 +904,7 @@ void namcos21_state::winrun(machine_config &config)
 	MB87077(config, m_mb87077[0]).gain_changed().set(FUNC(namcos21_state::mb87077_gain_changed<0>));
 	MB87077(config, m_mb87077[1]).gain_changed().set(FUNC(namcos21_state::mb87077_gain_changed<1>));
 
-	C140(config, m_c140, 49.152_MHz_XTAL / 384 / 6);
+	C140(config, m_c140, 49.152_MHz_XTAL / 8 / 288);
 	m_c140->set_addrmap(0, &namcos21_state::c140_map);
 	m_c140->int1_callback().set_inputline(m_audiocpu, M6809_FIRQ_LINE);
 

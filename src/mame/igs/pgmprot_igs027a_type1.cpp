@@ -64,6 +64,8 @@
 
 #include "endianness.h"
 
+#include <array>
+
 #define LOG_PROT    (1U << 1)
 #define LOG_ALL     (LOG_PROT)
 
@@ -1313,7 +1315,6 @@ void pgm_arm_type1_state::command_handler_kov(int pc)
 		case 0xa3:
 		case 0x33: // kovsgqyz (a3)
 		case 0x3a: // kovplus
-		case 0xc5: // kovplus
 			m_valueresponse = 0x880000;
 		break;
 
@@ -1331,14 +1332,14 @@ void pgm_arm_type1_state::command_handler_kov(int pc)
 			m_valueresponse = kov_B0TABLE[m_value0 & 0x0f];
 		break;
 
-		case 0xb4: // Copy slot 'a' to slot 'b'
+		case 0xb4:
 		case 0xb7: // kovsgqyz (b4)
 		{
+			const unsigned destination = (m_value0 >> 8) & 0x0f;
+			const unsigned left = (m_value0 >> 4) & 0x0f;
+			const unsigned right = m_value0 & 0x0f;
+			m_slots[destination] = (m_slots[left] + m_slots[right]) & 0x00ffffff;
 			m_valueresponse = 0x880000;
-
-			if (m_value0 == 0x0102) m_value0 = 0x0100; // why?
-
-			m_slots[(m_value0 >> 8) & 0x0f] = m_slots[(m_value0 >> 0) & 0x0f];
 		}
 		break;
 
@@ -1373,9 +1374,13 @@ void pgm_arm_type1_state::command_handler_kov(int pc)
 			m_valueresponse = 0xa01000 + (m_value0 * 0x20);
 		break;
 
-		case 0xd6: // Copy slot to slot 0
+		case 0xc5: // kovplus
+		case 0xd6:
+		{
+			u32 &slot = m_slots[m_value0 & 0x0f];
+			slot = (m_ddp3lastcommand == 0xd6 ? slot + 1U : slot - 1U) & 0x00ffffff;
 			m_valueresponse = 0x880000;
-			m_slots[0] = m_slots[m_value0 & 0x0f];
+		}
 		break;
 
 		case 0xdc: // Background palette offset
@@ -1416,11 +1421,11 @@ void pgm_arm_type1_state::command_handler_kov(int pc)
 			m_valueresponse = m_slots[m_value0 & 0x0f] & 0x00ffffff;
 		break;
 
-		case 0xfc: // Adjust damage level to char experience level
+		case 0xfc: // kovplus
 			m_valueresponse = (m_value0 * m_kov_fe_value) >> 6;
 		break;
 
-		case 0xfe: // Damage level adjust
+		case 0xfe: // kovplus
 			m_valueresponse = 0x880000;
 			m_kov_fe_value = m_value0;
 		break;
@@ -1798,6 +1803,10 @@ void pgm_arm_type1_state::arm7_type1_sim_w(offs_t offset, u16 data)
 
 u16 pgm_arm_type1_state::arm7_type1_sim_protram_r(offs_t offset)
 {
+	static constexpr std::array<u16, 3> signature = { 0x4947, 0x5350, 0x474d };
+	if (arm_sim_handler == &pgm_arm_type1_state::command_handler_kov && offset < signature.size())
+		return signature[offset];
+
 	if (offset == 4)
 		return m_simregion;
 

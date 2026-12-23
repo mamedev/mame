@@ -43,9 +43,28 @@ public:
 		m_gfxdecode(*this, "gfxdecode")
 	{ }
 
-	void patapata(machine_config &config);
+	void patapata(machine_config &config) ATTR_COLD;
 
 protected:
+	virtual void video_start() override ATTR_COLD;
+
+private:
+	// memory pointers
+	required_shared_ptr<uint16_t> m_bg_videoram;
+	required_shared_ptr<uint16_t> m_fg_videoram;
+	required_shared_ptr<uint16_t> m_vregs;
+
+	required_device<cpu_device> m_maincpu;
+	required_device<gfxdecode_device> m_gfxdecode;
+
+	// video-related
+	tilemap_t *m_bg_tilemap = nullptr;
+	tilemap_t *m_fg_tilemap = nullptr;
+	uint8_t m_fg_bank = 0;
+
+	TILEMAP_MAPPER_MEMBER(pagescan);
+	TILE_GET_INFO_MEMBER(get_bg_tile_info);
+	TILE_GET_INFO_MEMBER(get_fg_tile_info);
 	void bg_videoram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	void fg_videoram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	void flipscreen_w(uint8_t data);
@@ -57,26 +76,6 @@ protected:
 	void main_map(address_map &map) ATTR_COLD;
 	void nmk112_oki0_map(address_map &map) ATTR_COLD;
 	void nmk112_oki1_map(address_map &map) ATTR_COLD;
-
-	virtual void video_start() override ATTR_COLD;
-
-private:
-	/* memory pointers */
-	required_shared_ptr<uint16_t> m_bg_videoram;
-	required_shared_ptr<uint16_t> m_fg_videoram;
-	required_shared_ptr<uint16_t> m_vregs;
-
-	required_device<cpu_device> m_maincpu;
-	required_device<gfxdecode_device> m_gfxdecode;
-
-	/* video-related */
-	TILEMAP_MAPPER_MEMBER(pagescan);
-	tilemap_t    *m_bg_tilemap = nullptr;
-	tilemap_t    *m_fg_tilemap = nullptr;
-	int m_fg_bank = 0;
-
-	TILE_GET_INFO_MEMBER(get_bg_tile_info);
-	TILE_GET_INFO_MEMBER(get_fg_tile_info);
 };
 
 void patapata_state::bg_videoram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
@@ -87,9 +86,9 @@ void patapata_state::bg_videoram_w(offs_t offset, uint16_t data, uint16_t mem_ma
 
 TILE_GET_INFO_MEMBER(patapata_state::get_bg_tile_info)
 {
-	int tileno = m_bg_videoram[tile_index];
-	int pal = tileno>>12;
-	tileinfo.set(0, tileno&0x1fff, pal, 0);
+	int const tileno = m_bg_videoram[tile_index];
+	int const pal = tileno >> 12;
+	tileinfo.set(0, tileno & 0x1fff, pal, 0);
 }
 
 void patapata_state::fg_videoram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
@@ -100,34 +99,37 @@ void patapata_state::fg_videoram_w(offs_t offset, uint16_t data, uint16_t mem_ma
 
 void patapata_state::flipscreen_w(uint8_t data)
 {
-	flip_screen_set(data & 0x01);
+	flip_screen_set(BIT(data, 0));
+
+	if (data & 0xfe)
+		logerror("%s flipscreen_w: %02x\n", machine().describe_context(), data);
 }
 
 TILE_GET_INFO_MEMBER(patapata_state::get_fg_tile_info)
 {
-	int bank = m_fg_bank;
+	int const bank = m_fg_bank;
 
-	int tileno = m_fg_videoram[tile_index];
-	int pal = tileno>>12;
+	int const tileno = m_fg_videoram[tile_index];
+	int const pal = tileno >> 12;
 
-	tileinfo.set(1, (tileno&0x0fff)+(bank*0x1000), pal, 0);
+	tileinfo.set(1, (tileno & 0x0fff) + (bank * 0x1000), pal, 0);
 }
 
 TILEMAP_MAPPER_MEMBER(patapata_state::pagescan)
 {
-	return (col &0xff) * (num_rows>>1) + (row & 0xf) + ((row & 0x10)<<8) + ((col & 0x300) << 5);
-//  return (col &0xff) * (num_rows>>1) + (row & 0xf) + ((row & 0x10)<<8) + ((col & 0x100) << 5); // see comment with tilemap creation
+	return (col & 0xff) * (num_rows >> 1) + (row & 0xf) + ((row & 0x10) << 8) + ((col & 0x300) << 5);
+//  return (col & 0xff) * (num_rows >> 1) + (row & 0xf) + ((row & 0x10) << 8) + ((col & 0x100) << 5); // see comment with tilemap creation
 }
 
 
 void patapata_state::video_start()
 {
-	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(patapata_state::get_bg_tile_info)), tilemap_mapper_delegate(*this, FUNC(patapata_state::pagescan)), 16, 16, 1024, 16*2);
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(patapata_state::get_fg_tile_info)), tilemap_mapper_delegate(*this, FUNC(patapata_state::pagescan)), 16, 16, 1024, 16*2);
+	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(patapata_state::get_bg_tile_info)), tilemap_mapper_delegate(*this, FUNC(patapata_state::pagescan)), 16, 16, 1024, 32);
+	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(patapata_state::get_fg_tile_info)), tilemap_mapper_delegate(*this, FUNC(patapata_state::pagescan)), 16, 16, 1024, 32);
 
-// 2nd half of the ram seems unused, maybe it's actually a mirror meaning this would be the correct tilemap sizes
-// m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(patapata_state::get_bg_tile_info)), tilemap_mapper_delegate(*this, FUNC(patapata_state::pagescan)), 16, 16, 1024/2, 16*2);
-// m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(patapata_state::get_fg_tile_info)), tilemap_mapper_delegate(*this, FUNC(patapata_state::pagescan)), 16, 16, 1024/2, 16*2);
+// 2nd half of the RAM seems unused, maybe it's actually a mirror meaning this would be the correct tilemap sizes
+// m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(patapata_state::get_bg_tile_info)), tilemap_mapper_delegate(*this, FUNC(patapata_state::pagescan)), 16, 16, 512, 32);
+// m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(patapata_state::get_fg_tile_info)), tilemap_mapper_delegate(*this, FUNC(patapata_state::pagescan)), 16, 16, 512, 32);
 
 	m_fg_tilemap->set_transparent_pen(0xf);
 
@@ -141,26 +143,32 @@ uint32_t patapata_state::screen_update(screen_device &screen, bitmap_ind16 &bitm
 	// 2/3 are bg scroll?
 	// 4 is fg bank
 
-	int scrollx = (m_vregs[2]-0xff0)&0xfff;
-	int scrolly = (m_vregs[3]-0x7b0)&0xfff;
-	if (scrolly&0x200) scrollx += 0x1000;
-	scrolly&=0x1ff;
+	int scrollx = (m_vregs[2] - 0xff0) & 0xfff;
+	int scrolly = (m_vregs[3] - 0x7b0) & 0xfff;
+
+	if (BIT(scrolly, 9))
+		scrollx += 0x1000;
+
+	scrolly &= 0x1ff;
 
 	m_bg_tilemap->set_scrollx(0, scrollx);
 	m_bg_tilemap->set_scrolly(0, scrolly);
 
-	scrollx = (m_vregs[0]-0xff0)&0xfff;
-	scrolly = (m_vregs[1]-0x7b0)&0xfff;
-	if (scrolly&0x200) scrollx += 0x1000;
-	scrolly&=0x1ff;
+	scrollx = (m_vregs[0] - 0xff0) & 0xfff;
+	scrolly = (m_vregs[1] - 0x7b0) & 0xfff;
+
+	if (BIT(scrolly, 9))
+		scrollx += 0x1000;
+
+	scrolly &= 0x1ff;
 
 	m_fg_tilemap->set_scrollx(0, scrollx);
 	m_fg_tilemap->set_scrolly(0, scrolly);
 
 
-	if ((m_vregs[4]&0x3) != m_fg_bank)
+	if ((m_vregs[4] & 0x3) != m_fg_bank)
 	{
-		m_fg_bank = m_vregs[4]&0x3;
+		m_fg_bank = m_vregs[4] & 0x3;
 		m_fg_tilemap->mark_all_dirty();
 	}
 
@@ -197,10 +205,10 @@ void patapata_state::main_map(address_map &map)
 	map(0x100008, 0x100009).portr("DSW1");
 	map(0x10000a, 0x10000b).portr("DSW2");
 	map(0x100015, 0x100015).w(FUNC(patapata_state::flipscreen_w));
-	map(0x110000, 0x1103ff).ram().share("videoregs");
+	map(0x110000, 0x1103ff).ram().share(m_vregs);
 	map(0x120000, 0x1205ff).ram().w("palette", FUNC(palette_device::write16)).share("palette");
-	map(0x130000, 0x13ffff).ram().w(FUNC(patapata_state::fg_videoram_w)).share("fg_videoram");
-	map(0x140000, 0x14ffff).ram().w(FUNC(patapata_state::bg_videoram_w)).share("bg_videoram");
+	map(0x130000, 0x13ffff).ram().w(FUNC(patapata_state::fg_videoram_w)).share(m_fg_videoram);
+	map(0x140000, 0x14ffff).ram().w(FUNC(patapata_state::bg_videoram_w)).share(m_bg_videoram);
 	map(0x150001, 0x150001).rw("oki1", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 	map(0x150011, 0x150011).rw("oki2", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 	map(0x150020, 0x15002f).w("nmk112", FUNC(nmk112_device::okibank_w)).umask16(0x00ff);
@@ -285,7 +293,8 @@ GFXDECODE_END
 TIMER_DEVICE_CALLBACK_MEMBER(patapata_state::scanline)
 {
 	// reads inputs (half-frame interrupt like NMK16?)
-	if (param==128) m_maincpu->set_input_line(1, HOLD_LINE);
+	if (param == 128)
+		m_maincpu->set_input_line(1, HOLD_LINE);
 }
 
 void patapata_state::patapata(machine_config &config)
@@ -306,7 +315,7 @@ void patapata_state::patapata(machine_config &config)
 	screen.set_screen_update(FUNC(patapata_state::screen_update));
 	screen.set_palette("palette");
 
-	PALETTE(config, "palette").set_format(palette_device::RRRRGGGGBBBBRGBx, 0x600/2);
+	PALETTE(config, "palette").set_format(palette_device::RRRRGGGGBBBBRGBx, 0x600 / 2);
 
 	SPEAKER(config, "mono").front_center();
 
@@ -324,7 +333,7 @@ void patapata_state::patapata(machine_config &config)
 }
 
 ROM_START( patapata )
-	ROM_REGION( 0x80000, "maincpu", 0 )  /* 68000 code */
+	ROM_REGION( 0x80000, "maincpu", 0 )  // 68000 code
 	ROM_LOAD16_WORD_SWAP( "rw-93085-7.u132",  0x00000, 0x80000, CRC(f8084e30) SHA1(8ca19fb3d348affbcb89fb4fef0be4614edd14f7) )
 
 	ROM_REGION( 0x080000, "tilesa", 0 ) // bg layer - 1 bank
@@ -334,20 +343,20 @@ ROM_START( patapata )
 	ROM_REGION( 0x180000, "tilesb", 0 ) // fg layer - 3 banks
 	ROM_LOAD16_BYTE( "rw-93085-17.u9",  0x000001, 0x080000, CRC(e19afa04) SHA1(0511ac94faa549706d729678b4f26b738cf19059) )
 	ROM_LOAD16_BYTE( "rw-93085-18.u19", 0x000000, 0x080000, CRC(5cf4582e) SHA1(98a5a274589aa048fa5809d5bb38326e287e6905) )
-	ROM_LOAD16_BYTE( "rw-93085-19.u19", 0x100001, 0x040000, CRC(dfd7bdcf) SHA1(02e46da9a8c938daa180a57f4aca04b2fd655ee0) )
+	ROM_LOAD16_BYTE( "rw-93085-19.u10", 0x100001, 0x040000, CRC(dfd7bdcf) SHA1(02e46da9a8c938daa180a57f4aca04b2fd655ee0) )
 	ROM_LOAD16_BYTE( "rw-93085-20.u20", 0x100000, 0x040000, CRC(dd821f74) SHA1(a63e9979db30d130449f689cc6ba8b4c7d25085a) )
 
-	ROM_REGION( 0x100000, "oki1", 0 ) /* OKIM6295 samples */
+	ROM_REGION( 0x100000, "oki1", 0 ) // OKIM6295 samples
 	ROM_LOAD( "rw-93085-5.u22", 0x000000, 0x080000, CRC(0c0d2835) SHA1(dc14ebea5f4e0d3f2f8e7bc05e16b8d0f92ce588) )
 	ROM_LOAD( "rw-93085-6.u23", 0x080000, 0x080000, CRC(882c25d0) SHA1(9cbf21bd5940240440025b4481d96e3db45a676c) )
 
-	ROM_REGION( 0x100000, "oki2", 0 ) /* OKIM6295 samples */
+	ROM_REGION( 0x100000, "oki2", 0 ) // OKIM6295 samples
 	ROM_LOAD( "rw-93085-1.u3",  0x000000, 0x080000, CRC(d9776d50) SHA1(06e4d2184f687af8380fcb49ce48ce8ec8091050) )
 	ROM_LOAD( "rw-93085-2.u4",  0x080000, 0x080000, CRC(3698fafa) SHA1(3de54a990478621271285254544f5382d6fd9ca9) )
 
-	ROM_REGION( 0x0200, "proms", 0 )
-	ROM_LOAD( "n82s131n.u119", 0x000, 0x200, CRC(33f63fc8) SHA1(24c4a1a7c06e546571c77c7dc7bd87c57aa088d7) ) // hotizontal video timing (not used in emulation for now)
-	ROM_LOAD( "n82s135n.u137", 0x000, 0x100, CRC(cb90eedc) SHA1(6577cb1999a90b9209b150cbedde11de9ac30018) ) // vertical video timing (not used in emulation for now)
+	ROM_REGION( 0x300, "proms", 0 )
+	ROM_LOAD( "n82s131n.u119", 0x000, 0x200, CRC(33f63fc8) SHA1(24c4a1a7c06e546571c77c7dc7bd87c57aa088d7) ) // horizontal video timing (not used in emulation for now)
+	ROM_LOAD( "n82s135n.u137", 0x200, 0x100, CRC(cb90eedc) SHA1(6577cb1999a90b9209b150cbedde11de9ac30018) ) // vertical video timing (not used in emulation for now)
 ROM_END
 
 } // anonymous namespace

@@ -1,16 +1,17 @@
 // license: BSD-3-Clause
-// copyright-holders: Angelo Salese
+// copyright-holders: Angelo Salese, BlueRain
 // thanks-to: Mike Stedman
 /**************************************************************************************************
 
-Hitachi B(asic Master?) 16000 series?
+Hitachi B(asic Master?) 16000 series
 
 TODO:
-- Barely anything is known about the HW;
-- confirm keyboard command responses and typematic;
-- Confirm exact $80 video/status signals (bit 4 on EX-II, bit 5 on the earlier ROM);
-- Confirm whether the motor-enable line is shared by both floppy drives;
+- Second drive fails when accessed;
+- Confirm keyboard command responses and typematic;
 - b16ex2: improve kanji hookup (needs more use cases);
+- Several blanks in HW understanding, not enough specific SWs;
+\- Confirm exact $80 video/status signals (bit 4 on EX-II, bit 5 on the earlier ROM);
+\- Confirm whether the motor-enable line is shared by both floppy drives;
 
 ===================================================================================================
 
@@ -81,6 +82,7 @@ Error codes (TODO: RE them all)
 #include "machine/i8257.h"
 #include "machine/pic8259.h"
 #include "machine/pit8253.h"
+#include "machine/ram.h"
 #include "machine/upd765.h"
 #include "video/mc6845.h"
 
@@ -101,23 +103,25 @@ namespace {
 class b16_state : public driver_device
 {
 public:
-	b16_state(const machine_config &mconfig, device_type type, const char *tag, unsigned graphics_planes = 3)
+	b16_state(const machine_config &mconfig, device_type type, const char *tag, unsigned graphics_planes = 3, unsigned text_mask = 0x1fff)
 		: driver_device(mconfig, type, tag)
-		, m_graphics_planes(graphics_planes)
 		, m_maincpu(*this, "maincpu")
+		, m_ram(*this, RAM_TAG)
+		, m_fdc(*this, "fdc")
+		, m_crtc(*this, "crtc")
+		, m_vram(*this, "vram")
+		, m_kanji_rom(*this, "kanji")
+		, m_graphics_planes(graphics_planes)
+		, m_text_mask(text_mask)
 		, m_pit(*this, "pit")
 		, m_intm(*this, "intm")
 		, m_ints(*this, "ints")
 		, m_keyboard(*this, "keyboard")
 		, m_dma(*this, "dma")
-		, m_crtc(*this, "crtc")
 		, m_screen(*this, "screen")
-		, m_vram(*this, "vram")
 		, m_gvram(*this, "gvram", graphics_planes * 0x10000, ENDIANNESS_LITTLE)
 		, m_gfxdecode(*this, "gfxdecode")
 		, m_palette(*this, "palette")
-		, m_kanji_rom(*this, "kanji")
-		, m_fdc(*this, "fdc")
 		, m_floppy(*this, "fdc:%u", 0U)
 	{ }
 
@@ -135,11 +139,35 @@ protected:
 
 	void palette_init(palette_device &palette) const ATTR_COLD;
 
+	u8 graphics_r(offs_t offset);
+	void graphics_w(offs_t offset, u8 data);
+	u8 ig_ram_r(offs_t offset);
+	void ig_ram_w(offs_t offset, u8 data);
+	virtual u16 hi_vram_fetch(u32 tile_offset);
+	virtual u16 tvram_r(offs_t offset);
+	virtual void tvram_w(offs_t offset, u16 data, u16 mem_mask = ~0);
+	virtual u8 kanji_r(offs_t offset);
+
+	MC6845_UPDATE_ROW(crtc_update_row);
+
+	required_device<cpu_device> m_maincpu;
+	optional_device<ram_device> m_ram;
+	required_device<upd765a_device> m_fdc;
+	required_device<mc6845_device> m_crtc;
+	required_shared_ptr<u16> m_vram;
+	required_region_ptr<u8> m_kanji_rom;
+
+	u8 m_port78 = 0;
+	u8 m_port79_config = 0;
 	u8 m_port80_config_mask = 0;
 	u8 m_port80_config = 0;
+	u8 m_port84 = 0;
+	u16 m_tvram_attr_latch = 0;
+	u32 m_fdc_rate = 250'000;
 
 private:
 	const unsigned m_graphics_planes;
+	const unsigned m_text_mask;
 	u8 m_graphics_mask = 0xff;
 	u8 m_graphics_palette[16]{};
 	u8 m_graphics_data[4]{};
@@ -149,47 +177,30 @@ private:
 	u8 m_graphics_write_count = 4;
 	u8 m_graphics_copy = 0;
 	u8 m_graphics_display_page = 0;
-	u16 m_tvram_attr_latch = 0;
-	u8 m_port84 = 0;
-	uint8_t m_port78 = 0;
-	uint8_t m_port80 = 0;
+	u8 m_port80 = 0;
 	u8 m_dma_page = 0;
-	u32 m_fdc_rate = 250'000;
 	u8 m_port80_vblank_mask = 0xb0;
 
-	required_device<cpu_device> m_maincpu;
 	required_device<pit8253_device> m_pit;
 	required_device<pic8259_device> m_intm;
 	required_device<pic8259_device> m_ints;
 	required_device<b16_kbd_device> m_keyboard;
 	required_device<i8257_device> m_dma;
-	required_device<mc6845_device> m_crtc;
 	required_device<screen_device> m_screen;
-	required_shared_ptr<uint16_t> m_vram;
 	memory_share_creator<u8> m_gvram;
 	required_device<gfxdecode_device> m_gfxdecode;
 	required_device<palette_device> m_palette;
-	required_region_ptr<uint8_t> m_kanji_rom;
-	required_device<upd765a_device> m_fdc;
 	required_device_array<floppy_connector, 2> m_floppy;
 
 	std::unique_ptr<u8[]> m_ig_ram;
 
-	u16 tvram_r(offs_t offset);
-	void tvram_w(offs_t offset, u16 data, u16 mem_mask = ~0);
-	u8 graphics_r(offs_t offset);
-	void graphics_w(offs_t offset, u8 data);
 	void graphics_ctrl_w(offs_t offset, u8 data);
 	u8 graphics_palette_r(offs_t offset);
 	void graphics_palette_w(offs_t offset, u8 data);
-	u8 kanji_r(offs_t offset);
-	u8 ig_ram_r(offs_t offset);
-	void ig_ram_w(offs_t offset, uint8_t data);
-	uint8_t memory_read_byte(offs_t offset);
-	void memory_write_byte(offs_t offset, uint8_t data);
+	u8 memory_read_byte(offs_t offset);
+	void memory_write_byte(offs_t offset, u8 data);
 
-	uint32_t screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
-	MC6845_UPDATE_ROW(crtc_update_row);
+	u32 screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 
 	static void floppy_formats(format_registration &fr);
 };
@@ -207,6 +218,37 @@ protected:
 	virtual void machine_reset() override ATTR_COLD;
 };
 
+// B16/ZH has 2 KiB each of character codes, colours and kanji attributes.
+class b16zh_state : public b16_state
+{
+public:
+	b16zh_state(const machine_config &mconfig, device_type type, const char *tag)
+		: b16_state(mconfig, type, tag, 3, 0x07ff)
+		, m_kvram(*this, "kvram")
+		, m_kvram_storage(*this, "kvram", 0x0800, ENDIANNESS_LITTLE)
+	{ }
+
+	void b16zh(machine_config &config) ATTR_COLD;
+
+protected:
+	void b16zh_map(address_map &map) ATTR_COLD;
+	void b16zh_io(address_map &map) ATTR_COLD;
+
+	virtual u16 hi_vram_fetch(u32 tile_offset) override;
+
+	u8 kanji_vram_r(offs_t offset);
+	void kanji_vram_w(offs_t offset, u8 data);
+	virtual u16 tvram_r(offs_t offset) override;
+	virtual void tvram_w(offs_t offset, u16 data, u16 mem_mask = ~0) override;
+	virtual u8 kanji_r(offs_t offset) override;
+
+	virtual void machine_reset() override ATTR_COLD;
+
+private:
+	required_shared_ptr<u8> m_kvram;
+	memory_share_creator<u8> m_kvram_storage;
+};
+
 // Text and bitmap colours use BGR components. Intensity levels are provisional.
 void b16_state::palette_init(palette_device &palette) const
 {
@@ -221,8 +263,9 @@ void b16_state::video_start()
 {
 	m_ig_ram = make_unique_clear<u8[]>(0x2000);
 	m_gfxdecode->gfx(1)->set_source_and_total(m_ig_ram.get(), 0x200);
-	save_pointer(NAME(m_ig_ram), 0x2000);
 	std::fill(m_gvram.begin(), m_gvram.end(), 0);
+
+	save_pointer(NAME(m_ig_ram), 0x2000);
 	save_item(NAME(m_graphics_mask));
 	save_item(NAME(m_graphics_palette));
 	save_item(NAME(m_graphics_data));
@@ -237,10 +280,15 @@ void b16_state::video_start()
 }
 
 
-uint32_t b16_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
+u32 b16_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
 	bitmap.fill(rgb_t::black(), cliprect);
 	return m_crtc->screen_update(screen, bitmap, cliprect);
+}
+
+u16 b16_state::hi_vram_fetch(u32 tile_offset)
+{
+	return m_vram[tile_offset + 0x2000];
 }
 
 MC6845_UPDATE_ROW(b16_state::crtc_update_row)
@@ -257,9 +305,9 @@ MC6845_UPDATE_ROW(b16_state::crtc_update_row)
 	auto *const dest = &bitmap.pix(y);
 	for (unsigned x = 0; x < x_count; x++)
 	{
-		const u32 tile_offset = (ma + x) & 0x1fff;
+		const u32 tile_offset = (ma + x) & m_text_mask;
 		const u16 lo_vram = m_vram[tile_offset];
-		const u16 hi_vram = m_vram[tile_offset + 0x4000 / 2];
+		const u16 hi_vram = hi_vram_fetch(tile_offset);
 		const u16 tile = lo_vram & 0x00ff;
 		const u8 fg_color = (lo_vram >> 8) & 0x0f;
 		const u8 bg_color = (lo_vram >> 12) & 0x07;
@@ -316,7 +364,9 @@ void b16_state::tvram_w(offs_t offset, u16 data, u16 mem_mask)
 {
 	COMBINE_DATA(&m_vram[offset]);
 	if (offset < 0x2000 && BIT(m_port78, 2))
+	{
 		m_vram[offset + 0x2000] = m_tvram_attr_latch;
+	}
 }
 
 u8 b16_state::graphics_r(offs_t offset)
@@ -402,7 +452,7 @@ u8 b16_state::kanji_r(offs_t offset)
 {
 	// 84h.bit0 selects the left/right byte of a glyph row; bit1 selects
 	// the upper ROM half. The CPU window is on the low byte lane.
-	return m_kanji_rom[(offset << 1) | ((m_port84 & 2) << 16) | BIT(m_port84, 0)];
+	return m_kanji_rom[(offset << 1) | (BIT(m_port84, 1) << 17) | BIT(m_port84, 0)];
 }
 
 u8 b16_state::ig_ram_r(offs_t offset)
@@ -410,7 +460,7 @@ u8 b16_state::ig_ram_r(offs_t offset)
 	return m_ig_ram[offset];
 }
 
-void b16_state::ig_ram_w(offs_t offset, uint8_t data)
+void b16_state::ig_ram_w(offs_t offset, u8 data)
 {
 	// 8 KiB CGRAM uses the low byte lane of B8000h-BBFFFh. CPU A13
 	// separates the ordinary glyphs from the external glyphs at BA000h.
@@ -505,11 +555,71 @@ void b16_state::b16_io(address_map &map)
 //  map(0x8020, 0x8023) external FDC? Can branch at FDC irq
 }
 
+/*
+ * B16/ZH overrides
+ */
+
+u16 b16zh_state::hi_vram_fetch(u32 tile_offset)
+{
+	return m_kvram[tile_offset];
+}
+
+u16 b16zh_state::tvram_r(offs_t offset)
+{
+	if (offset < 0x2000 && BIT(m_port78, 2) && !machine().side_effects_disabled())
+		m_tvram_attr_latch = m_kvram[offset];
+	return m_vram[offset];
+}
+
+void b16zh_state::tvram_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_vram[offset]);
+	if (offset < 0x2000 && BIT(m_port78, 2))
+	{
+		m_kvram[offset] = u8(m_tvram_attr_latch);
+	}
+}
+
+u8 b16zh_state::kanji_vram_r(offs_t offset)
+{
+	return m_kvram[offset];
+}
+
+void b16zh_state::kanji_vram_w(offs_t offset, u8 data)
+{
+	m_kvram[offset] = data;
+}
+
+u8 b16zh_state::kanji_r(offs_t offset)
+{
+	// CPU A12 selects the chips tested by CTM. Use the display's glyph
+	// address permutation, retaining the raster-row and byte selectors.
+	const u32 glyph = bitswap<13>((offset >> 4) | (BIT(m_port84, 1) << 12),
+		12, 7, 6, 5, 11, 10, 9, 8, 4, 3, 2, 1, 0);
+	return m_kanji_rom[(glyph << 5) | ((offset & 0x0f) << 1) | BIT(m_port84, 0)];
+}
+
+// can't derive cleanly (will crash around TVRAM hookup)
+void b16zh_state::b16zh_map(address_map &map)
+{
+	map(0x00000, 0x9ffff).ram();
+	map(0xa0000, 0xaffff).umask16(0xffff).rw(FUNC(b16zh_state::graphics_r), FUNC(b16zh_state::graphics_w));
+	map(0xb0000, 0xb0fff).ram().rw(FUNC(b16zh_state::tvram_r), FUNC(b16zh_state::tvram_w)).share("vram");
+	map(0xb4000, 0xb4fff).umask16(0x00ff).rw(FUNC(b16zh_state::kanji_vram_r), FUNC(b16zh_state::kanji_vram_w));
+	map(0xb8000, 0xbbfff).umask16(0x00ff).rw(FUNC(b16zh_state::ig_ram_r), FUNC(b16zh_state::ig_ram_w));
+	map(0xc0000, 0xdffff).umask16(0x00ff).r(FUNC(b16zh_state::kanji_r));
+	map(0xfc000, 0xfffff).rom().region("ipl", 0);
+}
+
+void b16zh_state::b16zh_io(address_map &map)
+{
+	b16_io(map);
+	map(0x79, 0x79).lr8(NAME([this] () { return m_port79_config; }));
+}
+
 static INPUT_PORTS_START( b16 )
-	// Keep this shared entry for future system inputs.
+	// TODO: placeholder, keep it for future system inputs.
 INPUT_PORTS_END
-
-
 
 
 static const gfx_layout charlayout =
@@ -537,16 +647,16 @@ static const gfx_layout kanjilayout =
 
 static GFXDECODE_START( gfx_b16 )
 	GFXDECODE_ENTRY( "kanji", 0x0000, kanjilayout, 0, 1 )
-	GFXDECODE_RAM( nullptr, 0x0000, charlayout, 0, 1 )
+	GFXDECODE_RAM(   nullptr, 0x0000, charlayout,  0, 1 )
 GFXDECODE_END
 
-uint8_t b16_state::memory_read_byte(offs_t offset)
+u8 b16_state::memory_read_byte(offs_t offset)
 {
 	address_space& prog_space = m_maincpu->space(AS_PROGRAM);
 	return prog_space.read_byte((u32(m_dma_page) << 16) | offset);
 }
 
-void b16_state::memory_write_byte(offs_t offset, uint8_t data)
+void b16_state::memory_write_byte(offs_t offset, u8 data)
 {
 	address_space& prog_space = m_maincpu->space(AS_PROGRAM);
 	return prog_space.write_byte((u32(m_dma_page) << 16) | offset, data);
@@ -572,6 +682,9 @@ void b16_state::floppy_formats(format_registration &fr)
 
 void b16_state::machine_start()
 {
+	if (m_ram)
+		m_maincpu->space(AS_PROGRAM).install_ram(0, m_ram->size() - 1, m_ram->pointer());
+
 	save_item(NAME(m_port78));
 	save_item(NAME(m_port80));
 	save_item(NAME(m_port84));
@@ -602,6 +715,7 @@ void b16_state::machine_reset()
 	}
 	m_dma_page = 0;
 	m_port78 = 0;
+	m_port79_config = 0;
 	m_port80 = 0;
 	m_port80_config = 0;
 	m_tvram_attr_latch = 0;
@@ -622,6 +736,14 @@ void b16ex2_state::machine_reset()
 {
 	b16_state::machine_reset();
 	m_port80_config = 0x04;
+}
+
+void b16zh_state::machine_reset()
+{
+	b16_state::machine_reset();
+	// BIOS FC00:0DEC reads 79h.bit0 to select colour equipment and mode 0Bh.
+	// TODO: identify the physical source of this configuration input.
+	m_port79_config = 0x01;
 }
 
 void b16_state::b16(machine_config &config)
@@ -696,10 +818,7 @@ void b16_state::b16(machine_config &config)
 void b16_state::b16ex2(machine_config &config)
 {
 	b16_state::b16(config);
-	m_fdc->subdevice<floppy_connector>("0")->set_default_option("525hd");
-	m_fdc->subdevice<floppy_connector>("1")->set_default_option("525hd");
-	m_fdc_rate = 500'000;
-	m_port80_vblank_mask = 0x90;
+
 	I80286(config.replace(), m_maincpu, XTAL(16'000'000) / 2); // A80286-8 / S
 	m_maincpu->set_addrmap(AS_PROGRAM, &b16_state::b16ex2_map);
 	m_maincpu->set_addrmap(AS_IO, &b16_state::b16_io);
@@ -713,10 +832,36 @@ void b16_state::b16ex2(machine_config &config)
 	m_pit->set_clk<2>(XTAL(16'000'000) / 2);
 //  m_pit->out_handler<2>()
 
+	m_fdc->subdevice<floppy_connector>("0")->set_default_option("525hd");
+	m_fdc->subdevice<floppy_connector>("1")->set_default_option("525hd");
+	m_fdc_rate = 500'000;
+	m_port80_vblank_mask = 0x90;
+
 	// Sixteen text pens remain independent of sixteen bitmap pens.
 
 	// 512~1.5M RAM
 	// 5.25" FDD x 2
+}
+
+
+void b16zh_state::b16zh(machine_config &config)
+{
+	b16(config);
+	m_maincpu->set_addrmap(AS_PROGRAM, &b16zh_state::b16zh_map);
+	m_maincpu->set_addrmap(AS_IO, &b16zh_state::b16zh_io);
+
+	// CTM requires readable R12/R13. The exact CRTC package is unconfirmed;
+	// HD6845S provides the observed register and cursor behaviour.
+	HD6845S(config.replace(), m_crtc, XTAL(16'000'000) / 6);
+	m_crtc->set_screen("screen");
+	m_crtc->set_show_border_area(false);
+	m_crtc->set_char_width(8);
+	m_crtc->set_update_row_callback(FUNC(b16zh_state::crtc_update_row));
+
+	RAM(config, m_ram).set_default_size("256K").set_extra_options("384K,512K,640K");
+	m_fdc->subdevice<floppy_connector>("0")->set_default_option("525hd");
+	m_fdc->subdevice<floppy_connector>("1")->set_default_option("525hd");
+	m_fdc_rate = 500'000;
 }
 
 
@@ -740,12 +885,29 @@ ROM_START( b16ex2 )
 	ROM_LOAD16_BYTE( "7m1.12f", 0x00000, 0x20000, CRC(9eff324e) SHA1(2dfe14cc4b884eb6bb3c953d0ba9677d663b256e) )
 ROM_END
 
+ROM_START( b16zh )
+	ROM_REGION16_LE( 0x4000, "ipl", ROMREGION_ERASEFF )
+	// B8J (low byte) and B10J (high byte), 8 KiB each.
+	ROM_LOAD16_BYTE( "b16zh_b8j.bin", 0x0000, 0x2000, CRC(aec0d639) SHA1(26fae5957f3ed37564340c96a6377de6b2ba13d2) )
+	ROM_LOAD16_BYTE( "b16zh_b10j.bin", 0x0001, 0x2000, CRC(f785c7e1) SHA1(73730d56458737301211f6ffcd4733167622690e) )
+
+	ROM_REGION( 0x40000, "kanji", ROMREGION_ERASE00 )
+	ROM_LOAD16_BYTE( "b16zh_font_1.bin", 0x00000, 0x08000, CRC(4ff8fad3) SHA1(55cdfdbf546b02518e2a9208259be606acaed34f) )
+	ROM_LOAD16_BYTE( "b16zh_font_2.bin", 0x00001, 0x08000, CRC(be91f538) SHA1(c95070749df592b3e180defa22c13fd908fb43f0) )
+	ROM_LOAD16_BYTE( "b16zh_font_3.bin", 0x10000, 0x08000, CRC(8d4bb65b) SHA1(7a8ce6294d98b922a8fcacbe7a418d966e1ff411) )
+	ROM_LOAD16_BYTE( "b16zh_font_4.bin", 0x10001, 0x08000, CRC(ff9befd5) SHA1(a2e80d40c13f69d3d2357b6cfad7f036e6e9caf2) )
+	ROM_LOAD16_BYTE( "b16zh_font_5.bin", 0x20000, 0x08000, CRC(c0f31cba) SHA1(08b6a2ef005c9e9be0042702f540a30d2ab41e43) )
+	ROM_LOAD16_BYTE( "b16zh_font_6.bin", 0x20001, 0x08000, CRC(60cb2f21) SHA1(45117f682d72155d7cb00afb05757691c9b119ca) )
+	ROM_LOAD16_BYTE( "b16zh_font_7.bin", 0x30000, 0x08000, CRC(29c868e2) SHA1(85091fdd29752d920c674b1c036fe395b7ecf73f) )
+	ROM_LOAD16_BYTE( "b16zh_font_8.bin", 0x30001, 0x08000, CRC(bda343e0) SHA1(474894dc5e02646e7a857ea7084def04b5e8d7c5) )
+ROM_END
+
 } // anonymous namespace
 
 
 // TODO: pinpoint MB SKU for all
 // Original would be MB-16001, flyer shows a "Basic Master" subtitle
-COMP( 1982?, b16,     0,      0,      b16,     b16,   b16_state, empty_init, "Hitachi", "B16",    MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
+COMP( 1982?, b16,     0,      0,      b16,     b16,   b16_state,    empty_init, "Hitachi", "B16",    MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
 // B16 EX 8086-2
 // B16 SX superimpose option, 3.5" x 1.2MB floppies
 
@@ -756,3 +918,6 @@ COMP( 1983?, b16ex2,  0,      0,      b16ex2,  b16,   b16ex2_state, empty_init, 
 
 // B16 LX, LCD variants
 // Ricoh Mr. My Tool (Mr.マイツール), sister variants with 3.5" 2HD floppies
+
+// Hitachi's Chinese-language B16 EX clone; introduction year unconfirmed.
+COMP( 198?, b16zh,    b16,    0,      b16zh,   b16,   b16zh_state,  empty_init, "Hitachi", "B16/ZH", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )

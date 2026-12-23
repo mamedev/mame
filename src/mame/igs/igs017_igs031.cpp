@@ -9,6 +9,20 @@ what's the difference between IGS017 and IGS031? encryption?
 all the known IGS017 / IGS031 games use the same memory map, is the IGS017 / IGS031
 providing the interface to the 8255, or is it coincidence?
 
+Protection (registers 2000-2002), deduced from the Tarzan / Jungle King Z180 games (e.g. tarzan202fa),
+which keep a copy of the internal 16-bit state and check it:
+- the game writes a random 16-bit value to 2000 (low byte) and 2001 (high byte), then reads 2000
+  (the value read is not used); the state is updated with the written value (see prot_r)
+- reading 2001 returns 8 bits of the state, the games compare them with their copy and, if they differ,
+  eventually draw sprites all over the screen (MT9197)
+- writing 2002 (0) goes together with the games clearing their copy of the state
+
+TODO (no known game depends on these, they always write 2000, 2001, then read 2000, never use the
+value read from 2000 and only write 0 to 2002):
+- the value read from 2000 is unknown
+- it's not known whether the state is updated by the write to 2001 or by the read from 2000
+- it's not known whether writing 2002 clears the state or loads the written value
+
 */
 
 #include "emu.h"
@@ -25,6 +39,9 @@ void igs017_igs031_device::map(address_map &map)
 	map(0x1800, 0x1bff).ram().w(FUNC(igs017_igs031_device::palram_w)).share("palram");
 	map(0x1c00, 0x1fff).ram();
 
+	map(0x2000, 0x2001).rw(FUNC(igs017_igs031_device::prot_r), FUNC(igs017_igs031_device::prot_w));
+	map(0x2002, 0x2002).w(FUNC(igs017_igs031_device::prot_reset_w));
+
 	map(0x2010, 0x2012).r(FUNC(igs017_igs031_device::input_port_r));
 	map(0x2012, 0x2012).w(FUNC(igs017_igs031_device::video_disable_w));
 
@@ -38,6 +55,41 @@ void igs017_igs031_device::map(address_map &map)
 u8 igs017_igs031_device::input_port_r(offs_t offset)
 {
 	return m_input_port_cb[offset]();
+}
+
+u8 igs017_igs031_device::prot_r(offs_t offset)
+{
+	if (offset == 0)
+	{
+		if (!machine().side_effects_disabled())
+		{
+			const u16 s = m_prot_state;
+			const u16 x = s ^ m_prot_data;
+
+			m_prot_state = (
+					((x << 1) & 0xf7ee) |
+					(BIT(s, 7) ^ BIT(s, 13)) |
+					((BIT(s, 3) ^ BIT(s, 15)) << 4) |
+					((BIT(s, 3) ^ BIT(s, 10)) << 11)) ^ 0x8aa4;
+		}
+
+		return 0; // TODO: unknown
+	}
+
+	return bitswap<8>(m_prot_state, 5, 2, 9, 7, 10, 4, 12, 3);
+}
+
+void igs017_igs031_device::prot_w(offs_t offset, u8 data)
+{
+	if (offset == 0)
+		m_prot_data = (m_prot_data & 0xff00) | data;
+	else
+		m_prot_data = (m_prot_data & 0x00ff) | (data << 8);
+}
+
+void igs017_igs031_device::prot_reset_w(u8 data)
+{
+	m_prot_state = 0;
 }
 
 
@@ -111,6 +163,8 @@ void igs017_igs031_device::device_start()
 	save_item(NAME(m_video_disable));
 	save_item(NAME(m_nmi_enable));
 	save_item(NAME(m_irq_enable));
+	save_item(NAME(m_prot_data));
+	save_item(NAME(m_prot_state));
 }
 
 void igs017_igs031_device::video_start()
@@ -136,6 +190,8 @@ void igs017_igs031_device::device_reset()
 	m_video_disable = false;
 	m_nmi_enable = false;
 	m_irq_enable = false;
+	m_prot_data = 0;
+	m_prot_state = 0;
 }
 
 void igs017_igs031_device::write(offs_t offset, u8 data)

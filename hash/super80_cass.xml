@@ -100,6 +100,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="dungeon">
 		<description>Dungeon Dilemma</description>
 		<year>198?</year>
@@ -114,6 +115,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="basic">
 		<description>Tape Basic</description>
 		<year>198?</year>
@@ -127,6 +129,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="edasm">
 		<description>Edit-80</description>
 		<year>198?</year>
@@ -140,6 +143,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="debug">
 		<description>Debugger</description>
 		<year>198?</year>
@@ -170,6 +174,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="minitype">
 		<description>Mini Typewriter</description>
 		<year>198?</year>
@@ -183,6 +188,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="missile">
 		<description>Missile Attack</description>
 		<year>198?</year>
@@ -197,6 +203,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="pelatron">
 		<description>Pelatronics Editor Assembler</description>
 		<year>198?</year>
@@ -210,6 +217,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="zipzap">
 		<description>Zip Zap</description>
 		<year>198?</year>
@@ -242,10 +250,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="onearm">
 		<description>One Armed Bandit</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="014L2" />
 		<info name="usage" value="super80d only. LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="D,M,V" />
@@ -255,10 +264,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="shell">
 		<description>Shell Game</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="019L1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="DEF,D,E,M" />
@@ -268,10 +278,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="cavemon">
 		<description>Caves and Monsters</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="D. Wales"/>
 		<info name="serial" value="020L3" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -282,10 +293,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="thisisbu">
 		<description>This is a Budget</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="022L1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
@@ -295,10 +307,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="lwriter">
 		<description>Letterwriter</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="serial" value="023L1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -309,10 +322,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="pi">
 		<description>PI network calculator</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="025L3" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M,V" />
@@ -322,10 +336,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="aim">
 		<description>Aim</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="041L1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="DEF,D,E,M" />
@@ -335,10 +350,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="cavepit">
 		<description>Caves and Pitfalls</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="045L2" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
@@ -348,10 +364,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="cvoicei">
 		<description>Compuvoice Demonstration</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Jim Traeger"/>
 		<info name="serial" value="049L2" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -362,10 +379,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="cvoicec">
 		<description>Compuvoice conversion to ascii</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Jim Traeger"/>
 		<info name="serial" value="050L2" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -376,10 +394,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="loancalc">
 		<description>Loan and Interest Calculator</description>
 		<year>1982</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="K. Gorie"/>
 		<info name="serial" value="054L1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -390,10 +409,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="invanal">
 		<description>Investment Analysis</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Brian Morris"/>
 		<info name="serial" value="055L1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -404,10 +424,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="lunar1">
 		<description>Lunar Lander (1)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="057L3" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -417,10 +438,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="lunar2">
 		<description>Lunar Lander (2)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="058L1R1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="DEF,D,E,M" />
@@ -430,10 +452,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="lunar3" cloneof="lunar2">
 		<description>Lunar Lander (3)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="058L1R2" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="DEF,D,E,M" />
@@ -443,10 +466,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="maths">
 		<description>Maths Test</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="060L2" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
@@ -456,10 +480,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="mortor1">
 		<description>Mortor Attack (1)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Mal Thatcher"/>
 		<info name="serial" value="062L1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -470,10 +495,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="mortor2" cloneof="mortor1">
 		<description>Mortor Attack (2)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Mal Thatcher"/>
 		<info name="serial" value="062L2" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -484,10 +510,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="petrol">
 		<description>Petrol Metric Conversion</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="066L1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="DEF,D,E,M,R,V" />
@@ -497,10 +524,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="stopwatc">
 		<description>Stop Watch Timer</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="072L1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="DEF,D,E,R,V" />
@@ -510,10 +538,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="vonshrin">
 		<description>Von Shrink</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="V.J.R. Morin"/>
 		<info name="serial" value="074L1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN. SHUT to quit." />
@@ -524,10 +553,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="accounts">
 		<description>Accounts</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="075L2" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="D" />
@@ -537,10 +567,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="carrace">
 		<description>Car Race</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="084L1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="DEF,D,E,M" />
@@ -550,10 +581,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="bio">
 		<description>Biorhythm</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="086L2" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="DEF,D,E,M" />
@@ -563,10 +595,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="l2basic">
 		<description>TRS80 Level II Basic</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Microsoft and Bill Gluyas"/>
 		<info name="serial" value="401" />
 		<info name="usage" value="L to load, then G0 to run" />
@@ -577,6 +610,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="zipzap2j" cloneof="zipzap">
 		<description>Zip Zap (R2)(with arrows)</description>
 		<year>198?</year>
@@ -590,10 +624,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="inva">
 		<description>Invaders</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="404" />
 		<info name="usage" value="L to load, then G400 to run" />
 		<sharedfeat name="compatibility" value="D" />
@@ -603,10 +638,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="inva1" cloneof="inva">
 		<description>Invaders (R1)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="404R1" />
 		<info name="usage" value="L to load, then G400 to run" />
 		<sharedfeat name="compatibility" value="D,M" />
@@ -616,10 +652,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="inva1j" cloneof="inva">
 		<description>Invaders (R1)(with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="404R1J" />
 		<info name="usage" value="L to load, then G400 to run" />
 		<sharedfeat name="compatibility" value="D,M" />
@@ -629,10 +666,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="inva2" cloneof="inva">
 		<description>Invaders (R2)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="404R2" />
 		<info name="usage" value="L to load, then G400 to run" />
 		<sharedfeat name="compatibility" value="D,M" />
@@ -642,10 +680,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="inva2j" cloneof="inva">
 		<description>Invaders (R2)(with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="404R2J" />
 		<info name="usage" value="L to load, then G400 to run" />
 		<sharedfeat name="compatibility" value="D,M" />
@@ -655,10 +694,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="smart">
 		<description>Smart Bomb</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="405" />
 		<info name="usage" value="L to load, then G100 to run" />
 		<sharedfeat name="compatibility" value="DEF,D,E,M" />
@@ -668,10 +708,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="life">
 		<description>Life</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="406" />
 		<info name="usage" value="L to load, then G0 to run" />
 		<sharedfeat name="compatibility" value="M" />
@@ -681,6 +722,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="minit1" cloneof="minitype">
 		<description>Mini Typewriter (L1)</description>
 		<year>198?</year>
@@ -694,6 +736,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="minit3" cloneof="minitype">
 		<description>Mini Typewriter (L3)</description>
 		<year>198?</year>
@@ -707,6 +750,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="basic1" cloneof="basic">
 		<description>Tape Basic (fixed)</description>
 		<year>198?</year>
@@ -720,6 +764,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 <!--
      Various homebrew programs for use with super80m, recorded at 600 baud.
      Most of these have been partially rewritten by myself to take advantage of the features of the super80m.
@@ -728,7 +773,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 	<software name="pontoon">
 		<description>Shep's Casino (L4)(Pontoon)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="002L4" />
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -739,10 +784,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="riverboa">
 		<description>Riverboat (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="003L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -752,10 +798,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="riverboatj" cloneof="riverboa">
 		<description>Riverboat (L4)(arrow keys)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="003L4J" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -765,10 +812,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="tibetian">
 		<description>Tibetian Disks (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="004L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -778,10 +826,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="matchmat">
 		<description>Match Mates (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="005L4" />
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -792,10 +841,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="aceyduce">
 		<description>Acey-Ducey (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="006L4" />
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -806,10 +856,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="hangman">
 		<description>Hangman (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="007L4" />
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -820,10 +871,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="suprtrek">
 		<description>Super Trek (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="008L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -833,10 +885,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="crash">
 		<description>Crash (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="009L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -846,10 +899,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="crashj">
 		<description>Crash (L4)(arrow keys)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="009L4J" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -859,6 +913,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="meteor">
 		<description>Meteor Run (L4)</description>
 		<year>198?</year>
@@ -873,6 +928,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="meteorj">
 		<description>Meteor Run (L4)(arrow keys)</description>
 		<year>198?</year>
@@ -887,10 +943,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="snake">
 		<description>Snake (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="011L4" />
 		<info name="developer" value="Steve Lunney"/>
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -901,10 +958,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="snakej">
 		<description>Snake (L4)(with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="011L4J" />
 		<info name="developer" value="Steve Lunney"/>
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -915,6 +973,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="horserace4" cloneof="horserac">
 		<description>Horse Race (L4)</description>
 		<year>198?</year>
@@ -929,6 +988,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="missile4" cloneof="missile">
 		<description>Missile Attack (L4)</description>
 		<year>198?</year>
@@ -943,6 +1003,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="missile4j" cloneof="missile">
 		<description>Missile Attack (L4)(with arrows)</description>
 		<year>198?</year>
@@ -957,10 +1018,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="onearm4" cloneof="onearm">
 		<description>One Armed Bandit (L4)</description><!-- this is a different program to "onearm" -->
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="014L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -970,10 +1032,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="aonearm">
 		<description>Australian One Armed Bandit (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="serial" value="015L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -984,10 +1047,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="tenpin">
 		<description>Ten Pin Bowling (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="016L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -997,10 +1061,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="findword">
 		<description>Find the Word (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="serial" value="017L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1011,10 +1076,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="hydrax">
 		<description>Hydrax (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="018L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1024,10 +1090,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="hydraxj" cloneof="hydrax">
 		<description>Hydrax (L4)(arrow keys)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="018L4J" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1037,10 +1104,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="shell4" cloneof="shell">
 		<description>Shell Game (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="019L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1050,10 +1118,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="cavemon4" cloneof="cavemon">
 		<description>Caves and Monsters (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="D. Wales"/>
 		<info name="serial" value="020L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1064,10 +1133,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="chucka">
 		<description>Chuck-A-Luck (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="serial" value="021L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1078,10 +1148,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="thisisbu4" cloneof="thisisbu">
 		<description>This is a Budget (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="022L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1091,10 +1162,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="lwriter4" cloneof="lwriter">
 		<description>Letterwriter (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="serial" value="023L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1105,10 +1177,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="sinv">
 		<description>Super Invaders (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="C. L. Burke"/>
 		<info name="serial" value="024L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1119,10 +1192,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="sinvj" cloneof="sinv">
 		<description>Super Invaders (L4)(arrow keys)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="C. L. Burke"/>
 		<info name="serial" value="024L4J" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1133,10 +1207,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="mem">
 		<description>Memory Test (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="026L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1146,10 +1221,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="othello">
 		<description>Othello (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="027L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1159,10 +1235,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="dungeon4" cloneof="dungeon">
 		<description>Dungeon Dilemma (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="George Georgiou"/>
 		<info name="serial" value="028L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1173,10 +1250,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="add">
 		<description>Adding Machine (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="029L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1186,10 +1264,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="lcxf">
 		<description>L and C to X and F (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="032L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1199,10 +1278,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="soundemo">
 		<description>Sound Demo (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="George Georgiou"/>
 		<info name="serial" value="033L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1213,10 +1293,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="printdem">
 		<description>Printer Demo (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="034L4" />
 		<info name="usage" value="Requires a printer. LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1226,10 +1307,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="moorads">
 		<description>Moorads (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="David Moore"/>
 		<info name="serial" value="035L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1240,10 +1322,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="bunny">
 		<description>Bunny (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="036L4" />
 		<info name="usage" value="Requires a printer. LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1253,10 +1336,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="chomp">
 		<description>Chomp (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="037L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1266,10 +1350,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="sword">
 		<description>Superword (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="serial" value="038L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1280,10 +1365,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="tictac">
 		<description>Tic Tac Toe (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="039L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1293,10 +1379,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="russroul">
 		<description>Russian Roulette (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="David Thursby"/>
 		<info name="serial" value="042" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1307,10 +1394,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="takeaway">
 		<description>Tanterian Take-away (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="043" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1320,10 +1408,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="cap">
 		<description>Capacitance Calculator (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Keith Ayton"/>
 		<info name="serial" value="044L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1334,10 +1423,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="camel">
 		<description>Camel (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="046" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1347,10 +1437,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="chase">
 		<description>Chase (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="048L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1360,10 +1451,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="crosfire">
 		<description>Crossfire (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="056" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1373,10 +1465,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="rotate">
 		<description>Rotate (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Colin Howard"/>
 		<info name="serial" value="059" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1387,10 +1480,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="monopoly">
 		<description>Monopoly (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="061L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1400,10 +1494,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="mortor4" cloneof="mortor1">
 		<description>Mortar Attack (L4)(test)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Mal Thatcher"/>
 		<info name="serial" value="062L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1414,10 +1509,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="opposite">
 		<description>Opposites (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="serial" value="064L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1428,10 +1524,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="juggle">
 		<description>Juggle (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="065" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1441,10 +1538,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="planet">
 		<description>Planet Positions 3.4.10 (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="067L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1454,10 +1552,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="sets">
 		<description>Sets (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="serial" value="068L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1468,10 +1567,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="epromr">
 		<description>Eprom Reader (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="069" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1481,10 +1581,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="s80solit">
 		<description>Super-80 Solitaire (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="070L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1494,10 +1595,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="solit">
 		<description>Solitaire (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="071L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1507,10 +1609,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="treasure">
 		<description>Treasure Hunt (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="073L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1520,10 +1623,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="epromp">
 		<description>Eprom Programmer (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="078L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1533,10 +1637,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="morse">
 		<description>Morse Code Trainer 1R2 (incomplete) (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="079L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1546,10 +1651,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="moneytst">
 		<description>Money Test (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Glyn Shepherd"/>
 		<info name="serial" value="085L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1560,10 +1666,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="share">
 		<description>Share Trust (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="087L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1573,10 +1680,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="shootgal">
 		<description>Shooting Gallery (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="088" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1586,10 +1694,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="shootgal1" cloneof="shootgal">
 		<description>Shooting Gallery (R1)(L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="088R1" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1599,10 +1708,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="puzzle">
 		<description>Puzzle (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="089" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1612,10 +1722,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="3dxo">
 		<description>3-D Noughts and Crosses (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="090" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1625,10 +1736,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="skier">
 		<description>Skier (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="091" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1638,10 +1750,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="masterm">
 		<description>Mastermind (L4)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="092L4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="M" />
@@ -1651,6 +1764,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="debug4">
 		<description>Debug (L4)</description>
 		<year>198?</year>
@@ -1664,6 +1778,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="crazym">
 		<description>Crazy Maze</description>
 		<year>1983</year>
@@ -1676,6 +1791,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="crazymj">
 		<description>Crazy Maze (with arrows)</description>
 		<year>1983</year>
@@ -1699,7 +1815,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 	<software name="xbreak">
 		<description>Super Breakout</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="100L3R2" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="V" />
@@ -1709,10 +1825,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xbreakj" cloneof="xbreak">
 		<description>Super Breakout (with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="100L3R2J" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="V" />
@@ -1722,10 +1839,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xsub">
 		<description>Submarine Patrol</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="101L3" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="V" />
@@ -1735,10 +1853,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xsupinv">
 		<description>Super Invaders</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="C.L. Burke"/>
 		<info name="serial" value="102L3" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1749,10 +1868,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xsupinvj" cloneof="xsupinv">
 		<description>Super Invaders (with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="C.L. Burke"/>
 		<info name="serial" value="102L3J" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1763,10 +1883,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xpinegap">
 		<description>Pine Gap Attack</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="V.J.R. Morin"/>
 		<info name="serial" value="103L3" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1777,10 +1898,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xcorral">
 		<description>Corral</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="P. Thursby"/>
 		<info name="serial" value="104" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1791,10 +1913,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xgrtkitf">
 		<description>Graphics Toolkit</description>
 		<year>1983</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Robin Ward"/>
 		<info name="serial" value="105L3" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1805,10 +1928,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="x4inarow">
 		<description>Four in a Row</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="V.J.R. Morin"/>
 		<info name="serial" value="106" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1819,10 +1943,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xvalley">
 		<description>The Valley (L2)</description>
 		<year>1983</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="M. Halstead"/>
 		<info name="serial" value="107L2" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1833,10 +1958,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xvalley3" cloneof="xvalley">
 		<description>The Valley (L3)</description>
 		<year>1983</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="M. Halstead"/>
 		<info name="serial" value="107L3" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1847,10 +1973,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xvalley3a" cloneof="xvalley">
 		<description>The Valley (L3)(test)</description>
 		<year>1983</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="M. Halstead"/>
 		<info name="serial" value="107" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1861,10 +1988,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xhangman">
 		<description>Hangman (L3)</description>
 		<year>1984</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Mark and Paul Rule"/>
 		<info name="serial" value="108L3" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1875,10 +2003,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xhoh">
 		<description>House Of Horrors (L2)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="109L2" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="R" />
@@ -1888,10 +2017,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xhoh3" cloneof="xhoh">
 		<description>House of Horrors (L3)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="109L3" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="V" />
@@ -1901,6 +2031,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xmerlin">
 		<description>Merlin</description>
 		<year>198?</year>
@@ -1915,6 +2046,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xmerlin2" cloneof="xmerlin">
 		<description>Merlin (R2)</description>
 		<year>198?</year>
@@ -1929,10 +2061,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="x6845p">
 		<description>6845 Programmer</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="111L2" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -1942,10 +2075,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xcharp">
 		<description>Character Programmer</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Terry Nunn"/>
 		<info name="serial" value="112L3" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
@@ -1956,10 +2090,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xkadath">
 		<description>Kadath</description>
 		<year>1986</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="313L3R4" />
 		<info name="usage" value="LOAD while in BASIC, then RUN" />
 		<sharedfeat name="compatibility" value="V" />
@@ -1969,6 +2104,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xbeez80">
 		<description>BEE-Z80</description>
 		<year>1983</year>
@@ -1982,10 +2118,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xbemon">
 		<description>Bemon</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="186" />
 		<info name="usage" value="L to load, G6000 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -1995,10 +2132,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xwbee">
 		<description>WordBee</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="199L2" />
 		<info name="usage" value="L to load, G9000 to run" />
 		<sharedfeat name="compatibility" value="R" />
@@ -2008,10 +2146,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xwbee2" cloneof="xwbee">
 		<description>WordBee (L3)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="199L3R2" />
 		<info name="usage" value="L to load, G9000 to run" />
 		<sharedfeat name="compatibility" value="V" />
@@ -2021,10 +2160,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xmsinv">
 		<description>Microspace Invaders</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Tim Morris-Yates"/>
 		<info name="serial" value="242R1" />
 		<info name="usage" value="L to load, G1000 to run" />
@@ -2035,10 +2175,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xmsinvj" cloneof="xmsinv">
 		<description>Microspace Invaders (with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Tim Morris-Yates"/>
 		<info name="serial" value="242R1J" />
 		<info name="usage" value="L to load, G1000 to run" />
@@ -2049,10 +2190,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xmsinv2" cloneof="xmsinv">
 		<description>Microspace Invaders (R2)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Tim Morris-Yates"/>
 		<info name="serial" value="242R2" />
 		<info name="usage" value="L to load, G1000 to run" />
@@ -2063,10 +2205,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xmsinv2j" cloneof="xmsinv">
 		<description>Microspace Invaders (L2)(with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Tim Morris-Yates"/>
 		<info name="serial" value="242R2J" />
 		<info name="usage" value="L to load, G1000 to run" />
@@ -2077,6 +2220,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xkilo">
 		<description>Kilopede</description>
 		<year>1983</year>
@@ -2091,6 +2235,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xkiloj" cloneof="xkilo">
 		<description>Kilopede (with arrows)</description>
 		<year>1983</year>
@@ -2105,6 +2250,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xkilo1" cloneof="xkilo">
 		<description>Kilopede (R1)</description>
 		<year>1983</year>
@@ -2119,6 +2265,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xkilo1j" cloneof="xkilo">
 		<description>Kilopede (R1)(with arrows)</description>
 		<year>1983</year>
@@ -2133,6 +2280,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xastp">
 		<description>Asteroids Plus (R2)</description>
 		<year>198?</year>
@@ -2146,6 +2294,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xastp3" cloneof="xastp">
 		<description>Asteroids Plus (R3)</description>
 		<year>198?</year>
@@ -2159,6 +2308,7 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xastp3j" cloneof="xastp">
 		<description>Asteroids Plus (R3)(with arrows)</description>
 		<year>198?</year>
@@ -2172,10 +2322,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xmart">
 		<description>Martian Attack</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Frank W. Smith"/>
 		<info name="serial" value="450" />
 		<info name="usage" value="L to load, G0 to run" />
@@ -2186,10 +2337,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xmart1j" cloneof="xmart">
 		<description>Martian Attack (R1)(with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="developer" value="Frank W. Smith"/>
 		<info name="serial" value="450R1J" />
 		<info name="usage" value="L to load, G0 to run" />
@@ -2200,10 +2352,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xcstrek">
 		<description>Star Trek (CPM)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="451" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2213,10 +2366,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xcaliens">
 		<description>Aliens (CPM)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="452" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2226,10 +2380,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xpenetr">
 		<description>Penetrator</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="453" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2239,10 +2394,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xpenetrj" cloneof="xpenetr">
 		<description>Penetrator (with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="453J" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2252,10 +2408,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xdemon">
 		<description>Demon Monitor</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="454" />
 		<info name="usage" value="L to load, G0 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2265,10 +2422,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xexmon">
 		<description>Exmon (L2)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="455L2" />
 		<info name="usage" value="L to load, GAA00 to run" />
 		<sharedfeat name="compatibility" value="R" />
@@ -2278,10 +2436,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xexmon3" cloneof="xexmon">
 		<description>Exmon (L3)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="455L3" />
 		<info name="usage" value="L to load, GAA00 to run" />
 		<sharedfeat name="compatibility" value="V" />
@@ -2291,10 +2450,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xatc">
 		<description>Air Traffic Control</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="500R2" />
 		<info name="usage" value="L to load, G0 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2304,10 +2464,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xschess1">
 		<description>Sargon Chess</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="501V1" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="V" />
@@ -2317,10 +2478,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xschess2" cloneof="xschess1">
 		<description>Sargon Chess (newer)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="501R2" />
 		<info name="usage" value="L to load, G4040 to run" />
 		<sharedfeat name="compatibility" value="V" />
@@ -2330,10 +2492,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xfgam">
 		<description>Fastgammon</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="502R2" />
 		<info name="usage" value="L to load, G1F0 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2343,10 +2506,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xcdes">
 		<description>Character Designer</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="503" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="V" />
@@ -2356,10 +2520,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xadvland">
 		<description>Adventureland</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="504R2" />
 		<info name="usage" value="L to load, G3DE0 to run" />
 		<sharedfeat name="compatibility" value="V" />
@@ -2369,10 +2534,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xmission">
 		<description>Mission Impossible</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="505R2" />
 		<info name="usage" value="L to load, G3C80 to run" />
 		<sharedfeat name="compatibility" value="V" />
@@ -2382,10 +2548,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xaa">
 		<description>Arrows and Alleys</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="506R4" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="V" />
@@ -2395,10 +2562,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xaaj" cloneof="xaa">
 		<description>Arrows and Alleys (with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="506R4J" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="V" />
@@ -2408,10 +2576,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xdefend">
 		<description>Defender</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="507R2" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2421,10 +2590,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xchomp">
 		<description>Chomp</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="508R3" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2434,10 +2604,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xchompj" cloneof="xchomp">
 		<description>Chomp (with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="508R3J" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2447,10 +2618,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xaster">
 		<description>Super Asteroids</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="509R4" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2460,10 +2632,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xasterj" cloneof="xaster">
 		<description>Super Asteroids (with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="509R4J" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2473,10 +2646,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xgalaxj">
 		<description>Galaxians (V1) (with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="510V1J" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2486,10 +2660,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xgalax2j" cloneof="xgalaxj">
 		<description>Galaxians (V2) (with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="510V2J" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="V" />
@@ -2499,10 +2674,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xastro">
 		<description>Astro Attacker</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="511R1" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2512,10 +2688,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xastroj" cloneof="xastro">
 		<description>Astro Attacker (with arrows)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="511R1J" />
 		<info name="usage" value="L to load, G100 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2525,10 +2702,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xmidas">
 		<description>Midas Word Processor</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="514" />
 		<info name="usage" value="L to load, G200 to run" />
 		<sharedfeat name="compatibility" value="R,V" />
@@ -2538,10 +2716,11 @@ Macro/Z80 + D/BUG           Tawarri (Scott MacDonald)
 			</dataarea>
 		</part>
 	</software>
+
 	<software name="xexsbas">
 		<description>Exidy Standard Basic</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<info name="serial" value="523" />
 		<info name="usage" value="L to load, GA000 to run" />
 		<sharedfeat name="compatibility" value="V" />

@@ -14,7 +14,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="carraces.bin" size="2048" crc="5c7f11e0" sha1="0d1cd6f7da36660f19e0b0e9c4312b1c56d5fbc6" offset="0" />
+				<rom name="carraces.bin" size="2048" crc="5c7f11e0" sha1="0d1cd6f7da36660f19e0b0e9c4312b1c56d5fbc6"/>
 			</dataarea>
 		</part>
 	</software>
@@ -27,7 +27,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="blckjack.bin" size="2048" crc="ec2a91b3" sha1="ba4553d116cffa74a71ef10fbffa4c28c779c836" offset="0" />
+				<rom name="blckjack.bin" size="2048" crc="ec2a91b3" sha1="ba4553d116cffa74a71ef10fbffa4c28c779c836"/>
 			</dataarea>
 		</part>
 	</software>
@@ -40,7 +40,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="paddleg.bin" size="2048" crc="682b876a" sha1="ecc0146c40daa79a13934b8884bc8fd0f96461c1" offset="0" />
+				<rom name="paddleg.bin" size="2048" crc="682b876a" sha1="ecc0146c40daa79a13934b8884bc8fd0f96461c1"/>
 			</dataarea>
 		</part>
 	</software>
@@ -53,7 +53,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="tbattle.bin" size="2048" crc="468e4779" sha1="191d0a1bf399a09525b57dbbca92d83de18003fd" offset="0" />
+				<rom name="tbattle.bin" size="2048" crc="468e4779" sha1="191d0a1bf399a09525b57dbbca92d83de18003fd"/>
 			</dataarea>
 		</part>
 	</software>
@@ -66,7 +66,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="mathema1.bin" size="2048" crc="e38e0c03" sha1="d48c8ca8811fa9418d257c92365b88bba0cdffb2" offset="0" />
+				<rom name="mathema1.bin" size="2048" crc="e38e0c03" sha1="d48c8ca8811fa9418d257c92365b88bba0cdffb2"/>
 			</dataarea>
 		</part>
 	</software>
@@ -79,7 +79,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="mathema2.bin" size="2048" crc="66c5975e" sha1="efa4a5ebe540efdedec226c0af238c2652ad5b5a" offset="0" />
+				<rom name="mathema2.bin" size="2048" crc="66c5975e" sha1="efa4a5ebe540efdedec226c0af238c2652ad5b5a"/>
 			</dataarea>
 		</part>
 	</software>
@@ -92,7 +92,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="airseaba.bin" size="2048" crc="f3d37699" sha1="922b9469b2262eb1a135defd5dbc11f33094df5c" offset="0" />
+				<rom name="airseaba.bin" size="2048" crc="f3d37699" sha1="922b9469b2262eb1a135defd5dbc11f33094df5c"/>
 			</dataarea>
 		</part>
 	</software>
@@ -105,7 +105,20 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="memory1.bin" size="2048" crc="ea8f717f" sha1="a383ced230178c9c829b82b2793cb036411ccb5d" offset="0" />
+				<rom name="memory1.bin" size="2048" crc="ea8f717f" sha1="a383ced230178c9c829b82b2793cb036411ccb5d"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="labyrint">
+		<description>Labyrinth</description>
+		<year>19??</year>
+		<publisher>Interton</publisher>
+		<info name="serial" value="9"/>
+		<part name="cart" interface="vc4000_cart">
+			<feature name="slot" value="std" />
+			<dataarea name="rom" size="2048">
+				<rom name="labyrinth.bin" size="2048" crc="7b2b2b61" sha1="a1abf569f458dde8aefe11df5a4603da96c82e49"/>
 			</dataarea>
 		</part>
 	</software>
@@ -118,7 +131,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="intel1.bin" size="2048" crc="4d3f9cfb" sha1="b8cba1672f5b7286e8895fc6e6c46bbb54fb3f46" offset="0" status="baddump" />
+				<rom name="intel1.bin" size="2048" crc="4d3f9cfb" sha1="b8cba1672f5b7286e8895fc6e6c46bbb54fb3f46" status="baddump"/>
 			</dataarea>
 		</part>
 	</software>
@@ -131,7 +144,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="ram1k" />
 			<dataarea name="rom" size="4096">
-				<rom name="wintersp.bin" size="4096" crc="bdd652b7" sha1="aa3af1df1095aadf9d7428a59847fbef3505d93d" offset="0" />
+				<rom name="wintersp.bin" size="4096" crc="bdd652b7" sha1="aa3af1df1095aadf9d7428a59847fbef3505d93d"/>
 			</dataarea>
 			<dataarea name="ram" size="1024">
 			</dataarea>
@@ -146,7 +159,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="hippodro.bin" size="2048" crc="aaea290f" sha1="0c4dd4f31adccdf02ba783a23ca9debe2c4cee02" offset="0" />
+				<rom name="hippodro.bin" size="2048" crc="aaea290f" sha1="0c4dd4f31adccdf02ba783a23ca9debe2c4cee02"/>
 			</dataarea>
 		</part>
 	</software>
@@ -159,7 +172,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="hunting.bin" size="2048" crc="31978ad4" sha1="68a21765ae57357c7e5385e57b3caa60f796c0cc" offset="0" />
+				<rom name="hunting.bin" size="2048" crc="31978ad4" sha1="68a21765ae57357c7e5385e57b3caa60f796c0cc"/>
 			</dataarea>
 		</part>
 	</software>
@@ -172,7 +185,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="chess2" />
 			<dataarea name="rom" size="4096">
-				<rom name="chess.bin" size="4096" crc="e9c53288" sha1="468188fd58aefb9f8e17e72ea4494f4e8219338a" offset="0" />
+				<rom name="chess.bin" size="4096" crc="e9c53288" sha1="468188fd58aefb9f8e17e72ea4494f4e8219338a"/>
 			</dataarea>
 			<dataarea name="ram" size="1024">
 			</dataarea>
@@ -187,7 +200,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="ram1k" />
 			<dataarea name="rom" size="4096">
-				<rom name="motocrss.bin" size="4096" crc="55011f0a" sha1="a461b66f6cff37e4038e80da0a205a816abe35d4" offset="0" />
+				<rom name="motocrss.bin" size="4096" crc="55011f0a" sha1="a461b66f6cff37e4038e80da0a205a816abe35d4"/>
 			</dataarea>
 			<dataarea name="ram" size="1024">
 			</dataarea>
@@ -202,7 +215,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="intel2.bin" size="2048" crc="8ab96827" sha1="58c7cabd14e3cd0505f8ea27aaf08cc8045bc590" offset="0" status="baddump" />
+				<rom name="intel2.bin" size="2048" crc="8ab96827" sha1="58c7cabd14e3cd0505f8ea27aaf08cc8045bc590" status="baddump"/>
 			</dataarea>
 		</part>
 	</software>
@@ -215,7 +228,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="intel3.bin" size="2048" crc="52b8c6e7" sha1="b83fd9679912b0888df38f708dbea80dfe3b8193" offset="0" />
+				<rom name="intel3.bin" size="2048" crc="52b8c6e7" sha1="b83fd9679912b0888df38f708dbea80dfe3b8193"/>
 			</dataarea>
 		</part>
 	</software>
@@ -228,7 +241,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="circus.bin" size="2048" crc="0ab80f3e" sha1="cff0b7066669aad1e35803767fd98ecef4ea162d" offset="0" />
+				<rom name="circus.bin" size="2048" crc="0ab80f3e" sha1="cff0b7066669aad1e35803767fd98ecef4ea162d"/>
 			</dataarea>
 		</part>
 	</software>
@@ -241,7 +254,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="rom4k" />
 			<dataarea name="rom" size="4096">
-				<rom name="boxing.bin" size="4096" crc="922c9f0d" sha1="b49a37dd6d0272f6c71d778ffada6bc7c90f8348" offset="0" />
+				<rom name="boxing.bin" size="4096" crc="922c9f0d" sha1="b49a37dd6d0272f6c71d778ffada6bc7c90f8348"/>
 			</dataarea>
 		</part>
 	</software>
@@ -254,7 +267,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="outersc.bin" size="2048" crc="b1c31f9a" sha1="8a2b29af42051f61a22a033c7dd140705cf7bc6e" offset="0" />
+				<rom name="outersc.bin" size="2048" crc="b1c31f9a" sha1="8a2b29af42051f61a22a033c7dd140705cf7bc6e"/>
 			</dataarea>
 		</part>
 	</software>
@@ -267,7 +280,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="memory2.bin" size="2048" crc="d68da80a" sha1="4cf0f74b4a0d3305c9ffa830c067a054fab25419" offset="0" />
+				<rom name="memory2.bin" size="2048" crc="d68da80a" sha1="4cf0f74b4a0d3305c9ffa830c067a054fab25419"/>
 			</dataarea>
 		</part>
 	</software>
@@ -280,7 +293,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="reversi.bin" size="2048" crc="619c07c9" sha1="30c595f60e464a93c69579ae9bffdd42ee2f73e7" offset="0" />
+				<rom name="reversi.bin" size="2048" crc="619c07c9" sha1="30c595f60e464a93c69579ae9bffdd42ee2f73e7"/>
 			</dataarea>
 		</part>
 	</software>
@@ -294,7 +307,7 @@ license:CC0-1.0
 			<feature name="slot" value="chess2" />
 			<dataarea name="rom" size="6144">
 				<!-- redump needed, should be a 4k and a 2k file -->
-				<rom name="chess2.bin" size="6144" crc="1b948aeb" sha1="0da5c4e865ce4a6b0293e51949eb0fb525881cf0" offset="0" />
+				<rom name="chess2.bin" size="6144" crc="1b948aeb" sha1="0da5c4e865ce4a6b0293e51949eb0fb525881cf0"/>
 			</dataarea>
 			<dataarea name="ram" size="1024">
 			</dataarea>
@@ -309,7 +322,20 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="pinball.bin" size="2048" crc="add99c6e" sha1="85b904e5bc37e5a44c88c000307401438285910a" offset="0" />
+				<rom name="pinball.bin" size="2048" crc="add99c6e" sha1="85b904e5bc37e5a44c88c000307401438285910a"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="pinballf" cloneof="pinball">
+		<description>Electronic Pinball (Fountain)</description>
+		<year>19??</year>
+		<publisher>Fountain</publisher>
+		<info name="serial" value="25 (Fountain)"/>
+		<part name="cart" interface="vc4000_cart">
+			<feature name="slot" value="std" />
+			<dataarea name="rom" size="2048">
+				<rom name="pinball-a.bin" size="2048" crc="c6b2cd9a" sha1="208038dba5ff56c115d7fdebfb71973a87f814e7"/>
 			</dataarea>
 		</part>
 	</software>
@@ -322,7 +348,20 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="soccer.bin" size="2048" crc="05af8228" sha1="fd4212b955688aec985102d84575cae55bc651eb" offset="0" />
+				<rom name="soccer.bin" size="2048" crc="05af8228" sha1="fd4212b955688aec985102d84575cae55bc651eb"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="soccerf" cloneof="soccer">
+		<description>Soccer (Fountain)</description>
+		<year>19??</year>
+		<publisher>Fountain</publisher>
+		<info name="serial" value="15 (Fountain)"/>
+		<part name="cart" interface="vc4000_cart">
+			<feature name="slot" value="std" />
+			<dataarea name="rom" size="2048">
+				<rom name="soccer-a.bin" size="2048" crc="87977f92" sha1="67b7657a43b6057b2981a785e25922aa7d811e5e"/>
 			</dataarea>
 		</part>
 	</software>
@@ -335,7 +374,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="bowling.bin" size="2048" crc="a47fe1bf" sha1="e637787ed9d868f85339a413bbf2989a785fa2a7" offset="0" />
+				<rom name="bowling.bin" size="2048" crc="a47fe1bf" sha1="e637787ed9d868f85339a413bbf2989a785fa2a7"/>
 			</dataarea>
 		</part>
 	</software>
@@ -348,7 +387,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="ram1k" />
 			<dataarea name="rom" size="4096">
-				<rom name="draughts.bin" size="4096" crc="7b868473" sha1="2557172b07c0ebaffe18a345cfa88ef24febecb0" offset="0" />
+				<rom name="draughts.bin" size="4096" crc="7b868473" sha1="2557172b07c0ebaffe18a345cfa88ef24febecb0"/>
 			</dataarea>
 			<dataarea name="ram" size="1024">
 			</dataarea>
@@ -363,7 +402,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="ram1k" />
 			<dataarea name="rom" size="4096">
-				<rom name="golf.bin" size="4096" crc="d399ce07" sha1="41b6c7d3bc8ea2ef9777066dfd74ec2c5932ddb6" offset="0" />
+				<rom name="golf.bin" size="4096" crc="d399ce07" sha1="41b6c7d3bc8ea2ef9777066dfd74ec2c5932ddb6"/>
 			</dataarea>
 			<dataarea name="ram" size="1024">
 			</dataarea>
@@ -378,7 +417,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="ram1k" />
 			<dataarea name="rom" size="4096">
-				<rom name="cockpit.bin" size="4096" crc="11dd7f0d" sha1="456e9c5d1d48877e8c5eb5e5499c911a73e30584" offset="0" />
+				<rom name="cockpit.bin" size="4096" crc="11dd7f0d" sha1="456e9c5d1d48877e8c5eb5e5499c911a73e30584"/>
 			</dataarea>
 			<dataarea name="ram" size="1024">
 			</dataarea>
@@ -393,7 +432,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="4096">
-				<rom name="metropol.bin" size="4096" crc="a640a330" sha1="3b9b1b5c35d3e2ef909e1498f96026cfb437ea80" offset="0" />
+				<rom name="metropol.bin" size="4096" crc="a640a330" sha1="3b9b1b5c35d3e2ef909e1498f96026cfb437ea80"/>
 			</dataarea>
 		</part>
 	</software>
@@ -406,7 +445,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="solitair.bin" size="2048" crc="08209d98" sha1="bf96ceb173f17017b99cf8d38ed55e66b5320260" offset="0" />
+				<rom name="solitair.bin" size="2048" crc="08209d98" sha1="bf96ceb173f17017b99cf8d38ed55e66b5320260"/>
 			</dataarea>
 		</part>
 	</software>
@@ -419,7 +458,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="casino.bin" size="2048" crc="50fd6a18" sha1="7d2549a3a3373592d2eb88c3a5c9918b32fddafd" offset="0" />
+				<rom name="casino.bin" size="2048" crc="50fd6a18" sha1="7d2549a3a3373592d2eb88c3a5c9918b32fddafd"/>
 			</dataarea>
 		</part>
 	</software>
@@ -432,7 +471,20 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="invaders.bin" size="2048" crc="9497204a" sha1="1fba78476ee93f09b6db033ec4d5332498ebc4d0" offset="0" />
+				<rom name="invaders.bin" size="2048" crc="9497204a" sha1="1fba78476ee93f09b6db033ec4d5332498ebc4d0"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="invadersf" cloneof="invaders">
+		<description>Invaders (Fountain)</description>
+		<year>19??</year>
+		<publisher>Fountain</publisher>
+		<info name="serial" value="27 (Fountain)"/>
+		<part name="cart" interface="vc4000_cart">
+			<feature name="slot" value="std" />
+			<dataarea name="rom" size="2048">
+				<rom name="invaders-a.bin" size="2048" crc="6ae47072" sha1="87f38511e3b182cd09cc53825ac2aa952256e3f7"/>
 			</dataarea>
 		</part>
 	</software>
@@ -445,7 +497,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="superinv.bin" size="2048" crc="a46c2f9e" sha1="bf851dbd92a539232c89fe2f6c4e2759b61ef3d4" offset="0" />
+				<rom name="superinv.bin" size="2048" crc="a46c2f9e" sha1="bf851dbd92a539232c89fe2f6c4e2759b61ef3d4"/>
 			</dataarea>
 		</part>
 	</software>
@@ -461,7 +513,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="ram1k" />
 			<dataarea name="rom" size="4096">
-				<rom name="backgamm.bin" size="4096" crc="08cd8135" sha1="942f65a68e4116b1da66df57c09829f9d9b62659" offset="0" />
+				<rom name="backgamm.bin" size="4096" crc="08cd8135" sha1="942f65a68e4116b1da66df57c09829f9d9b62659"/>
 			</dataarea>
 			<dataarea name="ram" size="1024">
 			</dataarea>
@@ -476,7 +528,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="ram1k" />
 			<dataarea name="rom" size="4096">
-				<rom name="mnstrman.bin" size="4096" crc="27cce96f" sha1="f55798c634be020b46699f2e3e71301230db86d2" offset="0" />
+				<rom name="mnstrman.bin" size="4096" crc="27cce96f" sha1="f55798c634be020b46699f2e3e71301230db86d2"/>
 			</dataarea>
 		</part>
 	</software>
@@ -489,7 +541,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="std" />
 			<dataarea name="rom" size="2048">
-				<rom name="hyperspa.bin" size="2048" crc="b3ed1129" sha1="4c0f862f6fa4850e5e7305b90df71f7b899f0c27" offset="0" />
+				<rom name="hyperspa.bin" size="2048" crc="b3ed1129" sha1="4c0f862f6fa4850e5e7305b90df71f7b899f0c27"/>
 			</dataarea>
 		</part>
 	</software>
@@ -504,7 +556,7 @@ license:CC0-1.0
 		<part name="cart" interface="vc4000_cart">
 			<feature name="slot" value="ram1k" />
 			<dataarea name="rom" size="4096">
-				<rom name="suprspac.bin" size="4096" crc="306e37bb" sha1="b11e9fed7700d5192b05dfabeca7b23feca64540" offset="0" />
+				<rom name="suprspac.bin" size="4096" crc="306e37bb" sha1="b11e9fed7700d5192b05dfabeca7b23feca64540"/>
 			</dataarea>
 			<dataarea name="ram" size="1024">
 			</dataarea>

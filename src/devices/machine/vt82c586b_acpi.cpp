@@ -712,6 +712,7 @@ DEFINE_DEVICE_TYPE(SMBUS_PIPC, smbus_pipc_device, "smbus_pipc", "SMBus PIPC")
 vt82c596_acpi_device::vt82c596_acpi_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
 	: vt82c586b_acpi_device(mconfig, type, tag, owner, clock)
 	, m_smbus(*this, "smbus")
+	, m_smbus_control(0)
 {
 }
 

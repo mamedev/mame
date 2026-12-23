@@ -25,12 +25,12 @@ TODO:
 
 // permedia original BIOS, TBD (PCI, has 2 extra BARs)
 //ROM_START( permedia )
-//	ROM_REGION32_LE( 0x8000, "bios", ROMREGION_ERASE00 )
-//	VGA Legacy MKIII dump (black screen like creative BIOS)
-//	ROM_SYSTEM_BIOS( 0, "c3000",   "PowerColor C3000 Rev. 1.0" )
-//	ROMX_LOAD( "permedia-c3000.vbi", 0x0000, 0x8000, CRC(97f80ddf) SHA1(f370aa17239a340d415e1ca20cdd2c982f365f04), ROM_BIOS(0) )
+//  ROM_REGION32_LE( 0x8000, "bios", ROMREGION_ERASE00 )
+//  VGA Legacy MKIII dump (black screen like creative BIOS)
+//  ROM_SYSTEM_BIOS( 0, "c3000",   "PowerColor C3000 Rev. 1.0" )
+//  ROMX_LOAD( "permedia-c3000.vbi", 0x0000, 0x8000, CRC(97f80ddf) SHA1(f370aa17239a340d415e1ca20cdd2c982f365f04), ROM_BIOS(0) )
 	// The Retro Web "dataexpert pm3040 pci (permedia 3000).bin" dump (black screen, bad dump?)
-//	ROMX_LOAD( "dataexpert pm3040 pci.bin",  0x00000, 0x06600, BAD_DUMP CRC(763f016b) SHA1(e25b58cd532e5872be303439168330bd5e2641b6), ROM_BIOS(0) )
+//  ROMX_LOAD( "dataexpert pm3040 pci.bin",  0x00000, 0x06600, BAD_DUMP CRC(763f016b) SHA1(e25b58cd532e5872be303439168330bd5e2641b6), ROM_BIOS(0) )
 //ROM_END
 
 

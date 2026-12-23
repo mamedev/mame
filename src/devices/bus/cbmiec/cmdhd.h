@@ -30,7 +30,7 @@
 
 // ======================> cmd_hd_device
 
-class cmd_hd_device : public device_t, 
+class cmd_hd_device : public device_t,
 					  public device_cbm_iec_interface,
 					  public device_cmd_parallel_interface,
 					  public nscsi_device_interface
@@ -124,7 +124,7 @@ private:
 
 	void update_iec();
 	uint8_t via0_r(offs_t offset);
-	
+
 	bool m_bdirin = 0;
 	u8 m_sasi_out = 0;
 	bool m_ack_ff = 0;

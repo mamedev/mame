@@ -342,6 +342,9 @@ protected:
 	// construction/destruction
 	svga_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
 
+	u8 unchained_mem_r(offs_t offset, u32 bank_offset);
+	void unchained_mem_w(offs_t offset, u32 bank_offset, u8 data);
+
 	void svga_vh_rgb8(bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	void svga_vh_rgb15(bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	void svga_vh_rgb16(bitmap_rgb32 &bitmap, const rectangle &cliprect);

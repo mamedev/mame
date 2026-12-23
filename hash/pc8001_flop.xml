@@ -667,8 +667,9 @@ References:
 
 	<software name="drgnlair">
 		<description>Dragon Lair</description>
-		<year>19??</year>
-		<publisher>&lt;unknown&gt;</publisher>
+		<year>1982</year>
+		<publisher>普賢電子 (Fugen Denshi)</publisher>
+		<info name="alt_title" value="ドラゴンレア"/>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="31424">
 				<rom name="dragon lair.d88" size="31424" crc="cd5042ce" sha1="4c6514bb8a971bb89496c708c65db73c72f77157"/>

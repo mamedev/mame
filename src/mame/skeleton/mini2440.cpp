@@ -16,9 +16,9 @@
 
 #include <cstdarg>
 
-#define LOG_LED		(1U << 1)
-#define LOG_ADC		(1U << 2)
-#define VERBOSE		( 0 )
+#define LOG_LED     (1U << 1)
+#define LOG_ADC     (1U << 2)
+#define VERBOSE     ( 0 )
 #include "logmacro.h"
 
 namespace {
@@ -85,7 +85,7 @@ uint32_t mini2440_state::gpio_port_r(offs_t offset)
 		data = (data & ~(1 << 14)) | (1 << 14); // [nand] 1 = 5 address cycle (if ncon = 1)
 		data = (data & ~(1 << 15)) | (0 << 15); // [nand] 0 = 8-bit bus width (if ncon = 1)
 		data |= 0x8e9; // for "load Image of Linux..."
- 		break;
+		break;
 	}
 	return data;
 }

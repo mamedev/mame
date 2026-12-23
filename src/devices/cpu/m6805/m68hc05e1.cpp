@@ -263,24 +263,192 @@ void m68hc05e1_device::write_internal_ram(offs_t offset, u8 data)
 	m_internal_ram[offset] = data;
 }
 
-// M68HC05E5 - Same as E1 with more ROM and SPI and I2C hardware support
+// MC68HC05E5 ------------------------------------------------------------------------
+constexpr int M68HC05E5_INT_SSI = M68HC05EX_INT_IRQ + 3;
+
 void m68hc05e5_device::m68hc05e5_map(address_map &map)
 {
 	map(0x0000, 0x0002).rw(FUNC(m68hc05e5_device::ports_r), FUNC(m68hc05e5_device::ports_w));
+	map(0x0001, 0x0001).w(FUNC(m68hc05e5_device::portb_w));
 	map(0x0004, 0x0006).rw(FUNC(m68hc05e5_device::ddrs_r), FUNC(m68hc05e5_device::ddrs_w));
+	map(0x0005, 0x0005).w(FUNC(m68hc05e5_device::ddrb_w));
 	map(0x0007, 0x0007).rw(FUNC(m68hc05e5_device::pll_r), FUNC(m68hc05e5_device::pll_w));
 	map(0x0008, 0x0008).rw(FUNC(m68hc05e5_device::timer_ctrl_r), FUNC(m68hc05e5_device::timer_ctrl_w));
 	map(0x0009, 0x0009).r(FUNC(m68hc05e5_device::timer_counter_r));
-//  map(0x000a, 0x000c) // SSI (SPI) registers
+	map(0x000a, 0x000c).m(m_ssi, FUNC(m68hc05_ssi_device::map));
 	map(0x0012, 0x0012).rw(FUNC(m68hc05e5_device::onesec_r), FUNC(m68hc05e5_device::onesec_w));
+	map(0x0013, 0x0013).rw(FUNC(m68hc05e5_device::scsr_r), FUNC(m68hc05e5_device::scsr_w));
+	map(0x0080, 0x008f).ram(); // the E5's additional 16 bytes of RAM
 	map(0x0090, 0x01ff).ram().share(m_internal_ram); // work RAM and stack
 	map(0x0b00, 0x1fff).rom().region(DEVICE_SELF, 0);
+	map(0x1ff0, 0x1ff0).nopw(); // watchdog (not currently emulated)
 }
 
 m68hc05e5_device::m68hc05e5_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
 	m68hc05e1_device(mconfig, M68HC05E5, tag, owner, clock, 13, address_map_constructor(FUNC(m68hc05e5_device::m68hc05e5_map), this)),
-	m_internal_ram(*this, "internal_ram")
+	m_internal_ram(*this, "internal_ram"),
+	m_ssi(*this, "ssi"),
+	m_rti_count(0),
+	m_scsr(0),
+	m_scsr_written(false)
 {
+}
+
+void m68hc05e5_device::device_add_mconfig(machine_config &config)
+{
+	// SSI runs from the internal processor clock, which is half the oscillator frequency
+	M68HC05_SSI(config, m_ssi, DERIVED_CLOCK(1, 2));
+	m_ssi->sck_cb().set([this] (int) { update_portb(); });
+	m_ssi->sdio_cb().set([this] (int) { update_portb(); });
+	m_ssi->sdio_in_cb().set([this] () { return BIT(m_read_p[1](), 5); });
+	m_ssi->tipl_in_cb().set([this] () { return BIT(m_read_p[1](), 3); });
+	m_ssi->irq_cb().set(FUNC(m68hc05e5_device::ssi_irq_w));
+}
+
+void m68hc05e5_device::device_start()
+{
+	m68hc05e1_device::device_start();
+
+	save_item(NAME(m_rti_count));
+	save_item(NAME(m_scsr));
+	save_item(NAME(m_scsr_written));
+}
+
+void m68hc05e5_device::device_reset()
+{
+	m68hc05e1_device::device_reset();
+
+	m_timer_ctrl = 0x03;
+	m_rti_count = 0;
+	update_timer_irq();
+
+	// only power-on and external resets are emulated, so the reset cause flags stay clear
+	m_scsr = 0;
+	m_scsr_written = false;
+}
+
+void m68hc05e5_device::interrupt_vector()
+{
+	// the timer and SSI requests are levels, pending for as long as an enabled flag is set
+	if (BIT(m_pending_interrupts, M68HC05EX_INT_IRQ))
+	{
+		m68hc05e1_device::interrupt_vector();
+	}
+	else if (BIT(m_pending_interrupts, M68HC05EX_INT_TIMER))
+	{
+		rm16<false>(0x1ff8, m_pc);
+	}
+	else if (BIT(m_pending_interrupts, M68HC05EX_INT_CPI))
+	{
+		m68hc05e1_device::interrupt_vector();
+	}
+	else if (BIT(m_pending_interrupts, M68HC05E5_INT_SSI))
+	{
+		rm16<false>(0x1ff4, m_pc);
+	}
+}
+
+void m68hc05e5_device::portb_w(u8 data)
+{
+	m_ports[1] = data;
+	update_portb();
+}
+
+void m68hc05e5_device::ddrb_w(u8 data)
+{
+	m_ddrs[1] = data;
+	update_portb();
+}
+
+void m68hc05e5_device::update_portb()
+{
+	u8 data = (m_ports[1] & m_ddrs[1]) | (m_pullups[1] & ~m_ddrs[1]);
+
+	// with SE set the SSI takes PB3-PB5 away from the DDR: SCK out in master mode, SDIO out with SDIR set
+	if (m_ssi->enabled())
+	{
+		data = (data & ~0x38) | (m_pullups[1] & 0x38);
+		if (m_ssi->sck_driven())
+		{
+			data = (data & ~0x10) | (m_ssi->sck() << 4);
+		}
+		if (m_ssi->sdio_driven())
+		{
+			data = (data & ~0x20) | (m_ssi->sdio() << 5);
+		}
+	}
+
+	m_write_p[1](data);
+}
+
+void m68hc05e5_device::timer_ctrl_w(u8 data)
+{
+	// unlike the E1, TOF and RTIF clear by writing 1 to TOFA and RTIFA, which read as 0
+	u8 flags = m_timer_ctrl & 0xc0;
+	if (BIT(data, 3))
+	{
+		flags &= ~0x80;
+	}
+	if (BIT(data, 2))
+	{
+		flags &= ~0x40;
+	}
+
+	m_timer_ctrl = flags | (data & 0x33);
+	update_timer_irq();
+}
+
+void m68hc05e5_device::update_timer_irq()
+{
+	const bool tof = BIT(m_timer_ctrl, 7) && BIT(m_timer_ctrl, 5);
+	const bool rti = BIT(m_timer_ctrl, 6) && BIT(m_timer_ctrl, 4);
+	if (tof || rti)
+	{
+		m_pending_interrupts |= 1 << M68HC05EX_INT_TIMER;
+	}
+	else
+	{
+		m_pending_interrupts &= ~(1 << M68HC05EX_INT_TIMER);
+	}
+}
+
+TIMER_CALLBACK_MEMBER(m68hc05e5_device::timer_tick)
+{
+	// the real-time interrupt taps the same divider chain 16, 32, 64, or 128 overflows on
+	m_timer_ctrl |= 0x80;
+	m_rti_count++;
+	if (!(m_rti_count & ((16 << (m_timer_ctrl & 3)) - 1)))
+	{
+		m_timer_ctrl |= 0x40;
+	}
+	update_timer_irq();
+}
+
+u8 m68hc05e5_device::scsr_r()
+{
+	return m_scsr;
+}
+
+void m68hc05e5_device::scsr_w(u8 data)
+{
+	// the COP rate can only be set by the first write after reset
+	if (!m_scsr_written)
+	{
+		m_scsr = (m_scsr & ~0x03) | (data & 0x03);
+		m_scsr_written = true;
+	}
+}
+
+void m68hc05e5_device::ssi_irq_w(int state)
+{
+	if (state)
+	{
+		m_pending_interrupts |= 1 << M68HC05E5_INT_SSI;
+	}
+	else
+	{
+		m_pending_interrupts &= ~(1 << M68HC05E5_INT_SSI);
+	}
 }
 
 u8 m68hc05e5_device::read_internal_ram(offs_t offset)

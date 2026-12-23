@@ -616,6 +616,7 @@ void mips3_device::device_start()
 	save_item(NAME(m_core->ccr));
 	save_item(NAME(m_core->llbit));
 	save_item(NAME(m_core->count_zero_time));
+	save_item(NAME(m_core->compare_armed));
 	for (int tlbindex = 0; tlbindex < m_tlbentries; tlbindex++)
 	{
 		save_item(NAME(m_tlb[tlbindex].page_mask), tlbindex);
@@ -1222,6 +1223,10 @@ void mips3_device::device_reset()
 	m_core->cpr[0][COP0_LLAddr] = 0;
 	m_core->llbit = 0;
 	m_core->count_zero_time = total_cycles();
+
+	// No compare can be pending until software writes Compare.  Cause IP7 is left alone, since IRQ5 can be an external line
+	m_core->compare_armed = 0;
+	m_compare_int_timer->enable(false);
 
 	/* MIPS32 select registers; the XBurst reports 32 TLB entries and 16 KB 4-way I and D caches with 32-byte lines */
 	memset(m_core->cp0_sel, 0, sizeof(m_core->cp0_sel));
@@ -2602,13 +2607,8 @@ void mips3_device::set_cop0_reg(int idx, uint64_t val)
 
 		case COP0_Status:
 		{
-			/* update interrupts and cycle counting */
-			uint32_t diff = m_core->cpr[0][idx] ^ val;
-//          if (val & 0xe0)
-//              fatalerror("System set 64-bit addressing mode, SR=%08X\n", val);
+			// update interrupts
 			m_core->cpr[0][idx] = val;
-			if (diff & 0x8000)
-				mips3com_update_cycle_counting();
 			check_irqs();
 			break;
 		}
@@ -5730,9 +5730,6 @@ void mips3_device::execute_run()
 	/* count cycles and interrupt cycles */
 	m_core->icount -= m_interrupt_cycles;
 	m_interrupt_cycles = 0;
-
-	/* update timers & such */
-	mips3com_update_cycle_counting();
 
 	/* check for IRQs */
 	check_irqs();

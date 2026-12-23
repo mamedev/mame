@@ -28,7 +28,6 @@ TODO:
 - texture u/v mapping is often 1 pixel off, resulting in many glitch lines/gaps between textures
 - global offset is wrong in non-super22 testmode video test
 - ss22 testmode video test screen#04 translucent polygon should be higher priority than sprite
-- find out how/where vics num_sprites is determined exactly, currently a workaround is needed for airco22b and dirtdash
 - there's a sprite limit per scanline, eg. timecris submarine explosion smoke partially erases sprites on real hardware
 - adillor race end should fade polygons to red, these are vics sprites with a size of 0, expected x/y size is 0x100
 - propcycl attract mode, when the altar button is pressed, global fade should affect the background sprite
@@ -38,7 +37,8 @@ TODO:
   + cybrcycc speed dial should be more to the left
   + most of it is zsort related, there's plenty more, but need clearly visible cases with PCB evidence
 - improve ss22 spot, used in dirtdash, alpines highscore entry, testmode screen#14 - not understood well:
-  + does not work at all in alpines (uses spot_factor, not spotram, should show a spotlight with darkened background)
+  + alpines uses spot_factor without spotram: emulated as text palette f light levels darkening the polygons,
+    maybe the same unit as spotram (unverified on dirtdash)
   + should be done before global fade, see dirtdash when starting at jungle level
   + should not apply to some of the sprites in dirtdash jungle level (eg. time/position)
   + should not apply to some of the polygons either? see dirtdash jungle level moon
@@ -46,7 +46,6 @@ TODO:
   + what is the high bit in spot_factor for? not used anywhere
   + high bits in spot_data are unknown, maybe blend mode
   + testmode looks wrong, spot_data high bits is 0 here (2 in dirtdash)
-- PDP command 0xfff9, used in alpinr2b to modify titlescreen logo animation in pointram (should show a snow melting effect)
 - alpha blended sprite/poly with priority over alpha blended text doesn't work right
 - ss22 poly/sprite alpha is probably more limited than currently emulated, not supporting stacked layers
   + airco22 attract mode, see-through plane looks weird (they probably meant to just darken it)
@@ -1522,6 +1521,7 @@ void namcos22_state::namcos22_dspram_w(offs_t offset, u32 data, u32 mem_mask)
 		data = signed24(data); // !
 	}
 	COMBINE_DATA(&m_polygonram[offset]);
+	pdp_polygonram_written(offset);
 }
 
 
@@ -1881,9 +1881,10 @@ void namcos22s_state::namcos22s_am(address_map &map)
 	map(0x880000, 0x89ffff).ram().w(FUNC(namcos22s_state::namcos22_cgram_w)).share(m_cgram);
 	map(0x89e000, 0x89ffff).ram().w(FUNC(namcos22s_state::namcos22_textram_w)).share(m_textram);
 	map(0x8a0000, 0x8a000f).rw(FUNC(namcos22s_state::namcos22_tilemapattr_r), FUNC(namcos22s_state::namcos22_tilemapattr_w));
-	map(0x900000, 0x90ffff).ram().share(m_vics_data);
+	map(0x900000, 0x90ffff).rw(FUNC(namcos22s_state::namcos22s_vics_data_r), FUNC(namcos22s_state::namcos22s_vics_data_w));
 	map(0x940000, 0x94007f).rw(FUNC(namcos22s_state::namcos22s_vics_control_r), FUNC(namcos22s_state::namcos22s_vics_control_w)).share(m_vics_control);
-	map(0x980000, 0x9affff).ram().share(m_spriteram); // C374
+	map(0x980000, 0x987fff).rw(FUNC(namcos22s_state::namcos22s_spriteram_r), FUNC(namcos22s_state::namcos22s_spriteram_w)); // C374
+	map(0x9a0000, 0x9a09ff).rw(FUNC(namcos22s_state::namcos22s_attributeram_r), FUNC(namcos22s_state::namcos22s_attributeram_w));
 	map(0xa04000, 0xa0bfff).rw(FUNC(namcos22s_state::namcos22_shared_r), FUNC(namcos22s_state::namcos22_shared_w)); // COM RAM
 	map(0xc00000, 0xc1ffff).rw(FUNC(namcos22s_state::namcos22_dspram_r), FUNC(namcos22s_state::namcos22_dspram_w)).share(m_polygonram);
 	map(0xe00000, 0xe3ffff).ram(); // workram
@@ -2014,6 +2015,7 @@ void namcos22_state::namcos22_dspram16_w(offs_t offset, u16 data, u16 mem_mask)
 	}
 
 	m_polygonram[offset] = hi << 16 | lo;
+	pdp_polygonram_written(offset);
 }
 
 void namcos22_state::namcos22_dspram16_bank_w(offs_t offset, u16 data, u16 mem_mask)
@@ -2119,9 +2121,16 @@ u16 namcos22_state::pdp_begin_r()
 	return 0;
 }
 
+/*
+    The master DSP adds to the display list while the PDP is going through it: it ends
+    what it has written with a "goto self", where the PDP waits until the DSP changes
+    that goto to go on (pdp_polygonram_written). The render commands are skipped here,
+    they're handled in simulate_slavedsp.
+*/
 void namcos22_state::pdp_handle_commands(u16 offs)
 {
-	for (;;)
+	m_pdp_waiting = false;
+	for (int guard = 0; guard < 0x8000; guard++)
 	{
 		offs &= 0x7fff;
 		const u16 start = offs;
@@ -2164,14 +2173,14 @@ void namcos22_state::pdp_handle_commands(u16 offs)
 				break;
 
 			case 0xfff8:
-				// unknown
-				data = pdp_polygonram_read(offs++); // address probably, whatfor?
+				// point address of the table for 0xfff9
+				m_pdp_table = pdp_polygonram_read(offs++) & 0xffffff;
 				break;
 
 			case 0xfff9:
-				// unknown, modify pointram somehow?
-				logerror("unknown PDP cmd=0x%04x, offs=0x%x\n", cmd, 4 * (offs - 1));
-				return;
+				// vertices, each written to every place it's used in pointram
+				pdp_scatter(offs);
+				break;
 
 			case 0xfffa:
 				// read block from point ram
@@ -2229,17 +2238,85 @@ void namcos22_state::pdp_handle_commands(u16 offs)
 				offs = pdp_polygonram_read(offs) & 0x7fff;
 				if (offs == start)
 				{
-					// MAME will get stuck with a "goto self", so bail out
-					// in reality, the cpu can overwrite this address or retrigger pdp_begin
+					// wait here until the goto is changed (or pdp_begin is retriggered)
+					m_pdp_waiting = true;
+					m_pdp_wait_at = start;
 					return;
 				}
 				break;
 
 			default:
+			{
+				// render command (code, length, data): skipped
+				const u16 len = pdp_polygonram_read(offs) & 0xffff;
+				if (cmd < 0xfff0 && (len == 0x15 || len == 0x10 || len == 0x0a || len == 0x0d))
+				{
+					offs += 1 + len;
+					break;
+				}
 				logerror("unknown PDP cmd=0x%04x, offs=0x%x\n", cmd, 4 * (offs - 1));
 				return;
+			}
 		}
 	}
+}
+
+/*
+    Command 0xfff9 (alpinr2b titlescreen: the logo morphing between two meshes, the
+    master DSP blends them): 0xfff9, fields (bits 0-3, and again in 4-7), count, then
+    that many vertices. For each field, a vertex has: bit 0, 1 word (brightness);
+    bit 1, 2 words (u, v); bit 2, 3 words (x, y, z); bit 3, 3 words.
+    The table from command 0xfff8 has for each vertex the number of places it's used,
+    then for each field that many pointram addresses (a quad's word holding the
+    corner's brightness, its u and v, its x y z).
+*/
+void namcos22_state::pdp_scatter(u16 &offs)
+{
+	static constexpr int FIELD_WORDS[4] = { 1, 2, 3, 3 };
+	const u32 fields = pdp_polygonram_read(offs++) & 0xf;
+	u32 count = pdp_polygonram_read(offs++) & 0xffff;
+	while (count--)
+	{
+		const u32 uses = point_read(m_pdp_table++) & 0xffff;
+		for (int f = 0; f < 4; f++)
+		{
+			if (!BIT(fields, f))
+				continue;
+			for (u32 i = 0; i < uses; i++)
+			{
+				const u32 dst = point_read(m_pdp_table++);
+				for (int w = 0; w < FIELD_WORDS[f]; w++)
+				{
+					const u32 value = pdp_polygonram_read(offs + w) & 0xffff;
+					const u32 old = point_read(dst + w) & 0xffffff;
+					if (f == 0) // brightness: bits 16-23
+						point_write(dst, (old & 0x00ffff) | (value & 0xff) << 16);
+					else if (f == 1) // u, v: bits 0-15
+						point_write(dst + w, (old & 0xff0000) | value);
+					else
+						point_write(dst + w, s16(value));
+				}
+			}
+			offs += FIELD_WORDS[f];
+		}
+	}
+}
+
+void namcos22_state::pdp_polygonram_written(offs_t offset)
+{
+	// the PDP goes on if it was waiting on this goto, and it now goes somewhere else; if the goto
+	// itself is overwritten, the list is being rebuilt (the DSP tests do this): the wait ends, and
+	// pdp_begin restarts the PDP
+	offset &= 0x7fff;
+	if (!m_pdp_waiting)
+		return;
+	if (offset == m_pdp_wait_at)
+	{
+		if ((m_polygonram[offset] & 0xffff) != 0xffff)
+			m_pdp_waiting = false;
+	}
+	else if (offset == ((m_pdp_wait_at + 1) & 0x7fff) && (m_polygonram[offset] & 0x7fff) != m_pdp_wait_at)
+		pdp_handle_commands(m_pdp_wait_at);
 }
 
 u16 namcos22_state::dsp_hold_signal_r()
@@ -3653,6 +3730,8 @@ void namcos22_state::machine_reset()
 	master_enable(false);
 	slave_enable(false);
 	m_dsp_irq_enabled = false;
+	m_pdp_waiting = false;
+	m_pdp_table = 0;
 
 	m_mcu->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
 }
@@ -3722,7 +3801,6 @@ void namcos22_state::machine_start()
 	save_item(NAME(m_rowscroll));
 	save_item(NAME(m_lastrow));
 	save_item(NAME(m_rs_frame));
-	save_item(NAME(m_spot_factor));
 	save_item(NAME(m_text_palbase));
 	save_item(NAME(m_bg_palbase));
 	save_item(NAME(m_camera_zoom));
@@ -3744,14 +3822,19 @@ void namcos22_state::machine_start()
 	save_item(NAME(m_render_refresh));
 	save_item(NAME(m_pdp_frame));
 	save_item(NAME(m_pdp_base));
+	save_item(NAME(m_pdp_waiting));
+	save_item(NAME(m_pdp_wait_at));
+	save_item(NAME(m_pdp_table));
 }
 
 void namcos22s_state::machine_start()
 {
 	namcos22_state::machine_start();
 
+	save_item(NAME(m_spot_enabled));
 	save_item(NAME(m_spotram_enable));
 	save_item(NAME(m_spotram_address));
+	save_item(NAME(m_spot_factor));
 	save_item(NAME(m_mcu_iocontrol));
 	save_item(NAME(m_mcu_outdata));
 	save_item(NAME(m_chipselect));

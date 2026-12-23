@@ -416,7 +416,7 @@ uint8_t pc9801_state::pc9801_a0_r(offs_t offset)
 				pcg_offset  = (m_font_addr & 0x7f7f) << 5;
 				pcg_offset |= m_font_line;
 				pcg_offset |= m_font_lr;
-				pcg_offset |= (!m_video_ff[KAC_REG] << 12);
+				pcg_offset |= (kanji_bank_r() << 12);
 
 				return kanji_r(pcg_offset);
 			}
@@ -501,7 +501,7 @@ void pc9801_state::pc9801_a0_w(offs_t offset, uint8_t data)
 				//logerror("%04x %02x %02x %08x\n",m_font_addr,m_font_line,m_font_lr,pcg_offset);
 				if((m_font_addr & 0xff00) == 0x5600 || (m_font_addr & 0xff00) == 0x5700)
 				{
-					pcg_offset |= (!m_video_ff[KAC_REG] << 12);
+					pcg_offset |= (kanji_bank_r() << 12);
 
 					kanji_w(pcg_offset, data);
 				}
@@ -591,6 +591,15 @@ void pc9801_state::gvram_w(offs_t offset, uint8_t data)
  * GRCG (GRaphic CharGer)
  *
  ************************************************/
+
+uint16_t pc9801vm_state::upd7220_grcg_gdc_r(offs_t offset, uint16_t mem_mask)
+{
+	// EGC supplies zero to the GDC's preliminary read/modify/write read.
+	if (BIT(m_grcg.mode, 7) && m_ex_video_ff[2] && !machine().side_effects_disabled())
+		return 0;
+
+	return upd7220_grcg_r(offset, mem_mask);
+}
 
 uint16_t pc9801vm_state::upd7220_grcg_r(offs_t offset, uint16_t mem_mask)
 {

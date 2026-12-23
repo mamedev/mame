@@ -152,7 +152,7 @@ void residfp::enableFilter(bool enable)
 
 void residfp::enableOld6581caps(bool enable)
 {
-    sid.enableOld6581caps(enable);
+    sid.set6581caps(enable ? CAPS2200 : CAPS470);
 }
 
 void residfp::setOffset6581(double offset)
@@ -188,4 +188,19 @@ void residfp::setDacLeakage(double level)
 void residfp::setDCBRes(double res)
 {
     sid.setDCBRes(res);
+}
+
+void residfp::set6581caps(CapsType type)
+{
+    sid.set6581caps(type);
+}
+
+void residfp::enableStrongPS(bool enable)
+{
+    sid.enableStrongPS(enable);
+}
+
+void residfp::noiseLevel(int level)
+{
+    sid.setNoiseLevel(level);
 }

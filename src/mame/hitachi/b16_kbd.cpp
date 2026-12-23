@@ -257,6 +257,7 @@ void b16_kbd_device::key_make(u8 row, u8 column)
 void b16_kbd_device::key_repeat(u8 row, u8 column)
 {
 	// A release can precede the next row scan; never repeat an already-up key.
+	// TODO: avoid using m_key_rows
 	if (!BIT(m_key_rows[row]->read(), column))
 	{
 		typematic_stop();

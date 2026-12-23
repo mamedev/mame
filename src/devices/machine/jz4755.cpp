@@ -3,7 +3,7 @@
 /***************************************************************************
 
     Ingenic JZ4755 SoC on-chip peripherals
-	Emulation by R. Belmont
+    Emulation by R. Belmont
 
     References: JZ4755 Mobile Application Processor Programming Manual
     (Ingenic, Jan. 2011) and the JZ4755 data sheet.

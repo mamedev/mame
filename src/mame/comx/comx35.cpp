@@ -539,7 +539,7 @@ int comx35_state::ef2_r()
 	if (m_iden)
 	{
 		// interrupts disabled: PAL/NTSC
-		return m_vis->pal_ntsc_r();
+		return !m_vis->pal_ntsc_r();
 	}
 	else
 	{

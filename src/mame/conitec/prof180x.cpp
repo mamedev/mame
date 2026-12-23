@@ -222,7 +222,7 @@ uint8_t prof180x_state::status1_r()
 
 	u8 data = 0;
 
-	const u8 scan = (m_c0 ? 0x01 : 0x00) | (m_c1 ? 0x02 : 0x00)	| (m_c2 ? 0x04 : 0x00);
+	const u8 scan = (m_c0 ? 0x01 : 0x00) | (m_c1 ? 0x02 : 0x00) | (m_c2 ? 0x04 : 0x00);
 	const u8 config = m_config->read();
 
 	if ((config & 0x07) & scan)

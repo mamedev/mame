@@ -452,6 +452,7 @@ void cdp1869_device::device_start()
 
 	// allocate timers
 	m_prd_timer = timer_alloc(FUNC(cdp1869_device::prd_update), this);
+	m_prd = 0;
 	m_dispoff = 0;
 	m_dispoff_frame = 0;
 	update_prd_changed_timer();
@@ -531,6 +532,11 @@ void cdp1869_device::device_post_load()
 
 TIMER_CALLBACK_MEMBER(cdp1869_device::prd_update)
 {
+	if (m_prd && !param)
+	{
+		screen().update_now();
+	}
+
 	m_write_prd(param);
 	m_prd = param;
 

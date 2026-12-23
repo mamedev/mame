@@ -87,7 +87,7 @@ license:CC0-1.0
 	<software name="ord3">
 		<description>Ord III v2.0</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -113,7 +113,7 @@ license:CC0-1.0
 	<software name="turbo">
 		<description>Turbo</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">
@@ -126,7 +126,7 @@ license:CC0-1.0
 	<software name="tpascal">
 		<description>Turbo Pascal</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<sharedfeat name="bus_default" value="abc832" />
 
 		<part name="flop1" interface="floppy_5_25">

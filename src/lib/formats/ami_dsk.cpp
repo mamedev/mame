@@ -105,6 +105,7 @@ bool adf_format::load(util::random_read &io, uint32_t form_factor, const std::ve
 uint32_t adf_format::g32(const std::vector<bool> &trackbuf, uint32_t pos)
 {
 	uint32_t res = 0;
+	pos %= trackbuf.size();
 	for (int i=0; i != 32; i++) {
 		if (trackbuf[pos])
 			res |= 0x80000000 >> i;

@@ -90,10 +90,12 @@ private:
 	uint8_t trun_r();
 	void trun_w(uint8_t data);
 	void treg01_w(offs_t offset, uint8_t data);
+	uint8_t t01mod_r();
 	void t01mod_w(uint8_t data);
 	uint8_t tffcr_r();
 	void tffcr_w(uint8_t data);
 	void treg23_w(offs_t offset, uint8_t data);
+	uint8_t t23mod_r();
 	void t23mod_w(uint8_t data);
 	uint8_t trdc_r();
 	void trdc_w(uint8_t data);

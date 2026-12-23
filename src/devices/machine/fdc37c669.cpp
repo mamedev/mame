@@ -47,7 +47,7 @@ fdc37c669_device::fdc37c669_device(const machine_config &mconfig, const char *ta
 	, m_irqd_callback(*this)
 	, m_irqe_callback(*this)
 	, m_irqf_callback(*this)
-//	, m_irqg_callback(*this)
+//  , m_irqg_callback(*this)
 	, m_irqh_callback(*this)
 	, m_txd1_callback(*this)
 	, m_ndtr1_callback(*this)
@@ -482,15 +482,19 @@ void fdc37c669_device::request_dma(int dreq, int state)
 	// TODO: these are DMA_A ~ DMA_C not necessarily tied to ISA bus DRQ lines
 	switch (dreq)
 	{
-//	case 1:
-//		m_isa->drq1_w(state);
-//		break;
+#if 0
+	case 1:
+		m_isa->drq1_w(state);
+		break;
+#endif
 	case 2:
 		m_isa->drq2_w(state);
 		break;
-//	case 3:
-//		m_isa->drq3_w(state);
-//		break;
+#if 0
+	case 3:
+		m_isa->drq3_w(state);
+		break;
+#endif
 	}
 }
 

@@ -6,7 +6,7 @@
 
     driver by Aaron Giles
 
-    Based on the Bally/Sente SAC system
+    Based on the Bally Sente SAC system
 
 ***************************************************************************/
 

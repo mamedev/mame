@@ -54,7 +54,10 @@ XTAL notes (differs per model):
 TODO:
 - backgamm doesn't draw all the chars/sprites, it does multiple screen updates
   and writes to the ptr/color registers, but does not increment the Y regs.
-  Does it (ab)use an undocumented 8245 feature?
+  Does it (ab)use an undocumented 8245 feature? According to research by bataais,
+  it forces the 8245 to skip the end of pattern signal by turning off the display
+  before it finished drawing the char/sprite. It continues drawing after turning
+  on the display again. There are 20 separate end of pattern signals.
 - G7400 helicopt sometimes locks up at the sea level, timing or IRQ related?
 - testcartpl is French instead of English on G7400. It's due to inaccurate mcs48
   timer emulation. It sets up the timer to trigger an IRQ exactly 32 cycles later,

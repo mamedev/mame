@@ -9,10 +9,10 @@
  *        B |1     ++    14| A
  *       NC |2           13| NC
  *       NC |3           12| QA
- *       NC |4    7492   11| QD
+ *       NC |4    7492   11| QB
  *      VCC |5           10| GND
- *      R01 |6            9| QB
- *      R02 |7            8| QC
+ *      R01 |6            9| QC
+ *      R02 |7            8| QD
  *          +--------------+
  *
  *          Counter Sequence
@@ -98,11 +98,19 @@ namespace netlist::devices {
 				}
 				if (m_last_B && !new_B)  // High - Low
 				{
-					m_cnt += 2;
-					if (m_cnt == 6)
-						m_cnt = 8;
-					if (m_cnt == 14)
-						m_cnt = 0;
+					// the divide-by-six section counts independently of QA
+					switch ((m_cnt + 2) & 0x0e)
+					{
+					case 6:
+						m_cnt = (m_cnt & 1) | 8;
+						break;
+					case 14:
+						m_cnt &= 1;
+						break;
+					default:
+						m_cnt += 2;
+						break;
+					}
 					m_Q.push(m_cnt, delay);
 				}
 			}

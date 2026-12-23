@@ -15,7 +15,7 @@
 
 // GM2/GM1/GM0 pins select between 2 modes
 // 132RGB x 152 or 128RGB x 160
-// 
+//
 // however some of the users of this are setting slightly offset co-ordinates (+1/2 pixels)
 // that would take it beyond those bounds?
 
@@ -167,7 +167,7 @@ void st7735_lcdc_device::lcdc_data_w(u8 data)
 		case 0: m_posminy = data << 8 | (m_posminy & 0xff); break;
 		case 1: m_posminy = (m_posminy & 0xff00) | data; break;
 		case 2: m_posmaxy = data << 8 | (m_posmaxy & 0xff); break;
-		case 3:	m_posmaxy = (m_posmaxy & 0xff00) | data;
+		case 3: m_posmaxy = (m_posmaxy & 0xff00) | data;
 			logerror("Y Min %04x Y Max %04x\n", m_posminy, m_posmaxy);
 			break;
 		}
@@ -180,7 +180,7 @@ void st7735_lcdc_device::lcdc_data_w(u8 data)
 		case 0: m_posminx = data << 8 | (m_posminx & 0xff); break;
 		case 1: m_posminx = (m_posminx & 0xff00) | data; break;
 		case 2: m_posmaxx = data << 8 | (m_posmaxx & 0xff); break;
-		case 3:	m_posmaxx = (m_posmaxx & 0xff00) | data;
+		case 3: m_posmaxx = (m_posmaxx & 0xff00) | data;
 			logerror("X Min %04x X Max %04x\n", m_posminx, m_posmaxx);
 			break;
 		}

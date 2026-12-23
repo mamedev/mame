@@ -54,6 +54,7 @@ Note
 
 #include "emu.h"
 
+#include "igs001_002.h"
 #include "igs003.h"
 
 #include "cpu/z180/z180.h"
@@ -66,7 +67,6 @@ Note
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
-#include "tilemap.h"
 
 
 namespace {
@@ -80,10 +80,7 @@ public:
 		, m_gfxdecode(*this, "gfxdecode")
 		, m_screen(*this, "screen")
 		, m_palette(*this, "palette")
-		, m_bg_scroll(*this, "bg_scroll%u", 1U)
-		, m_reel_ram(*this, "reel_ram%u", 1U)
-		, m_fg_tile_ram(*this, "fg_tile_ram")
-		, m_fg_color_ram(*this, "fg_color_ram")
+		, m_igs001_002(*this, "igs001_002")
 		, m_exprom_bank(*this, "exprom_bank")
 		, m_led(*this, "led")
 		, m_lamps(*this, "lamp%u", 1U)
@@ -102,11 +99,6 @@ public:
 protected:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
-	virtual void video_start() override ATTR_COLD;
-
-	void fg_tile_w(offs_t offset, uint8_t data);
-	void fg_color_w(offs_t offset, uint8_t data);
-	template<uint8_t Which> void reel_ram_w(offs_t offset, uint8_t data);
 
 	void nmi_and_coins_w(uint8_t data);
 	void spec8way_nmi_and_coins_w(uint8_t data);
@@ -117,9 +109,6 @@ protected:
 	template<uint8_t Which> void unk_reg_lo_w(offs_t offset, uint8_t data);
 	template<uint8_t Which> void unk_reg_hi_w(offs_t offset, uint8_t data);
 	void show_out();
-
-	TILE_GET_INFO_MEMBER(get_fg_tile_info);
-	template<uint8_t Which> TILE_GET_INFO_MEMBER(get_reel_tile_info);
 
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	TIMER_DEVICE_CALLBACK_MEMBER(irq);
@@ -139,16 +128,11 @@ protected:
 	required_device<screen_device> m_screen;
 	required_device<palette_device> m_palette;
 
-	required_shared_ptr_array<uint8_t, 2> m_bg_scroll;
-	required_shared_ptr_array<uint8_t, 3> m_reel_ram;
-	required_shared_ptr<uint8_t> m_fg_tile_ram;
-	required_shared_ptr<uint8_t> m_fg_color_ram;
+	required_device<igs001_002_device> m_igs001_002;
 	required_memory_bank m_exprom_bank;
 	output_finder<> m_led;
 	output_finder<6> m_lamps;
 
-	tilemap_t *m_fg_tilemap = nullptr;
-	tilemap_t *m_reel_tilemap[3]{};
 	uint8_t m_irq_enable = 0;
 	uint8_t m_nmi_enable = 0;
 	uint8_t m_bg_enable = 0;
@@ -175,97 +159,12 @@ private:
 };
 
 
-TILE_GET_INFO_MEMBER(jackie_state::get_fg_tile_info)
-{
-	int const code = m_fg_tile_ram[tile_index] | (m_fg_color_ram[tile_index] << 8);
-	int const tile = code & 0x1fff;
-	tileinfo.set(0, code, tile != 0x1fff ? ((code >> 12) & 0xe) + 1 : 0, 0);
-}
-
-void jackie_state::fg_tile_w(offs_t offset, uint8_t data)
-{
-	m_fg_tile_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-void jackie_state::fg_color_w(offs_t offset, uint8_t data)
-{
-	m_fg_color_ram[offset] = data;
-	m_fg_tilemap->mark_tile_dirty(offset);
-}
-
-template<uint8_t Which>
-void jackie_state::reel_ram_w(offs_t offset, uint8_t data)
-{
-	m_reel_ram[Which][offset] = data;
-	m_reel_tilemap[Which]->mark_tile_dirty(offset);
-}
-
-template<uint8_t Which>
-TILE_GET_INFO_MEMBER(jackie_state::get_reel_tile_info)
-{
-	int const code = m_reel_ram[Which][tile_index];
-	tileinfo.set(1, code, 0, 0);
-}
-
-void jackie_state::video_start()
-{
-	m_reel_tilemap[0] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(jackie_state::get_reel_tile_info<0>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_reel_tilemap[1] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(jackie_state::get_reel_tile_info<1>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_reel_tilemap[2] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(jackie_state::get_reel_tile_info<2>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-
-	for (int i = 0; i < 3; i++)
-		m_reel_tilemap[i]->set_scroll_cols(64);
-
-	m_fg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(jackie_state::get_fg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 64, 32);
-	m_fg_tilemap->set_transparent_pen(0);
-}
-
-
 uint32_t jackie_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 	bitmap.fill(m_palette->black_pen(), cliprect);
 
-	for (int i = 0; i < 0x40; i++)
-	{
-		m_reel_tilemap[0]->set_scrolly(i, m_bg_scroll[0][i + 0x000]);
-		m_reel_tilemap[1]->set_scrolly(i, m_bg_scroll[0][i + 0x040]);
-		m_reel_tilemap[2]->set_scrolly(i, m_bg_scroll[0][i + 0x080]);
-	}
-
-	const rectangle &visarea = screen.visible_area();
-	rectangle clip(visarea);
-
-	// FIXME: this loop looks like it has off-by-one errors
-	// each iteration draws *two* lines, the first of which overwrites the second line drawn by the previous iteration
-	int startclipmin = 0;
-	for (int j = 0; j < 0x100 - 1; j++)
-	{
-		int const rowenable = m_bg_scroll[1][j];
-
-		// draw top of screen
-		clip.sety(startclipmin, startclipmin + 1);
-
-		if (rowenable == 0)
-		{
-			m_reel_tilemap[0]->draw(screen, bitmap, clip, 0, 0);
-		}
-		else if (rowenable == 1)
-		{
-			m_reel_tilemap[1]->draw(screen, bitmap, clip, 0, 0);
-		}
-		else if (rowenable == 2)
-		{
-			m_reel_tilemap[2]->draw(screen, bitmap, clip, 0, 0);
-		}
-		else if (rowenable == 3)
-		{
-		}
-
-		startclipmin += 1;
-	}
-
-	m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
+	m_igs001_002->draw_reels(screen, bitmap, cliprect);
+	m_igs001_002->draw_fg(screen, bitmap, cliprect);
 
 	return 0;
 }
@@ -490,7 +389,7 @@ void jackie_state::io_map(address_map &map)
 	map(0x0d60, 0x0d64).w(FUNC(jackie_state::unk_reg_hi_w<1>));
 	map(0x05a0, 0x05a4).w(FUNC(jackie_state::unk_reg_lo_w<2>));
 	map(0x0da0, 0x0da4).w(FUNC(jackie_state::unk_reg_hi_w<2>));
-	map(0x1000, 0x1107).ram().share(m_bg_scroll[1]);
+	map(0x1000, 0x1107).rw(m_igs001_002, FUNC(igs001_002_device::reel_select_r), FUNC(igs001_002_device::reel_select_w));
 	map(0x2000, 0x27ff).ram().w(m_palette, FUNC(palette_device::write8)).share("palette");
 	map(0x2800, 0x2fff).ram().w(m_palette, FUNC(palette_device::write8_ext)).share("palette_ext");
 	map(0x4000, 0x4000).portr("DSW1");
@@ -503,19 +402,17 @@ void jackie_state::io_map(address_map &map)
 	map(0x50a0, 0x50a0).portr("BUTTONS2");
 	map(0x50b0, 0x50b1).w("ymsnd", FUNC(ym2413_device::write));
 	map(0x50c0, 0x50c0).r(FUNC(jackie_state::irqack_r)).w(FUNC(jackie_state::irqack_w));
-	map(0x6000, 0x60ff).ram().share(m_bg_scroll[0]);
-	map(0x6800, 0x69ff).ram().w(FUNC(jackie_state::reel_ram_w<0>)).share(m_reel_ram[0]);
-	map(0x6a00, 0x6bff).ram().w(FUNC(jackie_state::reel_ram_w<1>)).share(m_reel_ram[1]);
-	map(0x6c00, 0x6dff).ram().w(FUNC(jackie_state::reel_ram_w<2>)).share(m_reel_ram[2]);
-	map(0x7000, 0x77ff).ram().w(FUNC(jackie_state::fg_tile_w)).share(m_fg_tile_ram);
-	map(0x7800, 0x7fff).ram().w(FUNC(jackie_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x6000, 0x60ff).rw(m_igs001_002, FUNC(igs001_002_device::reel_scroll_r), FUNC(igs001_002_device::reel_scroll_w));
+	map(0x6800, 0x6fff).rw(m_igs001_002, FUNC(igs001_002_device::reel_ram_r), FUNC(igs001_002_device::reel_ram_w));
+	map(0x7000, 0x77ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x7800, 0x7fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 	map(0x8000, 0xffff).bankr(m_exprom_bank);
 }
 
 void spec8way_state::spec8way_io_map(address_map &map)
 {
 	map(0x0000, 0x003f).ram(); // Z180 internal regs
-	map(0x1000, 0x1107).ram().share(m_bg_scroll[1]);
+	map(0x1000, 0x1107).rw(m_igs001_002, FUNC(igs001_002_device::reel_select_r), FUNC(igs001_002_device::reel_select_w));
 	map(0x2000, 0x27ff).ram().w(m_palette, FUNC(palette_device::write8)).share("palette");
 	map(0x2800, 0x2fff).ram().w(m_palette, FUNC(palette_device::write8_ext)).share("palette_ext");
 	map(0x4000, 0x4000).portr("DSW1");
@@ -528,13 +425,11 @@ void spec8way_state::spec8way_io_map(address_map &map)
 	map(0x5091, 0x5091).rw(m_igs003, FUNC(igs003_device::data_r), FUNC(igs003_device::data_w));
 	map(0x50a0, 0x50a0).portr("BUTTONS2");
 	map(0x50c0, 0x50c1).w("ymsnd", FUNC(ym2413_device::write));
-	map(0x6000, 0x60ff).ram().share(m_bg_scroll[0]);
-	map(0x6800, 0x69ff).ram().w(FUNC(spec8way_state::reel_ram_w<0>)).share(m_reel_ram[0]);
-	map(0x6a00, 0x6bff).ram().w(FUNC(spec8way_state::reel_ram_w<1>)).share(m_reel_ram[1]);
-	map(0x6c00, 0x6dff).ram().w(FUNC(spec8way_state::reel_ram_w<2>)).share(m_reel_ram[2]);
+	map(0x6000, 0x60ff).rw(m_igs001_002, FUNC(igs001_002_device::reel_scroll_r), FUNC(igs001_002_device::reel_scroll_w));
+	map(0x6800, 0x6fff).rw(m_igs001_002, FUNC(igs001_002_device::reel_ram_r), FUNC(igs001_002_device::reel_ram_w));
 	map(0x6e00, 0x6fff).ram();
-	map(0x7000, 0x77ff).ram().w(FUNC(spec8way_state::fg_tile_w)).share(m_fg_tile_ram);
-	map(0x7800, 0x7fff).ram().w(FUNC(spec8way_state::fg_color_w)).share(m_fg_color_ram);
+	map(0x7000, 0x77ff).rw(m_igs001_002, FUNC(igs001_002_device::fg_tile_r), FUNC(igs001_002_device::fg_tile_w));
+	map(0x7800, 0x7fff).rw(m_igs001_002, FUNC(igs001_002_device::fg_color_r), FUNC(igs001_002_device::fg_color_w));
 	map(0x8000, 0xffff).bankr(m_exprom_bank);
 }
 
@@ -1024,6 +919,8 @@ void jackie_state::jackie(machine_config &config)
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_jackie);
 	PALETTE(config, m_palette).set_format(palette_device::xBGR_555, 2048);
 
+	IGS001_002(config, m_igs001_002, m_gfxdecode);
+
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 	YM2413(config, "ymsnd", XTAL(3'579'545)).add_route(ALL_OUTPUTS, "mono", 1.0);
@@ -1071,6 +968,8 @@ void spec8way_state::spec8way(machine_config &config)
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_jackie);
 	PALETTE(config, m_palette).set_format(palette_device::xBGR_555, 2048);
 
+	IGS001_002(config, m_igs001_002, m_gfxdecode);
+
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 	YM2413(config, "ymsnd", XTAL(3'579'545)).add_route(ALL_OUTPUTS, "mono", 1.0);
@@ -1088,10 +987,10 @@ ROM_START( jackie ) // IGS PCB N0-T0039-8
 	ROM_LOAD( "jackie_5p.u5", 0x20000, 0x20000, CRC(204cf5a8) SHA1(8488a075f0982aec99fa1e20c7524942de3d939f) )
 	ROM_LOAD( "jackie_4p.u4", 0x40000, 0x20000, CRC(c7aa5c26) SHA1(2500ab8041f28f13ba6d84ed6a752c3aad2cd8a7) )
 
-	ROM_REGION( 0x30000, "reels", 0 )
+	ROM_REGION( 0x0c000, "reels", 0 )
 	ROM_LOAD( "jackie_3.u3",  0x00000, 0x4000, CRC(c69e962b) SHA1(492427ad1ac959cdf22d23439e0eb5932b60ec88) )
-	ROM_LOAD( "jackie_2.u2",  0x10000, 0x4000, CRC(8900ffba) SHA1(065cf1810ec9738718e4c94613f726e85ba4314d) )
-	ROM_LOAD( "jackie_1.u1",  0x20000, 0x4000, CRC(071d20f0) SHA1(77c87486803dccaa63732ff959c223b1313820e3) )
+	ROM_LOAD( "jackie_2.u2",  0x04000, 0x4000, CRC(8900ffba) SHA1(065cf1810ec9738718e4c94613f726e85ba4314d) )
+	ROM_LOAD( "jackie_1.u1",  0x08000, 0x4000, CRC(071d20f0) SHA1(77c87486803dccaa63732ff959c223b1313820e3) )
 
 	ROM_REGION( 0x10000, "gfx3", 0 )
 	ROM_LOAD( "jackie7p.u22", 0x0000, 0x10000, CRC(f8b89fc5) SHA1(85c681eb1578036e485fd656424e8daceb819795) )
@@ -1112,10 +1011,10 @@ ROM_START( jackiea ) // IGS PCB N0-T0039-4
 	ROM_LOAD( "5.u5",  0x20000, 0x20000, CRC(dc01fe7c) SHA1(683834ce2f13a923c0467209b93fef693d9c3e38) )
 	ROM_LOAD( "4.u4",  0x40000, 0x20000, CRC(38a42dcd) SHA1(8cc08ff4143281d9022210d6577146d725df9044) )
 
-	ROM_REGION( 0x30000, "reels", 0 )
+	ROM_REGION( 0x0c000, "reels", 0 )
 	ROM_LOAD( "3.u3",  0x00000, 0x4000, CRC(c69e962b) SHA1(492427ad1ac959cdf22d23439e0eb5932b60ec88) )
-	ROM_LOAD( "2.u2",  0x10000, 0x4000, CRC(8900ffba) SHA1(065cf1810ec9738718e4c94613f726e85ba4314d) )
-	ROM_LOAD( "1.u1",  0x20000, 0x4000, CRC(071d20f0) SHA1(77c87486803dccaa63732ff959c223b1313820e3) )
+	ROM_LOAD( "2.u2",  0x04000, 0x4000, CRC(8900ffba) SHA1(065cf1810ec9738718e4c94613f726e85ba4314d) )
+	ROM_LOAD( "1.u1",  0x08000, 0x4000, CRC(071d20f0) SHA1(77c87486803dccaa63732ff959c223b1313820e3) )
 
 	ROM_REGION( 0x10000, "gfx3", 0 )
 	ROM_LOAD( "jackie7sv.u22",   0x0000, 0x10000, CRC(8b4eb6da) SHA1(480784917dfaf9a0343c1d56eb590b32bf5e94fd) )
@@ -1136,10 +1035,10 @@ ROM_START( kungfu ) // IGS PCB N0- 0139
 	ROM_LOAD( "kungfu-5.u5", 0x20000, 0x20000, CRC(25c9c98e) SHA1(2d3a399d8d53ee5cb8106d2b35d1ab1778439f81) )
 	ROM_LOAD( "kungfu-4.u4", 0x40000, 0x20000, CRC(df4afedb) SHA1(56ab18c46a199653c284417a8e9edc9f32374318) )
 
-	ROM_REGION( 0x30000, "reels", 0 )
+	ROM_REGION( 0x0c000, "reels", 0 )
 	ROM_LOAD( "kungfu-2.u2", 0x00000, 0x4000, CRC(927b3060) SHA1(a780ea5aaee04287cc9533c2d258dc18f8426530) )
-	ROM_LOAD( "kungfu-3.u3", 0x10000, 0x4000, CRC(bbf78e03) SHA1(06fee093e75e2611d00c076c2e0a681938fa8b74) )
-	ROM_LOAD( "kungfu-1.u1", 0x20000, 0x4000, CRC(abaada6b) SHA1(a6b910db7451e8ca737f43f32dfc8fc5ecf865f4) )
+	ROM_LOAD( "kungfu-3.u3", 0x04000, 0x4000, CRC(bbf78e03) SHA1(06fee093e75e2611d00c076c2e0a681938fa8b74) )
+	ROM_LOAD( "kungfu-1.u1", 0x08000, 0x4000, CRC(abaada6b) SHA1(a6b910db7451e8ca737f43f32dfc8fc5ecf865f4) )
 
 	ROM_REGION( 0x10000, "gfx3", 0 )
 	ROM_LOAD( "kungfu-7.u22", 0x00000, 0x10000, CRC(0568f20b) SHA1(a51a10deee0d581b79d0fee354cedceaa660f55c) ) // 1ST AND 2ND HALF IDENTICAL, but confirmed same data as the kungfua set in igs/cabaret.cpp
@@ -1161,10 +1060,10 @@ ROM_START( spec8way )
 	ROM_LOAD( "spec8_5f-1.u19", 0x20000, 0x20000, CRC(35cf257a) SHA1(3f3d11fa5e198338905ee2ce02c3f17d87e48eff) )
 	ROM_LOAD( "spec8_4f-1.u15", 0x40000, 0x20000, CRC(915851b8) SHA1(babcdba0a44a9adef090f61d7bb8cb721039cebe) )
 
-	ROM_REGION( 0x30000, "reels", 0 )
+	ROM_REGION( 0x0c000, "reels", 0 )
 	ROM_LOAD( "3-1.u11", 0x00000, 0x4000, CRC(2051535a) SHA1(e2e9ce7a03231f6e41c3bb6688507460883473e9) )
-	ROM_LOAD( "2-1.u7",  0x10000, 0x4000, CRC(48d119d7) SHA1(7d5563c1dcdd683bf14ac6b6488bc1a6f91f00ca) )
-	ROM_LOAD( "1-1.u2",  0x20000, 0x4000, CRC(3b757729) SHA1(eacf2e0df38a56d2529fa8d0ffb92ab61c3a588b) )
+	ROM_LOAD( "2-1.u7",  0x04000, 0x4000, CRC(48d119d7) SHA1(7d5563c1dcdd683bf14ac6b6488bc1a6f91f00ca) )
+	ROM_LOAD( "1-1.u2",  0x08000, 0x4000, CRC(3b757729) SHA1(eacf2e0df38a56d2529fa8d0ffb92ab61c3a588b) )
 
 	ROM_REGION( 0x10000, "gfx3", ROMREGION_ERASE00 )
 	ROM_LOAD( "spec8_7f-b.u39", 0x0000, 0x08000, CRC(dd7b7ffa) SHA1(68d5f2b88c343717aa7433a80c54abbacb7160f9) )

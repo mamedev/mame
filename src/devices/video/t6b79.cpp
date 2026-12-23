@@ -164,7 +164,7 @@ void t6b79_device::data_write(uint8_t data)
 	else
 	{
 		uint8_t &slot = m_lcd_ram[m_xpos * 8 + m_ypos];
-		
+
 		if (m_ypos != 10)
 			slot = (slot & 0xc0) | (data & 0x3f);
 		else

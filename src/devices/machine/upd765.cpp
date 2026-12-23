@@ -439,7 +439,8 @@ void upd765_family_device::tc_w(bool _tc)
 	if(tc != _tc && _tc) {
 		live_sync();
 		tc_done = true;
-		disable_transfer();
+		if(fifo_write)
+			disable_transfer();
 		tc = _tc;
 		if(cur_live.fi)
 			general_continue(*cur_live.fi);

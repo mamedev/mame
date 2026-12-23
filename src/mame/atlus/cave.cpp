@@ -131,6 +131,7 @@ TIMER_CALLBACK_MEMBER(cave_state::vblank_end)
 		m_irqs->in_set<UNKNOWN_IRQ>();
 	}
 	m_agallet_vblank_irq = 0;
+	m_frame_toggle ^= 1;
 }
 
 TIMER_DEVICE_CALLBACK_MEMBER(cave_state::vblank_start)
@@ -173,6 +174,17 @@ INTERRUPT_GEN_MEMBER(ppsatan_state::interrupt_ppsatan)
     esprade     0           0 -> vblank + 4     1 -> rte    2 must be 0     read sound
     guwange     0           0 -> vblank + 6,4   1 -> + 6,4  2 must be 0     read sound
     mazinger    0           0 -> vblank + 4     rest -> scroll + 6
+
+    Read back on an ESP Ra.De. board (013 sprite chip), tested by TwistedSymphony:
+    - only the first word holds the causes, the other three words read 0xffff
+    - the unused upper bits of the first word read 1
+    - bit 0 (vblank) stays low until the word at +4 is read, reading the first word does not clear it
+    - bit 1 is latched as well and raises the interrupt too; it can be low after power-on and stays
+      low until the word at +6 is read (esprade reads +4 and +6 before enabling interrupts)
+    - bit 2 is low for the ~2 ms of vblank and high for the rest of the frame (ddonpach treats it
+      like bit 0)
+    - bit 3 flips at the end of every vblank, so its phase changes from one power-on to the next
+    - the word at +8 (sprite buffer) and writes to +4 don't change any of this
 */
 
 
@@ -204,6 +216,34 @@ u16 cave_state::irq_cause_r(offs_t offset)
 	{
 		result &= ~4;
 		result |= (m_agallet_vblank_irq ? 0 : 4);
+	}
+
+	return result;
+}
+
+/* 013 version, as measured on an ESP Ra.De. board (see the notes above) */
+u16 cave_state::irq_cause_013_r(offs_t offset)
+{
+	u16 result = 0xffff;
+
+	if (offset == 0)
+	{
+		if (m_irqs->in_r<VBLANK_IRQ>())
+			result &= ~0x01;
+		if (m_irqs->in_r<UNKNOWN_IRQ>())
+			result &= ~0x02;
+		if (m_agallet_vblank_irq)
+			result &= ~0x04;
+		if (!m_frame_toggle)
+			result &= ~0x08;
+	}
+
+	if (!machine().side_effects_disabled())
+	{
+		if (offset == 4/2)
+			m_irqs->in_clear<VBLANK_IRQ>();
+		if (offset == 6/2)
+			m_irqs->in_clear<UNKNOWN_IRQ>();
 	}
 
 	return result;
@@ -524,7 +564,8 @@ void cave_state::esprade_map(address_map &map)
 	map(0x600000, 0x607fff).m(m_tilemap[1], FUNC(tilemap038_device::vram_map));                                   // Layer 1
 	map(0x700000, 0x707fff).m(m_tilemap[2], FUNC(tilemap038_device::vram_map));                                   // Layer 2
 	map(0x800000, 0x80007f).w(m_spritegen[0], FUNC(sprite013_device::videoregs_w));                               // Video Regs
-	map(0x800000, 0x800007).r(FUNC(cave_state::irq_cause_r));                                                     // IRQ Cause
+	map(0x800000, 0x800007).r(FUNC(cave_state::irq_cause_013_r));                                                 // IRQ Cause
+	map(0x800068, 0x800069).w("watchdog", FUNC(watchdog_timer_device::reset16_w));                                // Watchdog
 	map(0x900000, 0x900005).rw(m_tilemap[0], FUNC(tilemap038_device::vregs_r), FUNC(tilemap038_device::vregs_w)); // Layer 0 Control
 	map(0xa00000, 0xa00005).rw(m_tilemap[1], FUNC(tilemap038_device::vregs_r), FUNC(tilemap038_device::vregs_w)); // Layer 1 Control
 	map(0xb00000, 0xb00005).rw(m_tilemap[2], FUNC(tilemap038_device::vregs_r), FUNC(tilemap038_device::vregs_w)); // Layer 2 Control
@@ -574,7 +615,8 @@ void cave_state::guwange_map(address_map &map)
 	map(0x000000, 0x0fffff).rom();                                                                                // ROM
 	map(0x200000, 0x20ffff).ram();                                                                                // RAM
 	map(0x300000, 0x30007f).w(m_spritegen[0], FUNC(sprite013_device::videoregs_w));                               // Video Regs
-	map(0x300000, 0x300007).r(FUNC(cave_state::irq_cause_r));                                                     // IRQ Cause
+	map(0x300000, 0x300007).r(FUNC(cave_state::irq_cause_013_r));                                                 // IRQ Cause
+	map(0x300068, 0x300069).w("watchdog", FUNC(watchdog_timer_device::reset16_w));                                // Watchdog
 	map(0x400000, 0x40ffff).ram().share(m_spriteram[0]);                                                          // Sprites
 	map(0x500000, 0x507fff).m(m_tilemap[0], FUNC(tilemap038_device::vram_map));                                   // Layer 0
 	map(0x600000, 0x607fff).m(m_tilemap[1], FUNC(tilemap038_device::vram_map));                                   // Layer 1
@@ -2129,6 +2171,7 @@ void cave_state::machine_start()
 	m_vblank_end_timer = timer_alloc(FUNC(cave_state::vblank_end), this);
 
 	save_item(NAME(m_agallet_vblank_irq));
+	save_item(NAME(m_frame_toggle));
 }
 
 void cave_z80_state::machine_start()
@@ -2154,6 +2197,8 @@ void cave_state::machine_reset()
 	m_irqs->in_clear<VBLANK_IRQ>();
 	m_irqs->in_clear<SOUND_IRQ>();
 	m_irqs->in_clear<UNKNOWN_IRQ>();
+	if (m_unknown_irq_at_reset)
+		m_irqs->in_set<UNKNOWN_IRQ>(); // seen pending after power-on on an ESP Ra.De. board
 	m_agallet_vblank_irq = 0;
 }
 
@@ -2310,6 +2355,10 @@ void cave_state::esprade(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &cave_state::esprade_map);
 
 	EEPROM_93C46_16BIT(config, m_eeprom);
+
+	// the game's longest stretch without a write is 1.64 s (at boot); a real board reset about
+	// 5.4 s after a program stopped writing
+	WATCHDOG_TIMER(config, "watchdog").set_time(attotime::from_msec(5400));
 
 	/* video hardware */
 	m_spritegen[0]->set_info(gfx_esprade_spr);
@@ -5520,6 +5569,7 @@ void cave_state::init_esprade()
 	init_cave();
 
 	m_time_vblank_irq = 2000;
+	m_unknown_irq_at_reset = true;
 }
 
 void cave_state::init_guwange()

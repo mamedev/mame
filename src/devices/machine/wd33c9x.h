@@ -36,6 +36,9 @@ public:
 	// Master Reset (MR) Interface
 	void reset_w(int state);
 
+	// SCSI bus RST output
+	void bus_reset_w(int state);
+
 	// DMA Interface (for use with DRQ)
 	uint8_t dma_r();
 	void dma_w(const uint8_t data);

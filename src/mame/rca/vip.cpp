@@ -218,7 +218,6 @@ Usage:
       its slots, each jumpered to its own 4K block.
     - A VP-111 with the VP-114 Expansion Kit installed is equivalent to the
       VP-711, so use the vip driver for it.
-    - Not known if (.bin) files work - don't have any for this machine.
     - (.c8x) files do not work.
 
 */
@@ -797,6 +796,7 @@ void vp111_state::vp111(machine_config &config)
 	quickload.set_load_callback(FUNC(vp111_state::quickload_cb));
 	quickload.set_interface("chip8quik");
 	SOFTWARE_LIST(config, "quik_list").set_original("chip8_quik").set_filter("V");
+	SOFTWARE_LIST(config, "vip_quik_list").set_original("vip_quik");
 
 	CASSETTE(config, m_cassette);
 	m_cassette->set_default_state(CASSETTE_STOPPED | CASSETTE_MOTOR_ENABLED | CASSETTE_SPEAKER_ENABLED);

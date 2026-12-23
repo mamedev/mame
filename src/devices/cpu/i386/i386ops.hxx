@@ -689,6 +689,8 @@ void i386_device::i386_mov_cr_r32()        // Opcode 0x0f 22
 {
 	if(PROTECTED_MODE && m_CPL)
 		FAULT(FAULT_GP, 0);
+	// if the processor has an internal cache flush it to avoid problems
+	cache_writeback();
 	uint8_t modrm = FETCH();
 	uint8_t cr = (modrm >> 3) & 0x7;
 	uint32_t data = LOAD_RM32(modrm);

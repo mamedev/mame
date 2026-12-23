@@ -16,6 +16,7 @@
  * \- Has CRTC display issues at higher color depths (i.e. 640x480x24 sets 524)
  * - ET4000/W32p (PCI version of above)
  * - ET6000/ET6100
+ * - Virtual Pool: non-functional display when specific driver is used;
  *
  * Notes:
  * - Regular et4k BIOS isn't VBE compliant, fails SDD/VBETEST setups and (at very least) has issues
@@ -345,10 +346,18 @@ void tseng_vga_device::recompute_params()
 
 uint8_t tseng_vga_device::mem_r(offs_t offset)
 {
+	// TODO: actual bank enable mechanism
 	if(svga.rgb8_en || svga.rgb15_en || svga.rgb16_en || svga.rgb24_en)
 	{
+		const u8 bank = svga.bank_r;
 		offset &= 0xffff;
-		return svga_device::mem_linear_r(offset + svga.bank_r * 0x10000);
+
+		if (BIT(vga.sequencer.data[4], 3))
+		{
+			return svga_device::mem_linear_r(offset + bank * 0x10000);
+		}
+
+		return svga_device::unchained_mem_r(offset, bank * 0x40000);
 	}
 
 	return vga_device::mem_r(offset);
@@ -356,10 +365,16 @@ uint8_t tseng_vga_device::mem_r(offs_t offset)
 
 void tseng_vga_device::mem_w(offs_t offset, uint8_t data)
 {
+	// TODO: actual bank enable mechanism
 	if(svga.rgb8_en || svga.rgb15_en || svga.rgb16_en || svga.rgb24_en)
 	{
+		const u8 bank = svga.bank_w;
 		offset &= 0xffff;
-		svga_device::mem_linear_w(offset + svga.bank_w * 0x10000, data);
+
+		if (BIT(vga.sequencer.data[4], 3))
+			svga_device::mem_linear_w(offset + bank * 0x10000, data);
+		else
+			svga_device::unchained_mem_w(offset, bank * 0x40000, data);
 		return;
 	}
 
@@ -507,8 +522,15 @@ uint8_t et4kw32i_vga_device::mem_r(offs_t offset)
 				return space(EXT_REG + 1).read_byte(offset & 0x7fff);
 		}
 
+		const u8 bank = svga.bank_r;
 		offset &= 0xffff;
-		return svga_device::mem_linear_r(offset + svga.bank_r * 0x10000);
+
+		if (BIT(vga.sequencer.data[4], 3))
+		{
+			return svga_device::mem_linear_r(offset + bank * 0x10000);
+		}
+
+		return svga_device::unchained_mem_r(offset, bank * 0x40000);
 	}
 
 	return vga_device::mem_r(offset);
@@ -529,8 +551,16 @@ void et4kw32i_vga_device::mem_w(offs_t offset, uint8_t data)
 			}
 		}
 
+		const u8 bank = svga.bank_w;
 		offset &= 0xffff;
-		svga_device::mem_linear_w(offset + svga.bank_w * 0x10000, data);
+
+		if (BIT(vga.sequencer.data[4], 3))
+		{
+			svga_device::mem_linear_w(offset + bank * 0x10000, data);
+			return;
+		}
+
+		svga_device::unchained_mem_w(offset, bank * 0x40000, data);
 		return;
 	}
 
@@ -721,6 +751,7 @@ void et4kw32p_vga_device::recompute_params()
 	svga.rgb15_en = 0;
 	svga.rgb16_en = 0;
 	svga.rgb24_en = 0;
+	// TODO: should be a single PLL (integrated?)
 	switch(((et4k.aux_ctrl << 1) & 4)|(vga.miscellaneous_output & 0xc)>>2)
 	{
 		case 0:

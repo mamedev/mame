@@ -22,14 +22,23 @@ public:
 	void pgm_022_025_dw3(machine_config &config) ATTR_COLD;
 	void pgm_022_025_killbld(machine_config &config) ATTR_COLD;
 
+protected:
+	virtual void machine_start() override ATTR_COLD;
+
 private:
 	required_device<igs025_device> m_igs025;
 	required_device<igs022_device> m_igs022;
 
+	u8 m_igs022_counter = 0;
+	u8 m_igs025_port2 = 0;
+
 	DECLARE_MACHINE_RESET(killbld);
 	DECLARE_MACHINE_RESET(dw3);
 
-	void igs025_to_igs022_callback();
+	void killbld_igs025_port2_w(u8 data);
+	u8 dw3_igs025_port0_r();
+	u8 dw3_igs025_port1_r();
+	void dw3_igs025_port1_w(u8 data);
 	u8 killbld_source_data_r(u32 region, u8 addr);
 	u8 drgw3_source_data_r(u32 region, u8 addr);
 
@@ -37,6 +46,7 @@ private:
 	void pgm_killbld_decrypt() ATTR_COLD;
 
 	void killbld_mem(address_map &map) ATTR_COLD;
+	void dw3_mem(address_map &map) ATTR_COLD;
 };
 
 INPUT_PORTS_EXTERN( killbld );

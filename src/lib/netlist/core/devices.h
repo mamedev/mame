@@ -31,15 +31,26 @@ namespace netlist::devices
 	{
 		NETLIB_CONSTRUCTOR(mainclock)
 		, m_Q(*this, "Q"), m_freq(*this, "FREQ", nlconst::magic(7159000.0 * 5))
+		, m_offset(*this, "OFFSET", nlconst::zero())
 		{
 			m_inc = netlist_time::from_fp(
 				plib::reciprocal(m_freq() * nlconst::two()));
 		}
 
-		NETLIB_RESETI() { m_Q.net().set_next_scheduled_time(exec().time()); }
+		// OFFSET (s) moves the edges of the clock after a reset: a netlist
+		// can thus put them where the output of a gate chain behind the
+		// clock has them.
+		NETLIB_RESETI()
+		{
+			update_param();
+			m_Q.net().set_next_scheduled_time(exec().time()
+				+ netlist_time::from_fp(m_offset()));
+		}
 
 		NETLIB_UPDATE_PARAMI()
 		{
+			if (m_offset() < nlconst::zero())
+				plib::terminate("mainclock: OFFSET must not be negative\n");
 			m_inc = netlist_time::from_fp(
 				plib::reciprocal(m_freq() * nlconst::two()));
 		}
@@ -49,6 +60,7 @@ namespace netlist::devices
 		netlist_time   m_inc; // NOLINT: needed in core
 	private:
 		param_fp_t m_freq;
+		param_fp_t m_offset;
 	};
 
 	// -----------------------------------------------------------------------------

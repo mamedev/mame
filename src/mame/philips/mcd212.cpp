@@ -336,7 +336,7 @@ bool mcd212_device::process_ica_command(uint32_t &addr)
 
 	uint32_t cmd = ica[addr++] << 16;
 	cmd |= ica[addr++];
-	
+
 	const uint8_t op = cmd >> 24;
 	if ((op >> 4) < 7)
 		LOGMASKED(LOG_ICA, "%08x: %08x: ICA %d: %s: %06x\n", (addr - 2) * 2 + Path * 0x200000, cmd, Path, s_ica_names[op >> 4], cmd & 0x003fffff);
@@ -669,7 +669,7 @@ void mcd212_device::process_vsr(uint32_t *pixels, bool *transparent)
 	{
 		std::fill_n(transparent, width, tp_always);
 	}
-	
+
 	set_vsr<Path>(vsr);
 	set_vsr<!Path>(vsr2);
 }

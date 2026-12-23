@@ -30,11 +30,11 @@ TODO:
 - An accurate way to dump the SM511/SM512 melody ROM electronically now exists.
   For the ones that weren't decapped or re-dumped with it, they were read by
   playing back all melody data and reconstructing it to ROM. Visual(decap)
-  verification, or a re-dump with the new method, is wanted for: bassmate,
-  gnw_bfightn, gnw_bjack, gnw_bsweep, gnw_dkcirc, gnw_dkhockey, gnw_dkjrp,
-  gnw_dkong3, gnw_gcliff, gnw_mariocmt, gnw_mariocmta, gnw_mariotj, gnw_mbaway,
-  gnw_mmousep, gnw_pinball, gnw_popeyep, gnw_sbuster, gnw_snoopyp, trtreisl,
-  trspacadv, vesarif, uchitari
+  verification, or a re-dump with the new method, is wanted for: gnw_bfightn,
+  gnw_bsweep, gnw_dkcirc, gnw_dkhockey, gnw_dkjrp, gnw_dkong3, gnw_gcliff,
+  gnw_mariocmt, gnw_mariocmta, gnw_mariotj, gnw_mbaway, gnw_mmousep,
+  gnw_pinball, gnw_popeyep, gnw_sbuster, gnw_snoopyp, trtreisl, trspacadv,
+  vesarif, uchitari
 
 ================================================================================
 
@@ -2553,7 +2553,7 @@ ROM_START( gnw_bjack )
 	ROM_LOAD( "bj-60.program", 0x0000, 0x1000, CRC(8e74f633) SHA1(54b0f65ee716d2820a9ed9c743755d2a2d99ce4d) )
 
 	ROM_REGION( 0x100, "maincpu:melody", 0 )
-	ROM_LOAD( "bj-60.melody", 0x000, 0x100, BAD_DUMP CRC(2619224e) SHA1(b65dc590b6eb1de793e980af236ccf8360b3cfee) ) // decap needed for verification
+	ROM_LOAD( "bj-60.melody", 0x000, 0x100, CRC(9f6482ab) SHA1(44d630902e2666c23208f0fd4887262adec9e659) )
 
 	ROM_REGION( 75366, "screen_top", 0)
 	ROM_LOAD( "gnw_bjack_top.svg", 0, 75366, CRC(d36fb4e4) SHA1(7f2a0256d78eb01e757208ead0fd52ee63ce8efa) )
@@ -4524,7 +4524,7 @@ ROM_START( bassmate )
 	ROM_LOAD( "bm-501.program", 0x0000, 0x1000, CRC(9bdd0501) SHA1(986b3b84184a987ae383c325700df21d8915f0e2) )
 
 	ROM_REGION( 0x100, "maincpu:melody", 0 )
-	ROM_LOAD( "bm-501.melody", 0x000, 0x100, BAD_DUMP CRC(fbe15600) SHA1(8be64792fffe5b8913a55b9b2624dd57dc238be7) ) // decap needed for verification
+	ROM_LOAD( "bm-501.melody", 0x000, 0x100, CRC(fbe15600) SHA1(8be64792fffe5b8913a55b9b2624dd57dc238be7) )
 
 	ROM_REGION( 42305, "screen_top", 0)
 	ROM_LOAD( "bassmate_top.svg", 0, 42305, CRC(0cc056fe) SHA1(4d0e5b115adf513f5b3148ca7e39e0acbafd925c) )

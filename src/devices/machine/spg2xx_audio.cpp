@@ -1194,6 +1194,7 @@ bool spg2xx_audio_device::fetch_sample(const uint32_t channel)
 			{
 				LOGMASKED(LOG_SAMPLES, "16-bit PCM stopped after %d samples\n", m_sample_count[channel]);
 				m_sample_count[channel] = 0;
+				m_audio_ctrl_regs[AUDIO_CHANNEL_STOP] |= (1 << channel);
 				stop_channel(channel);
 				return false;
 			}

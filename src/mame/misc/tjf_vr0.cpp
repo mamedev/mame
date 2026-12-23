@@ -150,6 +150,54 @@ has "author=zhangchunleiTJF" in it):
   depending on bit 3 of I/O device register 0x94 (0 selects the game), and
   jumps there
 
+=============================================================================
+
+baibianss:
+
+TJF 百变双扣特别版 sticker on a board with an ADC Amazon-LF, a 28F160BJD flash
+(rom) and two 16MB graphics ROMs (cgrom2, cgrom3).
+
+- rom: the address lines A8 and A9 are swapped, then A10-A15 are inverted.
+  The boot stub copies 0x4ec4 blocks of 27 words from 0x2ce to 0x02080000,
+  unscrambling them like the medal games, and jumps there (99% of the CALLs
+  in the result land on a PUSH, so the scrambling is right for the whole
+  program)
+- cgrom2 is seen at 0x05000000: the program copies 0x1a000 bytes from
+  0x05500000 and 0x39000 from 0x0551a000 to the texture RAM, and cgrom2 has
+  an 0xff filled gap right before 0x500000. cgrom3 is assumed to be at
+  0x06000000 (not verified)
+- cgrom2 and cgrom3 have the address scrambling of the flash of the other
+  TJF games (A10 <-> A13, A11 <-> A12), with A10, A11 and A14 inverted.
+  Verified for cgrom2: with this, 7134 of the 9245 16-byte blocks it shares
+  with the baibians flash are at the same offset (+0x80000) in baibians.
+  cgrom3 is mostly empty, so its scrambling is assumed to be the same
+- cgrom2 0x500000-0x552fff is a raw image of the start of the texture RAM,
+  followed by data the program unpacks to the texture RAM from 0x03873000
+  (0x02080132: a count of runs, then for each run a dword count of literal
+  dwords, or 0 and a count of zero dwords; the offsets of the data are in a
+  table at 0x022025c8)
+- part of the cgrom2 data is still wrong. The SYSTEM CHECK texture
+  (0x501e00, 256x32, 8bpp) is clean except its first ~60 columns and its
+  last 12 rows. Many of the palettes in 0x500000-0x552fff have 0x04, 0x80 or
+  0x81 in their top bytes, where 0 is expected, and so do the first words
+  of the packed data at 0x89b318. No address line between A3 and A21
+  separates the bad 8-byte groups from the good ones, while 0-0x3fffff
+  (probably the samples, it matches the baibians flash), some palettes and
+  the data the warning screen is made from are right, so it may be a bad
+  dump (not verified)
+- because of this the unpacker gets a count of 0x04080e0c literal dwords
+  and keeps copying over the texture RAM, the frame buffer and beyond: the
+  game is stuck on the screen after the warning one (all the PC samples
+  taken between 20 and 40 seconds are in the copy loop)
+- the I/O device uses other command words (see baibianss_io_device). As in
+  the medal games, a FS8806 is on PIO 12-15: the program takes its key from
+  0xc0 of the I/O device memory and reads 8 bytes at 0x20 of its EEPROM
+  (0x020fc780). The two dwords read have to be the ones at 0xd8 and 0xf4 of
+  the I/O device memory, multiplied by 0x81 plus 0x3b, and the 16 dwords at
+  0x80 have to match constants in the program, else the main loop returns
+  and the program restarts (0x0208c3d6). The default contents are generated
+  to pass these checks. There is no serial security memory access
+
 
     TODO:
     - Dump the second stage loader the external device sends to the boot stub
@@ -167,6 +215,8 @@ has "author=zhangchunleiTJF" in it):
       and key
     - ddzzcs: I/O device (other block storage magic words and commands, the programs check
       data in the block storage), register 0x94, inputs, what is on the PIO, video clock
+    - baibianss: wrong cgrom2 data (redump?), I/O device commands 0000, 0004, 0006, 0008
+      and 000c, FS8806 EEPROM and key, inputs, video clock
 
 ****************************************************************************/
 
@@ -787,6 +837,9 @@ public:
 	virtual void write(offs_t offset, u8 data) override;
 
 protected:
+	medal_io_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock,
+			u16 read_cmd, u16 write_cmd);
+
 	virtual void device_start() override ATTR_COLD;
 
 	virtual void nvram_default() override;
@@ -809,7 +862,13 @@ private:
 DEFINE_DEVICE_TYPE_PRIVATE(MEDAL_IO, medal_io_device, medal_io_device, "medal_io", "Medal I/O device")
 
 medal_io_device::medal_io_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
-	tjf_io_device(mconfig, MEDAL_IO, tag, owner, clock, 0x000b, 0x7514, 0x000a, 0x3728),
+	medal_io_device(mconfig, MEDAL_IO, tag, owner, clock, 0x000b, 0x000a)
+{
+}
+
+medal_io_device::medal_io_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock,
+		u16 read_cmd, u16 write_cmd) :
+	tjf_io_device(mconfig, type, tag, owner, clock, read_cmd, 0x7514, write_cmd, 0x3728),
 	m_default(*this, DEVICE_SELF),
 	m_zone_addr(0)
 {
@@ -925,6 +984,31 @@ void medal_io_device::write(offs_t offset, u8 data)
 }
 
 
+/***************************************************************************
+
+    I/O device of baibianss
+
+    Same as the medal one, but the block storage commands are 0007 (read)
+    and 0009 (write), with the same magic words. The program also sends
+    0004, 0006, 0008 <word> <word>, 0000 <word> and 000c (followed by one
+    received word, then 0xff more), not emulated (TODO)
+
+***************************************************************************/
+
+class baibianss_io_device : public medal_io_device
+{
+public:
+	baibianss_io_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
+};
+
+DEFINE_DEVICE_TYPE_PRIVATE(BAIBIANSP_IO, baibianss_io_device, baibianss_io_device, "baibianss_io", "TJF I/O device (baibianss)")
+
+baibianss_io_device::baibianss_io_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
+	medal_io_device(mconfig, BAIBIANSP_IO, tag, owner, clock, 0x0007, 0x0009)
+{
+}
+
+
 class tjf_state : public driver_device
 {
 public:
@@ -963,6 +1047,8 @@ protected:
 
 	void tjf_common(machine_config &config) ATTR_COLD;
 
+	static void descramble_flash(u8 *dst, u8 const *src, u32 len, u16 addrxor) ATTR_COLD;
+
 	void main_map(address_map &map) ATTR_COLD;
 
 	template <unsigned Player> u8 player_r(offs_t offset);
@@ -981,7 +1067,6 @@ private:
 	u32 m_hle_restart[2] = { };
 	memory_passthrough_handler m_restart_tap;
 
-	static void descramble_flash(u8 *dst, u8 const *src, u32 len, u16 addrxor) ATTR_COLD;
 	static void unscramble_program(u8 *buf, u32 start, u32 end) ATTR_COLD;
 	void decrypt(u16 addrxor, u32 prog_start, u32 prog_end, u32 prog_base) ATTR_COLD;
 
@@ -998,10 +1083,12 @@ public:
 
 	void medal(machine_config &config) ATTR_COLD;
 	void ddzzcs(machine_config &config) ATTR_COLD;
+	void baibianss(machine_config &config) ATTR_COLD;
 
 	void init_xbnz() ATTR_COLD;
 	void init_hzniqiu() ATTR_COLD;
 	void init_ddzzcs() ATTR_COLD;
+	void init_baibianss() ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -1024,6 +1111,7 @@ private:
 
 	void medal_map(address_map &map) ATTR_COLD;
 	void ddzzcs_map(address_map &map) ATTR_COLD;
+	void baibianss_map(address_map &map) ATTR_COLD;
 };
 
 
@@ -1164,6 +1252,14 @@ void tjf_medal_state::ddzzcs_map(address_map &map)
 	medal_map(map);
 
 	map(0x08000000, 0x0fffffff).rom().region("rom4", 0);
+}
+
+void tjf_medal_state::baibianss_map(address_map &map)
+{
+	medal_map(map);
+
+	map(0x05000000, 0x05ffffff).rom().region("assets", 0);         // cgrom2
+	map(0x06000000, 0x06ffffff).rom().region("assets", 0x1000000); // cgrom3
 }
 
 
@@ -1334,6 +1430,23 @@ void tjf_medal_state::ddzzcs(machine_config &config)
 	m_vr0soc->set_external_vclk(14.318181_MHz_XTAL * 2); // TODO: verify, the programs select the external video clock
 }
 
+void tjf_medal_state::baibianss(machine_config &config)
+{
+	BAIBIANSP_IO(config, m_io);
+
+	tjf_common(config);
+
+	m_io->in_callback<1>().set_ioport("SYS");
+	m_io->in_callback<2>().set(FUNC(tjf_medal_state::player_r<1>));
+
+	m_maincpu->set_addrmap(AS_PROGRAM, &tjf_medal_state::baibianss_map);
+
+	// the program takes the key from 0xc0 of the I/O device memory, erased in the default contents
+	FS8806(config, m_fs8806).set_key(0xffffffff'ffffffffU);
+
+	m_vr0soc->set_external_vclk(14.318181_MHz_XTAL * 2); // TODO: verify, the program selects the external video clock
+}
+
 
 /*
     Generated files, not dumps:
@@ -1343,6 +1456,9 @@ void tjf_medal_state::ddzzcs(machine_config &config)
       default), the configuration zone (0xc0-0xff) is unknown.
     - zones.bin: memory of the xbnz I/O device. Only the 16 dwords at 0x00 are known, as the constants
       the program checks them against; the rest is left erased.
+    - baibianss zones.bin: memory of the I/O device. The 16 dwords at 0x80 are the constants the program
+      checks them against, the dwords at 0xd8 and 0xf4 are computed to match the erased FS8806 EEPROM
+      (see the notes at the top); the rest is left erased.
     - nvram.bin: crzclass and cjmx check 0x20071030 at 0x01501f80, outside the area the program clears
       on first boot; nothing in the program writes it (only an unreferenced routine does, with garbage).
 */
@@ -1417,6 +1533,21 @@ ROM_START( baibians )
 
 	ROM_REGION( 0x100, "cryptomem", 0 )
 	ROM_LOAD( "at88sc153.bin", 0x000, 0x100, BAD_DUMP CRC(456e82cf) SHA1(f16b213bb45894cfabab570e9c69fd42281f2551) ) // AI-generated
+ROM_END
+
+// 百变双扣特别版 (Bǎibiàn Shuāngkòu Tèbiébǎn) (Baibian Shuangkou Special Edition)
+ROM_START( baibianss )
+	ROM_REGION32_LE( 0x1000000, "ipl", ROMREGION_ERASEFF )
+
+	ROM_REGION32_LE( 0x2000000, "assets", ROMREGION_ERASEFF )
+
+	ROM_REGION( 0x2200000, "enc_data", 0 )
+	ROM_LOAD( "rom",    0x0000000, 0x0200000, CRC(77fb53a3) SHA1(3e92b9165ab0d3988332c1a3d9703ba1f6ee686b) ) // 28F160BJD
+	ROM_LOAD( "cgrom2", 0x0200000, 0x1000000, CRC(dd485342) SHA1(d80e45f62764110bac46d54cbab9d64b76df7ec2) )
+	ROM_LOAD( "cgrom3", 0x1200000, 0x1000000, CRC(55fdf0a7) SHA1(814366b604365c94bf189797b7d20b6a480d325e) )
+
+	ROM_REGION( 0x100, "io", 0 )
+	ROM_LOAD( "zones.bin", 0x000, 0x100, BAD_DUMP CRC(52519c48) SHA1(70ee8b3b8be89cbb649395542427936e75efe117) ) // AI-generated
 ROM_END
 
 // 超级明星 · 两副牌斗地主 (Chāojí Míngxīng · Liǎng Fù Pái Dòu Dìzhǔ) (Super Star · Two-Deck Dou Dizhu)
@@ -1544,6 +1675,22 @@ void tjf_state::init_cjmx()
 	decrypt(0xcf00, 0x446, 0x80000, 0x02080000);
 }
 
+void tjf_medal_state::init_baibianss()
+{
+	// rom: A8 <-> A9, then A10-A15 inverted; the boot stub copies and unscrambles the program by itself
+	u8 *const ipl = memregion("ipl")->base();
+	for (u32 i = 0; i < 0x200000; i++)
+		ipl[BYTE4_XOR_LE(i)] = m_encdata[(i & ~0xffff) | (bitswap<16>(i, 15,14,13,12,11,10, 8,9, 7,6,5,4,3,2,1,0) ^ 0xfc00)];
+
+	// cgrom2, cgrom3: the same address scrambling as the flash of the other TJF games
+	std::vector<u8> buf(0x2000000);
+	descramble_flash(&buf[0], &m_encdata[0x200000], 0x2000000, 0x4c00);
+
+	u8 *const assets = memregion("assets")->base();
+	for (u32 i = 0; i < 0x2000000; i++)
+		assets[BYTE4_XOR_LE(i)] = buf[i];
+}
+
 void tjf_state::init_btlfront()
 {
 	// rom5: boot stub and program
@@ -1615,12 +1762,13 @@ void tjf_medal_state::init_ddzzcs()
 } // anonymous namespace
 
 
-GAME( 200?, kxddz,    0, kxddz,    tjf,      tjf_state,       init_kxddz,    ROT0, "TJF", "Kaixin Dou Dizhu",      MACHINE_IMPERFECT_CONTROLS | MACHINE_IMPERFECT_SOUND | MACHINE_NOT_WORKING )
-GAME( 200?, crzclass, 0, tjf,      tjf,      tjf_state,       init_crzclass, ROT0, "TJF", "Chaoji Fengdou",        MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
-GAME( 200?, baibians, 0, tjf,      tjf,      tjf_state,       init_baibians, ROT0, "TJF", "Baibian Shuangkou",     MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
-GAME( 200?, cjmx,     0, tjf,      tjf,      tjf_state,       init_cjmx,     ROT0, "TJF", "Chaoji Mingxing",       MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
-GAME( 2005, btlfront, 0, btlfront, btlfront, tjf_state,       init_btlfront, ROT0, "TJF", "BattleFront (V133F)",   MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
+GAME( 200?, kxddz,     0,        kxddz,     tjf,      tjf_state,       init_kxddz,     ROT0, "TJF", "Kaixin Dou Dizhu",           MACHINE_IMPERFECT_CONTROLS | MACHINE_IMPERFECT_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, crzclass,  0,        tjf,       tjf,      tjf_state,       init_crzclass,  ROT0, "TJF", "Chaoji Fengdou",             MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
+GAME( 200?, baibians,  0,        tjf,       tjf,      tjf_state,       init_baibians,  ROT0, "TJF", "Baibian Shuangkou",          MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
+GAME( 200?, baibianss, baibians, baibianss, tjf,      tjf_medal_state, init_baibianss, ROT0, "TJF", "Baibian Shuangkou Tebieban", MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
+GAME( 200?, cjmx,      0,        tjf,       tjf,      tjf_state,       init_cjmx,      ROT0, "TJF", "Chaoji Mingxing",            MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
+GAME( 2005, btlfront,  0,        btlfront,  btlfront, tjf_state,       init_btlfront,  ROT0, "TJF", "BattleFront (V133F)",        MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
 
-GAME( 200?, xbnz,     0, medal,    medal,    tjf_medal_state, init_xbnz,     ROT0, "TJF", "Xibu Niuzai",           MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
-GAME( 200?, hzniqiu,  0, medal,    medal,    tjf_medal_state, init_hzniqiu,  ROT0, "TJF", "Huozhuo Niqiu",         MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
-GAME( 200?, ddzzcs,   0, ddzzcs,   medal,    tjf_medal_state, init_ddzzcs,   ROT0, "TJF", "Dou Dizhu Zhi Caishen", MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
+GAME( 200?, xbnz,      0,        medal,     medal,    tjf_medal_state, init_xbnz,      ROT0, "TJF", "Xibu Niuzai",                MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
+GAME( 200?, hzniqiu,   0,        medal,     medal,    tjf_medal_state, init_hzniqiu,   ROT0, "TJF", "Huozhuo Niqiu",              MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )
+GAME( 200?, ddzzcs,    0,        ddzzcs,    medal,    tjf_medal_state, init_ddzzcs,    ROT0, "TJF", "Dou Dizhu Zhi Caishen",      MACHINE_IMPERFECT_CONTROLS | MACHINE_NOT_WORKING )

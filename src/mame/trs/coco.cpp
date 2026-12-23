@@ -17,7 +17,7 @@
         - Kevin K. Darlings GIME reference
                     (http://www.cris.com/~Alxevans/gime.txt)
         - Sock Masters's GIME register reference
-        			(https://www.6809.org.uk/twilight/sock/gime.html)
+                    (https://www.6809.org.uk/twilight/sock/gime.html)
                     (http://www.axess.com/twilight/sock/gime.html)
         - Robert Gault's FAQ
                     (https://web.archive.org/web/http://home.att.net/~robert.gault/Coco/FAQ/FAQ_main.htm)
@@ -285,7 +285,7 @@ void coco_state::floating_space_write(offs_t offset, uint8_t data)
 /***************************************************************************
   PIA0 ($FF00-$FF1F) (Chip U8)
 
-  PIA0 PA7  	- Joystick comparator read
+  PIA0 PA7      - Joystick comparator read
   PIA0 PA0-PA6  - Keyboard read
   PIA0 PB0-PB7  - Keyboard write
   PIA0 CA1      - MC6847 HS (Horizontal Sync)

@@ -190,6 +190,7 @@ void astrocde_home_state::astrocde(machine_config &config)
 {
 	/* basic machine hardware */
 	Z80(config, m_maincpu, ASTROCADE_CLOCK/4); /* 1.789 MHz */
+	m_maincpu->set_irq_acknowledge_callback(FUNC(astrocde_state::cpu_acknowledge_irq));
 	m_maincpu->set_addrmap(AS_PROGRAM, &astrocde_home_state::astrocade_mem);
 	m_maincpu->set_addrmap(AS_IO, &astrocde_home_state::astrocade_io);
 

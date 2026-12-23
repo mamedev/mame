@@ -4,37 +4,37 @@
 
     ICT Mini Chief MC-20 Floppy/Hard Disk Drive
 
-	Commodore 1571 floppy disk drive with an internal WD1002A-WX1
-	hard disk controller and a Seagate ST225 hard disk partitioned into
-	120 volumes of 170KB each to match the capacity of a 1541 floppy.
+    Commodore 1571 floppy disk drive with an internal WD1002A-WX1
+    hard disk controller and a Seagate ST225 hard disk partitioned into
+    120 volumes of 170KB each to match the capacity of a 1541 floppy.
 
 **********************************************************************/
 
 /*
 
-	Select floppy
-	-------------
-	OPEN15,8,15,"H0":CLOSE15
+    Select floppy
+    -------------
+    OPEN15,8,15,"H0":CLOSE15
 
-	Select hard disk partition
-	--------------------------
-	OPEN15,8,15,"H1":CLOSE15
-	...
-	OPEN15,8,15,"H120":CLOSE15
+    Select hard disk partition
+    --------------------------
+    OPEN15,8,15,"H1":CLOSE15
+    ...
+    OPEN15,8,15,"H120":CLOSE15
 
-	Other commands
-	---------------
-	HCH 	full disk copy from floppy to hard disk
-	HCHB 	BAM copy from floppy to hard disk
-	HCF 	copy full disk from hard drive to floppy
-	HI 		update the autosave table in chain mode
-	HP 		park drive head for transport
-	HM0		disable mode function (disables chain)
-	HM1		chain mode (turns chain on)
-	HM2 	source/destination mode (used for copy programs)
-	HM3	    redirect anchor (used to boot protected software)
-	HM4	    initialize chain (used to create a chain)
-	HM5     CP/M mode (H2=A:, H3=B:, H4=C:, H5=D:)
+    Other commands
+    ---------------
+    HCH     full disk copy from floppy to hard disk
+    HCHB    BAM copy from floppy to hard disk
+    HCF     copy full disk from hard drive to floppy
+    HI      update the autosave table in chain mode
+    HP      park drive head for transport
+    HM0     disable mode function (disables chain)
+    HM1     chain mode (turns chain on)
+    HM2     source/destination mode (used for copy programs)
+    HM3     redirect anchor (used to boot protected software)
+    HM4     initialize chain (used to create a chain)
+    HM5     CP/M mode (H2=A:, H3=B:, H4=C:, H5=D:)
 
 */
 
@@ -111,7 +111,7 @@ void mini_chief_device::cia_pb_w(uint8_t data)
 void mini_chief_device::mini_chief_mem(address_map &map)
 {
 	c1571_mem(map);
-	
+
 	map(0x4000, 0x400f).mirror(0xff0).rw(m_cia, FUNC(mos6526_device::read), FUNC(mos6526_device::write));
 	map(0x5000, 0x5fff).mirror(0x2000).ram();
 	map(0x6000, 0x6fff).ram();

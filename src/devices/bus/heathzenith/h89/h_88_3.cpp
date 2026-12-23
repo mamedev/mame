@@ -22,7 +22,7 @@ namespace {
 class h_88_3_device : public device_t, public device_h89bus_right_card_interface
 {
 public:
-	h_88_3_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = XTAL(1'843'200).value());
+	h_88_3_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
 
 protected:
 	h_88_3_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock);
@@ -66,10 +66,10 @@ private:
 class ha_88_3_device : public h_88_3_device
 {
 public:
-	ha_88_3_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = XTAL(1'843'200).value());
+	ha_88_3_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
 
 protected:
-	virtual ioport_constructor device_input_ports() const override;
+	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
 };
 
 h_88_3_device::h_88_3_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
@@ -96,6 +96,12 @@ h_88_3_device::h_88_3_device(const machine_config &mconfig, device_type type, co
 void h_88_3_device::device_start()
 {
 	m_installed = false;
+
+	// the card has no crystal, the 8250s run from the serial port clock on the bus
+	u32 const serial_clock = h89bus().serial_clock();
+	m_lp->set_clock(serial_clock);
+	m_aux->set_clock(serial_clock);
+	m_modem->set_clock(serial_clock);
 
 	save_item(NAME(m_installed));
 	save_item(NAME(m_lp_intr));
@@ -248,7 +254,7 @@ void h_88_3_device::modem_int(int data)
 void h_88_3_device::device_add_mconfig(machine_config &config)
 {
 	// LP DCE 0xE0-0xE7 (340 - 347 octal)
-	INS8250(config, m_lp, m_clock);
+	INS8250(config, m_lp);
 	m_lp->out_tx_callback().set("dce1", FUNC(rs232_port_device::write_txd));
 	m_lp->out_dtr_callback().set("dce1", FUNC(rs232_port_device::write_dtr));
 	m_lp->out_rts_callback().set("dce1", FUNC(rs232_port_device::write_rts));
@@ -263,7 +269,7 @@ void h_88_3_device::device_add_mconfig(machine_config &config)
 
 
 	// AUX DCE 0xD0-0xD7 (320 - 327 octal)
-	INS8250(config, m_aux, m_clock);
+	INS8250(config, m_aux);
 	m_aux->out_tx_callback().set("dce2", FUNC(rs232_port_device::write_txd));
 	m_aux->out_dtr_callback().set("dce2", FUNC(rs232_port_device::write_dtr));
 	m_aux->out_rts_callback().set("dce2", FUNC(rs232_port_device::write_rts));
@@ -277,8 +283,8 @@ void h_88_3_device::device_add_mconfig(machine_config &config)
 	dce2.ri_handler().set(m_aux, FUNC(ins8250_device::ri_w));
 
 
-	// Modem DTE 0xD7-0xDF (330 - 337 octal)
-	INS8250(config, m_modem, m_clock);
+	// Modem DTE 0xD8-0xDF (330 - 337 octal)
+	INS8250(config, m_modem);
 	m_modem->out_tx_callback().set("dte", FUNC(rs232_port_device::write_txd));
 	m_modem->out_dtr_callback().set("dte", FUNC(rs232_port_device::write_dtr));
 	m_modem->out_rts_callback().set("dte", FUNC(rs232_port_device::write_rts));
@@ -355,5 +361,5 @@ ha_88_3_device::ha_88_3_device(const machine_config &mconfig, const char *tag, d
 
 }   // anonymous namespace
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_H_88_3,  device_h89bus_right_card_interface, h_88_3_device,  "h89h_88_3",  "Heath H-88-3 3-port Serial Board");
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_HA_88_3, device_h89bus_right_card_interface, ha_88_3_device, "h89ha_88_3", "Heath HA-88-3 3-port Serial Board");
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_H_88_3,  device_h89bus_right_card_interface, h_88_3_device,  "h89h_88_3",  "Heath H-88-3 3-port Serial Board")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_HA_88_3, device_h89bus_right_card_interface, ha_88_3_device, "h89ha_88_3", "Heath HA-88-3 3-port Serial Board")

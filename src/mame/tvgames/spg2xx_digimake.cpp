@@ -2,7 +2,6 @@
 // copyright-holders:Ryan Holtz, David Haywood
 
 // Digi Makeover - this uses a camera and touchpad, both currently unsupported
-//  - why do we need a hack to boot?
 
 #include "emu.h"
 #include "spg2xx.h"
@@ -205,13 +204,6 @@ void spg2xx_game_digimake_state::portc_w(offs_t offset, uint16_t data, uint16_t 
 		(mem_mask & 0x0004) ? ((data & 0x0004) ? '1' : '0') : 'x',
 		(mem_mask & 0x0002) ? ((data & 0x0002) ? '1' : '0') : 'x',
 		(mem_mask & 0x0001) ? ((data & 0x0001) ? '1' : '0') : 'x');
-
-	// HACK! force vbl interrupt to be on, I'm guessing some check is failing causing it to remain off otherwise?
-	if (m_maincpu->pc() == 0xaf5a)
-	{
-		address_space& mem = m_maincpu->space(AS_PROGRAM);
-		mem.write_word(0x2862, 0x0003);
-	}
 }
 
 ROM_START( rad_digi )

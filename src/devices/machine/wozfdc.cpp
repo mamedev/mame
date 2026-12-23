@@ -59,7 +59,9 @@ void wozfdc_device::device_add_mconfig(machine_config &config)
 wozfdc_device::wozfdc_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock) :
 	device_t(mconfig, type, tag, owner, clock),
 	m_rom_p6(*this, DISKII_P6_REGION),
-	m_phaselatch(*this, "phaselatch")
+	m_phaselatch(*this, "phaselatch"),
+	m_q3_count(*this),
+	m_q3_time(*this)
 {
 }
 
@@ -79,6 +81,9 @@ appleiii_fdc_device::appleiii_fdc_device(const machine_config &mconfig, const ch
 
 void wozfdc_device::device_start()
 {
+	m_q3_count.resolve();
+	m_q3_time.resolve();
+
 	timer = timer_alloc(FUNC(wozfdc_device::generic_tick), this);
 	delay_timer = timer_alloc(FUNC(wozfdc_device::delayed_tick), this);
 
@@ -334,6 +339,10 @@ void wozfdc_device::control(int offset)
 
 uint64_t wozfdc_device::time_to_cycles(const attotime &tm)
 {
+	// A host whose Q3 is not a steady clock counts it for us
+	if(!m_q3_count.isnull())
+		return m_q3_count(tm);
+
 	// Clock is falling edges of the ~2Mhz clock
 	// The 1021800 must be the controlling 6502's speed
 
@@ -344,6 +353,10 @@ uint64_t wozfdc_device::time_to_cycles(const attotime &tm)
 
 attotime wozfdc_device::cycles_to_time(uint64_t cycles)
 {
+	// The step after that many cycles runs on the next clock
+	if(!m_q3_time.isnull())
+		return m_q3_time(cycles+1);
+
 	return attotime::from_ticks(cycles*2+1, clock()*2);
 }
 

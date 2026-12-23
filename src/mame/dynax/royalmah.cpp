@@ -4849,6 +4849,20 @@ ROM_START( seljan ) // Z80A + HD46505SP + AY891X (a sticker covers the chip type
 	ROM_LOAD( "82s123_1",  0x0000, 0x0020, CRC(f1df0310) SHA1(cc7dd39a0aa10b57039143e587eee02cf5dd2e5c) )
 ROM_END
 
+ROM_START( schange ) // base PCB + JEM4012 sub board with Z80, ROM 7, XTAL, bank of 8 switches and logic
+	ROM_REGION( 0x10000, "maincpu", 0 )
+	ROM_LOAD( "sc1.p1", 0x0000, 0x1000, CRC(4996aafd) SHA1(66d35343a375c036c15463cd852ad0502b412c68) )
+	ROM_LOAD( "sc2.p2", 0x1000, 0x1000, CRC(fe7fd746) SHA1(53fd8855dca7bed41a07d85d025f1db455723be9) )
+	ROM_LOAD( "sc3.p3", 0x2000, 0x1000, CRC(a1b34632) SHA1(b64a0495e830db428cc64f2de51fb460868fc26c) )
+	ROM_LOAD( "sc4.p4", 0x3000, 0x1000, CRC(0813f5d3) SHA1(77efd3dc6395246edb9ce1ea86f946cbac1d82f3) )
+	ROM_LOAD( "sc5.p5", 0x4000, 0x1000, CRC(0d62a0b5) SHA1(8bd3878f998da05bf71c1e60d51818ef08a952fd) )
+	ROM_LOAD( "sc6.p6", 0x5000, 0x1000, CRC(8a1becd1) SHA1(36dd06ecc6e89b52d273f619fa59b101faccfe13) )
+	ROM_LOAD( "sc7.c9", 0x8000, 0x2000, CRC(fa0bd8a9) SHA1(66d63980e0085f2993d6f4909911587f5e2fd90e) ) // on sub board
+
+	ROM_REGION( 0x20, "proms", 0 )
+	ROM_LOAD( "n82s123n.6k", 0x00, 0x20, CRC(f1df0310) SHA1(cc7dd39a0aa10b57039143e587eee02cf5dd2e5c) ) // same as seljan
+ROM_END
+
 /****************************************************************************
 
 Ippatsu Gyakuten
@@ -6770,6 +6784,7 @@ GAME( 1981?, openmj,      royalmj,  royalmah, royalmah,   royalmah_state,       
 GAME( 1982,  royalmah,    royalmj,  royalmah, royalmah,   royalmah_state,         empty_init,    ROT0,   "bootleg",                    "Royal Mahjong (Falcon bootleg, v1.01)", 0 )
 GAME( 1984?, chalgirl,    0,        chalgirl, royalmah,   royalmah_prgbank_state, init_chalgirl, ROT0,   "bootleg",                    "Challenge Girl (Falcon bootleg)", MACHINE_WRONG_COLORS | MACHINE_NOT_WORKING ) // verify ROM loading / banking, bad girl colors
 GAME( 1983,  seljan,      0,        seljan,   seljan,     royalmah_state,         empty_init,    ROT0,   "Jem / Dyna Corp",            "Sel-Jan (Japan)",                       0 )
+GAME( 1985,  schange,     0,        ippatsu,  ippatsu,    royalmah_state,         empty_init,    ROT0,   "Jem / Dyna Corp",            "Select Change (Japan)",                 MACHINE_NOT_WORKING ) // needs inputs / DIPs check
 GAME( 1983,  dblbet,      royalmj,  janyoup2, janyoup2,   royalmah_state,         empty_init,    ROT0,   "bootleg",                    "Double Bet (bootleg of Janyou Part 1, set 1)", 0 )
 GAME( 1983,  dblbeta,     royalmj,  janyoup2, janyoup2,   royalmah_state,         empty_init,    ROT0,   "bootleg",                    "Double Bet (bootleg of Janyou Part 1, set 2)", 0 )
 GAME( 1983,  ndblbet,     royalmj,  ndblbet,  janyoup2,   royalmah_state,         empty_init,    ROT0,   "bootleg (PS / Met)",         "New Double Bet Mojhong (ver 3.6)",      0 ) // sic

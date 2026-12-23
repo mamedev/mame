@@ -132,7 +132,7 @@ protected:
 
 	uint32_t m_secptr;       // byte position within m_secbuf / the init-data / cdb collection
 	int m_chunk_sectors;     // sectors covered by the WD1010 command currently in flight (1 for
-	                         // everything but a native multi-sector READ/VERIFY burst)
+							 // everything but a native multi-sector READ/VERIFY burst)
 	bool m_din_sense;        // PHASE_DATA_IN source: sense data (true) or m_secbuf (false)
 	uint32_t m_din_len;
 

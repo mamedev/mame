@@ -18,6 +18,7 @@ public:
 
 	virtual uint8_t mem_r(offs_t offset) override;
 	virtual void mem_w(offs_t offset, uint8_t data) override;
+
 protected:
 	pvga1a_vga_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
 
@@ -27,6 +28,8 @@ protected:
 
 	u8 m_video_select = 0;
 	u8 m_crtc_lock = 0;
+	u16 m_pr0a, m_pr0b;
+
 private:
 	virtual u8 gc_data_r(offs_t offset) override;
 	virtual void gc_data_w(offs_t offset, u8 data) override;
@@ -164,6 +167,10 @@ protected:
 	virtual u16 line_compare_mask() override;
 
 	virtual u8 id_r(offs_t offset);
+
+	u8 video_memory_mapping_r();
+	virtual void video_memory_mapping_w(offs_t offset, u8 data);
+	u8 m_pr34 = 0;
 private:
 	u8 vert_timing_overflow_r(offs_t offset);
 	void vert_timing_overflow_w(offs_t offset, u8 data);
@@ -212,6 +219,7 @@ protected:
 	wd90c33_vga_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
 
 	virtual u8 id_r(offs_t offset) override;
+	virtual void video_memory_mapping_w(offs_t offset, u8 data) override;
 };
 
 DECLARE_DEVICE_TYPE(PVGA1A, pvga1a_vga_device)

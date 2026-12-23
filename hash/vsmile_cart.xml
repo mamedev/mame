@@ -57,7 +57,7 @@ Addons (w/ yellow Smartridges)
 +========+===================+============================================================================+
 |   XX   | 80-091320(US)     | V.Smile Jammin' Gym Class (52-91320(US) on back label)                     |
 |        | 80-091322(NL)     | V.Smile Muziek en Leer Mat                                                 |
-|        | 80-091323(UK)     | V.Smile Dance'n'Learn                                                      |
+|   XX   | 80-091323(UK)     | V.Smile Dance 'n Learn (ROM identical to 80-091320)                        |
 |   XX   | 80-091324(GE)     | V.Smile Tanz Mit Center (cart labeled as "Lern- und Tanzmatte")            |
 |   XX   | 80-091325(FR)     | V.Smile Défi Gym (box labeled as "Tapis Multisport")                       |
 |   XX   | 80-091327(SP)     | V.Smile Gimnasio Interactivo                                               |
@@ -96,6 +96,7 @@ Regular game cartridges
 +========+===================+================================================================================================+
 |        | 80-090140(US)     | <Unknown> (Should be My Pet Puppy)                                                             |
 |        | 80-090142(NL)     | Mijn Puppy!                                                                                    |
+|   XX   | 00-090143(UK)     | My Pet Puppy                                                                                  |
 |   XX   | 80-090144(GE)     | Mein erster Hund                                                                               |
 |   XX   | 80-090145(FR)     | Mon Toutou Tout Fou!                                                                           |
 |   XX   | 80-090147(SP)     | Dakota y su mascota (EAN 3417766901475, 52-090147(SP) on back label)                           |
@@ -504,7 +505,7 @@ Regular game cartridges
 |   XX   | 80-092820(US)     | Soccer Challenge                                                                               |
 |   XX   | 80-092831(IT)     | Football Club (EAN 8001444067538)                                                              |
 |        | 80-092822(NL)     | Voetbal                                                                                        |
-|        | 80-092823(UK)     | Football Challenge                                                                             |
+|   XX   | 80-092823(UK)     | Football Challenge                                                                             |
 |   XX   | 80-092824(GE)     | Fußball Schule                                                                                 |
 |   XX   | 80-092825(FR)     | Football Challenge                                                                             |
 |        | 80-092826(PT)     | Football Challenge (cart# 92836)                                                               |
@@ -2351,8 +2352,9 @@ V.Smile Smartbook Smartidges (need a Smartbook touch tablet connected to a regul
 		</part>
 	</software>
 
+	<!-- 91323 - Dance 'n Learn (UK) ROM is identical -->
 	<software name="jamgym" supported="yes">
-		<description>V.Smile Jammin' Gym Class (USA)</description>
+		<description>V.Smile Jammin' Gym Class (USA) / V.Smile Dance 'n Learn (UK)</description>
 		<year>200?</year>
 		<publisher>VTech</publisher>
 		<info name="serial" value="80-091320(US)" />
@@ -3025,7 +3027,21 @@ V.Smile Smartbook Smartidges (need a Smartbook touch tablet connected to a regul
 		</part>
 	</software>
 
-	<software name="mypuppyge">
+	<software name="mypuppy">
+		<description>My Pet Puppy (UK)</description>
+		<year>200?</year>
+		<publisher>VTech</publisher>
+		<info name="serial" value="090143-003(UK)" />
+		<part name="cart" interface="vsmile_cart">
+			<feature name="slot" value="vsmile_rom" />
+			<feature name="cart_type" value="lilac" />
+			<dataarea name="rom" size="0x800000">
+				<rom name="090143-003 - My Pet Puppy (UK).bin" size="0x800000" crc="580b0ec4" sha1="5ef8f9c19526af882a5b375c613d3664dddd1650" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mypuppyge" cloneof="mypuppy">
 		<description>Mein erster Hund (Germany)</description>
 		<year>200?</year>
 		<publisher>VTech</publisher>
@@ -3042,7 +3058,7 @@ V.Smile Smartbook Smartidges (need a Smartbook touch tablet connected to a regul
 		</part>
 	</software>
 
-	<software name="mypuppyfr" cloneof="mypuppyge">
+	<software name="mypuppyfr" cloneof="mypuppy">
 		<description>Mon Toutou tout fou! (France)</description>
 		<year>200?</year>
 		<publisher>VTech</publisher>
@@ -3055,7 +3071,7 @@ V.Smile Smartbook Smartidges (need a Smartbook touch tablet connected to a regul
 		</part>
 	</software>
 
-	<software name="mypuppysp" cloneof="mypuppyge">
+	<software name="mypuppysp" cloneof="mypuppy">
 		<description>Dakota y su mascota (Spain)</description>
 		<year>200?</year>
 		<publisher>VTech</publisher>
@@ -3072,7 +3088,7 @@ V.Smile Smartbook Smartidges (need a Smartbook touch tablet connected to a regul
 		</part>
 	</software>
 
-	<software name="mypuppyse" cloneof="mypuppyge">
+	<software name="mypuppyse" cloneof="mypuppy">
 		<description>Min hundvalp (Sweden)</description>
 		<year>2009?</year>
 		<publisher>VTech</publisher>
@@ -3975,6 +3991,20 @@ V.Smile Smartbook Smartidges (need a Smartbook touch tablet connected to a regul
 			<feature name="u1" value="" /> <!-- EPOXY BLOB ROM -->
 			<dataarea name="rom" size="0x800000">
 				<rom name="vsmile92820.bin" size="0x800000" crc="e96f49df" sha1="e06eb8657d179a80ad23e832b46c6e85235b66c8" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="soccerchuk" cloneof="soccerch">
+		<description>V.Smile Football Challenge (UK)</description>
+		<year>200?</year>
+		<publisher>VTech</publisher>
+		<info name="serial" value="80-92823(UK)" />
+		<part name="cart" interface="vsmile_cart">
+			<feature name="slot" value="vsmile_rom" />
+			<feature name="cart_type" value="lilac" />
+			<dataarea name="rom" size="0x800000">
+				<rom name="92823 - Football Challenge (UK).bin" size="0x800000" crc="777bf7c4" sha1="9ca5772701020c5c9837a2c92e9787c34445a1fb" />
 			</dataarea>
 		</part>
 	</software>

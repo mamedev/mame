@@ -16,14 +16,14 @@ class t6m53_device : public cpu_device
 public:
 	t6m53_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
 
-    auto ring_out() { return m_ring_out.bind(); }
-    auto tip_out() { return m_tip_out.bind(); }
-    auto ring_in() { return m_ring_in.bind(); }
-    auto tip_in() { return m_tip_in.bind(); }
+	auto ring_out() { return m_ring_out.bind(); }
+	auto tip_out() { return m_tip_out.bind(); }
+	auto ring_in() { return m_ring_in.bind(); }
+	auto tip_in() { return m_tip_in.bind(); }
 
-    auto lcd_stb() { return m_stb.bind(); }
-    auto btn_rows() { return m_btn_rows.bind(); }
-    auto on_btn() { return m_on_btn.bind(); }
+	auto lcd_stb() { return m_stb.bind(); }
+	auto btn_rows() { return m_btn_rows.bind(); }
+	auto on_btn() { return m_on_btn.bind(); }
 
 protected:
 	virtual void device_start() override ATTR_COLD;
@@ -53,16 +53,16 @@ private:
 		T6M53_DPH
 	};
 
-    const uint16_t m_divisors[8] = {5040, 2100, 1575, 1050, 350, 252, 180, 105};
+	const uint16_t m_divisors[8] = {5040, 2100, 1575, 1050, 350, 252, 180, 105};
 
 	uint8_t m_regs[0x100];
 	uint16_t m_stack[8];
 	uint16_t m_pc = 0;
-    uint8_t m_isel = 0;
+	uint8_t m_isel = 0;
 
 	int m_icount = 0;
-    int m_ftimer = 0;
-    int m_vtimer = 0;
+	int m_ftimer = 0;
+	int m_vtimer = 0;
 
 	uint8_t m_lastlow = 0;
 	uint8_t m_lasthigh = 0;
@@ -72,14 +72,14 @@ private:
 	address_space_config m_program_config;
 	address_space *m_program = nullptr;
 
-    devcb_write_line m_ring_out;
-    devcb_write_line m_tip_out;
-    devcb_read_line  m_ring_in;
-    devcb_read_line  m_tip_in;
+	devcb_write_line m_ring_out;
+	devcb_write_line m_tip_out;
+	devcb_read_line  m_ring_in;
+	devcb_read_line  m_tip_in;
 
-    devcb_write_line m_stb;
-    devcb_read8 m_btn_rows;
-    devcb_read_line m_on_btn;
+	devcb_write_line m_stb;
+	devcb_read8 m_btn_rows;
+	devcb_read_line m_on_btn;
 
 	uint8_t reg_r4_raw(uint16_t index, uint8_t &last);
 	uint8_t reg_r4(uint16_t index) { return reg_r4_raw(index, m_lastlow); }
@@ -104,7 +104,7 @@ private:
 	uint16_t ef(uint16_t op, uint16_t offset) const;
 
 	void jump_call(bool is_cond, bool condition);
-    void add_cycles(int cycles);
+	void add_cycles(int cycles);
 	void execute_op(uint16_t op, int &repeat, uint16_t offset, bool is_repeat, bool &carry);
 
 	uint8_t repeat_count() const { return m_regs[0x110 >> 1] & 0x0f; }

@@ -498,7 +498,7 @@ public:
 			return std::make_pair(write_stream::ptr(), std::errc::invalid_argument);
 
 		// sanity-check the name
-		if (!name.empty()) 
+		if (!name.empty())
 		{
 			if ((name.front() == '/') || (name.back() == '/') || (name.find("//") != std::string_view::npos))
 				return std::make_pair(write_stream::ptr(), std::errc::invalid_argument);

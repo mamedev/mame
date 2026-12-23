@@ -4,7 +4,7 @@
 
 Z80 dev board (unknown)
 
-http://retro.hansotten.nl/index.php?page=z80-dev-kit
+http://retro.hansotten.nl/z80/z80-development-system/
 
 2010-04-23 Skeleton driver.
 

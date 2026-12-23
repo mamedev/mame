@@ -9,7 +9,7 @@ u32 t6m53_disassembler::opcode_alignment() const {
 }
 
 inline u16 t6m53_disassembler::ef(u16 op) {
-    return 0x100 | ((op >> 7) & 0x20) | ((op >> 4) & 0x1f);
+	return 0x100 | ((op >> 7) & 0x20) | ((op >> 4) & 0x1f);
 }
 
 const char *t6m53_disassembler::size_suffix(u16 op) {
@@ -18,11 +18,11 @@ const char *t6m53_disassembler::size_suffix(u16 op) {
 
 const char *t6m53_disassembler::compare_name(u16 op) {
 	switch (op & 0x0e00) {
-        case 0x0400: return "=";
-        case 0x0600: return "!=";
-        case 0x0c00: return "<";
-        case 0x0e00: return ">=";
-        default:     return "?";
+		case 0x0400: return "=";
+		case 0x0600: return "!=";
+		case 0x0c00: return "<";
+		case 0x0e00: return ">=";
+		default:     return "?";
 	}
 }
 
@@ -30,12 +30,12 @@ void t6m53_disassembler::print_location(std::ostream &stream, u16 location) {
 	location &= 0x1ff;
 
 	switch (location) {
-        case 0x0ff: stream << "A"; return;
-        case 0x100: stream << "I"; return;
-        case 0x118: stream << "SP"; return;
-        case 0x11c: stream << "DP"; return;
-        case 0x1ff: stream << "(I)"; return;
-        default: break;
+		case 0x0ff: stream << "A"; return;
+		case 0x100: stream << "I"; return;
+		case 0x118: stream << "SP"; return;
+		case 0x11c: stream << "DP"; return;
+		case 0x1ff: stream << "(I)"; return;
+		default: break;
 	}
 
 	stream << "R" << util::string_format("%03X", location);
@@ -55,25 +55,25 @@ void t6m53_disassembler::print_target(std::ostream &stream, u16 target) {
 
 void t6m53_disassembler::print_branch(std::ostream &stream, u16 op, u16 target, offs_t &flags) {
 	switch (op & 0x0600) {
-        case 0x0200:
-            print_target(stream, target);
-            flags |= BIT(target, 15) ? STEP_OVER : STEP_COND;
-            break;
+		case 0x0200:
+			print_target(stream, target);
+			flags |= BIT(target, 15) ? STEP_OVER : STEP_COND;
+			break;
 
-        case 0x0400:
-            stream << "IF NO CARRY: ";
-            print_target(stream, target);
-            flags |= STEP_COND;
-            break;
+		case 0x0400:
+			stream << "IF NO CARRY: ";
+			print_target(stream, target);
+			flags |= STEP_COND;
+			break;
 
-        case 0x0600:
-            stream << "IF CARRY: ";
-            print_target(stream, target);
-            flags |= STEP_COND;
-            break;
+		case 0x0600:
+			stream << "IF CARRY: ";
+			print_target(stream, target);
+			flags |= STEP_COND;
+			break;
 
-        default:
-            break;
+		default:
+			break;
 	}
 }
 
@@ -87,51 +87,51 @@ offs_t t6m53_disassembler::disassemble(std::ostream &stream, offs_t pc, const da
 		util::stream_format(stream, "%-8s", mnemonic);
 	};
 
-    if ((op & 0xFE00) == 0x0000) {
-        bool first = true;
-        auto append_inst = [&](const char* fmt, auto... args) {
-            if (!first)
-                stream << "; ";
-            util::stream_format(stream, fmt, args...);
-            first = false;
-        };
+	if ((op & 0xFE00) == 0x0000) {
+		bool first = true;
+		auto append_inst = [&](const char* fmt, auto... args) {
+			if (!first)
+				stream << "; ";
+			util::stream_format(stream, fmt, args...);
+			first = false;
+		};
 
-        if (op & 0x04) {
-            switch (op & 0x07) {
-                case 0x04:
-                    append_inst("READU%s", BIT(op, 8) ? ".N" : "");
-                    break;
+		if (op & 0x04) {
+			switch (op & 0x07) {
+				case 0x04:
+					append_inst("READU%s", BIT(op, 8) ? ".N" : "");
+					break;
 
-                case 0x05:
-                    append_inst("READD%s", BIT(op, 8) ? ".N" : "");
-                    break;
+				case 0x05:
+					append_inst("READD%s", BIT(op, 8) ? ".N" : "");
+					break;
 
-                case 0x06:
-                    append_inst("WRITEU%s", BIT(op, 8) ? ".N" : "");
-                    break;
+				case 0x06:
+					append_inst("WRITEU%s", BIT(op, 8) ? ".N" : "");
+					break;
 
-                case 0x07:
-                    append_inst("WRITED%s", BIT(op, 8) ? ".N" : "");
-                    break;
-            }
-        } else if ((op & 0x03) == op) {
+				case 0x07:
+					append_inst("WRITED%s", BIT(op, 8) ? ".N" : "");
+					break;
+			}
+		} else if ((op & 0x03) == op) {
 			util::stream_format(stream, "%-8s$%03X", "SYS", op & 0x1ff);
-        }
+		}
 
-        if ((op & 0x0018) == 0x0018)
-            append_inst("SHR%-8sA");
+		if ((op & 0x0018) == 0x0018)
+			append_inst("SHR%-8sA");
 
-        if (op & 0x0020)
-            append_inst("SCANKEYS");
+		if (op & 0x0020)
+			append_inst("SCANKEYS");
 
-        if (op & 0x0040) {
-            append_inst("RET");
-            flags |= STEP_OUT;
-        }
+		if (op & 0x0040) {
+			append_inst("RET");
+			flags |= STEP_OUT;
+		}
 
-        if (op & 0x0080)
-            append_inst("JUMP    (104)");
-    } else if ((op & 0x0ff0) == 0x0f00) {
+		if (op & 0x0080)
+			append_inst("JUMP    (104)");
+	} else if ((op & 0x0ff0) == 0x0f00) {
 		util::stream_format(stream, "%-8s$%X", "REP", (op & 0x0f) + 1);
 	} else if (op < 0x0400) {
 		util::stream_format(stream, "%-8s", util::string_format("LOAD%s", size_suffix(op)));
@@ -219,10 +219,10 @@ offs_t t6m53_disassembler::disassemble(std::ostream &stream, offs_t pc, const da
 	} else if (op < 0xa000) {
 		const char *mnemonic;
 		switch (op & 0x1800) {
-            case 0x0000: mnemonic = "ADD"; break;
-            case 0x0800: mnemonic = "DADD"; break;
-            case 0x1000: mnemonic = "SUB"; break;
-            default:     mnemonic = "DSUB"; break;
+			case 0x0000: mnemonic = "ADD"; break;
+			case 0x0800: mnemonic = "DADD"; break;
+			case 0x1000: mnemonic = "SUB"; break;
+			default:     mnemonic = "DSUB"; break;
 		}
 
 		util::stream_format(stream, "%-8s", util::string_format("%s%s", mnemonic, size_suffix(op)));
@@ -251,7 +251,7 @@ offs_t t6m53_disassembler::disassemble(std::ostream &stream, offs_t pc, const da
 		print_target(stream, addr);
 		flags |= STEP_COND;
 	} else if (op < 0xe000) {
-        const char *mnemonic = (op & 0x0800) ? "DADD" : "ADD";
+		const char *mnemonic = (op & 0x0800) ? "DADD" : "ADD";
 		print_mnemonic(mnemonic);
 		stream << "JYX, #$" << util::string_format("%01X", op & 0xf);
 

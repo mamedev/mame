@@ -17,7 +17,7 @@ TODO:
 - Add CS-4232 support, it's an extended clone of the already emulated AD1848 used on the
   Windows Sound System;
 - Understand what the obfuscated NEC "ANCHOR" and "MAZE" chips really are;
-- PnP interface (missing BIOS);
+- PnP interface (warrants extension from c-bus root itself);
 - verify sound irq;
 - test if driver can be installed under Windows 95;
 
@@ -123,10 +123,11 @@ ioport_constructor pc9801_118_device::device_input_ports() const
 
 ROM_START( pc9801_118 )
 	ROM_REGION( 0x20000, "pnp_bios", ROMREGION_ERASE00 )
-	// NB: either socket is exclusively populated, earlier models populates 1E while later populates 2E.
+	// NOTE: either socket is exclusively populated, earlier models populates 1E while later populates 2E.
 	// Most likely contains same data or slight revision bump.
 	// μPD27c1024 socket
-	ROM_LOAD( "118 e316.1e", 0x00000, 0x20000, NO_DUMP )
+	// contains regular VMUS sound BIOS at 0x0000-0x3fff then anything beyond that looks PnP structure (TBD) ...
+	ROM_LOAD( "118 e316.1e", 0x00000, 0x20000, CRC(34097185) SHA1(ec05e9f8354b3b71c24dc61fbdaffd571ed6bf0e) )
 	// LH531024N socket at .2e (unreadable label)
 
 	ROM_REGION( 0x100000, "opn3", ROMREGION_ERASE00 )

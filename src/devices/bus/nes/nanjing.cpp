@@ -5,16 +5,15 @@
 
  NES/Famicom cartridge emulation for Nanjing PCBs
 
+
  TODO:
- - Emulate the variants often assigned to mapper 162/164 (and investigate connection with Waixing FS-304)!
+ - submapper 1 (NJ-YUYIN0106 with ADPCM chip)
 
  ***********************************************************************************************************/
 
 
 #include "emu.h"
 #include "nanjing.h"
-
-#include "video/ppu2c0x.h"
 
 
 #ifdef NES_PCB_DEBUG
@@ -34,43 +33,33 @@ DEFINE_DEVICE_TYPE(NES_NANJING, nes_nanjing_device, "nes_nanjing", "NES Cart Nan
 
 nes_nanjing_device::nes_nanjing_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: nes_nrom_device(mconfig, NES_NANJING, tag, owner, clock)
-	, m_count(0)
-	, m_latch1(0)
-	, m_latch2(0)
-	, m_ppu(*this, ":ppu") // FIXME: this dependency should not exist
+	, m_mode(0)
+	, m_feedback(0)
+	, m_chr_a12(0)
 {
 }
-
-nes_nanjing_device::~nes_nanjing_device()
-{
-}
-
-
 
 
 void nes_nanjing_device::device_start()
 {
 	common_start();
-	save_item(NAME(m_count));
-	save_item(NAME(m_latch1));
-	save_item(NAME(m_latch2));
-	save_item(NAME(m_reg));
+	save_item(NAME(m_bank));
+	save_item(NAME(m_mode));
+	save_item(NAME(m_feedback));
+	save_item(NAME(m_chr_a12));
 }
 
 void nes_nanjing_device::pcb_reset()
 {
-	prg16_89ab(m_prg_chunks - 2);
-	prg16_cdef(m_prg_chunks - 1);
 	chr8(0, m_chr_source);
 
-	m_count = 0xff;
-	m_latch1 = 0;
-	m_latch2 = 0;
-	m_reg[0] = 0xff;
-	m_reg[1] = 0;
+	// all registers are cleared on reset: the game boots in 32 KiB bank #3
+	m_bank[0] = m_bank[1] = 0;
+	m_mode = 0;
+	m_feedback = 0;
+	m_chr_a12 = 0;
+	update_prg();
 }
-
-
 
 
 
@@ -80,33 +69,44 @@ void nes_nanjing_device::pcb_reset()
 
 /*-------------------------------------------------
 
- Bootleg Board by Nanjing
+ Nanjing FC-001 board
 
- Games: A lot of pirate originals
+ Games: most Nanjing games (Harvest Moon, Diablo,
+ Final Fantasy IV, ...)
+
+ The PRG bank order is the one read with $5300=$04, as in
+ NES 2.0 images: older dumps might have the 32 KiB banks
+ 1 and 2 of every group of 4 swapped and do not work.
 
  iNES: mapper 163
 
- In MAME: Unsupported.
+ In MAME: Supported.
 
  -------------------------------------------------*/
 
-void nes_nanjing_device::hblank_irq(int scanline, bool vblank, bool blanked)
+// Automatic 4 KiB CHR-RAM switch: on the nametable fetch CHR A12 is latched, so the left pattern table
+// is used for the top half of any nametable and the right one for the bottom half, regardless of the
+// scroll position. CHR-RAM writes go through $2007 outside rendering and stay linear.
+uint8_t nes_nanjing_device::nt_r(offs_t offset)
 {
-	if (BIT(m_reg[0], 7))
-	{
-		if (scanline == 127)
-		{
-			chr4_0(1, CHRRAM);
-			chr4_4(1, CHRRAM);
-		}
+	if ((offset & 0x3ff) < 0x3c0)
+		m_chr_a12 = BIT(offset, 9);
+	return device_nes_cart_interface::nt_r(offset);
+}
 
-		if (scanline == 239)
-		{
-			chr4_0(0, CHRRAM);
-			chr4_4(0, CHRRAM);
-		}
-	}
+uint8_t nes_nanjing_device::chr_r(offs_t offset)
+{
+	if (BIT(m_bank[0], 7))
+		offset = (offset & 0x0fff) | (m_chr_a12 << 12);
+	return device_nes_cart_interface::chr_r(offset);
+}
 
+void nes_nanjing_device::update_prg()
+{
+	u8 bank = (m_bank[1] & 0x03) << 4 | (m_bank[0] & 0x0f);
+	if (!BIT(m_mode, 2))
+		bank |= 0x03;
+	prg32(bank);
 }
 
 void nes_nanjing_device::write_l(offs_t offset, uint8_t data)
@@ -114,70 +114,42 @@ void nes_nanjing_device::write_l(offs_t offset, uint8_t data)
 	LOG("nanjing write_l, offset: %04x, data: %02x\n", offset, data);
 
 	offset += 0x100;
+	u8 const real_bank = BIT(m_mode, 0) ? bitswap<8>(data, 7, 6, 5, 4, 3, 2, 0, 1) : data;
 
-	if (offset < 0x1000)
-		return;
-
-	if (offset == 0x1100)   // 0x5100
+	switch (offset & 0x1f00)
 	{
-		if (data == 6)
-			prg32(3);
-		return;
-	}
-
-	if (offset == 0x1101)   // 0x5101
-	{
-		uint8_t temp = m_count;
-		m_count = data;
-
-		if ((temp & ~data) & 1)
-		{
-			m_latch2 ^= 0xff;
-		}
-	}
-
-	switch (offset & 0x300)
-	{
-		case 0x000:
-		case 0x200:
-			m_reg[BIT(offset, 9)] = data;
-			if (!BIT(m_reg[0], 7) && m_ppu->get_current_scanline() <= 127)
-				chr8(0, CHRRAM);
+		case 0x1000:
+			m_bank[0] = real_bank;
+			update_prg();
 			break;
-		case 0x300:
-			m_latch1 = data;
+
+		case 0x1100:
+			if (!BIT(offset, 0))
+				m_feedback = BIT(real_bank, 2);
+			else if (BIT(real_bank, 0))
+				m_feedback ^= 1;
+			break;
+
+		case 0x1200:
+			// 1 MiB games connect both PRG A19 and A20 outputs to ROM A19: no bit swap
+			m_bank[1] = (m_prg_chunks <= 0x40) ? (BIT(data, 0) | BIT(data, 1)) : real_bank;
+			update_prg();
+			break;
+
+		case 0x1300:
+			m_mode = data;
+			update_prg();
 			break;
 	}
-
-	prg32((m_reg[0] & 0x0f) | ((m_reg[1] & 0x0f) << 4));
 }
 
 uint8_t nes_nanjing_device::read_l(offs_t offset)
 {
-	uint8_t value = 0;
 	LOG("nanjing read_l, offset: %04x\n", offset);
 
 	offset += 0x100;
+	if ((offset & 0x1300) == 0x1100)
+		return (get_open_bus() & ~0x04) | (m_feedback ? 0 : 0x04);
 
-	if (offset < 0x1000)
-		return 0;
-
-	switch (offset & 0x700)
-	{
-		case 0x100:
-			value = m_latch1;
-			break;
-		case 0x500:
-			value = m_latch2 & m_latch1;
-			break;
-		case 0x000:
-		case 0x200:
-		case 0x300:
-		case 0x400:
-		case 0x600:
-		case 0x700:
-			value = 4;
-			break;
-	}
-	return value;
+	return get_open_bus();
 }

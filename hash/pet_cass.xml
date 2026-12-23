@@ -2820,7 +2820,7 @@ license:CC0-1.0
 	<software name="spacei">
 		<description>Space Invaders</description>
 		<year>19??</year>
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 
 		<!-- pet8032 cb2snd Side A: invaders -->
 		<part name="cass" interface="cbm_cass">
@@ -2945,7 +2945,7 @@ license:CC0-1.0
 		<year>198?</year>
 
 		<!-- pet8032 Side A: time chess -->
-		<publisher>Unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cass" interface="cbm_cass">
 			<dataarea name="cass" size="14278250">
 				<rom name="time chess (mike singleton).wav" size="14278250" crc="001ed26d" sha1="8be49dac03b1043e641bd6ec9d9aacda35cab7da"/>

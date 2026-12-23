@@ -7,6 +7,7 @@
 
 #include "emu.h"
 #include "m6805.h"
+#include "m68hc05_ssi.h"
 
 class m68hc05ex_device : public m6805_base_device
 {
@@ -58,7 +59,7 @@ protected:
 	emu_timer *m_timer, *m_prog_timer;
 
 	TIMER_CALLBACK_MEMBER(seconds_tick);
-	TIMER_CALLBACK_MEMBER(timer_tick);
+	virtual TIMER_CALLBACK_MEMBER(timer_tick);
 };
 
 class m68hc05e1_device : public m68hc05ex_device
@@ -87,10 +88,32 @@ public:
 	void write_internal_ram(offs_t offset, u8 data);
 
 protected:
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
+	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
+
+	virtual void interrupt_vector() override;
+
+	virtual TIMER_CALLBACK_MEMBER(timer_tick) override;
+
 	required_shared_ptr<u8> m_internal_ram;
+	required_device<m68hc05_ssi_device> m_ssi;
 
 private:
 	void m68hc05e5_map(address_map &map) ATTR_COLD;
+
+	void portb_w(u8 data);
+	void ddrb_w(u8 data);
+	void update_portb();
+	void timer_ctrl_w(u8 data);
+	void update_timer_irq();
+	void ssi_irq_w(int state);
+	u8 scsr_r();
+	void scsr_w(u8 data);
+
+	u8 m_rti_count;
+	u8 m_scsr;
+	bool m_scsr_written;
 };
 
 DECLARE_DEVICE_TYPE(M68HC05E1, m68hc05e1_device)

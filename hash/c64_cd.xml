@@ -34,7 +34,7 @@ license:CC0-1.0
 
 		<part name="cass1" interface="cbm_cass">
 			<dataarea name="cass" size="224810">
-                <rom name="cd_loader_software.tap" size="224810" crc="86628615" sha1="faec6e7b68b13eb7a1e2218c85254ab60ff169d3"/>
+				<rom name="cd_loader_software.tap" size="224810" crc="86628615" sha1="faec6e7b68b13eb7a1e2218c85254ab60ff169d3"/>
 			</dataarea>
 		</part>
 	</software>

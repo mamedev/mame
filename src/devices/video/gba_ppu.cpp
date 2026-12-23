@@ -5,14 +5,14 @@
     gba_ppu.cpp
 
     Nintendo Game Boy Advance / DS 2D graphics engine
-	Derived from gba_lcd.cpp by R. Belmont and Ryan Holtz
+    Derived from gba_lcd.cpp by R. Belmont and Ryan Holtz
 
     The engine renders one line at a time into a caller-supplied BGR555
     buffer.  The host supplies the memories it fetches from (palette RAM,
     OAM, and VRAM as 16K pages), owns the LCD timing and DISPSTAT, and
     converts each line for its display.
 
-	TODOs: 3D, display capture, and per-line OBJ cycle budgeting.
+    TODOs: 3D, display capture, and per-line OBJ cycle budgeting.
 
 ***************************************************************************/
 

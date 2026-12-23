@@ -9,10 +9,10 @@
     Sound: Yamaha YM2142 (GE8)
     Other: Yamaha YM3514 (64 pins)
 
-	TODO:
-	- scanning a playcard generates a NMI; the handler reads data from E02x until completion or failure
-	- tempo IRQ
-	- sound, layout
+    TODO:
+    - scanning a playcard generates a NMI; the handler reads data from E02x until completion or failure
+    - tempo IRQ
+    - sound, layout
 */
 
 #include "emu.h"

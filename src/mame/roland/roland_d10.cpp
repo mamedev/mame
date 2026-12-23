@@ -357,13 +357,13 @@ ROM_START( d110 )
 	ROM_DEFAULT_BIOS( "110" )
 	// Firmware version info can be found at offset 0x2206.
 
-	ROM_SYSTEM_BIOS( 0, "101", "Firmware 1.01" )	// D-110  ver1.01   Mar. 22, 1988
+	ROM_SYSTEM_BIOS( 0, "101", "Firmware 1.01" )    // D-110  ver1.01   Mar. 22, 1988
 	ROMX_LOAD( "d-110.v1.01.ic19.bin",         0,   0x8000, CRC(35d84088) SHA1(91c282caafcfa09062651f7066ece4daeea816f5), ROM_BIOS(0) )
 
-	ROM_SYSTEM_BIOS( 1, "106", "Firmware 1.06" )	// D-110  ver1.06   Apr.  5, 1988
+	ROM_SYSTEM_BIOS( 1, "106", "Firmware 1.06" )    // D-110  ver1.06   Apr.  5, 1988
 	ROMX_LOAD( "d-110.v1.06.ic19.bin",         0,   0x8000, CRC(3dd5b6e9) SHA1(73b155fb0a8adc2362e73cb0803dafba9ccfb508), ROM_BIOS(1) )
 
-	ROM_SYSTEM_BIOS( 2, "110", "Firmware 1.10" )	// D-110  ver1.10   Aug. 30, 1988
+	ROM_SYSTEM_BIOS( 2, "110", "Firmware 1.10" )    // D-110  ver1.10   Aug. 30, 1988
 	ROMX_LOAD( "d-110.v1.10.ic19.bin",         0,   0x8000, CRC(3ae68187) SHA1(28635510f30d6c1fb88e00da03e5b4e045c380cb), ROM_BIOS(2) )
 
 	ROM_REGION( 0x20000, "presets", 0 )

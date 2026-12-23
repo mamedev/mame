@@ -913,6 +913,15 @@ void pcvideo_t1000_device::mode_switch()
 	bool const c16col   = BIT(m_mode_ctrl, 4);
 	bool const c4colhr  = BIT(m_mode_ctrl, 3);
 
+	osd_printf_error(
+			"blink=%u hresad=%u videbcr=%u grph=%u hresck=%u c16col=%u c4colhr=%u\n",
+			blink,
+			hresad,
+			videbcr,
+			grph,
+			hresck,
+			c16col,
+			c4colhr);
 	if (!videbcr)
 	{
 		m_update_row_type = -1;
@@ -968,6 +977,15 @@ void pcvideo_pcjr_device::mode_switch()
 	bool const blink    = BIT(m_mode_ctrl_2, 1);
 	bool const color2   = BIT(m_mode_ctrl_2, 3);
 
+	osd_printf_error(
+			"high bw=%u graphics=%u mono=%u enable=%u color16=%u blink=%u color2=%u\n",
+			high_bw,
+			graphics,
+			mono,
+			enable,
+			color16,
+			blink,
+			color2);
 	if (!enable)
 	{
 		m_update_row_type = -1;
@@ -1147,6 +1165,16 @@ void pc_t1t_device::page_w(uint8_t data)
 	m_ra_shift = 13;
 
 	m_page = data;
+
+#if 0
+	osd_printf_error(
+			"page=%02x cpu=%06x crt=(%06x & %06x) | ((ra << %u) & %06x) | (offset & %06x)\n",
+			m_page,
+			m_window_base,
+			m_display_base,
+			m_base_mask,
+			m_ra_shift, m_ra_mask, m_offset_mask);
+#endif
 }
 
 void pcvideo_t1000x_device::page_w(uint8_t data)
@@ -1170,6 +1198,17 @@ void pcvideo_t1000x_device::page_w(uint8_t data)
 
 	// extra page bit for 256K VRAM
 	m_base_mask |= uint32_t(0x01) << 17;
+
+#if 0
+	osd_printf_error(
+			"page=%02x ext=%02x cpu=%06x crt=(%06x & %06x) | ((ra << %u) & %06x) | (offset & %06x)\n",
+			m_page,
+			m_ext_page,
+			m_window_base,
+			m_display_base,
+			m_base_mask,
+			m_ra_shift, m_ra_mask, m_offset_mask);
+#endif
 }
 
 

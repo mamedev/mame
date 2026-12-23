@@ -2,13 +2,14 @@
 // copyright-holders:
 
 /*
-Bordun poker games on ATT / ATT III PCBs
+Bordun poker games on ATT / ATT III PCBs and derived hardware
 
 
 TODO:
 * this is basically bordun/skylncr.cpp without reels and PPIs and with more advanced sound. Merge?
 * outputs
 * lianhp3: title screen says 2003TM but PCB is from 2010? Was this really released in 2003?
+* dahuangf: what are ports 0x20 and 0xa0 for? 0xa0 is only written around the sound CPU handshake
 
 BTANB:
 * sound test for lianhp3 doesn't work. It's still coded to send sound commands to 0xd0, but this game
@@ -82,6 +83,9 @@ public:
 
 	void att(machine_config &config) ATTR_COLD;
 	void attz180(machine_config &config) ATTR_COLD;
+	void dahuangf(machine_config &config) ATTR_COLD;
+
+	void init_dahuangf() ATTR_COLD;
 
 private:
 	required_device<generic_latch_8_device> m_soundlatch2;
@@ -90,6 +94,8 @@ private:
 	void att_audio_program_map(address_map &map) ATTR_COLD;
 	void att_z80_audio_io_map(address_map &map) ATTR_COLD;
 	void att_z180_audio_io_map(address_map &map) ATTR_COLD;
+	void dahuangf_program_map(address_map &map) ATTR_COLD;
+	void dahuangf_io_map(address_map &map) ATTR_COLD;
 };
 
 
@@ -181,6 +187,32 @@ void att_audiocpu_state::att_io_map(address_map &map)
 	map(0x70, 0x70).nopw();  // TODO: NMI clear? NOPed for now as it spams the log
 	map(0xc0, 0xc0).r(m_soundlatch2, FUNC(generic_latch_8_device::read));
 	map(0xd0, 0xd0).w("soundlatch", FUNC(generic_latch_8_device::write));
+}
+
+void att_audiocpu_state::dahuangf_program_map(address_map &map)
+{
+	program_map(map);
+
+	map(0xc000, 0xffff).rom();
+}
+
+void att_audiocpu_state::dahuangf_io_map(address_map &map)
+{
+	map.global_mask(0xff);
+	map.unmap_value_high();
+
+	map(0x00, 0x00).portr("IN0");
+	map(0x01, 0x01).portr("IN1");
+	// 0x02, 0x03, 0x10 and 0x12 are read like the DIP switches of the other games, but there are no DIP switches on the PCB
+	map(0x11, 0x11).portr("IN2");
+	// map(0x20, 0x20) // TODO: coin counter / outputs?
+	map(0x40, 0x40).w("ramdac", FUNC(ramdac_device::index_w));
+	map(0x41, 0x41).w("ramdac", FUNC(ramdac_device::pal_w));
+	map(0x42, 0x42).w("ramdac", FUNC(ramdac_device::mask_w));
+	map(0x70, 0x70).nopw();  // TODO: NMI clear? NOPed for now as it spams the log
+	map(0x80, 0x80).r(m_soundlatch2, FUNC(generic_latch_8_device::read));
+	map(0x90, 0x90).w("soundlatch", FUNC(generic_latch_8_device::write));
+	// map(0xa0, 0xa0) // TODO: written before and after the sound CPU handshake
 }
 
 void att_audiocpu_state::att_audio_program_map(address_map &map)
@@ -339,6 +371,40 @@ static INPUT_PORTS_START( lianhp2 )
 	PORT_DIPSETTING(    0x40, "70" )
 	PORT_DIPSETTING(    0x80, "80" )
 	PORT_DIPSETTING(    0xc0, "90" )
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( dahuangf )
+	PORT_START("IN0")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BET )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_POKER_HOLD1 )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_DEAL )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_POKER_HOLD2 )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_TAKE )
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_POKER_HOLD3 )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("soundlatch2", FUNC(generic_latch_8_device::pending_r))
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_POKER_HOLD4 )
+
+	PORT_START("IN1")
+	PORT_SERVICE_NO_TOGGLE( 0x01, IP_ACTIVE_LOW )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_POKER_HOLD5 )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_POKER_CANCEL )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_GAMBLE_HIGH )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_COIN1 )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_D_UP )
+
+	PORT_START("IN2")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_LOW )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	// no DIP switches on PCB, settings are stored in NVRAM
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( lianhp3 )
@@ -548,6 +614,21 @@ void att_audiocpu_state::attz180(machine_config &config)
 	audiocpu.in_pg_callback().set(m_soundlatch2, FUNC(generic_latch_8_device::pending_r));
 }
 
+void att_audiocpu_state::dahuangf(machine_config &config)
+{
+	att(config);
+
+	m_maincpu->set_clock(12_MHz_XTAL); // absence of divider not verified, part rated for 10 MHz
+	m_maincpu->set_addrmap(AS_PROGRAM, &att_audiocpu_state::dahuangf_program_map);
+	m_maincpu->set_addrmap(AS_IO, &att_audiocpu_state::dahuangf_io_map);
+
+	subdevice<cpu_device>("audiocpu")->set_clock(12_MHz_XTAL / 2); // divider not verified, part rated for 5 MHz
+
+	GFXDECODE(config.replace(), "gfxdecode", "palette", gfx_att3);
+
+	subdevice<ym2413_device>("ym2413")->set_clock(12_MHz_XTAL / 4); // divider not verified
+}
+
 void att_state::att3(machine_config &config)
 {
 	Z80(config, m_maincpu, 12_MHz_XTAL / 2);
@@ -726,9 +807,103 @@ ROM_START( lianhp3 )
 	ROM_LOAD( "att-iii_1.bin", 0x00000, 0x80000, CRC(05b3974c) SHA1(70feb9c9fc8d7619838319696e10d65ef55dadfc) )
 ROM_END
 
+/*
+大黄蜂 (Dà Huángfēng) (Bumblebee)
+
+The PCB came labeled as 幸运金手指 (Xìngyùn Jīn Shǒuzhǐ) (Lucky Golden Finger), but the game shows 大黄蜂.
+
+DS-110821-FJ
+
+main components:
+T84C00AM-10 CPU (main)
+UT62L256CSC-35LL RAM (near main CPU)
+W24257S-70LL RAM (near main CPU)
+unmarked RAM (near main CPU)
+3x 27C256-sized RAM (various manufacturers)
+T84C00AM-5 CPU (sound)
+UT62L256CSC-35LL RAM (near audio CPU)
+2x 12 MHz XTAL
+Altera MAX EPM7128SQC100-7
+UM70C171-80 RAMDAC
+U2413 sound chip
+
+The main CPU program is encrypted (data bits 5 and 6 and address lines A8 and A13 swapped).
+The sound CPU program is the same as lianhp2's.
+
+The game expects some values in the battery-backed RAM that no code writes:
+- 0x8690 = 0x59 (checked at 0x0180, loops forever otherwise)
+- 0x8723-0x8726 = 21 F0 69 E9 (compared with ROM at 0x7b79 at 0xd2e5, loops forever otherwise; then
+  it's executed: LD HL,$69F0 / JP (HL))
+- 0x869c = 0x23 (checked at 0xe3b8, loops forever otherwise)
+- 0x869e = 0xa6 (checked at 0xe594, loops forever otherwise)
+The game also checks for the "GDX9YW" signature at 0x8080 and for valid BCD data at 0x8100-0x81ff
+and clears all of 0x8000-0x87ff if the check fails, which also clears the values above.
+
+If 0x868f isn't 0x91, after the title screen the game asks for a password: the PASS line shows a
+random 6-digit challenge, the password is entered with HOLD1-3 (2 digits each) and confirmed with DEAL.
+With the BCD pairs of the challenge reversed (shown 772643 -> C = 432677), the expected password is
+21^n * C mod 1000000, where n is the number of DEAL presses on the password screen, including the one
+confirming the password (the DEAL press that leaves the title screen also counts), shown after the
+fixed 88 with the BCD pairs reversed again. E.g. shown 772643, first attempt: 441 * 432677 mod 1000000
+= 810557, enter 88570581. This assumes 0x8650-0x8652 and 0x8660-0x8662 are 0, otherwise they are
+subtracted from the result (see 0x6870). The correct password sets 0x868f to 0x91; the memory clear
+routine at 0xea50 sets it back to 0.
+
+The title is selected by 0x8699, which no code writes: 0 or >= 2 shows 大黄蜂, 1 should show 金手指王
+(Jīn Shǒuzhǐ Wáng), but the program draws a 38x8 tiles block from tile 0x2e04, where the tile ROMs have
+the 24x8 tiles 金指王 logo (the 38x8 tiles 金手指王 logo is at 0x2aea), so the title is garbled. 0x8699 also
+selects other texts shown in game (see 0xe9a0).
+
+Settings: the test button shows the current settings, DOUBLE UP from there asks for a 4-digit password
+(entered with HOLD1-4, confirmed with BET). The user password is compared with 0x87b9-0x87bc, which are
+initialized to FF FF 00 00, so it can't be entered. The master password 2586 (stored at 0xefcc) enters
+the SW2-SW5 mode, which edits the 4 bytes replacing the DIP switches (0x8020, 0x8028, 0x8030, 0x8038):
+HOLD1-4 increment them by 1 (by 0x10 when HOLD5 is held), DEAL saves and exits.
+
+The default NVRAM is handcrafted with just these values, the signature and 0x868f = 0x91.
+*/
+
+ROM_START( dahuangf )
+	ROM_REGION( 0x10000, "maincpu", 0 )
+	ROM_LOAD( "w27e512-12u3", 0x00000, 0x10000, CRC(f4ddd0e8) SHA1(87a7650952d7fba7b2466bbdb7a5e2aac8f9397b) )
+
+	ROM_REGION( 0x8000, "audiocpu", 0 ) // 0xxxxxxxxxxxxxxxxx = 0x00, then 4 copies of the program; the last 3 are identical to lianhp2's d32-06-.u12, the first one differs in 1 byte
+	ROM_LOAD( "romv.bin", 0x0000, 0x8000, CRC(f529914e) SHA1(224f12479e1c2e6305e10a8ddf388329d3e7a158) )
+	ROM_CONTINUE(         0x0000, 0x8000 )
+	ROM_CONTINUE(         0x0000, 0x8000 )
+	ROM_CONTINUE(         0x0000, 0x8000 )
+	ROM_CONTINUE(         0x0000, 0x8000 )
+	ROM_CONTINUE(         0x0000, 0x8000 )
+	ROM_IGNORE(                   0x10000 )
+
+	ROM_REGION( 0x100000, "tiles", 0 ) // all GFX ROM ideally should be dumped from another PCB, to be 100% sure
+	ROM_LOAD32_BYTE( "romi.bin",   0x00000, 0x40000, CRC(8fb47616) SHA1(b245ae882aa7b268281d8fdf07b997a2e3966813) )
+	ROM_LOAD32_BYTE( "romii.bin",  0x00001, 0x40000, CRC(4e42dd73) SHA1(69fe2dfb5edc40e0ddf83257edfe7974a95873a3) BAD_DUMP )
+	ROM_LOAD32_BYTE( "romiii.bin", 0x00002, 0x40000, CRC(9c362008) SHA1(7e32e9bc607761606782442400c26fd7f0503d71) )
+	ROM_LOAD32_BYTE( "romiv.bin",  0x00003, 0x40000, CRC(6fec3ac4) SHA1(b4e97d9da63d8bb756ae122df3c56c6477974e50) )
+
+	ROM_REGION( 0x400, "plds", ROMREGION_ERASE00 )
+	ROM_LOAD( "gal16v8b-15lp", 0x000, 0x117, NO_DUMP )
+	ROM_LOAD( "gal16v8a-25lp", 0x200, 0x117, NO_DUMP )
+
+	ROM_REGION( 0x800, "nvram", 0 ) // handcrafted: just the values the game expects and the signature, see notes above
+	ROM_LOAD( "dahuangf_nvram.bin", 0x000, 0x800, CRC(5b7f49e9) SHA1(6612d847ad33d843bcb40b5951ffd0566dfe3612) )
+ROM_END
+
+
+void att_audiocpu_state::init_dahuangf()
+{
+	uint8_t *rom = memregion("maincpu")->base();
+	std::vector<uint8_t> buffer(&rom[0], &rom[0x10000]);
+
+	for (int i = 0; i < 0x10000; i++)
+		rom[i] = bitswap<8>(buffer[bitswap<16>(i, 15, 14, 8, 12, 11, 10, 9, 13, 7, 6, 5, 4, 3, 2, 1, 0)], 7, 5, 6, 4, 3, 2, 1, 0);
+}
+
 } // anonymous namespace
 
 
-GAME( 200?, lianhp2,  0,       att,     lianhp2, att_audiocpu_state, empty_init, ROT0, "Bordun", "Lian Huan Pao - ATT II (Z80 audio CPU)",  MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // audio IRQ timing
-GAME( 200?, lianhp2a, lianhp2, attz180, lianhp2, att_audiocpu_state, empty_init, ROT0, "Bordun", "Lian Huan Pao - ATT II (Z180 audio CPU)", MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // audio IRQ timing
-GAME( 2003, lianhp3,  0,       att3,    lianhp3, att_state,          empty_init, ROT0, "Bordun", "Lian Huan Pao - ATT III",                 MACHINE_SUPPORTS_SAVE )
+GAME( 200?, lianhp2,  0,       att,      lianhp2,  att_audiocpu_state, empty_init,    ROT0, "Bordun",    "Lian Huan Pao - ATT II (Z80 audio CPU)",  MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // audio IRQ timing
+GAME( 200?, lianhp2a, lianhp2, attz180,  lianhp2,  att_audiocpu_state, empty_init,    ROT0, "Bordun",    "Lian Huan Pao - ATT II (Z180 audio CPU)", MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // audio IRQ timing
+GAME( 2003, lianhp3,  0,       att3,     lianhp3,  att_state,          empty_init,    ROT0, "Bordun",    "Lian Huan Pao - ATT III",                 MACHINE_SUPPORTS_SAVE )
+GAME( 200?, dahuangf, 0,       dahuangf, dahuangf, att_audiocpu_state, init_dahuangf, ROT0, "<unknown>", "Da Huangfeng",                            MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // audio IRQ timing

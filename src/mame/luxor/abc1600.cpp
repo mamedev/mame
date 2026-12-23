@@ -38,6 +38,7 @@
 #include "bus/rs232/rs232.h"
 #include "cpu/m68000/m68008.h"
 #include "formats/abc1600_dsk.h"
+#include "formats/hxchfe_dsk.h"
 #include "imagedev/floppy.h"
 #include "machine/74259.h"
 #include "machine/e0516.h"
@@ -976,6 +977,7 @@ static void abc1600_floppies(device_slot_interface &device)
 void abc1600_state::floppy_formats(format_registration &fr)
 {
 	fr.add_mfm_containers();
+	fr.add(FLOPPY_HFE_FORMAT);
 	fr.add(FLOPPY_ABC1600_FORMAT);
 }
 

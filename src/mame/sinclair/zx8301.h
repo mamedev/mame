@@ -67,9 +67,9 @@ public:
 
 	// Chunk based contention approximation constants
 	static constexpr int SCREEN_UNITS_PER_CHUNK = 24;
-	static constexpr int ULA_OWNED_CHUNKS = 32;	// of 40 chunks per line
-	static constexpr int CONTENDED_CYCLES_LOST = 8;	// flat tax. CPU gets 4 of 12 cycles in a fully ULA-owned chunk
-	static constexpr int DRAWN_LINES = 256;		// actively drawn lines
+	static constexpr int ULA_OWNED_CHUNKS = 32; // of 40 chunks per line
+	static constexpr int CONTENDED_CYCLES_LOST = 8; // flat tax. CPU gets 4 of 12 cycles in a fully ULA-owned chunk
+	static constexpr int DRAWN_LINES = 256;     // actively drawn lines
 
 protected:
 	// device-level overrides

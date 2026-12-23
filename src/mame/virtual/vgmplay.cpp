@@ -3337,7 +3337,7 @@ void vgmplay_state::qsound_w(offs_t offset, uint8_t data)
 void vgmplay_state::qsound_dsp_ready(int state)
 {
 	if (state && !m_qsound_dsp_ready)
-		m_qsound_timer->adjust(attotime::from_ticks(128, m_qsound->clock()));
+		m_qsound_timer->adjust(attotime::from_ticks(2 * 16, m_qsound->clock()));
 	else
 		m_qsound_dsp_ready = bool(state);
 }

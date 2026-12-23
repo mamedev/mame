@@ -22,8 +22,6 @@
 #ifndef RESAMPLER_H
 #define RESAMPLER_H
 
-#include "Limiter.h"
-
 #include <cstdint>
 
 namespace reSIDfp
@@ -36,8 +34,6 @@ namespace reSIDfp
 class Resampler
 {
 protected:
-    virtual int32_t output() const = 0;
-
     Resampler() = default;
 
 public:
@@ -56,11 +52,7 @@ public:
      *
      * @return resampled sample
      */
-    inline int16_t getOutput(int32_t scaleFactor) const
-    {
-        const int32_t out = (scaleFactor * output()) / 2;
-        return Limiter::softClip(out);
-    }
+    virtual int32_t output() const = 0;
 
     virtual void reset() = 0;
 };

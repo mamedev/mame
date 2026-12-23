@@ -60,11 +60,11 @@ TODO: - what holds the 68000 off at start-up, and what drives the PIC's port C,
 
 namespace {
 
-class hshavoc_state : public md_ctrl_state
+class hshavoc_state : public md_base_state
 {
 public:
 	hshavoc_state(const machine_config &mconfig, device_type type, const char *tag) :
-		md_ctrl_state(mconfig, type, tag),
+		md_base_state(mconfig, type, tag),
 		m_pic(*this, "pic"),
 		m_coin(*this, "COIN"),
 		m_player(*this, "P%u", 1U),
@@ -75,7 +75,10 @@ public:
 
 	void init_hshavoc() ATTR_COLD;
 
+	template <unsigned N> void start_w(int state);
+
 protected:
+	virtual void device_post_load() override ATTR_COLD;
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
 
@@ -86,13 +89,11 @@ private:
 	required_ioport_array<2> m_player;
 	required_ioport_array<2> m_dsw;
 
-	uint8_t m_ctrl_data = 0xff;
-	uint8_t m_ctrl_ctrl = 0x00;
+	uint8_t m_start_state[2] = { 1, 1 };
+
 	uint8_t m_exp_data = 0xff;
-	uint8_t m_exp_ctrl = 0x00;
 
 	uint8_t m_link_data = 0xff;
-	uint8_t m_link_ctrl = 0x00;
 	uint8_t m_pic_portb = 0xff;
 
 	bool m_pic_ready = false;
@@ -100,18 +101,12 @@ private:
 	emu_timer *m_ready_timer = nullptr;
 
 	uint8_t ctrl_data_r();
-	void ctrl_data_w(uint8_t data) { m_ctrl_data = data; }
-	uint8_t ctrl_ctrl_r() { return m_ctrl_ctrl; }
-	void ctrl_ctrl_w(uint8_t data) { m_ctrl_ctrl = data & 0x7f; }
 	uint8_t exp_data_r();
-	void exp_data_w(uint8_t data) { m_exp_data = data; }
-	uint8_t exp_ctrl_r() { return m_exp_ctrl; }
-	void exp_ctrl_w(uint8_t data) { m_exp_ctrl = data & 0x7f; }
+	void exp_data_w(uint8_t data, uint8_t mem_mask) { m_exp_data = data; }
 
 	uint8_t link_data_r();
-	void link_data_w(uint8_t data);
-	uint8_t link_ctrl_r() { return m_link_ctrl; }
-	void link_ctrl_w(uint8_t data) { m_link_ctrl = data & 0x7f; }
+	void link_data_w(uint8_t data, uint8_t mem_mask);
+
 	void pic_porta_w(offs_t offset, uint8_t data, uint8_t mem_mask);
 	uint8_t pic_portb_r();
 	void pic_portb_w(offs_t offset, uint8_t data, uint8_t mem_mask);
@@ -122,19 +117,22 @@ private:
 };
 
 
+void hshavoc_state::device_post_load()
+{
+	md_base_state::device_post_load();
+
+	m_ioports[0]->th_w(m_start_state[BIT(m_link_data, 0)]);
+}
+
 void hshavoc_state::machine_start()
 {
-	md_ctrl_state::machine_start();
+	md_base_state::machine_start();
 
 	m_ready_timer = timer_alloc(FUNC(hshavoc_state::pic_ready_check), this);
 
-	save_item(NAME(m_ctrl_data));
-	save_item(NAME(m_ctrl_ctrl));
 	save_item(NAME(m_exp_data));
-	save_item(NAME(m_exp_ctrl));
 
 	save_item(NAME(m_link_data));
-	save_item(NAME(m_link_ctrl));
 	save_item(NAME(m_pic_portb));
 	save_item(NAME(m_pic_ready));
 	save_item(NAME(m_pic_porta));
@@ -142,11 +140,20 @@ void hshavoc_state::machine_start()
 
 void hshavoc_state::machine_reset()
 {
-	md_ctrl_state::machine_reset();
+	md_base_state::machine_reset();
 
 	m_pic_ready = false;
 	m_pic_porta = 0xff;
 	m_maincpu->set_input_line(INPUT_LINE_HALT, ASSERT_LINE);
+}
+
+
+template <unsigned N>
+void hshavoc_state::start_w(int state)
+{
+	m_start_state[N] = state;
+	if (BIT(m_link_data, 0) == N)
+		m_ioports[0]->th_w(state);
 }
 
 
@@ -177,16 +184,19 @@ uint8_t hshavoc_state::link_data_r()
 	if (!BIT(m_pic_portb, 5))
 		input &= ~0x08;
 
-	return (m_link_data & m_link_ctrl) | (input & ~m_link_ctrl);
+	return input;
 }
 
-void hshavoc_state::link_data_w(uint8_t data)
+void hshavoc_state::link_data_w(uint8_t data, uint8_t mem_mask)
 {
 	uint8_t const old = m_link_data;
 	m_link_data = data;
 
 	if (BIT(old, 6) != BIT(data, 6))
 		m_pic->set_input_line(PIC16C5x_T0CKI, BIT(data, 6) ? ASSERT_LINE : CLEAR_LINE);
+
+	if (BIT(old, 0) != BIT(data, 0))
+		m_ioports[0]->th_w(m_start_state[BIT(data, 0)]);
 }
 
 void hshavoc_state::pic_porta_w(offs_t offset, uint8_t data, uint8_t mem_mask)
@@ -237,17 +247,13 @@ void hshavoc_state::pic_portb_w(offs_t offset, uint8_t data, uint8_t mem_mask)
 */
 uint8_t hshavoc_state::ctrl_data_r()
 {
-	uint8_t const input = m_player[BIT(m_link_data, 0)]->read();
-
-	return (m_ctrl_data & m_ctrl_ctrl) | (input & ~m_ctrl_ctrl);
+	return m_player[BIT(m_link_data, 0)]->read();
 }
 
 // the two 6-switch DIP banks share the expansion port, selected by TH
 uint8_t hshavoc_state::exp_data_r()
 {
-	uint8_t const input = m_dsw[BIT(m_exp_data, 6)]->read();
-
-	return (m_exp_data & m_exp_ctrl) | (input & ~m_exp_ctrl);
+	return m_dsw[BIT(m_exp_data, 6)]->read();
 }
 
 
@@ -257,13 +263,6 @@ void hshavoc_state::program_map(address_map &map)
 
 	map(0x000000, 0x1fffff).rom();
 	map(0x200000, 0x2023ff).ram();
-
-	map(0xa10003, 0xa10003).rw(FUNC(hshavoc_state::ctrl_data_r), FUNC(hshavoc_state::ctrl_data_w));
-	map(0xa10005, 0xa10005).rw(FUNC(hshavoc_state::link_data_r), FUNC(hshavoc_state::link_data_w));
-	map(0xa10007, 0xa10007).rw(FUNC(hshavoc_state::exp_data_r), FUNC(hshavoc_state::exp_data_w));
-	map(0xa10009, 0xa10009).rw(FUNC(hshavoc_state::ctrl_ctrl_r), FUNC(hshavoc_state::ctrl_ctrl_w));
-	map(0xa1000b, 0xa1000b).rw(FUNC(hshavoc_state::link_ctrl_r), FUNC(hshavoc_state::link_ctrl_w));
-	map(0xa1000d, 0xa1000d).rw(FUNC(hshavoc_state::exp_ctrl_r), FUNC(hshavoc_state::exp_ctrl_w));
 }
 
 INPUT_PORTS_START( hshavoc )
@@ -278,7 +277,7 @@ INPUT_PORTS_START( hshavoc )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT ) PORT_PLAYER(1)
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_BUTTON1 )        PORT_PLAYER(1)
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_BUTTON2 )        PORT_PLAYER(1)
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_START1 )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_START1 )         PORT_WRITE_LINE_MEMBER(FUNC(hshavoc_state::start_w<0>))
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNUSED )
 
 	PORT_START("P2")
@@ -288,7 +287,7 @@ INPUT_PORTS_START( hshavoc )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT ) PORT_PLAYER(2)
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_BUTTON1 )        PORT_PLAYER(2)
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_BUTTON2 )        PORT_PLAYER(2)
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_START2 )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_START2 )         PORT_WRITE_LINE_MEMBER(FUNC(hshavoc_state::start_w<1>))
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNUSED )
 
 	PORT_START("DSW1")
@@ -339,6 +338,12 @@ void hshavoc_state::hshavoc(machine_config &config)
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &hshavoc_state::program_map);
 
+	m_ioports[0]->set_in_handler(FUNC(hshavoc_state::ctrl_data_r));
+	m_ioports[1]->set_in_handler(FUNC(hshavoc_state::link_data_r));
+	m_ioports[2]->set_in_handler(FUNC(hshavoc_state::exp_data_r));
+	m_ioports[1]->set_out_handler(FUNC(hshavoc_state::link_data_w));
+	m_ioports[2]->set_out_handler(FUNC(hshavoc_state::exp_data_w));
+
 	PIC16C55(config, m_pic, 4'000'000); // clock unknown
 	m_pic->write_a().set(FUNC(hshavoc_state::pic_porta_w));
 	m_pic->read_b().set(FUNC(hshavoc_state::pic_portb_r));
@@ -367,7 +372,8 @@ ROM_START( hshavoc )
 	ROM_LOAD( "peel18cv8s.4b.bin",  0x000, 0x155, CRC(b5fb1d5f) SHA1(f0ac80471d97f77f415b5a1f153e1fce66720963) )
 	ROM_LOAD( "peel18cv8s.5b.bin",  0x000, 0x155, CRC(efc7ceea) SHA1(1c31a56bc4b83bfa708048b7de4cee7a24537500) )
 
-	ROM_REGION( 0x407, "pic", 0 ) // pic16c55
+	// FIXME: this had length 0x0407, which is invalid for a 16-bit region and causes an assertion failure - why?
+	ROM_REGION( 0x408, "pic", 0 ) // pic16c55
 	ROM_LOAD( "ms02-.7a",  0x000, 0x407, CRC(7163eb63) SHA1(d9c2cb7d24ce070d43597fabf012ebce47693954) ) // decapped
 ROM_END
 

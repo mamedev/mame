@@ -941,7 +941,7 @@ void luxor_55_21046_device::abcbus_c4(uint8_t data)
 
 uint8_t luxor_55_21046_device::out_r()
 {
-	if (m_busy && !machine().side_effects_disabled())
+	if (!m_force_busy && !machine().side_effects_disabled())
 	{
 		m_busy = 0;
 	}
@@ -956,7 +956,7 @@ uint8_t luxor_55_21046_device::out_r()
 
 void luxor_55_21046_device::inp_w(uint8_t data)
 {
-	if (m_busy)
+	if (!m_force_busy)
 	{
 		m_busy = 0;
 	}
@@ -989,7 +989,9 @@ void luxor_55_21046_device::_4b_w(uint8_t data)
 	m_status = data & 0xce;
 
 	// busy
-	if (!BIT(data, 0))
+	m_force_busy = !BIT(data, 0);
+
+	if (m_force_busy)
 	{
 		m_busy = 1;
 	}

@@ -9,8 +9,8 @@ license:CC0-1.0
 		<description>TRS-XENIX v01.03.05</description>
 		<year>1984</year>
 		<publisher>Tandy</publisher>
-		<info name="usage" value="Requires the hdi card (-slot6 hdi)" />
 		<sharedfeat name="slot5_default" value="256k"/>
+		<sharedfeat name="slot6_default" value="hdi"/>
 
 		<!-- Tandon TM503 -->
 		<part name="hdd" interface="st506_hdd">

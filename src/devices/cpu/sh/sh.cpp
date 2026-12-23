@@ -824,7 +824,11 @@ void sh_common_execution::LDCMVBR(uint32_t m)
 /*  LDS     Rm,MACH */
 void sh_common_execution::LDSMACH(uint32_t m)
 {
-	m_sh2_state->mach = m_sh2_state->r[m];
+	// the SH-1's MACH holds 10 bits and reads back sign-extended
+	if (m_cpu_type == CPU_TYPE_SH1)
+		m_sh2_state->mach = util::sext(m_sh2_state->r[m], 10);
+	else
+		m_sh2_state->mach = m_sh2_state->r[m];
 }
 
 /*  LDS     Rm,MACL */
@@ -844,6 +848,8 @@ void sh_common_execution::LDSMMACH(uint32_t m)
 {
 	m_sh2_state->ea = m_sh2_state->r[m];
 	m_sh2_state->mach = read_long(m_sh2_state->ea);
+	if (m_cpu_type == CPU_TYPE_SH1)
+		m_sh2_state->mach = util::sext(m_sh2_state->mach, 10);
 	m_sh2_state->r[m] += 4;
 }
 
@@ -974,6 +980,10 @@ void sh_common_execution::MAC_W(uint32_t m, uint32_t n)
 		m_sh2_state->mach += tempn;
 		if (templ > m_sh2_state->macl)
 			m_sh2_state->mach += 1;
+
+		// the SH-1 accumulates 42 bits, so the sum wraps at MACH's bit 9
+		if (m_cpu_type == CPU_TYPE_SH1)
+			m_sh2_state->mach = util::sext(m_sh2_state->mach, 10);
 	}
 	m_sh2_state->icount -= 2;
 }
@@ -3931,7 +3941,10 @@ bool sh_common_execution::generate_group_4(drcuml_block &block, compiler_state &
 		SETEA(0);
 		UML_CALLH(block, *m_read32);         // call read32
 		UML_ADD(block, R32(REG_N), R32(REG_N), 4);    // add Rn, #4
-		UML_MOV(block, mem(&m_sh2_state->mach), I0);    // mov mach, r0
+		if (m_cpu_type == CPU_TYPE_SH1)
+			UML_BFXS(block, mem(&m_sh2_state->mach), I0, 0, 10); // bfxs mach, r0, #0, #10
+		else
+			UML_MOV(block, mem(&m_sh2_state->mach), I0);    // mov mach, r0
 
 		if (!in_delay_slot)
 			generate_update_cycles(block, compiler, desc->pc + 2, true);
@@ -3965,7 +3978,10 @@ bool sh_common_execution::generate_group_4(drcuml_block &block, compiler_state &
 		return true;
 
 	case 0x0a: // LDSMACH(Rn);
-		UML_MOV(block, mem(&m_sh2_state->mach), R32(REG_N));       // mov mach, Rn
+		if (m_cpu_type == CPU_TYPE_SH1)
+			UML_BFXS(block, mem(&m_sh2_state->mach), R32(REG_N), 0, 10); // bfxs mach, Rn, #0, #10
+		else
+			UML_MOV(block, mem(&m_sh2_state->mach), R32(REG_N));       // mov mach, Rn
 		return true;
 
 	case 0x0b: // JSR(Rn);

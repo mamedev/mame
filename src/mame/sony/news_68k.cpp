@@ -415,7 +415,7 @@ void news_68k_desktop_state::desktop_cpu_map(address_map &map)
 
 	map(0xe0f00000, 0xe0f00003).rw(m_net, FUNC(am7990_device::regs_r), FUNC(am7990_device::regs_w));
 	map(0xe0f40000, 0xe0f40000).lr8(
-		[this] { return (m_parallel_busy ? 0x10 : 0x0) | (m_intst & 1 << PRINTER ? 0x8 : 0x0); },
+		[this] { return (m_parallel_busy ? 0x10 : 0x0) | (BIT(m_intst, PRINTER) ? 0x8 : 0x0); },
 		"parallel_status_r");
 
 	//map(0xe0f40000, 0xe0f40000).lr8([]() { return 0xfb; }, "scc_ridsr_r");
@@ -482,7 +482,7 @@ void news_68k_laptop_state::laptop_cpu_map(address_map &map)
 	map(0xe1280000, 0xe1280007).m(m_hid, FUNC(news_hid_hle_device::map_nws12xx_mouse));
 
 	map(0xe12c0000, 0xe12c0000).lr8([this] {
-			return (m_parallel_fault ? 0x4 : 0x0) | (m_parallel_busy ? 0x2 : 0x0) | (m_intst & 1 << PRINTER ? 0x1 : 0x0);
+			return (m_parallel_fault ? 0x4 : 0x0) | (m_parallel_busy ? 0x2 : 0x0) | (BIT(m_intst, PRINTER) ? 0x1 : 0x0);
 		}, "parallel_status_r");
 	map(0xe12c0001, 0xe12c0001).w(FUNC(news_68k_laptop_state::parallel_strobe_w));
 	map(0xe12c0002, 0xe12c0002).w(FUNC(news_68k_laptop_state::parallel_irq_enable_w));

@@ -5,22 +5,24 @@
 
 #pragma once
 
-#include "cpu/powerpc/ppc.h"
-#include "video/poly.h"
-#include "machine/mpc10x.h"
-#include "machine/eepromser.h"
-#include "machine/i8251.h"
-#include "sound/scsp.h"
-#include "machine/msm6242.h"
-#include "machine/timer.h"
-
-#include "315_5649.h"
 #include "315-5881_crypt.h"
+#include "315_5649.h"
 #include "dsb2.h"
 #include "dsbz80.h"
 #include "model3_pci.h"
 #include "model3_render.h"
 #include "segabill.h"
+
+#include "hshift_helper.h"
+
+#include "cpu/powerpc/ppc.h"
+#include "machine/eepromser.h"
+#include "machine/i8251.h"
+#include "machine/mpc10x.h"
+#include "machine/msm6242.h"
+#include "machine/timer.h"
+#include "sound/scsp.h"
+#include "video/poly.h"
 
 #include "emupal.h"
 #include "screen.h"
@@ -128,6 +130,7 @@ public:
 		m_screen(*this, "screen"),
 		m_rtc(*this, "rtc"),
 		m_io(*this, "io"),
+		m_gears(*this, "gears"),
 		m_work_ram(*this, "work_ram"),
 		m_bank_crom(*this, "bank_crom"),
 		m_paletteram64(*this, "paletteram64"),
@@ -143,60 +146,66 @@ public:
 	{
 	}
 
-	void add_cpu_66mhz(machine_config &config);
-	void add_cpu_100mhz(machine_config &config);
-	void add_cpu_166mhz(machine_config &config);
+	void model3_10(machine_config &config) ATTR_COLD;
+	void model3_15(machine_config &config) ATTR_COLD;
+	void model3_20(machine_config &config) ATTR_COLD;
+	void model3_20_5881(machine_config &config) ATTR_COLD;
+	void model3_21_5881(machine_config &config) ATTR_COLD;
 
-	void add_base_devices(machine_config &config);
-	void add_pci_devices(machine_config &config, model3_real3d_pci_device::step step) ATTR_COLD;
-	void add_crypt_devices(machine_config &config);
+	void getbass(machine_config &config) ATTR_COLD;
+	void scud(machine_config &config) ATTR_COLD;
+	void lostwsga(machine_config &config) ATTR_COLD;
+	void daytona2(machine_config &config) ATTR_COLD;
+	void srally2(machine_config &config) ATTR_COLD;
+	void srally2dx(machine_config &config) ATTR_COLD;
+	void spikeout(machine_config &config) ATTR_COLD;
+	void swtrilgy(machine_config &config) ATTR_COLD;
+	void swtrilgyp(machine_config &config) ATTR_COLD;
 
-	void model3_21_5881(machine_config &config);
-	void model3_20_5881(machine_config &config);
-	void model3_15(machine_config &config);
-	void model3_10(machine_config &config);
-	void model3_20(machine_config &config);
-	void model3_21(machine_config &config);
+	void init_lemans24() ATTR_COLD;
+	void init_vs298() ATTR_COLD;
+	void init_vs299() ATTR_COLD;
+	void init_swtrilgy() ATTR_COLD;
+	void init_scudplus() ATTR_COLD;
+	void init_model3_20() ATTR_COLD;
+	void init_vs2() ATTR_COLD;
+	void init_eca() ATTR_COLD;
+	void init_srally2() ATTR_COLD;
+	void init_harleya() ATTR_COLD;
+	void init_skichamp() ATTR_COLD;
+	void init_spikeofe() ATTR_COLD;
+	void init_scud() ATTR_COLD;
+	void init_harley() ATTR_COLD;
+	void init_swtrilga() ATTR_COLD;
+	void init_swtrilgyp() ATTR_COLD;
+	void init_vs29815() ATTR_COLD;
+	void init_model3_10() ATTR_COLD;
+	void init_getbass() ATTR_COLD;
+	void init_scudplusa() ATTR_COLD;
+	void init_vf3() ATTR_COLD;
+	void init_lostwsga() ATTR_COLD;
+	void init_oceanhun() ATTR_COLD;
+	void init_spikeout() ATTR_COLD;
+	void init_model3_15() ATTR_COLD;
 
-	void getbass(machine_config &config);
-	void scud(machine_config &config);
-	void lostwsga(machine_config &config);
-	void daytona2(machine_config &config);
-	void srally2(machine_config &config);
-	void spikeout(machine_config &config);
-	void swtrilgy(machine_config &config);
-	void swtrilgyp(machine_config &config);
-
-	void init_lemans24();
-	void init_vs298();
-	void init_vs299();
-	void init_swtrilgy();
-	void init_scudplus();
-	void init_model3_20();
-	void init_vs2();
-	void init_eca();
-	void init_srally2();
-	void init_harleya();
-	void init_skichamp();
-	void init_spikeofe();
-	void init_scud();
-	void init_harley();
-	void init_swtrilga();
-	void init_swtrilgyp();
-	void init_vs29815();
-	void init_model3_10();
-	void init_getbass();
-	void init_scudplusa();
-	void init_vf3();
-	void init_lostwsga();
-	void init_oceanhun();
-	void init_spikeout();
-	void init_model3_15();
+	/* Public for access by the ioports */
+	ioport_value daytona_gearbox_r() ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
-	void dsb2_config(machine_config &config);
+
+	void add_cpu_66mhz(machine_config &config) ATTR_COLD;
+	void add_cpu_100mhz(machine_config &config) ATTR_COLD;
+	void add_cpu_166mhz(machine_config &config) ATTR_COLD;
+
+	void add_base_devices(machine_config &config) ATTR_COLD;
+	void add_pci_devices(machine_config &config, model3_real3d_pci_device::step step) ATTR_COLD;
+	void add_crypt_devices(machine_config &config) ATTR_COLD;
+
+	void model3_21(machine_config &config) ATTR_COLD;
+
+	void dsb2_config(machine_config &config) ATTR_COLD;
 
 private:
 	required_device<ppc_device> m_maincpu;
@@ -209,6 +218,7 @@ private:
 	required_device<screen_device> m_screen;
 	required_device<rtc72421_device> m_rtc;
 	required_device<sega_315_5649_device> m_io;
+	optional_device<hshift_helper_device> m_gears;
 
 	required_shared_ptr<uint64_t> m_work_ram;
 	memory_bank_creator m_bank_crom;
@@ -228,8 +238,6 @@ private:
 	tilemap_t *m_layer4[4]{};
 	tilemap_t *m_layer8[4]{};
 
-	int m_sound_irq_enable = 0;
-	emu_timer *m_sound_timer = nullptr;
 	emu_timer *m_scan_timer = nullptr;
 	uint8_t m_irq_enable = 0;
 	uint8_t m_irq_state = 0;
@@ -318,7 +326,6 @@ private:
 	void model3_rtc_w(offs_t offset, uint64_t data, uint64_t mem_mask = ~0);
 	uint32_t real3d_status_r(offs_t offset);
 	uint32_t real3d_dma_status_r();
-	void model3_sound_w(offs_t offset, uint8_t data);
 
 	void daytona2_rombank_w(u8 bank);
 	void sound_control_w(uint8_t data);
@@ -336,13 +343,13 @@ private:
 	DECLARE_MACHINE_RESET(model3_15);
 	DECLARE_MACHINE_RESET(model3_20);
 	DECLARE_MACHINE_RESET(model3_21);
-	TIMER_CALLBACK_MEMBER(model3_sound_timer_tick);
 	TIMER_CALLBACK_MEMBER(scan_timer_tick);
 	TIMER_DEVICE_CALLBACK_MEMBER(model3_interrupt);
 	void model3_exit();
 	void scsp_irq(offs_t offset, uint8_t data);
 	void update_irq_state();
 	void set_irq_line(uint8_t bit, int line);
+	void sound_ready_w(int state);
 	void model3_init(int step);
 	// video
 	uint32_t screen_update_model3(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);

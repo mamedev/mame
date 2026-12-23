@@ -77,27 +77,27 @@
 
 #define READ_RDATA(r,a,f,p) \
 	((((f) & 0x38) == (0 << 3)) ? (READ_RDATA_1(r,a,p)) : \
-		(((f) & 0x38) == (1 << 3)) ? (READ_RDATA_2(r,a,p)) : \
-		(((f) & 0x38) == (2 << 3)) ? (READ_RDATA_4(r,a,p)) : \
-		(((f) & 0x38) == (3 << 3)) ? (READ_RDATA_8(r,a,p)) : \
-		(((f) & 0x38) == (4 << 3)) ? (READ_RDATA_16(r,a,p)) : \
-		(((f) & 0x38) == (5 << 3)) ? (READ_RDATA_32(r,a,p)) : 0)
+	 (((f) & 0x38) == (1 << 3)) ? (READ_RDATA_2(r,a,p)) : \
+	 (((f) & 0x38) == (2 << 3)) ? (READ_RDATA_4(r,a,p)) : \
+	 (((f) & 0x38) == (3 << 3)) ? (READ_RDATA_8(r,a,p)) : \
+	 (((f) & 0x38) == (4 << 3)) ? (READ_RDATA_16(r,a,p)) : \
+	 (((f) & 0x38) == (5 << 3)) ? (READ_RDATA_32(r,a,p)) : 0)
 
 #define READ_PIXEL(a,f) \
 	((((f) & 0x38) == (0 << 3)) ? (READ_PIXEL_1(a)) : \
-		(((f) & 0x38) == (1 << 3)) ? (READ_PIXEL_2(a)) : \
-		(((f) & 0x38) == (2 << 3)) ? (READ_PIXEL_4(a)) : \
-		(((f) & 0x38) == (3 << 3)) ? (READ_PIXEL_8(a)) : \
-		(((f) & 0x38) == (4 << 3)) ? (READ_PIXEL_16(a)) : \
-		(((f) & 0x38) == (5 << 3)) ? (READ_PIXEL_32(a)) : 0)
+	 (((f) & 0x38) == (1 << 3)) ? (READ_PIXEL_2(a)) : \
+	 (((f) & 0x38) == (2 << 3)) ? (READ_PIXEL_4(a)) : \
+	 (((f) & 0x38) == (3 << 3)) ? (READ_PIXEL_8(a)) : \
+	 (((f) & 0x38) == (4 << 3)) ? (READ_PIXEL_16(a)) : \
+	 (((f) & 0x38) == (5 << 3)) ? (READ_PIXEL_32(a)) : 0)
 
 #define READ_ZDATA(a,f) \
 	((((f) & 0x38) == (0 << 3)) ? (READ_ZDATA_1(a)) : \
-		(((f) & 0x38) == (1 << 3)) ? (READ_ZDATA_2(a)) : \
-		(((f) & 0x38) == (2 << 3)) ? (READ_ZDATA_4(a)) : \
-		(((f) & 0x38) == (3 << 3)) ? (READ_ZDATA_8(a)) : \
-		(((f) & 0x38) == (4 << 3)) ? (READ_ZDATA_16(a)) : \
-		(((f) & 0x38) == (5 << 3)) ? (READ_ZDATA_32(a)) : 0)
+	 (((f) & 0x38) == (1 << 3)) ? (READ_ZDATA_2(a)) : \
+	 (((f) & 0x38) == (2 << 3)) ? (READ_ZDATA_4(a)) : \
+	 (((f) & 0x38) == (3 << 3)) ? (READ_ZDATA_8(a)) : \
+	 (((f) & 0x38) == (4 << 3)) ? (READ_ZDATA_16(a)) : \
+	 (((f) & 0x38) == (5 << 3)) ? (READ_ZDATA_32(a)) : 0)
 
 #define PIXEL_SHIFT_WRITE_1      ((~adest_x >> 16) & 7)
 #define PIXEL_SHIFT_WRITE_2      ((~adest_x >> 15) & 6)
@@ -136,7 +136,7 @@
 #define WRITE_PIXEL(f,d) \
 	do \
 	{ \
-				if (((f) & 0x38) == (0 << 3)) WRITE_PIXEL_1(d); \
+			 if (((f) & 0x38) == (0 << 3)) WRITE_PIXEL_1(d); \
 		else if (((f) & 0x38) == (1 << 3)) WRITE_PIXEL_2(d); \
 		else if (((f) & 0x38) == (2 << 3)) WRITE_PIXEL_4(d); \
 		else if (((f) & 0x38) == (3 << 3)) WRITE_PIXEL_8(d); \
@@ -147,7 +147,7 @@
 #define WRITE_ZDATA(f,d) \
 	do \
 	{ \
-				if (((f) & 0x38) == (0 << 3)) WRITE_ZDATA_1(d); \
+			 if (((f) & 0x38) == (0 << 3)) WRITE_ZDATA_1(d); \
 		else if (((f) & 0x38) == (1 << 3)) WRITE_ZDATA_2(d); \
 		else if (((f) & 0x38) == (2 << 3)) WRITE_ZDATA_4(d); \
 		else if (((f) & 0x38) == (3 << 3)) WRITE_ZDATA_8(d); \
@@ -191,24 +191,24 @@ void jaguar_state::FUNCNAME(uint32_t command, uint32_t a1flags, uint32_t a2flags
 	uint8_t a1_phrase_mode = 0;
 	uint8_t a2_phrase_mode = 0;
 
-	uint32_t asrc_base =    (COMMAND & 0x00000800) ? a1_base : a2_base;
-	uint32_t asrcflags =      (COMMAND & 0x00000800) ? A1FIXED : A2FIXED;
-	int32_t asrc_x =          (COMMAND & 0x00000800) ? a1_x : a2_x;
-	int32_t asrc_y =          (COMMAND & 0x00000800) ? a1_y : a2_y;
-	int32_t asrc_width =      (COMMAND & 0x00000800) ? a1_width : a2_width;
-	int32_t asrc_pitch =      (COMMAND & 0x00000800) ? a1_pitch : a2_pitch;
-	int32_t asrc_zoffs =      (COMMAND & 0x00000800) ? a1_zoffs : a2_zoffs;
+	uint32_t asrc_base  = (COMMAND & 0x00000800) ? a1_base : a2_base;
+	uint32_t asrcflags  = (COMMAND & 0x00000800) ? A1FIXED : A2FIXED;
+	int32_t asrc_x      = (COMMAND & 0x00000800) ? a1_x : a2_x;
+	int32_t asrc_y      = (COMMAND & 0x00000800) ? a1_y : a2_y;
+	int32_t asrc_width  = (COMMAND & 0x00000800) ? a1_width : a2_width;
+	int32_t asrc_pitch  = (COMMAND & 0x00000800) ? a1_pitch : a2_pitch;
+	int32_t asrc_zoffs  = (COMMAND & 0x00000800) ? a1_zoffs : a2_zoffs;
 	uint8_t asrc_phrase_mode;
 	int32_t asrc_xadd, asrc_xstep, asrc_yadd, asrc_ystep;
 	uint32_t asrc_xmask, asrc_ymask;
 
-	uint32_t adest_base =  (COMMAND & 0x00000800) ? a2_base : a1_base;
-	uint32_t adestflags =     (COMMAND & 0x00000800) ? A2FIXED : A1FIXED;
-	int32_t adest_x =         (COMMAND & 0x00000800) ? a2_x : a1_x;
-	int32_t adest_y =         (COMMAND & 0x00000800) ? a2_y : a1_y;
-	int32_t adest_width =     (COMMAND & 0x00000800) ? a2_width : a1_width;
-	int32_t adest_pitch =     (COMMAND & 0x00000800) ? a2_pitch : a1_pitch;
-	int32_t adest_zoffs =     (COMMAND & 0x00000800) ? a2_zoffs : a1_zoffs;
+	uint32_t adest_base = (COMMAND & 0x00000800) ? a2_base : a1_base;
+	uint32_t adestflags = (COMMAND & 0x00000800) ? A2FIXED : A1FIXED;
+	int32_t adest_x     = (COMMAND & 0x00000800) ? a2_x : a1_x;
+	int32_t adest_y     = (COMMAND & 0x00000800) ? a2_y : a1_y;
+	int32_t adest_width = (COMMAND & 0x00000800) ? a2_width : a1_width;
+	int32_t adest_pitch = (COMMAND & 0x00000800) ? a2_pitch : a1_pitch;
+	int32_t adest_zoffs = (COMMAND & 0x00000800) ? a2_zoffs : a1_zoffs;
 	uint8_t adest_phrase_mode;
 	int32_t adest_xadd, adest_xstep, adest_yadd, adest_ystep;
 	uint32_t adest_xmask, adest_ymask;
@@ -338,7 +338,6 @@ void jaguar_state::FUNCNAME(uint32_t command, uint32_t a1flags, uint32_t a2flags
 	LOGMASKED(LOG_BLITS, "  command  = %08X\n", COMMAND);
 
 	/* check for unhandled command bits */
-	// NOTE: disabled check for GOURZ (it's pretty obvious everywhere is used)
 	// NOTE: SRCENX also unhandled (command & 4)
 	if (COMMAND & 0x24000080)
 		LOGMASKED(LOG_UNHANDLED_BLITS, "Blitter unhandled: these command bits: %08X\n", COMMAND & 0x24000000);
@@ -358,178 +357,177 @@ void jaguar_state::FUNCNAME(uint32_t command, uint32_t a1flags, uint32_t a2flags
 			uint32_t writedata = 0;
 			int inhibit = 0;
 
-				/* load src data and Z (SRCEN) */
-				if (COMMAND & 0x00000001)
-				{
-					srcdata = READ_PIXEL(asrc, asrcflags);
-					// (SRCENZ)
-					if (COMMAND & 0x00000002)
-						srczdata = READ_ZDATA(asrc, asrcflags);
-					else if (COMMAND & 0x001c020)
-						srczdata = READ_RDATA(B_SRCZ1_H, asrc, asrcflags, asrc_phrase_mode);
-				}
-				else
-				{
-					srcdata = READ_RDATA(B_SRCD_H, asrc, asrcflags, asrc_phrase_mode);
-					// (PATDSEL | TOPBEN | TOPNEN | DSTWRZ)
-					if (COMMAND & 0x001c020)
-						srczdata = READ_RDATA(B_SRCZ1_H, asrc, asrcflags, asrc_phrase_mode);
-				}
+			/* load src data and Z (SRCEN) */
+			if (COMMAND & 0x00000001)
+			{
+				srcdata = READ_PIXEL(asrc, asrcflags);
+				// (SRCENZ)
+				if (COMMAND & 0x00000002)
+					srczdata = READ_ZDATA(asrc, asrcflags);
+				else if (COMMAND & 0x001c020)
+					srczdata = READ_RDATA(B_SRCZ1_H, asrc, asrcflags, asrc_phrase_mode);
+			}
+			else
+			{
+				srcdata = READ_RDATA(B_SRCD_H, asrc, asrcflags, asrc_phrase_mode);
+				// (PATDSEL | TOPBEN | TOPNEN | DSTWRZ)
+				if (COMMAND & 0x001c020)
+					srczdata = READ_RDATA(B_SRCZ1_H, asrc, asrcflags, asrc_phrase_mode);
+			}
 
-				/* load dst data and Z (DSTEN) */
-				if (COMMAND & 0x00000008)
-				{
-					dstdata = READ_PIXEL(adest, adestflags);
-					// (DSTENZ)
-					if (COMMAND & 0x00000010)
-						dstzdata = READ_ZDATA(adest, adestflags);
-					else
-						dstzdata = READ_RDATA(B_DSTZ_H, adest, adestflags, adest_phrase_mode);
-				}
+			/* load dst data and Z (DSTEN) */
+			if (COMMAND & 0x00000008)
+			{
+				dstdata = READ_PIXEL(adest, adestflags);
+				// (DSTENZ)
+				if (COMMAND & 0x00000010)
+					dstzdata = READ_ZDATA(adest, adestflags);
 				else
-				{
-					dstdata = READ_RDATA(B_DSTD_H, adest, adestflags, adest_phrase_mode);
-					// (DSTENZ)
-					if (COMMAND & 0x00000010)
-						dstzdata = READ_RDATA(B_DSTZ_H, adest, adestflags, adest_phrase_mode);
-				}
+					dstzdata = READ_RDATA(B_DSTZ_H, adest, adestflags, adest_phrase_mode);
+			}
+			else
+			{
+				dstdata = READ_RDATA(B_DSTD_H, adest, adestflags, adest_phrase_mode);
+				// (DSTENZ)
+				if (COMMAND & 0x00000010)
+					dstzdata = READ_RDATA(B_DSTZ_H, adest, adestflags, adest_phrase_mode);
+			}
 
-				/* handle clipping (CLIP_A1) */
-				// NOTE: we need to rollback from the *updated* A1 value target
-				// - BIOS spinning cube
-				// - atarikrt track borders
-				// - spacewar intro
-				// - missil3d (uses both clipping types)
-				// - chekflag map display
-				// - whitemen gameplay
-				if (COMMAND & 0x00000040)
+			/* handle clipping (CLIP_A1) */
+			// NOTE: we need to rollback from the *updated* A1 value target
+			// - BIOS spinning cube
+			// - atarikrt track borders
+			// - spacewar intro
+			// - missil3d (uses both clipping types)
+			// - chekflag map display
+			// - whitemen gameplay
+			if (COMMAND & 0x00000040)
+			{
+				s32 target_x = COMMAND & 0x00000800 ? asrc_x : adest_x;
+				s32 target_y = COMMAND & 0x00000800 ? asrc_y : adest_y;
+				if (target_x < 0 || target_y < 0 ||
+					(target_x >> 16) >= a1_clipx ||
+					(target_y >> 16) >= a1_clipy)
+					inhibit = 1;
+			}
+
+			// (GOURZ)
+			// cybermor, iwar (very sensitive)
+			if (COMMAND & 0x00002000)
+			{
+				int p = adest_phrase_mode ? 3 - ((adest_x >> 16) & 3) : 0;
+				srczdata = z_index[p] >> 16;
+			}
+
+			/* apply Z comparator (ZMODE) */
+			if (COMMAND & 0x00040000 && srczdata < dstzdata)
+				inhibit = 1;
+			if (COMMAND & 0x00080000 && srczdata == dstzdata)
+				inhibit = 1;
+			if (COMMAND & 0x00100000 && srczdata > dstzdata)
+				inhibit = 1;
+
+			// apply bit comparator (BCOMPEN)
+			// - missil3d, clubdriv, avsp score/automap, trevmcfr
+			if (COMMAND & 0x04000000)
+			{
+				// TODO: should really shift by 1bpp
+				if (srcdata == 0)
+					inhibit = 1;
+			}
+
+			/* apply data comparator (DCOMPEN) */
+			if (COMMAND & 0x08000000)
+			{
+				// !(CMPDST)
+				if (!(COMMAND & 0x02000000))
 				{
-					s32 target_x = COMMAND & 0x00000800 ? asrc_x : adest_x;
-					s32 target_y = COMMAND & 0x00000800 ? asrc_y : adest_y;
-					if (target_x < 0 || target_y < 0 ||
-						(target_x >> 16) >= a1_clipx ||
-						(target_y >> 16) >= a1_clipy)
+					if (srcdata == READ_RDATA(B_PATD_H, asrc, asrcflags, asrc_phrase_mode))
 						inhibit = 1;
 				}
+				else
+				{
+					if (dstdata == READ_RDATA(B_PATD_H, adest, adestflags, adest_phrase_mode))
+						inhibit = 1;
+				}
+			}
 
-				// (GOURZ)
-				// cybermor and others
-				// TODO: iwar still cuts badly (just in a different way compared to before)
-				if (COMMAND & 0x00001000)
+			/* compute the write data and store */
+			if (!inhibit)
+			{
+				/* handle patterns/additive/LFU */
+				// (PATDSEL)
+				if (COMMAND & 0x00010000)
+					writedata = READ_RDATA(B_PATD_H, adest, adestflags, adest_phrase_mode);
+				else if (COMMAND & 0x00020000) // (ADDDSEL)
+				{
+					writedata = (srcdata & 0xff) + (dstdata & 0xff);
+
+					// !(TOPBEN)
+					// - battlesp/battlesg main menu
+					// - hstrike difficulty select (dim in background)
+					if (!(COMMAND & 0x00004000))
+					{
+						s16 s = util::sext(srcdata & 0xff, 8);
+						s16 d = dstdata & 0xff;
+						s16 sum = s + d;
+
+						writedata = (u32)std::clamp(sum, (s16)0, (s16)0xff);
+					}
+					writedata |= (srcdata & 0xf00) + (dstdata & 0xf00);
+
+					// !(TOPNEN)
+					if (!(COMMAND & 0x00008000) && writedata > 0xfff)
+					{
+						writedata &= 0xfff;
+					}
+					writedata |= (srcdata & 0xf000) + (dstdata & 0xf000);
+				}
+				else
+				{
+					// (LFUFUNC), default mode
+					if (COMMAND & 0x00200000)
+						writedata |= ~srcdata & ~dstdata;
+					if (COMMAND & 0x00400000)
+						writedata |= ~srcdata & dstdata;
+					if (COMMAND & 0x00800000)
+						writedata |= srcdata & ~dstdata;
+					if (COMMAND & 0x01000000)
+						writedata |= srcdata & dstdata;
+				}
+
+				/* handle source shading (SRCSHADE) */
+				if (COMMAND & 0x40000000)
+				{
+					int intensity = srcdata & 0x00ff;
+					intensity += (int8_t) (m_blitter_regs[B_IINC] >> 16);
+					if (intensity < 0)
+						intensity = 0;
+					else if (intensity > 0xff)
+						intensity = 0xff;
+					writedata = (srcdata & 0xff00) | intensity;
+				}
+
+				/* handle gouraud shading (GOURD) */
+				if (COMMAND & 0x1000)
 				{
 					int p = asrc_phrase_mode ? (asrc_x & 3) : 3;
-					srczdata = z_index[p] >> 16;
+					writedata = ((gouraud_inten[p] >> 16) & 0xff) | gouraud_color[p];
+
+					// TODO: this may not be the right place for the increment
+					int intensity = gouraud_inten[p];
+					intensity += gouraud_iinc;
+					if (intensity < 0) intensity = 0;
+					if (intensity > 0xffffff) intensity = 0xffffff;
+					gouraud_inten[p] = intensity;
 				}
-
-				/* apply Z comparator (ZMODE) */
-				if (COMMAND & 0x00040000 && srczdata < dstzdata)
-					inhibit = 1;
-				if (COMMAND & 0x00080000 && srczdata == dstzdata)
-					inhibit = 1;
-				if (COMMAND & 0x00100000 && srczdata > dstzdata)
-					inhibit = 1;
-
-				// apply bit comparator (BCOMPEN)
-				// - missil3d, clubdriv, avsp score/automap, trevmcfr
-				if (COMMAND & 0x04000000)
-				{
-					// TODO: should really shift by 1bpp
-					if (srcdata == 0)
-						inhibit = 1;
-				}
-
-				/* apply data comparator (DCOMPEN) */
-				if (COMMAND & 0x08000000)
-				{
-					// !(CMPDST)
-					if (!(COMMAND & 0x02000000))
-					{
-						if (srcdata == READ_RDATA(B_PATD_H, asrc, asrcflags, asrc_phrase_mode))
-							inhibit = 1;
-					}
-					else
-					{
-						if (dstdata == READ_RDATA(B_PATD_H, adest, adestflags, adest_phrase_mode))
-							inhibit = 1;
-					}
-				}
-
-				/* compute the write data and store */
-				if (!inhibit)
-				{
-					/* handle patterns/additive/LFU */
-					// (PATDSEL)
-					if (COMMAND & 0x00010000)
-						writedata = READ_RDATA(B_PATD_H, adest, adestflags, adest_phrase_mode);
-					else if (COMMAND & 0x00020000) // (ADDDSEL)
-					{
-						writedata = (srcdata & 0xff) + (dstdata & 0xff);
-
-						// !(TOPBEN)
-						// - battlesp/battlesg main menu
-						// - hstrike difficulty select (dim in background)
-						if (!(COMMAND & 0x00004000))
-						{
-							s16 s = util::sext(srcdata & 0xff, 8);
-							s16 d = dstdata & 0xff;
-							s16 sum = s + d;
-
-							writedata = (u32)std::clamp(sum, (s16)0, (s16)0xff);
-						}
-						writedata |= (srcdata & 0xf00) + (dstdata & 0xf00);
-
-						// !(TOPNEN)
-						if (!(COMMAND & 0x00008000) && writedata > 0xfff)
-						{
-							writedata &= 0xfff;
-						}
-						writedata |= (srcdata & 0xf000) + (dstdata & 0xf000);
-					}
-					else
-					{
-						// (LFUFUNC), default mode
-						if (COMMAND & 0x00200000)
-							writedata |= ~srcdata & ~dstdata;
-						if (COMMAND & 0x00400000)
-							writedata |= ~srcdata & dstdata;
-						if (COMMAND & 0x00800000)
-							writedata |= srcdata & ~dstdata;
-						if (COMMAND & 0x01000000)
-							writedata |= srcdata & dstdata;
-					}
-
-					/* handle source shading (SRCSHADE) */
-					if (COMMAND & 0x40000000)
-					{
-						int intensity = srcdata & 0x00ff;
-						intensity += (int8_t) (m_blitter_regs[B_IINC] >> 16);
-						if (intensity < 0)
-							intensity = 0;
-						else if (intensity > 0xff)
-							intensity = 0xff;
-						writedata = (srcdata & 0xff00) | intensity;
-					}
-
-					/* handle gouraud shading (GOURD) */
-					if (COMMAND & 0x1000)
-					{
-						int p = asrc_phrase_mode ? (asrc_x & 3) : 3;
-						writedata = ((gouraud_inten[p] >> 16) & 0xff) | gouraud_color[p];
-
-						// TODO: this may not be the right place for the increment
-						int intensity = gouraud_inten[p];
-						intensity += gouraud_iinc;
-						if (intensity < 0) intensity = 0;
-						if (intensity > 0xffffff) intensity = 0xffffff;
-						gouraud_inten[p] = intensity;
-					}
-				}
-				else
-				{
-					writedata = dstdata;
-					// TODO: verify me
-					srczdata = dstzdata;
-				}
+			}
+			else
+			{
+				writedata = dstdata;
+				// TODO: verify me
+				srczdata = dstzdata;
+			}
 
 			// (BKGWREN)
 			if ((command & 0x10000000) || !inhibit)
@@ -548,9 +546,9 @@ void jaguar_state::FUNCNAME(uint32_t command, uint32_t a1flags, uint32_t a2flags
 			adest_y = (adest_y + adest_yadd) & adest_ymask;
 
 			// GOURZ increments
-			if (COMMAND & 0x00001000)
+			if (COMMAND & 0x00002000)
 			{
-				int p = asrc_phrase_mode ? (asrc_x & 3) : 3;
+				int p = adest_phrase_mode ? 3 - ((adest_x >> 16) & 3) : 0;
 				z_index[p] += z_inc;
 			}
 		}

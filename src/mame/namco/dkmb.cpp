@@ -23,15 +23,17 @@ Some interesting notes from the dumper:
 */
 
 #include "emu.h"
+
 #include "cpu/pic16c5x/pic16c5x.h"
 #include "cpu/powerpc/ppc.h"
 #include "machine/intelfsh.h"
 #include "sound/dmadac.h"
 
 #include "emupal.h"
-#include "endianness.h"
 #include "screen.h"
 #include "speaker.h"
+
+#include "endianness.h"
 
 #define VERBOSE (0)
 
@@ -46,8 +48,8 @@ static constexpr int BUS_CLOCK = 75'000'000;
 class dkmb_state : public driver_device
 {
 public:
-	dkmb_state(const machine_config &mconfig, device_type type, const char *tag)
-		: driver_device(mconfig, type, tag),
+	dkmb_state(const machine_config &mconfig, device_type type, const char *tag) :
+		driver_device(mconfig, type, tag),
 		m_maincpu(*this, "maincpu"),
 		m_mainram(*this, "mainram"),
 		m_flash(*this, "flash"),
@@ -61,7 +63,7 @@ public:
 		m_snd_dc(0)
 	{ }
 
-	void dkmb(machine_config &config);
+	void dkmb(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
