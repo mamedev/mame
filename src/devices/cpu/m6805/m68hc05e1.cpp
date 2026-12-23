@@ -321,6 +321,7 @@ void m68hc05e5_device::device_reset()
 	m_timer_ctrl = 0x03;
 	m_rti_count = 0;
 	update_timer_irq();
+	m_onesec = 0;
 
 	// only power-on and external resets are emulated, so the reset cause flags stay clear
 	m_scsr = 0;
@@ -329,7 +330,7 @@ void m68hc05e5_device::device_reset()
 
 void m68hc05e5_device::interrupt_vector()
 {
-	// the timer and SSI requests are levels, pending for as long as an enabled flag is set
+	// the timer, CPI, and SSI requests are levels, pending for as long as an enabled flag is set
 	if (BIT(m_pending_interrupts, M68HC05EX_INT_IRQ))
 	{
 		m68hc05e1_device::interrupt_vector();
@@ -340,7 +341,7 @@ void m68hc05e5_device::interrupt_vector()
 	}
 	else if (BIT(m_pending_interrupts, M68HC05EX_INT_CPI))
 	{
-		m68hc05e1_device::interrupt_vector();
+		rm16<false>(0x1ff6, m_pc);
 	}
 	else if (BIT(m_pending_interrupts, M68HC05E5_INT_SSI))
 	{
@@ -409,6 +410,31 @@ void m68hc05e5_device::update_timer_irq()
 	else
 	{
 		m_pending_interrupts &= ~(1 << M68HC05EX_INT_TIMER);
+	}
+}
+
+void m68hc05e5_device::onesec_w(u8 data)
+{
+	// writing 0 clears CPIF, writing 1 leaves it alone
+	m_onesec = (data & 0x10) | (m_onesec & data & 0x40);
+	update_cpi();
+}
+
+TIMER_CALLBACK_MEMBER(m68hc05e5_device::seconds_tick)
+{
+	m_onesec |= 0x40;
+	update_cpi();
+}
+
+void m68hc05e5_device::update_cpi()
+{
+	if ((m_onesec & 0x50) == 0x50)
+	{
+		m_pending_interrupts |= 1 << M68HC05EX_INT_CPI;
+	}
+	else
+	{
+		m_pending_interrupts &= ~(1 << M68HC05EX_INT_CPI);
 	}
 }
 

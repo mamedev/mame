@@ -410,9 +410,9 @@ void macvail_state::maclc520(machine_config &config)
 	m_cuda->iic_sda_callback().set(m_omega, FUNC(omega_device::data_write));
 	m_cuda->dfac_latch_callback().set(m_omega, FUNC(omega_device::latch_write));
 	m_cuda->nmi_callback().set_inputline(m_maincpu, M68K_IRQ_7);
+	m_cuda->set_quantum_boost(true);
 	m_adbbus->out_adb_callback().set(m_cuda, FUNC(cuda_device::set_adb_line));
 	m_adbbus->out_poweron_callback().set(m_cuda, FUNC(cuda_device::set_adb_power));
-	config.set_perfect_quantum(m_maincpu);
 
 	m_sonora->pb3_callback().set(m_cuda, FUNC(cuda_device::get_treq));
 	m_sonora->pb4_callback().set(m_cuda, FUNC(cuda_device::set_byteack));

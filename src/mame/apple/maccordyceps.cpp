@@ -296,7 +296,6 @@ void pmac6200_state::pmac6200(machine_config &config)
 	m_maincpu->ppcdrc_set_options(PPCDRC_COMPATIBLE_OPTIONS | PPCDRC_BUS_RETRY | PPCDRC_BUS_ERROR);
 	m_maincpu->set_bus_frequency(CPU_BCLK); // FSB freq to Capella
 	m_maincpu->set_addrmap(AS_PROGRAM, &pmac6200_state::pmac6200_map);
-	config.set_perfect_quantum(m_maincpu); // chimes of death without it
 
 	CAPELLA(config, m_capella, CPU_BCLK * 2);
 	m_capella->set_maincpu_tag("maincpu");
@@ -350,6 +349,7 @@ void pmac6200_state::pmac6200(machine_config &config)
 	m_cuda->via_clock_callback().set(m_primetimeiii, FUNC(primetime_device::cb1_w));
 	m_cuda->via_data_callback().set(m_primetimeiii, FUNC(primetime_device::cb2_w));
 	m_cuda->nmi_callback().set(FUNC(pmac6200_state::nmi_irq));
+	m_cuda->set_quantum_boost(true); // chimes of death without it
 	m_adbbus->out_adb_callback().set(m_cuda, FUNC(cuda_device::set_adb_line));
 	m_adbbus->out_poweron_callback().set(m_cuda, FUNC(cuda_device::set_adb_power));
 
