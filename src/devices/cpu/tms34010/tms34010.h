@@ -134,6 +134,9 @@ public:
 	void set_pixel_clock(const XTAL &xtal) { set_pixel_clock(xtal.value()); }
 	void set_pixels_per_clock(int pixperclock) { m_pixperclock = pixperclock; }
 
+	// Preserve bit offsets for PIXBLT transfers to unaligned pixel buffers.
+	void set_pixblt_unaligned_dst(bool enable) { m_pixblt_unaligned_dst = enable; }
+
 	auto output_int() { return m_output_int_cb.bind(); }
 	auto ioreg_pre_write() { return m_ioreg_pre_write_cb.bind(); }
 
@@ -310,6 +313,7 @@ protected:
 	int32_t            m_gfxcycles;
 	uint8_t            m_pixelshift;
 	const bool         m_is_34020;
+	bool             m_pixblt_unaligned_dst = false;
 	bool             m_reset_deferred;
 	bool             m_halt_on_reset; /* /HCS pin, which determines HALT state after reset */
 	uint8_t            m_hblank_stable;
@@ -847,6 +851,8 @@ protected:
 	int compute_pixblt_b_cycles(int left_partials, int right_partials, int full_words, int rows, int op_timing, int bpp);
 	void memory_w(offs_t offset, uint16_t data);
 	uint16_t memory_r(offs_t offset);
+	void pixblt_unaligned_row(uint32_t src, uint32_t dst, int width, int bpp,
+			bool binary, bool transparent, word_read_func read, word_write_func write);
 	void shiftreg_w(offs_t offset, uint16_t data);
 	uint16_t shiftreg_r(offs_t offset);
 	uint16_t dummy_shiftreg_r(offs_t offset);

@@ -282,6 +282,44 @@ const uint8_t tms340x0_device::s_pixel_op_timing_table[33] =
 };
 
 
+// Reverse and binary blits normally operate on whole words. For unaligned
+// pixels, gather both halves before applying the raster operation once.
+void tms340x0_device::pixblt_unaligned_row(uint32_t src, uint32_t dst, int width, int bpp,
+		bool binary, bool transparent, word_read_func read, word_write_func write)
+{
+	uint32_t const mask = (1U << bpp) - 1;
+	auto const gather = [this, read](uint32_t addr, int bits)
+	{
+		uint32_t const base = addr & ~15U;
+		uint32_t value = (this->*read)(base);
+		if (int(addr & 15) + bits > 16)
+			value |= uint32_t((this->*read)(base + 16)) << 16;
+		return value;
+	};
+
+	for (int x = 0; x < width; ++x)
+	{
+		// Reverse addresses point just past the right edge.
+		uint32_t const sa = binary ? src + x : src - (x + 1) * bpp;
+		uint32_t const da = binary ? dst + x * bpp : dst - (x + 1) * bpp;
+		uint32_t pixel = gather(sa, binary ? 1 : bpp) >> (sa & 15);
+		if (binary)
+			pixel = BIT(pixel, 0) ? COLOR1() : COLOR0();
+
+		unsigned const shift = da & 15;
+		uint32_t const original = gather(da, bpp);
+		pixel = (this->*m_pixel_op)((original >> shift) & mask, mask, pixel & mask);
+		if (!transparent || pixel)
+		{
+			uint32_t const result = (original & ~(mask << shift)) | (pixel << shift);
+			(this->*write)(da & ~15U, result);
+			if (shift + bpp > 16)
+				(this->*write)((da & ~15U) + 16, result >> 16);
+		}
+	}
+}
+
+
 /* tables */
 const tms340x0_device::pixblt_op_func tms340x0_device::s_pixblt_op_table[] =
 {
@@ -992,7 +1030,8 @@ void FUNCTION_NAME(tms340x0_device::pixblt)(int src_is_linear, int dst_is_linear
 		}
 		else
 			daddr = DADDR();
-		daddr &= ~(BITS_PER_PIXEL - 1);
+		if (!m_pixblt_unaligned_dst)
+			daddr &= ~(BITS_PER_PIXEL - 1);
 		LOGGFX(("  saddr=%08X daddr=%08X sptch=%08X dptch=%08X\n", saddr, daddr, SPTCH(), DPTCH()));
 
 		/* bail if we're clipped */
@@ -1325,8 +1364,12 @@ void FUNCTION_NAME(tms340x0_device::pixblt_r)(int src_is_linear, int dst_is_line
 
 		/* compute the starting addresses */
 		saddr = src_is_linear ? SADDR() : SXYTOL(SADDR_XY());
-if ((saddr & (BITS_PER_PIXEL - 1)) != 0) osd_printf_debug("PIXBLT_R%d with odd saddr\n", BITS_PER_PIXEL);
-		saddr &= ~(BITS_PER_PIXEL - 1);
+		if (!m_pixblt_unaligned_dst)
+		{
+			if (saddr & (BITS_PER_PIXEL - 1))
+				osd_printf_debug("PIXBLT_R%d with odd saddr\n", BITS_PER_PIXEL);
+			saddr &= ~(BITS_PER_PIXEL - 1);
+		}
 
 		/* compute the bounds of the operation */
 		dx = (int16_t)DYDX_X();
@@ -1342,8 +1385,12 @@ if ((saddr & (BITS_PER_PIXEL - 1)) != 0) osd_printf_debug("PIXBLT_R%d with odd s
 		}
 		else
 			daddr = DADDR();
-if ((daddr & (BITS_PER_PIXEL - 1)) != 0) osd_printf_debug("PIXBLT_R%d with odd daddr\n", BITS_PER_PIXEL);
-		daddr &= ~(BITS_PER_PIXEL - 1);
+		if (!m_pixblt_unaligned_dst)
+		{
+			if (daddr & (BITS_PER_PIXEL - 1))
+				osd_printf_debug("PIXBLT_R%d with odd daddr\n", BITS_PER_PIXEL);
+			daddr &= ~(BITS_PER_PIXEL - 1);
+		}
 		LOGGFX(("  saddr=%08X daddr=%08X sptch=%08X dptch=%08X\n", saddr, daddr, SPTCH(), DPTCH()));
 
 		/* bail if we're clipped */
@@ -1403,6 +1450,14 @@ if ((daddr & (BITS_PER_PIXEL - 1)) != 0) osd_printf_debug("PIXBLT_R%d with odd d
 			/* use word addresses each row */
 			swordaddr = (saddr + 15) >> 4;
 			dwordaddr = (daddr + 15) >> 4;
+
+			if (m_pixblt_unaligned_dst && ((saddr | daddr) & (BITS_PER_PIXEL - 1)))
+			{
+				pixblt_unaligned_row(saddr, daddr, dx, BITS_PER_PIXEL, false, TRANSPARENCY, word_read, word_write);
+				saddr += yreverse ? -uint32_t(SPTCH()) : uint32_t(SPTCH());
+				daddr += yreverse ? -uint32_t(DPTCH()) : uint32_t(DPTCH());
+				continue;
+			}
 
 			/* fetch the initial source word */
 			srcword = (this->*word_read)(--swordaddr << 4);
@@ -1620,7 +1675,8 @@ void FUNCTION_NAME(tms340x0_device::pixblt_b)(int dst_is_linear)
 		}
 		else
 			daddr = DADDR();
-		daddr &= ~(BITS_PER_PIXEL - 1);
+		if (!m_pixblt_unaligned_dst)
+			daddr &= ~(BITS_PER_PIXEL - 1);
 		LOGGFX(("  saddr=%08X daddr=%08X sptch=%08X dptch=%08X\n", saddr, daddr, SPTCH(), DPTCH()));
 
 		/* bail if we're clipped */
@@ -1661,6 +1717,14 @@ void FUNCTION_NAME(tms340x0_device::pixblt_b)(int dst_is_linear)
 			/* use byte addresses each row */
 			swordaddr = saddr >> 4;
 			dwordaddr = daddr >> 4;
+
+			if (m_pixblt_unaligned_dst && (daddr & (BITS_PER_PIXEL - 1)))
+			{
+				pixblt_unaligned_row(saddr, daddr, dx, BITS_PER_PIXEL, true, TRANSPARENCY, word_read, word_write);
+				saddr += SPTCH();
+				daddr += DPTCH();
+				continue;
+			}
 
 			/* fetch the initial source word */
 			srcword = (this->*word_read)(swordaddr++ << 4);
