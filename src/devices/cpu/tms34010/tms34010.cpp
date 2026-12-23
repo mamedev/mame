@@ -228,12 +228,78 @@ inline void tms340x0_device::RESET_ST()
 	SET_ST(0x00000010);
 }
 
+/***************************************************************************
+    INSTRUCTION CACHE (optional timing only, data always read from memory)
+
+    256 bytes: 4 segments of 8 subsegments of 4 words. A segment covers 512
+    bits (address bits 31-9 are its tag); a miss on a present segment loads
+    one subsegment, a miss on all four replaces the least recently used
+    segment and clears its P flags. CONTROL bit 15 (CD) disables the cache:
+    then every instruction word is a memory read (a quarter of a fill).
+***************************************************************************/
+
+void tms34010_device::icache_flush()
+{
+	for (int i = 0; i < 4; i++)
+	{
+		m_ic_tag[i] = ~0U;
+		m_ic_present[i] = 0;
+		m_ic_lru[i] = i;
+	}
+}
+
+void tms34010_device::icache_fetch(offs_t pc)
+{
+	bool const disabled = BIT(IOREG(REG_CONTROL), 15);
+	if (!disabled)
+	{
+		uint32_t const tag = pc >> 9;
+		int const sub = (pc >> 6) & 7;
+		int pos = 0;
+		while (pos < 4 && m_ic_tag[m_ic_lru[pos]] != tag)
+			pos++;
+		int seg;
+		if (pos == 4)   // segment miss: replace the LRU one
+		{
+			pos = 3;
+			seg = m_ic_lru[3];
+			m_ic_tag[seg] = tag;
+			m_ic_present[seg] = 0;
+		}
+		else
+			seg = m_ic_lru[pos];
+		for (; pos > 0; pos--)
+			m_ic_lru[pos] = m_ic_lru[pos - 1];
+		m_ic_lru[0] = seg;
+		if (BIT(m_ic_present[seg], sub))
+			return;
+		m_ic_present[seg] |= 1 << sub;
+		m_ic_misses++;
+	}
+
+	// Keep eighths of a state so an uncached word costs a quarter fill.
+	int const cost = m_icache_fill(pc & ~0x3fU);
+	if (cost > 0)
+	{
+		uint64_t const total = m_ic_frac + uint64_t(cost) * (disabled ? 1 : 4);
+		m_icount -= int(total >> 3);
+		m_ic_frac = total & 7;
+	}
+}
+
+inline uint16_t tms34010_device::fetch_instruction_word(offs_t pc)
+{
+	if (m_icache_fill)
+		icache_fetch(pc);
+	return m_cache.read_word(pc);
+}
+
 /* shortcuts for reading opcodes */
 uint16_t tms34010_device::ROPCODE()
 {
 	uint32_t pc = m_pc;
 	m_pc += 2 << 3;
-	return m_cache.read_word(pc);
+	return fetch_instruction_word(pc);
 }
 
 uint16_t tms34020_device::ROPCODE()
@@ -247,7 +313,7 @@ int16_t tms34010_device::PARAM_WORD()
 {
 	uint32_t pc = m_pc;
 	m_pc += 2 << 3;
-	return m_cache.read_word(pc);
+	return fetch_instruction_word(pc);
 }
 
 int16_t tms34020_device::PARAM_WORD()
@@ -261,7 +327,8 @@ int32_t tms34010_device::PARAM_LONG()
 {
 	uint32_t pc = m_pc;
 	m_pc += 4 << 3;
-	return (uint16_t)m_cache.read_word(pc) | (m_cache.read_word(pc + 16) << 16);
+	uint32_t const lo = fetch_instruction_word(pc);
+	return lo | (uint32_t(fetch_instruction_word(pc + 16)) << 16);
 }
 
 int32_t tms34020_device::PARAM_LONG()
@@ -273,7 +340,8 @@ int32_t tms34020_device::PARAM_LONG()
 
 int16_t tms34010_device::PARAM_WORD_NO_INC()
 {
-	return m_cache.read_word(m_pc);
+	uint32_t const pc = m_pc;
+	return fetch_instruction_word(pc);
 }
 
 int16_t tms34020_device::PARAM_WORD_NO_INC()
@@ -283,8 +351,9 @@ int16_t tms34020_device::PARAM_WORD_NO_INC()
 
 int32_t tms34010_device::PARAM_LONG_NO_INC()
 {
-	uint32_t pc = m_pc;
-	return (uint16_t)m_cache.read_word(pc) | (m_cache.read_word(pc + 16) << 16);
+	uint32_t const pc = m_pc;
+	uint32_t const lo = fetch_instruction_word(pc);
+	return lo | (uint32_t(fetch_instruction_word(pc + 16)) << 16);
 }
 
 int32_t tms34020_device::PARAM_LONG_NO_INC()
@@ -794,6 +863,23 @@ void tms34010_device::device_start()
 
 	space(AS_PROGRAM).cache(m_cache);
 	space(AS_PROGRAM).specific(m_program);
+
+	if (m_icache_fill)
+	{
+		save_item(NAME(m_ic_tag));
+		save_item(NAME(m_ic_present));
+		save_item(NAME(m_ic_lru));
+		save_item(NAME(m_ic_frac));
+		save_item(NAME(m_ic_misses));
+	}
+}
+
+void tms34010_device::device_reset()
+{
+	tms340x0_device::device_reset();
+	icache_flush();
+	m_ic_misses = 0;
+	m_ic_frac = 0;
 }
 
 void tms34020_device::device_start()
@@ -1288,6 +1374,8 @@ void tms34010_device::io_register_w(offs_t offset, u16 data, u16 mem_mask)
 	switch (offset)
 	{
 		case REG_CONTROL:
+			if (m_icache_fill && BIT(data ^ oldreg, 15))
+				icache_flush();
 			set_raster_op();
 			set_pixel_function();
 			break;
