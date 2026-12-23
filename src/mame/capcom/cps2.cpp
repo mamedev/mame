@@ -796,7 +796,6 @@ void cps2_state::video_start()
 	memset(m_objram[0], 0, m_cps2_obj_size);
 	memset(m_objram[1], 0, m_cps2_obj_size);
 
-	save_item(NAME(m_cps2_last_sprite_offset));
 	save_pointer(NAME(m_cps2_buffered_obj), m_cps2_obj_size / 2);
 	save_item(NAME(m_pri_ctrl));
 	save_item(NAME(m_objram_bank));

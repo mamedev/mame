@@ -341,6 +341,7 @@ void tc0480scp_device::device_reset()
 	for (auto & elem : m_ctrl)
 		elem = 0;
 
+	device_post_load();
 }
 
 /*****************************************************************************
@@ -901,22 +902,23 @@ u8 tc0480scp_device::pri_reg_r()
 
 void tc0480scp_device::device_post_load()
 {
-	int reg;
-	int flip = m_ctrl[0xf] & 0x40;
+	u16 reg;
+	int flip = m_pri_reg & 0x40;
+	int const tilemap_flip = flip ? (TILEMAP_FLIPX | TILEMAP_FLIPY) : 0;
 
 	set_layer_ptrs();
 
-	m_tilemap[0][0]->set_flip(flip);
-	m_tilemap[1][0]->set_flip(flip);
-	m_tilemap[2][0]->set_flip(flip);
-	m_tilemap[3][0]->set_flip(flip);
-	m_tilemap[4][0]->set_flip(flip);
+	m_tilemap[0][0]->set_flip(tilemap_flip);
+	m_tilemap[1][0]->set_flip(tilemap_flip);
+	m_tilemap[2][0]->set_flip(tilemap_flip);
+	m_tilemap[3][0]->set_flip(tilemap_flip);
+	m_tilemap[4][0]->set_flip(tilemap_flip);
 
-	m_tilemap[0][1]->set_flip(flip);
-	m_tilemap[1][1]->set_flip(flip);
-	m_tilemap[2][1]->set_flip(flip);
-	m_tilemap[3][1]->set_flip(flip);
-	m_tilemap[4][1]->set_flip(flip);
+	m_tilemap[0][1]->set_flip(tilemap_flip);
+	m_tilemap[1][1]->set_flip(tilemap_flip);
+	m_tilemap[2][1]->set_flip(tilemap_flip);
+	m_tilemap[3][1]->set_flip(tilemap_flip);
+	m_tilemap[4][1]->set_flip(tilemap_flip);
 
 	reg = m_ctrl[0];
 	if (!flip) reg = -reg;

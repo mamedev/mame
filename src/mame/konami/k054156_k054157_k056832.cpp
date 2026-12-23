@@ -1966,6 +1966,7 @@ void k056832_device::tilemap_draw_dj(screen_device &screen, bitmap_rgb32 &bitmap
 void k056832_device::set_layer_association(int status)
 {
 	m_default_layer_association = status;
+	update_page_layout();
 }
 
 
