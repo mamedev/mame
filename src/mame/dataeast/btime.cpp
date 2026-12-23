@@ -800,7 +800,7 @@ uint32_t btime_state::screen_update_tisland(screen_device &screen, bitmap_ind16 
 			m_btime_tilemap[i] = (m_bnj_scroll[0] & 0x0c) | i;
 
 		// Use pens 8-15 without the one-pixel Burger Time offset.
-		draw_background(bitmap, cliprect, m_btime_tilemap, 1, 0);
+		draw_background(bitmap, cliprect, m_btime_tilemap, 1, 0); // offset based on comparison with cassette version
 	}
 
 	draw_chars(bitmap, cliprect, background, 0, -1);
@@ -1096,7 +1096,7 @@ void btime_state::tisland_map(address_map &map)
 	map(0x1c00, 0x1fff).rw(FUNC(btime_state::btime_mirrorcolorram_r), FUNC(btime_state::btime_mirrorcolorram_w));
 	map(0x4000, 0x4000).portr("P1").nopw();
 	map(0x4001, 0x4001).portr("P2");
-	map(0x4002, 0x4002).portr("SYSTEM").w(FUNC(btime_state::btime_video_control_w));
+	map(0x4002, 0x4002).portr("SYSTEM").w(FUNC(btime_state::bnj_video_control_w));
 	map(0x4003, 0x4003).portr("DSW1").w(m_soundlatch, FUNC(generic_latch_8_device::write));
 	map(0x4004, 0x4004).portr("DSW2").w(FUNC(btime_state::bnj_scroll_w<0>));
 	map(0x4005, 0x4005).w(FUNC(btime_state::bnj_scroll_w<1>));
@@ -1457,6 +1457,7 @@ static INPUT_PORTS_START( tisland )
 
 	PORT_MODIFY("SYSTEM")
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNUSED ) // no tilt handling in the code
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNUSED ) // not tested
 
 	PORT_MODIFY("DSW1")
 	PORT_DIPUNUSED_DIPLOC( 0x10, IP_ACTIVE_LOW, "SW1:5" ) // never read
@@ -2750,8 +2751,8 @@ ROM_END
 
 ROM_START( tisland )
 	ROM_REGION( 0x10000, "maincpu", 0 )
+	// 0x9000 appears to be space for a diagnostic ROM, not populated on release PCBs (see SW1:6)
 	ROM_LOAD( "t-04.b7",      0xa000, 0x1000, CRC(641af7f9) SHA1(50cd8f2372725356bb5a66024084363f5c5a870d) )
-	ROM_RELOAD(               0x9000, 0x1000 )
 	ROM_LOAD( "t-07.b11",     0xb000, 0x1000, CRC(6af00c8b) SHA1(e3948ca36642d3c2a1f94b017893d6e2fe178bb0) )
 	ROM_LOAD( "t-05.b9",      0xc000, 0x1000, CRC(95b1a1d3) SHA1(5636580f26e839d1140838c7efc1cabc2cf06f6f) )
 	ROM_LOAD( "t-08.b13",     0xd000, 0x1000, CRC(b7bbc008) SHA1(751491eac90f46985c83a6c06088638bcd0c0f20) )
@@ -3246,9 +3247,6 @@ void btime_state::init_btime()
 
 void btime_state::init_zoar()
 {
-	/* 0xd50a holds 0x23, which the CPU-7 executes as BIT $14 (see decocpu7.cpp).
-	   It guards a leftover debug hook (JSR into the high score text at $034b)
-	   behind a zero page flag the game never sets, so it is always skipped. */
 	m_audio_nmi_enable_type = btime_state::AUDIO_ENABLE_AY8910;
 }
 
