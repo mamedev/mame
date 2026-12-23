@@ -14,6 +14,7 @@
 #include "endianness.h"
 
 #include <cstring>
+#include <type_traits>
 
 
 namespace {
@@ -264,6 +265,16 @@ private:
 		{
 			m_handler.remove();
 
+			// Lua integers are signed. Preserve all the bits of 64-bit data and masks.
+			using lua_data_type = std::conditional_t<std::is_same_v<T, u64>, s64, T>;
+			auto const callback = [this] (offs_t offset, T &data, T mem_mask)
+			{
+				auto const result = invoke_direct(m_callback, offset, lua_data_type(data), lua_data_type(mem_mask))
+						.template get<std::optional<lua_data_type> >();
+				if (result)
+					data = T(*result);
+			};
+
 			switch (m_mode)
 			{
 			case read_or_write::READ:
@@ -271,12 +282,7 @@ private:
 						m_start,
 						m_end,
 						m_name,
-						[this] (offs_t offset, T &data, T mem_mask)
-						{
-							auto result = invoke_direct(m_callback, offset, data, mem_mask).template get<std::optional<T> >();
-							if (result)
-								data = *result;
-						},
+						callback,
 						&m_handler);
 				break;
 			case read_or_write::WRITE:
@@ -284,12 +290,7 @@ private:
 						m_start,
 						m_end,
 						m_name,
-						[this] (offs_t offset, T &data, T mem_mask)
-						{
-							auto result = invoke_direct(m_callback, offset, data, mem_mask).template get<std::optional<T> >();
-							if (result)
-								data = *result;
-						},
+						callback,
 						&m_handler);
 				break;
 			case read_or_write::READWRITE:
