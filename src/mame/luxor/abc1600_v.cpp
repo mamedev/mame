@@ -26,8 +26,6 @@
 
 
 // video RAM
-#define VIDEORAM_SIZE       0x40000
-#define VIDEORAM16_MASK     0x3ffff
 #define VIDEORAM8_MASK      0x7fffe
 
 
@@ -253,6 +251,11 @@ static INPUT_PORTS_START( abc1600_mover )
 	PORT_CONFNAME( 0x02, 0x00, "Monitor Orientation" ) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(abc1600_mover_device::screenpos_changed), 0)
 	PORT_CONFSETTING(    0x00, "Portrait" )
 	PORT_CONFSETTING(    0x02, "Landscape" )
+
+	PORT_START("VRAM")
+	PORT_CONFNAME( 0x01, 0x00, "Video RAM" )
+	PORT_CONFSETTING(    0x00, "128 KB" )
+	PORT_CONFSETTING(    0x01, "512 KB" )
 INPUT_PORTS_END
 
 
@@ -296,7 +299,8 @@ abc1600_mover_device::abc1600_mover_device(const machine_config &mconfig, const 
 	m_wrmsk_rom(*this, "wrmsk"),
 	m_shinf_rom(*this, "shinf"),
 	m_drmsk_rom(*this, "drmsk"),
-	m_screenpos(*this, "SCREENPOS")
+	m_screenpos(*this, "SCREENPOS"),
+	m_vram_config(*this, "VRAM")
 {
 }
 
@@ -357,6 +361,8 @@ void abc1600_mover_device::device_reset()
 {
 	select_screenpos_view();
 
+	m_vram_mask = BIT(m_vram_config->read(), 0) ? 0x3ffff : 0x0ffff;
+
 	// disable display
 	m_clocks_disabled = 1;
 	m_endisp = 0;
@@ -407,7 +413,7 @@ device_memory_interface::space_config_vector abc1600_mover_device::memory_space_
 
 inline uint16_t abc1600_mover_device::read_videoram(offs_t offset)
 {
-	return space().read_word((offset & VIDEORAM16_MASK) << 1);
+	return space().read_word(offset & m_vram_mask);
 }
 
 
@@ -419,7 +425,7 @@ inline void abc1600_mover_device::write_videoram(offs_t offset, uint16_t data, u
 {
 	uint16_t old_data = read_videoram(offset);
 
-	space().write_word((offset & VIDEORAM16_MASK) << 1, (data & mask) | (old_data & (mask ^ 0xffff)));
+	space().write_word(offset & m_vram_mask, (data & mask) | (old_data & (mask ^ 0xffff)));
 }
 
 
