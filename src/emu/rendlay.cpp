@@ -4194,6 +4194,21 @@ void layout_view::add_items(
 	}
 }
 
+//-------------------------------------------------
+//  qualify_name - append the name of the artwork
+//  a view came from to its display name
+//-------------------------------------------------
+
+void layout_view::qualify_name(std::string_view source)
+{
+	m_name.append(" (").append(source).append(")");
+}
+
+
+//-------------------------------------------------
+//  make_name - generate display name for a view
+//-------------------------------------------------
+
 std::string layout_view::make_name(layout_environment &env, util::xml::data_node const &viewnode)
 {
 	std::string_view const name(env.get_attribute_string(viewnode, "name"));

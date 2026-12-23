@@ -2663,6 +2663,13 @@ Core Artwork Options
     is defined. If external artwork for the system is present or a layout is
     included in the driver for the system, then that will take precedence.
 
+    Fallback artwork that isn't used by default can still be selected in the
+    Video Options menu.  The menu also offers any artwork named after the
+    system, its parent systems, the source file the system is defined in (for
+    example ``cps1``), and the monitor orientation (``horizontal`` or
+    ``vertical``).  The artwork name is shown in brackets after the names of
+    these additional views.
+
     Example:
         .. code-block:: bash
 
