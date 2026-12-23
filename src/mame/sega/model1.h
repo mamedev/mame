@@ -8,6 +8,7 @@
 #include "dsbz80.h"
 #include "m1comm.h"
 #include "segaic24.h"
+#include "sega_837_7337.h"
 
 #include "segam1audio.h"
 
@@ -54,6 +55,7 @@ public:
 		, m_digits(*this, "digit%u", 0U)
 		, m_outs(*this, "out%u", 0U)
 		, m_throttle(*this, "THROTTLE")
+		, m_drivebd(*this, "drivebd")
 	{
 	}
 
@@ -144,7 +146,6 @@ protected:
 	u32 m_copro_data_base = 0;
 	u32 m_copro_ram_adr[4]{};
 
-	uint16_t m_r360_state = 0;
 	uint8_t r360_r();
 	void r360_w(uint8_t data);
 
@@ -373,6 +374,7 @@ protected:
 	output_finder<2> m_digits;
 	output_finder<8> m_outs;
 	optional_ioport m_throttle;
+	optional_device<sega_837_7337_device> m_drivebd;
 	u8 dpram_r(offs_t offset);
 	void gen_outputs_w(uint8_t data);
 	void vf_outputs_w(uint8_t data);
