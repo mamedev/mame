@@ -762,7 +762,7 @@ Doesn't start
 		<publisher>Esselte Studium</publisher>
 		<notes><![CDATA[
 Throws "Kan inte ladda"
-hardware key isn't hooked up yet
+Requires hardware key 7, which isn't emulated yet
 ]]></notes>
 		<info name="serial" value="24-34250" />
 		<info name="release" value="19860404" />
@@ -771,8 +771,8 @@ hardware key isn't hooked up yet
 				<rom name="ritett.mfi" size="5108622" crc="20c3dc41" sha1="e2b0586d5b472959f65f0d07ad747bbcf481a497"/>
 			</dataarea>
 		</part>
-		<!-- Programvarunyckel 7 -->
 		<part name="key" interface="compis_key">
+			<feature name="part_id" value="Programvarunyckel 7"/>
 			<dataarea name="rom" size="2">
 				<rom value="0xe3" offset="0" size="1" loadflag="fill" />
 				<rom value="0x0f" offset="1" size="1" loadflag="fill" />

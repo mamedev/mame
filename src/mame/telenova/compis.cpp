@@ -611,8 +611,8 @@ void compis_state::tmr5_w(int state)
     J5 is a 6-pin DIN (IEC 60130-9 / DIN 45322 6/240°) control and measurement
     port. Many titles also require a "programvarunyckel" (software key)
     plugged into J5: an epoxy dongle with a product ID stamped on the shell
-    (roughly 50 variants). That key might be shared between titles; softlist 
-	notes such as "hardware key 7" refer to it.
+    (roughly 50 variants). That key might be shared between titles; softlist
+    notes such as "hardware key 7" refer to it.
 
     Host wiring (pin numbers on the plug; socket face view is mirrored L/R):
 
