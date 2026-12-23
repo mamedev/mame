@@ -606,7 +606,7 @@ void s_dsp_device::dsp_update(s16 *sound_ptr)
 		echor += vr * (s8)m_dsp_regs[0x0d] >> 14;
 
 		echol = std::clamp(echol, -0x8000, 0x7fff);
-		echor = std::clamp(echol, -0x8000, 0x7fff);
+		echor = std::clamp(echor, -0x8000, 0x7fff);
 
 		LOGECHO("Echo: Writing %04X,%04X at location %04X\n", (u16)echol, (u16)echor, echo_base);
 
