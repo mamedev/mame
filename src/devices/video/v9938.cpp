@@ -1258,49 +1258,75 @@ void v99x8_device::mode_graphic4(uint32_t *ln, int line)
 		*ln++ = border_pen;
 }
 
+// V9958 horizontal scroll for the bitmap modes G5 to G7: emits the line's 256
+// dots (two pens each) shifted right by the fine scroll in R#27, the gap filled
+// with the border; R#25 MSK hides the 8 leftmost dots. The coarse scroll in
+// R#26 is applied by the caller when it fetches the dots.
+void v99x8_device::v9958_scrolled_dots(uint32_t *&ln, const pen_t *dots, pen_t border0, pen_t border1)
+{
+	const int dot_scroll = m_cont_reg[27] & 0x07;
+	const int pixels_to_mask = BIT(m_cont_reg[25], 1) ? 8 - dot_scroll : 0;
+	for (int x = 0; x < dot_scroll; x++)
+	{
+		*ln++ = border0;
+		*ln++ = border1;
+	}
+	for (int x = 0; x < 256 - dot_scroll; x++)
+	{
+		*ln++ = x < pixels_to_mask ? border0 : dots[x * 2];
+		*ln++ = x < pixels_to_mask ? border1 : dots[x * 2 + 1];
+	}
+}
+
 void v99x8_device::mode_graphic5(uint32_t *ln, int line)
 {
-	int nametbl_addr, colour;
-	int line2, linemask, x, xx;
+	const int linemask = ((m_cont_reg[2] & 0x1f) << 3) | 7;
+	const int line2 = ((line + m_cont_reg[23]) & linemask) & 255;
+
+	int nametbl_base = ((m_cont_reg[2] & 0x40) << 10) + line2 * 128;
+	if ( (m_cont_reg[2] & 0x20) && v9938_second_field() )
+		nametbl_base += 0x8000;
+	// V9958: 8 dots of scroll are 4 bytes. SP2 counts only with an odd page in R#2
+	// (as in openMSX): the line starts in the even page, or with HO8 in the odd
+	// one, and continues in the other.
+	int nametbl_offset = (m_cont_reg[26] & 0x1f) << 2;
+	const bool sp2 = BIT(m_cont_reg[25], 0) && BIT(m_cont_reg[2], 5);
+	if (sp2)
+		nametbl_base = (nametbl_base & ~0x8000) | (BIT(m_cont_reg[26], 5) ? 0x8000 : 0);
+
 	pen_t pen_bg0[4];
 	pen_t pen_bg1[4];
-
-	linemask = ((m_cont_reg[2] & 0x1f) << 3) | 7;
-
-	line2 = ((line + m_cont_reg[23]) & linemask) & 255;
-
-	nametbl_addr = ((m_cont_reg[2] & 0x40) << 10) + line2 * 128;
-	if ( (m_cont_reg[2] & 0x20) && v9938_second_field() )
-		nametbl_addr += 0x8000;
-
 	pen_bg1[0] = pen16(m_cont_reg[7] & 0x03);
 	pen_bg0[0] = pen16((m_cont_reg[7] >> 2) & 0x03);
+	const pen_t border0 = pen_bg0[0];
+	const pen_t border1 = pen_bg1[0];
 
-	xx = m_offset_x;
-	while (xx--) { *ln++ = pen_bg0[0]; *ln++ = pen_bg1[0]; }
+	int xx = m_offset_x;
+	while (xx--) { *ln++ = border0; *ln++ = border1; }
 
-	x = (m_cont_reg[8] & 0x20) ? 0 : 1;
-
-	for (;x<4;x++)
+	for (int x = (m_cont_reg[8] & 0x20) ? 0 : 1; x < 4; x++)
 	{
 		pen_bg0[x] = pen16(x);
 		pen_bg1[x] = pen16(x);
 	}
 
-	for (x=0;x<128;x++)
+	pen_t dots[512];
+	for (int x = 0; x < 128; x++)
 	{
-		colour = m_vram_space->read_byte(nametbl_addr++);
+		const int colour = m_vram_space->read_byte(nametbl_base + nametbl_offset);
+		nametbl_offset = (nametbl_offset + 1) & 0x7f;
+		if (sp2 && !nametbl_offset)
+			nametbl_base ^= 0x8000;
 
-		*ln++ = pen_bg0[colour>>6];
-		*ln++ = pen_bg1[(colour>>4)&3];
-		*ln++ = pen_bg0[(colour>>2)&3];
-		*ln++ = pen_bg1[(colour&3)];
+		dots[x * 4 + 0] = pen_bg0[colour >> 6];
+		dots[x * 4 + 1] = pen_bg1[(colour >> 4) & 3];
+		dots[x * 4 + 2] = pen_bg0[(colour >> 2) & 3];
+		dots[x * 4 + 3] = pen_bg1[colour & 3];
 	}
+	v9958_scrolled_dots(ln, dots, border0, border1);
 
-	pen_bg1[0] = pen16(m_cont_reg[7] & 0x03);
-	pen_bg0[0] = pen16((m_cont_reg[7] >> 2) & 0x03);
 	xx = 16 - m_offset_x;
-	while (xx--) { *ln++ = pen_bg0[0]; *ln++ = pen_bg1[0]; }
+	while (xx--) { *ln++ = border0; *ln++ = border1; }
 }
 
 void v99x8_device::mode_graphic6(uint32_t *ln, int line)
@@ -1339,13 +1365,23 @@ void v99x8_device::mode_graphic6(uint32_t *ln, int line)
 	}
 	else
 	{
+		// V9958: 8 dots of scroll are 8 bytes; SP2 as in mode_graphic5
+		int nametbl_offset = (m_cont_reg[26] & 0x1f) << 3;
+		const bool sp2 = BIT(m_cont_reg[25], 0) && BIT(m_cont_reg[2], 5);
+		if (sp2)
+			nametbl_addr = (nametbl_addr & ~0x10000) | (BIT(m_cont_reg[26], 5) ? 0x10000 : 0);
+		pen_t dots[512];
 		for (x=0;x<256;x++)
 		{
-			colour = m_vram_space->read_byte(((nametbl_addr&1) << 16) | (nametbl_addr>>1));
-			*ln++ = pen16(colour >> 4);
-			*ln++ = pen16(colour & 15);
-			nametbl_addr++;
+			const int addr = nametbl_addr + nametbl_offset;
+			colour = m_vram_space->read_byte(((addr&1) << 16) | (addr>>1));
+			dots[x * 2] = pen16(colour >> 4);
+			dots[x * 2 + 1] = pen16(colour & 15);
+			nametbl_offset = (nametbl_offset + 1) & 0xff;
+			if (sp2 && !nametbl_offset)
+				nametbl_addr ^= 0x10000;
 		}
+		v9958_scrolled_dots(ln, dots, pen_bg, pen_bg);
 	}
 
 	xx = (16 - m_offset_x) * 2;
@@ -1370,6 +1406,21 @@ void v99x8_device::mode_graphic7(uint32_t *ln, int line)
 	xx = m_offset_x * 2;
 	while (xx--) *ln++ = pen_bg;
 
+	// V9958: 8 dots of scroll are 8 bytes; SP2 as in mode_graphic5
+	int nametbl_offset = (m_cont_reg[26] & 0x1f) << 3;
+	const bool sp2 = BIT(m_cont_reg[25], 0) && BIT(m_cont_reg[2], 5);
+	if (sp2)
+		nametbl_addr = (nametbl_addr & ~0x10000) | (BIT(m_cont_reg[26], 5) ? 0x10000 : 0);
+	auto fetch = [&] () -> int
+	{
+		const int addr = nametbl_addr + nametbl_offset;
+		nametbl_offset = (nametbl_offset + 1) & 0xff;
+		if (sp2 && !nametbl_offset)
+			nametbl_addr ^= 0x10000;
+		return m_vram_space->read_byte(((addr&1) << 16) | (addr>>1));
+	};
+	pen_t dots[512];
+
 	if ((m_v9958_sp_mode & 0x18) == 0x08) // v9958 screen 12, puzzle star title screen
 	{
 		for (x=0;x<64;x++)
@@ -1377,31 +1428,20 @@ void v99x8_device::mode_graphic7(uint32_t *ln, int line)
 			int colour[4];
 			int ind;
 
-			colour[0] = m_vram_space->read_byte(((nametbl_addr&1) << 16) | (nametbl_addr>>1));
-			nametbl_addr++;
-			colour[1] = m_vram_space->read_byte(((nametbl_addr&1) << 16) | (nametbl_addr>>1));
-			nametbl_addr++;
-			colour[2] = m_vram_space->read_byte(((nametbl_addr&1) << 16) | (nametbl_addr>>1));
-			nametbl_addr++;
-			colour[3] = m_vram_space->read_byte(((nametbl_addr&1) << 16) | (nametbl_addr>>1));
+			colour[0] = fetch();
+			colour[1] = fetch();
+			colour[2] = fetch();
+			colour[3] = fetch();
 
 			ind = (colour[0] & 7) << 11 | (colour[1] & 7) << 14 |
 			(colour[2] & 7) << 5 | (colour[3] & 7) << 8;
 
-			*ln++ = s_pal_indYJK[ind | ((colour[0] >> 3) & 31)];
-			*ln++ = s_pal_indYJK[ind | ((colour[0] >> 3) & 31)];
-
-			*ln++ = s_pal_indYJK[ind | ((colour[1] >> 3) & 31)];
-			*ln++ = s_pal_indYJK[ind | ((colour[1] >> 3) & 31)];
-
-			*ln++ = s_pal_indYJK[ind | ((colour[2] >> 3) & 31)];
-			*ln++ = s_pal_indYJK[ind | ((colour[2] >> 3) & 31)];
-
-			*ln++ = s_pal_indYJK[ind | ((colour[3] >> 3) & 31)];
-			*ln++ = s_pal_indYJK[ind | ((colour[3] >> 3) & 31)];
-
-			nametbl_addr++;
+			dots[x * 8 + 0] = dots[x * 8 + 1] = s_pal_indYJK[ind | ((colour[0] >> 3) & 31)];
+			dots[x * 8 + 2] = dots[x * 8 + 3] = s_pal_indYJK[ind | ((colour[1] >> 3) & 31)];
+			dots[x * 8 + 4] = dots[x * 8 + 5] = s_pal_indYJK[ind | ((colour[2] >> 3) & 31)];
+			dots[x * 8 + 6] = dots[x * 8 + 7] = s_pal_indYJK[ind | ((colour[3] >> 3) & 31)];
 		}
+		v9958_scrolled_dots(ln, dots, pen_bg, pen_bg);
 	}
 	else if ((m_v9958_sp_mode & 0x18) == 0x18) // v9958 screen 10/11, puzzle star & sexy boom gameplay
 	{
@@ -1410,31 +1450,20 @@ void v99x8_device::mode_graphic7(uint32_t *ln, int line)
 			int colour[4];
 			int ind;
 
-			colour[0] = m_vram_space->read_byte(((nametbl_addr&1) << 16) | (nametbl_addr>>1));
-			nametbl_addr++;
-			colour[1] = m_vram_space->read_byte(((nametbl_addr&1) << 16) | (nametbl_addr>>1));
-			nametbl_addr++;
-			colour[2] = m_vram_space->read_byte(((nametbl_addr&1) << 16) | (nametbl_addr>>1));
-			nametbl_addr++;
-			colour[3] = m_vram_space->read_byte(((nametbl_addr&1) << 16) | (nametbl_addr>>1));
+			colour[0] = fetch();
+			colour[1] = fetch();
+			colour[2] = fetch();
+			colour[3] = fetch();
 
 			ind = (colour[0] & 7) << 11 | (colour[1] & 7) << 14 |
 			(colour[2] & 7) << 5 | (colour[3] & 7) << 8;
 
-			*ln++ = colour[0] & 8 ? pen16(colour[0] >> 4) : s_pal_indYJK[ind | ((colour[0] >> 3) & 30)];
-			*ln++ = colour[0] & 8 ? pen16(colour[0] >> 4) : s_pal_indYJK[ind | ((colour[0] >> 3) & 30)];
-
-			*ln++ = colour[1] & 8 ? pen16(colour[1] >> 4) : s_pal_indYJK[ind | ((colour[1] >> 3) & 30)];
-			*ln++ = colour[1] & 8 ? pen16(colour[1] >> 4) : s_pal_indYJK[ind | ((colour[1] >> 3) & 30)];
-
-			*ln++ = colour[2] & 8 ? pen16(colour[2] >> 4) : s_pal_indYJK[ind | ((colour[2] >> 3) & 30)];
-			*ln++ = colour[2] & 8 ? pen16(colour[2] >> 4) : s_pal_indYJK[ind | ((colour[2] >> 3) & 30)];
-
-			*ln++ = colour[3] & 8 ? pen16(colour[3] >> 4) : s_pal_indYJK[ind | ((colour[3] >> 3) & 30)];
-			*ln++ = colour[3] & 8 ? pen16(colour[3] >> 4) : s_pal_indYJK[ind | ((colour[3] >> 3) & 30)];
-
-			nametbl_addr++;
+			dots[x * 8 + 0] = dots[x * 8 + 1] = colour[0] & 8 ? pen16(colour[0] >> 4) : s_pal_indYJK[ind | ((colour[0] >> 3) & 30)];
+			dots[x * 8 + 2] = dots[x * 8 + 3] = colour[1] & 8 ? pen16(colour[1] >> 4) : s_pal_indYJK[ind | ((colour[1] >> 3) & 30)];
+			dots[x * 8 + 4] = dots[x * 8 + 5] = colour[2] & 8 ? pen16(colour[2] >> 4) : s_pal_indYJK[ind | ((colour[2] >> 3) & 30)];
+			dots[x * 8 + 6] = dots[x * 8 + 7] = colour[3] & 8 ? pen16(colour[3] >> 4) : s_pal_indYJK[ind | ((colour[3] >> 3) & 30)];
 		}
+		v9958_scrolled_dots(ln, dots, pen_bg, pen_bg);
 	}
 	else if (m_cont_reg[2] & 0x40)
 	{
@@ -1458,12 +1487,11 @@ void v99x8_device::mode_graphic7(uint32_t *ln, int line)
 	{
 		for (x=0;x<256;x++)
 		{
-			colour = m_vram_space->read_byte(((nametbl_addr&1) << 16) | (nametbl_addr>>1));
-			pen = pen256(colour);
-			*ln++ = pen;
-			*ln++ = pen;
-			nametbl_addr++;
+			pen = pen256(fetch());
+			dots[x * 2] = pen;
+			dots[x * 2 + 1] = pen;
 		}
+		v9958_scrolled_dots(ln, dots, pen_bg, pen_bg);
 	}
 
 	xx = (16 - m_offset_x) * 2;
