@@ -1,0 +1,389 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+authors:Fabio Priuli
+-->
+<mamelayout version="2">
+
+	<!-- Olivetti Programma 101: keyboard, mode buttons and lamps, after the Olivetti keyboard drawing -->
+
+	<element name="background"><rect><color red="0.92" green="0.95" blue="0.87" /></rect></element>
+	<element name="plate_left">
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 308 158" width="308" height="158">
+				<rect x="1.5" y="1.5" width="305" height="155" rx="8" fill="#c4c6bc" stroke="#141414" stroke-width="3" />
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="plate_operations">
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 158 285" width="158" height="285">
+				<rect x="1.5" y="1.5" width="155" height="282" rx="6" fill="#c4c6bc" stroke="#141414" stroke-width="3" />
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="strip"><rect><color red="0.16" green="0.16" blue="0.16" /></rect></element>
+	<element name="ribs">
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 50 90" width="50" height="90">
+				<line x1="3" y1="11" x2="47" y2="11" stroke="#3c3c3c" stroke-width="1.6" /><line x1="3" y1="18" x2="47" y2="18" stroke="#3c3c3c" stroke-width="1.6" /><line x1="3" y1="26" x2="47" y2="26" stroke="#3c3c3c" stroke-width="1.6" /><line x1="3" y1="34" x2="47" y2="34" stroke="#3c3c3c" stroke-width="1.6" /><line x1="3" y1="41" x2="47" y2="41" stroke="#3c3c3c" stroke-width="1.6" /><line x1="3" y1="49" x2="47" y2="49" stroke="#3c3c3c" stroke-width="1.6" /><line x1="3" y1="56" x2="47" y2="56" stroke="#3c3c3c" stroke-width="1.6" /><line x1="3" y1="64" x2="47" y2="64" stroke="#3c3c3c" stroke-width="1.6" /><line x1="3" y1="72" x2="47" y2="72" stroke="#3c3c3c" stroke-width="1.6" /><line x1="3" y1="79" x2="47" y2="79" stroke="#3c3c3c" stroke-width="1.6" />
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="label_v"><text string="V"><color red="0.95" green="0.95" blue="0.95" /></text></element>
+	<element name="label_w"><text string="W"><color red="0.95" green="0.95" blue="0.95" /></text></element>
+	<element name="label_y"><text string="Y"><color red="0.95" green="0.95" blue="0.95" /></text></element>
+	<element name="label_z"><text string="Z"><color red="0.95" green="0.95" blue="0.95" /></text></element>
+	<element name="lamp" defstate="0">
+		<rect state="0"><color red="0.25" green="0.25" blue="0.25" /></rect>
+		<rect state="1"><color red="1.0" green="1.0" blue="1.0" /></rect>
+	</element>
+
+	<!-- Key caps: released body, pressed body and printed outline. One cap per key shape; the legend is a separate element placed on top -->
+	<element name="cap_addr" defstate="0">
+		<image state="0"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 37 38" width="37" height="38">
+				<rect x="1" y="1" width="35" height="36" rx="3" fill="#dcdcd6" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image state="1"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 37 38" width="37" height="38">
+				<rect x="1" y="1" width="35" height="36" rx="3" fill="#9e9e9a" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 37 38" width="37" height="38">
+				<rect x="6" y="6" width="25" height="26" rx="5" fill="none" stroke="#141414" stroke-width="2.5" />
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="cap_wide" defstate="0">
+		<image state="0"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 59 38" width="59" height="38">
+				<rect x="1" y="1" width="57" height="36" rx="3" fill="#dcdcd6" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image state="1"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 59 38" width="59" height="38">
+				<rect x="1" y="1" width="57" height="36" rx="3" fill="#9e9e9a" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 59 38" width="59" height="38">
+				<rect x="6" y="6" width="25" height="26" rx="5" fill="none" stroke="#141414" stroke-width="2.5" />
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="cap_clear" defstate="0">
+		<image state="0"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 59 38" width="59" height="38">
+				<rect x="1" y="1" width="57" height="36" rx="3" fill="#dcdcd6" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image state="1"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 59 38" width="59" height="38">
+				<rect x="1" y="1" width="57" height="36" rx="3" fill="#9e9e9a" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 59 38" width="59" height="38">
+				<ellipse cx="40" cy="19" rx="14" ry="15" fill="none" stroke="#141414" stroke-width="2.5" />
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="cap_digit" defstate="0">
+		<image state="0"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 38 38" width="38" height="38">
+				<rect x="1" y="1" width="36" height="36" rx="3" fill="#dcdcd6" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image state="1"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 38 38" width="38" height="38">
+				<rect x="1" y="1" width="36" height="36" rx="3" fill="#9e9e9a" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 38 38" width="38" height="38">
+				<ellipse cx="19" cy="19" rx="14" ry="15" fill="none" stroke="#141414" stroke-width="2.5" />
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="cap_start" defstate="0">
+		<image state="0"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 68 152" width="68" height="152">
+				<rect x="1" y="1" width="66" height="150" rx="3" fill="#dcdcd6" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image state="1"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 68 152" width="68" height="152">
+				<rect x="1" y="1" width="66" height="150" rx="3" fill="#9e9e9a" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 68 152" width="68" height="152">
+				<rect x="12" y="41" width="44" height="103" rx="8" fill="none" stroke="#141414" stroke-width="2.5" />
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="cap_to_a" defstate="0">
+		<image state="0"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 76 38" width="76" height="38">
+				<rect x="1" y="1" width="74" height="36" rx="3" fill="#dcdcd6" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image state="1"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 76 38" width="76" height="38">
+				<rect x="1" y="1" width="74" height="36" rx="3" fill="#9e9e9a" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 76 38" width="76" height="38">
+				<rect x="6" y="6" width="64" height="26" rx="5" fill="none" stroke="#141414" stroke-width="2.5" />
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="cap_op" defstate="0">
+		<image state="0"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 38 38" width="38" height="38">
+				<rect x="1" y="1" width="36" height="36" rx="3" fill="#dcdcd6" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image state="1"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 38 38" width="38" height="38">
+				<rect x="1" y="1" width="36" height="36" rx="3" fill="#9e9e9a" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 38 38" width="38" height="38">
+				<rect x="6" y="6" width="26" height="26" rx="5" fill="none" stroke="#141414" stroke-width="2.5" />
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="cap_jump" defstate="0">
+		<image state="0"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 38 38" width="38" height="38">
+				<rect x="1" y="1" width="36" height="36" rx="3" fill="#dcdcd6" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image state="1"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 38 38" width="38" height="38">
+				<rect x="1" y="1" width="36" height="36" rx="3" fill="#9e9e9a" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 38 38" width="38" height="38">
+				<line x1="2" y1="5" x2="36" y2="5" stroke="#3c3c3c" stroke-width="1.6" /><line x1="2" y1="8" x2="36" y2="8" stroke="#3c3c3c" stroke-width="1.6" /><line x1="2" y1="11" x2="36" y2="11" stroke="#3c3c3c" stroke-width="1.6" /><line x1="2" y1="14" x2="36" y2="14" stroke="#3c3c3c" stroke-width="1.6" /><line x1="2" y1="17" x2="36" y2="17" stroke="#3c3c3c" stroke-width="1.6" /><line x1="2" y1="21" x2="36" y2="21" stroke="#3c3c3c" stroke-width="1.6" /><line x1="2" y1="24" x2="36" y2="24" stroke="#3c3c3c" stroke-width="1.6" /><line x1="2" y1="27" x2="36" y2="27" stroke="#3c3c3c" stroke-width="1.6" /><line x1="2" y1="30" x2="36" y2="30" stroke="#3c3c3c" stroke-width="1.6" /><line x1="2" y1="33" x2="36" y2="33" stroke="#3c3c3c" stroke-width="1.6" />
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="cap_reset" defstate="0">
+		<image state="0"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 24 38" width="24" height="38">
+				<rect x="1" y="1" width="22" height="36" rx="3" fill="#dcdcd6" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image state="1"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 24 38" width="24" height="38">
+				<rect x="1" y="1" width="22" height="36" rx="3" fill="#9e9e9a" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="cap_mode" defstate="0">
+		<image state="0"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 50.666666666666664 60" width="50.666666666666664" height="60">
+				<rect x="1" y="1" width="48.666666666666664" height="58" rx="3" fill="#dcdcd6" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+		<image state="1"><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 50.666666666666664 60" width="50.666666666666664" height="60">
+				<rect x="1" y="1" width="48.666666666666664" height="58" rx="3" fill="#9e9e9a" stroke="#141414" stroke-width="1.5" />
+			</svg>
+		]]></data></image>
+	</element>
+
+	<!-- Key legends: text only. The transparent square anchors the element to the whole key area (an element's bounds are the union of its components) -->
+	<repeat count="10">
+		<param name="d" start="0" increment="1" />
+		<element name="lbl_digit_~d~">
+			<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+			<text string="~d~"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+		</element>
+	</repeat>
+	<element name="lbl_addr_f">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="F"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_addr_e">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="E"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_addr_d">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="D"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_addr_c">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="C"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_from_m">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="↑"><bounds x="0.000" y="0.220" width="0.627" height="0.200" /><color red="0.08" green="0.08" blue="0.08" /></text>
+		<text string="M"><bounds x="0.000" y="0.420" width="0.627" height="0.320" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_split">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="/"><bounds x="0.000" y="0.300" width="0.627" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_addr_b">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="B"><bounds x="0.000" y="0.300" width="0.627" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_comma">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string=","><bounds x="0.000" y="0.240" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_minus">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="−"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_start">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="S"><bounds x="0.000" y="0.575" width="1.000" height="0.100" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_to_a">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="A↓"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_exchange">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="↑"><bounds x="0.000" y="0.210" width="1.000" height="0.170" /><color red="0.08" green="0.08" blue="0.08" /></text>
+		<text string="A"><bounds x="0.000" y="0.370" width="1.000" height="0.260" /><color red="0.08" green="0.08" blue="0.08" /></text>
+		<text string="↓"><bounds x="0.000" y="0.620" width="1.000" height="0.170" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_sqrt">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="√"><bounds x="0.000" y="0.280" width="1.000" height="0.440" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_mul">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="×"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_addr_a">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="A"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_print">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="◊"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_add">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="+"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_div">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string=":"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_addr_r">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="R"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_clear_reg">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="*"><bounds x="0.000" y="0.300" width="1.000" height="0.400" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_record">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="REG. PR"><bounds x="0.000" y="0.800" width="1.000" height="0.110" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+	<element name="lbl_print_program">
+		<rect><color red="0" green="0" blue="0" alpha="0" /></rect>
+		<text string="STAMPA PR"><bounds x="0.000" y="0.800" width="1.000" height="0.110" /><color red="0.08" green="0.08" blue="0.08" /></text>
+	</element>
+
+	<view name="Keyboard">
+		<element ref="background"><bounds x="0.00" y="0.00" width="150.75" height="109.65" /></element>
+		<!-- printed paper -->
+		<screen index="0"><bounds x="21.20" y="3.25" width="39.60" height="50.40" /></screen>
+		<element ref="plate_left"><bounds x="2.50" y="55.90" width="77.00" height="39.50" /></element>
+		<element ref="plate_operations"><bounds x="79.50" y="35.90" width="39.50" height="71.25" /></element>
+		<element ref="strip"><bounds x="80.25" y="51.65" width="38.00" height="5.00" /></element>
+		<element ref="strip"><bounds x="80.25" y="94.65" width="38.00" height="11.75" /></element>
+		<!-- third button next to the mode buttons: keyboard release, not emulated -->
+		<element ref="ribs"><bounds x="105.58" y="36.65" width="12.67" height="15.00" /></element>
+		<element ref="label_v"><bounds x="81.75" y="96.40" width="6.50" height="8.50" /></element>
+		<element ref="label_w"><bounds x="91.25" y="96.40" width="6.50" height="8.50" /></element>
+		<element ref="label_y"><bounds x="100.75" y="96.40" width="6.50" height="8.50" /></element>
+		<element ref="label_z"><bounds x="110.25" y="96.40" width="6.50" height="8.50" /></element>
+		<element ref="cap_addr" inputtag="ADDRESS" inputmask="0x0040"><bounds x="9.25" y="56.65" width="9.25" height="9.50" /></element>
+		<element ref="lbl_addr_f"><bounds x="9.25" y="56.65" width="9.25" height="9.50" /></element>
+		<element ref="cap_addr" inputtag="ADDRESS" inputmask="0x0020"><bounds x="9.25" y="66.15" width="9.25" height="9.50" /></element>
+		<element ref="lbl_addr_e"><bounds x="9.25" y="66.15" width="9.25" height="9.50" /></element>
+		<element ref="cap_addr" inputtag="ADDRESS" inputmask="0x0010"><bounds x="9.25" y="75.65" width="9.25" height="9.50" /></element>
+		<element ref="lbl_addr_d"><bounds x="9.25" y="75.65" width="9.25" height="9.50" /></element>
+		<element ref="cap_addr" inputtag="ADDRESS" inputmask="0x0008"><bounds x="9.25" y="85.15" width="9.25" height="9.50" /></element>
+		<element ref="lbl_addr_c"><bounds x="9.25" y="85.15" width="9.25" height="9.50" /></element>
+		<element ref="cap_wide" inputtag="INSTRUCTIONS" inputmask="0x0004"><bounds x="18.50" y="56.65" width="14.75" height="9.50" /></element>
+		<element ref="lbl_from_m"><bounds x="18.50" y="56.65" width="14.75" height="9.50" /></element>
+		<element ref="cap_clear" inputtag="SPECIAL" inputmask="0x0004"><bounds x="18.50" y="66.15" width="14.75" height="9.50" /></element>
+		<element ref="cap_wide" inputtag="ADDRESS" inputmask="0x0080"><bounds x="18.50" y="75.65" width="14.75" height="9.50" /></element>
+		<element ref="lbl_split"><bounds x="18.50" y="75.65" width="14.75" height="9.50" /></element>
+		<element ref="cap_wide" inputtag="ADDRESS" inputmask="0x0004"><bounds x="18.50" y="85.15" width="14.75" height="9.50" /></element>
+		<element ref="lbl_addr_b"><bounds x="18.50" y="85.15" width="14.75" height="9.50" /></element>
+		<!-- digit pad: three rows (7 8 9 / 4 5 6 / 1 2 3), the input mask of digit d is 1 << d -->
+		<repeat count="3">
+			<param name="padrow" start="7" increment="-3" />
+			<param name="padmask" start="0x0080" rshift="3" />
+			<param name="y" start="56.65" increment="9.5" />
+			<repeat count="3">
+				<param name="d" start="~padrow~" increment="1" />
+				<param name="mask" start="~padmask~" lshift="1" />
+				<param name="x" start="33.25" increment="9.5" />
+				<element ref="cap_digit" inputtag="DIGITS" inputmask="~mask~"><bounds x="~x~" y="~y~" width="9.5" height="9.5" /></element>
+				<element ref="lbl_digit_~d~"><bounds x="~x~" y="~y~" width="9.5" height="9.5" /></element>
+			</repeat>
+		</repeat>
+		<element ref="cap_digit" inputtag="DIGITS" inputmask="0x0001"><bounds x="33.25" y="85.15" width="9.50" height="9.50" /></element>
+		<element ref="lbl_digit_0"><bounds x="33.25" y="85.15" width="9.50" height="9.50" /></element>
+		<element ref="cap_digit" inputtag="SPECIAL" inputmask="0x0001"><bounds x="42.75" y="85.15" width="9.50" height="9.50" /></element>
+		<element ref="lbl_comma"><bounds x="42.75" y="85.15" width="9.50" height="9.50" /></element>
+		<element ref="cap_digit" inputtag="SPECIAL" inputmask="0x0002"><bounds x="52.25" y="85.15" width="9.50" height="9.50" /></element>
+		<element ref="lbl_minus"><bounds x="52.25" y="85.15" width="9.50" height="9.50" /></element>
+		<element ref="cap_start" inputtag="INSTRUCTIONS" inputmask="0x0001"><bounds x="61.75" y="56.65" width="17.00" height="38.00" /></element>
+		<element ref="lbl_start"><bounds x="61.75" y="56.65" width="17.00" height="38.00" /></element>
+		<element ref="cap_to_a" inputtag="INSTRUCTIONS" inputmask="0x0002"><bounds x="80.25" y="56.65" width="19.00" height="9.50" /></element>
+		<element ref="lbl_to_a"><bounds x="80.25" y="56.65" width="19.00" height="9.50" /></element>
+		<element ref="cap_op" inputtag="INSTRUCTIONS" inputmask="0x0008"><bounds x="99.25" y="56.65" width="9.50" height="9.50" /></element>
+		<element ref="lbl_exchange"><bounds x="99.25" y="56.65" width="9.50" height="9.50" /></element>
+		<element ref="cap_op" inputtag="INSTRUCTIONS" inputmask="0x0400"><bounds x="108.75" y="56.65" width="9.50" height="9.50" /></element>
+		<element ref="lbl_sqrt"><bounds x="108.75" y="56.65" width="9.50" height="9.50" /></element>
+		<element ref="cap_op" inputtag="INSTRUCTIONS" inputmask="0x0020"><bounds x="80.25" y="66.15" width="9.50" height="9.50" /></element>
+		<element ref="lbl_minus"><bounds x="80.25" y="66.15" width="9.50" height="9.50" /></element>
+		<element ref="cap_op" inputtag="INSTRUCTIONS" inputmask="0x0040"><bounds x="89.75" y="66.15" width="9.50" height="9.50" /></element>
+		<element ref="lbl_mul"><bounds x="89.75" y="66.15" width="9.50" height="9.50" /></element>
+		<element ref="cap_op" inputtag="ADDRESS" inputmask="0x0001"><bounds x="99.25" y="66.15" width="9.50" height="9.50" /></element>
+		<element ref="lbl_addr_a"><bounds x="99.25" y="66.15" width="9.50" height="9.50" /></element>
+		<element ref="cap_op" inputtag="INSTRUCTIONS" inputmask="0x0100"><bounds x="108.75" y="66.15" width="9.50" height="9.50" /></element>
+		<element ref="lbl_print"><bounds x="108.75" y="66.15" width="9.50" height="9.50" /></element>
+		<element ref="cap_op" inputtag="INSTRUCTIONS" inputmask="0x0010"><bounds x="80.25" y="75.65" width="9.50" height="9.50" /></element>
+		<element ref="lbl_add"><bounds x="80.25" y="75.65" width="9.50" height="9.50" /></element>
+		<element ref="cap_op" inputtag="INSTRUCTIONS" inputmask="0x0080"><bounds x="89.75" y="75.65" width="9.50" height="9.50" /></element>
+		<element ref="lbl_div"><bounds x="89.75" y="75.65" width="9.50" height="9.50" /></element>
+		<element ref="cap_op" inputtag="ADDRESS" inputmask="0x0002"><bounds x="99.25" y="75.65" width="9.50" height="9.50" /></element>
+		<element ref="lbl_addr_r"><bounds x="99.25" y="75.65" width="9.50" height="9.50" /></element>
+		<element ref="cap_op" inputtag="INSTRUCTIONS" inputmask="0x0200"><bounds x="108.75" y="75.65" width="9.50" height="9.50" /></element>
+		<element ref="lbl_clear_reg"><bounds x="108.75" y="75.65" width="9.50" height="9.50" /></element>
+		<element ref="cap_jump" inputtag="INSTRUCTIONS" inputmask="0x0800"><bounds x="80.25" y="85.15" width="9.50" height="9.50" /></element>
+		<element ref="cap_jump" inputtag="INSTRUCTIONS" inputmask="0x1000"><bounds x="89.75" y="85.15" width="9.50" height="9.50" /></element>
+		<element ref="cap_jump" inputtag="INSTRUCTIONS" inputmask="0x2000"><bounds x="99.25" y="85.15" width="9.50" height="9.50" /></element>
+		<element ref="cap_jump" inputtag="INSTRUCTIONS" inputmask="0x4000"><bounds x="108.75" y="85.15" width="9.50" height="9.50" /></element>
+		<element ref="cap_reset" inputtag="SPECIAL" inputmask="0x0008"><bounds x="3.25" y="56.65" width="6.00" height="9.50" /></element>
+		<element ref="cap_mode" inputtag="MODES" inputmask="0x0001"><bounds x="80.25" y="36.65" width="12.67" height="15.00" /></element>
+		<element ref="lbl_record"><bounds x="80.25" y="36.65" width="12.67" height="15.00" /></element>
+		<element ref="cap_mode" inputtag="MODES" inputmask="0x0002"><bounds x="92.92" y="36.65" width="12.67" height="15.00" /></element>
+		<element ref="lbl_print_program"><bounds x="92.92" y="36.65" width="12.67" height="15.00" /></element>
+		<!-- lamps behind the coloured grille: green (operating) and red (error) -->
+		<element name="green_led" ref="lamp"><bounds x="123.25" y="39.15" width="15.00" height="5.00" /><color red="0.15" green="0.85" blue="0.65" /></element>
+		<element name="red_led" ref="lamp"><bounds x="138.25" y="39.15" width="7.50" height="5.00" /><color red="0.95" green="0.25" blue="0.25" /></element>
+	</view>
+</mamelayout>
