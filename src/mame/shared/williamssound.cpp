@@ -80,15 +80,15 @@ DEFINE_DEVICE_TYPE(WILLIAMS_S11_SOUND, williams_s11_sound_device, "wmss11", "Wil
 //  williams_cvsd_sound_device - constructor
 //-------------------------------------------------
 
-williams_cvsd_sound_device::williams_cvsd_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: device_t(mconfig, WILLIAMS_CVSD_SOUND, tag, owner, clock),
-		device_mixer_interface(mconfig, *this),
-		m_cpu(*this, "cpu"),
-		m_pia(*this, "pia"),
-		m_ym2151(*this, "ym2151"),
-		m_hc55516(*this, "cvsd"),
-		m_rombank(*this, "rombank"),
-		m_talkback(0)
+williams_cvsd_sound_device::williams_cvsd_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
+	device_t(mconfig, WILLIAMS_CVSD_SOUND, tag, owner, clock),
+	device_mixer_interface(mconfig, *this),
+	m_cpu(*this, "cpu"),
+	m_pia(*this, "pia"),
+	m_ym2151(*this, "ym2151"),
+	m_hc55516(*this, "cvsd"),
+	m_rombank(*this, "rombank"),
+	m_talkback(0)
 {
 }
 
@@ -110,17 +110,18 @@ void williams_cvsd_sound_device::write(u16 data)
 
 void williams_cvsd_sound_device::reset_write(int state)
 {
-	// going high halts the CPU
 	if (state)
 	{
+		// going high halts the CPU
 		bank_select_w(0);
 		device_reset();
 		m_cpu->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
 	}
-
-	// going low resets and reactivates the CPU
 	else
+	{
+		// going low resets and reactivates the CPU
 		m_cpu->set_input_line(INPUT_LINE_RESET, CLEAR_LINE);
+	}
 }
 
 
@@ -174,12 +175,12 @@ void williams_cvsd_sound_device::cvsd_clock_set_w(u8 data)
 void williams_cvsd_sound_device::williams_cvsd_map(address_map &map)
 {
 	map(0x0000, 0x07ff).mirror(0x1800).ram();
-	map(0x2000, 0x2001).mirror(0x1ffe).rw("ym2151", FUNC(ym2151_device::read), FUNC(ym2151_device::write));
-	map(0x4000, 0x4003).mirror(0x1ffc).rw("pia", FUNC(pia6821_device::read), FUNC(pia6821_device::write));
+	map(0x2000, 0x2001).mirror(0x1ffe).rw(m_ym2151, FUNC(ym2151_device::read), FUNC(ym2151_device::write));
+	map(0x4000, 0x4003).mirror(0x1ffc).rw(m_pia, FUNC(pia6821_device::read), FUNC(pia6821_device::write));
 	map(0x6000, 0x6000).mirror(0x07ff).w(FUNC(williams_cvsd_sound_device::cvsd_digit_clock_clear_w));
 	map(0x6800, 0x6800).mirror(0x07ff).w(FUNC(williams_cvsd_sound_device::cvsd_clock_set_w));
 	map(0x7800, 0x7800).mirror(0x07ff).w(FUNC(williams_cvsd_sound_device::bank_select_w));
-	map(0x8000, 0xffff).bankr("rombank");
+	map(0x8000, 0xffff).bankr(m_rombank);
 }
 
 
@@ -220,11 +221,9 @@ void williams_cvsd_sound_device::device_start()
 	u8 *rom = memregion("cpu")->base();
 	for (int bank = 0; bank < 16; bank++)
 	{
-		//
-		//  D0/D1 -> selects: 0=U4 1=U19 2=U20 3=n/c
-		//  D2 -> A15
-		//  D3 -> A16
-		//
+		// D0/D1 -> selects: 0=U4 1=U19 2=U20 3=n/c
+		// D2 -> A15
+		// D3 -> A16
 		offs_t offset = 0x8000 * ((bank >> 2) & 3) + 0x20000 * (bank & 3);
 		m_rombank->configure_entry(bank, &rom[0x10000 + offset]);
 	}
@@ -276,18 +275,18 @@ TIMER_CALLBACK_MEMBER(williams_cvsd_sound_device::sync_write)
 //  williams_narc_sound_device - constructor
 //-------------------------------------------------
 
-williams_narc_sound_device::williams_narc_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: device_t(mconfig, WILLIAMS_NARC_SOUND, tag, owner, clock),
-		device_mixer_interface(mconfig, *this),
-		m_cpu(*this, "cpu%u", 0U),
-		m_hc55516(*this, "cvsd"),
-		m_masterbank(*this, "masterbank"),
-		m_slavebank(*this, "slavebank"),
-		m_latch(0),
-		m_latch2(0),
-		m_talkback(0),
-		m_audio_sync(0),
-		m_sound_int_state(0)
+williams_narc_sound_device::williams_narc_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
+	device_t(mconfig, WILLIAMS_NARC_SOUND, tag, owner, clock),
+	device_mixer_interface(mconfig, *this),
+	m_cpu(*this, "cpu%u", 0U),
+	m_hc55516(*this, "cvsd"),
+	m_masterbank(*this, "masterbank"),
+	m_slavebank(*this, "slavebank"),
+	m_latch(0),
+	m_latch2(0),
+	m_talkback(0),
+	m_audio_sync(0),
+	m_sound_int_state(0)
 {
 }
 
@@ -299,7 +298,7 @@ williams_narc_sound_device::williams_narc_sound_device(const machine_config &mco
 
 u16 williams_narc_sound_device::read()
 {
-	return m_talkback | (m_audio_sync << 8);
+	return m_talkback | (u16(m_audio_sync) << 8);
 }
 
 
@@ -320,19 +319,18 @@ void williams_narc_sound_device::write(u16 data)
 
 void williams_narc_sound_device::reset_write(int state)
 {
-	// going high halts the CPU
 	if (state)
 	{
+		// going high halts the CPU
 		master_bank_select_w(0);
 		slave_bank_select_w(0);
 		device_reset();
 		m_cpu[0]->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
 		m_cpu[1]->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
 	}
-
-	// going low resets and reactivates the CPU
 	else
 	{
+		// going low resets and reactivates the CPU
 		m_cpu[0]->set_input_line(INPUT_LINE_RESET, CLEAR_LINE);
 		m_cpu[1]->set_input_line(INPUT_LINE_RESET, CLEAR_LINE);
 	}
@@ -368,8 +366,11 @@ void williams_narc_sound_device::slave_bank_select_w(u8 data)
 
 u8 williams_narc_sound_device::command_r()
 {
-	m_cpu[0]->set_input_line(M6809_IRQ_LINE, CLEAR_LINE);
-	m_sound_int_state = 0;
+	if (!machine().side_effects_disabled())
+	{
+		m_cpu[0]->set_input_line(M6809_IRQ_LINE, CLEAR_LINE);
+		m_sound_int_state = 0;
+	}
 	return m_latch;
 }
 
@@ -392,7 +393,8 @@ void williams_narc_sound_device::command2_w(u8 data)
 
 u8 williams_narc_sound_device::command2_r()
 {
-	m_cpu[1]->set_input_line(M6809_FIRQ_LINE, CLEAR_LINE);
+	if (!machine().side_effects_disabled())
+		m_cpu[1]->set_input_line(M6809_FIRQ_LINE, CLEAR_LINE);
 	return m_latch2;
 }
 
@@ -482,8 +484,8 @@ void williams_narc_sound_device::williams_narc_master_map(address_map &map)
 	map(0x3400, 0x3400).mirror(0x03ff).r(FUNC(williams_narc_sound_device::command_r));
 	map(0x3800, 0x3800).mirror(0x03ff).w(FUNC(williams_narc_sound_device::master_bank_select_w));
 	map(0x3c00, 0x3c00).mirror(0x03ff).w(FUNC(williams_narc_sound_device::master_sync_w));
-	map(0x4000, 0xbfff).bankr("masterbank");
-	map(0xc000, 0xffff).bankr("masterupper");
+	map(0x4000, 0xbfff).bankr(m_masterbank);
+	map(0xc000, 0xffff).rom().region("cpu0", 0x10000 + 0x4000 + 0x8000 + 0x10000 + 0x20000 * 3);
 }
 
 
@@ -501,8 +503,8 @@ void williams_narc_sound_device::williams_narc_slave_map(address_map &map)
 	map(0x3400, 0x3400).mirror(0x03ff).r(FUNC(williams_narc_sound_device::command2_r));
 	map(0x3800, 0x3800).mirror(0x03ff).w(FUNC(williams_narc_sound_device::slave_bank_select_w));
 	map(0x3c00, 0x3c00).mirror(0x03ff).w(FUNC(williams_narc_sound_device::slave_sync_w));
-	map(0x4000, 0xbfff).bankr("slavebank");
-	map(0xc000, 0xffff).bankr("slaveupper");
+	map(0x4000, 0xbfff).bankr(m_slavebank);
+	map(0xc000, 0xffff).rom().region("cpu1", 0x10000 + 0x4000 + 0x8000 + 0x10000 + 0x20000 * 3);
 }
 
 
@@ -536,33 +538,29 @@ void williams_narc_sound_device::device_add_mconfig(machine_config &config)
 
 void williams_narc_sound_device::device_start()
 {
+	u8 *rom;
+
 	// configure master CPU banks
-	u8 *rom = memregion("cpu0")->base();
+	rom = memregion("cpu0")->base();
 	for (int bank = 0; bank < 16; bank++)
 	{
-		//
 		//  D0 -> A15
 		//  D1/D2 -> selects: 0=n/c 1=U3 2=U4 3=U5
 		//  D3 -> A16
-		//
 		offs_t offset = 0x8000 * (bank & 1) + 0x10000 * ((bank >> 3) & 1) + 0x20000 * ((bank >> 1) & 3);
 		m_masterbank->configure_entry(bank, &rom[0x10000 + offset]);
 	}
-	membank("masterupper")->set_base(&rom[0x10000 + 0x4000 + 0x8000 + 0x10000 + 0x20000 * 3]);
 
 	// configure slave CPU banks
 	rom = memregion("cpu1")->base();
 	for (int bank = 0; bank < 16; bank++)
 	{
-		//
 		//  D0 -> A15
 		//  D1/D2 -> selects: 0=U35 1=U36 2=U37 3=U38
 		//  D3 -> A16
-		//
 		offs_t offset = 0x8000 * (bank & 1) + 0x10000 * ((bank >> 3) & 1) + 0x20000 * ((bank >> 1) & 3);
 		m_slavebank->configure_entry(bank, &rom[0x10000 + offset]);
 	}
-	membank("slaveupper")->set_base(&rom[0x10000 + 0x4000 + 0x8000 + 0x10000 + 0x20000 * 3]);
 
 	// register for save states
 	save_item(NAME(m_latch));
@@ -630,30 +628,30 @@ TIMER_CALLBACK_MEMBER(williams_narc_sound_device::sync_clear)
 //  williams_adpcm_sound_device - constructor
 //-------------------------------------------------
 
-williams_adpcm_sound_device::williams_adpcm_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: williams_adpcm_sound_device(mconfig, WILLIAMS_ADPCM_SOUND, tag, owner, clock)
+williams_adpcm_sound_device::williams_adpcm_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
+	williams_adpcm_sound_device(mconfig, WILLIAMS_ADPCM_SOUND, tag, owner, clock)
 {
 }
 
-williams_adpcm_sound_device::williams_adpcm_sound_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock)
-	: device_t(mconfig, type, tag, owner, clock),
-		device_mixer_interface(mconfig, *this),
-		m_cpu(*this, "cpu"),
-		m_ym_filter_l(*this, "ym_filter_l"),
-		m_ym_filter_r(*this, "ym_filter_r"),
-		m_dac_filter(*this, "dac_filter"),
-		m_oki_filter1(*this, "oki_filter1"),
-		m_oki_filter2(*this, "oki_filter2"),
-		m_rombank(*this, "rombank"),
-		m_okibank(*this, "okibank"),
-		m_latch(0),
-		m_talkback(0),
-		m_sound_int_state(0)
+williams_adpcm_sound_device::williams_adpcm_sound_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock) :
+	device_t(mconfig, type, tag, owner, clock),
+	device_mixer_interface(mconfig, *this),
+	m_cpu(*this, "cpu"),
+	m_ym_filter_l(*this, "ym_filter_l"),
+	m_ym_filter_r(*this, "ym_filter_r"),
+	m_dac_filter(*this, "dac_filter"),
+	m_oki_filter1(*this, "oki_filter1"),
+	m_oki_filter2(*this, "oki_filter2"),
+	m_rombank(*this, "rombank"),
+	m_okibank(*this, "okibank"),
+	m_latch(0),
+	m_talkback(0),
+	m_sound_int_state(0)
 {
 }
 
-williams_adpcm_a14732_sound_device::williams_adpcm_a14732_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: williams_adpcm_sound_device(mconfig, WILLIAMS_ADPCM_A14732_SOUND, tag, owner, clock)
+williams_adpcm_a14732_sound_device::williams_adpcm_a14732_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
+	williams_adpcm_sound_device(mconfig, WILLIAMS_ADPCM_A14732_SOUND, tag, owner, clock)
 {
 }
 
@@ -675,17 +673,18 @@ void williams_adpcm_sound_device::write(u16 data)
 
 void williams_adpcm_sound_device::reset_write(int state)
 {
-	// going high halts the CPU
 	if (state)
 	{
+		// going high halts the CPU
 		bank_select_w(0);
 		device_reset();
 		m_cpu->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
 	}
-
-	// going low resets and reactivates the CPU
 	else
+	{
+		// going low resets and reactivates the CPU
 		m_cpu->set_input_line(INPUT_LINE_RESET, CLEAR_LINE);
+	}
 }
 
 
@@ -728,11 +727,14 @@ void williams_adpcm_sound_device::oki6295_bank_select_w(u8 data)
 
 u8 williams_adpcm_sound_device::command_r()
 {
-	m_cpu->set_input_line(M6809_IRQ_LINE, CLEAR_LINE);
+	if (!machine().side_effects_disabled())
+	{
+		m_cpu->set_input_line(M6809_IRQ_LINE, CLEAR_LINE);
 
-	// don't clear the external IRQ state for a short while; this allows the
-	// self-tests to pass
-	m_irq_clear_timer->adjust(attotime::from_usec(10));
+		// don't clear the external IRQ state for a short while;
+		// this allows the self-tests to pass
+		m_irq_clear_timer->adjust(attotime::from_usec(10));
+	}
 	return m_latch;
 }
 
@@ -762,8 +764,8 @@ void williams_adpcm_sound_device::williams_adpcm_map(address_map &map)
 	map(0x3000, 0x3000).mirror(0x03ff).r(FUNC(williams_adpcm_sound_device::command_r));
 	map(0x3400, 0x3400).mirror(0x03ff).w(FUNC(williams_adpcm_sound_device::oki6295_bank_select_w));
 	map(0x3c00, 0x3c00).mirror(0x03ff).w(FUNC(williams_adpcm_sound_device::talkback_w));
-	map(0x4000, 0xbfff).bankr("rombank");
-	map(0xc000, 0xffff).bankr("romupper");
+	map(0x4000, 0xbfff).bankr(m_rombank);
+	map(0xc000, 0xffff).rom().region("cpu", 0x10000 + 0x4000 + 7 * 0x8000);
 }
 
 
@@ -773,7 +775,7 @@ void williams_adpcm_sound_device::williams_adpcm_map(address_map &map)
 
 void williams_adpcm_sound_device::williams_adpcm_oki_map(address_map &map)
 {
-	map(0x00000, 0x1ffff).bankr("okibank");
+	map(0x00000, 0x1ffff).bankr(m_okibank);
 	map(0x20000, 0x3ffff).rom().region("oki", 0x60000);
 }
 
@@ -851,10 +853,11 @@ void williams_adpcm_a14732_sound_device::device_add_mconfig(machine_config &conf
 
 void williams_adpcm_sound_device::device_start()
 {
+	u8 *rom;
+
 	// configure banks
-	u8 *rom = memregion("cpu")->base();
+	rom = memregion("cpu")->base();
 	m_rombank->configure_entries(0, 8, &rom[0x10000], 0x8000);
-	membank("romupper")->set_base(&rom[0x10000 + 0x4000 + 7 * 0x8000]);
 
 	// expand ADPCM data
 	rom = memregion("oki")->base();
@@ -924,11 +927,12 @@ TIMER_CALLBACK_MEMBER(williams_adpcm_sound_device::irq_clear)
 //-------------------------------------------------
 //  williams_s4_sound_device - constructor
 //-------------------------------------------------
-williams_s4_sound_device::williams_s4_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: device_t(mconfig, WILLIAMS_S4_SOUND, tag, owner, clock)
-	, device_mixer_interface(mconfig, *this)
-	, m_cpu(*this, "cpu")
-	, m_pia(*this, "pia")
+williams_s4_sound_device::williams_s4_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
+	device_t(mconfig, WILLIAMS_S4_SOUND, tag, owner, clock),
+	device_mixer_interface(mconfig, *this),
+	m_cpu(*this, "cpu"),
+	m_pia(*this, "pia"),
+	m_inputs(*this, "S4")
 {
 }
 
@@ -938,7 +942,7 @@ williams_s4_sound_device::williams_s4_sound_device(const machine_config &mconfig
 void williams_s4_sound_device::write(u8 data)
 {
 	// Handle S2 (electronic or tones)
-	data &= ioport("S4")->read();
+	data &= m_inputs->read();
 	if ((data & 0x9f) != 0x9f)
 	{
 		m_pia->portb_w(data);
@@ -963,7 +967,7 @@ void williams_s4_sound_device::williams_s4_map(address_map &map)
 //-------------------------------------------------
 void williams_s4_sound_device::device_add_mconfig(machine_config &config)
 {
-	M6808(config, m_cpu, 3580000);
+	M6808(config, m_cpu, 3'580'000);
 	m_cpu->set_addrmap(AS_PROGRAM, &williams_s4_sound_device::williams_s4_map);
 
 	MC1408(config, "dac").add_route(ALL_OUTPUTS, *this, 0.5);
@@ -1002,7 +1006,7 @@ INPUT_PORTS_END
 INPUT_CHANGED_MEMBER( williams_s4_sound_device::audio_nmi )
 {
 	// Diagnostic button sends a pulse to NMI pin
-	if (newval==CLEAR_LINE)
+	if (newval == CLEAR_LINE)
 		m_cpu->pulse_input_line(INPUT_LINE_NMI, attotime::zero);
 }
 
@@ -1024,12 +1028,13 @@ ioport_constructor williams_s4_sound_device::device_input_ports() const
 //-------------------------------------------------
 //  williams_s6_sound_device - constructor
 //-------------------------------------------------
-williams_s6_sound_device::williams_s6_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: device_t(mconfig, WILLIAMS_S6_SOUND, tag, owner, clock)
-	, device_mixer_interface(mconfig, *this)
-	, m_cpu(*this, "cpu")
-	, m_pia(*this, "pia")
-	, m_hc(*this, "hc")
+williams_s6_sound_device::williams_s6_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
+	device_t(mconfig, WILLIAMS_S6_SOUND, tag, owner, clock),
+	device_mixer_interface(mconfig, *this),
+	m_cpu(*this, "cpu"),
+	m_pia(*this, "pia"),
+	m_hc(*this, "hc"),
+	m_inputs(*this, "S6")
 {
 }
 
@@ -1039,8 +1044,8 @@ williams_s6_sound_device::williams_s6_sound_device(const machine_config &mconfig
 void williams_s6_sound_device::write(u8 data)
 {
 	data = bitswap<8>(data, 6, 7, 5, 4, 3, 2, 1, 0) | 0x40;
-	// Handle dips
-	data &= ioport("S6")->read();
+	// Handle switches
+	data &= m_inputs->read();
 	if ((data & 0x9f) != 0x9f)
 	{
 		m_pia->portb_w(data);
@@ -1073,7 +1078,7 @@ void williams_s6_sound_device::williams_s6_map(address_map &map)
 //-------------------------------------------------
 void williams_s6_sound_device::device_add_mconfig(machine_config &config)
 {
-	M6802(config, m_cpu, 3580000);
+	M6802(config, m_cpu, 3'580'000);
 	m_cpu->set_addrmap(AS_PROGRAM, &williams_s6_sound_device::williams_s6_map);
 
 	MC1408(config, "dac").add_route(ALL_OUTPUTS, *this, 0.5);
@@ -1120,7 +1125,7 @@ INPUT_PORTS_END
 INPUT_CHANGED_MEMBER( williams_s6_sound_device::audio_nmi )
 {
 	// Diagnostic button sends a pulse to NMI pin
-	if (newval==CLEAR_LINE)
+	if (newval == CLEAR_LINE)
 		m_cpu->pulse_input_line(INPUT_LINE_NMI, attotime::zero);
 }
 
@@ -1142,12 +1147,12 @@ ioport_constructor williams_s6_sound_device::device_input_ports() const
 //-------------------------------------------------
 //  williams_s9_sound_device - constructor
 //-------------------------------------------------
-williams_s9_sound_device::williams_s9_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: device_t(mconfig, WILLIAMS_S9_SOUND, tag, owner, clock)
-	, device_mixer_interface(mconfig, *this)
-	, m_cpu(*this, "cpu")
-	, m_pia(*this, "pia")
-	, m_hc(*this, "hc")
+williams_s9_sound_device::williams_s9_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
+	device_t(mconfig, WILLIAMS_S9_SOUND, tag, owner, clock),
+	device_mixer_interface(mconfig, *this),
+	m_cpu(*this, "cpu"),
+	m_pia(*this, "pia"),
+	m_hc(*this, "hc")
 {
 }
 
@@ -1244,12 +1249,13 @@ ioport_constructor williams_s9_sound_device::device_input_ports() const
 //-------------------------------------------------
 //  williams_s11_sound_device - constructor
 //-------------------------------------------------
-williams_s11_sound_device::williams_s11_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: device_t(mconfig, WILLIAMS_S11_SOUND, tag, owner, clock)
-	, device_mixer_interface(mconfig, *this)
-	, m_cpu(*this, "cpu")
-	, m_pia(*this, "pia")
-	, m_hc(*this, "hc")
+williams_s11_sound_device::williams_s11_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
+	device_t(mconfig, WILLIAMS_S11_SOUND, tag, owner, clock),
+	device_mixer_interface(mconfig, *this),
+	m_cpu(*this, "cpu"),
+	m_pia(*this, "pia"),
+	m_hc(*this, "hc"),
+	m_bank(*this, "bank%u", 0U)
 {
 }
 
@@ -1274,8 +1280,8 @@ void williams_s11_sound_device::strobe(int state)
 //-------------------------------------------------
 void williams_s11_sound_device::bank_w(u8 data)
 {
-	membank("bank0")->set_entry(BIT(data, 1));
-	membank("bank1")->set_entry(BIT(data, 0));
+	m_bank[0]->set_entry(BIT(data, 1));
+	m_bank[1]->set_entry(BIT(data, 0));
 }
 
 //-------------------------------------------------
@@ -1286,8 +1292,8 @@ void williams_s11_sound_device::williams_s11_map(address_map &map)
 	map(0x0000, 0x07ff).mirror(0x0800).ram();
 	map(0x1000, 0x1fff).w(FUNC(williams_s11_sound_device::bank_w));
 	map(0x2000, 0x2003).mirror(0x0ffc).rw(m_pia, FUNC(pia6821_device::read), FUNC(pia6821_device::write));
-	map(0x8000, 0xbfff).bankr("bank0");
-	map(0xc000, 0xffff).bankr("bank1");
+	map(0x8000, 0xbfff).bankr(m_bank[0]);
+	map(0xc000, 0xffff).bankr(m_bank[1]);
 }
 
 //-------------------------------------------------
@@ -1316,9 +1322,9 @@ void williams_s11_sound_device::device_add_mconfig(machine_config &config)
 //-------------------------------------------------
 void williams_s11_sound_device::device_start()
 {
-	u8 *ROM = memregion("audiocpu")->base();
-	membank("bank0")->configure_entries(0, 2, &ROM[0x0000], 0x4000);
-	membank("bank1")->configure_entries(0, 2, &ROM[0x8000], 0x4000);
+	u8 *rom = memregion("audiocpu")->base();
+	m_bank[0]->configure_entries(0, 2, &rom[0x0000], 0x4000);
+	m_bank[1]->configure_entries(0, 2, &rom[0x8000], 0x4000);
 }
 
 //-------------------------------------------------
@@ -1326,8 +1332,8 @@ void williams_s11_sound_device::device_start()
 //-------------------------------------------------
 void williams_s11_sound_device::device_reset()
 {
-	membank("bank0")->set_entry(0);
-	membank("bank1")->set_entry(0);
+	m_bank[0]->set_entry(0);
+	m_bank[1]->set_entry(0);
 
 	// reset interrupt states
 	m_cpu->set_input_line(M6802_IRQ_LINE, CLEAR_LINE);
@@ -1341,7 +1347,7 @@ INPUT_PORTS_END
 INPUT_CHANGED_MEMBER( williams_s11_sound_device::audio_nmi )
 {
 	// Diagnostic button sends a pulse to NMI pin
-	if (newval==CLEAR_LINE)
+	if (newval == CLEAR_LINE)
 		m_cpu->pulse_input_line(INPUT_LINE_NMI, attotime::zero);
 }
 
@@ -1353,5 +1359,3 @@ ioport_constructor williams_s11_sound_device::device_input_ports() const
 {
 	return INPUT_PORTS_NAME( williams_s11 );
 }
-
-
