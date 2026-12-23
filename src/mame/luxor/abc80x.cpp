@@ -289,9 +289,9 @@ void abc806_state::read_pal_p4(offs_t offset, bool m1l, bool xml, offs_t &m, boo
 	uint8_t map = m_map[offset >> 12] ^ 0xff;
 	bool enl = BIT(map, 7);
 
-	if (!m1l)
+	if (!m1l && !machine().side_effects_disabled())
 	{
-		m_30k = ((offset & 0xf800) == 0x7800);
+		m_30k = ((offset & 0xf800) == 0x7800) && (!m_eme || enl);
 	}
 
 	/*
@@ -331,10 +331,15 @@ void abc806_state::read_pal_p4(offs_t offset, bool m1l, bool xml, offs_t &m, boo
 	{
 		vr = 1;
 	}
-	else if (m_30k && offset < 0x7800)
+	else if (m_30k && offset < 0x8000)
 	{
-		romd = ramd = hre = vr = 1;
+		vr = 1;
 		mux = 0;
+
+		if (offset < 0x7800)
+		{
+			romd = ramd = hre = 1;
+		}
 	}
 
 	m = (mux ? ((map & 0x7f) << 12 | (offset & 0xfff)) : ((m_hrs & 0xf0) << 11 | (offset & 0x7fff))) & videoram_mask();
@@ -431,16 +436,18 @@ void abc806_state::write(offs_t offset, uint8_t data)
 
 uint8_t abc800_state::m1_r(offs_t offset)
 {
-	if (offset >= 0x7800 && offset < 0x8000)
-	{
-		m_fetch_charram = true;
+	bool const fetch_charram = m_fetch_charram;
 
-		return m_rom->base()[offset];
+	m_fetch_charram = offset >= 0x7800 && offset < 0x8000;
+
+	uint8_t const data = m_fetch_charram ? m_rom->base()[offset] : m_maincpu->space(AS_PROGRAM).read_byte(offset);
+
+	if (machine().side_effects_disabled())
+	{
+		m_fetch_charram = fetch_charram;
 	}
 
-	m_fetch_charram = false;
-
-	return m_maincpu->space(AS_PROGRAM).read_byte(offset);
+	return data;
 }
 
 

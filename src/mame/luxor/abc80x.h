@@ -279,7 +279,7 @@ public:
 		m_rtc(*this, E0516_TAG),
 		m_sto(*this, "sto"),
 		m_rad_prom(*this, "rad"),
-		m_hru2_prom(*this, "hru"),
+		m_hru2_prom(*this, "hru2"),
 		m_char_rom(*this, MC6845_TAG),
 		m_attr_ram(*this, "attr_ram", 0x800, ENDIANNESS_LITTLE)
 	{ }
