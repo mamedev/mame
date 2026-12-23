@@ -306,7 +306,6 @@ private:
 	std::unique_ptr<bitmap_ind16> m_background_bitmap; // bnj
 	uint8_t m_btime_palette = 0;
 	uint8_t m_bnj_scroll[2] {};
-	uint8_t m_btime_tilemap[4] {};
 
 	// audio-related
 	enum
@@ -341,7 +340,7 @@ private:
 	uint32_t screen_update_zoar(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 
 	void draw_chars(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t transparency, uint8_t color, int priority);
-	void draw_background(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t *tmap, uint8_t color, int xoffset = -1);
+	void draw_background(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t const *tmap, uint8_t color, int xoffset = -1);
 	void draw_sprites(
 			bitmap_ind16 &bitmap, const rectangle &cliprect,
 			uint8_t color,
@@ -724,7 +723,7 @@ void btime_state::draw_sprites(
 }
 
 
-void btime_state::draw_background(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t *tmap, uint8_t color, int xoffset)
+void btime_state::draw_background(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t const *tmap, uint8_t color, int xoffset)
 {
 	int scroll = -(m_bnj_scroll[1] | ((m_bnj_scroll[0] & 0x03) << 8));
 
@@ -772,6 +771,7 @@ uint32_t btime_state::screen_update_btime(screen_device &screen, bitmap_ind16 &b
 		else
 			start = 1;
 
+		uint8_t m_btime_tilemap[4];
 		for (int i = 0; i < 4; i++)
 		{
 			m_btime_tilemap[i] = start | (m_bnj_scroll[0] & 0x04);
@@ -796,6 +796,7 @@ uint32_t btime_state::screen_update_tisland(screen_device &screen, bitmap_ind16 
 	if (background)
 	{
 		// D3-D2 select one of four 1 KiB maps, with pages in scroll order.
+		uint8_t m_btime_tilemap[4];
 		for (int i = 0; i < 4; i++)
 			m_btime_tilemap[i] = (m_bnj_scroll[0] & 0x0c) | i;
 
@@ -2322,7 +2323,6 @@ void btime_state::machine_start()
 {
 	save_item(NAME(m_btime_palette));
 	save_item(NAME(m_bnj_scroll));
-	save_item(NAME(m_btime_tilemap));
 }
 
 void mmonkey_state::machine_start()
@@ -2344,10 +2344,6 @@ void btime_state::machine_reset()
 	m_btime_palette = 0;
 	m_bnj_scroll[0] = 0;
 	m_bnj_scroll[1] = 0;
-	m_btime_tilemap[0] = 0;
-	m_btime_tilemap[1] = 0;
-	m_btime_tilemap[2] = 0;
-	m_btime_tilemap[3] = 0;
 }
 
 void mmonkey_state::machine_reset()

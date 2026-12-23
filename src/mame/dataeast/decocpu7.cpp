@@ -16,6 +16,8 @@ void deco_cpu7_device::device_start()
 {
 	m_mintf = std::make_unique<mi_decrypt>();
 	init();
+
+	save_item(NAME(downcast<mi_decrypt &>(*m_mintf).m_had_written));
 }
 
 void deco_cpu7_device::device_reset()
