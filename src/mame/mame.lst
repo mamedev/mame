@@ -47009,22 +47009,27 @@ zzblock
 
 @source:taito/taitotx.cpp
 chaosbrk
-chasehq2
 goketsuj
 gwinggen
 homura
 hotgmkmp
 kof98um
 kofskyst
-kofxii
 raiden3
 raiden4
-samspsen
 shikiga3
 spicaadv
+taitotx
+taitotxp
 trbwtchs
 usagiol
 wontmuch
+
+@source:taito/taitotx2.cpp
+chasehq2
+samspsen
+kofxii
+taitotx2
 
 @source:taito/taitotz.cpp
 batlgear

@@ -8,13 +8,34 @@
  https://wiki.arcadeotaku.com/w/Taito_Type_X
  https://wiki.arcadeotaku.com/w/Taito_Type_X%C2%B2
 
+  Vendor: Award
+ Version: v1.00
+  String: 10/14/2005-Springdale-G-6A79AD4FC-00
+ Sign-on: TAITO BIOS 1.19 10/14/2005
+Metadata: [ACPI] DSDT FACP RSDT
+          [DMI] [BIOS] Phoenix Technologies, LTD 6.00 PG 10/14/2005
+                [Board]  Springdale-G
+                [CPU] Socket 478 Intel Intel(R) Pentium(R) 4 CPU
+          [ID] Phoenix cME FirstBIOS Desktop v1.00
+    ROMs: [8086:2572] Intel 82865G iGPU
+
+        Type: Award
+        Date: October 14 2005 (10/14/2005)
+  Identifier: Springdale-G
+Core version: v6.00 (6)
+         Bus: PCI + ISA (A)
+         CPU: Pentium 4 / Core / Athlon 64 (7)
+     Chipset: Intel 865/G/P/PE/848P (Springdale) (79A)
+Manufacturer: DFI (D4)
+     Project: F-00
+
 TODO:
  - Undumped custom BIOSes, at least regular Type X uses a Springdale spinoff.
    \- Type X: Intel 865G "TAITO BIOS 1.19" 10/14/2005-Springdale-G-6A79AD4FC-00
       a.k.a. DFI ITOX G7S620-N-G
    \- Type X+: as above plus better PCI video/sound cards
    \- Type X7: Intel 855GME + ICH4
-   \- Type X2 & Satellite Terminal: Intel Q965 + ICH8
+   \- Type X2 & Satellite Terminal: Intel Q965 + ICH8 (in taitotx2.cpp)
    \- Type X Zero: MCP7A-ION
    \- Type X3: Intel Q67 express
 
@@ -176,18 +197,18 @@ private:
 
 void taito_type_x_state::taito_type_x_map(address_map &map)
 {
+	map(0x0000'0000, 0x0009'ffff).ram();
+	map(0x000e'0000, 0x000f'ffff).rom().region("bios", 0x60000);
+	map(0xfff8'0000, 0xffff'ffff).rom().region("bios", 0);
 }
-
-static INPUT_PORTS_START( taito_type_x )
-INPUT_PORTS_END
 
 // todo: different configs for the different machine types.
 void taito_type_x_state::taito_type_x(machine_config &config)
 {
 	// Socket T LGA775
-	PENTIUM4(config, m_maincpu, 100'000'000); // TODO: Celeron (D?) @ 2.5 GHz with at least 533 MHz FSB
+	// TODO: more common with Celeron D @ 2.5 GHz with at least 533 MHz FSB
+	PENTIUM4(config, m_maincpu, 100'000'000);
 	m_maincpu->set_addrmap(AS_PROGRAM, &taito_type_x_state::taito_type_x_map);
-	m_maincpu->set_disable();
 
 	PCI_ROOT(config, "pci");
 	// ...
@@ -203,11 +224,17 @@ void taito_type_x_state::taito_type_x(machine_config &config)
 ***************************************************************************/
 
 // Type X
+// TODO: provide actual ROM label
+#define TYPEX_BIOS_ROM \
+	ROM_REGION32_LE( 0x80000, "bios", ROMREGION_ERASEFF ) \
+	ROM_LOAD("typexbios.bin", 0x00000, 0x80000, CRC(f298b705) SHA1(5996a2b5c362c2a417885fcb18554d07f6a9c243) )
+
+ROM_START( taitotx )
+	TYPEX_BIOS_ROM
+ROM_END
 
 ROM_START( chaosbrk )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -217,9 +244,7 @@ ROM_START( chaosbrk )
 ROM_END
 
 ROM_START( goketsuj )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -229,9 +254,7 @@ ROM_START( goketsuj )
 ROM_END
 
 ROM_START( gwinggen )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -241,9 +264,7 @@ ROM_START( gwinggen )
 ROM_END
 
 ROM_START( homura )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -253,9 +274,7 @@ ROM_START( homura )
 ROM_END
 
 ROM_START( hotgmkmp )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -265,9 +284,7 @@ ROM_START( hotgmkmp )
 ROM_END
 
 ROM_START( kof98um )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -277,9 +294,7 @@ ROM_START( kof98um )
 ROM_END
 
 ROM_START( kofskyst)
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -292,9 +307,7 @@ ROM_START( kofskyst)
 ROM_END
 
 ROM_START( raiden3 )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -304,9 +317,7 @@ ROM_START( raiden3 )
 ROM_END
 
 ROM_START( raiden4 )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -316,9 +327,7 @@ ROM_START( raiden4 )
 ROM_END
 
 ROM_START( shikiga3 )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -328,9 +337,7 @@ ROM_START( shikiga3 )
 ROM_END
 
 ROM_START( spicaadv )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -345,9 +352,7 @@ ROM_END
 //
 //           USAGI   M9006613A  VER.2.04JPN     40.0GB  WD  WD400BB-22JHCO
 ROM_START( usagiol )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -357,9 +362,7 @@ ROM_START( usagiol )
 ROM_END
 
 ROM_START( trbwtchs )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEX_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -369,22 +372,33 @@ ROM_START( trbwtchs )
 ROM_END
 
 
-GAME( 2004, chaosbrk, 0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "Taito",                                      "Chaos Breaker (v2.02J)",                           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2004, gwinggen, 0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "Takumi",                                     "Giga Wing Generations (v2.02J)",                   MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2005, homura,   0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "SKonec Entertainment",                       "Homura (v2.04J)",                                  MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2005, hotgmkmp, 0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "XNauts",                                     "Taisen Hot Gimmick Mix Party",                     MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2005, raiden3,  0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "MOSS / Seibu Kaihatsu",                      "Raiden III (v2.01J)",                              MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2005, spicaadv, 0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "Taito",                                      "Spica Adventure (v2.03J)",                         MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2005, usagiol,  0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "Taito / Warashi",                            "Usagi: Yasei no Topai Online (v2.04J)",            MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2006, shikiga3, 0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "Alfa System / SKonec Entertainment",         "Shikigami no Shiro III (v2.06J)",                  MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2007, raiden4,  0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "MOSS / Seibu Kaihatsu",                      "Raiden IV (v1.00J)",                               MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2008, kof98um,  0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "SNK Playmore",                               "The King of Fighters '98: Ultimate Match (v1.00)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2008, trbwtchs, 0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "Adventure Planning Service / Studio SiestA", "Trouble Witches AC (v1.00J)",                      MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2009, goketsuj, 0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "Atlus",                                      "Gouketsuji Ichizoku: Senzo Kuyou (v200906230)",    MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2010, kofskyst, 0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "MOSS / SNK Playmore",                        "KOF Sky Stage (v1.00J)",                           MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2004, taitotx,  0,       taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "Taito",     "Taito Type X BIOS", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IS_BIOS_ROOT )
+
+GAME( 2004, chaosbrk, taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "Taito",                                      "Chaos Breaker (v2.02J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2004, gwinggen, taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "Takumi",                                     "Giga Wing Generations (v2.02J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2005, homura,   taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "SKonec Entertainment",                       "Homura (v2.04J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2005, hotgmkmp, taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "XNauts",                                     "Taisen Hot Gimmick Mix Party", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2005, raiden3,  taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "MOSS / Seibu Kaihatsu",                      "Raiden III (v2.01J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2005, spicaadv, taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "Taito",                                      "Spica Adventure (v2.03J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2005, usagiol,  taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "Taito / Warashi",                            "Usagi: Yasei no Topai Online (v2.04J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2006, shikiga3, taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "Alfa System / SKonec Entertainment",         "Shikigami no Shiro III (v2.06J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2007, raiden4,  taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "MOSS / Seibu Kaihatsu",                      "Raiden IV (v1.00J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2008, kof98um,  taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "SNK Playmore",                               "The King of Fighters '98: Ultimate Match (v1.00)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2008, trbwtchs, taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "Adventure Planning Service / Studio SiestA", "Trouble Witches AC (v1.00J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2009, goketsuj, taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "Atlus",                                      "Gouketsuji Ichizoku: Senzo Kuyou (v200906230)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2010, kofskyst, taitotx, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "MOSS / SNK Playmore",                        "KOF Sky Stage (v1.00J)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
 
 
 // Type X+
+// TODO: lift BAD_DUMP after verification, provide actual ROM label
+// same motherboard type, may or may not be different
+#define TYPEXP_BIOS_ROM \
+	ROM_REGION32_LE( 0x80000, "bios", ROMREGION_ERASEFF ) \
+	ROM_LOAD("typexplusbios.bin", 0x00000, 0x80000, BAD_DUMP CRC(f298b705) SHA1(5996a2b5c362c2a417885fcb18554d07f6a9c243) )
+
+ROM_START( taitotxp )
+	TYPEXP_BIOS_ROM
+ROM_END
 
 // stickers: CPU P4 2.8 GHz  MEM 512 MB  GRA 9600XT
 //           TAITO Type X+  Model 012A  No 470GM1941  AC100V  50/60Hz 3.5A
@@ -392,9 +406,7 @@ GAME( 2010, kofskyst, 0, taito_type_x, taito_type_x, taito_type_x_state, empty_i
 //
 //           ****   M9006981A  VER.1.00   40.0GB  WD  WD400BB-22JHCO
 ROM_START( wontmuch )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x2_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
+	TYPEXP_BIOS_ROM
 
 	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
 	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
@@ -404,52 +416,6 @@ ROM_START( wontmuch )
 	DISK_IMAGE( "wontmuch_v1.00", 0, SHA1(fcc9719aa68234e3df5e8cb9cd7bcb1b0dcb66b1) )
 ROM_END
 
+GAME( 2006, taitotxp, 0,        taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "Taito",     "Taito Type X+ BIOS", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IS_BIOS_ROOT )
 
-GAME( 2006, wontmuch, 0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "Capcom", "Won!Tertainment Music Channel (v1.00)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-
-
-// Type X2
-
-ROM_START( chasehq2 )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x2_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
-
-	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
-	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
-
-	DISK_REGION( "ide:0:hdd" ) // Single 80GB drive
-	// 2188b8d76766c34580d99bf5ab0848fc 696092ff8467034acc4b34702006b3afbcb90082 chase_hq_2_v2.0.6.jp.001
-	DISK_IMAGE( "chase_hq_2_v2.0.6.jp", 0, SHA1(900620e27c1465dff4ced4b6ae479356c9a785e0) )
-ROM_END
-
-ROM_START( samspsen )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x2_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
-
-	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
-	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
-
-	DISK_REGION( "ide:0:hdd" ) // Single 80GB drive
-	//e19435da2cd417d1e2949d14a043d6e1 50ef9af80b11984c56e4f765a6f827fa5d22b404 samurai spirits sen.v1.00.001
-	DISK_IMAGE( "samurai spirits sen.v1.00", 0, SHA1(5c687604066301a5b7c60f7fc778f0961efce0b6) )
-ROM_END
-
-ROM_START( kofxii )
-	ROM_REGION32_LE( 0x10000, "maincpu", ROMREGION_ERASEFF )
-	ROM_LOAD("taito_type_x2_bios.bin", 0x00, 0x10000, NO_DUMP ) // size unknown.
-	/* bios, video bios etc. not dumped */
-
-	ROM_REGION( 0x1000, "dongle", ROMREGION_ERASEFF )
-	ROM_LOAD("dongle.pic", 0, 0x1000, NO_DUMP )
-
-	DISK_REGION( "ide:0:hdd" ) // Single 80GB drive
-	//2ff6b2d33ab7e915733a4328c73695de xii_ver.1.img
-	DISK_IMAGE( "kof xii.v1.00", 0, SHA1(9caaca4cf4d3bacd218932004f0c761337ee8a6f) )
-ROM_END
-
-
-GAME( 2006, chasehq2, 0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "Taito",        "Chase H.Q. 2 (v2.0.6.JP)",         MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2008, samspsen, 0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "SNK Playmore", "Samurai Spirits Sen (v1.00)",      MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2009, kofxii,   0, taito_type_x, taito_type_x, taito_type_x_state, empty_init, ROT0, "SNK Playmore", "The King of Fighters XII (v1.00)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2006, wontmuch, taitotxp, taito_type_x, 0, taito_type_x_state, empty_init, ROT0, "Capcom", "Won!Tertainment Music Channel (v1.00)", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_UNEMULATED_PROTECTION )
