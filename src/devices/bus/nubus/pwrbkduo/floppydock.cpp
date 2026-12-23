@@ -38,7 +38,7 @@ private:
 	void swim_w(offs_t offset, u16 data, u16 mem_mask);
 	void phases_w(uint8_t phases);
 	void devsel_w(uint8_t devsel);
-	void hdsel_w(uint8_t hdsel);
+	void hdsel_w(int hdsel);
 
 	floppy_image_device *m_cur_floppy;
 	int m_hdsel;
@@ -113,7 +113,7 @@ void floppydock_device::devsel_w(uint8_t devsel)
 		m_cur_floppy->ss_w(m_hdsel);
 }
 
-void floppydock_device::hdsel_w(uint8_t hdsel)
+void floppydock_device::hdsel_w(int hdsel)
 {
 	if (m_cur_floppy)
 	{

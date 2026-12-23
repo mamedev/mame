@@ -40,13 +40,13 @@ private:
 	uint8_t port1_r();
 	void port1_w(uint8_t data);
 
-	void irq_w(uint8_t data);
+	void irq_w(int state);
 
 	uint8_t gameport_r(offs_t offset);
 	void adc_latch_w(offs_t offset, uint8_t data);
 	void adc_start_w(offs_t offset, uint8_t data);
 	void cpu_ack_irq_w(offs_t offset, uint8_t data);
-	void ser_tx_w(uint8_t data);
+	void ser_tx_w(int state);
 
 	required_device<m6803_cpu_device> m_mcu;
 	required_device<adc0809_device> m_adc;

@@ -242,7 +242,7 @@ namespace
 		void astset_w(uint8_t data);
 
 		// CPU timer handlers
-		void interval_timer_tick(uint8_t data);
+		void interval_timer_tick(int state);
 		TIMER_CALLBACK_MEMBER(bus_error_off_cpu);
 
 	private:
@@ -321,7 +321,7 @@ namespace
 		save_item(NAME(m_rtc_data));
 	}
 
-	void news_iop_state::interval_timer_tick(uint8_t data)
+	void news_iop_state::interval_timer_tick(int state)
 	{
 		// TODO: Confirm that channel 0 drives both CPU and IOP
 		// On the NWS-1960, the 8253 uses channel 0 for the 100Hz CPU timer, channel 1 for main memory refresh, and channel 2 for the IOP timeout
@@ -331,8 +331,8 @@ namespace
 		// generated elsewhere (or some other trickery is afoot) on the real system, so this needs more investigation in the future.
 		// Math: 0x4e20 cycles * 500ns = 10ms period, 1 / 10ms = 100Hz
 
-		iop_irq_w<TIMEOUT>(data > 0);
-		cpu_irq_w<TIMER>(data > 0);
+		iop_irq_w<TIMEOUT>(state > 0);
+		cpu_irq_w<TIMER>(state > 0);
 	}
 
 	TIMER_CALLBACK_MEMBER(news_iop_state::bus_error_off_cpu)

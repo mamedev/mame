@@ -333,7 +333,7 @@ uint8_t human_interface_device::iocpu_port1_r()
 	return 0xff;
 }
 
-uint8_t human_interface_device::iocpu_test0_r()
+int human_interface_device::iocpu_test0_r()
 {
 	return !m_mlc->get_int();
 }

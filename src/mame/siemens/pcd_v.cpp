@@ -299,7 +299,7 @@ void pcd_video_device::vram_sw_w(uint8_t data)
 	m_vram_sw = data & 1;
 }
 
-uint8_t pcd_video_device::t1_r()
+int pcd_video_device::t1_r()
 {
 	return m_t1;
 }

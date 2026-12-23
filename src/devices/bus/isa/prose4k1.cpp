@@ -108,7 +108,7 @@ private:
 	void dsp_data_w(uint8_t data);
 	uint8_t dsp_status_r();
 	void dsp_so16_cb(uint16_t data);
-	void dsp_int_w(uint8_t state);
+	void dsp_int_w(int state);
 
 	//uint8_t m_dac_shifter = 0;
 	uint16_t m_dac_latch = 0;
@@ -186,7 +186,7 @@ void prose4k1_device::dsp_so16_cb(uint16_t data)
 	m_dac_latch = data;
 }
 
-void prose4k1_device::dsp_int_w(uint8_t state)
+void prose4k1_device::dsp_int_w(int state)
 {
 	// writing the DSP INT pin at 10khz also latches the state of the external serial shifter to the DAC inputs on the rising edge
 	if (state)

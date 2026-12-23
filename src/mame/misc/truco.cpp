@@ -365,8 +365,8 @@ private:
 
 	void pia_ca2_w(int state);
 	void portb_w(uint8_t data);
-	uint8_t pia_ca1_r();
-	uint8_t pia_cb1_r();
+	int pia_ca1_r();
+	int pia_cb1_r();
 
 	void palette(palette_device &palette) const;
 
@@ -424,12 +424,12 @@ uint32_t truco_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 *           Read/Write Handlers            *
 *******************************************/
 
-uint8_t truco_state::pia_ca1_r()
+int truco_state::pia_ca1_r()
 {
 	return m_coin->read() & 1;
 }
 
-uint8_t truco_state::pia_cb1_r()
+int truco_state::pia_cb1_r()
 {
 	return m_coin->read() & 1;
 }

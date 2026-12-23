@@ -1241,7 +1241,7 @@ void alphatp_12_state::alphatp2(machine_config &config)
 	CRT5027(config, m_crtc, 12.8544_MHz_XTAL / 8);
 	m_crtc->set_char_width(8);
 	m_crtc->hsyn_callback().set_inputline("maincpu", I8085_RST55_LINE);
-	m_crtc->vsyn_callback().set_inputline("maincpu", I8085_RST65_LINE).exor(1);
+	m_crtc->vsyn_callback().set_inputline("maincpu", I8085_RST65_LINE).invert();
 	m_crtc->set_screen("screen");
 
 	GFXDECODE(config, "gfxdecode", m_palette, gfx_alphatp3);
@@ -1318,7 +1318,7 @@ void alphatp_34_state::alphatp3(machine_config &config)
 
 	CRT5037(config, m_crtc, 12.8544_MHz_XTAL / 8);
 	m_crtc->set_char_width(8);
-	m_crtc->vsyn_callback().set_inputline("maincpu", I8085_RST65_LINE).exor(1);
+	m_crtc->vsyn_callback().set_inputline("maincpu", I8085_RST65_LINE).invert();
 	m_crtc->set_screen("screen");
 
 	GFXDECODE(config, "gfxdecode", m_palette, gfx_alphatp3);

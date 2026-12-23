@@ -1077,7 +1077,7 @@ void abc1600_state::abc1600(machine_config &config)
 	m_dma0->out_bao_callback().set(m_dma1, FUNC(z80dma_device::bai_w));
 	m_dma0->in_mreq_callback().set(m_mac, FUNC(abc1600_mmu_device::dma0_mreq_r));
 	m_dma0->out_mreq_callback().set(m_mac, FUNC(abc1600_mmu_device::dma0_mreq_w));
-	m_dma0->out_ieo_callback().set([this](int state) { m_bus0i->prac_w(state); m_bus0x->prac_w(state); }).exor(1);
+	m_dma0->out_ieo_callback().set([this](int state) { m_bus0i->prac_w(state); m_bus0x->prac_w(state); }).invert();
 	m_dma0->in_iorq_callback().set(m_mac, FUNC(abc1600_mmu_device::dma0_iorq_r));
 	m_dma0->out_iorq_callback().set(m_mac, FUNC(abc1600_mmu_device::dma0_iorq_w));
 
@@ -1086,7 +1086,7 @@ void abc1600_state::abc1600(machine_config &config)
 	m_dma1->out_bao_callback().set(m_dma2, FUNC(z80dma_device::bai_w));
 	m_dma1->in_mreq_callback().set(m_mac, FUNC(abc1600_mmu_device::dma1_mreq_r));
 	m_dma1->out_mreq_callback().set(m_mac, FUNC(abc1600_mmu_device::dma1_mreq_w));
-	m_dma1->out_ieo_callback().set(m_bus1, FUNC(abcbus_slot_device::prac_w)).exor(1);
+	m_dma1->out_ieo_callback().set(m_bus1, FUNC(abcbus_slot_device::prac_w)).invert();
 	m_dma1->in_iorq_callback().set(m_mac, FUNC(abc1600_mmu_device::dma1_iorq_r));
 	m_dma1->out_iorq_callback().set(m_mac, FUNC(abc1600_mmu_device::dma1_iorq_w));
 
@@ -1094,7 +1094,7 @@ void abc1600_state::abc1600(machine_config &config)
 	m_dma2->out_busreq_callback().set(FUNC(abc1600_state::dbrq2_w));
 	m_dma2->in_mreq_callback().set(m_mac, FUNC(abc1600_mmu_device::dma2_mreq_r));
 	m_dma2->out_mreq_callback().set(m_mac, FUNC(abc1600_mmu_device::dma2_mreq_w));
-	m_dma2->out_ieo_callback().set(m_bus2, FUNC(abcbus_slot_device::prac_w)).exor(1);
+	m_dma2->out_ieo_callback().set(m_bus2, FUNC(abcbus_slot_device::prac_w)).invert();
 	m_dma2->in_iorq_callback().set(m_mac, FUNC(abc1600_mmu_device::dma2_iorq_r));
 	m_dma2->out_iorq_callback().set(m_mac, FUNC(abc1600_mmu_device::dma2_iorq_w));
 
@@ -1185,7 +1185,7 @@ void abc1600_state::abc1600(machine_config &config)
 
 	ABCBUS_SLOT(config, m_bus2, XTAL(64'000'000)/16, abc1600bus_cards, "4105");
 	m_bus2->irq_callback().set(m_cio, FUNC(z8536_device::pa0_w)).invert();
-	m_bus2->pren_callback().set(m_dma2, FUNC(z80dma_device::iei_w)).exor(1);
+	m_bus2->pren_callback().set(m_dma2, FUNC(z80dma_device::iei_w)).invert();
 	m_bus2->trrq_callback().set(m_dma2, FUNC(z80dma_device::rdy_w));
 
 	// internal ram

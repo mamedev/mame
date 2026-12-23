@@ -189,7 +189,7 @@ protected:
 	void update_dma_delay();
 	u8 spi_data_r();
 	void spi_data_w(u8 data);
-	void spi_miso_w(u8 data);
+	void spi_miso_w(int state);
 	void i2c_scl_w(u8 data);
 	template <u8 Reg> u8 uart_reg_r();
 	template <u8 Reg> void uart_reg_w(u8 data);
@@ -1313,10 +1313,10 @@ void specnext_state::spi_data_w(u8 data)
 #endif
 }
 
-void specnext_state::spi_miso_w(u8 data)
+void specnext_state::spi_miso_w(int state)
 {
 	m_spi_miso_dat <<= 1;
-	m_spi_miso_dat |= data;
+	m_spi_miso_dat |= state;
 }
 
 void specnext_state::i2c_scl_w(u8 data)

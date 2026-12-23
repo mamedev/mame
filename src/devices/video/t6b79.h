@@ -20,7 +20,7 @@ public:
 	uint8_t control_read();
 	void data_write(uint8_t data);
 	uint8_t data_read();
-	void stb_write(uint8_t data);
+	void stb_write(int state);
 	uint8_t stb_read();
 
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);

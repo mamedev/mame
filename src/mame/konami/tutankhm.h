@@ -89,7 +89,7 @@ protected:
 	static rgb_t raw_to_rgb_func(u32 raw);
 
 	TIMER_DEVICE_CALLBACK_MEMBER(scramble_stars_blink_timer);
-	void stars_enable_w(uint8_t data);
+	void stars_enable_w(int state);
 	void stars_init();
 	void stars_init_scramble();
 	void stars_init_bootleg();

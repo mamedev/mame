@@ -678,7 +678,7 @@ public:
 	virtual void map(address_map &map) override ATTR_COLD;
 	auto inp_rd_callback() { return inp_cb.bind(); } // this is really the ts signal
 
-	void rate_w(u8 state) { state ? set_rate(500000) : set_rate(250000); }
+	void rate_w(int state) { state ? set_rate(500000) : set_rate(250000); }
 	void abort_w(u8 data);
 	u8 extstat_r();
 

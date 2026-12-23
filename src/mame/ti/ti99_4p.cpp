@@ -203,7 +203,7 @@ private:
 	void cs_motor(int state);
 	void audio_gate(int state);
 	void cassette_output(int state);
-	void tms9901_interrupt(offs_t offset, uint8_t data);
+	void tms9901_interrupt(int state);
 	void alphaW(int state);
 
 	void video_interrupt_in(int state);
@@ -922,12 +922,12 @@ void ti99_4p_state::clock_out(int state)
 	m_peribox->clock_in(state);
 }
 
-void ti99_4p_state::tms9901_interrupt(offs_t offset, uint8_t data)
+void ti99_4p_state::tms9901_interrupt(int state)
 {
 	// offset contains the interrupt level (0-15)
 	// However, the TI board just ignores that level and hardwires it to 1
 	// See below (interrupt_level)
-	m_cpu->set_input_line(INT_9900_INTREQ, data);
+	m_cpu->set_input_line(INT_9900_INTREQ, state);
 }
 
 uint8_t ti99_4p_state::interrupt_level()

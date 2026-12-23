@@ -76,8 +76,8 @@ private:
 	u8 ppi2b_r() { u8 data = 0xff; for (u8 i = 0; i < 4; i++) if (!BIT(m_diprow, i)) data &= m_io_dips[i]->read(); return data; }
 	void ppi2c_w(u8 data) { m_sndcmd = data; }
 	void tmaddr_w(u8 data);
-	void tminc_w(u8);
-	u8 tmdata_r();
+	void tminc_w(int state);
+	int tmdata_r();
 	void clock_w(int state);
 	void cpu2_map(address_map &map) ATTR_COLD;
 	void audio_main_map(address_map &map) ATTR_COLD;
@@ -300,12 +300,12 @@ static INPUT_PORTS_START( jeutel )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNUSED )
 INPUT_PORTS_END
 
-u8 jeutel_state::tmdata_r()
+int jeutel_state::tmdata_r()
 {
 	return BIT(m_speech[m_tmbyte], m_tmbit);
 }
 
-void jeutel_state::tminc_w(u8 data)
+void jeutel_state::tminc_w(int state)
 {
 	m_tmbit = (m_tmbit+1) & 7;
 	if (!m_tmbit)

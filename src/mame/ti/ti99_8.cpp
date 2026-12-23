@@ -264,7 +264,7 @@ private:
 	void audio_gate(int state);
 	void cassette_output(int state);
 	void cassette_motor(int state);
-	void tms9901_interrupt(offs_t offset, uint8_t data);
+	void tms9901_interrupt(int state);
 
 	void crumap(address_map &map) ATTR_COLD;
 	void memmap(address_map &map) ATTR_COLD;
@@ -558,9 +558,9 @@ void ti99_8_state::cassette_output(int state)
 	m_cassette->output(state==ASSERT_LINE? +1 : -1);
 }
 
-void ti99_8_state::tms9901_interrupt(offs_t offset, uint8_t data)
+void ti99_8_state::tms9901_interrupt(int state)
 {
-	m_cpu->set_input_line(INT_9995_INT1, data);
+	m_cpu->set_input_line(INT_9995_INT1, state);
 }
 
 /*****************************************************************************/

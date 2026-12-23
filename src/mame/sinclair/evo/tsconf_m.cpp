@@ -899,10 +899,10 @@ u8 tsconf_state::tsconf_port_57_zctr_r()
 	return data;
 }
 
-void tsconf_state::tsconf_spi_miso_w(u8 data)
+void tsconf_state::tsconf_spi_miso_w(int state)
 {
 	m_zctl_di <<= 1;
-	m_zctl_di |= data;
+	m_zctl_di |= state;
 }
 
 IRQ_CALLBACK_MEMBER(tsconf_state::irq_vector)
