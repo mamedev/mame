@@ -28,6 +28,8 @@ public:
 	};
 
 protected:
+	friend class z80_device;
+
 	// construction/destruction
 	kc82_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock, address_map_constructor mem_map, address_map_constructor io_map);
 

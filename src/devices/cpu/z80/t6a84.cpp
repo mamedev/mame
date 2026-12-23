@@ -9,9 +9,9 @@
 #include "emu.h"
 #include "t6a84.h"
 
-#include "z80.inc"
+#include "z80.ipp"
 
-#define LOG_INT    (1U << 1) // z80.lst
+#define LOG_INT    (1U << 1)
 #define LOG_UNDOC  (1U << 2)
 #define LOG_PAGE_R (1U << 3)
 #define LOG_PAGE_W (1U << 4)
@@ -86,12 +86,6 @@ void t6a84_device::paged_jump()
 		m_is_delay_code_page_set = false;
 	}
 }
-
-void t6a84_device::execute_run()
-{
-	#include "cpu/z80/t6a84.hxx"
-}
-
 void t6a84_device::device_start()
 {
 	z80_device::device_start();
@@ -107,6 +101,7 @@ void t6a84_device::device_start()
 	save_item(NAME(m_data_page));
 	save_item(NAME(m_stack_page));
 	save_item(NAME(m_vector_page));
+	init_exec_fn<t6a84_device>();
 }
 
 void t6a84_device::device_reset()
