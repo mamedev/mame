@@ -235,6 +235,7 @@ private:
 	inline void z180_mmu();
 	inline u8 RM(offs_t addr);
 	inline u8 IN(u16 port);
+	inline u8 IN0(u8 port);
 	inline void OUT(u16 port, u8 value);
 	inline void RM16( offs_t addr, PAIR *r );
 	inline void WM16( offs_t addr, PAIR *r );
