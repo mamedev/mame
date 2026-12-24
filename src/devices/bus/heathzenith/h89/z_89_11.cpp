@@ -2,7 +2,7 @@
 // copyright-holders:Mark Garlanger
 /***************************************************************************
 
-  Heath/Zenith Z-89-11    Multi-Mode Interface Card
+  Heath/Zenith Z-89-11 Multi-Function I/O Card
 
     P603 - DCE serial port, 0xe0-0xe7 (340-347 octal), INS8250
     P604 - DTE serial port, 0xd8-0xdf (330-337 octal), 2661
@@ -59,9 +59,9 @@ protected:
 	u8 m_lp_int_idx;
 	u8 m_modem_int_idx;
 
-	int m_parallel_intr;
-	int m_lp_intr;
-	int m_modem_intr;
+	u8 m_parallel_intr;
+	u8 m_lp_intr;
+	u8 m_modem_intr;
 
 };
 
@@ -214,24 +214,24 @@ void z_89_11_device::device_reset()
 
 void z_89_11_device::device_add_mconfig(machine_config &config)
 {
-	// Parallel 0xD0-0xD7 (320 - 327 octal)
+	// Parallel 0xd0-0xd7 (320 - 327 octal)
 	I8255(config, m_parallel);
 
-	// LP DCE 0xE0-0xE7 (340 - 347 octal)
+	// LP DCE 0xe0-0xe7 (340 - 347 octal)
 	INS8250(config, m_lp);
-	m_lp->out_tx_callback().set("dce2", FUNC(rs232_port_device::write_txd));
-	m_lp->out_dtr_callback().set("dce2", FUNC(rs232_port_device::write_dtr));
-	m_lp->out_rts_callback().set("dce2", FUNC(rs232_port_device::write_rts));
+	m_lp->out_tx_callback().set("dce", FUNC(rs232_port_device::write_txd));
+	m_lp->out_dtr_callback().set("dce", FUNC(rs232_port_device::write_dtr));
+	m_lp->out_rts_callback().set("dce", FUNC(rs232_port_device::write_rts));
 	m_lp->out_int_callback().set(FUNC(z_89_11_device::lp_int));
 
-	rs232_port_device &dce2(RS232_PORT(config, "dce2", default_rs232_devices, "loopback"));
-	dce2.rxd_handler().set(m_lp, FUNC(ins8250_device::rx_w));
-	dce2.dcd_handler().set(m_lp, FUNC(ins8250_device::dcd_w));
-	dce2.dsr_handler().set(m_lp, FUNC(ins8250_device::dsr_w));
-	dce2.cts_handler().set(m_lp, FUNC(ins8250_device::cts_w));
-	dce2.ri_handler().set(m_lp, FUNC(ins8250_device::ri_w));
+	rs232_port_device &dce(RS232_PORT(config, "dce", default_rs232_devices, "loopback"));
+	dce.rxd_handler().set(m_lp, FUNC(ins8250_device::rx_w));
+	dce.dcd_handler().set(m_lp, FUNC(ins8250_device::dcd_w));
+	dce.dsr_handler().set(m_lp, FUNC(ins8250_device::dsr_w));
+	dce.cts_handler().set(m_lp, FUNC(ins8250_device::cts_w));
+	dce.ri_handler().set(m_lp, FUNC(ins8250_device::ri_w));
 
-	// Modem DTE 0xD8-0xDF (330 - 337 octal)
+	// Modem DTE 0xd8-0xdf (330 - 337 octal)
 	SCN2661C(config, m_modem, XTAL(5'068'800));
 	m_modem->txd_handler().set("dte", FUNC(rs232_port_device::write_txd));
 	m_modem->dtr_handler().set("dte", FUNC(rs232_port_device::write_dtr));
