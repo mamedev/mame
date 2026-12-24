@@ -15,6 +15,7 @@ TODO:
  of cycles...for now I'm kludging it,my guess is that it can be either a cpu bug,a comms bug
  or 8 is really connected to a RNG seed and the starting code is just for initializing it.
 -dip-switches;
+-mjking: cuts some strings like "replay", BTANB?
 
 ============================================================================================
 Debug cheats:
@@ -125,6 +126,7 @@ public:
 	}
 
 	void jangou(machine_config &config) ATTR_COLD;
+	void mjking(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -142,6 +144,7 @@ private:
 	TIMER_CALLBACK_MEMBER(cvsd_bit_timer_callback);
 
 	void jangou_cpu0_map(address_map &map) ATTR_COLD;
+	void mjking_cpu0_map(address_map &map) ATTR_COLD;
 	void jangou_cpu1_map(address_map &map) ATTR_COLD;
 	void jangou_cpu1_io(address_map &map) ATTR_COLD;
 };
@@ -434,6 +437,13 @@ void jangou_state::jangou_cpu0_map(address_map &map)
 {
 	map(0x0000, 0x9fff).rom();
 	map(0xc000, 0xc7ff).ram();
+}
+
+void jangou_state::mjking_cpu0_map(address_map &map)
+{
+	jangou_cpu0_map(map);
+
+	map(0xe000, 0xefff).rom();
 }
 
 void jangou_state_base::jangou_cpu0_io(address_map &map)
@@ -737,6 +747,17 @@ static INPUT_PORTS_START( cntrygrl )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("blitter", FUNC(jangou_blitter_device::status_r))
 INPUT_PORTS_END
 
+static INPUT_PORTS_START( mjking )
+	PORT_INCLUDE( jangou )
+
+	// bet also selects which player's controls are used
+	PORT_MODIFY("PL1_3")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_MAHJONG_BET )
+
+	PORT_MODIFY("PL2_3")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_MAHJONG_BET ) PORT_PLAYER(2)
+INPUT_PORTS_END
+
 static INPUT_PORTS_START( jngolady )
 	PORT_INCLUDE( jangou )
 
@@ -1036,6 +1057,13 @@ void jangou_state::jangou(machine_config &config)
 	m_cvsd->add_route(ALL_OUTPUTS, "mono", 0.60);
 }
 
+void jangou_state::mjking(machine_config &config)
+{
+	jangou(config);
+
+	m_cpu_0->set_addrmap(AS_PROGRAM, &jangou_state::mjking_cpu0_map);
+}
+
 void jngolady_state::jngolady(machine_config &config)
 {
 	jangou_base(config);
@@ -1153,6 +1181,29 @@ ROM_START( macha )
 
 	ROM_REGION( 0x20, "proms", 0 )
 	ROM_LOAD( "ic3g.bin", 0x00, 0x20,  CRC(d5243aa5) SHA1(d70d5dcb1a3241bec16589ed2eb1cc0054c9ed8e) )
+ROM_END
+
+ROM_START( mjking )
+	ROM_REGION( 0x10000, "cpu0", 0 )
+	ROM_LOAD( "kp1.d9", 0x00000, 0x02000, CRC(76d153cc) SHA1(18455ebea0c126e93ed9d844dc7d6f2d2d65782f) )
+	ROM_LOAD( "kp2.e9", 0x02000, 0x02000, CRC(14dfc14b) SHA1(a38c99404b7174b4e761ca32185f4dab754b7480) )
+	ROM_LOAD( "kp3.f9", 0x04000, 0x02000, CRC(e263df41) SHA1(00d70c32122a1670db31c3dec54c6a60bc344046) )
+	ROM_LOAD( "kp4.g9", 0x06000, 0x02000, CRC(57bef28e) SHA1(564921ceabbab7d4ef682270d67f7703400c99aa) )
+	ROM_LOAD( "kp5.h9", 0x08000, 0x02000, CRC(319e439d) SHA1(8856194ef9fab15691c78102b717b09a4c2ba3ef) )
+	ROM_LOAD( "o.pig",  0x0e000, 0x01000, CRC(9b3cbeb2) SHA1(ce422fae8aacea023ec6809541db33c520ec111a) ) // piggyback over h9
+
+	ROM_REGION( 0x10000, "cpu1", 0 )
+	ROM_LOAD( "ks1.p9", 0x00000, 0x02000, CRC(8315d788) SHA1(ae130af0662334185580885573b472bc0328c3e3) )
+	ROM_LOAD( "ks2.n9", 0x02000, 0x02000, CRC(41a7894c) SHA1(5fd69026c5658064f6e41c210d5d6c54b0e55dee) )
+	ROM_LOAD( "ks3.m9", 0x04000, 0x02000, CRC(6d50b171) SHA1(dc18ca602920429282b2f5f97ccdcb5f1f129df3) )
+
+	ROM_REGION( 0x10000, "gfx", 0 )
+	ROM_LOAD( "kc1.n5", 0x00000, 0x02000, CRC(c4dd4365) SHA1(3481b7102a480b5967d25595cf847f68230c4d6e) )
+	ROM_LOAD( "kc2.m5", 0x02000, 0x02000, CRC(a2d4e670) SHA1(677f7232397627a1843cec4573b0b017224dc99c) )
+	ROM_LOAD( "kc3.l5", 0x04000, 0x01000, CRC(a79d9599) SHA1(8e55db72ee9f46add09feb5e9b8d9d5264ad17f0) )
+
+	ROM_REGION( 0x20, "proms", 0 )
+	ROM_LOAD( "prom.3g", 0x00, 0x20, CRC(6b182eaa) SHA1(37e2b26292dda1b15ca55a2052b83bf0fdb5d7ea) )
 ROM_END
 
 /*
@@ -1371,6 +1422,7 @@ void jngolady_state::init_jngolady()
 
 GAME( 1983,  jangou,    0,        jangou,   jangou,   jangou_state,   empty_init,    ROT0, "Nichibutsu",     "Jangou (Japan)",                        MACHINE_SUPPORTS_SAVE )
 GAME( 1983,  macha,     0,        jangou,   macha,    jangou_state,   empty_init,    ROT0, "Logitec",        "Monoshiri Quiz Oshaberi Macha (Japan)", MACHINE_SUPPORTS_SAVE )
+GAME( 198?,  mjking,    0,        mjking,   mjking,   jangou_state,   empty_init,    ROT0, "JAC",            "Mahjong King",                          MACHINE_SUPPORTS_SAVE )
 GAME( 1984,  jngolady,  0,        jngolady, jngolady, jngolady_state, init_jngolady, ROT0, "Nichibutsu",     "Jangou Lady (Japan)",                   MACHINE_SUPPORTS_SAVE )
 GAME( 1984,  cntrygrl,  0,        cntrygrl, cntrygrl, cntrygrl_state, empty_init,    ROT0, "Royal Denshi",   "Country Girl (Japan set 1)",            MACHINE_SUPPORTS_SAVE )
 GAME( 1984,  cntrygrla, cntrygrl, cntrygrl, cntrygrl, cntrygrl_state, empty_init,    ROT0, "Nichibutsu",     "Country Girl (Japan set 2)",            MACHINE_SUPPORTS_SAVE )
