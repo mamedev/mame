@@ -309,6 +309,7 @@ private:
 	int kbd_shift_row_r();
 	void beep_update(int state);
 	bool fdc_wait();
+	void fdc_ready_w(int state);
 	u8 fdc_data_r();
 	void fdc_data_w(u8 data);
 	void floppy_ctrl_w(u8 data);
@@ -711,10 +712,23 @@ bool z100_state::fdc_wait()
 		return false;
 
 	if (m_i8088_selected)
+	{
+		// TODO: hold the 8088 with READY too, once the i86 core has a READY input
 		m_maincpu->defer_access();
+	}
 	else
-		m_sec_cpu->defer_access();
+	{
+		m_sec_cpu->set_input_line(I8085_READY_LINE, CLEAR_LINE);
+		m_sec_cpu->retry_access();
+	}
 	return true;
+}
+
+void z100_state::fdc_ready_w(int state)
+{
+	// DRQ or INTRQ ends the wait
+	if (state)
+		m_sec_cpu->set_input_line(I8085_READY_LINE, ASSERT_LINE);
 }
 
 u8 z100_state::fdc_data_r()
@@ -1136,6 +1150,9 @@ void z100_state::machine_reset()
 	high_addr_w(0);
 	cpu_swap_w(0);
 	floppy_ctrl_w(0);
+
+	// clearing WAITEN ends any wait
+	m_sec_cpu->set_input_line(I8085_READY_LINE, ASSERT_LINE);
 }
 
 static void z100_floppies(device_slot_interface &device)
@@ -1242,6 +1259,8 @@ void z100_state::z100(machine_config &config)
 	keydspyint.output_handler().set(m_picm, FUNC(pic8259_device::ir6_w));
 
 	FD1797(config, m_fdc, 4_MHz_XTAL / 4);
+	m_fdc->drq_wr_callback().set(FUNC(z100_state::fdc_ready_w));
+	m_fdc->intrq_wr_callback().set(FUNC(z100_state::fdc_ready_w));
 
 	FLOPPY_CONNECTOR(config, m_floppies[0], z100_floppies, "dd", floppy_image_device::default_mfm_floppy_formats);
 	FLOPPY_CONNECTOR(config, m_floppies[1], z100_floppies, "dd", floppy_image_device::default_mfm_floppy_formats);
