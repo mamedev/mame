@@ -7,16 +7,6 @@
 
   Thanks to Deathadder, Judge, Porchy, Klaus Sommer, James Brolly & Brian Provinciano
 
-  hopefully my work (reverse engineering, cartridge+bios backup, emulation) will be honored in future
-  and my name will not be removed entirely, especially by simple code rewrites of working emulation
-
-  flashcard, handheld, programmer, assembler ready to do some test on real hardware
-
-  todo:
-  !back up gameking3 bios so emulation of gameking3 gets possible; my gameking bios backup solution should work
-  (improve emulation)
-  (add audio)
-
   use gameking3 cartridge to get illegal cartridge scroller
 */
 
@@ -176,6 +166,13 @@ static constexpr uint8_t gameking3_intensities[] =
 uint32_t gameking_state::screen_update_gameking3(screen_device& screen, bitmap_rgb32 &bitmap, const rectangle& cliprect)
 {
 	address_space* maincpu_ram = &m_maincpu->space(AS_PROGRAM);
+
+	if (BIT(m_maincpu->state_int(st2xxx_device::ST_LCTR), 7))
+	{
+		bitmap.fill(rgb_t::black(), cliprect);
+		return 0;
+	}
+
 	offs_t lssa = m_maincpu->state_int(st2xxx_device::ST_LSSA);
 	if (lssa < 0x0080)
 		return 0;
@@ -275,6 +272,14 @@ void gameking_state::machine_start()
 	m_timer1 = timer_alloc(FUNC(gameking_state::gameking_timer1), this);
 	m_timer2 = timer_alloc(FUNC(gameking_state::gameking_timer2), this);
 
+	// blzplane doesn't initialize the auto-shutdown counter, causing the game to shut-down
+	// immediately if RAM is 0x00 by default.
+	// TODO: determine if this is board specific, or should be in the SoC
+	address_space &program = m_maincpu->space(AS_PROGRAM);
+	for (offs_t addr = 0x0080; addr < 0x2880; addr++)
+		program.write_byte(addr, 0xff);
+
+
 	save_item(NAME(m_timer1_val));
 }
 
@@ -355,4 +360,3 @@ CONS( 2003, gameking, 0, 0, gameking1, gameking,  gameking_state, empty_init, "T
 
 CONS( 2003, gamekin3, 0, 0, gameking3, gameking3, gameking_state, empty_init, "TimeTop", "GameKing 3",      MACHINE_IMPERFECT_SOUND )
 // gameking 3: similiar cartridges, accepts gameking cartridges, gameking3 cartridges not working on gameking (illegal cartridge scroller)
-// my gameking bios backup solution might work on it
