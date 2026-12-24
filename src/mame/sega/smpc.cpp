@@ -524,7 +524,7 @@ TIMER_CALLBACK_MEMBER(smpc_hle_device::handle_command)
 				m_sndres(1);
 
 				// setup the new dot select
-				m_cur_dotsel = (m_comreg & 1) ^ 1;
+				m_cur_dotsel = BIT(~m_comreg, 0);
 			}
 
 			if (m_ckchg_tick >= 1)
@@ -627,17 +627,17 @@ void smpc_hle_device::resolve_intback()
 		m_oreg[10] = 0 << 7 |
 					 m_cur_dotsel << 6 |
 					 1 << 5 |
-					 ((m_prev_sshoff & 1) ^ 1) << 4 |
+					 BIT(~m_prev_sshoff, 0) << 4 |
 					 0 << 3 |
 					 1 << 2 |
 					 0 << 1 |
-					 ((m_prev_sndoff & 1) ^ 1) << 0;
+					 BIT(~m_prev_sndoff, 0) << 0;
 
 		/*
 		 * -x-- ---- CDON
 		 * ---- --1- <unknown>
 		 */
-		m_oreg[11] = ((m_prev_cdoff & 1) ^ 1) << 6
+		m_oreg[11] = BIT(~m_prev_cdoff, 0) << 6
 					| (1 << 1);
 
 		for(i=0;i<4;i++)
@@ -695,14 +695,11 @@ TIMER_CALLBACK_MEMBER(smpc_hle_device::intback_continue_request)
 
 int smpc_hle_device::DectoBCD(int num)
 {
-	int i, cnt = 0, tmp, res = 0;
+	int cnt = 0, res = 0;
 
-	while (num > 0) {
-		tmp = num;
-		while (tmp >= 10) tmp %= 10;
-		for (i=0; i<cnt; i++)
-			tmp *= 16;
-		res += tmp;
+	while (num > 0)
+	{
+		res += (num % 10) << (cnt * 4);
 		cnt++;
 		num /= 10;
 	}

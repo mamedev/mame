@@ -93,11 +93,6 @@ protected:
 	virtual void device_start() override ATTR_COLD;
 
 private:
-	required_device<i80188_cpu_device> m_maincpu;
-	required_device<upd7720_device> m_dsp;
-	required_device<i8251_device> m_uart;
-	required_device<input_merger_device> m_txrdy_empty_int;
-	required_device<dac_word_interface> m_dac;
 	void main_map(address_map &map) ATTR_COLD;
 	void dsp_prg_map(address_map &map) ATTR_COLD;
 	void dsp_data_map(address_map &map) ATTR_COLD;
@@ -109,6 +104,12 @@ private:
 	uint8_t dsp_status_r();
 	void dsp_so16_cb(uint16_t data);
 	void dsp_int_w(uint8_t state);
+
+	required_device<i80188_cpu_device> m_maincpu;
+	required_device<upd7720_device> m_dsp;
+	required_device<i8251_device> m_uart;
+	required_device<input_merger_device> m_txrdy_empty_int;
+	required_device<dac_word_interface> m_dac;
 
 	//uint8_t m_dac_shifter = 0;
 	uint16_t m_dac_latch = 0;
@@ -123,15 +124,15 @@ ROM_START(prose4k1)
 	ROM_LOAD("v3.4.1__pr4001__u2.27c512.u2", 0x1'0000, 0x1'0000, CRC(2ee241b7) SHA1(35b81f3b4deb552511f8d8f2d0aac9100fdee49d)) // TMS27C512, printed label, maps at e0000-effff
 	ROM_LOAD("v3.4.1__pr4001__u1.27c512.u1", 0x2'0000, 0x1'0000, CRC(559f4950) SHA1(5c8709c82dadaea7012859c20141ef8f59d5e473)) // TMS27C512, handwritten label, maps at f0000-fffff
 
-	ROM_REGION32_LE( 0x800, "dsp:prg", 0) // unpacked 32 bit le data, cpu data is in low 23 bits
-	ROM_LOAD("v3.12__5-04-90.upd77p20d.prg.u16", 0x0000, 0x0800, CRC(6511df1e) SHA1(d898912bf6f630205340f0f5c17a8d88cf154787)) // identical to the prose2k 3.12 8/9/88 dsp rom
+	ROM_REGION32_LE( 0x800, "dsp:prg", 0) // unpacked 32-bit LE data, CPU data is in low 23 bits
+	ROM_LOAD("v3.12__5-04-90.upd77p20d.prg.u16", 0x0000, 0x0800, CRC(6511df1e) SHA1(d898912bf6f630205340f0f5c17a8d88cf154787)) // identical to the prose2k 3.12 8/9/88 DSP ROM
 
 	ROM_REGION16_LE(0x0400, "dsp:dat", 0) // 512*13-bit words, left-justified
-	ROM_LOAD("v3.12__5-04-90.upd77p20d.dat.u16", 0x0000, 0x0400, CRC(95e4d57a) SHA1(f6f6d9073677515fcb5b7e47244f05c6a6c874d0)) // identical to the prose2k 3.12 8/9/88 dsp rom
+	ROM_LOAD("v3.12__5-04-90.upd77p20d.dat.u16", 0x0000, 0x0400, CRC(95e4d57a) SHA1(f6f6d9073677515fcb5b7e47244f05c6a6c874d0)) // identical to the prose2k 3.12 8/9/88 DSP ROM
 
-	// An older version, v3.1.1 or "V3.11" is also known to exist, but is not dumped. This version only has two eproms, at u1 and u2.
-	// (it may have a third eprom at u3 with leftover ibm pc rom-bios code in it accidentally in the socket but is unused)
-	// this older version also uses the same dsp rom, but labeled v3.12 8/9/88 as on the prose2k
+	// An older version, v3.1.1 or "V3.11" is also known to exist, but is not dumped. This version only has two EPROMs, at U1 and U2.
+	// (it may have a third EPROM at U3 with leftover IBM PC ROM-BIOS code in it accidentally in the socket but is unused)
+	// this older version also uses the same DSP ROM, but labeled v3.12 8/9/88 as on the prose2k
 
 	ROM_REGION(0x0400, "pals", 0)
 	ROM_LOAD("v1.0__a01018.pal10h8cn.u9.jed",  0x0000, 0x0100, NO_DUMP) // decodes /PCSx signals and /DEN and /WR and /RD to enable various chips or pal inputs
@@ -158,13 +159,15 @@ void prose4k1_device::peripheral_w(uint8_t data)
 	// This is similar to prose2k, but the bit order is mostly reversed.
 	m_paramReg = data;
 	m_dsp->set_input_line(INPUT_LINE_RESET, BIT(data,1)?CLEAR_LINE:ASSERT_LINE);
-	LOGPRM("80188: Parameter Reg written: UNK7: %d, LED6: %d; LED5: %d; LED4: %d; LED3: %d; UNK2: %d, DSPRST1: %d, UNK0: %d\n", BIT(data,7), BIT(data,6), BIT(data,5), BIT(data,4), BIT(data,3), BIT(data,2), BIT(data,1), BIT(data,0));
+	LOGPRM("80188: Parameter Reg written: UNK7: %d, LED6: %d; LED5: %d; LED4: %d; LED3: %d; UNK2: %d, DSPRST1: %d, UNK0: %d\n",
+			BIT(data, 7), BIT(data, 6), BIT(data, 5), BIT(data, 4), BIT(data, 3), BIT(data, 2), BIT(data, 1), BIT(data, 0));
 }
 
 uint8_t prose4k1_device::dsp_data_r()
 {
 	uint8_t r = m_dsp->data_r();
-	LOGDSP("dsp data read: %02x\n", r);
+	if (!machine().side_effects_disabled())
+		LOGDSP("dsp data read: %02x\n", r);
 	return r;
 }
 
