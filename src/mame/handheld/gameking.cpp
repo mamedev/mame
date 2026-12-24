@@ -281,7 +281,6 @@ void gameking_state::machine_start()
 	for (offs_t addr = 0x0080; addr < 0x2880; addr++)
 		program.write_byte(addr, 0xff);
 
-
 	save_item(NAME(m_timer1_val));
 }
 
