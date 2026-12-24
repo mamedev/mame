@@ -2047,7 +2047,7 @@ u8 pc88va_state::kanji_cg_r()
 	if (m_kanji_cg_jis[0] == 0x56)
 	{
 		// jis2 = 0x21 / 0x22 "PC" on hovered top status bar for animefrm
-		// NB: software reverts the two chars once it gets upped to bitmap layer.
+		// NOTE: software reverts the two chars once it gets uploaded to bitmap layer.
 		const u32 pcg_addr = ((m_kanji_cg_jis[1] & 0x1f) + ((m_kanji_cg_jis[1] & 0x60) << 1)) * 0x20;
 		return m_kanji_ram[pcg_addr + (m_kanji_cg_line << 1) + (m_kanji_cg_lr ^ 1)];
 	}

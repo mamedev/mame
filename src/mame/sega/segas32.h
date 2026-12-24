@@ -80,6 +80,7 @@ protected:
 	struct layer_info
 	{
 		bitmap_ind16 bitmap;
+		bitmap_ind8 blend;      // sprite layers: per pixel, 1 = drawn by a sprite with palette bit 15 clear
 		std::unique_ptr<uint8_t[]> transparent;
 		int num = 0;
 	};

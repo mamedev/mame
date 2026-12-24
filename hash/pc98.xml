@@ -9272,12 +9272,14 @@ Sometimes [keyboard] doesn't recognize key ups, or leaves that stuck
 		</part>
 	</software>
 
-	<software name="brahcho">
+	<software name="brahcho" supported="yes">
 		<description>Brah Choushinden</description>
 		<year>1996</year>
 		<publisher>電脳山城組 ／ コムレイドシステム (Dennou Yamashiro-gumi / Comrade System)</publisher>
 		<info name="alt_title" value="ブラフ 超神伝" />
 		<info name="release" value="19960126" />
+		<info name="usage" value="Requires HDD DOS install" />
+
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Disk A"/>
 			<dataarea name="flop" size="1265664">
@@ -19142,7 +19144,6 @@ Can't create the player disk
 		</part>
 	</software>
 
-	<!-- Hangs while booting -->
 	<software name="elysiondd" cloneof="elysion" supported="no">
 		<description>Elysion (2DD version)</description>
 		<year>1986</year>

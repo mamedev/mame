@@ -29,8 +29,8 @@ Svenska i datasalen
 		<info name="release" value="19890109" />
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Disk 1: Matsnill/Rita/Schema/Stava"/>
-			<dataarea name="flop" size="309963">
-				<rom name="compis-program.td0" size="309963" crc="bc2e30cb" sha1="02b12b205104547869773f5bc7a0100a7a70c997" status="baddump"/>
+			<dataarea name="flop" size="308814">
+				<rom name="compis-program.td0" size="308814" crc="b9e23d5f" sha1="9f6c7e6c78cc2f374593b73e6962ef5a24e40193"/>
 			</dataarea>
 		</part>
 	</software>
@@ -300,8 +300,8 @@ Requires hardware key 50, which isn't dumped
 		<year>19??</year>
 		<publisher>DataNova</publisher>
 		<part name="flop1" interface="floppy_5_25">
-			<dataarea name="flop" size="331170">
-				<rom name="demospel.td0" size="331170" crc="974cd06e" sha1="656baa0c46ad443e8d2507d783a2a1371cdd2d1e" status="baddump"/>
+			<dataarea name="flop" size="329982">
+				<rom name="demospel.td0" size="329982" crc="849ab8a2" sha1="c855f517ddd0f4891a18d14b6b5ff53236066a9d"/>
 			</dataarea>
 		</part>
 	</software>
@@ -524,8 +524,8 @@ Requires a hardware key, which isn't dumped
 		<year>19??</year>
 		<publisher>Hjärsta Mediakonsult Handelsbolag</publisher>
 		<part name="flop1" interface="floppy_5_25">
-			<dataarea name="flop" size="113003">
-				<rom name="ma2.td0" size="113003" crc="5bede5b3" sha1="b6753ede4cc24ef8c0d4ba503302aebc27cc1e10" status="baddump"/>
+			<dataarea name="flop" size="112572">
+				<rom name="ma2.td0" size="112572" crc="419d985b" sha1="b614a7d216be4742553029fe840616f47da280c4"/>
 			</dataarea>
 		</part>
 	</software>
@@ -699,8 +699,8 @@ Requires a hardware key, which isn't dumped
 		<info name="serial" value="24-33664" />
 		<info name="release" value="19871021" />
 		<part name="flop1" interface="floppy_5_25">
-			<dataarea name="flop" size="246025">
-				<rom name="harmoniett.td0" size="246025" crc="85334c70" sha1="d8d49ee3c246a44bb0c714f465af2853534c92ee" status="baddump"/>
+			<dataarea name="flop" size="245134">
+				<rom name="harmoniett.td0" size="245134" crc="88519113" sha1="491395fa8f317e097cecc3941f5187bf58b5f6b1"/>
 			</dataarea>
 		</part>
 	</software>

@@ -139,6 +139,7 @@ struct namcos22_object_data
 	bool pfade_enabled;
 	bool alpha_enabled;
 	int alpha;
+	int spot_light;
 
 	// sprites
 	const u8 *source;
@@ -270,6 +271,8 @@ public:
 	int m_fog_g_per_cztype[4];
 	int m_fog_b_per_cztype[4];
 	u16 m_czattr[8] = { };
+	std::unique_ptr<bitmap_ind16> m_mix_bitmap;
+	int m_spot_light = -1;
 
 	required_device<palette_device> m_palette;
 	optional_shared_ptr<u32> m_czram;
@@ -350,6 +353,8 @@ protected:
 	void handle_coinage(u16 flags);
 	void handle_cybrcomm_io();
 	void pdp_handle_commands(u16 offs);
+	void pdp_scatter(u16 &offs);
+	void pdp_polygonram_written(offs_t offset);
 	inline u32 pdp_polygonram_read(offs_t offs) { return m_polygonram[offs & 0x7fff]; }
 	inline void pdp_polygonram_write(offs_t offs, u32 data) { m_polygonram[offs & 0x7fff] = data; }
 	void point_write(offs_t offs, u32 data);
@@ -388,7 +393,7 @@ protected:
 	void simulate_slavedsp();
 
 	virtual void init_tables();
-	void update_mixer();
+	virtual void update_mixer();
 	void update_palette();
 	void draw_direct_poly(const u16 *src);
 	void draw_polygons();
@@ -486,14 +491,11 @@ protected:
 	bool m_LitSurfaceTriangles = false;
 
 	std::unique_ptr<u8[]> m_dirtypal;
-	std::unique_ptr<bitmap_ind16> m_mix_bitmap;
-
 	tilemap_t *m_text_tilemap;
 	u16 m_tilemapattr[8] = { };
 	u16 m_rowscroll[480] = { };
 	u16 m_lastrow = 0;
 	u64 m_rs_frame = 0;
-	int m_spot_factor = 0;
 	int m_text_palbase = 0;
 	int m_bg_palbase = 0;
 
@@ -515,6 +517,9 @@ protected:
 	bool m_render_refresh = false;
 	u64 m_pdp_frame = 0;
 	u16 m_pdp_base = 0;
+	bool m_pdp_waiting = false; // waiting on a "goto self" until it's changed
+	u16 m_pdp_wait_at = 0;
+	u32 m_pdp_table = 0; // command 0xfff8: point address of the table for 0xfff9
 };
 
 class namcos22s_state : public namcos22_state
@@ -543,6 +548,7 @@ protected:
 	virtual void machine_start() override ATTR_COLD;
 
 	virtual void init_tables() override;
+	virtual void update_mixer() override;
 	virtual void draw_text_layer(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect) override;
 
 	void install_130_speedup();
@@ -593,8 +599,10 @@ protected:
 	memory_share_creator<u16> m_vics_data;
 	required_shared_ptr<u32> m_vics_control;
 
+	bool m_spot_enabled = false;
 	int m_spotram_enable = 0;
 	int m_spotram_address = 0;
+	int m_spot_factor = 0;
 	std::unique_ptr<u16[]> m_spotram;
 	std::unique_ptr<u16[]> m_banked_czram[4];
 	u32 m_cz_was_written[4];

@@ -143,9 +143,11 @@ void namcos22_renderer::renderscanline_poly_ss22(int32_t scanline, const extent_
 	const bool polyfade_enabled = extra.pfade_enabled;
 	rgbaint_t fadecolor = extra.fadecolor;
 	rgbaint_t polycolor = extra.polycolor;
+	const int spot_light = extra.spot_light;
 
 	u32 *const dest = &extra.destbase->pix(scanline);
 	u8 *const primap = &extra.primap->pix(scanline);
+	u16 const *const text = &m_state.m_mix_bitmap->pix(scanline);
 	u16 *const ttmap = m_state.m_texture_tilemap;
 	u8 *const ttattr = m_state.m_texture_tileattr.get();
 	u8 *const ttdata = m_state.m_texture_tiledata;
@@ -189,6 +191,14 @@ void namcos22_renderer::renderscanline_poly_ss22(int32_t scanline, const extent_
 		if (fogfactor != 0xff)
 		{
 			rgb.blend(fogcolor, fogfactor);
+		}
+
+		// spot light without spotram: text layer palette f pixels 0-e are light levels (0 = fully lit),
+		// any other text pixel or none is level f
+		if (spot_light >= 0)
+		{
+			const int level = (BIT(primap[x], 2) && (text[x] & 0xf0) == 0xf0) ? text[x] & 0xf : 0xf;
+			rgb.scale_imm_and_clamp(0x100 - ((spot_light * (level << 3 | level >> 1)) >> 7));
 		}
 
 		// fade
@@ -364,6 +374,7 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 	extra.texture_enabled = true;
 	extra.fadefactor = 0;
 	extra.fogfactor = 0;
+	extra.spot_light = -1;
 
 	extra.pens = &m_state.m_palette->pen((color & 0x7f) << 8);
 	extra.primap = &screen.priority();
@@ -388,6 +399,9 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 		// alpha
 		extra.alpha = m_state.m_poly_alpha_factor;
 		extra.alpha_enabled = (color & 0x7f) != m_state.m_poly_alpha_color;
+
+		// spot light without spotram
+		extra.spot_light = m_state.m_spot_light;
 
 		// poly fog
 		if (BIT(~color, 7))
@@ -440,10 +454,11 @@ void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bit
 		}
 	}
 
-	// disable poly fog
+	// disable poly fog (and the spot light)
 	if (BIT(cz_adjust, 23))
 	{
 		extra.fogfactor = 0;
+		extra.spot_light = -1;
 	}
 
 	if (m_state.m_is_ss22)
@@ -1426,6 +1441,7 @@ void namcos22_state::slavesim_handle_233002(const s32 *src)
 	    00000000: common
 	    00800000: alpinr2b cancel fogging on selection screen
 	    00800000: raverace cancel fogging on sky in attract mode
+	    00800000: alpines board and boot on highscore entry not darkened by the spot light
 	    --xx----: pen when textures are disabled with objectflags 003fffff
 	    ----xxxx: pen when textures are disabled with objectflags 005fffff / 009fffff
 
@@ -1480,12 +1496,9 @@ void namcos22_state::simulate_slavedsp()
 		const u16 len = *src++;
 		const s32 index = src - (s32 *)m_polygonram.target();
 
-		// alpinr2b titlescreen includes commands to modify pointram on the fly
+		// alpinr2b titlescreen includes PDP commands (handled by the PDP), skip to end for now
 		if (m_gametype == NAMCOS22_ALPINE_RACER_2 && code == 0xfff8)
 		{
-			pdp_handle_commands(index - 2);
-
-			// skip to end for now
 			src += 0x56;
 			continue;
 		}
@@ -2067,7 +2080,6 @@ void namcos22s_state::namcos22s_mix_text_layer(screen_device &screen, bitmap_rgb
 	const u8 alpha_factor  = nthbyte(m_mixer, 0x15);
 
 	// prepare spot
-	const bool spot_enabled = BIT(m_spotram_enable, 0) && (m_chipselect & 0xc000);
 	const int spot_factor = (m_spot_factor < 0x100) ? 0 : m_spot_factor & 0xff;
 	const int spot_palbase = m_text_palbase >> 8 & 3; // src[x] >> 8 & 3
 
@@ -2087,7 +2099,11 @@ void namcos22s_state::namcos22s_mix_text_layer(screen_device &screen, bitmap_rgb
 			// skip if transparent or under poly/sprite
 			if (pri[x] == prival)
 			{
-				if (spot_enabled)
+				// spot light level, already applied to the polygons
+				if (m_spot_light >= 0 && (src[x] & 0xf0) == 0xf0)
+					continue;
+
+				if (m_spot_enabled)
 				{
 					// remap pen
 					pen = m_spotram[(src[x] << 2 | spot_palbase) & 0x3ff];
@@ -2103,7 +2119,7 @@ void namcos22s_state::namcos22s_mix_text_layer(screen_device &screen, bitmap_rgb
 				}
 
 				// spot pen becomes brightness factor
-				if (spot_enabled && pen >= 0x80)
+				if (m_spot_enabled && pen >= 0x80)
 				{
 					rgb.set(rgbaint_t(dest[x]));
 					u16 factor = (spot_factor * (pen & 0x7f)) >> 7;
@@ -2404,114 +2420,112 @@ void namcos22s_state::recalc_czram()
 }
 
 
+
+/*********************************************************************************************/
+
 void namcos22_state::update_mixer()
 {
-	if (m_is_ss22)
+	/*
+	90020000: 4f030000 7f00007f 4d4d4d42 0c00c0c0
+	90020010: c0010001 00010000 00000000 00000000
+	90020080: 00010101 01010102 00000000 00000000
+	900200c0: 00000000 00000000 00000000 03000000
+	90020100: fff35000 00000000 00000000 00000000
+	90020180: ff713700 00000000 00000000 00000000
+	90020200: ff100000 00000000 00000000 00000000
+
+		00,01           display flags
+		02
+		03
+		04              bgcolor palette base?
+		05
+		06
+		07              textlayer palette base?
+		08,09,0a        textlayer pen c shadow rgb
+		0b,0c,0d        textlayer pen d shadow rgb
+		0e,0f,10        textlayer pen e shadow rgb
+		11,12           global fade factor red
+		13,14           global fade factor green
+		15,16           global fade factor blue
+		80-87           fog color mask?
+		100,180,200     fog rgb 0
+		101,181,201     fog rgb 1
+		102,182,202     fog rgb 2
+		103,183,203     fog rgb 3
+	*/
+	m_mixer_flags   = nthbyte(m_mixer, 0x00) << 8 | nthbyte(m_mixer, 0x01);
+	m_bg_palbase    = nthbyte(m_mixer, 0x04) << 8 & 0x7f00;
+	m_text_palbase  = nthbyte(m_mixer, 0x07) << 8 & 0x7f00;
+	m_screen_fade_r = nthbyte(m_mixer, 0x11) << 8 | nthbyte(m_mixer, 0x12); // 0x0100 = 1.0
+	m_screen_fade_g = nthbyte(m_mixer, 0x13) << 8 | nthbyte(m_mixer, 0x14);
+	m_screen_fade_b = nthbyte(m_mixer, 0x15) << 8 | nthbyte(m_mixer, 0x16);
+
+	// raverace is the only game using multiple fog colors (city smog, cars under tunnels, brake disc in attract mode)
+	m_fog_colormask = m_mixer[0x84/4];
+
+	// fog color per cz type
+	for (int i = 0; i < 4; i++)
 	{
-		/*
-		           0 1 2 3  4 5 6 7  8 9 a b  c d e f 10       14       18       1c
-		00824000: ffffff00 00000000 0000007f 00ff006f fe00eded 0f700000 0000037f 00010007 // alpine surfer
-		00824000: ffffff00 00000000 0000007f 00ff0000 1000ff00 0f000000 00ff007f 00010007 // time crisis
-		00824000: ffffff00 00000000 1830407f 00800000 0000007f 0f000000 0000037f 00010007 // trans sprite
-		00824000: ffffff00 00000000 3040307f 00000000 0080007f 0f000000 0000037f 00010007 // trans poly
-		00824000: ffffff00 00000000 1800187f 00800000 0080007f 0f000000 0000037f 00010007 // trans poly(2)
-		00824000: ffffff00 00000000 1800187f 00000000 0000007f 0f800000 0000037f 00010007 // trans text
-
-		    00,01,02        polygon fade rgb
-		    03
-		    04
-		    05,06,07        world fog rgb
-		    08,09,0a        background color
-		    0b
-		    0c
-		    0d,0e           spot factor
-		    0f              polygon alpha color mask
-		    10              polygon alpha pen mask
-		    11              global polygon alpha factor
-		    12,13           textlayer alpha pen comparison
-		    14              textlayer alpha pen mask?
-		    15              textlayer alpha factor
-		    16,17,18        global fade rgb
-		    19              global fade factor
-		    1a              fade target flags
-		    1b              textlayer palette base
-		    1c
-		    1d
-		    1e
-		    1f              layer enable
-		*/
-		m_poly_fade_r        = nthbyte(m_mixer, 0x00);
-		m_poly_fade_g        = nthbyte(m_mixer, 0x01);
-		m_poly_fade_b        = nthbyte(m_mixer, 0x02);
-		m_fog_r              = nthbyte(m_mixer, 0x05);
-		m_fog_g              = nthbyte(m_mixer, 0x06);
-		m_fog_b              = nthbyte(m_mixer, 0x07);
-		m_spot_factor        = nthbyte(m_mixer, 0x0e) << 8 | nthbyte(m_mixer, 0x0d);
-		m_poly_alpha_color   = nthbyte(m_mixer, 0x0f);
-		m_poly_alpha_pen     = nthbyte(m_mixer, 0x10);
-		m_poly_alpha_factor  = nthbyte(m_mixer, 0x11);
-		m_screen_fade_r      = nthbyte(m_mixer, 0x16);
-		m_screen_fade_g      = nthbyte(m_mixer, 0x17);
-		m_screen_fade_b      = nthbyte(m_mixer, 0x18);
-		m_screen_fade_factor = nthbyte(m_mixer, 0x19);
-		m_mixer_flags        = nthbyte(m_mixer, 0x1a);
-		m_text_palbase       = nthbyte(m_mixer, 0x1b) << 8 & 0x7f00;
-
-		m_poly_fade_enabled = (m_mixer[0] & 0xffffff00) != 0xffffff00;
-	}
-	else
-	{
-		/*
-		90020000: 4f030000 7f00007f 4d4d4d42 0c00c0c0
-		90020010: c0010001 00010000 00000000 00000000
-		90020080: 00010101 01010102 00000000 00000000
-		900200c0: 00000000 00000000 00000000 03000000
-		90020100: fff35000 00000000 00000000 00000000
-		90020180: ff713700 00000000 00000000 00000000
-		90020200: ff100000 00000000 00000000 00000000
-
-		    00,01           display flags
-		    02
-		    03
-		    04              bgcolor palette base?
-		    05
-		    06
-		    07              textlayer palette base?
-		    08,09,0a        textlayer pen c shadow rgb
-		    0b,0c,0d        textlayer pen d shadow rgb
-		    0e,0f,10        textlayer pen e shadow rgb
-		    11,12           global fade factor red
-		    13,14           global fade factor green
-		    15,16           global fade factor blue
-		    80-87           fog color mask?
-		    100,180,200     fog rgb 0
-		    101,181,201     fog rgb 1
-		    102,182,202     fog rgb 2
-		    103,183,203     fog rgb 3
-		*/
-		m_mixer_flags         = nthbyte(m_mixer, 0x00) << 8 | nthbyte(m_mixer, 0x01);
-		m_bg_palbase          = nthbyte(m_mixer, 0x04) << 8 & 0x7f00;
-		m_text_palbase        = nthbyte(m_mixer, 0x07) << 8 & 0x7f00;
-		m_screen_fade_r       = nthbyte(m_mixer, 0x11) << 8 | nthbyte(m_mixer, 0x12); // 0x0100 = 1.0
-		m_screen_fade_g       = nthbyte(m_mixer, 0x13) << 8 | nthbyte(m_mixer, 0x14);
-		m_screen_fade_b       = nthbyte(m_mixer, 0x15) << 8 | nthbyte(m_mixer, 0x16);
-
-		// raverace is the only game using multiple fog colors (city smog, cars under tunnels, brake disc in attract mode)
-		m_fog_colormask       = m_mixer[0x84/4];
-
-		// fog color per cz type
-		for (int i = 0; i < 4; i++)
-		{
-			m_fog_r_per_cztype[i] = nthbyte(m_mixer, 0x0100+i);
-			m_fog_g_per_cztype[i] = nthbyte(m_mixer, 0x0180+i);
-			m_fog_b_per_cztype[i] = nthbyte(m_mixer, 0x0200+i);
-		}
+		m_fog_r_per_cztype[i] = nthbyte(m_mixer, 0x0100+i);
+		m_fog_g_per_cztype[i] = nthbyte(m_mixer, 0x0180+i);
+		m_fog_b_per_cztype[i] = nthbyte(m_mixer, 0x0200+i);
 	}
 }
 
+void namcos22s_state::update_mixer()
+{
+	/*
+	           0 1 2 3  4 5 6 7  8 9 a b  c d e f 10       14       18       1c
+	00824000: ffffff00 00000000 0000007f 00ff006f fe00eded 0f700000 0000037f 00010007 // alpine surfer
+	00824000: ffffff00 00000000 0000007f 00ff0000 1000ff00 0f000000 00ff007f 00010007 // time crisis
+	00824000: ffffff00 00000000 1830407f 00800000 0000007f 0f000000 0000037f 00010007 // trans sprite
+	00824000: ffffff00 00000000 3040307f 00000000 0080007f 0f000000 0000037f 00010007 // trans poly
+	00824000: ffffff00 00000000 1800187f 00800000 0080007f 0f000000 0000037f 00010007 // trans poly(2)
+	00824000: ffffff00 00000000 1800187f 00000000 0000007f 0f800000 0000037f 00010007 // trans text
 
+	    00,01,02        polygon fade rgb
+	    03
+	    04
+	    05,06,07        world fog rgb
+	    08,09,0a        background color
+	    0b
+	    0c
+	    0d,0e           spot factor
+	    0f              polygon alpha color mask
+	    10              polygon alpha pen mask
+	    11              global polygon alpha factor
+	    12,13           textlayer alpha pen comparison
+	    14              textlayer alpha pen mask?
+	    15              textlayer alpha factor
+	    16,17,18        global fade rgb
+	    19              global fade factor
+	    1a              fade target flags
+	    1b              textlayer palette base
+	    1c
+	    1d
+	    1e
+	    1f              layer enable
+	*/
+	m_poly_fade_r        = nthbyte(m_mixer, 0x00);
+	m_poly_fade_g        = nthbyte(m_mixer, 0x01);
+	m_poly_fade_b        = nthbyte(m_mixer, 0x02);
+	m_fog_r              = nthbyte(m_mixer, 0x05);
+	m_fog_g              = nthbyte(m_mixer, 0x06);
+	m_fog_b              = nthbyte(m_mixer, 0x07);
+	m_spot_factor        = nthbyte(m_mixer, 0x0e) << 8 | nthbyte(m_mixer, 0x0d);
+	m_poly_alpha_color   = nthbyte(m_mixer, 0x0f);
+	m_poly_alpha_pen     = nthbyte(m_mixer, 0x10);
+	m_poly_alpha_factor  = nthbyte(m_mixer, 0x11);
+	m_screen_fade_r      = nthbyte(m_mixer, 0x16);
+	m_screen_fade_g      = nthbyte(m_mixer, 0x17);
+	m_screen_fade_b      = nthbyte(m_mixer, 0x18);
+	m_screen_fade_factor = nthbyte(m_mixer, 0x19);
+	m_mixer_flags        = nthbyte(m_mixer, 0x1a);
+	m_text_palbase       = nthbyte(m_mixer, 0x1b) << 8 & 0x7f00;
 
-/*********************************************************************************************/
+	m_poly_fade_enabled  = (m_mixer[0] & 0xffffff00) != 0xffffff00;
+}
+
 
 u32 namcos22s_state::screen_update_namcos22s(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
@@ -2520,6 +2534,11 @@ u32 namcos22s_state::screen_update_namcos22s(screen_device &screen, bitmap_rgb32
 	update_palette();
 	recalc_czram();
 	screen.priority().fill(0, cliprect);
+
+	// spot light without spotram (alpines highscore entry): spot_factor is on, but spotram isn't, so the text layer's
+	// palette f pixels darken the polygons below them (see renderscanline_poly_ss22)
+	m_spot_enabled = BIT(m_spotram_enable, 0) && (m_chipselect & 0xc000);
+	m_spot_light = (m_spot_factor >= 0x100 && !m_spot_enabled) ? (m_spot_factor & 0xff) : -1;
 
 	// background color
 	rgbaint_t bg_color(0, nthbyte(m_mixer, 0x08), nthbyte(m_mixer, 0x09), nthbyte(m_mixer, 0x0a));

@@ -324,8 +324,15 @@ void mm58174_device::write(offs_t offset, uint8_t data)
 
 				m_interrupt_timer->adjust(period, 0, m_int_ctl & INT_CTL_REPEAT ? period : attotime::zero);
 			}
-			if (!(data & CTL_CLKRUN)) // stopping the clock clears the tenth counter
+			// the start/stop flip-flop resets the tenths, units and tens of seconds counters, and holds
+			// them at zero while the clock is stopped
+			if (!(data & CTL_CLKRUN))
+			{
 				m_tenths = 0;
+				m_seconds1 = 0;
+				m_seconds2 = 0;
+				update_rtc();
+			}
 			m_control = data;
 			break;
 

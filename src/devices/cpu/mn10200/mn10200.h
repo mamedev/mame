@@ -29,10 +29,7 @@ enum
 	MN10200_IRQ2,
 	MN10200_IRQ3,
 
-	MN10200_MAX_EXT_IRQ,
-
-	// 8-bit timer count inputs, add the timer number
-	MN10200_TM0IO = MN10200_MAX_EXT_IRQ
+	MN10200_MAX_EXT_IRQ
 };
 
 
@@ -53,9 +50,16 @@ protected:
 	static constexpr unsigned MN10200_NUM_TIMERS_8BIT = 10;
 	static constexpr unsigned MN10200_NUM_IRQ_GROUPS = 31;
 
+	// interrupt sources, as group * 4 + position in the group, negative for none
+	struct irq_sources
+	{
+		int8_t timer[MN10200_NUM_TIMERS_8BIT];
+		int8_t ext[MN10200_MAX_EXT_IRQ];
+	};
+
 
 	// construction/destruction
-	mn10200_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, address_map_constructor program, uint8_t port3_mask);
+	mn10200_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, address_map_constructor program, uint8_t port3_mask, const irq_sources &sources);
 
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
@@ -100,7 +104,9 @@ private:
 	void take_irq(int level, int group);
 	void check_irq();
 	void check_ext_irq();
+	void request_irq(int source);
 
+	const irq_sources m_irq_sources;
 	uint8_t m_icrl[MN10200_NUM_IRQ_GROUPS];
 	uint8_t m_icrh[MN10200_NUM_IRQ_GROUPS];
 
@@ -114,7 +120,6 @@ private:
 	void refresh_timer(int tmr);
 	void refresh_all_timers();
 	int timer_tick_simple(int tmr);
-	void timer_io_w(int tmr, int state);
 	TIMER_CALLBACK_MEMBER( simple_timer_cb );
 
 	attotime m_sysclock_base;
@@ -126,7 +131,6 @@ private:
 		uint8_t base;
 		uint8_t cur;
 	} m_simple_timer[MN10200_NUM_TIMERS_8BIT];
-	uint16_t m_tmio;
 
 	struct
 	{

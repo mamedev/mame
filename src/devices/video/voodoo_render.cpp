@@ -1963,12 +1963,14 @@ inline void ATTR_FORCE_INLINE voodoo_renderer::apply_fogging(rgbaint_t &color, r
 		fogblend++;
 
 		// if fog_mult is 0, we add this to the original color
-		fog_color_local.scale_imm_and_clamp(s16(fogblend));
 		if (fogmode.fog_mult() == 0)
 		{
-			fog_color_local.add(color);
-			fog_color_local.clamp_to_uint8();
+			rgbaint_t blend_factor;
+			blend_factor.set_all(fogblend);
+			fog_color_local.scale_add_and_clamp(blend_factor, color);
 		}
+		else
+			fog_color_local.scale_imm_and_clamp(s16(fogblend));
 	}
 
 	fog_color_local.merge_alpha16(color);

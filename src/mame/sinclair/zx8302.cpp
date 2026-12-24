@@ -35,8 +35,76 @@
 #include "logmacro.h"
 
 
+namespace {
+
+enum
+{
+	BAUD_19200 = 0,
+	BAUD_9600,
+	BAUD_4800,
+	BAUD_2400,
+	BAUD_1200,
+	BAUD_600,
+	BAUD_300,
+	BAUD_75,
+	BAUD_MASK = 0x07
+};
+
+enum
+{
+	MODE_SER1               = 0x00,
+	MODE_SER2               = 0x08,
+	MODE_MDV                = 0x10,
+	MODE_NET                = 0x18,
+	MODE_MASK               = 0x18
+};
+
+enum
+{
+	INT_GAP                 = 0x01,
+	INT_INTERFACE           = 0x02,
+	INT_TRANSMIT            = 0x04,
+	INT_FRAME               = 0x08,
+	INT_EXTERNAL            = 0x10
+};
+
+enum
+{
+	MASK_GAP                = 0x20,
+	MASK_INTERFACE          = 0x40,
+	MASK_TRANSMIT           = 0x80
+};
+
+enum
+{
+	STATUS_NETWORK_PORT     = 0x01,
+	STATUS_TX_BUFFER_FULL   = 0x02,
+	STATUS_RX_BUFFER_FULL   = 0x04,
+	STATUS_MICRODRIVE_GAP   = 0x08
+};
+
 // Monday 1st January 1979 00:00:00 UTC
 static const int RTC_BASE_ADJUST = 283996800;
+
+} // anonymous namespace
+
+
+enum class zx8302_device::ipc_state : uint8_t
+{
+	START,
+	DATA,
+	STOP
+};
+
+enum class zx8302_device::mdv_sync : uint8_t
+{
+	IDLE    = 0, // not looking for data
+	SEARCH  = 1, // searching for 0xFF/0xFF preamble end
+	DELIVER = 2  // assembling and delivering bytes
+};
+
+ALLOW_SAVE_TYPE_AND_VECTOR(zx8302_device::ipc_state)
+ALLOW_SAVE_TYPE_AND_VECTOR(zx8302_device::mdv_sync)
 
 
 
@@ -95,23 +163,23 @@ inline void zx8302_device::transmit_ipc_data()
 
 	switch (m_ipc_state)
 	{
-	case IPC_START:
+	case ipc_state::START:
 		LOGMASKED(LOG_IPC, "COMDATA Start Bit\n");
 
 		m_out_comdata_cb(BIT(m_idr, 0));
 		m_ipc_busy = 1;
-		m_ipc_state = IPC_DATA;
+		m_ipc_state = ipc_state::DATA;
 		break;
 
-	case IPC_DATA:
+	case ipc_state::DATA:
 		LOGMASKED(LOG_IPC, "COMDATA Data Bit: %x\n", BIT(m_idr, 1));
 
 		m_comdata_to_ipc = BIT(m_idr, 1);
 		m_out_comdata_cb(m_comdata_to_ipc);
-		m_ipc_state = IPC_STOP;
+		m_ipc_state = ipc_state::STOP;
 		break;
 
-	case IPC_STOP:
+	case ipc_state::STOP:
 		LOGMASKED(LOG_IPC, "COMDATA Stop Bit\n");
 
 		m_out_comdata_cb(BIT(m_idr, 2));
@@ -130,39 +198,40 @@ inline void zx8302_device::transmit_ipc_data()
 //  zx8302_device - constructor
 //-------------------------------------------------
 
-zx8302_device::zx8302_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: device_t(mconfig, ZX8302, tag, owner, clock),
-		device_serial_interface(mconfig, *this),
-		m_rtc_clock(0),
-		m_out_ipl1l_cb(*this),
-		m_out_baudx4_cb(*this),
-		m_out_comdata_cb(*this),
-		m_out_txd1_cb(*this),
-		m_out_txd2_cb(*this),
-		m_out_netout_cb(*this),
-		m_out_mdselck_cb(*this),
-		m_out_mdseld_cb(*this),
-		m_out_mdrdw_cb(*this),
-		m_out_erase_cb(*this),
-		m_dtr1(0),
-		m_cts2(0),
-		m_idr(1),
-		m_irq(0),
-		m_irq_mask(0),
-		m_ctr(time(nullptr) + RTC_BASE_ADJUST),
-		m_status(STATUS_MICRODRIVE_GAP),
-		m_comdata_from_ipc(1),
-		m_comdata_to_cpu(1),
-		m_comdata_to_ipc(1),
-		m_comctl(1),
-		m_ipc_state(0),
-		m_ipc_busy(0),
-		m_baudx4(0),
-		m_mdv_shift{0, 0},
-		m_mdv_bit_count(0),
-		m_mdv_sync_state(MDV_SYNC_IDLE),
-		m_mdv_tx_buffer{0, 0},
-		m_mdv_tx_count(0)
+zx8302_device::zx8302_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	device_t(mconfig, ZX8302, tag, owner, clock),
+	device_serial_interface(mconfig, *this),
+	m_rtc_clock(0),
+	m_out_ipl1l_cb(*this),
+	m_out_baudx4_cb(*this),
+	m_out_comdata_cb(*this),
+	m_out_txd1_cb(*this),
+	m_out_txd2_cb(*this),
+	m_out_netout_cb(*this),
+	m_out_mdselck_cb(*this),
+	m_out_mdseld_cb(*this),
+	m_out_mdrdw_cb(*this),
+	m_out_erase_cb(*this),
+	m_dtr1(0),
+	m_cts2(0),
+	m_idr(1),
+	m_irq(0),
+	m_irq_mask(0),
+	m_ctr(time(nullptr) + RTC_BASE_ADJUST),
+	m_status(STATUS_MICRODRIVE_GAP),
+	m_comdata_from_ipc(1),
+	m_comdata_to_cpu(1),
+	m_comdata_to_ipc(1),
+	m_ipc_state(ipc_state::START),
+	m_ipc_busy(0),
+	m_baudx4(0),
+	m_mdv_shift{0, 0},
+	m_mdv_bit_count(0),
+	m_mdv_sync_state(mdv_sync::IDLE),
+	m_mdv_tx_buffer{0, 0},
+	m_mdv_tx_count(0),
+	m_baudx4_timer(nullptr),
+	m_rtc_timer(nullptr)
 {
 }
 
@@ -192,7 +261,6 @@ void zx8302_device::device_start()
 	save_item(NAME(m_comdata_from_ipc));
 	save_item(NAME(m_comdata_to_cpu));
 	save_item(NAME(m_comdata_to_ipc));
-	save_item(NAME(m_comctl));
 	save_item(NAME(m_ipc_state));
 	save_item(NAME(m_ipc_busy));
 	save_item(NAME(m_baudx4));
@@ -353,7 +421,7 @@ uint8_t zx8302_device::mdv_track_r(offs_t offset)
 	uint8_t data = m_mdv_data[track];
 
 	LOGMASKED(LOG_MDV, "MDV Track %u: %02x (rxfull=%d)\n",
-		track + 1, data, (m_status & STATUS_RX_BUFFER_FULL) ? 1 : 0);
+			track + 1, data, (m_status & STATUS_RX_BUFFER_FULL) ? 1 : 0);
 
 	if (!machine().side_effects_disabled())
 	{
@@ -433,7 +501,7 @@ void zx8302_device::ipc_command_w(uint8_t data)
 	LOGMASKED(LOG_IPC, "IPC Command: %02x\n", data);
 
 	m_idr = data;
-	m_ipc_state = IPC_START;
+	m_ipc_state = ipc_state::START;
 
 	transmit_ipc_data();
 }
@@ -473,7 +541,7 @@ void zx8302_device::mdv_control_w(uint8_t data)
 		// The ZX8302 hardware then waits for 0xFF/0xFF in the bit stream
 		// before delivering bytes to the CPU.
 		m_status &= ~STATUS_RX_BUFFER_FULL;
-		m_mdv_sync_state = MDV_SYNC_SEARCH;
+		m_mdv_sync_state = mdv_sync::SEARCH;
 		m_mdv_bit_count = 0;
 		m_mdv_shift[0] = 0;
 		m_mdv_shift[1] = 0;
@@ -679,20 +747,20 @@ void zx8302_device::raw2_w(int state)
 
 	switch (m_mdv_sync_state)
 	{
-	case MDV_SYNC_IDLE:
+	case mdv_sync::IDLE:
 		return;
 
-	case MDV_SYNC_SEARCH:
+	case mdv_sync::SEARCH:
 		// The preamble is consumed, never delivered to the CPU.
-		if (m_mdv_shift[0] == 0xFF && m_mdv_shift[1] == 0xFF)
+		if (m_mdv_shift[0] == 0xff && m_mdv_shift[1] == 0xff)
 		{
-			m_mdv_sync_state = MDV_SYNC_DELIVER;
+			m_mdv_sync_state = mdv_sync::DELIVER;
 			m_mdv_bit_count = 0;
 			LOGMASKED(LOG_MDV, "MDV preamble sync found\n");
 		}
 		return;
 
-	case MDV_SYNC_DELIVER:
+	case mdv_sync::DELIVER:
 		m_mdv_bit_count++;
 		if (m_mdv_bit_count < 8)
 			return;

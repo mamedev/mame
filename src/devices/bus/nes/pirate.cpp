@@ -44,6 +44,7 @@ DEFINE_DEVICE_TYPE(NES_EDU2K,       nes_edu2k_device,       "nes_edu2k",       "
 DEFINE_DEVICE_TYPE(NES_JY830623C,   nes_jy830623c_device,   "nes_jy830623c",   "NES Cart JY830623C PCB")
 DEFINE_DEVICE_TYPE(NES_43272,       nes_43272_device,       "nes_43272",       "NES Cart UNL-43272 PCB")
 DEFINE_DEVICE_TYPE(NES_EH8813A,     nes_eh8813a_device,     "nes_eh8813a",     "NES Cart UNL-EH8813A PCB")
+DEFINE_DEVICE_TYPE(NES_FUJIYA,      nes_fujiya_device,      "nes_fujiya",      "NES Cart Fujiya PCB (NROM w/protection)")
 
 
 nes_agci_device::nes_agci_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
@@ -106,7 +107,10 @@ nes_eh8813a_device::nes_eh8813a_device(const machine_config &mconfig, const char
 {
 }
 
-
+nes_fujiya_device::nes_fujiya_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: nes_nrom_device(mconfig, NES_FUJIYA, tag, owner, clock), m_latch(0)
+{
+}
 
 
 void nes_dreamtech_device::pcb_reset()
@@ -224,10 +228,9 @@ void nes_43272_device::device_start()
 
 void nes_43272_device::pcb_reset()
 {
-	prg32((m_prg_chunks - 1) >> 1);
+	m_latch = 0;
 	chr8(0, m_chr_source);
-
-	m_latch = 0x81;
+	update_banks();
 }
 
 void nes_eh8813a_device::device_start()
@@ -646,29 +649,39 @@ void nes_jy830623c_device::write_h(offs_t offset, u8 data)
 
  UNL-43272
 
- Games: Gaau Hok Gwong Cheung
+ Games: Gaau Hok Gwong Cheung (Waixing)
 
- In MAME: Preliminary Supported
+ Address latch board for up to 512 KiB of PRG-ROM and 8 KiB of
+ CHR-RAM. It is very similar to the BMC ET-113 multicart board
+ (multigame.cpp), but it does not write-protect CHR-RAM in the
+ NROM modes: the game runs in NROM-256 mode and draws its tiles
+ in CHR-RAM. 
+
+ iNES: mapper 242 (UNIF: UNL-43272)
+
+ In MAME: Supported.
 
  -------------------------------------------------*/
+
+void nes_43272_device::update_banks()
+{
+	uint8_t const inner = BIT(m_latch, 2, 3);
+	uint8_t const outer = BIT(m_latch, 5, 2) << 3;
+
+	prg16_89ab(outer | (BIT(m_latch, 0) ? (inner & ~1) : inner));
+	if (BIT(m_latch, 7))
+		prg16_cdef(outer | (BIT(m_latch, 0) ? (inner | 1) : inner));
+	else
+		prg16_cdef(outer | (BIT(m_latch, 9) ? 7 : 0));
+	set_nt_mirroring(BIT(m_latch, 1) ? PPU_MIRROR_HORZ : PPU_MIRROR_VERT);
+}
 
 void nes_43272_device::write_h(offs_t offset, uint8_t data)
 {
 	LOG("unl_43272 write_h, offset: %04x, data: %02x\n", offset, data);
 
-	if ((m_latch & 0x81) == 0x81)
-		prg32(BIT(m_latch, 3, 3));
-
-	m_latch = offset & 0xffff;
-}
-
-
-uint8_t nes_43272_device::read_h(offs_t offset)
-{
-	uint8_t mask = (m_latch & 0x400) ? 0xfe : 0xff;
-	LOG("unl_43272 read_h, offset: %04x\n", offset);
-
-	return hi_access_rom(offset & mask);
+	m_latch = offset;
+	update_banks();
 }
 
 /*-------------------------------------------------
@@ -714,13 +727,19 @@ u8 nes_eh8813a_device::read_h(offs_t offset)
 }
 
 
-#ifdef UNUSED_FUNCTION
 /*-------------------------------------------------
 
- FUJIYA Board - mapper 170 according to NEStopia
+ Fujiya NROM board with protection
 
- Is this possibly for the Fujiya Famikase series
- of educational titles? Is there any dump around?
+ Games: Shiko Game Syu
+
+ NROM board with a one-bit latch at $6000-$7FFF: a write
+ stores bit 6 of the value, a read returns it in bit 7 (the
+ other bits are open bus). 
+
+ iNES: mapper 170
+
+ In MAME: Supported.
 
  -------------------------------------------------*/
 
@@ -732,30 +751,21 @@ void nes_fujiya_device::device_start()
 
 void nes_fujiya_device::pcb_reset()
 {
-	prg16_89ab(0);
-	prg16_cdef(0);
-	chr8(0, m_chr_source);
-
+	nes_nrom_device::pcb_reset();
 	m_latch = 0;
 }
 
 void nes_fujiya_device::write_m(offs_t offset, uint8_t data)
 {
 	LOG("fujiya write_m, offset: %04x, data: %02x\n", offset, data);
-	offset += 0x6000;
 
-	if (offset == 0x6502 || offset == 0x7000)
-		m_latch = (data & 0x40) << 1;
+	m_latch = BIT(data, 6);
 }
 
 uint8_t nes_fujiya_device::read_m(offs_t offset)
 {
 	LOG("fujiya read_m, offset: %04x\n", offset);
-	offset += 0x6000;
 
-	if (offset == 0x7001 || offset == 0x7777)
-		return m_latch | (BIT(offset, 8, 7));
-
-	return get_open_bus();
+	return m_latch << 7 | (get_open_bus() & 0x7f);
 }
-#endif
+

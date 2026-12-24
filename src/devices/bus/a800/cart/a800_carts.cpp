@@ -79,7 +79,7 @@ void a800_left(device_slot_interface &device)
 	// non-ROM types
 	device.option_add(         "rtime8",        A800_RTIME8);
 	// adds extra 65C816 coprocessor. No firmware, runs on code uploaded by main CPU, also two rev variants (V1 and V2)
-	// NB: SDX documentation calls this Weronika, which just seems a Polish alias
+	// NOTE: SDX documentation calls this Weronika, which just seems a Polish alias
 //  device.option_add(         "veronica",      A800_VERONICA);
 	// 128 or 256 KB additional RAM, schematics available at atarimax
 //  device.option_add(         "ramcart",       A800_RAM_CART);

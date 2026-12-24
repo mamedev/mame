@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
+<!--
+license:CC0-1.0
+-->
+
+<softwarelist name="vip_quik" description="RCA VIP quickload">
+	<!-- This software list contains VIP programs in CDP1802 machine language. -->
+
+	<software name="gamelife">
+		<description>Game of Life</description>
+		<year>1979</year>
+		<publisher>Ben Hutchinson</publisher>
+		<!-- Featured in Club 1802, Issue #2 -->
+		<info name="usage" value="Run, modify 0027 to C8, reset while holding C, enter pattern data in 06XX page, then run again" />
+		<part name="quik" interface="chip8quik">
+			<dataarea name="quik" size="378">
+				<rom name="life.bin" size="378" crc="ffc61429" sha1="9741dd49323b25d15896b1ece732a688f0381581"/>
+			</dataarea>
+		</part>
+	</software>
+
+</softwarelist>

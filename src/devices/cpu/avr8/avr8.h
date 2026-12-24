@@ -992,6 +992,8 @@ protected:
 	// address maps
 	void base_internal_map(address_map &map) ATTR_COLD;
 
+	void drive_gpio(int port, uint16_t port_reg, uint16_t ddr_reg);
+
 	// Miscellaneous registers
 	void wdtcsr_w(uint8_t data);
 	void clkpr_w(uint8_t data);

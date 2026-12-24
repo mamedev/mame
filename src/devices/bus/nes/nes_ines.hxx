@@ -197,21 +197,21 @@ static const nes_mmc mmc_list[] =
 	// 161 Unused
 	{ 162, WAIXING_FS304 },  // not confirmed, but a lot of chinese releases use it like this...
 	{ 163, NANJING_BOARD },
-	{ 164, WAIXING_FFV },
+	{ 164, YANCHENG_CY2000_3_EE }, // NES 2.0 files without PRG-NVRAM: YANCHENG_CY2000_3 (see below)
 	{ 165, WAIXING_SH2 },
 	{ 166, SUBOR_TYPE1 },
 	{ 167, SUBOR_TYPE0 },
 	{ 168, UNL_RACERMATE },
 	// 169 Unused
-	// 170 Fujiya
+	{ 170, UNL_FUJIYA },
 	{ 171, KAISER_KS7058 },
 	{ 172, TXC_DUMARACING },
 	{ 173, TXC_MJBLOCK },
 	{ 174, BMC_2751 },
 	{ 175, KAISER_KS7022 },
-	{ 176, UNL_XIAOZY },
+	{ 176, BMC_8025_LP8002KB },  // NES 2.0 submappers and battery choose the other 8025 boards
 	{ 177, HENGG_SRICH },
-	{ 178, WAIXING_SGZLZ },
+	{ 178, WAIXING_FS305 },
 	{ 179, HENGG_XHZS },
 	{ 180, UXROM_CC },
 	// 181 Unused
@@ -231,8 +231,8 @@ static const nes_mmc mmc_list[] =
 	{ 195, WAIXING_TYPE_E },
 	{ 196, BTL_SBROS11 },
 	{ 197, UNL_SF3 },
-	{ 198, WAIXING_TYPE_F },
-	{ 199, WAIXING_TYPE_F1 },
+	{ 198, XIANFENG_BOARD },
+	{ 199, WAIXING_FS309 },
 	{ 200, BMC_36IN1 },
 	{ 201, BMC_21IN1 },
 	{ 202, BMC_150IN1 },
@@ -256,11 +256,11 @@ static const nes_mmc mmc_list[] =
 	// 220 Unused - reserved for emulator debugging
 	{ 221, UNL_N625092 },
 	{ 222, BTL_DRAGONNINJA },
-	{ 223, WAIXING_TYPE_I },    // (according to NEStopia source, it's MMC3 with more WRAM)
-	{ 224, WAIXING_TYPE_J },    // (according to NEStopia source, it's MMC3 with more WRAM)
+	{ 223, WAIXING_FS309 },   // duplicate of 199
+	{ 224, SMD133_BOARD },      // Jncota KT-008, same chip as 268 submapper 1
 	{ 225, BMC_72IN1 },
 	{ 226, BMC_76IN1 },
-	{ 227, BMC_1200IN1 },
+	{ 227, BMC_810449 },
 	{ 228, ACTENT_ACT52 },
 	{ 229, BMC_31IN1 },
 	{ 230, BMC_22GAMES },
@@ -275,14 +275,14 @@ static const nes_mmc mmc_list[] =
 	// 239 Unused
 	{ 240, CNE_SHLZ },
 	{ 241, TXC_COMMANDOS },
-	{ 242, WAIXING_WXZS },
+	{ 242, BMC_ET113 },
 	{ 243, SACHEN_74LS374_ALT },
 	{ 244, CNE_DECATHLON },
 	{ 245, WAIXING_TYPE_H },
 	{ 246, CNE_FSB },
 	// 247 Unused
 	// 248 Unused
-	{ 249, WAIXING_SECURITY },
+	{ 249, WAIXING_T9552 },      // banks put in the order of mapper 4 submapper 5 when loading
 	{ 250, NITRA_TDA },
 	// 251 Unused
 	{ 252, WAIXING_SGZ },
@@ -521,6 +521,7 @@ static const nes_mmc mmc_list[] =
 	{ 541, BMC_LITTLECOM160 },
 	// 542 Chairman Mao's 100th anniversary cart? You've got to be kidding me.
 	{ 543, BMC_SRPG_5IN1 },
+	{ 544, WAIXING_FS306 },
 	// 544 another alt of sango2ht/sanguo2a?
 	// 545 4 in 1 (ST-80) multicart, not in nes.xml?
 	// 546 10 in 1 Tenchi wo Kurau multicart, not in nes.xml?
@@ -535,7 +536,7 @@ static const nes_mmc mmc_list[] =
 	{ 555, STD_EVENT2 },
 	// 556 JY-215 multicart
 	{ 557, UNL_LG25 },             // Moero TwinBee FDS conversion
-	// 558 some games on YC-03-09 board (related to mappers 162-164)
+	{ 558, YANCHENG_YC0309_EE },   // Yancheng YC-03-09 with EEPROM; similar Waixing boards with 8 KiB PRG-NVRAM are handled below
 	// 559...4095 Unused
 };
 
@@ -751,10 +752,31 @@ void nes_cart_slot_device::call_load_ines()
 			else if (submapper == 3)
 				pcb_id = IREM_HOLYDIVR;
 		}
+		// iNES Mapper 4 submapper 5: Waixing T9552
+		else if (mapper == 4 && submapper == 5)
+		{
+			pcb_id = WAIXING_T9552;
+		}
 		// iNES Mapper 116
 		else if (mapper == 116 && submapper == 2)
 		{
 			pcb_id = SOMARI_HUANG2; // Mapper 116 is used for 2 diff boards
+		}
+		// iNES Mapper 176: 8025 chipset, used for several boards
+		else if (mapper == 176)
+		{
+			if (submapper == 1)
+				pcb_id = BMC_8025_FK23C;
+			else if (submapper == 2)
+				pcb_id = WAIXING_FS005;
+			//else if (submapper == 3)
+			//	pcb_id = BMC_8025_JX9003B;
+			//else if (submapper == 4)
+			//	pcb_id = BMC_8025_GAMESTAR;
+			else if (submapper == 5)
+				pcb_id = BMC_8025_HST162;
+			else
+				logerror("Unimplemented NES 2.0 submapper: %d\n", submapper);
 		}
 		// iNES Mapper 185
 		else if (mapper == 185)
@@ -856,6 +878,24 @@ void nes_cart_slot_device::call_load_ines()
 				fseek(0x810, SEEK_SET);
 				prg_size = 0xb800;
 			}
+			break;
+
+		case YANCHENG_CY2000_3_EE:
+			// the 93C66 EEPROM is in the PRG-NVRAM field of NES 2.0 headers
+			if (ines20 && !battery_size)
+				m_pcb_id = YANCHENG_CY2000_3;
+			break;
+
+		case SMD133_BOARD:
+			// mapper 224 has the registers at $5000, as 268 submapper 1
+			if (mapper == 224)
+				m_cart->set_smd133_addr(0x5000);
+			break;
+
+		case YANCHENG_YC0309_EE:
+			// the Waixing boards with similar design have 8 KiB of battery-backed WRAM instead of the EEPROM
+			if (ines20 && battery_size == 0x2000)
+				m_pcb_id = YANCHENG_YC0309;
 			break;
 
 		case STD_SXROM:
@@ -1032,9 +1072,20 @@ void nes_cart_slot_device::call_load_ines()
 				m_pcb_id = JALECO_JF16;    // Mapper 78 is used for 2 diff boards
 			break;
 
-		case WAIXING_WXZS:
-			if (crc_hack)
-				m_pcb_id = WAIXING_DQ8;    // Mapper 242 is used for 2 diff boards
+		case BMC_8025_LP8002KB:
+			// mapper 176 without submapper: the battery-backed games are on the Waixing FS-005 board
+			if (!ines20 && battery_size)
+				m_pcb_id = WAIXING_FS005;
+			break;
+
+		case BMC_810449:
+		case BMC_ET113:
+			// Waixing FW-01 board: the version of mappers 242 and 227 with battery-backed WRAM
+			if (battery_size)
+				m_pcb_id = WAIXING_FW01;
+			// mapper 227 submapper 0: CHR-RAM not write-protected
+			else if (m_pcb_id == BMC_810449 && ines20 && submapper == 0)
+				m_pcb_id = BMC_810449RW;
 			break;
 
 		case BTL_MARIOBABY:
@@ -1153,6 +1204,32 @@ void nes_cart_slot_device::call_load_ines()
 	// Read in any chr chunks
 	if (m_cart->get_vrom_size())
 		fread(m_cart->get_vrom_base(), m_cart->get_vrom_size());
+
+	// Mapper 249 files store the banks of the T9552 chip as seen with $5000=$00: put them in the real order,
+	// the one seen with $02, as in mapper 4 submapper 5 files (PRG A14-A17 and CHR A12-A17 are exchanged).
+	// The exchanged lines go up to A17: PRG and CHR smaller than 256K cannot be reordered without losing
+	// banks (all known dumps are 256K+256K).
+	if (mapper == 249)
+	{
+		if (m_cart->get_prg_size() < 0x40000 || m_cart->get_vrom_size() < 0x40000)
+			logerror("Mapper 249 file with PRG or CHR smaller than 256K: bank order left as is\n");
+		else
+		{
+			std::vector<uint8_t> temp(m_cart->get_prg_base(), m_cart->get_prg_base() + m_cart->get_prg_size());
+			for (uint32_t bank = 0; bank < m_cart->get_prg_size() / 0x2000; bank++)
+			{
+				uint32_t const src = (bank & ~0x1e) | bitswap<4>(bank, 2, 1, 3, 4) << 1;
+				memcpy(m_cart->get_prg_base() + bank * 0x2000, &temp[src * 0x2000], 0x2000);
+			}
+
+			temp.assign(m_cart->get_vrom_base(), m_cart->get_vrom_base() + m_cart->get_vrom_size());
+			for (uint32_t bank = 0; bank < m_cart->get_vrom_size() / 0x400; bank++)
+			{
+				uint32_t const src = (bank & ~0xfc) | bitswap<6>(bank, 5, 4, 2, 6, 7, 3) << 2;
+				memcpy(m_cart->get_vrom_base() + bank * 0x400, &temp[src * 0x400], 0x400);
+			}
+		}
+	}
 
 #if SPLIT_CHR
 	if (state->m_chr_chunks > 0)
@@ -1284,10 +1361,31 @@ const char * nes_cart_slot_device::get_default_card_ines(get_default_card_softwa
 			else if (submapper == 3)
 				pcb_id = IREM_HOLYDIVR;
 		}
+		// iNES Mapper 4 submapper 5: Waixing T9552
+		else if (mapper == 4 && submapper == 5)
+		{
+			pcb_id = WAIXING_T9552;
+		}
 		// iNES Mapper 116
 		else if (mapper == 116 && submapper == 2)
 		{
 			pcb_id = SOMARI_HUANG2; // Mapper 116 is used for 2 diff boards
+		}
+		// iNES Mapper 176: 8025 chipset, used for several boards
+		else if (mapper == 176)
+		{
+			if (submapper == 1)
+				pcb_id = BMC_8025_FK23C;
+			else if (submapper == 2)
+				pcb_id = WAIXING_FS005;
+			//else if (submapper == 3)
+			//	pcb_id = BMC_8025_JX9003B;
+			//else if (submapper == 4)
+			//	pcb_id = BMC_8025_GAMESTAR;
+			else if (submapper == 5)
+				pcb_id = BMC_8025_HST162;
+			else
+				logerror("Unimplemented NES 2.0 submapper: %d\n", submapper);
 		}
 		// iNES Mapper 232
 		else if (mapper == 232 && submapper == 1)
@@ -1299,6 +1397,18 @@ const char * nes_cart_slot_device::get_default_card_ines(get_default_card_softwa
 	// solve mapper conflicts
 	switch (pcb_id)
 	{
+		case YANCHENG_CY2000_3_EE:
+			// the 93C66 EEPROM is in the PRG-NVRAM field of NES 2.0 headers
+			if (ines20 && !(ROM[10] & 0xf0))
+				pcb_id = YANCHENG_CY2000_3;
+			break;
+
+		case YANCHENG_YC0309_EE:
+			// the Waixing boards with similar design have 8 KiB of battery-backed WRAM instead of the EEPROM
+			if (ines20 && (ROM[10] & 0xf0) == 0x70)
+				pcb_id = YANCHENG_YC0309;
+			break;
+
 		case STD_NROM:
 			if (ROM[4] == 3)
 				pcb_id = STD_NROM368;
@@ -1330,9 +1440,20 @@ const char * nes_cart_slot_device::get_default_card_ines(get_default_card_softwa
 				pcb_id = JALECO_JF16;    // Mapper 78 is used for 2 diff boards
 			break;
 
-		case WAIXING_WXZS:
-			if (crc_hack)
-				pcb_id = WAIXING_DQ8;    // Mapper 242 is used for 2 diff boards
+		case BMC_8025_LP8002KB:
+			// mapper 176 without submapper: the battery-backed games are on the Waixing FS-005 board
+			if (!ines20 && BIT(ROM[6], 1))
+				pcb_id = WAIXING_FS005;
+			break;
+
+		case BMC_810449:
+		case BMC_ET113:
+			// Waixing FW-01 board: the version of mappers 242 and 227 with battery-backed WRAM
+			if (BIT(ROM[6], 1))
+				pcb_id = WAIXING_FW01;
+			// mapper 227 submapper 0: CHR-RAM not write-protected
+			else if (pcb_id == BMC_810449 && ines20 && submapper == 0)
+				pcb_id = BMC_810449RW;
 			break;
 
 		case BTL_MARIOBABY:

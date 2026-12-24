@@ -50,7 +50,7 @@ void applefdintf_device::formats_twiggy(format_registration &fr)
 
 void applefdintf_device::floppies_525(device_slot_interface &device)
 {
-	device.option_add("525", FLOPPY_525_SD);
+	device.option_add("525", FLOPPY_525_APPLE);
 }
 
 void applefdintf_device::floppies_35(device_slot_interface &device)

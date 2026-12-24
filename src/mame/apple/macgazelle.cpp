@@ -251,7 +251,6 @@ void gazelle_state::gazelle(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &gazelle_state::pmac6500_map);
 	m_maincpu->set_bus_frequency(MAIN_BUS_FREQUENCY);
 	m_maincpu->set_tb_divisor(4);
-	config.set_perfect_quantum(m_maincpu);
 
 	PCI_ROOT(config, m_pci_root, 0);
 	APPLPSX(config, m_psx, MAIN_BUS_FREQUENCY, "maincpu");
@@ -309,13 +308,13 @@ void gazelle_state::gazelle(machine_config &config)
 	ADB_CONNECTOR(config, "adb:0", adb_devices, "hle_keyboard");
 	ADB_CONNECTOR(config, "adb:1", adb_devices, "hle_mouse");
 
-	CUDA_V2XX(config, m_cuda, XTAL(32'768));
-	m_cuda->set_default_bios_tag("341s0060");
+	CUDA_V302(config, m_cuda, XTAL(32'768));
 	m_cuda->reset_callback().set(FUNC(gazelle_state::cuda_reset_w));
 	m_cuda->poweroff_callback().set(FUNC(gazelle_state::cuda_power_w));
 	m_cuda->linechange_callback().set(m_adbbus, FUNC(adb_bus_device::adb_host_line_w));
 	m_cuda->via_clock_callback().set(m_ohare, FUNC(ohare_device::cb1_w));
 	m_cuda->via_data_callback().set(m_ohare, FUNC(ohare_device::cb2_w));
+	m_cuda->set_quantum_boost(true);
 
 	m_adbbus->out_adb_callback().set(m_cuda, FUNC(cuda_device::set_adb_line));
 	m_adbbus->out_poweron_callback().set(m_cuda, FUNC(cuda_device::set_adb_power));

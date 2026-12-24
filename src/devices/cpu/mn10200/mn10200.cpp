@@ -52,23 +52,32 @@ void mn10200_device::mn1020819_internal_map(address_map &map)
 	map(0x080000, 0x08ffff).rom().region(DEVICE_SELF, 0);
 }
 
-mn10200_device::mn10200_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, address_map_constructor program, uint8_t port3_mask)
+mn10200_device::mn10200_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, address_map_constructor program, uint8_t port3_mask, const irq_sources &sources)
 	: cpu_device(mconfig, type, tag, owner, clock)
 	, m_program_config("program", ENDIANNESS_LITTLE, 16, 24, 0, program), m_program(nullptr)
 	, m_port3_mask(port3_mask)
 	, m_read_port(*this, 0xff)
 	, m_write_port(*this)
-	, m_cycles(0), m_pc(0), m_psw(0), m_mdr(0), m_nmicr(0), m_iagr(0)
+	, m_cycles(0), m_pc(0), m_psw(0), m_mdr(0), m_irq_sources(sources), m_nmicr(0), m_iagr(0)
 	, m_extmdl(0), m_extmdh(0), m_possible_irq(false), m_pplul(0), m_ppluh(0), m_p3md(0), m_p4(0)
 { }
 
 // device definitions
+
+// timers in groups 1-3, external interrupts in group 8
 mn1020012a_device::mn1020012a_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: mn10200_device(mconfig, MN1020012A, tag, owner, clock, address_map_constructor(FUNC(mn1020012a_device::mn1020012a_internal_map), this), 0x1f)
+	: mn10200_device(mconfig, MN1020012A, tag, owner, clock, address_map_constructor(FUNC(mn1020012a_device::mn1020012a_internal_map), this), 0x1f,
+			{ { 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 }, { 32, 33, 34, 35 } })
 { }
 
+// Interrupt sources as Taito Type Zero shows them: timers 0-3 are source 1 of groups
+// 1-4 (request flags read from the board, 1 kHz tick of its mask ROM), serial port 1
+// is sources 2 and 3 of group 2 (not emulated), and the pin its I/O CPU strobes is
+// source 0 of group 1. Taking that pin as IRQ0, and IRQ1-3 as source 0 of groups 2-4,
+// is an assumption. The sources of any further timers are not known.
 mn1020819_device::mn1020819_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: mn10200_device(mconfig, MN1020819, tag, owner, clock, address_map_constructor(FUNC(mn1020819_device::mn1020819_internal_map), this), 0xff)
+	: mn10200_device(mconfig, MN1020819, tag, owner, clock, address_map_constructor(FUNC(mn1020819_device::mn1020819_internal_map), this), 0xff,
+			{ { 5, 9, 13, 17, -1, -1, -1, -1, -1, -1 }, { 4, 8, 12, 16 } })
 {
 }
 
@@ -173,9 +182,6 @@ void mn10200_device::device_start()
 		save_item(NAME(m_simple_timer[i].base), i);
 		save_item(NAME(m_simple_timer[i].cur), i);
 	}
-
-	m_tmio = 0;
-	save_item(NAME(m_tmio));
 
 	for (int i = 0; i < MN10200_NUM_PRESCALERS; i++)
 	{
@@ -352,20 +358,23 @@ void mn10200_device::check_ext_irq()
 	{
 		// active irq at low or high? (not edge triggered)
 		if ((m_p4 >> i & 1) == (m_extmdl >> (i * 2) & 3))
-			m_icrl[8] |= (1 << (4 + i));
+			request_irq(m_irq_sources.ext[i]);
 	}
 
 	m_possible_irq = true;
 }
 
+void mn10200_device::request_irq(int source)
+{
+	if (source >= 0)
+	{
+		m_icrl[source >> 2] |= 1 << (4 + (source & 3));
+		m_possible_irq = true;
+	}
+}
+
 void mn10200_device::execute_set_input(int irqnum, int state)
 {
-	if (irqnum >= MN10200_TM0IO)
-	{
-		timer_io_w(irqnum - MN10200_TM0IO, state);
-		return;
-	}
-
 	// take an external IRQ
 	assert(((uint32_t)irqnum) < MN10200_MAX_EXT_IRQ);
 
@@ -400,10 +409,7 @@ void mn10200_device::execute_set_input(int irqnum, int state)
 	m_p4 |= pin << irqnum;
 
 	if (active)
-	{
-		m_icrl[8] |= (1 << (4 + irqnum));
-		m_possible_irq = true;
-	}
+		request_irq(m_irq_sources.ext[irqnum]);
 }
 
 
@@ -435,36 +441,15 @@ int mn10200_device::timer_tick_simple(int tmr)
 	else
 	{
 		// trigger irq
-		m_icrl[1 + (tmr >> 2)] |= (1 << (4 + (tmr & 3)));
-		m_possible_irq = true;
+		request_irq(m_irq_sources.timer[tmr]);
 
 		return 0;
 	}
 }
 
-void mn10200_device::timer_io_w(int tmr, int state)
-{
-	assert(((uint32_t)tmr) < MN10200_NUM_TIMERS_8BIT);
-
-	// the active edge is assumed
-	const bool edge = state && !BIT(m_tmio, tmr);
-	m_tmio = (m_tmio & ~(1 << tmr)) | ((state ? 1 : 0) << tmr);
-
-	// enabled, and source is the external pin?
-	if (edge && (m_simple_timer[tmr].mode & 0x83) == 0x80)
-	{
-		// did it underflow?
-		if (--m_simple_timer[tmr].cur == 0xff)
-		{
-			if (timer_tick_simple(tmr) != 2)
-				m_simple_timer[tmr].cur = m_simple_timer[tmr].base;
-		}
-	}
-}
-
 void mn10200_device::refresh_timer(int tmr)
 {
-	// 0: external pin (handled elsewhere)
+	// 0: external pin
 	// 1: cascaded (handled elsewhere)
 	// 2: prescaler 0
 	// 3: prescaler 1
@@ -1791,9 +1776,8 @@ void mn10200_device::io_control_w(offs_t offset, uint8_t data)
 		case 0x04c: case 0x04e: case 0x050: case 0x052: case 0x054:
 			m_icrl[(offset & 0x3f) >> 1] &= data; // irq ack
 
-			// group 8, external irqs might still be active
-			if (offset == 0x050)
-				check_ext_irq();
+			// external irqs might still be active
+			check_ext_irq();
 			break;
 
 		case 0x043: case 0x045: case 0x047: case 0x049: case 0x04b:

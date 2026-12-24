@@ -17,14 +17,22 @@ protected:
 	virtual void device_reset() override ATTR_COLD;
 
 private:
-	static constexpr u16 NUM_REGS = 0x300, STACK_SIZE = 0x100;
+	static constexpr u16 NUM_REGS = 0x200, LOCAL_SIZE = 0x100, MAX_FRAMES = 0x40, STACK_SIZE = 0x100;
 	u32 m_regs[NUM_REGS];
+	u32 m_local[LOCAL_SIZE];
+	u16 m_frame[MAX_FRAMES];
+	u8 m_frame_depth;
+	u16 m_local_ptr;
 	u32 m_stack[STACK_SIZE];
 	u8 m_stack_ptr;
 
 	optional_shared_ptr<u16> m_sharedprotram;
 	required_region_ptr<u8> m_rom;
 
+	u32 read_shared_u32(offs_t offset) const;
+	void write_shared_u32(offs_t offset, u32 data);
+
+	u16 local_base() const;
 	u32 read_reg(u16 offset);
 	void write_reg(u16 offset, u32 data);
 
@@ -35,7 +43,6 @@ private:
 	void do_dma(u16 src, u16 dst, u16 size, u16 mode);
 
 	void handle_command_6d();
-	void handle_incomplete_command(u16 cmd, u16 res);
 };
 
 DECLARE_DEVICE_TYPE(IGS022, igs022_device)

@@ -98,6 +98,7 @@ void paula_fdc_device::dma_done()
 		cur_live.pll.stop_writing(floppy, cur_live.tm);
 	}
 
+	dsklen &= 0x7fff;
 	dma_state = DMA_IDLE;
 	m_write_dskblk(1);
 }

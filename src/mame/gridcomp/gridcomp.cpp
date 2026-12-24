@@ -351,13 +351,13 @@ void gridcomp_state::grid1101_map(address_map &map)
 	map.unmap_value_high();
 	map(0xc0000, 0xcffff).r(m_test_rom, FUNC(gridrom_socket_device::read));
 	map(0xdfe40, 0xdfe4f).w(FUNC(gridcomp_state::grid_sound_w));  // modem controller??
-	map(0xdfe80, 0xdfe83).rw("i7220", FUNC(i7220_device::read), FUNC(i7220_device::write)).umask16(0x00ff);
+	map(0xdfe80, 0xdfe83).umask16(0x00ff).rw("i7220", FUNC(i7220_device::read), FUNC(i7220_device::write));
 	map(0xdfea0, 0xdfeaf).unmaprw(); // ??
-	map(0xdfec0, 0xdfecf).rw(FUNC(gridcomp_state::grid_modem_r), FUNC(gridcomp_state::grid_modem_w)).umask16(0x00ff); // incl. DTMF generator
-	map(0xdff00, 0xdff1f).rw(m_uart8274, FUNC(i8274_device::cd_ba_r), FUNC(i8274_device::cd_ba_w)).umask16(0x00ff);
-	map(0xdff40, 0xdff5f).rw(FUNC(gridcomp_state::grid_rtc_machine_id_r), FUNC(gridcomp_state::grid_rtc_w)).umask16(0xff00);
-	map(0xdff80, 0xdff8f).rw("hpib", FUNC(tms9914_device::read), FUNC(tms9914_device::write)).umask16(0x00ff);
-	map(0xdffc0, 0xdffcf).rw(m_keyboard, FUNC(grid_keyboard_device::read), FUNC(grid_keyboard_device::write)).umask16(0x00ff); // Intel 8741 MCU
+	map(0xdfec0, 0xdfecf).umask16(0x00ff).rw(FUNC(gridcomp_state::grid_modem_r), FUNC(gridcomp_state::grid_modem_w)); // incl. DTMF generator
+	map(0xdff00, 0xdff1f).umask16(0x00ff).rw(m_uart8274, FUNC(i8274_device::cd_ba_r), FUNC(i8274_device::cd_ba_w));
+	map(0xdff40, 0xdff5f).umask16(0xff00).rw(FUNC(gridcomp_state::grid_rtc_machine_id_r), FUNC(gridcomp_state::grid_rtc_w));
+	map(0xdff80, 0xdff8f).umask16(0x00ff).rw("hpib", FUNC(tms9914_device::read), FUNC(tms9914_device::write));
+	map(0xdffc0, 0xdffcf).umask16(0x00ff).rw(m_keyboard, FUNC(grid_keyboard_device::read), FUNC(grid_keyboard_device::write)); // Intel 8741 MCU
 	map(0xe0000, 0xeffff).rw(FUNC(gridcomp_state::grid_dma_r), FUNC(gridcomp_state::grid_dma_w)); // DMA
 	map(0xfc000, 0xfffff).rom().region("user1", 0);
 }
@@ -372,13 +372,13 @@ void gridcomp_state::grid1121_map(address_map &map)
 	map(0xdfe08, 0xdfe0f).unmaprw();  // Application ROM
 	map(0xdfe10, 0xdfe1f).unmapw(); // .rw(FUNC(gridcomp_state::uart_pal_r), FUNC(gridcomp_state::uart_pal_w));
 	map(0xdfe40, 0xdfe4f).w(FUNC(gridcomp_state::grid_sound_w));  // modem controller??
-	map(0xdfe80, 0xdfe83).rw("i7220", FUNC(i7220_device::read), FUNC(i7220_device::write)).umask16(0x00ff);
+	map(0xdfe80, 0xdfe83).umask16(0x00ff).rw("i7220", FUNC(i7220_device::read), FUNC(i7220_device::write));
 	map(0xdfea0, 0xdfeaf).unmaprw(); // ??
-	map(0xdfec0, 0xdfecf).rw(FUNC(gridcomp_state::grid_modem_r), FUNC(gridcomp_state::grid_modem_w)).umask16(0x00ff); // incl. DTMF generator
-	map(0xdff00, 0xdff1f).rw(m_uart8274, FUNC(i8274_device::cd_ba_r), FUNC(i8274_device::cd_ba_w)).umask16(0x00ff);
-	map(0xdff40, 0xdff5f).rw(FUNC(gridcomp_state::grid_rtc_machine_id_r), FUNC(gridcomp_state::grid_rtc_w)).umask16(0xff00);
-	map(0xdff80, 0xdff8f).rw("hpib", FUNC(tms9914_device::read), FUNC(tms9914_device::write)).umask16(0x00ff);
-	map(0xdffc0, 0xdffcf).rw(m_keyboard, FUNC(grid_keyboard_device::read), FUNC(grid_keyboard_device::write)).umask16(0x00ff); // Intel 8741 MCU
+	map(0xdfec0, 0xdfecf).umask16(0x00ff).rw(FUNC(gridcomp_state::grid_modem_r), FUNC(gridcomp_state::grid_modem_w)); // incl. DTMF generator
+	map(0xdff00, 0xdff1f).umask16(0x00ff).rw(m_uart8274, FUNC(i8274_device::cd_ba_r), FUNC(i8274_device::cd_ba_w));
+	map(0xdff40, 0xdff5f).umask16(0xff00).rw(FUNC(gridcomp_state::grid_rtc_machine_id_r), FUNC(gridcomp_state::grid_rtc_w));
+	map(0xdff80, 0xdff8f).umask16(0x00ff).rw("hpib", FUNC(tms9914_device::read), FUNC(tms9914_device::write));
+	map(0xdffc0, 0xdffcf).umask16(0x00ff).rw(m_keyboard, FUNC(grid_keyboard_device::read), FUNC(grid_keyboard_device::write)); // Intel 8741 MCU
 	map(0xfc000, 0xfffff).rom().region("user1", 0);
 }
 

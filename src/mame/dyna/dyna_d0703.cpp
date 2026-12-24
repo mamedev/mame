@@ -8,8 +8,8 @@ This PCB is a slight evolution of the one in dyna/dyna_d0404.cpp.
 It's called DYNA System2007(D0703) V1.05.01 in ROM.
 
 The main components are:
-208-pin custom (sanded off). MCU/CPU?
-2x Lattice (unreadable model)
+1x 176-pin LH77790B
+2x Lattice LCMXO1200C-3FTN256C
 1x AMIC A67L93361E-7.5F SRAM
 2x IDT71024 SRAM
 2x A625308AM-70S SRAM

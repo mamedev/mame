@@ -1,8 +1,8 @@
 // license:BSD-3-Clause
-// copyright-holders:Aaron Giles
+// copyright-holders:Aaron Giles, R. Belmont
 /***************************************************************************
 
-    ppcfe.c
+    ppcfe.cpp
 
     Front-end for PowerPC recompiler
 
@@ -259,6 +259,79 @@ bool ppc_device::frontend::describe(opcode_desc &desc, const opcode_desc *prev, 
 				desc.cycles = 2;    // 603
 			return true;
 
+		case 0x04:  // Gekko paired singles
+			if (!(m_ppc.m_cap & PPCCAP_PAIRED_SINGLES))
+				return false;
+			if (G_XO(op) == 0x3f6) // DCBZ_L
+				return !(op & (M_RT | M_RC)) && describe_1f(op, desc, prev);
+			switch (G_XO(op) & 0x1f)
+			{
+				case 6: case 7: // PSQ_LX/LUX, PSQ_STX/STUX
+					if (BIT(op, 0) || (BIT(op, 6) && !G_RA(op)))
+						return false;
+					desc.set_gpr_used_or_zero(G_RA(op));
+					desc.set_gpr_used(G_RB(op));
+					if (BIT(op, 6))
+						desc.set_gpr_modified(G_RA(op));
+					if (BIT(op, 1))
+					{
+						desc.set_fpr_used(G_RS(op));
+						desc.set_writes_memory();
+					}
+					else
+					{
+						desc.set_fpr_modified(G_RD(op));
+						desc.set_reads_memory();
+					}
+					return true;
+
+				case 10: case 11: // PS_SUM0/1
+				case 14: case 15: // PS_MADDS0/1
+				case 23: // PS_SEL
+				case 28: case 29: case 30: case 31: // PS_MSUB/MADD/NMSUB/NMADD
+					desc.set_fpr_used(G_RA(op));
+					desc.set_fpr_used(G_RB(op));
+					desc.set_fpr_used(G_REGC(op));
+					break;
+
+				case 12: case 13: case 25: // PS_MULS0/1, PS_MUL
+					if (G_RB(op))
+						return false;
+					desc.set_fpr_used(G_RA(op));
+					desc.set_fpr_used(G_REGC(op));
+					break;
+
+				default:
+					switch (G_XO(op))
+					{
+						case 0: case 32: case 64: case 96: // PS_CMPU0/O0/U1/O1
+							if (op & (M_RC | (M_RT & ~M_CRFD)))
+								return false;
+							desc.set_fpr_used(G_RA(op));
+							desc.set_fpr_used(G_RB(op));
+							desc.set_cr_modified(G_CRFD(op));
+							return true;
+						case 24: case 26: // PS_RES, PS_RSQRTE
+						case 40: case 72: // PS_NEG, PS_MR
+						case 136: case 264: // PS_NABS, PS_ABS
+							if (G_RA(op))
+								return false;
+							break;
+						case 18: case 20: case 21: // PS_DIV, PS_SUB, PS_ADD
+						case 528: case 560: case 592: case 624: // PS_MERGE00/01/10/11
+							desc.set_fpr_used(G_RA(op));
+							break;
+						default:
+							return false;
+					}
+					desc.set_fpr_used(G_RB(op));
+					break;
+			}
+			desc.set_fpr_modified(G_RD(op));
+			if (op & M_RC)
+				desc.set_cr_modified(1);
+			return true;
+
 		case 0x07:  // MULLI
 			desc.set_gpr_used(G_RA(op));
 			desc.set_gpr_modified(G_RD(op));
@@ -465,7 +538,7 @@ bool ppc_device::frontend::describe(opcode_desc &desc, const opcode_desc *prev, 
 
 			for (regnum = G_RD(op); regnum < 32; regnum++)
 			{
-				if (regnum != G_RA(op) || ((m_ppc.m_cap & PPCCAP_4XX) && regnum == 31))
+				if (regnum != G_RA(op) || (regnum == 0 && m_ppc.m_flavor == PPC_MODEL_601) || ((m_ppc.m_cap & PPCCAP_4XX) && regnum == 31))
 					desc.set_gpr_modified(regnum);
 			}
 			desc.set_reads_memory();
@@ -520,6 +593,25 @@ bool ppc_device::frontend::describe(opcode_desc &desc, const opcode_desc *prev, 
 			desc.set_gpr_modified(G_RA(op));
 			desc.set_fpr_used(G_RS(op));
 			desc.set_writes_memory();
+			return true;
+
+		case 0x38: case 0x39:  // PSQ_L, PSQ_LU
+		case 0x3c: case 0x3d:  // PSQ_ST, PSQ_STU
+			if (!(m_ppc.m_cap & PPCCAP_PAIRED_SINGLES) || (BIT(opswitch, 0) && !G_RA(op)))
+				return false;
+			desc.set_gpr_used_or_zero(G_RA(op));
+			if (BIT(opswitch, 0))
+				desc.set_gpr_modified(G_RA(op));
+			if (!BIT(opswitch, 2))
+			{
+				desc.set_fpr_modified(G_RD(op));
+				desc.set_reads_memory();
+			}
+			else
+			{
+				desc.set_fpr_used(G_RS(op));
+				desc.set_writes_memory();
+			}
 			return true;
 
 		case 0x3b:  // 0x3b group

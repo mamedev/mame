@@ -110,6 +110,9 @@ public:
 	template <int Line> auto in_port_f() { return m_in_port_f_cb[Line].bind(); }
 	template <int Line> auto in_port_g() { return m_in_port_g_cb[Line].bind(); }
 
+	void set_port_c_pulldowns(u8 mask) { m_pc_pulldowns = mask; }
+	void set_port_d_pulldowns(u8 mask) { m_pd_pulldowns = mask; }
+
 	void port_d_in_w(int state, int bit);
 
 	auto out_spim() { return m_out_spim_cb.bind(); }
@@ -482,11 +485,10 @@ protected:
 	void spimdata_w(u16 data);
 	void spimcont_w(u16 data);
 
-	void ustcnt_w(u16 data);
-	void ubaud_w(u16 data);
-	void urx_w(u16 data);
-	void utx_w(u16 data);
-	void umisc_w(u16 data);
+	void ustcnt_w(offs_t offset, u16 data, u16 mem_mask);
+	void ubaud_w(offs_t offset, u16 data, u16 mem_mask);
+	void utx_w(offs_t offset, u16 data, u16 mem_mask);
+	void umisc_w(offs_t offset, u16 data, u16 mem_mask);
 
 	void lssa_msw_w(offs_t offset, u16 data, u16 mem_mask);
 	void lssa_lsw_w(offs_t offset, u16 data, u16 mem_mask);
@@ -637,10 +639,12 @@ protected:
 
 	u8   m_pcdir;       // Port C Direction Register
 	u8   m_pcdata;      // Port C Data Register
+	u8   m_pcpuen;      // Port C Pull-Up Enable Register
 	u8   m_pcsel;       // Port C Select Register
 
 	u8   m_pddir;       // Port D Direction Register
 	u8   m_pddata;      // Port D Data Register
+	u8   m_pdsel;       // Port D Select Register
 	u8   m_pdpuen;      // Port D Pullup Enable Register
 	u8   m_pdpol;       // Port D Polarity Register
 	u8   m_pdirqen;     // Port D IRQ Enable Register
@@ -661,6 +665,11 @@ protected:
 	u8   m_pgdata;      // Port G Data Register
 	u8   m_pgpuen;      // Port G Pullup Enable Register
 	u8   m_pgsel;       // Port G Select Register
+
+	u8   m_pc_pulldowns;
+	u8   m_pd_pulldowns;
+	u8   m_port_drive[7];
+	u8   m_port_output[7];
 
 	// $(FF)FFF500
 	u16  m_pwmc;        // PWM Control Register
@@ -725,9 +734,9 @@ protected:
 	// internal state
 	u8 irq_callback(offs_t offset);
 	virtual void register_state_save();
+	void update_port_outputs(bool reset = false);
 
-	void update_ipr_state(u32 changed_mask);
-	void update_imr_state(u32 changed_mask);
+	virtual void update_interrupts(u32 changed_mask);
 	void set_interrupt_line(u32 line, u32 active);
 	virtual u32 get_irq_mask_for_level(int level) = 0;
 	virtual int get_irq_level_for_mask(u32 level) = 0;
@@ -1045,6 +1054,9 @@ public:
 	mc68ez328_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
 
 protected:
+	mc68ez328_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock, address_map_constructor imap);
+	void internal_map(address_map &map) ATTR_COLD;
+
 	// device_t implementation
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
@@ -1200,7 +1212,6 @@ private:
 	u16  m_dayalarm;    // RTC Day Alarm Register
 	u8   m_sam_cnt;     // RTC Sample Timer Counter (internal, not readable)
 
-	void internal_map(address_map &map) ATTR_COLD;
 	void cpu_space_map(address_map &map) ATTR_COLD;
 
 	// internal state
@@ -1236,7 +1247,82 @@ private:
 	emu_timer *m_rtc_sample_timer;
 };
 
+// The Super VZ shares a subset of its peripherals with the EZ.
+// TODO: clock generation, chip selects, DMA, GPIO interrupts, CSPI receive and slave modes.
+class mc68sz328_device : public mc68ez328_device
+{
+public:
+	static constexpr feature_type imperfect_features() { return feature::TIMING; }
+
+	enum : u8 { PORT_J, PORT_K, PORT_M, PORT_N, PORT_P, PORT_R, PORT_COUNT };
+
+	mc68sz328_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
+
+	template <u32 Port> auto in_port() { return m_in_port_cb[Port].bind(); }
+	template <u32 Port> auto out_port() { return m_out_port_cb[Port].bind(); }
+	auto cspi_tx() { return m_cspi_tx.bind(); }
+	void irq3_w(int state) { set_interrupt_line(INT_IRQ3, state); }
+
+protected:
+	// device_t implementation
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
+	virtual void device_post_load() override ATTR_COLD;
+
+	// mc68328_base_device implementation
+	virtual void update_interrupts(u32 changed_mask) override;
+
+private:
+	static constexpr u16 SPICONT_MODE  = 0x0400;
+	static constexpr u16 SPICONT_SPIEN = 0x0200;
+	static constexpr u16 SPICONT_XCH   = 0x0100;
+
+	void sz_map(address_map &map) ATTR_COLD;
+	u8 revision_r(offs_t offset);
+	u16 csgbg_r() { return m_csgbg; }
+	void csgbg_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 csg_r() { return m_csg & ~1; }
+	void csg_w(offs_t offset, u16 data, u16 mem_mask);
+	void update_esram();
+	u8 pcpuen_r() { return m_pcpuen; }
+	void pcpuen_w(u8 data);
+	u8 pdsel_r() { return m_pdsel; }
+	void pdsel_w(u8 data);
+	void update_interrupts();
+	u16 ilcr_r(offs_t offset);
+	void ilcr_w(offs_t offset, u16 data, u16 mem_mask);
+	u8 gpio_r(offs_t offset);
+	void gpio_w(offs_t offset, u8 data);
+	void cspi_data_w(u16 data);
+	u16 cspi_control_r() { return m_cspi_control; }
+	void cspi_control_w(offs_t offset, u16 data, u16 mem_mask);
+	u16 cspi_int_r();
+	void cspi_int_w(offs_t offset, u16 data, u16 mem_mask);
+	void update_cspi_irq();
+	void cspi_start_word();
+	TIMER_CALLBACK_MEMBER(cspi_shift_complete);
+
+	memory_share_creator<u16> m_esram;
+	devcb_read8::array<PORT_COUNT> m_in_port_cb;
+	devcb_write8::array<PORT_COUNT> m_out_port_cb;
+	devcb_write16 m_cspi_tx;
+	emu_timer *m_cspi_shift_timer;
+
+	u16 m_csgbg;
+	u16 m_csg;
+	u32 m_esram_base;
+	u16 m_ilcr[7];
+	u8 m_irq_levels;
+	u8 m_gpio[PORT_COUNT][8];
+	u16 m_cspi_fifo[8];
+	u16 m_cspi_control;
+	u16 m_cspi_int_enable;
+	u8 m_cspi_head;
+	u8 m_cspi_count;
+};
+
 DECLARE_DEVICE_TYPE(MC68328, mc68328_device)
 DECLARE_DEVICE_TYPE(MC68EZ328, mc68ez328_device)
+DECLARE_DEVICE_TYPE(MC68SZ328, mc68sz328_device)
 
 #endif // MAME_MACHINE_MC68328_H

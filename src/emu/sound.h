@@ -55,13 +55,13 @@
     costly then though.
 
 ***************************************************************************/
-
-#pragma once
-
 #ifndef MAME_EMU_SOUND_H
 #define MAME_EMU_SOUND_H
 
+#pragma once
+
 #include "wavwrite.h"
+
 #include "interface/audio.h"
 
 #include <string>

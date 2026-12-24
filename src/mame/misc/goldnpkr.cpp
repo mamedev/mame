@@ -1139,6 +1139,7 @@
 
 #include "goldnpkr.lh"
 #include "goldnswp.lh"
+#include "goldnpkr_nl.lh"
 #include "lespendu.lh"
 #include "pmpoker.lh"
 #include "upndown.lh"
@@ -1251,6 +1252,7 @@ protected:
 	virtual void video_start() override ATTR_COLD;
 
 	uint8_t pottnpkr_mux_port_r();
+	uint8_t goldpnew_mux_port_r();
 	void lamps_a_w(uint8_t data);
 	void sound_w(uint8_t data);
 	void mux_w(uint8_t data);
@@ -1266,6 +1268,7 @@ protected:
 	void super21p_palette(palette_device &palette) const ATTR_COLD;
 	void wing_w90_palette(palette_device &palette) const ATTR_COLD;
 	void phnxjokr_palette(palette_device &palette) const ATTR_COLD;
+	void goldpnew_palette(palette_device &palette) const ATTR_COLD;
 
 	void goldnpkr_base(machine_config &config) ATTR_COLD;
 
@@ -1301,6 +1304,7 @@ private:
 	TILE_GET_INFO_MEMBER(kmhpan_get_bg_tile_info);
 	TILE_GET_INFO_MEMBER(phnxjokr_get_bg_tile_info);
 	TILE_GET_INFO_MEMBER(smb_be4k_get_bg_tile_info);
+	TILE_GET_INFO_MEMBER(goldpnew_get_bg_tile_info);
 	void goldnpkr_palette(palette_device &palette) const ATTR_COLD;
 	DECLARE_VIDEO_START(wcrdxtnd);
 	DECLARE_VIDEO_START(super21p);
@@ -1308,6 +1312,7 @@ private:
 	DECLARE_VIDEO_START(kmhpan);
 	DECLARE_VIDEO_START(phnxjokr);
 	DECLARE_VIDEO_START(smb_be4k);
+	DECLARE_VIDEO_START(goldpnew);
 	void wcrdxtnd_palette(palette_device &palette) const ATTR_COLD;
 	DECLARE_MACHINE_START(mondial);
 	DECLARE_MACHINE_RESET(mondial);
@@ -1566,6 +1571,34 @@ TILE_GET_INFO_MEMBER(goldnpkr_state::smb_be4k_get_bg_tile_info)
 	tileinfo.set(bank, code, color, 0);
 }
 
+TILE_GET_INFO_MEMBER(goldnpkr_state::goldpnew_get_bg_tile_info)
+{
+/* 4 graphics banks system with 32 color palettes (256-byte PROM)...
+
+    - bits -
+    7654 3210
+    x--- ----   fruit body color modifier (inverts palette bit 2 on even colors).
+    -x-- --x-   tiles bank (0..3).
+    --xx xx--   tiles color (subpalette 0..15).
+    ---- ---x   palette bank bit 4 (subpalettes 16..31, 0x80-0xff).
+*/
+	uint16_t const attr = m_colorram[tile_index];
+	uint16_t const code = m_videoram[tile_index];
+
+	uint16_t const select0 = (attr & 0x02) >> 1;  // bit1 to bit0
+	uint16_t const select1 = (attr & 0x40) >> 5;  // bit6 to bit1
+	uint16_t const bank = select1 | select0;
+
+	uint16_t color = ((attr & 0x01) << 4) | ((attr & 0x3c) >> 2);
+	if (attr == 0x7e)
+		color = 11;  // 0x58-0x5f: Joker with blue corners (0xc0) and black border/suit (0x00)
+	else if (((attr & 0x80) || bank == 3) && !(color & 0x01))
+		color ^= 0x04;  // aligns both fruit bodies and fruit number boxes (0->4 yellow, 6->2 green)
+
+	tileinfo.set(bank, code, color, 0);
+}
+
+
 TILE_GET_INFO_MEMBER(goldnpkr_state::phnxjokr_get_bg_tile_info)
 {
 	/*  - bits -
@@ -1617,6 +1650,11 @@ VIDEO_START_MEMBER(goldnpkr_state, kmhpan)
 VIDEO_START_MEMBER(goldnpkr_state, smb_be4k)
 {
 	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(goldnpkr_state::smb_be4k_get_bg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 32, 32);
+}
+
+VIDEO_START_MEMBER(goldnpkr_state, goldpnew)
+{
+	m_bg_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(goldnpkr_state::goldpnew_get_bg_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 32, 32);
 }
 
 VIDEO_START_MEMBER(goldnpkr_state, phnxjokr)
@@ -1831,6 +1869,42 @@ void goldnpkr_state::phnxjokr_palette(palette_device &palette) const
 		int const r = pal4bit(color_prom[i]);
 		int const g = pal4bit(color_prom[i + 0x100]);
 		int const b = pal4bit(color_prom[i + 0x200]);
+
+		palette.set_pen_color(i, rgb_t(r, g, b));
+	}
+}
+
+void goldnpkr_state::goldpnew_palette(palette_device &palette) const
+{
+/*  prom bits
+    7654 3210
+    ---- -xxx   red component.
+    --xx x---   green component.
+    xx-- ----   blue component.
+*/
+	// BBGGGRRR
+	uint8_t const *const color_prom = memregion("proms")->base();
+	if (!color_prom)
+		return;
+
+	for (int i = 0; i < 0x100; i++)
+	{
+		uint8_t val = color_prom[i];
+
+		// Subpalette 11 (0x58-0x5f, black Joker): copy Joker palette 0x78-0x7f with index 0 (0x00) and index 6 (0xc0) swapped
+		if (i >= 0x58 && i <= 0x5f)
+		{
+			uint8_t idx = 0x78 + (i & 0x07);
+			if ((idx & 0x07) == 0 || (idx & 0x07) == 6)
+				idx ^= 0x06;
+			val = color_prom[idx];
+		}
+		else if (i == 0x89)
+			val = 0xc0;  // match mouse background (pen 0x89) with screen blue
+
+		int const r = pal3bit(val >> 0);
+		int const g = pal3bit(val >> 3);
+		int const b = pal2bit(val >> 6);
 
 		palette.set_pen_color(i, rgb_t(r, g, b));
 	}
@@ -6195,24 +6269,25 @@ INPUT_PORTS_END
 
 
 static INPUT_PORTS_START( goldpnew )
+
 	PORT_START("IN0-0") // $54 / $5c (mux 0x10)
-	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_TAKE )   PORT_NAME("Take Score / Big / Exit")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BET )    PORT_NAME("Bet")                  // swapped to $5f bit 3 at $d493 ($db09)
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )   PORT_NAME("Books / Accounting")
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT ) PORT_NAME("Left / Cursor")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_D_UP )   PORT_NAME("D-UP / Left (Setup)")  // cursor in setup and a sort of autobet
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_DEAL )   PORT_NAME("Deal / Draw")
-	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_POKER_CANCEL )  PORT_NAME("Cancel")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_CUSTOM )       PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )       // must read 0 at $deab or bet/deal loop is bypassed
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
 
 	PORT_START("IN0-1") // $55 / $5d (mux 0x20)
-	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_COIN2 )         PORT_IMPULSE(8)
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_BET )    PORT_NAME("Bet / Up")
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_LOW )    PORT_NAME("Small / Down")
-	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_D_UP )   PORT_NAME("Double Up")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT ) PORT_NAME("Payout")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_TAKE )   PORT_NAME("Take Score")
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_HIGH )   PORT_NAME("Big / Up (Setup)")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_LOW )    PORT_NAME("Small / Down (Setup)")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_CUSTOM )       PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
 
 	PORT_START("IN0-2") // $56 / $5e (mux 0x40)
@@ -6222,17 +6297,17 @@ static INPUT_PORTS_START( goldpnew )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_POKER_HOLD4 )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_POKER_HOLD5 )
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_CUSTOM )       PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
 
 	PORT_START("IN0-3") // $57 / $5f (mux 0x80)
-	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SERVICE )       PORT_NAME("Setup / Service")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT ) PORT_NAME("Collect / Key Out")
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )  PORT_NAME("Note In / Key In")
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_COIN1 )         PORT_IMPULSE(8)
-	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_DOOR )          PORT_NAME("Door / Hopper Reset")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SERVICE )       PORT_NAME("Setup / Confirm")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT ) PORT_NAME("Key Out")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_COIN1 )         PORT_NAME("Coin A")
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_COIN2 )         PORT_NAME("Coin B") // swapped to $5c bit 0 at $d4a5
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_DOOR )          PORT_NAME("Door Switch")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_CUSTOM )       PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
 
 	PORT_START("IN1")
@@ -6302,6 +6377,11 @@ static INPUT_PORTS_START( goldpnew )
 	PORT_DIPNAME( 0x80, 0x80, "SW2-8" )         PORT_DIPLOCATION("SW2:8")
 	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+	PORT_START("JP1")  // $0844 bit 6 (PA6 polled at $deab)
+	PORT_DIPNAME( 0x40, 0x00, "Double Up Game" )  PORT_DIPLOCATION("JP1:1")
+	PORT_DIPSETTING(    0x00, "Enabled" )
+	PORT_DIPSETTING(    0x40, "Disabled" )
 INPUT_PORTS_END
 
 
@@ -6418,6 +6498,13 @@ static GFXDECODE_START( gfx_smb_be4k )
 	GFXDECODE_ENTRY( "gfx2", 0, fixedtilelayout, 0, 16 )  // cards
 	GFXDECODE_ENTRY( "gfx3", 0, fixedtilelayout, 0, 16 )  // empty
 	GFXDECODE_ENTRY( "gfx4", 0, fixedtilelayout, 0, 16 )  // fruits & backcards
+GFXDECODE_END
+
+static GFXDECODE_START( gfx_goldpnew )
+	GFXDECODE_ENTRY( "gfx1", 0, fixedtilelayout, 0, 32 )  // chars
+	GFXDECODE_ENTRY( "gfx2", 0, fixedtilelayout, 0, 32 )  // cards
+	GFXDECODE_ENTRY( "gfx3", 0, fixedtilelayout, 0, 32 )  // fruits
+	GFXDECODE_ENTRY( "gfx4", 0, fixedtilelayout, 0, 32 )  // jokers, mouse & numbers
 GFXDECODE_END
 
 static GFXDECODE_START( gfx_jumboch2 )
@@ -7018,26 +7105,43 @@ void goldnpkr_state::kmhpan(machine_config &config)
 	SN76489A(config, "sn", MASTER_CLOCK / 4).add_route(ALL_OUTPUTS, "mono", 0.5); // divider unknown
 }
 
+uint8_t goldnpkr_state::goldpnew_mux_port_r()
+{
+	uint8_t data = 0xff;
+	switch (m_mux_data & 0xf0)
+	{
+		case 0x10: data = ioport("IN0-0")->read(); break;
+		case 0x20: data = ioport("IN0-1")->read(); break;
+		case 0x40: data = ioport("IN0-2")->read(); break;
+		case 0x80: data = ioport("IN0-3")->read(); break;
+		case 0x00: data = ioport("IN0-0")->read() & ioport("IN0-1")->read() & ioport("IN0-2")->read() & ioport("IN0-3")->read(); break;
+	}
+	return (data & 0x1f) | 0xa0 | (ioport("JP1")->read() & 0x40);
+}
+
 void goldnpkr_state::goldpnew(machine_config &config)
 {
 	goldnpkr_base(config);
 
 	// basic machine hardware
-	G65SC02(config.replace(), m_maincpu, 20_MHz_XTAL / 16);  // 1.25 MHz (CMD G65SC02P-2 on KD003)
+	G65SC02(config.replace(), m_maincpu, 20_MHz_XTAL / 24);  // 833.333 kHz (CMD G65SC02P-2 on KD003)
 	m_maincpu->set_addrmap(AS_PROGRAM, &goldnpkr_state::goldpnew_map);
 
-//  m_pia[0]->readpa_handler().set(FUNC(goldnpkr_state::pottnpkr_mux_port_r));
-//  m_pia[0]->writepa_handler().set(FUNC(goldnpkr_state::mux_port_w));
+	m_pia[0]->readpa_handler().set(FUNC(goldnpkr_state::goldpnew_mux_port_r));
 	m_pia[0]->ca2_handler().set_nop();
 	m_pia[1]->writepa_handler().remove();
 
+	subdevice<nvram_device>("nvram")->set_default_value(nvram_device::DEFAULT_ALL_1);
+	NVRAM(config, "nvram2", nvram_device::DEFAULT_ALL_1);
+
 	// video hardware
-	MCFG_VIDEO_START_OVERRIDE(goldnpkr_state, smb_be4k)
-	m_gfxdecode->set_info(gfx_smb_be4k);
+	MCFG_VIDEO_START_OVERRIDE(goldnpkr_state, goldpnew)
+	m_palette->set_init(FUNC(goldnpkr_state::goldpnew_palette));  // 8-bit PROM repeated inside ROM 06
+	m_gfxdecode->set_info(gfx_goldpnew);
 
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
-	SN76489A(config, m_snsnd, 20_MHz_XTAL / 8).add_route(ALL_OUTPUTS, "mono", 0.50);
+	SN76489A(config, m_snsnd, 20_MHz_XTAL / 8).add_route(ALL_OUTPUTS, "mono", 0.85);
 }
 
 
@@ -16518,11 +16622,11 @@ ROM_START( goldpnew )
 	ROM_CONTINUE(       0x0000, 0x8000)    // program is in the seconf half.
 
 	ROM_REGION( 0x6000, "gfxpool", 0 )
-	ROM_LOAD( "1.bin", 0x0000, 0x2000, CRC(8fd87614) SHA1(1b48343db986fd2c16b6c5e7f426f78d23aff592) )  // gfx, bitplane1
+	ROM_LOAD( "3.bin", 0x0000, 0x2000, CRC(5332df66) SHA1(1ba0dde79332ae04711b01ef496ecd7a4c39fca9) )  // gfx, bitplane1
 	ROM_IGNORE(                0x6000 )
 	ROM_LOAD( "2.bin", 0x2000, 0x2000, CRC(70acbc30) SHA1(3741ec6ad4972b54343f2c41f346c01e14810b5a) )  // gfx, bitplane2
 	ROM_IGNORE(                0x6000 )
-	ROM_LOAD( "3.bin", 0x4000, 0x2000, CRC(5332df66) SHA1(1ba0dde79332ae04711b01ef496ecd7a4c39fca9) )  // gfx, bitplane3
+	ROM_LOAD( "1.bin", 0x4000, 0x2000, CRC(8fd87614) SHA1(1b48343db986fd2c16b6c5e7f426f78d23aff592) )  // gfx, bitplane3
 	ROM_IGNORE(                0x6000 )
 
 	ROM_REGION( 0x1800, "gfx1", 0 )  // chars
@@ -16545,11 +16649,14 @@ ROM_START( goldpnew )
 	ROM_COPY( "gfxpool", 0x3800, 0x0800, 0x0800 ) // src-dest-size (data)
 	ROM_COPY( "gfxpool", 0x5800, 0x1000, 0x0800 ) // src-dest-size (data)
 
-	ROM_REGION( 0x8000, "unknown", 0 )
-	ROM_LOAD( "06.bin",  0x0000, 0x8000, NO_DUMP )
+	ROM_REGION( 0x800, "nvram", 0 )  // default clean NVRAM
+	ROM_LOAD( "goldpnew_nvram.bin", 0x0000, 0x0800, CRC(c256befe) SHA1(c6e5a2b7f384a9ec35e89003aaf6b973a4a65494) )
 
+	// According to the dumper it's a speech ROM, but it's actually a
+	// 0x100-byte block of an 8-bit palette repeated every 0x2000.
 	ROM_REGION( 0x0100, "proms", 0 )
-	ROM_LOAD( "tbp24s10n.7d",       0x0000, 0x0100, BAD_DUMP CRC(7f31066b) SHA1(15420780ec6b2870fc4539ec3afe4f0c58eedf12) )
+	ROM_LOAD( "06.bin",  0x00000, 0x0100, CRC(536db7c7) SHA1(c8c0f96fb627d952e39e9fba4facc13c6dd69d73) )  // BADADDR  ---xxxxxxxxxxxxx
+	ROM_IGNORE(                   0xff00 )
 ROM_END
 
 /*
@@ -17404,7 +17511,7 @@ void goldnpkr_state::init_jumboch2()
 
 }
 
-	
+
 } // anonymous namespace
 
 
@@ -17698,6 +17805,6 @@ GAMEL( 1986, touksysp,  0,        touksysp, touksysp, goldnpkr_state, init_touk,
 GAMEL( 198?, pk5_07sb,  goldnpkr, pk5_07sb, pk5_07sb, goldnpkr_state, init_pk5sb,    ROT0,   "<unknown>",                "Fever Poker (pk5-07sb, encrypted)",       0,                layout_goldnpkr )  // no lamps. layout for clickable controls only.
 GAMEL( 198?, jokerush,  0,        jokerush, goldnpkr, goldnpkr_state, init_jokerush, ROT0,   "<unknown>",                "Joker Rush!! (SMH-803-J)",                0,                layout_goldnpkr )  // no lamps. layout for clickable controls only.
 
-GAME(  2012, goldpnew,  goldnpkr, goldpnew, goldpnew, goldnpkr_state, init_gldpnw,   ROT0,   "PAN Electronics",          "Golden Poker Double Up (PAN Electronics)",  MACHINE_NOT_WORKING )
+GAMEL( 2012, goldpnew,  goldnpkr, goldpnew, goldpnew, goldnpkr_state, init_gldpnw,   ROT0,   "PAN Electronics",          "Golden Poker (fruits/cards, PAN Electronics)", 0,           layout_goldnpkr_nl )
 
 GAME(  2012, jumboch2,  0,        jumboch2, goldnpkr, goldnpkr_state, init_jumboch2, ROT0,   "<unknown>",                "Jumbo Chance II",                           MACHINE_NOT_WORKING | MACHINE_NO_SOUND )

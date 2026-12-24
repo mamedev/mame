@@ -200,6 +200,7 @@ victor_9000_fdc_device::victor_9000_fdc_device(const machine_config &mconfig, co
 	m_floppy(*this, I8048_TAG":%u", 0U),
 	m_gcr_rom(*this, "gcr"),
 	m_leds(*this, "led%u", 0U),
+	m_p2(0),
 	m_da{0, 0},
 	m_start{1, 1},
 	m_stop{1, 1},
@@ -218,6 +219,10 @@ victor_9000_fdc_device::victor_9000_fdc_device(const machine_config &mconfig, co
 	m_stp{0, 0},
 	m_drive(0),
 	m_side(0),
+	m_drw(1),
+	m_erase(1),
+	m_wd(0),
+	m_wrsync(1),
 	m_via4_irq(CLEAR_LINE),
 	m_via5_irq(CLEAR_LINE),
 	m_via6_irq(CLEAR_LINE),
@@ -613,6 +618,8 @@ void victor_9000_fdc_device::update_stepper_motor(floppy_image_device *floppy, i
 
 void victor_9000_fdc_device::update_spindle_motor(floppy_image_device *floppy, emu_timer *t_tach, bool start, bool stop, bool sel, float tach_hz)
 {
+	if (!floppy) return;
+
 	if (start && !stop && floppy->mon_r())
 	{
 		LOGSCP("%s: motor start\n", floppy->tag());
@@ -630,7 +637,7 @@ void victor_9000_fdc_device::update_spindle_motor(floppy_image_device *floppy, e
 
 void victor_9000_fdc_device::update_rpm(floppy_image_device *floppy, emu_timer *t_tach, bool sel, uint8_t dacval, float &tach_hz)
 {
-	if (sel)
+	if (floppy && sel)
 	{
 		// Map DAC value to RPM, using the range of RPMs for zones 0 to 8,
 		// and adding some margin.  The SCP will adjust the DAC value

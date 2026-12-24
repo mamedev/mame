@@ -916,7 +916,7 @@ void abc806_state::hr_update(bitmap_rgb32 &bitmap, const rectangle &cliprect)
 
 		for (int sx = 0; sx < 128; sx++)
 		{
-			uint8_t data = ram[(0x8000 + addr++) & mask];
+			uint8_t data = ram[0x8000 + (addr++ & mask)];
 			uint16_t dot = (m_hrc[data >> 4] << 8) | m_hrc[data & 0x0f];
 
 			for (int pixel = 0; pixel < 4; pixel++)

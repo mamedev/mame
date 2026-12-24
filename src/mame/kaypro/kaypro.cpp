@@ -49,16 +49,18 @@
 
 #include "emu.h"
 #include "kaypro.h"
-#include "formats/kaypro_dsk.h"
 
 #include "bus/keytronic/keytronic.h"
 #include "bus/rs232/rs232.h"
 #include "machine/clock.h"
 #include "machine/com8116.h"
 #include "machine/z80sio.h"
+
 #include "screen.h"
 #include "softlist_dev.h"
 #include "speaker.h"
+
+#include "formats/kaypro_dsk.h"
 
 
 u8 kaypro84_state::kaypro484_87_r() { return 0x7f; }    /* to bypass unemulated HD controller */
@@ -71,8 +73,10 @@ u8 kaypro84_state::kaypro484_87_r() { return 0x7f; }    /* to bypass unemulated 
 
 void kaypro_state::kaypro_map(address_map &map)
 {
-	map(0x0000, 0x2fff).bankr(m_bankr).bankw(m_bankw);
-	map(0x3000, 0x3fff).bankrw(m_bank3);
+	map(0x0000, 0x2fff).rom().region("roms", 0);
+	map(0x3000, 0x3fff).ram().share(m_vram);
+	map(0x0000, 0x3fff).view(m_bank);
+	m_bank[0](0x0000, 0x3fff).ram();
 	map(0x4000, 0xffff).ram();
 }
 
@@ -80,6 +84,7 @@ void kayproii_state::kayproii_io(address_map &map)
 {
 	map.global_mask(0xff);
 	map.unmap_value_high();
+
 	map(0x00, 0x03).w("brg", FUNC(com8116_device::stt_w));
 	map(0x04, 0x07).rw("sio", FUNC(z80sio_device::cd_ba_r), FUNC(z80sio_device::cd_ba_w));
 	map(0x08, 0x0b).rw(m_pio_g, FUNC(z80pio_device::read_alt), FUNC(z80pio_device::write_alt));
@@ -92,6 +97,7 @@ void kaypro84_state::kaypro10_io(address_map &map)
 {
 	map.global_mask(0xff);
 	map.unmap_value_high();
+
 	map(0x00, 0x03).w("brg", FUNC(com8116_device::str_w));
 	map(0x04, 0x07).rw("sio_1", FUNC(z80sio_device::cd_ba_r), FUNC(z80sio_device::cd_ba_w));
 	map(0x08, 0x0b).w("brg", FUNC(com8116_device::stt_w));
@@ -103,15 +109,7 @@ void kaypro84_state::kaypro10_io(address_map &map)
 	map(0x1d, 0x1d).r(m_crtc, FUNC(mc6845_device::register_r)).w(FUNC(kaypro84_state::kaypro484_register_w));
 	map(0x1f, 0x1f).rw(FUNC(kaypro84_state::kaypro484_videoram_r), FUNC(kaypro84_state::kaypro484_videoram_w));
 
-	/* The below are not emulated */
-/*  map(0x80, 0x80) Hard drive controller card I/O port - 10MB hard drive only fitted to the Kaypro 10
-    map(0x81, 0x81) Hard Drive READ error register, WRITE precomp
-    map(0x82, 0x82) Hard Drive Sector register count I/O
-    map(0x83, 0x83) Hard Drive Sector register number I/O
-    map(0x84, 0x84) Hard Drive Cylinder low register I/O
-    map(0x85, 0x85) Hard Drive Cylinder high register I/O
-    map(0x86, 0x86) Hard Drive Size / Drive / Head register I/O
-    map(0x87, 0x87) Hard Drive READ status register, WRITE command register */
+	// Winchester controller is installed over the top at 0x80-0x87 if present
 	map(0x20, 0x86).noprw();
 	map(0x87, 0x87).r(FUNC(kaypro84_state::kaypro484_87_r));
 }
@@ -119,6 +117,7 @@ void kaypro84_state::kaypro10_io(address_map &map)
 void kaypro84_state::kaypro484_io(address_map &map)
 {
 	kaypro10_io(map);
+
 	map(0x20, 0x23).rw("z80pio", FUNC(z80pio_device::read), FUNC(z80pio_device::write));
 	map(0x24, 0x24).mirror(3).rw(FUNC(kaypro84_state::rtc_r), FUNC(kaypro84_state::rtc_w));
 }
@@ -131,6 +130,7 @@ void kaypro84_state::kaypro484_io(address_map &map)
 void kaypro10_state::kaypro1084_io(address_map &map)
 {
 	kaypro484_io(map);
+
 	map(0x80, 0x87).rw(FUNC(kaypro10_state::hdc_r), FUNC(kaypro10_state::hdc_w));
 	map(0x80, 0x80).rw(FUNC(kaypro10_state::hdc_data_r), FUNC(kaypro10_state::hdc_data_w));
 }
@@ -140,6 +140,7 @@ void kaypro10_state::kaypro1084_io(address_map &map)
 void kaypro10_state::kaypro10hd_io(address_map &map)
 {
 	kaypro10_io(map);
+
 	map(0x80, 0x87).rw(FUNC(kaypro10_state::hdc_r), FUNC(kaypro10_state::hdc_w));
 	map(0x80, 0x80).rw(FUNC(kaypro10_state::hdc_data_r), FUNC(kaypro10_state::hdc_data_w));
 }
@@ -372,25 +373,29 @@ void kayproii_state::kayproii(machine_config &config)
 	m_fdc->intrq_wr_callback().set(FUNC(kayproii_state::fdc_intrq_w));
 	m_fdc->drq_wr_callback().set(FUNC(kayproii_state::fdc_drq_w));
 	m_fdc->set_force_ready(true);
-	FLOPPY_CONNECTOR(config, "fdc:0", kaypro_floppies, "525ssdd", kayproii_state::floppy_formats).enable_sound(true);
-	FLOPPY_CONNECTOR(config, "fdc:1", kaypro_floppies, "525ssdd", kayproii_state::floppy_formats).enable_sound(true);
+
+	FLOPPY_CONNECTOR(config, m_floppy0, kaypro_floppies, "525ssdd", kayproii_state::floppy_formats).enable_sound(true);
+	FLOPPY_CONNECTOR(config, m_floppy1, kaypro_floppies, "525ssdd", kayproii_state::floppy_formats).enable_sound(true);
+
 	SOFTWARE_LIST(config, "flop_list").set_original("kaypro").set_filter("A");
 }
 
 void kayproii_state::kayproiv(machine_config &config)
 {
 	kayproii(config);
+
 	m_pio_s->out_pa_callback().set(FUNC(kayproii_state::kayproiv_pio_system_w));
-	config.device_remove("fdc:0");
-	config.device_remove("fdc:1");
-	FLOPPY_CONNECTOR(config, "fdc:0", kaypro_floppies, "525dd", kayproii_state::floppy_formats).enable_sound(true);
-	FLOPPY_CONNECTOR(config, "fdc:1", kaypro_floppies, "525dd", kayproii_state::floppy_formats).enable_sound(true);
-	SOFTWARE_LIST(config.replace(), "flop_list").set_original("kaypro").set_filter("D");
+
+	m_floppy0->set_default_option("525dd");
+	m_floppy1->set_default_option("525dd");
+
+	subdevice<software_list_device>("flop_list")->set_filter("D");
 }
 
 void kayproii_state::omni2(machine_config &config)
 {
 	kayproiv(config);
+
 	m_screen->set_screen_update(FUNC(kayproii_state::screen_update_omni2));
 }
 
@@ -470,8 +475,10 @@ void kaypro84_state::kaypro484(machine_config &config)
 	m_fdc->intrq_wr_callback().set(FUNC(kaypro84_state::fdc_intrq_w));
 	m_fdc->drq_wr_callback().set(FUNC(kaypro84_state::fdc_drq_w));
 	m_fdc->set_force_ready(true);
-	FLOPPY_CONNECTOR(config, "fdc:0", kaypro_floppies, "525dd", kaypro84_state::floppy_formats).enable_sound(true);
-	FLOPPY_CONNECTOR(config, "fdc:1", kaypro_floppies, "525dd", kaypro84_state::floppy_formats).enable_sound(true);
+
+	FLOPPY_CONNECTOR(config, m_floppy0, kaypro_floppies, "525dd", kaypro84_state::floppy_formats).enable_sound(true);
+	FLOPPY_CONNECTOR(config, m_floppy1, kaypro_floppies, "525dd", kaypro84_state::floppy_formats).enable_sound(true);
+
 	SOFTWARE_LIST(config, "flop_list").set_original("kaypro").set_filter("C");
 
 	z80pio_device &pio(Z80PIO(config, "z80pio", 16_MHz_XTAL / 4));
@@ -485,15 +492,18 @@ void kaypro84_state::kaypro484(machine_config &config)
 void kaypro84_state::kaypro4x(machine_config &config)
 {
 	kaypro484(config);
+
 	m_fdc->set_clock(16_MHz_XTAL / 8);
 	m_fdc->set_force_ready(false);
-	SOFTWARE_LIST(config.replace(), "flop_list").set_original("kaypro").set_filter("F");
+
+	subdevice<software_list_device>("flop_list")->set_filter("F");
 }
 
 void kaypro84_state::kaypro1(machine_config &config)
 {
 	kaypro484(config);
-	SOFTWARE_LIST(config.replace(), "flop_list").set_original("kaypro").set_filter("G");
+
+	subdevice<software_list_device>("flop_list")->set_filter("G");
 }
 
 // WD1002-HD0 Winchester controller (WD1010-based) + 10MB ST506 drive (Shugart
@@ -504,72 +514,64 @@ void kaypro84_state::kaypro1(machine_config &config)
 void kaypro10_state::add_hdc(machine_config &config)
 {
 	config.device_remove("fdc:1");  // the HD models carry a single floppy drive
+
 	WD1010(config, m_hdc, 5'000'000);
 	m_hdc->out_bcr_callback().set(FUNC(kaypro10_state::hdc_bcr_w));
 	m_hdc->in_data_callback().set(FUNC(kaypro10_state::hdc_buf_in));
 	m_hdc->out_data_callback().set(FUNC(kaypro10_state::hdc_buf_out));
+
 	HARDDISK(config, m_hdd, 0);
 }
 
 void kaypro10_state::kaypro10(machine_config &config)
 {
 	kaypro484(config);
+
 	m_maincpu->set_addrmap(AS_IO, &kaypro10_state::kaypro10hd_io);
 	m_maincpu->set_daisy_config(kaypro10_daisy_chain);
+
 	config.device_remove("z80pio");
 	config.device_remove("rtc");
+
 	add_hdc(config);  // WD1002-HD0 + 10MB drive (also removes fdc:1)
-	SOFTWARE_LIST(config.replace(), "flop_list").set_original("kaypro").set_filter("E");
+
+	subdevice<software_list_device>("flop_list")->set_filter("E");
 }
 
 void kaypro10_state::kaypro1084(machine_config &config)
 {
 	kaypro484(config);
+
 	m_maincpu->set_addrmap(AS_IO, &kaypro10_state::kaypro1084_io);
+
 	add_hdc(config);  // WD1002-HD0 + 10MB drive (also removes fdc:1)
-	SOFTWARE_LIST(config.replace(), "flop_list").set_original("kaypro").set_filter("E");
+
+	subdevice<software_list_device>("flop_list")->set_filter("E");
 }
 
 void kaypro84_state::kaypronew2(machine_config &config)
 {
 	kaypro484(config);
+
 	config.device_remove("fdc:1");  // only has 1 floppy drive
-	SOFTWARE_LIST(config.replace(), "flop_list").set_original("kaypro").set_filter("G");
+
+	subdevice<software_list_device>("flop_list")->set_filter("G");
 }
 
 void kaypro84_state::kaypro284(machine_config &config)
 {
 	kaypro484(config);
-	config.device_remove("fdc:0");
-	config.device_remove("fdc:1");
-	FLOPPY_CONNECTOR(config, "fdc:0", kaypro_floppies, "525ssdd", kaypro84_state::floppy_formats).enable_sound(true);
-	FLOPPY_CONNECTOR(config, "fdc:1", kaypro_floppies, "525ssdd", kaypro84_state::floppy_formats).enable_sound(true);
-	SOFTWARE_LIST(config.replace(), "flop_list").set_original("kaypro").set_filter("B");
-}
 
-void kaypro_state::init_kaypro()
-{
-	m_ram = make_unique_clear<u8[]>(0x4000);
-	m_vram = make_unique_clear<u8[]>(0x1000);
-	m_dummy = std::make_unique<u8[]>(0x3000);
+	m_floppy0->set_default_option("525ssdd");
+	m_floppy1->set_default_option("525ssdd");
 
-	u8 *m = memregion("roms")->base();
-	u8 *r = m_ram.get();
-	u8 *v = m_vram.get();
-	u8 *d = m_dummy.get();
-
-	m_bankr->configure_entry(1, &m[0]);
-	m_bankr->configure_entry(0, r);
-	m_bankw->configure_entry(1, d);
-	m_bankw->configure_entry(0, r);
-	m_bank3->configure_entry(1, v);
-	m_bank3->configure_entry(0, r+0x3000);
+	subdevice<software_list_device>("flop_list")->set_filter("B");
 }
 
 
 /***********************************************************
 
-    Game driver
+    System drivers
 
 ************************************************************/
 
@@ -806,19 +808,19 @@ ROM_START(omni4)
 ROM_END
 
 
-/*    YEAR  NAME          PARENT     COMPAT  MACHINE     INPUT   CLASS           INIT         COMPANY               FULLNAME */
-COMP( 1982, kayproii,     0,         0,      kayproii,   kaypro, kayproii_state, init_kaypro, "Non-Linear Systems", "Kaypro II - 2/83", MACHINE_SUPPORTS_SAVE )
-COMP( 1983, kayproiv,     kayproii,  0,      kayproiv,   kaypro, kayproii_state, init_kaypro, "Non-Linear Systems", "Kaypro IV - 4/83", MACHINE_SUPPORTS_SAVE ) // model 81-004
-COMP( 1983, kaypro10,     0,         0,      kaypro10,   kaypro, kaypro10_state, init_kaypro, "Non-Linear Systems", "Kaypro 10 - 1983", MACHINE_SUPPORTS_SAVE )
-COMP( 1983, kayproiip88,  kayproii,  0,      kayproii,   kaypro, kayproii_state, init_kaypro, "Kaypro Corporation", "Kaypro 4 plus88 - 4/83" , MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // model 81-004 with an added 8088 daughterboard and rom
-COMP( 1984, kaypro484,    0,         0,      kaypro484,  kaypro, kaypro84_state, init_kaypro, "Kaypro Corporation", "Kaypro 4/84", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // model 81-015
-COMP( 1984, kaypro284,    kaypro484, 0,      kaypro284,  kaypro, kaypro84_state, init_kaypro, "Kaypro Corporation", "Kaypro 2/84", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // model 81-015
-COMP( 1984, kaypro484p88, kaypro484, 0,      kaypro484,  kaypro, kaypro84_state, init_kaypro, "Kaypro Corporation", "Kaypro 4/84 plus88", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // model 81-015 with an added 8088 daughterboard and rom
-COMP( 1984, kaypro1084,   kaypro10,  0,      kaypro1084, kaypro, kaypro10_state, init_kaypro, "Kaypro Corporation", "Kaypro 10", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // model 81-005
-COMP( 1984, robie,        0,         0,      kaypro4x,   kaypro, kaypro84_state, init_kaypro, "Kaypro Corporation", "Kaypro Robie", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
-COMP( 1985, kaypro2x,     kaypro484, 0,      kaypro484,  kaypro, kaypro84_state, init_kaypro, "Kaypro Corporation", "Kaypro 2x", MACHINE_SUPPORTS_SAVE ) // model 81-025
-COMP( 1985, kaypronew2,   0,         0,      kaypronew2, kaypro, kaypro84_state, init_kaypro, "Kaypro Corporation", "Kaypro New 2", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
-COMP( 1985, kaypro4x,     robie,     0,      kaypro4x,   kaypro, kaypro84_state, init_kaypro, "Kaypro Corporation", "Kaypro 4x", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
-COMP( 1986, kaypro1,      kaypro484, 0,      kaypro1,    kaypro, kaypro84_state, init_kaypro, "Kaypro Corporation", "Kaypro 1", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
-COMP( 198?, omni2,        kayproii,  0,      omni2,      kaypro, kayproii_state, init_kaypro, "Kaypro Corporation", "Omni II Logic Analyzer", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
-COMP( 198?, omni4,        kaypro484, 0,      kaypro1,    kaypro, kaypro84_state, init_kaypro, "Omni Logic Inc.",    "Omni 4 Logic Analyzer", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
+/*    YEAR  NAME          PARENT     COMPAT  MACHINE     INPUT   CLASS           INIT        COMPANY               FULLNAME */
+COMP( 1982, kayproii,     0,         0,      kayproii,   kaypro, kayproii_state, empty_init, "Non-Linear Systems", "Kaypro II - 2/83", MACHINE_SUPPORTS_SAVE )
+COMP( 1983, kayproiv,     kayproii,  0,      kayproiv,   kaypro, kayproii_state, empty_init, "Non-Linear Systems", "Kaypro IV - 4/83", MACHINE_SUPPORTS_SAVE ) // model 81-004
+COMP( 1983, kaypro10,     0,         0,      kaypro10,   kaypro, kaypro10_state, empty_init, "Non-Linear Systems", "Kaypro 10 - 1983", MACHINE_SUPPORTS_SAVE )
+COMP( 1983, kayproiip88,  kayproii,  0,      kayproii,   kaypro, kayproii_state, empty_init, "Kaypro Corporation", "Kaypro 4 plus88 - 4/83" , MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // model 81-004 with an added 8088 daughterboard and rom
+COMP( 1984, kaypro484,    0,         0,      kaypro484,  kaypro, kaypro84_state, empty_init, "Kaypro Corporation", "Kaypro 4/84", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // model 81-015
+COMP( 1984, kaypro284,    kaypro484, 0,      kaypro284,  kaypro, kaypro84_state, empty_init, "Kaypro Corporation", "Kaypro 2/84", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // model 81-015
+COMP( 1984, kaypro484p88, kaypro484, 0,      kaypro484,  kaypro, kaypro84_state, empty_init, "Kaypro Corporation", "Kaypro 4/84 plus88", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // model 81-015 with an added 8088 daughterboard and rom
+COMP( 1984, kaypro1084,   kaypro10,  0,      kaypro1084, kaypro, kaypro10_state, empty_init, "Kaypro Corporation", "Kaypro 10", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // model 81-005
+COMP( 1984, robie,        0,         0,      kaypro4x,   kaypro, kaypro84_state, empty_init, "Kaypro Corporation", "Kaypro Robie", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
+COMP( 1985, kaypro2x,     kaypro484, 0,      kaypro484,  kaypro, kaypro84_state, empty_init, "Kaypro Corporation", "Kaypro 2x", MACHINE_SUPPORTS_SAVE ) // model 81-025
+COMP( 1985, kaypronew2,   0,         0,      kaypronew2, kaypro, kaypro84_state, empty_init, "Kaypro Corporation", "Kaypro New 2", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
+COMP( 1985, kaypro4x,     robie,     0,      kaypro4x,   kaypro, kaypro84_state, empty_init, "Kaypro Corporation", "Kaypro 4x", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
+COMP( 1986, kaypro1,      kaypro484, 0,      kaypro1,    kaypro, kaypro84_state, empty_init, "Kaypro Corporation", "Kaypro 1", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
+COMP( 198?, omni2,        kayproii,  0,      omni2,      kaypro, kayproii_state, empty_init, "Kaypro Corporation", "Omni II Logic Analyzer", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )
+COMP( 198?, omni4,        kaypro484, 0,      kaypro1,    kaypro, kaypro84_state, empty_init, "Omni Logic Inc.",    "Omni 4 Logic Analyzer", MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE )

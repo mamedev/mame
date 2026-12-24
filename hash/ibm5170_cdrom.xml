@@ -7854,6 +7854,24 @@ Other stuff untested
 	<!--                Multimedia               -->
 	<!--                                         -->
 
+	<software name="slvrbale" supported="no">
+		<description>Silverball Encyclopedia</description>
+		<year>2003</year>
+		<publisher>TAB Austria</publisher>
+		<notes><![CDATA[
+Not extensively tested
+]]></notes>
+		<!-- Macromedia Director 8 application. It works on any Windows OS from Windows 95.
+		     The Director 8 officially supported operating systems are: Windows 95, Windows 98,
+		     Windows NT 4.0 and Windows 2000. -->
+		<info name="required_os" value="Windows 95" />
+		<part name="cdrom" interface="cdrom">
+			<diskarea name="cdrom">
+				<disk name="silverball_encyclopedia" sha1="e415bc32f167e010efba905ef882742bf05630ed" />
+			</diskarea>
+		</part>
+	</software>
+
 	<software name="uffvmus" supported="no">
 		<description>Uffizi Virtual Museums</description>
 		<year>1995</year>

@@ -1517,7 +1517,25 @@ ROM_START( cjdh2_215cn )
 ROM_END
 
 
-ROM_START( cjddzsp ) // IGS PCB-0825-02-IU-2. Uses an unemulated DigiArt AM001 ADPCM & MP3 sound chip
+// Only the program ROM was dumped from this PCB; the other ROMs are assumed to match the other sets.
+// The program passes the internal ROM checksum with the cjddzsp key.
+ROM_START( cjddzsp )
+	ROM_REGION( 0x4000, "maincpu", 0 )
+	// Internal ROM of IGS036 ARM based MCU
+	ROM_LOAD( "cjddzsp_igs036.bin", 0x0000, 0x4000, CRC(1146d5f4) SHA1(910662ac3c1d3f3f94abdf0f654a2fb5d96b7b97) )
+
+	ROM_REGION32_LE( 0x200000, "user1", 0 ) // external ARM data / prg
+	ROM_LOAD( "cjddzsp_s200cn.u18", 0x000000, 0x200000, CRC(48675c22) SHA1(3e7da2f9b77b6cec1608bd2e070a7bd19d5a25fc) )
+
+	ROM_REGION( 0x800000, "tt5665", 0 ) // samples
+	ROM_LOAD( "cjddzsp_s122cn.u27", 0x000000, 0x800000, CRC(66e7e482) SHA1(452eae795238fb41dbd9521405b11ff09dd97205) )
+
+	ROM_REGION( 0x1000000, "gfx", 0 )
+	ROM_LOAD( "cjddzsp_s122cn.u28", 0x000000, 0x800000, CRC(c1dd1809) SHA1(ee542a661ae486f766f2353430dd1116dcb3c321) )
+	ROM_LOAD( "cjddzsp_s127cn.u30", 0x800000, 0x800000, CRC(cb82eaeb) SHA1(938258a8e96c0266d368dbc7c8cf6af110b1a3f1) )
+ROM_END
+
+ROM_START( cjddzsp128cn ) // IGS PCB-0825-02-IU-2. Uses an unemulated DigiArt AM001 ADPCM & MP3 sound chip
 	ROM_REGION( 0x4000, "maincpu", 0 )
 	// Internal ROM of IGS036 ARM based MCU
 	ROM_LOAD( "cjddzsp_igs036.bin", 0x0000, 0x4000, CRC(1146d5f4) SHA1(910662ac3c1d3f3f94abdf0f654a2fb5d96b7b97) )
@@ -1549,13 +1567,25 @@ ROM_START( cjddzsp127cn ) // IGS PCB-0825-02-IU-2. Uses an unemulated DigiArt AM
 	ROM_LOAD( "cjddzsp_s127cn.u30", 0x800000, 0x800000, CRC(cb82eaeb) SHA1(938258a8e96c0266d368dbc7c8cf6af110b1a3f1) )
 ROM_END
 
-ROM_START( cjddzsp126cn )
+// TODO: cjddzsp127cna to cjddzsp127cnf bit-bang a serial security memory on IGS036 PIO
+// bits 14 (SCL) and 15 (SDA, currently mapped to the hopper sensor) with the command set of the Atmel
+// AT88SC0104C-25616C CryptoMemory family. At boot they write 5A A5 to the test zone (0x0a) and read it back,
+// then read the identification number (0x19), compare the card manufacturer code (0x0c) with a per-build
+// value ("0022", "0008", "0006", "0007", "0044", "0026" for sets a to f), read the whole configuration
+// zone and authenticate. Without the device they stop with a "FILE:SAMBASE.C" error (line 678 in
+// cjddzsp127cna, 641 in cjddzsp127cnb and cjddzsp127cnd, 328 in cjddzsp127cnc, 679 in cjddzsp127cne,
+// 657 in cjddzsp127cnf).
+// The chip contents are not dumped.
+
+// Only the program ROM was dumped from this PCB; the other ROMs are assumed to match the other sets.
+// Version made to run with the Chaoji Bie Qi (cjbq) internal ROM (same magic numbers and hash shifts).
+ROM_START( cjddzsp127cna ) // program built Jan 24 2011
 	ROM_REGION( 0x4000, "maincpu", 0 )
 	// Internal ROM of IGS036 ARM based MCU
-	ROM_LOAD( "cjddzsp_igs036.bin", 0x0000, 0x4000, CRC(1146d5f4) SHA1(910662ac3c1d3f3f94abdf0f654a2fb5d96b7b97) )
+	ROM_LOAD( "cjbq_igs036.bin", 0x0000, 0x4000, BAD_DUMP CRC(90c88f38) SHA1(717eb05b5d1699e725810e9f5abc4b28d275920f) ) // taken from cjbq
 
 	ROM_REGION32_LE( 0x200000, "user1", 0 ) // external ARM data / prg
-	ROM_LOAD( "cjddzsp_s126cn.u18", 0x000000, 0x200000, CRC(96daefd7) SHA1(f1337901fd0a3e4cc2a92458f16535416f84f0c9) )
+	ROM_LOAD( "cjddzsp_s127cna.u18", 0x000000, 0x200000, CRC(5925efc7) SHA1(5878c5c385c831c779ff5127a8ecfc002be32d5c) )
 
 	ROM_REGION( 0x800000, "tt5665", 0 ) // samples
 	ROM_LOAD( "cjddzsp_s122cn.u27", 0x000000, 0x800000, CRC(bfd4b347) SHA1(3618793f45ae473812b421363eb30a78886c39c5) )
@@ -1565,6 +1595,130 @@ ROM_START( cjddzsp126cn )
 	ROM_LOAD( "cjddzsp_s127cn.u30", 0x800000, 0x800000, CRC(cb82eaeb) SHA1(938258a8e96c0266d368dbc7c8cf6af110b1a3f1) )
 ROM_END
 
+// Only the program ROM was dumped from this PCB; the other ROMs are assumed to match the other sets.
+// Version made to run with the Shuang Long Qiang Zhu Tebie Ban (slqzsp) internal ROM (same magic numbers and hash shifts; the program has "SLQZ2CJDDZ_P_INIT/_LINK" strings).
+ROM_START( cjddzsp127cnb ) // program built Nov 1 2010
+	ROM_REGION( 0x4000, "maincpu", 0 )
+	// Internal ROM of IGS036 ARM based MCU
+	ROM_LOAD( "slqzsp_igs036.bin", 0x0000, 0x4000, BAD_DUMP CRC(b294079b) SHA1(5f1e63e302497fd8c9144fbc5c128cac215b28ec) ) // taken from slqzsp
+
+	ROM_REGION32_LE( 0x200000, "user1", 0 ) // external ARM data / prg
+	ROM_LOAD( "cjddzsp_s127cnb.u18", 0x000000, 0x200000, CRC(30e9cad2) SHA1(4815972d63a8ede0a08df43cf5574ad7a54971c7) )
+
+	ROM_REGION( 0x800000, "tt5665", 0 ) // samples
+	ROM_LOAD( "cjddzsp_s122cn.u27", 0x000000, 0x800000, CRC(bfd4b347) SHA1(3618793f45ae473812b421363eb30a78886c39c5) )
+
+	ROM_REGION( 0x1000000, "gfx", 0 )
+	ROM_LOAD( "cjddzsp_s122cn.u28", 0x000000, 0x800000, CRC(c1dd1809) SHA1(ee542a661ae486f766f2353430dd1116dcb3c321) )
+	ROM_LOAD( "cjddzsp_s127cn.u30", 0x800000, 0x800000, CRC(cb82eaeb) SHA1(938258a8e96c0266d368dbc7c8cf6af110b1a3f1) )
+ROM_END
+
+// Only the program ROM was dumped from this PCB; the other ROMs are assumed to match the other sets.
+// The program passes the internal ROM checksum with the cjddzsp key.
+ROM_START( cjddzsp127cnc ) // program built Sep 10 2010
+	ROM_REGION( 0x4000, "maincpu", 0 )
+	// Internal ROM of IGS036 ARM based MCU
+	ROM_LOAD( "cjddzsp_igs036.bin", 0x0000, 0x4000, CRC(1146d5f4) SHA1(910662ac3c1d3f3f94abdf0f654a2fb5d96b7b97) )
+
+	ROM_REGION32_LE( 0x200000, "user1", 0 ) // external ARM data / prg
+	ROM_LOAD( "cjddzsp_s127cnc.u18", 0x000000, 0x200000, CRC(72bdceda) SHA1(7929e79728363fd07572718684b26d648fc880e0) )
+
+	ROM_REGION( 0x800000, "tt5665", 0 ) // samples
+	ROM_LOAD( "cjddzsp_s122cn.u27", 0x000000, 0x800000, CRC(bfd4b347) SHA1(3618793f45ae473812b421363eb30a78886c39c5) )
+
+	ROM_REGION( 0x1000000, "gfx", 0 )
+	ROM_LOAD( "cjddzsp_s122cn.u28", 0x000000, 0x800000, CRC(c1dd1809) SHA1(ee542a661ae486f766f2353430dd1116dcb3c321) )
+	ROM_LOAD( "cjddzsp_s127cn.u30", 0x800000, 0x800000, CRC(cb82eaeb) SHA1(938258a8e96c0266d368dbc7c8cf6af110b1a3f1) )
+ROM_END
+
+// Only the program ROM was dumped from this PCB; the other ROMs are assumed to match the other sets.
+// Version made to run with the Shuang Long Qiang Zhu Tebie Ban (slqzsp) internal ROM (same magic numbers and hash shifts; the program has "SLQZ2CJDDZ_N_INIT/_LINK" strings).
+ROM_START( cjddzsp127cnd ) // program built Nov 1 2010
+	ROM_REGION( 0x4000, "maincpu", 0 )
+	// Internal ROM of IGS036 ARM based MCU
+	ROM_LOAD( "slqzsp_igs036.bin", 0x0000, 0x4000, BAD_DUMP CRC(b294079b) SHA1(5f1e63e302497fd8c9144fbc5c128cac215b28ec) ) // taken from slqzsp
+
+	ROM_REGION32_LE( 0x200000, "user1", 0 ) // external ARM data / prg
+	ROM_LOAD( "cjddzsp_s127cnd.u18", 0x000000, 0x200000, CRC(41d1285d) SHA1(57cec85474f999196edd6438315880ae895bc0ea) )
+
+	ROM_REGION( 0x800000, "tt5665", 0 ) // samples
+	ROM_LOAD( "cjddzsp_s122cn.u27", 0x000000, 0x800000, CRC(bfd4b347) SHA1(3618793f45ae473812b421363eb30a78886c39c5) )
+
+	ROM_REGION( 0x1000000, "gfx", 0 )
+	ROM_LOAD( "cjddzsp_s122cn.u28", 0x000000, 0x800000, CRC(c1dd1809) SHA1(ee542a661ae486f766f2353430dd1116dcb3c321) )
+	ROM_LOAD( "cjddzsp_s127cn.u30", 0x800000, 0x800000, CRC(cb82eaeb) SHA1(938258a8e96c0266d368dbc7c8cf6af110b1a3f1) )
+ROM_END
+
+// Only the program ROM was dumped from this PCB; the other ROMs are assumed to match the other sets.
+// Version made to run with the Xiyou Douniu (xydn) internal ROM (same magic numbers, hash shifts and "BULL_FIGHTING" identifier).
+ROM_START( cjddzsp127cne ) // program built Sep 14 2011
+	ROM_REGION( 0x4000, "maincpu", 0 )
+	// Internal ROM of IGS036 ARM based MCU
+	ROM_LOAD( "xydn_igs036.bin", 0x0000, 0x4000, BAD_DUMP CRC(c91f51aa) SHA1(1dd6004fab553e867a53f9f8a4fef484ffb2a8a7) ) // taken from xydn
+
+	ROM_REGION32_LE( 0x200000, "user1", 0 ) // external ARM data / prg
+	ROM_LOAD( "cjddzsp_s127cne.u18", 0x000000, 0x200000, CRC(639a91bb) SHA1(663e2a07239daf9710469b9817ae23084062d785) )
+
+	ROM_REGION( 0x800000, "tt5665", 0 ) // samples
+	ROM_LOAD( "cjddzsp_s122cn.u27", 0x000000, 0x800000, CRC(bfd4b347) SHA1(3618793f45ae473812b421363eb30a78886c39c5) )
+
+	ROM_REGION( 0x1000000, "gfx", 0 )
+	ROM_LOAD( "cjddzsp_s122cn.u28", 0x000000, 0x800000, CRC(c1dd1809) SHA1(ee542a661ae486f766f2353430dd1116dcb3c321) )
+	ROM_LOAD( "cjddzsp_s127cn.u30", 0x800000, 0x800000, CRC(cb82eaeb) SHA1(938258a8e96c0266d368dbc7c8cf6af110b1a3f1) )
+ROM_END
+
+// Only the program ROM was dumped from this PCB; the other ROMs are assumed to match the other sets.
+// Version made to run with the Chaoji Jielong (cjjl) internal ROM (same magic numbers, hash shifts and "SUPER_SEVEN" identifier).
+ROM_START( cjddzsp127cnf ) // program built Mar 25 2011
+	ROM_REGION( 0x4000, "maincpu", 0 )
+	// Internal ROM of IGS036 ARM based MCU
+	ROM_LOAD( "cjjl_igs036.u16", 0x0000, 0x4000, BAD_DUMP CRC(3176e2e7) SHA1(8f94ef22158a03cbfaf65d8cf949354328842d0a) ) // taken from cjjl
+
+	ROM_REGION32_LE( 0x200000, "user1", 0 ) // external ARM data / prg
+	ROM_LOAD( "cjddzsp_s127cnf.u18", 0x000000, 0x200000, CRC(28af5702) SHA1(7a39d544a31730a54fd97c62413305f9b79c6527) )
+
+	ROM_REGION( 0x800000, "tt5665", 0 ) // samples
+	ROM_LOAD( "cjddzsp_s122cn.u27", 0x000000, 0x800000, CRC(bfd4b347) SHA1(3618793f45ae473812b421363eb30a78886c39c5) )
+
+	ROM_REGION( 0x1000000, "gfx", 0 )
+	ROM_LOAD( "cjddzsp_s122cn.u28", 0x000000, 0x800000, CRC(c1dd1809) SHA1(ee542a661ae486f766f2353430dd1116dcb3c321) )
+	ROM_LOAD( "cjddzsp_s127cn.u30", 0x800000, 0x800000, CRC(cb82eaeb) SHA1(938258a8e96c0266d368dbc7c8cf6af110b1a3f1) )
+ROM_END
+
+ROM_START( cjddzsp126cn )
+	ROM_REGION( 0x4000, "maincpu", 0 )
+	// Internal ROM of IGS036 ARM based MCU
+	ROM_LOAD( "cjddzsp_igs036.bin", 0x0000, 0x4000, CRC(1146d5f4) SHA1(910662ac3c1d3f3f94abdf0f654a2fb5d96b7b97) )
+
+	ROM_REGION32_LE( 0x200000, "user1", 0 ) // external ARM data / prg
+	ROM_LOAD( "cjddzsp_s126cn.u18", 0x000000, 0x200000, CRC(96daefd7) SHA1(f1337901fd0a3e4cc2a92458f16535416f84f0c9) )
+
+	ROM_REGION( 0x800000, "tt5665", 0 ) // samples
+	ROM_LOAD( "cjddzsp_s122cn.u27", 0x000000, 0x800000, CRC(66e7e482) SHA1(452eae795238fb41dbd9521405b11ff09dd97205) )
+
+	ROM_REGION( 0x1000000, "gfx", 0 )
+	ROM_LOAD( "cjddzsp_s122cn.u28", 0x000000, 0x800000, CRC(c1dd1809) SHA1(ee542a661ae486f766f2353430dd1116dcb3c321) )
+	ROM_LOAD( "cjddzsp_s122cn.u30", 0x800000, 0x800000, CRC(cb82eaeb) SHA1(938258a8e96c0266d368dbc7c8cf6af110b1a3f1) )
+ROM_END
+
+// Only the program ROM was dumped from this PCB; the other ROMs are assumed to match the other sets.
+// The program passes the internal ROM checksum with the cjddzsp key.
+ROM_START( cjddzsp123cn )
+	ROM_REGION( 0x4000, "maincpu", 0 )
+	// Internal ROM of IGS036 ARM based MCU
+	ROM_LOAD( "cjddzsp_igs036.bin", 0x0000, 0x4000, CRC(1146d5f4) SHA1(910662ac3c1d3f3f94abdf0f654a2fb5d96b7b97) )
+
+	ROM_REGION32_LE( 0x200000, "user1", 0 ) // external ARM data / prg
+	ROM_LOAD( "cjddzsp_s123cn.u18", 0x000000, 0x200000, CRC(4ebba231) SHA1(795fbf2443856d8577f69311f04e2fdaaedfaf62) )
+
+	ROM_REGION( 0x800000, "tt5665", 0 ) // samples
+	ROM_LOAD( "cjddzsp_s122cn.u27", 0x000000, 0x800000, CRC(66e7e482) SHA1(452eae795238fb41dbd9521405b11ff09dd97205) )
+
+	ROM_REGION( 0x1000000, "gfx", 0 )
+	ROM_LOAD( "cjddzsp_s122cn.u28", 0x000000, 0x800000, CRC(c1dd1809) SHA1(ee542a661ae486f766f2353430dd1116dcb3c321) )
+	ROM_LOAD( "cjddzsp_s122cn.u30", 0x800000, 0x800000, CRC(cb82eaeb) SHA1(938258a8e96c0266d368dbc7c8cf6af110b1a3f1) )
+ROM_END
+
 ROM_START( cjddzsp122cn )
 	ROM_REGION( 0x4000, "maincpu", 0 )
 	// Internal ROM of IGS036 ARM based MCU
@@ -1572,6 +1726,24 @@ ROM_START( cjddzsp122cn )
 
 	ROM_REGION32_LE( 0x200000, "user1", 0 ) // external ARM data / prg
 	ROM_LOAD( "cjddzsp_s122cn.u18", 0x000000, 0x200000, CRC(4a42aad6) SHA1(96805e5bfbd50686177fe50020229ea8787ade17) )
+
+	ROM_REGION( 0x800000, "tt5665", 0 ) // samples
+	ROM_LOAD( "cjddzsp_s122cn.u27", 0x000000, 0x800000, CRC(66e7e482) SHA1(452eae795238fb41dbd9521405b11ff09dd97205) )
+
+	ROM_REGION( 0x1000000, "gfx", 0 )
+	ROM_LOAD( "cjddzsp_s122cn.u28", 0x000000, 0x800000, CRC(c1dd1809) SHA1(ee542a661ae486f766f2353430dd1116dcb3c321) )
+	ROM_LOAD( "cjddzsp_s122cn.u30", 0x800000, 0x800000, CRC(cb82eaeb) SHA1(938258a8e96c0266d368dbc7c8cf6af110b1a3f1) )
+ROM_END
+
+// Only the program ROM was dumped from this PCB; the other ROMs are assumed to match the other sets.
+// The program passes the internal ROM checksum with the cjddzsp key.
+ROM_START( cjddzsp120cn )
+	ROM_REGION( 0x4000, "maincpu", 0 )
+	// Internal ROM of IGS036 ARM based MCU
+	ROM_LOAD( "cjddzsp_igs036.bin", 0x0000, 0x4000, CRC(1146d5f4) SHA1(910662ac3c1d3f3f94abdf0f654a2fb5d96b7b97) )
+
+	ROM_REGION32_LE( 0x200000, "user1", 0 ) // external ARM data / prg
+	ROM_LOAD( "cjddzsp_s120cn.u18", 0x000000, 0x200000, CRC(62b69066) SHA1(58cd1649d4fccb1043d284572103106b81e05e8b) )
 
 	ROM_REGION( 0x800000, "tt5665", 0 ) // samples
 	ROM_LOAD( "cjddzsp_s122cn.u27", 0x000000, 0x800000, CRC(66e7e482) SHA1(452eae795238fb41dbd9521405b11ff09dd97205) )
@@ -2258,79 +2430,88 @@ void m036_base_state::init_jxry()
 
 // sets with OKI6295 for sound, 512x240 resolution
 
-GAME( 200?, cjdh2,        0,       m036_oki_2mhz, jxry,     m036_oki_state,      empty_init,           ROT0, "IGS",           "Chao Ji Da Heng 2 (S317CN)",  MACHINE_NOT_WORKING )
-GAME( 200?, cjdh2_311cn,  cjdh2,   m036_oki_2mhz, jxry,     m036_oki_state,      empty_init,           ROT0, "IGS",           "Chao Ji Da Heng 2 (S311CN)",  MACHINE_NOT_WORKING )
-GAME( 200?, cjdh2_311cna, cjdh2,   m036_oki_2mhz, jxry,     m036_oki_state,      empty_init,           ROT0, "IGS",           "Chao Ji Da Heng 2 (S311CNA)", MACHINE_NOT_WORKING )
-GAME( 200?, cjdh2_311cnb, cjdh2,   m036_oki_2mhz, jxry,     m036_oki_state,      empty_init,           ROT0, "IGS",           "Chao Ji Da Heng 2 (S311CNB)", MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING ) // GFX ROMs don't seem correct for this set
-GAME( 200?, cjdh2_215cn,  cjdh2,   m036_oki_2mhz, jxry,     m036_oki_state,      empty_init,           ROT0, "IGS",           "Chao Ji Da Heng 2 (S215CN)",  MACHINE_NOT_WORKING )
+GAME( 200?, cjdh2,         0,       m036_oki_2mhz, jxry,     m036_oki_state,      empty_init,           ROT0, "IGS",           "Chao Ji Da Heng 2 (S317CN)",  MACHINE_NOT_WORKING )
+GAME( 200?, cjdh2_311cn,   cjdh2,   m036_oki_2mhz, jxry,     m036_oki_state,      empty_init,           ROT0, "IGS",           "Chao Ji Da Heng 2 (S311CN)",  MACHINE_NOT_WORKING )
+GAME( 200?, cjdh2_311cna,  cjdh2,   m036_oki_2mhz, jxry,     m036_oki_state,      empty_init,           ROT0, "IGS",           "Chao Ji Da Heng 2 (S311CNA)", MACHINE_NOT_WORKING )
+GAME( 200?, cjdh2_311cnb,  cjdh2,   m036_oki_2mhz, jxry,     m036_oki_state,      empty_init,           ROT0, "IGS",           "Chao Ji Da Heng 2 (S311CNB)", MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING ) // GFX ROMs don't seem correct for this set
+GAME( 200?, cjdh2_215cn,   cjdh2,   m036_oki_2mhz, jxry,     m036_oki_state,      empty_init,           ROT0, "IGS",           "Chao Ji Da Heng 2 (S215CN)",  MACHINE_NOT_WORKING )
 
-GAME( 200?, jhzb,         0,       m036_oki_2mhz, jhzb,     m036_oki_state,      empty_init,           ROT0, "IGS",           "Jin Hua Zhengba (V113CN)", MACHINE_NOT_WORKING )
+GAME( 200?, jhzb,          0,       m036_oki_2mhz, jhzb,     m036_oki_state,      empty_init,           ROT0, "IGS",           "Jin Hua Zhengba (V113CN)", MACHINE_NOT_WORKING )
 
-GAME( 200?, jxry,         0,       m036_oki_2mhz, jxry,     m036_oki_state,      init_jxry,            ROT0, "IGS",           "Jixiang Ruyi (V116CN)", MACHINE_NOT_WORKING )
+GAME( 200?, jxry,          0,       m036_oki_2mhz, jxry,     m036_oki_state,      init_jxry,            ROT0, "IGS",           "Jixiang Ruyi (V116CN)", MACHINE_NOT_WORKING )
 
-GAME( 200?, huoqilin,     0,       m036_oki_2mhz, jxry,     m036_oki_state,      init_jxry,            ROT0, "IGS",           "Huo Qilin (V116CN)", MACHINE_NOT_WORKING )
+GAME( 200?, huoqilin,      0,       m036_oki_2mhz, jxry,     m036_oki_state,      init_jxry,            ROT0, "IGS",           "Huo Qilin (V116CN)", MACHINE_NOT_WORKING )
 
-GAME( 200?, dahuaxy,      0,       m036_boot,     hopper,   m036_oki_state,      empty_init,           ROT0, "IGS",           "Dahua Xiyou (V201CN)", MACHINE_NOT_WORKING )
+GAME( 200?, dahuaxy,       0,       m036_boot,     hopper,   m036_oki_state,      empty_init,           ROT0, "IGS",           "Dahua Xiyou (V201CN)", MACHINE_NOT_WORKING )
 
 // sets with a AM001 for sound, 512x240 resolution
 
-GAME( 200?, cjddzsp,      0,       m036_am001,    ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V128CN)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
-GAME( 200?, cjddzsp127cn, cjddzsp, m036_am001,    ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V127CN)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
-GAME( 200?, cjddzsp126cn, cjddzsp, m036_am001,    ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V126CN)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp128cn,  cjddzsp, m036_am001,    ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V128CN)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp127cn,  cjddzsp, m036_am001,    ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V127CN, set 1)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp127cna, cjddzsp, m036_am001,    ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V127CN, set 2)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp127cnb, cjddzsp, m036_am001,    ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V127CN, set 3)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp127cnc, cjddzsp, m036_am001,    ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V127CN, set 4)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp127cnd, cjddzsp, m036_am001,    ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V127CN, set 5)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp127cne, cjddzsp, m036_am001,    ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V127CN, set 6)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp127cnf, cjddzsp, m036_am001,    ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V127CN, set 7)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 
 // sets with a TT5665 for sound, 512x240 resolution
 
-GAME( 200?, cjddzsp122cn, cjddzsp, m036_tt_boot,  ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V122CN)", MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp,       0,       m036_mjzhizun, ddz,      m036_mj_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V200CN)", MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp126cn,  cjddzsp, m036_tt_boot,  ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V126CN)", MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp123cn,  cjddzsp, m036_tt_boot,  ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V123CN)", MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp122cn,  cjddzsp, m036_tt_boot,  ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V122CN)", MACHINE_NOT_WORKING )
+GAME( 200?, cjddzsp120cn,  cjddzsp, m036_tt_boot,  ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Super Dou Di Zhu Special (V120CN)", MACHINE_NOT_WORKING )
 
-GAME( 2007, qhzb,         0,       m036_tt_boot,  qhzb,     m036_tt_state,       empty_init,           ROT0, "IGS",           "Que Huang Zhengba (V100CN)", MACHINE_NOT_WORKING )
+GAME( 2007, qhzb,          0,       m036_tt_boot,  qhzb,     m036_tt_state,       empty_init,           ROT0, "IGS",           "Que Huang Zhengba (V100CN)", MACHINE_NOT_WORKING )
 
-GAME( 2009, lhtb,         0,       m036_tt_boot,  lhtb,     m036_tt_state,       empty_init,           ROT0, "IGS",           "Long Hu Tebie Ban (S101CN)", MACHINE_NOT_WORKING )
+GAME( 2009, lhtb,          0,       m036_tt_boot,  lhtb,     m036_tt_state,       empty_init,           ROT0, "IGS",           "Long Hu Tebie Ban (S101CN)", MACHINE_NOT_WORKING )
 
-GAME( 2008, slqzsp,       0,       m036_tt_boot,  qhzb,     m036_tt_state,       empty_init,           ROT0, "IGS",           "Shuang Long Qiang Zhu Tebie Ban (V104CN)", MACHINE_NOT_WORKING )
+GAME( 2008, slqzsp,        0,       m036_tt_boot,  qhzb,     m036_tt_state,       empty_init,           ROT0, "IGS",           "Shuang Long Qiang Zhu Tebie Ban (V104CN)", MACHINE_NOT_WORKING )
 
-GAME( 200?, sydh,         0,       m036_sydh,     sydh,     m036_tt_state,       empty_init,           ROT0, "IGS",           "Shayu Daheng (V104CN)", MACHINE_NOT_WORKING )
+GAME( 200?, sydh,          0,       m036_sydh,     sydh,     m036_tt_state,       empty_init,           ROT0, "IGS",           "Shayu Daheng (V104CN)", MACHINE_NOT_WORKING )
 
-GAME( 200?, xyddz,        0,       m036_sram,     ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Xiaoyao Dou Dizhu (V216CN)", MACHINE_NOT_WORKING )
+GAME( 200?, xyddz,         0,       m036_sram,     ddz,      m036_tt_state,       empty_init,           ROT0, "IGS",           "Xiaoyao Dou Dizhu (V216CN)", MACHINE_NOT_WORKING )
 
-GAME( 200?, cjbq,         0,       m036_tt_boot,  cjbq,     m036_tt_state,       empty_init,           ROT0, "IGS",           "Chaoji Bie Qi (V205CN)", MACHINE_NOT_WORKING )
+GAME( 200?, cjbq,          0,       m036_tt_boot,  cjbq,     m036_tt_state,       empty_init,           ROT0, "IGS",           "Chaoji Bie Qi (V205CN)", MACHINE_NOT_WORKING )
 
-GAME( 2009, cjgdy,        0,       m036_cjgdy,    cjgdy,    m036_tt_state,       empty_init,           ROT0, "IGS",           "Chaoji Gan Dengyan (V110CN)", MACHINE_NOT_WORKING )
+GAME( 2009, cjgdy,         0,       m036_cjgdy,    cjgdy,    m036_tt_state,       empty_init,           ROT0, "IGS",           "Chaoji Gan Dengyan (V110CN)", MACHINE_NOT_WORKING )
 
-GAME( 200?, xydn,         0,       m036_cjgdy,    cjgdy,    m036_tt_state,       empty_init,           ROT0, "IGS",           "Xiyou Douniu (S110CN)",  MACHINE_NOT_WORKING )
+GAME( 200?, xydn,          0,       m036_cjgdy,    cjgdy,    m036_tt_state,       empty_init,           ROT0, "IGS",           "Xiyou Douniu (S110CN)",  MACHINE_NOT_WORKING )
 
-GAME( 2010, mjzhizun,     0,       m036_mjzhizun, lhtb,     m036_mj_state,       empty_init,           ROT0, "IGS",           "Majiang Zhizun (S100CN)", MACHINE_NOT_WORKING )
+GAME( 2010, mjzhizun,      0,       m036_mjzhizun, lhtb,     m036_mj_state,       empty_init,           ROT0, "IGS",           "Majiang Zhizun (S100CN)", MACHINE_NOT_WORKING )
 
-GAME( 200?, cjjl,         0,       m036_tt_boot,  cjgdy,    m036_tt_state,       empty_init,           ROT0, "IGS",           "Chaoji Jielong (V100CN)", MACHINE_NOT_WORKING )
+GAME( 200?, cjjl,          0,       m036_tt_boot,  cjgdy,    m036_tt_state,       empty_init,           ROT0, "IGS",           "Chaoji Jielong (V100CN)", MACHINE_NOT_WORKING )
 
-GAME( 2010, lhzb3in1,     0,       m036_tt_boot,  lhtb,     m036_tt_state,       empty_init,           ROT0, "IGS",           "Long Hu Zhengba San He Yi (V100CN)", MACHINE_NOT_WORKING )
+GAME( 2010, lhzb3in1,      0,       m036_tt_boot,  lhtb,     m036_tt_state,       empty_init,           ROT0, "IGS",           "Long Hu Zhengba San He Yi (V100CN)", MACHINE_NOT_WORKING )
 
 // sets with a TT5665 for sound and 800x600 display
 
-GAME( 2010, lhfy,         0,       m036_hd,       lhfy,     m036_hd_state,       empty_init,           ROT0, "IGS",           "Long Hu Feng Yun Gao Qing Ban (V206CN)", MACHINE_NOT_WORKING )
+GAME( 2010, lhfy,          0,       m036_hd,       lhfy,     m036_hd_state,       empty_init,           ROT0, "IGS",           "Long Hu Feng Yun Gao Qing Ban (V206CN)", MACHINE_NOT_WORKING )
 
-GAME( 2010, lhzbgqb,      0,       m036_hd,       lhfy,     m036_hd_state,       empty_init,           ROT0, "IGS",           "Long Hu Zhengba Gao Qing Ban (V105CN)", MACHINE_NOT_WORKING )
-GAME( 2010, lhzbgqb104cn, lhzbgqb, m036_hd,       lhfy,     m036_hd_state,       empty_init,           ROT0, "IGS",           "Long Hu Zhengba Gao Qing Ban (V104CN)", MACHINE_NOT_WORKING )
+GAME( 2010, lhzbgqb,       0,       m036_hd,       lhfy,     m036_hd_state,       empty_init,           ROT0, "IGS",           "Long Hu Zhengba Gao Qing Ban (V105CN)", MACHINE_NOT_WORKING )
+GAME( 2010, lhzbgqb104cn,  lhzbgqb, m036_hd,       lhfy,     m036_hd_state,       empty_init,           ROT0, "IGS",           "Long Hu Zhengba Gao Qing Ban (V104CN)", MACHINE_NOT_WORKING )
 
-GAME( 2010, hlddz,        0,       m036_hd,       ddz_hd,   m036_hd_state,       empty_init,           ROT0, "IGS",           "Huanle Dou Dizhu (V104CN)", MACHINE_NOT_WORKING )
+GAME( 2010, hlddz,         0,       m036_hd,       ddz_hd,   m036_hd_state,       empty_init,           ROT0, "IGS",           "Huanle Dou Dizhu (V104CN)", MACHINE_NOT_WORKING )
 
-GAME( 2010, zjddz,        0,       m036_hd,       ddz_hd,   m036_hd_state,       empty_init,           ROT0, "IGS",           "Zhongji Dou Dizhu (V204CN)", MACHINE_NOT_WORKING )
+GAME( 2010, zjddz,         0,       m036_hd,       ddz_hd,   m036_hd_state,       empty_init,           ROT0, "IGS",           "Zhongji Dou Dizhu (V204CN)", MACHINE_NOT_WORKING )
 
-GAME( 2009, hyleyuan,     0,       m036_hyleyuan, hyleyuan, m036_hyleyuan_state, empty_init,           ROT90, "IGS",          "Hou Ye Leyuan (S103CN)", MACHINE_NOT_WORKING )
+GAME( 2009, hyleyuan,      0,       m036_hyleyuan, hyleyuan, m036_hyleyuan_state, empty_init,           ROT90, "IGS",          "Hou Ye Leyuan (S103CN)", MACHINE_NOT_WORKING )
 
 // sets with a TT5665 for sound and 640x480 display
 
-GAME( 2014, hlqqq,        0,       m036_hlqqq,    hlqqq,    m036_hlqqq_state,    empty_init,           ROT0, "IGS",           "Qiaoji Da Maoxian 3: Huanle Qiao Qiao Qiao (V100CN)", MACHINE_NOT_WORKING )
+GAME( 2014, hlqqq,         0,       m036_hlqqq,    hlqqq,    m036_hlqqq_state,    empty_init,           ROT0, "IGS",           "Qiaoji Da Maoxian 3: Huanle Qiao Qiao Qiao (V100CN)", MACHINE_NOT_WORKING )
 
 // sets with an unidentified sound chip and 640x480 display
 
-GAME( 2007, qiaojidm,     0,       m036_qiaojidm, qiaojidm, m036_qiaojidm_state, empty_init,           ROT0, "IGS",           "Qiaoji Da Maoxian (V101CN)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 2007, qiaojidm,      0,       m036_qiaojidm, qiaojidm, m036_qiaojidm_state, empty_init,           ROT0, "IGS",           "Qiaoji Da Maoxian (V101CN)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 
 // sets with no IGS036 ROM dump
 
-GAME( 200?, super70s,     0,       m036_tt,       m036,     m036_state,          init_m036,            ROT0, "IGS",           "Super 70's (V100US)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 200?, super70s,      0,       m036_tt,       m036,     m036_state,          init_m036,            ROT0, "IGS",           "Super 70's (V100US)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 
-GAME( 200?, igsm312,      0,       m036_tt,       m036,     m036_state,          init_key<m312cn_key>, ROT0, "IGS",           "unknown 'IGS 6POKER2' game (V312CN)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING ) // there's very little code and no gfx ROMs, might be a 'set/clear' chip for a gambling game.
+GAME( 200?, igsm312,       0,       m036_tt,       m036,     m036_state,          init_key<m312cn_key>, ROT0, "IGS",           "unknown 'IGS 6POKER2' game (V312CN)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING ) // there's very little code and no gfx ROMs, might be a 'set/clear' chip for a gambling game.
 
-GAME( 201?, xcjnh,        0,       m036_tt,       m036,     m036_state,          init_key<xcjnh_key>,  ROT0, "IGS",           "Xiaochou Jianianhua (S100CN)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 201?, xcjnh,         0,       m036_tt,       m036,     m036_state,          init_key<xcjnh_key>,  ROT0, "IGS",           "Xiaochou Jianianhua (S100CN)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 
-GAME( 2015, mghammer,     0,       m036_tt,       m036,     m036_state,          init_mghammer,        ROT0, "IGS / Enheart", "Medal Get Hammer (V100JP)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING ) // but has S033CN strings?
+GAME( 2015, mghammer,      0,       m036_tt,       m036,     m036_state,          init_mghammer,        ROT0, "IGS / Enheart", "Medal Get Hammer (V100JP)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING ) // but has S033CN strings?

@@ -434,6 +434,7 @@ apxen
 
 @source:act/victor9k.cpp
 victor9k
+victor9khd
 
 @source:adc/super6.cpp
 super6
@@ -10045,6 +10046,7 @@ qos
 qosa
 qosb
 quizvadr
+quizvadra
 trebltop
 
 @source:bfm/bfm_ad5sw.cpp
@@ -21825,6 +21827,7 @@ fl7_500_gs29
 fl7_500_gs30
 fl7_500_gs31
 fl7_500_gs32
+fl7_500_gs33
 fl7_1000
 fl7_2000
 fl7_2k16
@@ -22204,9 +22207,18 @@ wldfruit
 @source:igs/igs_m036.cpp
 cjbq
 cjddzsp
+cjddzsp120cn
 cjddzsp122cn
+cjddzsp123cn
 cjddzsp126cn
 cjddzsp127cn
+cjddzsp127cna
+cjddzsp127cnb
+cjddzsp127cnc
+cjddzsp127cnd
+cjddzsp127cne
+cjddzsp127cnf
+cjddzsp128cn
 cjdh2
 cjdh2_215cn
 cjdh2_311cn
@@ -26233,6 +26245,7 @@ ddboy
 ddboya
 fuusenpn
 imohorip
+kungfukd
 mariorou
 shuriboy
 slimekun
@@ -32731,12 +32744,19 @@ yoyospel
 megaturbo
 
 @source:misc/menghong.cpp
+cheshen
 fkddz2
+fkddz2jqb
+fkddz3
+fkddz3a
+fkpdk
 jpddz
 jpddza
 jzst
+lzddz
 menghong
 menghonga
+nbtx
 pljh2
 sandayi
 wakeng
@@ -33774,6 +33794,11 @@ sm_ultng
 
 @source:misc/syvg.cpp
 luckyvl
+mgjinpai
+szjl
+zhonggmj
+zhonggmj25cn
+zhsihai
 
 @source:misc/tapatune.cpp
 smartoss
@@ -33813,6 +33838,7 @@ timelimt
 
 @source:misc/tjf_vr0.cpp
 baibians
+baibianss
 btlfront
 cjmx
 crzclass
@@ -35404,7 +35430,11 @@ pc9821nw150
 pc9821ra20
 pc9821ra266
 pc9821ra333
+pc9821ra40
+pc9821v166
+pc9821v200
 pc9821xa16
+pc9821xa7
 pc9821xv13
 
 @source:nec/pc98ha.cpp
@@ -35626,6 +35656,7 @@ jangou
 jngolady
 luckygrl
 macha
+mjking
 roylcrdn
 roylcrdna
 
@@ -40951,7 +40982,9 @@ rougien
 yachtmn
 
 @source:sanritsu/mjkjidai.cpp
+chinsana
 mjkjidai
+mjkjidaia
 
 @source:sanritsu/mrjong.cpp
 blkbustr
@@ -44393,10 +44426,6 @@ poemzet2
 @source:skeleton/i7000.cpp
 i7000
 
-@source:skeleton/iam2.cpp
-szjl
-zhonggmj
-
 @source:skeleton/icatel.cpp
 icatel
 
@@ -45808,7 +45837,8 @@ modcart
 bigboss
 bishjan
 blushark
-dongshiz
+dongshiz212
+dongshizw200
 expcard
 goldenti
 humlan
@@ -45831,6 +45861,7 @@ queenbeesa
 queenbn
 saklove
 skillgam
+sportchl
 squeenb
 strain
 tbonusal
@@ -45840,8 +45871,10 @@ treacity202
 treamary
 trsocean121s
 trsocean206c
+wildeagl
 wtrnymph
 wwwest
+wwwest107c
 xiaoao
 xplan
 xreel

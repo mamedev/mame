@@ -144,9 +144,11 @@ private:
 	required_region_ptr<uint8_t> m_shinf_rom;
 	required_region_ptr<uint16_t> m_drmsk_rom;
 	required_ioport m_screenpos;
+	required_ioport m_vram_config;
 
 	TIMER_DEVICE_CALLBACK_MEMBER(amm);
 
+	offs_t m_vram_mask = 0x0ffff;   // video RAM address mask
 	int m_endisp = 0;               // enable display
 	int m_clocks_disabled = 0;      // clocks disabled
 	uint16_t m_gmdi = 0;              // video RAM data latch

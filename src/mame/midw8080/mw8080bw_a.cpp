@@ -386,7 +386,7 @@ discrete_op_amp_tvca_info const invaders_missle_tvca =
 	CAP_U(0.1),                         // C14
 	0,                                  // no c2
 	0, 0,                               // no c3, c4
-	5,                                  // v1
+	12,                                 // v1
 	0,                                  // no v2
 	0,                                  // no v3
 	12,                                 // vP

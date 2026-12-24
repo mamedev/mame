@@ -283,16 +283,16 @@ void sealy_z80_8bpp_state::clonekng(machine_config &config)
 // 克隆王 (Kèlóng Wáng), Clone King - 克隆王 on the title screen. ROM labels 克隆王 1, 克隆王 2, MADE IN SEALY
 ROM_START( clonekng )
 	ROM_REGION( 0x10000, "maincpu", 0 )
-	ROM_LOAD( "3.u1", 0x00000, 0x10000, CRC(67e4aa25) SHA1(d5b83e94c116ad436703a76b7ee4c23aefe858f5) )
+	ROM_LOAD( "3.u5", 0x00000, 0x10000, CRC(67e4aa25) SHA1(d5b83e94c116ad436703a76b7ee4c23aefe858f5) )
 
 	ROM_REGION( 0x40000, "bgtiles", 0 )
-	ROM_LOAD( "1.u18", 0x00000, 0x40000, CRC(a825f926) SHA1(119617b00b81e765cd1372526fdbd5efc64f231c) BAD_DUMP )
+	ROM_LOAD( "1.u11", 0x00000, 0x40000, CRC(08e9ff35) SHA1(09f7f4c6a83184772478a3694784a4a8415c391b) )
 
 	ROM_REGION( 0x80000, "fgtiles", 0 )
-	ROM_LOAD( "2.u21", 0x00000, 0x80000, CRC(f7e9d1fc) SHA1(dddf6c1fc3173c3afc956621599debee216dd145) )
+	ROM_LOAD( "2.u12", 0x00000, 0x80000, CRC(f7e9d1fc) SHA1(dddf6c1fc3173c3afc956621599debee216dd145) )
 
 	ROM_REGION( 0x20000, "oki", 0 )
-	ROM_LOAD( "4.u23", 0x00000, 0x20000, CRC(3e8af403) SHA1(36f497820ed7e7cb761f98fe2d9c4f107258c864) )
+	ROM_LOAD( "4.u14", 0x00000, 0x20000, CRC(3e8af403) SHA1(36f497820ed7e7cb761f98fe2d9c4f107258c864) )
 
 	// PIN taken from the program, file contents zeroed (the game accepts that as cleared)
 	ROM_REGION( 0x120, "esam", 0 )

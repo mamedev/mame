@@ -53,8 +53,6 @@ Sundance - Dark of the Sun
 Sundance - Matrix
 Tsunami/Vix
 VeCaves/Spike's Spree
-Vecmania (64K cart)
-Vectopia (64K cart)
 Vector 21 - A Fistful of Wildcards!
 Vector 21 - OMEGA
 Vector Pilot
@@ -847,6 +845,32 @@ War of the Worlds - Time Rift
 			<feature name="slot" value="vec_rom" />
 			<dataarea name="rom" size = "15245">
 				<rom name="vsbfinal.bin" size="15245" crc="1e29ec6b" sha1="ae56133ffcbdecf5489af53c5238aacefa9d74db" offset="0"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="vecmania">
+		<description>Vecmania</description>
+		<year>1999</year>
+		<publisher>&lt;homebrew&gt;</publisher>
+		<info name="programmer" value="John Dondzila" />
+		<part name="cart" interface="vectrex_cart">
+			<feature name="slot" value="vec_rom64k" />
+			<dataarea name="rom" size = "65536">
+				<rom name="vecmania.bin" size="65536" crc="3b30ffc9" sha1="85cbde4ee7390703d1f93150b20a453427c005bd" offset="0"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="vectopia">
+		<description>Vectopia</description>
+		<year>2001</year>
+		<publisher>&lt;homebrew&gt;</publisher>
+		<info name="programmer" value="John Dondzila" />
+		<part name="cart" interface="vectrex_cart">
+			<feature name="slot" value="vec_rom64k" />
+			<dataarea name="rom" size = "65536">
+				<rom name="vectopia.bin" size="65536" crc="96c58335" sha1="ac3d3f2f7d8a1f037010fe7897edaa8d8d59f8b8" offset="0"/>
 			</dataarea>
 		</part>
 	</software>

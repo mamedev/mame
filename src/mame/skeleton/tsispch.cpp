@@ -268,10 +268,15 @@ public:
 		, m_rs232(*this, "rs232")
 		, m_prefilter(*this, "prefilter")
 		, m_efilter(*this, "efilter%u", 0U)
+		, m_switches(*this, "s4")
 	{
 	}
 
-	void prose2k(machine_config &config);
+	void prose2k(machine_config &config) ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
 
 private:
 	void serial_dcd_w(int state);
@@ -283,15 +288,11 @@ private:
 	void dsp_so16_cb(uint16_t data);
 	void dsp_to_8086_p1_w(int state);
 	TIMER_CALLBACK_MEMBER(dsp_int_timer_cb);
-	emu_timer *m_dsp_int_timer = nullptr;
 
 	void i8086_mem(address_map &map) ATTR_COLD;
 	void i8086_io(address_map &map) ATTR_COLD;
 	void dsp_prg_map(address_map &map) ATTR_COLD;
 	void dsp_data_map(address_map &map) ATTR_COLD;
-
-	virtual void machine_start() override ATTR_COLD;
-	virtual void machine_reset() override ATTR_COLD;
 
 	required_device<cpu_device> m_maincpu;
 	required_device<upd7720_device> m_dsp;
@@ -301,13 +302,15 @@ private:
 	required_device<rs232_port_device> m_rs232;
 	required_device<filter_biquad_device> m_prefilter;
 	required_device_array<filter_biquad_device, 4> m_efilter;
+	required_ioport m_switches;
+
+	emu_timer *m_dsp_int_timer = nullptr;
 
 	//uint16_t m_dac_shifter = 0;
 	uint16_t m_dac_latch = 0;
-	int m_dsp_int_level = CLEAR_LINE;
+	uint8_t m_dsp_int_level = CLEAR_LINE;
 	bool m_serial_dcd = true;
-	uint8_t m_paramReg = 0;           // status leds and resets and etc
-
+	uint8_t m_paramReg = 0;           // status LEDs and resets, etc.
 };
 
 /*
@@ -321,12 +324,12 @@ private:
 void tsispch_state::serial_dcd_w(int state)
 {
 	logerror("dcd state written with %d\n", state);
-	m_serial_dcd = state?false:true; // inverted because +12v = FALSE/SPACE state
+	m_serial_dcd = state ? false : true; // inverted because +12v = FALSE/SPACE state
 }
 
 uint16_t tsispch_state::dsw_r()
 {
-	return (ioport("s4")->read()&0x7f)|(m_serial_dcd?0x80:0);
+	return (m_switches->read() & 0x7f) | (m_serial_dcd ? 0x80:0);
 }
 
 void tsispch_state::peripheral_w(uint16_t data)
@@ -343,13 +346,14 @@ void tsispch_state::peripheral_w(uint16_t data)
 	*/
 	m_paramReg = data;
 	m_dsp->set_input_line(INPUT_LINE_RESET, BIT(data,0xe)?CLEAR_LINE:ASSERT_LINE);
-	LOGPRM("8086: Parameter Reg written: UNK7: %d, DSPRST6: %d; VOLPOT: %d; LED4: %d; LED3: %d; LED2: %d; LED1: %d; UNK0: %d, lowbyte:%02x\n", BIT(data,0xf), BIT(data,0xe), BIT(data,0xd), BIT(data,0xc), BIT(data,0xb), BIT(data,0xa), BIT(data,0x9), BIT(data,0x8), data&0xff);
+	LOGPRM("8086: Parameter Reg written: UNK7: %d, DSPRST6: %d; VOLPOT: %d; LED4: %d; LED3: %d; LED2: %d; LED1: %d; UNK0: %d, lowbyte:%02x\n",
+			BIT(data, 0xf), BIT(data, 0xe), BIT(data, 0xd), BIT(data, 0xc), BIT(data, 0xb), BIT(data, 0xa), BIT(data, 0x9), BIT(data, 0x8), data & 0xff);
 }
 
 /*****************************************************************************
  UPD77P20 stuff
  TODO: The data_r, data_w and status_r can be plumbed past these trampolines
-       entirely, at the cost of being unable to trace the cpu<->dsp comms.
+       entirely, at the cost of being unable to trace the CPU<->DSP comms.
 *****************************************************************************/
 uint16_t tsispch_state::dsp_data_r()
 {
@@ -379,7 +383,7 @@ void tsispch_state::dsp_so16_cb(uint16_t data)
 
 TIMER_CALLBACK_MEMBER(tsispch_state::dsp_int_timer_cb)
 {
-	// writing the DSP INT pin at 10khz also latches the state of the external serial shifter to the DAC inputs on the rising edge
+	// writing the DSP INT pin at 10kHz also latches the state of the external serial shifter to the DAC inputs on the rising edge
 	if (m_dsp_int_level == ASSERT_LINE)
 	{
 		m_dsp_int_level = CLEAR_LINE;
@@ -395,7 +399,7 @@ TIMER_CALLBACK_MEMBER(tsispch_state::dsp_int_timer_cb)
 #endif
 	}
 	m_dsp->set_input_line(UPD7720_INPUT_LINE_INT, m_dsp_int_level);
-	m_dsp_int_timer->adjust(attotime::from_hz(20000));
+	m_dsp_int_timer->adjust(attotime::from_hz(20'000));
 }
 
 /*****************************************************************************
@@ -404,7 +408,7 @@ TIMER_CALLBACK_MEMBER(tsispch_state::dsp_int_timer_cb)
 void tsispch_state::machine_start()
 {
 	m_dsp_int_timer = timer_alloc(FUNC(tsispch_state::dsp_int_timer_cb), this);
-	m_dsp_int_timer->adjust(attotime::from_hz(20000)); // 10khz clock to dsp int pin, both edges
+	m_dsp_int_timer->adjust(attotime::from_hz(20'000)); // 10kHz clock to DSP int pin, both edges
 	//save_item(NAME(m_dac_shifter));
 	save_item(NAME(m_dac_latch));
 	save_item(NAME(m_dsp_int_level));
@@ -417,7 +421,7 @@ void tsispch_state::machine_start()
 
 void tsispch_state::machine_reset()
 {
-	m_paramReg = 0x00; // on power up, all leds on, reset to upd7720 is high
+	m_paramReg = 0x00; // on power up, all LEDs on, reset to uPD7720 is high
 	peripheral_w(m_paramReg);
 }
 
@@ -470,8 +474,8 @@ void tsispch_state::i8086_mem(address_map &map)
 {
 	map.unmap_value_high();
 	map(0x00000, 0x02fff).mirror(0x34000).ram();
-	map(0x03000, 0x03003).mirror(0x341fc).rw(m_uart, FUNC(i8251_device::read), FUNC(i8251_device::write)).umask16(0x00ff);
-	map(0x03200, 0x03203).mirror(0x341fc).rw(m_pic, FUNC(pic8259_device::read), FUNC(pic8259_device::write)).umask16(0x00ff);
+	map(0x03000, 0x03003).mirror(0x341fc).umask16(0x00ff).rw(m_uart, FUNC(i8251_device::read), FUNC(i8251_device::write));
+	map(0x03200, 0x03203).mirror(0x341fc).umask16(0x00ff).rw(m_pic, FUNC(pic8259_device::read), FUNC(pic8259_device::write));
 	map(0x03400, 0x03401).mirror(0x341fe).rw(FUNC(tsispch_state::dsw_r), FUNC(tsispch_state::peripheral_w));
 	map(0x03600, 0x03601).mirror(0x341fc).rw(FUNC(tsispch_state::dsp_data_r), FUNC(tsispch_state::dsp_data_w));
 	map(0x03602, 0x03603).mirror(0x341fc).r(FUNC(tsispch_state::dsp_status_r));
@@ -503,7 +507,7 @@ void tsispch_state::dsp_data_map(address_map &map)
  Input Ports
 ******************************************************************************/
 static INPUT_PORTS_START( prose2k )
-PORT_START("s4") // dipswitch array s4
+	PORT_START("s4") // DIP switch array s4
 	PORT_DIPNAME( 0x01, 0x00, "S4-1: Character Length") PORT_DIPLOCATION("SW4:1")
 	PORT_DIPSETTING(    0x01, "7 bit" )
 	PORT_DIPSETTING(    0x00, "8 bit" )
@@ -530,7 +534,7 @@ PORT_START("s4") // dipswitch array s4
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 INPUT_PORTS_END
 
-// The other two dipswitch arrays set the address for the second 8751 UART into multibus space
+// The other two DIP switch arrays set the address for the second 8751 UART into multibus space
 
 /******************************************************************************
  Machine Drivers
@@ -546,7 +550,7 @@ void tsispch_state::prose2k(machine_config &config)
 	m_maincpu->set_addrmap(AS_IO, &tsispch_state::i8086_io);
 	m_maincpu->set_irq_acknowledge_callback(m_pic, FUNC(pic8259_device::inta_cb));
 
-	/* TODO: the UPD7720 has a 2MHz clock to its SCK pin, currently hacked around in the cpu core */
+	/* TODO: the UPD7720 has a 2MHz clock to its SCK pin, currently hacked around in the CPU core */
 	UPD7720(config, m_dsp, 16_MHz_XTAL/2); /* VERIFIED clock, 16MHz xtal at Y1, divided by 2 */
 	m_dsp->set_addrmap(AS_PROGRAM, &tsispch_state::dsp_prg_map);
 	m_dsp->set_addrmap(AS_DATA, &tsispch_state::dsp_data_map);
@@ -567,24 +571,24 @@ void tsispch_state::prose2k(machine_config &config)
 	m_uart->txrdy_handler().set(m_pic, FUNC(pic8259_device::ir3_w));
 	m_uart->txempty_handler().set(m_pic, FUNC(pic8259_device::ir2_w));
 
-// UART clock: ((16MHz / 2) / 13) = 615.384KHz
-//             615.384Khz / (12 / 3) = 153.846KHz as root UART clock
-//             153846Hz / 16 (within UART) = 9615.384Hz ~= 9600 baud
-// So the supported baud rates, selected by a jumper on array P?:
-// 153846Hz / (16 * 1) = 9615.384615
-// 153846Hz / (16 * 2) = 4807.692308
-// 153846Hz / (16 * 4) = 2403.846154
-// 153846Hz / (16 * 8) = 1201.923077
-// 153846Hz / (16 * 16) = 600.9615385
-// 153846Hz / (16 * 32) = 300.4807692
+	// UART clock: ((16MHz / 2) / 13) = 615.384kHz
+	//             615.384kHz / (12 / 3) = 153.846kHz as root UART clock
+	//             153846Hz / 16 (within UART) = 9615.384Hz ~= 9600 baud
+	// So the supported baud rates, selected by a jumper on array P?:
+	// 153846Hz / (16 * 1) = 9615.384615
+	// 153846Hz / (16 * 2) = 4807.692308
+	// 153846Hz / (16 * 4) = 2403.846154
+	// 153846Hz / (16 * 8) = 1201.923077
+	// 153846Hz / (16 * 16) = 600.9615385
+	// 153846Hz / (16 * 32) = 300.4807692
 
-	clock_device &clock(CLOCK(config, "baudclock", ((16_MHz_XTAL/2)/13)/(12/3))); // ((16MHz / 2) / 13) = 615.384KHz; 615.384Khz / (12/3) = 153.846KHz as root UART clock (153.846KHz)
+	clock_device &clock(CLOCK(config, "baudclock", ((16_MHz_XTAL/2)/13)/(12/3))); // ((16MHz / 2) / 13) = 615.384kHz; 615.384kHz / (12/3) = 153.846kHz as root UART clock (153.846kHz)
 	clock.signal_handler().set(m_uart, FUNC(i8251_device::write_txc));
 	clock.signal_handler().append(m_uart, FUNC(i8251_device::write_rxc));
 
 	/* sound hardware */
 	SPEAKER(config, "speaker").front_center();
-	// 7th order elliptic filter using an RF5609A clocked at (16Mhz/3)/11 = 484.8484...Khz, yielding a cutoff of 4.848khz
+	// 7th order elliptic filter using an RF5609A clocked at (16Mhz/3)/11 = 484.8484...kHz, yielding a cutoff of 4.848kHz
 	FILTER_BIQUAD(config, m_efilter[0]).setup(filter_biquad_device::biquad_type::LOWPASS1P1Z, 4848.4848, sqrt2/2, 1.0);
 	m_efilter[0]->add_route(ALL_OUTPUTS, "speaker", 1.0);
 	FILTER_BIQUAD(config, m_efilter[1]).setup(filter_biquad_device::biquad_type::LOWPASS, 4848.4848, sqrt2/2, 1.0);
@@ -595,7 +599,7 @@ void tsispch_state::prose2k(machine_config &config)
 	m_efilter[3]->add_route(ALL_OUTPUTS, m_efilter[2], 1.0);
 
 	// prefilter, has a cutoff at 10khz, this serves as a prefilter for preventing aliasing of the input of the RF5609
-	// as a 10Khz filter is not very useful seeing as the samplerate of the unit itself IS 10khz
+	// as a 10kHz filter is not very useful seeing as the samplerate of the unit itself IS 10khz
 	FILTER_BIQUAD(config, m_prefilter).opamp_sk_lowpass_setup(RES_K(24.3), RES_K(24.3), RES_M(999.99), RES_R(0.001), CAP_P(910), CAP_P(470)); // R36, R32, N/A, N/A, C39, C33
 	m_prefilter->add_route(ALL_OUTPUTS, m_efilter[3], 1.0);
 
@@ -683,6 +687,6 @@ ROM_END
  Drivers
 ******************************************************************************/
 
-//    YEAR  NAME      PARENT   COMPAT  MACHINE  INPUT    CLASS          INIT          COMPANY                                FULLNAME                  FLAGS
-COMP( 1987, prose2k,  0,       0,      prose2k, prose2k, tsispch_state, empty_init, "Speech Plus", "Prose 2000/2020 v3.4.1 (new HW)", MACHINE_SUPPORTS_SAVE )
-COMP( 1982, prose2ko, prose2k, 0,      prose2k, prose2k, tsispch_state, empty_init, "Telesensory Systems Inc.", "Prose 2000/2020 v1.1 (old HW)", MACHINE_SUPPORTS_SAVE )
+//    YEAR  NAME      PARENT   COMPAT  MACHINE  INPUT    CLASS          INIT          COMPANY                   FULLNAME                           FLAGS
+COMP( 1987, prose2k,  0,       0,      prose2k, prose2k, tsispch_state, empty_init, "Speech Plus",              "Prose 2000/2020 v3.4.1 (new HW)", MACHINE_SUPPORTS_SAVE )
+COMP( 1982, prose2ko, prose2k, 0,      prose2k, prose2k, tsispch_state, empty_init, "Telesensory Systems Inc.", "Prose 2000/2020 v1.1 (old HW)",   MACHINE_SUPPORTS_SAVE )

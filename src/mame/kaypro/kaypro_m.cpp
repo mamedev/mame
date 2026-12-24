@@ -44,9 +44,10 @@ void kayproii_state::kayproii_pio_system_w(u8 data)
     d1 drive B
     d0 drive A */
 
-	m_bankr->set_entry(BIT(data, 7));
-	m_bankw->set_entry(BIT(data, 7));
-	m_bank3->set_entry(BIT(data, 7));
+	if (BIT(data, 7))
+		m_bank.disable();
+	else
+		m_bank.select(0);
 
 	m_floppy = nullptr;
 	if (BIT(data, 0))
@@ -106,9 +107,10 @@ void kaypro84_state::kaypro484_system_port_w(u8 data)
     d1 drive B
     d0 drive A */
 
-	m_bankr->set_entry(BIT(data, 7));
-	m_bankw->set_entry(BIT(data, 7));
-	m_bank3->set_entry(BIT(data, 7));
+	if (BIT(data, 7))
+		m_bank.disable();
+	else
+		m_bank.select(0);
 
 	m_floppy = nullptr;
 	if (!BIT(data, 0))
@@ -219,9 +221,6 @@ void kaypro84_state::rtc_w(u8 data)
 ************************************************************/
 void kaypro_state::machine_start()
 {
-	save_pointer(NAME(m_vram), 0x1000);
-	save_pointer(NAME(m_ram),  0x4000);
-
 	save_item(NAME(m_framecnt));
 	save_item(NAME(m_centronics_busy));
 	save_item(NAME(m_cpu_halted));
@@ -263,9 +262,7 @@ void kaypro10_state::machine_start()
 
 void kaypro_state::machine_reset()
 {
-	m_bankr->set_entry(1); // point at rom
-	m_bankw->set_entry(1); // always write to ram
-	m_bank3->set_entry(1); // point at video ram
+	m_bank.disable(); // point at ROM/VRAM
 	m_system_port = 0x80;
 	m_fdc_rq = 0;
 	m_maincpu->reset();
@@ -285,11 +282,9 @@ void kaypro_state::machine_reset()
 
 QUICKLOAD_LOAD_MEMBER(kaypro_state::quickload_cb)
 {
-	m_bankr->set_entry(0);
-	m_bankw->set_entry(0);
-	m_bank3->set_entry(0);
+	m_bank.select(0);
 
-	address_space& prog_space = m_maincpu->space(AS_PROGRAM);
+	address_space &prog_space = m_maincpu->space(AS_PROGRAM);
 
 	// Avoid loading a program if CP/M-80 is not in memory
 	if ((prog_space.read_byte(0) != 0xc3) || (prog_space.read_byte(5) != 0xc3))

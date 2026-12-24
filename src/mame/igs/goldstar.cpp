@@ -303,6 +303,7 @@
 #include "nfb96.lh"
 #include "nfb96tx.lh"
 #include "pokonl97.lh"
+#include "rolling.lh"
 #include "roypok96.lh"
 #include "skill98.lh"
 #include "skillch.lh"
@@ -1014,6 +1015,7 @@ public:
 	void init_unkch4() ATTR_COLD;
 	void init_bonch() ATTR_COLD;
 	void init_boncha() ATTR_COLD;
+	void init_rolling() ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -8262,7 +8264,7 @@ static INPUT_PORTS_START( war3cb )
 	PORT_DIPSETTING( 0x02, "50000" )
 	PORT_DIPSETTING( 0x01, "70000" )
 	PORT_DIPSETTING( 0x00, "100000" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW4:4" )  // only for visual port test 
+	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW4:4" )  // only for visual port test
 	PORT_DIPNAME( 0x30, 0x30, "Reels BG Color" )         PORT_DIPLOCATION("DSW4:5,6")
 	PORT_DIPSETTING(    0x30, "Light Grey" )
 	PORT_DIPSETTING(    0x20, "Pink" )
@@ -14394,6 +14396,170 @@ static INPUT_PORTS_START( unkchx )
 INPUT_PORTS_END
 
 
+static INPUT_PORTS_START( rolling )
+/*
+  This will be placed in the game notes
+  once the game emulation gets shape
+
+  Service modes:
+
+  Girl Test: Hold "Bookkeeping Page / Girl Test" (key 0) and press Reset.
+
+  Port Test: Hold "Service" (key 9) and press Reset.
+
+  Books/Stats: Press "Payout" (key 4, IN1 0x02) + "Service" (key 9) simultaneously.
+  Press "Bookkeeping Page / Girl Test" (key 0) to cycle through the stats pages.
+  Press "Big / Stop 1" (key A) to exit the Books Mode.
+
+*/
+	PORT_START("IN0")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BET )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_COIN2 )          PORT_NAME("Coin B (Meter Only)") // patched to avoid adding credits, but counts in books
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_COIN1 )          PORT_NAME("Coin A")              // only functional coin slot
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_COIN3 )          PORT_NAME("Coin C (Meter Only)") // patched to avoid adding credits, but counts in books
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_LOW )     PORT_NAME("Small / Stop 2")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_START1 )         PORT_NAME("Start / Take")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_SLOT_STOP_ALL )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_D_UP )    PORT_NAME("Double-Up / Stop 3")
+
+	PORT_START("IN1")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )    PORT_NAME("Bookkeeping Page / Girl Test")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_CUSTOM )        PORT_READ_LINE_DEVICE_MEMBER("tickets", FUNC(ticket_dispenser_device::line_r))
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE1 )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_HIGH )    PORT_NAME("Big / Stop 1")
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("DSW1")  // stored in $d015
+	PORT_DIPNAME( 0x01, 0x01, "Double-Up Pay Rate" )    PORT_DIPLOCATION("DSW1:1")  // var RAM $d0b0
+	PORT_DIPSETTING(    0x01, "90%" )
+	PORT_DIPSETTING(    0x00, "80%" )
+	PORT_DIPNAME( 0x02, 0x00, "Double-Up Enable" )      PORT_DIPLOCATION("DSW1:2")  // var RAM $d0b1 
+	PORT_DIPSETTING(    0x02, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x04, 0x04, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW1:3")
+	PORT_DIPSETTING(    0x04, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x08, 0x08, "Double-Up Girls" )       PORT_DIPLOCATION("DSW1:4")  // var RAM $d0b3 ($6dee/$709d)
+	PORT_DIPSETTING(    0x08, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x10, 0x10, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW1:5")
+	PORT_DIPSETTING(    0x10, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x20, 0x20, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW1:6")
+	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x40, 0x40, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW1:7")
+	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x80, 0x80, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW1:8")
+	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+	PORT_START("DSW2")  // stored in $d016
+	PORT_DIPNAME( 0x0f, 0x0f, "Main Game Pay Rate" )    PORT_DIPLOCATION("DSW2:1,2,3,4")  // var RAM $d0b8, Table: $6166-$6175
+	PORT_DIPSETTING(    0x0f, "95%" )
+	PORT_DIPSETTING(    0x0e, "92%" )
+	PORT_DIPSETTING(    0x0d, "89%" )
+	PORT_DIPSETTING(    0x0c, "86%" )
+	PORT_DIPSETTING(    0x0b, "83%" )
+	PORT_DIPSETTING(    0x0a, "80%" )
+	PORT_DIPSETTING(    0x09, "77%" )
+	PORT_DIPSETTING(    0x08, "74%" )
+	PORT_DIPSETTING(    0x07, "71%" )
+	PORT_DIPSETTING(    0x06, "68%" )
+	PORT_DIPSETTING(    0x05, "65%" )
+	PORT_DIPSETTING(    0x04, "62%" )
+	PORT_DIPSETTING(    0x03, "59%" )
+	PORT_DIPSETTING(    0x02, "56%" )
+	PORT_DIPSETTING(    0x01, "53%" )
+	PORT_DIPSETTING(    0x00, "50%" )
+	PORT_DIPNAME( 0x30, 0x30, "Maximum Bet" )           PORT_DIPLOCATION("DSW2:5,6")  // var RAM $d0b9, Table: $6176-$6179
+	PORT_DIPSETTING(    0x00, "8" )
+	PORT_DIPSETTING(    0x30, "24" )
+	PORT_DIPSETTING(    0x10, "32" )
+	PORT_DIPSETTING(    0x20, "64" )
+	PORT_DIPNAME( 0x40, 0x40, "DSW2-7" )                PORT_DIPLOCATION("DSW2:7")  // var RAM $d0ba
+	PORT_DIPSETTING(    0x40, "16" )
+	PORT_DIPSETTING(    0x00, "8" )
+	PORT_DIPNAME( 0x80, 0x80, "DSW2-8" )                PORT_DIPLOCATION("DSW2:8")  // var RAM $d0bb
+	PORT_DIPSETTING(    0x80, "8/16" )  // from former switch
+	PORT_DIPSETTING(    0x00, "1" )
+
+	PORT_START("DSW3")  // stored in $d017
+	// Coinage: var RAM $d0c0, Table: $617a-$6181 (Coin C)
+	PORT_DIPNAME( 0x07, 0x00, DEF_STR( Coinage ) )      PORT_DIPLOCATION("DSW3:1,2,3")
+	PORT_DIPSETTING(    0x00, "1 Coin/5 Credits" )      PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x01, "1 Coin/10 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x02, "1 Coin/20 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x03, "1 Coin/25 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x04, "1 Coin/40 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x05, "1 Coin/50 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x06, "1 Coin/100 Credits" )    PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x07, "1 Coin/125 Credits" )    PORT_CONDITION("DSW3", 0x20, EQUALS, 0x00)
+	PORT_DIPSETTING(    0x00, "1 Coin/10 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x01, "1 Coin/20 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x02, "1 Coin/40 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x03, "1 Coin/50 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x04, "1 Coin/80 Credits" )     PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x05, "1 Coin/100 Credits" )    PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x06, "1 Coin/200 Credits" )    PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPSETTING(    0x07, "1 Coin/250 Credits" )    PORT_CONDITION("DSW3", 0x20, EQUALS, 0x20)
+	PORT_DIPNAME( 0x18, 0x00, "Minimum Bet" )           PORT_DIPLOCATION("DSW3:4,5")
+	PORT_DIPSETTING(    0x00, "8" )
+	PORT_DIPSETTING(    0x08, "8 (alt)" )
+	PORT_DIPSETTING(    0x10, "16" )
+	PORT_DIPSETTING(    0x18, "32" )
+	PORT_DIPNAME( 0x20, 0x20, "Coinage Multiplier" )    PORT_DIPLOCATION("DSW3:6")
+	PORT_DIPSETTING(    0x00, "x5" )
+	PORT_DIPSETTING(    0x20, "x10" )
+	PORT_DIPNAME( 0x40, 0x40, DEF_STR( Unknown ) )      PORT_DIPLOCATION("DSW3:7")
+	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x80, 0x80, "Credit Limit Override" ) PORT_DIPLOCATION("DSW3:8")  // overwrites $d0c8 at $a86c (100000 / 10000)
+	PORT_DIPSETTING(    0x80, "100000" )
+	PORT_DIPSETTING(    0x00, "10000" )
+
+	PORT_START("DSW4")
+	PORT_DIPNAME( 0x07, 0x07, "Credit Limit" )              PORT_DIPLOCATION("DSW4:1,2,3")
+	PORT_DIPSETTING(    0x07, "5000" )
+	PORT_DIPSETTING(    0x06, "10000" )
+	PORT_DIPSETTING(    0x05, "20000" )
+	PORT_DIPSETTING(    0x04, "30000" )
+	PORT_DIPSETTING(    0x03, "40000" )
+	PORT_DIPSETTING(    0x02, "50000" )
+	PORT_DIPSETTING(    0x01, "100000" )
+	PORT_DIPSETTING(    0x00, "Unlimited" )
+	PORT_DIPNAME( 0x08, 0x08, "Show Credit Limit" )         PORT_DIPLOCATION("DSW4:4")
+	PORT_DIPSETTING(    0x08, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+	// tables are ok, but bits seems unchecked by the code 
+	PORT_DIPNAME( 0x30, 0x30, "Double-Up Limit" )           PORT_DIPLOCATION("DSW4:5,6")
+	PORT_DIPSETTING(    0x30, "300" )
+	PORT_DIPSETTING(    0x20, "500" )
+	PORT_DIPSETTING(    0x10, "1000" )
+	PORT_DIPSETTING(    0x00, "Unlimited" )
+	PORT_DIPNAME( 0x40, 0x00, "Reel Stop" )                 PORT_DIPLOCATION("DSW4:7")
+	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+/*  loads 09 05 01 02 into $D0D5-$D0D8
+    (looks like values to trigger the bonus game)
+    Then compare $D30C/$D30D with $D0D5/$D0D6.
+	If these values are bigger, write $D081 = 1.
+	Then call $3770, that evaluate to trigger the
+	bonus mode at $3792
+*/
+	PORT_DIPNAME( 0x80, 0x80, "Bonus Game" )                PORT_DIPLOCATION("DSW4:8")
+	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+INPUT_PORTS_END
+
+
 static INPUT_PORTS_START( magoddsc )
 	PORT_START("IN0")
 	PORT_DIPNAME( 0x01, 0x01, "IN0")
@@ -18101,7 +18267,14 @@ void unkch_state::rolling(machine_config &config)
 {
 	unkch(config);
 
+	// basic machine hardware
+	NVRAM(config.replace(), "nvram", nvram_device::DEFAULT_ALL_0);
+
+	// video hardware
 	m_gfxdecode->set_info(gfx_rolling);
+
+	// payout hardware
+	TICKET_DISPENSER(config.replace(), m_ticket_dispenser, attotime::from_msec(50));
 }
 
 // Super Cherry Master bootleg hardware
@@ -18109,11 +18282,13 @@ void unkch_state::unkchx(machine_config &config)
 {
 	unkch(config);
 
+	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &unkch_state::unkchx_map);
 	m_maincpu->set_addrmap(AS_IO, &unkch_state::unkchx_portmap);
 
 	MCFG_MACHINE_START_OVERRIDE(unkch_state, unkchx)
 
+	// video hardware
 	m_gfxdecode->set_info(gfx_unkchx);
 	subdevice<screen_device>("screen")->set_screen_update(FUNC(unkch_state::screen_update_unkchx));
 }
@@ -33317,6 +33492,35 @@ ROM_START( fl7_500_gs32 )  // Serial 000000125873.
 	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
 ROM_END
 
+/*
+  Flaming 7's
+  Cyberdyne Systems.
+
+  Cyberdyne Systems 7V5.00 (CB500), 500 bonus.
+  Custom Hardware.
+
+  GS33: Rockin' Reels, Diamonds 7's, Cherry Bonus, Nevada Numbers.
+
+*/
+ROM_START( fl7_500_gs33 )  // Serial 000000125873.
+	ROM_REGION( 0x8000, "maincpu", 0 )
+	ROM_LOAD( "500-main.u22",  0x0000, 0x8000, CRC(e2c82c67) SHA1(951b0044de9b6104f51aa5a3176d0ea475415f7c) )
+
+	ROM_REGION( 0x20000, "gfx1", 0 )
+	ROM_LOAD( "27c1001.u6",  0x00000, 0x20000, CRC(00eac3c1) SHA1(1a955f8bc044e17f0885b4b126a66d7ad191e410) )
+
+	ROM_REGION( 0x8000, "gfx2", 0 )
+	ROM_LOAD( "fl7_gs33.u3",  0x0000, 0x8000, CRC(7557ae79) SHA1(e1d65979c64450cdd3b56e77a8472de87ebc3b6e) )
+
+	// Proper bipolar PROM dump
+	ROM_REGION( 0x200, "proms", 0 )
+	ROM_LOAD( "am27s29.u1", 0x0000, 0x0100, CRC(3fe7e369) SHA1(cf4ae287cb58581a4bf9e9ff1994426461fb38cc) )
+	ROM_CONTINUE(           0x0000, 0x0100)  // palette data is stored in the second half.
+
+	ROM_REGION(0x8, "fl7w4_id", 0)  // Electronic Serial. Hand built to match our ROM set
+	ROM_LOAD( "ds1994l-f5_500.bin", 0x0000, 0x0008, CRC(b34d646f) SHA1(bcd6c4475412ecb1904b6732cf44e8f6bfce9d90) )
+ROM_END
+
 
 /*
   Flaming 7's (unknown version)
@@ -36569,6 +36773,23 @@ void cmaster_state::init_cmtetrisb()
 	std::copy_n(dec.begin(), 0x8000, ROM);
 }
 
+void unkch_state::init_rolling()
+{
+	u8 *rom = memregion("maincpu")->base();
+
+	rom[0x1220] = 0xc9;  // ret (bypass NVRAM signature check that gets broken at $D000 during gameplay)
+
+	// Enabling Payout & Keyout below the Credit limit
+	rom[0x0193] = 0x5b;
+	rom[0x0419] = 0x5b;
+	rom[0x4b6b] = 0x03;
+	rom[0x01cd] = 0xc4;
+	rom[0x01d9] = 0xb8;
+	rom[0xad91] = 0x92;
+	rom[0xad9c] = 0x92;
+	rom[0x33be] = 0xc9;
+}
+
 
 } // anonymous namespace
 
@@ -36932,6 +37153,7 @@ GAME(  199?, fl7_500_gs29, fl7_50, flaming7, flaming7, wingco_state,   init_flam
 GAME(  199?, fl7_500_gs30, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS30: Prospector's Gold, Red White & Blue 7's, Cherry Bonus, Nevada Numbers)", 0 )
 GAME(  199?, fl7_500_gs31, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS31: Red Hot Ice, Red White & Blue 7's, Cherry Bonus, Nevada Numbers)",       0 )
 GAME(  199?, fl7_500_gs32, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS32: Rising Star, Trophy Bucks, Cherry Bonus, Nevada Numbers)",               0 )
+GAME(  199?, fl7_500_gs33, fl7_50, flaming7, flaming7, wingco_state,   init_flaming7,  ROT0, "Cyberdyne Systems", "Flaming 7's (500 bonus, GS33: Rockin' Reels, Diamonds 7's, Cherry Bonus, Nevada Numbers)",             0 )
 
 // special 7 sets
 GAME(  199?, special7,   0,        flam7_tw, flaming7, wingco_state,   init_special7,  ROT0, "unknown",           "Special 7 (Taiwanese Hardware, encrypted, set 1)",         0 )
@@ -37024,7 +37246,7 @@ GAMEL( 1999, unkch4,      scmaster,  unkch,    unkch4,    unkch_state,    init_u
 GAMEL( 1996, cherry96,    0,         unkchx,   unkch5,    unkch_state,    init_unkch4,    ROT0, "bootleg", "New Cherry '96 (ver 3.7, 1997/01/04, bootleg)",                0,    layout_unkchx )
 GAMEL( 1996, cherry96a,   cherry96,  unkchx,   unkch5,    unkch_state,    init_unkch4,    ROT0, "bootleg", "New Cherry '96 (ver 3.2, 1996/06/01, bootleg)",                0,    layout_unkchx )
 
-GAME(  1998, rolling,     scmaster,  rolling,  unkch4,    unkch_state,    empty_init,     ROT0, "bootleg", "Rolling",                                                      MACHINE_NOT_WORKING ) // inputs, outputs
+GAMEL( 1998, rolling,     scmaster,  rolling,  rolling,   unkch_state,    init_rolling,   ROT0, "bootleg", "Rolling",                                                      0,    layout_rolling )
 
 GAMEL( 1997, cmast97bl18, cmast97,   unkchx,   unkchx,    unkch_state,    empty_init,     ROT0, "bootleg", "Cherry Master '97 (v1.8, bootleg)",                            0,    layout_unkchx )
 GAMEL( 1997, cmast97bl16, cmast97,   unkchx,   unkchx,    unkch_state,    empty_init,     ROT0, "bootleg", "Cherry Master '97 (v1.6, bootleg)",                            0,    layout_unkchx )
