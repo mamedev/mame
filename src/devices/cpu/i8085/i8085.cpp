@@ -12,6 +12,8 @@
  *   - not sure if 8085 DSUB H flag is correct
  *   - accurate 8085 undocumented V/K flags
  *   - most of those is_8085 can probably be done better, like function overrides
+ *   - READY is incomplete: it can only add wait states to the I/O cycle of IN and
+ *     OUT, not to memory accesses (opcode and operand fetches included)
  *
  * ---------------------------------------------------------------------------
  *
@@ -310,7 +312,8 @@ void i8085a_cpu_device::device_start()
 	m_trap_im_copy = 0;
 	m_sod_state = 1; // SOD will go low at reset
 	m_in_acknowledge = false;
-	m_io_wait = false;
+	m_ready = true;
+	m_pending_io = 0;
 	m_ietemp = 0;
 
 	init_tables();
@@ -357,6 +360,7 @@ void i8085a_cpu_device::device_start()
 	save_item(NAME(m_BC.w.l));
 	save_item(NAME(m_DE.w.l));
 	save_item(NAME(m_HL.w.l));
+	save_item(NAME(m_WZ.w.l));
 	save_item(NAME(m_halt));
 	save_item(NAME(m_im));
 	save_item(NAME(m_status));
@@ -367,7 +371,8 @@ void i8085a_cpu_device::device_start()
 	save_item(NAME(m_trap_im_copy));
 	save_item(NAME(m_sod_state));
 	save_item(NAME(m_in_acknowledge));
-	save_item(NAME(m_io_wait));
+	save_item(NAME(m_ready));
+	save_item(NAME(m_pending_io));
 
 	set_icountptr(m_icount);
 }
@@ -386,7 +391,7 @@ void i8085a_cpu_device::device_reset()
 	m_after_ei = 0;
 	m_trap_pending = false;
 	m_trap_im_copy = 0;
-	m_io_wait = false;
+	m_pending_io = 0;
 	set_inte(0);
 	set_sod(0);
 }
@@ -507,6 +512,11 @@ void i8085a_cpu_device::execute_set_input(int irqline, int state)
 			m_im |= IM_I75;
 		m_irq_state[I8085_RST75_LINE] = newstate;
 	}
+
+	// READY is level triggered; while it's low the CPU waits
+	// WARNING: incomplete, wait states only work for I/O, not memory accesses
+	else if (irqline == I8085_READY_LINE)
+		m_ready = newstate;
 
 	// remaining sources are level triggered
 	else if (irqline < std::size(m_irq_state))
@@ -742,6 +752,29 @@ PAIR i8085a_cpu_device::op_pop()
 	return p;
 }
 
+// A device can defer the I/O cycle of IN or OUT, holding the CPU with READY
+// until it can answer. The instruction's cycles were counted before the
+// access, so execute_run repeats only the access, with the port in WZ.
+void i8085a_cpu_device::op_in()
+{
+	access_to_be_redone(); // discard a deferral left over from a memory access
+	u8 const data = m_io.read_byte(m_WZ.b.l);
+	if (access_to_be_redone())
+		m_pending_io = 0xdb;
+	else
+	{
+		m_pending_io = 0;
+		m_AF.b.h = data;
+	}
+}
+
+void i8085a_cpu_device::op_out()
+{
+	access_to_be_redone(); // discard a deferral left over from a memory access
+	m_io.write_byte(m_WZ.b.l, m_AF.b.h);
+	m_pending_io = access_to_be_redone() ? 0xd3 : 0;
+}
+
 // logical
 void i8085a_cpu_device::op_ora(u8 v)
 {
@@ -875,31 +908,47 @@ void i8085a_cpu_device::op_rst(u8 v)
 
 void i8085a_cpu_device::execute_run()
 {
-	bool first = true;
+	// a low READY holds the CPU in wait states
+	// TODO: this only works for I/O; a memory access can't be deferred, so it
+	// completes without waiting and the CPU stops at a later instruction
+	if (!m_ready)
+	{
+		debugger_wait_hook();
+		m_icount = 0;
+		return;
+	}
+
+	// finish a deferred IN or OUT before anything else; interrupts aren't
+	// sampled until the instruction completes
+	if (m_pending_io)
+	{
+		if (m_pending_io == 0xdb)
+			op_in();
+		else
+			op_out();
+
+		if (m_pending_io)
+			return;
+	}
+
+	// check for TRAPs before diving in (can't do others because of after_ei)
+	if (m_trap_pending || m_after_ei == 0)
+		check_for_interrupts();
+
 	do
 	{
-		// interrupts aren't sampled while an I/O access is held
-		if (!m_io_wait)
-		{
-			// check for TRAPs before diving in (can't do others because of after_ei)
-			if (first && (m_trap_pending || m_after_ei == 0))
-				check_for_interrupts();
-			first = false;
-
-			// the instruction after an EI does not take an interrupt, so
-			// we cannot check immediately; handle post-EI behavior here
-			if (m_after_ei != 0 && --m_after_ei == 0)
-				check_for_interrupts();
-		}
+		// the instruction after an EI does not take an interrupt, so
+		// we cannot check immediately; handle post-EI behavior here
+		if (m_after_ei != 0 && --m_after_ei == 0)
+			check_for_interrupts();
 
 		m_in_acknowledge = false;
-		m_io_wait = false;
 		debugger_instruction_hook(m_PC.d);
 
 		// here we go...
 		execute_one(read_op());
 
-	} while (m_icount > 0);
+	} while (m_icount > 0 && !m_pending_io);
 }
 
 void i8085a_cpu_device::execute_one(int opcode)
@@ -1493,13 +1542,7 @@ void i8085a_cpu_device::execute_one(int opcode)
 		case 0xd3: // OUT nn
 			set_status(0x10);
 			m_WZ.d = read_arg();
-			access_to_be_redone(); // discard a deferral left over from a memory access
-			m_io.write_byte(m_WZ.d, m_AF.b.h);
-			if (access_to_be_redone()) // the device wait-stated the cycle; restart
-			{
-				m_io_wait = true;
-				m_PC.w.l -= 2;
-			}
+			op_out();
 			break;
 		case 0xd4: // CNC nnnn
 			op_call(!(m_AF.b.l & CF));
@@ -1535,15 +1578,7 @@ void i8085a_cpu_device::execute_one(int opcode)
 		case 0xdb: // IN nn
 			set_status(0x42);
 			m_WZ.d = read_arg();
-			access_to_be_redone(); // discard a deferral left over from a memory access
-			m_WZ.b.l = m_io.read_byte(m_WZ.d);
-			if (access_to_be_redone()) // the device wait-stated the cycle; restart
-			{
-				m_io_wait = true;
-				m_PC.w.l -= 2;
-			}
-			else
-				m_AF.b.h = m_WZ.b.l;
+			op_in();
 			break;
 		case 0xdc: // CC nnnn
 			op_call(m_AF.b.l & CF);
