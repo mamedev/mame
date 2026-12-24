@@ -1,13 +1,15 @@
 // license:GPL-2.0+
 // copyright-holders:Peter Trauner, AJR
 /*
-  TimeTop - GameKing
+  TimeTop - GameKing / GameKing 3
 
   PeT mess@utanet.at 2015
 
   Thanks to Deathadder, Judge, Porchy, Klaus Sommer, James Brolly & Brian Provinciano
 
-  use gameking3 cartridge to get illegal cartridge scroller
+  Using a GameKing 3 cartridge with the original GameKing will show an illegal cartridge
+  scroller
+
 */
 
 #include "emu.h"
