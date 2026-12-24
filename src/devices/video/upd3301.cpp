@@ -360,7 +360,7 @@ void upd3301_device::write(offs_t offset, uint8_t data)
 					// (01) blinking underline cursor
 					// (10) not blinking solid cursor
 					// (11) blinking solid cursor
-					// NB: there must be at least 14 lines per char to make underline valid
+					// NOTE: there must be at least 14 lines per char to make underline valid
 					m_c = (data >> 5) & 0x03;
 					if (m_c != 3)
 						popmessage("cursor mode %02x", m_c);

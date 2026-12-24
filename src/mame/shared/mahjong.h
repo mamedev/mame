@@ -86,4 +86,6 @@ INPUT_PORTS_EXTERN(mahjong_matrix_2p_ff);       // adds flip flop
 INPUT_PORTS_EXTERN(mahjong_matrix_2p_bet);      // adds bet/last chance
 INPUT_PORTS_EXTERN(mahjong_matrix_2p_bet_wup);  // adds take score/double up/big/small
 
+INPUT_PORTS_EXTERN(hanaroku_matrix_2p);         // numbers, yes/no, start and bet
+
 #endif // MAME_SHARED_MAHJONG_H

@@ -82,7 +82,6 @@
 
  TODO:
  * Communication for games that support linked mode
- * IGS025 protection for Chess Challenge II
  * Emulate necessary peripherals for Extra Draw
  * I/O for remaining games
  * tshs101 has IGS3590 + NT3570F instead of Oki
@@ -91,6 +90,7 @@
 #include "emu.h"
 
 #include "igs017_igs031.h"
+#include "igs025.h"
 #include "igs027a.h"
 #include "igsmahjong.h"
 #include "pgmcrypt.h"
@@ -134,6 +134,7 @@ public:
 		m_okibank(*this, "okibank%u", 0U),
 		m_hopper(*this, "hopper"),
 		m_ticket(*this, "ticket"),
+		m_igs025(*this, "igs025"),
 		m_io_clearmem(*this, "CLEARMEM"),
 		m_io_kbd(*this, "KEY%u", 0U),
 		m_io_dsw(*this, "DSW%u", 1U),
@@ -226,6 +227,7 @@ private:
 	optional_memory_bank_array<2> m_okibank;
 	optional_device<hopper_device> m_hopper;
 	optional_device<ticket_dispenser_device> m_ticket;
+	optional_device<igs025_device> m_igs025;
 
 	required_ioport m_io_clearmem;
 	optional_ioport_array<5> m_io_kbd;
@@ -277,6 +279,7 @@ private:
 	void ccly_map(address_map &map) ATTR_COLD;
 	void tshs101_map(address_map &map) ATTR_COLD;
 	void xyxcxysj_map(address_map &map) ATTR_COLD;
+	void chessc2_map(address_map &map) ATTR_COLD;
 
 	void oki_128k_map(address_map &map) ATTR_COLD;
 };
@@ -386,6 +389,14 @@ void igs_m027_state::xyxcxysj_map(address_map &map)
 	m027_1ppi_map<true>(map);
 
 	map(0x4800'0000, 0x4800'1fff).rw("rtc", FUNC(ds1643_device::read), FUNC(ds1643_device::write)); // M48T18?
+}
+
+void igs_m027_state::chessc2_map(address_map &map)
+{
+	m027_noppi_map<true>(map);
+
+	map(0x4849'c000, 0x4849'c003).umask32(0x0000'00ff).w(m_igs025, FUNC(igs025_device::address_w));
+	map(0x4849'c000, 0x4849'c003).umask32(0x0000'ff00).rw(m_igs025, FUNC(igs025_device::data_r), FUNC(igs025_device::data_w));
 }
 
 void igs_m027_state::tshs101_map(address_map &map)
@@ -3044,7 +3055,13 @@ void igs_m027_state::chessc2(machine_config &config)
 {
 	m027_noppi<true>(config);
 
+	m_maincpu->set_addrmap(AS_PROGRAM, &igs_m027_state::chessc2_map);
 	m_maincpu->in_port().set_ioport("PLAYER");
+
+	// checked at 0x207d8 in chessc2 and at 0x1f894 in gonefsh2 (the IGS025 is searched at a few other
+	// addresses first, with a different check)
+	IGS025(config, m_igs025);
+	m_igs025->set_version(0x1009aa55);
 }
 
 void igs_m027_state::xyxcxysj(machine_config &config)
@@ -4926,12 +4943,6 @@ void igs_m027_state::init_gonefsh2()
 	zhongguo_decrypt(machine());
 	m_igs017_igs031->sdwx_gfx_decrypt();
 	m_igs017_igs031->tarzan_decrypt_sprites(0, 0);
-
-	// HACK: bypass IGS025 'version' check
-	m_external_rom[0x1f894/4] ^= 0x00000100;
-	// HACK: bypass external ROM checksum
-	u32 *ROM2 = &memregion("maincpu")->as_u32();
-	ROM2[(0x168/4)] ^= 0x10000000;
 }
 
 void igs_m027_state::init_zhongguo()
@@ -5033,12 +5044,6 @@ void igs_m027_state::init_chessc2()
 	chessc2_decrypt(machine());
 	m_igs017_igs031->sdwx_gfx_decrypt();
 	m_igs017_igs031->tarzan_decrypt_sprites(0, 0);
-
-	// HACK: bypass IGS025 'version' check
-	m_external_rom[0x207d8/4] ^= 0x00000100;
-	// HACK: bypass external ROM checksum
-	u32 *ROM2 = &memregion("maincpu")->as_u32();
-	ROM2[(0x168/4)] ^= 0x10000000;
 }
 
 void igs_m027_state::init_tct2p()
@@ -5186,8 +5191,8 @@ GAME(  2004, xyxcxysj,      0,        xyxcxysj,     xyxcxysj,      igs_m027_stat
 // this has a 2nd 8255
 GAME(  2001, extradrw,      0,        extradrw,     extradrw,      igs_m027_state, init_extradrw, ROT0, "IGS", "Extra Draw (V100VE)", MACHINE_NOT_WORKING ) // interrupt acknowledgement and peripherals
 // these have an IGS025 protection device instead of the 8255
-GAME(  2002, chessc2,       0,        chessc2,      gonefsh,       igs_m027_state, init_chessc2,  ROT0, "IGS", "Chess Challenge II (ver. 1445A)", MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
-GAME(  2002, gonefsh2,      0,        chessc2,      gonefsh,       igs_m027_state, init_gonefsh2, ROT0, "IGS", "Gone Fishing 2 (ver. 1445A)", MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME(  2002, chessc2,       0,        chessc2,      gonefsh,       igs_m027_state, init_chessc2,  ROT0, "IGS", "Chess Challenge II (ver. 1445A)", MACHINE_NOT_WORKING )
+GAME(  2002, gonefsh2,      0,        chessc2,      gonefsh,       igs_m027_state, init_gonefsh2, ROT0, "IGS", "Gone Fishing 2 (ver. 1445A)", MACHINE_NOT_WORKING )
 
 // these can select between two different games via DIP switch (currently unemulated feature)
 GAME(  2007, cjddzs,        0,        cjddz,        cjddz,         igs_m027_state, init_cjddzs,   ROT0, "bootleg (WDF)", "Chaoji Dou Dizhu (V219CN) / Chaoji Dou Dizhu Jianan Ban (V302CN)", MACHINE_NOT_WORKING )

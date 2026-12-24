@@ -140,7 +140,7 @@ ROM sockets:  UA3   2K or 4K character
     - 8296
         - PLA dumps
         - Malvern Particle Sizer OEM variant
-	- The original PET 2001 board's screen "snow", when the CPU writes during display, is not emulated.
+    - The original PET 2001 board's screen "snow", when the CPU writes during display, is not emulated.
 
 */
 

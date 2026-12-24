@@ -3010,10 +3010,22 @@ ROM_END
 
 ROM_START( quizvadr )
 	ROM_REGION( 0x10000, "audiocpu", 0 )
-	ROM_LOAD( "q6809.bin", 0x08000, 0x8000, CRC(a74dff10) SHA1(87578694a022dc3d7ade9cc76d387c1ae5fc74d9) )
+	ROM_LOAD( "9570371a_qvader.256", 0x08000, 0x08000, CRC(4c729943) SHA1(ab4e0fb6cfc66540ea1e9e36eebdf85f65c5fd2a) )
 
-	ROM_REGION( 0x10000, "altrevs", 0 )
-	ROM_LOAD( "qvadrint", 0x08000, 0x08000, CRC(4c729943) SHA1(ab4e0fb6cfc66540ea1e9e36eebdf85f65c5fd2a) )
+	ROM_REGION( 0x200000, "user1", 0 )
+	ROM_LOAD( "93000301_qvader.rom0", 0x000000, 0x80000, CRC(13f15e1a) SHA1(56628f02df0e14175ec2bafdfe71dcb21a068e28) )
+	ROM_LOAD( "93000302_qvader.rom1", 0x080000, 0x80000, CRC(90a47558) SHA1(d2e70bd9b450c2ad9b59b12e5034cc5d0908dc86) )
+	ROM_LOAD( "93000303_qvader.rom2", 0x100000, 0x80000, CRC(75f609bf) SHA1(5e610cd1cbb9554d64f4b44670eced75c3aabcbb) )
+	ROM_LOAD( "93000304_qvader.rom3", 0x180000, 0x80000, CRC(bcb1244b) SHA1(ee63e3ca187edc4a8da1c666f8377601fc594309) )
+
+	ROM_REGION( 0x20000, "upd", 0 )
+	ROM_LOAD( "185_snd2_qvader.ic7", 0x00000, 0x10000, CRC(e36eccc2) SHA1(cfd8ca4c71528ea4e229074016240681b6de37cd) )
+	ROM_LOAD( "184_snd1_qvader.ic8", 0x10000, 0x10000, CRC(aac058e8) SHA1(39e59ad9524130fc3bd8d46e1aa78bc4daf04e39) )
+ROM_END
+
+ROM_START( quizvadra )
+	ROM_REGION( 0x10000, "audiocpu", 0 )
+	ROM_LOAD( "q6809.bin", 0x08000, 0x8000, CRC(a74dff10) SHA1(87578694a022dc3d7ade9cc76d387c1ae5fc74d9) )
 
 	ROM_REGION( 0x200000, "user1", 0 )
 	ROM_LOAD( "5947011r.0", 0x000000, 0x80000, CRC(cac43c97) SHA1(3af529cd0f8ec57dd3596f5bca7b9c74cff171e4) )
@@ -3115,7 +3127,7 @@ ROM_START( brainbox2 )
 ROM_END
 
 
-} // Anonymous namespace
+} // anonymous namespace
 
 
 GAME( 1989, inquiztr,    0,          bfcobra,          bfcobra,   bfcobra_state, init_bfcobra, ROT0, "BFM",      "Inquizitor (V1.2)",                       MACHINE_NOT_WORKING )
@@ -3124,7 +3136,8 @@ GAME( 1989, inquiztr11,  inquiztr,   bfcobra,          bfcobra,   bfcobra_state,
 GAME( 1990, escounts,    0,          bfcobra,          bfcobra,   bfcobra_state, init_bfcobra, ROT0, "BFM",      "Every Second Counts (39-360-053)",        MACHINE_IMPERFECT_GRAPHICS )
 GAME( 1991, trebltop,    0,          bfcobra,          bfcobra,   bfcobra_state, init_bfcobra, ROT0, "BFM",      "Treble Top (39-360-070)",                 MACHINE_IMPERFECT_GRAPHICS )
 GAME( 1991, beeline,     0,          bfcobra,          bfcobra,   bfcobra_state, init_bfcobra, ROT0, "BFM",      "Beeline (39-360-075)",                    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS )
-GAME( 1991, quizvadr,    0,          bfcobra,          bfcobra,   bfcobra_state, init_bfcobra, ROT0, "BFM",      "Quizvaders (39-360-078)",                 MACHINE_IMPERFECT_GRAPHICS )
+GAME( 1991, quizvadr,    0,          bfcobra,          bfcobra,   bfcobra_state, init_bfcobra, ROT0, "BFM",      "Quizvaders (39-360-079)",                 MACHINE_IMPERFECT_GRAPHICS )
+GAME( 1991, quizvadra,   quizvadr,   bfcobra,          bfcobra,   bfcobra_state, init_bfcobra, ROT0, "BFM",      "Quizvaders (39-360-078)",                 MACHINE_IMPERFECT_GRAPHICS )
 GAME( 1992, qos,         0,          bfcobra,          bfcobra,   bfcobra_state, init_bfcobra, ROT0, "BFM",      "A Question of Sport (set 1, 39-960-107)", MACHINE_IMPERFECT_GRAPHICS )
 GAME( 1992, qosa,        qos,        bfcobra,          bfcobra,   bfcobra_state, init_bfcobra, ROT0, "BFM",      "A Question of Sport (set 2, 39-960-099)", MACHINE_IMPERFECT_GRAPHICS )
 GAME( 1992, qosb,        qos,        bfcobra,          bfcobra,   bfcobra_state, init_bfcobra, ROT0, "BFM",      "A Question of Sport (set 3, 39-960-089)", MACHINE_IMPERFECT_GRAPHICS )

@@ -14,7 +14,9 @@ Paradise / Western Digital (S)VGA chipsets
 - WD90C24A-ZZ / WD90C24A2-ZZ / WD90C26A (cfr. video/wd90c26.cpp)
 
 TODO:
-- WD9710-MZ (PCI + MPEG-1, a.k.a. Pipeline 9710 / 9712, to be added in specific sub-file as well)
+- WD9710-MZ (PCI + MPEG-1, a.k.a. Pipeline 9710 / 9712, to be added in specific sub-file as well,
+  has a wide list of incompatibilities with previous arch, cfr. page 122)
+- banking in both unchained and chain-4;
 
 - 'C31A difference compared to 'C31 (just "reserved" PR35?);
 - Emulate new features of 'C31 & 'C33;
@@ -69,18 +71,17 @@ void pvga1a_vga_device::device_start()
 	svga_device::device_start();
 	zero();
 
-	// Avoid an infinite loop when displaying.  0 is not possible anyway.
 	vga.crtc.maximum_scan_line = 1;
 
-	// copy over interfaces
-	vga.svga_intf.vram_size = 1*1024*1024;
-	//vga.memory = std::make_unique<uint8_t []>(vga.svga_intf.vram_size);
+	save_item(NAME(m_pr0a));
+	save_item(NAME(m_pr0b));
 }
 
 void pvga1a_vga_device::device_reset()
 {
 	svga_device::device_reset();
 
+	m_pr0a = m_pr0b = 0;
 	m_memory_size = 0;
 	m_video_control = 0; // Really &= 0x8; at POR according to docs
 	m_video_select = 0;
@@ -92,17 +93,23 @@ void pvga1a_vga_device::device_reset()
 uint8_t pvga1a_vga_device::mem_r(offs_t offset)
 {
 	if (svga.rgb8_en)
-		return svga_device::mem_linear_r(offset + (svga.bank_w * 0x1000));
+	{
+		const u16 bank = BIT(m_memory_size, 3) && !BIT(offset, 15) ? m_pr0b : m_pr0a;
+		//const u32 mask = BIT(m_memory_size, 3) ? 0x7fff : 0xffff;
+		return svga_device::mem_linear_r((offset & 0x7fff) + (bank * 0x1000));
+	}
 	return svga_device::mem_r(offset);
 }
 
 void pvga1a_vga_device::mem_w(offs_t offset, uint8_t data)
 {
-	// TODO: Address Offset B, not extensively tested
+	// TODO: way more complex than this
 	// Should also enable thru bits 5-4 of PR1 but instead SW seems to use 7-6!?
 	if (svga.rgb8_en)
 	{
-		svga_device::mem_linear_w(offset + (svga.bank_w * 0x1000), data);
+		const u16 bank = BIT(m_memory_size, 3) && !BIT(offset, 15) ? m_pr0b : m_pr0a;
+		//const u32 mask = BIT(m_memory_size, 3) ? 0x7fff : 0xffff;
+		svga_device::mem_linear_w((offset & 0x7fff) + (bank * 0x1000), data);
 		return;
 	}
 	svga_device::mem_w(offset, data);
@@ -151,11 +158,11 @@ u8 pvga1a_vga_device::address_offset_r(offs_t offset)
 	if (!offset)
 	{
 		LOGBANK("PR0A read Address Offset A\n");
-		return svga.bank_w & 0xff;
+		return m_pr0a;
 	}
-	// Address Offset B, TBD
+	// Address Offset B
 	LOGBANK("PR0A read Address Offset B\n");
-	return 0;
+	return m_pr0b;
 }
 
 void pvga1a_vga_device::address_offset_w(offs_t offset, u8 data)
@@ -163,12 +170,14 @@ void pvga1a_vga_device::address_offset_w(offs_t offset, u8 data)
 	if (!offset)
 	{
 		LOG("PR0A write Address Offset A %02x\n", data);
-		svga.bank_w = data & 0xff;
+		m_pr0a &= ~0xff;
+		m_pr0a |= data & 0xff;
 	}
 	else
 	{
 		LOG("PR0B write Address Offset B %02x\n", data);
-		// ...
+		m_pr0a &= ~0xff;
+		m_pr0b |= data & 0xff;
 	}
 }
 
@@ -408,18 +417,16 @@ void wd90c00_vga_device::recompute_params()
 {
 	u8 xtal_select = (vga.miscellaneous_output & 0x0c) >> 2;
 	int xtal;
-	// TODO: wd90c11a VTB disables video select bit 1 for 1024x768 mode (with interlace mode = false)
-	// Uses VCLK1, without the bump will select 26.43 Hz as refresh rate
-	const u8 multiplier = BIT(m_video_select, 1) ? 1 : 2;
+	// TODO: PR2 video select bit 1 locks internal video clock for any non-WD9710 targets
 
 	//printf("%d %d %02x\n", m_interlace_mode, xtal_select, m_video_select);
 
 	switch(xtal_select & 3)
 	{
 		// VCLK0
-		case 0: xtal = XTAL(25'174'800).value() * multiplier; break;
+		case 0: xtal = XTAL(25'174'800).value(); break;
 		// VCLK1
-		case 1: xtal = XTAL(28'636'363).value() * multiplier; break;
+		case 1: xtal = XTAL(28'636'363).value(); break;
 		// VCLK2, selected in 800x600 modes
 		case 2:
 		// TODO: wd90c30 selects this for 1024x768 interlace mode
@@ -656,7 +663,6 @@ void wd90c11a_vga_device::sequencer_data_w(offs_t offset, u8 data)
 	const u8 seq_index = vga.sequencer.index & (m_ext_seq_unlock ? 0xff : 0x07);
 	vga.sequencer.data[seq_index] = data;
 	space(SEQ_REG).write_byte(seq_index, data);
-	recompute_params();
 }
 
 /*
@@ -740,20 +746,22 @@ void wd90c30_vga_device::crtc_map(address_map &map)
 void wd90c30_vga_device::sequencer_map(address_map &map)
 {
 	wd90c11a_vga_device::sequencer_map(map);
+#if 0
 	// handled by svga_device under the hood
-//	map(0x04, 0x04).lrw8(
-//		NAME([this] (offs_t offset) {
-//			return vga.sequencer.data[0x04];
-//		}),
-//		NAME([this] (offs_t offset, u8 data) {
-//			LOG("Memory Mode: %02x\n", data);
-//			vga.sequencer.data[0x04] = data;
-//			//svga.ignore_chain4 = BIT(data, 3);
-//		})
-//	);
-//  m_ext_seq_view[1](0x13, 0x13) PR33 DRAM Timing and zero Wait State Control
-//  m_ext_seq_view[1](0x14, 0x14) PR34 Video Memory Mapping
-//  m_ext_seq_view[1](0x15, 0x15) PR35 USR0, USR1 Output Select, <reserved> on 'C31A
+	map(0x04, 0x04).lrw8(
+		NAME([this] (offs_t offset) {
+			return vga.sequencer.data[0x04];
+		}),
+		NAME([this] (offs_t offset, u8 data) {
+			LOG("Memory Mode: %02x\n", data);
+			vga.sequencer.data[0x04] = data;
+			//svga.ignore_chain4 = BIT(data, 3);
+		})
+	);
+#endif
+//  m_ext_seq_view[1](0x13, 0x13) // PR33 DRAM Timing and zero Wait State Control
+	m_ext_seq_view[1](0x14, 0x14).rw(FUNC(wd90c30_vga_device::video_memory_mapping_r), FUNC(wd90c30_vga_device::video_memory_mapping_w));
+//  m_ext_seq_view[1](0x15, 0x15) // PR35 USR0, USR1 Output Select, <reserved> on 'C31A
 }
 
 /*
@@ -795,6 +803,23 @@ void wd90c30_vga_device::vert_timing_overflow_w(offs_t offset, u8 data)
 	m_pr18 &= ~0xf0;
 	m_pr18 |= data & 0xf0;
 	recompute_params();
+}
+
+/*
+ * [0x14] PR34 Video Memory Mapping
+ * x--- ---- ('C33 only) PR0(B) bit 8
+ * -x-- ---- ('C33 only) PR0(A) bit 8
+ * ---- xxxx Video Memory Mapping
+ */
+u8 wd90c30_vga_device::video_memory_mapping_r()
+{
+	return m_pr34;
+}
+
+void wd90c30_vga_device::video_memory_mapping_w(offs_t offset, u8 data)
+{
+	LOG("PR34: Video Memory Mapping %02x\n", data);
+	m_pr34 = data;
 }
 
 u16 wd90c30_vga_device::line_compare_mask()
@@ -990,6 +1015,15 @@ u8 wd90c33_vga_device::id_r(offs_t offset)
 {
 	const std::string id_string = "WD90C33";
 	return id_string[offset];
+}
+
+void wd90c33_vga_device::video_memory_mapping_w(offs_t offset, u8 data)
+{
+	m_pr0a &= 0xff;
+	m_pr0a |= BIT(data, 6) << 8;
+	m_pr0b &= 0xff;
+	m_pr0b |= BIT(data, 7) << 8;
+	wd90c31_vga_device::video_memory_mapping_w(offset, data);
 }
 
 void wd90c33_vga_device::ext_io_map(address_map &map)

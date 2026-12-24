@@ -25,12 +25,16 @@ Year  Game                CPU         Sound            Custom                   
 2001  Queen Bee           H8/3044**   SS9804           SS9601, SS9802, SS9803            HM86171 RAMDAC, Battery
 2001  Humlan's Lyckohjul  H8/3044**   SS9804           SS9601, SS9802, SS9803            HM86171 RAMDAC, Battery
 2002  X-Reel              H8/3044**   SS9904           SS9601, SS9802, SS9803            HM86171 RAMDAC, Battery
+2002  Sport Challenge     H8/3044***  SS9804           SS9601?, SS9802, SS9803           SG003, Battery
 2002  Super Queen Bee     H8/3044**   ?                ?                                 ?
+2006  Wild Eagle          H8/3044**** SS9804           SS9601?, SS9802, SS9803           SG003, Battery
+2006  Wild Wild West USA  H8/3044**** SS9804           SS9601?, SS9802, SS9803           SG003, Battery
 2006  X-Plan              AM188-EM    M6295            SS9601, SS9802, SS9803            HM86171 RAMDAC, Battery
 ----------------------------------------------------------------------------------------------------------------
 *   SS9600
 **  SS9689 6433044A22F
 *** SP006  6433044A65F
+**** SP002 6433044A63F
 
 All other large QFPs are gate arrays. Die labels below:
 - SS9601: (M) NEC, 65650-302
@@ -48,7 +52,10 @@ TODO:
 - xtrain: it runs faster than a video from the real thing. It doesn't use vblank irqs (but reads the vblank bit).
 - mtrain: implement hopper.
 - xplan: starts with 4 credits, no controls to move the aircraft
-- which PCBs have the newer SP006 H8 instead of SS9689? is it the ones with a SG 003?
+- H8 internal ROM revisions aren't tied to the SG 003: sportchl has an SP006, wildeagl and wwwest have an SP002, all on SG 003 PCBs.
+  The internal ROM checks a CRC-16 of the program ROM at boot with a revision specific polynomial (SS9689: 0x8007, SS2000: 0x1122,
+  SP002: 0x8778, SP006: 0x8007 or 0xf96e), so sets with an unreadable H8 marking use the internal ROM matching their polynomial.
+  How the SP006 selects which of its two tables to use is unknown.
 
 Protection seems to work the same way on every game in this driver, using a bitbanged Dallas 1-Wire EEPROM. First a Read ROM
 command is issued, and only the first 8 bits returned are examined to determine whether they match the expected device code (0x14).
@@ -103,26 +110,28 @@ class subsino2_state : public driver_device
 public:
 	subsino2_state(const machine_config &mconfig, device_type type, const char *tag)
 		: driver_device(mconfig, type, tag)
+		, m_hopper(*this, "hopper")
+		, m_leds(*this, "led%u", 0U)
 		, m_maincpu(*this, "maincpu")
 		, m_oki(*this, "oki")
 		, m_sound(*this, "ss9x04")
 		, m_gfxdecode(*this, "gfxdecode")
 		, m_screen(*this, "screen")
 		, m_palette(*this, "palette")
-		, m_hopper(*this, "hopper")
 		, m_ticket(*this, "ticket")
 		, m_eeprom(*this, "eeprom")
 		, m_keyb(*this, "KEYB_%u", 0U)
 		, m_dsw(*this, "DSW%u", 1U)
-		, m_leds(*this, "led%u", 0U)
 	{ }
 
 	void bishjan(machine_config &config) ATTR_COLD;
 	void xiaoao(machine_config &config) ATTR_COLD;
 	void saklove(machine_config &config) ATTR_COLD;
 	void mtrain(machine_config &config) ATTR_COLD;
+	void strain(machine_config &config) ATTR_COLD;
 	void tbonusal(machine_config &config) ATTR_COLD;
 	void humlan(machine_config &config) ATTR_COLD;
+	void skillgam(machine_config &config) ATTR_COLD;
 	void queenbn(machine_config &config) ATTR_COLD;
 	void new2001(machine_config &config) ATTR_COLD;
 	void expcard(machine_config &config) ATTR_COLD;
@@ -132,12 +141,13 @@ public:
 	void jgaoshou(machine_config &config) ATTR_COLD;
 	void trea2000(machine_config &config) ATTR_COLD;
 
-	void init_wtrnymph() ATTR_COLD;
-	void init_mtrain() ATTR_COLD;
-	void init_tbonusal() ATTR_COLD;
+	void init_strain() ATTR_COLD;
 
 protected:
 	virtual void video_start() override ATTR_COLD;
+
+	optional_device<ticket_dispenser_device> m_hopper;
+	output_finder<9> m_leds;
 
 private:
 	enum vram_t
@@ -234,6 +244,7 @@ private:
 	void mtrain_io(address_map &map) ATTR_COLD;
 	void mtrain_base_map(address_map &map) ATTR_COLD;
 	void mtrain_map(address_map &map) ATTR_COLD;
+	void strain_map(address_map &map) ATTR_COLD;
 	void tbonusal_map(address_map &map) ATTR_COLD;
 	void new2001_map(address_map &map) ATTR_COLD;
 	void ramdac_map(address_map &map) ATTR_COLD;
@@ -260,14 +271,29 @@ private:
 	required_device<gfxdecode_device> m_gfxdecode;
 	required_device<screen_device> m_screen;
 	required_device<palette_device> m_palette;
-	optional_device<ticket_dispenser_device> m_hopper;
 	optional_device<ticket_dispenser_device> m_ticket;
 	required_device<ds2430a_device> m_eeprom;
 	optional_ioport_array<5> m_keyb;
 	optional_ioport_array<4> m_dsw;
-	output_finder<9> m_leds;
 
 	inline void ss9601_get_tile_info(layer_t *l, tile_data &tileinfo, tilemap_memory_index tile_index);
+};
+
+class subsino2_meter_state : public subsino2_state
+{
+public:
+	using subsino2_state::subsino2_state;
+
+	void wildeagl(machine_config &config) ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
+
+private:
+	void output1_w(uint8_t data);
+
+	uint8_t m_meters = 0;
 };
 
 
@@ -1078,6 +1104,37 @@ void subsino2_state::humlan_output1_w(uint8_t data)
 	machine().bookkeeping().coin_counter_w(0, data & 0x02); // coin in
 }
 
+void subsino2_meter_state::machine_start()
+{
+	subsino2_state::machine_start();
+
+	save_item(NAME(m_meters));
+}
+
+void subsino2_meter_state::machine_reset()
+{
+	subsino2_state::machine_reset();
+
+	m_meters = 0;
+}
+
+void subsino2_meter_state::output1_w(uint8_t data)
+{
+	m_leds[1] = BIT(data, 7); // take
+	m_leds[0] = BIT(data, 6); // start
+	m_hopper->motor_w(BIT(data, 0)); // shared motor for both payout methods
+
+	// The timer clears each meter line when it removes a queued pulse. A concurrent
+	// lamp update can restore a stale high bit in battery RAM, even across a reset.
+	// Count pulses on release to avoid counting the restored level a second time.
+	uint8_t const released = m_meters & ~data;
+	m_meters = data & 0x36;
+	machine().bookkeeping().coin_counter_w(0, BIT(released, 1)); // coin in
+	machine().bookkeeping().coin_counter_w(1, BIT(released, 2)); // key in
+	machine().bookkeeping().coin_counter_w(2, BIT(released, 4)); // coin out
+	machine().bookkeeping().coin_counter_w(3, BIT(released, 5)); // ticket / key out
+}
+
 /***************************************************************************
                        Express Card / Top Card
 ***************************************************************************/
@@ -1205,8 +1262,7 @@ void subsino2_state::mtrain_tilesize_w(uint8_t data)
 
 void subsino2_state::mtrain_base_map(address_map &map)
 {
-	map(0x06000, 0x0d7ff).rom().region("program", 0x8100);
-
+	map(0x06000, 0x0d7ff).ram();
 	map(0x0d800, 0x0dfff).ram().share("nvram");   // battery
 
 	map(0x0e000, 0x0efff).w(FUNC(subsino2_state::mtrain_videoram_w));
@@ -1223,7 +1279,7 @@ void subsino2_state::mtrain_base_map(address_map &map)
 	map(0x0f162, 0x0f162).w("ramdac", FUNC(ramdac_device::mask_w));
 	map(0x0f168, 0x0f168).w(FUNC(subsino2_state::mtrain_tilesize_w));
 
-	map(0x10000, 0x180ff).rom().region("program", 0);
+	map(0x10000, 0x1ffff).rom().region("program", 0);
 }
 
 void subsino2_state::mtrain_map(address_map &map)
@@ -1236,6 +1292,30 @@ void subsino2_state::tbonusal_map(address_map &map)
 {
 	mtrain_base_map(map);
 	map(0x0f166, 0x0f167).w("ymsnd", FUNC(ym3812_device::write));
+}
+
+void subsino2_state::strain_map(address_map &map) // until internal ROM is dumped
+{
+	map(0x06000, 0x0d7ff).rom().region("program", 0x8100);
+
+	map(0x0d800, 0x0dfff).ram().share("nvram");   // battery
+
+	map(0x0e000, 0x0efff).w(FUNC(subsino2_state::mtrain_videoram_w));
+
+	map(0x0f11f, 0x0f11f).w(FUNC(subsino2_state::ss9601_disable_w));
+	map(0x0f120, 0x0f125).w(FUNC(subsino2_state::ss9601_scroll_w));
+
+	map(0x0f12f, 0x0f12f).w(FUNC(subsino2_state::ss9601_byte_lo_w));
+
+	map(0x0f140, 0x0f15f).rw("io", FUNC(ss9602_device::read), FUNC(ss9602_device::write));
+
+	map(0x0f160, 0x0f160).w("ramdac", FUNC(ramdac_device::index_w));
+	map(0x0f161, 0x0f161).w("ramdac", FUNC(ramdac_device::pal_w));
+	map(0x0f162, 0x0f162).w("ramdac", FUNC(ramdac_device::mask_w));
+	map(0x0f164, 0x0f164).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write));
+	map(0x0f168, 0x0f168).w(FUNC(subsino2_state::mtrain_tilesize_w));
+
+	map(0x10000, 0x180ff).rom().region("program", 0);
 }
 
 void subsino2_state::mtrain_io(address_map &map)
@@ -1654,6 +1734,52 @@ static INPUT_PORTS_START( humlan )
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_POKER_HOLD3   ) PORT_NAME("Hold 3 / Small")
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_BET    )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_COIN1         ) PORT_IMPULSE(1)
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( wildeagl )
+	PORT_INCLUDE( humlan )
+
+	PORT_MODIFY("IN-A")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // ticket sensor
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_OTHER ) PORT_NAME("Ticket Out") PORT_CODE(KEYCODE_T)
+
+	PORT_MODIFY("IN-B")
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
+
+	PORT_MODIFY("IN-C")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // hopper sensor
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( sportchl )
+	PORT_INCLUDE( wildeagl )
+
+	PORT_MODIFY("IN-A")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_POKER_HOLD4 ) PORT_NAME("Hold 4 / Small")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_POKER_HOLD1 ) PORT_NAME("Hold 1 / Bet")
+
+	PORT_MODIFY("IN-B")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_POKER_HOLD2 ) PORT_NAME("Hold 2 / Take")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_POKER_HOLD3 ) PORT_NAME("Hold 3 / Double Up")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_POKER_HOLD5 ) PORT_NAME("Hold 5 / Big")
+
+	PORT_MODIFY("IN-C")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_MEMORY_RESET )
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( wwwest )
+	PORT_INCLUDE( wildeagl )
+
+	PORT_MODIFY("IN-A")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SLOT_STOP2 ) PORT_NAME("Stop 2 / Small")
+
+	PORT_MODIFY("IN-B")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SLOT_STOP3 ) PORT_NAME("Stop 3 / Hold 1 / Take")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_SLOT_STOP1 ) PORT_NAME("Stop 1 / Double Up / Help")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_SLOT_STOP_ALL ) PORT_NAME("Stop All / Hold 2 / Big")
+
+	PORT_MODIFY("IN-C")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_MEMORY_RESET )
 INPUT_PORTS_END
 
 /***************************************************************************
@@ -2948,6 +3074,25 @@ void subsino2_state::queenbn(machine_config &config)
 	m_sound->set_clock(48.94_MHz_XTAL);
 }
 
+void subsino2_state::skillgam(machine_config &config)
+{
+	humlan(config);
+
+	m_screen->set_size(640, 256);
+	m_screen->set_visarea(0, 640-1, 0, 256-16-1);
+}
+
+void subsino2_meter_state::wildeagl(machine_config &config)
+{
+	skillgam(config); // 640 x 240, clocks unverified
+
+	ss9802_device &io(*subdevice<ss9802_device>("io"));
+	io.out_port_callback<9>().set(FUNC(subsino2_meter_state::output1_w));
+
+	// Both payout modes drive the same motor. Timing and physical meter response are unverified.
+	HOPPER(config.replace(), m_hopper, attotime::from_msec(100));
+}
+
 /***************************************************************************
                                 Magic Train
 ***************************************************************************/
@@ -2996,6 +3141,13 @@ void subsino2_state::mtrain(machine_config &config)
 
 	OKIM6295(config, m_oki, XTAL(8'467'200) / 8, okim6295_device::PIN7_HIGH);    // probably
 	m_oki->add_route(ALL_OUTPUTS, "mono", 1.0);
+}
+
+void subsino2_state::strain(machine_config &config)
+{
+	mtrain(config);
+
+	m_maincpu->set_addrmap(AS_PROGRAM, &subsino2_state::strain_map);
 }
 
 void subsino2_state::tbonusal(machine_config &config)
@@ -3441,10 +3593,7 @@ ROM_END
 
 ROM_START( queenbee124a )
 	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
-	// the H8 on this PCB is marked "SUBSINO SS2000 / 6433044A54F" and its internal ROM hasn't been
-	// dumped: the CRC-16 table at 0x100e is built with a different polynomial there, so the external ROM checksum check at
-	// 0x000344 fails and the game hangs. bp 340,1,{ER6=00082e1e;g} bypasses it for now.
-	ROM_LOAD( "ss9689_6433044a22f.u16",        0x000000, 0x008000, BAD_DUMP CRC(ece09075) SHA1(a8bc3aa44f30a6f919f4151c6093fb52e5da2f40) )
+	ROM_LOAD( "ss2000_6433044a54f.u16",        0x000000, 0x008000, CRC(9d84197c) SHA1(5a9c1e3163861c5190ebdbd88624bc54ff329d48) )
 	ROM_LOAD( "queen_bee_c2_alpha1_v124a.u21", 0x080000, 0x040000, CRC(d771d5b0) SHA1(a5dc0b05f612e05e151ea3041440e9b53f813058) )
 	ROM_FILL(                                  0x0c0000, 0x040000, 0xff )
 
@@ -3590,6 +3739,28 @@ ROM_START( xreel )
 
 	ROM_REGION( 0x28, "eeprom", 0 )
 	ROM_LOAD( "ds2430a.q3", 0x00, 0x28, CRC(39bbd2c5) SHA1(52eb2fa124e176650015389e7b04eddc49ce6e8e) )
+ROM_END
+
+// Subsino PCB, ECM labels. The title screen credits ECM Inc.
+// The CPU is marked SP006. The internal ROM comes from Skill Games.
+ROM_START( sportchl )
+	ROM_REGION( 0x100000, "maincpu", ROMREGION_ERASE00 ) // H8/3044
+	ROM_LOAD( "sp006_6433044a65f.u16",        0x000000, 0x008000, CRC(a886bd50) SHA1(9f3db0b77e68d46f44a9b7d7441d2869a1e29b4d) )
+	ROM_LOAD( "sport_challen_ecm_1_v108.u21", 0x080000, 0x040000, CRC(816f8f52) SHA1(c2660e62f3bc3eb5b3f7e1b150c5a9d38bc974bd) )
+	ROM_RELOAD(                               0x0c0000, 0x040000 )
+
+	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_LOAD32_BYTE( "sport_challen_ecm_3_v102.u25", 0x00000, 0x40000, CRC(4349b700) SHA1(43f435e50c6d036f11ae0d5e2dfbc737d529e529) )
+	ROM_LOAD32_BYTE( "sport_challen_ecm_4_v102.u26", 0x00002, 0x40000, CRC(cb4f1fc3) SHA1(3d670a1d33f2091d2d7281b95a3404b115d5af6d) )
+	ROM_LOAD32_BYTE( "sport_challen_ecm_5_v102.u27", 0x00001, 0x40000, CRC(e3ab61f6) SHA1(23ad50f18c6c54ae5ebc02ee7076b0265bd73e16) )
+	ROM_LOAD32_BYTE( "sport_challen_ecm_6_v102.u28", 0x00003, 0x40000, CRC(e375a0ca) SHA1(4176d3fe8d22dc7170727753935b4b6a806fb827) )
+
+	ROM_REGION( 0x80000, "ss9x04", 0 ) // SS9804
+	ROM_LOAD( "sport_challen_ecm_2_v101.u10", 0x00000, 0x80000, CRC(72a5c7a3) SHA1(e43bd89ebcd62fde186bd0f7b913d0b27be9522e) )
+
+	// Handcrafted for V108 using game ID 0x59 and a fictitious serial number. Socket unconfirmed.
+	ROM_REGION( 0x28, "eeprom", 0 )
+	ROM_LOAD( "ds2430.u3", 0x00, 0x28, BAD_DUMP CRC(f1730647) SHA1(d89cd1ee325083f4b2c20e8e9e9fb22cd24d031c) )
 ROM_END
 
 
@@ -3775,7 +3946,7 @@ ROM_END
 
 ROM_START( mtrain )
 	ROM_REGION( 0x4000, "maincpu", 0 )
-	HD647180X_FAKE_INTERNAL_ROM
+	ROM_LOAD( "ss-9600", 0x0000, 0x4000, CRC(11b7a336) SHA1(7da603e52a9fe0eafdbbcd3a8d833703ec366362) )
 
 	ROM_REGION( 0x10000, "program", 0 )
 	// code starts at 0x8100!
@@ -3804,7 +3975,7 @@ ROM_END
 
 ROM_START( mtraina )
 	ROM_REGION( 0x4000, "maincpu", 0 )
-	HD647180X_FAKE_INTERNAL_ROM
+	ROM_LOAD( "ss-9600", 0x0000, 0x4000, CRC(11b7a336) SHA1(7da603e52a9fe0eafdbbcd3a8d833703ec366362) )
 
 	ROM_REGION( 0x10000, "program", 0 )
 	// code starts at 0x8100!
@@ -3833,7 +4004,7 @@ ROM_END
 
 ROM_START( strain )
 	ROM_REGION( 0x4000, "maincpu", 0 )
-	HD647180X_FAKE_INTERNAL_ROM
+	HD647180X_FAKE_INTERNAL_ROM // expects a different internal ROM than the other Z180-based sets, so not SS-9600
 
 	ROM_REGION( 0x10000, "program", 0 )
 	// code starts at 0x8100!
@@ -3855,10 +4026,58 @@ ROM_START( strain )
 	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, CRC(133705eb) SHA1(974b7fd5f7eaa84c4ba2a5ba9e014ac459fa7d23) BAD_DUMP ) // handcrafted to pass protection check
 ROM_END
 
+ROM_START( trsocean121s ) // all ROM labels unreadable
+	ROM_REGION( 0x4000, "maincpu", 0 )
+	ROM_LOAD( "ss-9600", 0x0000, 0x4000, CRC(11b7a336) SHA1(7da603e52a9fe0eafdbbcd3a8d833703ec366362) )
+
+	ROM_REGION( 0x10000, "program", 0 )
+	ROM_LOAD( "tms27c512.u17", 0x00000, 0x10000, CRC(6f2b8f11) SHA1(d90a126750eadbd6490b897a2e24c781ba78f6a0) )
+
+	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_LOAD32_BYTE( "mx27c2000.u2", 0x00000, 0x40000, CRC(e33900b7) SHA1(7f68dd7062f239443bb63881dec719e802b16dce) )
+	ROM_LOAD32_BYTE( "mx27c2000.u3", 0x00002, 0x40000, CRC(59a08a1a) SHA1(ac6ed20b87872adf8b71a76ac4bc1a34d24a032c) )
+	ROM_LOAD32_BYTE( "mx27c2000.u4", 0x00001, 0x40000, CRC(acff69fd) SHA1(3597e42c551928f30e521a70edba1bef463faa06) )
+	ROM_LOAD32_BYTE( "m27c2001.u5",  0x00003, 0x40000, CRC(53cbf474) SHA1(610b14e628d3fa6762e6158c46898641d706c351) )
+
+	ROM_REGION( 0x80000, "oki", 0 )
+	ROM_LOAD( "m27c2001.u27", 0x00000, 0x40000, CRC(943ac197) SHA1(4880aca75a135d1932eb8c4de05013b0b60069e9) )
+	ROM_RELOAD(               0x40000, 0x40000 )
+
+	ROM_REGION( 0x117, "plds", 0 )
+	ROM_LOAD( "gal16v8d.u6",  0x000, 0x117, NO_DUMP )
+	ROM_LOAD( "gal16v8d.u18", 0x000, 0x117, NO_DUMP )
+	ROM_LOAD( "gal16v8d.u19", 0x000, 0x117, NO_DUMP )
+	ROM_LOAD( "gal16v8d.u26", 0x000, 0x117, NO_DUMP )
+	ROM_LOAD( "gal16v8d.u31", 0x000, 0x117, NO_DUMP )
+
+	ROM_REGION( 0x28, "eeprom", 0 )
+	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, BAD_DUMP CRC(34b22796) SHA1(c859a3a9709793840058993464204a910df7cb44) ) // AI-generated
+ROM_END
+
+ROM_START( trsocean206c ) // 海底城 (Hǎidǐ Chéng)
+	ROM_REGION( 0x4000, "maincpu", 0 )
+	ROM_LOAD( "ss-9600", 0x0000, 0x4000, CRC(11b7a336) SHA1(7da603e52a9fe0eafdbbcd3a8d833703ec366362) )
+
+	ROM_REGION( 0x10000, "program", 0 )
+	ROM_LOAD( "ocean_n_china_1_v206.u17", 0x00000, 0x10000, CRC(147d6173) SHA1(ec2038773e56019928d84ee41d5d81a0b79854ca) )
+
+	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_LOAD32_BYTE( "ocean_n_china_2_v2.03.u2", 0x00000, 0x40000, CRC(daf1bfc7) SHA1(bbf93e567da7120134d045aabdb1e808e471e789) )
+	ROM_LOAD32_BYTE( "ocean_n_china_3_v2.03.u3", 0x00002, 0x40000, CRC(23bc5384) SHA1(d703540a206efb7bed0735c2145dc245f0d4cfec) )
+	ROM_LOAD32_BYTE( "ocean_n_china_4_v2.03.u4", 0x00001, 0x40000, CRC(9ee9aa8e) SHA1(d53ad9fcfcd3b0b132d2f874729d1475352ee376) )
+	ROM_LOAD32_BYTE( "ocean_n_china_5_v2.03.u5", 0x00003, 0x40000, CRC(cc477e2b) SHA1(2ee14172aeca2675124947f7a90588880b9b1fb5) )
+
+	ROM_REGION( 0x80000, "oki", 0 )
+	ROM_LOAD( "ocean_n_china_6_v2.03.u27", 0x00000, 0x40000, CRC(943ac197) SHA1(4880aca75a135d1932eb8c4de05013b0b60069e9) )
+	ROM_RELOAD(                            0x40000, 0x40000 )
+
+	ROM_REGION( 0x28, "eeprom", 0 )
+	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, BAD_DUMP CRC(34b22796) SHA1(c859a3a9709793840058993464204a910df7cb44) ) // AI-generated
+ROM_END
 
 /***************************************************************************
 
-  Decryption of mtrain (same as crsbingo)
+  Decryption of strain (same as crsbingo)
 
   Notes:
 
@@ -3873,16 +4092,15 @@ ROM_END
 
 ***************************************************************************/
 
-void subsino2_state::init_mtrain()
+void subsino2_state::init_strain()
 {
 	subsino_decrypt(memregion("program")->base() + 0x8100, crsbingo_bitswaps, crsbingo_xors, 0x7f00);
 }
 
 
-
 ROM_START( tbonusal )
 	ROM_REGION( 0x4000, "maincpu", 0 )
-	HD647180X_FAKE_INTERNAL_ROM
+	ROM_LOAD( "ss-9600", 0x0000, 0x4000, CRC(11b7a336) SHA1(7da603e52a9fe0eafdbbcd3a8d833703ec366362) )
 
 	ROM_REGION( 0x1a000, "program", 0 )
 	// code starts at 0x8100
@@ -3908,11 +4126,6 @@ ROM_START( tbonusal )
 	ROM_REGION( 0x28, "eeprom", 0 )
 	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, CRC(7c832409) SHA1(fe16074490fe4edab2be2de5fa83941dac9969b0) BAD_DUMP ) // handcrafted to pass protection check
 ROM_END
-
-void subsino2_state::init_tbonusal()
-{
-	subsino_decrypt(memregion("program")->base() + 0x8100, sharkpy_bitswaps, sharkpy_xors, 0x7f00);
-}
 
 
 /***************************************************************************
@@ -4254,7 +4467,7 @@ Same PCB as Magic Train
 
 ROM_START( wtrnymph )
 	ROM_REGION( 0x4000, "maincpu", 0 )
-	HD647180X_FAKE_INTERNAL_ROM
+	ROM_LOAD( "ss-9600", 0x0000, 0x4000, CRC(11b7a336) SHA1(7da603e52a9fe0eafdbbcd3a8d833703ec366362) )
 
 	ROM_REGION( 0x10000, "program", 0 )
 	// code starts at 0x8100!
@@ -4281,15 +4494,10 @@ ROM_START( wtrnymph )
 	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, CRC(1b585f27) SHA1(ee89dfc731d867507c15009910e9f743c652a399) BAD_DUMP ) // handcrafted to pass protection check
 ROM_END
 
-void subsino2_state::init_wtrnymph()
-{
-	subsino_decrypt(memregion("program")->base() + 0x8100, victor5_bitswaps, victor5_xors, 0x7f00);
-}
-
 // runs on the same original PCB as mtrain, wtrnymph. All labels are hand-written and the copyright is Subsino 1981. Is this an hack?
 ROM_START( blushark )
 	ROM_REGION( 0x4000, "maincpu", 0 )
-	HD647180X_FAKE_INTERNAL_ROM
+	ROM_LOAD( "ss-9600", 0x0000, 0x4000, CRC(11b7a336) SHA1(7da603e52a9fe0eafdbbcd3a8d833703ec366362) )
 
 	ROM_REGION( 0x10000, "program", 0 )
 	// code starts at 0x8100!
@@ -4335,10 +4543,7 @@ ROM_END
 
 ROM_START( bigboss )
 	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
-	// the H8 on this PCB is marked "SUBSINO CP002 / 6433044A63F" and its internal ROM hasn't been
-	// dumped: the CRC-16 table at 0x100e is built with a different polynomial there, so the external ROM checksum check at
-	// 0x000344 fails and the game hangs. bp 340,1,{ER6=00080458;g} bypasses it for now.
-	ROM_LOAD( "ss9689_6433044a22f.u16", 0x000000, 0x008000, BAD_DUMP CRC(ece09075) SHA1(a8bc3aa44f30a6f919f4151c6093fb52e5da2f40) )
+	ROM_LOAD( "sp002_6433044a63f.u16",     0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
 	ROM_LOAD( "big_boss_alpha_1_v108.u21", 0x080000, 0x040000, CRC(6fe041bd) SHA1(40d535978f5537e90f53bc4003fb3e7cb165b913) )
 	ROM_RELOAD(                            0x0c0000, 0x040000 )
 
@@ -4354,12 +4559,9 @@ ROM_START( bigboss )
 ROM_END
 
 // 董事长 (Dǒngshìzhǎng)
-ROM_START( dongshiz ) // default password is all bet
+ROM_START( dongshiz212 ) // default password is all bet
 	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
-	// the H8 on this PCB is different (probably the same as bigboss)and its internal ROM hasn't been
-	// dumped:  the CRC-16 table at 0x100e is built with a different polynomial there, so the external ROM checksum check at
-	// 0x000344 fails and the game hangs. bp 340,1,{ER6=00081f78;g} bypasses it for now.
-	ROM_LOAD( "ss9689_6433044a22f.u16", 0x000000, 0x008000, BAD_DUMP CRC(ece09075) SHA1(a8bc3aa44f30a6f919f4151c6093fb52e5da2f40) )
+	ROM_LOAD( "sp002_6433044a63f.u16",   0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
 	ROM_LOAD( "mrboss_china_1_v212.u21", 0x080000, 0x040000, CRC(6148ea97) SHA1(7231b470b6279315e94f26ea7729340854f339a7) )
 	ROM_RELOAD(                          0x0c0000, 0x040000 )
 
@@ -4370,71 +4572,179 @@ ROM_START( dongshiz ) // default password is all bet
 	ROM_REGION( 0x100000, "ss9x04", 0 )
 	ROM_LOAD( "mrboss_china_2_v300.u9", 0x000000, 0x100000, BAD_DUMP CRC(165f31ae) SHA1(1a0e63e63ce953271e980a66ab2f31f3c830da5a) )
 
-	ROM_REGION( 0x28, "eeprom", 0 ) // bp 340,1,{ER6=00081f78;g} can be used to bypass the failing check for now
+	ROM_REGION( 0x28, "eeprom", 0 )
 	ROM_LOAD( "ds2430.u3", 0x00, 0x28, BAD_DUMP CRC(b653cf03) SHA1(6b64dbe6c58a38b63ce7971964f2f8cafd19844e) ) // the '64-bit registration number' (0x20-0x27) is all 0xff
 	ROM_FILL(              0x20, 0x01, 0x14 ) // return correct device ID for now
 	ROM_FILL(              0x27, 0x01, 0x1d ) // return expected checksum for now
 ROM_END
 
+// 董事长 (Dǒngshìzhǎng)
+// weirdly says v415 on program ROM label but shows W200 in test mode
+// also one of the GFX ROMs shows has a v416 label and the other v616
+ROM_START( dongshizw200 ) // default password is all bet
+	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
+	ROM_LOAD( "sp002_6433044a63f.u16",       0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
+	ROM_LOAD( "mr_boss_nt_china_1_v415.u21", 0x080000, 0x080000, CRC(96d5796b) SHA1(4f93ac6305defd977003fe4393043877bc0add0d) ) // 1xxxxxxxxxxxxxxxxxx = 0xFF
+
+	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_LOAD16_BYTE( "mr_boss_nt_china_3_v416.u43", 0x000000, 0x200000, CRC(4786cdf4) SHA1(ecc9ac4cc0e8e112cdcda89a9897a7f0ececc347) )
+	ROM_LOAD16_BYTE( "mr_boss_nt_china_4_v616.u44", 0x000001, 0x200000, CRC(62115b97) SHA1(19cf67763ead5fa3045c00edc9602d2620784c5f) )
+
+	ROM_REGION( 0x100000, "ss9x04", 0 )
+	ROM_LOAD( "mr_boss_nt_china_2_v416.u9", 0x000000, 0x100000, CRC(07b95872) SHA1(dc7e0629ebd446e2e5467566075a29362134b2e2) )
+
+	ROM_REGION( 0x28, "eeprom", 0 )
+	ROM_LOAD( "ds2430.u3", 0x00, 0x28, BAD_DUMP CRC(b653cf03) SHA1(6b64dbe6c58a38b63ce7971964f2f8cafd19844e) ) // the '64-bit registration number' (0x20-0x27) is all 0xff
+	ROM_FILL(              0x20, 0x01, 0x14 ) // return correct device ID for now
+	ROM_FILL(              0x27, 0x01, 0x1d ) // return expected checksum for now
+ROM_END
+
+// Wild Eagle (ECM). The title screen credits LSE, and the program contains the string "LSE 103".
+ROM_START( wildeagl )
+	ROM_REGION( 0x100000, "maincpu", ROMREGION_ERASE00 ) // H8/3044
+	ROM_LOAD( "sp002_6433044a63f.u16",              0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) ) // SP002 shared with Big Boss
+	ROM_LOAD( "wild_eagle_ecm_1_v103_m27c2001.u21", 0x080000, 0x040000, CRC(6234b891) SHA1(3be3157daf58fa19ee87f14b13faeb0188f82bf4) )
+	ROM_RELOAD(                                     0x0c0000, 0x040000 )
+
+	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_LOAD16_BYTE( "wild_eagle_ecm_3_v103_m27c160.u44", 0x000000, 0x200000, CRC(b875d788) SHA1(a231af532d751a3e6eff7d91af161c8b52d9648e) )
+	ROM_LOAD16_BYTE( "wild_eagle_ecm_4_v103_m27c160.u43", 0x000001, 0x200000, CRC(bb18e68c) SHA1(d9f4a006425e861d23bdb1d3e1e8206173a9d0a8) )
+
+	ROM_REGION( 0x100000, "ss9x04", 0 )
+	ROM_LOAD( "wild_eagle_ecm_2_v103_m27c801.u10", 0x000000, 0x100000, CRC(d029f50d) SHA1(447308499a7048e0553ffb51a085a1ff2e0c8d70) )
+
+	ROM_REGION( 0x28, "eeprom", 0 )
+	// Reconstructed game ID 0x31 and synthetic registration number. The original DS2430A has not been dumped.
+	ROM_LOAD( "ds2430.u3", 0x00, 0x28, BAD_DUMP CRC(40e156e4) SHA1(1822cff8f9f9a7927ccebd081f1bbcc081451d27) )
+ROM_END
+
+// 西部王 (Xībù Wáng). SG 003 PCB, H8/3044 covered by a sticker
+ROM_START( wwwest107c )
+	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
+	ROM_LOAD( "sp002_6433044a63f.u16", 0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
+	ROM_LOAD( "02.u21",                0x080000, 0x040000, CRC(60bfd822) SHA1(28c03e3946f7371edabcb48efc0d8901636a0862) )
+	ROM_RELOAD(                        0x0c0000, 0x040000 )
+
+	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_LOAD16_BYTE( "03.u43", 0x000001, 0x200000, CRC(f25d042d) SHA1(63d99c5dedef69c7905e6364971e2e5c1dfff70f) )
+	ROM_LOAD16_BYTE( "04.u44", 0x000000, 0x200000, CRC(8374bfd9) SHA1(075cea4b4dc0a65d1cebb880192b1bbb01edbe60) )
+
+	ROM_REGION( 0x100000, "ss9x04", 0 )
+	ROM_LOAD( "w_w_west_china_2_v102.u9", 0x000000, 0x100000, CRC(6147a097) SHA1(4d1465a9b50d79e7e6edbfec6bb086bf5191e82e) )
+
+	ROM_REGION( 0x28, "eeprom", 0 )
+	ROM_LOAD( "ds2430.u3", 0x00, 0x28, BAD_DUMP CRC(c2b9c0c1) SHA1(ccff1526611258cf3678da6606b3defd75c6a7dd) ) // AI-reconstructed
+ROM_END
+
+// SG003 PCB. CPU marked SP002 6433044A63F, internal ROM from Big Boss.
+// The labels read W W WEST USA V102. The title screen credits Subsino, 2006.
+ROM_START( wwwest )
+	ROM_REGION( 0x100000, "maincpu", ROMREGION_ERASE00 ) // H8/3044
+	ROM_LOAD( "sp002_6433044a63f.u16",   0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
+	ROM_LOAD( "w_w_west_usa_1_v102.u21", 0x080000, 0x040000, CRC(ea6ecd52) SHA1(e8468c988b07f83ca74a09b0a841f976cec78de0) )
+	ROM_RELOAD(                          0x0c0000, 0x040000 )
+
+	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_LOAD16_BYTE( "w_w_west_usa_3_v102.u44", 0x000000, 0x200000, CRC(ac4043ee) SHA1(2a5bd00f79505a9bf575ddd52881dd8a5a1ee55e) )
+	ROM_LOAD16_BYTE( "w_w_west_usa_4_v102.u43", 0x000001, 0x200000, CRC(47e48406) SHA1(afef80ceaeddfea5b555972b739769486b638c77) )
+
+	ROM_REGION( 0x100000, "ss9x04", 0 ) // SS9804
+	ROM_LOAD( "w_w_west_usa_2_v102.u10", 0x000000, 0x100000, CRC(6147a097) SHA1(4d1465a9b50d79e7e6edbfec6bb086bf5191e82e) )
+
+	// Reconstructed from the V102 program's game ID 0xee with a fictitious serial number. Socket unconfirmed.
+	ROM_REGION( 0x28, "eeprom", 0 )
+	ROM_LOAD( "ds2430.u3", 0x00, 0x28, BAD_DUMP CRC(47b20b05) SHA1(4c68437d398b090b3d681f7b841c658cd5f7f818) )
+ROM_END
+
+
+ROM_START( skillgam )
+	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
+	ROM_LOAD( "sp006_6433044a65f.u16",        0x000000, 0x008000, CRC(a886bd50) SHA1(9f3db0b77e68d46f44a9b7d7441d2869a1e29b4d) )
+	ROM_LOAD( "skill_game_rt_usa_1_v113.u21", 0x080000, 0x080000, CRC(af5d832d) SHA1(015f364ad9d204f891a1de008f4de63e1e3a22e2) ) // m27c4001
+
+	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_LOAD16_BYTE( "skill_game_rt_usa_3_v113.u44", 0x000000, 0x200000, CRC(41ec303c) SHA1(9d9f3f20bf0001179bf8ce78b41494c5d8aeb9fd) ) // m27c160
+	ROM_LOAD16_BYTE( "skill_game_rt_usa_4_v113.u43", 0x000001, 0x200000, CRC(1a41a8ec) SHA1(37deb868928401bfba122b1e77a9264ffb1fdb4e) ) // m27c160
+
+	ROM_REGION( 0x80000, "ss9x04", 0 )
+	ROM_LOAD( "skill_game_rt_usa_2_v113.u9", 0x00000, 0x80000, CRC(84b9ccf5) SHA1(2d9d80e3af814ea6fa2d347dc32521aed2b9df83) ) // m27c4001
+
+	ROM_REGION( 0x28, "eeprom", 0 )
+	ROM_LOAD( "ds2430.u3", 0x00, 0x28, BAD_DUMP CRC(067ff435) SHA1(786037efd519165e5020561f576427d5e0aaf63c) ) // AI-reconstructed
+ROM_END
+
 } // anonymous namespace
 
 
-GAME( 1997, mtrain,      0,        mtrain,   mtrain,   subsino2_state, init_mtrain,   ROT0, "Subsino",                          "Magic Train (Ver. 1.4)",                0 )  // inside the program ROM says 1997, but on screen shows 1996
-GAME( 1996, mtraina,     mtrain,   mtrain,   mtrain,   subsino2_state, init_mtrain,   ROT0, "Subsino",                          "Magic Train (Ver. 1.31)",               0 )
+GAME( 1997, mtrain,      0,        mtrain,   mtrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Magic Train (Ver. 1.4)",                             0 )  // inside the program ROM says 1997, but on screen shows 1996
+GAME( 1996, mtraina,     mtrain,   mtrain,   mtrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Magic Train (Ver. 1.31)",                            0 )
 
-GAME( 1996, strain,      0,        mtrain,   strain,   subsino2_state, init_mtrain,   ROT0, "Subsino",                          "Super Train (Ver. 1.9)",                MACHINE_NOT_WORKING )
+GAME( 1996, strain,      0,        strain,   strain,   subsino2_state,       init_strain,   ROT0, "Subsino",                          "Super Train (Ver. 1.9)",                             MACHINE_NOT_WORKING )
 
-GAME( 1995, tbonusal,    0,        tbonusal, tbonusal, subsino2_state, init_tbonusal, ROT0, "Subsino (American Alpha license)", "Treasure Bonus (American Alpha, Ver. 1.6)", MACHINE_NOT_WORKING )
+GAME( 1995, tbonusal,    0,        tbonusal, tbonusal, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure Bonus (American Alpha, Ver. 1.6)",          MACHINE_NOT_WORKING )
 
-GAME( 1996, wtrnymph,    0,        mtrain,   wtrnymph, subsino2_state, init_wtrnymph, ROT0, "Subsino",                          "Water-Nymph (Ver. 1.4)",                0 )
-GAME( 199?, blushark,    wtrnymph, mtrain,   wtrnymph, subsino2_state, init_wtrnymph, ROT0, "hack?",                            "Blue Shark (Subsino, Ver. 1.0)",        MACHINE_NOT_WORKING )
+GAME( 1996, wtrnymph,    0,        mtrain,   wtrnymph, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Water-Nymph (Ver. 1.4)",                             0 )
+GAME( 199?, blushark,    wtrnymph, mtrain,   wtrnymph, subsino2_state,       empty_init,    ROT0, "hack?",                            "Blue Shark (Subsino, Ver. 1.0)",                     MACHINE_NOT_WORKING )
 
-GAME( 1998, expcard,     0,        expcard,  expcard,  subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Express Card / Top Card (Ver. 1.5)",    0 )
-GAME( 1999, jgaoshou,    expcard,  jgaoshou, jgaoshou, subsino2_state, empty_init,    ROT0, "Subsino",                          "Jiyou Gaoshou (China, Ver 1.2)",        MACHINE_IMPERFECT_GRAPHICS ) // missing GFX ROM
+GAME( 1996, trsocean121s,trsocean, mtrain,   wtrnymph, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Treasure Ocean (Ver. 1.21-S)",                       MACHINE_NOT_WORKING ) // needs inputs checking
+GAME( 1997, trsocean206c,trsocean, mtrain,   wtrnymph, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Haidi Cheng (China, Ver. 2.06)",                     MACHINE_NOT_WORKING ) // needs inputs checking
 
-GAME( 1998, saklove,     0,        saklove,  saklove,  subsino2_state, empty_init,    ROT0, "Subsino",                          "Ying Hua Lian 2.0 (China, Ver. 1.02)",  0 )
+GAME( 1998, expcard,     0,        expcard,  expcard,  subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Express Card / Top Card (Ver. 1.5)",                 0 )
+GAME( 1999, jgaoshou,    expcard,  jgaoshou, jgaoshou, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Jiyou Gaoshou (China, Ver 1.2)",                     MACHINE_IMPERFECT_GRAPHICS ) // missing GFX ROM
 
-GAME( 1999, xtrain,      0,        xtrain,   xtrain,   subsino2_state, empty_init,    ROT0, "Subsino",                          "X-Train (Ver. 1.3)",                    0 )
+GAME( 1998, saklove,     0,        saklove,  saklove,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "Ying Hua Lian 2.0 (China, Ver. 1.02)",               0 )
 
-GAME( 1999, ptrain,      0,        ptrain,   ptrain,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Panda Train (Novamatic 1.7)",           MACHINE_IMPERFECT_GRAPHICS )
-GAME( 1999, ptraina,     ptrain,   ptrain,   ptrain,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Panda Train (Ver. 1.3)",                MACHINE_IMPERFECT_GRAPHICS )
+GAME( 1999, xtrain,      0,        xtrain,   xtrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "X-Train (Ver. 1.3)",                                 0 )
 
-GAME( 1997, treacity,    0,        saklove,  treacity, subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure City (Ver. 208)",              MACHINE_NOT_WORKING )
-GAME( 1997, treacity202, treacity, saklove,  treacity, subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure City (Ver. 202)",              MACHINE_NOT_WORKING )
+GAME( 1999, ptrain,      0,        ptrain,   ptrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Panda Train (Novamatic 1.7)",                        MACHINE_IMPERFECT_GRAPHICS )
+GAME( 1999, ptraina,     ptrain,   ptrain,   ptrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Panda Train (Ver. 1.3)",                             MACHINE_IMPERFECT_GRAPHICS )
 
-GAME( 1999, ntrecity,    0,        saklove,  treacity, subsino2_state, empty_init,    ROT0, "Subsino",                          "New Treasure City (Italy, Ver. 1.6)",   MACHINE_NOT_WORKING )
+GAME( 1997, treacity,    0,        saklove,  treacity, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure City (Ver. 208)",                           MACHINE_NOT_WORKING )
+GAME( 1997, treacity202, treacity, saklove,  treacity, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure City (Ver. 202)",                           MACHINE_NOT_WORKING )
 
-GAME( 1999, bishjan,     0,        bishjan,  bishjan,  subsino2_state, empty_init,    ROT0, "Subsino",                          "Bishou Jan (Japan, Ver. 203)",          0 )
-GAME( 1999, xiaoao,      bishjan,  xiaoao,   bishjan,  subsino2_state, empty_init,    ROT0, "Subsino",                          "Xiao Ao Jiang Hu (China, Ver. 1.00)",   0 )
+GAME( 1999, ntrecity,    0,        saklove,  treacity, subsino2_state,       empty_init,    ROT0, "Subsino",                          "New Treasure City (Italy, Ver. 1.6)",                MACHINE_NOT_WORKING )
 
-GAME( 2000, new2001,     0,        new2001,  new2001,  subsino2_state, empty_init,    ROT0, "Subsino",                          "New 2001 (Italy, Ver. 200N)",           0 )
+GAME( 1999, bishjan,     0,        bishjan,  bishjan,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "Bishou Jan (Japan, Ver. 203)",                       0 )
+GAME( 1999, xiaoao,      bishjan,  xiaoao,   bishjan,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "Xiao Ao Jiang Hu (China, Ver. 1.00)",                0 )
 
-GAME( 2000, trea2000,    0,        trea2000, new2001,  subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure 2000 (Ver. 107)",              MACHINE_NOT_WORKING )
+GAME( 2000, new2001,     0,        new2001,  new2001,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "New 2001 (Italy, Ver. 200N)",                        0 )
 
-GAME( 2006, xplan,       0,        xplan,    xplan,    subsino2_state, empty_init,    ROT0, "Subsino",                          "X-Plan (Ver. 101)",                     MACHINE_NOT_WORKING )
+GAME( 2000, trea2000,    0,        trea2000, new2001,  subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure 2000 (Ver. 107)",                           MACHINE_NOT_WORKING )
 
-GAME( 2001, queenbee,    0,        humlan,   queenbee, subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 114)",                  MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbee117a,queenbee, humlan,   queenbee, subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 117)",                  MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbee123a,queenbee, humlan,   queenbee, subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 123A)",                 MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbee124a,queenbee, humlan,   queenbee, subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 124A-C2)",              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbee107u,queenbee, humlan,   queenbee, subsino2_state, empty_init,    ROT0, "Subsino",                          "Queen Bee (USA, Ver. 107)",             MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbeeb,   queenbee, humlan,   queenbee, subsino2_state, empty_init,    ROT0, "Subsino",                          "Queen Bee (Brazil, Ver. 202)",          MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, only program ROM available
-GAME( 2001, queenbeei,   queenbee, humlan,   queenbee, subsino2_state, empty_init,    ROT0, "Subsino",                          "Queen Bee (Israel, Ver. 100)",          MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, only program ROM available
-GAME( 2001, queenbeesa,  queenbee, humlan,   queenbee, subsino2_state, empty_init,    ROT0, "Subsino",                          "Queen Bee (SA-101-HARD)",               MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, only program ROM available
+GAME( 2006, xplan,       0,        xplan,    xplan,    subsino2_state,       empty_init,    ROT0, "Subsino",                          "X-Plan (Ver. 101)",                                  MACHINE_NOT_WORKING )
 
-GAME( 2001, humlan,      queenbee, humlan,   humlan,   subsino2_state, empty_init,    ROT0, "Subsino (Truemax license)",        "Humlan's Lyckohjul (Sweden, Ver. 402)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee,    0,        humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 114)",                               MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee117a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 117)",                               MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee123a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 123A)",                              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee124a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 124A-C2)",                           MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee107u,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (USA, Ver. 107)",                          MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbeeb,   queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (Brazil, Ver. 202)",                       MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, only program ROM available
+GAME( 2001, queenbeei,   queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (Israel, Ver. 100)",                       MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, only program ROM available
+GAME( 2001, queenbeesa,  queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (SA-101-HARD)",                            MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, only program ROM available
 
-GAME( 2002, queenbn,     0,        queenbn,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Nuwang Feng New / Queen Bee New (China, Ver. 1.10)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, humlan,      queenbee, humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (Truemax license)",        "Humlan's Lyckohjul (Sweden, Ver. 402)",              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2002, xreel,       queenbee, humlan,   humlan,   subsino2_state, empty_init,    ROT0, "Subsino (ECM license)",            "X-Reel",                                MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2002, queenbn,     0,        queenbn,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Nuwang Feng New / Queen Bee New (China, Ver. 1.10)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2002, squeenb,     0,        humlan,   humlan,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Super Queen Bee (Ver. 101)",            MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2002, xreel,       queenbee, humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (ECM license)",            "X-Reel",                                             MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2003, qbeebing,    0,        humlan,   qbeebing, subsino2_state, empty_init,    ROT0, "Subsino",                          "Queen Bee Bingo",                       MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS ) // only program ROM available
+GAME( 2002, sportchl,    0,        wildeagl, sportchl, subsino2_meter_state, empty_init,    ROT0, "Subsino (ECM license)",            "Sport Challenge (ECM, Ver. 108)",                    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
 
-GAME( 200?, treamary,    0,        bishjan,  bishjan,  subsino2_state, empty_init,    ROT0, "Subsino",                          "Treasure Mary",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS )
+GAME( 2002, squeenb,     0,        humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Super Queen Bee (Ver. 101)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 200?, goldenti,    0,        humlan,   queenbee, subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Golden Treasure Island (Ver. Alpha 100)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2003, qbeebing,    0,        humlan,   qbeebing, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee Bingo",                                    MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS ) // only program ROM available
 
-GAME( 2005, bigboss,     0,        new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino (American Alpha license)", "Big Boss (Ver. Alpha 208)",             MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
-GAME( 2005, dongshiz,    bigboss,  new2001,  humlan,   subsino2_state, empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",        MACHINE_NOT_WORKING | MACHINE_NO_SOUND ) // incomplete DS dump, fails start up check
+GAME( 200?, treamary,    0,        bishjan,  bishjan,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "Treasure Mary",                                      MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS )
+
+GAME( 200?, goldenti,    0,        humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Golden Treasure Island (Ver. Alpha 100)",            MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+
+GAME( 2005, bigboss,     0,        new2001,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Big Boss (Ver. Alpha 208)",                          MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2005, dongshiz212, bigboss,  new2001,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",                     MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2005, dongshizw200,bigboss,  new2001,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. W200)",                    MACHINE_NOT_WORKING ) // needs I/O checking
+
+GAME( 2006, wildeagl,    0,        wildeagl, wildeagl, subsino2_meter_state, empty_init,    ROT0, "Subsino (LSE license)",            "Wild Eagle (LSE, Ver. 103)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
+
+GAME( 2006, wwwest,      0,        wildeagl, wwwest,   subsino2_meter_state, empty_init,    ROT0, "Subsino",                          "Wild Wild West (USA, Ver. 102)",                     MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
+GAME( 2007, wwwest107c,  wwwest,   new2001,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Xibu Wang (China, Ver. 107)",                        MACHINE_NOT_WORKING ) // needs I/O checking
+
+GAME( 2007, skillgam,    0,        skillgam, humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (D2 Enterprises license)", "Skill Games (Ver. USA-113)",                         MACHINE_NOT_WORKING ) // needs I/O checking

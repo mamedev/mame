@@ -21,6 +21,8 @@
 #include "render.h"
 #include "ui/uimain.h"
 
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 
 // for debug logging
@@ -28,8 +30,6 @@
 #define LOG_OUTPUT_STREAM std::cerr
 
 #include "logmacro.h"
-
-#include <algorithm>
 
 // --------------------------------------------------------------------------
 //    Fixed frequency monitor
@@ -169,7 +169,6 @@ void fixedfreq_monitor_state::update_composite_monochrome(const time_type &time,
 {
 	update_bm(time);
 	update_sync_channel(time, data);
-
 	//#int colv = int((data - m_desc.m_sync_threshold) * m_desc.m_gain * 255.0);
 	int colv = int((data - 1.5) * m_desc.m_gain * 255.0);
 	if (colv > 255)
@@ -179,6 +178,17 @@ void fixedfreq_monitor_state::update_composite_monochrome(const time_type &time,
 		m_col = 0x0000000;
 	else
 		m_col = 0xff000000 | (colv << 16) | (colv << 8) | colv;
+}
+
+void fixedfreq_monitor_state::update_monochrome(const time_type &time, double data)
+{
+	// video only: sync arrives through a dedicated update_sync() input. Video
+	// transitions during a sync interval must not reach the sync separator,
+	// whose filter is evaluated per callback.
+	update_bm(time);
+
+	const int colv = std::clamp(int((data - m_desc.m_sync_threshold) * m_desc.m_gain * 255.0), 0, 255);
+	m_col = 0xff000000 | (colv << 16) | (colv << 8) | colv;
 }
 
 void fixedfreq_monitor_state::update_red(const time_type &time, double data)
@@ -393,10 +403,21 @@ uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bi
 	if (!force_vector)
 	{
 		screen.set_video_attributes(0);
-		bitmap.fill(backcol);
+		bitmap.fill(backcol, cliprect);
 		for (auto &f : m_state.m_fragments)
-			if (f.y < bitmap.height())
-				bitmap.plot_box(f.x, f.y, f.xr - f.x, 1, f.col);
+		{
+			// fragments are float positioned: integer truncation drops
+			// sub-pixel fragments (black holes). A fragment lights every
+			// pixel whose center it covers.
+			const int y(int(f.y));
+			const int xs(std::max(int(std::ceil(f.x - 0.5f)), cliprect.left()));
+			const int xe(std::min(int(std::ceil(f.xr - 0.5f)), cliprect.right() + 1));
+			if (!cliprect.containsy(y) || xe <= xs)
+				continue;
+			uint32_t *const line(&bitmap.pix(y));
+			for (int x = xs; x < xe; x++)
+				line[x] = f.col;
+		}
 
 		if (test_pat)
 			draw_testpat(screen, bitmap, cliprect);
@@ -501,6 +522,14 @@ NETDEV_ANALOG_CALLBACK_MEMBER(fixedfreq_device::update_composite_monochrome)
 
 	const time_type ctime = time.as_double();
 	m_state.update_composite_monochrome(ctime, data);
+}
+
+NETDEV_ANALOG_CALLBACK_MEMBER(fixedfreq_device::update_monochrome)
+{
+	// double is good enough for this exercise;
+
+	const time_type ctime = time.as_double();
+	m_state.update_monochrome(ctime, data);
 }
 
 NETDEV_ANALOG_CALLBACK_MEMBER(fixedfreq_device::update_red)

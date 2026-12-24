@@ -38,7 +38,7 @@ a800_rom_spartados_device::a800_rom_spartados_device(const machine_config &mconf
 
 static void spartados_carts(device_slot_interface &device)
 {
-	// NB: game carts will usually override SDX boot, meaning that they aren't all that useful to hook up here.
+	// NOTE: game carts will usually override SDX boot, meaning that they aren't all that useful to hook up here.
 	// also a SDX attached to another SDX just produces a black screen.
 	// we just hook them all up for the sake of completeness.
 	a800_left(device);
@@ -173,7 +173,7 @@ a800_rom_spartados_128kb_device::a800_rom_spartados_128kb_device(const machine_c
 {
 }
 
-// NB: .select not .mirror, we need the offset to propagate to sub cart cctl
+// NOTE: .select not .mirror, we need the offset to propagate to sub cart cctl
 void a800_rom_spartados_128kb_device::cctl_map(address_map &map)
 {
 	a800_rom_spartados_device::cctl_map(map);

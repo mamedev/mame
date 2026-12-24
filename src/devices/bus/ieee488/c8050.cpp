@@ -9,13 +9,13 @@
 /*
 
     Set 8250/SFD-1001 to 8050 mode
-	------------------------------
+    ------------------------------
 
-	10 OPEN 15,8,15
-	20 PRINT#15,"M-W"CHR$(172)CHR$(16)CHR$(1)CHR$(1)
-	30 PRINT#15,"M-W"CHR$(195)CHR$(16)CHR$(1)CHR$(0)
-	40 PRINT#15,"U9"
-	50 CLOSE 15
+    10 OPEN 15,8,15
+    20 PRINT#15,"M-W"CHR$(172)CHR$(16)CHR$(1)CHR$(1)
+    30 PRINT#15,"M-W"CHR$(195)CHR$(16)CHR$(1)CHR$(0)
+    40 PRINT#15,"U9"
+    50 CLOSE 15
 
 */
 
@@ -77,6 +77,7 @@ protected:
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
+	virtual void device_config_complete() override ATTR_COLD { set_address_default(8, 0x07); }
 
 	// device_ieee488_interface implementation
 	virtual void ieee488_atn(int state) override;
@@ -486,7 +487,7 @@ uint8_t c8050_device::riot1_pb_r()
 	uint8_t data = 0;
 
 	// device number selection
-	data |= m_slot->get_address() - 8;
+	data |= m_address->read();
 
 	// data accepted in
 	data |= m_bus->ndac_r() << 6;

@@ -68,6 +68,7 @@
 #define PPCCAP_604_MMU              0x100       // TRUE if we have 604-class MMU features
 #define PPCCAP_750_TLB              0x200       // TRUE if we have the extended 740/750 series TLB
 #define PPCCAP_LEGACY_POWER         0x400       // TRUE if we support the legacy POWER instructions
+#define PPCCAP_PAIRED_SINGLES       0x800       // TRUE if we have the Gekko paired singles, quantized loads/stores, write pipe and locked cache DMA
 
 // exception types
 enum
@@ -117,6 +118,8 @@ enum
 	SPROEA_SPRG3        = 0x113,    // R/W  SPR General 3
 	SPROEA_ASR          = 0x118,    // R/W  Address Space Register (64-bit only)
 	SPROEA_EAR          = 0x11a,    // R/W  External Access Register
+	SPROEA_TBL_W        = 0x11c,    // W    Time Base Low
+	SPROEA_TBU_W        = 0x11d,    // W    Time Base High
 	SPROEA_PVR          = 0x11f,    // R    Processor Version Number
 	SPROEA_IBAT0U       = 0x210,    // R/W  Instruction BAT 0 Upper
 	SPROEA_IBAT0L       = 0x211,    // R/W  Instruction BAT 0 Lower
@@ -194,8 +197,6 @@ enum
 	// PowerPC 603 SPR register indexes
 	SPR603_TBL_R        = 0x10c,    // R   603 Time Base Low (Read-only)
 	SPR603_TBU_R        = 0x10d,    // R   603 Time Base High (Read-only)
-	SPR603_TBL_W        = 0x11c,    // W   603 Time Base Low (Write-only)
-	SPR603_TBU_W        = 0x11d,    // W   603 Time Base Hight (Write-only)
 	SPR603_DMISS        = 0x3d0,    // R   603 Data TLB Miss Address Register
 	SPR603_DCMP         = 0x3d1,    // R   603 Data TLB Compare Register
 	SPR603_HASH1        = 0x3d2,    // R   603 Primary Hash Address Register
@@ -206,7 +207,23 @@ enum
 	SPR603_HID0         = 0x3f0,    // R/W 603 Hardware Implementation Register 0
 	SPR603_HID1         = 0x3f1,    // R/W 603 Hardware Implementation Register 1
 	SPR603_IABR         = 0x3f2,    // R/W 603 Instruction Address Breakpoint Register
-	SPR603_HID2         = 0x3f3     // R/W 603
+	SPR603_HID2         = 0x3f3,    // R/W 603
+
+	// Gekko paired singles and locked cache
+	SPRGEKKO_GQR0       = 0x390,    // R/W Quantization registers 0-7
+	SPRGEKKO_HID2       = 0x398,    // R/W Hardware implementation register 2
+	SPRGEKKO_WPAR       = 0x399,    // Write pipe address register
+	SPRGEKKO_DMAU       = 0x39a,    // Locked cache DMA upper
+	SPRGEKKO_DMAL       = 0x39b,    // Locked cache DMA lower
+
+	// Performance monitor
+	SPR7XX_MMCR0        = 0x3b8,
+	SPR7XX_PMC1         = 0x3b9,
+
+	// PowerPC 740/750/755/7400/7410 thermal assist unit
+	SPR7XX_THRM1        = 0x3fc,    // R/W 7xx Thermal Management Register 1
+	SPR7XX_THRM2        = 0x3fd,    // R/W 7xx Thermal Management Register 2
+	SPR7XX_THRM3        = 0x3fe     // R/W 7xx Thermal Management Register 3
 };
 
 // PowerPC 4XX DCR register indexes

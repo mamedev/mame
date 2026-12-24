@@ -47,7 +47,7 @@ void a800_maxflash_128kb_device::device_reset()
 	// TODO: assert against intended size for slot
 	memcpy(m_flash->base(), m_rom, get_rom_size());
 
-	// NB: this starts with 0x7f in the older Atarimax 1MB version
+	// NOTE: this starts with 0x7f in the older Atarimax 1MB version
 	m_bank = 0;
 }
 

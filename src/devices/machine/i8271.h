@@ -282,7 +282,7 @@ private:
 	bool read_one_bit(const attotime &limit);
 	bool write_one_bit(const attotime &limit);
 	bool set_output(uint8_t data);
-	bool get_input(uint8_t *data);
+	bool get_input(uint8_t *data, bool request_next = true);
 };
 
 DECLARE_DEVICE_TYPE(I8271, i8271_device)

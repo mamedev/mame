@@ -1286,6 +1286,18 @@ if opt_tool(CPUS, "MCS51") then
 end
 
 --------------------------------------------------
+-- Nordic nRF24E1 (8051 with integrated radio)
+--@src/devices/cpu/mcs51/nrf24e1.h,CPUS["NRF24E1"] = true
+--------------------------------------------------
+
+if CPUS["NRF24E1"] then
+	files {
+		MAME_DIR .. "src/devices/cpu/mcs51/nrf24e1.cpp",
+		MAME_DIR .. "src/devices/cpu/mcs51/nrf24e1.h",
+	}
+end
+
+--------------------------------------------------
 -- Appotech AXC-51 (extended Intel 8051)
 --@src/devices/cpu/axc51/axc51.h,CPUS["AXC51"] = true
 --------------------------------------------------
@@ -1610,6 +1622,23 @@ if opt_tool(CPUS, "MB86235") then
 end
 
 --------------------------------------------------
+-- Fujitsu MB8764
+--@src/devices/cpu/mb8764/mb8764.h,CPUS["MB8764"] = true
+--------------------------------------------------
+
+if CPUS["MB8764"] then
+	files {
+		MAME_DIR .. "src/devices/cpu/mb8764/mb8764.cpp",
+		MAME_DIR .. "src/devices/cpu/mb8764/mb8764.h",
+	}
+end
+
+if opt_tool(CPUS, "MB8764") then
+	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/mb8764/mb8764d.cpp")
+	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/mb8764/mb8764d.h")
+end
+
+--------------------------------------------------
 -- Microchip PIC16C5x
 --@src/devices/cpu/pic16c5x/pic16c5x.h,CPUS["PIC16C5X"] = true
 --------------------------------------------------
@@ -1895,6 +1924,7 @@ end
 --@src/devices/cpu/m6502/w65c02s.h,CPUS["M6502"] = true
 --@src/devices/cpu/m6502/xavix.h,CPUS["XAVIX"] = true
 --@src/devices/cpu/m6502/xavix.h,CPUS["XAVIX2000"] = true
+--@src/devices/cpu/m6502/superxavix.h,CPUS["XAVIX2000"] = true
 
 --------------------------------------------------
 
@@ -2040,14 +2070,18 @@ if CPUS["XAVIX2000"] then
 	files {
 		MAME_DIR .. "src/devices/cpu/m6502/xavix2000.cpp",
 		MAME_DIR .. "src/devices/cpu/m6502/xavix2000.h",
+		MAME_DIR .. "src/devices/cpu/m6502/superxavix.cpp",
+		MAME_DIR .. "src/devices/cpu/m6502/superxavix.h",
 	}
 
 	custombuildtask {
 		{ MAME_DIR .. "src/devices/cpu/m6502/oxavix2000.lst",   GEN_DIR .. "emu/cpu/m6502/xavix2000.hxx",   { MAME_DIR .. "src/devices/cpu/m6502/m6502make.py",   MAME_DIR  .. "src/devices/cpu/m6502/dxavix2000.lst"   }, {"@echo Generating xavix2000 instruction source file...", PYTHON .. " $(1) s xavix2000 $(<) $(2) $(@)" }},
+		{ MAME_DIR .. "src/devices/cpu/m6502/osuperxavix.lst",  GEN_DIR .. "emu/cpu/m6502/superxavix.hxx",  { MAME_DIR .. "src/devices/cpu/m6502/m6502make.py",   MAME_DIR  .. "src/devices/cpu/m6502/dxavix2000.lst"   }, {"@echo Generating superxavix instruction source file...", PYTHON .. " $(1) s superxavix $(<) $(2) $(@)" }},
 	}
 
 	dependency {
 		{ MAME_DIR .. "src/devices/cpu/m6502/xavix2000.cpp",    GEN_DIR .. "emu/cpu/m6502/xavix2000.hxx" },
+		{ MAME_DIR .. "src/devices/cpu/m6502/superxavix.cpp",   GEN_DIR .. "emu/cpu/m6502/superxavix.hxx" },
 	}
 end
 
@@ -2178,6 +2212,8 @@ if CPUS["M6805"] then
 		MAME_DIR .. "src/devices/cpu/m6805/m68hc05_sci.h",
 		MAME_DIR .. "src/devices/cpu/m6805/m68hc05_spi.cpp",
 		MAME_DIR .. "src/devices/cpu/m6805/m68hc05_spi.h",
+		MAME_DIR .. "src/devices/cpu/m6805/m68hc05_ssi.cpp",
+		MAME_DIR .. "src/devices/cpu/m6805/m68hc05_ssi.h",
 		MAME_DIR .. "src/devices/cpu/m6805/m68hc05e1.cpp",
 		MAME_DIR .. "src/devices/cpu/m6805/m68hc05e1.h",
 		MAME_DIR .. "src/devices/cpu/m6805/m68hc05pge.cpp",

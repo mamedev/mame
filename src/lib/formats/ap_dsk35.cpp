@@ -453,7 +453,8 @@ const format_2mg s_formats[] = {
 	{ 0, 143360, floppy_image::FF_525, floppy_image::SSSD },
 	{ 1, 143360, floppy_image::FF_525, floppy_image::SSSD },
 	{ 1, 409600, floppy_image::FF_35, floppy_image::SSDD },
-	{ 1, 819200, floppy_image::FF_35, floppy_image::DSDD }
+	{ 1, 819200, floppy_image::FF_35, floppy_image::DSDD },
+	//{ 1, 1474560, floppy_image::FF_35, floppy_image::DSHD },
 	//{ 2, 232960, floppy_image::FF_525, floppy_image::SSSD }
 };
 
@@ -470,8 +471,12 @@ int apple_2mg_format::identify(util::random_read &io, uint32_t form_factor, cons
 	if(memcmp(header, "2IMG", 4) && memcmp(header, "GMI2", 4))
 		return 0;
 
-	bool found = false;
+	// Some ProDOS images set the block count but not the data length
 	uint32_t data_length = get_u32le(&header[0x1c]);
+	if(data_length == 0 && header[0x0c] == 1)
+		data_length = get_u32le(&header[0x14]) << 9;
+
+	bool found = false;
 	for(auto const &format : s_formats) {
 		if(form_factor != floppy_image::FF_UNKNOWN && form_factor != format.form_factor)
 			continue;
@@ -511,7 +516,7 @@ bool apple_2mg_format::load(util::random_read &io, uint32_t form_factor, const s
 	if(secttype == 0 && blocks == 0)
 		blocks = get_u24le(&header[0x1d]) / 2;
 	if(blocks != 280 && blocks != 800 && blocks != 1600 && blocks != 16390)
-		return false; // ProDOS hard disk images not supported
+		return false; // ProDOS 1440K & hard disk images not supported
 
 	if(blocks == 280) {
 		uint8_t volume = (secttype == 0 && (header[0x11] & 1)) ? header[0x10] : 0xfe;

@@ -319,6 +319,10 @@ void mbs1_state::mbs1(machine_config &config)
 
 	MBS1_MMU(config, m_mmu);
 	m_mmu->set_map(&mbs1_state::s1_mmu_map);
+
+	config.device_remove("cass_list");
+	SOFTWARE_LIST(config, "cass_list").set_original("mbs1_cass");
+	SOFTWARE_LIST(config, "bml3_list").set_compatible("bml3_cass");
 }
 
 ROM_START( mbs1 )
@@ -344,4 +348,4 @@ ROM_END
 
 
 COMP( 1984, mbs1,    0,     0,      mbs1,    mbs1,  mbs1_state,    empty_init, "Hitachi", "MB-S1", MACHINE_NOT_WORKING )
-// インターフィールドシステムズ	来夢来人, S1 compatible
+// インターフィールドシステムズ   来夢来人, S1 compatible

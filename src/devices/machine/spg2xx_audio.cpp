@@ -1006,6 +1006,7 @@ inline void spg2xx_audio_device::start_channel(const uint32_t channel)
 inline void spg2xx_audio_device::stop_channel(const uint32_t channel)
 {
 	m_audio_ctrl_regs[AUDIO_CHANNEL_STATUS] &= ~(1 << channel);
+	m_audio_ctrl_regs[AUDIO_CHANNEL_STOP] |= (1 << channel);
 	m_audio_regs[(channel << 4) | AUDIO_MODE] &= ~AUDIO_ADPCM_MASK;
 	m_audio_ctrl_regs[AUDIO_CHANNEL_TONE_RELEASE] &= ~(1 << channel);
 	m_audio_ctrl_regs[AUDIO_ENV_RAMP_DOWN] &= ~(1 << channel);
@@ -1161,7 +1162,6 @@ bool spg2xx_audio_device::fetch_sample(const uint32_t channel)
 			{
 				LOGMASKED(LOG_SAMPLES, "ADPCM stopped after %d samples\n", m_sample_count[channel]);
 				m_sample_count[channel] = 0;
-				m_audio_ctrl_regs[AUDIO_CHANNEL_STOP] |= (1 << channel);
 				stop_channel(channel);
 				return false;
 			}
@@ -1228,7 +1228,6 @@ bool spg2xx_audio_device::fetch_sample(const uint32_t channel)
 				{
 					LOGMASKED(LOG_SAMPLES, "Channel %d: 8-bit PCM stopped after %d samples\n", channel, m_sample_count[channel]);
 					m_sample_count[channel] = 0;
-					m_audio_ctrl_regs[AUDIO_CHANNEL_STOP] |= (1 << channel);
 					stop_channel(channel);
 					return false;
 				}
@@ -1311,8 +1310,6 @@ void spg2xx_audio_device::audio_rampdown_tick(const uint32_t channel)
 	else
 	{
 		LOGMASKED(LOG_RAMPDOWN, "Stopping channel %d due to rampdown\n", channel);
-		const uint16_t channel_mask = 1 << channel;
-		m_audio_ctrl_regs[AUDIO_CHANNEL_STOP] |= channel_mask;
 		stop_channel(channel);
 	}
 }
@@ -1382,7 +1379,6 @@ bool spg2xx_audio_device::audio_envelope_tick(const uint32_t channel)
 				if (new_edd == 0)
 				{
 					LOGMASKED(LOG_ENVELOPES, "Envelope %d at 0, stopping channel\n", channel);
-					m_audio_ctrl_regs[AUDIO_CHANNEL_STOP] |= (1 << channel);
 					stop_channel(channel);
 					return true;
 				}

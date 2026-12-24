@@ -13,7 +13,7 @@ the ring the same way round.  Each driver maps its own pins onto them.
 	<element name="plaque">
 		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 96">
 			<rect x="2.25" y="2.25" width="95.5" height="91.5" rx="10.75" ry="10.75"
-			      fill="#0d0b0d" stroke="#d6171f" stroke-width="4.5" />
+				  fill="#0d0b0d" stroke="#d6171f" stroke-width="4.5" />
 		</svg>]]></data></image>
 	</element>
 

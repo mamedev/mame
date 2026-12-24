@@ -11,7 +11,7 @@
     - Analog Devices AD1847JP SoundPort near two xtals, 24.576 and 16.9344 MHz.
     - Jacks connectors for audio in and audio out.
     - Connectors for line in and microphone.
-	- RS-232 (female DB9).
+    - RS-232 (female DB9).
     - Connector for EZ-ICE.
     - Buttons for reset and interrupt.
 

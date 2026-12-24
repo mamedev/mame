@@ -8,7 +8,7 @@ license:CC0-1.0
 	<software name="5songs" supported="no"> <!-- this was the pack-in cart -->
 		<description>Popstar Karaoke - 5 Songs</description>
 		<year>2002</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="popstar_cart">
 			<dataarea name="rom" size="0x80000">
 				<rom name="popstar_karaoke_5songs.u5" size="0x80000" crc="d0010434" sha1="967a0bea0a940757ff1c397c580a23c0055b3fca"/>
@@ -19,7 +19,7 @@ license:CC0-1.0
 	<software name="popstar1" supported="no">
 		<description>Popstar Karaoke Vol. 1</description>
 		<year>2002</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="popstar_cart">
 			<dataarea name="rom" size="0x80000">
 				<!-- checksum on label doesn't seem to match bytesum? -->
@@ -31,7 +31,7 @@ license:CC0-1.0
 	<software name="popstar2" supported="no">
 		<description>Popstar Karaoke Vol. 2</description>
 		<year>2002</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="popstar_cart">
 			<dataarea name="rom" size="0x80000">
 				<!-- checksum on label doesn't seem to match bytesum? -->

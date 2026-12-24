@@ -79,16 +79,16 @@ uint8_t cbm_serial_box_device::io_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		0		PAUSE
-		1		RESET
-		2		DIAG
-		3		ATN IN
-		4		PRINTER DATA IN
-		5
-		6		CLK IN
-		7		DATA IN
+	    0       PAUSE
+	    1       RESET
+	    2       DIAG
+	    3       ATN IN
+	    4       PRINTER DATA IN
+	    5
+	    6       CLK IN
+	    7       DATA IN
 
 	*/
 
@@ -109,16 +109,16 @@ void cbm_serial_box_device::io_w(uint8_t data)
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		0
-		1		DATA OUT
-		2		PRINTER ATN OUT
-		3		PRINTER CLK OUT
-		4		PRINTER DATA OUT
-		5		RUN LED
-		6		PAUSE LED
-		7		FULL LED
+	    0
+	    1       DATA OUT
+	    2       PRINTER ATN OUT
+	    3       PRINTER CLK OUT
+	    4       PRINTER DATA OUT
+	    5       RUN LED
+	    6       PAUSE LED
+	    7       FULL LED
 
 	*/
 

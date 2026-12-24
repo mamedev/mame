@@ -995,7 +995,7 @@ void corona_state::monte_map(address_map &map)
 	map(0x4000, 0x5fff).mirror(0xa000).ram().share("nvram");
 	map(0x8000, 0xbfff).rom().region("maincpu", 0x4000);
 
-/*	Offset C000-C7FF contains some accessed offsets.
+/*  Offset C000-C7FF contains some accessed offsets.
     These place some cards upside-down randomly and fix the machine turning on counter.
 
     The offset $C760 is also $4760, related to the machine turning on counter.
@@ -1555,7 +1555,7 @@ static INPUT_PORTS_START( luckyrlt )
 	PORT_DIPNAME( 0x02, 0x02, DEF_STR( Unknown ) )         PORT_DIPLOCATION("DSW2:8")  // placeholder for diplocation
 	PORT_DIPSETTING(    0x02, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
-	PORT_BIT( 0xfc, IP_ACTIVE_LOW, IPT_UNKNOWN )   
+	PORT_BIT( 0xfc, IP_ACTIVE_LOW, IPT_UNKNOWN )
 INPUT_PORTS_END
 
 
@@ -1603,17 +1603,17 @@ static INPUT_PORTS_START( monte )
 	PORT_DIPSETTING(    0x02, "x2" )
 	PORT_DIPSETTING(    0x03, "x1" )
 
-//  The game uses bits 2, 3, and 4 for the house rate,
-//  adding a value of 2 to obtain rates from 2% to 9%
-    PORT_DIPNAME( 0x1c, 0x1c, "House Rate" )
-    PORT_DIPSETTING(    0x00, "2 %" )
-    PORT_DIPSETTING(    0x04, "3 %" )
-    PORT_DIPSETTING(    0x08, "4 %" )
-    PORT_DIPSETTING(    0x0c, "5 %" )
-    PORT_DIPSETTING(    0x10, "6 %" )
-    PORT_DIPSETTING(    0x14, "7 %" )
-    PORT_DIPSETTING(    0x18, "8 %" )
-    PORT_DIPSETTING(    0x1c, "9 %" )
+	// The game uses bits 2, 3, and 4 for the house rate,
+	// adding a value of 2 to obtain rates from 2% to 9%
+	PORT_DIPNAME( 0x1c, 0x1c, "House Rate" )
+	PORT_DIPSETTING(    0x00, "2 %" )
+	PORT_DIPSETTING(    0x04, "3 %" )
+	PORT_DIPSETTING(    0x08, "4 %" )
+	PORT_DIPSETTING(    0x0c, "5 %" )
+	PORT_DIPSETTING(    0x10, "6 %" )
+	PORT_DIPSETTING(    0x14, "7 %" )
+	PORT_DIPSETTING(    0x18, "8 %" )
+	PORT_DIPSETTING(    0x1c, "9 %" )
 
 	PORT_DIPNAME( 0x20, 0x20, DEF_STR( Unused ) )  // bit5 is not read
 	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
@@ -2161,7 +2161,7 @@ ROM_END
   Derivated work/hack from luckyrlt with more code,
   more routines, and simplified sound.
 
-*/  
+*/
 ROM_START(luckyrlta)
 	ROM_REGION( 0x10000, "maincpu", 0 )
 	ROM_LOAD("am27256.bin", 0x0000, 0x8000, CRC(a780a381) SHA1(ab9fb78bd3a21bc075451ef224845d161a5c672d) )

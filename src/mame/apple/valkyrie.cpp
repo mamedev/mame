@@ -109,7 +109,7 @@ void valkyrie_device::map(address_map &map)
 void valkyrie_device::valkyriear_map(address_map &map)
 {
 	map(0xf130a000, 0xf130bfff).rw(FUNC(valkyrie_device::regs64_r), FUNC(valkyrie_device::regs64_w));
-	map(0xf1304000, 0xf1305fff).rw(FUNC(valkyrie_device::ramdac_r), FUNC(valkyrie_device::ramdac_w));
+	map(0xf1304000, 0xf1305fff).rw(FUNC(valkyrie_device::ramdac_r), FUNC(valkyrie_device::ramdac_w)).umask64(0xffffffff00000000);
 
 	map(0xf1000000, 0xf10fffff).rw(FUNC(valkyrie_device::vram_r), FUNC(valkyrie_device::vram_w));
 }

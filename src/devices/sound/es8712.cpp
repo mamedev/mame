@@ -114,15 +114,14 @@ void es8712_device::es8712_state_save_register()
 
 void es8712_device::play()
 {
-	assert(m_msm.found());
-
 	if (m_start < m_end)
 	{
 		if (!m_playing)
 		{
 			logerror("Playing sample range %06x-%06x\n", m_start, m_end);
 			m_playing = 1;
-			m_msm->reset_w(0);
+			if (m_msm.found())
+				m_msm->reset_w(0);
 			m_reset_handler(CLEAR_LINE);
 			m_base_offset = m_start;
 		}
@@ -219,7 +218,8 @@ void es8712_device::msm_int(int state)
 	if (m_base_offset >= 0x100000 || m_base_offset > m_end)
 	{
 		m_playing = 0;
-		m_msm->reset_w(1);
+		if (m_msm.found())
+			m_msm->reset_w(1);
 		m_reset_handler(ASSERT_LINE);
 		//m_base_offset = m_start;
 		m_adpcm_trigger = 0;

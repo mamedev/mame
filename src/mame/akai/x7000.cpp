@@ -369,7 +369,7 @@ void s612_state::base_config(machine_config &config, bool use_8254)
 	INPUT_MERGER_ANY_HIGH(config, m_irq);
 	m_irq->output_handler().set_inputline(m_maincpu, INPUT_LINE_IRQ0);
 
-	auto& busreq(INPUT_MERGER_ANY_HIGH(config, "busreq"));
+	auto &busreq(INPUT_MERGER_ANY_HIGH(config, "busreq"));
 	busreq.output_handler().set_inputline(m_maincpu, Z80_INPUT_LINE_BUSREQ);
 
 	// MIDI

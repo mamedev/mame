@@ -98,7 +98,9 @@ DEFINE_DEVICE_TYPE(NES_BMC_150IN1,     nes_bmc_150in1_device,     "nes_bmc_150in
 DEFINE_DEVICE_TYPE(NES_BMC_190IN1,     nes_bmc_190in1_device,     "nes_bmc_190in1",     "NES Cart BMC 190 in 1 PCB")
 DEFINE_DEVICE_TYPE(NES_BMC_500IN1,     nes_bmc_500in1_device,     "nes_bmc_500in1",     "NES Cart BMC 500 in 1 PCB")
 DEFINE_DEVICE_TYPE(NES_BMC_800IN1,     nes_bmc_800in1_device,     "nes_bmc_800in1",     "NES Cart BMC 800 in 1 PCB")
-DEFINE_DEVICE_TYPE(NES_BMC_1200IN1,    nes_bmc_1200in1_device,    "nes_bmc_1200in1",    "NES Cart BMC 1200 in 1 PCB")
+DEFINE_DEVICE_TYPE(NES_BMC_810449,     nes_bmc_810449_device,     "nes_bmc_810449",     "NES Cart BMC 810449 PCB")
+DEFINE_DEVICE_TYPE(NES_BMC_810449RW,   nes_bmc_810449rw_device,   "nes_bmc_810449rw",   "NES Cart BMC 810449 PCB (unprotected CHR-RAM)")
+DEFINE_DEVICE_TYPE(NES_BMC_ET113,      nes_bmc_et113_device,      "nes_bmc_et113",      "NES Cart BMC ET-113 PCB")
 DEFINE_DEVICE_TYPE(NES_BMC_GOLD260,    nes_bmc_gold260_device,    "nes_bmc_gold260",    "NES Cart BMC Golden Game X in 1 PCB")
 DEFINE_DEVICE_TYPE(NES_BMC_TH22913,    nes_bmc_th22913_device,    "nes_bmc_th22913",    "NES Cart BMC TH2291-3 PCB")
 DEFINE_DEVICE_TYPE(NES_BMC_82AB,       nes_bmc_82ab_device,       "nes_bmc_82ab",       "NES Cart BMC 82AB PCB")
@@ -438,8 +440,28 @@ nes_bmc_500in1_device::nes_bmc_500in1_device(const machine_config &mconfig, cons
 {
 }
 
-nes_bmc_1200in1_device::nes_bmc_1200in1_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: nes_nrom_device(mconfig, NES_BMC_1200IN1, tag, owner, clock), m_vram_protect(0)
+nes_bmc_810449_device::nes_bmc_810449_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, int pad_bit, uint8_t pad_mask, bool chr_protect)
+	: nes_nrom_device(mconfig, type, tag, owner, clock)
+	, m_latch(0)
+	, m_jumper(*this, "JUMPER")
+	, m_pad_bit(pad_bit)
+	, m_pad_mask(pad_mask)
+	, m_chr_protect(chr_protect)
+{
+}
+
+nes_bmc_810449_device::nes_bmc_810449_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: nes_bmc_810449_device(mconfig, NES_BMC_810449, tag, owner, clock, 10, 0x0f, true)
+{
+}
+
+nes_bmc_810449rw_device::nes_bmc_810449rw_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: nes_bmc_810449_device(mconfig, NES_BMC_810449RW, tag, owner, clock, 10, 0x0f, false)
+{
+}
+
+nes_bmc_et113_device::nes_bmc_et113_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: nes_bmc_810449_device(mconfig, NES_BMC_ET113, tag, owner, clock, 8, 0x1f, true)
 {
 }
 
@@ -1056,20 +1078,6 @@ void nes_bmc_150in1_device::pcb_reset()
 	prg16_89ab(0);
 	prg16_cdef(0);
 	chr8(0, CHRROM);
-}
-
-void nes_bmc_1200in1_device::device_start()
-{
-	common_start();
-	save_item(NAME(m_vram_protect));
-}
-
-void nes_bmc_1200in1_device::pcb_reset()
-{
-	prg16_89ab(0);
-	prg16_cdef(0);
-	chr8(0, m_chr_source);
-	m_vram_protect = 0;
 }
 
 // This PCB is fully emulated here :)
@@ -3093,56 +3101,145 @@ void nes_bmc_500in1_device::write_h(offs_t offset, u8 data)
 
 /*-------------------------------------------------
 
- BMC-1200IN1
+ BMC 810449 board
 
- Unknown Bootleg Multigame Board
- Games: 1200 in 1, 295 in 1, 76 in 1
+ Games: 1200-in-1, 1992 Contra 120 in 1 (N120-72 board) and
+ other multicarts
 
- iNES: mapper 227
+ Address latch multicart board (810449-C-A1 and others) with
+ up to 1 MiB of PRG-ROM and 8 KiB of CHR-RAM, which is
+ write-protected in the NROM modes. It is very similar to
+ Waixing FW-01 boards, but here there is no battery-backed 
+ WRAM.
 
- In MAME: Preliminary Supported.
+ Some multicarts (e.g. 400-in-1 001-Contra) do not write-protect
+ CHR-RAM, as their games write it in the NROM modes: that is the
+ 810449RW variant (Nestopia Plus! submapper 0 of mapper 227).
+
+ iNES: mapper 227 (without battery)
+
+ In MAME: Supported.
 
  -------------------------------------------------*/
 
-void nes_bmc_1200in1_device::chr_w(offs_t offset, uint8_t data)
-{
-	int bank = offset >> 10;
+// 2026-12 FP: implemented these according to description on NESdev wiki.
+// It does not seem to make any difference in the existing dumps for this
+// board, but I leave it here for future reference
+INPUT_PORTS_START( bmc_810449 )
+	PORT_START("JUMPER")
+	PORT_CONFNAME( 0x01, 0x00, "Solder pad 0" )
+	PORT_CONFSETTING(    0x00, DEF_STR( Off ) )
+	PORT_CONFSETTING(    0x01, DEF_STR( On ) )
+	PORT_CONFNAME( 0x02, 0x00, "Solder pad 1" )
+	PORT_CONFSETTING(    0x00, DEF_STR( Off ) )
+	PORT_CONFSETTING(    0x02, DEF_STR( On ) )
+	PORT_CONFNAME( 0x04, 0x00, "Solder pad 2" )
+	PORT_CONFSETTING(    0x00, DEF_STR( Off ) )
+	PORT_CONFSETTING(    0x04, DEF_STR( On ) )
+	PORT_CONFNAME( 0x08, 0x00, "Solder pad 3" )
+	PORT_CONFSETTING(    0x00, DEF_STR( Off ) )
+	PORT_CONFSETTING(    0x08, DEF_STR( On ) )
+INPUT_PORTS_END
 
-	if (!m_vram_protect)
-		m_chr_access[bank][offset & 0x3ff] = data;
+INPUT_PORTS_START( bmc_et113 )
+	PORT_INCLUDE( bmc_810449 )
+	PORT_MODIFY("JUMPER")
+	PORT_CONFNAME( 0x10, 0x00, "Solder pad 4" )
+	PORT_CONFSETTING(    0x00, DEF_STR( Off ) )
+	PORT_CONFSETTING(    0x10, DEF_STR( On ) )
+INPUT_PORTS_END
+
+ioport_constructor nes_bmc_810449_device::device_input_ports() const
+{
+	return INPUT_PORTS_NAME( bmc_810449 );
 }
 
-
-void nes_bmc_1200in1_device::write_h(offs_t offset, uint8_t data)
+ioport_constructor nes_bmc_et113_device::device_input_ports() const
 {
-	int bank = ((offset >> 2) & 0x1f) |  ((offset & 0x0100) >> 3);
+	return INPUT_PORTS_NAME( bmc_et113 );
+}
 
-	LOG("bmc_1200in1 write_h, offset: %04x, data: %02x\n", offset, data);
+void nes_bmc_810449_device::device_start()
+{
+	common_start();
+	save_item(NAME(m_latch));
+}
 
-	if (offset & 0x80)
+void nes_bmc_810449_device::pcb_reset()
+{
+	m_latch = 0;
+	chr8(0, m_chr_source);
+	update_banks();
+}
+
+void nes_bmc_810449_device::update_banks()
+{
+	uint8_t const inner = BIT(m_latch, 2, 3);
+	uint32_t const outer = outer_bank();
+
+	if (BIT(m_latch, 7))
 	{
-//      m_vram_protect = 1;
-		prg16_89ab(bank);
-		prg16_cdef(bank + (offset & 1));
+		// NROM-128 and NROM-256
+		prg16_89ab(chip_bank(outer | (BIT(m_latch, 0) ? (inner & ~1) : inner)));
+		prg16_cdef(chip_bank(outer | (BIT(m_latch, 0) ? (inner | 1) : inner)));
 	}
 	else
 	{
-		int low_mask = (offset & 1) ? 0x3e : 0xff;
-
-//      m_vram_protect = 0;
-		if (!BIT(offset, 9))
-		{
-			prg16_89ab(bank & low_mask);
-			prg16_cdef(bank & 0x38);
-		}
-		else
-		{
-			prg16_89ab(bank & low_mask);
-			prg16_cdef(bank | 0x07);
-		}
+		// UNROM-like, with the first or the last inner bank at $C000
+		prg16_89ab(chip_bank(outer | (BIT(m_latch, 0) ? (inner & ~1) : inner)));
+		prg16_cdef(chip_bank(outer | (BIT(m_latch, 9) ? 7 : 0)));
 	}
+	set_nt_mirroring(BIT(m_latch, 1) ? PPU_MIRROR_HORZ : PPU_MIRROR_VERT);
+}
 
-	set_nt_mirroring(BIT(offset, 1) ? PPU_MIRROR_HORZ : PPU_MIRROR_VERT);
+void nes_bmc_810449_device::write_h(offs_t offset, uint8_t data)
+{
+	LOG("bmc_810449 write_h, offset: %04x, data: %02x\n", offset, data);
+
+	m_latch = offset;
+	update_banks();
+}
+
+uint8_t nes_bmc_810449_device::read_h(offs_t offset)
+{
+	// the solder pads replace the lowest PRG address lines
+	if (BIT(m_latch, m_pad_bit))
+		offset = (offset & ~m_pad_mask) | (m_jumper->read() & m_pad_mask);
+
+	return hi_access_rom(offset);
+}
+
+void nes_bmc_810449_device::chr_w(offs_t offset, uint8_t data)
+{
+	// most multicart boards write-protect CHR-RAM in the NROM modes
+	if (!m_chr_protect || !BIT(m_latch, 7))
+		nes_nrom_device::chr_w(offset, data);
+}
+
+/*-------------------------------------------------
+
+ BMC ET-113 board
+
+ Games: mapper 242 multicarts
+
+ Same address latch as the 810449 board, for up to 512 KiB of
+ PRG-ROM, with a few differences in PRG banking
+
+ The UNL-43272 board (pirate.cpp) is very similar, without
+ the CHR-RAM write protection.
+
+ iNES: mapper 242 (without battery)
+
+ In MAME: Supported.
+
+ -------------------------------------------------*/
+
+uint32_t nes_bmc_et113_device::chip_bank(uint32_t bank) const
+{
+	if (m_prg_chunks <= 0x20)
+		return bank;
+
+	return BIT(m_latch, 10) ? (bank & 0x1f) : (0x20 | (bank & 0x07));
 }
 
 /*-------------------------------------------------

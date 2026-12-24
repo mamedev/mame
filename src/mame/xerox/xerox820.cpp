@@ -883,9 +883,8 @@ void bigboard_state::bigboard(machine_config &config)
 	xerox820(config);
 
 	// The Big Board uses 8" SSSD drives (Shugart SA-800) read by the WD1771 in FM
-	// at the 8" 2 MHz clock, not the Xerox 820's 5.25" SA-400 at 1 MHz; its disks
-	// ship as IMD.
-	m_fdc->set_clock(20_MHz_XTAL / 10);
+	// at 2 MHz, not the Xerox 820's 5.25" SA-400 at 1 MHz (disk_drvsel_w switches the
+	// clock to suit the selected drive); its disks ship as IMD.
 	FLOPPY_CONNECTOR(config.replace(), FD1771_TAG":0", xerox820_floppies, "sa800", bigboard_floppy_formats);
 	FLOPPY_CONNECTOR(config.replace(), FD1771_TAG":1", xerox820_floppies, "sa800", bigboard_floppy_formats);
 

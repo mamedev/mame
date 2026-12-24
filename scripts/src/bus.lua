@@ -1700,8 +1700,6 @@ if BUSES["CBMIEC"] then
 		MAME_DIR .. "src/devices/bus/cbmiec/c1571cr.h",
 		MAME_DIR .. "src/devices/bus/cbmiec/c1581.cpp",
 		MAME_DIR .. "src/devices/bus/cbmiec/c1581.h",
-		MAME_DIR .. "src/devices/bus/cbmiec/c64_nl10.cpp",
-		MAME_DIR .. "src/devices/bus/cbmiec/c64_nl10.h",
 		MAME_DIR .. "src/devices/bus/cbmiec/cmdhd.cpp",
 		MAME_DIR .. "src/devices/bus/cbmiec/cmdhd.h",
 		MAME_DIR .. "src/devices/bus/cbmiec/cmdpar.cpp",
@@ -1728,6 +1726,8 @@ if BUSES["CBMIEC"] then
 		MAME_DIR .. "src/devices/bus/cbmiec/mps1230.h",
 		MAME_DIR .. "src/devices/bus/cbmiec/mps1270a.cpp",
 		MAME_DIR .. "src/devices/bus/cbmiec/mps1270a.h",
+		MAME_DIR .. "src/devices/bus/cbmiec/nl10.cpp",
+		MAME_DIR .. "src/devices/bus/cbmiec/nl10.h",
 		MAME_DIR .. "src/devices/bus/cbmiec/prodos.cpp",
 		MAME_DIR .. "src/devices/bus/cbmiec/prodos.h",
 		MAME_DIR .. "src/devices/bus/cbmiec/prologicdos.cpp",
@@ -2294,20 +2294,6 @@ end
 
 ---------------------------------------------------
 --
---@src/devices/bus/ekara/slot.h,BUSES["EKARA"] = true
----------------------------------------------------
-
-if BUSES["EKARA"] then
-	files {
-		MAME_DIR .. "src/devices/bus/ekara/slot.cpp",
-		MAME_DIR .. "src/devices/bus/ekara/slot.h",
-		MAME_DIR .. "src/devices/bus/ekara/rom.cpp",
-		MAME_DIR .. "src/devices/bus/ekara/rom.h",
-	}
-end
-
----------------------------------------------------
---
 --@src/devices/bus/electron/exp.h,BUSES["ELECTRON"] = true
 ---------------------------------------------------
 
@@ -2493,6 +2479,8 @@ if BUSES["EPSON_SIO"] then
 	files {
 		MAME_DIR .. "src/devices/bus/epson_sio/epson_sio.cpp",
 		MAME_DIR .. "src/devices/bus/epson_sio/epson_sio.h",
+		MAME_DIR .. "src/devices/bus/epson_sio/hx20dc.cpp",
+		MAME_DIR .. "src/devices/bus/epson_sio/hx20dc.h",
 		MAME_DIR .. "src/devices/bus/epson_sio/pf10.cpp",
 		MAME_DIR .. "src/devices/bus/epson_sio/pf10.h",
 		MAME_DIR .. "src/devices/bus/epson_sio/tf20.cpp",
@@ -2784,12 +2772,18 @@ if BUSES["HEATHZENITH_H89"] then
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/h_88_5.h",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/mms77316_fdc.cpp",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/mms77316_fdc.h",
+		MAME_DIR .. "src/devices/bus/heathzenith/h89/mms_77318.cpp",
+		MAME_DIR .. "src/devices/bus/heathzenith/h89/mms_77318.h",
+		MAME_DIR .. "src/devices/bus/heathzenith/h89/mt_win89.cpp",
+		MAME_DIR .. "src/devices/bus/heathzenith/h89/mt_win89.h",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/sigmasoft_sound.cpp",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/sigmasoft_sound.h",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/sigmasoft_parallel_port.cpp",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/sigmasoft_parallel_port.h",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/we_pullup.cpp",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/we_pullup.h",
+		MAME_DIR .. "src/devices/bus/heathzenith/h89/wh_88_16.cpp",
+		MAME_DIR .. "src/devices/bus/heathzenith/h89/wh_88_16.h",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/z_89_11.cpp",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/z_89_11.h",
 		MAME_DIR .. "src/devices/bus/heathzenith/h89/z37_fdc.cpp",
@@ -2938,6 +2932,50 @@ if BUSES["HP_IPC_IO"] then
 		MAME_DIR .. "src/devices/bus/hp_ipc_io/hp_ipc_io.h",
 		MAME_DIR .. "src/devices/bus/hp_ipc_io/82919.cpp",
 		MAME_DIR .. "src/devices/bus/hp_ipc_io/82919.h",
+	}
+end
+
+---------------------------------------------------
+--
+--@src/devices/bus/hx20/bcr.h,BUSES["HX20_BCR"] = true
+---------------------------------------------------
+
+if BUSES["HX20_BCR"] then
+	files {
+		MAME_DIR .. "src/devices/bus/hx20/bcr.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/bcr.h",
+		MAME_DIR .. "src/devices/bus/hx20/wand.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/wand.h",
+	}
+end
+
+---------------------------------------------------
+--
+--@src/devices/bus/hx20/exp.h,BUSES["HX20_EXP"] = true
+---------------------------------------------------
+
+if BUSES["HX20_EXP"] then
+	files {
+		MAME_DIR .. "src/devices/bus/hx20/exp.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/exp.h",
+		MAME_DIR .. "src/devices/bus/hx20/h20eu.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/h20eu.h",
+	}
+end
+
+---------------------------------------------------
+--
+--@src/devices/bus/hx20/pac.h,BUSES["HX20_PAC"] = true
+---------------------------------------------------
+
+if BUSES["HX20_PAC"] then
+	files {
+		MAME_DIR .. "src/devices/bus/hx20/mcass.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/mcass.h",
+		MAME_DIR .. "src/devices/bus/hx20/pac.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/pac.h",
+		MAME_DIR .. "src/devices/bus/hx20/romcart.cpp",
+		MAME_DIR .. "src/devices/bus/hx20/romcart.h",
 	}
 end
 
@@ -4913,6 +4951,8 @@ if BUSES["PCI"] then
 		MAME_DIR .. "src/devices/bus/pci/sw1000xg.h",
 		MAME_DIR .. "src/devices/bus/pci/trident_4dwavedx.cpp",
 		MAME_DIR .. "src/devices/bus/pci/trident_4dwavedx.h",
+		MAME_DIR .. "src/devices/bus/pci/trident_tgui.cpp",
+		MAME_DIR .. "src/devices/bus/pci/trident_tgui.h",
 		MAME_DIR .. "src/devices/bus/pci/trio_pci.cpp",
 		MAME_DIR .. "src/devices/bus/pci/trio_pci.h",
 		MAME_DIR .. "src/devices/bus/pci/virge_pci.cpp",
@@ -5296,21 +5336,6 @@ if BUSES["RC2014"] then
 		MAME_DIR .. "src/devices/bus/rc2014/z180cpu.h",
 		MAME_DIR .. "src/devices/bus/rc2014/z80cpu.cpp",
 		MAME_DIR .. "src/devices/bus/rc2014/z80cpu.h",
-	}
-end
-
-
----------------------------------------------------
---
---@src/devices/bus/roland/extport.h,BUSES["ROLAND_EXT"] = true
----------------------------------------------------
-
-if BUSES["ROLAND_EXT"] then
-	files {
-		MAME_DIR .. "src/devices/bus/roland/extport.cpp",
-		MAME_DIR .. "src/devices/bus/roland/extport.h",
-		MAME_DIR .. "src/devices/bus/roland/mouse.cpp",
-		MAME_DIR .. "src/devices/bus/roland/mouse.h",
 	}
 end
 
@@ -6681,8 +6706,8 @@ if BUSES["VIP"] then
 		MAME_DIR .. "src/devices/bus/vip/vp590.h",
 		MAME_DIR .. "src/devices/bus/vip/vp595.cpp",
 		MAME_DIR .. "src/devices/bus/vip/vp595.h",
-	    MAME_DIR .. "src/devices/bus/vip/vp601.cpp",
-    	MAME_DIR .. "src/devices/bus/vip/vp601.h",
+		MAME_DIR .. "src/devices/bus/vip/vp601.cpp",
+		MAME_DIR .. "src/devices/bus/vip/vp601.h",
 		MAME_DIR .. "src/devices/bus/vip/vp700.cpp",
 		MAME_DIR .. "src/devices/bus/vip/vp700.h",
 	}
@@ -6914,6 +6939,43 @@ if BUSES["X68K"] then
 		MAME_DIR .. "src/devices/bus/x68k/x68k_scsiext.h",
 		MAME_DIR .. "src/devices/bus/x68k/x68k_midi.cpp",
 		MAME_DIR .. "src/devices/bus/x68k/x68k_midi.h",
+	}
+end
+
+
+---------------------------------------------------
+--
+--@src/devices/bus/xavix/cart.h,BUSES["XAVIX"] = true
+--@src/devices/bus/xavix/beyblade_link.h,BUSES["XAVIX"] = true
+--@src/devices/bus/xavix/mailcot_mascot.h,BUSES["XAVIX"] = true
+--@src/devices/bus/xavix/domyos_step.h,BUSES["XAVIX"] = true
+--@src/devices/bus/xavix/tvpc_mouse.h,BUSES["XAVIX"] = true
+--@src/devices/bus/xavix/suprtvpc_cart.h,BUSES["XAVIX"] = true
+--@src/devices/bus/xavix/suprtvpc_exp.h,BUSES["XAVIX"] = true
+---------------------------------------------------
+
+if BUSES["XAVIX"] then
+	files {
+		MAME_DIR .. "src/devices/bus/xavix/beyblade_link.cpp",
+		MAME_DIR .. "src/devices/bus/xavix/beyblade_link.h",
+		MAME_DIR .. "src/devices/bus/xavix/cart.cpp",
+		MAME_DIR .. "src/devices/bus/xavix/cart.h",
+		MAME_DIR .. "src/devices/bus/xavix/cart_rom.cpp",
+		MAME_DIR .. "src/devices/bus/xavix/cart_rom.h",
+		MAME_DIR .. "src/devices/bus/xavix/domyos_step.cpp",
+		MAME_DIR .. "src/devices/bus/xavix/domyos_step.h",
+		MAME_DIR .. "src/devices/bus/xavix/mailcot_mascot.cpp",
+		MAME_DIR .. "src/devices/bus/xavix/mailcot_mascot.h",
+		MAME_DIR .. "src/devices/bus/xavix/tvpc_mouse.cpp",
+		MAME_DIR .. "src/devices/bus/xavix/tvpc_mouse.h",
+		MAME_DIR .. "src/devices/bus/xavix/suprtvpc_cart.cpp",
+		MAME_DIR .. "src/devices/bus/xavix/suprtvpc_cart.h",
+		MAME_DIR .. "src/devices/bus/xavix/suprtvpc_cart_ir.cpp",
+		MAME_DIR .. "src/devices/bus/xavix/suprtvpc_cart_ir.h",
+		MAME_DIR .. "src/devices/bus/xavix/suprtvpc_exp.cpp",
+		MAME_DIR .. "src/devices/bus/xavix/suprtvpc_exp.h",
+		MAME_DIR .. "src/devices/bus/xavix/suprtvpc_printer.cpp",
+		MAME_DIR .. "src/devices/bus/xavix/suprtvpc_printer.h",
 	}
 end
 

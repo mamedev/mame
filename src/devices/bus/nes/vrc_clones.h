@@ -290,6 +290,36 @@ public:
 };
 
 
+// ======================> nes_waixing_fs306_device
+
+class nes_waixing_fs306_device : public nes_konami_vrc4_device
+{
+public:
+	// construction/destruction
+	nes_waixing_fs306_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
+
+	virtual void write_h(offs_t offset, u8 data) override;
+	virtual void chr_w(offs_t offset, u8 data) override;
+
+	virtual void pcb_reset() override;
+
+protected:
+	// device-level overrides
+	virtual void device_start() override ATTR_COLD;
+
+	virtual void set_prg() override;
+	virtual void set_chr() override;
+
+private:
+	bool chr_ram(u16 bank) const { return ((bank & 0xff) >= m_ram_start) && ((bank & 0xff) <= m_ram_end); }
+	void select_chr_ram(u8 bank);
+
+	u8 m_prg_bank_c;	// $9C00: 8 KiB PRG bank at $C000
+	u8 m_ram_start;		// first CHR bank mapped to CHR-RAM (also with CHR A18 set)
+	u8 m_ram_end;		// last CHR bank mapped to CHR-RAM
+};
+
+
 // device type definition
 DECLARE_DEVICE_TYPE(NES_2YUDB,       nes_2yudb_device)
 DECLARE_DEVICE_TYPE(NES_900218,      nes_900218_device)
@@ -305,5 +335,6 @@ DECLARE_DEVICE_TYPE(NES_T230,        nes_t230_device)
 DECLARE_DEVICE_TYPE(NES_TF1201,      nes_tf1201_device)
 DECLARE_DEVICE_TYPE(NES_TH21311,     nes_th21311_device)
 DECLARE_DEVICE_TYPE(NES_WAIXING_SGZ, nes_waixing_sgz_device)
+DECLARE_DEVICE_TYPE(NES_WAIXING_FS306, nes_waixing_fs306_device)
 
 #endif // MAME_BUS_NES_VRC_CLONES_H

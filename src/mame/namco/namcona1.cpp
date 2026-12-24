@@ -183,9 +183,6 @@ Notes:
 #include <bit>
 
 
-#define MASTER_CLOCK    XTAL(50'113'000)
-
-
 /*************************************************************************/
 
 /* FIXME: These two functions shouldn't be necessary? */
@@ -1028,7 +1025,7 @@ TIMER_CALLBACK_MEMBER(namcona1_state::set_scanline_interrupt)
 
 void namcona1_state::c69(machine_config &config)
 {
-	NAMCO_C69(config, m_mcu, MASTER_CLOCK/4);
+	NAMCO_C69(config, m_mcu, 50.113_MHz_XTAL / 4);
 	m_mcu->set_addrmap(AS_PROGRAM, &namcona1_state::namcona1_mcu_map);
 	m_mcu->p4_in_cb().set(FUNC(namcona1_state::port4_r));
 	m_mcu->p4_out_cb().set(FUNC(namcona1_state::port4_w));
@@ -1054,7 +1051,7 @@ void namcona1_state::c69(machine_config &config)
 void namcona1_state::namcona_base(machine_config &config)
 {
 	/* basic machine hardware */
-	M68000(config, m_maincpu, MASTER_CLOCK/4);
+	M68000(config, m_maincpu, 50.113_MHz_XTAL / 4);
 	m_maincpu->set_addrmap(AS_PROGRAM, &namcona1_state::namcona1_main_map);
 
 	/* video hardware */
@@ -1074,7 +1071,7 @@ void namcona1_state::namcona_base(machine_config &config)
 	/* sound hardware */
 	SPEAKER(config, "speaker", 2).front();
 
-	C219(config, m_c219, 44100);
+	C219(config, m_c219, 50.113_MHz_XTAL / 4 / 288);
 	m_c219->set_addrmap(0, &namcona1_state::namcona1_c219_map);
 	m_c219->add_route(0, "speaker", 1.00, 1);
 	m_c219->add_route(1, "speaker", 1.00, 0);
@@ -1089,7 +1086,7 @@ void namcona1_state::namcona1(machine_config &config)
 
 void namcona2_state::c70(machine_config &config)
 {
-	NAMCO_C70(config, m_mcu, MASTER_CLOCK/4);
+	NAMCO_C70(config, m_mcu, 50.113_MHz_XTAL / 4);
 	m_mcu->set_addrmap(AS_PROGRAM, &namcona2_state::namcona1_mcu_map);
 	m_mcu->p4_in_cb().set(FUNC(namcona2_state::port4_r));
 	m_mcu->p4_out_cb().set(FUNC(namcona2_state::port4_w));

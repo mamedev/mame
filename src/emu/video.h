@@ -7,11 +7,10 @@
     Core MAME video routines.
 
 ***************************************************************************/
-
-#pragma once
-
 #ifndef MAME_EMU_VIDEO_H
 #define MAME_EMU_VIDEO_H
+
+#pragma once
 
 #include "recording.h"
 

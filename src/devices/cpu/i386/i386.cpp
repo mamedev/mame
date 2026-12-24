@@ -1433,39 +1433,15 @@ void i386_device::sib_byte(uint8_t mod, uint32_t* out_ea, uint8_t* out_segment)
 	i = (sib >> 3) & 0x7;
 	base = sib & 0x7;
 
-	switch( base )
-	{
-		case 0: ea = REG32(EAX); segment = DS; break;
-		case 1: ea = REG32(ECX); segment = DS; break;
-		case 2: ea = REG32(EDX); segment = DS; break;
-		case 3: ea = REG32(EBX); segment = DS; break;
-		case 4: ea = REG32(ESP); segment = SS; break;
-		case 5:
-			if( mod == 0 ) {
-				ea = FETCH32();
-				segment = DS;
-			} else if( mod == 1 ) {
-				ea = REG32(EBP);
-				segment = SS;
-			} else if( mod == 2 ) {
-				ea = REG32(EBP);
-				segment = SS;
-			}
-			break;
-		case 6: ea = REG32(ESI); segment = DS; break;
-		case 7: ea = REG32(EDI); segment = DS; break;
+	if( base == EBP && mod == 0 ) {
+		ea = FETCH32();
+		segment = DS;
+	} else {
+		ea = REG32(base);
+		segment = (base == ESP || base == EBP) ? SS : DS;
 	}
-	switch( i )
-	{
-		case 0: ea += REG32(EAX) * (1 << scale); break;
-		case 1: ea += REG32(ECX) * (1 << scale); break;
-		case 2: ea += REG32(EDX) * (1 << scale); break;
-		case 3: ea += REG32(EBX) * (1 << scale); break;
-		case 4: break;
-		case 5: ea += REG32(EBP) * (1 << scale); break;
-		case 6: ea += REG32(ESI) * (1 << scale); break;
-		case 7: ea += REG32(EDI) * (1 << scale); break;
-	}
+	if( i != ESP )
+		ea += REG32(i) << scale;
 	*out_ea = ea;
 	*out_segment = segment;
 }
@@ -1485,23 +1461,14 @@ void i386_device::modrm_to_EA(uint8_t mod_rm, uint32_t* out_ea, uint8_t* out_seg
 
 
 	if( m_address_size ) {
-		switch( rm )
-		{
-			default:
-			case 0: ea = REG32(EAX); segment = DS; break;
-			case 1: ea = REG32(ECX); segment = DS; break;
-			case 2: ea = REG32(EDX); segment = DS; break;
-			case 3: ea = REG32(EBX); segment = DS; break;
-			case 4: sib_byte(mod, &ea, &segment ); break;
-			case 5:
-				if( mod == 0 ) {
-					ea = FETCH32(); segment = DS;
-				} else {
-					ea = REG32(EBP); segment = SS;
-				}
-				break;
-			case 6: ea = REG32(ESI); segment = DS; break;
-			case 7: ea = REG32(EDI); segment = DS; break;
+		if( rm == ESP )
+			sib_byte(mod, &ea, &segment);
+		else if( rm == EBP && mod == 0 ) {
+			ea = FETCH32();
+			segment = DS;
+		} else {
+			ea = REG32(rm);
+			segment = (rm == EBP) ? SS : DS;
 		}
 		if( mod == 1 ) {
 			disp8 = FETCH();
@@ -2189,18 +2156,18 @@ void i386_device::register_state_i386()
 	state_add( I386_TR_FLAGS,   "TRFLAGS", m_task.flags).mask(0xf0ff).formatstr("%04X");
 	state_add( I386_CPL,        "CPL", m_CPL).formatstr("%01X");
 
-	state_add( STATE_GENPC, "GENPC", m_pc).noshow();
+	state_add( STATE_GENPC,     "GENPC", m_pc).noshow();
 	state_add( STATE_GENPCBASE, "CURPC", m_pc).noshow();
-	state_add( STATE_GENFLAGS, "GENFLAGS", m_debugger_temp).formatstr("%32s").noshow();
+	state_add( STATE_GENFLAGS,  "GENFLAGS", m_debugger_temp).formatstr("%32s").noshow();
 }
 
 void i386_device::register_state_i386_x87()
 {
 	register_state_i386();
 
-	state_add(X87_CTRL,  "x87_CW", m_x87_cw).formatstr("%04X");
-	state_add(X87_STATUS,"x87_SW", m_x87_sw).formatstr("%04X");
-	state_add(X87_TAG,  "x87_TAG", m_x87_tw).formatstr("%04X");
+	state_add(X87_CTRL,    "x87_CW", m_x87_cw).formatstr("%04X");
+	state_add(X87_STATUS,  "x87_SW", m_x87_sw).formatstr("%04X");
+	state_add(X87_TAG,     "x87_TAG", m_x87_tw).formatstr("%04X");
 	state_add( X87_ST0,    "ST0", m_debugger_temp ).callexport().formatstr("%15s");
 	state_add( X87_ST1,    "ST1", m_debugger_temp ).callexport().formatstr("%15s");
 	state_add( X87_ST2,    "ST2", m_debugger_temp ).callexport().formatstr("%15s");

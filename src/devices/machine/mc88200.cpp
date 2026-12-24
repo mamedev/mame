@@ -671,17 +671,17 @@ bool mc88200_device::cache_set::enabled(unsigned const line) const
 	return !BIT(status, 20 + line);
 }
 
-bool mc88200_device::cache_set::cache_line::match_segment(u32 const address) const
+bool mc88200_device::cache_set::cache_line::match_segment(offs_t const address) const
 {
 	return BIT(tag, 22, 10) == BIT(address, 22, 10);
 }
 
-bool mc88200_device::cache_set::cache_line::match_page(u32 const address) const
+bool mc88200_device::cache_set::cache_line::match_page(offs_t const address) const
 {
 	return BIT(tag, 12, 20) == BIT(address, 12, 20);
 }
 
-bool mc88200_device::cache_set::cache_line::load_line(mc88200_device &cmmu, u32 const address)
+bool mc88200_device::cache_set::cache_line::load_line(mc88200_device &cmmu, offs_t const address)
 {
 	for (unsigned i = 0; i < 4; i++)
 	{
@@ -696,7 +696,7 @@ bool mc88200_device::cache_set::cache_line::load_line(mc88200_device &cmmu, u32 
 	return true;
 }
 
-bool mc88200_device::cache_set::cache_line::copy_back(mc88200_device &cmmu, u32 const address, bool const flush)
+bool mc88200_device::cache_set::cache_line::copy_back(mc88200_device &cmmu, offs_t const address, bool const flush)
 {
 	for (unsigned i = 0; i < 4; i++)
 		if (!cmmu.mbus_write(address | i * 4, data[i], flush))
@@ -781,7 +781,7 @@ template <typename T> std::optional<T> mc88200_device::read(offs_t virtual_addre
 		return std::nullopt;
 
 	translate_result const t = tr.value();
-	u32 const physical_address = t.address;
+	offs_t const physical_address = t.address;
 	unsigned const set = BIT(physical_address, 4, 8);
 	cache_set &cs = m_cache[set];
 
@@ -883,7 +883,7 @@ template <typename T> bool mc88200_device::write(offs_t virtual_address, T data,
 		return false;
 
 	translate_result const t = tr.value();
-	u32 const physical_address = t.address;
+	offs_t const physical_address = t.address;
 	unsigned const set = BIT(physical_address, 4, 8);
 	cache_set &cs = m_cache[set];
 
@@ -1017,7 +1017,7 @@ template bool mc88200_device::write(offs_t virtual_address, u8 data, bool superv
 template bool mc88200_device::write(offs_t virtual_address, u16 data, bool supervisor, bool lock);
 template bool mc88200_device::write(offs_t virtual_address, u32 data, bool supervisor, bool lock);
 
-template <typename T> std::optional<T> mc88200_device::mbus_read(u32 address)
+template <typename T> std::optional<T> mc88200_device::mbus_read(offs_t address)
 {
 	std::optional<T> data;
 
@@ -1043,7 +1043,7 @@ template <typename T> std::optional<T> mc88200_device::mbus_read(u32 address)
 	return data;
 }
 
-template <typename T> bool mc88200_device::mbus_write(u32 address, T data, bool flush)
+template <typename T> bool mc88200_device::mbus_write(offs_t address, T data, bool flush)
 {
 	m_bus_error = false;
 

@@ -69,7 +69,7 @@ void t6m53_device::device_start() {
 }
 
 void t6m53_device::device_reset() {
-	m_regs[0x10F >> 1] &= 0xb0;
+	m_regs[0x10f >> 1] &= 0xb0;
 	m_pc = 0;
 	m_previous_pc = 0;
 	m_lastlow = 0;
@@ -534,8 +534,8 @@ void t6m53_device::execute_run() {
 
 	while (m_icount > 0) {
 		if (m_on_btn() && (m_regs[0x10e >> 1] & 0x0c) == 0x0c) {
-			device_reset();
-			continue;
+				device_reset();
+				continue;
 		}
 
 		if (m_regs[0x10f >> 1] & 0xc0) {

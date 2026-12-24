@@ -4,7 +4,7 @@
 
     Beta Computer
 
-    http://retro.hansotten.nl/index.php?page=beta-computer
+    http://retro.hansotten.nl/6502-sbc/beta/
 
     When first started, press G to begin.
 

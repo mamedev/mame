@@ -15,7 +15,7 @@ TODO:
 #include "emu.h"
 
 #include "igs023_video.h"
-//#include "igs025.h"
+#include "igs025.h"
 
 #include "cpu/m68000/m68000.h"
 #include "machine/nt3580.h"
@@ -38,6 +38,7 @@ public:
 		m_soundcpu(*this, "subcpu"),
 		m_screen(*this, "screen"),
 		m_video(*this, "igs023"),
+		m_igs025(*this, "igs025"),
 		m_mainram(*this, "sram"),
 		m_in0(*this, "IN0"),
 		m_dsw(*this, "DSW%u", 1U)
@@ -54,17 +55,16 @@ protected:
 	required_device<nt3580_device> m_soundcpu;
 	required_device<screen_device> m_screen;
 	required_device<igs023_video_device> m_video;
+	required_device<igs025_device> m_igs025;
 	required_shared_ptr<uint16_t> m_mainram;
 
 	required_ioport m_in0;
 	required_ioport_array<2> m_dsw;
 
-	u8 m_io_select = 0;
-
 private:
 	u16 sound_status_r() { return 0xff00 | m_soundcpu->host_status_r(); }
-	u16 input_r();
-	void io_data_w(u8 data);
+	u8 igs025_port_r();
+	template <u32 N> void igs025_port_w(u8 data);
 
 	void screen_vblank(int state);
 
@@ -87,8 +87,7 @@ protected:
 	virtual void machine_start() override ATTR_COLD;
 
 private:
-	u16 input_xypmda_r();
-	void io_data_xypmda_w(u8 data);
+	u8 igs025_port0_xypmda_r();
 	void screen_vblank_xypmda(int state);
 	void main_program_xypmda_map(address_map &map) ATTR_COLD;
 
@@ -100,7 +99,6 @@ private:
 void igs_68k_023vid_state::machine_start()
 {
 	save_item(NAME(m_input_sel));
-	save_item(NAME(m_io_select));
 }
 
 void xypmda_state::machine_start()
@@ -143,50 +141,19 @@ void xypmda_state::screen_vblank_xypmda(int state)
 }
 
 
-void igs_68k_023vid_state::io_data_w(u8 data)
+// IGS025 ports
+template <u32 N>
+void igs_68k_023vid_state::igs025_port_w(u8 data)
 {
 	m_input_sel = data;
-	if (m_io_select == 1)
+	if (N == 1)
 		// V401 board: strobe on bit 0, /reset on bit 1.
 		m_soundcpu->host_control_w(data << 1);
 }
 
-void xypmda_state::io_data_xypmda_w(u8 data)
+u8 igs_68k_023vid_state::igs025_port_r() // TODO: not totally correct
 {
-	if (m_io_select == 1)
-		// Earlier board: strobe on bit 1, /reset on bit 2.
-		m_soundcpu->host_control_w(data);
-	else if (m_io_select == 2)
-		m_dsw_select = data;
-}
-
-u16 xypmda_state::input_xypmda_r()
-{
-	// The host selects DIP banks with output register 2, then reads register 0.
-	// Coin/service inputs are read separately through register 3.
-	if (m_io_select == 0)
-	{
-		u16 data = 0xffff;
-		for (unsigned i = 0; i < 2; i++)
-		{
-			if (!BIT(m_dsw_select, i))
-				data &= m_dsw[i]->read();
-		}
-		return data;
-	}
-	else if (m_io_select == 3)
-	{
-		return m_in0->read();
-	}
-	else
-	{
-		return 0xffff;
-	}
-}
-
-u16 igs_68k_023vid_state::input_r() // TODO: not totally correct
-{
-	u16 ret = m_in0->read();
+	u8 ret = m_in0->read();
 
 	if (!BIT(m_input_sel, 2))
 		ret &= m_dsw[0]->read();
@@ -194,6 +161,19 @@ u16 igs_68k_023vid_state::input_r() // TODO: not totally correct
 		ret &= m_dsw[1]->read();
 
 	return ret;
+}
+
+// The host selects DIP banks with output port 2, then reads port 0.
+// Coin/service inputs are read separately through port 3.
+u8 xypmda_state::igs025_port0_xypmda_r()
+{
+	u8 data = 0xff;
+	for (u32 i = 0; i < 2; i++)
+	{
+		if (!BIT(m_dsw_select, i))
+			data &= m_dsw[i]->read();
+	}
+	return data;
 }
 
 
@@ -218,18 +198,17 @@ void igs_68k_023vid_state::main_program_xypmd_map(address_map &map)
 	map(0x090000, 0x090001).r(FUNC(igs_68k_023vid_state::sound_status_r));
 	map(0x090018, 0x090019).portr("IN1");
 
-	// 025 or just I/O?
-	map(0x0c0000, 0x0c0001).nopr();
-	map(0x0c0000, 0x0c0001).umask16(0x00ff).lw8(NAME([this] (u8 data) { m_io_select = data; }));
-	map(0x0c0002, 0x0c0003).r(FUNC(igs_68k_023vid_state::input_r));
-	map(0x0c0002, 0x0c0003).umask16(0x00ff).w(FUNC(igs_68k_023vid_state::io_data_w));
+	map(0x0c0000, 0x0c0001).nopr(); // clr.w dummy read
+	map(0x0c0000, 0x0c0001).umask16(0x00ff).w(m_igs025, FUNC(igs025_device::address_w));
+	map(0x0c0002, 0x0c0003).lr16(NAME([this] () -> u16 { return 0xff00 | m_igs025->data_r(); }));
+	map(0x0c0002, 0x0c0003).umask16(0x00ff).w(m_igs025, FUNC(igs025_device::data_w));
 }
 
 void xypmda_state::main_program_xypmda_map(address_map &map)
 {
 	main_program_base_map(map);
 
-	// I/O / IGS025 etc. is different here
+	// I/O is different here
 	map(0x080100, 0x080101).lr16(NAME([this] () -> u16 { return 0xff00 | m_soundcpu->host_status_r(); }));
 	// Joystick inputs are on the upper byte; each player's eight switches
 	// correspond to the P1J/P2J entries in the game's TEST I/O table.
@@ -240,11 +219,10 @@ void xypmda_state::main_program_xypmda_map(address_map &map)
 	map(0x0a0000, 0x0a0001).portr("COINS");
 	map(0x0a0002, 0x0a0003).lr16(NAME([] () -> u16 { return 0xffff; }));
 
-	// definitely the same as 0x0c0000 on the parent
-	map(0x0e0000, 0x0e0001).nopr();
-	map(0x0e0000, 0x0e0001).umask16(0x00ff).lw8(NAME([this] (u8 data) { m_io_select = data; }));
-	map(0x0e0002, 0x0e0003).r(FUNC(xypmda_state::input_xypmda_r));
-	map(0x0e0002, 0x0e0003).umask16(0x00ff).w(FUNC(xypmda_state::io_data_xypmda_w));
+	map(0x0e0000, 0x0e0001).nopr(); // clr.w dummy read
+	map(0x0e0000, 0x0e0001).umask16(0x00ff).w(m_igs025, FUNC(igs025_device::address_w));
+	map(0x0e0002, 0x0e0003).lr16(NAME([this] () -> u16 { return 0xff00 | m_igs025->data_r(); }));
+	map(0x0e0002, 0x0e0003).umask16(0x00ff).w(m_igs025, FUNC(igs025_device::data_w));
 }
 
 
@@ -355,7 +333,15 @@ void igs_68k_023vid_state::xypmd(machine_config &config)
 
 	NT3580(config, m_soundcpu, 8_MHz_XTAL);
 
-	//IGS025(config, "igs025");
+	IGS025(config, m_igs025);
+	m_igs025->in_port_cb<0>().set(FUNC(igs_68k_023vid_state::igs025_port_r));
+	m_igs025->in_port_cb<1>().set(FUNC(igs_68k_023vid_state::igs025_port_r));
+	m_igs025->in_port_cb<2>().set(FUNC(igs_68k_023vid_state::igs025_port_r));
+	m_igs025->in_port_cb<3>().set(FUNC(igs_68k_023vid_state::igs025_port_r));
+	m_igs025->out_port_cb<0>().set(FUNC(igs_68k_023vid_state::igs025_port_w<0>));
+	m_igs025->out_port_cb<1>().set(FUNC(igs_68k_023vid_state::igs025_port_w<1>));
+	m_igs025->out_port_cb<2>().set(FUNC(igs_68k_023vid_state::igs025_port_w<2>));
+	m_igs025->out_port_cb<3>().set(FUNC(igs_68k_023vid_state::igs025_port_w<3>));
 
 	// video hardware
 	SCREEN(config, m_screen); // TODO: verify everything once emulation works
@@ -387,6 +373,16 @@ void xypmda_state::xypmda(machine_config &config)
 	xypmd(config);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &xypmda_state::main_program_xypmda_map);
+
+	m_igs025->in_port_cb<0>().set(FUNC(xypmda_state::igs025_port0_xypmda_r));
+	m_igs025->in_port_cb<1>().set_constant(0xff);
+	m_igs025->in_port_cb<2>().set_constant(0xff);
+	m_igs025->in_port_cb<3>().set_ioport("IN0");
+	m_igs025->out_port_cb<0>().set_nop();
+	// Earlier board: strobe on bit 1, /reset on bit 2.
+	m_igs025->out_port_cb<1>().set(m_soundcpu, FUNC(nt3580_device::host_control_w));
+	m_igs025->out_port_cb<2>().set([this] (u8 data) { m_dsw_select = data; });
+	m_igs025->out_port_cb<3>().set_nop();
 
 	m_screen->screen_vblank().set(FUNC(xypmda_state::screen_vblank_xypmda));
 }

@@ -41,7 +41,7 @@
 
   - 2x Altera EPF10K20, configured serially by the CPU at boot:
      FPGA #1: flash decryption, 1-Wire readers, 4 UARTs, parallel I/O,
-	          YM3812 interface, bank/key registers.
+              YM3812 interface, bank/key registers.
      FPGA #2: video (8bpp framebuffer, per-line address table, write-time
               colour expansion/transparency), 500 kHz interval timer.
 
@@ -120,7 +120,7 @@ INPUT_PORTS_END
 
 
 /*************************************************
-*  Machine Start/Reset/Handling 
+*  Machine Start/Reset/Handling
 *************************************************/
 
 void mpu2000_state::machine_start()

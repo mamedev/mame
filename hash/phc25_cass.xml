@@ -371,4 +371,105 @@ license:CC0-1.0
 		</part>
 	</software>
 
+<!-- Japanese business software -->
+
+	<software name="genkashk" supported="no">
+		<description>Genkashoukyaku (Japan)</description>
+		<year>1983</year>
+		<publisher>Sanyo</publisher>
+		<info name="alt_title" value="減価償却"/>
+		<info name="usage" value="Screen 2, then CLOAD one of the following: &quot;GENKA&quot;, &quot;SHIIRE&quot;, &quot;SEIKYU&quot;, &quot;JISEKI&quot;"/>
+		<info name="serial" value="PHC-25-13"/>
+		<part name="cass" interface="phc25_cass">
+			<dataarea name="cass" size="11301932">
+				<rom name="genka shokyaku.wav" size="11301932" crc="4df8692a" sha1="04e800ee2c8ddefc0588903dbd8fe56b0524a8e2"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="hensachi" supported="no">
+		<description>Hensachi (Japan)</description>
+		<year>1983</year>
+		<publisher>Sanyo</publisher>
+		<info name="alt_title" value="偏差値"/>
+		<info name="usage" value="Screen 2, then CLOAD one of the following: &quot;HENSAT&quot;, &quot;HEIKIN&quot;, &quot;KOU&quot;, &quot;REN1&quot;, &quot;REN2&quot;"/>
+		<info name="serial" value="PHC-25-11"/>
+		<part name="cass" interface="phc25_cass">
+			<dataarea name="cass" size="10799148">
+				<rom name="hensachi.wav" size="10799148" crc="13810cde" sha1="a0b1f1fc7991a74fdee690d1a7920a4a35366d82"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="kabusbai" supported="no">
+		<description>Kabushiki Baibai (Japan)</description>
+		<year>1983</year>
+		<publisher>Sanyo</publisher>
+		<info name="alt_title" value="株式売買"/>
+		<info name="usage" value="Screen 2, then CLOAD one of the following: &quot;KABU&quot;, &quot;MITUMO&quot;, &quot;TAISEK&quot;, &quot;NAGASA&quot;, &quot;MEIBO&quot;"/>
+		<info name="serial" value="PHC-25-14"/>
+		<part name="cass" interface="phc25_cass">
+			<dataarea name="cass" size="12120108">
+				<rom name="kabushiki baibai.wav" size="12120108" crc="9bc87a29" sha1="369367dc60cd05ef696c09ca48c23eccf26e6efa"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="kaiyoyak" supported="no">
+		<description>Kaigijitsu Yoyaku Kanri (Japan)</description>
+		<year>1983</year>
+		<publisher>Sanyo</publisher>
+		<info name="alt_title" value="会議室予約管理"/>
+		<info name="usage" value="Screen 1 then CLOAD"/>
+		<info name="serial" value="PHC-25-17"/>
+		<part name="cass" interface="phc25_cass">
+			<dataarea name="cass" size="19638316">
+				<rom name="kaigishitsu yoyaku kanri.wav" size="19638316" crc="5bf40425" sha1="bc062635b44f56fe6a3205bc5919fa166e3d8e2c"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="kakeibo" supported="no">
+		<description>Kakeibo (Japan)</description>
+		<year>1983</year>
+		<publisher>Sanyo</publisher>
+		<info name="alt_title" value="家計簿"/>
+		<info name="usage" value="Screen 1 then CLOAD"/>
+		<info name="serial" value="PHC-25-15"/>
+		<part name="cass" interface="phc25_cass">
+			<dataarea name="cass" size="13255724">
+				<rom name="kakeibo.wav" size="13255724" crc="1f32d285" sha1="3f1e540147a30ab829656f939101f5e2e822a5ba"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="keytrain" supported="no">
+		<description>Key Training (Japan)</description>
+		<year>1983</year>
+		<publisher>Sanyo</publisher>
+		<info name="alt_title" value="キートレーニング"/>
+		<info name="usage" value="Screen 2 then CLOAD &quot;KEY&quot;"/>
+		<info name="serial" value="PHC-25-18"/>
+		<part name="cass" interface="phc25_cass">
+			<dataarea name="cass" size="10031148">
+				<rom name="key training.wav" size="10031148" crc="9df5cfba" sha1="04fb6790fcf2e916f1a590ee77a0e814afcd69f5"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="yosankri" supported="no">
+		<description>Yosan Kanri (Japan)</description>
+		<year>1983</year>
+		<publisher>Sanyo</publisher>
+		<info name="alt_title" value="予算管理"/>
+		<info name="usage" value="Screen 1 then CLOAD"/>
+		<info name="serial" value="PHC-25-16"/>
+		<part name="cass" interface="phc25_cass">
+			<dataarea name="cass" size="13871148">
+				<rom name="yosan kanri.wav" size="13871148" crc="6a9ec1da" sha1="72e9ff0755e9881f3d86aee0ae09c8f49bb0f360"/>
+			</dataarea>
+		</part>
+	</software>
+
+
 </softwarelist>

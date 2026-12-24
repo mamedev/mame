@@ -261,7 +261,7 @@ namespace netlist::devices {
 
 	struct desc_82S123 : public desc_base
 	{
-		// FIXME: tristate outputs, add 82S23 (open collector)
+		// FIXME: tristate outputs
 		using address_width =      desc_const<5>;
 		using data_width =         desc_const<8>;
 		using data_name_offset =   desc_const<0>; // O0, O1, ..
@@ -274,6 +274,13 @@ namespace netlist::devices {
 
 		using output_type =        tristate_output_t;
 		using output_id   =        desc_const<1>; // 0: logic, 1: tristate, 2: open collector
+	};
+
+	struct desc_82S23 : public desc_82S123
+	{
+		// open collector outputs, pulled up by the inputs they drive
+		using output_type =        logic_output_t;
+		using output_id   =        desc_const<2>; // 0: logic, 1: tristate, 2: open collector
 	};
 
 	struct desc_2716 : public desc_base
@@ -295,6 +302,7 @@ namespace netlist::devices {
 	};
 
 	using NETLIB_NAME(82S123)  = NETLIB_NAME(generic_prom)<desc_82S123>; // 256 bits, 32x8, used as 256x4
+	using NETLIB_NAME(82S23)   = NETLIB_NAME(generic_prom)<desc_82S23>;   // 256 bits, 32x8, open collector outputs
 	using NETLIB_NAME(82S126)  = NETLIB_NAME(generic_prom)<desc_82S126>; // 1024 bits, 32x32, used as 256x4
 	using NETLIB_NAME(74S287)  = NETLIB_NAME(generic_prom)<desc_74S287>; // 1024 bits, 32x32, used as 256x4
 	using NETLIB_NAME(2716)    = NETLIB_NAME(generic_prom)<desc_2716>;   // CE2Q = OE, CE1Q = CE
@@ -304,6 +312,7 @@ namespace netlist::devices {
 	NETLIB_DEVICE_IMPL(82S126,     "PROM_82S126",     "+CE1Q,+CE2Q,+A0,+A1,+A2,+A3,+A4,+A5,+A6,+A7,@VCC,@GND")
 	NETLIB_DEVICE_IMPL(74S287,     "PROM_74S287",     "+CE1Q,+CE2Q,+A0,+A1,+A2,+A3,+A4,+A5,+A6,+A7,@VCC,@GND")
 	NETLIB_DEVICE_IMPL(82S123,     "PROM_82S123",     "+CEQ,+A0,+A1,+A2,+A3,+A4,@VCC,@GND")
+	NETLIB_DEVICE_IMPL(82S23,      "PROM_82S23",      "+CEQ,+A0,+A1,+A2,+A3,+A4,@VCC,@GND")
 	NETLIB_DEVICE_IMPL(2716,       "EPROM_2716",      "+CE2Q,+CE1Q,+A0,+A1,+A2,+A3,+A4,+A5,+A6,+A7,+A8,+A9,+A10,@VCC,@GND")
 	NETLIB_DEVICE_IMPL(MK28000,    "PROM_MK28000",    "+OE1,+OE2,+ARQ,+A1,+A2,+A3,+A4,+A5,+A6,+A7,+A8,+A9,+A10,+A11,@VCC,@GND")
 	NETLIB_DEVICE_IMPL(MCM14524,   "ROM_MCM14524",    "+EN,+CLK,+A0,+A1,+A2,+A3,+A4,+A5,+A6,+A7,@VCC,@GND")

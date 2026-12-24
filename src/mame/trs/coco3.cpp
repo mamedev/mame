@@ -196,7 +196,7 @@ INPUT_PORTS_START( coco3_joystick )
 		PORT_CODE_DEC(JOYCODE_X_LEFT_SWITCH)
 		PORT_CODE_INC(JOYCODE_X_RIGHT_SWITCH)
 		PORT_PLAYER(1)
- 		PORT_CONDITION(CTRL_SEL_RIGHT, 0x0f, LESSTHAN, coco_state::JOY_DEVICE_RAT_MOUSE)
+		PORT_CONDITION(CTRL_SEL_RIGHT, 0x0f, LESSTHAN, coco_state::JOY_DEVICE_RAT_MOUSE)
 	PORT_START(JOYSTICK_RY_TAG)
 		PORT_BIT(0x3ff, 0x200,  IPT_AD_STICK_Y)
 		PORT_NAME("Right Joystick Y")
@@ -209,7 +209,7 @@ INPUT_PORTS_START( coco3_joystick )
 		PORT_CODE_DEC(JOYCODE_Y_UP_SWITCH)
 		PORT_CODE_INC(JOYCODE_Y_DOWN_SWITCH)
 		PORT_PLAYER(1)
- 		PORT_CONDITION(CTRL_SEL_RIGHT, 0x0f, LESSTHAN, coco_state::JOY_DEVICE_RAT_MOUSE)
+		PORT_CONDITION(CTRL_SEL_RIGHT, 0x0f, LESSTHAN, coco_state::JOY_DEVICE_RAT_MOUSE)
 	PORT_START(JOYSTICK_LX_TAG)
 		PORT_BIT(0x3ff, 0x200,  IPT_AD_STICK_X)
 		PORT_NAME("Left Joystick X")
@@ -222,7 +222,7 @@ INPUT_PORTS_START( coco3_joystick )
 		PORT_CODE_DEC(JOYCODE_X_LEFT_SWITCH)
 		PORT_CODE_INC(JOYCODE_X_RIGHT_SWITCH)
 		PORT_PLAYER(2)
- 		PORT_CONDITION(CTRL_SEL_LEFT, 0x0f, LESSTHAN, coco_state::JOY_DEVICE_RAT_MOUSE)
+		PORT_CONDITION(CTRL_SEL_LEFT, 0x0f, LESSTHAN, coco_state::JOY_DEVICE_RAT_MOUSE)
 	PORT_START(JOYSTICK_LY_TAG)
 		PORT_BIT(0x3ff, 0x200,  IPT_AD_STICK_Y)
 		PORT_NAME("Left Joystick Y")
@@ -234,7 +234,7 @@ INPUT_PORTS_START( coco3_joystick )
 		PORT_CODE_DEC(JOYCODE_Y_UP_SWITCH)
 		PORT_CODE_INC(JOYCODE_Y_DOWN_SWITCH)
 		PORT_PLAYER(2)
- 		PORT_CONDITION(CTRL_SEL_LEFT, 0x0f, LESSTHAN, coco_state::JOY_DEVICE_RAT_MOUSE)
+		PORT_CONDITION(CTRL_SEL_LEFT, 0x0f, LESSTHAN, coco_state::JOY_DEVICE_RAT_MOUSE)
 	PORT_START(JOYSTICK_BUTTONS_TAG)
 		PORT_BIT(0x01, IP_ACTIVE_HIGH, IPT_BUTTON1)
 		PORT_NAME("Right Button 1")
@@ -406,8 +406,8 @@ void coco3_state::coco3(machine_config &config)
 	m_gime->floating_bus_rd_callback().set(FUNC(coco3_state::floating_bus_r));
 
 	PIA6821(config, m_pia_0);
- 	m_pia_0->writepa_handler().set(FUNC(coco_state::pia0_pa_w));
- 	m_pia_0->writepb_handler().set(FUNC(coco_state::pia0_pb_w));
+	m_pia_0->writepa_handler().set(FUNC(coco_state::pia0_pa_w));
+	m_pia_0->writepb_handler().set(FUNC(coco_state::pia0_pb_w));
 	m_pia_0->tspb_handler().set_constant(0xff);
 	m_pia_0->ca2_handler().set(m_mux, FUNC(mc14529_device::a0_w));
 	m_pia_0->cb2_handler().set(m_mux, FUNC(mc14529_device::a1_w));
@@ -432,7 +432,7 @@ void coco3_state::coco3(machine_config &config)
 	m_mux->set_analog_width(mc14529_device::SEL_X, 6 /* bits */);
 	m_mux->set_mode(mc14529_device::SEL_Y, mc14529_device::MODE_SOUND);
 	m_mux->add_route(mc14529_device::w_sound_output(), "speaker", 1.0);
- 	m_mux->set_sound_crossfade(mc14529_device::SEL_Y, attotime::from_usec(500));
+	m_mux->set_sound_crossfade(mc14529_device::SEL_Y, attotime::from_usec(500));
 
 	// Becker Port device
 	COCO_DWSOCK(config, m_beckerport);
@@ -474,9 +474,9 @@ void coco3_state::coco3(machine_config &config)
 	SOFTWARE_LIST(config, "flop_list").set_original("coco_flop").set_filter("COCO3");
 
 	// RAT Mouse devices
- 	QUADMOUSE(config, m_ratmouse_r);
+	QUADMOUSE(config, m_ratmouse_r);
 	bind_rat_mouse(*m_ratmouse_r, 0);
- 	QUADMOUSE(config, m_ratmouse_l);
+	QUADMOUSE(config, m_ratmouse_l);
 	bind_rat_mouse(*m_ratmouse_l, 1);
 }
 

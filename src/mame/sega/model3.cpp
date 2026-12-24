@@ -43,7 +43,7 @@
   * dayto2pe - works
   * daytona2 - works
     spikeout/spikeofe - works, severe texture glitches (mip mapping?),
-	                    throws "invalid config detected" when exiting service mode
+                        throws "invalid config detected" when exiting service mode
  ** dirtdvls/dirtdvlau/dirtdvlj/dirtdvlu - works
     swtrilgy - works, black screen in service mode
     swtrilga - doesn't pass "Wait Setup the Feedback Leaver"
@@ -780,12 +780,24 @@ void model3_state::configure_cpu()
 	// RAM is decoded by the MPC10x, so no DRC fast RAM
 }
 
-TIMER_CALLBACK_MEMBER(model3_state::model3_sound_timer_tick)
+void model3_state::sound_ready_w(int state)
 {
-	if (m_sound_irq_enable)
-	{
-		set_irq_line(0x40, ASSERT_LINE);
-	}
+	set_irq_line(0x40, state);
+}
+
+
+// Used by Scud Race, Sega Rally 2 and Daytona USA, others might be different
+ioport_value model3_state::daytona_gearbox_r()
+{
+	// Real hardware has three switches:
+	// PORT_BIT(0x10, IP_ACTIVE_LOW, ...)  // up    (1st/3rd)
+	// PORT_BIT(0x20, IP_ACTIVE_LOW, ...)  // down  (2nd/4th)
+	// PORT_BIT(0x40, IP_ACTIVE_LOW, ...)  // left  (1st/2nd)
+	u8 const res = m_gears->gears_r();
+	u8 const up = BIT(res, 0) | BIT(res, 2);
+	u8 const down = BIT(res, 1) | BIT(res, 3);
+	u8 const left = BIT(res, 0) | BIT(res, 1);
+	return (left << 2) | (down << 1) | (up << 0);
 }
 
 
@@ -849,7 +861,6 @@ void model3_state::machine_start()
 	}
 	m_bank_crom->configure_entries(0, 16, crom->base() + 0x800000, 0x800000);
 
-	m_sound_timer = timer_alloc(FUNC(model3_state::model3_sound_timer_tick), this);
 	m_scan_timer = timer_alloc(FUNC(model3_state::scan_timer_tick), this);
 	save_item(NAME(m_irq_enable));
 	save_item(NAME(m_irq_state));
@@ -863,9 +874,6 @@ void model3_state::model3_init(int step)
 	m_step = step;
 
 	m_uart->write_cts(0);
-
-	m_sound_irq_enable = 0;
-	m_sound_timer->adjust(attotime::never);
 
 	m_irq_enable = 0;
 	m_irq_state = 0;
@@ -1099,39 +1107,6 @@ u32 model3_state::real3d_dma_status_r()
 	return m_dma_status;
 }
 
-/* SCSP interface */
-void model3_state::model3_sound_w(offs_t offset, uint8_t data)
-{
-	switch (offset)
-	{
-		case 0:
-			// clear the interrupt
-			set_irq_line(0x40, CLEAR_LINE);
-
-			// send to the sound board
-			m_uart->data_w(data);
-
-			break;
-
-		case 4:
-			m_uart->control_w(data);
-
-			// HACK: MIDI comms thru SCSP MCIEB?
-			if (data & 0x20)
-			{
-				m_sound_irq_enable = 1;
-				m_sound_timer->adjust(attotime::from_msec(1), 0, attotime::from_msec(1));
-			}
-			else
-			{
-				m_sound_irq_enable = 0;
-				set_irq_line(0x40, CLEAR_LINE);
-			}
-
-			break;
-	}
-}
-
 void model3_state::daytona2_rombank_w(u8 bank)
 {
 	m_bank_crom->set_entry(bank);
@@ -1146,7 +1121,7 @@ void model3_state::model3_10_mem(address_map &map)
 void model3_state::model3_board_mem(address_map &map)
 {
 	map(0xf0040000, 0xf004003f).mirror(0x0e000000).rw("io", FUNC(sega_315_5649_device::read), FUNC(sega_315_5649_device::write)).umask64(0xff000000ff000000);
-	map(0xf0080000, 0xf008ffff).mirror(0x0e000000).r(m_uart, FUNC(i8251_device::read)).w(FUNC(model3_state::model3_sound_w));
+	map(0xf0080000, 0xf008ffff).mirror(0x0e000000).rw(m_uart, FUNC(i8251_device::read), FUNC(i8251_device::write));
 	map(0xf00c0000, 0xf00dffff).mirror(0x0e000000).ram().share("backup");    /* backup SRAM */
 	map(0xf0100000, 0xf010003f).mirror(0x0e000000).rw(FUNC(model3_state::model3_sys_r), FUNC(model3_state::model3_sys_w));
 	map(0xf0140000, 0xf014003f).mirror(0x0e000000).rw(FUNC(model3_state::model3_rtc_r), FUNC(model3_state::model3_rtc_w));
@@ -1177,6 +1152,17 @@ void model3_state::model3_crypt_mem(address_map &map)
 	map(0xf0180000, 0xf019ffff).mirror(0x0e000000).ram().share("crypt_ram");
 	map(0xf01a0000, 0xf01a003f).mirror(0x0e000000).m(m_cryptdevice, FUNC(sega_315_5881_crypt_device::iomap_64be));
 }
+
+static INPUT_PORTS_START( gears )
+	PORT_START("GEARS") // fake to handle gear bits
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("Gear 1")     HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 1)
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON6 ) PORT_NAME("Gear 2")     HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 2)
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_BUTTON7 ) PORT_NAME("Gear 3")     HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 3)
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_BUTTON8 ) PORT_NAME("Gear 4")     HSHIFT_CONDITION_H("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 4)
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON9 ) PORT_NAME("Gear N")     HSHIFT_CONDITION_N("gears")   PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::gear_button), 0)
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_BUTTON5 ) PORT_NAME("Shift Down") HSHIFT_CONDITION_SEQ("gears") PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::shift_button), 0)
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_BUTTON6 ) PORT_NAME("Shift Up")   HSHIFT_CONDITION_SEQ("gears") PORT_CHANGED_MEMBER("gears", FUNC(hshift_helper_device::shift_button), 1)
+INPUT_PORTS_END
 
 static INPUT_PORTS_START( model3 )
 	PORT_START("IN0")
@@ -1323,16 +1309,59 @@ INPUT_PORTS_END
 
 static INPUT_PORTS_START( scud )
 	PORT_INCLUDE( model3 )
+	PORT_INCLUDE( gears )
 
 	PORT_MODIFY("IN2")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )    /* View Button 1 */
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON2 )    /* View Button 2 */
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_BUTTON3 )    /* View Button 3 */
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_BUTTON4 )    /* View Button 4 */
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_BUTTON5 )    /* Shift 1 */
-	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_BUTTON6 )    /* Shift 2 */
-	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_BUTTON7 )    /* Shift 3 */
-	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_BUTTON8 )    /* Shift 4 */
+	PORT_BIT( 0x70, IP_ACTIVE_LOW, IPT_CUSTOM )     PORT_CUSTOM_MEMBER(FUNC(model3_state::daytona_gearbox_r))
+
+	PORT_MODIFY("IN3")
+	PORT_BIT( 0xff, IP_ACTIVE_LOW, IPT_UNUSED )
+
+	PORT_MODIFY("AN0")   // steering
+	PORT_BIT( 0xff, 0x80, IPT_PADDLE ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_PLAYER(1)
+
+	PORT_MODIFY("AN1")   // accelerator
+	PORT_BIT( 0xff, 0x00, IPT_PEDAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_PLAYER(1)
+
+	PORT_MODIFY("AN2")   // brake
+	PORT_BIT( 0xff, 0x00, IPT_PEDAL2 ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_PLAYER(1)
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( lemans24 )
+	PORT_INCLUDE( model3 )
+
+	PORT_MODIFY("IN2")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )    /* View Button 1 */
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON2 )    /* View Button 2 */
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_BUTTON3 )    /* View Button 3 */
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_BUTTON4 )    /* View Button 4 */
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_BUTTON5 )    PORT_NAME("Shift Up")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_BUTTON6 )    PORT_NAME("Shift Down")
+
+	PORT_MODIFY("IN3")
+	PORT_BIT( 0xff, IP_ACTIVE_LOW, IPT_UNUSED )
+
+	PORT_MODIFY("AN0")   // steering
+	PORT_BIT( 0xff, 0x80, IPT_PADDLE ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_PLAYER(1)
+
+	PORT_MODIFY("AN1")   // accelerator
+	PORT_BIT( 0xff, 0x00, IPT_PEDAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_PLAYER(1)
+
+	PORT_MODIFY("AN2")   // brake
+	PORT_BIT( 0xff, 0x00, IPT_PEDAL2 ) PORT_SENSITIVITY(30) PORT_KEYDELTA(10) PORT_PLAYER(1)
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( dirtdvls )
+	PORT_INCLUDE( model3 )
+
+	PORT_MODIFY("IN2")
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )    PORT_NAME("View")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_BUTTON2 )    PORT_NAME("Shift Up")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_BUTTON3 )    PORT_NAME("Shift Down")
 
 	PORT_MODIFY("IN3")
 	PORT_BIT( 0xff, IP_ACTIVE_LOW, IPT_UNUSED )
@@ -1405,16 +1434,14 @@ INPUT_PORTS_END
 
 static INPUT_PORTS_START( daytona2 )
 	PORT_INCLUDE( model3 )
+	PORT_INCLUDE( gears )
 
 	PORT_MODIFY("IN2")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_BUTTON1 )    /* View Button 1 */
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_BUTTON2 )    /* View Button 2 */
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_BUTTON3 )    /* View Button 3 */
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_BUTTON4 )    /* View Button 4 */
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_BUTTON5 )    /* Shift 1 */
-	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_BUTTON6 )    /* Shift 2 */
-	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_BUTTON7 )    /* Shift 3 */
-	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_BUTTON8 )    /* Shift 4 */
+	PORT_BIT( 0x70, IP_ACTIVE_LOW, IPT_CUSTOM )     PORT_CUSTOM_MEMBER(FUNC(model3_state::daytona_gearbox_r))
 
 	PORT_MODIFY("IN3")
 	PORT_BIT( 0xff, IP_ACTIVE_LOW, IPT_UNUSED )
@@ -5867,6 +5894,7 @@ void model3_state::add_base_devices(machine_config &config)
 
 	I8251(config, m_uart, 8000000); // uPD71051
 	m_uart->txd_handler().set(m_scsp1, FUNC(scsp_device::midi_in));
+	m_uart->txrdy_handler().set(FUNC(model3_state::sound_ready_w));
 
 	clock_device &uart_clock(CLOCK(config, "uart_clock", 500000)); // 16 times 31.25kHz (standard Sega/MIDI sound data rate)
 	uart_clock.signal_handler().set(m_uart, FUNC(i8251_device::write_txc));
@@ -5979,6 +6007,8 @@ void model3_state::scud(machine_config &config)
 	m_dsbz80->add_route(1, "speaker", 1.0, 1);
 
 	m_uart->txd_handler().append(m_dsbz80, FUNC(dsbz80_device::write_txd));
+
+	HSHIFT_HELPER(config, m_gears);
 }
 
 void model3_state::lostwsga(machine_config &config)
@@ -6015,6 +6045,15 @@ void model3_state::srally2(machine_config &config)
 {
 	model3_20(config);
 	dsb2_config(config);
+
+	HSHIFT_HELPER(config, m_gears);
+}
+
+void model3_state::srally2dx(machine_config &config)
+{
+	model3_20(config);
+
+	HSHIFT_HELPER(config, m_gears);
 }
 
 void model3_state::model3_21(machine_config &config)
@@ -6048,6 +6087,8 @@ void model3_state::daytona2(machine_config &config)
 	model3_rom_pci_device &rom = MODEL3_ROM_PCI(config, "pci:10.0");
 	rom.set_rom_tag("user1");
 	rom.bank_callback().set(FUNC(model3_state::daytona2_rombank_w));
+
+	HSHIFT_HELPER(config, m_gears);
 }
 
 void model3_state::spikeout(machine_config &config)
@@ -6343,7 +6384,7 @@ GAME( 1997, lostwsga,   0,        lostwsga,       lostwsga, model3_state, init_l
 GAME( 1997, lostwsgp,   lostwsga, lostwsga,       lostwsga, model3_state, init_lostwsga,  ROT0, "Sega", "The Lost World: Jurassic Park (location test)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Export, Koala
 GAME( 1997, vs215,      vs2,      model3_15,      model3,   model3_state, init_model3_15, ROT0, "Sega", "Virtua Striker 2 (Step 1.5, Export, USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
 GAME( 1997, vs215o,     vs2,      model3_15,      model3,   model3_state, init_model3_15, ROT0, "Sega", "Virtua Striker 2 (Step 1.5, Japan, test/debug?)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // test/debug version with render/CPU data displayed on screen
-GAME( 1997, lemans24,   0,        model3_15,      scud,     model3_state, init_lemans24,  ROT0, "Sega", "Le Mans 24 (Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1997, lemans24,   0,        model3_15,      lemans24, model3_state, init_lemans24,  ROT0, "Sega", "Le Mans 24 (Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
 GAME( 1998, vs29815,    vs298,    model3_15,      model3,   model3_state, init_vs29815,   ROT0, "Sega", "Virtua Striker 2 '98 (Step 1.5)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
 GAME( 1998, vs29915,    vs2v991,  model3_15,      model3,   model3_state, init_model3_15, ROT0, "Sega", "Virtua Striker 2 '99.1 (Step 1.5, Export, USA, Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // shows Virtua Striker 2 Version '99.1 icon during demo
 GAME( 1998, vs29915a,   vs2v991,  model3_15,      model3,   model3_state, init_model3_15, ROT0, "Sega", "Virtua Striker 2 '99 (Step 1.5, Export, USA)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
@@ -6360,7 +6401,7 @@ GAME( 1998, skichamp,   0,        model3_20,      skichamp, model3_state, init_s
 GAME( 1998, srally2,    0,        srally2,        scud,     model3_state, init_srally2,   ROT0, "Sega", "Sega Rally 2: Sega Rally Championship", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
 GAME( 1998, srally2p,   srally2,  srally2,        scud,     model3_state, init_model3_20, ROT0, "Sega", "Sega Rally 2: Sega Rally Championship (prototype, 29 Dec 1997)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // need specific JTAG access patches
 GAME( 1998, srally2pa,  srally2,  srally2,        scud,     model3_state, init_model3_20, ROT0, "Sega", "Sega Rally 2: Sega Rally Championship (prototype, 8 Dec 1997)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // need specific JTAG access patches
-GAME( 1998, srally2dx,  srally2,  model3_20,      scud,     model3_state, init_model3_20, ROT0, "Sega", "Sega Rally 2: Sega Rally Championship Deluxe", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // need specific JTAG access patches
+GAME( 1998, srally2dx,  srally2,  srally2dx,      scud,     model3_state, init_model3_20, ROT0, "Sega", "Sega Rally 2: Sega Rally Championship Deluxe", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // need specific JTAG access patches
 GAME( 1998, von2,       0,        model3_20_5881, von2,     model3_state, init_model3_20, ROT0, "Sega", "Cyber Troopers Virtual-On: Oratorio Tangram (Revision B)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
 GAME( 1998, von2a,      von2,     model3_20_5881, von2,     model3_state, init_model3_20, ROT0, "Sega", "Cyber Troopers Virtual-On: Oratorio Tangram (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
 GAME( 1998, von2o,      von2,     model3_20_5881, von2,     model3_state, init_model3_20, ROT0, "Sega", "Cyber Troopers Virtual-On: Oratorio Tangram", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // No region specified or selectable
@@ -6376,11 +6417,11 @@ GAME( 1998, vs299j,     vs2v991,  model3_20_5881, model3,   model3_state, init_v
 /* Model 3 Step 2.1 */
 GAME( 1998, daytona2,   0,        daytona2,       daytona2, model3_state, init_model3_20, ROT0, "Sega", "Daytona USA 2: Battle on the Edge (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
 GAME( 1998, dayto2pe,   0,        daytona2,       daytona2, model3_state, init_model3_20, ROT0, "Sega", "Daytona USA 2: Power Edition", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, dirtdvls,   0,        model3_21_5881, scud,     model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (Export, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, dirtdvlsu,  dirtdvls, model3_21_5881, scud,     model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (USA, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, dirtdvlsau, dirtdvls, model3_21_5881, scud,     model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (Australia, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, dirtdvlsj,  dirtdvls, model3_21_5881, scud,     model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (Japan, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
-GAME( 1998, dirtdvlsg,  dirtdvls, model3_21_5881, scud,     model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (Export, Ver. G?)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Game Assignments shows EXPORT
+GAME( 1998, dirtdvls,   0,        model3_21_5881, dirtdvls, model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (Export, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, dirtdvlsu,  dirtdvls, model3_21_5881, dirtdvls, model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (USA, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, dirtdvlsau, dirtdvls, model3_21_5881, dirtdvls, model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (Australia, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, dirtdvlsj,  dirtdvls, model3_21_5881, dirtdvls, model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (Japan, Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
+GAME( 1998, dirtdvlsg,  dirtdvls, model3_21_5881, dirtdvls, model3_state, init_model3_20, ROT0, "Sega", "Dirt Devils (Export, Ver. G?)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Game Assignments shows EXPORT
 GAME( 1998, swtrilgy,   0,        swtrilgy,       swtrilgy, model3_state, init_swtrilgy,  ROT0, "Sega / LucasArts", "Star Wars Trilogy Arcade (Revision A)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
 GAME( 1998, swtrilgya,  swtrilgy, swtrilgy,       swtrilgy, model3_state, init_swtrilga,  ROT0, "Sega / LucasArts", "Star Wars Trilogy Arcade", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND )
 GAME( 1998, swtrilgyp,  swtrilgy, swtrilgyp,      swtrilgy, model3_state, init_swtrilgyp, ROT0, "Sega / LucasArts", "Star Wars Trilogy Arcade (location test, 16.09.98)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Japan, USA, Australia, Korea, Export

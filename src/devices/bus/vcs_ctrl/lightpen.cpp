@@ -4,28 +4,28 @@
 
     Commodore 64/128 lightpen emulation
 
-	Generic light pen (up)
-	Koala Soft Koala Light Pen (up)
-	Anirog Microscribe Lightpen (right)
-	Turbo Computer Light Pen (left)
-	Inkwell Systems 170-C (left)
+    Generic light pen (up)
+    Koala Soft Koala Light Pen (up)
+    Anirog Microscribe Lightpen (right)
+    Turbo Computer Light Pen (left)
+    Inkwell Systems 170-C (left)
 
-	Not emulated:
+    Not emulated:
 
-	Datel Pen
-	Tech Sketch LP-10S
-	Tech Sketch LP-15
-	Trojan CAD-Master
-	Trojan Penmaster
-	Trojan Light Pen
-	Cardco Light Pen
-	Pixstik Lightpen
-	McPen
-	Futurehouse Edumate Light Pen
-	Rex Datentechnik 9518
-	Rex Datentechnik 9631
-	Lindy Lightpen
-	Stonechip Electronics Light Pen
+    Datel Pen
+    Tech Sketch LP-10S
+    Tech Sketch LP-15
+    Trojan CAD-Master
+    Trojan Penmaster
+    Trojan Light Pen
+    Cardco Light Pen
+    Pixstik Lightpen
+    McPen
+    Futurehouse Edumate Light Pen
+    Rex Datentechnik 9518
+    Rex Datentechnik 9631
+    Lindy Lightpen
+    Stonechip Electronics Light Pen
 
     Tip switch on pin 6 (active low), also wired to a joystick direction
     (Up/Left/Right per variant) as a second button. Tip switch arms the

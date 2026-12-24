@@ -709,6 +709,8 @@ void atmega1280_device::atmega1280_internal_map(address_map &map)
 	map(0x010b, 0x010b).rw(FUNC(atmega1280_device::gpio_r<GPIOL>),FUNC(atmega1280_device::port_w<GPIOL>));
 	map(0x0120, 0x0120).w(FUNC(atmega1280_device::tccr5a_w));
 	map(0x0121, 0x0121).w(FUNC(atmega1280_device::tccr5b_w));
+	// 8 KiB SRAM; separate from the register file so it survives reset
+	map(0x0200, 0x21ff).ram().share("sram");
 }
 
 void atmega2560_device::atmega2560_internal_map(address_map &map)
@@ -728,6 +730,8 @@ void atmega2560_device::atmega2560_internal_map(address_map &map)
 	map(0x010b, 0x010b).rw(FUNC(atmega2560_device::gpio_r<GPIOL>),FUNC(atmega2560_device::port_w<GPIOL>));
 	map(0x0120, 0x0120).w(FUNC(atmega2560_device::tccr5a_w));
 	map(0x0121, 0x0121).w(FUNC(atmega2560_device::tccr5b_w));
+	// 8 KiB SRAM; separate from the register file so it survives reset
+	map(0x0200, 0x21ff).ram().share("sram");
 }
 
 
@@ -1660,7 +1664,7 @@ void avr8_device<NumTimers>::spi_tick()
 	// SCK rising edge: MOSI is sampled by the slave
 	uint8_t data = (m_r[PORTB] & ~(mosi_mask | sck_mask)) | (out_bit ? mosi_mask : 0) | sck_mask;
 	m_r[PORTB] = data;
-	m_gpio_out_cb[GPIOB](data);
+	drive_gpio(GPIOB, PORTB, DDRB);
 
 	const uint8_t in_bit = (m_gpio_in_cb[GPIOB]() & miso_mask) ? 1 : 0;
 	m_spi_rx_shift = (m_spi_rx_shift << 1) | in_bit;
@@ -1668,7 +1672,7 @@ void avr8_device<NumTimers>::spi_tick()
 	// SCK falling edge: the slave shifts out its next MISO bit
 	data &= ~sck_mask;
 	m_r[PORTB] = data;
-	m_gpio_out_cb[GPIOB](data);
+	drive_gpio(GPIOB, PORTB, DDRB);
 
 	m_spi_prescale_countdown--;
 
@@ -1737,7 +1741,7 @@ void avr8_device<NumTimers>::timer0_tick_ctc_toggle()
 		m_timer_top[0] = 0;
 		LOGMASKED(LOG_TIMER0, "%s: timer0: Toggle OC0B on match\n", machine().describe_context());
 		m_r[PORTG] ^= (1 << 5);
-		m_gpio_out_cb[GPIOG](m_r[PORTG]);
+		drive_gpio(GPIOG, PORTG, DDRG);
 	}
 	m_r[TCNT0]++;
 	m_timer_prescale_count[0] -= m_timer_prescale[0];
@@ -1751,7 +1755,7 @@ void avr8_device<NumTimers>::timer0_tick_ctc_clear()
 		m_timer_top[0] = 0;
 		LOGMASKED(LOG_TIMER0, "[0] timer0: Clear OC0B on match\n", machine().describe_context());
 		m_r[PORTG] &= ~(1 << 5);
-		m_gpio_out_cb[GPIOG](m_r[PORTG]);
+		drive_gpio(GPIOG, PORTG, DDRG);
 	}
 	m_r[TCNT0]++;
 	m_timer_prescale_count[0] -= m_timer_prescale[0];
@@ -1765,7 +1769,7 @@ void avr8_device<NumTimers>::timer0_tick_ctc_set()
 		m_timer_top[0] = 0;
 		LOGMASKED(LOG_TIMER0, "%s: timer0: Set OC0B on match\n", machine().describe_context());
 		m_r[PORTG] |= (1 << 5);
-		m_gpio_out_cb[GPIOG](m_r[PORTG]);
+		drive_gpio(GPIOG, PORTG, DDRG);
 	}
 	m_r[TCNT0]++;
 	m_timer_prescale_count[0] -= m_timer_prescale[0];
@@ -1874,19 +1878,19 @@ inline void avr8_device<NumTimers>::timer1_tick()
 			case 1: /* Toggle OC1A on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Toggle OC1A on match\n", machine().describe_context());
 				m_r[PORTB] ^= 2;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 2: /* Clear OC1A/B on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Clear OC1A on match\n", machine().describe_context());
 				m_r[PORTB] &= ~(2 << AVR8_REG_A);
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 3: /* Set OC1A/B on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Set OC1A on match\n", machine().describe_context());
 				m_r[PORTB] |= 2 << AVR8_REG_A;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 			}
 
@@ -1911,13 +1915,13 @@ inline void avr8_device<NumTimers>::timer1_tick()
 			case 2: /* Clear OC1A/B on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Clear OC1B on match\n", machine().describe_context());
 				m_r[PORTB] &= ~(2 << AVR8_REG_B);
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 3: /* Set OC1A/B on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Set OC1B on match\n", machine().describe_context());
 				m_r[PORTB] |= 2 << AVR8_REG_B;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 			}
 
@@ -1942,19 +1946,19 @@ inline void avr8_device<NumTimers>::timer1_tick()
 			case 1: /* Toggle OC1A on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Toggle OC1A on match\n", machine().describe_context());
 				m_r[PORTB] ^= 2;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 2: /* Clear OC1A/B on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Clear OC1A on match\n", machine().describe_context());
 				m_r[PORTB] &= ~(2 << AVR8_REG_A);
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 3: /* Set OC1A/B on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Set OC1A on match\n", machine().describe_context());
 				m_r[PORTB] |= 2 << AVR8_REG_A;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 			}
 
@@ -1974,19 +1978,19 @@ inline void avr8_device<NumTimers>::timer1_tick()
 			case 1: /* Toggle OC1A at BOTTOM*/
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Toggle OC1A at BOTTOM\n", machine().describe_context());
 				m_r[PORTB] ^= 2;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 2: /* Set OC1A/B at BOTTOM*/
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Set OC1A at BOTTOM\n", machine().describe_context());
 				m_r[PORTB] |= 2 << AVR8_REG_A;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 3: /* Clear OC1A/B at BOTTOM */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Clear OC1A at BOTTOM\n", machine().describe_context());
 				m_r[PORTB] &= ~(2 << AVR8_REG_A);
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 			}
 		}
@@ -2003,13 +2007,13 @@ inline void avr8_device<NumTimers>::timer1_tick()
 			case 2: /* Clear OC1A/B on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Clear OC1B on match\n", machine().describe_context());
 				m_r[PORTB] &= ~(2 << AVR8_REG_B);
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 3: /* Set OC1A/B on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Set OC1B on match\n", machine().describe_context());
 				m_r[PORTB] |= 2 << AVR8_REG_B;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 			}
 
@@ -2028,13 +2032,13 @@ inline void avr8_device<NumTimers>::timer1_tick()
 			case 2: /* Set OC1A/B at BOTTOM*/
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Set OC1B at BOTTOM\n", machine().describe_context());
 				m_r[PORTB] |= 2 << AVR8_REG_B;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 3: /* Clear OC1A/B at BOTTOM */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Clear OC1B at BOTTOM\n", machine().describe_context());
 				m_r[PORTB] &= ~(2 << AVR8_REG_B);
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 			}
 		}
@@ -2052,19 +2056,19 @@ inline void avr8_device<NumTimers>::timer1_tick()
 			case 1: /* Toggle OC1A on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Toggle OC1A on match\n", machine().describe_context());
 				m_r[PORTB] ^= 2;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 2: /* Clear OC1A/B on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Clear OC1A on match\n", machine().describe_context());
 				m_r[PORTB] &= ~(2 << AVR8_REG_A);
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 3: /* Set OC1A/B on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Set OC1A on match\n", machine().describe_context());
 				m_r[PORTB] |= 2 << AVR8_REG_A;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 			}
 
@@ -2084,19 +2088,19 @@ inline void avr8_device<NumTimers>::timer1_tick()
 			case 1: /* Toggle OC1A at BOTTOM*/
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Toggle OC1A at BOTTOM\n", machine().describe_context());
 				m_r[PORTB] ^= 2;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 2: /* Set OC1A/B at BOTTOM*/
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Set OC1A at BOTTOM\n", machine().describe_context());
 				m_r[PORTB] |= 2 << AVR8_REG_A;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 3: /* Clear OC1A/B at BOTTOM */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Clear OC1A at BOTTOM\n", machine().describe_context());
 				m_r[PORTB] &= ~(2 << AVR8_REG_A);
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 			}
 		}
@@ -2112,13 +2116,13 @@ inline void avr8_device<NumTimers>::timer1_tick()
 			case 2: /* Clear OC1A/B on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Clear OC1B on match\n", machine().describe_context());
 				m_r[PORTB] &= ~(2 << AVR8_REG_B);
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 3: /* Set OC1A/B on compare match */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Set OC1B on match\n", machine().describe_context());
 				m_r[PORTB] |= 2 << AVR8_REG_B;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 			}
 
@@ -2136,13 +2140,13 @@ inline void avr8_device<NumTimers>::timer1_tick()
 			case 2: /* Set OC1A/B at BOTTOM*/
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Set OC1B at BOTTOM\n", machine().describe_context());
 				m_r[PORTB] |= 2 << AVR8_REG_B;
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 
 			case 3: /* Clear OC1A/B at BOTTOM */
 				LOGMASKED(LOG_TIMER1, "%s: timer1: Clear OC1B at BOTTOM\n", machine().describe_context());
 				m_r[PORTB] &= ~(2 << AVR8_REG_B);
-				m_gpio_out_cb[GPIOB](m_r[PORTB]);
+				drive_gpio(GPIOB, PORTB, DDRB);
 				break;
 			}
 		}
@@ -2290,7 +2294,7 @@ void avr8_device<NumTimers>::timer2_tick_fast_pwm()
 		{
 			// Turn on
 			m_r[PORTD] |= 1 << 7;
-			m_gpio_out_cb[GPIOD](m_r[PORTD]);
+			drive_gpio(GPIOD, PORTD, DDRD);
 			m_r[TCNT2] = 0;
 			m_ocr2_not_reached_yet = true;
 		}
@@ -2300,7 +2304,7 @@ void avr8_device<NumTimers>::timer2_tick_fast_pwm()
 			{
 				// Turn off
 				m_r[PORTD] &= ~(1 << 7);
-				m_gpio_out_cb[GPIOD](m_r[PORTD]);
+				drive_gpio(GPIOD, PORTD, DDRD);
 				m_ocr2_not_reached_yet = false;
 			}
 		}
@@ -2394,14 +2398,14 @@ void avr8_device<NumTimers>::timer4_tick()
 				// Clear OC0B
 				LOGMASKED(LOG_TIMER4, "%s: timer4: non-inverting mode, Clear OC0B\n", machine().describe_context());
 				m_r[PORTG] &= ~(1 << 5);
-				m_gpio_out_cb[GPIOG](m_r[PORTG]);
+				drive_gpio(GPIOG, PORTG, DDRG);
 			}
 			else if (count == 0)
 			{
 				// Set OC0B
 				LOGMASKED(LOG_TIMER4, "%s: timer4: non-inverting mode, Set OC0B\n", machine().describe_context());
 				m_r[PORTG] |= 1 << 5;
-				m_gpio_out_cb[GPIOG](m_r[PORTG]);
+				drive_gpio(GPIOG, PORTG, DDRG);
 			}
 			break;
 		case 3: /* Inverting mode */
@@ -2410,14 +2414,14 @@ void avr8_device<NumTimers>::timer4_tick()
 				// Set OC0B
 				LOGMASKED(LOG_TIMER4, "%s: timer4: inverting mode, Clear OC0B\n", machine().describe_context());
 				m_r[PORTG] |= 1 << 5;
-				m_gpio_out_cb[GPIOG](m_r[PORTG]);
+				drive_gpio(GPIOG, PORTG, DDRG);
 			}
 			else if (count == 0)
 			{
 				// Clear OC0B
 				LOGMASKED(LOG_TIMER4, "%s: timer4: inverting mode, Set OC0B\n", machine().describe_context());
 				m_r[PORTG] &= ~(1 << 5);
-				m_gpio_out_cb[GPIOG](m_r[PORTG]);
+				drive_gpio(GPIOG, PORTG, DDRG);
 			}
 			break;
 		}
@@ -2525,7 +2529,7 @@ void avr8_device<NumTimers>::timer5_tick()
 				m_timer_top[5] = 0;
 				LOGMASKED(LOG_TIMER5, "%s: timer5: Toggle OC5B on compare match\n", machine().describe_context());
 				m_r[PORTL] ^= 1 << 4;
-				m_gpio_out_cb[GPIOL](m_r[PORTL]);
+				drive_gpio(GPIOL, PORTL, DDRL);
 			}
 			break;
 		case 2: /* Clear OC5B on compare match */
@@ -2535,7 +2539,7 @@ void avr8_device<NumTimers>::timer5_tick()
 				// Clear OC5B
 				LOGMASKED(LOG_TIMER5, "%s: timer5: Clear OC5B on compare match\n", machine().describe_context());
 				m_r[PORTL] &= ~(1 << 4);
-				m_gpio_out_cb[GPIOL](m_r[PORTL]);
+				drive_gpio(GPIOL, PORTL, DDRL);
 			}
 			break;
 		case 3: /* Set OC5B on compare match */
@@ -2544,7 +2548,7 @@ void avr8_device<NumTimers>::timer5_tick()
 				m_timer_top[5] = 0;
 				LOGMASKED(LOG_TIMER5, "%s: timer5: Set OC5B on compare match\n", machine().describe_context());
 				m_r[PORTL] |= 1 << 4;
-				m_gpio_out_cb[GPIOL](m_r[PORTL]);
+				drive_gpio(GPIOL, PORTL, DDRL);
 			}
 			break;
 		}
@@ -2825,6 +2829,12 @@ void avr8_device<NumTimers>::ddr_w(uint8_t data)
 	// switching a pin between input and output changes what it drives even without a PORT write
 	const uint8_t port = m_r[PORT_TO_REG[Port]];
 	m_gpio_out_cb[Port](port | ~data);
+}
+
+template <int NumTimers>
+void avr8_device<NumTimers>::drive_gpio(int port, uint16_t port_reg, uint16_t ddr_reg)
+{
+	m_gpio_out_cb[port](m_r[port_reg] | ~m_r[ddr_reg]);
 }
 
 template <int NumTimers>

@@ -65,6 +65,10 @@ public:
 	void set_GS_border_color(u8 color, u32 rgb) { m_GSborder_colors[color] = rgb; }
 	void set_SHR_scb(u8 shrline, u8 scb) { m_shr_scbs[shrline] = scb; }
 
+	// a driver that knows where its bus cycles fall on the scan line can say where the beam is
+	using beam_pos_delegate = device_delegate<void (int &vpos, int &hpos)>;
+	template <typename... T> void set_beam_pos(T &&... args) { m_beam_pos.set(std::forward<T>(args)...); }
+
 	void set_base_model(model base_model)       { m_base_model = base_model; }
 	void set_ram_pointers(u8 *main, u8 *aux)    { m_ram_ptr = main; m_aux_ptr = aux; }
 	void set_ram_masks(u16 ram_mask, u16 aux_mask) { m_ram_mask = ram_mask; m_aux_mask = aux_mask; }
@@ -135,11 +139,13 @@ private:
 	bool m_80store = false;
 	bool m_monohgr = false;
 	u8 m_GSfg = 0, m_GSbg = 0, m_GSborder = 0, m_newvideo = 0, m_GS_langsel = 0, m_monochrome = 0, m_rgbmode = 0;
+	u8 m_shr_fill = 0;
 	u8 m_iie_langsw = 0; // language switch/modification on IIe/IIc/IIc+ and clones
 	u8 m_scanner_period;
 	u8 m_delay_bias;
 	model m_base_model;
 	optional_ioport m_vidconfig;
+	beam_pos_delegate m_beam_pos;
 };
 
 // a2_video_device with composite monitor dip switch settings

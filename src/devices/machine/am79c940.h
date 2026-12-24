@@ -81,21 +81,21 @@ private:
 		UTR = 0x1d
 	};
 
-	static constexpr u8 ENRCV		= 0x01;
-	static constexpr u8 ADDRCHG		= 0x80;
-	static constexpr u8 PHYADDR		= 0x04;
-	static constexpr u8 LOGADDR		= 0x02;
-	static constexpr u32 TX_WORDS	= 68;
-	static constexpr u32 RX_WORDS	= 64;
-	static constexpr u32 MAX_FRAME	= 4095;
+	static constexpr u8 ENRCV       = 0x01;
+	static constexpr u8 ADDRCHG     = 0x80;
+	static constexpr u8 PHYADDR     = 0x04;
+	static constexpr u8 LOGADDR     = 0x02;
+	static constexpr u32 TX_WORDS   = 68;
+	static constexpr u32 RX_WORDS   = 64;
+	static constexpr u32 MAX_FRAME  = 4095;
 
 	// FIFO entry flags: low two bits give the number of remaining data bytes.
-	static constexpr u8 FIFO_EOF		= 0x04;
-	static constexpr u8 FIFO_STATUS		= 0x08;
-	static constexpr u8 FIFO_LAST		= 0x10;
-	static constexpr u8 FIFO_OVERFLOW	= 0x20;
-	static constexpr u8 FIFO_READY		= 0x40;
-	static constexpr u8 FIFO_ACTIVE		= 0x80;
+	static constexpr u8 FIFO_EOF        = 0x04;
+	static constexpr u8 FIFO_STATUS     = 0x08;
+	static constexpr u8 FIFO_LAST       = 0x10;
+	static constexpr u8 FIFO_OVERFLOW   = 0x20;
+	static constexpr u8 FIFO_READY      = 0x40;
+	static constexpr u8 FIFO_ACTIVE     = 0x80;
 
 	void update_irq(bool force = false);
 	void update_requests(bool force = false);

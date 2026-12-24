@@ -23,15 +23,82 @@ license:CC0-1.0
 
 	<!-- PC-8001mkII -->
 
+	<software name="4ninmj" supported="no">
+		<description>Yon-nin Mahjong</description>
+		<year>198?</year>
+		<publisher>テクノソフト (Techno Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="四人麻雀"/>
+		<info name="serial" value="TPM-001"/>
+		<info name="usage" value="Type MON and then L. After first block is loaded, use CTRL+B to get back to BASIC and type CLOAD&quot;MAJ&quot; followd ed by RUN"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="35929132">
+				<rom name="4nin mahjong.wav" size="35929132" crc="01ce3563" sha1="8bb72e711c0bc999180043b31f4ed6d0907a82e1"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="anatamei" supported="no">
+		<description>Anata wa Meikameraman</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="あなたは名カメラマン"/>
+		<info name="serial" value="YB-1011"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="59617324">
+				<rom name="anata wa meikameraman.wav" size="59617324" crc="09b87e2b" sha1="0dbd6f1e35cf5ed52c3fe37adfa0e06b1d536a71"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="arranger" supported="no">
+		<description>Arranger</description>
+		<year>19??</year>
+		<publisher>RAM Software</publisher>
+		<notes><![CDATA[
+Tape read error both with N-80 BASIC and with N-BASIC
+]]></notes>
+		<info name="alt_title" value="アレンジャー"/>
+		<info name="usage" value="Type CLOAD&quot;ARRANG&quot; and then RUN"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="72236076">
+				<rom name="arranger.wav" size="72236076" crc="241ea25b" sha1="538d8061a474b33a2582cc8e196c9097ca07dfbc"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="ay1" supported="no">
 		<description>AY-1 Fortress Solomon</description>
 		<year>1983</year>
 		<publisher>アスキー (ASCII)</publisher>
 		<info name="alt_title" value="AY-1 フォートロレス・ソロモン"/>
-		<info name="usage" value="Type CLOAD&quot;Solmon and then RUN"/>
+		<info name="usage" value="Type CLOAD&quot;Solmon&quot; and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="30241">
 				<rom name="ay-1.t88" size="30241" crc="f5706072" sha1="be83344cff7fdaadbfb329d5357db7124a1bacd0"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="bakuso5k" supported="no">
+		<description>Bakuso! 5000 Mile</description>
+		<year>1983</year>
+		<publisher>Mild Soft</publisher>
+		<notes><![CDATA[
+Loads to Game Over screen
+]]></notes>
+		<info name="alt_title" value="爆走! 5000マイル"/>
+		<info name="serial" value="SK1007"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="23529516">
+				<rom name="bakuso 5000 mile.wav" size="23529516" crc="2330c26f" sha1="37977ebb25ae6712faf2c51c5bea08d3aa47f731"/>
 			</dataarea>
 		</part>
 	</software>
@@ -41,7 +108,7 @@ license:CC0-1.0
 		<year>1982</year>
 		<publisher>光栄マイコンシステム (Koei Micom System)</publisher>
 		<info name="alt_title" value="コンバット"/>
-		<info name="usage" value="Type CLOAD&quot;combat and then RUN"/>
+		<info name="usage" value="Type CLOAD&quot;combat&quot; and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="19730">
 				<rom name="combat.t88" size="19730" crc="d5f635d6" sha1="e59098c33706b69683575b9644c434e6bf389203"/>
@@ -49,16 +116,90 @@ license:CC0-1.0
 		</part>
 	</software>
 
-<!-- 600bauds, so that it's N-BASIC, but out of memory in 8001/MKII/MKIISR -->
 	<software name="cosmox" supported="no">
 		<description>Cosmo Cross</description>
 		<year>1982</year>
 		<publisher>クリスタルソフト (Xtal Soft)</publisher>
+		<notes><![CDATA[
+Out of memory error during loading both with N-80 BASIC and with N-BASIC
+]]></notes>
 		<info name="alt_title" value="コスモクロス"/>
-		<info name="usage" value="Type CLOAD&quot;CCROSS and then RUN"/>
+		<info name="usage" value="Type CLOAD&quot;CCROSS&quot; and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="85436">
 				<rom name="cosmo cross.t88" size="85436" crc="2670e10c" sha1="e7a089abf1b258cb4885d7cc1fb528727f45cef4"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="demoprg" supported="no">
+		<description>Demonstration Programs</description>
+		<year>198?</year>
+		<publisher>NEC</publisher>
+		<notes><![CDATA[
+Does not complete load correctly
+]]></notes>
+		<info name="alt_title" value="デモンストレーションプログラム"/>
+		<info name="usage" value="Type CLOAD&quot;MARK2&quot; or CLOAD&quot;MAZE&quot; or CLOAD&quot;KANJI&quot; and then RUN"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="22966316">
+				<rom name="demonstration programs.wav" size="22966316" crc="29609482" sha1="364a0fa2cddf5b4aec5ac9ba818b8eb384b4ad77"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="digdug">
+		<description>Dig Dug</description>
+		<year>1983</year>
+		<publisher>電波新聞社 (Dempa Shinbunsha)</publisher>
+		<info name="alt_title" value="ディグダグ"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="15351">
+				<rom name="dig dug (1983)(dempa shimbunsha)(namco)(hiroshi nishikawa).t88" size="15351" crc="6046c9a8" sha1="96989166923483d0987d8391bcf96396d2a940c6"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="dishcarr" supported="no">
+		<description>Dish Carrier</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="ディッシュキャリア"/>
+		<info name="serial" value="YB-1037"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="31615020">
+				<rom name="dish carrier.wav" size="31615020" crc="4993ab02" sha1="3b9bbb3430c79bb94096a72248fdc4d127541a95"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="drgnlair" supported="no">
+		<description>Dragon Lair</description>
+		<year>1982</year>
+		<publisher>普賢電子 (Fugen Denshi)</publisher>
+		<info name="usage" value="First type MON to access Monitor and L to start loading; when the end of the section is reached, press CTRL+B to go back to BASIC and type CLOAD&quot;DRAGON&quot;, followed by RUN when the code segment is read."/>
+		<info name="alt_title" value="ドラゴンレア"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="22091">
+				<rom name="dragon lair.t88" size="22091" crc="1304e4cd" sha1="9035d29a4e44417a03fc320aa8a7f29068642b32"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="dragprn" supported="no">
+		<description>The Dragon &amp; Princess (v1.2)</description>
+		<year>1982</year>
+		<publisher>光栄マイコンシステム (Koei Micom System)</publisher>
+		<info name="alt_title" value="ドラゴン＆プリンセス"/>
+		<info name="usage" value="Type MON to enter Monitor and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="24862">
+				<rom name="dragon and princess v1.2.t88" size="24862" crc="26a08cf4" sha1="cd96de61468b9a518e2c96cccec6ac9797c53726"/>
 			</dataarea>
 		</part>
 	</software>
@@ -91,14 +232,47 @@ license:CC0-1.0
 		</part>
 	</software>
 
-<!-- 600bauds, so that it's N-BASIC, but error on RUN -->
+	<software name="fieldwar" supported="no">
+		<description>Field Wars</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="フィールドウォーズ"/>
+		<info name="serial" value="YB-1018"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="48321580">
+				<rom name="field wars.wav" size="48321580" crc="d3fba3d8" sha1="061069d8f8ca477f1dd3e621fa8f03358b9fe23d"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="fireball" supported="no">
+		<description>Fireball</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="ファイヤーボール"/>
+		<info name="serial" value="YB-1043"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="30418988">
+				<rom name="fireball.wav" size="30418988" crc="5c36e46e" sha1="8e742bae2f0ae41cb3da7d8241321fbb25203499"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="galaxian" supported="no">
 		<description>Galaxian</description>
 		<year>1983</year>
 		<publisher>電波新聞社 (Dempa Shinbunsha)</publisher>
 		<info name="release" value="198312xx"/>
 		<info name="alt_title" value="ギャラクシアン"/>
-		<info name="usage" value="Type CLOAD&quot;gala and then RUN"/>
+		<info name="usage" value="Boot with N-80 BASIC. Type CLOAD&quot;gala&quot; and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="20574">
 				<rom name="galaxian.cmt" size="20574" crc="91723a4b" sha1="49bef0ed48c29b94632b5cc29d2e34cc8854402b"/>
@@ -110,12 +284,48 @@ license:CC0-1.0
 		<description>Galaxian (alt?)</description>
 		<year>1983</year>
 		<publisher>電波新聞社 (Dempa Shinbunsha)</publisher>
+		<notes><![CDATA[
+Loads fine but no input acknowledged at start screen
+]]></notes>
 		<info name="release" value="198312xx"/>
 		<info name="alt_title" value="ギャラクシアン"/>
-		<info name="usage" value="Type CLOAD&quot;gala and then RUN"/>
+		<info name="usage" value="Boot with N-80 BASIC. Type CLOAD&quot;gala&quot; and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="18426">
 				<rom name="galaxian_dempa_v80.t88" size="18426" crc="da9fec0d" sha1="4b8992cec6deaecd6efe7fe401c1d134ec6465a5"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="gyozapan" supported="no">
+		<description>Gyoza Panic</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="ギョウザパニック"/>
+		<info name="serial" value="YB-1009"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="42179628">
+				<rom name="gyoza panic.wav" size="42179628" crc="864c8d3a" sha1="ab30e7c4dbf0ed82f98cec05dbf9408d7c8a21b8"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="help" supported="no">
+		<description>HELP!</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="serial" value="YB-1014"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="23510060">
+				<rom name="help.wav" size="23510060" crc="c4eae5dd" sha1="d3a35eefe5a913a98dbdd1c6ce4d78b93618fb9a"/>
 			</dataarea>
 		</part>
 	</software>
@@ -124,7 +334,7 @@ license:CC0-1.0
 		<description>Intern Adventure +</description>
 		<year>198?</year>
 		<publisher>セントラル教育 (Central Kyoku)</publisher>
-		<info name="usage" value="Type CLOAD&quot;C-SOFT and then RUN"/>
+		<info name="usage" value="Type CLOAD&quot;C-SOFT&quot; and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="19646">
 				<rom name="intern adventure.t88" size="19646" crc="2392d3f8" sha1="1c7dd07f678a8121da848072966f1a857736570b"/>
@@ -136,7 +346,7 @@ license:CC0-1.0
 		<description>Jump!</description>
 		<year>19??</year>
 		<publisher>セントラル教育 (Central Kyoku)</publisher>
-		<info name="usage" value="Type CLOAD&quot;99 and then RUN"/>
+		<info name="usage" value="Type CLOAD&quot;99&quot; and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="24466">
 				<rom name="jump.t88" size="24466" crc="92d695f5" sha1="77bb7af0fa4c67db5f6655e68fd5028c052ddaee"/>
@@ -144,17 +354,213 @@ license:CC0-1.0
 		</part>
 	</software>
 
-<!-- 600bauds, so that it's N-BASIC, but syntax error at RUN -->
+	<software name="kaerusht" supported="no">
+		<description>Kaeru Shooter</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="カエルシューター"/>
+		<info name="serial" value="YB-1025"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="18544684">
+				<rom name="kaeru shooter.wav" size="18544684" crc="6f432835" sha1="4f8f03b4292a6ecd24f3248ace42f0b59cb460b1"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="karkaito" supported="no">
+		<description>Kareina Kaito</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="華麗な怪盗"/>
+		<info name="serial" value="YB-1015"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="24792108">
+				<rom name="kareina kaito.wav" size="24792108" crc="56255e99" sha1="30a029b0b52608fcfcce8438f8886d5d30dc7048"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="killstat" supported="no">
+		<description>Killer Station</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="キラーステーション"/>
+		<info name="serial" value="YB-1038"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="28997676">
+				<rom name="killer station.wav" size="28997676" crc="56a7a12f" sha1="4e4d7d7e59c98b1f0e9b4695c9afcb87ece5a8d6"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="magforce" supported="no">
+		<description>Mag Force</description>
+		<year>198?</year>
+		<publisher>Westside</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="マグフォース"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="22072364">
+				<rom name="mag force.wav" size="22072364" crc="baf018c1" sha1="2b75d374569091475c51ce876e6cf632e94f8478"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="magfield">
+		<description>Magnetic Field</description>
+		<year>1983?</year>
+		<publisher>エニックス (Enix)</publisher>
+		<info name="alt_title" value="マグネチックフィール"/>
+		<info name="serial" value="E-G051"/>
+		<info name="usage" value="Boot with N-80 BASIC. Type CLOAD&quot;field&quot; and then RUN"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="25667628">
+				<rom name="magnetic field.wav" size="25667628" crc="c9e92b51" sha1="a10a765f0150b314204035887069fd4fbac708b3"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mariosp" supported="no">
+		<description>Mario Bros. Special</description>
+		<year>1984</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Tape read ERROR in 10
+]]></notes>
+		<info name="usage" value="Type CLOAD&quot;*&quot; and then RUN"/>
+		<info name="alt_title" value="マリオブラザーズ スペシャル"/>
+		<info name="serial" value="YB-5006"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="46530">
+				<rom name="mario bros. special.t88" size="46530" crc="737a1f23" sha1="54f2b682ca1ad7c1990638b8da6813148a39520d"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mrbutfly" supported="no">
+		<description>Mister Butterfly</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="ミスターバタフライ"/>
+		<info name="serial" value="YB-1006"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="43283500">
+				<rom name="mister butterfly.wav" size="43283500" crc="c57f2b14" sha1="9f431c2810b608642e9101cf621422b51b0f009b"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mj05" supported="no">
+		<description>MJ-05</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="serial" value="YB-1026"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="22177836">
+				<rom name="mj-05.wav" size="22177836" crc="30644d5d" sha1="02cbbb837ca46d1f48b0d61ebc429751d507e18f"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mpatrol" supported="no">
+		<description>Moon Patrol</description>
+		<year>198?</year>
+		<publisher>タカラ (Takara)</publisher>
+		<notes><![CDATA[
+Game loads and starts, but graphics is corrupted
+]]></notes>
+		<info name="alt_title" value="ムーンパトロル"/>
+		<info name="usage" value="Type MON and then L. Once loaded, type GC000"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="36476972">
+				<rom name="moon patrol.wav" size="36476972" crc="58309d8f" sha1="7c74268ff721ee838359ec616705a9a180194cd7"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="mystmnt" supported="no">
+		<description>Mystery Mountain</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="ミステリーマウンテン"/>
+		<info name="serial" value="YB-1030"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="30118956">
+				<rom name="mystery mountain.wav" size="30118956" crc="d9772765" sha1="7a1a2b2ff15b423b068ec6ae1b55b361c6514259"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="plazmali" supported="no">
 		<description>Plazma Line</description>
 		<year>1984</year>
 		<publisher>テクノソフト (Techno Soft)</publisher>
+		<notes><![CDATA[
+Syntax error in 50 after RUN
+]]></notes>
 		<info name="release" value="198412xx"/>
 		<info name="alt_title" value="プラズマライン"/>
-		<info name="usage" value="Type CLOAD&quot;PLAZMA and then RUN"/>
+		<info name="usage" value="Boot with N-80 BASIC. Type CLOAD&quot;PLAZMA&quot; and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="41127">
 				<rom name="plazma line.t88" size="41127" crc="a3ff546b" sha1="f8069b60751412a1838a7ca1f62c2289fe3b405e"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="powfail" supported="no">
+		<description>Power Fail</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="パワーフェイル"/>
+		<info name="serial" value="YB-1022"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="29996076">
+				<rom name="power fail.wav" size="29996076" crc="b688be9c" sha1="0218936b7f67f771f8c5bbd8fe6a58f1cb9cf656"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="pucknboy">
+		<description>Puckn Boy</description>
+		<year>1982</year>
+		<publisher>コムパック (Compaq)</publisher>
+		<info name="alt_title" value="パックンボーイ"/>
+		<info name="usage" value="Load first with CLOAD&quot;パックンボ&quot;, and the type MON followed by L. Once loading is complete, use CTRL+B to exit monitor and type RUN"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="4834">
+				<rom name="puckn boy (1982)(compac).t88" size="4834" crc="1b763881" sha1="a692410291c18ab0ebd563f73160a54cfd8b613a"/>
 			</dataarea>
 		</part>
 	</software>
@@ -173,14 +579,77 @@ license:CC0-1.0
 		</part>
 	</software>
 
-<!-- 600bauds, so that it's N-BASIC, but error at RUN -->
+	<software name="radarsnk">
+		<description>Radar Snaky</description>
+		<year>1983</year>
+		<publisher>キャリーラボ (Carry Lab)</publisher>
+		<info name="release" value="198305xx"/>
+		<info name="alt_title" value="レーダースネーク"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="36915244">
+				<rom name="radar snake.wav" size="36915244" crc="9395db1e" sha1="91b093f23e2410fe8664bcfce5179486c7013692"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="rollshot" supported="no">
+		<description>Rolling Shooter</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="ローリングシューター"/>
+		<info name="serial" value="YB-1010"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="30962732">
+				<rom name="rolling shooter.wav" size="30962732" crc="bc30d5f7" sha1="0f234d56b0436a478273d5d25b249cda3264a95a"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="saverp1">
+		<description>Saver Part-1</description>
+		<year>1983</year>
+		<publisher>ポニカ (Pony Canyon)</publisher>
+		<info name="alt_title" value="セーバー・パート1 "/>
+		<info name="usage" value="Type MON and then L. Once loading is complete, type GC600 and Enter."/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="10763">
+				<rom name="saver part-1 (1983)(pony canyon).t88" size="10763" crc="321c1ce1" sha1="947ef7afe984e78cb0140743b6bc972d985b9433"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="skydiver" supported="no">
+		<description>Sky Diver</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="スカイダイバー"/>
+		<info name="serial" value="YB-1032"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="34741292">
+				<rom name="sky diver.wav" size="34741292" crc="6ed7be02" sha1="21e820dda00c23beb1cd4a7958d428344e67d82a"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="starflet" supported="no">
 		<description>Star Fleet</description>
 		<year>1983</year>
 		<publisher>テクノソフト (Techno Soft)</publisher>
+		<notes><![CDATA[
+Game loads and starts, but graphics is corrupted
+]]></notes>
 		<info name="release" value="198307xx"/>
 		<info name="alt_title" value="スターフリート"/>
-		<info name="usage" value="Type CLOAD&quot;FLEET and then RUN"/>
+		<info name="usage" value="Boot with N-80 BASIC. Type CLOAD&quot;FLEET&quot; and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="20553">
 				<rom name="star_fleet_v80.t88" size="20553" crc="47ac3ccb" sha1="2e3d459f12acccc13247f7dc2c42d6732ce7dcdd"/>
@@ -188,15 +657,51 @@ license:CC0-1.0
 		</part>
 	</software>
 
-<!-- 600bauds, so that it's N-BASIC, but tape error at RUN -->
+	<software name="starfleta" cloneof="starflet" supported="no">
+		<description>Star Fleet (alt)</description>
+		<year>198?</year>
+		<publisher>テクノソフト (Techno Soft)</publisher>
+		<notes><![CDATA[
+Game loads and starts, but graphics is corrupted
+]]></notes>
+		<info name="alt_title" value="スターフリート"/>
+		<info name="serial" value="TPM-003"/>
+		<info name="usage" value="Boot with N-80 BASIC. Type CLOAD&quot;FLEET&quot; and then RUN"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="34911276">
+				<rom name="star fleet.wav" size="34911276" crc="9cb3c23b" sha1="30c2e7585427857b2782259d978d054d831e54d6"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="starques" supported="no">
 		<description>Star Quest</description>
 		<year>1982</year>
-		<publisher>フゲン電子 (Fugen Denshi)</publisher>
-		<info name="usage" value="Type CLOAD&quot;STAR and then RUN"/>
+		<publisher>普賢電子 (Fugen Denshi)</publisher>
+		<notes><![CDATA[
+'Tape read error in 512' shown towards the endo of the loading
+]]></notes>
+		<info name="usage" value="Boot with N-80 BASIC. Type CLOAD&quot;STAR&quot; and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="26620">
 				<rom name="star quest.t88" size="26620" crc="c1295c1d" sha1="ce9fe4649a363c4eb6681efaa55d48fab68f369e"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="sstream" supported="no">
+		<description>Star Stream</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="スターストリーム"/>
+		<info name="serial" value="YB-1049"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="30365740">
+				<rom name="star stream.wav" size="30365740" crc="ad8c6870" sha1="fe0d70b53fe5d84d9d84bec4323d50924cee202f"/>
 			</dataarea>
 		</part>
 	</software>
@@ -215,12 +720,62 @@ license:CC0-1.0
 		</part>
 	</software>
 
-<!-- 600bauds, so that it's N-BASIC, but syntax error at RUN -->
+	<software name="subshoot" supported="no">
+		<description>Submarine Shooter</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="サブマリンシューター"/>
+		<info name="serial" value="YB-1031"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="26528812">
+				<rom name="submarine shooter.wav" size="26528812" crc="ca273dc0" sha1="16520ab1c841df7eff9a491f3165e367f7dd312c"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="supdoors" supported="no">
+		<description>Super Doors</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<notes><![CDATA[
+Does not complete load correctly neither with N-80 BASIC nor with N-BASIC
+]]></notes>
+		<info name="alt_title" value="スーパードアーズ"/>
+		<info name="serial" value="YB-1050"/>
+		<info name="usage" value="Type MON and then L"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="23351340">
+				<rom name="super doors.wav" size="23351340" crc="eae99c09" sha1="2c72271e498036fa7f602cb86f0c81169dbf973a"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="superglf">
+		<description>Super Golf</description>
+		<year>1983</year>
+		<publisher>ハドソン (Hudson Soft)</publisher>
+		<info name="alt_title" value="スーパーゴルフ"/>
+		<info name="serial" value="YB-1001"/>
+		<info name="usage" value="Boot with N-80 BASIC. Type CLOAD&quot;SG&quot; and then RUN"/>
+		<part name="cass" interface="pc8801_cass">
+			<dataarea name="cass" size="37583916">
+				<rom name="super golf.wav" size="37583916" crc="2183060a" sha1="3691aaddf1beb4dd4942ce7076dfe5accef4305b"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="univadv" supported="no">
 		<description>Universal Adventure</description>
 		<year>1983</year>
 		<publisher>コムパック (Compaq)</publisher>
-		<info name="usage" value="Type CLOAD&quot;UNI and then RUN"/>
+		<notes><![CDATA[
+'Syntax error in 10' right after RUN, both on N-BASIC and N80-BASIC
+]]></notes>
+		<info name="usage" value="Type CLOAD&quot;UNI&quot; and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="12515">
 				<rom name="universal adventure.t88" size="12515" crc="a1f5aea0" sha1="5d1a28c0fc0d3c8b88bfa4d3fb19da5079c98432"/>
@@ -247,7 +802,7 @@ license:CC0-1.0
 		<year>1984</year>
 		<publisher>富士音響RAM (Fuji Onkyo RAM)</publisher>
 		<info name="release" value="198407xx"/>
-		<info name="usage" value="Type CLOAD&quot;ZOLD and then RUN"/>
+		<info name="usage" value="Type CLOAD&quot;ZOLD&quot; and then RUN"/>
 		<part name="cass" interface="pc8801_cass">
 			<dataarea name="cass" size="15662">
 				<rom name="zold.t88" size="15662" crc="ca948d73" sha1="2a751237c7474a31d4280117b44344ca7baad732"/>
