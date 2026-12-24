@@ -13,7 +13,7 @@
 -- Dynamic recompiler objects
 --------------------------------------------------
 
-DRC_CPUS = { "ADSP21062", "ARM7", "DSP16", "DSPP", "E1", "MB86235", "MIPS3", "POWERPC", "SH", "SWP30", "UNSP" }
+DRC_CPUS = { "ADSP21062", "ARM7", "DSP16", "DSPP", "E1", "MB86235", "MIPS3", "POWERPC", "SH", "SWP30", "TMS320C6X", "UNSP" }
 CPU_INCLUDE_DRC = false
 for i, v in ipairs(DRC_CPUS) do
 	if (CPUS[v]~=null) then
@@ -3117,6 +3117,43 @@ end
 if opt_tool(CPUS, "TMS320C5X") then
 	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/tms320c5x/tms320c5x_dasm.cpp")
 	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/tms320c5x/tms320c5x_dasm.h")
+end
+
+--------------------------------------------------
+-- Texas Instruments TMS320C6000 DSP
+--@src/devices/cpu/tms320c6x/tms320c6745.h,CPUS["TMS320C6X"] = true
+--------------------------------------------------
+
+if CPUS["TMS320C6X"] then
+	files {
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c674x.cpp",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c674x.h",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c674xdrc.cpp",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c674xlb.ipp",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745.cpp",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745.h",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_pllc.cpp",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_pllc.h",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_psc.cpp",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_psc.h",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_timer.cpp",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_timer.h",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_spi.cpp",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_spi.h",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_gpio.cpp",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_gpio.h",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_i2c.cpp",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_i2c.h",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_mcasp.cpp",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_mcasp.h",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_edma.cpp",
+		MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6745_edma.h",
+	}
+end
+
+if opt_tool(CPUS, "TMS320C6X") then
+	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6x_dasm.cpp")
+	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/tms320c6x/tms320c6x_dasm.h")
 end
 
 --------------------------------------------------
