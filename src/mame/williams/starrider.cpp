@@ -330,8 +330,12 @@ public:
 
 protected:
 	void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
 
 private:
+	void configure_pia_cable(pia6821_device &pb_pia, pia6821_device &pa_pia) ATTR_COLD;
+	template <auto Write, typename Data> void pia_cable_w(pia6821_device &pia, Data data);
+
 	u8 cpu_page_r(address_space &space);
 	void cpu_page_w(u8 data);
 	u8 cpu_led_r(address_space &space);
@@ -413,6 +417,44 @@ private:
 };
 
 
+template <auto Write, typename Data>
+void sr_state::pia_cable_w(pia6821_device &pia, Data data)
+{
+	// Publish CPU-driven changes at the scheduler boundary. Reset and
+	// synchronized callbacks already run outside CPU execution.
+	auto const deliver = [target = &pia] (s32 value) { (target->*Write)(Data(value)); };
+	auto &scheduler = machine().scheduler();
+	if (scheduler.currently_executing())
+		scheduler.synchronize(timer_expired_delegate(deliver, "PIA cable"), data);
+	else
+		deliver(data);
+}
+
+
+void sr_state::configure_pia_cable(pia6821_device &pb_pia, pia6821_device &pa_pia)
+{
+	// Released PB bits are pulled high at the other board's PA pins.
+	pb_pia.tspb_handler().set_constant(0xff);
+	pb_pia.writepb_handler().set(
+			[this, &pa_pia] (u8 data) { pia_cable_w<&pia6821_device::porta_w>(pa_pia, data); });
+	pa_pia.writepa_handler().set(
+			[this, &pb_pia, &pa_pia] (u8 data)
+			{
+				// The PA callback includes sampled inputs. Input pins only contribute a pull-up.
+				pia_cable_w<&pia6821_device::portb_w>(pb_pia, u8(data | pa_pia.port_a_input_mask()));
+			});
+
+	// The receiving board pulls CA1 high when its partner releases CB2.
+	pb_pia.cb2_handler().set(
+			[this, &pb_pia, &pa_pia] (int state)
+			{
+				pia_cable_w<&pia6821_device::ca1_w>(pa_pia, pb_pia.cb2_output_z() || state);
+			});
+	pa_pia.ca2_handler().set(
+			[this, &pb_pia] (int state) { pia_cable_w<&pia6821_device::cb1_w>(pb_pia, state); });
+}
+
+
 void sr_state::starrider(machine_config &config)
 {
 	// CPU
@@ -423,8 +465,6 @@ void sr_state::starrider(machine_config &config)
 	m_main_pia1->readpa_handler().set_ioport("IN2");
 	// CA1 is the /END SCREEN signal
 	// CA2 is the 4MS signal
-	m_main_pia1->writepb_handler().set(m_sound_pia1, FUNC(pia6821_device::portb_w));
-	m_main_pia1->cb2_handler().set(m_sound_pia1, FUNC(pia6821_device::ca1_w));
 	m_main_pia1->irqa_handler().set("main.irq", FUNC(input_merger_device::in_w<0>));
 	m_main_pia1->irqb_handler().set("main.irq", FUNC(input_merger_device::in_w<1>));
 
@@ -462,6 +502,7 @@ void sr_state::starrider(machine_config &config)
 	m_pif_cpu->set_addrmap(AS_PROGRAM, &sr_state::pif_memory);
 
 	PIA6821(config, m_pif_pia, 4_MHz_XTAL / 4); // 6821
+	configure_pia_cable(*m_vgg_pia, *m_pif_pia);
 	m_pif_pia->irqa_handler().set_inputline(m_pif_cpu, M6809_FIRQ_LINE);
 	m_pif_pia->irqb_handler().set_inputline(m_pif_cpu, INPUT_LINE_NMI);
 
@@ -478,7 +519,7 @@ void sr_state::starrider(machine_config &config)
 	m_sound_ptm->irq_callback().set("sound.irq", FUNC(input_merger_device::in_w<0>));
 
 	PIA6821(config, m_sound_pia1, 8_MHz_XTAL / 4); // 68B21
-	m_sound_pia1->ca2_handler().set(m_main_pia1, FUNC(pia6821_device::cb1_w));
+	configure_pia_cable(*m_main_pia1, *m_sound_pia1);
 	// PB0-7 are for unpopulated 5220 at U55
 	// CB1-2 are unused
 	m_sound_pia1->irqa_handler().set_inputline(m_sound_cpu, M6809_FIRQ_LINE);
@@ -534,6 +575,14 @@ INPUT_CHANGED_MEMBER(sr_state::sound_sw1_changed)
 {
 	// TODO: 4.7kΩ/0.01µF RC time constant to stretch/debounce this
 	m_sound_cpu->set_input_line(INPUT_LINE_NMI, newval ? ASSERT_LINE : CLEAR_LINE);
+}
+
+
+void sr_state::machine_reset()
+{
+	// PIA reset releases CB2 without notifying the callback.
+	m_pif_pia->ca1_w(1); // HAND1 pull-up, PIF R1
+	m_sound_pia1->ca1_w(1); // CPU INT pull-up, sound R27
 }
 
 
