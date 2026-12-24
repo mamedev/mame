@@ -320,6 +320,39 @@ void tms340x0_device::pixblt_unaligned_row(uint32_t src, uint32_t dst, int width
 }
 
 
+// A TMS34010 may fill a work buffer starting partway through a pixel.
+// Rotate the fill pattern and restrict writes to the covered part of each word.
+int tms340x0_device::fill_unaligned_row(uint32_t dst, int width, int bpp, bool transparent,
+		word_read_func read, word_write_func write)
+{
+	unsigned const shift = dst & 15;
+	uint32_t const color = COLOR1() & 0xffff;
+	uint16_t const pattern = (color << shift) | (color >> (16 - shift));
+	unsigned const end = shift + width * bpp;
+	unsigned const words = (end + 15) / 16;
+	for (unsigned i = 0; i < words; ++i)
+	{
+		uint32_t const address = (dst & ~15U) + i * 16;
+		unsigned const lo = i ? 0 : shift;
+		unsigned const hi = std::min(16U, end - i * 16);
+		uint16_t const covered = (1U << hi) - (1U << lo);
+		uint16_t data = (this->*read)(address);
+		for (uint32_t mask = (1U << bpp) - 1; mask & 0xffff; mask <<= bpp)
+		{
+			uint16_t const enable = mask & covered;
+			if (enable)
+			{
+				uint16_t const pixel = (this->*m_pixel_op)(data, mask, pattern & mask);
+				if (!transparent || pixel)
+					data = (data & ~enable) | (pixel & enable);
+			}
+		}
+		(this->*write)(address, data);
+	}
+	return words;
+}
+
+
 /* tables */
 const tms340x0_device::pixblt_op_func tms340x0_device::s_pixblt_op_table[] =
 {
@@ -1030,7 +1063,7 @@ void FUNCTION_NAME(tms340x0_device::pixblt)(int src_is_linear, int dst_is_linear
 		}
 		else
 			daddr = DADDR();
-		if (!m_pixblt_unaligned_dst)
+		if (m_is_34020)
 			daddr &= ~(BITS_PER_PIXEL - 1);
 		LOGGFX(("  saddr=%08X daddr=%08X sptch=%08X dptch=%08X\n", saddr, daddr, SPTCH(), DPTCH()));
 
@@ -1364,7 +1397,7 @@ void FUNCTION_NAME(tms340x0_device::pixblt_r)(int src_is_linear, int dst_is_line
 
 		/* compute the starting addresses */
 		saddr = src_is_linear ? SADDR() : SXYTOL(SADDR_XY());
-		if (!m_pixblt_unaligned_dst)
+		if (m_is_34020)
 		{
 			if (saddr & (BITS_PER_PIXEL - 1))
 				osd_printf_debug("PIXBLT_R%d with odd saddr\n", BITS_PER_PIXEL);
@@ -1385,7 +1418,7 @@ void FUNCTION_NAME(tms340x0_device::pixblt_r)(int src_is_linear, int dst_is_line
 		}
 		else
 			daddr = DADDR();
-		if (!m_pixblt_unaligned_dst)
+		if (m_is_34020)
 		{
 			if (daddr & (BITS_PER_PIXEL - 1))
 				osd_printf_debug("PIXBLT_R%d with odd daddr\n", BITS_PER_PIXEL);
@@ -1451,7 +1484,7 @@ void FUNCTION_NAME(tms340x0_device::pixblt_r)(int src_is_linear, int dst_is_line
 			swordaddr = (saddr + 15) >> 4;
 			dwordaddr = (daddr + 15) >> 4;
 
-			if (m_pixblt_unaligned_dst && ((saddr | daddr) & (BITS_PER_PIXEL - 1)))
+			if (!m_is_34020 && ((saddr | daddr) & (BITS_PER_PIXEL - 1)))
 			{
 				pixblt_unaligned_row(saddr, daddr, dx, BITS_PER_PIXEL, false, TRANSPARENCY, word_read, word_write);
 				saddr += yreverse ? -uint32_t(SPTCH()) : uint32_t(SPTCH());
@@ -1675,7 +1708,7 @@ void FUNCTION_NAME(tms340x0_device::pixblt_b)(int dst_is_linear)
 		}
 		else
 			daddr = DADDR();
-		if (!m_pixblt_unaligned_dst)
+		if (m_is_34020)
 			daddr &= ~(BITS_PER_PIXEL - 1);
 		LOGGFX(("  saddr=%08X daddr=%08X sptch=%08X dptch=%08X\n", saddr, daddr, SPTCH(), DPTCH()));
 
@@ -1718,7 +1751,7 @@ void FUNCTION_NAME(tms340x0_device::pixblt_b)(int dst_is_linear)
 			swordaddr = saddr >> 4;
 			dwordaddr = daddr >> 4;
 
-			if (m_pixblt_unaligned_dst && (daddr & (BITS_PER_PIXEL - 1)))
+			if (!m_is_34020 && (daddr & (BITS_PER_PIXEL - 1)))
 			{
 				pixblt_unaligned_row(saddr, daddr, dx, BITS_PER_PIXEL, true, TRANSPARENCY, word_read, word_write);
 				saddr += SPTCH();
@@ -1863,7 +1896,8 @@ void FUNCTION_NAME(tms340x0_device::fill)(int dst_is_linear)
 	/* if this is the first time through, perform the operation */
 	if (!P_FLAG())
 	{
-		int dx, dy, x, y, words, left_partials, right_partials, full_words;
+		int dx, dy, x, y, words;
+		int left_partials = 0, right_partials = 0, full_words = 0;
 		word_write_func word_write;
 		word_read_func word_read;
 		uint32_t daddr;
@@ -1895,7 +1929,8 @@ void FUNCTION_NAME(tms340x0_device::fill)(int dst_is_linear)
 		}
 		else
 			daddr = DADDR();
-		daddr &= ~(BITS_PER_PIXEL - 1);
+		if (m_is_34020)
+			daddr &= ~(BITS_PER_PIXEL - 1);
 		LOGGFX(("  daddr=%08X\n", daddr));
 
 		/* bail if we're clipped */
@@ -1914,15 +1949,6 @@ void FUNCTION_NAME(tms340x0_device::fill)(int dst_is_linear)
 			return;
 		}
 
-		/* how many left and right partial pixels do we have? */
-		left_partials = (PIXELS_PER_WORD - ((daddr & 15) / BITS_PER_PIXEL)) & (PIXELS_PER_WORD - 1);
-		right_partials = ((daddr + dx * BITS_PER_PIXEL) & 15) / BITS_PER_PIXEL;
-		full_words = dx - left_partials - right_partials;
-		if (full_words < 0)
-			left_partials = dx, right_partials = full_words = 0;
-		else
-			full_words /= PIXELS_PER_WORD;
-
 		/* compute cycles */
 		m_gfxcycles += 2;
 		m_st |= STBIT_P;
@@ -1932,6 +1958,27 @@ void FUNCTION_NAME(tms340x0_device::fill)(int dst_is_linear)
 		{
 			uint16_t dstword, dstmask, pixel;
 			uint32_t dwordaddr;
+
+			if (!m_is_34020 && (daddr & (BITS_PER_PIXEL - 1)))
+			{
+				int const count = fill_unaligned_row(daddr, dx, BITS_PER_PIXEL, TRANSPARENCY, word_read, word_write);
+				m_gfxcycles += compute_fill_cycles(0, 0, count, PIXEL_OP_TIMING);
+				daddr += DPTCH();
+				continue;
+			}
+
+			// A pitch that is not a whole number of words can change the
+			// number of partial pixels from one row to the next.
+			if (!y || (!m_is_34020 && (DPTCH() & 15)))
+			{
+				left_partials = (PIXELS_PER_WORD - ((daddr & 15) / BITS_PER_PIXEL)) & (PIXELS_PER_WORD - 1);
+				right_partials = ((daddr + dx * BITS_PER_PIXEL) & 15) / BITS_PER_PIXEL;
+				full_words = dx - left_partials - right_partials;
+				if (full_words < 0)
+					left_partials = dx, right_partials = full_words = 0;
+				else
+					full_words /= PIXELS_PER_WORD;
+			}
 
 			/* use byte addresses each row */
 			dwordaddr = daddr >> 4;
