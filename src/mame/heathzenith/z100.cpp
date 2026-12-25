@@ -761,6 +761,10 @@ void z100_state::floppy_ctrl_w(u8 data)
 	bool const prev_selected = BIT(m_floppy_ctrl, 2, 2) == 2;
 	bool const selected = BIT(data, 2, 2) == 2;
 
+	// clearing WAITEN ends any wait
+	if (BIT(m_floppy_ctrl, 6) && !BIT(data, 6))
+		m_sec_cpu->set_input_line(I8085_READY_LINE, ASSERT_LINE);
+
 	m_floppy_ctrl = data;
 
 	m_fdc->dden_w(BIT(data, 7));
@@ -1150,9 +1154,6 @@ void z100_state::machine_reset()
 	high_addr_w(0);
 	cpu_swap_w(0);
 	floppy_ctrl_w(0);
-
-	// clearing WAITEN ends any wait
-	m_sec_cpu->set_input_line(I8085_READY_LINE, ASSERT_LINE);
 }
 
 static void z100_floppies(device_slot_interface &device)
