@@ -1968,6 +1968,19 @@ void render_target::load_additional_layout_files(const char *basename, bool have
 
 		have_artwork |= m_external_artwork;
 
+		// if no artwork specific to the system was found, use the most specific generic artwork
+		if (!have_artwork && !(m_flags & RENDER_CREATE_NO_ART))
+		{
+			for (std::string const &name : generic_artwork_names())
+			{
+				if (load_alternate_artwork(name.c_str(), searched))
+				{
+					have_artwork = true;
+					break;
+				}
+			}
+		}
+
 		// Use fallback artwork if defined and no artwork has been found yet
 		if (!have_artwork)
 		{
@@ -2331,48 +2344,83 @@ void render_target::load_additional_layout_files(const char *basename, bool have
 
 	// add other matching artwork last so it can be selected but doesn't affect the default view
 	if (!(m_flags & RENDER_CREATE_NO_ART))
-		load_alternate_artwork(basename, searched, !screens.empty());
+		load_remaining_artwork(basename, searched);
 }
 
 
 //-------------------------------------------------
-//  load_alternate_artwork - load remaining
-//  external artwork applicable to the system,
-//  from most to least specific
+//  load_remaining_artwork - load external artwork
+//  applicable to the system that hasn't already
+//  been considered, from most to least specific
 //-------------------------------------------------
 
-void render_target::load_alternate_artwork(const char *basename, std::vector<std::string> &searched, bool have_screens)
+void render_target::load_remaining_artwork(const char *basename, std::vector<std::string> &searched)
 {
-	auto const load =
-			[this, &searched] (const char *name)
-			{
-				// views often have the same names in different artwork, so add the artwork name
-				auto const previous(m_filelist.size());
-				if (load_external_artwork(name, searched))
-				{
-					for (auto file = std::next(m_filelist.begin(), previous); m_filelist.end() != file; ++file)
-						for (layout_view &view : file->views())
-							view.qualify_name(name);
-				}
-			};
-
 	// the system itself, in case it was overridden, and its parents
-	const game_driver &system = m_manager.machine().system();
-	load(basename);
-	for (int cloneof = driver_list::clone(system); 0 <= cloneof; cloneof = driver_list::clone(driver_list::driver(cloneof)))
-		load(driver_list::driver(cloneof).name);
+	load_alternate_artwork(basename, searched);
+	int cloneof = driver_list::clone(m_manager.machine().system());
+	while (0 <= cloneof)
+	{
+		game_driver const &parent(driver_list::driver(cloneof));
+		load_alternate_artwork(parent.name, searched);
+		cloneof = driver_list::clone(parent);
+	}
 
-	// the source file, in the same way as source INI files
-	load(std::string(core_filename_extract_base(system.type.source(), true)).c_str());
-
-	// the monitor orientation
-	if (have_screens)
-		load((system.flags & ORIENTATION_SWAP_XY) ? "vertical" : "horizontal");
+	// artwork that isn't specific to the system
+	for (std::string const &name : generic_artwork_names())
+		load_alternate_artwork(name.c_str(), searched);
 
 	// the configured fallback
 	const char *const fallback_art = m_manager.machine().options().fallback_artwork();
 	if (fallback_art && *fallback_art)
-		load(fallback_art);
+		load_alternate_artwork(fallback_art, searched);
+}
+
+
+//-------------------------------------------------
+//  generic_artwork_names - get names of external
+//  artwork applicable to groups of systems, from
+//  most to least specific (this is the same order
+//  of precedence that's used for INI files)
+//-------------------------------------------------
+
+std::vector<std::string> render_target::generic_artwork_names() const
+{
+	std::vector<std::string> result;
+	const game_driver &system = m_manager.machine().system();
+
+	// the source file
+	result.emplace_back(core_filename_extract_base(system.type.source(), true));
+
+	// the type of the first screen and the monitor orientation
+	video_output_interface_enumerator screens(m_manager.machine().root_device());
+	if (screens.first())
+	{
+		result.emplace_back(screens.first()->output_type_name());
+		result.emplace_back((system.flags & ORIENTATION_SWAP_XY) ? "vertical" : "horizontal");
+	}
+
+	return result;
+}
+
+
+//-------------------------------------------------
+//  load_alternate_artwork - load external artwork
+//  and add the artwork name to the view names, as
+//  views in different artwork often have the same
+//  names
+//-------------------------------------------------
+
+bool render_target::load_alternate_artwork(const char *name, std::vector<std::string> &searched)
+{
+	auto const previous(m_filelist.size());
+	if (!load_external_artwork(name, searched))
+		return false;
+
+	for (auto file = std::next(m_filelist.begin(), previous); m_filelist.end() != file; ++file)
+		for (layout_view &view : file->views())
+			view.qualify_name(name);
+	return true;
 }
 
 
