@@ -1495,8 +1495,25 @@ if opt_tool(CPUS, "LH5801") then
 	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/lh5801/5801dasm.cpp")
 	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/lh5801/5801dasm.h")
 end
---------
-------------------------------------------
+
+--------------------------------------------------
+-- LI3301
+--@src/devices/cpu/li3301/li3301.h,CPUS["LI3301"] = true
+--------------------------------------------------
+
+if CPUS["LI3301"] then
+	files {
+		MAME_DIR .. "src/devices/cpu/li3301/li3301.cpp",
+		MAME_DIR .. "src/devices/cpu/li3301/li3301.h",
+	}
+end
+
+if opt_tool(CPUS, "LI3301") then
+	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/li3301/li3301_dasm.cpp")
+	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/li3301/li3301_dasm.h")
+end
+
+--------------------------------------------------
 -- Manchester Small-Scale Experimental Machine
 --@src/devices/cpu/ssem/ssem.h,CPUS["SSEM"] = true
 --------------------------------------------------
