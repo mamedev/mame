@@ -967,6 +967,29 @@ static uint32_t zeus_reciprocal(uint64_t value, int &shift)
  *
  *************************************/
 
+// the light level of a vertex, from its normal
+int64_t midzeus_renderer::zeus_light_level(uint32_t normal) const
+{
+	int64_t dot = 0;
+	for (int i = 0; i < 3; i++)
+	{
+		int16_t const *const matrix = m_state.m_zeus_matrix[i];
+		int32_t const rotated =
+				util::sext(normal >>  0, 10) * matrix[0] +
+				util::sext(normal >> 10, 10) * matrix[1] +
+				util::sext(normal >> 20, 10) * matrix[2];
+		dot += (rotated >> 10) * m_state.m_zeus_light[i];
+	}
+
+	// Light that is too strong continues at the other end of the table.
+	// TODO: Find out why the chip skips the even entries.
+	int const index = ((dot >> 16) & 0x7f) | 1;
+
+	// the light table is in internal blocks f0-ff
+	return BIT(m_state.m_zeusbase[0x3c0 + (index >> 2) * 2], (index & 3) * 8, 8);
+}
+
+
 void midzeus_renderer::set_solid_color(mz_poly_extra_data &extra) const
 {
 	uint32_t const color = m_state.m_zeusbase[0x00];
@@ -996,6 +1019,7 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		return;
 
 	mz_poly_extra_data extra;
+	bool lit = false;
 
 	// blend mode
 	uint16_t const steps[4] = { uint16_t(regs[0x5c]), uint16_t(regs[0x5c] >> 16), uint16_t(regs[0x5e]), uint16_t(regs[0x5e] >> 16) };
@@ -1008,6 +1032,7 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		dest.color = BIT(step, 6, 2);
 		dest.operand = BIT(step, 4, 2);
 		dest.operation = BIT(step, 0, 4);
+		lit = lit || dest.factor == BLEND_LIGHT;
 	} while (BIT(steps[extra.steps++], 15) && extra.steps < 4);
 
 	// texture coordinates have up to three fraction bits; with any, the chip reads between the centers of the texels
@@ -1046,7 +1071,7 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		dest.p[0] = (int32_t(regs[0x7e]) + 2 * depth * m_state.m_zeus_depth_scale) & ~int64_t(0xffff);
 		dest.p[1] = int32_t(BIT(iuvz, 16, 8) << (16 - ubits)) - ucenter;
 		dest.p[2] = int32_t(BIT(iuvz, 24, 8) << (16 - vbits)) - vcenter;
-		dest.p[3] = 0xb5 << 16; // TODO: Lighting. This level leaves the colors as they are
+		dest.p[3] = ((long_fmt && lit) ? zeus_light_level(databuffer[10 + i]) : 0x80) << 16;
 
 #if (VERBOSE & LOG_QUAD)
 		if (logit)

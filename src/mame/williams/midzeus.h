@@ -76,6 +76,7 @@ public:
 
 private:
 	void zeus_draw_polygon(vertex_t *vert, int ubits, int vbits, mz_poly_extra_data &extra);
+	int64_t zeus_light_level(uint32_t normal) const;
 	void set_solid_color(mz_poly_extra_data &extra) const;
 	void submit(const mz_poly_extra_data &extra, int first, int last, const extent_t *extents);
 
