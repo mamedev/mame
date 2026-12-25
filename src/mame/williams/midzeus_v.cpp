@@ -10,8 +10,6 @@
 #include "midzeus.h"
 
 #include "input.h" // for video debug keys
-#include "video/rgbutil.h"
-
 #include "endianness.h"
 
 #include <algorithm>
@@ -78,10 +76,7 @@ static constexpr uint32_t BLEND_MUL1    = 0x4093c800;
  *
  *************************************/
 
-static inline uint8_t get_texel_4bit(const void *base, int y, int x, int width);
-static inline uint8_t get_texel_alt_4bit(const void *base, int y, int x, int width);
-static inline uint8_t get_texel_8bit(const void *base, int y, int x, int width);
-static inline uint8_t get_texel_alt_8bit(const void *base, int y, int x, int width);
+static inline uint8_t get_texel(const void *waveram, uint32_t base, int32_t y, uint32_t x, uint32_t width, uint8_t type, uint8_t shift);
 
 
 /*************************************
@@ -142,12 +137,6 @@ inline void *midzeus_state::waveram1_ptr_from_expanded_addr(uint32_t addr)
 	return WAVERAM_BLOCK1(blocknum);
 }
 
-inline void *midzeus_state::waveram0_ptr_from_texture_addr(uint32_t addr, int width)
-{
-	uint32_t const blocknum = (((addr & ~1) * width) / 8) % (WAVERAM0_WIDTH * WAVERAM0_HEIGHT);
-	return WAVERAM_BLOCK0(blocknum);
-}
-
 
 /*************************************
  *
@@ -155,30 +144,19 @@ inline void *midzeus_state::waveram0_ptr_from_texture_addr(uint32_t addr, int wi
  *
  *************************************/
 
-// 4x2 block size
-static inline uint8_t get_texel_4bit(const void *base, int y, int x, int width)
+// type 1 has blocks of 4x2 bytes, type 2 of 2x4 bytes
+// shift: 0 = 8 bits per texel, 1 = 4 bits, 2 = 2 bits
+// y can be negative; the address wraps at the end of the wave RAM
+static inline uint8_t get_texel(const void *waveram, uint32_t base, int32_t y, uint32_t x, uint32_t width, uint8_t type, uint8_t shift)
 {
-	int32_t const byteoffs = (y / 2) * (width * 2) + ((x / 8) << 3) + ((y & 1) << 2) + ((x / 2) & 3);
-	return (WAVERAM_READ8(base, byteoffs) >> (4 * (x & 1))) & 0x0f;
-}
+	uint32_t const column = x >> shift;
+	if (type == 1)
+		base += (y >> 1) * (width * 2) + ((column >> 2) << 3) + ((y & 1) << 2) + (column & 3);
+	else
+		base += (y >> 2) * (width * 4) + ((column >> 1) << 3) + ((y & 3) << 1) + (column & 1);
 
-static inline uint8_t get_texel_8bit(const void *base, int y, int x, int width)
-{
-	int32_t const byteoffs = (y / 2) * (width * 2) + ((x / 4) << 3) + ((y & 1) << 2) + (x & 3);
-	return WAVERAM_READ8(base, byteoffs);
-}
-
-// 2x2 block size
-static inline uint8_t get_texel_alt_4bit(const void *base, int y, int x, int width)
-{
-	int32_t const byteoffs = (y / 4) * (width * 4) + ((x / 4) << 3) + ((y & 3) << 1) + ((x / 2) & 1);
-	return (WAVERAM_READ8(base, byteoffs) >> (4 * (x & 1))) & 0x0f;
-}
-
-static inline uint8_t get_texel_alt_8bit(const void *base, int y, int x, int width)
-{
-	int32_t const byteoffs =  (y / 4) * (width * 4) + ((x / 2) << 3) + ((y & 3) << 1) + (x & 1);
-	return WAVERAM_READ8(base, byteoffs);
+	uint8_t const data = WAVERAM_READ8(waveram, base % (WAVERAM0_WIDTH * WAVERAM0_HEIGHT * 8));
+	return (data >> ((x & ((1 << shift) - 1)) * (8 >> shift))) & ((1 << (8 >> shift)) - 1);
 }
 
 
@@ -263,22 +241,19 @@ uint32_t midzeus_state::screen_update(screen_device &screen, bitmap_ind16 &bitma
 
 	if (DEBUG_KEYS && machine().input().code_pressed(KEYCODE_V)) // waveram drawing case
 	{
-		const void *base;
-
 		if (machine().input().code_pressed(KEYCODE_DOWN)) m_yoffs += machine().input().code_pressed(KEYCODE_LSHIFT) ? 0x40 : 1;
 		if (machine().input().code_pressed(KEYCODE_UP)) m_yoffs -= machine().input().code_pressed(KEYCODE_LSHIFT) ? 0x40 : 1;
 		if (machine().input().code_pressed(KEYCODE_LEFT) && m_texel_width > 4) { m_texel_width >>= 1; while (machine().input().code_pressed(KEYCODE_LEFT)) ; }
 		if (machine().input().code_pressed(KEYCODE_RIGHT) && m_texel_width < 512) { m_texel_width <<= 1; while (machine().input().code_pressed(KEYCODE_RIGHT)) ; }
 
 		if (m_yoffs < 0) m_yoffs = 0;
-		base = waveram0_ptr_from_block_addr(m_yoffs << 12);
 
 		for (int y = cliprect.min_y; y <= cliprect.max_y; y++)
 		{
 			uint16_t *const dest = &bitmap.pix(y);
 			for (int x = cliprect.min_x; x <= cliprect.max_x; x++)
 			{
-				uint8_t const tex = get_texel_8bit(base, y, x, m_texel_width);
+				uint8_t const tex = get_texel(m_waveram[0].get(), m_yoffs * WAVERAM0_WIDTH * 8, y, x, m_texel_width, 1, 0);
 				dest[x] = (tex << 8) | tex;
 			}
 		}
@@ -992,6 +967,17 @@ static uint32_t zeus_reciprocal(uint64_t value, int &shift)
  *
  *************************************/
 
+void midzeus_renderer::set_solid_color(mz_poly_extra_data &extra) const
+{
+	uint32_t const color = m_state.m_zeusbase[0x00];
+
+	extra.solid = true;
+	extra.solidcolor[0] = pal5bit(color >> 10);
+	extra.solidcolor[1] = pal5bit(color >> 5);
+	extra.solidcolor[2] = pal5bit(color);
+}
+
+
 void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer, const uint8_t *corner, bool logit)
 {
 	auto const &regs = m_state.m_zeusbase;
@@ -1011,9 +997,11 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 
 	mz_poly_extra_data extra;
 
-	// texture coordinates have up to three fraction bits
+	// texture coordinates have up to three fraction bits; with any, the chip reads between the centers of the texels
 	int const ubits = BIT(regs[0x04], 4, 2);
 	int const vbits = BIT(regs[0x04], 6, 2);
+	int32_t const ucenter = ubits ? 0x8000 : 0;
+	int32_t const vcenter = vbits ? 0x8000 : 0;
 
 	int const xscale = std::clamp<int>((regs[0x6c] & 0xffff) - SCALE_BIAS, 0, 25);
 	int const yscale = std::clamp<int>((regs[0x6c] >> 16) - SCALE_BIAS, 0, 25);
@@ -1043,8 +1031,8 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		dest.x = int16_t(((x * recip) >> (shift - xscale)) + int32_t(regs[0x78])); // wraps far outside the screen
 		dest.y = (((y * recip) >> (shift - yscale)) + int32_t(regs[0x7a])) >> 16;
 		dest.p[0] = (int32_t(regs[0x7e]) + 2 * depth * m_state.m_zeus_depth_scale) & ~int64_t(0xffff);
-		dest.p[1] = BIT(iuvz, 16, 8) << (16 - ubits);
-		dest.p[2] = BIT(iuvz, 24, 8) << (16 - vbits);
+		dest.p[1] = int32_t(BIT(iuvz, 16, 8) << (16 - ubits)) - ucenter;
+		dest.p[2] = int32_t(BIT(iuvz, 24, 8) << (16 - vbits)) - vcenter;
 		dest.p[3] = 0xff << 16; // TODO: Lighting
 
 #if (VERBOSE & LOG_QUAD)
@@ -1059,43 +1047,38 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 #endif
 	}
 
-	if (ctrl_word & 0x01000000)
+	if (BIT(ctrl_word, 24) && (ctrl_word & 0x000c0000) != 0x000c0000)
 	{
 		uint32_t const texdata = (regs[0x06] << 16) | (regs[0x00] >> 16);
-		uint32_t const texbase = ((texdata >> 10) & 0x3f0000) | (texdata & 0xffff);
-		uint32_t const texwshift = (texdata >> 22) & 7;
-		uint32_t const tex_type = (texdata >> 16) & 3;
-		extra.texwidth = 512 >> texwshift;
-		extra.voffset = ctrl_word & 0xffff;
 
-		extra.texbase = m_state.waveram0_ptr_from_texture_addr(texbase, extra.texwidth);
-
-		if (tex_type == 1)
-		{
-			extra.get_texel = texdata & 0x00200000 ? get_texel_8bit : get_texel_4bit;
-		}
-		else if (tex_type == 2)
-		{
-			extra.get_texel = texdata & 0x00200000 ? get_texel_alt_8bit : get_texel_alt_4bit;
-		}
-		else
+		extra.textype = BIT(texdata, 16, 2);
+		if (extra.textype != 1 && extra.textype != 2)
 		{
 #if (VERBOSE & LOG_QUAD)
-			m_state.logerror("Unknown texture type: %d\n", tex_type);
+			m_state.logerror("Unknown texture type: %d\n", extra.textype);
 #endif
 			return;
 		}
+		extra.texshift = BIT(texdata, 21) ? 0 : BIT(texdata, 20) ? 1 : 2;
+		extra.texwidth = 512 >> BIT(texdata, 22, 3);
+		extra.texbase = ((((texdata >> 10) & 0x3f0000) | (texdata & 0xfffe)) * extra.texwidth) & ~7;
+		// the column wraps at the width of the texture and at the end of the coordinate
+		extra.umask = (BIT(regs[0x06], 16, 8) >> ubits) & ((extra.texwidth << extra.texshift) - 1);
+		extra.voffset = ctrl_word & 0xffff;
+		extra.transparent = BIT(ctrl_word, 16);
+
+		if (m_palette_dirty)
+		{
+			std::copy_n(m_state.m_zeus_palette, 256, m_palettes.next().begin());
+			m_palette_dirty = false;
+		}
+		extra.palette = m_palettes.last().data();
+	}
+	else
+	{
+		set_solid_color(extra);
 	}
 
-	extra.ctrl_word = ctrl_word;
-	extra.solidcolor = regs[0x00] & 0x7fff;
-	extra.transcolor = ((ctrl_word >> 16) & 1) ? 0 : 0x100;
-	if (m_palette_dirty)
-	{
-		std::copy_n(m_state.m_zeus_palette, 256, m_palettes.next().begin());
-		m_palette_dirty = false;
-	}
-	extra.palette = m_palettes.last().data();
 	extra.alpha = regs[0x4e];
 	extra.blend = regs[0x5c];
 	extra.depth_test_enable = !BIT(regs[0x04], 11);
@@ -1120,8 +1103,7 @@ void midzeus_renderer::zeus_fill_screen()
 	}
 
 	mz_poly_extra_data extra;
-	extra.ctrl_word = 0x000c0000;
-	extra.solidcolor = regs[0x00] & 0x7fff;
+	set_solid_color(extra);
 	extra.depth_write_enable = true;
 	extra.depth_max = 0xffff;
 
@@ -1361,24 +1343,9 @@ void midzeus_renderer::zeus_draw_polygon(vertex_t *vert, int ubits, int vbits, m
 }
 
 
-// Key on the nearest of the four filter taps, and let keyed neighbours take its texel so the
-// transparent color cannot bleed into the edge.  Ties round down.
-static bool zeus_apply_color_key(uint8_t (&texels)[4], int32_t curu, int32_t curv, uint16_t transcolor)
-{
-	bool const ur = (curu & 0xff) > 0x80, vr = (curv & 0xff) > 0x80;
-	uint8_t const nearest = texels[(vr ? 2 : 0) + (ur ? 1 : 0)];
-	if (nearest == transcolor)
-		return false;
-	for (auto &texel : texels)
-		if (texel == transcolor)
-			texel = nearest;
-	return true;
-}
-
 void midzeus_renderer::render_poly(int32_t scanline, const extent_t& extent, const mz_poly_extra_data& object, int threadid)
 {
-	const void *const texbase = object.texbase;
-	uint32_t const texwidth = object.texwidth;
+	const void *const texram = m_state.m_waveram[0].get();
 	int64_t curz = extent.param[0].start;
 	int64_t curu = extent.param[1].start;
 	int64_t curv = extent.param[2].start;
@@ -1399,51 +1366,52 @@ void midzeus_renderer::render_poly(int32_t scanline, const extent_t& extent, con
 		if (object.depth_test_enable && (depth < 0 || depth > *depthptr))
 			continue;
 
-		rgb_t src = 0;
-
-		if ((object.ctrl_word & 0x000c0000) == 0x000c0000)
-		{
-			src.set_r(pal5bit(object.solidcolor >> 10));
-			src.set_g(pal5bit(object.solidcolor >> 5));
-			src.set_b(pal5bit(object.solidcolor));
-		}
+		uint32_t src[3];
+		if (object.solid)
+			std::copy_n(object.solidcolor, 3, src);
 		else
 		{
-			uint32_t const u0 = curu >> 16;
-			uint32_t const v0 = object.voffset + (curv >> 16);
-			uint32_t const u1 = u0 + 1;
-			uint32_t const v1 = v0 + 1;
+			uint32_t const u0 = (curu >> 16) & object.umask;
+			uint32_t const u1 = (u0 + 1) & object.umask;
+			int32_t const v0 = int32_t(curv >> 16) + object.voffset;
+			uint32_t const ufrac = BIT(curu, 12, 4);
+			uint32_t const vfrac = BIT(curv, 12, 4);
 
-			uint8_t texels[4];
+			uint8_t const texels[4] =
+			{
+				get_texel(texram, object.texbase, v0,     u0, object.texwidth, object.textype, object.texshift),
+				get_texel(texram, object.texbase, v0,     u1, object.texwidth, object.textype, object.texshift),
+				get_texel(texram, object.texbase, v0 + 1, u0, object.texwidth, object.textype, object.texshift),
+				get_texel(texram, object.texbase, v0 + 1, u1, object.texwidth, object.textype, object.texshift)
+			};
 
-			texels[0] = object.get_texel(texbase, v0, u0, texwidth);
-			texels[1] = object.get_texel(texbase, v0, u1, texwidth);
-			texels[2] = object.get_texel(texbase, v1, u0, texwidth);
-			texels[3] = object.get_texel(texbase, v1, u1, texwidth);
-
-			if (!zeus_apply_color_key(texels, curu >> 8, curv >> 8, object.transcolor))
+			// the nearest texel decides whether the pixel is transparent
+			if (object.transparent && !texels[(BIT(vfrac, 3) << 1) | BIT(ufrac, 3)])
 				continue;
 
-			rgb_t color[4] = {0, 0, 0, 0};
-
-			for (uint32_t i = 0; i < 4; ++i)
+			uint32_t const weights[4] =
 			{
-				uint16_t const pix = object.palette[texels[i]];
+				((16 - ufrac) * (16 - vfrac)) >> 1,
+				(ufrac * (16 - vfrac)) >> 1,
+				((16 - ufrac) * vfrac) >> 1,
+				(ufrac * vfrac) >> 1
+			};
 
-				color[i].set_r(pal5bit(pix >> 10));
-				color[i].set_g(pal5bit(pix >> 5));
-				color[i].set_b(pal5bit(pix));
+			for (int channel = 0; channel < 3; channel++)
+			{
+				uint32_t sum = 0;
+				for (int i = 0; i < 4; i++)
+					sum += (BIT(object.palette[texels[i]], 10 - channel * 5, 5) * weights[i]) >> 3;
+				src[channel] = sum >> 1;
 			}
-
-			src = rgbaint_t::bilinear_filter(color[0], color[1], color[2], color[3], BIT(curu, 8, 8), BIT(curv, 8, 8));
 		}
 
 		uint32_t const i8 = std::max<int32_t>((curi + partner * didx + 0x8000) >> 16, 0);
 
 		uint16_t *const destptr = WAVERAM_PTRPIX(object.renderbase, scanline, x);
-		uint32_t const srcr = src.r();
-		uint32_t const srcg = src.g();
-		uint32_t const srcb = src.b();
+		uint32_t const srcr = src[0];
+		uint32_t const srcg = src[1];
+		uint32_t const srcb = src[2];
 
 		uint32_t dstr = 0;
 		uint32_t dstg = 0;

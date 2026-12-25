@@ -30,17 +30,19 @@ struct mz_poly_extra_data
 {
 	void *          renderbase = nullptr;       // frame buffer
 	const uint16_t *palette = nullptr;
-	const void *    texbase = nullptr;
-	uint16_t        solidcolor = 0;
-	uint16_t        voffset = 0;
-	uint16_t        transcolor = 0;
+	uint32_t        texbase = 0;                // in bytes
 	uint16_t        texwidth = 0;
-	uint8_t         (*get_texel)(const void *, int, int, int) = nullptr;
-	uint32_t        ctrl_word = 0;
+	uint8_t         textype = 0;
+	uint8_t         texshift = 0;               // 0, 1, 2 = 8, 4, 2 bits per texel
+	uint8_t         umask = 0;
+	uint16_t        voffset = 0;
+	bool            solid = false;
+	bool            transparent = false;        // color 0 is not drawn
 	bool            right_to_left = false;
 	bool            depth_test_enable = false;
 	bool            depth_write_enable = false;
 	int32_t         depth_max = 0;
+	uint16_t        solidcolor[3]{};            // red, green, blue
 	uint32_t        alpha = 0;
 	uint32_t        blend = 0;
 };
@@ -61,6 +63,7 @@ public:
 
 private:
 	void zeus_draw_polygon(vertex_t *vert, int ubits, int vbits, mz_poly_extra_data &extra);
+	void set_solid_color(mz_poly_extra_data &extra) const;
 	void submit(const mz_poly_extra_data &extra, int first, int last, const extent_t *extents);
 
 	midzeus_state& m_state;
@@ -169,7 +172,6 @@ private:
 	void *waveram0_ptr_from_block_addr(uint32_t addr);
 	void *waveram0_ptr_from_expanded_addr(uint32_t addr);
 	void *waveram1_ptr_from_expanded_addr(uint32_t addr);
-	void *waveram0_ptr_from_texture_addr(uint32_t addr, int width);
 
 	std::unique_ptr<midzeus_renderer> m_poly;
 	uint8_t     m_log_fifo = 0;
