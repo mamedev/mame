@@ -240,10 +240,7 @@ TIMER_DEVICE_CALLBACK_MEMBER(bang_state::bang_irq)
 	const int scanline = param;
 
 	if (scanline == 256)
-	{
-		m_maincpu->set_input_line(2, HOLD_LINE);
 		m_clr_gun_int = false;
-	}
 
 	if (((scanline % 64) == 0) && m_clr_gun_int)
 		m_maincpu->set_input_line(4, HOLD_LINE);

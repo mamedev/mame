@@ -38,7 +38,6 @@ protected:
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
-	virtual void device_stop() override ATTR_COLD;
 	virtual void device_post_load() override;
 	virtual void device_clock_changed() override;
 
@@ -64,6 +63,7 @@ private:
 	// live
 	sound_channel m_channel[NUM_CHANNELS];      /* 7 stereo channels */
 	uint16_t m_sndregs[0x38];
+	u8 m_line;                                  // low bits of the scanline count, for the rates
 
 	// Table for converting from 8 to 16 bits with volume control
 	int16_t m_volume_table[VOLUME_LEVELS][256];
