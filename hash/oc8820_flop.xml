@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
+<!--
+license:CC0-1.0
+-->
+<softwarelist name="oc8820_flop" description="Monroe OC8820 diskettes">
+
+	<software name="bokforing">
+		<description>Bokföring (bookkeeping, with MS8 R3-15)</description>
+		<year>198?</year>
+		<publisher>Monroe</publisher>
+		<info name="language" value="Swedish" />
+		<info name="usage" value="Answer FPY0 to &quot;System device?&quot;" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="bokforing.img" size="327680" crc="d85af9b1" sha1="0976f4fb4f0bddac4a86b5e460346d7d342b8b98" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cctest">
+		<description>Customer Confidence Test</description>
+		<year>1982</year>
+		<publisher>Monroe</publisher>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="customer_confidence_test_diskette.img" size="327680" crc="877cb032" sha1="9e40b40bfa3bd698aa1c412198add12d02bf8758" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cpm227">
+		<description>CP/M 2.27 system diskette</description>
+		<year>1983</year>
+		<publisher>Monroe</publisher>
+		<info name="usage" value="Requires boot PROM R3.00C or R2.00C (-bios r300c)" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="monroe_td0.img" size="327680" crc="218629b1" sha1="6fc40ead005c86ec5a489597e56b14af437e29f9" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cpm227m" cloneof="cpm227">
+		<description>CP/M 2.27 system diskette (with MOVCPM)</description>
+		<year>1983</year>
+		<publisher>Monroe</publisher>
+		<info name="usage" value="Requires boot PROM R3.00C or R2.00C (-bios r300c)" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="monroe88.img" size="327680" crc="02e27bf8" sha1="93df0ad6f624b2292643723f543352ef376fce55" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cpmbasic">
+		<description>CP/M 2.27 with MBASIC and GBASIC</description>
+		<year>1982</year>
+		<publisher>Monroe</publisher>
+		<info name="usage" value="Requires boot PROM R3.00C or R2.00C (-bios r300c)" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="basic.img" size="327680" crc="a03ff62d" sha1="48b1f57ffe89bc0a54be5b7b98316343980ae03e" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="dmscpa371">
+		<description>Client Programmed Accounting 3.71</description>
+		<year>1981</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="usage" value="Start a CP/M system diskette in drive A, then use drive B" />
+		<part name="flop1" interface="floppy_5_25">
+			<feature name="part_id" value="Master accounting" />
+			<dataarea name="flop" size="327680">
+				<rom name="dms_client_programmed_master_accounting_3.71.img" size="327680" crc="7b53d666" sha1="e30160714e0cd2850ae79b9213f4f4aacf648b59" />
+			</dataarea>
+		</part>
+		<part name="flop2" interface="floppy_5_25">
+			<feature name="part_id" value="Payroll auxiliary" />
+			<dataarea name="flop" size="327680">
+				<rom name="dms_client_programmed_accounting_payroll_auxiliery_3.71.img" size="327680" crc="a391b7f1" sha1="924819371f5451182362f0e737371d25f61d44ef" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="dmscpa38" supported="no">
+		<description>Client Programmed Accounting 3.8</description>
+		<year>1981</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<notes>The master accounting diskette is missing</notes>
+		<part name="flop1" interface="floppy_5_25">
+			<feature name="part_id" value="Payroll" />
+			<dataarea name="flop" size="327680">
+				<rom name="dms_client_programmed_accounting_payroll_v3.8.img" size="327680" crc="d8c4880e" sha1="d8374062fc59d25379eda526ccf4444203bf8516" />
+			</dataarea>
+		</part>
+		<part name="flop2" interface="floppy_5_25">
+			<feature name="part_id" value="Data" />
+			<dataarea name="flop" size="327680">
+				<rom name="dms_client_programmed_accounting_data_v3.8.img" size="327680" crc="32f6e55e" sha1="2c39a949032763c707edd89ad1505b96ff123bb0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="handbok" supported="no">
+		<description>Handböcker administration (manuals administration)</description>
+		<year>198?</year>
+		<publisher>Monroe</publisher>
+		<notes>Data diskette, the program that uses it is not known</notes>
+		<info name="language" value="Swedish" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="monroe_handbocker_administration.img" size="327680" crc="6b19a21b" sha1="f77ea75abb068379294258268794485d55b807bb" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="kassareg" supported="partial">
+		<description>Kassaregister (cash register)</description>
+		<year>198?</year>
+		<publisher>SP DATAkonsult</publisher>
+		<notes>The programs look for each other in a directory named KASSA, which is not on the diskette. GOMORRON, RUTINVAL, VARUSPEC and SORT start one by one, LISTSORT and BOKF stop with a name error</notes>
+		<info name="language" value="Swedish" />
+		<info name="usage" value="BASIC programs without operating system: start OS8 from drive 0, then OPEN FPY1:, BASIC,,8000 and RUN KASS:GOMORRON" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="kassaregister.img" size="327680" crc="ce6dd7cc" sha1="6b28f03622e495f5ca8bc8488c70449170b72546" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="lager">
+		<description>Lager (inventory, with MS8 R3-15)</description>
+		<year>198?</year>
+		<publisher>Monroe</publisher>
+		<info name="language" value="Swedish" />
+		<info name="usage" value="Answer FPY0 to &quot;System device?&quot;" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="lager.img" size="327680" crc="467727c4" sha1="5cdd52c98bc0578fb22eff9342ad8ae8af8a4ac5" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="loner">
+		<description>Löner (payroll)</description>
+		<year>198?</year>
+		<publisher>Monroe</publisher>
+		<info name="language" value="Swedish" />
+		<part name="flop1" interface="floppy_5_25">
+			<feature name="part_id" value="Programs" />
+			<dataarea name="flop" size="327680">
+				<rom name="loner.img" size="327680" crc="290cc009" sha1="1fe0a2a30e32ac2b3e3c8414c58040e917ae7a1f" />
+			</dataarea>
+		</part>
+		<part name="flop2" interface="floppy_5_25">
+			<feature name="part_id" value="Data, with MS8 R3-15" />
+			<dataarea name="flop" size="327680">
+				<rom name="loner_data.img" size="327680" crc="e7b42270" sha1="bcb9cc5f63865b3d4785a7e754c74212dd12b56b" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="ms10os1">
+		<description>OS8 system diskette OS1 (MS10 R1-00, MCA 200)</description>
+		<year>1983</year>
+		<publisher>Monroe</publisher>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="monr_os1.img" size="327680" crc="59bc46d5" sha1="62a6509b138e15e150522eebc216da3189a2c6b8" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="ms10os2" cloneof="ms10os1">
+		<description>OS8 system diskette OS2 (MS10 R1-00, MCA 200)</description>
+		<year>1983</year>
+		<publisher>Monroe</publisher>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="monr_os2.img" size="327680" crc="93f5f78c" sha1="b83a5a36a2b7cc45cc2d3a3a06f6667c9b86c1e9" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="ms8">
+		<description>OS8 system diskette (MS8 R3-15)</description>
+		<year>1982</year>
+		<publisher>Monroe</publisher>
+		<info name="usage" value="Answer FPY0 to &quot;System device?&quot;" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="monr_os8r315.img" size="327680" crc="a76cd4be" sha1="e3902e208507f146d83117d149443d4b4db09db1" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="ms9">
+		<description>OS9 system diskette (MS9 R1-10, CMCALC)</description>
+		<year>1983</year>
+		<publisher>Monroe</publisher>
+		<info name="usage" value="With 256K answer FPY0 to &quot;System device?&quot;" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="monr_os9m.img" size="327680" crc="c5d134ea" sha1="5f9835d89afe0ef5dc20547e873a4ce82c257824" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="orderfakt">
+		<description>Order/Fakturering (order entry and invoicing, with MS8 R3-15)</description>
+		<year>198?</year>
+		<publisher>Monroe</publisher>
+		<info name="language" value="Swedish" />
+		<info name="usage" value="Answer FPY0 to &quot;System device?&quot;" />
+		<part name="flop1" interface="floppy_5_25">
+			<feature name="part_id" value="Programs" />
+			<dataarea name="flop" size="327680">
+				<rom name="order_fakt.img" size="327680" crc="b74c782a" sha1="79be162809522b3c71c243f61db9855c32a8562e" />
+			</dataarea>
+		</part>
+		<part name="flop2" interface="floppy_5_25">
+			<feature name="part_id" value="Data, shared with Lager" />
+			<dataarea name="flop" size="327680">
+				<rom name="dataskiva_lager.img" size="327680" crc="e045fe40" sha1="fa57f741f8c0a770cfeb11909a44cef843b5ecfd" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="payroll2">
+		<description>Payroll Serie II</description>
+		<year>198?</year>
+		<publisher>&lt;unknown&gt;</publisher>
+		<info name="usage" value="Start a CP/M system diskette in drive A, then use drive B" />
+		<part name="flop1" interface="floppy_5_25">
+			<feature name="part_id" value="Program 1" />
+			<dataarea name="flop" size="327680">
+				<rom name="payroll_serie_ii_prgm_1.img" size="327680" crc="389542de" sha1="30f1a805b1f0db7ffd120542ad7cbedb2a231086" />
+			</dataarea>
+		</part>
+		<part name="flop2" interface="floppy_5_25">
+			<feature name="part_id" value="Program 2" />
+			<dataarea name="flop" size="327680">
+				<rom name="payroll_serie_ii_prgm_2.img" size="327680" crc="81930b84" sha1="b14946b980e4decec99a8afb409bc5b3725e6809" />
+			</dataarea>
+		</part>
+		<part name="flop3" interface="floppy_5_25">
+			<feature name="part_id" value="Program 3" />
+			<dataarea name="flop" size="327680">
+				<rom name="payroll_serie_ii_prgm_3.img" size="327680" crc="06d4c5ea" sha1="ba64195e151aa407d894dc7fc379c2debb61e7cc" />
+			</dataarea>
+		</part>
+		<part name="flop4" interface="floppy_5_25">
+			<feature name="part_id" value="Program 4" />
+			<dataarea name="flop" size="327680">
+				<rom name="payroll_serie_ii_prgm_4.img" size="327680" crc="aadefe0d" sha1="02a94760e4585648846a307872e1f1fa00f41b06" />
+			</dataarea>
+		</part>
+		<part name="flop5" interface="floppy_5_25">
+			<feature name="part_id" value="Data" />
+			<dataarea name="flop" size="327680">
+				<rom name="payroll_serie_ii_data.img" size="327680" crc="d0c81119" sha1="dc9e08fd35a75eb3224854f28fdbba5b1bea0813" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="reskontra">
+		<description>Kundreskontra (accounts receivable, with MS8 R3-15)</description>
+		<year>198?</year>
+		<publisher>Monroe</publisher>
+		<info name="language" value="Swedish" />
+		<info name="usage" value="Answer FPY0 to &quot;System device?&quot;" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="reskontra.img" size="327680" crc="c908008d" sha1="0fe9cc555d7bc872feba6fb66c7aa5cbad065647" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="supercalc" supported="partial">
+		<description>SuperCalc 1.12 (OS9)</description>
+		<year>1982</year>
+		<publisher>Sorcim</publisher>
+		<notes>Does not get past loading from drive 1; works when the files are copied to the OS9 system diskette</notes>
+		<info name="usage" value="Requires OS9 and 256K. Start OS9 from drive 0, then OPEN FPY1: and C:SC" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="supercalc_etc.img" size="327680" crc="f4191874" sha1="dc7c57601bc8798538df38c2654098516484a134" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="wordstar">
+		<description>WordStar 3.30</description>
+		<year>1983</year>
+		<publisher>MicroPro</publisher>
+		<info name="usage" value="Starts CP/M 2.27, requires boot PROM R3.00C (-bios r300c). Type WS" />
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="wordstar.img" size="327680" crc="ea1843d7" sha1="95d80d983466a272caa33cf4ff93e3a0a1633b40" />
+			</dataarea>
+		</part>
+	</software>
+
+</softwarelist>
