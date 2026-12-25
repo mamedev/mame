@@ -32,6 +32,8 @@ SMPC NVRAM contents:
 #include "screen.h"
 #include "coreutil.h"
 
+#include <algorithm>
+
 #define LOG_COMMAND (1U << 1)
 #define LOG_PAD_CMD (1U << 2)
 
@@ -601,16 +603,13 @@ TIMER_CALLBACK_MEMBER(smpc_hle_device::sound_reset)
 
 void smpc_hle_device::resolve_intback()
 {
-	int i;
-
 	m_command_in_progress = false;
 
 	if(m_intback_buf[0] != 0)
 	{
 		m_oreg[0] = ((m_smem[4] & 0x80) | ((!m_NMI_reset & 1) << 6));
 
-		for(i = 0; i < 7; i++)
-			m_oreg[1+i] = m_rtc_data[i];
+		std::copy_n(m_rtc_data, 7, &m_oreg[1]);
 
 		m_oreg[8] = 0; // CTG0 / CTG1?
 
@@ -640,11 +639,9 @@ void smpc_hle_device::resolve_intback()
 		m_oreg[11] = BIT(~m_prev_cdoff, 0) << 6
 					| (1 << 1);
 
-		for(i=0;i<4;i++)
-			m_oreg[12+i] = m_smem[i];
+		std::copy_n(m_smem, 4, &m_oreg[12]);
 
-		for(i=0;i<15;i++)
-			m_oreg[16+i] = 0xff; // undefined
+		std::fill_n(&m_oreg[16], 15, 0xff); // undefined
 
 		m_intback_stage = (m_intback_buf[1] & 8) >> 3; // first peripheral
 		sr_set(0x40 | (m_intback_stage << 5));

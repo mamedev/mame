@@ -75,6 +75,8 @@ TODO (pc9821nr15/pc9821nr166/pc9821nw150):
 #include "bus/pc98_cbus/options.h"
 #include "machine/pci.h"
 
+#include "endianness.h"
+
 // TODO: remove me, cfr. pc9801.cpp; verify that 9801 clocks are correct for 9821 series as well
 #define BASE_CLOCK      XTAL(31'948'800)    // verified for PC-9801RS/FA
 #define MAIN_CLOCK_X1   (BASE_CLOCK / 16)   // 1.9968 MHz
@@ -84,12 +86,12 @@ uint32_t pc9821_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap
 {
 	bitmap.fill(m_palette->pen(0), cliprect);
 
-	if(m_video_ff[DISPLAY_REG] != 0)
+	if (m_video_ff[DISPLAY_REG] != 0)
 	{
 		if (m_ex_video_ff[ANALOG_256_MODE])
 		{
 			rgb_t const *const palette = m_palette->palette()->entry_list_raw();
-			u8 *ext_gvram = (u8 *)m_ext_gvram.target();
+			auto const ext_gvram = util::little_endian_cast<u8 const>(m_ext_gvram.target());
 			int base_y = cliprect.min_y;
 			u32 base_address;
 			u16 pitch;
@@ -111,7 +113,7 @@ uint32_t pc9821_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap
 					// does double buffering at SAD $38fc and $fffc, except when
 					// it goes single on title, drawing on current bank displayed.
 					u32 address = (((base_address << 1) + (rel_y) * (pitch << pitch_shift) + (x >> 3)) & 0xffff) << 3;
-					for(int xi = 0; xi < 8; xi ++)
+					for (int xi = 0; xi < 8; xi ++)
 					{
 						int res_x = x + xi;
 						int res_y = y;
@@ -135,12 +137,12 @@ uint32_t pc9821_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap
 #if 0
 UPD7220_DISPLAY_PIXELS_MEMBER( pc9821_state::pegc_display_pixels )
 {
-	if(m_ex_video_ff[ANALOG_256_MODE])
+	if (m_ex_video_ff[ANALOG_256_MODE])
 	{
 		rgb_t const *const palette = m_palette->palette()->entry_list_raw();
-		u16 *ext_gvram = (u16 *)m_ext_gvram.target();
+		auto const ext_gvram = util::little_endian_cast<u16 const>(m_ext_gvram.target());
 
-		for(int xi=0;xi<8;xi+=2)
+		for (int xi = 0; xi < 8; xi += 2)
 		{
 			int res_x = (x >> 1) + xi;
 			int res_y = y;
@@ -158,7 +160,7 @@ UPD7220_DISPLAY_PIXELS_MEMBER( pc9821_state::pegc_display_pixels )
 
 void pc9821_state::pc9821_egc_w(offs_t offset, u16 data, u16 mem_mask)
 {
-	if(!m_ex_video_ff[2])
+	if (!m_ex_video_ff[2])
 		return;
 
 	egc_w(offset, data, mem_mask);
@@ -166,13 +168,13 @@ void pc9821_state::pc9821_egc_w(offs_t offset, u16 data, u16 mem_mask)
 
 void pc9821_state::pc9821_video_ff_w(offs_t offset, uint8_t data)
 {
-	if(offset == 1)
+	if (offset == 1)
 	{
-		if(((data & 0xfe) == 4) && !m_ex_video_ff[3]) // TODO: many other settings are protected
+		if (((data & 0xfe) == 4) && !m_ex_video_ff[3]) // TODO: many other settings are protected
 			return;
 		m_ex_video_ff[(data & 0xfe) >> 1] = data & 1;
 
-		if((data & 0xfe) == 0x20)
+		if ((data & 0xfe) == 0x20)
 		{
 			if (data & 1)
 				m_pegc_mmio_view.select(0);
@@ -187,14 +189,14 @@ void pc9821_state::pc9821_video_ff_w(offs_t offset, uint8_t data)
 
 uint8_t pc9821_state::pc9821_a0_r(offs_t offset)
 {
-	if((offset & 1) == 0 && offset & 8)
+	if ((offset & 1) == 0 && offset & 8)
 	{
-		if(m_ex_video_ff[ANALOG_256_MODE])
+		if (m_ex_video_ff[ANALOG_256_MODE])
 		{
 			logerror("256 color mode [%02x] R\n",offset);
 			return 0;
 		}
-		else if(m_ex_video_ff[ANALOG_16_MODE]) //16 color mode, readback possible there
+		else if (m_ex_video_ff[ANALOG_16_MODE]) //16 color mode, readback possible there
 		{
 			uint8_t res = 0;
 
@@ -215,7 +217,7 @@ uint8_t pc9821_state::pc9821_a0_r(offs_t offset)
 
 void pc9821_state::pc9821_a0_w(offs_t offset, uint8_t data)
 {
-	if((offset & 1) == 0 && offset & 8 && m_ex_video_ff[ANALOG_256_MODE])
+	if ((offset & 1) == 0 && offset & 8 && m_ex_video_ff[ANALOG_256_MODE])
 	{
 		switch(offset)
 		{
@@ -239,7 +241,7 @@ void pc9821_state::pc9821_a0_w(offs_t offset, uint8_t data)
 
 uint8_t pc9821_state::window_bank_r(offs_t offset)
 {
-	if(offset == 1)
+	if (offset == 1)
 		return m_pc9821_window_bank & 0xfe;
 
 	return 0xff;
@@ -247,7 +249,7 @@ uint8_t pc9821_state::window_bank_r(offs_t offset)
 
 void pc9821_state::window_bank_w(offs_t offset, uint8_t data)
 {
-	if(offset == 1)
+	if (offset == 1)
 		m_pc9821_window_bank = data & 0xfe;
 	else
 		logerror("PC-9821 $f0000 window bank %02x\n",data);
@@ -297,7 +299,7 @@ uint8_t pc9821_state::ext2_video_ff_r()
 //      case 0x1e: unknown (i/o 0x6a -> 0x80 or 0x46?)
 //      case 0x1f: unknown (i/o 0x6a -> 0x08)
 		default:
-			if(m_ext2_ff < 0x20)
+			if (m_ext2_ff < 0x20)
 				popmessage("PC-9821: read ext2 f/f with value %02x",m_ext2_ff);
 			break;
 	}
@@ -316,19 +318,19 @@ void pc9821_state::ext2_video_ff_w(uint8_t data)
 // (it's seemingly the official NEC naming)
 uint16_t pc9821_state::pc9821_grcg_gvram_r(offs_t offset, uint16_t mem_mask)
 {
-	if(m_ex_video_ff[ANALOG_256_MODE])
+	if (m_ex_video_ff[ANALOG_256_MODE])
 	{
 		int bank_idx = offset >> 14;
 		if (bank_idx > 1)
 			return 0xffff;
 
-		u8 *ext_gvram = (u8 *)m_ext_gvram.target();
+		auto const ext_gvram = util::little_endian_cast<u8 const>(m_ext_gvram.target());
 
-		if(m_pegc.packed_mode)
+		if (m_pegc.packed_mode)
 		{
 			// Packed Mode Read
 			//logerror("Packed Mode R Used\n");
-			u16 *ext_gvram16 = (u16 *)m_ext_gvram.target();
+			auto const ext_gvram16 = util::little_endian_cast<u16 const>(m_ext_gvram.target());
 			return ext_gvram16[(m_pegc.bank[bank_idx] * 0x4000) + (offset & 0x3fff)];
 		}
 		else
@@ -344,23 +346,23 @@ uint16_t pc9821_state::pc9821_grcg_gvram_r(offs_t offset, uint16_t mem_mask)
 			bool shift_dir = BIT(rop, 9);
 			bool pat_update = BIT(rop, 13);
 
-			for(int i = 0; i < 16; i++)
+			for (int i = 0; i < 16; i++)
 			{
 				u32 tmp = (shift_dir ? (addr + 15 - i) : (addr + i)) & 0x7ffff;
 				u8 pixel_data = ext_gvram[tmp];
 
-				if(!((pixel_data ^ pal1) & ~plane_mask))
+				if (!((pixel_data ^ pal1) & ~plane_mask))
 					ret |= (1 << i);
 
-				if(pat_update && !machine().side_effects_disabled())
+				if (pat_update && !machine().side_effects_disabled())
 					m_pegc.pattern[tmp & m_pegc.pattern_mask] = pixel_data;
 			}
 
 			// VRAM to VRAM
-			if(!cpu_data && !machine().side_effects_disabled())
+			if (!cpu_data && !machine().side_effects_disabled())
 			{
 				m_pegc.latch_valid = false;
-				if(m_pegc.remain == 0)
+				if (m_pegc.remain == 0)
 				{
 					m_pegc.remain = ((m_pegc.regs[0x10] | (m_pegc.regs[0x11] << 8)) & 0x0fff) + 1;
 					m_pegc.first_process_w = true;
@@ -371,12 +373,12 @@ uint16_t pc9821_state::pc9821_grcg_gvram_r(offs_t offset, uint16_t mem_mask)
 				u32 src_shift = m_pegc.first_process_r ? (m_pegc.regs[0x12] & 0x1f) : 0;
 				int read_count = m_pegc.first_process_r ? (16 - src_shift) : 16;
 
-				for(int i = 0; i < read_count; i++)
+				for (int i = 0; i < read_count; i++)
 				{
 					u32 tmp = (shift_dir ? (addr + 15 - src_shift - i) : (addr + src_shift + i)) & 0x7ffff;
 					u8 pixel_data = ext_gvram[tmp];
 
-					if(m_pegc.shift_cnt < std::size(m_pegc.shift_buffer))
+					if (m_pegc.shift_cnt < std::size(m_pegc.shift_buffer))
 						m_pegc.shift_buffer[m_pegc.shift_cnt++] = pixel_data;
 				}
 				m_pegc.first_process_r = false;
@@ -396,13 +398,13 @@ void pc9821_state::pc9821_grcg_gvram_w(offs_t offset, uint16_t data, uint16_t me
 		int bank_idx = offset >> 14;
 		if (bank_idx > 1) return;
 
-		u8 *ext_gvram = (u8 *)m_ext_gvram.target();
+		auto const ext_gvram = util::little_endian_cast<u8>(m_ext_gvram.target());
 
-		if(m_pegc.packed_mode)
+		if (m_pegc.packed_mode)
 		{
 			// Packed Mode
 			//logerror("Packed Mode W Used\n");
-			u16 *ext_gvram16 = (u16 *)m_ext_gvram.target();
+			auto const ext_gvram16 = util::little_endian_cast<u16>(m_ext_gvram.target());
 			COMBINE_DATA(&ext_gvram16[(m_pegc.bank[bank_idx] * 0x4000) + (offset & 0x3fff)]);
 		}
 		else
@@ -420,7 +422,7 @@ void pc9821_state::pc9821_grcg_gvram_w(offs_t offset, uint16_t data, uint16_t me
 			u8 pal1 = m_pegc.regs[0x14];
 			u8 pal2 = m_pegc.regs[0x18];
 
-			if(m_pegc.remain == 0)
+			if (m_pegc.remain == 0)
 			{
 				m_pegc.remain = ((m_pegc.regs[0x10] | (m_pegc.regs[0x11] << 8)) & 0x0fff) + 1;
 				m_pegc.first_process_w = true;
@@ -431,18 +433,18 @@ void pc9821_state::pc9821_grcg_gvram_w(offs_t offset, uint16_t data, uint16_t me
 			u32 dst_shift = m_pegc.first_process_w ? (m_pegc.regs[0x13] & 0x1f) : 0;
 			u32 addr = (offset * 16);
 
-			if(cpu_data)
+			if (cpu_data)
 			{
 				m_pegc.latch_valid = false;
 				u32 src_shift = m_pegc.first_process_r ? (m_pegc.regs[0x12] & 0x1f) : 0;
 				int push_count = m_pegc.first_process_r ? (16 - src_shift) : 16;
 
-				for(int i = 0; i < push_count; i++)
+				for (int i = 0; i < push_count; i++)
 				{
 					int orig_i = i + src_shift;
 					int bit_idx = ((orig_i / 8) * 8) + (7 - (orig_i % 8));
 
-					if(m_pegc.shift_cnt < sizeof(m_pegc.shift_buffer))
+					if (m_pegc.shift_cnt < sizeof(m_pegc.shift_buffer))
 						m_pegc.shift_buffer[m_pegc.shift_cnt++] = (data & (1 << bit_idx)) ? 0xff : 0x00;
 				}
 				m_pegc.first_process_r = false;
@@ -459,19 +461,19 @@ void pc9821_state::pc9821_grcg_gvram_w(offs_t offset, uint16_t data, uint16_t me
 			}
 
 			// ROP
-			for(int i = 0; i < process_count; i++)
+			for (int i = 0; i < process_count; i++)
 			{
 				u32 tmp = (shift_dir ? (addr + 15 - dst_shift - i) : (addr + dst_shift + i)) & 0x7ffff;
 
 				int p_idx = i + dst_shift;
 				u32 pixel_mask_pos = 1 << ((p_idx / 8) * 8 + (7 - (p_idx & 7)));
 
-				if(pixel_mask & pixel_mask_pos)
+				if (pixel_mask & pixel_mask_pos)
 				{
 					u8 src = m_pegc.shift_buffer[i];
 					u8 dst = ext_gvram[tmp];
 
-					if(ropupdmode)
+					if (ropupdmode)
 					{
 						ext_gvram[tmp] &= plane_mask;
 
@@ -506,7 +508,7 @@ void pc9821_state::pc9821_grcg_gvram_w(offs_t offset, uint16_t data, uint16_t me
 					else
 					{
 						u8 res = 0;
-						for(int j = 0; j < 8; j++)
+						for (int j = 0; j < 8; j++)
 						{
 							if (src & (1 << j)) res |= (~plane_mask | dst) & (1 << j);
 							else                res |= (plane_mask & dst) & (1 << j);
@@ -517,7 +519,7 @@ void pc9821_state::pc9821_grcg_gvram_w(offs_t offset, uint16_t data, uint16_t me
 				m_pegc.remain--;
 			}
 
-			if(m_pegc.remain == 0)
+			if (m_pegc.remain == 0)
 			{
 				m_pegc.latch_valid = (process_count == 16 && m_pegc.shift_cnt == 16);
 				m_pegc.first_process_w = true;
@@ -529,7 +531,7 @@ void pc9821_state::pc9821_grcg_gvram_w(offs_t offset, uint16_t data, uint16_t me
 				m_pegc.first_process_w = false;
 
 				int remaining_shift = m_pegc.shift_cnt - process_count;
-				for(int i = 0; i < remaining_shift; i++)
+				for (int i = 0; i < remaining_shift; i++)
 					m_pegc.shift_buffer[i] = m_pegc.shift_buffer[i + process_count];
 				m_pegc.shift_cnt = remaining_shift;
 			}
@@ -608,17 +610,18 @@ void pc9821_state::pegc_mmio_map(address_map &map)
 			{
 				// Mode 1: 1 palette x 32 pixels
 				int pix_idx = offset;
-				if (pix_idx < 32 && ACCESSING_BITS_0_7) {
+				if (pix_idx < 32 && ACCESSING_BITS_0_7)
 					ret = m_pegc.pattern[pix_idx];
-				}
 				return ret;
 			}
 			else
 			{
 				// Mode 0: 32 pixels x 8 planes
 				int plane = offset;
-				if (plane < 8) {
-					for (int i = 0; i < 32; i++) {
+				if (plane < 8)
+				{
+					for (int i = 0; i < 32; i++)
+					{
 						if (BIT(m_pegc.pattern[i], plane))
 							ret |= (1U << i);
 					}
@@ -634,18 +637,20 @@ void pc9821_state::pegc_mmio_map(address_map &map)
 				// Mode 1: 1 palette x 32 pixels
 				int pix_idx = offset;
 
-				if (pix_idx < 32 && ACCESSING_BITS_0_7) {
+				if (pix_idx < 32 && ACCESSING_BITS_0_7)
 					m_pegc.pattern[pix_idx] = data & 0xff;
-				}
 			}
 			else
 			{
 				m_pegc.pattern_mask = (mem_mask == 0xffffffff) ? 31 : 15;
 				// Mode 0: 32 pixels x 8 planes
 				int plane = offset;
-				if (plane < 8) {
-					for (int i = 0; i < 32; i++) {
-						if (BIT(mem_mask, i)) {
+				if (plane < 8)
+				{
+					for (int i = 0; i < 32; i++)
+					{
+						if (BIT(mem_mask, i))
+						{
 							if (BIT(data, i)) m_pegc.pattern[i] |= (1 << plane);
 							else              m_pegc.pattern[i] &= ~(1 << plane);
 						}
@@ -659,7 +664,7 @@ void pc9821_state::pegc_mmio_map(address_map &map)
 // make sure the latch read doesn't occur mid cycle, 8253 needs this?
 void pc9821_state::pit_latch_delay(offs_t offset, uint8_t data)
 {
-	if((offset == 3) && !(data & 0x30))
+	if ((offset == 3) && !(data & 0x30))
 	{
 		m_pit_delay->adjust(attotime::from_hz(MAIN_CLOCK_X1/2));
 		m_maincpu->spin_until_time(attotime::from_hz(MAIN_CLOCK_X1/2));

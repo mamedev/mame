@@ -21,6 +21,13 @@ Main components:
 - M51516L audio amplifier
 - volume pot
 
+Navigating service mode:
+- Press 1P B to get from RAM/ROM test to menu
+- Hold 1P B to cycle through menu options
+- Press 1P A to select menu option
+- Press 1P B to return to menu from DIP switch, color, beam adjust and character tests
+- Press 1P N to return to menu from sound test
+
 TODO:
 - probably works, but needs testing
 */
@@ -50,7 +57,7 @@ public:
 		m_gfxdecode(*this, "gfxdecode"),
 		m_tileram(*this, "tileram"),
 		m_attrram(*this, "attrram"),
-		m_keys(*this, "KEY%u", 0U)
+		m_keys{ { *this, "KEY%u", 0U }, { *this, "KEY%u", 5U } }
 	{ }
 
 	void mjkyoush(machine_config &config) ATTR_COLD;
@@ -66,7 +73,7 @@ private:
 	required_shared_ptr<uint8_t> m_tileram;
 	required_shared_ptr<uint8_t> m_attrram;
 
-	required_ioport_array<10> m_keys;
+	required_ioport_array<4> m_keys[2];
 
 	tilemap_t *m_tilemap = nullptr;
 
@@ -81,7 +88,7 @@ private:
 	template <uint8_t Player> uint8_t keys_r();
 	void inputs_w(uint8_t data);
 
-	void program_map(address_map &map);
+	void program_map(address_map &map) ATTR_COLD;
 };
 
 
@@ -108,10 +115,12 @@ void mjkyoush_state::palette_init(palette_device &palette) const
 	// only the first half of the PROM is populated
 	for (int i = 0; i < 0x100; i++)
 	{
+		int bit0, bit1, bit2;
+
 		// red component
-		int bit0 = BIT(color_prom[i], 0);
-		int bit1 = BIT(color_prom[i], 1);
-		int bit2 = BIT(color_prom[i], 2);
+		bit0 = BIT(color_prom[i], 0);
+		bit1 = BIT(color_prom[i], 1);
+		bit2 = BIT(color_prom[i], 2);
 		int const r = combine_weights(rweights, bit0, bit1, bit2);
 
 		// green component
@@ -169,7 +178,7 @@ uint8_t mjkyoush_state::keys_r()
 
 	for (int i = 0; i < 4; i++)
 		if (BIT(m_input_select, 3 - i))
-			data &= m_keys[Player * 5 + i]->read();
+			data &= m_keys[Player][i]->read();
 
 	return ~data & 0x3f; // the CPU sees the keys as active high
 }
@@ -203,16 +212,19 @@ void mjkyoush_state::program_map(address_map &map)
 
 
 static INPUT_PORTS_START( mjkyoush )
+	// Not quite a standard mahjong matrix:
+	// * Start is on the second row where Bet would usually be
+	// * Chotto Matte is in the matrix position where Start would usually be
 	PORT_INCLUDE(mahjong_matrix_2p)
 
 	PORT_MODIFY("KEY0")
-	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_PLAYER(1) PORT_NAME("P1 Chotto Matte (Pause)") PORT_CODE(KEYCODE_X) // only works if enabled by DIP switch
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_MAHJONG_FLIP_FLOP ) PORT_PLAYER(1) PORT_NAME("%p Chotto Matte (Pause)") // only works if enabled by DIP switch
 
 	PORT_MODIFY("KEY1")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_START1 )
 
 	PORT_MODIFY("KEY5")
-	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_PLAYER(2) PORT_NAME("P2 Chotto Matte (Pause)") PORT_CODE(KEYCODE_V) // only works if enabled by DIP switch
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_MAHJONG_FLIP_FLOP ) PORT_PLAYER(2) PORT_NAME("%p Chotto Matte (Pause)") // only works if enabled by DIP switch
 
 	PORT_MODIFY("KEY6")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_START2 )
@@ -238,8 +250,8 @@ static INPUT_PORTS_START( mjkyoush )
 	PORT_DIPSETTING(    0x08, DEF_STR( 1C_3C ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( 1C_5C ) )
 	PORT_DIPNAME( 0x20, 0x20, "CPU Speed" )             PORT_DIPLOCATION("SW1:3") // delay between CPU players' turns
-	PORT_DIPSETTING(    0x00, "Fast" )
 	PORT_DIPSETTING(    0x20, DEF_STR( Normal ) )
+	PORT_DIPSETTING(    0x00, "Fast" )
 	PORT_DIPNAME( 0x40, 0x40, "Allow Pause" )           PORT_DIPLOCATION("SW1:2") // Chotto Matte button pauses, Start resumes
 	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
@@ -259,10 +271,10 @@ static INPUT_PORTS_START( mjkyoush )
 	PORT_DIPSETTING(    0x04, "250" )
 	PORT_DIPSETTING(    0x00, "300" )
 	PORT_DIPNAME( 0x30, 0x30, DEF_STR( Difficulty ) )   PORT_DIPLOCATION("SW2:4,3") // how often CPU players are given the tiles they need
-	PORT_DIPSETTING(    0x00, DEF_STR( Hard ) )
-	PORT_DIPSETTING(    0x10, DEF_STR( Normal ) )
-	PORT_DIPSETTING(    0x20, DEF_STR( Easy ) )
 	PORT_DIPSETTING(    0x30, DEF_STR( Easy ) )
+	PORT_DIPSETTING(    0x20, DEF_STR( Easy ) )
+	PORT_DIPSETTING(    0x10, DEF_STR( Normal ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( Hard ) )
 	PORT_SERVICE_DIPLOC(0x40, IP_ACTIVE_LOW, "SW2:2" )  // checked at boot only
 	PORT_DIPUNUSED_DIPLOC(0x80, 0x80, "SW2:1" )
 INPUT_PORTS_END

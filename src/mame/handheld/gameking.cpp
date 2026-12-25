@@ -38,9 +38,8 @@ public:
 		m_palette(*this, "palette")
 	{ }
 
-	void gameking(machine_config &config);
-	void gameking3(machine_config &config);
-	void gameking1(machine_config &config);
+	void gameking3(machine_config &config) ATTR_COLD;
+	void gameking1(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -52,7 +51,8 @@ private:
 	required_device<screen_device> m_screen;
 	optional_device<palette_device> m_palette;
 
-	void gameking_palette(palette_device &palette) const;
+	void gameking(machine_config &config) ATTR_COLD;
+	void gameking_palette(palette_device &palette) const ATTR_COLD;
 	void timer_w(uint8_t data);
 	uint8_t input_r();
 	uint8_t input2_r();
@@ -137,20 +137,21 @@ void gameking_state::gameking_palette(palette_device &palette) const
 
 uint32_t gameking_state::screen_update_gameking(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
-	address_space *maincpu_ram = &m_maincpu->space(AS_PROGRAM);
+	address_space &maincpu_ram = m_maincpu->space(AS_PROGRAM);
 	offs_t lssa = m_maincpu->state_int(st2xxx_device::ST_LSSA);
 	if (lssa < 0x0080)
 		return 0;
 
-	for (int y=31, i=0;i<32;i++,y--)
+	for (int y = 31, i = 0; i < 32; i++, y--)
 	{
-		for (int x=0, j=0;j<48/4;x+=4, j++)
+		auto *const dst = &bitmap.pix(y);
+		for (int x = 0, j = 0; j < 48/4; x += 4, j++)
 		{
-			uint8_t data=maincpu_ram->read_byte(lssa+j+i*12);
-			bitmap.pix(y, x+3)=data&3;
-			bitmap.pix(y, x+2)=(data>>2)&3;
-			bitmap.pix(y, x+1)=(data>>4)&3;
-			bitmap.pix(y, x)=(data>>6)&3;
+			const uint8_t data = maincpu_ram.read_byte(lssa + j + i*12);
+			dst[x + 3] = (data >> 0) & 3;
+			dst[x + 2] = (data >> 2) & 3;
+			dst[x + 1] = (data >> 4) & 3;
+			dst[x + 0] = (data >> 6) & 3;
 		}
 	}
 	return 0;
@@ -167,7 +168,7 @@ static constexpr uint8_t gameking3_intensities[] =
 
 uint32_t gameking_state::screen_update_gameking3(screen_device& screen, bitmap_rgb32 &bitmap, const rectangle& cliprect)
 {
-	address_space* maincpu_ram = &m_maincpu->space(AS_PROGRAM);
+	address_space &maincpu_ram = m_maincpu->space(AS_PROGRAM);
 
 	if (BIT(m_maincpu->state_int(st2xxx_device::ST_LCTR), 7))
 	{
@@ -183,30 +184,34 @@ uint32_t gameking_state::screen_update_gameking3(screen_device& screen, bitmap_r
 	{
 		for (int x = 0, j = 0; j < 40; x += 4, j++)
 		{
-			uint8_t data=maincpu_ram->read_byte(lssa+j+i*40);
+			const uint8_t data = maincpu_ram.read_byte(lssa + j + i*40);
+			const uint8_t c0 = gameking3_intensities[(data >> 0) & 3];
+			const uint8_t c1 = gameking3_intensities[(data >> 2) & 3];
+			const uint8_t c2 = gameking3_intensities[(data >> 4) & 3];
+			const uint8_t c3 = gameking3_intensities[(data >> 6) & 3];
 
 			// apply SPRD-C color filter
 			switch (i % 3)
 			{
 			case 0:
-				bitmap.pix(y, x + 3) = rgb_t(0, gameking3_intensities[data&3], 0);
-				bitmap.pix(y + 1, x + 2) = rgb_t(gameking3_intensities[(data>>2)&3], 0, 0);
-				bitmap.pix(y, x + 1) = rgb_t(0, gameking3_intensities[(data>>4)&3], 0);
-				bitmap.pix(y + 1, x) = rgb_t(gameking3_intensities[(data>>6)&3], 0, 0);
+				bitmap.pix(y + 0, x + 3) = rgb_t(0,  c0, 0);
+				bitmap.pix(y + 1, x + 2) = rgb_t(c1, 0,  0);
+				bitmap.pix(y + 0, x + 1) = rgb_t(0,  c2, 0);
+				bitmap.pix(y + 1, x + 0) = rgb_t(c3, 0,  0);
 				break;
 
 			case 1:
-				bitmap.pix(y, x + 3) = rgb_t(0, 0, gameking3_intensities[data&3]);
-				bitmap.pix(y + 1, x+2) = rgb_t(0, gameking3_intensities[(data>>2)&3], 0);
-				bitmap.pix(y, x + 1) = rgb_t(0, 0, gameking3_intensities[(data>>4)&3]);
-				bitmap.pix(y + 1, x) = rgb_t(0, gameking3_intensities[(data>>6)&3], 0);
+				bitmap.pix(y + 0, x + 3) = rgb_t(0,  0,  c0);
+				bitmap.pix(y + 1, x + 2) = rgb_t(0,  c1, 0);
+				bitmap.pix(y + 0, x + 1) = rgb_t(0,  0,  c2);
+				bitmap.pix(y + 1, x + 0) = rgb_t(0,  c3, 0);
 				break;
 
 			case 2:
-				bitmap.pix(y, x + 3) = rgb_t(gameking3_intensities[data&3], 0, 0);
-				bitmap.pix(y + 1, x+2) = rgb_t(0, 0, gameking3_intensities[(data>>2)&3]);
-				bitmap.pix(y, x + 1) = rgb_t(gameking3_intensities[(data>>4)&3], 0, 0);
-				bitmap.pix(y + 1, x) = rgb_t(0, 0, gameking3_intensities[(data>>6)&3]);
+				bitmap.pix(y + 0, x + 3) = rgb_t(c0, 0,  0);
+				bitmap.pix(y + 1, x + 2) = rgb_t(0,  0,  c1);
+				bitmap.pix(y + 0, x + 1) = rgb_t(c2, 0,  0);
+				bitmap.pix(y + 1, x + 0) = rgb_t(0,  0,  c3);
 				break;
 			}
 		}
@@ -217,16 +222,15 @@ uint32_t gameking_state::screen_update_gameking3(screen_device& screen, bitmap_r
 	{
 		for (int x = y & 1; x < 160; x += 2)
 		{
-			rgb_t l = rgb_t(x == 0 ? 0 : bitmap.pix(y, x - 1));
-			rgb_t r = rgb_t(x == 159 ? 0 : bitmap.pix(y, x + 1));
-			rgb_t u = rgb_t(y == 0 ? 0 : bitmap.pix(y - 1, x));
-			rgb_t d = rgb_t(y == 159 ? 0 : bitmap.pix(y + 1, x));
+			const rgb_t l = rgb_t((x == 0)   ? 0 : bitmap.pix(y, x - 1));
+			const rgb_t r = rgb_t((x == 159) ? 0 : bitmap.pix(y, x + 1));
+			const rgb_t u = rgb_t((y == 0)   ? 0 : bitmap.pix(y - 1, x));
+			const rgb_t d = rgb_t((y == 159) ? 0 : bitmap.pix(y + 1, x));
 
 			bitmap.pix(y, x) = rgb_t(
-				((u.r() + d.r()) * 2 + l.r() + r.r()) / 3,
-				((u.g() + d.g()) * 2 + l.g() + r.g()) / 3,
-				((u.b() + d.b()) * 2 + l.b() + r.b()) / 3
-			);
+					((u.r() + d.r()) * 2 + l.r() + r.r()) / 3,
+					((u.g() + d.g()) * 2 + l.g() + r.g()) / 3,
+					((u.b() + d.b()) * 2 + l.b() + r.b()) / 3);
 		}
 	}
 
@@ -288,23 +292,16 @@ void gameking_state::machine_start()
 void gameking_state::gameking(machine_config &config)
 {
 	// basic machine hardware
-	ST2204(config, m_maincpu, 6000000);
-	m_maincpu->set_addrmap(AS_DATA, &gameking_state::gameking_mem);
+	ST2204(config, m_maincpu, 6'000'000);
 	m_maincpu->in_pa_callback().set(FUNC(gameking_state::input_r));
 	m_maincpu->in_pb_callback().set(FUNC(gameking_state::input2_r));
 	m_maincpu->out_pc_callback().set(FUNC(gameking_state::timer_w)); // wrong
-	m_maincpu->in_pl_callback().set_constant(6); // bios protection endless loop
+	m_maincpu->in_pl_callback().set_constant(6); // BIOS protection endless loop
 	m_maincpu->dac_callback().set("dac", FUNC(dac_byte_interface::write));
 
 	// video hardware
 	SCREEN(config, m_screen).set_lcd();
 	m_screen->set_refresh_hz(60);
-	m_screen->set_size(48, 32);
-	m_screen->set_visarea_full();
-	m_screen->set_screen_update(FUNC(gameking_state::screen_update_gameking));
-	m_screen->set_palette(m_palette);
-
-	PALETTE(config, m_palette, FUNC(gameking_state::gameking_palette), std::size(gameking_pens));
 
 	// sound hardware
 	SPEAKER(config, "speaker").front_center();
@@ -317,14 +314,28 @@ void gameking_state::gameking(machine_config &config)
 void gameking_state::gameking1(machine_config &config)
 {
 	gameking(config);
+
+	// basic machine hardware
+	m_maincpu->set_addrmap(AS_DATA, &gameking_state::gameking_mem);
+
+	// video hardware
+	m_screen->set_size(48, 32);
+	m_screen->set_visarea_full();
+	m_screen->set_screen_update(FUNC(gameking_state::screen_update_gameking));
+	m_screen->set_palette(m_palette);
+
+	PALETTE(config, m_palette, FUNC(gameking_state::gameking_palette), std::size(gameking_pens));
+
+	// cartridge
 	SOFTWARE_LIST(config, "cart_list").set_original("gameking");
 }
 
 void gameking_state::gameking3(machine_config &config)
 {
-	// basic machine hardware
 	gameking(config);
-	m_maincpu->set_clock(8000000);
+
+	// basic machine hardware
+	m_maincpu->set_clock(8'000'000);
 	m_maincpu->set_addrmap(AS_DATA, &gameking_state::gameking3_mem);
 
 	// video hardware
@@ -333,9 +344,6 @@ void gameking_state::gameking3(machine_config &config)
 	m_screen->set_physical_aspect(3, 2);
 	m_screen->set_refresh_hz(39.308176); // ?
 	m_screen->set_screen_update(FUNC(gameking_state::screen_update_gameking3));
-	m_screen->set_no_palette();
-
-	config.device_remove("palette");
 
 	// cartridge
 	SOFTWARE_LIST(config, "cart_list").set_original("gameking");

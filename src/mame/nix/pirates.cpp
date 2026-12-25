@@ -170,11 +170,11 @@ public:
 		m_bg_tileram(*this, "bg_tileram")
 	{ }
 
-	void pirates(machine_config &config);
+	void pirates(machine_config &config) ATTR_COLD;
 
-	void init_pirates();
-	void init_piratesb();
-	void init_genix();
+	void init_pirates() ATTR_COLD;
+	void init_piratesb() ATTR_COLD;
+	void init_genix() ATTR_COLD;
 
 	int prot_r();
 
@@ -232,7 +232,7 @@ private:
 	void decrypt_p();
 	void decrypt_s();
 	void decrypt_oki();
-	void init_common(uint8_t status_store, uint8_t status_keep);
+	void init_common(uint8_t status_store, uint8_t status_keep) ATTR_COLD;
 	void prg_map(address_map &map) ATTR_COLD;
 };
 
