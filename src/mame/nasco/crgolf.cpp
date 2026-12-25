@@ -80,7 +80,7 @@
 
 DASM Notes:
 - The main CPU doesn't read any input directly: at boot the sound CPU uploads
-  its RAM ($8000-$8153) to main RAM at $6000 through the sound
+  its battery backed RAM ($8000-$8153) to main RAM at $6000 through the sound
   latches (command $92 + address + length + data, $91 escapes the $90-$9f
   values, $98 sends DSW2, $94 ends the transfer and sets $63fe).
   Inputs are then sent the same way whenever they change.
@@ -92,14 +92,13 @@ DASM Notes:
   banking, screen enable/disable etc. It doesn't seem worth of a driver split;
 - Mainlatch Q0-Q3 select one of 16 palette banks, which matches the
   256 entries PROMs. Q6/Q7 (screen enable) are active high, unlike crgolf.
+- The ADPCM address and length counters are made of TTLs (4x 74LS193,
+  74HC4040, 74LS157) next to the MSM5205. The sound CPU writes the length to
+  port $18, the start address / 256 to port $14 and then starts playback with
+  port $1c. Counting down until the upper nibble of the length is 0 is
+  inferred from where the samples end in the ROMs, not from schematics.
 
 TODO (mastrglf):
-- dump the palette PROMs;
-- MSM5205 hook-up: the sound CPU writes the two bytes of each entry of the
-  table at $0dab to ports $18 and $14, then 0 to $1c, and polls port $04 bit 4
-  as busy flag. Unlike crgolfhi, the second byte isn't a linear offset.
-  $7000-$7fff and $ba00-$bfff of the ADPCM ROMs are leftovers identical to
-  crgolfhi samples, so they're probably unused;
 - verify DIP switches and inputs against a manual.
 
 ***************************************************************************/
@@ -109,6 +108,7 @@ TODO (mastrglf):
 #include "cpu/z80/z80.h"
 #include "machine/74259.h"
 #include "machine/gen_latch.h"
+#include "machine/nvram.h"
 #include "sound/ay8910.h"
 #include "sound/msm5205.h"
 
@@ -191,13 +191,13 @@ protected:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
 
-private:
 	// memory pointers
 	required_region_ptr<uint8_t> m_adpcm_rom;
 
 	// devices
 	required_device<msm5205_device> m_msm;
 
+private:
 	// misc
 	uint16_t m_sample_offset = 0U;
 	uint8_t m_sample_count = 0U;
@@ -220,16 +220,25 @@ public:
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
 
 private:
 	required_ioport_array<6> m_inputs;
 
 	uint8_t m_input_select = 0xff;
+	uint32_t m_adpcm_offset = 0;
+	uint8_t m_adpcm_length = 0;
+	bool m_adpcm_playing = false;
 
 	void rom_bank_w(uint8_t data);
 	uint8_t input_r();
 	void output_w(uint8_t data);
 	uint8_t prot_rst28_r();
+	uint8_t adpcm_status_r();
+	void adpcm_offset_w(uint8_t data);
+	void adpcm_length_w(uint8_t data);
+	void adpcm_start_w(uint8_t data);
+	void adpcm_vck_w(int state);
 	void palette(palette_device &palette) const ATTR_COLD;
 	void main_io_map(address_map &map) ATTR_COLD;
 	void main_prg_map(address_map &map) ATTR_COLD;
@@ -276,9 +285,22 @@ void crgolf_state::palette(palette_device &palette) const
 
 void mastrglf_state::palette(palette_device &palette) const
 {
-	// TODO: PROMs not dumped, use a placeholder
+	uint8_t const *const prom = memregion("proms")->base();
+
+	// 4 bits per component, each through 1K, 470, 220 and 100 Ohm resistors
+	auto const weight =
+			[] (uint8_t data) -> uint8_t
+			{
+				return 0x0e * BIT(data, 0) + 0x1f * BIT(data, 1) + 0x43 * BIT(data, 2) + 0x8f * BIT(data, 3);
+			};
+
 	for (int i = 0; i < palette.entries(); i++)
-		palette.set_pen_color(i, pal1bit(BIT(i, 0)), pal1bit(BIT(i, 1)), pal1bit(BIT(i, 2)));
+	{
+		// the two lower bitplanes are swapped compared to crgolf (verified against photos of a PCB running)
+		uint8_t const addr = bitswap<8>(i, 7, 6, 5, 4, 3, 2, 0, 1);
+
+		palette.set_pen_color(i, weight(prom[addr]), weight(prom[addr | 0x100]), weight(prom[addr | 0x200]));
+	}
 }
 
 /*************************************
@@ -402,6 +424,9 @@ void mastrglf_state::machine_start()
 	crgolfhi_state::machine_start();
 
 	save_item(NAME(m_input_select));
+	save_item(NAME(m_adpcm_offset));
+	save_item(NAME(m_adpcm_length));
+	save_item(NAME(m_adpcm_playing));
 }
 
 void crgolf_state::machine_reset()
@@ -415,6 +440,14 @@ void crgolfhi_state::machine_reset()
 
 	m_sample_offset = 0;
 	m_sample_count = 0;
+}
+
+void mastrglf_state::machine_reset()
+{
+	crgolfhi_state::machine_reset();
+
+	m_adpcm_playing = false;
+	m_msm->reset_w(1);
 }
 
 
@@ -510,6 +543,10 @@ uint8_t mastrglf_state::prot_rst28_r()
 
 void crgolfhi_state::vck_callback(int state)
 {
+	// data is captured shortly after the falling edge of VCK
+	if (state)
+		return;
+
 	// only play back if we have data remaining
 	if (m_sample_count != 0xff)
 	{
@@ -556,6 +593,62 @@ void crgolfhi_state::sample_w(offs_t offset, uint8_t data)
 			m_msm->reset_w(0);
 			break;
 	}
+}
+
+
+/*************************************
+ *
+ *  Master's Golf ADPCM player
+ *
+ *************************************/
+
+void mastrglf_state::adpcm_vck_w(int state)
+{
+	// data is captured shortly after the falling edge of VCK
+	if (state || !m_adpcm_playing)
+		return;
+
+	uint8_t const data = m_adpcm_rom[m_adpcm_offset >> 1];
+
+	m_msm->data_w(BIT(m_adpcm_offset, 0) ? (data & 0x0f) : (data >> 4));
+	m_adpcm_offset = (m_adpcm_offset + 1) & 0x1ffff;
+
+	// the length is decremented every 256 bytes, playback stops when its upper nibble is 0
+	if (!(m_adpcm_offset & 0x1ff))
+	{
+		m_adpcm_length--;
+
+		if (!(m_adpcm_length & 0xf0))
+		{
+			m_adpcm_playing = false;
+			m_msm->reset_w(1);
+		}
+	}
+}
+
+
+uint8_t mastrglf_state::adpcm_status_r()
+{
+	return m_adpcm_playing ? 0x10 : 0x00;
+}
+
+
+void mastrglf_state::adpcm_offset_w(uint8_t data)
+{
+	m_adpcm_offset = data << 9;
+}
+
+
+void mastrglf_state::adpcm_length_w(uint8_t data)
+{
+	m_adpcm_length = data;
+}
+
+
+void mastrglf_state::adpcm_start_w(uint8_t data)
+{
+	m_adpcm_playing = true;
+	m_msm->reset_w(0);
 }
 
 
@@ -651,7 +744,7 @@ void mastrglf_state::sound_prg_map(address_map &map)
 {
 	map(0x0000, 0x7fff).rom();
 	map(0x0028, 0x0028).r(FUNC(mastrglf_state::prot_rst28_r));
-	map(0x8000, 0x87ff).ram();
+	map(0x8000, 0x87ff).ram().share("nvram"); // HM6116LP-3 with NiCd battery
 }
 
 
@@ -660,16 +753,16 @@ void mastrglf_state::sound_io_map(address_map &map)
 	map.global_mask(0xff);
 	map(0x00, 0x00).rw(FUNC(mastrglf_state::analog_input_r), FUNC(mastrglf_state::output_w));
 	map(0x02, 0x02).r(FUNC(mastrglf_state::input_r));
-	map(0x04, 0x04).nopr(); // TODO: bit 4 is the ADPCM busy flag
+	map(0x04, 0x04).r(FUNC(mastrglf_state::adpcm_status_r));
 	map(0x05, 0x05).portr("DSW1");
 	map(0x06, 0x06).r("soundlatch1", FUNC(generic_latch_8_device::read));
 	map(0x07, 0x07).portr("DSW2");
 	map(0x08, 0x08).w("soundlatch2", FUNC(generic_latch_8_device::write));
 	map(0x0c, 0x0c).nopw(); // TODO: only written once at boot (0)
 	map(0x10, 0x11).w("aysnd", FUNC(ay8910_device::address_data_w));
-	map(0x14, 0x14).nopw(); // TODO: ADPCM
-	map(0x18, 0x18).nopw(); // TODO: ADPCM
-	map(0x1c, 0x1c).nopw(); // TODO: ADPCM start
+	map(0x14, 0x14).w(FUNC(mastrglf_state::adpcm_offset_w));
+	map(0x18, 0x18).w(FUNC(mastrglf_state::adpcm_length_w));
+	map(0x1c, 0x1c).w(FUNC(mastrglf_state::adpcm_start_w));
 }
 
 
@@ -856,7 +949,9 @@ static INPUT_PORTS_START(mastrglf)
 	PORT_DIPUNKNOWN_DIPLOC( 0x04, 0x04, "DSW2:3" )
 	PORT_DIPUNKNOWN_DIPLOC( 0x08, 0x08, "DSW2:4" )
 	PORT_DIPUNKNOWN_DIPLOC( 0x10, 0x10, "DSW2:5" )
-	PORT_DIPUNKNOWN_DIPLOC( 0x20, 0x20, "DSW2:6" ) // forces the sound CPU RAM initialization at boot
+	PORT_DIPNAME( 0x20, 0x20, "Clear High Scores" ) PORT_DIPLOCATION("DSW2:6") // reinitializes the NVRAM at boot
+	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 	PORT_DIPUNKNOWN_DIPLOC( 0x40, 0x40, "DSW2:7" )
 	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "DSW2:8" ) // same as the service switch
 
@@ -922,7 +1017,7 @@ void crgolfhi_state::crgolfhi(machine_config &config)
 	m_audiocpu->set_addrmap(AS_PROGRAM, &crgolfhi_state::sound_map);
 
 	MSM5205(config, m_msm, 384000);
-	m_msm->vck_legacy_callback().set(FUNC(crgolfhi_state::vck_callback));
+	m_msm->vck_callback().set(FUNC(crgolfhi_state::vck_callback));
 	m_msm->set_prescaler_selector(msm5205_device::S64_4B);
 	m_msm->add_route(ALL_OUTPUTS, "mono", 1.0);
 }
@@ -940,6 +1035,8 @@ void mastrglf_state::mastrglf(machine_config &config)
 	m_audiocpu->set_addrmap(AS_IO, &mastrglf_state::sound_io_map);
 	m_audiocpu->set_vblank_int("screen", FUNC(mastrglf_state::irq0_line_hold));
 
+	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
+
 	ls259_device &mainlatch(*subdevice<ls259_device>("mainlatch"));
 	mainlatch.q_out_cb<0>().set(FUNC(mastrglf_state::palette_bank_w<0>));
 	mainlatch.q_out_cb<1>().set(FUNC(mastrglf_state::palette_bank_w<1>));
@@ -949,6 +1046,8 @@ void mastrglf_state::mastrglf(machine_config &config)
 	mainlatch.q_out_cb<7>().set(FUNC(mastrglf_state::screen_enable_w<0>)).invert();
 
 	PALETTE(config.replace(), m_palette, FUNC(mastrglf_state::palette), 0x100);
+
+	m_msm->vck_callback().set(FUNC(mastrglf_state::adpcm_vck_w));
 }
 
 
@@ -1157,13 +1256,16 @@ ROM_START( mastrglf )
 	ROM_LOAD( "epoxy.bin", 0x0000, 0x4000, NO_DUMP )
 
 	ROM_REGION( 0x10000, "adpcm", 0 ) // MSM5205 samples
-	ROM_LOAD( "m-gf_a8.15a.27256",  0x00000, 0x08000, CRC(9ea9183b) SHA1(55f54575cd662b6194f69532baa25c9b2272760f) )
-	ROM_LOAD( "m-gf_a9.16a.27256",  0x08000, 0x08000, CRC(61ab715f) SHA1(6b9cccaa83a9a9e44a46bae796e2f9eaa9f9c951) )
+	ROM_LOAD( "m-gf_a9.16a.27256",  0x00000, 0x08000, CRC(61ab715f) SHA1(6b9cccaa83a9a9e44a46bae796e2f9eaa9f9c951) )
+	ROM_LOAD( "m-gf_a8.15a.27256",  0x08000, 0x08000, CRC(9ea9183b) SHA1(55f54575cd662b6194f69532baa25c9b2272760f) )
 
 	ROM_REGION( 0x0300,  "proms", 0 )
-	ROM_LOAD( "tbp24s10n.1", 0x0000, 0x0100, NO_DUMP )
-	ROM_LOAD( "tbp24s10n.2", 0x0100, 0x0100, NO_DUMP )
-	ROM_LOAD( "tbp24s10n.3", 0x0200, 0x0100, NO_DUMP )
+	ROM_LOAD( "tbp24s10n.13c", 0x0000, 0x0100, CRC(e6148b40) SHA1(b2dfd4bcb5a27e9946a0863dda4971a0d66c461e) ) // red component
+	ROM_LOAD( "tbp24s10n.15c", 0x0100, 0x0100, CRC(d188e004) SHA1(6ac752efb047625c58f80819ccaef3455abec31e) ) // green component
+	ROM_LOAD( "tbp24s10n.14c", 0x0200, 0x0100, CRC(f5841107) SHA1(b6483b6b338549f9fb69bcbd3f440920a348dbd5) ) // blue component
+
+	ROM_REGION( 0x0040, "plds", 0 )
+	ROM_LOAD( "pal12l10.3d", 0x0000, 0x0040, NO_DUMP )
 ROM_END
 
 } // anonymous namespace
@@ -1182,4 +1284,4 @@ GAME( 1984, crgolfc,  crgolf, crgolf,   crgolfb,  crgolf_state,   empty_init, RO
 GAME( 1984, crgolfbt, crgolf, crgolf,   crgolfb,  crgolf_state,   empty_init, ROT0, "bootleg",     "Champion Golf (bootleg)",   MACHINE_SUPPORTS_SAVE )
 GAME( 1985, crgolfhi, 0,      crgolfhi, crgolfa,  crgolfhi_state, empty_init, ROT0, "Nasco Japan", "Crowns Golf in Hawaii",     MACHINE_SUPPORTS_SAVE )
 
-GAME( 1985, mastrglf, 0,      mastrglf, mastrglf, mastrglf_state, empty_init, ROT0, "Nasco",       "Master's Golf",             MACHINE_NOT_WORKING | MACHINE_WRONG_COLORS | MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // undumped PROMs, ADPCM not hooked up, protection simulated
+GAME( 1985, mastrglf, 0,      mastrglf, mastrglf, mastrglf_state, empty_init, ROT0, "Nasco",       "Master's Golf",             MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // protection simulated
