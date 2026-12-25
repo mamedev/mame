@@ -76,6 +76,7 @@ class igc_lightpen_device : public device_t, public device_igc_lightpen_interfac
 public:
 	igc_lightpen_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
 
+	// device_igc_lightpen_interface implementation
 	virtual u8 data_r() override;
 
 protected:
@@ -105,7 +106,7 @@ private:
 INPUT_PORTS_START( igc_lightpen )
 	PORT_START("SWITCH")
 	PORT_BIT( 0x7f, IP_ACTIVE_LOW, IPT_UNUSED )
-	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_NAME("Light Pen Switch")
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_NAME("%p Light Pen Switch")
 
 	PORT_START("X")
 	PORT_BIT( 0xff, 0x80, IPT_LIGHTGUN_X ) PORT_CROSSHAIR(X, 1.0, 0.0, 0) PORT_SENSITIVITY(50) PORT_KEYDELTA(10)
