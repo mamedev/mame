@@ -48,6 +48,10 @@
 //  TYPE DEFINITIONS
 //**************************************************************************
 
+// device type definition
+DECLARE_DEVICE_TYPE(UPD7220, upd7220_device)
+DECLARE_DEVICE_TYPE(UPD7220A, upd7220a_device)
+
 
 // ======================> upd7220_device
 
@@ -246,15 +250,10 @@ public:
 		set_screen(std::forward<T>(screen_tag));
 	}
 
-protected:
-	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
+	static auto parent_rom_device_type() { return &UPD7220; }
 
+protected:
 	virtual int translate_command(uint8_t data) override;
 };
-
-
-// device type definition
-DECLARE_DEVICE_TYPE(UPD7220, upd7220_device)
-DECLARE_DEVICE_TYPE(UPD7220A, upd7220a_device)
 
 #endif // MAME_VIDEO_UPD7220_H
