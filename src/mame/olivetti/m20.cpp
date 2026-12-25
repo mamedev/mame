@@ -84,7 +84,7 @@ public:
 	}
 
 	void m20(machine_config &config);
-	ioport_value floppy_type_r() { return m_floppy_type; }
+	ioport_value floppy_type_r() { return m_floppy_qd ? 3 : 2; }
 
 private:
 	required_device<z8001_device> m_maincpu;
@@ -96,7 +96,7 @@ private:
 	required_device<fd1797_device> m_fd1797;
 	required_device_array<floppy_connector, 2> m_floppy;
 	required_ioport m_floppy_config;
-	ioport_value m_floppy_type = 0;
+	bool m_floppy_qd = false;
 	optional_device<m20_8086_device> m_apb;
 	optional_device<wd1000_device> m_hdc;
 
@@ -736,7 +736,7 @@ void m20_state::machine_start()
 
 	// The installed hardware determines the jumper inputs, even with no disk inserted.
 	floppy_image_device *const drive = drive0 ? drive0 : drive1;
-	m_floppy_type = (drive && drive->type() == FLOPPY_525_QD) ? 3 : 2;
+	m_floppy_qd = drive && drive->type() == FLOPPY_525_QD;
 
 	// Only install WD1000 HD controller I/O if a hard disk image is mounted
 	if (m_hdc)
@@ -755,6 +755,14 @@ void m20_state::machine_start()
 
 void m20_state::machine_reset()
 {
+	// Warn once after the startup screens (PCOS System Programmer's Guide, pp. 4-2 and 14-1).
+	if (m_floppy_qd && (system_bios() == 1) && (std::string_view(system().name) == "m20") && machine().time().is_zero())
+	{
+		static constexpr char warning[] = "M20 BIOS 1.0 does not support 640 KB (5qd) drives. Select BIOS 2.0d or 2.0f.";
+		osd_printf_warning("%s\n", warning);
+		popmessage("%s", warning);
+	}
+
 	uint8_t *ROM = memregion("maincpu")->base();
 	uint8_t *RAM = (uint8_t *)(m_ram->pointer() + 0x4000);
 
