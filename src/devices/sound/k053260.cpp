@@ -97,7 +97,6 @@ k053260_device::k053260_device(const machine_config &mconfig, const char *tag, d
 	, m_stream(nullptr)
 	, m_timer(nullptr)
 	, m_keyon(0)
-	, m_reloaded(0)
 	, m_mode(0)
 	, m_timer_state(0)
 	, m_tim2_count(0)
@@ -118,7 +117,6 @@ void k053260_device::device_start()
 	/* register with the save state system */
 	save_item(NAME(m_portdata));
 	save_item(NAME(m_keyon));
-	save_item(NAME(m_reloaded));
 	save_item(NAME(m_mode));
 	save_item(NAME(m_timer_state));
 	save_item(NAME(m_tim2_count));
@@ -268,9 +266,6 @@ void k053260_device::write(offs_t offset, u8 data)
 	if ((offset >= 0x08) && (offset <= 0x27))
 	{
 		m_voice[(offset - 8) / 8].set_register(offset, data);
-		// voices given a new sample
-		if ((offset & 7) >= 2 && (offset & 7) <= 6)
-			m_reloaded |= 1 << ((offset - 8) / 8);
 		return;
 	}
 
@@ -288,12 +283,6 @@ void k053260_device::write(offs_t offset, u8 data)
 		case 0x28: // key on/off and reverse
 		{
 			u8 rising_edge = data & ~m_keyon;
-
-			// restart idle voices reloaded since the last key on
-			for (int i = 0; i < 4; i++)
-				if (BIT(data & m_keyon & m_reloaded, i) && !m_voice[i].playing())
-					rising_edge |= 1 << i;
-			m_reloaded &= ~rising_edge;
 
 			for (int i = 0; i < 4; i++)
 			{
@@ -315,6 +304,10 @@ void k053260_device::write(offs_t offset, u8 data)
 			{
 				m_voice[i].set_loop(BIT(data, i));
 				m_voice[i].set_kadpcm(BIT(data, i | 4));
+
+				// setting loop restarts a finished voice whose key is still on
+				if (BIT(data & m_keyon, i) && !m_voice[i].playing())
+					m_voice[i].key_on();
 			}
 			break;
 
