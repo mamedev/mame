@@ -993,12 +993,81 @@ int64_t midzeus_renderer::zeus_light_level(uint32_t normal) const
 
 void midzeus_renderer::set_solid_color(mz_poly_extra_data &extra) const
 {
+	// each channel is multiplied by its byte of register 4c. green keeps one more bit than the others
 	uint32_t const color = m_state.m_zeusbase[0x00];
+	uint32_t const scale = m_state.m_zeusbase[0x4c];
 
 	extra.solid = true;
-	extra.solidcolor[0] = BIT(color, 10, 5) << 3;
-	extra.solidcolor[1] = BIT(color, 5, 5) << 3;
-	extra.solidcolor[2] = BIT(color, 0, 5) << 3;
+	extra.solidcolor[0] = ((BIT(color, 10, 5) * BIT(scale, 16, 8)) >> 8) << 4;
+	extra.solidcolor[1] = ((BIT(color, 5, 5) * 2 * BIT(scale, 8, 8)) >> 8) << 3;
+	extra.solidcolor[2] = ((BIT(color, 0, 5) * BIT(scale, 0, 8)) >> 8) << 4;
+}
+
+
+// blend mode, brightness and depth settings; the result says whether the blend mode uses the light level
+bool midzeus_renderer::set_draw_mode(mz_poly_extra_data &extra) const
+{
+	auto const &regs = m_state.m_zeusbase;
+
+	bool lit = false;
+	uint16_t const steps[4] = { uint16_t(regs[0x5c]), uint16_t(regs[0x5c] >> 16), uint16_t(regs[0x5e]), uint16_t(regs[0x5e] >> 16) };
+	do
+	{
+		uint16_t const step = steps[extra.steps];
+		mz_poly_extra_data::blend_step &dest = extra.step[extra.steps];
+		dest.doubled = BIT(step, 14);
+		dest.factor = BIT(step, 8, 5);
+		dest.color = BIT(step, 6, 2);
+		dest.operand = BIT(step, 4, 2);
+		dest.operation = BIT(step, 0, 4);
+		lit = lit || dest.factor == BLEND_LIGHT;
+	} while (BIT(steps[extra.steps++], 15) && extra.steps < 4);
+
+	extra.alpha = regs[0x4e];
+	extra.brightness = BIT(regs[0x04], 0, 2);
+	extra.depth_test_enable = !BIT(regs[0x04], 11);
+	extra.depth_write_enable = BIT(regs[0x04], 9);
+	return lit;
+}
+
+
+// texture or solid color. For quads the control word is in their data, for the screen fill in register 02
+bool midzeus_renderer::set_source(uint32_t ctrl_word, mz_poly_extra_data &extra)
+{
+	auto const &regs = m_state.m_zeusbase;
+
+	if (BIT(ctrl_word, 24) && (ctrl_word & 0x000c0000) != 0x000c0000)
+	{
+		uint32_t const texdata = (regs[0x06] << 16) | (regs[0x00] >> 16);
+
+		extra.textype = BIT(texdata, 16, 2);
+		if (extra.textype != 1 && extra.textype != 2)
+		{
+#if (VERBOSE & LOG_QUAD)
+			m_state.logerror("Unknown texture type: %d\n", extra.textype);
+#endif
+			return false;
+		}
+		extra.texshift = BIT(texdata, 21) ? 0 : BIT(texdata, 20) ? 1 : 2;
+		extra.texwidth = 512 >> BIT(texdata, 22, 3);
+		extra.texbase = ((((texdata >> 10) & 0x3f0000) | (texdata & 0xfffe)) * extra.texwidth) & ~7;
+		// the column wraps at the width of the texture and at the end of the coordinate
+		extra.umask = (BIT(regs[0x06], 16, 8) >> BIT(regs[0x04], 4, 2)) & ((extra.texwidth << extra.texshift) - 1);
+		extra.voffset = ctrl_word & 0xffff;
+		extra.transparent = BIT(ctrl_word, 16);
+
+		if (m_palette_dirty)
+		{
+			std::copy_n(m_state.m_zeus_palette, 256, m_palettes.next().begin());
+			m_palette_dirty = false;
+		}
+		extra.palette = m_palettes.last().data();
+	}
+	else
+	{
+		set_solid_color(extra);
+	}
+	return true;
 }
 
 
@@ -1020,21 +1089,7 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		return;
 
 	mz_poly_extra_data extra;
-	bool lit = false;
-
-	// blend mode
-	uint16_t const steps[4] = { uint16_t(regs[0x5c]), uint16_t(regs[0x5c] >> 16), uint16_t(regs[0x5e]), uint16_t(regs[0x5e] >> 16) };
-	do
-	{
-		uint16_t const step = steps[extra.steps];
-		mz_poly_extra_data::blend_step &dest = extra.step[extra.steps];
-		dest.doubled = BIT(step, 14);
-		dest.factor = BIT(step, 8, 5);
-		dest.color = BIT(step, 6, 2);
-		dest.operand = BIT(step, 4, 2);
-		dest.operation = BIT(step, 0, 4);
-		lit = lit || dest.factor == BLEND_LIGHT;
-	} while (BIT(steps[extra.steps++], 15) && extra.steps < 4);
+	bool const lit = set_draw_mode(extra);
 
 	// texture coordinates have up to three fraction bits; with any, the chip reads between the centers of the texels
 	int const ubits = BIT(regs[0x04], 4, 2);
@@ -1086,49 +1141,15 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 #endif
 	}
 
-	if (BIT(ctrl_word, 24) && (ctrl_word & 0x000c0000) != 0x000c0000)
-	{
-		uint32_t const texdata = (regs[0x06] << 16) | (regs[0x00] >> 16);
-
-		extra.textype = BIT(texdata, 16, 2);
-		if (extra.textype != 1 && extra.textype != 2)
-		{
-#if (VERBOSE & LOG_QUAD)
-			m_state.logerror("Unknown texture type: %d\n", extra.textype);
-#endif
-			return;
-		}
-		extra.texshift = BIT(texdata, 21) ? 0 : BIT(texdata, 20) ? 1 : 2;
-		extra.texwidth = 512 >> BIT(texdata, 22, 3);
-		extra.texbase = ((((texdata >> 10) & 0x3f0000) | (texdata & 0xfffe)) * extra.texwidth) & ~7;
-		// the column wraps at the width of the texture and at the end of the coordinate
-		extra.umask = (BIT(regs[0x06], 16, 8) >> ubits) & ((extra.texwidth << extra.texshift) - 1);
-		extra.voffset = ctrl_word & 0xffff;
-		extra.transparent = BIT(ctrl_word, 16);
-
-		if (m_palette_dirty)
-		{
-			std::copy_n(m_state.m_zeus_palette, 256, m_palettes.next().begin());
-			m_palette_dirty = false;
-		}
-		extra.palette = m_palettes.last().data();
-	}
-	else
-	{
-		set_solid_color(extra);
-	}
-
-	extra.alpha = regs[0x4e];
-	extra.brightness = BIT(regs[0x04], 0, 2);
-	extra.depth_test_enable = !BIT(regs[0x04], 11);
-	extra.depth_write_enable = BIT(regs[0x04], 9);
+	if (!set_source(ctrl_word, extra))
+		return;
 	extra.depth_max = 0x7fff;
 
-	zeus_draw_polygon(vert, ubits, vbits, extra);
+	zeus_draw_polygon(vert, extra);
 }
 
 
-// a solid quad with its corners straight from the registers
+// a quad with its corners straight from the registers
 void midzeus_renderer::zeus_fill_screen()
 {
 	auto const &regs = m_state.m_zeusbase;
@@ -1142,11 +1163,12 @@ void midzeus_renderer::zeus_fill_screen()
 	}
 
 	mz_poly_extra_data extra;
-	set_solid_color(extra);
-	extra.depth_write_enable = true;
+	set_draw_mode(extra);
+	if (!set_source(regs[0x02], extra))
+		return;
 	extra.depth_max = 0xffff;
 
-	zeus_draw_polygon(vert, 0, 0, extra);
+	zeus_draw_polygon(vert, extra);
 }
 
 
@@ -1172,7 +1194,7 @@ void midzeus_renderer::submit(const mz_poly_extra_data &extra, int first, int la
 // Walks down the edges of a quad and draws the rows between them. Its vertices are on whole lines, with x
 // in the precision that register 04 selects; all other values have 16 fraction bits. Every division uses
 // zeus_reciprocal, and what is cut off and when decides about single pixels.
-void midzeus_renderer::zeus_draw_polygon(vertex_t *vert, int ubits, int vbits, mz_poly_extra_data &extra)
+void midzeus_renderer::zeus_draw_polygon(vertex_t *vert, mz_poly_extra_data &extra)
 {
 	enum { Z, U, V, LIGHT, X };
 
@@ -1197,6 +1219,8 @@ void midzeus_renderer::zeus_draw_polygon(vertex_t *vert, int ubits, int vbits, m
 	// the steps keep more bits than the values themselves
 	int const zbits = std::clamp<int>((m_state.m_zeusbase[0x6e] >> 16) - SCALE_BIAS - 15, 0, 10);
 	int const lbits = std::clamp<int>((m_state.m_zeusbase[0x6e] & 0xffff) - SCALE_BIAS - 15, 0, 10);
+	int const ubits = BIT(m_state.m_zeusbase[0x04], 4, 2);
+	int const vbits = BIT(m_state.m_zeusbase[0x04], 6, 2);
 	int const stepbits[5] = { zbits, lbits + ubits, lbits + vbits, lbits, zbits + 16 - xshift };
 
 	edge edges[4];

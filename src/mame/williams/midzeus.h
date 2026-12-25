@@ -53,7 +53,7 @@ struct mz_poly_extra_data
 	bool            depth_test_enable = false;
 	bool            depth_write_enable = false;
 	int32_t         depth_max = 0;
-	uint16_t        solidcolor[3]{};            // red, green, blue
+	uint16_t        solidcolor[3]{};            // red, green, blue; can be more than ff
 	uint32_t        alpha = 0;
 	uint8_t         steps = 0;
 	uint8_t         brightness = 0;
@@ -75,9 +75,11 @@ public:
 	void palette_changed() { m_palette_dirty = true; }
 
 private:
-	void zeus_draw_polygon(vertex_t *vert, int ubits, int vbits, mz_poly_extra_data &extra);
+	void zeus_draw_polygon(vertex_t *vert, mz_poly_extra_data &extra);
 	int64_t zeus_light_level(uint32_t normal) const;
 	void set_solid_color(mz_poly_extra_data &extra) const;
+	bool set_draw_mode(mz_poly_extra_data &extra) const;
+	bool set_source(uint32_t ctrl_word, mz_poly_extra_data &extra);
 	void submit(const mz_poly_extra_data &extra, int first, int last, const extent_t *extents);
 
 	midzeus_state& m_state;
