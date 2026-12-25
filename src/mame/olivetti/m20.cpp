@@ -84,6 +84,7 @@ public:
 	}
 
 	void m20(machine_config &config);
+	ioport_value floppy_type_r() { return m_floppy_type; }
 
 private:
 	required_device<z8001_device> m_maincpu;
@@ -95,6 +96,7 @@ private:
 	required_device<fd1797_device> m_fd1797;
 	required_device_array<floppy_connector, 2> m_floppy;
 	required_ioport m_floppy_config;
+	ioport_value m_floppy_type = 0;
 	optional_device<m20_8086_device> m_apb;
 	optional_device<wd1000_device> m_hdc;
 
@@ -177,7 +179,6 @@ port21      =   0x21        !TTL latch
 
 uint16_t m20_state::port21_r()
 {
-	//printf("port21 read\n");
 	// BIOS 2.0 reads both drive-type jumper inputs during startup.
 	if (system_bios() > 1)
 		return (m_port21 & ~0x18) | m_floppy_config->read();
@@ -727,6 +728,16 @@ void m20_state::machine_start()
 {
 	install_memory();
 
+	// Both drives share one pair of jumpers (M20 Service Manual, April 1983).
+	floppy_image_device *const drive0 = m_floppy[0]->get_device();
+	floppy_image_device *const drive1 = m_floppy[1]->get_device();
+	if (drive0 && drive1 && drive0->type() != drive1->type())
+		throw emu_fatalerror("M20 floppy drives must be the same type. Select 5dd or 5qd for both slots, or leave one empty.");
+
+	// The installed hardware determines the jumper inputs, even with no disk inserted.
+	floppy_image_device *const drive = drive0 ? drive0 : drive1;
+	m_floppy_type = (drive && drive->type() == FLOPPY_525_QD) ? 3 : 2;
+
 	// Only install WD1000 HD controller I/O if a hard disk image is mounted
 	if (m_hdc)
 	{
@@ -768,14 +779,20 @@ void m20_state::machine_reset()
 /*
 With BIOS 2.0, input bits 4-3 select the floppy drive type:
 00 = prompt, 01 = 160 KB, 10 = 320 KB, 11 = 640 KB.
-The X4-X5 and ZA motherboard jumpers apply to both drives.
-For 640 KB, select BIOS 2.0d or 2.0f, install 5qd in both floppy slots,
-and set Floppy Drive Jumpers to 640 KB in Machine Configuration, then reset.
-The defaults remain BIOS 1.0, two 5dd drives and the 320 KB jumper setting.
+By default the X4-X5 and ZA jumpers follow the installed drives.
+For 640 KB, select BIOS 2.0d or 2.0f and install 5qd in both floppy slots.
+To override the jumpers, select Manual in Machine Configuration, set
+the drive type and reset. BIOS 1.0 and two 5dd drives remain the defaults.
 */
 static INPUT_PORTS_START( m20 )
+	PORT_START("FLOPPY_MODE")
+	PORT_CONFNAME(0x01, 0x00, "Floppy Drive Jumpers (BIOS 2.0)")
+	PORT_CONFSETTING(0x00, "Automatic")
+	PORT_CONFSETTING(0x01, "Manual")
+
 	PORT_START("FLOPPY")
-	PORT_CONFNAME(0x18, 0x10, "Floppy Drive Jumpers (BIOS 2.0)")
+	PORT_BIT(0x18, IP_ACTIVE_HIGH, IPT_CUSTOM) PORT_CUSTOM_MEMBER(FUNC(m20_state::floppy_type_r)) PORT_CONDITION("FLOPPY_MODE", 0x01, EQUALS, 0x00)
+	PORT_CONFNAME(0x18, 0x10, "Floppy Drive Type") PORT_CONDITION("FLOPPY_MODE", 0x01, EQUALS, 0x01)
 	PORT_CONFSETTING(0x00, "Prompt at startup")
 	PORT_CONFSETTING(0x08, "160 KB")
 	PORT_CONFSETTING(0x10, "320 KB")
