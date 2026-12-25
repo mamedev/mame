@@ -514,7 +514,6 @@ void i8085a_cpu_device::execute_set_input(int irqline, int state)
 	}
 
 	// READY is level triggered; while it's low, I/O accesses wait
-	// WARNING: incomplete, wait states only work for I/O, not memory accesses
 	else if (irqline == I8085_READY_LINE)
 		m_ready = newstate;
 
@@ -920,7 +919,6 @@ void i8085a_cpu_device::execute_run()
 	if (m_pending_io)
 	{
 		// a low READY holds the CPU in wait states
-		// TODO: memory accesses should check READY too, they never wait
 		if (!m_ready)
 		{
 			debugger_wait_hook();
@@ -933,7 +931,9 @@ void i8085a_cpu_device::execute_run()
 		else
 			op_out();
 
-		if (m_pending_io)
+		// if the access ended the timeslice, let other devices catch up before
+		// checking for interrupts
+		if (m_pending_io || m_icount <= 0)
 			return;
 	}
 
