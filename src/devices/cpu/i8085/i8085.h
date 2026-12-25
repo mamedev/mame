@@ -77,7 +77,7 @@ protected:
 	virtual void device_reset() override ATTR_COLD;
 
 	// device_execute_interface overrides
-	virtual u32 execute_min_cycles() const noexcept override { return 4; }
+	virtual u32 execute_min_cycles() const noexcept override { return 1; }
 	virtual u32 execute_max_cycles() const noexcept override { return 16; }
 	virtual uint32_t execute_default_irq_vector(int inputnum) const noexcept override { return 0xff; }
 	virtual bool execute_input_edge_triggered(int inputnum) const noexcept override { return inputnum == I8085_RST75_LINE; }
@@ -121,7 +121,7 @@ protected:
 	u8 m_sod_state;      // state of the SOD line
 	bool m_in_acknowledge;
 	bool m_ready;        // state of the READY line
-	u8 m_pending_io;     // opcode of an IN or OUT whose I/O cycle a device deferred, or 0
+	u8 m_pending_io;     // opcode of an IN or OUT whose I/O cycle hasn't completed, or 0
 
 	u8 m_ietemp;         // import/export temp space
 

@@ -513,7 +513,7 @@ void i8085a_cpu_device::execute_set_input(int irqline, int state)
 		m_irq_state[I8085_RST75_LINE] = newstate;
 	}
 
-	// READY is level triggered; while it's low the CPU waits
+	// READY is level triggered; while it's low, I/O accesses wait
 	// WARNING: incomplete, wait states only work for I/O, not memory accesses
 	else if (irqline == I8085_READY_LINE)
 		m_ready = newstate;
@@ -757,22 +757,29 @@ PAIR i8085a_cpu_device::op_pop()
 // access, so execute_run repeats only the access, with the port in WZ.
 void i8085a_cpu_device::op_in()
 {
+	m_pending_io = 0xdb;
+	if (!m_ready)
+		return;
+
 	access_to_be_redone(); // discard a deferral left over from a memory access
 	u8 const data = m_io.read_byte(m_WZ.b.l);
-	if (access_to_be_redone())
-		m_pending_io = 0xdb;
-	else
+	if (!access_to_be_redone())
 	{
-		m_pending_io = 0;
 		m_AF.b.h = data;
+		m_pending_io = 0;
 	}
 }
 
 void i8085a_cpu_device::op_out()
 {
+	m_pending_io = 0xd3;
+	if (!m_ready)
+		return;
+
 	access_to_be_redone(); // discard a deferral left over from a memory access
 	m_io.write_byte(m_WZ.b.l, m_AF.b.h);
-	m_pending_io = access_to_be_redone() ? 0xd3 : 0;
+	if (!access_to_be_redone())
+		m_pending_io = 0;
 }
 
 // logical
@@ -908,20 +915,19 @@ void i8085a_cpu_device::op_rst(u8 v)
 
 void i8085a_cpu_device::execute_run()
 {
-	// a low READY holds the CPU in wait states
-	// TODO: this only works for I/O; a memory access can't be deferred, so it
-	// completes without waiting and the CPU stops at a later instruction
-	if (!m_ready)
-	{
-		debugger_wait_hook();
-		m_icount = 0;
-		return;
-	}
-
-	// finish a deferred IN or OUT before anything else; interrupts aren't
+	// finish a pending IN or OUT before anything else; interrupts aren't
 	// sampled until the instruction completes
 	if (m_pending_io)
 	{
+		// a low READY holds the CPU in wait states
+		// TODO: memory accesses should check READY too, they never wait
+		if (!m_ready)
+		{
+			debugger_wait_hook();
+			m_icount = 0;
+			return;
+		}
+
 		if (m_pending_io == 0xdb)
 			op_in();
 		else
