@@ -28,7 +28,18 @@
 
 struct mz_poly_extra_data
 {
+	// one step of the blend mode, see zeus_blend
+	struct blend_step
+	{
+		uint8_t     factor = 0;
+		uint8_t     color = 0;
+		uint8_t     operand = 0;
+		uint8_t     operation = 0;
+		bool        doubled = false;
+	};
+
 	void *          renderbase = nullptr;       // frame buffer
+	uint8_t *       greenbase = nullptr;        // and the sixth bit of green for each of its pixels
 	const uint16_t *palette = nullptr;
 	uint32_t        texbase = 0;                // in bytes
 	uint16_t        texwidth = 0;
@@ -44,7 +55,9 @@ struct mz_poly_extra_data
 	int32_t         depth_max = 0;
 	uint16_t        solidcolor[3]{};            // red, green, blue
 	uint32_t        alpha = 0;
-	uint32_t        blend = 0;
+	uint8_t         steps = 0;
+	uint8_t         brightness = 0;
+	blend_step      step[4];
 };
 
 
@@ -190,6 +203,7 @@ private:
 	rectangle   m_zeus_cliprect;
 
 	std::unique_ptr<uint32_t[]> m_waveram[2];
+	std::unique_ptr<uint8_t[]> m_green_lsb; // the sixth bit of green for each pixel of m_waveram[1]
 	int         m_yoffs = 0;
 	int         m_texel_width = 0;
 };

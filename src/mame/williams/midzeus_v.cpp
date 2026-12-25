@@ -60,14 +60,10 @@ static constexpr uint32_t WAVERAM1_HEIGHT = 512;
 // registers 6c and 6e hold powers of two with this added
 static constexpr int SCALE_BIAS = 34;
 
-static constexpr uint32_t BLEND_OPAQUE1 = 0x00000000;
-static constexpr uint32_t BLEND_OPAQUE2 = 0x4b23cb00;
-static constexpr uint32_t BLEND_OPAQUE3 = 0x4b23dd00;
-static constexpr uint32_t BLEND_OPAQUE4 = 0x00004800;
-static constexpr uint32_t BLEND_OPAQUE5 = 0xdd23dd00;
-static constexpr uint32_t BLEND_ADD1    = 0x40b68800;
-static constexpr uint32_t BLEND_ADD2    = 0xc9b78800;
-static constexpr uint32_t BLEND_MUL1    = 0x4093c800;
+// factors of the blend mode's steps; any other value means none
+static constexpr uint8_t BLEND_ALPHA    = 0x08;
+static constexpr uint8_t BLEND_ALPHA2   = 0x09;
+static constexpr uint8_t BLEND_LIGHT    = 0x0b;
 
 
 /*************************************
@@ -178,6 +174,7 @@ void midzeus_state::video_start()
 	// allocate memory for "wave" RAM
 	m_waveram[0] = std::make_unique<uint32_t[]>(WAVERAM0_WIDTH * WAVERAM0_HEIGHT * 8/4);
 	m_waveram[1] = std::make_unique<uint32_t[]>(WAVERAM1_WIDTH * WAVERAM1_HEIGHT * 8/4);
+	m_green_lsb = std::make_unique<uint8_t[]>(WAVERAM1_WIDTH * WAVERAM1_HEIGHT * 2);
 
 	// initialize polygon engine
 	m_poly = std::make_unique<midzeus_renderer>(*this);
@@ -205,6 +202,7 @@ void midzeus_state::video_start()
 	save_item(NAME(m_zeus_cliprect.max_y));
 	save_pointer(NAME(m_waveram[0]), WAVERAM0_WIDTH * WAVERAM0_HEIGHT * 8 / sizeof(m_waveram[0][0]));
 	save_pointer(NAME(m_waveram[1]), WAVERAM1_WIDTH * WAVERAM1_HEIGHT * 8 / sizeof(m_waveram[1][0]));
+	save_pointer(NAME(m_green_lsb), WAVERAM1_WIDTH * WAVERAM1_HEIGHT * 2);
 	machine().save().register_postload(save_prepost_delegate(FUNC(midzeus_renderer::palette_changed), m_poly.get()));
 }
 
@@ -854,6 +852,7 @@ void midzeus_state::zeus_clear(const uint32_t *data)
 	for (int row = 0; row < rows; row++)
 	{
 		void *const dest = waveram1_ptr_from_expanded_addr((data[0] + row) << 16);
+		uint8_t *const green = &m_green_lsb[((data[0] + row) % WAVERAM1_HEIGHT) * WAVERAM1_WIDTH * 2];
 		for (int line = 0; line < 2; line++)
 		{
 			for (int block = line * 256; block < line * 256 + blocks; block++)
@@ -861,6 +860,7 @@ void midzeus_state::zeus_clear(const uint32_t *data)
 				WAVERAM_WRITE32(dest, block * 2 + 0, m_zeus_clear[0] & 0x7fff7fff);
 				WAVERAM_WRITE32(dest, block * 2 + 1, m_zeus_clear[1]);
 			}
+			std::fill_n(&green[line * 512], blocks * 2, 0);
 		}
 	}
 }
@@ -972,9 +972,9 @@ void midzeus_renderer::set_solid_color(mz_poly_extra_data &extra) const
 	uint32_t const color = m_state.m_zeusbase[0x00];
 
 	extra.solid = true;
-	extra.solidcolor[0] = pal5bit(color >> 10);
-	extra.solidcolor[1] = pal5bit(color >> 5);
-	extra.solidcolor[2] = pal5bit(color);
+	extra.solidcolor[0] = BIT(color, 10, 5) << 3;
+	extra.solidcolor[1] = BIT(color, 5, 5) << 3;
+	extra.solidcolor[2] = BIT(color, 0, 5) << 3;
 }
 
 
@@ -996,6 +996,19 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		return;
 
 	mz_poly_extra_data extra;
+
+	// blend mode
+	uint16_t const steps[4] = { uint16_t(regs[0x5c]), uint16_t(regs[0x5c] >> 16), uint16_t(regs[0x5e]), uint16_t(regs[0x5e] >> 16) };
+	do
+	{
+		uint16_t const step = steps[extra.steps];
+		mz_poly_extra_data::blend_step &dest = extra.step[extra.steps];
+		dest.doubled = BIT(step, 14);
+		dest.factor = BIT(step, 8, 5);
+		dest.color = BIT(step, 6, 2);
+		dest.operand = BIT(step, 4, 2);
+		dest.operation = BIT(step, 0, 4);
+	} while (BIT(steps[extra.steps++], 15) && extra.steps < 4);
 
 	// texture coordinates have up to three fraction bits; with any, the chip reads between the centers of the texels
 	int const ubits = BIT(regs[0x04], 4, 2);
@@ -1033,7 +1046,7 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		dest.p[0] = (int32_t(regs[0x7e]) + 2 * depth * m_state.m_zeus_depth_scale) & ~int64_t(0xffff);
 		dest.p[1] = int32_t(BIT(iuvz, 16, 8) << (16 - ubits)) - ucenter;
 		dest.p[2] = int32_t(BIT(iuvz, 24, 8) << (16 - vbits)) - vcenter;
-		dest.p[3] = 0xff << 16; // TODO: Lighting
+		dest.p[3] = 0xb5 << 16; // TODO: Lighting. This level leaves the colors as they are
 
 #if (VERBOSE & LOG_QUAD)
 		if (logit)
@@ -1080,7 +1093,7 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 	}
 
 	extra.alpha = regs[0x4e];
-	extra.blend = regs[0x5c];
+	extra.brightness = BIT(regs[0x04], 0, 2);
 	extra.depth_test_enable = !BIT(regs[0x04], 11);
 	extra.depth_write_enable = BIT(regs[0x04], 9);
 	extra.depth_max = 0x7fff;
@@ -1125,6 +1138,7 @@ void midzeus_renderer::submit(const mz_poly_extra_data &extra, int first, int la
 	mz_poly_extra_data &object = object_data().next();
 	object = extra;
 	object.renderbase = &m_state.m_waveram[1][base * 2];
+	object.greenbase = &m_state.m_green_lsb[base * 2];
 	render_extents<4>(m_state.m_zeus_cliprect, render_delegate(&midzeus_renderer::render_poly, this), first, last - first + 1, extents);
 }
 
@@ -1343,6 +1357,47 @@ void midzeus_renderer::zeus_draw_polygon(vertex_t *vert, int ubits, int vbits, m
 }
 
 
+// One color channel through the steps of the blend mode. Values are 0-255.
+// mk4 has not been seen using 4b23dd00, 00004800 and c9b78800; invasn uses them. The third step of
+// c9b78800 (4076 in register 5e) is assumed to add the product of the second step.
+static uint32_t zeus_blend(const mz_poly_extra_data &object, uint32_t source, uint32_t dest, uint32_t alpha, uint32_t light)
+{
+	uint32_t result = source;
+	uint32_t kept = 0;
+
+	for (int i = 0; i < object.steps; i++)
+	{
+		mz_poly_extra_data::blend_step const &step = object.step[i];
+		auto const multiply = [&step] (uint32_t a, uint32_t b) { return (((a >> 1) * b) >> 8) << (step.doubled ? 1 : 0); };
+
+		uint32_t factor = 0x100;
+		switch (step.factor)
+		{
+			case BLEND_ALPHA:   factor = object.alpha & 0xff;           break;
+			case BLEND_ALPHA2:  factor = (object.alpha >> 8) & 0xff;    break;
+			case BLEND_LIGHT:   factor = light;                         break;
+		}
+
+		uint32_t color = 0;
+		switch (step.color)
+		{
+			case 1: color = kept;   break;
+			case 2: color = dest;   break;
+			case 3: color = alpha;  break;
+		}
+
+		switch (step.operation)
+		{
+			case 6:     result += multiply(color, factor);  break;
+			case 7:     kept = multiply(color, factor);     break;
+			default:    result = multiply(result, BIT(step.operand, 0) ? color : factor); break;
+		}
+	}
+
+	return std::min<uint32_t>(result << object.brightness, 0xff);
+}
+
+
 void midzeus_renderer::render_poly(int32_t scanline, const extent_t& extent, const mz_poly_extra_data& object, int threadid)
 {
 	const void *const texram = m_state.m_waveram[0].get();
@@ -1406,122 +1461,24 @@ void midzeus_renderer::render_poly(int32_t scanline, const extent_t& extent, con
 			}
 		}
 
-		uint32_t const i8 = std::max<int32_t>((curi + partner * didx + 0x8000) >> 16, 0);
+		uint32_t const light = std::max<int32_t>((curi + partner * didx + 0x8000) >> 16, 0);
 
+		// green has six bits for the next quad that is blended with this one
 		uint16_t *const destptr = WAVERAM_PTRPIX(object.renderbase, scanline, x);
-		uint32_t const srcr = src[0];
-		uint32_t const srcg = src[1];
-		uint32_t const srcb = src[2];
-
-		uint32_t dstr = 0;
-		uint32_t dstg = 0;
-		uint32_t dstb = 0;
-
-		uint32_t outr = 0;
-		uint32_t outg = 0;
-		uint32_t outb = 0;
-
-		uint32_t const srca = object.alpha & 0xff;
-		uint32_t const dsta = (object.alpha >> 8) & 0xff;
-
-		// Destination enable?
-		if (object.blend & 0x00800000)
+		uint8_t *const greenptr = &object.greenbase[scanline * 512 + x];
+		uint32_t const dst[3] =
 		{
-			uint16_t const dst = *destptr;
+			uint32_t(BIT(*destptr, 10, 5)) << 3,
+			(uint32_t(BIT(*destptr, 5, 5)) << 3) | (*greenptr << 2),
+			uint32_t(BIT(*destptr, 0, 5)) << 3
+		};
 
-			dstr = (dst >> 10) & 0x1f;
-			dstg = (dst >> 5) & 0x1f;
-			dstb = dst & 0x1f;
+		uint32_t out[3];
+		for (int channel = 0; channel < 3; channel++)
+			out[channel] = zeus_blend(object, src[channel], dst[channel], BIT(object.alpha, 16 - channel * 8, 8), light);
 
-			dstr = (dstr << 3) | (dstr >> 2);
-			dstg = (dstg << 3) | (dstg >> 2);
-			dstb = (dstb << 3) | (dstb >> 2);
-		}
-
-		switch (object.blend)
-		{
-			case BLEND_OPAQUE1:
-			{
-				outr = srcr;
-				outg = srcg;
-				outb = srcb;
-				break;
-			}
-
-			case BLEND_OPAQUE2:
-			{
-				outr = (srcr * i8) >> 8;
-				outg = (srcg * i8) >> 8;
-				outb = (srcb * i8) >> 8;
-				break;
-			}
-
-			case BLEND_OPAQUE3:
-			{
-				outr = (srcr * i8) >> 8;
-				outg = (srcg * i8) >> 8;
-				outb = (srcb * i8) >> 8;
-				break;
-			}
-
-			case BLEND_OPAQUE4:
-			{
-				outr = srcr;
-				outg = srcg;
-				outb = srcb;
-				break;
-			}
-
-			case BLEND_OPAQUE5:
-			{
-				// TODO: Fog factor?
-				outr = (srcr * srca) >> 8;
-				outg = (srcg * srca) >> 8;
-				outb = (srcb * srca) >> 8;
-				break;
-			}
-
-			case BLEND_ADD1:
-			{
-				outr = ((srcr * srca) >> 8) + dstr;
-				outg = ((srcg * srca) >> 8) + dstg;
-				outb = ((srcb * srca) >> 8) + dstb;
-				break;
-			}
-
-			case BLEND_ADD2:
-			{
-				outr = ((srcr * srca) >> 8) + ((dstr * (dsta << 1)) >> 8);
-				outg = ((srcg * srca) >> 8) + ((dstg * (dsta << 1)) >> 8);
-				outb = ((srcb * srca) >> 8) + ((dstb * (dsta << 1)) >> 8);
-				break;
-			}
-
-			case BLEND_MUL1:
-			{
-				outr = (((srcr * (srca << 1)) >> 8) * dstr) >> 8;
-				outg = (((srcg * (srca << 1)) >> 8) * dstg) >> 8;
-				outb = (((srcb * (srca << 1)) >> 8) * dstb) >> 8;
-				break;
-			}
-			default:
-			{
-				outr = srcr;
-				outg = srcg;
-				outb = srcb;
-				break;
-			}
-		}
-
-		outr = outr > 0xff ? 0xff : outr;
-		outg = outg > 0xff ? 0xff : outg;
-		outb = outb > 0xff ? 0xff : outb;
-
-		outr >>= 3;
-		outg >>= 3;
-		outb >>= 3;
-
-		*destptr = (outr << 10) | (outg << 5) | outb;
+		*destptr = ((out[0] >> 3) << 10) | ((out[1] >> 3) << 5) | (out[2] >> 3);
+		*greenptr = BIT(out[1], 2);
 		if (object.depth_write_enable)
 			*depthptr = depth;
 	}
