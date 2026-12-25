@@ -35,7 +35,7 @@ public:
 	skeetsht_state(const machine_config &mconfig, device_type type, const char *tag)
 		: driver_device(mconfig, type, tag),
 		m_tlc34076(*this, "tlc34076"),
-		m_tms_vram(*this, "tms_vram"),
+		m_vram(*this, "vram"),
 		m_68hc11(*this, "68hc11"),
 		m_ay(*this, "aysnd"),
 		m_tms(*this, "tms")
@@ -44,13 +44,26 @@ public:
 
 	void skeetsht(machine_config &config);
 
+protected:
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
+	virtual void video_start() override ATTR_COLD;
+
 private:
 	required_device<tlc34076_device> m_tlc34076;
-	required_shared_ptr<uint16_t> m_tms_vram;
+	required_shared_ptr<uint16_t> m_vram;
+	required_device<mc68hc11_cpu_device> m_68hc11;
+	required_device<ay8910_device> m_ay;
+	required_device<tms34010_device> m_tms;
+
+	void hc11_pgm_map(address_map &map) ATTR_COLD;
+	void tms_program_map(address_map &map) ATTR_COLD;
+
 	uint8_t m_porta_latch = 0;
 	uint8_t m_ay_sel = 0;
 	uint8_t m_lastdataw = 0;
 	uint16_t m_lastdatar = 0;
+
 	uint16_t ramdac_r(offs_t offset);
 	void ramdac_w(offs_t offset, uint16_t data);
 	void tms_w(offs_t offset, uint8_t data);
@@ -58,14 +71,8 @@ private:
 	void hc11_porta_w(uint8_t data);
 	void ay8910_w(uint8_t data);
 	void tms_irq(int state);
+
 	TMS340X0_SCANLINE_RGB32_CB_MEMBER(scanline_update);
-	virtual void machine_reset() override ATTR_COLD;
-	virtual void video_start() override ATTR_COLD;
-	required_device<mc68hc11_cpu_device> m_68hc11;
-	required_device<ay8910_device> m_ay;
-	required_device<tms34010_device> m_tms;
-	void hc11_pgm_map(address_map &map) ATTR_COLD;
-	void tms_program_map(address_map &map) ATTR_COLD;
 };
 
 
@@ -74,6 +81,14 @@ private:
  *  Initialisation
  *
  *************************************/
+
+void skeetsht_state::machine_start()
+{
+	save_item(NAME(m_porta_latch));
+	save_item(NAME(m_ay_sel));
+	save_item(NAME(m_lastdataw));
+	save_item(NAME(m_lastdatar));
+}
 
 void skeetsht_state::machine_reset()
 {
@@ -93,15 +108,25 @@ void skeetsht_state::video_start()
 TMS340X0_SCANLINE_RGB32_CB_MEMBER(skeetsht_state::scanline_update)
 {
 	pen_t const *const pens = m_tlc34076->pens();
-	uint16_t *vram = &m_tms_vram[(params->rowaddr << 8) & 0x3ff00];
+	uint16_t *bg_vram = &m_vram[((params->rowaddr) << 8) & 0x001ff00];
+	uint16_t *fg_vram = &m_vram[(((params->rowaddr) << 8) & 0x001ff00) | 0x20000];
 	uint32_t *const dest = &bitmap.pix(scanline);
 	int coladdr = params->coladdr;
 
 	for (int x = params->heblnk; x < params->hsblnk; x += 2)
 	{
-		uint16_t pixels = vram[coladdr++ & 0xff];
-		dest[x + 0] = pens[pixels & 0xff];
-		dest[x + 1] = pens[pixels >> 8];
+		const uint16_t fg_pixels = fg_vram[coladdr & 0xff];
+		const uint16_t bg_pixels = bg_vram[coladdr & 0xff];
+
+		for (int xi = 0; xi < 2; xi++)
+		{
+			const uint8_t nibble = xi * 8;
+			uint8_t dot = BIT(fg_pixels, nibble, 8);
+			if (!dot)
+				dot = BIT(bg_pixels, nibble, 8);
+			dest[x + xi] = pens[dot];
+		}
+		coladdr++;
 	}
 }
 
@@ -200,7 +225,7 @@ void skeetsht_state::hc11_pgm_map(address_map &map)
 
 void skeetsht_state::tms_program_map(address_map &map)
 {
-	map(0x00000000, 0x003fffff).ram().share("tms_vram");
+	map(0x00000000, 0x003fffff).ram().share("vram");
 	map(0x00440000, 0x004fffff).rw(FUNC(skeetsht_state::ramdac_r), FUNC(skeetsht_state::ramdac_w));
 	map(0xff800000, 0xffbfffff).rom().mirror(0x00400000).region("tms", 0);
 }
@@ -266,7 +291,7 @@ ROM_START( skeetsht )
 	ROM_LOAD16_BYTE( "odd_v1.2.u13",  0x000001, 0x40000, CRC(ea4402fb) SHA1(b0b6b191a8b48bead660a385c638363943a6ffe2) )
 
 	DISK_REGION( "laserdisc" )
-		DISK_IMAGE_READONLY( "skeetsht", 0, NO_DUMP ) // unknown disc label?
+	DISK_IMAGE_READONLY( "skeetsht", 0, NO_DUMP ) // unknown disc label?
 ROM_END
 
 ROM_START( popshot )
@@ -279,7 +304,7 @@ ROM_START( popshot )
 	ROM_LOAD16_BYTE( "popshot_tms34_odd.u13",  0x000001, 0x80000, CRC(82d616d8) SHA1(83ab33727ebab882b79c9ebd3557e2c319b3387a) )
 
 	DISK_REGION( "laserdisc" )
-		DISK_IMAGE_READONLY( "popshot", 0, NO_DUMP ) // unknown disc label?
+	DISK_IMAGE_READONLY( "popshot", 0, NO_DUMP ) // unknown disc label?
 ROM_END
 
 } // anonymous namespace
