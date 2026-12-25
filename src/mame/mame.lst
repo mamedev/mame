@@ -21527,6 +21527,9 @@ ibm5550
 @source:ibm/ibm6580.cpp
 ibm6580
 
+@source:ibm/simon.cpp
+ibmsimon
+
 @source:ibm/ptpc110.cpp
 ptpc110
 

@@ -344,6 +344,7 @@ void pc_keyboard_device::device_reset()
 	m_repeat = 8;
 	m_numlock = 0;
 	m_on = true;
+	std::fill(std::begin(m_make), std::end(m_make), 0);
 
 	m_head = m_tail = 0;
 	queue_insert(0xaa);

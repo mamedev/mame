@@ -47,6 +47,10 @@ public:
 	void map(address_map &map) ATTR_COLD;
 
 	uint8_t pit_out2() { return m_pit_out2; } // helper for near-clones with multifunction ics instead of 8255s
+	// True only while the 8237 is performing the memory half of a DMA cycle.
+	// A selected DACK channel may remain asserted across refresh activity, so
+	// m_dma_channel alone is not a reliable indication of the current bus cycle.
+	bool dma_memory_cycle() const { return m_dma_memory_cycle; }
 
 	void nmi_enable_w(uint8_t data);
 
@@ -128,6 +132,7 @@ private:
 	int8_t  m_dma_channel;
 	uint8_t m_dma_offset[4];
 	bool    m_cur_eop;
+	bool    m_dma_memory_cycle = false;
 };
 
 DECLARE_DEVICE_TYPE(PCNOPPI_MOTHERBOARD, pc_noppi_mb_device)
