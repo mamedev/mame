@@ -75,7 +75,7 @@ public:
 		m_i8255(*this, "ppi8255"),
 		m_i8259(*this, "i8259"),
 		m_fd1797(*this, "fd1797"),
-		m_floppy(*this, "fd1797:%u", 0U),
+		m_floppy(*this, "fd%u", 0U),
 		m_floppy_config(*this, "FLOPPY"),
 		m_apb(*this, "apb"),
 		m_hdc(*this, "hdc"),
@@ -788,7 +788,8 @@ void m20_state::machine_reset()
 With BIOS 2.0, input bits 4-3 select the floppy drive type:
 00 = prompt, 01 = 160 KB, 10 = 320 KB, 11 = 640 KB.
 By default the X4-X5 and ZA jumpers follow the installed drives.
-For 640 KB, select BIOS 2.0d or 2.0f and install 5qd in both floppy slots.
+For 640 KB, select BIOS 2.0d or 2.0f and use -fd0 5qd -fd1 5qd
+for two drives or -fd0 5qd -fd1 "" for a single drive.
 To override the jumpers, select Manual in Machine Configuration, set
 the drive type and reset. BIOS 1.0 and two 5dd drives remain the defaults.
 */
