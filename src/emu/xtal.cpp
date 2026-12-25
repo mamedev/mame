@@ -235,6 +235,7 @@ const double XTAL::known_xtals[] = {
 	 12'936'000, // 12.936_MHz_XTAL        CDC 721
 	 12'979'200, // 12.9792_MHz_XTAL       Exidy 440
 	 13'000'000, // 13_MHz_XTAL            STM Pied Piper dot clock
+	 13'028'000, // 13.028_MHz_XTAL       Cromemco C-10 dot clock
 	 13'300'000, // 13.3_MHz_XTAL          BMC bowling
 	 13'330'560, // 13.33056_MHz_XTAL      Taito L
 	 13'333'000, // 13.333_MHz_XTAL        Ojanko High School
