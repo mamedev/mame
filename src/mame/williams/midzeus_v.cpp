@@ -1025,11 +1025,20 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 	uint32_t const ctrl_word = databuffer[long_fmt ? 1 : 9];
 	int const xy_offset = long_fmt ? 2 : 1;
 
+	// quads that are turned too far away from the viewer are left out
+	int32_t const rotnormal =
+			int8_t(databuffer[0] >>  0) * matrix[2][0] +
+			int8_t(databuffer[0] >>  8) * matrix[2][1] +
+			int8_t(databuffer[0] >> 16) * matrix[2][2];
+	if (int64_t(rotnormal) * 256 + int32_t(regs[0x76]) >= 0)
+		return;
+
+	mz_poly_extra_data &extra = object_data().next();
+
 	// texture coordinates have up to three fraction bits
 	int const ushift = 8 - BIT(regs[0x04], 4, 2);
 	int const vshift = 8 - BIT(regs[0x04], 6, 2);
 
-	vertex_t clipvert[8];
 	vertex_t vert[4];
 	for (int i = 0; i < 4; i++)
 	{
@@ -1068,9 +1077,16 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 				return;
 		}
 
+		// nothing is clipped: the whole quad is left out if a vertex is too near or too far away
+		int64_t const depth = z >> 16;
+		if (depth + int32_t(regs[0x7c]) < 0 || depth <= 0 || depth > 0x7fff)
+			return;
+
+		float const ooz = 512.0f / z;
+
 		vertex_t &dest = vert[corner[i]];
-		dest.x = x;
-		dest.y = y;
+		dest.x = x * ooz + 200.5f;
+		dest.y = y * ooz + 128.5f;
 		dest.p[0] = z;
 		dest.p[1] = BIT(iuvz, 16, 8) << ushift;
 		dest.p[2] = BIT(iuvz, 24, 8) << vshift;
@@ -1079,45 +1095,28 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 #if (VERBOSE & LOG_QUAD)
 		if (logit)
 		{
-			m_state.logerror("\t\t(%f,%f,%f) UV:(%02X,%02X) (%03X,%03X,%03X)\n",
+			m_state.logerror("\t\t(%f,%f,%f) UV:(%02X,%02X) (%03X,%03X,%03X) screen=(%f,%f)\n",
 					(double) x * (1.0 / 65536.0), (double) y * (1.0 / 65536.0), (double) z * (1.0 / 65536.0),
 					(iuvz >> 16) & 0xff, (iuvz >> 24) & 0xff,
-					(databuffer[10 + i] >> 20) & 0x3ff, (databuffer[10 + i] >> 10) & 0x3ff, (databuffer[10 + i] >> 0) & 0x3ff);
+					(databuffer[10 + i] >> 20) & 0x3ff, (databuffer[10 + i] >> 10) & 0x3ff, (databuffer[10 + i] >> 0) & 0x3ff,
+					(double) dest.x, (double) dest.y);
 		}
 #endif
 	}
 
-	uint32_t const numverts = zclip_if_less<4>(4, &vert[0], &clipvert[0], 512.0f);
-	if (numverts < 3)
-		return;
-
-	float maxx = -1000.0f, maxy = -1000.0f;
-	for (uint32_t i = 0; i < numverts; i++)
+	float maxx = vert[0].x, maxy = vert[0].y;
+	for (int i = 1; i < 4; i++)
 	{
-		float const ooz = 512.0f / clipvert[i].p[0];
-
-		clipvert[i].x *= ooz;
-		clipvert[i].y *= ooz;
-		clipvert[i].x += 200.5f;
-		clipvert[i].y += 128.5f;
-
-		maxx = std::max(maxx, clipvert[i].x);
-		maxy = std::max(maxy, clipvert[i].y);
-
-#if (VERBOSE & LOG_QUAD)
-		if (logit)
-			m_state.logerror("\t\t\tTranslated=(%f,%f,%f)\n", (double) clipvert[i].x, (double) clipvert[i].y, (double) clipvert[i].p[0]);
-#endif
+		maxx = std::max(maxx, vert[i].x);
+		maxy = std::max(maxy, vert[i].y);
 	}
-	for (uint32_t i = 0; i < numverts; i++)
+	for (vertex_t &v : vert)
 	{
-		if (clipvert[i].x == maxx)
-			clipvert[i].x += 0.0005f;
-		if (clipvert[i].y == maxy)
-			clipvert[i].y += 0.0005f;
+		if (v.x == maxx)
+			v.x += 0.0005f;
+		if (v.y == maxy)
+			v.y += 0.0005f;
 	}
-
-	mz_poly_extra_data& extra = object_data().next();
 
 	if (ctrl_word & 0x01000000)
 	{
@@ -1162,24 +1161,7 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 	extra.depth_write_enable = BIT(regs[0x04], 9);
 	extra.zoffset = regs[0x7e] >> 16;
 
-	// Near-plane clipping can turn a quad into three to six vertices. Submit
-	// exactly that many: a fourth vertex is uninitialized for a clipped triangle.
-	const render_delegate callback(&midzeus_renderer::render_poly, this);
-	switch (numverts)
-	{
-		case 3:
-			render_polygon<3, 4>(m_state.m_zeus_cliprect, callback, clipvert);
-			break;
-		case 4:
-			render_polygon<4, 4>(m_state.m_zeus_cliprect, callback, clipvert);
-			break;
-		case 5:
-			render_polygon<5, 4>(m_state.m_zeus_cliprect, callback, clipvert);
-			break;
-		case 6:
-			render_polygon<6, 4>(m_state.m_zeus_cliprect, callback, clipvert);
-			break;
-	}
+	render_polygon<4, 4>(m_state.m_zeus_cliprect, render_delegate(&midzeus_renderer::render_poly, this), vert);
 }
 
 
