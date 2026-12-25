@@ -15,6 +15,7 @@
 #include "endianness.h"
 
 #include <algorithm>
+#include <bit>
 
 
 #define LOG_ZEUS    (1U << 1)
@@ -57,6 +58,9 @@ static constexpr uint32_t WAVERAM0_HEIGHT = 2048;
 
 static constexpr uint32_t WAVERAM1_WIDTH  = 512;
 static constexpr uint32_t WAVERAM1_HEIGHT = 512;
+
+// registers 6c and 6e hold powers of two with this added
+static constexpr int SCALE_BIAS = 34;
 
 static constexpr uint32_t BLEND_OPAQUE1 = 0x00000000;
 static constexpr uint32_t BLEND_OPAQUE2 = 0x4b23cb00;
@@ -556,6 +560,11 @@ void midzeus_state::zeus_register_update(offs_t offset)
 	// handle the writes; only trigger on low accesses
 	switch (offset)
 	{
+		case 0x48:
+			// right end (exclusive) and last line of the area that is drawn to
+			m_zeus_cliprect.set(0, std::min<int>(m_zeusbase[0x48] & 0xffff, WAVERAM1_WIDTH) - 1, 0, std::min<int>(m_zeusbase[0x48] >> 16, WAVERAM1_HEIGHT - 1));
+			break;
+
 		case 0x58:
 			// block load started by the CPU: mk4 brings in its first microcode this way
 			zeus_pointer_w(m_zeusbase[0x5a], m_zeusbase[0x58], false);
@@ -608,15 +617,10 @@ void midzeus_state::zeus_register_update(offs_t offset)
 			break;
 
 		case 0x70:
-			m_zeus_point[0] = m_zeusbase[0x70] << 16;
-			break;
-
 		case 0x72:
-			m_zeus_point[1] = m_zeusbase[0x72] << 16;
-			break;
-
 		case 0x74:
-			m_zeus_point[2] = m_zeusbase[0x74] << 16;
+			// the 16-bit value goes to both halves
+			m_zeus_point[(offset - 0x70) / 2] = (m_zeusbase[offset] & 0xffff) * 0x10001;
 			break;
 
 		case 0x80:
@@ -691,14 +695,11 @@ void midzeus_state::zeus_register_update(offs_t offset)
 				int const vtotal = m_zeusbase[0xca] >> 16;
 				int const htotal = m_zeusbase[0xc6] >> 16;
 
-				rectangle visarea(m_zeusbase[0xc6] & 0xffff, htotal - 3, 0, m_zeusbase[0xc8] & 0xffff);
-				if (htotal > 0 && vtotal > 0 && visarea.min_x < visarea.max_x && visarea.max_y < vtotal)
-				{
+				// register ce holds the visible width in pairs of pixels; it is written before these
+				int const minx = m_zeusbase[0xc6] & 0xffff;
+				rectangle const visarea(minx, minx + (m_zeusbase[0xce] >> 16) * 2 - 1, 0, m_zeusbase[0xc8] & 0xffff);
+				if (htotal > 0 && vtotal > 0 && visarea.min_x < visarea.max_x && visarea.max_x < htotal && visarea.max_y < vtotal)
 					m_screen->configure(htotal, vtotal, visarea, attotime::from_ticks(htotal * vtotal, MIDZEUS_VIDEO_CLOCK / 8));
-					m_zeus_cliprect = visarea;
-					m_zeus_cliprect.max_x -= m_zeus_cliprect.min_x;
-					m_zeus_cliprect.min_x = 0;
-				}
 			}
 			// re-time vertical sync against the mode just programmed
 			rearm_vsync();
@@ -1012,6 +1013,31 @@ void midzeus_state::zeus_draw_model(bool logit)
 
 /*************************************
  *
+ *  Arithmetic
+ *
+ *************************************/
+
+// 1 / value = result / 2^shift, with the small errors of the Zeus chip: it interpolates between
+// 65 table entries, except for the first interval, where 1 / (1 + n) is taken as 1 - n
+static uint32_t zeus_reciprocal(uint64_t value, int &shift)
+{
+	int const bits = std::bit_width(value);
+	uint32_t const mantissa = (bits > 16) ? (value >> (bits - 16)) : (value << (16 - bits)); // 8000-ffff
+	uint32_t const index = mantissa >> 9; // 40-7f
+
+	shift = 15 + bits;
+	if (index == 0x40)
+		return 0x20000 - 2 * mantissa;
+
+	uint32_t const entry = 0x100000 / index;
+	uint32_t const next = 0x100000 / (index + 1);
+	return 4 * entry - (((entry - next) * BIT(mantissa, 3, 6)) >> 4);
+}
+
+
+
+/*************************************
+ *
  *  Draw a quad
  *
  *************************************/
@@ -1036,8 +1062,12 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 	mz_poly_extra_data &extra = object_data().next();
 
 	// texture coordinates have up to three fraction bits
-	int const ushift = 8 - BIT(regs[0x04], 4, 2);
-	int const vshift = 8 - BIT(regs[0x04], 6, 2);
+	int const ubits = BIT(regs[0x04], 4, 2);
+	int const vbits = BIT(regs[0x04], 6, 2);
+
+	int const xscale = std::clamp<int>((regs[0x6c] & 0xffff) - SCALE_BIAS, 0, 25);
+	int const yscale = std::clamp<int>((regs[0x6c] >> 16) - SCALE_BIAS, 0, 25);
+	int const xshift = BIT(regs[0x04], 2) ? 12 : 16; // x is in 1/16 pixel or in whole pixels
 
 	vertex_t vert[4];
 	for (int i = 0; i < 4; i++)
@@ -1048,14 +1078,9 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		int32_t const yo = (int16_t)(ixy >> 16);
 		int32_t const zo = (int16_t)iuvz;
 
-		int64_t x = (int64_t)(xo * matrix[0][0]) + (int64_t)(yo * matrix[0][1]) + (int64_t)(zo * matrix[0][2]) + point[0];
-		int64_t y = (int64_t)(xo * matrix[1][0]) + (int64_t)(yo * matrix[1][1]) + (int64_t)(zo * matrix[1][2]) + point[1];
-		int64_t z = (int64_t)(xo * matrix[2][0]) + (int64_t)(yo * matrix[2][1]) + (int64_t)(zo * matrix[2][2]) + point[2];
-
-		// Rounding hack
-		x = (x + 0x00004000) & ~0x00007fffULL;
-		y = (y + 0x00004000) & ~0x00007fffULL;
-		z = (z + 0x00004000) & ~0x00007fffULL;
+		int64_t const x = (int64_t)(xo * matrix[0][0]) + (int64_t)(yo * matrix[0][1]) + (int64_t)(zo * matrix[0][2]) + point[0];
+		int64_t const y = (int64_t)(xo * matrix[1][0]) + (int64_t)(yo * matrix[1][1]) + (int64_t)(zo * matrix[1][2]) + point[1];
+		int64_t const z = (int64_t)(xo * matrix[2][0]) + (int64_t)(yo * matrix[2][1]) + (int64_t)(zo * matrix[2][2]) + point[2];
 
 		// back face cull using polygon normal and first vertex
 		if (i == 0)
@@ -1082,14 +1107,15 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		if (depth + int32_t(regs[0x7c]) < 0 || depth <= 0 || depth > 0x7fff)
 			return;
 
-		float const ooz = 512.0f / z;
+		int shift;
+		int64_t const recip = zeus_reciprocal(z, shift);
 
 		vertex_t &dest = vert[corner[i]];
-		dest.x = x * ooz + 200.5f;
-		dest.y = y * ooz + 128.5f;
-		dest.p[0] = z;
-		dest.p[1] = BIT(iuvz, 16, 8) << ushift;
-		dest.p[2] = BIT(iuvz, 24, 8) << vshift;
+		dest.x = float((((x * recip) >> (shift - xscale)) + int32_t(regs[0x78])) * (1 << xshift)) * (1.0f / 65536.0f);
+		dest.y = (((y * recip) >> (shift - yscale)) + int32_t(regs[0x7a])) >> 16;
+		dest.p[0] = depth << 16;
+		dest.p[1] = BIT(iuvz, 16, 8) << (8 - ubits);
+		dest.p[2] = BIT(iuvz, 24, 8) << (8 - vbits);
 		dest.p[3] = 0xffff; // TODO: Lighting
 
 #if (VERBOSE & LOG_QUAD)
