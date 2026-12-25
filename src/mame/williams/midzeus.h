@@ -28,6 +28,7 @@
 
 struct mz_poly_extra_data
 {
+	void *          renderbase = nullptr;       // frame buffer
 	const uint16_t *palette = nullptr;
 	const void *    texbase = nullptr;
 	uint16_t        solidcolor = 0;
@@ -36,6 +37,7 @@ struct mz_poly_extra_data
 	uint16_t        texwidth = 0;
 	uint8_t         (*get_texel)(const void *, int, int, int) = nullptr;
 	uint32_t        ctrl_word = 0;
+	bool            right_to_left = false;
 	bool            depth_test_enable = false;
 	bool            depth_write_enable = false;
 	int16_t         zoffset = 0;
@@ -46,24 +48,28 @@ struct mz_poly_extra_data
 
 class midzeus_state;
 
-class midzeus_renderer : public poly_manager<float, mz_poly_extra_data, 4>
+class midzeus_renderer : public poly_manager<int64_t, mz_poly_extra_data, 4>
 {
 public:
 	midzeus_renderer(midzeus_state &state);
 
 	void render_poly(int32_t scanline, const extent_t& extent, const mz_poly_extra_data& object, int threadid);
-	void render_poly_solid_fixedz(int32_t scanline, const extent_t& extent, const mz_poly_extra_data& object, int threadid);
 
 	void zeus_draw_quad(bool long_fmt, const uint32_t *databuffer, const uint8_t *corner, bool logit);
-	void zeus_draw_solid_quad(const rectangle& rect, const vertex_t* vert);
+	void zeus_fill_screen();
 	void palette_changed() { m_palette_dirty = true; }
 
 private:
+	void zeus_draw_polygon(vertex_t *vert, int ubits, int vbits, mz_poly_extra_data &extra);
+	void submit(const mz_poly_extra_data &extra, int first, int last, const extent_t *extents);
+
 	midzeus_state& m_state;
 
 	using palette_array = std::array<uint16_t, 256>;
 	poly_array<palette_array, 1> m_palettes;    // the pixels are drawn later, so each palette is kept until then
 	bool m_palette_dirty = true;
+
+	extent_t m_extents[2][512]{};
 };
 
 typedef midzeus_renderer::vertex_t poly_vertex;
@@ -177,6 +183,7 @@ private:
 	int16_t     m_zeus_light[3]{};
 	void *      m_zeus_renderbase = 0;
 	uint16_t    m_zeus_palette[256]{};
+	int64_t     m_zeus_step[4]{};       // steps from pixel to pixel in the last row that had any
 	int         m_zeus_enable_logging = 0;
 	uint32_t    m_zeus_objdata = 0;
 	rectangle   m_zeus_cliprect;

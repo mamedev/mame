@@ -205,26 +205,26 @@ inline void midzeus_state::waveram_plot_check_depth_nowrite(int y, int x, uint16
 // 4x2 block size
 static inline uint8_t get_texel_4bit(const void *base, int y, int x, int width)
 {
-	uint32_t const byteoffs = (y / 2) * (width * 2) + ((x / 8) << 3) + ((y & 1) << 2) + ((x / 2) & 3);
+	int32_t const byteoffs = (y / 2) * (width * 2) + ((x / 8) << 3) + ((y & 1) << 2) + ((x / 2) & 3);
 	return (WAVERAM_READ8(base, byteoffs) >> (4 * (x & 1))) & 0x0f;
 }
 
 static inline uint8_t get_texel_8bit(const void *base, int y, int x, int width)
 {
-	uint32_t const byteoffs = (y / 2) * (width * 2) + ((x / 4) << 3) + ((y & 1) << 2) + (x & 3);
+	int32_t const byteoffs = (y / 2) * (width * 2) + ((x / 4) << 3) + ((y & 1) << 2) + (x & 3);
 	return WAVERAM_READ8(base, byteoffs);
 }
 
 // 2x2 block size
 static inline uint8_t get_texel_alt_4bit(const void *base, int y, int x, int width)
 {
-	uint32_t const byteoffs = (y / 4) * (width * 4) + ((x / 4) << 3) + ((y & 3) << 1) + ((x / 2) & 1);
+	int32_t const byteoffs = (y / 4) * (width * 4) + ((x / 4) << 3) + ((y & 3) << 1) + ((x / 2) & 1);
 	return (WAVERAM_READ8(base, byteoffs) >> (4 * (x & 1))) & 0x0f;
 }
 
 static inline uint8_t get_texel_alt_8bit(const void *base, int y, int x, int width)
 {
-	uint32_t const byteoffs =  (y / 4) * (width * 4) + ((x / 2) << 3) + ((y & 3) << 1) + (x & 1);
+	int32_t const byteoffs =  (y / 4) * (width * 4) + ((x / 2) << 3) + ((y & 3) << 1) + (x & 1);
 	return WAVERAM_READ8(base, byteoffs);
 }
 
@@ -236,7 +236,7 @@ static inline uint8_t get_texel_alt_8bit(const void *base, int y, int x, int wid
  *************************************/
 
 midzeus_renderer::midzeus_renderer(midzeus_state &state)
-	: poly_manager<float, mz_poly_extra_data, 4>(state.machine()),
+	: poly_manager<int64_t, mz_poly_extra_data, 4>(state.machine()),
 		m_state(state)
 {
 	register_poly_array(m_palettes);
@@ -265,6 +265,7 @@ void midzeus_state::video_start()
 	save_item(NAME(m_zeus_point));
 	save_item(NAME(m_zeus_light));
 	save_item(NAME(m_zeus_palette));
+	save_item(NAME(m_zeus_step));
 	save_item(NAME(m_zeus_objdata));
 	save_item(NAME(m_zeus_cliprect.min_x));
 	save_item(NAME(m_zeus_cliprect.max_x));
@@ -573,47 +574,7 @@ void midzeus_state::zeus_register_update(offs_t offset)
 		case 0x60:
 			// draw the quad that is in the registers: mk4 and invasn only fill the screen this way
 			if (m_zeusbase[0x60] & 1)
-			{
-				// m_zeusbase[0x00] = color
-				// m_zeusbase[0x02] = ??? = 0x000C0000
-				// m_zeusbase[0x04] = ??? = 0x00000E01
-				// m_zeusbase[0x06] = ??? = 0xFFFF0030
-				// m_zeusbase[0x08] = vert[0] = (y0 << 16) | x0
-				// m_zeusbase[0x0a] = vert[1] = (y1 << 16) | x1
-				// m_zeusbase[0x0c] = vert[2] = (y2 << 16) | x2
-				// m_zeusbase[0x0e] = vert[3] = (y3 << 16) | x3
-				// m_zeusbase[0x18] = ??? = 0xFFFFFFFF
-				// m_zeusbase[0x1a] = ??? = 0xFFFFFFFF
-				// m_zeusbase[0x1c] = ??? = 0xFFFFFFFF
-				// m_zeusbase[0x1e] = ??? = 0xFFFFFFFF
-				// m_zeusbase[0x20] = ??? = 0x00000000
-				// m_zeusbase[0x22] = ??? = 0x00000000
-				// m_zeusbase[0x24] = ??? = 0x00000000
-				// m_zeusbase[0x26] = ??? = 0x00000000
-				// m_zeusbase[0x40] = ??? = 0x00000000
-				// m_zeusbase[0x42] = ??? = 0x00000000
-				// m_zeusbase[0x44] = ??? = 0x00000000
-				// m_zeusbase[0x46] = ??? = 0x00000000
-				// m_zeusbase[0x4c] = ??? = 0x00808080 (brightness?)
-				// m_zeusbase[0x4e] = ??? = 0x00808080 (brightness?)
-				mz_poly_extra_data& extra = m_poly->object_data().next();
-				poly_vertex vert[4];
-
-				vert[0].x = (int16_t)m_zeusbase[0x08];
-				vert[0].y = (int16_t)(m_zeusbase[0x08] >> 16);
-				vert[1].x = (int16_t)m_zeusbase[0x0a];
-				vert[1].y = (int16_t)(m_zeusbase[0x0a] >> 16);
-				vert[2].x = (int16_t)m_zeusbase[0x0c];
-				vert[2].y = (int16_t)(m_zeusbase[0x0c] >> 16);
-				vert[3].x = (int16_t)m_zeusbase[0x0e];
-				vert[3].y = (int16_t)(m_zeusbase[0x0e] >> 16);
-
-				extra.solidcolor = m_zeusbase[0x00];
-				extra.zoffset = 0x7fff;
-
-				m_poly->zeus_draw_solid_quad(m_zeus_cliprect, vert);
-				m_poly->wait("Normal");
-			}
+				m_poly->zeus_fill_screen();
 			break;
 
 		case 0x70:
@@ -1059,7 +1020,7 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 	if (int64_t(rotnormal) * 256 + int32_t(regs[0x76]) >= 0)
 		return;
 
-	mz_poly_extra_data &extra = object_data().next();
+	mz_poly_extra_data extra;
 
 	// texture coordinates have up to three fraction bits
 	int const ubits = BIT(regs[0x04], 4, 2);
@@ -1067,7 +1028,6 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 
 	int const xscale = std::clamp<int>((regs[0x6c] & 0xffff) - SCALE_BIAS, 0, 25);
 	int const yscale = std::clamp<int>((regs[0x6c] >> 16) - SCALE_BIAS, 0, 25);
-	int const xshift = BIT(regs[0x04], 2) ? 12 : 16; // x is in 1/16 pixel or in whole pixels
 
 	vertex_t vert[4];
 	for (int i = 0; i < 4; i++)
@@ -1082,26 +1042,6 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		int64_t const y = (int64_t)(xo * matrix[1][0]) + (int64_t)(yo * matrix[1][1]) + (int64_t)(zo * matrix[1][2]) + point[1];
 		int64_t const z = (int64_t)(xo * matrix[2][0]) + (int64_t)(yo * matrix[2][1]) + (int64_t)(zo * matrix[2][2]) + point[2];
 
-		// back face cull using polygon normal and first vertex
-		if (i == 0)
-		{
-			int16_t normal[3];
-			int32_t rotnormal[3];
-
-			normal[0] = (int8_t)(databuffer[0] >> 0);
-			normal[1] = (int8_t)(databuffer[0] >> 8);
-			normal[2] = (int8_t)(databuffer[0] >> 16);
-
-			rotnormal[0] = normal[0] * matrix[0][0] + normal[1] * matrix[0][1] + normal[2] * matrix[0][2];
-			rotnormal[1] = normal[0] * matrix[1][0] + normal[1] * matrix[1][1] + normal[2] * matrix[1][2];
-			rotnormal[2] = normal[0] * matrix[2][0] + normal[1] * matrix[2][1] + normal[2] * matrix[2][2];
-
-			int64_t const dot = rotnormal[0] * x + rotnormal[1] * y + rotnormal[2] * z;
-
-			if (dot >= 0)
-				return;
-		}
-
 		// nothing is clipped: the whole quad is left out if a vertex is too near or too far away
 		int64_t const depth = z >> 16;
 		if (depth + int32_t(regs[0x7c]) < 0 || depth <= 0 || depth > 0x7fff)
@@ -1111,37 +1051,23 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		int64_t const recip = zeus_reciprocal(z, shift);
 
 		vertex_t &dest = vert[corner[i]];
-		dest.x = float((((x * recip) >> (shift - xscale)) + int32_t(regs[0x78])) * (1 << xshift)) * (1.0f / 65536.0f);
+		dest.x = int16_t(((x * recip) >> (shift - xscale)) + int32_t(regs[0x78])); // wraps far outside the screen
 		dest.y = (((y * recip) >> (shift - yscale)) + int32_t(regs[0x7a])) >> 16;
 		dest.p[0] = depth << 16;
-		dest.p[1] = BIT(iuvz, 16, 8) << (8 - ubits);
-		dest.p[2] = BIT(iuvz, 24, 8) << (8 - vbits);
-		dest.p[3] = 0xffff; // TODO: Lighting
+		dest.p[1] = BIT(iuvz, 16, 8) << (16 - ubits);
+		dest.p[2] = BIT(iuvz, 24, 8) << (16 - vbits);
+		dest.p[3] = 0xff << 16; // TODO: Lighting
 
 #if (VERBOSE & LOG_QUAD)
 		if (logit)
 		{
-			m_state.logerror("\t\t(%f,%f,%f) UV:(%02X,%02X) (%03X,%03X,%03X) screen=(%f,%f)\n",
+			m_state.logerror("\t\t(%f,%f,%f) UV:(%02X,%02X) (%03X,%03X,%03X) screen=(%f,%d) light=%02X\n",
 					(double) x * (1.0 / 65536.0), (double) y * (1.0 / 65536.0), (double) z * (1.0 / 65536.0),
 					(iuvz >> 16) & 0xff, (iuvz >> 24) & 0xff,
 					(databuffer[10 + i] >> 20) & 0x3ff, (databuffer[10 + i] >> 10) & 0x3ff, (databuffer[10 + i] >> 0) & 0x3ff,
-					(double) dest.x, (double) dest.y);
+					(double) dest.x * (BIT(regs[0x04], 2) ? 1.0 / 16.0 : 1.0), (int) dest.y, (int) (dest.p[3] >> 16));
 		}
 #endif
-	}
-
-	float maxx = vert[0].x, maxy = vert[0].y;
-	for (int i = 1; i < 4; i++)
-	{
-		maxx = std::max(maxx, vert[i].x);
-		maxy = std::max(maxy, vert[i].y);
-	}
-	for (vertex_t &v : vert)
-	{
-		if (v.x == maxx)
-			v.x += 0.0005f;
-		if (v.y == maxy)
-			v.y += 0.0005f;
 	}
 
 	if (ctrl_word & 0x01000000)
@@ -1187,36 +1113,31 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 	extra.depth_write_enable = BIT(regs[0x04], 9);
 	extra.zoffset = regs[0x7e] >> 16;
 
-	render_polygon<4, 4>(m_state.m_zeus_cliprect, render_delegate(&midzeus_renderer::render_poly, this), vert);
+	zeus_draw_polygon(vert, ubits, vbits, extra);
 }
 
 
-void midzeus_renderer::zeus_draw_solid_quad(const rectangle& rect, const vertex_t *vert)
+// a solid quad with its corners straight from the registers
+void midzeus_renderer::zeus_fill_screen()
 {
-	// The quad names its last pixel but poly.h's extents are half-open.
-	// Axis-aligned rectangles got an unambiguous last pixel, so grow it.
-	vertex_t v[4];
-	std::copy_n(vert, std::size(v), v);
+	auto const &regs = m_state.m_zeusbase;
 
-	bool rectangular = true;
+	vertex_t vert[4];
 	for (int i = 0; i < 4; i++)
-		if (v[i].x != v[(i + 1) & 3].x && v[i].y != v[(i + 1) & 3].y)
-			rectangular = false;
-
-	if (rectangular)
 	{
-		float const maxx = std::max({ v[0].x, v[1].x, v[2].x, v[3].x });
-		float const maxy = std::max({ v[0].y, v[1].y, v[2].y, v[3].y });
-		for (vertex_t &p : v)
-		{
-			if (p.x == maxx)
-				p.x += 1.0f;
-			if (p.y == maxy)
-				p.y += 1.0f;
-		}
+		vert[i].x = int16_t(regs[0x08 + i*2]);
+		vert[i].y = int16_t(regs[0x08 + i*2] >> 16);
+		vert[i].p = { 0x7fff << 16 }; // depth
 	}
-	m_state.m_poly->render_polygon<4, 0>(rect, render_delegate(&midzeus_renderer::render_poly_solid_fixedz, this), v);
+
+	mz_poly_extra_data extra;
+	extra.ctrl_word = 0x000c0000;
+	extra.solidcolor = regs[0x00] & 0x7fff;
+	extra.depth_write_enable = true;
+
+	zeus_draw_polygon(vert, 0, 0, extra);
 }
+
 
 
 /*************************************
@@ -1224,6 +1145,229 @@ void midzeus_renderer::zeus_draw_solid_quad(const rectangle& rect, const vertex_
  *  Rasterizers
  *
  *************************************/
+
+void midzeus_renderer::submit(const mz_poly_extra_data &extra, int first, int last, const extent_t *extents)
+{
+	mz_poly_extra_data &object = object_data().next();
+	object = extra;
+	object.renderbase = m_state.m_zeus_renderbase;
+	render_extents<4>(m_state.m_zeus_cliprect, render_delegate(&midzeus_renderer::render_poly, this), first, last - first + 1, extents);
+}
+
+
+// Walks down the edges of a quad and draws the rows between them. Its vertices are on whole lines, with x
+// in the precision that register 04 selects; all other values have 16 fraction bits. Every division uses
+// zeus_reciprocal, and what is cut off and when decides about single pixels.
+void midzeus_renderer::zeus_draw_polygon(vertex_t *vert, int ubits, int vbits, mz_poly_extra_data &extra)
+{
+	enum { Z, U, V, LIGHT, X };
+
+	struct edge
+	{
+		const vertex_t *top = nullptr, *bottom = nullptr;
+		int64_t rows = 0;                   // 0: both vertices are on the same line
+		const edge *previous = nullptr;     // the edge that ends on the line where this one starts
+		bool right = false;
+		int64_t step[5];
+
+		int64_t start(int which) const { return which == X ? top->x : top->p[which]; }
+		int64_t end(int which) const { return which == X ? bottom->x : bottom->p[which]; }
+	};
+
+	// x is in 1/16 pixel, or in whole pixels, which stand for the middle of a pixel
+	int const xshift = BIT(m_state.m_zeusbase[0x04], 2) ? 12 : 16;
+	auto const wrap = [xshift] (int64_t x) { return util::sext(x, xshift + 16); }; // everything about x has 16 bits
+	for (int i = 0; i < 4; i++)
+		vert[i].x = vert[i].x * (1 << xshift) + (xshift == 16 ? 0x8000 : 0);
+
+	// the steps keep more bits than the values themselves
+	int const zbits = std::clamp<int>((m_state.m_zeusbase[0x6e] >> 16) - SCALE_BIAS - 15, 0, 10);
+	int const lbits = std::clamp<int>((m_state.m_zeusbase[0x6e] & 0xffff) - SCALE_BIAS - 15, 0, 10);
+	int const stepbits[5] = { zbits, lbits + ubits, lbits + vbits, lbits, zbits + 16 - xshift };
+
+	edge edges[4];
+	int64_t firstline = vert[0].y, lastline = vert[0].y;
+	for (int i = 0; i < 4; i++)
+	{
+		const vertex_t &a = vert[i], &b = vert[(i + 1) & 3];
+		edge &e = edges[i];
+
+		firstline = std::min(firstline, a.y);
+		lastline = std::max(lastline, a.y);
+		if (a.y == b.y)
+			continue;
+
+		// the vertices go around clockwise, so right edges run down the screen. Quads that face away
+		// have them on the left; their rows come out with a negative width and are not drawn
+		e.right = a.y < b.y;
+		e.top = e.right ? &a : &b;
+		e.bottom = e.right ? &b : &a;
+		e.rows = e.bottom->y - e.top->y;
+
+		int shift;
+		int64_t const recip = zeus_reciprocal(e.rows, shift);
+		for (int which = 0; which < 5; which++)
+		{
+			// rounded towards the inside
+			int64_t const difference = e.end(which) - e.start(which);
+			int64_t const range = (which == X ? wrap(difference) : difference) * recip;
+			int const drop = shift + 1 - stepbits[which];
+			e.step[which] = e.right ? -(-range >> drop) : (range >> drop);
+		}
+	}
+
+	auto const walk = [&stepbits] (const edge &e, int64_t row, int which)
+	{
+		return e.start(which) + ((row * e.step[which] * 2) >> stepbits[which]);
+	};
+
+	for (int i = 0; i < 4; i++)
+	{
+		edge &e = edges[i];
+		if (!e.rows)
+			continue;
+
+		// go around the quad from the top vertex, away from this edge, past other vertices on the same line
+		int const direction = e.right ? 3 : 1;
+		int current = e.right ? i : ((i + 1) & 3), next = (current + direction) & 3;
+		for (int count = 0; count < 4 && vert[next].y == e.top->y; count++)
+		{
+			current = next;
+			next = (current + direction) & 3;
+		}
+		if (vert[next].y < e.top->y)
+			e.previous = &edges[e.right ? next : current];
+	}
+
+	// a quad that reaches beyond the left side of the screen is drawn from right to left
+	extra.right_to_left = std::any_of(vert, vert + 4, [] (const vertex_t &v) { return v.x < 0; });
+
+	// where an edge meets a line
+	struct crossing
+	{
+		const edge *e;
+		int64_t row;            // lines below the top of the edge
+		int64_t x;              // for the outline
+		const edge *walked;     // at the start of an edge, the other values still come from the previous one
+		int64_t walkedrow;
+		int64_t walkedx;
+	};
+
+	rectangle const &cliprect = m_state.m_zeus_cliprect;
+	int const top = std::max<int64_t>(firstline, cliprect.top());
+	int const bottom = std::min<int64_t>(lastline, cliprect.bottom());
+	int drawn[2] = { 0, 0 };
+	bool done = false;
+
+	for (int64_t y = firstline; y <= bottom && !done; y++)
+	{
+		if (y >= top)
+			for (auto &extents : m_extents)
+				extents[y - top].startx = extents[y - top].stopx = 0;
+
+		// find the crossings and sort them from left to right
+		crossing crossings[4];
+		int count = 0;
+		for (const edge &e : edges)
+		{
+			if (!e.rows || y < e.top->y || y > e.bottom->y || (y == e.bottom->y && y != lastline))
+				continue;
+
+			crossing c;
+			c.e = c.walked = &e;
+			c.row = c.walkedrow = y - e.top->y;
+			if (c.row == 0 && e.previous)
+			{
+				c.walked = e.previous;
+				c.walkedrow = e.previous->rows;
+			}
+			c.walkedx = wrap(walk(*c.walked, c.walkedrow, X));
+			c.x = (c.row == 0) ? e.top->x : (c.row == e.rows) ? e.bottom->x : c.walkedx;
+
+			// where two edges meet, the right one is first: it can end one span while the other begins the next
+			int pos = count++;
+			for ( ; pos > 0 && (crossings[pos - 1].x > c.x || (crossings[pos - 1].x == c.x && e.right)); pos--)
+				crossings[pos] = crossings[pos - 1];
+			crossings[pos] = c;
+		}
+
+		// quads that cross themselves can have two spans on a line
+		for (int span = 0; span * 2 + 1 < count; span++)
+		{
+			crossing *left = &crossings[span * 2], *right = left + 1;
+			if (left->e->right)
+				std::swap(left, right);
+
+			// the width of the line wraps as well: both ends are counted from the left one
+			int64_t const walkedwidth = wrap(right->walkedx - right->x);
+			left->walkedx = left->x + wrap(left->walkedx - left->x);
+			right->x = left->x + wrap(right->x - left->x);
+			right->walkedx = right->x + walkedwidth;
+
+			// inside out by a pixel or more: nothing more of the quad is drawn
+			if ((left->x >> 16) > (right->x >> 16))
+			{
+				done = true;
+				break;
+			}
+
+			// both ends move inwards by a quarter of a pixel
+			int64_t const leftx = (left->x >> 13) + 2;
+			int64_t const rightx = (right->x >> 13) - 2;
+			if (leftx > rightx || y < top)
+				continue;
+			int const startx = std::max<int64_t>(leftx >> 3, cliprect.left());
+			int const stopx = std::min<int64_t>(rightx >> 3, cliprect.right()) + 1;
+			if (startx >= stopx)
+				continue;
+
+			extent_t &extent = m_extents[span][y - top];
+			extent.startx = startx;
+			extent.stopx = stopx;
+			drawn[span] = y - top + 1;
+
+			// the first pixel, and where in it the edge is, seen from its middle. The texture coordinates are corrected
+			// by this distance, but not if x is in whole pixels
+			const crossing &begin = extra.right_to_left ? *right : *left;
+			int64_t const firstx = (extra.right_to_left ? begin.walkedx : begin.x) >> 16;
+			int const middle = int(BIT(begin.walkedx, 8, 8)) - 0x80;
+			int const fraction = (xshift == 16) ? 0 : extra.right_to_left ? ~middle : middle;
+
+			// a row that is one pixel wide has no steps of its own and keeps the last ones
+			bool const single = (left->walkedx >> 16) == (right->walkedx >> 16);
+			// the width counts in units of x
+			int64_t const width = ((right->walkedx >> xshift) - (left->walkedx >> xshift)) * (1 << xshift);
+			int shift;
+			int64_t const recip = zeus_reciprocal(std::max<int64_t>(width >> 12, 1), shift);
+
+			for (int which = 0; which < 4; which++)
+			{
+				int64_t &step = m_state.m_zeus_step[which];
+				if (!single)
+				{
+					// the ends lose their lowest bits before they are subtracted
+					int const drop = (which == Z) ? 16 : 9;
+					int64_t range = ((walk(*right->walked, right->walkedrow, which) >> drop) - (walk(*left->walked, left->walkedrow, which) >> drop)) * (1 << drop);
+					if (extra.right_to_left)
+						range = -range;
+					step = ((range * 16 * recip) >> (shift + 1)) * 2;
+				}
+
+				int64_t start = (begin.row == 0) ? begin.e->start(which) : (begin.row == begin.e->rows) ? begin.e->end(which) : walk(*begin.e, begin.row, which);
+				if (!single && (which == U || which == V))
+					start -= ((fraction * (step >> 9)) >> 8) * 512;
+
+				extent.param[which].dpdx = extra.right_to_left ? -step : step;
+				extent.param[which].start = start + (startx - firstx) * extent.param[which].dpdx;
+			}
+		}
+	}
+
+	for (int span = 0; span < 2; span++)
+		if (drawn[span])
+			submit(extra, top, top + drawn[span] - 1, m_extents[span]);
+}
+
 
 // Key on the nearest of the four filter taps, and let keyed neighbours take its texel so the
 // transparent color cannot bleed into the edge.  Ties round down.
@@ -1241,220 +1385,186 @@ static bool zeus_apply_color_key(uint8_t (&texels)[4], int32_t curu, int32_t cur
 
 void midzeus_renderer::render_poly(int32_t scanline, const extent_t& extent, const mz_poly_extra_data& object, int threadid)
 {
-	int32_t curz = extent.param[0].start;
-	int32_t curu = extent.param[1].start;
-	int32_t curv = extent.param[2].start;
-	int32_t curi = extent.param[3].start;
-	int32_t const dzdx = extent.param[0].dpdx;
-	int32_t const dudx = extent.param[1].dpdx;
-	int32_t const dvdx = extent.param[2].dpdx;
-	int32_t const didx = extent.param[3].dpdx;
-	const void *texbase = object.texbase;
-	const uint16_t *palette = object.palette;
-	uint16_t transcolor = object.transcolor;
-	uint32_t texwidth = object.texwidth;
+	const void *const texbase = object.texbase;
+	uint32_t const texwidth = object.texwidth;
+	int64_t curz = extent.param[0].start;
+	int64_t curu = extent.param[1].start;
+	int64_t curv = extent.param[2].start;
+	int64_t curi = extent.param[3].start;
+	int64_t const dzdx = extent.param[0].dpdx;
+	int64_t const dudx = extent.param[1].dpdx;
+	int64_t const dvdx = extent.param[2].dpdx;
+	int64_t const didx = extent.param[3].dpdx;
 
-	for (uint32_t x = extent.startx; x < extent.stopx; x++)
+	for (int x = extent.startx; x < extent.stopx; x++, curz += dzdx, curu += dudx, curv += dvdx, curi += didx)
 	{
-		uint16_t *depthptr = WAVERAM_PTRDEPTH(m_state.m_zeus_renderbase, scanline, x);
-		int32_t depth = (curz >> 16) + object.zoffset;
+		// from right to left, each pixel gets the depth and light level of the other one in its pair;
+		// the last pixel gets those of the pixel to its left if it has no partner (the clip limits are even)
+		int const partner = !object.right_to_left ? 0 : (BIT(x, 0) || x == extent.stopx - 1) ? -1 : 1;
 
-		if (depth > 0x7fff)
-			depth = 0x7fff;
+		uint16_t *const depthptr = WAVERAM_PTRDEPTH(object.renderbase, scanline, x);
+		int32_t const depth = std::min<int32_t>(((curz + partner * dzdx) >> 16) + object.zoffset, 0x7fff);
+		if (object.depth_test_enable && (depth < 0 || depth > *depthptr))
+			continue;
 
-		uint32_t i8 = curi >> 8;
+		rgb_t src = 0;
 
-		bool depth_pass;
-
-		if (object.depth_test_enable)
-			depth_pass = depth >= 0 && depth <= *depthptr;
-		else
-			depth_pass = true;
-
-		if (depth_pass)
+		if ((object.ctrl_word & 0x000c0000) == 0x000c0000)
 		{
-			rgb_t src = 0;
+			src.set_r(pal5bit(object.solidcolor >> 10));
+			src.set_g(pal5bit(object.solidcolor >> 5));
+			src.set_b(pal5bit(object.solidcolor));
+		}
+		else
+		{
+			uint32_t const u0 = curu >> 16;
+			uint32_t const v0 = object.voffset + (curv >> 16);
+			uint32_t const u1 = u0 + 1;
+			uint32_t const v1 = v0 + 1;
 
-			bool src_valid = true;
+			uint8_t texels[4];
 
-			if ((object.ctrl_word & 0x000c0000) == 0x000c0000)
+			texels[0] = object.get_texel(texbase, v0, u0, texwidth);
+			texels[1] = object.get_texel(texbase, v0, u1, texwidth);
+			texels[2] = object.get_texel(texbase, v1, u0, texwidth);
+			texels[3] = object.get_texel(texbase, v1, u1, texwidth);
+
+			if (!zeus_apply_color_key(texels, curu >> 8, curv >> 8, object.transcolor))
+				continue;
+
+			rgb_t color[4] = {0, 0, 0, 0};
+
+			for (uint32_t i = 0; i < 4; ++i)
 			{
-				src.set_r(pal5bit(object.solidcolor >> 10));
-				src.set_g(pal5bit(object.solidcolor >> 5));
-				src.set_b(pal5bit(object.solidcolor));
-			}
-			else
-			{
-				uint32_t const u0 = curu >> 8;
-				uint32_t const v0 = object.voffset + (curv >> 8);
-				uint32_t const u1 = u0 + 1;
-				uint32_t const v1 = v0 + 1;
+				uint16_t const pix = object.palette[texels[i]];
 
-				uint8_t texels[4];
-
-				texels[0] = object.get_texel(texbase, v0, u0, texwidth);
-				texels[1] = object.get_texel(texbase, v0, u1, texwidth);
-				texels[2] = object.get_texel(texbase, v1, u0, texwidth);
-				texels[3] = object.get_texel(texbase, v1, u1, texwidth);
-
-				if (zeus_apply_color_key(texels, curu, curv, transcolor))
-				{
-					rgb_t color[4] = {0, 0, 0, 0};
-
-					for (uint32_t i = 0; i < 4; ++i)
-					{
-						uint16_t const pix = palette[texels[i]];
-
-						color[i].set_r(pal5bit(pix >> 10));
-						color[i].set_g(pal5bit(pix >> 5));
-						color[i].set_b(pal5bit(pix));
-					}
-
-					src = rgbaint_t::bilinear_filter(color[0], color[1], color[2], color[3], curu & 0xff, curv & 0xff);
-				}
-				else
-				{
-					src_valid = false;
-				}
+				color[i].set_r(pal5bit(pix >> 10));
+				color[i].set_g(pal5bit(pix >> 5));
+				color[i].set_b(pal5bit(pix));
 			}
 
-			if (src_valid)
+			src = rgbaint_t::bilinear_filter(color[0], color[1], color[2], color[3], BIT(curu, 8, 8), BIT(curv, 8, 8));
+		}
+
+		uint32_t const i8 = std::max<int32_t>((curi + partner * didx + 0x8000) >> 16, 0);
+
+		uint16_t *const destptr = WAVERAM_PTRPIX(object.renderbase, scanline, x);
+		uint32_t const srcr = src.r();
+		uint32_t const srcg = src.g();
+		uint32_t const srcb = src.b();
+
+		uint32_t dstr = 0;
+		uint32_t dstg = 0;
+		uint32_t dstb = 0;
+
+		uint32_t outr = 0;
+		uint32_t outg = 0;
+		uint32_t outb = 0;
+
+		uint32_t const srca = object.alpha & 0xff;
+		uint32_t const dsta = (object.alpha >> 8) & 0xff;
+
+		// Destination enable?
+		if (object.blend & 0x00800000)
+		{
+			uint16_t const dst = *destptr;
+
+			dstr = (dst >> 10) & 0x1f;
+			dstg = (dst >> 5) & 0x1f;
+			dstb = dst & 0x1f;
+
+			dstr = (dstr << 3) | (dstr >> 2);
+			dstg = (dstg << 3) | (dstg >> 2);
+			dstb = (dstb << 3) | (dstb >> 2);
+		}
+
+		switch (object.blend)
+		{
+			case BLEND_OPAQUE1:
 			{
-				uint32_t const srcr = src.r();
-				uint32_t const srcg = src.g();
-				uint32_t const srcb = src.b();
+				outr = srcr;
+				outg = srcg;
+				outb = srcb;
+				break;
+			}
 
-				uint32_t dstr = 0;
-				uint32_t dstg = 0;
-				uint32_t dstb = 0;
+			case BLEND_OPAQUE2:
+			{
+				outr = (srcr * i8) >> 8;
+				outg = (srcg * i8) >> 8;
+				outb = (srcb * i8) >> 8;
+				break;
+			}
 
-				uint32_t outr = 0;
-				uint32_t outg = 0;
-				uint32_t outb = 0;
+			case BLEND_OPAQUE3:
+			{
+				outr = (srcr * i8) >> 8;
+				outg = (srcg * i8) >> 8;
+				outb = (srcb * i8) >> 8;
+				break;
+			}
 
-				uint32_t const srca = object.alpha & 0xff;
-				uint32_t const dsta = (object.alpha >> 8) & 0xff;
+			case BLEND_OPAQUE4:
+			{
+				outr = srcr;
+				outg = srcg;
+				outb = srcb;
+				break;
+			}
 
-				// Destination enable?
-				if (object.blend & 0x00800000)
-				{
-					uint16_t const dst = WAVERAM_READPIX(m_state.m_zeus_renderbase, scanline, x);
+			case BLEND_OPAQUE5:
+			{
+				// TODO: Fog factor?
+				outr = (srcr * srca) >> 8;
+				outg = (srcg * srca) >> 8;
+				outb = (srcb * srca) >> 8;
+				break;
+			}
 
-					dstr = (dst >> 10) & 0x1f;
-					dstg = (dst >> 5) & 0x1f;
-					dstb = dst & 0x1f;
+			case BLEND_ADD1:
+			{
+				outr = ((srcr * srca) >> 8) + dstr;
+				outg = ((srcg * srca) >> 8) + dstg;
+				outb = ((srcb * srca) >> 8) + dstb;
+				break;
+			}
 
-					dstr = (dstr << 3) | (dstr >> 2);
-					dstg = (dstg << 3) | (dstg >> 2);
-					dstb = (dstb << 3) | (dstb >> 2);
-				}
+			case BLEND_ADD2:
+			{
+				outr = ((srcr * srca) >> 8) + ((dstr * (dsta << 1)) >> 8);
+				outg = ((srcg * srca) >> 8) + ((dstg * (dsta << 1)) >> 8);
+				outb = ((srcb * srca) >> 8) + ((dstb * (dsta << 1)) >> 8);
+				break;
+			}
 
-				switch (object.blend)
-				{
-					case BLEND_OPAQUE1:
-					{
-						outr = srcr;
-						outg = srcg;
-						outb = srcb;
-						break;
-					}
-
-					case BLEND_OPAQUE2:
-					{
-						outr = (srcr * i8) >> 8;
-						outg = (srcg * i8) >> 8;
-						outb = (srcb * i8) >> 8;
-						break;
-					}
-
-					case BLEND_OPAQUE3:
-					{
-						outr = (srcr * i8) >> 8;
-						outg = (srcg * i8) >> 8;
-						outb = (srcb * i8) >> 8;
-						break;
-					}
-
-					case BLEND_OPAQUE4:
-					{
-						outr = srcr;
-						outg = srcg;
-						outb = srcb;
-						break;
-					}
-
-					case BLEND_OPAQUE5:
-					{
-						// TODO: Fog factor?
-						outr = (srcr * srca) >> 8;
-						outg = (srcg * srca) >> 8;
-						outb = (srcb * srca) >> 8;
-						break;
-					}
-
-					case BLEND_ADD1:
-					{
-						outr = ((srcr * srca) >> 8) + dstr;
-						outg = ((srcg * srca) >> 8) + dstg;
-						outb = ((srcb * srca) >> 8) + dstb;
-						break;
-					}
-
-					case BLEND_ADD2:
-					{
-						outr = ((srcr * srca) >> 8) + ((dstr * (dsta << 1)) >> 8);
-						outg = ((srcg * srca) >> 8) + ((dstg * (dsta << 1)) >> 8);
-						outb = ((srcb * srca) >> 8) + ((dstb * (dsta << 1)) >> 8);
-						break;
-					}
-
-					case BLEND_MUL1:
-					{
-						outr = (((srcr * (srca << 1)) >> 8) * dstr) >> 8;
-						outg = (((srcg * (srca << 1)) >> 8) * dstg) >> 8;
-						outb = (((srcb * (srca << 1)) >> 8) * dstb) >> 8;
-						break;
-					}
-					default:
-					{
-						outr = srcr;
-						outg = srcg;
-						outb = srcb;
-						break;
-					}
-				}
-
-				outr = outr > 0xff ? 0xff : outr;
-				outg = outg > 0xff ? 0xff : outg;
-				outb = outb > 0xff ? 0xff : outb;
-
-				outr >>= 3;
-				outg >>= 3;
-				outb >>= 3;
-
-				WAVERAM_WRITEPIX(m_state.m_zeus_renderbase, scanline, x, (outr << 10) | (outg << 5) | outb);
-
-				if (object.depth_write_enable)
-					*depthptr = depth;
+			case BLEND_MUL1:
+			{
+				outr = (((srcr * (srca << 1)) >> 8) * dstr) >> 8;
+				outg = (((srcg * (srca << 1)) >> 8) * dstg) >> 8;
+				outb = (((srcb * (srca << 1)) >> 8) * dstb) >> 8;
+				break;
+			}
+			default:
+			{
+				outr = srcr;
+				outg = srcg;
+				outb = srcb;
+				break;
 			}
 		}
 
-		curz += dzdx;
-		curu += dudx;
-		curv += dvdx;
-		curi += didx;
+		outr = outr > 0xff ? 0xff : outr;
+		outg = outg > 0xff ? 0xff : outg;
+		outb = outb > 0xff ? 0xff : outb;
+
+		outr >>= 3;
+		outg >>= 3;
+		outb >>= 3;
+
+		*destptr = (outr << 10) | (outg << 5) | outb;
+		if (object.depth_write_enable)
+			*depthptr = depth;
 	}
-}
-
-
-
-void midzeus_renderer::render_poly_solid_fixedz(int32_t scanline, const extent_t& extent, const mz_poly_extra_data& object, int threadid)
-{
-	uint16_t const color = object.solidcolor;
-	uint16_t const depth = object.zoffset;
-
-	for (int x = extent.startx; x < extent.stopx; x++)
-		m_state.waveram_plot_depth(scanline, x, color, depth);
 }
 
 
