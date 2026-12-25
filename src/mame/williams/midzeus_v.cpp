@@ -14,6 +14,8 @@
 
 #include "endianness.h"
 
+#include <algorithm>
+
 
 #define LOG_ZEUS    (1U << 1)
 #define LOG_PTR     (1U << 2)
@@ -143,7 +145,6 @@ inline void *midzeus_state::waveram0_ptr_from_texture_addr(uint32_t addr, int wi
 }
 
 
-
 /*************************************
  *
  *  Inlines for rendering
@@ -223,6 +224,7 @@ static inline uint8_t get_texel_alt_8bit(const void *base, int y, int x, int wid
 	return WAVERAM_READ8(base, byteoffs);
 }
 
+
 /*************************************
  *
  *  Video startup
@@ -232,7 +234,9 @@ static inline uint8_t get_texel_alt_8bit(const void *base, int y, int x, int wid
 midzeus_renderer::midzeus_renderer(midzeus_state &state)
 	: poly_manager<float, mz_poly_extra_data, 4>(state.machine()),
 		m_state(state)
-{}
+{
+	register_poly_array(m_palettes);
+}
 
 void midzeus_state::video_start()
 {
@@ -256,7 +260,7 @@ void midzeus_state::video_start()
 	save_item(NAME(m_zeus_matrix));
 	save_item(NAME(m_zeus_point));
 	save_item(NAME(m_zeus_light));
-	save_item(NAME(m_zeus_palbase));
+	save_item(NAME(m_zeus_palette));
 	save_item(NAME(m_zeus_objdata));
 	save_item(NAME(m_zeus_cliprect.min_x));
 	save_item(NAME(m_zeus_cliprect.max_x));
@@ -264,9 +268,7 @@ void midzeus_state::video_start()
 	save_item(NAME(m_zeus_cliprect.max_y));
 	save_pointer(NAME(m_waveram[0]), WAVERAM0_WIDTH * WAVERAM0_HEIGHT * 8 / sizeof(m_waveram[0][0]));
 	save_pointer(NAME(m_waveram[1]), WAVERAM1_WIDTH * WAVERAM1_HEIGHT * 8 / sizeof(m_waveram[1][0]));
-
-	// HACK
-	m_is_mk4b = strcmp(machine().system().name, "mk4b") == 0;
+	machine().save().register_postload(save_prepost_delegate(FUNC(midzeus_renderer::palette_changed), m_poly.get()));
 }
 
 
@@ -351,6 +353,8 @@ uint32_t midzeus_state::screen_update(screen_device &screen, bitmap_ind16 &bitma
 uint32_t midzeus_state::zeus_r(offs_t offset)
 {
 	bool logit = !machine().side_effects_disabled() && ((offset < 0xb0) || (offset > 0xb7));
+	if ((offset & ~7) == 0x50) // see zeus_register16_w
+		offset += 0x60;
 	uint32_t result = m_zeusbase[offset & ~1];
 
 	switch (offset & ~1)
@@ -441,58 +445,34 @@ void midzeus_state::zeus_w(offs_t offset, uint32_t data)
 
 void midzeus_state::zeus_pointer_w(uint32_t which, uint32_t data, bool logit)
 {
-	switch (which & 0xffffff)
+	const void *const base = waveram0_ptr_from_block_addr(data);
+	int const count = (data >> 24) + 1;
+
+	if ((which & 0xc000) == 0x8000)
 	{
-		case 0x008000:
-		case 0x018000:
-			if (logit)
-				LOGPTR(" -- setptr(objdata)\n");
-			m_zeus_objdata = data;
-			break;
-
-		// case 0x00c040: -- set in model data in invasn
-		case 0x00c040:
-			if (logit)
-				LOGPTR(" -- setptr(palbase)\n");
-			m_zeus_palbase = data;
-			break;
-
-		case 0x02c0f0:
-			if (logit)
-				LOGPTR(" -- setptr(unkbase)\n");
-			m_zeus_unkbase = data;
-			break;
-
-
-		// case 0x004040: -- set via FIFO command in mk4 (len=02)
-
-		// case 0x02c0f0: -- set in model data in mk4 (len=0f)
-		// case 0x03c0f0: -- set via FIFO command in mk4 (len=00)
-
-		// case 0x02c0e7: -- set via FIFO command in mk4 (len=08)
-
-		// case 0x04c09c: -- set via FIFO command in mk4 (len=08)
-
-		// case 0x05c0a5: -- set via FIFO command in mk4 (len=21)
-		// case 0x80c0a5: -- set via FIFO command in mk4 (len=3f)
-		// case 0x81c0a5: -- set via FIFO command in mk4 (len=35)
-		// case 0x82c0a5: -- set via FIFO command in mk4 (len=41)
-
-
-		// case 0x00c0f0: -- set via FIFO command in invasn (len=0f)
-
-		// case 0x00c0b0: -- set via FIFO command in invasn (len=3f) -- seems to be the same as c0a5
-		// case 0x05c0b0: -- set via FIFO command in invasn (len=21)
-
-		// case 0x00c09c: -- set via FIFO command in invasn (len=06)
-
-		// case 0x00c0a3: -- set via FIFO command in invasn (len=0a)
-
-
-		default:
-			if (logit)
-				LOGPTR(" -- setptr(%06X)\n", which & 0xffffff);
-			break;
+		if (logit)
+			LOGPTR(" -- setptr(objdata)\n");
+		m_zeus_objdata = data;
+	}
+	else if ((which & 0xffff) == 0xc040)
+	{
+		// four colors per block; a short palette leaves the rest of the old one
+		if (logit)
+			LOGPTR(" -- load palette\n");
+		for (int i = 0; i < std::min<int>(count * 4, std::size(m_zeus_palette)); i++)
+			m_zeus_palette[i] = WAVERAM_READ16(base, i);
+		m_poly->palette_changed();
+	}
+	else
+	{
+		// internal blocks 80-ff hold the microcode and the light table; the CPU sees them as registers 200-3ff
+		if (logit)
+			LOGPTR(" -- load(%06X)\n", which & 0xffffff);
+		for (int src = 0, dest = which & 0xff; dest >= 0x80 && dest < 0x100 && src < count; src++, dest++)
+		{
+			m_zeusbase[dest * 4 + 0] = WAVERAM_READ32(base, src * 2 + 0);
+			m_zeusbase[dest * 4 + 2] = WAVERAM_READ32(base, src * 2 + 1);
+		}
 	}
 
 	if (logit)
@@ -509,6 +489,10 @@ void midzeus_state::zeus_pointer_w(uint32_t which, uint32_t data, bool logit)
 
 void midzeus_state::zeus_register16_w(offs_t offset, uint16_t data, bool logit)
 {
+	// FIFO commands and microcode can only reach registers 00-7f, so they see b0-b7 as 50-57
+	if ((offset & ~7) == 0x50)
+		offset += 0x60;
+
 	// writes to register $CC need to force a partial update
 	if ((offset & ~1) == 0xcc)
 		m_screen->update_partial(m_screen->vpos());
@@ -533,6 +517,9 @@ void midzeus_state::zeus_register16_w(offs_t offset, uint16_t data, bool logit)
 
 void midzeus_state::zeus_register32_w(offs_t offset, uint32_t data, bool logit)
 {
+	if ((offset & ~7) == 0x50) // see zeus_register16_w
+		offset += 0x60;
+
 	// writes to register $CC need to force a partial update
 	if ((offset & ~1) == 0xcc)
 		m_screen->update_partial(m_screen->vpos());
@@ -569,58 +556,54 @@ void midzeus_state::zeus_register_update(offs_t offset)
 	// handle the writes; only trigger on low accesses
 	switch (offset)
 	{
-		case 0x52:
-			m_zeusbase[0xb2] = m_zeusbase[0x52];
+		case 0x58:
+			// block load started by the CPU: mk4 brings in its first microcode this way
+			zeus_pointer_w(m_zeusbase[0x5a], m_zeusbase[0x58], false);
 			break;
 
 		case 0x60:
-			// mk4 and invasn fill the screen here: 22FCFF in reg 0x80, a solid quad at (0,0)-(399,255)
+			// draw the quad that is in the registers: mk4 and invasn only fill the screen this way
 			if (m_zeusbase[0x60] & 1)
 			{
-				if ((m_zeusbase[0x80] & 0xffffff) == 0x22FCFF)
-				{
-					// m_zeusbase[0x00] = color
-					// m_zeusbase[0x02] = ??? = 0x000C0000
-					// m_zeusbase[0x04] = ??? = 0x00000E01
-					// m_zeusbase[0x06] = ??? = 0xFFFF0030
-					// m_zeusbase[0x08] = vert[0] = (y0 << 16) | x0
-					// m_zeusbase[0x0a] = vert[1] = (y1 << 16) | x1
-					// m_zeusbase[0x0c] = vert[2] = (y2 << 16) | x2
-					// m_zeusbase[0x0e] = vert[3] = (y3 << 16) | x3
-					// m_zeusbase[0x18] = ??? = 0xFFFFFFFF
-					// m_zeusbase[0x1a] = ??? = 0xFFFFFFFF
-					// m_zeusbase[0x1c] = ??? = 0xFFFFFFFF
-					// m_zeusbase[0x1e] = ??? = 0xFFFFFFFF
-					// m_zeusbase[0x20] = ??? = 0x00000000
-					// m_zeusbase[0x22] = ??? = 0x00000000
-					// m_zeusbase[0x24] = ??? = 0x00000000
-					// m_zeusbase[0x26] = ??? = 0x00000000
-					// m_zeusbase[0x40] = ??? = 0x00000000
-					// m_zeusbase[0x42] = ??? = 0x00000000
-					// m_zeusbase[0x44] = ??? = 0x00000000
-					// m_zeusbase[0x46] = ??? = 0x00000000
-					// m_zeusbase[0x4c] = ??? = 0x00808080 (brightness?)
-					// m_zeusbase[0x4e] = ??? = 0x00808080 (brightness?)
-					mz_poly_extra_data& extra = m_poly->object_data().next();
-					poly_vertex vert[4];
+				// m_zeusbase[0x00] = color
+				// m_zeusbase[0x02] = ??? = 0x000C0000
+				// m_zeusbase[0x04] = ??? = 0x00000E01
+				// m_zeusbase[0x06] = ??? = 0xFFFF0030
+				// m_zeusbase[0x08] = vert[0] = (y0 << 16) | x0
+				// m_zeusbase[0x0a] = vert[1] = (y1 << 16) | x1
+				// m_zeusbase[0x0c] = vert[2] = (y2 << 16) | x2
+				// m_zeusbase[0x0e] = vert[3] = (y3 << 16) | x3
+				// m_zeusbase[0x18] = ??? = 0xFFFFFFFF
+				// m_zeusbase[0x1a] = ??? = 0xFFFFFFFF
+				// m_zeusbase[0x1c] = ??? = 0xFFFFFFFF
+				// m_zeusbase[0x1e] = ??? = 0xFFFFFFFF
+				// m_zeusbase[0x20] = ??? = 0x00000000
+				// m_zeusbase[0x22] = ??? = 0x00000000
+				// m_zeusbase[0x24] = ??? = 0x00000000
+				// m_zeusbase[0x26] = ??? = 0x00000000
+				// m_zeusbase[0x40] = ??? = 0x00000000
+				// m_zeusbase[0x42] = ??? = 0x00000000
+				// m_zeusbase[0x44] = ??? = 0x00000000
+				// m_zeusbase[0x46] = ??? = 0x00000000
+				// m_zeusbase[0x4c] = ??? = 0x00808080 (brightness?)
+				// m_zeusbase[0x4e] = ??? = 0x00808080 (brightness?)
+				mz_poly_extra_data& extra = m_poly->object_data().next();
+				poly_vertex vert[4];
 
-					vert[0].x = (int16_t)m_zeusbase[0x08];
-					vert[0].y = (int16_t)(m_zeusbase[0x08] >> 16);
-					vert[1].x = (int16_t)m_zeusbase[0x0a];
-					vert[1].y = (int16_t)(m_zeusbase[0x0a] >> 16);
-					vert[2].x = (int16_t)m_zeusbase[0x0c];
-					vert[2].y = (int16_t)(m_zeusbase[0x0c] >> 16);
-					vert[3].x = (int16_t)m_zeusbase[0x0e];
-					vert[3].y = (int16_t)(m_zeusbase[0x0e] >> 16);
+				vert[0].x = (int16_t)m_zeusbase[0x08];
+				vert[0].y = (int16_t)(m_zeusbase[0x08] >> 16);
+				vert[1].x = (int16_t)m_zeusbase[0x0a];
+				vert[1].y = (int16_t)(m_zeusbase[0x0a] >> 16);
+				vert[2].x = (int16_t)m_zeusbase[0x0c];
+				vert[2].y = (int16_t)(m_zeusbase[0x0c] >> 16);
+				vert[3].x = (int16_t)m_zeusbase[0x0e];
+				vert[3].y = (int16_t)(m_zeusbase[0x0e] >> 16);
 
-					extra.solidcolor = m_zeusbase[0x00];
-					extra.zoffset = 0x7fff;
+				extra.solidcolor = m_zeusbase[0x00];
+				extra.zoffset = 0x7fff;
 
-					m_poly->zeus_draw_solid_quad(m_zeus_cliprect, vert);
-					m_poly->wait("Normal");
-				}
-				else
-					LOGCMD("Execute unknown command\n");
+				m_poly->zeus_draw_solid_quad(m_zeus_cliprect, vert);
+				m_poly->wait("Normal");
 			}
 			break;
 
@@ -661,6 +644,7 @@ void midzeus_state::zeus_register_update(offs_t offset)
 				{
 					void *dest;
 
+					m_poly->wait("vram_write");
 					if (m_zeusbase[0xb6] & 0x80000000)
 						dest = waveram1_ptr_from_expanded_addr(m_zeusbase[0xb4]);
 					else
@@ -742,70 +726,116 @@ void midzeus_state::zeus_register_update(offs_t offset)
 
 /*************************************
  *
+ *  Find out what a command does
+ *
+ *************************************/
+
+// The Zeus chip has no commands of its own: the command number is the address of the microcode
+// that carries it out, and the games load different microcode. Each instruction takes 64 bits,
+// two registers here, and only a few of its fields are needed to tell the commands apart.
+midzeus_state::zeus_command midzeus_state::zeus_read_microcode(uint8_t command) const
+{
+	zeus_command result;
+	int corners = 0;
+	uint8_t pc = command;
+
+	for (int count = 0; count < 0x80; count++)
+	{
+		uint32_t const w0 = m_zeusbase[0x200 + (pc & 0x7f) * 4];
+		uint32_t const w1 = m_zeusbase[0x202 + (pc & 0x7f) * 4];
+		pc++;
+
+		uint8_t const input = BIT(w0, 16, 4);   // what is loaded into the input memory
+		uint8_t const row = BIT(w0, 14, 2);     // and where
+		uint8_t const slot = BIT(w0, 12, 2);
+		uint8_t const sequence = BIT(w0, 8, 4); // what comes after this instruction
+		uint8_t const reg = BIT(w0, 0, 7);      // register that is written
+		uint8_t const write = BIT(w1, 28, 4);   // and with what
+
+		// fetching the next command ends this one
+		if (input == 0x8)
+		{
+			result.next = BIT(w1, 12, 4) == 8 ? zeus_command::MODEL : zeus_command::FIFO;
+			break;
+		}
+
+		// data taken: a block of model data, or a word from the FIFO
+		bool const pair = (input & 7) == 3 && !BIT(slot, 0);
+		if (input == 0xf || write == 0x4)
+			result.model_blocks++;
+		else if (pair || write == 0x9 || (BIT(w1, 20, 2) && BIT(w1, 12, 4) == 0))
+			result.fifo_words++;
+
+		// vertices
+		if ((input == 0xf || (input == 0xb && pair)) && slot == 0 && corners < 4)
+			result.corner[corners++] = row;
+
+		// registers written
+		if (BIT(write, 3))
+		{
+			if (sequence == 0xf && BIT(w0, 26)) // the command word names the register
+				result.job = write == 0xb ? zeus_command::REG16 : zeus_command::REG32;
+			else switch (reg)
+			{
+				case 0x06:  result.texture = true;              break;
+				case 0x52:  result.job = zeus_command::CLEAR;   break; // wave RAM data
+				case 0x58:  result.load = true;                 break; // block load
+				case 0x60:  result.job = zeus_command::QUAD;    break; // draw
+				case 0x74:  result.job = zeus_command::MATRIX;  break; // translation vector
+			}
+		}
+		else if (input == 0x3 && row == 3 && pair)
+			result.job = zeus_command::LIGHT;
+
+		if (sequence == 0xf) // end
+			break;
+		else if (sequence == 0xe) // jump
+			pc = BIT(w0, 0, 7);
+	}
+
+	// stay within the buffers whatever has been loaded
+	result.fifo_words = std::min<uint8_t>(result.fifo_words, std::size(m_zeus_fifo) - 1);
+	result.model_blocks = std::min<uint8_t>(result.model_blocks, 15);
+	return result;
+}
+
+
+
+/*************************************
+ *
  *  Process the FIFO
  *
  *************************************/
 
 int midzeus_state::zeus_fifo_process(const uint32_t *data, int numwords)
 {
-	// handle logging
-	switch (data[0] >> 24)
+	zeus_command const command = zeus_read_microcode(data[0] >> 24);
+	if (numwords <= command.fifo_words)
+		return false;
+
+	if (m_log_fifo)
+		log_fifo_command(data, numwords, "\n");
+
+	switch (command.job)
 	{
-		// 0x00/0x01: set pointer
-		// in model data, this is 0x0C
-		case 0x00:
-		case 0x01:
-			if (numwords < 2 && data[0] != 0)
-				return false;
-			if (m_log_fifo)
-				log_fifo_command(data, numwords, "");
-			zeus_pointer_w(data[0] & 0xffffff, data[1], m_log_fifo);
+		case zeus_command::NONE:
 			break;
 
-		// 0x13: render model based on previously set information
-		case 0x13:  // invasn
-			if (m_log_fifo)
-				log_fifo_command(data, numwords, "");
-			zeus_draw_model((m_zeusbase[0x06] << 16), m_log_fifo);
-			break;
-
-		// 0x17: write 16-bit value to low registers
-		case 0x17:
-			if (m_log_fifo)
-				log_fifo_command(data, numwords, " -- reg16");
+		case zeus_command::REG16:
 			zeus_register16_w((data[0] >> 16) & 0x7f, data[0], m_log_fifo);
 			break;
 
-		// 0x18: write 32-bit value to low registers
-		// in model data, this is 0x19
-		case 0x18:
-			if (numwords < 2)
-				return false;
-			if (m_log_fifo)
-				log_fifo_command(data, numwords, " -- reg32");
+		case zeus_command::REG32:
 			zeus_register32_w((data[0] >> 16) & 0x7f, data[1], m_log_fifo);
 			break;
 
-		// 0x1A/0x1B: sync pipeline(?)
-		case 0x1a:
-		case 0x1b:
-			if (m_log_fifo)
-				log_fifo_command(data, numwords, " -- sync\n");
-			break;
-
-		// 0x1C/0x1E: write matrix and translation vector
-		case 0x1c:
-		case 0x1e:
-
+		// matrix and translation vector
+		case zeus_command::MATRIX:
 			// single matrix form
-			if ((data[0] & 0xffff) != 0x7fff)
+			if (command.fifo_words <= 7)
 			{
-				// requires 8 words total
-				if (numwords < 8)
-					return false;
 				if (m_log_fifo)
 				{
-					log_fifo_command(data, numwords, "");
 					LOGCMD("\n\t\tmatrix ( %04X %04X %04X ) ( %04X %04X %04X ) ( %04X %04X %04X )\n\t\tvector %8.2f %8.2f %8.5f\n",
 						data[2] & 0xffff,   data[2] >> 16,      data[0] & 0xffff,
 						data[3] & 0xffff,   data[3] >> 16,      data[1] >> 16,
@@ -832,12 +862,8 @@ int midzeus_state::zeus_fifo_process(const uint32_t *data, int numwords)
 				int16_t matrix1[3][3];
 				int16_t matrix2[3][3];
 
-				// requires 13 words total
-				if (numwords < 13)
-					return false;
 				if (m_log_fifo)
 				{
-					log_fifo_command(data, numwords, "");
 					LOGCMD("\n\t\tmatrix ( %04X %04X %04X ) ( %04X %04X %04X ) ( %04X %04X %04X )\n\t\tmatrix ( %04X %04X %04X ) ( %04X %04X %04X ) ( %04X %04X %04X )\n\t\tvector %8.2f %8.2f %8.5f\n",
 						data[4] & 0xffff,   data[4] >> 16,      data[5] >> 16,
 						data[8] & 0xffff,   data[8] >> 16,      data[6] >> 16,
@@ -878,81 +904,38 @@ int midzeus_state::zeus_fifo_process(const uint32_t *data, int numwords)
 			}
 			break;
 
-		// 0x23: some additional X,Y,Z coordinates
-		// 0x2e: same for invasn
-		case 0x23:
-		case 0x2e:
-			if (numwords < 2)
-				return false;
-			if (m_log_fifo)
-			{
-				log_fifo_command(data, numwords, "");
-				LOGCMD(" -- light xyz = %d,%d,%d\n", (int16_t)data[1], (int16_t)(data[1] >> 16), (int16_t)data[0]);
-			}
-
+		case zeus_command::LIGHT:
 			m_zeus_light[0] = (int16_t)(data[1] & 0xffff);
 			m_zeus_light[1] = (int16_t)(data[1] >> 16);
 			m_zeus_light[2] = (int16_t)(data[0] & 0xffff);
-			break;
-		// 0x25: display control?
-		// 0x28: same for mk4b
-		// 0x30: same for invasn
-		case 0x25:
-			// 0x25 is used differently in mk4b. What determines this?
-			if (m_is_mk4b)
-			{
-				if (numwords < 2)
-					return false;
-
-				break;
-			}
-			[[fallthrough]];
-		case 0x28:
-		case 0x30:
-			if (numwords < 4 || ((data[0] & 0x808000) && numwords < 10))
-				return false;
-
 			if (m_log_fifo)
-				log_fifo_command(data, numwords, " -- alt. quad and hack screen clear\n");
+				LOGCMD(" -- light xyz = %d,%d,%d\n", m_zeus_light[0], m_zeus_light[1], m_zeus_light[2]);
+			break;
 
-			if ((numwords < 10) && (data[0] & 0xffff7f) == 0)
-			{
-				// not right -- just a hack
-				for (int y = m_zeus_cliprect.min_y; y <= m_zeus_cliprect.max_y; y++)
-					for (int x = m_zeus_cliprect.min_x; x <= m_zeus_cliprect.max_x; x++)
-						waveram_plot_depth(y, x, 0, 0x7fff);
-			}
+		case zeus_command::QUAD:
+			if (command.model_blocks)
+				LOGCMD("Quad command for model data in the FIFO\n");
 			else
-			{
-				uint32_t const texdata = (m_zeusbase[0x06] << 16) | (m_zeusbase[0x00] >> 16);
-				m_poly->zeus_draw_quad(false, data, texdata, m_log_fifo);
-			}
+				m_poly->zeus_draw_quad(false, data, command.corner, m_log_fifo);
 			break;
 
-		// 0x2d: unknown - invasn
-		// 0x70: same for mk4
-		case 0x2d:
-		case 0x70:
-			if (m_log_fifo)
-				log_fifo_command(data, numwords, "\n");
-			break;
-
-		// 0x67: render model with inline texture info
-		case 0x67:
-			if (numwords < 3)
-				return false;
-			if (m_log_fifo)
-				log_fifo_command(data, numwords, "");
-			m_zeus_objdata = data[1];
-			zeus_draw_model(data[2], m_log_fifo);
-			break;
-
-		default:
-			LOGCMD("Unknown command %08X\n", data[0]);
-			if (m_log_fifo)
-				log_fifo_command(data, numwords, "\n");
+		case zeus_command::CLEAR:
+			// not right -- just a hack
+			for (int y = m_zeus_cliprect.min_y; y <= m_zeus_cliprect.max_y; y++)
+				for (int x = m_zeus_cliprect.min_x; x <= m_zeus_cliprect.max_x; x++)
+					waveram_plot_depth(y, x, 0, 0x7fff);
 			break;
 	}
+
+	if (command.load)
+		zeus_pointer_w(data[0] & 0xffffff, data[1], m_log_fifo);
+	if (command.texture)
+	{
+		zeus_register16_w(0x01, data[2], m_log_fifo);
+		zeus_register16_w(0x06, data[2] >> 16, m_log_fifo);
+	}
+	if (command.next == zeus_command::MODEL)
+		zeus_draw_model(m_log_fifo);
 	return true;
 }
 
@@ -964,10 +947,11 @@ int midzeus_state::zeus_fifo_process(const uint32_t *data, int numwords)
  *
  *************************************/
 
-void midzeus_state::zeus_draw_model(uint32_t texdata, bool logit)
+void midzeus_state::zeus_draw_model(bool logit)
 {
 	uint32_t databuffer[32];
 	int databufcount = 0;
+	zeus_command command;
 	bool model_done = false;
 
 	if (logit)
@@ -989,60 +973,33 @@ void midzeus_state::zeus_draw_model(uint32_t texdata, bool logit)
 			databuffer[databufcount++] = WAVERAM_READ32(base, curoffs * 2 + 1);
 
 			// if this is enough, process the command
-			uint8_t const cmd = databuffer[0] >> 24;
-			int const countneeded = (cmd == 0x25 || cmd == 0x30 || cmd == 0x28) ? 14 : 2;
-			if (databufcount == countneeded)
+			if (databufcount == 2)
+				command = zeus_read_microcode(databuffer[0] >> 24);
+			if (databufcount == 2 + command.model_blocks * 2)
 			{
 				// handle logging of the command
 				if (logit)
 				{
-					int offs;
 					LOGMODEL("\t");
-					for (offs = 0; offs < databufcount; offs++)
+					for (int offs = 0; offs < databufcount; offs++)
 						LOGMODEL("%08X ", databuffer[offs]);
-					LOGMODEL("-- ");
+					LOGMODEL("\n");
 				}
 
 				// handle the command
-				switch (cmd)
-				{
-					case 0x08:
-						if (logit)
-							LOGMODEL("end of model\n");
-						model_done = true;
-						break;
+				if (command.job == zeus_command::REG16)
+					zeus_register16_w((databuffer[0] >> 16) & 0x7f, databuffer[0], logit);
+				else if (command.job == zeus_command::REG32)
+					zeus_register32_w((databuffer[0] >> 16) & 0x7f, databuffer[1], logit);
+				else if (command.job == zeus_command::QUAD && command.model_blocks)
+					m_poly->zeus_draw_quad(true, databuffer, command.corner, logit);
+				else if (command.job != zeus_command::NONE)
+					LOGMODEL("Command not expected in model data\n");
 
-					case 0x0c:  // mk4/invasn
-						zeus_pointer_w(databuffer[0] & 0xffffff, databuffer[1], logit);
-						break;
-
-					case 0x17:  // mk4
-						if (logit)
-							LOGMODEL("reg16");
-						zeus_register16_w((databuffer[0] >> 16) & 0x7f, databuffer[0], logit);
-						if (((databuffer[0] >> 16) & 0x7f) == 0x06)
-							texdata = (texdata & 0xffff) | (m_zeusbase[0x06] << 16);
-						break;
-
-					case 0x19:  // invasn
-						if (logit)
-							LOGMODEL("reg32");
-						zeus_register32_w((databuffer[0] >> 16) & 0x7f, databuffer[1], logit);
-						if (((databuffer[0] >> 16) & 0x7f) == 0x06)
-							texdata = (texdata & 0xffff) | (m_zeusbase[0x06] << 16);
-						break;
-
-					case 0x25:  // mk4
-					case 0x28:  // mk4r1
-					case 0x30:  // invasn
-						m_poly->zeus_draw_quad(true, databuffer, texdata, logit);
-						break;
-
-					default:
-						if (logit)
-							LOGMODEL("unknown\n");
-						break;
-				}
+				if (command.load)
+					zeus_pointer_w(databuffer[0] & 0xffffff, databuffer[1], logit);
+				if (command.next == zeus_command::FIFO)
+					model_done = true;
 
 				// reset the count
 				databufcount = 0;
@@ -1059,37 +1016,32 @@ void midzeus_state::zeus_draw_model(uint32_t texdata, bool logit)
  *
  *************************************/
 
-void midzeus_renderer::zeus_draw_quad(int long_fmt, const uint32_t *databuffer, uint32_t texdata, bool logit)
+void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer, const uint8_t *corner, bool logit)
 {
-	poly_vertex clipvert[8];
-	poly_vertex vert[4];
+	auto const &regs = m_state.m_zeusbase;
+	int16_t const (*const matrix)[3] = m_state.m_zeus_matrix;
+	int32_t const *const point = m_state.m_zeus_point;
 
 	uint32_t const ctrl_word = databuffer[long_fmt ? 1 : 9];
-
-	uint32_t const texbase = ((texdata >> 10) & 0x3f0000) | (texdata & 0xffff);
-	uint32_t const texwshift = (texdata >> 22) & 7;
-
-	uint32_t const ushift = 8 - ((m_state.m_zeusbase[0x04] >> 4) & 3);
-	uint32_t const vshift = 8 - ((m_state.m_zeusbase[0x04] >> 6) & 3);
-
 	int const xy_offset = long_fmt ? 2 : 1;
 
-	int16_t (*zeus_matrix)[3] = m_state.m_zeus_matrix;
-	int32_t *zeus_point = m_state.m_zeus_point;
+	// texture coordinates have up to three fraction bits
+	int const ushift = 8 - BIT(regs[0x04], 4, 2);
+	int const vshift = 8 - BIT(regs[0x04], 6, 2);
 
-	for (uint32_t i = 0; i < 4; i++)
+	vertex_t clipvert[8];
+	vertex_t vert[4];
+	for (int i = 0; i < 4; i++)
 	{
 		uint32_t const ixy = databuffer[xy_offset + i*2];
 		uint32_t const iuvz = databuffer[xy_offset + 1 + i*2];
 		int32_t const xo = (int16_t)ixy;
 		int32_t const yo = (int16_t)(ixy >> 16);
 		int32_t const zo = (int16_t)iuvz;
-		uint8_t const u = iuvz >> 16;
-		uint8_t const v = iuvz >> 24;
 
-		int64_t x = (int64_t)(xo * zeus_matrix[0][0]) + (int64_t)(yo * zeus_matrix[0][1]) + (int64_t)(zo * zeus_matrix[0][2]) + zeus_point[0];
-		int64_t y = (int64_t)(xo * zeus_matrix[1][0]) + (int64_t)(yo * zeus_matrix[1][1]) + (int64_t)(zo * zeus_matrix[1][2]) + zeus_point[1];
-		int64_t z = (int64_t)(xo * zeus_matrix[2][0]) + (int64_t)(yo * zeus_matrix[2][1]) + (int64_t)(zo * zeus_matrix[2][2]) + zeus_point[2];
+		int64_t x = (int64_t)(xo * matrix[0][0]) + (int64_t)(yo * matrix[0][1]) + (int64_t)(zo * matrix[0][2]) + point[0];
+		int64_t y = (int64_t)(xo * matrix[1][0]) + (int64_t)(yo * matrix[1][1]) + (int64_t)(zo * matrix[1][2]) + point[1];
+		int64_t z = (int64_t)(xo * matrix[2][0]) + (int64_t)(yo * matrix[2][1]) + (int64_t)(zo * matrix[2][2]) + point[2];
 
 		// Rounding hack
 		x = (x + 0x00004000) & ~0x00007fffULL;
@@ -1106,9 +1058,9 @@ void midzeus_renderer::zeus_draw_quad(int long_fmt, const uint32_t *databuffer, 
 			normal[1] = (int8_t)(databuffer[0] >> 8);
 			normal[2] = (int8_t)(databuffer[0] >> 16);
 
-			rotnormal[0] = normal[0] * zeus_matrix[0][0] + normal[1] * zeus_matrix[0][1] + normal[2] * zeus_matrix[0][2];
-			rotnormal[1] = normal[0] * zeus_matrix[1][0] + normal[1] * zeus_matrix[1][1] + normal[2] * zeus_matrix[1][2];
-			rotnormal[2] = normal[0] * zeus_matrix[2][0] + normal[1] * zeus_matrix[2][1] + normal[2] * zeus_matrix[2][2];
+			rotnormal[0] = normal[0] * matrix[0][0] + normal[1] * matrix[0][1] + normal[2] * matrix[0][2];
+			rotnormal[1] = normal[0] * matrix[1][0] + normal[1] * matrix[1][1] + normal[2] * matrix[1][2];
+			rotnormal[2] = normal[0] * matrix[2][0] + normal[1] * matrix[2][1] + normal[2] * matrix[2][2];
 
 			int64_t const dot = rotnormal[0] * x + rotnormal[1] * y + rotnormal[2] * z;
 
@@ -1116,38 +1068,26 @@ void midzeus_renderer::zeus_draw_quad(int long_fmt, const uint32_t *databuffer, 
 				return;
 		}
 
-		if (long_fmt)
-		{
-#if 0
-			// TODO: Lighting
-			uint32_t inormal = databuffer[10 + i];
-			int32_t xn = util::sext((inormal >>  0) & 0x3ff, 10);
-			int32_t yn = util::sext((inormal >> 10) & 0x3ff, 10);
-			int32_t zn = util::sext((inormal >> 20) & 0x3ff, 10);
-#endif
-		}
-
-		vert[i].x = x;
-		vert[i].y = y;
-		vert[i].p[0] = z;
-		vert[i].p[1] = u << ushift;
-		vert[i].p[2] = v << vshift;
-		vert[i].p[3] = 0xffff;
+		vertex_t &dest = vert[corner[i]];
+		dest.x = x;
+		dest.y = y;
+		dest.p[0] = z;
+		dest.p[1] = BIT(iuvz, 16, 8) << ushift;
+		dest.p[2] = BIT(iuvz, 24, 8) << vshift;
+		dest.p[3] = 0xffff; // TODO: Lighting
 
 #if (VERBOSE & LOG_QUAD)
 		if (logit)
 		{
-			m_state.logerror("\t\t(%f,%f,%f) UV:(%02X,%02X) UV_SCALE:(%02X,%02X) (%03X,%03X,%03X) dot=%08X\n",
-					(double) vert[i].x * (1.0 / 65536.0), (double) vert[i].y * (1.0 / 65536.0), (double) vert[i].p[0] * (1.0 / 65536.0),
+			m_state.logerror("\t\t(%f,%f,%f) UV:(%02X,%02X) (%03X,%03X,%03X)\n",
+					(double) x * (1.0 / 65536.0), (double) y * (1.0 / 65536.0), (double) z * (1.0 / 65536.0),
 					(iuvz >> 16) & 0xff, (iuvz >> 24) & 0xff,
-					(int)(vert[i].p[1] / 256.0f), (int)(vert[i].p[2] / 256.0f),
-					(databuffer[10 + i] >> 20) & 0x3ff, (databuffer[10 + i] >> 10) & 0x3ff, (databuffer[10 + i] >> 0) & 0x3ff,
-					0);
+					(databuffer[10 + i] >> 20) & 0x3ff, (databuffer[10 + i] >> 10) & 0x3ff, (databuffer[10 + i] >> 0) & 0x3ff);
 		}
 #endif
 	}
 
-	uint32_t const numverts = m_state.m_poly->zclip_if_less<4>(4, &vert[0], &clipvert[0], 512.0f);
+	uint32_t const numverts = zclip_if_less<4>(4, &vert[0], &clipvert[0], 512.0f);
 	if (numverts < 3)
 		return;
 
@@ -1177,10 +1117,13 @@ void midzeus_renderer::zeus_draw_quad(int long_fmt, const uint32_t *databuffer, 
 			clipvert[i].y += 0.0005f;
 	}
 
-	mz_poly_extra_data& extra = m_state.m_poly->object_data().next();
+	mz_poly_extra_data& extra = object_data().next();
 
 	if (ctrl_word & 0x01000000)
 	{
+		uint32_t const texdata = (regs[0x06] << 16) | (regs[0x00] >> 16);
+		uint32_t const texbase = ((texdata >> 10) & 0x3f0000) | (texdata & 0xffff);
+		uint32_t const texwshift = (texdata >> 22) & 7;
 		uint32_t const tex_type = (texdata >> 16) & 3;
 		extra.texwidth = 512 >> texwshift;
 		extra.voffset = ctrl_word & 0xffff;
@@ -1205,14 +1148,19 @@ void midzeus_renderer::zeus_draw_quad(int long_fmt, const uint32_t *databuffer, 
 	}
 
 	extra.ctrl_word = ctrl_word;
-	extra.solidcolor = m_state.m_zeusbase[0x00] & 0x7fff;
-	extra.zoffset = m_state.m_zeusbase[0x7e] >> 16;
-	extra.alpha = m_state.m_zeusbase[0x4e];
-	extra.blend = m_state.m_zeusbase[0x5c];
-	extra.depth_test_enable = !(m_state.m_zeusbase[0x04] & 0x800);
-	extra.depth_write_enable = m_state.m_zeusbase[0x04] & 0x200;
+	extra.solidcolor = regs[0x00] & 0x7fff;
 	extra.transcolor = ((ctrl_word >> 16) & 1) ? 0 : 0x100;
-	extra.palbase = m_state.waveram0_ptr_from_block_addr(m_state.m_zeus_palbase);
+	if (m_palette_dirty)
+	{
+		std::copy_n(m_state.m_zeus_palette, 256, m_palettes.next().begin());
+		m_palette_dirty = false;
+	}
+	extra.palette = m_palettes.last().data();
+	extra.alpha = regs[0x4e];
+	extra.blend = regs[0x5c];
+	extra.depth_test_enable = !BIT(regs[0x04], 11);
+	extra.depth_write_enable = BIT(regs[0x04], 9);
+	extra.zoffset = regs[0x7e] >> 16;
 
 	// Near-plane clipping can turn a quad into three to six vertices. Submit
 	// exactly that many: a fourth vertex is uninitialized for a clipped triangle.
@@ -1220,19 +1168,20 @@ void midzeus_renderer::zeus_draw_quad(int long_fmt, const uint32_t *databuffer, 
 	switch (numverts)
 	{
 		case 3:
-			m_state.m_poly->render_polygon<3, 4>(m_state.m_zeus_cliprect, callback, clipvert);
+			render_polygon<3, 4>(m_state.m_zeus_cliprect, callback, clipvert);
 			break;
 		case 4:
-			m_state.m_poly->render_polygon<4, 4>(m_state.m_zeus_cliprect, callback, clipvert);
+			render_polygon<4, 4>(m_state.m_zeus_cliprect, callback, clipvert);
 			break;
 		case 5:
-			m_state.m_poly->render_polygon<5, 4>(m_state.m_zeus_cliprect, callback, clipvert);
+			render_polygon<5, 4>(m_state.m_zeus_cliprect, callback, clipvert);
 			break;
 		case 6:
-			m_state.m_poly->render_polygon<6, 4>(m_state.m_zeus_cliprect, callback, clipvert);
+			render_polygon<6, 4>(m_state.m_zeus_cliprect, callback, clipvert);
 			break;
 	}
 }
+
 
 void midzeus_renderer::zeus_draw_solid_quad(const rectangle& rect, const vertex_t *vert)
 {
@@ -1293,7 +1242,7 @@ void midzeus_renderer::render_poly(int32_t scanline, const extent_t& extent, con
 	int32_t const dvdx = extent.param[2].dpdx;
 	int32_t const didx = extent.param[3].dpdx;
 	const void *texbase = object.texbase;
-	const void *palbase = object.palbase;
+	const uint16_t *palette = object.palette;
 	uint16_t transcolor = object.transcolor;
 	uint32_t texwidth = object.texwidth;
 
@@ -1346,7 +1295,7 @@ void midzeus_renderer::render_poly(int32_t scanline, const extent_t& extent, con
 
 					for (uint32_t i = 0; i < 4; ++i)
 					{
-						uint16_t const pix = WAVERAM_READ16(palbase, texels[i]);
+						uint16_t const pix = palette[texels[i]];
 
 						color[i].set_r(pal5bit(pix >> 10));
 						color[i].set_g(pal5bit(pix >> 5));

@@ -18,6 +18,8 @@
 #include "emupal.h"
 #include "screen.h"
 
+#include <array>
+
 /*************************************
  *
  *  Type definitions
@@ -26,21 +28,19 @@
 
 struct mz_poly_extra_data
 {
-	const void      *palbase;
-	const void      *texbase;
+	const uint16_t *palette = nullptr;
+	const void *    texbase = nullptr;
 	uint16_t        solidcolor = 0;
 	uint16_t        voffset = 0;
-	int16_t         zoffset = 0;
 	uint16_t        transcolor = 0;
 	uint16_t        texwidth = 0;
-	uint16_t        color = 0;
-	uint32_t        alpha = 0;
+	uint8_t         (*get_texel)(const void *, int, int, int) = nullptr;
 	uint32_t        ctrl_word = 0;
-	bool            blend_enable = false;
 	bool            depth_test_enable = false;
 	bool            depth_write_enable = false;
+	int16_t         zoffset = 0;
+	uint32_t        alpha = 0;
 	uint32_t        blend = 0;
-	uint8_t         (*get_texel)(const void *, int, int, int);
 };
 
 
@@ -54,11 +54,16 @@ public:
 	void render_poly(int32_t scanline, const extent_t& extent, const mz_poly_extra_data& object, int threadid);
 	void render_poly_solid_fixedz(int32_t scanline, const extent_t& extent, const mz_poly_extra_data& object, int threadid);
 
-	void zeus_draw_quad(int long_fmt, const uint32_t *databuffer, uint32_t texdata, bool logit);
+	void zeus_draw_quad(bool long_fmt, const uint32_t *databuffer, const uint8_t *corner, bool logit);
 	void zeus_draw_solid_quad(const rectangle& rect, const vertex_t* vert);
+	void palette_changed() { m_palette_dirty = true; }
 
 private:
 	midzeus_state& m_state;
+
+	using palette_array = std::array<uint16_t, 256>;
+	poly_array<palette_array, 1> m_palettes;    // the pixels are drawn later, so each palette is kept until then
+	bool m_palette_dirty = true;
 };
 
 typedef midzeus_renderer::vertex_t poly_vertex;
@@ -129,13 +134,26 @@ protected:
 private:
 	static inline constexpr XTAL MIDZEUS_VIDEO_CLOCK = 66.6667_MHz_XTAL;
 
+	// what a command does, as read from the microcode that the game has loaded for it
+	struct zeus_command
+	{
+		enum { NONE, REG16, REG32, MATRIX, LIGHT, QUAD, CLEAR } job = NONE;
+		enum { RETURN, FIFO, MODEL } next = RETURN; // where the next command comes from
+		bool    load = false;                   // loads a block: target in the command word, source in the word after it
+		bool    texture = false;                // sets the texture from the word after that
+		uint8_t fifo_words = 0;                 // words taken from the FIFO after the command word
+		uint8_t model_blocks = 0;               // 64-bit blocks taken from the model data after the command's own
+		uint8_t corner[4] = { 0, 1, 2, 3 };     // the corner that each vertex of the data becomes
+	};
+
 	void exit_handler();
 	void zeus_pointer_w(uint32_t which, uint32_t data, bool logit);
 	void zeus_register16_w(offs_t offset, uint16_t data, bool logit);
 	void zeus_register32_w(offs_t offset, uint32_t data, bool logit);
 	void zeus_register_update(offs_t offset);
 	int zeus_fifo_process(const uint32_t *data, int numwords);
-	void zeus_draw_model(uint32_t texdata, bool logit);
+	zeus_command zeus_read_microcode(uint8_t command) const;
+	void zeus_draw_model(bool logit);
 
 	void log_fifo_command(const uint32_t *data, int numwords, const char *suffix);
 	void log_waveram(uint32_t length_and_base);
@@ -158,8 +176,7 @@ private:
 	int32_t     m_zeus_point[3]{};
 	int16_t     m_zeus_light[3]{};
 	void *      m_zeus_renderbase = 0;
-	uint32_t    m_zeus_palbase = 0;
-	uint32_t    m_zeus_unkbase = 0;
+	uint16_t    m_zeus_palette[256]{};
 	int         m_zeus_enable_logging = 0;
 	uint32_t    m_zeus_objdata = 0;
 	rectangle   m_zeus_cliprect;
@@ -167,7 +184,6 @@ private:
 	std::unique_ptr<uint32_t[]> m_waveram[2];
 	int         m_yoffs = 0;
 	int         m_texel_width = 0;
-	int         m_is_mk4b = 0;
 };
 
 class invasnab_state : public midzeus_state
