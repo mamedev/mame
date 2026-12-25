@@ -151,53 +151,6 @@ inline void *midzeus_state::waveram0_ptr_from_texture_addr(uint32_t addr, int wi
 
 /*************************************
  *
- *  Inlines for rendering
- *
- *************************************/
-
-inline void midzeus_state::waveram_plot_depth(int y, int x, uint16_t color, uint16_t depth)
-{
-	if (m_zeus_cliprect.contains(x, y))
-	{
-		WAVERAM_WRITEPIX(m_zeus_renderbase, y, x, color);
-		WAVERAM_WRITEDEPTH(m_zeus_renderbase, y, x, depth);
-	}
-}
-
-#ifdef UNUSED_FUNCTION
-inline void midzeus_state::waveram_plot(int y, int x, uint16_t color)
-{
-	if (m_zeus_cliprect.contains(x, y))
-		WAVERAM_WRITEPIX(m_zeus_renderbase, y, x, color);
-}
-
-inline void midzeus_state::waveram_plot_check_depth(int y, int x, uint16_t color, uint16_t depth)
-{
-	if (m_zeus_cliprect.contains(x, y))
-	{
-		uint16_t *depthptr = WAVERAM_PTRDEPTH(m_zeus_renderbase, y, x);
-		if (depth <= *depthptr)
-		{
-			WAVERAM_WRITEPIX(m_zeus_renderbase, y, x, color);
-			*depthptr = depth;
-		}
-	}
-}
-
-inline void midzeus_state::waveram_plot_check_depth_nowrite(int y, int x, uint16_t color, uint16_t depth)
-{
-	if (m_zeus_cliprect.contains(x, y))
-	{
-		uint16_t *depthptr = WAVERAM_PTRDEPTH(m_zeus_renderbase, y, x);
-		if (depth <= *depthptr)
-			WAVERAM_WRITEPIX(m_zeus_renderbase, y, x, color);
-	}
-}
-#endif
-
-
-/*************************************
- *
  *  Inlines for texel accesses
  *
  *************************************/
@@ -256,7 +209,6 @@ void midzeus_state::video_start()
 
 	m_yoffs = 0;
 	m_texel_width = 256;
-	m_zeus_renderbase = m_waveram[1].get();
 
 	// state saving
 	save_item(NAME(m_zeus_fifo));
@@ -264,7 +216,9 @@ void midzeus_state::video_start()
 	save_item(NAME(m_zeus_matrix));
 	save_item(NAME(m_zeus_point));
 	save_item(NAME(m_zeus_light));
+	save_item(NAME(m_zeus_depth_scale));
 	save_item(NAME(m_zeus_palette));
+	save_item(NAME(m_zeus_clear));
 	save_item(NAME(m_zeus_step));
 	save_item(NAME(m_zeus_objdata));
 	save_item(NAME(m_zeus_cliprect.min_x));
@@ -594,10 +548,13 @@ void midzeus_state::zeus_register_update(offs_t offset)
 				m_maincpu->set_input_line(2, CLEAR_LINE);
 			break;
 
-		case 0x84:
-			// MK4: Written in tandem with 0xcc
-			// MK4: Writes either 0x80 (and 0x000000 to 0xcc) or 0x00 (and 0x800000 to 0xcc)
-			m_zeus_renderbase = waveram1_ptr_from_expanded_addr(m_zeusbase[0x84] << 16);
+		case 0x8e:
+			// this command loads the color register of the memory chips, which a clear writes
+			if (m_zeusbase[0x8e] == 0x0207f440)
+			{
+				m_zeus_clear[0] = m_zeusbase[0xb0];
+				m_zeus_clear[1] = m_zeusbase[0xb2];
+			}
 			break;
 
 		case 0xb0:
@@ -731,6 +688,10 @@ midzeus_state::zeus_command midzeus_state::zeus_read_microcode(uint8_t command) 
 		// vertices
 		if ((input == 0xf || (input == 0xb && pair)) && slot == 0 && corners < 4)
 			result.corner[corners++] = row;
+
+		// the depth scale is next to the second row of the matrix
+		if (input == 0x1 && row == 1 && slot == 3)
+			result.depth_scale = true;
 
 		// registers written
 		if (BIT(write, 3))
@@ -882,15 +843,14 @@ int midzeus_state::zeus_fifo_process(const uint32_t *data, int numwords)
 			break;
 
 		case zeus_command::CLEAR:
-			// not right -- just a hack
-			for (int y = m_zeus_cliprect.min_y; y <= m_zeus_cliprect.max_y; y++)
-				for (int x = m_zeus_cliprect.min_x; x <= m_zeus_cliprect.max_x; x++)
-					waveram_plot_depth(y, x, 0, 0x7fff);
+			zeus_clear(data);
 			break;
 	}
 
 	if (command.load)
 		zeus_pointer_w(data[0] & 0xffffff, data[1], m_log_fifo);
+	if (command.depth_scale)
+		m_zeus_depth_scale = data[0];
 	if (command.texture)
 	{
 		zeus_register16_w(0x01, data[2], m_log_fifo);
@@ -899,6 +859,35 @@ int midzeus_state::zeus_fifo_process(const uint32_t *data, int numwords)
 	if (command.next == zeus_command::MODEL)
 		zeus_draw_model(m_log_fifo);
 	return true;
+}
+
+
+
+/*************************************
+ *
+ *  Clear a frame buffer
+ *
+ *************************************/
+
+void midzeus_state::zeus_clear(const uint32_t *data)
+{
+	// each row of the wave RAM holds two lines
+	int const rows = BIT(data[1], 16, 9) + 1;
+	int const blocks = (BIT(data[1], 0, 5) + 1) * 8;
+
+	m_poly->wait("Clear");
+	for (int row = 0; row < rows; row++)
+	{
+		void *const dest = waveram1_ptr_from_expanded_addr((data[0] + row) << 16);
+		for (int line = 0; line < 2; line++)
+		{
+			for (int block = line * 256; block < line * 256 + blocks; block++)
+			{
+				WAVERAM_WRITE32(dest, block * 2 + 0, m_zeus_clear[0] & 0x7fff7fff);
+				WAVERAM_WRITE32(dest, block * 2 + 1, m_zeus_clear[1]);
+			}
+		}
+	}
 }
 
 
@@ -1053,7 +1042,7 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		vertex_t &dest = vert[corner[i]];
 		dest.x = int16_t(((x * recip) >> (shift - xscale)) + int32_t(regs[0x78])); // wraps far outside the screen
 		dest.y = (((y * recip) >> (shift - yscale)) + int32_t(regs[0x7a])) >> 16;
-		dest.p[0] = depth << 16;
+		dest.p[0] = (int32_t(regs[0x7e]) + 2 * depth * m_state.m_zeus_depth_scale) & ~int64_t(0xffff);
 		dest.p[1] = BIT(iuvz, 16, 8) << (16 - ubits);
 		dest.p[2] = BIT(iuvz, 24, 8) << (16 - vbits);
 		dest.p[3] = 0xff << 16; // TODO: Lighting
@@ -1111,7 +1100,7 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 	extra.blend = regs[0x5c];
 	extra.depth_test_enable = !BIT(regs[0x04], 11);
 	extra.depth_write_enable = BIT(regs[0x04], 9);
-	extra.zoffset = regs[0x7e] >> 16;
+	extra.depth_max = 0x7fff;
 
 	zeus_draw_polygon(vert, ubits, vbits, extra);
 }
@@ -1127,13 +1116,14 @@ void midzeus_renderer::zeus_fill_screen()
 	{
 		vert[i].x = int16_t(regs[0x08 + i*2]);
 		vert[i].y = int16_t(regs[0x08 + i*2] >> 16);
-		vert[i].p = { 0x7fff << 16 }; // depth
+		vert[i].p = { regs[0x18 + i*2] }; // depth
 	}
 
 	mz_poly_extra_data extra;
 	extra.ctrl_word = 0x000c0000;
 	extra.solidcolor = regs[0x00] & 0x7fff;
 	extra.depth_write_enable = true;
+	extra.depth_max = 0xffff;
 
 	zeus_draw_polygon(vert, 0, 0, extra);
 }
@@ -1148,9 +1138,11 @@ void midzeus_renderer::zeus_fill_screen()
 
 void midzeus_renderer::submit(const mz_poly_extra_data &extra, int first, int last, const extent_t *extents)
 {
+	uint32_t const base = ((m_state.m_zeusbase[0x84] % WAVERAM1_HEIGHT) * WAVERAM1_WIDTH);
+
 	mz_poly_extra_data &object = object_data().next();
 	object = extra;
-	object.renderbase = m_state.m_zeus_renderbase;
+	object.renderbase = &m_state.m_waveram[1][base * 2];
 	render_extents<4>(m_state.m_zeus_cliprect, render_delegate(&midzeus_renderer::render_poly, this), first, last - first + 1, extents);
 }
 
@@ -1403,7 +1395,7 @@ void midzeus_renderer::render_poly(int32_t scanline, const extent_t& extent, con
 		int const partner = !object.right_to_left ? 0 : (BIT(x, 0) || x == extent.stopx - 1) ? -1 : 1;
 
 		uint16_t *const depthptr = WAVERAM_PTRDEPTH(object.renderbase, scanline, x);
-		int32_t const depth = std::min<int32_t>(((curz + partner * dzdx) >> 16) + object.zoffset, 0x7fff);
+		int32_t const depth = std::min<int32_t>((curz + partner * dzdx) >> 16, object.depth_max);
 		if (object.depth_test_enable && (depth < 0 || depth > *depthptr))
 			continue;
 

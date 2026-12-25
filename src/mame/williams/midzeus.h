@@ -40,7 +40,7 @@ struct mz_poly_extra_data
 	bool            right_to_left = false;
 	bool            depth_test_enable = false;
 	bool            depth_write_enable = false;
-	int16_t         zoffset = 0;
+	int32_t         depth_max = 0;
 	uint32_t        alpha = 0;
 	uint32_t        blend = 0;
 };
@@ -146,6 +146,7 @@ private:
 		enum { NONE, REG16, REG32, MATRIX, LIGHT, QUAD, CLEAR } job = NONE;
 		enum { RETURN, FIFO, MODEL } next = RETURN; // where the next command comes from
 		bool    load = false;                   // loads a block: target in the command word, source in the word after it
+		bool    depth_scale = false;            // sets the depth scale from the command word
 		bool    texture = false;                // sets the texture from the word after that
 		uint8_t fifo_words = 0;                 // words taken from the FIFO after the command word
 		uint8_t model_blocks = 0;               // 64-bit blocks taken from the model data after the command's own
@@ -160,6 +161,7 @@ private:
 	int zeus_fifo_process(const uint32_t *data, int numwords);
 	zeus_command zeus_read_microcode(uint8_t command) const;
 	void zeus_draw_model(bool logit);
+	void zeus_clear(const uint32_t *data);
 
 	void log_fifo_command(const uint32_t *data, int numwords, const char *suffix);
 	void log_waveram(uint32_t length_and_base);
@@ -168,10 +170,6 @@ private:
 	void *waveram0_ptr_from_expanded_addr(uint32_t addr);
 	void *waveram1_ptr_from_expanded_addr(uint32_t addr);
 	void *waveram0_ptr_from_texture_addr(uint32_t addr, int width);
-	void waveram_plot_depth(int y, int x, uint16_t color, uint16_t depth);
-	void waveram_plot(int y, int x, uint16_t color);
-	void waveram_plot_check_depth(int y, int x, uint16_t color, uint16_t depth);
-	void waveram_plot_check_depth_nowrite(int y, int x, uint16_t color, uint16_t depth);
 
 	std::unique_ptr<midzeus_renderer> m_poly;
 	uint8_t     m_log_fifo = 0;
@@ -181,8 +179,9 @@ private:
 	int16_t     m_zeus_matrix[3][3]{};
 	int32_t     m_zeus_point[3]{};
 	int16_t     m_zeus_light[3]{};
-	void *      m_zeus_renderbase = 0;
+	int16_t     m_zeus_depth_scale = 0;  // in units of 1/0x8000
 	uint16_t    m_zeus_palette[256]{};
+	uint32_t    m_zeus_clear[2]{};      // what a clear writes: two pixels and their depths
 	int64_t     m_zeus_step[4]{};       // steps from pixel to pixel in the last row that had any
 	int         m_zeus_enable_logging = 0;
 	uint32_t    m_zeus_objdata = 0;
