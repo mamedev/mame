@@ -1,0 +1,93 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+authors:grubbyplaya
+-->
+<mamelayout version="2">
+
+	<element name="display">
+		<rect><color red="0.63" green="0.65" blue="0.60" /></rect>
+	</element>
+
+	<element name="digit" defstate="0">
+		<led7seg><color red="0.10" green="0.11" blue="0.10" /></led7seg>
+	</element>
+
+    <element name="label_m" defstate="11">
+        <text string="M" align="0" state="1"><color red="0.10" green="0.11" blue="0.10" /></text>
+    </element>
+
+    <element name="label_error" defstate="11">
+        <text string="E" align="0" state="1"><color red="0.10" green="0.11" blue="0.10" /></text>
+    </element>
+
+    <element name="label_deg" defstate="11">
+        <text string="DEG" align="1" state="1"><color red="0.10" green="0.11" blue="0.10" /></text>
+    </element>
+
+    <element name="label_rad" defstate="11">
+        <text string="RAD" align="1" state="1"><color red="0.10" green="0.11" blue="0.10" /></text>
+    </element>
+
+    <element name="label_grad" defstate="11">
+        <text string="GRAD" align="1" state="1"><color red="0.10" green="0.11" blue="0.10" /></text>
+    </element>
+
+    <element name="label_stat" defstate="11">
+        <text string="STAT" align="1" state="1"><color red="0.10" green="0.11" blue="0.10" /></text>
+    </element>
+
+    <element name="label_lrn" defstate="11">
+        <text string="LRN" align="1" state="1"><color red="0.10" green="0.11" blue="0.10" /></text>
+    </element>
+
+	<view name="Internal Layout">
+		<bounds left="0" right="360" top="0" bottom="90" />
+        
+		<element ref="display"><bounds x="0" y="0" width="360" height="90" /></element>
+
+        <element name="11.3" ref="label_m"><bounds x="10" y="10" width="10" height="10" /></element>
+        <element name="11.7" ref="label_error"><bounds x="10" y="40" width="10" height="10" /></element>
+    
+        <element name="11.6" ref="label_deg"><bounds x="45" y="70" width="45" height="10" /></element>
+        <element name="11.4" ref="label_rad"><bounds x="100" y="70" width="45" height="10" /></element>
+        <element name="11.2" ref="label_grad"><bounds x="155" y="70" width="45" height="10" /></element>
+        <element name="11.0" ref="label_lrn"><bounds x="210" y="70" width="45" height="10" /></element>
+        <element name="11.1" ref="label_stat"><bounds x="265" y="70" width="45" height="10" /></element>
+
+		<element name="digit0" ref="digit">
+			<bounds x="30" y="0" width="30" height="60" />
+		</element>
+		<element name="digit1" ref="digit">
+			<bounds x="60" y="0" width="30" height="60" />
+		</element>
+		<element name="digit2" ref="digit">
+			<bounds x="90" y="0" width="30" height="60" />
+		</element>
+		<element name="digit3" ref="digit">
+			<bounds x="120" y="0" width="30" height="60" />
+		</element>
+		<element name="digit4" ref="digit">
+			<bounds x="150" y="0" width="30" height="60" />
+		</element>
+		<element name="digit5" ref="digit">
+			<bounds x="180" y="0" width="30" height="60" />
+		</element>
+		<element name="digit6" ref="digit">
+			<bounds x="210" y="0" width="30" height="60" />
+		</element>
+		<element name="digit7" ref="digit">
+			<bounds x="240" y="0" width="30" height="60" />
+		</element>
+		<element name="digit8" ref="digit">
+			<bounds x="270" y="0" width="30" height="60" />
+		</element>
+		<element name="digit9" ref="digit">
+			<bounds x="300" y="0" width="30" height="60" />
+		</element>
+		<element name="digit10" ref="digit">
+			<bounds x="330" y="0" width="30" height="60" />
+		</element>
+
+	</view>
+</mamelayout>
