@@ -110,6 +110,9 @@ template <typename T> T ns32081_device_base::read()
 	{
 		T const data = m_op[2].value >> (m_op[2].issued * 8);
 
+		if (machine().side_effects_disabled())
+			return data;
+
 		m_op[2].issued += sizeof(T);
 
 		LOG("read %d data 0x%0*x (%s)\n",
@@ -124,7 +127,8 @@ template <typename T> T ns32081_device_base::read()
 		return data;
 	}
 
-	logerror("read protocol error (%s)\n", machine().describe_context());
+	if (!machine().side_effects_disabled())
+		logerror("read protocol error (%s)\n", machine().describe_context());
 	return 0;
 }
 
@@ -657,6 +661,9 @@ u16 ns32081_device_base::status(int *icount)
 {
 	if (m_state == STATUS)
 	{
+		if (machine().side_effects_disabled())
+			return m_status;
+
 		m_state = (m_op[2].issued == m_op[2].expected) ? IDLE : RESULT;
 
 		if (icount)
@@ -668,7 +675,8 @@ u16 ns32081_device_base::status(int *icount)
 		return m_status;
 	}
 
-	logerror("status protocol error (%s)\n", machine().describe_context());
+	if (!machine().side_effects_disabled())
+		logerror("status protocol error (%s)\n", machine().describe_context());
 	return 0;
 }
 
