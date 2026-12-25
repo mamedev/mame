@@ -19,6 +19,7 @@
 #pragma once
 
 #include "osdcomm.h"
+#include "srcdbg_format.h"
 
 #include <string>
 
@@ -44,6 +45,19 @@ constexpr u32 from_little_endian32(u32 x) { return x; }
 constexpr u16 from_little_endian16(u16 x) { return swapendian_int16(x); }
 constexpr u32 from_little_endian32(u32 x) { return swapendian_int32(x); }
 #endif // LSB_FIRST
+
+// Helpers to access var-length arrays at end of MDI structs
+
+inline local_fixed_address_range * get_local_fixed_address_ranges(const local_fixed_symbol_value & value)
+{
+	return (local_fixed_address_range *) ((&value) + 1);
+}
+
+inline local_relative_eval_rule * get_local_relative_eval_rules(const local_relative_symbol_value & value)
+{
+	return (local_relative_eval_rule *) ((&value) + 1);
+}
+
 
 
 #endif // MAME_SRCDBG_UTIL_H

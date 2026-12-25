@@ -30,6 +30,11 @@ void srcdbg_sprintf(std::string & out, const char * format, ...)
 	va_copy(vaArgsCopy, vaArgs);
 	const int length = std::vsnprintf(nullptr, 0, format, vaArgsCopy);
 	va_end(vaArgsCopy);
+	if (length < 0)
+	{
+		out = "";
+		return;
+	}
 
 	// second pass to generate the actual formatted string
 	std::vector<char> chars(length + 1);

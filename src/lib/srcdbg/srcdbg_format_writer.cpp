@@ -141,14 +141,15 @@ bool writer_importer::on_read_local_fixed_symbol_value(const local_fixed_symbol_
 {
 	assert (value.symbol_name_index < m_symbol_names.size());
 	const char * sym_name = m_symbol_names[value.symbol_name_index].c_str();
+	const local_fixed_address_range * local_fixed_address_ranges = reinterpret_cast<const local_fixed_address_range *> ((&value) + 1);
 	for (u32 i = 0; i < value.num_address_ranges; i++)
 	{
 		m_gen.add_local_fixed_symbol(
 			sym_name,
-			value.local_fixed_address_ranges[i].range.address_first + m_offset,
-			value.local_fixed_address_ranges[i].range.address_last + m_offset,
-			value.local_fixed_address_ranges[i].symbol_value + m_offset,
-			value.local_fixed_address_ranges[i].symbol_flags);
+			local_fixed_address_ranges[i].range.address_first + m_offset,
+			local_fixed_address_ranges[i].range.address_last + m_offset,
+			local_fixed_address_ranges[i].symbol_value + m_offset,
+			local_fixed_address_ranges[i].symbol_flags);
 	}
 	return true;
 }
@@ -157,14 +158,16 @@ bool writer_importer::on_read_local_relative_symbol_value(const local_relative_s
 {
 	assert (value.symbol_name_index < m_symbol_names.size());
 	const char * sym_name = m_symbol_names[value.symbol_name_index].c_str();
+	local_relative_eval_rule * local_relative_eval_rules = get_local_relative_eval_rules(value);
+	
 	for (u32 i = 0; i < value.num_local_relative_eval_rules; i++)
 	{
 		m_gen.add_local_relative_symbol(
 			sym_name,
-			value.local_relative_eval_rules[i].range.address_first + m_offset,
-			value.local_relative_eval_rules[i].range.address_last + m_offset,
-			value.local_relative_eval_rules[i].reg,
-			value.local_relative_eval_rules[i].reg_offset);
+			local_relative_eval_rules[i].range.address_first + m_offset,
+			local_relative_eval_rules[i].range.address_last + m_offset,
+			local_relative_eval_rules[i].reg,
+			local_relative_eval_rules[i].reg_offset);
 	}
 	return true;
 }
@@ -306,16 +309,13 @@ int srcdbg_simple_generator::check_local_overlaps(
 
 int srcdbg_simple_generator::add_local_fixed_symbol(const char * symbol_name, unsigned short address_first, unsigned short address_last, int symbol_value, unsigned int symbol_flags)
 {
-	local_fixed * entry_ptr;
+	local_fixed * entry_ptr = nullptr;
 	local_fixed local;
 	local.symbol_name_index = find_or_push_back(m_symbol_names, symbol_name, m_header.symbol_names_size);
 	auto entry = find_local_fixed_symbol(local.symbol_name_index);
 	if (entry == m_local_fixed_symbol_values.end())
 	{
 		local.num_address_ranges = 0;
-		m_local_fixed_symbol_values.push_back(local);
-		entry_ptr = &m_local_fixed_symbol_values[m_local_fixed_symbol_values.size() - 1];
-		m_header.local_fixed_symbol_values_size += sizeof(local_fixed_symbol_value);
 	}
 	else
 	{
@@ -328,10 +328,17 @@ int srcdbg_simple_generator::add_local_fixed_symbol(const char * symbol_name, un
 	int ret = check_local_overlaps(
 		address_first,
 		address_last,
-		&entry_ptr->m_ranges,
-		entry_relative == m_local_relative_symbol_values.end() ? nullptr : &entry_relative.base()->m_values);
+		entry_ptr == nullptr ? nullptr : &entry_ptr->m_ranges,
+		entry_relative == m_local_relative_symbol_values.end() ? nullptr : &entry_relative->m_values);
 	if (ret != MAME_SRCDBG_E_SUCCESS)
 		return ret;
+
+    if (entry_ptr == nullptr)
+    {
+        m_local_fixed_symbol_values.push_back(local);
+		entry_ptr = &m_local_fixed_symbol_values[m_local_fixed_symbol_values.size() - 1];
+		m_header.local_fixed_symbol_values_size += sizeof(local_fixed_symbol_value);
+    }
 
 	local_fixed_address_range range;
 	range.range.address_first = address_first;
@@ -346,16 +353,13 @@ int srcdbg_simple_generator::add_local_fixed_symbol(const char * symbol_name, un
 
 int srcdbg_simple_generator::add_local_relative_symbol(const char * symbol_name, unsigned short address_first, unsigned short address_last, unsigned char reg, int reg_offset)
 {
-	local_relative * entry_ptr;
+	local_relative * entry_ptr = nullptr;
 	local_relative local;
 	local.symbol_name_index = find_or_push_back(m_symbol_names, symbol_name, m_header.symbol_names_size);
 	auto entry = find_local_relative_symbol(local.symbol_name_index);
 	if (entry == m_local_relative_symbol_values.end())
 	{
 		local.num_local_relative_eval_rules = 0;
-		m_local_relative_symbol_values.push_back(local);
-		entry_ptr = &m_local_relative_symbol_values[m_local_relative_symbol_values.size() - 1];
-		m_header.local_relative_symbol_values_size += sizeof(local_relative_symbol_value);
 	}
 	else
 	{
@@ -368,10 +372,17 @@ int srcdbg_simple_generator::add_local_relative_symbol(const char * symbol_name,
 	int ret = check_local_overlaps(
 		address_first,
 		address_last,
-		entry_fixed == m_local_fixed_symbol_values.end() ? nullptr : &entry_fixed.base()->m_ranges,
-		&entry_ptr->m_values);
+		entry_fixed == m_local_fixed_symbol_values.end() ? nullptr : &entry_fixed->m_ranges,
+		entry_ptr == nullptr ? nullptr : &entry_ptr->m_values);
 	if (ret != MAME_SRCDBG_E_SUCCESS)
 		return ret;
+
+    if (entry_ptr == nullptr)
+    {
+		m_local_relative_symbol_values.push_back(local);
+		entry_ptr = &m_local_relative_symbol_values[m_local_relative_symbol_values.size() - 1];
+		m_header.local_relative_symbol_values_size += sizeof(local_relative_symbol_value);
+    }
 
 	local_relative_eval_rule value;
 	value.range.address_first = address_first;

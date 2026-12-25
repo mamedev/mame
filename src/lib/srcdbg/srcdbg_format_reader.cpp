@@ -42,7 +42,7 @@ static bool checked_add(std::size_t a, std::size_t b, std::size_t & result, std:
 	return true;
 }
 
-bool checked_mul(std::size_t a, std::size_t b, std::size_t & result, std::string & error, const char * srcdbg_path)
+static bool checked_mul(std::size_t a, std::size_t b, std::size_t & result, std::string & error, const char * srcdbg_path)
 {
 	if (a != 0 && b > std::numeric_limits<std::size_t>::max() / a)
 	{

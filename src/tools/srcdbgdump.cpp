@@ -127,14 +127,15 @@ bool srcdbg_dump::on_read_local_fixed_symbol_value(const local_fixed_symbol_valu
 		m_printed_local_fixed_symbol_value_title = true;
 	}
 	printf("Symbol name index: %u\n", value.symbol_name_index);
+	local_fixed_address_range * local_fixed_address_ranges = get_local_fixed_address_ranges(value);
 	for (u32 i = 0; i < value.num_address_ranges; i++)
 	{
 		printf(
 			"value: $%08X, flags: $%08X\taddress range: $%04X-$%04X\n",
-			value.local_fixed_address_ranges[i].symbol_value,
-			value.local_fixed_address_ranges[i].symbol_flags,
-			value.local_fixed_address_ranges[i].range.address_first,
-			value.local_fixed_address_ranges[i].range.address_last);
+			local_fixed_address_ranges[i].symbol_value,
+			local_fixed_address_ranges[i].symbol_flags,
+			local_fixed_address_ranges[i].range.address_first,
+			local_fixed_address_ranges[i].range.address_last);
 	}
 	return true;
 }
@@ -147,14 +148,15 @@ bool srcdbg_dump::on_read_local_relative_symbol_value(const local_relative_symbo
 		m_printed_local_relative_symbol_value_title = true;
 	}
 	printf("Symbol name index: %u\n", value.symbol_name_index);
+	local_relative_eval_rule * local_relative_eval_rules = get_local_relative_eval_rules(value);
 	for (u32 i = 0; i < value.num_local_relative_eval_rules; i++)
 	{
 		printf(
 			"\tvalue: (reg idx %d) + %d\taddress range: $%04X-$%04X\n",
-			value.local_relative_eval_rules[i].reg,
-			value.local_relative_eval_rules[i].reg_offset,
-			value.local_relative_eval_rules[i].range.address_first,
-			value.local_relative_eval_rules[i].range.address_last);
+			local_relative_eval_rules[i].reg,
+			local_relative_eval_rules[i].reg_offset,
+			local_relative_eval_rules[i].range.address_first,
+			local_relative_eval_rules[i].range.address_last);
 	}
 	return true;
 }

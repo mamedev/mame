@@ -12,6 +12,7 @@
 
 #include "util/xmlfile.h"
 
+#include <QtCore/QSignalBlocker>
 #include <QtGui/QAction>
 #include <QtGui/QActionGroup>
 #include <QtGui/QCloseEvent>
@@ -20,7 +21,6 @@
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
 #include <QtWidgets/QScrollBar>
-#include <QtCore/QSignalBlocker>
 
 
 namespace osd::debugger::qt {

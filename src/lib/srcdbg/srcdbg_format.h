@@ -45,6 +45,14 @@
     - line_mappings need not be in any order
     - There may be 0, 1, or more line_mappings entries per source file / line number pair,
       and only for line numbers corresponding to the first byte of a range of machine-language instructions.
+	- Each local_fixed_symbol_value in the local_fixed_symbol_values[] array must be followed by its corresponding
+	  local_fixed_address_range local_fixed_address_ranges[] array, as per the commented-out line at the end
+	  of the local_fixed_symbol_value definition.  Language limitations around variable-length arrays
+	  require this line to be commented out, but the local_fixed_address_range array should be present.
+	- Each local_relative_symbol_value in the local_relative_symbol_value[] array must be followed by its corresponding
+	  local_relative_eval_rule local_relative_eval_rules[] array, as per the commented-out line at the end
+	  of the local_relative_symbol_value definition.  Language limitations around variable-length arrays
+	  require this line to be commented out, but the local_relative_eval_rule array should be present.
     - No two line_mappings entries should have intersecting address ranges.
     - A symbol name may not appear in multiple global_fixed_symbol_values entries
     - A symbol name may appear in at most one entry of local_fixed_symbol_values[].
@@ -183,7 +191,8 @@ typedef struct
 	unsigned int num_address_ranges;
 
 	/* PC address ranges (scopes), with the corresponding values, for this symbol */
-	local_fixed_address_range local_fixed_address_ranges[0];   /* Actual array length should be num_address_ranges */
+	/* immediately follow this struct: */
+	/* local_fixed_address_range local_fixed_address_ranges[];   (Actual array length should be num_address_ranges) */
 } local_fixed_symbol_value;
 
 
@@ -217,8 +226,8 @@ typedef struct
 	/* Number of evaluation rules for calculating this symbol's values */
 	unsigned int num_local_relative_eval_rules;
 
-	/* Evaluation rules for calculating this symbol's values */
-	local_relative_eval_rule local_relative_eval_rules[0];     /* Actual array length should be num_local_relative_eval_rules */
+	/* Evaluation rules for calculating this symbol's values immediately follow this struct: */
+	/* local_relative_eval_rule local_relative_eval_rules[];     (Actual array length should be num_local_relative_eval_rules) */
 } local_relative_symbol_value;
 
 #pragma pack(pop)

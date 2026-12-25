@@ -250,9 +250,10 @@ bool srcdbg_import::on_read_global_fixed_symbol_value(const global_fixed_symbol_
 bool srcdbg_import::on_read_local_fixed_symbol_value(const local_fixed_symbol_value & value)
 {
 	std::vector<local_fixed_address_range> ranges;
+	local_fixed_address_range * local_fixed_address_ranges = get_local_fixed_address_ranges(value);
 	for (u32 i = 0; i < value.num_address_ranges; i++)
 	{
-		ranges.push_back(std::move(value.local_fixed_address_ranges[i]));
+		ranges.push_back(std::move(local_fixed_address_ranges[i]));
 	}
 
 	srcdbg_provider_base::local_fixed_symbol sym(
@@ -268,9 +269,10 @@ bool srcdbg_import::on_read_local_fixed_symbol_value(const local_fixed_symbol_va
 bool srcdbg_import::on_read_local_relative_symbol_value(const local_relative_symbol_value & value)
 {
 	std::vector<local_relative_eval_rule> eval_rules;
+	local_relative_eval_rule * local_relative_eval_rules = get_local_relative_eval_rules(value);
 	for (u32 i = 0; i < value.num_local_relative_eval_rules; i++)
 	{
-		eval_rules.push_back(std::move(value.local_relative_eval_rules[i]));
+		eval_rules.push_back(std::move(local_relative_eval_rules[i]));
 	}
 
 	srcdbg_provider_base::local_relative_symbol sym(m_symbol_names[value.symbol_name_index], eval_rules);
@@ -509,8 +511,7 @@ bool srcdbg_provider_simple::address_to_file_line (offs_t address, file_line & l
 	}
 
 	guess--;
-	if (guess >= m_linemaps_by_address.cbegin() &&
-		guess->range.address_first <= address && address <= guess->range.address_last)
+	if (guess->range.address_first <= address && address <= guess->range.address_last)
 	{
 		loc.set(guess->source_file_index, guess->line_number);
 		return true;
