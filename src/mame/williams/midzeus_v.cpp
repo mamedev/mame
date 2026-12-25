@@ -64,6 +64,7 @@ static constexpr int SCALE_BIAS = 34;
 static constexpr uint8_t BLEND_ALPHA    = 0x08;
 static constexpr uint8_t BLEND_ALPHA2   = 0x09;
 static constexpr uint8_t BLEND_LIGHT    = 0x0b;
+static constexpr uint8_t BLEND_FOG      = 0x1d;
 
 
 /*************************************
@@ -1385,7 +1386,7 @@ void midzeus_renderer::zeus_draw_polygon(vertex_t *vert, int ubits, int vbits, m
 // One color channel through the steps of the blend mode. Values are 0-255.
 // mk4 has not been seen using 4b23dd00, 00004800 and c9b78800; invasn uses them. The third step of
 // c9b78800 (4076 in register 5e) is assumed to add the product of the second step.
-static uint32_t zeus_blend(const mz_poly_extra_data &object, uint32_t source, uint32_t dest, uint32_t alpha, uint32_t light)
+static uint32_t zeus_blend(const mz_poly_extra_data &object, uint32_t source, uint32_t dest, uint32_t alpha, uint32_t light, uint32_t fog)
 {
 	uint32_t result = source;
 	uint32_t kept = 0;
@@ -1401,6 +1402,7 @@ static uint32_t zeus_blend(const mz_poly_extra_data &object, uint32_t source, ui
 			case BLEND_ALPHA:   factor = object.alpha & 0xff;           break;
 			case BLEND_ALPHA2:  factor = (object.alpha >> 8) & 0xff;    break;
 			case BLEND_LIGHT:   factor = light;                         break;
+			case BLEND_FOG:     factor = fog;                           break;
 		}
 
 		uint32_t color = 0;
@@ -1487,6 +1489,7 @@ void midzeus_renderer::render_poly(int32_t scanline, const extent_t& extent, con
 		}
 
 		uint32_t const light = std::max<int32_t>((curi + partner * didx + 0x8000) >> 16, 0);
+		uint32_t const fog = 0xff - (std::max(depth, 0) >> 7);
 
 		// green has six bits for the next quad that is blended with this one
 		uint16_t *const destptr = WAVERAM_PTRPIX(object.renderbase, scanline, x);
@@ -1500,7 +1503,7 @@ void midzeus_renderer::render_poly(int32_t scanline, const extent_t& extent, con
 
 		uint32_t out[3];
 		for (int channel = 0; channel < 3; channel++)
-			out[channel] = zeus_blend(object, src[channel], dst[channel], BIT(object.alpha, 16 - channel * 8, 8), light);
+			out[channel] = zeus_blend(object, src[channel], dst[channel], BIT(object.alpha, 16 - channel * 8, 8), light, fog);
 
 		*destptr = ((out[0] >> 3) << 10) | ((out[1] >> 3) << 5) | (out[2] >> 3);
 		*greenptr = BIT(out[1], 2);
