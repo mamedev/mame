@@ -168,11 +168,18 @@ void upd7220_device::upd7220_vram(address_map &map)
 }
 
 
-// The uPD7220 and uPD7220A have identical 128x14 control ROMs.
-// Extracted from die shots and stored as little-endian words.
+// internal 128x14 control ROM
+// hand-dumped as little-endian from a die shot
 ROM_START( upd7220 )
 	ROM_REGION( 0x100, "upd7220", 0 )
-	ROM_LOAD( "upd7220.bin", 0x000, 0x100, CRC(b984efea) SHA1(34a2895744f7fe112628c1908ac0414f4706b03d) )
+	ROM_LOAD( "upd7220.bin", 0x000, 0x100, CRC(3c92b218) SHA1(e154b3106a80c9c98d9f2ee18efcd7f4b4aa7d49) )
+ROM_END
+
+// This dump matches a separate extraction from uPD7220 die shots.
+// Keep the earlier uPD7220 dump for comparison.
+ROM_START( upd7220a )
+	ROM_REGION( 0x100, "upd7220", 0 )
+	ROM_LOAD( "upd7220a.bin", 0x000, 0x100, CRC(b984efea) SHA1(34a2895744f7fe112628c1908ac0414f4706b03d) )
 ROM_END
 
 
@@ -196,6 +203,11 @@ device_memory_interface::space_config_vector upd7220_device::memory_space_config
 const tiny_rom_entry *upd7220_device::device_rom_region() const
 {
 	return ROM_NAME( upd7220 );
+}
+
+const tiny_rom_entry *upd7220a_device::device_rom_region() const
+{
+	return ROM_NAME( upd7220a );
 }
 
 
