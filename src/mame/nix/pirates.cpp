@@ -8,14 +8,51 @@ Genix Family (c)1994 NIX  (MAY 10 1994 14:21:20) displayed in cabinet test mode
 driver by David Haywood and Nicola Salmoria
 
 TODO:
-- EEPROM doesn't work. I'm not sure what the program is trying to do.
-  The EEPROM handling might actually be related to the protection which
-  makes the game hang.
-  See prot_r() for code which would work around the protection,
-  but makes the game periodically hang for a couple of seconds; therefore,
-  for now I'm just patching out the protection check.
+- The protection device is simulated, see below.  The microcontroller needs to
+  be decapped/dumped to find out what key and seed values it really uses, and
+  when it really asks the game to store a new key.
 
-- Protection is the same in Genix Family
+Protection:
+
+The protection device is presumably the 18-pin DIP with its markings scratched
+off, which could be a PIC16C5x or similar.  It shares the EEPROM's DI and CLK
+lines, and has its own data output on bit 7 of the system input port.  It's only
+clocked when the EEPROM isn't selected.
+
+The game runs a task every 10 frames which toggles the clock once, so data moves
+on both edges.  A complete exchange is 24 edges, with all values sent LSB first:
+
+  edges  1- 8  game sends the low byte of the key stored in the last word of the
+               EEPROM, XORed with the current seed.  The device must return 1
+               after the first edge and 0 after the next six.
+  edges  8-15  device returns a status byte, XORed with the current seed
+  edges 16-23  device returns a data byte, which becomes the next seed
+  edge  24     device must return 0
+
+The status byte is one of
+  $A3 (pirates) / $A2 (piratesb, genix)  data byte is also a new key, store it in
+                                         the EEPROM
+  $F4 (pirates) / $F3 (piratesb, genix)  the key already in the EEPROM is good
+If anything else is returned for the first exchange after a reset, or the data
+line looks stuck, the game intentionally stores an invalid key.
+
+The high byte of the stored key must be the low byte XORed with $3C.  A second
+task checks this every 1200 frames.  If it's wrong, Pirates blanks the screen and
+corrupts its task list, and Genix corrupts the pointer it uses to find its data.
+
+The device isn't reset when the game restarts itself, so the games finish any
+exchange in progress first and keep the seed in RAM that they don't clear.
+
+Both games also check that palette RAM isn't mirrored at $880000.
+
+EEPROM:
+
+After writing each word, the games wait for the EEPROM to report busy and then
+ready.  If it never reports busy, they give up after 30001 polls and abandon the
+save, which freezes the game for about 1.6 seconds.  This driver's EEPROM never
+reported busy until MAME's serial EEPROM emulation was rewritten in 2013, so only
+the first word was ever saved, and earlier attempts at simulating the protection
+appeared to make the game hang periodically.
 
 -----
 
@@ -111,7 +148,7 @@ Notes:
 #include "logmacro.h"
 
 #define LOGOUT(...)     LOGMASKED(LOG_OUT,     __VA_ARGS__)
-#define LOGPROT(...)    LOGMASKED(LOG_OUT,     __VA_ARGS__)
+#define LOGPROT(...)    LOGMASKED(LOG_PROT,    __VA_ARGS__)
 
 
 namespace {
@@ -136,14 +173,20 @@ public:
 	void pirates(machine_config &config);
 
 	void init_pirates();
+	void init_piratesb();
 	void init_genix();
 
 	int prot_r();
 
 protected:
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
 private:
+	// arbitrary, but can't be 0x00 or 0xff or a blank EEPROM would appear to hold the correct key
+	static constexpr uint8_t PROT_KEY = 0x42;
+
 	required_device<cpu_device> m_maincpu;
 	required_device<eeprom_serial_93cxx_device> m_eeprom;
 	required_device<okim6295_device> m_oki;
@@ -160,11 +203,23 @@ private:
 	tilemap_t *m_fg_tilemap = nullptr;
 	tilemap_t *m_bg_tilemap = nullptr;
 
+	uint8_t m_out = 0;
+
+	// protection device simulation
+	uint8_t m_prot_status_store = 0;
+	uint8_t m_prot_status_keep = 0;
+	uint8_t m_prot_count = 0;
+	uint8_t m_prot_command = 0;
+	uint8_t m_prot_seed = 0;
+	uint16_t m_prot_response = 0;
+	uint8_t m_prot_out = 0;
+
+	void prot_clock(int di);
+
 	void out_w(uint8_t data);
 	void tx_tileram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	void fg_tileram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	void bg_tileram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
-	uint16_t genix_prot_r(offs_t offset);
 
 	TILE_GET_INFO_MEMBER(get_tx_tile_info);
 	TILE_GET_INFO_MEMBER(get_fg_tile_info);
@@ -177,6 +232,7 @@ private:
 	void decrypt_p();
 	void decrypt_s();
 	void decrypt_oki();
+	void init_common(uint8_t status_store, uint8_t status_keep);
 	void prg_map(address_map &map) ATTR_COLD;
 };
 
@@ -286,51 +342,87 @@ uint32_t pirates_state::screen_update(screen_device &screen, bitmap_ind16 &bitma
 }
 
 
+void pirates_state::machine_start()
+{
+	save_item(NAME(m_out));
+	save_item(NAME(m_prot_count));
+	save_item(NAME(m_prot_command));
+	save_item(NAME(m_prot_seed));
+	save_item(NAME(m_prot_response));
+	save_item(NAME(m_prot_out));
+}
+
+void pirates_state::machine_reset()
+{
+	m_out = 0;
+	m_prot_count = 0;
+	m_prot_command = 0;
+	m_prot_seed = 0;
+	m_prot_response = 0;
+	m_prot_out = 0;
+}
+
+
 void pirates_state::out_w(uint8_t data)
 {
 	// bits 0-2 control EEPROM
-	m_eeprom->di_write((data & 0x04) >> 2);
-	m_eeprom->cs_write((data & 0x01) ? ASSERT_LINE : CLEAR_LINE);
-	m_eeprom->clk_write((data & 0x02) ? ASSERT_LINE : CLEAR_LINE);
+	m_eeprom->di_write(BIT(data, 2));
+	m_eeprom->cs_write(BIT(data, 0));
+	m_eeprom->clk_write(BIT(data, 1));
+
+	// the protection device shares DI and CLK with the EEPROM
+	if (!BIT(data, 0) && BIT(data ^ m_out, 1))
+		prot_clock(BIT(data, 2));
 
 	// bit 6 selects oki bank
-	m_oki->set_rom_bank((data >> 6) & 1);
+	m_oki->set_rom_bank(BIT(data, 6));
 
-	// bit 7 used (function unknown)
+	// bit 7 is set while clearing the tilemaps and when the protection check fails (screen blanking?)
+
+	m_out = data;
 
 	LOGOUT("%06x: out_w %04x\n", m_maincpu->pc(), data);
 }
 
+void pirates_state::prot_clock(int di)
+{
+	if (m_prot_count < 8)
+		m_prot_command = (di << 7) | (m_prot_command >> 1);
+
+	m_prot_count++;
+
+	if (m_prot_count == 8)
+	{
+		// if the game doesn't have the right key, give it a new one to store in the EEPROM
+		uint8_t const key = m_prot_command ^ m_prot_seed;
+		bool const valid = key == PROT_KEY;
+		uint8_t const status = (valid ? m_prot_status_keep : m_prot_status_store) ^ m_prot_seed;
+
+		m_prot_seed = valid ? (machine().rand() & 0xff) : PROT_KEY;
+		m_prot_response = (m_prot_seed << 8) | status;
+
+		LOGPROT("%s: protection command %02x (key %02x, %s), response %04x\n",
+				machine().describe_context(), m_prot_command, key, valid ? "valid" : "invalid", m_prot_response);
+	}
+
+	if (m_prot_count < 8)
+	{
+		m_prot_out = (m_prot_count == 1) ? 1 : 0;
+	}
+	else if (m_prot_count < 24)
+	{
+		m_prot_out = BIT(m_prot_response, m_prot_count - 8);
+	}
+	else
+	{
+		m_prot_out = 0;
+		m_prot_count = 0;
+	}
+}
+
 int pirates_state::prot_r()
 {
-//  static int prot = 0xa3;
-//  offs_t pc;
-	int bit;
-
-	LOGPROT("%s: IN1_r\n", machine().describe_context());
-
-#if 0
-	/* Pirates protection workaround. It's more complicated than this... see code at
-	   602e and 62a6
-	   For Genix, see 6576 for setting values and 67c2,d3b4 and dbc2 for tests. */
-
-	pc = m_maincpu->pc();
-	if (pc == 0x6134)
-	{
-		bit = prot & 1;
-		prot = (prot >> 1) | (bit << 7);
-	}
-	else if (pc == 0x6020)
-		bit = 0;
-	else if (pc == 0x6168)
-		bit = 0;
-	else if (pc == 0x61cc)
-		bit = 1;
-	else
-#endif
-		bit = 1;
-
-	return bit;
+	return m_prot_out;
 }
 
 
@@ -343,9 +435,7 @@ void pirates_state::prg_map(address_map &map)
 	map(0x100000, 0x10ffff).ram(); // main
 	map(0x300000, 0x300001).portr("INPUTS");
 	map(0x400000, 0x400001).portr("SYSTEM");
-//  map(0x500000, 0x5007ff).ram();
-	map(0x500000, 0x5007ff).writeonly().share(m_spriteram);
-//  map(0x500800, 0x50080f).nopw();
+	map(0x500000, 0x500fff).ram().share(m_spriteram); // Genix keeps credits and protection state at 500f00-500f0f across restarts
 	map(0x600001, 0x600001).w(FUNC(pirates_state::out_w));
 	map(0x700000, 0x700001).writeonly().share(m_scroll);
 	map(0x800000, 0x803fff).ram().w(m_palette, FUNC(palette_device::write16)).share("palette");
@@ -605,32 +695,20 @@ void pirates_state::decrypt_oki()
 }
 
 
-void pirates_state::init_pirates()
-{
-	uint16_t *rom = (uint16_t *)memregion("maincpu")->base();
-
-	decrypt_68k();
-	decrypt_p();
-	decrypt_s();
-	decrypt_oki();
-
-	// patch out protection check
-	rom[0x62c0 / 2] = 0x6006; // beq -> bra
-}
-
-uint16_t pirates_state::genix_prot_r(offs_t offset){ if(!offset) return 0x0004; else return 0x0000; }
-
-void pirates_state::init_genix()
+void pirates_state::init_common(uint8_t status_store, uint8_t status_keep)
 {
 	decrypt_68k();
 	decrypt_p();
 	decrypt_s();
 	decrypt_oki();
 
-	/* If this value is increased then something has gone wrong and the protection failed
-	   Write-protect it for now */
-	m_maincpu->space(AS_PROGRAM).install_read_handler(0x109e98, 0x109e9b, read16sm_delegate(*this, FUNC(pirates_state::genix_prot_r)));
+	m_prot_status_store = status_store;
+	m_prot_status_keep = status_keep;
 }
+
+void pirates_state::init_pirates()  { init_common(0xa3, 0xf4); }
+void pirates_state::init_piratesb() { init_common(0xa2, 0xf3); }
+void pirates_state::init_genix()    { init_common(0xa2, 0xf3); }
 
 } // anonymous namespace
 
@@ -638,6 +716,6 @@ void pirates_state::init_genix()
 // GAME
 
 GAME( 1994, pirates,  0,       pirates, pirates, pirates_state, init_pirates, 0, "NIX", "Pirates (set 1)", MACHINE_SUPPORTS_SAVE )
-GAME( 1995, piratesb, pirates, pirates, pirates, pirates_state, init_pirates, 0, "NIX", "Pirates (set 2)", MACHINE_SUPPORTS_SAVE ) // shows 'Copyright 1995' instead of (c)1994 Nix, but isn't unprotected, various changes to the names in the credits + a few other minor alterations
+GAME( 1995, piratesb, pirates, pirates, pirates, pirates_state, init_piratesb, 0, "NIX", "Pirates (set 2)", MACHINE_SUPPORTS_SAVE ) // shows 'Copyright 1995' instead of (c)1994 Nix, but isn't unprotected, various changes to the names in the credits + a few other minor alterations
 
 GAME( 1994, genix,    0,       pirates, pirates, pirates_state, init_genix,   0, "NIX", "Genix Family",    MACHINE_SUPPORTS_SAVE )

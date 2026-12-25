@@ -10,7 +10,6 @@ driver by David Haywood
 
 todo:
   PIC from Action Hollywood still needs deprotecting + dumping
-  Both games have problems with the Eeprom (settings are not saved)
 
 
 Main board: PRO-3/B
@@ -100,7 +99,6 @@ public:
 	void kickgoal(machine_config &config) ATTR_COLD;
 	void actionhw(machine_config &config) ATTR_COLD;
 
-	void init_kickgoal() ATTR_COLD;
 	void init_actionhw() ATTR_COLD;
 
 protected:
@@ -112,6 +110,7 @@ private:
 	void bgram_w(offs_t offset, u16 data, u16 mem_mask = ~0);
 	void bg2ram_w(offs_t offset, u16 data, u16 mem_mask = ~0);
 	void actionhw_snd_w(offs_t offset, u16 data, u16 mem_mask = ~0);
+	void eeprom_clk_w(u8 data);
 
 	void soundio_port_a_w(u8 data);
 	u8 soundio_port_b_r();
@@ -443,6 +442,21 @@ void kickgoal_state::actionhw_snd_w(offs_t offset, u16 data, u16 mem_mask)
 }
 
 
+void kickgoal_state::eeprom_clk_w(u8 data)
+{
+	// The latch opens before the 68000 drives the bus, so it first passes bit 0 of the opcode just prefetched.
+	// The games clock EEPROM write data with three writes of 0, and only the third has a following opcode with
+	// bit 0 set.
+	// (I know debugger guards on writes are unusual, but given what this does I think it's justified here).
+	if (!machine().side_effects_disabled())
+	{
+		m_eeprom->clk_write(BIT(m_maincpu->space(AS_PROGRAM).read_word(m_maincpu->pc()), 0));
+	}
+
+	m_eeprom->clk_write(BIT(data, 0));
+}
+
+
 static const u16 kickgoal_default_eeprom_type1[64] = {
 	0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
 	0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
@@ -471,7 +485,7 @@ void kickgoal_state::program_map(address_map &map)
 
 	map(0x900000, 0x90ffff).nopw(); // during startup
 	map(0x900001, 0x900001).lw8(NAME([this] (u8 data) { m_eeprom->cs_write(BIT(data, 0)); }));
-	map(0x900003, 0x900003).lw8(NAME([this] (u8 data) { m_eeprom->clk_write(BIT(data, 0)); }));
+	map(0x900003, 0x900003).w(FUNC(kickgoal_state::eeprom_clk_w));
 	map(0x900005, 0x900005).lw8(NAME([this] (u8 data) { m_eeprom->di_write(BIT(data, 0)); }));
 	map(0x900007, 0x900007).lr8(NAME([this] () { return m_eeprom->do_read(); }));
 
@@ -756,7 +770,7 @@ ROM_START( kickgoal ) /* PRO-3/B pcb */
 	ROM_LOAD( "pic16c57",     0x0000, 0x1007, CRC(65dda03d) SHA1(ffe16cfc7dea6cb4cad6765b855a0039a4a7e120) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD( "93c46_16bit.ic12",     0x00, 0x80, CRC(58f512ff) SHA1(67ffb7e2d817087d8158ee53974e46ec85a3e1ed) )
+	ROM_LOAD16_WORD_SWAP( "93c46_16bit.ic12", 0x00, 0x80, CRC(58f512ff) SHA1(67ffb7e2d817087d8158ee53974e46ec85a3e1ed) )
 
 	ROM_REGION( 0x200000, "gfx1", 0 )
 	ROM_LOAD( "tch__4.tms27c040.ic33",   0x000000, 0x80000, CRC(5038f52a) SHA1(22ed0e2c8a99056e73cff912731626689996a276) )
@@ -777,7 +791,7 @@ ROM_START( kickgoala ) /* PRO-3/B pcb */
 	ROM_LOAD( "pic16c57",     0x0000, 0x1007, CRC(65dda03d) SHA1(ffe16cfc7dea6cb4cad6765b855a0039a4a7e120) )
 
 	ROM_REGION16_BE( 0x80, "eeprom", 0 )
-	ROM_LOAD( "93c46_16bit.ic12",     0x00, 0x80, CRC(58f512ff) SHA1(67ffb7e2d817087d8158ee53974e46ec85a3e1ed) )
+	ROM_LOAD16_WORD_SWAP( "93c46_16bit.ic12", 0x00, 0x80, CRC(58f512ff) SHA1(67ffb7e2d817087d8158ee53974e46ec85a3e1ed) )
 
 	ROM_REGION( 0x200000, "gfx1", 0 )
 	ROM_LOAD( "tch__4.tms27c040.ic33",   0x000000, 0x80000, CRC(5038f52a) SHA1(22ed0e2c8a99056e73cff912731626689996a276) )
@@ -815,16 +829,6 @@ ROM_END
 
 /* GAME drivers **************************************************************/
 
-void kickgoal_state::init_kickgoal()
-{
-#if 0 /* we should find a real fix instead  */
-	u16 *rom = (u16 *)memregion("maincpu")->base();
-
-	/* fix "bug" that prevents game from writing to EEPROM */
-	rom[0x12b0/2] = 0x0001;
-#endif
-}
-
 void kickgoal_state::init_actionhw()
 {
 	m_maincpu->space(AS_PROGRAM).install_write_handler(0x800004, 0x800005, write16s_delegate(*this, FUNC(kickgoal_state::actionhw_snd_w)));
@@ -832,7 +836,7 @@ void kickgoal_state::init_actionhw()
 
 } // anonymous namespace
 
-GAME( 1995, kickgoal,  0,        kickgoal, kickgoal, kickgoal_state, init_kickgoal, ROT0, "TCH / Proyesel", "Kick Goal (set 1)",        MACHINE_SUPPORTS_SAVE )
-GAME( 1995, kickgoala, kickgoal, kickgoal, kickgoal, kickgoal_state, init_kickgoal, ROT0, "TCH / Proyesel", "Kick Goal (set 2)",        MACHINE_SUPPORTS_SAVE )
+GAME( 1995, kickgoal,  0,        kickgoal, kickgoal, kickgoal_state, empty_init,    ROT0, "TCH / Proyesel", "Kick Goal (set 1)",        MACHINE_SUPPORTS_SAVE )
+GAME( 1995, kickgoala, kickgoal, kickgoal, kickgoal, kickgoal_state, empty_init,    ROT0, "TCH / Proyesel", "Kick Goal (set 2)",        MACHINE_SUPPORTS_SAVE )
 
 GAME( 1995, actionhw,  0,        actionhw, kickgoal, kickgoal_state, init_actionhw, ROT0, "TCH / Proyesel", "Action Hollywood",         MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE )
