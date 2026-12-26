@@ -2579,7 +2579,7 @@ uint32_t unkch_state::screen_update_unkch(screen_device &screen, bitmap_rgb32 &b
 		{
 			for (int i = 0; i < 32; i++)
 			{
-				m_reel_tilemap[0]->set_scrolly(i, -0x08 /*m_reel_scroll[0][(i*2)+1]*/ );
+				m_reel_tilemap[0]->set_scrolly(i, -0x10 );  // m_reel_scroll[0][(i*2)+1]
 			//  m_reel_tilemap[1]->set_scrolly(i, m_reel_scroll[1][(i*2)+1]);
 			//  m_reel_tilemap[2]->set_scrolly(i, m_reel_scroll[2][(i*2)+1]);
 			}
