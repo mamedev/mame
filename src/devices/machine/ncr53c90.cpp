@@ -25,6 +25,7 @@ DEFINE_DEVICE_TYPE(NCR53C94, ncr53c94_device, "ncr53c94", "NCR 53C94 Advanced SC
 DEFINE_DEVICE_TYPE(NCR53C96, ncr53c96_device, "ncr53c96", "NCR 53C96 Advanced SCSI Controller")
 DEFINE_DEVICE_TYPE(NCR53CF94, ncr53cf94_device, "ncr53cf94", "NCR 53CF94-2 Fast SCSI Controller") // TODO: differences not emulated
 DEFINE_DEVICE_TYPE(NCR53CF96, ncr53cf96_device, "ncr53cf96", "NCR 53CF96-2 Fast SCSI Controller") // TODO: differences not emulated
+DEFINE_DEVICE_TYPE(FAS216, fas216_device, "fas216", "Emulex FAS216 Fast SCSI Controller")
 
 void ncr53c90_device::map(address_map &map)
 {
@@ -196,22 +197,26 @@ ncr53c96_device::ncr53c96_device(const machine_config &mconfig, const char *tag,
 {
 }
 
-ncr53cf94_device::ncr53cf94_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
+ncr53cf94_device::ncr53cf94_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, u8 chip_id)
 	: ncr53c94_device(mconfig, type, tag, owner, clock)
 	, config4(0)
-	, family_id(0x04)
-	, revision_level(0x02)
+	, m_chip_id(chip_id)
 	, tcount_hi2_loaded(false)
 {
 }
 
 ncr53cf94_device::ncr53cf94_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: ncr53cf94_device(mconfig, NCR53CF94, tag, owner, clock)
+	: ncr53cf94_device(mconfig, NCR53CF94, tag, owner, clock, 0xa2) // family 4, revision 2
 {
 }
 
 ncr53cf96_device::ncr53cf96_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: ncr53cf94_device(mconfig, NCR53CF96, tag, owner, clock)
+	: ncr53cf94_device(mconfig, NCR53CF96, tag, owner, clock, 0xa2) // family 4, revision 2
+{
+}
+
+fas216_device::fas216_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: ncr53cf94_device(mconfig, FAS216, tag, owner, clock, 0x12) // family 2, revision 2
 {
 }
 
@@ -1435,7 +1440,7 @@ void ncr53cf94_device::load_tcounter()
 	// A DMA NOP with the features enable bit set, if register 0x0E hasn't been
 	// written since reset, fills register 0x0E with the chip ID.
 	if (!tcount_hi2_loaded && (config2 & ENF) && ((command[0] & 0x7f) == CM_NOP))
-		tcounter = (1 << 23) | (family_id << 19) | (revision_level << 16) | (tcounter & 0xffff);
+		tcounter = (u32(m_chip_id) << 16) | (tcounter & 0xffff);
 }
 
 void ncr53cf94_device::conf2_w(uint8_t data)
