@@ -782,7 +782,7 @@ std::pair<std::error_condition, std::string> a78_cart_slot_device::call_load()
 // RAM and battery-backed RAM on the board of an image loaded from a file
 void a78_cart_slot_device::alloc_board_memory()
 {
-	if (m_type == A78_TYPE6 || m_type == A78_TYPE8)
+	if (m_type == A78_TYPE6 || m_type == A78_TYPE6_POK800 || m_type == A78_TYPE8)
 		m_cart->ram_alloc(0x4000);
 	if (m_type == A78_MEGACART || (m_type >= A78_VERSABOARD && m_type <= A78_VERSA_POK450)
 			|| (m_type >= A78_TYPE0_POK450_440 && m_type <= A78_VERSA_POK450_440))
