@@ -17,29 +17,34 @@ namespace bus::heathzenith::h19 {
 namespace {
 
 /**
- * Heath TLB with Watzman (HUG) ROM
+ * Watzman ROM, shared by the TLB and TLB plus IGC versions
  */
-class heath_watz_tlb_device : public heath_tlb_device
+template <typename Base>
+class heath_watz_tlb_base : public Base
 {
-public:
-	heath_watz_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
-
 protected:
+	heath_watz_tlb_base(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock);
+
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
 	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
 };
 
 /**
+ * Heath TLB with Watzman (HUG) ROM
+ */
+class heath_watz_tlb_device : public heath_watz_tlb_base<heath_tlb_device>
+{
+public:
+	heath_watz_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
+};
+
+/**
  * Heath TLB with the Watzman ROM plus SigmaSoft Interactive Graphics Controller
  */
-class heath_igc_watz_tlb_device : public heath_igc_tlb_device
+class heath_igc_watz_tlb_device : public heath_watz_tlb_base<heath_igc_tlb_device>
 {
 public:
 	heath_igc_watz_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
-
-protected:
-	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
-	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
 };
 
 
@@ -73,12 +78,6 @@ INPUT_PORTS_START( watz19 )
 	PORT_DIPSETTING(    0x80, "Full")
 INPUT_PORTS_END
 
-INPUT_PORTS_START( igc_watz )
-	PORT_INCLUDE( watz19 )
-
-	PORT_INCLUDE( igc_common )
-INPUT_PORTS_END
-
 
 ROM_START( watz19 )
 	ROM_REGION( 0x1000, "maincpu", ROMREGION_ERASEFF )
@@ -106,19 +105,28 @@ ROM_END
  *
  * Developed by Barry Watzman, sold by HUG (Heath Users Group)
  */
-heath_watz_tlb_device::heath_watz_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: heath_tlb_device(mconfig, HEATH_WATZ, tag, owner, clock)
+template <typename Base>
+heath_watz_tlb_base<Base>::heath_watz_tlb_base(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock)
+	: Base(mconfig, type, tag, owner, clock)
 {
 }
 
-const tiny_rom_entry *heath_watz_tlb_device::device_rom_region() const
+template <typename Base>
+const tiny_rom_entry *heath_watz_tlb_base<Base>::device_rom_region() const
 {
 	return ROM_NAME(watz19);
 }
 
-ioport_constructor heath_watz_tlb_device::device_input_ports() const
+template <typename Base>
+ioport_constructor heath_watz_tlb_base<Base>::device_input_ports() const
 {
 	return INPUT_PORTS_NAME(watz19);
+}
+
+
+heath_watz_tlb_device::heath_watz_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
+	: heath_watz_tlb_base<heath_tlb_device>(mconfig, HEATH_WATZ, tag, owner, clock)
+{
 }
 
 
@@ -126,18 +134,8 @@ ioport_constructor heath_watz_tlb_device::device_input_ports() const
  * SigmaSoft and Systems IGC plus TLB with Watzman ROM
  */
 heath_igc_watz_tlb_device::heath_igc_watz_tlb_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: heath_igc_tlb_device(mconfig, HEATH_IGC_WATZ, tag, owner, clock)
+	: heath_watz_tlb_base<heath_igc_tlb_device>(mconfig, HEATH_IGC_WATZ, tag, owner, clock)
 {
-}
-
-const tiny_rom_entry *heath_igc_watz_tlb_device::device_rom_region() const
-{
-	return ROM_NAME(watz19);
-}
-
-ioport_constructor heath_igc_watz_tlb_device::device_input_ports() const
-{
-	return INPUT_PORTS_NAME(igc_watz);
 }
 
 } // anonymous namespace

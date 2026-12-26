@@ -14,12 +14,13 @@
 
 #pragma once
 
+#include "igc_lightpen.h"
 #include "tlbbase.h"
+
+#include "bus/vcs_ctrl/ctrl.h"
 
 
 namespace bus::heathzenith::h19 {
-
-INPUT_PORTS_EXTERN( igc_common );
 
 /**
  * Heath TLB plus SigmaSoft Interactive Graphics Controller
@@ -35,7 +36,6 @@ public:
 protected:
 	heath_igc_tlb_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock = 0);
 
-	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
@@ -55,10 +55,16 @@ private:
 	void sigma_window_lo_addr_w(u8 val);
 	void sigma_window_hi_addr_w(u8 val);
 
+	u16 video_address(int y, int col) const { return (y * 80 + col + m_window_address) & 0xffff; }
+
+	u8 input_device_r(u32 n);
+	void lpstb_w(int state);
+
 	void update_fill();
 	void igc_vsync_w(int val);
 
-	required_ioport m_joystick1, m_joystick2;
+	required_device_array<vcs_control_port_device, 2> m_input_device;
+	required_device<igc_lightpen_port_device> m_lightpen;
 
 	std::unique_ptr<u8[]> m_p_graphic_ram;
 
@@ -75,6 +81,10 @@ private:
 
 	u16 m_io_address;
 	u16 m_window_address;
+
+	// light pen
+	u16 m_pen_address;
+	bool m_lpstb;
 
 	// automatic video memory fill in progress
 	attotime m_fill_start;

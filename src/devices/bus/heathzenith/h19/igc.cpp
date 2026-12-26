@@ -4,17 +4,25 @@
 
   SigmaSoft Interactive Graphics Controller (IGC) for the Heath TLB
 
+  The IGC uses the first six ports of the SigmaSoft Universal Parallel
+  Interface Board, the two Centronics interfaces on the last two ports are
+  part of that board.
+
+  The light pen latches the address of the video memory byte under the pen.
+  The delay through the real address counter isn't known, so the latched
+  address may differ from the hardware by a byte or so.
+
   Not Currently Implemented
     - Interlace video support (with higher resolution)
-    - Joystick support
-    - Centronics support
-    - Lightpen support
+    - Trackballs (needs the joystick emulation mode of the Atari and Wico trackballs)
     - Alternate Font ROM support (missing ROM image)
 
 ****************************************************************************/
 
 #include "emu.h"
 #include "igc.h"
+
+#include "bus/vcs_ctrl/joystick.h"
 
 #include <algorithm>
 
@@ -34,32 +42,16 @@ namespace bus::heathzenith::h19 {
 // and the manual gives about 50 ms.
 static constexpr XTAL IGC_FILL_CLOCK = MASTER_CLOCK / 8;
 
-INPUT_PORTS_START( igc_common )
-	PORT_START("joystick_p1")
-	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP )
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN )
-	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_JOYSTICK_LEFT )
-	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT )
-	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON1 )
-
-	PORT_START("joystick_p2")
-	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP )    PORT_PLAYER(2)
-	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN )  PORT_PLAYER(2)
-	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_JOYSTICK_LEFT )  PORT_PLAYER(2)
-	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT ) PORT_PLAYER(2)
-	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON1 )        PORT_PLAYER(2)
-INPUT_PORTS_END
-
 namespace {
 
-INPUT_PORTS_START( igc )
-	PORT_INCLUDE( tlb )
-
-	PORT_INCLUDE( igc_common )
-INPUT_PORTS_END
+// The SigmaSoft Atari Adapter Cable connects an input device connector to a DB-9
+// for digital Atari and Wico joysticks and trackballs.
+void igc_input_devices(device_slot_interface &device)
+{
+	device.option_add("joy", VCS_JOYSTICK);
+}
 
 } // anonymous namespace
-
 
 /**
  * SigmaSoft Interactive Graphics Controller (IGC)
@@ -71,14 +63,10 @@ heath_igc_tlb_device::heath_igc_tlb_device(const machine_config &mconfig, const 
 
 heath_igc_tlb_device::heath_igc_tlb_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock)
 	: heath_tlb_device(mconfig, type, tag, owner, clock)
-	, m_joystick1(*this, "joystick_p1")
-	, m_joystick2(*this, "joystick_p2")
+	, m_input_device(*this, { "left_input", "right_input" })
+	, m_lightpen(*this, "lightpen")
+	, m_lpstb(true)
 {
-}
-
-ioport_constructor heath_igc_tlb_device::device_input_ports() const
-{
-	return INPUT_PORTS_NAME(igc);
 }
 
 void heath_igc_tlb_device::device_add_mconfig(machine_config &config)
@@ -87,6 +75,17 @@ void heath_igc_tlb_device::device_add_mconfig(machine_config &config)
 
 	m_crtc->set_update_row_callback(FUNC(heath_igc_tlb_device::crtc_update_row));
 	m_crtc->out_vsync_callback().set(FUNC(heath_igc_tlb_device::igc_vsync_w));
+
+	VCS_CONTROL_PORT(config, m_input_device[0], igc_input_devices, "joy");
+	VCS_CONTROL_PORT(config, m_input_device[1], igc_input_devices, "joy");
+
+	// add light pen last so that plugging in light pen doesn't renumber the joysticks
+	HEATH_IGC_LIGHTPEN_PORT(config, m_lightpen, igc_lightpen_devices, nullptr);
+	m_lightpen->set_screen_tag(m_screen);
+	m_lightpen->lpstb_callback().set(FUNC(heath_igc_tlb_device::lpstb_w));
+
+	// the light pen reads the picture, so draw it on skipped frames too
+	m_screen->set_video_attributes(VIDEO_ALWAYS_UPDATE);
 }
 
 void heath_igc_tlb_device::device_start()
@@ -108,17 +107,22 @@ void heath_igc_tlb_device::device_start()
 	save_item(NAME(m_window_address));
 	save_item(NAME(m_fill_start));
 	save_item(NAME(m_fill_count));
+	save_item(NAME(m_pen_address));
+	save_item(NAME(m_lpstb));
 
 	m_video_fill_enabled = false;
 	m_fill_start         = attotime::zero;
 	m_fill_count         = 0;
+	m_pen_address        = 0x0000;
 }
 
 void heath_igc_tlb_device::device_reset()
 {
 	heath_tlb_device::device_reset();
 
-	// hardware master reset clears all of the registers, stopping any fill in progress
+	// manual states a master reset clears the control, I/O address and window address
+	// registers, stopping any fill in progress. The manual doesn't mention the data
+	// register; it's assumed to be cleared too.
 	m_video_fill_enabled = false;
 	sigma_ctrl_w(0);
 	m_data_reg       = 0x00;
@@ -161,18 +165,16 @@ u8 heath_igc_tlb_device::sigma_r(u8 offset)
 		val = sigma_video_mem_r();
 		break;
 	case 1:
-		// TODO: Low pen address
+		val = m_pen_address & 0xff;
 		break;
 	case 2:
-		// TODO: High pen address
+		val = m_pen_address >> 8;
 		break;
 	case 3:
-		// Left input device
-		val = m_joystick1->read();
+		val = input_device_r(0);
 		break;
 	case 4:
-		// Right input device
-		val = m_joystick2->read();
+		val = input_device_r(1);
 		break;
 	case 5:
 		val = sigma_ctrl_r();
@@ -180,6 +182,55 @@ u8 heath_igc_tlb_device::sigma_r(u8 offset)
 	}
 
 	return val;
+}
+
+/**
+ * Left and Right Input Device registers
+ *
+ * Input device connector pinout:
+ *   pin 1     data strobe, active low, about 1.5 us (not emulated)
+ *   pins 2-9  data bits 0-7, pulled up through 4.7k
+ *   pin 10    ground
+ *   pin 11    Left: active low light pen strobe, Right: not connected
+ *   pin 12    +5 volts
+ *
+ * Through the Atari Adapter Cable a joystick pulls the low five bits low:
+ *   bit 0 - Up
+ *   bit 1 - Down
+ *   bit 2 - Left
+ *   bit 3 - Right
+ *   bit 4 - Fire
+ *
+ * The light pen shares the Left connector, its switch is on bit 7.
+ */
+u8 heath_igc_tlb_device::input_device_r(u32 n)
+{
+	u8 const joy = m_input_device[n]->read_joy();
+	u8 data = 0xe0 | bitswap<5>(joy, 5, 3, 2, 1, 0);
+
+	if (n == 0)
+	{
+		data &= m_lightpen->data_r();
+	}
+
+	return data;
+}
+
+/**
+ * Light pen strobe
+ *
+ * The manual only says the strobe is active low, the falling edge is assumed to
+ * latch the address of the video memory byte being displayed into the Light Pen
+ * Address registers.
+ */
+void heath_igc_tlb_device::lpstb_w(int state)
+{
+	if (m_lpstb && !state)
+	{
+		m_pen_address = video_address(m_screen->vpos(), m_screen->hpos() / 8);
+	}
+
+	m_lpstb = bool(state);
 }
 
 void heath_igc_tlb_device::sigma_ctrl_w(u8 data)
@@ -364,7 +415,7 @@ MC6845_UPDATE_ROW(heath_igc_tlb_device::crtc_update_row)
 			// Bank 2 is also displayed in bank interlace mode, which is not implemented.
 			if (m_pixel_video_enabled)
 			{
-				output |= m_p_graphic_ram[(((y * 80) + x) + m_window_address) & 0xffff];
+				output |= m_p_graphic_ram[video_address(y, x)];
 			}
 
 			output ^= video_invert;
