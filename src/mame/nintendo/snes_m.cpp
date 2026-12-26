@@ -163,10 +163,7 @@ TIMER_CALLBACK_MEMBER(snes_state::snes_scanline_tick)
 
 	// hdma reset happens at scanline 0, H=~6
 	if (m_ppu->current_vert() == 0)
-	{
-		address_space &cpu0space = m_maincpu->space(AS_PROGRAM);
-		hdma_init(cpu0space);
-	}
+		m_hdma_reset_timer->adjust(m_screen->time_until_pos(0, 6 * m_ppu->htmult()));
 
 	if (m_ppu->current_vert() == 0)
 	{   /* VBlank is over, time for a new frame */
@@ -194,12 +191,12 @@ TIMER_CALLBACK_MEMBER(snes_state::snes_hblank_tick)
 	/* draw a scanline */
 	if (m_ppu->current_vert() <= m_ppu->last_visible_line())
 	{
-		/* Do HDMA */
-		if (SNES_CPU_REG(HDMAEN))
-			hdma(cpu0space);
-
 		if (m_screen->vpos() > 0)
 			m_screen->update_partial((m_ppu->interlace() == 2) ? (m_ppu->current_vert() * m_ppu->interlace()) : m_ppu->current_vert() - 1);
+
+		/* Do HDMA: it happens at the end of the line, so it only affects the following ones, and never runs in vblank */
+		if (SNES_CPU_REG(HDMAEN) && m_ppu->current_vert() < m_ppu->last_visible_line())
+			hdma(cpu0space);
 	}
 
 	// signal hblank
@@ -526,8 +523,8 @@ void snes_state::snes_w_io(address_space &space, offs_t offset, uint8_t data)
 			SNES_CPU_REG(MDMAEN) = 0;   /* Once DMA is done we need to reset all bits to 0 */
 			return;
 		case HDMAEN:    /* HDMA channel designation */
-			if (data != SNES_CPU_REG(HDMAEN)) //if a HDMA is enabled, data is inited at the next scanline
-				m_hdma_reset_timer->adjust(m_screen->time_until_pos(m_ppu->current_vert() + 1));
+			// channels are only inited at scanline 0: if enabled later, they go on from the current table address
+			// and line counter, which the game has to set up (Super Mario World 2 - Yoshi's Island intro)
 			SNES_CPU_REG(HDMAEN) = data;
 			return;
 		case TIMEUP:    // IRQ Flag is cleared on both read and write
@@ -1255,7 +1252,7 @@ inline int snes_state::is_last_active_channel( int dma )
 {
 	for (int i = dma + 1; i < 8; i++)
 	{
-		if (BIT(m_hdmaen, i) && m_dma_channel[i].hdma_line_counter)
+		if (BIT(m_hdmaen & SNES_CPU_REG(HDMAEN), i) && m_dma_channel[i].hdma_line_counter)
 			return 0;   // there is still at least another channel with incomplete HDMA
 	}
 
@@ -1295,10 +1292,14 @@ void snes_state::hdma_update( address_space &space, int dma )
 
 void snes_state::hdma_init( address_space &space )
 {
-	m_hdmaen = SNES_CPU_REG(HDMAEN);
+	/* this happens even for disabled channels, and if any channel is enabled all of them are set to transfer */
+	m_hdmaen = 0xff;
+	for (int i = 0; i < 8; i++)
+		m_dma_channel[i].do_transfer = SNES_CPU_REG(HDMAEN) ? 1 : 0;
+
 	for (int i = 0; i < 8; i++)
 	{
-		if (BIT(m_hdmaen, i))
+		if (BIT(SNES_CPU_REG(HDMAEN), i))
 		{
 			m_dma_channel[i].hdma_addr = m_dma_channel[i].src_addr;
 			hdma_update(space, i);
@@ -1313,7 +1314,7 @@ void snes_state::hdma( address_space &space )
 
 	for (int i = 0; i < 8; i++)
 	{
-		if (BIT(m_hdmaen, i))
+		if (BIT(m_hdmaen & SNES_CPU_REG(HDMAEN), i))
 		{
 			if (m_dma_channel[i].do_transfer)
 			{
@@ -1378,7 +1379,7 @@ void snes_state::hdma( address_space &space )
 
 	for (int i = 0; i < 8; i++)
 	{
-		if (BIT(m_hdmaen, i))
+		if (BIT(m_hdmaen & SNES_CPU_REG(HDMAEN), i))
 		{
 			m_dma_channel[i].do_transfer = (--m_dma_channel[i].hdma_line_counter) & 0x80;
 

@@ -365,7 +365,7 @@ protected:
 
 		int    dma_disabled = 0;    // used to stop DMA if HDMA is enabled (currently not implemented, see machine/snes.c)
 	} m_dma_channel[8];
-	uint8_t                 m_hdmaen = 0; /* channels enabled for HDMA */
+	uint8_t                 m_hdmaen = 0; /* channels whose HDMA table hasn't ended yet in this frame */
 	uint8_t                 m_dma_regs[0x80]{};
 	uint8_t                 m_cpu_regs[0x20]{};
 	uint8_t                 m_oldjoy1_latch = 0;
