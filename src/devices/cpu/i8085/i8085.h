@@ -13,7 +13,14 @@
 #define I8085_RST55_LINE    1
 #define I8085_RST65_LINE    2
 #define I8085_RST75_LINE    3
+#define I8085_READY_LINE    4 // see note below
 #define I8085_TRAP_LINE     INPUT_LINE_NMI
+
+// READY is asserted (high) by default. To add wait states to an IN or OUT, the
+// device's handler clears it and calls retry_access(); the access is repeated
+// once READY is asserted again.
+// NOTE: the emulation is incomplete, wait states only work for I/O accesses. A
+// memory access can't be held, it always completes without waiting.
 
 
 class i8085a_cpu_device : public cpu_device
@@ -70,7 +77,7 @@ protected:
 	virtual void device_reset() override ATTR_COLD;
 
 	// device_execute_interface overrides
-	virtual u32 execute_min_cycles() const noexcept override { return 4; }
+	virtual u32 execute_min_cycles() const noexcept override { return 1; }
 	virtual u32 execute_max_cycles() const noexcept override { return 16; }
 	virtual uint32_t execute_default_irq_vector(int inputnum) const noexcept override { return 0xff; }
 	virtual bool execute_input_edge_triggered(int inputnum) const noexcept override { return inputnum == I8085_RST75_LINE; }
@@ -113,6 +120,8 @@ protected:
 	u8 m_trap_im_copy;   // copy of IM register when TRAP was taken
 	u8 m_sod_state;      // state of the SOD line
 	bool m_in_acknowledge;
+	bool m_ready;        // state of the READY line
+	u8 m_pending_io;     // opcode of an IN or OUT whose I/O cycle hasn't completed, or 0
 
 	u8 m_ietemp;         // import/export temp space
 
@@ -148,6 +157,8 @@ protected:
 	void write_mem(u32 a, u8 v);
 	void op_push(PAIR p);
 	PAIR op_pop();
+	void op_in();
+	void op_out();
 	void check_for_interrupts();
 	void execute_one(int opcode);
 	void init_tables();
