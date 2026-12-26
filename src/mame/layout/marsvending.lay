@@ -1,0 +1,675 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+authors:vdmkenny
+
+Front panel of the Automatic Products 111/112 snack machine, after figure 10 of
+the service manual, with buttons for money, the control board's switches and a made up set of products on five shelves.
+-->
+<mamelayout version="2">
+	<element name="vfd0" defstate="0">
+		<led16segsc><color red="0.25" green="1.0" blue="0.85" /></led16segsc>
+	</element>
+	<element name="vfdoff" defstate="0">
+		<led16segsc><color red="0.03" green="0.12" blue="0.10" /></led16segsc>
+	</element>
+
+	<element name="panel"><rect><color red="0.09" green="0.09" blue="0.10" /></rect></element>
+	<element name="bezel"><rect><color red="0.02" green="0.03" blue="0.03" /></rect></element>
+	<element name="window"><rect><color red="0.0" green="0.0" blue="0.0" /></rect></element>
+	<element name="slot"><rect><color red="0.0" green="0.0" blue="0.0" /></rect></element>
+	<element name="bill"><rect><color red="0.16" green="0.16" blue="0.17" /></rect></element>
+	<element name="rim"><rect><color red="0.30" green="0.30" blue="0.32" /></rect></element>
+	<element name="logo"><text string="Automatic Products" align="1"><color red="0.9" green="0.9" blue="0.9" /></text></element>
+	<element name="billtext"><text string="INSERT $1, $2 OR $5 BILL" align="1"><color red="0.9" green="0.9" blue="0.9" /></text></element>
+	<element name="billtext2"><text string="for purchase only. Receive change below" align="1"><color red="0.7" green="0.7" blue="0.7" /></text></element>
+	<element name="cointext"><text string="coin" align="1"><color red="0.9" green="0.9" blue="0.9" /></text></element>
+	<element name="b_A" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="A" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="A" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_B" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="B" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="B" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_C" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="C" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="C" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_D" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="D" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="D" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_E" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="E" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="E" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_F" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="F" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="F" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_G" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="G" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="G" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_H" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="H" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="H" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_J" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="J" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="J" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_K" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="K" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="K" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_1" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="1" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="1" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_2" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="2" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="2" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_3" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="3" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="3" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_4" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="4" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="4" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_5" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="5" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="5" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_6" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="6" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="6" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_7" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="7" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="7" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_8" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="8" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="8" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_9" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="9" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="9" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="b_10" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+		<text string="10" state="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+		<text string="10" state="1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+
+	<element name="b_coin" defstate="0">
+		<disk state="0"><color red="0.55" green="0.55" blue="0.58" /></disk>
+		<disk state="1"><color red="0.95" green="0.85" blue="0.3" /></disk>
+	</element>
+	<element name="m_1" defstate="0">
+		<rect state="0"><color red="0.45" green="0.45" blue="0.48" /></rect>
+		<rect state="1"><color red="0.95" green="0.85" blue="0.3" /></rect>
+		<text string="$1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="m_2" defstate="0">
+		<rect state="0"><color red="0.45" green="0.45" blue="0.48" /></rect>
+		<rect state="1"><color red="0.95" green="0.85" blue="0.3" /></rect>
+		<text string="$2"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="m_5" defstate="0">
+		<rect state="0"><color red="0.45" green="0.45" blue="0.48" /></rect>
+		<rect state="1"><color red="0.95" green="0.85" blue="0.3" /></rect>
+		<text string="$5"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="c_5" defstate="0">
+		<rect state="0"><color red="0.45" green="0.45" blue="0.48" /></rect>
+		<rect state="1"><color red="0.95" green="0.85" blue="0.3" /></rect>
+		<text string="5c"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="c_10" defstate="0">
+		<rect state="0"><color red="0.45" green="0.45" blue="0.48" /></rect>
+		<rect state="1"><color red="0.95" green="0.85" blue="0.3" /></rect>
+		<text string="10c"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="c_25" defstate="0">
+		<rect state="0"><color red="0.45" green="0.45" blue="0.48" /></rect>
+		<rect state="1"><color red="0.95" green="0.85" blue="0.3" /></rect>
+		<text string="25c"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="c_100" defstate="0">
+		<rect state="0"><color red="0.45" green="0.45" blue="0.48" /></rect>
+		<rect state="1"><color red="0.95" green="0.85" blue="0.3" /></rect>
+		<text string="$1"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="k_door" defstate="0">
+		<rect><bounds x="0" y="0" width="1" height="1" /><color red="0.12" green="0.12" blue="0.13" /></rect>
+		<rect state="0"><bounds x="0.02" y="0.06" width="0.48" height="0.88" /><color red="0.45" green="0.45" blue="0.48" /></rect>
+		<rect state="1"><bounds x="0.50" y="0.06" width="0.48" height="0.88" /><color red="0.95" green="0.55" blue="0.2" /></rect>
+		<text string="CLOSED"><bounds x="0.02" y="0.2" width="0.48" height="0.6" /><color red="0.95" green="0.95" blue="0.95" /></text>
+		<text string="OPEN"><bounds x="0.50" y="0.2" width="0.48" height="0.6" /><color red="0.95" green="0.95" blue="0.95" /></text>
+	</element>
+	<element name="doortext"><text string="SERVICE DOOR" align="1"><color red="0.9" green="0.9" blue="0.9" /></text></element>
+	<element name="cover" defstate="0">
+		<rect state="0"><bounds x="0" y="0" width="1" height="1" /><color red="0.12" green="0.12" blue="0.13" /></rect>
+	</element>
+	<element name="k_sw0" defstate="0">
+		<rect state="0"><color red="0.30" green="0.30" blue="0.33" /></rect>
+		<rect state="1"><color red="0.95" green="0.55" blue="0.2" /></rect>
+		<text string="RESTOCK"><color red="0.9" green="0.9" blue="0.9" /></text>
+	</element>
+	<element name="k_mode" defstate="0">
+		<rect state="0"><color red="0.30" green="0.30" blue="0.33" /></rect>
+		<rect state="1"><color red="0.95" green="0.55" blue="0.2" /></rect>
+		<text string="MODE SWITCH"><color red="0.9" green="0.9" blue="0.9" /></text>
+	</element>
+	<element name="board"><rect><color red="0.05" green="0.20" blue="0.10" /></rect></element>
+	<element name="cointext2"><text string="Insert coins" align="1"><color red="0.9" green="0.9" blue="0.9" /></text></element>
+	<element name="counter"><simplecounter digits="3"><color red="0.9" green="0.9" blue="0.9" /></simplecounter></element>
+	<element name="motorlamp" defstate="0">
+		<disk state="0"><color red="0.15" green="0.05" blue="0.05" /></disk>
+		<disk state="1"><color red="1.0" green="0.2" blue="0.1" /></disk>
+	</element>
+	<element name="motortext"><text string="motor" align="1"><color red="0.8" green="0.9" blue="0.8" /></text></element>
+
+	<element name="billnote" defstate="0">
+		<rect state="1"><color red="0.55" green="0.70" blue="0.50" /></rect>
+		<text state="1" string="$1"><color red="0.1" green="0.25" blue="0.1" /></text>
+		<rect state="2"><color red="0.55" green="0.70" blue="0.50" /></rect>
+		<text state="2" string="$2"><color red="0.1" green="0.25" blue="0.1" /></text>
+		<rect state="5"><color red="0.55" green="0.70" blue="0.50" /></rect>
+		<text state="5" string="$5"><color red="0.1" green="0.25" blue="0.1" /></text>
+	</element>
+	<element name="p_0" defstate="0">
+		<rect><color red="0.85" green="0.65" blue="0.2" /></rect>
+	</element>
+	<element name="dollar"><text string="$"><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="point"><text string="."><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="tagnumber1"><simplecounter digits="1"><color red="0.1" green="0.1" blue="0.1" /></simplecounter></element>
+	<element name="tagnumber2"><simplecounter digits="2"><color red="0.1" green="0.1" blue="0.1" /></simplecounter></element>
+	<element name="unset" defstate="0"><rect state="1"><bounds x="0" y="0" width="1" height="1" /><color red="0.95" green="0.95" blue="0.85" /></rect><text state="1" string="--"><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="tag_0"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="A1"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_1" defstate="0">
+		<rect><color red="0.85" green="0.65" blue="0.2" /></rect>
+	</element>
+	<element name="tag_1"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="A2"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_2" defstate="0">
+		<rect><color red="0.85" green="0.65" blue="0.2" /></rect>
+	</element>
+	<element name="tag_2"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="A3"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_3" defstate="0">
+		<rect><color red="0.85" green="0.65" blue="0.2" /></rect>
+	</element>
+	<element name="tag_3"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="A4"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_4" defstate="0">
+		<rect><color red="0.85" green="0.65" blue="0.2" /></rect>
+	</element>
+	<element name="tag_4"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="A5"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_5" defstate="0">
+		<rect><color red="0.5" green="0.28" blue="0.15" /></rect>
+	</element>
+	<element name="tag_5"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="B1"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_6" defstate="0">
+		<rect><color red="0.5" green="0.28" blue="0.15" /></rect>
+	</element>
+	<element name="tag_6"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="B2"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_7" defstate="0">
+		<rect><color red="0.5" green="0.28" blue="0.15" /></rect>
+	</element>
+	<element name="tag_7"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="B3"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_8" defstate="0">
+		<rect><color red="0.5" green="0.28" blue="0.15" /></rect>
+	</element>
+	<element name="tag_8"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="B4"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_9" defstate="0">
+		<rect><color red="0.5" green="0.28" blue="0.15" /></rect>
+	</element>
+	<element name="tag_9"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="B5"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_10" defstate="0">
+		<rect><color red="0.75" green="0.55" blue="0.35" /></rect>
+	</element>
+	<element name="tag_10"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="C1"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_11" defstate="0">
+		<rect><color red="0.75" green="0.55" blue="0.35" /></rect>
+	</element>
+	<element name="tag_11"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="C2"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_12" defstate="0">
+		<rect><color red="0.75" green="0.55" blue="0.35" /></rect>
+	</element>
+	<element name="tag_12"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="C3"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_13" defstate="0">
+		<rect><color red="0.75" green="0.55" blue="0.35" /></rect>
+	</element>
+	<element name="tag_13"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="C4"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_14" defstate="0">
+		<rect><color red="0.75" green="0.55" blue="0.35" /></rect>
+	</element>
+	<element name="tag_14"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="C5"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_15" defstate="0">
+		<rect><color red="0.3" green="0.6" blue="0.65" /></rect>
+	</element>
+	<element name="tag_15"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="D1"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_16" defstate="0">
+		<rect><color red="0.3" green="0.6" blue="0.65" /></rect>
+	</element>
+	<element name="tag_16"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="D2"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_17" defstate="0">
+		<rect><color red="0.3" green="0.6" blue="0.65" /></rect>
+	</element>
+	<element name="tag_17"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="D3"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_18" defstate="0">
+		<rect><color red="0.3" green="0.6" blue="0.65" /></rect>
+	</element>
+	<element name="tag_18"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="D4"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_19" defstate="0">
+		<rect><color red="0.3" green="0.6" blue="0.65" /></rect>
+	</element>
+	<element name="tag_19"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="D5"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_20" defstate="0">
+		<rect><color red="0.45" green="0.6" blue="0.3" /></rect>
+	</element>
+	<element name="tag_20"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="E1"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_21" defstate="0">
+		<rect><color red="0.45" green="0.6" blue="0.3" /></rect>
+	</element>
+	<element name="tag_21"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="E2"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_22" defstate="0">
+		<rect><color red="0.45" green="0.6" blue="0.3" /></rect>
+	</element>
+	<element name="tag_22"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="E3"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_23" defstate="0">
+		<rect><color red="0.45" green="0.6" blue="0.3" /></rect>
+	</element>
+	<element name="tag_23"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="E4"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="p_24" defstate="0">
+		<rect><color red="0.45" green="0.6" blue="0.3" /></rect>
+	</element>
+	<element name="tag_24"><rect><color red="0.95" green="0.95" blue="0.85" /></rect><text string="E5"><bounds x="0.04" y="0" width="0.26" height="1" /><color red="0.1" green="0.1" blue="0.1" /></text></element>
+	<element name="spiral" defstate="0"><rect state="0"><color red="0.10" green="0.10" blue="0.11" /></rect><rect state="1"><color red="1.0" green="0.6" blue="0.1" /></rect></element>
+	<element name="empty" defstate="0"><rect state="0"><color red="0.10" green="0.10" blue="0.11" /></rect></element>
+	<element name="bintext"><text string="Delivery bin" align="1"><color red="0.8" green="0.8" blue="0.8" /></text></element>
+	<element name="binitem" defstate="0">
+		<text state="1" string="A1"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="2" string="A2"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="3" string="A3"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="4" string="A4"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="5" string="A5"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="6" string="B1"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="7" string="B2"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="8" string="B3"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="9" string="B4"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="10" string="B5"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="11" string="C1"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="12" string="C2"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="13" string="C3"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="14" string="C4"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="15" string="C5"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="16" string="D1"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="17" string="D2"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="18" string="D3"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="19" string="D4"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="20" string="D5"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="21" string="E1"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="22" string="E2"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="23" string="E3"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="24" string="E4"><color red="1.0" green="0.9" blue="0.5" /></text>
+		<text state="25" string="E5"><color red="1.0" green="0.9" blue="0.5" /></text>
+	</element>
+
+	<group name="panel">
+		<bounds x="0" y="0" width="100" height="208" />
+		<element ref="panel"><bounds x="0" y="0" width="100" height="178" /></element>
+		<element ref="bezel"><bounds x="6" y="6" width="88" height="22" /></element>
+		<element ref="window"><bounds x="8" y="8" width="84" height="18" /></element>
+		<element ref="vfdoff" state="0x3ffff"><bounds x="10" y="10" width="7.6" height="14" /></element>
+		<element name="vfd0" ref="vfd0"><bounds x="10" y="10" width="7.6" height="14" /></element>
+		<element ref="vfdoff" state="0x3ffff"><bounds x="18" y="10" width="7.6" height="14" /></element>
+		<element name="vfd1" ref="vfd0"><bounds x="18" y="10" width="7.6" height="14" /></element>
+		<element ref="vfdoff" state="0x3ffff"><bounds x="26" y="10" width="7.6" height="14" /></element>
+		<element name="vfd2" ref="vfd0"><bounds x="26" y="10" width="7.6" height="14" /></element>
+		<element ref="vfdoff" state="0x3ffff"><bounds x="34" y="10" width="7.6" height="14" /></element>
+		<element name="vfd3" ref="vfd0"><bounds x="34" y="10" width="7.6" height="14" /></element>
+		<element ref="vfdoff" state="0x3ffff"><bounds x="42" y="10" width="7.6" height="14" /></element>
+		<element name="vfd4" ref="vfd0"><bounds x="42" y="10" width="7.6" height="14" /></element>
+		<element ref="vfdoff" state="0x3ffff"><bounds x="50" y="10" width="7.6" height="14" /></element>
+		<element name="vfd5" ref="vfd0"><bounds x="50" y="10" width="7.6" height="14" /></element>
+		<element ref="vfdoff" state="0x3ffff"><bounds x="58" y="10" width="7.6" height="14" /></element>
+		<element name="vfd6" ref="vfd0"><bounds x="58" y="10" width="7.6" height="14" /></element>
+		<element ref="vfdoff" state="0x3ffff"><bounds x="66" y="10" width="7.6" height="14" /></element>
+		<element name="vfd7" ref="vfd0"><bounds x="66" y="10" width="7.6" height="14" /></element>
+		<element ref="vfdoff" state="0x3ffff"><bounds x="74" y="10" width="7.6" height="14" /></element>
+		<element name="vfd8" ref="vfd0"><bounds x="74" y="10" width="7.6" height="14" /></element>
+		<element ref="vfdoff" state="0x3ffff"><bounds x="82" y="10" width="7.6" height="14" /></element>
+		<element name="vfd9" ref="vfd0"><bounds x="82" y="10" width="7.6" height="14" /></element>
+		<element ref="logo"><bounds x="40" y="31" width="56" height="5" /></element>
+		<element ref="b_A" inputtag="SELECT" inputmask="0x1"><bounds x="8" y="40" width="9" height="9" /></element>
+		<element ref="b_B" inputtag="SELECT" inputmask="0x2"><bounds x="8" y="52" width="9" height="9" /></element>
+		<element ref="b_C" inputtag="SELECT" inputmask="0x4"><bounds x="8" y="64" width="9" height="9" /></element>
+		<element ref="b_D" inputtag="SELECT" inputmask="0x8"><bounds x="8" y="76" width="9" height="9" /></element>
+		<element ref="b_E" inputtag="SELECT" inputmask="0x10"><bounds x="8" y="88" width="9" height="9" /></element>
+		<element ref="b_F" inputtag="SELECT" inputmask="0x20"><bounds x="8" y="100" width="9" height="9" /></element>
+		<element ref="b_G" inputtag="SELECT" inputmask="0x40"><bounds x="8" y="112" width="9" height="9" /></element>
+		<element ref="b_H" inputtag="SELECT" inputmask="0x80"><bounds x="8" y="124" width="9" height="9" /></element>
+		<element ref="b_J" inputtag="SELECT" inputmask="0x100"><bounds x="8" y="136" width="9" height="9" /></element>
+		<element ref="b_K" inputtag="SELECT" inputmask="0x200"><bounds x="8" y="148" width="9" height="9" /></element>
+		<element ref="b_1" inputtag="SELECT" inputmask="0x400"><bounds x="21" y="40" width="9" height="9" /></element>
+		<element ref="b_2" inputtag="SELECT" inputmask="0x800"><bounds x="21" y="52" width="9" height="9" /></element>
+		<element ref="b_3" inputtag="SELECT" inputmask="0x1000"><bounds x="21" y="64" width="9" height="9" /></element>
+		<element ref="b_4" inputtag="SELECT" inputmask="0x2000"><bounds x="21" y="76" width="9" height="9" /></element>
+		<element ref="b_5" inputtag="SELECT" inputmask="0x4000"><bounds x="21" y="88" width="9" height="9" /></element>
+		<element ref="b_6" inputtag="SELECT" inputmask="0x8000"><bounds x="21" y="100" width="9" height="9" /></element>
+		<element ref="b_7" inputtag="SELECT" inputmask="0x10000"><bounds x="21" y="112" width="9" height="9" /></element>
+		<element ref="b_8" inputtag="SELECT" inputmask="0x20000"><bounds x="21" y="124" width="9" height="9" /></element>
+		<element ref="b_9" inputtag="SELECT" inputmask="0x40000"><bounds x="21" y="136" width="9" height="9" /></element>
+		<element ref="b_10" inputtag="SELECT" inputmask="0x80000"><bounds x="21" y="148" width="9" height="9" /></element>
+		<element ref="rim"><bounds x="40" y="40" width="52" height="38" /></element>
+		<element ref="bill"><bounds x="41" y="41" width="50" height="36" /></element>
+		<element ref="billtext"><bounds x="42" y="42" width="48" height="4" /></element>
+		<element ref="billtext2"><bounds x="42" y="46" width="48" height="3" /></element>
+		<element ref="slot"><bounds x="46" y="52" width="38" height="14" /></element>
+		<element name="bill" ref="billnote"><bounds x="51" y="54" width="28" height="10" /></element>
+		<element ref="m_1" inputtag="BILLS" inputmask="0x01"><bounds x="46" y="69" width="11" height="6" /></element>
+		<element ref="m_2" inputtag="BILLS" inputmask="0x02"><bounds x="59.5" y="69" width="11" height="6" /></element>
+		<element ref="m_5" inputtag="BILLS" inputmask="0x04"><bounds x="73" y="69" width="11" height="6" /></element>
+		<element ref="rim"><bounds x="40" y="96" width="52" height="38" /></element>
+		<element ref="window"><bounds x="41" y="97" width="50" height="36" /></element>
+		<element ref="cointext2"><bounds x="43" y="99" width="40" height="4" /></element>
+		<element ref="c_5" inputtag="COINS" inputmask="0x08"><bounds x="44" y="106" width="21" height="10" /></element>
+		<element ref="c_10" inputtag="COINS" inputmask="0x04"><bounds x="67" y="106" width="21" height="10" /></element>
+		<element ref="c_25" inputtag="COINS" inputmask="0x02"><bounds x="44" y="119" width="21" height="10" /></element>
+		<element ref="c_100" inputtag="COINS" inputmask="0x01"><bounds x="67" y="119" width="21" height="10" /></element>
+		<element ref="rim"><bounds x="72" y="140" width="3" height="18" /></element>
+		<element ref="slot"><bounds x="73" y="141" width="1" height="16" /></element>
+		<element ref="cointext"><bounds x="44" y="139" width="20" height="4" /></element>
+		<element ref="b_coin" inputtag="COINS" inputmask="0x10"><bounds x="44" y="144" width="13" height="13" /></element>
+
+		<element ref="board"><bounds x="0" y="178" width="100" height="14" /></element>
+		<element ref="k_mode" inputtag="IN0" inputmask="0x04"><bounds x="3" y="181" width="30" height="8" /></element>
+		<element ref="k_sw0" inputtag="DOOR" inputmask="0x02"><bounds x="36" y="181" width="24" height="8" /></element>
+		<element name="door" ref="cover"><bounds x="0" y="178" width="100" height="14" /></element>
+		<element ref="doortext"><bounds x="3" y="169" width="36" height="5" /></element>
+		<element name="door" ref="k_door" inputtag="DOOR" inputmask="0x01"><bounds x="42" y="167" width="50" height="9" /></element>
+	</group>
+
+	<view name="Machine">
+		<bounds x="0" y="0" width="250" height="208" />
+		<element ref="panel"><bounds x="0" y="0" width="250" height="208" /></element>
+		<element ref="bezel"><bounds x="4" y="4" width="138" height="172" /></element>
+		<element name="motor0" ref="spiral"><bounds x="7" y="7" width="25" height="24" /></element>
+		<element ref="p_0"><bounds x="9" y="9" width="21" height="20" /></element>
+		<element name="stock0" ref="counter"><bounds x="14.5" y="15" width="10" height="8" /></element>
+		<element ref="tag_0"><bounds x="7" y="32" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="16" y="32" width="2.6" height="5.5" /></element>
+		<element name="dollars0" ref="tagnumber1"><bounds x="18.4" y="32" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="21.4" y="32" width="1.4" height="5.5" /></element>
+		<element name="cents0" ref="tagnumber2"><bounds x="22.6" y="32" width="5.6" height="5.5" /></element>
+		<element name="unset0" ref="unset"><bounds x="15.5" y="32" width="16" height="5.5" /></element>
+		<element name="motor1" ref="spiral"><bounds x="34" y="7" width="25" height="24" /></element>
+		<element ref="p_1"><bounds x="36" y="9" width="21" height="20" /></element>
+		<element name="stock1" ref="counter"><bounds x="41.5" y="15" width="10" height="8" /></element>
+		<element ref="tag_1"><bounds x="34" y="32" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="43" y="32" width="2.6" height="5.5" /></element>
+		<element name="dollars1" ref="tagnumber1"><bounds x="45.4" y="32" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="48.4" y="32" width="1.4" height="5.5" /></element>
+		<element name="cents1" ref="tagnumber2"><bounds x="49.6" y="32" width="5.6" height="5.5" /></element>
+		<element name="unset1" ref="unset"><bounds x="42.5" y="32" width="16" height="5.5" /></element>
+		<element name="motor2" ref="spiral"><bounds x="61" y="7" width="25" height="24" /></element>
+		<element ref="p_2"><bounds x="63" y="9" width="21" height="20" /></element>
+		<element name="stock2" ref="counter"><bounds x="68.5" y="15" width="10" height="8" /></element>
+		<element ref="tag_2"><bounds x="61" y="32" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="70" y="32" width="2.6" height="5.5" /></element>
+		<element name="dollars2" ref="tagnumber1"><bounds x="72.4" y="32" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="75.4" y="32" width="1.4" height="5.5" /></element>
+		<element name="cents2" ref="tagnumber2"><bounds x="76.6" y="32" width="5.6" height="5.5" /></element>
+		<element name="unset2" ref="unset"><bounds x="69.5" y="32" width="16" height="5.5" /></element>
+		<element name="motor3" ref="spiral"><bounds x="88" y="7" width="25" height="24" /></element>
+		<element ref="p_3"><bounds x="90" y="9" width="21" height="20" /></element>
+		<element name="stock3" ref="counter"><bounds x="95.5" y="15" width="10" height="8" /></element>
+		<element ref="tag_3"><bounds x="88" y="32" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="97" y="32" width="2.6" height="5.5" /></element>
+		<element name="dollars3" ref="tagnumber1"><bounds x="99.4" y="32" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="102.4" y="32" width="1.4" height="5.5" /></element>
+		<element name="cents3" ref="tagnumber2"><bounds x="103.6" y="32" width="5.6" height="5.5" /></element>
+		<element name="unset3" ref="unset"><bounds x="96.5" y="32" width="16" height="5.5" /></element>
+		<element name="motor4" ref="spiral"><bounds x="115" y="7" width="25" height="24" /></element>
+		<element ref="p_4"><bounds x="117" y="9" width="21" height="20" /></element>
+		<element name="stock4" ref="counter"><bounds x="122.5" y="15" width="10" height="8" /></element>
+		<element ref="tag_4"><bounds x="115" y="32" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="124" y="32" width="2.6" height="5.5" /></element>
+		<element name="dollars4" ref="tagnumber1"><bounds x="126.4" y="32" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="129.4" y="32" width="1.4" height="5.5" /></element>
+		<element name="cents4" ref="tagnumber2"><bounds x="130.6" y="32" width="5.6" height="5.5" /></element>
+		<element name="unset4" ref="unset"><bounds x="123.5" y="32" width="16" height="5.5" /></element>
+		<element name="motor5" ref="spiral"><bounds x="7" y="41" width="25" height="24" /></element>
+		<element ref="p_5"><bounds x="9" y="43" width="21" height="20" /></element>
+		<element name="stock5" ref="counter"><bounds x="14.5" y="49" width="10" height="8" /></element>
+		<element ref="tag_5"><bounds x="7" y="66" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="16" y="66" width="2.6" height="5.5" /></element>
+		<element name="dollars5" ref="tagnumber1"><bounds x="18.4" y="66" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="21.4" y="66" width="1.4" height="5.5" /></element>
+		<element name="cents5" ref="tagnumber2"><bounds x="22.6" y="66" width="5.6" height="5.5" /></element>
+		<element name="unset5" ref="unset"><bounds x="15.5" y="66" width="16" height="5.5" /></element>
+		<element name="motor6" ref="spiral"><bounds x="34" y="41" width="25" height="24" /></element>
+		<element ref="p_6"><bounds x="36" y="43" width="21" height="20" /></element>
+		<element name="stock6" ref="counter"><bounds x="41.5" y="49" width="10" height="8" /></element>
+		<element ref="tag_6"><bounds x="34" y="66" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="43" y="66" width="2.6" height="5.5" /></element>
+		<element name="dollars6" ref="tagnumber1"><bounds x="45.4" y="66" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="48.4" y="66" width="1.4" height="5.5" /></element>
+		<element name="cents6" ref="tagnumber2"><bounds x="49.6" y="66" width="5.6" height="5.5" /></element>
+		<element name="unset6" ref="unset"><bounds x="42.5" y="66" width="16" height="5.5" /></element>
+		<element name="motor7" ref="spiral"><bounds x="61" y="41" width="25" height="24" /></element>
+		<element ref="p_7"><bounds x="63" y="43" width="21" height="20" /></element>
+		<element name="stock7" ref="counter"><bounds x="68.5" y="49" width="10" height="8" /></element>
+		<element ref="tag_7"><bounds x="61" y="66" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="70" y="66" width="2.6" height="5.5" /></element>
+		<element name="dollars7" ref="tagnumber1"><bounds x="72.4" y="66" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="75.4" y="66" width="1.4" height="5.5" /></element>
+		<element name="cents7" ref="tagnumber2"><bounds x="76.6" y="66" width="5.6" height="5.5" /></element>
+		<element name="unset7" ref="unset"><bounds x="69.5" y="66" width="16" height="5.5" /></element>
+		<element name="motor8" ref="spiral"><bounds x="88" y="41" width="25" height="24" /></element>
+		<element ref="p_8"><bounds x="90" y="43" width="21" height="20" /></element>
+		<element name="stock8" ref="counter"><bounds x="95.5" y="49" width="10" height="8" /></element>
+		<element ref="tag_8"><bounds x="88" y="66" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="97" y="66" width="2.6" height="5.5" /></element>
+		<element name="dollars8" ref="tagnumber1"><bounds x="99.4" y="66" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="102.4" y="66" width="1.4" height="5.5" /></element>
+		<element name="cents8" ref="tagnumber2"><bounds x="103.6" y="66" width="5.6" height="5.5" /></element>
+		<element name="unset8" ref="unset"><bounds x="96.5" y="66" width="16" height="5.5" /></element>
+		<element name="motor9" ref="spiral"><bounds x="115" y="41" width="25" height="24" /></element>
+		<element ref="p_9"><bounds x="117" y="43" width="21" height="20" /></element>
+		<element name="stock9" ref="counter"><bounds x="122.5" y="49" width="10" height="8" /></element>
+		<element ref="tag_9"><bounds x="115" y="66" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="124" y="66" width="2.6" height="5.5" /></element>
+		<element name="dollars9" ref="tagnumber1"><bounds x="126.4" y="66" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="129.4" y="66" width="1.4" height="5.5" /></element>
+		<element name="cents9" ref="tagnumber2"><bounds x="130.6" y="66" width="5.6" height="5.5" /></element>
+		<element name="unset9" ref="unset"><bounds x="123.5" y="66" width="16" height="5.5" /></element>
+		<element name="motor10" ref="spiral"><bounds x="7" y="75" width="25" height="24" /></element>
+		<element ref="p_10"><bounds x="9" y="77" width="21" height="20" /></element>
+		<element name="stock10" ref="counter"><bounds x="14.5" y="83" width="10" height="8" /></element>
+		<element ref="tag_10"><bounds x="7" y="100" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="16" y="100" width="2.6" height="5.5" /></element>
+		<element name="dollars10" ref="tagnumber1"><bounds x="18.4" y="100" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="21.4" y="100" width="1.4" height="5.5" /></element>
+		<element name="cents10" ref="tagnumber2"><bounds x="22.6" y="100" width="5.6" height="5.5" /></element>
+		<element name="unset10" ref="unset"><bounds x="15.5" y="100" width="16" height="5.5" /></element>
+		<element name="motor11" ref="spiral"><bounds x="34" y="75" width="25" height="24" /></element>
+		<element ref="p_11"><bounds x="36" y="77" width="21" height="20" /></element>
+		<element name="stock11" ref="counter"><bounds x="41.5" y="83" width="10" height="8" /></element>
+		<element ref="tag_11"><bounds x="34" y="100" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="43" y="100" width="2.6" height="5.5" /></element>
+		<element name="dollars11" ref="tagnumber1"><bounds x="45.4" y="100" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="48.4" y="100" width="1.4" height="5.5" /></element>
+		<element name="cents11" ref="tagnumber2"><bounds x="49.6" y="100" width="5.6" height="5.5" /></element>
+		<element name="unset11" ref="unset"><bounds x="42.5" y="100" width="16" height="5.5" /></element>
+		<element name="motor12" ref="spiral"><bounds x="61" y="75" width="25" height="24" /></element>
+		<element ref="p_12"><bounds x="63" y="77" width="21" height="20" /></element>
+		<element name="stock12" ref="counter"><bounds x="68.5" y="83" width="10" height="8" /></element>
+		<element ref="tag_12"><bounds x="61" y="100" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="70" y="100" width="2.6" height="5.5" /></element>
+		<element name="dollars12" ref="tagnumber1"><bounds x="72.4" y="100" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="75.4" y="100" width="1.4" height="5.5" /></element>
+		<element name="cents12" ref="tagnumber2"><bounds x="76.6" y="100" width="5.6" height="5.5" /></element>
+		<element name="unset12" ref="unset"><bounds x="69.5" y="100" width="16" height="5.5" /></element>
+		<element name="motor13" ref="spiral"><bounds x="88" y="75" width="25" height="24" /></element>
+		<element ref="p_13"><bounds x="90" y="77" width="21" height="20" /></element>
+		<element name="stock13" ref="counter"><bounds x="95.5" y="83" width="10" height="8" /></element>
+		<element ref="tag_13"><bounds x="88" y="100" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="97" y="100" width="2.6" height="5.5" /></element>
+		<element name="dollars13" ref="tagnumber1"><bounds x="99.4" y="100" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="102.4" y="100" width="1.4" height="5.5" /></element>
+		<element name="cents13" ref="tagnumber2"><bounds x="103.6" y="100" width="5.6" height="5.5" /></element>
+		<element name="unset13" ref="unset"><bounds x="96.5" y="100" width="16" height="5.5" /></element>
+		<element name="motor14" ref="spiral"><bounds x="115" y="75" width="25" height="24" /></element>
+		<element ref="p_14"><bounds x="117" y="77" width="21" height="20" /></element>
+		<element name="stock14" ref="counter"><bounds x="122.5" y="83" width="10" height="8" /></element>
+		<element ref="tag_14"><bounds x="115" y="100" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="124" y="100" width="2.6" height="5.5" /></element>
+		<element name="dollars14" ref="tagnumber1"><bounds x="126.4" y="100" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="129.4" y="100" width="1.4" height="5.5" /></element>
+		<element name="cents14" ref="tagnumber2"><bounds x="130.6" y="100" width="5.6" height="5.5" /></element>
+		<element name="unset14" ref="unset"><bounds x="123.5" y="100" width="16" height="5.5" /></element>
+		<element name="motor15" ref="spiral"><bounds x="7" y="109" width="25" height="24" /></element>
+		<element ref="p_15"><bounds x="9" y="111" width="21" height="20" /></element>
+		<element name="stock15" ref="counter"><bounds x="14.5" y="117" width="10" height="8" /></element>
+		<element ref="tag_15"><bounds x="7" y="134" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="16" y="134" width="2.6" height="5.5" /></element>
+		<element name="dollars15" ref="tagnumber1"><bounds x="18.4" y="134" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="21.4" y="134" width="1.4" height="5.5" /></element>
+		<element name="cents15" ref="tagnumber2"><bounds x="22.6" y="134" width="5.6" height="5.5" /></element>
+		<element name="unset15" ref="unset"><bounds x="15.5" y="134" width="16" height="5.5" /></element>
+		<element name="motor16" ref="spiral"><bounds x="34" y="109" width="25" height="24" /></element>
+		<element ref="p_16"><bounds x="36" y="111" width="21" height="20" /></element>
+		<element name="stock16" ref="counter"><bounds x="41.5" y="117" width="10" height="8" /></element>
+		<element ref="tag_16"><bounds x="34" y="134" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="43" y="134" width="2.6" height="5.5" /></element>
+		<element name="dollars16" ref="tagnumber1"><bounds x="45.4" y="134" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="48.4" y="134" width="1.4" height="5.5" /></element>
+		<element name="cents16" ref="tagnumber2"><bounds x="49.6" y="134" width="5.6" height="5.5" /></element>
+		<element name="unset16" ref="unset"><bounds x="42.5" y="134" width="16" height="5.5" /></element>
+		<element name="motor17" ref="spiral"><bounds x="61" y="109" width="25" height="24" /></element>
+		<element ref="p_17"><bounds x="63" y="111" width="21" height="20" /></element>
+		<element name="stock17" ref="counter"><bounds x="68.5" y="117" width="10" height="8" /></element>
+		<element ref="tag_17"><bounds x="61" y="134" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="70" y="134" width="2.6" height="5.5" /></element>
+		<element name="dollars17" ref="tagnumber1"><bounds x="72.4" y="134" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="75.4" y="134" width="1.4" height="5.5" /></element>
+		<element name="cents17" ref="tagnumber2"><bounds x="76.6" y="134" width="5.6" height="5.5" /></element>
+		<element name="unset17" ref="unset"><bounds x="69.5" y="134" width="16" height="5.5" /></element>
+		<element name="motor18" ref="spiral"><bounds x="88" y="109" width="25" height="24" /></element>
+		<element ref="p_18"><bounds x="90" y="111" width="21" height="20" /></element>
+		<element name="stock18" ref="counter"><bounds x="95.5" y="117" width="10" height="8" /></element>
+		<element ref="tag_18"><bounds x="88" y="134" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="97" y="134" width="2.6" height="5.5" /></element>
+		<element name="dollars18" ref="tagnumber1"><bounds x="99.4" y="134" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="102.4" y="134" width="1.4" height="5.5" /></element>
+		<element name="cents18" ref="tagnumber2"><bounds x="103.6" y="134" width="5.6" height="5.5" /></element>
+		<element name="unset18" ref="unset"><bounds x="96.5" y="134" width="16" height="5.5" /></element>
+		<element name="motor19" ref="spiral"><bounds x="115" y="109" width="25" height="24" /></element>
+		<element ref="p_19"><bounds x="117" y="111" width="21" height="20" /></element>
+		<element name="stock19" ref="counter"><bounds x="122.5" y="117" width="10" height="8" /></element>
+		<element ref="tag_19"><bounds x="115" y="134" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="124" y="134" width="2.6" height="5.5" /></element>
+		<element name="dollars19" ref="tagnumber1"><bounds x="126.4" y="134" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="129.4" y="134" width="1.4" height="5.5" /></element>
+		<element name="cents19" ref="tagnumber2"><bounds x="130.6" y="134" width="5.6" height="5.5" /></element>
+		<element name="unset19" ref="unset"><bounds x="123.5" y="134" width="16" height="5.5" /></element>
+		<element name="motor20" ref="spiral"><bounds x="7" y="143" width="25" height="24" /></element>
+		<element ref="p_20"><bounds x="9" y="145" width="21" height="20" /></element>
+		<element name="stock20" ref="counter"><bounds x="14.5" y="151" width="10" height="8" /></element>
+		<element ref="tag_20"><bounds x="7" y="168" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="16" y="168" width="2.6" height="5.5" /></element>
+		<element name="dollars20" ref="tagnumber1"><bounds x="18.4" y="168" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="21.4" y="168" width="1.4" height="5.5" /></element>
+		<element name="cents20" ref="tagnumber2"><bounds x="22.6" y="168" width="5.6" height="5.5" /></element>
+		<element name="unset20" ref="unset"><bounds x="15.5" y="168" width="16" height="5.5" /></element>
+		<element name="motor21" ref="spiral"><bounds x="34" y="143" width="25" height="24" /></element>
+		<element ref="p_21"><bounds x="36" y="145" width="21" height="20" /></element>
+		<element name="stock21" ref="counter"><bounds x="41.5" y="151" width="10" height="8" /></element>
+		<element ref="tag_21"><bounds x="34" y="168" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="43" y="168" width="2.6" height="5.5" /></element>
+		<element name="dollars21" ref="tagnumber1"><bounds x="45.4" y="168" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="48.4" y="168" width="1.4" height="5.5" /></element>
+		<element name="cents21" ref="tagnumber2"><bounds x="49.6" y="168" width="5.6" height="5.5" /></element>
+		<element name="unset21" ref="unset"><bounds x="42.5" y="168" width="16" height="5.5" /></element>
+		<element name="motor22" ref="spiral"><bounds x="61" y="143" width="25" height="24" /></element>
+		<element ref="p_22"><bounds x="63" y="145" width="21" height="20" /></element>
+		<element name="stock22" ref="counter"><bounds x="68.5" y="151" width="10" height="8" /></element>
+		<element ref="tag_22"><bounds x="61" y="168" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="70" y="168" width="2.6" height="5.5" /></element>
+		<element name="dollars22" ref="tagnumber1"><bounds x="72.4" y="168" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="75.4" y="168" width="1.4" height="5.5" /></element>
+		<element name="cents22" ref="tagnumber2"><bounds x="76.6" y="168" width="5.6" height="5.5" /></element>
+		<element name="unset22" ref="unset"><bounds x="69.5" y="168" width="16" height="5.5" /></element>
+		<element name="motor23" ref="spiral"><bounds x="88" y="143" width="25" height="24" /></element>
+		<element ref="p_23"><bounds x="90" y="145" width="21" height="20" /></element>
+		<element name="stock23" ref="counter"><bounds x="95.5" y="151" width="10" height="8" /></element>
+		<element ref="tag_23"><bounds x="88" y="168" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="97" y="168" width="2.6" height="5.5" /></element>
+		<element name="dollars23" ref="tagnumber1"><bounds x="99.4" y="168" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="102.4" y="168" width="1.4" height="5.5" /></element>
+		<element name="cents23" ref="tagnumber2"><bounds x="103.6" y="168" width="5.6" height="5.5" /></element>
+		<element name="unset23" ref="unset"><bounds x="96.5" y="168" width="16" height="5.5" /></element>
+		<element name="motor24" ref="spiral"><bounds x="115" y="143" width="25" height="24" /></element>
+		<element ref="p_24"><bounds x="117" y="145" width="21" height="20" /></element>
+		<element name="stock24" ref="counter"><bounds x="122.5" y="151" width="10" height="8" /></element>
+		<element ref="tag_24"><bounds x="115" y="168" width="25" height="5.5" /></element>
+		<element ref="dollar"><bounds x="124" y="168" width="2.6" height="5.5" /></element>
+		<element name="dollars24" ref="tagnumber1"><bounds x="126.4" y="168" width="3.2" height="5.5" /></element>
+		<element ref="point"><bounds x="129.4" y="168" width="1.4" height="5.5" /></element>
+		<element name="cents24" ref="tagnumber2"><bounds x="130.6" y="168" width="5.6" height="5.5" /></element>
+		<element name="unset24" ref="unset"><bounds x="123.5" y="168" width="16" height="5.5" /></element>
+		<element ref="rim"><bounds x="4" y="180" width="138" height="24" /></element>
+		<element ref="window"><bounds x="5" y="181" width="136" height="22" /></element>
+		<element ref="bintext"><bounds x="8" y="182" width="40" height="5" /></element>
+		<element name="bin" ref="binitem"><bounds x="38" y="187" width="70" height="13" /></element>
+		<group ref="panel"><bounds x="148" y="0" width="100" height="208" /></group>
+	</view>
+
+	<view name="Front panel">
+		<group ref="panel"><bounds x="0" y="0" width="100" height="208" /></group>
+	</view>
+</mamelayout>
