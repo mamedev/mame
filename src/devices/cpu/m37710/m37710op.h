@@ -1561,7 +1561,7 @@ void m37710_cpu_device::m37710i_set_reg_ps(uint32_t value)
 #undef OP_STP
 #define OP_STP()                                                            \
 			USE_ALL_CLKS();                                                 \
-			CPU_STOPPED |= STOP_LEVEL_STOP
+			stop_oscillator()
 
 /* M37710   Transfer accumulator to index */
 #undef OP_TAX
