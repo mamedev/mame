@@ -33,5 +33,9 @@ void main()
 		palette_uv.y = texture2D(s_tex, rounded_uv * u_inv_tex_size0.xy + vec2(inv_width * 3.5, 0.0)).r;
 	}
 
-	gl_FragColor = vec4(texture2D(s_pal, palette_uv * vec2(256.0, 256.0) * u_inv_tex_size1.xy).rgb, 1.0) * v_color0;
+	// Recover the integer index bytes and sample at the palette texel's centre.  Scaling the normalised
+	// byte by 256 lands just short of the next texel's edge, so GPUs that return 8-bit texels at reduced
+	// precision (e.g. as fp16 on Broadcom V3D) round across it and fetch the following palette entry.
+	vec2 palette_index = floor(palette_uv * 255.0 + vec2(0.5, 0.5));
+	gl_FragColor = vec4(texture2D(s_pal, (palette_index + vec2(0.5, 0.5)) * u_inv_tex_size1.xy).rgb, 1.0) * v_color0;
 }
