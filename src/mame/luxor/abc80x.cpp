@@ -220,7 +220,9 @@ void abc800_state::write(offs_t offset, uint8_t data)
 	}
 	else if (offset >= 0x7800 && offset < 0x8000)
 	{
-		m_char_ram[offset & (m_char_ram_size - 1)] = data;
+		// the character RAM is not selected while executing the HR routines in ROM at 7800-7FFF
+		if (!m_fetch_charram)
+			m_char_ram[offset & (m_char_ram_size - 1)] = data;
 	}
 	else if (offset >= 0x8000)
 	{
