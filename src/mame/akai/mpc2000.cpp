@@ -22,7 +22,8 @@
     TODO:
         - FDC motor is never turned off, at least via auxcmd.  Is there some other uPD76x
           mechanism that might do this?  Floppy sounds are disabled for now because of this.
-        - SCSI and ATA don't work (SCSI has the same issues as MPC3000, likely the same cause)
+        - Investigate SCSI disk access from the OS.  Selection and DMA0
+          transfers work in isolation.  ATA is still not working.
         - Boot ROM is an Intel E28F800B5 "boot block flash", and can be live updated.
 
 ***************************************************************************/
@@ -229,6 +230,13 @@ E0 = IDECS1N
 1A0 = SIO2N
 1C0 = LTCCSN
 1E0 = IDECS0N
+
+Sampling notes from MPC2000 (non-XL) OS 1.72:
+    DMA2 writes the input into a 0x400-word circular buffer in system RAM.
+    DMA3 reads the same buffer into the L6028.  For input metering, the OS
+    sets up voice 0 at sample RAM word 0x10000 and, in stereo, voice 16 at
+    0x11140.  Each ring is 0x1140 words.  It writes 0x40 (mono) or 0x58
+    (stereo) to port 0x88.  The input DMA path is not emulated yet.
 */
 void mpc2000_state::mpc2000_io_map(address_map &map)
 {
@@ -692,6 +700,8 @@ void mpc2000_state::mpc2000(machine_config &config)
 	MIDI_PORT(config, "mdout1", midiout_slot, "midiout");
 	MIDI_PORT(config, "mdout2", midiout_slot, "midiout");
 
+	// XL OS 1.20 sets BDID to 6 (ROM offset 0xa087) and includes bit 6
+	// in the selection mask. Reserve this slot and expose ID 7 for targets.
 	auto &scsi(NSCSI_BUS(config, "scsi"));
 	NSCSI_CONNECTOR(config, "scsi:0", default_scsi_devices, nullptr);
 	NSCSI_CONNECTOR(config, "scsi:1", default_scsi_devices, nullptr);
@@ -699,10 +709,10 @@ void mpc2000_state::mpc2000(machine_config &config)
 	NSCSI_CONNECTOR(config, "scsi:3", default_scsi_devices, nullptr);
 	NSCSI_CONNECTOR(config, "scsi:4", default_scsi_devices, nullptr);
 	NSCSI_CONNECTOR(config, "scsi:5", default_scsi_devices, nullptr);
-	NSCSI_CONNECTOR(config, "scsi:6", default_scsi_devices, nullptr);
+	NSCSI_CONNECTOR(config, "scsi:7", default_scsi_devices, nullptr);
 
 	auto &spc(MB89352(config, "spc", 32_MHz_XTAL / 4));
-	scsi.set_external_device(7, spc);
+	scsi.set_external_device(6, spc);
 	spc.out_irq_callback().set_inputline(m_maincpu, INPUT_LINE_IRQ2);
 	spc.out_dreq_callback().set(m_maincpu, FUNC(v53a_device::dreq_w<0>));
 
