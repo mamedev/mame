@@ -132,7 +132,6 @@ protected:
 	void zeus_w(offs_t offset, uint32_t data);
 
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
-	attotime time_until_vsync() const;
 	void vsync_changed(int state);
 	virtual void rearm_vsync();
 	TIMER_CALLBACK_MEMBER(vsync_start);
