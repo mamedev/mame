@@ -40,12 +40,12 @@
 template <int PlaneCount, uint16_t XMax, uint16_t YMax>
 news_cxd1029_family_device<PlaneCount, XMax, YMax>::news_cxd1029_family_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, uint8_t status_base) :
 	device_t(mconfig, type, tag, owner, clock),
-	m_state{},
+	m_state(),
 	m_status_base(status_base),
 	// XMax * YMax = total pixels per plane, divided by 8 bits/pix per byte gives plane size in bytes
 	m_vram(*this, "vramp%u", 0U, XMax * YMax / 8U, ENDIANNESS_BIG),
 	m_irq(*this),
-	m_irq_state{false}
+	m_irq_state(false)
 {
 }
 
