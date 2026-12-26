@@ -847,6 +847,9 @@ protected:
 	int compute_pixblt_b_cycles(int left_partials, int right_partials, int full_words, int rows, int op_timing, int bpp);
 	void memory_w(offs_t offset, uint16_t data);
 	uint16_t memory_r(offs_t offset);
+	void pixblt_unaligned_row(uint32_t src, uint32_t dst, int width, int bpp,
+			bool binary, bool transparent, word_read_func read, word_write_func write);
+	int fill_unaligned_row(uint32_t dst, int width, int bpp, bool transparent, word_read_func read, word_write_func write);
 	void shiftreg_w(offs_t offset, uint16_t data);
 	uint16_t shiftreg_r(offs_t offset);
 	uint16_t dummy_shiftreg_r(offs_t offset);
