@@ -404,7 +404,7 @@ uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bi
 	{
 		screen.set_video_attributes(0);
 		bitmap.fill(backcol, cliprect);
-		for (auto &f : m_state.m_fragments)
+		m_state.for_each_fragment(cliprect, [&bitmap, &cliprect](const fixedfreq_monitor_line &f, bool)
 		{
 			// fragments are float positioned: integer truncation drops
 			// sub-pixel fragments (black holes). A fragment lights every
@@ -413,11 +413,11 @@ uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bi
 			const int xs(std::max(int(std::ceil(f.x - 0.5f)), cliprect.left()));
 			const int xe(std::min(int(std::ceil(f.xr - 0.5f)), cliprect.right() + 1));
 			if (!cliprect.containsy(y) || xe <= xs)
-				continue;
+				return;
 			uint32_t *const line(&bitmap.pix(y));
 			for (int x = xs; x < xe; x++)
 				line[x] = f.col;
-		}
+		});
 
 		if (test_pat)
 			draw_testpat(screen, bitmap, cliprect);
@@ -444,8 +444,10 @@ uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bi
 					   : 0));
 
 		float last_y = -1e6;
-		for (auto &f : m_state.m_fragments)
+		m_state.for_each_fragment(cliprect, [&](const fixedfreq_monitor_line &f, bool frame_start)
 		{
+			if (frame_start)
+				last_y = -1e6;
 			const float x0((f.x - xoffs) * xscale);
 			const float y0((f.y - yoffs) * yscale);
 			const float x1((f.xr - xoffs) * xscale);
@@ -474,9 +476,8 @@ uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bi
 										m_texture, flags);
 #endif
 			last_y = f.y;
-		}
+		});
 	}
-	m_state.m_fragments.clear();
 	return 0;
 }
 
@@ -506,6 +507,8 @@ void fixedfreq_device::vsync_end_cb(double refresh_time, uint32_t field)
 	m_last_rt = refresh_time;
 	rectangle visarea(m_monitor.minh(), m_monitor.maxh(), m_monitor.minv(),
 					  m_monitor.maxv());
+
+	m_state.frame_done();
 
 	// reset_origin must be called first.
 	screen().reset_origin(

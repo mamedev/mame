@@ -1026,13 +1026,15 @@ constexpr int ATARI_908_VTOTAL = 263;
 //  none).  The board takes the direction from A at the falling edge of B
 //  (7474) and clocks the 74193 heading counter once per frame, at the
 //  vertical terminal count, when A fell since the previous one: a cycle or
-//  many per frame both turn the car by one count of 128 per turn.  The
-//  decoder needs the two phases in sequence, so a dial change of n counts
-//  leaves as n quarter cycles: phases written at the same instant collapse
-//  on the input net and alias the Gray code.  They all leave within the
-//  frame, as from a wheel turned several cycles in one frame; queued
-//  instead, a fast turn would keep turning the car after it stopped.  Count
-//  up (right) turns A ahead of B.
+//  many per frame both turn the car by one count of 128 per turn.  A key
+//  held moves its dial by key delta times sensitivity: four counts per
+//  frame is the fastest turn the board can follow.  The decoder needs the
+//  two phases in sequence, so a dial change of n counts leaves as n
+//  quarter cycles: phases written at the same instant collapse on the
+//  input net and alias the Gray code.  They all leave within the frame, as
+//  from a wheel turned several cycles in one frame; queued instead, a fast
+//  turn would keep turning the car after it stopped.  Count up (right)
+//  turns A ahead of B.
 // ---------------------------------------------------------------------------
 class steering_encoder
 {
@@ -1587,16 +1589,16 @@ static INPUT_PORTS_START( indy4 )
 	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BILL1 ) NETLIST_LOGIC_PORT_CHANGED("maincpu", "dollar")
 
 	PORT_START("WHEEL1")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(4) PORT_CENTERDELTA(0)
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(14) PORT_CENTERDELTA(0)
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(indy4_state::wheel_changed), 0)
 	PORT_START("WHEEL2")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(4) PORT_CENTERDELTA(0) PORT_PLAYER(2)
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(14) PORT_CENTERDELTA(0) PORT_PLAYER(2)
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(indy4_state::wheel_changed), 1)
 	PORT_START("WHEEL3")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(4) PORT_CENTERDELTA(0) PORT_PLAYER(3)
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(14) PORT_CENTERDELTA(0) PORT_PLAYER(3)
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(indy4_state::wheel_changed), 2)
 	PORT_START("WHEEL4")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(4) PORT_CENTERDELTA(0) PORT_PLAYER(4)
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(14) PORT_CENTERDELTA(0) PORT_PLAYER(4)
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(indy4_state::wheel_changed), 3)
 
 	PORT_START("PEDALS")
@@ -1768,10 +1770,10 @@ static INPUT_PORTS_START( crashnsc )
 	PORT_ADJUSTER( 50, "R4 - Game Time" ) NETLIST_ANALOG_PORT_CHANGED("maincpu", "gametime")
 
 	PORT_START("WHEEL1")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(4) PORT_CENTERDELTA(0)
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(14) PORT_CENTERDELTA(0)
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(crashnsc_state::wheel_changed), 0)
 	PORT_START("WHEEL2")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(4) PORT_CENTERDELTA(0) PORT_PLAYER(2)
+	PORT_BIT( 0xff, 0x00, IPT_DIAL ) PORT_SENSITIVITY(30) PORT_KEYDELTA(14) PORT_CENTERDELTA(0) PORT_PLAYER(2)
 		PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(crashnsc_state::wheel_changed), 1)
 INPUT_PORTS_END
 
