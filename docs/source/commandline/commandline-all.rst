@@ -2659,9 +2659,21 @@ Core Artwork Options
 
 **-fallback_artwork** *<artwork name>*
 
-    Specifies fallback artwork if no external artwork or internal driver layout
-    is defined. If external artwork for the system is present or a layout is
-    included in the driver for the system, then that will take precedence.
+    Specifies fallback artwork to use if no other matching artwork is found.
+    MAME looks for external artwork with these names, and uses the first it finds
+    by default:
+
+    1. The system name
+    2. The names of its parent systems, including the BIOS (for example ``neogeo``)
+    3. The name of the source file the system is defined in (for example ``cps1``)
+    4. The type of the first screen (``raster``, ``vector``, ``lcd`` or ``svg``)
+    5. The monitor orientation (``horizontal`` or ``vertical``)
+    6. The fallback artwork specified with this option
+
+    A layout included in the driver for the system takes precedence over
+    everything after the parent systems.  All matching artwork can be selected in
+    the Video Options menu.  The artwork name is shown in brackets after the names
+    of views from artwork that isn't specific to the system.
 
     Example:
         .. code-block:: bash

@@ -1930,15 +1930,13 @@ void render_target::load_additional_layout_files(const char *basename, bool have
 
 	m_external_artwork = false;
 
+	// keep track of external artwork that's already been considered
+	std::vector<std::string> searched;
+
 	// if override_artwork defined, load that and skip artwork other than default
 	const char *const override_art = m_manager.machine().options().override_artwork();
 	if (override_art && *override_art)
-	{
-		if (load_layout_file(override_art, override_art))
-			m_external_artwork = true;
-		else if (load_layout_file(override_art, "default"))
-			m_external_artwork = true;
-	}
+		m_external_artwork = load_external_artwork(override_art, searched);
 
 	const game_driver &system = m_manager.machine().system();
 
@@ -1946,22 +1944,14 @@ void render_target::load_additional_layout_files(const char *basename, bool have
 	if (!m_external_artwork)
 	{
 		// try to load a file based on the driver name
-		if (!load_layout_file(basename, system.name))
-			m_external_artwork |= load_layout_file(basename, "default");
-		else
-			m_external_artwork = true;
+		m_external_artwork |= load_external_artwork(basename, searched);
 
 		// try to load another file based on the parent driver name
 		int cloneof = driver_list::clone(system);
 		while (0 <= cloneof)
 		{
 			if (!m_external_artwork || driver_list::driver(cloneof).flags & MACHINE_IS_BIOS_ROOT)
-			{
-				if (!load_layout_file(driver_list::driver(cloneof).name, driver_list::driver(cloneof).name))
-					m_external_artwork |= load_layout_file(driver_list::driver(cloneof).name, "default");
-				else
-					m_external_artwork = true;
-			}
+				m_external_artwork |= load_external_artwork(driver_list::driver(cloneof).name, searched);
 
 			// Check the parent of the parent to cover bios based artwork
 			const game_driver &parent(driver_list::driver(cloneof));
@@ -1978,17 +1968,25 @@ void render_target::load_additional_layout_files(const char *basename, bool have
 
 		have_artwork |= m_external_artwork;
 
+		// if no artwork specific to the system was found, use the most specific generic artwork
+		if (!have_artwork && !(m_flags & RENDER_CREATE_NO_ART))
+		{
+			for (std::string const &name : generic_artwork_names())
+			{
+				if (load_alternate_artwork(name.c_str(), searched))
+				{
+					have_artwork = true;
+					break;
+				}
+			}
+		}
+
 		// Use fallback artwork if defined and no artwork has been found yet
 		if (!have_artwork)
 		{
 			const char *const fallback_art = m_manager.machine().options().fallback_artwork();
 			if (fallback_art && *fallback_art)
-			{
-				if (!load_layout_file(fallback_art, fallback_art))
-					have_artwork |= load_layout_file(fallback_art, "default");
-				else
-					have_artwork = true;
-			}
+				have_artwork |= load_external_artwork(fallback_art, searched);
 		}
 	}
 
@@ -2343,6 +2341,102 @@ void render_target::load_additional_layout_files(const char *basename, bool have
 		if (!load_layout_file(m_manager.machine().root_device(), *root, m_manager.machine().options().art_path(), nullptr))
 			throw emu_fatalerror("Couldn't parse generated layout??");
 	}
+
+	// add other matching artwork last so it can be selected but doesn't affect the default view
+	if (!(m_flags & RENDER_CREATE_NO_ART))
+		load_remaining_artwork(basename, searched);
+}
+
+
+//-------------------------------------------------
+//  load_remaining_artwork - load external artwork
+//  applicable to the system that hasn't already
+//  been considered, from most to least specific
+//-------------------------------------------------
+
+void render_target::load_remaining_artwork(const char *basename, std::vector<std::string> &searched)
+{
+	// the system itself, in case it was overridden, and its parents
+	load_alternate_artwork(basename, searched);
+	int cloneof = driver_list::clone(m_manager.machine().system());
+	while (0 <= cloneof)
+	{
+		game_driver const &parent(driver_list::driver(cloneof));
+		load_alternate_artwork(parent.name, searched);
+		cloneof = driver_list::clone(parent);
+	}
+
+	// artwork that isn't specific to the system
+	for (std::string const &name : generic_artwork_names())
+		load_alternate_artwork(name.c_str(), searched);
+
+	// the configured fallback
+	const char *const fallback_art = m_manager.machine().options().fallback_artwork();
+	if (fallback_art && *fallback_art)
+		load_alternate_artwork(fallback_art, searched);
+}
+
+
+//-------------------------------------------------
+//  generic_artwork_names - get names of external
+//  artwork applicable to groups of systems, from
+//  most to least specific (this is the same order
+//  of precedence that's used for INI files)
+//-------------------------------------------------
+
+std::vector<std::string> render_target::generic_artwork_names() const
+{
+	std::vector<std::string> result;
+	const game_driver &system = m_manager.machine().system();
+
+	// the source file
+	result.emplace_back(core_filename_extract_base(system.type.source(), true));
+
+	// the type of the first screen and the monitor orientation
+	video_output_interface_enumerator screens(m_manager.machine().root_device());
+	if (screens.first())
+	{
+		result.emplace_back(screens.first()->output_type_name());
+		result.emplace_back((system.flags & ORIENTATION_SWAP_XY) ? "vertical" : "horizontal");
+	}
+
+	return result;
+}
+
+
+//-------------------------------------------------
+//  load_alternate_artwork - load external artwork
+//  and add the artwork name to the view names, as
+//  views in different artwork often have the same
+//  names
+//-------------------------------------------------
+
+bool render_target::load_alternate_artwork(const char *name, std::vector<std::string> &searched)
+{
+	auto const previous(m_filelist.size());
+	if (!load_external_artwork(name, searched))
+		return false;
+
+	for (auto file = std::next(m_filelist.begin(), previous); m_filelist.end() != file; ++file)
+		for (layout_view &view : file->views())
+			view.qualify_name(name);
+	return true;
+}
+
+
+//-------------------------------------------------
+//  load_external_artwork - load layout files for
+//  external artwork with the specified name if it
+//  hasn't already been considered
+//-------------------------------------------------
+
+bool render_target::load_external_artwork(const char *name, std::vector<std::string> &searched)
+{
+	if (std::find_if(searched.begin(), searched.end(), [name] (std::string const &s) { return !core_stricmp(s, name); }) != searched.end())
+		return false;
+
+	searched.emplace_back(name);
+	return load_layout_file(name, name) || load_layout_file(name, "default");
 }
 
 
