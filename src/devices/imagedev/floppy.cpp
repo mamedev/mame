@@ -798,6 +798,7 @@ void floppy_image_device::call_unload()
 		if(m_image_dirty)
 			commit_image();
 		m_image.reset();
+		m_image_dirty = false;
 	}
 
 	change_media(false);
