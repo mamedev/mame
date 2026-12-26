@@ -1555,6 +1555,8 @@ end
 			defines {
 				"BGFX_CONFIG_RENDERER_OPENGLES=1",
 				"BGFX_CONFIG_RENDERER_OPENGL=0",
+				-- defining any renderer disables bgfx's per-platform defaults, so Vulkan must be enabled explicitly
+				"BGFX_CONFIG_RENDERER_VULKAN=1",
 			}
 		end
 		if _OPTIONS["USE_WAYLAND"]=="1" then
