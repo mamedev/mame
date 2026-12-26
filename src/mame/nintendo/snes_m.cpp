@@ -1395,7 +1395,12 @@ void snes_state::dma( address_space &space, uint8_t channels )
 	uint32_t abus, abus_bank;
 	uint16_t length;
 
+	/* The transfer itself happens at once, but the CPU is halted for as long as it takes on hardware:
+	8 master cycles for the whole DMA, 8 for each active channel and 8 for each byte.
+	Riddick Bowe Boxing depends on this: its NMI handler only reads the joypads if the auto-read
+	is already over after the OAM DMA, and never sees any input otherwise. */
 	/* FIXME: we also need to round to the nearest 8 master cycles */
+	int clocks = channels ? 8 : 0;
 
 	/* Assume priority of the 8 DMA channels is 0-7 */
 	for (int i = 0; i < 8; i++)
@@ -1502,10 +1507,15 @@ void snes_state::dma( address_space &space, uint8_t channels )
 					break;
 			}
 
+			/* length is what was left when the transfer stopped, and a size of 0 means 0x10000 bytes */
+			const uint16_t transferred = m_dma_channel[i].trans_size - length;
+			clocks += 8 + 8 * (transferred ? transferred : 0x10000);
+
 			/* We're done, so write the new abus back to the registers */
 			m_dma_channel[i].src_addr = abus;
 			m_dma_channel[i].trans_size = 0;
 		}
 	}
 
+	m_maincpu->adjust_icount(-clocks);
 }
