@@ -34127,6 +34127,9 @@ sshota
 @source:modelracing/subhuntr.cpp
 subhuntr
 
+@source:monroe/oc8820.cpp
+oc8820
+
 @source:moog/memorymoog.cpp
 memorymoog
 

@@ -58,7 +58,8 @@ Notes:
 //  DEVICE DEFINITIONS
 //**************************************************************************
 
-DEFINE_DEVICE_TYPE(DATABOARD_4105, databoard_4105_device, "db4105", "DataBoard 4105 SASI controller")
+DEFINE_DEVICE_TYPE(DATABOARD_4105, databoard_4105_device, "db4105", "DataBoard 4105-10 SASI controller")
+DEFINE_DEVICE_TYPE(DATABOARD_4105_00, databoard_4105_00_device, "db4105_00", "DataBoard 4105-00 SASI controller")
 
 
 //-------------------------------------------------
@@ -118,6 +119,30 @@ ioport_constructor databoard_4105_device::device_input_ports() const
 }
 
 
+//-------------------------------------------------
+//  INPUT_PORTS( databoard_4105_00 )
+//-------------------------------------------------
+
+INPUT_PORTS_START( databoard_4105_00 )
+	PORT_INCLUDE( databoard_4105 )
+
+	PORT_MODIFY("5E")
+	PORT_BIT( 0x30, 0x20, IPT_CUSTOM )
+	PORT_DIPNAME( 0x0f, 0x05, "Card Address" ) PORT_DIPLOCATION("S:1,2,3,4")
+	PORT_DIPSETTING(    0x05, "37" )
+	PORT_DIPSETTING(    0x06, "38" )
+	PORT_DIPSETTING(    0x0d, "45" )
+
+	PORT_MODIFY("S1")
+	PORT_BIT( 0x01, 0x00, IPT_CUSTOM ) // TREN always connected via delay circuit
+INPUT_PORTS_END
+
+ioport_constructor databoard_4105_00_device::device_input_ports() const
+{
+	return INPUT_PORTS_NAME( databoard_4105_00 );
+}
+
+
 
 //**************************************************************************
 //  LIVE DEVICE
@@ -127,8 +152,8 @@ ioport_constructor databoard_4105_device::device_input_ports() const
 //  databoard_4105_device - constructor
 //-------------------------------------------------
 
-databoard_4105_device::databoard_4105_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
-	device_t(mconfig, DATABOARD_4105, tag, owner, clock),
+databoard_4105_device::databoard_4105_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock) :
+	device_t(mconfig, type, tag, owner, clock),
 	nscsi_device_interface(mconfig, *this),
 	device_abcbus_card_interface(mconfig, *this),
 	m_1e(*this, "1E"),
@@ -138,6 +163,16 @@ databoard_4105_device::databoard_4105_device(const machine_config &mconfig, cons
 	m_pren(1),
 	m_prac(1),
 	m_trrq(1)
+{
+}
+
+databoard_4105_device::databoard_4105_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	databoard_4105_device(mconfig, DATABOARD_4105, tag, owner, clock)
+{
+}
+
+databoard_4105_00_device::databoard_4105_00_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	databoard_4105_device(mconfig, DATABOARD_4105_00, tag, owner, clock)
 {
 }
 
@@ -186,6 +221,23 @@ void databoard_4105_device::internal_reset()
 }
 
 
+//-------------------------------------------------
+//  drq_phase - bus phases which raise a request
+//-------------------------------------------------
+
+bool databoard_4105_device::drq_phase() const
+{
+	// status phase, or data phase in CPU mode
+	return (m_scsi_bus->ctrl_r() & S_CTL) ? (m_scsi_bus->ctrl_r() & S_INP) : !DMA_O2;
+}
+
+bool databoard_4105_00_device::drq_phase() const
+{
+	// 4105-00 does not have the LS00 at 4A, which adds the data phase in CPU mode
+	return (m_scsi_bus->ctrl_r() & S_CTL) && (m_scsi_bus->ctrl_r() & S_INP);
+}
+
+
 void databoard_4105_device::update_dma()
 {
 	// TRRQ
@@ -208,8 +260,7 @@ void databoard_4105_device::update_dma()
 	m_slot->trrq_w(DMA_O2 ? m_trrq : 1);
 
 	// DRQ
-	bool io = m_scsi_bus->ctrl_r() & S_INP;
-	m_drq = (!((!cd || !io) && !(!cd && !DMA_O2))) && req;
+	m_drq = drq_phase() && req;
 
 	// IRQ
 	bool irq = 1;
@@ -349,7 +400,7 @@ uint8_t databoard_4105_device::abcbus_stat()
 
 		data |= !DMA_O3 << 5;
 		data |= !m_pren << 6;
-		data |= !m_drq << 7;
+		data |= !drq_status() << 7;
 	}
 
 	return data;
