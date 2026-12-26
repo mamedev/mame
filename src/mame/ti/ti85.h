@@ -81,11 +81,12 @@ public:
 	void ti83pse(machine_config &config);
 	void ti84pse(machine_config &config);
 	void ti84pcse(machine_config &config);
-	void ti84pce(machine_config &config);
 	void ti86(machine_config &config);
 	void ti81(machine_config &config);
 	void ti85(machine_config &config);
 	void ti84p(machine_config &config);
+
+	DECLARE_INPUT_CHANGED_MEMBER(on_btn);
 
 private:
 	required_device<cpu_device> m_maincpu;
@@ -101,6 +102,9 @@ private:
 	uint8_t m_LCD_memory_base = 0;
 	uint8_t m_LCD_contrast = 0;
 	uint8_t m_LCD_status = 0;
+	uint8_t m_LCD_mask = 0;
+	uint8_t m_LCD_dma_speed = 0;
+	uint8_t m_LCD_interrupt_status = 0;
 	uint8_t m_timer_interrupt_mask = 0;
 	uint8_t m_timer_interrupt_status = 0;
 	uint8_t m_ctimer_interrupt_status = 0;
@@ -112,12 +116,12 @@ private:
 	uint8_t m_ti8x_memory_page_2 = 0;
 	uint8_t m_ti8x_memory_page_3 = 0;
 	bool m_booting = false;
-	uint8_t m_LCD_mask = 0;
 	uint8_t m_power_mode = 0;
 	uint8_t m_cpu_speed = 0;
 	uint8_t m_keypad_mask = 0;
+	uint8_t m_lcd_last_row = 0;
 	uint8_t m_video_buffer_width = 0;
-	uint8_t m_interrupt_speed = 0;
+	uint8_t m_video_buffer_rows = 0;
 	uint8_t m_port4_bit0 = 0;
 	uint8_t m_ti81_port_7_data = 0;
 	std::unique_ptr<uint8_t[]> m_ti8x_ram;
@@ -133,15 +137,19 @@ private:
 	uint8_t m_ti84pcse_portF = 0;
 	uint32_t m_ti84p_rtc_currtime = 0;
 	uint32_t m_ti84p_rtc_basetime = 0;
-	int m_ti_video_memory_size = 0;
-	int m_ti_screen_x_size = 0;
-	int m_ti_screen_y_size = 0;
-	int m_ti_number_of_frames = 0;
-	std::unique_ptr<uint8_t[]> m_frames;
+	int m_lcdwidth = 0;
+	int m_lcdheight = 0;
+	uint8_t m_lcdrow = 0;
+	uint8_t m_frame[160 * 64 / 8]{};
 	uint8_t * m_bios = nullptr;
-	emu_timer *m_ti85_timer = nullptr;
-	emu_timer *m_ti83_1st_timer = nullptr;
-	emu_timer *m_ti83_2nd_timer = nullptr;
+
+	static constexpr double m_ti82_timer_hz[4] = {600, 257.14, 163.63, 120};
+	static constexpr double m_ti83p_timer_hz[4] = {560, 248, 170, 118};
+	static constexpr double m_ti83pse_timer_hz[4] = {512, 227.55, 146.29, 107.79};
+
+	emu_timer *m_lcd_dma_timer = nullptr;
+	emu_timer *m_ti82_1st_timer = nullptr;
+	emu_timer *m_ti82_2nd_timer = nullptr;
 	emu_timer *m_ti84p_rtc = nullptr;
 
 	uint8_t ti85_port_0000_r();
@@ -155,7 +163,7 @@ private:
 	void ti85_port_0000_w(uint8_t data);
 	void ti8x_keypad_w(uint8_t data);
 	void ti85_port_0002_w(uint8_t data);
-	void ti85_port_0003_w(uint8_t data);
+	void ti85_int_status_w(uint8_t data);
 	void ti85_port_0004_w(uint8_t data);
 	void ti85_port_0005_w(uint8_t data);
 	void ti85_port_0006_w(uint8_t data);
@@ -163,9 +171,9 @@ private:
 	void ti86_port_0005_w(uint8_t data);
 	void ti86_port_0006_w(uint8_t data);
 	void ti82_port_0002_w(uint8_t data);
+	void ti82_port_0004_w(uint8_t data);
+	void ti82_int_mask_w(uint8_t data);
 	void ti83_port_0000_w(uint8_t data);
-	void ti83_port_0002_w(uint8_t data);
-	void ti83_int_mask_w(uint8_t data);
 	void ti8x_plus_serial_w(uint8_t data);
 	void ti83p_port_0004_w(uint8_t data);
 	void ti83p_port_0005_w(uint8_t data);
@@ -187,13 +195,12 @@ private:
 	void ti84pcse_port_000E_w(uint8_t data);
 	void ti84pcse_port_000F_w(uint8_t data);
 	uint8_t ti85_port_0002_r();
-	uint8_t ti85_port_0003_r();
+	uint8_t ti85_int_status_r();
 	uint8_t ti85_port_0004_r();
 	uint8_t ti85_port_0005_r();
 	uint8_t ti86_port_0006_r();
 	uint8_t ti82_port_0002_r();
-	uint8_t ti83_port_0002_r();
-	uint8_t ti83_port_0003_r();
+	uint8_t ti82_port_0003_r();
 	uint8_t ti83p_port_0002_r();
 	uint8_t ti83p_port_0004_r();
 	uint8_t ti83p_port_0005_r();
@@ -213,26 +220,29 @@ private:
 	uint8_t ti84pcse_port_000E_r();
 	uint8_t ti84pcse_port_000F_r();
 	virtual void machine_start() override ATTR_COLD;
-	virtual void video_start() override ATTR_COLD;
+	virtual void device_post_load() override;
 	void ti85_palette(palette_device &palette);
 	DECLARE_MACHINE_RESET(ti85);
 	DECLARE_MACHINE_RESET(ti83p);
 	DECLARE_MACHINE_START(ti73);
 	void ti82_palette(palette_device &palette) const;
 	DECLARE_MACHINE_START(ti86);
+	DECLARE_MACHINE_START(ti82);
 	DECLARE_MACHINE_START(ti83);
 	DECLARE_MACHINE_START(ti83p);
 	DECLARE_MACHINE_START(ti83pse);
 	DECLARE_MACHINE_START(ti84pse);
 	DECLARE_MACHINE_START(ti84pcse);
 	DECLARE_MACHINE_START(ti84p);
+	void ti8x_init_common() ATTR_COLD;
+	void ti82_init_common();
 	void ti83p_init_common();
 	void ti8xpse_init_common();
 
 	uint32_t screen_update_ti85(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
-	TIMER_CALLBACK_MEMBER(ti85_timer_callback);
-	TIMER_CALLBACK_MEMBER(ti83_timer1_callback);
-	TIMER_CALLBACK_MEMBER(ti83_timer2_callback);
+	TIMER_CALLBACK_MEMBER(lcd_dma_callback);
+	TIMER_CALLBACK_MEMBER(ti82_timer1_callback);
+	TIMER_CALLBACK_MEMBER(ti82_timer2_callback);
 
 	TIMER_CALLBACK_MEMBER(crystal_timer_tick);
 	TIMER_CALLBACK_MEMBER(rtc_tick);
@@ -270,10 +280,12 @@ private:
 	void ti83p_membank2_w(offs_t offset, uint8_t data);
 	void ti83p_membank3_w(offs_t offset, uint8_t data);
 
+	void ti8x_adjust_timers(const double speeds[], uint8_t speed);
 	void ti8x_update_int();
 	void ti8x_update_bank(address_space &space, uint8_t bank, uint8_t *base, uint8_t page, bool is_ram);
+	void update_ti8x_memory();
 	void update_ti85_memory();
-	void update_ti83_memory();
+	void update_ti82_memory();
 	void update_ti83p_memory();
 	void update_ti83pse_memory();
 	void update_ti84pcse_memory();
