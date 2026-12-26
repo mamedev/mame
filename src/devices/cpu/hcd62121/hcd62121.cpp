@@ -67,10 +67,15 @@ hcd62121_cpu_device::hcd62121_cpu_device(const machine_config &mconfig, const ch
 	, m_time(0)
 	, m_time_op(0)
 	, m_unk_f5(0)
+	, m_interrupt_mask(0)
 	, m_cycles_until_timeout(0)
 	, m_is_timer_started(false)
 	, m_is_timer_irq_enabled(false)
 	, m_is_timer_irq_asserted(false)
+	, m_interrupts_enabled(false)
+	, m_is_in0_interrupt_asserted(false)
+	, m_in0_rx_interrupt_pending(false)
+	, m_previous_in0_rx(false)
 	, m_is_timer_wait_elapsed(true)
 	, m_is_infinite_timeout(false)
 	, m_timer_cycles(0)
@@ -110,6 +115,7 @@ u8 hcd62121_cpu_device::read_op()
 {
 	u8 d = m_program->read_byte( ( m_cseg << 16 ) | m_ip );
 	m_ip++;
+	m_icount -= 3;
 	return d;
 }
 
@@ -133,6 +139,7 @@ u8 hcd62121_cpu_device::datasize(u8 op)
 
 void hcd62121_cpu_device::read_reg(int size, u8 op1)
 {
+	m_icount -= size;
 	if (op1 & 0x80)
 	{
 		for (int i = 0; i < size; i++)
@@ -163,6 +170,7 @@ void hcd62121_cpu_device::write_reg(int size, u8 op1)
 
 void hcd62121_cpu_device::read_ireg(int size, u8 op1)
 {
+	m_icount -= size;
 	u16 ad = m_reg[(0x40 | op1) & 0x7f ] | (m_reg[(0x40 | (op1 + 1)) & 0x7f] << 8);
 
 	for (int i = 0; i < size; i++)
@@ -189,6 +197,7 @@ void hcd62121_cpu_device::write_ireg(int size, u8 op1)
 
 void hcd62121_cpu_device::read_regreg(int size, u8 op1, u8 op2, bool copy_extend_immediate)
 {
+	m_icount -= size;
 	for (int i = 0; i < size; i++)
 		m_temp1[i] = m_reg[(op1 + i) & 0x7f];
 
@@ -238,6 +247,7 @@ void hcd62121_cpu_device::write_regreg(int size, u8 arg1, u8 arg2)
 
 void hcd62121_cpu_device::read_iregreg(int size, u8 op1, u8 op2, bool copy_extend_immediate)
 {
+	m_icount -= size;
 	u16 ad = m_reg[(0x40 | op1) & 0x7f ] | (m_reg[(0x40 | (op1 + 1)) & 0x7f] << 8);
 
 	for (int i = 0; i < size; i++)
@@ -371,10 +381,15 @@ void hcd62121_cpu_device::device_start()
 	save_item(NAME(m_time));
 	save_item(NAME(m_time_op));
 	save_item(NAME(m_unk_f5));
+	save_item(NAME(m_interrupt_mask));
 	save_item(NAME(m_cycles_until_timeout));
 	save_item(NAME(m_is_timer_started));
 	save_item(NAME(m_is_timer_irq_enabled));
 	save_item(NAME(m_is_timer_irq_asserted));
+	save_item(NAME(m_interrupts_enabled));
+	save_item(NAME(m_is_in0_interrupt_asserted));
+	save_item(NAME(m_in0_rx_interrupt_pending));
+	save_item(NAME(m_previous_in0_rx));
 	save_item(NAME(m_is_timer_wait_elapsed));
 	save_item(NAME(m_is_infinite_timeout));
 	save_item(NAME(m_timer_cycles));
@@ -595,10 +610,15 @@ void hcd62121_cpu_device::device_reset()
 	m_time = 0;
 	m_time_op = 0;
 	m_unk_f5 = 0;
+	m_interrupt_mask = 0;
 	m_cycles_until_timeout = 0;
 	m_is_timer_started = false;
 	m_is_timer_irq_enabled = false;
 	m_is_timer_irq_asserted = false;
+	m_interrupts_enabled = false;
+	m_is_in0_interrupt_asserted = false;
+	m_in0_rx_interrupt_pending = false;
+	m_previous_in0_rx = false;
 	m_is_timer_wait_elapsed = true;
 	m_is_infinite_timeout = false;
 	m_timer_cycles = 0;
@@ -887,26 +907,13 @@ inline void hcd62121_cpu_device::op_sub(int size)
 }
 
 
-inline void hcd62121_cpu_device::op_pushb(u8 source)
-{
-	m_program->write_byte((m_sseg << 16) | m_sp, source);
-	m_sp--;
-}
-
-
 inline void hcd62121_cpu_device::op_pushw(u16 source)
 {
 	m_program->write_byte((m_sseg << 16) | m_sp, source & 0xff);
 	m_sp--;
 	m_program->write_byte((m_sseg << 16) | m_sp, source >> 8);
 	m_sp--;
-}
-
-
-inline u8 hcd62121_cpu_device::op_popb()
-{
-	m_sp++;
-	return m_program->read_byte((m_sseg << 16) | m_sp);
+	m_icount -= 9;
 }
 
 
@@ -916,6 +923,7 @@ inline u16 hcd62121_cpu_device::op_popw()
 	u16 res = m_program->read_byte((m_sseg << 16) | m_sp) << 8;
 	m_sp++;
 	res |= m_program->read_byte((m_sseg << 16) | m_sp);
+	m_icount -= 9;
 
 	return res;
 }
@@ -928,10 +936,9 @@ void hcd62121_cpu_device::timer_elapsed()
 	{
 		m_is_timer_irq_asserted = true;
 
-		// Call timer interrupt vector.
-		op_pushb(m_cseg);
+		// Call timer interrupt vector in the current code segment (only IP is pushed;
+		// verified on HCD62121 hardware that reti only pops IP and does not restore CS).
 		op_pushw(m_ip);
-		m_cseg = 0x00;
 		m_ip = 0x0008;
 	}
 }
@@ -977,6 +984,22 @@ void hcd62121_cpu_device::execute_run()
 			break;
 		}
 
+		// Monitor IN0 bit 2 (serial RX) rising edge for vector CS:000C interrupt
+		const bool current_in0_rx = BIT(m_in0_cb(), 2);
+		if (current_in0_rx && !m_previous_in0_rx && (m_interrupt_mask & 0x04))
+		{
+			m_in0_rx_interrupt_pending = true;
+		}
+		m_previous_in0_rx = current_in0_rx;
+
+		if (m_in0_rx_interrupt_pending && m_interrupts_enabled && (m_interrupt_mask & 0x04) && !m_is_in0_interrupt_asserted)
+		{
+			m_in0_rx_interrupt_pending = false;
+			m_is_in0_interrupt_asserted = true;
+			op_pushw(m_ip);
+			m_ip = 0x000c;
+		}
+
 		offs_t pc = (m_cseg << 16) | m_ip;
 
 		debugger_instruction_hook(pc);
@@ -984,8 +1007,8 @@ void hcd62121_cpu_device::execute_run()
 
 		u8 op = read_op();
 
-		// actual instruction timings unknown
-		m_icount -= 4;
+		// Instruction cycle counts approximated from CFX-9850 9600-baud bit-bang loops
+		// (read_op charges 3 cycles/byte, reg/mem ops charge datasize, stack ops charge push/pop).
 		switch (op)
 		{
 		case 0x00:      /* shrb/shlb r1,8 */ // Yes, this just sets a register to 0!
@@ -1662,6 +1685,7 @@ void hcd62121_cpu_device::execute_run()
 				u8 a1 = read_op();
 				u8 a2 = read_op();
 				m_ip = (a1 << 8) | a2;
+				m_icount -= 2;
 			}
 			break;
 
@@ -1673,6 +1697,7 @@ void hcd62121_cpu_device::execute_run()
 
 				m_cseg = cs;
 				m_ip = (a1 << 8) | a2;
+				m_icount -= 2;
 			}
 			break;
 
@@ -1713,9 +1738,9 @@ void hcd62121_cpu_device::execute_run()
 			}
 			break;
 
-		case 0x8E:      /* unk_8E */
+		case 0x8E:      /* ei (enable interrupts) */
 			{
-				logerror("%02x:%04x: unimplemented instruction %02x encountered\n", m_cseg, m_ip-1, op);
+				m_interrupts_enabled = true;
 				if (m_unk_f5 == 0xd0)
 				{
 					/*
@@ -1760,8 +1785,9 @@ void hcd62121_cpu_device::execute_run()
 
 		case 0x9E:      /* reti */
 			m_ip = op_popw();
-			m_cseg = op_popb();
 			m_is_timer_irq_asserted = false;
+			m_is_in0_interrupt_asserted = false;
+			m_interrupts_enabled = true;
 			break;
 
 		case 0x9F:      /* ret */
@@ -1782,6 +1808,7 @@ void hcd62121_cpu_device::execute_run()
 
 				if (check_cond(op))
 					m_ip = (a1 << 8) | a2;
+				m_icount -= 2;
 			}
 			break;
 
@@ -1908,9 +1935,12 @@ void hcd62121_cpu_device::execute_run()
 			read_op();
 			break;
 
-		case 0xB9:      /* unk_B9 i8 - timer/irq related? */
-			logerror("%02x:%04x: unimplemented instruction %02x encountered\n", m_cseg, m_ip-1, op);
-			read_op();
+		case 0xB9:      /* interrupt mask / control i8 */
+			m_interrupt_mask = read_op();
+			if (m_interrupt_mask == 0)
+			{
+				m_in0_rx_interrupt_pending = false;
+			}
 			break;
 
 		case 0xBB:      /* jmpcl a16 */
@@ -1964,6 +1994,7 @@ void hcd62121_cpu_device::execute_run()
 		case 0xC7:      /* movt (lar),r1 / r1,(lar) */
 			{
 				int size = datasize(op);
+				m_icount -= 2 + size;
 				u8 arg1 = read_op();
 				u8 arg2 = read_op();
 				int pre_inc = 0;
@@ -2092,9 +2123,8 @@ void hcd62121_cpu_device::execute_run()
 			}
 			break;
 
-		case 0xD7:      /* movw sp,i16 */
-			m_sp = read_op() << 8;
-			m_sp |= read_op();
+		case 0xD7:      /* movw sp,i8 */
+			m_sp = read_op();
 			break;
 
 		case 0xD8:      /* movb f,reg */
@@ -2231,11 +2261,12 @@ void hcd62121_cpu_device::execute_run()
 			read_op();
 			break;
 
-		case 0xFC:      /* timer_clear */
+		case 0xFC:      /* di / timer_clear */
 			// FIXME: Needs to be validated with hardware tests.
 			m_cycles_until_timeout = m_timer_cycles = 0;
 			m_is_timer_irq_enabled = false;
 			m_is_timer_irq_asserted = false;
+			m_interrupts_enabled = false;
 			m_is_timer_wait_elapsed = true;
 			break;
 
