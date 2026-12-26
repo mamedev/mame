@@ -110,6 +110,7 @@ public:
 	void text40(bitmap_ind16 &bitmap, const rectangle &cliprect);
 	void text80(bitmap_ind16 &bitmap, const rectangle &cliprect);
 	void graphics_hgr(bitmap_ind16 &bitmap, const rectangle &cliprect);
+	void graphics_lores(bitmap_ind16 &bitmap, const rectangle &cliprect);
 	void graphics_chgr(bitmap_ind16 &bitmap, const rectangle &cliprect);
 	void graphics_shgr(bitmap_ind16 &bitmap, const rectangle &cliprect);
 	void graphics_chires(bitmap_ind16 &bitmap, const rectangle &cliprect);
