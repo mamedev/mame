@@ -46,8 +46,11 @@
         which will then send the key on command to this register.
 
     5  ---- ---- ---- ----
-        Unknown, written by HNG64 when F1 0x commands received from the MIPS
-        Debug LEDs or something?
+        Master output level on the Akai MPC2000 (V53 I/O port 0x008a).
+        OS 1.72 writes 0-15.  It displays 1-15 in 6 dB steps from -72 to
+        +12 dB (13 = 0 dB) and handles 0 separately.  The exact hardware
+        gain curve has not been measured.
+        HNG64 also writes this when F1 0x commands are received from the MIPS.
 
     6  ---- ---- ---- ----
         Performs an atomic update where all 48 bits of the current voice's
