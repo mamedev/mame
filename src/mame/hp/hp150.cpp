@@ -230,7 +230,7 @@ public:
 	// not the ISV/Programmer's Reference keycode values.
 	DECLARE_INPUT_CHANGED_MEMBER(key_changed);
 	// Host pointer -> HP 150 touchscreen IR grid. Reported through the 8041 as tagged bytes, not
-	// through a command: row (0-26) tagged 0x4, then screen column (0-79) halved and tagged 0x5.
+	// through a command: row (0-26) tagged 0x4, then touch column (0-40) tagged 0x5.
 	DECLARE_INPUT_CHANGED_MEMBER(touch_changed);
 
 protected:
@@ -278,8 +278,9 @@ private:
 	bool m_tpm_irq = false;                    // TPM acknowledge / NOCINT (IR4) pending
 	emu_timer *m_beep_off_timer = nullptr;
 	uint8_t m_cmos[0x100] = {};
-	// Video attribute latch (d30be, TRM p.4-8): D4 DISPON = alpha display on,
-	// D0 GREN = graphics display enable. Blink and cursor-shape bits (D3-D1) are not modelled.
+	// Video attribute latch (d30be, TRM p.4-8): D4 DISPON = alpha display on, D3 BLRT = blank blinking
+	// characters, D2 CBLRT = cursor blink, D1 BLOB = blob cursor, D0 GREN = graphics display enable.
+	// The firmware toggles BLRT and CBLRT; the cursor shows while CBLRT is set (checked against a real unit).
 	uint8_t m_vatt = 0;
 	uint8_t m_crtc_shadow[0x40] = {};          // CRT9007 register read-back (see crtc_r)
 	uint8_t m_kbd_resp[KBD_FIFO] = {};         // 8041 data byte FIFO
@@ -571,6 +572,7 @@ void hp150_state::machine_reset()
 	m_kbd_rep_timer->reset();
 	m_touch_last_col = m_touch_last_row = 0xff;   // a finger still held is reported again on its next move
 	m_tpm_irq = false;                              // TPM acknowledge flip-flop
+	m_vatt = 0;                                     // latch cleared by the reset line (TRM fig. A-8, U313)
 }
 
 // Keyboard: a host key press sends the 8041 key address of the HP 150 key at the same position.
@@ -584,11 +586,11 @@ INPUT_CHANGED_MEMBER(hp150_state::key_changed)
 	kbd_key(raw, make);
 }
 
-// HP 150 touchscreen (27x40 IR beam grid, HLE). Protocol from the TRM section 3
-// (p.3-44..3-49): a touch is reported on the normal 8041 data FIFO (port 0018) with a status qualifier
+// HP 150 touchscreen (27x41 IR beam grid, HLE). Protocol from the TRM section 3
+// (p.3-41..3-49): a touch is reported on the normal 8041 data FIFO (port 0018) with a status qualifier
 // (port 0019 bits 7-4) -- a pair [row addr, 0100][col addr, 0101], then an 0011 "release" code (data 0)
-// when the scan finds no touch. Grid = 27 rows x 40 columns -> row = screen row (0-26), col reported =
-// screen column / 2; the firmware scales to the AGIOS 0-79 x 0-47 space. Command 0x60 is a pre-scan
+// when the scan finds no touch. Grid = 27 rows x 41 columns: row = screen row (0-26), column n (0-40)
+// covers screen columns 2n-2 and 2n-1; the firmware scales to AGIOS 0-79 x 0-47. Command 0x60 is a pre-scan
 // dead-pair diagnostic, not this path (see kbd_cmd_w). Reporting is IR3-driven like a key event.
 // param 0 = the contact itself, param 1 = a coordinate moved. A finger that slides keeps the beams
 // broken at a new spot, so the grid reports the new row/col.
@@ -651,6 +653,14 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 	if (!BIT(m_vatt, 4))
 		return 0;
 
+	// Text cursor: the firmware positions the CRT9007 hardware cursor via reg 0x18 (row) and
+	// reg 0x19 (column), and shows it while CBLRT is set. BLOB selects the cursor that inverts the cell,
+	// otherwise scan lines 13-14 are OR-ed with the dots (TRM p.3-29).
+	const bool cursor_on = BIT(m_vatt, 2);
+	const bool blob = BIT(m_vatt, 1);
+	const int cursor_row = m_crtc_shadow[0x18];
+	const int cursor_col = m_crtc_shadow[0x19];
+
 	constexpr uint32_t VSIZE = 0x3000;        // 12K alpha RAM
 	const uint16_t table_start = get_u16le(&m_crtc_shadow[0x0c]) & 0x3fff;
 	for (int row = 0; row < ALPHA_ROWS; row++)
@@ -660,6 +670,7 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 		// Row pointer = 14-bit word offset from d0000 (TRM section 7); bits 14-15 select
 		// double-height/width, unsupported by HP 150 HW.
 		const uint16_t cell = (m_vram[te] | (uint16_t(m_vram[teh]) << 8)) & 0x3fff; // row start, in cells
+		bool eol = false;
 		for (int col = 0; col < ALPHA_COLS; col++)
 		{
 			const uint32_t cb = (uint32_t(cell) * 2 + col * 2) % VSIZE;           // char byte of this cell
@@ -667,14 +678,18 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 			// Bit 7 of the character byte = end-of-line marker (TRM section 7,
 			// "Character Code Structure"): when set, the video hardware blanks the rest of the
 			// line. The firmware clears, scrolls and redraws by writing that marker.
-			if (raw & 0x80)
-				break;
-			const uint8_t code = raw & 0x7f;
+			eol = eol || (raw & 0x80);
+			const bool cursor_cell = cursor_on && row == cursor_row && col == cursor_col;
+			if (eol && !cursor_cell)
+				continue;
+			const uint8_t code = eol ? 0 : (raw & 0x7f);
 			// Attribute / char-set byte (odd byte of the cell pair, TRM section 7,
-			// "Enhancement/Character Set Byte"): D4 = inverse video, D5 = underline, D6 = half-bright.
-			// D7=security and D3=blink are not modelled.
-			const uint8_t attr = m_vram[(cb + 1) % VSIZE];
-			const bool inverse = BIT(attr, 4);
+			// "Enhancement/Character Set Byte"): D3 = blink, D4 = inverse video, D5 = underline,
+			// D6 = half-bright. D7=security is not modelled.
+			const uint8_t attr = eol ? 0 : m_vram[(cb + 1) % VSIZE];
+			// Blink blanks the character dots and the underline; inverse still applies (TRM fig. A-8, AOFF).
+			const bool blink_off = BIT(attr, 3) && BIT(m_vatt, 3);
+			const bool inverse = bool(BIT(attr, 4)) != (cursor_cell && blob);
 			const bool underline = BIT(attr, 5);
 			const rgb_t fg = BIT(attr, 6) ? HALF : FULL;   // D6 half-bright
 			// Control codes 0x00-0x1f are not displayed in normal mode (the char-gen holds their
@@ -689,7 +704,8 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 			{
 				const uint8_t b = blank ? 0xff : glyph[gy];
 				// underline = scan line 13 of the 14-line cell, index 12 (TRM p. 3-28)
-				const bool ul_line = underline && gy == 12;
+				const bool ul_line = !blink_off && underline && gy == 12;
+				const bool cursor_line = cursor_cell && !blob && gy >= 12;
 				const int y = ALPHA_Y + row * CELL_H + gy;
 				if (y > cliprect.bottom())
 					break;
@@ -706,35 +722,12 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 					// Line Drawing repeats col 6 across the gap so rules join (observed on a real unit).
 					const int d = gx - BIT(b, 7);
 					const int dot = (line_draw && (d >> 1) > 6) ? 6 : (d >> 1);
-					const bool pix_on = d >= 0 && dot < 7 && !BIT(b, 6 - dot);
+					const bool pix_on = !blink_off && d >= 0 && dot < 7 && !BIT(b, 6 - dot);
 					// Dot stream mixing (TRM fig. A-8, U715): inverse video inverts
 					// alpha OR graphics, so graphics drawn inside an inverse field shows dark.
-					const bool on = pix_on || ul_line || gfx_dot(x, y);
+					const bool on = pix_on || ul_line || cursor_line || gfx_dot(x, y);
 					dst[x] = (inverse ? !on : on) ? fg : rgb_t::black();
 				}
-			}
-		}
-	}
-
-	// Text cursor: the firmware positions the CRT9007 hardware cursor via reg 0x18 (row) and
-	// reg 0x19 (column).
-	const uint8_t cr = m_crtc_shadow[0x18];
-	const uint8_t cc = m_crtc_shadow[0x19];
-	if (cr < ALPHA_ROWS && cc < ALPHA_COLS && BIT(screen.frame_number(), 4))   // ~2 Hz blink, rate guessed
-	{
-		for (int gy = 0; gy < CELL_H; gy++)
-		{
-			const int y = ALPHA_Y + cr * CELL_H + gy;
-			if (y > cliprect.bottom())
-				break;
-			if (y < cliprect.top())
-				continue;
-			uint32_t *const dst = &bitmap.pix(y);
-			for (int gx = 0; gx < CELL_W; gx++)
-			{
-				const int x = ALPHA_X + cc * CELL_W + gx;
-				if (x >= cliprect.left() && x <= cliprect.right())
-					dst[x] = (dst[x] == rgb_t::black()) ? FULL : rgb_t::black();
 			}
 		}
 	}
@@ -743,15 +736,16 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 
 void hp150_state::touch_report()
 {
-	// The lightgun range spans the whole screen (graphics area); the touch grid covers the alpha area only.
-	const uint8_t col = std::clamp((int(m_touch_x->read()) * GFX_W * 3 / 256 - ALPHA_X) / CELL_W, 0, ALPHA_COLS - 1);
+	// The lightgun range spans the whole screen (graphics area); the touch grid covers the alpha area and the margin left of it.
+	// column n covers screen columns 2n-2 and 2n-1; 0 is the margin left of column 0 (TRM p.3-43)
+	const uint8_t col = std::clamp((int(m_touch_x->read()) * GFX_W * 3 / 256 - ALPHA_X + 2 * CELL_W) / (2 * CELL_W), 0, ALPHA_COLS / 2);
 	const uint8_t row = std::clamp((int(m_touch_y->read()) * GFX_H / 256 - ALPHA_Y) / CELL_H, 0, ALPHA_ROWS - 1);
 	if (col == m_touch_last_col && row == m_touch_last_row)
 		return;                     // same cell: a rescan has nothing new to report
 	m_touch_last_col = col;
 	m_touch_last_row = row;
 	kbd_queue(row,      0x4);   // 0100 = touchscreen row address (0-26)
-	kbd_queue(col >> 1, 0x5);   // 0101 = touchscreen column address (= screen col / 2)
+	kbd_queue(col,      0x5);   // 0101 = touchscreen column address (0-40)
 	m_pic->ir3_w(1);
 }
 
@@ -773,6 +767,11 @@ INPUT_PORTS_START( hp150 )
 	PORT_BIT(0x00000800, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Reset/Break") PORT_CODE(KEYCODE_PAUSE) PORT_CHAR(UCHAR_MAMEKEY(PAUSE)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x57)
 	PORT_BIT(0x00001000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Clear line") PORT_CODE(KEYCODE_F9) PORT_CHAR(UCHAR_MAMEKEY(F9)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x0a)
 	PORT_BIT(0x00002000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Clear display") PORT_CODE(KEYCODE_F10) PORT_CHAR(UCHAR_MAMEKEY(F10)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x09)
+	// Keys 86-89 (TRM p.7-33) carry no legend: they are the application softkeys f9-f12 (Programmer's Reference).
+	PORT_BIT(0x00004000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("f9") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x6f)
+	PORT_BIT(0x00008000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("f10") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x6d)
+	PORT_BIT(0x00010000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("f11") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x6b)
+	PORT_BIT(0x00020000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("f12") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x69)
 
 	// Key names per the "Keyboard Key Position Numbers" figure, TRM p.7-33.
 	PORT_START("kb_nav")     // cursor + navigation column (Select / page / line / char)
@@ -783,11 +782,12 @@ INPUT_PORTS_START( hp150 )
 	PORT_BIT(0x00000010, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Select") PORT_CODE(KEYCODE_END) PORT_CHAR(UCHAR_MAMEKEY(END)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x2b)
 	PORT_BIT(0x00000020, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Prev") PORT_CODE(KEYCODE_PGUP) PORT_CHAR(UCHAR_MAMEKEY(PGUP)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x21)
 	PORT_BIT(0x00000040, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Next") PORT_CODE(KEYCODE_PGDN) PORT_CHAR(UCHAR_MAMEKEY(PGDN)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x29)
-	PORT_BIT(0x00000100, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Delete line") PORT_CODE(KEYCODE_RCONTROL) PORT_CHAR(UCHAR_MAMEKEY(RCONTROL)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x11)
-	PORT_BIT(0x00000800, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Insert line") PORT_CODE(KEYCODE_HOME) PORT_CHAR(UCHAR_MAMEKEY(HOME)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x12)
+	PORT_BIT(0x00000080, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Home") PORT_CODE(KEYCODE_HOME) PORT_CHAR(UCHAR_MAMEKEY(HOME)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x22)
+	PORT_BIT(0x00000100, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Delete line") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x11)
+	PORT_BIT(0x00000800, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Insert line") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x12)
 	PORT_BIT(0x00000200, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Insert char") PORT_CODE(KEYCODE_INSERT) PORT_CHAR(UCHAR_MAMEKEY(INSERT)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x1a)
 	PORT_BIT(0x00000400, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Delete char") PORT_CODE(KEYCODE_DEL) PORT_CHAR(UCHAR_MAMEKEY(DEL)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x19)
-	PORT_BIT(0x00001000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Print") PORT_CODE(KEYCODE_PRTSCR) PORT_CHAR(UCHAR_MAMEKEY(PRTSCR)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x72)
+	PORT_BIT(0x00001000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Print/Enter") PORT_CODE(KEYCODE_RCONTROL) PORT_CHAR(UCHAR_MAMEKEY(RCONTROL)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x72)
 
 	PORT_START("kb_edit")    // editing / control / modifiers
 	PORT_BIT(0x00000001, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_ENTER) PORT_CHAR(13) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x23)
@@ -867,15 +867,15 @@ INPUT_PORTS_START( hp150 )
 	PORT_BIT(0x00000100, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_8_PAD) PORT_CHAR(UCHAR_MAMEKEY(8_PAD)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x5d)
 	PORT_BIT(0x00000200, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_9_PAD) PORT_CHAR(UCHAR_MAMEKEY(9_PAD)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x5b)
 	PORT_BIT(0x00000400, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_DEL_PAD) PORT_CHAR(UCHAR_MAMEKEY(DEL_PAD)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x6a)
-	PORT_BIT(0x00000800, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_ENTER_PAD) PORT_CHAR(UCHAR_MAMEKEY(ENTER_PAD)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x60)
+	PORT_BIT(0x00000800, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CHAR(UCHAR_MAMEKEY(TAB_PAD)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x60)
 	PORT_BIT(0x00020000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_COMMA_PAD) PORT_CHAR(UCHAR_MAMEKEY(COMMA_PAD)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x58)
-	PORT_BIT(0x00040000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("KP Send") PORT_CODE(KEYCODE_EQUALS_PAD) PORT_CHAR(UCHAR_MAMEKEY(EQUALS_PAD)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x59)
+	PORT_BIT(0x00040000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_ENTER_PAD) PORT_CHAR(UCHAR_MAMEKEY(ENTER_PAD)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x59)
 	PORT_BIT(0x00001000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_PLUS_PAD) PORT_CHAR(UCHAR_MAMEKEY(PLUS_PAD)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x63)
 	PORT_BIT(0x00002000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_MINUS_PAD) PORT_CHAR(UCHAR_MAMEKEY(MINUS_PAD)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x61)
 	PORT_BIT(0x00004000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_ASTERISK) PORT_CHAR(UCHAR_MAMEKEY(ASTERISK)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x67)
 	PORT_BIT(0x00008000, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_CODE(KEYCODE_SLASH_PAD) PORT_CHAR(UCHAR_MAMEKEY(SLASH_PAD)) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::key_changed), 0x65)
 
-	// Touchscreen (27x40 IR beam grid): 0-255 across the whole screen, scaled to a cell by touch_report().
+	// Touchscreen (27x41 IR beam grid): 0-255 across the whole screen, scaled to a cell by touch_report().
 	PORT_START("TOUCH_X")
 	PORT_BIT(0xff, 128, IPT_LIGHTGUN_X) PORT_MINMAX(0, 255) PORT_CROSSHAIR(X, 1.0, 0.0, 0) PORT_SENSITIVITY(50) PORT_KEYDELTA(3) PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(hp150_state::touch_changed), 1)
 	PORT_START("TOUCH_Y")
