@@ -1049,7 +1049,7 @@ void h89_mms_state::h89_mms(machine_config &config)
 
 #define ROM_SIGMA_V_1_3(x) \
 		ROM_SYSTEM_BIOS(x, "sigmarom", "SigmaROM v1.3") \
-		ROMX_LOAD("2732_sigma_rom_v_1.3.bin", 0x0000, 0x1000, CRC(c5c6b799) SHA1(f55e141a63cde8e1481480b8da9ba50569e08546), ROM_BIOS(x))
+		ROMX_LOAD("2732_sigma_rom_v_1.3.u518", 0x0000, 0x1000, CRC(c5c6b799) SHA1(f55e141a63cde8e1481480b8da9ba50569e08546), ROM_BIOS(x))
 
 #define ROM_CDR_8390(x) \
 		ROM_SYSTEM_BIOS(x, "cdr8390", "CDR 8390") \
