@@ -190,14 +190,7 @@ protected:
 	const uint8_t m_status_base;
 	memory_share_array_creator<uint16_t, PlaneCount> m_vram;
 
-	news_cxd1029_family_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, uint8_t status_base) :
-		device_t(mconfig, type, tag, owner, clock),
-		m_status_base(status_base),
-		// XMax * YMax = total pixels per plane, divided by 8 bits/pix per byte gives plane size in bytes
-		m_vram(*this, "vramp%u", 0U, XMax * YMax / 8U, ENDIANNESS_BIG),
-		m_irq(*this)
-	{
-	}
+	news_cxd1029_family_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, uint8_t status_base);
 
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
@@ -305,7 +298,7 @@ protected:
 
 private:
 	devcb_write_line m_irq;
-	bool m_irq_state = false;
+	bool m_irq_state;
 };
 
 extern template class news_cxd1029_family_device<1, 2048, 2048>; // NWB-512
