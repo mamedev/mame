@@ -32554,11 +32554,6 @@ jaminator
 @source:misc/jokrwild.cpp
 jokrwild
 
-@source:misc/joystand.cpp
-joystand
-x180
-x180ii
-
 @source:misc/jubilee.cpp
 jubileep
 
@@ -34084,10 +34079,6 @@ xtom3d
 
 @source:misc/xyonix.cpp
 xyonix
-
-@source:misc/yuvomz80.cpp
-hexaprs
-hexaprsz
 
 @source:misc/z80ne.cpp
 z80ne
@@ -50460,6 +50451,18 @@ cannballv
 magix
 magixb
 rocktris
+
+@source:yuvo/joystand.cpp
+joystand
+x180
+x180ii
+
+@source:yuvo/yuvo_kl5c80.cpp
+tetras
+
+@source:yuvo/yuvomz80.cpp
+hexaprs
+hexaprsz
 
 @source:zaccaria/galaxia.cpp
 astrowar
