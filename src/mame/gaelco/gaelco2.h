@@ -8,6 +8,7 @@
 #include "cpu/m68000/m68000.h"
 #include "machine/74259.h"
 #include "machine/eepromser.h"
+#include "machine/ticket.h"
 #include "machine/timer.h"
 #include "video/bufsprite.h"
 
@@ -33,16 +34,13 @@ public:
 	{ }
 
 	void maniacsq_d5002fp(machine_config &config) ATTR_COLD;
-	void play2000(machine_config &config) ATTR_COLD;
-	void srollnd(machine_config &config) ATTR_COLD;
 	void alighunt(machine_config &config) ATTR_COLD;
 	void alighunt_d5002fp(machine_config &config) ATTR_COLD;
+	void aligatorp(machine_config &config) ATTR_COLD;
 	void maniacsq(machine_config &config) ATTR_COLD;
 	void saltcrdi(machine_config &config) ATTR_COLD;
 
 	void init_alighunt() ATTR_COLD;
-	void init_luckyclrs() ATTR_COLD;
-	void init_play2000() ATTR_COLD;
 
 protected:
 	virtual void video_start() override ATTR_COLD;
@@ -84,15 +82,40 @@ protected:
 	int m_global_spritexoff;
 
 private:
-	// simulation
-	u16 srollnd_share_sim_r(offs_t offset, u16 mem_mask = ~0);
-	void srollnd_share_sim_w(offs_t offset, u16 data, u16 mem_mask = ~0);
-
 	void alighunt_map(address_map &map) ATTR_COLD;
 	void maniacsq_map(address_map &map) ATTR_COLD;
-	void play2000_map(address_map &map) ATTR_COLD;
 	void saltcrdi_map(address_map &map) ATTR_COLD;
-	void srollnd_map(address_map &map) ATTR_COLD;
+};
+
+// with hopper, ticket dispenser, lamps and meters
+class play2000_state : public gaelco2_state
+{
+public:
+	play2000_state(const machine_config &mconfig, device_type type, const char *tag) :
+		gaelco2_state(mconfig, type, tag),
+		m_hopper(*this, "hopper"),
+		m_ticket(*this, "ticket"),
+		m_lamps(*this, "lamp%u", 0U)
+	{ }
+
+	void chmppool(machine_config &config) ATTR_COLD;
+	void jungleani(machine_config &config) ATTR_COLD;
+	void luckyclrs(machine_config &config) ATTR_COLD;
+	void play2000(machine_config &config) ATTR_COLD;
+	void srollnd(machine_config &config) ATTR_COLD;
+
+private:
+	void play2000_base(machine_config &config) ATTR_COLD;
+
+	void outputs_w(u16 data);
+
+	void play2000_map(address_map &map) ATTR_COLD;
+
+	required_device<hopper_device> m_hopper;
+	required_device<hopper_device> m_ticket;
+	output_finder<8> m_lamps;
+
+	u8 m_ticket_motor_bit = 13;
 };
 
 // with dual monitor
