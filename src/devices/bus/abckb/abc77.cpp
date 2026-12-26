@@ -120,7 +120,7 @@ static const discrete_555_desc abc77_ne556_a =
 
 static DISCRETE_SOUND_START( abc77_discrete )
 	DISCRETE_INPUT_LOGIC(NODE_01)
-	DISCRETE_555_ASTABLE(NODE_02, NODE_01, (int) RES_K(2.7), (int) RES_K(15), (int) CAP_N(22), &abc77_ne556_a)
+	DISCRETE_555_ASTABLE(NODE_02, NODE_01, RES_K(2.7), RES_K(15), CAP_N(22), &abc77_ne556_a)
 	DISCRETE_OUTPUT(NODE_02, 5000)
 DISCRETE_SOUND_END
 
@@ -458,7 +458,7 @@ TIMER_CALLBACK_MEMBER(abc77_device::reset_tick)
 
 void abc77_device::txd_w(int state)
 {
-	m_maincpu->set_input_line(MCS48_INPUT_IRQ, state ? CLEAR_LINE : ASSERT_LINE);
+	m_maincpu->set_input_line(MCS48_INPUT_IRQ, state ? ASSERT_LINE : CLEAR_LINE); // inverted
 }
 
 
