@@ -421,6 +421,43 @@ void k053247_device::k053247_sprites_draw(bitmap_rgb32 &bitmap, const rectangle 
     pri     : 0 = topmost, 255 = backmost (pixel priority)
 */
 
+void k053247_device::gx_blend_buffer::clear(const rectangle &cliprect, int width, int height)
+{
+	if (opaque_priority.width() != width || opaque_priority.height() != height)
+	{
+		opaque_priority.resize(width, height);
+		effect_priority.resize(width, height);
+		effect_level.resize(width, height);
+		effect_z.resize(width, height);
+		effect_color.resize(width, height);
+	}
+	opaque_priority.fill(no_priority, cliprect);
+	effect_priority.fill(no_priority, cliprect);
+	effect_z.fill(0xff, cliprect);
+}
+
+void k053247_device::gx_blend_buffer::resolve(bitmap_rgb32 &bitmap, const rectangle &cliprect) const
+{
+	for (int y = cliprect.top(); y <= cliprect.bottom(); ++y)
+	{
+		for (int x = cliprect.left(); x <= cliprect.right(); ++x)
+		{
+			const u16 priority = effect_priority.pix(y, x);
+			if (priority >> 3 >= opaque_priority.pix(y, x) >> 3)
+				continue;
+
+			const u16 level = effect_level.pix(y, x);
+			const u8 weight = level;
+			const u32 src = effect_color.pix(y, x);
+			u32 &dst = bitmap.pix(y, x);
+			if (BIT(level, 8))
+				dst = add_blend_r32(dst, alpha_blend_r32(0, src, weight));
+			else
+				dst = level == 255 ? src : alpha_blend_r32(dst, src, weight);
+		}
+	}
+}
+
 void k053247_device::zdrawgfxzoom32GP(
 		bitmap_rgb32 &bitmap, const rectangle &cliprect,
 		u32 code, u32 color, bool flipx, bool flipy, int sx, int sy,
@@ -449,7 +486,7 @@ void k053247_device::zdrawgfxzoom32GP(
 	if (drawmode & 2)
 	{
 		if (!alpha) return;
-		if (alpha == 255) drawmode &= ~2;
+		if (alpha == 255 && !m_gx_blend) drawmode &= ~2;
 	}
 
 	rectangle dst_rect = rectangle {sx, 0, sy, 0};
@@ -493,6 +530,10 @@ void k053247_device::zdrawgfxzoom32GP(
 
 	const u8 z8 = (u8)zcode;
 
+	const bool split_effect = m_gx_blend && drawmode < 4 && BIT(drawmode, 1);
+	const bool reserve_shadow_pen = BIT(drawmode, 0) || (!m_gx_blend && BIT(drawmode, 1));
+	const u16 priority_key = gx_blend_buffer::priority_key(pri, gx_blend_buffer::sprite_rank);
+
 	if (zcode < 0)
 	{
 		// no shadow and z-buffering
@@ -528,8 +569,28 @@ void k053247_device::zdrawgfxzoom32GP(
 				const int x_off = (src_base_x + x * src_stride_x) >> FP;
 				const int y_off = (src_base_y + y * src_stride_y) >> FP;
 				const u8 pal_idx = src_base[(x_off + y_off * 16) ^ flip_mask];
-				if (!pal_idx || (drawmode & 3 && pal_idx >= shdpen) || ozbuf_ptr[x + y * GX_ZBUFW] < z8) continue;
-				ozbuf_ptr[x + y * GX_ZBUFW] = z8;
+				if (!pal_idx || (reserve_shadow_pen && pal_idx >= shdpen))
+					continue;
+
+				const int pixel_y = dst_rect.top() + y;
+				const int pixel_x = dst_rect.left() + x;
+				if (split_effect)
+				{
+					u8 &effect_z = m_gx_blend->effect_z.pix(pixel_y, pixel_x);
+					if (effect_z >= z8)
+					{
+						effect_z = z8;
+						m_gx_blend->effect(pixel_y, pixel_x, priority_key, alpha, pal_base[pal_idx]);
+					}
+					continue;
+				}
+
+				u8 &opaque_z = ozbuf_ptr[x + y * GX_ZBUFW];
+				if (opaque_z < z8)
+					continue;
+				opaque_z = z8;
+				if (m_gx_blend && !m_gx_blend->opaque(pixel_y, pixel_x, priority_key))
+					continue;
 				if (top_ptr)
 				{
 					top_ptr[x + y * top_pitch] = pri;
