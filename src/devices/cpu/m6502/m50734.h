@@ -47,8 +47,9 @@
 #pragma once
 
 #include "m740.h"
+#include "diserial.h"
 
-class m50734_device : public m740_device
+class m50734_device : public m740_device, public device_serial_interface
 {
 public:
 	// external interrupt pins, active low
@@ -81,6 +82,9 @@ public:
 	auto sio_out_cb() { return m_sio_out_cb.bind(); }
 	auto sio_in_cb() { return m_sio_in_cb.bind(); }
 
+	// Asynchronous serial input (P07). TxD is output on P06.
+	void rxd_w(int state);
+
 	// port three-state output configuration
 	void set_p0_3state(u8 value) { assert(!configured()); m_port_3state[0] = value; }
 	void set_p1_3state(u8 value) { assert(!configured()); m_port_3state[1] = value; }
@@ -111,8 +115,14 @@ protected:
 	virtual void write_data(u16 adr, u8 val) override;
 	virtual void prefetch_end() override;
 
+	// device_serial_interface implementation
+	virtual void tra_callback() override;
+	virtual void tra_complete() override;
+	virtual void rcv_complete() override;
+
 private:
 	void request_interrupt(int reg, u8 mask);
+	void update_int1();
 	void update_interrupt_lines(int reg, u8 old_effective, u8 new_effective);
 	u8 interrupt_control_r(offs_t offset);
 	void interrupt_control_w(offs_t offset, u8 data);
@@ -128,6 +138,16 @@ private:
 	void p2_p3_function_w(u8 data);
 
 	u8 p1_latch_r();
+
+	void uart_tx_w(u8 data);
+	u8 uart_rx_r();
+	void uart_rx_w(u8 data);
+	u8 uart_control_r();
+	void uart_control_w(u8 data);
+	u8 uart_status_r();
+	u8 timer_b_r();
+	void timer_b_w(u8 data);
+	void update_uart(u8 changed);
 
 	u8 sio_r();
 	void sio_w(u8 data);
@@ -199,6 +219,11 @@ private:
 	u16 m_tx_reload;
 	u8 m_timer_w_count;
 	u64 m_timer_w_base;
+	u8 m_timer_b;
+	u8 m_uart_control;
+	u8 m_uart_status;
+	u8 m_uart_rx;
+	bool m_txd;
 	u8 m_sio_data;
 	u8 m_sio_counter;
 	bool m_sclk_state;
