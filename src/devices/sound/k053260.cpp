@@ -304,6 +304,10 @@ void k053260_device::write(offs_t offset, u8 data)
 			{
 				m_voice[i].set_loop(BIT(data, i));
 				m_voice[i].set_kadpcm(BIT(data, i | 4));
+
+				// setting loop restarts a finished voice whose key is still on
+				if (BIT(data & m_keyon, i) && !m_voice[i].playing())
+					m_voice[i].key_on();
 			}
 			break;
 
