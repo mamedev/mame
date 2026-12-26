@@ -135,7 +135,6 @@ A few notes:
     settings below). This is normal, the tests are in sets btime3 & btimem
 * How do country codes affect disco? are there other values other than
     the ones in the manual?
-* If/when tisland is fixed/working it needs its own inputs/DIPs (currently wrong using btime inputs/DIPs)
 * Most games have SW2.8 on. This is normal because that bit is part of the vblank circuit.
     Currently MAME can't show that as a DIPSW but it must be on regardless or those games won't boot.
 * Some games have no sound or bad sound after a manual soft reset (F3). Use shift-F3 (hard reset).
@@ -256,7 +255,6 @@ public:
 	void init_lnc() ATTR_COLD;
 	void init_protennb() ATTR_COLD;
 	void init_sdtennis() ATTR_COLD;
-	void init_tisland() ATTR_COLD;
 	void init_wtennis() ATTR_COLD;
 	void init_zoar() ATTR_COLD;
 
@@ -308,7 +306,6 @@ private:
 	std::unique_ptr<bitmap_ind16> m_background_bitmap; // bnj
 	uint8_t m_btime_palette = 0;
 	uint8_t m_bnj_scroll[2] {};
-	uint8_t m_btime_tilemap[4] {};
 
 	// audio-related
 	enum
@@ -336,13 +333,14 @@ private:
 	void lnc_palette(palette_device &palette) const ATTR_COLD;
 	uint32_t screen_update_bnj(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_btime(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
+	uint32_t screen_update_tisland(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_disco(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_cookrace(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_lnc(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 	uint32_t screen_update_zoar(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 
 	void draw_chars(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t transparency, uint8_t color, int priority);
-	void draw_background(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t *tmap, uint8_t color);
+	void draw_background(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t const *tmap, uint8_t color, int xoffset = -1);
 	void draw_sprites(
 			bitmap_ind16 &bitmap, const rectangle &cliprect,
 			uint8_t color,
@@ -725,7 +723,7 @@ void btime_state::draw_sprites(
 }
 
 
-void btime_state::draw_background(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t *tmap, uint8_t color)
+void btime_state::draw_background(bitmap_ind16 &bitmap, const rectangle &cliprect, uint8_t const *tmap, uint8_t color, int xoffset)
 {
 	int scroll = -(m_bnj_scroll[1] | ((m_bnj_scroll[0] & 0x03) << 8));
 
@@ -742,7 +740,7 @@ void btime_state::draw_background(bitmap_ind16 &bitmap, const rectangle &cliprec
 
 		for (offs_t offs = 0; offs < 0x100; offs++)
 		{
-			int x = 240 - (16 * (offs / 16) + scroll) - 1;
+			int x = 240 - (16 * (offs / 16) + scroll) + xoffset;
 			int y = 16 * (offs % 16);
 
 			if (flip_screen())
@@ -773,6 +771,7 @@ uint32_t btime_state::screen_update_btime(screen_device &screen, bitmap_ind16 &b
 		else
 			start = 1;
 
+		uint8_t m_btime_tilemap[4];
 		for (int i = 0; i < 4; i++)
 		{
 			m_btime_tilemap[i] = start | (m_bnj_scroll[0] & 0x04);
@@ -785,6 +784,27 @@ uint32_t btime_state::screen_update_btime(screen_device &screen, bitmap_ind16 &b
 	else
 		draw_chars(bitmap, cliprect, false, 0, -1);
 
+	draw_sprites(bitmap, cliprect, 0, 1, 0, m_videoram, 0x20);
+
+	return 0;
+}
+
+
+uint32_t btime_state::screen_update_tisland(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
+{
+	bool const background = BIT(m_bnj_scroll[0], 4);
+	if (background)
+	{
+		// D3-D2 select one of four 1 KiB maps, with pages in scroll order.
+		uint8_t m_btime_tilemap[4];
+		for (int i = 0; i < 4; i++)
+			m_btime_tilemap[i] = (m_bnj_scroll[0] & 0x0c) | i;
+
+		// Use pens 8-15 without the one-pixel Burger Time offset.
+		draw_background(bitmap, cliprect, m_btime_tilemap, 1, 0); // offset based on comparison with cassette version
+	}
+
+	draw_chars(bitmap, cliprect, background, 0, -1);
 	draw_sprites(bitmap, cliprect, 0, 1, 0, m_videoram, 0x20);
 
 	return 0;
@@ -1077,7 +1097,7 @@ void btime_state::tisland_map(address_map &map)
 	map(0x1c00, 0x1fff).rw(FUNC(btime_state::btime_mirrorcolorram_r), FUNC(btime_state::btime_mirrorcolorram_w));
 	map(0x4000, 0x4000).portr("P1").nopw();
 	map(0x4001, 0x4001).portr("P2");
-	map(0x4002, 0x4002).portr("SYSTEM").w(FUNC(btime_state::btime_video_control_w));
+	map(0x4002, 0x4002).portr("SYSTEM").w(FUNC(btime_state::bnj_video_control_w));
 	map(0x4003, 0x4003).portr("DSW1").w(m_soundlatch, FUNC(generic_latch_8_device::write));
 	map(0x4004, 0x4004).portr("DSW2").w(FUNC(btime_state::bnj_scroll_w<0>));
 	map(0x4005, 0x4005).w(FUNC(btime_state::bnj_scroll_w<1>));
@@ -1425,6 +1445,49 @@ static INPUT_PORTS_START( cookrace )
 	PORT_DIPSETTING(    0x80, DEF_STR( Normal ) )
 	PORT_DIPSETTING(    0x40, DEF_STR( Hard ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( Hardest ) )
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( tisland )
+	PORT_INCLUDE( btime )
+
+	PORT_MODIFY("P1")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNUSED ) // never read
+
+	PORT_MODIFY("P2")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNUSED )
+
+	PORT_MODIFY("SYSTEM")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNUSED ) // no tilt handling in the code
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNUSED ) // not tested
+
+	PORT_MODIFY("DSW1")
+	PORT_DIPUNUSED_DIPLOC( 0x10, IP_ACTIVE_LOW, "SW1:5" ) // never read
+	PORT_DIPNAME( 0x20, 0x20, "Leave Off" )           PORT_DIPLOCATION("SW1:6") // on: reset and the coin IRQ jump to the empty test ROM socket at $9000
+	PORT_DIPSETTING(    0x20, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+	PORT_MODIFY("DSW2")
+	PORT_DIPNAME( 0x01, 0x01, DEF_STR( Lives ) )      PORT_DIPLOCATION("SW2:1")
+	PORT_DIPSETTING(    0x01, "3" )
+	PORT_DIPSETTING(    0x00, "5" )
+	PORT_DIPNAME( 0x06, 0x06, DEF_STR( Bonus_Life ) ) PORT_DIPLOCATION("SW2:2,3")
+	PORT_DIPSETTING(    0x06, "15000" )
+	PORT_DIPSETTING(    0x04, "20000" )
+	PORT_DIPSETTING(    0x02, "25000" )
+	PORT_DIPSETTING(    0x00, "30000" )
+	PORT_DIPNAME( 0x08, 0x08, DEF_STR( Difficulty ) ) PORT_DIPLOCATION("SW2:4") // selects the larger per-round target tables at $bdfb/$be5b
+	PORT_DIPSETTING(    0x08, DEF_STR( Normal ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( Hard ) )
+	PORT_DIPNAME( 0x10, 0x10, "Round Layout" )        PORT_DIPLOCATION("SW2:5") // group count per round: ramps up at round 4, or maximum from round 1
+	PORT_DIPSETTING(    0x10, DEF_STR( Normal ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( Hard ) )
+	PORT_DIPNAME( 0xe0, 0xe0, "Country Code" )        PORT_DIPLOCATION("SW2:6,7,8") // credit limit 9 (A,B,F) or 16 (C,D,E); D turns 1C/3C into 1C/6C; E fixes coin 1 at 8 and coin 2 at 3 credits
+	PORT_DIPSETTING(    0xe0, "A" )
+	PORT_DIPSETTING(    0xc0, "B" )
+	PORT_DIPSETTING(    0xa0, "C" )
+	PORT_DIPSETTING(    0x80, "D" )
+	PORT_DIPSETTING(    0x60, "E" )
+	PORT_DIPSETTING(    0x40, "F" )
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( zoar )
@@ -2260,7 +2323,6 @@ void btime_state::machine_start()
 {
 	save_item(NAME(m_btime_palette));
 	save_item(NAME(m_bnj_scroll));
-	save_item(NAME(m_btime_tilemap));
 }
 
 void mmonkey_state::machine_start()
@@ -2282,10 +2344,6 @@ void btime_state::machine_reset()
 	m_btime_palette = 0;
 	m_bnj_scroll[0] = 0;
 	m_bnj_scroll[1] = 0;
-	m_btime_tilemap[0] = 0;
-	m_btime_tilemap[1] = 0;
-	m_btime_tilemap[2] = 0;
-	m_btime_tilemap[3] = 0;
 }
 
 void mmonkey_state::machine_reset()
@@ -2489,6 +2547,7 @@ void btime_state::tisland(machine_config &config)
 
 	// video hardware
 	m_gfxdecode->set_info(gfx_zoar);
+	m_screen->set_screen_update(FUNC(btime_state::screen_update_tisland));
 }
 
 void scregg_state::dommy(machine_config &config)
@@ -2688,8 +2747,8 @@ ROM_END
 
 ROM_START( tisland )
 	ROM_REGION( 0x10000, "maincpu", 0 )
+	// 0x9000 appears to be space for a diagnostic ROM, not populated on release PCBs (see SW1:6)
 	ROM_LOAD( "t-04.b7",      0xa000, 0x1000, CRC(641af7f9) SHA1(50cd8f2372725356bb5a66024084363f5c5a870d) )
-	ROM_RELOAD(               0x9000, 0x1000 )
 	ROM_LOAD( "t-07.b11",     0xb000, 0x1000, CRC(6af00c8b) SHA1(e3948ca36642d3c2a1f94b017893d6e2fe178bb0) )
 	ROM_LOAD( "t-05.b9",      0xc000, 0x1000, CRC(95b1a1d3) SHA1(5636580f26e839d1140838c7efc1cabc2cf06f6f) )
 	ROM_LOAD( "t-08.b13",     0xd000, 0x1000, CRC(b7bbc008) SHA1(751491eac90f46985c83a6c06088638bcd0c0f20) )
@@ -3184,30 +3243,7 @@ void btime_state::init_btime()
 
 void btime_state::init_zoar()
 {
-	/* At location 0xD50A is what looks like an undocumented opcode. I tried
-	   implementing it given what opcode 0x23 should do, but it still didn't
-	   work in demo mode, this could be another protection.
-
-	   The ROM has been confirmed as good on multiple working PCBs, so this
-	   isn't a bitrot issue */
-	memset(&m_maincpu_rom[0xd50a], 0xea, 8);
-
 	m_audio_nmi_enable_type = btime_state::AUDIO_ENABLE_AY8910;
-}
-
-void btime_state::init_tisland()
-{
-	/* At location 0xa2b6 there's a strange RLA followed by a BPL that reads from an
-	   unmapped area that causes the game to fail in several circumstances.On the Cassette
-	   version the RLA (33) is in reality a BIT (24),so I'm guessing that there's something
-	   wrong going on in the encryption scheme.
-
-	   There are other locations with similar problems. These ROMs have NOT yet been
-	   confirmed on multiple PCBs, so this could still be a bad dump.
-	   */
-	memset(&m_maincpu_rom[0xa2b6], 0x24, 1);
-
-	m_audio_nmi_enable_type = btime_state::AUDIO_ENABLE_DIRECT;
 }
 
 void btime_state::init_lnc()
@@ -3275,7 +3311,7 @@ GAME( 1982, btime2,   btime,   btime,    btime,    btime_state,   init_btime,   
 GAME( 1982, btime3,   btime,   btime,    btime3,   btime_state,   init_btime,    ROT270, "Data East USA Inc.",                    "Burger Time (Data East USA)",    MACHINE_SUPPORTS_SAVE )
 GAME( 1982, btimem,   btime,   btime,    btimem,   btime_state,   init_btime,    ROT270, "Data East (Bally Midway license)",      "Burger Time (Midway)",           MACHINE_SUPPORTS_SAVE )
 GAME( 1982, cookrace, btime,   cookrace, cookrace, btime_state,   init_cookrace, ROT270, "bootleg",                               "Cook Race",                      MACHINE_SUPPORTS_SAVE )
-GAME( 1981, tisland,  0,       tisland,  btime,    btime_state,   init_tisland,  ROT270, "Data East Corporation",                 "Treasure Island (Data East)",    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_SUPPORTS_SAVE )
+GAME( 1981, tisland,  0,       tisland,  tisland,  btime_state,   init_btime,    ROT270, "Data East Corporation",                 "Treasure Island (Data East)",    MACHINE_SUPPORTS_SAVE )
 GAME( 1981, lnc,      0,       lnc,      lnc,      btime_state,   init_lnc,      ROT270, "Data East Corporation",                 "Lock'n'Chase",                   MACHINE_SUPPORTS_SAVE )
 GAME( 1982, protenn,  0,       protenn,  protenn,  btime_state,   init_protennb, ROT270, "Data East Corporation",                 "Pro Tennis (Japan)",             MACHINE_SUPPORTS_SAVE )
 GAME( 1982, protennb, protenn, protenn,  protenn,  btime_state,   init_protennb, ROT270, "bootleg",                               "Tennis (bootleg of Pro Tennis)", MACHINE_SUPPORTS_SAVE )
