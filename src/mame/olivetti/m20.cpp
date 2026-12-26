@@ -84,6 +84,7 @@ public:
 	}
 
 	void m20(machine_config &config);
+	void init_m20() { m_m20_bios = system_bios(); }
 	ioport_value floppy_type_r() { return m_floppy_qd ? 3 : 2; }
 
 private:
@@ -97,6 +98,7 @@ private:
 	required_device_array<floppy_connector, 2> m_floppy;
 	required_ioport m_floppy_config;
 	bool m_floppy_qd = false;
+	uint8_t m_m20_bios = 0;
 	optional_device<m20_8086_device> m_apb;
 	optional_device<wd1000_device> m_hdc;
 
@@ -180,7 +182,7 @@ port21      =   0x21        !TTL latch
 uint16_t m20_state::port21_r()
 {
 	// BIOS 2.0 reads both drive-type jumper inputs during startup.
-	if (system_bios() > 1)
+	if (m_m20_bios > 1)
 		return (m_port21 & ~0x18) | m_floppy_config->read();
 
 	return m_port21;
@@ -756,7 +758,7 @@ void m20_state::machine_start()
 void m20_state::machine_reset()
 {
 	// Warn once after the startup screens (PCOS System Programmer's Guide, pp. 4-2 and 14-1).
-	if (m_floppy_qd && (system_bios() == 1) && (std::string_view(system().name) == "m20") && machine().time().is_zero())
+	if (m_floppy_qd && (m_m20_bios == 1) && machine().time().is_zero())
 	{
 		static constexpr char warning[] = "M20 BIOS 1.0 does not support 640 KB (5qd) drives. Select BIOS 2.0d or 2.0f.";
 		osd_printf_warning("%s\n", warning);
@@ -945,6 +947,6 @@ ROM_END
 
 
 //    YEAR  NAME  PARENT  COMPAT  MACHINE  INPUT  CLASS      INIT        COMPANY     FULLNAME           FLAGS
-COMP( 1981, m20,  0,      0,      m20,     m20,   m20_state, empty_init, "Olivetti", "Olivetti L1 M20", MACHINE_SUPPORTS_SAVE )
+COMP( 1981, m20,  0,      0,      m20,     m20,   m20_state, init_m20,   "Olivetti", "Olivetti L1 M20", MACHINE_SUPPORTS_SAVE )
 COMP( 1981, m40,  m20,    0,      m20,     m20,   m20_state, empty_init, "Olivetti", "Olivetti L1 M40", MACHINE_NOT_WORKING | MACHINE_NO_SOUND )
 COMP( 1986, m44,  0,      0,      m20,     m20,   m20_state, empty_init, "Olivetti", "Olivetti L1 M44", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
