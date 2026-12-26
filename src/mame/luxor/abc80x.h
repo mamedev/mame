@@ -146,6 +146,7 @@ public:
 
 	// serial state
 	uint8_t m_sb = 0;
+	bool m_pling = false;                // speaker flip-flop
 	int m_ctc_z0;
 	int m_sio_txcb;
 	int m_sio_txdb;
