@@ -425,6 +425,11 @@ Properties
 
 live.name
     Display name for the field.
+live.lockout (read/write)
+    A Boolean indicating whether user input to the field is locked out.  While
+    it is locked out, a digital field ignores its input assignments, and only
+    the value set using ``field:set_value`` activates it.  The natural keyboard
+    manager also sets this for keyboard and keypad fields.
 
 
 .. _luascript-ref-inputtype:
