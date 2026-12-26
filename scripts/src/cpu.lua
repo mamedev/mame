@@ -4617,3 +4617,20 @@ if opt_tool(CPUS, "EDSP") then
 	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/edsp/edspdasm.cpp")
 	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/edsp/edspdasm.h")
 end
+
+--------------------------------------------------
+-- Nuclear Data ND812
+--@src/devices/cpu/nd812/nd812.h,CPUS["ND812"] = true
+--------------------------------------------------
+
+if CPUS["ND812"] then
+	files {
+		MAME_DIR .. "src/devices/cpu/nd812/nd812.cpp",
+		MAME_DIR .. "src/devices/cpu/nd812/nd812.h",
+	}
+end
+
+if opt_tool(CPUS, "ND812") then
+	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/nd812/nd812dasm.cpp")
+	table.insert(disasm_files , MAME_DIR .. "src/devices/cpu/nd812/nd812dasm.h")
+end

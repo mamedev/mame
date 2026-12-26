@@ -36913,6 +36913,9 @@ sbasssta
 @source:novation/drumsta.cpp
 drumsta
 
+@source:nucleardata/nd812.cpp
+nd812
+
 @source:oberheim/dmx.cpp
 obdmx
 
