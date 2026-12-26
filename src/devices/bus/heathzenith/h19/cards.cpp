@@ -16,6 +16,7 @@
 #include "superset.h"
 #include "tlbbase.h"
 #include "ultra.h"
+#include "v19.h"
 #include "watz.h"
 
 
@@ -27,6 +28,7 @@ void h19_tlb_options(device_slot_interface &device)
 	device.option_add("super19",      HEATH_SUPER19);
 	device.option_add("superset",     HEATH_SUPERSET);
 	device.option_add("ultrarom",     HEATH_ULTRA);
+	device.option_add("v19",          HEATH_V19);
 	device.option_add("watzman",      HEATH_WATZ);
 }
 
