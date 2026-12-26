@@ -2,7 +2,7 @@
 // copyright-holders:Mark Garlanger
 /***************************************************************************
 
-  Heath/Zenith Z-89-1 Multi-Function I/O card
+  Heath/Zenith Z-89-11 Multi-Function I/O Card
 
 ****************************************************************************/
 
