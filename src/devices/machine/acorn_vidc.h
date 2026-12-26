@@ -11,16 +11,9 @@
 
 #pragma once
 
-#include "speaker.h"
 #include "sound/dac.h"
-#include "sound/mixer.h"
 #include "sound/flt_biquad.h"
 #include "sound/flt_rc.h"
-
-//**************************************************************************
-//  INTERFACE CONFIGURATION MACROS
-//**************************************************************************
-
 
 
 //**************************************************************************

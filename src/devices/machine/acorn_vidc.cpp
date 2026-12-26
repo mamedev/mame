@@ -511,13 +511,13 @@ void acorn_vidc10_device::enqueue32_fifo(u32 data)
 	// lowest byte first, packed. i.e. bytes 3,2,1,0 in that order,
 	// assuming byte 0 is the MSB of the dword.
 	for (int i = 0; i < 32; i += 8)
-		m_sound_fifo.enqueue((u8)((data >> i) & 0xff));
+		m_sound_fifo.enqueue(u8((data >> i) & 0xff));
 }
 
 void acorn_vidc10_device::write_dac(u8 channel, u8 data)
 {
-	const float stereo_clocks_l[8] = { 9.0f, 18.0f, 15.0f, 12.0f, 9.0f, 6.0f, 3.0f, 0.0f };
-	const float res = (float)m_ulaw_lookup[data] / 32768.0f;
+	constexpr float stereo_clocks_l[8] = { 9.0f, 18.0f, 15.0f, 12.0f, 9.0f, 6.0f, 3.0f, 0.0f };
+	const float res = float(m_ulaw_lookup[data]) / 32768.0f;
 	const u8 setting = m_stereo_image[channel];
 	const float percent_l = stereo_clocks_l[setting] / 18.0f;
 	const float percent_r = (18.0f - stereo_clocks_l[setting]) / 18.0f;
@@ -771,7 +771,7 @@ bool arm_vidc20_device::play_fifo_sample()
 	else if (m_dac_serial_mode)
 	{
 		s16 sample = m_sound_fifo.dequeue() & 0xff;
-		sample |= (u16)(m_sound_fifo.dequeue() << 8);
+		sample |= u16(m_sound_fifo.dequeue()) << 8;
 		write_dac32((m_sound_fifo_channel & 1), sample);
 		m_sound_fifo_channel ^= 1;
 	}
@@ -944,9 +944,9 @@ u32 arm_vidc20_device::get_sound_clock()
 	}
 
 	// 32-bit mode doubles clock rate
-	const u8 divider = 24 << get_dac_mode();
+	const u8 divider = 24 << (get_dac_mode() ? 1 : 0);
 
-	return (m_int_sclk.value() / divider);
+	return m_int_sclk.value() / divider;
 }
 
 

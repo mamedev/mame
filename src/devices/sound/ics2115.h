@@ -66,43 +66,45 @@ private:
 			u8 pan, mode;
 		} vol;
 
-		union {
-			struct {
-				u8 done       : 1;   // done flag
-				u8 stop       : 1;   // stop flag
-				u8            : 6;   // padding
-				// IRQ on variable?
-			} bitflags;
+		struct {
+			u8 done() const { return BIT(value, 0); } // done flag
+			u8 stop() const { return BIT(value, 1); } // stop flag
+			// padding
+			// IRQ on variable?
+			void set_done() { value |= 1U << 0; }
 			u8 value;
 		} osc_ctrl;
 
-		union {
-			struct {
-				u8 ulaw       : 1;   // compressed sample format
-				u8 sixteenbit : 1;   // 16-bit sample format (ignored for u-law)
-				u8            : 1;   // unused
-				u8 loop       : 1;   // loop enable
-				u8 loop_bidir : 1;   // bi-directional loop enable
-				u8 irq        : 1;   // enable IRQ generation
-				u8 invert     : 1;   // invert direction
-				u8 irq_pending: 1;   // (read only?) IRQ pending
-				// IRQ on variable?
-			} bitflags;
+		struct {
+			u8 ulaw()        const { return BIT(value, 0); } // compressed sample format
+			u8 sixteenbit()  const { return BIT(value, 1); } // 16-bit sample format (ignored for u-law)
+			// unused
+			u8 loop()        const { return BIT(value, 3); } // loop enable
+			u8 loop_bidir()  const { return BIT(value, 4); } // bi-directional loop enable
+			u8 irq()         const { return BIT(value, 5); } // enable IRQ generation
+			u8 invert()      const { return BIT(value, 6); } // invert direction
+			u8 irq_pending() const { return BIT(value, 7); } // (read only?) IRQ pending
+			// IRQ on variable?
+			void set_irq_pending() { value |= 1U << 7; }
+			void clr_irq_pending() { value &= ~(1U << 7); }
+			void toggle_invert()   { value ^= 1U << 6; }
 			u8 value;
 		} osc_conf;
 
-		union {
-			struct {
-				u8 done       : 1;   // indicates ramp has stopped
-				u8 stop       : 1;   // stops the ramp
-				u8 rollover   : 1;   // rollover (TODO)
-				u8 loop       : 1;   // loop enable
-				u8 loop_bidir : 1;   // bi-directional loop enable
-				u8 irq        : 1;   // enable IRQ generation
-				u8 invert     : 1;   // invert direction
-				u8 irq_pending: 1;   // (read only?) IRQ pending
-				// noenvelope == (done | stop)
-			} bitflags;
+		struct {
+			u8 done()        const { return BIT(value, 0); } // indicates ramp has stopped
+			u8 stop()        const { return BIT(value, 1); } // stops the ramp
+			u8 rollover()    const { return BIT(value, 2); } // rollover (TODO)
+			u8 loop()        const { return BIT(value, 3); } // loop enable
+			u8 loop_bidir()  const { return BIT(value, 4); } // bi-directional loop enable
+			u8 irq()         const { return BIT(value, 5); } // enable IRQ generation
+			u8 invert()      const { return BIT(value, 6); } // invert direction
+			u8 irq_pending() const { return BIT(value, 7); } // (read only?) IRQ pending
+			u8 noenvelope()  const { return done() | stop(); }
+			void set_done()        { value |= 1U << 0; }
+			void set_stop()        { value |= 1U << 1; }
+			void set_irq_pending() { value |= 1U << 7; }
+			void clr_irq_pending() { value &= ~(1U << 7); }
 			u8 value;
 		} vol_ctrl;
 

@@ -50,18 +50,19 @@
 *********************************************************************/
 
 #include "emu.h"
-#include "bus/a2gameio/gameio.h"
+#include "gameio.h"
 
-#include "bus/a2gameio/brightpen.h"
-#include "bus/a2gameio/joystick.h"
-#include "bus/a2gameio/joyport.h"
-#include "bus/a2gameio/joyport_paddles.h"
-#include "bus/a2gameio/computereyes.h"
-#include "bus/a2gameio/paddles.h"
-#include "bus/a2gameio/gizmo.h"
-#include "bus/a2gameio/wico_joystick.h"
-#include "bus/a2gameio/serial.h"
-#include "bus/a2gameio/organ.h"
+#include "brightpen.h"
+#include "computereyes.h"
+#include "gizmo.h"
+#include "joyport.h"
+#include "joyport_paddles.h"
+#include "joystick.h"
+#include "organ.h"
+#include "paddles.h"
+#include "serial.h"
+#include "wico_joystick.h"
+
 
 //**************************************************************************
 //  CONNECTOR DEVICE IMPLEMENTATION

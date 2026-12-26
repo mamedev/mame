@@ -256,10 +256,10 @@ int ics2115_device::ics2115_voice::update_volume_envelope()
 		bc = true;
 
 	int ret = 0;
-	if (vol_ctrl.bitflags.done || vol_ctrl.bitflags.stop)
+	if (vol_ctrl.noenvelope())
 		return ret;
 
-	if (vol_ctrl.bitflags.invert)
+	if (vol_ctrl.invert())
 	{
 		vol.acc -= vol.add;
 		vol.left = vol.acc - vol.start;
@@ -273,26 +273,26 @@ int ics2115_device::ics2115_voice::update_volume_envelope()
 	if (vol.left > 0)
 		return ret;
 
-	if (vol_ctrl.bitflags.irq)
+	if (vol_ctrl.irq())
 	{
-		vol_ctrl.bitflags.irq_pending = true;
+		vol_ctrl.set_irq_pending();
 		ret = 1;
 	}
 
-	if (vol_ctrl.bitflags.loop)
+	if (vol_ctrl.loop())
 	{
 		if (bc)
 		{
-			if (!vol_ctrl.bitflags.loop_bidir)
+			if (!vol_ctrl.loop_bidir())
 			{
-				if (!vol_ctrl.bitflags.invert)
+				if (!vol_ctrl.invert())
 					vol.acc = vol.start - (vol.end - (vol.acc + vol.incr));   //  uvol = 1*     len = 1*   blen =  0     dir =  0     bc =  1*      start - (end - (VOL(L)  + VINC))
 				else
 					vol.acc = vol.end + ((vol.acc - vol.incr) - vol.start);   //         1            1    blen =  0     dir =  1           1       end + ((VOL(L) - VINC) - start)
 			}
 			else
 			{
-				if (!vol_ctrl.bitflags.invert)
+				if (!vol_ctrl.invert())
 					vol.acc = vol.end + (vol.end - (vol.acc + vol.incr));     //         1            1     blen = 1      dir = 0           1       end + (end - (VOL(L) + VINC))
 				else
 					vol.acc = vol.start - ((vol.acc - vol.incr) - vol.start); //         1            1     beln = 1      dir = 1           1       start - ((VOL(L) - VINC)- start)
@@ -300,7 +300,9 @@ int ics2115_device::ics2115_voice::update_volume_envelope()
 		}
 	}
 	else
-		vol_ctrl.bitflags.done = true;
+	{
+		vol_ctrl.set_done();
+	}
 
 	return ret;
 }
@@ -325,7 +327,7 @@ int ics2115_device::ics2115_voice::update_oscillator()
 	int ret = 0;
 	if (!playing())
 		return ret;
-	if (osc_conf.bitflags.invert)
+	if (osc_conf.invert())
 	{
 		osc.acc -= osc.fc << 2;
 		osc.left = osc.acc - osc.start;
@@ -338,19 +340,19 @@ int ics2115_device::ics2115_voice::update_oscillator()
 	// > instead of >= to stop crackling?
 	if (osc.left > 0)
 		return ret;
-	if (osc_conf.bitflags.irq)
+	if (osc_conf.irq())
 	{
-		osc_conf.bitflags.irq_pending = true;
+		osc_conf.set_irq_pending();
 		ret = 1;
 	}
-	if (osc_conf.bitflags.loop)
+	if (osc_conf.loop())
 	{
-		if (osc_conf.bitflags.loop_bidir)
-			osc_conf.bitflags.invert = !osc_conf.bitflags.invert;
+		if (osc_conf.loop_bidir())
+			osc_conf.toggle_invert();
 		//else
 		//    LOGVOICE("click!\n");
 
-		if (osc_conf.bitflags.invert)
+		if (osc_conf.invert())
 		{
 			osc.acc = osc.end + osc.left;
 			osc.left = osc.acc - osc.start;
@@ -363,8 +365,8 @@ int ics2115_device::ics2115_voice::update_oscillator()
 	}
 	else
 	{
-		osc_ctrl.bitflags.done = true;
-		if (!osc_conf.bitflags.invert)
+		osc_ctrl.set_done();
+		if (!osc_conf.invert())
 			osc.acc = osc.end;
 		else
 			osc.acc = osc.start;
@@ -378,7 +380,7 @@ s32 ics2115_device::get_sample(ics2115_voice& voice)
 	const u32 curaddr = voice.osc.acc >> 12;
 	u32 nextaddr;
 
-	if ((voice.osc_ctrl.value == 0) && voice.osc_conf.bitflags.loop && !voice.osc_conf.bitflags.loop_bidir &&
+	if ((voice.osc_ctrl.value == 0) && voice.osc_conf.loop() && !voice.osc_conf.loop_bidir() &&
 			(voice.osc.left < (voice.osc.fc << 2)))
 	{
 		//LOGVOICE("C?[%x:%x]", voice.osc.left, voice.osc.acc);
@@ -388,12 +390,12 @@ s32 ics2115_device::get_sample(ics2115_voice& voice)
 		nextaddr = curaddr + 2;
 
 	s32 sample1, sample2;
-	if (voice.osc_conf.bitflags.ulaw)
+	if (voice.osc_conf.ulaw())
 	{
 		sample1 = m_ulaw[read_sample(voice, curaddr)];
 		sample2 = m_ulaw[read_sample(voice, curaddr + 1)];
 	}
-	else if (!voice.osc_conf.bitflags.sixteenbit)
+	else if (!voice.osc_conf.sixteenbit())
 	{
 		sample1 = (s8(read_sample(voice, curaddr))) << 8;
 		sample2 = (s8(read_sample(voice, curaddr + 1))) << 8;
@@ -421,7 +423,7 @@ s32 ics2115_device::get_sample(ics2115_voice& voice)
 
 bool ics2115_device::ics2115_voice::playing()
 {
-	return !osc_ctrl.bitflags.done && !osc_ctrl.bitflags.stop;
+	return !osc_ctrl.done() && !osc_ctrl.stop();
 }
 
 int ics2115_device::fill_output(ics2115_voice& voice, sound_stream &stream)
@@ -504,7 +506,7 @@ void ics2115_device::sound_stream_update(sound_stream &stream)
 		if (voice.playing())
 		{
 			LOGVOICE("%d", osc);
-			if (voice.osc_conf.bitflags.invert)
+			if (voice.osc_conf.invert())
 				LOGVOICE("+");
 			else if ((voice.osc.fc >> 1) > 0x1ff)
 				LOGVOICE("*");
@@ -622,9 +624,9 @@ u16 ics2115_device::reg_read()
 			// may expect |8 on reg 0 on voice irq with &80 == 0
 			// ret = 0xff;
 			ret |= 0x01;
-			if (voice.vol_ctrl.bitflags.irq)
+			if (voice.vol_ctrl.irq())
 				ret |= 0x80;
-			//ret = voice.vol_ctrl.bitflags.value | 0x1;
+			//ret = voice.vol_ctrl.value | 0x1;
 			ret <<= 8;
 			break;
 
@@ -638,19 +640,19 @@ u16 ics2115_device::reg_read()
 			for (int i = 0; i <= m_active_osc; i++)
 			{
 				ics2115_voice &v = m_voice[i];
-				if (v.osc_conf.bitflags.irq_pending || v.vol_ctrl.bitflags.irq_pending)
+				if (v.osc_conf.irq_pending() || v.vol_ctrl.irq_pending())
 				{
 					ret = i | 0xe0;
-					if (v.osc_conf.bitflags.irq_pending)
+					if (v.osc_conf.irq_pending())
 					{
 						if (!machine().side_effects_disabled())
-							v.osc_conf.bitflags.irq_pending = 0;
+							v.osc_conf.clr_irq_pending();
 						ret &= ~0x80;
 					}
-					if (v.vol_ctrl.bitflags.irq_pending)
+					if (v.vol_ctrl.irq_pending())
 					{
 						if (!machine().side_effects_disabled())
-							v.vol_ctrl.bitflags.irq_pending = 0;
+							v.vol_ctrl.clr_irq_pending();
 						ret &= ~0x40;
 					}
 					if (!machine().side_effects_disabled())
@@ -854,18 +856,18 @@ void ics2115_device::reg_write(u16 data, u16 mem_mask)
 			{
 				data >>= 8;
 				voice.osc_ctrl.value = data & 3;
-				if (!voice.osc_ctrl.bitflags.stop)
+				if (!voice.osc_ctrl.stop())
 					keyon();
 				//guessing here
-				else if (voice.osc_ctrl.bitflags.stop)
+				else if (voice.osc_ctrl.stop())
 				{
 #ifdef ICS2115_ISOLATE
 					if (m_osc_select == ICS2115_ISOLATE)
 #endif
-					if (!voice.vol_ctrl.bitflags.stop)
+					if (!voice.vol_ctrl.stop())
 						LOGVOICE("%s: [%02d STOP]\n", machine().describe_context(), m_osc_select);
 					//try to key it off as well!
-					voice.vol_ctrl.bitflags.stop = true;
+					voice.vol_ctrl.set_stop();
 				}
 				else
 					LOGUNK("%s: ICS2115: Unhandled* data write %d onto 0x10.\n", machine().describe_context(), data);
@@ -951,8 +953,7 @@ u8 ics2115_device::read(offs_t offset)
 					ret |= 1;
 				for (int i = 0; i <= m_active_osc; i++)
 				{
-					if (//m_voice[i].vol_ctrl.bitflags.irq_pending ||
-						m_voice[i].osc_conf.bitflags.irq_pending)
+					if (/*m_voice[i].vol_ctrl.irq_pending() ||*/ m_voice[i].osc_conf.irq_pending())
 					{
 						ret |= 2;
 						break;
@@ -1077,8 +1078,8 @@ void ics2115_device::recalc_irq()
 	bool irq = (m_irq_pending & m_irq_enabled);
 	for (int i = 0; !irq && (i < 32); i++)
 	{
-		irq |= m_voice[i].osc_conf.bitflags.irq && m_voice[i].osc_conf.bitflags.irq_pending;
-		irq |= m_voice[i].vol_ctrl.bitflags.irq && m_voice[i].vol_ctrl.bitflags.irq_pending;
+		irq |= m_voice[i].osc_conf.irq() && m_voice[i].osc_conf.irq_pending();
+		irq |= m_voice[i].vol_ctrl.irq() && m_voice[i].vol_ctrl.irq_pending();
 	}
 	m_irq_on = irq;
 	m_irq_cb(irq ? ASSERT_LINE : CLEAR_LINE);
