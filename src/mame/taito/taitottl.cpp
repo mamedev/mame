@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:Fabio Priuli, Scott Stone
+// copyright-holders:Fabio Priuli, Scott Stone, Raúl Federico Lacabanne
 /***************************************************************************
 
  Taito Discrete Hardware Games
@@ -57,7 +57,7 @@
  T. T. Zun Zun Block (??/1979)                                                      YES        3 - (2 x 512bytes, 1 x 32bytes)
  Wall Block (08/1978)                                                               UNKNOWN
  Wall Break (01/1977)                                                               UNKNOWN
- Western Gun (09/1975)                                                              UNKNOWN
+ Western Gun (09/1975)                                                              NO         4 x 32bytes (not dumped, reconstructed)
  Zun Zun Block (04/1979)                                                            YES        3 - (2 x 512bytes, 1 x 32bytes)
 
 ***************************************************************************/
@@ -68,6 +68,11 @@
 #include "machine/netlist.h"
 #include "netlist/devices/net_lib.h"
 #include "video/fixfreq.h"
+
+#include "screen.h"
+#include "speaker.h"
+
+#include "nl_westgun.h"
 
 
 namespace {
@@ -158,9 +163,364 @@ void taitottl_state::taitottl(machine_config &config)
 
 /***************************************************************************
 
+ Western Gun (Taito, 1975)
+
+ Designed by Tomohiro Nishikado. Main PCB "WN" (WNR00002/3/4, 177 TTL chip
+ locations A1-O14), credit PCB SPN00006A and a separate sound PCB
+ (WNR00001). Both netlists are in nl_westgun.cpp: the sound PCB runs as its
+ own netlist sound device, fed with the seven signals the main PCB sends
+ through the harness (footsteps L and R, shot, "pon", hit, rock, cactus).
+
+ Timing: 14.31818 MHz crystal (the parts list says 14.314 MHz) / 2 = pixel
+ clock. 455 clocks per line, 262 lines per frame (60.05 Hz), like Pong:
+   HBlank 0 to 79, HSync 32 to 63, VBlank 0 to 15, VSync 4 to 7
+
+ Controls: per player, an 8-way stick to walk, a trigger, and a 3-position
+ lever that sets the gun angle (up / center / down). The gun angle lever is
+ mapped to the right stick: up, down, or centered when released.
+
+ Sources: Taito service schematics, scans courtesy of John Robertson (John's
+ Jukes, flippers.com), published by Caitlyn Pascal (Pinball Novice,
+ pinballnovice.blogspot.com) and on archive.org. Gameplay video preserved
+ by the Lost Media Wiki ("Western Gun (lost Taito arcade game; 1975)"),
+ used to reconstruct the PROMs and to check timing, levels and sound.
+
+ TODO / FIXME:
+ - The four 32x8 PROMs (82S123) have never been dumped; the contents used
+   here were reconstructed from gameplay video (BAD_DUMP).
+ - The left gunman's horizontal stops are drawn on the schematic as a copy
+   of the right gunman's, not mirrored, so he can walk past the centre. The
+   netlist keeps them as drawn: photos of Taito's own machine show him in
+   the right half, while on the gameplay video he never crosses (see
+   nl_westgun.cpp).
+ - The gun angle lever may stay where it is left on the real cabinet (the
+   instruction card says the angle "can be changed"); not confirmed.
+ - Monitor input impedance and audio input level are unknown.
+ - Sound PCB: the trimmer settings, the noise level of the noise transistor
+   and the supply of the LM3900s are not known (see nl_westgun.cpp). Input
+   N6 (an output attenuator) is driven by no schematic and is left off.
+ - Power-on: both credit PCB 74121s fire, so the machine starts with one
+   free game. The sound is muted for the first 1.5 s while the coupling
+   capacitors of the sound PCB charge.
+ - See the FIXME and UNCERTAIN comments in nl_westgun.cpp.
+
+***************************************************************************/
+
+class westgun_state : public driver_device
+{
+public:
+	westgun_state(const machine_config &mconfig, device_type type, const char *tag)
+		: driver_device(mconfig, type, tag)
+		, m_maincpu(*this, "maincpu")
+		, m_video(*this, "fixfreq")
+		, m_gun(*this, "maincpu:gun%u", 0U)
+		, m_gun_port(*this, "GUN%u", 0U)
+		, m_lamp(*this, "lamp0")
+		, m_snd_in(*this, "sound_nl:in%u", 0U)
+		, m_sound_nl(*this, "sound_nl")
+	{
+	}
+
+	void westgun(machine_config &config) ATTR_COLD;
+
+	DECLARE_INPUT_CHANGED_MEMBER(gun_changed);
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
+
+private:
+	// Video mix levels (high-impedance load): sync 0.1 V, gunman dark parts
+	// 1.9 V (black), score and cactus 2.25 V, background 2.55 V (light grey,
+	// as on gameplay video), rocks and gunmen 2.7 V, bullets 2.85 V (white).
+	// fixfreq expects the black level at 1.5 V.
+	static constexpr double VIDEO_BLACK_LEVEL = 1.9;
+
+	// The zone decoders and multiplexers glitch for 40-60 ns at cell edges (rippling counters). A real
+	// monitor does not show them; fixfreq would draw them as thin lines. Changes of the video level that
+	// last less than this are dropped. A pixel is 140 ns and the narrowest real detail is about two pixels,
+	// so 120 ns keeps every real pixel and also removes slower glitches (80-120 ns) seen on some builds.
+	static constexpr int VIDEO_GLITCH_NS = 120;
+	double m_vid_pending = 0.0;
+	attotime m_vid_pending_time;
+	bool m_vid_pending_valid = false;
+
+	// The video reaches the monitor through 4.7 uF (pin G38), so the monitor only sees changes around the
+	// average level. While a hit gunman lies on the ground, the board draws him by inverting the whole
+	// G-MAN signal (7486 L2): everything but the gunman goes up by 0.3 V. Through the coupling capacitor
+	// the background stays where it was and the gunman shows dark, as on gameplay video; with DC levels
+	// the whole screen would turn white. VIDEO_AVG_LEVEL is the average of a normal frame as seen here, so that
+	// the background of a normal frame keeps the level it has without the capacitor. The capacitor also makes
+	// the top of the field a little brighter (it recharges during vertical blanking), as seen in footage.
+	static constexpr double VIDEO_AVG_LEVEL = 2.387;
+	static constexpr double VIDEO_AC_TAU = 4.7e-6 * 470.0; // FIXME: monitor input impedance unknown; 470 Ohm chosen to match the top-of-field tilt seen in footage
+	double m_vid_avg = VIDEO_AVG_LEVEL;
+
+	NETDEV_ANALOG_CALLBACK_MEMBER(video_cb);
+	NETDEV_ANALOG_CALLBACK_MEMBER(lamp_cb);
+	NETDEV_ANALOG_CALLBACK_MEMBER(play_meter_cb);
+
+	// Sound PCB inputs: N7, N8, N9, N10, N11, N12, N13. Each one goes through 220 ohm and 0.01 uF on the
+	// sound PCB, or into a 74121: changes shorter than a couple of microseconds have no effect there, and
+	// the netlist logic inputs cannot take two changes before they are applied. So every change is held
+	// for SND_DEGLITCH_US before it is passed on; the shot (N10) is a 128 ns pulse into a 74121 and is
+	// stretched instead.
+	static constexpr int SND_INPUTS = 7;
+	static constexpr int SND_SHOT = 3;
+	static constexpr int SND_DEGLITCH_US = 2;
+	void snd_change(int which, int state);
+	TIMER_CALLBACK_MEMBER(snd_commit);
+	TIMER_CALLBACK_MEMBER(snd_shot_end);
+	NETDEV_LOGIC_CALLBACK_MEMBER(snd_n7_cb)  { snd_change(0, data); }
+	NETDEV_LOGIC_CALLBACK_MEMBER(snd_n8_cb)  { snd_change(1, data); }
+	NETDEV_LOGIC_CALLBACK_MEMBER(snd_n9_cb)  { snd_change(2, data); }
+	NETDEV_LOGIC_CALLBACK_MEMBER(snd_n10_cb) { snd_change(3, data); }
+	NETDEV_LOGIC_CALLBACK_MEMBER(snd_n11_cb) { snd_change(4, data); }
+	NETDEV_LOGIC_CALLBACK_MEMBER(snd_n12_cb) { snd_change(5, data); }
+	NETDEV_LOGIC_CALLBACK_MEMBER(snd_n13_cb) { snd_change(6, data); }
+	int m_snd_pending[SND_INPUTS]{};
+	emu_timer *m_snd_timer[SND_INPUTS]{};
+	emu_timer *m_snd_shot_timer = nullptr;
+
+	// The netlist starts with every capacitor discharged. On the sound PCB the coupling capacitors take
+	// about a second to charge, and SOUND OUT jumps by almost 3 V and slowly comes back: a loud thump.
+	// The output is muted while that settles and then faded in.
+	static constexpr int SND_MUTE_MS = 1500;
+	static constexpr int SND_FADE_STEPS = 10;
+	static constexpr int SND_FADE_STEP_MS = 20;
+	TIMER_CALLBACK_MEMBER(snd_fade);
+	emu_timer *m_snd_fade_timer = nullptr;
+	int m_snd_fade_step = 0;
+
+	required_device<netlist_mame_device> m_maincpu;
+	required_device<fixedfreq_device> m_video;
+	required_device_array<netlist_mame_logic_input_device, 6> m_gun;
+	required_ioport_array<2> m_gun_port;
+	output_finder<> m_lamp;
+	required_device_array<netlist_mame_logic_input_device, 7> m_snd_in;
+	required_device<netlist_mame_sound_device> m_sound_nl;
+};
+
+static const int WG_NS_PER_CLOCK  = static_cast<int>((double) netlist::config::INTERNAL_RES::value / (double) 7159090 + 0.5);
+static const int WG_MASTER_CLOCK  = static_cast<int>((double) netlist::config::INTERNAL_RES::value / (double) WG_NS_PER_CLOCK + 0.5);
+static constexpr int WG_H_TOTAL = 455;
+static constexpr int WG_V_TOTAL = 262;
+
+INPUT_CHANGED_MEMBER(westgun_state::gun_changed)
+{
+	// gun angle lever: one contact to ground per position
+	const ioport_value v = m_gun_port[param]->read();
+	const bool up = BIT(v, 0);
+	const bool down = BIT(v, 1);
+	m_gun[param * 3 + 0]->write(up && !down);
+	m_gun[param * 3 + 1]->write(up == down);
+	m_gun[param * 3 + 2]->write(down && !up);
+}
+
+void westgun_state::machine_start()
+{
+	save_item(NAME(m_vid_pending));
+	save_item(NAME(m_vid_pending_time));
+	save_item(NAME(m_vid_pending_valid));
+	save_item(NAME(m_vid_avg));
+	save_item(NAME(m_snd_pending));
+	save_item(NAME(m_snd_fade_step));
+	m_snd_fade_timer = timer_alloc(FUNC(westgun_state::snd_fade), this);
+	for (int i = 0; i < SND_INPUTS; i++)
+		m_snd_timer[i] = timer_alloc(FUNC(westgun_state::snd_commit), this);
+	m_snd_shot_timer = timer_alloc(FUNC(westgun_state::snd_shot_end), this);
+}
+
+void westgun_state::machine_reset()
+{
+	m_snd_fade_step = 0;
+	m_sound_nl->set_output_gain(ALL_OUTPUTS, 0.0);
+	m_snd_fade_timer->adjust(attotime::from_msec(SND_MUTE_MS));
+}
+
+TIMER_CALLBACK_MEMBER(westgun_state::snd_fade)
+{
+	m_snd_fade_step++;
+	m_sound_nl->set_output_gain(ALL_OUTPUTS, float(m_snd_fade_step) / float(SND_FADE_STEPS));
+	if (m_snd_fade_step < SND_FADE_STEPS)
+		m_snd_fade_timer->adjust(attotime::from_msec(SND_FADE_STEP_MS));
+}
+
+void westgun_state::snd_change(int which, int state)
+{
+	if (which == SND_SHOT)
+	{
+		// rising edge: a 1 ms pulse (the 74121 only needs the edge)
+		if (state && !m_snd_shot_timer->enabled())
+		{
+			m_snd_in[SND_SHOT]->write(1);
+			m_snd_shot_timer->adjust(attotime::from_msec(1));
+		}
+		return;
+	}
+	m_snd_pending[which] = state;
+	m_snd_timer[which]->adjust(attotime::from_usec(SND_DEGLITCH_US), which);
+}
+
+TIMER_CALLBACK_MEMBER(westgun_state::snd_commit)
+{
+	m_snd_in[param]->write(m_snd_pending[param]);
+}
+
+TIMER_CALLBACK_MEMBER(westgun_state::snd_shot_end)
+{
+	m_snd_in[SND_SHOT]->write(0);
+}
+
+NETDEV_ANALOG_CALLBACK_MEMBER(westgun_state::video_cb)
+{
+	// the netlist also reports unchanged levels at fixed points of the line; passing them on only splits
+	// fixfreq's line fragments (and can leave a one-sample gap at the split)
+	if (m_vid_pending_valid && std::abs(data - m_vid_pending) < 0.005)
+		return;
+	if (m_vid_pending_valid)
+	{
+		// inertial filter: a level is passed on only once it has lasted VIDEO_GLITCH_NS
+		if ((time - m_vid_pending_time) >= attotime::from_nsec(VIDEO_GLITCH_NS))
+			m_video->update_composite_monochrome(m_vid_pending - (m_vid_avg - VIDEO_AVG_LEVEL) - (VIDEO_BLACK_LEVEL - 1.5), m_vid_pending_time);
+		// coupling capacitor: the average follows the level that has just ended
+		const double dt = (time - m_vid_pending_time).as_double();
+		m_vid_avg += (m_vid_pending - m_vid_avg) * (dt / (dt + VIDEO_AC_TAU)); // backward Euler, cheaper than exp()
+	}
+	m_vid_pending = data;
+	m_vid_pending_time = time;
+	m_vid_pending_valid = true;
+}
+
+NETDEV_ANALOG_CALLBACK_MEMBER(westgun_state::lamp_cb)
+{
+	// "2 Play" lamp: H4 is low while lit
+	m_lamp = (data < 2.5) ? 1 : 0;
+}
+
+NETDEV_ANALOG_CALLBACK_MEMBER(westgun_state::play_meter_cb)
+{
+	// play meter: H3 is low while counting
+	machine().bookkeeping().coin_counter_w(0, (data < 2.5) ? 1 : 0);
+}
+
+void westgun_state::westgun(machine_config &config)
+{
+	// basic machine hardware
+	NETLIST_CPU(config, m_maincpu, netlist::config::DEFAULT_CLOCK()).set_source(NETLIST_NAME(westgun));
+
+	NETLIST_LOGIC_INPUT(config, "maincpu:coin",    "SW_COIN.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:start",   "SW_START.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:coinage", "CR_SW_SLIDE.POS", 0);
+
+	NETLIST_LOGIC_INPUT(config, "maincpu:l_left",    "SW_L_LEFT.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:l_right",   "SW_L_RIGHT.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:l_down",    "SW_L_DOWN.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:l_up",      "SW_L_UP.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:l_trigger", "SW_L_TRIGGER.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:r_left",    "SW_R_LEFT.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:r_right",   "SW_R_RIGHT.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:r_down",    "SW_R_DOWN.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:r_up",      "SW_R_UP.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:r_trigger", "SW_R_TRIGGER.POS", 0);
+
+	NETLIST_LOGIC_INPUT(config, m_gun[0], "SW_L_GUN_UP.POS", 0);
+	NETLIST_LOGIC_INPUT(config, m_gun[1], "SW_L_GUN_CENTER.POS", 0);
+	NETLIST_LOGIC_INPUT(config, m_gun[2], "SW_L_GUN_DOWN.POS", 0);
+	NETLIST_LOGIC_INPUT(config, m_gun[3], "SW_R_GUN_UP.POS", 0);
+	NETLIST_LOGIC_INPUT(config, m_gun[4], "SW_R_GUN_CENTER.POS", 0);
+	NETLIST_LOGIC_INPUT(config, m_gun[5], "SW_R_GUN_DOWN.POS", 0);
+
+	NETLIST_ANALOG_INPUT(config, "maincpu:vr_t", "VR_T.DIAL").set_mult_offset(1.0 / 100.0, 0.0);
+
+	NETLIST_ANALOG_OUTPUT(config, "maincpu:vid0").set_params("videomix", FUNC(westgun_state::video_cb));
+	NETLIST_ANALOG_OUTPUT(config, "maincpu:lamp").set_params("lamp_2play", FUNC(westgun_state::lamp_cb));
+	NETLIST_ANALOG_OUTPUT(config, "maincpu:meter").set_params("play_meter", FUNC(westgun_state::play_meter_cb));
+
+	// signals to the sound PCB (connector G -> harness -> sound PCB edge N)
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:snd7").set_params("CN_G7", FUNC(westgun_state::snd_n7_cb));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:snd8").set_params("CN_G8", FUNC(westgun_state::snd_n8_cb));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:snd9").set_params("CN_G39", FUNC(westgun_state::snd_n9_cb));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:snd10").set_params("CN_G37", FUNC(westgun_state::snd_n10_cb));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:snd11").set_params("CN_G40", FUNC(westgun_state::snd_n11_cb));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:snd12").set_params("CN_G4", FUNC(westgun_state::snd_n12_cb));
+	NETLIST_LOGIC_OUTPUT(config, "maincpu:snd13").set_params("CN_G6", FUNC(westgun_state::snd_n13_cb));
+
+	// video hardware
+	SCREEN(config, "screen");
+	FIXFREQ(config, m_video)
+		.set_monitor_clock(WG_MASTER_CLOCK)
+		// The composite sync is the XOR of H and V sync; fixfreq locks a few lines late on it, so the
+		// vertical window is moved up and the last 6 lines (count 256 to 261) are not shown.
+		//                Length of active video, end of front porch, end of sync signal, end of line/frame
+		.set_horz_params(WG_H_TOTAL - 80,          WG_H_TOTAL - 48,     WG_H_TOTAL - 16,    WG_H_TOTAL)
+		.set_vert_params(WG_V_TOTAL - 22,          WG_V_TOTAL - 20,     WG_V_TOTAL - 16,     WG_V_TOTAL)
+		.set_fieldcount(1)
+		.set_threshold(0.5)
+		.set_gain(1.05)
+		.set_horz_scale(4)
+		.set_screen("screen");
+
+	// sound hardware: the sound PCB (WNR00001)
+	SPEAKER(config, "mono").front_center();
+	NETLIST_SOUND(config, "sound_nl", 48000)
+		.set_source(NETLIST_NAME(westgun_sound))
+		.add_route(ALL_OUTPUTS, "mono", 1.0);
+	NETLIST_LOGIC_INPUT(config, m_snd_in[0], "I_N7.IN", 0);
+	NETLIST_LOGIC_INPUT(config, m_snd_in[1], "I_N8.IN", 0);
+	NETLIST_LOGIC_INPUT(config, m_snd_in[2], "I_N9.IN", 0);
+	NETLIST_LOGIC_INPUT(config, m_snd_in[3], "I_N10.IN", 0);
+	NETLIST_LOGIC_INPUT(config, m_snd_in[4], "I_N11.IN", 0);
+	NETLIST_LOGIC_INPUT(config, m_snd_in[5], "I_N12.IN", 0);
+	NETLIST_LOGIC_INPUT(config, m_snd_in[6], "I_N13.IN", 0);
+	// SOUND OUT: shots about +/-1.2 V, a gunman falling about -1.4 V with spikes beyond -2 V (FIXME: the
+	// monitor's audio input and volume setting are unknown). 5 V full scale leaves room for all of them.
+	NETLIST_STREAM_OUTPUT(config, "sound_nl:cout0", 0, "OUTPUT").set_mult_offset(1.0 / 5.0, 0.0);
+}
+
+
+/***************************************************************************
+
  Game driver(s)
 
  ***************************************************************************/
+
+static INPUT_PORTS_START( westgun )
+	PORT_START("IN0")
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1 )  NETLIST_LOGIC_PORT_CHANGED("maincpu", "coin")
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_START1 ) NETLIST_LOGIC_PORT_CHANGED("maincpu", "start")
+
+	PORT_START("P1") // left gunman
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_JOYSTICKLEFT_LEFT )  PORT_8WAY PORT_PLAYER(1) NETLIST_LOGIC_PORT_CHANGED("maincpu", "l_left")
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_JOYSTICKLEFT_RIGHT ) PORT_8WAY PORT_PLAYER(1) NETLIST_LOGIC_PORT_CHANGED("maincpu", "l_right")
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_JOYSTICKLEFT_DOWN )  PORT_8WAY PORT_PLAYER(1) NETLIST_LOGIC_PORT_CHANGED("maincpu", "l_down")
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICKLEFT_UP )    PORT_8WAY PORT_PLAYER(1) NETLIST_LOGIC_PORT_CHANGED("maincpu", "l_up")
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON1 )                      PORT_PLAYER(1) NETLIST_LOGIC_PORT_CHANGED("maincpu", "l_trigger")
+
+	PORT_START("P2") // right gunman
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_JOYSTICKLEFT_LEFT )  PORT_8WAY PORT_PLAYER(2) NETLIST_LOGIC_PORT_CHANGED("maincpu", "r_left")
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_JOYSTICKLEFT_RIGHT ) PORT_8WAY PORT_PLAYER(2) NETLIST_LOGIC_PORT_CHANGED("maincpu", "r_right")
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_JOYSTICKLEFT_DOWN )  PORT_8WAY PORT_PLAYER(2) NETLIST_LOGIC_PORT_CHANGED("maincpu", "r_down")
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICKLEFT_UP )    PORT_8WAY PORT_PLAYER(2) NETLIST_LOGIC_PORT_CHANGED("maincpu", "r_up")
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_BUTTON1 )                      PORT_PLAYER(2) NETLIST_LOGIC_PORT_CHANGED("maincpu", "r_trigger")
+
+	PORT_START("GUN0") // left gunman's gun angle lever
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_JOYSTICKRIGHT_UP )   PORT_2WAY PORT_PLAYER(1) PORT_NAME("P1 Gun Up")   PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(westgun_state::gun_changed), 0)
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_JOYSTICKRIGHT_DOWN ) PORT_2WAY PORT_PLAYER(1) PORT_NAME("P1 Gun Down") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(westgun_state::gun_changed), 0)
+
+	PORT_START("GUN1") // right gunman's gun angle lever
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_JOYSTICKRIGHT_UP )   PORT_2WAY PORT_PLAYER(2) PORT_NAME("P2 Gun Up")   PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(westgun_state::gun_changed), 1)
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_JOYSTICKRIGHT_DOWN ) PORT_2WAY PORT_PLAYER(2) PORT_NAME("P2 Gun Down") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(westgun_state::gun_changed), 1)
+
+	PORT_START("DSW") // slide switch on the credit PCB; FIXME: which position is which is not confirmed
+	PORT_DIPNAME( 0x01, 0x00, DEF_STR( Coinage ) ) NETLIST_LOGIC_PORT_CHANGED("maincpu", "coinage")
+	PORT_DIPSETTING(    0x00, DEF_STR( 1C_1C ) )
+	PORT_DIPSETTING(    0x01, DEF_STR( 1C_2C ) )
+
+	PORT_START("VR_T")
+	PORT_ADJUSTER( 50, "VR - Game Time" ) NETLIST_ANALOG_PORT_CHANGED("maincpu", "vr_t")
+INPUT_PORTS_END
+
 
 /*
 
@@ -391,6 +751,39 @@ ROM_START( zzblock )
 	ROM_LOAD( "tz03.6f",      0x0000, 0x0020, CRC(1ba385b1) SHA1(b70c356174a1748723c0116ae8dd74b25e1fe6b4) )
 ROM_END
 
+/*
+
+ Western Gun
+
+ label  loc.  Part #   Use
+ ==========================================================
+ IC27   C3    82S123   rock map, columns 0 to 7    (yellow)
+ IC28   D4    82S123   rock map, columns 8 to 15   (green)
+ IC29   C7    82S123   cactus and rock shape       (white)
+ IC30   N6    82S123   gunman body                 (blue)
+
+ None of them has been dumped. The contents below were reconstructed from
+ gameplay video of a working machine; they reproduce the rock layouts, the
+ cactus and the gunman as seen on screen, but are not original data.
+
+*/
+
+ROM_START( westgun )
+	ROM_REGION( 0x10000, "maincpu", ROMREGION_ERASE00 )
+
+	ROM_REGION( 0x0020, "maincpu:c3", ROMREGION_ERASE00 )
+	ROM_LOAD( "ic27.c3", 0x0000, 0x0020, BAD_DUMP CRC(19488982) SHA1(912da969f9952e963d0d2191574967e670f47197) ) // not dumped, reconstructed from gameplay video
+
+	ROM_REGION( 0x0020, "maincpu:d4", ROMREGION_ERASE00 )
+	ROM_LOAD( "ic28.d4", 0x0000, 0x0020, BAD_DUMP CRC(c912c550) SHA1(a71e6761c330372426bf00e5d50210d25cafa773) ) // not dumped, reconstructed from gameplay video
+
+	ROM_REGION( 0x0020, "maincpu:c7", ROMREGION_ERASE00 )
+	ROM_LOAD( "ic29.c7", 0x0000, 0x0020, BAD_DUMP CRC(6784d3d5) SHA1(0f7f5bb09151444675f83ff5fe59f49b2dac7085) ) // not dumped, reconstructed from gameplay video
+
+	ROM_REGION( 0x0020, "maincpu:n6", ROMREGION_ERASE00 )
+	ROM_LOAD( "ic30.n6", 0x0000, 0x0020, BAD_DUMP CRC(049f9880) SHA1(79aa59117acd7e3cad51a779552e44b554c8f125) ) // not dumped, reconstructed from gameplay video; rows 4 (eye slot) and 10 (belt) from the control panel art
+ROM_END
+
 //****************************************************************
 //******** GAMES AND CLONES NOT FROM TAITO ***********************
 
@@ -475,6 +868,8 @@ GAME( 1974, speedrac, 0, taitottl, 0, taitottl_state, empty_init, ROT0, "Taito",
 GAME( 1977, ttblock,  0, taitottl, 0, taitottl_state, empty_init, ROT0, "Taito", "T.T Block",          MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 GAME( 1978, ttsracec, 0, taitottl, 0, taitottl_state, empty_init, ROT0, "Taito", "T.T. Speed Race CL", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 GAME( 1979, zzblock,  0, taitottl, 0, taitottl_state, empty_init, ROT0, "Taito", "Zun Zun Block",      MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+
+GAME( 1975, westgun,  0, westgun,  westgun, westgun_state, empty_init, ROT0, "Taito", "Western Gun", MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_SUPPORTS_SAVE )
 
 // Not from Taito
 GAME( 1978, srdchamp, 0, taitottl, 0, taitottl_state, empty_init, ROT0, "Model Racing", "Super Road Champions", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
