@@ -158,8 +158,7 @@ Notes:
 
 static DISCRETE_SOUND_START( abc800_discrete )
 	DISCRETE_INPUT_LOGIC(NODE_01)
-	DISCRETE_LOGIC_JKFLIPFLOP(NODE_02, 1,1, NODE_01, 1, 1) // 74LS393 @ 7C (input _CP0, output Q0)
-	DISCRETE_OUTPUT(NODE_02, 5000)
+	DISCRETE_OUTPUT(NODE_01, 5000) // 74LS390, output QA
 DISCRETE_SOUND_END
 
 
@@ -171,8 +170,9 @@ uint8_t abc800_state::pling_r()
 {
 	if (!machine().side_effects_disabled())
 	{
-		m_discrete->write(NODE_01, 0);
-		m_discrete->write(NODE_01, 1);
+		// every read clocks the 74LS390, which divides by two
+		m_pling = !m_pling;
+		m_discrete->write(NODE_01, m_pling);
 	}
 
 	return 0xff;
@@ -851,6 +851,7 @@ void abc800_state::machine_start()
 	save_item(NAME(m_fetch_charram));
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
+	save_item(NAME(m_pling));
 	save_item(NAME(m_sio_txcb));
 	save_item(NAME(m_sio_txdb));
 	save_item(NAME(m_sio_rtsb));
@@ -881,6 +882,7 @@ void abc802_state::machine_start()
 	// register for state saving
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
+	save_item(NAME(m_pling));
 	save_item(NAME(m_sio_txcb));
 	save_item(NAME(m_sio_txdb));
 	save_item(NAME(m_sio_rtsb));
@@ -924,6 +926,7 @@ void abc806_state::machine_start()
 	save_item(NAME(m_fetch_charram));
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
+	save_item(NAME(m_pling));
 	save_item(NAME(m_sio_txcb));
 	save_item(NAME(m_sio_txdb));
 	save_item(NAME(m_sio_rtsb));
