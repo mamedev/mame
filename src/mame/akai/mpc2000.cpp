@@ -712,6 +712,7 @@ void mpc2000_state::mpc2000(machine_config &config)
 	SPEAKER(config, "outputs", 8).unknown();
 
 	L7A1045(config, m_dsp, 33.8688_MHz_XTAL); // clock verified by schematic
+	m_dsp->set_grouped_key_on(true);
 	m_dsp->set_addrmap(AS_DATA, &mpc2000_state::dsp_map);
 	m_dsp->set_addrmap(AS_IO, &mpc2000_state::dsp_rom_map);
 	m_dsp->drq_handler_cb().set(m_maincpu, FUNC(v53a_device::dreq_w<3>));

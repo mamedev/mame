@@ -41,7 +41,7 @@
         Currently selected voice register contents (see below)
 
     4  ---- ---k -??? ????
-        k = key on the selected voice if a 1 is written
+        k = key on the selected voice (and pending voices on the MPC2000XL)
         V53 writes 0x004f here to cause a DMA request,
         which will then send the key on command to this register.
 
@@ -151,6 +151,7 @@
 #include "debugger.h"
 
 #include <array>
+#include <bit>
 #include <cmath>
 #include <numbers>
 
@@ -302,6 +303,8 @@ void l7a1045_sound_device::device_start()
 	save_item(STRUCT_MEMBER(m_voice, send_level));
 	save_item(STRUCT_MEMBER(m_voice, sample_type));
 	save_item(NAME(m_key));
+	save_item(NAME(m_pending_key));
+	save_item(NAME(m_env_cleared));
 	save_item(NAME(m_cur_channel));
 	save_item(NAME(m_cur_register));
 	save_item(NAME(m_regs));
@@ -310,6 +313,8 @@ void l7a1045_sound_device::device_start()
 void l7a1045_sound_device::device_reset()
 {
 	m_key = 0;
+	m_pending_key = 0;
+	m_env_cleared = 0;
 	for (auto &voice : m_voice)
 	{
 		voice.history_count = 0;
@@ -609,6 +614,8 @@ void l7a1045_sound_device::voiceregs_w(offs_t offset, uint16_t data)
 			if (offset == 2)
 			{
 				m_regs[L6028_Loop_Start][m_cur_channel] = 0;
+				m_pending_key &= ~(1U << m_cur_channel);
+				m_env_cleared &= ~(1U << m_cur_channel);
 			}
 			break;
 
@@ -619,24 +626,26 @@ void l7a1045_sound_device::voiceregs_w(offs_t offset, uint16_t data)
 			vptr->step = m_regs[1][m_cur_channel] & 0xffff;
 			if (offset == 2)
 			{
-				recalc_loop_start(vptr);
+				recalc_loop_start(m_cur_channel);
 			}
 			break;
 
 		// loop start
 		case L6028_Loop_Start:
-			recalc_loop_start(vptr);
+			recalc_loop_start(m_cur_channel);
 			break;
 
 		// starting envelope volume
 		case L6028_Volume_Env:
+			m_pending_key &= ~(1U << m_cur_channel);
+			m_env_cleared &= ~(1U << m_cur_channel);
 			vptr->env_volume = (m_regs[L6028_Volume_Env][m_cur_channel] & 0xffff'0000) >> 16;
 			vptr->env_pos = 0;
 
 			// MPC3000 writes timed 0 to offset 0 to silence
 			if (offset == 0 && data == 0)
 			{
-				m_key &= ~(1 << m_cur_channel);
+				m_key &= ~(1U << m_cur_channel);
 			}
 			break;
 
@@ -644,6 +653,18 @@ void l7a1045_sound_device::voiceregs_w(offs_t offset, uint16_t data)
 		case L6028_Volume_Env_Target:
 			vptr->env_target = (m_regs[L6028_Volume_Env_Target][m_cur_channel] & 0xffff'0000) >> 16;
 			vptr->env_step = m_regs[L6028_Volume_Env_Target][m_cur_channel] & 0xffff;
+			if (m_grouped_key_on && offset == 1)
+			{
+				// Infer a new attack from an atomic clear followed by a
+				// target with bit 15 set. Live envelope updates must not
+				// retrigger a voice at the next unrelated key-on.
+				uint32_t const bit = 1U << m_cur_channel;
+				if (!BIT(data, 15))
+					m_pending_key &= ~bit;
+				else if (m_env_cleared & bit)
+					m_pending_key |= bit;
+				m_env_cleared &= ~bit;
+			}
 			break;
 
 		// reg 5 = starting lowpass cutoff frequency
@@ -671,14 +692,16 @@ void l7a1045_sound_device::voiceregs_w(offs_t offset, uint16_t data)
 	}
 }
 
-void l7a1045_sound_device::recalc_loop_start(l7a1045_voice *vptr)
+void l7a1045_sound_device::recalc_loop_start(unsigned channel)
 {
-	if (BIT(m_regs[L6028_End][m_cur_channel], 8 + 32))
+	l7a1045_voice *const vptr = &m_voice[channel];
+
+	if (BIT(m_regs[L6028_End][channel], 8 + 32))
 	{
 		const uint32_t length = vptr->end - vptr->start;
 
-		vptr->loop_start = (m_regs[L6028_Loop_Start][m_cur_channel] & 0xffff'f000) >> 12;
-		vptr->loop_start |= (m_regs[L6028_Loop_Start][m_cur_channel] & 0x000f) << 20;
+		vptr->loop_start = (m_regs[L6028_Loop_Start][channel] & 0xffff'f000) >> 12;
+		vptr->loop_start |= (m_regs[L6028_Loop_Start][channel] & 0x000f) << 20;
 
 		vptr->loop_start = vptr->end - vptr->loop_start;
 		if (vptr->loop_start > length)
@@ -688,8 +711,8 @@ void l7a1045_sound_device::recalc_loop_start(l7a1045_voice *vptr)
 	}
 	else
 	{
-		const uint32_t multiplier = (((m_regs[L6028_Loop_Start][m_cur_channel] & 0xffff'0000) >> 16) ^ 0xffff) + 1;
-		const uint32_t base = m_regs[L6028_Loop_Start][m_cur_channel] & 0xffff;
+		const uint32_t multiplier = (((m_regs[L6028_Loop_Start][channel] & 0xffff'0000) >> 16) ^ 0xffff) + 1;
+		const uint32_t base = m_regs[L6028_Loop_Start][channel] & 0xffff;
 		vptr->loop_start = (base * multiplier) >> 12;
 	}
 }
@@ -698,6 +721,27 @@ uint16_t l7a1045_sound_device::control_r()
 {
 	return m_control;
 }
+
+void l7a1045_sound_device::key_on(unsigned channel)
+{
+	l7a1045_voice *const vptr = &m_voice[channel];
+
+	vptr->frac = 0;
+	vptr->pos = 0;
+	vptr->history_count = 0;
+	vptr->flt_pos = 0;
+	vptr->l = vptr->b = 0;
+	vptr->env_pos = 0;
+	m_key |= 1U << channel;
+
+	recalc_loop_start(channel);
+
+	LOGMASKED(LOG_KEYON, "ch %d key on start %08x end %08x loop %08x mixer %016llx\n", channel, vptr->start, vptr->end, vptr->loop_start, m_regs[L6028_Mixer_Params][channel]);
+	LOGMASKED(LOG_KEYON, "      raw 0 %012llx 1 %012llx 2 %012llx\n", m_regs[0][channel], m_regs[1][channel], m_regs[2][channel]);
+	LOGMASKED(LOG_KEYON, "      raw 3 %012llx 4 %012llx 5 %012llx\n", m_regs[3][channel], m_regs[4][channel], m_regs[5][channel]);
+	LOGMASKED(LOG_KEYON, "      raw 6 %012llx 7 %012llx\n", m_regs[6][channel], m_regs[7][channel]);
+}
+
 // bit 0 = set for wave DMA transfers
 // bit 1 = set for wave DMA transfers
 // bit 2 = set for wave DMA transfers
@@ -706,7 +750,7 @@ uint16_t l7a1045_sound_device::control_r()
 // bit 5 = DMA direction (0 = write, 1 = read)
 // bit 6 = DMA start
 // bit 7 = set when DMA complete?
-// bit 8 = key on current channel
+// bit 8 = key on current channel and any pending channels
 // bit 15 = busy flag (possibly DMA specifically?)
 void l7a1045_sound_device::control_w(uint16_t data)
 {
@@ -718,22 +762,17 @@ void l7a1045_sound_device::control_w(uint16_t data)
 
 	if (BIT(data, CONTROL_KEY_ON))
 	{
-		l7a1045_voice* const vptr = &m_voice[m_cur_channel];
-
-		vptr->frac = 0;
-		vptr->pos = 0;
-		vptr->history_count = 0;
-		vptr->flt_pos = 0;
-		vptr->l = vptr->b = 0;
-		vptr->env_pos = 0;
-		m_key |= 1 << m_cur_channel;
-
-		recalc_loop_start(vptr);
-
-		LOGMASKED(LOG_KEYON, "ch %d key on start %08x end %08x loop %08x mixer %016llx\n", m_cur_channel, vptr->start, vptr->end, vptr->loop_start, m_regs[L6028_Mixer_Params][m_cur_channel]);
-		LOGMASKED(LOG_KEYON, "      raw 0 %012llx 1 %012llx 2 %012llx\n", m_regs[0][m_cur_channel], m_regs[1][m_cur_channel], m_regs[2][m_cur_channel]);
-		LOGMASKED(LOG_KEYON, "      raw 3 %012llx 4 %012llx 5 %012llx\n", m_regs[3][m_cur_channel], m_regs[4][m_cur_channel], m_regs[5][m_cur_channel]);
-		LOGMASKED(LOG_KEYON, "      raw 6 %012llx 7 %012llx\n", m_regs[6][m_cur_channel], m_regs[7][m_cur_channel]);
+		// MPC2000XL OS 1.20 prepares both halves of a stereo sound before
+		// a single key-on. Keep the selected-channel path for ordinary starts.
+		uint32_t pending = m_pending_key | (1U << m_cur_channel);
+		m_env_cleared = 0;
+		m_pending_key = 0;
+		while (pending)
+		{
+			unsigned const channel = std::countr_zero(pending);
+			key_on(channel);
+			pending &= ~(1U << channel);
+		}
 	}
 
 	if (BIT(m_control, CONTROL_DMA_START))
@@ -751,6 +790,18 @@ void l7a1045_sound_device::control_w(uint16_t data)
 void l7a1045_sound_device::atomic_w(uint16_t data)
 {
 	LOGMASKED(LOG_REGISTERS, "%s atomic write %04x to reg %x\n", tag(), data, m_cur_register);
+	if (m_grouped_key_on && m_cur_register == L6028_Volume_Env)
+	{
+		m_stream->update();
+		m_voice[m_cur_channel].env_volume = 0;
+		m_voice[m_cur_channel].env_pos = 0;
+
+		// The MPC2000XL clears register 3 before programming the attack. Hold
+		// recycled voices here too, so one side cannot start a frame early.
+		m_key &= ~(1U << m_cur_channel);
+		m_env_cleared |= 1U << m_cur_channel;
+		m_pending_key &= ~(1U << m_cur_channel);
+	}
 	m_regs[m_cur_register][m_cur_channel] = 0;
 }
 

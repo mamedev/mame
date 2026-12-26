@@ -30,6 +30,7 @@ public:
 	l7a1045_sound_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 	void map(address_map &map);
+	void set_grouped_key_on(bool enabled) { m_grouped_key_on = enabled; }
 
 	auto drq_handler_cb() { return m_drq_handler.bind(); }
 
@@ -83,6 +84,9 @@ private:
 	devcb_write_line m_drq_handler;
 	sound_stream    *m_stream;
 	l7a1045_voice   m_voice[NUM_VOICES];
+	bool            m_grouped_key_on = false;
+	uint32_t        m_env_cleared = 0;
+	uint32_t        m_pending_key = 0;
 	uint32_t        m_key;
 	uint16_t        m_control;
 	emu_timer       *m_dma_timer;
@@ -105,7 +109,8 @@ private:
 	void control_w(uint16_t data);
 	void atomic_w(uint16_t data);
 
-	void recalc_loop_start(l7a1045_voice *vptr);
+	void recalc_loop_start(unsigned channel);
+	void key_on(unsigned channel);
 	static void advance_history(l7a1045_voice &voice, uint32_t address, uint32_t count);
 	int32_t read_sample(uint8_t sample_type, uint32_t address);
 	int32_t interpolated_sample(const l7a1045_voice &voice, uint32_t address, uint32_t frac);
