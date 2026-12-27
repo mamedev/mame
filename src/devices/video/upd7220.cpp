@@ -1307,11 +1307,14 @@ void upd7220_device::process_fifo()
 		break;
 
 	case COMMAND_VSYNC: /* vertical sync mode */
-		m_m = m_cr & 0x01;
+		LOGCMD("VSYNC M=%u\n", m_cr & 0x01);
 
-		LOGCMD("VSYNC M=%u\n", m_m);
-
-		recompute_parameters();
+		// only recompute if the mode changes, otherwise with repeated VSYNCs the frame never ends
+		if (m_m != (m_cr & 0x01))
+		{
+			m_m = m_cr & 0x01;
+			recompute_parameters();
+		}
 		break;
 
 	case COMMAND_CCHAR: /* cursor & character characteristics */
