@@ -1,0 +1,590 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+copyright-holders:R. Belmont, Guru
+
+Akai MPC2000 MIDI Production Center
+Based on Guru's MPC2000XL layout and the front panel in the MPC2000 operator's manual.
+-->
+<mamelayout version="2">
+	<element name="panel">
+		<image><data><![CDATA[
+			<svg width="1056" height="846">
+				<path fill="#bdbbb3" d="M0 0H1056V825L1048 838Q528 854 8 838L0 825Z"/>
+				<rect width="1056" height="827" rx="3" fill="#dedbd5"/>
+				<path fill="#efede7" d="M0 825H1056L1055 828H1Z"/>
+				<path fill="#aaa7a1" d="M0 828H1056L1055 830H1Z"/>
+				<rect x="582" y="302" width="456" height="488" fill="#96a8a6"/>
+				<rect x="493" y="544" width="77" height="246" fill="#96a8a6"/>
+				<path stroke="#242223" stroke-width="1.5" d="M608 323H784 M836 323H1012"/>
+				<circle cx="332" cy="329" r="2.5" fill="none" stroke="#242223"/>
+				<rect x="170" y="66" width="366" height="129" rx="5" fill="#2e2c2b"/>
+				<rect x="172" y="68" width="362" height="125" rx="4" fill="#121315"/>
+				<rect x="216" y="85" width="274" height="74" rx="3" fill="#343434"/>
+				<rect x="218" y="87" width="270" height="70" rx="2" fill="#060809"/>
+				<rect x="38" y="431" width="46" height="34" rx="2" fill="#aaa8a4"/>
+				<path stroke="#373636" fill="none" d="M34 497H19Q16 497 16 500V787Q16 790 19 790H101Q104 790 104 787V500Q104 497 101 497H86"/>
+				<path stroke="#302e2e" d="M141 635H262 M310 635H430"/>
+				<path stroke="#302e2e" fill="none" d="M141 689H177 M202 689H281V681 M291 681V689H430"/>
+			</svg>
+		]]></data></image>
+	</element>
+
+	<element name="vent">
+		<image><data><![CDATA[
+			<rect width="72" height="5" rx="2.5" fill="#f4f1e9"/>
+			<rect width="72" height="4" rx="2" fill="#272526"/>
+			<rect x="1" y="2" width="70" height="2" rx="1" fill="#544e49"/>
+		]]></data></image>
+	</element>
+	<element name="akai">
+		<image><data><![CDATA[
+			<g fill="#a0222c" fill-rule="evenodd">
+				<path d="M0 28L12 0H22L34 28H25L23 22H11L9 28ZM13 16H21L17 5Z"/>
+				<path d="M37 0H45V11L56 0H66L53 13L66 28H55L46 17L45 18V28H37Z"/>
+				<path d="M64 28L76 0H86L98 28H89L87 22H75L73 28ZM77 16H85L81 5Z"/>
+				<path d="M100 0H116V3L112 4V24L116 25V28H100V25L104 24V4L100 3Z"/>
+			</g>
+		]]></data></image>
+	</element>
+	<element name="mpc2000">
+		<image><data><![CDATA[
+			<svg width="274" height="42" fill="none" stroke="#242223">
+				<path stroke-width="1.5" d="M2 30V2H8L19 24L30 2H36V30H32V8L21 30H17L6 8V30Z
+					M44 30V2H70Q76 2 76 8V13Q76 19 70 19H48V30Z M48 6V15H69Q72 15 72 12V9Q72 6 69 6Z
+					M115 10H111Q111 6 107 6H91Q87 6 87 10V22Q87 26 91 26H107Q111 26 111 22H115Q115 30 107 30H91Q83 30 83 22V10Q83 2 91 2H107Q115 2 115 10Z"/>
+				<g stroke-width="6">
+					<path d="M124 4H148Q153 4 153 9V12Q153 16 148 16H132Q127 16 127 21V28H156"/>
+					<rect x="164" y="4" width="27" height="24" rx="5"/>
+					<rect x="203" y="4" width="27" height="24" rx="5"/>
+					<rect x="242" y="4" width="27" height="24" rx="5"/>
+				</g>
+				<path stroke-width="4" d="M0 40H136"/>
+				<path stroke="#a0222c" stroke-width="4" d="M136 40H274"/>
+			</svg>
+		]]></data></image>
+	</element>
+
+	<!-- Volume and gain are analogue controls outside the key matrix. -->
+	<element name="knob">
+		<image><data><![CDATA[
+			<svg width="70" height="70">
+				<g fill="#232023">
+					<circle cx="19" cy="62" r="2"/>
+					<circle cx="8" cy="51" r="1.4"/>
+					<circle cx="4" cy="35" r="1.4"/>
+					<circle cx="8" cy="19" r="1.4"/>
+					<circle cx="19" cy="8" r="1.4"/>
+					<circle cx="35" cy="4" r="1.4"/>
+					<circle cx="51" cy="8" r="1.4"/>
+					<circle cx="62" cy="19" r="1.4"/>
+					<circle cx="66" cy="35" r="1.4"/>
+					<circle cx="62" cy="51" r="1.4"/>
+					<circle cx="51" cy="62" r="2"/>
+				</g>
+				<circle cx="35" cy="36" r="27" fill="#302f2e"/>
+				<circle cx="35" cy="35" r="25" fill="#aba8a4"/>
+				<circle cx="35" cy="34" r="23" fill="#eeeae2"/>
+				<circle cx="35" cy="35" r="20" fill="#67635e"/>
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="cap">
+		<image><data><![CDATA[
+			<circle cx="18" cy="26" r="18" fill="#f7f5ef"/>
+			<path fill="#afaba6" d="M14 0H22V31H14Z"/>
+			<path fill="#fff" d="M15 1H21V29H15Z"/>
+		]]></data></image>
+	</element>
+	<element name="dataknob">
+		<image><data><![CDATA[
+			<svg width="800" height="800">
+				<circle cx="400" cy="400" r="400" fill="#161414"/>
+				<circle cx="400" cy="400" r="383" fill="#514846"/>
+				<circle cx="400" cy="400" r="358" fill="#665e59" stroke="#968a7f" stroke-width="10"/>
+				<g fill="none" stroke-width="6">
+					<path stroke="#968a7f" d="M670 328L728 312 M670 472L728 488 M598 598L640 640 M472 670L488 728 M328 670L312 728 M202 598L160 640
+						M130 472L72 488 M130 328L72 312 M202 202L160 160 M328 130L312 72 M472 130L488 72 M598 202L640 160"/>
+					<path stroke="#333" d="M672 334L730 319 M669 479L726 495 M593 602L635 646 M466 672L481 730 M321 669L305 726 M198 593L154 635
+						M128 466L70 481 M131 321L74 305 M207 198L165 154 M334 128L319 70 M479 131L495 74 M602 207L646 165"/>
+				</g>
+				<circle cx="400" cy="400" r="235" fill="#413836" stroke="#968a7f" stroke-width="8"/>
+				<circle cx="400" cy="400" r="200" fill="#665e59"/>
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="finger">
+		<image><data><![CDATA[
+			<svg width="260" height="260">
+				<defs>
+					<radialGradient id="concave" cx="55%" cy="65%" r="70%">
+						<stop offset="0%" stop-color="#88796b"/>
+						<stop offset="75%" stop-color="#413836"/>
+						<stop offset="100%" stop-color="#2b231f"/>
+					</radialGradient>
+				</defs>
+				<circle cx="130" cy="130" r="130" fill="#181516"/>
+				<circle cx="130" cy="130" r="116" fill="url(#concave)" stroke="#968a7f" stroke-width="6"/>
+			</svg>
+		]]></data></image>
+	</element>
+
+	<!-- The same mouldings are used in several colours. -->
+	<element name="key" defstate="0">
+		<image>
+			<color state="0" red="1" green="1" blue="1"/>
+			<color state="1" red="0.64" green="0.64" blue="0.64"/>
+			<data><![CDATA[
+				<rect width="64" height="32" rx="6" fill="#191718"/>
+				<rect x="3" y="3" width="58" height="26" rx="4" fill="#9e9c99"/>
+				<rect x="4" y="3" width="56" height="22" rx="3" fill="#fffdf7"/>
+				<rect x="5" y="5" width="54" height="20" rx="3" fill="#eee9dd"/>
+			]]></data>
+		</image>
+	</element>
+	<element name="square" defstate="0">
+		<image>
+			<color state="0" red="1" green="1" blue="1"/>
+			<color state="1" red="0.64" green="0.64" blue="0.64"/>
+			<data><![CDATA[
+				<rect width="90" height="72" rx="9" fill="#191718"/>
+				<rect x="3" y="3" width="84" height="66" rx="7" fill="#989696"/>
+				<rect x="4" y="3" width="82" height="61" rx="6" fill="#fffdf7"/>
+				<rect x="6" y="5" width="78" height="59" rx="5" fill="#eee9dd"/>
+			]]></data>
+		</image>
+	</element>
+	<element name="pad" defstate="0">
+		<image>
+			<color state="0" red="1" green="1" blue="1"/>
+			<color state="1" red="0.66" green="0.66" blue="0.66"/>
+			<data><![CDATA[
+				<rect width="88" height="88" rx="6" fill="#211e20"/>
+				<rect x="2" y="2" width="84" height="84" rx="4" fill="#5d595b"/>
+				<rect x="2" y="2" width="83" height="81" rx="4" fill="#a09d9d"/>
+				<rect x="3" y="3" width="82" height="80" rx="4" fill="#838081"/>
+			]]></data>
+		</image>
+	</element>
+	<element name="red" defstate="0">
+		<disk><color red="0.12" green="0.10" blue="0.09"/></disk>
+		<disk>
+			<bounds xc="0.5" yc="0.5" width="0.79" height="0.79"/>
+			<color state="0" red="0.39" green="0.06" blue="0.04"/>
+			<color state="1" red="1" green="0.13" blue="0.05"/>
+		</disk>
+	</element>
+	<element name="green" defstate="0">
+		<disk><color red="0.12" green="0.10" blue="0.09"/></disk>
+		<disk>
+			<bounds xc="0.5" yc="0.5" width="0.79" height="0.79"/>
+			<color state="0" red="0.06" green="0.28" blue="0.12"/>
+			<color state="1" red="0.2" green="1" blue="0.3"/>
+		</disk>
+	</element>
+
+	<!-- Cursor keys -->
+	<element name="vertical" defstate="0">
+		<image>
+			<color state="0" red="1" green="1" blue="1"/>
+			<color state="1" red="0.64" green="0.64" blue="0.64"/>
+			<data><![CDATA[
+				<path d="M0 0H48L40 32H8Z" fill="#aaa59b"/>
+				<path d="M0 0H48L41 27H7Z" fill="#eee9dd"/>
+				<path d="M2 1H46" stroke="#fffdf7"/>
+				<path d="M16 12L24 8L32 12" stroke="#232124" stroke-width="1.5" fill="none"/>
+			]]></data>
+		</image>
+	</element>
+	<element name="horizontal" defstate="0">
+		<image>
+			<color state="0" red="1" green="1" blue="1"/>
+			<color state="1" red="0.64" green="0.64" blue="0.64"/>
+			<data><![CDATA[
+				<path d="M4 0H18L26 33L18 66H4Q0 66 0 62V4Q0 0 4 0Z" fill="#aaa59b"/>
+				<rect width="18" height="64" rx="3" fill="#eee9dd"/>
+				<path d="M2 1H17" stroke="#fffdf7"/>
+				<path d="M12 25L8 33L12 41" stroke="#232124" stroke-width="1.5" fill="none"/>
+			]]></data>
+		</image>
+	</element>
+	<element name="cursor">
+		<image><data><![CDATA[
+			<rect width="94" height="70" rx="6" fill="#191718"/>
+		]]></data></image>
+	</element>
+
+	<element name="track">
+		<image><data><![CDATA[
+			<rect x="26" width="8" height="151" rx="2" fill="#292729"/>
+			<path d="M0 10H21 M39 10H60 M0 23H21 M39 23H60 M0 36H21 M39 36H60 M0 49H21 M39 49H60
+				M0 62H21 M39 62H60 M0 75H21 M39 75H60 M0 88H21 M39 88H60 M0 101H21 M39 101H60
+				M0 114H21 M39 114H60 M0 127H21 M39 127H60 M0 140H21 M39 140H60" stroke="#302e2f"/>
+		]]></data></image>
+	</element>
+	<element name="slider">
+		<image><data><![CDATA[
+			<rect width="52" height="30" rx="3" fill="#393537"/>
+			<rect x="1" y="1" width="50" height="27" rx="2" fill="#bebbb1"/>
+			<rect x="4" y="1" width="44" height="26" fill="#ede9dd"/>
+			<path d="M2 5H50 M2 23H50" stroke="#a09c93" stroke-width="2"/>
+			<rect x="2" y="13" width="48" height="4" fill="#214a7e"/>
+		]]></data></image>
+	</element>
+	<element name="ink"><rect><color red="0.13" green="0.12" blue="0.13"/></rect></element>
+	<element name="warning" defstate="1">
+		<text state="1" string="Enable the layout helper plugin to drag the data wheel and slider.">
+			<color red="0.55" green="0.1" blue="0.08"/>
+		</text>
+	</element>
+
+	<!-- Panel legends -->
+	<repeat count="6">
+		<param name="n" start="1" increment="1"/>
+		<element name="f~n~"><text string="F~n~"/></element>
+	</repeat>
+	<repeat count="10">
+		<param name="n" start="0" increment="1"/>
+		<element name="digit~n~"><text string="~n~"/></element>
+	</repeat>
+	<repeat count="16">
+		<param name="n" start="1" increment="1"/>
+		<element name="pad~n~"><text align="1" string="PAD ~n~"/></element>
+	</repeat>
+	<element name="professional"><text align="3" string="professional"/></element>
+	<element name="rhythm"><text align="3" string="INTEGRATED RHYTHM MACHINE"/></element>
+	<element name="sampler"><text align="3" string="16 BIT DRUM SAMPLER / MIDI SEQUENCER"/></element>
+	<element name="midi"><text align="3" string="MIDI PRODUCTION CENTER"/></element>
+	<element name="volume"><text align="3" string="MAIN VOLUME"/></element>
+	<element name="gain"><text align="3" string="REC GAIN"/></element>
+	<element name="main"><text align="3" string="MAIN SCREEN"/></element>
+	<element name="window"><text align="3" string="OPEN WINDOW"/></element>
+	<element name="data"><text align="3" string="DATA"/></element>
+	<element name="digit"><text align="3" string="DIGIT"/></element>
+	<element name="shift"><text align="3" string="SHIFT"/></element>
+	<element name="enter"><text align="3" string="ENTER"/></element>
+	<element name="note"><text align="3" string="NOTE"/></element>
+	<element name="variation"><text align="3" string="VARIATION"/></element>
+	<element name="after"><text align="3" string="AFTER"/></element>
+	<element name="tempo"><text align="3" string="TAP TEMPO"/></element>
+	<element name="repeat"><text align="3" string="NOTE REPEAT"/></element>
+	<element name="undo"><text align="3" string="UNDO SEQ"/></element>
+	<element name="erase"><text align="3" string="ERASE"/></element>
+	<element name="cursor-label"><text align="3" string="CURSOR"/></element>
+	<element name="locate"><text align="3" string="LOCATE"/></element>
+	<element name="stepback"><text align="3" string="&lt;"/></element>
+	<element name="step"><text align="3" string="STEP"/></element>
+	<element name="stepfwd"><text align="3" string="&gt;"/></element>
+	<element name="goto"><text align="3" string="GO TO"/></element>
+	<element name="barback"><text align="3" string="&lt;&lt;"/></element>
+	<element name="bar"><text align="3" string="BAR"/></element>
+	<element name="barfwd"><text align="3" string="&gt;&gt;"/></element>
+	<element name="event"><text align="3" string="EVENT"/></element>
+	<element name="rec"><text align="3" string="REC"/></element>
+	<element name="over"><text align="3" string="OVER"/></element>
+	<element name="dub"><text align="3" string="DUB"/></element>
+	<element name="stop"><text align="3" string="STOP"/></element>
+	<element name="play"><text align="3" string="PLAY"/></element>
+	<element name="start"><text align="3" string="START"/></element>
+	<element name="drums"><text align="3" string="DRUMS"/></element>
+	<element name="a"><text align="3" string="A"/></element>
+	<element name="b"><text align="3" string="B"/></element>
+	<element name="c"><text align="3" string="C"/></element>
+	<element name="d"><text align="3" string="D"/></element>
+	<element name="bank"><text align="3" string="PAD BANK"/></element>
+	<element name="case"><text align="3" string="A/a"/></element>
+	<element name="full"><text align="3" string="FULL LEVEL"/></element>
+	<element name="levels"><text align="3" string="16 LEVELS"/></element>
+	<element name="space"><text align="3" string="SPACE"/></element>
+	<element name="min"><text align="3" string="MIN"/></element>
+	<element name="max"><text align="3" string="MAX"/></element>
+	<element name="letters1"><text align="2" string="AB"/></element>
+	<element name="letters2"><text align="2" string="CD"/></element>
+	<element name="letters3"><text align="2" string="EF"/></element>
+	<element name="letters4"><text align="2" string="GH"/></element>
+	<element name="letters5"><text align="2" string="IJ"/></element>
+	<element name="letters6"><text align="2" string="KL"/></element>
+	<element name="letters7"><text align="2" string="MN"/></element>
+	<element name="letters8"><text align="2" string="OP"/></element>
+	<element name="letters9"><text align="2" string="QR"/></element>
+	<element name="letters10"><text align="2" string="ST"/></element>
+	<element name="letters11"><text align="2" string="UV"/></element>
+	<element name="letters12"><text align="2" string="WX"/></element>
+	<element name="letters13"><text align="2" string="YZ"/></element>
+	<element name="letters14"><text align="2" string="&amp;#"/></element>
+	<element name="letters15"><text align="2" string="-!"/></element>
+	<element name="letters16"><text align="2" string="()"/></element>
+	<element name="mode1"><text align="0" string="SONG"/></element>
+	<element name="mode2"><text align="0" string="PUNCH"/></element>
+	<element name="mode3"><text align="0" string="DISK"/></element>
+	<element name="mode4"><text align="0" string="SAMPLE"/></element>
+	<element name="mode5"><text align="0" string="TRIM"/></element>
+	<element name="mode6"><text align="0" string="PROGRAM"/></element>
+	<element name="mode7"><text align="0" string="MIXER"/></element>
+	<element name="mode8"><text align="0" string="OTHER"/></element>
+	<element name="mode9"><text align="0" string="MIDI/SYNC"/></element>
+	<element name="assign"><text align="0" string="ASSIGN"/></element>
+	<element name="previous"><text align="0" string="|&lt;"/></element>
+	<element name="next"><text align="0" string="&gt;|"/></element>
+	<element name="end"><text align="0" string="END"/></element>
+
+	<group name="legends">
+		<bounds x="0" y="0" width="1056" height="846"/>
+		<element ref="rhythm"><bounds xc="411" yc="24" width="177" height="13"/></element>
+		<element ref="sampler"><bounds xc="411" yc="42" width="227" height="13"/></element>
+		<element ref="midi"><bounds xc="837" yc="244" width="274" height="23"/></element>
+		<element ref="volume"><bounds xc="83" yc="73" width="78" height="12"/></element>
+		<element ref="gain"><bounds xc="83" yc="173" width="53" height="12"/></element>
+		<element ref="main"><bounds xc="280" yc="283" width="70" height="12"/></element>
+		<element ref="window"><bounds xc="385" yc="283" width="74" height="12"/></element>
+		<element ref="data"><bounds xc="306" yc="329" width="29" height="12"/></element>
+		<element ref="digit"><bounds xc="359" yc="329" width="29" height="12"/></element>
+		<element ref="shift"><bounds xc="61" yc="438" width="32" height="11"/></element>
+		<element ref="enter"><bounds xc="191" yc="438" width="32" height="11"/></element>
+		<element ref="note"><bounds xc="60" yc="491" width="25" height="11"/></element>
+		<element ref="variation"><bounds xc="60" yc="502" width="51" height="11"/></element>
+		<element ref="after"><bounds xc="60" yc="518" width="32" height="11"/></element>
+		<element ref="tempo"><bounds xc="190" yc="502" width="57" height="12"/></element>
+		<element ref="repeat"><bounds xc="190" yc="514" width="68" height="12"/></element>
+		<element ref="undo"><bounds xc="158" yc="574" width="52" height="12"/></element>
+		<element ref="erase"><bounds xc="222" yc="579" width="34" height="12"/></element>
+		<element ref="cursor-label"><bounds xc="332" yc="505" width="44" height="12"/></element>
+		<element ref="locate"><bounds xc="286" yc="635" width="40" height="12"/></element>
+		<element ref="stepback"><bounds xc="158" yc="650" width="12" height="13"/></element>
+		<element ref="step"><bounds xc="190" yc="650" width="24" height="11"/></element>
+		<element ref="stepfwd"><bounds xc="222" yc="650" width="12" height="13"/></element>
+		<element ref="goto"><bounds xc="286" yc="650" width="33" height="11"/></element>
+		<element ref="barback"><bounds xc="350" yc="650" width="21" height="13"/></element>
+		<element ref="bar"><bounds xc="382" yc="650" width="18" height="11"/></element>
+		<element ref="barfwd"><bounds xc="414" yc="650" width="21" height="13"/></element>
+		<element ref="event"><bounds xc="190" yc="689" width="24" height="9"/></element>
+		<element ref="rec"><bounds xc="163" yc="719" width="20" height="12"/></element>
+		<element ref="over"><bounds xc="228" yc="713" width="26" height="11"/></element>
+		<element ref="dub"><bounds xc="228" yc="724" width="20" height="11"/></element>
+		<element ref="stop"><bounds xc="286" yc="719" width="25" height="12"/></element>
+		<element ref="play"><bounds xc="355" yc="719" width="24" height="12"/></element>
+		<element ref="play"><bounds xc="414" yc="713" width="24" height="11"/></element>
+		<element ref="start"><bounds xc="414" yc="724" width="30" height="11"/></element>
+		<element ref="drums"><bounds xc="810" yc="323" width="39" height="13"/></element>
+		<element ref="a"><bounds xc="507" yc="565" width="7" height="12"/></element>
+		<element ref="b"><bounds xc="556" yc="565" width="7" height="12"/></element>
+		<element ref="c"><bounds xc="507" yc="584" width="7" height="12"/></element>
+		<element ref="d"><bounds xc="556" yc="584" width="7" height="12"/></element>
+		<element ref="bank"><bounds xc="532" yc="611" width="51" height="12"/></element>
+		<element ref="case"><bounds xc="532" yc="648" width="15" height="9"/></element>
+		<element ref="full"><bounds xc="532" yc="658" width="58" height="12"/></element>
+		<element ref="levels"><bounds xc="532" yc="712" width="50" height="12"/></element>
+		<element ref="space"><bounds xc="532" yc="755" width="27" height="9"/></element>
+		<repeat count="2">
+			<param name="y" start="151" increment="100"/>
+			<element ref="min"><bounds xc="60" yc="~y~" width="15" height="9"/></element>
+			<element ref="max"><bounds xc="106" yc="~y~" width="17" height="9"/></element>
+		</repeat>
+	</group>
+
+	<view name="Default Layout">
+		<element ref="panel"><bounds x="0" y="0" width="1056" height="846"/></element>
+		<element ref="akai"><bounds x="66" y="18" width="114" height="28"/></element>
+		<element ref="professional"><bounds xc="229" yc="39" width="88" height="18"/><color red="0.63" green="0.13" blue="0.17"/></element>
+		<element ref="mpc2000"><bounds x="700" y="187" width="274" height="42"/></element>
+		<repeat count="4">
+			<param name="x" start="604" increment="98"/>
+			<repeat count="7">
+				<param name="y" start="50" increment="16.5"/>
+				<element ref="vent"><bounds x="~x~" y="~y~" width="72" height="5"/></element>
+			</repeat>
+		</repeat>
+		<group ref="legends"><color red="0.1" green="0.09" blue="0.1"/></group>
+
+		<!-- Fixed LCD and function keys -->
+		<screen index="0"><bounds xc="353" yc="122" width="264" height="64"/></screen>
+		<repeat count="6">
+			<param name="x" start="243" increment="44"/>
+			<param name="row" start="0" increment="1"/>
+			<param name="n" start="1" increment="1"/>
+			<element ref="f~n~"><bounds xc="~x~" yc="178" width="24" height="12"/></element>
+			<element ref="ink"><bounds xc="~x~" yc="216" width="23" height="11"/><color alpha="0.2"/></element>
+			<element ref="f~n~"><bounds xc="~x~" yc="216" width="23" height="12"/><color red="0" green="0" blue="0"/></element>
+			<element ref="key" inputtag="Y~row~" inputmask="0x02"><bounds xc="~x~" yc="235" width="31" height="16"/></element>
+		</repeat>
+
+		<element ref="knob"><bounds xc="83" yc="119" width="68" height="68"/></element>
+		<element ref="cap"><bounds xc="83" yc="111" width="36" height="44"/></element>
+		<element ref="knob"><bounds xc="83" yc="219" width="68" height="68"/></element>
+		<element ref="cap"><bounds xc="83" yc="211" width="36" height="44"/><color red="0.8" green="0.37" blue="0.3"/></element>
+
+		<!-- Numeric keypad -->
+		<repeat count="3">
+			<param name="y" start="394" increment="-43"/>
+			<param name="modey" start="422" increment="-43"/>
+			<param name="first" start="1" increment="3"/>
+			<repeat count="3">
+				<param name="x" start="61" increment="65"/>
+				<param name="n" start="~first~" increment="1"/>
+				<element ref="digit~n~"><bounds xc="~x~" yc="~y~" width="20" height="12"/><color red="0" green="0" blue="0"/></element>
+				<element ref="ink"><bounds xc="~x~" yc="~modey~" width="39" height="9"/></element>
+				<element ref="mode~n~"><bounds xc="~x~" yc="~modey~" width="37" height="10"/></element>
+			</repeat>
+		</repeat>
+		<element ref="digit0"><bounds xc="126" yc="438" width="20" height="12"/><color red="0" green="0" blue="0"/></element>
+		<element ref="key" inputtag="Y5" inputmask="0x08"><bounds xc="61" yc="322" width="31" height="16"/><color red="0.19" green="0.35" blue="0.56"/></element>
+		<element ref="key" inputtag="Y0" inputmask="0x08"><bounds xc="126" yc="322" width="31" height="16"/><color red="0.19" green="0.35" blue="0.56"/></element>
+		<element ref="key" inputtag="Y0" inputmask="0x04"><bounds xc="191" yc="322" width="31" height="16"/><color red="0.19" green="0.35" blue="0.56"/></element>
+		<element ref="key" inputtag="Y4" inputmask="0x08"><bounds xc="61" yc="365" width="31" height="16"/><color red="0.19" green="0.35" blue="0.56"/></element>
+		<element ref="key" inputtag="Y3" inputmask="0x08"><bounds xc="126" yc="365" width="31" height="16"/><color red="0.19" green="0.35" blue="0.56"/></element>
+		<element ref="key" inputtag="Y3" inputmask="0x04"><bounds xc="191" yc="365" width="31" height="16"/><color red="0.19" green="0.35" blue="0.56"/></element>
+		<element ref="key" inputtag="Y2" inputmask="0x08"><bounds xc="61" yc="408" width="31" height="16"/><color red="0.19" green="0.35" blue="0.56"/></element>
+		<element ref="key" inputtag="Y1" inputmask="0x08"><bounds xc="126" yc="408" width="31" height="16"/><color red="0.19" green="0.35" blue="0.56"/></element>
+		<element ref="key" inputtag="Y2" inputmask="0x04"><bounds xc="191" yc="408" width="31" height="16"/><color red="0.19" green="0.35" blue="0.56"/></element>
+		<element ref="key" inputtag="Y0" inputmask="0x10"><bounds xc="61" yc="452" width="31" height="16"/></element>
+		<element ref="key" inputtag="Y1" inputmask="0x10"><bounds xc="126" yc="452" width="31" height="16"/><color red="0.19" green="0.35" blue="0.56"/></element>
+		<element ref="key" inputtag="Y1" inputmask="0x04"><bounds xc="191" yc="452" width="31" height="16"/></element>
+
+		<!-- Data wheel and cursor -->
+		<element ref="key" inputtag="Y4" inputmask="0x04"><bounds xc="280" yc="302" width="31" height="16"/></element>
+		<element ref="key" inputtag="Y5" inputmask="0x04"><bounds xc="385" yc="302" width="31" height="16"/><color red="1" green="0.65" blue="0.21"/></element>
+		<element ref="dataknob" id="wheel"><bounds xc="332" yc="408" width="128" height="128"/></element>
+		<element ref="finger" id="finger"><bounds xc="332" yc="379" width="42" height="42"/></element>
+		<element ref="cursor"><bounds xc="332" yc="554" width="94" height="70"/></element>
+		<element ref="vertical" inputtag="Y5" inputmask="0x40"><bounds xc="332" yc="537" width="50" height="32"/></element>
+		<element ref="vertical" inputtag="Y2" inputmask="0x40"><bounds xc="332" yc="571" width="50" height="32"/><orientation rotate="180"/></element>
+		<element ref="horizontal" inputtag="Y4" inputmask="0x40"><bounds xc="300" yc="554" width="26" height="66"/></element>
+		<element ref="horizontal" inputtag="Y3" inputmask="0x40"><bounds xc="364" yc="554" width="26" height="66"/><orientation rotate="180"/></element>
+
+		<!-- Note variation -->
+		<element ref="red" name="led0"><bounds xc="60" yc="527" width="7" height="7"/></element>
+		<element ref="key" inputtag="Y2" inputmask="0x10"><bounds xc="60" yc="546" width="38" height="19"/></element>
+		<element ref="ink"><bounds xc="60" yc="564" width="34" height="9"/></element>
+		<element ref="assign"><bounds xc="60" yc="564" width="32" height="10"/></element>
+		<element ref="track" id="variation"><bounds xc="60" yc="665" width="60" height="152"/></element>
+		<element ref="slider" id="cap">
+			<animate inputtag="VARIATION" inputmask="0xff"/>
+			<bounds state="0" xc="60" yc="730" width="52" height="30"/>
+			<bounds state="100" xc="60" yc="600" width="52" height="30"/>
+		</element>
+
+		<!-- Tap tempo, undo, erase and locate -->
+		<element ref="square" inputtag="Y3" inputmask="0x10"><bounds xc="190" yc="539" width="45" height="36"/></element>
+		<element ref="red" name="led2"><bounds xc="158" yc="584" width="7" height="7"/></element>
+		<element ref="key" inputtag="Y4" inputmask="0x10"><bounds xc="158" yc="603" width="38" height="19"/></element>
+		<element ref="key" inputtag="Y5" inputmask="0x10"><bounds xc="222" yc="603" width="38" height="19"/></element>
+		<element ref="key" inputtag="Y0" inputmask="0x20"><bounds xc="158" yc="671" width="38" height="19"/></element>
+		<element ref="key" inputtag="Y1" inputmask="0x20"><bounds xc="222" yc="671" width="38" height="19"/></element>
+		<element ref="key" inputtag="Y2" inputmask="0x20"><bounds xc="286" yc="671" width="38" height="19"/></element>
+		<element ref="key" inputtag="Y1" inputmask="0x40"><bounds xc="350" yc="671" width="38" height="19"/></element>
+		<element ref="key" inputtag="Y3" inputmask="0x80"><bounds xc="414" yc="671" width="38" height="19"/></element>
+		<element ref="ink"><bounds xc="158" yc="689" width="34" height="9"/></element>
+		<element ref="previous"><bounds xc="158" yc="689" width="32" height="10"/></element>
+		<element ref="ink"><bounds xc="222" yc="689" width="34" height="9"/></element>
+		<element ref="next"><bounds xc="222" yc="689" width="32" height="10"/></element>
+		<element ref="ink"><bounds xc="350" yc="689" width="34" height="9"/></element>
+		<element ref="start"><bounds xc="350" yc="689" width="32" height="10"/></element>
+		<element ref="ink"><bounds xc="414" yc="689" width="34" height="9"/></element>
+		<element ref="end"><bounds xc="414" yc="689" width="32" height="10"/></element>
+
+		<!-- Transport -->
+		<element ref="red" name="led1"><bounds xc="146" yc="719" width="7" height="7"/></element>
+		<element ref="red" name="led4"><bounds xc="208" yc="719" width="7" height="7"/></element>
+		<element ref="green" name="led3"><bounds xc="335" yc="719" width="7" height="7"/></element>
+		<element ref="square" inputtag="Y3" inputmask="0x20"><bounds xc="158" yc="750" width="45" height="36"/><color red="0.91" green="0.25" blue="0.21"/></element>
+		<element ref="square" inputtag="Y4" inputmask="0x20"><bounds xc="222" yc="750" width="45" height="36"/><color red="0.91" green="0.25" blue="0.21"/></element>
+		<element ref="square" inputtag="Y5" inputmask="0x20"><bounds xc="286" yc="750" width="45" height="36"/></element>
+		<element ref="square" inputtag="Y0" inputmask="0x40"><bounds xc="350" yc="750" width="45" height="36"/></element>
+		<element ref="square" inputtag="Y4" inputmask="0x80"><bounds xc="414" yc="750" width="45" height="36"/></element>
+
+		<!-- One button cycles through the four pad banks. -->
+		<element ref="green" name="led10"><bounds xc="517" yc="565" width="7" height="7"/></element>
+		<element ref="green" name="led8"><bounds xc="546" yc="565" width="7" height="7"/></element>
+		<element ref="green" name="led9"><bounds xc="517" yc="584" width="7" height="7"/></element>
+		<element ref="green" name="led7"><bounds xc="546" yc="584" width="7" height="7"/></element>
+		<element ref="key" inputtag="Y0" inputmask="0x80"><bounds xc="532" yc="632" width="38" height="19"/></element>
+		<element ref="red" name="led5"><bounds xc="532" yc="668" width="7" height="7"/></element>
+		<element ref="key" inputtag="Y1" inputmask="0x80"><bounds xc="532" yc="687" width="38" height="19"/></element>
+		<element ref="red" name="led6"><bounds xc="532" yc="722" width="7" height="7"/></element>
+		<element ref="key" inputtag="Y2" inputmask="0x80"><bounds xc="532" yc="741" width="38" height="19"/></element>
+
+		<!-- Drum pads numbered from the bottom left -->
+		<repeat count="4">
+			<param name="row" start="3" increment="-1"/>
+			<param name="first" start="1" increment="4"/>
+			<param name="y" start="714" increment="-103"/>
+			<param name="labely" start="663" increment="-103"/>
+			<repeat count="4">
+				<param name="mask" start="0x10" lshift="1"/>
+				<param name="n" start="~first~" increment="1"/>
+				<param name="x" start="660" increment="100"/>
+				<param name="left" start="620" increment="100"/>
+				<param name="right" start="677" increment="100"/>
+				<element ref="pad~n~"><bounds x="~left~" yc="~labely~" width="45" height="12"/><color red="0" green="0" blue="0"/></element>
+				<element ref="letters~n~"><bounds x="~right~" yc="~labely~" width="23" height="12"/></element>
+				<element ref="pad" inputtag="PB~row~" inputmask="~mask~"><bounds xc="~x~" yc="~y~" width="88" height="88"/></element>
+			</repeat>
+		</repeat>
+		<collection name="Layout helper notice">
+			<element ref="warning" id="warning"><bounds xc="528" yc="810" width="480" height="15"/></element>
+		</collection>
+	</view>
+
+	<script><![CDATA[
+		local dial, field
+		local offset = 0
+
+		file:set_resolve_tags_callback(function()
+			local view = file.views["Default Layout"]
+			local wheel = view.items["wheel"]
+			local track = view.items["variation"]
+			local cap = view.items["cap"]
+			local slider = file.device:ioport("VARIATION"):field(0xff)
+			dial = file.device:ioport("DATAENTRY")
+			field = dial:field(0xff)
+
+			view.items["finger"]:set_bounds_callback(function()
+				local b = wheel.bounds
+				local angle = dial:read() * math.pi / 16
+				local x = (b.x0 + b.x1) / 2 + b.width * (29 / 128) * math.sin(angle)
+				local y = (b.y0 + b.y1) / 2 - b.height * (29 / 128) * math.cos(angle)
+				local w, h = b.width * (21 / 128), b.height * (21 / 128)
+				return emu.render_bounds(x - w, y - h, x + w, y + h)
+			end)
+
+			local drags = {}
+			local function release(kind, id)
+				drags[id] = nil
+			end
+			view:set_pointer_updated_callback(function(kind, id, device, x, y, buttons, pressed)
+				if buttons & 1 == 0 then release(kind, id) return end
+				if pressed & 1 ~= 0 then
+					if wheel.bounds:includes(x, y) then
+						drags[id] = { wheel = true, y = y, start = offset }
+					elseif cap.bounds:includes(x, y) then
+						drags[id] = { y = y, start = slider.user_value }
+					elseif track.bounds:includes(x, y) then
+						drags[id] = { y = (track.bounds.y0 + track.bounds.y1) / 2, start = 50 }
+					end
+				end
+				local drag = drags[id]
+				if not drag then return end
+				if drag.wheel then
+					offset = math.floor(drag.start + (drag.y - y) * 32 / wheel.bounds.height + 0.5) & 0xff
+					if offset == 0 then field:clear_value() end
+				else
+					local travel = track.bounds.height * 130 / 152
+					local value = drag.start + (drag.y - y) * 100 / travel
+					slider.user_value = math.floor(math.max(0, math.min(100, value)) + 0.5)
+				end
+			end)
+			view:set_pointer_left_callback(release)
+			view:set_pointer_aborted_callback(release)
+			view:set_forget_pointers_callback(function() drags = {} end)
+			view.items["warning"]:set_state(0)
+		end)
+
+		-- Add the drag offset to the live dial so its other inputs still work.
+		return { frame = function()
+			if offset ~= 0 then
+				field:clear_value()
+				field:set_value((dial:read() + offset) & 0xff)
+			end
+		end }
+	]]></script>
+</mamelayout>

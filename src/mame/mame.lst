@@ -584,6 +584,7 @@ mpc60
 mpc60scsi
 
 @source:akai/mpc2000.cpp
+mpc2000
 mpc2000xl
 
 @source:akai/mpc3000.cpp

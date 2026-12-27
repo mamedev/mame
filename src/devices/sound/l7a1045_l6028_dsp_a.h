@@ -62,21 +62,20 @@ private:
 		uint32_t pos = 0;
 		uint32_t frac = 0;
 		uint32_t sample_history[3] = {}; // preceding source addresses, newest first
+		uint16_t loop_frac = 0; // fractional part of the loop length, in 1/4096 samples
 		uint8_t history_count = 0;
 		uint16_t l_volume = 0;
 		uint16_t r_volume = 0;
-		uint16_t env_volume = 0;
+		int32_t env_level = 0; // 1.31 fixed point
 		uint16_t env_target = 0;
-		uint16_t env_step = 0;
-		uint32_t env_pos = 0;
-		uint16_t flt_freq = 0;
+		int16_t env_step = 0;
+		int32_t flt_level = 0; // 1.31 fixed point
 		uint16_t flt_target = 0;
-		uint16_t flt_step = 0;
-		uint32_t flt_pos = 0;
+		int16_t flt_step = 0;
 		uint8_t flt_resonance = 0;
 		int32_t b = 0, l = 0; // filter state
 		uint8_t send_dest = 0;
-		uint8_t send_level = 0;
+		int16_t send_level = 0;
 		uint8_t sample_type = 0; // 0 = 16-bit, 1 = 12-bit non-linear
 	};
 
@@ -84,11 +83,14 @@ private:
 	sound_stream    *m_stream;
 	l7a1045_voice   m_voice[NUM_VOICES];
 	uint32_t        m_key;
+	uint32_t        m_key_pending;
 	uint16_t        m_control;
 	emu_timer       *m_dma_timer;
 
 	uint8_t m_cur_channel;
 	uint8_t m_cur_register;
+	uint8_t m_master_level;
+	uint16_t m_delay_pos;
 	double  m_sample_rate;
 
 	uint64_t m_regs[REGS_PER_VOICE][NUM_VOICES];
@@ -103,9 +105,10 @@ private:
 	void voiceregs_w(offs_t offset, uint16_t data);
 	uint16_t control_r();
 	void control_w(uint16_t data);
+	void master_level_w(uint8_t data);
 	void atomic_w(uint16_t data);
 
-	void recalc_loop_start(l7a1045_voice *vptr);
+	void recalc_loop_start(int channel);
 	static void advance_history(l7a1045_voice &voice, uint32_t address, uint32_t count);
 	int32_t read_sample(uint8_t sample_type, uint32_t address);
 	int32_t interpolated_sample(const l7a1045_voice &voice, uint32_t address, uint32_t frac);
