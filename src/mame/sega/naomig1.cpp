@@ -125,15 +125,14 @@ void naomi_g1_device::sb_gdst_w(offs_t offset, uint32_t data, uint32_t mem_mask)
 
 		// The start address is in 32-byte units, bits 4-0 are reserved.
 		// Virtua Tennis loads its attract mode data in 0x66666-byte pieces.
-		uint32_t adr = gdstar & ~31;
-		uint32_t len = gdlen;
+		uint32_t adr = gdstar & ~uint32_t(31);
 
 		// Deunan says round up to 32, doc says complete with zeroes.
 		// Virtua Tennis requires one of the two to boot
 		// We'll go with DK for now.
 		//
 		// In any case, low bit is ignored
-		len = (len + 30) & ~30;
+		uint32_t len = (gdlen + 31) & ~uint32_t(31);
 
 		bool to_mainram = true;
 		while(len) {
