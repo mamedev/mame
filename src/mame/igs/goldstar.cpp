@@ -28904,9 +28904,6 @@ ROM_END
   Super Cherry Master.
   Lacks of Dyna copyright. Maybe bootleg.
 
-  Not reels stop options.
-  Tried any input on the real hardware without luck.
-
 */
 ROM_START( scmaster )  // ver 1.1
 	ROM_REGION( 0x10000, "maincpu", 0 )
