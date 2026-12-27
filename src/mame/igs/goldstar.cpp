@@ -28795,6 +28795,13 @@ ROM_END
   Not reels stop options.
   Tried any input on the real hardware without luck.
 
+  Some features like Girls support are harcoded in ROM,
+  when is suppossed to be set through DIP switches.
+
+  Put $d0b3 = 0 in middle of regular game, and once hit
+  the double-up feature, you can see a city picture
+  with the title "double-up", instead of girls.
+
 */
 ROM_START( scmaster )  // ver 1.1
 	ROM_REGION( 0x10000, "maincpu", 0 )
@@ -28818,7 +28825,25 @@ ROM_START( scmastera )  // ver 1.0
 	ROM_LOAD( "27c020.u41", 0x00000, 0x40000, CRC(ece34be2) SHA1(fdfaaffb12a7f6de6bf21b46ad50e845abc00734) )
 ROM_END
 
+/*
+  All these "unkch" have the following hardcoded,
+  when is suppossed to be set through DIP switches.
 
+  994D: 3E 50       ld   a,$50
+  994F: 32 B0 D0    ld   ($D0B0),a    ; max bet
+  9952: 3E 55       ld   a,$55
+  9954: 32 B1 D0    ld   ($D0B1),a    ; d-up enabled
+  9957: 3E 55       ld   a,$55
+  9959: 32 B2 D0    ld   ($D0B2),a    ; d-up 7's
+  995C: 3E 55       ld   a,$55
+  995E: 32 B3 D0    ld   ($D0B3),a    ; d-up girls enabled
+  9961: C3 8C 1C    jp   $1C8C
+
+  Put $d0b3 = 0 in middle of regular game, and once hit
+  the double-up feature, you can see a city picture
+  with the title "double-up", instead of girls.
+
+*/
 ROM_START( unkch1 )
 	ROM_REGION( 0x10000, "maincpu", 0 )
 	ROM_LOAD( "u6.bin",  0x00000, 0x10000, CRC(30309996) SHA1(290f35f587fdf78dcb4f09403c510deec533c9c2) )
