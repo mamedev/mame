@@ -1002,6 +1002,7 @@ public:
 	unkch_state(const machine_config &mconfig, device_type type, const char *tag) :
 		cmaster_state(mconfig, type, tag),
 		m_reel_attrram(*this, "reel%u_attrram", 1U),
+		m_full_scroll(*this, "full_scroll"),
 		m_ticket_dispenser(*this, "tickets")
 	{ }
 
@@ -1025,6 +1026,7 @@ protected:
 
 private:
 	required_shared_ptr_array<uint8_t, 3> m_reel_attrram;
+	optional_shared_ptr<uint8_t> m_full_scroll;
 
 	optional_device<ticket_dispenser_device> m_ticket_dispenser;
 
@@ -2573,21 +2575,24 @@ uint32_t unkch_state::screen_update_unkch(screen_device &screen, bitmap_rgb32 &b
 
 	if (m_enable_reg & 0x08)
 	{
-		// guess, this could be something else completely!!
-		// only draw the first 'reels' tilemap, but fullscreen, using alt registers? (or no scrolling at all? - doubtful, see girl)
+		// draw title or double-up
 		if (m_vidreg & 0x40)
 		{
-			for (int i = 0; i < 32; i++)
+			if (m_full_scroll)
 			{
-				m_reel_tilemap[0]->set_scrolly(i, -0x10 );  // m_reel_scroll[0][(i*2)+1]
-			//  m_reel_tilemap[1]->set_scrolly(i, m_reel_scroll[1][(i*2)+1]);
-			//  m_reel_tilemap[2]->set_scrolly(i, m_reel_scroll[2][(i*2)+1]);
+				for (int i = 0; i < 32; i++)
+					m_reel_tilemap[0]->set_scrolly(i, int8_t(m_full_scroll[i * 2]));
+			}
+			else
+			{
+				for (int i = 0; i < 32; i++)
+					m_reel_tilemap[0]->set_scrolly(i, 0);
 			}
 
 			m_reel_tilemap[0]->draw(screen, bitmap, cliprect, 0, 0);
-
 		}
-		// or draw the reels normally?
+
+		// or draw the reels normally
 		else
 		{
 			for (int i= 0; i < 32; i++)
@@ -5744,7 +5749,7 @@ void unkch_state::unkch_map(address_map &map)
 	map(0xd840, 0xd87f).ram().share(m_reel_scroll[0]);
 	map(0xd880, 0xd8bf).ram().share(m_reel_scroll[1]);
 	map(0xd900, 0xd93f).ram().share(m_reel_scroll[2]);
-	map(0xdfc0, 0xdfff).ram();
+	map(0xdfc0, 0xdfff).ram().share(m_full_scroll);    // title/girls pos
 
 	map(0xe000, 0xe7ff).ram().w(FUNC(unkch_state::fg_vidram_w)).share(m_fg_vidram);
 	map(0xe800, 0xefff).ram().w(FUNC(unkch_state::fg_atrram_w)).share(m_fg_atrram);
@@ -14409,9 +14414,9 @@ static INPUT_PORTS_START( scmaster )
 	PORT_DIPNAME( 0x02, 0x00, "Double-Up" )                 PORT_DIPLOCATION("DSW1:2")   // $1C6F -> $D0B1
 	PORT_DIPSETTING(    0x02, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
-	PORT_DIPNAME( 0x04, 0x04, DEF_STR( Unknown ) )          PORT_DIPLOCATION("DSW1:3")
-	PORT_DIPSETTING(    0x04, DEF_STR( Off ) )
-	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x04, 0x00, "Double-Up 7's" )             PORT_DIPLOCATION("DSW1:3")   // $1C79 -> $D0B2
+	PORT_DIPSETTING(    0x00, "Even" )
+	PORT_DIPSETTING(    0x04, "Lose" )
 	PORT_DIPNAME( 0x08, 0x00, "Double-Up Girls" )           PORT_DIPLOCATION("DSW1:4")   // $1C83 -> $D0B3
 	PORT_DIPSETTING(    0x08, DEF_STR( Off ) )
 	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
