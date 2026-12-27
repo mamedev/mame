@@ -394,6 +394,7 @@ protected:
 		const char *    format;                     // format string for printing
 		uint32_t        arg0;                       // print_debug argument 1
 		double          fp0;                        // floating point 0
+		double          fp1;                        // floating point 1
 		uint32_t        reserve;
 		uint32_t        reserve_address;
 

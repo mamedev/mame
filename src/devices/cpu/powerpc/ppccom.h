@@ -69,6 +69,7 @@
 #define PPCCAP_750_TLB              0x200       // TRUE if we have the extended 740/750 series TLB
 #define PPCCAP_LEGACY_POWER         0x400       // TRUE if we support the legacy POWER instructions
 #define PPCCAP_PAIRED_SINGLES       0x800       // TRUE if we have the Gekko paired singles, quantized loads/stores, write pipe and locked cache DMA
+#define PPCCAP_FRES_FULL            0x1000      // TRUE if fres is a full single-precision divide instead of an estimate
 
 // exception types
 enum

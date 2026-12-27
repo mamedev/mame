@@ -5412,14 +5412,22 @@ bool ppc_device::generate_instruction_3b(drcuml_block &block, compiler_state *co
 			return true;
 
 		case 0x18:  // FRESx
-			if (m_flavor == PPC_MODEL_601)                                          // 601 has no fres
+			if (m_flavor == PPC_MODEL_601)                                              // 601 has no fres
 			{
 				return false;
 			}
 			generate_fp_invalid_res(block, F64(G_RB(op)));
-			UML_FSFRFLT(block, F0, F64(G_RB(op)), SIZE_QWORD);                              // fsfrlt  f0,rb,qword
-			UML_FSRECIP(block, F0, F0);                                         // fsrecip f0,f0
-			UML_FDFRFLT(block, F64(G_RD(op)), F0, SIZE_DWORD);                              // fdfrflt rd,f0,dword
+			if (m_cap & PPCCAP_FRES_FULL)
+			{
+				UML_FDDIV(block, F0, mem(&m_core->fp1), F64(G_RB(op)));                 // fddiv   f0,[fp1],rb
+				UML_FDRNDS(block, F64(G_RD(op)), F0);                                   // fdrnds  rd,f0
+			}
+			else
+			{
+				UML_FSFRFLT(block, F0, F64(G_RB(op)), SIZE_QWORD);                      // fsfrflt f0,rb,qword
+				UML_FSRECIP(block, F0, F0);                                             // fsrecip f0,f0
+				UML_FDFRFLT(block, F64(G_RD(op)), F0, SIZE_DWORD);                      // fdfrflt rd,f0,dword
+			}
 			generate_fp_flags(block, desc);
 			return true;
 
