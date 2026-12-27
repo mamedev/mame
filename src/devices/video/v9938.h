@@ -112,6 +112,10 @@ protected:
 	void configure_pal_ntsc();
 	void set_screen_parameters();
 
+	virtual void draw_bitmap_dots(uint32_t *ln, const pen_t *dots, pen_t border0, pen_t border1);
+
+	uint8_t m_cont_reg[48];
+
 private:
 	// internal helpers
 	pen_t pen16(int index) const { return uint32_t(pen_color(index)); }
@@ -138,7 +142,6 @@ private:
 	void mode_graphic5(uint32_t *ln, int line);
 	void mode_graphic6(uint32_t *ln, int line);
 	void mode_graphic7(uint32_t *ln, int line);
-	void v9958_scrolled_dots(uint32_t *&ln, const pen_t *dots, pen_t border0, pen_t border1);
 //  template<typename _PixelType, int _Width> void mode_yae(_PixelType *ln, int line);
 //  template<typename _PixelType, int _Width> void mode_yjk(_PixelType *ln, int line);
 	void mode_unknown(uint32_t *ln, int line);
@@ -200,7 +203,7 @@ private:
 	// palette
 	int m_pal_write_first, m_cmd_write_first;
 	uint8_t m_pal_write, m_cmd_write;
-	uint8_t m_pal_reg[32], m_stat_reg[10], m_cont_reg[48], m_read_ahead;
+	uint8_t m_pal_reg[32], m_stat_reg[10], m_read_ahead;
 	uint8_t m_v9958_sp_mode;
 
 	// memory
@@ -271,6 +274,7 @@ public:
 
 protected:
 	virtual void palette_init() override;
+	virtual void draw_bitmap_dots(uint32_t *ln, const pen_t *dots, pen_t border0, pen_t border1) override;
 };
 
 

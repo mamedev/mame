@@ -52,6 +52,8 @@ todo:
 
 #include "logmacro.h"
 
+#include <algorithm>
+
 enum
 {
 	V9938_MODE_TEXT1 = 0,
@@ -1258,11 +1260,16 @@ void v99x8_device::mode_graphic4(uint32_t *ln, int line)
 		*ln++ = border_pen;
 }
 
-// V9958 horizontal scroll for the bitmap modes G5 to G7: emits the line's 256
-// dots (two pens each) shifted right by the fine scroll in R#27, the gap filled
-// with the border; R#25 MSK hides the 8 leftmost dots. The coarse scroll in
-// R#26 is applied by the caller when it fetches the dots.
-void v99x8_device::v9958_scrolled_dots(uint32_t *&ln, const pen_t *dots, pen_t border0, pen_t border1)
+// Emits the 256 dots (two pens each) of a line in the bitmap modes G5 to G7.
+void v99x8_device::draw_bitmap_dots(uint32_t *ln, const pen_t *dots, pen_t border0, pen_t border1)
+{
+	std::copy_n(dots, 512, ln);
+}
+
+// V9958 horizontal scroll: shifts the dots right by the fine scroll in R#27, the
+// gap filled with the border; R#25 MSK hides the 8 leftmost dots. The coarse
+// scroll in R#26 is applied by the caller when it fetches the dots.
+void v9958_device::draw_bitmap_dots(uint32_t *ln, const pen_t *dots, pen_t border0, pen_t border1)
 {
 	const int dot_scroll = m_cont_reg[27] & 0x07;
 	const int pixels_to_mask = BIT(m_cont_reg[25], 1) ? 8 - dot_scroll : 0;
@@ -1323,7 +1330,8 @@ void v99x8_device::mode_graphic5(uint32_t *ln, int line)
 		dots[x * 4 + 2] = pen_bg0[(colour >> 2) & 3];
 		dots[x * 4 + 3] = pen_bg1[colour & 3];
 	}
-	v9958_scrolled_dots(ln, dots, border0, border1);
+	draw_bitmap_dots(ln, dots, border0, border1);
+	ln += 512;
 
 	xx = 16 - m_offset_x;
 	while (xx--) { *ln++ = border0; *ln++ = border1; }
@@ -1381,7 +1389,8 @@ void v99x8_device::mode_graphic6(uint32_t *ln, int line)
 			if (sp2 && !nametbl_offset)
 				nametbl_addr ^= 0x10000;
 		}
-		v9958_scrolled_dots(ln, dots, pen_bg, pen_bg);
+		draw_bitmap_dots(ln, dots, pen_bg, pen_bg);
+		ln += 512;
 	}
 
 	xx = (16 - m_offset_x) * 2;
@@ -1441,7 +1450,8 @@ void v99x8_device::mode_graphic7(uint32_t *ln, int line)
 			dots[x * 8 + 4] = dots[x * 8 + 5] = s_pal_indYJK[ind | ((colour[2] >> 3) & 31)];
 			dots[x * 8 + 6] = dots[x * 8 + 7] = s_pal_indYJK[ind | ((colour[3] >> 3) & 31)];
 		}
-		v9958_scrolled_dots(ln, dots, pen_bg, pen_bg);
+		draw_bitmap_dots(ln, dots, pen_bg, pen_bg);
+		ln += 512;
 	}
 	else if ((m_v9958_sp_mode & 0x18) == 0x18) // v9958 screen 10/11, puzzle star & sexy boom gameplay
 	{
@@ -1463,7 +1473,8 @@ void v99x8_device::mode_graphic7(uint32_t *ln, int line)
 			dots[x * 8 + 4] = dots[x * 8 + 5] = colour[2] & 8 ? pen16(colour[2] >> 4) : s_pal_indYJK[ind | ((colour[2] >> 3) & 30)];
 			dots[x * 8 + 6] = dots[x * 8 + 7] = colour[3] & 8 ? pen16(colour[3] >> 4) : s_pal_indYJK[ind | ((colour[3] >> 3) & 30)];
 		}
-		v9958_scrolled_dots(ln, dots, pen_bg, pen_bg);
+		draw_bitmap_dots(ln, dots, pen_bg, pen_bg);
+		ln += 512;
 	}
 	else if (m_cont_reg[2] & 0x40)
 	{
@@ -1491,7 +1502,8 @@ void v99x8_device::mode_graphic7(uint32_t *ln, int line)
 			dots[x * 2] = pen;
 			dots[x * 2 + 1] = pen;
 		}
-		v9958_scrolled_dots(ln, dots, pen_bg, pen_bg);
+		draw_bitmap_dots(ln, dots, pen_bg, pen_bg);
+		ln += 512;
 	}
 
 	xx = (16 - m_offset_x) * 2;
