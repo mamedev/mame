@@ -773,4 +773,3 @@ void isa16_wd90c33_zz_device::remap(int space_id, offs_t start, offs_t end)
 		m_isa->install_device(0x0000, 0xffff, *this, &isa16_wd90c33_zz_device::io_isa_map);
 	}
 }
-

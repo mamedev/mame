@@ -99,4 +99,3 @@ void isa8_vga_device::remap(int space_id, offs_t start, offs_t end)
 		m_isa->install_device(0x03b0, 0x03df, *this, &isa8_vga_device::io_isa_map);
 	}
 }
-

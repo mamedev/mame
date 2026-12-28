@@ -180,4 +180,3 @@ uint8_t isa8_wd1002a_wx1_device::rd322_r()
 {
 	return 0xff;
 }
-
