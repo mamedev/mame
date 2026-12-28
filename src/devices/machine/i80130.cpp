@@ -154,7 +154,17 @@ void i80130_device::device_start()
 void i80130_device::device_reset()
 {
 	// set PIT clocks
-	m_pit->set_clockin(0, clock());
-	m_pit->set_clockin(1, clock());
+	m_pit->set_clockin(0, clock() / 2.0);
 	m_pit->set_clockin(2, clock());
+}
+
+
+//-------------------------------------------------
+//  systick_w - SYSTICK timer output
+//-------------------------------------------------
+
+void i80130_device::systick_w(int state)
+{
+	m_write_systick(state);
+	m_pit->write_clk1(state);
 }
