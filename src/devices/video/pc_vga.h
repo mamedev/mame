@@ -93,7 +93,7 @@ protected:
 	// Most often screen setup depends on stuff that is declared in the base regs such as
 	// miscellaneous output.
 	virtual void recompute_params();
-	uint8_t vga_vblank();
+	uint8_t vga_vsync();
 	virtual void enter_setup_mode();
 
 	virtual space_config_vector memory_space_config() const override;

@@ -24,7 +24,7 @@ public:
 	virtual void mem_w(offs_t offset, uint8_t data) override;
 
 	// TODO: polarity select
-	bool vsync_status() { return vga_vblank(); }
+	bool vsync_status() { return vga_vsync(); }
 	u32 vcount_r() { return screen().vpos() & 0xfff; }
 
 	void set_option_interleave(u8 state) { m_interleave_memory = state;	}

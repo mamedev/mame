@@ -387,8 +387,9 @@ u8 vga_device::input_status_1_r(offs_t offset)
 	u8 hsync, vsync;
 	vga.attribute.state = 0;
 
+	// TODO: calculate hsync properly
 	hsync = screen().hblank() & 1;
-	vsync = vga_vblank(); //screen().vblank() & 1;
+	vsync = vga_vsync(); //screen().vblank() & 1;
 
 	res |= (hsync | vsync) & 1; // DD - display disable register
 	res |= (vsync & 1) << 3; // VRetrace register
@@ -1675,7 +1676,7 @@ void vga_device::recompute_params_clock(int divisor, int xtal)
 		);
 	}
 
-	m_vblank_timer->adjust(vga.crtc.sync_en ? screen().time_until_pos(vga.crtc.vert_blank_start) : attotime::never, 0 );
+	m_vblank_timer->adjust(vga.crtc.sync_en ? screen().time_until_pos(vga.crtc.vert_retrace_start) : attotime::never, 0 );
 }
 
 // TODO: rename me
@@ -1687,15 +1688,15 @@ void vga_device::recompute_params()
 		recompute_params_clock(1, ((vga.miscellaneous_output & 0xc) ? XTAL(28'636'363) : XTAL(25'174'800)).value());
 }
 
-uint8_t vga_device::vga_vblank()
+uint8_t vga_device::vga_vsync()
 {
 	uint8_t res;
 	uint16_t vblank_start,vblank_end,vpos;
 
 	/* calculate vblank start / end positions */
 	res = 0;
-	vblank_start = vga.crtc.vert_blank_start;
-	vblank_end = vga.crtc.vert_blank_start + vga.crtc.vert_blank_end;
+	vblank_start = vga.crtc.vert_retrace_start;
+	vblank_end = vga.crtc.vert_retrace_start + vga.crtc.vert_retrace_end;
 	vpos = screen().vpos();
 
 	/* check if we are under vblank period */
@@ -1893,7 +1894,7 @@ TIMER_CALLBACK_MEMBER(vga_device::vblank_timer_cb)
 			m_vsync_cb(1);
 		}
 
-		m_vblank_timer->adjust( screen().time_until_pos(vga.crtc.vert_blank_start), 0 );
+		m_vblank_timer->adjust( screen().time_until_pos(vga.crtc.vert_retrace_start), 0 );
 	}
 	else
 	{
@@ -1914,7 +1915,7 @@ TIMER_CALLBACK_MEMBER(vga_device::vblank_timer_cb)
 		for (int i = 0; i < 16; i++)
 			vga.pens[i] = pen((vga.attribute.data[i] & attr_base_mask) | attr_color_select);
 
-		m_vblank_timer->adjust( screen().time_until_pos(vga.crtc.vert_blank_start + vga.crtc.vert_blank_end), 1 );
+		m_vblank_timer->adjust( screen().time_until_pos(vga.crtc.vert_retrace_start + vga.crtc.vert_retrace_end), 1 );
 	}
 }
 
