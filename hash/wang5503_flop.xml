@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
+<!--
+license:CC0-1.0
+-->
+<softwarelist name="wang5503_flop" description="Wang Wangwriter floppy disks">
+
+	<software name="sysdisk41">
+		<description>Wangwriter System Disk (Release 4.1)</description>
+		<year>1981</year>
+		<publisher>Wang Laboratories</publisher>
+		<info name="serial" value="703-2079A"/>
+		<part name="flop" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="sysdisk1.img" size="327680" crc="412398d2" sha1="8bf8743355de686a08c1c755b85be6446eaa6349"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<!-- archive disk, needs the system disk; only side 0 was dumped, the document catalog is on side 1 -->
+	<software name="training" supported="no">
+		<description>Wangwriter Training Disk</description>
+		<year>198?</year>
+		<publisher>Wang Laboratories</publisher>
+		<part name="flop" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="trainingdisk.img" size="327680" crc="194f7d21" sha1="d27ccdcf81a4be270b0821273e0b5fc8fee63310" status="baddump"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<!-- sectors 6 and 12 of track 1, side 0 were unreadable; crashes while loading -->
+	<software name="diagmon" supported="no">
+		<description>Wangwriter In-System Diagnostic Monitor Package (Rev. 2195)</description>
+		<year>1981</year>
+		<publisher>Wang Laboratories</publisher>
+		<info name="serial" value="732-8001"/>
+		<part name="flop" interface="floppy_5_25">
+			<dataarea name="flop" size="71151">
+				<rom name="diagmon.imd" size="71151" crc="7a2283c6" sha1="4f39b2d842e871f39fe5a615fa46e4f5af60ab16" status="baddump"/>
+			</dataarea>
+		</part>
+	</software>
+
+</softwarelist>
