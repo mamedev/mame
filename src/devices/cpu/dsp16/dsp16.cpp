@@ -725,10 +725,10 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 	{
 		assert((cache::LOAD == m_core->cache_mode) == Caching);
 
-		u16 const op(m_core->cache[m_core->cache_ptr]);
+		u16 const op(m_core->loop_cache[m_core->cache_ptr]);
 		bool const last_cache_load(Caching && (m_core->cache_ptr == m_core->cache_limit));
 		u16 const cache_next((m_core->cache_ptr + (Caching ? 1 : 0)) & 0x0fU);
-		u16 *fetch_target(&m_core->cache[cache_next]);
+		u16 *fetch_target(&m_core->loop_cache[cache_next]);
 		u16 fetch_addr(0U);
 		flags predicate(FLAGS_PRED_NONE);
 
@@ -896,7 +896,7 @@ template <bool Debugger, bool Caching> inline void dsp16_device_base::execute_so
 					if (ni)
 					{
 						mode_change = true;
-						fetch_target = &m_core->cache[m_core->cache_ptr = 1U];
+						fetch_target = &m_core->loop_cache[m_core->cache_ptr = 1U];
 						m_core->cache_mode = cache::LOAD;
 						m_core->cache_limit = ni;
 						m_core->cache_pcbase = m_core->st_pcbase;
@@ -1188,7 +1188,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 	assert(debugger_enabled() == Debugger);
 	for (bool mode_change = false; !mode_change && m_core->icount_remaining(); m_core->decrement_icount())
 	{
-		u16 const op(m_core->cache[m_core->cache_ptr]);
+		u16 const op(m_core->loop_cache[m_core->cache_ptr]);
 		bool const at_limit(m_core->cache_ptr == m_core->cache_limit);
 		bool const last_instruction(at_limit && (1U == m_core->cache_iterations));
 		switch (m_core->exec_phase)
@@ -1419,7 +1419,7 @@ template <bool Debugger> inline void dsp16_device_base::execute_some_cache()
 				// overlapped fetch of next instruction from ROM
 				mode_change = true;
 				m_core->cache_mode = cache::NONE;
-				m_core->cache[m_core->cache_ptr = 0] = m_pcache.read_word(m_core->xaau_pc);
+				m_core->loop_cache[m_core->cache_ptr = 0] = m_pcache.read_word(m_core->xaau_pc);
 				m_core->st_pcbase = m_core->xaau_pc;
 			}
 			else
@@ -1449,7 +1449,7 @@ inline void dsp16_device_base::overlap_rom_data_read()
 {
 	assert(cache::EXECUTE == m_core->cache_mode);
 	assert(phase::OP1 == m_core->exec_phase);
-	u16 const op(m_core->cache[m_core->cache_ptr]);
+	u16 const op(m_core->loop_cache[m_core->cache_ptr]);
 	switch (op >> 11)
 	{
 	case 0x19: // F1 ; y = a0 ; x = *pt++[i]

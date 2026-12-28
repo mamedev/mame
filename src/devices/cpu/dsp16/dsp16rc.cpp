@@ -244,7 +244,7 @@ dsp16_device_base::recompiler::recompiler(dsp16_device_base &host, u32 flags)
 	m_uml.symbol_add(&m_core->cache_ptr, sizeof(m_core->cache_ptr), "cache_ptr");
 	m_uml.symbol_add(&m_core->cache_limit, sizeof(m_core->cache_limit), "cache_limit");
 	m_uml.symbol_add(&m_core->cache_iterations, sizeof(m_core->cache_iterations), "cache_iterations");
-	m_uml.symbol_add(&m_core->cache, sizeof(m_core->cache), "cache");
+	m_uml.symbol_add(&m_core->loop_cache, sizeof(m_core->loop_cache), "cache");
 
 	m_uml.symbol_add(&m_core->int_in, sizeof(m_core->int_in), "int_in");
 	m_uml.symbol_add(&m_core->iack_out, sizeof(m_core->iack_out), "iack_out");
@@ -333,7 +333,7 @@ void dsp16_device_base::recompiler::run()
 			break;
 		case cache::LOAD:
 		case cache::EXECUTE:
-			result = m_uml.execute(*compile_do_loop(!m_core->iack_out ? 0U : 1U, m_core->dau_auc, m_core->cache_pcbase, std::span(&m_core->cache[1], m_core->cache_limit)).second);
+			result = m_uml.execute(*compile_do_loop(!m_core->iack_out ? 0U : 1U, m_core->dau_auc, m_core->cache_pcbase, std::span(&m_core->loop_cache[1], m_core->cache_limit)).second);
 			break;
 		default:
 			throw emu_fatalerror("%s(%s): unhandled cache mode %u", m_host.shortname(), m_host.tag(), u32(m_core->cache_mode));
@@ -1293,7 +1293,7 @@ void dsp16_device_base::recompiler::compile_do(compiler_state &compiler, drcuml_
 	{
 		UML_MOV(block, mem(&m_core->cache_mode), cache::LOAD);
 		for (unsigned i = 0U; ni > i; ++i)
-			UML_STORE(block, &m_core->cache[i + 1], 0, description.cache_descriptions[i].opcode[0], SIZE_WORD, SCALE_x2);
+			UML_STORE(block, &m_core->loop_cache[i + 1], 0, description.cache_descriptions[i].opcode[0], SIZE_WORD, SCALE_x2);
 		UML_STORE(block, &m_core->cache_pcbase, 0, next_pc, SIZE_WORD, SCALE_x1);
 		uml::code_handle *const loop_entry(compile_do_loop(compiler, description.cache_descriptions).first);
 		UML_MOV(block, mem(&m_core->cache_limit), ni);
