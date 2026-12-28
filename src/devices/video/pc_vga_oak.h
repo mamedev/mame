@@ -38,6 +38,8 @@ protected:
 	virtual uint16_t offset() override;
 	virtual void recompute_params() override;
 
+	virtual bool get_interlace_mode() override { return BIT(m_oti_crt_overflow, 7); }
+
 	virtual void io_3bx_3dx_map(address_map &map) override ATTR_COLD;
 private:
 	virtual space_config_vector memory_space_config() const override;
@@ -60,6 +62,7 @@ private:
 	u8 m_scratchpad[8]{};
 	bool m_oak_gfx_mode = false;
 	bool m_oti_map_select = false;
+	u8 m_oti_crt_overflow = 0;
 	u8 m_oti_aperture_select = 0;
 	u32 m_oti_aperture_mask = 0x3ffff;
 	u8 m_pixel_mode = 0;
