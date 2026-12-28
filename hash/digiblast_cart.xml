@@ -14,7 +14,6 @@ license:CC0-1.0
     The following are known to exist but not dumped
 
     Crazy Mix 1
-    Gold Miner Joe
     Power Rangers SPD
     Teenage Mutant Ninja Turtles + 5 Atari Games
     Teenage Mutant Ninja Turtles 1
@@ -140,6 +139,18 @@ license:CC0-1.0
 			<feature name="slot" value="nand_16m" />
 			<dataarea name="rom" size="0x1080000">
 				<rom name="digiquad [g] (en).bin" size="0x1080000" crc="c57e4b7c" sha1="17aff879b64ebba5574a787cb78b763b04d7efea" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="gmjoe">
+		<description>Gold Miner Joe</description>
+		<year>200?</year>
+		<publisher>Nikko Entertainment B.V. / Grey Innovation</publisher>
+		<part name="cart" interface="digiblast_cart">
+			<feature name="slot" value="nand_16m" />
+			<dataarea name="rom" size="0x1080000">
+				<rom name="gold miner joe.bin" size="0x1080000" crc="67954a6d" sha1="a04dd835b435f0223dd42f1d9a4df94b47578482" />
 			</dataarea>
 		</part>
 	</software>
