@@ -84,6 +84,7 @@ private:
 
 	u32 m_agp_command;
 	u8 m_agp_control;
+	bool m_device_id_unlock;
 
 	int m_smiact;
 };

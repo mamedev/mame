@@ -19,6 +19,7 @@ DEFINE_DEVICE_TYPE(VT82C598MVP_HOST, vt82c598mvp_host_device, "vt82c598mvp_host"
 vt82c598mvp_host_device::vt82c598mvp_host_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
 	: pci_host_device(mconfig, type, tag, owner, clock)
 	, m_host_cpu(*this, finder_base::DUMMY_TAG)
+	, m_device_id_unlock(0)
 {
 }
 
@@ -76,6 +77,8 @@ void vt82c598mvp_host_device::device_start()
 	save_item(NAME(m_agp_command));
 	save_item(NAME(m_agp_control));
 
+	save_item(NAME(m_device_id_unlock));
+
 	save_item(NAME(m_smiact));
 }
 
@@ -85,6 +88,7 @@ void vt82c598mvp_host_device::device_reset()
 
 	command = 0x0006;
 	status = 0x0290;
+	m_device_id_unlock = 0;
 
 	m_cache_control_1 = m_cache_control_2 = m_noncache_control = m_system_perf_control = 0;
 	m_dram_type = 0;
@@ -388,6 +392,35 @@ void vt82c598mvp_host_device::config_map(address_map &map)
 		})
 	);
 	// 0xfc ~ 0xff <reserved>
+	// All BIOSes uses this as a device ID override
+	// downgrading itself as a set_ids(0x11060597 VP3 for some reason.
+	// TODO: bit 1 overrides AGP register $a7 in later iterations
+	map(0xfc, 0xff).lrw32(
+		NAME([this] (offs_t offset, u32 mem_mask) {
+			if (!machine().side_effects_disabled())
+				LOG("FCh: <reserved> read %08x\n", mem_mask);
+			return BIT(main_id, 0, 16) << 16 | m_device_id_unlock;
+		}),
+		NAME([this] (offs_t offset, u32 data, u32 mem_mask) {
+			if (ACCESSING_BITS_0_7)
+				m_device_id_unlock = BIT(data, 0);
+			if (m_device_id_unlock)
+			{
+				if (ACCESSING_BITS_16_23)
+				{
+					main_id &= 0xffff'ff00;
+					main_id |= data >> 16;
+				}
+
+				if (ACCESSING_BITS_24_31)
+				{
+					main_id &= 0xffff'00ff;
+					main_id |= data >> 16;
+				}
+			}
+			LOG("FCh: <reserved> write %08x & %08x\n", data, mem_mask);
+		})
+	);
 }
 
 void vt82c598mvp_host_device::aperture_map(address_map &map)
