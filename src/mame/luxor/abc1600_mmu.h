@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include "abc1600_fpu.h"
+
 #include "cpu/m68000/m68008.h"
 #include "machine/watchdog.h"
 
@@ -22,6 +24,7 @@ public:
 	abc1600_mmu_device(machine_config const &mconfig, char const *tag, device_t *owner, u32 clock = 0);
 
 	template <typename T> void set_cpu(T &&tag) { m_maincpu.set_tag(std::forward<T>(tag)); }
+	template <typename T> void set_fpu(T &&tag) { m_fpu.set_tag(std::forward<T>(tag)); }
 	template <typename... T> void set_pack_callback(T &&... args) { m_pack_cb.set(std::forward<T>(args)...); }
 	template <int N> auto in_tren_cb() { return m_read_tren[N].bind(); }
 	template <int N> auto out_tren_cb() { return m_write_tren[N].bind(); }
@@ -138,6 +141,7 @@ private:
 	std::unique_ptr<mmu> m_mmu;
 	address_space_config m_boot_config, m_program_config, m_cpu_space_config, m_s_program_config;
 	required_device<watchdog_timer_device> m_watchdog;
+	required_device<abc1600_fpu_slot_device> m_fpu;
 	memory_share_creator<u8> m_segment_ram;
 	memory_share_creator<u16> m_page_ram;
 

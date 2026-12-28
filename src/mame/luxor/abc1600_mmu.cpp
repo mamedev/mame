@@ -57,6 +57,9 @@ uint8_t abc1600_mmu_device::mac_r(offs_t offset)
 	case 0x0: return page_hi_r(offset);
 	case 0x1: return page_lo_r(offset);
 	case 0x3: return segment_r(offset);
+	case 0x4:
+	case 0x5:
+	case 0x6: return m_fpu->read(offset);
 	case 0x7: return cause_r();
 	default: return 0;
 	}
@@ -70,6 +73,8 @@ void abc1600_mmu_device::mac_w(offs_t offset, uint8_t data)
 	case 0x1: page_lo_w(offset, data); break;
 	case 0x3: segment_w(offset, data); break;
 	case 0x5: task_w(offset, data); break;
+	case 0x6:
+	case 0x7: m_fpu->write(offset, data); break;
 	default: break;
 	}
 }
@@ -87,6 +92,7 @@ abc1600_mmu_device::abc1600_mmu_device(machine_config const &mconfig, char const
 	m_cpu_space_config("cpu_space", ENDIANNESS_BIG, 8, 20),
 	m_s_program_config("mac", ENDIANNESS_BIG, 8, 20, 0, address_map_constructor(FUNC(abc1600_mmu_device::mac_map), this)),
 	m_watchdog(*this, "watchdog"),
+	m_fpu(*this, finder_base::DUMMY_TAG),
 	m_segment_ram(*this, "segment_ram", 0x400, ENDIANNESS_LITTLE),
 	m_page_ram(*this, "page_ram", 0x400*2, ENDIANNESS_LITTLE),
 	m_rstbut(false),
