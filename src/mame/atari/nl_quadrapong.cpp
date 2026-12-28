@@ -1,4 +1,4 @@
-// license:BSD-3-Clause
+// license:CC0-1.0
 // copyright-holders:Adam Bousley, Arosio Stefano
  /**********************************************************************
     Quadrapong (Atari, 1974)
