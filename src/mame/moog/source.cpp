@@ -10,7 +10,7 @@ The architecture of this synthesizer is typical of digitally-controlled analog
 synthesizers. The firmware is responsible for:
 * Scanning and reacting to membrane button presses. This is a typical key
   matrix setup (see buttons_latch_w(), buttons_a_r(), buttons_b_r()).
-* Detecting which key is pressed on the keyboard (see get_keyboard_v()).
+* Detecting which key is pressed on the keyboard (see keyboard_r()).
 * Setting Control Voltages (aka CVs). Detailed info in cv_w().
 * Configuring audio and modulation routing through 4016 switches. See
   output_latch_a_w(), output_latch_b_w().
@@ -35,17 +35,15 @@ interactive layout, and is intended as an educational tool.
 
 #include "emu.h"
 
-#include "nl_source.h"
-
 #include "cpu/z80/z80.h"
 #include "machine/7474.h"
-#include "machine/netlist.h"
 #include "machine/nvram.h"
 #include "machine/quadmouse.h"
 #include "machine/rescap.h"
 #include "machine/timer.h"
 #include "sound/va_eg.h"
 #include "sound/va_ops.h"
+#include "corefloat.h"
 
 #include "moog_source.lh"
 
@@ -57,6 +55,7 @@ interactive layout, and is intended as an educational tool.
 #define LOG_LFO                 (1U << 6)
 #define LOG_LFO_TIMER           (1U << 7)
 #define LOG_CONTOUR             (1U << 8)
+#define LOG_DAC                 (1U << 9)
 
 #define VERBOSE (LOG_GENERAL | LOG_CV)
 //#define LOG_OUTPUT_FUNC osd_printf_info
@@ -68,55 +67,375 @@ namespace {
 constexpr const char MAINCPU_TAG[] = "z80";
 constexpr const char NVRAM_TAG[] = "nvram";
 
+constexpr double VPLUS = 15.0;
+constexpr double VMINUS = -15.0;
+
+// Maps the port's current value to the specified range.
+// It is OK for `new_end` to be smaller than `new_start`.
+double map_port_range(ioport_port *port, double new_start, double new_end)
+{
+	return fmaprange<double>(
+		port->read(), port->field(1)->minval(), port->field(1)->maxval(), new_start, new_end);
+}
+
+// Returns the bottom and top (or left and right) resistance of a potentiometer.
+std::pair<double, double> pot_r(ioport_port *port, double r_max)
+{
+	const double bottom = map_port_range(port, 0.0, r_max);
+	return std::make_pair(bottom, r_max - bottom);
+}
+
+
+class moogsource_audio_device : public device_t
+{
+public:
+	enum contour_index
+	{
+		CONTOUR_FILTER = 0,
+		CONTOUR_LOUDNESS
+	};
+
+	moogsource_audio_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0) ATTR_COLD;
+
+	int loud_cntr_state() { return m_contour_comp[CONTOUR_LOUDNESS]->state(); }
+	int flt_cntr_state() { return m_contour_comp[CONTOUR_FILTER]->state(); }
+	int lfo_state() const { return m_lfo_state; }
+
+	void loud_cntr_rate_cv_w(double cv);
+	void loud_cntr_level_cv_w(double cv);
+	void flt_cntr_rate_cv_w(double cv);
+	void flt_cntr_level_cv_w(double cv);
+	void lfo_rate_cv_w(double cv);
+
+	DECLARE_INPUT_CHANGED_MEMBER(contour_trimmer_changed)  { update_contour(param); }
+	DECLARE_INPUT_CHANGED_MEMBER(lfo_trimmer_changed) { update_lfo(); }
+
+protected:
+	void device_add_mconfig(machine_config &config) override ATTR_COLD;
+	void device_start() override ATTR_COLD;
+	void device_reset() override ATTR_COLD;
+
+private:
+	static double rate_cv_to_cc(double rate_cv, ioport_port *range_trimmer, double r_cv);
+
+	void update_contour(int which);
+	void update_lfo();
+	TIMER_DEVICE_CALLBACK_MEMBER(lfo_timer_tick);
+
+	required_device_array<va_ota_eg_device, 2> m_contour;
+	required_device_array<va_comparator_device, 2> m_contour_comp;
+	required_ioport_array<2> m_contour_range;
+
+	required_device<timer_device> m_lfo_timer;
+	required_ioport m_lfo_range;
+	output_finder<> m_lfo_rate_led;
+
+	// control voltages
+	std::array<double, 2> m_contour_level_cv;
+	std::array<double, 2> m_contour_rate_cv;
+	double m_lfo_rate_cv;
+
+	bool m_lfo_state;  // Square output of the LFO. -14V (false) to 14V (true).
+
+	// Used for logging. Not needed in save state.
+	std::array<attotime, 2> m_contour_event_time;
+};
+
+}  // anonymous namespace
+
+DEFINE_DEVICE_TYPE(MOOGSOURCE_AUDIO, moogsource_audio_device, "moogsource_audio", "Moog Source audio stack")
+
+moogsource_audio_device::moogsource_audio_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
+	: device_t(mconfig, MOOGSOURCE_AUDIO, tag, owner, clock)
+	, m_contour(*this, "contour_%d", 0)
+	, m_contour_comp(*this, "contour_comp_%d", 0)
+	, m_contour_range(*this, ":trimmer_contour_range_%d", 0)
+	, m_lfo_timer(*this, "lfo_timer")
+	, m_lfo_range(*this, ":trimmer_lfo_range")
+	, m_lfo_rate_led(*this, "mod_rate_led")
+	, m_contour_level_cv({0.0, 0.0})
+	, m_contour_rate_cv({0.0, 0.0})
+	, m_lfo_rate_cv(0.0)
+	, m_lfo_state(false)
+	, m_contour_event_time({attotime::zero, attotime::zero})
+{
+}
+
+void moogsource_audio_device::device_add_mconfig(machine_config &config)
+{
+	constexpr va_comparator_device::comp_oc_hyst_config comp_config =
+	{
+		.v_minus    = 0,
+		.v_pullup   = 5,
+		.r_pullup   = RES_K(10),   // filter: R193, loudness: R190
+		.v_thresh   = 10,
+		.r_thresh   = RES_K(10),   // filter: R191, loudness: R189
+		.r_feedback = RES_M(4.7),  // filter: R192, loudness, R188
+	};
+
+	for (int i = 0; i < m_contour.size(); ++i)  // All components on board 2.
+	{
+		// Filter: U44, C57, loudness: U42, C56.
+		VA_OTA_EG(config, m_contour[i], va_ota_eg_device::ota_type::CA3080, CAP_U(0.047))
+			// Filter: R196, R197, loudness: R183, R184, all 1%
+			.configure_plus_divider(RES_K(18.2), RES_R(100))
+			// Filter: R195, R194, loudness: R187, R182, all 1%
+			.configure_minus_divider(RES_K(20), RES_R(100))
+			.add_route(0, m_contour_comp[i], 1.0);
+
+		// Threshold is ~9.984V, with a +-0.005V hysteresis.
+		VA_COMPARATOR(config, m_contour_comp[i]).configure(comp_config);
+	}
+
+	TIMER(config, m_lfo_timer).configure_generic(FUNC(moogsource_audio_device::lfo_timer_tick));
+}
+
+void moogsource_audio_device::device_start()
+{
+	save_item(NAME(m_contour_level_cv));
+	save_item(NAME(m_contour_rate_cv));
+	save_item(NAME(m_lfo_rate_cv));
+	save_item(NAME(m_lfo_state));
+}
+
+void moogsource_audio_device::device_reset()
+{
+	update_contour(CONTOUR_LOUDNESS);
+	update_contour(CONTOUR_FILTER);
+	update_lfo();
+}
+
+void moogsource_audio_device::loud_cntr_rate_cv_w(double cv)
+{
+	m_contour_rate_cv[CONTOUR_LOUDNESS] = cv;
+	update_contour(CONTOUR_LOUDNESS);
+}
+
+void moogsource_audio_device::loud_cntr_level_cv_w(double cv)
+{
+	m_contour_level_cv[CONTOUR_LOUDNESS] = cv;
+	update_contour(CONTOUR_LOUDNESS);
+}
+
+void moogsource_audio_device::flt_cntr_rate_cv_w(double cv)
+{
+	m_contour_rate_cv[CONTOUR_FILTER] = cv;
+	update_contour(CONTOUR_FILTER);
+}
+
+void moogsource_audio_device::flt_cntr_level_cv_w(double cv)
+{
+	m_contour_level_cv[CONTOUR_FILTER] = cv;
+	update_contour(CONTOUR_FILTER);
+}
+
+void moogsource_audio_device::lfo_rate_cv_w(double cv)
+{
+	m_lfo_rate_cv = cv;
+	update_lfo();
+}
+
+// Voltage-to-exponential-current converter for the contour generators, glide
+// generator and LFO. Converts the CV to the control current (Iabc) fed to the
+// corresponding OTAs.
+double moogsource_audio_device::rate_cv_to_cc(double rate_cv, ioport_port *range_trimmer, double r_cv)
+{
+	// Other than a single resistor (r_cv), the circuit and resistor values are
+	// identical for the 4 circuits. The component designations below refer to
+	// the filter contour generator on board 2.
+
+	//          CV                 Q35                        Q36
+	//          |      +15V --- |--NPN->|---+      GND --- |->PNP--| --- OTA Iabc
+	//          |                   |       |                  |
+	//  (r_cv) R199 -----+------+---+       +------------------+
+	//          |        |      |           |
+	//         R200     R202   R203        R204
+	//          |        |      |           |
+	// GND --- R201 --- -15V   GND        -15V
+	//        (range)
+
+	// The service manual suggests changes to the component values of the LFO
+	// circuit, which lowers its max frequency. These are not implemented for now.
+
+	// Compute Thevenin equivalents at the wiper of the "range" trimmer, looking
+	// towards said potentiometer.
+	const auto [r_range_left, r_range_right] = pot_r(range_trimmer, RES_K(100));  // R201
+	const double v_range = VMINUS * RES_VOLTAGE_DIVIDER(r_range_right, r_range_left);
+	const double r_range = RES_2_PARALLEL(r_range_right, r_range_left);
+
+	// Compute voltage at the base of Q35 (2N3904), if there was no current
+	// flowing through the base.
+	constexpr double G202 = 1.0 / RES_M(1.0);  // R202
+	constexpr double G203 = 1.0 / RES_K(1);  // R203 (1%)
+	const double gcv = 1.0 / r_cv;  // R199 (1%)
+	const double g200 = 1.0 / (r_range + RES_K(470));  // R200
+	const double vin = (gcv * rate_cv + g200 * v_range + G202 * VMINUS) / (gcv + g200 + G202 + G203);
+
+	// Compute approximate voltage at the emitter of Q35, correcting the "no
+	// base current" assumption above. The constants below were obtained from a
+	// simulation at rate_CV = 5V. They only change minimally across the CV
+	// range (0-10V).
+	constexpr double V_IN_DROP = 1.397E-3;  // Voltage drop due to base current.
+	constexpr double VBE1 = 604.865E-3;  // Base-emitter voltage drop.
+	const double ve1 = vin - V_IN_DROP - VBE1;
+
+	// Compute approximate current at the collector of Q36 (2N3906).
+	//
+	// This part of the circuit (the exponential converter) is very sensitive to
+	// the transistor's parameters (e.g. Is). Netlist and falstad simulations
+	// (using the default SPICE model for the 2N3906) cannot be calibrated to
+	// produce the rates in the service manual. The approximation below uses a
+	// typical Is value, which also seems closer to what can be inferred from
+	// datasheets. This calculation won't be "exact", but it allows proper
+	// calibration and it matches the LFO frequency in the service manual (
+	// advertised: 0.25 - 325 Hz, achieved: 0.18 - 372 Hz).
+	constexpr double VT = 25.7E-3;
+	constexpr double IS = 1E-14;
+	return IS * exp(-ve1 / VT);  // Vb2 = Ve1. Veb2 = 0 - Vb2 = -Ve1.
+}
+
+void moogsource_audio_device::update_contour(int which)
+{
+	// Each of the voltage-controlled envelope generators (called "contours" on
+	// the schematic) are based on a CA3080 OTA configured as a current-controlled
+	// resistor. This configuration is explained in the first 10 minutes of
+	// https://www.youtube.com/watch?v=pTHHzFsa4Ss
+
+	// The OTA (dis)charges a capacitor to the level set by the firmware.
+	// Charge rate is controlled by the Iabc current into the OTA, which is
+	// also controlled by the firmware (see cv_w()).
+
+	constexpr double R_CV = RES_K(43.2);  // Filter: R199 (1%), Loudness: R177 (1%).
+	const double rate_cv = m_contour_rate_cv[which];
+	const double rate_cc = rate_cv_to_cc(rate_cv, m_contour_range[which], R_CV);
+	m_contour[which]->set_iabc(rate_cc);
+
+	const double level_cv = m_contour_level_cv[which];
+	m_contour[which]->set_target_v(level_cv);
+
+	if (VERBOSE & LOG_CONTOUR)
+	{
+		// Measuring time between contour state changes. Needed for calibrating
+		// the contour generator trimmers: Attack should last 8 seconds when set
+		// to max.
+		const attotime now = machine().time();
+		const double interval = (now - m_contour_event_time[which]).as_double();
+		m_contour_event_time[which] = now;
+		LOGMASKED(LOG_CONTOUR, "%s EG update - Level CV: %f, Rate CV: %f, CC: %e, Interval: %f sec.\n",
+				  (which ? "Loudness" : "Filter"), level_cv, rate_cv, rate_cc, interval);
+	}
+}
+
+void moogsource_audio_device::update_lfo()
+{
+	// The LFO ("MOD OSC" in the schematic) is a triangle core oscillator based
+	// on a CA3080 OTA (U49). The OTA's Iabc is determined by a voltage-to-exponential-current
+	// converter, whose voltage is set by the firmware.
+	// The OTA is configured to (dis)charges the capacitor (C58) with a constant
+	// current, resulting in a triangle wave (-/+ ~1.5V). The oscillator also
+	// produces a square wave (-/+ ~14V) as part of its operation.
+
+	// All components on board 2.
+	constexpr double R219 = RES_K(100);
+	constexpr double R220 = RES_K(12);
+	constexpr double C58 = CAP_U(0.33);
+
+	// Approximate max magnitude of opamp output, according to schematic (supply voltage is 15V).
+	constexpr double V_PEAK_SQUARE = 14.0;
+	constexpr double V_PEAK_TRIANGLE = V_PEAK_SQUARE * RES_VOLTAGE_DIVIDER(R219, R220);  // ~1.5V
+
+	// The differential input at the OTA will be +/- V_PEAK_TRIANGLE. This is well
+	// beyond the "linear" range (-/+ ~10-20mV), so the output current will be
+	// saturated to (almost) +/- Iabc.
+	const double i_out = rate_cv_to_cc(m_lfo_rate_cv, m_lfo_range, RES_K(49.9));  // R221 (1%)
+
+	// Time it takes to charge the capacitor from -V_PEAK_TRIANGLE to +V_PEAK_TRIANGLE
+	// with a constant current. This is the half-period of the LFO, which is the
+	// timeout needed for the timer.
+	const double t_half = 2.0 * V_PEAK_TRIANGLE * C58 / i_out;
+
+	// Continue from the current position in the cycle.
+	const double t_remaining = t_half * m_lfo_timer->remaining().as_double() / m_lfo_timer->period().as_double();
+
+	if (i_out > 0)
+		m_lfo_timer->adjust(attotime::from_double(t_remaining), 0, attotime::from_double(t_half));
+	else
+		m_lfo_timer->reset();
+
+	LOGMASKED(LOG_LFO, "LFO frequency updated - CV: %f, Icharge: %e, t_remaining: %f, t_half: %f, f: %f\n",
+			  m_lfo_rate_cv, i_out, t_remaining, t_half, 1.0F / (2.0F * t_half));
+}
+
+TIMER_DEVICE_CALLBACK_MEMBER(moogsource_audio_device::lfo_timer_tick)
+{
+	m_lfo_state = !m_lfo_state;
+	m_lfo_rate_led = !m_lfo_state;  // LED (LED 3, board 5) is active low.
+	LOGMASKED(LOG_LFO_TIMER, "LFO Timer ticked: %d\n", m_lfo_state);
+}
+
+
+namespace {
+
+constexpr const char AUDIO_TAG[] = "moogsource_audio";
+
 class source_state : public driver_device
 {
 public:
 	static constexpr feature_type unemulated_features() { return feature::TAPE; }
 
-	source_state(const machine_config &mconfig, device_type type, const char *tag) ATTR_COLD
-		: driver_device(mconfig, type, tag)
-		, m_maincpu(*this, MAINCPU_TAG)
-		, m_encoder(*this, "encoder")
-		, m_enc_ff_top(*this, "encoder_flipflop_top")
-		, m_enc_ff_bottom(*this, "encoder_flipflop_bottom")
-		, m_enc_ff_irq(*this, "encoder_flipflop_irq")
-		, m_contour(*this, "contour_%d", 0)
-		, m_contour_comp(*this, "contour_comp_%d", 0)
-		, m_contour_rate(*this, "source_nl:cntr_rate_%d", 0)
-		, m_contour_range(*this, "contour_range_%d",0)
-		, m_lfo_timer(*this, "lfo_timer")
-		, m_lfo_rate(*this, "source_nl:lfo_rate")
-		, m_lfo_range(*this, "lfo_range")
-		, m_octave_io(*this, "octave_buttons")
-		, m_button_a_io(*this, "button_group_a_%d", 0U)
-		, m_button_b_io(*this, "button_group_b_%d", 0U)
-		, m_keyboard_io(*this, "keyboard_oct_%d", 1U)
-		, m_trigger_io(*this, "trigger_in")
-		, m_octave_led(*this, "octave_led_%d", 0U)
-		, m_lfo_rate_led(*this, "mod_rate_led")
-		, m_program_display(*this, "program_digit_%d", 0U)
-		, m_edit_display(*this, "edit_digit_%d", 0U)
-		, m_edit_led(*this, "edit_led")
-		, m_kb_track(*this, "kb_track")
-		, m_osc_waveform(*this, "osc_%d_waveform", 1U)
-		, m_sync(*this, "sync")
-		, m_lfo_to_filter(*this, "lfo_to_filter")
-		, m_lfo_to_osc(*this, "lfo_to_osc")
-		, m_lfo_shape(*this, "lfo_shape")
-		, m_trigger_out(*this, "trigger_out")
-		, m_cv(int(CV::SIZE), 0)
-	{
-	}
+	source_state(const machine_config &mconfig, device_type type, const char *tag) ATTR_COLD;
 
 	void source(machine_config &config) ATTR_COLD;
 
+	DECLARE_INPUT_CHANGED_MEMBER(key_state_changed);
 	DECLARE_INPUT_CHANGED_MEMBER(octave_button_pressed);
+	DECLARE_INPUT_CHANGED_MEMBER(dac_trimmer_changed) { update_dac_calibration(); }
 
 protected:
 	void machine_start() override ATTR_COLD;
 	void machine_reset() override ATTR_COLD;
 
 private:
+	// All MUXes are CD4051B.
+	// Component designations refer to board 2 (synthesizer board).
+	// The enum names match the CV labels in the schematic.
+	enum cv_index
+	{
+		// U2
+		CV_CUTOFF_COARSE = 0,  // "C.O. (COARSE)" in the schematic.
+		CV_AUTO_TUNE_2,
+		CV_INT_COARSE,
+		CV_CUTOFF_FINE,  // "C.O. (FINE)" in the schematic.
+		CV_PW_1,
+		CV_PW_2,
+		CV_INT_FINE,
+		CV_OCT_2,
+
+		// U4
+		CV_FLT_CNTR_LEVEL,
+		CV_OCT_1,
+		CV_GLIDE,
+		CV_LOUD_CNTR_LEVEL,
+		CV_OSC_2,
+		CV_NOISE,
+		CV_UNUSED,  // Sampled in (C22, U10A), but not used.
+		CV_OSC_1,
+
+		// U5
+		CV_EMPH,  // Emphasis (aka resonance).
+		CV_NOT_CONNECTED,  // U5, Y1 (pin 14) is not connected.
+		CV_AMT,  // Filter contour amount.
+		CV_RATE,  // Modulation (LFO) rate.
+		CV_KYBD_APPROX,
+		CV_KYBD_CV,
+		CV_FLT_CNTR_RATE,
+		CV_LOUD_CNTR_RATE,
+
+		CV_COUNT
+	};
+
+	static double rate_cv_to_cc(double rate_cv, ioport_port *range_trimmer, double r_cv);
+
 	void update_octave_leds();
 
 	void enc_ph2_changed(int state);
@@ -128,40 +447,32 @@ private:
 	void buttons_latch_w(u8 data);
 	void program_latch_w(u8 data);
 	void cassette_w(u8 data);
+
 	void cv_w(offs_t offset, u8 data);
 
-	float get_keyboard_v() const;
 	u8 keyboard_r();
 	u8 buttons_r(const required_ioport_array<6> &button_io, const char *name) const;
 	u8 buttons_a_r();
 	u8 buttons_b_r();
 	u8 encoder_r();
 
-	template<int Which> NETDEV_ANALOG_CALLBACK_MEMBER(contour_cv_changed);
-	template<int Which> TIMER_CALLBACK_MEMBER(update_contour);
-
-	NETDEV_ANALOG_CALLBACK_MEMBER(lfo_cv_changed);
-	TIMER_CALLBACK_MEMBER(update_lfo_timer);
-	TIMER_DEVICE_CALLBACK_MEMBER(lfo_timer_tick);
+	double dac_vout(u8 data) const;
+	void update_dac_calibration();
 
 	void memory_map(address_map &map) ATTR_COLD;
 	void io_map(address_map &map) ATTR_COLD;
 
 	required_device<z80_device> m_maincpu;
+	required_device<moogsource_audio_device> m_audio;
 
 	required_device<quadencoder_device> m_encoder;  // Board 6
 	required_device<ttl7474_device> m_enc_ff_top;  // Board 3 U20A (CD4013B)
 	required_device<ttl7474_device> m_enc_ff_bottom;  // Board 3 U20B (CD4013B)
 	required_device<ttl7474_device> m_enc_ff_irq;  // Board 3 U15A (74LS74)
 
-	required_device_array<va_ota_eg_device, 2> m_contour;
-	required_device_array<va_comparator_device, 2> m_contour_comp;
-	required_device_array<netlist_mame_analog_input_device, 2> m_contour_rate;
-	required_ioport_array<2> m_contour_range;
-
-	required_device<timer_device> m_lfo_timer;
-	required_device<netlist_mame_analog_input_device> m_lfo_rate;
-	required_ioport m_lfo_range;
+	required_ioport m_10v_adj;
+	required_ioport m_dac_zero;
+	required_ioport m_dac_full_scale;
 
 	required_ioport m_octave_io;
 	required_ioport_array<6> m_button_a_io;
@@ -170,7 +481,6 @@ private:
 	required_ioport m_trigger_io;
 
 	output_finder<2> m_octave_led;
-	output_finder<> m_lfo_rate_led;
 	output_finder<2> m_program_display;
 	output_finder<2> m_edit_display;
 	output_finder<> m_edit_led;
@@ -182,68 +492,58 @@ private:
 	output_finder<> m_lfo_shape;
 	output_finder<> m_trigger_out;
 
-	bool m_octave_hi = true;  // `true` due to internal pullups of 74LS367 and 7404.
-	u8 m_button_row_latch = 0xff;
-	bool m_lfo_state = false;  // Square output of the LFO. -14V (false) to 14V (true).
+	// DAC calibration.
+	double m_dac_i_refp;
+	double m_dac_i_bias;
 
-	float m_lfo_cc = 0;  // Control current into the LFO OTA.
-	std::array<float, 2> m_contour_cc = { 0, 0 };  // Control currents into the EG OTAs.
-	std::vector<float> m_cv;
+	bool m_octave_hi;
+	u8 m_button_row_latch;
+	double m_kbd_v;  // Voltage produced by the keyboard circuit.
+	std::array<double, CV_COUNT> m_cv;
 
-	enum contour_type
-	{
-		FILTER_CONTOUR = 0,
-		LOUDNESS_CONTOUR
-	};
-
-	// All MUXes are CD4051B.
-	// Component designations refer to board 2 (synthesizer board).
-	// The enum names match the CV labels in the schematic, but some
-	// abbreviations are expanded.
-	enum class CV : int
-	{
-		// U2
-		CUTOFF_COARSE = 0,
-		AUTO_TUNE_2,
-		INT_COARSE,
-		CUTOFF_FINE,
-		PW_1,
-		PW_2,
-		INT_FINE,
-		OCT_2,
-
-		// U4
-		FILTER_CONTOUR_LEVEL,
-		OCT_1,
-		GLIDE,
-		LOUDNESS_CONTOUR_LEVEL,
-		OSC_2,
-		NOISE,
-		UNUSED,  // Sampled in (C22, U10A), but not used.
-		OSC_1,
-
-		// U5
-		EMPHASIS,
-		NOT_CONNECTED,  // U5, Y1 (pin 14) is not connected.
-		AMT,  // Filter contout amount.
-		MOD_RATE,  // Modulation (LFO) rate.
-		KEYBOARD_APPROX,
-		KEYBOARD_CV,
-		FILTER_CONTOUR_RATE,
-		LOUDNESS_CONTOUR_RATE,
-
-		SIZE
-	};
-
-	static inline constexpr float VMINUS = -15;  // In Volts.
-	static inline constexpr float MAX_CV = 10;  // In Volts.
-	static inline constexpr float CA3080_VABC = VMINUS + 0.7;  // 1 diode drop above -15.
 	static inline constexpr u8 PATTERNS_7447[16] =
 	{
 		0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7c, 0x07,
 		0x7f, 0x67, 0x58, 0x4c, 0x62, 0x69, 0x78, 0x00,
 	};
 };
+
+source_state::source_state(const machine_config &mconfig, device_type type, const char *tag)
+	: driver_device(mconfig, type, tag)
+	, m_maincpu(*this, MAINCPU_TAG)
+	, m_audio(*this, AUDIO_TAG)
+	, m_encoder(*this, "encoder")
+	, m_enc_ff_top(*this, "encoder_flipflop_top")
+	, m_enc_ff_bottom(*this, "encoder_flipflop_bottom")
+	, m_enc_ff_irq(*this, "encoder_flipflop_irq")
+	, m_10v_adj(*this, "trimmer_10v_adj")
+	, m_dac_zero(*this, "trimmer_dac_zero")
+	, m_dac_full_scale(*this, "trimmer_dac_full_scale")
+	, m_octave_io(*this, "octave_buttons")
+	, m_button_a_io(*this, "button_group_a_%d", 0U)
+	, m_button_b_io(*this, "button_group_b_%d", 0U)
+	, m_keyboard_io(*this, "keyboard_oct_%d", 1U)
+	, m_trigger_io(*this, "trigger_in")
+	, m_octave_led(*this, "octave_led_%d", 0U)
+	, m_program_display(*this, "program_digit_%d", 0U)
+	, m_edit_display(*this, "edit_digit_%d", 0U)
+	, m_edit_led(*this, "edit_led")
+	, m_kb_track(*this, "kb_track")
+	, m_osc_waveform(*this, "osc_%d_waveform", 1U)
+	, m_sync(*this, "sync")
+	, m_lfo_to_filter(*this, "lfo_to_filter")
+	, m_lfo_to_osc(*this, "lfo_to_osc")
+	, m_lfo_shape(*this, "lfo_shape")
+	, m_trigger_out(*this, "trigger_out")
+	, m_dac_i_refp(0.0)
+	, m_dac_i_bias(0.0)
+	, m_octave_hi(false)
+	, m_button_row_latch(0xff)
+	, m_kbd_v(0.0)
+	, m_cv()
+{
+	std::fill(m_cv.begin(), m_cv.end(), 0.0);
+}
 
 void source_state::update_octave_leds()
 {
@@ -319,7 +619,7 @@ void source_state::output_latch_a_w(u8 data)
 	// 0 - Sawtooth (U32A closed, U32B open, U32C closed, U32D closed).
 	// 1 - Triangle (U32A closed, U32B closed, U32D open, U32C open).
 	// 2 - Square/pulse (U32A open, U32B closed, U32C open, U32D closed).
-	// 3 - Mix of Triange and Square/Pulse (probably unused)
+	// 3 - Mix of Triangle and Square/Pulse (probably unused)
 	//     (U32A open, U32B closed, U32C open, U32D open).
 	m_osc_waveform[1] = (data >> 2) & 0x03;
 
@@ -358,7 +658,7 @@ void source_state::output_latch_b_w(u8 data)
 	m_lfo_to_osc = BIT(data, 4) ? 0 : 1;
 
 	// D5 -> S22-2 (level shifted & inverted to -5-5V through 4007B and R214)
-	//       0 - Triange (U46C on, U46B on, turns off U46D). -1.5V - 1.5V.
+	//       0 - Triangle (U46C on, U46B on, turns off U46D). -1.5V - 1.5V.
 	//       1 - Square (U46C off, U46B off, U46D on/off controlled by square
 	//           wave. Translates -14V - 14V wave to 0-5V.
 	m_lfo_shape = BIT(data, 5);
@@ -411,6 +711,16 @@ void source_state::cassette_w(u8 data)
 
 void source_state::cv_w(offs_t offset, u8 data)
 {
+	constexpr const char *CV_NAMES[CV_COUNT] =
+	{
+		"CUTOFF_COARSE", "AUTO_TUNE_2", "INT_COARSE", "CUTOFF_FINE",
+		"PW_1", "PW_2", "INT_FINE", "OCT_2",
+		"FLT_CNTR_LEVEL", "OCT_1", "GLIDE", "LOUD_CNTRL_LEVEL",
+		"OSC_2", "NOISE", "UNUSED", "OSC_1",
+		"EMPH", "NOT_CONNECTED", "AMT", "RATE",
+		"KYBD_APPROX", "KYBD_CV", "FLT_CNTR_RATE", "LOUD_CNTR_RATE",
+	};
+
 	// CVs are generated by writing to an AM6012 12-bit DAC, but only 8 bits are
 	// used: the 8 MSBs are connected to the data bus, and the 4 LSBs are
 	// grounded. The DAC is mapped to the Z80's port IO space.
@@ -438,92 +748,27 @@ void source_state::cv_w(offs_t offset, u8 data)
 	// Z80 A3,A4 select which MUX to enable via decoder 74LS155.
 	// The fourth output of the decoder is not connected. There are 3 muxes.
 
-	if (offset >= offs_t(CV::SIZE))
+	if (offset >= CV_COUNT)
 		return;
 
-	const float cv = MAX_CV * data / 255.0F;
+	const double cv = dac_vout(data);
 	if (cv == m_cv[offset])
 		return;
 	m_cv[offset] = cv;
 
+	if (offset == CV_KYBD_APPROX)
+		LOGMASKED(LOG_CV_KEYBOARD_APPROX, "CV %2d (%16s): 0x%02x, %f\n", offset, CV_NAMES[offset], data, cv);
+	else
+		LOGMASKED(LOG_CV, "CV %2d (%16s): 0x%02x, %f\n", offset, CV_NAMES[offset], data, cv);
+
 	switch (offset)
 	{
-		case offs_t(CV::MOD_RATE):
-			m_lfo_rate->write(cv);
-			break;
-		case offs_t(CV::LOUDNESS_CONTOUR_RATE):
-			m_contour_rate[LOUDNESS_CONTOUR]->write(cv);
-			break;
-		case offs_t(CV::LOUDNESS_CONTOUR_LEVEL):
-			machine().scheduler().synchronize(timer_expired_delegate(FUNC(source_state::update_contour<LOUDNESS_CONTOUR>), this));
-			break;
-		case offs_t(CV::FILTER_CONTOUR_RATE):
-			m_contour_rate[FILTER_CONTOUR]->write(cv);
-			break;
-		case offs_t(CV::FILTER_CONTOUR_LEVEL):
-			machine().scheduler().synchronize(timer_expired_delegate(FUNC(source_state::update_contour<FILTER_CONTOUR>), this));
-			break;
+		case CV_LOUD_CNTR_RATE:  m_audio->loud_cntr_rate_cv_w(cv); break;
+		case CV_LOUD_CNTR_LEVEL: m_audio->loud_cntr_level_cv_w(cv); break;
+		case CV_FLT_CNTR_RATE:   m_audio->flt_cntr_rate_cv_w(cv); break;
+		case CV_FLT_CNTR_LEVEL:  m_audio->flt_cntr_level_cv_w(cv); break;
+		case CV_RATE:            m_audio->lfo_rate_cv_w(cv); break;
 	}
-
-	if (offset == offs_t(CV::KEYBOARD_APPROX))
-		LOGMASKED(LOG_CV_KEYBOARD_APPROX, "CV %d: 0x%02x, %f\n", offset, data, cv);
-	else
-		LOGMASKED(LOG_CV, "CV %d: 0x%02x, %f\n", offset, data, cv);
-}
-
-float source_state::get_keyboard_v() const
-{
-	// *** Detect which key is pressed.
-
-	constexpr int OCTAVES = 4;
-	constexpr int KEYS_PER_OCTAVE = 12;
-	constexpr int KEYS = 3 * KEYS_PER_OCTAVE + 1;
-	constexpr int OCTAVE_KEYS[4] =
-	{
-		KEYS_PER_OCTAVE, KEYS_PER_OCTAVE, KEYS_PER_OCTAVE, 1
-	};
-
-	// The circuit is structure such that the lowest note has priority.
-	// Scan from lowest, and exit the loop once a pressed key is found.
-	int pressed_key = -1;
-	for (int octave = 0; octave < OCTAVES; ++octave)
-	{
-		const u32 keys = m_keyboard_io[octave]->read();
-		for (int key = 0; key < OCTAVE_KEYS[octave]; ++key)
-		{
-			if (BIT(keys, key))
-			{
-				pressed_key = octave * KEYS_PER_OCTAVE + key;
-				break;
-			}
-		}
-		if (pressed_key >= 0)
-			break;
-	}
-
-	// *** Convert pressed key to a voltage.
-
-	constexpr float KEYBOARD_VREF = 8.24F;  // From schematic.
-	constexpr float RKEY = RES_R(100);
-	constexpr float R74 = RES_R(150);
-	constexpr float R76 = RES_K(220);
-	constexpr float R77 = RES_K(2.2);
-
-	float kb_voltage = 0;
-	if (pressed_key >= 0)
-	{
-		// Pressing a key forms a voltage devider consisting of the lower and
-		// upper resistances as shown below. The resulting voltage is further
-		// reduced by another voltage divider (R77-R76) before being fed to
-		// comparator U31A.
-		const float lower_r = R74 + pressed_key * RKEY;
-		const float upper_r = (KEYS - pressed_key - 1) * RKEY;
-		const float v = KEYBOARD_VREF * RES_VOLTAGE_DIVIDER(upper_r, lower_r);
-		kb_voltage = v * RES_VOLTAGE_DIVIDER(R77, R76);
-		LOGMASKED(LOG_KEYBOARD, "Key %d - %f - %f\n", pressed_key, v,
-				  kb_voltage);
-	}
-	return kb_voltage;
 }
 
 u8 source_state::keyboard_r()
@@ -533,20 +778,19 @@ u8 source_state::keyboard_r()
 
 	// D0 <- U32, KEYBD.
 	// Output of comparator U31A. Compares the "KYBD APPROX" CV with the voltage
-	// generated by the keyboad (see get_keyboard_r()). This bit is used by a
+	// generated by the keyboard (see key_state_changed()). This bit is used by a
 	// successive approximation algorithm to detect the keyboard voltage. The
 	// firmware does a binary search by checking the result of the comparison
 	// and updating the "KYBD APPROX" CV accordingly.
-	// TODO: Compute keyboard voltage in an input callback.
-	const u8 d0 = (get_keyboard_v() >= m_cv[int(CV::KEYBOARD_APPROX)]) ? 1 : 0;
+	const u8 d0 = (m_kbd_v >= m_cv[CV_KYBD_APPROX]) ? 1 : 0;
 
 	// D1 - Filter contour peak reached (active low).
 	// D1 <- U32, FILT CNTR <- S22-11 <- Comparator (U41B, LM393).
-	const u8 d1 = m_contour_comp[FILTER_CONTOUR]->state() ? 1 : 0;
+	const u8 d1 = m_audio->flt_cntr_state();
 
 	// D2 - Loudness contour peak reached (active low).
 	// D2 <- U32, LOUD CNTR <- S22-10 <- Comparator (U41A, LM393).
-	const u8 d2 = m_contour_comp[LOUDNESS_CONTOUR]->state() ? 1 : 0;
+	const u8 d2 = m_audio->loud_cntr_state();
 
 	// D3: Octave. <- U32, OCT (P34-2 (octave 0 button) and P34-1 (octave +1
 	//                button) via U2B and U2C).
@@ -560,7 +804,7 @@ u8 source_state::keyboard_r()
 	// inverted and level-shifted by Q5, R85, R86. The emitter of Q4 (signal
 	// name "MOD") is connected to U32's D5, and to the cathode of the "MOD
 	// RATE" LED (connection P34-5).
-	const u8 d5 = m_lfo_state ? 0 : 1;
+	const u8 d5 = m_audio->lfo_state() ? 0 : 1;
 
 	// D6 <- J2-5, S-TRIG IN, through U18C, pulled up by R23 and protected by
 	//       R22.
@@ -573,8 +817,7 @@ u8 source_state::keyboard_r()
 		   (d3 << 3) | (d2 << 2) | (d1 << 1) | d0;
 }
 
-u8 source_state::buttons_r(
-	const required_ioport_array<6> &button_io, const char *name) const
+u8 source_state::buttons_r(const required_ioport_array<6> &button_io, const char *name) const
 {
 	// Button presses are active low, but the result is inverted by a CD4502.
 	// So they look active high to the firmware.
@@ -629,116 +872,47 @@ u8 source_state::encoder_r()
 	return incr ? 1 : 0;
 }
 
-template<int Which> NETDEV_ANALOG_CALLBACK_MEMBER(source_state::contour_cv_changed)
+double source_state::dac_vout(u8 data) const
 {
-	// The control current (Iabc) into each envelope generator ("contour") CA3080
-	// is determined by a voltage-to-exponential-current converter (see relevant
-	// netlist).
+	// The DAC (12 bits, AM6012, U29, board 3) uses the "unipolar in straight
+	// binary" configuration from the datasheet.
 
-	// This callback is invoked by the netlist simulation when the control current
-	// changes. This happens when the firmware sets a new (dis)charge rate, or if
-	// the "range" trimmer is adjusted.
+	// The 8 MSBits of the DAC are connected to the data bus and the 4 LSBits
+	// are connected to GND.
+	const double dac_input = double(u16(data) << 4);
 
-	static_assert(Which == FILTER_CONTOUR || Which == LOUDNESS_CONTOUR);
-	constexpr const char *CONTOUR_NAME = (Which == FILTER_CONTOUR) ? "Filter" : "Loudness";
-	constexpr int RATE_CV_INDEX =
-		(Which == FILTER_CONTOUR) ? int(CV::FILTER_CONTOUR_RATE) : int(CV::LOUDNESS_CONTOUR_RATE);
+	// Formula from the datasheet. Negative because current is flowing into the DAC.
+	const double i_out = -(dac_input / 4096.0) * 4.0 * m_dac_i_refp;
 
-	// The netlist outputs a voltage. Convert it to a current.
-	m_contour_cc[Which] = (data - CA3080_VABC) / RES_K(10);  // R198 for filter, R186 for loudness.
-	machine().scheduler().synchronize(timer_expired_delegate(FUNC(source_state::update_contour<Which>), this));
-
-	LOGMASKED(LOG_CONTOUR, "%s contour CC: %f uA, rate CV: %f, range trimmer: %d\n",
-			  CONTOUR_NAME, m_contour_cc[Which] * 1e6F, m_cv[RATE_CV_INDEX], m_contour_range[Which]->read());
+	// An inverting current-to-voltage converter (U2A (LM383) and R1 (1%) on
+	// board 2) generates the voltage routed to the CV sample & holds.
+	return (i_out + m_dac_i_bias) * -RES_K(3.01);
 }
 
-// Must be called with machine().scheduler().synchronize(...), to ensure the EG
-// updates use the global time.
-template<int Which> TIMER_CALLBACK_MEMBER(source_state::update_contour)
+void source_state::update_dac_calibration()
 {
-	// Each of the voltage-controlled envelope generators (called "contours" on
-	// the schematic) are based on a CA3080 OTA configured as a current-controlled
-	// resistor. This configuration is explained in the first 10 minutes of
-	// https://www.youtube.com/watch?v=pTHHzFsa4Ss
+	// Compute +10V reference.
+	const auto [r_adj_bottom, r_adj_top] = pot_r(m_10v_adj, RES_K(10));  // R12 board 2
+	const double v10 = VPLUS * RES_VOLTAGE_DIVIDER(RES_K(47.5) + r_adj_top, r_adj_bottom + RES_K(100));  // R11 (1%), R13 (1%), board 2
 
-	// The OTA (dis)charges a capacitor to the level set by the firmware.
-	// Charge rate is controlled by the Iabc current into the OTA, which is
-	// also contrlled by the firmware (see contour_cv_changed()).
+	// Compute REF-, voltage at U29 pin 15.
+	const auto [r_fs_bottom, r_fs_top] = pot_r(m_dac_full_scale, RES_K(10));  // R62 board 3
+	const double v_refm = v10 * RES_VOLTAGE_DIVIDER(RES_K(75) + r_fs_top, r_fs_bottom);  // R61 (1%)
 
-	static_assert(Which == FILTER_CONTOUR || Which == LOUDNESS_CONTOUR);
-	constexpr const char *CONTOUR_NAME = (Which == FILTER_CONTOUR) ? "Filter" : "Loudness";
-	constexpr int LEVEL_CV_INDEX =
-		(Which == FILTER_CONTOUR) ? int(CV::FILTER_CONTOUR_LEVEL) : int(CV::LOUDNESS_CONTOUR_LEVEL);
+	// Compute REF+, current at U29 pin 14.
+	m_dac_i_refp = (v10 - v_refm) / RES_K(11.5);  // R58 (1%)
 
-	if (m_contour_cc[Which] <= 0)
-	{
-		// The netlist solver might transiently send negative values.
-		LOG("%s EG received a non-positive control current. Skipping update.\n", CONTOUR_NAME);
-		return;
-	}
+	// Compute Iout bias, the current that gets added to the DAC's Iout.
+	const auto [r_zero_bottom, r_zero_top] = pot_r(m_dac_zero, RES_K(100));  // R60 board 3.
+	const double v_w = (VPLUS - VMINUS) * RES_VOLTAGE_DIVIDER(r_zero_top, r_zero_bottom) + VMINUS;
+	const double r_w = RES_2_PARALLEL(r_zero_top, r_zero_bottom);
+	m_dac_i_bias = v_w / (r_w + RES_M(4.7));  // R59
 
-	m_contour[Which]->set_iabc(m_contour_cc[Which]);
-	m_contour[Which]->set_target_v(m_cv[LEVEL_CV_INDEX]);
-
-	LOGMASKED(LOG_CONTOUR, "%s EG update - Level CV: %f, Rate CC: %f\n",
-			  CONTOUR_NAME, m_cv[LEVEL_CV_INDEX], m_contour_cc[Which]);
-}
-
-NETDEV_ANALOG_CALLBACK_MEMBER(source_state::lfo_cv_changed)
-{
-	// The calculation of the LFO control current is very similar to that of the
-	// EGs. See contour_cv_changed().
-	m_lfo_cc = (data - CA3080_VABC) / RES_K(10);  // R227
-	machine().scheduler().synchronize(timer_expired_delegate(FUNC(source_state::update_lfo_timer), this));
-	LOGMASKED(LOG_LFO, "LFO CC: %f uA, rate CV: %f, range trimmer: %d\n",
-			  m_lfo_cc * 1e6F, m_cv[int(CV::MOD_RATE)], m_lfo_range->read());
-}
-
-TIMER_CALLBACK_MEMBER(source_state::update_lfo_timer)
-{
-	// The LFO ("MOD OSC" in the schematic) is a triangle core oscillator based
-	// on a CA3080 OTA (U49). The OTA's Iabc is determined by a voltage-to-exponential-current
-	// converter, whose voltage is set by the firmware.
-	// The OTA is configured to (dis)charges the capacitor (C58) with a constant
-	// current, resulting in a triangle wave (-/+ ~1.5V). The oscillator also
-	// produces a square wave (-/+ ~14V) as part of its operation.
-
-	// All components on board 2.
-	constexpr float R219 = RES_K(100);
-	constexpr float R220 = RES_K(12);
-	constexpr float C58 = CAP_U(0.33);
-
-	// Approximate max magnitude of opamp output, according to schematic (supply voltage is 15V).
-	constexpr float V_PEAK_SQUARE = 14;
-	constexpr float V_PEAK_TRIANGLE = V_PEAK_SQUARE * RES_VOLTAGE_DIVIDER(R219, R220);  // ~1.5V
-
-	// The differential input at the OTA will be +/- V_PEAK_TRIANGLE. This is well
-	// beyond the "linear" range (-/+ ~10-20mV), so the output current will be
-	// saturated to (almost) +/- Iabc (m_lfo_cc).
-	const float i_out = m_lfo_cc;
-
-	// Time it takes to charge the capacitor from -V_PEAK_TRIANGLE to +V_PEAK_TRIANGLE
-	// with a constant current. This is the half-period of the LFO, which is what
-	// we need for our timer.
-	const float t_half = 2 * V_PEAK_TRIANGLE * C58 / i_out;
-
-	// Continue from the current position in the cycle.
-	const double t_remaining = t_half * m_lfo_timer->remaining().as_double() / m_lfo_timer->period().as_double();
-
-	if (i_out > 0)
-		m_lfo_timer->adjust(attotime::from_double(t_remaining), 0, attotime::from_double(t_half));
-	else
-		m_lfo_timer->reset();
-
-	LOGMASKED(LOG_LFO, "LFO frequency updated - Icharge: %f uA, t_remaining: %f, t_half: %f, f: %f\n",
-			  i_out * 1e6F, t_remaining, t_half, 1.0F / (2.0F * t_half));
-}
-
-TIMER_DEVICE_CALLBACK_MEMBER(source_state::lfo_timer_tick)
-{
-	m_lfo_state = !m_lfo_state;
-	m_lfo_rate_led = !m_lfo_state;  // LED (LED 3, board 5) is active low.
-	LOGMASKED(LOG_LFO_TIMER, "LFO Timer ticked: %d\n", m_lfo_state);
+	// "+10V adj" should be calibrated to 10V.
+	// "zero" should be calibrated for a DAC output of 0V +/-2mV when input == 0x00.
+	// "full scale" should be calibrated for a DAC output of 10V +/-2mV when input == 0xff.
+	LOGMASKED(LOG_DAC, "DAC Calibration - 10V: %f V, REF(-): %f V, REF(+): %f A, Ibias: %f A - min: %f, max: %f\n",
+			  v10, v_refm, m_dac_i_refp, m_dac_i_bias, dac_vout(0x00), dac_vout(0xff));
 }
 
 void source_state::memory_map(address_map &map)
@@ -799,27 +973,18 @@ void source_state::io_map(address_map &map)
 
 void source_state::machine_start()
 {
+	save_item(NAME(m_dac_i_refp));
+	save_item(NAME(m_dac_i_bias));
 	save_item(NAME(m_octave_hi));
 	save_item(NAME(m_button_row_latch));
-	save_item(NAME(m_lfo_state));
-	save_item(NAME(m_lfo_cc));
-	save_item(NAME(m_contour_cc));
+	save_item(NAME(m_kbd_v));
 	save_item(NAME(m_cv));
 }
 
 void source_state::machine_reset()
 {
 	update_octave_leds();
-	update_contour<FILTER_CONTOUR>(0);
-	update_contour<LOUDNESS_CONTOUR>(0);
-	update_lfo_timer(0);
-
-	// If an input port has its default value at startup, its write callback will
-	// not be invoked. Ensure the netlist inputs are initialized even in that
-	// scenario.
-	subdevice<netlist_mame_analog_input_device>("source_nl:cntr_range_0")->write(m_contour_range[0]->read());
-	subdevice<netlist_mame_analog_input_device>("source_nl:cntr_range_1")->write(m_contour_range[1]->read());
-	subdevice<netlist_mame_analog_input_device>("source_nl:lfo_range")->write(m_lfo_range->read());
+	update_dac_calibration();
 }
 
 void source_state::source(machine_config &config)
@@ -845,50 +1010,7 @@ void source_state::source(machine_config &config)
 
 	config.set_default_layout(layout_moog_source);
 
-
-	TIMER(config, m_lfo_timer).configure_generic(FUNC(source_state::lfo_timer_tick));
-
-	constexpr va_comparator_device::comp_oc_hyst_config comp_config =
-	{
-		.v_minus    = 0,
-		.v_pullup   = 5,
-		.r_pullup   = RES_K(10),   // filter: R193, loudness: R190
-		.v_thresh   = 10,
-		.r_thresh   = RES_K(10),   // filter: R191, loudness: R189
-		.r_feedback = RES_M(4.7),  // filter: R192, loudness, R188
-	};
-
-	for (int i = 0; i < m_contour.size(); ++i)  // All components on board 2.
-	{
-		// Filter: U44, C57, loudness: U42, C56.
-		VA_OTA_EG(config, m_contour[i], va_ota_eg_device::ota_type::CA3080, CAP_U(0.047))
-			// Filter: R196, R197, loudness: R183, R184, all 1%
-			.configure_plus_divider(RES_K(18.2), RES_R(100))
-			// Filter: R195, R194, loudness: R187, R182, all 1%
-			.configure_minus_divider(RES_K(20), RES_R(100))
-			.add_route(0, m_contour_comp[i], 1.0);
-
-		// Threshold is ~9.984V, with a +-0.005V hysteresis.
-		VA_COMPARATOR(config, m_contour_comp[i]).configure(comp_config);
-	}
-
-
-	NETLIST_CPU(config, "source_nl", netlist::config::DEFAULT_CLOCK()).set_source(NETLIST_NAME(moogsource));
-
-	NETLIST_ANALOG_INPUT(config, "source_nl:cntr_range_0", "R201.DIAL");
-	NETLIST_ANALOG_INPUT(config, m_contour_rate[FILTER_CONTOUR], "FLT_CNTR_RATE.IN");
-	NETLIST_ANALOG_OUTPUT(config, "source_nl:cntr_cv_0")
-		.set_params("FLT_CNTR_CV", FUNC(source_state::contour_cv_changed<FILTER_CONTOUR>));
-
-	NETLIST_ANALOG_INPUT(config, "source_nl:cntr_range_1", "R179.DIAL");
-	NETLIST_ANALOG_INPUT(config,  m_contour_rate[LOUDNESS_CONTOUR], "LOUD_CNTR_RATE.IN");
-	NETLIST_ANALOG_OUTPUT(config, "source_nl:cntr_cv_1")
-		.set_params("LOUD_CNTR_CV", FUNC(source_state::contour_cv_changed<LOUDNESS_CONTOUR>));
-
-	NETLIST_ANALOG_INPUT(config, "source_nl:lfo_range", "R223.DIAL");
-	NETLIST_ANALOG_INPUT(config, m_lfo_rate, "MOD_RATE.IN");
-	NETLIST_ANALOG_OUTPUT(config, "source_nl:lfo_cv")
-		.set_params("MOD_CV", FUNC(source_state::lfo_cv_changed));
+	MOOGSOURCE_AUDIO(config, m_audio);
 }
 
 DECLARE_INPUT_CHANGED_MEMBER(source_state::octave_button_pressed)
@@ -919,6 +1041,67 @@ DECLARE_INPUT_CHANGED_MEMBER(source_state::octave_button_pressed)
 	}
 	update_octave_leds();
 }
+
+DECLARE_INPUT_CHANGED_MEMBER(source_state::key_state_changed)
+{
+	// Detect which key is pressed, if any.
+
+	constexpr int OCTAVES = 4;
+	constexpr int KEYS_PER_OCTAVE = 12;
+	constexpr int KEYS = 3 * KEYS_PER_OCTAVE + 1;
+	constexpr int OCTAVE_KEYS[4] =
+	{
+		KEYS_PER_OCTAVE, KEYS_PER_OCTAVE, KEYS_PER_OCTAVE, 1
+	};
+
+	// The circuit is structured such that the lowest note has priority.
+	// Scan from lowest, and exit the loop once a pressed key is found.
+	int pressed_key = -1;
+	for (int octave = 0; octave < OCTAVES; ++octave)
+	{
+		const u32 keys = m_keyboard_io[octave]->read();
+		for (int key = 0; key < OCTAVE_KEYS[octave]; ++key)
+		{
+			if (BIT(keys, key))
+			{
+				pressed_key = octave * KEYS_PER_OCTAVE + key;
+				break;
+			}
+		}
+		if (pressed_key >= 0)
+			break;
+	}
+
+	// Convert pressed key to a voltage.
+
+	constexpr double KEYBOARD_VREF = 8.24F;  // From schematic.
+	constexpr double RKEY = RES_R(100);
+	constexpr double R74 = RES_R(150);
+	constexpr double R76 = RES_K(220);
+	constexpr double R77 = RES_K(2.2);
+
+	m_kbd_v = 0.0;
+	if (pressed_key >= 0)
+	{
+		// Pressing a key forms a voltage divider consisting of the lower and
+		// upper resistances as shown below. The resulting voltage is further
+		// reduced by another voltage divider (R77-R76) before being fed to
+		// comparator U31A.
+		const double lower_r = R74 + pressed_key * RKEY;
+		const double upper_r = (KEYS - pressed_key - 1) * RKEY;
+		const double v = KEYBOARD_VREF * RES_VOLTAGE_DIVIDER(upper_r, lower_r);
+		m_kbd_v = v * RES_VOLTAGE_DIVIDER(R77, R76);
+		LOGMASKED(LOG_KEYBOARD, "Key: %d - %f - %f\n", pressed_key, v, m_kbd_v);
+	}
+	else
+	{
+		LOGMASKED(LOG_KEYBOARD, "key: None - %f\n", m_kbd_v);
+	}
+}
+
+#define KEY_BIT(_mask) \
+	PORT_BIT(_mask, IP_ACTIVE_HIGH, IPT_OTHER) \
+	PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(source_state::key_state_changed), 0)
 
 INPUT_PORTS_START(source)
 	PORT_START("button_group_a_0")
@@ -994,7 +1177,7 @@ INPUT_PORTS_START(source)
 	PORT_BIT(0x20, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("MOD to Osc: ON")
 
 	PORT_START("button_group_b_4")
-	PORT_BIT(0x01, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("OSC 2 Shape: Triange")
+	PORT_BIT(0x01, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("OSC 2 Shape: Triangle")
 	PORT_BIT(0x02, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("OSC 2 Footage: 16'")
 	PORT_BIT(0x04, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("SYNC: ON")
 	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("OSC 1 Footage: 32'")
@@ -1014,7 +1197,7 @@ INPUT_PORTS_START(source)
 	PORT_BIT(0x02, IP_ACTIVE_LOW, IPT_OTHER) // NC / PROGRAM 1
 	PORT_BIT(0x04, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("SYNC: OFF")
 	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("OSC 1 Footage: 8'")
-	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("OSC 1 Shape: Triange")
+	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("OSC 1 Shape: Triangle")
 	PORT_BIT(0x20, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("OSC 1 Shape: Sawtooth")
 
 	PORT_START("octave_buttons")
@@ -1032,49 +1215,49 @@ INPUT_PORTS_START(source)
 		PORT_CHANGED_MEMBER("encoder", FUNC(quadencoder_device::changed), 0)
 
 	PORT_START("keyboard_oct_1")
-	PORT_BIT(0x001, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_C2
-	PORT_BIT(0x002, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_CS2
-	PORT_BIT(0x004, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_D2
-	PORT_BIT(0x008, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_DS2
-	PORT_BIT(0x010, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_E2
-	PORT_BIT(0x020, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_F2
-	PORT_BIT(0x040, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_FS2
-	PORT_BIT(0x080, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_G2
-	PORT_BIT(0x100, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_GS2
-	PORT_BIT(0x200, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_A2
-	PORT_BIT(0x400, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_AS2
-	PORT_BIT(0x800, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_B2
+	KEY_BIT(0x001) PORT_GM_C2
+	KEY_BIT(0x002) PORT_GM_CS2
+	KEY_BIT(0x004) PORT_GM_D2
+	KEY_BIT(0x008) PORT_GM_DS2
+	KEY_BIT(0x010) PORT_GM_E2
+	KEY_BIT(0x020) PORT_GM_F2
+	KEY_BIT(0x040) PORT_GM_FS2
+	KEY_BIT(0x080) PORT_GM_G2
+	KEY_BIT(0x100) PORT_GM_GS2
+	KEY_BIT(0x200) PORT_GM_A2
+	KEY_BIT(0x400) PORT_GM_AS2
+	KEY_BIT(0x800) PORT_GM_B2
 
 	PORT_START("keyboard_oct_2")
-	PORT_BIT(0x001, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_C3
-	PORT_BIT(0x002, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_CS3
-	PORT_BIT(0x004, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_D3
-	PORT_BIT(0x008, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_DS3
-	PORT_BIT(0x010, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_E3
-	PORT_BIT(0x020, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_F3
-	PORT_BIT(0x040, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_FS3
-	PORT_BIT(0x080, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_G3
-	PORT_BIT(0x100, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_GS3
-	PORT_BIT(0x200, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_A3 PORT_CODE(KEYCODE_Z)
-	PORT_BIT(0x400, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_AS3
-	PORT_BIT(0x800, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_B3
+	KEY_BIT(0x001) PORT_GM_C3
+	KEY_BIT(0x002) PORT_GM_CS3
+	KEY_BIT(0x004) PORT_GM_D3
+	KEY_BIT(0x008) PORT_GM_DS3
+	KEY_BIT(0x010) PORT_GM_E3
+	KEY_BIT(0x020) PORT_GM_F3
+	KEY_BIT(0x040) PORT_GM_FS3
+	KEY_BIT(0x080) PORT_GM_G3
+	KEY_BIT(0x100) PORT_GM_GS3
+	KEY_BIT(0x200) PORT_GM_A3 PORT_CODE(KEYCODE_Z)
+	KEY_BIT(0x400) PORT_GM_AS3
+	KEY_BIT(0x800) PORT_GM_B3
 
 	PORT_START("keyboard_oct_3")
-	PORT_BIT(0x001, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_C4
-	PORT_BIT(0x002, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_CS4
-	PORT_BIT(0x004, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_D4
-	PORT_BIT(0x008, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_DS4
-	PORT_BIT(0x010, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_E4
-	PORT_BIT(0x020, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_F4
-	PORT_BIT(0x040, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_FS4
-	PORT_BIT(0x080, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_G4
-	PORT_BIT(0x100, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_GS4
-	PORT_BIT(0x200, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_A4
-	PORT_BIT(0x400, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_AS4
-	PORT_BIT(0x800, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_B4
+	KEY_BIT(0x001) PORT_GM_C4
+	KEY_BIT(0x002) PORT_GM_CS4
+	KEY_BIT(0x004) PORT_GM_D4
+	KEY_BIT(0x008) PORT_GM_DS4
+	KEY_BIT(0x010) PORT_GM_E4
+	KEY_BIT(0x020) PORT_GM_F4
+	KEY_BIT(0x040) PORT_GM_FS4
+	KEY_BIT(0x080) PORT_GM_G4
+	KEY_BIT(0x100) PORT_GM_GS4
+	KEY_BIT(0x200) PORT_GM_A4
+	KEY_BIT(0x400) PORT_GM_AS4
+	KEY_BIT(0x800) PORT_GM_B4
 
 	PORT_START("keyboard_oct_4")
-	PORT_BIT(0x001, IP_ACTIVE_HIGH, IPT_OTHER) PORT_GM_C5
+	KEY_BIT(0x001) PORT_GM_C5
 
 	PORT_START("trigger_in")  // External trigger input (see keyboard_r()).
 	PORT_BIT(0x01, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("S TRIG IN") PORT_CODE(KEYCODE_T)
@@ -1089,15 +1272,28 @@ INPUT_PORTS_START(source)
 	PORT_START("mod_wheel")  // R230 (wheel section), 10K (taper not mentioned in schematic).
 	PORT_ADJUSTER(0, "MOD WHEEL")
 
-	PORT_START("contour_range_0")  // R201 (Board 2), 100K trimpot.
-	PORT_ADJUSTER(50, "FILTER_CONTOUR_RANGE") NETLIST_ANALOG_PORT_CHANGED("source_nl", "cntr_range_0")
+	// The trimmer default values were obtained by following the calibration
+	// instructions in the service manual.
 
-	PORT_START("contour_range_1")  // R179 (Board 2), 100K trimpot.
-	PORT_ADJUSTER(50, "LOUDNESS_CONTOUR_RANGE") NETLIST_ANALOG_PORT_CHANGED("source_nl", "cntr_range_1")
+	PORT_START("trimmer_10v_adj")  // R12 (Board 2), 10K trimpot.
+	PORT_ADJUSTER(50, "TRIMMER: +10V ADJ") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(source_state::dac_trimmer_changed), 0)
 
-	PORT_START("lfo_range")  // R223 (Board 2), 100K trimpot.
-	// A default of 0 takes us the closest to the advertised highest LFO frequency of 30 Hz.
-	PORT_ADJUSTER(0, "LFO RANGE") NETLIST_ANALOG_PORT_CHANGED("source_nl", "lfo_range")
+	PORT_START("trimmer_dac_zero")  // R60 (Board 3), 100K trimpot.
+	PORT_ADJUSTER(50, "TRIMMER: DAC ZERO") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(source_state::dac_trimmer_changed), 0)
+
+	PORT_START("trimmer_dac_full_scale")  // R62 (Board 3), 10K trimpot.
+	PORT_ADJUSTER(35, "TRIMMER: DAC FULL SCALE") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(source_state::dac_trimmer_changed), 0)
+
+	PORT_START("trimmer_contour_range_0")  // R201 (Board 2), 100K trimpot.
+	PORT_ADJUSTER(97, "TRIMMER: FILTER CONTOUR RANGE")
+		PORT_CHANGED_MEMBER(AUDIO_TAG, FUNC(moogsource_audio_device::contour_trimmer_changed), moogsource_audio_device::CONTOUR_FILTER)
+
+	PORT_START("trimmer_contour_range_1")  // R179 (Board 2), 100K trimpot.
+	PORT_ADJUSTER(97, "TRIMMER: LOUDNESS CONTOUR RANGE")
+		PORT_CHANGED_MEMBER(AUDIO_TAG, FUNC(moogsource_audio_device::contour_trimmer_changed), moogsource_audio_device::CONTOUR_LOUDNESS)
+
+	PORT_START("trimmer_lfo_range")  // R223 (Board 2), 100K trimpot.
+	PORT_ADJUSTER(74, "TRIMMER: LFO RANGE") PORT_CHANGED_MEMBER(AUDIO_TAG, FUNC(moogsource_audio_device::lfo_trimmer_changed), 0)
 INPUT_PORTS_END
 
 // It seems like the Source was launched with firmware Revision 2.2.
