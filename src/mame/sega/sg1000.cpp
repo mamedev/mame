@@ -462,7 +462,7 @@ void sc3000_state::machine_start()
 {
 	sg1000_state_base::machine_start();
 
-	if (m_cart && (m_cart->dsram() || (m_cart->exists() && (m_cart->get_type() == SEGA8_BASIC_L3 || m_cart->get_type() == SEGA8_MUSIC_EDITOR
+	if (m_cart && (m_cart->dsram() || (m_cart->exists() && (m_cart->get_type() == SEGA8_BASIC_L3
 								|| m_cart->get_type() == SEGA8_DAHJEE_TYPEA || m_cart->get_type() == SEGA8_DAHJEE_TYPEB
 								|| m_cart->get_type() == SEGA8_MULTICART || m_cart->get_type() == SEGA8_MEGACART))))
 	{

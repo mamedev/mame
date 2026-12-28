@@ -344,7 +344,7 @@ void sega8_cart_slot_device::setup_ram()
 		}
 		else if (m_type == SEGA8_MUSIC_EDITOR)
 		{
-			m_cart->ram_alloc(0x2800);
+			m_cart->ram_alloc(0x4000);
 			m_cart->set_has_battery(false);
 		}
 		else if (m_type == SEGA8_DAHJEE_TYPEA)
