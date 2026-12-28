@@ -279,6 +279,43 @@ uint32_t midzeus_state::screen_update(screen_device &screen, bitmap_ind16 &bitma
 
 /*************************************
  *
+ *  Registers b0-b6: access to the
+ *  wave RAM, one block at a time
+ *
+ *************************************/
+
+// the data register whose access starts a transfer
+offs_t midzeus_state::zeus_port_start() const
+{
+	return 0xb0 + BIT(m_zeusbase[0xb6], 25, 2) * 2;
+}
+
+
+void midzeus_state::zeus_port_fetch()
+{
+	const uint32_t *src;
+
+	if (m_zeusbase[0xb6] & 0x80000000)
+		src = (const uint32_t *)waveram1_ptr_from_expanded_addr(m_zeusbase[0xb4]);
+	else
+		src = (const uint32_t *)waveram0_ptr_from_expanded_addr(m_zeusbase[0xb4]);
+
+	m_poly->wait("vram_read");
+	m_zeusbase[0xb0] = WAVERAM_READ32(src, 0);
+	m_zeusbase[0xb2] = WAVERAM_READ32(src, 1);
+}
+
+
+void midzeus_state::zeus_port_step()
+{
+	if (m_zeusbase[0xb6] & 0x00020000)
+		m_zeusbase[0xb4] += m_zeusbase[0xb6] & 0xffff;
+}
+
+
+
+/*************************************
+ *
  *  Core read handler
  *
  *************************************/
@@ -288,6 +325,14 @@ uint32_t midzeus_state::zeus_r(offs_t offset)
 	bool logit = !machine().side_effects_disabled() && ((offset < 0xb0) || (offset > 0xb7));
 	if ((offset & ~7) == 0x50) // see zeus_register16_w
 		offset += 0x60;
+
+	// the games write the address once and then read one block after the other
+	if (!machine().side_effects_disabled() && (offset == 0xb0 || offset == 0xb2) && offset == zeus_port_start() && BIT(m_zeusbase[0xb6], 16))
+	{
+		zeus_port_fetch();
+		zeus_port_step();
+	}
+
 	uint32_t result = m_zeusbase[offset & ~1];
 
 	switch (offset & ~1)
@@ -535,8 +580,7 @@ void midzeus_state::zeus_register_update(offs_t offset)
 		case 0xb2:
 			if ((m_zeusbase[0xb6] >> 16) != 0)
 			{
-				if ((offset == 0xb0 && (m_zeusbase[0xb6] & 0x02000000) == 0) ||
-					(offset == 0xb2 && (m_zeusbase[0xb6] & 0x02000000) != 0))
+				if (offset == zeus_port_start())
 				{
 					void *dest;
 
@@ -554,26 +598,14 @@ void midzeus_state::zeus_register_update(offs_t offset)
 						WAVERAM_WRITE16(dest, 2, m_zeusbase[0xb2]);
 					if (m_zeusbase[0xb6] & 0x00800000)
 						WAVERAM_WRITE16(dest, 3, m_zeusbase[0xb2] >> 16);
-					if (m_zeusbase[0xb6] & 0x00020000)
-						m_zeusbase[0xb4]++;
+					zeus_port_step();
 				}
 			}
 			break;
 
 		case 0xb4:
 			if (m_zeusbase[0xb6] & 0x00010000)
-			{
-				const uint32_t *src;
-
-				if (m_zeusbase[0xb6] & 0x80000000)
-					src = (const uint32_t *)waveram1_ptr_from_expanded_addr(m_zeusbase[0xb4]);
-				else
-					src = (const uint32_t *)waveram0_ptr_from_expanded_addr(m_zeusbase[0xb4]);
-
-				m_poly->wait("vram_read");
-				m_zeusbase[0xb0] = WAVERAM_READ32(src, 0);
-				m_zeusbase[0xb2] = WAVERAM_READ32(src, 1);
-			}
+				zeus_port_fetch();
 			break;
 
 		case 0xc0:

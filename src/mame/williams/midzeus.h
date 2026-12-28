@@ -180,6 +180,9 @@ private:
 	zeus_command zeus_read_microcode(uint8_t command) const;
 	void zeus_draw_model(bool logit);
 	void zeus_clear(const uint32_t *data);
+	offs_t zeus_port_start() const;
+	void zeus_port_fetch();
+	void zeus_port_step();
 
 	void log_fifo_command(const uint32_t *data, int numwords, const char *suffix);
 	void log_waveram(uint32_t length_and_base);
