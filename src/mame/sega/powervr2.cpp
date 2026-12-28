@@ -1029,7 +1029,11 @@ void powervr2_device::startrender_w(address_space &space, uint32_t data)
 			// TODO: can go out of bounds reading the framebuffer space
 			// Old note (outdated?): read ISP/TSP command from isp_backgnd_t instead of always
 			// assuming Gouraud shaded full-screen polygon.
-			m_render.background = space.read_dword(m_framebuffer_base + (param_base & 0xf00000) + ((isp_backgnd_t & 0xfffff8) >> 1) + (3 + 3) * 4);
+			offs_t const backgnd = m_framebuffer_base + (param_base & 0xf00000) + ((isp_backgnd_t & 0xfffff8) >> 1);
+			m_render.background = space.read_dword(backgnd + (3 + 3) * 4);
+			// the alpha is only valid if Use Alpha is set in the TSP instruction word, otherwise it is 1.0
+			if (!BIT(space.read_dword(backgnd + 4), 20))
+				m_render.background |= 0xff000000;
 			m_render.debug_dip_status = debug_dip_status;
 			std::copy(std::begin(palette), std::end(palette), std::begin(m_render.palette));
 			m_render.tiles.clear();
