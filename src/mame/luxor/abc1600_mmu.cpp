@@ -116,6 +116,7 @@ abc1600_mmu_device::mmu::mmu(m68008_device *maincpu, pack_delegate &pack, addres
 	m_magic(0),
 	m_task(0),
 	m_cause(0),
+	m_cycle_base(0),
 	m_bus_end(0),
 	m_refresh(0),
 	m_rack_ready(0)
@@ -157,6 +158,7 @@ void abc1600_mmu_device::device_start()
 	save_item(NAME(m_mmu->m_magic));
 	save_item(NAME(m_mmu->m_task));
 	save_item(NAME(m_mmu->m_cause));
+	save_item(NAME(m_mmu->m_cycle_base));
 	save_item(NAME(m_mmu->m_bus_end));
 	save_item(NAME(m_mmu->m_refresh));
 	save_item(NAME(m_mmu->m_rack_ready));
@@ -183,6 +185,12 @@ void abc1600_mmu_device::mmu::reset()
 	m_magic = 0;
 	m_task = 0;
 	m_cause = 0;
+
+	// the CPU cycle counter restarts from zero, keep the bus timing in step with the video sequencer
+	m_cycle_base = m_maincpu->machine().time().as_ticks(m_maincpu->clock());
+	m_bus_end = 0;
+	m_refresh = 0;
+	m_rack_ready = 0;
 }
 
 bool abc1600_mmu_device::mmu::ifc2(int intention) const
@@ -225,8 +233,6 @@ offs_t abc1600_mmu_device::mmu::get_physical_address(offs_t logical, int intenti
 
 	nonx = PAGE_NONX;
 	wp = PAGE_WP;
-
-	m_cause = ((logical >> 13) & 0x1f) | DMAOK;
 
 	return physical;
 }
@@ -279,7 +285,7 @@ void abc1600_mmu_device::mmu::bus_cycle(bus_target target, bool write)
 {
 	// times are in half CPU clock periods, PCLK rises on multiples of 4
 	constexpr u64 REFRESH_PERIOD = 2 * 120; // E/2/6
-	u64 const start = m_maincpu->total_cycles() * 2;
+	u64 const start = (m_cycle_base + m_maincpu->total_cycles()) * 2;
 	u64 wait = 0;
 
 	// refresh starts on a CLK* edge 2.5 clocks after RFRQ when AS is inactive, RACK is held off for 5.5 clocks
@@ -420,12 +426,8 @@ uint8_t abc1600_mmu_device::cause_r()
 
 	*/
 
-	uint8_t data = m_rstbut | 0x02;
-
-	if (!m_partst)
-	{
-		data |= m_mmu->m_cause;
-	}
+	// TODO: DMAOK and X16-X20 are latched by a RAM parity error (NMI, inhibited by PARTST), which is not emulated
+	uint8_t data = m_rstbut | 0x02 | m_mmu->m_cause;
 
 	if (!machine().side_effects_disabled())
 	{
@@ -642,8 +644,6 @@ offs_t abc1600_mmu_device::get_dma_address(int index, offs_t logical, bool &rw)
 
 	uint8_t dmamap_addr = index | BIT(logical, 15);
 	uint8_t dmamap = m_dmamap[dmamap_addr];
-
-	m_mmu->m_cause = (dmamap & 0x1f) << 3;
 
 	rw = BIT(dmamap, 7);
 

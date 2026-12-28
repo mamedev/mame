@@ -65,8 +65,6 @@ protected:
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
 
 private:
-	static constexpr int DMAOK = 0x04;
-
 	enum {
 		AS_BOOT = 7,
 		AS_MAC = 8
@@ -126,6 +124,8 @@ private:
 		bool m_magic;
 		int m_task;
 		u8 m_cause;
+
+		u64 m_cycle_base; // CPU clock periods before the last reset
 
 		// bus timing in half CPU clock periods
 		u64 m_bus_end;
