@@ -17,7 +17,7 @@ namespace osd::debugger::qt {
 BreakpointsWindow::BreakpointsWindow(DebuggerQt &debugger, QWidget *parent) :
 	WindowQt(debugger, nullptr)
 {
-	setWindowTitle("Debug: All Breakpoints");
+	setWindowTitle("All Breakpoints");
 
 	if (parent)
 	{
@@ -140,22 +140,22 @@ void BreakpointsWindow::typeChanged(QAction* changedTo)
 	if (changedTo->text() == "Breakpoints")
 	{
 		m_breakpointsView = new DebuggerView(DVT_BREAK_POINTS, m_machine, this);
-		setWindowTitle("Debug: All Breakpoints");
+		setWindowTitle("All Breakpoints");
 	}
 	else if (changedTo->text() == "Watchpoints")
 	{
 		m_breakpointsView = new DebuggerView(DVT_WATCH_POINTS, m_machine, this);
-		setWindowTitle("Debug: All Watchpoints");
+		setWindowTitle("All Watchpoints");
 	}
 	else if (changedTo->text() == "Registerpoints")
 	{
 		m_breakpointsView = new DebuggerView(DVT_REGISTER_POINTS, m_machine, this);
-		setWindowTitle("Debug: All Registerpoints");
+		setWindowTitle("All Registerpoints");
 	}
 	else if (changedTo->text() == "Exceptionpoints")
 	{
 		m_breakpointsView = new DebuggerView(DVT_EXCEPTION_POINTS, m_machine, this);
-		setWindowTitle("Debug: All Exceptionpoints");
+		setWindowTitle("All Exceptionpoints");
 	}
 
 	// Re-register
