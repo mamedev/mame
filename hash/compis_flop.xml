@@ -35,18 +35,21 @@ Svenska i datasalen
 		</part>
 	</software>
 
-	<software name="action1" supported="no">
+	<software name="action1">
 		<description>Action1 Glosprogram (nät/skollicens)</description>
 		<year>1987</year>
 		<publisher>Almqvist &amp; Wiksell Läromedel AB</publisher>
-		<notes><![CDATA[
-requires a hardware key, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-33584" />
 		<info name="release" value="19870114" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="2209365">
 				<rom name="Action1 Glosprogram.mfm" size="2209365" crc="1e2a96a1" sha1="098842f0571c0b9beb64295bef5ded29e5ce6add"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="b0c74a7f" sha1="09fee6b5d785109cc76d0cd46b99c032bc89b385"/>
 			</dataarea>
 		</part>
 	</software>
@@ -59,6 +62,12 @@ requires a hardware key, which isn't dumped
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="2209445">
 				<rom name="adb-lon.mfm" size="2209445" crc="3dfce719" sha1="e09ae56402f10d0209c2049a13f2141be43490fc"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="36ac250e" sha1="5f791a762d9dbbc57c072f3f1fbcc83642271902"/>
 			</dataarea>
 		</part>
 	</software>
@@ -76,17 +85,24 @@ requires a hardware key, which isn't dumped
 		</part>
 	</software>
 
-	<software name="compiskom" supported="no">
+	<software name="compiskom">
 		<description>Compis Kommunikation 1.2</description>
 		<year>19??</year>
 		<publisher>Esselte Studium</publisher>
 		<notes><![CDATA[
 Dumped from non-original media
-Requires hardware key 15, which isn't dumped
 ]]></notes>
+		<info name="usage" value="Requires 256 KB of RAM"/>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="5761878">
 				<rom name="compis kommunikation (19xx)(esselte studium)(se).mfi" size="5761878" crc="12bff80c" sha1="f85130e49e16eaa9780e251c1cb002d73b5c06b7" status="baddump"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="part_id" value="Programvarunyckel 15"/>
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key15.bin" size="2" crc="f6932c93" sha1="f508039fa7bd350fa17a9d9a265ecf636eb1e201"/>
 			</dataarea>
 		</part>
 	</software>
@@ -111,6 +127,7 @@ Dumped from non-original media
 		<publisher>Telenova</publisher>
 		<notes><![CDATA[
 Dumped from non-original media
+Not bootable, contains only the document NYTEKNIK
 ]]></notes>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="5892310">
@@ -248,36 +265,51 @@ disk 1, 2, 3, and 5 are missing
 				<rom name="Coulombs lag.mfm" size="2209453" crc="16e9749c" sha1="adc4658eaa24cdaf4f261f2a1848b98435155d0a"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="68e2631d" sha1="5ecb465993e18f6f93bda128a4949bc5766979b6"/>
+			</dataarea>
+		</part>
 	</software>
 
-	<software name="databorjan" supported="no">
+	<software name="databorjan">
 		<description>Datorn i början (enanvändare)</description>
 		<year>1987</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Requires hardware key 22, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-34810" />
 		<info name="release" value="19870806" />
+		<info name="usage" value="Requires 256 KB of RAM"/>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="5941627">
 				<rom name="datorn i brjan (1987-08-06)(esselte studium)(se)(pd)[24-34810][enanvndare].mfi" size="5941627" crc="e63aa59b" sha1="2478840d26abb43f3bea01413938c94641d0d3d9"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="part_id" value="Programvarunyckel 22"/>
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key22.bin" size="2" crc="1de9ab7e" sha1="a5bfb82c3fccbaeaba034b6dd585f35470cde175"/>
+			</dataarea>
+		</part>
 	</software>
 
-	<software name="datakom" supported="no">
+	<software name="datakom">
 		<description>Datorn i kommunikation (enanvändare)</description>
 		<year>1986</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Requires hardware key 50, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-33828" />
 		<info name="release" value="19861006" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="2209396">
 				<rom name="Datorn i kommunikation.mfm" size="2209396" crc="780900ce" sha1="923cbefe3ac449d64f1a5ef50f69f59f3a33e438"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="part_id" value="Programvarunyckel 50"/>
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key50.bin" size="2" crc="d3c29044" sha1="3903c74e5ace4c51c0ef3d40136abe6a139e74ea"/>
 			</dataarea>
 		</part>
 	</software>
@@ -306,17 +338,20 @@ Requires hardware key 50, which isn't dumped
 		</part>
 	</software>
 
-	<software name="distrib" supported="no">
+	<software name="distrib">
 		<description>Distributionskunskap (version 8014)</description>
 		<year>19??</year>
 		<publisher>Telenova</publisher>
-		<notes><![CDATA[
-Requires a hardware key, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-33362/33813-3" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="2209534">
 				<rom name="distributionskunskap.mfm" size="2209534" crc="145c545d" sha1="8bfdd67985af6b4626b9ec56c36e4ef5aea17909"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="76ec918c" sha1="a77b4b81e0f850f29b1161b48b9a1cac7ea5fd84"/>
 			</dataarea>
 		</part>
 	</software>
@@ -335,18 +370,22 @@ Requires a hardware key, which isn't dumped
 		</part>
 	</software>
 
-	<software name="skvallra" supported="no">
+	<software name="skvallra">
 		<description>Får dataregister skvallra? (enanvändare)</description>
 		<year>1985</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Requires hardware key 19, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-34112" />
 		<info name="release" value="19851029" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="2209468">
 				<rom name="Far dataregister skvallra.mfm" size="2209468" crc="06fc17bc" sha1="7de8a56025058f2a5298ee0dfa1db32c7f335643"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="part_id" value="Programvarunyckel 19"/>
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key19.bin" size="2" crc="bd249eae" sha1="5d30937221c4779d4a4be6b9d0518732919061b4"/>
 			</dataarea>
 		</part>
 	</software>
@@ -364,18 +403,21 @@ Requires hardware key 19, which isn't dumped
 		</part>
 	</software>
 
-	<software name="graphmaster2" supported="no">
+	<software name="graphmaster2">
 		<description>GraphMaster 2.0 (nät/skollicens)</description>
 		<year>1987</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Requires a hardware key, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-33589" />
 		<info name="release" value="19870728" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="5238938">
 				<rom name="graphmaster v2.0 (1987-07-28)(esselte studium)(se)(pd)[24-33589][nt-skollicens].mfi" size="5238938" crc="4fe171b4" sha1="06fc2854cd8b176d94bb1e9b0073325e02897a03"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="467b6c73" sha1="3674154b10aa448a572271b01e38439601e7d3b3"/>
 			</dataarea>
 		</part>
 	</software>
@@ -414,7 +456,7 @@ Dumped from non-original media
 		<publisher>&lt;unknown&gt;</publisher>
 		<notes><![CDATA[
 Dumped from non-original media
-disk not identified, not for Compis?
+IBM PC disk, not for Compis
 ]]></notes>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="3141051">
@@ -434,6 +476,12 @@ disk not identified, not for Compis?
 				<rom name="Internationella ord fran grekiskan.mfm" size="2217724" crc="bb4e2e86" sha1="be6651cc0728b07d636b069324dd1d77ed10f470"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="7122e995" sha1="d55c97fe17a4b22e9a58f9b427df2cb4d5a217bd"/>
+			</dataarea>
+		</part>
 	</software>
 
 	<software name="latinet">
@@ -447,20 +495,30 @@ disk not identified, not for Compis?
 				<rom name="Internationella ord fran latinet.mfm" size="2209554" crc="55de0713" sha1="0c117ffdd0c1e83ee0f0ad28cf792986b6655ba7"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="068b0869" sha1="fa1585522af0351bb565435f83dd59ab2764a6e8"/>
+			</dataarea>
+		</part>
 	</software>
 
-	<software name="ify" supported="no">
+	<software name="ify">
 		<description>Intresse-fallenhet-yrkesval (enanvändare)</description>
 		<year>1985</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Requires hardware key 10, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-34266" />
 		<info name="release" value="19851129" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="4956329">
 				<rom name="intresse-fallenhet-yrkesval (1985-11-29)(esselte studium)(se)[24-34266][enanvndare][req dongle].mfi" size="4956329" crc="783b0a19" sha1="d38d53b169e31e72041a50f3ff011c38c9440842"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="part_id" value="Programvarunyckel 10"/>
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key10.bin" size="2" crc="9e0df682" sha1="81b1dbcfc1a4faf9a973028b89532d45ea6a4286"/>
 			</dataarea>
 		</part>
 	</software>
@@ -476,20 +534,29 @@ Requires hardware key 10, which isn't dumped
 				<rom name="Jorden skiftas, folket skingras.mfm" size="2209529" crc="b1df76ea" sha1="6d6e2fd20ccc4cec2999932168f8a82221f16c47"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="7cfa5364" sha1="50639cad49418c7b223cc529395c0e2a3892501c"/>
+			</dataarea>
+		</part>
 	</software>
 
-	<software name="kemi1" supported="no">
+	<software name="kemi1">
 		<description>Kemi 1 (nät/skollicens)</description>
 		<year>1986</year>
 		<publisher>Telenova</publisher>
-		<notes><![CDATA[
-Requires a hardware key, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-34208" />
 		<info name="release" value="19860313" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="5333265">
 				<rom name="kemi1.mfi" size="5333265" crc="d9f04d2c" sha1="79d768e0049d2807cbab929c53059cad3e89981c"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="97546fb9" sha1="6a5059bc86872526241d21ab5dae9f0afd3b9ae1"/>
 			</dataarea>
 		</part>
 	</software>
@@ -505,6 +572,12 @@ Requires a hardware key, which isn't dumped
 				<rom name="Kinetik.mfm" size="2209459" crc="c906fa1d" sha1="a6e9411dcc1935cb17a65c7eb162fc127eb1f9a1"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="43a936e5" sha1="57335ff9126589fb9e516b624a2725c1a67fb975"/>
+			</dataarea>
+		</part>
 	</software>
 
 	<software name="lkmdlrkn">
@@ -515,6 +588,12 @@ Requires a hardware key, which isn't dumped
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="2209417">
 				<rom name="lakemedelsrakning.mfm" size="2209417" crc="39df5967" sha1="190713daa7dc50ec428ea5259972f2865de91ec9"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="b555cfe2" sha1="d645d8ce1eb9f5f9f41b646f6483929d2da12fda"/>
 			</dataarea>
 		</part>
 	</software>
@@ -541,16 +620,20 @@ Requires a hardware key, which isn't dumped
 				<rom name="Matematikverkstad I.mfm" size="2217678" crc="a5956a47" sha1="3e8e1af3c54b26775ab127f499f7260cca0f9389"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="c57889a2" sha1="fa86f662bb14e991397d0d6b1284438c3aede5d3"/>
+			</dataarea>
+		</part>
 	</software>
 
-	<software name="mattev1a" cloneof="mattev1" supported="no">
+	<software name="mattev1a" cloneof="mattev1">
 		<description>Matematikverkstad I (beta 19860606)</description>
 		<year>19??</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-"kan inte ladda"
-]]></notes>
 		<info name="release" value="19860606" />
+		<info name="usage" value="Requires 256 KB of RAM"/>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="5424277">
 				<rom name="matematikverkstad i ver. beta (1986-06-06)(esselte studium)(se) ].mfi" size="5424277" crc="01b59feb" sha1="4efec40b96c9ee518f1e1c16d4ef745096f971eb" status="baddump"/>
@@ -562,14 +645,18 @@ Requires a hardware key, which isn't dumped
 		<description>Millikans försök (enanvändare)</description>
 		<year>1987</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Requires hardware key 27, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-33764" />
 		<info name="release" value="19870729" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="2209538">
 				<rom name="Millikans forsok.mfm" size="2209538" crc="40e161ad" sha1="704f1c23f02206c5e28166cf149bb39f7c24bb45"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="part_id" value="Programvarunyckel 27"/>
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key27.bin" size="2" crc="494afbc9" sha1="1c7a907d2faecd3000aafb703653e11a9f22d137"/>
 			</dataarea>
 		</part>
 	</software>
@@ -591,7 +678,7 @@ Requires hardware key 27, which isn't dumped
 		<year>1985</year>
 		<publisher>Esselte Studium</publisher>
 		<notes><![CDATA[
-Cannot load filesystem
+Not bootable, contains only COMAL programs
 ]]></notes>
 		<info name="serial" value="24-33763" />
 		<info name="release" value="19850916" />
@@ -615,15 +702,13 @@ Cannot load filesystem
 		</part>
 	</software>
 
-	<software name="halveringstid" supported="no">
+	<software name="halveringstid">
 		<description>Mät halveringstid (nät/skollicens)</description>
 		<year>1986</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Loads but quits to system
-]]></notes>
 		<info name="serial" value="24-34259" />
 		<info name="release" value="19860701" />
+		<info name="usage" value="Requires 256 KB of RAM"/>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="5102952">
 				<rom name="mt halveringstid (1986-07-01)(esselte studium)(se)[24-34259][nt-skollicens].mfi" size="5102952" crc="3a70747f" sha1="e6cd197d1785b6cf9995daa5178c07dcbbd71edd"/>
@@ -631,15 +716,13 @@ Loads but quits to system
 		</part>
 	</software>
 
-	<software name="fotoceller" supported="no">
+	<software name="fotoceller">
 		<description>Mät med fotoceller 1.0 (enanvändare)</description>
 		<year>19??</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Loads but quits to system
-]]></notes>
 		<info name="serial" value="24-34868" />
 		<info name="release" value="19870108" />
+		<info name="usage" value="Requires 256 KB of RAM"/>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="5068278">
 				<rom name="mt med fotoceller v1.0 (1987-01-08)(esselte studium)(se)[24-34868][enanvndare].mfi" size="5068278" crc="ec86bc07" sha1="7936a2e1639eb0f6085acff52df05ef80fb835c4"/>
@@ -658,15 +741,18 @@ Loads but quits to system
 				<rom name="matett.mfm" size="2209452" crc="f3c96357" sha1="4f8ca5fef4f22ad73a1101ab971118730fff102f"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="28b1bb07" sha1="d7f57ea600eca917f949423d79a539804a422676"/>
+			</dataarea>
+		</part>
 	</software>
 
-	<software name="matett" supported="no">
+	<software name="matett">
 		<description>MätEtt (nät-skollicens)</description>
 		<year>1987</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Doesn't load
-]]></notes>
 		<info name="serial" value="24-33751" />
 		<info name="release" value="19870831" />
 		<part name="flop1" interface="floppy_5_25">
@@ -674,20 +760,29 @@ Doesn't load
 				<rom name="mtett (1987-08-31)(esselte studium)(se)(pd)[24-33751][nt-skollicens].mfi" size="5732216" crc="ef3f073e" sha1="934634b398b6cc36d81e5330aa8be575c0585111"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="28b1bb07" sha1="d7f57ea600eca917f949423d79a539804a422676"/>
+			</dataarea>
+		</part>
 	</software>
 
-	<software name="matvarde" supported="no">
+	<software name="matvarde">
 		<description>Mätvärdesinsamling 1.0 (alfa, enanvändare)</description>
 		<year>19??</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Requires a hardware key, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-35090" />
 		<info name="release" value="19870820" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="5267209">
 				<rom name="mtvrdesinsamling v1.0 (1987-08-20)(esselte studium)(se)(pd)(alfa)[24-35090][enanvndare].mfi" size="5267209" crc="5b08b5ce" sha1="37dd358f84bf5f6064343fcc7208edbcee88fb5d"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="28b1bb07" sha1="d7f57ea600eca917f949423d79a539804a422676"/>
 			</dataarea>
 		</part>
 	</software>
@@ -703,6 +798,12 @@ Requires a hardware key, which isn't dumped
 				<rom name="harmoniett.td0" size="245134" crc="88519113" sha1="491395fa8f317e097cecc3941f5187bf58b5f6b1"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="cedb514a" sha1="be2b23b9f84780c1040d49adabf8742454b49940"/>
+			</dataarea>
+		</part>
 	</software>
 
 	<software name="procent">
@@ -715,16 +816,22 @@ Requires a hardware key, which isn't dumped
 				<rom name="procentrakning.mfm" size="2209414" crc="888188a0" sha1="88f45b4fd560ff847b27eb4f754d4a1a7c9bd5a4"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="28b1bb07" sha1="d7f57ea600eca917f949423d79a539804a422676"/>
+			</dataarea>
+		</part>
 	</software>
 
-	<software name="profirange" supported="no">
+	<software name="profirange">
 		<description>ProfiRange (version 6181)</description>
 		<year>198?</year>
 		<publisher>Telenova</publisher>
 		<notes><![CDATA[
 Dumped from non-original media
-Doesn't start
 ]]></notes>
+		<info name="usage" value="Requires 256 KB of RAM"/>
 		<part name="flop1" interface="floppy_5_25">
 			<feature name="part_id" value="Programskiva" />
 			<dataarea name="flop" size="5781353">
@@ -739,13 +846,12 @@ Doesn't start
 		</part>
 	</software>
 
-	<software name="profitext" supported="no">
+	<software name="profitext">
 		<description>ProfiText: Textbehandling med Compis (version 6181)</description>
 		<year>1986</year>
 		<publisher>TeleNova</publisher>
 		<notes><![CDATA[
 Dumped from non-original media
-Doesn't start
 ]]></notes>
 		<info name="release" value="19860816" />
 		<part name="flop1" interface="floppy_5_25">
@@ -756,41 +862,42 @@ Doesn't start
 		</part>
 	</software>
 
-	<software name="ritett" supported="no">
+	<software name="ritett">
 		<description>RitEtt (enanvändare)</description>
 		<year>1986</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Throws "Kan inte ladda"
-Requires hardware key 7, which isn't emulated yet
-]]></notes>
 		<info name="serial" value="24-34250" />
 		<info name="release" value="19860404" />
+		<info name="usage" value="Requires 256 KB of RAM"/>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="5108622">
 				<rom name="ritett.mfi" size="5108622" crc="20c3dc41" sha1="e2b0586d5b472959f65f0d07ad747bbcf481a497"/>
 			</dataarea>
 		</part>
-		<part name="key" interface="compis_key">
+		<part name="key" interface="compis_j5">
 			<feature name="part_id" value="Programvarunyckel 7"/>
+			<feature name="slot" value="esselte"/>
 			<dataarea name="rom" size="2">
-				<rom value="0xe3" offset="0" size="1" loadflag="fill" />
-				<rom value="0x0f" offset="1" size="1" loadflag="fill" />
+				<rom name="key7.bin" size="2" crc="a435af41" sha1="fe24ffeaf889133448c3600f982509e3fce06e7b"/>
 			</dataarea>
 		</part>
 	</software>
 
-	<software name="raknrattd" cloneof="raknratt" supported="no">
+	<software name="raknrattd" cloneof="raknratt">
 		<description>Räkna lätt, räkna rätt (demo, ekonomiredaktionen, version 6175)</description>
 		<year>19??</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Requires hardware key 34, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-4408-7" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="2209405">
 				<rom name="Rakna latt, rakna ratt demo.mfm" size="2209405" crc="acc2bf39" sha1="f08288227e1ea1586976163ba42499aa13244c95"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="part_id" value="Programvarunyckel 34"/>
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key34.bin" size="2" crc="e8526497" sha1="126ff4e53a1d0cdf44c6f54101321c2fd3bd0dcb"/>
 			</dataarea>
 		</part>
 	</software>
@@ -805,6 +912,13 @@ Requires hardware key 34, which isn't dumped
 				<rom name="rakna latt, rakna ratt.mfm" size="2209544" crc="1268cd5d" sha1="56c31ccadf4515e5926eadd2e3cd7639611e8cb4"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="part_id" value="Programvarunyckel 34"/>
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key34.bin" size="2" crc="e8526497" sha1="126ff4e53a1d0cdf44c6f54101321c2fd3bd0dcb"/>
+			</dataarea>
+		</part>
 	</software>
 
 	<software name="skatteprog" supported="no">
@@ -814,6 +928,7 @@ Requires hardware key 34, which isn't dumped
 		<notes><![CDATA[
 Dumped from non-original media
 Disk is damaged
+MS-DOS high density disk, not for Compis
 ]]></notes>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="3525632">
@@ -848,17 +963,20 @@ Dumped from non-original media
 		</part>
 	</software>
 
-	<software name="skriv" supported="no">
+	<software name="skriv">
 		<description>Skriv lätt, skriv rätt (version 8101, ekonomiredaktionen)</description>
 		<year>19??</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-requires a hardware key, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-33825-7" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="5632695">
 				<rom name="skriv ltt, skriv rtt v8101 (19xx)(esselte studium)(se)[24-33825-7].mfi" size="5632695" crc="f34f2e33" sha1="c033e7fdfac86d6f4c0959ae05a92413bc356efd"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="f198eeb1" sha1="9dedf919e451a05d2306c9a3d7f542633f796b6c"/>
 			</dataarea>
 		</part>
 	</software>
@@ -888,17 +1006,23 @@ requires a hardware key, which isn't dumped
 				<rom name="StatEtt Analys.mfm" size="2217707" crc="017ae3c4" sha1="6ff89815eb79ca9cd6369defaca59948035275e0"/>
 			</dataarea>
 		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="335b104a" sha1="690d5f1897b28edeefb96fb3f624a690dde1489f"/>
+			</dataarea>
+		</part>
 	</software>
 
-	<software name="statettb" cloneof="statett" supported="no">
+	<software name="statettb" cloneof="statett">
 		<description>StatEtt (beta, nät/skollicens)</description>
 		<year>1987</year>
 		<publisher>Esselte Studium</publisher>
 		<notes><![CDATA[
 Dumped from non-original media
-"Kan inte ladda"
 ]]></notes>
 		<info name="release" value="19871019" />
+		<info name="usage" value="Requires 256 KB of RAM"/>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="5215315">
 				<rom name="statett ver. beta (1987-10-19)(esselte studium)(se).mfi" size="5215315" crc="417c265d" sha1="d4c6c4bd4d6f0be720e485e27b39a2013ec17393" status="baddump"/>
@@ -906,17 +1030,21 @@ Dumped from non-original media
 		</part>
 	</software>
 
-	<software name="stvaratt" supported="no">
+	<software name="stvaratt">
 		<description>Stava rätt på nytt sätt (version 8481)</description>
 		<year>19??</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-Requires hardware key 29, which isn't dumped
-]]></notes>
 		<info name="serial" value="24-34298-X" />
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="2178838">
 				<rom name="Stava ratt pa nytt satt.mfm" size="2178838" crc="9777a5bb" sha1="1ac2be0062fe800deed3cbccddb95710ae116d92"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="part_id" value="Programvarunyckel 29"/>
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key29.bin" size="2" crc="5616ab75" sha1="83353d83ad076acc5c1f4dcc2559dfd28cdacc1a"/>
 			</dataarea>
 		</part>
 	</software>
@@ -930,6 +1058,12 @@ Requires hardware key 29, which isn't dumped
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="2217678">
 				<rom name="StilPlus.mfm" size="2217678" crc="b16bb821" sha1="d965a865e3f97d7d256c89176948ef371d65254b"/>
+			</dataarea>
+		</part>
+		<part name="key" interface="compis_j5">
+			<feature name="slot" value="esselte"/>
+			<dataarea name="rom" size="2">
+				<rom name="key.bin" size="2" crc="cedb514a" sha1="be2b23b9f84780c1040d49adabf8742454b49940"/>
 			</dataarea>
 		</part>
 	</software>
@@ -989,15 +1123,13 @@ Requires hardware key 29, which isn't dumped
 		</part>
 	</software>
 
-	<software name="tabba" supported="no">
+	<software name="tabba">
 		<description>Tabba lätt, tabba rätt (version 7235)</description>
 		<year>1987</year>
 		<publisher>Esselte Studium</publisher>
-		<notes><![CDATA[
-EXECUTION ERROR
-]]></notes>
 		<info name="serial" value="24-34825-2" />
 		<info name="programmer" value="Karin Kimby Victor" />
+		<info name="usage" value="Requires 256 KB of RAM"/>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="3997995">
 				<rom name="tabba ltt v7235 (19xx)(esselte studium)(se)[24-34825-2].mfi" size="3997995" crc="aa096671" sha1="04bfd3ae4a10bcd0e75b9b0f6aa78727828c38ca"/>
