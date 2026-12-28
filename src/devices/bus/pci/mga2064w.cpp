@@ -25,7 +25,10 @@ mga2064w_device::mga2064w_device(const machine_config &mconfig, const char *tag,
 	, device_memory_interface(mconfig, *this)
 	, m_vga(*this, "vga")
 	, m_bios(*this, "bios")
+	, m_option(0)
 {
+	// TODO: class code strapped thru vgaboot strap pin MDQ<5>
+	// i.e. can be 0x038000 if that's off
 	set_ids(0x102b0519, 0x01, 0x030000, 0x00000000);
 	m_mgabase1_real_space_config = address_space_config("mgabase1_regs", ENDIANNESS_LITTLE, 32, 14, 0, address_map_constructor(FUNC(mga2064w_device::mgabase1_map), this));
 }
@@ -65,21 +68,39 @@ void mga2064w_device::device_start()
 {
 	pci_card_device::device_start();
 	// NOTE: following is swapped on G400
-	add_map(    16*1024, M_MEM, FUNC(mga2064w_device::mgabase1_map));
-	add_map(8*1024*1024, M_MEM, FUNC(mga2064w_device::mgabase2_map));
+	add_map(    16*1024, M_MEM,          FUNC(mga2064w_device::mgabase1_map));
+	add_map(8*1024*1024, M_MEM | M_PREF, FUNC(mga2064w_device::mgabase2_map));
 	//  add_rom_from_region();
 
 	add_rom((u8 *)m_bios->base(), 0x10000);
+
+	save_item(NAME(m_option));
+	save_item(NAME(m_mgabase1_real_index));
 }
 
 void mga2064w_device::device_reset()
 {
 	pci_card_device::device_reset();
 
+	// bit 7 (PCI reserved) hardwired to 1 for continouous address/data stepping for read access
+	command = 0x0080;
+	// VGA snoop enabled only if OPTION vgaioen is enabled
+	command_mask = 0x0023;
+	// fast back-to-back capable, medium DEVSEL#
+	status = 0x0280;
+
 	// INTA#
 	intr_pin = 1;
+
+	// TODO: strapped
+	m_option = (1 << 30) | (1 << 8);
+	m_vga->set_option_interleave(0);
+
+	// TODO: under soft reset
 	m_mgabase1_real_index = 0;
 	m_dwgreg.state = DRAW_IDLE;
+
+	remap_cb();
 }
 
 device_memory_interface::space_config_vector mga2064w_device::memory_space_config() const
@@ -92,7 +113,7 @@ device_memory_interface::space_config_vector mga2064w_device::memory_space_confi
 void mga2064w_device::config_map(address_map &map)
 {
 	pci_card_device::config_map(map);
-//  map(0x40, 0x43) OPTION
+	map(0x40, 0x43).rw(FUNC(mga2064w_device::option_r), FUNC(mga2064w_device::option_w));
 	map(0x44, 0x47).rw(FUNC(mga2064w_device::mga_index_r), FUNC(mga2064w_device::mga_index_w));
 	map(0x48, 0x4b).rw(FUNC(mga2064w_device::mga_data_r), FUNC(mga2064w_device::mga_data_w));
 }
@@ -100,7 +121,14 @@ void mga2064w_device::config_map(address_map &map)
 void mga2064w_device::mgabase1_map(address_map &map)
 {
 	map(0x0000, 0x1bff).rw(FUNC(mga2064w_device::dmawin_idump_r), FUNC(mga2064w_device::dmawin_iload_w));
-	map(0x1c00, 0x1dff).m(FUNC(mga2064w_device::dwgreg_map));
+	// TODO: Power PC endian mode applies to ranges $1c00 ~ $1eff
+	map(0x1c00, 0x1cff).m(FUNC(mga2064w_device::dwgreg_map));
+	map(0x1d00, 0x1dff).lw32(
+		NAME([this] (offs_t offset, u32 data, u32 mem_mask) {
+			space(AS_IO).write_dword(0x1c00 + offset * 4, data, mem_mask);
+			draw_trigger();
+		})
+	);
 //  map(0x1e00, 0x1eff) HSTREG Host registers
 	map(0x1e10, 0x1e13).r(FUNC(mga2064w_device::fifo_status_r));
 	map(0x1e14, 0x1e17).r(FUNC(mga2064w_device::status_r));
@@ -121,8 +149,8 @@ void mga2064w_device::mgabase2_map(address_map &map)
 }
 
 // assume all registers to work with dword accesses only
-// all signed registers are in two's complement
-// TODO: accessing 0x1dxx starts the drawing engine
+// all signed registers are in two's complement.
+// Accessing 0x1dxx mirrors this map and starts the drawing engine
 // will otherwise treat iload / idump access as register access,
 // it's also necessary for anything like BMONOLEF to work at least.
 void mga2064w_device::dwgreg_map(address_map &map)
@@ -177,10 +205,23 @@ void mga2064w_device::dwgreg_map(address_map &map)
 		})
 	);
 	// XYSTRT
+	// alternate way to load up XDST/YDST/AR[5]/AR[6]
 	map(0x0040, 0x0043).lw32(
 		NAME([this] (offs_t offset, u32 data, u32 mem_mask) {
 			LOGDRAW("dwgreg: XYSTRT %08x & %08x\n", data, mem_mask);
-			// TODO: alternate way to load AR5 / AR6 / XDST / YDST
+			if (ACCESSING_BITS_0_15)
+			{
+				const s32 lo_data = util::sext(data & 0xffff, 16);
+				m_dwgreg.xdst = lo_data;
+				m_dwgreg.ar[5] = lo_data;
+			}
+
+			if (ACCESSING_BITS_16_31)
+			{
+				const s32 hi_data = util::sext(data >> 16, 16);
+				m_dwgreg.ydst = hi_data;
+				m_dwgreg.ar[6] = hi_data;
+			}
 		})
 	);
 	// XYEND
@@ -210,6 +251,8 @@ void mga2064w_device::dwgreg_map(address_map &map)
 	map(0x0058, 0x005b).lw32(
 		NAME([this] (offs_t offset, u32 data, u32 mem_mask) {
 			LOGDRAW("dwgreg: SGN %08x & %08x\n", data, mem_mask);
+			COMBINE_DATA(&m_dwgreg.sgn);
+
 			LOGDRAW("\tsdydxl %s|scanleft %d|sdxl %s|sdy %s|sdxr %d\n"
 				, BIT(data, 0) ? "x major axis" : "y major axis"
 				// sdydxl and scanleft are shared
@@ -247,7 +290,7 @@ void mga2064w_device::dwgreg_map(address_map &map)
 		})
 	);
 	// FXBNDRY
-	map(0x0084, 0x0087).select(0x100).lw32(
+	map(0x0084, 0x0087).lw32(
 		NAME([this] (offs_t offset, u32 data, u32 mem_mask) {
 			// signed 16-bit
 			m_dwgreg.fxleft = (s16)(data & 0xffff);
@@ -256,41 +299,37 @@ void mga2064w_device::dwgreg_map(address_map &map)
 				, data, mem_mask
 				, m_dwgreg.fxleft, m_dwgreg.fxright
 			);
-			if (BIT(offset, 6))
-				draw_trigger();
 		})
 	);
 	// YDSTLEN
-	map(0x0088, 0x008b).select(0x100).lw32(
+	// alternative way to access YDST (bits 31-16) and LEN (15-0) with a single dword
+	map(0x0088, 0x008b).lw32(
 		NAME([this] (offs_t offset, u32 data, u32 mem_mask) {
-			// alternative way to access YDST (bits 31-16) and LEN (15-0) with a single dword
 			m_dwgreg.len = data & 0xffff;
-			// TODO: YDST bits 31-16 with signed conversion (should it be 16 not 15?)
-			m_dwgreg.ydst = util::sext(data >> 16, 15);
+			m_dwgreg.ydst = util::sext(data >> 16, 16);
 			LOGDRAW("dwgreg: YDSTLEN %08x & %08x (YDST %d|LEN %d)\n"
 				, data, mem_mask
 				, data >> 16, m_dwgreg.len
 			);
-			if (BIT(offset, 6))
-				draw_trigger();
 		})
 	);
 	// PITCH
 	map(0x008c, 0x008f).lw32(
 		NAME([this] (offs_t offset, u32 data, u32 mem_mask) {
 			m_dwgreg.pitch = data & 0xfff;
+			m_dwgreg.ylin = BIT(data, 15);
 			LOGDRAW("dwgreg: PITCH %08x & %08x %d|ylin %d %s\n"
 				, data, mem_mask
 				, m_dwgreg.pitch
-				, BIT(data, 15), BIT(data, 15) ? "linear format" : "xy format"
+				, m_dwgreg.ylin, m_dwgreg.ylin ? "linear format" : "xy format"
 			);
 		})
 	);
 	// YDST
 	map(0x0090, 0x0093).lw32(
 		NAME([this] (offs_t offset, u32 data, u32 mem_mask) {
-			// FIXME: signed 22-bits
-			m_dwgreg.ydst = data & 0x3fffff;
+			// signed 22-bits here
+			m_dwgreg.ydst = util::sext(data & 0x3fffff, 22);
 			m_dwgreg.sellin = (data >> 29) & 7;
 			// TODO: depends on ylin for bit meaning
 			LOGDRAW("dwgreg: YDST %08x & %08x|ydst %08x|sellin %d\n"
@@ -398,6 +437,14 @@ void mga2064w_device::dwgctl_w(offs_t offset, u32 data, u32 mem_mask)
 {
 	COMBINE_DATA(&m_dwgreg.dwgctl);
 	LOGDRAW("dwgreg: DWGCTL -> %08x & %08x\n", data, mem_mask);
+	if (BIT(m_dwgreg.dwgctl, 12))
+		std::fill(std::begin(m_dwgreg.ar), std::end(m_dwgreg.ar), 0);
+	if (BIT(m_dwgreg.dwgctl, 13))
+		m_dwgreg.sgn = 0;
+	// TODO: handle once we have SHIFT handling
+	//if (BIT(m_dwgreg.dwgctl, 14))
+	//	m_dwgreg.shift = 0;
+
 	const char *const opcode_mnemonics[16] = {
 		"LINE_OPEN", "AUTOLINE_OPEN", "LINE_CLOSE", "AUTOLINE_CLOSE",
 		"TRAP",      "TEXTURE_TRAP",  "<reserved>", "<reserved>",
@@ -494,14 +541,13 @@ void mga2064w_device::draw_trigger()
 	const u8 bop = (m_dwgreg.dwgctl >> 16) & 0xf;
 	const u8 bltmod = (m_dwgreg.dwgctl >> 25) & 0xf;
 
-	if (bop != 0xc)
-		return;
-
 	const s32 ystart = m_dwgreg.ydst;
 	const s32 yend = ystart + m_dwgreg.len;
 	const s32 xstart = m_dwgreg.fxleft;
 	const s32 xend = m_dwgreg.fxright;
+	const bool transc = BIT(m_dwgreg.dwgctl, 30);
 
+	// TODO: we should be out of IDUMP/ILOAD phases over the next trigger most of the time.
 	if (m_dwgreg.state != DRAW_IDLE)
 		LOGWARN("\t(in-flight! %d)\n", m_dwgreg.state);
 
@@ -519,10 +565,22 @@ void mga2064w_device::draw_trigger()
 			}
 			for (int y = ystart; y < yend; y++)
 			{
-				for (int x = xstart; x < xend; x++)
+				const u32 y_base = y * m_dwgreg.pitch;
+
+				if (y_base != std::clamp<u32>(y_base, m_dwgreg.cytop, m_dwgreg.cybot))
+					continue;
+
+				for (int x = xstart; x < xend + 1; x++)
 				{
-					m_vga->write_memory(x + (y * m_dwgreg.pitch), m_dwgreg.fcol & 0xff);
+					//const u8 src = m_vga->mem_linear_r(y_base + x);
+					if (x != std::clamp<s16>(x, m_dwgreg.cxleft, m_dwgreg.cxright))
+						continue;
+					const u8 dst = m_vga->mem_linear_r(y_base + x);
+					const u8 res = bop_table[bop](m_dwgreg.fcol & 0xff, dst);
+
+					m_vga->mem_linear_w(y_base + x, res);
 				}
+				m_dwgreg.ydst = y;
 			}
 			break;
 		}
@@ -533,45 +591,77 @@ void mga2064w_device::draw_trigger()
 			{
 				// BMONOLEF only for now
 				if (bltmod)
-					return;
-
-				const u32 source_base = m_dwgreg.ar[3] & 0xffffff;
-				// TODO: verify me, may be 18
-				const s32 source_pitch = util::sext(m_dwgreg.ar[5], 17);
-				int src_x = 0;
-				int src_y = 0;
-				for (int y = ystart; y < yend; y ++, src_y ++)
 				{
-					for (int x = xstart; x < xend; x+=8, src_x ++)
-					{
-						const u32 char_position = (src_x + src_y * source_pitch);
-						const u8 char_data = m_vga->read_memory(source_base + char_position);
-						for (int xi = 0; xi < 8; xi ++)
-						{
-							const u8 pen_dot = (char_data >> (7-xi)) & 1;
+					LOGWARN("\tBITBLT: unemulated bltmod %d\n", bltmod);
+					return;
+				}
 
-							u8 color_pen = (pen_dot ? m_dwgreg.fcol : m_dwgreg.bcol) & 0xff;
-							m_vga->write_memory((x + xi) + m_dwgreg.pitch * y, color_pen);
+				u32 src_address = m_dwgreg.ar[3] & 0x3ff'ffff;
+
+				//const s32 source_pitch = xend - xstart + 1; //util::sext(m_dwgreg.ar[5], 18);
+				//printf("base %08x (left %d right %d sext %d)\n", src_address, s32(m_dwgreg.fxleft), s32(m_dwgreg.fxright), util::sext(m_dwgreg.ar[5], 18));
+				//printf("ylin %d ypitch %d SGN %d LSB first %d\n", m_dwgreg.ylin, m_dwgreg.pitch, BIT(m_dwgreg.sgn, 2), ((m_dwgreg.dwgctl >> 25) & 0xf) == 0 );
+				//if (source_pitch <= 0)
+				//	return;
+
+				for (int y = ystart; y < yend; y++)
+				{
+					const u32 y_base = m_dwgreg.pitch * y;
+					if (y_base != std::clamp<u32>(y_base, m_dwgreg.cytop, m_dwgreg.cybot))
+						continue;
+
+					for (int x = xstart; x < xend + 1; x++)
+					{
+						if (x != std::clamp<s16>(x, m_dwgreg.cxleft, m_dwgreg.cxright))
+							continue;
+
+						const u8 char_data = m_vga->mem_linear_r(src_address >> 3);
+
+						const u8 pen_dot = BIT(char_data, src_address & 7);
+
+						if (pen_dot || !transc)
+						{
+							const u8 color_pen = (pen_dot ? m_dwgreg.fcol : m_dwgreg.bcol) & 0xff;
+							const u8 dst = m_vga->mem_linear_r(x + y_base);
+							const u8 res = bop_table[bop](color_pen, dst);
+							m_vga->mem_linear_w(x + y_base, res);
 						}
 
+						src_address++;
 					}
+					m_dwgreg.ydst = y;
 				}
+				m_dwgreg.ar[3] = src_address & 0x3ffffff;
 			}
 			else
 			{
-				const u32 source_base = m_dwgreg.ar[3] & 0xffffff;
-				// TODO: verify me, may be 18
-				const s32 source_pitch = util::sext(m_dwgreg.ar[5], 17);
+				const s32 source_base = util::sext(m_dwgreg.ar[3] & 0xff'ffff, 24);
+				const s32 source_pitch = util::sext(m_dwgreg.ar[5], 18);
 				int src_x = 0;
 				int src_y = 0;
+				const int x_dir = BIT(m_dwgreg.sgn, 0);
 				for (int y = ystart; y < yend; y++, src_y++)
 				{
-					for (int x = xstart; x < xend; x++, src_x++)
+					const u32 y_base = y * m_dwgreg.pitch;
+
+					if (y_base != std::clamp<u32>(y_base, m_dwgreg.cytop, m_dwgreg.cybot))
+						continue;
+
+					const u32 src_base = source_base + (source_pitch * src_y);
+					for (int x = xstart; x < xend + 1; x++, src_x++)
 					{
-						u8 color_pen = m_vga->read_memory(source_base + (source_pitch * src_y) + src_x);
-						m_vga->write_memory(x + y * m_dwgreg.pitch, color_pen);
+						if (x != std::clamp<s16>(x, m_dwgreg.cxleft, m_dwgreg.cxright))
+							continue;
+
+						const u8 src = m_vga->mem_linear_r(src_base + src_x * x_dir);
+						const u8 dst = m_vga->mem_linear_r(y_base + x);
+						const u8 res = bop_table[bop](src, dst);
+						m_vga->mem_linear_w(y_base + x, res);
 					}
+					m_dwgreg.ydst = y;
 				}
+				m_dwgreg.ar[3] = u32(source_base + source_pitch * src_y);
+				m_dwgreg.ar[0] = u32(s32(m_dwgreg.ar[0]) + source_pitch * m_dwgreg.len);
 			}
 			break;
 		}
@@ -580,12 +670,19 @@ void mga2064w_device::draw_trigger()
 			m_dwgreg.state = DRAW_ILOAD;
 			m_dwgreg.current_x = 0;
 			m_dwgreg.current_y = 0;
+			m_dwgreg.iload_bltmod = bltmod;
+			m_dwgreg.iload_bop = bop;
+			//printf("ILOAD %08x: %08x %08x %08x\n", m_dwgreg.dwgctl, m_dwgreg.ar[0], m_dwgreg.ar[3], m_dwgreg.ar[5]);
 			break;
 		// IDUMP
 		case 0xa:
 			m_dwgreg.state = DRAW_IDUMP;
 			m_dwgreg.current_x = 0;
 			m_dwgreg.current_y = 0;
+			//printf("IDUMP %08x: %08x %08x %08x\n", m_dwgreg.dwgctl, m_dwgreg.ar[0], m_dwgreg.ar[3], m_dwgreg.ar[5]);
+			break;
+		default:
+			LOGWARN("unemulated opcod %d\n", opcod);
 			break;
 	}
 
@@ -604,7 +701,7 @@ u32 mga2064w_device::dmawin_idump_r(offs_t offset, u32 mem_mask)
 			const u32 x_base = m_dwgreg.current_x + m_dwgreg.fxleft;
 
 			for (int xi = 0; xi < 4; xi ++)
-				res |= m_vga->read_memory((y_base) + (x_base + xi)) << (xi * 8);
+				res |= m_vga->mem_linear_r((y_base) + (x_base + xi)) << (xi * 8);
 			m_dwgreg.current_x += 4;
 			if (m_dwgreg.current_x > m_dwgreg.ar[0])
 			{
@@ -618,7 +715,7 @@ u32 mga2064w_device::dmawin_idump_r(offs_t offset, u32 mem_mask)
 		}
 		default:
 			LOGWARN("Unemulated IDUMP read state [%08x] mem_mask %08x\n", offset * 4, mem_mask);
-			res = 0xdeadbeef;
+			res = machine().rand();
 			break;
 	}
 	return res;
@@ -632,24 +729,62 @@ void mga2064w_device::dmawin_iload_w(offs_t offset, u32 data, u32 mem_mask)
 	{
 		case DRAW_ILOAD:
 		{
-			const u32 y_base = m_dwgreg.pitch * (m_dwgreg.current_y + m_dwgreg.ydst);
-			const u32 x_base = m_dwgreg.current_x + m_dwgreg.fxleft;
-
-			for (int xi = 0; xi < 4; xi++)
+			// TODO: functional programming
+			switch (m_dwgreg.iload_bltmod)
 			{
-				u8 color_pen = (data >> (8 * xi)) & 0xff;
-				m_vga->write_memory((y_base) + (x_base + xi), color_pen);
-			}
-			m_dwgreg.current_x += 4;
-			if (m_dwgreg.current_x > m_dwgreg.ar[0])
-			{
-				m_dwgreg.current_x = 0;
-				m_dwgreg.current_y ++;
-				// Note: this is unnecessary, really changes with OPMODE
-				if (m_dwgreg.current_y > m_dwgreg.len)
-					m_dwgreg.state = DRAW_IDLE;
-			}
+				case 4:
+				{
+					data = swapendian_int32(data);
+					for (int xi = 0; xi < 32; xi++)
+					{
+						const u32 y_base = m_dwgreg.pitch * (m_dwgreg.current_y + m_dwgreg.ydst);
+						const u32 x_base = m_dwgreg.current_x + m_dwgreg.fxleft;
 
+						const u8 pat = BIT(data, 31 - xi) ? m_dwgreg.fcol : m_dwgreg.bcol;
+						const u8 dst = m_vga->mem_linear_r(y_base + x_base);
+						const u8 res = bop_table[m_dwgreg.iload_bop](pat, dst);
+						m_vga->mem_linear_w(y_base + x_base, res);
+
+						m_dwgreg.current_x ++;
+						if (m_dwgreg.current_x > m_dwgreg.ar[0])
+						{
+							m_dwgreg.current_x = 0;
+							m_dwgreg.current_y ++;
+							// Note: this is unnecessary, really changes with OPMODE
+							if (m_dwgreg.current_y > m_dwgreg.len)
+							{
+								m_dwgreg.state = DRAW_IDLE;
+								return;
+							}
+						}
+					}
+
+					break;
+				}
+				// BFCOL
+				case 2:
+				{
+					const u32 y_base = m_dwgreg.pitch * (m_dwgreg.current_y + m_dwgreg.ydst);
+					const u32 x_base = m_dwgreg.current_x + m_dwgreg.fxleft;
+
+					for (int xi = 0; xi < 4; xi++)
+					{
+						u8 color_pen = (data >> (8 * xi)) & 0xff;
+						m_vga->mem_linear_w((y_base) + (x_base + xi), color_pen);
+					}
+					m_dwgreg.current_x += 4;
+					if (m_dwgreg.current_x > m_dwgreg.ar[0])
+					{
+						m_dwgreg.current_x = 0;
+						m_dwgreg.current_y ++;
+						// Note: this is unnecessary, really changes with OPMODE
+						if (m_dwgreg.current_y > m_dwgreg.len)
+							m_dwgreg.state = DRAW_IDLE;
+					}
+
+					break;
+				}
+			}
 			break;
 		}
 		default:
@@ -682,23 +817,63 @@ void mga2064w_device::vram_w(offs_t offset, uint8_t data)
 void mga2064w_device::map_extra(uint64_t memory_window_start, uint64_t memory_window_end, uint64_t memory_offset, address_space *memory_space,
 							uint64_t io_window_start, uint64_t io_window_end, uint64_t io_offset, address_space *io_space)
 {
-	// TODO: both can be disabled thru config options
 	if (BIT(command, 1))
 		memory_space->install_readwrite_handler(0xa0000, 0xbffff, read8sm_delegate(*this, FUNC(mga2064w_device::vram_r)), write8sm_delegate(*this, FUNC(mga2064w_device::vram_w)));
 
-	if (BIT(command, 0))
+	if (BIT(command, 0) && BIT(m_option, 8))
 		io_space->install_device(0x0000, 0xffff, *this, &mga2064w_device::legacy_io_map);
 }
 
 /*
- * MGA_INDEX / MGA_DATA
+ * PCI $40 OPTION
+ *
+ *    [31]    powerpc: Power PC mode
+ *    [30]     biosen: BIOS enable (0 = makes the expansion ROM to disconnect)
+ *    [29]    noretry: 1 = disables PCI retries on initial data transfers
+ * [28:24]  productid: (r/o) strapped thru MDQ<4:0>
+ *    [20]   eepromwt: EEPROM write enable (for a flash ROM?)
+ * [19:16]     rfhcnt: refresh counter
+ *    [12] interleave: enable memory interleave (0 = 32-bit RAMDAC, 1 = 64-bit)
+ *                     effectively changes VRAM calcs in VGA core
+ *     [8]    vgaioen: enables VGA I/O range
+ */
+u32 mga2064w_device::option_r()
+{
+	if (!machine().side_effects_disabled())
+		LOG("OPTION read\n");
+	return m_option;
+}
+
+void mga2064w_device::option_w(offs_t offset, u32 data, u32 mem_mask)
+{
+	u32 const old = m_option;
+	// TODO: disallow writing to 28:24
+	COMBINE_DATA(&m_option);
+
+	if (old ^ m_option)
+	{
+		LOG("OPTION write %08x & %08x -> %08x\n", data, mem_mask, m_option);
+		if (BIT(old ^ m_option, 12))
+			m_vga->set_option_interleave(BIT(m_option, 12));
+
+		if (BIT(old ^ m_option, 8))
+			remap_cb();
+	}
+
+	// TODO: matters for big endian hosts
+	if (BIT(m_option, 31))
+		popmessage("mga2064w.cpp: unemulated Power PC mode!");
+}
+
+/*
+ * PCI $44 MGA_INDEX / PCI $48 MGA_DATA
  * aliases for accessing mgabase1 thru PCI config space
  * i.e. a backdoor for x86 in real mode
  */
-
 u32 mga2064w_device::mga_index_r()
 {
-	LOGALIAS("MGA_INDEX read\n");
+	if (!machine().side_effects_disabled())
+		LOGALIAS("MGA_INDEX read\n");
 	return m_mgabase1_real_index & 0x3ffc;
 }
 
@@ -720,3 +895,31 @@ void mga2064w_device::mga_data_w(offs_t offset, u32 data, u32 mem_mask)
 {
 	space(AS_IO).write_dword(m_mgabase1_real_index, data, mem_mask);
 }
+
+/*
+ * BOP functions (2 operands x16)
+ */
+
+u8 mga2064w_device::bop00(u8 s, u8 d) { return 0; }
+u8 mga2064w_device::bop01(u8 s, u8 d) { return ~(d | s); }
+u8 mga2064w_device::bop02(u8 s, u8 d) { return d & (~s); }
+u8 mga2064w_device::bop03(u8 s, u8 d) { return ~s; }
+u8 mga2064w_device::bop04(u8 s, u8 d) { return (~d) & s; }
+u8 mga2064w_device::bop05(u8 s, u8 d) { return ~d; }
+u8 mga2064w_device::bop06(u8 s, u8 d) { return d ^ s; }
+u8 mga2064w_device::bop07(u8 s, u8 d) { return ~(d & s); }
+u8 mga2064w_device::bop08(u8 s, u8 d) { return d & s; }
+u8 mga2064w_device::bop09(u8 s, u8 d) { return ~(d ^ s); }
+u8 mga2064w_device::bop0a(u8 s, u8 d) { return d; }
+u8 mga2064w_device::bop0b(u8 s, u8 d) { return d | (~s); }
+u8 mga2064w_device::bop0c(u8 s, u8 d) { return s; }
+u8 mga2064w_device::bop0d(u8 s, u8 d) { return (~d) | s; }
+u8 mga2064w_device::bop0e(u8 s, u8 d) { return  d | s;}
+u8 mga2064w_device::bop0f(u8 s, u8 d) { return 0xff; }
+
+
+u8 (*const mga2064w_device::bop_table[16])(u8 s, u8 d) = {
+	bop00, bop01, bop02, bop03, bop04, bop05, bop06, bop07,
+	bop08, bop09, bop0a, bop0b, bop0c, bop0d, bop0e, bop0f
+};
+
