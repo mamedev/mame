@@ -62,6 +62,7 @@ TODO: Volleyball...
 #include "nl_rebound.h"
 #include "nl_pong.h"
 #include "nl_pongdoubles.h"
+#include "nl_quadrapong.h"
 
 #include "screen.h"
 #include "speaker.h"
@@ -198,6 +199,30 @@ public:
 private:
 
 };
+
+class quadrapong_state : public ttl_mono_state
+{
+public:
+	quadrapong_state(const machine_config &mconfig, device_type type, const char *tag)
+		: ttl_mono_state(mconfig, type, tag)
+	{
+	}
+
+	void quadrapong(machine_config &config);
+
+private:
+	NETDEV_ANALOG_CALLBACK_MEMBER(video_cb)
+	{
+		m_video->update_monochrome(data, time);
+	}
+
+	NETDEV_ANALOG_CALLBACK_MEMBER(sync_cb)
+	{
+		m_video->update_sync(data, time);
+	}
+
+};
+
 
 class breakout_state : public ttl_mono_state
 {
@@ -369,6 +394,25 @@ static INPUT_PORTS_START( pongd )
 	PORT_START("VR2")
 	PORT_ADJUSTER( 50, "VR2 - 50k, Paddle 2 adjustment" )   NETLIST_ANALOG_PORT_CHANGED("maincpu", "vr1")
 #endif
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( quadrapong )
+	PORT_START( "PADDLE0" ) /* fake input port for player 1 paddle */
+	PORT_BIT( 0xff, 0x00, IPT_PADDLE_V ) PORT_SENSITIVITY(2) PORT_KEYDELTA(100) PORT_CENTERDELTA(0) NETLIST_ANALOG_PORT_CHANGED("maincpu", "pot0")
+
+	PORT_START( "PADDLE1" ) /* fake input port for player 2 paddle */
+	PORT_BIT( 0xff, 0x00, IPT_PADDLE_V ) PORT_SENSITIVITY(2) PORT_KEYDELTA(100) PORT_CENTERDELTA(0) PORT_PLAYER(2) NETLIST_ANALOG_PORT_CHANGED("maincpu", "pot1")
+
+	PORT_START( "PADDLE2" ) /* fake input port for player 3 paddle */
+	PORT_BIT( 0xff, 0x00, IPT_PADDLE ) PORT_SENSITIVITY(2) PORT_KEYDELTA(100) PORT_CENTERDELTA(0) PORT_PLAYER(3) NETLIST_ANALOG_PORT_CHANGED("maincpu", "pot2")
+
+	PORT_START( "PADDLE3" ) /* fake input port for player 4 paddle */
+	PORT_BIT( 0xff, 0x00, IPT_PADDLE ) PORT_SENSITIVITY(2) PORT_KEYDELTA(100) PORT_CENTERDELTA(0) PORT_PLAYER(4) NETLIST_ANALOG_PORT_CHANGED("maincpu", "pot3")
+
+	PORT_START("IN0") /* fake as well */
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1 )     NETLIST_LOGIC_PORT_CHANGED("maincpu", "coinsw")
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_START1 )     NETLIST_LOGIC_PORT_CHANGED("maincpu", "startsw")
+
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( breakout )
@@ -559,6 +603,41 @@ void pong_state::pongd(machine_config &config)
 	DAC_16BIT_R2R_TWOS_COMPLEMENT(config, m_dac, 0).add_route(ALL_OUTPUTS, "speaker", 0.5); // unknown DAC
 }
 
+void quadrapong_state::quadrapong(machine_config &config)
+{
+	/* basic machine hardware */
+	NETLIST_CPU(config, "maincpu", netlist::config::DEFAULT_CLOCK()).set_source(NETLIST_NAME(quadrapong));
+
+	// Match DICE's per-paddle 555 timing-resistance ranges.
+	NETLIST_ANALOG_INPUT(config, "maincpu:pot0", "A10_R.R").set_mult_offset(RES_K(128.0) / 255.0, RES_K(17.0));
+	NETLIST_ANALOG_INPUT(config, "maincpu:pot1", "B10_R.R").set_mult_offset(RES_K(128.0) / 255.0, RES_K(17.0));
+	NETLIST_ANALOG_INPUT(config, "maincpu:pot2", "C10_R.R").set_mult_offset(RES_K(170.0) / 255.0, RES_K(30.0));
+	NETLIST_ANALOG_INPUT(config, "maincpu:pot3", "D10_R.R").set_mult_offset(RES_K(170.0) / 255.0, RES_K(30.0));
+	//NETLIST_LOGIC_INPUT(config, "maincpu:sw1a", "DIPSW1.POS", 0);
+	//NETLIST_LOGIC_INPUT(config, "maincpu:sw1b", "DIPSW2.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:coinsw", "COIN_SW.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:startsw", "START_SW.POS", 0);
+
+	NETLIST_ANALOG_OUTPUT(config, "maincpu:snd0").set_params("AUDIO", FUNC(quadrapong_state::sound_cb_analog));
+	NETLIST_ANALOG_OUTPUT(config, "maincpu:vid0").set_params("videomix", FUNC(quadrapong_state::video_cb));
+	NETLIST_ANALOG_OUTPUT(config, "maincpu:sync").set_params("COMPOSITE_SYNC", FUNC(quadrapong_state::sync_cb));
+	/* video hardware */
+	SCREEN(config, "screen");
+	FIXFREQ(config, m_video)
+		.set_monitor_clock(MASTER_CLOCK_PONG)
+		.set_horz_params(H_TOTAL_PONG-76,H_TOTAL_PONG-56,H_TOTAL_PONG-8,H_TOTAL_PONG)
+		.set_vert_params(V_TOTAL_PONG-22,V_TOTAL_PONG-10,V_TOTAL_PONG-8,V_TOTAL_PONG)
+		.set_fieldcount(1)
+		.set_threshold(0.11)
+		.set_gain(2.7)
+		.set_horz_scale(2)
+		.set_screen("screen");
+
+	/* sound hardware */
+	SPEAKER(config, "speaker").front_center();
+	DAC_16BIT_R2R_TWOS_COMPLEMENT(config, m_dac, 0).add_route(ALL_OUTPUTS, "speaker", 0.5); // unknown DAC
+}
+
 void rebound_state::rebound(machine_config &config)
 {
 	/* basic machine hardware */
@@ -618,6 +697,10 @@ ROM_START( pongd ) /* dummy to satisfy game entry*/
 	ROM_REGION( 0x10000, "maincpu", ROMREGION_ERASE00 )
 ROM_END
 
+ROM_START( quadrapong ) /* dummy to satisfy game entry*/
+	ROM_REGION( 0x10000, "maincpu", ROMREGION_ERASE00 )
+ROM_END
+
 ROM_START( rebound ) /* dummy to satisfy game entry*/
 	ROM_REGION( 0x10000, "maincpu", ROMREGION_ERASE00 )
 ROM_END
@@ -669,6 +752,7 @@ GAME(  1972, pong,      0, pong,     pong,      pong_state,     empty_init, ROT0
 GAME(  1973, pongd,     0, pongd,    pongd,     pong_state,     empty_init, ROT0,  "Atari", "Pong Doubles", MACHINE_SUPPORTS_SAVE)
 GAMEL( 1974, rebound,   0, rebound,  rebound,   rebound_state,  empty_init, ROT0,  "Atari", "Rebound (Rev B)", MACHINE_SUPPORTS_SAVE, layout_rebound)
 GAMEL( 1976, breakout,  0, breakout, breakout,  breakout_state, empty_init, ROT90, "Atari", "Breakout", MACHINE_SUPPORTS_SAVE, layout_breakout)
+GAME( 1974, quadrapong, 0, quadrapong,quadrapong,quadrapong_state,empty_init,ROT0, "Atari", "Quadrapong", MACHINE_SUPPORTS_SAVE)
 
 // 100% TTL
 //GAMEL(1974, spike,      rebound,  rebound,  rebound,  rebound_state,  empty_init, ROT0,  "Atari/Kee", "Spike", MACHINE_NO_SOUND | MACHINE_NOT_WORKING)

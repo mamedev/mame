@@ -2628,6 +2628,7 @@ breakout
 pong
 pongd
 rebound
+quadrapong
 
 @source:atari/poolshrk.cpp
 poolshrk
