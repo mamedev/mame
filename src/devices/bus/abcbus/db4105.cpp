@@ -159,7 +159,10 @@ databoard_4105_device::databoard_4105_device(const machine_config &mconfig, devi
 	m_1e(*this, "1E"),
 	m_5e(*this, "5E"),
 	m_cs(false),
+	m_data_out(0),
 	m_dma(0),
+	m_req(false),
+	m_drq(false),
 	m_pren(1),
 	m_prac(1),
 	m_trrq(1)
@@ -190,6 +193,7 @@ void databoard_4105_device::device_start()
 	save_item(NAME(m_req));
 	save_item(NAME(m_drq));
 	save_item(NAME(m_pren));
+	save_item(NAME(m_prac));
 	save_item(NAME(m_trrq));
 }
 
@@ -442,13 +446,16 @@ uint8_t databoard_4105_device::abcbus_inp(offs_t offset)
 			data = m_1e->read();
 		}
 
-		// clock REQ FF
-		m_req = m_scsi_bus->ctrl_r() & S_REQ;
+		if (!machine().side_effects_disabled())
+		{
+			// clock REQ FF
+			m_req = m_scsi_bus->ctrl_r() & S_REQ;
 
-		update_ack();
-		update_dma();
+			update_ack();
+			update_dma();
 
-		if (LOG) logerror("%s INP %02x\n", machine().describe_context(), data);
+			if (LOG) logerror("%s INP %02x\n", machine().describe_context(), data);
+		}
 	}
 
 	return data;
@@ -530,13 +537,16 @@ uint8_t databoard_4105_device::abcbus_tren()
 			data = m_scsi_bus->data_r();
 		}
 
-		// clock REQ FF
-		m_req = m_scsi_bus->ctrl_r() & S_REQ;
+		if (!machine().side_effects_disabled())
+		{
+			// clock REQ FF
+			m_req = m_scsi_bus->ctrl_r() & S_REQ;
 
-		update_ack();
-		update_dma();
+			update_ack();
+			update_dma();
 
-		if (LOG) logerror("%s TREN R %02x\n", machine().describe_context(), data);
+			if (LOG) logerror("%s TREN R %02x\n", machine().describe_context(), data);
+		}
 	}
 
 	return data;

@@ -179,7 +179,7 @@ public:
 
 	// computer interface
 	void write_cs(uint8_t data) { if (m_card) m_card->abcbus_cs(data); }
-	uint8_t read_rst() { device_reset(); return 0xff; }
+	uint8_t read_rst() { if (!machine().side_effects_disabled()) reset(); return 0xff; }
 	uint8_t read_inp(offs_t offset) { return m_card ? m_card->abcbus_inp(offset) : 0xff; }
 	void write_out(offs_t offset, uint8_t data) { if (m_card) m_card->abcbus_out(offset, data); }
 	uint8_t read_stat() { return m_card ? m_card->abcbus_stat() : 0xff; }

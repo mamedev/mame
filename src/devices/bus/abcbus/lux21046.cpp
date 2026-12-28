@@ -872,7 +872,9 @@ uint8_t luxor_55_21046_device::abcbus_inp(offs_t offset)
 	if (m_cs)
 	{
 		data = m_inp;
-		m_busy = 1;
+
+		if (!machine().side_effects_disabled())
+			m_busy = 1;
 	}
 
 	return data;
