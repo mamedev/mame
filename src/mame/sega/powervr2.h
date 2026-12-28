@@ -71,8 +71,8 @@ public:
 	std::unique_ptr<bitmap_rgb32> fake_accumulationbuffer_bitmap;
 
 	/*
-	 * Per-polygon base and offset colors.  These are scaled by per-vertex
-	 * weights.
+	 * Per-polygon base and offset colors.  Their RGB channels (not alpha)
+	 * are scaled by per-vertex weights.
 	 *
 	 * These are only used if the colortype in the polygon header is 2
 	 * or 3.  If it is 0 or 1, then each vertex's base and offset colors are

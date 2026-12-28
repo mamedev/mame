@@ -744,7 +744,7 @@ void powervr2_device::tex_get_info(texinfo *t)
 	t->palbase = 0;
 	t->vqbase = t->address;
 	t->blend = blend_functions[t->blend_mode];
-	t->texalpha_set = ignoretexalpha ? 0xff000000 : 0; // the texel's alpha reads as 1.0, the blend mode still applies
+	t->texalpha_set = ignoretexalpha ? 0xff000000 : 0; // the texel's alpha reads as 1.0
 
 	t->coltype = coltype;
 	t->tsinstruction = tsinstruction;
@@ -2302,12 +2302,12 @@ void powervr2_device::process_ta_fifo()
 						* base/offset color were previously
 						* specified on a per-polygon basis.
 						* To get the per-vertex base and
-						* offset colors, they are scaled by
-						* per-vertex scalar values.
+						* offset colors, their RGB channels
+						* (not alpha) are scaled by per-vertex
+						* scalar values.
 						*/
 						memcpy(&base_intensity, tafifo_buff + 6, sizeof(base_intensity));
 						memcpy(&offs_intensity, tafifo_buff + 7, sizeof(offs_intensity));
-						// the intensity scales the colour, not the alpha
 						vert_base_color[0] = poly_base_color[0];
 						vert_base_color[1] = poly_base_color[1] * base_intensity;
 						vert_base_color[2] = poly_base_color[2] * base_intensity;
@@ -2324,6 +2324,10 @@ void powervr2_device::process_ta_fifo()
 						logerror("line %d of %s - coltype is %d\n", coltype);
 						memset(vert_base_color, 0, sizeof(vert_base_color));
 					}
+
+					// the alpha is only valid if Use Alpha is set, otherwise it is 1.0
+					if (use_alpha == 0)
+						vert_base_color[0] = 1.0f;
 
 					/* add a vertex to our list */
 					/* this is used for 3d stuff, ie most of the graphics (see guilty gear, confidential mission, maze of the kings etc.) */
