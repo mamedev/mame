@@ -25,12 +25,12 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"Premi un tasto per proseguire"
+"Premi un tasto per continuare"
 
 #: src/frontend/mame/ui/ui.cpp:559
 msgid ""
 "This system requires media images to be mounted for the following device(s): "
-msgstr ""
+msgstr "Questo sistema richiede che le immagini dei supporti siano montate per i seguenti dispositivo/i: "
 
 #: src/frontend/mame/ui/ui.cpp:1275
 #, c-format
@@ -38,6 +38,8 @@ msgid ""
 "UI controls enabled\n"
 "Use %1$s to toggle"
 msgstr ""
+"Controlli UI abilitati\n"
+"Usa %1$s per attivare/disattivare"
 
 #: src/frontend/mame/ui/ui.cpp:1277
 #, c-format
@@ -45,10 +47,12 @@ msgid ""
 "UI controls disabled\n"
 "Use %1$s to toggle"
 msgstr ""
+"Controlli UI disabilitati\n"
+"Usa %1$s per attivare/disattivare"
 
 #: src/frontend/mame/ui/ui.cpp:1486
 msgid "Master Volume"
-msgstr "Volume Principale"
+msgstr "Volume principale"
 
 #: src/frontend/mame/ui/ui.cpp:1495
 #, c-format
@@ -63,92 +67,92 @@ msgstr "Overclock CPU %1$s"
 #: src/frontend/mame/ui/ui.cpp:1525
 #, c-format
 msgid "Overclock %1$s sound"
-msgstr "Overclock %1$s suono"
+msgstr "Overclock audio %1$s"
 
 #: src/frontend/mame/ui/ui.cpp:1544
 #, c-format
 msgid "%1$s Refresh Rate"
-msgstr "%1$s Frequenza di aggiornamento"
+msgstr "%1$s frequenza di aggiornamento"
 
 #: src/frontend/mame/ui/ui.cpp:1549
 #, c-format
 msgid "%1$s Brightness"
-msgstr "%1$s Luminosità"
+msgstr "%1$s luminosità"
 
 #: src/frontend/mame/ui/ui.cpp:1551
 #, c-format
 msgid "%1$s Contrast"
-msgstr "%1$s Contrasto"
+msgstr "%1$s contrasto"
 
 #: src/frontend/mame/ui/ui.cpp:1553
 #, c-format
 msgid "%1$s Gamma"
-msgstr "%1$s Gamma"
+msgstr "%1$s gamma"
 
 #: src/frontend/mame/ui/ui.cpp:1557
 #, c-format
 msgid "%1$s Horiz Stretch"
-msgstr "%1$s Allungamento Orizzontale"
+msgstr "%1$s allungamento orizzontale"
 
 #: src/frontend/mame/ui/ui.cpp:1559
 #, c-format
 msgid "%1$s Horiz Position"
-msgstr "%1$s Posizione Orizzontale"
+msgstr "%1$s posizione orizzontale"
 
 #: src/frontend/mame/ui/ui.cpp:1561
 #, c-format
 msgid "%1$s Vert Stretch"
-msgstr "%1$s Allungamento Verticale"
+msgstr "%1$s allungamento verticale"
 
 #: src/frontend/mame/ui/ui.cpp:1563
 #, c-format
 msgid "%1$s Vert Position"
-msgstr "%1$s Posizione Verticale"
+msgstr "%1$s posizione verticale"
 
 #: src/frontend/mame/ui/ui.cpp:1579
 #, c-format
 msgid "Laserdisc '%1$s' Horiz Stretch"
-msgstr "Laserdisc '%1$s' Allungamento Orizzontale"
+msgstr "Laserdisc '%1$s' allungamento orizzontale"
 
 #: src/frontend/mame/ui/ui.cpp:1582
 #, c-format
 msgid "Laserdisc '%1$s' Horiz Position"
-msgstr "Laserdisc '%1$s' Posizione Orizzontale"
+msgstr "Laserdisc '%1$s' posizione orizzontale"
 
 #: src/frontend/mame/ui/ui.cpp:1584
 #, c-format
 msgid "Laserdisc '%1$s' Vert Stretch"
-msgstr "Laserdisc '%1$s' Allungamento Verticale"
+msgstr "Laserdisc '%1$s' allungamento verticale"
 
 #: src/frontend/mame/ui/ui.cpp:1587
 #, c-format
 msgid "Laserdisc '%1$s' Vert Position"
-msgstr "Laserdisc '%1$s' Posizione Verticale"
+msgstr "Laserdisc '%1$s' posizione verticale"
 
 #: src/frontend/mame/ui/ui.cpp:1597
 msgid "Vector Flicker"
-msgstr "Sfarfallio Vettoriale"
+msgstr "Sfarfallio vettoriale"
 
 #: src/frontend/mame/ui/ui.cpp:1598
 msgid "Beam Width Minimum"
-msgstr "Larghezza Minima del Raggio"
+msgstr "Larghezza minima del raggio"
 
 #: src/frontend/mame/ui/ui.cpp:1599
 msgid "Beam Width Maximum"
-msgstr "Larghezza Massima del Raggio"
+msgstr "Larghezza massima del raggio"
 
 #: src/frontend/mame/ui/ui.cpp:1600
 msgid "Beam Dot Size"
-msgstr ""
+msgstr "Dimensione punto del raggio"
 
 #: src/frontend/mame/ui/ui.cpp:1601
 msgid "Beam Intensity Weight"
-msgstr "Peso intensità del Raggio"
+msgstr "Peso intensità del raggio"
 
 #: src/frontend/mame/ui/ui.cpp:1614
 #, c-format
 msgid "Crosshair Scale %1$s"
-msgstr "Scala del Puntatore %1$s"
+msgstr "Scala del puntatore %1$s"
 
 #: src/frontend/mame/ui/ui.cpp:1614 src/frontend/mame/ui/ui.cpp:1616
 msgid "X"
@@ -161,7 +165,7 @@ msgstr "Y"
 #: src/frontend/mame/ui/ui.cpp:1616
 #, c-format
 msgid "Crosshair Offset %1$s"
-msgstr "Offset del Puntatore %1$s"
+msgstr "Offset del puntatore %1$s"
 
 #: src/frontend/mame/ui/ui.cpp:1644
 #, c-format
@@ -198,22 +202,22 @@ msgstr "%1$1.2f"
 #: src/frontend/mame/ui/ui.cpp:2033
 #, c-format
 msgid "Crosshair Scale X %1$1.3f"
-msgstr "Scala del Puntatore X %1$1.3f"
+msgstr "Scala del puntatore X %1$1.3f"
 
 #: src/frontend/mame/ui/ui.cpp:2033
 #, c-format
 msgid "Crosshair Scale Y %1$1.3f"
-msgstr "Scala del Puntatore Y %1$1.3f"
+msgstr "Scala del puntatore Y %1$1.3f"
 
 #: src/frontend/mame/ui/ui.cpp:2050
 #, c-format
 msgid "Crosshair Offset X %1$1.3f"
-msgstr "Offset del Puntatore X %1$1.3f"
+msgstr "Offset del puntatore X %1$1.3f"
 
 #: src/frontend/mame/ui/ui.cpp:2050
 #, c-format
 msgid "Crosshair Offset Y %1$1.3f"
-msgstr "Offset del Puntatore Y %1$1.3f"
+msgstr "Offset del puntatore Y %1$1.3f"
 
 #: src/frontend/mame/ui/ui.cpp:2137
 msgid "**Error saving ui.ini**"
@@ -229,7 +233,7 @@ msgid ""
 "\n"
 "    Settings saved    \n"
 "\n"
-msgstr ""
+msgstr "\n    Impostazioni salvate    \n\n"
 
 #: src/frontend/mame/ui/selsoft.cpp:510 src/frontend/mame/ui/selgame.cpp:318
 #, c-format
@@ -252,11 +256,11 @@ msgstr ""
 
 #: src/frontend/mame/ui/selsoft.cpp:576
 msgid "[Start empty]"
-msgstr ""
+msgstr "[Inizia vuoto]"
 
 #: src/frontend/mame/ui/selsoft.cpp:576
 msgid "[Use file manager]"
-msgstr ""
+msgstr "[Usa gestore file]"
 
 #: src/frontend/mame/ui/selsoft.cpp:756
 #, c-format
@@ -266,7 +270,7 @@ msgstr "%1$s %2$s ( %3$d / %4$d pacchetti software )"
 #: src/frontend/mame/ui/selsoft.cpp:757
 #, c-format
 msgid "%1$s - select software"
-msgstr ""
+msgstr "%1$s - seleziona software"
 
 #: src/frontend/mame/ui/selsoft.cpp:762 src/frontend/mame/ui/selgame.cpp:1092
 #, c-format
@@ -281,19 +285,19 @@ msgstr "Cerca: %1$s_"
 #: src/frontend/mame/ui/selsoft.cpp:771
 #, c-format
 msgid "Software list/item: %1$s:%2$s"
-msgstr ""
+msgstr "Elenco software/elemento: %1$s:%2$s"
 
 #: src/frontend/mame/ui/optsmenu.cpp:45 src/frontend/mame/ui/selgame.cpp:462
 msgid "General Settings"
-msgstr ""
+msgstr "Impostazioni generali"
 
 #: src/frontend/mame/ui/optsmenu.cpp:77 src/frontend/mame/ui/sndmenu.cpp:30
 msgid "Sound Options"
-msgstr "Opzioni Audio"
+msgstr "Opzioni audio"
 
 #: src/frontend/mame/ui/optsmenu.cpp:80
 msgid "Input Assignments"
-msgstr ""
+msgstr "Assegnazione input"
 
 #: src/frontend/mame/ui/optsmenu.cpp:83 src/frontend/mame/ui/miscmenu.cpp:888
 msgid "Plugins"
@@ -301,15 +305,15 @@ msgstr "Plugin"
 
 #: src/frontend/mame/ui/optsmenu.cpp:85
 msgid "Input Devices"
-msgstr ""
+msgstr "Dispositivi di input"
 
 #: src/frontend/mame/ui/optsmenu.cpp:87
 msgid "Save Settings"
-msgstr ""
+msgstr "Salva impostazioni"
 
 #: src/frontend/mame/ui/optsmenu.cpp:183 src/frontend/mame/ui/optsmenu.cpp:225
 msgid "System Filter"
-msgstr ""
+msgstr "Filtro sistema"
 
 #: src/frontend/mame/ui/optsmenu.cpp:195 src/frontend/mame/ui/custui.cpp:84
 msgid "Customize UI"
@@ -317,11 +321,11 @@ msgstr "Personalizza UI"
 
 #: src/frontend/mame/ui/optsmenu.cpp:196 src/frontend/mame/ui/dirmenu.cpp:579
 msgid "Configure Folders"
-msgstr "Configura Cartelle"
+msgstr "Configura cartelle"
 
 #: src/frontend/mame/ui/pluginopt.cpp:35
 msgid "Plugin Options"
-msgstr "Opzioni Plugin"
+msgstr "Opzioni plugin"
 
 #: src/frontend/mame/ui/filesel.cpp:234 src/frontend/mame/ui/swlist.cpp:89
 #: src/frontend/mame/ui/slotopt.cpp:231
@@ -339,7 +343,7 @@ msgstr "[lista software]"
 #: src/frontend/mame/ui/filesel.cpp:298
 #, c-format
 msgid "Error accessing %s"
-msgstr ""
+msgstr "Errore nell'accesso a %s"
 
 #: src/frontend/mame/ui/filesel.cpp:519
 msgid "Select access mode"
@@ -347,11 +351,11 @@ msgstr "Selezione modalità di accesso"
 
 #: src/frontend/mame/ui/filesel.cpp:520
 msgid "Read-only"
-msgstr "Sola-Lettura"
+msgstr "Sola lettura"
 
 #: src/frontend/mame/ui/filesel.cpp:522
 msgid "Read-write"
-msgstr "Lettura-Scrittura"
+msgstr "Lettura-scrittura"
 
 #: src/frontend/mame/ui/filesel.cpp:523
 msgid "Read this image, write to another image"
@@ -363,15 +367,15 @@ msgstr "Leggi da questo file, scrivi su diff"
 
 #: src/frontend/mame/ui/submenu.cpp:33
 msgid "Miscellaneous Options"
-msgstr "Opzioni Varie"
+msgstr "Opzioni varie"
 
 #: src/frontend/mame/ui/submenu.cpp:34
 msgid "Skip imperfect emulation warnings"
-msgstr ""
+msgstr "Salta avvisi di emulazione imperfetta"
 
 #: src/frontend/mame/ui/submenu.cpp:35
 msgid "Re-select last system launched"
-msgstr ""
+msgstr "Riseleziona l'ultimo sistema avviato"
 
 #: src/frontend/mame/ui/submenu.cpp:36
 msgid "Enlarge images in the right panel"
@@ -387,11 +391,11 @@ msgstr "Mostra puntatore mouse"
 
 #: src/frontend/mame/ui/submenu.cpp:39
 msgid "Confirm quit from emulation"
-msgstr ""
+msgstr "Conferma uscita dall'emulazione"
 
 #: src/frontend/mame/ui/submenu.cpp:40
 msgid "Skip system information screen"
-msgstr ""
+msgstr "Salta schermata informazioni sistema"
 
 #: src/frontend/mame/ui/submenu.cpp:41
 msgid "Force 4:3 aspect for snapshot display"
@@ -407,7 +411,7 @@ msgstr "Salta il menu di selezione del BIOS"
 
 #: src/frontend/mame/ui/submenu.cpp:44
 msgid "Skip software part selection menu"
-msgstr ""
+msgstr "Salta menu selezione parte software"
 
 #: src/frontend/mame/ui/submenu.cpp:45
 msgid "Info auto audit"
@@ -435,15 +439,15 @@ msgstr "Salta fotogramma"
 
 #: src/frontend/mame/ui/submenu.cpp:56
 msgid "Throttle"
-msgstr "Throttle"
+msgstr "Limita velocità"
 
 #: src/frontend/mame/ui/submenu.cpp:57
 msgid "Mute when unthrottled"
-msgstr ""
+msgstr "Silenzia senza limite di velocità"
 
 #: src/frontend/mame/ui/submenu.cpp:58
 msgid "Sleep"
-msgstr "Dormi"
+msgstr "Sleep"
 
 #: src/frontend/mame/ui/submenu.cpp:59
 msgid "Speed"
@@ -451,11 +455,11 @@ msgstr "Velocità"
 
 #: src/frontend/mame/ui/submenu.cpp:60
 msgid "Adjust speed to match refresh rate"
-msgstr ""
+msgstr "Regola la velocità in base alla frequenza di aggiornamento"
 
 #: src/frontend/mame/ui/submenu.cpp:61
 msgid "Low latency"
-msgstr ""
+msgstr "Bassa latenza"
 
 #: src/frontend/mame/ui/submenu.cpp:63
 msgid "Rotation Options"
@@ -491,15 +495,15 @@ msgstr "Inverti Y"
 
 #: src/frontend/mame/ui/submenu.cpp:72
 msgid "Artwork Options"
-msgstr "Opzioni Disegni"
+msgstr "Opzioni artwork"
 
 #: src/frontend/mame/ui/submenu.cpp:73
 msgid "Zoom to screen area"
-msgstr ""
+msgstr "Zoom sull'area dello schermo"
 
 #: src/frontend/mame/ui/submenu.cpp:75
 msgid "State/Playback Options"
-msgstr "Opzioni di Stato/Riproduzione"
+msgstr "Opzioni di stato/riproduzione"
 
 #: src/frontend/mame/ui/submenu.cpp:76
 msgid "Automatic save/restore"
@@ -507,19 +511,19 @@ msgstr "Salvataggio e ripristino automatico"
 
 #: src/frontend/mame/ui/submenu.cpp:77
 msgid "Allow rewind"
-msgstr ""
+msgstr "Consenti riavvolgimento"
 
 #: src/frontend/mame/ui/submenu.cpp:78
 msgid "Rewind capacity"
-msgstr ""
+msgstr "Capacità riavvolgimento"
 
 #: src/frontend/mame/ui/submenu.cpp:79
 msgid "Bilinear filtering for snapshots"
-msgstr ""
+msgstr "Filtro bilineare per istantanee"
 
 #: src/frontend/mame/ui/submenu.cpp:80
 msgid "Burn-in"
-msgstr "Brucia"
+msgstr "Burn-in"
 
 #: src/frontend/mame/ui/submenu.cpp:82
 msgid "Input Options"
@@ -527,7 +531,7 @@ msgstr "Opzioni di input"
 
 #: src/frontend/mame/ui/submenu.cpp:83
 msgid "Coin lockout"
-msgstr "Bloccaggio della moneta"
+msgstr "Bloccaggio del credito"
 
 #: src/frontend/mame/ui/submenu.cpp:84
 msgid "Mouse"
@@ -539,7 +543,7 @@ msgstr "Joystick"
 
 #: src/frontend/mame/ui/submenu.cpp:86
 msgid "Lightgun"
-msgstr "Pistola leggera"
+msgstr "Pistola ottica"
 
 #: src/frontend/mame/ui/submenu.cpp:87
 msgid "Multi-keyboard"
@@ -551,19 +555,19 @@ msgstr "Multi-mouse"
 
 #: src/frontend/mame/ui/submenu.cpp:89
 msgid "Steadykey"
-msgstr "Tasto costante"
+msgstr "Steadykey"
 
 #: src/frontend/mame/ui/submenu.cpp:90
 msgid "UI active"
-msgstr "UI attivo"
+msgstr "UI attiva"
 
 #: src/frontend/mame/ui/submenu.cpp:91
 msgid "Off-screen reload"
-msgstr ""
+msgstr "Ricarica fuori schermo"
 
 #: src/frontend/mame/ui/submenu.cpp:92
 msgid "Joystick deadzone"
-msgstr "Punto morto joystick"
+msgstr "Zona morta joystick"
 
 #: src/frontend/mame/ui/submenu.cpp:93
 msgid "Joystick saturation"
@@ -571,7 +575,7 @@ msgstr "Saturazione joystick"
 
 #: src/frontend/mame/ui/submenu.cpp:94
 msgid "Joystick threshold"
-msgstr ""
+msgstr "Soglia joystick"
 
 #: src/frontend/mame/ui/submenu.cpp:95
 msgid "Natural keyboard"
@@ -579,79 +583,79 @@ msgstr "Tastiera naturale"
 
 #: src/frontend/mame/ui/submenu.cpp:96
 msgid "Allow contradictory joystick inputs"
-msgstr ""
+msgstr "Consenti input joystick contraddittori"
 
 #: src/frontend/mame/ui/submenu.cpp:97
 msgid "Coin impulse"
-msgstr "Impulso moneta"
+msgstr "Impulso credito"
 
 #: src/frontend/mame/ui/submenu.cpp:103
 msgid "Input Device Options"
-msgstr ""
+msgstr "Opzioni dispositivi di input"
 
 #: src/frontend/mame/ui/submenu.cpp:104
 msgid "Lightgun Device Assignment"
-msgstr "Assegnazione Dispositivo Lightgun"
+msgstr "Assegnazione dispositivo pistola ottica"
 
 #: src/frontend/mame/ui/submenu.cpp:105
 msgid "Trackball Device Assignment"
-msgstr "Assegnazione Dispositivo Trackball"
+msgstr "Assegnazione dispositivo trackball"
 
 #: src/frontend/mame/ui/submenu.cpp:106
 msgid "Pedal Device Assignment"
-msgstr "Assegnazione Dispositivo Pedaliera"
+msgstr "Assegnazione dispositivo pedaliera"
 
 #: src/frontend/mame/ui/submenu.cpp:107
 msgid "AD Stick Device Assignment"
-msgstr ""
+msgstr "Assegnazione dispositivo leva analogica"
 
 #: src/frontend/mame/ui/submenu.cpp:108
 msgid "Paddle Device Assignment"
-msgstr "Assegnazione Dispositivo Paddle"
+msgstr "Assegnazione dispositivo paddle"
 
 #: src/frontend/mame/ui/submenu.cpp:109
 msgid "Dial Device Assignment"
-msgstr "Assegnazione Dispositivo Dial"
+msgstr "Assegnazione dispositivo disco/manopola"
 
 #: src/frontend/mame/ui/submenu.cpp:110
 msgid "Positional Device Assignment"
-msgstr "Assegnazione Dispositivo Posizionale"
+msgstr "Assegnazione dispositivo leva"
 
 #: src/frontend/mame/ui/submenu.cpp:111
 msgid "Mouse Device Assignment"
-msgstr "Assegnazione Dispositivo Mouse"
+msgstr "Assegnazione dispositivo mouse"
 
 #: src/frontend/mame/ui/submenu.cpp:113
 msgid "Keyboard Input Provider"
-msgstr ""
+msgstr "Provider input tastiera"
 
 #: src/frontend/mame/ui/submenu.cpp:114
 msgid "Mouse Input Provider"
-msgstr ""
+msgstr "Provider input mouse"
 
 #: src/frontend/mame/ui/submenu.cpp:115
 msgid "Lightgun Input Provider"
-msgstr ""
+msgstr "Provider input pistola ottica"
 
 #: src/frontend/mame/ui/submenu.cpp:116
 msgid "Joystick Input Provider"
-msgstr ""
+msgstr "Provider input joystick"
 
 #: src/frontend/mame/ui/submenu.cpp:122 src/frontend/mame/ui/videoopt.cpp:42
 msgid "Video Options"
-msgstr "Opzioni Video"
+msgstr "Opzioni video"
 
 #: src/frontend/mame/ui/submenu.cpp:123
 msgid "Video Mode"
-msgstr "Modalità Video"
+msgstr "Modalità video"
 
 #: src/frontend/mame/ui/submenu.cpp:124
 msgid "Number Of Screens"
-msgstr "Numero di Schermi"
+msgstr "Numero di schermi"
 
 #: src/frontend/mame/ui/submenu.cpp:126
 msgid "Triple Buffering"
-msgstr "Triplo Buffering"
+msgstr "Triplo buffering"
 
 #: src/frontend/mame/ui/submenu.cpp:127
 msgid "HLSL"
@@ -663,31 +667,31 @@ msgstr "GLSL"
 
 #: src/frontend/mame/ui/submenu.cpp:130
 msgid "Bilinear Filtering"
-msgstr "Filtro Bilineare"
+msgstr "Filtro bilineare"
 
 #: src/frontend/mame/ui/submenu.cpp:131
 msgid "Bitmap Prescaling"
-msgstr "Divisore Bitmap"
+msgstr "Divisore bitmap"
 
 #: src/frontend/mame/ui/submenu.cpp:132
 msgid "Window Mode"
-msgstr "Modalità a Finestra"
+msgstr "Modalità a finestra"
 
 #: src/frontend/mame/ui/submenu.cpp:133
 msgid "Enforce Aspect Ratio"
-msgstr "Forza Proporzioni Video"
+msgstr "Forza proporzioni video"
 
 #: src/frontend/mame/ui/submenu.cpp:134
 msgid "Start Out Maximized"
-msgstr "Avvia Massimizzato"
+msgstr "Avvia massimizzato"
 
 #: src/frontend/mame/ui/submenu.cpp:135
 msgid "Synchronized Refresh"
-msgstr "Aggiornamento Sincronizzato"
+msgstr "Aggiornamento sincronizzato"
 
 #: src/frontend/mame/ui/submenu.cpp:136
 msgid "Wait Vertical Sync"
-msgstr "Attendi la Sincronizzazione Verticale"
+msgstr "Attendi la sincronizzazione verticale"
 
 #: src/frontend/mame/ui/menu.cpp:372 src/frontend/mame/ui/menu.cpp:738
 #: src/frontend/mame/ui/videoopt.cpp:169
@@ -704,7 +708,7 @@ msgstr "Attivo"
 #: plugins/cheatfind/init.lua:774 plugins/cheat/init.lua:682
 #: plugins/cheat/init.lua:691
 msgid "Off"
-msgstr "Non Attivo"
+msgstr "Non attivo"
 
 #: src/frontend/mame/ui/menu.cpp:744
 msgid "Auto"
@@ -714,11 +718,11 @@ msgstr "Auto"
 #: src/frontend/mame/ui/simpleselgame.cpp:283
 #: src/frontend/mame/ui/selmenu.cpp:1307
 msgid "Return to Previous Menu"
-msgstr "Torna al Menu Precedente"
+msgstr "Torna al menu precedente"
 
 #: src/frontend/mame/ui/filemngr.cpp:43
 msgid "File Manager"
-msgstr "Gestore File"
+msgstr "Gestore file"
 
 #: src/frontend/mame/ui/filemngr.cpp:152
 #: src/frontend/mame/ui/confswitch.cpp:119
@@ -727,16 +731,16 @@ msgstr "Gestore File"
 #: src/frontend/mame/ui/analogipt.cpp:412
 #, c-format
 msgid "[root%1$s]"
-msgstr ""
+msgstr "[root%1$s]"
 
 #: src/frontend/mame/ui/filemngr.cpp:166
 #: src/frontend/mame/ui/confswitch.cpp:170 src/frontend/mame/ui/slotopt.cpp:204
 msgid "Reset System"
-msgstr ""
+msgstr "Resetta sistema"
 
 #: src/frontend/mame/ui/filemngr.cpp:166
 msgid "Start System"
-msgstr ""
+msgstr "Avvia sistema"
 
 #: src/frontend/mame/ui/videoopt.cpp:60
 #, c-format
@@ -746,35 +750,35 @@ msgstr "Schermo #%d"
 #: src/frontend/mame/ui/videoopt.cpp:103
 #, c-format
 msgid "Video Options: %1$s"
-msgstr ""
+msgstr "Opzioni video: %1$s"
 
 #: src/frontend/mame/ui/videoopt.cpp:161
 msgid "Zoom to Screen Area"
-msgstr ""
+msgstr "Zoom ad area schermo"
 
 #: src/frontend/mame/ui/videoopt.cpp:173
 msgid "X Only"
-msgstr ""
+msgstr "Solo X"
 
 #: src/frontend/mame/ui/videoopt.cpp:177
 msgid "Y Only"
-msgstr ""
+msgstr "Solo Y"
 
 #: src/frontend/mame/ui/videoopt.cpp:181
 msgid "X or Y (Auto)"
-msgstr ""
+msgstr "X o Y (automatico)"
 
 #: src/frontend/mame/ui/videoopt.cpp:188
 msgid "Non-Integer Scaling"
-msgstr ""
+msgstr "Fattore di scala non intero"
 
 #: src/frontend/mame/ui/videoopt.cpp:191
 msgid "Maintain Aspect Ratio"
-msgstr ""
+msgstr "Mantieni proporzioni"
 
 #: src/frontend/mame/ui/videoopt.cpp:205
 msgid "Cannot change options while recording!"
-msgstr ""
+msgstr "Non puoi modificare le opzioni durante la registrazione!"
 
 #: src/frontend/mame/ui/info.cpp:41
 msgctxt "emulation-feature"
@@ -804,7 +808,7 @@ msgstr "audio"
 #: src/frontend/mame/ui/info.cpp:46
 msgctxt "emulation-feature"
 msgid "capture hardware"
-msgstr ""
+msgstr "hardware di acquisizione"
 
 #: src/frontend/mame/ui/info.cpp:47
 msgctxt "emulation-feature"
@@ -834,7 +838,7 @@ msgstr "mouse"
 #: src/frontend/mame/ui/info.cpp:52
 msgctxt "emulation-feature"
 msgid "media"
-msgstr ""
+msgstr "supporti"
 
 #: src/frontend/mame/ui/info.cpp:53
 msgctxt "emulation-feature"
@@ -849,27 +853,27 @@ msgstr "stampante"
 #: src/frontend/mame/ui/info.cpp:55
 msgctxt "emulation-feature"
 msgid "magnetic tape"
-msgstr ""
+msgstr "nastro magnetico"
 
 #: src/frontend/mame/ui/info.cpp:56
 msgctxt "emulation-feature"
 msgid "punch tape"
-msgstr ""
+msgstr "nastro perforato"
 
 #: src/frontend/mame/ui/info.cpp:57
 msgctxt "emulation-feature"
 msgid "magnetic drum"
-msgstr ""
+msgstr "tamburo magnetico"
 
 #: src/frontend/mame/ui/info.cpp:58
 msgctxt "emulation-feature"
 msgid "solid state storage"
-msgstr ""
+msgstr "memoria a stato solido"
 
 #: src/frontend/mame/ui/info.cpp:59
 msgctxt "emulation-feature"
 msgid "communications"
-msgstr ""
+msgstr "comunicazioni"
 
 #: src/frontend/mame/ui/info.cpp:60
 msgctxt "emulation-feature"
@@ -886,6 +890,8 @@ msgid ""
 "One or more ROMs/disk images for this system are incorrect. The system may "
 "not run correctly.\n"
 msgstr ""
+"Una o più ROM/immagini disco per questo sistema sono errate. "
+"Il sistema potrebbe non funzionare correttamente.\n"
 
 #: src/frontend/mame/ui/info.cpp:83
 msgid ""
@@ -900,10 +906,12 @@ msgid ""
 "One or more ROMs/disk images for this system have not been correctly "
 "dumped.\n"
 msgstr ""
+"Una o più ROM/immagini disco per questo sistema non sono state "
+"copiate  correttamente.\n"
 
 #: src/frontend/mame/ui/info.cpp:96
 msgid "Completely unemulated features: "
-msgstr "Funzionalità assolutamente non emulate: "
+msgstr "Funzionalità non emulate: "
 
 #: src/frontend/mame/ui/info.cpp:102 src/frontend/mame/ui/info.cpp:118
 #, c-format
@@ -933,7 +941,7 @@ msgid ""
 "This system was never completed. It may exhibit strange behavior or missing "
 "elements that are not bugs in the emulation.\n"
 msgstr ""
-"Questo sistema non è mai stata completata. Potrebbe mostrare comportamenti "
+"Questo sistema non è mai stato completato. Potrebbe mostrare comportamenti "
 "strani o elementi mancanti che non sono bug nell'emulazione.\n"
 
 #: src/frontend/mame/ui/info.cpp:139
@@ -950,7 +958,7 @@ msgid ""
 "THIS SYSTEM DOESN'T WORK. The emulation for this system is not yet complete. "
 "There is nothing you can do to fix this problem except wait for the "
 "developers to improve the emulation.\n"
-msgstr ""
+msgstr "\n"
 "QUESTO SISTEMA NON FUNZIONA. L'emulazione di questo sistema non è ancora "
 "completa. Non c'è nulla che tu possa fare per risolvere questo problema "
 "eccetto aspettare che gli sviluppatori migliorino l'emulazione.\n"
@@ -962,6 +970,10 @@ msgid ""
 "physical interaction or consist of mechanical devices. It is not possible to "
 "fully experience this system.\n"
 msgstr ""
+"\n"
+"Alcuni elementi di questo sistema non possono essere emulati accuratamente "
+"poiché richiedono interazione fisica o consistono di dispositivi meccanici. "
+"Non è possibile vivere pienamente questo sistema.\n"
 
 #: src/frontend/mame/ui/info.cpp:167
 #, c-format
@@ -972,7 +984,7 @@ msgid ""
 msgstr ""
 "\n"
 "\n"
-"Ci sono Cloni funzionanti di questo sistema: %s"
+"Ci sono cloni funzionanti di questo sistema: %s"
 
 #: src/frontend/mame/ui/info.cpp:374
 #, c-format
@@ -992,7 +1004,7 @@ msgstr ""
 #: src/frontend/mame/ui/info.cpp:416 src/frontend/mame/ui/info.cpp:459
 #: src/frontend/mame/ui/devopt.cpp:108 src/frontend/mame/ui/devopt.cpp:190
 msgid "GHz"
-msgstr ""
+msgstr "GHz"
 
 #: src/frontend/mame/ui/info.cpp:416 src/frontend/mame/ui/info.cpp:459
 #: src/frontend/mame/ui/devopt.cpp:108 src/frontend/mame/ui/devopt.cpp:190
@@ -1007,7 +1019,7 @@ msgstr "kHz"
 #: src/frontend/mame/ui/info.cpp:416 src/frontend/mame/ui/info.cpp:459
 #: src/frontend/mame/ui/devopt.cpp:108 src/frontend/mame/ui/devopt.cpp:190
 msgid "Hz"
-msgstr ""
+msgstr "Hz"
 
 #: src/frontend/mame/ui/info.cpp:430
 msgid ""
@@ -1054,11 +1066,11 @@ msgstr "Schermo"
 #: src/frontend/mame/ui/info.cpp:592 src/frontend/mame/ui/info.cpp:603
 #, c-format
 msgid "%1$s:\n"
-msgstr ""
+msgstr "%1$s:\n"
 
 #: src/frontend/mame/ui/info.cpp:633
 msgid "Media Image Information"
-msgstr ""
+msgstr "Informazioni immagine supporto"
 
 #: src/frontend/mame/ui/info.cpp:681
 msgid "Not supported"
@@ -1078,15 +1090,15 @@ msgstr "[gestore file]"
 
 #: src/frontend/mame/ui/swlist.cpp:275
 msgid "Switch Item Ordering"
-msgstr "Cambia Ordinamento Opzioni"
+msgstr "Cambia ordinamento"
 
 #: src/frontend/mame/ui/swlist.cpp:307
 msgid "Switched Order: entries now ordered by shortname"
-msgstr "Ordinamento Cambiato: Opzioni ordinate ora per nome breve"
+msgstr "Ordinamento cambiato: opzioni ordinate ora per nome breve"
 
 #: src/frontend/mame/ui/swlist.cpp:308
 msgid "Switched Order: entries now ordered by description"
-msgstr "Ordinamento Cambiato: Opzioni ordinate ora per descrizione"
+msgstr "Ordinamento cambiato: opzioni ordinate ora per descrizione"
 
 #: src/frontend/mame/ui/swlist.cpp:409
 msgid "[compatible lists]"
@@ -1094,7 +1106,7 @@ msgstr "[lista compatibile]"
 
 #: src/frontend/mame/ui/filecreate.cpp:79
 msgid "File Already Exists - Override?"
-msgstr "File Già Esistente - Sovrascrivo?"
+msgstr "File già esistente, sovrascrivo?"
 
 #: src/frontend/mame/ui/filecreate.cpp:81 src/frontend/mame/ui/utils.cpp:1071
 msgid "No"
@@ -1102,15 +1114,15 @@ msgstr "No"
 
 #: src/frontend/mame/ui/filecreate.cpp:82 src/frontend/mame/ui/utils.cpp:1071
 msgid "Yes"
-msgstr "Si"
+msgstr "Sì"
 
 #: src/frontend/mame/ui/filecreate.cpp:189
 msgid "New Image Name:"
-msgstr "Nuovo Nome Immagine:"
+msgstr "Nuovo nome immagine:"
 
 #: src/frontend/mame/ui/filecreate.cpp:196
 msgid "Image Format:"
-msgstr "Formato Immagine:"
+msgstr "Formato immagine:"
 
 #: src/frontend/mame/ui/filecreate.cpp:202
 msgid "Create"
@@ -1122,21 +1134,21 @@ msgstr "Inserisci anche l'estensione"
 
 #: src/frontend/mame/ui/filecreate.cpp:295
 msgid "Select image format"
-msgstr "Seleziona formato immagine"
+msgstr "Seleziona il formato immagine"
 
 #: src/frontend/mame/ui/filecreate.cpp:354
 msgid "Select initial contents"
-msgstr ""
+msgstr "Seleziona i contenuti iniziali"
 
 #: src/frontend/mame/ui/keyboard.cpp:29
 msgctxt "menu-keyboard"
 msgid "Keyboard Selection"
-msgstr ""
+msgstr "Selezione tastiera"
 
 #: src/frontend/mame/ui/keyboard.cpp:46
 msgctxt "menu-keyboard"
 msgid "Keyboard Mode"
-msgstr "Modalità Tastiera"
+msgstr "Modalità tastiera"
 
 #: src/frontend/mame/ui/keyboard.cpp:47 src/frontend/mame/ui/keyboard.cpp:92
 msgctxt "menu-keyboard"
@@ -1154,11 +1166,11 @@ msgstr "Emulata"
 #: src/frontend/mame/ui/analogipt.cpp:410
 #, c-format
 msgid "%1$s [root%2$s]"
-msgstr ""
+msgstr "%1$s [root%2$s]"
 
 #: src/frontend/mame/ui/keyboard.cpp:60
 msgid "[root%2$s]"
-msgstr ""
+msgstr "[root%2$s]"
 
 #: src/frontend/mame/ui/keyboard.cpp:63 src/frontend/mame/ui/keyboard.cpp:110
 msgid "Enabled"
@@ -1171,82 +1183,82 @@ msgstr "Disabilitato"
 #: src/frontend/mame/ui/utils.cpp:63
 msgctxt "swlist-info"
 msgid "Alternate Title"
-msgstr ""
+msgstr "Titolo alternativo"
 
 #: src/frontend/mame/ui/utils.cpp:64
 msgctxt "swlist-info"
 msgid "Author"
-msgstr ""
+msgstr "Autore"
 
 #: src/frontend/mame/ui/utils.cpp:65
 msgctxt "swlist-info"
 msgid "Barcode Number"
-msgstr ""
+msgstr "Numero codice a barre"
 
 #: src/frontend/mame/ui/utils.cpp:66
 msgctxt "swlist-info"
 msgid "Developer"
-msgstr ""
+msgstr "Sviluppatore"
 
 #: src/frontend/mame/ui/utils.cpp:67
 msgctxt "swlist-info"
 msgid "Distributor"
-msgstr ""
+msgstr "Distributore"
 
 #: src/frontend/mame/ui/utils.cpp:68
 msgctxt "swlist-info"
 msgid "Installation Instructions"
-msgstr ""
+msgstr "Istruzioni di installazione"
 
 #: src/frontend/mame/ui/utils.cpp:69
 msgctxt "swlist-info"
 msgid "ISBN"
-msgstr ""
+msgstr "ISBN"
 
 #: src/frontend/mame/ui/utils.cpp:70
 msgctxt "swlist-info"
 msgid "OEM"
-msgstr ""
+msgstr "OEM"
 
 #: src/frontend/mame/ui/utils.cpp:71
 msgctxt "swlist-info"
 msgid "Original Publisher"
-msgstr ""
+msgstr "Editore originale"
 
 #: src/frontend/mame/ui/utils.cpp:72
 msgctxt "swlist-info"
 msgid "Part Number"
-msgstr ""
+msgstr "Codice componente"
 
 #: src/frontend/mame/ui/utils.cpp:73
 msgctxt "swlist-info"
 msgid "PCB"
-msgstr ""
+msgstr "PCB"
 
 #: src/frontend/mame/ui/utils.cpp:74
 msgctxt "swlist-info"
 msgid "Programmer"
-msgstr ""
+msgstr "Programmatore"
 
 #: src/frontend/mame/ui/utils.cpp:75
 msgctxt "swlist-info"
 msgid "Release Date"
-msgstr ""
+msgstr "Data di pubblicazione"
 
 #: src/frontend/mame/ui/utils.cpp:76
 msgctxt "swlist-info"
 msgid "Serial Number"
-msgstr ""
+msgstr "Numero di serie"
 
 #: src/frontend/mame/ui/utils.cpp:77
 msgctxt "swlist-info"
 msgid "Usage Instructions"
-msgstr ""
+msgstr "Istruzioni per l'uso"
 
 #: src/frontend/mame/ui/utils.cpp:78
 msgctxt "swlist-info"
 msgid "Version"
-msgstr ""
+msgstr "Versione"
 
 #: src/frontend/mame/ui/utils.cpp:84
 msgctxt "machine-filter"
@@ -1271,7 +1283,7 @@ msgstr "Funziona"
 #: src/frontend/mame/ui/utils.cpp:88
 msgctxt "machine-filter"
 msgid "Not Working"
-msgstr "Non Funziona"
+msgstr "Non funziona"
 
 #: src/frontend/mame/ui/utils.cpp:89
 msgctxt "machine-filter"
@@ -1281,7 +1293,7 @@ msgstr "Meccanico"
 #: src/frontend/mame/ui/utils.cpp:90
 msgctxt "machine-filter"
 msgid "Not Mechanical"
-msgstr "Non Meccanico"
+msgstr "Non meccanico"
 
 #: src/frontend/mame/ui/utils.cpp:91
 msgctxt "machine-filter"
@@ -1306,7 +1318,7 @@ msgstr "Nessun BIOS"
 #: src/frontend/mame/ui/utils.cpp:95
 msgctxt "machine-filter"
 msgid "Parents"
-msgstr "Genitori"
+msgstr "Parent"
 
 #: src/frontend/mame/ui/utils.cpp:96
 msgctxt "machine-filter"
@@ -1326,37 +1338,37 @@ msgstr "Anno"
 #: src/frontend/mame/ui/utils.cpp:99
 msgctxt "machine-filter"
 msgid "Save Supported"
-msgstr "Salvataggio Supportato"
+msgstr "Salvataggio supportato"
 
 #: src/frontend/mame/ui/utils.cpp:100
 msgctxt "machine-filter"
 msgid "Save Unsupported"
-msgstr "Salvataggio non Supportato"
+msgstr "Salvataggio non supportato"
 
 #: src/frontend/mame/ui/utils.cpp:101
 msgctxt "machine-filter"
 msgid "CHD Required"
-msgstr "CHD Richiesto"
+msgstr "Richiesto CHD"
 
 #: src/frontend/mame/ui/utils.cpp:102
 msgctxt "machine-filter"
 msgid "No CHD Required"
-msgstr "Nessun CHD Richiesto"
+msgstr "Nessun CHD richiesto"
 
 #: src/frontend/mame/ui/utils.cpp:103
 msgctxt "machine-filter"
 msgid "Vertical Screen"
-msgstr "Schermata Verticale"
+msgstr "Schermata verticale"
 
 #: src/frontend/mame/ui/utils.cpp:104
 msgctxt "machine-filter"
 msgid "Horizontal Screen"
-msgstr "Schermata Orizzontale"
+msgstr "Schermata orizzontale"
 
 #: src/frontend/mame/ui/utils.cpp:105
 msgctxt "machine-filter"
 msgid "Custom Filter"
-msgstr "Filtro Personalizzato"
+msgstr "Filtro personalizzato"
 
 #: src/frontend/mame/ui/utils.cpp:109
 msgctxt "software-filter"
@@ -1381,7 +1393,7 @@ msgstr "Preferiti"
 #: src/frontend/mame/ui/utils.cpp:113
 msgctxt "software-filter"
 msgid "Parents"
-msgstr "Genitori"
+msgstr "Parent"
 
 #: src/frontend/mame/ui/utils.cpp:114
 msgctxt "software-filter"
@@ -1401,22 +1413,22 @@ msgstr "Editore"
 #: src/frontend/mame/ui/utils.cpp:117
 msgctxt "software-filter"
 msgid "Developer"
-msgstr ""
+msgstr "Sviluppatore"
 
 #: src/frontend/mame/ui/utils.cpp:118
 msgctxt "software-filter"
 msgid "Distributor"
-msgstr ""
+msgstr "Distributore"
 
 #: src/frontend/mame/ui/utils.cpp:119
 msgctxt "software-filter"
 msgid "Author"
-msgstr ""
+msgstr "Autore"
 
 #: src/frontend/mame/ui/utils.cpp:120
 msgctxt "software-filter"
 msgid "Programmer"
-msgstr ""
+msgstr "Programmatore"
 
 #: src/frontend/mame/ui/utils.cpp:121
 msgctxt "software-filter"
@@ -1426,7 +1438,7 @@ msgstr "Supportato"
 #: src/frontend/mame/ui/utils.cpp:122
 msgctxt "software-filter"
 msgid "Partially Supported"
-msgstr "Parzialmente Supportato"
+msgstr "Parzialmente supportato"
 
 #: src/frontend/mame/ui/utils.cpp:123
 msgctxt "software-filter"
@@ -1436,26 +1448,26 @@ msgstr "Non supportato"
 #: src/frontend/mame/ui/utils.cpp:124
 msgctxt "software-filter"
 msgid "Release Region"
-msgstr "Regione di Rilascio"
+msgstr "Regione di rilascio"
 
 #: src/frontend/mame/ui/utils.cpp:125
 msgctxt "software-filter"
 msgid "Device Type"
-msgstr "Tipo Dispositivo"
+msgstr "Tipo dispositivo"
 
 #: src/frontend/mame/ui/utils.cpp:126
 msgctxt "software-filter"
 msgid "Software List"
-msgstr "Lista Software"
+msgstr "Lista software"
 
 #: src/frontend/mame/ui/utils.cpp:127
 msgctxt "software-filter"
 msgid "Custom Filter"
-msgstr "Filtro Personalizzato"
+msgstr "Filtro personalizzato"
 
 #: src/frontend/mame/ui/utils.cpp:213
 msgid "Filter"
-msgstr "Filtri"
+msgstr "Filtro"
 
 #: src/frontend/mame/ui/utils.cpp:292
 msgid "<set up filters>"
@@ -1463,7 +1475,7 @@ msgstr "<imposta filtri>"
 
 #: src/frontend/mame/ui/utils.cpp:390
 msgid "Select Filters"
-msgstr ""
+msgstr "Seleziona filtri"
 
 #: src/frontend/mame/ui/utils.cpp:538
 #, c-format
@@ -1488,7 +1500,7 @@ msgstr "[nessun gruppo nel file INI]"
 
 #: src/frontend/mame/ui/utils.cpp:1056
 msgid "No category INI files found"
-msgstr "Nessun file INI della categoria trovata"
+msgstr "Nessun file INI di categoria trovato"
 
 #: src/frontend/mame/ui/utils.cpp:1061
 msgid "File"
@@ -1508,16 +1520,16 @@ msgstr "Cloni inclusi"
 
 #: src/frontend/mame/ui/utils.cpp:1131
 msgid "Category File"
-msgstr ""
+msgstr "File categoria"
 
 #: src/frontend/mame/ui/utils.cpp:2026 src/frontend/mame/ui/inifile.cpp:301
 msgctxt "swlist-info"
 msgid "Software list/item"
-msgstr ""
+msgstr "Elenco software/elemento"
 
 #: src/frontend/mame/ui/datmenu.cpp:88 src/frontend/mame/ui/selmenu.cpp:2752
 msgid "Software List Info"
-msgstr ""
+msgstr "Info elenco software"
 
 #: src/frontend/mame/ui/datmenu.cpp:307
 #, c-format
@@ -1538,7 +1550,7 @@ msgstr "Azzera"
 
 #: src/frontend/mame/ui/miscmenu.cpp:150
 msgid "Network Devices"
-msgstr "Dispositivi di Rete"
+msgstr "Dispositivi di rete"
 
 #: src/frontend/mame/ui/miscmenu.cpp:239
 #, c-format
@@ -1546,7 +1558,7 @@ msgid ""
 "Uptime: %1$d:%2$02d:%3$02d\n"
 "\n"
 msgstr ""
-"Tempo di utilizzo: %1$d:%2$02d:%3$02d\n"
+"Tempo di attività: %1$d:%2$02d:%3$02d\n"
 "\n"
 
 #: src/frontend/mame/ui/miscmenu.cpp:241
@@ -1555,7 +1567,7 @@ msgid ""
 "Uptime: %1$d:%2$02d\n"
 "\n"
 msgstr ""
-"Tempo di utilizzo: %1$d:%2$02d\n"
+"Tempo di attività: %1$d:%2$02d\n"
 "\n"
 
 #: src/frontend/mame/ui/miscmenu.cpp:246
@@ -1564,17 +1576,17 @@ msgid ""
 "Tickets dispensed: %1$d\n"
 "\n"
 msgstr ""
-"Biglietti emessi: %1$d\n"
+"Ticket erogati: %1$d\n"
 "\n"
 
 #: src/frontend/mame/ui/miscmenu.cpp:259
 msgid "Coin %1$c: NA%3$s\n"
-msgstr "Monete %1$c: NA%3$s\n"
+msgstr "Crediti %1$c: NA%3$s\n"
 
 #: src/frontend/mame/ui/miscmenu.cpp:259
 #, c-format
 msgid "Coin %1$c: %2$d%3$s\n"
-msgstr "Monete %1$c: %2$d%3$s\n"
+msgstr "Crediti %1$c: %2$d%3$s\n"
 
 #: src/frontend/mame/ui/miscmenu.cpp:262
 msgid " (locked)"
@@ -1583,59 +1595,59 @@ msgstr " (bloccati)"
 #: src/frontend/mame/ui/miscmenu.cpp:356 src/frontend/mame/ui/miscmenu.cpp:550
 msgctxt "menu-crosshair"
 msgid "[built-in]"
-msgstr ""
+msgstr "[integrato]"
 
 #: src/frontend/mame/ui/miscmenu.cpp:397
 msgctxt "menu-crosshair"
 msgid "Crosshair Options"
-msgstr "Opzioni Puntamento"
+msgstr "Opzioni di puntamento"
 
 #: src/frontend/mame/ui/miscmenu.cpp:465
 msgctxt "menu-crosshair"
 msgid "Never"
-msgstr ""
+msgstr "Mai"
 
 #: src/frontend/mame/ui/miscmenu.cpp:466
 msgctxt "menu-crosshair"
 msgid "Always"
-msgstr ""
+msgstr "Sempre"
 
 #: src/frontend/mame/ui/miscmenu.cpp:467
 msgctxt "menu-crosshair"
 msgid "When moved"
-msgstr ""
+msgstr "Quando spostato"
 
 #: src/frontend/mame/ui/miscmenu.cpp:491
 #, c-format
 msgctxt "menu-crosshair"
 msgid "P%1$d Visibility"
-msgstr ""
+msgstr "Visibilità P%1$d"
 
 #: src/frontend/mame/ui/miscmenu.cpp:549
 #, c-format
 msgctxt "menu-crosshair"
 msgid "P%1$d Crosshair"
-msgstr ""
+msgstr "Puntatore P%1$d"
 
 #: src/frontend/mame/ui/miscmenu.cpp:571
 msgctxt "menu-crosshair"
 msgid "Auto-Hide Delay"
-msgstr ""
+msgstr "Nascondi automaticamente dopo"
 
 #: src/frontend/mame/ui/miscmenu.cpp:572
 #, c-format
 msgctxt "menu-crosshair"
 msgid "%1$d s"
-msgstr ""
+msgstr "%1$d s"
 
 #: src/frontend/mame/ui/miscmenu.cpp:593
 msgid "Export Displayed List to File"
-msgstr ""
+msgstr "Esporta lista visualizzata in file"
 
 #: src/frontend/mame/ui/miscmenu.cpp:653
 #, c-format
 msgid "%s.xml saved in UI settings folder."
-msgstr ""
+msgstr "%s.xml salvato nella cartella impostazioni UI."
 
 #: src/frontend/mame/ui/miscmenu.cpp:679
 msgid "Name:             Description:\n"
@@ -1644,7 +1656,7 @@ msgstr "Nome:             Descrizione:\n"
 #: src/frontend/mame/ui/miscmenu.cpp:690
 #, c-format
 msgid "%s.txt saved in UI settings folder."
-msgstr ""
+msgstr "%s.txt salvato nella cartella impostazioni UI."
 
 #: src/frontend/mame/ui/miscmenu.cpp:707
 msgid "Export list in XML format (like -listxml)"
@@ -1664,6 +1676,8 @@ msgid ""
 "System Settings:\n"
 "%1$s"
 msgstr ""
+"Impostazioni sistema:\n"
+"%1$s"
 
 #: src/frontend/mame/ui/miscmenu.cpp:817
 msgid "BIOS"
@@ -1671,19 +1685,19 @@ msgstr "BIOS"
 
 #: src/frontend/mame/ui/miscmenu.cpp:824
 msgid "[this system has no BIOS settings]"
-msgstr ""
+msgstr "[questo sistema non ha impostazioni BIOS]"
 
 #: src/frontend/mame/ui/miscmenu.cpp:833
 msgid "Add To Favorites"
-msgstr "Aggiungi ai Preferiti"
+msgstr "Aggiungi ai preferiti"
 
 #: src/frontend/mame/ui/miscmenu.cpp:835
 msgid "Remove From Favorites"
-msgstr "Rimuovi dai Preferiti"
+msgstr "Rimuovi dai preferiti"
 
 #: src/frontend/mame/ui/miscmenu.cpp:838
 msgid "Save System Settings"
-msgstr ""
+msgstr "Salva impostazioni sistema"
 
 #: src/frontend/mame/ui/miscmenu.cpp:871 src/frontend/mame/ui/selmenu.cpp:2698
 msgid " (default)"
@@ -1691,7 +1705,7 @@ msgstr " (predefinito)"
 
 #: src/frontend/mame/ui/miscmenu.cpp:948
 msgid "No plugins found"
-msgstr ""
+msgstr "Nessun plugin trovato"
 
 #: src/frontend/mame/ui/quitmenu.cpp:37
 #, c-format
@@ -1704,11 +1718,11 @@ msgstr ""
 "Sei sicuro di voler uscire?\n"
 "\n"
 "Premi %1$s per uscire\n"
-"Premi %2$s per contrinuare l'emulazione"
+"Premi %2$s per continuare l'emulazione"
 
 #: src/frontend/mame/ui/info_pty.cpp:22
 msgid "Pseudo Terminals"
-msgstr "Pseudo Terminali"
+msgstr "Pseudo terminali"
 
 #: src/frontend/mame/ui/info_pty.cpp:37
 msgid "[failed]"
@@ -1716,15 +1730,15 @@ msgstr "[fallito]"
 
 #: src/frontend/mame/ui/sliders.cpp:30
 msgid "Slider Controls"
-msgstr "Regolazione Cursori"
+msgstr "Regolazione cursori"
 
 #: src/frontend/mame/ui/state.cpp:220
 msgid "[no saved states found]"
-msgstr ""
+msgstr "[nessuno stato salvato trovato]"
 
 #: src/frontend/mame/ui/state.cpp:225 plugins/cheatfind/init.lua:492
 msgid "Cancel"
-msgstr "Cancella"
+msgstr "Annulla"
 
 #: src/frontend/mame/ui/state.cpp:262
 #, c-format
@@ -1733,40 +1747,43 @@ msgid ""
 "Press %2$s to delete\n"
 "Press %3$s to cancel"
 msgstr ""
+"Eliminare lo stato salvato %1$s?\n"
+"Premi %2$s per eliminare\n"
+"Premi %3$s per annullare"
 
 #: src/frontend/mame/ui/state.cpp:388
 #, c-format
 msgid "Error removing saved state file %1$s"
-msgstr ""
+msgstr "Errore nella rimozione del file di salvataggio stato %1$s"
 
 #: src/frontend/mame/ui/state.cpp:450
 #, c-format
 msgid "Press %1$s to delete"
-msgstr ""
+msgstr "Premi %1$s per eliminare"
 
 #: src/frontend/mame/ui/state.cpp:521
 msgid "Load State"
-msgstr "Carica Stato"
+msgstr "Carica stato"
 
 #: src/frontend/mame/ui/state.cpp:521
 msgid "Select state to load"
-msgstr ""
+msgstr "Seleziona lo stato da caricare"
 
 #: src/frontend/mame/ui/state.cpp:545
 msgid "Save State"
-msgstr "Salva Stato"
+msgstr "Salva stato"
 
 #: src/frontend/mame/ui/state.cpp:545
 msgid "Press a key or joystick button, or select state to overwrite"
-msgstr ""
+msgstr "Premi un tasto o un pulsante joystick, o seleziona lo stato da sovrascrivere"
 
 #: src/frontend/mame/ui/confswitch.cpp:318
 msgid "DIP Switches"
-msgstr ""
+msgstr "DIP switch"
 
 #: src/frontend/mame/ui/confswitch.cpp:521
 msgid "Machine Configuration"
-msgstr "Configurazione Macchina"
+msgstr "Configurazione macchina"
 
 #: src/frontend/mame/ui/slotopt.cpp:48
 msgid "Slot Devices"
@@ -1779,124 +1796,124 @@ msgstr "%s [interno]"
 
 #: src/frontend/mame/ui/inputmap.cpp:29
 msgid "Input Assignments (general)"
-msgstr ""
+msgstr "Assegnazione input (generale)"
 
 #: src/frontend/mame/ui/inputmap.cpp:39
 msgid "User Interface"
-msgstr "Interfaccia Utente"
+msgstr "Interfaccia utente"
 
 #: src/frontend/mame/ui/inputmap.cpp:42
 #, c-format
 msgid "Player %1$d Controls"
-msgstr ""
+msgstr "Controlli giocatore %1$d"
 
 #: src/frontend/mame/ui/inputmap.cpp:45
 msgid "Other Controls"
-msgstr "Altri Controlli"
+msgstr "Altri controlli"
 
 #: src/frontend/mame/ui/inputmap.cpp:58
 #, c-format
 msgid "Input Assignments (%1$s)"
-msgstr ""
+msgstr "Assegnazione input (%1$s)"
 
 #: src/frontend/mame/ui/inputmap.cpp:152
 msgid "Input Assignments (this system)"
-msgstr ""
+msgstr "Assegnazione input (questo sistema)"
 
 #: src/frontend/mame/ui/inputmap.cpp:254
 msgid "[no assignable inputs are enabled]"
-msgstr ""
+msgstr "[nessun input assegnabile abilitato]"
 
 #: src/frontend/mame/ui/inputmap.cpp:358
 msgid "Pressed"
-msgstr ""
+msgstr "Premuto"
 
 #: src/frontend/mame/ui/inputmap.cpp:418
 msgid "Invalid combination entered"
-msgstr ""
+msgstr "Combinazione inserita non valida"
 
 #: src/frontend/mame/ui/inputmap.cpp:564
 #, c-format
 msgctxt "input-name"
 msgid "%1$s Analog"
-msgstr ""
+msgstr "%1$s analogico"
 
 #: src/frontend/mame/ui/inputmap.cpp:565
 #, c-format
 msgctxt "input-name"
 msgid "%1$s Analog Inc"
-msgstr ""
+msgstr "%1$s analogico incremento"
 
 #: src/frontend/mame/ui/inputmap.cpp:566
 #, c-format
 msgctxt "input-name"
 msgid "%1$s Analog Dec"
-msgstr ""
+msgstr "%1$s analogico decremento"
 
 #: src/frontend/mame/ui/inputmap.cpp:608
 #, c-format
 msgid "Press %1$s to set\n"
-msgstr ""
+msgstr "Premi %1$s per impostare\n"
 
 #: src/frontend/mame/ui/inputmap.cpp:609
 #, c-format
 msgid "Press %1$s to append\n"
-msgstr ""
+msgstr "Premi %1$s per aggiungere\n"
 
 #: src/frontend/mame/ui/inputmap.cpp:610
 #, c-format
 msgid "Press %1$s to clear\n"
-msgstr ""
+msgstr "Premi %1$s per cancellare\n"
 
 #: src/frontend/mame/ui/inputmap.cpp:611
 #, c-format
 msgid "Press %1$s to restore default\n"
-msgstr ""
+msgstr "Premi %1$s per ripristinare i predefiniti\n"
 
 #: src/frontend/mame/ui/inputdevices.cpp:33
 #, c-format
 msgctxt "menu-inputdev"
 msgid "%1$s (%2$s %3$d)"
-msgstr ""
+msgstr "%1$s (%2$s %3$d)"
 
 #: src/frontend/mame/ui/inputdevices.cpp:116
 msgctxt "menu-inputdev"
 msgid "Copy Device ID"
-msgstr ""
+msgstr "Copia ID dispositivo"
 
 #: src/frontend/mame/ui/inputdevices.cpp:148
 msgctxt "menu-inputdev"
 msgid "Copied device ID to clipboard"
-msgstr ""
+msgstr "ID dispositivo copiato negli appunti"
 
 #: src/frontend/mame/ui/inputdevices.cpp:150
 msgctxt "menu-inputdev"
 msgid "Error copying device ID to clipboard"
-msgstr ""
+msgstr "Errore nella copia dell'ID dispositivo negli appunti"
 
 #: src/frontend/mame/ui/inputdevices.cpp:189
 msgctxt "menu-inputdev"
 msgid "Input Devices"
-msgstr ""
+msgstr "Dispositivi di input"
 
 #: src/frontend/mame/ui/inputdevices.cpp:230
 msgctxt "menu-inputdev"
 msgid "[no input devices are enabled]"
-msgstr ""
+msgstr "[nessun dispositivo di input abilitato]"
 
 #: src/frontend/mame/ui/inputtoggle.cpp:22
 msgctxt "menu-inputtoggle"
 msgid "Toggle Inputs"
-msgstr ""
+msgstr "Attiva/disattiva input"
 
 #: src/frontend/mame/ui/inputtoggle.cpp:107
 msgctxt "menu-inputtoggle"
 msgid "[no toggle inputs are enabled]"
-msgstr ""
+msgstr "[nessun input attiva/disattiva abilitato]"
 
 #: src/frontend/mame/ui/tapectrl.cpp:42
 msgid "Tape Control"
-msgstr "Controllo Cassetta"
+msgstr "Controllo cassetta"
 
 #: src/frontend/mame/ui/tapectrl.cpp:87
 msgid "stopped"
@@ -1920,7 +1937,7 @@ msgstr "(registra)"
 
 #: src/frontend/mame/ui/tapectrl.cpp:97
 msgid "Pause/Stop"
-msgstr "Pausa/Stop"
+msgstr "Pausa/stop"
 
 #: src/frontend/mame/ui/tapectrl.cpp:100
 msgid "Play"
@@ -1936,42 +1953,42 @@ msgstr "Riavvolgi"
 
 #: src/frontend/mame/ui/tapectrl.cpp:109
 msgid "Fast Forward"
-msgstr "Avanti Veloce"
+msgstr "Avanti veloce"
 
 #: src/frontend/mame/ui/inputopts.cpp:75
 msgctxt "menu-inputopts"
 msgid "Input Settings"
-msgstr ""
+msgstr "Impostazioni input"
 
 #: src/frontend/mame/ui/inputopts.cpp:97
 msgctxt "menu-inputopts"
 msgid "Input Assignments (this system)"
-msgstr ""
+msgstr "Assegnazione input (questo sistema)"
 
 #: src/frontend/mame/ui/inputopts.cpp:99
 msgctxt "menu-inputopts"
 msgid "Analog Input Adjustments"
-msgstr ""
+msgstr "Regolazione input analogici"
 
 #: src/frontend/mame/ui/inputopts.cpp:101
 msgctxt "menu-inputopts"
 msgid "Keyboard Selection"
-msgstr ""
+msgstr "Selezione tastiera"
 
 #: src/frontend/mame/ui/inputopts.cpp:103
 msgctxt "menu-inputopts"
 msgid "Toggle Inputs"
-msgstr ""
+msgstr "Attiva/disattiva input"
 
 #: src/frontend/mame/ui/inputopts.cpp:108
 msgctxt "menu-inputopts"
 msgid "Input Assignments (general)"
-msgstr ""
+msgstr "Assegnazione input (generale)"
 
 #: src/frontend/mame/ui/inputopts.cpp:109
 msgctxt "menu-inputopts"
-msgid "Input Devices"
-msgstr ""
+msgid "Input devices"
+msgstr "Dispositivi di input"
 
 #: src/frontend/mame/ui/imgcntrl.cpp:132
 msgid "Cannot save over directory"
@@ -1982,6 +1999,8 @@ msgid ""
 "The software selected is missing one or more required ROM or CHD images.\n"
 "Please acquire the correct files or select a different one."
 msgstr ""
+"Il software selezionato manca di una o più immagini ROM/CHD.\n"
+"Acquisisci i file corretti o seleziona un altro elemento."
 
 #: src/frontend/mame/ui/simpleselgame.cpp:151
 msgid ""
@@ -1990,14 +2009,14 @@ msgid ""
 "\n"
 "Press any key to continue."
 msgstr ""
-"Il gioco selezionato è mancante di una o più ROM richieste o immagini CHD. "
+"Il gioco selezionato è mancante di una o più ROM o immagini CHD. "
 "Si prega di scegliere un gioco diverso.\n"
 "\n"
-"Premi qualsiasi tasto per continuare."
+"Premi un tasto per continuare."
 
 #: src/frontend/mame/ui/simpleselgame.cpp:278
 msgid "Configure Options"
-msgstr "Configura Opzioni"
+msgstr "Configura opzioni"
 
 #: src/frontend/mame/ui/simpleselgame.cpp:279
 #: src/frontend/mame/ui/selmenu.cpp:1307
@@ -2013,6 +2032,11 @@ msgid ""
 "If this is your first time using %2$s, please see the %2$s.pdf file in the "
 "docs folder for information on setting up and using %2$s."
 msgstr ""
+"Nessuna ROM di sistema trovata. Controlla l'impostazione rompath specificata "
+"nel file %1$s.ini.\n"
+"\n"
+"Se è la prima volta che usi %2$s, consulta il file %2$s.pdf nella cartella "
+"docs per informazioni sulla configurazione e utilizzo di %2$s."
 
 #: src/frontend/mame/ui/simpleselgame.cpp:329
 #, c-format
@@ -2046,7 +2070,7 @@ msgstr "Complessivamente: NON FUNZIONANTE"
 #: src/frontend/mame/ui/simpleselgame.cpp:375
 #: src/frontend/mame/ui/selmenu.cpp:737
 msgid "Overall: Unemulated Protection"
-msgstr "Complessivamente: Protezione Non Emulata"
+msgstr "Complessivamente: Protezione non emulata"
 
 #: src/frontend/mame/ui/simpleselgame.cpp:377
 #: src/frontend/mame/ui/selmenu.cpp:739
@@ -2061,7 +2085,7 @@ msgstr "Grafica: Non implementata, "
 #: src/frontend/mame/ui/simpleselgame.cpp:383
 #: src/frontend/mame/ui/selmenu.cpp:745
 msgid "Graphics: Imperfect, "
-msgstr "Grafica: Non Perfetta, "
+msgstr "Grafica: Imperfetta, "
 
 #: src/frontend/mame/ui/simpleselgame.cpp:385
 #: src/frontend/mame/ui/selmenu.cpp:747
@@ -2076,12 +2100,12 @@ msgstr "Suoni: Nessuno"
 #: src/frontend/mame/ui/simpleselgame.cpp:390
 #: src/frontend/mame/ui/selmenu.cpp:752
 msgid "Sound: Unimplemented"
-msgstr "Audio: Non Implementato"
+msgstr "Audio: Non implementato"
 
 #: src/frontend/mame/ui/simpleselgame.cpp:392
 #: src/frontend/mame/ui/selmenu.cpp:754
 msgid "Sound: Imperfect"
-msgstr "Audio: Non Perfetto"
+msgstr "Audio: Imperfetto"
 
 #: src/frontend/mame/ui/simpleselgame.cpp:394
 #: src/frontend/mame/ui/selmenu.cpp:756
@@ -2094,7 +2118,7 @@ msgid ""
 "Cheat Comment:\n"
 "%s"
 msgstr ""
-"Commento Cheat:\n"
+"Commento cheat:\n"
 "%s"
 
 #: src/frontend/mame/ui/cheatopt.cpp:95
@@ -2103,11 +2127,11 @@ msgstr "Tutti i cheat sono stati ricaricati"
 
 #: src/frontend/mame/ui/cheatopt.cpp:136 plugins/cheat/init.lua:709
 msgid "Reset All"
-msgstr "Ripristina Tutto"
+msgstr "Ripristina tutto"
 
 #: src/frontend/mame/ui/cheatopt.cpp:139 plugins/cheat/init.lua:710
 msgid "Reload All"
-msgstr "Ricarica Tutto"
+msgstr "Ricarica tutto"
 
 #: src/frontend/mame/ui/dirmenu.cpp:40
 msgctxt "path-option"
@@ -2117,17 +2141,17 @@ msgstr "ROM"
 #: src/frontend/mame/ui/dirmenu.cpp:41
 msgctxt "path-option"
 msgid "Software Media"
-msgstr "Programma Multimediale"
+msgstr "Programma multimediale"
 
 #: src/frontend/mame/ui/dirmenu.cpp:42
 msgctxt "path-option"
 msgid "Sound Samples"
-msgstr ""
+msgstr "Campioni audio"
 
 #: src/frontend/mame/ui/dirmenu.cpp:43
 msgctxt "path-option"
 msgid "Artwork"
-msgstr "Disegni"
+msgstr "Artwork"
 
 #: src/frontend/mame/ui/dirmenu.cpp:44
 msgctxt "path-option"
@@ -2137,22 +2161,22 @@ msgstr "Puntatori"
 #: src/frontend/mame/ui/dirmenu.cpp:45
 msgctxt "path-option"
 msgid "Cheat Files"
-msgstr ""
+msgstr "File cheat"
 
 #: src/frontend/mame/ui/dirmenu.cpp:46
 msgctxt "path-option"
 msgid "Plugins"
-msgstr ""
+msgstr "Plugin"
 
 #: src/frontend/mame/ui/dirmenu.cpp:47
 msgctxt "path-option"
 msgid "UI Translations"
-msgstr ""
+msgstr "Traduzioni UI"
 
 #: src/frontend/mame/ui/dirmenu.cpp:48
 msgctxt "path-option"
 msgid "Software Lists"
-msgstr ""
+msgstr "Elenchi software"
 
 #: src/frontend/mame/ui/dirmenu.cpp:49
 msgctxt "path-option"
@@ -2162,12 +2186,12 @@ msgstr "INI"
 #: src/frontend/mame/ui/dirmenu.cpp:50
 msgctxt "path-option"
 msgid "UI Settings"
-msgstr ""
+msgstr "Impostazioni UI"
 
 #: src/frontend/mame/ui/dirmenu.cpp:51
 msgctxt "path-option"
 msgid "Plugin Data"
-msgstr ""
+msgstr "Dati plugin"
 
 #: src/frontend/mame/ui/dirmenu.cpp:52
 msgctxt "path-option"
@@ -2192,7 +2216,7 @@ msgstr "Icone"
 #: src/frontend/mame/ui/dirmenu.cpp:56
 msgctxt "path-option"
 msgid "Control Panels"
-msgstr "Pannelli di controllo"
+msgstr "Plance"
 
 #: src/frontend/mame/ui/dirmenu.cpp:57
 msgctxt "path-option"
@@ -2202,7 +2226,7 @@ msgstr "Cabinati"
 #: src/frontend/mame/ui/dirmenu.cpp:58
 msgctxt "path-option"
 msgid "Marquees"
-msgstr "Tendoni"
+msgstr "Marquee"
 
 #: src/frontend/mame/ui/dirmenu.cpp:59
 msgctxt "path-option"
@@ -2217,12 +2241,12 @@ msgstr "Volantini"
 #: src/frontend/mame/ui/dirmenu.cpp:61
 msgctxt "path-option"
 msgid "Title Screens"
-msgstr ""
+msgstr "Schermate titolo"
 
 #: src/frontend/mame/ui/dirmenu.cpp:62
 msgctxt "path-option"
 msgid "Game Endings"
-msgstr ""
+msgstr "Finali di partita"
 
 #: src/frontend/mame/ui/dirmenu.cpp:63
 msgctxt "path-option"
@@ -2232,22 +2256,22 @@ msgstr "Boss"
 #: src/frontend/mame/ui/dirmenu.cpp:64
 msgctxt "path-option"
 msgid "Artwork Previews"
-msgstr "Anteprima Disegni"
+msgstr "Anteprima artwork"
 
 #: src/frontend/mame/ui/dirmenu.cpp:65
 msgctxt "path-option"
 msgid "Select"
-msgstr ""
+msgstr "Seleziona"
 
 #: src/frontend/mame/ui/dirmenu.cpp:66
 msgctxt "path-option"
 msgid "Game Over Screens"
-msgstr ""
+msgstr "Schermate game over"
 
 #: src/frontend/mame/ui/dirmenu.cpp:67
 msgctxt "path-option"
 msgid "HowTo"
-msgstr "Come Fare"
+msgstr "Istruzioni"
 
 #: src/frontend/mame/ui/dirmenu.cpp:68
 msgctxt "path-option"
@@ -2262,7 +2286,7 @@ msgstr "Punteggi"
 #: src/frontend/mame/ui/dirmenu.cpp:70
 msgctxt "path-option"
 msgid "Versus"
-msgstr "Contro"
+msgstr "Versus"
 
 #: src/frontend/mame/ui/dirmenu.cpp:71
 msgctxt "path-option"
@@ -2272,17 +2296,17 @@ msgstr "Copertine"
 #: src/frontend/mame/ui/dirmenu.cpp:101
 #, c-format
 msgid "Remove %1$s Folder"
-msgstr "Rimuovi Cartella %1$sr"
+msgstr "Rimuovi cartella %1$sr"
 
 #: src/frontend/mame/ui/dirmenu.cpp:357
 #, c-format
 msgid "Add %1$s Folder - Search: %2$s_"
-msgstr "Aggiungi Cartella %1$s - Cerca: %2$s_"
+msgstr "Aggiungi cartella %1$s - Cerca: %2$s_"
 
 #: src/frontend/mame/ui/dirmenu.cpp:357
 #, c-format
 msgid "Change %1$s Folder - Search: %2$s_"
-msgstr "Cambia Cartella %1$s - Cerca: %2$s_"
+msgstr "Cambia cartella %1$s - Cerca: %2$s_"
 
 #: src/frontend/mame/ui/dirmenu.cpp:368
 msgid "Press TAB to set"
@@ -2291,134 +2315,134 @@ msgstr "Premi TAB per impostare"
 #: src/frontend/mame/ui/dirmenu.cpp:438
 #, c-format
 msgid "%1$s Folders"
-msgstr ""
+msgstr "Cartelle %1$s"
 
 #: src/frontend/mame/ui/dirmenu.cpp:438
 #, c-format
 msgid "%1$s Folder"
-msgstr ""
+msgstr "Cartella %1$s"
 
 #: src/frontend/mame/ui/dirmenu.cpp:523
 msgid "Add Folder"
-msgstr "Aggiungi Cartella"
+msgstr "Aggiungi cartella"
 
 #: src/frontend/mame/ui/dirmenu.cpp:525
 msgid "Remove Folder"
-msgstr "Rimuovi Cartella"
+msgstr "Rimuovi cartella"
 
 #: src/frontend/mame/ui/dirmenu.cpp:530
 msgid "Change Folder"
-msgstr "Cambia Cartella"
+msgstr "Cambia cartella"
 
 #: src/frontend/mame/ui/viewgfx.cpp:790 src/frontend/mame/ui/viewgfx.cpp:795
 #, c-format
 msgctxt "gfxview"
 msgid "Zoom = 1/%1$d"
-msgstr ""
+msgstr "Zoom = 1/%1$d"
 
 #: src/frontend/mame/ui/viewgfx.cpp:790 src/frontend/mame/ui/viewgfx.cpp:795
 #, c-format
 msgctxt "gfxview"
 msgid "Zoom = %1$d"
-msgstr ""
+msgstr "Zoom = %1$d"
 
 #: src/frontend/mame/ui/viewgfx.cpp:800
 msgctxt "gfxview"
 msgid "Expand to fit"
-msgstr ""
+msgstr "Espandi per adattare"
 
 #: src/frontend/mame/ui/viewgfx.cpp:823
 msgctxt "gfxview"
 msgid "All categories"
-msgstr ""
+msgstr "Tutte le categorie"
 
 #: src/frontend/mame/ui/viewgfx.cpp:825 src/frontend/mame/ui/viewgfx.cpp:830
 #, c-format
 msgctxt "gfxview"
 msgid "Category %1$d"
-msgstr ""
+msgstr "Categoria %1$d"
 
 #: src/frontend/mame/ui/viewgfx.cpp:927
 #, c-format
 msgctxt "gfxview"
 msgid "[root%1$s]"
-msgstr ""
+msgstr "[root%1$s]"
 
 #: src/frontend/mame/ui/viewgfx.cpp:927
 #, c-format
 msgctxt "gfxview"
 msgid "[root%1$s] colors"
-msgstr ""
+msgstr "[root%1$s] colori"
 
 #: src/frontend/mame/ui/viewgfx.cpp:927
 #, c-format
 msgctxt "gfxview"
 msgid "[root%1$s] pens"
-msgstr ""
+msgstr "[root%1$s] penne"
 
 #: src/frontend/mame/ui/viewgfx.cpp:941
 #, c-format
 msgctxt "gfxview"
 msgid " #%1$X → %2$X (A:%3$02X R:%4$02X G:%5$02X B:%6$02X)"
-msgstr ""
+msgstr " #%1$X → %2$X (A:%3$02X R:%4$02X G:%5$02X B:%6$02X)"
 
 #: src/frontend/mame/ui/viewgfx.cpp:948
 #, c-format
 msgctxt "gfxview"
 msgid " #%1$X = %2$X (A:%3$02X R:%4$02X G:%5$02X B:%6$02X)"
-msgstr ""
+msgstr " #%1$X = %2$X (A:%3$02X R:%4$02X G:%5$02X B:%6$02X)"
 
 #: src/frontend/mame/ui/viewgfx.cpp:955
 #, c-format
 msgctxt "gfxview"
 msgid " #%1$X (A:%2$02X R:%3$02X G:%4$02X B:%5$02X)"
-msgstr ""
+msgstr " #%1$X (A:%2$02X R:%3$02X G:%4$02X B:%5$02X)"
 
 #: src/frontend/mame/ui/viewgfx.cpp:1135
 #, c-format
 msgctxt "gfxview"
 msgid "[root%1$s] %2$d/%3$d"
-msgstr ""
+msgstr "[root%1$s] %2$d/%3$d"
 
 #: src/frontend/mame/ui/viewgfx.cpp:1158
 #, c-format
 msgctxt "gfxview"
 msgid " #%1$X:%2$X (%3$d %4$d) = %5$X"
-msgstr ""
+msgstr " #%1$X:%2$X (%3$d %4$d) = %5$X"
 
 #: src/frontend/mame/ui/viewgfx.cpp:1166
 #, c-format
 msgctxt "gfxview"
 msgid " %1$d×%2$d color %3$X/%4$X"
-msgstr ""
+msgstr " %1$d×%2$d colore %3$X/%4$X"
 
 #: src/frontend/mame/ui/viewgfx.cpp:1306
 #, c-format
 msgctxt "gfxview"
 msgid "Tilemap %1$d/%2$d category %3$u"
-msgstr ""
+msgstr "Tilemap %1$d/%2$d categoria %3$u"
 
 #: src/frontend/mame/ui/viewgfx.cpp:1306
 #, c-format
 msgctxt "gfxview"
 msgid "Tilemap %1$d/%2$d "
-msgstr ""
+msgstr "Tilemap %1$d/%2$d "
 
 #: src/frontend/mame/ui/viewgfx.cpp:1328
 #, c-format
 msgctxt "gfxview"
 msgid " (%1$u %2$u) = GFX%3$u #%4$X:%5$X"
-msgstr ""
+msgstr " (%1$u %2$u) = GFX%3$u #%4$X:%5$X"
 
 #: src/frontend/mame/ui/viewgfx.cpp:1335
 #, c-format
 msgctxt "gfxview"
 msgid " %1$d×%2$d origin (%3$d %4$d)"
-msgstr ""
+msgstr " %1$d×%2$d origine (%3$d %4$d)"
 
 #: src/frontend/mame/ui/selgame.cpp:463
 msgid "System Settings"
-msgstr ""
+msgstr "Impostazioni sistema"
 
 #: src/frontend/mame/ui/selgame.cpp:1076
 #, c-format
@@ -2439,12 +2463,12 @@ msgstr "%1$s - Cerca: %2$s_"
 #: src/frontend/mame/ui/selector.cpp:110
 msgctxt "menu-selector"
 msgid "[no matches]"
-msgstr ""
+msgstr "[nessuna corrispondenza]"
 
 #: src/frontend/mame/ui/selector.cpp:123
 msgctxt "menu-selector"
 msgid "[no choices]"
-msgstr ""
+msgstr "[nessuna scelta]"
 
 #: src/frontend/mame/ui/selector.cpp:148
 #, c-format
@@ -2454,7 +2478,7 @@ msgstr "Doppio click o premi %1$s per selezionare"
 
 #: src/frontend/mame/ui/auditmenu.cpp:60
 msgid "Audit Media"
-msgstr ""
+msgstr "Controllo supporti"
 
 #: src/frontend/mame/ui/auditmenu.cpp:64
 #, c-format
@@ -2466,7 +2490,7 @@ msgstr "I risultati verranno salvati su %1$s"
 msgid ""
 "Auditing media for system %2$u of %3$u...\n"
 "%1$s"
-msgstr ""
+msgstr "Controllo supporti per sistema %2$u di %3$u...\n%1$s"
 
 #: src/frontend/mame/ui/auditmenu.cpp:128
 #, c-format
@@ -2475,46 +2499,46 @@ msgid ""
 "\n"
 "Press %1$s to cancel\n"
 "Press %2$s to continue"
-msgstr ""
+msgstr "Annullare controllo?\n\nPremi %1$s per annullare\nPremi %2$s per continuare"
 
 #: src/frontend/mame/ui/auditmenu.cpp:148
 #, c-format
 msgid "Audit media for %1$u systems marked unavailable"
-msgstr ""
+msgstr "Controllo supporti per %1$u sistemi segnati non disponibili"
 
 #: src/frontend/mame/ui/auditmenu.cpp:149
 #, c-format
 msgid "Audit media for all %1$u systems"
-msgstr ""
+msgstr "Controllo supporti per tutti i %1$u sistemi"
 
 #: src/frontend/mame/ui/auditmenu.cpp:165
 #, c-format
 msgid "Press %1$s to cancel\n"
-msgstr ""
+msgstr "Premi %1$s per annullare\n"
 
 #: src/frontend/mame/ui/custui.cpp:54
 msgid "Show All"
-msgstr "Mostra Tutti"
+msgstr "Mostra tutti"
 
 #: src/frontend/mame/ui/custui.cpp:55
 msgid "Hide Filters"
-msgstr "Nascondi Filtri"
+msgstr "Nascondi filtri"
 
 #: src/frontend/mame/ui/custui.cpp:56
 msgid "Hide Info/Image"
-msgstr "Nascondi Info/Immagine"
+msgstr "Nascondi info/immagine"
 
 #: src/frontend/mame/ui/custui.cpp:57
 msgid "Hide Both"
-msgstr "Nascondi Entrambi"
+msgstr "Nascondi entrambi"
 
 #: src/frontend/mame/ui/custui.cpp:144
 msgid "UI Language"
-msgstr ""
+msgstr "Lingua UI"
 
 #: src/frontend/mame/ui/custui.cpp:169 src/frontend/mame/ui/custui.cpp:222
 msgid "System Names"
-msgstr ""
+msgstr "Nomi sistema"
 
 #: src/frontend/mame/ui/custui.cpp:195 src/frontend/mame/ui/custui.cpp:225
 msgid "Show Side Panels"
@@ -2534,11 +2558,11 @@ msgstr "Lingua"
 
 #: src/frontend/mame/ui/custui.cpp:236 src/frontend/mame/ui/custui.cpp:280
 msgid "[built-in]"
-msgstr ""
+msgstr "[integrato]"
 
 #: src/frontend/mame/ui/custui.cpp:337
 msgid "UI Fonts"
-msgstr ""
+msgstr "Font UI"
 
 #: src/frontend/mame/ui/custui.cpp:366
 msgid "default"
@@ -2566,12 +2590,11 @@ msgstr "Dimensione testo info"
 
 #: src/frontend/mame/ui/custui.cpp:547
 msgid "Sample text - Lorem ipsum dolor sit amet, consectetur adipiscing elit."
-msgstr ""
-"Testo di esempio - Lorem ipsum dolor sit amet, consectetur adipiscing elit."
+msgstr "Testo di esempio - Lorem ipsum dolor sit amet, consectetur adipiscing elit."
 
 #: src/frontend/mame/ui/custui.cpp:563
 msgid "UI Colors"
-msgstr ""
+msgstr "Colori UI"
 
 #: src/frontend/mame/ui/custui.cpp:626
 msgctxt "color-option"
@@ -2616,7 +2639,7 @@ msgstr "Sfondo"
 #: src/frontend/mame/ui/custui.cpp:634
 msgctxt "color-option"
 msgid "DIP switch"
-msgstr ""
+msgstr "DIP-switch"
 
 #: src/frontend/mame/ui/custui.cpp:635
 msgctxt "color-option"
@@ -2631,40 +2654,40 @@ msgstr "Colore cursore"
 #: src/frontend/mame/ui/custui.cpp:637
 msgctxt "color-option"
 msgid "Graphics viewer background"
-msgstr ""
+msgstr "Sfondo visualizzatore grafica"
 
 #: src/frontend/mame/ui/custui.cpp:638
 msgctxt "color-option"
 msgid "Mouse over color"
-msgstr "Colore mouse over"
+msgstr "Colore al passaggio mouse"
 
 #: src/frontend/mame/ui/custui.cpp:639
 msgctxt "color-option"
 msgid "Mouse over background color"
-msgstr "Colore sfondo mouse over"
+msgstr "Colore sfondo al passaggio mouse"
 
 #: src/frontend/mame/ui/custui.cpp:640
 msgctxt "color-option"
 msgid "Mouse down color"
-msgstr "Colore mouse down"
+msgstr "Colore clic mouse"
 
 #: src/frontend/mame/ui/custui.cpp:641
 msgctxt "color-option"
 msgid "Mouse down background color"
-msgstr "Colore sfondo mouse down"
+msgstr "Colore sfondo clic mouse"
 
 #: src/frontend/mame/ui/custui.cpp:645
 msgid "Restore default colors"
-msgstr ""
+msgstr "Ripristina colori predefiniti"
 
 #: src/frontend/mame/ui/custui.cpp:666
 #, c-format
 msgid "Double-click or press %1$s to change color"
-msgstr ""
+msgstr "Doppio clic o premi %1$s per cambiare colore"
 
 #: src/frontend/mame/ui/custui.cpp:674
 msgid "Menu Preview"
-msgstr "Anteprima Menu"
+msgstr "Anteprima menu"
 
 #: src/frontend/mame/ui/custui.cpp:681
 msgctxt "color-sample"
@@ -2674,7 +2697,7 @@ msgstr "Normale"
 #: src/frontend/mame/ui/custui.cpp:682
 msgctxt "color-sample"
 msgid "Subitem"
-msgstr "Opzione menu"
+msgstr "Voce menu"
 
 #: src/frontend/mame/ui/custui.cpp:683
 msgctxt "color-sample"
@@ -2684,7 +2707,7 @@ msgstr "Selezionato"
 #: src/frontend/mame/ui/custui.cpp:684
 msgctxt "color-sample"
 msgid "Mouse Over"
-msgstr "Mouse Sopra"
+msgstr "Passaggio del mouse"
 
 #: src/frontend/mame/ui/custui.cpp:685
 msgctxt "color-sample"
@@ -2777,19 +2800,19 @@ msgstr "Viola"
 #, c-format
 msgctxt "about-header"
 msgid "%1$s %2$s (%3$s%4$sP%5$s, debug)"
-msgstr ""
+msgstr "%1$s %2$s (%3$s%4$sP%5$s, debug)"
 
 #: src/frontend/mame/ui/about.cpp:44
 #, c-format
 msgctxt "about-header"
 msgid "%1$s %2$s (%3$s%4$sP%5$s)"
-msgstr ""
+msgstr "%1$s %2$s (%3$s%4$sP%5$s)"
 
 #: src/frontend/mame/ui/about.cpp:51
 #, c-format
 msgctxt "about-header"
 msgid "Revision: %1$s"
-msgstr ""
+msgstr "Revisione: %1$s"
 
 #: src/frontend/mame/ui/analogipt.cpp:27
 #, c-format
@@ -2803,55 +2826,62 @@ msgid ""
 "Next device  \t\t%6$s\n"
 "Return to previous menu  \t\t%7$s"
 msgstr ""
+"Mostra/nascondi impostazioni  \t\t%1$s\n"
+"Diminuisci valore  \t\t%2$s\n"
+"Aumenta valore  \t\t%3$s\n"
+"Ripristina valore predefinito  \t\t%4$s\n"
+"Dispositivo precedente  \t\t%5$s\n"
+"Dispositivo successivo  \t\t%6$s\n"
+"Torna al menu precedente  \t\t%7$s"
 
 #: src/frontend/mame/ui/analogipt.cpp:82
 msgctxt "menu-analoginput"
 msgid "Analog Input Adjustments"
-msgstr ""
+msgstr "Regolazione input analogici"
 
 #: src/frontend/mame/ui/analogipt.cpp:121
 #, c-format
 msgctxt "menu-analoginput"
 msgid "Press %s to show settings"
-msgstr ""
+msgstr "Premi %s per mostrare impostazioni"
 
 #: src/frontend/mame/ui/analogipt.cpp:245
 msgctxt "menu-analoginput"
 msgid "Analog Input Adjustments Help"
-msgstr ""
+msgstr "Aiuto regolazione input analogici"
 
 #: src/frontend/mame/ui/analogipt.cpp:421
 #, c-format
 msgctxt "menu-analoginput"
 msgid "%1$s Increment/Decrement Speed"
-msgstr ""
+msgstr "%1$s velocità incremento/decremento"
 
 #: src/frontend/mame/ui/analogipt.cpp:426
 #, c-format
 msgctxt "menu-analoginput"
 msgid "%1$s Auto-centering Speed"
-msgstr ""
+msgstr "%1$s velocità centramento automatico"
 
 #: src/frontend/mame/ui/analogipt.cpp:431
 #, c-format
 msgctxt "menu-analoginput"
 msgid "%1$s Reverse"
-msgstr ""
+msgstr "%1$s inverso"
 
 #: src/frontend/mame/ui/analogipt.cpp:436
 #, c-format
 msgctxt "menu-analoginput"
 msgid "%1$s Sensitivity"
-msgstr ""
+msgstr "%1$s sensibilità"
 
 #: src/frontend/mame/ui/analogipt.cpp:451
 msgctxt "menu-analoginput"
 msgid "[no analog inputs are enabled]"
-msgstr ""
+msgstr "[nessun input analogico abilitato]"
 
 #: src/frontend/mame/ui/barcode.cpp:40
 msgid "Barcode Reader"
-msgstr "Lettore Codice a Barre"
+msgstr "Lettore codice a barre"
 
 #: src/frontend/mame/ui/barcode.cpp:65
 msgid "New Barcode:"
@@ -2868,52 +2898,52 @@ msgstr "Lunghezza codice a barre errata!"
 #: src/frontend/mame/ui/mainmenu.cpp:115
 msgctxt "menu-main"
 msgid "Input Settings"
-msgstr ""
+msgstr "Impostazioni input"
 
 #: src/frontend/mame/ui/mainmenu.cpp:118
 msgctxt "menu-main"
 msgid "DIP Switches"
-msgstr ""
+msgstr "DIP Switch"
 
 #: src/frontend/mame/ui/mainmenu.cpp:120
 msgctxt "menu-main"
 msgid "Machine Configuration"
-msgstr "Configurazione Macchina"
+msgstr "Configurazione macchina"
 
 #: src/frontend/mame/ui/mainmenu.cpp:122
 msgctxt "menu-main"
 msgid "Bookkeeping Info"
-msgstr "Info Crediti e Tempi di Utilizzo"
+msgstr "Info crediti e tempi di utilizzo"
 
 #: src/frontend/mame/ui/mainmenu.cpp:124
 msgctxt "menu-main"
 msgid "System Information"
-msgstr ""
+msgstr "Informazioni sistema"
 
 #: src/frontend/mame/ui/mainmenu.cpp:127
 msgctxt "menu-main"
 msgid "Warning Information"
-msgstr ""
+msgstr "Informazioni avviso"
 
 #: src/frontend/mame/ui/mainmenu.cpp:133
 msgctxt "menu-main"
 msgid "Media Image Information"
-msgstr ""
+msgstr "Informazioni immagine supporto"
 
 #: src/frontend/mame/ui/mainmenu.cpp:135
 msgctxt "menu-main"
 msgid "File Manager"
-msgstr "Gestore File"
+msgstr "Gestore file"
 
 #: src/frontend/mame/ui/mainmenu.cpp:142
 msgctxt "menu-main"
 msgid "Tape Control"
-msgstr "Controllo Cassetta"
+msgstr "Controllo cassetta"
 
 #: src/frontend/mame/ui/mainmenu.cpp:145
 msgctxt "menu-main"
 msgid "Pseudo Terminals"
-msgstr "Pseudo Terminali"
+msgstr "Pseudo terminali"
 
 #: src/frontend/mame/ui/mainmenu.cpp:148
 msgctxt "menu-main"
@@ -2928,27 +2958,27 @@ msgstr "Slot"
 #: src/frontend/mame/ui/mainmenu.cpp:154
 msgctxt "menu-main"
 msgid "Barcode Reader"
-msgstr "Lettore Codice a Barre"
+msgstr "Lettore codice a barre"
 
 #: src/frontend/mame/ui/mainmenu.cpp:157
 msgctxt "menu-main"
 msgid "Network Devices"
-msgstr "Dispositivi di Rete"
+msgstr "Dispositivi di rete"
 
 #: src/frontend/mame/ui/mainmenu.cpp:159
 msgctxt "menu-main"
 msgid "Slider Controls"
-msgstr "Regolazione Cursori"
+msgstr "Regolazione cursori"
 
 #: src/frontend/mame/ui/mainmenu.cpp:161
 msgctxt "menu-main"
 msgid "Video Options"
-msgstr "Opzioni Video"
+msgstr "Opzioni video"
 
 #: src/frontend/mame/ui/mainmenu.cpp:164
 msgctxt "menu-main"
 msgid "Crosshair Options"
-msgstr "Opzioni Puntamento"
+msgstr "Opzioni puntamento"
 
 #: src/frontend/mame/ui/mainmenu.cpp:167
 msgctxt "menu-main"
@@ -2958,43 +2988,43 @@ msgstr "Trucco"
 #: src/frontend/mame/ui/mainmenu.cpp:172
 msgctxt "menu-main"
 msgid "Plugin Options"
-msgstr "Opzioni Plugin"
+msgstr "Opzioni plugin"
 
 #: src/frontend/mame/ui/mainmenu.cpp:175
 msgctxt "menu-main"
 msgid "External DAT View"
-msgstr "Visualizza DAT Aggiuntivi"
+msgstr "Visualizza DAT aggiuntivi"
 
 #: src/frontend/mame/ui/mainmenu.cpp:181
 msgctxt "menu-main"
 msgid "Add To Favorites"
-msgstr "Aggiungi ai Preferiti"
+msgstr "Aggiungi ai preferiti"
 
 #: src/frontend/mame/ui/mainmenu.cpp:183
 msgctxt "menu-main"
 msgid "Remove From Favorites"
-msgstr "Rimuovi dai Preferiti"
+msgstr "Rimuovi dai preferiti"
 
 #: src/frontend/mame/ui/mainmenu.cpp:187
 #, c-format
 msgctxt "menu-main"
 msgid "About %1$s"
-msgstr ""
+msgstr "Informazioni su %1$s"
 
 #: src/frontend/mame/ui/mainmenu.cpp:195
 msgctxt "menu-main"
 msgid "Start System"
-msgstr ""
+msgstr "Avvia sistema"
 
 #: src/frontend/mame/ui/mainmenu.cpp:199
 msgctxt "menu-main"
 msgid "Select New System"
-msgstr "Seleziona Nuovo Sistema"
+msgstr "Seleziona nuovo sistema"
 
 #: src/frontend/mame/ui/mainmenu.cpp:200
 msgctxt "menu-main"
 msgid "Close Menu"
-msgstr ""
+msgstr "Chiudi menu"
 
 #: src/frontend/mame/ui/selmenu.cpp:55
 msgid "Images"
@@ -3012,12 +3042,12 @@ msgstr "Istantanee"
 #: src/frontend/mame/ui/selmenu.cpp:84
 msgctxt "selmenu-artwork"
 msgid "Cabinet"
-msgstr ""
+msgstr "Cabinet"
 
 #: src/frontend/mame/ui/selmenu.cpp:85
 msgctxt "selmenu-artwork"
 msgid "Control Panel"
-msgstr "Pannello di controllo"
+msgstr "Plancia"
 
 #: src/frontend/mame/ui/selmenu.cpp:86
 msgctxt "selmenu-artwork"
@@ -3032,17 +3062,17 @@ msgstr "Volantino"
 #: src/frontend/mame/ui/selmenu.cpp:88
 msgctxt "selmenu-artwork"
 msgid "Title Screen"
-msgstr ""
+msgstr "Schermata titolo"
 
 #: src/frontend/mame/ui/selmenu.cpp:89
 msgctxt "selmenu-artwork"
 msgid "Ending"
-msgstr ""
+msgstr "Finale"
 
 #: src/frontend/mame/ui/selmenu.cpp:90
 msgctxt "selmenu-artwork"
 msgid "Artwork Preview"
-msgstr "Anteprima Artwork"
+msgstr "Anteprima artwork"
 
 #: src/frontend/mame/ui/selmenu.cpp:91
 msgctxt "selmenu-artwork"
@@ -3057,17 +3087,17 @@ msgstr "Logo"
 #: src/frontend/mame/ui/selmenu.cpp:93
 msgctxt "selmenu-artwork"
 msgid "Versus"
-msgstr "Control"
+msgstr "Versus"
 
 #: src/frontend/mame/ui/selmenu.cpp:94
 msgctxt "selmenu-artwork"
 msgid "Game Over"
-msgstr "Game Over"
+msgstr "Game over"
 
 #: src/frontend/mame/ui/selmenu.cpp:95
 msgctxt "selmenu-artwork"
 msgid "HowTo"
-msgstr "Come Fare"
+msgstr "Istruzioni"
 
 #: src/frontend/mame/ui/selmenu.cpp:96
 msgctxt "selmenu-artwork"
@@ -3077,12 +3107,12 @@ msgstr "Punteggi"
 #: src/frontend/mame/ui/selmenu.cpp:97
 msgctxt "selmenu-artwork"
 msgid "Select"
-msgstr ""
+msgstr "Seleziona"
 
 #: src/frontend/mame/ui/selmenu.cpp:98
 msgctxt "selmenu-artwork"
 msgid "Marquee"
-msgstr "Tendone"
+msgstr "Marquee"
 
 #: src/frontend/mame/ui/selmenu.cpp:99
 msgctxt "selmenu-artwork"
@@ -3091,7 +3121,7 @@ msgstr "Copertine"
 
 #: src/frontend/mame/ui/selmenu.cpp:103
 msgid "Add or remove favorite"
-msgstr ""
+msgstr "Aggiungi o rimuovi preferito"
 
 #: src/frontend/mame/ui/selmenu.cpp:104
 msgid "Export displayed list to file"
@@ -3099,7 +3129,7 @@ msgstr "Esporta la lista visualizzata in un file"
 
 #: src/frontend/mame/ui/selmenu.cpp:105
 msgid "Audit media"
-msgstr ""
+msgstr "Controllo supporti"
 
 #: src/frontend/mame/ui/selmenu.cpp:106
 msgid "Show DATs view"
@@ -3107,21 +3137,21 @@ msgstr "Mostra viste DAT"
 
 #: src/frontend/mame/ui/selmenu.cpp:268
 msgid "Select Software Package Part"
-msgstr ""
+msgstr "Seleziona parte pacchetto software"
 
 #: src/frontend/mame/ui/selmenu.cpp:338
 msgid "Select System BIOS"
-msgstr ""
+msgstr "Seleziona BIOS sistema"
 
 #: src/frontend/mame/ui/selmenu.cpp:689 src/frontend/mame/ui/selmenu.cpp:720
 #, c-format
 msgid "%1$s, %2$s"
-msgstr ""
+msgstr "%1$s, %2$s"
 
 #: src/frontend/mame/ui/selmenu.cpp:693
 #, c-format
 msgid "Software is clone of: %1$s"
-msgstr "Il software è Clone di: %1$s"
+msgstr "Il software è clone di: %1$s"
 
 #: src/frontend/mame/ui/selmenu.cpp:695
 msgid "Software is parent"
@@ -3137,16 +3167,16 @@ msgstr "Supportato: Parzialmente"
 
 #: src/frontend/mame/ui/selmenu.cpp:710
 msgid "Supported: Yes"
-msgstr "Supportato: Si"
+msgstr "Supportato: Sì"
 
 #: src/frontend/mame/ui/selmenu.cpp:726
 msgid "System is parent"
-msgstr "Il Sistema è un parent"
+msgstr "Il sistema è un parent"
 
 #: src/frontend/mame/ui/selmenu.cpp:728 src/frontend/mame/ui/selmenu.cpp:730
 #, c-format
 msgid "System is clone of: %1$s"
-msgstr "Il Sistema è un clone di: %1$s"
+msgstr "Il sistema è un clone di: %1$s"
 
 #: src/frontend/mame/ui/selmenu.cpp:766
 #, c-format
@@ -3159,6 +3189,9 @@ msgid ""
 "Please acquire the correct files or select a different system.\n"
 "\n"
 msgstr ""
+"Le immagini ROM/disco richieste per il sistema selezionato sono mancanti "
+"o errate. Acquisisci i file corretti o seleziona un altro sistema.\n"
+"\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2627
 msgid ""
@@ -3166,28 +3199,31 @@ msgid ""
 "Please acquire the correct files or select a different software item.\n"
 "\n"
 msgstr ""
+"Le immagini ROM/disco richieste per il software selezionato sono mancanti "
+"o errate. Acquisisci i file corretti o seleziona un altro elemento software.\n"
+"\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2643
 msgid "incorrect checksum"
-msgstr ""
+msgstr "checksum errato"
 
 #: src/frontend/mame/ui/selmenu.cpp:2646
 msgid "incorrect length"
-msgstr ""
+msgstr "lunghezza errata"
 
 #: src/frontend/mame/ui/selmenu.cpp:2649
 msgid "not found"
-msgstr ""
+msgstr "non trovato"
 
 #: src/frontend/mame/ui/selmenu.cpp:2660
 #, c-format
 msgid "%1$s (%2$s) - %3$s\n"
-msgstr ""
+msgstr "%1$s (%2$s) - %3$s\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2662
 #, c-format
 msgid "%1$s - %2$s\n"
-msgstr ""
+msgstr "%1$s - %2$s\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2666
 msgid "Press any key to continue."
@@ -3195,12 +3231,12 @@ msgstr "Premi un tasto per continuare."
 
 #: src/frontend/mame/ui/selmenu.cpp:2789
 msgid "General Info"
-msgstr "Informazioni Generali"
+msgstr "Informazioni generali"
 
 #: src/frontend/mame/ui/selmenu.cpp:2935
 #, c-format
 msgid "Short Name\t%1$s\n"
-msgstr ""
+msgstr "Nome breve\t%1$s\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2936
 #, c-format
@@ -3215,19 +3251,19 @@ msgstr "Produttore\t%1$s\n"
 #: src/frontend/mame/ui/selmenu.cpp:2944
 #, c-format
 msgid "System is Clone of\t%1$s\n"
-msgstr "Il Sistema è un Clone di\t%1$s\n"
+msgstr "Il sistema è un clone di\t%1$s\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2949
 msgid "System is Parent\t\n"
-msgstr "Il Sistema è un Parent\t\n"
+msgstr "Il sistema è un parent\t\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2953
 msgid "Analog Controls\tYes\n"
-msgstr "Controlli Analogici\tSì\n"
+msgstr "Controlli analogici\tSì\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2955
 msgid "Keyboard Inputs\tYes\n"
-msgstr "Input di Tastiera\tSì\n"
+msgstr "Input di tastiera\tSì\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2958
 msgid "Overall\tNOT WORKING\n"
@@ -3235,7 +3271,7 @@ msgstr "Complessivamente\tNON FUNZIONANTE\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2960
 msgid "Overall\tUnemulated Protection\n"
-msgstr "Complessivamente\tProtezione Non Emulata\n"
+msgstr "Complessivamente\tProtezione non emulata\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2962
 msgid "Overall\tWorking\n"
@@ -3247,15 +3283,15 @@ msgstr "Grafica\tNon implementata\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2967
 msgid "Graphics\tWrong Colors\n"
-msgstr "Grafica\tColori Errati\n"
+msgstr "Grafica\tColori errati\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2969
 msgid "Graphics\tImperfect Colors\n"
-msgstr "Grafica\tColori Non Perfetti\n"
+msgstr "Grafica\tColori imperfetti\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2971
 msgid "Graphics\tImperfect\n"
-msgstr "Grafica\tNon Perfetta\n"
+msgstr "Grafica\tImperfetta\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2973
 msgid "Graphics\tOK\n"
@@ -3267,11 +3303,11 @@ msgstr "Suoni\tNessuno\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2978
 msgid "Sound\tUnimplemented\n"
-msgstr "Audio\tNon Implementato\n"
+msgstr "Audio\tNon implementato\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2980
 msgid "Sound\tImperfect\n"
-msgstr "Audio\tNon Perfetto\n"
+msgstr "Audio\tImperfetto\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2982
 msgid "Sound\tOK\n"
@@ -3279,11 +3315,11 @@ msgstr "Audio\tOK\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2985
 msgid "Capture\tUnimplemented\n"
-msgstr ""
+msgstr "Acquisizione\tNon implementata\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2987
 msgid "Capture\tImperfect\n"
-msgstr ""
+msgstr "Acquisizione\tImperfetta\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:2990
 msgid "Camera\tUnimplemented\n"
@@ -3327,11 +3363,11 @@ msgstr "Mouse\tImperfetto\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3015
 msgid "Media\tUnimplemented\n"
-msgstr ""
+msgstr "Supporti\tNon implementati\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3017
 msgid "Media\tImperfect\n"
-msgstr ""
+msgstr "Supporti\tImperfetti\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3020
 msgid "Disk\tUnimplemented\n"
@@ -3351,59 +3387,59 @@ msgstr "Stampante\tImperfetta\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3030
 msgid "Mag. Tape\tUnimplemented\n"
-msgstr ""
+msgstr "Nastro magnetico\tNon implementato\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3032
 msgid "Mag. Tape\tImperfect\n"
-msgstr ""
+msgstr "Nastro Magnetico\tImperfetto\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3035
 msgid "Punch Tape\tUnimplemented\n"
-msgstr ""
+msgstr "Nastro perforato\tNon implementato\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3037
 msgid "Punch Tape\tImperfect\n"
-msgstr ""
+msgstr "Nastro perforato\tImperfetto\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3040
 msgid "Mag. Drum\tUnimplemented\n"
-msgstr ""
+msgstr "Tamburo magnetico\tNon implementato\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3042
 msgid "Mag. Drum\tImperfect\n"
-msgstr ""
+msgstr "Tamburo magnetico\tImperfetto\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3045
 msgid "(EP)ROM\tUnimplemented\n"
-msgstr ""
+msgstr "(EP)ROM\tNon Implementata\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3047
 msgid "(EP)ROM\tImperfect\n"
-msgstr ""
+msgstr "(EP)ROM\tImperfetta\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3050
 msgid "Communications\tUnimplemented\n"
-msgstr ""
+msgstr "Comunicazioni\tNon implementate\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3052
 msgid "Communications\tImperfect\n"
-msgstr ""
+msgstr "Comunicazioni\tImperfette\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3055
 msgid "LAN\tUnimplemented\n"
-msgstr "LAN\tNon implementata\n"
+msgstr "Rete LAN\tNon implementata\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3057
 msgid "LAN\tImperfect\n"
-msgstr "LAN\tImperfetta\n"
+msgstr "Rete LAN\tImperfetta\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3060
 msgid "WAN\tUnimplemented\n"
-msgstr "WAN\tNon implementata\n"
+msgstr "Rete WAN\tNon implementata\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3062
 msgid "WAN\tImperfect\n"
-msgstr "WAN\tImperfetta\n"
+msgstr "Rete WAN\tImperfetta\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3065
 msgid "Timing\tUnimplemented\n"
@@ -3415,59 +3451,59 @@ msgstr "Temporizzazione\tImperfetta\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3069
 msgid "Mechanical System\tYes\n"
-msgstr "Sistema Meccanico\tSi\n"
+msgstr "Sistema meccanico\tSì\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3069
 msgid "Mechanical System\tNo\n"
-msgstr "Sistema Meccanico\tNo\n"
+msgstr "Sistema meccanico\tNo\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3070
 msgid "Requires Artwork\tYes\n"
-msgstr "Richiede Artwork\tSi\n"
+msgstr "Richiede artwork\tSì\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3070
 msgid "Requires Artwork\tNo\n"
-msgstr "Richiede Artwork\tNo\n"
+msgstr "Richiede artwork\tNo\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3071
 msgid "Requires Clickable Artwork\tYes\n"
-msgstr "Richiede Artwork Cliccabile\tSi\n"
+msgstr "Richiede artwork cliccabile\tSì\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3071
 msgid "Requires Clickable Artwork\tNo\n"
-msgstr "Richiede Artwork Cliccabile\tNo\n"
+msgstr "Richiede artwork cliccabile\tNo\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3073
 msgid "Support Cocktail\tNo\n"
-msgstr "Supporto Cocktail\tNo\n"
+msgstr "Supporto cocktail\tNo\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3074
 msgid "System is BIOS\tYes\n"
-msgstr "Il Sistema è un BIOS\tSi\n"
+msgstr "Il sistema è un BIOS\tSì\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3074
 msgid "System is BIOS\tNo\n"
-msgstr "Il Sistema è un BIOS\tNo\n"
+msgstr "Il sistema è un BIOS\tNo\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3075
 msgid "Support Save\tYes\n"
-msgstr "Supporto Salvataggio\tSi\n"
+msgstr "Supporto salvataggio\tSì\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3075
 msgid "Support Save\tNo\n"
-msgstr "Supporto Salvataggio\tNo\n"
+msgstr "Supporto salvataggio\tNo\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3076
 msgid "Screen Orientation\tVertical\n"
-msgstr "Orientamento Schermo\tVerticale\n"
+msgstr "Orientamento schermo\tVerticale\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3076
 msgid "Screen Orientation\tHorizontal\n"
-msgstr "Orientamento Schermo\tOrizzontale\n"
+msgstr "Orientamento schermo\tOrizzontale\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3086
 msgid "Requires CHD\tYes\n"
-msgstr "Richiede CHD\tSi\n"
+msgstr "Richiede CHD\tSì\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3086
 msgid "Requires CHD\tNo\n"
@@ -3475,33 +3511,35 @@ msgstr "Richiede CHD\tNo\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3099
 msgid "Media Audit Result\tOK\n"
-msgstr ""
+msgstr "Risultato controllo supporti\tOK\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3101
 msgid "Media Audit Result\tBAD\n"
-msgstr ""
+msgstr "Risultato controllo supporti\tERRATO\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3104
 msgid "Samples Audit Result\tNone Needed\n"
-msgstr ""
+msgstr "Risultato controllo campioni\tNessuno necessario\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3106
 msgid "Samples Audit Result\tOK\n"
-msgstr ""
+msgstr "Risultato controllo campioni\tOK\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3108
 msgid "Samples Audit Result\tBAD\n"
-msgstr ""
+msgstr "Risultato controllo campioni\tERRATO\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3112
 msgid ""
 "Media Audit\tDisabled\n"
 "Samples Audit\tDisabled\n"
 msgstr ""
+"Controllo supporti\tDisabilitato\n"
+"Controllo campioni\tDisabilitato\n"
 
 #: src/frontend/mame/ui/sndmenu.cpp:114 src/frontend/mame/ui/sndmenu.cpp:150
 msgid "Sample Rate"
-msgstr "Frequenza di Campionamento"
+msgstr "Frequenza di campionamento"
 
 #: src/frontend/mame/ui/sndmenu.cpp:148
 msgid "Sound"
@@ -3509,11 +3547,11 @@ msgstr "Audio"
 
 #: src/frontend/mame/ui/sndmenu.cpp:149
 msgid "Compressor"
-msgstr ""
+msgstr "Compressore"
 
 #: src/frontend/mame/ui/sndmenu.cpp:151
 msgid "Use External Samples"
-msgstr "Usa Sample Aggiuntivi"
+msgstr "Usa sample aggiuntivi"
 
 #: src/frontend/mame/ui/devopt.cpp:61
 #, c-format
@@ -3525,6 +3563,12 @@ msgid ""
 "\n"
 "The selected option enables the following items:\n"
 msgstr ""
+"[Questa opzione è attualmente montata nel sistema in esecuzione]\n"
+"\n"
+"Opzione: %1$s\n"
+"Dispositivo: %2$s\n"
+"\n"
+"L'opzione selezionata abilita i seguenti elementi:\n"
 
 #: src/frontend/mame/ui/devopt.cpp:62
 #, c-format
@@ -3536,33 +3580,39 @@ msgid ""
 "\n"
 "If you select this option, the following items will be enabled:\n"
 msgstr ""
+"[Questa opzione NON è attualmente montata nel sistema in esecuzione]\n"
+"\n"
+"Opzione: %1$s\n"
+"Dispositivo: %2$s\n"
+"\n"
+"Selezionando questa opzione, i seguenti elementi verranno abilitati:\n"
 
 #: src/frontend/mame/ui/devopt.cpp:71
 msgid "* CPU:\n"
-msgstr ""
+msgstr "* CPU:\n"
 
 #: src/frontend/mame/ui/devopt.cpp:117
 msgid "* Video:\n"
-msgstr ""
+msgstr "* Video:\n"
 
 #: src/frontend/mame/ui/devopt.cpp:122
 #, c-format
 msgid "  Screen '%1$s': Vector\n"
-msgstr ""
+msgstr "  Schermo '%1$s': Vettoriale\n"
 
 #: src/frontend/mame/ui/devopt.cpp:141
 #, c-format
 msgid "  Screen '%1$s': %2$d × %3$d (V) %4$s Hz\n"
-msgstr ""
+msgstr "  Schermo '%1$s': %2$d × %3$d (V) %4$s Hz\n"
 
 #: src/frontend/mame/ui/devopt.cpp:142
 #, c-format
 msgid "  Screen '%1$s': %2$d × %3$d (H) %4$s Hz\n"
-msgstr ""
+msgstr "  Schermo '%1$s': %2$d × %3$d (H) %4$s Hz\n"
 
 #: src/frontend/mame/ui/devopt.cpp:156
 msgid "* Sound:\n"
-msgstr ""
+msgstr "* Audio:\n"
 
 #: src/frontend/mame/ui/devopt.cpp:220
 #, c-format
@@ -3570,158 +3620,160 @@ msgid ""
 "* BIOS settings:\n"
 "  %1$d options    [default: %2$s]\n"
 msgstr ""
+"* Impostazioni BIOS:\n"
+"  %1$d opzioni    [predefinito: %2$s]\n"
 
 #: src/frontend/mame/ui/devopt.cpp:264 src/frontend/mame/ui/devopt.cpp:280
 #: src/frontend/mame/ui/devopt.cpp:341
 #, c-format
 msgid "  %1$s    [default: %2$s]\n"
-msgstr ""
+msgstr "  %1$s    [predefinito: %2$s]\n"
 
 #: src/frontend/mame/ui/devopt.cpp:269 src/frontend/mame/ui/devopt.cpp:285
 #, c-format
 msgid "  %1$s\n"
-msgstr ""
+msgstr "  %1$s\n"
 
 #: src/frontend/mame/ui/devopt.cpp:291
 msgid "* DIP switch settings:\n"
-msgstr ""
+msgstr "* Impostazioni DIP switch:\n"
 
 #: src/frontend/mame/ui/devopt.cpp:296
 msgid "* Configuration settings:\n"
-msgstr ""
+msgstr "* Impostazioni configurazione:\n"
 
 #: src/frontend/mame/ui/devopt.cpp:300
 msgid "* Input device(s):\n"
-msgstr ""
+msgstr "* Dispositivo/i di input:\n"
 
 #: src/frontend/mame/ui/devopt.cpp:302
 #, c-format
 msgid "  User inputs    [%1$d inputs]\n"
-msgstr ""
+msgstr "  Input utente    [%1$d input]\n"
 
 #: src/frontend/mame/ui/devopt.cpp:304
 #, c-format
 msgid "  Mahjong inputs    [%1$d inputs]\n"
-msgstr ""
+msgstr "  Input mahjong    [%1$d input]\n"
 
 #: src/frontend/mame/ui/devopt.cpp:306
 #, c-format
 msgid "  Hanafuda inputs    [%1$d inputs]\n"
-msgstr ""
+msgstr "  Input hanafuda    [%1$d input]\n"
 
 #: src/frontend/mame/ui/devopt.cpp:308
 #, c-format
 msgid "  Gambling inputs    [%1$d inputs]\n"
-msgstr ""
+msgstr "  Input gioco d'azzardo    [%1$d input]\n"
 
 #: src/frontend/mame/ui/devopt.cpp:310
 #, c-format
 msgid "  Analog inputs    [%1$d inputs]\n"
-msgstr ""
+msgstr "  Input analogici    [%1$d input]\n"
 
 #: src/frontend/mame/ui/devopt.cpp:312
 #, c-format
 msgid "  Adjuster inputs    [%1$d inputs]\n"
-msgstr ""
+msgstr "  Regolazioni input    [%1$d input]\n"
 
 #: src/frontend/mame/ui/devopt.cpp:314
 #, c-format
 msgid "  Keypad inputs    [%1$d inputs]\n"
-msgstr ""
+msgstr "  Input tastierino    [%1$d input]\n"
 
 #: src/frontend/mame/ui/devopt.cpp:316
 #, c-format
 msgid "  Keyboard inputs    [%1$d inputs]\n"
-msgstr ""
+msgstr "  Input tastiera    [%1$d input]\n"
 
 #: src/frontend/mame/ui/devopt.cpp:321
 msgid "* Media Options:\n"
-msgstr ""
+msgstr "* Opzioni supporti:\n"
 
 #: src/frontend/mame/ui/devopt.cpp:326
 #, c-format
 msgid "  %1$s    [tag: %2$s]\n"
-msgstr ""
+msgstr "  %1$s    [tag: %2$s]\n"
 
 #: src/frontend/mame/ui/devopt.cpp:336
 msgid "* Slot Options:\n"
-msgstr ""
+msgstr "* Opzioni slot:\n"
 
 #: src/frontend/mame/ui/devopt.cpp:350
 msgid "[None]\n"
-msgstr ""
+msgstr "[Nessuno]\n"
 
 #: src/emu/render.cpp:1834
 #, c-format
 msgctxt "view-name"
 msgid "Screen %1$u Standard (%2$u:%3$u)"
-msgstr ""
+msgstr "Schermo %1$u standard (%2$u:%3$u)"
 
 #: src/emu/render.cpp:1860
 #, c-format
 msgctxt "view-name"
 msgid "Screen %1$u Pixel Aspect (%2$u:%3$u)"
-msgstr ""
+msgstr "Schermo %1$u proporzioni pixel (%2$u:%3$u)"
 
 #: src/emu/render.cpp:1882 src/emu/render.cpp:2017
 msgctxt "view-name"
 msgid "Cocktail"
-msgstr ""
+msgstr "Cocktail"
 
 #: src/emu/render.cpp:2002
 msgctxt "view-name"
 msgid "Left-to-Right"
-msgstr ""
+msgstr "Da sinistra a destra"
 
 #: src/emu/render.cpp:2003
 msgctxt "view-name"
 msgid "Left-to-Right (Gapless)"
-msgstr ""
+msgstr "Da sinistra a destra (senza interruzioni)"
 
 #: src/emu/render.cpp:2004
 msgctxt "view-name"
 msgid "Top-to-Bottom"
-msgstr ""
+msgstr "Dall'alto in basso"
 
 #: src/emu/render.cpp:2005
 msgctxt "view-name"
 msgid "Top-to-Bottom (Gapless)"
-msgstr ""
+msgstr "Dall'alto in basso (senza interruzioni)"
 
 #: src/emu/render.cpp:2056
 #, c-format
 msgctxt "view-name"
 msgid "%1$u×%2$u Left-to-Right, Top-to-Bottom"
-msgstr ""
+msgstr "%1$u×%2$u da sinistra a destra, dall'alto in basso"
 
 #: src/emu/render.cpp:2065
 #, c-format
 msgctxt "view-name"
 msgid "%1$u×%2$u Left-to-Right, Top-to-Bottom (Gapless)"
-msgstr ""
+msgstr "%1$u×%2$u da sinistra a destra, dall'alto in basso (senza interruzioni)"
 
 #: src/emu/render.cpp:2074
 #, c-format
 msgctxt "view-name"
 msgid "%1$u×%2$u Top-to-Bottom, Left-to-Right"
-msgstr ""
+msgstr "%1$u×%2$u dall'alto in basso, da sinistra a destra"
 
 #: src/emu/render.cpp:2083
 #, c-format
 msgctxt "view-name"
 msgid "%1$u×%2$u Top-to-Bottom, Left-to-Right (Gapless)"
-msgstr ""
+msgstr "%1$u×%2$u dall'alto in basso, da sinistra a destra (senza interruzioni)"
 
 #: src/emu/ioport.cpp:271
 #, c-format
 msgctxt "input-name"
 msgid "P%1$u"
-msgstr ""
+msgstr "P%1$u"
 
 #: src/emu/ioport.cpp:1991
 msgctxt "input-name"
 msgid "???"
-msgstr ""
+msgstr "???"
 
 #: src/emu/inpttype.ipp:22 src/emu/inpttype.ipp:140 src/emu/inpttype.ipp:221
 #: src/emu/inpttype.ipp:288 src/emu/inpttype.ipp:355 src/emu/inpttype.ipp:389
@@ -3730,7 +3782,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Up"
-msgstr ""
+msgstr "%p Su"
 
 #: src/emu/inpttype.ipp:23 src/emu/inpttype.ipp:141 src/emu/inpttype.ipp:222
 #: src/emu/inpttype.ipp:289 src/emu/inpttype.ipp:356 src/emu/inpttype.ipp:390
@@ -3739,7 +3791,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Down"
-msgstr ""
+msgstr "%p Giù"
 
 #: src/emu/inpttype.ipp:24 src/emu/inpttype.ipp:142 src/emu/inpttype.ipp:223
 #: src/emu/inpttype.ipp:290 src/emu/inpttype.ipp:357 src/emu/inpttype.ipp:391
@@ -3748,7 +3800,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Left"
-msgstr ""
+msgstr "%p Sinistra"
 
 #: src/emu/inpttype.ipp:25 src/emu/inpttype.ipp:143 src/emu/inpttype.ipp:224
 #: src/emu/inpttype.ipp:291 src/emu/inpttype.ipp:358 src/emu/inpttype.ipp:392
@@ -3757,7 +3809,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Right"
-msgstr ""
+msgstr "%p Destra"
 
 #: src/emu/inpttype.ipp:26 src/emu/inpttype.ipp:144 src/emu/inpttype.ipp:225
 #: src/emu/inpttype.ipp:292 src/emu/inpttype.ipp:359 src/emu/inpttype.ipp:393
@@ -3766,7 +3818,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Right Stick/Up"
-msgstr ""
+msgstr "%p Leva destra / Su"
 
 #: src/emu/inpttype.ipp:27 src/emu/inpttype.ipp:145 src/emu/inpttype.ipp:226
 #: src/emu/inpttype.ipp:293 src/emu/inpttype.ipp:360 src/emu/inpttype.ipp:394
@@ -3775,7 +3827,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Right Stick/Down"
-msgstr ""
+msgstr "%p Leva destra / Giù"
 
 #: src/emu/inpttype.ipp:28 src/emu/inpttype.ipp:146 src/emu/inpttype.ipp:227
 #: src/emu/inpttype.ipp:294 src/emu/inpttype.ipp:361 src/emu/inpttype.ipp:395
@@ -3784,7 +3836,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Right Stick/Left"
-msgstr ""
+msgstr "%p Leva destra / Sinistra"
 
 #: src/emu/inpttype.ipp:29 src/emu/inpttype.ipp:147 src/emu/inpttype.ipp:228
 #: src/emu/inpttype.ipp:295 src/emu/inpttype.ipp:362 src/emu/inpttype.ipp:396
@@ -3793,7 +3845,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Right Stick/Right"
-msgstr ""
+msgstr "%p Leva destra / Destra"
 
 #: src/emu/inpttype.ipp:30 src/emu/inpttype.ipp:148 src/emu/inpttype.ipp:229
 #: src/emu/inpttype.ipp:296 src/emu/inpttype.ipp:363 src/emu/inpttype.ipp:397
@@ -3802,7 +3854,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Left Stick/Up"
-msgstr ""
+msgstr "%p Leva sinistra / Su"
 
 #: src/emu/inpttype.ipp:31 src/emu/inpttype.ipp:149 src/emu/inpttype.ipp:230
 #: src/emu/inpttype.ipp:297 src/emu/inpttype.ipp:364 src/emu/inpttype.ipp:398
@@ -3811,7 +3863,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Left Stick/Down"
-msgstr ""
+msgstr "%p Leva sinistra / Giù"
 
 #: src/emu/inpttype.ipp:32 src/emu/inpttype.ipp:150 src/emu/inpttype.ipp:231
 #: src/emu/inpttype.ipp:298 src/emu/inpttype.ipp:365 src/emu/inpttype.ipp:399
@@ -3820,7 +3872,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Left Stick/Left"
-msgstr ""
+msgstr "%p Leva sinistra / Sinistra"
 
 #: src/emu/inpttype.ipp:33 src/emu/inpttype.ipp:151 src/emu/inpttype.ipp:232
 #: src/emu/inpttype.ipp:299 src/emu/inpttype.ipp:366 src/emu/inpttype.ipp:400
@@ -3829,7 +3881,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Left Stick/Right"
-msgstr ""
+msgstr "%p Leva sinistra / Destra"
 
 #: src/emu/inpttype.ipp:34 src/emu/inpttype.ipp:152 src/emu/inpttype.ipp:233
 #: src/emu/inpttype.ipp:300 src/emu/inpttype.ipp:367 src/emu/inpttype.ipp:401
@@ -3838,7 +3890,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 1"
-msgstr ""
+msgstr "%p Pulsante 1"
 
 #: src/emu/inpttype.ipp:35 src/emu/inpttype.ipp:153 src/emu/inpttype.ipp:234
 #: src/emu/inpttype.ipp:301 src/emu/inpttype.ipp:368 src/emu/inpttype.ipp:402
@@ -3847,7 +3899,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 2"
-msgstr ""
+msgstr "%p Pulsante 2"
 
 #: src/emu/inpttype.ipp:36 src/emu/inpttype.ipp:154 src/emu/inpttype.ipp:235
 #: src/emu/inpttype.ipp:302 src/emu/inpttype.ipp:369 src/emu/inpttype.ipp:403
@@ -3856,7 +3908,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 3"
-msgstr ""
+msgstr "%p Pulsante 3"
 
 #: src/emu/inpttype.ipp:37 src/emu/inpttype.ipp:155 src/emu/inpttype.ipp:236
 #: src/emu/inpttype.ipp:303 src/emu/inpttype.ipp:370 src/emu/inpttype.ipp:404
@@ -3865,7 +3917,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 4"
-msgstr ""
+msgstr "%p Pulsante 4"
 
 #: src/emu/inpttype.ipp:38 src/emu/inpttype.ipp:156 src/emu/inpttype.ipp:237
 #: src/emu/inpttype.ipp:304 src/emu/inpttype.ipp:371 src/emu/inpttype.ipp:405
@@ -3874,7 +3926,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 5"
-msgstr ""
+msgstr "%p Pulsante 5"
 
 #: src/emu/inpttype.ipp:39 src/emu/inpttype.ipp:157 src/emu/inpttype.ipp:238
 #: src/emu/inpttype.ipp:305 src/emu/inpttype.ipp:372 src/emu/inpttype.ipp:406
@@ -3883,7 +3935,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 6"
-msgstr ""
+msgstr "%p Pulsante 6"
 
 #: src/emu/inpttype.ipp:40 src/emu/inpttype.ipp:158 src/emu/inpttype.ipp:239
 #: src/emu/inpttype.ipp:306 src/emu/inpttype.ipp:373 src/emu/inpttype.ipp:407
@@ -3892,7 +3944,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 7"
-msgstr ""
+msgstr "%p Pulsante 7"
 
 #: src/emu/inpttype.ipp:41 src/emu/inpttype.ipp:159 src/emu/inpttype.ipp:240
 #: src/emu/inpttype.ipp:307 src/emu/inpttype.ipp:374 src/emu/inpttype.ipp:408
@@ -3901,7 +3953,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 8"
-msgstr ""
+msgstr "%p Pulsante 8"
 
 #: src/emu/inpttype.ipp:42 src/emu/inpttype.ipp:160 src/emu/inpttype.ipp:241
 #: src/emu/inpttype.ipp:308 src/emu/inpttype.ipp:375 src/emu/inpttype.ipp:409
@@ -3910,7 +3962,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 9"
-msgstr ""
+msgstr "%p Pulsante 9"
 
 #: src/emu/inpttype.ipp:43 src/emu/inpttype.ipp:161 src/emu/inpttype.ipp:242
 #: src/emu/inpttype.ipp:309 src/emu/inpttype.ipp:376 src/emu/inpttype.ipp:410
@@ -3919,7 +3971,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 10"
-msgstr ""
+msgstr "%p Pulsante 10"
 
 #: src/emu/inpttype.ipp:44 src/emu/inpttype.ipp:162 src/emu/inpttype.ipp:243
 #: src/emu/inpttype.ipp:310 src/emu/inpttype.ipp:377 src/emu/inpttype.ipp:411
@@ -3928,7 +3980,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 11"
-msgstr ""
+msgstr "%p Pulsante 11"
 
 #: src/emu/inpttype.ipp:45 src/emu/inpttype.ipp:163 src/emu/inpttype.ipp:244
 #: src/emu/inpttype.ipp:311 src/emu/inpttype.ipp:378 src/emu/inpttype.ipp:412
@@ -3937,7 +3989,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 12"
-msgstr ""
+msgstr "%p Pulsante 12"
 
 #: src/emu/inpttype.ipp:46 src/emu/inpttype.ipp:164 src/emu/inpttype.ipp:245
 #: src/emu/inpttype.ipp:312 src/emu/inpttype.ipp:379 src/emu/inpttype.ipp:413
@@ -3946,7 +3998,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 13"
-msgstr ""
+msgstr "%p Pulsante 13"
 
 #: src/emu/inpttype.ipp:47 src/emu/inpttype.ipp:165 src/emu/inpttype.ipp:246
 #: src/emu/inpttype.ipp:313 src/emu/inpttype.ipp:380 src/emu/inpttype.ipp:414
@@ -3955,7 +4007,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 14"
-msgstr ""
+msgstr "%p Pulsante 14"
 
 #: src/emu/inpttype.ipp:48 src/emu/inpttype.ipp:166 src/emu/inpttype.ipp:247
 #: src/emu/inpttype.ipp:314 src/emu/inpttype.ipp:381 src/emu/inpttype.ipp:415
@@ -3964,7 +4016,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 15"
-msgstr ""
+msgstr "%p Pulsante 15"
 
 #: src/emu/inpttype.ipp:49 src/emu/inpttype.ipp:167 src/emu/inpttype.ipp:248
 #: src/emu/inpttype.ipp:315 src/emu/inpttype.ipp:382 src/emu/inpttype.ipp:416
@@ -3973,7 +4025,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Button 16"
-msgstr ""
+msgstr "%p Pulsante 16"
 
 #: src/emu/inpttype.ipp:50 src/emu/inpttype.ipp:168 src/emu/inpttype.ipp:249
 #: src/emu/inpttype.ipp:316 src/emu/inpttype.ipp:383 src/emu/inpttype.ipp:417
@@ -3982,7 +4034,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Start"
-msgstr ""
+msgstr "%p Inizio"
 
 #: src/emu/inpttype.ipp:51 src/emu/inpttype.ipp:169 src/emu/inpttype.ipp:250
 #: src/emu/inpttype.ipp:317 src/emu/inpttype.ipp:384 src/emu/inpttype.ipp:418
@@ -3991,575 +4043,575 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Select"
-msgstr ""
+msgstr "%p Seleziona"
 
 #: src/emu/inpttype.ipp:56 src/emu/inpttype.ipp:174 src/emu/inpttype.ipp:255
 #: src/emu/inpttype.ipp:322
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong A"
-msgstr ""
+msgstr "%p Mahjong A"
 
 #: src/emu/inpttype.ipp:57 src/emu/inpttype.ipp:175 src/emu/inpttype.ipp:256
 #: src/emu/inpttype.ipp:323
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong B"
-msgstr ""
+msgstr "%p Mahjong B"
 
 #: src/emu/inpttype.ipp:58 src/emu/inpttype.ipp:176 src/emu/inpttype.ipp:257
 #: src/emu/inpttype.ipp:324
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong C"
-msgstr ""
+msgstr "%p Mahjong C"
 
 #: src/emu/inpttype.ipp:59 src/emu/inpttype.ipp:177 src/emu/inpttype.ipp:258
 #: src/emu/inpttype.ipp:325
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong D"
-msgstr ""
+msgstr "%p Mahjong D"
 
 #: src/emu/inpttype.ipp:60 src/emu/inpttype.ipp:178 src/emu/inpttype.ipp:259
 #: src/emu/inpttype.ipp:326
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong E"
-msgstr ""
+msgstr "%p Mahjong E"
 
 #: src/emu/inpttype.ipp:61 src/emu/inpttype.ipp:179 src/emu/inpttype.ipp:260
 #: src/emu/inpttype.ipp:327
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong F"
-msgstr ""
+msgstr "%p Mahjong F"
 
 #: src/emu/inpttype.ipp:62 src/emu/inpttype.ipp:180 src/emu/inpttype.ipp:261
 #: src/emu/inpttype.ipp:328
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong G"
-msgstr ""
+msgstr "%p Mahjong G"
 
 #: src/emu/inpttype.ipp:63 src/emu/inpttype.ipp:181 src/emu/inpttype.ipp:262
 #: src/emu/inpttype.ipp:329
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong H"
-msgstr ""
+msgstr "%p Mahjong H"
 
 #: src/emu/inpttype.ipp:64 src/emu/inpttype.ipp:182 src/emu/inpttype.ipp:263
 #: src/emu/inpttype.ipp:330
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong I"
-msgstr ""
+msgstr "%p Mahjong I"
 
 #: src/emu/inpttype.ipp:65 src/emu/inpttype.ipp:183 src/emu/inpttype.ipp:264
 #: src/emu/inpttype.ipp:331
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong J"
-msgstr ""
+msgstr "%p Mahjong J"
 
 #: src/emu/inpttype.ipp:66 src/emu/inpttype.ipp:184 src/emu/inpttype.ipp:265
 #: src/emu/inpttype.ipp:332
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong K"
-msgstr ""
+msgstr "%p Mahjong K"
 
 #: src/emu/inpttype.ipp:67 src/emu/inpttype.ipp:185 src/emu/inpttype.ipp:266
 #: src/emu/inpttype.ipp:333
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong L"
-msgstr ""
+msgstr "%p Mahjong L"
 
 #: src/emu/inpttype.ipp:68 src/emu/inpttype.ipp:186 src/emu/inpttype.ipp:267
 #: src/emu/inpttype.ipp:334
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong M"
-msgstr ""
+msgstr "%p Mahjong M"
 
 #: src/emu/inpttype.ipp:69 src/emu/inpttype.ipp:187 src/emu/inpttype.ipp:268
 #: src/emu/inpttype.ipp:335
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong N"
-msgstr ""
+msgstr "%p Mahjong N"
 
 #: src/emu/inpttype.ipp:70 src/emu/inpttype.ipp:188 src/emu/inpttype.ipp:269
 #: src/emu/inpttype.ipp:336
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong O"
-msgstr ""
+msgstr "%p Mahjong O"
 
 #: src/emu/inpttype.ipp:71 src/emu/inpttype.ipp:189 src/emu/inpttype.ipp:270
 #: src/emu/inpttype.ipp:337
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong P"
-msgstr ""
+msgstr "%p Mahjong P"
 
 #: src/emu/inpttype.ipp:72 src/emu/inpttype.ipp:190 src/emu/inpttype.ipp:271
 #: src/emu/inpttype.ipp:338
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Q"
-msgstr ""
+msgstr "%p Mahjong Q"
 
 #: src/emu/inpttype.ipp:73 src/emu/inpttype.ipp:191 src/emu/inpttype.ipp:272
 #: src/emu/inpttype.ipp:339
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Kan"
-msgstr ""
+msgstr "%p Mahjong Kan"
 
 #: src/emu/inpttype.ipp:74 src/emu/inpttype.ipp:192 src/emu/inpttype.ipp:273
 #: src/emu/inpttype.ipp:340
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Pon"
-msgstr ""
+msgstr "%p Mahjong Pon"
 
 #: src/emu/inpttype.ipp:75 src/emu/inpttype.ipp:193 src/emu/inpttype.ipp:274
 #: src/emu/inpttype.ipp:341
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Chi"
-msgstr ""
+msgstr "%p Mahjong Chi"
 
 #: src/emu/inpttype.ipp:76 src/emu/inpttype.ipp:194 src/emu/inpttype.ipp:275
 #: src/emu/inpttype.ipp:342
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Reach"
-msgstr ""
+msgstr "%p Mahjong Reach"
 
 #: src/emu/inpttype.ipp:77 src/emu/inpttype.ipp:195 src/emu/inpttype.ipp:276
 #: src/emu/inpttype.ipp:343
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Ron"
-msgstr ""
+msgstr "%p Mahjong Ron"
 
 #: src/emu/inpttype.ipp:78 src/emu/inpttype.ipp:196 src/emu/inpttype.ipp:277
 #: src/emu/inpttype.ipp:344
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Flip Flop"
-msgstr ""
+msgstr "%p Mahjong Flip flop"
 
 #: src/emu/inpttype.ipp:79 src/emu/inpttype.ipp:197 src/emu/inpttype.ipp:278
 #: src/emu/inpttype.ipp:345
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Bet"
-msgstr ""
+msgstr "%p Mahjong Puntata"
 
 #: src/emu/inpttype.ipp:80 src/emu/inpttype.ipp:198 src/emu/inpttype.ipp:279
 #: src/emu/inpttype.ipp:346
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Take Score"
-msgstr ""
+msgstr "%p Mahjong Prendi punteggio"
 
 #: src/emu/inpttype.ipp:81 src/emu/inpttype.ipp:199 src/emu/inpttype.ipp:280
 #: src/emu/inpttype.ipp:347
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Double Up"
-msgstr ""
+msgstr "%p Mahjong Raddoppia"
 
 #: src/emu/inpttype.ipp:82 src/emu/inpttype.ipp:200 src/emu/inpttype.ipp:281
 #: src/emu/inpttype.ipp:348
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Big"
-msgstr ""
+msgstr "%p Mahjong Grande"
 
 #: src/emu/inpttype.ipp:83 src/emu/inpttype.ipp:201 src/emu/inpttype.ipp:282
 #: src/emu/inpttype.ipp:349
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Small"
-msgstr ""
+msgstr "%p Mahjong Piccolo"
 
 #: src/emu/inpttype.ipp:84 src/emu/inpttype.ipp:202 src/emu/inpttype.ipp:283
 #: src/emu/inpttype.ipp:350
 #, c-format
 msgctxt "input-name"
 msgid "%p Mahjong Last Chance"
-msgstr ""
+msgstr "%p Mahjong Ultima occasione"
 
 #: src/emu/inpttype.ipp:89 src/emu/inpttype.ipp:207
 #, c-format
 msgctxt "input-name"
 msgid "%p Hanafuda A/1"
-msgstr ""
+msgstr "%p Hanafuda A/1"
 
 #: src/emu/inpttype.ipp:90 src/emu/inpttype.ipp:208
 #, c-format
 msgctxt "input-name"
 msgid "%p Hanafuda B/2"
-msgstr ""
+msgstr "%p Hanafuda B/2"
 
 #: src/emu/inpttype.ipp:91 src/emu/inpttype.ipp:209
 #, c-format
 msgctxt "input-name"
 msgid "%p Hanafuda C/3"
-msgstr ""
+msgstr "%p Hanafuda C/3"
 
 #: src/emu/inpttype.ipp:92 src/emu/inpttype.ipp:210
 #, c-format
 msgctxt "input-name"
 msgid "%p Hanafuda D/4"
-msgstr ""
+msgstr "%p Hanafuda D/4"
 
 #: src/emu/inpttype.ipp:93 src/emu/inpttype.ipp:211
 #, c-format
 msgctxt "input-name"
 msgid "%p Hanafuda E/5"
-msgstr ""
+msgstr "%p Hanafuda E/5"
 
 #: src/emu/inpttype.ipp:94 src/emu/inpttype.ipp:212
 #, c-format
 msgctxt "input-name"
 msgid "%p Hanafuda F/6"
-msgstr ""
+msgstr "%p Hanafuda F/6"
 
 #: src/emu/inpttype.ipp:95 src/emu/inpttype.ipp:213
 #, c-format
 msgctxt "input-name"
 msgid "%p Hanafuda G/7"
-msgstr ""
+msgstr "%p Hanafuda G/7"
 
 #: src/emu/inpttype.ipp:96 src/emu/inpttype.ipp:214
 #, c-format
 msgctxt "input-name"
 msgid "%p Hanafuda H/8"
-msgstr ""
+msgstr "%p Hanafuda H/8"
 
 #: src/emu/inpttype.ipp:97 src/emu/inpttype.ipp:215
 #, c-format
 msgctxt "input-name"
 msgid "%p Hanafuda Yes"
-msgstr ""
+msgstr "%p Hanafuda Sì"
 
 #: src/emu/inpttype.ipp:98 src/emu/inpttype.ipp:216
 #, c-format
 msgctxt "input-name"
 msgid "%p Hanafuda No"
-msgstr ""
+msgstr "%p Hanafuda No"
 
 #: src/emu/inpttype.ipp:103
 msgctxt "input-name"
 msgid "Key In"
-msgstr ""
+msgstr "Ingresso chiave"
 
 #: src/emu/inpttype.ipp:104
 msgctxt "input-name"
 msgid "Key Out"
-msgstr ""
+msgstr "Uscita chiave"
 
 #: src/emu/inpttype.ipp:105 src/emu/inpttype.ipp:606
 msgctxt "input-name"
 msgid "Service"
-msgstr ""
+msgstr "Menu di servizio"
 
 #: src/emu/inpttype.ipp:106
 msgctxt "input-name"
 msgid "Book-Keeping"
-msgstr ""
+msgstr "Contabilità"
 
 #: src/emu/inpttype.ipp:107
 msgctxt "input-name"
 msgid "Door"
-msgstr ""
+msgstr "Sportello"
 
 #: src/emu/inpttype.ipp:108
 msgctxt "input-name"
 msgid "Payout"
-msgstr ""
+msgstr "Pagamento"
 
 #: src/emu/inpttype.ipp:109
 msgctxt "input-name"
 msgid "Bet"
-msgstr ""
+msgstr "Puntata"
 
 #: src/emu/inpttype.ipp:110
 msgctxt "input-name"
 msgid "Deal"
-msgstr ""
+msgstr "Distribuisci"
 
 #: src/emu/inpttype.ipp:111
 msgctxt "input-name"
 msgid "Stand"
-msgstr ""
+msgstr "Stai"
 
 #: src/emu/inpttype.ipp:112
 msgctxt "input-name"
 msgid "Take Score"
-msgstr ""
+msgstr "Prendi punteggio"
 
 #: src/emu/inpttype.ipp:113
 msgctxt "input-name"
 msgid "Double Up"
-msgstr ""
+msgstr "Raddoppia"
 
 #: src/emu/inpttype.ipp:114
 msgctxt "input-name"
 msgid "Half Gamble"
-msgstr ""
+msgstr "Scommetti metà"
 
 #: src/emu/inpttype.ipp:115
 msgctxt "input-name"
 msgid "High"
-msgstr ""
+msgstr "Alto"
 
 #: src/emu/inpttype.ipp:116
 msgctxt "input-name"
 msgid "Low"
-msgstr ""
+msgstr "Basso"
 
 #: src/emu/inpttype.ipp:121
 msgctxt "input-name"
 msgid "Hold 1"
-msgstr ""
+msgstr "Tieni 1"
 
 #: src/emu/inpttype.ipp:122
 msgctxt "input-name"
 msgid "Hold 2"
-msgstr ""
+msgstr "Tieni 2"
 
 #: src/emu/inpttype.ipp:123
 msgctxt "input-name"
 msgid "Hold 3"
-msgstr ""
+msgstr "Tieni 3"
 
 #: src/emu/inpttype.ipp:124
 msgctxt "input-name"
 msgid "Hold 4"
-msgstr ""
+msgstr "Tieni 4"
 
 #: src/emu/inpttype.ipp:125
 msgctxt "input-name"
 msgid "Hold 5"
-msgstr ""
+msgstr "Tieni 5"
 
 #: src/emu/inpttype.ipp:126
 msgctxt "input-name"
 msgid "Cancel"
-msgstr ""
+msgstr "Annulla"
 
 #: src/emu/inpttype.ipp:131
 msgctxt "input-name"
 msgid "Stop Reel 1"
-msgstr ""
+msgstr "Ferma rullo 1"
 
 #: src/emu/inpttype.ipp:132
 msgctxt "input-name"
 msgid "Stop Reel 2"
-msgstr ""
+msgstr "Ferma rullo 2"
 
 #: src/emu/inpttype.ipp:133
 msgctxt "input-name"
 msgid "Stop Reel 3"
-msgstr ""
+msgstr "Ferma rullo 3"
 
 #: src/emu/inpttype.ipp:134
 msgctxt "input-name"
 msgid "Stop Reel 4"
-msgstr ""
+msgstr "Ferma rullo 4"
 
 #: src/emu/inpttype.ipp:135
 msgctxt "input-name"
 msgid "Stop All Reels"
-msgstr ""
+msgstr "Ferma tutti i rulli"
 
 #: src/emu/inpttype.ipp:559
 msgctxt "input-name"
 msgid "1 Player Start"
-msgstr ""
+msgstr "Inizio giocatore 1"
 
 #: src/emu/inpttype.ipp:560
 msgctxt "input-name"
 msgid "2 Players Start"
-msgstr ""
+msgstr "Inizio giocatore 2"
 
 #: src/emu/inpttype.ipp:561
 msgctxt "input-name"
 msgid "3 Players Start"
-msgstr ""
+msgstr "Inizio giocatore 3"
 
 #: src/emu/inpttype.ipp:562
 msgctxt "input-name"
 msgid "4 Players Start"
-msgstr ""
+msgstr "Inizio giocatore 4"
 
 #: src/emu/inpttype.ipp:563
 msgctxt "input-name"
 msgid "5 Players Start"
-msgstr ""
+msgstr "Inizio giocatore 5"
 
 #: src/emu/inpttype.ipp:564
 msgctxt "input-name"
 msgid "6 Players Start"
-msgstr ""
+msgstr "Inizio giocatore 6"
 
 #: src/emu/inpttype.ipp:565
 msgctxt "input-name"
 msgid "7 Players Start"
-msgstr ""
+msgstr "Inizio giocatore 7"
 
 #: src/emu/inpttype.ipp:566
 msgctxt "input-name"
 msgid "8 Players Start"
-msgstr ""
+msgstr "Inizio giocatore 8"
 
 #: src/emu/inpttype.ipp:571
 msgctxt "input-name"
 msgid "Coin 1"
-msgstr ""
+msgstr "Credito moneta 1"
 
 #: src/emu/inpttype.ipp:572
 msgctxt "input-name"
 msgid "Coin 2"
-msgstr ""
+msgstr "Credito moneta 2"
 
 #: src/emu/inpttype.ipp:573
 msgctxt "input-name"
 msgid "Coin 3"
-msgstr ""
+msgstr "Credito moneta 3"
 
 #: src/emu/inpttype.ipp:574
 msgctxt "input-name"
 msgid "Coin 4"
-msgstr ""
+msgstr "Credito moneta 4"
 
 #: src/emu/inpttype.ipp:575
 msgctxt "input-name"
 msgid "Coin 5"
-msgstr ""
+msgstr "Credito moneta 5"
 
 #: src/emu/inpttype.ipp:576
 msgctxt "input-name"
 msgid "Coin 6"
-msgstr ""
+msgstr "Credito moneta 6"
 
 #: src/emu/inpttype.ipp:577
 msgctxt "input-name"
 msgid "Coin 7"
-msgstr ""
+msgstr "Credito moneta 7"
 
 #: src/emu/inpttype.ipp:578
 msgctxt "input-name"
 msgid "Coin 8"
-msgstr ""
+msgstr "Credito moneta 8"
 
 #: src/emu/inpttype.ipp:579
 msgctxt "input-name"
 msgid "Coin 9"
-msgstr ""
+msgstr "Credito moneta 9"
 
 #: src/emu/inpttype.ipp:580
 msgctxt "input-name"
 msgid "Coin 10"
-msgstr ""
+msgstr "Credito moneta 10"
 
 #: src/emu/inpttype.ipp:581
 msgctxt "input-name"
 msgid "Coin 11"
-msgstr ""
+msgstr "Credito moneta 11"
 
 #: src/emu/inpttype.ipp:582
 msgctxt "input-name"
 msgid "Coin 12"
-msgstr ""
+msgstr "Credito moneta 12"
 
 #: src/emu/inpttype.ipp:583
 msgctxt "input-name"
 msgid "Banknote 1"
-msgstr ""
+msgstr "Credito banconota 1"
 
 #: src/emu/inpttype.ipp:588
 msgctxt "input-name"
 msgid "Service 1"
-msgstr ""
+msgstr "Servizio 1"
 
 #: src/emu/inpttype.ipp:589
 msgctxt "input-name"
 msgid "Service 2"
-msgstr ""
+msgstr "Servizio 2"
 
 #: src/emu/inpttype.ipp:590
 msgctxt "input-name"
 msgid "Service 3"
-msgstr ""
+msgstr "Servizio 3"
 
 #: src/emu/inpttype.ipp:591
 msgctxt "input-name"
 msgid "Service 4"
-msgstr ""
+msgstr "Servizio 4"
 
 #: src/emu/inpttype.ipp:596
 msgctxt "input-name"
 msgid "Tilt 1"
-msgstr ""
+msgstr "Inclinazione 1"
 
 #: src/emu/inpttype.ipp:597
 msgctxt "input-name"
 msgid "Tilt 2"
-msgstr ""
+msgstr "Inclinazione 2"
 
 #: src/emu/inpttype.ipp:598
 msgctxt "input-name"
 msgid "Tilt 3"
-msgstr ""
+msgstr "Inclinazione 3"
 
 #: src/emu/inpttype.ipp:599
 msgctxt "input-name"
 msgid "Tilt 4"
-msgstr ""
+msgstr "Inclinazione 4"
 
 #: src/emu/inpttype.ipp:604
 msgctxt "input-name"
 msgid "Power On"
-msgstr ""
+msgstr "Accensione"
 
 #: src/emu/inpttype.ipp:605
 msgctxt "input-name"
 msgid "Power Off"
-msgstr ""
+msgstr "Spegnimento"
 
 #: src/emu/inpttype.ipp:607
 msgctxt "input-name"
 msgid "Tilt"
-msgstr ""
+msgstr "Inclinazione"
 
 #: src/emu/inpttype.ipp:608
 msgctxt "input-name"
 msgid "Door Interlock"
-msgstr ""
+msgstr "Sicurezza sportello"
 
 #: src/emu/inpttype.ipp:609
 msgctxt "input-name"
 msgid "Memory Reset"
-msgstr ""
+msgstr "Reset memoria"
 
 #: src/emu/inpttype.ipp:610
 msgctxt "input-name"
 msgid "Volume Down"
-msgstr ""
+msgstr "Volume giù"
 
 #: src/emu/inpttype.ipp:611
 msgctxt "input-name"
 msgid "Volume Up"
-msgstr ""
+msgstr "Volume su"
 
 #: src/emu/inpttype.ipp:616 src/emu/inpttype.ipp:617 src/emu/inpttype.ipp:618
 #: src/emu/inpttype.ipp:619 src/emu/inpttype.ipp:620 src/emu/inpttype.ipp:621
@@ -4568,7 +4620,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Pedal 1"
-msgstr ""
+msgstr "%p Pedale 1"
 
 #: src/emu/inpttype.ipp:630 src/emu/inpttype.ipp:631 src/emu/inpttype.ipp:632
 #: src/emu/inpttype.ipp:633 src/emu/inpttype.ipp:634 src/emu/inpttype.ipp:635
@@ -4577,7 +4629,7 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Pedal 2"
-msgstr ""
+msgstr "%p Pedale 2"
 
 #: src/emu/inpttype.ipp:644 src/emu/inpttype.ipp:645 src/emu/inpttype.ipp:646
 #: src/emu/inpttype.ipp:647 src/emu/inpttype.ipp:648 src/emu/inpttype.ipp:649
@@ -4586,1095 +4638,1095 @@ msgstr ""
 #, c-format
 msgctxt "input-name"
 msgid "%p Pedal 3"
-msgstr ""
+msgstr "%p Pedale 3"
 
 #: src/emu/inpttype.ipp:658
 msgctxt "input-name"
 msgid "Paddle"
-msgstr ""
+msgstr "Paddle"
 
 #: src/emu/inpttype.ipp:659
 msgctxt "input-name"
 msgid "Paddle 2"
-msgstr ""
+msgstr "Paddle 2"
 
 #: src/emu/inpttype.ipp:660
 msgctxt "input-name"
 msgid "Paddle 3"
-msgstr ""
+msgstr "Paddle 3"
 
 #: src/emu/inpttype.ipp:661
 msgctxt "input-name"
 msgid "Paddle 4"
-msgstr ""
+msgstr "Paddle 4"
 
 #: src/emu/inpttype.ipp:662
 msgctxt "input-name"
 msgid "Paddle 5"
-msgstr ""
+msgstr "Paddle 5"
 
 #: src/emu/inpttype.ipp:663
 msgctxt "input-name"
 msgid "Paddle 6"
-msgstr ""
+msgstr "Paddle 6"
 
 #: src/emu/inpttype.ipp:664
 msgctxt "input-name"
 msgid "Paddle 7"
-msgstr ""
+msgstr "Paddle 7"
 
 #: src/emu/inpttype.ipp:665
 msgctxt "input-name"
 msgid "Paddle 8"
-msgstr ""
+msgstr "Paddle 8"
 
 #: src/emu/inpttype.ipp:666
 msgctxt "input-name"
 msgid "Paddle 9"
-msgstr ""
+msgstr "Paddle 9"
 
 #: src/emu/inpttype.ipp:667
 msgctxt "input-name"
 msgid "Paddle 10"
-msgstr ""
+msgstr "Paddle 10"
 
 #: src/emu/inpttype.ipp:672
 msgctxt "input-name"
 msgid "Paddle V"
-msgstr ""
+msgstr "Paddle V"
 
 #: src/emu/inpttype.ipp:673
 msgctxt "input-name"
 msgid "Paddle V 2"
-msgstr ""
+msgstr "Paddle V 2"
 
 #: src/emu/inpttype.ipp:674
 msgctxt "input-name"
 msgid "Paddle V 3"
-msgstr ""
+msgstr "Paddle V 3"
 
 #: src/emu/inpttype.ipp:675
 msgctxt "input-name"
 msgid "Paddle V 4"
-msgstr ""
+msgstr "Paddle V 4"
 
 #: src/emu/inpttype.ipp:676
 msgctxt "input-name"
 msgid "Paddle V 5"
-msgstr ""
+msgstr "Paddle V 5"
 
 #: src/emu/inpttype.ipp:677
 msgctxt "input-name"
 msgid "Paddle V 6"
-msgstr ""
+msgstr "Paddle V 6"
 
 #: src/emu/inpttype.ipp:678
 msgctxt "input-name"
 msgid "Paddle V 7"
-msgstr ""
+msgstr "Paddle V 7"
 
 #: src/emu/inpttype.ipp:679
 msgctxt "input-name"
 msgid "Paddle V 8"
-msgstr ""
+msgstr "Paddle V 8"
 
 #: src/emu/inpttype.ipp:680
 msgctxt "input-name"
 msgid "Paddle V 9"
-msgstr ""
+msgstr "Paddle V 9"
 
 #: src/emu/inpttype.ipp:681
 msgctxt "input-name"
 msgid "Paddle V 10"
-msgstr ""
+msgstr "Paddle V 10"
 
 #: src/emu/inpttype.ipp:686
 msgctxt "input-name"
 msgid "Positional"
-msgstr ""
+msgstr "Leva/manopola"
 
 #: src/emu/inpttype.ipp:687
 msgctxt "input-name"
 msgid "Positional 2"
-msgstr ""
+msgstr "Leva/manopola 2"
 
 #: src/emu/inpttype.ipp:688
 msgctxt "input-name"
 msgid "Positional 3"
-msgstr ""
+msgstr "Leva/manopola 3"
 
 #: src/emu/inpttype.ipp:689
 msgctxt "input-name"
 msgid "Positional 4"
-msgstr ""
+msgstr "Leva/manopola 4"
 
 #: src/emu/inpttype.ipp:690
 msgctxt "input-name"
 msgid "Positional 5"
-msgstr ""
+msgstr "Leva/manopola 5"
 
 #: src/emu/inpttype.ipp:691
 msgctxt "input-name"
 msgid "Positional 6"
-msgstr ""
+msgstr "Leva/manopola 6"
 
 #: src/emu/inpttype.ipp:692
 msgctxt "input-name"
 msgid "Positional 7"
-msgstr ""
+msgstr "Leva/manopola 7"
 
 #: src/emu/inpttype.ipp:693
 msgctxt "input-name"
 msgid "Positional 8"
-msgstr ""
+msgstr "Leva/manopola 8"
 
 #: src/emu/inpttype.ipp:694
 msgctxt "input-name"
 msgid "Positional 9"
-msgstr ""
+msgstr "Leva/manopola 9"
 
 #: src/emu/inpttype.ipp:695
 msgctxt "input-name"
 msgid "Positional 10"
-msgstr ""
+msgstr "Leva/manopola 10"
 
 #: src/emu/inpttype.ipp:700
 msgctxt "input-name"
 msgid "Positional V"
-msgstr ""
+msgstr "Leva/manopola V"
 
 #: src/emu/inpttype.ipp:701
 msgctxt "input-name"
 msgid "Positional V 2"
-msgstr ""
+msgstr "Leva/manopola V 2"
 
 #: src/emu/inpttype.ipp:702
 msgctxt "input-name"
 msgid "Positional V 3"
-msgstr ""
+msgstr "Leva/manopola V 3"
 
 #: src/emu/inpttype.ipp:703
 msgctxt "input-name"
 msgid "Positional V 4"
-msgstr ""
+msgstr "Leva/manopola V 4"
 
 #: src/emu/inpttype.ipp:704
 msgctxt "input-name"
 msgid "Positional V 5"
-msgstr ""
+msgstr "Leva/manopola V 5"
 
 #: src/emu/inpttype.ipp:705
 msgctxt "input-name"
 msgid "Positional V 6"
-msgstr ""
+msgstr "Leva/manopola V 6"
 
 #: src/emu/inpttype.ipp:706
 msgctxt "input-name"
 msgid "Positional V 7"
-msgstr ""
+msgstr "Leva/manopola V 7"
 
 #: src/emu/inpttype.ipp:707
 msgctxt "input-name"
 msgid "Positional V 8"
-msgstr ""
+msgstr "Leva/manopola V 8"
 
 #: src/emu/inpttype.ipp:708
 msgctxt "input-name"
 msgid "Positional V 9"
-msgstr ""
+msgstr "Leva/manopola V 9"
 
 #: src/emu/inpttype.ipp:709
 msgctxt "input-name"
 msgid "Positional V 10"
-msgstr ""
+msgstr "Leva/manopola V 10"
 
 #: src/emu/inpttype.ipp:714
 msgctxt "input-name"
 msgid "Dial"
-msgstr ""
+msgstr "Volante"
 
 #: src/emu/inpttype.ipp:715
 msgctxt "input-name"
 msgid "Dial 2"
-msgstr ""
+msgstr "Volante 2"
 
 #: src/emu/inpttype.ipp:716
 msgctxt "input-name"
 msgid "Dial 3"
-msgstr ""
+msgstr "Volante 3"
 
 #: src/emu/inpttype.ipp:717
 msgctxt "input-name"
 msgid "Dial 4"
-msgstr ""
+msgstr "Volante 4"
 
 #: src/emu/inpttype.ipp:718
 msgctxt "input-name"
 msgid "Dial 5"
-msgstr ""
+msgstr "Volante 5"
 
 #: src/emu/inpttype.ipp:719
 msgctxt "input-name"
 msgid "Dial 6"
-msgstr ""
+msgstr "Volante 6"
 
 #: src/emu/inpttype.ipp:720
 msgctxt "input-name"
 msgid "Dial 7"
-msgstr ""
+msgstr "Volante 7"
 
 #: src/emu/inpttype.ipp:721
 msgctxt "input-name"
 msgid "Dial 8"
-msgstr ""
+msgstr "Volante 8"
 
 #: src/emu/inpttype.ipp:722
 msgctxt "input-name"
 msgid "Dial 9"
-msgstr ""
+msgstr "Volante 9"
 
 #: src/emu/inpttype.ipp:723
 msgctxt "input-name"
 msgid "Dial 10"
-msgstr ""
+msgstr "Volante 10"
 
 #: src/emu/inpttype.ipp:728
 msgctxt "input-name"
 msgid "Dial V"
-msgstr ""
+msgstr "Volante V"
 
 #: src/emu/inpttype.ipp:729
 msgctxt "input-name"
 msgid "Dial V 2"
-msgstr ""
+msgstr "Volante V 2"
 
 #: src/emu/inpttype.ipp:730
 msgctxt "input-name"
 msgid "Dial V 3"
-msgstr ""
+msgstr "Volante V 3"
 
 #: src/emu/inpttype.ipp:731
 msgctxt "input-name"
 msgid "Dial V 4"
-msgstr ""
+msgstr "Volante V 4"
 
 #: src/emu/inpttype.ipp:732
 msgctxt "input-name"
 msgid "Dial V 5"
-msgstr ""
+msgstr "Volante V 5"
 
 #: src/emu/inpttype.ipp:733
 msgctxt "input-name"
 msgid "Dial V 6"
-msgstr ""
+msgstr "Volante V 6"
 
 #: src/emu/inpttype.ipp:734
 msgctxt "input-name"
 msgid "Dial V 7"
-msgstr ""
+msgstr "Volante V 7"
 
 #: src/emu/inpttype.ipp:735
 msgctxt "input-name"
 msgid "Dial V 8"
-msgstr ""
+msgstr "Volante V 8"
 
 #: src/emu/inpttype.ipp:736
 msgctxt "input-name"
 msgid "Dial V 9"
-msgstr ""
+msgstr "Volante V 9"
 
 #: src/emu/inpttype.ipp:737
 msgctxt "input-name"
 msgid "Dial V 10"
-msgstr ""
+msgstr "Volante V 10"
 
 #: src/emu/inpttype.ipp:742
 msgctxt "input-name"
 msgid "Trackball X"
-msgstr ""
+msgstr "Trackball X"
 
 #: src/emu/inpttype.ipp:743
 msgctxt "input-name"
 msgid "Trackball X 2"
-msgstr ""
+msgstr "Trackball X 2"
 
 #: src/emu/inpttype.ipp:744
 msgctxt "input-name"
 msgid "Trackball X 3"
-msgstr ""
+msgstr "Trackball X 3"
 
 #: src/emu/inpttype.ipp:745
 msgctxt "input-name"
 msgid "Trackball X 4"
-msgstr ""
+msgstr "Trackball X 4"
 
 #: src/emu/inpttype.ipp:746
 msgctxt "input-name"
 msgid "Trackball X 5"
-msgstr ""
+msgstr "Trackball X 5"
 
 #: src/emu/inpttype.ipp:747
 msgctxt "input-name"
 msgid "Trackball X 6"
-msgstr ""
+msgstr "Trackball X 6"
 
 #: src/emu/inpttype.ipp:748
 msgctxt "input-name"
 msgid "Trackball X 7"
-msgstr ""
+msgstr "Trackball X 7"
 
 #: src/emu/inpttype.ipp:749
 msgctxt "input-name"
 msgid "Trackball X 8"
-msgstr ""
+msgstr "Trackball X 8"
 
 #: src/emu/inpttype.ipp:750
 msgctxt "input-name"
 msgid "Trackball X 9"
-msgstr ""
+msgstr "Trackball X 9"
 
 #: src/emu/inpttype.ipp:751
 msgctxt "input-name"
 msgid "Trackball X 10"
-msgstr ""
+msgstr "Trackball X 10"
 
 #: src/emu/inpttype.ipp:756
 msgctxt "input-name"
 msgid "Trackball Y"
-msgstr ""
+msgstr "Trackball Y"
 
 #: src/emu/inpttype.ipp:757
 msgctxt "input-name"
 msgid "Trackball Y 2"
-msgstr ""
+msgstr "Trackball Y 2"
 
 #: src/emu/inpttype.ipp:758
 msgctxt "input-name"
 msgid "Trackball Y 3"
-msgstr ""
+msgstr "Trackball Y 3"
 
 #: src/emu/inpttype.ipp:759
 msgctxt "input-name"
 msgid "Trackball Y 4"
-msgstr ""
+msgstr "Trackball Y 4"
 
 #: src/emu/inpttype.ipp:760
 msgctxt "input-name"
 msgid "Trackball Y 5"
-msgstr ""
+msgstr "Trackball Y 5"
 
 #: src/emu/inpttype.ipp:761
 msgctxt "input-name"
 msgid "Trackball Y 6"
-msgstr ""
+msgstr "Trackball Y 6"
 
 #: src/emu/inpttype.ipp:762
 msgctxt "input-name"
 msgid "Trackball Y 7"
-msgstr ""
+msgstr "Trackball Y 7"
 
 #: src/emu/inpttype.ipp:763
 msgctxt "input-name"
 msgid "Trackball Y 8"
-msgstr ""
+msgstr "Trackball Y 8"
 
 #: src/emu/inpttype.ipp:764
 msgctxt "input-name"
 msgid "Trackball Y 9"
-msgstr ""
+msgstr "Trackball Y 9"
 
 #: src/emu/inpttype.ipp:765
 msgctxt "input-name"
 msgid "Trackball Y 10"
-msgstr ""
+msgstr "Trackball Y 10"
 
 #: src/emu/inpttype.ipp:770
 msgctxt "input-name"
-msgid "AD Stick X"
-msgstr ""
+msgid "Leva X"
+msgstr "Leva X"
 
 #: src/emu/inpttype.ipp:771
 msgctxt "input-name"
-msgid "AD Stick X 2"
-msgstr ""
+msgid "Leva X 2"
+msgstr "Leva X 2"
 
 #: src/emu/inpttype.ipp:772
 msgctxt "input-name"
-msgid "AD Stick X 3"
-msgstr ""
+msgid "Leva X 3"
+msgstr "Leva X 3"
 
 #: src/emu/inpttype.ipp:773
 msgctxt "input-name"
-msgid "AD Stick X 4"
-msgstr ""
+msgid "Leva X 4"
+msgstr "Leva X 4"
 
 #: src/emu/inpttype.ipp:774
 msgctxt "input-name"
-msgid "AD Stick X 5"
-msgstr ""
+msgid "Leva X 5"
+msgstr "Leva X 5"
 
 #: src/emu/inpttype.ipp:775
 msgctxt "input-name"
-msgid "AD Stick X 6"
-msgstr ""
+msgid "Leva X 6"
+msgstr "Leva X 6"
 
 #: src/emu/inpttype.ipp:776
 msgctxt "input-name"
-msgid "AD Stick X 7"
-msgstr ""
+msgid "Leva X 7"
+msgstr "Leva X 7"
 
 #: src/emu/inpttype.ipp:777
 msgctxt "input-name"
-msgid "AD Stick X 8"
-msgstr ""
+msgid "Leva X 8"
+msgstr "Leva X 8"
 
 #: src/emu/inpttype.ipp:778
 msgctxt "input-name"
-msgid "AD Stick X 9"
-msgstr ""
+msgid "Leva X 9"
+msgstr "Leva X 9"
 
 #: src/emu/inpttype.ipp:779
 msgctxt "input-name"
-msgid "AD Stick X 10"
-msgstr ""
+msgid "Leva X 10"
+msgstr "Leva X 10"
 
 #: src/emu/inpttype.ipp:784
 msgctxt "input-name"
-msgid "AD Stick Y"
-msgstr ""
+msgid "Leva Y"
+msgstr "Leva Y"
 
 #: src/emu/inpttype.ipp:785
 msgctxt "input-name"
-msgid "AD Stick Y 2"
-msgstr ""
+msgid "Leva Y 2"
+msgstr "Leva Y 2"
 
 #: src/emu/inpttype.ipp:786
 msgctxt "input-name"
-msgid "AD Stick Y 3"
-msgstr ""
+msgid "Leva Y 3"
+msgstr "Leva Y 3"
 
 #: src/emu/inpttype.ipp:787
 msgctxt "input-name"
-msgid "AD Stick Y 4"
-msgstr ""
+msgid "Leva Y 4"
+msgstr "Leva Y 4"
 
 #: src/emu/inpttype.ipp:788
 msgctxt "input-name"
-msgid "AD Stick Y 5"
-msgstr ""
+msgid "Leva Y 5"
+msgstr "Leva Y 5"
 
 #: src/emu/inpttype.ipp:789
 msgctxt "input-name"
-msgid "AD Stick Y 6"
-msgstr ""
+msgid "Leva Y 6"
+msgstr "Leva Y 6"
 
 #: src/emu/inpttype.ipp:790
 msgctxt "input-name"
-msgid "AD Stick Y 7"
-msgstr ""
+msgid "Leva Y 7"
+msgstr "Leva Y 7"
 
 #: src/emu/inpttype.ipp:791
 msgctxt "input-name"
-msgid "AD Stick Y 8"
-msgstr ""
+msgid "Leva Y 8"
+msgstr "Leva Y 8"
 
 #: src/emu/inpttype.ipp:792
 msgctxt "input-name"
-msgid "AD Stick Y 9"
-msgstr ""
+msgid "Leva Y 9"
+msgstr "Leva Y 9"
 
 #: src/emu/inpttype.ipp:793
 msgctxt "input-name"
-msgid "AD Stick Y 10"
-msgstr ""
+msgid "Leva Y 10"
+msgstr "Leva Y 10"
 
 #: src/emu/inpttype.ipp:798
 msgctxt "input-name"
-msgid "AD Stick Z"
-msgstr ""
+msgid "Leva Z"
+msgstr "Leva Z"
 
 #: src/emu/inpttype.ipp:799
 msgctxt "input-name"
-msgid "AD Stick Z 2"
-msgstr ""
+msgid "Leva Z 2"
+msgstr "Leva Z 2"
 
 #: src/emu/inpttype.ipp:800
 msgctxt "input-name"
-msgid "AD Stick Z 3"
-msgstr ""
+msgid "Leva Z 3"
+msgstr "Leva Z 3"
 
 #: src/emu/inpttype.ipp:801
 msgctxt "input-name"
-msgid "AD Stick Z 4"
-msgstr ""
+msgid "Leva Z 4"
+msgstr "Leva Z 4"
 
 #: src/emu/inpttype.ipp:802
 msgctxt "input-name"
-msgid "AD Stick Z 5"
-msgstr ""
+msgid "Leva Z 5"
+msgstr "Leva Z 5"
 
 #: src/emu/inpttype.ipp:803
 msgctxt "input-name"
-msgid "AD Stick Z 6"
-msgstr ""
+msgid "Leva Z 6"
+msgstr "Leva Z 6"
 
 #: src/emu/inpttype.ipp:804
 msgctxt "input-name"
-msgid "AD Stick Z 7"
-msgstr ""
+msgid "Leva Z 7"
+msgstr "Leva Z 7"
 
 #: src/emu/inpttype.ipp:805
 msgctxt "input-name"
-msgid "AD Stick Z 8"
-msgstr ""
+msgid "Leva Z 8"
+msgstr "Leva Z 8"
 
 #: src/emu/inpttype.ipp:806
 msgctxt "input-name"
-msgid "AD Stick Z 9"
-msgstr ""
+msgid "Leva Z 9"
+msgstr "Leva Z 9"
 
 #: src/emu/inpttype.ipp:807
 msgctxt "input-name"
-msgid "AD Stick Z 10"
-msgstr ""
+msgid "Leva Z 10"
+msgstr "Leva Z 10"
 
 #: src/emu/inpttype.ipp:812
 msgctxt "input-name"
 msgid "Lightgun X"
-msgstr ""
+msgstr "Lightgun X"
 
 #: src/emu/inpttype.ipp:813
 msgctxt "input-name"
 msgid "Lightgun X 2"
-msgstr ""
+msgstr "Lightgun X 2"
 
 #: src/emu/inpttype.ipp:814
 msgctxt "input-name"
 msgid "Lightgun X 3"
-msgstr ""
+msgstr "Lightgun X 3"
 
 #: src/emu/inpttype.ipp:815
 msgctxt "input-name"
 msgid "Lightgun X 4"
-msgstr ""
+msgstr "Lightgun X 4"
 
 #: src/emu/inpttype.ipp:816
 msgctxt "input-name"
 msgid "Lightgun X 5"
-msgstr ""
+msgstr "Lightgun X 5"
 
 #: src/emu/inpttype.ipp:817
 msgctxt "input-name"
 msgid "Lightgun X 6"
-msgstr ""
+msgstr "Lightgun X 6"
 
 #: src/emu/inpttype.ipp:818
 msgctxt "input-name"
 msgid "Lightgun X 7"
-msgstr ""
+msgstr "Lightgun X 7"
 
 #: src/emu/inpttype.ipp:819
 msgctxt "input-name"
 msgid "Lightgun X 8"
-msgstr ""
+msgstr "Lightgun X 8"
 
 #: src/emu/inpttype.ipp:820
 msgctxt "input-name"
 msgid "Lightgun X 9"
-msgstr ""
+msgstr "Lightgun X 9"
 
 #: src/emu/inpttype.ipp:821
 msgctxt "input-name"
 msgid "Lightgun X 10"
-msgstr ""
+msgstr "Lightgun X 10"
 
 #: src/emu/inpttype.ipp:826
 msgctxt "input-name"
 msgid "Lightgun Y"
-msgstr ""
+msgstr "Lightgun Y"
 
 #: src/emu/inpttype.ipp:827
 msgctxt "input-name"
 msgid "Lightgun Y 2"
-msgstr ""
+msgstr "Lightgun Y 2"
 
 #: src/emu/inpttype.ipp:828
 msgctxt "input-name"
 msgid "Lightgun Y 3"
-msgstr ""
+msgstr "Lightgun Y 3"
 
 #: src/emu/inpttype.ipp:829
 msgctxt "input-name"
 msgid "Lightgun Y 4"
-msgstr ""
+msgstr "Lightgun Y 4"
 
 #: src/emu/inpttype.ipp:830
 msgctxt "input-name"
 msgid "Lightgun Y 5"
-msgstr ""
+msgstr "Lightgun Y 5"
 
 #: src/emu/inpttype.ipp:831
 msgctxt "input-name"
 msgid "Lightgun Y 6"
-msgstr ""
+msgstr "Lightgun Y 6"
 
 #: src/emu/inpttype.ipp:832
 msgctxt "input-name"
 msgid "Lightgun Y 7"
-msgstr ""
+msgstr "Lightgun Y 7"
 
 #: src/emu/inpttype.ipp:833
 msgctxt "input-name"
 msgid "Lightgun Y 8"
-msgstr ""
+msgstr "Lightgun Y 8"
 
 #: src/emu/inpttype.ipp:834
 msgctxt "input-name"
 msgid "Lightgun Y 9"
-msgstr ""
+msgstr "Lightgun Y 9"
 
 #: src/emu/inpttype.ipp:835
 msgctxt "input-name"
 msgid "Lightgun Y 10"
-msgstr ""
+msgstr "Lightgun Y 10"
 
 #: src/emu/inpttype.ipp:840
 msgctxt "input-name"
 msgid "Mouse X"
-msgstr ""
+msgstr "Mouse X"
 
 #: src/emu/inpttype.ipp:841
 msgctxt "input-name"
 msgid "Mouse X 2"
-msgstr ""
+msgstr "Mouse X 2"
 
 #: src/emu/inpttype.ipp:842
 msgctxt "input-name"
 msgid "Mouse X 3"
-msgstr ""
+msgstr "Mouse X 3"
 
 #: src/emu/inpttype.ipp:843
 msgctxt "input-name"
 msgid "Mouse X 4"
-msgstr ""
+msgstr "Mouse X 4"
 
 #: src/emu/inpttype.ipp:844
 msgctxt "input-name"
 msgid "Mouse X 5"
-msgstr ""
+msgstr "Mouse X 5"
 
 #: src/emu/inpttype.ipp:845
 msgctxt "input-name"
 msgid "Mouse X 6"
-msgstr ""
+msgstr "Mouse X 6"
 
 #: src/emu/inpttype.ipp:846
 msgctxt "input-name"
 msgid "Mouse X 7"
-msgstr ""
+msgstr "Mouse X 7"
 
 #: src/emu/inpttype.ipp:847
 msgctxt "input-name"
 msgid "Mouse X 8"
-msgstr ""
+msgstr "Mouse X 8"
 
 #: src/emu/inpttype.ipp:848
 msgctxt "input-name"
 msgid "Mouse X 9"
-msgstr ""
+msgstr "Mouse X 9"
 
 #: src/emu/inpttype.ipp:849
 msgctxt "input-name"
 msgid "Mouse X 10"
-msgstr ""
+msgstr "Mouse X 10"
 
 #: src/emu/inpttype.ipp:854
 msgctxt "input-name"
 msgid "Mouse Y"
-msgstr ""
+msgstr "Mouse Y"
 
 #: src/emu/inpttype.ipp:855
 msgctxt "input-name"
 msgid "Mouse Y 2"
-msgstr ""
+msgstr "Mouse Y 2"
 
 #: src/emu/inpttype.ipp:856
 msgctxt "input-name"
 msgid "Mouse Y 3"
-msgstr ""
+msgstr "Mouse Y 3"
 
 #: src/emu/inpttype.ipp:857
 msgctxt "input-name"
 msgid "Mouse Y 4"
-msgstr ""
+msgstr "Mouse Y 4"
 
 #: src/emu/inpttype.ipp:858
 msgctxt "input-name"
 msgid "Mouse Y 5"
-msgstr ""
+msgstr "Mouse Y 5"
 
 #: src/emu/inpttype.ipp:859
 msgctxt "input-name"
 msgid "Mouse Y 6"
-msgstr ""
+msgstr "Mouse Y 6"
 
 #: src/emu/inpttype.ipp:860
 msgctxt "input-name"
 msgid "Mouse Y 7"
-msgstr ""
+msgstr "Mouse Y 7"
 
 #: src/emu/inpttype.ipp:861
 msgctxt "input-name"
 msgid "Mouse Y 8"
-msgstr ""
+msgstr "Mouse Y 8"
 
 #: src/emu/inpttype.ipp:862
 msgctxt "input-name"
 msgid "Mouse Y 9"
-msgstr ""
+msgstr "Mouse Y 9"
 
 #: src/emu/inpttype.ipp:863
 msgctxt "input-name"
 msgid "Mouse Y 10"
-msgstr ""
+msgstr "Mouse Y 10"
 
 #: src/emu/inpttype.ipp:868
 msgctxt "input-name"
 msgid "Keypad"
-msgstr ""
+msgstr "Tastierino numerico"
 
 #: src/emu/inpttype.ipp:869
 msgctxt "input-name"
 msgid "Keyboard"
-msgstr ""
+msgstr "Tastiera"
 
 #: src/emu/inpttype.ipp:874
 msgctxt "input-name"
 msgid "Show/Hide Menu"
-msgstr ""
+msgstr "Mostra/nascondi menu"
 
 #: src/emu/inpttype.ipp:875
 msgctxt "input-name"
 msgid "UI Select"
-msgstr ""
+msgstr "UI Seleziona"
 
 #: src/emu/inpttype.ipp:876
 msgctxt "input-name"
 msgid "UI Back"
-msgstr ""
+msgstr "UI Indietro"
 
 #: src/emu/inpttype.ipp:877
 msgctxt "input-name"
 msgid "UI Cancel"
-msgstr ""
+msgstr "UI Annulla"
 
 #: src/emu/inpttype.ipp:878
 msgctxt "input-name"
 msgid "UI Clear"
-msgstr ""
+msgstr "UI Cancella"
 
 #: src/emu/inpttype.ipp:879
 msgctxt "input-name"
 msgid "UI Help"
-msgstr ""
+msgstr "UI Aiuto"
 
 #: src/emu/inpttype.ipp:880
 msgctxt "input-name"
 msgid "UI Up"
-msgstr ""
+msgstr "UI Su"
 
 #: src/emu/inpttype.ipp:881
 msgctxt "input-name"
 msgid "UI Down"
-msgstr ""
+msgstr "UI Giù"
 
 #: src/emu/inpttype.ipp:882
 msgctxt "input-name"
 msgid "UI Left"
-msgstr ""
+msgstr "UI Sinistra"
 
 #: src/emu/inpttype.ipp:883
 msgctxt "input-name"
 msgid "UI Right"
-msgstr ""
+msgstr "UI Destra"
 
 #: src/emu/inpttype.ipp:884
 msgctxt "input-name"
 msgid "UI Home"
-msgstr ""
+msgstr "UI Home"
 
 #: src/emu/inpttype.ipp:885
 msgctxt "input-name"
 msgid "UI End"
-msgstr ""
+msgstr "UI Fine"
 
 #: src/emu/inpttype.ipp:886
 msgctxt "input-name"
 msgid "UI Page Up"
-msgstr ""
+msgstr "UI Pagina Su"
 
 #: src/emu/inpttype.ipp:887
 msgctxt "input-name"
 msgid "UI Page Down"
-msgstr ""
+msgstr "UI Pagina Giù"
 
 #: src/emu/inpttype.ipp:888
 msgctxt "input-name"
 msgid "UI Previous Group"
-msgstr ""
+msgstr "UI Gruppo precedente"
 
 #: src/emu/inpttype.ipp:889
 msgctxt "input-name"
 msgid "UI Next Group"
-msgstr ""
+msgstr "UI Gruppo successivo"
 
 #: src/emu/inpttype.ipp:890
 msgctxt "input-name"
 msgid "On Screen Display"
-msgstr ""
+msgstr "OSD a schermo"
 
 #: src/emu/inpttype.ipp:891
 msgctxt "input-name"
 msgid "Toggle UI Controls"
-msgstr ""
+msgstr "Attiva/disattiva controlli UI"
 
 #: src/emu/inpttype.ipp:892
 msgctxt "input-name"
 msgid "Break in Debugger"
-msgstr ""
+msgstr "Interruzione in debugger"
 
 #: src/emu/inpttype.ipp:893
 msgctxt "input-name"
 msgid "Pause"
-msgstr ""
+msgstr "Pausa"
 
 #: src/emu/inpttype.ipp:894
 msgctxt "input-name"
 msgid "Pause - Single Step"
-msgstr ""
+msgstr "Pausa - passo singolo"
 
 #: src/emu/inpttype.ipp:895
 msgctxt "input-name"
 msgid "Rewind - Single Step"
-msgstr ""
+msgstr "Riavvolgi - passo singolo"
 
 #: src/emu/inpttype.ipp:896
 msgctxt "input-name"
 msgid "Save State"
-msgstr ""
+msgstr "Salva stato"
 
 #: src/emu/inpttype.ipp:897
 msgctxt "input-name"
 msgid "Load State"
-msgstr ""
+msgstr "Carica stato"
 
 #: src/emu/inpttype.ipp:898
 msgctxt "input-name"
 msgid "Reset Machine"
-msgstr ""
+msgstr "Riavvia macchina"
 
 #: src/emu/inpttype.ipp:899
 msgctxt "input-name"
 msgid "Soft Reset"
-msgstr ""
+msgstr "Reset software"
 
 #: src/emu/inpttype.ipp:900
 msgctxt "input-name"
 msgid "Show Decoded Graphics"
-msgstr ""
+msgstr "Mostra grafica decodificata"
 
 #: src/emu/inpttype.ipp:901
 msgctxt "input-name"
 msgid "Frameskip Dec"
-msgstr ""
+msgstr "Riduci salto frame"
 
 #: src/emu/inpttype.ipp:902
 msgctxt "input-name"
 msgid "Frameskip Inc"
-msgstr ""
+msgstr "Aumenta salto frame"
 
 #: src/emu/inpttype.ipp:903
 msgctxt "input-name"
 msgid "Throttle"
-msgstr ""
+msgstr "Limita velocità"
 
 #: src/emu/inpttype.ipp:904
 msgctxt "input-name"
 msgid "Fast Forward"
-msgstr ""
+msgstr "Avanti veloce"
 
 #: src/emu/inpttype.ipp:905
 msgctxt "input-name"
 msgid "Show FPS"
-msgstr ""
+msgstr "Mostra FPS"
 
 #: src/emu/inpttype.ipp:906
 msgctxt "input-name"
 msgid "Save Snapshot"
-msgstr ""
+msgstr "Salva istantanea"
 
 #: src/emu/inpttype.ipp:907
 msgctxt "input-name"
 msgid "Record MNG"
-msgstr ""
+msgstr "Registra MNG"
 
 #: src/emu/inpttype.ipp:908
 msgctxt "input-name"
 msgid "Record AVI"
-msgstr ""
+msgstr "Registra AVI"
 
 #: src/emu/inpttype.ipp:909
 msgctxt "input-name"
 msgid "Toggle Cheat"
-msgstr ""
+msgstr "Attiva/disattiva cheat"
 
 #: src/emu/inpttype.ipp:910
 msgctxt "input-name"
 msgid "UI Display Comment"
-msgstr ""
+msgstr "UI Mostra commento"
 
 #: src/emu/inpttype.ipp:911
 msgctxt "input-name"
 msgid "UI Zoom In"
-msgstr ""
+msgstr "UI Zoom avanti"
 
 #: src/emu/inpttype.ipp:912
 msgctxt "input-name"
 msgid "UI Zoom Out"
-msgstr ""
+msgstr "UI Zoom indietro"
 
 #: src/emu/inpttype.ipp:913
 msgctxt "input-name"
 msgid "UI Default Zoom"
-msgstr ""
+msgstr "UI Zoom predefinito"
 
 #: src/emu/inpttype.ipp:914
 msgctxt "input-name"
 msgid "UI Rotate"
-msgstr ""
+msgstr "UI Ruota"
 
 #: src/emu/inpttype.ipp:915
 msgctxt "input-name"
 msgid "Show Profiler"
-msgstr ""
+msgstr "Mostra profiler"
 
 #: src/emu/inpttype.ipp:916
 msgctxt "input-name"
 msgid "UI Release Pointer"
-msgstr ""
+msgstr "UI Rilascia puntatore"
 
 #: src/emu/inpttype.ipp:917
 msgctxt "input-name"
 msgid "UI Paste Text"
-msgstr ""
+msgstr "UI Incolla testo"
 
 #: src/emu/inpttype.ipp:918
 msgctxt "input-name"
 msgid "UI (First) Tape Start"
-msgstr ""
+msgstr "UI (Prima) Avvio nastro"
 
 #: src/emu/inpttype.ipp:919
 msgctxt "input-name"
 msgid "UI (First) Tape Stop"
-msgstr ""
+msgstr "UI (Prima) Stop nastro"
 
 #: src/emu/inpttype.ipp:920
 msgctxt "input-name"
 msgid "UI Focus Next"
-msgstr ""
+msgstr "UI Focus successivo"
 
 #: src/emu/inpttype.ipp:921
 msgctxt "input-name"
 msgid "UI Focus Previous"
-msgstr ""
+msgstr "UI Focus precedente"
 
 #: src/emu/inpttype.ipp:922
 msgctxt "input-name"
 msgid "UI External DAT View"
-msgstr ""
+msgstr "UI Visualizza DAT esterno"
 
 #: src/emu/inpttype.ipp:923
 msgctxt "input-name"
 msgid "UI Add/Remove Favorite"
-msgstr ""
+msgstr "UI Aggiungi/rimuovi preferito"
 
 #: src/emu/inpttype.ipp:924
 msgctxt "input-name"
 msgid "UI Export List"
-msgstr ""
+msgstr "UI Esporta lista"
 
 #: src/emu/inpttype.ipp:925
 msgctxt "input-name"
 msgid "UI Audit Media"
-msgstr ""
+msgstr "UI Controllo supporti"
 
 #: src/osd/modules/input/input_windows.cpp:111 src/osd/sdl/osdsdl.cpp:339
 msgctxt "input-name"
 msgid "Toggle Fullscreen"
-msgstr ""
+msgstr "Attiva/disattiva schermo intero"
 
 #: src/osd/modules/input/input_windows.cpp:117
 msgctxt "input-name"
 msgid "Take Rendered Snapshot"
-msgstr ""
+msgstr "Scatta istantanea renderizzata"
 
 #: src/osd/modules/input/input_windows.cpp:128 src/osd/sdl/osdsdl.cpp:388
 msgctxt "input-name"
 msgid "Record Rendered Video"
-msgstr ""
+msgstr "Registra video renderizzato"
 
 #: src/osd/modules/input/input_windows.cpp:144
 msgctxt "input-name"
 msgid "Toggle Post-Processing"
-msgstr ""
+msgstr "Attiva/disattiva post-elaborazione"
 
 #: src/osd/sdl/osdsdl.cpp:365
 msgctxt "input-name"
 msgid "Toggle Filter"
-msgstr ""
+msgstr "Attiva/disattiva filtro"
 
 #: src/osd/sdl/osdsdl.cpp:371
 msgctxt "input-name"
 msgid "Decrease Prescaling"
-msgstr ""
+msgstr "Diminuisci pre-scaling"
 
 #: src/osd/sdl/osdsdl.cpp:382
 msgctxt "input-name"
 msgid "Increase Prescaling"
-msgstr ""
+msgstr "Aumenta pre-scaling"
 
 #: plugins/hiscore/init.lua:85
 msgctxt "plugin-hiscore"
 msgid "When updated"
-msgstr ""
+msgstr "Quando aggiornato"
 
 #: plugins/hiscore/init.lua:85
 msgctxt "plugin-hiscore"
 msgid "On exit"
-msgstr ""
+msgstr "All'uscita"
 
 #: plugins/hiscore/init.lua:86
 msgctxt "plugin-hiscore"
 msgid "Hiscore Support Options"
-msgstr ""
+msgstr "Opzioni supporto punteggi high-score"
 
 #: plugins/hiscore/init.lua:88
 msgctxt "plugin-hiscore"
 msgid "Save scores"
-msgstr ""
+msgstr "Salva punteggi high-score"
 
 #: plugins/hiscore/init.lua:372
 msgctxt "plugin-hiscore"
 msgid "Hiscore Support"
-msgstr ""
+msgstr "Supporto punteggi high-score"
 
 #: plugins/cheatfind/init.lua:387
 msgid "Other: "
-msgstr ""
+msgstr "Altro: "
 
 #: plugins/cheatfind/init.lua:388
 msgid "Save Cheat"
-msgstr "Salva Cheat"
+msgstr "Salva cheat"
 
 #: plugins/cheatfind/init.lua:391
 msgid "Default"
@@ -5686,7 +5738,7 @@ msgstr "Personalizzato"
 
 #: plugins/cheatfind/init.lua:392
 msgid "Cheat Name"
-msgstr ""
+msgstr "Nome cheat"
 
 #: plugins/cheatfind/init.lua:398 plugins/cheatfind/init.lua:977
 #, lua-format
@@ -5695,7 +5747,7 @@ msgstr "Il nome predefinito è %s"
 
 #: plugins/cheatfind/init.lua:406
 msgid "Player"
-msgstr ""
+msgstr "Giocatore"
 
 #: plugins/cheatfind/init.lua:411
 msgid "Type"
@@ -5703,11 +5755,11 @@ msgstr "Tipo"
 
 #: plugins/cheatfind/init.lua:411
 msgid "(empty)"
-msgstr ""
+msgstr "(vuoto)"
 
 #: plugins/cheatfind/init.lua:427
 msgid "You can enter any type name"
-msgstr ""
+msgstr "Puoi inserire qualsiasi nome di tipo"
 
 #: plugins/cheatfind/init.lua:436
 msgid "Save"
@@ -5715,7 +5767,7 @@ msgstr "Salva"
 
 #: plugins/cheatfind/init.lua:444
 msgid "Type name is empty"
-msgstr ""
+msgstr "Il nome di tipo è vuoto"
 
 #: plugins/cheatfind/init.lua:468
 #, lua-format
@@ -5731,6 +5783,8 @@ msgid ""
 "Unable to write file\n"
 "Ensure that cheatpath folder exists"
 msgstr ""
+"Impossibile scrivere il file\n"
+"Assicurati che la cartella cheatpath esista"
 
 #: plugins/cheatfind/init.lua:497
 msgid "CPU or RAM"
@@ -5738,33 +5792,31 @@ msgstr "CPU o RAM"
 
 #: plugins/cheatfind/init.lua:501
 msgid "Changes to this only take effect when \"Start new search\" is selected"
-msgstr ""
-"Le modifiche avranno effetto solo quando \"Inizia nuova ricerca\" è "
-"selezionato"
+msgstr "Le modifiche avranno effetto solo quando \"Inizia nuova ricerca\" è selezionato"
 
 #: plugins/cheatfind/init.lua:511
 msgid "Automatic"
-msgstr ""
+msgstr "Automatico"
 
 #: plugins/cheatfind/init.lua:511
 msgid "Manual"
-msgstr ""
+msgstr "Manuale"
 
 #: plugins/cheatfind/init.lua:512
 msgid "Pause Mode"
-msgstr ""
+msgstr "Modalità pausa"
 
 #: plugins/cheatfind/init.lua:519
 msgid "Manually toggle pause when needed"
-msgstr ""
+msgstr "Attiva/disattiva pausa manualmente quando necessario"
 
 #: plugins/cheatfind/init.lua:522
 msgid "Automatically toggle pause with on-screen menus"
-msgstr ""
+msgstr "Attiva/disattiva pausa automaticamente con menu a schermo"
 
 #: plugins/cheatfind/init.lua:543
 msgid "All slots cleared and current state saved to Slot 1"
-msgstr ""
+msgstr "Tutti gli slot cancellati e stato attuale salvato nello slot 1"
 
 #: plugins/cheatfind/init.lua:555
 msgid "Start new search"
@@ -5773,50 +5825,50 @@ msgstr "Inizia nuova ricerca"
 #: plugins/cheatfind/init.lua:566
 #, lua-format
 msgid "Memory state saved to Slot %d"
-msgstr ""
+msgstr "Stato memoria salvato nello slot %d"
 
 #: plugins/cheatfind/init.lua:583
 #, lua-format
 msgid "Save current memory state to Slot %d"
-msgstr ""
+msgstr "Salva stato memoria attuale nello slot %d"
 
 #: plugins/cheatfind/init.lua:614
 #, lua-format
 msgid "%d total matches found"
-msgstr ""
+msgstr "%d corrispondenze totali trovate"
 
 #: plugins/cheatfind/init.lua:623
 #, lua-format
 msgid "Perform Compare : Slot %d %s Slot %d"
-msgstr ""
+msgstr "Esegui confronto : Slot %d %s Slot %d"
 
 #: plugins/cheatfind/init.lua:624
 #, lua-format
 msgid "Perform Compare  :  Slot %d %s Slot %d %s %d"
-msgstr ""
+msgstr "Esegui confronto  :  Slot %d %s Slot %d %s %d"
 
 #: plugins/cheatfind/init.lua:625
 #, lua-format
 msgid "Perform Compare  :  Slot %d BITWISE%s Slot %d"
-msgstr ""
+msgstr "Esegui confronto  :  Slot %d BITWISE%s Slot %d"
 
 #: plugins/cheatfind/init.lua:626
 #, lua-format
 msgid "Perform Compare  :  Slot %d %s %d"
-msgstr ""
+msgstr "Esegui confronto  :  Slot %d %s %d"
 
 #: plugins/cheatfind/init.lua:667 plugins/cheatfind/init.lua:709
 #, lua-format
 msgid "Slot %d"
-msgstr ""
+msgstr "Slot %d"
 
 #: plugins/cheatfind/init.lua:678
 msgid "Left less than right"
-msgstr ""
+msgstr "Sinistra minore di destra"
 
 #: plugins/cheatfind/init.lua:680
 msgid "Left greater than right"
-msgstr ""
+msgstr "Sinistra maggiore di destra"
 
 #: plugins/cheatfind/init.lua:682
 msgid "Left equal to right"
@@ -5824,15 +5876,15 @@ msgstr "Sinistra uguale a destra"
 
 #: plugins/cheatfind/init.lua:684
 msgid "Left not equal to right"
-msgstr ""
+msgstr "Sinistra non uguale a destra"
 
 #: plugins/cheatfind/init.lua:686
 msgid "Left equal to right with bitmask"
-msgstr ""
+msgstr "Sinistra uguale a destra con bitmask"
 
 #: plugins/cheatfind/init.lua:688
 msgid "Left not equal to right with bitmask"
-msgstr ""
+msgstr "Sinistra non uguale a destra con bitmask"
 
 #: plugins/cheatfind/init.lua:690
 msgid "Left less than value"
@@ -5840,27 +5892,27 @@ msgstr "Sinistra, inferiore al valore"
 
 #: plugins/cheatfind/init.lua:692
 msgid "Left greater than value"
-msgstr ""
+msgstr "Sinistra maggiore del valore"
 
 #: plugins/cheatfind/init.lua:694
 msgid "Left equal to value"
-msgstr ""
+msgstr "Sinistra uguale al valore"
 
 #: plugins/cheatfind/init.lua:696
 msgid "Left not equal to value"
-msgstr ""
+msgstr "Sinistra non uguale al valore"
 
 #: plugins/cheatfind/init.lua:718
 msgid "Value"
-msgstr ""
+msgstr "Valore"
 
 #: plugins/cheatfind/init.lua:720
 msgid "Difference"
-msgstr ""
+msgstr "Differenza"
 
 #: plugins/cheatfind/init.lua:725
 msgid "Any"
-msgstr ""
+msgstr "Qualsiasi"
 
 #: plugins/cheatfind/init.lua:731
 msgid "Data Format"
@@ -5868,53 +5920,57 @@ msgstr "Formato dati"
 
 #: plugins/cheatfind/init.lua:737
 msgid "Slot 1 Value"
-msgstr ""
+msgstr "Valore slot 1"
 
 #: plugins/cheatfind/init.lua:737
 msgid "Last Slot Value"
-msgstr ""
+msgstr "Valore ultimo slot"
 
 #: plugins/cheatfind/init.lua:740
 msgid "Test/Write Poke Value"
-msgstr ""
+msgstr "Test/scrivi valore poke"
 
 #: plugins/cheatfind/init.lua:747
 msgid ""
 "Use this if you want to poke the Slot 1 value (eg. You started with "
 "something but lost it)"
 msgstr ""
+"Usa questo se vuoi fare poke del valore slot 1 "
+"(es. hai iniziato con qualcosa ma l'hai perso)"
 
 #: plugins/cheatfind/init.lua:749
 msgid ""
 "Use this if you want to poke the Last Slot value (eg. You started without an "
 "item but finally got it)"
 msgstr ""
+"Usa questo se vuoi fare poke del valore Ultimo Slot "
+"(es. hai iniziato senza un oggetto ma alla fine lo hai ottenuto)"
 
 #: plugins/cheatfind/init.lua:751
 #, lua-format
 msgid "Use this if you want to poke %s"
-msgstr ""
+msgstr "Usa questo se vuoi fare poke di %s"
 
 #: plugins/cheatfind/init.lua:774
 msgid "Aligned only"
-msgstr ""
+msgstr "Solo allineato"
 
 #: plugins/cheatfind/init.lua:791
 msgid "Undo last search -- #"
-msgstr ""
+msgstr "Annulla ultima ricerca -- #"
 
 #: plugins/cheatfind/init.lua:795
 msgid "Match block"
-msgstr ""
+msgstr "Blocco corrispondenza"
 
 #: plugins/cheatfind/init.lua:798
 msgid "All"
-msgstr "TUTTO"
+msgstr "Tutto"
 
 #: plugins/cheatfind/init.lua:907
 #, lua-format
 msgid "Test Cheat %08X_%02X"
-msgstr ""
+msgstr "Test Cheat %08X_%02X"
 
 #: plugins/cheatfind/init.lua:947
 msgid "Cheat engine not available"
@@ -5922,7 +5978,7 @@ msgstr "Cheat engine non disponibile"
 
 #: plugins/cheatfind/init.lua:1003
 msgid "Test"
-msgstr ""
+msgstr "Test"
 
 #: plugins/cheatfind/init.lua:1003
 msgid "Write"
@@ -5930,7 +5986,7 @@ msgstr "Scrivere"
 
 #: plugins/cheatfind/init.lua:1003
 msgid "Watch"
-msgstr ""
+msgstr "Osserva"
 
 #: plugins/cheatfind/init.lua:1020
 msgid "Page"
@@ -5938,119 +5994,119 @@ msgstr "Pagina"
 
 #: plugins/cheatfind/init.lua:1039
 msgid "Clear Watches"
-msgstr ""
+msgstr "Cancella osservazioni"
 
 #: plugins/cheatfind/init.lua:1055
 msgid "Cheat Finder"
-msgstr ""
+msgstr "Cercatore cheat"
 
 #: plugins/portname/init.lua:103
 msgid "Save input names to file"
-msgstr ""
+msgstr "Salva nomi input su file"
 
 #: plugins/portname/init.lua:134 plugins/portname/init.lua:139
 #: plugins/portname/init.lua:155
 msgid "Failed to save input name file"
-msgstr ""
+msgstr "Salvataggio file nomi input fallito"
 
 #: plugins/portname/init.lua:167
 #, lua-format
 msgid "Input port name file saved to %s"
-msgstr ""
+msgstr "File nomi porte input salvato in %s"
 
 #: plugins/portname/init.lua:172
 msgid "Input ports"
-msgstr ""
+msgstr "Porte input"
 
 #: plugins/autofire/init.lua:98
 msgctxt "plugin-autofire"
 msgid "Failed to load autofire menu"
-msgstr ""
+msgstr "Caricamento menu autofire fallito"
 
 #: plugins/autofire/init.lua:105
 msgctxt "plugin-autofire"
 msgid "Autofire"
-msgstr ""
+msgstr "Autofire"
 
 #: plugins/autofire/autofire_menu.lua:74
 msgctxt "plugin-autofire"
 msgid "Autofire buttons"
-msgstr ""
+msgstr "Pulsanti autofire"
 
 #: plugins/autofire/autofire_menu.lua:75
 #, lua-format
 msgctxt "plugin-autofire"
 msgid "Press %s to delete"
-msgstr ""
+msgstr "Premi %s per eliminare"
 
 #: plugins/autofire/autofire_menu.lua:93
 #, lua-format
 msgctxt "plugin-autofire"
 msgid "%s [%g Hz]"
-msgstr ""
+msgstr "%s [%g Hz]"
 
 #: plugins/autofire/autofire_menu.lua:95
 #, lua-format
 msgctxt "plugin-autofire"
 msgid "n/a [%g Hz]"
-msgstr ""
+msgstr "n/d [%g Hz]"
 
 #: plugins/autofire/autofire_menu.lua:103
 msgctxt "plugin-autofire"
 msgid "[no autofire buttons]"
-msgstr ""
+msgstr "[nessun pulsante autofire]"
 
 #: plugins/autofire/autofire_menu.lua:109
 #: plugins/autofire/autofire_menu.lua:263
 msgctxt "plugin-autofire"
 msgid "Add autofire button"
-msgstr ""
+msgstr "Aggiungi pulsante autofire"
 
 #: plugins/autofire/autofire_menu.lua:150
 msgctxt "plugin-autofire"
 msgid "n/a"
-msgstr ""
+msgstr "n/d"
 
 #: plugins/autofire/autofire_menu.lua:152
 #: plugins/autofire/autofire_menu.lua:154
 msgctxt "plugin-autofire"
 msgid "[not set]"
-msgstr ""
+msgstr "[non impostato]"
 
 #: plugins/autofire/autofire_menu.lua:155
 msgctxt "plugin-autofire"
 msgid "Input"
-msgstr ""
+msgstr "Input"
 
 #: plugins/autofire/autofire_menu.lua:159
 msgctxt "plugin-autofire"
 msgid "Hotkey"
-msgstr ""
+msgstr "Tasti di scelta rapida"
 
 #: plugins/autofire/autofire_menu.lua:160
 msgctxt "plugin-autofire"
 msgid "On frames"
-msgstr ""
+msgstr "Frame attivi"
 
 #: plugins/autofire/autofire_menu.lua:161
 msgctxt "plugin-autofire"
 msgid "Off frames"
-msgstr ""
+msgstr "Frame disattivi"
 
 #: plugins/autofire/autofire_menu.lua:200
 msgctxt "plugin-autofire"
 msgid "Number of frames button will be pressed"
-msgstr ""
+msgstr "Numero di frame in cui il pulsante verrà premuto"
 
 #: plugins/autofire/autofire_menu.lua:213
 msgctxt "plugin-autofire"
 msgid "Number of frames button will be released"
-msgstr ""
+msgstr "Numero di frame in cui il pulsante verrà rilasciato"
 
 #: plugins/autofire/autofire_menu.lua:230
 msgctxt "plugin-autofire"
 msgid "Edit autofire button"
-msgstr ""
+msgstr "Modifica pulsante autofire"
 
 #: plugins/autofire/autofire_menu.lua:238
 msgctxt "plugin-autofire"
@@ -6070,207 +6126,207 @@ msgstr "Cancella"
 #: plugins/autofire/autofire_menu.lua:325
 msgctxt "plugin-autofire"
 msgid "Select an input for autofire"
-msgstr ""
+msgstr "Seleziona un input per autofire"
 
 #: plugins/timecode/init.lua:155
 #, lua-format
 msgctxt "plugin-timecode"
 msgid "TIMECODE: Intro started at %s"
-msgstr ""
+msgstr "TIMECODE: Intro avviato alle %s"
 
 #: plugins/timecode/init.lua:160
 #, lua-format
 msgctxt "plugin-timecode"
 msgid "TIMECODE: Intro duration %s"
-msgstr ""
+msgstr "TIMECODE: Durata intro %s"
 
 #: plugins/timecode/init.lua:165
 #, lua-format
 msgctxt "plugin-timecode"
 msgid "TIMECODE: Gameplay started at %s"
-msgstr ""
+msgstr "TIMECODE: Gameplay avviato alle %s"
 
 #: plugins/timecode/init.lua:170
 #, lua-format
 msgctxt "plugin-timecode"
 msgid "TIMECODE: Gameplay duration %s"
-msgstr ""
+msgstr "TIMECODE: Durata gameplay %s"
 
 #: plugins/timecode/init.lua:176
 #, lua-format
 msgctxt "plugin-timecode"
 msgid "TIMECODE: Extra %d started at %s"
-msgstr ""
+msgstr "TIMECODE: Extra %d avviato alle %s"
 
 #: plugins/timecode/init.lua:182
 #, lua-format
 msgctxt "plugin-timecode"
 msgid "TIMECODE: Extra %d duration %s"
-msgstr ""
+msgstr "TIMECODE: Durata extra %d %s"
 
 #: plugins/timecode/init.lua:207
 #, lua-format
 msgctxt "plugin-timecode"
 msgid " %s%s%02d:%02d [paused] "
-msgstr ""
+msgstr " %s%s%02d:%02d [in pausa] "
 
 #: plugins/timecode/init.lua:207
 #, lua-format
 msgctxt "plugin-timecode"
 msgid " %s%s%02d:%02d "
-msgstr ""
+msgstr " %s%s%02d:%02d "
 
 #: plugins/timecode/init.lua:217
 #, lua-format
 msgctxt "plugin-timecode"
 msgid "TOTAL %02d:%02d "
-msgstr ""
+msgstr "TOTALE %02d:%02d "
 
 #: plugins/timecode/init.lua:323 plugins/timecode/init.lua:345
 msgctxt "plugin-timecode"
 msgid "Timecode Recorder"
-msgstr ""
+msgstr "Registratore Timecode"
 
 #: plugins/timecode/init.lua:326
 msgctxt "plugin-timecode"
 msgid "Assume 60 Hz"
-msgstr ""
+msgstr "Assume 60 Hz"
 
 #: plugins/timecode/init.lua:326
 msgctxt "plugins-timecode"
 msgid "Count emulated frames"
-msgstr ""
+msgstr "Conta frame emulati"
 
 #: plugins/timecode/init.lua:327
 msgctxt "plugin-timecode"
 msgid "Frame numbers"
-msgstr ""
+msgstr "Numeri frame"
 
 #: plugins/timecode/init.lua:330
 msgctxt "plugin-timecode"
 msgid "Hotkey"
-msgstr ""
+msgstr "Tasti di scelta rapida"
 
 #: plugins/inputmacro/init.lua:135 plugins/inputmacro/inputmacro_menu.lua:562
 msgctxt "plugin-inputmacro"
 msgid "Input Macros"
-msgstr ""
+msgstr "Macro input"
 
 #: plugins/inputmacro/inputmacro_menu.lua:31
 msgctxt "plugin-inputmacro"
 msgid "New macro"
-msgstr ""
+msgstr "Nuova macro"
 
 #: plugins/inputmacro/inputmacro_menu.lua:35
 #, lua-format
 msgctxt "plugin-inputmacro"
 msgid "New macro %d"
-msgstr ""
+msgstr "Nuova macro %d"
 
 #: plugins/inputmacro/inputmacro_menu.lua:84
 msgctxt "plugin-inputmacro"
 msgid "Set Input"
-msgstr ""
+msgstr "Imposta input"
 
 #: plugins/inputmacro/inputmacro_menu.lua:352
 msgctxt "plugin-inputmacro"
 msgid "Name"
-msgstr "Nome:"
+msgstr "Nome"
 
 #: plugins/inputmacro/inputmacro_menu.lua:360
 #: plugins/inputmacro/inputmacro_menu.lua:402
 msgctxt "plugin-inputmacro"
 msgid "[not set]"
-msgstr ""
+msgstr "[non impostato]"
 
 #: plugins/inputmacro/inputmacro_menu.lua:361
 msgctxt "plugin-inputmacro"
 msgid "Activation combination"
-msgstr ""
+msgstr "Combinazione di attivazione"
 
 #: plugins/inputmacro/inputmacro_menu.lua:364
 msgctxt "plugin-inputmacro"
 msgid "Stop immediately"
-msgstr ""
+msgstr "Ferma immediatamente"
 
 #: plugins/inputmacro/inputmacro_menu.lua:364
 msgctxt "plugin-inputmacro"
 msgid "Complete macro"
-msgstr ""
+msgstr "Completa macro"
 
 #: plugins/inputmacro/inputmacro_menu.lua:365
 msgctxt "plugin-inputmacro"
 msgid "On release"
-msgstr ""
+msgstr "Al rilascio"
 
 #: plugins/inputmacro/inputmacro_menu.lua:371
 msgctxt "plugin-inputmacro"
 msgid "Release"
-msgstr ""
+msgstr "Rilascio"
 
 #: plugins/inputmacro/inputmacro_menu.lua:374
 #, lua-format
 msgctxt "plugin-inputmacro"
 msgid "Loop to step %d"
-msgstr ""
+msgstr "Ciclo al passo %d"
 
 #: plugins/inputmacro/inputmacro_menu.lua:379
 #, lua-format
 msgctxt "plugin-inputmacro"
 msgid "Prolong step %d"
-msgstr ""
+msgstr "Prolunga passo %d"
 
 #: plugins/inputmacro/inputmacro_menu.lua:381
 msgctxt "plugin-inputmacro"
 msgid "When held"
-msgstr ""
+msgstr "Quando tenuto premuto"
 
 #: plugins/inputmacro/inputmacro_menu.lua:385
 #, lua-format
 msgctxt "plugin-inputmacro"
 msgid "Step %d"
-msgstr ""
+msgstr "Passo %d"
 
 #: plugins/inputmacro/inputmacro_menu.lua:386
 msgctxt "plugin-inputmacro"
 msgid "Delay (frames)"
-msgstr ""
+msgstr "Ritardo (frame)"
 
 #: plugins/inputmacro/inputmacro_menu.lua:392
 msgctxt "plugin-inputmacro"
 msgid "Duration (frames)"
-msgstr ""
+msgstr "Durata (frame)"
 
 #: plugins/inputmacro/inputmacro_menu.lua:400
 msgctxt "plugin-inputmacro"
 msgid "n/a"
-msgstr ""
+msgstr "n/d"
 
 #: plugins/inputmacro/inputmacro_menu.lua:404
 #, lua-format
 msgctxt "plugin-inputmacro"
 msgid "Input %d"
-msgstr ""
+msgstr "Input %d"
 
 #: plugins/inputmacro/inputmacro_menu.lua:409
 msgctxt "plugin-inputmacro"
 msgid "Add input"
-msgstr ""
+msgstr "Aggiungi input"
 
 #: plugins/inputmacro/inputmacro_menu.lua:414
 msgctxt "plugin-inputmacro"
 msgid "Delete step"
-msgstr ""
+msgstr "Elimina passo"
 
 #: plugins/inputmacro/inputmacro_menu.lua:430
 msgctxt "plugin-inputmacro"
 msgid "Add step at position"
-msgstr ""
+msgstr "Aggiungi passo alla posizione"
 
 #: plugins/inputmacro/inputmacro_menu.lua:476
 msgctxt "plugin-inputmacro"
 msgid "Add Input Macro"
-msgstr ""
+msgstr "Aggiungi macro input"
 
 #: plugins/inputmacro/inputmacro_menu.lua:483
 msgctxt "plugin-inputmacro"
@@ -6285,7 +6341,7 @@ msgstr "Cancella"
 #: plugins/inputmacro/inputmacro_menu.lua:501
 msgctxt "plugin-inputmacro"
 msgid "Edit Input Macro"
-msgstr ""
+msgstr "Modifica macro input"
 
 #: plugins/inputmacro/inputmacro_menu.lua:507
 msgctxt "plugin-inputmacro"
@@ -6296,38 +6352,38 @@ msgstr "Fatto"
 #, lua-format
 msgctxt "plugin-inputmacro"
 msgid "Press %s to delete"
-msgstr ""
+msgstr "Premi %s per eliminare"
 
 #: plugins/inputmacro/inputmacro_menu.lua:575
 msgctxt "plugin-inputmacro"
 msgid "[no macros]"
-msgstr ""
+msgstr "[nessuna macro]"
 
 #: plugins/inputmacro/inputmacro_menu.lua:580
 msgctxt "plugin-inputmacro"
 msgid "Add macro"
-msgstr ""
+msgstr "Aggiungi macro"
 
 #: plugins/timer/init.lua:27
 #, lua-format
 msgctxt "plugin-timer"
 msgid "%03d:%02d:%02d"
-msgstr ""
+msgstr "%03d:%02d:%02d"
 
 #: plugins/timer/init.lua:32
 msgctxt "plugin-timer"
 msgid "Wall clock"
-msgstr ""
+msgstr "Orologio a parete"
 
 #: plugins/timer/init.lua:32
 msgctxt "plugin-timer"
 msgid "Emulated time"
-msgstr ""
+msgstr "Tempo emulato"
 
 #: plugins/timer/init.lua:37
 msgctxt "plugin-timer"
 msgid "Reference"
-msgstr ""
+msgstr "Riferimento"
 
 #: plugins/timer/init.lua:39
 msgctxt "plugin-timer"
@@ -6342,12 +6398,12 @@ msgstr "Tempo totale"
 #: plugins/timer/init.lua:41
 msgctxt "plugin-timer"
 msgid "Play Count"
-msgstr ""
+msgstr "Conteggio riproduzioni"
 
 #: plugins/timer/init.lua:73
 msgctxt "plugin-timer"
 msgid "Timer"
-msgstr ""
+msgstr "Timer"
 
 #: plugins/cheat/init.lua:622
 msgid "Select cheat to set hotkey"
@@ -6356,7 +6412,7 @@ msgstr "Seleziona cheat per impostare gli hotkey"
 #: plugins/cheat/init.lua:623
 #, lua-format
 msgid "Press %s to clear hotkey"
-msgstr ""
+msgstr "Premi %s per cancellare tasto di scelta rapida"
 
 #: plugins/cheat/init.lua:651
 msgid "None"
@@ -6368,7 +6424,7 @@ msgstr "Fatto"
 
 #: plugins/cheat/init.lua:675 plugins/cheat/init.lua:689
 msgid "Set"
-msgstr ""
+msgstr "Imposta"
 
 #: plugins/cheat/init.lua:708
 msgid "Set hotkeys"
@@ -6416,12 +6472,12 @@ msgstr "Punteggio MAME"
 #: plugins/data/data_sysinfo.lua:16
 msgctxt "plugin-data"
 msgid "Sysinfo"
-msgstr "Info di Sistema"
+msgstr "Info di sistema"
 
 #: plugins/data/data_hiscore.lua:1220 plugins/data/data_hiscore.lua:1268
 msgctxt "plugin-data"
 msgid "High Scores"
-msgstr "Punteggi Migliori"
+msgstr "Migliori punteggi"
 
 #: plugins/data/data_marp.lua:168
 msgctxt "plugin-data"
@@ -6431,7 +6487,7 @@ msgstr "Punteggio MARP"
 #: plugins/data/data_gameinit.lua:16
 msgctxt "plugin-data"
 msgid "Gameinit"
-msgstr "Inizializza Gioco"
+msgstr "Inizializza gioco"
 
 #: plugins/data/data_history.lua:207
 msgctxt "plugin-data"
@@ -6446,6 +6502,10 @@ msgid ""
 "--- DRIVER INFO ---\n"
 "Driver: "
 msgstr ""
+"\n"
+"\n"
+"--- INFO DRIVER ---\n"
+"Driver: "
 
 #: plugins/data/data_messinfo.lua:24
 msgctxt "plugin-data"
@@ -6461,13 +6521,13 @@ msgstr "Info MAME"
 #, lua-format
 msgctxt "plugin-commonui"
 msgid "%s [root%s]"
-msgstr ""
+msgstr "%s [root%s]"
 
 #: plugins/commonui/init.lua:95
 #, lua-format
 msgctxt "plugin-commonui"
 msgid "[root%s]"
-msgstr ""
+msgstr "[root%s]"
 
 #: plugins/commonui/init.lua:101
 msgctxt "plugin-commonui"
@@ -6477,7 +6537,7 @@ msgstr "Cancella"
 #: plugins/commonui/init.lua:199
 msgctxt "plugin-commonui"
 msgid "Invalid combination entered"
-msgstr ""
+msgstr "Combinazione inserita non valida"
 
 #: plugins/commonui/init.lua:205
 #, lua-format
@@ -6486,454 +6546,4 @@ msgid ""
 "Enter combination or press %s to cancel\n"
 "%s"
 msgstr ""
-
-#, c-format
-#~ msgid "System: \"%1$s\" software list "
-#~ msgstr "Sistema: \"%1$s\" lista software "
-
-#~ msgid "Visible Delay"
-#~ msgstr "Ritardo Visibilità"
-
-#~ msgid " COLORS"
-#~ msgstr " COLORI"
-
-#~ msgid " PENS"
-#~ msgstr " PEN"
-
-#~ msgctxt "menu-main"
-#~ msgid "Return to Machine"
-#~ msgstr "Ritorna alla Macchina"
-
-#~ msgid "Software part selection:"
-#~ msgstr "Selezione parte software:"
-
-#~ msgid "BIOS selection:"
-#~ msgstr "Selezione BIOS:"
-
-#~ msgid ""
-#~ "This driver requires images to be loaded in the following device(s): "
-#~ msgstr ""
-#~ "Questo driver richiede software caricato nel(i) dispositivo(i) "
-#~ "seguente(i): "
-
-#~ msgid ""
-#~ "\n"
-#~ "    Configuration saved    \n"
-#~ "\n"
-#~ msgstr ""
-#~ "\n"
-#~ "  Configurazione salvata   \n"
-#~ "\n"
-
-#~ msgid ""
-#~ "One or more ROMs/CHDs for this machine are incorrect. The machine may not "
-#~ "run correctly.\n"
-#~ msgstr ""
-#~ "Uno o più ROM/CHD per questa macchina non sono corretti. La macchina "
-#~ "potrebbe non funzionare correttamente.\n"
-
-#~ msgid ""
-#~ "One or more ROMs/CHDs for this machine have not been correctly dumped.\n"
-#~ msgstr ""
-#~ "Uno o più ROM/CHD per questa macchina non è dumpato correttamente.\n"
-
-#, c-format
-#~ msgid ""
-#~ "No machines found. Please check the rompath specified in the %1$s.ini "
-#~ "file.\n"
-#~ "\n"
-#~ "If this is your first time using %2$s, please see the config.txt file in "
-#~ "the docs directory for information on configuring %2$s."
-#~ msgstr ""
-#~ "Nessuna macchina trovata. Controlla il percorso specificato nel file %1$s."
-#~ "ini.\n"
-#~ "\n"
-#~ "Se questa è la prima volta che usi %2$s, si prega di consultare il file "
-#~ "config.txt nella cartella docs per le informazioni sulla configurazine "
-#~ "%2$s."
-
-#~ msgid "General Inputs"
-#~ msgstr "Input Generali"
-
-#~ msgid "Save Configuration"
-#~ msgstr "Salva Configurazione"
-
-#~ msgid "Settings"
-#~ msgstr "Impostazioni"
-
-#~ msgid "Select custom filters:"
-#~ msgstr "Seleziona filtro personalizzato:"
-
-#~ msgid "Select category:"
-#~ msgstr "Seleziona categoria:"
-
-#~ msgid "This machine has no BIOS."
-#~ msgstr "Questa macchina non ha BIOS."
-
-#~ msgid "Save Machine Configuration"
-#~ msgstr "Salva Configurazione Macchina"
-
-#, c-format
-#~ msgid "Current %1$s Folders"
-#~ msgstr "Cartella Corrente %1$s"
-
-#~ msgid "Configure Machine"
-#~ msgstr "Configura Macchina"
-
-#~ msgid "UI Fonts Settings"
-#~ msgstr "Impostazioni Font UI"
-
-#~ msgid "Input (general)"
-#~ msgstr "Input (generali)"
-
-#~ msgid "Analog Controls"
-#~ msgstr "Controlli Analogici"
-
-#~ msgid "Machine Information"
-#~ msgstr "Informazioni Macchina"
-
-#~ msgid "Image Information"
-#~ msgstr "Informazioni Software"
-
-#~ msgid "Confirm quit from machines"
-#~ msgstr "Confermi l'uscita"
-
-#~ msgid "Skip information screen at startup"
-#~ msgstr "Salta la schermata delle informazioni all'avvio"
-
-#~ msgid "Skip software parts selection menu"
-#~ msgstr "Non mostrare il menu di selezione del software"
-
-#~ msgid "Offscreen reload"
-#~ msgstr "Ricarica schermo spento"
-
-#~ msgid "Simultaneous contradictory"
-#~ msgstr "Contraddizione simultanea"
-
-#~ msgid "Adstick Device Assignment"
-#~ msgstr "Assegnazione Dispositivo Adstick"
-
-#, c-format
-#~ msgid ""
-#~ "Auditing ROMs for machine %2$u of %3$u...\n"
-#~ "%1$s"
-#~ msgstr ""
-#~ "Verifica delle ROMs per la macchina %2$u di %3$u...\n"
-#~ "%1$s"
-
-#, c-format
-#~ msgid "Audit ROMs for %1$u machines marked unavailable"
-#~ msgstr "Verifico le ROMs per %1$u le macchine marcate come non disponibili"
-
-#, c-format
-#~ msgid "Audit ROMs for all %1$u machines"
-#~ msgstr "Verifico le ROMs per tutte %1$u le macchine"
-
-#~ msgid "Input (this Machine)"
-#~ msgstr "Input (questa Macchina)"
-
-#~ msgid "Device Mapping"
-#~ msgstr "Mappatura Dispositivo"
-
-#, c-format
-#~ msgid "%s.xml saved under ui folder."
-#~ msgstr "%s.xml salvato nella cartella UI."
-
-#, c-format
-#~ msgid "%s.txt saved under ui folder."
-#~ msgstr "%s.txt salvato nella cartella UI."
-
-#, c-format
-#~ msgid "Double-click or press %1$s to change the color value"
-#~ msgstr "Doppio click o premi %1$s per cambiare colore"
-
-#~ msgid "Dipswitch"
-#~ msgstr "Dip-Switch"
-
-#~ msgid "Gfx viewer background"
-#~ msgstr "Sfondo visualizzatore Gfx"
-
-#~ msgid "Restore originals colors"
-#~ msgstr "Ripristina colori originali"
-
-#~ msgid "UI Colors Settings"
-#~ msgstr "Impostazione Colori UI"
-
-#~ msgid "Add or remove favorites"
-#~ msgstr "Aggiungi o rimuovi preferiti"
-
-#~ msgid "Custom UI Settings"
-#~ msgstr "Impostazioni UI Personalizzate"
-
-#~ msgid "Software Usage"
-#~ msgstr "Utilizzo Software"
-
-#~ msgid "Usage"
-#~ msgstr "Utilizzo"
-
-#~ msgctxt "path-option"
-#~ msgid "UI"
-#~ msgstr "UI"
-
-#~ msgctxt "path-option"
-#~ msgid "Language"
-#~ msgstr "Lingua"
-
-#~ msgctxt "path-option"
-#~ msgid "Samples"
-#~ msgstr "Sample"
-
-#~ msgctxt "path-option"
-#~ msgid "Cheats"
-#~ msgstr "Cheat"
-
-#~ msgctxt "path-option"
-#~ msgid "Titles"
-#~ msgstr "Titoli"
-
-#~ msgctxt "path-option"
-#~ msgid "Ends"
-#~ msgstr "Finali"
-
-#~ msgctxt "path-option"
-#~ msgid "Artworks Preview"
-#~ msgstr "Anteprima Disegni"
-
-#~ msgctxt "path-option"
-#~ msgid "GameOver"
-#~ msgstr "GameOver"
-
-#~ msgctxt "selmenu-artwork"
-#~ msgid "Cabinets"
-#~ msgstr "Cabinati"
-
-#~ msgctxt "selmenu-artwork"
-#~ msgid "Titles"
-#~ msgstr "Titoli"
-
-#~ msgctxt "selmenu-artwork"
-#~ msgid "Ends"
-#~ msgstr "Finali"
-
-#~ msgid "Select"
-#~ msgstr "Seleziona"
-
-#~ msgid "View"
-#~ msgstr "Vista"
-
-#~ msgid "Cropped"
-#~ msgstr "Tagliata"
-
-#~ msgid "Full"
-#~ msgstr "Completa"
-
-#~ msgid "Dip Switches"
-#~ msgstr "Dip-Switch"
-
-#~ msgid "Select position to load from"
-#~ msgstr "Seleziona la posizione da cui caricare"
-
-#~ msgid "Select position to save to"
-#~ msgstr "Seleziona la posizione in cui salvare"
-
-#~ msgid "Keyboard Emulation Status"
-#~ msgstr "Stato Emulazione Tastiera"
-
-#~ msgid "Mode: PARTIAL Emulation"
-#~ msgstr "Modalità: Emulazione PARZIALE"
-
-#~ msgid "UI:   Enabled"
-#~ msgstr "UI:   Abilitato"
-
-#~ msgid "**Use ScrLock to toggle**"
-#~ msgstr "**Usa ScrLock per cambiare**"
-
-#~ msgid "Mode: FULL Emulation"
-#~ msgstr "Modalità: Emulazione COMPLETA"
-
-#~ msgid "UI:   Disabled"
-#~ msgstr "UI:   Disabilitato"
-
-#~ msgid "Autofire can't be enabled"
-#~ msgstr "Autofire non può essere abilitato"
-
-#, c-format
-#~ msgid "%1$.3ffps"
-#~ msgstr "%1$.3ffps"
-
-#~ msgid "Autofire Settings"
-#~ msgstr "Impostazioni Autofire"
-
-#~ msgid "Autofire Status"
-#~ msgstr "Stato Autofire"
-
-#~ msgid "No buttons found on this machine!"
-#~ msgstr "Nessun tasto/pulsante trovato per questa macchina!"
-
-#~ msgid "Autofire Delay"
-#~ msgstr "Ritardo Autofire"
-
-#~ msgid ""
-#~ "The selected software is missing one or more required files. Please "
-#~ "select a different software.\n"
-#~ "\n"
-#~ msgstr ""
-#~ "Nel software selezionato mancano uno o più file richiesti. Seleziona "
-#~ "un'altra software.\n"
-#~ "\n"
-
-#~ msgid "Keyboard Mode:"
-#~ msgstr "Modalità Tastiera:"
-
-#~ msgid "Save machine configuration"
-#~ msgstr "Salva configurazione per questo sistema"
-
-#~ msgid "Configure machine:"
-#~ msgstr "Configura questo sistema:"
-
-#~ msgid "Support Cocktail\tYes\n"
-#~ msgstr "Supporto Cocktail\tSi\n"
-
-#~ msgid ""
-#~ "The selected machine is missing one or more required ROM or CHD images. "
-#~ "Please select a different machine.\n"
-#~ "\n"
-#~ msgstr ""
-#~ "Nella macchina selezionata mancano uno o più file ROM o CHD richiesti. "
-#~ "Seleziona un'altra macchina.\n"
-#~ "\n"
-
-#~ msgid "Re-select last machine played"
-#~ msgstr "Riseleziona l'ultima macchina emulata"
-
-#~ msgid "Refresh speed"
-#~ msgstr "Velocità di Aggiornamento"
-
-#~ msgid "Artwork Crop"
-#~ msgstr "Taglia Disegno"
-
-#~ msgid "Bilinear snapshot"
-#~ msgstr "Istantanea Bilineare"
-
-#~ msgid ""
-#~ "The software selected is missing one or more required ROM or CHD images. "
-#~ "Please select a different one."
-#~ msgstr ""
-#~ "Nel software selezionato mancano una o più ROM o immagini CHD richiesti. "
-#~ "Selezionane un'altra."
-
-#~ msgid ""
-#~ "\n"
-#~ "Elements of this machine cannot be emulated as they requires physical "
-#~ "interaction or consist of mechanical devices. It is not possible to fully "
-#~ "experience this machine.\n"
-#~ msgstr ""
-#~ "\n"
-#~ "Gli elementi di questa macchina non possono essere emulati poiché "
-#~ "richiedono interazione fisica o consistono di dispositivi meccanici. Non "
-#~ "è possibile sperimentare pienamente questa macchina.\n"
-
-#~ msgid "Press button for hotkey or wait to clear"
-#~ msgstr "Premere il pulsante per gli hotkey o attendere per cancellare"
-
-#~ msgid "Data cleared and current state saved"
-#~ msgstr "Dati cancellati e stato attuale salvato"
-
-#~ msgid "Current state saved"
-#~ msgstr "Stato attuale salvato"
-
-#~ msgid "Save current -- #"
-#~ msgstr "Salva corrente -- #"
-
-#~ msgid "Default name is "
-#~ msgstr "Il nome predefinito è "
-
-#~ msgid "Roms Audit Pass\tOK\n"
-#~ msgstr "Esito Audit Rom\tOK\n"
-
-#~ msgid "Roms Audit Pass\tBAD\n"
-#~ msgstr "Esito Audit Rom\tBAD\n"
-
-#~ msgid "Samples Audit Pass\tNone Needed\n"
-#~ msgstr "Esito Audit Sample\tNon Necessario\n"
-
-#~ msgid "Samples Audit Pass\tOK\n"
-#~ msgstr "Esito Audit Sample\tOK\n"
-
-#~ msgid "Samples Audit Pass\tBAD\n"
-#~ msgstr "Esito Audit Sample\tBAD\n"
-
-#~ msgid ""
-#~ "Roms Audit Pass\tDisabled\n"
-#~ "Samples Audit Pass\tDisabled\n"
-#~ msgstr ""
-#~ "Esito Audit Rom\tDisabilitato\n"
-#~ "Esito Audit Sample\tDisabilitato\n"
-
-#~ msgid "Unimplemented"
-#~ msgstr "Non Implementato"
-
-#~ msgid "Imperfect"
-#~ msgstr "Non Perfetto"
-
-#~ msgid "OK"
-#~ msgstr "OK"
-
-#~ msgid "Audit in progress..."
-#~ msgstr "Audit in corso..."
-
-#~ msgid "Extra INIs"
-#~ msgstr "INI Aggiuntivi"
-
-#~ msgid "Main filter"
-#~ msgstr "Filtro principale"
-
-#~ msgid "Other filter"
-#~ msgstr "Altri filtri"
-
-#~ msgid "Software History"
-#~ msgstr "History Software"
-
-#~ msgid ""
-#~ "\n"
-#~ "Certain elements of this machine cannot be emulated as it requires actual "
-#~ "physical interaction or consists of mechanical devices. It is not "
-#~ "possible to fully play this machine.\n"
-#~ msgstr ""
-#~ "\n"
-#~ "Alcuni elementi di questa macchina non possono essere emulati poiché "
-#~ "richiedono interazioni fisiche oppure dispositivi meccanici. Non è "
-#~ "possibile giocare in maniera completa con questa macchina.\n"
-
-#~ msgid "Driver is Bios: %1$s\n"
-#~ msgstr "Il Driver è un Bios: %1$s\n"
-
-#~ msgid "No Infos Available"
-#~ msgstr "Nessuna Informazione Disponibile"
-
-#~ msgid "DATs info"
-#~ msgstr "Info DAT"
-
-#~ msgid "Save cancelled"
-#~ msgstr "Salvataggio annullato"
-
-#~ msgid "Load cancelled"
-#~ msgstr "Caricamento annullato"
-
-#~ msgid "Save to position %s"
-#~ msgstr "Salva in %s"
-
-#~ msgid "Load from position %s"
-#~ msgstr "Carica da %s"
-
-#~ msgid "Dummy"
-#~ msgstr "Fittizio"
-
-#~ msgid "Display Options"
-#~ msgstr "Opzioni Display"
-
-#~ msgid "Not Supported"
-#~ msgstr "Non Supportato"
-
-#~ msgid "Force 4:3 appearance for software snapshot"
-#~ msgstr "Forza rapporto 4:3 per le schermate"
+"Inserisci combinazione o premi %s per annullare\n%s"
