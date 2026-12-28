@@ -2575,13 +2575,13 @@ uint32_t unkch_state::screen_update_unkch(screen_device &screen, bitmap_rgb32 &b
 
 	if (m_enable_reg & 0x08)
 	{
-		// draw title or double-up
+		// draw title or double-up girls
 		if (m_vidreg & 0x40)
 		{
 			if (m_full_scroll)
 			{
 				for (int i = 0; i < 32; i++)
-					m_reel_tilemap[0]->set_scrolly(i, int8_t(m_full_scroll[i * 2]));
+					m_reel_tilemap[0]->set_scrolly(i, int8_t(m_full_scroll[i*2]));
 			}
 			else
 			{
@@ -2630,6 +2630,7 @@ uint32_t unkch_state::screen_update_unkchx(screen_device &screen, bitmap_rgb32 &
 	{
 		if(m_vidreg == 0)
 		{
+			// draw the reels normally
 			for (int i = 0; i < 32; i++)
 			{
 				m_reel_tilemap[0]->set_scrolly(i, m_reel_scroll[0][i*2]);
@@ -2647,16 +2648,20 @@ uint32_t unkch_state::screen_update_unkchx(screen_device &screen, bitmap_rgb32 &
 		}
 		else
 		{
-			for (int i = 0; i < 32; i++)
+			// draw title or double-up girls
+			if (m_full_scroll)
 			{
-				// fixed value to avoid the reel scroll ram garbage
-				// otherwise the whole scroll ram should be written with 0xf8
-				m_reel_tilemap[0]->set_scrolly(i, -0x08 );
+				for (int i = 0; i < 32; i++)
+					m_reel_tilemap[0]->set_scrolly(i, int8_t(m_full_scroll[i*2]));
+			}
+			else
+			{
+				for (int i = 0; i < 32; i++)
+					m_reel_tilemap[0]->set_scrolly(i, 0);
 			}
 
-			m_reel_tilemap[0]->draw(screen, bitmap, cliprect, 0, 0);  // title
+			m_reel_tilemap[0]->draw(screen, bitmap, cliprect, 0, 0);  // title pos/scroll
 		}
-
 	}
 
 	if (m_enable_reg & 0x02)
@@ -5749,7 +5754,7 @@ void unkch_state::unkch_map(address_map &map)
 	map(0xd840, 0xd87f).ram().share(m_reel_scroll[0]);
 	map(0xd880, 0xd8bf).ram().share(m_reel_scroll[1]);
 	map(0xd900, 0xd93f).ram().share(m_reel_scroll[2]);
-	map(0xdfc0, 0xdfff).ram().share(m_full_scroll);    // title/girls pos
+	map(0xdfc0, 0xdfff).ram().share(m_full_scroll);    // title & girls pos/scroll
 
 	map(0xe000, 0xe7ff).ram().w(FUNC(unkch_state::fg_vidram_w)).share(m_fg_vidram);
 	map(0xe800, 0xefff).ram().w(FUNC(unkch_state::fg_atrram_w)).share(m_fg_atrram);
@@ -5798,7 +5803,8 @@ void unkch_state::unkchx_map(address_map &map)
 	map(0xd840, 0xd87f).ram().share(m_reel_scroll[0]);
 	map(0xd880, 0xd8bf).ram().share(m_reel_scroll[1]);
 	map(0xd900, 0xd93f).ram().share(m_reel_scroll[2]);
-	map(0xdfc0, 0xdfff).ram();
+//	map(0xdfc0, 0xdfff).ram();
+	map(0xdfc0, 0xdfff).ram().share(m_full_scroll);    // title & girls pos/scroll
 
 	map(0xe000, 0xe7ff).ram().w(FUNC(unkch_state::fg_vidram_w)).share(m_fg_vidram);
 	map(0xe800, 0xefff).ram().w(FUNC(unkch_state::fg_atrram_w)).share(m_fg_atrram);
