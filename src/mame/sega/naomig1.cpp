@@ -127,35 +127,35 @@ void naomi_g1_device::sb_gdst_w(offs_t offset, uint32_t data, uint32_t mem_mask)
 		// Virtua Tennis loads its attract mode data in 0x66666-byte pieces.
 		uint32_t adr = gdstar & ~uint32_t(31);
 
-		// Deunan says round up to 32, doc says complete with zeroes.
-		// Virtua Tennis requires one of the two to boot
+		// Deunan says round up to 32, doc says complete with zeroes.  Either way, low bits are ignored.
+		// Virtua Tennis requires one of the two to boot.
 		// We'll go with DK for now.
-		//
-		// In any case, low bit is ignored
-		uint32_t len = (gdlen + 31) & ~uint32_t(31);
+		// Manual says zero GDLEN means 32MiB.
+		const uint32_t len = gdlen ? ((gdlen + 31) & ~uint32_t(31)) : (uint32_t(32) * 1024 * 1024);
 
+		uint32_t remaining = len;
 		bool to_mainram = true;
-		while(len) {
+		while(remaining) {
 			uint8_t *base;
-			uint32_t limit = len;
+			uint32_t limit = remaining;
 			dma_get_position(base, limit, to_mainram);
-
 			if(!limit)
 				break;
-			uint32_t tlen = limit > len ? len : limit;
+
+			const uint32_t tlen = std::min(limit, remaining);
 			dma(base, adr, tlen, to_mainram);
 			adr += tlen;
-			len -= tlen;
+			remaining -= tlen;
 			dma_advance(tlen);
 		}
 
-		while(len && to_mainram) {
+		while(remaining && to_mainram) {
 			unsigned char zero[32];
 			memset(zero, 0, sizeof(zero));
-			uint32_t tlen = len > 32 ? 32 : len;
+			const uint32_t tlen = std::min<uint32_t>(remaining, 32);
 			dma(zero, adr, tlen, to_mainram);
 			adr += tlen;
-			len -= tlen;
+			remaining -= tlen;
 		}
 
 		// The data comes from the board's ROM/RAM over the G1 bus, not from a disc.
@@ -163,7 +163,7 @@ void naomi_g1_device::sb_gdst_w(offs_t offset, uint32_t data, uint32_t mem_mask)
 		// transfer is documented at 14.4 MB/s, and Flycast uses 20 MB/s for cartridge
 		// DMA (7 MB/s for Atomiswave).  Use 20 MB/s, i.e. 50 ns per byte.
 		// TODO: make DMA to be single step
-		timer->adjust(attotime::from_nsec(uint64_t(gdlen) * 50));
+		timer->adjust(attotime::from_nsec(uint64_t(len) * 50));
 	}
 }
 

@@ -194,14 +194,14 @@ void mpc2000_state::machine_start()
 void mpc2000_state::mpc2000_map(address_map &map)
 {
 	map(0x00'0000, 0x07'ffff).ram(); // RAM is 2x HM514260 (256K x 16 bit) for a total of 1MiB
-	map(0x08'0000, 0x0f'ffff).rom().region("maincpu", 0).mirror(0x70'0000);
+	map(0x08'0000, 0x0f'ffff).mirror(0x70'0000).rom().region("maincpu", 0);
 	map(0x18'0000, 0x1f'ffff).ram();
 }
 
 void mpc2000_state::mpc2000xl_map(address_map &map)
 {
 	map(0x00'0000, 0x07'ffff).ram(); // RAM is 2x HM5118160 (1M x 16 bit) for a total of 4MiB
-	map(0x08'0000, 0x0f'ffff).rom().region("maincpu", 0).mirror(0x70'0000);
+	map(0x08'0000, 0x0f'ffff).mirror(0x70'0000).rom().region("maincpu", 0);
 	map(0x10'0000, 0x17'ffff).ram();
 	map(0x20'0000, 0x27'ffff).ram();
 	map(0x30'0000, 0x37'ffff).ram();
@@ -231,36 +231,36 @@ E0 = IDECS1N
 */
 void mpc2000_state::mpc2000xl_io_map(address_map &map)
 {
-	map(0x0000, 0x001f).m("spc", FUNC(mb89352_device::map)).umask16(0x00ff);
-	map(0x0020, 0x0023).m(m_fdc, FUNC(upd72069_device::map)).umask16(0x00ff);
-	map(0x0060, 0x0063).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<0>)).umask16(0x00ff);
+	map(0x0000, 0x001f).umask16(0x00ff).m("spc", FUNC(mb89352_device::map));
+	map(0x0020, 0x0023).umask16(0x00ff).m(m_fdc, FUNC(upd72069_device::map));
+	map(0x0060, 0x0063).umask16(0x00ff).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<0>));
 	map(0x0080, 0x008f).m(m_dsp, FUNC(l7a1045_sound_device::map));
 	map(0x00a0, 0x00a3).nopw(); // silence effects writes
-	map(0x00c0, 0x00c0).rw(FUNC(mpc2000_state::wadcsn_r), FUNC(mpc2000_state::wadcn_w)).umask16(0x00ff);
+	map(0x00c0, 0x00c0).umask16(0x00ff).rw(FUNC(mpc2000_state::wadcsn_r), FUNC(mpc2000_state::wadcn_w));
 	map(0x00e0, 0x00ff).rw(m_ata, FUNC(ata_interface_device::cs1_r), FUNC(ata_interface_device::cs1_w));
 
-	map(0x0100, 0x0103).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<1>)).umask16(0x00ff);
-	map(0x0140, 0x015f).w("loledlatch", FUNC(hc259_device::write_a3)).umask16(0x00ff);
-	map(0x0160, 0x017f).w("hiledlatch", FUNC(hc259_device::write_a3)).umask16(0x00ff);
-	map(0x0180, 0x0187).m(m_sio, FUNC(mb89371_device::map<0>)).umask16(0x00ff);
-	map(0x01a0, 0x01a7).m(m_sio, FUNC(mb89371_device::map<1>)).umask16(0x00ff);
+	map(0x0100, 0x0103).umask16(0x00ff).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<1>));
+	map(0x0140, 0x015f).umask16(0x00ff).w("loledlatch", FUNC(hc259_device::write_a3));
+	map(0x0160, 0x017f).umask16(0x00ff).w("hiledlatch", FUNC(hc259_device::write_a3));
+	map(0x0180, 0x0187).umask16(0x00ff).m(m_sio, FUNC(mb89371_device::map<0>));
+	map(0x01a0, 0x01a7).umask16(0x00ff).m(m_sio, FUNC(mb89371_device::map<1>));
 	map(0x01e0, 0x01ff).rw(m_ata, FUNC(ata_interface_device::cs0_r), FUNC(ata_interface_device::cs0_w));
 }
 
 void mpc2000_state::mpc2000_io_map(address_map &map)
 {
-	map(0x0000, 0x001f).m("spc", FUNC(mb89352_device::map)).umask16(0x00ff);
-	map(0x0020, 0x0023).m(m_fdc, FUNC(upd72069_device::map)).umask16(0x00ff);
-	map(0x0060, 0x0063).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<0>)).umask16(0x00ff);
+	map(0x0000, 0x001f).umask16(0x00ff).m("spc", FUNC(mb89352_device::map));
+	map(0x0020, 0x0023).umask16(0x00ff).m(m_fdc, FUNC(upd72069_device::map));
+	map(0x0060, 0x0063).umask16(0x00ff).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<0>));
 	map(0x0080, 0x008f).m(m_dsp, FUNC(l7a1045_sound_device::map));
 	map(0x00a0, 0x00a3).nopw(); // silence effects writes
-	map(0x00c0, 0x00c0).rw(FUNC(mpc2000_state::wadcsn_r), FUNC(mpc2000_state::wadcn_w)).umask16(0x00ff);
+	map(0x00c0, 0x00c0).umask16(0x00ff).rw(FUNC(mpc2000_state::wadcsn_r), FUNC(mpc2000_state::wadcn_w));
 
-	map(0x0100, 0x0103).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<1>)).umask16(0x00ff);
-	map(0x0140, 0x015f).w("loledlatch", FUNC(hc259_device::write_a3)).umask16(0x00ff);
-	map(0x0160, 0x017f).w("hiledlatch", FUNC(hc259_device::write_a3)).umask16(0x00ff);
-	map(0x0180, 0x0187).m(m_sio, FUNC(mb89371_device::map<0>)).umask16(0x00ff);
-	map(0x01a0, 0x01a7).m(m_sio, FUNC(mb89371_device::map<1>)).umask16(0x00ff);
+	map(0x0100, 0x0103).umask16(0x00ff).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<1>));
+	map(0x0140, 0x015f).umask16(0x00ff).w("loledlatch", FUNC(hc259_device::write_a3));
+	map(0x0160, 0x017f).umask16(0x00ff).w("hiledlatch", FUNC(hc259_device::write_a3));
+	map(0x0180, 0x0187).umask16(0x00ff).m(m_sio, FUNC(mb89371_device::map<0>));
+	map(0x01a0, 0x01a7).umask16(0x00ff).m(m_sio, FUNC(mb89371_device::map<1>));
 }
 
 uint16_t mpc2000_state::dma_mem16r_cb(offs_t offset)
