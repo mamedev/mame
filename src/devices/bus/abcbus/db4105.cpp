@@ -90,6 +90,8 @@ INPUT_PORTS_START( databoard_4105 )
 	PORT_DIPSETTING(    0x04, "4" )
 	PORT_DIPSETTING(    0x08, "6" )
 	PORT_DIPSETTING(    0x0c, "8" )
+	// drive types from the 4105-10C manual, where 0x10, 0x20 and 0x60 are reserved
+	// the ABC 1600 service manual lists the 4105-00 types, but does not name the card revision
 	PORT_DIPNAME( 0x70, 0x30, "Drive Type" ) PORT_DIPLOCATION("1E:4,3,2")
 	PORT_DIPSETTING(    0x00, "Seagate ST5xx" )
 	PORT_DIPSETTING(    0x30, "Seagate ST4xx" )
