@@ -2831,6 +2831,8 @@ bool m68000_musashi_device::is_010_loopable(u16 op)
     auto is_mem_ind = [](u16 m) { return m == 2 || m == 3 || m == 4; };
     // Helper: register or single-word memory indirect: Dn, An, (An), (An)+, -(An)
     auto is_reg_or_mem = [](u16 m) { return m <= 4; };
+    // Helper: register or single-word memory indirect (exclude An): Dn, (An), (An)+, -(An)
+    auto is_dreg_or_mem = [](u16 m) { return m <= 4 && m != 1; };
     // Helper: alterable memory indirect (excludes An): Dn, (An), (An)+, -(An), d(An), d(An,ix)
     auto is_data_alt = [](u16 m) { return m == 0 || m == 2 || m == 3 || m == 4 || m == 5 || m == 6; };
 
@@ -2851,8 +2853,8 @@ bool m68000_musashi_device::is_010_loopable(u16 op)
             // MOVEA.W / MOVEA.L (dst_mode == 1)
             if (dst_mode == 1)
                 return (hi4 != 0x1) && is_reg_or_mem(ea_mode);
-            // Standard MOVE: src can be Dn/An/(An)/(An)+/-(An), dst can be (An)/(An)+/-(An)
-            return is_reg_or_mem(ea_mode) && is_data_alt(dst_mode) && is_mem_ind(dst_mode);
+            // Standard MOVE: src can be Dn/(An)/(An)+/-(An), dst can be (An)/(An)+/-(An)
+            return is_dreg_or_mem(ea_mode) && is_data_alt(dst_mode) && is_mem_ind(dst_mode);
         }
 
         case 0x4: // CLR, NEG, NEGX, NOT, TST, NBCD, SWAP, EXT
