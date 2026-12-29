@@ -692,7 +692,6 @@ INPUT_CHANGED_MEMBER( abc1600_state::reset )
 		machine_reset();
 		m_spec_contr_reg->reset();
 		m_mac->reset();
-		m_fpu->reset();
 		m_mover->reset();
 		cpu_reset_w(1);
 		m_maincpu->pulse_input_line(INPUT_LINE_RESET, attotime::zero);
@@ -1023,7 +1022,8 @@ void abc1600_state::nmi_w(int state)
 
 
 //-------------------------------------------------
-//  cpu_reset_w - CPU RESET instruction
+//  cpu_reset_w - RST line, from the CPU RESET
+//  instruction or the reset button
 //-------------------------------------------------
 
 void abc1600_state::cpu_reset_w(int state)
@@ -1033,6 +1033,7 @@ void abc1600_state::cpu_reset_w(int state)
 		LOG("%s RST\n", machine().describe_context());
 
 		// RST only: the DMA controllers have no reset input, the floppy and task registers are cleared by HRST
+		m_fpu->reset();
 		m_dart->reset();
 		m_scc->reset();
 		m_cio->reset();
@@ -1113,17 +1114,17 @@ void abc1600_state::abc1600(machine_config &config)
 	ABC1600_FPU_SLOT(config, m_fpu, XTAL(64'000'000)/8, abc1600_fpu_cards, nullptr);
 
 	// video hardware
-	abc1600_mover_device &mover(ABC1600_MOVER(config, ABC1600_MOVER_TAG, XTAL(64'000'000)));
-	mover.amm_callback().set(m_cio, FUNC(z8536_device::pb4_w));
+	ABC1600_MOVER(config, m_mover, XTAL(64'000'000));
+	m_mover->amm_callback().set(m_cio, FUNC(z8536_device::pb4_w));
 
-	ls259_device &spec_contr_reg(LS259(config, m_spec_contr_reg));
-	spec_contr_reg.q_out_cb<0>().set(FUNC(abc1600_state::cs7_w));
-	spec_contr_reg.q_out_cb<2>().set(FUNC(abc1600_state::btce_w));
-	spec_contr_reg.q_out_cb<3>().set(FUNC(abc1600_state::atce_w));
-	spec_contr_reg.q_out_cb<4>().set(m_mac, FUNC(abc1600_mmu_device::partst_w));
-	spec_contr_reg.q_out_cb<5>().set(FUNC(abc1600_state::dmadis_w));
-	spec_contr_reg.q_out_cb<6>().set(FUNC(abc1600_state::sysscc_w));
-	spec_contr_reg.q_out_cb<7>().set(FUNC(abc1600_state::sysfs_w));
+	LS259(config, m_spec_contr_reg);
+	m_spec_contr_reg->q_out_cb<0>().set(FUNC(abc1600_state::cs7_w));
+	m_spec_contr_reg->q_out_cb<2>().set(FUNC(abc1600_state::btce_w));
+	m_spec_contr_reg->q_out_cb<3>().set(FUNC(abc1600_state::atce_w));
+	m_spec_contr_reg->q_out_cb<4>().set(m_mac, FUNC(abc1600_mmu_device::partst_w));
+	m_spec_contr_reg->q_out_cb<5>().set(FUNC(abc1600_state::dmadis_w));
+	m_spec_contr_reg->q_out_cb<6>().set(FUNC(abc1600_state::sysscc_w));
+	m_spec_contr_reg->q_out_cb<7>().set(FUNC(abc1600_state::sysfs_w));
 
 	Z80DMA(config, m_dma0, XTAL(64'000'000)/16);
 	m_dma0->out_busreq_callback().set(FUNC(abc1600_state::dbrq0_w));

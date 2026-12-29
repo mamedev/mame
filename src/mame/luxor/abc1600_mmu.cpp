@@ -201,7 +201,7 @@ void abc1600_mmu_device::mmu::reset()
 	m_task = 0;
 
 	// the CPU cycle counter restarts from zero, keep the bus timing in step with the video sequencer
-	m_cycle_base = m_maincpu->machine().time().as_ticks(m_maincpu->clock());
+	m_cycle_base = m_maincpu->local_time().as_ticks(m_maincpu->clock());
 	m_bus_end = 0;
 	m_refresh = 0;
 	m_rack_ready = 0;
@@ -487,7 +487,7 @@ uint8_t abc1600_mmu_device::cause_r()
 
 	*/
 
-	uint8_t data = m_rstbut | m_mmu->m_cause;
+	uint8_t const data = m_rstbut | m_mmu->m_cause;
 
 	if (!machine().side_effects_disabled())
 	{
