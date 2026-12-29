@@ -417,7 +417,6 @@ u8 matrox_vga_device::pll_data_r(offs_t offset)
 
 void matrox_vga_device::pll_data_w(offs_t offset, u8 data)
 {
-	assert(offset < 3);
 	const std::string source_pll[] = { "Pixel", "MCLK", "Loop" };
 	const std::string value_pll[] = { "N-value", "M-value", "P-value", "<Status?>" };
 
@@ -425,9 +424,15 @@ void matrox_vga_device::pll_data_w(offs_t offset, u8 data)
 
 	logerror("PLL %s %s %02x W\n", source_pll[offset], value_pll[par], data);
 	// status is read-only
+	// TODO: does it rollback PAR increment back to zero when writing or not?
 	if (par == 3)
 		return;
 	m_pll_data[(offset << 2) | par] = data;
+	// auto-increment PAR, confined to source selection
+	const u8 inc_par = 1 << (offset * 2);
+	const u8 inc_mask = inc_par * 3;
+	const u8 fix_mask = inc_mask ^ 0xff;
+	m_pll_par = ((m_pll_par + inc_par) & inc_mask) | (m_pll_par & fix_mask);
 }
 
 void matrox_vga_device::ramdac_indexed_map(address_map &map)
@@ -663,6 +668,7 @@ void matrox_vga_device::mem_w(offs_t offset, uint8_t data)
 
 void matrox_vga_device::recompute_params()
 {
+	// PLLSEL
 	u8 xtal_select = (vga.miscellaneous_output & 0x0c) >> 2;
 	int xtal;
 
@@ -670,12 +676,27 @@ void matrox_vga_device::recompute_params()
 	{
 		case 0: xtal = XTAL(25'174'800).value(); break;
 		case 1: xtal = XTAL(28'636'363).value(); break;
-		// TODO: stub, derives from RAMDAC PLLs
-		// MGA2064W can go up to 220 MHz from a base of 14'318'181
 		case 2:
 		default:
-			xtal = XTAL(50'000'000).value();
+		{
+			// page 2-8 of TVP3026
+			// constraints (of base values?):
+			// 40 <= N <= 62
+			// 1 <= M <= 62
+			// 0 <= P <= 3
+			// Operating settings (i.e. goes in test mode otherwise)
+			// N & 0xc0 == 0xc0
+			// M & 0xc0 == 0x00
+			// P & 0x30 == 0x30
+			// TODO: remaining P settings (PLLEN [7], PCLKEN [6], LFORCE [3], PFORCE [2])
+			const float n = (float)(65 - (m_pll_data[0] & 0x3f));
+			const float m = (float)(65 - (m_pll_data[1] & 0x3f));
+			const float px = (float)(1 << (m_pll_data[2] & 3));
+			// TODO: make the ref value a configurable setter for later cards
+			const float vco = 8.0f * (float)XTAL(14'318'181).value() * (m / n);
+			xtal = (int)(vco / px);
 			break;
+		}
 	}
 
 	recompute_params_clock(1, xtal);
