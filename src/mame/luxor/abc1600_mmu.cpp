@@ -86,6 +86,7 @@ abc1600_mmu_device::abc1600_mmu_device(machine_config const &mconfig, char const
 	m_pack_cb(*this),
 	m_read_tren(*this, 0xff),
 	m_write_tren(*this),
+	m_write_nmi(*this),
 	m_maincpu(*this, finder_base::DUMMY_TAG),
 	m_boot_config("boot", ENDIANNESS_BIG, 8, 17, 0, address_map_constructor(FUNC(abc1600_mmu_device::boot_map), this)),
 	m_program_config("program", ENDIANNESS_BIG, 8, 21),
@@ -97,12 +98,15 @@ abc1600_mmu_device::abc1600_mmu_device(machine_config const &mconfig, char const
 	m_page_ram(*this, "page_ram", 0x400*2, ENDIANNESS_LITTLE),
 	m_rstbut(false),
 	m_partst(false),
+	m_parity_error(false),
+	m_parity_used(false),
 	m_sysfs(false),
 	m_sysscc(false)
 {
 }
 
-abc1600_mmu_device::mmu::mmu(m68008_device *maincpu, pack_delegate &pack, address_space &boot, address_space &program, address_space &cpu_space, address_space &mac_space, u8 *segment_ram, u16 *page_ram) :
+abc1600_mmu_device::mmu::mmu(abc1600_mmu_device &host, m68008_device *maincpu, pack_delegate &pack, address_space &boot, address_space &program, address_space &cpu_space, address_space &mac_space, u8 *segment_ram, u16 *page_ram) :
+	m_host(host),
 	m_maincpu(maincpu),
 	m_pack(pack),
 	m_segment_ram(segment_ram),
@@ -134,7 +138,7 @@ void abc1600_mmu_device::device_resolve_objects()
 
 void abc1600_mmu_device::device_start()
 {
-	m_mmu = std::make_unique<mmu>(m_maincpu.target(), m_pack_cb, space(AS_BOOT), space(AS_PROGRAM), space(m68000_base_device::AS_CPU_SPACE), space(AS_MAC), m_segment_ram.target(), m_page_ram.target());
+	m_mmu = std::make_unique<mmu>(*this, m_maincpu.target(), m_pack_cb, space(AS_BOOT), space(AS_PROGRAM), space(m68000_base_device::AS_CPU_SPACE), space(AS_MAC), m_segment_ram.target(), m_page_ram.target());
 	m_maincpu->set_current_mmu8(m_mmu.get());
 
 	for (auto & s : m_segment_ram)
@@ -143,6 +147,8 @@ void abc1600_mmu_device::device_start()
 	for (auto & s : m_page_ram)
 		s = 0xffff;
 
+	m_parity = make_unique_clear<u8[]>(RAM_SIZE / 8);
+
 	state_add(0, "TASK", m_mmu->m_task).formatstr("%2u");
 	state_add(1, "BOOTE", m_mmu->m_boote).formatstr("%1u");
 	state_add(2, "MAGIC", m_mmu->m_magic).formatstr("%1u");
@@ -150,6 +156,9 @@ void abc1600_mmu_device::device_start()
 	// state saving
 	save_item(NAME(m_rstbut));
 	save_item(NAME(m_partst));
+	save_item(NAME(m_parity_error));
+	save_item(NAME(m_parity_used));
+	save_pointer(NAME(m_parity), RAM_SIZE / 8);
 	save_item(NAME(m_sysfs));
 	save_item(NAME(m_sysscc));
 	save_item(NAME(m_dmamap));
@@ -167,6 +176,12 @@ void abc1600_mmu_device::device_start()
 void abc1600_mmu_device::device_reset()
 {
 	m_mmu->reset();
+
+	m_parity_error = false;
+
+	// the CAUSE register is cleared by PON, not by the reset button
+	if (!m_rstbut)
+		m_mmu->m_cause = 0;
 }
 
 device_memory_interface::space_config_vector abc1600_mmu_device::memory_space_config() const
@@ -184,7 +199,6 @@ void abc1600_mmu_device::mmu::reset()
 	m_boote = 0;
 	m_magic = 0;
 	m_task = 0;
-	m_cause = 0;
 
 	// the CPU cycle counter restarts from zero, keep the bus timing in step with the video sequencer
 	m_cycle_base = m_maincpu->machine().time().as_ticks(m_maincpu->clock());
@@ -352,6 +366,9 @@ u8 abc1600_mmu_device::mmu::mmu_read(offs_t logical, int intention)
 
 	bus_cycle(physical_target(physical), false);
 
+	if (m_host.m_parity_used)
+		m_host.parity_r(physical, false);
+
 	return m_program.read_interruptible(physical);
 }
 
@@ -372,6 +389,9 @@ void abc1600_mmu_device::mmu::mmu_write(offs_t logical, u8 data)
 	}
 
 	bus_cycle(physical_target(physical), true);
+
+	if (m_host.m_partst || m_host.m_parity_used)
+		m_host.parity_w(physical);
 
 	m_program.write_interruptible(physical, data);
 }
@@ -409,6 +429,47 @@ void abc1600_mmu_device::mmu::set_super(bool super)
 	m_super = super;
 }
 
+void abc1600_mmu_device::partst_w(int state)
+{
+	m_partst = state;
+
+	// CAUSE register (14E) is held clear
+	if (m_partst)
+		m_mmu->m_cause = 0;
+}
+
+void abc1600_mmu_device::parity_w(offs_t physical)
+{
+	if (physical >= RAM_SIZE)
+		return;
+
+	// PARTST is the ninth input of the parity generator (19D)
+	// RAM which has not been written since power-on is assumed to have correct parity
+	if (m_partst)
+	{
+		m_parity[physical >> 3] |= 1 << (physical & 7);
+		m_parity_used = true;
+	}
+	else
+	{
+		m_parity[physical >> 3] &= ~(1 << (physical & 7));
+	}
+}
+
+void abc1600_mmu_device::parity_r(offs_t physical, bool dma)
+{
+	if (physical >= RAM_SIZE || m_partst || m_parity_error || !BIT(m_parity[physical >> 3], physical & 7))
+		return;
+
+	// 18B/2 is set until the NMI is acknowledged
+	m_parity_error = true;
+	m_mmu->m_cause = ((physical >> 16) << 3) | (dma ? 0 : 0x04) | 0x02;
+
+	LOG("%s parity error at %06x\n", machine().describe_context(), physical);
+
+	m_write_nmi(ASSERT_LINE);
+}
+
 uint8_t abc1600_mmu_device::cause_r()
 {
 	/*
@@ -416,8 +477,8 @@ uint8_t abc1600_mmu_device::cause_r()
 	    bit     description
 
 	    0       RSTBUT
-	    1       1
-	    2       DMAOK
+	    1       parity error
+	    2       DMAOK*
 	    3       X16
 	    4       X17
 	    5       X18
@@ -426,8 +487,7 @@ uint8_t abc1600_mmu_device::cause_r()
 
 	*/
 
-	// TODO: DMAOK and X16-X20 are latched by a RAM parity error (NMI, inhibited by PARTST), which is not emulated
-	uint8_t data = m_rstbut | 0x02 | m_mmu->m_cause;
+	uint8_t data = m_rstbut | m_mmu->m_cause;
 
 	if (!machine().side_effects_disabled())
 	{
@@ -659,6 +719,9 @@ uint8_t abc1600_mmu_device::dma_mreq_r(int index, int dmamap, offs_t logical)
 
 	if (rw)
 	{
+		if (m_parity_used)
+			parity_r(physical, true);
+
 		data = space(AS_PROGRAM).read_byte(physical);
 
 		m_write_tren[index](data);
@@ -669,6 +732,9 @@ uint8_t abc1600_mmu_device::dma_mreq_r(int index, int dmamap, offs_t logical)
 	else
 	{
 		data = m_read_tren[index](data);
+
+		if (m_partst || m_parity_used)
+			parity_w(physical);
 
 		space(AS_PROGRAM).write_byte(physical, data);
 	}
@@ -687,6 +753,9 @@ void abc1600_mmu_device::dma_mreq_w(int index, int dmamap, offs_t logical, uint8
 
 	if (!rw)
 	{
+		if (m_partst || m_parity_used)
+			parity_w(physical);
+
 		space(AS_PROGRAM).write_byte(physical, data);
 	}
 }

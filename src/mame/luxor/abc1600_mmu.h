@@ -29,7 +29,10 @@ public:
 	template <int N> auto in_tren_cb() { return m_read_tren[N].bind(); }
 	template <int N> auto out_tren_cb() { return m_write_tren[N].bind(); }
 
-	void partst_w(int state) { m_partst = state; }
+	auto nmi_cb() { return m_write_nmi.bind(); }
+
+	void partst_w(int state);
+	void nmiack_w() { m_parity_error = false; }
 	void rstbut_w(int state) { m_rstbut = state; }
 	void sysfs_w(int state) { m_sysfs = state; }
 	void sysscc_w(int state) { m_sysscc = state; }
@@ -70,6 +73,8 @@ private:
 		AS_MAC = 8
 	};
 
+	static constexpr offs_t RAM_SIZE = 0x100000;
+
 	enum {
 		DMAMAP_R2_LO = 0,
 		DMAMAP_R2_HI,
@@ -84,7 +89,7 @@ private:
 		friend class abc1600_mmu_device;
 
 	public:
-		mmu(m68008_device *maincpu, pack_delegate &pack, address_space &boot, address_space &program, address_space &cpu_space, address_space &mac_space, u8 *segment_ram, u16 *page_ram);
+		mmu(abc1600_mmu_device &host, m68008_device *maincpu, pack_delegate &pack, address_space &boot, address_space &program, address_space &cpu_space, address_space &mac_space, u8 *segment_ram, u16 *page_ram);
 		virtual ~mmu() = default;
 
 		virtual u8 read_program(offs_t addr) override;
@@ -98,6 +103,7 @@ private:
 	private:
 		enum class bus_target : u8 { OTHER, RAM, VIDEO, IO, INTACK };
 
+		abc1600_mmu_device &m_host;
 		m68008_device *m_maincpu;
 		pack_delegate &m_pack;
 		u8 *m_segment_ram;
@@ -136,6 +142,7 @@ private:
 	pack_delegate m_pack_cb;
 	devcb_read8::array<3> m_read_tren;
 	devcb_write8::array<3> m_write_tren;
+	devcb_write_line m_write_nmi;
 
 	required_device<m68008_device> m_maincpu;
 	std::unique_ptr<mmu> m_mmu;
@@ -168,6 +175,14 @@ private:
 
 	bool m_rstbut;
 	bool m_partst;
+
+	// RAM parity
+	void parity_w(offs_t physical);
+	void parity_r(offs_t physical, bool dma);
+
+	bool m_parity_error;                // 18B/2
+	bool m_parity_used;                 // some bytes have been written with wrong parity
+	std::unique_ptr<u8[]> m_parity;     // bytes with wrong parity, one bit each
 	bool m_sysfs;
 	bool m_sysscc;
 

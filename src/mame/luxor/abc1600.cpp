@@ -668,7 +668,7 @@ void abc1600_state::cpu_space_map(address_map &map)
 	map(0xffff0, 0xfffff).m(m_maincpu, FUNC(m68008_device::autovectors_map));
 	map(0xffff5, 0xffff5).lr8(NAME([this]() -> u8 { return m_cio->intack_r(); }));
 	map(0xffffb, 0xffffb).lr8(NAME([this]() -> u8 { return scc_irq_ack_r(); }));
-	map(0xfffff, 0xfffff).lr8(NAME([this]() -> u8 { m_maincpu->set_input_line(M68K_IRQ_7, CLEAR_LINE); return m68008_device::autovector(7); }));
+	map(0xfffff, 0xfffff).lr8(NAME([this]() -> u8 { m_maincpu->set_input_line(M68K_IRQ_7, CLEAR_LINE); m_mac->nmiack_w(); return m68008_device::autovector(7); }));
 }
 
 
@@ -683,6 +683,9 @@ void abc1600_state::cpu_space_map(address_map &map)
 
 INPUT_CHANGED_MEMBER( abc1600_state::reset )
 {
+	// the CAUSE register is not cleared when the button is held down
+	m_mac->rstbut_w(newval);
+
 	if (!oldval && newval)
 	{
 		// the button activates HRST and RST, which do not reach the DMA controllers
@@ -694,8 +697,6 @@ INPUT_CHANGED_MEMBER( abc1600_state::reset )
 		cpu_reset_w(1);
 		m_maincpu->pulse_input_line(INPUT_LINE_RESET, attotime::zero);
 	}
-
-	m_mac->rstbut_w(newval);
 }
 
 
@@ -1100,6 +1101,7 @@ void abc1600_state::abc1600(machine_config &config)
 	m_mac->set_addrmap(m68000_base_device::AS_CPU_SPACE, &abc1600_state::cpu_space_map);
 	m_mac->set_cpu(m_maincpu);
 	m_mac->set_fpu(m_fpu);
+	m_mac->nmi_cb().set(FUNC(abc1600_state::nmi_w));
 	m_mac->set_pack_callback(ABC1600_MOVER_TAG, FUNC(abc1600_mover_device::cpu_pack_tick));
 	m_mac->in_tren_cb<0>().set(FUNC(abc1600_state::read_tren0));
 	m_mac->out_tren_cb<0>().set(FUNC(abc1600_state::write_tren0));
