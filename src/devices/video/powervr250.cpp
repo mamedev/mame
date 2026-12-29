@@ -1386,6 +1386,23 @@ inline u32 blend(u32 source, u32 dest, u32 source_instruction, u32 dest_instruct
 	return result;
 }
 
+// a ternary raster operation as in Windows GDI: bit (pattern << 2 | source << 1 | dest) of the code is the result for
+// those three input bits, so all 256 codes need no table (cc copies the source, f0 the pattern, aa leaves the dest)
+inline u32 ternary_rop(u8 rop, u32 pattern, u32 source, u32 dest)
+{
+	switch (rop)
+	{
+	case 0xcc: return source;
+	case 0xf0: return pattern;
+	case 0xaa: return dest;
+	}
+	u32 result = 0;
+	for (int i = 0; i < 8; i++)
+		if (BIT(rop, i))
+			result |= (BIT(i, 2) ? pattern : ~pattern) & (BIT(i, 1) ? source : ~source) & (BIT(i, 0) ? dest : ~dest);
+	return result;
+}
+
 } // anonymous namespace
 
 
@@ -2675,6 +2692,11 @@ void powervr250_device::draw_2d()
 	// FIXME: what bit 16 of a pitch means is not known
 	const u32 dest_pitch = m_2d.dest_pitch & 0xffff, pitch_a = m_2d.pitch_a & 0xffff, pitch_b = m_2d.pitch_b & 0xffff;
 	const u32 operation = m_2d.operation;
+	// the low byte of the control is a ternary raster operation; the MK6 code sets cc (copy the source) for its copies and
+	// ee (source or dest) for its blends
+	// FIXME: the pattern is taken to be the fill colour, as a solid pattern; none of the codes the MK6 sets reads it
+	const u8 rop = m_2d.control & 0xff;
+	const u32 pattern = m_2d.fill_color;
 	switch (operation >> 28)
 	{
 	case 2:
@@ -2688,7 +2710,8 @@ void powervr250_device::draw_2d()
 			{
 				const u32 s = (from + i) & mask, d = (to + i) & mask;
 				const u32 shift = (d & 3) * 8;
-				m_vram[d >> 2] = (m_vram[d >> 2] & ~(0xffU << shift)) | (BIT(m_vram[s >> 2], (s & 3) * 8, 8) << shift);
+				const u32 result = ternary_rop(rop, BIT(pattern, shift, 8), BIT(m_vram[s >> 2], (s & 3) * 8, 8), BIT(m_vram[d >> 2], shift, 8));
+				m_vram[d >> 2] = (m_vram[d >> 2] & ~(0xffU << shift)) | ((result & 0xff) << shift);
 			}
 			written(to & mask, width);
 		}
@@ -2696,6 +2719,7 @@ void powervr250_device::draw_2d()
 
 	case 1:
 		// source B over source A with the alpha of source B, in pixels of 32 bits; source A is at the destination position
+		// the raster operation is not used: the MK6 code sets ee for these, and source or dest would not be a blend
 		// FIXME: the rounding of the blend is not known
 		for (u32 line = 0; line < lines; line++)
 		{
@@ -2763,7 +2787,10 @@ void powervr250_device::draw_2d()
 				const u32 from = m_2d.src_b + (sy + line) * pitch_b + sx * 4;
 				settle(to & mask, words * 8);
 				for (u32 i = 0; i < words * 2; i++)
-					m_vram[((to + i * 4) & mask) >> 2] = m_vram[((from + i * 4) & mask) >> 2];
+				{
+					u32 &d = m_vram[((to + i * 4) & mask) >> 2];
+					d = ternary_rop(rop, pattern, m_vram[((from + i * 4) & mask) >> 2], d);
+				}
 				written(to & mask, words * 8);
 			}
 			break;
