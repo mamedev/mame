@@ -422,20 +422,16 @@ int powervr2_device::uv_clamp(float uv, int size)
 	return (iuv > 0) ? (iuv < size) ? iuv : (size - 1) : 0;
 }
 
-uint32_t powervr2_device::tex_r_yuv_n(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_yuv_n(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int addrp = t->address + (t->stride*yt + (xt & ~1))*2;
 	uint16_t c1 = *(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp));
 	uint16_t c2 = *(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp+2));
 	return cv_yuv(c1, c2, xt);
 }
 
-uint32_t powervr2_device::tex_r_yuv_tw(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_yuv_tw(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int addrp = t->address + (dilated1[t->cd][xt & ~1] + dilated0[t->cd][yt]) * 2;
 	uint16_t c1 = *(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp));
 	uint16_t c2 = *(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp+4));
@@ -443,10 +439,8 @@ uint32_t powervr2_device::tex_r_yuv_tw(texinfo *t, float x, float y)
 }
 
 #if 0
-uint32_t powervr2_device::tex_r_yuv_vq(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_yuv_vq(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int idx = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(t->address + dilated1[t->cd][xt >> 1] + dilated0[t->cd][yt >> 1])];
 	int addrp = t->vqbase + 8*idx + (dilated1[t->cd][xt & 1] + dilated0[t->cd][yt & 1])*2;
 	uint16_t c1 = *(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp));
@@ -455,231 +449,181 @@ uint32_t powervr2_device::tex_r_yuv_vq(texinfo *t, float x, float y)
 }
 #endif
 
-uint32_t powervr2_device::tex_r_1555_n(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_1555_n(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int addrp = t->address + (t->stride*yt + xt) * 2;
 	return cv_1555z(*(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp)));
 }
 
-uint32_t powervr2_device::tex_r_1555_tw(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_1555_tw(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int addrp = t->address + (dilated1[t->cd][xt] + dilated0[t->cd][yt]) * 2;
 	return cv_1555(*(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp)));
 }
 
-uint32_t powervr2_device::tex_r_1555_vq(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_1555_vq(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int idx = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(t->address + dilated1[t->cd][xt >> 1] + dilated0[t->cd][yt >> 1])];
 	int addrp = t->vqbase + 8*idx + (dilated1[t->cd][xt & 1] + dilated0[t->cd][yt & 1])*2;
 	return cv_1555(*(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp)));
 }
 
-uint32_t powervr2_device::tex_r_565_n(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_565_n(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int addrp = t->address + (t->stride*yt + xt) * 2;
 	return cv_565z(*(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp)));
 }
 
-uint32_t powervr2_device::tex_r_565_tw(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_565_tw(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int addrp = t->address + (dilated1[t->cd][xt] + dilated0[t->cd][yt]) * 2;
 	return cv_565(*(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp)));
 }
 
-uint32_t powervr2_device::tex_r_565_vq(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_565_vq(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int idx = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(t->address + dilated1[t->cd][xt >> 1] + dilated0[t->cd][yt >> 1])];
 	int addrp = t->vqbase + 8*idx + (dilated1[t->cd][xt & 1] + dilated0[t->cd][yt & 1])*2;
 	return cv_565(*(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp)));
 }
 
-uint32_t powervr2_device::tex_r_4444_n(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_4444_n(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int addrp = t->address + (t->stride*yt + xt) * 2;
 	return cv_4444z(*(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp)));
 }
 
-uint32_t powervr2_device::tex_r_4444_tw(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_4444_tw(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int addrp = t->address + (dilated1[t->cd][xt] + dilated0[t->cd][yt]) * 2;
 	return cv_4444(*(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp)));
 }
 
-uint32_t powervr2_device::tex_r_4444_vq(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_4444_vq(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int idx = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(t->address + dilated1[t->cd][xt >> 1] + dilated0[t->cd][yt >> 1])];
 	int addrp = t->vqbase + 8*idx + (dilated1[t->cd][xt & 1] + dilated0[t->cd][yt & 1])*2;
 	return cv_4444(*(uint16_t *)((reinterpret_cast<uint8_t *>(&dc_texture_ram[0])) + WORD_XOR_LE(addrp)));
 }
 
-uint32_t powervr2_device::tex_r_p4_1555_tw(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p4_1555_tw(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int off = dilated1[t->cd][xt] + dilated0[t->cd][yt];
 	int addrp = t->address + (off >> 1);
 	int c = ((reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)] >> ((off & 1) << 2)) & 0xf;
 	return cv_1555(m_render.palette[t->palbase + c]);
 }
 
-uint32_t powervr2_device::tex_r_p4_1555_vq(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p4_1555_vq(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int idx = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(t->address + dilated1[t->cd][xt >> 1] + dilated0[t->cd][yt >> 1])];
 	int addrp = t->vqbase + 8*idx + dilated1[t->cd][xt & 1] + dilated0[t->cd][yt & 3];
 	int c = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)] & 0xf;
 	return cv_1555(m_render.palette[t->palbase + c]);
 }
 
-uint32_t powervr2_device::tex_r_p4_565_tw(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p4_565_tw(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int off = dilated1[t->cd][xt] + dilated0[t->cd][yt];
 	int addrp = t->address + (off >> 1);
 	int c = ((reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)] >> ((off & 1) << 2)) & 0xf;
 	return cv_565(m_render.palette[t->palbase + c]);
 }
 
-uint32_t powervr2_device::tex_r_p4_565_vq(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p4_565_vq(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int idx = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(t->address + dilated1[t->cd][xt >> 1] + dilated0[t->cd][yt >> 1])];
 	int addrp = t->vqbase + 8*idx + dilated1[t->cd][xt & 1] + dilated0[t->cd][yt & 3];
 	int c = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)] & 0xf;
 	return cv_565(m_render.palette[t->palbase + c]);
 }
 
-uint32_t powervr2_device::tex_r_p4_4444_tw(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p4_4444_tw(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int off = dilated1[t->cd][xt] + dilated0[t->cd][yt];
 	int addrp = t->address + (off >> 1);
 	int c = ((reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)] >> ((off & 1) << 2)) & 0xf;
 	return cv_4444(m_render.palette[t->palbase + c]);
 }
 
-uint32_t powervr2_device::tex_r_p4_4444_vq(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p4_4444_vq(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int idx = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(t->address + dilated1[t->cd][xt >> 1] + dilated0[t->cd][yt >> 1])];
 	int addrp = t->vqbase + 8*idx + dilated1[t->cd][xt & 1] + dilated0[t->cd][yt & 3];
 	int c = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)] & 0xf;
 	return cv_4444(m_render.palette[t->palbase + c]);
 }
 
-uint32_t powervr2_device::tex_r_p4_8888_tw(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p4_8888_tw(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int off = dilated1[t->cd][xt] + dilated0[t->cd][yt];
 	int addrp = t->address + (off >> 1);
 	int c = ((reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)] >> ((off & 1) << 2)) & 0xf;
 	return m_render.palette[t->palbase + c];
 }
 
-uint32_t powervr2_device::tex_r_p4_8888_vq(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p4_8888_vq(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int idx = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(t->address + dilated1[t->cd][xt >> 1] + dilated0[t->cd][yt >> 1])];
 	int addrp = t->vqbase + 8*idx + dilated1[t->cd][xt & 1] + dilated0[t->cd][yt & 3];
 	int c = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)] & 0xf;
 	return m_render.palette[t->palbase + c];
 }
 
-uint32_t powervr2_device::tex_r_p8_1555_tw(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p8_1555_tw(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int addrp = t->address + dilated1[t->cd][xt] + dilated0[t->cd][yt];
 	int c = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)];
 	return cv_1555(m_render.palette[t->palbase + c]);
 }
 
-uint32_t powervr2_device::tex_r_p8_1555_vq(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p8_1555_vq(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int idx = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(t->address + dilated1[t->cd][xt >> 1] + dilated0[t->cd][yt >> 1])];
 	int addrp = t->vqbase + 8*idx + dilated1[t->cd][xt & 1] + dilated0[t->cd][yt & 3];
 	int c = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)];
 	return cv_1555(m_render.palette[t->palbase + c]);
 }
 
-uint32_t powervr2_device::tex_r_p8_565_tw(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p8_565_tw(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int addrp = t->address + dilated1[t->cd][xt] + dilated0[t->cd][yt];
 	int c = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)];
 	return cv_565(m_render.palette[t->palbase + c]);
 }
 
-uint32_t powervr2_device::tex_r_p8_565_vq(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p8_565_vq(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int idx = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(t->address + dilated1[t->cd][xt >> 1] + dilated0[t->cd][yt >> 1])];
 	int addrp = t->vqbase + 8*idx + dilated1[t->cd][xt & 1] + dilated0[t->cd][yt & 3];
 	int c = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)];
 	return cv_565(m_render.palette[t->palbase + c]);
 }
 
-uint32_t powervr2_device::tex_r_p8_4444_tw(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p8_4444_tw(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int addrp = t->address + dilated1[t->cd][xt] + dilated0[t->cd][yt];
 	int c = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)];
 	return cv_4444(m_render.palette[t->palbase + c]);
 }
 
-uint32_t powervr2_device::tex_r_p8_4444_vq(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p8_4444_vq(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int idx = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(t->address + dilated1[t->cd][xt >> 1] + dilated0[t->cd][yt >> 1])];
 	int addrp = t->vqbase + 8*idx + dilated1[t->cd][xt & 1] + dilated0[t->cd][yt & 3];
 	int c = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)];
 	return cv_4444(m_render.palette[t->palbase + c]);
 }
 
-uint32_t powervr2_device::tex_r_p8_8888_tw(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p8_8888_tw(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int addrp = t->address + dilated1[t->cd][xt] + dilated0[t->cd][yt];
 	int c = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)];
 	return m_render.palette[t->palbase + c];
 }
 
-uint32_t powervr2_device::tex_r_p8_8888_vq(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_p8_8888_vq(texinfo *t, int xt, int yt)
 {
-	int xt = t->u_func(x, t->sizex);
-	int yt = t->v_func(y, t->sizey);
 	int idx = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(t->address + dilated1[t->cd][xt >> 1] + dilated0[t->cd][yt >> 1])];
 	int addrp = t->vqbase + 8*idx + dilated1[t->cd][xt & 1] + dilated0[t->cd][yt & 3];
 	int c = (reinterpret_cast<uint8_t *>(&dc_texture_ram[0]))[BYTE_XOR_LE(addrp)];
@@ -687,9 +631,9 @@ uint32_t powervr2_device::tex_r_p8_8888_vq(texinfo *t, float x, float y)
 }
 
 
-uint32_t powervr2_device::tex_r_default(texinfo *t, float x, float y)
+uint32_t powervr2_device::tex_r_default(texinfo *t, int xt, int yt)
 {
-	return ((int)x ^ (int)y) & 4 ? 0xffffff00 : 0xff0000ff;
+	return (xt ^ yt) & 4 ? 0xffffff00 : 0xff0000ff;
 }
 
 void powervr2_device::tex_get_info(texinfo *t)
@@ -2568,15 +2512,17 @@ inline uint32_t powervr2_device::sample_textured(texinfo *ti, float u, float v, 
 		// texel centres are at +0.5: blend the texel pair around (u - 0.5, v - 0.5)
 		const float fu = u - 0.5f, fv = v - 0.5f;
 		const float iu = floorf(fu), iv = floorf(fv);
-		c = (this->*(ti->r))(ti, iu, iv);
-		const uint32_t c1 = (this->*(ti->r))(ti, iu + 1.0f, iv);
-		const uint32_t c2 = (this->*(ti->r))(ti, iu + 1.0f, iv + 1.0f);
-		const uint32_t c3 = (this->*(ti->r))(ti, iu,        iv + 1.0f);
+		const int x0 = ti->u_func(iu, ti->sizex), x1 = ti->u_func(iu + 1.0f, ti->sizex);
+		const int y0 = ti->v_func(iv, ti->sizey), y1 = ti->v_func(iv + 1.0f, ti->sizey);
+		c = (this->*(ti->r))(ti, x0, y0);
+		const uint32_t c1 = (this->*(ti->r))(ti, x1, y0);
+		const uint32_t c2 = (this->*(ti->r))(ti, x1, y1);
+		const uint32_t c3 = (this->*(ti->r))(ti, x0, y1);
 		c = bilinear_filter(c, c1, c2, c3, fu - iu, fv - iv);
 	}
 	else
 	{
-		c = (this->*(ti->r))(ti, u, v);
+		c = (this->*(ti->r))(ti, ti->u_func(u, ti->sizex), ti->v_func(v, ti->sizey));
 	}
 
 	switch (tsinst) {
