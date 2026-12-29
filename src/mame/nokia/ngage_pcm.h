@@ -15,6 +15,7 @@ public:
 	auto reply_ready() { return m_reply_ready.bind(); }
 	void set_memory(address_space &memory, u32 start, u32 end) ATTR_COLD;
 	void disconnect();
+	void set_tone(bool enable, u16 gain, u16 pitch1, u16 pitch2);
 	void receive(std::span<u8 const> packet);
 	static constexpr u32 REPLY_WORDS = 7;
 	std::span<u16 const> reply() const;
@@ -63,6 +64,9 @@ private:
 	u16 m_frames[2];
 	u32 m_output_position;
 	u8 m_repeat;
+	u16 m_tone_gain;
+	u16 m_tone_pitch[2];
+	u32 m_tone_phase[2];
 };
 
 DECLARE_DEVICE_TYPE(NGAGE_PCM, ngage_pcm_device)

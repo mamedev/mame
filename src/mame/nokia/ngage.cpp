@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <bit>
 #include <bitset>
+#include <cmath>
 #include <cstring>
 #include <span>
 
@@ -489,6 +490,7 @@ void ngage_state::machine_reset()
 	m_ctsi_compare_timer->enable(false);
 
 	std::fill(std::begin(m_uem_regs), std::end(m_uem_regs), 0);
+	m_pcm->set_output_gain(0, 1.0F);
 	m_uem_adc_result = UEM_ADC_DEFAULT;
 	m_uem_irq = false;
 	m_uem_rtc_calibration_written = false;
@@ -670,6 +672,12 @@ void ngage_state::uem_interrupt()
 void ngage_state::uem_w(u8 reg, u16 data)
 {
 	m_uem_regs[reg] = data;
+	if (reg == 0x37)
+	{
+		// UEM device 1, register 0x17. Assume 3 dB steps and mute at 15.
+		u8 const attenuation = data & 0x0f;
+		m_pcm->set_output_gain(0, attenuation == 15 ? 0.0F : std::pow(10.0F, -3.0F * attenuation / 20.0F));
+	}
 	if (reg == 0x2f || reg == 0x30)
 		audio_dsp_uem_w(reg);
 	if (reg == 0x21 && u16(m_upp[0x50420 / 4]) == 7)
@@ -789,12 +797,16 @@ void ngage_state::mdi_update()
 
 		// F1/A0 return synthetic RF and software versions.
 		u8 const media = word(0) >> 8;
-		bool const version_request = length == 12 && (media == 0x12 || media == 0)
-			&& (word(0) & 0xfc) == 0x7c && (word(1) & 0xff) == 0xf1 && (word(4) & 0xff) == 0xa0;
+		bool const dsp = (media == 0x12 || media == 0) && (word(0) & 0xfc) == 0x7c;
+		u8 const resource = word(1) & 0xff;
+		bool const version_request = dsp && resource == 0xf1 && length == 12 && (word(4) & 0xff) == 0xa0;
 		bool const rf_version = version_request && (word(4) >> 8) == 0x20 && (word(5) >> 8) == 2;
 		bool const sw_version = version_request && (word(4) >> 8) == 0x40 && (word(5) >> 8) == 1;
-		if ((media == 0x12 || media == 0) && (word(0) & 0xfc) == 0x7c && (word(1) & 0xff) == 0xe8
-			&& length >= 10 && length <= 24)
+		if (dsp && resource == 0xf3 && length >= 18 && (word(3) & 0xff) == 0x29 && word(4) == 0)
+		{
+			m_pcm->set_tone(BIT(word(5), 0), word(6), word(7), word(8));
+		}
+		else if (dsp && resource == 0xe8 && length >= 10 && length <= 24)
 		{
 			if (!m_pcm->reply().empty() || free < ngage_pcm_device::REPLY_WORDS)
 				break;

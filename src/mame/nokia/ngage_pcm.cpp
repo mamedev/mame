@@ -1,11 +1,14 @@
 // license:BSD-3-Clause
 // copyright-holders:Andrea Bogazzi
-// NOS submits E8 mono PCM in two SDRAM halves via MDI.
+// NOS submits F3 tones and double-buffered E8 mono PCM via MDI.
 
 #include "emu.h"
 #include "ngage_pcm.h"
 
+#include <algorithm>
 #include <bit>
+#include <cmath>
+#include <numbers>
 
 DEFINE_DEVICE_TYPE(NGAGE_PCM, ngage_pcm_device, "ngage_pcm", "N-Gage UPP DSP PCM")
 
@@ -36,6 +39,9 @@ ngage_pcm_device::ngage_pcm_device(machine_config const &mconfig, char const *ta
 	, m_frames{}
 	, m_output_position(0)
 	, m_repeat(1)
+	, m_tone_gain(0)
+	, m_tone_pitch{}
+	, m_tone_phase{}
 {
 }
 
@@ -70,6 +76,9 @@ void ngage_pcm_device::device_start()
 	save_item(NAME(m_frames));
 	save_item(NAME(m_output_position));
 	save_item(NAME(m_repeat));
+	save_item(NAME(m_tone_gain));
+	save_item(NAME(m_tone_pitch));
+	save_item(NAME(m_tone_phase));
 }
 
 void ngage_pcm_device::device_reset()
@@ -91,9 +100,23 @@ void ngage_pcm_device::stop()
 
 void ngage_pcm_device::disconnect()
 {
-	if (m_open)
-		stop();
+	stop();
 	m_reply_pending = false;
+	m_tone_gain = 0;
+	m_tone_pitch[0] = m_tone_pitch[1] = 0;
+	m_tone_phase[0] = m_tone_phase[1] = 0;
+}
+
+void ngage_pcm_device::set_tone(bool enable, u16 gain, u16 pitch1, u16 pitch2)
+{
+	m_stream->update();
+	if (!m_tone_pitch[0])
+		m_tone_phase[0] = m_tone_phase[1] = 0;
+	m_tone_gain = std::min<u16>(gain, 0x7fff);
+	if (!enable)
+		pitch1 = pitch2 = 0;
+	m_tone_pitch[0] = pitch1 ? pitch1 : pitch2;
+	m_tone_pitch[1] = pitch1 ? pitch2 : 0;
 }
 
 void ngage_pcm_device::set_route(std::span<u8 const> packet)
@@ -253,14 +276,30 @@ TIMER_CALLBACK_MEMBER(ngage_pcm_device::half_complete)
 
 void ngage_pcm_device::sound_stream_update(sound_stream &stream)
 {
+	auto const oscillator = [this] (u32 n)
+	{
+		// F3 pitches are in quarter hertz.
+		constexpr u32 PERIOD = 4 * STREAM_RATE;
+		double const sample = std::sin((2.0 * std::numbers::pi / PERIOD) * m_tone_phase[n]);
+		m_tone_phase[n] = (m_tone_phase[n] + m_tone_pitch[n]) % PERIOD;
+		return sample;
+	};
+
 	for (s32 index = 0; index < stream.samples(); ++index)
 	{
-		s16 sample = 0;
+		s32 sample = 0;
 		if (m_memory && m_playing != NO_HALF && m_output_position < u32(m_frames[m_playing]) * m_repeat)
 		{
 			sample = s16(m_memory->read_word(m_address[m_playing] + 2 * (m_output_position / m_repeat)));
 			++m_output_position;
 		}
-		stream.put(0, index, sample / 32768.0F);
+		if (m_tone_pitch[0])
+		{
+			double tone = oscillator(0);
+			if (m_tone_pitch[1])
+				tone = (tone + oscillator(1)) * 0.5;
+			sample += s32(tone * m_tone_gain);
+		}
+		stream.put_int_clamp(0, index, sample, 32768);
 	}
 }
