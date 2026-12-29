@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:Curt Coder
+// copyright-holders:Curt Coder, Mark Garlanger
 /**********************************************************************
 
     Western Digital WD1015 Buffer Manager Control Processor
@@ -15,8 +15,10 @@
     Each board carries its own mask revision of the part, and the command
     decode differs between them, so those revisions are separate device
     types here. Only WD1015-PL-54-02 (wd1015pl5402_device) is dumped; it is
-    the disassembly this whole model was written against. wd1015_device
-    itself is the generic behaviour, used for the revisions that are not.
+    the disassembly this whole model was written against. WD1015-14
+    (wd1015_14_device) follows the manual of the board it is fitted to.
+    wd1015_device itself is the generic behaviour, used for the other
+    revisions.
 
     That base class implements the standard WD1002/XT command set (also
     implemented by the Linux "xd" driver's WD support, and documented
@@ -51,8 +53,8 @@ public:
 
 	// WD11C00-17 glue: RAM window (in_ramcs/out_ramwr), software reset (out_mr), new command (out_busy)
 	uint8_t ram_r(offs_t offset);
-	void ram_w(offs_t offset, uint8_t data);
-	void mr_w(int state);
+	virtual void ram_w(offs_t offset, uint8_t data);
+	virtual void mr_w(int state);
 	void busy_w(int state);
 
 	// WD1010/WD2010 glue: sector data callbacks and command-complete interrupt
@@ -131,8 +133,8 @@ protected:
 	uint8_t m_initbuf[8];    // INITIALIZE DRIVE CHARACTERISTICS parameter block, while it is being collected
 
 	uint32_t m_secptr;       // byte position within m_secbuf / the init-data / cdb collection
-	int m_chunk_sectors;     // sectors covered by the WD1010 command currently in flight (1 for
-							 // everything but a native multi-sector READ/VERIFY burst)
+	int32_t m_chunk_sectors; // sectors covered by the current or last WD1010 command (1 for everything
+							 // but a native multi-sector READ/VERIFY/WRITE burst)
 	bool m_din_sense;        // PHASE_DATA_IN source: sense data (true) or m_secbuf (false)
 	uint32_t m_din_len;
 
@@ -145,10 +147,10 @@ protected:
 	// the working address of the transfer in progress, tracked independently of the CDB
 	// so a multi-sector transfer's sense data (on failure) reports where it actually got
 	// to rather than echoing back the CDB's original request (see complete())
-	int m_cur_drive;
-	int m_cur_head;
-	int m_cur_cylinder;
-	int m_cur_sector;
+	int32_t m_cur_drive;
+	int32_t m_cur_head;
+	int32_t m_cur_cylinder;
+	int32_t m_cur_sector;
 
 	// INITIALIZE DRIVE CHARACTERISTICS geometry, per drive; until it is programmed, bound
 	// checks fall back to the mounted CHD's own geometry
@@ -188,5 +190,62 @@ protected:
 
 
 DECLARE_DEVICE_TYPE(WD1015PL5402, wd1015pl5402_device)
+
+
+// ======================> wd1015_14_device
+
+// WD1015-14, fitted to the WD1002S-WX2. Not dumped; what differs from the
+// generic behaviour comes from the WD1002S-WX2 OEM manual: the commands with a
+// disk address check it, the format commands also check the interleave and write
+// the contents of the sector buffer, FORMAT DRIVE starts at the given track, the
+// sector buffer test also runs after a reset and leaves its pattern in the
+// buffer, there is no data request while a sector is written, and the sense data
+// only describes the last command. That a reset discards the drive parameters,
+// and the error SEEK gives for a bad address, come from the WD1015-PL-54-02's
+// firmware.
+class wd1015_14_device : public wd1015_device
+{
+public:
+	// READ LONG, WRITE LONG and bad track marks are missing
+	static constexpr feature_type imperfect_features() { return feature::DISK; }
+
+	wd1015_14_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+
+	// wd1015_device implementation
+	virtual void ram_w(offs_t offset, uint8_t data) override;
+	virtual void mr_w(int state) override;
+
+protected:
+	// device_t implementation
+	virtual void device_reset() override ATTR_COLD;
+	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
+
+	// wd1015_device implementation
+	virtual void begin_command() override;
+
+private:
+	static constexpr int SECTOR_SIZE = 512;
+
+	static constexpr uint8_t SENSE_NONE            = 0x00;
+	static constexpr uint8_t SENSE_WRITE_FAULT     = 0x03;
+	static constexpr uint8_t SENSE_NOT_READY       = 0x04;
+	static constexpr uint8_t SENSE_INVALID_COMMAND = 0x20;
+	static constexpr uint8_t SENSE_ILLEGAL_ADDRESS = 0x21;
+
+	// set in the first sense byte when the other three hold a disk address
+	static constexpr uint8_t SENSE_ADDRESS_VALID = 0x80;
+
+	struct disk_address;
+
+	void restart();
+	void self_test();
+	disk_address command_address() const;
+	bool address_in_range(const disk_address &address, int heads, int cylinders) const;
+	uint8_t format();
+	void set_sense_track(int cylinder, int head);
+};
+
+
+DECLARE_DEVICE_TYPE(WD1015_14, wd1015_14_device)
 
 #endif // MAME_MACHINE_WD1015_H
