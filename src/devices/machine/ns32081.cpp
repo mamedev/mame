@@ -313,11 +313,8 @@ void ns32081_device_base::execute()
 {
 	u32 const fsr = m_fsr;
 	
-	// not lfsr or sfsr
-	if (!((m_idbyte == FORMAT_9) && (BIT(m_opword, 3, 3) == 1 || BIT(m_opword, 3, 3) == 6)))
-	{
-		m_fsr &= ~FSR_TT;
-	}
+	// not lfsr or sfsr but handled in switch
+	m_fsr &= ~FSR_TT;
 	
 	softfloat_exceptionFlags = 0;
 	m_status = 0;
@@ -409,6 +406,9 @@ void ns32081_device_base::execute()
 			//      gen
 			//      write.D
 			m_op[2].value = fsr << 16;
+
+			// retains TT flags
+			m_fsr = fsr;
 
 			m_tcy = 13;
 			break;
