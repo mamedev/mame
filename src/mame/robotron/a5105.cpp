@@ -6,6 +6,8 @@ A5105
 
 2009-05-12 Skeleton driver.
 
+Production boards use the MME U82720, an East German clone of the uPD7220.
+
 http://www.robotrontechnik.de/index.htm?/html/computer/a5105.htm
 http://www.sax.de/~zander/bic/bic_bw.html
 
