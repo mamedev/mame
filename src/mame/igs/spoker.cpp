@@ -29,8 +29,25 @@
   - Verify LEDs and coin counters (should be ok)
   - 3super8 randomly crashes
   - 3super8 doesn't have the 8x32 tilemap, change the video emulation accordingly
-  - jinhulu2 and jinhulu2101is stop at "system is connecting".
-    Some type of link feature?
+  - jinhulu2 and zuanshiw101is are link versions. They stop at "system is
+    connecting" until a host, which isn't dumped, polls them through ASCI0
+    of the HD64180 (1200 baud, 8 data bits, even parity, 1 stop bit).
+    A simulated host needs to use this protocol (deduced from the code):
+    - packet format: 0xfa (0xf0 from the game), length of the packet, command,
+      data, checksum (XOR of all the previous bytes, & 0x7f)
+    - the host polls with command 0x01, a game that isn't connected answers
+      with command 0x13 and its ID (0x68 for jinhulu2, 0x44 for zuanshiw101is)
+    - the host sends command 0x14, with 5 bytes for a packed 32-bit value, the
+      same ID and 0x28 bytes of settings (all zeros are accepted). The game
+      answers with command 0x15 and starts
+    - the host must keep polling, answering reports (command 0x03) with 0x04,
+      or 0x19 if the fifth data byte isn't 0
+    The Z180 core also needs a fix in z180asci.cpp: enabling TIE while TDRE is
+    already set must trigger the interrupt, the games start all their answers
+    this way.
+    Both sets were verified to boot with a test host and that fix.
+  - zuanshiw101is needs the third 256 KB bank of the tiles ROM, how the PCB
+    selects it is unknown
   - Other games in jinhulu2_state have machine translated DIP definitions which
     could use improving and hopper isn't implemented yet.
 
@@ -239,8 +256,9 @@ public:
 	void init_jinhuang() ATTR_COLD;
 	void init_jinhulu2() ATTR_COLD;
 	void init_jinhulu2120gi() ATTR_COLD;
-	void init_jinhulu2101is() ATTR_COLD;
+	void init_zuanshiw101is() ATTR_COLD;
 	void init_jinhulu2100gi() ATTR_COLD;
+	void init_jinhulu2100gia() ATTR_COLD;
 	void init_sleyuan2() ATTR_COLD;
 
 private:
@@ -1490,6 +1508,16 @@ static INPUT_PORTS_START( huluw2 )
 	PORT_DIPSETTING(    0x00, "30000" )
 INPUT_PORTS_END
 
+static INPUT_PORTS_START( zuanshiw101is )
+	PORT_INCLUDE( jinhulu2 )
+
+	PORT_MODIFY("IN0")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )
+
+	PORT_MODIFY("IN1")
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_COIN1 )
+INPUT_PORTS_END
+
 static INPUT_PORTS_START( zuanshiw )
 	PORT_INCLUDE( jinhulu2 )
 
@@ -1505,10 +1533,19 @@ static INPUT_PORTS_START( zuanshiw )
 	PORT_DIPNAME( 0x80, 0x80, "Take Score Model" ) PORT_DIPLOCATION("SW1:8")
 	PORT_DIPSETTING(    0x80, "Accumulated Score" )
 	PORT_DIPSETTING(    0x00, "Take Score Immediately" )
+
+	PORT_MODIFY("IN0")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )
+
+	PORT_MODIFY("IN1")
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_COIN1 )
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( jinhuang )
 	PORT_INCLUDE( jinhulu2 )
+
+	PORT_MODIFY("IN0")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )
 
 	PORT_MODIFY("IN1")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BET )
@@ -1518,7 +1555,7 @@ static INPUT_PORTS_START( jinhuang )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_TAKE )
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_GAMBLE_D_UP )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_COIN1 )
 
 	PORT_MODIFY("SERVICE")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_COIN2 )
@@ -2272,7 +2309,7 @@ ROM_START( jinhulu2120gi )
 	ROM_LOAD( "sp.u12", 0x00000, 0x20000, CRC(1aeb078c) SHA1(9b8a256f51e66733c4ec30b451ca0711ed02318e) ) // same as jinhulu2
 ROM_END
 
-ROM_START( jinhulu2101is ) // this sports an IGS033 instead of the IGS001/002 combo
+ROM_START( zuanshiw101is ) // this sports an IGS033 instead of the IGS001/002 combo
 	ROM_REGION( 0x10000, "maincpu", 0 )
 	ROM_LOAD( "rom.u15", 0x00000, 0x10000, CRC(5fccf97f) SHA1(71f4c58baf1461b4c1a24d718ad372cb5dcdf970) )
 
@@ -2292,6 +2329,30 @@ ROM_START( jinhulu2100gi )
 
 	ROM_REGION( 0x40000, "oki", 0 )
 	ROM_LOAD( "rom.u12", 0x00000, 0x20000, CRC(1aeb078c) SHA1(9b8a256f51e66733c4ec30b451ca0711ed02318e) )
+ROM_END
+
+ROM_START( jinhulu2100gia ) // IGS PCB NO-T0091-3. HD64180RP8, 12 MHz XTAL, IGS001A, IGS002, IGS003, YM2149F, U6295, 3 banks of 8 switches
+	ROM_REGION( 0x10000, "maincpu", 0 )
+	ROM_LOAD( "rom1.u45", 0x00000, 0x10000, CRC(216cb60f) SHA1(7719710309a9e28e5ce6baa68bf6cba10d4fc550) )
+
+	ROM_REGION( 0x40000, "tiles", 0 )
+	ROM_LOAD( "rom2.u7", 0x00000, 0x40000, CRC(77fed2ea) SHA1(4747c7b7f8c8924a7ac5ad81f744f26a9e238adf) ) // 1ST HALF same as jinhulu2100gi, 2ND HALF same as jinhulu2
+	ROM_IGNORE(                   0x40000 )
+
+	ROM_REGION( 0x40000, "oki", 0 )
+	ROM_LOAD( "rom3.u2", 0x00000, 0x20000, CRC(1aeb078c) SHA1(9b8a256f51e66733c4ec30b451ca0711ed02318e) ) // same as jinhulu2
+ROM_END
+
+ROM_START( huahuas2130fi ) // IGS PCB NO-T0091-3. Same as jinhulu2100gia, but the chips at U22 (IGS003?) and U29 (YM2149 compatible?) are covered by stickers
+	ROM_REGION( 0x10000, "maincpu", 0 )
+	ROM_LOAD( "rom1.u45", 0x00000, 0x10000, CRC(b58c04d4) SHA1(371b6f4abe7e47ee6f9b88428fe2743d9830ac12) )
+
+	ROM_REGION( 0x40000, "tiles", 0 )
+	ROM_LOAD( "rom2.u7", 0x00000, 0x40000, CRC(54ce4c14) SHA1(e1d191ee0412d7c6a610d1e17b4e596da39c44b0) ) // 1ST HALF same as huahuas2, 2ND HALF same as jinhulu2100gi
+	ROM_IGNORE(                   0x40000 )
+
+	ROM_REGION( 0x40000, "oki", 0 )
+	ROM_LOAD( "rom3.u2", 0x00000, 0x20000, CRC(1aeb078c) SHA1(9b8a256f51e66733c4ec30b451ca0711ed02318e) ) // same as jinhulu2
 ROM_END
 
 ROM_START( huahuas2a ) // this, too, sports an IGS033 instead of the IGS001/002 combo
@@ -2484,7 +2545,7 @@ void jinhulu2_state::init_jinhulu2120gi()
 		if ((a & 0x0280) == 0x0200) rom[a] ^= 0x40;
 }
 
-void jinhulu2_state::init_jinhulu2101is()
+void jinhulu2_state::init_zuanshiw101is()
 {
 	init_jinhulu2();
 
@@ -2499,15 +2560,20 @@ void jinhulu2_state::init_jinhulu2100gi()
 {
 	init_jinhulu2120gi();
 
-	// HACK: Investigate what's going on.
+	// HACK: two jumps (from the reset vector and from 0x7f4b) go through a check that isn't emulated: it reads 0x41b0, builds a
+	// byte from bit 6 of 0x41a0-0x41a7, adds it to a base address and jumps there. The ROM gives 0x5e, but the code at the
+	// destinations only makes sense with 0x4a, so bit 6 of 0x41a3 and 0x41a5 should read inverted. How the PCB does this is unknown.
+	// jinhulu2100gia skips the check and jumps directly to the addresses used here.
 	uint8_t *rom = memregion("maincpu")->base();
 
-	rom[0x00] = rom[0x0f];
-	rom[0x01] = rom[0x10];
-	rom[0x02] = rom[0x11];
+	rom[0x0001] = 0x93; // jp $dc93
+	rom[0x0002] = 0xdc;
+
+	rom[0x7f4c] = 0x90; // jp $1f90
+	rom[0x7f4d] = 0x1f;
 }
 
-void jinhulu2_state::init_huahuas2()
+void jinhulu2_state::init_jinhulu2100gia()
 {
 	init_jinhulu2();
 
@@ -2516,6 +2582,19 @@ void jinhulu2_state::init_huahuas2()
 	// extra layer
 	for (int a = 0; a < 0xf000; a++)
 		if ((a & 0x0210) == 0x0210) rom[a] ^= 0x40;
+}
+
+void jinhulu2_state::init_huahuas2()
+{
+	init_jinhulu2100gia();
+
+	// HACK: at boot the game checks that 0xbfac reads as 0x89, but when doubling up it runs that same byte as the final opcode
+	// of a routine that reads 0xdfa8 or 0xdfab twice, where only 0xc9 (ret) makes sense. So bit 6 should read inverted there,
+	// as it should for some bytes in jinhulu2100gi. How the PCB does this is unknown.
+	uint8_t *rom = memregion("maincpu")->base();
+
+	rom[0xbfac] = 0xc9; // ret
+	rom[0xa8f3] = 0xc9; // value expected by the boot check
 }
 
 void jinhulu2_state::init_huluw2()
@@ -2741,36 +2820,38 @@ void spoker_state::init_3super8()
 ***************************************************************************/
 
 //    YEAR   NAME           PARENT    MACHINE   INPUT     STATE           INIT                ROT    COMPANY      FULLNAME                            FLAGS
-GAME( 1996,  spk306us,      0,        spokeru,         spk306us, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v306US)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk305us,      spk306us, spokeru,         spk305us, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v305US)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk205us,      spk306us, spokeru,         spk203us, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v205US)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk203us,      spk306us, spokeru,         spk203us, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v203US)",                       MACHINE_SUPPORTS_SAVE ) // LS1. 8 203US in test mode
-GAME( 1996,  spk201ua,      spk306us, spokeru,         spk201ua, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v201UA)",                       MACHINE_SUPPORTS_SAVE ) // still shows 200UA in test mode
-GAME( 1996,  spk200ua,      spk306us, spokeru,         spk200ua, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v200UA)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk200,        spk306us, spoker,          spk100,   spoker_state,    init_spk100,        ROT0, "IGS",       "Super Poker (v200)",                         MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk130,        spk306us, spoker,          spk130,   spoker_state,    init_spk100,        ROT0, "IGS",       "Super Poker (v130)",                         MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk120in,      spk306us, spoker,          spoker,   spoker_state,    init_spk120in,      ROT0, "IGS",       "Super Poker (v120IN)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk116it,      spk306us, spoker,          spoker,   spoker_state,    init_spk116it,      ROT0, "IGS",       "Super Poker (v116IT)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk116itmx,    spk306us, spoker,          spoker,   spoker_state,    init_spk114it,      ROT0, "IGS",       "Super Poker (v116IT-MX)",                    MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk115it,      spk306us, spoker,          spoker,   spoker_state,    init_spk116it,      ROT0, "IGS",       "Super Poker (v115IT)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk114it,      spk306us, spoker,          spk114it, spoker_state,    init_spk114it,      ROT0, "IGS",       "Super Poker (v114IT)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk102ua,      spk306us, spokeru,         spk102ua, spokeru_state,   init_spokeru,       ROT0, "IGS",       "Super Poker (v102UA)",                       MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk102u,       spk306us, spoker,          spk102ua, spoker_state,    init_spk100,        ROT0, "IGS",       "Super Poker (v102U)",                        MACHINE_SUPPORTS_SAVE )
-GAME( 1996,  spk100,        spk306us, spoker,          spk100,   spoker_state,    init_spk100,        ROT0, "IGS",       "Super Poker (v100)",                         MACHINE_SUPPORTS_SAVE )
-GAME( 1997,  xjinhuang,     0,        xjinhuang,       jinhulu2, xjinhuang_state, init_xjinhuang,     ROT0, "IGS",       "Xin Jin Huangguan (V400CN)",                 MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // memory map incomplete
-GAME( 1997,  jinhuang2,     0,        xjinhuang,       jinhulu2, xjinhuang_state, init_jinhuang2,     ROT0, "IGS",       "Jin Huangguan II (V310CN)",                  MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // memory map incomplete
-GAME( 1993?, 3super8,       0,        _3super8,        3super8,  spoker_state,    init_3super8,       ROT0, "<unknown>", "3 Super 8 (Italy)",                          MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // ROMs are badly dumped
-GAME( 1997,  jbell,         0,        jb,              jb,       jb_state,        init_spokeru,       ROT0, "IGS",       "Jingle Bell (v200US, alternative hardware)", MACHINE_SUPPORTS_SAVE )
-GAME( 1995,  jinhulu2,      0,        jinhulu2,        jinhulu2, jinhulu2_state,  init_jinhulu2,      ROT0, "IGS",       "Jin Hu Lu II (v412GS)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // tries to link to something?
-GAME( 1995,  jinhulu2120gi, jinhulu2, jinhulu2,        jinhulu2, jinhulu2_state,  init_jinhulu2120gi, ROT0, "IGS",       "Jin Hu Lu II (v120GI)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 1996,  jinhulu2101is, jinhulu2, jinhulu2_igs033, jinhulu2, jinhulu2_state,  init_jinhulu2101is, ROT0, "IGS",       "Jin Hu Lu II (v101IS)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // tries to link to something?
-GAME( 1995,  jinhulu2100gi, jinhulu2, jinhulu2,        jinhulu2, jinhulu2_state,  init_jinhulu2100gi, ROT0, "IGS",       "Jin Hu Lu II (v100GI)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper, ROM patch
-GAME( 1995,  huahuas2,      0,        jinhulu2,        huahuas2, jinhulu2_state,  init_huahuas2,      ROT0, "IGS",       "Huahua Shijie II (v100FI, set 1)",           MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 1995,  huahuas2a,     huahuas2, jinhulu2_igs033, huahuas2, jinhulu2_state,  init_jinhulu2120gi, ROT0, "IGS",       "Huahua Shijie II (v100FI, set 2)",           MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // no GFX ROM dump, hopper
-GAME( 1995,  huluw2,        0,        jinhulu2,        huluw2,   jinhulu2_state,  init_huluw2,        ROT0, "IGS",       "Hu Lu Wang II (v100KI)",                     MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 1995,  hsheng2,       0,        jinhulu2,        jinhulu2, jinhulu2_state,  init_hsheng2,       ROT0, "IGS",       "Hua Shen II (v120DI)",                       MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 1995,  dafuwng3,      0,        jinhulu2,        jinhulu2, jinhulu2_state,  init_dafuwng3,      ROT0, "IGS",       "Da Fu Weng III (V130LI)",                    MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 1996,  zuanshiw,      0,        jinhulu2,        zuanshiw, jinhulu2_state,  init_jinhulu2120gi, ROT0, "IGS",       "Zuanshi Wutai (V110II)",                     MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 2002,  jinhuang,      0,        jinhuang,        jinhuang, jinhulu2_state,  init_jinhuang,      ROT0, "IGS",       "Jin Huangguan",                              MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // different memory map
-GAME( 1998,  sleyuan2,      0,        jinhulu2,        jinhulu2, jinhulu2_state,  init_sleyuan2,      ROT0, "IGS",       "Shuiguo Leyuan II (V150UI)",                 MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
-GAME( 1995,  dahuangg,      0,        jinhuang,        jinhuang, jinhulu2_state,  init_dahuangg,      ROT0, "IGS",       "Da Huangguan",                               MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1996,  spk306us,       0,        spokeru,         spk306us,      spokeru_state,   init_spokeru,        ROT0, "IGS",       "Super Poker (v306US)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk305us,       spk306us, spokeru,         spk305us,      spokeru_state,   init_spokeru,        ROT0, "IGS",       "Super Poker (v305US)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk205us,       spk306us, spokeru,         spk203us,      spokeru_state,   init_spokeru,        ROT0, "IGS",       "Super Poker (v205US)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk203us,       spk306us, spokeru,         spk203us,      spokeru_state,   init_spokeru,        ROT0, "IGS",       "Super Poker (v203US)",                       MACHINE_SUPPORTS_SAVE ) // LS1. 8 203US in test mode
+GAME( 1996,  spk201ua,       spk306us, spokeru,         spk201ua,      spokeru_state,   init_spokeru,        ROT0, "IGS",       "Super Poker (v201UA)",                       MACHINE_SUPPORTS_SAVE ) // still shows 200UA in test mode
+GAME( 1996,  spk200ua,       spk306us, spokeru,         spk200ua,      spokeru_state,   init_spokeru,        ROT0, "IGS",       "Super Poker (v200UA)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk200,         spk306us, spoker,          spk100,        spoker_state,    init_spk100,         ROT0, "IGS",       "Super Poker (v200)",                         MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk130,         spk306us, spoker,          spk130,        spoker_state,    init_spk100,         ROT0, "IGS",       "Super Poker (v130)",                         MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk120in,       spk306us, spoker,          spoker,        spoker_state,    init_spk120in,       ROT0, "IGS",       "Super Poker (v120IN)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk116it,       spk306us, spoker,          spoker,        spoker_state,    init_spk116it,       ROT0, "IGS",       "Super Poker (v116IT)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk116itmx,     spk306us, spoker,          spoker,        spoker_state,    init_spk114it,       ROT0, "IGS",       "Super Poker (v116IT-MX)",                    MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk115it,       spk306us, spoker,          spoker,        spoker_state,    init_spk116it,       ROT0, "IGS",       "Super Poker (v115IT)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk114it,       spk306us, spoker,          spk114it,      spoker_state,    init_spk114it,       ROT0, "IGS",       "Super Poker (v114IT)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk102ua,       spk306us, spokeru,         spk102ua,      spokeru_state,   init_spokeru,        ROT0, "IGS",       "Super Poker (v102UA)",                       MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk102u,        spk306us, spoker,          spk102ua,      spoker_state,    init_spk100,         ROT0, "IGS",       "Super Poker (v102U)",                        MACHINE_SUPPORTS_SAVE )
+GAME( 1996,  spk100,         spk306us, spoker,          spk100,        spoker_state,    init_spk100,         ROT0, "IGS",       "Super Poker (v100)",                         MACHINE_SUPPORTS_SAVE )
+GAME( 1997,  xjinhuang,      0,        xjinhuang,       jinhulu2,      xjinhuang_state, init_xjinhuang,      ROT0, "IGS",       "Xin Jin Huangguan (V400CN)",                 MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // memory map incomplete
+GAME( 1997,  jinhuang2,      0,        xjinhuang,       jinhulu2,      xjinhuang_state, init_jinhuang2,      ROT0, "IGS",       "Jin Huangguan II (V310CN)",                  MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // memory map incomplete
+GAME( 1993?, 3super8,        0,        _3super8,        3super8,       spoker_state,    init_3super8,        ROT0, "<unknown>", "3 Super 8 (Italy)",                          MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE ) // ROMs are badly dumped
+GAME( 1997,  jbell,          0,        jb,              jb,            jb_state,        init_spokeru,        ROT0, "IGS",       "Jingle Bell (v200US, alternative hardware)", MACHINE_SUPPORTS_SAVE )
+GAME( 1995,  jinhulu2,       0,        jinhulu2,        jinhulu2,      jinhulu2_state,  init_jinhulu2,       ROT0, "IGS",       "Jin Hu Lu II (v412GS)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // link version, see TODO
+GAME( 1995,  jinhulu2120gi,  jinhulu2, jinhulu2,        jinhulu2,      jinhulu2_state,  init_jinhulu2120gi,  ROT0, "IGS",       "Jin Hu Lu II (v120GI)",                      MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1995,  jinhulu2100gi,  jinhulu2, jinhulu2,        jinhulu2,      jinhulu2_state,  init_jinhulu2100gi,  ROT0, "IGS",       "Jin Hu Lu II (v100GI, set 1)",               MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper, ROM patch
+GAME( 1995,  jinhulu2100gia, jinhulu2, jinhulu2,        jinhulu2,      jinhulu2_state,  init_jinhulu2100gia, ROT0, "IGS",       "Jin Hu Lu II (v100GI, set 2)",               MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1995,  huahuas2,       0,        jinhulu2,        huahuas2,      jinhulu2_state,  init_huahuas2,       ROT0, "IGS",       "Huahua Shijie II (v100FI, set 1)",           MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper, ROM patch
+GAME( 1995,  huahuas2130fi,  huahuas2, jinhulu2,        jinhulu2,      jinhulu2_state,  init_jinhulu2,       ROT0, "IGS",       "Huahua Shijie II (v130FI)",                  MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1995,  huahuas2a,      huahuas2, jinhulu2_igs033, huahuas2,      jinhulu2_state,  init_jinhulu2120gi,  ROT0, "IGS",       "Huahua Shijie II (v100FI, set 2)",           MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1995,  huluw2,         0,        jinhulu2,        huluw2,        jinhulu2_state,  init_huluw2,         ROT0, "IGS",       "Hu Lu Wang II (v100KI)",                     MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1995,  hsheng2,        0,        jinhulu2,        jinhulu2,      jinhulu2_state,  init_hsheng2,        ROT0, "IGS",       "Hua Shen II (v120DI)",                       MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1995,  dafuwng3,       0,        jinhulu2,        jinhulu2,      jinhulu2_state,  init_dafuwng3,       ROT0, "IGS",       "Da Fu Weng III (V130LI)",                    MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1996,  zuanshiw,       0,        jinhulu2,        zuanshiw,      jinhulu2_state,  init_jinhulu2120gi,  ROT0, "IGS",       "Zuanshi Wutai (V110II)",                     MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1996,  zuanshiw101is,  zuanshiw, jinhulu2_igs033, zuanshiw101is, jinhulu2_state,  init_zuanshiw101is,  ROT0, "IGS",       "Zuanshi Wutai (V101IS)",                     MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // link version, see TODO
+GAME( 2002,  jinhuang,       0,        jinhuang,        jinhuang,      jinhulu2_state,  init_jinhuang,       ROT0, "IGS",       "Jin Huangguan",                              MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // different memory map
+GAME( 1998,  sleyuan2,       0,        jinhulu2,        jinhulu2,      jinhulu2_state,  init_sleyuan2,       ROT0, "IGS",       "Shuiguo Leyuan II (V150UI)",                 MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
+GAME( 1995,  dahuangg,       0,        jinhuang,        jinhuang,      jinhulu2_state,  init_dahuangg,       ROT0, "IGS",       "Da Huangguan",                               MACHINE_NOT_WORKING | MACHINE_SUPPORTS_SAVE ) // hopper
