@@ -534,6 +534,9 @@ void abc1600_state::fw1_w(uint8_t data)
 
 	// density select
 	m_fdc->dden_w(BIT(data, 1));
+
+	// 9229B divides 16 MHz to 1 MHz for 5.25" drives and to 2 MHz for 8" drives
+	m_fdc->set_unscaled_clock(XTAL(64'000'000) / (BIT(data, 3) ? 64 : 32));
 }
 
 
@@ -975,6 +978,7 @@ u8 abc1600_state::scc_irq_ack_r()
 static void abc1600_floppies(device_slot_interface &device)
 {
 	device.option_add("525qd", FLOPPY_525_QD);
+	device.option_add("8dsdd", FLOPPY_8_DSDD);
 }
 
 void abc1600_state::floppy_formats(format_registration &fr)

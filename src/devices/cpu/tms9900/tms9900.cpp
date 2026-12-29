@@ -2446,6 +2446,14 @@ void tms99xx_device::alu_jmp()
 
 	if (m_state==0)
 	{
+		// Two fixes found by Claude (verified on real hardware):
+		// * JLE tests the EQ bit regardless of the state of other bits, so it
+		//   does not suffice to simply check for (L>)=0
+		// * JH tests the EQ bit to be 0, so it does not suffice to check
+		//   for (L>)=1
+		// Both may be affected by edge cases of status bit manipulations;
+		// a normal compare would not set both L> and EQ. However, a COC may
+		// set EQ without clearing other status bits.
 		switch (m_command)
 		{
 		case JMP:
@@ -2454,8 +2462,8 @@ void tms99xx_device::alu_jmp()
 		case JLT:   // LAECOP == x00xxx
 			cond = ((ST & (ST_AGT | ST_EQ))==0);
 			break;
-		case JLE:   // LAECOP == 0xxxxx
-			cond = ((ST & ST_LH)==0);
+		case JLE:   // LAECOP == 0xxxxx | xx1xxx  (EQ is tested separately)
+			cond = ((ST & ST_LH)==0 || (ST & ST_EQ)!=0);
 			break;
 		case JEQ:   // LAECOP == xx1xxx
 			cond = ((ST & ST_EQ)!=0);
@@ -2481,8 +2489,8 @@ void tms99xx_device::alu_jmp()
 		case JL:    // LAECOP == 0x0xxx
 			cond = ((ST & (ST_LH | ST_EQ)) == 0);
 			break;
-		case JH:    // LAECOP == 1xxxxx
-			cond = ((ST & ST_LH)!=0);
+		case JH:    // LAECOP == 1x0xxx
+			cond = ((ST & ST_LH)!=0 && (ST & ST_EQ)==0);
 			break;
 		case JOP:   // LAECOP == xxxxx1
 			cond = ((ST & ST_OP)!=0);

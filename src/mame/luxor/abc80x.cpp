@@ -153,17 +153,6 @@ Notes:
 //**************************************************************************
 
 //-------------------------------------------------
-//  DISCRETE_SOUND( abc800 )
-//-------------------------------------------------
-
-static DISCRETE_SOUND_START( abc800_discrete )
-	DISCRETE_INPUT_LOGIC(NODE_01)
-	DISCRETE_LOGIC_JKFLIPFLOP(NODE_02, 1,1, NODE_01, 1, 1) // 74LS393 @ 7C (input _CP0, output Q0)
-	DISCRETE_OUTPUT(NODE_02, 5000)
-DISCRETE_SOUND_END
-
-
-//-------------------------------------------------
 //  pling_r - speaker read
 //-------------------------------------------------
 
@@ -171,8 +160,9 @@ uint8_t abc800_state::pling_r()
 {
 	if (!machine().side_effects_disabled())
 	{
-		m_discrete->write(NODE_01, 0);
-		m_discrete->write(NODE_01, 1);
+		// every read clocks a divide-by-two stage
+		m_pling = !m_pling; // 74LS390 @ 7C, output QA
+		m_speaker->level_w(m_pling);
 	}
 
 	return 0xff;
@@ -609,6 +599,7 @@ void abc806_state::abc806_io(address_map &map)
 {
 	abc800m_io(map);
 
+	map(0x05, 0x05).mirror(0xff18).nopr(); // INP5 is not used on the ABC 806
 	map(0x06, 0x06).mirror(0xff18).w(FUNC(abc806_state::hrs_w));
 	map(0x07, 0x07).select(0xff00).mirror(0x18).w(FUNC(abc806_state::hrc_w));
 	map(0x34, 0x34).select(0xff00).rw(FUNC(abc806_state::mai_r), FUNC(abc806_state::mao_w));
@@ -853,6 +844,7 @@ void abc800_state::machine_start()
 	save_item(NAME(m_fetch_charram));
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
+	save_item(NAME(m_pling));
 	save_item(NAME(m_sio_txcb));
 	save_item(NAME(m_sio_txdb));
 	save_item(NAME(m_sio_rtsb));
@@ -871,6 +863,7 @@ void abc800_state::machine_reset()
 	m_dart->ctsb_w(0); // 0 = 50Hz, 1 = 60Hz
 
 	m_dfd_in = 0;
+	m_pling = false;
 }
 
 
@@ -883,6 +876,7 @@ void abc802_state::machine_start()
 	// register for state saving
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
+	save_item(NAME(m_pling));
 	save_item(NAME(m_sio_txcb));
 	save_item(NAME(m_sio_txdb));
 	save_item(NAME(m_sio_rtsb));
@@ -913,6 +907,7 @@ void abc802_state::machine_reset()
 	m_dart->ctsb_w(BIT(config, 3)); // 0 = 50Hz, 1 = 60Hz
 
 	m_dfd_in = 0;
+	m_pling = false;
 }
 
 
@@ -1062,10 +1057,6 @@ void abc800_state::common(machine_config &config)
 	m_dart->out_txdb_callback().set(ABC_KEYBOARD_PORT_TAG, FUNC(abc_keyboard_port_device::txd_w));
 	m_dart->out_int_callback().set_inputline(m_maincpu, INPUT_LINE_IRQ0);
 
-	// sound hardware
-	SPEAKER(config, "mono").front_center();
-	DISCRETE(config, m_discrete, abc800_discrete).add_route(ALL_OUTPUTS, "mono", 0.80);
-
 	rs232_port_device &rs232a(RS232_PORT(config, RS232_A_TAG, printer_devices, nullptr));
 	rs232a.rxd_handler().set(m_dart, FUNC(z80dart_device::rxa_w));
 	rs232a.dcd_handler().set(m_dart, FUNC(z80dart_device::dcda_w));
@@ -1091,6 +1082,17 @@ void abc800_state::common(machine_config &config)
 
 
 //-------------------------------------------------
+//  machine_config( abc800_sound )
+//-------------------------------------------------
+
+void abc800_state::abc800_sound(machine_config &config)
+{
+	SPEAKER(config, "mono").front_center();
+	SPEAKER_SOUND(config, m_speaker).add_route(ALL_OUTPUTS, "mono", 0.12);
+}
+
+
+//-------------------------------------------------
 //  machine_config( abc800c )
 //-------------------------------------------------
 
@@ -1104,6 +1106,9 @@ void abc800c_state::abc800c(machine_config &config)
 
 	// video hardware
 	abc800c_video(config);
+
+	// sound hardware
+	abc800_sound(config);
 
 	// peripheral hardware
 	m_dart->out_dtrb_callback().set(FUNC(abc800_state::keydtr_w));
@@ -1141,6 +1146,9 @@ void abc800m_state::abc800m(machine_config &config)
 	// video hardware
 	abc800m_video(config);
 
+	// sound hardware
+	abc800_sound(config);
+
 	// peripheral hardware
 	m_dart->out_dtrb_callback().set(FUNC(abc800_state::keydtr_w));
 
@@ -1176,6 +1184,9 @@ void abc802_state::abc802(machine_config &config)
 
 	// video hardware
 	abc802_video(config);
+
+	// sound hardware
+	abc800_sound(config);
 
 	// peripheral hardware
 	m_dart->out_dtrb_callback().set(FUNC(abc802_state::lrs_w));
@@ -1298,9 +1309,9 @@ ROM_START( abc800c )
 	ROMX_LOAD( "abc 6-23.2k", 0x6000, 0x1000, CRC(63a5646c) SHA1(e97c94d97ea19821e4c576e9006ed1f1f5e3d7cb), ROM_BIOS(1) )
 	ROM_SYSTEM_BIOS( 2, "6-13", "ABC-DOS (1982-07-19)" )
 	ROMX_LOAD( "abc 6-13.2k", 0x6000, 0x1000, CRC(6fa71fb6) SHA1(b037dfb3de7b65d244c6357cd146376d4237dab6), ROM_BIOS(2) )
-	ROM_SYSTEM_BIOS( 3, "6-11", "UFD-DOS v.19 (1983-05-31)" )
+	ROM_SYSTEM_BIOS( 3, "6-11", "UFD-DOS v.15 (1983-05-31)" )
 	ROMX_LOAD( "abc 6-11.2k", 0x6000, 0x1000, CRC(2a45be80) SHA1(bf08a18a74e8bdaee2656a3c8246c0122398b58f), ROM_BIOS(3) )
-	ROM_SYSTEM_BIOS( 4, "6-52", "UFD-DOS v.20 (1984-03-02)" )
+	ROM_SYSTEM_BIOS( 4, "6-52", "UFD-DOS v.19 (1984-03-02)" )
 	ROMX_LOAD( "abc 6-52.2k", 0x6000, 0x1000, CRC(c311b57a) SHA1(4bd2a541314e53955a0d53ef2f9822a202daa485), ROM_BIOS(4) )
 	ROM_LOAD( "abc 7-2.2j",   0x7000, 0x1000, CRC(fd137866) SHA1(3ac914d90db1503f61397c0ea26914eb38725044) )
 	ROM_LOAD( "abc 7-21.2j",  0x7000, 0x1000, CRC(4d2b589f) SHA1(8772119e002943d9891f77eb59d1d2491a834ccd) )
@@ -1333,9 +1344,9 @@ ROM_START( abc800m )
 	ROMX_LOAD( "abc 6-23.2k", 0x6000, 0x1000, CRC(63a5646c) SHA1(e97c94d97ea19821e4c576e9006ed1f1f5e3d7cb), ROM_BIOS(1) )
 	ROM_SYSTEM_BIOS( 2, "6-13", "ABC-DOS (1982-07-19)" )
 	ROMX_LOAD( "abc 6-13.2k", 0x6000, 0x1000, CRC(6fa71fb6) SHA1(b037dfb3de7b65d244c6357cd146376d4237dab6), ROM_BIOS(2) )
-	ROM_SYSTEM_BIOS( 3, "6-11", "UFD-DOS v.19 (1983-05-31)" )
+	ROM_SYSTEM_BIOS( 3, "6-11", "UFD-DOS v.15 (1983-05-31)" )
 	ROMX_LOAD( "abc 6-11.2k", 0x6000, 0x1000, CRC(2a45be80) SHA1(bf08a18a74e8bdaee2656a3c8246c0122398b58f), ROM_BIOS(3) )
-	ROM_SYSTEM_BIOS( 4, "6-52", "UFD-DOS v.20 (1984-03-02)" )
+	ROM_SYSTEM_BIOS( 4, "6-52", "UFD-DOS v.19 (1984-03-02)" )
 	ROMX_LOAD( "abc 6-52.2k", 0x6000, 0x1000, CRC(c311b57a) SHA1(4bd2a541314e53955a0d53ef2f9822a202daa485), ROM_BIOS(4) )
 	ROM_LOAD( "abc 7-2.2j",   0x7000, 0x1000, CRC(fd137866) SHA1(3ac914d90db1503f61397c0ea26914eb38725044) )
 	ROM_LOAD( "abc 7-21.2j",  0x7000, 0x1000, CRC(4d2b589f) SHA1(8772119e002943d9891f77eb59d1d2491a834ccd) )
@@ -1388,13 +1399,13 @@ ROM_START( abc802 )
 	ROM_LOAD( "abc 02-11.9f",  0x0000, 0x2000, CRC(b86537b2) SHA1(4b7731ef801f9a03de0b5acd955f1e4a1828355d) )
 	ROM_LOAD( "abc 12-11.11f", 0x2000, 0x2000, CRC(3561c671) SHA1(f12a7c0fe5670ffed53c794d96eb8959c4d9f828) )
 	ROM_LOAD( "abc 22-11.12f", 0x4000, 0x2000, CRC(8dcb1cc7) SHA1(535cfd66c84c0370fd022d6edf702d3d1ad1b113) )
-	ROM_SYSTEM_BIOS( 0, "abc", "ABC-DOS (1983-05-31)" )
+	ROM_SYSTEM_BIOS( 0, "abc", "UFD-DOS v.15 (1983-05-31)" )
 	ROMX_LOAD( "abc 32-12.14f", 0x6000, 0x2000, CRC(23cd0f43) SHA1(639daec4565dcdb4de408b808d0c6cd97baa35d2), ROM_BIOS(0) )
 	ROM_SYSTEM_BIOS( 1, "ufd19", "UFD-DOS v.19 (1984-03-02)" )
 	ROMX_LOAD( "abc 32-21.14f", 0x6000, 0x2000, CRC(57050b98) SHA1(b977e54d1426346a97c98febd8a193c3e8259574), ROM_BIOS(1) )
 	ROM_SYSTEM_BIOS( 2, "ufd20", "UFD-DOS v.20 (1984-04-03)" )
 	ROMX_LOAD( "abc 32-31.14f", 0x6000, 0x2000, CRC(fc8be7a8) SHA1(a1d4cb45cf5ae21e636dddfa70c99bfd2050ad60), ROM_BIOS(2) )
-	ROM_SYSTEM_BIOS( 3, "mica620", "MICA DOS v.20 (1984-03-02)" )
+	ROM_SYSTEM_BIOS( 3, "mica620", "MICA DOS v.19 (1984-03-02)" )
 	ROMX_LOAD( "mica820.14f",   0x6000, 0x2000, CRC(edf998af) SHA1(daae7e1ff6ef3e0ddb83e932f324c56f4a98f79b), ROM_BIOS(3) )
 	ROM_SYSTEM_BIOS( 4, "luxnet01", "LUXNET node 1" )
 	ROMX_LOAD( "322n01.14f",   0x6000, 0x2000, CRC(0911bc92) SHA1(bf58b3be40ce07638eb265aa2dd97c5562a0c41b), ROM_BIOS(4) )
