@@ -3852,6 +3852,24 @@ ROM_START( pclub2ts ) // 837-12765-02 (stickered) ROM BD, protection device not 
 	ROM_LOAD( "315-6056.ic13", 0x200, 0x117, NO_DUMP ) // PALCE16V8H-10JC on the back side of the cart
 ROM_END
 
+// パラサとなかまたち プリント倶楽部
+ROM_START( pclubpar )
+	STV_BIOS
+
+	ROM_REGION32_BE( 0x3000000, "cart", ROMREGION_ERASEFF )
+
+	ROM_LOAD16_WORD_SWAP( "ic22.bin", 0x0200000, 0x0200000, CRC(183ac38d) SHA1(0794cd4d6544d56536e932c03854409bf4d3a7bd) )
+	ROM_LOAD16_WORD_SWAP( "ic24.bin", 0x0400000, 0x0200000, CRC(35721f04) SHA1(9658c9526a3d1dde89e1b6fd986b3469011813ca) ) // same as pclubol
+	ROM_LOAD16_WORD_SWAP( "ic26.bin", 0x0600000, 0x0200000, CRC(c0314308) SHA1(0dfa9ee84cfec3557170f930283b5baec1504acd) )
+	ROM_LOAD16_WORD_SWAP( "ic28.bin", 0x0800000, 0x0200000, CRC(e8ed4adf) SHA1(e2e71f73bb93a7885313fa9e00e5e82d0d8de505) )
+	ROM_LOAD16_WORD_SWAP( "ic30.bin", 0x0a00000, 0x0200000, CRC(df0573ae) SHA1(7a1797d4fb9a540faf53caceec7b05b60954d24f) )
+	ROM_LOAD16_WORD_SWAP( "ic32.bin", 0x0c00000, 0x0200000, CRC(2cbe3be6) SHA1(3aa12c7fe273c8bc6a34106bf2cf50465549d607) )
+	ROM_LOAD16_WORD_SWAP( "ic34.bin", 0x0e00000, 0x0200000, CRC(3d6e0d3b) SHA1(bc5219c03787bcf309a595faae0d53b7e332c42f) )
+
+	ROM_REGION16_BE( 0x80, "eeprom", 0 ) // preconfigured to 1 player
+	ROM_LOAD( "pclubpar.nv", 0x0000, 0x0080, CRC(be375441) SHA1(015c22b9097084fa8cb8d8ca357e41d17e6e43c6) )
+ROM_END
+
 ROM_START( prc298au ) // set to 1p
 	STV_BIOS
 
@@ -4448,6 +4466,7 @@ GAME( 1999, pclubol,   stvbios, stv,      stv,      stvpc_state, init_stv,      
 GAME( 1997, pclub2kc,  stvbios, stv,      stv,      stvpc_state, init_stv,        ROT0,   "Atlus",                        "Print Club Kome Kome Club (J 970203 V1.000)", MACHINE_NOT_WORKING )
 GAME( 1997, pclubyo,   stvbios, stv,      stv,      stvpc_state, init_stv,        ROT0,   "Atlus",                        "Print Club Yoshimoto V1 (J 970208 V1.000)", MACHINE_NOT_WORKING ) // Yoshimoto V1 on cart, internal string YOSHIMOTO KOGYO
 GAME( 1997, pclubyo2,  stvbios, stv,      stv,      stvpc_state, init_stv,        ROT0,   "Atlus",                        "Print Club Yoshimoto V2 (J 970422 V1.100)", MACHINE_NOT_WORKING )
+GAME( 1997, pclubpar,  stvbios, stv,      stv,      stvpc_state, init_stv,        ROT0,   "Sega",                         "Parasa to Nakama-tachi Print Club (J 970912 V0.900)", MACHINE_NOT_WORKING ) // internal string P.CLUB PARASA
 
 GAME( 1997, pclove,    stvbios, stv_0231, stv,      stvpc_state, init_5838,       ROT0,   "Atlus",                        "Print Club LoveLove (J 970421 V1.000)", MACHINE_NOT_WORKING ) // uses the same type of protection as decathlete
 GAME( 1997, pclove2,   stvbios, stv_0231, stv,      stvpc_state, init_5838,       ROT0,   "Atlus",                        "Print Club LoveLove Ver 2 (J 970825 V1.000)", MACHINE_NOT_WORKING ) // ^
