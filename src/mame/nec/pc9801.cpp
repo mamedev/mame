@@ -1937,14 +1937,6 @@ void pc9801_atapi_devices(device_slot_interface &device)
 	device.option_add("pc98_cd", PC98_CD);
 }
 
-template <typename T>
-void pc9801_state::add_gdcs(machine_config &config, const T &gdc)
-{
-	gdc(config, m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
-	gdc(config, m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
-	config_video(config);
-}
-
 void pc9801_state::config_video(machine_config &config)
 {
 	m_hgdc[0]->set_addrmap(0, &pc9801_state::upd7220_1_map);
@@ -1954,6 +1946,12 @@ void pc9801_state::config_video(machine_config &config)
 
 	m_hgdc[1]->set_addrmap(0, &pc9801_state::upd7220_2_map);
 	m_hgdc[1]->set_display_pixels(FUNC(pc9801_state::hgdc_display_pixels));
+}
+
+void pc9801vm_state::config_video(machine_config &config)
+{
+	pc9801_state::config_video(config);
+	m_hgdc[1]->set_addrmap(0, &pc9801vm_state::upd7220_grcg_2_map);
 }
 
 void pc9801_state::config_keyboard(machine_config &config)
@@ -2164,7 +2162,11 @@ void pc9801_state::pc9801(machine_config &config)
 //  RAM(config, m_ram).set_default_size("640K").set_extra_options("128K,256K,384K,512K");
 
 	pc9801_common(config);
-	add_gdcs(config, UPD7220);
+
+	UPD7220(config, m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD7220(config, m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
+
 	m_ppi_sys->out_pc_callback().set(FUNC(pc9801_state::ppi_sys_beep_portc_w));
 
 	MCFG_MACHINE_START_OVERRIDE(pc9801_state, pc9801f)
@@ -2202,7 +2204,7 @@ void pc9801_state::pc9801m(machine_config &config)
 	PC98_CBUS_SLOT(config.replace(), "cbus:1", 0, "cbus", pc98_cbus_devices, "fdd_2hd");
 }
 
-void pc9801vm_state::pc9801vm(machine_config &config, gdc_type gdc)
+void pc9801vm_state::pc9801vm(machine_config &config)
 {
 	V30(config, m_maincpu, 10'000'000);
 	m_maincpu->set_addrmap(AS_PROGRAM, &pc9801vm_state::pc9801vm_map);
@@ -2210,11 +2212,10 @@ void pc9801vm_state::pc9801vm(machine_config &config, gdc_type gdc)
 	m_maincpu->set_irq_acknowledge_callback("pic8259_master", FUNC(pic8259_device::inta_cb));
 
 	pc9801_common(config);
-	if (gdc == gdc_type::EGDC)
-		add_gdcs(config, UPD72020);
-	else
-		add_gdcs(config, UPD7220A);
-	m_hgdc[1]->set_addrmap(0, &pc9801vm_state::upd7220_grcg_2_map);
+
+	UPD7220A(config, m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD7220A(config, m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
 
 	pc9801_cbus(config);
 	PC98_CBUS_SLOT(config, "cbus:0", 0, "cbus", pc98_cbus_devices, "pc9801_26");
@@ -2362,9 +2363,9 @@ void pc9801vm_state::pc9801dx(machine_config &config)
 	PC9801_54_SIMM(config, "simm", pc9801dx_simm_options, "2mb");
 }
 
-void pc9801vm_state::pc9801rs(machine_config &config, gdc_type gdc)
+void pc9801vm_state::pc9801rs(machine_config &config)
 {
-	pc9801vm(config, gdc);
+	pc9801vm(config);
 	I386SX(config.replace(), m_maincpu, MAIN_CLOCK_X1*8); // 16 MHz
 	m_maincpu->set_addrmap(AS_PROGRAM, &pc9801vm_state::pc9801rs_map);
 	m_maincpu->set_addrmap(AS_IO, &pc9801vm_state::pc9801rs_io);
@@ -2433,7 +2434,7 @@ void pc9801us_state::pc9801us(machine_config &config)
 
 void pc9801us_state::pc9801fs(machine_config &config)
 {
-	pc9801rs(config, gdc_type::EGDC);
+	pc9801rs(config);
 	const XTAL xtal = XTAL(20'000'000); // ~20 MHz
 	I386SX(config.replace(), m_maincpu, xtal);
 	m_maincpu->set_addrmap(AS_PROGRAM, &pc9801us_state::pc9801rs_map);
@@ -2452,6 +2453,10 @@ void pc9801us_state::pc9801fs(machine_config &config)
 //  PC98_119_KBD(config.replace(), m_keyb);
 //  m_keyb->rxd_callback().set("sio_kbd", FUNC(i8251_device::write_rxd));
 
+	UPD72020(config.replace(), m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD72020(config.replace(), m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
+
 	PC98_SDIP(config, "sdip");
 
 	// RAM 640KB ~ 14.6MB
@@ -2459,9 +2464,9 @@ void pc9801us_state::pc9801fs(machine_config &config)
 	// m_ram->set_extra_options("640K,4M,8M,14M,15M");
 }
 
-void pc9801bx_state::pc9801bx2(machine_config &config, gdc_type gdc)
+void pc9801bx_state::pc9801bx2(machine_config &config)
 {
-	pc9801rs(config, gdc);
+	pc9801rs(config);
 	const XTAL xtal = XTAL(25'000'000);
 	I486(config.replace(), m_maincpu, xtal); // i486sx, ODP upgradeable
 	m_maincpu->set_addrmap(AS_PROGRAM, &pc9801bx_state::pc9801bx2_map);
@@ -2472,6 +2477,10 @@ void pc9801bx_state::pc9801bx2(machine_config &config, gdc_type gdc)
 	MCFG_MACHINE_RESET_OVERRIDE(pc9801bx_state, pc9801bx2)
 
 	pit_clock_config(config, xtal / 4); // unknown, fixes timer error at POST, /4 ~ /7
+
+	UPD72020(config.replace(), m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD72020(config.replace(), m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
 
 	PC98_SDIP(config, "sdip");
 

@@ -164,7 +164,7 @@ MACHINE_RESET_MEMBER(pc_hyper98_state,pc_h98)
 
 void pc_hyper98_state::pc_h98s(machine_config &config)
 {
-	pc9801bx2(config, gdc_type::HGDC); // normal mode, GDC type unconfirmed
+	pc9801bx2(config);
 	const XTAL xtal = XTAL(20'000'000);
 	I486(config.replace(), m_maincpu, xtal); // i486sx
 	m_maincpu->set_addrmap(AS_PROGRAM, &pc_hyper98_state::pc_h98_map);
@@ -173,6 +173,11 @@ void pc_hyper98_state::pc_h98s(machine_config &config)
 
 	MCFG_MACHINE_START_OVERRIDE(pc_hyper98_state, pc_h98)
 	MCFG_MACHINE_RESET_OVERRIDE(pc_hyper98_state, pc_h98)
+
+	// Normal mode, GDC type unconfirmed.
+	UPD7220A(config.replace(), m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD7220A(config.replace(), m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
 
 	// RAM 1.6 MB ~ 45.6 MB
 //  m_ram->set_default_size("14M");

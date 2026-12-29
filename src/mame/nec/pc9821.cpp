@@ -1300,7 +1300,7 @@ void pc9821_state::pc9821(machine_config &config)
 	// TODO: specs for a vanilla MULTi doesn't match
 	// should be 386sx at 20 MHz, this may be "just" an hacked BX4 instead by judging at
 	// what it access downstream
-	pc9801rs(config, gdc_type::EGDC);
+	pc9801rs(config);
 	const auto xtal = BASE_CLOCK / 2;
 	I486(config.replace(), m_maincpu, xtal); // unknown clock
 	m_maincpu->set_addrmap(AS_PROGRAM, &pc9821_state::pc9821_map);
@@ -1320,6 +1320,10 @@ void pc9821_state::pc9821(machine_config &config)
 	m_dmac->set_clock(xtal); // unknown clock
 
 	PALETTE(config.replace(), m_palette, FUNC(pc9821_state::palette_init), 16 + 16 + 256);
+
+	UPD72020(config.replace(), m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD72020(config.replace(), m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
 
 	PC98_119_KBD(config.replace(), m_keyb, 0);
 	m_keyb->rxd_callback().set("sio_kbd", FUNC(i8251_device::write_rxd));

@@ -175,8 +175,7 @@ protected:
 	DECLARE_MACHINE_START(pc9801_common);
 	DECLARE_MACHINE_RESET(pc9801_common);
 
-	template <typename T> void add_gdcs(machine_config &config, const T &gdc);
-	void config_video(machine_config &config);
+	virtual void config_video(machine_config &config);
 	void config_keyboard(machine_config &config);
 	void pc9801_mouse(machine_config &config);
 	void pc9801_cbus(machine_config &config);
@@ -354,14 +353,13 @@ public:
 	{
 	}
 
-	enum class gdc_type { HGDC, EGDC };
-
-	void pc9801vm(machine_config &config, gdc_type gdc = gdc_type::HGDC);
+	virtual void config_video(machine_config &config) override;
+	void pc9801vm(machine_config &config);
 	void pc9801uv(machine_config &config);
 
 	void pc9801ux(machine_config &config);
 	void pc9801vx(machine_config &config);
-	void pc9801rs(machine_config &config, gdc_type gdc = gdc_type::HGDC);
+	void pc9801rs(machine_config &config);
 	void pc9801dx(machine_config &config);
 
 	void init_pc9801vm_kanji();
@@ -548,7 +546,7 @@ public:
 	{
 	}
 
-	void pc9801bx2(machine_config &config, gdc_type gdc = gdc_type::EGDC);
+	void pc9801bx2(machine_config &config);
 
 protected:
 	void pc9801bx2_io(address_map &map) ATTR_COLD;
