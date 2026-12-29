@@ -126,7 +126,9 @@ private:
 	inline void update_hsync_timer(int state);
 	inline void update_blank_timer(int state);
 	inline void recompute_parameters();
+	void set_sync_parameters();
 	uint32_t address_mask() const;
+	bool bitmap_drawing() const;
 	inline void reset_figs_param();
 	inline void rdat(uint8_t type, uint8_t mod);
 	inline uint16_t read_vram();

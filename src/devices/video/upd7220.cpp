@@ -520,50 +520,26 @@ inline void upd7220_device::rdat(uint8_t type, uint8_t mod)
 //-------------------------------------------------
 inline void upd7220_device::write_vram(uint8_t type, uint8_t mod, uint16_t data)
 {
-	uint16_t const mask = m_mask & m_wmask;
-	uint16_t current = readword(m_ead);
+	uint16_t mask = m_mask & m_wmask;
+	if (type == 2)
+		mask &= 0x00ff;
+	else if (type == 3)
+		mask &= 0xff00;
 
-	switch(mod & 3)
+	uint16_t current = readword(m_ead);
+	switch (mod & 3)
 	{
-	case 0x00: //replace
-		switch (type)
-		{
-		case 0: current = (current & (~mask)) | (data & mask); break;
-		case 2: current = (current & ~(mask & 0xff)) | (data & (mask & 0xff)); break;
-		case 3: current = (current & ~(mask & 0xff00)) | (data & (mask & 0xff00)); break;
-		}
-		break;
-	case 0x01: //complement
-		switch (type)
-		{
-		case 0: current = current ^ (data & mask); break;
-		case 2: current = current ^ (data & (mask & 0xff)); break;
-		case 3: current = current ^ (data & (mask & 0xff00)); break;
-		}
-		break;
-	case 0x02: //reset to zero
-		switch (type)
-		{
-		case 0: current = current & ~(data & mask); break;
-		case 2: current = current & ~(data & (mask & 0xff)); break;
-		case 3: current = current & ~(data & (mask & 0xff00)); break;
-		}
-		break;
-	case 0x03: //set to one
-		switch (type)
-		{
-		case 0: current = current | (data & mask); break;
-		case 2: current = current | (data & (mask & 0xff)); break;
-		case 3: current = current | (data & (mask & 0xff00)); break;
-		}
-		break;
+	case 0: current = (current & ~mask) | (data & mask); break; // replace
+	case 1: current ^= data & mask; break; // complement
+	case 2: current &= ~(data & mask); break; // reset to zero
+	case 3: current |= data & mask; break; // set to one
 	}
 	writeword(m_ead, current);
 }
 
 inline void upd7220_device::wdat(uint8_t type, uint8_t mod)
 {
-	if(type == 1)
+	if (type == 1)
 	{
 		logerror("uPD7220 invalid type 1 WDAT parameter\n");
 		return;
@@ -572,20 +548,12 @@ inline void upd7220_device::wdat(uint8_t type, uint8_t mod)
 	// The original GDC expands bit 0 in graphics mode. CURS.WG on the
 	// uPD7220A and later permits writing the supplied bitmap instead.
 	uint16_t result = m_pr[1] | (m_pr[2] << 8);
-	const uint8_t mode = m_mode & UPD7220_MODE_DISPLAY_MASK;
-	if (!m_wg && (mode == UPD7220_MODE_DISPLAY_GRAPHICS || (mode == UPD7220_MODE_DISPLAY_MIXED && m_figs.m_gd)))
+	if (bitmap_drawing() && !m_wg)
 		result = BIT(m_pr[1], 0) ? 0xffff : 0;
 	else if (type == 3)
 		result <<= 8;
 
-	//if(result)
-	{
-		//printf("%04x %02x %02x %04x %02x %02x\n",readbyte(m_ead),m_pr[1],m_pr[2],m_mask,type,mod);
-		//printf("%04x %02x %02x\n",m_ead,m_figs.m_dir,m_pitch);
-		//printf("%04x %04x %02x %04x\n",m_ead,result,mod,m_figs.m_dc);
-	}
-
-	for(int i = 0; i < m_figs.m_dc + 1; i++)
+	for (int i = 0; i < m_figs.m_dc + 1; i++)
 	{
 		write_vram(type, mod, result);
 		m_ead += x_dir[m_figs.m_dir] + (y_dir[m_figs.m_dir] * get_pitch());
@@ -1062,16 +1030,20 @@ uint32_t upd7220_device::address_mask() const
 }
 
 
+bool upd7220_device::bitmap_drawing() const
+{
+	const uint8_t mode = m_mode & UPD7220_MODE_DISPLAY_MASK;
+	return mode == UPD7220_MODE_DISPLAY_GRAPHICS || (mode == UPD7220_MODE_DISPLAY_MIXED && m_figs.m_gd);
+}
+
+
 //-------------------------------------------------
 //  get_pattern -
 //-------------------------------------------------
 
 uint16_t upd7220_device::get_pattern(uint8_t cycle)
 {
-	bool mixed = ((m_mode & UPD7220_MODE_DISPLAY_MASK) == UPD7220_MODE_DISPLAY_MIXED);
-	bool graphics = ((m_mode & UPD7220_MODE_DISPLAY_MASK) == UPD7220_MODE_DISPLAY_GRAPHICS);
-
-	if ((mixed && m_figs.m_gd) || graphics)
+	if (bitmap_drawing())
 	{
 		return ((m_pattern >> (cycle & 0xf)) & 1) * 0xffff;
 	}
@@ -1217,6 +1189,48 @@ int upd72020_device::translate_command(uint8_t data)
 
 
 //-------------------------------------------------
+//  set_sync_parameters - RESET and SYNC
+//-------------------------------------------------
+
+void upd7220_device::set_sync_parameters()
+{
+	// SYNC can change just the mode without reprogramming the raster timing.
+	if (m_param_ptr == 2)
+	{
+		m_mode = m_pr[1];
+		m_ead &= address_mask();
+		m_lad &= address_mask();
+	}
+	if (m_param_ptr != 9)
+		return;
+
+	m_aw = m_pr[2] + 2;
+	m_hs = (m_pr[3] & 0x1f) + 1;
+	m_vs = ((m_pr[4] & 0x03) << 3) | (m_pr[3] >> 5);
+	m_hfp = (m_pr[4] >> 2) + 1;
+	m_hbp = (m_pr[5] & 0x3f) + 1;
+	m_vfp = m_pr[6] & 0x3f;
+	m_al = ((m_pr[8] & 0x03) << 8) | m_pr[7];
+	m_vbp = m_pr[8] >> 2;
+
+	m_pitch = m_aw;
+
+	if (type() != UPD7220)
+	{
+		m_vh = BIT(m_pr[6], 7);
+		m_pitch = ((m_pr[5] & 0x40) << 2) | (m_pitch & 0xff);
+		m_al += (m_pr[6] >> 6) & 1;
+	}
+
+	LOGCMD("- Mode: %02x\n", m_mode);
+	LOGCMD("- HS=%u HBP=%u AW=%u HFP=%u PITCH=%u\n", m_hs, m_hbp, m_aw, m_hfp, m_pitch);
+	LOGCMD("- VS=%u VBP=%u AL=%u VFP=%u\n", m_vs, m_vbp, m_al, m_vfp);
+
+	recompute_parameters();
+}
+
+
+//-------------------------------------------------
 //  process_fifo -
 //-------------------------------------------------
 
@@ -1267,9 +1281,8 @@ void upd7220_device::process_fifo()
 	case COMMAND_RESET: /* reset */
 	case COMMAND_RESET2:
 	case COMMAND_RESET3:
-		switch (m_param_ptr)
+		if (flag == FIFO_COMMAND)
 		{
-		case 1:
 			LOGCMD("RESET %02x\n", cr);
 
 			m_de = (cr == COMMAND_RESET3);
@@ -1290,40 +1303,9 @@ void upd7220_device::process_fifo()
 			m_sr &= ~UPD7220_SR_DRAWING_IN_PROGRESS;
 			fifo_clear();
 			stop_dma();
-			break;
-
-		case 2:
-			m_mode = m_pr[1];
-			m_ead &= address_mask();
-			m_lad &= address_mask();
-			break;
-
-		case 9:
-			m_aw = m_pr[2] + 2;
-			m_hs = (m_pr[3] & 0x1f) + 1;
-			m_vs = ((m_pr[4] & 0x03) << 3) | (m_pr[3] >> 5);
-			m_hfp = (m_pr[4] >> 2) + 1;
-			m_hbp = (m_pr[5] & 0x3f) + 1;
-			m_vfp = m_pr[6] & 0x3f;
-			m_al = ((m_pr[8] & 0x03) << 8) | m_pr[7];
-			m_vbp = m_pr[8] >> 2;
-
-			m_pitch = m_aw;
-
-			if (type() != UPD7220)
-			{
-				m_vh = BIT(m_pr[6], 7);
-				m_pitch = ((m_pr[5] & 0x40) << 2) | (m_pitch & 0xff);
-				m_al += (m_pr[6] >> 6) & 1;
-			}
-
-			LOGCMD("- Mode: %02x\n", m_mode);
-			LOGCMD("- HS=%u HBP=%u AW=%u HFP=%u PITCH=%u\n", m_hs, m_hbp, m_aw, m_hfp, m_pitch);
-			LOGCMD("- VS=%u VBP=%u AL=%u VFP=%u\n", m_vs, m_vbp, m_al, m_vfp);
-
-			recompute_parameters();
-			break;
 		}
+		else
+			set_sync_parameters();
 		break;
 
 	case COMMAND_SYNC: /* sync format specify */
@@ -1332,40 +1314,8 @@ void upd7220_device::process_fifo()
 			m_de = m_cr & 1;
 			LOGCMD2("SYNC %u\n", m_de);
 		}
-
-		// TODO: merge implementation with above
-		if (m_param_ptr == 2)
-		{
-			m_mode = m_pr[1];
-			m_ead &= address_mask();
-			m_lad &= address_mask();
-		}
-		else if (m_param_ptr == 9)
-		{
-			m_aw = m_pr[2] + 2;
-			m_hs = (m_pr[3] & 0x1f) + 1;
-			m_vs = ((m_pr[4] & 0x03) << 3) | (m_pr[3] >> 5);
-			m_hfp = (m_pr[4] >> 2) + 1;
-			m_hbp = (m_pr[5] & 0x3f) + 1;
-			m_vfp = m_pr[6] & 0x3f;
-			m_al = ((m_pr[8] & 0x03) << 8) | m_pr[7];
-			m_vbp = m_pr[8] >> 2;
-
-			m_pitch = m_aw;
-
-			if (type() != UPD7220)
-			{
-				m_vh = BIT(m_pr[6], 7);
-				m_pitch = ((m_pr[5] & 0x40) << 2) | (m_pitch & 0xff);
-				m_al += (m_pr[6] >> 6) & 1;
-			}
-
-			LOGCMD("- Mode: %02x\n", m_mode);
-			LOGCMD("- HS=%u HBP=%u AW=%u HFP=%u PITCH=%u\n", m_hs, m_hbp, m_aw, m_hfp, m_pitch);
-			LOGCMD("- VS=%u VBP=%u AL=%u VFP=%u\n", m_vs, m_vbp, m_al, m_vfp);
-
-			recompute_parameters();
-		}
+		else
+			set_sync_parameters();
 		break;
 
 	case COMMAND_VSYNC: /* vertical sync mode */
