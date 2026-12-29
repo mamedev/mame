@@ -315,7 +315,7 @@ void ns32081_device_base::execute()
 	
 	// not lfsr or sfsr but handled in switch
 	m_fsr &= ~FSR_TT;
-	
+
 	softfloat_exceptionFlags = 0;
 	m_status = 0;
 	m_tcy = 0;
