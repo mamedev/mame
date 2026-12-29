@@ -563,7 +563,14 @@ ABX:
 MUL:
 	mul();
 	@dummy_read_opcode_arg(0);
-	@dummy_vma(hd6309_native_mode() ? 8 : 9);
+	// one cycle at a time, so that an interrupt line changing part way
+	// through is seen at the right cycle
+	m_temp.w = hd6309_native_mode() ? 8 : 9;
+	while (m_temp.w-- != 0)
+	{
+		@dummy_vma(1);
+		;
+	}
 	return;
 
 RTI:
