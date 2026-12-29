@@ -1620,7 +1620,7 @@ CONS( 200?, megapad,   0, 0,  nes_vt_waixing_2mb,        nes_vt, nes_vt_waixing_
 // 060303 date code on PCB
 CONS( 2006, ablmini,   0, 0,  nes_vt_waixing_alt_pal_8mb, nes_vt, nes_vt_waixing_alt_state, empty_init, "Advance Bright Ltd", "Double Players Mini Joystick 80-in-1 (MJ8500, ABL TV Game)", MACHINE_IMPERFECT_GRAPHICS )
 
-// From a UK unit, "Taikee TK-8009A-MCU V1 20070110 TD-2K1564A0" on PCB   
+// From a UK unit, "Taikee TK-8009A-MCU V1 20070110 TD-2K1564A0" on main PCB, "TK-8009A-KEY V2 20070207 TD-12643" on IO PCB, "0055928 taikee-64in1" on box,   
 CONS( 2007, taikee64,  0, 0,  nes_vt_waixing_alt_pal_8mb, nes_vt, nes_vt_waixing_alt_state, empty_init, "Taikee", "64-in-1 Plug & Play TV Games", MACHINE_NOT_WORKING )
 
 CONS( 200?, solargm,   0,  0, nes_vt_waixing_alt_pal_8mb, nes_vt, nes_vt_waixing_alt_state, empty_init, "<unknown>", "Solar Games 80-in-1 (PAL)", MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // Solar Games logo is also found in the SunPlus based Millennium Arcade units
