@@ -25,7 +25,7 @@
 #include "machine/z80ctc.h"
 #include "machine/z80daisy.h"
 #include "machine/z80sio.h"
-#include "sound/discrete.h"
+#include "sound/spkrdev.h"
 #include "video/mc6845.h"
 #include "video/saa5050.h"
 
@@ -62,7 +62,7 @@
 #define Z80CTC_TAG          "z80ctc"
 #define Z80SIO_TAG          "z80sio"
 #define Z80DART_TAG         "z80dart"
-#define DISCRETE_TAG        "discrete"
+#define SPEAKER_TAG         "speaker"
 #define CASSETTE_TAG        "cas"
 #define RS232_A_TAG         "pr"
 #define RS232_B_TAG         "v24"
@@ -86,7 +86,7 @@ public:
 		m_ctc(*this, Z80CTC_TAG),
 		m_dart(*this, Z80DART_TAG),
 		m_sio(*this, Z80SIO_TAG),
-		m_discrete(*this, DISCRETE_TAG),
+		m_speaker(*this, SPEAKER_TAG),
 		m_cassette(*this, CASSETTE_TAG),
 		m_cassette_timer(*this, TIMER_CASSETTE_TAG),
 		m_quickload(*this, "quickload"),
@@ -108,7 +108,7 @@ public:
 	required_device<z80ctc_device> m_ctc;
 	required_device<z80dart_device> m_dart;
 	required_device<z80sio_device> m_sio;
-	optional_device<discrete_sound_device> m_discrete;
+	optional_device<speaker_sound_device> m_speaker;
 	optional_device<cassette_image_device> m_cassette;
 	optional_device<timer_device> m_cassette_timer;
 	required_device<snapshot_image_device> m_quickload;
@@ -154,11 +154,15 @@ public:
 	int m_dfd_in = 0;
 	int m_tape_ctr;
 
+	// sound state
+	bool m_pling = false;                // speaker flip-flop
+
 	// video state
 	size_t m_char_ram_size = 0;
 	uint8_t m_hrs = 0;                    // HR picture start scanline
 	uint8_t m_fgctl = 0;                  // HR foreground control
 	void common(machine_config &config);
+	void abc800_sound(machine_config &config);
 	void abc800_m1(address_map &map) ATTR_COLD;
 	void abc800_mem(address_map &map) ATTR_COLD;
 	void abc800_io(address_map &map) ATTR_COLD;

@@ -153,17 +153,6 @@ Notes:
 //**************************************************************************
 
 //-------------------------------------------------
-//  DISCRETE_SOUND( abc800 )
-//-------------------------------------------------
-
-static DISCRETE_SOUND_START( abc800_discrete )
-	DISCRETE_INPUT_LOGIC(NODE_01)
-	DISCRETE_LOGIC_JKFLIPFLOP(NODE_02, 1,1, NODE_01, 1, 1) // 74LS393 @ 7C (input _CP0, output Q0)
-	DISCRETE_OUTPUT(NODE_02, 5000)
-DISCRETE_SOUND_END
-
-
-//-------------------------------------------------
 //  pling_r - speaker read
 //-------------------------------------------------
 
@@ -171,8 +160,9 @@ uint8_t abc800_state::pling_r()
 {
 	if (!machine().side_effects_disabled())
 	{
-		m_discrete->write(NODE_01, 0);
-		m_discrete->write(NODE_01, 1);
+		// every read clocks a divide-by-two stage
+		m_pling = !m_pling; // 74LS390 @ 7C, output QA
+		m_speaker->level_w(m_pling);
 	}
 
 	return 0xff;
@@ -609,6 +599,7 @@ void abc806_state::abc806_io(address_map &map)
 {
 	abc800m_io(map);
 
+	map(0x05, 0x05).mirror(0xff18).nopr(); // INP5 is not used on the ABC 806
 	map(0x06, 0x06).mirror(0xff18).w(FUNC(abc806_state::hrs_w));
 	map(0x07, 0x07).select(0xff00).mirror(0x18).w(FUNC(abc806_state::hrc_w));
 	map(0x34, 0x34).select(0xff00).rw(FUNC(abc806_state::mai_r), FUNC(abc806_state::mao_w));
@@ -853,6 +844,7 @@ void abc800_state::machine_start()
 	save_item(NAME(m_fetch_charram));
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
+	save_item(NAME(m_pling));
 	save_item(NAME(m_sio_txcb));
 	save_item(NAME(m_sio_txdb));
 	save_item(NAME(m_sio_rtsb));
@@ -871,6 +863,7 @@ void abc800_state::machine_reset()
 	m_dart->ctsb_w(0); // 0 = 50Hz, 1 = 60Hz
 
 	m_dfd_in = 0;
+	m_pling = false;
 }
 
 
@@ -883,6 +876,7 @@ void abc802_state::machine_start()
 	// register for state saving
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
+	save_item(NAME(m_pling));
 	save_item(NAME(m_sio_txcb));
 	save_item(NAME(m_sio_txdb));
 	save_item(NAME(m_sio_rtsb));
@@ -913,6 +907,7 @@ void abc802_state::machine_reset()
 	m_dart->ctsb_w(BIT(config, 3)); // 0 = 50Hz, 1 = 60Hz
 
 	m_dfd_in = 0;
+	m_pling = false;
 }
 
 
@@ -1062,10 +1057,6 @@ void abc800_state::common(machine_config &config)
 	m_dart->out_txdb_callback().set(ABC_KEYBOARD_PORT_TAG, FUNC(abc_keyboard_port_device::txd_w));
 	m_dart->out_int_callback().set_inputline(m_maincpu, INPUT_LINE_IRQ0);
 
-	// sound hardware
-	SPEAKER(config, "mono").front_center();
-	DISCRETE(config, m_discrete, abc800_discrete).add_route(ALL_OUTPUTS, "mono", 0.80);
-
 	rs232_port_device &rs232a(RS232_PORT(config, RS232_A_TAG, printer_devices, nullptr));
 	rs232a.rxd_handler().set(m_dart, FUNC(z80dart_device::rxa_w));
 	rs232a.dcd_handler().set(m_dart, FUNC(z80dart_device::dcda_w));
@@ -1091,6 +1082,17 @@ void abc800_state::common(machine_config &config)
 
 
 //-------------------------------------------------
+//  machine_config( abc800_sound )
+//-------------------------------------------------
+
+void abc800_state::abc800_sound(machine_config &config)
+{
+	SPEAKER(config, "mono").front_center();
+	SPEAKER_SOUND(config, m_speaker).add_route(ALL_OUTPUTS, "mono", 0.12);
+}
+
+
+//-------------------------------------------------
 //  machine_config( abc800c )
 //-------------------------------------------------
 
@@ -1104,6 +1106,9 @@ void abc800c_state::abc800c(machine_config &config)
 
 	// video hardware
 	abc800c_video(config);
+
+	// sound hardware
+	abc800_sound(config);
 
 	// peripheral hardware
 	m_dart->out_dtrb_callback().set(FUNC(abc800_state::keydtr_w));
@@ -1141,6 +1146,9 @@ void abc800m_state::abc800m(machine_config &config)
 	// video hardware
 	abc800m_video(config);
 
+	// sound hardware
+	abc800_sound(config);
+
 	// peripheral hardware
 	m_dart->out_dtrb_callback().set(FUNC(abc800_state::keydtr_w));
 
@@ -1176,6 +1184,9 @@ void abc802_state::abc802(machine_config &config)
 
 	// video hardware
 	abc802_video(config);
+
+	// sound hardware
+	abc800_sound(config);
 
 	// peripheral hardware
 	m_dart->out_dtrb_callback().set(FUNC(abc802_state::lrs_w));
