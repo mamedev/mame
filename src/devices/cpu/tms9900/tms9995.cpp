@@ -2826,6 +2826,7 @@ void tms9995_device::alu_jump()
 	bool cond = false;
 	int8_t displacement = (IR & 0xff);
 
+	// See tms9900.cpp for details about the conditions of JLE and JH
 	switch (m_command)
 	{
 	case JMP:
@@ -2834,8 +2835,8 @@ void tms9995_device::alu_jump()
 	case JLT:   // LAECOP == x00xxx
 		cond = ((ST & (ST_AGT | ST_EQ))==0);
 		break;
-	case JLE:   // LAECOP == 0xxxxx
-		cond = ((ST & ST_LH)==0);
+	case JLE:   // LAECOP == 0xxxxx | xx1xxx
+		cond = ((ST & ST_LH)==0 || (ST & ST_EQ)!=0);
 		break;
 	case JEQ:   // LAECOP == xx1xxx
 		cond = ((ST & ST_EQ)!=0);
@@ -2861,8 +2862,8 @@ void tms9995_device::alu_jump()
 	case JL:    // LAECOP == 0x0xxx
 		cond = ((ST & (ST_LH | ST_EQ)) == 0);
 		break;
-	case JH:    // LAECOP == 1xxxxx
-		cond = ((ST & ST_LH)!=0);
+	case JH:    // LAECOP == 1x0xxx
+		cond = ((ST & ST_LH)!=0 && (ST & ST_EQ)==0);
 		break;
 	case JOP:   // LAECOP == xxxxx1
 		cond = ((ST & ST_OP)!=0);
