@@ -900,6 +900,11 @@ ROM_START( dnv200fs )
 	ROM_LOAD16_WORD_SWAP( "famsport200in1.u2", 0x0000000, 0x8000000, CRC(f59221e2) SHA1(d532cf5a80ffe9d527efcccbf380a7a860f0fbd9) )
 ROM_END
 
+ROM_START( fs180 )
+	ROM_REGION( 0x8000000, "maincpu", ROMREGION_ERASE00 )
+	ROM_LOAD16_WORD_SWAP( "family180.u3", 0x0000000, 0x8000000, CRC(b69a64e8) SHA1(fb2fe6378826b6b2bd657515534fc5ea8af38d1f) )
+ROM_END
+
 ROM_START( m505neo )
 	ROM_REGION( 0x4000000, "maincpu", ROMREGION_ERASE00 )
 	// 1st and 2nd half are identical apart from one bit.  Likely used double capacity ROM and only wired up half of it because ROM had a problem?
@@ -1081,6 +1086,8 @@ DENMARK
 */
 
 CONS( 200?, dnv200fs, 0, 0, zon32bit_bat, oplayer,  denver_200in1_state,  init_denver,  "Denver / Senca", "Denver (GMP-270CMK2) (Family Sport 200-in-1)", MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
+
+CONS( 200?, fs180, 0, 0, zon32bit_bat, oplayer,  denver_200in1_state,  init_denver,  "GoGEN / Senca", "Maxipes Fik 180-in-1 (Family Sport 180-in-1)", MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
 
 // seems similar to the other sets in here, with both upper and lower banks, but might be unique
 CONS( 200?, movesyst, 0, 0, zon32bit,     zon32bit, mywicodx_state,       empty_init,   "<unknown>",      "Move System",  MACHINE_NOT_WORKING )

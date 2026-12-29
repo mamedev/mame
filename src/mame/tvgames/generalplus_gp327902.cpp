@@ -211,6 +211,14 @@ ROM_START( dswitch )
 	ROM_LOAD( "gpr25l1603.u3", 0x00000, 0x200000, CRC(7998db0b) SHA1(04861b9f88cd5c6d0a80a2de9b2737d0198ab4af) )
 ROM_END
 
+ROM_START( atsoncam )
+	ROM_REGION( 0x400000, "spi", ROMREGION_ERASEFF )
+	ROM_LOAD( "p25d32h.bin", 0x00000, 0x400000, CRC(305a2b6f) SHA1(63647bc3388012d53e54d5d2957868da415baea7) )
+
+	DISK_REGION( "sdcard" ) // original device came with SD card in package, so might be needed
+	DISK_IMAGE( "atsoncam", 0, SHA1(77dba377c38ef31bebf9914382bcfe0181538d29) )
+ROM_END
+
 } // anonymous namespace
 
 // Tomy / San-X devices
@@ -250,3 +258,5 @@ CONS( 2016, fairicam, 0, 0, gp327902, gp327902, generalplus_gp327902_game_state,
 // device is a storybook video projector
 CONS( 2017, dswitch, 0, 0, gp327902, gp327902, generalplus_gp327902_game_state, init_spi, "Sega Toys", "Dream Switch", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 
+// has GPNV header, unknown SoC
+CONS( 201?, atsoncam, 0, 0, gp327902, gp327902, generalplus_gp327902_game_state, init_spi, "Accutime", "Kids Interactive Camera: Sonic the Hedgehog (SNCC3009)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
