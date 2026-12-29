@@ -7,8 +7,8 @@ msgstr ""
 "Project-Id-Version: MAME\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-02-18 05:29+1100\n"
-"PO-Revision-Date: 2017-08-30 09:37+0200\n"
-"Last-Translator: theheroGAC\n"
+"PO-Revision-Date: 2026-12-29 19:19+0100\n"
+"Last-Translator: motoschifo\n"
 "Language-Team: MAME Language Team\n"
 "Language: it\n"
 "MIME-Version: 1.0\n"
@@ -256,7 +256,7 @@ msgstr ""
 
 #: src/frontend/mame/ui/selsoft.cpp:576
 msgid "[Start empty]"
-msgstr "[Inizia vuoto]"
+msgstr "[Avvia senza software]"
 
 #: src/frontend/mame/ui/selsoft.cpp:576
 msgid "[Use file manager]"
@@ -399,7 +399,7 @@ msgstr "Salta schermata informazioni sistema"
 
 #: src/frontend/mame/ui/submenu.cpp:41
 msgid "Force 4:3 aspect for snapshot display"
-msgstr "Forza aspetto 4:3 per la visualizzazione istantanea"
+msgstr "Forza aspetto 4:3 per la visualizzazione degli snapshot"
 
 #: src/frontend/mame/ui/submenu.cpp:42
 msgid "Use image as background"
@@ -519,7 +519,7 @@ msgstr "Capacità riavvolgimento"
 
 #: src/frontend/mame/ui/submenu.cpp:79
 msgid "Bilinear filtering for snapshots"
-msgstr "Filtro bilineare per istantanee"
+msgstr "Filtro bilineare per gli snapshot"
 
 #: src/frontend/mame/ui/submenu.cpp:80
 msgid "Burn-in"
@@ -531,7 +531,7 @@ msgstr "Opzioni di input"
 
 #: src/frontend/mame/ui/submenu.cpp:83
 msgid "Coin lockout"
-msgstr "Bloccaggio del credito"
+msgstr "Blocco gettoniera"
 
 #: src/frontend/mame/ui/submenu.cpp:84
 msgid "Mouse"
@@ -587,7 +587,7 @@ msgstr "Consenti input joystick contraddittori"
 
 #: src/frontend/mame/ui/submenu.cpp:97
 msgid "Coin impulse"
-msgstr "Impulso credito"
+msgstr "Impulso gettone"
 
 #: src/frontend/mame/ui/submenu.cpp:103
 msgid "Input Device Options"
@@ -619,7 +619,7 @@ msgstr "Assegnazione dispositivo disco/manopola"
 
 #: src/frontend/mame/ui/submenu.cpp:110
 msgid "Positional Device Assignment"
-msgstr "Assegnazione dispositivo leva"
+msgstr "Assegnazione dispositivo joystick rotativo"
 
 #: src/frontend/mame/ui/submenu.cpp:111
 msgid "Mouse Device Assignment"
@@ -907,7 +907,7 @@ msgid ""
 "dumped.\n"
 msgstr ""
 "Una o più ROM/immagini disco per questo sistema non sono state "
-"copiate  correttamente.\n"
+"copiate correttamente.\n"
 
 #: src/frontend/mame/ui/info.cpp:96
 msgid "Completely unemulated features: "
@@ -973,7 +973,7 @@ msgstr ""
 "\n"
 "Alcuni elementi di questo sistema non possono essere emulati accuratamente "
 "poiché richiedono interazione fisica o consistono di dispositivi meccanici. "
-"Non è possibile vivere pienamente questo sistema.\n"
+"Non è possibile riprodurre appieno l'esperienza di questo sistema.\n"
 
 #: src/frontend/mame/ui/info.cpp:167
 #, c-format
@@ -1581,12 +1581,12 @@ msgstr ""
 
 #: src/frontend/mame/ui/miscmenu.cpp:259
 msgid "Coin %1$c: NA%3$s\n"
-msgstr "Crediti %1$c: NA%3$s\n"
+msgstr "Monete %1$c: NA%3$s\n"
 
 #: src/frontend/mame/ui/miscmenu.cpp:259
 #, c-format
 msgid "Coin %1$c: %2$d%3$s\n"
-msgstr "Crediti %1$c: %2$d%3$s\n"
+msgstr "Monete %1$c: %2$d%3$s\n"
 
 #: src/frontend/mame/ui/miscmenu.cpp:262
 msgid " (locked)"
@@ -2146,7 +2146,7 @@ msgstr "Programma multimediale"
 #: src/frontend/mame/ui/dirmenu.cpp:42
 msgctxt "path-option"
 msgid "Sound Samples"
-msgstr "Campioni audio"
+msgstr "Sample audio"
 
 #: src/frontend/mame/ui/dirmenu.cpp:43
 msgctxt "path-option"
@@ -2206,7 +2206,7 @@ msgstr "Categoria INI"
 #: src/frontend/mame/ui/dirmenu.cpp:54
 msgctxt "path-option"
 msgid "Snapshots"
-msgstr "Istantanee"
+msgstr "Snapshot"
 
 #: src/frontend/mame/ui/dirmenu.cpp:55
 msgctxt "path-option"
@@ -2586,7 +2586,7 @@ msgstr "Linee"
 
 #: src/frontend/mame/ui/custui.cpp:523
 msgid "Infos text size"
-msgstr "Dimensione testo info"
+msgstr "Dimensione testo Info"
 
 #: src/frontend/mame/ui/custui.cpp:547
 msgid "Sample text - Lorem ipsum dolor sit amet, consectetur adipiscing elit."
@@ -2639,7 +2639,7 @@ msgstr "Sfondo"
 #: src/frontend/mame/ui/custui.cpp:634
 msgctxt "color-option"
 msgid "DIP switch"
-msgstr "DIP-switch"
+msgstr "DIP switch"
 
 #: src/frontend/mame/ui/custui.cpp:635
 msgctxt "color-option"
@@ -2913,7 +2913,7 @@ msgstr "Configurazione macchina"
 #: src/frontend/mame/ui/mainmenu.cpp:122
 msgctxt "menu-main"
 msgid "Bookkeeping Info"
-msgstr "Info crediti e tempi di utilizzo"
+msgstr "Statistiche gettoniera"
 
 #: src/frontend/mame/ui/mainmenu.cpp:124
 msgctxt "menu-main"
@@ -2983,7 +2983,7 @@ msgstr "Opzioni puntamento"
 #: src/frontend/mame/ui/mainmenu.cpp:167
 msgctxt "menu-main"
 msgid "Cheat"
-msgstr "Trucco"
+msgstr "Cheat"
 
 #: src/frontend/mame/ui/mainmenu.cpp:172
 msgctxt "menu-main"
@@ -3037,7 +3037,7 @@ msgstr "Informazioni"
 #: src/frontend/mame/ui/selmenu.cpp:83
 msgctxt "selmenu-artwork"
 msgid "Snapshots"
-msgstr "Istantanee"
+msgstr "Snapshot"
 
 #: src/frontend/mame/ui/selmenu.cpp:84
 msgctxt "selmenu-artwork"
@@ -3519,15 +3519,15 @@ msgstr "Risultato controllo supporti\tERRATO\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3104
 msgid "Samples Audit Result\tNone Needed\n"
-msgstr "Risultato controllo campioni\tNessuno necessario\n"
+msgstr "Risultato controllo sample\tNessuno necessario\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3106
 msgid "Samples Audit Result\tOK\n"
-msgstr "Risultato controllo campioni\tOK\n"
+msgstr "Risultato controllo sample\tOK\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3108
 msgid "Samples Audit Result\tBAD\n"
-msgstr "Risultato controllo campioni\tERRATO\n"
+msgstr "Risultato controllo sample\tERRATO\n"
 
 #: src/frontend/mame/ui/selmenu.cpp:3112
 msgid ""
@@ -3535,7 +3535,7 @@ msgid ""
 "Samples Audit\tDisabled\n"
 msgstr ""
 "Controllo supporti\tDisabilitato\n"
-"Controllo campioni\tDisabilitato\n"
+"Controllo sample\tDisabilitato\n"
 
 #: src/frontend/mame/ui/sndmenu.cpp:114 src/frontend/mame/ui/sndmenu.cpp:150
 msgid "Sample Rate"
@@ -4436,42 +4436,42 @@ msgstr "Ferma tutti i rulli"
 #: src/emu/inpttype.ipp:559
 msgctxt "input-name"
 msgid "1 Player Start"
-msgstr "Inizio giocatore 1"
+msgstr "Start giocatore 1"
 
 #: src/emu/inpttype.ipp:560
 msgctxt "input-name"
 msgid "2 Players Start"
-msgstr "Inizio giocatore 2"
+msgstr "Start giocatore 2"
 
 #: src/emu/inpttype.ipp:561
 msgctxt "input-name"
 msgid "3 Players Start"
-msgstr "Inizio giocatore 3"
+msgstr "Start giocatore 3"
 
 #: src/emu/inpttype.ipp:562
 msgctxt "input-name"
 msgid "4 Players Start"
-msgstr "Inizio giocatore 4"
+msgstr "Start giocatore 4"
 
 #: src/emu/inpttype.ipp:563
 msgctxt "input-name"
 msgid "5 Players Start"
-msgstr "Inizio giocatore 5"
+msgstr "Start giocatore 5"
 
 #: src/emu/inpttype.ipp:564
 msgctxt "input-name"
 msgid "6 Players Start"
-msgstr "Inizio giocatore 6"
+msgstr "Start giocatore 6"
 
 #: src/emu/inpttype.ipp:565
 msgctxt "input-name"
 msgid "7 Players Start"
-msgstr "Inizio giocatore 7"
+msgstr "Start giocatore 7"
 
 #: src/emu/inpttype.ipp:566
 msgctxt "input-name"
 msgid "8 Players Start"
-msgstr "Inizio giocatore 8"
+msgstr "Start giocatore 8"
 
 #: src/emu/inpttype.ipp:571
 msgctxt "input-name"
@@ -4561,22 +4561,22 @@ msgstr "Servizio 4"
 #: src/emu/inpttype.ipp:596
 msgctxt "input-name"
 msgid "Tilt 1"
-msgstr "Inclinazione 1"
+msgstr "Tilt 1"
 
 #: src/emu/inpttype.ipp:597
 msgctxt "input-name"
 msgid "Tilt 2"
-msgstr "Inclinazione 2"
+msgstr "Tilt 2"
 
 #: src/emu/inpttype.ipp:598
 msgctxt "input-name"
 msgid "Tilt 3"
-msgstr "Inclinazione 3"
+msgstr "Tilt 3"
 
 #: src/emu/inpttype.ipp:599
 msgctxt "input-name"
 msgid "Tilt 4"
-msgstr "Inclinazione 4"
+msgstr "Tilt 4"
 
 #: src/emu/inpttype.ipp:604
 msgctxt "input-name"
@@ -4591,7 +4591,7 @@ msgstr "Spegnimento"
 #: src/emu/inpttype.ipp:607
 msgctxt "input-name"
 msgid "Tilt"
-msgstr "Inclinazione"
+msgstr "Tilt"
 
 #: src/emu/inpttype.ipp:608
 msgctxt "input-name"
@@ -4743,102 +4743,102 @@ msgstr "Paddle V 10"
 #: src/emu/inpttype.ipp:686
 msgctxt "input-name"
 msgid "Positional"
-msgstr "Leva/manopola"
+msgstr "Joystick rotativo"
 
 #: src/emu/inpttype.ipp:687
 msgctxt "input-name"
 msgid "Positional 2"
-msgstr "Leva/manopola 2"
+msgstr "Joystick rotativo 2"
 
 #: src/emu/inpttype.ipp:688
 msgctxt "input-name"
 msgid "Positional 3"
-msgstr "Leva/manopola 3"
+msgstr "Joystick rotativo 3"
 
 #: src/emu/inpttype.ipp:689
 msgctxt "input-name"
 msgid "Positional 4"
-msgstr "Leva/manopola 4"
+msgstr "Joystick rotativo 4"
 
 #: src/emu/inpttype.ipp:690
 msgctxt "input-name"
 msgid "Positional 5"
-msgstr "Leva/manopola 5"
+msgstr "Joystick rotativo 5"
 
 #: src/emu/inpttype.ipp:691
 msgctxt "input-name"
 msgid "Positional 6"
-msgstr "Leva/manopola 6"
+msgstr "Joystick rotativo 6"
 
 #: src/emu/inpttype.ipp:692
 msgctxt "input-name"
 msgid "Positional 7"
-msgstr "Leva/manopola 7"
+msgstr "Joystick rotativo 7"
 
 #: src/emu/inpttype.ipp:693
 msgctxt "input-name"
 msgid "Positional 8"
-msgstr "Leva/manopola 8"
+msgstr "Joystick rotativo 8"
 
 #: src/emu/inpttype.ipp:694
 msgctxt "input-name"
 msgid "Positional 9"
-msgstr "Leva/manopola 9"
+msgstr "Joystick rotativo 9"
 
 #: src/emu/inpttype.ipp:695
 msgctxt "input-name"
 msgid "Positional 10"
-msgstr "Leva/manopola 10"
+msgstr "Joystick rotativo 10"
 
 #: src/emu/inpttype.ipp:700
 msgctxt "input-name"
 msgid "Positional V"
-msgstr "Leva/manopola V"
+msgstr "Joystick rotativo V"
 
 #: src/emu/inpttype.ipp:701
 msgctxt "input-name"
 msgid "Positional V 2"
-msgstr "Leva/manopola V 2"
+msgstr "Joystick rotativo V 2"
 
 #: src/emu/inpttype.ipp:702
 msgctxt "input-name"
 msgid "Positional V 3"
-msgstr "Leva/manopola V 3"
+msgstr "Joystick rotativo V 3"
 
 #: src/emu/inpttype.ipp:703
 msgctxt "input-name"
 msgid "Positional V 4"
-msgstr "Leva/manopola V 4"
+msgstr "Joystick rotativo V 4"
 
 #: src/emu/inpttype.ipp:704
 msgctxt "input-name"
 msgid "Positional V 5"
-msgstr "Leva/manopola V 5"
+msgstr "Joystick rotativo V 5"
 
 #: src/emu/inpttype.ipp:705
 msgctxt "input-name"
 msgid "Positional V 6"
-msgstr "Leva/manopola V 6"
+msgstr "Joystick rotativo V 6"
 
 #: src/emu/inpttype.ipp:706
 msgctxt "input-name"
 msgid "Positional V 7"
-msgstr "Leva/manopola V 7"
+msgstr "Joystick rotativo V 7"
 
 #: src/emu/inpttype.ipp:707
 msgctxt "input-name"
 msgid "Positional V 8"
-msgstr "Leva/manopola V 8"
+msgstr "Joystick rotativo V 8"
 
 #: src/emu/inpttype.ipp:708
 msgctxt "input-name"
 msgid "Positional V 9"
-msgstr "Leva/manopola V 9"
+msgstr "Joystick rotativo V 9"
 
 #: src/emu/inpttype.ipp:709
 msgctxt "input-name"
 msgid "Positional V 10"
-msgstr "Leva/manopola V 10"
+msgstr "Joystick rotativo V 10"
 
 #: src/emu/inpttype.ipp:714
 msgctxt "input-name"
@@ -5563,7 +5563,7 @@ msgstr "Mostra FPS"
 #: src/emu/inpttype.ipp:906
 msgctxt "input-name"
 msgid "Save Snapshot"
-msgstr "Salva istantanea"
+msgstr "Salva snapshot"
 
 #: src/emu/inpttype.ipp:907
 msgctxt "input-name"
@@ -5668,7 +5668,7 @@ msgstr "Attiva/disattiva schermo intero"
 #: src/osd/modules/input/input_windows.cpp:117
 msgctxt "input-name"
 msgid "Take Rendered Snapshot"
-msgstr "Scatta istantanea renderizzata"
+msgstr "Scatta snapshot renderizzato"
 
 #: src/osd/modules/input/input_windows.cpp:128 src/osd/sdl/osdsdl.cpp:388
 msgctxt "input-name"
@@ -6373,7 +6373,7 @@ msgstr "%03d:%02d:%02d"
 #: plugins/timer/init.lua:32
 msgctxt "plugin-timer"
 msgid "Wall clock"
-msgstr "Orologio a parete"
+msgstr "Tempo effettivo"
 
 #: plugins/timer/init.lua:32
 msgctxt "plugin-timer"
@@ -6398,7 +6398,7 @@ msgstr "Tempo totale"
 #: plugins/timer/init.lua:41
 msgctxt "plugin-timer"
 msgid "Play Count"
-msgstr "Conteggio riproduzioni"
+msgstr "Numero partite"
 
 #: plugins/timer/init.lua:73
 msgctxt "plugin-timer"
@@ -6442,7 +6442,7 @@ msgstr "Attivato: %s"
 
 #: plugins/cheat/init.lua:810
 msgid "Cheat"
-msgstr "Trucco"
+msgstr "Cheat"
 
 #: plugins/cheat/init.lua:860
 #, lua-format
@@ -6462,32 +6462,32 @@ msgstr "%s aggiunto"
 #: plugins/data/data_command.lua:25
 msgctxt "plugin-data"
 msgid "Command"
-msgstr "Comando"
+msgstr "Command"
 
 #: plugins/data/data_story.lua:24
 msgctxt "plugin-data"
 msgid "Mamescore"
-msgstr "Punteggio MAME"
+msgstr "Mamescore"
 
 #: plugins/data/data_sysinfo.lua:16
 msgctxt "plugin-data"
 msgid "Sysinfo"
-msgstr "Info di sistema"
+msgstr "Sysinfo"
 
 #: plugins/data/data_hiscore.lua:1220 plugins/data/data_hiscore.lua:1268
 msgctxt "plugin-data"
 msgid "High Scores"
-msgstr "Migliori punteggi"
+msgstr "High score"
 
 #: plugins/data/data_marp.lua:168
 msgctxt "plugin-data"
 msgid "MARPScore"
-msgstr "Punteggio MARP"
+msgstr "MARPScore"
 
 #: plugins/data/data_gameinit.lua:16
 msgctxt "plugin-data"
 msgid "Gameinit"
-msgstr "Inizializza gioco"
+msgstr "Gameinit"
 
 #: plugins/data/data_history.lua:207
 msgctxt "plugin-data"
@@ -6510,12 +6510,12 @@ msgstr ""
 #: plugins/data/data_messinfo.lua:24
 msgctxt "plugin-data"
 msgid "MESSinfo"
-msgstr "Info MESS"
+msgstr "MESSinfo"
 
 #: plugins/data/data_mameinfo.lua:24
 msgctxt "plugin-data"
 msgid "MAMEinfo"
-msgstr "Info MAME"
+msgstr "MAMEinfo"
 
 #: plugins/commonui/init.lua:93
 #, lua-format
@@ -6532,7 +6532,7 @@ msgstr "[root%s]"
 #: plugins/commonui/init.lua:101
 msgctxt "plugin-commonui"
 msgid "Cancel"
-msgstr "Cancella"
+msgstr "Annulla"
 
 #: plugins/commonui/init.lua:199
 msgctxt "plugin-commonui"
