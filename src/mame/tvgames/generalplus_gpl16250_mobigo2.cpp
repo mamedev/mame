@@ -86,6 +86,14 @@ ROM_START( mobigo2 )
 	ROM_LOAD( "tc58dvg02d5ta00.u5", 0x00000, 0x8400000, CRC(88d07d1d) SHA1(a64f4965c78e00d61e7b45d1117dc83fe12902d6) )
 ROM_END
 
+ROM_START( mobigo2a )
+	ROM_REGION( 0x200000, "maincpu", ROMREGION_ERASE00) // appears to be the boot ROM, has GPspispi header
+	ROM_LOAD16_WORD_SWAP( "mx25l1606e.u3", 0x00000, 0x200000, CRC(9b4421a1) SHA1(028bab76d1db93b27770cd22bb75730a615708c2) )
+
+	ROM_REGION( 0x8400000, "nandrom", ROMREGION_ERASE00 ) // no GPnandnand header so not a boot device
+	ROM_LOAD( "tc58nbg0s3eta00.u5", 0x00000, 0x8400000, CRC(73be25c7) SHA1(b13a6b075929ad0d1f1320414197d124be0ca139) )
+ROM_END
+
 
 } // anonymous namespace
 
@@ -95,5 +103,6 @@ ROM_END
 // could be GPL16230A, GPL16240A or GPL16250A
 // ----------------------------------------------------
 
-CONS( 2012, mobigo2,  0,       0, mobigo2, mobigo2, generalplus_mobigo2_state, init_spi, "VTech", "MobiGo 2 (UK)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+CONS( 2012, mobigo2,  0,       0, mobigo2, mobigo2, generalplus_mobigo2_state, init_spi, "VTech", "MobiGo 2 (UK, set 1)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+CONS( 2012, mobigo2a, mobigo2, 0, mobigo2, mobigo2, generalplus_mobigo2_state, init_spi, "VTech", "MobiGo 2 (UK, set 2)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING ) // from a pink Disney unit
 CONS( 2013, mobigo2g, mobigo2, 0, mobigo2, mobigo2, generalplus_mobigo2_state, init_spi, "VTech", "MobiGo 2 (Germany)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )

@@ -102,6 +102,11 @@ ROM_START( tetrhdmi )
 	ROM_LOAD( "mbm29lv800be.u2", 0x000000, 0x100000, CRC(e82215e8) SHA1(810e0e4cc2c76e81a22085a27014d8fac5790662) )
 ROM_END
 
+ROM_START( tetrhdmia )
+	ROM_REGION( 0x1000000, "maincpu", ROMREGION_ERASEFF )
+	ROM_LOAD( "s29al016j70tfi02.u2", 0x000000, 0x200000, CRC(82651abb) SHA1(c5870e5cba866c8c4d21f727868d088a2db6c3b5) )
+ROM_END
+
 } // anonymous namespace
 
 CONS( 2021, myaatari, 0, 0, myaatari, myaatari, myaatari_state, empty_init, "dreamGEAR", "My Arcade Atari (DGUNL-7013, Micro Player Pro)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
@@ -113,4 +118,6 @@ CONS( 2021, kuniotv,  0, 0, myaatari, myaatari, myaatari_state, empty_init, "Lit
 CONS( 2021, pachdmi,  0, 0, myaatari, myaatari, myaatari_state, empty_init, "<unknown>", "Pac-Man HDMI TV Plug & Play", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 // similar to the Pac-Man, generic looking HDMI sticks
 CONS( 2021, galghdmi, 0, 0, myaatari, myaatari, myaatari_state, empty_init, "<unknown>", "Galaga HDMI TV Plug & Play", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
-CONS( 2021, tetrhdmi, 0, 0, myaatari, myaatari, myaatari_state, empty_init, "<unknown>", "Tetris HDMI TV Plug & Play", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+
+CONS( 2021, tetrhdmi,  0,        0, myaatari, myaatari, myaatari_state, empty_init, "<unknown>", "Tetris HDMI TV Plug & Play (set 1)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+CONS( 2021, tetrhdmia, tetrhdmi, 0, myaatari, myaatari, myaatari_state, empty_init, "<unknown>", "Tetris HDMI TV Plug & Play (set 2)", MACHINE_NO_SOUND | MACHINE_NOT_WORKING )

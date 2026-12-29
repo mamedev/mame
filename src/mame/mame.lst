@@ -36074,6 +36074,7 @@ m82
 6578cjz1
 6578cjz2
 ablwikid
+cocacola
 bancook
 bandggcn
 bandgpad
@@ -36143,6 +36144,7 @@ sporzpp
 sporztn
 sudo6in1
 sudopptv
+taikee64
 timetp36
 timetp7
 tvmjfc
@@ -36199,8 +36201,11 @@ dgun2573
 dgun2573a
 dgunl3201
 dgunl3202
+dgunl3278
 fcpocket
 fingerd
+gswl
+gswlde
 k10_2l
 k10_5l
 lxpc
@@ -36238,6 +36243,7 @@ typo240
 500in1hh
 a6plus
 asthh
+cmndohh
 d12power
 d9_500
 denv150
@@ -36259,6 +36265,7 @@ goretropu12
 goretropu13
 gtct885
 h12p1000
+hema200
 hkb502
 hkb502a
 jl1810gr
@@ -36266,6 +36273,7 @@ jl2050
 jl2350
 jl2377
 jl2950
+jungle140
 lexi30
 lpgm240
 lxcap
@@ -36305,18 +36313,22 @@ mc_110cb
 mc_138cb
 mc_89in1
 mc_cb280
+miniso256
 mog_m320
 myarccn
 nesvt270
 nubsupmf
 orb240
 otrail
+pacarchh
 pactin
 pixel246
 rbbrite
 rd5_240
+rd5_240a
 red5mam
 retro620
+rs8_260
 rsps300
 rtvgc300
 rtvgc300cr
@@ -36341,10 +36353,13 @@ urban240
 vibes240
 vibes240a
 vibes240e
+vt248in1
+vt333in1
 zl383
 zonefusn
 
 @source:nintendo/nes_vt42xx.cpp
+2pready
 bittboy
 bl339
 fapocket
@@ -36366,6 +36381,7 @@ mc_9x6ss
 mc_hh210
 retro400
 rfcp168
+rs1_152
 wol260
 
 @source:nintendo/nss.cpp
@@ -36584,6 +36600,7 @@ wrecking
 110dance
 anpncpc
 anpnvt12
+cmpkt30
 cmpmx10
 cmpmx11
 dance555
@@ -36598,6 +36615,7 @@ intact89
 intg5410
 itvg48
 lxts3
+maxips60
 miwi2_16
 miwi2_7
 njp60in1
@@ -41312,7 +41330,9 @@ twinktmb
 
 @source:sega/megadriv_firecore.cpp
 atgame40
+atgmd
 bfmk
+boyup2p
 dcat16
 mahg156
 matet
@@ -41332,9 +41352,15 @@ mysinv
 mysinva
 pxp3
 pxp3a
+pxp3b
+pxp3c
+pxp3d
+pxp3e
 reactmd
 sarc110
 sarc110a
+sf2mdhh
+y519
 
 @source:sega/megadriv_rad.cpp
 banmrid
@@ -41357,6 +41383,7 @@ rad_ssoc
 @source:sega/megadriv_unksoc.cpp
 dgunl3227
 dgunl3227a
+pxp3_51
 ra145
 
 @source:sega/megadriv_sunmix.cpp
@@ -48260,7 +48287,17 @@ dgun3944
 lxcymls
 lxcympp
 lxcymsm
+lxcymsw
+lxcymts
 lxcyrace
+lxpcfzsp
+lxpcit
+lxpcku
+lxpcsw
+lxpcswge
+lxpcswit
+lxpcswsp
+red5_150
 starbuck
 
 @source:tvgames/elan_eu3a05.cpp
@@ -48298,6 +48335,7 @@ teentit
 tsbuzz
 
 @source:tvgames/generalplus_gp327902.cpp
+atsoncam
 chikawac
 dswitch
 fairicam
@@ -48319,6 +48357,7 @@ mobigoukb
 
 @source:tvgames/generalplus_gpl16250_mobigo2.cpp
 mobigo2
+mobigo2a
 mobigo2g
 
 @source:tvgames/generalplus_gpl16250_nand.cpp
@@ -48413,6 +48452,7 @@ banpear
 chiikpc
 dinopc
 disbestf
+disjwlpd
 displpc
 dmnslayg
 doraet17
@@ -48441,6 +48481,7 @@ spicanot
 sumikpc
 sumikpcp
 sumipc21
+sumtch
 tmydistb
 zippity
 zippityuk
@@ -48475,6 +48516,7 @@ myaatari
 galghdmi
 pachdmi
 tetrhdmi
+tetrhdmia
 
 @source:tvgames/pubint_storyreader.cpp
 pi_stry
@@ -48750,6 +48792,7 @@ sentx6pd
 @source:tvgames/spg2xx_senca.cpp
 cdlyoko
 dnv200fs
+fs180
 m505neo
 m521neo
 movesyst

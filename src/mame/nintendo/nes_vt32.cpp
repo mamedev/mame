@@ -88,6 +88,7 @@ public:
 
 	void nes_vt32_fp(machine_config &config) ATTR_COLD;
 	void nes_vt32_2mb(machine_config &config) ATTR_COLD;
+	void nes_vt32_4mb(machine_config &config) ATTR_COLD;
 	void nes_vt32_8mb(machine_config &config) ATTR_COLD;
 	void nes_vt32_16mb(machine_config &config) ATTR_COLD;
 	void nes_vt32_32mb(machine_config &config) ATTR_COLD;
@@ -319,6 +320,12 @@ void nes_vt32_unk_state::nes_vt32_2mb(machine_config &config)
 	m_soc->set_addrmap(AS_PROGRAM, &nes_vt32_unk_state::vt_external_space_map_2mbyte);
 }
 
+void nes_vt32_unk_state::nes_vt32_4mb(machine_config &config)
+{
+	nes_vt32_fp(config);
+	m_soc->set_addrmap(AS_PROGRAM, &nes_vt32_unk_state::vt_external_space_map_4mbyte);
+}
+
 void nes_vt32_unk_state::nes_vt32_8mb(machine_config &config)
 {
 	nes_vt32_fp(config);
@@ -372,6 +379,16 @@ ROM_END
 ROM_START( dgunl3202 )
 	ROM_REGION( 0x2000000, "mainrom", 0 )
 	ROM_LOAD( "dg308n1_s29gl256p90tfcr1_0001227e.bin", 0x00000, 0x2000000, CRC(bd5e084d) SHA1(84bd4094e0f484f7bbbf3f5277ca24a09feca45d) )
+ROM_END
+
+ROM_START( gswl )
+	ROM_REGION( 0x2000000, "mainrom", 0 )
+	ROM_LOAD( "gs_wireless_alt.bin", 0x00000, 0x2000000, CRC(f686809c) SHA1(2e025661ecaa46c4fd3b5ce985edb3d970ba80ce) )
+ROM_END
+
+ROM_START( gswlde )
+	ROM_REGION( 0x2000000, "mainrom", 0 )
+	ROM_LOAD( "s29gl256p10tfi01.u2", 0x00000, 0x2000000, CRC(0ad6060a) SHA1(929a3b8b3eb5d600b33d114a6c5f18620be07c9c) )
 ROM_END
 
 ROM_START( myaass )
@@ -499,6 +516,11 @@ ROM_START( tvkunio3 ) // blue unit
 	ROM_LOAD( "mx29lv160bt.u3", 0x00000, 0x200000, CRC(dcc4f44f) SHA1(18439fbaaf392664c506d41d5e2ec17fb5cbaa11) )
 ROM_END
 
+ROM_START( dgunl3278 )
+	ROM_REGION( 0x400000, "mainrom", 0 )
+	ROM_LOAD( "m29w320eb.u2", 0x00000, 0x400000, CRC(b98a6d39) SHA1(a2704ad939c6bc18ba4469f7d21523a747480c74) )
+ROM_END
+
 ROM_START( fingerd )
 	ROM_REGION( 0x2000000, "mainrom", 0 )
 	ROM_LOAD( "s29gl256n11tai02.u2", 0x00000, 0x2000000, CRC(58829d3c) SHA1(fab3b9914ec61f289509344b2d3f8a8b2f5bb5ba) )
@@ -518,12 +540,16 @@ CONS( 2015, dgun2573a, dgun2573,  0,  nes_vt32_32mb,     nes_vt32, nes_vt32_unk_
 CONS( 2015, rminitv,   0,  0,  nes_vt32_pal_32mb, nes_vt32, nes_vt32_unk_state, empty_init, "Orb Gaming", "Retro 'Mini TV' Console 300-in-1", MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND ) // single 32Mbyte bank!
 
 // This was available in at least 3 other form factors, some of those have been shown to use different menu backgrounds
-// Gamestation Wireless : https://youtu.be/rlX-LGO-ewM Fish background
 // Pixel Classic (DGUNL-3201) : https://youtu.be/XOUtT_wRXa4 Plane background, note, different revision, the copyright text on some games (eg. Heavy Barrel) hasn't been updated as it has on the dgunl3201 set here
 // However, sometimes the different models use the same background as this one (confirmed on one Pixel Classic at least), so there doesn't appear to be a clear way of knowing without powering them on
 CONS( 201?, dgunl3201, 0,  0,  nes_vt32_32mb, nes_vt32, nes_vt32_unk_state, empty_init, "dreamGEAR", "My Arcade Data East Classics - Pixel Classic (308-in-1) (DGUNL-3201)", MACHINE_NOT_WORKING ) // from a UK unit, single 32Mbyte bank!
 CONS( 201?, dgunl3202, 0,  0,  nes_vt32_32mb, nes_vt32, nes_vt32_unk_state, empty_init, "dreamGEAR", "My Arcade Data East Classics - Pixel Player (308-in-1) (DGUNL-3202)", MACHINE_NOT_WORKING ) // from a US unit single 32Mbyte bank!
 // There was also a 34-in-1 version of the Data East Classics in a mini-cabinet, NOT running on VT hardware, but using proper arcade ROMs, that one is reportedly running an old MAME build on an ARM SoC (although some sources say FBA)
+
+CONS( 202?, dgunl3278, 0,  0,  nes_vt32_4mb,  nes_vt32, nes_vt32_unk_state, empty_init, "dreamGear", "My Arcade Bases Loaded (7-in-1) (DGUNL-3278)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS )
+
+CONS( 201?, gswl,   0,  0,  nes_vt32_32mb, nes_vt32, nes_vt32_unk_state, empty_init, "dreamGEAR", "My Arcade Gamestation Wireless (300-in-1)", MACHINE_NOT_WORKING ) // from a UK unit, single 32Mbyte bank!
+CONS( 201?, gswlde, 0,  0,  nes_vt32_32mb, nes_vt32, nes_vt32_unk_state, empty_init, "dreamGEAR", "My Arcade Gamestation Wireless - Data East Classics (308-in-1)", MACHINE_NOT_WORKING ) // from a UK unit, single 32Mbyte bank!
 
 // many of the games don't work or have scrambled graphics, it writes 0xc0 to vtfp_411e_encryption_state_w in such cases
 CONS( 201?, myaass,    0,  0,  nes_vt32_32mb, nes_vt32, nes_vt32_unk_state, empty_init, "dreamGEAR", "My Arcade All Star Stadium - Pocket Player (307-in-1)", MACHINE_NOT_WORKING )
