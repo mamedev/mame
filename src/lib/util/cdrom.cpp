@@ -28,6 +28,7 @@
 #include <cassert>
 #include <cstdlib>
 #include <cstring>
+#include <bitset>
 #include <tuple>
 
 
