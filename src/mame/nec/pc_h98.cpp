@@ -164,7 +164,7 @@ MACHINE_RESET_MEMBER(pc_hyper98_state,pc_h98)
 
 void pc_hyper98_state::pc_h98s(machine_config &config)
 {
-	pc9801bx2(config);
+	pc9801bx2(config, gdc_type::HGDC); // normal mode, GDC type unconfirmed
 	const XTAL xtal = XTAL(20'000'000);
 	I486(config.replace(), m_maincpu, xtal); // i486sx
 	m_maincpu->set_addrmap(AS_PROGRAM, &pc_hyper98_state::pc_h98_map);

@@ -3,7 +3,7 @@
 /**************************************************************************************************
 
 Intel 82720 Graphics Display Controller emulation
-a.k.a. NEC uPD7220
+a.k.a. NEC uPD7220, also uPD7220A and uPD72020
 
 TODO:
 - implement FIFO as ring buffer;
@@ -13,8 +13,7 @@ TODO:
 - read-modify-write cycle (fixed by now?);
 - a5105: has a FIFO bug with the RDAT, should be a lot larger when it scrolls up.
   Can be fixed with a DRDY mechanism for RDAT/WDAT (fixed by now?);
-- later pc9801/pc9821 machines: throws "Invalid command byte 05" (zettmj on Epson logo),
-  actual undocumented command to reset something?
+- uPD72020 external sync and dual-port VRAM timing (WMASK TM, DTE and CY);
 - wide mode (32-bit access);
 - microbx2: sets mode=0x1f (interlace), oddly cuts off area scroll on prompt (double height chars?)
   while DEMO.1 don't.
@@ -83,7 +82,7 @@ enum
 	COMMAND_LPRD,
 	COMMAND_DMAR,
 	COMMAND_DMAW,
-	COMMAND_5A
+	COMMAND_WMASK
 };
 
 enum
@@ -122,7 +121,7 @@ enum
 #define UPD7220_COMMAND_LPRD            0xc0
 #define UPD7220_COMMAND_DMAR            0xa4 // & 0xe4
 #define UPD7220_COMMAND_DMAW            0x24 // & 0xe4
-#define UPD7220_COMMAND_5A              0x5a
+#define UPD72020_COMMAND_WMASK          0x5a
 
 #define UPD7220_SR_DATA_READY           0x01
 #define UPD7220_SR_FIFO_FULL            0x02
@@ -158,13 +157,14 @@ static constexpr int y_dir[8] = { 1, 1, 0,-1,-1,-1, 0, 1};
 // devices
 DEFINE_DEVICE_TYPE(UPD7220, upd7220_device, "upd7220", "NEC uPD7220")
 DEFINE_DEVICE_TYPE(UPD7220A, upd7220a_device, "upd7220a", "NEC uPD7220A")
+DEFINE_DEVICE_TYPE(UPD72020, upd72020_device, "upd72020", "NEC uPD72020")
 
 
 // default address map
 void upd7220_device::upd7220_vram(address_map &map)
 {
 	if (!has_configured_map(0))
-		map(0x00000, 0x3ffff).ram();
+		map(0x00000, type() == UPD72020 ? 0xfffff : 0x3ffff).ram();
 }
 
 
@@ -475,7 +475,7 @@ inline uint16_t upd7220_device::read_vram()
 {
 	uint16_t const data = readword(m_ead);
 	m_ead += x_dir[m_figs.m_dir] + (y_dir[m_figs.m_dir] * get_pitch());
-	m_ead &= 0x3ffff;
+	m_ead &= address_mask();
 
 	return data;
 }
@@ -518,8 +518,9 @@ inline void upd7220_device::rdat(uint8_t type, uint8_t mod)
 //-------------------------------------------------
 //  write_vram -
 //-------------------------------------------------
-inline void upd7220_device::write_vram(uint8_t type, uint8_t mod, uint16_t data, uint16_t mask)
+inline void upd7220_device::write_vram(uint8_t type, uint8_t mod, uint16_t data)
 {
+	uint16_t const mask = m_mask & m_wmask;
 	uint16_t current = readword(m_ead);
 
 	switch(mod & 3)
@@ -568,21 +569,14 @@ inline void upd7220_device::wdat(uint8_t type, uint8_t mod)
 		return;
 	}
 
+	// The original GDC expands bit 0 in graphics mode. CURS.WG on the
+	// uPD7220A and later permits writing the supplied bitmap instead.
 	uint16_t result = m_pr[1] | (m_pr[2] << 8);
-
-	switch(type)
-	{
-	case 0:
-		result &= m_mask;
-		break;
-	case 2:
-		result &= (m_mask & 0xff);
-		break;
-	case 3:
+	const uint8_t mode = m_mode & UPD7220_MODE_DISPLAY_MASK;
+	if (!m_wg && (mode == UPD7220_MODE_DISPLAY_GRAPHICS || (mode == UPD7220_MODE_DISPLAY_MIXED && m_figs.m_gd)))
+		result = BIT(m_pr[1], 0) ? 0xffff : 0;
+	else if (type == 3)
 		result <<= 8;
-		result &= (m_mask & 0xff00);
-		break;
-	}
 
 	//if(result)
 	{
@@ -595,7 +589,7 @@ inline void upd7220_device::wdat(uint8_t type, uint8_t mod)
 	{
 		write_vram(type, mod, result);
 		m_ead += x_dir[m_figs.m_dir] + (y_dir[m_figs.m_dir] * get_pitch());
-		m_ead &= 0x3ffff;
+		m_ead &= address_mask();
 	}
 }
 
@@ -607,7 +601,7 @@ inline void upd7220_device::wdat(uint8_t type, uint8_t mod)
 inline void upd7220_device::get_text_partition(int index, uint32_t *sad, uint16_t *len, int *im, int *wd)
 {
 	const uint8_t *const ra = &m_ra_partition[index * 4];
-	*sad = ((ra[1] & 0x1f) << 8) | ra[0];
+	*sad = ((ra[1] & (m_pn ? 0x7f : 0x1f)) << 8) | ra[0];
 	*len = ((ra[3] & 0x3f) << 4) | (ra[2] >> 4);
 	*im = BIT(ra[3], 6);
 	*wd = BIT(ra[3], 7);
@@ -621,7 +615,7 @@ inline void upd7220_device::get_text_partition(int index, uint32_t *sad, uint16_
 inline void upd7220_device::get_graphics_partition(int index, uint32_t *sad, uint16_t *len, int *im, int *wd)
 {
 	const uint8_t *const ra = &m_ra_partition[index * 4];
-	*sad = ((ra[2] & 0x03) << 16) | (ra[1] << 8) | ra[0];
+	*sad = (((ra[2] & 0x0f) << 16) | (ra[1] << 8) | ra[0]) & address_mask();
 	*len = ((ra[3] & 0x3f) << 4) | (ra[2] >> 4);
 	*im = BIT(ra[3], 6);
 	*wd = BIT(ra[3], 7);
@@ -692,7 +686,7 @@ upd7220_device::upd7220_device(const machine_config &mconfig, device_type type, 
 	m_gchr(0),
 	m_char_dots(8),
 	m_bitmap_mod(0),
-	m_space_config("videoram", ENDIANNESS_LITTLE, 16, 18, -1, address_map_constructor(FUNC(upd7220_device::upd7220_vram), this))
+	m_space_config("videoram", ENDIANNESS_LITTLE, 16, type == UPD72020 ? 20 : 18, -1, address_map_constructor(FUNC(upd7220_device::upd7220_vram), this))
 {
 	for (int i = 0; i < 16; i++)
 	{
@@ -715,8 +709,18 @@ upd7220_device::upd7220_device(const machine_config &mconfig, const char *tag, d
 {
 }
 
+upd7220a_device::upd7220a_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
+	: upd7220_device(mconfig, type, tag, owner, clock)
+{
+}
+
 upd7220a_device::upd7220a_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: upd7220_device(mconfig, UPD7220A, tag, owner, clock)
+	: upd7220a_device(mconfig, UPD7220A, tag, owner, clock)
+{
+}
+
+upd72020_device::upd72020_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: upd7220a_device(mconfig, UPD72020, tag, owner, clock)
 {
 }
 
@@ -763,6 +767,10 @@ void upd7220_device::device_start()
 	save_item(NAME(m_gchr));
 	save_item(NAME(m_pattern));
 	save_item(NAME(m_mask));
+	save_item(NAME(m_wmask));
+	save_item(NAME(m_pn));
+	save_item(NAME(m_wg));
+	save_item(NAME(m_vh));
 	save_item(NAME(m_pitch));
 	save_item(NAME(m_ra_addr));
 	save_item(NAME(m_cr));
@@ -790,6 +798,12 @@ void upd7220_device::device_start()
 
 void upd7220_device::device_reset()
 {
+	m_wmask = 0xffff;
+	m_pn = false;
+	m_wg = false;
+	m_vh = false;
+	m_ead &= address_mask();
+	m_lad &= address_mask();
 	m_write_drq(CLEAR_LINE);
 }
 
@@ -863,7 +877,7 @@ void upd7220_device::draw_pixel()
 	for(int i = 0; i <= m_figs.m_dc; ++i)
 	{
 		const uint16_t pattern = get_pattern(i & 0xf);
-		write_vram(0, m_bitmap_mod, pattern, m_mask);
+		write_vram(0, m_bitmap_mod, pattern);
 		next_pixel(m_figs.m_dir);
 	}
 }
@@ -885,7 +899,7 @@ void upd7220_device::draw_line()
 	for(int i = 0; i <= m_figs.m_dc; ++i)
 	{
 		const uint16_t pattern = get_pattern(i & 0xf);
-		write_vram(0, m_bitmap_mod, pattern, m_mask);
+		write_vram(0, m_bitmap_mod, pattern);
 		if (octant & 1)
 		{
 			m_figs.m_dir = (d < 0) ? ((octant + 1) & 7) : octant;
@@ -917,7 +931,7 @@ void upd7220_device::draw_arc()
 		const uint16_t pattern = get_pattern(i % 0xf);
 		if (i >= m_figs.m_dm)
 		{
-			write_vram(0, m_bitmap_mod, pattern, m_mask);
+			write_vram(0, m_bitmap_mod, pattern);
 		}
 		if (err < 0)
 		{
@@ -950,7 +964,7 @@ void upd7220_device::draw_rectangle()
 		for (int j = 0; j < dist; ++j)
 		{
 			const uint16_t pattern = get_pattern(j & 0xf);
-			write_vram(0, m_bitmap_mod, pattern, m_mask);
+			write_vram(0, m_bitmap_mod, pattern);
 			if (i > 0 && j == 0)
 				m_figs.m_dir = (m_figs.m_dir + 2) & 7;
 			next_pixel(m_figs.m_dir);
@@ -984,7 +998,7 @@ void upd7220_device::draw_char()
 				const uint16_t pattern = (di % 2) ? get_pattern(15-(j & 0xf)) : get_pattern((j & 0xf));
 				for (int zd = 0; zd <= m_gchr; ++zd)
 				{
-					write_vram(0, m_bitmap_mod, pattern, m_mask);
+					write_vram(0, m_bitmap_mod, pattern);
 
 					if (j != (m_figs.m_d - 1) || zd != m_gchr)
 						next_pixel(m_figs.m_dir);
@@ -1025,6 +1039,26 @@ uint16_t upd7220_device::get_pitch()
 		return m_pitch >> m_figs.m_gd;
 
 	return m_pitch;
+}
+
+
+//-------------------------------------------------
+//  address_mask - PN extends the address by two
+//  bits in each mode (uPD72020, table 5).
+//-------------------------------------------------
+
+uint32_t upd7220_device::address_mask() const
+{
+	// Keep the original GDC's transfer address independent of the display mode.
+	if (type() == UPD7220)
+		return 0x3ffff;
+
+	switch (m_mode & UPD7220_MODE_DISPLAY_MASK)
+	{
+	case UPD7220_MODE_DISPLAY_CHARACTER: return m_pn ? 0x07fff : 0x01fff;
+	case UPD7220_MODE_DISPLAY_MIXED:     return m_pn ? 0x3ffff : 0x0ffff;
+	default:                             return m_pn ? 0xfffff : 0x3ffff;
+	}
 }
 
 
@@ -1110,7 +1144,7 @@ void upd7220_device::next_pixel(int direction)
 		m_mask = rotate_right(m_mask);
 		break;
 	}
-	m_ead &= 0x3ffff;
+	m_ead &= address_mask();
 }
 
 
@@ -1136,7 +1170,6 @@ int upd7220_device::translate_command(uint8_t data)
 	case UPD7220_COMMAND_GCHRD: command = COMMAND_GCHRD; break;
 	case UPD7220_COMMAND_CURD:  command = COMMAND_CURD;  break;
 	case UPD7220_COMMAND_LPRD:  command = COMMAND_LPRD;  break;
-	case UPD7220_COMMAND_5A:    command = COMMAND_5A;    break;
 	default:
 		switch (data & 0xfe)
 		{
@@ -1177,6 +1210,12 @@ int upd7220a_device::translate_command(uint8_t data)
 }
 
 
+int upd72020_device::translate_command(uint8_t data)
+{
+	return data == UPD72020_COMMAND_WMASK ? COMMAND_WMASK : upd7220a_device::translate_command(data);
+}
+
+
 //-------------------------------------------------
 //  process_fifo -
 //-------------------------------------------------
@@ -1201,6 +1240,8 @@ void upd7220_device::process_fifo()
 	else
 	{
 		cr = translate_command(m_cr);
+		if (m_param_ptr >= int(std::size(m_pr)))
+			return;
 		m_pr[m_param_ptr] = data;
 		m_param_ptr++;
 	}
@@ -1211,9 +1252,16 @@ void upd7220_device::process_fifo()
 		logerror("uPD7220 Invalid Command Byte %02x\n", m_cr);
 		break;
 
-	case COMMAND_5A:
+	case COMMAND_WMASK:
 		if (m_param_ptr == 4)
-			logerror("uPD7220 Undocumented Command 0x5A Executed %02x %02x %02x\n", m_pr[1],m_pr[2],m_pr[3] );
+		{
+			m_wmask = (m_pr[2] << 8) | m_pr[1];
+			m_pn = BIT(m_pr[3], 7);
+			m_ead &= address_mask();
+			m_lad &= address_mask();
+			if (m_pn)
+				stop_dma();
+		}
 		break;
 
 	case COMMAND_RESET: /* reset */
@@ -1224,8 +1272,7 @@ void upd7220_device::process_fifo()
 		case 1:
 			LOGCMD("RESET %02x\n", cr);
 
-			if (cr != COMMAND_RESET3)
-				m_de = 0;
+			m_de = (cr == COMMAND_RESET3);
 			// NOTE: a reset doesn't touch anything belonging to parameters, as stated in docs.
 			// pc9801:mightyhd won't program sad/len but just issue a reset after BIOS
 			// (which originally sets len = 0x1ff)
@@ -1233,8 +1280,11 @@ void upd7220_device::process_fifo()
 			//m_ra[0] = m_ra[1] = m_ra[2] = 0;
 			//m_ra[3] = 0x19;
 			m_ead = 0;
-			// TODO: very unlikely, should be 0xffff assuming it's even touched ...
+			m_lad = 0;
 			m_mask = 0;
+			m_wmask = 0xffff;
+			m_pn = false;
+			m_wg = false;
 			// FIFO, Command Processor and internal counters are cleared by this
 			// - pc9801rs BIOS starts up a DMAW command that spindiz2 will dislike during its boot sequences
 			m_sr &= ~UPD7220_SR_DRAWING_IN_PROGRESS;
@@ -1242,8 +1292,13 @@ void upd7220_device::process_fifo()
 			stop_dma();
 			break;
 
-		case 9:
+		case 2:
 			m_mode = m_pr[1];
+			m_ead &= address_mask();
+			m_lad &= address_mask();
+			break;
+
+		case 9:
 			m_aw = m_pr[2] + 2;
 			m_hs = (m_pr[3] & 0x1f) + 1;
 			m_vs = ((m_pr[4] & 0x03) << 3) | (m_pr[3] >> 5);
@@ -1255,8 +1310,9 @@ void upd7220_device::process_fifo()
 
 			m_pitch = m_aw;
 
-			if (type() == UPD7220A)
+			if (type() != UPD7220)
 			{
+				m_vh = BIT(m_pr[6], 7);
 				m_pitch = ((m_pr[5] & 0x40) << 2) | (m_pitch & 0xff);
 				m_al += (m_pr[6] >> 6) & 1;
 			}
@@ -1278,9 +1334,14 @@ void upd7220_device::process_fifo()
 		}
 
 		// TODO: merge implementation with above
-		if (m_param_ptr == 9)
+		if (m_param_ptr == 2)
 		{
 			m_mode = m_pr[1];
+			m_ead &= address_mask();
+			m_lad &= address_mask();
+		}
+		else if (m_param_ptr == 9)
+		{
 			m_aw = m_pr[2] + 2;
 			m_hs = (m_pr[3] & 0x1f) + 1;
 			m_vs = ((m_pr[4] & 0x03) << 3) | (m_pr[3] >> 5);
@@ -1292,8 +1353,9 @@ void upd7220_device::process_fifo()
 
 			m_pitch = m_aw;
 
-			if (type() == UPD7220A)
+			if (type() != UPD7220)
 			{
+				m_vh = BIT(m_pr[6], 7);
 				m_pitch = ((m_pr[5] & 0x40) << 2) | (m_pitch & 0xff);
 				m_al += (m_pr[6] >> 6) & 1;
 			}
@@ -1373,19 +1435,26 @@ void upd7220_device::process_fifo()
 		break;
 
 	case COMMAND_CURS: /* cursor position specify */
-		if (m_param_ptr >= 3)
+		if (m_param_ptr == 3)
 		{
-			uint8_t upper_addr = (m_param_ptr == 3) ? 0 : (m_pr[3] & 0x03);
-
-			m_ead = (upper_addr << 16) | (m_pr[2] << 8) | m_pr[1];
-
+			m_ead = ((m_pr[2] << 8) | m_pr[1]) & address_mask();
 			LOGCMD("CURS EAD: %06x\n", m_ead);
-
-			if(m_param_ptr == 4)
-			{
-				m_mask = 1 << ((m_pr[3] >> 4) & 0x0f);
-				LOGCMD("- MASK: %04x\n", m_mask);
-			}
+		}
+		else if (type() != UPD7220 && (m_mode & UPD7220_MODE_DISPLAY_MASK) == UPD7220_MODE_DISPLAY_CHARACTER)
+			break;
+		else if (m_param_ptr == 4)
+		{
+			m_ead |= ((data & 0x0f) << 16) & address_mask();
+			// In extended mixed mode, a character address ends at P3.
+			if (!m_pn || (m_mode & UPD7220_MODE_DISPLAY_MASK) != UPD7220_MODE_DISPLAY_MIXED)
+				m_mask = 1 << (data >> 4);
+			if (!m_pn && type() != UPD7220)
+				m_wg = BIT(data, 3);
+		}
+		else if (m_param_ptr == 5 && m_pn)
+		{
+			m_mask = 1 << (m_pr[3] >> 4);
+			m_wg = BIT(data, 7);
 		}
 		break;
 
@@ -1634,6 +1703,8 @@ uint8_t upd7220_device::read(offs_t offset)
 	{
 		/* status register */
 		data = m_sr;
+		if (m_vh)
+			data = (data & ~UPD7220_SR_HBLANK_ACTIVE) | (screen().vblank() ? UPD7220_SR_HBLANK_ACTIVE : 0);
 
 		/* TODO: timing of these */
 		m_sr &= ~UPD7220_SR_DRAWING_IN_PROGRESS;
@@ -1716,10 +1787,10 @@ void upd7220_device::dack_w(uint8_t data)
 	case 0:
 		if (m_dma_transfer_length % 2)
 		{
-			m_dma_data = ((m_dma_data & 0xff) | data << 8) & m_mask;
+			m_dma_data = (m_dma_data & 0xff) | (data << 8);
 			write_vram(m_dma_type, m_dma_mod, m_dma_data);
 			m_ead += x_dir[m_figs.m_dir] + (y_dir[m_figs.m_dir] * get_pitch());
-			m_ead &= 0x3ffff;
+			m_ead &= address_mask();
 		}
 		else
 		{
@@ -1727,16 +1798,16 @@ void upd7220_device::dack_w(uint8_t data)
 		}
 		break;
 	case 2:
-		m_dma_data = data & (m_mask & 0xff);
+		m_dma_data = data;
 		write_vram(m_dma_type, m_dma_mod, m_dma_data);
 		m_ead += x_dir[m_figs.m_dir] + (y_dir[m_figs.m_dir] * get_pitch());
-		m_ead &= 0x3ffff;
+		m_ead &= address_mask();
 		break;
 	case 3:
-		m_dma_data = (data << 8) & (m_mask & 0xff00);
+		m_dma_data = data << 8;
 		write_vram(m_dma_type, m_dma_mod, m_dma_data);
 		m_ead += x_dir[m_figs.m_dir] + (y_dir[m_figs.m_dir] * get_pitch());
-		m_ead &= 0x3ffff;
+		m_ead &= address_mask();
 		break;
 	default:
 		logerror("uPD7220 Invalid DMA Transfer Type\n");
@@ -1749,7 +1820,8 @@ void upd7220_device::dack_w(uint8_t data)
 
 void upd7220_device::start_dma()
 {
-	if ((m_sr & UPD7220_SR_DMA_EXECUTE) == 0)
+	// On the uPD72020, extended addressing uses the DRQ and DACK pins.
+	if (!m_pn && !(m_sr & UPD7220_SR_DMA_EXECUTE))
 	{
 		m_write_drq(ASSERT_LINE);
 		m_sr |= UPD7220_SR_DMA_EXECUTE;
@@ -1845,6 +1917,8 @@ void upd7220_device::draw_graphics_line(bitmap_rgb32 &bitmap, uint32_t addr, int
 	int al = bitmap.cliprect().height();
 	int aw = m_aw >> mixed;
 	int pitch = m_pitch >> mixed;
+	if (!pitch)
+		return;
 
 	for (int sx = 0; sx < aw; sx++)
 	{
@@ -1906,7 +1980,7 @@ void upd7220_device::update_graphics(bitmap_rgb32 &bitmap, const rectangle &clip
 				// pc98 quarth doesn't seem to use pitch here and it definitely wants bsy to be /2 to make scrolling to work.
 				// pc98 xevious wants the pitch to be fixed at 80, and wants bsy to be /1
 				// pc98 dbuster contradicts with Xevious with regards of the pitch tho ...
-				uint32_t const addr = (sad & 0x3ffff) + ((y / (mixed ? 1 : m_lr)) * (m_pitch >> pitch_shift));
+				uint32_t const addr = sad + ((y / (mixed ? 1 : m_lr)) * (m_pitch >> pitch_shift));
 				for(int z = 0; z <= m_disp; ++z)
 				{
 					int yval = (y*zoom)+z + (bsy + m_vbp);
@@ -1924,7 +1998,7 @@ void upd7220_device::update_graphics(bitmap_rgb32 &bitmap, const rectangle &clip
 				int tline = tsy % m_lr;
 				for(y = 0; y < len; y += m_lr - tline, tline = 0)
 				{
-					uint32_t const addr = (sad & 0x3ffff) + (((y + (tsy % m_lr)) / m_lr) * m_pitch);
+					uint32_t const addr = sad + (((y + (tsy % m_lr)) / m_lr) * m_pitch);
 					int yval = (tsy + y) * zoom + m_vbp;
 					int bline = m_lr;
 					bool done = false;

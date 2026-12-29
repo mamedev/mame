@@ -126,11 +126,12 @@ private:
 	inline void update_hsync_timer(int state);
 	inline void update_blank_timer(int state);
 	inline void recompute_parameters();
+	uint32_t address_mask() const;
 	inline void reset_figs_param();
 	inline void rdat(uint8_t type, uint8_t mod);
 	inline uint16_t read_vram();
 	inline void wdat(uint8_t type, uint8_t mod);
-	inline void write_vram(uint8_t type, uint8_t mod, uint16_t data, uint16_t mask = 0xffff);
+	inline void write_vram(uint8_t type, uint8_t mod, uint16_t data);
 	inline void get_text_partition(int index, uint32_t *sad, uint16_t *len, int *im, int *wd);
 	inline void get_graphics_partition(int index, uint32_t *sad, uint16_t *len, int *im, int *wd);
 
@@ -166,6 +167,10 @@ private:
 	uint32_t m_dma_transfer_length;   // DMA transfer length in bytes
 
 	uint16_t m_mask;                  // mask register
+	uint16_t m_wmask = 0xffff;        // uPD72020 write mask, independent of the rotating MASK
+	bool m_pn = false;                // uPD72020 extended addressing
+	bool m_wg = false;                // write graphics data directly
+	bool m_vh = false;                // report vertical blanking on DB6
 	uint16_t m_pitch;                 // number of word addresses in display memory in the horizontal direction
 	uint32_t m_ead;                   // execute word address
 	uint32_t m_lad;                   // light pen address
@@ -247,8 +252,30 @@ public:
 	}
 
 protected:
+	upd7220a_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
+
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
 
+	virtual int translate_command(uint8_t data) override;
+};
+
+
+// ======================> upd72020_device
+
+class upd72020_device : public upd7220a_device
+{
+public:
+	upd72020_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+
+	template <typename T>
+	upd72020_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock, T &&screen_tag)
+		: upd72020_device(mconfig, tag, owner, clock)
+	{
+		set_screen(std::forward<T>(screen_tag));
+	}
+
+protected:
+	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD { return nullptr; }
 	virtual int translate_command(uint8_t data) override;
 };
 
@@ -256,5 +283,6 @@ protected:
 // device type definition
 DECLARE_DEVICE_TYPE(UPD7220, upd7220_device)
 DECLARE_DEVICE_TYPE(UPD7220A, upd7220a_device)
+DECLARE_DEVICE_TYPE(UPD72020, upd72020_device)
 
 #endif // MAME_VIDEO_UPD7220_H
