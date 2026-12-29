@@ -61,8 +61,6 @@ RECORD and TITEL, with GAME NAME set to FORMOSA; credit/payout options are uncha
 
 
 TODO:
-- SG001: decode the remaining registers (see below), line scroll, sprite enable and blitter timing (it's currently
-  instantaneous). It is an evolution of SS9601 (see subsino2.cpp), consider a common device.
 - Dump the original DS2430As, the current ones are handcrafted.
 - Measure CPU, sound and video clocks.
 - Modern Cart: inputs and outputs, needs the program ROM.
@@ -73,6 +71,7 @@ TODO:
 
 #include "emu.h"
 
+#include "ss9601.h"
 #include "ss9904.h"
 #include "subsino_io.h"
 
@@ -84,295 +83,15 @@ TODO:
 #include "machine/ticket.h"
 #include "video/ramdac.h"
 
-#include "dirom.h"
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
 
-#include "multibyte.h"
-
 #include <algorithm>
 #include <iterator>
 
-#define LOG_BLIT  (1U << 1)
-
-#define VERBOSE (0)
-
-#include "logmacro.h"
-
-
-/***************************************************************************
-                                SG001 video
-
-Registers, from the behaviour of Formosa and Cool-Bi Cool-Bi. (*) = same as SS9601 in subsino2.cpp.
-
-00-1c  CRTC (*). Windows are two 12-bit values: high nibbles (start in bits 4-7, end in bits 0-3), then the
-       start and end low bytes:
-       00-02 = horizontal display, 03-05 = horizontal sync, 08-0a = vertical display, 0b-0d = vertical sync
-       (the order of the two sync values gives the polarity: Formosa has them swapped compared to the 15 kHz games)
-       06-07 = horizontal total, as 0x400 - total (low byte, high byte), 0e-0f = vertical total, same format
-       10-1b = other windows, unknown. 1c = unknown, not present on SS9601
-1f     layer disable (*). Bit 0 = layer 0, bit 1 = layer 1, others unknown (not sprites)
-20-22  layer 0 scroll (*): X low, Y low, Y high (bits 4-7) / X high (bits 0-3)
-23-25  layer 1 scroll (*)
-26-27  unknown (*)
-2d     scroll control (*), active low. Bit 0 = layer 1 coordinate table?, bit 1 = layer 0 coordinate table.
-       Line scroll on SS9601 (not implemented here): bit 2 = layer 1, bit 3 = layer 0, bit 4 = layer 1 every 8 lines,
-       bit 6 = layer 0 every 32 lines. Bits 5 and 7 unknown
-2e     always 0, tile size?
-30-31  unknown (*), always 0
-32-34  interrupt line (*)? Always 0xfb, 0xff, 0x22, a window like the CRTC ones, but with the high nibbles last.
-       0x2fb is the start of the vertical sync on SS9601. Some games that don't use the interrupt write 0x20 to 34
-35     interrupt acknowledge (*)? 0x02 at start up, then 0 at every interrupt on the SS9601 games that use it
-36-37  unknown (*)
-3b,3f  unknown
-42-4d  position of the four sprites, same format as layer scroll
-4f     bit 7 = sprite disable? Others unknown
-50-57  tile banks
-58-5f  unknown
-80-85  unknown
-94-96  external RAMDAC (index, data, mask)
-9a-9b  unknown, always 0x0a and 0x18 like $c0 and $e0 on SS9601
-9e     status, bits 5-7 used for handshake
-c0-da  blitter parameters. e0-fa = alternate set
-dc     bit 0 = blitter parameters set to use
-dd     blitter trigger
-
-VRAM (*), in 32-bit words:
-
-0000-1fff  layer 1 map (128x64)
-2000-2fff  layer 1 coordinate table
-3000-37ff  layer 1 line scroll
-3800-3fff  sprite map (64x32)
-4000-5fff  layer 0 map (128x64)
-6000-6fff  layer 0 coordinate table
-7000-77ff  layer 0 line scroll
-
-***************************************************************************/
 
 namespace {
-
-class subsino_sg001_device : public device_t, public device_rom_interface<24>
-{
-public:
-	static constexpr feature_type imperfect_features() { return feature::GRAPHICS; }
-
-	subsino_sg001_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
-
-	// TODO: convert to address_map once we have a better grasp of this
-	u8 read(offs_t offset);
-	void write(offs_t offset, u8 data);
-	void draw(bitmap_ind16 &bitmap, const rectangle &cliprect);
-	u32 screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
-
-protected:
-	virtual void device_start() override ATTR_COLD;
-	virtual void device_reset() override ATTR_COLD;
-
-private:
-	u8 m_regs[0x100];
-	memory_share_creator<u32> m_vram;
-
-	u8 tile_r(u16 code, u32 offset);
-	void blitter_exec();
-};
-
-} // anonymous namespace
-
-DEFINE_DEVICE_TYPE_PRIVATE(SUBSINO_SG001, subsino_sg001_device, subsino_sg001_device, "subsino_sg001", "Subsino SG001 custom video chip")
-
-namespace {
-
-subsino_sg001_device::subsino_sg001_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: device_t(mconfig, SUBSINO_SG001, tag, owner, clock)
-	, device_rom_interface(mconfig, *this)
-	, m_vram(*this, "vram", 0x40000, ENDIANNESS_BIG)
-{
-}
-
-void subsino_sg001_device::device_start()
-{
-	save_item(NAME(m_regs));
-}
-
-void subsino_sg001_device::device_reset()
-{
-	std::fill(std::begin(m_regs), std::end(m_regs), 0);
-}
-
-u8 subsino_sg001_device::tile_r(u16 code, u32 offset)
-{
-	// Eight banks of 0x2000 tiles, in 128 KiB units. Formosa also sets bits 5 and 6, which are ignored by its ROM banking.
-	// Bit 7 seems to select no ROM: the games only set it in the last bank, making code 0xe37e a blank tile.
-	const u8 bank = m_regs[0x50 | (code >> 13)];
-
-	return BIT(bank, 7) ? 0 : read_byte((u32(bank) << 17) | ((code & 0x1fff) << 6) | offset);
-}
-
-u8 subsino_sg001_device::read(offs_t offset)
-{
-	// bit 7: blitter busy (TODO: never set, as the blitter is instantaneous)
-	if (offset == 0xd0 || offset == 0xf0)
-		return 0;
-
-	if (!machine().side_effects_disabled())
-		LOGMASKED(LOG_BLIT, "%s video register read at %02x\n", machine().describe_context(), offset);
-
-	return m_regs[offset];
-}
-
-void subsino_sg001_device::write(offs_t offset, u8 data)
-{
-	const u8 prev = m_regs[offset];
-
-	m_regs[offset] = data;
-
-	// -x-- ---- 0 -> 1 blitter trigger
-	// ---- ---x fill (1) / copy tilemap from ROM (0)
-	if (offset == 0xdd && !BIT(prev, 6) && BIT(data, 6))
-	{
-		LOGMASKED(LOG_BLIT, "%s blitter exec: %02x\n", this->tag(), data);
-		blitter_exec();
-	}
-}
-
-// The games write $dc, then $c0-$c8 (destination), $d0-$d4 (fill) or $d5-$da (copy) and finally trigger at $dd.
-// The low nibble of $c8 and $da is the width of the map (1 << n). The high nibble of $c8 seems to select which part of
-// the 32-bit VRAM words is written: f = all, others are treated as the upper half.
-// TODO: 2 (line scroll), 5 (coordinate tables) and 6 (tilemaps) must select different parts. High nibble of $da.
-void subsino_sg001_device::blitter_exec()
-{
-	const u8 *const r = &m_regs[BIT(m_regs[0xdc], 0) ? 0xe0 : 0xc0];
-	const u32 dest = get_u16le(&r[6]);
-	const u32 source = get_u24le(&r[0x17]);
-	const u32 fill = get_u32le(&r[0x10]);
-
-	LOGMASKED(LOG_BLIT, "%s blit %02x dst %04x (%u,%u) %ux%u stride %02x src %06x (%u,%u) stride %02x mode %02x fill %08x\n", machine().describe_context(), m_regs[0xdd], dest, r[0], r[1], r[4] + 1, r[5] + 1, r[8], source, r[0x15], r[0x16], r[0x1a], r[0x14], fill);
-
-	for (u32 y = 0; y <= r[5]; y++)
-	{
-		for (u32 x = 0; x <= r[4]; x++)
-		{
-			// destination wraps on both axes
-			const u32 column = (r[0] + x * r[2]) & util::make_bitmask<u32>(r[8] & 15);
-			const u32 row = (r[1] + y * r[3]) & 0x3f;
-			const u32 dst = (row << (r[8] & 15)) + column;
-			u32 value = fill;
-
-			if (BIT(m_regs[0xdd], 0) && (r[0x14] == 0xc2 || r[0x14] == 0xd2))
-			{
-				const u16 coordinate = get_u16le(&r[0x12]) + x * (u16(r[0x11]) << 8) + y * r[0x10];
-				value = u32(coordinate) << 16;
-			}
-			if (!BIT(m_regs[0xdd], 0))
-			{
-				const u32 src = (source * 2 + (((u32(r[0x16]) + y) << (r[0x1a] & 15)) + r[0x15] + x) * 2) ^ 2;
-				value = u32(read_word(src)) << 16;
-			}
-			if ((r[8] >> 4) == 0xf)
-			{
-				// 32-bit entries, X and width are in 16-bit units
-				const u32 cell = (dest + (dst >> 1)) & 0xffff;
-
-				if (BIT(column, 0))
-					m_vram[cell] = (m_vram[cell] & 0xffff0000) | (value >> 16);
-				else
-					m_vram[cell] = (m_vram[cell] & 0x0000ffff) | (value & 0xffff0000);
-			}
-			else
-			{
-				m_vram[(dest + dst) & 0xffff] = value;
-			}
-		}
-	}
-}
-
-void subsino_sg001_device::draw(bitmap_ind16 &bitmap, const rectangle &cliprect)
-{
-	for (int layer = 1; layer >= 0; layer--)
-	{
-		if (BIT(m_regs[0x1f], layer))
-			continue;
-
-		const u32 base = layer ? 0 : 0x4000;
-		const u32 scroll_reg = 0x20 + layer * 3;
-		const u32 scroll_x = m_regs[scroll_reg] | (u32(m_regs[scroll_reg + 2] & 15) << 8);
-		const u32 scroll_y = (m_regs[scroll_reg + 1] | (u32(m_regs[scroll_reg + 2] >> 4) << 8)) + 1;
-
-		for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
-		{
-			u16 *const dst = &bitmap.pix(y);
-			const u32 wy = (y + scroll_y) & 511;
-
-			for (int x = cliprect.left(); x <= cliprect.right(); x++)
-			{
-				const u32 wx = (x + scroll_x) & 1023;
-				u32 sx = wx;
-				u32 sy = wy;
-
-				// Table with the map coordinates of each 8x16 window, same as reel RAM on SS9601: xxxxxxx yyyyyyyyy
-				// Bit 1 = layer 0, as on SS9601. Bit 0 = layer 1 is assumed.
-				if (!BIT(m_regs[0x2d], layer ^ 1))
-				{
-					const u32 coordinate = m_vram[base + 0x2000 + (wy / 16) * 128 + wx / 8] >> 16;
-					sx = ((coordinate >> 9) * 8 + (wx & 7)) & 1023;
-					sy = ((coordinate & 511) + (wy & 15)) & 511;
-				}
-
-				const u32 tile = m_vram[base + (sy / 8) * 128 + sx / 8] >> 16;
-				const u8 pen = tile_r(tile, (sy & 7) * 8 + (sx & 7));
-
-				if (pen && pen != 0xff) // TODO: verify 0xff, only seen in the fish at the top of Formosa's screen
-					dst[x] = pen;
-			}
-		}
-	}
-
-	// Four sprites, each one a 128 pixel wide column of the sprite map. 4bpp 8x16 tiles:
-	// tttttttt tttttttt -------- ----cccc
-	// The X origin (23) comes from the clipping code in Cool-Bi Cool-Bi and matches pictures of the game.
-	// TODO: only the last two sprites are known to be used. The disable bit is a guess: Formosa never sets up the
-	// sprites and is the only one to set it.
-	if (BIT(m_regs[0x4f], 7))
-		return;
-
-	for (int sprite = 0; sprite < 4; sprite++)
-	{
-		const u8 *const pos = &m_regs[0x42 + sprite * 3];
-		const u32 start_x = pos[0] | (u32(pos[2] & 15) << 8);
-		const u32 scroll_y = (pos[1] | (u32(pos[2] >> 4) << 8)) - 1;
-
-		for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
-		{
-			u16 *const dst = &bitmap.pix(y);
-			const u32 sy = (y + scroll_y) & 511;
-
-			for (int x = cliprect.left(); x <= cliprect.right(); x++)
-			{
-				const u32 sx = (x + 23 - start_x) & 0xfff;
-
-				if (sx >= 128)
-					continue;
-
-				const u32 entry = m_vram[0x3800 + (sy / 16) * 64 + sprite * 16 + sx / 8];
-				const u8 pen = BIT(tile_r(entry >> 16, (sy & 15) * 4 + (sx & 7) / 2), BIT(sx, 0) ? 4 : 0, 4);
-
-				if (pen)
-					dst[x] = (BIT(entry, 0, 4) << 4) | pen;
-			}
-		}
-	}
-}
-
-u32 subsino_sg001_device::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
-{
-	bitmap.fill(0, cliprect);
-
-	draw(bitmap, cliprect);
-
-	return 0;
-}
-
 
 /***************************************************************************
                                 Driver classes
@@ -390,7 +109,7 @@ protected:
 	{ }
 
 	required_device<h83044_device> m_maincpu;
-	required_device<subsino_sg001_device> m_sg001;
+	required_device<sg001_device> m_sg001;
 	required_device<ds2430a_device> m_eeprom;
 	required_device<ss9804_device> m_sound;
 
@@ -416,7 +135,7 @@ public:
 	void modcart(machine_config &config) ATTR_COLD;
 
 private:
-	required_device<subsino_sg001_device> m_sg001_1;
+	required_device<sg001_device> m_sg001_1;
 	required_device<gfxdecode_device> m_gfxdecode;
 
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
@@ -673,7 +392,7 @@ void subsino_kr_h8_state::base_map(address_map &map)
 	map(0x000000, 0x007fff).rom();
 	map(0x080000, 0x0bffff).rom();
 	map(0x200000, 0x207fff).ram().share("nvram");
-	map(0x400000, 0x4000ff).rw(m_sg001, FUNC(subsino_sg001_device::read), FUNC(subsino_sg001_device::write));
+	map(0x400000, 0x4000ff).rw(m_sg001, FUNC(sg001_device::read), FUNC(sg001_device::write));
 	map(0x400094, 0x400094).w("ramdac", FUNC(ramdac_device::index_w));
 	map(0x400095, 0x400095).w("ramdac", FUNC(ramdac_device::pal_w));
 	map(0x400096, 0x400096).w("ramdac", FUNC(ramdac_device::mask_w));
@@ -688,7 +407,7 @@ void kr_state::program_map(address_map &map)
 	base_map(map);
 
 	map(0x6000a0, 0x6000a1).nopw(); // 0x88 -> 0x08 -> 0x88 at boot
-	map(0xa00000, 0xa000ff).rw(m_sg001_1, FUNC(subsino_sg001_device::read), FUNC(subsino_sg001_device::write));
+	map(0xa00000, 0xa000ff).rw(m_sg001_1, FUNC(sg001_device::read), FUNC(sg001_device::write));
 }
 
 void slot_state::program_map(address_map &map)
@@ -958,7 +677,7 @@ void subsino_kr_h8_state::base(machine_config &config)
 
 	DS2430A(config, m_eeprom).set_timing_scale(0.32);
 
-	SUBSINO_SG001(config, m_sg001, 0);
+	SG001(config, m_sg001, 0);
 
 	screen_device &screen(SCREEN(config, "screen"));
 	screen.set_palette("palette");
@@ -990,7 +709,7 @@ void kr_state::modcart(machine_config &config)
 	io.out_port_callback<8>().set(FUNC(kr_state::out_b_w));
 	io.out_port_callback<9>().set(FUNC(kr_state::out_a_w));
 
-	SUBSINO_SG001(config, m_sg001_1, 0);
+	SG001(config, m_sg001_1, 0);
 
 	screen_device &screen(*subdevice<screen_device>("screen"));
 	screen.set_raw(32_MHz_XTAL / 4, 508, 0, 384, 264, 0, 240); // from the CRTC registers
@@ -1032,7 +751,7 @@ void slot_state::formosa(machine_config &config)
 
 	screen_device &screen(*subdevice<screen_device>("screen"));
 	screen.set_raw(50.350_MHz_XTAL / 2, 800, 0, 640, 525, 0, 480); // from the CRTC registers
-	screen.set_screen_update(m_sg001, FUNC(subsino_sg001_device::screen_update));
+	screen.set_screen_update(m_sg001, FUNC(sg001_device::screen_update));
 
 	// PCB oscillator marking confirmed. The resulting sample rate matches a sound in common with Sport Challenge (subsino2.cpp)
 	m_sound->set_clock(50.350_MHz_XTAL);

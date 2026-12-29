@@ -7,10 +7,7 @@
                                   driver by   Luca Elia (l.elia@tin.it)
 
 
-Two 1024x512 tilemaps. 256 color tiles. Tiles are 8x8 or a multiple (dynamic tile size).
-There is RAM for 512 scroll values (line scroll). Video RAM is mirrored on multiple ranges.
-One peculiarity is that video RAM access is split into high and low byte. The former is mapped
-in program space, the latter in I/O space.
+See ss9601.cpp for the video chip.
 
 ----------------------------------------------------------------------------------------------------------------
 Year  Game                CPU         Sound            Custom                            Other
@@ -25,10 +22,10 @@ Year  Game                CPU         Sound            Custom                   
 2001  Queen Bee           H8/3044**   SS9804           SS9601, SS9802, SS9803            HM86171 RAMDAC, Battery
 2001  Humlan's Lyckohjul  H8/3044**   SS9804           SS9601, SS9802, SS9803            HM86171 RAMDAC, Battery
 2002  X-Reel              H8/3044**   SS9904           SS9601, SS9802, SS9803            HM86171 RAMDAC, Battery
-2002  Sport Challenge     H8/3044***  SS9804           SS9601?, SS9802, SS9803           SG003, Battery
+2002  Sport Challenge     H8/3044***  SS9804           SG002, SS9802, SS9803             SG003, Battery
 2002  Super Queen Bee     H8/3044**   ?                ?                                 ?
-2006  Wild Eagle          H8/3044**** SS9804           SS9601?, SS9802, SS9803           SG003, Battery
-2006  Wild Wild West USA  H8/3044**** SS9804           SS9601?, SS9802, SS9803           SG003, Battery
+2006  Wild Eagle          H8/3044**** SS9804           SG002, SS9802, SS9803             SG003, Battery
+2006  Wild Wild West USA  H8/3044**** SS9804           SG002, SS9802, SS9803             SG003, Battery
 2006  X-Plan              AM188-EM    M6295            SS9601, SS9802, SS9803            HM86171 RAMDAC, Battery
 ----------------------------------------------------------------------------------------------------------------
 *   SS9600
@@ -42,17 +39,15 @@ All other large QFPs are gate arrays. Die labels below:
 - SS9904: (C) (M) 1997?, LG SEMICON, GVS693Q5
 
 Graphics for the H8-based games are stored in either four socketed DIP28 8-bit EPROMs, two socketed DIP40 16-bit EPROMs or one
-surface-mounted SSOP70 32-bit ROM. Later H8-based PCBs have a custom QFP device labeled "SG 003" instead of the off-the-shelf
-RAMDAC.
+surface-mounted SSOP70 32-bit ROM. Later H8-based PCBs have an SG002 instead of the SS9601, and a custom QFP device labeled SG003
+instead of the off-the-shelf RAMDAC.
 
 TODO:
-- ptrain: missing scroll in race screens.
-- humlan: empty reels when bonus image should scroll in via L0 scroll. The image (crown/fruits) is at y > 0x100 in the tilemap.
 - bishjan, new2001, humlan, saklove, squeenb, queenbn: game is sometimes too fast (can bishjan read the VBLANK state? saklove and xplan can).
 - xtrain: it runs faster than a video from the real thing. It doesn't use vblank irqs (but reads the vblank bit).
 - mtrain: implement hopper.
 - xplan: starts with 4 credits, no controls to move the aircraft
-- H8 internal ROM revisions aren't tied to the SG 003: sportchl has an SP006, wildeagl and wwwest have an SP002, all on SG 003 PCBs.
+- H8 internal ROM revisions aren't tied to the SG002 / SG003 PCBs: sportchl has an SP006, wildeagl and wwwest have an SP002.
   The internal ROM checks a CRC-16 of the program ROM at boot with a revision specific polynomial (SS9689: 0x8007, SS2000: 0x1122,
   SP002: 0x8778, SP006: 0x8007 or 0xf96e), so sets with an unreadable H8 marking use the internal ROM matching their polynomial.
   How the SP006 selects which of its two tables to use is unknown.
@@ -73,6 +68,7 @@ by the otherwise seemingly unnecessary internal ROMs.
 
 #include "emu.h"
 
+#include "ss9601.h"
 #include "ss9904.h"
 #include "subsino_crypt.h"
 #include "subsino_io.h"
@@ -88,20 +84,9 @@ by the otherwise seemingly unnecessary internal ROMs.
 #include "video/ramdac.h"
 
 #include "emupal.h"
-#include "input.h" // for video debug keys
 #include "screen.h"
 #include "speaker.h"
-#include "tilemap.h"
 
-
-enum tilesize_t : uint8_t
-{
-	TILE_8x8,
-	TILE_8x32,
-	TILE_64x32
-};
-
-ALLOW_SAVE_TYPE(tilesize_t);
 
 namespace {
 
@@ -115,9 +100,8 @@ public:
 		, m_maincpu(*this, "maincpu")
 		, m_oki(*this, "oki")
 		, m_sound(*this, "ss9x04")
-		, m_gfxdecode(*this, "gfxdecode")
+		, m_ss9601(*this, "ss9601")
 		, m_screen(*this, "screen")
-		, m_palette(*this, "palette")
 		, m_ticket(*this, "ticket")
 		, m_eeprom(*this, "eeprom")
 		, m_keyb(*this, "KEYB_%u", 0U)
@@ -144,58 +128,12 @@ public:
 	void init_strain() ATTR_COLD;
 
 protected:
-	virtual void video_start() override ATTR_COLD;
+	virtual void machine_start() override ATTR_COLD;
 
 	optional_device<ticket_dispenser_device> m_hopper;
 	output_finder<9> m_leds;
 
 private:
-	enum vram_t
-	{
-		VRAM_LO,
-		VRAM_HI
-	};
-
-	// Layers
-	struct layer_t
-	{
-		void ss9601_videoram_w(vram_t vram, offs_t offset, uint8_t data);
-
-		std::unique_ptr<uint16_t[]> videoram;
-
-		std::unique_ptr<uint16_t[]> scrollram;
-		int scroll_x;
-		int scroll_y;
-
-		tilemap_t *tmap;
-		tilesize_t tilesize;
-	};
-
-	void ss9601_byte_lo_w(uint8_t data);
-	void ss9601_byte_lo2_w(uint8_t data);
-	template <unsigned N> void ss9601_videoram_hi_w(offs_t offset, uint8_t data);
-	template <unsigned N> void ss9601_videoram_lo_w(offs_t offset, uint8_t data);
-	template <unsigned N> void ss9601_videoram_hi_lo_w(offs_t offset, uint8_t data);
-	template <unsigned N> void ss9601_videoram_hi_lo2_w(offs_t offset, uint8_t data);
-	template <unsigned N> uint8_t ss9601_videoram_hi_r(offs_t offset);
-	template <unsigned N> uint8_t ss9601_videoram_lo_r(offs_t offset);
-	void ss9601_reelram_hi_lo_w(offs_t offset, uint8_t data);
-	uint8_t ss9601_reelram_hi_r(offs_t offset);
-	uint8_t ss9601_reelram_lo_r(offs_t offset);
-	void ss9601_scrollctrl_w(uint8_t data);
-	void ss9601_tilesize_w(uint8_t data);
-	void ss9601_scroll_w(offs_t offset, uint8_t data);
-	void ss9601_scrollram_0_hi_w(offs_t offset, uint8_t data);
-	void ss9601_scrollram_0_lo_w(offs_t offset, uint8_t data);
-	void ss9601_scrollram_0_hi_lo_w(offs_t offset, uint8_t data);
-	uint8_t ss9601_scrollram_0_hi_r(offs_t offset);
-	uint8_t ss9601_scrollram_0_lo_r(offs_t offset);
-	void ss9601_scrollram_1_hi_w(offs_t offset, uint8_t data);
-	void ss9601_scrollram_1_lo_w(offs_t offset, uint8_t data);
-	void ss9601_scrollram_1_hi_lo_w(offs_t offset, uint8_t data);
-	uint8_t ss9601_scrollram_1_hi_r(offs_t offset);
-	uint8_t ss9601_scrollram_1_lo_r(offs_t offset);
-	void ss9601_disable_w(uint8_t data);
 	void dsw_mask_w(uint8_t data);
 	uint8_t dsw_r();
 	uint8_t vblank_bit2_r();
@@ -219,8 +157,8 @@ private:
 	void mtrain_output1_w(uint8_t data);
 	void mtrain_output2_w(uint8_t data);
 	void mtrain_output3_w(uint8_t data);
-	void mtrain_videoram_w(offs_t offset, uint8_t data);
-	void mtrain_tilesize_w(uint8_t data);
+	void ss9602_scrollctrl_w(uint8_t data);
+	void ss9602_tilesize_w(uint8_t data);
 	void saklove_output0_w(uint8_t data);
 	void saklove_output1_w(uint8_t data);
 	void saklove_output2_w(uint8_t data);
@@ -236,31 +174,18 @@ private:
 	void oki_bank_bit0_w(uint8_t data);
 	void oki_bank_bit4_w(uint8_t data);
 
-	TILE_GET_INFO_MEMBER(ss9601_get_tile_info_0);
-	TILE_GET_INFO_MEMBER(ss9601_get_tile_info_1);
-	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
-
 	void bishjan_map(address_map &map) ATTR_COLD;
 	void mtrain_io(address_map &map) ATTR_COLD;
 	void mtrain_base_map(address_map &map) ATTR_COLD;
 	void mtrain_map(address_map &map) ATTR_COLD;
 	void strain_map(address_map &map) ATTR_COLD;
 	void tbonusal_map(address_map &map) ATTR_COLD;
-	void new2001_map(address_map &map) ATTR_COLD;
 	void ramdac_map(address_map &map) ATTR_COLD;
 	void saklove_io(address_map &map) ATTR_COLD;
 	void saklove_map(address_map &map) ATTR_COLD;
 	void xplan_io(address_map &map) ATTR_COLD;
 	void xplan_map(address_map &map) ATTR_COLD;
 
-	layer_t m_layers[2];
-	uint8_t m_ss9601_byte_lo;
-	uint8_t m_ss9601_byte_lo2;
-	std::unique_ptr<uint16_t[]> m_ss9601_reelram;
-	bitmap_ind16 m_reelbitmap;
-	uint8_t m_ss9601_scrollctrl;
-	uint8_t m_ss9601_tilesize;
-	uint8_t m_ss9601_disable;
 	uint8_t m_dsw_mask;
 	uint8_t m_bishjan_sound;
 	uint8_t m_bishjan_input;
@@ -268,15 +193,12 @@ private:
 	required_device<cpu_device> m_maincpu;
 	optional_device<okim6295_device> m_oki;
 	optional_device<ss9904_device> m_sound;
-	required_device<gfxdecode_device> m_gfxdecode;
+	required_device<ss9601_device> m_ss9601;
 	required_device<screen_device> m_screen;
-	required_device<palette_device> m_palette;
 	optional_device<ticket_dispenser_device> m_ticket;
 	required_device<ds2430a_device> m_eeprom;
 	optional_ioport_array<5> m_keyb;
 	optional_ioport_array<4> m_dsw;
-
-	inline void ss9601_get_tile_info(layer_t *l, tile_data &tileinfo, tilemap_memory_index tile_index);
 };
 
 class subsino2_meter_state : public subsino2_state
@@ -299,580 +221,16 @@ private:
 
 
 /***************************************************************************
-                              Tilemaps Access
+                                Machine start
 ***************************************************************************/
 
-inline void subsino2_state::ss9601_get_tile_info(layer_t *l, tile_data &tileinfo, tilemap_memory_index tile_index)
+void subsino2_state::machine_start()
 {
-	int addr;
-	uint16_t offs;
-	switch (l->tilesize)
-	{
-		default:
-		case TILE_8x8:      addr = tile_index;              offs = 0;                                               break;
-		case TILE_8x32:     addr = tile_index & (~0x180);   offs = (tile_index/0x80) & 3;                           break;
-		case TILE_64x32:    addr = tile_index & (~0x187);   offs = ((tile_index/0x80) & 3) + (tile_index & 7) * 4;  break;
-	}
-	tileinfo.set(0, l->videoram[addr] + offs, 0, 0);
-}
-
-// Layer 0
-TILE_GET_INFO_MEMBER(subsino2_state::ss9601_get_tile_info_0)
-{
-	ss9601_get_tile_info(&m_layers[0], tileinfo, tile_index);
-}
-
-// Layer 1
-TILE_GET_INFO_MEMBER(subsino2_state::ss9601_get_tile_info_1)
-{
-	ss9601_get_tile_info(&m_layers[1], tileinfo, tile_index);
-}
-
-
-void subsino2_state::ss9601_byte_lo_w(uint8_t data)
-{
-	m_ss9601_byte_lo = data;
-}
-void subsino2_state::ss9601_byte_lo2_w(uint8_t data)
-{
-	m_ss9601_byte_lo2 = data;
-}
-
-
-inline void subsino2_state::layer_t::ss9601_videoram_w(vram_t vram, offs_t offset, uint8_t data)
-{
-	switch (vram)
-	{
-	case VRAM_HI:
-		videoram[offset] = uint8_t(data) << 8 | (videoram[offset] & 0xff);
-		break;
-
-	case VRAM_LO:
-		videoram[offset] = data | (videoram[offset] & 0xff00);
-		break;
-	}
-
-	switch (tilesize)
-	{
-	default:
-	case TILE_8x8:
-		tmap->mark_tile_dirty(offset);
-		break;
-
-	case TILE_8x32:
-		offset &= ~0x180;
-		for (int y = 0; y < 0x80*4; y += 0x80)
-			tmap->mark_tile_dirty(offset + y);
-		break;
-
-	case TILE_64x32:
-		offset &= ~0x187;
-		for (int x = 0; x < 8; x++)
-			for (int y = 0; y < 0x80*4; y += 0x80)
-				tmap->mark_tile_dirty(offset + y + x);
-		break;
-	}
-}
-
-template <unsigned N>
-void subsino2_state::ss9601_videoram_hi_w(offs_t offset, uint8_t data)
-{
-	m_layers[N].ss9601_videoram_w(VRAM_HI, offset, data);
-}
-
-template <unsigned N>
-void subsino2_state::ss9601_videoram_lo_w(offs_t offset, uint8_t data)
-{
-	m_layers[N].ss9601_videoram_w(VRAM_LO, offset, data);
-}
-
-template <unsigned N>
-void subsino2_state::ss9601_videoram_hi_lo_w(offs_t offset, uint8_t data)
-{
-	m_layers[N].ss9601_videoram_w(VRAM_HI, offset, data);
-	m_layers[N].ss9601_videoram_w(VRAM_LO, offset, m_ss9601_byte_lo);
-}
-
-template <unsigned N>
-void subsino2_state::ss9601_videoram_hi_lo2_w(offs_t offset, uint8_t data)
-{
-	m_layers[N].ss9601_videoram_w(VRAM_HI, offset, data);
-	m_layers[N].ss9601_videoram_w(VRAM_LO, offset, m_ss9601_byte_lo2);
-}
-
-template <unsigned N>
-uint8_t subsino2_state::ss9601_videoram_hi_r(offs_t offset)
-{
-	return m_layers[N].videoram[offset] >> 8;
-}
-
-template <unsigned N>
-uint8_t subsino2_state::ss9601_videoram_lo_r(offs_t offset)
-{
-	return m_layers[N].videoram[offset] & 0xff;
-}
-
-// Layer 0 Reels
-
-void subsino2_state::ss9601_reelram_hi_lo_w(offs_t offset, uint8_t data)
-{
-	m_ss9601_reelram[offset] = uint16_t(data) << 8 | m_ss9601_byte_lo;
-}
-uint8_t subsino2_state::ss9601_reelram_hi_r(offs_t offset)
-{
-	return m_ss9601_reelram[offset] >> 8;
-}
-uint8_t subsino2_state::ss9601_reelram_lo_r(offs_t offset)
-{
-	return m_ss9601_reelram[offset] & 0xff;
-}
-
-
-/***************************************************************************
-                              Tilemaps Tile Size
-
-
-mtrain:
-
-80 = 00     40 = -      L0 = 8x8    L1 = 8x8    ; title screen
-80 = 01     40 = -      L0 = REEL   L1 = 8x8    ; gameplay (center reel)
-80 = 01     40 = -      L0 = REEL   L1 = 8x8    ; girl slot (top, bottom reels)
-
-xtrain:
-
-80 = 00     40 = FD     L0 = -      L1 = 8x8    ; ram test (disable = 01 -> L0 disabled)
-80 = 40     40 = FD     L0 = REEL   L1 = 8x8    ; game play (center reel) as well as "BONUS" screen (top reel)
-80 = 40     40 = FD     L0 = REEL   L1 = 8x8    ; lose/treasure slot (center reel)
-80 = 00     40 = BF     L0 = 8x8    L1 = 8x8    ; car screen [L0 line scroll every 32]
-80 = 00     40 = EF     L0 = 8x8    L1 = 8x8    ; title screen, L0 normal scroll (scrollram is 0) [L1 line scroll every 8]
-80 = 40     40 = 00     L0 = 8x16?  L1 = 8x8    ; girl dancing
-80 = 00     40 = FF     L0 = 8x8    L1 = 8x8    ; soft dsw screen
-
-xplan:
-
-80 = 00     40 = FD     L0 = -      L1 = 8x8    ; ram test (disable = 01 -> L0 disabled)
-80 = 40     40 = BF     L0 = 8x32   L1 = 8x8    ; title screen [L0 line scroll every 32, L1 line scroll disabled?] / 3 planes with scrolling clouds (before title screen)
-80 = 00     40 = EF     L0 = 8x8    L1 = 8x8    ; parachutist and cars demo [L1 line scroll every 8]
-80 = 70     40 = FF     L0 = 64x32  L1 = 8x8    ; shoot'em up demo / gambling demo
-80 = 00     40 = FF     L0 = 8x8    L1 = 8x8    ; test mode and stat screens
-
-bishjan:
-
-80 = 00     40 = FD     L0 = -      L1 = 8x8    ; ram test (disable = 01 -> L0 disabled)
-80 = 00     40 = 0F     L0 = 8x8    L1 = 8x8    ; soft dsw screen
-80 = 00     40 = 0x     L0 = 8x8    L1 = 8x8    ; stat screens and gameplay (40 = 07/0d, seems a don't care)
-
-saklove:
-
-80 = 00     40 = 0D     L0 = -      L1 = 8x8    ; ram test (disable = 01 -> L0 disabled)
-80 = 00     40 = 0D     L0 = 8x8    L1 = 8x8    ; gameplay / square of tiles screen
-80 = 00     40 = 0F     L0 = 8x8    L1 = 8x8    ; title screen / instructions / double up screen
-80 = 00     40 = 07     L0 = 8x8    L1 = 8x8    ; pool [L0 line scroll]
-
------
-
-More registers, at boot (never changed AFAICT):
-
-mtrain,     saklove     xtrain,      expcard
-wtrnymph                xplan
-
-                         C0 = 0A     C0 = 0A
-                         E0 = 18     E0 = 18
-
-9100 = 13   200 = 13    200 = 13    200 = 13
-9101 = 20   201 = 20    201 = 20    201 = 20
-9102 = 20   202 = 20    202 = 20    202 = 20
-9103 = 33   203 = 33    203 = 33    203 = 33
-9104 = DC   204 = DC    204 = DC    204 = DC
-9105 = A0   205 = A0    205 = A0    205 = A0
-9106 = FA   206 = FA    206 = FA    206 = FA
-9107 = 00   207 = 00    207 = 00    207 = 00
-9108 = 33   208 = 33    208 = 33    208 = 33
-9109 = 16   209 = 0E    209 = 0E    209 = 0E
-910A = F6   20A = FD    20A = FD    20A = FD    *F5 in wtrnymph
-910B = 22   20B = 22    20B = 22    20B = 22
-910C = FE   20C = FE    20C = FE    20C = FE
-910D = FB   20D = FB    20D = FB    20D = FB
-910E = F8   20E = F8    20E = F8    20E = F8
-910F = 02   20F = 02    20F = 02    20F = 02
-9110 = 13   210 = 13    210 = 13    210 = 13
-9111 = 10   211 = 00    211 = 00    211 = 00
-9112 = 62   212 = 82    212 = 82    212 = 82
-9113 = 13   213 = 33    213 = 33    213 = 33
-9114 = 80   214 = 0E    214 = 0E    214 = 0E
-9115 = 80   215 = FD    215 = FD    215 = FD
-9116 = 13   216 = 13    216 = 13    216 = 13
-9117 = 42   217 = 42    217 = 42    217 = 42
-9118 = 42   218 = 42    218 = 42    218 = 42
-9119 = 13   219 = 13    219 = 13    219 = 13
-911A = 20   21A = 20    21A = 20    21A = 20
-911B = 42   21B = 62    21B = 62    21B = 62
-9126 = 0C   226 = 08    226 = 08    226 = 08
-9127 = 0C   227 = 0C    227 = 0C    227 = 0C
-9130 = 00   230 = 00    230 = 00    230 = 00
-9131 = 00   231 = 00    231 = 00    231 = 00
-9132 = 00   232 = FB    232 = FB    232 = FB
-9133 = 00   233 = FF    233 = FF    233 = FF
-9134 = 00   234 = 22    234 = 20    234 = 20
-9135 = 00   235 = 02
-9136 = 00
-9137 = 00   237 = 00    237 = 00    237 = 00
-
-9149 = FF   312 = FF    309 = FF    312 = FF
-914A = FF   311 = FF    30A = FF    311 = FF
-914B = FF   310 = FF    30B = FF    310 = FF
-914C = 47   30F = 47    30C = 47    30F = 47
-914D = 00   30E = 00    30D = 00    30E = 00
-914E = 00   30D = 00    30E = 00    30D = 00
-914F = 00   30C = 00    30F = 00    30C = 00
-9150 = C0   30B = C0    310 = C0    30B = C0
-9151 = FF   30A = FF    311 = FF    30A = FF
-9153 = 00               313 = 00
-
-***************************************************************************/
-
-// These are written in sequence
-
-void subsino2_state::ss9601_scrollctrl_w(uint8_t data)
-{
-	m_ss9601_scrollctrl = data;
-}
-
-void subsino2_state::ss9601_tilesize_w(uint8_t data)
-{
-	m_ss9601_tilesize = data;
-
-	tilesize_t sizes[2];
-	switch ((data&0xf0)>>4)
-	{
-		case 0x0:
-			sizes[0] = TILE_8x8;
-			break;
-
-		case 0x4:
-			sizes[0] = TILE_8x32;
-			break;
-
-		case 0x7:
-			sizes[0] = TILE_64x32;
-			break;
-
-		default:
-			sizes[0] = TILE_8x8;
-
-			logerror("%s: warning, layer 0 unknown tilesize = %02x\n", machine().describe_context(), data);
-			popmessage("layer 0 UNKNOWN TILESIZE %02X", data);
-			break;
-	}
-
-	switch (data&0x0f)
-	{
-		case 0x0:
-			sizes[1] = TILE_8x8;
-			break;
-
-		case 0x4:
-			sizes[1] = TILE_8x32;
-			break;
-
-		case 0x7:
-			sizes[1] = TILE_64x32;
-			break;
-
-		default:
-			sizes[1] = TILE_8x8;
-
-			logerror("%s: warning, layer 1 unknown tilesize = %02x\n", machine().describe_context(), data);
-			popmessage("layer 1 UNKNOWN TILESIZE %02X", data);
-			break;
-	}
-
-
-	for (int i = 0; i < 2; i++)
-	{
-		layer_t *l = &m_layers[i];
-
-		if (l->tilesize != sizes[i])
-		{
-			l->tilesize = sizes[i];
-			l->tmap->mark_all_dirty();
-		}
-	}
-}
-
-/***************************************************************************
-                              Tilemaps Scroll
-***************************************************************************/
-
-void subsino2_state::ss9601_scroll_w(offs_t offset, uint8_t data)
-{
-	layer_t *layers = m_layers;
-	switch ( offset )
-	{
-		// Layer 0
-		case 0: layers[0].scroll_x = (layers[0].scroll_x & 0xf00) | data;                   break;  // x low
-		case 1: layers[0].scroll_y = (layers[0].scroll_y & 0xf00) | data;                   break;  // y low
-		case 2: layers[0].scroll_x = (layers[0].scroll_x & 0x0ff) | ((data & 0x0f) << 8);           // y|x high bits
-				layers[0].scroll_y = (layers[0].scroll_y & 0x0ff) | ((data & 0xf0) << 4);   break;
-
-		// Layer 1
-		case 3: layers[1].scroll_x = (layers[1].scroll_x & 0xf00) | data;                   break;  // x low
-		case 4: layers[1].scroll_y = (layers[1].scroll_y & 0xf00) | data;                   break;  // y low
-		case 5: layers[1].scroll_x = (layers[1].scroll_x & 0x0ff) | ((data & 0x0f) << 8);           // y|x high bits
-				layers[1].scroll_y = (layers[1].scroll_y & 0x0ff) | ((data & 0xf0) << 4);   break;
-	}
-}
-
-// Layer 0
-void subsino2_state::ss9601_scrollram_0_hi_w(offs_t offset, uint8_t data)
-{
-	m_layers[0].scrollram[offset] = uint16_t(data) << 8 | (m_layers[0].scrollram[offset] & 0xff);
-}
-
-void subsino2_state::ss9601_scrollram_0_lo_w(offs_t offset, uint8_t data)
-{
-	m_layers[0].scrollram[offset] = data | (m_layers[0].scrollram[offset] & 0xff00);
-}
-
-void subsino2_state::ss9601_scrollram_0_hi_lo_w(offs_t offset, uint8_t data)
-{
-	m_layers[0].scrollram[offset] = uint16_t(data) << 8 | m_ss9601_byte_lo;
-}
-
-uint8_t subsino2_state::ss9601_scrollram_0_hi_r(offs_t offset)
-{
-	return m_layers[0].scrollram[offset] >> 8;
-}
-
-uint8_t subsino2_state::ss9601_scrollram_0_lo_r(offs_t offset)
-{
-	return m_layers[0].scrollram[offset] & 0xff;
-}
-
-// Layer 1
-void subsino2_state::ss9601_scrollram_1_hi_w(offs_t offset, uint8_t data)
-{
-	m_layers[1].scrollram[offset] = uint16_t(data) << 8 | (m_layers[1].scrollram[offset] & 0xff);
-}
-
-void subsino2_state::ss9601_scrollram_1_lo_w(offs_t offset, uint8_t data)
-{
-	m_layers[1].scrollram[offset] = data | (m_layers[1].scrollram[offset] & 0xff00);
-}
-
-void subsino2_state::ss9601_scrollram_1_hi_lo_w(offs_t offset, uint8_t data)
-{
-	m_layers[1].scrollram[offset] = uint16_t(data) << 8 | m_ss9601_byte_lo;
-}
-
-uint8_t subsino2_state::ss9601_scrollram_1_hi_r(offs_t offset)
-{
-	return m_layers[1].scrollram[offset] >> 8;
-}
-
-uint8_t subsino2_state::ss9601_scrollram_1_lo_r(offs_t offset)
-{
-	return m_layers[1].scrollram[offset] & 0xff;
-}
-
-
-/***************************************************************************
-                              Tilemaps Disable
-***************************************************************************/
-
-void subsino2_state::ss9601_disable_w(uint8_t data)
-{
-	m_ss9601_disable = data;
-}
-
-
-/***************************************************************************
-                                Video Update
-***************************************************************************/
-
-void subsino2_state::video_start()
-{
-	// SS9601 Regs:
-
-	m_ss9601_tilesize       =   TILE_8x8;
-	m_ss9601_scrollctrl     =   0xfd;   // not written by mtrain, default to reels on
-	m_ss9601_disable        =   0x00;
-
-	save_item(NAME(m_ss9601_byte_lo));
-	save_item(NAME(m_ss9601_byte_lo2));
-	save_item(NAME(m_ss9601_tilesize));
-	save_item(NAME(m_ss9601_scrollctrl));
-	save_item(NAME(m_ss9601_disable));
-
-	// SS9601 Layers:
-
-	for (int i = 0; i < 2; i++)
-	{
-		layer_t *l = &m_layers[i];
-
-		l->tmap = &machine().tilemap().create(*m_gfxdecode, i ?
-												tilemap_get_info_delegate(*this, FUNC(subsino2_state::ss9601_get_tile_info_1)) :
-												tilemap_get_info_delegate(*this, FUNC(subsino2_state::ss9601_get_tile_info_0)),
-												TILEMAP_SCAN_ROWS, 8,8, 0x80,0x40);
-
-		l->tmap->set_transparent_pen(0);
-
-		// line scroll
-		l->tmap->set_scroll_rows(0x200);
-
-		l->videoram = std::make_unique<uint16_t[]>(0x80 * 0x40);
-
-		l->scrollram = make_unique_clear<uint16_t[]>(0x200);
-
-		save_pointer(NAME(l->videoram), 0x80 * 0x40, i);
-		save_pointer(NAME(l->scrollram), 0x200, i);
-
-		save_item(NAME(l->scroll_x), i);
-		save_item(NAME(l->scroll_y), i);
-		save_item(NAME(l->tilesize), i);
-	}
-
-	// SS9601 Reels:
-
-	m_ss9601_reelram = make_unique_clear<uint16_t[]>(0x2000);
-
-	m_reelbitmap.allocate(0x80*8, 0x40*8);
-
-	save_pointer(NAME(m_ss9601_reelram), 0x2000);
-
 	save_item(NAME(m_dsw_mask));
 	save_item(NAME(m_bishjan_sound));
 	save_item(NAME(m_bishjan_input));
 }
 
-uint32_t subsino2_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
-{
-	int layers_ctrl = ~m_ss9601_disable;
-	int y;
-
-#ifdef MAME_DEBUG
-	if (machine().input().code_pressed(KEYCODE_Z))
-	{
-		int msk = 0;
-		if (machine().input().code_pressed(KEYCODE_Q))  msk |= 1;
-		if (machine().input().code_pressed(KEYCODE_W))  msk |= 2;
-		if (msk != 0) layers_ctrl &= msk;
-	}
-#endif
-
-	// Line Scroll / Reel Control
-	int mask_y[2] = {0, 0};
-	bool l0_reel = false;
-	switch ( m_ss9601_scrollctrl )
-	{
-		case 0xbf:
-			mask_y[0] = ~(32-1);
-			break;
-		case 0xef:
-			mask_y[1] = ~(8-1);
-			break;
-		case 0x07:
-			mask_y[0] = ~(8-1);
-			break;
-//      case 0x7f:  // ptrain
-//          break;
-		case 0xfd:
-			l0_reel = true;
-			break;
-	}
-
-	// Scroll
-	for (int i = 0; i < 2; i++)
-	{
-		layer_t *l = &m_layers[i];
-
-		l->tmap->set_scroll_cols(1);
-		l->tmap->set_scroll_rows(0x200);
-		l->tmap->set_scrolly(0, l->scroll_y + 1);
-
-		// line scroll
-
-		uint16_t scroll_dx = 0;
-		for (y = 0; y < 0x200; y++)
-		{
-			if (mask_y[i])
-				scroll_dx = l->scrollram[y & mask_y[i]];
-
-			l->tmap->set_scrollx(y, l->scroll_x + scroll_dx);
-		}
-	}
-
-	bitmap.fill(m_palette->black_pen(), cliprect);
-
-	if (layers_ctrl & 1)
-	{
-		layer_t *l = &m_layers[0];
-
-		if (l0_reel)
-		{
-			l->tmap->set_scroll_rows(1);
-			l->tmap->set_scroll_cols(1);
-
-			for (int y = 0; y < 0x20/4; y++)
-			{
-				for (int x = 0; x < 0x80; x++)
-				{
-					rectangle visible(
-							8 * x,
-							8 * (x+1) - 1,
-							4 * 0x10 * y,
-							4 * 0x10 * (y+1) - 1);
-
-					int reeladdr = y * 0x80 * 4 + x;
-					uint16_t reelscroll = m_ss9601_reelram[reeladdr];
-
-					l->tmap->set_scrollx(0, (reelscroll >> 9) * 8 - visible.left());
-
-					// wrap around at half tilemap (0x100)
-					int reelscroll_y = (reelscroll & 0x100) + ((reelscroll - visible.top()) & 0xff);
-					int reelwrap_y = 0x100 - (reelscroll_y & 0xff);
-
-					//visible &= cliprect;
-					rectangle tmp = visible;
-
-					// draw above the wrap around y
-					if ( reelwrap_y-1 >= visible.top() )
-					{
-						if ( reelwrap_y-1 <= visible.bottom() )
-							tmp.sety(tmp.top(), reelwrap_y-1);
-						l->tmap->set_scrolly(0, reelscroll_y);
-						l->tmap->draw(screen, m_reelbitmap, tmp, TILEMAP_DRAW_OPAQUE);
-						tmp.sety(tmp.top(), visible.bottom());
-					}
-
-					// draw below the wrap around y
-					if ( reelwrap_y <= visible.bottom() )
-					{
-						if ( reelwrap_y >= visible.top() )
-							tmp.sety(reelwrap_y, tmp.bottom());
-						l->tmap->set_scrolly(0, -((reelwrap_y &0xff) | (reelscroll_y & 0x100)));
-						l->tmap->draw(screen, m_reelbitmap, tmp, TILEMAP_DRAW_OPAQUE);
-						tmp.sety(visible.top(), tmp.bottom());
-					}
-				}
-			}
-
-			int32_t sx = -l->scroll_x;
-			int32_t sy = -(l->scroll_y + 1);
-			copyscrollbitmap(bitmap, m_reelbitmap, 1, &sx, 1, &sy, cliprect);
-		}
-		else
-		{
-			l->tmap->draw(screen, bitmap, cliprect, 0, 0);
-		}
-	}
-
-	if (layers_ctrl & 2)    m_layers[1].tmap->draw(screen, bitmap, cliprect, 0, 0);
-
-//  popmessage("scrl: %03x,%03x - %03x,%03x dis: %02x siz: %02x ctrl: %02x", m_layers[0].scroll_x,m_layers[0].scroll_y, m_layers[1].scroll_x,m_layers[1].scroll_y, m_ss9601_disable, m_ss9601_tilesize, m_ss9601_scrollctrl);
-
-	return 0;
-}
 
 /***************************************************************************
                                 Input / Output
@@ -1000,39 +358,23 @@ void subsino2_state::bishjan_map(address_map &map)
 
 	map(0x200000, 0x207fff).ram().share("nvram"); // battery
 
-	// read lo (L1)   (only half tilemap?)
-	map(0x412000, 0x412fff).r(FUNC(subsino2_state::ss9601_videoram_lo_r<1>));
-	map(0x413000, 0x4131ff).rw(FUNC(subsino2_state::ss9601_scrollram_1_lo_r), FUNC(subsino2_state::ss9601_scrollram_1_lo_w));
-	// read lo (REEL)
-	map(0x416000, 0x416fff).r(FUNC(subsino2_state::ss9601_reelram_lo_r));
-	map(0x417000, 0x4171ff).rw(FUNC(subsino2_state::ss9601_scrollram_0_lo_r), FUNC(subsino2_state::ss9601_scrollram_0_lo_w));
-
-	// read hi (L1)
-	map(0x422000, 0x422fff).r(FUNC(subsino2_state::ss9601_videoram_hi_r<1>));
-	map(0x423000, 0x4231ff).rw(FUNC(subsino2_state::ss9601_scrollram_1_hi_r), FUNC(subsino2_state::ss9601_scrollram_1_hi_w));
-	// read hi (REEL)
-	map(0x426000, 0x426fff).r(FUNC(subsino2_state::ss9601_reelram_hi_r));
-	map(0x427000, 0x4271ff).rw(FUNC(subsino2_state::ss9601_scrollram_0_hi_r), FUNC(subsino2_state::ss9601_scrollram_0_hi_w));
-
-	// write both (L1)
-	map(0x430000, 0x431fff).w(FUNC(subsino2_state::ss9601_videoram_hi_lo_w<1>));
-	map(0x432000, 0x432fff).w(FUNC(subsino2_state::ss9601_videoram_hi_lo_w<1>));
-	map(0x433000, 0x4331ff).w(FUNC(subsino2_state::ss9601_scrollram_1_hi_lo_w));
-	// write both (L0 & REEL)
-	map(0x434000, 0x435fff).w(FUNC(subsino2_state::ss9601_videoram_hi_lo_w<0>));
-	map(0x436000, 0x436fff).w(FUNC(subsino2_state::ss9601_reelram_hi_lo_w));
-	map(0x437000, 0x4371ff).w(FUNC(subsino2_state::ss9601_scrollram_0_hi_lo_w));
+	// read lo, write both (latch 2)
+	map(0x410000, 0x417fff).rw(m_ss9601, FUNC(ss9601_device::vram_lo_r), FUNC(ss9601_device::vram_latch2_w));
+	// hi
+	map(0x420000, 0x427fff).rw(m_ss9601, FUNC(ss9601_device::vram_hi_r), FUNC(ss9601_device::vram_hi_w));
+	// write both
+	map(0x430000, 0x437fff).w(m_ss9601, FUNC(ss9601_device::vram_latch_w));
 
 	map(0x600000, 0x600000).r(m_sound, FUNC(ss9904_device::read)).w(FUNC(subsino2_state::bishjan_sound_w));
-	map(0x600040, 0x600040).w(FUNC(subsino2_state::ss9601_scrollctrl_w));
+	map(0x600020, 0x600020).w(m_ss9601, FUNC(ss9601_device::latch2_w));
+	map(0x600040, 0x600040).w(m_ss9601, FUNC(ss9601_device::scroll_control_w));
 	map(0x600060, 0x600060).w("ramdac", FUNC(ramdac_device::index_w));
 	map(0x600061, 0x600061).w("ramdac", FUNC(ramdac_device::pal_w));
 	map(0x600062, 0x600062).w("ramdac", FUNC(ramdac_device::mask_w));
-	map(0x600080, 0x600080).w(FUNC(subsino2_state::ss9601_tilesize_w));
-	map(0x6000a0, 0x6000a0).w(FUNC(subsino2_state::ss9601_byte_lo_w));
+	map(0x600080, 0x600080).w(m_ss9601, FUNC(ss9601_device::tile_size_w));
+	map(0x6000a0, 0x6000a0).w(m_ss9601, FUNC(ss9601_device::latch_w));
 
-	map(0xa0001f, 0xa0001f).w(FUNC(subsino2_state::ss9601_disable_w));
-	map(0xa00020, 0xa00025).w(FUNC(subsino2_state::ss9601_scroll_w));
+	map(0xa00000, 0xa0003f).w(m_ss9601, FUNC(ss9601_device::regs_w));
 
 	map(0xc00000, 0xc0001f).rw("io", FUNC(ss9802_device::read), FUNC(ss9802_device::write));
 }
@@ -1069,19 +411,6 @@ void subsino2_state::new2001_output1_w(uint8_t data)
 	machine().bookkeeping().coin_counter_w(0, data & 0x0010); // coin in / key in
 	m_leds[7] = BIT(data, 2); // ?
 	m_leds[8] = BIT(data, 1); // ?
-}
-
-// Same as bishjan (except for i/o and lo2 usage like xplan)
-void subsino2_state::new2001_map(address_map &map)
-{
-	bishjan_map(map);
-
-	// write both (L1, byte_lo2)
-	map(0x410000, 0x411fff).w(FUNC(subsino2_state::ss9601_videoram_hi_lo2_w<1>));
-	// write both (L0 & REEL, byte_lo2)
-	map(0x414000, 0x415fff).w(FUNC(subsino2_state::ss9601_videoram_hi_lo2_w<0>));
-
-	map(0x600020, 0x600020).w(FUNC(subsino2_state::ss9601_byte_lo2_w));
 }
 
 /***************************************************************************
@@ -1198,66 +527,23 @@ void subsino2_state::mtrain_output3_w(uint8_t data)
 	m_eeprom->data_w(!BIT(data, 6));
 }
 
-void subsino2_state::mtrain_videoram_w(offs_t offset, uint8_t data)
+void subsino2_state::ss9602_scrollctrl_w(uint8_t data)
 {
-	vram_t vram = (m_ss9601_byte_lo & 0x08) ? VRAM_HI : VRAM_LO;
-	switch (m_ss9601_byte_lo & (~0x08))
-	{
-	case 0x00:
-		m_layers[1].ss9601_videoram_w(vram, offset,        data);
-		m_layers[1].ss9601_videoram_w(vram, offset+0x1000, data);
-		break;
-
-	case 0x04:
-		m_layers[0].ss9601_videoram_w(vram, offset,        data);
-		m_layers[0].ss9601_videoram_w(vram, offset+0x1000, data);
-		break;
-
-	case 0x06:
-		if (vram == VRAM_HI)
-			m_ss9601_reelram[offset] = uint16_t(data) << 8 | (m_ss9601_reelram[offset] & 0xff);
-		else
-			m_ss9601_reelram[offset] = uint16_t(data) | (m_ss9601_reelram[offset] & 0xff00);
-		break;
-	}
+	// boards with an SS9602: the high nibble seems unused. The games leave it at 0, and ntrecity writes 0x0d and 0x0f
+	// without clearing the layer 1 line scroll table first
+	m_ss9601->scroll_control_w(data | 0xf0);
 }
 
-void subsino2_state::mtrain_tilesize_w(uint8_t data)
+void subsino2_state::ss9602_tilesize_w(uint8_t data)
 {
-	m_ss9601_tilesize = data;
-
-	tilesize_t sizes[2];
-	switch (data)
+	// boards with an SS9602: bit 0 = 8x32 tiles in layer 0
+	if (data & 0xfe)
 	{
-		case 0x00:
-			sizes[0] = TILE_8x8;
-			sizes[1] = TILE_8x8;
-			break;
-
-		case 0x01:
-			sizes[0] = TILE_8x32;
-			sizes[1] = TILE_8x8;
-			break;
-
-		default:
-			sizes[0] = TILE_8x8;
-			sizes[1] = TILE_8x8;
-
-			logerror("%s: warning, unknown tilesize = %02x\n", machine().describe_context(), data);
-			popmessage("UNKNOWN TILESIZE %02X", data);
-			break;
+		logerror("%s: warning, unknown tilesize = %02x\n", machine().describe_context(), data);
+		popmessage("UNKNOWN TILESIZE %02X", data);
 	}
 
-	for (int i = 0; i < 2; i++)
-	{
-		layer_t *l = &m_layers[i];
-
-		if (l->tilesize != sizes[i])
-		{
-			l->tilesize = sizes[i];
-			l->tmap->mark_all_dirty();
-		}
-	}
+	m_ss9601->tile_size_w(BIT(data, 0) ? 0x40 : 0x00);
 }
 
 void subsino2_state::mtrain_base_map(address_map &map)
@@ -1265,19 +551,16 @@ void subsino2_state::mtrain_base_map(address_map &map)
 	map(0x06000, 0x0d7ff).ram();
 	map(0x0d800, 0x0dfff).ram().share("nvram");   // battery
 
-	map(0x0e000, 0x0efff).w(FUNC(subsino2_state::mtrain_videoram_w));
+	map(0x0e000, 0x0efff).w(m_ss9601, FUNC(ss9601_device::vram_banked_w));
 
-	map(0x0f11f, 0x0f11f).w(FUNC(subsino2_state::ss9601_disable_w));
-	map(0x0f120, 0x0f125).w(FUNC(subsino2_state::ss9601_scroll_w));
-
-	map(0x0f12f, 0x0f12f).w(FUNC(subsino2_state::ss9601_byte_lo_w));
+	map(0x0f100, 0x0f13f).w(m_ss9601, FUNC(ss9601_device::regs_w));
 
 	map(0x0f140, 0x0f15f).rw("io", FUNC(ss9602_device::read), FUNC(ss9602_device::write));
 
 	map(0x0f160, 0x0f160).w("ramdac", FUNC(ramdac_device::index_w));
 	map(0x0f161, 0x0f161).w("ramdac", FUNC(ramdac_device::pal_w));
 	map(0x0f162, 0x0f162).w("ramdac", FUNC(ramdac_device::mask_w));
-	map(0x0f168, 0x0f168).w(FUNC(subsino2_state::mtrain_tilesize_w));
+	map(0x0f168, 0x0f168).w(FUNC(subsino2_state::ss9602_tilesize_w));
 
 	map(0x10000, 0x1ffff).rom().region("program", 0);
 }
@@ -1300,12 +583,9 @@ void subsino2_state::strain_map(address_map &map) // until internal ROM is dumpe
 
 	map(0x0d800, 0x0dfff).ram().share("nvram");   // battery
 
-	map(0x0e000, 0x0efff).w(FUNC(subsino2_state::mtrain_videoram_w));
+	map(0x0e000, 0x0efff).w(m_ss9601, FUNC(ss9601_device::vram_banked_w));
 
-	map(0x0f11f, 0x0f11f).w(FUNC(subsino2_state::ss9601_disable_w));
-	map(0x0f120, 0x0f125).w(FUNC(subsino2_state::ss9601_scroll_w));
-
-	map(0x0f12f, 0x0f12f).w(FUNC(subsino2_state::ss9601_byte_lo_w));
+	map(0x0f100, 0x0f13f).w(m_ss9601, FUNC(ss9601_device::regs_w));
 
 	map(0x0f140, 0x0f15f).rw("io", FUNC(ss9602_device::read), FUNC(ss9602_device::write));
 
@@ -1313,7 +593,7 @@ void subsino2_state::strain_map(address_map &map) // until internal ROM is dumpe
 	map(0x0f161, 0x0f161).w("ramdac", FUNC(ramdac_device::pal_w));
 	map(0x0f162, 0x0f162).w("ramdac", FUNC(ramdac_device::mask_w));
 	map(0x0f164, 0x0f164).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write));
-	map(0x0f168, 0x0f168).w(FUNC(subsino2_state::mtrain_tilesize_w));
+	map(0x0f168, 0x0f168).w(FUNC(subsino2_state::ss9602_tilesize_w));
 
 	map(0x10000, 0x180ff).rom().region("program", 0);
 }
@@ -1351,31 +631,19 @@ void subsino2_state::saklove_map(address_map &map)
 {
 	map(0x00000, 0x07fff).ram().share("nvram"); // battery
 
-	// read lo (L1)   (only half tilemap?)
-	map(0x12000, 0x12fff).rw(FUNC(subsino2_state::ss9601_videoram_lo_r<1>), FUNC(subsino2_state::ss9601_videoram_lo_w<1>));
-	map(0x13000, 0x131ff).rw(FUNC(subsino2_state::ss9601_scrollram_1_lo_r), FUNC(subsino2_state::ss9601_scrollram_1_lo_w));
-	// read lo (L0)
-	map(0x16000, 0x16fff).rw(FUNC(subsino2_state::ss9601_videoram_lo_r<0>), FUNC(subsino2_state::ss9601_videoram_lo_w<0>));
-	map(0x17000, 0x171ff).rw(FUNC(subsino2_state::ss9601_scrollram_0_lo_r), FUNC(subsino2_state::ss9601_scrollram_0_lo_w));
-
-	// read hi (L1)
-	map(0x22000, 0x22fff).rw(FUNC(subsino2_state::ss9601_videoram_hi_r<1>), FUNC(subsino2_state::ss9601_videoram_hi_w<1>));
-	map(0x23000, 0x231ff).rw(FUNC(subsino2_state::ss9601_scrollram_1_hi_r), FUNC(subsino2_state::ss9601_scrollram_1_hi_w));
-	// read hi (L0)
-	map(0x26000, 0x26fff).rw(FUNC(subsino2_state::ss9601_videoram_hi_r<0>), FUNC(subsino2_state::ss9601_videoram_hi_w<0>));
-	map(0x27000, 0x271ff).rw(FUNC(subsino2_state::ss9601_scrollram_0_hi_r), FUNC(subsino2_state::ss9601_scrollram_0_hi_w));
-
-	// write both (L1)
-	map(0x30000, 0x31fff).rw(FUNC(subsino2_state::ss9601_videoram_hi_r<1>), FUNC(subsino2_state::ss9601_videoram_hi_lo_w<1>));
-	// write both (L0)
-	map(0x34000, 0x35fff).rw(FUNC(subsino2_state::ss9601_videoram_hi_r<0>), FUNC(subsino2_state::ss9601_videoram_hi_lo_w<0>));
+	// lo
+	map(0x10000, 0x17fff).rw(m_ss9601, FUNC(ss9601_device::vram_lo_r), FUNC(ss9601_device::vram_lo_w));
+	// hi
+	map(0x20000, 0x27fff).rw(m_ss9601, FUNC(ss9601_device::vram_hi_r), FUNC(ss9601_device::vram_hi_w));
+	// read hi, write both
+	map(0x30000, 0x37fff).rw(m_ss9601, FUNC(ss9601_device::vram_hi_r), FUNC(ss9601_device::vram_latch_w));
 
 	map(0xe0000, 0xfffff).rom().region("maincpu", 0);
 }
 
 void subsino2_state::saklove_io(address_map &map)
 {
-	map(0x0000, 0x0000).w(FUNC(subsino2_state::ss9601_scrollctrl_w));
+	map(0x0000, 0x0000).w(FUNC(subsino2_state::ss9602_scrollctrl_w));
 
 	map(0x0020, 0x0020).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 	map(0x0040, 0x0041).w("ymsnd", FUNC(ym3812_device::write));
@@ -1384,10 +652,10 @@ void subsino2_state::saklove_io(address_map &map)
 	map(0x0061, 0x0061).w("ramdac", FUNC(ramdac_device::pal_w));
 	map(0x0062, 0x0062).w("ramdac", FUNC(ramdac_device::mask_w));
 
-	map(0x0080, 0x0080).w(FUNC(subsino2_state::ss9601_tilesize_w));
-	map(0x00a0, 0x00a0).w(FUNC(subsino2_state::ss9601_byte_lo_w));
-	map(0x021f, 0x021f).w(FUNC(subsino2_state::ss9601_disable_w));
-	map(0x0220, 0x0225).w(FUNC(subsino2_state::ss9601_scroll_w));
+	map(0x0080, 0x0080).w(FUNC(subsino2_state::ss9602_tilesize_w));
+	map(0x00a0, 0x00a0).w(m_ss9601, FUNC(ss9601_device::latch_w));
+
+	map(0x0200, 0x023f).w(m_ss9601, FUNC(ss9601_device::regs_w));
 
 	map(0x0300, 0x031f).rw("io", FUNC(ss9602_device::read), FUNC(ss9602_device::write));
 }
@@ -1427,33 +695,12 @@ void subsino2_state::xplan_map(address_map &map)
 {
 	map(0x00000, 0x07fff).ram().share("nvram"); // battery
 
-	// write both (L1, byte_lo2)
-	map(0x10000, 0x11fff).w(FUNC(subsino2_state::ss9601_videoram_hi_lo2_w<1>));
-	// read lo (L1)   (only half tilemap?)
-	map(0x12000, 0x12fff).r(FUNC(subsino2_state::ss9601_videoram_lo_r<1>));
-	map(0x13000, 0x131ff).rw(FUNC(subsino2_state::ss9601_scrollram_1_lo_r), FUNC(subsino2_state::ss9601_scrollram_1_lo_w));
-
-	// write both (L0, byte_lo2)
-	map(0x14000, 0x15fff).w(FUNC(subsino2_state::ss9601_videoram_hi_lo2_w<0>));
-	// read lo (REEL)
-	map(0x16000, 0x16fff).r(FUNC(subsino2_state::ss9601_reelram_lo_r));
-	map(0x17000, 0x171ff).rw(FUNC(subsino2_state::ss9601_scrollram_0_lo_r), FUNC(subsino2_state::ss9601_scrollram_0_lo_w));
-
-	// read hi (L1)
-	map(0x22000, 0x22fff).r(FUNC(subsino2_state::ss9601_videoram_hi_r<1>));
-	map(0x23000, 0x231ff).rw(FUNC(subsino2_state::ss9601_scrollram_1_hi_r), FUNC(subsino2_state::ss9601_scrollram_1_hi_w));
-	// read hi (REEL)
-	map(0x26000, 0x26fff).r(FUNC(subsino2_state::ss9601_reelram_hi_r));
-	map(0x27000, 0x271ff).rw(FUNC(subsino2_state::ss9601_scrollram_0_hi_r), FUNC(subsino2_state::ss9601_scrollram_0_hi_w));
-
-	// write both (L1, byte_lo)
-	map(0x30000, 0x31fff).w(FUNC(subsino2_state::ss9601_videoram_hi_lo_w<1>));
-	map(0x32000, 0x32fff).w(FUNC(subsino2_state::ss9601_videoram_hi_lo_w<1>));
-	map(0x33000, 0x331ff).w(FUNC(subsino2_state::ss9601_scrollram_1_hi_lo_w));
-	// write both (L0 & REEL, byte_lo)
-	map(0x34000, 0x35fff).w(FUNC(subsino2_state::ss9601_videoram_hi_lo_w<0>));
-	map(0x36000, 0x36fff).w(FUNC(subsino2_state::ss9601_reelram_hi_lo_w));
-	map(0x37000, 0x371ff).w(FUNC(subsino2_state::ss9601_scrollram_0_hi_lo_w));
+	// read lo, write both (latch 2)
+	map(0x10000, 0x17fff).rw(m_ss9601, FUNC(ss9601_device::vram_lo_r), FUNC(ss9601_device::vram_latch2_w));
+	// hi
+	map(0x20000, 0x27fff).rw(m_ss9601, FUNC(ss9601_device::vram_hi_r), FUNC(ss9601_device::vram_hi_w));
+	// write both
+	map(0x30000, 0x37fff).w(m_ss9601, FUNC(ss9601_device::vram_latch_w));
 
 	map(0xc0000, 0xfffff).rom().region("maincpu", 0);
 }
@@ -1462,21 +709,18 @@ void subsino2_state::xplan_io(address_map &map)
 {
 	map(0x0000, 0x0000).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 
-	map(0x0020, 0x0020).w(FUNC(subsino2_state::ss9601_byte_lo2_w));
+	map(0x0020, 0x0020).w(m_ss9601, FUNC(ss9601_device::latch2_w));
 
-	map(0x0040, 0x0040).w(FUNC(subsino2_state::ss9601_scrollctrl_w));
+	map(0x0040, 0x0040).w(m_ss9601, FUNC(ss9601_device::scroll_control_w));
 
 	map(0x0060, 0x0060).w("ramdac", FUNC(ramdac_device::index_w));
 	map(0x0061, 0x0061).w("ramdac", FUNC(ramdac_device::pal_w));
 	map(0x0062, 0x0062).w("ramdac", FUNC(ramdac_device::mask_w));
 
-	map(0x0080, 0x0080).w(FUNC(subsino2_state::ss9601_tilesize_w));
-	map(0x00a0, 0x00a0).w(FUNC(subsino2_state::ss9601_byte_lo_w));
+	map(0x0080, 0x0080).w(m_ss9601, FUNC(ss9601_device::tile_size_w));
+	map(0x00a0, 0x00a0).w(m_ss9601, FUNC(ss9601_device::latch_w));
 
-	map(0x021f, 0x021f).w(FUNC(subsino2_state::ss9601_disable_w));
-	map(0x0220, 0x0225).w(FUNC(subsino2_state::ss9601_scroll_w));
-
-	map(0x0235, 0x0235).noprw(); // INT0 Ack.?
+	map(0x0200, 0x023f).w(m_ss9601, FUNC(ss9601_device::regs_w));
 
 	map(0x0300, 0x031f).rw("io", FUNC(ss9802_device::read), FUNC(ss9802_device::write));
 }
@@ -1536,7 +780,7 @@ static const gfx_layout ss9601_8x8_layout =
 };
 
 static GFXDECODE_START( gfx_ss9601 )
-	GFXDECODE_ENTRY( "tilemap", 0, ss9601_8x8_layout, 0, 1 )
+	GFXDECODE_ENTRY( "ss9601", 0, ss9601_8x8_layout, 0, 1 )
 GFXDECODE_END
 
 
@@ -2987,18 +2231,19 @@ void subsino2_state::bishjan(machine_config &config)
 	DS2430A(config, m_eeprom).set_timing_scale(0.24);
 
 	// video hardware
+	// screen parameters in this driver are derived from the values written to the CRTC registers (0x00-0x0f)
 	SCREEN(config, m_screen);
-	m_screen->set_size(512, 256);
-	m_screen->set_visarea(0, 512-1, 0, 256-16-1);
-	m_screen->set_refresh_hz(60);
-	m_screen->set_screen_update(FUNC(subsino2_state::screen_update));
-	m_screen->set_palette(m_palette);
+	m_screen->set_raw(XTAL(44'100'000) / 4, 701, 0, 512, 264, 0, 240);
+	m_screen->set_screen_update(m_ss9601, FUNC(ss9601_device::screen_update));
+	m_screen->set_palette("palette");
 	m_screen->screen_vblank().set_inputline(m_maincpu, 0); // edge-triggered interrupt
 
-	GFXDECODE(config, m_gfxdecode, m_palette, gfx_ss9601);
-	PALETTE(config, m_palette).set_entries(256);
+	SS9601(config, m_ss9601, 0);
 
-	ramdac_device &ramdac(RAMDAC(config, "ramdac", m_palette)); // HMC HM86171 VGA 256 colour RAMDAC
+	GFXDECODE(config, "gfxdecode", "palette", gfx_ss9601);
+	PALETTE(config, "palette").set_entries(256);
+
+	ramdac_device &ramdac(RAMDAC(config, "ramdac", "palette")); // HMC HM86171 VGA 256 colour RAMDAC
 	ramdac.set_addrmap(0, &subsino2_state::ramdac_map);
 
 	// sound hardware
@@ -3019,7 +2264,6 @@ void subsino2_state::xiaoao(machine_config &config)
 void subsino2_state::new2001(machine_config &config)
 {
 	bishjan(config);
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino2_state::new2001_map);
 
 	ss9802_device &io(*subdevice<ss9802_device>("io"));
 	io.in_port_callback<0>().set(FUNC(subsino2_state::new2001_sound_ready_r));
@@ -3030,24 +2274,23 @@ void subsino2_state::new2001(machine_config &config)
 	io.out_port_callback<9>().set(FUNC(subsino2_state::new2001_output1_w));
 	io.in_port_callback<9>().set_constant(0);
 
-	m_screen->set_size(640, 256);
-	m_screen->set_visarea(0, 640-1, 0, 256-16-1);
+	m_screen->set_raw(XTAL(44'100'000) / 3, 933, 0, 640, 264, 0, 240);
 }
 
 void subsino2_state::trea2000(machine_config &config)
 {
 	new2001(config);
 
-	m_screen->set_size(512, 256);
-	m_screen->set_visarea(0, 512-1, 0, 256-16-1);
-
+	m_maincpu->set_clock(XTAL(48'000'000) / 3);
+	m_sound->set_clock(XTAL(48'000'000));
+	m_screen->set_raw(XTAL(48'000'000) / 4, 774, 0, 512, 264, 0, 240);
 }
 
 void subsino2_state::humlan(machine_config &config)
 {
 	bishjan(config);
 	H83044(config.replace(), m_maincpu, XTAL(48'000'000) / 3);
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino2_state::new2001_map);
+	m_maincpu->set_addrmap(AS_PROGRAM, &subsino2_state::bishjan_map);
 
 	ss9802_device &io(*subdevice<ss9802_device>("io"));
 	io.in_port_callback<0>().set(FUNC(subsino2_state::new2001_sound_ready_r));
@@ -3059,6 +2302,8 @@ void subsino2_state::humlan(machine_config &config)
 	io.in_port_callback<9>().set_constant(0);
 
 	m_eeprom->set_timing_scale(0.32);
+
+	m_screen->set_raw(XTAL(48'000'000) / 4, 774, 0, 512, 264, 0, 240);
 
 	// sound hardware
 	// SS9804 instead of SS9904; 48 MHz / 6144 = 7812.5 Hz verified against a recording of a Queen Bee cabinet
@@ -3072,19 +2317,23 @@ void subsino2_state::queenbn(machine_config &config)
 
 	m_maincpu->set_clock(48.94_MHz_XTAL / 3);
 	m_sound->set_clock(48.94_MHz_XTAL);
+	m_screen->set_raw(48.94_MHz_XTAL / 4, 774, 0, 512, 264, 0, 240);
 }
 
 void subsino2_state::skillgam(machine_config &config)
 {
 	humlan(config);
 
-	m_screen->set_size(640, 256);
-	m_screen->set_visarea(0, 640-1, 0, 256-16-1);
+	// TODO: verify the crystal. The CRTC values are the same as new2001, which has a 44.1 MHz one (with 48 MHz the refresh
+	// rate would be 65 Hz). For sportchl, it also matches the sample rate of a sound in common with Formosa (subsino_kr_h8.cpp)
+	m_maincpu->set_clock(XTAL(44'100'000) / 3);
+	m_sound->set_clock(XTAL(44'100'000));
+	m_screen->set_raw(XTAL(44'100'000) / 3, 933, 0, 640, 264, 0, 240);
 }
 
 void subsino2_meter_state::wildeagl(machine_config &config)
 {
-	skillgam(config); // 640 x 240, clocks unverified
+	skillgam(config);
 
 	ss9802_device &io(*subdevice<ss9802_device>("io"));
 	io.out_port_callback<9>().set(FUNC(subsino2_meter_state::output1_w));
@@ -3123,17 +2372,16 @@ void subsino2_state::mtrain(machine_config &config)
 
 	// video hardware
 	SCREEN(config, m_screen);
-	m_screen->set_size(512, 256);
-	m_screen->set_visarea(0, 512-1, 0, 256-32-1);
-	m_screen->set_refresh_hz(58.7270);
-	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC(2500) /* not accurate */);   // game reads vblank state
-	m_screen->set_screen_update(FUNC(subsino2_state::screen_update));
-	m_screen->set_palette(m_palette);
+	m_screen->set_raw(XTAL(12'000'000), 774, 0, 512, 264, 0, 224); // game reads vblank state
+	m_screen->set_screen_update(m_ss9601, FUNC(ss9601_device::screen_update));
+	m_screen->set_palette("palette");
 
-	GFXDECODE(config, m_gfxdecode, m_palette, gfx_ss9601);
-	PALETTE(config, m_palette).set_entries(256);
+	SS9601(config, m_ss9601, 0);
 
-	ramdac_device &ramdac(RAMDAC(config, "ramdac", m_palette)); // HMC HM86171 VGA 256 colour RAMDAC
+	GFXDECODE(config, "gfxdecode", "palette", gfx_ss9601);
+	PALETTE(config, "palette").set_entries(256);
+
+	ramdac_device &ramdac(RAMDAC(config, "ramdac", "palette")); // HMC HM86171 VGA 256 colour RAMDAC
 	ramdac.set_addrmap(0, &subsino2_state::ramdac_map);
 
 	// sound hardware
@@ -3148,6 +2396,9 @@ void subsino2_state::strain(machine_config &config)
 	mtrain(config);
 
 	m_maincpu->set_addrmap(AS_PROGRAM, &subsino2_state::strain_map);
+
+	// the title screen uses 240 lines, the rest of the game 224 (CRTC registers 0x08-0x0a)
+	m_screen->set_raw(XTAL(12'000'000), 774, 0, 512, 264, 0, 240);
 }
 
 void subsino2_state::tbonusal(machine_config &config)
@@ -3190,17 +2441,16 @@ void subsino2_state::saklove(machine_config &config)
 
 	// video hardware
 	SCREEN(config, m_screen);
-	m_screen->set_size(512, 256);
-	m_screen->set_visarea(0, 512-1, 0, 256-16-1);
-	m_screen->set_refresh_hz(58.7270);
-	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC(2500) /* not accurate */);   // game reads vblank state
-	m_screen->set_screen_update(FUNC(subsino2_state::screen_update));
-	m_screen->set_palette(m_palette);
+	m_screen->set_raw(XTAL(12'000'000), 774, 0, 512, 264, 0, 240); // game reads vblank state
+	m_screen->set_screen_update(m_ss9601, FUNC(ss9601_device::screen_update));
+	m_screen->set_palette("palette");
 
-	GFXDECODE(config, m_gfxdecode, m_palette, gfx_ss9601);
-	PALETTE(config, m_palette).set_entries(256);
+	SS9601(config, m_ss9601, 0);
 
-	ramdac_device &ramdac(RAMDAC(config, "ramdac", m_palette)); // HMC HM86171 VGA 256 colour RAMDAC
+	GFXDECODE(config, "gfxdecode", "palette", gfx_ss9601);
+	PALETTE(config, "palette").set_entries(256);
+
+	ramdac_device &ramdac(RAMDAC(config, "ramdac", "palette")); // HMC HM86171 VGA 256 colour RAMDAC
 	ramdac.set_addrmap(0, &subsino2_state::ramdac_map);
 
 	// sound hardware
@@ -3241,18 +2491,17 @@ void subsino2_state::xplan(machine_config &config)
 
 	// video hardware
 	SCREEN(config, m_screen);
-	m_screen->set_size(512, 256);
-	m_screen->set_visarea(0, 512-1, 0, 256-16-1);
-	m_screen->set_refresh_hz(58.7270);
-	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC(2500) /* not accurate */);   // game reads vblank state
-	m_screen->set_screen_update(FUNC(subsino2_state::screen_update));
-	m_screen->set_palette(m_palette);
+	m_screen->set_raw(XTAL(12'000'000), 774, 0, 512, 264, 0, 240); // game reads vblank state
+	m_screen->set_screen_update(m_ss9601, FUNC(ss9601_device::screen_update));
+	m_screen->set_palette("palette");
 	m_screen->screen_vblank().set("maincpu", FUNC(am188em_device::int0_w));
 
-	GFXDECODE(config, m_gfxdecode, m_palette, gfx_ss9601);
-	PALETTE(config, m_palette).set_entries(256);
+	SS9601(config, m_ss9601, 0);
 
-	ramdac_device &ramdac(RAMDAC(config, "ramdac", m_palette)); // HMC HM86171 VGA 256 colour RAMDAC
+	GFXDECODE(config, "gfxdecode", "palette", gfx_ss9601);
+	PALETTE(config, "palette").set_entries(256);
+
+	ramdac_device &ramdac(RAMDAC(config, "ramdac", "palette")); // HMC HM86171 VGA 256 colour RAMDAC
 	ramdac.set_addrmap(0, &subsino2_state::ramdac_map);
 
 	// sound hardware
@@ -3396,7 +2645,7 @@ ROM_START( bishjan )
 	ROM_LOAD( "ss9689_6433044a22f.u16", 0x000000, 0x008000, CRC(ece09075) SHA1(a8bc3aa44f30a6f919f4151c6093fb52e5da2f40) )
 	ROM_LOAD( "1-v203.u21",             0x080000, 0x080000, CRC(1f891d48) SHA1(0b6a5aa8b781ba8fc133289790419aa8ea21c400) )
 
-	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_REGION( 0x400000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "3-v201.u25", 0x000000, 0x100000, CRC(e013e647) SHA1(a5b0f82f3454393c1ea5e635b0d37735a25e2ea5) )
 	ROM_LOAD32_BYTE( "4-v201.u26", 0x000002, 0x100000, CRC(e0d40ef1) SHA1(95f80889103a7b93080b46387274cb1ffe0c8768) )
 	ROM_LOAD32_BYTE( "5-v201.u27", 0x000001, 0x100000, CRC(85067d40) SHA1(3ecf7851311a77a0dfca90775fcbf6faabe9c2ab) )
@@ -3415,7 +2664,7 @@ ROM_START( xiaoao )
 	ROM_LOAD( "ss9689_6433044a22f.u16", 0x000000, 0x008000, CRC(ece09075) SHA1(a8bc3aa44f30a6f919f4151c6093fb52e5da2f40) )
 	ROM_LOAD( "1-v100.u21",             0x080000, 0x080000, CRC(728b4597) SHA1(97f92b9a6c455d2d906d55482166fd9704253615) )
 
-	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_REGION( 0x400000, "ss9601", 0 )
 	ROM_LOAD( "mj-gc1.u24", 0x000000, 0x400000, CRC(ed3eaaea) SHA1(941ef99dfb2ba0e26112dcd992f7690a1dba8d9c) )
 
 	ROM_REGION( 0x100000, "ss9x04", 0 )
@@ -3431,7 +2680,7 @@ ROM_START( queenbn ) // PCB has been hacked to make it work with Queen Bee New i
 	ROM_LOAD( "prg.u21",                0x080000, 0x040000, CRC(e04e5926) SHA1(e17d0015742f9646a6702f8e45845b0c537064e8) )
 	ROM_RELOAD(                         0x0c0000, 0x040000 )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "gfx.u25", 0x00000, 0x80000, CRC(c1a5269f) SHA1(a99d5ecc404c3b5bbd69f6f6b6aa0d91df5f97b6) )
 	ROM_LOAD32_BYTE( "gfx.u26", 0x00002, 0x80000, CRC(11958b79) SHA1(b9e0df7cd31abd081df62df3805d9ad80d69b9f3) )
 	ROM_LOAD32_BYTE( "gfx.u27", 0x00001, 0x80000, CRC(56474613) SHA1(c26211d3c1a3e6eea4e097b4a4ea12743559a5ff) )
@@ -3494,7 +2743,7 @@ ROM_START( new2001 )
 	ROM_LOAD( "new_2001_italy_1_v200n.u21", 0x080000, 0x040000, CRC(bacc8c01) SHA1(e820bc53fa297c3f543a1d65d47eb7b5ee85a6e2) )
 	ROM_RELOAD(                             0x0c0000, 0x040000 )
 
-	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_REGION( 0x100000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "new_2001_italy_3_v200.0.u25", 0x00000, 0x40000, CRC(621452d6) SHA1(a9654bb98df16b13e8bbc6dd4dada2e63ee05dc9) )
 	ROM_LOAD32_BYTE( "new_2001_italy_4_v200.1.u26", 0x00002, 0x40000, CRC(3073e2d2) SHA1(fb257c625e177d7aa12f1b176a3d1b93d5891cab) )
 	ROM_LOAD32_BYTE( "new_2001_italy_5_v200.2.u27", 0x00001, 0x40000, CRC(d028696b) SHA1(ebb047e7cafaefbdeb479c3877aea4fce0c47ad2) )
@@ -3507,13 +2756,13 @@ ROM_START( new2001 )
 	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, CRC(71281d72) SHA1(1661181a5a5331083d649b10a7d3a36062e617c0) BAD_DUMP ) // handcrafted to pass protection check
 ROM_END
 
-ROM_START( trea2000 ) // same PCB as new2001
+ROM_START( trea2000 ) // same PCB as new2001, but with a 48 MHz crystal
 	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
 	ROM_LOAD( "ss9689_6433044a22f.u16", 0x000000, 0x008000, CRC(ece09075) SHA1(a8bc3aa44f30a6f919f4151c6093fb52e5da2f40) )
 	ROM_LOAD( "t2000_alpha_1_v107.u21", 0x080000, 0x040000, CRC(20377102) SHA1(f9d2b50a62c7c89141a5232937067cd75ece33e8) )
 	ROM_RELOAD(                         0x0c0000, 0x040000 )
 
-	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_REGION( 0x100000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "t2000_alpha_3_v105.0.u25", 0x00000, 0x40000, CRC(5a4c0a75) SHA1(32f71892455f55e38e0e6cef65a8430a5fcdb5ee) )
 	ROM_LOAD32_BYTE( "t2000_alpha_4_v105.1.u26", 0x00002, 0x40000, CRC(0af5454f) SHA1(2bbbaa7b8671accf8766a35316f6736b4c3e2bbc) )
 	ROM_LOAD32_BYTE( "t2000_alpha_5_v105.2.u27", 0x00001, 0x40000, CRC(f07386be) SHA1(dfe04022532a90089393dd4bd5c0082c341c5a1a) )
@@ -3541,7 +2790,7 @@ ROM_START( queenbee )
 	ROM_LOAD( "27c020 u21.bin",         0x080000, 0x040000, CRC(baec0241) SHA1(345cfee7bdb4f4c61caa828372a121f3917bb4eb) )
 	ROM_FILL(                           0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "27c4001 u25.bin", 0x000000, 0x80000, CRC(628ed650) SHA1(dadbc5f73f6a5773303d834a44d2eab836874cfe) )
 	ROM_LOAD32_BYTE( "27c4001 u26.bin", 0x000002, 0x80000, CRC(27a169df) SHA1(d36989c300051a0c41752638ab5134a9b04c50a4) )
 	ROM_LOAD32_BYTE( "27c4001 u27.bin", 0x000001, 0x80000, CRC(27e8c4b9) SHA1(b010b9dcadb357cf4e79d97ce84b86f792bd8ecf) )
@@ -3560,7 +2809,7 @@ ROM_START( queenbee117a )
 	ROM_LOAD( "msm27c201.u21",          0x080000, 0x040000, CRC(493de707) SHA1(259d8f8d95724260b732d6c83df9ffa7613a6b02) )
 	ROM_FILL(                           0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD16_BYTE( "queen-bee_alpha_3_v200.u43", 0x000001, 0x100000, CRC(7ef42192) SHA1(2f2b1143ce60b6b868bd3466634cff297c9a335f) ) // 1xxxxxxxxxxxxxxxxxxxx = 0x00
 	ROM_IGNORE(                                              0x100000 )
 	ROM_LOAD16_BYTE( "queen-bee_alpha_4_v200.u44", 0x000000, 0x100000, CRC(7d135b7b) SHA1(71da2db3913198c709591e9640ab5ab9c0b404f8) ) // 1xxxxxxxxxxxxxxxxxxxx = 0x00
@@ -3578,7 +2827,7 @@ ROM_START( queenbee123a )
 	ROM_LOAD( "ss9689_6433044a22f.u16", 0x000000, 0x008000, CRC(ece09075) SHA1(a8bc3aa44f30a6f919f4151c6093fb52e5da2f40) )
 	ROM_LOAD( "27c040.u21",             0x080000, 0x080000, CRC(ee58809f) SHA1(9489b5a1f1e57382ac384131f33ebe6ce02f6bc6) ) // 1ST AND 2ND HALF IDENTICAL
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "27c4001.u25", 0x000000, 0x80000, CRC(628ed650) SHA1(dadbc5f73f6a5773303d834a44d2eab836874cfe) )
 	ROM_LOAD32_BYTE( "27c4001.u26", 0x000002, 0x80000, CRC(27a169df) SHA1(d36989c300051a0c41752638ab5134a9b04c50a4) )
 	ROM_LOAD32_BYTE( "27c4001.u27", 0x000001, 0x80000, CRC(27e8c4b9) SHA1(b010b9dcadb357cf4e79d97ce84b86f792bd8ecf) )
@@ -3597,7 +2846,7 @@ ROM_START( queenbee124a )
 	ROM_LOAD( "queen_bee_c2_alpha1_v124a.u21", 0x080000, 0x040000, CRC(d771d5b0) SHA1(a5dc0b05f612e05e151ea3041440e9b53f813058) )
 	ROM_FILL(                                  0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD16_BYTE( "queen-bee_alpha_3_v200.u43", 0x000001, 0x100000, CRC(7ef42192) SHA1(2f2b1143ce60b6b868bd3466634cff297c9a335f) ) // 1xxxxxxxxxxxxxxxxxxxx = 0x00
 	ROM_IGNORE(                                              0x100000 )
 	ROM_LOAD16_BYTE( "queen-bee_alpha_4_v200.u44", 0x000000, 0x100000, CRC(7d135b7b) SHA1(71da2db3913198c709591e9640ab5ab9c0b404f8) ) // 1xxxxxxxxxxxxxxxxxxxx = 0x00
@@ -3616,7 +2865,7 @@ ROM_START( queenbee107u )
 	ROM_LOAD( "27c020 u21.bin",         0x080000, 0x040000, CRC(6231e3f7) SHA1(e5c83b9d3c532388720ac512d10a62786b4970a1) )
 	ROM_FILL(                           0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "tilemap", 0 ) // this PCB has a single surface mounted ROM, which hasn't been dumped.
+	ROM_REGION( 0x200000, "ss9601", 0 ) // this PCB has a single surface mounted ROM, which hasn't been dumped.
 	ROM_LOAD( "gfx", 0x000000, 0x200000, NO_DUMP )
 
 	ROM_REGION( 0x80000, "ss9x04", 0 )
@@ -3632,7 +2881,7 @@ ROM_START( queenbeeb )
 	ROM_LOAD( "u21",                    0x080000, 0x040000, CRC(23e0ad8f) SHA1(d913ebd249c471ab36aabe515a8b36bb3590c1ca) )
 	ROM_FILL(                           0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "tilemap", 0 ) // this PCB has a single surface mounted ROM, which hasn't been dumped.
+	ROM_REGION( 0x200000, "ss9601", 0 ) // this PCB has a single surface mounted ROM, which hasn't been dumped.
 	ROM_LOAD( "gfx", 0x000000, 0x200000, NO_DUMP )
 	// following ROMs are taken from humlan for testing, it doesn't seem to be a case of just differently split ROMs.
 	// ROM_LOAD32_BYTE( "hlj__truemax_3_v402.u25", 0x000000, 0x80000, CRC(dfc8d795) SHA1(93e0fe271c7390596f73092720befe11d8354838) )
@@ -3654,7 +2903,7 @@ ROM_START( queenbeei )
 	ROM_LOAD( "u21 9ac9 v100",          0x080000, 0x040000, CRC(061b406f) SHA1(2a5433817e41610e9ba90302a6b9608f769176a0) )
 	ROM_FILL(                           0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD( "gfx", 0x000000, 0x200000, NO_DUMP )
 
 	ROM_REGION( 0x80000, "ss9x04", 0 )
@@ -3670,7 +2919,7 @@ ROM_START( queenbeesa )
 	ROM_LOAD( "00b0 u21 1v101",         0x080000, 0x040000, CRC(19e31fd7) SHA1(01cf507958b0411d21dd660280f45668d7c5b9d9) )
 	ROM_FILL(                           0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD( "gfx", 0x000000, 0x200000, NO_DUMP )
 
 	ROM_REGION( 0x80000, "ss9x04", 0 )
@@ -3699,7 +2948,7 @@ ROM_START( humlan )
 	ROM_LOAD( "hlj__truemax_1_v402.u21", 0x080000, 0x040000, CRC(5b4a7113) SHA1(9a9511aa79a6e90e8ac1b267e058c8696d13d84f) )
 	ROM_FILL(                            0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "hlj__truemax_3_v402.u25", 0x000000, 0x80000, CRC(dfc8d795) SHA1(93e0fe271c7390596f73092720befe11d8354838) )
 	ROM_LOAD32_BYTE( "hlj__truemax_4_v402.u26", 0x000002, 0x80000, CRC(31c774d6) SHA1(13fcdb42f5fd7d0cadd3fd7030037c21b7585f0f) )
 	ROM_LOAD32_BYTE( "hlj__truemax_5_v402.u27", 0x000001, 0x80000, CRC(28e14be8) SHA1(778906427175ca50ad5b0a7c5978c36ed29ef994) )
@@ -3728,7 +2977,7 @@ ROM_START( xreel )
 	ROM_LOAD( "x-reel_ecm_1_v105.u21",  0x080000, 0x040000, CRC(f9307deb) SHA1(dff5e47d7bbf4ec96aba479f350c7891d97b86c8) )
 	ROM_FILL(                           0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "x-reel_ecm_3_v103.u25", 0x000000, 0x80000, CRC(00dda66e) SHA1(f87e60cbe6b328fa285f118eee3652873ef4a45f) )
 	ROM_LOAD32_BYTE( "x-reel_ecm_4_v103.u26", 0x000002, 0x80000, CRC(3848d12c) SHA1(5e20c631a8d14f6b58077278bd52be0d6d416d20) )
 	ROM_LOAD32_BYTE( "x-reel_ecm_5_v103.u27", 0x000001, 0x80000, CRC(f203d41f) SHA1(4e666ffbb5a3a6545c89cbb4516c2e918b5a96f2) )
@@ -3749,7 +2998,7 @@ ROM_START( sportchl )
 	ROM_LOAD( "sport_challen_ecm_1_v108.u21", 0x080000, 0x040000, CRC(816f8f52) SHA1(c2660e62f3bc3eb5b3f7e1b150c5a9d38bc974bd) )
 	ROM_RELOAD(                               0x0c0000, 0x040000 )
 
-	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_REGION( 0x100000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "sport_challen_ecm_3_v102.u25", 0x00000, 0x40000, CRC(4349b700) SHA1(43f435e50c6d036f11ae0d5e2dfbc737d529e529) )
 	ROM_LOAD32_BYTE( "sport_challen_ecm_4_v102.u26", 0x00002, 0x40000, CRC(cb4f1fc3) SHA1(3d670a1d33f2091d2d7281b95a3404b115d5af6d) )
 	ROM_LOAD32_BYTE( "sport_challen_ecm_5_v102.u27", 0x00001, 0x40000, CRC(e3ab61f6) SHA1(23ad50f18c6c54ae5ebc02ee7076b0265bd73e16) )
@@ -3779,7 +3028,7 @@ ROM_START( squeenb )
 	ROM_LOAD( "u21",                    0x080000, 0x040000, CRC(9edc4062) SHA1(515c8e648f839c99905fd5a861688fc62a45c4ed) )
 	ROM_FILL(                           0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "u25", 0x000000, 0x80000, CRC(842c0a33) SHA1(defb79c158d5091ca8830e9f03dda382d03d51ef) )
 	ROM_LOAD32_BYTE( "u26", 0x000002, 0x80000, CRC(11b67abb) SHA1(e388e3aefbcceda1390c00e6590cbdd686982b2e) )
 	ROM_LOAD32_BYTE( "u27", 0x000001, 0x80000, CRC(d713131a) SHA1(74a95e1ef0d30da53a91a5232574687f816df2eb) )
@@ -3797,7 +3046,7 @@ ROM_START( qbeebing )
 	ROM_LOAD( "ss9689_6433044a22f.u16", 0x000000, 0x008000, CRC(ece09075) SHA1(a8bc3aa44f30a6f919f4151c6093fb52e5da2f40) )
 	ROM_LOAD( "rom 2 27c040",           0x080000, 0x080000, CRC(03ea15cd) SHA1(19d3c3dd9e0c57066a6bd854964fd6a9f43c989f) )
 
-	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_REGION( 0x400000, "ss9601", 0 )
 	ROM_LOAD16_BYTE( "rom 4 27c160 3374h", 0x000001, 0x200000, CRC(a01527a0) SHA1(41ea384dd9c15c58246856f104b7dce68be1737c) )
 	ROM_LOAD16_BYTE( "rom 3 27c160 08d7h", 0x000000, 0x200000, CRC(1fdf0fcb) SHA1(ed54172521f8d05bad37b670548106e4c4deb8af) )
 
@@ -3812,7 +3061,7 @@ ROM_START( treamary )
 	ROM_LOAD( "ss9689_6433044a22f.u16", 0x000000, 0x008000, CRC(ece09075) SHA1(a8bc3aa44f30a6f919f4151c6093fb52e5da2f40) )
 	ROM_LOAD( "27c040_u21.bin",         0x080000, 0x080000, CRC(b9163830) SHA1(853ccba636c4ee806602ca92a61d4c53ee3108b7) )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "27c040_u25.bin", 0x000000, 0x80000, CRC(d17e5286) SHA1(a538a3b010eb0c7b5c16a4188f32f340fc890850) )
 	ROM_LOAD32_BYTE( "27c040_u26.bin", 0x000002, 0x80000, CRC(fdc6c45b) SHA1(bb37badeba975630fb09b98104fbc757bd39538c) )
 	ROM_LOAD32_BYTE( "27c040_u27.bin", 0x000001, 0x80000, CRC(dc3a477e) SHA1(6268872257f1b513b80a58a9e29861f3f2e2c177) )
@@ -3868,7 +3117,7 @@ ROM_START( expcard )
 	ROM_REGION( 0x40000, "maincpu", 0 )
 	ROM_LOAD( "top_card_alpha_1_v1.5.u14", 0x00000, 0x40000, CRC(c6de12fb) SHA1(e807880809dd71243caf993216d8d0baf5f678df) )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "top_card_alpha_3_v1.4.u20", 0x00000, 0x80000, CRC(6e666d51) SHA1(924ac4fefa30cbe8bebe4f0d8ba6fff42fdd233e) )
 	ROM_LOAD32_BYTE( "top_card_alpha_4_v1.4.u19", 0x00002, 0x80000, CRC(1382fd45) SHA1(1d81b7e72e702f5a254e1ec5ec6adb5d8af5d467) )
 	ROM_LOAD32_BYTE( "top_card_alpha_5_v1.4.u18", 0x00001, 0x80000, CRC(bbe465ac) SHA1(7a5ee6f7696e5f768ac56ccfaf0914dd56a83339) )
@@ -3886,7 +3135,7 @@ ROM_START( jgaoshou )
 	ROM_REGION( 0x40000, "maincpu", 0 )
 	ROM_LOAD( "topcard_u12.rom", 0x00000, 0x40000, CRC(70760300) SHA1(0ec9a02e434c1fa81e3e7f7c6bf9f06b5915d0f5) )
 
-	ROM_REGION( 0x200000, "tilemap", ROMREGION_ERASE00 )
+	ROM_REGION( 0x200000, "ss9601", ROMREGION_ERASE00 )
 	ROM_LOAD32_BYTE( "missing.rom",     0x00000, 0x80000, NO_DUMP )
 	ROM_LOAD32_BYTE( "topcard_u16.rom", 0x00002, 0x80000, CRC(4e27673c) SHA1(17c116215b312afa736c964f74a3f584ac3cf99d) )
 	ROM_LOAD32_BYTE( "topcard_u17.rom", 0x00001, 0x80000, CRC(4eaf1dde) SHA1(29b17680b23ec250f079450177266f0c7b2441e1) )
@@ -3952,7 +3201,7 @@ ROM_START( mtrain )
 	// code starts at 0x8100!
 	ROM_LOAD( "v1.4_27c512.u17", 0x00000, 0x10000, CRC(38d5340d) SHA1(6c32b7cd42e2ad0ad56ac308d008d649ebb10684) )  // year 1997 inside
 
-	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_REGION( 0x100000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "v1.4_27c2001.u2", 0x00000, 0x40000, CRC(b7e65d04) SHA1(5eea1b8c1129963b3b83a59410cd0e1de70621e4) )
 	ROM_LOAD32_BYTE( "v1.4_27c2001.u3", 0x00002, 0x40000, CRC(cef2c079) SHA1(9ee54a08ef8db90a80a4b3568bb82ce09ee41e65) )
 	ROM_LOAD32_BYTE( "v1.4_27c2001.u4", 0x00001, 0x40000, CRC(a794f287) SHA1(7b9c0d57224a700f49e55ba5aeb7ed9d35a71e02) )
@@ -3981,7 +3230,7 @@ ROM_START( mtraina )
 	// code starts at 0x8100!
 	ROM_LOAD( "out_1v131.u17", 0x00000, 0x10000, CRC(6761be7f) SHA1(a492f8179d461a454516dde33ff04473d4cfbb27) )
 
-	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_REGION( 0x100000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "rom_4.u02", 0x00000, 0x40000, CRC(b7e65d04) SHA1(5eea1b8c1129963b3b83a59410cd0e1de70621e4) )
 	ROM_LOAD32_BYTE( "rom_3.u03", 0x00002, 0x40000, CRC(cef2c079) SHA1(9ee54a08ef8db90a80a4b3568bb82ce09ee41e65) )
 	ROM_LOAD32_BYTE( "rom_2.u04", 0x00001, 0x40000, CRC(a794f287) SHA1(7b9c0d57224a700f49e55ba5aeb7ed9d35a71e02) )
@@ -4010,7 +3259,7 @@ ROM_START( strain )
 	// code starts at 0x8100!
 	ROM_LOAD( "v1.9_27c512_u17.bin", 0x00000, 0x10000, CRC(36379ab2) SHA1(b48374f80ffa107a7ea3e08eb432259e443dc4a6) )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "v1.0_mx27c4000_u2.bin", 0x00000, 0x80000, CRC(0b77b3be) SHA1(daf1180cabce3e1bbb9a8f91c02e0fe4f0fd811e) )
 	ROM_LOAD32_BYTE( "v1.0_mx27c4000_u3.bin", 0x00002, 0x80000, CRC(c003661d) SHA1(49d76a9273928c35dcd6a6ab114d798f5553d79a) )
 	ROM_LOAD32_BYTE( "v1.0_mx27c4000_u4.bin", 0x00001, 0x80000, CRC(6392f562) SHA1(83881ec85a3dff82f32214b2654ee79e5e9a2d2a) )
@@ -4033,7 +3282,7 @@ ROM_START( trsocean121s ) // all ROM labels unreadable
 	ROM_REGION( 0x10000, "program", 0 )
 	ROM_LOAD( "tms27c512.u17", 0x00000, 0x10000, CRC(6f2b8f11) SHA1(d90a126750eadbd6490b897a2e24c781ba78f6a0) )
 
-	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_REGION( 0x100000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "mx27c2000.u2", 0x00000, 0x40000, CRC(e33900b7) SHA1(7f68dd7062f239443bb63881dec719e802b16dce) )
 	ROM_LOAD32_BYTE( "mx27c2000.u3", 0x00002, 0x40000, CRC(59a08a1a) SHA1(ac6ed20b87872adf8b71a76ac4bc1a34d24a032c) )
 	ROM_LOAD32_BYTE( "mx27c2000.u4", 0x00001, 0x40000, CRC(acff69fd) SHA1(3597e42c551928f30e521a70edba1bef463faa06) )
@@ -4061,7 +3310,7 @@ ROM_START( trsocean206c ) // 海底城 (Hǎidǐ Chéng)
 	ROM_REGION( 0x10000, "program", 0 )
 	ROM_LOAD( "ocean_n_china_1_v206.u17", 0x00000, 0x10000, CRC(147d6173) SHA1(ec2038773e56019928d84ee41d5d81a0b79854ca) )
 
-	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_REGION( 0x100000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "ocean_n_china_2_v2.03.u2", 0x00000, 0x40000, CRC(daf1bfc7) SHA1(bbf93e567da7120134d045aabdb1e808e471e789) )
 	ROM_LOAD32_BYTE( "ocean_n_china_3_v2.03.u3", 0x00002, 0x40000, CRC(23bc5384) SHA1(d703540a206efb7bed0735c2145dc245f0d4cfec) )
 	ROM_LOAD32_BYTE( "ocean_n_china_4_v2.03.u4", 0x00001, 0x40000, CRC(9ee9aa8e) SHA1(d53ad9fcfcd3b0b132d2f874729d1475352ee376) )
@@ -4111,7 +3360,7 @@ ROM_START( tbonusal )
 	//ROM_REGION( 0x10000, "mcu", 0 )
 	//ROM_LOAD( "hd647180", 0x00000, 0x08000, NO_DUMP )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "n-alpha 1.6-u2.bin", 0x000000, 0x80000, CRC(392943be) SHA1(776d36a94b8a70ec2eaf88dfd2804517656b53a0) )
 	ROM_LOAD32_BYTE( "n-alpha 1.6-u3.bin", 0x000002, 0x80000, CRC(24c8f62e) SHA1(692a96f233d8576a6921bfe23c97502ff26c62db) )
 	ROM_LOAD32_BYTE( "n-alpha 1.6-u4.bin", 0x000001, 0x80000, CRC(bed035a9) SHA1(6b141bb8fb7969338faa702bd03970331bbbe6e1) )
@@ -4164,7 +3413,7 @@ ROM_START( saklove )
 	ROM_REGION( 0x20000, "maincpu", 0 ) // AM188-EM
 	ROM_LOAD( "1.u23", 0x00000, 0x20000, CRC(02319bfb) SHA1(1a425dcdeecae92d8b7457d1897c700ac7856a9d) )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "3.u27", 0x000000, 0x80000, CRC(01aa8fbd) SHA1(d1d19ef52c8077ccf17cc2fde96fd56c626e33db) )
 	ROM_LOAD32_BYTE( "4.u28", 0x000002, 0x80000, CRC(f8db7ab6) SHA1(3af4e92ab27edc980eccecdbbbb431e1d2101059) )
 	ROM_LOAD32_BYTE( "5.u29", 0x000001, 0x80000, CRC(c6ca1764) SHA1(92bfa19e116d358b03164f2448a28e7524e3cc62) )
@@ -4220,7 +3469,7 @@ ROM_START( xplan )
 	ROM_REGION( 0x40000, "maincpu", 0 )
 	ROM_LOAD( "x-plan_v101.u14", 0x00000, 0x40000, CRC(5a05fcb3) SHA1(9dffffd868e777f9436c38df76fa5247f4dd6daf) )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "x-plan_rom_3_v102b.u20", 0x00000, 0x80000, CRC(a027cbd1) SHA1(dac4226014794ef5bff84ddafee7da6691c00ece) )
 	ROM_LOAD32_BYTE( "x-plan_rom_4_v102b.u19", 0x00002, 0x80000, CRC(744be318) SHA1(1c1f2a9e1da77d9bc1bf897072df44a681a53079) )
 	ROM_LOAD32_BYTE( "x-plan_rom_5_v102b.u18", 0x00001, 0x80000, CRC(7e89c9b3) SHA1(9e3fea0d74cac48c068a15595f2342a2b0b3f747) )
@@ -4276,7 +3525,7 @@ ROM_START( xtrain )
 	ROM_REGION( 0x40000, "maincpu", 0 )
 	ROM_LOAD( "x-train=top=_out_1_v1.3.u14", 0x00000, 0x40000, CRC(019812b4) SHA1(33c73c53f8cf730c35fa310868f5b8360dfaad9e) )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "x-train_rom_3_v1.2.u20", 0x00000, 0x80000, CRC(0e18ca82) SHA1(8fbc62a16ab109994086f58c9b9915a92bda0448) )
 	ROM_LOAD32_BYTE( "x-train_rom_4_v1.2.u19", 0x00002, 0x80000, CRC(959fa749) SHA1(d39fcedd1d13d9f86c1915d7dcff7d024739a6fa) )
 	ROM_LOAD32_BYTE( "x-train_rom_5_v1.2.u18", 0x00001, 0x80000, CRC(d0e8279f) SHA1(174483871c9e98936b37cc6cede71b64e19cae90) )
@@ -4335,7 +3584,7 @@ ROM_START( ptrain )
 	ROM_REGION( 0x40000, "maincpu", 0 )
 	ROM_LOAD( "panda=top=-novam_1-v1.4.u14", 0x00000, 0x40000, CRC(75b12734) SHA1(d05d0cba2de9d7021736bbd7c67d9b3c552374ee) )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "panda-novam_3-v1.4.0.u20", 0x00000, 0x80000, CRC(2d5ab471) SHA1(3df42b7f762d738a4409498984e90c80625fae1f) )
 	ROM_LOAD32_BYTE( "panda-novam_4-v1.4.1.u19", 0x00002, 0x80000, CRC(a4b6985c) SHA1(1d3d23f7c9e775439a2d1a4c68b703bf51b0350f) )
 	ROM_LOAD32_BYTE( "panda-novam_5-v1.4.2.u18", 0x00001, 0x80000, CRC(716f7500) SHA1(971589a2530a0d4152bb68dbc7794985525a837d) )
@@ -4352,7 +3601,7 @@ ROM_START( ptraina )
 	ROM_REGION( 0x40000, "maincpu", 0 )
 	ROM_LOAD( "27c020.u14", 0x00000, 0x40000, CRC(618123a6) SHA1(6c52797c1af264bab0fb28686e15fa8ff756d4b9) )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "27c040.u20", 0x00000, 0x80000, CRC(d2b07a34) SHA1(a1f76545bdede0f48d26782960d1f0f666dbe5b8) )
 	ROM_LOAD32_BYTE( "27c040.u19", 0x00002, 0x80000, CRC(304c992b) SHA1(fe6f6b2ba33eb81177387a8d65555f88ab87648d) )
 	ROM_LOAD32_BYTE( "27c040.u18", 0x00001, 0x80000, CRC(7faaeba0) SHA1(ac7c82eed27f444cffd8feb37f12acbeb2a448b9) )
@@ -4388,7 +3637,7 @@ ROM_START( treacity )
 	ROM_REGION( 0x20000, "maincpu", 0 )
 	ROM_LOAD( "alpha 208_27c1001_u33.bin", 0x00000, 0x20000, CRC(e743aac3) SHA1(762575000463a126df561c959dfa06180e955822) )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "alpha 207_27c4001_u7.bin",  0x00000, 0x80000, CRC(88d4d1f2) SHA1(35bc70904ceadeb7b1ccc35bb92585419da50fe1) )
 	ROM_LOAD32_BYTE( "alpha 207_27c4001_u8.bin",  0x00002, 0x80000, CRC(7140638f) SHA1(a6072286b453e1290b2fc46060a0d777ad4ae1a8) )
 	ROM_LOAD32_BYTE( "alpha 207_27c4001_u9.bin",  0x00001, 0x80000, CRC(57241f44) SHA1(f055488710ae624c1c7e92b2adf6b497c72514ea) )
@@ -4412,7 +3661,7 @@ ROM_START( treacity202 )
 	ROM_REGION( 0x20000, "maincpu", 0 )
 	ROM_LOAD( "alpha 202_27c1001_u33.bin", 0x00000, 0x20000, CRC(1a698c3d) SHA1(c2107b67d86783b04d1ebdf78d1f358916c51219) )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "alpha 142_27c4001_u7.bin",  0x00000, 0x80000, CRC(c8e4e4d3) SHA1(b5dabfe2e8e5a19d218e3d58bbebbe83803feb23) )
 	ROM_LOAD32_BYTE( "alpha 142_27c4001_u8.bin",  0x00002, 0x80000, CRC(a8fb65b4) SHA1(047fa2ccd08ce5282c015239f0f22d0ba20ea67b) )
 	ROM_LOAD32_BYTE( "alpha 142_27c4001_u9.bin",  0x00001, 0x80000, CRC(b0c50891) SHA1(66ebebc327e00d5e8e9eb0a427d34683c4cca8aa) )
@@ -4436,7 +3685,7 @@ ROM_START( ntrecity )
 	ROM_REGION( 0x20000, "maincpu", 0 )
 	ROM_LOAD( "new_t.c_italy_1_v1.6.u33", 0x00000, 0x20000, CRC(b7e4049d) SHA1(5fe508c09015efba4b7feca3958069dc67030a84) )
 
-	ROM_REGION( 0x200000, "tilemap", 0 )
+	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "new_1.6_italy_2_v1.0.u7", 0x00000, 0x80000, CRC(dff268ca) SHA1(0f78a92fa50ebed2d5f05c511d485e9dce281c4d) )
 	ROM_LOAD32_BYTE( "new_1.6_italy_3_v1.0.u8", 0x00002, 0x80000, CRC(9ebe9759) SHA1(a03e892cc9be0f996935632b22bb5c6a72a161ff) )
 	ROM_LOAD32_BYTE( "new_1.6_italy_4_v1.0.u9", 0x00001, 0x80000, CRC(7e01616e) SHA1(5ecb562560462c2d7c90d228a4fe7311ee012f76) )
@@ -4473,7 +3722,7 @@ ROM_START( wtrnymph )
 	// code starts at 0x8100!
 	ROM_LOAD( "ocean-n tetris_1 v1.4.u17", 0x00000, 0x10000, CRC(c7499123) SHA1(39a9ea6d927ee839cfb127747e5e3df3535af098) )
 
-	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_REGION( 0x100000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "ocean-n tetris_2 v1.21.u2", 0x00000, 0x40000, CRC(813aac90) SHA1(4555adf8dc363359b10f1d5cfae2dcebed411679) )
 	ROM_LOAD32_BYTE( "ocean-n tetris_3 v1.21.u3", 0x00002, 0x40000, CRC(83c39379) SHA1(e7f9315d19370c18b664b759e433052a88f8c146) )
 	ROM_LOAD32_BYTE( "ocean-n tetris_4 v1.21.u4", 0x00001, 0x40000, CRC(6fc64b42) SHA1(80110d7dae28cca5e39c8a7c2ceebf589116ae23) )
@@ -4503,7 +3752,7 @@ ROM_START( blushark )
 	// code starts at 0x8100!
 	ROM_LOAD( "1 v1.0.u17", 0x00000, 0x10000, CRC(e659142c) SHA1(f1608f7164a624ea48d4579715959af15ae75c28) )
 
-	ROM_REGION( 0x100000, "tilemap", 0 )
+	ROM_REGION( 0x100000, "ss9601", 0 )
 	ROM_LOAD32_BYTE( "2_v1.u2", 0x00000, 0x40000, CRC(e720ac2b) SHA1(4b2b89075a848e24fb16f98f0da2f18606ae8e10) )
 	ROM_LOAD32_BYTE( "3_v1.u3", 0x00002, 0x40000, CRC(4c5c4ef8) SHA1(62076c27129af3649e244d8095056fddcfeaddfc) )
 	ROM_LOAD32_BYTE( "4_v1.u4", 0x00001, 0x40000, CRC(d3367795) SHA1(7ca4f3c2472c70b17a5929d492c8bc54fae27950) )
@@ -4530,7 +3779,7 @@ ROM_START( goldenti )
 	ROM_LOAD( "27c200.u21",             0x080000, 0x040000, CRC(712beb01) SHA1(2598043d802f0ec18df9bfd09401e84eed5e6e5c) )
 	ROM_FILL(                           0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_REGION( 0x400000, "ss9601", 0 )
 	ROM_LOAD16_BYTE( "m27c160.u43", 0x000001, 0x200000, CRC(27675d81) SHA1(8a3620c1d91f452ae040cd0ab8b384dd4065f0c2) )
 	ROM_LOAD16_BYTE( "m27c160.u44", 0x000000, 0x200000, CRC(c4e27e0b) SHA1(e1f00ed0f5e4ef0ca0605857d9c688a48a507630) )
 
@@ -4547,7 +3796,7 @@ ROM_START( bigboss )
 	ROM_LOAD( "big_boss_alpha_1_v108.u21", 0x080000, 0x040000, CRC(6fe041bd) SHA1(40d535978f5537e90f53bc4003fb3e7cb165b913) )
 	ROM_RELOAD(                            0x0c0000, 0x040000 )
 
-	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_REGION( 0x400000, "ss9601", 0 )
 	ROM_LOAD16_BYTE( "big_boss_alpha_3_v105.u43", 0x000000, 0x200000, CRC(64f4930f) SHA1(f2573e191543b6d8ab4f7efb56a2542249359f12) )
 	ROM_LOAD16_BYTE( "big_boss_alpha_4_v105.u44", 0x000001, 0x200000, CRC(e4e58813) SHA1(6caffbf16f8fd16d99e80c7a97036a3866986d35) )
 
@@ -4565,7 +3814,7 @@ ROM_START( dongshiz212 ) // default password is all bet
 	ROM_LOAD( "mrboss_china_1_v212.u21", 0x080000, 0x040000, CRC(6148ea97) SHA1(7231b470b6279315e94f26ea7729340854f339a7) )
 	ROM_RELOAD(                          0x0c0000, 0x040000 )
 
-	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_REGION( 0x400000, "ss9601", 0 )
 	ROM_LOAD16_BYTE( "mrboss_china_3_v209.u43", 0x000001, 0x200000, CRC(a2fea997) SHA1(e49dfde9eb7023485f1ba5b02fd079f76718203e) )
 	ROM_LOAD16_BYTE( "mrboss_china_4_v209.u44", 0x000000, 0x200000, CRC(7f4a402d) SHA1(bfce5efb9bd19ffbd392c3a4ff189cd22db7dc5c) )
 
@@ -4586,7 +3835,7 @@ ROM_START( dongshizw200 ) // default password is all bet
 	ROM_LOAD( "sp002_6433044a63f.u16",       0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
 	ROM_LOAD( "mr_boss_nt_china_1_v415.u21", 0x080000, 0x080000, CRC(96d5796b) SHA1(4f93ac6305defd977003fe4393043877bc0add0d) ) // 1xxxxxxxxxxxxxxxxxx = 0xFF
 
-	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_REGION( 0x400000, "ss9601", 0 )
 	ROM_LOAD16_BYTE( "mr_boss_nt_china_3_v416.u43", 0x000000, 0x200000, CRC(4786cdf4) SHA1(ecc9ac4cc0e8e112cdcda89a9897a7f0ececc347) )
 	ROM_LOAD16_BYTE( "mr_boss_nt_china_4_v616.u44", 0x000001, 0x200000, CRC(62115b97) SHA1(19cf67763ead5fa3045c00edc9602d2620784c5f) )
 
@@ -4606,7 +3855,7 @@ ROM_START( wildeagl )
 	ROM_LOAD( "wild_eagle_ecm_1_v103_m27c2001.u21", 0x080000, 0x040000, CRC(6234b891) SHA1(3be3157daf58fa19ee87f14b13faeb0188f82bf4) )
 	ROM_RELOAD(                                     0x0c0000, 0x040000 )
 
-	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_REGION( 0x400000, "ss9601", 0 )
 	ROM_LOAD16_BYTE( "wild_eagle_ecm_3_v103_m27c160.u44", 0x000000, 0x200000, CRC(b875d788) SHA1(a231af532d751a3e6eff7d91af161c8b52d9648e) )
 	ROM_LOAD16_BYTE( "wild_eagle_ecm_4_v103_m27c160.u43", 0x000001, 0x200000, CRC(bb18e68c) SHA1(d9f4a006425e861d23bdb1d3e1e8206173a9d0a8) )
 
@@ -4618,14 +3867,14 @@ ROM_START( wildeagl )
 	ROM_LOAD( "ds2430.u3", 0x00, 0x28, BAD_DUMP CRC(40e156e4) SHA1(1822cff8f9f9a7927ccebd081f1bbcc081451d27) )
 ROM_END
 
-// 西部王 (Xībù Wáng). SG 003 PCB, H8/3044 covered by a sticker
+// 西部王 (Xībù Wáng). SG003 PCB, H8/3044 covered by a sticker
 ROM_START( wwwest107c )
 	ROM_REGION( 0x100000, "maincpu", 0 ) // H8/3044
 	ROM_LOAD( "sp002_6433044a63f.u16", 0x000000, 0x008000, CRC(6a00871f) SHA1(9d9e595baef4f9b331a2787a0e9976321ea346e7) )
 	ROM_LOAD( "02.u21",                0x080000, 0x040000, CRC(60bfd822) SHA1(28c03e3946f7371edabcb48efc0d8901636a0862) )
 	ROM_RELOAD(                        0x0c0000, 0x040000 )
 
-	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_REGION( 0x400000, "ss9601", 0 )
 	ROM_LOAD16_BYTE( "03.u43", 0x000001, 0x200000, CRC(f25d042d) SHA1(63d99c5dedef69c7905e6364971e2e5c1dfff70f) )
 	ROM_LOAD16_BYTE( "04.u44", 0x000000, 0x200000, CRC(8374bfd9) SHA1(075cea4b4dc0a65d1cebb880192b1bbb01edbe60) )
 
@@ -4644,7 +3893,7 @@ ROM_START( wwwest )
 	ROM_LOAD( "w_w_west_usa_1_v102.u21", 0x080000, 0x040000, CRC(ea6ecd52) SHA1(e8468c988b07f83ca74a09b0a841f976cec78de0) )
 	ROM_RELOAD(                          0x0c0000, 0x040000 )
 
-	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_REGION( 0x400000, "ss9601", 0 )
 	ROM_LOAD16_BYTE( "w_w_west_usa_3_v102.u44", 0x000000, 0x200000, CRC(ac4043ee) SHA1(2a5bd00f79505a9bf575ddd52881dd8a5a1ee55e) )
 	ROM_LOAD16_BYTE( "w_w_west_usa_4_v102.u43", 0x000001, 0x200000, CRC(47e48406) SHA1(afef80ceaeddfea5b555972b739769486b638c77) )
 
@@ -4662,7 +3911,7 @@ ROM_START( skillgam )
 	ROM_LOAD( "sp006_6433044a65f.u16",        0x000000, 0x008000, CRC(a886bd50) SHA1(9f3db0b77e68d46f44a9b7d7441d2869a1e29b4d) )
 	ROM_LOAD( "skill_game_rt_usa_1_v113.u21", 0x080000, 0x080000, CRC(af5d832d) SHA1(015f364ad9d204f891a1de008f4de63e1e3a22e2) ) // m27c4001
 
-	ROM_REGION( 0x400000, "tilemap", 0 )
+	ROM_REGION( 0x400000, "ss9601", 0 )
 	ROM_LOAD16_BYTE( "skill_game_rt_usa_3_v113.u44", 0x000000, 0x200000, CRC(41ec303c) SHA1(9d9f3f20bf0001179bf8ce78b41494c5d8aeb9fd) ) // m27c160
 	ROM_LOAD16_BYTE( "skill_game_rt_usa_4_v113.u43", 0x000001, 0x200000, CRC(1a41a8ec) SHA1(37deb868928401bfba122b1e77a9264ffb1fdb4e) ) // m27c160
 
@@ -4696,8 +3945,8 @@ GAME( 1998, saklove,     0,        saklove,  saklove,  subsino2_state,       emp
 
 GAME( 1999, xtrain,      0,        xtrain,   xtrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "X-Train (Ver. 1.3)",                                 0 )
 
-GAME( 1999, ptrain,      0,        ptrain,   ptrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Panda Train (Novamatic 1.7)",                        MACHINE_IMPERFECT_GRAPHICS )
-GAME( 1999, ptraina,     ptrain,   ptrain,   ptrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Panda Train (Ver. 1.3)",                             MACHINE_IMPERFECT_GRAPHICS )
+GAME( 1999, ptrain,      0,        ptrain,   ptrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Panda Train (Novamatic 1.7)",                        0 )
+GAME( 1999, ptraina,     ptrain,   ptrain,   ptrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Panda Train (Ver. 1.3)",                             0 )
 
 GAME( 1997, treacity,    0,        saklove,  treacity, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure City (Ver. 208)",                           MACHINE_NOT_WORKING )
 GAME( 1997, treacity202, treacity, saklove,  treacity, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure City (Ver. 202)",                           MACHINE_NOT_WORKING )
@@ -4713,30 +3962,30 @@ GAME( 2000, trea2000,    0,        trea2000, new2001,  subsino2_state,       emp
 
 GAME( 2006, xplan,       0,        xplan,    xplan,    subsino2_state,       empty_init,    ROT0, "Subsino",                          "X-Plan (Ver. 101)",                                  MACHINE_NOT_WORKING )
 
-GAME( 2001, queenbee,    0,        humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 114)",                               MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbee117a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 117)",                               MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbee123a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 123A)",                              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbee124a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 124A-C2)",                           MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee,    0,        humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 114)",                               MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee117a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 117)",                               MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee123a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 123A)",                              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee124a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 124A-C2)",                           MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 GAME( 2001, queenbee107u,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (USA, Ver. 107)",                          MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 GAME( 2001, queenbeeb,   queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (Brazil, Ver. 202)",                       MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, only program ROM available
 GAME( 2001, queenbeei,   queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (Israel, Ver. 100)",                       MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, only program ROM available
 GAME( 2001, queenbeesa,  queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (SA-101-HARD)",                            MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, only program ROM available
 
-GAME( 2001, humlan,      queenbee, humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (Truemax license)",        "Humlan's Lyckohjul (Sweden, Ver. 402)",              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, humlan,      queenbee, humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (Truemax license)",        "Humlan's Lyckohjul (Sweden, Ver. 402)",              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2002, queenbn,     0,        queenbn,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Nuwang Feng New / Queen Bee New (China, Ver. 1.10)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2002, queenbn,     0,        queenbn,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Nuwang Feng New / Queen Bee New (China, Ver. 1.10)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2002, xreel,       queenbee, humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (ECM license)",            "X-Reel",                                             MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2002, xreel,       queenbee, humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (ECM license)",            "X-Reel",                                             MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
 GAME( 2002, sportchl,    0,        wildeagl, sportchl, subsino2_meter_state, empty_init,    ROT0, "Subsino (ECM license)",            "Sport Challenge (ECM, Ver. 108)",                    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
 
-GAME( 2002, squeenb,     0,        humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Super Queen Bee (Ver. 101)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2002, squeenb,     0,        humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Super Queen Bee (Ver. 101)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
 GAME( 2003, qbeebing,    0,        humlan,   qbeebing, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee Bingo",                                    MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS ) // only program ROM available
 
-GAME( 200?, treamary,    0,        bishjan,  bishjan,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "Treasure Mary",                                      MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS )
+GAME( 200?, treamary,    0,        bishjan,  bishjan,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "Treasure Mary",                                      MACHINE_NOT_WORKING )
 
-GAME( 200?, goldenti,    0,        humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Golden Treasure Island (Ver. Alpha 100)",            MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 200?, goldenti,    0,        humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Golden Treasure Island (Ver. Alpha 100)",            MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
 GAME( 2005, bigboss,     0,        new2001,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Big Boss (Ver. Alpha 208)",                          MACHINE_NOT_WORKING ) // needs I/O checking
 GAME( 2005, dongshiz212, bigboss,  new2001,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",                     MACHINE_NOT_WORKING ) // needs I/O checking
