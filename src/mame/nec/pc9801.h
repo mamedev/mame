@@ -176,7 +176,7 @@ protected:
 	DECLARE_MACHINE_RESET(pc9801_common);
 
 	template <typename T> void add_gdcs(machine_config &config, const T &gdc);
-	void pc9801_8086(machine_config &config);
+	void config_video(machine_config &config);
 	void config_keyboard(machine_config &config);
 	void pc9801_mouse(machine_config &config);
 	void pc9801_cbus(machine_config &config);

@@ -1942,7 +1942,11 @@ void pc9801_state::add_gdcs(machine_config &config, const T &gdc)
 {
 	gdc(config, m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
 	gdc(config, m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
+}
 
+void pc9801_state::config_video(machine_config &config)
+{
 	m_hgdc[0]->set_addrmap(0, &pc9801_state::upd7220_1_map);
 	m_hgdc[0]->set_draw_text(FUNC(pc9801_state::hgdc_draw_text));
 	m_hgdc[0]->vsync_wr_callback().set(m_hgdc[1], FUNC(upd7220_device::ext_sync_w));
@@ -2139,7 +2143,7 @@ void pc9801_state::config_floppy_35hd(machine_config &config)
 	FLOPPY_CONNECTOR(config.replace(), "fdc_2hd:1", pc9801_floppies, "35hd", pc9801_state::floppy_formats);
 }
 
-void pc9801_state::pc9801_8086(machine_config &config)
+void pc9801_state::pc9801(machine_config &config)
 {
 	I8086(config, m_maincpu, 5'000'000); // 5 MHz for vanilla, 8 MHz for direct children
 	m_maincpu->set_addrmap(AS_PROGRAM, &pc9801_state::pc9801_map);
@@ -2160,6 +2164,7 @@ void pc9801_state::pc9801_8086(machine_config &config)
 //  RAM(config, m_ram).set_default_size("640K").set_extra_options("128K,256K,384K,512K");
 
 	pc9801_common(config);
+	add_gdcs(config, UPD7220);
 	m_ppi_sys->out_pc_callback().set(FUNC(pc9801_state::ppi_sys_beep_portc_w));
 
 	MCFG_MACHINE_START_OVERRIDE(pc9801_state, pc9801f)
@@ -2175,23 +2180,25 @@ void pc9801_state::pc9801_8086(machine_config &config)
 	PC80S31K(config, "fdd_2d", XTAL(31'948'800) / 8);
 }
 
-void pc9801_state::pc9801(machine_config &config)
-{
-	pc9801_8086(config);
-	add_gdcs(config, UPD7220);
-}
-
 void pc9801_state::pc9801f(machine_config &config)
 {
-	pc9801_8086(config);
-	add_gdcs(config, UPD7220A);
+	pc9801(config);
+
+	UPD7220A(config.replace(), m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD7220A(config.replace(), m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
+
 	PC98_CBUS_SLOT(config.replace(), "cbus:1", 0, "cbus", pc98_cbus_devices, "fdd_2dd");
 }
 
 void pc9801_state::pc9801m(machine_config &config)
 {
-	pc9801_8086(config);
-	add_gdcs(config, UPD7220A);
+	pc9801(config);
+
+	UPD7220A(config.replace(), m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD7220A(config.replace(), m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
+
 	PC98_CBUS_SLOT(config.replace(), "cbus:1", 0, "cbus", pc98_cbus_devices, "fdd_2hd");
 }
 
