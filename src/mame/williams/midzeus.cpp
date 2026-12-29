@@ -1415,7 +1415,7 @@ void midzeus_state::midzeus(machine_config &config)
 	PALETTE(config, m_palette, palette_device::RGB_555);
 
 	SCREEN(config, m_screen);
-	m_screen->set_raw(MIDZEUS_VIDEO_CLOCK / 8, 529, 0, 400, 278, 0, 256);
+	m_screen->set_raw(MIDZEUS_VIDEO_CLOCK / 8, 530, 0, 400, 279, 0, 256);
 	m_screen->set_screen_update(FUNC(midzeus_state::screen_update));
 	m_screen->set_palette(m_palette);
 

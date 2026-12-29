@@ -616,13 +616,14 @@ void midzeus_state::zeus_register_update(offs_t offset)
 		case 0xca:
 			m_screen->update_partial(m_screen->vpos());
 			{
-				int const vtotal = m_zeusbase[0xca] >> 16;
-				int const htotal = m_zeusbase[0xc6] >> 16;
+				// these registers hold the last row and the last column, counted from 0
+				int const vtotal = (m_zeusbase[0xca] >> 16) + 1;
+				int const htotal = (m_zeusbase[0xc6] >> 16) + 1;
 
 				// register ce holds the visible width in pairs of pixels; it is written before these
 				int const minx = m_zeusbase[0xc6] & 0xffff;
 				rectangle const visarea(minx, minx + (m_zeusbase[0xce] >> 16) * 2 - 1, 0, m_zeusbase[0xc8] & 0xffff);
-				if (htotal > 0 && vtotal > 0 && visarea.min_x < visarea.max_x && visarea.max_x < htotal && visarea.max_y < vtotal)
+				if (htotal > 1 && vtotal > 1 && visarea.min_x < visarea.max_x && visarea.max_x < htotal && visarea.max_y < vtotal)
 					m_screen->configure(htotal, vtotal, visarea, attotime::from_ticks(htotal * vtotal, MIDZEUS_VIDEO_CLOCK / 8));
 			}
 			// re-time vertical sync against the mode just programmed
