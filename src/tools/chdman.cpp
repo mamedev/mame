@@ -647,7 +647,7 @@ private:
 	bitmap_yuy16                m_bitmap;
 	uint32_t                    m_start_frame;
 	uint32_t                    m_frame_count;
-	std::array<std::vector<std::int16_t>, AVHUFF_MAX_CHANNELS> m_audio;
+	std::vector<std::int16_t>   m_audio[AVHUFF_MAX_CHANNELS];
 	std::vector<uint8_t>        m_ldframedata;
 	std::vector<uint8_t>        m_rawdata;
 };
@@ -2642,7 +2642,7 @@ static void do_extract_raw(parameters_map &params)
 	catch (...)
 	{
 		// delete the output file
-		if (output_file != nullptr)
+		if (output_file)
 		{
 			output_file.reset();
 			osd_file::remove(*output_file_str->second);
@@ -3348,17 +3348,19 @@ static void do_dump_metadata(parameters_map &params)
 		{
 			// flush to stdout
 			if (fwrite(buffer.data(), 1, buffer.size(), stdout) != buffer.size())
-				report_error(1, "Error writing metadata to stdout");
+				report_error(1, "Error writing metadata to standard output");
 			if (fflush(stdout) != 0)
-				report_error(1, "Error flushing metadata to stdout");
+				report_error(1, "Error flushing metadata to standard output");
 		}
 	}
 	catch (...)
 	{
-		// delete the output file
-		output_file.reset();
-		if (output_file_str != params.end())
+		// delete the output file if it was opened successfully (don't try to remove a pre-existing file we didn't overwrite)
+		if (output_file)
+		{
+			output_file.reset();
 			osd_file::remove(*output_file_str->second);
+		}
 		throw;
 	}
 }
