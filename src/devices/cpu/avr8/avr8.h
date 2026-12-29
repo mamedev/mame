@@ -935,10 +935,9 @@ protected:
 	virtual const interrupt_condition* interrupt_conditions() { return s_int_conditions; }
 };
 
-// ======================> avr8_device
+// ======================> classic_megaavr_base_device
 
-template <int NumTimers>
-class avr8_device : public avr8_base_device
+class classic_megaavr_base_device : public avr8_base_device
 {
 public:
 	// GPIO
@@ -971,7 +970,7 @@ public:
 	template<uint8_t Pin> auto adc_in() { return m_adc_in_cb[Pin].bind(); }
 
 protected:
-	avr8_device(const machine_config &mconfig,
+	classic_megaavr_base_device(const machine_config &mconfig,
 				const char *tag,
 				device_t *owner,
 				uint32_t clock,
@@ -1271,8 +1270,6 @@ protected:
 	void ocr3ch_w(uint8_t data);
 	void timsk3_w(uint8_t data);
 
-	void timer3_tick();
-
 	// timer 4
 	void tccr4a_w(uint8_t data);
 	void tccr4b_w(uint8_t data);
@@ -1289,14 +1286,10 @@ protected:
 	void ocr4ch_w(uint8_t data);
 	void timsk4_w(uint8_t data);
 
-	void timer4_tick();
-
 	// timer 5
 	void tccr5a_w(uint8_t data);
 	void tccr5b_w(uint8_t data);
 	void timsk5_w(uint8_t data);
-
-	void timer5_tick();
 };
 
 // device type definition
@@ -1311,7 +1304,7 @@ DECLARE_DEVICE_TYPE(ATMEGA2560, atmega2560_device)
 
 // ======================> atmega88_device
 
-class atmega88_device : public avr8_device<3>
+class atmega88_device : public classic_megaavr_base_device
 {
 public:
 	// construction/destruction
@@ -1325,7 +1318,7 @@ protected:
 
 // ======================> atmega168_device
 
-class atmega168_device : public avr8_device<3>
+class atmega168_device : public classic_megaavr_base_device
 {
 public:
 	// construction/destruction
@@ -1339,7 +1332,7 @@ protected:
 
 // ======================> atmega328_device
 
-class atmega328_device : public avr8_device<3>
+class atmega328_device : public classic_megaavr_base_device
 {
 public:
 	// construction/destruction
@@ -1354,7 +1347,7 @@ protected:
 
 // ======================> atmega32u4_device
 
-class atmega32u4_device : public avr8_device<4>
+class atmega32u4_device : public classic_megaavr_base_device
 {
 public:
 	// construction/destruction
@@ -1376,7 +1369,7 @@ protected:
 
 // ======================> atmega644_device
 
-class atmega644_device : public avr8_device<3>
+class atmega644_device : public classic_megaavr_base_device
 {
 public:
 	// construction/destruction
@@ -1398,7 +1391,7 @@ protected:
 
 // ======================> atmega1284_device
 
-class atmega1284_device : public avr8_device<3>
+class atmega1284_device : public classic_megaavr_base_device
 {
 public:
 	// construction/destruction
@@ -1420,7 +1413,7 @@ protected:
 
 // ======================> atmega1280_device
 
-class atmega1280_device : public avr8_device<6>
+class atmega1280_device : public classic_megaavr_base_device
 {
 public:
 	// construction/destruction
@@ -1441,7 +1434,7 @@ protected:
 
 // ======================> atmega2560_device
 
-class atmega2560_device : public avr8_device<6>
+class atmega2560_device : public classic_megaavr_base_device
 {
 public:
 	// construction/destruction
