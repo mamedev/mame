@@ -1975,11 +1975,15 @@ void tms9995_device::mem_write()
 
 		LOGMASKED(LOG_MEM, "write to onchip memory (single pass, address %04x, value=%04x)\n", m_address, m_current_value);
 
-		// An on-chip memory access is also visible to the outside world ([1], 2.3.1.2)
-		// but only on word boundary
+		// An on-chip memory access is also visible to the outside world
+		// ([1], 2.3.1.2). For word writes, only the MSB will
+		// be seen outside as this is a single-cycle operation
 		if (m_setaddr)
-				m_setaddr->write_byte(m_address & 0xfffe, TMS99xx_BUS_WRITE);
+			m_setaddr->write_byte(m_address, TMS99xx_BUS_WRITE);
 
+		m_prgspace->write_byte(m_address, (m_current_value >> 8)&0xff);
+
+		// Do the on-chip operation
 		m_check_ready = false;
 		m_onchip_memory[m_address & 0x00ff] = (m_current_value >> 8) & 0xff;
 		if (m_word_access || !m_byteop)
