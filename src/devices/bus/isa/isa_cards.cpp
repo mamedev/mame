@@ -45,6 +45,7 @@
 #include "pd32.h"
 #include "ultra12f.h"
 #include "wd1002a_wx1.h"
+#include "wd1002s_wx2.h"
 #include "wd1007a.h"
 #include "wdxt_gen.h"
 
@@ -165,6 +166,7 @@ void pc_isa8_cards(device_slot_interface &device)
 	device.option_add("lpt", ISA8_LPT);
 	device.option_add("ibm_mfc", ISA8_IBM_MFC);
 	device.option_add("wd1002a_wx1", ISA8_WD1002A_WX1);
+	device.option_add("wd1002s_wx2", ISA8_WD1002S_WX2);
 	device.option_add("dectalk", ISA8_DECTALK);
 	device.option_add("prose4k1", ISA8_PROSE4001);
 	device.option_add("pds", ISA8_PDS);
