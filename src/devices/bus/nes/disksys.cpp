@@ -109,6 +109,8 @@ nes_disksys_device::nes_disksys_device(const machine_config &mconfig, const char
 	, irq_timer(nullptr)
 	, m_irq_count(0), m_irq_count_latch(0), m_irq_enable(false), m_irq_repeat(false), m_irq_transfer(false), m_disk_reg_enable(false), m_sound_en(false)
 	, m_fds_motor_on(0), m_fds_door_closed(0), m_fds_current_side(0), m_fds_head_position(0), m_fds_status0(0), m_read_mode(0), m_drive_ready(0)
+	, m_write_gate(false), m_write_pending(false), m_write_started(false), m_write_latch(0)
+	, m_fds_header(0), m_fds_dirty(false)
 	, m_fds_sides(0), m_fds_last_side(0), m_fds_count(0)
 {
 }
@@ -131,6 +133,10 @@ void nes_disksys_device::device_start()
 	save_item(NAME(m_fds_status0));
 	save_item(NAME(m_read_mode));
 	save_item(NAME(m_drive_ready));
+	save_item(NAME(m_write_gate));
+	save_item(NAME(m_write_pending));
+	save_item(NAME(m_write_started));
+	save_item(NAME(m_write_latch));
 	save_item(NAME(m_irq_enable));
 	save_item(NAME(m_irq_repeat));
 	save_item(NAME(m_irq_transfer));
@@ -157,6 +163,10 @@ void nes_disksys_device::pcb_reset()
 	m_fds_status0 = 0;
 	m_read_mode = 0;
 	m_drive_ready = 0;
+	m_write_gate = false;
+	m_write_pending = false;
+	m_write_started = false;
+	m_write_latch = 0;
 	m_irq_count = 0;
 	m_irq_count_latch = 0;
 	m_irq_enable = false;
@@ -219,8 +229,29 @@ void nes_disksys_device::hblank_irq(int scanline, bool vblank, bool blanked)
 	// FIXME: This looks like a gross hack that ties the disk byte transfer IRQ to the PPU. Seriously?
 	if (m_irq_transfer)
 	{
+		if (m_write_pending)
+		{
+			m_write_pending = false;
+			write_disk_byte(m_write_latch);
+		}
 		set_irq_line(ASSERT_LINE);
 		m_fds_status0 |= 0x02;
+	}
+}
+
+void nes_disksys_device::write_disk_byte(uint8_t data)
+{
+	// FDS images omit the gap, start mark and CRC surrounding each block
+	if (!m_write_started)
+	{
+		m_write_started = data == 0x80;
+		return;
+	}
+
+	if (m_fds_data && m_fds_current_side && m_fds_head_position < 65500)
+	{
+		m_fds_data[(m_fds_current_side - 1) * 65500 + m_fds_head_position++] = data;
+		m_fds_dirty = true;
 	}
 }
 
@@ -266,10 +297,12 @@ void nes_disksys_device::write_ex(offs_t offset, uint8_t data)
 			m_sound_en = BIT(data, 1);
 			break;
 		case 0x04:
-			// write data out to disk
-			// TEST!
-			if (m_fds_data && m_fds_current_side && !m_read_mode)
-				m_fds_data[(m_fds_current_side - 1) * 65500 + m_fds_head_position++] = data;
+			// data is latched here and shifted out on the next byte transfer
+			if (m_write_gate)
+			{
+				m_write_latch = data;
+				m_write_pending = true;
+			}
 			// clear the byte transfer flag
 			m_fds_status0 &= ~0x02;
 			set_irq_line(CLEAR_LINE);
@@ -290,7 +323,7 @@ void nes_disksys_device::write_ex(offs_t offset, uint8_t data)
 			if (BIT(data, 1))
 				m_fds_head_position = 0;
 
-			if (!(data & 0x40) && m_drive_ready && m_fds_head_position > 2)
+			if (!(data & 0x40) && m_drive_ready && m_read_mode && m_fds_head_position > 2)
 				m_fds_head_position -= 2; // ??? is this some sort of compensation??
 
 			m_read_mode = BIT(data, 2);
@@ -301,6 +334,18 @@ void nes_disksys_device::write_ex(offs_t offset, uint8_t data)
 			set_nt_mirroring(BIT(m_fds_status0, 3) ? PPU_MIRROR_HORZ : PPU_MIRROR_VERT);
 			m_drive_ready = data & 0x40;
 			m_irq_transfer = BIT(data, 7);
+			if (!m_irq_transfer && BIT(m_fds_status0, 1))
+			{
+				m_fds_status0 &= ~0x02;
+				set_irq_line(CLEAR_LINE);
+			}
+
+			m_write_gate = m_drive_ready && !m_read_mode && !BIT(data, 4);
+			if (!m_write_gate)
+			{
+				m_write_pending = false;
+				m_write_started = false;
+			}
 			break;
 		case 0x06:
 			// external connector
@@ -403,7 +448,11 @@ uint8_t nes_disksys_device::read_ex(offs_t offset)
 				}
 			}
 			else
+			{
 				ret = (m_fds_current_side == 0) ? 1 : 0; // 0 if a disk is inserted
+				if (m_disk->is_readonly())
+					ret |= 0x04;
+			}
 			break;
 		case 0x13:
 			// $4033 - external connector (bits 0-6) + battery status (bit 7)
@@ -464,24 +513,28 @@ void nes_disksys_device::disk_flip_side()
 
 void nes_disksys_device::load_disk(device_image_interface &image)
 {
-	int header = 0;
-	m_fds_sides = 0;
-
-	if (image.length() % 65500)
-		header = 0x10;
-
-	m_fds_sides = (image.length() - header) / 65500;
-
-	if (!m_fds_data)
-		m_fds_data = std::make_unique<uint8_t[]>(m_fds_sides * 65500);
+	m_fds_header = (image.length() % 65500) ? 0x10 : 0;
+	m_fds_sides = (image.length() - m_fds_header) / 65500;
+	if (m_fds_current_side > m_fds_sides)
+		m_fds_current_side = 1;
+	m_fds_data = std::make_unique<uint8_t[]>(m_fds_sides * 65500);
+	m_fds_dirty = false;
 
 	// if there is an header, skip it
-	image.fseek(header, SEEK_SET);
+	image.fseek(m_fds_header, SEEK_SET);
 	image.fread(m_fds_data.get(), 65500 * m_fds_sides);
 }
 
 void nes_disksys_device::unload_disk(device_image_interface &image)
 {
-	/* TODO: should write out changes here as well */
-	m_fds_sides =  0;
+	if (m_fds_dirty && !image.is_readonly() && !image.loaded_through_softlist())
+	{
+		uint32_t const size = m_fds_sides * 65500;
+		if (image.fseek(m_fds_header, SEEK_SET) || image.fwrite(m_fds_data.get(), size) != size)
+			popmessage("Error writing disk image");
+	}
+
+	m_fds_dirty = false;
+	m_fds_data.reset();
+	m_fds_sides = 0;
 }
