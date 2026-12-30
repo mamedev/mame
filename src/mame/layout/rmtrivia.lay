@@ -1,0 +1,756 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+authors:Andrew Welburn (andys-arcade)
+
+Ramtek Trivia: screen, light-up panel and control panel.
+Panel redrawn as line art from a photo of an original one, with its lettering, wording and spacing.
+Placed to the right of the screen as in a printed photo of a machine.
+-->
+<mamelayout version="2">
+	<element name="black">
+		<rect><color red="0.02" green="0.02" blue="0.03" /></rect>
+	</element>
+	<element name="room">
+		<rect><color red="0.07" green="0.07" blue="0.08" /></rect>
+	</element>
+	<element name="metal">
+		<rect><color red="0.66" green="0.66" blue="0.67" /></rect>
+	</element>
+	<element name="edge">
+		<rect><color red="0.10" green="0.10" blue="0.11" /></rect>
+	</element>
+	<element name="cover">
+		<rect state="0"><color red="0.02" green="0.02" blue="0.03" alpha="0.80" /></rect>
+	</element>
+	<element name="button">
+		<disk><color red="0.55" green="0.55" blue="0.50" /></disk>
+		<disk state="0"><bounds x="0.14" y="0.14" width="0.72" height="0.72" /><color red="0.93" green="0.92" blue="0.86" /></disk>
+		<disk state="1"><bounds x="0.18" y="0.18" width="0.64" height="0.64" /><color red="0.75" green="0.74" blue="0.66" /></disk>
+	</element>
+	<element name="coin">
+		<rect state="0"><color red="0.55" green="0.10" blue="0.08" /></rect>
+		<rect state="1"><color red="0.85" green="0.25" blue="0.15" /></rect>
+		<text string="COIN"><color red="1.0" green="0.9" blue="0.8" /></text>
+	</element>
+	<element name="t0">
+		<text string="START GAME" align="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="t1">
+		<text string="A" align="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="t2">
+		<text string="B" align="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="t3">
+		<text string="C" align="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="t4">
+		<text string="D" align="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="t5">
+		<text string="CATEGORIES" align="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="t6">
+		<text string="ANSWER SELECTION" align="0"><color red="0.05" green="0.05" blue="0.05" /></text>
+	</element>
+	<element name="film">
+		<rect><color red="0.035" green="0.026" blue="0.026" /></rect>
+	</element>
+	<element name="logo">
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" width="615" height="700" viewBox="0 0 615 700">
+			<g transform="translate(63,125) rotate(56.6)">
+			<path transform="translate(-30,0)" d="M0,-163 H98 V-122 H69 V0 H29 V-122 H0 Z" fill="#0a0305" stroke="#0a0305" stroke-width="17" />
+			<path transform="translate(91,0)" d="M0,-163 H56 A59,59 0 0 1 99,-64 C107,-56 111,-46 111,-34 V0 H70 V-30 A15,15 0 0 0 55,-45 H40 V0 H0 Z" fill="#0a0305" stroke="#0a0305" stroke-width="17" />
+			<path transform="translate(226,0)" d="M0,-163 H40 V0 H0 Z" fill="#0a0305" stroke="#0a0305" stroke-width="17" />
+			<path transform="translate(280,0)" d="M0,-164 H41 L70.5,-95 L99,-164 H141.5 L70.5,3 Z" fill="#0a0305" stroke="#0a0305" stroke-width="17" />
+			<path transform="translate(433.5,0)" d="M0,-163 H40 V0 H0 Z" fill="#0a0305" stroke="#0a0305" stroke-width="17" />
+			<path transform="translate(493,0)" d="M0,0 V-106 A61,61 0 0 1 122,-106 V0 H82 V-41 H40 V0 Z" fill="#0a0305" stroke="#0a0305" stroke-width="17" />
+			<path d="M340,15 H622 V50 H340 Z" fill="#0a0305" />
+			<g transform="translate(-30,0)">
+			<path d="M0,-163 H98 V-122 H69 V0 H29 V-122 H0 Z" fill="#f42a1e" fill-rule="evenodd" />
+			<path d="M4,-152.5 H94 M39.5,-121 V-4" fill="none" stroke="#0a0305" stroke-width="4" />
+			<path d="M4,-158.5 H94 M33.5,-121 V-4" fill="none" stroke="#5c0508" stroke-width="1.8" />
+			</g>
+			<g transform="translate(91,0)">
+			<path d="M0,-163 H56 A59,59 0 0 1 99,-64 C107,-56 111,-46 111,-34 V0 H70 V-30 A15,15 0 0 0 55,-45 H40 V0 H0 Z M40,-122 H58 A18,18 0 0 1 58,-86 H40 Z" fill="#f42a1e" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-152.5 H56 A48.5,48.5 0 0 1 56,-55.5 H41 M94,-59 C98,-53 100.5,-44 100.5,-34 V-4" fill="none" stroke="#0a0305" stroke-width="4" />
+			<path d="M4.5,-4 V-158.5 H56 A54.5,54.5 0 0 1 56,-49.5 H41 M99,-62 C104,-55 106.5,-45 106.5,-34 V-4" fill="none" stroke="#5c0508" stroke-width="1.8" />
+			</g>
+			<g transform="translate(226,0)">
+			<path d="M0,-163 H40 V0 H0 Z" fill="#f42a1e" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-159" fill="none" stroke="#0a0305" stroke-width="4" />
+			<path d="M4.5,-4 V-159" fill="none" stroke="#5c0508" stroke-width="1.8" />
+			</g>
+			<g transform="translate(280,0)">
+			<path d="M0,-164 H41 L70.5,-95 L99,-164 H141.5 L70.5,3 Z" fill="#f42a1e" fill-rule="evenodd" />
+			<path d="M13.1,-160 L70.5,-24.0 L128.4,-160" fill="none" stroke="#0a0305" stroke-width="4" />
+			<path d="M6.6,-160 L70.5,-8.6 L134.9,-160" fill="none" stroke="#5c0508" stroke-width="1.8" />
+			</g>
+			<g transform="translate(433.5,0)">
+			<path d="M0,-163 H40 V0 H0 Z" fill="#f42a1e" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-159" fill="none" stroke="#0a0305" stroke-width="4" />
+			<path d="M4.5,-4 V-159" fill="none" stroke="#5c0508" stroke-width="1.8" />
+			</g>
+			<g transform="translate(493,0)">
+			<path d="M0,0 V-106 A61,61 0 0 1 122,-106 V0 H82 V-41 H40 V0 Z M40,-82 V-106 A21,21 0 0 1 82,-106 V-82 Z" fill="#f42a1e" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-106 A50.5,50.5 0 0 1 111.5,-106 V-4 M41,-51.5 H81" fill="none" stroke="#0a0305" stroke-width="4" />
+			<path d="M4.5,-4 V-106 A56.5,56.5 0 0 1 117.5,-106 V-4 M41,-45.5 H81" fill="none" stroke="#5c0508" stroke-width="1.8" />
+			</g>
+			<path transform="translate(347,45.5) scale(0.300,0.22)" d="M8.5,0 V-100 M0,-91.5 H46 A19.5,19.5 0 0 1 46,-52.5 H8 M46,-52.5 H48 A22,22 0 0 1 48,-8.5 H0" fill="none" stroke="#f42a1e" stroke-width="14" />
+			<path transform="translate(375,45.5) scale(0.329,0.22)" d="M8,-100 L41,-46 L74,-100 M41,-48 V0" fill="none" stroke="#f42a1e" stroke-width="14" />
+			<path transform="translate(429,45.5) scale(0.305,0.22)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" fill="none" stroke="#f42a1e" stroke-width="14" />
+			<path transform="translate(458,45.5) scale(0.330,0.22)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" fill="none" stroke="#f42a1e" stroke-width="14" />
+			<path transform="translate(491,45.5) scale(0.337,0.22)" d="M8.5,0 V-92 H18 L49,-10 L80,-92 H89.5 V0" fill="none" stroke="#f42a1e" stroke-width="14" />
+			<path transform="translate(527,45.5) scale(0.351,0.22)" d="M0,-91.5 H74 M37,-92 V0" fill="none" stroke="#f42a1e" stroke-width="14" />
+			<path transform="translate(558,45.5) scale(0.297,0.22)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" fill="none" stroke="#f42a1e" stroke-width="14" />
+			<path transform="translate(586,45.5) scale(0.325,0.22)" d="M8.5,0 V-100 M70,-100 L12,-40 M32,-58 L71,0" fill="none" stroke="#f42a1e" stroke-width="14" />
+			</g>
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="instructions">
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" width="615" height="400" viewBox="0 0 615 400">
+			<path d="M105,291 H185 V385 H105 Z M116,306 V379 H181 V306 Z" fill="#0a0305" fill-rule="evenodd" />
+			<g fill="none" stroke="#fff6e6" stroke-width="21">
+			<path transform="translate(217.0,56) scale(0.150)" d="M8.5,0 V-100" />
+			<path transform="translate(221.7,56) scale(0.150)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(235.8,56) scale(0.150)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			<path transform="translate(249.9,56) scale(0.150)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(263.2,56) scale(0.150)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" />
+			<path transform="translate(277.6,56) scale(0.150)" d="M8.5,-100 V-36 C8.5,-18 20,-8 40,-8 C60,-8 71.5,-18 71.5,-36 V-100" />
+			<path transform="translate(291.7,56) scale(0.150)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(307.0,56) scale(0.150)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(320.3,56) scale(0.150)" d="M8.5,0 V-100" />
+			<path transform="translate(324.9,56) scale(0.150)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z" />
+			<path transform="translate(340.9,56) scale(0.150)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(355.0,56) scale(0.150)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(95.0,76) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(99.5,76) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(113.1,76) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			<path transform="translate(126.7,76) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(139.4,76) scale(0.145)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" />
+			<path transform="translate(153.3,76) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(171.0,76) scale(0.145)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(187.3,76) scale(0.145)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z" />
+			<path transform="translate(204.2,76) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(210.2,76) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(225.4,76) scale(0.145)" d="M9,0 V-18" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(95.0,107) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			<path transform="translate(108.2,107) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(120.5,107) scale(0.145)" d="M8.5,-100 V-8.5 H66" />
+			<path transform="translate(131.6,107) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(143.9,107) scale(0.145)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(158.3,107) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(177.0,107) scale(0.145)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(191.9,107) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(206.8,107) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(219.7,107) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(232.6,107) scale(0.145)" d="M79,-68 C75,-84 62,-92 47,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C66,-8 79,-22 80,-44 H48 M81.5,-52 V0" />
+			<path transform="translate(247.8,107) scale(0.145)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z" />
+			<path transform="translate(263.3,107) scale(0.145)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" />
+			<path transform="translate(277.3,107) scale(0.145)" d="M8,-100 L41,-46 L74,-100 M41,-48 V0" />
+			<path transform="translate(291.4,107) scale(0.145)" d="M9,0 V-18" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(95.0,138) scale(0.145)" d="M8.5,0 V-91.5 H44 A22,22 0 0 1 44,-44 H8" />
+			<path transform="translate(107.6,138) scale(0.145)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" />
+			<path transform="translate(121.0,138) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(133.3,138) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			<path transform="translate(146.4,138) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(166.0,138) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			<path transform="translate(178.7,138) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(190.5,138) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(204.3,138) scale(0.145)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" />
+			<path transform="translate(217.3,138) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(236.0,138) scale(0.145)" d="M79,-68 C75,-84 62,-92 47,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C66,-8 79,-22 80,-44 H48 M81.5,-52 V0" />
+			<path transform="translate(251.5,138) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(266.6,138) scale(0.145)" d="M8.5,0 V-92 H18 L49,-10 L80,-92 H89.5 V0" />
+			<path transform="translate(283.3,138) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(301.0,138) scale(0.145)" d="M8.5,0 V-100 M0,-91.5 H46 A19.5,19.5 0 0 1 46,-52.5 H8 M46,-52.5 H48 A22,22 0 0 1 48,-8.5 H0" />
+			<path transform="translate(315.2,138) scale(0.145)" d="M8.5,-100 V-36 C8.5,-18 20,-8 40,-8 C60,-8 71.5,-18 71.5,-36 V-100" />
+			<path transform="translate(329.5,138) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(342.8,138) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(356.2,138) scale(0.145)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z" />
+			<path transform="translate(372.2,138) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(386.4,138) scale(0.145)" d="M9,0 V-18" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(95.0,172) scale(0.145)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(109.5,172) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(123.9,172) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(136.3,172) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(148.8,172) scale(0.145)" d="M79,-68 C75,-84 62,-92 47,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C66,-8 79,-22 80,-44 H48 M81.5,-52 V0" />
+			<path transform="translate(163.5,172) scale(0.145)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z" />
+			<path transform="translate(178.5,172) scale(0.145)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" />
+			<path transform="translate(192.1,172) scale(0.145)" d="M8,-100 L41,-46 L74,-100 M41,-48 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(216.0,172) scale(0.145)" d="M8.5,0 V-92 H18 L49,-10 L80,-92 H89.5 V0" />
+			<path transform="translate(232.8,172) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(248.1,172) scale(0.145)" d="M8,-100 L41,-46 L74,-100 M41,-48 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(270.0,172) scale(0.145)" d="M8.5,0 V-100 M0,-91.5 H46 A19.5,19.5 0 0 1 46,-52.5 H8 M46,-52.5 H48 A22,22 0 0 1 48,-8.5 H0" />
+			<path transform="translate(285.3,172) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(307.0,172) scale(0.145)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(322.5,172) scale(0.145)" d="M8.5,0 V-100 M71.5,0 V-100 M8,-53 H72" />
+			<path transform="translate(336.8,172) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(352.3,172) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(366.6,172) scale(0.145)" d="M79,-68 C75,-84 62,-92 47,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C66,-8 79,-22 80,-44 H48 M81.5,-52 V0" />
+			<path transform="translate(382.4,172) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(395.8,172) scale(0.145)" d="M8.5,-8.5 V-91.5 H38 C62,-91.5 75.5,-76 75.5,-50 C75.5,-24 62,-8.5 38,-8.5 H0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(418.0,172) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(434.1,172) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(449.1,172) scale(0.145)" d="M8,-100 L41,-46 L74,-100 M41,-48 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(471.0,172) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(485.4,172) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(491.4,172) scale(0.145)" d="M8.5,0 V-92 H18 L49,-10 L80,-92 H89.5 V0" />
+			<path transform="translate(509.3,172) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(95.0,192) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(107.4,192) scale(0.145)" d="M9,-100 L73,0 M73,-100 L9,0" />
+			<path transform="translate(120.9,192) scale(0.145)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(135.3,192) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(147.6,192) scale(0.145)" d="M8.5,0 V-91.5 H44 A22,22 0 0 1 44,-44 H8" />
+			<path transform="translate(160.3,192) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(180.0,192) scale(0.145)" d="M9,-100 L31,-8 H36 L58,-92 H62 L84,-8 H89 L111,-100" />
+			<path transform="translate(200.2,192) scale(0.145)" d="M8.5,0 V-100 M71.5,0 V-100 M8,-53 H72" />
+			<path transform="translate(214.6,192) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(219.9,192) scale(0.145)" d="M8.5,-100 V-8.5 H66" />
+			<path transform="translate(232.3,192) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(250.0,192) scale(0.145)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z M52,-30 L88,2" />
+			<path transform="translate(266.1,192) scale(0.145)" d="M8.5,-100 V-36 C8.5,-18 20,-8 40,-8 C60,-8 71.5,-18 71.5,-36 V-100" />
+			<path transform="translate(280.5,192) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(294.1,192) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			<path transform="translate(308.5,192) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(322.0,192) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(327.3,192) scale(0.145)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z" />
+			<path transform="translate(343.4,192) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(364.0,192) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(370.4,192) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(390.0,192) scale(0.145)" d="M8.5,0 V-100 M0,-91.5 H46 A19.5,19.5 0 0 1 46,-52.5 H8 M46,-52.5 H48 A22,22 0 0 1 48,-8.5 H0" />
+			<path transform="translate(405.0,192) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(419.1,192) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(425.0,192) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(439.9,192) scale(0.145)" d="M79,-68 C75,-84 62,-92 47,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C66,-8 79,-22 80,-44 H48 M81.5,-52 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(462.0,192) scale(0.145)" d="M9,-100 L31,-8 H36 L58,-92 H62 L84,-8 H89 L111,-100" />
+			<path transform="translate(482.2,192) scale(0.145)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" />
+			<path transform="translate(496.8,192) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(502.0,192) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(515.5,192) scale(0.145)" d="M0,-38 H38" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(95.0,212) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(108.2,212) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(121.3,212) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(135.4,212) scale(0.145)" d="M9,0 V-18" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(95.0,243) scale(0.145)" d="M8.5,0 V-91.5 H44 A22,22 0 0 1 44,-44 H8" />
+			<path transform="translate(108.1,243) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(121.0,243) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(134.7,243) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(149.6,243) scale(0.145)" d="M8.5,-100 V-8.5 H66" />
+			<path transform="translate(161.3,243) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(174.1,243) scale(0.145)" d="M8,-100 L41,-46 L74,-100 M41,-48 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(196.0,243) scale(0.145)" d="M70,-91.5 H8.5 V0 M8,-49 H62" />
+			<path transform="translate(209.0,243) scale(0.145)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z" />
+			<path transform="translate(225.1,243) scale(0.145)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(249.0,243) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(253.9,243) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(268.0,243) scale(0.145)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(283.3,243) scale(0.145)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z" />
+			<path transform="translate(299.1,243) scale(0.145)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" />
+			<path transform="translate(313.5,243) scale(0.145)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" />
+			<path transform="translate(327.8,243) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(341.0,243) scale(0.145)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(356.3,243) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(378.0,243) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(393.0,243) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(406.8,243) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			<path transform="translate(420.6,243) scale(0.145)" d="M9,-100 L31,-8 H36 L58,-92 H62 L84,-8 H89 L111,-100" />
+			<path transform="translate(440.2,243) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(453.1,243) scale(0.145)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(477.0,243) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(484.4,243) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(506.0,243) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(95.0,263) scale(0.145)" d="M8.5,0 V-100 M0,-91.5 H46 A19.5,19.5 0 0 1 46,-52.5 H8 M46,-52.5 H48 A22,22 0 0 1 48,-8.5 H0" />
+			<path transform="translate(109.3,263) scale(0.145)" d="M8.5,-100 V-36 C8.5,-18 20,-8 40,-8 C60,-8 71.5,-18 71.5,-36 V-100" />
+			<path transform="translate(123.6,263) scale(0.145)" d="M4,-91.5 H64 L10,-8.5 H74" />
+			<path transform="translate(137.0,263) scale(0.145)" d="M4,-91.5 H64 L10,-8.5 H74" />
+			<path transform="translate(150.5,263) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(155.6,263) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(170.0,263) scale(0.145)" d="M79,-68 C75,-84 62,-92 47,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C66,-8 79,-22 80,-44 H48 M81.5,-52 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(194.0,263) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			<path transform="translate(208.4,263) scale(0.145)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z" />
+			<path transform="translate(224.6,263) scale(0.145)" d="M8.5,-100 V-36 C8.5,-18 20,-8 40,-8 C60,-8 71.5,-18 71.5,-36 V-100" />
+			<path transform="translate(239.0,263) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(253.4,263) scale(0.145)" d="M8.5,-8.5 V-91.5 H38 C62,-91.5 75.5,-76 75.5,-50 C75.5,-24 62,-8.5 38,-8.5 H0" />
+			<path transform="translate(268.4,263) scale(0.145)" d="M9,-18 V0 M14,-2 L7,20" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(282.0,263) scale(0.145)" d="M8.5,-8.5 V-91.5 H38 C62,-91.5 75.5,-76 75.5,-50 C75.5,-24 62,-8.5 38,-8.5 H0" />
+			<path transform="translate(297.2,263) scale(0.145)" d="M8.5,-100 V-36 C8.5,-18 20,-8 40,-8 C60,-8 71.5,-18 71.5,-36 V-100" />
+			<path transform="translate(311.9,263) scale(0.145)" d="M8.5,0 V-91.5 H48 A21,21 0 0 1 48,-48 H8 M46,-48 C64,-47 68,-40 69,-25 C69.5,-12 70,-5 74,0" />
+			<path transform="translate(326.8,263) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(332.3,263) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(346.9,263) scale(0.145)" d="M79,-68 C75,-84 62,-92 47,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C66,-8 79,-22 80,-44 H48 M81.5,-52 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(370.0,263) scale(0.145)" d="M9,-100 L31,-8 H36 L58,-92 H62 L84,-8 H89 L111,-100" />
+			<path transform="translate(390.7,263) scale(0.145)" d="M8.5,0 V-100 M71.5,0 V-100 M8,-53 H72" />
+			<path transform="translate(405.6,263) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(411.3,263) scale(0.145)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(427.4,263) scale(0.145)" d="M8.5,0 V-100 M71.5,0 V-100 M8,-53 H72" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(449.0,263) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(475.0,263) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(489.7,263) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(503.6,263) scale(0.145)" d="M9,-100 L31,-8 H36 L58,-92 H62 L84,-8 H89 L111,-100" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(95.0,283) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			<path transform="translate(108.9,283) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(121.9,283) scale(0.145)" d="M8.5,-100 V-8.5 H66" />
+			<path transform="translate(133.8,283) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(146.9,283) scale(0.145)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(161.9,283) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(175.0,283) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(179.8,283) scale(0.145)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z" />
+			<path transform="translate(195.4,283) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(217.0,283) scale(0.145)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(232.2,283) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(247.4,283) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(261.4,283) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(275.5,283) scale(0.145)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z" />
+			<path transform="translate(291.3,283) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(311.0,283) scale(0.145)" d="M8.5,0 V-100 M0,-91.5 H46 A19.5,19.5 0 0 1 46,-52.5 H8 M46,-52.5 H48 A22,22 0 0 1 48,-8.5 H0" />
+			<path transform="translate(326.3,283) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(346.0,283) scale(0.145)" d="M8.5,0 V-92 H18 L49,-10 L80,-92 H89.5 V0" />
+			<path transform="translate(363.1,283) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(378.7,283) scale(0.145)" d="M8.5,-8.5 V-91.5 H38 C62,-91.5 75.5,-76 75.5,-50 C75.5,-24 62,-8.5 38,-8.5 H0" />
+			<path transform="translate(393.8,283) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(407.4,283) scale(0.145)" d="M9,0 V-18" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(143.0,332) scale(0.145)" d="M60,-91.5 H18 L13,-46 C20,-54 26,-58 35,-58 C49,-58 57.5,-48 57.5,-33 C57.5,-18 48,-8 32,-8 C18,-8 9,-16 8.5,-28" />
+			<path transform="translate(154.7,332) scale(0.145)" d="M33,-92 C16,-92 8.5,-78 8.5,-50 C8.5,-22 16,-8 33,-8 C50,-8 57.5,-22 57.5,-50 C57.5,-78 50,-92 33,-92 Z" />
+			<path transform="translate(166.4,332) scale(0.145)" d="M33,-92 C16,-92 8.5,-78 8.5,-50 C8.5,-22 16,-8 33,-8 C50,-8 57.5,-22 57.5,-50 C57.5,-78 50,-92 33,-92 Z" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(188.0,332) scale(0.145)" d="M8.5,0 V-91.5 H44 A22,22 0 0 1 44,-44 H8" />
+			<path transform="translate(201.3,332) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(214.4,332) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(234.0,332) scale(0.145)" d="M0,-64 H80 M0,-34 H80" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(256.0,332) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(260.9,332) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(275.0,332) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(288.2,332) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(301.4,332) scale(0.145)" d="M8.5,-100 V-8.5 H66" />
+			<path transform="translate(313.5,332) scale(0.145)" d="M8.5,-100 V-8.5 H66" />
+			<path transform="translate(325.5,332) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(338.7,332) scale(0.145)" d="M79,-66 C75,-83 62,-92 46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C63,-8 76,-18 79,-37" />
+			<path transform="translate(353.9,332) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(367.1,332) scale(0.145)" d="M8.5,-100 V-36 C8.5,-18 20,-8 40,-8 C60,-8 71.5,-18 71.5,-36 V-100" />
+			<path transform="translate(381.2,332) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(396.4,332) scale(0.145)" d="M8.5,-100 V-8.5 H66" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(143.0,352) scale(0.145)" d="M3,-91.5 H58 C40,-66 28,-40 24,0" />
+			<path transform="translate(154.7,352) scale(0.145)" d="M33,-92 C16,-92 8.5,-78 8.5,-50 C8.5,-22 16,-8 33,-8 C50,-8 57.5,-22 57.5,-50 C57.5,-78 50,-92 33,-92 Z" />
+			<path transform="translate(166.4,352) scale(0.145)" d="M33,-92 C16,-92 8.5,-78 8.5,-50 C8.5,-22 16,-8 33,-8 C50,-8 57.5,-22 57.5,-50 C57.5,-78 50,-92 33,-92 Z" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(188.0,352) scale(0.145)" d="M8.5,0 V-91.5 H44 A22,22 0 0 1 44,-44 H8" />
+			<path transform="translate(201.3,352) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(214.4,352) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(234.0,352) scale(0.145)" d="M0,-64 H80 M0,-34 H80" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(256.0,352) scale(0.145)" d="M79,-68 C75,-84 62,-92 47,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C66,-8 79,-22 80,-44 H48 M81.5,-52 V0" />
+			<path transform="translate(272.2,352) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(286.2,352) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(301.0,352) scale(0.145)" d="M8.5,0 V-100" />
+			<path transform="translate(306.6,352) scale(0.145)" d="M8.5,-100 V-36 C8.5,-18 20,-8 40,-8 C60,-8 71.5,-18 71.5,-36 V-100" />
+			<path transform="translate(321.4,352) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(143.0,372) scale(0.145)" d="M33,-52 C19,-52 12,-60 12,-72 C12,-84 20,-92 33,-92 C46,-92 54,-84 54,-72 C54,-60 47,-52 33,-52 C17,-52 8.5,-44 8.5,-30 C8.5,-16 18,-8 33,-8 C48,-8 57.5,-16 57.5,-30 C57.5,-44 49,-52 33,-52 Z" />
+			<path transform="translate(154.7,372) scale(0.145)" d="M33,-92 C16,-92 8.5,-78 8.5,-50 C8.5,-22 16,-8 33,-8 C50,-8 57.5,-22 57.5,-50 C57.5,-78 50,-92 33,-92 Z" />
+			<path transform="translate(166.4,372) scale(0.145)" d="M33,-92 C16,-92 8.5,-78 8.5,-50 C8.5,-22 16,-8 33,-8 C50,-8 57.5,-22 57.5,-50 C57.5,-78 50,-92 33,-92 Z" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(188.0,372) scale(0.145)" d="M8.5,0 V-91.5 H44 A22,22 0 0 1 44,-44 H8" />
+			<path transform="translate(201.3,372) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(214.4,372) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(234.0,372) scale(0.145)" d="M0,-64 H80 M0,-34 H80" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(256.0,372) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(269.2,372) scale(0.145)" d="M9,-100 L73,0 M73,-100 L9,0" />
+			<path transform="translate(283.5,372) scale(0.145)" d="M0,-91.5 H74 M37,-92 V0" />
+			<path transform="translate(296.7,372) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(309.9,372) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(324.0,372) scale(0.145)" d="M8.5,-8.5 V-91.5 H38 C62,-91.5 75.5,-76 75.5,-50 C75.5,-24 62,-8.5 38,-8.5 H0" />
+			<path transform="translate(338.6,372) scale(0.145)" d="M74,-91.5 H8.5 V-8.5 H74 M8,-51 H68" />
+			<path transform="translate(351.8,372) scale(0.145)" d="M8.5,-8.5 V-91.5 H38 C62,-91.5 75.5,-76 75.5,-50 C75.5,-24 62,-8.5 38,-8.5 H0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(371.0,372) scale(0.145)" d="M8.5,0 V-91.5 H44 A22,22 0 0 1 44,-44 H8" />
+			<path transform="translate(383.3,372) scale(0.145)" d="M8.5,-100 V-8.5 H66" />
+			<path transform="translate(394.1,372) scale(0.145)" d="M9,0 L40,-92 H48 L79,0 M22,-30 H66" />
+			<path transform="translate(408.1,372) scale(0.145)" d="M8,-100 L41,-46 L74,-100 M41,-48 V0" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(428.0,372) scale(0.145)" d="M8.5,0 V-100 M0,-91.5 H46 A19.5,19.5 0 0 1 46,-52.5 H8 M46,-52.5 H48 A22,22 0 0 1 48,-8.5 H0" />
+			<path transform="translate(442.7,372) scale(0.145)" d="M46,-92 C22,-92 8.5,-75 8.5,-50 C8.5,-25 22,-8 46,-8 C70,-8 83.5,-25 83.5,-50 C83.5,-75 70,-92 46,-92 Z" />
+			<path transform="translate(459.1,372) scale(0.145)" d="M8.5,0 V-94 H14 L66,-6 H71.5 V-100" />
+			<path transform="translate(473.7,372) scale(0.145)" d="M8.5,-100 V-36 C8.5,-18 20,-8 40,-8 C60,-8 71.5,-18 71.5,-36 V-100" />
+			<path transform="translate(488.4,372) scale(0.145)" d="M70,-69 C69,-84 57,-92 40,-92 C22,-92 11,-85 11,-73 C11,-46 71,-62 71,-29 C71,-15 59,-8 41,-8 C21,-8 9,-17 8.5,-34" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(68.0,76) scale(0.145)" d="M4,-72 C20,-72 29,-80 30,-98 M31,-100 V0" />
+			<path transform="translate(79.4,76) scale(0.145)" d="M9,0 V-18" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(67.0,107) scale(0.145)" d="M9,-64 C9,-82 18,-92 33,-92 C48,-92 57,-83 57,-69 C57,-42 14,-42 10,-8.5 H64" />
+			<path transform="translate(79.4,107) scale(0.145)" d="M9,0 V-18" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(67.0,138) scale(0.145)" d="M9,-68 C10,-84 19,-92 33,-92 C47,-92 55,-85 55,-73 C55,-60 46,-53 28,-53 C48,-53 57,-45 57,-31 C57,-16 47,-8 33,-8 C18,-8 9,-17 8.5,-33" />
+			<path transform="translate(79.4,138) scale(0.145)" d="M9,0 V-18" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(67.0,172) scale(0.145)" d="M46,0 V-94 L8,-31 H66" />
+			<path transform="translate(79.4,172) scale(0.145)" d="M9,0 V-18" />
+			</g>
+			<g fill="none" stroke="#fff6e6" stroke-width="19">
+			<path transform="translate(67.0,243) scale(0.145)" d="M60,-91.5 H18 L13,-46 C20,-54 26,-58 35,-58 C49,-58 57.5,-48 57.5,-33 C57.5,-18 48,-8 32,-8 C18,-8 9,-16 8.5,-28" />
+			<path transform="translate(79.4,243) scale(0.145)" d="M9,0 V-18" />
+			</g>
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="entertainment">
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" width="615" height="70" viewBox="0 0 615 70">
+			<g transform="scale(0.283)">
+			<g transform="translate(209,205)">
+			<path d="M0,-163 H101 V-122 H40 V-105 H87 V-61 H40 V-42 H101 V0 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M96,-152.5 H10.5 V-10.5 H96 M41,-94 H78" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(322,205)">
+			<path d="M0,0 V-106 A61,61 0 0 1 122,-106 V0 H82 V-106 A21,21 0 0 0 40,-106 V0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-106 A50.5,50.5 0 0 1 111.5,-106 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(445,205)">
+			<path d="M0,-163 H98 V-122 H69 V0 H29 V-122 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M4,-152.5 H94 M39.5,-121 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(555,205)">
+			<path d="M0,-163 H101 V-122 H40 V-105 H87 V-61 H40 V-42 H101 V0 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M96,-152.5 H10.5 V-10.5 H96 M41,-94 H78" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(668,205)">
+			<path d="M0,-163 H56 A59,59 0 0 1 99,-64 C107,-56 111,-46 111,-34 V0 H70 V-30 A15,15 0 0 0 55,-45 H40 V0 H0 Z M40,-122 H58 A18,18 0 0 1 58,-86 H40 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-152.5 H56 A48.5,48.5 0 0 1 56,-55.5 H41 M94,-59 C98,-53 100.5,-44 100.5,-34 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(786,205)">
+			<path d="M0,-163 H98 V-122 H69 V0 H29 V-122 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M4,-152.5 H94 M39.5,-121 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(889,205)">
+			<path d="M0,0 V-106 A61,61 0 0 1 122,-106 V0 H82 V-41 H40 V0 Z M40,-82 V-106 A21,21 0 0 1 82,-106 V-82 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-106 A50.5,50.5 0 0 1 111.5,-106 V-4 M41,-51.5 H81" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1024,205)">
+			<path d="M0,-163 H40 V0 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-159" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1087,205)">
+			<path d="M0,0 V-106 A61,61 0 0 1 122,-106 V0 H82 V-106 A21,21 0 0 0 40,-106 V0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-106 A50.5,50.5 0 0 1 111.5,-106 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1228,205)">
+			<path d="M0,0 V-107 A56,56 0 0 1 92,-150 A56,56 0 0 1 184,-107 V0 H144 V-107 A16,16 0 0 0 112,-107 V0 H72 V-107 A16,16 0 0 0 40,-107 V0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-107 A45.5,45.5 0 0 1 101.5,-107 V-4 M93,-136 A45.5,45.5 0 0 1 173.5,-107 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1429,205)">
+			<path d="M0,-163 H101 V-122 H40 V-105 H87 V-61 H40 V-42 H101 V0 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M96,-152.5 H10.5 V-10.5 H96 M41,-94 H78" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1542,205)">
+			<path d="M0,0 V-106 A61,61 0 0 1 122,-106 V0 H82 V-106 A21,21 0 0 0 40,-106 V0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-106 A50.5,50.5 0 0 1 111.5,-106 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1671,205)">
+			<path d="M0,-163 H98 V-122 H69 V0 H29 V-122 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M4,-152.5 H94 M39.5,-121 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			</g>
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="sports">
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" width="615" height="70" viewBox="0 0 615 70">
+			<g transform="scale(0.283)">
+			<g transform="translate(641,205)">
+			<path d="M0,-21 A57,61 0 0 0 57,-82 A53,60 0 0 1 110,-142" fill="none" stroke="#fff6e6" stroke-width="41" />
+			<path d="M4,-31 A47,51 0 0 0 47,-82 A63,70 0 0 1 106,-152" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(763,205)">
+			<path d="M0,-163 H56 A59,59 0 0 1 56,-45 H40 V0 H0 Z M40,-122 H58 A18,18 0 0 1 58,-86 H40 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-152.5 H56 A48.5,48.5 0 0 1 56,-55.5 H41" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(883,205)">
+			<path d="M0,-81.5 A81.5,81.5 0 0 1 163,-81.5 A81.5,81.5 0 0 1 0,-81.5 Z M41.5,-81.5 A40,40 0 0 1 121.5,-81.5 A40,40 0 0 1 41.5,-81.5 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-81.5 A71.0,71.0 0 0 1 152.5,-81.5 A71.0,71.0 0 0 1 10.5,-81.5 Z" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1051,205)">
+			<path d="M0,-163 H56 A59,59 0 0 1 99,-64 C107,-56 111,-46 111,-34 V0 H70 V-30 A15,15 0 0 0 55,-45 H40 V0 H0 Z M40,-122 H58 A18,18 0 0 1 58,-86 H40 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-152.5 H56 A48.5,48.5 0 0 1 56,-55.5 H41 M94,-59 C98,-53 100.5,-44 100.5,-34 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1173,205)">
+			<path d="M0,-163 H98 V-122 H69 V0 H29 V-122 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M4,-152.5 H94 M39.5,-121 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1263,205)">
+			<path d="M0,-21 A57,61 0 0 0 57,-82 A53,60 0 0 1 110,-142" fill="none" stroke="#fff6e6" stroke-width="41" />
+			<path d="M4,-31 A47,51 0 0 0 47,-82 A63,70 0 0 1 106,-152" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			</g>
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="general">
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" width="615" height="70" viewBox="0 0 615 70">
+			<g transform="scale(0.283)">
+			<g transform="translate(562,205)">
+			<path d="M112,-163 H81.5 A81.5,81.5 0 0 0 81.5,0 H115 V-91 H74 V-42.3 A40,40 0 0 1 81.5,-121.5 H112 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M108,-152.5 H81.5 A71.0,71.0 0 0 0 81.5,-10.5 H104.5 V-87" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(693,205)">
+			<path d="M0,-163 H101 V-122 H40 V-105 H87 V-61 H40 V-42 H101 V0 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M96,-152.5 H10.5 V-10.5 H96 M41,-94 H78" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(802,205)">
+			<path d="M0,0 V-106 A61,61 0 0 1 122,-106 V0 H82 V-106 A21,21 0 0 0 40,-106 V0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-106 A50.5,50.5 0 0 1 111.5,-106 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(936,205)">
+			<path d="M0,-163 H101 V-122 H40 V-105 H87 V-61 H40 V-42 H101 V0 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M96,-152.5 H10.5 V-10.5 H96 M41,-94 H78" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1049,205)">
+			<path d="M0,-163 H56 A59,59 0 0 1 99,-64 C107,-56 111,-46 111,-34 V0 H70 V-30 A15,15 0 0 0 55,-45 H40 V0 H0 Z M40,-122 H58 A18,18 0 0 1 58,-86 H40 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-152.5 H56 A48.5,48.5 0 0 1 56,-55.5 H41 M94,-59 C98,-53 100.5,-44 100.5,-34 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1175,205)">
+			<path d="M0,0 V-106 A61,61 0 0 1 122,-106 V0 H82 V-41 H40 V0 Z M40,-82 V-106 A21,21 0 0 1 82,-106 V-82 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-106 A50.5,50.5 0 0 1 111.5,-106 V-4 M41,-51.5 H81" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1309,205)">
+			<path d="M0,-163 H40 V-42 H96 V0 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-159 V-10.5 H92" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			</g>
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="potpourri">
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" width="615" height="70" viewBox="0 0 615 70">
+			<g transform="scale(0.283)">
+			<g transform="translate(427,205)">
+			<path d="M0,-163 H56 A59,59 0 0 1 56,-45 H40 V0 H0 Z M40,-122 H58 A18,18 0 0 1 58,-86 H40 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-152.5 H56 A48.5,48.5 0 0 1 56,-55.5 H41" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(549,205)">
+			<path d="M0,-81.5 A81.5,81.5 0 0 1 163,-81.5 A81.5,81.5 0 0 1 0,-81.5 Z M41.5,-81.5 A40,40 0 0 1 121.5,-81.5 A40,40 0 0 1 41.5,-81.5 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-81.5 A71.0,71.0 0 0 1 152.5,-81.5 A71.0,71.0 0 0 1 10.5,-81.5 Z" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(714,205)">
+			<path d="M0,-163 H98 V-122 H69 V0 H29 V-122 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M4,-152.5 H94 M39.5,-121 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(823,205)">
+			<path d="M0,-163 H56 A59,59 0 0 1 56,-45 H40 V0 H0 Z M40,-122 H58 A18,18 0 0 1 58,-86 H40 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-152.5 H56 A48.5,48.5 0 0 1 56,-55.5 H41" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(945,205)">
+			<path d="M0,-81.5 A81.5,81.5 0 0 1 163,-81.5 A81.5,81.5 0 0 1 0,-81.5 Z M41.5,-81.5 A40,40 0 0 1 121.5,-81.5 A40,40 0 0 1 41.5,-81.5 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-81.5 A71.0,71.0 0 0 1 152.5,-81.5 A71.0,71.0 0 0 1 10.5,-81.5 Z" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1118,205)">
+			<path d="M0,-163 V-61 A61,61 0 0 0 122,-61 V-163 H82 V-61 A21,21 0 0 1 40,-61 V-163 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-159 V-61 A50.5,50.5 0 0 0 111.5,-61 V-159" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1253,205)">
+			<path d="M0,-163 H56 A59,59 0 0 1 99,-64 C107,-56 111,-46 111,-34 V0 H70 V-30 A15,15 0 0 0 55,-45 H40 V0 H0 Z M40,-122 H58 A18,18 0 0 1 58,-86 H40 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-152.5 H56 A48.5,48.5 0 0 1 56,-55.5 H41 M94,-59 C98,-53 100.5,-44 100.5,-34 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1378,205)">
+			<path d="M0,-163 H56 A59,59 0 0 1 99,-64 C107,-56 111,-46 111,-34 V0 H70 V-30 A15,15 0 0 0 55,-45 H40 V0 H0 Z M40,-122 H58 A18,18 0 0 1 58,-86 H40 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-152.5 H56 A48.5,48.5 0 0 1 56,-55.5 H41 M94,-59 C98,-53 100.5,-44 100.5,-34 V-4" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			<g transform="translate(1504,205)">
+			<path d="M0,-163 H40 V0 H0 Z" fill="#fff6e6" fill-rule="evenodd" />
+			<path d="M10.5,-4 V-159" fill="none" stroke="#70605a" stroke-width="4" />
+			</g>
+			</g>
+			</svg>
+		]]></data></image>
+	</element>
+	<element name="light">
+		<image><data><![CDATA[
+			<svg xmlns="http://www.w3.org/2000/svg" width="615" height="2000" viewBox="0 0 615 2000">
+			<defs>
+			<radialGradient id="g0" gradientUnits="userSpaceOnUse" cx="146" cy="91" r="185"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g1" gradientUnits="userSpaceOnUse" cx="250" cy="260" r="185"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g2" gradientUnits="userSpaceOnUse" cx="352" cy="416" r="185"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g3" gradientUnits="userSpaceOnUse" cx="460" cy="577" r="185"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g4" gradientUnits="userSpaceOnUse" cx="189" cy="851" r="175"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g5" gradientUnits="userSpaceOnUse" cx="189" cy="1030" r="175"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g6" gradientUnits="userSpaceOnUse" cx="392" cy="851" r="175"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g7" gradientUnits="userSpaceOnUse" cx="392" cy="1030" r="175"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g8" gradientUnits="userSpaceOnUse" cx="167" cy="1312" r="120"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g9" gradientUnits="userSpaceOnUse" cx="272" cy="1312" r="120"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g10" gradientUnits="userSpaceOnUse" cx="379" cy="1312" r="120"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g11" gradientUnits="userSpaceOnUse" cx="167" cy="1498" r="120"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g12" gradientUnits="userSpaceOnUse" cx="272" cy="1498" r="120"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g13" gradientUnits="userSpaceOnUse" cx="379" cy="1498" r="120"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g14" gradientUnits="userSpaceOnUse" cx="167" cy="1676" r="120"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g15" gradientUnits="userSpaceOnUse" cx="272" cy="1676" r="120"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g16" gradientUnits="userSpaceOnUse" cx="379" cy="1676" r="120"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g17" gradientUnits="userSpaceOnUse" cx="167" cy="1857" r="120"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g18" gradientUnits="userSpaceOnUse" cx="272" cy="1857" r="120"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			<radialGradient id="g19" gradientUnits="userSpaceOnUse" cx="379" cy="1857" r="120"><stop offset="0" stop-color="#ffffff" stop-opacity="1" /><stop offset="0.2" stop-color="#ffffff" stop-opacity="0.85" /><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.45" /><stop offset="0.7" stop-color="#ffffff" stop-opacity="0.15" /><stop offset="1" stop-color="#ffffff" stop-opacity="0" /></radialGradient>
+			</defs>
+			<rect x="0" y="0" width="615" height="2000" fill="#b3a593" />
+			<circle cx="146" cy="91" r="185" fill="url(#g0)" />
+			<circle cx="250" cy="260" r="185" fill="url(#g1)" />
+			<circle cx="352" cy="416" r="185" fill="url(#g2)" />
+			<circle cx="460" cy="577" r="185" fill="url(#g3)" />
+			<circle cx="189" cy="851" r="175" fill="url(#g4)" />
+			<circle cx="189" cy="1030" r="175" fill="url(#g5)" />
+			<circle cx="392" cy="851" r="175" fill="url(#g6)" />
+			<circle cx="392" cy="1030" r="175" fill="url(#g7)" />
+			<circle cx="167" cy="1312" r="120" fill="url(#g8)" />
+			<circle cx="272" cy="1312" r="120" fill="url(#g9)" />
+			<circle cx="379" cy="1312" r="120" fill="url(#g10)" />
+			<circle cx="167" cy="1498" r="120" fill="url(#g11)" />
+			<circle cx="272" cy="1498" r="120" fill="url(#g12)" />
+			<circle cx="379" cy="1498" r="120" fill="url(#g13)" />
+			<circle cx="167" cy="1676" r="120" fill="url(#g14)" />
+			<circle cx="272" cy="1676" r="120" fill="url(#g15)" />
+			<circle cx="379" cy="1676" r="120" fill="url(#g16)" />
+			<circle cx="167" cy="1857" r="120" fill="url(#g17)" />
+			<circle cx="272" cy="1857" r="120" fill="url(#g18)" />
+			<circle cx="379" cy="1857" r="120" fill="url(#g19)" />
+			</svg>
+		]]></data></image>
+	</element>
+
+	<view name="Cabinet Controls and Panel">
+		<element ref="room"><bounds x="0" y="0" width="1800" height="1570" /></element>
+		<element ref="black"><bounds x="0" y="0" width="1800" height="1190" /></element>
+		<screen index="0"><bounds x="60" y="140" width="1200" height="900" /></screen>
+		<element ref="edge"><bounds x="290" y="1200" width="1160" height="20" /></element>
+		<element ref="metal"><bounds x="290" y="1220" width="1160" height="240" /></element>
+		<element ref="edge"><bounds x="290" y="1460" width="1160" height="20" /></element>
+		<element ref="film"><bounds x="1419" y="44" width="341.9" height="1112" /></element>
+		<element ref="logo"><bounds x="1419" y="44" width="341.9" height="389.2" /></element>
+		<element ref="instructions"><bounds x="1419" y="433.2" width="341.9" height="222.4" /></element>
+		<element ref="entertainment"><bounds x="1419" y="757.9" width="341.9" height="38.9" /></element>
+		<element ref="sports"><bounds x="1419" y="860.8" width="341.9" height="38.9" /></element>
+		<element ref="general"><bounds x="1419" y="959.7" width="341.9" height="38.9" /></element>
+		<element ref="potpourri"><bounds x="1419" y="1060.4" width="341.9" height="38.9" /></element>
+		<element ref="light" blend="multiply"><bounds x="1419" y="44" width="341.9" height="1112" /></element>
+		<element ref="t0"><bounds x="330" y="1230" width="220" height="34" /></element>
+		<element ref="t1"><bounds x="600" y="1265" width="220" height="28" /></element>
+		<element ref="t2"><bounds x="720" y="1265" width="220" height="28" /></element>
+		<element ref="t3"><bounds x="840" y="1265" width="220" height="28" /></element>
+		<element ref="t4"><bounds x="960" y="1265" width="220" height="28" /></element>
+		<element ref="t5"><bounds x="1190" y="1230" width="220" height="34" /></element>
+		<element ref="t6"><bounds x="720" y="1220" width="340" height="34" /></element>
+		<element ref="cover" name="panel_lamp"><bounds x="1419" y="44" width="341.9" height="661.6" /></element>
+		<element ref="cover" name="category0"><bounds x="1419" y="705.6" width="341.9" height="122.3" /></element>
+		<element ref="cover" name="category1"><bounds x="1419" y="828" width="341.9" height="102.9" /></element>
+		<element ref="cover" name="category2"><bounds x="1419" y="930.8" width="341.9" height="100.1" /></element>
+		<element ref="cover" name="category3"><bounds x="1419" y="1030.9" width="341.9" height="125.1" /></element>
+		<element ref="button" inputtag="IN0" inputmask="0x20"><bounds x="395" y="1310" width="90" height="90" /></element>
+		<element ref="button" inputtag="IN0" inputmask="0x01"><bounds x="665" y="1310" width="90" height="90" /></element>
+		<element ref="button" inputtag="IN0" inputmask="0x02"><bounds x="785" y="1310" width="90" height="90" /></element>
+		<element ref="button" inputtag="IN0" inputmask="0x04"><bounds x="905" y="1310" width="90" height="90" /></element>
+		<element ref="button" inputtag="IN0" inputmask="0x08"><bounds x="1025" y="1310" width="90" height="90" /></element>
+		<element ref="button" inputtag="IN0" inputmask="0x10"><bounds x="1255" y="1310" width="90" height="90" /></element>
+		<element ref="coin" inputtag="IN0" inputmask="0x40"><bounds x="810" y="1505" width="120" height="40" /></element>
+	</view>
+</mamelayout>
