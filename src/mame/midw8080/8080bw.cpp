@@ -212,6 +212,7 @@
 #include "escmars.lh"
 #include "galactic.lh"
 #include "gunchamp.lh"
+#include "invespacl.lh"
 #include "shuttlei.lh"
 #include "spacecom.lh"
 #include "yosakdon.lh"
@@ -394,6 +395,33 @@ static INPUT_PORTS_START( invadrmr )
 	PORT_DIPNAME( 0x08, 0x00, DEF_STR( Bonus_Life ) ) PORT_DIPLOCATION("SW1:4")
 	PORT_DIPSETTING(    0x00, "1500" )
 	PORT_DIPSETTING(    0x08, "3000" ) // This is different to invaders
+INPUT_PORTS_END
+
+
+
+/*******************************************************/
+/*                                                     */
+/* Niemer "Invasion Espacial"                          */
+/*                                                     */
+/*******************************************************/
+
+// Settings come from an 8-position wire jumper block on the sound board (three positions bridged on the
+// dumped board).
+static INPUT_PORTS_START( invespacl )
+	PORT_INCLUDE( sicv_base )
+
+	PORT_MODIFY("IN2")
+	PORT_DIPNAME( 0x03, 0x00, DEF_STR( Lives ) )      PORT_DIPLOCATION("JMPR:3,4")
+	PORT_DIPSETTING(    0x00, "3" )
+	PORT_DIPSETTING(    0x01, "4" )
+	PORT_DIPSETTING(    0x02, "5" )
+	PORT_DIPSETTING(    0x03, "6" )
+	PORT_DIPNAME( 0x08, 0x08, DEF_STR( Bonus_Life ) ) PORT_DIPLOCATION("JMPR:2")
+	PORT_DIPSETTING(    0x08, "1000" )
+	PORT_DIPSETTING(    0x00, "1500" )
+	PORT_DIPNAME( 0x80, 0x00, "Coin Info" )           PORT_DIPLOCATION("JMPR:1")
+	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
 INPUT_PORTS_END
 
 
@@ -4446,6 +4474,21 @@ ROM_START( spaceatt2k )
 	ROM_LOAD( "e1.bin",     0x1800, 0x0800, CRC(19971ca7) SHA1(373900e6796aa681f35158e2c4c7665574990906) )
 ROM_END
 
+/* Spanish translation of spaceatt.
+   The texts "* JUGADOR <12" and "JUGADOR2-" are in the ROMs.
+   Niemer "DD-1" CPU board: NEC D8080AFC, 16 x MM5280N-5, 8 x 2708 sockets (D1 and E1 empty).
+   Sound board: SN76477N, LM3900N, TTL shifter.
+   Black and white monitor with a blue / magenta / blue cellophane overlay. */
+ROM_START( invespacl )
+	ROM_REGION( 0x10000, "maincpu", 0 )
+	ROM_LOAD( "h.h1",   0x0000, 0x0400, CRC(d0c32d72) SHA1(b3bd950b1ba940fbeb5d95e55113ed8f4c311434) ) // == SV01
+	ROM_LOAD( "g.g1",   0x0400, 0x0400, CRC(0e159534) SHA1(94b2015a9d38ca738705b8d024a79fd2f9855b98) ) // == SV02
+	ROM_LOAD( "f.f1",   0x0800, 0x0400, CRC(483e651e) SHA1(ae795ee3bc53ac3936f6cf2c72cca7a890783513) ) // == SV10
+	ROM_LOAD( "c-2.c1", 0x1400, 0x0400, CRC(4b0853fb) SHA1(10a2c21e96887958b30209f7f23f172701974c25) )
+	ROM_LOAD( "b.b1",   0x1800, 0x0400, CRC(010cea49) SHA1(ef58894e3b43e302ae23a8870b144d131545117c) )
+	ROM_LOAD( "a.a1",   0x1c00, 0x0400, CRC(1a33d6f6) SHA1(e7d32db688664bfa29b3ed7eebc81306a9d18537) )
+ROM_END
+
 ROM_START( spaceat2 )
 	ROM_REGION( 0x10000, "maincpu", 0 )
 	ROM_LOAD( "spaceatt.h",   0x0000, 0x0800, CRC(a31d0756) SHA1(2b76929654ed0b180091348546dac29fc6e5438e) )
@@ -6147,6 +6190,7 @@ GAMEL(1980, ultrainv,    invaders, invaders,  sicv,      sisv_state,     empty_i
 GAMEL(1978, spaceatt,    invaders, invaders,  sicv,      sisv_state,     empty_init,    ROT270, "bootleg (Video Games GmbH)",         "Space Attack (bootleg of Space Invaders)",                        MACHINE_SUPPORTS_SAVE, layout_invaders )
 GAMEL(1978, spaceattbp,  invaders, invaders,  sicv,      sisv_state,     empty_init,    ROT270, "bootleg (Video Games GmbH)",         "Space Attack (bootleg of Space Invaders, bproms)",                MACHINE_SUPPORTS_SAVE, layout_invaders )
 GAMEL(1978, spaceatt2k,  invaders, invaders,  sicv,      sisv_state,     empty_init,    ROT270, "bootleg (Video Games GmbH)",         "Space Attack (bootleg of Space Invaders, 2k roms)",               MACHINE_SUPPORTS_SAVE, layout_invaders )
+GAMEL(1979, invespacl,   invaders, invaders,  invespacl, invaders_state, empty_init,    ROT270, "bootleg (Niemer)",                   u8"Invasión Espacial (Niemer bootleg of Space Invaders)",          MACHINE_SUPPORTS_SAVE, layout_invespacl )
 GAMEL(1978, cosmicin,    invaders, invaders,  sicv,      sisv_state,     empty_init,    ROT270, "bootleg",                            "Cosmic Invaders (bootleg of Space Invaders)",                     MACHINE_SUPPORTS_SAVE, layout_invaders )
 GAMEL(1978, galmonst,    invaders, invnomb,   sicv,      sisv_state,     empty_init,    ROT270, "bootleg (Laguna S.A.)",              "Galaxy Monsters (Laguna S.A. Spanish bootleg of Space Invaders)", MACHINE_SUPPORTS_SAVE, layout_invaders )
 GAMEL(1979, spacecom,    invaders, spacecom,  spacecom,  spacecom_state, init_spacecom, ROT270, "bootleg",                            "Space Combat (bootleg of Space Invaders)",                        MACHINE_IMPERFECT_SOUND | MACHINE_SUPPORTS_SAVE, layout_spacecom )
