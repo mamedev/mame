@@ -294,7 +294,7 @@ attotime namco_c139_device::word_time() const
 }
 
 /**
-*   Transmit timer callback
+*   Called from the transmit timer callback
 *   Called after one word duration.
 *   We will now begin to send the full frame of words, or abort it.
 */

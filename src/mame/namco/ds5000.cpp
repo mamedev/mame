@@ -181,7 +181,7 @@ empty sockets for 4 OBJ ROMs
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
-#include "ds5000.lh"   
+#include "ds5000.lh"
 
 namespace {
 
@@ -261,10 +261,11 @@ private:
 	output_finder<16> m_68020_led_out;
 
 	bitmap_ind16 m_mirror_bitmap;
-	uint32_t m_led_68k;
-	uint32_t m_led_68020;
-	bool m_dsp_running;
-	emu_timer* m_dsp_kick_timer;
+	uint32_t m_led_68k = 0;
+	uint32_t m_led_68020 = 0;
+	bool m_dsp_running = false;
+	emu_timer* m_dsp_kick_timer = nullptr;
+
 	TIMER_CALLBACK_MEMBER(dsp_kick);
 
 	template<int screen_index>
@@ -1156,7 +1157,7 @@ static INPUT_PORTS_START(ds5000)
 	PORT_BIT(0x8, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Passing") PORT_TOGGLE
 	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("KEY = Acc") PORT_CODE(KEYCODE_K)PORT_TOGGLE
 	PORT_BIT(0x20, IP_ACTIVE_LOW, IPT_BUTTON1) PORT_NAME("KEY = On") PORT_CODE(KEYCODE_O) PORT_TOGGLE
-	PORT_BIT(0x40, IP_ACTIVE_LOW, IPT_BUTTON2) PORT_NAME("KEY = Start") PORT_CODE(KEYCODE_S) 
+	PORT_BIT(0x40, IP_ACTIVE_LOW, IPT_BUTTON2) PORT_NAME("KEY = Start") PORT_CODE(KEYCODE_S)
 	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_OTHER) PORT_NAME("Shift Lock") PORT_TOGGLE
 
 	PORT_START("IO_SW23")

@@ -123,7 +123,7 @@ public:
 	void reg_w(offs_t offset, u16 data, u16 mem_mask = ~0);
 
 	// Connect this chip's RX input into another chip's TX output.
-	// Call after the devices have started (e.g. in machine_start).
+	// Call from the machine configuration
 	void receive_from(namco_c139_device &sender);
 
 
