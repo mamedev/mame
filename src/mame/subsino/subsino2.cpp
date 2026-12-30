@@ -2865,8 +2865,11 @@ ROM_START( queenbee107u )
 	ROM_LOAD( "27c020 u21.bin",         0x080000, 0x040000, CRC(6231e3f7) SHA1(e5c83b9d3c532388720ac512d10a62786b4970a1) )
 	ROM_FILL(                           0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "ss9601", 0 ) // this PCB has a single surface mounted ROM, which hasn't been dumped.
-	ROM_LOAD( "gfx", 0x000000, 0x200000, NO_DUMP )
+	ROM_REGION( 0x200000, "ss9601", 0 ) // this PCB has a single surface mounted ROM, which hasn't been dumped. Using the ones from queenbn, which seem to match
+	ROM_LOAD32_BYTE( "gfx.u25", 0x00000, 0x80000, BAD_DUMP CRC(c1a5269f) SHA1(a99d5ecc404c3b5bbd69f6f6b6aa0d91df5f97b6) )
+	ROM_LOAD32_BYTE( "gfx.u26", 0x00002, 0x80000, BAD_DUMP CRC(11958b79) SHA1(b9e0df7cd31abd081df62df3805d9ad80d69b9f3) )
+	ROM_LOAD32_BYTE( "gfx.u27", 0x00001, 0x80000, BAD_DUMP CRC(56474613) SHA1(c26211d3c1a3e6eea4e097b4a4ea12743559a5ff) )
+	ROM_LOAD32_BYTE( "gfx.u28", 0x00003, 0x80000, BAD_DUMP CRC(860a85cd) SHA1(f54ac488b26b11e37cf990a0804d40a2df5cbb16) )
 
 	ROM_REGION( 0x80000, "ss9x04", 0 )
 	ROM_LOAD( "27c4001 u9.bin", 0x000000, 0x80000, CRC(c7cda990) SHA1(193144fe0c31fc8342bd44aa4899bf15f0bc399d) )
@@ -2881,16 +2884,14 @@ ROM_START( queenbeeb )
 	ROM_LOAD( "u21",                    0x080000, 0x040000, CRC(23e0ad8f) SHA1(d913ebd249c471ab36aabe515a8b36bb3590c1ca) )
 	ROM_FILL(                           0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "ss9601", 0 ) // this PCB has a single surface mounted ROM, which hasn't been dumped.
-	ROM_LOAD( "gfx", 0x000000, 0x200000, NO_DUMP )
-	// following ROMs are taken from humlan for testing, it doesn't seem to be a case of just differently split ROMs.
-	// ROM_LOAD32_BYTE( "hlj__truemax_3_v402.u25", 0x000000, 0x80000, CRC(dfc8d795) SHA1(93e0fe271c7390596f73092720befe11d8354838) )
-	// ROM_LOAD32_BYTE( "hlj__truemax_4_v402.u26", 0x000002, 0x80000, CRC(31c774d6) SHA1(13fcdb42f5fd7d0cadd3fd7030037c21b7585f0f) )
-	// ROM_LOAD32_BYTE( "hlj__truemax_5_v402.u27", 0x000001, 0x80000, CRC(28e14be8) SHA1(778906427175ca50ad5b0a7c5978c36ed29ef994) )
-	// ROM_LOAD32_BYTE( "hlj__truemax_6_v402.u28", 0x000003, 0x80000, CRC(d1c7ae17) SHA1(3ddb8ad38eeb5ab0a944d7d26cfb890a4327ef2e) )
+	ROM_REGION( 0x200000, "ss9601", 0 ) // this PCB has a single surface mounted ROM, which hasn't been dumped. Using the ones from queenbn, which seem to match
+	ROM_LOAD32_BYTE( "gfx.u25", 0x00000, 0x80000, BAD_DUMP CRC(c1a5269f) SHA1(a99d5ecc404c3b5bbd69f6f6b6aa0d91df5f97b6) )
+	ROM_LOAD32_BYTE( "gfx.u26", 0x00002, 0x80000, BAD_DUMP CRC(11958b79) SHA1(b9e0df7cd31abd081df62df3805d9ad80d69b9f3) )
+	ROM_LOAD32_BYTE( "gfx.u27", 0x00001, 0x80000, BAD_DUMP CRC(56474613) SHA1(c26211d3c1a3e6eea4e097b4a4ea12743559a5ff) )
+	ROM_LOAD32_BYTE( "gfx.u28", 0x00003, 0x80000, BAD_DUMP CRC(860a85cd) SHA1(f54ac488b26b11e37cf990a0804d40a2df5cbb16) )
 
-	ROM_REGION( 0x40000, "ss9x04", 0 )
-	ROM_LOAD( "u9", 0x000000, 0x40000, NO_DUMP )
+	ROM_REGION( 0x80000, "ss9x04", 0 ) // not dumped. Using the ROM from queenbee107u, which seems to match
+	ROM_LOAD( "u9", 0x000000, 0x80000, BAD_DUMP CRC(c7cda990) SHA1(193144fe0c31fc8342bd44aa4899bf15f0bc399d) )
 
 	ROM_REGION( 0x28, "eeprom", 0 )
 	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, CRC(b6d57e98) SHA1(6bbed2613c667369e74c417917c1c36d36f03739) BAD_DUMP ) // handcrafted to pass protection check
@@ -2906,8 +2907,8 @@ ROM_START( queenbeei )
 	ROM_REGION( 0x200000, "ss9601", 0 )
 	ROM_LOAD( "gfx", 0x000000, 0x200000, NO_DUMP )
 
-	ROM_REGION( 0x80000, "ss9x04", 0 )
-	ROM_LOAD( "u9", 0x000000, 0x80000, NO_DUMP )
+	ROM_REGION( 0x80000, "ss9x04", 0 ) // not dumped. Using the ROM from squeenb, which seems to match
+	ROM_LOAD( "u9", 0x000000, 0x80000, BAD_DUMP CRC(c7cda990) SHA1(193144fe0c31fc8342bd44aa4899bf15f0bc399d) )
 
 	ROM_REGION( 0x28, "eeprom", 0 )
 	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, CRC(25d37d36) SHA1(9d7130328be80c1b9376ac6923300122ee1b9399) BAD_DUMP ) // handcrafted to pass protection check
@@ -2919,11 +2920,14 @@ ROM_START( queenbeesa )
 	ROM_LOAD( "00b0 u21 1v101",         0x080000, 0x040000, CRC(19e31fd7) SHA1(01cf507958b0411d21dd660280f45668d7c5b9d9) )
 	ROM_FILL(                           0x0c0000, 0x040000, 0xff )
 
-	ROM_REGION( 0x200000, "ss9601", 0 )
-	ROM_LOAD( "gfx", 0x000000, 0x200000, NO_DUMP )
+	ROM_REGION( 0x200000, "ss9601", 0 ) // not dumped. Using the ROMs from queenbn, which seem to match
+	ROM_LOAD32_BYTE( "gfx.u25", 0x00000, 0x80000, BAD_DUMP CRC(c1a5269f) SHA1(a99d5ecc404c3b5bbd69f6f6b6aa0d91df5f97b6) )
+	ROM_LOAD32_BYTE( "gfx.u26", 0x00002, 0x80000, BAD_DUMP CRC(11958b79) SHA1(b9e0df7cd31abd081df62df3805d9ad80d69b9f3) )
+	ROM_LOAD32_BYTE( "gfx.u27", 0x00001, 0x80000, BAD_DUMP CRC(56474613) SHA1(c26211d3c1a3e6eea4e097b4a4ea12743559a5ff) )
+	ROM_LOAD32_BYTE( "gfx.u28", 0x00003, 0x80000, BAD_DUMP CRC(860a85cd) SHA1(f54ac488b26b11e37cf990a0804d40a2df5cbb16) )
 
-	ROM_REGION( 0x80000, "ss9x04", 0 )
-	ROM_LOAD( "u9", 0x000000, 0x80000, NO_DUMP )
+	ROM_REGION( 0x80000, "ss9x04", 0 ) // not dumped. Using the ROM from queenbee107u, which seems to match
+	ROM_LOAD( "u9", 0x000000, 0x80000, BAD_DUMP CRC(c7cda990) SHA1(193144fe0c31fc8342bd44aa4899bf15f0bc399d) )
 
 	ROM_REGION( 0x28, "eeprom", 0 )
 	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, CRC(a084e2c9) SHA1(18ba0577ab61d89816b157ee24532c4a3f8d0b6f) BAD_DUMP ) // handcrafted to pass protection check
@@ -3966,10 +3970,10 @@ GAME( 2001, queenbee,    0,        humlan,   queenbee, subsino2_state,       emp
 GAME( 2001, queenbee117a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 117)",                               MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 GAME( 2001, queenbee123a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 123A)",                              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 GAME( 2001, queenbee124a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 124A-C2)",                           MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbee107u,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (USA, Ver. 107)",                          MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbeeb,   queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (Brazil, Ver. 202)",                       MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, only program ROM available
-GAME( 2001, queenbeei,   queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (Israel, Ver. 100)",                       MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, only program ROM available
-GAME( 2001, queenbeesa,  queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (SA-101-HARD)",                            MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, only program ROM available
+GAME( 2001, queenbee107u,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (USA, Ver. 107)",                          MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbeeb,   queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (Brazil, Ver. 202)",                       MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbeei,   queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (Israel, Ver. 100)",                       MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, GFX ROM not dumped
+GAME( 2001, queenbeesa,  queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (SA-101-HARD)",                            MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
 GAME( 2001, humlan,      queenbee, humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (Truemax license)",        "Humlan's Lyckohjul (Sweden, Ver. 402)",              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
@@ -3981,7 +3985,7 @@ GAME( 2002, sportchl,    0,        wildeagl, sportchl, subsino2_meter_state, emp
 
 GAME( 2002, squeenb,     0,        humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Super Queen Bee (Ver. 101)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2003, qbeebing,    0,        humlan,   qbeebing, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee Bingo",                                    MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS ) // only program ROM available
+GAME( 2003, qbeebing,    0,        humlan,   qbeebing, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee Bingo",                                    MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS ) // sample ROM not dumper
 
 GAME( 200?, treamary,    0,        bishjan,  bishjan,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "Treasure Mary",                                      MACHINE_NOT_WORKING )
 
