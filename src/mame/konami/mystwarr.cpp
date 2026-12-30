@@ -480,6 +480,20 @@ void mystwarr_state::mceeprom_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 }
 
 // Martial Champion
+void mystwarr_state::martchmp_objset1_w(offs_t offset, u8 data)
+{
+	// The cannon uses the live OBJSET1 Y offset as the beam moves down the screen.
+	if ((offset == 2 || offset == 3) && m_k055673->k053246_read_register(offset) != data)
+	{
+		const int line = m_screen->vpos() - martchmp_crop_y;
+		const rectangle &visible = m_screen->visible_area();
+		if (line >= visible.top() && line <= visible.bottom())
+			m_screen->update_partial(line);
+	}
+
+	m_k055673->k053246_w(offset, data);
+}
+
 void mystwarr_state::martchmp_map(address_map &map)
 {
 	map(0x000000, 0x0fffff).rom();                                 // main program
@@ -488,7 +502,7 @@ void mystwarr_state::martchmp_map(address_map &map)
 	map(0x400000, 0x4000ff).w(m_k055555, FUNC(k055555_device::K055555_word_w));                // PCU2
 	map(0x402000, 0x40200f).r(m_k055673, FUNC(k055673_device::k055673_rom_word_r));         // sprite ROM readback
 	map(0x402010, 0x40201f).w(m_k055673, FUNC(k055673_device::k055673_reg_word_w));            // OBJSET2
-	map(0x404000, 0x404007).w(m_k055673, FUNC(k055673_device::k053246_w));                // OBJSET1
+	map(0x404000, 0x404007).w(FUNC(mystwarr_state::martchmp_objset1_w));                   // OBJSET1
 	map(0x40a000, 0x40a01f).w(m_k054338, FUNC(k054338_device::word_w));                // CLTC
 	map(0x40c000, 0x40c03f).w(m_k056832, FUNC(k056832_device::word_w));                // VACSET
 	map(0x40e000, 0x40e03f).w(FUNC(mystwarr_state::K053990_martchmp_word_w));      // protection
@@ -1161,7 +1175,8 @@ void mystwarr_state::martchmp(machine_config &config)
 	m_soundcpu->set_addrmap(AS_PROGRAM, &mystwarr_state::martchmp_sound_map);
 
 	m_k053252->set_clock(16000000/2);
-	m_k053252->set_offsets(32, 24-1);
+	// Keep the native timing window at the programmed raster origin.
+	m_k053252->set_offsets(32, 24 - 1);
 
 	MCFG_VIDEO_START_OVERRIDE(mystwarr_state, martchmp)
 
@@ -1170,11 +1185,10 @@ void mystwarr_state::martchmp(machine_config &config)
 	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC(0));
 	m_screen->set_size(64*8, 32*8);
 	m_screen->set_visarea(32, 32+384-1, 16, 16+224-1);
-
-	m_k056832->set_tile_callback(FUNC(mystwarr_state::game5bpp_tile_callback));
+	m_k056832->set_tile_callback(FUNC(mystwarr_state::martchmp_tile_callback));
 
 	m_k055673->set_sprite_callback(FUNC(mystwarr_state::martchmp_sprite_callback));
-	m_k055673->set_config(K055673_LAYOUT_GX, -58, -23);
+	m_k055673->set_config(K055673_LAYOUT_GX, -58, -7);
 
 	config.device_remove("k054539_2");
 }

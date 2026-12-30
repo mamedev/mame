@@ -104,9 +104,13 @@ private:
 	TIMER_DEVICE_CALLBACK_MEMBER(mystwarr_interrupt);
 	TIMER_DEVICE_CALLBACK_MEMBER(metamrph_interrupt);
 	TIMER_DEVICE_CALLBACK_MEMBER(mchamp_interrupt);
+	static constexpr int martchmp_crop_y = 7;
+	bitmap_rgb32 m_martchmp_native_bitmap;
+	void martchmp_objset1_w(offs_t offset, u8 data);
 	K056832_CB_MEMBER(mystwarr_tile_callback);
 	K056832_CB_MEMBER(viostorm_tile_callback);
 	K056832_CB_MEMBER(game5bpp_tile_callback);
+	K056832_CB_MEMBER(martchmp_tile_callback);
 	K056832_CB_MEMBER(game4bpp_tile_callback);
 	K055673_CB_MEMBER(mystwarr_sprite_callback);
 	K055673_CB_MEMBER(metamrph_sprite_callback);

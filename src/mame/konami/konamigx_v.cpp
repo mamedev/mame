@@ -636,6 +636,12 @@ void konamigx_state::konamigx_mixer(screen_device &screen, bitmap_rgb32 &bitmap,
 		m_k055673->k053247_set_gx_topmost(&screen.priority(), nullptr);
 	}
 
+	if (m_gx_separate_blend)
+	{
+		m_gx_blend_buffer.clear(cliprect, bitmap.width(), bitmap.height());
+		m_k055673->k053247_set_gx_blend_buffer(&m_gx_blend_buffer);
+	}
+
 	konamigx_mixer_draw(screen, bitmap, cliprect, sub1, sub1flags, sub2, sub2flags, mixerflags, extra_bitmap, rushingheroes_hack, objpool);
 
 	if (m_gx_topmost_on)
@@ -650,6 +656,12 @@ void konamigx_state::konamigx_mixer(screen_device &screen, bitmap_rgb32 &bitmap,
 
 		m_k055673->k053247_set_gx_topmost(nullptr, nullptr);
 		m_gx_topmost_on = false;
+	}
+
+	if (m_gx_separate_blend)
+	{
+		m_k055673->k053247_set_gx_blend_buffer(nullptr);
+		m_gx_blend_buffer.resolve(bitmap, cliprect);
 	}
 }
 
@@ -794,20 +806,20 @@ void konamigx_state::gx_draw_basic_tilemaps(screen_device &screen, bitmap_rgb32 
 	{
 		// every tile blends with the same code
 		const int mix = (j == GXMIX_BLEND_FORCE) ? (mixerflags >> (layer2 + 16) & 3) : internal;
-		gx_draw_tilemap_category(screen, bitmap, cliprect, layer, 0, flags | TILEMAP_DRAW_ALL_CATEGORIES, m_k054338->set_alpha_level(mix), topmost);
+		gx_draw_tilemap_category(screen, bitmap, cliprect, layer, 0, flags | TILEMAP_DRAW_ALL_CATEGORIES, m_k054338->set_alpha_level(mix), topmost, pri, mix != 0);
 		return;
 	}
 
 	for (u8 cat = 0; cat < 4; cat++)
 	{
 		const int mix = (cat & ~von) | internal;
-		gx_draw_tilemap_category(screen, bitmap, cliprect, layer, cat, flags, m_k054338->set_alpha_level(mix), topmost);
+		gx_draw_tilemap_category(screen, bitmap, cliprect, layer, cat, flags, m_k054338->set_alpha_level(mix), topmost, pri, mix != 0);
 	}
 }
 
 // One category of a layer at one K054338 level: set_alpha_level's 10 bits,
 // { MIXPRI, additive, alpha }. MIXPRI is still not implemented.
-void konamigx_state::gx_draw_tilemap_category(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect, u8 layer, u8 category, u32 flags, int level, u8 topmost)
+void konamigx_state::gx_draw_tilemap_category(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect, u8 layer, u8 category, u32 flags, int level, u8 topmost, u8 priority, bool effect)
 {
 	flags |= TILEMAP_DRAW_CATEGORY(category);
 	const u8 alpha = level & 0xff;
@@ -815,6 +827,41 @@ void konamigx_state::gx_draw_tilemap_category(screen_device &screen, bitmap_rgb3
 	// record the layer as the topmost screen, see gx_draw_deferred_shadows
 	const u8 top_pri = m_gx_topmost_on ? topmost : 0;
 	const u8 top_mask = m_gx_topmost_on ? 0 : 0xff;
+
+	if (m_gx_separate_blend)
+	{
+		// Tile mix commands use the ordinary path on this board. At maximum
+		// attenuation the tile contributes no foreground fragment.
+		const u8 weight = BIT(level, 8) && alpha == 255 ? 0 : alpha;
+		if (effect && !weight)
+			return;
+
+		if (m_gx_tile_scratch.width() < bitmap.width() || m_gx_tile_scratch.height() < bitmap.height())
+			m_gx_tile_scratch.resize(bitmap.width(), bitmap.height());
+		m_gx_tile_scratch.fill(0xffff, cliprect);
+		m_k056832->tilemap_draw(screen, m_gx_tile_scratch, cliprect, layer, flags, 0, 0xff);
+
+		const u16 key = k053247_device::gx_blend_buffer::priority_key(priority, 3 - layer);
+		pen_t const *const pens = m_palette->pens();
+		for (int y = cliprect.top(); y <= cliprect.bottom(); ++y)
+		{
+			for (int x = cliprect.left(); x <= cliprect.right(); ++x)
+			{
+				const u16 pen = m_gx_tile_scratch.pix(y, x);
+				if (pen == 0xffff)
+					continue;
+				if (effect)
+					m_gx_blend_buffer.effect(y, x, key, weight, pens[pen]);
+				else if (m_gx_blend_buffer.opaque(y, x, key))
+				{
+					bitmap.pix(y, x) = pens[pen];
+					if (m_gx_topmost_on)
+						screen.priority().pix(y, x) = topmost;
+				}
+			}
+		}
+		return;
+	}
 
 	if (!(level & 0x100))
 	{
