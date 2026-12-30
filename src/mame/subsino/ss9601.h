@@ -22,7 +22,7 @@ public:
 	// registers
 	void regs_w(offs_t offset, u8 data) { m_regs[offset] = data; }
 	void scroll_control_w(u8 data) { m_scroll_control = data; }
-	void tile_size_w(u8 data);
+	void tile_size_w(u8 data) { m_tile_size = data; }
 	void latch_w(u8 data) { m_regs[0x2f] = data; }
 	void latch2_w(u8 data) { m_latch2 = data; }
 
@@ -81,7 +81,7 @@ protected:
 
 private:
 	u8 rom_r(u16 code, u32 offset);
-	void draw_sprites(bitmap_ind16 &bitmap, const rectangle &cliprect);
+	void draw_sprite(bitmap_ind16 &bitmap, const rectangle &cliprect, int sprite);
 	void blitter_exec();
 };
 

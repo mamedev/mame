@@ -10,7 +10,7 @@ Kiddie rides (Modern Cart, Cool-Bi Cool-Bi):
 CS186P190 main PCB with CS186P409 riser PCB
 
 Main components of the main PCB (Modern Cart, main PCB dated 0608, riser PCB dated 0648):
-SUBSINO SS9689 6433044A22F CPU
+SUBSINO SS9689 6433044A22F CPU (SP006 6433044A65FV on Cool-Bi Cool-Bi)
 32.000 MHz XTAL
 MX27C2000PC-70 program ROM (bad, reads all 0xff)
 4x W24257AK-15 SRAM
@@ -61,7 +61,7 @@ RECORD and TITEL, with GAME NAME set to FORMOSA; credit/payout options are uncha
 
 
 TODO:
-- Dump the original DS2430As, the current ones are handcrafted.
+- Dump the original DS2430As of Modern Cart and Formosa.
 - Measure CPU, sound and video clocks.
 - Modern Cart: inputs and outputs, needs the program ROM.
 - Cool-Bi Cool-Bi: the second page of the service menu is skipped if Start / Select is held for more than two frames.
@@ -786,7 +786,7 @@ ROM_END
 
 ROM_START( coolbi )
 	ROM_REGION( 0xc0000, "maincpu", ROMREGION_ERASE00 )
-	ROM_LOAD( "ss9689_6433044a22f.u31",    0x00000, 0x08000, CRC(ece09075) SHA1(a8bc3aa44f30a6f919f4151c6093fb52e5da2f40) ) // wasn't dumped for this set, but part number matches
+	ROM_LOAD( "sp006_6433044a65f.u31",     0x00000, 0x08000, CRC(a886bd50) SHA1(9f3db0b77e68d46f44a9b7d7441d2869a1e29b4d) ) // dumped from Skill Games. Marking and CRC32 confirmed on the PCB
 	ROM_LOAD( "cool_bi std u35 v1.06.u35", 0x80000, 0x40000, CRC(51e66960) SHA1(faa754e1ca7e44b902de4093b47982cb717f89a3) )
 
 	ROM_REGION( 0x200000, "sg001_1", 0 )
@@ -806,7 +806,7 @@ ROM_START( coolbi )
 	ROM_LOAD( "u18", 0x200000, 0x200000, CRC(f92030de) SHA1(1faf49973617de53630b9f9f568f55578a4554c2) )
 
 	ROM_REGION( 0x28, "eeprom", 0 )
-	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, BAD_DUMP CRC(e91bcd9e) SHA1(8bce26a95d8294f6616ce2dd716a98ef1a20d624) ) // handcrafted to pass protection check
+	ROM_LOAD( "ds2430a.bin", 0x00, 0x28, CRC(36cfcf31) SHA1(841e19f4497b1c67aa255fa51fe784be620b47ef) ) // read by a test program on the PCB
 
 	ROM_REGION16_BE( 0x8000, "nvram", 0 )
 	ROM_LOAD( "coolbi_nvram.bin", 0x0000, 0x8000, BAD_DUMP CRC(3ddb898b) SHA1(9c2870701ca73a0e19a76633bdfc92ea6b31c244) ) // handcrafted, values from the game's unused defaults routine (0x0982bc)

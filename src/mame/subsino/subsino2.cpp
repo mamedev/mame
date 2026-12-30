@@ -718,8 +718,8 @@ void am188_state::saklove_output3_w(uint8_t data)
 void am188_state::ss9602_scrollctrl_w(uint8_t data)
 {
 	// boards with an SS9602: the high nibble seems unused. The games leave it at 0, and ntrecity writes 0x0d and 0x0f
-	// without clearing the layer 1 line scroll table first
-	m_ss9601->scroll_control_w(data | 0xf0);
+	// without clearing the layer 1 line scroll table first. Bits 2 and 3 disable the line scroll of layer 1 and layer 0
+	m_ss9601->scroll_control_w((BIT(data, 3) ? 0xe0 : 0x00) | (BIT(data, 2) ? 0x1c : 0x00) | BIT(data, 0, 2));
 }
 
 void am188_state::saklove_map(address_map &map)
