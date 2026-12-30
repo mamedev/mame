@@ -86,7 +86,7 @@ private:
 	void cdcmd_reads();
 	void cdcmd_reset();
 	void cdcmd_readtoc();
-	void cdcmd_unknown12();
+	void cdcmd_setsession();
 	void cdcmd_illegal17();
 	void cdcmd_illegal18();
 	void cdcmd_illegal1d();
