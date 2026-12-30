@@ -314,7 +314,7 @@ license:CC0-1.0
 		</element>
 
 		<element ref="button-text-function"><bounds x="80" y="0" width="72" height="16" /></element>
-		<element ref="button-membrane-brown" inputtag="KEY_SWITCH_INPUT.0" inputmask="0x10">
+		<element ref="button-membrane-brown" inputtag="KEY_SWITCH_INPUT.0" inputmask="0x08">
 			<bounds x="80" y="16" width="72" height="32" />
 		</element>
 
