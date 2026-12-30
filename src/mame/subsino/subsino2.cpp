@@ -98,114 +98,80 @@ class subsino2_state : public driver_device
 public:
 	subsino2_state(const machine_config &mconfig, device_type type, const char *tag)
 		: driver_device(mconfig, type, tag)
+		, m_eeprom(*this, "eeprom")
 		, m_hopper(*this, "hopper")
 		, m_leds(*this, "led%u", 0U)
 		, m_maincpu(*this, "maincpu")
-		, m_oki(*this, "oki")
-		, m_ss9601(*this, "ss9601")
 		, m_screen(*this, "screen")
-		, m_sound(*this, "ss9x04")
-		, m_ticket(*this, "ticket")
-		, m_eeprom(*this, "eeprom")
-		, m_keyb(*this, "KEYB_%u", 0U)
-		, m_dsw(*this, "DSW%u", 1U)
+		, m_ss9601(*this, "ss9601")
 	{ }
 
-	void bishjan(machine_config &config) ATTR_COLD;
-	void xiaoao(machine_config &config) ATTR_COLD;
-	void saklove(machine_config &config) ATTR_COLD;
-	void mtrain(machine_config &config) ATTR_COLD;
-	void tbonusal(machine_config &config) ATTR_COLD;
-	void humlan(machine_config &config) ATTR_COLD;
-	void skillgam(machine_config &config) ATTR_COLD;
-	void queenbn(machine_config &config) ATTR_COLD;
-	void new2001(machine_config &config) ATTR_COLD;
-	void expcard(machine_config &config) ATTR_COLD;
-	void xplan(machine_config &config) ATTR_COLD;
-	void xtrain(machine_config &config) ATTR_COLD;
-	void ptrain(machine_config &config) ATTR_COLD;
-	void jgaoshou(machine_config &config) ATTR_COLD;
-	void trea2000(machine_config &config) ATTR_COLD;
+protected:
+	void base(machine_config &config) ATTR_COLD;
+
+	required_device<ds2430a_device> m_eeprom;
+	optional_device<ticket_dispenser_device> m_hopper; // TODO: hook up where missing
+	output_finder<9> m_leds;
+	required_device<cpu_device> m_maincpu;
+	required_device<screen_device> m_screen;
+	required_device<ss9601_device> m_ss9601;
+
+private:
+	void ramdac_map(address_map &map) ATTR_COLD;
+};
+
+
+// HD647180X and AM188-EM boards
+class m6295_state : public subsino2_state
+{
+public:
+	m6295_state(const machine_config &mconfig, device_type type, const char *tag)
+		: subsino2_state(mconfig, type, tag)
+		, m_oki(*this, "oki")
+		, m_dsw(*this, "DSW%u", 1U)
+	{ }
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
 
-	void ss9602_tilesize_w(uint8_t data);
-
-	optional_device<ticket_dispenser_device> m_hopper;
-	output_finder<9> m_leds;
-
-	required_device<cpu_device> m_maincpu;
-	optional_device<okim6295_device> m_oki;
-	required_device<ss9601_device> m_ss9601;
-	required_device<screen_device> m_screen;
-
-private:
 	void dsw_mask_w(uint8_t data);
 	uint8_t dsw_r();
 	uint8_t vblank_bit2_r();
-	uint8_t vblank_bit6_r();
-	void bishjan_sound_w(uint8_t data);
-	uint8_t bishjan_serial_r();
-	uint8_t xiaoao_serial_r();
-	uint8_t bishjan_unknown_r();
-	void bishjan_input_w(uint8_t data);
-	uint8_t bishjan_input_r();
-	void bishjan_outputs_w(uint8_t data);
-	uint8_t new2001_sound_ready_r();
-	void new2001_output0_w(uint8_t data);
-	void new2001_output1_w(uint8_t data);
-	void humlan_output0_w(uint8_t data);
-	void humlan_output1_w(uint8_t data);
-	void expcard_out_b_w(uint8_t data);
-	void expcard_out_a_w(uint8_t data);
-	void jgaoshou_out_a_w(uint8_t data);
-	void mtrain_output0_w(uint8_t data);
-	void mtrain_output1_w(uint8_t data);
-	void mtrain_output2_w(uint8_t data);
-	void mtrain_output3_w(uint8_t data);
-	void ss9602_scrollctrl_w(uint8_t data);
-	void saklove_output0_w(uint8_t data);
-	void saklove_output1_w(uint8_t data);
-	void saklove_output2_w(uint8_t data);
-	void saklove_output3_w(uint8_t data);
-	void xplan_out_d_w(uint8_t data);
-	void xplan_out_c_w(uint8_t data);
-	void xplan_out_b_w(uint8_t data);
-	void xplan_out_a_w(uint8_t data);
-	void xtrain_out_d_w(uint8_t data);
-	void xtrain_out_c_w(uint8_t data);
-	void xtrain_out_b_w(uint8_t data);
-	void xtrain_out_a_w(uint8_t data);
 	void oki_bank_bit0_w(uint8_t data);
-	void oki_bank_bit4_w(uint8_t data);
+	void ss9602_tilesize_w(uint8_t data);
 
-	void bishjan_map(address_map &map) ATTR_COLD;
-	void mtrain_io(address_map &map) ATTR_COLD;
-	void mtrain_base_map(address_map &map) ATTR_COLD;
-	void mtrain_map(address_map &map) ATTR_COLD;
-	void tbonusal_map(address_map &map) ATTR_COLD;
-	void ramdac_map(address_map &map) ATTR_COLD;
-	void saklove_io(address_map &map) ATTR_COLD;
-	void saklove_map(address_map &map) ATTR_COLD;
-	void xplan_io(address_map &map) ATTR_COLD;
-	void xplan_map(address_map &map) ATTR_COLD;
+	required_device<okim6295_device> m_oki;
 
-	uint8_t m_dsw_mask;
-	uint8_t m_bishjan_sound;
-	uint8_t m_bishjan_input;
+private:
+	required_ioport_array<4> m_dsw;
 
-	optional_device<ss9904_device> m_sound;
-	optional_device<ticket_dispenser_device> m_ticket;
-	required_device<ds2430a_device> m_eeprom;
-	optional_ioport_array<5> m_keyb;
-	optional_ioport_array<4> m_dsw;
+	uint8_t m_dsw_mask = 0;
 };
 
-class strain_state : public subsino2_state
+
+class z180_state : public m6295_state
 {
 public:
-	using subsino2_state::subsino2_state;
+	using m6295_state::m6295_state;
+
+	void mtrain(machine_config &config) ATTR_COLD;
+	void tbonusal(machine_config &config) ATTR_COLD;
+
+private:
+	void output0_w(uint8_t data);
+	void output1_w(uint8_t data);
+	void output2_w(uint8_t data);
+	void output3_w(uint8_t data);
+
+	void io_map(address_map &map) ATTR_COLD;
+	void mtrain_map(address_map &map) ATTR_COLD;
+	void tbonusal_map(address_map &map) ATTR_COLD;
+};
+
+class strain_state : public z180_state
+{
+public:
+	using z180_state::z180_state;
 
 	void strain(machine_config &config) ATTR_COLD;
 
@@ -218,10 +184,118 @@ private:
 	void strain_map(address_map &map) ATTR_COLD;
 };
 
-class subsino2_meter_state : public subsino2_state
+
+class am188_state : public m6295_state
 {
 public:
-	using subsino2_state::subsino2_state;
+	am188_state(const machine_config &mconfig, device_type type, const char *tag)
+		: m6295_state(mconfig, type, tag)
+		, m_ticket(*this, "ticket")
+	{ }
+
+	void expcard(machine_config &config) ATTR_COLD;
+	void jgaoshou(machine_config &config) ATTR_COLD;
+	void ptrain(machine_config &config) ATTR_COLD;
+	void saklove(machine_config &config) ATTR_COLD;
+	void xplan(machine_config &config) ATTR_COLD;
+	void xtrain(machine_config &config) ATTR_COLD;
+
+private:
+	uint8_t vblank_bit6_r();
+	void oki_bank_bit4_w(uint8_t data);
+	void ss9602_scrollctrl_w(uint8_t data);
+	void expcard_out_a_w(uint8_t data);
+	void expcard_out_b_w(uint8_t data);
+	void jgaoshou_out_a_w(uint8_t data);
+	void saklove_output0_w(uint8_t data);
+	void saklove_output1_w(uint8_t data);
+	void saklove_output2_w(uint8_t data);
+	void saklove_output3_w(uint8_t data);
+	void xplan_out_a_w(uint8_t data);
+	void xplan_out_b_w(uint8_t data);
+	void xplan_out_c_w(uint8_t data);
+	void xplan_out_d_w(uint8_t data);
+	void xtrain_out_a_w(uint8_t data);
+	void xtrain_out_b_w(uint8_t data);
+	void xtrain_out_c_w(uint8_t data);
+	void xtrain_out_d_w(uint8_t data);
+
+	void am188_base(machine_config &config) ATTR_COLD;
+
+	void saklove_io(address_map &map) ATTR_COLD;
+	void saklove_map(address_map &map) ATTR_COLD;
+	void xplan_io(address_map &map) ATTR_COLD;
+	void xplan_map(address_map &map) ATTR_COLD;
+
+	optional_device<ticket_dispenser_device> m_ticket;
+};
+
+
+class h8_state : public subsino2_state
+{
+public:
+	h8_state(const machine_config &mconfig, device_type type, const char *tag)
+		: subsino2_state(mconfig, type, tag)
+		, m_sound(*this, "ss9x04")
+	{ }
+
+	void humlan(machine_config &config) ATTR_COLD;
+	void new2001(machine_config &config) ATTR_COLD;
+	void queenbn(machine_config &config) ATTR_COLD;
+	void skillgam(machine_config &config) ATTR_COLD;
+	void trea2000(machine_config &config) ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+
+	void h8_base(machine_config &config) ATTR_COLD;
+
+	uint8_t m_sound_data = 0;
+
+private:
+	void sound_w(uint8_t data);
+	uint8_t serial_r();
+	uint8_t unknown_r();
+	uint8_t sound_ready_r();
+	void humlan_output0_w(uint8_t data);
+	void humlan_output1_w(uint8_t data);
+	void new2001_output0_w(uint8_t data);
+	void new2001_output1_w(uint8_t data);
+
+	void program_map(address_map &map) ATTR_COLD;
+
+	required_device<ss9904_device> m_sound;
+};
+
+class bishjan_state : public h8_state
+{
+public:
+	bishjan_state(const machine_config &mconfig, device_type type, const char *tag)
+		: h8_state(mconfig, type, tag)
+		, m_keyb(*this, "KEYB_%u", 0U)
+	{ }
+
+	void bishjan(machine_config &config) ATTR_COLD;
+	void xiaoao(machine_config &config) ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+
+private:
+	uint8_t xiaoao_serial_r();
+	void input_w(uint8_t data);
+	uint8_t input_r();
+	void outputs_w(uint8_t data);
+
+	required_ioport_array<5> m_keyb;
+
+	uint8_t m_input = 0;
+};
+
+class meter_state : public h8_state
+{
+public:
+	using h8_state::h8_state;
 
 	void wildeagl(machine_config &config) ATTR_COLD;
 
@@ -236,16 +310,32 @@ private:
 };
 
 
-
 /***************************************************************************
                                 Machine start
 ***************************************************************************/
 
-void subsino2_state::machine_start()
+void m6295_state::machine_start()
 {
 	save_item(NAME(m_dsw_mask));
-	save_item(NAME(m_bishjan_sound));
-	save_item(NAME(m_bishjan_input));
+}
+
+void h8_state::machine_start()
+{
+	save_item(NAME(m_sound_data));
+}
+
+void bishjan_state::machine_start()
+{
+	h8_state::machine_start();
+
+	save_item(NAME(m_input));
+}
+
+void meter_state::machine_start()
+{
+	h8_state::machine_start();
+
+	save_item(NAME(m_meters));
 }
 
 
@@ -253,12 +343,12 @@ void subsino2_state::machine_start()
                                 Input / Output
 ***************************************************************************/
 
-void subsino2_state::dsw_mask_w(uint8_t data)
+void m6295_state::dsw_mask_w(uint8_t data)
 {
 	m_dsw_mask = data;
 }
 
-uint8_t subsino2_state::dsw_r()
+uint8_t m6295_state::dsw_r()
 {
 	return  ( (m_dsw[0]->read() & m_dsw_mask) ? 0x01 : 0 ) |
 			( (m_dsw[1]->read() & m_dsw_mask) ? 0x02 : 0 ) |
@@ -267,25 +357,34 @@ uint8_t subsino2_state::dsw_r()
 }
 
 
-uint8_t subsino2_state::vblank_bit2_r()
+uint8_t m6295_state::vblank_bit2_r()
 {
 	return m_screen->vblank() ? 0x04 : 0x00;
 }
-uint8_t subsino2_state::vblank_bit6_r()
+uint8_t am188_state::vblank_bit6_r()
 {
 	return m_screen->vblank() ? 0x40 : 0x00;
 }
 
-void subsino2_state::oki_bank_bit0_w(uint8_t data)
+void m6295_state::oki_bank_bit0_w(uint8_t data)
 {
 	// it writes 0x32 or 0x33
 	m_oki->set_rom_bank(data & 1);
 }
 
-void subsino2_state::oki_bank_bit4_w(uint8_t data)
+void am188_state::oki_bank_bit4_w(uint8_t data)
 {
 	// it writes 0x23 or 0x33
 	m_oki->set_rom_bank((data >> 4) & 1);
+}
+
+void m6295_state::ss9602_tilesize_w(uint8_t data)
+{
+	// boards with an SS9602: 8x32 tiles in layer 0 (bit 0) and layer 1 (bit 1)
+	if (data & 0xfc)
+		logerror("%s: warning, unknown tilesize = %02x\n", machine().describe_context(), data);
+
+	m_ss9601->tile_size_w((BIT(data, 0) ? 0x40 : 0x00) | (BIT(data, 1) ? 0x04 : 0x00));
 }
 
 
@@ -293,11 +392,16 @@ void subsino2_state::oki_bank_bit4_w(uint8_t data)
                                 Memory Maps
 ***************************************************************************/
 
+void subsino2_state::ramdac_map(address_map &map)
+{
+	map(0x000, 0x3ff).rw("ramdac", FUNC(ramdac_device::ramdac_pal_r), FUNC(ramdac_device::ramdac_rgb666_w));
+}
+
 /***************************************************************************
-                                Bishou Jan
+                               H8/3044 boards
 ***************************************************************************/
 
-void subsino2_state::bishjan_sound_w(uint8_t data)
+void h8_state::sound_w(uint8_t data)
 {
 	/*
 	    sound writes in service mode:
@@ -314,59 +418,33 @@ void subsino2_state::bishjan_sound_w(uint8_t data)
 		m_eeprom->data_w(0);
 		break;
 	}
-	m_bishjan_sound = data;
+	m_sound_data = data;
 
 	m_sound->write(data);
 }
 
-uint8_t subsino2_state::bishjan_serial_r()
+uint8_t h8_state::serial_r()
 {
 	return
 		(m_eeprom->data_r() ? 0x80 : 0) |             // bit 7 - serial communication
 		(machine().rand() & 0x18) |
-		((m_bishjan_sound == 0x12) ? 0x40:0x00);     // bit 6 - sound communication
+		((m_sound_data == 0x12) ? 0x40:0x00);        // bit 6 - sound communication
 }
 
-uint8_t subsino2_state::xiaoao_serial_r()
-{
-	return
-		(m_eeprom->data_r() ? 0x80 : 0) |             // bit 7 - serial communication
-		(machine().rand() & 0x18) |
-		((m_bishjan_sound == 0x11) ? 0x40:0x00);     // bit 6 - sound communication
-}
-
-uint8_t subsino2_state::bishjan_unknown_r()
+uint8_t h8_state::unknown_r()
 {
 	// bits 5-6: sound chip handshake, the game waits for them to go low before sending the next command byte
 	// bits 3-4: unknown, must not be both low
 	return m_sound->busy_r() ? 0x78 : 0x18;
 }
 
-void subsino2_state::bishjan_input_w(uint8_t data)
+uint8_t h8_state::sound_ready_r()
 {
-	m_bishjan_input = data;
+	// bit 6: sound chip handshake, the game waits for it to go low before sending the next command byte
+	return 0x20 | (m_sound->busy_r() ? 0x40 : 0x00);
 }
 
-uint8_t subsino2_state::bishjan_input_r()
-{
-	uint8_t res = 0xff;
-
-	for (int i = 0; i < 5; i++)
-		if (m_bishjan_input & (1 << i))
-			res = m_keyb[i]->read();
-
-	return res;
-}
-
-void subsino2_state::bishjan_outputs_w(uint8_t data)
-{
-	// coin out         BIT(data, 0)
-	m_hopper->motor_w(BIT(data, 1));   // hopper
-	machine().bookkeeping().coin_counter_w(0, BIT(data, 4));
-}
-
-
-void subsino2_state::bishjan_map(address_map &map)
+void h8_state::program_map(address_map &map)
 {
 	map.global_mask(0xffffff);
 
@@ -382,7 +460,7 @@ void subsino2_state::bishjan_map(address_map &map)
 	// write both
 	map(0x430000, 0x437fff).w(m_ss9601, FUNC(ss9601_device::vram_latch_w));
 
-	map(0x600000, 0x600000).r(m_sound, FUNC(ss9904_device::read)).w(FUNC(subsino2_state::bishjan_sound_w));
+	map(0x600000, 0x600000).r(m_sound, FUNC(ss9904_device::read)).w(FUNC(h8_state::sound_w));
 	map(0x600020, 0x600020).w(m_ss9601, FUNC(ss9601_device::latch2_w));
 	map(0x600040, 0x600040).w(m_ss9601, FUNC(ss9601_device::scroll_control_w));
 	map(0x600060, 0x600060).w("ramdac", FUNC(ramdac_device::index_w));
@@ -396,22 +474,46 @@ void subsino2_state::bishjan_map(address_map &map)
 	map(0xc00000, 0xc0001f).rw("io", FUNC(ss9802_device::read), FUNC(ss9802_device::write));
 }
 
-void subsino2_state::ramdac_map(address_map &map)
+/***************************************************************************
+                                Bishou Jan
+***************************************************************************/
+
+uint8_t bishjan_state::xiaoao_serial_r()
 {
-	map(0x000, 0x3ff).rw("ramdac", FUNC(ramdac_device::ramdac_pal_r), FUNC(ramdac_device::ramdac_rgb666_w));
+	return
+		(m_eeprom->data_r() ? 0x80 : 0) |             // bit 7 - serial communication
+		(machine().rand() & 0x18) |
+		((m_sound_data == 0x11) ? 0x40:0x00);        // bit 6 - sound communication
+}
+
+void bishjan_state::input_w(uint8_t data)
+{
+	m_input = data;
+}
+
+uint8_t bishjan_state::input_r()
+{
+	uint8_t res = 0xff;
+
+	for (int i = 0; i < 5; i++)
+		if (m_input & (1 << i))
+			res = m_keyb[i]->read();
+
+	return res;
+}
+
+void bishjan_state::outputs_w(uint8_t data)
+{
+	// coin out         BIT(data, 0)
+	m_hopper->motor_w(BIT(data, 1));   // hopper
+	machine().bookkeeping().coin_counter_w(0, BIT(data, 4));
 }
 
 /***************************************************************************
                                   New 2001
 ***************************************************************************/
 
-uint8_t subsino2_state::new2001_sound_ready_r()
-{
-	// bit 6: sound chip handshake, the game waits for it to go low before sending the next command byte
-	return 0x20 | (m_sound->busy_r() ? 0x40 : 0x00);
-}
-
-void subsino2_state::new2001_output0_w(uint8_t data)
+void h8_state::new2001_output0_w(uint8_t data)
 {
 	m_leds[0] = BIT(data, 6); // record?
 	m_leds[1] = BIT(data, 5); // shoot now
@@ -419,7 +521,7 @@ void subsino2_state::new2001_output0_w(uint8_t data)
 	m_leds[3] = BIT(data, 3); // black/red
 }
 
-void subsino2_state::new2001_output1_w(uint8_t data)
+void h8_state::new2001_output1_w(uint8_t data)
 {
 	m_leds[4] = BIT(data, 7); // start
 	m_leds[5] = BIT(data, 6); // take
@@ -434,7 +536,7 @@ void subsino2_state::new2001_output1_w(uint8_t data)
                              Humlan's Lyckohjul
 ***************************************************************************/
 
-void subsino2_state::humlan_output0_w(uint8_t data)
+void h8_state::humlan_output0_w(uint8_t data)
 {
 	m_leds[5] = BIT(data, 5); // big or small
 	m_leds[4] = BIT(data, 2); // double
@@ -442,7 +544,7 @@ void subsino2_state::humlan_output0_w(uint8_t data)
 	m_leds[2] = BIT(data, 0); // bet
 }
 
-void subsino2_state::humlan_output1_w(uint8_t data)
+void h8_state::humlan_output1_w(uint8_t data)
 {
 	m_leds[1] = BIT(data, 7); // take
 	m_leds[0] = BIT(data, 6); // start
@@ -450,21 +552,14 @@ void subsino2_state::humlan_output1_w(uint8_t data)
 	machine().bookkeeping().coin_counter_w(0, data & 0x02); // coin in
 }
 
-void subsino2_meter_state::machine_start()
+void meter_state::machine_reset()
 {
-	subsino2_state::machine_start();
-
-	save_item(NAME(m_meters));
-}
-
-void subsino2_meter_state::machine_reset()
-{
-	subsino2_state::machine_reset();
+	h8_state::machine_reset();
 
 	m_meters = 0;
 }
 
-void subsino2_meter_state::output1_w(uint8_t data)
+void meter_state::output1_w(uint8_t data)
 {
 	m_leds[1] = BIT(data, 7); // take
 	m_leds[0] = BIT(data, 6); // start
@@ -485,7 +580,7 @@ void subsino2_meter_state::output1_w(uint8_t data)
                        Express Card / Top Card
 ***************************************************************************/
 
-void subsino2_state::expcard_out_b_w(uint8_t data)
+void am188_state::expcard_out_b_w(uint8_t data)
 {
 	m_leds[1] = BIT(data, 2);   // hold 4 / small & hold 5 / big ?
 	m_leds[2] = BIT(data, 3);   // hold 1 / bet
@@ -493,7 +588,7 @@ void subsino2_state::expcard_out_b_w(uint8_t data)
 	m_leds[4] = BIT(data, 5);   // hold 3 / double up ?
 }
 
-void subsino2_state::expcard_out_a_w(uint8_t data)
+void am188_state::expcard_out_a_w(uint8_t data)
 {
 	machine().bookkeeping().coin_counter_w(0,    data & 0x01 );  // coin in
 	machine().bookkeeping().coin_counter_w(1,    data & 0x02 );  // key in
@@ -502,7 +597,7 @@ void subsino2_state::expcard_out_a_w(uint8_t data)
 }
 
 // OUT B, C, D are also shown in service mode, but ports are not enabled for output
-void subsino2_state::jgaoshou_out_a_w(uint8_t data)
+void am188_state::jgaoshou_out_a_w(uint8_t data)
 {
 	m_leds[0] = BIT(data, 3);
 	m_leds[1] = BIT(data, 1);
@@ -518,7 +613,7 @@ void subsino2_state::jgaoshou_out_a_w(uint8_t data)
                                 Magic Train
 ***************************************************************************/
 
-void subsino2_state::mtrain_output0_w(uint8_t data)
+void z180_state::output0_w(uint8_t data)
 {
 	machine().bookkeeping().coin_counter_w(0,    data & 0x01 );  // key in
 	machine().bookkeeping().coin_counter_w(1,    data & 0x02 );  // coin in
@@ -526,7 +621,7 @@ void subsino2_state::mtrain_output0_w(uint8_t data)
 //  machine().bookkeeping().coin_counter_w(3,   data & 0x20 );  // hopper motor
 }
 
-void subsino2_state::mtrain_output1_w(uint8_t data)
+void z180_state::output1_w(uint8_t data)
 {
 	m_leds[0] = BIT(data, 0);   // stop reel?
 	m_leds[1] = BIT(data, 1);   // stop reel? (double or take)
@@ -535,32 +630,16 @@ void subsino2_state::mtrain_output1_w(uint8_t data)
 	m_leds[4] = BIT(data, 5);   // stop reel? (double or take)
 }
 
-void subsino2_state::mtrain_output2_w(uint8_t data)
+void z180_state::output2_w(uint8_t data)
 {
 }
 
-void subsino2_state::mtrain_output3_w(uint8_t data)
+void z180_state::output3_w(uint8_t data)
 {
 	m_eeprom->data_w(!BIT(data, 6));
 }
 
-void subsino2_state::ss9602_scrollctrl_w(uint8_t data)
-{
-	// boards with an SS9602: the high nibble seems unused. The games leave it at 0, and ntrecity writes 0x0d and 0x0f
-	// without clearing the layer 1 line scroll table first
-	m_ss9601->scroll_control_w(data | 0xf0);
-}
-
-void subsino2_state::ss9602_tilesize_w(uint8_t data)
-{
-	// boards with an SS9602: 8x32 tiles in layer 0 (bit 0) and layer 1 (bit 1)
-	if (data & 0xfc)
-		logerror("%s: warning, unknown tilesize = %02x\n", machine().describe_context(), data);
-
-	m_ss9601->tile_size_w((BIT(data, 0) ? 0x40 : 0x00) | (BIT(data, 1) ? 0x04 : 0x00));
-}
-
-void subsino2_state::mtrain_base_map(address_map &map)
+void z180_state::mtrain_map(address_map &map)
 {
 	map(0x06000, 0x0d7ff).ram();
 	map(0x0d800, 0x0dfff).ram().share("nvram");   // battery
@@ -574,20 +653,15 @@ void subsino2_state::mtrain_base_map(address_map &map)
 	map(0x0f160, 0x0f160).w("ramdac", FUNC(ramdac_device::index_w));
 	map(0x0f161, 0x0f161).w("ramdac", FUNC(ramdac_device::pal_w));
 	map(0x0f162, 0x0f162).w("ramdac", FUNC(ramdac_device::mask_w));
-	map(0x0f168, 0x0f168).w(FUNC(subsino2_state::ss9602_tilesize_w));
+	map(0x0f164, 0x0f164).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write));
+	map(0x0f168, 0x0f168).w(FUNC(z180_state::ss9602_tilesize_w));
 
 	map(0x10000, 0x1ffff).rom().region("program", 0);
 }
 
-void subsino2_state::mtrain_map(address_map &map)
+void z180_state::tbonusal_map(address_map &map)
 {
-	mtrain_base_map(map);
-	map(0x0f164, 0x0f164).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write));
-}
-
-void subsino2_state::tbonusal_map(address_map &map)
-{
-	mtrain_base_map(map);
+	mtrain_map(map);
 	map(0x0f166, 0x0f167).w("ymsnd", FUNC(ym3812_device::write));
 }
 
@@ -612,7 +686,7 @@ void strain_state::strain_map(address_map &map) // until internal ROM is dumped
 	map(0x10000, 0x180ff).rom().region("program", 0);
 }
 
-void subsino2_state::mtrain_io(address_map &map)
+void z180_state::io_map(address_map &map)
 {
 	map(0x0000, 0x003f).ram(); // internal regs
 }
@@ -621,27 +695,34 @@ void subsino2_state::mtrain_io(address_map &map)
                           Sakura Love - Ying Hua Lian
 ***************************************************************************/
 
-void subsino2_state::saklove_output0_w(uint8_t data)
+void am188_state::saklove_output0_w(uint8_t data)
 {
 	machine().bookkeeping().coin_counter_w(0,    data & 0x01 );  // coin in
 	machine().bookkeeping().coin_counter_w(1,    data & 0x02 );  // key in
 }
 
-void subsino2_state::saklove_output1_w(uint8_t data)
+void am188_state::saklove_output1_w(uint8_t data)
 {
 }
 
-void subsino2_state::saklove_output2_w(uint8_t data)
+void am188_state::saklove_output2_w(uint8_t data)
 {
 }
 
-void subsino2_state::saklove_output3_w(uint8_t data)
+void am188_state::saklove_output3_w(uint8_t data)
 {
 	// 1, 2, 4
 	m_eeprom->data_w(!BIT(data, 6));
 }
 
-void subsino2_state::saklove_map(address_map &map)
+void am188_state::ss9602_scrollctrl_w(uint8_t data)
+{
+	// boards with an SS9602: the high nibble seems unused. The games leave it at 0, and ntrecity writes 0x0d and 0x0f
+	// without clearing the layer 1 line scroll table first
+	m_ss9601->scroll_control_w(data | 0xf0);
+}
+
+void am188_state::saklove_map(address_map &map)
 {
 	map(0x00000, 0x07fff).ram().share("nvram"); // battery
 
@@ -655,9 +736,9 @@ void subsino2_state::saklove_map(address_map &map)
 	map(0xe0000, 0xfffff).rom().region("maincpu", 0);
 }
 
-void subsino2_state::saklove_io(address_map &map)
+void am188_state::saklove_io(address_map &map)
 {
-	map(0x0000, 0x0000).w(FUNC(subsino2_state::ss9602_scrollctrl_w));
+	map(0x0000, 0x0000).w(FUNC(am188_state::ss9602_scrollctrl_w));
 
 	map(0x0020, 0x0020).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 	map(0x0040, 0x0041).w("ymsnd", FUNC(ym3812_device::write));
@@ -666,7 +747,7 @@ void subsino2_state::saklove_io(address_map &map)
 	map(0x0061, 0x0061).w("ramdac", FUNC(ramdac_device::pal_w));
 	map(0x0062, 0x0062).w("ramdac", FUNC(ramdac_device::mask_w));
 
-	map(0x0080, 0x0080).w(FUNC(subsino2_state::ss9602_tilesize_w));
+	map(0x0080, 0x0080).w(FUNC(am188_state::ss9602_tilesize_w));
 	map(0x00a0, 0x00a0).w(m_ss9601, FUNC(ss9601_device::latch_w));
 
 	map(0x0200, 0x023f).w(m_ss9601, FUNC(ss9601_device::regs_w));
@@ -678,17 +759,17 @@ void subsino2_state::saklove_io(address_map &map)
                                 X-Plan
 ***************************************************************************/
 
-void subsino2_state::xplan_out_d_w(uint8_t data)
+void am188_state::xplan_out_d_w(uint8_t data)
 {
 	m_eeprom->data_w(!BIT(data, 6));
 }
 
-void subsino2_state::xplan_out_c_w(uint8_t data)
+void am188_state::xplan_out_c_w(uint8_t data)
 {
 	m_leds[0] = BIT(data, 1);   // raise
 }
 
-void subsino2_state::xplan_out_b_w(uint8_t data)
+void am188_state::xplan_out_b_w(uint8_t data)
 {
 	m_leds[1] = BIT(data, 2);   // hold 1 / big ?
 	m_leds[2] = BIT(data, 3);   // hold 5 / bet
@@ -697,7 +778,7 @@ void subsino2_state::xplan_out_b_w(uint8_t data)
 	m_leds[5] = BIT(data, 6);   // hold 3 / small ?
 }
 
-void subsino2_state::xplan_out_a_w(uint8_t data)
+void am188_state::xplan_out_a_w(uint8_t data)
 {
 	machine().bookkeeping().coin_counter_w(0,    data & 0x01 );
 	machine().bookkeeping().coin_counter_w(1,    data & 0x02 );
@@ -705,7 +786,7 @@ void subsino2_state::xplan_out_a_w(uint8_t data)
 	m_leds[6] = BIT(data, 4);   // start / take
 }
 
-void subsino2_state::xplan_map(address_map &map)
+void am188_state::xplan_map(address_map &map)
 {
 	map(0x00000, 0x07fff).ram().share("nvram"); // battery
 
@@ -719,7 +800,7 @@ void subsino2_state::xplan_map(address_map &map)
 	map(0xc0000, 0xfffff).rom().region("maincpu", 0);
 }
 
-void subsino2_state::xplan_io(address_map &map)
+void am188_state::xplan_io(address_map &map)
 {
 	map(0x0000, 0x0000).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write));
 
@@ -743,13 +824,13 @@ void subsino2_state::xplan_io(address_map &map)
                                 X-Train
 ***************************************************************************/
 
-void subsino2_state::xtrain_out_d_w(uint8_t data)
+void am188_state::xtrain_out_d_w(uint8_t data)
 {
 	m_hopper->motor_w(BIT(data, 2));
 	m_eeprom->data_w(!BIT(data, 6));
 }
 
-void subsino2_state::xtrain_out_c_w(uint8_t data)
+void am188_state::xtrain_out_c_w(uint8_t data)
 {
 	if (m_ticket.found())
 		m_ticket->motor_w(BIT(data, 0));
@@ -758,7 +839,7 @@ void subsino2_state::xtrain_out_c_w(uint8_t data)
 	m_leds[1] = BIT(data, 2);   // half double
 }
 
-void subsino2_state::xtrain_out_b_w(uint8_t data)
+void am188_state::xtrain_out_b_w(uint8_t data)
 {
 	m_leds[2] = BIT(data, 1);   // hold 3 / small
 	m_leds[3] = BIT(data, 2);   // hold 2 / big
@@ -767,7 +848,7 @@ void subsino2_state::xtrain_out_b_w(uint8_t data)
 	m_leds[6] = BIT(data, 5);   // double up
 }
 
-void subsino2_state::xtrain_out_a_w(uint8_t data)
+void am188_state::xtrain_out_a_w(uint8_t data)
 {
 	machine().bookkeeping().coin_counter_w(0, BIT(data, 0)); // coin in
 	machine().bookkeeping().coin_counter_w(1, BIT(data, 1)); // key in
@@ -2218,39 +2299,17 @@ INPUT_PORTS_END
                                 Machine Drivers
 ***************************************************************************/
 
-/***************************************************************************
-                                Bishou Jan
-***************************************************************************/
-
-void subsino2_state::bishjan(machine_config &config)
+void subsino2_state::base(machine_config &config)
 {
-	H83044(config, m_maincpu, XTAL(44'100'000) / 3);
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino2_state::bishjan_map);
-
 	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
 
-	ss9802_device &io(SS9802(config, "io"));
-	io.in_port_callback<1>().set_ioport("DSW");   // SW1
-	io.out_port_callback<2>().set(FUNC(subsino2_state::bishjan_input_w));
-	io.in_port_callback<3>().set_ioport("JOY");   // IN C
-	io.in_port_callback<4>().set(FUNC(subsino2_state::bishjan_input_r));  // IN B
-	io.in_port_callback<5>().set_ioport("SYSTEM");  // IN A
-	io.in_port_callback<6>().set(FUNC(subsino2_state::bishjan_serial_r));  // IN D
-	io.in_port_callback<7>().set(FUNC(subsino2_state::bishjan_unknown_r));
-	io.in_port_callback<9>().set_ioport("RESET");
-	io.out_port_callback<9>().set(FUNC(subsino2_state::bishjan_outputs_w));
-
-	TICKET_DISPENSER(config, m_hopper, attotime::from_msec(200));
-
-	DS2430A(config, m_eeprom).set_timing_scale(0.24);
+	DS2430A(config, m_eeprom);
 
 	// video hardware
 	// screen parameters in this driver are derived from the values written to the CRTC registers (0x00-0x0f)
 	SCREEN(config, m_screen);
-	m_screen->set_raw(XTAL(44'100'000) / 4, 701, 0, 512, 264, 0, 240);
 	m_screen->set_screen_update(m_ss9601, FUNC(ss9601_device::screen_update));
 	m_screen->set_palette("palette");
-	m_screen->screen_vblank().set_inputline(m_maincpu, 0); // edge-triggered interrupt
 
 	SS9601(config, m_ss9601, 0);
 
@@ -2262,36 +2321,76 @@ void subsino2_state::bishjan(machine_config &config)
 
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
+}
 
+/***************************************************************************
+                               H8/3044 boards
+***************************************************************************/
+
+void h8_state::h8_base(machine_config &config)
+{
+	H83044(config, m_maincpu, XTAL(44'100'000) / 3);
+	m_maincpu->set_addrmap(AS_PROGRAM, &h8_state::program_map);
+
+	base(config);
+
+	ss9802_device &io(SS9802(config, "io"));
+	io.in_port_callback<1>().set_ioport("DSW");   // SW1
+	io.in_port_callback<6>().set(FUNC(h8_state::serial_r));  // IN D
+	io.in_port_callback<7>().set(FUNC(h8_state::unknown_r));
+
+	TICKET_DISPENSER(config, m_hopper, attotime::from_msec(200));
+
+	m_eeprom->set_timing_scale(0.24);
+
+	// video hardware
+	m_screen->screen_vblank().set_inputline(m_maincpu, 0); // edge-triggered interrupt
+
+	// sound hardware
 	SS9904(config, m_sound, XTAL(44'100'000));
 	m_sound->add_route(ALL_OUTPUTS, "mono", 1.0);
 }
 
-void subsino2_state::xiaoao(machine_config &config)
+void bishjan_state::bishjan(machine_config &config)
 {
-	bishjan(config);
+	h8_base(config);
 
 	ss9802_device &io(*subdevice<ss9802_device>("io"));
-	io.in_port_callback<6>().set(FUNC(subsino2_state::xiaoao_serial_r));
+	io.out_port_callback<2>().set(FUNC(bishjan_state::input_w));
+	io.in_port_callback<3>().set_ioport("JOY");   // IN C
+	io.in_port_callback<4>().set(FUNC(bishjan_state::input_r));  // IN B
+	io.in_port_callback<5>().set_ioport("SYSTEM");  // IN A
+	io.in_port_callback<9>().set_ioport("RESET");
+	io.out_port_callback<9>().set(FUNC(bishjan_state::outputs_w));
+
+	m_screen->set_raw(XTAL(44'100'000) / 4, 701, 0, 512, 264, 0, 240);
 }
 
-void subsino2_state::new2001(machine_config &config)
+void bishjan_state::xiaoao(machine_config &config)
 {
 	bishjan(config);
 
 	ss9802_device &io(*subdevice<ss9802_device>("io"));
-	io.in_port_callback<0>().set(FUNC(subsino2_state::new2001_sound_ready_r));
+	io.in_port_callback<6>().set(FUNC(bishjan_state::xiaoao_serial_r));
+}
+
+void h8_state::new2001(machine_config &config)
+{
+	h8_base(config);
+
+	ss9802_device &io(*subdevice<ss9802_device>("io"));
+	io.in_port_callback<0>().set(FUNC(h8_state::sound_ready_r));
 	io.in_port_callback<3>().set_ioport("IN-C");
 	io.in_port_callback<4>().set_ioport("IN-B");
 	io.in_port_callback<5>().set_ioport("IN-A");
-	io.out_port_callback<8>().set(FUNC(subsino2_state::new2001_output0_w));
-	io.out_port_callback<9>().set(FUNC(subsino2_state::new2001_output1_w));
+	io.out_port_callback<8>().set(FUNC(h8_state::new2001_output0_w));
+	io.out_port_callback<9>().set(FUNC(h8_state::new2001_output1_w));
 	io.in_port_callback<9>().set_constant(0);
 
 	m_screen->set_raw(XTAL(44'100'000) / 3, 933, 0, 640, 264, 0, 240);
 }
 
-void subsino2_state::trea2000(machine_config &config)
+void h8_state::trea2000(machine_config &config)
 {
 	new2001(config);
 
@@ -2300,20 +2399,15 @@ void subsino2_state::trea2000(machine_config &config)
 	m_screen->set_raw(XTAL(48'000'000) / 4, 774, 0, 512, 264, 0, 240);
 }
 
-void subsino2_state::humlan(machine_config &config)
+void h8_state::humlan(machine_config &config)
 {
-	bishjan(config);
-	H83044(config.replace(), m_maincpu, XTAL(48'000'000) / 3);
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino2_state::bishjan_map);
+	new2001(config);
+
+	m_maincpu->set_clock(XTAL(48'000'000) / 3);
 
 	ss9802_device &io(*subdevice<ss9802_device>("io"));
-	io.in_port_callback<0>().set(FUNC(subsino2_state::new2001_sound_ready_r));
-	io.in_port_callback<3>().set_ioport("IN-C");
-	io.in_port_callback<4>().set_ioport("IN-B");
-	io.in_port_callback<5>().set_ioport("IN-A");
-	io.out_port_callback<8>().set(FUNC(subsino2_state::humlan_output0_w));
-	io.out_port_callback<9>().set(FUNC(subsino2_state::humlan_output1_w));
-	io.in_port_callback<9>().set_constant(0);
+	io.out_port_callback<8>().set(FUNC(h8_state::humlan_output0_w));
+	io.out_port_callback<9>().set(FUNC(h8_state::humlan_output1_w));
 
 	m_eeprom->set_timing_scale(0.32);
 
@@ -2325,7 +2419,7 @@ void subsino2_state::humlan(machine_config &config)
 	m_sound->add_route(ALL_OUTPUTS, "mono", 1.0);
 }
 
-void subsino2_state::queenbn(machine_config &config)
+void h8_state::queenbn(machine_config &config)
 {
 	humlan(config);
 
@@ -2334,7 +2428,7 @@ void subsino2_state::queenbn(machine_config &config)
 	m_screen->set_raw(48.94_MHz_XTAL / 4, 774, 0, 512, 264, 0, 240);
 }
 
-void subsino2_state::skillgam(machine_config &config)
+void h8_state::skillgam(machine_config &config)
 {
 	humlan(config);
 
@@ -2345,61 +2439,46 @@ void subsino2_state::skillgam(machine_config &config)
 	m_screen->set_raw(XTAL(44'100'000) / 3, 933, 0, 640, 264, 0, 240);
 }
 
-void subsino2_meter_state::wildeagl(machine_config &config)
+void meter_state::wildeagl(machine_config &config)
 {
 	skillgam(config);
 
 	ss9802_device &io(*subdevice<ss9802_device>("io"));
-	io.out_port_callback<9>().set(FUNC(subsino2_meter_state::output1_w));
+	io.out_port_callback<9>().set(FUNC(meter_state::output1_w));
 
 	// Both payout modes drive the same motor. Timing and physical meter response are unverified.
 	HOPPER(config.replace(), m_hopper, attotime::from_msec(100));
 }
 
 /***************************************************************************
-                                Magic Train
+                              HD647180X boards
 ***************************************************************************/
 
-void subsino2_state::mtrain(machine_config &config)
+void z180_state::mtrain(machine_config &config)
 {
 	HD647180X(config, m_maincpu, XTAL(12'000'000));   /* Unknown clock */
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino2_state::mtrain_map);
-	m_maincpu->set_addrmap(AS_IO, &subsino2_state::mtrain_io);
+	m_maincpu->set_addrmap(AS_PROGRAM, &z180_state::mtrain_map);
+	m_maincpu->set_addrmap(AS_IO, &z180_state::io_map);
+
+	base(config);
 
 	ss9602_device &io(SS9602(config, "io"));
-	io.out_port_callback<0>().set(FUNC(subsino2_state::mtrain_output0_w));
-	io.out_port_callback<1>().set(FUNC(subsino2_state::mtrain_output1_w));
-	io.out_port_callback<2>().set(FUNC(subsino2_state::mtrain_output2_w));
-	io.out_port_callback<3>().set(FUNC(subsino2_state::mtrain_output3_w));
+	io.out_port_callback<0>().set(FUNC(z180_state::output0_w));
+	io.out_port_callback<1>().set(FUNC(z180_state::output1_w));
+	io.out_port_callback<2>().set(FUNC(z180_state::output2_w));
+	io.out_port_callback<3>().set(FUNC(z180_state::output3_w));
 	io.in_port_callback<3>().set_ioport("IN-D"); // (not shown in system test) 0x40 serial out, 0x80 serial in
 	io.in_port_callback<4>().set_ioport("IN-A"); // A
 	io.in_port_callback<5>().set_ioport("IN-B"); // B
 	io.in_port_callback<6>().set_ioport("IN-C"); // C
-	io.in_port_callback<7>().set(FUNC(subsino2_state::dsw_r));
-	io.out_port_callback<8>().set(FUNC(subsino2_state::dsw_mask_w));
-	io.in_port_callback<9>().set(FUNC(subsino2_state::vblank_bit2_r));
-	io.out_port_callback<9>().set(FUNC(subsino2_state::oki_bank_bit0_w));
+	io.in_port_callback<7>().set(FUNC(z180_state::dsw_r));
+	io.out_port_callback<8>().set(FUNC(z180_state::dsw_mask_w));
+	io.in_port_callback<9>().set(FUNC(z180_state::vblank_bit2_r));
+	io.out_port_callback<9>().set(FUNC(z180_state::oki_bank_bit0_w));
 
-	DS2430A(config, m_eeprom).set_timing_scale(0.73);
+	m_eeprom->set_timing_scale(0.73);
 
-	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
-
-	// video hardware
-	SCREEN(config, m_screen);
 	m_screen->set_raw(XTAL(12'000'000), 774, 0, 512, 264, 0, 224); // game reads vblank state
-	m_screen->set_screen_update(m_ss9601, FUNC(ss9601_device::screen_update));
-	m_screen->set_palette("palette");
-
-	SS9601(config, m_ss9601, 0);
-
-	GFXDECODE(config, "gfxdecode", "palette", gfx_ss9601);
-	PALETTE(config, "palette").set_entries(256);
-
-	ramdac_device &ramdac(RAMDAC(config, "ramdac", "palette")); // HMC HM86171 VGA 256 colour RAMDAC
-	ramdac.set_addrmap(0, &subsino2_state::ramdac_map);
-
-	// sound hardware
-	SPEAKER(config, "mono").front_center();
 
 	OKIM6295(config, m_oki, XTAL(8'467'200) / 8, okim6295_device::PIN7_HIGH);    // probably
 	m_oki->add_route(ALL_OUTPUTS, "mono", 1.0);
@@ -2407,7 +2486,7 @@ void subsino2_state::mtrain(machine_config &config)
 
 void strain_state::machine_reset()
 {
-	subsino2_state::machine_reset();
+	z180_state::machine_reset();
 
 	// HACK: until the Z180 internal ROM is dumped. It should set up the layer 1 coordinate table, so disable it for now
 	m_ss9601->scroll_control_w(0x01);
@@ -2423,151 +2502,121 @@ void strain_state::strain(machine_config &config)
 	m_screen->set_raw(XTAL(12'000'000), 774, 0, 512, 264, 0, 240);
 }
 
-void subsino2_state::tbonusal(machine_config &config)
+void z180_state::tbonusal(machine_config &config)
 {
 	mtrain(config);
-	config.device_remove("oki");
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino2_state::tbonusal_map);
-	subdevice<ss9602_device>("io")->out_port_callback<9>().set_nop();
+
+	m_maincpu->set_addrmap(AS_PROGRAM, &z180_state::tbonusal_map);
+
+	// the program never accesses the Oki, and its sample ROM isn't populated
 
 	YM3812(config, "ymsnd", 3'000'000).add_route(ALL_OUTPUTS, "mono", 0.80); // ? chip and clock unknown
 }
 
 /***************************************************************************
-                          Sakura Love - Ying Hua Lian
+                              AM188-EM boards
 ***************************************************************************/
 
-void subsino2_state::saklove(machine_config &config)
+void am188_state::am188_base(machine_config &config)
 {
 	AM188EM(config, m_maincpu, XTAL(20'000'000));
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino2_state::saklove_map);
-	m_maincpu->set_addrmap(AS_IO, &subsino2_state::saklove_io);
 
-	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
+	base(config);
+
+	m_screen->set_raw(XTAL(12'000'000), 774, 0, 512, 264, 0, 240); // game reads vblank state
+
+	OKIM6295(config, m_oki, XTAL(8'467'200) / 8, okim6295_device::PIN7_HIGH);    // probably
+}
+
+void am188_state::saklove(machine_config &config)
+{
+	am188_base(config);
+
+	m_maincpu->set_addrmap(AS_PROGRAM, &am188_state::saklove_map);
+	m_maincpu->set_addrmap(AS_IO, &am188_state::saklove_io);
 
 	ss9602_device &io(SS9602(config, "io"));
-	io.out_port_callback<0>().set(FUNC(subsino2_state::saklove_output0_w));
-	io.out_port_callback<1>().set(FUNC(subsino2_state::saklove_output1_w));
-	io.out_port_callback<2>().set(FUNC(subsino2_state::saklove_output2_w));
-	io.out_port_callback<3>().set(FUNC(subsino2_state::saklove_output3_w));
+	io.out_port_callback<0>().set(FUNC(am188_state::saklove_output0_w));
+	io.out_port_callback<1>().set(FUNC(am188_state::saklove_output1_w));
+	io.out_port_callback<2>().set(FUNC(am188_state::saklove_output2_w));
+	io.out_port_callback<3>().set(FUNC(am188_state::saklove_output3_w));
 	io.in_port_callback<3>().set_ioport("IN-D"); // 0x40 serial out, 0x80 serial in
 	io.in_port_callback<4>().set_ioport("IN-A");
 	io.in_port_callback<5>().set_ioport("IN-B");
 	io.in_port_callback<6>().set_ioport("IN-C");
-	io.in_port_callback<7>().set(FUNC(subsino2_state::dsw_r));
-	io.out_port_callback<8>().set(FUNC(subsino2_state::dsw_mask_w));
-	io.in_port_callback<9>().set(FUNC(subsino2_state::vblank_bit2_r));
-	io.out_port_callback<9>().set(FUNC(subsino2_state::oki_bank_bit0_w));
-
-	DS2430A(config, m_eeprom);
-
-	// video hardware
-	SCREEN(config, m_screen);
-	m_screen->set_raw(XTAL(12'000'000), 774, 0, 512, 264, 0, 240); // game reads vblank state
-	m_screen->set_screen_update(m_ss9601, FUNC(ss9601_device::screen_update));
-	m_screen->set_palette("palette");
-
-	SS9601(config, m_ss9601, 0);
-
-	GFXDECODE(config, "gfxdecode", "palette", gfx_ss9601);
-	PALETTE(config, "palette").set_entries(256);
-
-	ramdac_device &ramdac(RAMDAC(config, "ramdac", "palette")); // HMC HM86171 VGA 256 colour RAMDAC
-	ramdac.set_addrmap(0, &subsino2_state::ramdac_map);
+	io.in_port_callback<7>().set(FUNC(am188_state::dsw_r));
+	io.out_port_callback<8>().set(FUNC(am188_state::dsw_mask_w));
+	io.in_port_callback<9>().set(FUNC(am188_state::vblank_bit2_r));
+	io.out_port_callback<9>().set(FUNC(am188_state::oki_bank_bit0_w));
 
 	// sound hardware
-	SPEAKER(config, "mono").front_center();
-
-	OKIM6295(config, m_oki, XTAL(8'467'200) / 8, okim6295_device::PIN7_HIGH).add_route(ALL_OUTPUTS, "mono", 0.80);
+	m_oki->add_route(ALL_OUTPUTS, "mono", 0.80);
 
 	YM3812(config, "ymsnd", XTAL(12'000'000) / 4).add_route(ALL_OUTPUTS, "mono", 0.80); // ? chip and clock unknown
 }
 
-/***************************************************************************
-                                X-Plan
-***************************************************************************/
-
-void subsino2_state::xplan(machine_config &config)
+void am188_state::xplan(machine_config &config)
 {
-	AM188EM(config, m_maincpu, XTAL(20'000'000));
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino2_state::xplan_map);
-	m_maincpu->set_addrmap(AS_IO, &subsino2_state::xplan_io);
+	am188_base(config);
 
-	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
+	m_maincpu->set_addrmap(AS_PROGRAM, &am188_state::xplan_map);
+	m_maincpu->set_addrmap(AS_IO, &am188_state::xplan_io);
 
 	ss9802_device &io(SS9802(config, "io"));
-	io.in_port_callback<0>().set(FUNC(subsino2_state::vblank_bit6_r));
-	io.out_port_callback<0>().set(FUNC(subsino2_state::oki_bank_bit4_w));
-	io.out_port_callback<1>().set(FUNC(subsino2_state::dsw_mask_w));
-	io.in_port_callback<2>().set(FUNC(subsino2_state::dsw_r));
+	io.in_port_callback<0>().set(FUNC(am188_state::vblank_bit6_r));
+	io.out_port_callback<0>().set(FUNC(am188_state::oki_bank_bit4_w));
+	io.out_port_callback<1>().set(FUNC(am188_state::dsw_mask_w));
+	io.in_port_callback<2>().set(FUNC(am188_state::dsw_r));
 	io.in_port_callback<3>().set_ioport("IN-C");
 	io.in_port_callback<4>().set_ioport("IN-B");
 	io.in_port_callback<5>().set_ioport("IN-A");
 	io.in_port_callback<6>().set_ioport("IN-D"); // 0x40 serial out, 0x80 serial in
-	io.out_port_callback<6>().set(FUNC(subsino2_state::xplan_out_d_w));
-	io.out_port_callback<7>().set(FUNC(subsino2_state::xplan_out_c_w));
-	io.out_port_callback<8>().set(FUNC(subsino2_state::xplan_out_b_w)); // B
-	io.out_port_callback<9>().set(FUNC(subsino2_state::xplan_out_a_w)); // A
+	io.out_port_callback<6>().set(FUNC(am188_state::xplan_out_d_w));
+	io.out_port_callback<7>().set(FUNC(am188_state::xplan_out_c_w));
+	io.out_port_callback<8>().set(FUNC(am188_state::xplan_out_b_w)); // B
+	io.out_port_callback<9>().set(FUNC(am188_state::xplan_out_a_w)); // A
 
-	DS2430A(config, m_eeprom);
-
-	// video hardware
-	SCREEN(config, m_screen);
-	m_screen->set_raw(XTAL(12'000'000), 774, 0, 512, 264, 0, 240); // game reads vblank state
-	m_screen->set_screen_update(m_ss9601, FUNC(ss9601_device::screen_update));
-	m_screen->set_palette("palette");
 	m_screen->screen_vblank().set("maincpu", FUNC(am188em_device::int0_w));
 
-	SS9601(config, m_ss9601, 0);
-
-	GFXDECODE(config, "gfxdecode", "palette", gfx_ss9601);
-	PALETTE(config, "palette").set_entries(256);
-
-	ramdac_device &ramdac(RAMDAC(config, "ramdac", "palette")); // HMC HM86171 VGA 256 colour RAMDAC
-	ramdac.set_addrmap(0, &subsino2_state::ramdac_map);
-
-	// sound hardware
-	SPEAKER(config, "mono").front_center();
-
-	OKIM6295(config, m_oki, XTAL(8'467'200) / 8, okim6295_device::PIN7_HIGH).add_route(ALL_OUTPUTS, "mono", 1.0);    // probably
+	m_oki->add_route(ALL_OUTPUTS, "mono", 1.0);
 }
 
-void subsino2_state::xtrain(machine_config &config)
+void am188_state::xtrain(machine_config &config)
 {
 	xplan(config);
 
 	ss9802_device &io(*subdevice<ss9802_device>("io"));
-	io.out_port_callback<6>().set(FUNC(subsino2_state::xtrain_out_d_w)); // D
-	io.out_port_callback<7>().set(FUNC(subsino2_state::xtrain_out_c_w)); // C
-	io.out_port_callback<8>().set(FUNC(subsino2_state::xtrain_out_b_w)); // B
-	io.out_port_callback<9>().set(FUNC(subsino2_state::xtrain_out_a_w)); // A
+	io.out_port_callback<6>().set(FUNC(am188_state::xtrain_out_d_w)); // D
+	io.out_port_callback<7>().set(FUNC(am188_state::xtrain_out_c_w)); // C
+	io.out_port_callback<8>().set(FUNC(am188_state::xtrain_out_b_w)); // B
+	io.out_port_callback<9>().set(FUNC(am188_state::xtrain_out_a_w)); // A
 
 	HOPPER(config, m_hopper, attotime::from_msec(200));
 }
 
-void subsino2_state::ptrain(machine_config &config)
+void am188_state::ptrain(machine_config &config)
 {
 	xtrain(config);
 
 	TICKET_DISPENSER(config, m_ticket, attotime::from_msec(200));
 }
 
-void subsino2_state::expcard(machine_config &config)
+void am188_state::expcard(machine_config &config)
 {
 	xplan(config);
 
 	ss9802_device &io(*subdevice<ss9802_device>("io"));
-	io.out_port_callback<8>().set(FUNC(subsino2_state::expcard_out_b_w)); // B
-	io.out_port_callback<9>().set(FUNC(subsino2_state::expcard_out_a_w)); // A
+	io.out_port_callback<8>().set(FUNC(am188_state::expcard_out_b_w)); // B
+	io.out_port_callback<9>().set(FUNC(am188_state::expcard_out_a_w)); // A
 }
 
-void subsino2_state::jgaoshou(machine_config &config)
+void am188_state::jgaoshou(machine_config &config)
 {
 	xplan(config);
 
 	ss9802_device &io(SS9802(config.replace(), "io"));
-	io.in_port_callback<0>().set(FUNC(subsino2_state::vblank_bit6_r));
-	io.out_port_callback<0>().set(FUNC(subsino2_state::oki_bank_bit4_w));
+	io.in_port_callback<0>().set(FUNC(am188_state::vblank_bit6_r));
+	io.out_port_callback<0>().set(FUNC(am188_state::oki_bank_bit4_w));
 	io.in_port_callback<1>().set_ioport("DSW4");
 	io.in_port_callback<3>().set_ioport("IN-C");
 	io.in_port_callback<4>().set_ioport("IN-B");
@@ -2576,7 +2625,7 @@ void subsino2_state::jgaoshou(machine_config &config)
 	io.in_port_callback<7>().set_ioport("DSW2");
 	io.in_port_callback<8>().set_ioport("DSW1");
 	io.in_port_callback<9>().set_ioport("IN-D");
-	io.out_port_callback<9>().set(FUNC(subsino2_state::jgaoshou_out_a_w));
+	io.out_port_callback<9>().set(FUNC(am188_state::jgaoshou_out_a_w));
 
 	TICKET_DISPENSER(config, m_ticket, attotime::from_msec(200));
 }
@@ -3951,75 +4000,75 @@ ROM_END
 } // anonymous namespace
 
 
-GAME( 1997, mtrain,      0,        mtrain,   mtrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Magic Train (Ver. 1.4)",                             0 )  // inside the program ROM says 1997, but on screen shows 1996
-GAME( 1996, mtraina,     mtrain,   mtrain,   mtrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Magic Train (Ver. 1.31)",                            0 )
+GAME( 1997, mtrain,      0,        mtrain,   mtrain,   z180_state,    empty_init,    ROT0, "Subsino",                          "Magic Train (Ver. 1.4)",                             0 )  // inside the program ROM says 1997, but on screen shows 1996
+GAME( 1996, mtraina,     mtrain,   mtrain,   mtrain,   z180_state,    empty_init,    ROT0, "Subsino",                          "Magic Train (Ver. 1.31)",                            0 )
 
-GAME( 1996, strain,      0,        strain,   strain,   strain_state,         init_strain,   ROT0, "Subsino",                          "Super Train (Ver. 1.9)",                             MACHINE_NOT_WORKING )
+GAME( 1996, strain,      0,        strain,   strain,   strain_state,  init_strain,   ROT0, "Subsino",                          "Super Train (Ver. 1.9)",                             MACHINE_NOT_WORKING )
 
-GAME( 1995, tbonusal,    0,        tbonusal, tbonusal, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure Bonus (American Alpha, Ver. 1.6)",          MACHINE_NOT_WORKING )
+GAME( 1995, tbonusal,    0,        tbonusal, tbonusal, z180_state,    empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure Bonus (American Alpha, Ver. 1.6)",          MACHINE_NOT_WORKING )
 
-GAME( 1996, wtrnymph,    0,        mtrain,   wtrnymph, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Water-Nymph (Ver. 1.4)",                             0 )
-GAME( 199?, blushark,    wtrnymph, mtrain,   wtrnymph, subsino2_state,       empty_init,    ROT0, "hack?",                            "Blue Shark (Subsino, Ver. 1.0)",                     MACHINE_NOT_WORKING )
+GAME( 1996, wtrnymph,    0,        mtrain,   wtrnymph, z180_state,    empty_init,    ROT0, "Subsino",                          "Water-Nymph (Ver. 1.4)",                             0 )
+GAME( 199?, blushark,    wtrnymph, mtrain,   wtrnymph, z180_state,    empty_init,    ROT0, "hack?",                            "Blue Shark (Subsino, Ver. 1.0)",                     MACHINE_NOT_WORKING )
 
-GAME( 1996, trsocean121s,trsocean, mtrain,   wtrnymph, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Treasure Ocean (Ver. 1.21-S)",                       MACHINE_NOT_WORKING ) // needs inputs checking
-GAME( 1997, trsocean206c,trsocean, mtrain,   wtrnymph, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Haidi Cheng (China, Ver. 2.06)",                     MACHINE_NOT_WORKING ) // needs inputs checking
+GAME( 1996, trsocean121s,trsocean, mtrain,   wtrnymph, z180_state,    empty_init,    ROT0, "Subsino",                          "Treasure Ocean (Ver. 1.21-S)",                       MACHINE_NOT_WORKING ) // needs inputs checking
+GAME( 1997, trsocean206c,trsocean, mtrain,   wtrnymph, z180_state,    empty_init,    ROT0, "Subsino",                          "Haidi Cheng (China, Ver. 2.06)",                     MACHINE_NOT_WORKING ) // needs inputs checking
 
-GAME( 1998, expcard,     0,        expcard,  expcard,  subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Express Card / Top Card (Ver. 1.5)",                 0 )
-GAME( 1999, jgaoshou,    expcard,  jgaoshou, jgaoshou, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Jiyou Gaoshou (China, Ver 1.2)",                     MACHINE_IMPERFECT_GRAPHICS ) // missing GFX ROM
+GAME( 1998, expcard,     0,        expcard,  expcard,  am188_state,   empty_init,    ROT0, "Subsino (American Alpha license)", "Express Card / Top Card (Ver. 1.5)",                 0 )
+GAME( 1999, jgaoshou,    expcard,  jgaoshou, jgaoshou, am188_state,   empty_init,    ROT0, "Subsino",                          "Jiyou Gaoshou (China, Ver 1.2)",                     MACHINE_IMPERFECT_GRAPHICS ) // missing GFX ROM
 
-GAME( 1998, saklove,     0,        saklove,  saklove,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "Ying Hua Lian 2.0 (China, Ver. 1.02)",               0 )
+GAME( 1998, saklove,     0,        saklove,  saklove,  am188_state,   empty_init,    ROT0, "Subsino",                          "Ying Hua Lian 2.0 (China, Ver. 1.02)",               0 )
 
-GAME( 1999, xtrain,      0,        xtrain,   xtrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "X-Train (Ver. 1.3)",                                 0 )
+GAME( 1999, xtrain,      0,        xtrain,   xtrain,   am188_state,   empty_init,    ROT0, "Subsino",                          "X-Train (Ver. 1.3)",                                 0 )
 
-GAME( 1999, ptrain,      0,        ptrain,   ptrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Panda Train (Novamatic 1.7)",                        0 )
-GAME( 1999, ptraina,     ptrain,   ptrain,   ptrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Panda Train (Ver. 1.3)",                             0 )
+GAME( 1999, ptrain,      0,        ptrain,   ptrain,   am188_state,   empty_init,    ROT0, "Subsino",                          "Panda Train (Novamatic 1.7)",                        0 )
+GAME( 1999, ptraina,     ptrain,   ptrain,   ptrain,   am188_state,   empty_init,    ROT0, "Subsino",                          "Panda Train (Ver. 1.3)",                             0 )
 
-GAME( 1997, treacity,    0,        saklove,  treacity, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure City (Ver. 208)",                           MACHINE_NOT_WORKING )
-GAME( 1997, treacity202, treacity, saklove,  treacity, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure City (Ver. 202)",                           MACHINE_NOT_WORKING )
+GAME( 1997, treacity,    0,        saklove,  treacity, am188_state,   empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure City (Ver. 208)",                           MACHINE_NOT_WORKING )
+GAME( 1997, treacity202, treacity, saklove,  treacity, am188_state,   empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure City (Ver. 202)",                           MACHINE_NOT_WORKING )
 
-GAME( 1999, ntrecity,    0,        saklove,  treacity, subsino2_state,       empty_init,    ROT0, "Subsino",                          "New Treasure City (Italy, Ver. 1.6)",                MACHINE_NOT_WORKING )
+GAME( 1999, ntrecity,    0,        saklove,  treacity, am188_state,   empty_init,    ROT0, "Subsino",                          "New Treasure City (Italy, Ver. 1.6)",                MACHINE_NOT_WORKING )
 
-GAME( 1999, bishjan,     0,        bishjan,  bishjan,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "Bishou Jan (Japan, Ver. 203)",                       0 )
-GAME( 1999, xiaoao,      bishjan,  xiaoao,   bishjan,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "Xiao Ao Jiang Hu (China, Ver. 1.00)",                0 )
+GAME( 1999, bishjan,     0,        bishjan,  bishjan,  bishjan_state, empty_init,    ROT0, "Subsino",                          "Bishou Jan (Japan, Ver. 203)",                       0 )
+GAME( 1999, xiaoao,      bishjan,  xiaoao,   bishjan,  bishjan_state, empty_init,    ROT0, "Subsino",                          "Xiao Ao Jiang Hu (China, Ver. 1.00)",                0 )
 
-GAME( 2000, new2001,     0,        new2001,  new2001,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "New 2001 (Italy, Ver. 200N)",                        0 )
+GAME( 2000, new2001,     0,        new2001,  new2001,  h8_state,      empty_init,    ROT0, "Subsino",                          "New 2001 (Italy, Ver. 200N)",                        0 )
 
-GAME( 2000, trea2000,    0,        trea2000, new2001,  subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure 2000 (Ver. 107)",                           MACHINE_NOT_WORKING )
+GAME( 2000, trea2000,    0,        trea2000, new2001,  h8_state,      empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure 2000 (Ver. 107)",                           MACHINE_NOT_WORKING )
 
-GAME( 2006, xplan,       0,        xplan,    xplan,    subsino2_state,       empty_init,    ROT0, "Subsino",                          "X-Plan (Ver. 101)",                                  MACHINE_NOT_WORKING )
+GAME( 2006, xplan,       0,        xplan,    xplan,    am188_state,   empty_init,    ROT0, "Subsino",                          "X-Plan (Ver. 101)",                                  MACHINE_NOT_WORKING )
 
-GAME( 2001, queenbee,    0,        humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 114)",                               MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbee117a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 117)",                               MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbee123a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 123A)",                              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbee124a,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 124A-C2)",                           MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbee107u,queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (USA, Ver. 107)",                          MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbeeb,   queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (Brazil, Ver. 202)",                       MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
-GAME( 2001, queenbeei,   queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (Israel, Ver. 100)",                       MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, GFX ROM not dumped
-GAME( 2001, queenbeesa,  queenbee, humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee (SA-101-HARD)",                            MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee,    0,        humlan,   queenbee, h8_state,      empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 114)",                               MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee117a,queenbee, humlan,   queenbee, h8_state,      empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 117)",                               MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee123a,queenbee, humlan,   queenbee, h8_state,      empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 123A)",                              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee124a,queenbee, humlan,   queenbee, h8_state,      empty_init,    ROT0, "Subsino (American Alpha license)", "Queen Bee (Ver. 124A-C2)",                           MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbee107u,queenbee, humlan,   queenbee, h8_state,      empty_init,    ROT0, "Subsino",                          "Queen Bee (USA, Ver. 107)",                          MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbeeb,   queenbee, humlan,   queenbee, h8_state,      empty_init,    ROT0, "Subsino",                          "Queen Bee (Brazil, Ver. 202)",                       MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, queenbeei,   queenbee, humlan,   queenbee, h8_state,      empty_init,    ROT0, "Subsino",                          "Queen Bee (Israel, Ver. 100)",                       MACHINE_NOT_WORKING | MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_TIMING ) // severe timing issues, GFX ROM not dumped
+GAME( 2001, queenbeesa,  queenbee, humlan,   queenbee, h8_state,      empty_init,    ROT0, "Subsino",                          "Queen Bee (SA-101-HARD)",                            MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2001, humlan,      queenbee, humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (Truemax license)",        "Humlan's Lyckohjul (Sweden, Ver. 402)",              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2001, humlan,      queenbee, humlan,   humlan,   h8_state,      empty_init,    ROT0, "Subsino (Truemax license)",        "Humlan's Lyckohjul (Sweden, Ver. 402)",              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2002, queenbn,     0,        queenbn,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Nuwang Feng New / Queen Bee New (China, Ver. 1.10)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2002, queenbn,     0,        queenbn,  humlan,   h8_state,      empty_init,    ROT0, "Subsino",                          "Nuwang Feng New / Queen Bee New (China, Ver. 1.10)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2002, xreel,       queenbee, humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (ECM license)",            "X-Reel",                                             MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2002, xreel,       queenbee, humlan,   humlan,   h8_state,      empty_init,    ROT0, "Subsino (ECM license)",            "X-Reel",                                             MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2002, sportchl,    0,        wildeagl, sportchl, subsino2_meter_state, empty_init,    ROT0, "Subsino (ECM license)",            "Sport Challenge (ECM, Ver. 108)",                    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
+GAME( 2002, sportchl,    0,        wildeagl, sportchl, meter_state,   empty_init,    ROT0, "Subsino (ECM license)",            "Sport Challenge (ECM, Ver. 108)",                    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
 
-GAME( 2002, squeenb,     0,        humlan,   humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Super Queen Bee (Ver. 101)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 2002, squeenb,     0,        humlan,   humlan,   h8_state,      empty_init,    ROT0, "Subsino",                          "Super Queen Bee (Ver. 101)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2003, qbeebing,    0,        humlan,   qbeebing, subsino2_state,       empty_init,    ROT0, "Subsino",                          "Queen Bee Bingo",                                    MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS ) // sample ROM not dumper
+GAME( 2003, qbeebing,    0,        humlan,   qbeebing, h8_state,      empty_init,    ROT0, "Subsino",                          "Queen Bee Bingo",                                    MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_IMPERFECT_GRAPHICS ) // sample ROM not dumper
 
-GAME( 200?, treamary,    0,        bishjan,  bishjan,  subsino2_state,       empty_init,    ROT0, "Subsino",                          "Treasure Mary",                                      MACHINE_NOT_WORKING )
+GAME( 200?, treamary,    0,        bishjan,  bishjan,  bishjan_state, empty_init,    ROT0, "Subsino",                          "Treasure Mary",                                      MACHINE_NOT_WORKING )
 
-GAME( 200?, goldenti,    0,        humlan,   queenbee, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Golden Treasure Island (Ver. Alpha 100)",            MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
+GAME( 200?, goldenti,    0,        humlan,   queenbee, h8_state,      empty_init,    ROT0, "Subsino (American Alpha license)", "Golden Treasure Island (Ver. Alpha 100)",            MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2005, bigboss,     0,        new2001,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Big Boss (Ver. Alpha 208)",                          MACHINE_NOT_WORKING ) // needs I/O checking
-GAME( 2005, dongshiz212, bigboss,  new2001,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",                     MACHINE_NOT_WORKING ) // needs I/O checking
-GAME( 2005, dongshizw200,bigboss,  new2001,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. W200)",                    MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2005, bigboss,     0,        new2001,  humlan,   h8_state,      empty_init,    ROT0, "Subsino (American Alpha license)", "Big Boss (Ver. Alpha 208)",                          MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2005, dongshiz212, bigboss,  new2001,  humlan,   h8_state,      empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",                     MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2005, dongshizw200,bigboss,  new2001,  humlan,   h8_state,      empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. W200)",                    MACHINE_NOT_WORKING ) // needs I/O checking
 
-GAME( 2006, wildeagl,    0,        wildeagl, wildeagl, subsino2_meter_state, empty_init,    ROT0, "Subsino (LSE license)",            "Wild Eagle (LSE, Ver. 103)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
+GAME( 2006, wildeagl,    0,        wildeagl, wildeagl, meter_state,   empty_init,    ROT0, "Subsino (LSE license)",            "Wild Eagle (LSE, Ver. 103)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
 
-GAME( 2006, wwwest,      0,        wildeagl, wwwest,   subsino2_meter_state, empty_init,    ROT0, "Subsino",                          "Wild Wild West (USA, Ver. 102)",                     MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
-GAME( 2007, wwwest107c,  wwwest,   new2001,  humlan,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Xibu Wang (China, Ver. 107)",                        MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2006, wwwest,      0,        wildeagl, wwwest,   meter_state,   empty_init,    ROT0, "Subsino",                          "Wild Wild West (USA, Ver. 102)",                     MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
+GAME( 2007, wwwest107c,  wwwest,   new2001,  humlan,   h8_state,      empty_init,    ROT0, "Subsino",                          "Xibu Wang (China, Ver. 107)",                        MACHINE_NOT_WORKING ) // needs I/O checking
 
-GAME( 2007, skillgam,    0,        skillgam, humlan,   subsino2_state,       empty_init,    ROT0, "Subsino (D2 Enterprises license)", "Skill Games (Ver. USA-113)",                         MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2007, skillgam,    0,        skillgam, humlan,   h8_state,      empty_init,    ROT0, "Subsino (D2 Enterprises license)", "Skill Games (Ver. USA-113)",                         MACHINE_NOT_WORKING ) // needs I/O checking

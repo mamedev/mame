@@ -15,13 +15,14 @@
        1x Battery.
 
   GFX:    1 Tilemap (8x8 tiles, no scrolling)
+          3 reel Tilemaps (8x32 tiles, column scroll) on the slot games
   CUSTOM: 2 x SUBSINO SS9100, SUBSINO SS9101
   SOUND:  M6295, YM2413 or YM3812
   OTHER:  Battery
 
 To Do:
 
-- Remove ROM patches from smoto, stbsub and tesorone, emulate the protection instead.
+- Remove ROM patches from smoto, stbsub (and clones) and trsocean, emulate the protection instead.
 - Hopper emulation currently hooked up in stbsub, tesorone and smoto. Add to others.
 
 ****************************************************************************
@@ -223,9 +224,12 @@ To Do:
 ***************************************************************************/
 
 #include "emu.h"
+
+#include "ss9101.h"
 #include "subsino_crypt.h"
 
 #include "cpu/z180/hd647180x.h"
+#include "cpu/z180/z180.h"
 #include "cpu/z80/z80.h"
 #include "machine/i8255.h"
 #include "machine/nvram.h"
@@ -233,20 +237,20 @@ To Do:
 #include "sound/okim6295.h"
 #include "sound/ymopl.h"
 #include "video/ramdac.h"
+
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
-#include "tilemap.h"
 
-#include "victor5.lh"
-#include "victor21.lh"
 #include "crsbingo.lh"
 #include "sharkpy.lh"
 #include "sharkpye.lh"
 #include "smoto.lh"
+#include "stisub.lh"
 #include "tisub.lh"
 #include "tisubb.lh"
-#include "stisub.lh"
+#include "victor21.lh"
+#include "victor5.lh"
 
 
 namespace {
@@ -256,110 +260,87 @@ class subsino_state : public driver_device
 public:
 	subsino_state(const machine_config &mconfig, device_type type, const char *tag) :
 		driver_device(mconfig, type, tag),
-		m_colorram(*this, "colorram"),
-		m_videoram(*this, "videoram"),
-		m_reel_scroll(*this, "reel_scroll.%u", 0U, 0x40U, ENDIANNESS_LITTLE),
-		m_reel_ram(*this, "reel_ram.%u", 0U),
-		m_stbsub_out_c(*this, "stbsub_out_c"),
 		m_maincpu(*this, "maincpu"),
-		m_gfxdecode(*this, "gfxdecode"),
+		m_video(*this, "video"),
 		m_palette(*this, "palette"),
 		m_hopper(*this, "hopper"),
-		m_lamps(*this, "lamp%u", 0U) {
-	}
+		m_lamps(*this, "lamp%u", 0U)
+	{ }
 
-	void mtrainnv(machine_config &config) ATTR_COLD;
-	void stbsub(machine_config &config) ATTR_COLD;
-	void tisub(machine_config &config) ATTR_COLD;
 	void crsbingo(machine_config &config) ATTR_COLD;
 	void dinofmly(machine_config &config) ATTR_COLD;
-	void srider(machine_config &config) ATTR_COLD;
-	void victor21(machine_config &config) ATTR_COLD;
-	void sharkpy(machine_config &config) ATTR_COLD;
-	void victor5(machine_config &config) ATTR_COLD;
 	void newhunterb(machine_config &config) ATTR_COLD;
 	void newhunterd(machine_config &config) ATTR_COLD;
+	void sevenlnd(machine_config &config) ATTR_COLD;
+	void sharkpy(machine_config &config) ATTR_COLD;
+	void srider(machine_config &config) ATTR_COLD;
+	void stbsub(machine_config &config) ATTR_COLD;
+	void tisub(machine_config &config) ATTR_COLD;
 	void trsocean(machine_config &config) ATTR_COLD;
+	void victor21(machine_config &config) ATTR_COLD;
+	void victor5(machine_config &config) ATTR_COLD;
 
+	void init_crsbingo() ATTR_COLD;
+	void init_grndprix() ATTR_COLD;
+	void init_newhunterb() ATTR_COLD;
+	void init_newhunterc() ATTR_COLD;
+	void init_sharkpy() ATTR_COLD;
+	void init_sharkpye() ATTR_COLD;
+	void init_smoto13() ATTR_COLD;
+	void init_smoto16() ATTR_COLD;
+	void init_smoto20() ATTR_COLD;
 	void init_stbsub() ATTR_COLD;
 	void init_stisub() ATTR_COLD;
 	void init_tesorone() ATTR_COLD;
 	void init_tesorone230() ATTR_COLD;
-	void init_smoto13() ATTR_COLD;
-	void init_smoto20() ATTR_COLD;
-	void init_sharkpy() ATTR_COLD;
-	void init_smoto16() ATTR_COLD;
-	void init_crsbingo() ATTR_COLD;
+	void init_tisub() ATTR_COLD;
+	void init_tisubb() ATTR_COLD;
+	template <offs_t Offset> void init_trsocean() ATTR_COLD;
 	void init_victor21() ATTR_COLD;
 	void init_victor5() ATTR_COLD;
-	void init_tisubb() ATTR_COLD;
-	void init_newhunterb() ATTR_COLD;
-	void init_newhunterc() ATTR_COLD;
-	void init_sharkpye() ATTR_COLD;
-	void init_tisub() ATTR_COLD;
-	void init_grndprix() ATTR_COLD;
-	void init_mtrainnv() ATTR_COLD;
-	template <offs_t Offset> void init_trsocean() ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
 
 private:
-	required_shared_ptr<uint8_t> m_colorram;
-	required_shared_ptr<uint8_t> m_videoram;
-	memory_share_array_creator<uint8_t, 3> m_reel_scroll;
-	optional_shared_ptr_array<uint8_t, 3> m_reel_ram;
-	optional_shared_ptr<uint8_t> m_stbsub_out_c;
 	required_device<cpu_device> m_maincpu;
-	required_device<gfxdecode_device> m_gfxdecode;
+	required_device<ss9101_device> m_video;
 	required_device<palette_device> m_palette;
 	required_device<ticket_dispenser_device> m_hopper;
+
 	output_finder<16> m_lamps;
 
-	tilemap_t *m_tmap = nullptr;
-	tilemap_t *m_reel_tilemap[3]{};
-	int m_tiles_offset = 0;
 	uint8_t m_out_c = 0;
-	std::unique_ptr<uint8_t[]> m_reel_attr[3];
 	uint8_t m_flash_val = 0;
 	uint8_t m_flash_packet = 0;
 	uint8_t m_flash_packet_start = 0;
 
-	void tiles_offset_w(offs_t offset, uint8_t data);
-	void videoram_w(offs_t offset, uint8_t data);
-	void colorram_w(offs_t offset, uint8_t data);
-	template<uint8_t Reel> void reel_ram_w(offs_t offset, uint8_t data);
 	void out_a_w(uint8_t data);
 	void out_b_w(uint8_t data);
+	uint8_t out_c_r();
+	void out_c_w(uint8_t data);
+	void stbsub_out_c_w(uint8_t data);
+	uint8_t reel_scrollattr_r(offs_t offset);
+	void reel_scrollattr_w(offs_t offset, uint8_t data);
 	uint8_t flash_r();
 	void flash_w(uint8_t data);
 	uint8_t hwcheck_r();
-	uint8_t out_c_r();
-	void out_c_w(uint8_t data);
-	void reel_scrollattr_w(offs_t offset, uint8_t data);
-	uint8_t reel_scrollattr_r(offs_t offset);
 
-	TILE_GET_INFO_MEMBER(get_tile_info);
-	TILE_GET_INFO_MEMBER(get_stbsub_tile_info);
-	template<uint8_t Reel> TILE_GET_INFO_MEMBER(get_reel_tile_info);
-	template<uint8_t Reel> TILE_GET_INFO_MEMBER(get_stbsub_reel_tile_info);
-	DECLARE_VIDEO_START(subsino);
-	void _2proms_palette(palette_device &palette) const;
-	void _3proms_palette(palette_device &palette) const;
-	DECLARE_VIDEO_START(reels);
-	DECLARE_VIDEO_START(stbsub);
-	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
-	uint32_t screen_update_reels(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
-	uint32_t screen_update_stbsub_reels(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
+	void _2proms_palette(palette_device &palette) const ATTR_COLD;
+	void _3proms_palette(palette_device &palette) const ATTR_COLD;
+
+	void base(machine_config &config) ATTR_COLD;
+	void ppis(machine_config &config) ATTR_COLD;
+	void ramdac(machine_config &config) ATTR_COLD;
 
 	void crsbingo_map(address_map &map) ATTR_COLD;
 	void dinofmly_map(address_map &map) ATTR_COLD;
-	void mtrainnv_map(address_map &map) ATTR_COLD;
 	void newhunterb_map(address_map &map) ATTR_COLD;
 	void newhunterd_map(address_map &map) ATTR_COLD;
 	void ramdac_map(address_map &map) ATTR_COLD;
 	void sharkpy_map(address_map &map) ATTR_COLD;
 	void srider_map(address_map &map) ATTR_COLD;
+	void stbsub_base_map(address_map &map) ATTR_COLD;
 	void stbsub_map(address_map &map) ATTR_COLD;
 	void subsino_iomap(address_map &map) ATTR_COLD;
 	void tisub_base_map(address_map &map) ATTR_COLD;
@@ -369,193 +350,16 @@ private:
 	void victor5_map(address_map &map) ATTR_COLD;
 };
 
+
 void subsino_state::machine_start()
 {
-	save_item(NAME(m_tiles_offset));
 	save_item(NAME(m_out_c));
 }
 
+
 /***************************************************************************
-*                              Video Hardware                              *
+*                                 Palette                                  *
 ***************************************************************************/
-
-
-void subsino_state::tiles_offset_w(offs_t offset, uint8_t data)
-{
-	m_tiles_offset = (data & 1) ? 0x1000: 0;
-	m_tmap->mark_tile_dirty(offset);
-//  popmessage("gfx %02x",data);
-}
-
-void subsino_state::videoram_w(offs_t offset, uint8_t data)
-{
-	m_videoram[offset] = data;
-	m_tmap->mark_tile_dirty(offset);
-}
-
-void subsino_state::colorram_w(offs_t offset, uint8_t data)
-{
-	m_colorram[offset] = data;
-	m_tmap->mark_tile_dirty(offset);
-}
-
-TILE_GET_INFO_MEMBER(subsino_state::get_tile_info)
-{
-	uint16_t code = m_videoram[ tile_index ] + (m_colorram[ tile_index ] << 8);
-	uint16_t color = (code >> 8) & 0x0f;
-	code = ((code & 0xf000) >> 4) + ((code & 0xff) >> 0);
-	code += m_tiles_offset;
-	tileinfo.set(0, code, color, 0);
-}
-
-TILE_GET_INFO_MEMBER(subsino_state::get_stbsub_tile_info)
-{
-	uint16_t code = m_videoram[ tile_index ] + (m_colorram[ tile_index ] << 8);
-	code&= 0x3fff;
-	tileinfo.set(0, code, 0, 0);
-}
-
-
-VIDEO_START_MEMBER(subsino_state,subsino)
-{
-	m_tmap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(subsino_state::get_tile_info)), TILEMAP_SCAN_ROWS, 8,8, 0x40,0x20);
-	m_tmap->set_transparent_pen(0 );
-	m_tiles_offset = 0;
-}
-
-
-template<uint8_t Reel>
-void subsino_state::reel_ram_w(offs_t offset, uint8_t data)
-{
-	m_reel_ram[Reel][offset] = data;
-	m_reel_tilemap[Reel]->mark_tile_dirty(offset);
-}
-
-template<uint8_t Reel>
-TILE_GET_INFO_MEMBER(subsino_state::get_reel_tile_info)
-{
-	int code = m_reel_ram[Reel][tile_index];
-	int colour = (m_out_c&0x7) + 8;
-
-	tileinfo.set(1,
-			code,
-			colour,
-			0);
-}
-
-template<uint8_t Reel>
-TILE_GET_INFO_MEMBER(subsino_state::get_stbsub_reel_tile_info)
-{
-	int code = m_reel_ram[Reel][tile_index];
-	int attr = m_reel_attr[Reel][tile_index];
-
-	tileinfo.set(1,
-			code | (attr << 8),
-			0,
-			0);
-}
-
-
-VIDEO_START_MEMBER(subsino_state, reels)
-{
-	VIDEO_START_CALL_MEMBER( subsino );
-
-	m_reel_tilemap[0] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(subsino_state::get_reel_tile_info<0>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_reel_tilemap[1] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(subsino_state::get_reel_tile_info<1>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_reel_tilemap[2] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(subsino_state::get_reel_tile_info<2>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-
-	m_reel_tilemap[0]->set_scroll_cols(64);
-	m_reel_tilemap[1]->set_scroll_cols(64);
-	m_reel_tilemap[2]->set_scroll_cols(64);
-}
-
-VIDEO_START_MEMBER(subsino_state,stbsub)
-{
-	m_tmap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(subsino_state::get_stbsub_tile_info)), TILEMAP_SCAN_ROWS, 8, 8, 0x40, 0x20);
-	m_tmap->set_transparent_pen(0 );
-
-	m_reel_tilemap[0] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(subsino_state::get_stbsub_reel_tile_info<0>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_reel_tilemap[1] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(subsino_state::get_stbsub_reel_tile_info<1>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-	m_reel_tilemap[2] = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(subsino_state::get_stbsub_reel_tile_info<2>)), TILEMAP_SCAN_ROWS, 8, 32, 64, 8);
-
-	m_reel_tilemap[0]->set_scroll_cols(64);
-	m_reel_tilemap[1]->set_scroll_cols(64);
-	m_reel_tilemap[2]->set_scroll_cols(64);
-
-	m_out_c = 0x08;
-}
-
-
-uint32_t subsino_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
-{
-	bitmap.fill(0, cliprect);
-	m_tmap->draw(screen, bitmap, cliprect, 0, 0);
-	return 0;
-}
-
-uint32_t subsino_state::screen_update_reels(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
-{
-	bitmap.fill(0, cliprect);
-
-	for (uint8_t reel = 0; reel < 3; reel++)
-	{
-		for (int i = 0; i < 64; i++)
-		{
-			m_reel_tilemap[reel]->set_scrolly(i, m_reel_scroll[reel][i]);
-		}
-	}
-
-	if (m_out_c&0x08)
-	{
-		// are these hardcoded, or registers?
-		const rectangle visible1(0*8, (14+48)*8-1,  4*8,  (4+7)*8-1);
-		const rectangle visible2(0*8, (14+48)*8-1, 10*8, (10+7)*8-1);
-		const rectangle visible3(0*8, (14+48)*8-1, 18*8, (18+7)*8-1);
-
-		m_reel_tilemap[0]->draw(screen, bitmap, visible1, 0, 0);
-		m_reel_tilemap[1]->draw(screen, bitmap, visible2, 0, 0);
-		m_reel_tilemap[2]->draw(screen, bitmap, visible3, 0, 0);
-	}
-
-	m_tmap->draw(screen, bitmap, cliprect, 0, 0);
-	return 0;
-}
-
-
-uint32_t subsino_state::screen_update_stbsub_reels(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
-{
-	bitmap.fill(0, cliprect);
-
-	if (m_reel_attr[0])
-	{
-		for (uint8_t reel = 0; reel < 3; reel++)
-			m_reel_tilemap[reel]->mark_all_dirty();
-	}
-
-	for (uint8_t reel = 0; reel < 3; reel++)
-	{
-		for (int i = 0; i < 64; i++)
-		{
-			m_reel_tilemap[reel]->set_scrolly(i, m_reel_scroll[reel][i]);
-		}
-	}
-
-	if (m_out_c & 0x08)
-	{
-		// areas based on d-up game in attract mode
-		const rectangle visible1(0, 511,  0,  87);
-		const rectangle visible2(0, 511,  88, 143);
-		const rectangle visible3(0, 511,  144, 223);
-
-		m_reel_tilemap[0]->draw(screen, bitmap, visible1, 0, 0);
-		m_reel_tilemap[1]->draw(screen, bitmap, visible2, 0, 0);
-		m_reel_tilemap[2]->draw(screen, bitmap, visible3, 0, 0);
-	}
-
-	m_tmap->draw(screen, bitmap, cliprect, 0, 0);
-	return 0;
-}
-
 
 void subsino_state::_2proms_palette(palette_device &palette) const
 {
@@ -814,14 +618,15 @@ void subsino_state::srider_map(address_map &map)
 	map(0x0c000, 0x0cfff).ram();
 	map(0x0d000, 0x0d002).r("ppi1", FUNC(i8255_device::read));
 	map(0x0d004, 0x0d006).r("ppi2", FUNC(i8255_device::read));
+	map(0x0d008, 0x0d008).rw(FUNC(subsino_state::out_c_r), FUNC(subsino_state::out_c_w));
 	map(0x0d009, 0x0d009).w(FUNC(subsino_state::out_b_w));
 	map(0x0d00a, 0x0d00a).w(FUNC(subsino_state::out_a_w));
 	map(0x0d00c, 0x0d00c).portr("INC");
 	map(0x0d016, 0x0d017).w("ymsnd", FUNC(ym3812_device::write));
 	map(0x0d018, 0x0d018).w("oki", FUNC(okim6295_device::write));
-	map(0x0d01b, 0x0d01b).w(FUNC(subsino_state::tiles_offset_w));
-	map(0x0e000, 0x0e7ff).ram().w(FUNC(subsino_state::colorram_w)).share("colorram");
-	map(0x0e800, 0x0efff).ram().w(FUNC(subsino_state::videoram_w)).share("videoram");
+	map(0x0d01b, 0x0d01b).w(m_video, FUNC(ss9101_device::tile_bank_w));
+	map(0x0e000, 0x0e7ff).rw(m_video, FUNC(ss9101_device::colorram_r), FUNC(ss9101_device::colorram_w));
+	map(0x0e800, 0x0efff).rw(m_video, FUNC(ss9101_device::videoram_r), FUNC(ss9101_device::videoram_w));
 }
 
 void subsino_state::dinofmly_map(address_map &map)
@@ -837,16 +642,17 @@ void subsino_state::sharkpy_map(address_map &map)
 {
 	map(0x06000, 0x0d7ff).rom().region("program", 0x6000);
 	map(0x0d800, 0x0dfff).ram();
-	map(0x0e000, 0x0e7ff).ram().w(FUNC(subsino_state::colorram_w)).share("colorram");
-	map(0x0e800, 0x0efff).ram().w(FUNC(subsino_state::videoram_w)).share("videoram");
+	map(0x0e000, 0x0e7ff).rw(m_video, FUNC(ss9101_device::colorram_r), FUNC(ss9101_device::colorram_w));
+	map(0x0e800, 0x0efff).rw(m_video, FUNC(ss9101_device::videoram_r), FUNC(ss9101_device::videoram_w));
 	map(0x0f000, 0x0f002).r("ppi1", FUNC(i8255_device::read));
 	map(0x0f004, 0x0f006).r("ppi2", FUNC(i8255_device::read));
+	map(0x0f008, 0x0f008).rw(FUNC(subsino_state::out_c_r), FUNC(subsino_state::out_c_w));
 	map(0x0f009, 0x0f009).w(FUNC(subsino_state::out_b_w));
 	map(0x0f00a, 0x0f00a).w(FUNC(subsino_state::out_a_w));
 	map(0x0f00c, 0x0f00c).portr("INC");
 	map(0x0f016, 0x0f017).w("ymsnd", FUNC(ym3812_device::write));
 	map(0x0f018, 0x0f018).w("oki", FUNC(okim6295_device::write));
-	map(0x0f01b, 0x0f01b).w(FUNC(subsino_state::tiles_offset_w));
+	map(0x0f01b, 0x0f01b).w(m_video, FUNC(ss9101_device::tile_bank_w));
 	map(0x10000, 0x15fff).rom().region("program", 0);
 }
 
@@ -860,8 +666,8 @@ void subsino_state::victor21_map(address_map &map)
 {
 	map(0x06000, 0x0d7ff).rom().region("program", 0x4000);
 	map(0x0d800, 0x0dfff).ram();
-	map(0x0e000, 0x0e7ff).ram().w(FUNC(subsino_state::videoram_w)).share("videoram");
-	map(0x0e800, 0x0efff).ram().w(FUNC(subsino_state::colorram_w)).share("colorram");
+	map(0x0e000, 0x0e7ff).rw(m_video, FUNC(ss9101_device::videoram_r), FUNC(ss9101_device::videoram_w));
+	map(0x0e800, 0x0efff).rw(m_video, FUNC(ss9101_device::colorram_r), FUNC(ss9101_device::colorram_w));
 	map(0x0f000, 0x0f003).rw("ppi", FUNC(i8255_device::read), FUNC(i8255_device::write));
 	map(0x0f004, 0x0f004).portr("INA");
 	map(0x0f005, 0x0f005).portr("INB");
@@ -871,7 +677,7 @@ void subsino_state::victor21_map(address_map &map)
 	map(0x0f00b, 0x0f00b).ram(); //protection
 	map(0x0f00c, 0x0f00c).w("oki", FUNC(okim6295_device::write));
 	map(0x0f00e, 0x0f00f).w("ymsnd", FUNC(ym2413_device::write));
-	map(0x0f00d, 0x0f00d).w(FUNC(subsino_state::tiles_offset_w));
+	map(0x0f00d, 0x0f00d).w(m_video, FUNC(ss9101_device::tile_bank_w));
 	map(0x10000, 0x13fff).rom().region("program", 0);
 }
 
@@ -946,8 +752,8 @@ void subsino_state::crsbingo_map(address_map &map)
 {
 	map(0x06000, 0x0d7ff).rom().region("program", 0x4000);
 	map(0x0d800, 0x0dfff).ram();
-	map(0x0e000, 0x0e7ff).ram().w(FUNC(subsino_state::videoram_w)).share("videoram");
-	map(0x0e800, 0x0efff).ram().w(FUNC(subsino_state::colorram_w)).share("colorram");
+	map(0x0e000, 0x0e7ff).rw(m_video, FUNC(ss9101_device::videoram_r), FUNC(ss9101_device::videoram_w));
+	map(0x0e800, 0x0efff).rw(m_video, FUNC(ss9101_device::colorram_r), FUNC(ss9101_device::colorram_w));
 
 	map(0x0f000, 0x0f000).portr("SW1");
 	map(0x0f001, 0x0f001).portr("SW2");
@@ -957,17 +763,12 @@ void subsino_state::crsbingo_map(address_map &map)
 	map(0x0f005, 0x0f005).w(FUNC(subsino_state::out_a_w));
 
 	map(0x0f008, 0x0f008).portr("SW4");
-	map(0x0f009, 0x0f009).portr("SW3");  // .w(FUNC(subsino_state::out_a_w));
+	map(0x0f009, 0x0f009).portr("SW3");
 	map(0x0f00a, 0x0f00a).rw(FUNC(subsino_state::hwcheck_r), FUNC(subsino_state::out_b_w));
 
 	map(0x0f010, 0x0f010).rw(FUNC(subsino_state::flash_r), FUNC(subsino_state::flash_w));
 //  map(0x0f011, 0x0f011) //"flash" status, bit 0
-//  map(0x0f00c, 0x0f00c).portr("INC");
 	map(0x0f00c, 0x0f00d).w("ymsnd", FUNC(ym2413_device::write));
-
-//  map(0x0f018, 0x0f018).w("oki", FUNC(okim6295_device::write));
-
-//  map(0x0f00d, 0x0f00d).w(FUNC(subsino_state::tiles_offset_w));
 
 	map(0x10000, 0x13fff).rom().region("program", 0); //overlap unmapped regions
 }
@@ -977,37 +778,33 @@ uint8_t subsino_state::out_c_r()
 	return m_out_c;
 }
 
+// 4bpp boards. The ones without reels still write this
 void subsino_state::out_c_w(uint8_t data)
 {
-	// not 100% sure on this
-
-	// ???? eccc
-	// e = enable reels?
-	// c = reel colour bank?
+	// 7654 3210
+	// x--- ----  Reels disable (set by the text only screens).
+	// --xx ----  Reel tile bank.
+	// ---- xxxx  Reel color bank.
 	m_out_c = data;
 
-	for (uint8_t reel = 0; reel < 3; reel++)
-		m_reel_tilemap[reel]->mark_all_dirty();
-//  popmessage("data %02x\n",data);
+	m_video->set_reels_enable(!BIT(data, 7));
+	m_video->set_reel_bank(BIT(data, 4, 2));
+	m_video->set_reel_color(BIT(data, 0, 4));
 }
 
 void subsino_state::tisub_base_map(address_map &map)
 {
 	map(0x0d800, 0x0dfff).ram();
-	map(0x0e000, 0x0e7ff).ram().w(FUNC(subsino_state::colorram_w)).share("colorram");
-	map(0x0e800, 0x0efff).ram().w(FUNC(subsino_state::videoram_w)).share("videoram");
+	map(0x0e000, 0x0e7ff).rw(m_video, FUNC(ss9101_device::colorram_r), FUNC(ss9101_device::colorram_w));
+	map(0x0e800, 0x0efff).rw(m_video, FUNC(ss9101_device::videoram_r), FUNC(ss9101_device::videoram_w));
 	map(0x0f000, 0x0f002).r("ppi1", FUNC(i8255_device::read));
 	map(0x0f004, 0x0f006).r("ppi2", FUNC(i8255_device::read));
 	map(0x0f008, 0x0f008).rw(FUNC(subsino_state::out_c_r), FUNC(subsino_state::out_c_w));
 	map(0x0f009, 0x0f009).w(FUNC(subsino_state::out_b_w));
 	map(0x0f00a, 0x0f00a).w(FUNC(subsino_state::out_a_w));
 	map(0x10000, 0x13fff).rom().region("program", 0);
-	map(0x1e0c0, 0x1e0ff).ram().share("reel_scroll.2");
-	map(0x1e140, 0x1e17f).ram().share("reel_scroll.1");
-	map(0x1e180, 0x1e1bf).ram().share("reel_scroll.0");
-	map(0x1e800, 0x1e9ff).ram().w(FUNC(subsino_state::reel_ram_w<0>)).share("reel_ram.0");
-	map(0x1ea00, 0x1ebff).ram().w(FUNC(subsino_state::reel_ram_w<1>)).share("reel_ram.1");
-	map(0x1ec00, 0x1edff).ram().w(FUNC(subsino_state::reel_ram_w<2>)).share("reel_ram.2");
+	map(0x1e000, 0x1e1ff).rw(m_video, FUNC(ss9101_device::reel_scroll_r), FUNC(ss9101_device::reel_scroll_w));
+	map(0x1e800, 0x1edff).rw(m_video, FUNC(ss9101_device::reel_ram_r), FUNC(ss9101_device::reel_ram_w));
 }
 
 void subsino_state::tisub_map(address_map &map)
@@ -1017,7 +814,7 @@ void subsino_state::tisub_map(address_map &map)
 	map(0x06000, 0x0d7ff).rom().region("program", 0x4000);
 	map(0x0f00c, 0x0f00c).portr("INC");
 	map(0x0f016, 0x0f017).w("ymsnd", FUNC(ym3812_device::write));
-	map(0x0f01b, 0x0f01b).w(FUNC(subsino_state::tiles_offset_w));
+	map(0x0f01b, 0x0f01b).w(m_video, FUNC(ss9101_device::tile_bank_w));
 	map(0x1d000, 0x1dfff).rom().region("program", 0xd000); // reads the card face data here
 }
 
@@ -1028,7 +825,7 @@ void subsino_state::newhunterb_map(address_map &map)
 	map(0x06000, 0x0d7ff).rom().region("program", 0x6000);
 	map(0x0f00c, 0x0f00d).w("ymsnd", FUNC(ym3812_device::write));
 	map(0x0f00e, 0x0f00e).portr("INC");
-	map(0x0f00f, 0x0f00f).w(FUNC(subsino_state::tiles_offset_w));
+	map(0x0f00f, 0x0f00f).w(m_video, FUNC(ss9101_device::tile_bank_w));
 	map(0x14000, 0x15fff).rom().region("program", 0x4000);
 }
 
@@ -1036,8 +833,8 @@ void subsino_state::newhunterd_map(address_map &map)
 {
 	map(0x00000, 0x06fff).rom().region("maincpu", 0x0000); // 0x7000 - 0x9fff are 0xff filled
 	map(0x07000, 0x07fff).ram();
-	map(0x08000, 0x087ff).ram().w(FUNC(subsino_state::colorram_w)).share("colorram");
-	map(0x08800, 0x08fff).ram().w(FUNC(subsino_state::videoram_w)).share("videoram");
+	map(0x08000, 0x087ff).rw(m_video, FUNC(ss9101_device::colorram_r), FUNC(ss9101_device::colorram_w));
+	map(0x08800, 0x08fff).rw(m_video, FUNC(ss9101_device::videoram_r), FUNC(ss9101_device::videoram_w));
 	map(0x09000, 0x09002).r("ppi1", FUNC(i8255_device::read));
 	map(0x09004, 0x09006).r("ppi2", FUNC(i8255_device::read));
 	map(0x09008, 0x09008).rw(FUNC(subsino_state::out_c_r), FUNC(subsino_state::out_c_w));
@@ -1045,15 +842,11 @@ void subsino_state::newhunterd_map(address_map &map)
 	map(0x0900a, 0x0900a).w(FUNC(subsino_state::out_a_w));
 	map(0x0900c, 0x0900d).w("ymsnd", FUNC(ym3812_device::write));
 	map(0x0900e, 0x0900e).portr("INC");
-	map(0x0900f, 0x0900f).w(FUNC(subsino_state::tiles_offset_w));
+	map(0x0900f, 0x0900f).w(m_video, FUNC(ss9101_device::tile_bank_w));
 	map(0x09800, 0x09fff).ram();
 	map(0x0a000, 0x0dfff).rom().region("maincpu", 0xa000);
-	map(0x0f0c0, 0x0f0ff).ram().share("reel_scroll.2");
-	map(0x0f140, 0x0f17f).ram().share("reel_scroll.1");
-	map(0x0f180, 0x0f1bf).ram().share("reel_scroll.0");
-	map(0x0f800, 0x0f9ff).ram().w(FUNC(subsino_state::reel_ram_w<0>)).share("reel_ram.0");
-	map(0x0fa00, 0x0fbff).ram().w(FUNC(subsino_state::reel_ram_w<1>)).share("reel_ram.1");
-	map(0x0fc00, 0x0fdff).ram().w(FUNC(subsino_state::reel_ram_w<2>)).share("reel_ram.2");
+	map(0x0f000, 0x0f1ff).rw(m_video, FUNC(ss9101_device::reel_scroll_r), FUNC(ss9101_device::reel_scroll_w));
+	map(0x0f800, 0x0fdff).rw(m_video, FUNC(ss9101_device::reel_ram_r), FUNC(ss9101_device::reel_ram_w));
 }
 
 void subsino_state::ramdac_map(address_map &map)
@@ -1061,161 +854,79 @@ void subsino_state::ramdac_map(address_map &map)
 	map(0x000, 0x3ff).rw("ramdac", FUNC(ramdac_device::ramdac_pal_r), FUNC(ramdac_device::ramdac_rgb666_w));
 }
 
-// this stuff is banked..
-// not 100% sure on the bank bits.. other bits are also set
-void subsino_state::reel_scrollattr_w(offs_t offset, uint8_t data)
+// 8bpp boards
+void subsino_state::stbsub_out_c_w(uint8_t data)
 {
-	if (*m_stbsub_out_c & 0x20)
-	{
-		if (offset<0x200)
-		{
-			m_reel_attr[0][offset&0x1ff] = data;
-		}
-		else if (offset<0x400)
-		{
-			m_reel_attr[1][offset&0x1ff] = data;
-		}
-		else if (offset<0x600)
-		{
-			m_reel_attr[2][offset&0x1ff] = data;
-		}
-		else
-		{
-			// ??
-		}
-	}
-	else
-	{
-		offset &=0xff;
+	// 7654 3210
+	// x--- ----  Reels / background disable (set by the text only screens).
+	// --x- ----  Reel attribute (1) or scroll (0) RAM access.
+	// ---x ----  Set when bit 5 is clear.
+	// ---- x---  Full screen background instead of the reels (trsocean title and paytable screens).
+	// ---- --xx  Unknown, always set in trsocean and mtrainnv, always clear in the others.
+	m_out_c = data;
 
-		if (offset<0x40)
-		{
-			// ??
-		}
-		else if (offset<0x80)
-		{
-			m_reel_scroll[1][offset&0x3f] = data;
-		}
-		else if (offset<0xc0)
-		{
-			m_reel_scroll[0][offset&0x3f] = data;
-		}
-		else
-		{
-			m_reel_scroll[2][offset&0x3f] = data;
-		}
-	}
+	m_video->set_reels_enable(!BIT(data, 7));
+	m_video->set_bg_enable(BIT(data, 3));
 }
 
 uint8_t subsino_state::reel_scrollattr_r(offs_t offset)
 {
-	return m_reel_attr[0][offset];
+	if (BIT(m_out_c, 5))
+		return m_video->reel_attr_r(offset);
+	else if (offset < 0x200)
+		return m_video->reel_scroll_r(offset);
+	else
+		return 0;
+}
+
+void subsino_state::reel_scrollattr_w(offs_t offset, uint8_t data)
+{
+	if (BIT(m_out_c, 5))
+		m_video->reel_attr_w(offset, data);
+	else if (offset < 0x200)
+		m_video->reel_scroll_w(offset, data);
+}
+
+void subsino_state::stbsub_base_map(address_map &map)
+{
+	map(0x00000, 0x0bfff).rom();
+
+	map(0x0c000, 0x0cfff).ram().share("nvram");
+
+	map(0x0d000, 0x0d002).r("ppi1", FUNC(i8255_device::read));
+	map(0x0d004, 0x0d006).r("ppi2", FUNC(i8255_device::read));
+
+	map(0x0d008, 0x0d008).rw(FUNC(subsino_state::out_c_r), FUNC(subsino_state::stbsub_out_c_w));
+	map(0x0d009, 0x0d009).w(FUNC(subsino_state::out_b_w));
+	map(0x0d00a, 0x0d00a).w(FUNC(subsino_state::out_a_w));
+
+	map(0x0d00c, 0x0d00c).portr("INC");
+
+	map(0x0d010, 0x0d010).w("ramdac", FUNC(ramdac_device::index_w));
+	map(0x0d011, 0x0d011).w("ramdac", FUNC(ramdac_device::pal_w));
+	map(0x0d012, 0x0d012).w("ramdac", FUNC(ramdac_device::mask_w));
+
+	map(0x0e000, 0x0e7ff).rw(m_video, FUNC(ss9101_device::colorram_r), FUNC(ss9101_device::colorram_w));
+	map(0x0e800, 0x0efff).rw(m_video, FUNC(ss9101_device::videoram_r), FUNC(ss9101_device::videoram_w));
+
+	map(0x0f000, 0x0f7ff).rw(FUNC(subsino_state::reel_scrollattr_r), FUNC(subsino_state::reel_scrollattr_w));
+	// 0xfe00-0xffff is only used by the background. HD647180X has its internal RAM there
+	map(0x0f800, 0x0ffff).rw(m_video, FUNC(ss9101_device::reel_ram_r), FUNC(ss9101_device::reel_ram_w));
 }
 
 void subsino_state::stbsub_map(address_map &map)
 {
-	map(0x00000, 0x0bfff).rom();
-
-	map(0x0c000, 0x0cfff).ram().share("nvram");
-
-	map(0x0d000, 0x0d002).r("ppi1", FUNC(i8255_device::read));
-	map(0x0d004, 0x0d006).r("ppi2", FUNC(i8255_device::read));
-
-	map(0x0d008, 0x0d008).ram().share("stbsub_out_c");
-
-	map(0x0d009, 0x0d009).w(FUNC(subsino_state::out_b_w));
-	map(0x0d00a, 0x0d00a).w(FUNC(subsino_state::out_a_w));
-
-	map(0x0d00c, 0x0d00c).portr("INC");
-
-	map(0x0d010, 0x0d010).w("ramdac", FUNC(ramdac_device::index_w));
-	map(0x0d011, 0x0d011).w("ramdac", FUNC(ramdac_device::pal_w));
-	map(0x0d012, 0x0d012).w("ramdac", FUNC(ramdac_device::mask_w));
+	stbsub_base_map(map);
 
 	map(0x0d016, 0x0d017).w("ymsnd", FUNC(ym3812_device::write));
-
-//  map(0x0d01b, 0x0d01b).w(FUNC(subsino_state::tiles_offset_w));
-
-	map(0x0e000, 0x0e7ff).ram().w(FUNC(subsino_state::colorram_w)).share("colorram");
-	map(0x0e800, 0x0efff).ram().w(FUNC(subsino_state::videoram_w)).share("videoram");
-
-	map(0xf000, 0xf7ff).rw(FUNC(subsino_state::reel_scrollattr_r), FUNC(subsino_state::reel_scrollattr_w));
-
-	map(0xf800, 0xf9ff).ram().w(FUNC(subsino_state::reel_ram_w<0>)).share("reel_ram.0");
-	map(0xfa00, 0xfbff).ram().w(FUNC(subsino_state::reel_ram_w<1>)).share("reel_ram.1");
-	map(0xfc00, 0xfdff).ram().w(FUNC(subsino_state::reel_ram_w<2>)).share("reel_ram.2");
+	// TODO: mtrainnv also accesses an M6295 at 0xd018
 }
 
 void subsino_state::trsocean_map(address_map &map)
 {
-	map(0x00000, 0x0bfff).rom();
-
-	map(0x0c000, 0x0cfff).ram().share("nvram");
-
-	map(0x0d000, 0x0d002).r("ppi1", FUNC(i8255_device::read));
-	map(0x0d004, 0x0d006).r("ppi2", FUNC(i8255_device::read));
-
-	map(0x0d008, 0x0d008).ram().share("stbsub_out_c");
-
-	map(0x0d009, 0x0d009).w(FUNC(subsino_state::out_b_w));
-	map(0x0d00a, 0x0d00a).w(FUNC(subsino_state::out_a_w));
-
-	map(0x0d00c, 0x0d00c).portr("INC");
-
-	map(0x0d010, 0x0d010).w("ramdac", FUNC(ramdac_device::index_w));
-	map(0x0d011, 0x0d011).w("ramdac", FUNC(ramdac_device::pal_w));
-	map(0x0d012, 0x0d012).w("ramdac", FUNC(ramdac_device::mask_w));
+	stbsub_base_map(map);
 
 	map(0x0d018, 0x0d018).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
-
-	map(0x0e000, 0x0e7ff).ram().w(FUNC(subsino_state::colorram_w)).share("colorram");
-	map(0x0e800, 0x0efff).ram().w(FUNC(subsino_state::videoram_w)).share("videoram");
-
-	map(0xf000, 0xf7ff).rw(FUNC(subsino_state::reel_scrollattr_r), FUNC(subsino_state::reel_scrollattr_w));
-
-	map(0xf800, 0xf9ff).ram().w(FUNC(subsino_state::reel_ram_w<0>)).share("reel_ram.0");
-	map(0xfa00, 0xfbff).ram().w(FUNC(subsino_state::reel_ram_w<1>)).share("reel_ram.1");
-	map(0xfc00, 0xfdff).ram().w(FUNC(subsino_state::reel_ram_w<2>)).share("reel_ram.2");
-}
-
-
-/***************************************************************************
-                        Magic Train (Clear NVRAM ROM?)
-***************************************************************************/
-
-void subsino_state::mtrainnv_map(address_map &map)
-{
-	map(0x00000, 0x0bfff).rom();
-
-	map(0x0c000, 0x0cfff).ram().share("nvram");
-
-	map(0x0d000, 0x0d002).r("ppi1", FUNC(i8255_device::read));
-	map(0x0d004, 0x0d006).r("ppi2", FUNC(i8255_device::read));
-
-	map(0x0d008, 0x0d008).ram().share("stbsub_out_c");
-//  map(0x0d009, 0x0d009).w(FUNC(subsino_state::));
-//  map(0x0d00a, 0x0d00a).w(FUNC(subsino_state::));
-//  map(0x0d00b, 0x0d00b).w(FUNC(subsino_state::));
-	map(0x0d00c, 0x0d00c).portr("INC");
-
-	map(0x0d010, 0x0d010).w("ramdac", FUNC(ramdac_device::index_w));
-	map(0x0d011, 0x0d011).w("ramdac", FUNC(ramdac_device::pal_w));
-	map(0x0d012, 0x0d012).w("ramdac", FUNC(ramdac_device::mask_w));
-
-//  map(0x0d012, 0x0d012).w(FUNC(subsino_state::));
-
-	map(0x0d016, 0x0d017).w("ymsnd", FUNC(ym3812_device::write));
-
-//  map(0x0d018, 0x0d018).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
-
-	map(0x0e000, 0x0e7ff).ram().w(FUNC(subsino_state::colorram_w)).share("colorram");
-	map(0x0e800, 0x0efff).ram().w(FUNC(subsino_state::videoram_w)).share("videoram");
-
-	map(0xf000, 0xf7ff).rw(FUNC(subsino_state::reel_scrollattr_r), FUNC(subsino_state::reel_scrollattr_w));
-
-	map(0xf800, 0xf9ff).ram().w(FUNC(subsino_state::reel_ram_w<0>)).share("reel_ram.0");
-	map(0xfa00, 0xfbff).ram().w(FUNC(subsino_state::reel_ram_w<1>)).share("reel_ram.1");
-	map(0xfc00, 0xfdff).ram().w(FUNC(subsino_state::reel_ram_w<2>)).share("reel_ram.2");
 }
 
 
@@ -2822,25 +2533,18 @@ GFXDECODE_END
 static GFXDECODE_START( subsino_stbsub )
 	GFXDECODE_ENTRY( "tilemap", 0, layout_8x8x8, 0, 1 )
 	GFXDECODE_ENTRY( "reels", 0, layout_8x32x8, 0, 1 )
+	GFXDECODE_ENTRY( "reels", 0, layout_8x8x8, 0, 1 )
 GFXDECODE_END
 
 /***************************************************************************
 *                             Machine Drivers                              *
 ***************************************************************************/
 
-void subsino_state::victor21(machine_config &config)
+void subsino_state::base(machine_config &config)
 {
 	// basic machine hardware
-	HD647180X(config, m_maincpu, XTAL(12'000'000));   // Unknown clock
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::victor21_map);
+	HD647180X(config, m_maincpu, XTAL(12'000'000));   // Unknown clock (and CPU, for some games)
 	m_maincpu->set_addrmap(AS_IO, &subsino_state::subsino_iomap);
-
-	i8255_device &ppi(I8255A(config, "ppi"));
-	ppi.out_pa_callback().set(FUNC(subsino_state::out_a_w));
-	ppi.tri_pa_callback().set_constant(0);
-	ppi.out_pb_callback().set(FUNC(subsino_state::out_b_w));
-	ppi.tri_pb_callback().set_constant(0);
-	ppi.in_pc_callback().set_ioport("INC");
 
 	TICKET_DISPENSER(config, m_hopper, attotime::from_msec(200));
 
@@ -2850,18 +2554,54 @@ void subsino_state::victor21(machine_config &config)
 	screen.set_vblank_time(ATTOSECONDS_IN_USEC(0));
 	screen.set_size(512, 256);
 	screen.set_visarea(0, 512-1, 0+16, 256-16-1);
-	screen.set_screen_update(FUNC(subsino_state::screen_update));
+	screen.set_screen_update(m_video, FUNC(ss9101_device::screen_update));
 	screen.set_palette(m_palette);
-
-	GFXDECODE(config, m_gfxdecode, m_palette, subsino_depth3);
-
-	PALETTE(config, m_palette, FUNC(subsino_state::_2proms_palette), 0x100);
-
-	MCFG_VIDEO_START_OVERRIDE(subsino_state,subsino)
 
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
+}
 
+void subsino_state::ppis(machine_config &config)
+{
+	i8255_device &ppi1(I8255A(config, "ppi1"));
+	ppi1.in_pa_callback().set_ioport("SW1");
+	ppi1.in_pb_callback().set_ioport("SW2");
+	ppi1.in_pc_callback().set_ioport("SW3");
+
+	i8255_device &ppi2(I8255A(config, "ppi2"));
+	ppi2.in_pa_callback().set_ioport("SW4");
+	ppi2.in_pb_callback().set_ioport("INA");
+	ppi2.in_pc_callback().set_ioport("INB");
+}
+
+void subsino_state::ramdac(machine_config &config)
+{
+	PALETTE(config.replace(), m_palette).set_entries(0x100);
+
+	ramdac_device &ramdac(RAMDAC(config, "ramdac", m_palette)); // HMC HM86171 VGA 256 colour RAMDAC
+	ramdac.set_addrmap(0, &subsino_state::ramdac_map);
+}
+
+void subsino_state::victor21(machine_config &config)
+{
+	base(config);
+
+	// basic machine hardware
+	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::victor21_map);
+
+	i8255_device &ppi(I8255A(config, "ppi"));
+	ppi.out_pa_callback().set(FUNC(subsino_state::out_a_w));
+	ppi.tri_pa_callback().set_constant(0);
+	ppi.out_pb_callback().set(FUNC(subsino_state::out_b_w));
+	ppi.tri_pb_callback().set_constant(0);
+	ppi.in_pc_callback().set_ioport("INC");
+
+	// video hardware
+	SS9101(config, m_video, m_palette, subsino_depth3);
+
+	PALETTE(config, m_palette, FUNC(subsino_state::_2proms_palette), 0x100);
+
+	// sound hardware
 	YM2413(config, "ymsnd", XTAL(3'579'545)).add_route(ALL_OUTPUTS, "mono", 1.0);
 
 	OKIM6295(config, "oki", XTAL(4'433'619) / 4, okim6295_device::PIN7_HIGH).add_route(ALL_OUTPUTS, "mono", 1.0);  // Clock frequency & pin 7 not verified
@@ -2879,72 +2619,35 @@ void subsino_state::victor5(machine_config &config)
 
 void subsino_state::crsbingo(machine_config &config)
 {
-	// basic machine hardware
-	HD647180X(config, m_maincpu, XTAL(12'000'000));   // Unknown CPU and clock
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::crsbingo_map);
-	m_maincpu->set_addrmap(AS_IO, &subsino_state::subsino_iomap);
+	base(config);
 
-	TICKET_DISPENSER(config, m_hopper, attotime::from_msec(200));
+	// basic machine hardware
+	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::crsbingo_map);
 
 	// video hardware
-	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(60);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(0));
-	screen.set_size(512, 256);
-	screen.set_visarea(0, 512-1, 0+16, 256-16-1);
-	screen.set_screen_update(FUNC(subsino_state::screen_update));
-	screen.set_palette(m_palette);
-
-	GFXDECODE(config, m_gfxdecode, m_palette, subsino_depth4);
+	SS9101(config, m_video, m_palette, subsino_depth4);
 
 	PALETTE(config, m_palette, FUNC(subsino_state::_2proms_palette), 0x100);
 
-	MCFG_VIDEO_START_OVERRIDE(subsino_state,subsino)
-
 	// sound hardware
-	SPEAKER(config, "mono").front_center();
-
-	YM2413(config, "ymsnd", XTAL(3'579'545)).add_route(ALL_OUTPUTS, "mono", 1.0);   // Unknown clock
+	YM2413(config, "ymsnd", XTAL(3'579'545)).add_route(ALL_OUTPUTS, "mono", 1.0);
 }
 
 
 void subsino_state::srider(machine_config &config)
 {
+	base(config);
+	ppis(config);
+
 	// basic machine hardware
-	HD647180X(config, m_maincpu, XTAL(12'000'000));   // Unknown clock
 	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::srider_map);
-	m_maincpu->set_addrmap(AS_IO, &subsino_state::subsino_iomap);
-
-	i8255_device &ppi1(I8255A(config, "ppi1"));
-	ppi1.in_pa_callback().set_ioport("SW1");
-	ppi1.in_pb_callback().set_ioport("SW2");
-	ppi1.in_pc_callback().set_ioport("SW3");
-
-	i8255_device &ppi2(I8255A(config, "ppi2"));
-	ppi2.in_pa_callback().set_ioport("SW4");
-	ppi2.in_pb_callback().set_ioport("INA");
-	ppi2.in_pc_callback().set_ioport("INB");
-
-	TICKET_DISPENSER(config, m_hopper, attotime::from_msec(200));
 
 	// video hardware
-	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(60);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(0));
-	screen.set_size(512, 256);
-	screen.set_visarea(0, 512-1, 0+16, 256-16-1);
-	screen.set_screen_update(FUNC(subsino_state::screen_update));
-	screen.set_palette(m_palette);
-
-	GFXDECODE(config, m_gfxdecode, m_palette, subsino_depth4);
+	SS9101(config, m_video, m_palette, subsino_depth4);
 
 	PALETTE(config, m_palette, FUNC(subsino_state::_3proms_palette), 0x100);
 
-	MCFG_VIDEO_START_OVERRIDE(subsino_state,subsino)
-
 	// sound hardware
-	SPEAKER(config, "mono").front_center();
-
 	YM3812(config, "ymsnd", XTAL(3'579'545)).add_route(ALL_OUTPUTS, "mono", 1.0);
 
 	OKIM6295(config, "oki", XTAL(4'433'619) / 4, okim6295_device::PIN7_HIGH).add_route(ALL_OUTPUTS, "mono", 1.0);  // Clock frequency & pin 7 not verified
@@ -2965,49 +2668,24 @@ void subsino_state::dinofmly(machine_config &config)
 	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::dinofmly_map);
 
-	PALETTE(config.replace(), m_palette).set_entries(0x100);
-
-	ramdac_device &ramdac(RAMDAC(config, "ramdac", m_palette)); // HMC HM86171 VGA 256 colour RAMDAC
-	ramdac.set_addrmap(0, &subsino_state::ramdac_map);
+	// video hardware
+	ramdac(config);
 }
 
 void subsino_state::tisub(machine_config &config)
 {
+	base(config);
+	ppis(config);
+
 	// basic machine hardware
-	HD647180X(config, m_maincpu, XTAL(12'000'000));   // Unknown CPU and clock
 	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::tisub_map);
-	m_maincpu->set_addrmap(AS_IO, &subsino_state::subsino_iomap);
-
-	i8255_device &ppi1(I8255A(config, "ppi1"));
-	ppi1.in_pa_callback().set_ioport("SW1");
-	ppi1.in_pb_callback().set_ioport("SW2");
-	ppi1.in_pc_callback().set_ioport("SW3");
-
-	i8255_device &ppi2(I8255A(config, "ppi2"));
-	ppi2.in_pa_callback().set_ioport("SW4");
-	ppi2.in_pb_callback().set_ioport("INA");
-	ppi2.in_pc_callback().set_ioport("INB");
-
-	TICKET_DISPENSER(config, m_hopper, attotime::from_msec(200));
 
 	// video hardware
-	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(60);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(0));
-	screen.set_size(512, 256);
-	screen.set_visarea(0, 512-1, 0+16, 256-16-1);
-	screen.set_screen_update(FUNC(subsino_state::screen_update_reels));
-	screen.set_palette(m_palette);
-
-	GFXDECODE(config, m_gfxdecode, m_palette, subsino_depth4_reels);
+	SS9101(config, m_video, m_palette, subsino_depth4_reels);
 
 	PALETTE(config, m_palette, FUNC(subsino_state::_3proms_palette), 0x100);
 
-	MCFG_VIDEO_START_OVERRIDE(subsino_state, reels)
-
 	// sound hardware
-	SPEAKER(config, "mono").front_center();
-
 	YM3812(config, "ymsnd", XTAL(3'579'545)).add_route(ALL_OUTPUTS, "mono", 1.0);   // Unknown clock
 }
 
@@ -3030,55 +2708,31 @@ void subsino_state::newhunterd(machine_config &config)
 
 void subsino_state::stbsub(machine_config &config)
 {
+	tisub(config);
+
 	// basic machine hardware
-	HD647180X(config, m_maincpu, XTAL(12'000'000));   // Unknown clock
 	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::stbsub_map);
-	m_maincpu->set_addrmap(AS_IO, &subsino_state::subsino_iomap);
 
-	i8255_device &ppi1(I8255A(config, "ppi1"));
-	ppi1.in_pa_callback().set_ioport("SW1");
-	ppi1.in_pb_callback().set_ioport("SW2");
-	ppi1.in_pc_callback().set_ioport("SW3");
-
-	i8255_device &ppi2(I8255A(config, "ppi2"));
-	ppi2.in_pa_callback().set_ioport("SW4");
+	i8255_device &ppi2(*subdevice<i8255_device>("ppi2"));
 	ppi2.in_pb_callback().set_ioport("INB");
 	ppi2.in_pc_callback().set_ioport("INA");
 
 	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
-	TICKET_DISPENSER(config, m_hopper, attotime::from_msec(200));
 
 	// video hardware
-	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(60);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(0));
-	screen.set_size(512, 256);
-	screen.set_visarea(0, 512-1, 0+16, 256-16-1);
-	screen.set_screen_update(FUNC(subsino_state::screen_update_stbsub_reels));
-	screen.set_palette(m_palette);
+	m_video->set_info(subsino_stbsub);
 
-	GFXDECODE(config, m_gfxdecode, m_palette, subsino_stbsub);
-
-	PALETTE(config, m_palette).set_entries(0x100);
-	//PALETTE(config, m_palette, FUNC(subsino_state::_3proms_palette), 0x100);
-
-	ramdac_device &ramdac(RAMDAC(config, "ramdac", m_palette)); // HMC HM86171 VGA 256 colour RAMDAC
-	ramdac.set_addrmap(0, &subsino_state::ramdac_map);
-
-	MCFG_VIDEO_START_OVERRIDE(subsino_state,stbsub)
-
-	// sound hardware
-	SPEAKER(config, "mono").front_center();
-
-	YM3812(config, "ymsnd", XTAL(3'579'545)).add_route(ALL_OUTPUTS, "mono", 1.0);
+	ramdac(config);
 }
 
-void subsino_state::mtrainnv(machine_config &config)
+void subsino_state::sevenlnd(machine_config &config)
 {
 	stbsub(config);
 
 	// basic machine hardware
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::mtrainnv_map);
+	HD64180RP(config.replace(), m_maincpu, XTAL(12'000'000));
+	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::stbsub_map);
+	m_maincpu->set_addrmap(AS_IO, &subsino_state::subsino_iomap);
 }
 
 void subsino_state::trsocean(machine_config &config)
@@ -3086,7 +2740,9 @@ void subsino_state::trsocean(machine_config &config)
 	stbsub(config);
 
 	// basic machine hardware
+	HD64180RP(config.replace(), m_maincpu, XTAL(12'000'000)); // TODO: verify. Can't have internal RAM at $fe00-$ffff, where the game expects video RAM
 	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::trsocean_map);
+	m_maincpu->set_addrmap(AS_IO, &subsino_state::subsino_iomap);
 
 	config.device_remove("ymsnd");
 
@@ -3559,8 +3215,22 @@ ROM_START( ndongmul )
 	ROM_CONTINUE(               0x38000, 0x08000 )
 
 	ROM_REGION( 0x20000, "reels", 0 )
-	ROM_LOAD( "tms27c512.u29",  0x00000, 0x10000, BAD_DUMP CRC(c271fb5f) SHA1(980ab3f14b84dcb1802519047b6afdf0671259d2) ) // Bitrotten, address 0x00410 sometimes reads as 0002 and others as 0003
-	ROM_LOAD( "d27512.u30",     0x10000, 0x10000, CRC(55ddc00a) SHA1(8d6287f22a73792a438214098451809604186cb0) )
+	ROM_LOAD( "tms27c512.u29",  0x00000, 0x02000, BAD_DUMP CRC(c271fb5f) SHA1(980ab3f14b84dcb1802519047b6afdf0671259d2) ) // Bitrotten, address 0x00410 sometimes reads as 0002 and others as 0003
+	ROM_CONTINUE(               0x08000, 0x02000 )
+	ROM_CONTINUE(               0x02000, 0x02000 )
+	ROM_CONTINUE(               0x0a000, 0x02000 )
+	ROM_CONTINUE(               0x04000, 0x02000 )
+	ROM_CONTINUE(               0x0c000, 0x02000 )
+	ROM_CONTINUE(               0x06000, 0x02000 )
+	ROM_CONTINUE(               0x0e000, 0x02000 )
+	ROM_LOAD( "d27512.u30",     0x10000, 0x02000, CRC(55ddc00a) SHA1(8d6287f22a73792a438214098451809604186cb0) )
+	ROM_CONTINUE(               0x18000, 0x02000 )
+	ROM_CONTINUE(               0x12000, 0x02000 )
+	ROM_CONTINUE(               0x1a000, 0x02000 )
+	ROM_CONTINUE(               0x14000, 0x02000 )
+	ROM_CONTINUE(               0x1c000, 0x02000 )
+	ROM_CONTINUE(               0x16000, 0x02000 )
+	ROM_CONTINUE(               0x1e000, 0x02000 )
 
 	ROM_REGION( 0x00300, "proms", 0 )
 	ROM_LOAD( "n82s129an.u1",   0x00000, 0x00100, CRC(69af17fc) SHA1(38546f5665cf731195ac384aca182c56884333f0) )
@@ -4222,8 +3892,6 @@ ROM_END
    No bipolar PROMs on this PCB.
  Known issues:
    When setting "Clear Ticket Unit" DIP switch to 100, the game resets after betting 120.
-   Lamps aren't working properly.
-   There's a gray stripe on the title screen that isn't present on the real hardware.
 */
 
 ROM_START( sevenlnd )
@@ -4254,7 +3922,6 @@ ROM_END
    Same PCB as "sevenlnd", but with a PAL soldered to SW0 dip switches bank (this socket is empty on "sevenlnd").
    Bad graphics on title screen, but happens also on real hardware. Mismatched program and tile ROMs,
    a poor effort at a hack, or a buggy development version?
-   There's a gray stripe on the title screen that isn't present on the real hardware.
    Recording from real hardware: https://youtu.be/By7Xi5jf2Qc
 */
 ROM_START( luckyseven )
@@ -4481,13 +4148,6 @@ void subsino_state::init_stbsub()
 	rom[0x07ab] = 0x18; // patch "winning protection" check
 	rom[0x0957] = 0x18; // patch "losing protection" check
 #endif
-
-	for (uint8_t reel = 0; reel < 3; reel++)
-	{
-		m_reel_attr[reel] = std::make_unique<uint8_t[]>(0x200);
-
-		save_pointer(NAME(m_reel_attr[reel]), 0x200, reel);
-	}
 }
 
 void subsino_state::init_stisub()
@@ -4500,13 +4160,6 @@ void subsino_state::init_stisub()
 	rom[0x7ed] = 0x18; //patch "winning protection" check
 	rom[0x9bb] = 0x18; //patch "losing protection" check
 #endif
-
-	for (uint8_t reel = 0; reel < 3; reel++)
-	{
-		m_reel_attr[reel] = std::make_unique<uint8_t[]>(0x200);
-
-		save_pointer(NAME(m_reel_attr[reel]), 0x200, reel);
-	}
 }
 
 void subsino_state::init_tesorone()
@@ -4519,13 +4172,6 @@ void subsino_state::init_tesorone()
 	rom[0x08b6] = 0x18; // patch "winning protection" check
 	rom[0x0a84] = 0x18; // patch "losing protection" check
 #endif
-
-	for (uint8_t reel = 0; reel < 3; reel++)
-	{
-		m_reel_attr[reel] = std::make_unique<uint8_t[]>(0x200);
-
-		save_pointer(NAME(m_reel_attr[reel]), 0x200, reel);
-	}
 }
 
 void subsino_state::init_tesorone230()
@@ -4538,13 +4184,6 @@ void subsino_state::init_tesorone230()
 	rom[0x08ba] = 0x18; // patch "winning protection" check
 	rom[0x0a88] = 0x18; // patch "losing protection" check
 #endif
-
-	for (uint8_t reel = 0; reel < 3; reel++)
-	{
-		m_reel_attr[reel] = std::make_unique<uint8_t[]>(0x200);
-
-		save_pointer(NAME(m_reel_attr[reel]), 0x200, reel);
-	}
 }
 
 void subsino_state::init_grndprix()
@@ -4557,23 +4196,6 @@ void subsino_state::init_grndprix()
 	rom[0x07ab] = 0x18; // patch "winning protection" check
 	rom[0x096f] = 0x18; // patch "losing protection" check
 #endif
-
-	for (uint8_t reel = 0; reel < 3; reel++)
-	{
-		m_reel_attr[reel] = std::make_unique<uint8_t[]>(0x200);
-
-		save_pointer(NAME(m_reel_attr[reel]), 0x200, reel);
-	}
-}
-
-void subsino_state::init_mtrainnv()
-{
-	for (uint8_t reel = 0; reel < 3; reel++)
-	{
-		m_reel_attr[reel] = std::make_unique<uint8_t[]>(0x200);
-
-		save_pointer(NAME(m_reel_attr[reel]), 0x200, reel);
-	}
 }
 
 template <offs_t Offset>
@@ -4588,13 +4210,6 @@ void subsino_state::init_trsocean()
 	//rom[0x7ab] = 0x18; //patch "winning protection" check
 	//rom[0x96f] = 0x18; //patch "losing protection" check
 #endif
-
-	for (uint8_t reel = 0; reel < 3; reel++)
-	{
-		m_reel_attr[reel] = std::make_unique<uint8_t[]>(0x200);
-
-		save_pointer(NAME(m_reel_attr[reel]), 0x200, reel);
-	}
 }
 
 } // anonymous namespace
@@ -4614,13 +4229,13 @@ GAMEL( 1992, tisub,       0,        tisub,      tisub,    subsino_state, init_ti
 GAMEL( 1992, tisuba,      tisub,    tisub,      tisub,    subsino_state, init_tisub,           ROT0, "Subsino",           "Treasure Island (Subsino, set 2)",            0,                   layout_tisub    )
 GAMEL( 1992, tisubb,      tisub,    tisub,      tisubb,   subsino_state, init_tisubb,          ROT0, "American Alpha",    "Treasure Island (American Alpha, v3.0N)",     0,                   layout_tisubb   )
 
-// tilemaps, lamps and inputs troubles.
-GAMEL( 1992, newhunter,   tisub,    tisub,      tisub,    subsino_state, init_tisubb,          ROT0, "Karam",             "New HUNTer",                                  MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING, layout_tisubb   ) // 1989 on screen, but this bootleg is from 1992
-GAMEL( 1993, newhunterb,  tisub,    newhunterb, tisub,    subsino_state, init_newhunterb,      ROT0, "bootleg",           "New HUNTer (bootleg, set 1)",                 MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING, layout_tisubb   )
+// lamps and inputs troubles.
+GAMEL( 1992, newhunter,   tisub,    tisub,      tisub,    subsino_state, init_tisubb,          ROT0, "Karam",             "New HUNTer",                                  MACHINE_NOT_WORKING, layout_tisubb   ) // 1989 on screen, but this bootleg is from 1992
+GAMEL( 1993, newhunterb,  tisub,    newhunterb, tisub,    subsino_state, init_newhunterb,      ROT0, "bootleg",           "New HUNTer (bootleg, set 1)",                 MACHINE_NOT_WORKING, layout_tisubb   )
 
 GAMEL( 1993, newhunterc,  tisub,    newhunterb, tisub,    subsino_state, init_newhunterc,      ROT0, "bootleg",           "New HUNTer (bootleg, set 2)",                 MACHINE_NOT_WORKING, layout_tisubb   ) // 1989 on screen, but "Copyright 1993 SubSino Corp. Taipei, Taiwan." on program ROM
-GAMEL( 1993, newhunterd,  tisub,    newhunterd, tisub,    subsino_state, empty_init,           ROT0, "bootleg",           "New HUNTer (bootleg, set 3)",                 MACHINE_NOT_WORKING, layout_tisubb   ) // reel GFX don't appear, inputs
-GAMEL( 1998, ndongmul,    0,        newhunterb, tisub,    subsino_state, init_newhunterc,      ROT0, "Hyoja Game",        "New DongmulDongmul",                          MACHINE_NOT_WORKING, layout_tisubb   ) // hangs after a while, bad reels GFX loading / decode
+GAMEL( 1993, newhunterd,  tisub,    newhunterd, tisub,    subsino_state, empty_init,           ROT0, "bootleg",           "New HUNTer (bootleg, set 3)",                 MACHINE_NOT_WORKING, layout_tisubb   )
+GAMEL( 1998, ndongmul,    0,        newhunterb, tisub,    subsino_state, init_newhunterc,      ROT0, "Hyoja Game",        "New DongmulDongmul",                          MACHINE_NOT_WORKING, layout_tisubb   ) // hangs after a while
 
 
 GAMEL( 1991, crsbingo,    0,        crsbingo,   crsbingo, subsino_state, init_crsbingo,        ROT0, "Subsino",           "Poker Carnival",                              0,                   layout_crsbingo )
@@ -4633,12 +4248,12 @@ GAMEL( 1995, stisub,      stbsub,   stbsub,     stbsub,   subsino_state, init_st
 GAMEL( 1995, tesorone,    stbsub,   stbsub,     tesorone, subsino_state, init_tesorone,        ROT0, "Subsino",           "Tesorone Dell'Isola (Italy, v2.41)",          0,                   layout_stisub   )
 GAMEL( 1995, tesorone240, stbsub,   stbsub,     tesorone, subsino_state, init_tesorone,        ROT0, "Subsino",           "Tesorone Dell'Isola (Italy, v2.40)",          0,                   layout_stisub   )
 GAMEL( 1995, tesorone230, stbsub,   stbsub,     tesorone, subsino_state, init_tesorone230,     ROT0, "Subsino",           "Tesorone Dell'Isola (Italy, v2.30)",          0,                   layout_stisub   )
-GAMEL( 1995, sevenlnd,    stbsub,   mtrainnv,   stbsub,   subsino_state, init_mtrainnv,        ROT0, "bootleg",           "Seven Land",                                  MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING, layout_stisub   )
-GAMEL( 1995, luckyseven,  stbsub,   mtrainnv,   stbsub,   subsino_state, init_mtrainnv,        ROT0, "bootleg",           "Lucky Seven",                                 MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING, layout_stisub   )
-GAMEL( 1995, grndprix,    stbsub,   mtrainnv,   stbsub,   subsino_state, init_grndprix,        ROT0, "bootleg",           "Grand Prix (Treasure Bonus bootleg)",         MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING, layout_stisub   ) // bad dump of a GFX ROM
+GAMEL( 1995, sevenlnd,    stbsub,   sevenlnd,   stbsub,   subsino_state, empty_init,           ROT0, "bootleg",           "Seven Land",                                  MACHINE_NOT_WORKING, layout_stisub   )
+GAMEL( 1995, luckyseven,  stbsub,   sevenlnd,   stbsub,   subsino_state, empty_init,           ROT0, "bootleg",           "Lucky Seven",                                 MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING, layout_stisub   )
+GAMEL( 1995, grndprix,    stbsub,   stbsub,     stbsub,   subsino_state, init_grndprix,        ROT0, "bootleg",           "Grand Prix (Treasure Bonus bootleg)",         MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING, layout_stisub   ) // bad dump of a GFX ROM
 
-GAME(  1996, trsocean,    0,        trsocean,   stbsub,   subsino_state, init_trsocean<0x933>, ROT0, "Subsino / Sunwise", "Treasure Ocean (v1.5A)",                      MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING ) // "reels" decoding, inputs/outputs
-GAME(  1996, trsoceana,   trsocean, trsocean,   stbsub,   subsino_state, init_trsocean<0xe1f>, ROT0, "Subsino",           "Treasure Ocean (v1.2)",                       MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING ) // "reels" decoding, inputs/outputs
+GAME(  1996, trsocean,    0,        trsocean,   stbsub,   subsino_state, init_trsocean<0x933>, ROT0, "Subsino / Sunwise", "Treasure Ocean (v1.5A)",                      MACHINE_NOT_WORKING ) // inputs/outputs
+GAME(  1996, trsoceana,   trsocean, trsocean,   stbsub,   subsino_state, init_trsocean<0xe1f>, ROT0, "Subsino",           "Treasure Ocean (v1.2)",                       MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING ) // inputs/outputs. Can only get to the cover puzzle game, so the graphics of the main game are untested
 
 GAMEL( 1996, sharkpy,     0,        sharkpy,    sharkpy,  subsino_state, init_sharkpy,         ROT0, "Subsino",           "Shark Party (Italy, v1.3)",                   0,                   layout_sharkpy  ) // missing POST messages?
 GAMEL( 1996, sharkpya,    sharkpy,  sharkpy,    sharkpy,  subsino_state, init_sharkpy,         ROT0, "Subsino",           "Shark Party (Italy, v1.6)",                   0,                   layout_sharkpy  ) // missing POST messages?
@@ -4652,4 +4267,4 @@ GAMEL( 1996, smoto20,     0,        srider,     smoto20,  subsino_state, init_sm
 GAMEL( 1996, smoto16,     smoto20,  srider,     smoto16,  subsino_state, init_smoto16,         ROT0, "Subsino",           "Super Moto (Italy, v1.6)",                    0,                   layout_smoto    )
 GAMEL( 1996, smoto13,     smoto20,  srider,     smoto16,  subsino_state, init_smoto13,         ROT0, "Subsino",           "Super Rider (v1.3)",                          0,                   layout_smoto    )
 
-GAME(  1996, mtrainnv,    mtrain,   mtrainnv,   stbsub,   subsino_state, init_mtrainnv,        ROT0, "Subsino",           "Magic Train (Clear NVRAM ROM?)",              MACHINE_NOT_WORKING )
+GAME(  1996, mtrainnv,    mtrain,   stbsub,     stbsub,   subsino_state, empty_init,           ROT0, "Subsino",           "Magic Train (Clear NVRAM ROM?)",              MACHINE_NOT_WORKING )
