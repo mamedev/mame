@@ -176,8 +176,10 @@ Pass-through handler
 Tracks a pass-through handler installed in an
 :ref:`address space <luascript-ref-addrspace>`.  A memory pass-through handler
 receives notifications on accesses to a specified range of addresses, and can
-modify the data that is read or written if desired.  Note that pass-through handler
-callbacks are not run as coroutines.
+modify the data that is read or written if desired.  For spaces with a 64-bit data bus,
+the data and mask are passed as signed Lua integers preserving all 64 bits.
+The callback may return a signed Lua integer to replace the data.
+Pass-through handler callbacks are not run as coroutines.
 
 Instantiation
 ~~~~~~~~~~~~~
