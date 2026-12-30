@@ -362,7 +362,7 @@ msgstr "BIOS"
 #: src/frontend/mame/ui/utils.cpp:99
 msgctxt "machine-filter"
 msgid "Not BIOS"
-msgstr "Inget BIOS"
+msgstr "Inte BIOS-system"
 
 #: src/frontend/mame/ui/utils.cpp:100
 msgctxt "machine-filter"
@@ -392,12 +392,12 @@ msgstr "Källfil"
 #: src/frontend/mame/ui/utils.cpp:105
 msgctxt "machine-filter"
 msgid "Save Supported"
-msgstr "Stöd för sparning"
+msgstr "Tillstånd kan sparas"
 
 #: src/frontend/mame/ui/utils.cpp:106
 msgctxt "machine-filter"
 msgid "Save Unsupported"
-msgstr "Inte stöd för sparning"
+msgstr "Tillstånd kan inte sparas"
 
 #: src/frontend/mame/ui/utils.cpp:107
 msgctxt "machine-filter"
