@@ -30,6 +30,10 @@
 
 unsigned constexpr BUF_SIZE = 4096;
 
+// The image device has no seek-complete line. Approximate the time to
+// settle after a buffered burst using the XT-1140 single-track seek time.
+static constexpr attotime BUFFERED_SETTLE = attotime::from_msec(5);
+
 enum state : u32
 {
 	IDLE = 0,
@@ -37,6 +41,7 @@ enum state : u32
 	EXECUTE_READ,
 	EXECUTE_WRITE,
 
+	SEEK_BUFFERED, // buffered step pulses sent, polling enabled
 	SEEK_POLLED0,  // recalibrate/seek with polling
 	SEEK_POLLED1,  // recalibrate/seek with polling
 
@@ -351,57 +356,47 @@ void upd7261_device::command_w(u8 data)
 			m_state_timer->adjust(execute);
 			break;
 		case 0x5: // recalibrate
-			LOGMASKED(LOG_COMMAND, "recalibrate (%s mode with polling %s)\n",
-				BIT(data, 3) ? "buffered" : "normal", (m_specify.dtlh & DTLH_NPOL) ? "disabled" : "enabled");
-			m_buf_index = 0;
-			m_buf_count = 0;
-
-			if (m_specify.mode & SM_SSEC)
-			{
-				if (m_specify.dtlh & DTLH_NPOL)
-				{
-					// non-polled mode
-					m_buf[m_buf_count++] = IST_SEN | m_ua;
-					m_state = COMPLETE;
-
-					m_state_timer->adjust(attotime::from_ticks(m_specify.stp(m_pcn[m_ua]), clock()));
-					m_pcn[m_ua] = 0;
-				}
-				else
-				{
-					// polled mode
-					m_state = SEEK_POLLED0;
-					m_state_timer->adjust(execute, 0);
-				}
-			}
-			break;
 		case 0x6: // seek
-			LOGMASKED(LOG_COMMAND, "seek pcn 0x%04x (%s mode with polling %s)\n",
-				u16(m_buf[0]) << 8 | m_buf[1], BIT(data, 3) ? "buffered" : "normal",
+		{
+			bool const recalibrate = (data >> 4) == 0x5;
+			bool const buffered = BIT(data, 3);
+			u16 const pcn = recalibrate ? 0 : (u16(m_buf[0]) << 8 | m_buf[1]);
+
+			LOGMASKED(LOG_COMMAND, "%s pcn 0x%04x (%s mode with polling %s)\n",
+				recalibrate ? "recalibrate" : "seek", pcn, buffered ? "buffered" : "normal",
 				(m_specify.dtlh & DTLH_NPOL) ? "disabled" : "enabled");
 
 			m_buf_index = 0;
 			m_buf_count = 0;
 			if (m_specify.mode & SM_SSEC)
 			{
-				u16 const pcn = u16(m_buf[0]) << 8 | m_buf[1];
+				unsigned const distance = std::abs(int(pcn) - int(m_pcn[m_ua]));
+
+				// NEC uPD7261A/B, pp. 6-8, 6-21 and 6-22: buffered stepping
+				// uses 500-660 clocks per pulse, independent of SPECIFY.
+				// Buffered recalibrate always sends 1023 pulses.
+				unsigned const pulses = recalibrate ? 1023 : distance;
+				bool const buffered_move = buffered && pulses;
+				attotime const burst = attotime::from_ticks(500 * pulses, clock());
 
 				if (m_specify.dtlh & DTLH_NPOL)
 				{
-					// non-polled mode
+					// Without polling, report command end only at seek completion.
 					m_buf[m_buf_count++] = IST_SEN | m_ua;
 					m_state = COMPLETE;
-
-					m_state_timer->adjust(attotime::from_ticks(m_specify.stp((pcn > m_pcn[m_ua]) ? pcn - m_pcn[m_ua] : m_pcn[m_ua] - pcn), clock()));
+					m_state_timer->adjust(buffered_move ? burst + BUFFERED_SETTLE : attotime::from_ticks(m_specify.stp(distance), clock()));
 					m_pcn[m_ua] = pcn;
 				}
 				else
 				{
-					m_state = SEEK_POLLED0;
-					m_state_timer->adjust(execute, pcn);
+					// With polling, CEH follows the pulse train in buffered
+					// mode, but is immediate for normal stepping.
+					m_state = buffered_move ? SEEK_BUFFERED : SEEK_POLLED0;
+					m_state_timer->adjust(buffered_move ? burst : execute, pcn);
 				}
 			}
 			break;
+		}
 		case 0x7: // format
 			LOGMASKED(LOG_COMMAND, "format (not emulated)\n");
 			break;
@@ -635,12 +630,14 @@ attotime upd7261_device::state_step(s32 param)
 		set_dreq(m_state == EXECUTE_WRITE);
 		break;
 
+	case SEEK_BUFFERED:
 	case SEEK_POLLED0:
+		delay = (m_state == SEEK_BUFFERED) ? BUFFERED_SETTLE : attotime::from_ticks(m_specify.stp(std::abs(m_pcn[m_ua] - param)), clock());
+
 		m_status &= ~S_CB;
 		m_status |= S_CEH;
 		m_state = SEEK_POLLED1;
 
-		delay = attotime::from_ticks(m_specify.stp(std::abs(m_pcn[m_ua] - param)), clock());
 		m_pcn[m_ua] = param;
 
 		set_int(true);
