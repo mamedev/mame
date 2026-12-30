@@ -669,6 +669,7 @@ int cbm_iec_device::get_signal(int signal, const attotime &time)
 #include "diag264_lb_iec.h"
 #include "dolphindos.h"
 #include "dps1101.h"
+#include "elink.h"
 #include "fd2000.h"
 #include "indusgt.h"
 #include "interpod.h"
@@ -738,6 +739,7 @@ void cbm_iec_printer_devices(device_slot_interface &device)
 {
 	device.option_add("c1526", C1526);
 	device.option_add("dps1101", DPS1101);
+	device.option_add("elink", CBM_ELINK);
 	device.option_add("interpod", CBM_INTERPOD);
 	device.option_add("mcs801", MCS801);
 	device.option_add("mcs810", MCS810);

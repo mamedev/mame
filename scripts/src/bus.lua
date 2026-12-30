@@ -1708,6 +1708,8 @@ if BUSES["CBMIEC"] then
 		MAME_DIR .. "src/devices/bus/cbmiec/diag264_lb_iec.h",
 		MAME_DIR .. "src/devices/bus/cbmiec/dolphindos.cpp",
 		MAME_DIR .. "src/devices/bus/cbmiec/dolphindos.h",
+		MAME_DIR .. "src/devices/bus/cbmiec/elink.cpp",
+		MAME_DIR .. "src/devices/bus/cbmiec/elink.h",
 		MAME_DIR .. "src/devices/bus/cbmiec/fd2000.cpp",
 		MAME_DIR .. "src/devices/bus/cbmiec/fd2000.h",
 		MAME_DIR .. "src/devices/bus/cbmiec/interpod.cpp",
