@@ -234,6 +234,7 @@ protected:
 	inline void write_io_byte(offs_t address, uint8_t data);
 
 	// execution logic
+	inline void idle_load();
 	inline void run_state();
 	inline void debug();
 	virtual void reset_state();
@@ -457,6 +458,8 @@ protected:
 	bool m_clear;
 	bool m_test;
 	bool m_tpb_held;
+	bool m_run_refused;
+	bool m_load_paused;
 	uint8_t m_ems;
 	int                 m_irq;              // interrupt request
 	int                 m_dmain;            // DMA input request
