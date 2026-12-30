@@ -26,6 +26,7 @@
 #include "machine/z8536.h"
 #include "abc1600_v.h"
 #include "softlist_dev.h"
+#include "x37_mmu.h"
 #include "x37_sasi.h"
 
 //#define VERBOSE 1
@@ -43,6 +44,7 @@ namespace {
 #define Z8530A_1_TAG "16h"
 #define Z8530A_2_TAG "16o"
 #define FD1797_TAG   "15g"
+#define MMU_TAG      "mac"
 
 class x37_state : public driver_device
 {
@@ -50,6 +52,7 @@ public:
 	x37_state(const machine_config &mconfig, device_type type, const char *tag) :
 		driver_device(mconfig, type, tag),
 		m_cpu(*this, MC68010_TAG),
+		m_mmu(*this, MMU_TAG),
 		m_fpu(*this, NS32081_TAG),
 		m_dmac(*this, MC68450_TAG),
 		m_cio(*this, Z8536A_TAG),
@@ -59,11 +62,7 @@ public:
 		m_fdc(*this, FD1797_TAG),
 		m_floppy(*this, FD1797_TAG":%u", 0U),
 		m_sasi(*this, "sasi"),
-		m_watchdog(*this, "watchdog"),
-		m_ram(*this, "ram", 0x400000, ENDIANNESS_LITTLE),
-		m_segment_ram(*this, "segment_ram", 0x1000, ENDIANNESS_LITTLE),
-		m_page_ram(*this, "page_ram", 0x1000*2, ENDIANNESS_LITTLE),
-		m_boot_rom(*this, MC68010_TAG)
+		m_watchdog(*this, "watchdog")
 	{ }
 
 	void x37(machine_config &config);
@@ -73,7 +72,8 @@ protected:
 	virtual void machine_reset() override ATTR_COLD;
 
 private:
-	required_device<m68000_musashi_device> m_cpu;
+	required_device<m68010_device> m_cpu;
+	required_device<x37_mmu_device> m_mmu;
 	required_device<ns32081_device> m_fpu;
 	required_device<hd63450_device> m_dmac;
 	required_device<z8536_device> m_cio;
@@ -84,23 +84,13 @@ private:
 	required_device_array<floppy_connector, 3> m_floppy;
 	required_device<luxor_x37_sasi_device> m_sasi;
 	required_device<watchdog_timer_device> m_watchdog;
-	memory_share_creator<u8> m_ram;
-	memory_share_creator<u8> m_segment_ram;
-	memory_share_creator<u16> m_page_ram;
-	required_memory_region m_boot_rom;
 
 	static void floppy_formats(format_registration &fr);
 
 	void program_map(address_map &map) ATTR_COLD;
 	void cpu_space_map(address_map &map) ATTR_COLD;
-
-	int get_fc() { if (m_dmac_own) return M68K_FC_SUPERVISOR_DATA; else return m_cpu->get_fc(); }
-	int get_task(offs_t offset);
-	offs_t get_ma(offs_t offset, bool &at0, bool &at1);
-	uint16_t mapper_r(offs_t offset);
-	void mapper_w(offs_t offset, uint16_t data);
-	uint16_t ram_r(offs_t offset, uint16_t mem_mask);
-	void ram_w(offs_t offset, uint16_t data, uint16_t mem_mask);
+	void ram_map(address_map &map) ATTR_COLD;
+	void bus_map(address_map &map) ATTR_COLD;
 
 	uint16_t edc_status_r(offs_t offset);
 
@@ -110,30 +100,30 @@ private:
 	void cio_pc_w(uint8_t data);
 	u8 scc_irq_ack_r();
 	void sasi_int_w(int state) { m_sasi_int = state; }
-	void dmac_own_w(int state) { m_dmac_own = !state; }
 
 	void xdck_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 
-	u8 m_cb = 0xff;
 	bool m_sasi_int = 1;
-	bool m_dmac_own = false;
 };
 
 void x37_state::program_map(address_map &map)
 {
-	map(0x000000, 0x3fffff).rw(FUNC(x37_state::ram_r), FUNC(x37_state::ram_w));
+	map(0x000000, 0xffffff).rw(m_mmu, FUNC(x37_mmu_device::read), FUNC(x37_mmu_device::write));
+}
+
+void x37_state::ram_map(address_map &map)
+{
+	map(0x000000, 0x3fffff).ram().share("ram");
+}
+
+void x37_state::bus_map(address_map &map)
+{
+	map(0x000000, 0x007fff).mirror(0x008000).rom().region(MC68010_TAG, 0);
 	map(0x400000, 0x47ffff).m(ABC1600_MOVER_TAG, FUNC(abc1600_mover_device::vram_map)).umask16(0xffff);
 	map(0x480100, 0x480101).mirror(0xfe).m(ABC1600_MOVER_TAG, FUNC(abc1600_mover_device::crtc_map)).umask16(0xffff);
 	map(0x480800, 0x480807).mirror(0xf8).m(ABC1600_MOVER_TAG, FUNC(abc1600_mover_device::iowr0_map)).umask16(0xffff);
 	map(0x480900, 0x4809ff).m(ABC1600_MOVER_TAG, FUNC(abc1600_mover_device::iowr1_map)).umask16(0xffff);
 	map(0x480a00, 0x480a07).mirror(0xf8).m(ABC1600_MOVER_TAG, FUNC(abc1600_mover_device::iowr2_map)).umask16(0xffff);
-	for (offs_t base = 0x800000; base < 0xc00000; base += 0x200)
-	{
-		offs_t const mapper_base = (base - 0x800000) >> 1;
-		map(base, base + 0xff).lrw16(
-			NAME(([this, mapper_base](offs_t offset) -> u16 { return mapper_r(mapper_base + offset); })),
-			NAME(([this, mapper_base](offs_t offset, u16 data) { mapper_w(mapper_base + offset, data); })));
-	}
 	map(0x800100, 0x80017f).rw(m_cio, FUNC(z8536_device::read), FUNC(z8536_device::write)).umask16(0x00ff);
 	map(0x810100, 0x810101).r(FUNC(x37_state::edc_status_r));
 	map(0x820100, 0x820101).rw(m_fpu, FUNC(ns32081_device::slow_read), FUNC(ns32081_device::slow_write));
@@ -148,6 +138,9 @@ void x37_state::program_map(address_map &map)
 	map(0xfdb044, 0xfdb045).rw(m_fdc, FUNC(fd1797_device::sector_r), FUNC(fd1797_device::sector_w)).umask16(0x00ff);
 	map(0xfdb046, 0xfdb047).rw(m_fdc, FUNC(fd1797_device::data_r), FUNC(fd1797_device::data_w)).umask16(0x00ff);
 	map(0xfdb080, 0xfdb081).w(FUNC(x37_state::xdck_w));
+	map(0xfffff0, 0xffffff).lr16(NAME([]() -> u16 { return 0xffff; })).nopw();
+	map(0xfffff7, 0xfffff7).lr8(NAME([this]() -> u8 { return m_cio->intack_r(); }));
+	map(0xfffff9, 0xfffff9).lr8(NAME([this]() -> u8 { return scc_irq_ack_r(); }));
 }
 
 void x37_state::cpu_space_map(address_map &map)
@@ -160,127 +153,6 @@ void x37_state::cpu_space_map(address_map &map)
 static INPUT_PORTS_START( x37 )
 	// keyboard inputs defined in devices/bus/abckb/abc99.cpp
 INPUT_PORTS_END
-
-offs_t x37_state::get_ma(offs_t offset, bool &at0, bool &at1)
-{
-	offs_t const sega = ((offset & 0x1fc000) >> 10) | get_task(offset);
-	u8 const segd = m_segment_ram[sega];
-	offs_t const pga = ((offset & 0x3c00) >> 2) | (segd & 0x7f);
-	u16 const pgd = m_page_ram[pga];
-	at0 = BIT(pgd, 14);
-	at1 = BIT(pgd, 15);
-
-	offs_t const logical = offset << 1;
-	offs_t ma = ((pgd & 0xfff) << 11) | (logical & 0x7ff);
-
-	// TPT
-	int const fc = get_fc();
-	if (BIT(fc, 2) && ((m_cb & 0xc0) == 0xc0)) {
-		if (!(logical & 0xc00000) || ((logical & 0xc00100) == 0xc00000)) {
-			ma = (logical & 0x380000) | (ma & 0x47ffff);
-			at1 = BIT(logical, 22);
-		}
-	}
-	return ma;
-}
-
-uint16_t x37_state::ram_r(offs_t offset, uint16_t mem_mask)
-{
-	u16 data = 0;
-
-	if (BIT(m_cb, 7) && (offset < 0x8000)) {
-		offs_t boot_offset = (offset << 1) & 0x7fff;
-		if (ACCESSING_BITS_0_7)
-			data |= m_boot_rom->base()[boot_offset & ~1];
-		if (ACCESSING_BITS_8_15)
-			data |= m_boot_rom->base()[boot_offset | 1] << 8;
-	} else {
-		bool at0, at1;
-		offs_t const ma = get_ma(offset, at0, at1);
-
-		if (!machine().side_effects_disabled() && at1 && !at0) {
-			// AT1=1, AT0=0: no access
-			if (!m_dmac_own)
-				m_cpu->set_buserror_details(offset << 1, 1, m_cpu->get_fc(), true);
-			LOG("%s: Invalid RAM read at offset %06x (MA %06x, AT1=1, AT0=0)\n", machine().describe_context(), offset<<1, ma);
-		} else if (ma < 0x400000) {
-			if (ACCESSING_BITS_0_7)
-				data |= m_ram[ma & ~1];
-			if (ACCESSING_BITS_8_15)
-				data |= m_ram[ma | 1] << 8;
-		} else {
-			data = m_cpu->space(AS_PROGRAM).read_word(ma);
-		}
-	}
-
-	return data;
-}
-
-void x37_state::ram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
-{
-	bool at0, at1;
-	offs_t const ma = get_ma(offset, at0, at1);
-
-	if (!machine().side_effects_disabled() && !at0) {
-		// AT0=0: read-only (AT1=0) or no access (AT1=1)
-		if (!m_dmac_own)
-			m_cpu->set_buserror_details(offset << 1, 0, m_cpu->get_fc(), true);
-		LOG("%s: Invalid RAM write at offset %06x (MA %06x, AT1=%d, AT0=0)\n", machine().describe_context(), offset<<1, ma, at1);
-		return;
-	}
-
-	if (ma < 0x400000) {
-		if (ACCESSING_BITS_0_7)
-			m_ram[ma & ~1] = data;
-		if (ACCESSING_BITS_8_15)
-			m_ram[ma | 1] = data >> 8;
-	} else {
-		m_cpu->space(AS_PROGRAM).write_word(ma, data, mem_mask);
-	}
-}
-
-int x37_state::get_task(offs_t offset)
-{
-	int const fc = get_fc();
-
-	if (!BIT(fc, 2) || (BIT(fc, 2) && BIT(offset, 22)))
-		return (m_cb & 0x0f) ^ 0xf;
-	else
-		return 0;
-}
-
-uint16_t x37_state::mapper_r(offs_t offset)
-{
-	offs_t const logical = offset | 0x400000;
-	offs_t const sega = ((offset & 0x1fc000) >> 10) | get_task(logical);
-	u8 const segd = m_segment_ram[sega];
-
-	if (BIT(offset, 6)) {
-		offs_t const pga = ((offset & 0x3c00) >> 2) | (segd & 0x7f);
-		return m_page_ram[pga];
-	} else {
-		return (BIT(segd, 7) << 15) | (segd & 0x7f);
-	}
-}
-
-void x37_state::mapper_w(offs_t offset, uint16_t data)
-{
-	offs_t const logical = offset | 0x400000;
-	offs_t const sega = ((offset & 0x1fc000) >> 10) | get_task(logical);
-
-	if (BIT(offset, 6)) {
-		u8 const segd = m_segment_ram[sega];
-		offs_t const pga = ((offset & 0x3c00) >> 2) | (segd & 0x7f);
-		m_page_ram[pga] = data;
-
-		LOG("%s: %06x PAGE RAM %03x:%04x (SEG %03x:%04x)\n", machine().describe_context(), offset, pga, data, sega, (BIT(segd, 7) << 15) | (segd & 0x7f));
-	} else {
-		u8 const segd = (BIT(data, 15) << 7) | (data & 0x7f);
-		m_segment_ram[sega] = segd;
-
-		LOG("%s: %06x SEGMENT RAM %03x:%04x\n", machine().describe_context(), offset, sega, segd);
-	}
-}
 
 uint16_t x37_state::edc_status_r(offs_t offset)
 {
@@ -357,7 +229,7 @@ void x37_state::cio_pb_w(uint8_t data)
 
 	*/
 
-	m_cb = data;
+	m_mmu->control_w(data);
 
 	LOG("%s CB %02x\n", machine().describe_context(), data);
 }
@@ -483,22 +355,12 @@ void x37_state::floppy_formats(format_registration &fr)
 
 void x37_state::machine_start()
 {
-	for (auto & s : m_segment_ram)
-		s = 0xff;
-
-	for (auto & s : m_page_ram)
-		s = 0xffff;
-
-	save_item(NAME(m_cb));
 	save_item(NAME(m_sasi_int));
-	save_item(NAME(m_dmac_own));
 }
 
 void x37_state::machine_reset()
 {
 	m_cpu->set_emmu_enable(true);
-
-	m_cb = 0xff;
 
 	xdck_w(0, 0, 0xffff);
 }
@@ -510,12 +372,16 @@ void x37_state::x37(machine_config &config)
 	m_cpu->set_addrmap(AS_PROGRAM, &x37_state::program_map);
 	m_cpu->set_addrmap(m68000_base_device::AS_CPU_SPACE, &x37_state::cpu_space_map);
 
+	LUXOR_X37_MMU(config, m_mmu, m_cpu);
+	m_mmu->set_addrmap(x37_mmu_device::AS_RAM, &x37_state::ram_map);
+	m_mmu->set_addrmap(x37_mmu_device::AS_BUS, &x37_state::bus_map);
+
 	WATCHDOG_TIMER(config, m_watchdog).set_time(attotime::from_msec(41943));
 
 	NS32081(config, m_fpu, XTAL(20'000'000)/2);
 
 	HD63450(config, m_dmac, XTAL(20'000'000)/2, m_cpu, AS_PROGRAM);
-	m_dmac->own().set(FUNC(x37_state::dmac_own_w));
+	m_dmac->own().set(m_mmu, FUNC(x37_mmu_device::bgack_w));
 	m_dmac->set_burst_clocks(
 		attotime::from_nsec(120), // SASI
 		attotime::zero,
@@ -621,7 +487,7 @@ void x37_state::x37(machine_config &config)
 }
 
 ROM_START( x37 )
-	ROM_REGION( 0x8000, MC68010_TAG, 0 )
+	ROM_REGION16_BE( 0x8000, MC68010_TAG, 0 )
 	ROM_LOAD( "x37.07o", 0x0000, 0x8000, CRC(d505e7e7) SHA1(a3ad839e47b1f71c394e5ce28bce199e5e4810d2) )
 
 	ROM_REGION16_LE( 0x20, NMC9306_TAG, 0 )
