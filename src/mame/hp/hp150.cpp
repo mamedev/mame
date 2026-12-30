@@ -426,13 +426,13 @@ private:
 	}
 	void kbd_cmd_w(uint8_t data)
 	{
-		// Bell: cmd 0x30-0x3f "beep bell", freq set by the low nibble. The TRM (p.3-47)
-		// gives only the two end points -- ~290 Hz at 0x30 and ~1.7 kHz at 0x3f.
+		// Bell: cmd 0x30-0x3f "beep bell" for about 100 ms, period set by the low nibble (TRM p.3-47).
+		// A half period is 18 - n ticks of the 8041A timer (15 * 32 clocks); 4 MHz fits the 16 tones of a real unit.
 		if ((data & 0xf0) == 0x30)
 		{
-			m_beep->set_clock(290 + (data & 0x0f) * 94);  // linear between the two end points (guessed)
+			m_beep->set_clock(4'000'000 / (15 * 32 * 2 * (18 - (data & 0x0f))));
 			m_beep->set_state(1);
-			m_beep_off_timer->adjust(attotime::from_msec(100));  // duration not documented (guessed)
+			m_beep_off_timer->adjust(attotime::from_msec(100));
 			return;
 		}
 		switch (data)
