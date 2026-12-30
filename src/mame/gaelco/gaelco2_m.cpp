@@ -79,25 +79,6 @@ void gaelco2_state::init_alighunt()
 }
 
 
-void gaelco2_state::init_luckyclrs()
-{
-	// TODO: remove if DS5002FP ever gets dumped
-
-	u16 *const rom = &memregion("maincpu")->as_u16();
-
-	// test fec020 , checks for value of 09
-	rom[0x0081a / 2] = 0x4e71;
-	// test fec00f
-	rom[0x01d92 / 2] = 0x4e71;
-	// test fe32b4
-	rom[0x08106 / 2] = 0x4e71;
-	// test fe443c , bypass RESET SCHEDA
-	rom[0x17654 / 2] = 0x4e71;
-	// test fe4440
-	rom[0x1768e / 2] = 0x4e71;
-}
-
-
 void gaelco2_dual_state::init_touchgo()
 {
 	/*
@@ -192,6 +173,31 @@ u8 gaelco2_state::shareram_r(offs_t offset)
 {
 	// why isn't there address map functionality for this?
 	return util::big_endian_cast<u8 const>(m_shareram.target())[offset];
+}
+
+
+/***************************************************************************
+
+    Play 2000 outputs
+
+***************************************************************************/
+
+// lamps 0-7: HOLD1-5, Incassa, START, PLAY (chmppool uses the Incassa bit for its ticket motor)
+void play2000_state::outputs_w(u16 data)
+{
+	machine().bookkeeping().coin_counter_w(0, BIT(data, 0));
+	machine().bookkeeping().coin_counter_w(1, BIT(data, 1));
+	machine().bookkeeping().coin_counter_w(2, BIT(data, 10));
+	machine().bookkeeping().coin_counter_w(3, BIT(data, 11));
+
+	for (u32 i = 0; i < 8; i++)
+	{
+		if ((i + 2) != m_ticket_motor_bit)
+			m_lamps[i] = BIT(data, i + 2);
+	}
+
+	m_ticket->motor_w(BIT(data, m_ticket_motor_bit));
+	m_hopper->motor_w(BIT(data, 14));
 }
 
 
