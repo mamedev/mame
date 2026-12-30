@@ -143,8 +143,6 @@ public:
 
 	// experiment for slowing target device (based on 1.2MBps)
 	virtual attotime scsi_data_byte_period() override { return attotime::from_nsec(820); }
-
-	static constexpr feature_type imperfect_features() { return feature::DISK; }    // ncr5385 timing lockup
 };
 
 DEFINE_DEVICE_TYPE(NSCSI_ADAPTEC, nscsi_adaptec_device, "scsi_adaptec", "Adaptec 4000 5.25 Inch Winchester Disk Controller")
@@ -1506,6 +1504,6 @@ ROM_END
  *
  *************************************/
 //    YEAR  NAME     PARENT  COMPAT  MACHINE  INPUT    CLASS          INIT        COMPANY      FULLNAME                               FLAGS
-COMP( 1984, tek4404, 0,      0,      tek4404, tek4404, tek440x_state, empty_init, "Tektronix", "4404 Artificial Intelligence System", MACHINE_IMPERFECT_CONTROLS | MACHINE_IMPERFECT_TIMING )
+COMP( 1984, tek4404, 0,      0,      tek4404, tek4404, tek440x_state, empty_init, "Tektronix", "4404 Artificial Intelligence System", 0 )
 
 
