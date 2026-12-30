@@ -1254,8 +1254,45 @@ void m6801_cpu_device::clock_serial()
 		sci_clock_internal(m_sclk_divider);
 }
 
+// External SCI clock with asynchronous start-bit acquisition.  Keep the
+// transmitter free-running while the receiver synchronises to each frame.
+void m6801_cpu_device::clock_serial_oversampled()
+{
+	if (!m_use_ext_serclock)
+		return;
+
+	if (++m_sci_clocks >= m_sclk_divider)
+	{
+		m_sci_clocks = 0;
+		serial_transmit();
+	}
+
+	if (!(m_trcsr & M6801_TRCSR_RE) || (m_trcsr & M6801_TRCSR_WU))
+	{
+		m_rx_clocks = 0;
+		if (!m_sci_clocks)
+			serial_receive();
+		return;
+	}
+
+	// Check for a low start bit on every external clock.  Verify it at
+	// its centre, then sample data and stop bits at one-bit intervals.
+	if (!m_rx_clocks)
+	{
+		if (m_rxbits == M6801_SERIAL_START && !m6801_rx())
+			m_rx_clocks = m_sclk_divider / 2;
+	}
+	else if (!--m_rx_clocks)
+	{
+		serial_receive();
+		if (m_rxbits != M6801_SERIAL_START)
+			m_rx_clocks = m_sclk_divider;
+	}
+}
+
 void m6801_cpu_device::reset_sci_timer()
 {
+	m_rx_clocks = 0;
 	m_sci_clocks = 0;
 	m_sci_timer->adjust(attotime::never);
 }
@@ -1374,6 +1411,7 @@ void m6801_cpu_device::device_start()
 	m_trcsr_read_rdrf = 0;
 	m_tx = 0;
 	m_sci_clocks = 0;
+	m_rx_clocks = 0;
 	m_use_ext_serclock = false;
 
 	m_latch09 = 0;
@@ -1411,6 +1449,7 @@ void m6801_cpu_device::device_start()
 	save_item(NAME(m_trcsr_read_rdrf));
 	save_item(NAME(m_tx));
 	save_item(NAME(m_sci_clocks));
+	save_item(NAME(m_rx_clocks));
 	save_item(NAME(m_use_ext_serclock));
 
 	save_item(NAME(m_latch09));
@@ -1501,6 +1540,7 @@ void m6801_cpu_device::device_reset()
 
 	m_txstate = M6801_TX_STATE_INIT;
 	m_txbits = m_rxbits = 0;
+	m_rx_clocks = 0;
 	m_tx = 1;
 	m_trcsr_read_tdre = 0;
 	m_trcsr_read_orfe = 0;
@@ -2509,6 +2549,9 @@ void m6801_cpu_device::sci_trcsr_w(u8 data)
 	{
 		m_rxbits = 0;
 	}
+
+	if ((m_trcsr ^ data) & (M6801_TRCSR_RE | M6801_TRCSR_WU))
+		m_rx_clocks = 0;
 
 	m_trcsr = (m_trcsr & 0xe0) | (data & 0x1f);
 }

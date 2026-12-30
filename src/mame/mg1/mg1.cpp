@@ -152,7 +152,7 @@ private:
 	u8 m_sem[6] = { 0xc0, 0x80, 0xc0, 0xc0, 0xc0, 0xc0 };
 	u8 m_iop_p2;
 
-	s16 m_mouse[2];
+	u16 m_mouse[2];
 
 	struct cursor_cnt
 	{
@@ -178,26 +178,6 @@ void mg1_state::machine_start()
 	save_item(NAME(m_cursor_reg));
 	save_item(NAME(m_cursor_fn));
 	save_item(NAME(m_dispen));
-}
-
-void mg1_state::machine_reset()
-{
-	m_fdc->set_floppy(m_fdd);
-	m_iop_p2 = 0;
-
-	m_mouse[0] = 0;
-	m_mouse[1] = 0;
-
-	for (cursor_cnt &c : m_cursor_cnt)
-	{
-		c.partial = false;
-		c.data = 0;
-		c.value = 0;
-	}
-
-	m_cursor_reg = 0;
-	m_cursor_fn = false;
-	m_dispen = false;
 
 	// HACK: capture the counter 1 and 2 values which control the hardware cursor location
 	m_iop->space(0).install_write_tap(0x20e1, 0x20e2, "cursor_cnt_w",
@@ -226,6 +206,26 @@ void mg1_state::machine_reset()
 				}
 			}
 		});
+}
+
+void mg1_state::machine_reset()
+{
+	m_fdc->set_floppy(m_fdd);
+	m_iop_p2 = 0;
+
+	m_mouse[0] = m_mouse_axis[0]->read();
+	m_mouse[1] = m_mouse_axis[1]->read();
+
+	for (cursor_cnt &c : m_cursor_cnt)
+	{
+		c.partial = false;
+		c.data = 0;
+		c.value = 0;
+	}
+
+	m_cursor_reg = 0;
+	m_cursor_fn = false;
+	m_dispen = false;
 }
 
 template <unsigned ST> void mg1_state::cpu_map(address_map &map)
@@ -349,10 +349,12 @@ void mg1_state::dma_map(address_map &map)
 
 template <unsigned Axis> u8 mg1_state::mouse_axis_r()
 {
-	s16 const value = m_mouse_axis[Axis]->read();
-	s8 const delta = std::clamp<s16>(value - m_mouse[Axis], -128, 127);
-
-	m_mouse[Axis] = value;
+	// The input port wraps at 16 bits.  A host update can span several
+	// IOP polls, so consume only the displacement returned by this read.
+	u16 const value = m_mouse_axis[Axis]->read();
+	s16 const delta = std::clamp<s16>(s16(value - m_mouse[Axis]), -128, 127);
+	if (!machine().side_effects_disabled())
+		m_mouse[Axis] += delta;
 
 	return delta;
 }
@@ -410,7 +412,9 @@ MC6845_END_UPDATE(mg1_state::draw_cursor)
 	}
 
 	s32 const cursor_y = m_cursor_cnt[0].value;
-	s32 const cursor_x = m_cursor_cnt[1].value - BIT(m_cursor_reg, 2, 6);
+	// The IOP adds 134 before splitting X into 64-pixel columns and
+	// a complemented six-bit delay. Undo the remaining 134 - 64 - 63.
+	s32 const cursor_x = m_cursor_cnt[1].value - BIT(m_cursor_reg, 2, 6) - 7;
 
 	rectangle cursor(cursor_x, cursor_x + 63, cursor_y, cursor_y + 63);
 	cursor &= cliprect;
@@ -421,9 +425,15 @@ MC6845_END_UPDATE(mg1_state::draw_cursor)
 		u16 const vma = 0xff00 | BIT(m_cursor_reg, 0, 2) << 6;
 		u32 const va = (u32(m_vmram[vma >> 6]) << 6) + y - cursor_y;
 
-		// read first displayed byte of cursor data
+		// The shift register starts with byte 7, then loads bytes 0..6
+		// (MG-1 hardware description, section 3.4).
+		auto const cursor_byte = [this, va](unsigned bit)
+		{
+			return m_ram->read((va << 3) | BYTE8_XOR_LE(((bit >> 3) + 7) & 7));
+		};
+
 		unsigned bit = cursor.left() - cursor_x;
-		u8 data = m_ram->read((va << 3) | BYTE8_XOR_LE(bit >> 3));
+		u8 data = cursor_byte(bit);
 
 		for (s32 x = cursor.left(); x <= cursor.right(); x++)
 		{
@@ -433,12 +443,12 @@ MC6845_END_UPDATE(mg1_state::draw_cursor)
 				if (m_cursor_fn)
 					bitmap.pix(y, x) = rgb_t::black();
 				else
-					bitmap.pix(y, x) ^= rgb_t::white();
+					bitmap.pix(y, x) ^= 0x00ffffff;
 			}
 
 			// read next byte of cursor data
 			if (!(bit & 7) && (bit < 64))
-				data = m_ram->read((va << 3) | BYTE8_XOR_LE(bit >> 3));
+				data = cursor_byte(bit);
 		}
 	}
 }
@@ -589,7 +599,7 @@ void mg1_state::mg1(machine_config &config)
 	 * selects a 256 divisor, giving a 9600Hz clock which after the 8x divider in the IOP gives a 1200 baud data rate.
 	 */
 	clock_device &kbd_clk(CLOCK(config, "kbd_clock", 2.4576_MHz_XTAL / 256));
-	kbd_clk.signal_handler().set([this](int state) { if (state) m_iop->clock_serial(); });
+	kbd_clk.signal_handler().set([this](int state) { if (state) m_iop->clock_serial_oversampled(); });
 
 	SPEAKER(config, "mono").front_center();
 	SPEAKER_SOUND(config, m_buzzer);
