@@ -27,12 +27,6 @@
 
 class heath_h17_fdc_base_device : public device_t
 {
-public:
-	u8 read(offs_t offset);
-	void write(offs_t offset, u8 data);
-
-	void side_select_w(int state);
-
 protected:
 	heath_h17_fdc_base_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock);
 
@@ -40,6 +34,9 @@ protected:
 	virtual void device_reset() override ATTR_COLD;
 	virtual void device_post_load() override ATTR_COLD;
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
+
+	u8 read(offs_t offset);
+	void write(offs_t offset, u8 data);
 
 	// Bit 7 of the control port write-enables the controller's 1k of RAM. On
 	// the H-88-1 that RAM is on the H89 CPU board, so the bit leaves the card
@@ -58,6 +55,26 @@ protected:
 
 private:
 	static constexpr u8 MAX_FLOPPY_DRIVES = 3;
+
+	/// write bit control port
+	static constexpr u8 CTRL_WRITE_GATE       = 0;
+	static constexpr u8 CTRL_DRIVE_SELECT_0   = 1;
+	static constexpr u8 CTRL_DRIVE_SELECT_1   = 2;
+	static constexpr u8 CTRL_DRIVE_SELECT_2   = 3;
+	static constexpr u8 CTRL_MOTOR_ON         = 4; // Controls all the drives
+	static constexpr u8 CTRL_DIRECTION        = 5; // (0 = out)
+	static constexpr u8 CTRL_STEP_COMMAND     = 6; // (Active high)
+	static constexpr u8 CTRL_WRITE_ENABLE_RAM = 7; // 0 - write protected
+
+	// USRT clock is the 2 MHz bus clock divided by 16, so the board only reads
+	// and writes the disk correctly with a 2.048 MHz bus clock.
+	static constexpr u32 USRT_CLOCK_DIVIDER = 16;
+
+	u32 usrt_clock() { return bus_clock() / USRT_CLOCK_DIVIDER; }
+
+	// A bit cell holds an FM clock half-cell followed by a data half-cell.
+	attotime fm_cell_time() { return attotime::from_hz(usrt_clock() * 2); }
+	attotime fm_bit_time()  { return attotime::from_hz(usrt_clock()); }
 
 	void ctrl_w(u8 val);
 	u8 floppy_status_r();
@@ -97,26 +114,6 @@ private:
 	// The first selected drive, which supplies the read data and status.
 	// It is not saved; device_post_load() finds it again from m_drive_select.
 	floppy_image_device *m_floppy;
-
-	/// write bit control port
-	static constexpr u8 CTRL_WRITE_GATE       = 0;
-	static constexpr u8 CTRL_DRIVE_SELECT_0   = 1;
-	static constexpr u8 CTRL_DRIVE_SELECT_1   = 2;
-	static constexpr u8 CTRL_DRIVE_SELECT_2   = 3;
-	static constexpr u8 CTRL_MOTOR_ON         = 4; // Controls all the drives
-	static constexpr u8 CTRL_DIRECTION        = 5; // (0 = out)
-	static constexpr u8 CTRL_STEP_COMMAND     = 6; // (Active high)
-	static constexpr u8 CTRL_WRITE_ENABLE_RAM = 7; // 0 - write protected
-
-	// USRT clock is the 2 MHz bus clock divided by 16, so the board only reads
-	// and writes the disk correctly with a 2.048 MHz bus clock.
-	static constexpr u32 USRT_CLOCK_DIVIDER = 16;
-
-	u32 usrt_clock() { return bus_clock() / USRT_CLOCK_DIVIDER; }
-
-	// A bit cell holds an FM clock half-cell followed by a data half-cell.
-	attotime fm_cell_time() { return attotime::from_hz(usrt_clock() * 2); }
-	attotime fm_bit_time()  { return attotime::from_hz(usrt_clock()); }
 };
 
 #endif // MAME_BUS_HEATHZENITH_H8X_COMMON_H17_FDC_BASE_H

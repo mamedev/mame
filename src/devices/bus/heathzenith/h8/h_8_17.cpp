@@ -20,9 +20,9 @@
     The H-17 Operation manual (595-2160-03)
     [https://sebhc.github.io/sebhc/documentation/hardware/H8/H8-17_Op_Sc.zip]
     gives the same map on page 21, in split octal: "The controller circuit
-    board RAM (U16 and U17) is
-    assigned the 5K slot (024 000 through 027 377) and the controller ROM
-    (U14) is assigned the 6K and 7K slots (030 000 through 037 377)."
+    board RAM (U16 and U17) is assigned the 5K slot (024 000 through 027 377)
+    and the controller ROM (U14) is assigned the 6K and 7K slots (030 000
+    through 037 377)."
 
     RAM writes are gated by bit 7 of the control port.
 
@@ -63,6 +63,7 @@ protected:
 	// The CPU board sets the bus clock to its phi 2 clock (bus pin 22).
 	virtual u32 bus_clock() override { return h8bus().clock(); }
 
+private:
 	void ram_w(offs_t offset, u8 data);
 
 	required_memory_region   m_rom;
@@ -187,4 +188,4 @@ const tiny_rom_entry *h_8_17_device::device_rom_region() const
 
 } // anonymous namespace
 
-DEFINE_DEVICE_TYPE_PRIVATE(H8BUS_H_8_17, device_h8bus_card_interface, h_8_17_device, "h8_h_8_17", "Heath H-17 Hard-sectored Controller (H-8-17)");
+DEFINE_DEVICE_TYPE_PRIVATE(H8BUS_H_8_17, device_h8bus_card_interface, h_8_17_device, "h8_h_8_17", "Heath H-17 Hard-sectored Controller (H-8-17)")

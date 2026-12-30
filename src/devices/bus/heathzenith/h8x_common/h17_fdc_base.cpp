@@ -112,17 +112,6 @@ void heath_h17_fdc_base_device::set_floppy(floppy_image_device *floppy)
 	reset_rx_separator();
 }
 
-void heath_h17_fdc_base_device::side_select_w(int state)
-{
-	m_side = BIT(state, 0);
-
-	if (m_floppy)
-	{
-		m_floppy->ss_w(m_side);
-		reset_rx_separator();
-	}
-}
-
 // The direction and step lines go to every drive, and each selected drive
 // acts on them.
 
@@ -148,7 +137,7 @@ void heath_h17_fdc_base_device::step_w(int state)
 	{
 		if (floppy_image_device *const floppy = selected_floppy(i))
 		{
-			floppy->stp_w(state ? 0 : 1);
+			floppy->stp_w(!state);
 		}
 	}
 
@@ -306,10 +295,7 @@ void heath_h17_fdc_base_device::ctrl_w(u8 val)
 	set_motor(bool(BIT(val, CTRL_MOTOR_ON)));
 
 	// Each drive has its own select bit, so more than one can be selected.
-	m_drive_select =
-		(BIT(val, CTRL_DRIVE_SELECT_0) << 0) |
-		(BIT(val, CTRL_DRIVE_SELECT_1) << 1) |
-		(BIT(val, CTRL_DRIVE_SELECT_2) << 2);
+	m_drive_select = BIT(val, CTRL_DRIVE_SELECT_0, MAX_FLOPPY_DRIVES);
 
 	LOGFUNC("%s: drive select: 0x%x\n", FUNCNAME, m_drive_select);
 

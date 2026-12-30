@@ -160,7 +160,7 @@ void h_8_5_device::update_console_int()
 	// jumper setting is not modelled.
 	//
 	// /DTR is active low, so m_console_dtr_n is false while it is asserted.
-	set_slot_int3((m_console_rxrdy && !m_console_dtr_n) ? 1 : 0);
+	set_slot_int3(m_console_rxrdy && !m_console_dtr_n);
 }
 
 void h_8_5_device::device_start()
