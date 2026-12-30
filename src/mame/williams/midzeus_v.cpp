@@ -204,7 +204,8 @@ void midzeus_state::video_start()
 	save_pointer(NAME(m_waveram[0]), WAVERAM0_WIDTH * WAVERAM0_HEIGHT * 8 / sizeof(m_waveram[0][0]));
 	save_pointer(NAME(m_waveram[1]), WAVERAM1_WIDTH * WAVERAM1_HEIGHT * 8 / sizeof(m_waveram[1][0]));
 	save_pointer(NAME(m_green_lsb), WAVERAM1_WIDTH * WAVERAM1_HEIGHT * 2);
-	machine().save().register_postload(save_prepost_delegate(FUNC(midzeus_renderer::palette_changed), m_poly.get()));
+	machine().save().register_presave(save_prepost_delegate(FUNC(midzeus_renderer::before_save), m_poly.get()));
+	machine().save().register_postload(save_prepost_delegate(FUNC(midzeus_renderer::after_load), m_poly.get()));
 }
 
 
@@ -300,7 +301,7 @@ void midzeus_state::zeus_port_fetch()
 	else
 		src = (const uint32_t *)waveram0_ptr_from_expanded_addr(m_zeusbase[0xb4]);
 
-	m_poly->wait("vram_read");
+	m_poly->finish("vram_read");
 	m_zeusbase[0xb0] = WAVERAM_READ32(src, 0);
 	m_zeusbase[0xb2] = WAVERAM_READ32(src, 1);
 }
@@ -544,6 +545,10 @@ void midzeus_state::zeus_register_update(offs_t offset)
 			zeus_pointer_w(m_zeusbase[0x5a], m_zeusbase[0x58], false);
 			break;
 
+		case 0x5c:
+			m_poly->blend_mode_changed();
+			break;
+
 		case 0x60:
 			// draw the quad that is in the registers: mk4 and invasn only fill the screen this way
 			if (m_zeusbase[0x60] & 1)
@@ -584,7 +589,7 @@ void midzeus_state::zeus_register_update(offs_t offset)
 				{
 					void *dest;
 
-					m_poly->wait("vram_write");
+					m_poly->finish("vram_write");
 					if (m_zeusbase[0xb6] & 0x80000000)
 						dest = waveram1_ptr_from_expanded_addr(m_zeusbase[0xb4]);
 					else
@@ -631,6 +636,7 @@ void midzeus_state::zeus_register_update(offs_t offset)
 			break;
 
 		case 0xcc:
+			m_poly->finish_quad(); // of the picture that is shown now
 			m_screen->update_partial(m_screen->vpos());
 
 			if (DEBUG_KEYS)
@@ -717,7 +723,9 @@ midzeus_state::zeus_command midzeus_state::zeus_read_microcode(uint8_t command) 
 		else if (input == 0x3 && row == 3 && pair)
 			result.job = zeus_command::LIGHT;
 
-		if (sequence == 0xf) // end
+		if (sequence == 0x1) // stay here until nothing is being drawn
+			result.wait = true;
+		else if (sequence == 0xf) // end
 			break;
 		else if (sequence == 0xe) // jump
 			pc = BIT(w0, 0, 7);
@@ -745,6 +753,9 @@ int midzeus_state::zeus_fifo_process(const uint32_t *data, int numwords)
 
 	if (m_log_fifo)
 		log_fifo_command(data, numwords, "\n");
+
+	if (command.wait)
+		m_poly->finish_quad();
 
 	switch (command.job)
 	{
@@ -882,7 +893,7 @@ void midzeus_state::zeus_clear(const uint32_t *data)
 	int const rows = BIT(data[1], 16, 9) + 1;
 	int const blocks = (BIT(data[1], 0, 5) + 1) * 8;
 
-	m_poly->wait("Clear");
+	m_poly->finish("Clear");
 	for (int row = 0; row < rows; row++)
 	{
 		void *const dest = waveram1_ptr_from_expanded_addr((data[0] + row) << 16);
@@ -947,6 +958,8 @@ void midzeus_state::zeus_draw_model(bool logit)
 				}
 
 				// handle the command
+				if (command.wait)
+					m_poly->finish_quad();
 				if (command.job == zeus_command::REG16)
 					zeus_register16_w((databuffer[0] >> 16) & 0x7f, databuffer[0], logit);
 				else if (command.job == zeus_command::REG32)
@@ -966,6 +979,7 @@ void midzeus_state::zeus_draw_model(bool logit)
 			}
 		}
 	}
+	m_poly->model_finished();
 }
 
 
@@ -1037,13 +1051,13 @@ void midzeus_renderer::set_solid_color(mz_poly_extra_data &extra) const
 }
 
 
-// blend mode, brightness and depth settings; the result says whether the blend mode uses the light level
-bool midzeus_renderer::set_draw_mode(mz_poly_extra_data &extra) const
+// the blend mode is a list of up to four steps
+void midzeus_renderer::set_blend_mode(mz_poly_extra_data &extra) const
 {
 	auto const &regs = m_state.m_zeusbase;
 
-	bool lit = false;
 	uint16_t const steps[4] = { uint16_t(regs[0x5c]), uint16_t(regs[0x5c] >> 16), uint16_t(regs[0x5e]), uint16_t(regs[0x5e] >> 16) };
+	extra.steps = 0;
 	do
 	{
 		uint16_t const step = steps[extra.steps];
@@ -1053,14 +1067,19 @@ bool midzeus_renderer::set_draw_mode(mz_poly_extra_data &extra) const
 		dest.color = BIT(step, 6, 2);
 		dest.operand = BIT(step, 4, 2);
 		dest.operation = BIT(step, 0, 4);
-		lit = lit || dest.factor == BLEND_LIGHT;
 	} while (BIT(steps[extra.steps++], 15) && extra.steps < 4);
+}
 
+// blend mode, brightness and depth settings
+void midzeus_renderer::set_draw_mode(mz_poly_extra_data &extra) const
+{
+	auto const &regs = m_state.m_zeusbase;
+
+	set_blend_mode(extra);
 	extra.alpha = regs[0x4e];
 	extra.brightness = BIT(regs[0x04], 0, 2);
 	extra.depth_test_enable = !BIT(regs[0x04], 11);
 	extra.depth_write_enable = BIT(regs[0x04], 9);
-	return lit;
 }
 
 
@@ -1106,6 +1125,8 @@ bool midzeus_renderer::set_source(uint32_t ctrl_word, mz_poly_extra_data &extra)
 
 void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer, const uint8_t *corner, bool logit)
 {
+	finish_quad();
+
 	auto const &regs = m_state.m_zeusbase;
 	int16_t const (*const matrix)[3] = m_state.m_zeus_matrix;
 	int32_t const *const point = m_state.m_zeus_point;
@@ -1122,7 +1143,7 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		return;
 
 	mz_poly_extra_data extra;
-	bool const lit = set_draw_mode(extra);
+	set_draw_mode(extra);
 
 	// texture coordinates have up to three fraction bits; with any, the chip reads between the centers of the texels
 	int const ubits = BIT(regs[0x04], 4, 2);
@@ -1160,7 +1181,7 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		dest.p[0] = (int32_t(regs[0x7e]) + 2 * depth * m_state.m_zeus_depth_scale) & ~int64_t(0xffff);
 		dest.p[1] = int32_t(BIT(iuvz, 16, 8) << (16 - ubits)) - ucenter;
 		dest.p[2] = int32_t(BIT(iuvz, 24, 8) << (16 - vbits)) - vcenter;
-		dest.p[3] = ((long_fmt && lit) ? zeus_light_level(databuffer[10 + i]) : 0x80) << 16;
+		dest.p[3] = (long_fmt ? zeus_light_level(databuffer[10 + i]) : 0x80) << 16; // the next model can still turn the light on
 
 #if (VERBOSE & LOG_QUAD)
 		if (logit)
@@ -1185,6 +1206,8 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 // a quad with its corners straight from the registers
 void midzeus_renderer::zeus_fill_screen()
 {
+	finish_quad();
+
 	auto const &regs = m_state.m_zeusbase;
 
 	vertex_t vert[4];
@@ -1202,6 +1225,7 @@ void midzeus_renderer::zeus_fill_screen()
 	extra.depth_max = 0xffff;
 
 	zeus_draw_polygon(vert, extra);
+	finish_quad();
 }
 
 
@@ -1212,15 +1236,28 @@ void midzeus_renderer::zeus_fill_screen()
  *
  *************************************/
 
-void midzeus_renderer::submit(const mz_poly_extra_data &extra, int first, int last, const extent_t *extents)
+// The chip goes on to the next commands while it draws a quad. The last quad of a model still takes the blend mode that
+// the next model sets, unless a command in between waits for it. A change within a model does not affect the quads before it.
+void midzeus_renderer::blend_mode_changed()
 {
-	uint32_t const base = ((m_state.m_zeusbase[0x84] % WAVERAM1_HEIGHT) * WAVERAM1_WIDTH);
+	if (m_model_finished)
+		set_blend_mode(m_held);
+}
 
-	mz_poly_extra_data &object = object_data().next();
-	object = extra;
-	object.renderbase = &m_state.m_waveram[1][base * 2];
-	object.greenbase = &m_state.m_green_lsb[base * 2];
-	render_extents<4>(m_state.m_zeus_cliprect, render_delegate(&midzeus_renderer::render_poly, this), first, last - first + 1, extents);
+void midzeus_renderer::finish_quad()
+{
+	for (int span = 0; span < 2; span++)
+	{
+		int const rows = std::exchange(m_held_rows[span], 0);
+		if (rows)
+		{
+			mz_poly_extra_data &object = object_data().next();
+			object = m_held;
+			if (!object.solid)
+				object.palette = m_palettes.last().data(); // may have moved since
+			render_extents<4>(m_state.m_zeus_cliprect, render_delegate(&midzeus_renderer::render_poly, this), m_held_top, rows, m_extents[span]);
+		}
+	}
 }
 
 
@@ -1434,9 +1471,14 @@ void midzeus_renderer::zeus_draw_polygon(vertex_t *vert, mz_poly_extra_data &ext
 		}
 	}
 
-	for (int span = 0; span < 2; span++)
-		if (drawn[span])
-			submit(extra, top, top + drawn[span] - 1, m_extents[span]);
+	uint32_t const base = ((m_state.m_zeusbase[0x84] % WAVERAM1_HEIGHT) * WAVERAM1_WIDTH);
+	extra.renderbase = &m_state.m_waveram[1][base * 2];
+	extra.greenbase = &m_state.m_green_lsb[base * 2];
+
+	m_held = extra;
+	m_held_top = top;
+	std::copy_n(drawn, 2, m_held_rows);
+	m_model_finished = false;
 }
 
 

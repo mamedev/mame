@@ -73,14 +73,20 @@ public:
 	void zeus_draw_quad(bool long_fmt, const uint32_t *databuffer, const uint8_t *corner, bool logit);
 	void zeus_fill_screen();
 	void palette_changed() { m_palette_dirty = true; }
+	void blend_mode_changed();
+	void model_finished() { m_model_finished = true; }
+	void finish_quad();
+	void finish(const char *reason) { finish_quad(); wait(reason); }
+	void before_save() { finish("pre-save"); }
+	void after_load() { m_palette_dirty = true; m_held_rows[0] = m_held_rows[1] = 0; }
 
 private:
 	void zeus_draw_polygon(vertex_t *vert, mz_poly_extra_data &extra);
 	int64_t zeus_light_level(uint32_t normal) const;
 	void set_solid_color(mz_poly_extra_data &extra) const;
-	bool set_draw_mode(mz_poly_extra_data &extra) const;
+	void set_blend_mode(mz_poly_extra_data &extra) const;
+	void set_draw_mode(mz_poly_extra_data &extra) const;
 	bool set_source(uint32_t ctrl_word, mz_poly_extra_data &extra);
-	void submit(const mz_poly_extra_data &extra, int first, int last, const extent_t *extents);
 
 	midzeus_state& m_state;
 
@@ -89,6 +95,12 @@ private:
 	bool m_palette_dirty = true;
 
 	extent_t m_extents[2][512]{};
+
+	// the last quad is held back, because the next model can still change its blend mode
+	mz_poly_extra_data m_held;
+	int m_held_top = 0;
+	int m_held_rows[2]{};                       // rows of each of m_extents
+	bool m_model_finished = false;              // the model it belongs to
 };
 
 typedef midzeus_renderer::vertex_t poly_vertex;
@@ -166,6 +178,7 @@ private:
 		bool    load = false;                   // loads a block: target in the command word, source in the word after it
 		bool    depth_scale = false;            // sets the depth scale from the command word
 		bool    texture = false;                // sets the texture from the word after that
+		bool    wait = false;                   // waits until the last quad is finished
 		uint8_t fifo_words = 0;                 // words taken from the FIFO after the command word
 		uint8_t model_blocks = 0;               // 64-bit blocks taken from the model data after the command's own
 		uint8_t corner[4] = { 0, 1, 2, 3 };     // the corner that each vertex of the data becomes
