@@ -30,169 +30,232 @@
     * June 6, 2011       (AS) Rewrote DMA from scratch, Darius 2 relies on it.
 */
 
-// TODO : Envelope/LFO times are based on 44100Hz case?
 #include "emu.h"
 #include "scsp.h"
 
 #include <algorithm>
+#include <bit>
+#include <iterator>
 
-#define SHIFT   12
-#define LFO_SHIFT   8
-#define FIX(v)  ((u32) ((float) (1 << SHIFT) * (v)))
+#define LOG_MIDI    (1U << 1)
+#define LOG_DMA     (1U << 2)
+#define LOG_EXTS    (1U << 3)
+#define LOG_CPU_IRQ (1U << 4)
+
+#define VERBOSE (0)
+#include "logmacro.h"
 
 
-#define EG_SHIFT    16
+namespace {
 
+// 17-bit noise generator, steps once per slot
+constexpr u32 next_lfsr(u32 lfsr)
+{
+	return (lfsr >> 1) | ((((lfsr >> 5) ^ lfsr) & 1) << 16);
+}
 
-/*
-    SCSP features 32 programmable slots
-    that can generate FM and PCM (from ROM/RAM) sound
-*/
+// Attenuates a sample in 3 dB steps: every two steps halve it and an odd
+// step takes off a further quarter. The result has 14 more fractional bits
+// than the sample, enough for the largest send level and pan attenuation.
+constexpr s32 attenuate_3db(s32 sample, u32 steps)
+{
+	s32 const halved = (sample * (1 << 14)) >> (steps >> 1);
+	return BIT(steps, 0) ? (halved - (halved >> 2)) : halved;
+}
 
-//SLOT PARAMETERS
-#define KEYONEX(slot)   ((slot->udata.data[0x0] >> 0x0) & 0x1000)
-#define KEYONB(slot)    ((slot->udata.data[0x0] >> 0x0) & 0x0800)
-#define SBCTL(slot)     ((slot->udata.data[0x0] >> 0x9) & 0x0003)
-#define SSCTL(slot)     ((slot->udata.data[0x0] >> 0x7) & 0x0003)
-#define LPCTL(slot)     ((slot->udata.data[0x0] >> 0x5) & 0x0003)
-#define PCM8B(slot)     ((slot->udata.data[0x0] >> 0x0) & 0x0010)
+// TEMP, MEMS and MIXS are split over two registers: the low bits in the first,
+// the rest in the second
+constexpr u16 split_r(s32 value, offs_t offset, int low_bits)
+{
+	return BIT(offset, 0) ? u16(value >> low_bits) : (value & util::make_bitmask<s32>(low_bits));
+}
 
-#define SA(slot)        (((slot->udata.data[0x0] & 0xF) << 16) | (slot->udata.data[0x1]))
+void split_w(s32 &value, offs_t offset, u16 data, u16 mem_mask, int low_bits, int width)
+{
+	u16 word = split_r(value, offset, low_bits);
+	COMBINE_DATA(&word);
+	s32 const low_mask = util::make_bitmask<s32>(low_bits);
+	if (BIT(offset, 0))
+		value = util::sext((value & low_mask) | (s32(word) << low_bits), width);
+	else
+		value = (value & ~low_mask) | (word & low_mask);
+}
 
-#define LSA(slot)       (slot->udata.data[0x2])
+// interrupt sources, as bits of SCILV0-2
+enum : u8
+{
+	SCI_EX0 = 0,
+	SCI_EX1,
+	SCI_EX2,
+	SCI_MIDI,
+	SCI_DMA,
+	SCI_CPU,
+	SCI_TIMA,
+	SCI_TIMB
+};
 
-#define LEA(slot)       (slot->udata.data[0x3])
+} // anonymous namespace
 
-#define D2R(slot)       ((slot->udata.data[0x4] >> 0xB) & 0x001F)
-#define D1R(slot)       ((slot->udata.data[0x4] >> 0x6) & 0x001F)
-#define EGHOLD(slot)    ((slot->udata.data[0x4] >> 0x0) & 0x0020)
-#define AR(slot)        ((slot->udata.data[0x4] >> 0x0) & 0x001F)
-
-#define LPSLNK(slot)    ((slot->udata.data[0x5] >> 0x0) & 0x4000)
-#define KRS(slot)       ((slot->udata.data[0x5] >> 0xA) & 0x000F)
-#define DL(slot)        ((slot->udata.data[0x5] >> 0x5) & 0x001F)
-#define RR(slot)        ((slot->udata.data[0x5] >> 0x0) & 0x001F)
-
-#define STWINH(slot)    ((slot->udata.data[0x6] >> 0x0) & 0x0200)
-#define SDIR(slot)      ((slot->udata.data[0x6] >> 0x0) & 0x0100)
-#define TL(slot)        ((slot->udata.data[0x6] >> 0x0) & 0x00FF)
-
-#define MDL(slot)       ((slot->udata.data[0x7] >> 0xC) & 0x000F)
-#define MDXSL(slot)     ((slot->udata.data[0x7] >> 0x6) & 0x003F)
-#define MDYSL(slot)     ((slot->udata.data[0x7] >> 0x0) & 0x003F)
-
-#define OCT(slot)       ((slot->udata.data[0x8] >> 0xB) & 0x000F)
-#define FNS(slot)       ((slot->udata.data[0x8] >> 0x0) & 0x03FF)
-
-#define LFORE(slot)     ((slot->udata.data[0x9] >> 0x0) & 0x8000)
-#define LFOF(slot)      ((slot->udata.data[0x9] >> 0xA) & 0x001F)
-#define PLFOWS(slot)    ((slot->udata.data[0x9] >> 0x8) & 0x0003)
-#define PLFOS(slot)     ((slot->udata.data[0x9] >> 0x5) & 0x0007)
-#define ALFOWS(slot)    ((slot->udata.data[0x9] >> 0x3) & 0x0003)
-#define ALFOS(slot)     ((slot->udata.data[0x9] >> 0x0) & 0x0007)
-
-#define ISEL(slot)      ((slot->udata.data[0xA] >> 0x3) & 0x000F)
-#define IMXL(slot)      ((slot->udata.data[0xA] >> 0x0) & 0x0007)
-
-#define DISDL(slot)     ((slot->udata.data[0xB] >> 0xD) & 0x0007)
-#define DIPAN(slot)     ((slot->udata.data[0xB] >> 0x8) & 0x001F)
-#define EFSDL(slot)     ((slot->udata.data[0xB] >> 0x5) & 0x0007)
-#define EFPAN(slot)     ((slot->udata.data[0xB] >> 0x0) & 0x001F)
-
-//Envelope times in ms
-static const double ARTimes[64] = {100000/*infinity*/,100000/*infinity*/,8100.0,6900.0,6000.0,4800.0,4000.0,3400.0,3000.0,2400.0,2000.0,1700.0,1500.0,
-					1200.0,1000.0,860.0,760.0,600.0,500.0,430.0,380.0,300.0,250.0,220.0,190.0,150.0,130.0,110.0,95.0,
-					76.0,63.0,55.0,47.0,38.0,31.0,27.0,24.0,19.0,15.0,13.0,12.0,9.4,7.9,6.8,6.0,4.7,3.8,3.4,3.0,2.4,
-					2.0,1.8,1.6,1.3,1.1,0.93,0.85,0.65,0.53,0.44,0.40,0.35,0.0,0.0};
-static const double DRTimes[64] = {100000/*infinity*/,100000/*infinity*/,118200.0,101300.0,88600.0,70900.0,59100.0,50700.0,44300.0,35500.0,29600.0,25300.0,22200.0,17700.0,
-					14800.0,12700.0,11100.0,8900.0,7400.0,6300.0,5500.0,4400.0,3700.0,3200.0,2800.0,2200.0,1800.0,1600.0,1400.0,1100.0,
-					920.0,790.0,690.0,550.0,460.0,390.0,340.0,270.0,230.0,200.0,170.0,140.0,110.0,98.0,85.0,68.0,57.0,49.0,43.0,34.0,
-					28.0,25.0,22.0,18.0,14.0,12.0,11.0,8.5,7.1,6.1,5.4,4.3,3.6,3.1};
-
-#define MEM4B()     ((m_udata.data[0] >> 0x0) & 0x0200)
-#define DAC18B()    ((m_udata.data[0] >> 0x0) & 0x0100)
-#define MVOL()      ((m_udata.data[0] >> 0x0) & 0x000F)
-#define RBL()       ((m_udata.data[1] >> 0x7) & 0x0003)
-#define RBP()       ((m_udata.data[1] >> 0x0) & 0x003F)
-#define MOFULL()    ((m_udata.data[2] >> 0x0) & 0x1000)
-#define MOEMPTY()   ((m_udata.data[2] >> 0x0) & 0x0800)
-#define MIOVF()     ((m_udata.data[2] >> 0x0) & 0x0400)
-#define MIFULL()    ((m_udata.data[2] >> 0x0) & 0x0200)
-#define MIEMPTY()   ((m_udata.data[2] >> 0x0) & 0x0100)
-
-#define SCILV0()    ((m_udata.data[0x24/2] >> 0x0) & 0xff)
-#define SCILV1()    ((m_udata.data[0x26/2] >> 0x0) & 0xff)
-#define SCILV2()    ((m_udata.data[0x28/2] >> 0x0) & 0xff)
-
-#define SCIEX0  0
-#define SCIEX1  1
-#define SCIEX2  2
-#define SCIMID  3
-#define SCIDMA  4
-#define SCIIRQ  5
-#define SCITMA  6
-#define SCITMB  7
-
-#define USEDSP
-
-/* TODO */
-//#define dma_transfer_end  ((scsp_regs[0x24/2] & 0x10) >> 4) | (((scsp_regs[0x26/2] & 0x10) >> 4) << 1) | (((scsp_regs[0x28/2] & 0x10) >> 4) << 2)
-
-static const float SDLT[8] = {-1000000.0f,-36.0f,-30.0f,-24.0f,-18.0f,-12.0f,-6.0f,0.0f};
 
 DEFINE_DEVICE_TYPE(SCSP, scsp_device, "scsp", "Yamaha YMF292-F SCSP")
 
 scsp_device::scsp_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: device_t(mconfig, SCSP, tag, owner, clock),
-		device_sound_interface(mconfig, *this),
-		device_rom_interface(mconfig, *this),
-		device_serial_interface(mconfig, *this),
-		m_irq_cb(*this),
-		m_main_irq_cb(*this),
-		m_midi_out_cb(*this),
-		m_BUFPTR(0),
-		m_stream(nullptr),
-		m_IrqTimA(0),
-		m_IrqTimBC(0),
-		m_IrqMidi(0),
-		m_MidiOutW(0),
-		m_MidiOutR(0),
-		m_MidiInOverflow(false),
-		m_read_mask(0xffff),
-		m_MidiW(0),
-		m_MidiR(0),
-		m_timerA(nullptr),
-		m_timerB(nullptr),
-		m_timerC(nullptr),
-		m_mcieb(0),
-		m_mcipd(0),
-		m_RBUFDST(nullptr)
+	: device_t(mconfig, SCSP, tag, owner, clock)
+	, device_sound_interface(mconfig, *this)
+	, device_rom_interface(mconfig, *this)
+	, device_serial_interface(mconfig, *this)
+	, m_irq_cb(*this)
+	, m_main_irq_cb(*this)
+	, m_midi_out_cb(*this)
+	, m_stream(nullptr)
 {
-	std::fill(std::begin(m_RINGBUF), std::end(m_RINGBUF), 0);
-	std::fill(std::begin(m_MidiStack), std::end(m_MidiStack), 0);
-	std::fill(std::begin(m_MidiOutStack), std::end(m_MidiOutStack), 0);
-	std::fill(std::begin(m_LPANTABLE), std::end(m_LPANTABLE), 0);
-	std::fill(std::begin(m_RPANTABLE), std::end(m_RPANTABLE), 0);
-	std::fill(std::begin(m_TimPris), std::end(m_TimPris), 0);
-	std::fill(std::begin(m_ARTABLE), std::end(m_ARTABLE), 0);
-	std::fill(std::begin(m_DRTABLE), std::end(m_DRTABLE), 0);
-	std::fill(std::begin(m_EG_TABLE), std::end(m_EG_TABLE), 0);
-	std::fill(std::begin(m_PLFO_TRI), std::end(m_PLFO_TRI), 0);
-	std::fill(std::begin(m_PLFO_SQR), std::end(m_PLFO_SQR), 0);
-	std::fill(std::begin(m_PLFO_SAW), std::end(m_PLFO_SAW), 0);
-	std::fill(std::begin(m_PLFO_NOI), std::end(m_PLFO_NOI), 0);
-	std::fill(std::begin(m_ALFO_TRI), std::end(m_ALFO_TRI), 0);
-	std::fill(std::begin(m_ALFO_SQR), std::end(m_ALFO_SQR), 0);
-	std::fill(std::begin(m_ALFO_SAW), std::end(m_ALFO_SAW), 0);
-	std::fill(std::begin(m_ALFO_NOI), std::end(m_ALFO_NOI), 0);
-	std::fill(std::begin(m_ALFO_NOI), std::end(m_ALFO_NOI), 0);
-	memset(m_PSCALES, 0, sizeof(m_PSCALES));
-	memset(m_ASCALES, 0, sizeof(m_ASCALES));
-	memset(&m_Slots, 0, sizeof(m_Slots));
-	memset(&m_udata.data, 0, sizeof(m_udata.data));
-	m_TimCnt[0] = 0;
-	m_TimCnt[1] = 0;
-	m_TimCnt[2] = 0;
+}
+
+// register block, 0x1000 bytes on a 16-bit bus; unused locations read as 0
+u16 scsp_device::read(offs_t offset, u16 mem_mask)
+{
+	offs_t const addr = (offset << 1) & 0xffe;
+	if (addr < 0x400)
+	{
+		// slot registers: 0x20 bytes per slot, the last 4 words are unused
+		slot_state const &slot = m_slots[BIT(addr, 5, 5)];
+		switch (addr & 0x1e)
+		{
+		case 0x00: return slot_control_r(slot);
+		case 0x02: return slot_start_r(slot);
+		case 0x04: return slot_loop_start_r(slot);
+		case 0x06: return slot_loop_end_r(slot);
+		case 0x08: return slot_attack_decay_r(slot);
+		case 0x0a: return slot_release_r(slot);
+		case 0x0c: return slot_level_r(slot);
+		case 0x0e: return slot_modulation_r(slot);
+		case 0x10: return slot_pitch_r(slot);
+		case 0x12: return slot_lfo_r(slot);
+		case 0x14: return slot_dsp_input_r(slot);
+		case 0x16: return slot_send_r(slot);
+		default:   return 0;
+		}
+	}
+	else if (addr < 0x600)
+	{
+		switch (addr)
+		{
+		case 0x404: return midi_in_r(mem_mask);
+		case 0x408: return monitor_r();
+		case 0x416: return dma_ctrl_r();
+		case 0x41e: return scieb_r();
+		case 0x420: return scipd_r();
+		case 0x424:
+		case 0x426:
+		case 0x428: return scilv_r((addr - 0x424) >> 1);
+		case 0x42a: return mcieb_r();
+		case 0x42c: return mcipd_r();
+		default:    return 0;
+		}
+	}
+	else if (addr < 0x680)
+		return sound_stack_r((addr - 0x600) >> 1);
+	else if (addr < 0x700)
+		return 0;
+	else if (addr < 0x780)
+		return coef_r((addr - 0x700) >> 1);
+	else if (addr < 0x7c0)
+		return madrs_r((addr - 0x780) >> 1);
+	else if (addr < 0x800)
+		return 0;
+	else if (addr < 0xc00)
+		return mpro_r((addr - 0x800) >> 1);
+	else if (addr < 0xe00)
+		return temp_r((addr - 0xc00) >> 1);
+	else if (addr < 0xe80)
+		return mems_r((addr - 0xe00) >> 1);
+	else if (addr < 0xec0)
+		return mixs_r((addr - 0xe80) >> 1);
+	else if (addr < 0xee0)
+		return efreg_r((addr - 0xec0) >> 1);
+	else if (addr < 0xee4)
+		return exts_r((addr - 0xee0) >> 1);
+	else
+		return 0;
+}
+
+void scsp_device::write(offs_t offset, u16 data, u16 mem_mask)
+{
+	offs_t const addr = (offset << 1) & 0xffe;
+	if (addr < 0x400)
+	{
+		slot_state &slot = m_slots[BIT(addr, 5, 5)];
+		switch (addr & 0x1e)
+		{
+		case 0x00: slot_control_w(slot, data, mem_mask); break;
+		case 0x02: slot_start_w(slot, data, mem_mask); break;
+		case 0x04: slot_loop_start_w(slot, data, mem_mask); break;
+		case 0x06: slot_loop_end_w(slot, data, mem_mask); break;
+		case 0x08: slot_attack_decay_w(slot, data, mem_mask); break;
+		case 0x0a: slot_release_w(slot, data, mem_mask); break;
+		case 0x0c: slot_level_w(slot, data, mem_mask); break;
+		case 0x0e: slot_modulation_w(slot, data, mem_mask); break;
+		case 0x10: slot_pitch_w(slot, data, mem_mask); break;
+		case 0x12: slot_lfo_w(slot, data, mem_mask); break;
+		case 0x14: slot_dsp_input_w(slot, data, mem_mask); break;
+		case 0x16: slot_send_w(slot, data, mem_mask); break;
+		}
+	}
+	else if (addr < 0x600)
+	{
+		switch (addr)
+		{
+		case 0x400:
+			if (ACCESSING_BITS_0_7)
+				mode_w(data & 0xff);
+			break;
+		case 0x402: ringbuf_w(data, mem_mask); break;
+		case 0x406:
+			if (ACCESSING_BITS_0_7)
+				midi_out_w(data & 0xff);
+			break;
+		case 0x408:
+			if (ACCESSING_BITS_8_15)
+				monitor_w(data >> 8);
+			break;
+		case 0x412: dma_mem_addr_w(data, mem_mask); break;
+		case 0x414: dma_reg_addr_w(data, mem_mask); break;
+		case 0x416: dma_ctrl_w(data, mem_mask); break;
+		case 0x418:
+		case 0x41a:
+		case 0x41c: timer_w((addr - 0x418) >> 1, data, mem_mask); break;
+		case 0x41e: scieb_w(data, mem_mask); break;
+		case 0x420: scipd_w(data, mem_mask); break;
+		case 0x422: scire_w(data, mem_mask); break;
+		case 0x424:
+		case 0x426:
+		case 0x428:
+			if (ACCESSING_BITS_0_7)
+				scilv_w((addr - 0x424) >> 1, data & 0xff);
+			break;
+		case 0x42a: mcieb_w(data, mem_mask); break;
+		case 0x42c: mcipd_w(data, mem_mask); break;
+		case 0x42e: mcire_w(data, mem_mask); break;
+		}
+	}
+	else if (addr < 0x680)
+		sound_stack_w((addr - 0x600) >> 1, data, mem_mask);
+	else if ((addr >= 0x700) && (addr < 0x780))
+		coef_w((addr - 0x700) >> 1, data, mem_mask);
+	else if ((addr >= 0x780) && (addr < 0x7c0))
+		madrs_w((addr - 0x780) >> 1, data, mem_mask);
+	else if ((addr >= 0x800) && (addr < 0xc00))
+		mpro_w((addr - 0x800) >> 1, data, mem_mask);
+	else if ((addr >= 0xc00) && (addr < 0xe00))
+		temp_w((addr - 0xc00) >> 1, data, mem_mask);
+	else if ((addr >= 0xe00) && (addr < 0xe80))
+		mems_w((addr - 0xe00) >> 1, data, mem_mask);
+	else if ((addr >= 0xe80) && (addr < 0xec0))
+		mixs_w((addr - 0xe80) >> 1, data, mem_mask);
+	else if ((addr >= 0xec0) && (addr < 0xee0))
+		efreg_w((addr - 0xec0) >> 1, data, mem_mask);
+	// EXTS (0xee0-0xee3, the CD-DA input) is read only, MADRS doesn't mirror
+	// at 0x7c0-0x7ff
 }
 
 //-------------------------------------------------
@@ -201,91 +264,168 @@ scsp_device::scsp_device(const machine_config &mconfig, const char *tag, device_
 
 void scsp_device::device_start()
 {
-	// init the emulation
-	init();
+	m_dsp.init();
+	m_dsp.space = &space(0);
 
 	// Stereo output with EXTS0,1 Input (External digital audio output)
 	m_stream = stream_alloc(2, 2, clock() / 512);
 
-	for (int slot = 0; slot < 32; slot++)
+	for (slot_state &slot : m_slots)
 	{
-		for (int i = 0; i < 0x10; i++)
-			save_item(NAME(m_Slots[slot].udata.data[i]), (i << 8) | slot);
-
-		save_item(NAME(m_Slots[slot].Backwards), slot);
-		save_item(NAME(m_Slots[slot].active), slot);
-		save_item(NAME(m_Slots[slot].cur_addr), slot);
-		save_item(NAME(m_Slots[slot].nxt_addr), slot);
-		save_item(NAME(m_Slots[slot].step), slot);
-		save_item(NAME(m_Slots[slot].EG.volume), slot);
-		save_item(NAME(m_Slots[slot].EG.step), slot);
-		save_item(NAME(m_Slots[slot].EG.AR), slot);
-		save_item(NAME(m_Slots[slot].EG.D1R), slot);
-		save_item(NAME(m_Slots[slot].EG.D2R), slot);
-		save_item(NAME(m_Slots[slot].EG.RR), slot);
-		save_item(NAME(m_Slots[slot].EG.DL), slot);
-		save_item(NAME(m_Slots[slot].EG.EGHOLD), slot);
-		save_item(NAME(m_Slots[slot].EG.LPLINK), slot);
-		save_item(NAME(m_Slots[slot].PLFO.phase), slot);
-		save_item(NAME(m_Slots[slot].PLFO.phase_step), slot);
-		save_item(NAME(m_Slots[slot].ALFO.phase), slot);
-		save_item(NAME(m_Slots[slot].ALFO.phase_step), slot);
+		slot = slot_state();
+		slot.step = pitch_step(slot, 0);
+		slot.eg_state = EG_RELEASE;
+		slot.eg_level = 0x3ff;
 	}
 
-	for (int i = 0; i < 0x30/2; i++)
+	std::fill(std::begin(m_sound_stack), std::end(m_sound_stack), 0);
+	m_stack_ptr = 0;
+	std::fill(std::begin(m_delay_buf), std::end(m_delay_buf), 0);
+	std::fill(std::begin(m_delay_inhibit), std::end(m_delay_inhibit), false);
+	m_delay_ptr = 0;
+	m_lfsr = 1;
+	m_eg_counter = 0;
+	m_mvol = 0;
+	m_mslc = 0;
+	m_mslc_data = 0;
+
+	std::fill(std::begin(m_midi_in_fifo), std::end(m_midi_in_fifo), 0);
+	m_midi_in_r = m_midi_in_count = 0;
+	m_midi_in_overflow = false;
+	std::fill(std::begin(m_midi_out_fifo), std::end(m_midi_out_fifo), 0);
+	m_midi_out_r = m_midi_out_count = 0;
+
+	m_scieb = m_scipd = 0;
+	std::fill(std::begin(m_scilv), std::end(m_scilv), 0);
+	m_mcieb = m_mcipd = 0;
+	m_irq_level = 0;
+	m_main_irq_state = false;
+
+	m_dma_dmea = 0;
+	m_dma_drga = 0;
+	m_dma_dtlg = 0;
+	m_dma_dgate = false;
+	m_dma_ddir = false;
+
+	// the timers count from power on
+	for (int i = 0; i < std::size(m_timers); i++)
 	{
-		save_item(NAME(m_udata.data[i]), i);
+		timer_state &t = m_timers[i];
+		t.timer = timer_alloc(FUNC(scsp_device::timer_cb), this);
+		t.ctl = 0;
+		t.base = 0;
+		t.base_value = 0;
+		timer_schedule(i);
 	}
 
-	save_item(NAME(m_RINGBUF));
-	save_item(NAME(m_BUFPTR));
-#if SCSP_FM_DELAY
-	save_item(NAME(m_DELAYBUF));
-	save_item(NAME(m_DELAYPTR));
-#endif
+	save_item(STRUCT_MEMBER(m_slots, key_on));
+	save_item(STRUCT_MEMBER(m_slots, sb_xor));
+	save_item(STRUCT_MEMBER(m_slots, ssctl));
+	save_item(STRUCT_MEMBER(m_slots, lpctl));
+	save_item(STRUCT_MEMBER(m_slots, pcm8b));
+	save_item(STRUCT_MEMBER(m_slots, sa));
+	save_item(STRUCT_MEMBER(m_slots, lsa));
+	save_item(STRUCT_MEMBER(m_slots, lea));
+	save_item(STRUCT_MEMBER(m_slots, ar));
+	save_item(STRUCT_MEMBER(m_slots, d1r));
+	save_item(STRUCT_MEMBER(m_slots, d2r));
+	save_item(STRUCT_MEMBER(m_slots, rr));
+	save_item(STRUCT_MEMBER(m_slots, dl));
+	save_item(STRUCT_MEMBER(m_slots, krs));
+	save_item(STRUCT_MEMBER(m_slots, eghold));
+	save_item(STRUCT_MEMBER(m_slots, lpslnk));
+	save_item(STRUCT_MEMBER(m_slots, stwinh));
+	save_item(STRUCT_MEMBER(m_slots, sdir));
+	save_item(STRUCT_MEMBER(m_slots, tl));
+	save_item(STRUCT_MEMBER(m_slots, mdl));
+	save_item(STRUCT_MEMBER(m_slots, mdxsl));
+	save_item(STRUCT_MEMBER(m_slots, mdysl));
+	save_item(STRUCT_MEMBER(m_slots, oct));
+	save_item(STRUCT_MEMBER(m_slots, fns));
+	save_item(STRUCT_MEMBER(m_slots, lfore));
+	save_item(STRUCT_MEMBER(m_slots, lfof));
+	save_item(STRUCT_MEMBER(m_slots, plfows));
+	save_item(STRUCT_MEMBER(m_slots, plfos));
+	save_item(STRUCT_MEMBER(m_slots, alfows));
+	save_item(STRUCT_MEMBER(m_slots, alfos));
+	save_item(STRUCT_MEMBER(m_slots, isel));
+	save_item(STRUCT_MEMBER(m_slots, imxl));
+	save_item(STRUCT_MEMBER(m_slots, disdl));
+	save_item(STRUCT_MEMBER(m_slots, dipan));
+	save_item(STRUCT_MEMBER(m_slots, efsdl));
+	save_item(STRUCT_MEMBER(m_slots, efpan));
+	save_item(STRUCT_MEMBER(m_slots, eg_bypass));
+	save_item(STRUCT_MEMBER(m_slots, wave_mask));
+	save_item(STRUCT_MEMBER(m_slots, spare_0c));
+	save_item(STRUCT_MEMBER(m_slots, spare_14));
+	save_item(STRUCT_MEMBER(m_slots, active));
+	save_item(STRUCT_MEMBER(m_slots, backwards));
+	save_item(STRUCT_MEMBER(m_slots, cur_addr));
+	save_item(STRUCT_MEMBER(m_slots, eg_state));
+	save_item(STRUCT_MEMBER(m_slots, eg_level));
+	save_item(STRUCT_MEMBER(m_slots, lfo_phase));
+	save_item(STRUCT_MEMBER(m_slots, lfo_prescale));
 
-	save_item(NAME(m_latched_MSLC));
-	save_item(NAME(m_latched_MSLC_data));
+	save_item(NAME(m_sound_stack));
+	save_item(NAME(m_stack_ptr));
+	save_item(NAME(m_delay_buf));
+	save_item(NAME(m_delay_inhibit));
+	save_item(NAME(m_delay_ptr));
+	save_item(NAME(m_lfsr));
+	save_item(NAME(m_eg_counter));
+	save_item(NAME(m_mvol));
 
-	save_item(NAME(m_IrqTimA));
-	save_item(NAME(m_IrqTimBC));
-	save_item(NAME(m_IrqMidi));
-	save_item(NAME(m_IrqCPU));
-	save_item(NAME(m_IrqDMA));
+	save_item(NAME(m_mslc));
+	save_item(NAME(m_mslc_data));
 
-	save_item(NAME(m_MidiOutStack));
-	save_item(NAME(m_MidiOutW));
-	save_item(NAME(m_MidiOutR));
-	save_item(NAME(m_MidiInOverflow));
-	save_item(NAME(m_MidiStack));
-	save_item(NAME(m_MidiW));
-	save_item(NAME(m_MidiR));
+	save_item(NAME(m_midi_in_fifo));
+	save_item(NAME(m_midi_in_r));
+	save_item(NAME(m_midi_in_count));
+	save_item(NAME(m_midi_in_overflow));
+	save_item(NAME(m_midi_out_fifo));
+	save_item(NAME(m_midi_out_r));
+	save_item(NAME(m_midi_out_count));
 
-	save_item(NAME(m_TimPris));
-	save_item(NAME(m_TimCnt));
-
-	save_item(NAME(m_dma.dmea));
-	save_item(NAME(m_dma.drga));
-	save_item(NAME(m_dma.dtlg));
-	save_item(NAME(m_dma.dgate));
-	save_item(NAME(m_dma.ddir));
-
+	save_item(NAME(m_scieb));
+	save_item(NAME(m_scipd));
+	save_item(NAME(m_scilv));
 	save_item(NAME(m_mcieb));
 	save_item(NAME(m_mcipd));
+	save_item(NAME(m_irq_level));
+	save_item(NAME(m_main_irq_state));
 
-	save_item(NAME(m_DSP.RBP));
-	save_item(NAME(m_DSP.RBL));
-	save_item(NAME(m_DSP.COEF));
-	save_item(NAME(m_DSP.MADRS));
-	save_item(NAME(m_DSP.MPRO));
-	save_item(NAME(m_DSP.TEMP));
-	save_item(NAME(m_DSP.MEMS));
-	save_item(NAME(m_DSP.DEC));
-	save_item(NAME(m_DSP.MIXS));
-	save_item(NAME(m_DSP.EXTS));
-	save_item(NAME(m_DSP.EFREG));
-	save_item(NAME(m_DSP.Stopped));
-	save_item(NAME(m_DSP.LastStep));
+	save_item(STRUCT_MEMBER(m_timers, ctl));
+	save_item(STRUCT_MEMBER(m_timers, base));
+	save_item(STRUCT_MEMBER(m_timers, base_value));
+
+	save_item(NAME(m_dma_dmea));
+	save_item(NAME(m_dma_drga));
+	save_item(NAME(m_dma_dtlg));
+	save_item(NAME(m_dma_dgate));
+	save_item(NAME(m_dma_ddir));
+
+	save_item(NAME(m_dsp.rbp));
+	save_item(NAME(m_dsp.rbl));
+	save_item(NAME(m_dsp.coef));
+	save_item(NAME(m_dsp.madrs));
+	save_item(NAME(m_dsp.mpro));
+	save_item(NAME(m_dsp.temp));
+	save_item(NAME(m_dsp.mems));
+	save_item(NAME(m_dsp.dec));
+	save_item(NAME(m_dsp.acc));
+	save_item(NAME(m_dsp.inputs));
+	save_item(NAME(m_dsp.frc_reg));
+	save_item(NAME(m_dsp.y_reg));
+	save_item(NAME(m_dsp.adrs_reg));
+	save_item(NAME(m_dsp.mem_val));
+	save_item(NAME(m_dsp.mem_addr));
+	save_item(NAME(m_dsp.mem_wdata));
+	save_item(NAME(m_dsp.mrd_pending));
+	save_item(NAME(m_dsp.mrd_nofl));
+	save_item(NAME(m_dsp.mwt_pending));
+	save_item(NAME(m_dsp.mixs));
+	save_item(NAME(m_dsp.exts));
+	save_item(NAME(m_dsp.efreg));
 }
 
 //-------------------------------------------------
@@ -304,11 +444,10 @@ void scsp_device::device_reset()
 
 void scsp_device::device_post_load()
 {
-	for (int slot = 0; slot < 32; slot++)
-		Compute_LFO(&m_Slots[slot]);
-
-	set_output_gain(0, MVOL() / 15.0);
-	set_output_gain(1, MVOL() / 15.0);
+	// the pitch steps and DSP program length aren't saved
+	for (slot_state &slot : m_slots)
+		slot.step = pitch_step(slot, 0);
+	m_dsp.update_program_length();
 }
 
 //-------------------------------------------------
@@ -319,6 +458,8 @@ void scsp_device::device_post_load()
 void scsp_device::device_clock_changed()
 {
 	m_stream->set_sample_rate(clock() / 512);
+	for (int i = 0; i < std::size(m_timers); i++)
+		timer_schedule(i);
 }
 
 void scsp_device::rom_bank_pre_change()
@@ -332,1190 +473,1155 @@ void scsp_device::rom_bank_pre_change()
 
 void scsp_device::sound_stream_update(sound_stream &stream)
 {
-	DoMasterSamples(stream);
+	do_master_samples(stream);
 
 	// MSLC     |  CA   |SGC|EG
 	// f e d c b a 9 8 7 6 5 4 3 2 1 0
 
 	// latch the new MSLC, updates every 44.1 kHz
 	// cfr. vstriker (GK reflecting ball with heavy shots) and srallyc (PowerGames BGM bleeps at end)
-	u8 MSLC = m_latched_MSLC;
-	SCSP_SLOT *slot = m_Slots + MSLC;
-	u32 SGC = (slot->EG.state) & 3;
-	u32 CA = (slot->cur_addr >> (SHIFT + 12)) & 0xf;
-	u32 EG = (0x1f - (slot->EG.volume >> (EG_SHIFT + 5))) & 0x1f;
+	slot_state const &slot = m_slots[m_mslc];
+	u16 const sgc = slot.eg_state & 3;
+	u16 const ca = (slot.cur_addr >> (PHASE_SHIFT + 12)) & 0xf;
+	u16 const eg = ((slot.eg_state == EG_ATTACK) && slot.eghold) ? 0 : (slot.eg_level >> 5);
 	// NOTE: according to the manual MSLC is write only, CA, SGC and EG read only.
 	// saturn:toughtrk will hang on Human logo otherwise
-	m_latched_MSLC_data =  /*(MSLC << 11) |*/ (CA << 7) | (SGC << 5) | EG;
+	m_mslc_data = (ca << 7) | (sgc << 5) | eg;
 
 	// TODO: 1 sample (1Fs) 44.1 kHz irq here.
 }
 
-u8 scsp_device::DecodeSCI(u8 irq)
+
+//**************************************************************************
+//  REGISTERS
+//**************************************************************************
+
+// slot registers read back from the decoded fields, so unused bits read as 0
+
+u16 scsp_device::slot_control_r(slot_state const &slot)
 {
-	u8 SCI = 0;
-	u8 v;
-	v = (SCILV0() & (1 << irq)) ? 1 : 0;
-	SCI |= v;
-	v = (SCILV1() & (1 << irq)) ? 1 : 0;
-	SCI |= v << 1;
-	v = (SCILV2() & (1 << irq)) ? 1 : 0;
-	SCI |= v << 2;
-	return SCI;
+	// KYONEX always reads as 0
+	return (slot.key_on ? 0x0800 : 0) | (BIT(slot.sb_xor, 14, 2) << 9) | (slot.ssctl << 7) | (slot.lpctl << 5) | (slot.pcm8b ? 0x0010 : 0) | BIT(slot.sa, 16, 4);
 }
 
-void scsp_device::CheckPendingIRQ()
+void scsp_device::slot_control_w(slot_state &slot, u16 data, u16 mem_mask)
 {
-	u32 pend = m_udata.data[0x20/2];
-	u32 en = m_udata.data[0x1e/2];
-	if (m_MidiW != m_MidiR)
-	{
-		m_udata.data[0x20/2] |= 8;
-		pend |= 8;
-	}
-	if (!pend)
-		return;
-	if (pend & en & 0x20)
-	{
-		m_irq_cb(m_IrqCPU, ASSERT_LINE);
-		return;
-	}
-	if (pend & 0x40)
-		if (en & 0x40)
-		{
-			m_irq_cb(m_IrqTimA, ASSERT_LINE);
-			return;
-		}
-	if (pend & 0x80)
-		if (en & 0x80)
-		{
-			m_irq_cb(m_IrqTimBC, ASSERT_LINE);
-			return;
-		}
-	if (pend & 0x100)
-		if (en & 0x100)
-		{
-			m_irq_cb(m_IrqTimBC, ASSERT_LINE);
-			return;
-		}
-	if (pend & 8)
-		if (en & 8)
-		{
-			m_irq_cb(m_IrqMidi, ASSERT_LINE);
-			return;
-		}
+	// SBCTL bit 0 inverts the sample's magnitude bits, bit 1 its sign bit
+	static constexpr u16 SB_XOR[4] = { 0x0000, 0x7fff, 0x8000, 0xffff };
 
-	m_irq_cb((offs_t)0, CLEAR_LINE);
+	m_stream->update();
+	u16 reg = slot_control_r(slot);
+	COMBINE_DATA(&reg);
+	slot.key_on = BIT(reg, 11);
+	slot.sb_xor = SB_XOR[BIT(reg, 9, 2)];
+	slot.ssctl = BIT(reg, 7, 2);
+	slot.lpctl = BIT(reg, 5, 2);
+	slot.pcm8b = BIT(reg, 4);
+	slot.sa = (u32(BIT(reg, 0, 4)) << 16) | (slot.sa & 0xffff);
+
+	// KYONEX keys every slot on or off according to its KYONB
+	if (BIT(reg, 12))
+		key_execute();
 }
 
-void scsp_device::MainCheckPendingIRQ(u16 irq_type)
+u16 scsp_device::slot_start_r(slot_state const &slot)
 {
+	return slot.sa & 0xffff;
+}
+
+void scsp_device::slot_start_w(slot_state &slot, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	u16 reg = slot.sa & 0xffff;
+	COMBINE_DATA(&reg);
+	slot.sa = (slot.sa & 0xf'0000) | reg;
+}
+
+u16 scsp_device::slot_loop_start_r(slot_state const &slot)
+{
+	return slot.lsa;
+}
+
+void scsp_device::slot_loop_start_w(slot_state &slot, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	COMBINE_DATA(&slot.lsa);
+}
+
+u16 scsp_device::slot_loop_end_r(slot_state const &slot)
+{
+	return slot.lea;
+}
+
+void scsp_device::slot_loop_end_w(slot_state &slot, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	COMBINE_DATA(&slot.lea);
+}
+
+u16 scsp_device::slot_attack_decay_r(slot_state const &slot)
+{
+	return (slot.d2r << 11) | (slot.d1r << 6) | (slot.eghold ? 0x0020 : 0) | slot.ar;
+}
+
+void scsp_device::slot_attack_decay_w(slot_state &slot, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	u16 reg = slot_attack_decay_r(slot);
+	COMBINE_DATA(&reg);
+	slot.d2r = BIT(reg, 11, 5);
+	slot.d1r = BIT(reg, 6, 5);
+	slot.eghold = BIT(reg, 5);
+	slot.ar = BIT(reg, 0, 5);
+}
+
+u16 scsp_device::slot_release_r(slot_state const &slot)
+{
+	return (slot.eg_bypass ? 0x8000 : 0) | (slot.lpslnk ? 0x4000 : 0) | (slot.krs << 10) | (slot.dl << 5) | slot.rr;
+}
+
+void scsp_device::slot_release_w(slot_state &slot, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	u16 reg = slot_release_r(slot);
+	COMBINE_DATA(&reg);
+	slot.eg_bypass = BIT(reg, 15);
+	slot.lpslnk = BIT(reg, 14);
+	slot.krs = BIT(reg, 10, 4);
+	slot.dl = BIT(reg, 5, 5);
+	slot.rr = BIT(reg, 0, 5);
+}
+
+u16 scsp_device::slot_level_r(slot_state const &slot)
+{
+	return (slot.spare_0c << 10) | (slot.stwinh ? 0x0200 : 0) | (slot.sdir ? 0x0100 : 0) | slot.tl;
+}
+
+void scsp_device::slot_level_w(slot_state &slot, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	u16 reg = slot_level_r(slot);
+	COMBINE_DATA(&reg);
+	slot.spare_0c = BIT(reg, 10, 2);
+	slot.stwinh = BIT(reg, 9);
+	slot.sdir = BIT(reg, 8);
+	slot.tl = BIT(reg, 0, 8);
+}
+
+u16 scsp_device::slot_modulation_r(slot_state const &slot)
+{
+	return (slot.mdl << 12) | (slot.mdxsl << 6) | slot.mdysl;
+}
+
+void scsp_device::slot_modulation_w(slot_state &slot, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	u16 reg = slot_modulation_r(slot);
+	COMBINE_DATA(&reg);
+	slot.mdl = BIT(reg, 12, 4);
+	slot.mdxsl = BIT(reg, 6, 6);
+	slot.mdysl = BIT(reg, 0, 6);
+}
+
+u16 scsp_device::slot_pitch_r(slot_state const &slot)
+{
+	return (slot.wave_mask ? 0x8000 : 0) | ((slot.oct & 0x0f) << 11) | slot.fns;
+}
+
+void scsp_device::slot_pitch_w(slot_state &slot, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	u16 reg = slot_pitch_r(slot);
+	COMBINE_DATA(&reg);
+	slot.wave_mask = BIT(reg, 15);
+	slot.oct = util::sext(BIT(reg, 11, 4), 4);
+	slot.fns = BIT(reg, 0, 11);
+	slot.step = pitch_step(slot, 0);
+}
+
+u16 scsp_device::slot_lfo_r(slot_state const &slot)
+{
+	return (slot.lfore ? 0x8000 : 0) | (slot.lfof << 10) | (slot.plfows << 8) | (slot.plfos << 5) | (slot.alfows << 3) | slot.alfos;
+}
+
+void scsp_device::slot_lfo_w(slot_state &slot, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	u16 reg = slot_lfo_r(slot);
+	COMBINE_DATA(&reg);
+	slot.lfore = BIT(reg, 15);
+	slot.lfof = BIT(reg, 10, 5);
+	slot.plfows = BIT(reg, 8, 2);
+	slot.plfos = BIT(reg, 5, 3);
+	slot.alfows = BIT(reg, 3, 2);
+	slot.alfos = BIT(reg, 0, 3);
+}
+
+u16 scsp_device::slot_dsp_input_r(slot_state const &slot)
+{
+	return (slot.spare_14 ? 0x0080 : 0) | (slot.isel << 3) | slot.imxl;
+}
+
+void scsp_device::slot_dsp_input_w(slot_state &slot, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	u16 reg = slot_dsp_input_r(slot);
+	COMBINE_DATA(&reg);
+	slot.spare_14 = BIT(reg, 7);
+	slot.isel = BIT(reg, 3, 4);
+	slot.imxl = BIT(reg, 0, 3);
+}
+
+u16 scsp_device::slot_send_r(slot_state const &slot)
+{
+	return (slot.disdl << 13) | (slot.dipan << 8) | (slot.efsdl << 5) | slot.efpan;
+}
+
+void scsp_device::slot_send_w(slot_state &slot, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	u16 reg = slot_send_r(slot);
+	COMBINE_DATA(&reg);
+	slot.disdl = BIT(reg, 13, 3);
+	slot.dipan = BIT(reg, 8, 5);
+	slot.efsdl = BIT(reg, 5, 3);
+	slot.efpan = BIT(reg, 0, 5);
+}
+
+void scsp_device::mode_w(u8 data)
+{
+	// MEM4MB and DAC18B in the upper byte don't change anything here
+	m_stream->update();
+	m_mvol = data & 0x0f;
+}
+
+void scsp_device::ringbuf_w(u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	u16 reg = (std::countr_zero(m_dsp.rbl >> 13) << 7) | m_dsp.rbp;
+	COMBINE_DATA(&reg);
+	m_dsp.rbl = 0x2000 << BIT(reg, 7, 2); // 8 / 16 / 32 / 64 kwords
+	m_dsp.rbp = BIT(reg, 0, 7);
+}
+
+u16 scsp_device::midi_in_r(u16 mem_mask)
+{
+	// MOFUL/MOEMP/MIOVF/MIFUL/MIEMP, and MIBUF, the oldest byte in the input FIFO
+	u16 data = m_midi_in_fifo[m_midi_in_r];
+	if (m_midi_out_count == MIDI_FIFO_SIZE)
+		data |= 0x1000;
+	if (!m_midi_out_count)
+		data |= 0x0800;
+	if (m_midi_in_overflow)
+		data |= 0x0400;
+	if (m_midi_in_count == MIDI_FIFO_SIZE)
+		data |= 0x0200;
+	if (!m_midi_in_count)
+		data |= 0x0100;
+
+	// only reading MIBUF takes the byte: the status half alone doesn't
+	if (ACCESSING_BITS_0_7 && !machine().side_effects_disabled())
+	{
+		LOGMASKED(LOG_MIDI, "%s: MIDI input read %04x\n", machine().describe_context(), data);
+		m_midi_in_overflow = false;
+		if (m_midi_in_count)
+		{
+			m_midi_in_r = (m_midi_in_r + 1) % MIDI_FIFO_SIZE;
+			--m_midi_in_count;
+		}
+		if (!m_midi_in_count) // the MIDI input interrupt lasts until the input FIFO is empty
+		{
+			m_scipd &= ~0x08;
+			check_pending_irq();
+		}
+	}
+	return data;
+}
+
+void scsp_device::midi_out_w(u8 data)
+{
+	// The byte goes straight to the transmitter when it's idle, otherwise it
+	// waits in the output FIFO. A byte written while the FIFO is full is lost.
+	if (is_transmit_register_empty() && !m_midi_out_count)
+	{
+		transmit_register_setup(data);
+	}
+	else if (m_midi_out_count < MIDI_FIFO_SIZE)
+	{
+		m_midi_out_fifo[(m_midi_out_r + m_midi_out_count) % MIDI_FIFO_SIZE] = data;
+		++m_midi_out_count;
+	}
+	else
+	{
+		logerror("%s: MIDI output overflow, %02x lost\n", machine().describe_context(), data);
+	}
+}
+
+u16 scsp_device::monitor_r()
+{
+	m_stream->update();
+	return m_mslc_data;
+}
+
+void scsp_device::monitor_w(u8 data)
+{
+	// docs claims MSLC to be 0x7800 but saturn:jikkparo doesn't agree,
+	// assume doc mistake out of being 0~31 slots
+	m_stream->update();
+	m_mslc = BIT(data, 3, 5);
+}
+
+void scsp_device::dma_mem_addr_w(u16 data, u16 mem_mask)
+{
+	// DMEA bits 15-1
+	u16 reg = m_dma_dmea & 0xfffe;
+	COMBINE_DATA(&reg);
+	m_dma_dmea = (m_dma_dmea & 0xf'0000) | (reg & 0xfffe);
+}
+
+void scsp_device::dma_reg_addr_w(u16 data, u16 mem_mask)
+{
+	// DMEA bits 19-16 and DRGA
+	u16 reg = (BIT(m_dma_dmea, 16, 4) << 12) | m_dma_drga;
+	COMBINE_DATA(&reg);
+	m_dma_dmea = (u32(BIT(reg, 12, 4)) << 16) | (m_dma_dmea & 0xfffe);
+	m_dma_drga = reg & 0x0ffe;
+}
+
+u16 scsp_device::dma_ctrl_r()
+{
+	// only DGATE and DDIR read back (DEXE too, but transfers end at once)
+	return (m_dma_dgate ? 0x4000 : 0) | (m_dma_ddir ? 0x2000 : 0);
+}
+
+void scsp_device::dma_ctrl_w(u16 data, u16 mem_mask)
+{
+	u16 reg = dma_ctrl_r() | m_dma_dtlg;
+	COMBINE_DATA(&reg);
+	m_dma_dtlg = reg & 0x0ffe;
+	m_dma_ddir = BIT(reg, 13);
+	m_dma_dgate = BIT(reg, 14);
+	if (BIT(reg, 12)) // DEXE
+		exec_dma();
+}
+
+void scsp_device::timer_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	timer_state &t = m_timers[offset];
+	u64 const now = current_sample();
+	bool changed = false;
+	if (ACCESSING_BITS_8_15)
+	{
+		u8 const ctl = BIT(data, 8, 3);
+		if (ctl != t.ctl)
+		{
+			// the count carries on at the new rate from the next step (a value
+			// written but not loaded yet stays pending)
+			if (now >= t.base)
+				t.base_value = timer_counter(t, now) + 1;
+			t.ctl = ctl;
+			t.base = ((now >> ctl) + 1) << ctl;
+			changed = true;
+		}
+	}
+	if (ACCESSING_BITS_0_7)
+	{
+		// the counter loads the new value on its next step
+		t.base_value = data & 0xff;
+		t.base = ((now >> t.ctl) + 1) << t.ctl;
+		changed = true;
+	}
+
+	// writing the same TxCTL again leaves the timer running as it was
+	if (changed)
+		timer_schedule(offset);
+}
+
+u16 scsp_device::scieb_r()
+{
+	return m_scieb;
+}
+
+void scsp_device::scieb_w(u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_scieb);
+	m_scieb &= 0x07ff;
+	check_pending_irq();
+	if (m_scieb & 0x600)
+		logerror("%s: unhandled SCIEB bits enabled %04x\n", machine().describe_context(), m_scieb);
+}
+
+u16 scsp_device::scipd_r()
+{
+	return m_scipd;
+}
+
+void scsp_device::scipd_w(u16 data, u16 mem_mask)
+{
+	// SCIPD is read only except for bit 5, CPU interrupts
+	if (data & mem_mask & 0x20)
+	{
+		m_scipd |= 0x20;
+		// TODO: our use case (arcadegh) still doesn't have sound (but clearly executes irq 7s)
+		// log it anyway so we can validate the behaviour with anything else using this
+		// - documentation claims 7 to "not use because tied to dev board irq",
+		//   that doesn't stop this game using it anyway.
+		if (m_scieb & 0x20)
+			LOGMASKED(LOG_CPU_IRQ, "%s: SCIPD write CPU irq 0x20\n", machine().describe_context());
+	}
+	check_pending_irq();
+}
+
+void scsp_device::scire_w(u16 data, u16 mem_mask)
+{
+	u16 const reset = data & mem_mask;
+	m_scipd &= ~reset;
+	check_pending_irq();
+
+	// HACK: for saturn:sakurat (reported from real hardware; crocj disagrees),
+	// a timer bit reset while its counter holds 0xff is set again in SCIPD.
+	// The 68k interrupt isn't raised again until the next check.
+	u64 const now = current_sample();
+	for (int i = 0; i < std::size(m_timers); i++)
+	{
+		timer_state const &t = m_timers[i];
+		if (BIT(reset, 6 + i) && (now >= t.base) && (timer_counter(t, now) == 0xff))
+			m_scipd |= 0x40 << i;
+	}
+}
+
+u8 scsp_device::scilv_r(offs_t offset)
+{
+	return m_scilv[offset];
+}
+
+void scsp_device::scilv_w(offs_t offset, u8 data)
+{
+	m_scilv[offset] = data;
+	check_pending_irq();
+}
+
+u16 scsp_device::mcieb_r()
+{
+	return m_mcieb;
+}
+
+void scsp_device::mcieb_w(u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_mcieb);
+	m_mcieb &= 0x07ff;
+	main_check_pending_irq(0);
+	if (m_mcieb & ~0x1f0)
+		logerror("%s: unhandled MCIEB bits enabled %04x\n", machine().describe_context(), m_mcieb);
+}
+
+u16 scsp_device::mcipd_r()
+{
+	return m_mcipd;
+}
+
+void scsp_device::mcipd_w(u16 data, u16 mem_mask)
+{
+	// MCIPD is read only except for bit 5, CPU interrupts
+	if (data & mem_mask & 0x20)
+		main_check_pending_irq(0x20);
+}
+
+void scsp_device::mcire_w(u16 data, u16 mem_mask)
+{
+	m_mcipd &= ~(data & mem_mask);
+	main_check_pending_irq(0);
+}
+
+u16 scsp_device::sound_stack_r(offs_t offset)
+{
+	m_stream->update();
+	return m_sound_stack[offset];
+}
+
+void scsp_device::sound_stack_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	u16 value = m_sound_stack[offset];
+	COMBINE_DATA(&value);
+	m_sound_stack[offset] = value;
+}
+
+u16 scsp_device::coef_r(offs_t offset)
+{
+	return m_dsp.coef[offset];
+}
+
+void scsp_device::coef_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	// 13 bits in bits 15-3, the low bits read as 0
+	m_stream->update();
+	u16 value = m_dsp.coef[offset];
+	COMBINE_DATA(&value);
+	m_dsp.coef[offset] = value & 0xfff8;
+}
+
+u16 scsp_device::madrs_r(offs_t offset)
+{
+	return m_dsp.madrs[offset];
+}
+
+void scsp_device::madrs_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	COMBINE_DATA(&m_dsp.madrs[offset]);
+}
+
+u16 scsp_device::mpro_r(offs_t offset)
+{
+	return m_dsp.mpro[offset];
+}
+
+void scsp_device::mpro_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	COMBINE_DATA(&m_dsp.mpro[offset]);
+	m_dsp.update_program_length();
+}
+
+// TEMP and MEMS hold 24 bits: bits 7-0 in the first word, 23-8 in the second
+u16 scsp_device::temp_r(offs_t offset)
+{
+	m_stream->update();
+	return split_r(m_dsp.temp[offset >> 1], offset, 8);
+}
+
+void scsp_device::temp_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	split_w(m_dsp.temp[offset >> 1], offset, data, mem_mask, 8, 24);
+}
+
+u16 scsp_device::mems_r(offs_t offset)
+{
+	m_stream->update();
+	return split_r(m_dsp.mems[offset >> 1], offset, 8);
+}
+
+void scsp_device::mems_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	split_w(m_dsp.mems[offset >> 1], offset, data, mem_mask, 8, 24);
+}
+
+// MIXS holds 20 bits: bits 3-0 in the first word, 19-4 in the second
+u16 scsp_device::mixs_r(offs_t offset)
+{
+	m_stream->update();
+	return split_r(m_dsp.mixs[offset >> 1], offset, 4);
+}
+
+void scsp_device::mixs_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	split_w(m_dsp.mixs[offset >> 1], offset, data, mem_mask, 4, 20);
+}
+
+u16 scsp_device::efreg_r(offs_t offset)
+{
+	m_stream->update();
+	return m_dsp.efreg[offset];
+}
+
+void scsp_device::efreg_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	m_stream->update();
+	u16 value = m_dsp.efreg[offset];
+	COMBINE_DATA(&value);
+	m_dsp.efreg[offset] = value;
+}
+
+u16 scsp_device::exts_r(offs_t offset)
+{
+	// saturn Multiplayer Audio CDs and kyutnkai (68k PC=004A3A) reads from 0xee0/0xee2 EXTS
+	// returns back current sample, makes the balloons in former to inflate.
+	m_stream->update();
+	if (!machine().side_effects_disabled())
+		LOGMASKED(LOG_EXTS, "%s: EXTS%x read\n", machine().describe_context(), offset);
+	return m_dsp.exts[offset];
+}
+
+
+//**************************************************************************
+//  INTERRUPTS
+//**************************************************************************
+
+// sound CPU interrupt level of a source, from SCILV0-2
+u8 scsp_device::decode_sci(u8 irq) const
+{
+	return (BIT(m_scilv[0], irq) << 0) | (BIT(m_scilv[1], irq) << 1) | (BIT(m_scilv[2], irq) << 2);
+}
+
+// Updates the sound CPU interrupt output, the highest level among the
+// enabled pending interrupts
+void scsp_device::check_pending_irq()
+{
+	// MIDI input stays pending while the input FIFO holds data
+	if (m_midi_in_count)
+		m_scipd |= 0x08;
+
+	// sources 8-10 (timer C, MIDI output, sample) share the level of
+	// source 7 (timer B)
+	u16 pend = m_scipd & m_scieb;
+	if (pend & 0x700)
+		pend = (pend & 0xff) | (1 << SCI_TIMB);
+	u8 level = 0;
+	for (int i = 0; i < 8; i++)
+	{
+		if (BIT(pend, i))
+			level = std::max(level, decode_sci(i));
+	}
+
+	if (level != m_irq_level)
+	{
+		if (m_irq_level)
+			m_irq_cb(m_irq_level, CLEAR_LINE);
+		m_irq_level = level;
+		if (level)
+			m_irq_cb(level, ASSERT_LINE);
+	}
+}
+
+void scsp_device::main_check_pending_irq(u16 irq_type)
+{
+	// the main CPU interrupt output is the level of MCIPD & MCIEB
 	m_mcipd |= irq_type;
-
-	//machine().scheduler().synchronize(); // force resync
-
-	if (m_mcipd & m_mcieb)
-		m_main_irq_cb(1);
-	else
-		m_main_irq_cb(0);
-}
-
-void scsp_device::ResetInterrupts()
-{
-	u32 reset = m_udata.data[0x22/2];
-
-	if (reset & 0x40)
+	bool const state = (m_mcipd & m_mcieb) != 0;
+	if (state != m_main_irq_state)
 	{
-		m_irq_cb(m_IrqTimA, CLEAR_LINE);
-	}
-	if (reset & 0x180)
-	{
-		m_irq_cb(m_IrqTimBC, CLEAR_LINE);
-	}
-	if (reset & 0x20)
-	{
-		m_udata.data[0x20/2] &= ~0x20;
-		m_irq_cb(m_IrqCPU, CLEAR_LINE);
-	}
-
-	if (reset & 0x8)
-	{
-		m_irq_cb(m_IrqMidi, CLEAR_LINE);
-	}
-
-	CheckPendingIRQ();
-}
-
-TIMER_CALLBACK_MEMBER(scsp_device::timerA_cb)
-{
-	m_TimCnt[0] = 0xFFFF;
-	m_udata.data[0x20/2] |= 0x40;
-	m_udata.data[0x18/2] &= 0xff00;
-	m_udata.data[0x18/2] |= m_TimCnt[0] >> 8;
-
-	CheckPendingIRQ();
-	MainCheckPendingIRQ(0x40);
-}
-
-TIMER_CALLBACK_MEMBER(scsp_device::timerB_cb)
-{
-	m_TimCnt[1] = 0xFFFF;
-	m_udata.data[0x20/2] |= 0x80;
-	m_udata.data[0x1a/2] &= 0xff00;
-	m_udata.data[0x1a/2] |= m_TimCnt[1] >> 8;
-
-	CheckPendingIRQ();
-}
-
-TIMER_CALLBACK_MEMBER(scsp_device::timerC_cb)
-{
-	m_TimCnt[2] = 0xFFFF;
-	m_udata.data[0x20/2] |= 0x100;
-	m_udata.data[0x1c/2] &= 0xff00;
-	m_udata.data[0x1c/2] |= m_TimCnt[2] >> 8;
-
-	CheckPendingIRQ();
-}
-
-int scsp_device::Get_AR(int base, int R)
-{
-	int Rate = base + (R << 1);
-	return m_ARTABLE[std::clamp(Rate, 0, 63)];
-}
-
-int scsp_device::Get_DR(int base, int R)
-{
-	int Rate = base + (R << 1);
-	return m_DRTABLE[std::clamp(Rate, 0, 63)];
-}
-
-void scsp_device::Compute_EG(SCSP_SLOT *slot)
-{
-	int octave = (OCT(slot) ^ 8) - 8;
-	int rate;
-	if (KRS(slot) != 0xf)
-		rate = octave + 2 * KRS(slot) + ((FNS(slot) >> 9) & 1);
-	else
-		rate = 0; //rate = ((FNS(slot) >> 9) & 1);
-
-	slot->EG.volume = 0x17F<<EG_SHIFT;
-	slot->EG.AR = Get_AR(rate,AR(slot));
-	slot->EG.D1R = Get_DR(rate,D1R(slot));
-	slot->EG.D2R = Get_DR(rate,D2R(slot));
-	slot->EG.RR = Get_DR(rate,RR(slot));
-	slot->EG.DL = 0x1f - DL(slot);
-	slot->EG.EGHOLD = EGHOLD(slot);
-}
-
-int scsp_device::EG_Update(SCSP_SLOT *slot)
-{
-	switch (slot->EG.state)
-	{
-		case SCSP_ATTACK:
-			slot->EG.volume += slot->EG.AR;
-			if (slot->EG.volume >= (0x3ff<<EG_SHIFT))
-			{
-				if (!LPSLNK(slot))
-				{
-					slot->EG.state = SCSP_DECAY1;
-					if (slot->EG.D1R >= (1024 << EG_SHIFT)) //Skip SCSP_DECAY1, go directly to SCSP_DECAY2
-						slot->EG.state = SCSP_DECAY2;
-				}
-				slot->EG.volume=0x3ff << EG_SHIFT;
-			}
-			if (slot->EG.EGHOLD)
-				return 0x3ff << (SHIFT - 10);
-			break;
-		case SCSP_DECAY1:
-			slot->EG.volume -= slot->EG.D1R;
-			if (slot->EG.volume <= 0)
-				slot->EG.volume = 0;
-			if (slot->EG.volume >> (EG_SHIFT + 5) <= slot->EG.DL)
-				slot->EG.state = SCSP_DECAY2;
-			break;
-		case SCSP_DECAY2:
-			if (D2R(slot) == 0)
-				return (slot->EG.volume >> EG_SHIFT) << (SHIFT - 10);
-			slot->EG.volume -= slot->EG.D2R;
-			if (slot->EG.volume <= 0)
-				slot->EG.volume = 0;
-
-			break;
-		case SCSP_RELEASE:
-			slot->EG.volume -= slot->EG.RR;
-			if (slot->EG.volume <= 0)
-			{
-				slot->EG.volume = 0;
-				StopSlot(slot, 0);
-				//slot->EG.volume = 0x17F << EG_SHIFT;
-				//slot->EG.state = SCSP_ATTACK;
-			}
-			break;
-		default:
-			return 1 << SHIFT;
-	}
-	return (slot->EG.volume >> EG_SHIFT) << (SHIFT - 10);
-}
-
-u32 scsp_device::Step(SCSP_SLOT *slot)
-{
-	int octave = (OCT(slot) ^ 8) - 8 + SHIFT - 10;
-	u32 Fn = FNS(slot) + (1 << 10);
-	if (octave >= 0)
-	{
-		Fn <<= octave;
-	}
-	else
-	{
-		Fn >>= -octave;
-	}
-
-	return Fn;
-}
-
-
-void scsp_device::Compute_LFO(SCSP_SLOT *slot)
-{
-	if (PLFOS(slot) != 0)
-		LFO_ComputeStep(&(slot->PLFO), LFOF(slot), PLFOWS(slot), PLFOS(slot), 0);
-	if (ALFOS(slot) != 0)
-		LFO_ComputeStep(&(slot->ALFO), LFOF(slot), ALFOWS(slot), ALFOS(slot), 1);
-}
-
-void scsp_device::StartSlot(SCSP_SLOT *slot)
-{
-	slot->active = 1;
-	slot->cur_addr = 0;
-	slot->nxt_addr = 1 << SHIFT;
-	slot->step = Step(slot);
-	Compute_EG(slot);
-	slot->EG.state = SCSP_ATTACK;
-	slot->EG.volume = 0x17F << EG_SHIFT;
-	slot->Prev = 0;
-	slot->Backwards = 0;
-
-	Compute_LFO(slot);
-
-//  printf("StartSlot[%p]: SA %x PCM8B %x LPCTL %x ALFOS %x STWINH %x TL %x EFSDL %x\n", slot, SA(slot), PCM8B(slot), LPCTL(slot), ALFOS(slot), STWINH(slot), TL(slot), EFSDL(slot));
-}
-
-void scsp_device::StopSlot(SCSP_SLOT *slot,int keyoff)
-{
-	if (keyoff /*&& slot->EG.state!=SCSP_RELEASE*/)
-	{
-		slot->EG.state = SCSP_RELEASE;
-	}
-	else
-	{
-		slot->active = 0;
-	}
-	slot->udata.data[0] &= ~0x800;
-}
-
-void scsp_device::init()
-{
-	int i;
-
-	m_DSP.Init();
-
-	m_IrqTimA = m_IrqTimBC = m_IrqMidi = m_IrqCPU = m_IrqDMA = 0;
-	m_MidiR = m_MidiW = 0;
-	m_MidiInOverflow = false;
-	m_MidiOutR = m_MidiOutW = 0;
-
-	m_DSP.space = &this->space();
-	m_timerA = timer_alloc(FUNC(scsp_device::timerA_cb), this);
-	m_timerB = timer_alloc(FUNC(scsp_device::timerB_cb), this);
-	m_timerC = timer_alloc(FUNC(scsp_device::timerC_cb), this);
-
-	for (i = 0; i < 0x400; ++i)
-	{
-		float envDB = ((float)(3 * (i - 0x3ff))) / 32.0f;
-		float scale = (float)(1 << SHIFT);
-		m_EG_TABLE[i] = (s32)(powf(10.0f, envDB / 20.0f) * scale);
-	}
-
-	for (i = 0; i < 0x10000; ++i)
-	{
-		int iTL  = (i >> 0x0) & 0xff;
-		int iPAN = (i >> 0x8) & 0x1f;
-		int iSDL = (i >> 0xD) & 0x07;
-		float TL;
-		float SegaDB = 0.0f;
-		float fSDL;
-		float PAN;
-		float LPAN,RPAN;
-
-		if (iTL & 0x01) SegaDB -= 0.4f;
-		if (iTL & 0x02) SegaDB -= 0.8f;
-		if (iTL & 0x04) SegaDB -= 1.5f;
-		if (iTL & 0x08) SegaDB -= 3.0f;
-		if (iTL & 0x10) SegaDB -= 6.0f;
-		if (iTL & 0x20) SegaDB -= 12.0f;
-		if (iTL & 0x40) SegaDB -= 24.0f;
-		if (iTL & 0x80) SegaDB -= 48.0f;
-
-		TL=powf(10.0f, SegaDB / 20.0f);
-
-		SegaDB=0;
-		if (iPAN & 0x1) SegaDB -= 3.0f;
-		if (iPAN & 0x2) SegaDB -= 6.0f;
-		if (iPAN & 0x4) SegaDB -= 12.0f;
-		if (iPAN & 0x8) SegaDB -= 24.0f;
-
-		if ((iPAN & 0xf) == 0xf) PAN = 0.0;
-		else PAN=powf(10.0f, SegaDB / 20.0f);
-
-		if (iPAN < 0x10)
-		{
-			LPAN = PAN;
-			RPAN = 1.0;
-		}
-		else
-		{
-			RPAN = PAN;
-			LPAN = 1.0;
-		}
-
-		if (iSDL)
-			fSDL = powf(10.0f, (SDLT[iSDL]) / 20.0f);
-		else
-			fSDL = 0.0;
-
-		m_LPANTABLE[i] = FIX((4.0f * LPAN * TL * fSDL));
-		m_RPANTABLE[i] = FIX((4.0f * RPAN * TL * fSDL));
-	}
-
-	m_ARTABLE[0] = m_DRTABLE[0] = 0;    //Infinite time
-	m_ARTABLE[1] = m_DRTABLE[1] = 0;    //Infinite time
-	for (i = 2; i < 64; ++i)
-	{
-		double step, scale;
-		double t = ARTimes[i];   //In ms
-		if (t != 0.0)
-		{
-			step = (1023 * 1000.0) / (44100.0 * t);
-			scale = (double) (1 << EG_SHIFT);
-			m_ARTABLE[i] = (int) (step * scale);
-		}
-		else
-			m_ARTABLE[i] = 1024 << EG_SHIFT;
-
-		t = DRTimes[i];   //In ms
-		step = (1023 * 1000.0) / (44100.0 * t);
-		scale = (double) (1 << EG_SHIFT);
-		m_DRTABLE[i] = (int) (step * scale);
-	}
-
-	// make sure all the slots are off
-	for (i = 0; i < 32; ++i)
-	{
-		m_Slots[i].slot = i;
-		m_Slots[i].active = 0;
-		m_Slots[i].EG.state = SCSP_RELEASE;
-	}
-
-	LFO_Init();
-	// no "pend"
-	m_udata.data[0x20/2] = 0;
-	m_TimCnt[0] = 0xffff;
-	m_TimCnt[1] = 0xffff;
-	m_TimCnt[2] = 0xffff;
-}
-
-void scsp_device::UpdateSlotReg(int s,int r)
-{
-	SCSP_SLOT *slot = m_Slots + s;
-	switch (r & 0x3f)
-	{
-		case 0:
-		case 1:
-			if (KEYONEX(slot))
-			{
-				for (int sl=0; sl < 32; ++sl)
-				{
-					SCSP_SLOT *s2 = m_Slots + sl;
-					{
-						if (KEYONB(s2) && s2->EG.state == SCSP_RELEASE/*&& !s2->active*/)
-						{
-							StartSlot(s2);
-						}
-						if (!KEYONB(s2) /*&& s2->active*/)
-						{
-							StopSlot(s2, 1);
-						}
-					}
-				}
-				slot->udata.data[0] &= ~0x1000;
-			}
-			break;
-		case 0x10:
-		case 0x11:
-			slot->step = Step(slot);
-			break;
-		case 0xA:
-		case 0xB:
-			slot->EG.RR = Get_DR(0, RR(slot));
-			slot->EG.DL = 0x1f - DL(slot);
-			break;
-		case 0x12:
-		case 0x13:
-			Compute_LFO(slot);
-			break;
+		m_main_irq_state = state;
+		m_main_irq_cb(state);
 	}
 }
 
-void scsp_device::UpdateReg(int reg)
+
+//**************************************************************************
+//  TIMERS
+//**************************************************************************
+
+// The three timers are 8-bit counters stepping every 2^TxCTL samples. A value
+// written to TIMx is loaded on the next step, and the timer interrupt is
+// raised each time the counter reaches 0xff, which is every 256 steps unless
+// it gets reloaded. Their registers are write only.
+
+u64 scsp_device::current_sample() const
 {
-	switch (reg & 0x3f)
-	{
-		case 0x0:
-			set_output_gain(0, MVOL() / 15.0);
-			set_output_gain(1, MVOL() / 15.0);
-			break;
-		case 0x2:
-		case 0x3:
-			{
-				m_DSP.RBL = (8 * 1024) << RBL(); // 8 / 16 / 32 / 64 kwords
-				m_DSP.RBP = RBP();
-			}
-			break;
-		case 0x6:
-		case 0x7:
-			{
-				u8 data = m_udata.data[0x6 / 2] & 0xff;
-				if (m_MidiOutR == m_MidiOutW)
-				{
-					// not busy, so start transmission
-					transmit_register_setup(data);
-				}
-				m_MidiOutStack[m_MidiOutW++] = data;
-				m_MidiOutW &= 31;
-			}
-			break;
-		case 8:
-		case 9:
-			/* Only MSLC could be written.  */
-			// docs claims MSLC to be 0x7800 but saturn:jikkparo doesn't agree,
-			// assume doc mistake out of being 0~31 slots
-			m_latched_MSLC = (m_udata.data[0x8/2] & 0xf800) >> 11;
-			break;
-		case 0x12:
-		case 0x13:
-			m_dma.dmea = (m_udata.data[0x12/2] & 0xfffe) | (m_dma.dmea & 0xf0000);
-			break;
-		case 0x14:
-		case 0x15:
-			m_dma.dmea = ((m_udata.data[0x14/2] & 0xf000) << 4) | (m_dma.dmea & 0xfffe);
-			m_dma.drga = (m_udata.data[0x14/2] & 0x0ffe);
-			break;
-		case 0x16:
-		case 0x17:
-			m_dma.dtlg = (m_udata.data[0x16/2] & 0x0ffe);
-			m_dma.ddir = (m_udata.data[0x16/2] & 0x2000) >> 13;
-			m_dma.dgate = (m_udata.data[0x16/2] & 0x4000) >> 14;
-			if (m_udata.data[0x16/2] & 0x1000) // dexe
-				exec_dma();
-			break;
-		case 0x18:
-		case 0x19:
-			if (!m_irq_cb.isunset())
-			{
-				m_TimPris[0] = 1 << ((m_udata.data[0x18/2] >> 8) & 0x7);
-				m_TimCnt[0] = (m_udata.data[0x18/2] & 0xff) << 8;
-
-				if ((m_udata.data[0x18/2] & 0xff) != 255)
-				{
-					u32 time = (clock() / m_TimPris[0]) / (255 - (m_udata.data[0x18/2] & 0xff));
-					if (time)
-					{
-						m_timerA->adjust(attotime::from_ticks(512, time));
-					}
-				}
-			}
-			break;
-		case 0x1a:
-		case 0x1b:
-			if (!m_irq_cb.isunset())
-			{
-				m_TimPris[1] = 1 << ((m_udata.data[0x1A/2] >> 8) & 0x7);
-				m_TimCnt[1] = (m_udata.data[0x1A/2] & 0xff) << 8;
-
-				if ((m_udata.data[0x1A/2] & 0xff) != 255)
-				{
-					u32 time = (clock() / m_TimPris[1]) / (255 - (m_udata.data[0x1A/2] & 0xff));
-					if (time)
-					{
-						m_timerB->adjust(attotime::from_ticks(512, time));
-					}
-				}
-			}
-			break;
-		case 0x1c:
-		case 0x1d:
-			if (!m_irq_cb.isunset())
-			{
-				m_TimPris[2] = 1 << ((m_udata.data[0x1C/2] >> 8) & 0x7);
-				m_TimCnt[2] = (m_udata.data[0x1C/2] & 0xff) << 8;
-
-				if ((m_udata.data[0x1C/2] & 0xff) != 255)
-				{
-					u32 time = (clock() / m_TimPris[2]) / (255 - (m_udata.data[0x1C/2] & 0xff));
-					if (time)
-					{
-						m_timerC->adjust(attotime::from_ticks(512, time));
-					}
-				}
-			}
-			break;
-		case 0x1e: // SCIEB
-		case 0x1f:
-			if (!m_irq_cb.isunset())
-			{
-				CheckPendingIRQ();
-
-				if (m_udata.data[0x1e/2] & 0x610)
-					popmessage("SCSP SCIEB enabled %04x",m_udata.data[0x1e/2]);
-			}
-			break;
-		case 0x20: // SCIPD
-		case 0x21:
-			if (!m_irq_cb.isunset())
-			{
-				if (m_udata.data[0x1e/2] & m_udata.data[0x20/2] & 0x20)
-				{
-					// TODO: our use case (arcadegh) still doesn't have sound (but clearly executes irq 7s)
-					// log it anyway so we can validate the behaviour with anything else using this
-					// - documentation claims 7 to "not use because tied to dev board irq",
-					//   that doesn't stop this game using it anyway.
-					popmessage("SCSP SCIPD write CPU irq 0x20");
-					CheckPendingIRQ();
-				}
-			}
-			break;
-		case 0x22:  //SCIRE
-		case 0x23:
-			if (!m_irq_cb.isunset())
-			{
-				m_udata.data[0x20/2] &= ~m_udata.data[0x22/2];
-				ResetInterrupts();
-
-				// behavior from real hardware: if you SCIRE a timer that's expired,
-				// it'll immediately pop up again in SCIPD.  cfr. saturn:sakurat
-				// TODO: crocj disagrees with this (keeps going spurious irqs)
-				if (m_TimCnt[0] == 0xffff)
-				{
-					m_udata.data[0x20/2] |= 0x40;
-				}
-				if (m_TimCnt[1] == 0xffff)
-				{
-					m_udata.data[0x20/2] |= 0x80;
-				}
-				if (m_TimCnt[2] == 0xffff)
-				{
-					m_udata.data[0x20/2] |= 0x100;
-				}
-			}
-			break;
-		case 0x24:
-		case 0x25:
-		case 0x26:
-		case 0x27:
-		case 0x28:
-		case 0x29:
-			if (!m_irq_cb.isunset())
-			{
-				m_IrqTimA = DecodeSCI(SCITMA);
-				m_IrqTimBC = DecodeSCI(SCITMB);
-				m_IrqMidi = DecodeSCI(SCIMID);
-				m_IrqCPU = DecodeSCI(SCIIRQ);
-				m_IrqDMA = DecodeSCI(SCIDMA);
-			}
-			break;
-		case 0x2a:
-		case 0x2b:
-			m_mcieb = m_udata.data[0x2a/2];
-
-			MainCheckPendingIRQ(0);
-			if (m_mcieb & ~0x60)
-				popmessage("SCSP MCIEB enabled %04x",m_mcieb);
-			break;
-		case 0x2c:
-		case 0x2d:
-			if (m_udata.data[0x2c/2] & 0x20)
-				MainCheckPendingIRQ(0x20);
-			break;
-		case 0x2e:
-		case 0x2f:
-			m_mcipd &= ~m_udata.data[0x2e/2];
-			MainCheckPendingIRQ(0);
-			break;
-
-	}
+	return machine().time().as_ticks(clock() / 512);
 }
 
-void scsp_device::UpdateSlotRegR(int slot,int reg)
+constexpr u8 scsp_device::timer_counter(timer_state const &t, u64 sample)
 {
+	return t.base_value + ((sample - t.base) >> t.ctl);
 }
 
-void scsp_device::UpdateRegR(int reg)
+void scsp_device::timer_schedule(int which)
 {
-	switch (reg & 0x3f)
-	{
-		case 4:
-		case 5:
-			{
-				// MOFUL/MOEMP/MIOVF/MIFUL/MIEMP, and MIBUF, the oldest byte in the input FIFO
-				u16 v = m_MidiStack[m_MidiR];
-				if (((m_MidiOutW + 1) & 31) == m_MidiOutR)
-					v |= 0x1000;
-				if (m_MidiOutR == m_MidiOutW)
-					v |= 0x0800;
-				if (m_MidiInOverflow)
-					v |= 0x0400;
-				if (((m_MidiW + 1) & 31) == m_MidiR)
-					v |= 0x0200;
-				if (m_MidiR == m_MidiW)
-					v |= 0x0100;
-				m_udata.data[0x4/2] = v;
+	timer_state const &t = m_timers[which];
+	u32 const rate = clock() / 512;
+	u64 const period = u64(256) << t.ctl;
+	u64 fire = t.base + (u64(u8(0xff - t.base_value)) << t.ctl);
 
-				// only reading MIBUF takes the byte: the status half alone doesn't
-				if ((m_read_mask & 0x00ff) && !machine().side_effects_disabled())
-				{
-					logerror("Read %x from SCSP MIDI\n", v);
-					m_MidiInOverflow = false;
-					if (m_MidiR != m_MidiW)
-					{
-						++m_MidiR;
-						m_MidiR &= 31;
-					}
-					if (m_MidiR == m_MidiW)     // if the input FIFO is empty, clear the IRQ
-					{
-						m_irq_cb(m_IrqMidi, CLEAR_LINE);
-						m_udata.data[0x20 / 2] &= ~8;
-					}
-				}
-			}
-			break;
-		case 8:
-		case 9:
-			{
-				m_udata.data[0x8/2] = m_latched_MSLC_data;
-			}
-			break;
+	// a time already past (only after a clock change) was the last expiry,
+	// so wait for the next one
+	u64 const sample = current_sample();
+	if (fire <= sample)
+		fire += ((sample - fire) / period + 1) * period;
 
-		case 0x18:
-		case 0x19:
-			break;
-
-		case 0x1a:
-		case 0x1b:
-			break;
-
-		case 0x1c:
-		case 0x1d:
-			break;
-
-		//case 0x20:
-		//  m_udata.data[0x20/2] ^= 0x400;
-		//  break;
-
-		case 0x2a:
-		case 0x2b:
-			m_udata.data[0x2a/2] = m_mcieb;
-			break;
-
-		case 0x2c:
-		case 0x2d:
-			m_udata.data[0x2c/2] = m_mcipd;
-			break;
-	}
+	attotime const when = attotime::from_ticks(fire, rate);
+	attotime const now = machine().time();
+	t.timer->adjust((when > now) ? (when - now) : attotime::zero, which, attotime::from_ticks(period, rate));
 }
 
-void scsp_device::w16(u32 addr, u16 val)
+TIMER_CALLBACK_MEMBER(scsp_device::timer_cb)
 {
-	addr &= 0xffff;
-	if (addr < 0x400)
-	{
-		int slot = addr / 0x20;
-		addr &= 0x1f;
-		*((u16 *) (m_Slots[slot].udata.datab + (addr))) = val;
-		UpdateSlotReg(slot, addr & 0x1f);
-	}
-	else if (addr < 0x600)
-	{
-		if (addr < 0x430)
-		{
-			// SCIPD and MCIPD are r/o except for bit 5 CPU irqs
-			if (addr == 0x420 || addr == 0x42e)
-			{
-				*((u16 *) (m_udata.datab + ((addr & 0x3f)))) |= val & 0x20;
-			}
-			else
-				*((u16 *) (m_udata.datab + ((addr & 0x3f)))) = val;
-			UpdateReg(addr & 0x3f);
-		}
-	}
-	else if (addr < 0x700)
-		m_RINGBUF[(addr - 0x600)/2] = val;
-	else
-	{
-		//DSP
-		if (addr < 0x780)  //COEF
-			*((u16 *) (m_DSP.COEF + (addr - 0x700) / 2)) = val;
-		else if (addr < 0x7c0)
-			*((u16 *) (m_DSP.MADRS + (addr - 0x780) / 2)) = val;
-		else if (addr < 0x800)
-		{
-			// 0x7c0-0x7ff does not mirror MADRS: doa clears this range
-			// right after loading MADRS, which left every DSP memory
-			// access at offset 0 and drove its output to a DC level
-		}
-		else if (addr < 0xC00)
-		{
-			*((uint16_t *) (m_DSP.MPRO + (addr - 0x800) / 2)) = val;
-
-			if (addr == 0xBF0)
-			{
-				m_DSP.Start();
-			}
-		}
-	}
-}
-
-u16 scsp_device::r16(u32 addr)
-{
-	u16 v = 0;
-	addr &= 0xffff;
-	if (addr < 0x400)
-	{
-		int slot = addr / 0x20;
-		addr &= 0x1f;
-		UpdateSlotRegR(slot, addr & 0x1f);
-		v = *((u16 *) (m_Slots[slot].udata.datab + (addr)));
-	}
-	else if (addr < 0x600)
-	{
-		if (addr < 0x430)
-		{
-			UpdateRegR(addr & 0x3f);
-			v = *((u16 *) (m_udata.datab + ((addr & 0x3f))));
-		}
-	}
-	else if (addr < 0x700)
-		v = m_RINGBUF[(addr-0x600)/2];
-	else
-	{
-		//DSP
-		if (addr < 0x780)  //COEF
-			v= *((u16 *) (m_DSP.COEF + (addr - 0x700) / 2));
-		else if (addr < 0x7c0)
-			v= *((u16 *) (m_DSP.MADRS + (addr - 0x780) / 2));
-		else if (addr < 0x800)
-			v= *((u16 *) (m_DSP.MADRS + (addr - 0x7c0) / 2));
-		else if (addr < 0xC00)
-			v= *((u16 *) (m_DSP.MPRO + (addr - 0x800) / 2));
-		else if (addr < 0xE00)
-		{
-			if (addr & 2)
-				v = m_DSP.TEMP[(addr >> 2) & 0x7f] & 0xffff;
-			else
-				v = m_DSP.TEMP[(addr >> 2) & 0x7f] >> 16;
-		}
-		else if (addr < 0xE80)
-		{
-			if (addr & 2)
-				v = m_DSP.MEMS[(addr >> 2) & 0x1f] & 0xffff;
-			else
-				v = m_DSP.MEMS[(addr >> 2) & 0x1f] >> 16;
-		}
-		else if (addr < 0xEC0)
-		{
-			if (addr & 2)
-				v = m_DSP.MIXS[(addr >> 2) & 0xf] & 0xffff;
-			else
-				v = m_DSP.MIXS[(addr >> 2) & 0xf] >> 16;
-		}
-		else if (addr < 0xEE0)
-			v = *((u16 *) (m_DSP.EFREG + (addr - 0xec0) / 2));
-		else
-		{
-			// saturn Multiplayer Audio CDs and kyutnkai (68k PC=004A3A) reads from 0xee0/0xee2 EXTS
-			// returns back current sample, makes the balloons in former to inflate.
-			logerror("%s: SCSP Reading from EXTS register %08x\n", machine().describe_context(), addr);
-			if (addr < 0xEE4)
-				v = *((u16 *) (m_DSP.EXTS + (addr - 0xee0) / 2));
-		}
-	}
-	return v;
+	m_scipd |= 0x40 << param;
+	check_pending_irq();
+	main_check_pending_irq(0x40 << param);
 }
 
 
-inline s32 scsp_device::UpdateSlot(SCSP_SLOT *slot)
+//**************************************************************************
+//  SLOTS
+//**************************************************************************
+
+void scsp_device::key_execute()
 {
-	if (SSCTL(slot) == 3) // manual says cannot be used
+	// key on only applies to slots in release, key off to the others
+	for (slot_state &slot : m_slots)
 	{
-		logerror("SCSP: Invaild SSCTL setting at slot %02x\n", slot->slot);
+		if (slot.key_on && (slot.eg_state == EG_RELEASE))
+			start_slot(slot);
+		else if (!slot.key_on && (slot.eg_state != EG_RELEASE))
+			slot.eg_state = EG_RELEASE;
+	}
+}
+
+void scsp_device::start_slot(slot_state &slot)
+{
+	slot.active = true;
+	slot.backwards = false;
+	slot.cur_addr = 0;
+	slot.step = pitch_step(slot, 0);
+	slot.eg_state = EG_ATTACK;
+	// the attack starts from attenuation 0x280, or from full level when
+	// AR + KRS >= 0x20
+	slot.eg_level = ((slot.ar + eg_krs(slot)) >= 0x20) ? 0 : 0x280;
+	// the LFO keeps running across key on, only LFORE resets it
+}
+
+// Pitch step; the pitch LFO offsets the frequency number before the octave
+// shift
+constexpr u32 scsp_device::pitch_step(slot_state const &slot, s32 plfo)
+{
+	int const shift = slot.oct + PHASE_SHIFT - 10;
+	u32 const fn = (slot.fns ^ 0x400) + plfo;
+	return (shift >= 0) ? (fn << shift) : (fn >> -shift);
+}
+
+// Key rate scaling: offset added to the 5-bit AR/D1R/D2R/RR values
+constexpr int scsp_device::eg_krs(slot_state const &slot)
+{
+	if (slot.krs == 0xf) // scaling off
 		return 0;
-	}
+	return std::clamp<int>(slot.krs + slot.oct, 0, 0xf);
+}
 
-	s32 sample = 0; // NB: Shouldn't be necessary, but GCC 8.2.1 claims otherwise.
-	int step = slot->step;
-	u32 addr1, addr2, addr_select;                                   // current and next sample addresses
-	u32 *addr[2]      = {&addr1, &addr2};                          // used for linear interpolation
-	u32 *slot_addr[2] = {&(slot->cur_addr), &(slot->nxt_addr)};    //
+// Level change on the current sample for an effective rate (0-63)
+u32 scsp_device::eg_increment(int rate) const
+{
+	// Step patterns. Below rate 48 the EG gets a chance to step once every
+	// 2^(12 - rate / 4) samples and the pattern picks which of 8 such chances
+	// step by 1; from rate 48 up it can step every other sample, by the
+	// amounts in the second table times 2^((rate - 48) / 4) (8 from rate 60).
+	static constexpr u8 EG_INC[2][8] = {
+		{ 0, 1, 0, 1, 0, 1, 0, 1 },
+		{ 0, 1, 1, 1, 0, 1, 1, 1 } };
+	static constexpr u8 EG_INC_FAST[2][8] = {
+		{ 1, 1, 1, 1, 1, 1, 1, 1 },
+		{ 2, 1, 2, 1, 2, 1, 2, 1 } };
 
-	if (PLFOS(slot) != 0)
+	// the effective rate is always even below 60, so only bit 1 picks a row
+	if (rate < 2)
+		return 0;
+	if (rate < 48)
 	{
-		step = step * PLFO_Step(&(slot->PLFO));
-		step >>= SHIFT;
+		int const shift = 12 - (rate >> 2);
+		if (m_eg_counter & util::make_bitmask<u32>(shift))
+			return 0;
+		return EG_INC[BIT(rate, 1)][(m_eg_counter >> shift) & 7];
 	}
+	if (m_eg_counter & 1)
+		return 0;
+	if (rate >= 60)
+		return 8;
+	return EG_INC_FAST[BIT(rate, 1)][(m_eg_counter >> 1) & 7] << ((rate - 48) >> 2);
+}
 
-	if (PCM8B(slot))
+// Advances the envelope by one sample, returns the attenuation to apply
+// (10 bit, 0 = full level)
+int scsp_device::eg_update(slot_state &slot)
+{
+	// 5-bit rate of the current phase, read live from the registers
+	u8 const rates[4] = { slot.ar, slot.d1r, slot.d2r, slot.rr };
+	int const rate = rates[slot.eg_state];
+	int const krs = eg_krs(slot);
+	int const prev = slot.eg_level;
+	int const inc = eg_increment(std::min((rate + krs) << 1, 0x3f));
+
+	if (slot.eg_state == EG_ATTACK)
 	{
-		addr1 = slot->cur_addr >> SHIFT;
-		addr2 = slot->nxt_addr >> SHIFT;
+		// Exponential: each step removes 1/16 (times the increment) of the
+		// remaining attenuation. With AR + KRS >= 0x20 the attack started at
+		// full level (start_slot) and doesn't step at all.
+		if (rate && inc && prev && ((rate + krs) < 0x20))
+			slot.eg_level = prev - (((prev + 1) * inc + 15) >> 4);
+		// with LPSLNK, decay 1 starts when playback reaches the loop start
+		// instead (see update_slot)
+		if (!slot.lpslnk && !prev)
+			slot.eg_state = EG_DECAY1;
 	}
 	else
 	{
-		addr1 = (slot->cur_addr >> (SHIFT - 1)) & ~1;
-		addr2 = (slot->nxt_addr >> (SHIFT - 1)) & ~1;
+		// Decay 1, decay 2 and release are linear in attenuation, up to the
+		// 0x3ff maximum. A rate of 0 holds the level, so D2R = 0 sustains.
+		int const step = rate ? inc : 0;
+		slot.eg_level = std::min(prev + step, 0x3ff);
+
+		// decay 2 takes over from the next sample once the upper 5 bits of
+		// the attenuation match DL
+		if ((slot.eg_state == EG_DECAY1) && ((prev >> 5) == slot.dl))
+			slot.eg_state = EG_DECAY2;
 	}
 
-	if (MDL(slot) != 0 || MDXSL(slot) != 0 || MDYSL(slot) != 0)
+	// the slot stops playing once the attenuation reaches 0x3c0, in any phase
+	if (slot.eg_level >= 0x3c0)
+		slot.active = false;
+
+	// EGHOLD keeps the output at full level during the attack, which still runs
+	if ((slot.eg_state == EG_ATTACK) && slot.eghold)
+		return 0;
+	return slot.eg_level;
+}
+
+// Advances a slot's LFO by one sample. It runs all the time, whether the
+// slot is playing or not (key on doesn't reset it).
+void scsp_device::lfo_step(slot_state &slot)
+{
+	// samples per phase step for each LFOF value; a cycle is 256 steps, so
+	// this runs from 0.17 Hz up to 172.3 Hz
+	static constexpr u16 LFO_PERIOD[32] = {
+		1020, 892, 764, 636, 508, 444, 380, 316, 252, 220, 188, 156, 124, 108, 92, 76,
+		60, 52, 44, 36, 28, 24, 20, 16, 12, 10, 8, 6, 4, 3, 2, 1 };
+
+	// The prescaler wraps every LFO_PERIOD samples and the phase steps when
+	// it does. It keeps counting while LFORE holds the phase at the start of
+	// the cycle.
+	int const count = slot.lfo_prescale + 1;
+	slot.lfo_prescale = (count < LFO_PERIOD[slot.lfof]) ? count : 0;
+	if (slot.lfore)
+		slot.lfo_phase = 0;
+	else if (!slot.lfo_prescale)
+		++slot.lfo_phase;
+}
+
+// Pitch LFO (PLFOS != 0): signed offset added to the frequency number
+s32 scsp_device::plfo_value(slot_state const &slot) const
+{
+	u8 const p = slot.lfo_phase;
+	s32 v;
+	switch (slot.plfows)
 	{
-		s32 smp = (m_RINGBUF[(m_BUFPTR + MDXSL(slot)) & 63] + m_RINGBUF[(m_BUFPTR + MDYSL(slot)) & 63]) / 2;
-
-		smp <<= 0xA; // associate cycle with 1024
-		smp >>= 0x1A - MDL(slot); // ex. for MDL=0xF, sample range corresponds to +/- 64 pi (32=2^5 cycles) so shift by 11 (16-5 == 0x1A-0xF)
-		if (!PCM8B(slot)) smp <<= 1;
-
-		addr1 += smp; addr2 += smp;
-	}
-
-	if (SSCTL(slot) == 0) // External DRAM data
+	case 0: // saw
+		v = s8(p & 0xfe);
+		break;
+	case 1: // square
+		v = BIT(p, 7) ? -0x80 : 0x7e;
+		break;
+	case 2: // triangle, starting from 0 going up
 	{
-		if (PCM8B(slot)) //8 bit signed
-		{
-			int8_t p1 = read_byte(SA(slot) + addr1);
-			int8_t p2 = read_byte(SA(slot) + addr2);
-			s32 s;
-			s32 fpart=slot->cur_addr & ((1 << SHIFT) - 1);
-			s = (int) (p1 << 8) * ((1 << SHIFT) - fpart) + (int) (p2 << 8) * fpart;
-			sample = (s >> SHIFT);
-		}
-		else    //16 bit signed (endianness?)
-		{
-			s16 p1 = read_word(SA(slot) + addr1);
-			s16 p2 = read_word(SA(slot) + addr2);
-			s32 s;
-			s32 fpart = slot->cur_addr & ((1 << SHIFT) - 1);
-			s = (int)(p1) * ((1 << SHIFT) - fpart) + (int)(p2) * fpart;
-			sample = (s >> SHIFT);
-		}
+		int const t = (BIT(p, 6) ? ~p : p) & 0x3f;
+		v = BIT(p, 7) ? (-2 - (t << 1)) : (t << 1);
+		break;
 	}
-	else if (SSCTL(slot) == 1)  // Internally generated data (Noise)
-		sample = (s16)(machine().rand() & 0xffff); // Unknown algorithm
-	else if (SSCTL(slot) >= 2)  // Internally generated data (All 0)
-		sample = 0;
+	default: // noise
+		v = s8(m_lfsr & 0xfe);
+		break;
+	}
 
-	if (SBCTL(slot) & 0x1)
-		sample ^= 0x7FFF;
-	if (SBCTL(slot) & 0x2)
-		sample = (s16)(sample ^ 0x8000);
+	// PLFOS scales it by 2^(PLFOS - 7), it's then scaled with the frequency
+	// number so the deviation is about +/- v/1024 of the pitch whatever FNS is
+	v >>= 7 - slot.plfos;
+	return (v * s32((slot.fns ^ 0x400) >> 4)) >> 6;
+}
 
-	if (slot->Backwards)
-		slot->cur_addr -= step;
+// Amplitude LFO: unsigned attenuation (same units as the envelope) to add
+u32 scsp_device::alfo_value(slot_state const &slot) const
+{
+	if (!slot.alfos)
+		return 0;
+
+	u8 const p = slot.lfo_phase;
+	u32 v;
+	switch (slot.alfows)
+	{
+	case 0: // saw
+		v = p & 0xfe;
+		break;
+	case 1: // square
+		v = BIT(p, 7) ? 0xfe : 0x00;
+		break;
+	case 2: // triangle, starting from 0 going up
+		v = ((BIT(p, 7) ? ~p : p) & 0x7f) << 1;
+		break;
+	default: // noise
+		v = m_lfsr & 0xfe;
+		break;
+	}
+
+	// ALFOS 7 gives up to 254 steps of 3/32 dB (about 24 dB)
+	return v >> (7 - slot.alfos);
+}
+
+// Reads the sound memory at the play position, interpolated with 6
+// fractional bits
+s32 scsp_device::wave_sample(slot_state const &slot, slot_state const &next)
+{
+	// FM: the two sound stack inputs are summed, scaled by 2^(MDL - 16) and
+	// added to the position in 1/64 sample units (MDL = 0xf modulates by up
+	// to +/- 64 pi); the whole sample offset wraps at 11 bits
+	s32 mod = 0;
+	if (slot.mdl >= 5) // MDL 0-4 is no modulation
+	{
+		s32 const in = m_sound_stack[(m_stack_ptr + slot.mdxsl) & 0x3f] + m_sound_stack[(m_stack_ptr + slot.mdysl) & 0x3f];
+		mod = ((in << 6) >> (16 - slot.mdl)) & ~1;
+	}
+
+	// The second sample is the one after the play position in memory, also
+	// at a loop point (the manual has the LSA and LEA samples hold the same
+	// value). It's read in the next slot's turn, so the fraction carried
+	// into its modulated address comes from the next slot's phase, as in
+	// Mednafen and Ymir. Without modulation there's no carry either way.
+	s32 const pos1 = mod + ((slot.cur_addr >> (PHASE_SHIFT - 6)) & 0x3f);
+	s32 const pos2 = mod + ((next.cur_addr >> (PHASE_SHIFT - 6)) & 0x3f);
+	u32 const base = slot.cur_addr >> PHASE_SHIFT;
+	u32 const addr1 = base + util::sext(pos1 >> 6, 11);
+	u32 const addr2 = base + 1 + util::sext(pos2 >> 6, 11);
+
+	s32 s1, s2;
+	if (slot.pcm8b)
+	{
+		s1 = s16(u16(read_byte(slot.sa + addr1) << 8) ^ slot.sb_xor);
+		s2 = s16(u16(read_byte(slot.sa + addr2) << 8) ^ slot.sb_xor);
+	}
 	else
-		slot->cur_addr += step;
-	slot->nxt_addr = slot->cur_addr + (1 << SHIFT);
-
-	addr1 = slot->cur_addr >> SHIFT;
-	addr2 = slot->nxt_addr >> SHIFT;
-
-	if (addr1 >= LSA(slot) && !(slot->Backwards))
 	{
-		if (LPSLNK(slot) && slot->EG.state == SCSP_ATTACK)
-			slot->EG.state = SCSP_DECAY1;
+		s1 = s16(read_word((slot.sa & ~1) + (addr1 << 1)) ^ slot.sb_xor);
+		s2 = s16(read_word((slot.sa & ~1) + (addr2 << 1)) ^ slot.sb_xor);
 	}
+	return s1 + (((s2 - s1) * (pos1 & 0x3f)) >> 6);
+}
 
-	for (addr_select = 0; addr_select < 2; addr_select++)
+// Moves the play position on by a step and applies the loop mode. Playing
+// backwards, the position can go below 0.
+void scsp_device::advance_slot(slot_state &slot, u32 step)
+{
+	u32 &a = slot.cur_addr;
+	if (slot.backwards)
+		a -= step;
+	else
+		a += step;
+
+	u32 const smp = a >> PHASE_SHIFT;
+	u32 const lsa = u32(slot.lsa) << PHASE_SHIFT;
+	u32 const lea = u32(slot.lea) << PHASE_SHIFT;
+	bool const below_start = slot.backwards && ((smp < slot.lsa) || BIT(a, 31));
+
+	if ((smp >= slot.lsa) && !slot.backwards && slot.lpslnk && (slot.eg_state == EG_ATTACK))
+		slot.eg_state = EG_DECAY1;
+
+	switch (slot.lpctl)
 	{
-		s32 rem_addr;
-		switch (LPCTL(slot))
+	case 0: // no loop: playback stops at the end, the envelope carries on
+		if ((smp >= slot.lsa) && (smp >= slot.lea))
+			slot.active = false;
+		break;
+	case 1: // normal loop
+		if (smp >= slot.lea)
+			a = lsa + (a - lea);
+		break;
+	case 2: // reverse loop: forwards to the loop start, then backwards from the end
+		if (below_start)
 		{
-		case 0: //no loop
-			if (*addr[addr_select] >= LSA(slot) && *addr[addr_select] >= LEA(slot))
-			{
-				//slot->active=0;
-				StopSlot(slot, 0);
-			}
-			break;
-		case 1: //normal loop
-			if (*addr[addr_select] >= LEA(slot))
-			{
-				rem_addr = *slot_addr[addr_select] - (LEA(slot) << SHIFT);
-				*slot_addr[addr_select] = (LSA(slot) << SHIFT) + rem_addr;
-			}
-			break;
-		case 2: //reverse loop
-			if ((*addr[addr_select] >= LSA(slot)) && !(slot->Backwards))
-			{
-				rem_addr = *slot_addr[addr_select] - (LSA(slot) << SHIFT);
-				*slot_addr[addr_select] = (LEA(slot) << SHIFT) - rem_addr;
-				slot->Backwards = 1;
-			}
-			else if ((*addr[addr_select] < LSA(slot) || (*slot_addr[addr_select] & 0x80000000)) && slot->Backwards)
-			{
-				rem_addr = (LSA(slot) << SHIFT) - *slot_addr[addr_select];
-				*slot_addr[addr_select] = (LEA(slot) << SHIFT) - rem_addr;
-			}
-			break;
-		case 3: //ping-pong
-			if (*addr[addr_select] >= LEA(slot)) //reached end, reverse till start
-			{
-				rem_addr = *slot_addr[addr_select] - (LEA(slot) << SHIFT);
-				*slot_addr[addr_select] = (LEA(slot) << SHIFT) - rem_addr;
-				slot->Backwards = 1;
-			}
-			else if ((*addr[addr_select] < LSA(slot) || (*slot_addr[addr_select] & 0x80000000)) && slot->Backwards)//reached start or negative
-			{
-				rem_addr = (LSA(slot) << SHIFT) - *slot_addr[addr_select];
-				*slot_addr[addr_select] = (LSA(slot) << SHIFT) + rem_addr;
-				slot->Backwards = 0;
-			}
-			break;
+			a = lea - (lsa - a);
 		}
+		else if (!slot.backwards && (smp >= slot.lsa))
+		{
+			a = lea - (a - lsa);
+			slot.backwards = true;
+		}
+		break;
+	case 3: // ping-pong
+		if (below_start)
+		{
+			a = lsa + (lsa - a);
+			slot.backwards = false;
+		}
+		else if (!slot.backwards && (smp >= slot.lea))
+		{
+			a = lea - (a - lea);
+			slot.backwards = true;
+		}
+		break;
 	}
+}
 
-	if (!SDIR(slot))
+s32 scsp_device::update_slot(slot_state &slot, slot_state const &next)
+{
+	u32 step = slot.step;
+	if (slot.plfos)
+		step = pitch_step(slot, plfo_value(slot));
+
+	// Sound memory isn't read any more once playback has stopped (at the end
+	// without a loop, or at the envelope cutoff). The noise and zero sources
+	// keep going, and with SDIR, which bypasses the envelope, they still
+	// reach the outputs.
+	s32 sample;
+	if (slot.ssctl == 0) // sound memory
+		sample = slot.active ? wave_sample(slot, next) : 0;
+	else if (slot.ssctl == 1) // noise
+		sample = s16(u16((m_lfsr & 0xff) << 8) ^ slot.sb_xor);
+	else // no sound
+		sample = s16(slot.sb_xor);
+
+	// the LFO and the noise generator step between the sample (and pitch LFO)
+	// fetch and the amplitude LFO fetch, whether the slot is playing or not
+	lfo_step(slot);
+	m_lfsr = next_lfsr(m_lfsr);
+
+	if (slot.active)
+		advance_slot(slot, step);
+
+	// the envelope keeps running when playback has stopped (it's visible
+	// through the MSLC monitor) and when SDIR bypasses it
+	int const eg = eg_update(slot);
+	if (!slot.sdir)
 	{
-		if (ALFOS(slot) != 0)
-		{
-			sample = sample * ALFO_Step(&(slot->ALFO));
-			sample >>= SHIFT;
-		}
-
-		if (slot->EG.state == SCSP_ATTACK)
-			sample = (sample * EG_Update(slot)) >> SHIFT;
-		else
-			sample = (sample * m_EG_TABLE[EG_Update(slot) >> (SHIFT - 10)]) >> SHIFT;
-	}
-
-	if (!STWINH(slot))
-	{
-		if (!SDIR(slot))
-		{
-			u16 Enc = ((TL(slot)) << 0x0) | (0x7 << 0xd);
-			*m_RBUFDST = (sample * m_LPANTABLE[Enc]) >> (SHIFT + 1);
-		}
-		else
-		{
-			u16 Enc = (0 << 0x0) | (0x7 << 0xd);
-			*m_RBUFDST = (sample * m_LPANTABLE[Enc]) >> (SHIFT + 1);
-		}
+		// envelope, total level and amplitude LFO add up to one attenuation
+		// in 3/32 dB steps (0x40 = 6 dB), applied as a piecewise linear
+		// exponential
+		int const att = std::min<int>(eg + (slot.tl << 2) + alfo_value(slot), 0x3ff);
+		sample = (sample * ((att & 0x3f) ^ 0x7f)) >> ((att >> 6) + 7);
 	}
 
 	return sample;
 }
 
-void scsp_device::DoMasterSamples(sound_stream &stream)
+// Adds a sample to the stereo mix. The send level attenuates both sides in
+// 6 dB steps (7 is 0 dB, 0 is off). The pan attenuates one side further in
+// 3 dB steps (0x0f is off), and PAN bit 4 picks that side.
+void scsp_device::add_output(s32 (&mix)[2], s32 sample, u8 level, u8 pan)
 {
+	if (!level)
+		return;
+
+	u32 const send_steps = (7 - level) * 2;
+	u32 const pan_steps = pan & 0x0f;
+	int const panned_side = BIT(pan, 4);
+	mix[panned_side ^ 1] += attenuate_3db(sample, send_steps) >> 14;
+	if (pan_steps != 0x0f)
+		mix[panned_side] += attenuate_3db(sample, send_steps + pan_steps) >> 14;
+}
+
+void scsp_device::do_master_samples(sound_stream &stream)
+{
+	// master volume in 3 dB steps, 0 is mute
+	static constexpr u16 MVOL_GAIN[16] = { 0, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256 };
+
 	for (int s = 0; s < stream.samples(); ++s)
 	{
-		s32 smpl = 0, smpr = 0;
+		s32 mix[2] = { 0, 0 };
 
-		for (int sl = 0; sl < 32; ++sl)
+		++m_eg_counter;
+
+		// The DSP processes the MIXS accumulated by the slots during the
+		// previous sample, so the effect path lags the direct path by one
+		// sample. Its EFREG output is mixed into this sample below.
+		m_dsp.step();
+
+		for (int i = 0; i < std::size(m_slots); i++)
 		{
-#if SCSP_FM_DELAY
-			m_RBUFDST = m_DELAYBUF + m_DELAYPTR;
-#else
-			m_RBUFDST = m_RINGBUF + m_BUFPTR;
-#endif
-			if (m_Slots[sl].active)
-			{
-				SCSP_SLOT *slot = m_Slots + sl;
-				u16 Enc;
+			// with SDIR the raw sample goes everywhere, past EG, TL and ALFO
+			// (Flash Beats keys its SFX with SDIR=1 and TL=0xff, and routes
+			// its in-game/"Voice" SFX only through the DSP)
+			slot_state &slot = m_slots[i];
+			s32 const out = update_slot(slot, m_slots[(i + 1) % std::size(m_slots)]);
+			if (slot.imxl)
+				m_dsp.mixs[slot.isel] += (out << 4) >> (slot.imxl ^ 7);
+			add_output(mix, out, slot.disdl, slot.dipan);
 
-				s32 sample = UpdateSlot(slot);
+			// What this slot sends to the sound stack; with STWINH its stack
+			// entry is left as it is
+			m_delay_buf[m_delay_ptr] = s16(out);
+			m_delay_inhibit[m_delay_ptr] = slot.stwinh;
 
-				// SDIR ("sound direct") sends the raw sample straight to the output,
-				// bypassing the envelope generator AND the TL attenuator (the EG/ALFO
-				// bypass is handled in UpdateSlot). BOTH downstream mixes -- the DSP
-				// input feed here and the direct-output mix below -- must therefore
-				// zero TL when SDIR is set, otherwise a slot programmed with SDIR=1 +
-				// a large TL is wrongly muted.
-				// (Flash Beats keys its SFX with SDIR=1, TL=0xff = -95 dB; in
-				// particular its in-game/"Voice" SFX route only through the DSP
-				// (DISDL=0, IMXL>0), so without this the effect path is starved to
-				// near-silence.)
-				u16 eff_tl = SDIR(slot) ? 0 : TL(slot);
-				Enc = ((eff_tl) << 0x0) | ((IMXL(slot)) << 0xd);
-				m_DSP.SetSample((sample*m_LPANTABLE[Enc]) >> (SHIFT-2), ISEL(slot), IMXL(slot));
-				u16 dir_tl = SDIR(slot) ? 0 : TL(slot);
-				Enc = ((dir_tl) << 0x0) | ((DIPAN(slot)) << 0x8) | ((DISDL(slot)) << 0xd);
-				{
-					smpl += (sample * m_LPANTABLE[Enc]) >> SHIFT;
-					smpr += (sample * m_RPANTABLE[Enc]) >> SHIFT;
-				}
-			}
-
-#if SCSP_FM_DELAY
-			m_RINGBUF[(m_BUFPTR + 64 - (SCSP_FM_DELAY - 1)) & 63] = m_DELAYBUF[(m_DELAYPTR + SCSP_FM_DELAY - (SCSP_FM_DELAY - 1)) % SCSP_FM_DELAY];
-#endif
-			++m_BUFPTR;
-			m_BUFPTR &= 63;
-#if SCSP_FM_DELAY
-			++m_DELAYPTR;
-			if (m_DELAYPTR > SCSP_FM_DELAY-1) m_DELAYPTR = 0;
-#endif
+			// the output of the slot processed FM_DELAY - 1 slots ago reaches
+			// the stack now, so the newest output a slot can modulate with
+			// comes from FM_DELAY slots before it
+			u8 const oldest = (m_delay_ptr + 1) % FM_DELAY;
+			if (!m_delay_inhibit[oldest])
+				m_sound_stack[(m_stack_ptr - (FM_DELAY - 1)) & 0x3f] = m_delay_buf[oldest];
+			m_stack_ptr = (m_stack_ptr + 1) & 0x3f;
+			m_delay_ptr = (m_delay_ptr + 1) % FM_DELAY;
 		}
 
-		m_DSP.Step();
+		for (int i = 0; i < std::size(m_dsp.efreg); ++i)
+			add_output(mix, m_dsp.efreg[i], m_slots[i].efsdl, m_slots[i].efpan);
 
-		for (int i = 0; i < 16; ++i)
+		// EXTS0/1 (CD-DA) use the effect send level and pan of slots 16/17
+		for (int i = 0; i < std::size(m_dsp.exts); ++i)
 		{
-			SCSP_SLOT *slot = m_Slots + i;
-			if (EFSDL(slot))
-			{
-				u16 Enc = ((EFPAN(slot)) << 0x8) | ((EFSDL(slot)) << 0xd);
-				smpl += (m_DSP.EFREG[i] * m_LPANTABLE[Enc]) >> SHIFT;
-				smpr += (m_DSP.EFREG[i] * m_RPANTABLE[Enc]) >> SHIFT;
-			}
-		}
-
-		for (int i = 0; i < 2; ++i)
-		{
-			SCSP_SLOT *slot = m_Slots + i + 16; // 100217, 100237 EFSDL, EFPAN for EXTS0/1
+			slot_state const &slot = m_slots[16 + i];
+			m_dsp.exts[i] = s16(std::clamp<s32>(s32(stream.get(i, s) * 32768.0), -32768, 32767));
 			// !EFSDL case testable in saturn Multiplayer with Audio CD with default values.
-			u16 Enc = EFSDL(slot) ? ((EFPAN(slot)) << 0x8) | ((EFSDL(slot)) << 0xd) : (((DIPAN(slot)) << 0x8) | ((DISDL(slot)) << 0xd));
-			{
-				m_DSP.EXTS[i] = s32(stream.get(i, s) * 32768.0);
-				smpl += (m_DSP.EXTS[i] * m_LPANTABLE[Enc]) >> SHIFT;
-				smpr += (m_DSP.EXTS[i] * m_RPANTABLE[Enc]) >> SHIFT;
-			}
+			if (slot.efsdl)
+				add_output(mix, m_dsp.exts[i], slot.efsdl, slot.efpan);
+			else
+				add_output(mix, m_dsp.exts[i], slot.disdl, slot.dipan);
 		}
 
-		if (DAC18B())
-		{
-			stream.put_int_clamp(0, s, smpl, 131072);
-			stream.put_int_clamp(1, s, smpr, 131072);
-		}
-		else
-		{
-			stream.put_int_clamp(0, s, smpl >> 2, 32768);
-			stream.put_int_clamp(1, s, smpr >> 2, 32768);
-		}
+		// the master volume applies before the 16-bit clamp
+		for (int ch = 0; ch < 2; ch++)
+			stream.put_int_clamp(ch, s, (mix[ch] * MVOL_GAIN[m_mvol]) >> 8, 32768);
 	}
 }
+
+
+//**************************************************************************
+//  DMA
+//**************************************************************************
 
 // TODO: this needs to be timer-ized
 // Very likely this is burst too.
 // - darius2j uses this at startup with DGATE enabled
 void scsp_device::exec_dma()
 {
-	static u16 tmp_dma[3];
-	int i;
+	LOGMASKED(LOG_DMA, "%s: DMA DMEA %05x DRGA %03x DTLG %03x DGATE %d DDIR %d\n",
+			machine().describe_context(), m_dma_dmea, m_dma_drga, m_dma_dtlg, m_dma_dgate ? 1 : 0, m_dma_ddir ? 1 : 0);
 
-	logerror("SCSP: DMA transfer START\n"
-				"DMEA: %04x DRGA: %04x DTLG: %04x\n"
-				"DGATE: %d  DDIR: %d\n", m_dma.dmea, m_dma.drga, m_dma.dtlg, m_dma.dgate ? 1 : 0, m_dma.ddir ? 1 : 0);
-
-	/* Copy the dma values in a temp storage for resuming later */
-	/* (DMA *can't* overwrite its parameters).                  */
-	if (!(m_dma.ddir))
-	{
-		for (i = 0; i < 3; i++)
-			tmp_dma[i] = m_udata.data[(0x12 + (i * 2)) / 2];
-	}
-
-	/* note: we don't use space.read_word / write_word because it can happen that SH-2 enables the DMA instead of m68k. */
-	/* TODO: don't know if params auto-updates, I guess not ... */
-	if (m_dma.ddir)
-	{
-		if (m_dma.dgate)
-		{
-			for (i = 0; i < m_dma.dtlg; i += 2)
-			{
-				this->space().write_word(m_dma.dmea, 0);
-				m_dma.dmea += 2;
-			}
-		}
-		else
-		{
-			for (i = 0; i < m_dma.dtlg; i += 2)
-			{
-				u16 tmp;
-				tmp = r16(m_dma.drga);
-				this->space().write_word(m_dma.dmea, tmp);
-				m_dma.dmea += 2;
-				m_dma.drga += 2;
-			}
-		}
-	}
-	else
-	{
-		if (m_dma.dgate)
-		{
-			for (i = 0; i < m_dma.dtlg; i += 2)
-			{
-				w16(m_dma.drga, 0);
-				m_dma.drga += 2;
-			}
-		}
-		else
-		{
-			for (i = 0; i < m_dma.dtlg; i += 2)
-			{
-				u16 tmp = read_word(m_dma.dmea);
-				w16(m_dma.drga, tmp);
-				m_dma.dmea += 2;
-				m_dma.drga += 2;
-			}
-		}
-	}
-
-	/*Resume the values*/
-	if (!(m_dma.ddir))
-	{
-		for (i = 0; i < 3; i++)
-			m_udata.data[(0x12 + (i * 2)) / 2] = tmp_dma[i];
-	}
-
-	/* Job done */
-	m_udata.data[0x16/2] &= ~0x1000;
-	/* request a dma end irq */
-	// TODO: do it inside CheckPendingIRQ
-	if (m_udata.data[0x1e/2] & 0x10)
-	{
-		popmessage("SCSP DMA IRQ triggered lv%d", m_IrqDMA);
-		m_irq_cb(m_IrqDMA, HOLD_LINE);
-	}
-}
-
-
-u16 scsp_device::read(offs_t offset, u16 mem_mask)
-{
-	m_stream->update();
-	m_read_mask = mem_mask;
-	const u16 data = r16(offset * 2);
-	m_read_mask = 0xffff;
-	return data;
-}
-
-void scsp_device::write(offs_t offset, u16 data, u16 mem_mask)
-{
+	// the transfer can overwrite a playing waveform or read what the DSP
+	// writes to sound memory, so bring the output up to date first
 	m_stream->update();
 
-	// merge with the current value without a read's side effects (taking a MIDI input byte)
-	u16 tmp;
+	// The parameters are kept as they are, even if the transfer writes over
+	// the DMA registers, as Mednafen does. Ymir advances DMEA and DRGA and
+	// counts DTLG down to 0 instead; which the hardware does is unknown.
+	u32 const dmea = m_dma_dmea;
+	u16 const drga = m_dma_drga;
+	u16 const dtlg = m_dma_dtlg;
+	bool const dgate = m_dma_dgate;
+	bool const ddir = m_dma_ddir;
+
+	u32 mem = dmea;
+	u16 reg = drga;
+	for (int i = 0; i < dtlg; i += 2)
 	{
-		auto dis = machine().disable_side_effects();
-		tmp = r16(offset * 2);
+		if (ddir) // registers to memory
+		{
+			space().write_word(mem, dgate ? 0 : read((reg & 0xffe) >> 1));
+			if (!dgate)
+				reg += 2;
+			mem += 2;
+		}
+		else // memory to registers
+		{
+			write((reg & 0xffe) >> 1, dgate ? 0 : read_word(mem));
+			if (!dgate)
+				mem += 2;
+			reg += 2;
+		}
 	}
-	COMBINE_DATA(&tmp);
-	w16(offset * 2, tmp);
+
+	m_dma_dmea = dmea;
+	m_dma_drga = drga;
+	m_dma_dtlg = dtlg;
+	m_dma_dgate = dgate;
+	m_dma_ddir = ddir;
+
+	// DMA end interrupt, pending for both CPUs
+	m_scipd |= 1 << SCI_DMA;
+	check_pending_irq();
+	main_check_pending_irq(1 << SCI_DMA);
 }
+
+
+//**************************************************************************
+//  MIDI
+//**************************************************************************
 
 void scsp_device::tra_callback()
 {
@@ -1524,170 +1630,29 @@ void scsp_device::tra_callback()
 
 void scsp_device::tra_complete()
 {
-	m_MidiOutR++;
-	m_MidiOutR &= 31;
-
-	// if buffer not empty, transmit next byte
-	if (m_MidiOutR != m_MidiOutW)
+	// start on the next byte waiting in the output FIFO
+	if (m_midi_out_count)
 	{
-		transmit_register_setup(m_MidiOutStack[m_MidiOutR]);
+		transmit_register_setup(m_midi_out_fifo[m_midi_out_r]);
+		m_midi_out_r = (m_midi_out_r + 1) % MIDI_FIFO_SIZE;
+		--m_midi_out_count;
 	}
 }
 
 void scsp_device::rcv_complete()
 {
 	receive_register_extract();
-	if (((m_MidiW + 1) & 31) == m_MidiR)
+	if (m_midi_in_count == MIDI_FIFO_SIZE)
 	{
 		// input FIFO full: the byte is lost
-		m_MidiInOverflow = true;
+		m_midi_in_overflow = true;
 		logerror("MIDI input overflow, %02x lost\n", get_received_char());
 	}
 	else
 	{
-		m_MidiStack[m_MidiW++] = get_received_char();
-		m_MidiW &= 31;
+		m_midi_in_fifo[(m_midi_in_r + m_midi_in_count) % MIDI_FIFO_SIZE] = get_received_char();
+		++m_midi_in_count;
 	}
 
-	CheckPendingIRQ();
-}
-
-//LFO handling
-
-#define LFIX(v) ((u32) ((float) (1 << LFO_SHIFT) * (v)))
-
-//Convert DB to multiply amplitude
-#define DB(v)   LFIX(powf(10.0f, v / 20.0f))
-
-//Convert cents to step increment
-#define CENTS(v) LFIX(powf(2.0f, v / 1200.0f))
-
-
-static const float LFOFreq[32] =
-{
-	0.17f,0.19f,0.23f,0.27f,0.34f,0.39f,0.45f,0.55f,0.68f,0.78f,0.92f,1.10f,1.39f,1.60f,1.87f,2.27f,
-	2.87f,3.31f,3.92f,4.79f,6.15f,7.18f,8.60f,10.8f,14.4f,17.2f,21.5f,28.7f,43.1f,57.4f,86.1f,172.3f
-};
-static const float ASCALE[8] = {0.0f,0.4f,0.8f,1.5f,3.0f,6.0f,12.0f,24.0f};
-static const float PSCALE[8] = {0.0f,7.0f,13.5f,27.0f,55.0f,112.0f,230.0f,494.0f};
-
-
-void scsp_device::LFO_Init()
-{
-	for (int i = 0; i < 256; ++i)
-	{
-		int a,p;
-//      float TL;
-		//Saw
-		a = 255-i;
-		if (i < 128)
-			p = i;
-		else
-			p = i - 256;
-		m_ALFO_SAW[i] = a;
-		m_PLFO_SAW[i] = p;
-
-		//Square
-		if (i < 128)
-		{
-			a = 255;
-			p = 127;
-		}
-		else
-		{
-			a = 0;
-			p = -128;
-		}
-		m_ALFO_SQR[i] = a;
-		m_PLFO_SQR[i] = p;
-
-		//Tri
-		if (i < 128)
-			a = 255 - (i * 2);
-		else
-			a = (i * 2) - 256;
-		if (i < 64)
-			p = i * 2;
-		else if (i < 128)
-			p = 255 - i * 2;
-		else if (i < 192)
-			p = 256 - i * 2;
-		else
-			p = i * 2 - 511;
-		m_ALFO_TRI[i] = a;
-		m_PLFO_TRI[i] = p;
-
-		//noise
-		//a=lfo_noise[i];
-		a = machine().rand() & 0xff;
-		p = 128 - a;
-		m_ALFO_NOI[i] = a;
-		m_PLFO_NOI[i] = p;
-	}
-
-	for (int s = 0; s < 8; ++s)
-	{
-		float limit = PSCALE[s];
-		for (int i = -128; i < 128; ++i)
-		{
-			m_PSCALES[s][i+128] = CENTS(((limit * (float) i) / 128.0f));
-		}
-		limit = -ASCALE[s];
-		for (int i = 0; i < 256; ++i)
-		{
-			m_ASCALES[s][i] = DB(((limit * (float) i) / 256.0f));
-		}
-	}
-}
-
-s32 scsp_device::PLFO_Step(SCSP_LFO_t *LFO)
-{
-	int p;
-	LFO->phase += LFO->phase_step;
-#if LFO_SHIFT!=8
-	LFO->phase &= (1 << (LFO_SHIFT + 8)) - 1;
-#endif
-	p=LFO->table[LFO->phase >> LFO_SHIFT];
-	p=LFO->scale[p+128];
-	return p << (SHIFT - LFO_SHIFT);
-}
-
-s32 scsp_device::ALFO_Step(SCSP_LFO_t *LFO)
-{
-	int p;
-	LFO->phase += LFO->phase_step;
-#if LFO_SHIFT!=8
-	LFO->phase &= (1 << (LFO_SHIFT + 8)) - 1;
-#endif
-	p=LFO->table[LFO->phase >> LFO_SHIFT];
-	p=LFO->scale[p];
-	return p << (SHIFT - LFO_SHIFT);
-}
-
-void scsp_device::LFO_ComputeStep(SCSP_LFO_t *LFO,u32 LFOF,u32 LFOWS,u32 LFOS,int ALFO)
-{
-	float step = (float) LFOFreq[LFOF] * 256.0f / 44100.0f;
-	LFO->phase_step = (u32) ((float) (1 << LFO_SHIFT) * step);
-	if (ALFO)
-	{
-		switch (LFOWS)
-		{
-			case 0: LFO->table = m_ALFO_SAW; break;
-			case 1: LFO->table = m_ALFO_SQR; break;
-			case 2: LFO->table = m_ALFO_TRI; break;
-			case 3: LFO->table = m_ALFO_NOI; break;
-		}
-		LFO->scale = m_ASCALES[LFOS];
-	}
-	else
-	{
-		switch (LFOWS)
-		{
-			case 0: LFO->table = m_PLFO_SAW; break;
-			case 1: LFO->table = m_PLFO_SQR; break;
-			case 2: LFO->table = m_PLFO_TRI; break;
-			case 3: LFO->table = m_PLFO_NOI; break;
-		}
-		LFO->scale = m_PSCALES[LFOS];
-	}
+	check_pending_irq();
 }

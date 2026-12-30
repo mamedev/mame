@@ -62,8 +62,6 @@ protected:
 	std::unique_ptr<uint32_t[]>    m_vdp1_vram;
 	std::unique_ptr<uint16_t[]>    m_vdp1_regs;
 
-	uint8_t     m_en_68k = 0;
-
 	struct spoint {
 		int32_t x, y;
 		int32_t u, v;
@@ -114,8 +112,6 @@ protected:
 	required_device<palette_device> m_palette;
 
 	bitmap_rgb32 m_tmpbitmap;
-
-	int m_scsp_last_line = 0;
 
 	virtual void machine_reset() override ATTR_COLD;
 
