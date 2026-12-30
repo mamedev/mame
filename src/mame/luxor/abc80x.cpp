@@ -174,105 +174,32 @@ uint8_t abc800_state::pling_r()
 //  MEMORY BANKING
 //**************************************************************************
 
-uint8_t abc800_state::read(offs_t offset)
+//-------------------------------------------------
+//  update_view - select what is mapped at 0000-7FFF
+//-------------------------------------------------
+
+void abc800_state::update_view()
 {
-	uint8_t data = 0xff;
-
-	if (offset < 0x4000 && (!m_keydtr || m_fetch_charram))
-	{
-		data = m_video_ram[offset];
-	}
-	else if (offset < 0x7800)
-	{
-		data = m_rom->base()[offset];
-	}
-	else if (offset < 0x8000 && m_fetch_charram)
-	{
-		data = m_rom->base()[offset];
-	}
-	else if (offset < 0x8000)
-	{
-		data = m_char_ram[offset & (m_char_ram_size - 1)];
-	}
+	if (m_fetch_charram)
+		m_view.select(2); // executing the HR routines in ROM at 7800-7FFF
 	else
-	{
-		data = m_ram->pointer()[offset & m_ram->mask()];
-	}
-
-	return data;
+		m_view.select(m_keydtr ? 0 : 1);
 }
 
-void abc800_state::write(offs_t offset, uint8_t data)
+void abc802_state::update_view()
 {
-	if (offset < 0x4000 && (!m_keydtr || m_fetch_charram))
-	{
-		m_video_ram[offset] = data;
-	}
-	else if (offset >= 0x7800 && offset < 0x8000)
-	{
-		// the character RAM is not selected while executing the HR routines in ROM at 7800-7FFF
-		if (!m_fetch_charram)
-			m_char_ram[offset & (m_char_ram_size - 1)] = data;
-	}
-	else if (offset >= 0x8000)
-	{
-		m_ram->pointer()[offset & m_ram->mask()] = data;
-	}
+	if (!m_lrs)
+		m_view.select(2);
+	else
+		m_view.select(m_fetch_charram ? 1 : 0);
 }
 
-uint8_t abc802_state::read(offs_t offset)
+void abc800_state::set_fetch_charram(bool state)
 {
-	uint8_t data = 0xff;
-
-	if (offset < 0x8000)
+	if (m_fetch_charram != state)
 	{
-		if (!m_lrs)
-		{
-			data = m_ram->pointer()[offset];
-		}
-		else
-		{
-			if (offset < 0x7800)
-			{
-				data = m_rom->base()[offset];
-			}
-			else
-			{
-				if (m_fetch_charram)
-				{
-					data = m_rom->base()[offset];
-				}
-				else
-				{
-					data = m_char_ram[offset & (m_char_ram_size - 1)];
-				}
-			}
-		}
-	}
-	else
-	{
-		data = m_ram->pointer()[offset];
-	}
-
-	return data;
-}
-
-void abc802_state::write(offs_t offset, uint8_t data)
-{
-	if (offset < 0x8000)
-	{
-		if (!m_lrs)
-		{
-			m_ram->pointer()[offset] = data;
-		}
-		else if (offset >= 0x7800)
-		{
-			m_char_ram[offset & (m_char_ram_size - 1)] = data;
-		}
-	}
-	else
-	{
-		m_ram->pointer()[offset] = data;
+		m_fetch_charram = state;
+		update_view();
 	}
 }
 
@@ -430,13 +357,13 @@ uint8_t abc800_state::m1_r(offs_t offset)
 {
 	bool const fetch_charram = m_fetch_charram;
 
-	m_fetch_charram = offset >= 0x7800 && offset < 0x8000;
+	set_fetch_charram(offset >= 0x7800 && offset < 0x8000);
 
-	uint8_t const data = m_fetch_charram ? m_rom->base()[offset] : m_maincpu->space(AS_PROGRAM).read_byte(offset);
+	uint8_t const data = m_maincpu->space(AS_PROGRAM).read_byte(offset);
 
 	if (machine().side_effects_disabled())
 	{
-		m_fetch_charram = fetch_charram;
+		set_fetch_charram(fetch_charram);
 	}
 
 	return data;
@@ -505,7 +432,46 @@ void abc800_state::abc800_m1(address_map &map)
 
 void abc800_state::abc800_mem(address_map &map)
 {
-	map(0x0000, 0xffff).rw(FUNC(abc800_state::read), FUNC(abc800_state::write));
+	map(0x0000, 0x7fff).view(m_view);
+
+	// BASIC ROM and text RAM
+	m_view[0](0x0000, 0x77ff).rom().region(Z80_TAG, 0x0000);
+
+	// HR graphics RAM and text RAM
+	m_view[1](0x0000, 0x3fff).ram().share(m_video_ram);
+	m_view[1](0x4000, 0x77ff).rom().region(Z80_TAG, 0x4000);
+
+	// HR graphics RAM and HR routines in ROM
+	m_view[2](0x0000, 0x3fff).ram().share(m_video_ram);
+	m_view[2](0x4000, 0x7fff).rom().region(Z80_TAG, 0x4000);
+
+	// 8000-FFFF is RAM, installed in machine_start
+}
+
+
+//-------------------------------------------------
+//  ADDRESS_MAP( abc800c_mem )
+//-------------------------------------------------
+
+void abc800c_state::abc800c_mem(address_map &map)
+{
+	abc800_mem(map);
+
+	m_view[0](0x7800, 0x7bff).mirror(0x0400).ram().share(m_char_ram);
+	m_view[1](0x7800, 0x7bff).mirror(0x0400).ram().share(m_char_ram);
+}
+
+
+//-------------------------------------------------
+//  ADDRESS_MAP( abc800m_mem )
+//-------------------------------------------------
+
+void abc800m_state::abc800m_mem(address_map &map)
+{
+	abc800_mem(map);
+
+	m_view[0](0x7800, 0x7fff).ram().share(m_char_ram);
+	m_view[1](0x7800, 0x7fff).ram().share(m_char_ram);
 }
 
 
@@ -563,7 +529,17 @@ void abc800_state::abc800m_io(address_map &map)
 
 void abc802_state::abc802_mem(address_map &map)
 {
-	map(0x0000, 0xffff).rw(FUNC(abc802_state::read), FUNC(abc802_state::write));
+	map(0x0000, 0x7fff).view(m_view);
+
+	// BASIC ROM and text RAM
+	m_view[0](0x0000, 0x77ff).rom().region(Z80_TAG, 0x0000);
+	m_view[0](0x7800, 0x7fff).ram().share(m_char_ram);
+
+	// opcode fetched from ROM at 7800-7FFF, reads ROM but still writes to the text RAM
+	m_view[1](0x0000, 0x7fff).rom().region(Z80_TAG, 0x0000);
+	m_view[1](0x7800, 0x7fff).writeonly().share(m_char_ram);
+
+	// view 2 (low RAM) and 8000-FFFF are installed in machine_start
 }
 
 
@@ -794,6 +770,7 @@ void abc800_state::keydtr_w(int state)
 	LOG("%s KEYDTR %u\n",machine().describe_context(),state);
 
 	m_keydtr = state;
+	update_view();
 }
 
 
@@ -806,6 +783,7 @@ void abc802_state::lrs_w(int state)
 	LOG("%s LRS %u\n",machine().describe_context(),state);
 
 	m_lrs = state;
+	update_view();
 }
 
 void abc802_state::mux80_40_w(int state)
@@ -840,7 +818,12 @@ static const z80_daisy_config abc800_daisy_chain[] =
 
 void abc800_state::machine_start()
 {
+	m_maincpu->space(AS_PROGRAM).install_ram(0x8000, 0xffff, m_ram->pointer());
+
+	update_view();
+
 	// register for state saving
+	save_item(NAME(m_keydtr));
 	save_item(NAME(m_fetch_charram));
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
@@ -873,7 +856,13 @@ void abc800_state::machine_reset()
 
 void abc802_state::machine_start()
 {
+	m_view[2].install_ram(0x0000, 0x7fff, m_ram->pointer());
+	m_maincpu->space(AS_PROGRAM).install_ram(0x8000, 0xffff, m_ram->pointer() + 0x8000);
+
+	update_view();
+
 	// register for state saving
+	save_item(NAME(m_fetch_charram));
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
 	save_item(NAME(m_pling));
@@ -893,6 +882,7 @@ void abc802_state::machine_reset()
 
 	// memory banking
 	m_lrs = 1;
+	update_view();
 
 	// clear screen time out (S1)
 	m_sio->dcdb_w(BIT(config, 0));
@@ -1101,7 +1091,7 @@ void abc800c_state::abc800c(machine_config &config)
 	common(config);
 
 	// basic machine hardware
-	m_maincpu->set_addrmap(AS_PROGRAM, &abc800_state::abc800_mem);
+	m_maincpu->set_addrmap(AS_PROGRAM, &abc800c_state::abc800c_mem);
 	m_maincpu->set_addrmap(AS_IO, &abc800c_state::abc800c_io);
 
 	// video hardware
@@ -1140,7 +1130,7 @@ void abc800m_state::abc800m(machine_config &config)
 	common(config);
 
 	// basic machine hardware
-	m_maincpu->set_addrmap(AS_PROGRAM, &abc800_state::abc800_mem);
+	m_maincpu->set_addrmap(AS_PROGRAM, &abc800m_state::abc800m_mem);
 	m_maincpu->set_addrmap(AS_IO, &abc800m_state::abc800m_io);
 
 	// video hardware

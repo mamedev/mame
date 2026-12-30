@@ -93,15 +93,15 @@ public:
 		m_ram(*this, RAM_TAG),
 		m_rom(*this, Z80_TAG),
 		m_video_ram(*this, "video_ram", 0x4000, ENDIANNESS_LITTLE),
-		m_char_ram(*this, "char_ram", 0x800, ENDIANNESS_LITTLE),
+		m_char_ram(*this, "char_ram", char_ram_size, ENDIANNESS_LITTLE),
+		m_view(*this, "view"),
 		m_io_sb(*this, "SB"),
 		m_ctc_z0(0),
 		m_sio_txcb(0),
 		m_sio_txdb(1),
 		m_sio_rtsb(1),
 		m_dfd_out(0),
-		m_tape_ctr(4),
-		m_char_ram_size(char_ram_size)
+		m_tape_ctr(4)
 	{ }
 
 	required_device<z80_device> m_maincpu;
@@ -116,6 +116,7 @@ public:
 	required_memory_region m_rom;
 	memory_share_creator<uint8_t> m_video_ram;
 	memory_share_creator<uint8_t> m_char_ram;
+	memory_view m_view;
 	required_ioport m_io_sb;
 
 	virtual void machine_start() override ATTR_COLD;
@@ -124,8 +125,8 @@ public:
 
 	void cassette_output_tick(int state);
 
-	uint8_t read(offs_t offset);
-	void write(offs_t offset, uint8_t data);
+	virtual void update_view();
+	void set_fetch_charram(bool state);
 	virtual uint8_t m1_r(offs_t offset);
 	uint8_t pling_r();
 	void hrs_w(uint8_t data);
@@ -158,7 +159,6 @@ public:
 	bool m_pling = false;                // speaker flip-flop
 
 	// video state
-	size_t m_char_ram_size = 0;
 	uint8_t m_hrs = 0;                    // HR picture start scanline
 	uint8_t m_fgctl = 0;                  // HR foreground control
 	void common(machine_config &config);
@@ -195,6 +195,7 @@ public:
 
 	MC6845_UPDATE_ROW( abc800m_update_row );
 	void abc800m(machine_config &config);
+	void abc800m_mem(address_map &map) ATTR_COLD;
 	void abc800m_video(machine_config &config);
 };
 
@@ -222,6 +223,7 @@ public:
 	uint8_t char_ram_r(offs_t offset);
 	void abc800c_palette(palette_device &palette) const;
 	void abc800c(machine_config &config);
+	void abc800c_mem(address_map &map) ATTR_COLD;
 	void abc800c_video(machine_config &config);
 };
 
@@ -248,8 +250,7 @@ public:
 	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
-	uint8_t read(offs_t offset);
-	void write(offs_t offset, uint8_t data);
+	virtual void update_view() override;
 	void lrs_w(int state);
 	void mux80_40_w(int state);
 	void vs_w(int state);
@@ -312,6 +313,7 @@ public:
 
 	uint8_t read(offs_t offset);
 	void write(offs_t offset, uint8_t data);
+	virtual void update_view() override { } // the memory is decoded by read and write
 	uint8_t m1_r(offs_t offset) override;
 	uint8_t mai_r(offs_t offset);
 	void mao_w(offs_t offset, uint8_t data);
