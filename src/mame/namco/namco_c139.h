@@ -6,8 +6,8 @@
     (serial links between PCBs inside one machine)
 
 ***************************************************************************/
-#ifndef MAME_NAMCO_C139_H
-#define MAME_NAMCO_C139_H
+#ifndef MAME_NAMCO_NAMCO_C139_H
+#define MAME_NAMCO_NAMCO_C139_H
 
 #pragma once
 
@@ -170,4 +170,4 @@ private:
 
 DECLARE_DEVICE_TYPE(NAMCO_C139, namco_c139_device)
 
-#endif // MAME_NAMCO_C139_H
+#endif // MAME_NAMCO_NAMCO_C139_H
