@@ -26,12 +26,13 @@ DECLARE_DEVICE_TYPE(PSX_SIO1, psxsio1_device)
 #define SIO_STATUS_IRQ ( 1 << 9 )
 
 #define SIO_CONTROL_TX_ENA ( 1 << 0 )
+#define SIO_CONTROL_DTR ( 1 << 1 )
 #define SIO_CONTROL_IACK ( 1 << 4 )
 #define SIO_CONTROL_RESET ( 1 << 6 )
 #define SIO_CONTROL_TX_IENA ( 1 << 10 )
 #define SIO_CONTROL_RX_IENA ( 1 << 11 )
 #define SIO_CONTROL_DSR_IENA ( 1 << 12 )
-#define SIO_CONTROL_DTR ( 1 << 13 )
+#define SIO_CONTROL_SLOT ( 1 << 13 )
 
 class psxsio_device : public device_t
 {
@@ -41,6 +42,7 @@ public:
 	auto sck_handler() { return m_sck_handler.bind(); }
 	auto txd_handler() { return m_txd_handler.bind(); }
 	auto dtr_handler() { return m_dtr_handler.bind(); }
+	auto slot_handler() { return m_slot_handler.bind(); }
 	auto rts_handler() { return m_rts_handler.bind(); }
 
 	void write(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
@@ -73,6 +75,7 @@ private:
 	uint32_t m_rx_shift;
 	uint32_t m_tx_bits;
 	uint32_t m_rx_bits;
+	bool m_tx_ena_latch;
 
 	emu_timer *m_timer;
 
@@ -80,6 +83,7 @@ private:
 	devcb_write_line m_sck_handler;
 	devcb_write_line m_txd_handler;
 	devcb_write_line m_dtr_handler;
+	devcb_write_line m_slot_handler;
 	devcb_write_line m_rts_handler;
 };
 

@@ -91,17 +91,23 @@ public:
 
 	void write_sck(int state);
 	void write_dtr(int state);
+	void write_slot(int state);
 	void write_txd(int state);
 
 protected:
 	virtual void device_start() override ATTR_COLD;
 
 private:
+	void update_select();
+
 	required_device<psx_controller_port_device> m_port0;
 	required_device<psx_controller_port_device> m_port1;
 
 	devcb_write_line m_dsr_handler;
 	devcb_write_line m_rxd_handler;
+
+	uint8_t m_dtr;
+	uint8_t m_slot;
 };
 
 class psx_controller_port_device :  public device_t,
