@@ -597,6 +597,7 @@ Notes:
 
 #include "model1io.h"
 #include "model1io2.h"
+#include "sega_837_7337.h"
 
 #include "cpu/i386/i386.h"
 #include "machine/clock.h"
@@ -605,6 +606,7 @@ Notes:
 #include "speaker.h"
 
 #include "model1io2.lh"
+#include "model1r360.lh"
 
 
 // On the real system, another 315-5338A is acting as slave
@@ -714,66 +716,18 @@ void model1_state::drive_board_w(uint8_t data)
 	m_digits[0] = data;
 }
 
+// The R360 tower's 837-7337 Video & Drive board hangs off the I/O board's CN6 drive port.
+// Both directions are inverted relative to the drive board's 8255 (commands go out as ~41h for
+// attract, ~42h boarding, ... and the tower's status reads back as ~40h idle, ~41h-~49h for the
+// boarding steps); see sega_837_7337.cpp for the protocol.
 uint8_t model1_state::r360_r()
 {
-	return m_r360_state;
+	return ~m_drivebd->status_r();
 }
 
 void model1_state::r360_w(uint8_t data)
 {
-	/*
-	    this uses the feedback board protocol
-	    command group B - these seem to be gamestates
-
-	    bf = init
-	    be = attract
-	    bd = setup #1 (lower safety bar etc.)
-	    bc = setup #2 (push emergency button)
-	    bb = ready to go
-	    ba = ingame
-	    b9 = game over
-
-	    af = throttle
-
-	    results:
-	    40 = default status
-	    41 = * (setup #1 ack)
-	    42 = lowered safety bar
-	    43 = closed belt
-	    44 = lever up
-	    45 = pushed button
-	    46 = game start
-	    47 = game over
-	    48 = lever down
-	    49 = released belt
-	*/
-	switch (data & 0xff)
-	{
-		case 0xbf:
-		case 0xbe:
-			m_r360_state = ~0x40;
-			break;
-
-		case 0xbd:
-			m_r360_state = ~0x44;
-			break;
-
-		case 0xbc:
-			m_r360_state = ~0x45;
-			break;
-
-		case 0xbb:
-			m_r360_state = ~0x46;
-			break;
-
-		case 0xba:
-		case 0xb9:
-			m_r360_state = ~0x40;
-			break;
-		case 0xaf:
-			m_r360_state = ~m_throttle->read();
-			break;
-	}
+	m_drivebd->command_w(~data);
 }
 
 u16 model1_state::fifoin_status_r()
@@ -1755,9 +1709,14 @@ ROM_START( wingwar360 )
 	ROM_LOAD32_BYTE( "mpr-16740.42", 0x000003, 0x80000, CRC(44b31007) SHA1(4bb265fea25a7bbcbb8ab080fdcf09849b18f1de) )
 
 	// Dumper's note: Video & Drive is the control board in the attendants' tower, same hardware as G-Loc R360 with the two program roms being the only difference.
-	ROM_REGION( 0x400000, "controlboard", 0 )
+	ROM_REGION( 0x20000, "drivebd:videocpu", 0 )
 	ROM_LOAD( "epr-18851.ic22", 0x00000, 0x20000, CRC(85f75bd7) SHA1(43cc8f8c81631d71b661e55e15f3fe8803a8a7e9) )
-	ROM_LOAD( "epr-18850.ic67", 0x20000, 0x08000, CRC(45a3e9fc) SHA1(bf2d1a7acc35b72a62551bfbb55e5058d6fd6d5c) )
+
+	ROM_REGION( 0x8000, "drivebd:motioncpu", 0 )
+	ROM_LOAD( "epr-18850.ic67", 0x00000, 0x08000, CRC(45a3e9fc) SHA1(bf2d1a7acc35b72a62551bfbb55e5058d6fd6d5c) )
+
+	ROM_REGION( 0x20000, "drivebd:kanji", 0 )
+	ROM_LOAD( "ic53.bin",       0x00000, 0x20000, CRC(88f64cd6) SHA1(4e951503b1517bc4e0824185c0530c006916f237) ) // NEC uPD23C1000 kanji ROM, same as G-LOC R360
 ROM_END
 
 ROM_START( netmerc )
@@ -1961,7 +1920,10 @@ void model1_state::wingwar360(machine_config &config)
 	ioboard.output_callback().set(FUNC(model1_state::wingwar360_outputs_w));
 	ioboard.output_callback().append(FUNC(model1_state::gen_outputs_w));
 
-	config.set_default_layout(layout_model1io2);
+	// 837-7337 Video & Drive board in the attendant's tower, linked through CN6
+	SEGA_837_7337(config, m_drivebd);
+
+	config.set_default_layout(layout_model1r360);
 }
 
 void model1_state::polhemus_map(address_map &map)
