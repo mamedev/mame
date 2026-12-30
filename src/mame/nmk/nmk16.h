@@ -252,6 +252,8 @@ protected:
 	void mustangb3_map(address_map &map) ATTR_COLD;
 	void mustangb3_sound_map(address_map &map) ATTR_COLD;
 	void powerins_map(address_map &map) ATTR_COLD;
+	void powerins_latch_map(address_map &map) ATTR_COLD;
+	DECLARE_MACHINE_RESET(powerins);
 	void powerins_sound_map(address_map &map) ATTR_COLD;
 	void powerins_bootleg_audio_io_map(address_map &map) ATTR_COLD;
 	void powerinsa_map(address_map &map) ATTR_COLD;
