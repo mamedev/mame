@@ -122,6 +122,7 @@ as well as Up Right, Cocktail or Flip Screen from the service menu.
 #include "cpu/h8/h8s2357.h"
 #include "sound/okim9810.h"
 #include "machine/eepromser.h"
+#include "machine/timer.h"
 #include "emupal.h"
 #include "screen.h"
 #include "speaker.h"
@@ -142,6 +143,7 @@ public:
 	void invqix(machine_config &config);
 
 protected:
+	virtual void machine_start() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
 private:
@@ -158,6 +160,10 @@ private:
 
 	void vctl_w(uint16_t data);
 
+	void vblank_w(int state);
+	TIMER_DEVICE_CALLBACK_MEMBER(irq0_tick);
+	TIMER_CALLBACK_MEMBER(irq_clear);
+
 	void prg_map(address_map &map) ATTR_COLD;
 
 	// devices
@@ -166,7 +172,38 @@ private:
 	required_shared_ptr<uint16_t> m_vram;
 
 	uint16_t m_vctl = 0;      // 0000 for normal, 0001 for flip, 0100 when going to change (blank?)
+	emu_timer *m_irq_clear[2]{};
 };
+
+
+void invqix_state::machine_start()
+{
+	for(auto &t : m_irq_clear)
+		t = timer_alloc(FUNC(invqix_state::irq_clear), this);
+}
+
+// The game sets IRQ0 and IRQ1 to falling edge (ISCR = 0005). The H8S doesn't
+// acknowledge external IRQ pins, so HOLD_LINE leaves the line asserted forever
+// if it was raised before edge mode got enabled, then no more edges come and
+// the main loop waits for IRQ1 forever. Send short pulses instead.
+TIMER_CALLBACK_MEMBER(invqix_state::irq_clear)
+{
+	m_maincpu->set_input_line(param, CLEAR_LINE);
+}
+
+void invqix_state::vblank_w(int state)
+{
+	if(state) {
+		m_maincpu->set_input_line(INPUT_LINE_IRQ1, ASSERT_LINE);
+		m_irq_clear[1]->adjust(attotime::from_usec(10), INPUT_LINE_IRQ1);
+	}
+}
+
+TIMER_DEVICE_CALLBACK_MEMBER(invqix_state::irq0_tick)
+{
+	m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
+	m_irq_clear[0]->adjust(attotime::from_usec(10), INPUT_LINE_IRQ0);
+}
 
 
 void invqix_state::video_start()
@@ -298,8 +335,6 @@ void invqix_state::invqix(machine_config &config)
 {
 	H8S2394(config, m_maincpu, XTAL(20'000'000));
 	m_maincpu->set_addrmap(AS_PROGRAM, &invqix_state::prg_map);
-	m_maincpu->set_vblank_int("screen", FUNC(invqix_state::irq1_line_hold));
-	m_maincpu->set_periodic_int(FUNC(invqix_state::irq0_line_hold), attotime::from_hz(60));
 	m_maincpu->read_port1().set_ioport("P1");
 	m_maincpu->read_port2().set_ioport("SYSTEM");
 	m_maincpu->write_port2().set_nop();
@@ -320,6 +355,10 @@ void invqix_state::invqix(machine_config &config)
 	screen.set_screen_update(FUNC(invqix_state::screen_update));
 	screen.set_size(640, 480);
 	screen.set_visarea(0, 256-1, 0, 240-1);
+	screen.screen_vblank().set(FUNC(invqix_state::vblank_w));
+
+	// real IRQ0 source not known yet (FPGA?), 60Hz like before
+	TIMER(config, "irq0").configure_periodic(FUNC(invqix_state::irq0_tick), attotime::from_hz(60));
 
 	SPEAKER(config, "speaker", 2).front();
 
