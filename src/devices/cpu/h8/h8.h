@@ -208,6 +208,7 @@ protected:
 	u64 m_standby_time;
 	u16 m_nvram_defval;
 	bool m_nvram_battery;
+	u32 m_adc_logged, m_port_logged; // unhooked reads already logged
 
 	virtual void do_exec_full();
 	virtual void do_exec_partial();

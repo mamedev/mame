@@ -71,6 +71,8 @@ public:
 	void sbycr_w(u8 data);
 	u8 syscr_r();
 	void syscr_w(u8 data);
+	u8 bsc_r(offs_t offset);
+	void bsc_w(offs_t offset, u8 data);
 	u8 mdcr_r();
 
 protected:
@@ -91,6 +93,7 @@ protected:
 	u8 m_md;
 	u8 m_sbycr;
 	u8 m_syscr;
+	u8 m_bsc[10];
 
 	h8s2319_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock, address_map_constructor map_delegate, u32 rom_size, u32 ram_size);
 	h8s2319_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock, u32 rom_size, u32 ram_size);

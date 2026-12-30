@@ -112,6 +112,9 @@ void h8s2320_device::map_2320(address_map &map)
 {
 	map_2321(map);
 
+	// DRAM interface registers, not on H8S/2321
+	map(0xfffed6, 0xfffed9).rw(FUNC(h8s2320_device::bsc_r), FUNC(h8s2320_device::bsc_w));
+
 	map(0xfffee0, 0xfffee1).rw(m_dmac[0], FUNC(h8s_dma_channel_device::marah_r), FUNC(h8s_dma_channel_device::marah_w));
 	map(0xfffee2, 0xfffee3).rw(m_dmac[0], FUNC(h8s_dma_channel_device::maral_r), FUNC(h8s_dma_channel_device::maral_w));
 	map(0xfffee4, 0xfffee5).rw(m_dmac[0], FUNC(h8s_dma_channel_device::ioara_r), FUNC(h8s_dma_channel_device::ioara_w));
