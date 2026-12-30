@@ -15,8 +15,7 @@ license:CC0-1.0
 		<description>3D Squash</description>
 		<year>19??</year>
 		<publisher>Sord</publisher>
-		<info name="usage" value="Mount together with &quot;BASIC-I&quot; and load with TAPE"/>
-		<sharedfeat name="requirement" value="m5_cart:basici"/>
+		<info name="usage" value="Mount with monitor only and wait, or together with &quot;BASIC-I&quot; and load with TAPE"/>
 		<part name="cass1" interface="m5_cass">
 			<dataarea name="cass" size="6471">
 				<rom name="3d.squash.cas" size="6471" crc="4b866a06" sha1="583848b8e6bbe8f445a3e0bb5032d030a7336f08"/>
@@ -54,7 +53,7 @@ license:CC0-1.0
 		<description>Baseball</description>
 		<year>19??</year>
 		<publisher>Takara</publisher>
-		<info name="usage" value="Mount together with &quot;BASIC-I&quot; and load with TAPE"/>
+		<info name="usage" value="Mount with monitor only and wait, or together with &quot;BASIC-I&quot; and load with TAPE"/>
 		<info name="alt_title" value="野球 ゲーム" />
 		<sharedfeat name="requirement" value="m5_cart:basici"/>
 		<part name="cass1" interface="m5_cass">
@@ -108,8 +107,7 @@ license:CC0-1.0
 		<description>P-Editor</description>
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
-		<info name="usage" value="Mount together with &quot;BASIC-I&quot; and load with TAPE"/>
-		<sharedfeat name="requirement" value="m5_cart:basici"/>
+		<info name="usage" value="Mount with monitor only and wait, or together with &quot;BASIC-I&quot; and load with TAPE"/>
 		<part name="cass1" interface="m5_cass">
 			<dataarea name="cass" size="3417">
 				<rom name="p-editor.cas" size="3417" crc="c57f6d10" sha1="e6774256941073e7d46472bfec1a1a47fb8d20fd"/>
@@ -365,8 +363,7 @@ license:CC0-1.0
 		<description>Touchdown</description>
 		<year>19??</year>
 		<publisher>Sord</publisher>
-		<info name="usage" value="Mount together with &quot;BASIC-I&quot; and load with TAPE"/>
-		<sharedfeat name="requirement" value="m5_cart:basici"/>
+		<info name="usage" value="Mount with monitor only and wait, or together with &quot;BASIC-I&quot; and load with TAPE"/>
 		<part name="cass1" interface="m5_cass">
 			<dataarea name="cass" size="4167">
 				<rom name="touchdown.cas" size="4167" crc="dd6e65ad" sha1="19a291422572709a94fbbd949955f19007896b8d"/>
@@ -404,8 +401,7 @@ license:CC0-1.0
 		<description>UFO Game</description>
 		<year>19??</year>
 		<publisher>Takara</publisher>
-		<info name="usage" value="Mount together with &quot;BASIC-I&quot; and load with TAPE"/>
-		<sharedfeat name="requirement" value="m5_cart:basici"/>
+		<info name="usage" value="Mount with monitor only and wait, or together with &quot;BASIC-I&quot; and load with TAPE"/>
 		<part name="cass1" interface="m5_cass">
 			<dataarea name="cass" size="2381">
 				<rom name="ufo.cas" size="2381" crc="d38eb3b7" sha1="822ca2814f6f089b6d99582b8f99637135cb4cb7"/>
@@ -417,8 +413,7 @@ license:CC0-1.0
 		<description>Zac Banic</description>
 		<year>19??</year>
 		<publisher>&lt;unknown&gt;</publisher>
-		<info name="usage" value="Mount together with &quot;BASIC-I&quot; and load with TAPE"/>
-		<sharedfeat name="requirement" value="m5_cart:basici"/>
+		<info name="usage" value="Mount with monitor only and wait, or together with &quot;BASIC-I&quot; and load with TAPE"/>
 		<part name="cass1" interface="m5_cass">
 			<dataarea name="cass" size="4746">
 				<rom name="zacbanic.cas" size="4746" crc="05026a99" sha1="463bdea30de9e67db98f7c2a2c5bb7e3799ef96d"/>

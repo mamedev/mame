@@ -11,185 +11,27 @@
     https://dlabi.cz/data/IMG_8234.jpg //brno_mod ramdisk
     http://blog.livedoor.jp/hardyboy/tag/SORDM5
     https://web.archive.org/web/20180817030621/http://www.museo8bits.es/wiki/index.php/Sord_M5
-    #fd-5
+    #fd-5 (currently implemented in src/devices/bus/m5/fd5.cpp)
     https://web.archive.org/web/20250516192317if_/http://m5.arigato.cz/cs_fd5.html
     https://dlabi.cz/data/imgs/schemata/PCB-schema-FD-5-A2-Zeravsky.png
     https://dlabi.cz/data/imgs/schemata/PCB-schema-FD-5-A4half.png
 
 ***************************************************************************
 
+The m.5 has a single cartridge slot. ROM carts, the memory expansions (EM-5 and the homebrew
+64KBI/64KBF/64KRX), the EB-5/EC-5 slot expansions and the PI-5 parallel interface (with the FD-5 floppy
+disk unit attached) are emulated as cards in src/devices/bus/m5, where the paging of the 64KB carts is
+documented as well.
+
 TODO:
 
-    - replace fd5 rom hack with proper emulation
     - SI-5 serial interface (8251, ROM)
-    - ramdisk for KRX Memory expansion
-    - rewrite fd5 floppy as unpluggable device
-    - 64krx: get windows ROM version with cpm & ramdisk support (Stuchlik S.E.I. version)
 
     - brno mod: add support for lzr floppy disc format
     - brno mod: add support of 16kb carts
 
 ******************************************************************************
 
-
-Controlling (paging) of homebrew 64KB RAM carts
-================================================
-
-Used ports:
-EM-64, 64KBI:   OUT 6CH,00H - enables ROM
-                OUT 6CH,01H - enables RAM
-64KBF:          OUT 30H,00000xxxB   - enables RAM or ROM, see bellow
-64KRD, 64KRX:   OUT 7FH,00000000B   - enables RAM
-                OUT 7FH,11111111B   - enables ROM
-                OUT 7FH,xxxxxxxxB   - enables RAM and ROM, see bellow
-
-===========================================================================================================================
-
-RAM/ROM modes of EM-64/64KBI cart
-------------------------------------------
-mode 0: 0x0000-0x6fff ROM 0x7000-0xffff RAM (it is possible to limit actual ROM size by DIP switch only to 32kb)
-mode 1: 0x0000-0xffff RAM
-
-===========================================================================================================================
-
-RAM/ROM modes of 64KBF version 2C cart
-------------------------------------------
-Memory paging is done by using "OUT &30,mod".
-
-MODE    READ                            WRITE
-----------------------------------------------------------------------
- 00 8 KB MON + 20 KB BF + 36 KB RAM     28 KB DIS + 36 KB RAM
- 01 64 KB RAM                           64 KB RAM
- 02 8 KB MON + 56 KB RAM                64 KB RAM
- 03 64 KB RAM                           28 KB DIS + 36 KB RAM
- 04 64 KB RAM                           16 KB DIS + 48 KB RAM
- 05 8 KB MON + 20 KB BF + 36 KB RAM     64 KB RAM
- 06 8 KB MON + 20 KB DIS + 36 KB RAM    64 KB RAM
- 07 64 KB DIS                           64 KB DIS
-
-Version LZR ( 2C )
-================
-
-+------------+
-|////////////|  READ ONLY AREA
-+------------+
-|\\\\\\\\\\\\|  WRITE ONLY AREA
-+------------+
-|XXXXXXXXXXXX|  R&W AREA
-+------------+
-|            |  DISABLED R&W
-+------------+
-
-    0   0   0   1   1   2   2   2   3   3   4   4   4   5   5   6   6
-kB  0   4   8   2   6   0   4   8   2   6   0   4   8   2   6   0   4
-    +-------+-------------------+
-ROM |MONITOR|      BASIC-F      |
-    +-------+-------+-------+---+---+-------+-------+-------+-------+
-RAM |       |       |       |       |       |       |       |       |
-    +-------+-------+-------+-------+-------+-------+-------+-------+
-CART|       |       |       |       |       |       |       |       |
-    +-------+-------+-------+-------+-------+-------+-------+-------+
-
-
-Mode
-    +-------+-------------------+
-    |///////|///////////////////|
-    +-------+-------+-------+---+---+-------+-------+-------+-------+
-M0  |       |       |       |   |XXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|
-    +-------+-------+-------+-------+-------+-------+-------+-------+
-
-    +-------+-------------------+
-    |       |                   |
-    +-------+-------+-------+---+---+-------+-------+-------+-------+
-M1  |XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|
-    +-------+-------+-------+-------+-------+-------+-------+-------+
-
-    +-------+-------------------+
-    |///////|                   |
-    +-------+-------+-------+---+---+-------+-------+-------+-------+
-M2  |\\\\\\\|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|
-    +-------+-------+-------+-------+-------+-------+-------+-------+
-
-    +-------+-------------------+
-    |       |                   |
-    +-------+-------+-------+---+---+-------+-------+-------+-------+
-M3  |///////|///////|///////|///|XXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|
-    +-------+-------+-------+-------+-------+-------+-------+-------+
-
-    +-------+-------------------+
-    |       |                   |
-    +-------+-------+-------+---+---+-------+-------+-------+-------+
-M4  |///////|///////|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|
-    +-------+-------+-------+-------+-------+-------+-------+-------+
-
-    +-------+-------------------+
-    |///////|///////////////////|
-    +-------+-------+-------+---+---+-------+-------+-------+-------+
-M5  |\\\\\\\|\\\\\\\|\\\\\\\|\\\|XXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|
-    +-------+-------+-------+-------+-------+-------+-------+-------+
-
-    +-------+-------------------+
-    |///////|                   |
-    +-------+-------+-------+---+---+-------+-------+-------+-------+
-M6  |\\\\\\\|\\\\\\\|\\\\\\\|\\\|XXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|
-    +-------+-------+-------+---+---+-------+-------+-------+-------+
-            |///////|///////|///|
-            +-------+-------+---+
-
-    +-------+-------------------+
-    |       |                   |
-    +-------+-------+-------+---+---+-------+-------+-------+-------+
-M7  |       |       |       |       |       |       |       |       |
-    +-------+-------+-------+-------+-------+-------+-------+-------+
-    |XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|XXXXXXX|
-    +---------------------------------------------------------------+
-
-===========================================================================================================
-
-Memory map of ROM and RAM in configuration SORD M5 + 64 KRX memory cart
------------------------------------------------------------------------
-
-         cart     inside Sord   inside Sord     cart        cart
-FFFF +----------+ +----------+ +----------+ +----------+ +----------+
-     |          |                           |          | |          |
-     |          |                           | EPROM 16K| | EPROM 16K|
-     |          |                           |        5 | |        7 |
-C000 |   DRAM   |                           +----------+ +----------+
-     |          |                           |          | |          |
-     |          |                           | EPROM 16K| | EPROM 16K|
-     |          |                           |        4 | |        6 |
-7FFF +----------+ +----------+              +----------+ +----------+
-                  |   SRAM   |
-7000 +----------+ +----------+
-     |          |
-6000 |          |                           +----------+
-     |          |                           |          |
-5000 |          |                           | EPROM 8K |
-     |          |                           |        3 |
-4000 |          |              +----------+ +----------+
-     |          |              |          |
-3000 |   DRAM   |              | EPROM 8K |
-     |          |              |        2 |
-2000 |          |              +----------+
-     |          |              |          |
-1000 |          |              | EPROM 8K |
-     |          |              |        1 |
-0000 +----------+ +----------+ +----------+ +----------+ +----------+
-
-1 - MONITOR ROM
-2 - WINDOWS + BASIC-F 3rd part
-3 - BASIC-I
-4 - 2nd part of BASIC-F + 1st part of BASIC-F
-5 - 1st part of BASIC-G + 2nd part of BASIC-G
-6 - 1st part of MSX 1.C
-7 - 2nd part of MSX 1.C
-
-Note: position 3 could be replaced with SRAM 8KB with battery power backup!
-
-Upon powering up either SRAM + 1,2,3,4,5 or SRAM + 1,2,3,6,7 are selected.
-Switching between 4,5 and 6,7 is provided by hw switch, selecting ROM/RAM mode happens
-using OUT (7FH),A, where each bit of A means 8KB memory chunk ( state: 0=RAM,
-1=ROM, bit: 0=1, 1=2, 2=3, 3=always SRAM, 4=4, 5=5, 6=6, 7=7 ).
 
 
 */
@@ -256,7 +98,6 @@ Few other notes:
 #include "machine/i8251.h"
 #include "machine/i8255.h"
 #include "machine/ram.h"
-#include "machine/upd765.h"
 #include "machine/wd_fdc.h" //brno mod
 #include "machine/z80daisy.h"
 #include "machine/z80ctc.h"
@@ -265,7 +106,7 @@ Few other notes:
 
 #include "bus/rs232/rs232.h"
 #include "bus/centronics/ctronics.h"
-#include "bus/m5/rom.h"
+#include "bus/m5/carts.h"
 #include "bus/m5/slot.h"
 
 #include "imagedev/cassette.h"
@@ -275,14 +116,12 @@ Few other notes:
 #include "softlist_dev.h"
 #include "speaker.h"
 
-#include "formats/m5_dsk.h"
 #include "formats/sord_cas.h"
 
 
-#define FD5_DEBUG (1 << 1U)
-#define BRNO_DEBUG (1 << 2U)
+#define BRNO_DEBUG (1 << 1U)
 #define VERBOSE (0)
-//#define VERBOSE (FD5_DEBUG | BRNO_DEBUG)
+//#define VERBOSE (BRNO_DEBUG)
 
 #include "logmacro.h"
 
@@ -295,21 +134,12 @@ public:
 		: driver_device(mconfig, type, tag)
 		, m_maincpu(*this, "maincpu")
 		, m_ctc(*this, "ctc")
-		, m_fd5cpu(*this, "z80fd5")
-		, m_ppi(*this, "ppi")
-		, m_fdc(*this, "upd765")
-		, m_floppy0(*this, "upd765:0:3ssdd")
 		, m_cassette(*this, "cassette")
-		, m_cart1(*this, "cartslot1")
-		, m_cart2(*this, "cartslot2")
+		, m_cart(*this, "cartslot")
 		, m_centronics(*this, "centronics")
 		, m_ram(*this, RAM_TAG)
-		, m_bankr(*this, "bankr%u", 0)
-		, m_bankw(*this, "bankw%u", 0)
-		, m_rom_view(*this, "rom")
+		, m_cart_view(*this, "cart")
 		, m_reset(*this, "RESET")
-		, m_DIPS(*this, "DIPS")
-		, m_motor_timer(nullptr)
 	{ }
 
 	void m5(machine_config &config) ATTR_COLD;
@@ -317,29 +147,14 @@ public:
 	void ntsc(machine_config &config) ATTR_COLD;
 
 protected:
-	static constexpr int FDC_MOTOR_TIMEOUT = 3;
-
 	required_device<z80_device> m_maincpu;
 	required_device<z80ctc_device> m_ctc;
-	optional_device<cpu_device> m_fd5cpu;
-	optional_device<i8255_device> m_ppi;
-	optional_device<upd765a_device> m_fdc;
-	optional_device<floppy_image_device> m_floppy0;
 	required_device<cassette_image_device> m_cassette;
-	optional_device<m5_cart_slot_device> m_cart1;
-	optional_device<m5_cart_slot_device> m_cart2;
+	required_device<m5_cart_slot_device> m_cart;
 	required_device<centronics_device> m_centronics;
 	optional_device<ram_device> m_ram;
-	optional_memory_bank_array<6> m_bankr;
-	optional_memory_bank_array<6> m_bankw;
-	memory_view m_rom_view;
+	memory_view m_cart_view;
 	required_ioport m_reset;
-	optional_ioport m_DIPS;
-
-	m5_cart_slot_device *m_ramcart = nullptr;
-	m5_cart_slot_device *m_romcart = nullptr;
-
-	emu_timer *m_motor_timer = nullptr;
 
 	bool m_centronics_busy = false;
 
@@ -347,48 +162,14 @@ protected:
 	void com_w(u8 data);
 
 	virtual void machine_start() override ATTR_COLD;
-	virtual void machine_reset() override ATTR_COLD;
-
-	TIMER_CALLBACK_MEMBER(FDC_MOTOR_TIMEOUT_cb);
 
 private:
-	u8 m_ram_mode = 0;
-	u8 m_ram_type = 0;
-	std::unique_ptr<u8[]> m_ignore_writes;
-
-	// floppy state for fd5
-	u8 m_fd5_data = 0;
-	u8 m_fd5_com = 0;
-
-	u8 ppi_pa_r();
-	void ppi_pa_w(u8 data);
-	void ppi_pb_w(u8 data);
-	u8 ppi_pc_r();
-	//void ppi_pc_w(u8 data);
-
-	u8 fd5_data_r();
-	void fd5_data_w(u8 data);
-	u8 fd5_com_r();
-	void fd5_com_w(u8 data);
-	void fd5_ctrl_w(u8 data);
-	void fd5_tc_w(u8 data);
-
-	static void floppy_formats(format_registration &fr) ATTR_COLD;
-
 	void write_centronics_busy(int state);
 
-	// memory
-	u8 mem64KBI_r();
-	void mem64KBI_w(offs_t offset, u8 data);
-	void mem64KBF_w(u8 data);
-	void mem64KRX_w(offs_t offset, u8 data);
-
-	void fd5_io(address_map &map) ATTR_COLD;
-	void fd5_mem(address_map &map) ATTR_COLD;
 	void m5_io(address_map &map) ATTR_COLD;
 	void m5_mem(address_map &map) ATTR_COLD;
-	u8 cart_window_r(offs_t offset);
-	void cart_window_w(offs_t offset, u8 data);
+
+	m5_cart_slot_device *m_cart_slot = nullptr;
 };
 
 
@@ -397,6 +178,7 @@ class brno_state : public m5_state
 public:
 	brno_state(const machine_config &mconfig, device_type type, const char *tag)
 		: m5_state(mconfig, type, tag)
+		, m_rom_view(*this, "rom")
 		, m_rom12_view(*this, "rom12")
 		, m_wdfdc(*this, "wd")
 		, m_floppy0(*this, "wd:0")
@@ -426,6 +208,9 @@ private:
 	void brno_io(address_map &map) ATTR_COLD;
 	void m5_mem_brno(address_map &map) ATTR_COLD;
 
+	bool cart_rom_present() const { return m_cart->has_card() && m_cart->get_rom_size(); }
+
+	memory_view m_rom_view;
 	memory_view m_rom12_view;
 	required_device<wd2797_device> m_wdfdc;
 	required_device<floppy_connector> m_floppy0;
@@ -510,195 +295,6 @@ void m5_state::com_w(u8 data)
 }
 
 //**************************************************************************
-//  MEMORY BANKING
-//**************************************************************************
-
-//**************************************************************************
-//  64KBI support for oldest memory module
-//**************************************************************************
-
-u8 m5_state::mem64KBI_r() //in 0x6c
-{
-	return BIT(m_ram_mode, 0);
-}
-
-void m5_state::mem64KBI_w(offs_t offset, u8 data) //out 0x6c
-{
-	if (m_ram_type != MEM64KBI) return;
-
-	if (m_ram_mode == BIT(data, 0))
-		return;
-
-	m_ram_mode = BIT(data, 0);
-
-	//if 32kb only mode don't map top ram
-	if (m_ram_mode && !BIT(m_DIPS->read(), 2))
-		m_rom_view.select(2); // 64kb RAM
-	else
-
-		m_rom_view.select(1); // 32kb RAM, ROMs are preconfigured in machine_start
-
-	logerror("64KBI: ROM %s", m_ram_mode == 0 ? "enabled\n" : "disabled\n");
-}
-
-//**************************************************************************
-//  64KBF banking
-//**************************************************************************
-
-void m5_state::mem64KBF_w(u8 data) //out 0x30
-{
-	if (m_ram_type != MEM64KBF)
-		return;
-
-	if (m_ram_mode == data)
-		return;
-
-	m_ram_mode = data;
-
-	switch (m_ram_mode)
-	{
-		case 0:
-		{
-			for (int i = 0; i < 4; i++)
-			{
-				m_bankr[i]->set_entry(1);
-				m_bankw[i]->set_entry(1);
-			}
-			m_bankr[4]->set_entry(0);
-			m_bankw[4]->set_entry(0);
-			m_bankr[5]->set_entry(0);
-			m_bankw[5]->set_entry(0);
-
-			break;
-		}
-		case 1:
-		{
-			for (int i = 0; i < 6; i++)
-			{
-				m_bankr[i]->set_entry(0);
-				m_bankw[i]->set_entry(0);
-			}
-			break;
-		}
-		case 2:
-		{
-			m_bankr[0]->set_entry(1);
-			m_bankw[0]->set_entry(0);
-			for (int i = 1; i < 4; i++)
-			{
-				m_bankr[i]->set_entry(0);
-				m_bankw[i]->set_entry(0);
-			}
-			break;
-		}
-		case 3:
-		{
-			for (int i = 0; i < 4; i++)
-			{
-				m_bankr[i]->set_entry(0);
-				m_bankw[i]->set_entry(1);
-			}
-			m_bankr[4]->set_entry(0);
-			m_bankw[4]->set_entry(0);
-			m_bankr[5]->set_entry(0);
-			m_bankw[5]->set_entry(0);
-			break;
-		}
-		case 4:
-		{
-			m_bankr[0]->set_entry(0);
-			m_bankw[0]->set_entry(1);
-			m_bankr[1]->set_entry(0);
-			m_bankw[1]->set_entry(1);
-			for (int i = 2; i < 4; i++)
-			{
-				m_bankr[i]->set_entry(0);
-				m_bankw[i]->set_entry(0);
-			}
-			break;
-		}
-		case 5:
-		{
-			for (int i = 0; i < 4; i++)
-			{
-				m_bankr[i]->set_entry(1);
-				m_bankw[i]->set_entry(0);
-			}
-			m_bankr[4]->set_entry(0);
-			m_bankw[4]->set_entry(0);
-			m_bankr[5]->set_entry(0);
-			m_bankw[5]->set_entry(0);
-			break;
-		}
-		//replace Basic-F with pluged other rom cart
-		case 6:
-		{
-			m_bankr[0]->set_entry(1);
-			m_bankw[0]->set_entry(0);
-			m_bankr[1]->set_entry(2);
-			m_bankw[1]->set_entry(0);
-			m_bankr[2]->set_entry(2);
-			m_bankw[2]->set_entry(0);
-			m_bankr[3]->set_entry(2);
-			m_bankw[3]->set_entry(0);
-			m_bankr[4]->set_entry(0);
-			m_bankw[4]->set_entry(0);
-			m_bankr[5]->set_entry(0);
-			m_bankw[5]->set_entry(0);
-			break;
-		}
-		//reserve whole address space for other hardware
-		case 7:
-		{
-			m_maincpu->space(AS_PROGRAM).unmap_readwrite(0x0000, 0xffff);
-			break;
-		}
-	}
-
-	logerror("64KBF RAM mode set to %d\n", m_ram_mode);
-}
-
-//**************************************************************************
-//  64KRX banking
-//**************************************************************************
-
-void m5_state::mem64KRX_w(offs_t offset, u8 data) //out 0x7f
-{
-	if (m_ram_type != MEM64KRX) return;
-	if (m_ram_mode == data) return;
-	m_ram_mode = data;
-
-	// it seem no matter RAM/ROM selected writes allways go to ram
-	m_bankr[0]->set_entry(BIT(m_ram_mode, 0));
-	m_bankr[1]->set_entry(BIT(m_ram_mode, 1));
-	m_bankr[2]->set_entry(BIT(m_ram_mode, 2));
-
-	if (BIT(m_DIPS->read(),0))
-	{
-		m_bankr[4]->set_entry(BIT(m_ram_mode, 4));
-		m_bankr[5]->set_entry(BIT(m_ram_mode, 5));
-	}
-	else
-	{
-		m_bankr[4]->set_entry(BIT(m_ram_mode, 6) ? 2 : 0);
-		m_bankr[5]->set_entry(BIT(m_ram_mode, 7) ? 2 : 0);
-	}
-
-	logerror("64KRX RAM mode set to %02x\n", m_ram_mode);
-}
-
-u8 m5_state::cart_window_r(offs_t offset)
-{
-	return m_ramcart->read_ram(offset);
-}
-
-void m5_state::cart_window_w(offs_t offset, u8 data)
-{
-	if (m_ramcart)
-		m_ramcart->write_ram(offset, data);
-}
-
-//**************************************************************************
 //  ADDRESS MAPS
 //**************************************************************************
 
@@ -709,25 +305,16 @@ void m5_state::cart_window_w(offs_t offset, u8 data)
 void m5_state::m5_mem(address_map &map)
 {
 	map.unmap_value_high();
-	map(0x0000, 0xffff).view(m_rom_view);
-	map(0x7000, 0x7fff).ram().share("ram");
 
-	// for 64KBF, 64KRX memory modules
-	m_rom_view[0](0x0000, 0x1fff).bankr(m_bankr[0]).bankw(m_bankw[0]);
-	m_rom_view[0](0x2000, 0x3fff).bankr(m_bankr[1]).bankw(m_bankw[1]);
-	m_rom_view[0](0x4000, 0x5fff).bankr(m_bankr[2]).bankw(m_bankw[2]);
-	m_rom_view[0](0x6000, 0x6fff).bankr(m_bankr[3]).bankw(m_bankw[3]);
-	m_rom_view[0](0x8000, 0xbfff).bankr(m_bankr[4]).bankw(m_bankw[4]);
-	m_rom_view[0](0xc000, 0xffff).bankr(m_bankr[5]).bankw(m_bankw[5]);
+	// the cartridge slot gets the whole space, with the monitor ROM and the internal RAM, and
+	// the card maps itself there (see bus/m5).
+	// TODO: old implementation mentioned that Sord M5 did not start without a cart inserted,
+	// but here we are defaulting to monitor when turned on: how did the system work exactly?
+	map(0x0000, 0xffff).view(m_cart_view);
+	m_cart_view[0](0x0000, 0x1fff).rom().region("monitor", 0);
+	m_cart_view[0](0x7000, 0x7fff).ram().share("ram"); // internal RAM
 
-	// 64KBI memory module
-	m_rom_view[1](0x0000, 0xffff).rw(FUNC(m5_state::cart_window_r), FUNC(m5_state::cart_window_w));
-	m_rom_view[1](0x0000, 0x1fff).rom().region("monitor", 0x0000).unmapw(); // monitor rom
-	m_rom_view[1](0x7000, 0x7fff).ram().share("ram");
-
-	// for RAM only mode
-	m_rom_view[2](0x0000, 0xffff).rw(FUNC(m5_state::cart_window_r), FUNC(m5_state::cart_window_w));
-	m_rom_view[2](0x7000, 0x7fff).ram().share("ram");
+	m_cart_slot->install(&m_cart_view[0]);
 }
 
 
@@ -742,7 +329,7 @@ void m5_state::m5_io(address_map &map)
 	map(0x00, 0x03).mirror(0x0c).rw(m_ctc, FUNC(z80ctc_device::read), FUNC(z80ctc_device::write));
 	map(0x10, 0x11).mirror(0x0e).rw("tms9928a", FUNC(tms9928a_device::read), FUNC(tms9928a_device::write));
 	map(0x20, 0x20).mirror(0x0f).w("sgc", FUNC(sn76489a_device::write));
-	map(0x30, 0x30).mirror(0x08).portr("Y0").w(FUNC(m5_state::mem64KBF_w)); // 64KBF paging
+	map(0x30, 0x30).mirror(0x08).portr("Y0");
 	map(0x31, 0x31).mirror(0x08).portr("Y1");
 	map(0x32, 0x32).mirror(0x08).portr("Y2");
 	map(0x33, 0x33).mirror(0x08).portr("Y3");
@@ -752,40 +339,9 @@ void m5_state::m5_io(address_map &map)
 	map(0x37, 0x37).mirror(0x08).portr("JOY");
 	map(0x40, 0x40).mirror(0x0f).w("cent_data_out", FUNC(output_latch_device::write));
 	map(0x50, 0x50).mirror(0x0f).rw(FUNC(m5_state::sts_r), FUNC(m5_state::com_w));
-//  map(0x60, 0x63) SIO
-	map(0x6c, 0x6c).rw(FUNC(m5_state::mem64KBI_r), FUNC(m5_state::mem64KBI_w)); //EM-64/64KBI paging
-	map(0x70, 0x73).rw(m_ppi, FUNC(i8255_device::read), FUNC(i8255_device::write)); //PIO
-	map(0x7f, 0x7f).w(FUNC(m5_state::mem64KRX_w)); //64KRD/64KRX paging
+	// 0x60-0x63 SI-5, 0x6c 64KBI paging, 0x70-0x73 PI-5, 0x7f 64KRX paging: installed by the cards (see bus/m5)
 	map(0xa8, 0xab).mirror(0x00).noprw(); //some ported MSX games write here
 }
-
-
-//-------------------------------------------------
-//  ADDRESS_MAP( fd5_mem )
-//-------------------------------------------------
-
-void m5_state::fd5_mem(address_map &map)
-{
-	map(0x0000, 0x3fff).rom();
-	map(0x4000, 0xffff).ram();
-}
-
-
-//-------------------------------------------------
-//  ADDRESS_MAP( fd5_io )
-//-------------------------------------------------
-
-void m5_state::fd5_io(address_map &map)
-{
-	map.global_mask(0xff);
-	map(0x00, 0x01).m(m_fdc, FUNC(upd765a_device::map));
-	map(0x10, 0x10).rw(FUNC(m5_state::fd5_data_r), FUNC(m5_state::fd5_data_w));
-	map(0x20, 0x20).w(FUNC(m5_state::fd5_com_w));
-	map(0x30, 0x30).r(FUNC(m5_state::fd5_com_r));
-	map(0x40, 0x40).w(FUNC(m5_state::fd5_ctrl_w));
-	map(0x50, 0x50).w(FUNC(m5_state::fd5_tc_w));
-}
-
 
 
 //**************************************************************************
@@ -880,246 +436,7 @@ static INPUT_PORTS_START( m5 )
 	PORT_START("RESET")
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Reset") PORT_CODE(KEYCODE_ESC) PORT_CHAR(UCHAR_MAMEKEY(ESC)) /* 1st line, 1st key from right! */
 
-	PORT_START("DIPS")
-	PORT_DIPNAME(0x01, 0x01, "KRX: BASIC[on]/MSX[off]") //switching between BASIC and MSX ROMs which share same address area
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ))
-	PORT_DIPSETTING(   0x01, DEF_STR( On ))
-	PORT_DIPNAME(0x02, 0x00, "KBI: AUTOSTART")  //pages out cart and starts loading from tape
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ))
-	PORT_DIPSETTING(   0x02, DEF_STR( On ))
-	PORT_DIPNAME(0x04, 0x00, "KBI: 32kb only") //compatible with em-5
-	PORT_DIPSETTING(   0x00, DEF_STR( Off ))
-	PORT_DIPSETTING(   0x04, DEF_STR( On ))
 INPUT_PORTS_END
-
-//-------------------------------------------------
-//  I8255 Interface
-//-------------------------------------------------
-
-// 0x70
-u8 m5_state::ppi_pa_r()
-{
-	return m_fd5_data;
-}
-
-void m5_state::ppi_pa_w(u8 data)
-{
-	m_fd5_data = data;
-}
-
-// 0x71
-void m5_state::ppi_pb_w(u8 data)
-{
-	/*
-
-	    bit     description
-
-	    0   AD0 \
-	    1   AD1  > only zeroes will work here, as the FD5 expects
-	    2   AD2 /
-	    3   PIO/Peripherial SWITCH 1 = DEFAULT, 0 = INTELIGENT Interface
-	    4
-	    5
-	    6   !NMI
-	    7   !RTY
-
-	*/
-
-	if (!BIT(data, 6))
-	{
-		LOGMASKED(FD5_DEBUG, "%04X: Out (71h), %02X. Resetting FD5 CPU\n", m_maincpu->pc() - 2, data);
-	}
-
-	m_fd5cpu->set_input_line(INPUT_LINE_NMI, !BIT(data,6));
-
-}
-
-// 0x72
-u8 m5_state::ppi_pc_r()
-{
-	/*
-
-	    bit     description
-
-	    0       CMD/STATUS
-	    1       DTO
-	    2       !RFD
-	    3       ?
-	    4       STB
-	    5       IBF
-	    6       !ACK
-	    7       !OBF
-
-	*/
-
-	u8 out =
-		/* FD5 bit 1-> M5 bit 0 */
-		/* FD5 bit 2-> M5 bit 1 */
-		/* FD5 bit 0-> M5 bit 2 */
-		(bitswap<3>(m_fd5_com, 0, 2, 1) << 0) |
-		/* FD5 bit 3-> M5 bit 4 */
-		(BIT(m_fd5_com, 3) << 4) |
-		/* FD5 bit 4-> M5 bit 6 */
-		(BIT(m_fd5_com, 4) << 6);
-	return out;
-}
-
-
-//**************************************************************************
-//  FD-5
-//**************************************************************************
-
-//-------------------------------------------------
-//  fd5_data_r - 0x10
-//-------------------------------------------------
-
-u8 m5_state::fd5_data_r()
-{
-	if (!machine().side_effects_disabled())
-	{
-		m_ppi->pc6_w(0); //ACK
-		m_ppi->pc6_w(1);
-	}
-	return m_fd5_data;
-}
-
-
-//-------------------------------------------------
-//  fd5_data_w - 0x10
-//-------------------------------------------------
-
-void m5_state::fd5_data_w(u8 data)
-{
-	m_fd5_data = data;
-	m_ppi->pc4_w(0); //STB
-	m_ppi->pc4_w(1);
-
-}
-
-
-//-------------------------------------------------
-//  fd5_com_r - 0x30
-//-------------------------------------------------
-
-u8 m5_state::fd5_com_r()
-{
-	/*
-
-	    bit     description
-
-	    0       DEVICE NUMBER, needs to be 0 and this is only if PB0-PB3=0
-	    1       /RTY Sequence reset, needs to be 1
-	    2       IBF
-	    3       !OBF
-	    4
-	    5
-	    6
-	    7
-
-	*/
-
-	uint8_t pc = m_ppi->read(2);     // Read Port C (index 2)
-	uint8_t obf = BIT(pc, 7);
-	uint8_t ibf = BIT(pc, 5);
-	uint8_t pb = m_ppi->pb_r();
-	uint8_t DEV = BIT(pb, 0) | BIT(pb, 1) | BIT(pb, 2) | BIT(pb, 3);
-	uint8_t RTY = BIT(pb, 7) << 1;
-
-	uint8_t out = obf << 3 | ibf << 2 | RTY | DEV; // device number 0 and RTY is harcoded here
-	//LOG("IN A,(30) -> %02X\n", out);
-	return out;
-}
-
-
-//-------------------------------------------------
-//  fd5_com_w - 0x20
-//-------------------------------------------------
-
-void m5_state::fd5_com_w(u8 data)
-{
-	/*
-
-	    bit     description
-
-	    0       PPI PC2/RFD
-	    1       PPI PC0/CMD
-	    2       PPI PC1/DTO
-	    3       PPI PC4/STB
-	    4       PPI PC5/ACK
-	    5
-	    6
-	    7
-
-	*/
-	//LOG("%04x: Out (20h),%02x\n", m_fd5cpu->pc() - 2, data);
-
-	m_fd5_com = data;
-}
-
-
-//-------------------------------------------------
-//  fd5_ctrl_w - 0x40
-//-------------------------------------------------
-
-void m5_state::fd5_ctrl_w(u8 data)
-{
-	//data aren't used at all. Writing to this port just prolongs time when motor is running
-
-	bool state = m_floppy0->mon_r();
-
-	//spin up motor only if it isn't spinning already
-	if (state) {
-		LOGMASKED(FD5_DEBUG, "FD5 Motor ON\n");
-		m_floppy0->mon_w(0); //motor on
-	}
-	//add more time before switching off
-	m_motor_timer->adjust(attotime::from_seconds(FDC_MOTOR_TIMEOUT));
-}
-
-
-
-TIMER_CALLBACK_MEMBER(m5_state::FDC_MOTOR_TIMEOUT_cb)
-{
-	LOGMASKED(FD5_DEBUG, "FD5 Motor OFF\n");
-	m_floppy0->mon_w(1); //timeout -> turn motor off
-}
-
-
-//-------------------------------------------------
-//  fd5_com_w - 0x50
-//-------------------------------------------------
-
-void m5_state::fd5_tc_w(u8 data)
-{
-	LOGMASKED(FD5_DEBUG, "TC Pulse\n");
-	m_fdc->tc_w(true);
-	m_fdc->tc_w(false);
-}
-
-
-//-------------------------------------------------
-//  upd765_interface fdc_intf
-//-------------------------------------------------
-
-void m5_state::floppy_formats(format_registration &fr)
-{
-	fr.add_mfm_containers();
-	//fr.add(FLOPPY_M5_FORMAT);
-	fr.add(FLOPPY_FD5_FORMAT);
-}
-
-static void fd5_floppies(device_slot_interface &device)
-{
-	//device.option_add("525dd", FLOPPY_525_DD);
-	//device.option_add("3dsdd", FLOPPY_3_DSDD);
-	device.option_add("3ssdd", FLOPPY_3_SSDD);
-}
-
-static void m5_cart(device_slot_interface &device)
-{
-	device.option_add_internal("std",  M5_ROM_STD);
-	device.option_add_internal("ram",  M5_ROM_RAM);
-}
 
 //-------------------------------------------------
 //  z80_daisy_config m5_daisy_chain
@@ -1223,7 +540,7 @@ void brno_state::mmu_w(offs_t offset, u8 data)
 void brno_state::romsel_w(u8 data) //out 6b
 {
 	// 0= ROM1 + 64kb RAM, &80=ROM2+48k RAM, &81=ROM2+4k RAM
-	if (m_romcart != nullptr)
+	if (cart_rom_present())
 		return;
 	if (BIT(data, 7))
 		m_rom12_view.select(1);
@@ -1240,7 +557,7 @@ void brno_state::ramen_w(u8 data) //out 6c
 	LOGMASKED(BRNO_DEBUG, "RAMEN change: out (&6c),%x\n",data);
 }
 
-u8 brno_state::cartrom_r(offs_t offset) { return m_romcart ? m_romcart->read_rom(offset) : 0xff; }
+u8 brno_state::cartrom_r(offs_t offset) { return m_cart->read_rom(offset); }
 
 //-------------------------------------------------
 //  FD port 7c - Floppy select
@@ -1305,243 +622,12 @@ static void brno_floppies(device_slot_interface &device)
 //-------------------------------------------------
 void m5_state::machine_start()
 {
+	m_cart_view.select(0);
+	m_cart->install(&m_cart_view[0]);
+
 	// register for state saving
-	save_item(NAME(m_fd5_data));
-	save_item(NAME(m_fd5_com));
 	save_item(NAME(m_centronics_busy));
-	m_motor_timer = timer_alloc(FUNC(m5_state::FDC_MOTOR_TIMEOUT_cb), this); //SED9420 trigger-in emulate
 }
-
-void m5_state::machine_reset()
-{
-	address_space &program = m_maincpu->space(AS_PROGRAM);
-	uint32_t romcart_rom_size = 0;
-	uint32_t romcart_ram_size = 0;
-	//uint32_t ramcart_ram_size = 0;
-	uint8_t* romcart_ram_base = nullptr;
-	uint8_t* romcart_rom_base = nullptr;
-	uint8_t* ramcart_ram_base = nullptr;
-	uint8_t* ramcart_rom_base = nullptr;
-
-	m_ignore_writes = std::make_unique<u8[]>(0x2000);
-	std::memset(m_ignore_writes.get(), 0xff, 0x2000);
-	u8 entry = 1;
-
-	//is ram/rom cart plugged in?
-	if (m_cart1->exists())
-	{
-		if (m_cart1->get_type() > 0)
-			m_ramcart = m_cart1;
-		else
-			m_romcart = m_cart1;
-	}
-
-	if (m_cart2->exists())
-	{
-		if (m_cart2->get_type() > 0)
-			m_ramcart = m_cart2;
-		else
-			m_romcart = m_cart2;
-	}
-
-	// no cart inserted - there is nothing to do - Sord m5 won't power up
-	// but some owners bypassed this by shorting some lines on the motherboard and Sord power up and starts cassette loading
-	if (m_ramcart == nullptr && m_romcart == nullptr)
-	{
-		//TODO: implement switch to enable this hack
-		bool hack = false;
-		if (hack)
-		{
-			program.install_rom(0x0000, 0x1fff, memregion("monitor")->base());
-			program.unmap_write(0x0000, 0x1fff);
-			program.unmap_readwrite(0x2000, 0x6fff);
-			program.unmap_readwrite(0x8000, 0xffff);
-			return;
-		}
-		else
-			fatalerror("No cartridge inserted. M5 cannot run.");
-	}
-
-	if (m_romcart)
-	{
-		romcart_rom_size = m_romcart->get_rom_size();
-		romcart_rom_base = m_romcart->get_rom_base();
-	}
-
-	//cart is ram module
-	if (m_ramcart)
-	{
-		m_ram_type=m_ramcart->get_type();
-		//ramcart_ram_size = m_ramcart->get_ram_size();
-		ramcart_ram_base = m_ramcart->get_ram_base();
-		ramcart_rom_base = m_ramcart->get_rom_base();
-
-		switch (m_ram_type)
-		{
-			case EM_5:
-			{
-				program.install_rom(0x0000, 0x1fff, memregion("monitor")->base());
-				program.unmap_write(0x0000, 0x1fff);
-				program.install_ram(0x8000, 0xffff, ramcart_ram_base);
-				if (m_romcart)
-				{
-					program.install_read_handler(0x2000, 0x2000 + romcart_rom_size - 1, read8sm_delegate(*m_romcart, FUNC(m5_cart_slot_device::read_rom)));
-					program.unmap_write(0x2000, 0x2000 + romcart_rom_size - 1);
-				}
-				else
-					program.unmap_readwrite(0x2000, 0x6fff);
-				break;
-			}
-			case MEM64KBI:
-			{
-				m_rom_view.select(1);
-
-				bool autostart = BIT(m_DIPS->read(), 1);
-				bool ram32k_only = BIT(m_DIPS->read(), 2);
-
-				if (m_romcart && !autostart)
-				{
-					m_rom_view[1].install_read_bank(0x2000, 0x2000 + romcart_rom_size - 1, m_bankr[1]);
-					m_rom_view[1].unmap_write(0x2000, 0x2000 + romcart_rom_size - 1);
-					m_bankr[1]->configure_entry(1, romcart_rom_base + 0x0000);
-					m_bankr[1]->set_entry(1);
-				}
-
-				if (ram32k_only)
-					m_rom_view[1].unmap_readwrite(0x2000 + romcart_rom_size, 0x6fff);
-
-				break;
-			}
-			case MEM64KBF:
-			{
-				if (m_romcart)
-				{
-					//replace 64Kbf Basic-F with rom cart, works only with mode 6
-					for (int i = 1; i < 4; i++)
-						m_bankr[i]->configure_entry(2, romcart_rom_base + (i - 1) * 0x2000);
-				}
-				// ram entries
-				for (int i = 0; i < 5; i++)
-				{
-					m_bankr[i]->configure_entry(0, ramcart_ram_base + i * 0x2000);
-					m_bankw[i]->configure_entry(0, ramcart_ram_base + i * 0x2000);
-				}
-				m_bankr[5]->configure_entry(0, ramcart_ram_base + 0xc000);
-				m_bankw[5]->configure_entry(0, ramcart_ram_base + 0xc000);
-
-				// rom entries
-				// FIXME: m_ignore_writes is unacceptably gross - use a view to unmap writes when ROM is selectted
-				m_bankr[0]->configure_entry(1, memregion("monitor")->base());
-				m_bankw[0]->configure_entry(1, m_ignore_writes.get());
-				m_bankr[1]->configure_entry(1, ramcart_rom_base);
-				m_bankw[1]->configure_entry(1, m_ignore_writes.get());
-				m_bankr[2]->configure_entry(1, ramcart_rom_base + 0x2000);
-				m_bankw[2]->configure_entry(1, m_ignore_writes.get());
-				m_bankr[3]->configure_entry(1, ramcart_rom_base + 0x4000);
-				m_bankw[3]->configure_entry(1, m_ignore_writes.get());
-
-				m_rom_view.select(0);
-
-				for (int i = 0; i < 4; i++)
-				{
-					m_bankr[i]->set_entry(1);
-					m_bankw[i]->set_entry(1);
-				}
-				m_bankr[4]->set_entry(0);
-				m_bankw[4]->set_entry(0);
-				m_bankr[5]->set_entry(0);
-				m_bankw[5]->set_entry(0);
-
-				break;
-			}
-			case MEM64KRX:
-			{
-				// ram entries
-				for (int i = 0; i < 5; i++)
-				{
-					m_bankr[i]->configure_entry(0, ramcart_ram_base + i * 0x2000);
-					m_bankw[i]->configure_entry(0, ramcart_ram_base + i * 0x2000);
-				}
-				m_bankr[5]->configure_entry(0, ramcart_ram_base + 0xc000);
-				m_bankw[5]->configure_entry(0, ramcart_ram_base + 0xc000);
-
-				// rom entries
-				m_bankr[0]->configure_entry(1, memregion("monitor")->base());
-				m_bankw[0]->configure_entry(1, m_ignore_writes.get());
-				for (int i = 1; i < 5; i++)
-				{
-					m_bankr[i]->configure_entry(1, ramcart_rom_base + (i - 1) * 0x2000);
-					m_bankw[i]->configure_entry(1, m_ignore_writes.get());
-				}
-				m_bankr[5]->configure_entry(1, ramcart_rom_base + 0xa000);
-				m_bankw[5]->configure_entry(1, m_ignore_writes.get());
-
-				// MSX ROM
-				m_bankr[4]->configure_entry(2, ramcart_rom_base + 0xe000);
-				m_bankr[5]->configure_entry(2, ramcart_rom_base + 0x12000);
-
-				//select BASICs or MSX
-				if (BIT(m_DIPS->read(), 0))
-				{
-					//BASIC-G and BASIC-F
-					entry = 1;
-				}
-				else
-				{
-					//MSX
-					entry = 2;
-				}
-
-				m_rom_view.select(0);
-
-				// it seem no matter RAM/ROM selected writes always go to ram
-				m_bankr[0]->set_entry(1);
-				m_bankw[0]->set_entry(0);
-				m_bankr[1]->set_entry(1);
-				m_bankw[1]->set_entry(0);
-				m_bankr[2]->set_entry(1);
-				m_bankw[2]->set_entry(0);
-				m_bankr[3]->set_entry(0);
-				m_bankw[3]->set_entry(0);
-				m_bankr[4]->set_entry(entry);
-				m_bankw[4]->set_entry(0);
-				m_bankr[5]->set_entry(entry);
-				m_bankw[5]->set_entry(0);
-				break;
-			}
-			default:
-				program.unmap_readwrite(0x8000, 0xffff);
-		}
-	}
-	else
-		//ram cart wasn't found so if rom cart present install it
-			if (m_romcart)
-			{
-				//BASIC-G and BASIC-F carts may have builtin ram so map it here;
-				romcart_ram_base = m_romcart->get_ram_base();
-				romcart_ram_size = m_romcart->get_ram_size();
-
-				if (romcart_ram_base)
-				{
-					if (romcart_ram_size > 0)
-					{
-						uint32_t map_start = 0x8000;
-						uint32_t map_end = 0x8000 + romcart_ram_size - 1;
-						if (map_end > 0xffff) map_end = 0xffff;
-						program.install_ram(map_start, map_end, romcart_ram_base);
-					}
-					else program.unmap_readwrite(0x8000, 0xffff);
-				}
-				else program.unmap_readwrite(0x8000, 0xffff);
-
-				program.install_rom(0x0000, 0x1fff, memregion("monitor")->base());
-				program.unmap_write(0x0000, 0x1fff);
-				program.install_read_handler(0x2000, 0x6fff, read8sm_delegate(*m_romcart, FUNC(m5_cart_slot_device::read_rom)));
-				program.unmap_write(0x2000, 0x6fff);
-			}
-	m_ram_mode = 0;
-}
-
 
 
 void brno_state::machine_start()
@@ -1555,23 +641,7 @@ void brno_state::machine_start()
 void brno_state::machine_reset()
 {
 
-	//is ram/rom cart plugged in?
-	if (m_cart1->exists())
-	{
-		if (m_cart1->get_type() > 0)
-			m_ramcart=m_cart1;
-		else
-			m_romcart=m_cart1;
-	}
-	if (m_cart2->exists())
-	{
-		if (m_cart2->get_type() > 0)
-			m_ramcart=m_cart2;
-		else
-			m_romcart=m_cart2;
-	}
-
-	if (m_romcart) m_rom12_view.select(2); //use cartridge
+	if (cart_rom_present()) m_rom12_view.select(2); //use cartridge
 	else m_rom12_view.select(0); //ROM1 as default
 
 	m_rom_view.select(0); // enable ROMS + internal RAM
@@ -1599,10 +669,6 @@ void m5_state::m5(machine_config &config)
 	m_maincpu->set_addrmap(AS_IO, &m5_state::m5_io);
 	m_maincpu->set_daisy_config(m5_daisy_chain);
 
-	Z80(config, m_fd5cpu, 16_MHz_XTAL / 4);
-	m_fd5cpu->set_addrmap(AS_PROGRAM, &m5_state::fd5_mem);
-	m_fd5cpu->set_addrmap(AS_IO, &m5_state::fd5_io);
-
 	// sound hardware
 	SPEAKER(config, "mono").front_center();
 	SN76489A(config, "sgc", 10.738635_MHz_XTAL / 3).add_route(ALL_OUTPUTS, "mono", 1.00);
@@ -1622,26 +688,17 @@ void m5_state::m5(machine_config &config)
 
 	CASSETTE(config, m_cassette);
 	m_cassette->set_formats(sordm5_cassette_formats);
-	m_cassette->set_default_state(CASSETTE_PLAY);
+	m_cassette->set_default_state(CASSETTE_STOPPED);
 	m_cassette->add_route(ALL_OUTPUTS, "mono", 0.05);
 	m_cassette->set_interface("m5_cass");
 
-	I8255(config, m_ppi);
-	m_ppi->in_pa_callback().set(FUNC(m5_state::ppi_pa_r));
-	m_ppi->out_pa_callback().set(FUNC(m5_state::ppi_pa_w));
-	m_ppi->out_pb_callback().set(FUNC(m5_state::ppi_pb_w));
-	m_ppi->in_pc_callback().set(FUNC(m5_state::ppi_pc_r));
-
-
-	UPD765A(config, m_fdc, 16_MHz_XTAL / 4, true, true); // clocked by SED9420C
-	m_fdc->intrq_wr_callback().set_inputline(m_fd5cpu, INPUT_LINE_IRQ0); //.invert();
-
-	//FLOPPY_CONNECTOR(config, "upd765:0", m5_floppies, "525dd", m5_state::floppy_formats);
-	FLOPPY_CONNECTOR(config, "upd765:0", fd5_floppies, "3ssdd", m5_state::floppy_formats).enable_sound(true);
-
 	// cartridge
-	M5_CART_SLOT(config, m_cart1, m5_cart, nullptr);
-	M5_CART_SLOT(config, m_cart2, m5_cart, nullptr);
+	//M5_CART_SLOT(config, m_cart, m5_cart_cards, nullptr);
+	m5_cart_slot_device &cart(M5_CART_SLOT(config, m_cart, m5_cart_cards, nullptr));
+	m_cart->set_io_space(m_maincpu, AS_IO);
+	m_cart->set_monitor("monitor");
+	m_cart->set_must_be_loaded(true);
+	m_cart_slot = &cart;   // plain pointer member, set at configuration time
 
 	// software lists
 	SOFTWARE_LIST(config, "cart_list").set_original("m5_cart");
@@ -1699,10 +756,8 @@ void brno_state::brno(machine_config &config)
 	m_maincpu->set_addrmap(AS_IO, &brno_state::brno_io);
 
 
-	//remove devices used for fd5 floppy
-	config.device_remove("z80fd5");
-	config.device_remove("ppi");
-	config.device_remove("upd765");
+	// the BRNO mod maps the cartridge ROM itself: the slot gets no view entry and no I/O space
+	M5_CART_SLOT(config.replace(), m_cart, m5_cart_cards, nullptr);
 
 	// video hardware
 	tms9929a_device &vdp(TMS9929A(config, "tms9928a", 10.738635_MHz_XTAL));
@@ -1748,9 +803,6 @@ void brno_state::brno(machine_config &config)
 ROM_START( m5 )
 	ROM_REGION( 0x2000, "monitor", ROMREGION_ERASEFF )
 	ROM_LOAD( "sordjap.ic21", 0x0000, 0x2000, CRC(92cf9353) SHA1(b0a4b3658fde68cb1f344dfb095bac16a78e9b3e) )
-
-	ROM_REGION( 0x4000, "z80fd5", 0 )
-	ROM_LOAD( "sordfd5.rom", 0x0000, 0x4000, CRC(7263bbc5) SHA1(b729500d3d2b2e807d384d44b76ea5ad23996f4a))
 ROM_END
 
 
@@ -1761,23 +813,6 @@ ROM_END
 ROM_START( m5p )
 	ROM_REGION( 0x2000, "monitor", ROMREGION_ERASEFF )
 	ROM_LOAD( "sordint.ic21", 0x0000, 0x2000, CRC(78848d39) SHA1(ac042c4ae8272ad6abe09ae83492ef9a0026d0b2) )
-
-	ROM_REGION( 0x4000, "z80fd5", 0 )
-	ROM_LOAD( "sordfd5.rom", 0x0000, 0x4000, CRC(7263bbc5) SHA1(b729500d3d2b2e807d384d44b76ea5ad23996f4a))
-	//rom patch which fixes case where IRQ fireups sooner than polling rutine expects. don't know real reason why timings is so different
-	//ROM_FILL(0x2038, 3, 0) short but not safe fix
-
-	// RST 18 rutine
-	ROM_FILL(0x18, 1, 0xf3)     //di added this to avoid premature IRQ
-	ROM_FILL(0x19, 1, 0xed)     // ld de,($c3df)
-	ROM_FILL(0x1a, 1, 0x5b)
-	ROM_FILL(0x1b, 1, 0xdf)
-	ROM_FILL(0x1c, 1, 0xc3)
-	ROM_FILL(0x1d, 1, 0xc9)     //ret
-	//patch to jump to rst 18
-	ROM_FILL(0x1fef, 1, 0xdf)   // replace ld de,($c3df) by rst 18h where above subrutine is located
-	ROM_FILL(0x1ff0, 3, 0)      // replace rest of ld instruction by nops
-
 ROM_END
 
 //-------------------------------------------------
