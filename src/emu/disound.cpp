@@ -114,6 +114,9 @@ template<typename S> void emu::detail::output_buffer_flat<S>::register_save_stat
 	save.save_item(&device, id1, id2, 0, NAME(m_write_position));
 	save.save_item(&device, id1, id2, 0, NAME(m_sync_position));
 	save.save_item(&device, id1, id2, 0, NAME(m_history));
+
+	if(m_channels)
+		save.register_presave(save_prepost_delegate(FUNC(output_buffer_flat<S>::presave), this));
 }
 
 template<typename S> void emu::detail::output_buffer_flat<S>::set_buffer_size(u32 buffer_size)
@@ -128,21 +131,34 @@ template<typename S> void emu::detail::output_buffer_flat<S>::prepare_space(u32 
 		return;
 
 	// Check if potential overflow, bring data back up front if needed
-	u32 buffer_size = m_buffer[0].size();
-	if(m_write_position + samples > buffer_size) {
-		u32 source_start = m_sync_position - m_history;
-		u32 source_end = m_write_position;
-		for(u32 channel = 0; channel != m_channels; channel++)
-			std::copy(m_buffer[channel].begin() + source_start, m_buffer[channel].begin() + source_end, m_buffer[channel].begin());
-		m_write_position -= source_start;
-		m_sync_position = m_history;
-	}
+	if(m_write_position + samples > m_buffer[0].size())
+		compact();
 
 	// Clear the destination range
 	u32 fill_start = m_write_position;
 	u32 fill_end = m_write_position + samples;
 	for(u32 channel = 0; channel != m_channels; channel++)
 		std::fill(m_buffer[channel].begin() + fill_start, m_buffer[channel].begin() + fill_end, 0.0);
+}
+
+template<typename S> void emu::detail::output_buffer_flat<S>::compact()
+{
+	u32 source_start = m_sync_position - m_history;
+	u32 source_end = m_write_position;
+	if(!source_start)
+		return;
+	for(u32 channel = 0; channel != m_channels; channel++)
+		std::copy(m_buffer[channel].begin() + source_start, m_buffer[channel].begin() + source_end, m_buffer[channel].begin());
+	m_write_position -= source_start;
+	m_sync_position = m_history;
+}
+
+template<typename S> void emu::detail::output_buffer_flat<S>::presave()
+{
+	// Bring the live samples up front and clear the stale ones after them
+	compact();
+	for(u32 channel = 0; channel != m_channels; channel++)
+		std::fill(m_buffer[channel].begin() + m_write_position, m_buffer[channel].end(), 0.0);
 }
 
 template<typename S> void emu::detail::output_buffer_flat<S>::commit(u32 samples)
