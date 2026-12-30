@@ -63,6 +63,9 @@ one of the edge connectors.
 Timings in the Z180-based and H8-based games consistently fail to meet 1-Wire specifications. In the case of the H8-based games,
 this likely has to do with CPU clocks and emulated cycle timings being both too fast. There may also be wait states programmed
 by the otherwise seemingly unnecessary internal ROMs.
+For the Z180-based games, a test ROM on a trsocean121s PCB runs 1.43 times (10/7) slower than here. It's because of DRAM refresh,
+which isn't emulated by the CPU core: it takes 3 cycles every 10 after reset, and the games never disable it. The length of a frame
+in CPU clocks is the same as here.
 
 ************************************************************************************************************/
 
@@ -99,9 +102,9 @@ public:
 		, m_leds(*this, "led%u", 0U)
 		, m_maincpu(*this, "maincpu")
 		, m_oki(*this, "oki")
-		, m_sound(*this, "ss9x04")
 		, m_ss9601(*this, "ss9601")
 		, m_screen(*this, "screen")
+		, m_sound(*this, "ss9x04")
 		, m_ticket(*this, "ticket")
 		, m_eeprom(*this, "eeprom")
 		, m_keyb(*this, "KEYB_%u", 0U)
@@ -112,7 +115,6 @@ public:
 	void xiaoao(machine_config &config) ATTR_COLD;
 	void saklove(machine_config &config) ATTR_COLD;
 	void mtrain(machine_config &config) ATTR_COLD;
-	void strain(machine_config &config) ATTR_COLD;
 	void tbonusal(machine_config &config) ATTR_COLD;
 	void humlan(machine_config &config) ATTR_COLD;
 	void skillgam(machine_config &config) ATTR_COLD;
@@ -125,13 +127,18 @@ public:
 	void jgaoshou(machine_config &config) ATTR_COLD;
 	void trea2000(machine_config &config) ATTR_COLD;
 
-	void init_strain() ATTR_COLD;
-
 protected:
 	virtual void machine_start() override ATTR_COLD;
 
+	void ss9602_tilesize_w(uint8_t data);
+
 	optional_device<ticket_dispenser_device> m_hopper;
 	output_finder<9> m_leds;
+
+	required_device<cpu_device> m_maincpu;
+	optional_device<okim6295_device> m_oki;
+	required_device<ss9601_device> m_ss9601;
+	required_device<screen_device> m_screen;
 
 private:
 	void dsw_mask_w(uint8_t data);
@@ -158,7 +165,6 @@ private:
 	void mtrain_output2_w(uint8_t data);
 	void mtrain_output3_w(uint8_t data);
 	void ss9602_scrollctrl_w(uint8_t data);
-	void ss9602_tilesize_w(uint8_t data);
 	void saklove_output0_w(uint8_t data);
 	void saklove_output1_w(uint8_t data);
 	void saklove_output2_w(uint8_t data);
@@ -178,7 +184,6 @@ private:
 	void mtrain_io(address_map &map) ATTR_COLD;
 	void mtrain_base_map(address_map &map) ATTR_COLD;
 	void mtrain_map(address_map &map) ATTR_COLD;
-	void strain_map(address_map &map) ATTR_COLD;
 	void tbonusal_map(address_map &map) ATTR_COLD;
 	void ramdac_map(address_map &map) ATTR_COLD;
 	void saklove_io(address_map &map) ATTR_COLD;
@@ -190,15 +195,27 @@ private:
 	uint8_t m_bishjan_sound;
 	uint8_t m_bishjan_input;
 
-	required_device<cpu_device> m_maincpu;
-	optional_device<okim6295_device> m_oki;
 	optional_device<ss9904_device> m_sound;
-	required_device<ss9601_device> m_ss9601;
-	required_device<screen_device> m_screen;
 	optional_device<ticket_dispenser_device> m_ticket;
 	required_device<ds2430a_device> m_eeprom;
 	optional_ioport_array<5> m_keyb;
 	optional_ioport_array<4> m_dsw;
+};
+
+class strain_state : public subsino2_state
+{
+public:
+	using subsino2_state::subsino2_state;
+
+	void strain(machine_config &config) ATTR_COLD;
+
+	void init_strain() ATTR_COLD;
+
+protected:
+	virtual void machine_reset() override ATTR_COLD;
+
+private:
+	void strain_map(address_map &map) ATTR_COLD;
 };
 
 class subsino2_meter_state : public subsino2_state
@@ -536,14 +553,11 @@ void subsino2_state::ss9602_scrollctrl_w(uint8_t data)
 
 void subsino2_state::ss9602_tilesize_w(uint8_t data)
 {
-	// boards with an SS9602: bit 0 = 8x32 tiles in layer 0
-	if (data & 0xfe)
-	{
+	// boards with an SS9602: 8x32 tiles in layer 0 (bit 0) and layer 1 (bit 1)
+	if (data & 0xfc)
 		logerror("%s: warning, unknown tilesize = %02x\n", machine().describe_context(), data);
-		popmessage("UNKNOWN TILESIZE %02X", data);
-	}
 
-	m_ss9601->tile_size_w(BIT(data, 0) ? 0x40 : 0x00);
+	m_ss9601->tile_size_w((BIT(data, 0) ? 0x40 : 0x00) | (BIT(data, 1) ? 0x04 : 0x00));
 }
 
 void subsino2_state::mtrain_base_map(address_map &map)
@@ -551,7 +565,7 @@ void subsino2_state::mtrain_base_map(address_map &map)
 	map(0x06000, 0x0d7ff).ram();
 	map(0x0d800, 0x0dfff).ram().share("nvram");   // battery
 
-	map(0x0e000, 0x0efff).w(m_ss9601, FUNC(ss9601_device::vram_banked_w));
+	map(0x0e000, 0x0efff).rw(m_ss9601, FUNC(ss9601_device::vram_banked_r), FUNC(ss9601_device::vram_banked_w));
 
 	map(0x0f100, 0x0f13f).w(m_ss9601, FUNC(ss9601_device::regs_w));
 
@@ -577,13 +591,13 @@ void subsino2_state::tbonusal_map(address_map &map)
 	map(0x0f166, 0x0f167).w("ymsnd", FUNC(ym3812_device::write));
 }
 
-void subsino2_state::strain_map(address_map &map) // until internal ROM is dumped
+void strain_state::strain_map(address_map &map) // until internal ROM is dumped
 {
 	map(0x06000, 0x0d7ff).rom().region("program", 0x8100);
 
 	map(0x0d800, 0x0dfff).ram().share("nvram");   // battery
 
-	map(0x0e000, 0x0efff).w(m_ss9601, FUNC(ss9601_device::vram_banked_w));
+	map(0x0e000, 0x0efff).rw(m_ss9601, FUNC(ss9601_device::vram_banked_r), FUNC(ss9601_device::vram_banked_w));
 
 	map(0x0f100, 0x0f13f).w(m_ss9601, FUNC(ss9601_device::regs_w));
 
@@ -593,7 +607,7 @@ void subsino2_state::strain_map(address_map &map) // until internal ROM is dumpe
 	map(0x0f161, 0x0f161).w("ramdac", FUNC(ramdac_device::pal_w));
 	map(0x0f162, 0x0f162).w("ramdac", FUNC(ramdac_device::mask_w));
 	map(0x0f164, 0x0f164).rw(m_oki, FUNC(okim6295_device::read), FUNC(okim6295_device::write));
-	map(0x0f168, 0x0f168).w(FUNC(subsino2_state::ss9602_tilesize_w));
+	map(0x0f168, 0x0f168).w(FUNC(strain_state::ss9602_tilesize_w));
 
 	map(0x10000, 0x180ff).rom().region("program", 0);
 }
@@ -2391,11 +2405,19 @@ void subsino2_state::mtrain(machine_config &config)
 	m_oki->add_route(ALL_OUTPUTS, "mono", 1.0);
 }
 
-void subsino2_state::strain(machine_config &config)
+void strain_state::machine_reset()
+{
+	subsino2_state::machine_reset();
+
+	// HACK: until the Z180 internal ROM is dumped. It should set up the layer 1 coordinate table, so disable it for now
+	m_ss9601->scroll_control_w(0x01);
+}
+
+void strain_state::strain(machine_config &config)
 {
 	mtrain(config);
 
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino2_state::strain_map);
+	m_maincpu->set_addrmap(AS_PROGRAM, &strain_state::strain_map);
 
 	// the title screen uses 240 lines, the rest of the game 224 (CRTC registers 0x08-0x0a)
 	m_screen->set_raw(XTAL(12'000'000), 774, 0, 512, 264, 0, 240);
@@ -3345,7 +3367,7 @@ ROM_END
 
 ***************************************************************************/
 
-void subsino2_state::init_strain()
+void strain_state::init_strain()
 {
 	subsino_decrypt(memregion("program")->base() + 0x8100, crsbingo_bitswaps, crsbingo_xors, 0x7f00);
 }
@@ -3932,7 +3954,7 @@ ROM_END
 GAME( 1997, mtrain,      0,        mtrain,   mtrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Magic Train (Ver. 1.4)",                             0 )  // inside the program ROM says 1997, but on screen shows 1996
 GAME( 1996, mtraina,     mtrain,   mtrain,   mtrain,   subsino2_state,       empty_init,    ROT0, "Subsino",                          "Magic Train (Ver. 1.31)",                            0 )
 
-GAME( 1996, strain,      0,        strain,   strain,   subsino2_state,       init_strain,   ROT0, "Subsino",                          "Super Train (Ver. 1.9)",                             MACHINE_NOT_WORKING )
+GAME( 1996, strain,      0,        strain,   strain,   strain_state,         init_strain,   ROT0, "Subsino",                          "Super Train (Ver. 1.9)",                             MACHINE_NOT_WORKING )
 
 GAME( 1995, tbonusal,    0,        tbonusal, tbonusal, subsino2_state,       empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure Bonus (American Alpha, Ver. 1.6)",          MACHINE_NOT_WORKING )
 

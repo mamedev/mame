@@ -5,7 +5,7 @@
     Subsino SS9601 / SG002 / SG001 tilemap chips
 
     Two 1024x512 tilemaps, 256 color 8x8 tiles, with line scroll and a table of
-    map coordinates for each 8x16 window of the map, used for the reels.
+    map coordinates for windows of 8x64 pixels (or less, down to 8x16), used for the reels.
 
     SS9601: QFP160 gate array, die label (M) NEC, 65650-302. Used by most of the games
     in subsino2.cpp.
@@ -17,31 +17,47 @@
     SG001: QFP160, used by the games in subsino_kr_h8.cpp. The registers in common
     have the same function (the games write the same values to most of them) and
     the VRAM layout is the same. These games also use tile banks, four sprites and
-    a blitter. It's unknown if SS9601 and SG002 have these features too: none of
-    their games uses them.
+    a blitter: it's unknown if SS9601 and SG002 have them too, none of their games
+    uses them.
 
     Each chip seems to use two external 32Kx8 SRAMs.
 
     None of this comes from a datasheet: everything is deduced from the behaviour
-    of the games.
+    of the games, apart from what was verified by running two test ROMs on a Treasure
+    Ocean (trsocean121s) PCB, which has an SS9601. These parts are marked with (V).
+
+    (V) On that PCB, SS9601 only responds to registers 00-3f: there are no mirrors in
+    the 0x300 bytes around them, and the blitter and sprite registers of SG001 have no
+    effect at any of the possible addresses. Either SS9601 doesn't have them, or they
+    aren't reachable there. The contents of the sprite map don't matter either. The
+    registers can't be read back (they return ff), VRAM can.
 
 
-    Registers. (S) = only used by the SG001 games:
+    Registers. (S) = only used by the SG001 games, (V) = verified on an SS9601:
 
     00-1b  CRTC. Windows are two 12-bit values: high nibbles (start in bits 4-7, end in bits 0-3), then the
            start and end low bytes:
            00-02 = horizontal display, 03-05 = horizontal sync, 08-0a = vertical display, 0b-0d = vertical sync
            (the order of the two sync values gives the polarity: Formosa has them swapped compared to the 15 kHz games)
            06-07 = horizontal total, as 0x400 - total (low byte, high byte), 0e-0f = vertical total, same format
-           10-1b = other windows, unknown
-    1c     (S) unknown
-    1f     layer disable. Bit 0 = layer 0, bit 1 = layer 1, others unknown (not sprites)
+           10-12, 13-15 = other windows, unknown. (V) no visible effect
+           16-18 = (V) visible part of each line
+           19-1b = (V) part of each line where the tiles are fetched? If it starts too late, there is no line scroll either
+    1c-1e  unknown, only 1c is used (S). (V) no visible effect
+    1f     layer disable. Bit 0 = layer 0, bit 1 = layer 1, (V) others have no visible effect (not sprites)
     20-22  layer 0 scroll: X low, Y low, Y high (bits 4-7) / X high (bits 0-3)
     23-25  layer 1 scroll
-    26     CRTC enable / reset? Always 08 or 0c in the SS9601 games, 88 in the SG001 games. Cool-Bi Cool-Bi writes 0, then
-           88 to both its chips, right after setting the totals
-    27     unknown. Always 0c in the SS9601 games, c0 (Formosa) or cc (Cool-Bi Cool-Bi) in the SG001 games
-    2d     scroll control, active low:
+    26     bit 3 = (V) display enable, the others are unknown. Always 08 or 0c in the SS9601 games, 88 in the SG001 games. Cool-Bi
+           Cool-Bi writes 0, then 88 to both its chips, right after setting the totals
+    27     always 0c in the SS9601 games, c0 (Formosa) or cc (Cool-Bi Cool-Bi) in the SG001 games. (V) for all of the bits:
+           bit 0 = layer order, 0 = layer 1 on top, 1 = layer 0 on top (not on SG001?)
+           bit 1 = enable 6bpp tiles: when bit 15 of the tile code is set, bits 13-14 replace the top two bits of the pens
+           bit 2 = layer 0, Y in the coordinate table wraps around at half tilemap (256 lines)
+           bit 3 = layer 1, same
+           bits 4-5 = layer 0, coordinate table rows to use, see below
+           bits 6-7 = layer 1, same
+    28-2c  unknown, never used. (V) no visible effect
+    2d     (S) scroll control, active low:
            bit 0 = layer 1 coordinate table
            bit 1 = layer 0 coordinate table
            bit 2 = layer 1 line scroll, every line
@@ -50,14 +66,16 @@
            bit 5 = unknown, layer 1 line scroll every 32 lines?
            bit 6 = layer 0 line scroll, every 32 lines
            bit 7 = layer 0 line scroll, every 8 lines
-    2e     tile size, high nibble = layer 0, low nibble = layer 1. 0 = 8x8, 4 = 8x32, 7 = 64x32. Always 0 on SG001
+    2e     (S) tile size, high nibble = layer 0, low nibble = layer 1. 0 = 8x8, 4 = 8x32, 7 = 64x32. Always 0
     2f     latch with the low byte for 16-bit VRAM writes, or VRAM bank (bits 0-2) and byte select (bit 3)
-    30-31  unknown, always 0
-    32-34  interrupt line? Usually 0xfb, 0xff, 0x22, a window like the CRTC ones, but with the high nibbles last.
-           0x2fb is the start of the vertical sync on SS9601. Some games that don't use the interrupt write 0x20 to 34
-    35     interrupt acknowledge? 0x02 at start up, then 0 at every interrupt on the SS9601 games that use it
-    36-37  unknown
-    3b,3f  (S) unknown
+    30-31  unknown, always 0. (V) no visible effect
+    32-34  interrupt line, usually 0xfb, 0xff, 0x22: a window like the CRTC ones, but with the high nibbles last. 0x2fb is the
+           start of the vertical sync on SS9601. Some games that don't use the interrupt write 0x20 to 34.
+           (V) On trsocean121s it's connected to INT0. With fb ff 22 or 80 84 33 the line is always active (it might have the
+           opposite polarity), with fb ff 20 it never is
+    35     interrupt acknowledge? 0x02 at start up, then 0 at every interrupt on the SS9601 games that use it. (V) not enough to
+           release the line in the case above
+    36-3f  unknown, only 3b and 3f are used (S). (V) no visible effect
     42-4d  (S) position of the four sprites, same format as layer scroll
     4f     (S) bit 7 = sprite disable? Others unknown
     50-57  (S) tile banks
@@ -70,11 +88,25 @@
     dc     (S) bit 0 = blitter parameters set to use
     dd     (S) blitter trigger
 
-    The boards with an SS9803 (memory controller) have some functions in another area, with a register every
+    (V) Registers 2d and 2e have no effect on SS9601: scroll control and tile size come from outside, maybe from pins driven
+    by the I/O chips. The formats are the same.
+    The boards with an SS9803 (memory controller) have these functions in another area, with a register every
     0x20 bytes: 20 = second latch, 40 = scroll control, 60 = external RAMDAC, 80 = tile size, a0 = first latch, c0 and
     e0 = unknown, always 0x0a and 0x18 like 9a-9b in the SG001 games. Modern Cart, with two SG001s, doesn't have an SS9803.
-    It might only be a matter of address decoding, not a difference between the video chips.
-    The boards with an SS9602 have a different order (or the latch at 2f) and don't write c0 and e0.
+    The boards with an SS9602 have a different order (or the latch at 2f) and don't write c0 and e0. The HD647180 ones have
+    no known scroll control: (V) coordinate table and line scroll for every line are always enabled in both layers.
+
+    (V) When both the coordinate table and the line scroll are enabled, the position after the line scroll selects the entry of
+    the coordinate table.
+
+    (V) The coordinate table has an entry every 8x16 pixels, but only one row out of four is used, for windows of 8x64 pixels.
+    Bits 4-5 or 6-7 of register 27 enable the other rows (bit 4 of the line for the first, bit 5 for the second): when both are
+    set, windows are 8x16. It doesn't depend on the tile size.
+
+    (V) 8x32 tiles replace the lowest two bits of the tile code with the line of the tile. 64x32 tiles should be the same, with
+    the lowest five.
+
+    (V) Pen 0 is transparent in the layer on top. In 6bpp tiles, pens 40, 80 and c0 are transparent too. The layer below is opaque.
 
 
     CRTC and nearby registers, as set up by the games at boot. Only strain changes them later (09-0a = 0e fd at times):
@@ -106,7 +138,7 @@
     these sizes:
 
     0000-1fff  layer 1 map (128x64)
-    2000-2fff  layer 1 coordinate table (128x32): xxxxxxxy yyyyyyyy
+    2000-2fff  layer 1 coordinate table (128x32): xxxxxxxy yyyyyyyy. See above for the rows in use
     3000-31ff  layer 1 line scroll
     3800-3fff  sprite map (64x32), tile codes (S)
     4000-5fff  layer 0 map (128x64)
@@ -119,9 +151,9 @@
     latch. The HD647180 boards have a 4 KiB window instead, banked by register 2f.
 
 
-    Scroll control (2d) and tile size (2e) in the SS9601 games. The boards with an SS9602 only use the low nibble of the
-    scroll control, and bit 0 of the tile size for 8x32 tiles in layer 0. The driver converts them to the format used by
-    the others, but the scroll control values below are those written by the games:
+    Scroll control and tile size in the SS9601 games, in the format of registers 2d and 2e. The boards with an SS9602 only use the
+    low nibble of the scroll control, and two bits of the tile size for 8x32 tiles in layer 0 (bit 0) and layer 1 (bit 1) (V). The
+    driver converts them to the format used by the others, but the scroll control values below are those written by the games:
 
     mtrain:
 
@@ -177,10 +209,13 @@
 
     TODO:
     - decode the remaining registers.
-    - layer 1 is on top of layer 0 on SS9601 and SG002, below it on SG001. Pen 0xff is opaque on SS9601 (see the outlines in
-      saklove), transparent on SG001 (see the fish at the top of Formosa's screen). They might depend on a register (27?)
-      instead of the chip.
-    - verify if SS9601 and SG002 have the additional features of SG001. The two devices could be merged in that case.
+    - layer 1 is below layer 0 on SG001, even if its games clear bit 0 of register 27. Pen 0xff is transparent there (see the
+      fish at the top of Formosa's screen), while it's opaque on SS9601 (V). Verify if SG001 has bits 0 and 1 of register 27.
+    - bits 2-7 of register 27 are assumed to be the same on SG001. Only bits 6-7 are confirmed by a game: the reels in layer 1 of
+      Formosa (c0) need 8x16 windows. Everywhere else, the games keep the coordinate tables at the default values.
+    - interrupt: polarity and acknowledge.
+    - verify if SG002 is the same as SS9601, and if they have the additional features of SG001 (it needs a board where registers
+      40-ff can be reached).
     - set the screen parameters from the CRTC registers.
     - SG001: sprite enable, blitter timing (it's currently instantaneous).
 
@@ -225,19 +260,22 @@ void ss9601_device::device_start()
 {
 	save_item(NAME(m_regs));
 	save_item(NAME(m_latch2));
+	save_item(NAME(m_scroll_control));
+	save_item(NAME(m_tile_size));
 }
 
 void ss9601_device::device_reset()
 {
 	std::fill(std::begin(m_regs), std::end(m_regs), 0);
-	m_regs[0x2d] = 0xfd; // not written by mtrain, default to reels on. The SG001 games set it at boot
 
 	m_latch2 = 0;
+	m_scroll_control = 0; // everything enabled, for the boards that don't control it
+	m_tile_size = 0;
 }
 
 void ss9601_device::tile_size_w(u8 data)
 {
-	m_regs[0x2e] = data;
+	m_tile_size = data;
 
 	for (int layer = 0; layer < 2; layer++)
 	{
@@ -261,19 +299,42 @@ void ss9601_device::vram_banked_w(offs_t offset, u8 data)
 		vram_lo_w(address, data);
 }
 
-void ss9601_device::tile_row_r(u16 code, u8 row, u8 (&pens)[8])
+u8 ss9601_device::vram_banked_r(offs_t offset)
 {
+	const offs_t address = (BIT(m_regs[0x2f], 0, 3) << 12) | offset;
+
+	return BIT(m_regs[0x2f], 3) ? vram_hi_r(address) : vram_lo_r(address);
+}
+
+void ss9601_device::tile_row_r(u16 code, u8 row, bool opaque, u8 (&pens)[8])
+{
+	const bool is_6bpp = BIT(m_regs[0x27], 1) && BIT(code, 15);
+	const u8 color = BIT(code, 13, 2) << 6;
+
+	if (is_6bpp)
+		code &= 0x1fff;
+
 	const offs_t base = (offs_t(code) << 6) | (offs_t(row) << 3);
 
 	// the two central bytes of each 32-bit word are swapped
 	for (int x = 0; x < 8; x++)
-		pens[x] = read_byte(base | bitswap<3>(x, 2, 0, 1));
+	{
+		u8 pen = read_byte(base | bitswap<3>(x, 2, 0, 1));
+
+		if (is_6bpp)
+		{
+			pen &= 0x3f;
+			if (pen || opaque)
+				pen |= color;
+		}
+
+		pens[x] = pen;
+	}
 }
 
-void ss9601_device::draw_layer(bitmap_ind16 &bitmap, const rectangle &cliprect, int layer)
+void ss9601_device::draw_layer(bitmap_ind16 &bitmap, const rectangle &cliprect, int layer, bool opaque)
 {
-	const u8 control = m_regs[0x2d];
-	const u8 tile_size = BIT(m_regs[0x2e], layer ? 0 : 4, 4);
+	const u8 tile_size = BIT(m_tile_size, layer ? 0 : 4, 4);
 
 	const u8 *const scroll = &m_regs[layer ? 0x23 : 0x20];
 	const u32 scroll_x = scroll[0] | (u32(scroll[2] & 0x0f) << 8);
@@ -283,21 +344,21 @@ void ss9601_device::draw_layer(bitmap_ind16 &bitmap, const rectangle &cliprect, 
 	const u16 *const coordinates = &map[0x2000];
 	const u16 *const line_scroll = &map[0x3000];
 
-	// each entry of the coordinate table is 8x16 pixels, or 8x64 with the 32 pixel tall tiles (the other rows are unused)
-	const bool use_coordinates = !BIT(control, layer ^ 1);
-	const u32 window_mask = (tile_size == 4 || tile_size == 7) ? 0x3f : 0x0f;
+	const bool use_coordinates = !BIT(m_scroll_control, layer ^ 1);
 
-	// TODO: it's unknown what happens when both the coordinate table and the line scroll are enabled
+	// The coordinate table has an entry every 16 lines, but only one row out of four is used for a window of 64 lines, unless
+	// these bits enable the others
+	const u32 window_rows = BIT(m_regs[0x27], layer ? 6 : 4, 2) << 4;
+	const u32 window_mask = 0x3f & ~window_rows;
+	const u32 wrap_mask = BIT(m_regs[0x27], layer ? 3 : 2) ? 0xff : 0x1ff;
+
 	u32 line_mask = 0;
-	if (!use_coordinates)
-	{
-		if (!BIT(control, layer ? 2 : 3))
-			line_mask = 0x1ff;
-		else if (!BIT(control, layer ? 4 : 7))
-			line_mask = 0x1f8;
-		else if (!layer && !BIT(control, 6))
-			line_mask = 0x1e0;
-	}
+	if (!BIT(m_scroll_control, layer ? 2 : 3))
+		line_mask = 0x1ff;
+	else if (!BIT(m_scroll_control, layer ? 4 : 7))
+		line_mask = 0x1f8;
+	else if (!layer && !BIT(m_scroll_control, 6))
+		line_mask = 0x1e0;
 
 	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
 	{
@@ -317,29 +378,31 @@ void ss9601_device::draw_layer(bitmap_ind16 &bitmap, const rectangle &cliprect, 
 
 				if (use_coordinates)
 				{
-					// the Y coordinate wraps around at half tilemap
 					const u16 coordinate = coordinates[((wy & ~window_mask) << 3) | column];
 					column = coordinate >> 9;
-					sy = (coordinate & 0x100) | ((coordinate + (wy & window_mask)) & 0xff);
+					sy = (coordinate & 0x1ff & ~wrap_mask) | ((coordinate + (wy & window_mask)) & wrap_mask);
 				}
 
 				u32 row = sy >> 3;
 				u16 offset = 0;
+				u16 offset_mask = 0;
 				if (tile_size == 4)
 				{
 					// 8x32
 					offset = row & 3;
+					offset_mask = 0x03;
 					row &= ~3;
 				}
 				else if (tile_size == 7)
 				{
 					// 64x32
 					offset = (row & 3) | ((column & 7) << 2);
+					offset_mask = 0x1f;
 					row &= ~3;
 					column &= ~7;
 				}
 
-				tile_row_r(map[(row << 7) | column] + offset, sy & 7, pens);
+				tile_row_r((map[(row << 7) | column] & ~offset_mask) | offset, sy & 7, opaque, pens);
 			}
 
 			if (pens[wx & 7])
@@ -350,10 +413,12 @@ void ss9601_device::draw_layer(bitmap_ind16 &bitmap, const rectangle &cliprect, 
 
 void ss9601_device::draw(bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
-	for (int layer = 0; layer < 2; layer++)
+	const int bottom = BIT(m_regs[0x27], 0);
+
+	for (int layer : { bottom, bottom ^ 1 })
 	{
 		if (!BIT(m_regs[0x1f], layer))
-			draw_layer(bitmap, cliprect, layer);
+			draw_layer(bitmap, cliprect, layer, layer == bottom);
 	}
 }
 
@@ -385,7 +450,7 @@ u8 sg001_device::rom_r(u16 code, u32 offset)
 	return BIT(bank, 7) ? 0 : read_byte((u32(bank) << 17) | ((code & 0x1fff) << 6) | offset);
 }
 
-void sg001_device::tile_row_r(u16 code, u8 row, u8 (&pens)[8])
+void sg001_device::tile_row_r(u16 code, u8 row, bool opaque, u8 (&pens)[8])
 {
 	for (int x = 0; x < 8; x++)
 	{
@@ -412,6 +477,11 @@ void sg001_device::write(offs_t offset, u8 data)
 	const u8 prev = m_regs[offset];
 
 	m_regs[offset] = data;
+
+	if (offset == 0x2d)
+		scroll_control_w(data);
+	else if (offset == 0x2e)
+		tile_size_w(data);
 
 	// -x-- ---- 0 -> 1 blitter trigger
 	// ---- ---x fill (1) / copy tilemap from ROM (0)
@@ -509,7 +579,7 @@ void sg001_device::draw(bitmap_ind16 &bitmap, const rectangle &cliprect)
 	for (int layer = 1; layer >= 0; layer--)
 	{
 		if (!BIT(m_regs[0x1f], layer))
-			draw_layer(bitmap, cliprect, layer);
+			draw_layer(bitmap, cliprect, layer, false);
 	}
 
 	draw_sprites(bitmap, cliprect);
