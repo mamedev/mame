@@ -18255,10 +18255,7 @@ Disks have been converted from IMG due to unusual structure.
 		</part>
 	</software>
 
-	<!-- Worked until MAME 0.211. From 0.212 version, it stopped working -->
-	<!-- Seems to be an emulation issue due to the copy protection track -->
-	<!-- Reported @MameTesters.org: entry ID 08171 -->
-	<software name="lemmings" supported="no">
+	<software name="lemmings">
 		<!-- Dumped via Kryoflux -->
 		<description>Lemmings</description>
 		<year>1991</year>
