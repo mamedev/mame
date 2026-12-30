@@ -200,6 +200,7 @@ private:
 	void cio_pc_w(uint8_t data);
 
 	void nmi_w(int state);
+	uint8_t nmi_ack_r();
 	void cpu_reset_w(int state);
 
 	void update_br();
@@ -668,7 +669,7 @@ void abc1600_state::cpu_space_map(address_map &map)
 	map(0xffff0, 0xfffff).m(m_maincpu, FUNC(m68008_device::autovectors_map));
 	map(0xffff5, 0xffff5).lr8(NAME([this]() -> u8 { return m_cio->intack_r(); }));
 	map(0xffffb, 0xffffb).lr8(NAME([this]() -> u8 { return scc_irq_ack_r(); }));
-	map(0xfffff, 0xfffff).lr8(NAME([this]() -> u8 { m_maincpu->set_input_line(M68K_IRQ_7, CLEAR_LINE); m_mac->nmiack_w(); return m68008_device::autovector(7); }));
+	map(0xfffff, 0xfffff).lr8(NAME([this]() -> u8 { return nmi_ack_r(); }));
 }
 
 
@@ -683,7 +684,6 @@ void abc1600_state::cpu_space_map(address_map &map)
 
 INPUT_CHANGED_MEMBER( abc1600_state::reset )
 {
-	// the CAUSE register is not cleared when the button is held down
 	m_mac->rstbut_w(newval);
 
 	if (!oldval && newval)
@@ -691,7 +691,7 @@ INPUT_CHANGED_MEMBER( abc1600_state::reset )
 		// the button activates HRST and RST, which do not reach the DMA controllers
 		machine_reset();
 		m_spec_contr_reg->reset();
-		m_mac->reset();
+		m_mac->hrst_w();
 		m_mover->reset();
 		cpu_reset_w(1);
 		m_maincpu->pulse_input_line(INPUT_LINE_RESET, attotime::zero);
@@ -1018,6 +1018,17 @@ void abc1600_state::nmi_w(int state)
 	{
 		m_maincpu->set_input_line(M68K_IRQ_7, ASSERT_LINE);
 	}
+}
+
+uint8_t abc1600_state::nmi_ack_r()
+{
+	if (!machine().side_effects_disabled())
+	{
+		m_maincpu->set_input_line(M68K_IRQ_7, CLEAR_LINE);
+		m_mac->nmiack_w();
+	}
+
+	return m68008_device::autovector(7);
 }
 
 

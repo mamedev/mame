@@ -175,13 +175,25 @@ void abc1600_mmu_device::device_start()
 
 void abc1600_mmu_device::device_reset()
 {
+	hrst_w();
+
+	// the CAUSE register is cleared by PON
+	m_mmu->m_cause = 0;
+}
+
+void abc1600_mmu_device::hrst_w()
+{
+	// the reset button does not clear the CAUSE register or the watchdog counter
 	m_mmu->reset();
 
+	nmiack_w();
+}
+
+void abc1600_mmu_device::nmiack_w()
+{
 	m_parity_error = false;
 
-	// the CAUSE register is cleared by PON, not by the reset button
-	if (!m_rstbut)
-		m_mmu->m_cause = 0;
+	m_write_nmi(CLEAR_LINE);
 }
 
 device_memory_interface::space_config_vector abc1600_mmu_device::memory_space_config() const
@@ -283,7 +295,7 @@ bool abc1600_mmu_device::mmu::translate(int spacenum, int intention, offs_t &add
 
 abc1600_mmu_device::mmu::bus_target abc1600_mmu_device::mmu::physical_target(offs_t physical)
 {
-	if (physical < 0x100000)
+	if (physical < RAM_SIZE)
 		return bus_target::RAM;
 
 	if (physical < 0x180000)

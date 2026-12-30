@@ -32,7 +32,8 @@ public:
 	auto nmi_cb() { return m_write_nmi.bind(); }
 
 	void partst_w(int state);
-	void nmiack_w() { m_parity_error = false; }
+	void nmiack_w();
+	void hrst_w();
 	void rstbut_w(int state) { m_rstbut = state; }
 	void sysfs_w(int state) { m_sysfs = state; }
 	void sysscc_w(int state) { m_sysscc = state; }
@@ -173,13 +174,13 @@ private:
 	uint8_t dma_iorq_r(int dmamap, offs_t offset);
 	void dma_iorq_w(int dmamap, offs_t offset, uint8_t data);
 
+	void parity_w(offs_t physical);
+	void parity_r(offs_t physical, bool dma);
+
 	bool m_rstbut;
 	bool m_partst;
 
 	// RAM parity
-	void parity_w(offs_t physical);
-	void parity_r(offs_t physical, bool dma);
-
 	bool m_parity_error;                // 18B/2
 	bool m_parity_used;                 // some bytes have been written with wrong parity
 	std::unique_ptr<u8[]> m_parity;     // bytes with wrong parity, one bit each
