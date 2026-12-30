@@ -54,12 +54,12 @@ void abc800c_state::hr_update(bitmap_rgb32 &bitmap, const rectangle &cliprect)
 
 	uint16_t addr = 0;
 
-	for (int y = m_hrs; y < std::min(cliprect.max_y + 1, m_hrs + 480); y += 2)
+	for (int y = m_hrs; y < std::min(cliprect.max_y, m_hrs + 480); y += 2)
 	{
 		uint32_t *row0 = &bitmap.pix(y);
 		uint32_t *row1 = &bitmap.pix(y + 1);
 
-		for (int sx = 0; sx < 64; sx++)
+		for (int sx = 0; sx < 60; sx++)
 		{
 			uint8_t data = m_video_ram[addr++];
 
@@ -85,6 +85,8 @@ void abc800c_state::hr_update(bitmap_rgb32 &bitmap, const rectangle &cliprect)
 				row1 += 2;
 			}
 		}
+
+		addr += 4;
 	}
 }
 
