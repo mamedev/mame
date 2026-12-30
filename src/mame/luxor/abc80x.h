@@ -94,7 +94,6 @@ public:
 		m_rom(*this, Z80_TAG),
 		m_video_ram(*this, "video_ram", 0x4000, ENDIANNESS_LITTLE),
 		m_char_ram(*this, "char_ram", char_ram_size, ENDIANNESS_LITTLE),
-		m_view(*this, "view"),
 		m_io_sb(*this, "SB"),
 		m_ctc_z0(0),
 		m_sio_txcb(0),
@@ -116,18 +115,14 @@ public:
 	required_memory_region m_rom;
 	memory_share_creator<uint8_t> m_video_ram;
 	memory_share_creator<uint8_t> m_char_ram;
-	memory_view m_view;
 	required_ioport m_io_sb;
 
-	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
 	void cassette_output_tick(int state);
 
-	virtual void update_view();
-	void set_fetch_charram(bool state);
-	virtual uint8_t m1_r(offs_t offset);
+	virtual uint8_t m1_r(offs_t offset) = 0;
 	uint8_t pling_r();
 	void hrs_w(uint8_t data);
 	void hrc_w(uint8_t data);
@@ -136,14 +131,13 @@ public:
 	void sio_txdb_w(int state);
 	void sio_dtrb_w(int state);
 	void sio_rtsb_w(int state);
-	void keydtr_w(int state);
+	virtual void keydtr_w(int state);
 	TIMER_DEVICE_CALLBACK_MEMBER( cassette_input_tick );
 
 	DECLARE_QUICKLOAD_LOAD_MEMBER(quickload_cb);
 
 	// memory state
 	int m_keydtr = 0;               // keyboard DTR
-	bool m_fetch_charram = false;        // opcode fetched from character RAM region (0x7800-0x7fff)
 
 	// serial state
 	uint8_t m_sb = 0;
@@ -164,20 +158,46 @@ public:
 	void common(machine_config &config);
 	void abc800_sound(machine_config &config);
 	void abc800_m1(address_map &map) ATTR_COLD;
-	void abc800_mem(address_map &map) ATTR_COLD;
 	void abc800_io(address_map &map) ATTR_COLD;
 	void abc800m_io(address_map &map) ATTR_COLD;
 	void abc800c_io(address_map &map) ATTR_COLD;
 };
 
 
+// ======================> abc800_view_state
+
+class abc800_view_state : public abc800_state
+{
+public:
+	abc800_view_state(const machine_config &mconfig, device_type type, const char *tag, size_t char_ram_size) :
+		abc800_state(mconfig, type, tag, char_ram_size),
+		m_view(*this, "view")
+	{ }
+
+	memory_view m_view;
+	memory_access<16, 0, 0, ENDIANNESS_LITTLE>::specific m_program;
+
+	virtual void machine_start() override ATTR_COLD;
+
+	virtual void update_view();
+	void set_fetch_charram(bool state);
+	virtual uint8_t m1_r(offs_t offset) override;
+	virtual void keydtr_w(int state) override;
+
+	// memory state
+	bool m_fetch_charram = false;        // opcode fetched from character RAM region (0x7800-0x7fff)
+
+	void abc800_mem(address_map &map) ATTR_COLD;
+};
+
+
 // ======================> abc800m_state
 
-class abc800m_state : public abc800_state
+class abc800m_state : public abc800_view_state
 {
 public:
 	abc800m_state(const machine_config &mconfig, device_type type, const char *tag) :
-		abc800_state(mconfig, type, tag, ABC800M_CHAR_RAM_SIZE),
+		abc800_view_state(mconfig, type, tag, ABC800M_CHAR_RAM_SIZE),
 		m_crtc(*this, MC6845_TAG),
 		m_palette(*this, "palette"),
 		m_fgctl_prom(*this, "hru2"),
@@ -202,11 +222,11 @@ public:
 
 // ======================> abc800c_state
 
-class abc800c_state : public abc800_state
+class abc800c_state : public abc800_view_state
 {
 public:
 	abc800c_state(const machine_config &mconfig, device_type type, const char *tag) :
-		abc800_state(mconfig, type, tag, ABC800C_CHAR_RAM_SIZE),
+		abc800_view_state(mconfig, type, tag, ABC800C_CHAR_RAM_SIZE),
 		m_trom(*this, SAA5052_TAG),
 		m_palette(*this, "palette"),
 		m_fgctl_prom(*this, "hru2")
@@ -230,11 +250,11 @@ public:
 
 // ======================> abc802_state
 
-class abc802_state : public abc800_state
+class abc802_state : public abc800_view_state
 {
 public:
 	abc802_state(const machine_config &mconfig, device_type type, const char *tag) :
-		abc800_state(mconfig, type, tag, ABC802_CHAR_RAM_SIZE),
+		abc800_view_state(mconfig, type, tag, ABC802_CHAR_RAM_SIZE),
 		m_crtc(*this, MC6845_TAG),
 		m_palette(*this, "palette"),
 		m_char_rom(*this, MC6845_TAG),
@@ -313,7 +333,6 @@ public:
 
 	uint8_t read(offs_t offset);
 	void write(offs_t offset, uint8_t data);
-	virtual void update_view() override { } // the memory is decoded by read and write
 	uint8_t m1_r(offs_t offset) override;
 	uint8_t mai_r(offs_t offset);
 	void mao_w(offs_t offset, uint8_t data);

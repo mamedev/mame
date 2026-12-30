@@ -178,7 +178,7 @@ uint8_t abc800_state::pling_r()
 //  update_view - select what is mapped at 0000-7FFF
 //-------------------------------------------------
 
-void abc800_state::update_view()
+void abc800_view_state::update_view()
 {
 	if (m_fetch_charram)
 		m_view.select(2); // executing the HR routines in ROM at 7800-7FFF
@@ -194,7 +194,7 @@ void abc802_state::update_view()
 		m_view.select(m_fetch_charram ? 1 : 0);
 }
 
-void abc800_state::set_fetch_charram(bool state)
+void abc800_view_state::set_fetch_charram(bool state)
 {
 	if (m_fetch_charram != state)
 	{
@@ -353,13 +353,13 @@ void abc806_state::write(offs_t offset, uint8_t data)
 //  m1_r - opcode read
 //-------------------------------------------------
 
-uint8_t abc800_state::m1_r(offs_t offset)
+uint8_t abc800_view_state::m1_r(offs_t offset)
 {
 	bool const fetch_charram = m_fetch_charram;
 
 	set_fetch_charram(offset >= 0x7800 && offset < 0x8000);
 
-	uint8_t const data = m_maincpu->space(AS_PROGRAM).read_byte(offset);
+	uint8_t const data = m_program.read_byte(offset);
 
 	if (machine().side_effects_disabled())
 	{
@@ -430,7 +430,7 @@ void abc800_state::abc800_m1(address_map &map)
 //  ADDRESS_MAP( abc800_mem )
 //-------------------------------------------------
 
-void abc800_state::abc800_mem(address_map &map)
+void abc800_view_state::abc800_mem(address_map &map)
 {
 	map(0x0000, 0x7fff).view(m_view);
 
@@ -535,11 +535,10 @@ void abc802_state::abc802_mem(address_map &map)
 	m_view[0](0x0000, 0x77ff).rom().region(Z80_TAG, 0x0000);
 	m_view[0](0x7800, 0x7fff).ram().share(m_char_ram);
 
-	// opcode fetched from ROM at 7800-7FFF, reads ROM but still writes to the text RAM
-	m_view[1](0x0000, 0x7fff).rom().region(Z80_TAG, 0x0000);
-	m_view[1](0x7800, 0x7fff).writeonly().share(m_char_ram);
+	// executing from ROM at 7800-7FFF, 0000-77FF is RAM and the text RAM is not selected
+	m_view[1](0x7800, 0x7fff).rom().region(Z80_TAG, 0x7800);
 
-	// view 2 (low RAM) and 8000-FFFF are installed in machine_start
+	// RAM is installed in machine_start: view 1 at 0000-77FF, view 2 (low RAM) at 0000-7FFF, and 8000-FFFF
 }
 
 
@@ -770,6 +769,12 @@ void abc800_state::keydtr_w(int state)
 	LOG("%s KEYDTR %u\n",machine().describe_context(),state);
 
 	m_keydtr = state;
+}
+
+void abc800_view_state::keydtr_w(int state)
+{
+	abc800_state::keydtr_w(state);
+
 	update_view();
 }
 
@@ -816,9 +821,10 @@ static const z80_daisy_config abc800_daisy_chain[] =
 //  abc800
 //-------------------------------------------------
 
-void abc800_state::machine_start()
+void abc800_view_state::machine_start()
 {
 	m_maincpu->space(AS_PROGRAM).install_ram(0x8000, 0xffff, m_ram->pointer());
+	m_maincpu->space(AS_PROGRAM).specific(m_program);
 
 	update_view();
 
@@ -856,8 +862,10 @@ void abc800_state::machine_reset()
 
 void abc802_state::machine_start()
 {
+	m_view[1].install_ram(0x0000, 0x77ff, m_ram->pointer());
 	m_view[2].install_ram(0x0000, 0x7fff, m_ram->pointer());
 	m_maincpu->space(AS_PROGRAM).install_ram(0x8000, 0xffff, m_ram->pointer() + 0x8000);
+	m_maincpu->space(AS_PROGRAM).specific(m_program);
 
 	update_view();
 
@@ -908,7 +916,6 @@ void abc802_state::machine_reset()
 void abc806_state::machine_start()
 {
 	// register for state saving
-	save_item(NAME(m_fetch_charram));
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
 	save_item(NAME(m_sio_txcb));
