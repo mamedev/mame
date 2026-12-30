@@ -8,6 +8,9 @@
 CG-1V/GAE1 (Gaelco custom GFX & Sound chip):
     The CG-1V/GAE1 can handle up to 7 stereo channels.
     The chip output is connected to a TDA1543 (16 bit DAC).
+    Channels are mixed once per scanline, so the device clock is the line
+    rate. Each channel plays unsigned 8-bit samples, with its left and right
+    volumes applied to the same sample.
 
 Registers per channel:
 ======================
@@ -16,7 +19,8 @@ Registers per channel:
       0  | xxxxxxxx xxxxxxxx | not used?
       1  | xxxx---- -------- | left channel volume (0x00..0x0f)
       1  | ----xxxx -------- | right channel volume (0x00..0x0f)
-      1  | -------- xxxx---- | sample type (0x0c = PCM 8 bits mono, 0x08 = PCM 8 bits stereo)
+      1  | -------- xx------ | rate (3 = every scanline, 2 = every 2nd scanline, 1 = every 4th scanline, 0 = paused)
+      1  | -------- --xx---- | unknown
       1  | -------- ----xxxx | ROM Bank
       2  | xxxxxxxx xxxxxxxx | sample end position
       3  | xxxxxxxx xxxxxxxx | remaining bytes to play
@@ -26,7 +30,8 @@ Registers per channel:
       4  | xxxxxxxx xxxxxxxx | not used?
       5  | xxxx---- -------- | left channel volume (0x00..0x0f)
       5  | ----xxxx -------- | right channel volume (0x00..0x0f)
-      5  | -------- xxxx---- | sample type (0x0c = PCM 8 bits mono, 0x08 = PCM 8 bits stereo)
+      5  | -------- xx------ | rate (as word 1)
+      5  | -------- --xx---- | unknown
       5  | -------- ----xxxx | ROM Bank
       6  | xxxxxxxx xxxxxxxx | sample end position
       7  | xxxxxxxx xxxxxxxx | remaining bytes to play
@@ -38,17 +43,12 @@ Registers per channel:
 #include "emu.h"
 #include "gaelco.h"
 
-#include "wavwrite.h"
-
 #define LOG_SOUND       (1U << 1)
 #define LOG_READ_WRITES (1U << 2)
 #define VERBOSE (0)
 #include "logmacro.h"
 
 //#define ALT_MIX
-
-#define LOG_WAVE  0
-static util::wav_file_ptr wavraw; // Raw waveform
 
 
 /*============================================================================
@@ -93,56 +93,34 @@ void gaelco_gae1_device::sound_stream_update(sound_stream &stream)
 			/* if the channel is playing */
 			if (channel->active == 1)
 			{
-				int data, chunkNum = 0;
-				int base_offset, type, bank, vol_r, vol_l, end_pos;
+				int chunkNum = 0;
 
 				/* if the channel is looping, get current chunk to play */
 				if (channel->loop == 1)
 					chunkNum = channel->chunkNum;
 
-				base_offset = ch*8 + chunkNum*4;
+				const int base_offset = ch*8 + chunkNum*4;
 
 				/* get channel parameters */
-				type = ((m_sndregs[base_offset + 1] >> 4) & 0x0f);
-				bank = m_banks[((m_sndregs[base_offset + 1] >> 0) & 0x03)];
-				vol_l = ((m_sndregs[base_offset + 1] >> 12) & 0x0f);
-				vol_r = ((m_sndregs[base_offset + 1] >> 8) & 0x0f);
-				end_pos = (m_sndregs[base_offset + 2] << 8) - 1;
+				const u16 control = m_sndregs[base_offset + 1];
+				const int bank = m_banks[control & 0x03];
+				const u8 vol_l = (control >> 12) & 0x0f;
+				const u8 vol_r = (control >> 8) & 0x0f;
+				const int end_pos = (m_sndregs[base_offset + 2] << 8) - 1;
 
 				/* generates output data (range 0x00000..0xffff) */
-				if (type == 0x08) /* PCM, 8 bits mono */
-				{
-					data = read_byte(bank + end_pos + m_sndregs[base_offset + 3]);
-					ch_data_l = m_volume_table[vol_l][data];
-					ch_data_r = m_volume_table[vol_r][data];
+				const u8 data = read_byte(bank + end_pos + m_sndregs[base_offset + 3]);
+				ch_data_l = m_volume_table[vol_l][data];
+				ch_data_r = m_volume_table[vol_r][data];
 
+				// the sample is mixed on every scanline, but only advances on the scanlines the rate selects
+				const u8 rate = (control >> 6) & 0x03;
+				const bool step = (rate == 3) || ((rate == 2) && !(m_line & 1)) || ((rate == 1) && !(m_line & 3));
+				if (step)
 					m_sndregs[base_offset + 3]--;
-				}
-				else if (type == 0x0c) /* PCM, 8 bits stereo */
-				{
-					data = read_byte(bank + end_pos + m_sndregs[base_offset + 3]);
-					ch_data_l = m_volume_table[vol_l][data];
-
-					m_sndregs[base_offset + 3]--;
-
-					if (m_sndregs[base_offset + 3] > 0)
-					{
-						data = read_byte(bank + end_pos + m_sndregs[base_offset + 3]);
-						ch_data_r = m_volume_table[vol_r][data];
-
-						m_sndregs[base_offset + 3]--;
-					}
-				}
-				else
-				{
-					LOGMASKED(LOG_SOUND, "(GAE1) Playing unknown sample format in channel: %02d, type: %02x, bank: %02x, end: %08x, Length: %04x\n", ch, type, bank, end_pos, m_sndregs[base_offset + 3]);
-					//channel->active = 0;
-					// play2000 expects these to expire, are they valid? this is unrelated to the missing sounds in touchgo which never hits here
-					m_sndregs[base_offset + 3]--;
-				}
 
 				/* check if the current sample has finished playing */
-				if (m_sndregs[base_offset + 3] == 0)
+				if (step && (m_sndregs[base_offset + 3] == 0))
 				{
 					if (channel->loop == 0)    /* if no looping, we're done */
 					{
@@ -180,10 +158,9 @@ void gaelco_gae1_device::sound_stream_update(sound_stream &stream)
 		/* now that we have computed all channels, save current data to the output buffer */
 		stream.put_int(0, j, output_l, 32768);
 		stream.put_int(1, j, output_r, 32768);
-	}
 
-//  if (wavraw)
-//      util::wav_add_data_buffer(*wavraw, outputs[0], outputs[1]);
+		m_line = (m_line + 1) & 3;
+	}
 }
 
 /*============================================================================
@@ -221,7 +198,7 @@ void gaelco_gae1_device::gaelcosnd_w(offs_t offset, uint16_t data, uint16_t mem_
 		// if sample end position isn't 0, and length isn't 0
 		if ((m_sndregs[offset - 1] != 0) && (data != 0))
 		{
-			LOGMASKED(LOG_SOUND, "(GAE1) Playing or Queuing 1st chunk in channel: %02d, type: %02x, bank: %02x, end: %08x, Length: %04x\n", offset >> 3, (m_sndregs[offset - 2] >> 4) & 0x0f, m_sndregs[offset - 2] & 0x03, m_sndregs[offset - 1] << 8, data);
+			LOGMASKED(LOG_SOUND, "(GAE1) Playing or Queuing 1st chunk in channel: %02d, rate: %d, bank: %02x, end: %08x, Length: %04x\n", offset >> 3, (m_sndregs[offset - 2] >> 6) & 0x03, m_sndregs[offset - 2] & 0x03, m_sndregs[offset - 1] << 8, data);
 
 			channel->loop = 1;
 
@@ -244,7 +221,7 @@ void gaelco_gae1_device::gaelcosnd_w(offs_t offset, uint16_t data, uint16_t mem_
 		// if sample end position isn't 0, and length isn't 0
 		if ((m_sndregs[offset - 1] != 0) && (data != 0))
 		{
-			LOGMASKED(LOG_SOUND, "(GAE1) Playing or Queuing 2nd chunk in channel: %02d, type: %02x, bank: %02x, end: %08x, Length: %04x\n", offset >> 3, (m_sndregs[offset - 2] >> 4) & 0x0f, m_sndregs[offset - 2] & 0x03, m_sndregs[offset - 1] << 8, data);
+			LOGMASKED(LOG_SOUND, "(GAE1) Playing or Queuing 2nd chunk in channel: %02d, rate: %d, bank: %02x, end: %08x, Length: %04x\n", offset >> 3, (m_sndregs[offset - 2] >> 6) & 0x03, m_sndregs[offset - 2] & 0x03, m_sndregs[offset - 1] << 8, data);
 
 			channel->loop = 1;
 
@@ -271,16 +248,12 @@ void gaelco_gae1_device::gaelcosnd_w(offs_t offset, uint16_t data, uint16_t mem_
 
 void gaelco_gae1_device::device_start()
 {
-	u32 rate = clock() / 128;
-	m_stream = stream_alloc(0, 2, rate);
+	m_stream = stream_alloc(0, 2, clock());
 
 	/* init volume table */
 	for (int vol = 0; vol < VOLUME_LEVELS; vol++)
 		for (int j = -128; j <= 127; j++)
 			m_volume_table[vol][(j ^ 0x80) & 0xff] = (vol*j*256)/(VOLUME_LEVELS - 1);
-
-	if (LOG_WAVE)
-		wavraw = util::wav_open("gae1_snd.wav", rate, 2);
 
 	for (int ch = 0; ch < NUM_CHANNELS; ch++)
 	{
@@ -290,6 +263,7 @@ void gaelco_gae1_device::device_start()
 	}
 
 	save_item(NAME(m_sndregs));
+	save_item(NAME(m_line));
 }
 
 void gaelco_gae1_device::device_reset()
@@ -302,11 +276,7 @@ void gaelco_gae1_device::device_reset()
 	}
 
 	std::fill(std::begin(m_sndregs), std::end(m_sndregs), 0.0);
-}
-
-void gaelco_gae1_device::device_stop()
-{
-	wavraw.reset();
+	m_line = 0;
 }
 
 
@@ -318,12 +288,7 @@ void gaelco_gae1_device::device_post_load()
 
 void gaelco_gae1_device::device_clock_changed()
 {
-	u32 rate = clock() / 128;
-	m_stream->set_sample_rate(rate);
-	wavraw.reset();
-
-	if (LOG_WAVE)
-		wavraw = util::wav_open("gae1_snd.wav", rate, 2);
+	m_stream->set_sample_rate(clock());
 }
 
 
