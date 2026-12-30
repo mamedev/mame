@@ -57,7 +57,7 @@ static constexpr uint32_t WAVERAM0_HEIGHT = 2048;
 static constexpr uint32_t WAVERAM1_WIDTH  = 512;
 static constexpr uint32_t WAVERAM1_HEIGHT = 512;
 
-// registers 6c and 6e hold powers of two with this added
+// registers 0x6c and 0x6e hold powers of two with this added
 static constexpr int SCALE_BIAS = 34;
 
 // factors of the blend mode's steps; any other value means none
@@ -280,7 +280,7 @@ uint32_t midzeus_state::screen_update(screen_device &screen, bitmap_ind16 &bitma
 
 /*************************************
  *
- *  Registers b0-b6: access to the
+ *  Registers 0xb0-0xb6: access to the
  *  wave RAM, one block at a time
  *
  *************************************/
@@ -417,8 +417,9 @@ void midzeus_state::zeus_w(offs_t offset, uint32_t data)
 
 /*************************************
  *
- *  Handle writes to an internal
- *  pointer register
+ *  Load a block: palette, microcode,
+ *  light table or the address of a
+ *  model
  *
  *************************************/
 
@@ -444,7 +445,7 @@ void midzeus_state::zeus_pointer_w(uint32_t which, uint32_t data, bool logit)
 	}
 	else
 	{
-		// internal blocks 80-ff hold the microcode and the light table; the CPU sees them as registers 200-3ff
+		// internal blocks 0x80-0xff hold the microcode and the light table; the CPU sees them as registers 0x200-0x3ff
 		if (logit)
 			LOGPTR(" -- load(%06X)\n", which & 0xffffff);
 		for (int src = 0, dest = which & 0xff; dest >= 0x80 && dest < 0x100 && src < count; src++, dest++)
@@ -468,7 +469,7 @@ void midzeus_state::zeus_pointer_w(uint32_t which, uint32_t data, bool logit)
 
 void midzeus_state::zeus_register16_w(offs_t offset, uint16_t data, bool logit)
 {
-	// FIFO commands and microcode can only reach registers 00-7f, so they see b0-b7 as 50-57
+	// FIFO commands and microcode can only reach registers 0x00-0x7f, so they see 0xb0-0xb7 as 0x50-0x57
 	if ((offset & ~7) == 0x50)
 		offset += 0x60;
 
@@ -625,7 +626,7 @@ void midzeus_state::zeus_register_update(offs_t offset)
 				int const vtotal = (m_zeusbase[0xca] >> 16) + 1;
 				int const htotal = (m_zeusbase[0xc6] >> 16) + 1;
 
-				// register ce holds the visible width in pairs of pixels; it is written before these
+				// register 0xce holds the visible width in pairs of pixels; it is written before these
 				int const minx = m_zeusbase[0xc6] & 0xffff;
 				rectangle const visarea(minx, minx + (m_zeusbase[0xce] >> 16) * 2 - 1, 0, m_zeusbase[0xc8] & 0xffff);
 				if (htotal > 1 && vtotal > 1 && visarea.min_x < visarea.max_x && visarea.max_x < htotal && visarea.max_y < vtotal)
@@ -636,7 +637,7 @@ void midzeus_state::zeus_register_update(offs_t offset)
 			break;
 
 		case 0xcc:
-			m_poly->finish_quad(); // of the picture that is shown now
+			m_poly->finish_quad(); // the last quad of the picture that this write shows
 			m_screen->update_partial(m_screen->vpos());
 
 			if (DEBUG_KEYS)
@@ -698,7 +699,6 @@ midzeus_state::zeus_command midzeus_state::zeus_read_microcode(uint8_t command) 
 		else if (pair || write == 0x9 || (BIT(w1, 20, 2) && BIT(w1, 12, 4) == 0))
 			result.fifo_words++;
 
-		// vertices
 		if ((input == 0xf || (input == 0xb && pair)) && slot == 0 && corners < 4)
 			result.corner[corners++] = row;
 
@@ -770,7 +770,6 @@ int midzeus_state::zeus_fifo_process(const uint32_t *data, int numwords)
 			zeus_register32_w((data[0] >> 16) & 0x7f, data[1], m_log_fifo);
 			break;
 
-		// matrix and translation vector
 		case zeus_command::MATRIX:
 			// single matrix form
 			if (command.fifo_words <= 7)
@@ -995,8 +994,8 @@ void midzeus_state::zeus_draw_model(bool logit)
 static uint32_t zeus_reciprocal(uint64_t value, int &shift)
 {
 	int const bits = std::bit_width(value);
-	uint32_t const mantissa = (bits > 16) ? (value >> (bits - 16)) : (value << (16 - bits)); // 8000-ffff
-	uint32_t const index = mantissa >> 9; // 40-7f
+	uint32_t const mantissa = (bits > 16) ? (value >> (bits - 16)) : (value << (16 - bits)); // 0x8000-0xffff
+	uint32_t const index = mantissa >> 9; // 0x40-0x7f
 
 	shift = 15 + bits;
 	if (index == 0x40)
@@ -1033,14 +1032,14 @@ int64_t midzeus_renderer::zeus_light_level(uint32_t normal) const
 	// TODO: Find out why the chip skips the even entries.
 	int const index = ((dot >> 16) & 0x7f) | 1;
 
-	// the light table is in internal blocks f0-ff
+	// the light table is in internal blocks 0xf0-0xff
 	return BIT(m_state.m_zeusbase[0x3c0 + (index >> 2) * 2], (index & 3) * 8, 8);
 }
 
 
 void midzeus_renderer::set_solid_color(mz_poly_extra_data &extra) const
 {
-	// each channel is multiplied by its byte of register 4c. green keeps one more bit than the others
+	// each channel is multiplied by its byte of register 0x4c; green keeps one more bit than the others
 	uint32_t const color = m_state.m_zeusbase[0x00];
 	uint32_t const scale = m_state.m_zeusbase[0x4c];
 
@@ -1083,7 +1082,7 @@ void midzeus_renderer::set_draw_mode(mz_poly_extra_data &extra) const
 }
 
 
-// texture or solid color. For quads the control word is in their data, for the screen fill in register 02
+// texture or solid color. For quads the control word is in their data, for the screen fill in register 0x02
 bool midzeus_renderer::set_source(uint32_t ctrl_word, mz_poly_extra_data &extra)
 {
 	auto const &regs = m_state.m_zeusbase;
@@ -1181,7 +1180,8 @@ void midzeus_renderer::zeus_draw_quad(bool long_fmt, const uint32_t *databuffer,
 		dest.p[0] = (int32_t(regs[0x7e]) + 2 * depth * m_state.m_zeus_depth_scale) & ~int64_t(0xffff);
 		dest.p[1] = int32_t(BIT(iuvz, 16, 8) << (16 - ubits)) - ucenter;
 		dest.p[2] = int32_t(BIT(iuvz, 24, 8) << (16 - vbits)) - vcenter;
-		dest.p[3] = (long_fmt ? zeus_light_level(databuffer[10 + i]) : 0x80) << 16; // the next model can still turn the light on
+		// needed even if the blend mode does not use the light: the next model can still change the mode
+		dest.p[3] = (long_fmt ? zeus_light_level(databuffer[10 + i]) : 0x80) << 16;
 
 #if (VERBOSE & LOG_QUAD)
 		if (logit)
@@ -1254,7 +1254,7 @@ void midzeus_renderer::finish_quad()
 			mz_poly_extra_data &object = object_data().next();
 			object = m_held;
 			if (!object.solid)
-				object.palette = m_palettes.last().data(); // may have moved since
+				object.palette = m_palettes.last().data(); // wait() moves the last palette
 			render_extents<4>(m_state.m_zeus_cliprect, render_delegate(&midzeus_renderer::render_poly, this), m_held_top, rows, m_extents[span]);
 		}
 	}
@@ -1262,8 +1262,8 @@ void midzeus_renderer::finish_quad()
 
 
 // Walks down the edges of a quad and draws the rows between them. Its vertices are on whole lines, with x
-// in the precision that register 04 selects; all other values have 16 fraction bits. Every division uses
-// zeus_reciprocal, and what is cut off and when decides about single pixels.
+// in the precision that register 0x04 selects; all other values have 16 fraction bits. Every division uses
+// zeus_reciprocal. Single pixels depend on which bits are cut off, and at which step.
 void midzeus_renderer::zeus_draw_polygon(vertex_t *vert, mz_poly_extra_data &extra)
 {
 	enum { Z, U, V, LIGHT, X };
@@ -1482,9 +1482,9 @@ void midzeus_renderer::zeus_draw_polygon(vertex_t *vert, mz_poly_extra_data &ext
 }
 
 
-// One color channel through the steps of the blend mode. Values are 0-255.
-// mk4 has not been seen using 4b23dd00, 00004800 and c9b78800; invasn uses them. The third step of
-// c9b78800 (4076 in register 5e) is assumed to add the product of the second step.
+// One color channel through the steps of the blend mode. Values are 0-255, only a solid color can be higher.
+// With 0xc9b78800 in register 0x5c (seen in invasn), the third step (0x4076 in register 0x5e) is assumed
+// to add the product of the second one.
 static uint32_t zeus_blend(const mz_poly_extra_data &object, uint32_t source, uint32_t dest, uint32_t alpha, uint32_t light, uint32_t fog)
 {
 	uint32_t result = source;

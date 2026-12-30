@@ -266,9 +266,9 @@ void midzeus_state::vsync_changed(int state)
 }
 
 // Zeus 1's vsync generator; Zeus 2 has one in the device, so midzeus2_state overrides this away.
-// It fires at the end of active video, not at the line in reg 0xC8's high half: mk4 and invasn clear
-// the frame buffer if the line counter is 256, and otherwise fill the screen. The fill cannot show
-// every background color of mk4, and it makes the gun flashes of invasn black.
+// It fires at the end of active video, when the line counter is 256: mk4 and invasn then clear the
+// frame buffer. At any other line they fill the screen, which cannot show every background color of
+// mk4 and makes the gun flashes of invasn black.
 void midzeus_state::rearm_vsync()
 {
 	m_vsync_start_timer->adjust(m_screen->time_until_vblank_start());

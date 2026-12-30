@@ -53,7 +53,7 @@ struct mz_poly_extra_data
 	bool            depth_test_enable = false;
 	bool            depth_write_enable = false;
 	int32_t         depth_max = 0;
-	uint16_t        solidcolor[3]{};            // red, green, blue; can be more than ff
+	uint16_t        solidcolor[3]{};            // red, green, blue; can be more than 0xff
 	uint32_t        alpha = 0;
 	uint8_t         steps = 0;
 	uint8_t         brightness = 0;
