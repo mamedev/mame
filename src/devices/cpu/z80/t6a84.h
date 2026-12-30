@@ -41,14 +41,16 @@ public:
 	uint32_t stack_address(uint16_t address);
 
 protected:
+	friend class z80_device;
+
+	static constexpr bool HAS_T6A84 = true;
+	static constexpr bool HAS_CUSTOM_STACK = true;
+
 	t6a84_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, address_map_constructor io_map);
 
 	// device-level overrides
 	virtual void device_start() override;
 	virtual void device_reset() override;
-
-	// device_execute_interface implementation
-	virtual void execute_run() override;
 
 	// z80 overrides
 	virtual uint8_t stack_read(uint16_t addr) override;

@@ -32,6 +32,8 @@ public:
 
 protected:
 	// device-level overrides
+	friend class z80_device; // execute_run_impl<z84c015_device> calls the bus accessors
+
 	virtual void device_start() override ATTR_COLD;
 
 	const address_space_config m_program_space_config;

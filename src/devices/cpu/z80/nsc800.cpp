@@ -8,13 +8,7 @@
 
 #include "emu.h"
 #include "nsc800.h"
-
-#include "z80.inc"
-
-#define LOG_INT   (1U << 1) // z80.lst
-
-//#define VERBOSE (LOG_INT)
-#include "logmacro.h"
+#include "z80.ipp"
 
 
 // device type definition
@@ -30,13 +24,6 @@ nsc800_device::nsc800_device(const machine_config &mconfig, const char *tag, dev
 //  initialization
 //-------------------------------------------------
 
-void nsc800_device::device_start()
-{
-	z80_device::device_start();
-
-	save_item(NAME(m_nsc800_irq_state));
-}
-
 void nsc800_device::device_reset()
 {
 	z80_device::device_reset();
@@ -47,9 +34,67 @@ void nsc800_device::device_reset()
 //-------------------------------------------------
 //  execute
 //-------------------------------------------------
-void nsc800_device::execute_run()
+
+template <bool REENTER>
+Z80_INLINE bool nsc800_device::take_nsc800_irq(u8 step_in)
 {
-	#include "cpu/z80/nsc800.hxx"
+	using Derived = nsc800_device;
+	constexpr u8 MODE = MODE_NSC800_IRQ;
+	constexpr u8 op = 0;
+	const u8 step = REENTER ? step_in : 1;
+	switch (step)
+	{
+	case 1:
+		leave_halt();
+		m_iff1 = m_iff2 = 0;
+		[[fallthrough]];
+	case TICK(2, 7)
+		[[fallthrough]];
+	case 3:
+		if (m_nsc800_irq_state[0])
+		{
+			[[fallthrough]];
+			case WM16_SP(4, PC)
+				[[fallthrough]];
+			case 8:
+				PC = 0x003c;
+		}
+		else if (m_nsc800_irq_state[1])
+		{
+			[[fallthrough]];
+			case WM16_SP(9, PC)
+				[[fallthrough]];
+			case 13:
+				PC = 0x0034;
+		}
+		else if (m_nsc800_irq_state[2])
+		{
+			[[fallthrough]];
+			case WM16_SP(14, PC)
+				[[fallthrough]];
+			case 18:
+				PC = 0x002c;
+		}
+		else
+		{
+			[[fallthrough]];
+			case TICK(19, 2 * m_mreq_cycles)
+		}
+		[[fallthrough]];
+	case 20:
+		WZ = PC;
+		if (HAS_LDAIR_QUIRK)
+			reset_pv_after_ldair();
+	}
+	return false;
+}
+
+void nsc800_device::device_start()
+{
+	z80_device::device_start();
+
+	save_item(NAME(m_nsc800_irq_state));
+	init_exec_fn<nsc800_device>();
 }
 
 void nsc800_device::execute_set_input(int inputnum, int state)

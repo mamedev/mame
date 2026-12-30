@@ -204,6 +204,7 @@ void tc0090lvc_device::device_add_mconfig(machine_config &config)
 
 void tc0090lvc_device::device_post_load()
 {
+	z80_device::device_post_load();
 	gfx(2)->mark_all_dirty();
 }
 

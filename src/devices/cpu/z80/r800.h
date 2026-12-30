@@ -27,20 +27,27 @@ public:
 	static constexpr feature_type imperfect_features() { return feature::TIMING; }
 
 protected:
+	friend class z80_device;
+
+	static constexpr bool IS_R800 = true;
+	static constexpr bool HAS_ED_EXT = true;
+	static constexpr bool HAS_SLL_EXT = true;
+
 	// device_t implementation
 	virtual void device_validity_check(validity_checker &valid) const override;
+	virtual void device_start() override ATTR_COLD;
 
 	// device_execute_interface overrides
 	virtual u64 execute_clocks_to_cycles(u64 clocks) const noexcept override { return (clocks + 4 - 1) / 4; }
 	virtual u64 execute_cycles_to_clocks(u64 cycles) const noexcept override { return (cycles * 4); }
-	virtual void execute_run() override;
 
 	// device_disasm_interface implementation
 	virtual std::unique_ptr<util::disasm_interface> create_disassembler() override;
 
-	u8 r800_sll(u8 value);
-	void mulub(u8 value);
-	void muluw(u16 value);
+	template <bool REENTER, bool NOMREQ_EN> Z80_INLINE bool decode_ed_ext(u8 op, u8 step);
+	Z80_INLINE u8 rot_sll(u8 value);
+	Z80_INLINE void mulub(u8 value);
+	Z80_INLINE void muluw(u16 value);
 };
 
 // device type declaration

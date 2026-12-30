@@ -21,13 +21,18 @@ public:
 	nsc800_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
 
 protected:
+	friend class z80_device;
+
+	static constexpr bool HAS_NSC800_IRQ = true;
+
 	// device_t implementation
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 
 	// device_execute_interface implementation
-	virtual void execute_run() override;
 	virtual void execute_set_input(int inputnum, int state) override;
+
+	template <bool REENTER> Z80_INLINE bool take_nsc800_irq(u8 step);
 
 	u8 m_nsc800_irq_state[3]; // state of NSC800 restart interrupts A, B, C
 };
