@@ -41,8 +41,8 @@ protected:
 	virtual void device_reset() override ATTR_COLD;
 
 	// device_execute_interface overrides
-	virtual u32 execute_min_cycles() const noexcept override { return 4; }
-	virtual u32 execute_max_cycles() const noexcept override { return 48; }
+	virtual u32 execute_min_cycles() const noexcept override { return 3; }
+	virtual u32 execute_max_cycles() const noexcept override { return 64; }
 	virtual void execute_run() override;
 
 	// device_memory_interface overrides
@@ -84,9 +84,7 @@ private:
 	void op_addb(int size);
 	void op_subb(int size);
 	void op_sub(int size);
-	void op_pushb(u8 source);
 	void op_pushw(u16 source);
-	u8 op_popb();
 	u16 op_popw();
 	void set_reg(u8 i, u8 val) { m_reg[i] = val; /*logerror("R%02X = %02x @ %06X\n", i, val, (m_cseg << 16) | m_ip);*/ }
 	void timer_elapsed();
@@ -104,10 +102,15 @@ private:
 	u8 m_time;
 	u8 m_time_op;
 	u8 m_unk_f5;
+	u8 m_interrupt_mask;
 	s32 m_cycles_until_timeout;
 	bool m_is_timer_started;
 	bool m_is_timer_irq_enabled;
 	bool m_is_timer_irq_asserted;
+	bool m_interrupts_enabled;
+	bool m_is_in0_interrupt_asserted;
+	bool m_in0_rx_interrupt_pending;
+	bool m_previous_in0_rx;
 	bool m_is_timer_wait_elapsed;
 	bool m_is_infinite_timeout;
 	s32 m_timer_cycles;

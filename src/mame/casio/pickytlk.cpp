@@ -277,8 +277,9 @@ u8 pickytlk_base_state::ki_r()
 			m_pen_state = PEN_PRESS;
 			// FIXME: Adjust delay when more accurate instruction timings are implemented.
 			// Program code waits for input flag to be stable by executing `mov DSIZE,0xff`
-			// then `movq R00,R00` 15 times (see pickytlk ROM @ 2015f6).
-			m_io_timer->adjust(attotime::from_msec(20), 0, attotime::never);
+			// then `movq R00,R00` 15 times (see pickytlk ROM @ 2015f6) and a 4298-iteration
+			// BCD debounce loop (see jd363 CPU ROM @ 00:11ab, ~30ms at 4.3 MHz).
+			m_io_timer->adjust(attotime::from_msec(50), 0, attotime::never);
 		}
 	}
 	else
