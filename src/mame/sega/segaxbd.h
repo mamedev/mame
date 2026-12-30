@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "315-5242.h"
 #include "segaic16.h"
 #include "segaic16_road.h"
 #include "sega16sp.h"
@@ -22,8 +23,6 @@
 #include "machine/mb3773.h"
 #include "machine/mb8421.h"
 #include "segaic16_m.h"
-#include "video/resnet.h"
-#include "emupal.h"
 #include "screen.h"
 
 // ======================> segaxbd_state
@@ -65,9 +64,6 @@ protected:
 
 	// video updates
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
-
-	// palette helpers
-	void paletteram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 
 	void decrypted_opcodes_map(address_map &map) ATTR_COLD;
 	void main_map(address_map &map) ATTR_COLD;
@@ -127,17 +123,10 @@ protected:
 	uint16_t *        m_loffire_sync = 0;
 	uint8_t           m_lastsurv_mux = 0;
 
-	// memory pointers
-	required_shared_ptr<uint16_t> m_paletteram;
 	bool            m_gprider_hack = false;
 
-	void palette_init();
-	uint32_t      m_palette_entries = 0;          // number of palette entries
-	uint8_t       m_palette_normal[32]{};       // RGB translations for normal pixels
-	uint8_t       m_palette_shadow[32]{};       // RGB translations for shadowed pixels
-	uint8_t       m_palette_hilight[32]{};      // RGB translations for hilighted pixels
 	required_device<screen_device> m_screen;
-	required_device<palette_device> m_palette;
+	required_device<sega315_5242_device> m_palette;
 	required_ioport m_io0_porta;
 	optional_ioport_array<8> m_adc_ports;
 	optional_ioport_array<4> m_mux_ports;
