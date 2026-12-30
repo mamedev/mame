@@ -2913,7 +2913,8 @@ bool m68000_musashi_device::is_010_loopable(u16 op)
             return (op & 0x0100) ? is_mem_ind(ea_mode) : is_reg_or_mem(ea_mode);
 
         case 0xe: // Memory shifts/rotates: ASL, ASR, LSL, LSR, ROL, ROR, ROXL, ROXR (bits 7..6 == 11)
-            if ((op & 0x00c0) == 0x00c0 && (op & 0x0800) == 0)
+			// shift count = 1, only word sized
+            if ((op & 0x00c0) == 0x00c0 && (op & 0x0800) == 0 && (op & 0x3) == 0)
                 return is_mem_ind(ea_mode);
             return false;
 
