@@ -104,6 +104,8 @@ void deco_ace_device::device_start()
 void deco_ace_device::device_reset()
 {
 	memset(m_ace_ram.get(),0,0x28);
+
+	palette_update();
 }
 
 //-------------------------------------------------
