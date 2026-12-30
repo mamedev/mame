@@ -22,7 +22,6 @@
 
 To Do:
 
-- Remove ROM patches from smoto, stbsub (and clones) and trsocean, emulate the protection instead.
 - Hopper emulation currently hooked up in stbsub, tesorone and smoto. Add to others.
 
 ****************************************************************************
@@ -64,6 +63,13 @@ To Do:
 
   To enter the bookkeeping mode press STATS/TEST (key 9).
   Press START/DEAL (key 2) to exit.
+
+
+  * Dino Family (dinofmly), Water-Nymph (wtrnympha)
+
+  These boot to a puzzle game. To get to the main game, press both EXIT PUZZLE GAME
+  inputs at the same time (keys K and L in Dino Family, B and L in Water-Nymph).
+  GO TO PUZZLE GAME (key J) resets the machine to the puzzle game.
 
 
 ****************************************************************************
@@ -255,6 +261,139 @@ To Do:
 
 namespace {
 
+/*
+Victor 5 and Poker Carnival have an unknown protection chip, which the former calls "FLASH" at boot. It behaves as a simple
+coprocessor with 8-bit registers, and gets one or two byte commands. The meaning of these is deduced from what the games
+do with the results:
+
+Dn xx  load xx in register n
+En     output register n
+F8 xx  add xx to register 0. Used by Poker Carnival for the position of the score (03 + 0a = 0d, after "YOU WIN")
+46     move register 6 to register 0, or a similar operation. With 01, it must return 01 (double up won) in Victor 5
+70     clear register 0, or a similar operation. It must return 00 (double up lost) in Victor 5
+9n     increment register n. Poker Carnival gets the tile code of its logo with it (ea -> eb)
+
+Both games calculate the hand rank (01 = royal flush ... 0a = jacks or better) and other values by themselves, but then they load
+them in a register and use what the chip returns.
+
+At boot, the games send ff f4, several other commands (0n-an, f1-f3 xx) and e0, then check that the result is d9.
+TODO: the function of these is unknown, so the result is hardcoded for now. The end of the sequence (f2 1e f1 20 f3 ff) would
+fit with and / or / xor.
+*/
+
+class subsino_alu_device : public device_t
+{
+public:
+	subsino_alu_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+
+	uint8_t read();
+	void write(uint8_t data);
+	uint8_t status_r() { return 0; } // bit 0 = input full, bit 1 = output empty
+
+protected:
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
+
+private:
+	uint8_t m_regs[0x10];
+	uint8_t m_command;
+	uint8_t m_output;
+	bool m_test;
+};
+
+DEFINE_DEVICE_TYPE_PRIVATE(SUBSINO_ALU, subsino_alu_device, subsino_alu_device, "subsino_alu", "Subsino ALU protection")
+
+subsino_alu_device::subsino_alu_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: device_t(mconfig, SUBSINO_ALU, tag, owner, clock)
+	, m_regs{}
+	, m_command(0)
+	, m_output(0)
+	, m_test(false)
+{
+}
+
+void subsino_alu_device::device_start()
+{
+	save_item(NAME(m_regs));
+	save_item(NAME(m_command));
+	save_item(NAME(m_output));
+	save_item(NAME(m_test));
+}
+
+void subsino_alu_device::device_reset()
+{
+	m_command = 0;
+	m_test = false;
+}
+
+uint8_t subsino_alu_device::read()
+{
+	if (m_test)
+	{
+		if (!machine().side_effects_disabled())
+			m_test = false;
+
+		return 0xd9;
+	}
+
+	return m_output;
+}
+
+void subsino_alu_device::write(uint8_t data)
+{
+	// second byte of a two byte command
+	if (m_command)
+	{
+		if ((m_command & 0xf0) == 0xd0) // load a register
+			m_regs[m_command & 0x0f] = data;
+		else if (m_command == 0xf8) // add to register 0
+			m_regs[0] += data;
+		else if (!m_test)
+			logerror("%s: unknown command %02x %02x\n", machine().describe_context(), m_command, data);
+
+		m_command = 0;
+		return;
+	}
+
+	const uint8_t reg = data & 0x0f;
+
+	switch (data & 0xf0)
+	{
+		case 0x40: // move to register 0 (or a similar operation: register 0 is always 0 here)
+			m_regs[0] = m_regs[reg];
+			break;
+
+		case 0x70: // clear a register (or subtract it from register 0: only used with register 0)
+			m_regs[reg] = 0;
+			break;
+
+		case 0x90: // increment a register
+			m_regs[reg]++;
+			break;
+
+		case 0xd0:
+			m_command = data;
+			break;
+
+		case 0xe0: // output a register
+			m_output = m_regs[reg];
+			break;
+
+		case 0xf0:
+			if (data == 0xff) // start of the test at boot
+				m_test = true;
+			else if (data != 0xf4)
+				m_command = data;
+			break;
+
+		default:
+			if (!m_test)
+				logerror("%s: unknown command %02x\n", machine().describe_context(), data);
+			break;
+	}
+}
+
+
 class subsino_state : public driver_device
 {
 public:
@@ -273,29 +412,21 @@ public:
 	void newhunterd(machine_config &config) ATTR_COLD;
 	void sevenlnd(machine_config &config) ATTR_COLD;
 	void sharkpy(machine_config &config) ATTR_COLD;
-	void srider(machine_config &config) ATTR_COLD;
+	void smoto(machine_config &config) ATTR_COLD;
 	void stbsub(machine_config &config) ATTR_COLD;
 	void tisub(machine_config &config) ATTR_COLD;
 	void trsocean(machine_config &config) ATTR_COLD;
 	void victor21(machine_config &config) ATTR_COLD;
 	void victor5(machine_config &config) ATTR_COLD;
+	void wtrnympha(machine_config &config) ATTR_COLD;
 
 	void init_crsbingo() ATTR_COLD;
-	void init_grndprix() ATTR_COLD;
 	void init_newhunterb() ATTR_COLD;
 	void init_newhunterc() ATTR_COLD;
 	void init_sharkpy() ATTR_COLD;
 	void init_sharkpye() ATTR_COLD;
-	void init_smoto13() ATTR_COLD;
-	void init_smoto16() ATTR_COLD;
-	void init_smoto20() ATTR_COLD;
-	void init_stbsub() ATTR_COLD;
-	void init_stisub() ATTR_COLD;
-	void init_tesorone() ATTR_COLD;
-	void init_tesorone230() ATTR_COLD;
 	void init_tisub() ATTR_COLD;
 	void init_tisubb() ATTR_COLD;
-	template <offs_t Offset> void init_trsocean() ATTR_COLD;
 	void init_victor21() ATTR_COLD;
 	void init_victor5() ATTR_COLD;
 
@@ -310,21 +441,17 @@ private:
 
 	output_finder<16> m_lamps;
 
+	uint8_t m_out_b = 0;
 	uint8_t m_out_c = 0;
-	uint8_t m_flash_val = 0;
-	uint8_t m_flash_packet = 0;
-	uint8_t m_flash_packet_start = 0;
 
 	void out_a_w(uint8_t data);
+	uint8_t out_b_r();
 	void out_b_w(uint8_t data);
 	uint8_t out_c_r();
 	void out_c_w(uint8_t data);
 	void stbsub_out_c_w(uint8_t data);
 	uint8_t reel_scrollattr_r(offs_t offset);
 	void reel_scrollattr_w(offs_t offset, uint8_t data);
-	uint8_t flash_r();
-	void flash_w(uint8_t data);
-	uint8_t hwcheck_r();
 
 	void _2proms_palette(palette_device &palette) const ATTR_COLD;
 	void _3proms_palette(palette_device &palette) const ATTR_COLD;
@@ -332,12 +459,14 @@ private:
 	void base(machine_config &config) ATTR_COLD;
 	void ppis(machine_config &config) ATTR_COLD;
 	void ramdac(machine_config &config) ATTR_COLD;
+	void srider(machine_config &config) ATTR_COLD;
 
 	void crsbingo_map(address_map &map) ATTR_COLD;
 	void dinofmly_map(address_map &map) ATTR_COLD;
 	void newhunterb_map(address_map &map) ATTR_COLD;
 	void newhunterd_map(address_map &map) ATTR_COLD;
 	void ramdac_map(address_map &map) ATTR_COLD;
+	void sevenlnd_map(address_map &map) ATTR_COLD;
 	void sharkpy_map(address_map &map) ATTR_COLD;
 	void srider_map(address_map &map) ATTR_COLD;
 	void stbsub_base_map(address_map &map) ATTR_COLD;
@@ -345,7 +474,9 @@ private:
 	void subsino_iomap(address_map &map) ATTR_COLD;
 	void tisub_base_map(address_map &map) ATTR_COLD;
 	void tisub_map(address_map &map) ATTR_COLD;
+	void trsocean_base_map(address_map &map) ATTR_COLD;
 	void trsocean_map(address_map &map) ATTR_COLD;
+	void wtrnympha_map(address_map &map) ATTR_COLD;
 	void victor21_map(address_map &map) ATTR_COLD;
 	void victor5_map(address_map &map) ATTR_COLD;
 };
@@ -353,6 +484,7 @@ private:
 
 void subsino_state::machine_start()
 {
+	save_item(NAME(m_out_b));
 	save_item(NAME(m_out_c));
 }
 
@@ -464,8 +596,15 @@ void subsino_state::out_a_w(uint8_t data)
 //  popmessage("Out A %02x",data);
 }
 
+uint8_t subsino_state::out_b_r()
+{
+	return m_out_b;
+}
+
 void subsino_state::out_b_w(uint8_t data)
 {
+	m_out_b = data;
+
 /***** LAMPS: *****
 
   * Victor 5.
@@ -615,11 +754,11 @@ void subsino_state::out_b_w(uint8_t data)
 void subsino_state::srider_map(address_map &map)
 {
 	map(0x00000, 0x0bfff).rom();
-	map(0x0c000, 0x0cfff).ram();
+	map(0x0c000, 0x0cfff).ram().share("nvram"); // battery
 	map(0x0d000, 0x0d002).r("ppi1", FUNC(i8255_device::read));
 	map(0x0d004, 0x0d006).r("ppi2", FUNC(i8255_device::read));
 	map(0x0d008, 0x0d008).rw(FUNC(subsino_state::out_c_r), FUNC(subsino_state::out_c_w));
-	map(0x0d009, 0x0d009).w(FUNC(subsino_state::out_b_w));
+	map(0x0d009, 0x0d009).rw(FUNC(subsino_state::out_b_r), FUNC(subsino_state::out_b_w)); // payouts (and coins in dinofmly) are disabled in some sets if 0x80 can't be read back at boot
 	map(0x0d00a, 0x0d00a).w(FUNC(subsino_state::out_a_w));
 	map(0x0d00c, 0x0d00c).portr("INC");
 	map(0x0d016, 0x0d017).w("ymsnd", FUNC(ym3812_device::write));
@@ -657,9 +796,9 @@ void subsino_state::sharkpy_map(address_map &map)
 }
 
 /*
-Victor 21 protection is absolutely trivial. At every number of presetted hands, there's an animation
-that announces to the player that the card deck changes. If the protection check fails (at start-up),
-this event makes the game to reset without any money in the bank.
+Victor 21 writes 55 and aa in registers 20 and 30 of an unknown indexed chip at boot, and checks that they can be read back.
+At every number of presetted hands, there's an animation that announces to the player that the card deck changes.
+If the check fails, this event makes the game reset without any money in the bank.
 */
 
 void subsino_state::victor21_map(address_map &map)
@@ -674,7 +813,8 @@ void subsino_state::victor21_map(address_map &map)
 	map(0x0f006, 0x0f006).portr("SW1");
 	map(0x0f007, 0x0f007).portr("SW2");
 	map(0x0f008, 0x0f008).portr("SW3");
-	map(0x0f00b, 0x0f00b).ram(); //protection
+	map(0x0f00a, 0x0f00a).nopw(); // register select
+	map(0x0f00b, 0x0f00b).ram(); // register data (TODO: the register number is ignored)
 	map(0x0f00c, 0x0f00c).w("oki", FUNC(okim6295_device::write));
 	map(0x0f00e, 0x0f00f).w("ymsnd", FUNC(ym2413_device::write));
 	map(0x0f00d, 0x0f00d).w(m_video, FUNC(ss9101_device::tile_bank_w));
@@ -682,70 +822,12 @@ void subsino_state::victor21_map(address_map &map)
 }
 
 
-/*
-Victor 5 has a protection device that calculates the combinations of the screen.
-0x00 = you lose
-0x01 = royal flush
-0x02 = 5 of a kind
- ...
-0x0a = jacks of better
-
-0xd9 is asked at the POST, game refuses to run otherwise.
-
-The fun thing is that the main CPU actually calculates the combinations then it routes to this port
-thru packet writes, 0xd* starts the packet, 0xe* ends the packet.
-I'm fairly sure that this thing can do a lot more, the POST check makes me think that 0xd9 is actually a result of a RNG.
-For now we'll emulate the bare minimum to let this game to work, obviously we need tests/tracing on the real board to understand
-what it is exactly and what it can possibly do.
-*/
-
-
-uint8_t subsino_state::flash_r()
-{
-//  printf("R %02x\n",m_flash_val);
-
-	if(m_flash_val == 0xff)
-		return 0xd9;
-	else if(m_flash_val <= 0xa)
-		return m_flash_val;
-	else if(m_flash_val == 0x92)
-		return 0xeb; //protected GFXs in Cross Bingo
-	else
-		return 0xd9;
-}
-
-void subsino_state::flash_w(uint8_t data)
-{
-	switch(m_flash_packet_start)
-	{
-		case 0:
-			m_flash_packet = data;
-			if((m_flash_packet & 0xf8) == 0xd0)
-				m_flash_packet_start = 1; //start of packet
-			break;
-		case 1:
-			m_flash_packet = data;
-			if((m_flash_packet & 0xf8) == 0xe0)
-				m_flash_packet_start = 0; //end of packet
-			else
-				m_flash_val = data;
-			break;
-	}
-}
-
 void subsino_state::victor5_map(address_map &map)
 {
 	victor21_map(map);
-	map(0x0f00a, 0x0f00a).rw(FUNC(subsino_state::flash_r), FUNC(subsino_state::flash_w));
-	map(0x0f00b, 0x0f00b).nopr(); //"flash" status, bit 0
+	map(0x0f00a, 0x0f00a).rw("alu", FUNC(subsino_alu_device::read), FUNC(subsino_alu_device::write));
+	map(0x0f00b, 0x0f00b).r("alu", FUNC(subsino_alu_device::status_r));
 	map(0x0f00c, 0x0f00c).w("oki", FUNC(okim6295_device::write));
-}
-
-
-uint8_t subsino_state::hwcheck_r()
-{
-	// Wants this at POST otherwise an "Hardware Error" occurs.
-	return 0x55;
 }
 
 void subsino_state::crsbingo_map(address_map &map)
@@ -764,10 +846,10 @@ void subsino_state::crsbingo_map(address_map &map)
 
 	map(0x0f008, 0x0f008).portr("SW4");
 	map(0x0f009, 0x0f009).portr("SW3");
-	map(0x0f00a, 0x0f00a).rw(FUNC(subsino_state::hwcheck_r), FUNC(subsino_state::out_b_w));
+	map(0x0f00a, 0x0f00a).rw(FUNC(subsino_state::out_b_r), FUNC(subsino_state::out_b_w)); // the lamps latch is read back at boot ("HARDWARE FAILURE" if it fails)
 
-	map(0x0f010, 0x0f010).rw(FUNC(subsino_state::flash_r), FUNC(subsino_state::flash_w));
-//  map(0x0f011, 0x0f011) //"flash" status, bit 0
+	map(0x0f010, 0x0f010).rw("alu", FUNC(subsino_alu_device::read), FUNC(subsino_alu_device::write));
+	map(0x0f011, 0x0f011).r("alu", FUNC(subsino_alu_device::status_r));
 	map(0x0f00c, 0x0f00d).w("ymsnd", FUNC(ym2413_device::write));
 
 	map(0x10000, 0x13fff).rom().region("program", 0); //overlap unmapped regions
@@ -914,19 +996,53 @@ void subsino_state::stbsub_base_map(address_map &map)
 	map(0x0f800, 0x0ffff).rw(m_video, FUNC(ss9101_device::reel_ram_r), FUNC(ss9101_device::reel_ram_w));
 }
 
-void subsino_state::stbsub_map(address_map &map)
+void subsino_state::sevenlnd_map(address_map &map)
 {
 	stbsub_base_map(map);
 
 	map(0x0d016, 0x0d017).w("ymsnd", FUNC(ym3812_device::write));
-	// TODO: mtrainnv also accesses an M6295 at 0xd018
 }
 
-void subsino_state::trsocean_map(address_map &map)
+void subsino_state::stbsub_map(address_map &map)
+{
+	sevenlnd_map(map);
+
+	// TODO: mtrainnv also accesses an M6295 at 0xd018
+
+	// Protection, checked at boot ("ERROR 08073") and after each game. The program ROMs are empty here, so something else must reply.
+	// It's probably some logic inside the CPU module: the address decoder PAL of grndprix (u55) selects the program ROM in the whole
+	// 0x0000-0xbfff range, and no game ever writes here, so battery backed RAM is less likely. The sevenlnd and luckyseven bootlegs,
+	// which have a bare CPU, have these values in the ROM.
+	map(0x0b824, 0x0b827).lr8(NAME([] () -> uint8_t { return 0x7f; }));
+	map(0x0b828, 0x0b82b).lr8(NAME([] () -> uint8_t { return 0x57; }));
+	map(0x0b82c, 0x0b82f).lr8(NAME([] () -> uint8_t { return 0x3b; }));
+}
+
+void subsino_state::trsocean_base_map(address_map &map)
 {
 	stbsub_base_map(map);
 
 	map(0x0d018, 0x0d018).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
+}
+
+void subsino_state::trsocean_map(address_map &map)
+{
+	trsocean_base_map(map);
+
+	// same protection as stbsub, with different address and values
+	map(0x0b834, 0x0b837).lr8(NAME([] () -> uint8_t { return 0xab; }));
+	map(0x0b838, 0x0b83b).lr8(NAME([] () -> uint8_t { return 0x55; }));
+	map(0x0b83c, 0x0b83f).lr8(NAME([] () -> uint8_t { return 0xd6; }));
+}
+
+void subsino_state::wtrnympha_map(address_map &map)
+{
+	trsocean_base_map(map);
+
+	// same protection as stbsub, with different address and values
+	map(0x0b834, 0x0b837).lr8(NAME([] () -> uint8_t { return 0xaa; }));
+	map(0x0b838, 0x0b83b).lr8(NAME([] () -> uint8_t { return 0x56; }));
+	map(0x0b83c, 0x0b83f).lr8(NAME([] () -> uint8_t { return 0xd6; }));
 }
 
 
@@ -1468,6 +1584,70 @@ static INPUT_PORTS_START( stbsub )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
 INPUT_PORTS_END
 
+static INPUT_PORTS_START( wtrnymph )
+	PORT_INCLUDE( stbsub )
+
+	PORT_MODIFY( "SW1" )
+	PORT_DIPUNUSED_DIPLOC( 0x80, 0x80, "SW1:8" )
+
+	PORT_MODIFY( "SW2" )
+	PORT_DIPNAME( 0x03, 0x03, "Minimum Bet" )           PORT_DIPLOCATION("SW2:1,2")
+	PORT_DIPSETTING(    0x00, "20" )
+	PORT_DIPSETTING(    0x01, "16" )
+	PORT_DIPSETTING(    0x03, "8" )
+	PORT_DIPSETTING(    0x02, "1" )
+	PORT_DIPNAME( 0x0c, 0x0c, "Max Bet" )               PORT_DIPLOCATION("SW2:3,4")
+	PORT_DIPSETTING(    0x04, "10" )
+	PORT_DIPSETTING(    0x08, "20" )
+	PORT_DIPSETTING(    0x0c, "40" )
+	PORT_DIPSETTING(    0x00, "60" )
+	PORT_DIPNAME( 0x60, 0x60, "Game Limit" )            PORT_DIPLOCATION("SW2:6,7")
+	PORT_DIPSETTING(    0x40, "10000" )
+	PORT_DIPSETTING(    0x60, "20000" )
+	PORT_DIPSETTING(    0x20, "30000" )
+	PORT_DIPSETTING(    0x00, "40000" )
+
+	PORT_MODIFY( "SW3" )
+	PORT_DIPNAME( 0x07, 0x07, "Win Rate" )              PORT_DIPLOCATION("SW3:1,2,3")
+	PORT_DIPSETTING(    0x00, "55%" )
+	PORT_DIPSETTING(    0x01, "60%" )
+	PORT_DIPSETTING(    0x02, "65%" )
+	PORT_DIPSETTING(    0x03, "70%" )
+	PORT_DIPSETTING(    0x04, "75%" )
+	PORT_DIPSETTING(    0x07, "80%" )
+	PORT_DIPSETTING(    0x05, "85%" )
+	PORT_DIPSETTING(    0x06, "90%" )
+	PORT_DIPUNUSED_DIPLOC( 0x08, 0x08, "SW3:4" )
+	PORT_DIPUNUSED_DIPLOC( 0x10, 0x10, "SW3:5" )
+	PORT_DIPUNUSED_DIPLOC( 0x20, 0x20, "SW3:6" )
+	PORT_DIPUNUSED_DIPLOC( 0x40, 0x40, "SW3:7" )
+	PORT_DIPUNUSED_DIPLOC( 0x80, 0x80, "SW3:8" )
+
+	PORT_MODIFY( "SW4" )
+	PORT_DIPNAME( 0x07, 0x07, "Double-Up Rate" )        PORT_DIPLOCATION("SW4:1,2,3")
+	PORT_DIPSETTING(    0x07, "82%" )
+	PORT_DIPSETTING(    0x06, "84%" )
+	PORT_DIPSETTING(    0x05, "88%" )
+	PORT_DIPSETTING(    0x04, "90%" )
+	PORT_DIPSETTING(    0x03, "92%" )
+	PORT_DIPSETTING(    0x02, "94%" )
+	PORT_DIPSETTING(    0x01, "96%" )
+	PORT_DIPSETTING(    0x00, "98%" )
+	PORT_DIPUNUSED_DIPLOC( 0x10, 0x10, "SW4:5" )
+	PORT_DIPUNUSED_DIPLOC( 0x20, 0x20, "SW4:6" )
+	PORT_DIPUNUSED_DIPLOC( 0x40, 0x40, "SW4:7" )
+	PORT_DIPNAME( 0x80, 0x80, "Demo Mode" )             PORT_DIPLOCATION("SW4:8") // only shows the title screen when off
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x80, DEF_STR( On ) )
+
+	PORT_MODIFY( "INB" )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_COIN2 )                                  PORT_NAME("Puzzle Game Coin")
+
+	PORT_MODIFY( "INC" )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_OTHER )          PORT_CODE(KEYCODE_L)    PORT_NAME("Exit Puzzle Game (with Big / Red)") // both at the same time
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_OTHER )          PORT_CODE(KEYCODE_J)    PORT_NAME("Go to Puzzle Game")                 // resets the game
+INPUT_PORTS_END
+
 
 static INPUT_PORTS_START( tesorone )
 	PORT_START("SW1")
@@ -1826,6 +2006,123 @@ static INPUT_PORTS_START( sharkpy )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_MEMORY_RESET )                           PORT_NAME("Reset")  // hard reset
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( dinofmly )
+	PORT_START( "SW1" )
+	PORT_DIPNAME( 0x07, 0x07, DEF_STR( Coinage ) )      PORT_DIPLOCATION("SW1:1,2,3")
+	PORT_DIPSETTING(    0x06, DEF_STR( 1C_1C ) )
+	PORT_DIPSETTING(    0x05, DEF_STR( 1C_2C ) )
+	PORT_DIPSETTING(    0x04, DEF_STR( 1C_5C ) )
+	PORT_DIPSETTING(    0x07, DEF_STR( 1C_10C ) )
+	PORT_DIPSETTING(    0x03, DEF_STR( 1C_20C ) )
+	PORT_DIPSETTING(    0x02, DEF_STR( 1C_25C ) )
+	PORT_DIPSETTING(    0x01, DEF_STR( 1C_50C ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( 1C_100C ) )
+	PORT_DIPNAME( 0x38, 0x38, "Key In" )                PORT_DIPLOCATION("SW1:4,5,6")
+	PORT_DIPSETTING(    0x30, "1 Credit/Pulse" )
+	PORT_DIPSETTING(    0x28, "2 Credits/Pulse" )
+	PORT_DIPSETTING(    0x20, "5 Credits/Pulse" )
+	PORT_DIPSETTING(    0x18, "10 Credits/Pulse" )
+	PORT_DIPSETTING(    0x10, "50 Credits/Pulse" )
+	PORT_DIPSETTING(    0x38, "100 Credits/Pulse" )
+	PORT_DIPSETTING(    0x08, "200 Credits/Pulse" )
+	PORT_DIPSETTING(    0x00, "500 Credits/Pulse" )
+	PORT_DIPNAME( 0x40, 0x40, "Payout" )                PORT_DIPLOCATION("SW1:7")
+	PORT_DIPSETTING(    0x00, "Same Rate as Key In" )
+	PORT_DIPSETTING(    0x40, "Same Rate as Coin" )
+	PORT_DIPNAME( 0x80, 0x80, "Key Out" )               PORT_DIPLOCATION("SW1:8")
+	PORT_DIPSETTING(    0x80, "10 Credits/Pulse" )
+	PORT_DIPSETTING(    0x00, "1 Credit/Pulse" )
+
+	PORT_START( "SW2" )
+	PORT_DIPNAME( 0x03, 0x03, "Minimum Bet" )           PORT_DIPLOCATION("SW2:1,2")
+	PORT_DIPSETTING(    0x00, "20" )
+	PORT_DIPSETTING(    0x03, "10" )
+	PORT_DIPSETTING(    0x01, "5" )
+	PORT_DIPSETTING(    0x02, "1" )
+	PORT_DIPNAME( 0x0c, 0x0c, "Maximum Bet" )           PORT_DIPLOCATION("SW2:3,4")
+	PORT_DIPSETTING(    0x08, "10" )
+	PORT_DIPSETTING(    0x04, "40" )
+	PORT_DIPSETTING(    0x0c, "50" )
+	PORT_DIPSETTING(    0x00, "80" )
+	PORT_DIPNAME( 0x30, 0x30, "Game Limit" )            PORT_DIPLOCATION("SW2:5,6")
+	PORT_DIPSETTING(    0x20, "5000" )
+	PORT_DIPSETTING(    0x10, "10000" )
+	PORT_DIPSETTING(    0x30, "20000" )
+	PORT_DIPSETTING(    0x00, "50000" )
+	PORT_DIPNAME( 0x40, 0x00, DEF_STR( Demo_Sounds ) )  PORT_DIPLOCATION("SW2:7")
+	PORT_DIPSETTING(    0x40, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPNAME( 0x80, 0x80, "Auto Take Score" )       PORT_DIPLOCATION("SW2:8") // skips the double up
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
+
+	PORT_START( "SW3" )
+	PORT_DIPNAME( 0x07, 0x07, "Win Rate" )              PORT_DIPLOCATION("SW3:1,2,3")
+	PORT_DIPSETTING(    0x00, "78%" )
+	PORT_DIPSETTING(    0x01, "80%" )
+	PORT_DIPSETTING(    0x02, "82%" )
+	PORT_DIPSETTING(    0x03, "84%" )
+	PORT_DIPSETTING(    0x04, "86%" )
+	PORT_DIPSETTING(    0x07, "88%" )
+	PORT_DIPSETTING(    0x06, "90%" )
+	PORT_DIPSETTING(    0x05, "92%" )
+	PORT_DIPUNUSED_DIPLOC( 0x08, 0x08, "SW3:4" )
+	PORT_DIPUNUSED_DIPLOC( 0x10, 0x10, "SW3:5" )
+	PORT_DIPUNUSED_DIPLOC( 0x20, 0x20, "SW3:6" )
+	PORT_DIPNAME( 0x40, 0x40, "Double Up Limit" )       PORT_DIPLOCATION("SW3:7")
+	PORT_DIPSETTING(    0x00, "5000" )
+	PORT_DIPSETTING(    0x40, "10000" )
+	PORT_DIPUNUSED_DIPLOC( 0x80, 0x80, "SW3:8" )
+
+	PORT_START( "SW4" )
+	PORT_DIPNAME( 0x01, 0x01, "5 of a Bar Bonus" )      PORT_DIPLOCATION("SW4:1")
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x01, DEF_STR( On ) )
+	PORT_DIPNAME( 0x02, 0x02, "Royal Flush Bonus" )     PORT_DIPLOCATION("SW4:2")
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x02, DEF_STR( On ) )
+	PORT_DIPNAME( 0x04, 0x04, "5 of a Kind Bonus" )     PORT_DIPLOCATION("SW4:3")
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x04, DEF_STR( On ) )
+	PORT_DIPNAME( 0x08, 0x08, "Straight Flush Bonus" )  PORT_DIPLOCATION("SW4:4")
+	PORT_DIPSETTING(    0x00, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x08, DEF_STR( On ) )
+	PORT_DIPUNUSED_DIPLOC( 0x10, 0x10, "SW4:5" )
+	PORT_DIPUNUSED_DIPLOC( 0x20, 0x20, "SW4:6" )
+	PORT_DIPUNUSED_DIPLOC( 0x40, 0x40, "SW4:7" )
+	PORT_DIPUNUSED_DIPLOC( 0x80, 0x80, "SW4:8" )
+
+	PORT_START( "INA" )
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_POKER_HOLD1 )    PORT_NAME("Hold 1 / Double (Select)")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_POKER_HOLD2 )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_POKER_HOLD3 )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_POKER_HOLD4 )    PORT_NAME("Hold 4 / Big")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_POKER_HOLD5 )    PORT_NAME("Hold 5 / Small / Start Puzzle Game")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_GAMBLE_DEAL )    PORT_NAME("Deal / Take")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_BET )     PORT_IMPULSE(3)
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START( "INB" )
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_COIN1 )          PORT_IMPULSE(3)
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_COIN2 )                                  PORT_NAME("Puzzle Game Coin")
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )                            PORT_NAME("Stats / Test")   // Bookkeeping.
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE1 )                               PORT_NAME("Settings")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
+
+	PORT_START( "INC" )
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_OTHER )          PORT_CODE(KEYCODE_J)    PORT_NAME("Go to Puzzle Game")      // resets the game
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // hopper sensor
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_MEMORY_RESET )                           PORT_NAME("Reset")                  // hard reset
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_OTHER )          PORT_CODE(KEYCODE_K)    PORT_NAME("Exit Puzzle Game (1/2)") // both at the same time
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_OTHER )          PORT_CODE(KEYCODE_L)    PORT_NAME("Exit Puzzle Game (2/2)")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -2614,6 +2911,8 @@ void subsino_state::victor5(machine_config &config)
 
 	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::victor5_map);
+
+	SUBSINO_ALU(config, "alu");
 }
 
 
@@ -2623,6 +2922,8 @@ void subsino_state::crsbingo(machine_config &config)
 
 	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::crsbingo_map);
+
+	SUBSINO_ALU(config, "alu");
 
 	// video hardware
 	SS9101(config, m_video, m_palette, subsino_depth4);
@@ -2653,6 +2954,13 @@ void subsino_state::srider(machine_config &config)
 	OKIM6295(config, "oki", XTAL(4'433'619) / 4, okim6295_device::PIN7_HIGH).add_route(ALL_OUTPUTS, "mono", 1.0);  // Clock frequency & pin 7 not verified
 }
 
+void subsino_state::smoto(machine_config &config)
+{
+	srider(config);
+
+	NVRAM(config, "nvram", nvram_device::DEFAULT_ALL_0);
+}
+
 void subsino_state::sharkpy(machine_config &config)
 {
 	srider(config);
@@ -2663,7 +2971,7 @@ void subsino_state::sharkpy(machine_config &config)
 
 void subsino_state::dinofmly(machine_config &config)
 {
-	srider(config);
+	smoto(config);
 
 	// basic machine hardware
 	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::dinofmly_map);
@@ -2731,7 +3039,7 @@ void subsino_state::sevenlnd(machine_config &config)
 
 	// basic machine hardware
 	HD64180RP(config.replace(), m_maincpu, XTAL(12'000'000));
-	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::stbsub_map);
+	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::sevenlnd_map);
 	m_maincpu->set_addrmap(AS_IO, &subsino_state::subsino_iomap);
 }
 
@@ -2747,6 +3055,13 @@ void subsino_state::trsocean(machine_config &config)
 	config.device_remove("ymsnd");
 
 	OKIM6295(config, "oki", XTAL(4'433'619) / 4, okim6295_device::PIN7_HIGH).add_route(ALL_OUTPUTS, "mono", 1.0);  // Clock frequency & pin 7 not verified
+}
+
+void subsino_state::wtrnympha(machine_config &config)
+{
+	trsocean(config);
+
+	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::wtrnympha_map);
 }
 
 
@@ -3625,14 +3940,10 @@ ROM_START( smoto16 )
 	ROM_LOAD( "prom-n82s129an.u11", 0x000, 0x100, CRC(e17730a6) SHA1(50c730b24e1d3d205c70f9381e4136e2ba6e499a) )
 	ROM_LOAD( "prom-n82s129an.u12", 0x100, 0x100, CRC(df848861) SHA1(f7e382f8b56d6b9f2af6c7a48a19e3631a64bb6d) )
 	ROM_LOAD( "prom-n82s129an.u13", 0x200, 0x100, CRC(9cb4a5c0) SHA1(0e0a368329c6d1cb685ed655d699a4894988fdb1) )
-ROM_END
 
-void subsino_state::init_smoto16()
-{
-	uint8_t *rom = memregion( "maincpu" )->base();
-	// HACK: "ERROR 951010"
-	rom[0x12d0] = 0x20;
-}
+	ROM_REGION( 0x1000, "nvram", 0 )
+	ROM_LOAD( "smoto_nvram.bin", 0x0000, 0x1000, BAD_DUMP CRC(d638fc9b) SHA1(d4320f7330b5482f4be2d17a6e52a45c113067c0) ) // handcrafted, makes the game write its own password at 0xf10 ("ERROR 951010" without it)
+ROM_END
 
 /***************************************************************************
 
@@ -3696,6 +4007,9 @@ ROM_START( smoto20 )
 	ROM_LOAD( "82s129.u11", 0x000, 0x100, CRC(e17730a6) SHA1(50c730b24e1d3d205c70f9381e4136e2ba6e499a) )
 	ROM_LOAD( "82s129.u12", 0x100, 0x100, CRC(df848861) SHA1(f7e382f8b56d6b9f2af6c7a48a19e3631a64bb6d) )
 	ROM_LOAD( "82s129.u13", 0x200, 0x100, CRC(9cb4a5c0) SHA1(0e0a368329c6d1cb685ed655d699a4894988fdb1) )
+
+	ROM_REGION( 0x1000, "nvram", 0 )
+	ROM_LOAD( "smoto_nvram.bin", 0x0000, 0x1000, BAD_DUMP CRC(d638fc9b) SHA1(d4320f7330b5482f4be2d17a6e52a45c113067c0) ) // handcrafted, makes the game write its own password at 0xf10 ("ERROR 951010" without it)
 ROM_END
 
 ROM_START( smoto13 )
@@ -3719,6 +4033,9 @@ ROM_START( smoto13 )
 	ROM_LOAD( "82s129.u11", 0x000, 0x100, CRC(e17730a6) SHA1(50c730b24e1d3d205c70f9381e4136e2ba6e499a) )
 	ROM_LOAD( "82s129.u12", 0x100, 0x100, CRC(df848861) SHA1(f7e382f8b56d6b9f2af6c7a48a19e3631a64bb6d) )
 	ROM_LOAD( "82s129.u13", 0x200, 0x100, CRC(9cb4a5c0) SHA1(0e0a368329c6d1cb685ed655d699a4894988fdb1) )
+
+	ROM_REGION( 0x1000, "nvram", 0 )
+	ROM_LOAD( "smoto_nvram.bin", 0x0000, 0x1000, BAD_DUMP CRC(d638fc9b) SHA1(d4320f7330b5482f4be2d17a6e52a45c113067c0) ) // handcrafted, makes the game write its own password at 0xf10 ("ERROR 951010" without it)
 ROM_END
 
 /***************************************************************************
@@ -3745,6 +4062,9 @@ ROM_START( stbsub )
 	ROM_LOAD( "sti-alpha_7-ver1.1.u24", 0x20000, 0x20000, CRC(05bc7ed2) SHA1(23ae716cd149ee940ac4bdc114fbfeb290e91b11) )
 	ROM_LOAD( "sti-alpha_8-ver1.1.u23", 0x40000, 0x20000, CRC(d3c11545) SHA1(0383358d223c9bfe67c3b5de7a9cc3e43a9769b2) )
 	ROM_LOAD( "sti-alpha_9-ver1.1.u22", 0x60000, 0x20000, CRC(9710a223) SHA1(76ef6bd77ae33d91a9b6a9a615d07caee3356dfb) )
+
+	ROM_REGION( 0x1000, "nvram", 0 )
+	ROM_LOAD( "stbsub_nvram.bin", 0x0000, 0x1000, BAD_DUMP CRC(93a657dc) SHA1(ac60fdb5508a6b912131b3aef3d6e8fcda202529) ) // handcrafted, makes the game write its own password at 0xf10 ("ERROR 08073" without it)
 ROM_END
 
 ROM_START( stisub )
@@ -3815,6 +4135,9 @@ ROM_START( tesorone )
 	ROM_LOAD( "tesorone.d.isol.italy_7ver1.7.u24", 0x20000, 0x20000, CRC(c29a7841) SHA1(7bec4a4db0b545b9b9d9a4c14efa9442e7738d8a) )
 	ROM_LOAD( "tesorone.d.isol.italy_8ver1.7.u23", 0x40000, 0x20000, CRC(2b4b195a) SHA1(cb165f6737231ae52dbf9775fff13b778835fcac) )
 	ROM_LOAD( "tesorone.d.isol.italy_9ver1.7.u22", 0x60000, 0x20000, CRC(1c9f754e) SHA1(7b2feeeaaa4845d2fcfebb2c1bc4d6b69d937400) )
+
+	ROM_REGION( 0x1000, "nvram", 0 )
+	ROM_LOAD( "stbsub_nvram.bin", 0x0000, 0x1000, BAD_DUMP CRC(93a657dc) SHA1(ac60fdb5508a6b912131b3aef3d6e8fcda202529) ) // handcrafted, makes the game write its own password at 0xf10 ("ERROR 08073" without it)
 ROM_END
 
 ROM_START( tesorone230 )
@@ -3832,6 +4155,9 @@ ROM_START( tesorone230 )
 	ROM_LOAD( "tesorone.d.isol.italy_7ver1.7.u24", 0x20000, 0x20000, CRC(c29a7841) SHA1(7bec4a4db0b545b9b9d9a4c14efa9442e7738d8a) )
 	ROM_LOAD( "tesorone.d.isol.italy_8ver1.7.u23", 0x40000, 0x20000, CRC(2b4b195a) SHA1(cb165f6737231ae52dbf9775fff13b778835fcac) )
 	ROM_LOAD( "tesorone.d.isol.italy_9ver1.7.u22", 0x60000, 0x20000, CRC(1c9f754e) SHA1(7b2feeeaaa4845d2fcfebb2c1bc4d6b69d937400) )
+
+	ROM_REGION( 0x1000, "nvram", 0 )
+	ROM_LOAD( "stbsub_nvram.bin", 0x0000, 0x1000, BAD_DUMP CRC(93a657dc) SHA1(ac60fdb5508a6b912131b3aef3d6e8fcda202529) ) // handcrafted, makes the game write its own password at 0xf10 ("ERROR 08073" without it)
 ROM_END
 
 ROM_START( tesorone240 )
@@ -3849,6 +4175,9 @@ ROM_START( tesorone240 )
 	ROM_LOAD( "tesorone.d.isol.italy_7ver1.7.u24", 0x20000, 0x20000, CRC(c29a7841) SHA1(7bec4a4db0b545b9b9d9a4c14efa9442e7738d8a) )
 	ROM_LOAD( "tesorone.d.isol.italy_8ver1.7.u23", 0x40000, 0x20000, CRC(2b4b195a) SHA1(cb165f6737231ae52dbf9775fff13b778835fcac) )
 	ROM_LOAD( "tesorone.d.isol.italy_9ver1.7.u22", 0x60000, 0x20000, CRC(1c9f754e) SHA1(7b2feeeaaa4845d2fcfebb2c1bc4d6b69d937400) )
+
+	ROM_REGION( 0x1000, "nvram", 0 )
+	ROM_LOAD( "stbsub_nvram.bin", 0x0000, 0x1000, BAD_DUMP CRC(93a657dc) SHA1(ac60fdb5508a6b912131b3aef3d6e8fcda202529) ) // handcrafted, makes the game write its own password at 0xf10 ("ERROR 08073" without it)
 ROM_END
 
 
@@ -3989,6 +4318,9 @@ ROM_START( dinofmly ) // very similar PCB to the smoto set, but instead of 3 PRO
 
 	ROM_REGION( 0x40000, "oki", 0 )
 	ROM_LOAD( "u54", 0x00000, 0x20000, CRC(4e2ef62a) SHA1(77dbc2a03619ad3608a27ed70e74f3e76431498d) ) // missing label
+
+	ROM_REGION( 0x1000, "nvram", 0 )
+	ROM_LOAD( "dinofmly_nvram.bin", 0x0000, 0x1000, BAD_DUMP CRC(847d304b) SHA1(36a2399eab4948bb5414a54c47495f911f29e1b4) ) // handcrafted, only contains the password (0x3750 at 0xaf)
 ROM_END
 
 ROM_START( dinofmlya )
@@ -4007,6 +4339,9 @@ ROM_START( dinofmlya )
 
 	ROM_REGION( 0x40000, "oki", 0 )
 	ROM_LOAD( "u54", 0x00000, 0x20000, CRC(4e2ef62a) SHA1(77dbc2a03619ad3608a27ed70e74f3e76431498d) ) // missing label
+
+	ROM_REGION( 0x1000, "nvram", 0 )
+	ROM_LOAD( "dinofmly_nvram.bin", 0x0000, 0x1000, BAD_DUMP CRC(847d304b) SHA1(36a2399eab4948bb5414a54c47495f911f29e1b4) ) // handcrafted, only contains the password (0x3750 at 0xaf)
 ROM_END
 
 ROM_START( trsocean ) // all labels removed or hand-written. YM3812 not populated
@@ -4030,8 +4365,8 @@ ROM_START( trsocean ) // all labels removed or hand-written. YM3812 not populate
 ROM_END
 
 // Heavily corroded SN01256-2 PCB. All labels removed. YM3812 not populated
-// Boots to Tetris.
-ROM_START( trsoceana )
+// Boots to a puzzle game ('Tetris 1.2').
+ROM_START( wtrnympha )
 	ROM_REGION( 0x10000, "maincpu", 0 )
 	ROM_LOAD( "u12", 0x00000, 0x10000, CRC(f12a207c) SHA1(1a7227c7c56e5cbbeaae2f8193db2979a29b9c46) )
 
@@ -4059,14 +4394,6 @@ void subsino_state::init_victor5()
 {
 	uint8_t *rom = memregion( "program" )->base() + 0x4000;
 	subsino_decrypt(rom, victor5_bitswaps, victor5_xors, 0x8000);
-
-	m_flash_packet = 0;
-	m_flash_packet_start = 0;
-	m_flash_val = 0;
-
-	save_item(NAME(m_flash_packet));
-	save_item(NAME(m_flash_packet_start));
-	save_item(NAME(m_flash_val));
 }
 
 void subsino_state::init_victor21()
@@ -4079,14 +4406,6 @@ void subsino_state::init_crsbingo()
 {
 	uint8_t *rom = memregion( "program" )->base() + 0x4000;
 	subsino_decrypt(rom, crsbingo_bitswaps, crsbingo_xors, 0x8000);
-
-	m_flash_packet = 0;
-	m_flash_packet_start = 0;
-	m_flash_val = 0;
-
-	save_item(NAME(m_flash_packet));
-	save_item(NAME(m_flash_packet_start));
-	save_item(NAME(m_flash_val));
 }
 
 void subsino_state::init_sharkpy()
@@ -4099,20 +4418,6 @@ void subsino_state::init_sharkpye()
 {
 	uint8_t *rom = memregion( "program" )->base() + 0x6000;
 	subsino_decrypt(rom, victor5_bitswaps, victor5_xors, 0x8000);
-}
-
-void subsino_state::init_smoto20()
-{
-	uint8_t *rom = memregion( "maincpu" )->base();
-	// HACK: "ERROR 951010"
-	rom[0x12e1] = 0x20;
-}
-
-void subsino_state::init_smoto13()
-{
-	uint8_t *rom = memregion( "maincpu" )->base();
-	// HACK: "ERROR 951010"
-	rom[0x1308] = 0x20;
 }
 
 void subsino_state::init_tisub()
@@ -4137,79 +4442,6 @@ void subsino_state::init_newhunterc()
 {
 	uint8_t *rom = memregion( "program" )->base() + 0x6000;
 	subsino_decrypt(rom, newhunterc_bitswaps, newhunterc_xors, 0x8000);
-}
-
-void subsino_state::init_stbsub()
-{
-#if 1
-	uint8_t *rom = memregion( "maincpu" )->base();
-	// HACK: patch protection checks
-	rom[0x1005] = 0x1d; // patch protection check
-	rom[0x07ab] = 0x18; // patch "winning protection" check
-	rom[0x0957] = 0x18; // patch "losing protection" check
-#endif
-}
-
-void subsino_state::init_stisub()
-{
-#if 1
-	uint8_t *rom = memregion( "maincpu" )->base();
-	// HACK: patch protection checks
-	rom[0xfa0] = 0x28;
-	rom[0xfa1] = 0x1d; //patch protection check
-	rom[0x7ed] = 0x18; //patch "winning protection" check
-	rom[0x9bb] = 0x18; //patch "losing protection" check
-#endif
-}
-
-void subsino_state::init_tesorone()
-{
-#if 1
-	uint8_t *rom = memregion( "maincpu" )->base();
-	// HACK: patch protection checks
-	rom[0x10a4] = 0x18; // patch protection check ("ERROR 08073"):
-	rom[0x10a5] = 0x11;
-	rom[0x08b6] = 0x18; // patch "winning protection" check
-	rom[0x0a84] = 0x18; // patch "losing protection" check
-#endif
-}
-
-void subsino_state::init_tesorone230()
-{
-#if 1
-	uint8_t *rom = memregion( "maincpu" )->base();
-	// HACK: patch protection checks
-	rom[0x10a8] = 0x18; // patch protection check ("ERROR 08073"):
-	rom[0x10a9] = 0x11;
-	rom[0x08ba] = 0x18; // patch "winning protection" check
-	rom[0x0a88] = 0x18; // patch "losing protection" check
-#endif
-}
-
-void subsino_state::init_grndprix()
-{
-#if 1
-	uint8_t *rom = memregion( "maincpu" )->base();
-	// HACK: patch protection checks
-	rom[0x1464] = 0x18; // patch protection check
-	rom[0x1465] = 0x11;
-	rom[0x07ab] = 0x18; // patch "winning protection" check
-	rom[0x096f] = 0x18; // patch "losing protection" check
-#endif
-}
-
-template <offs_t Offset>
-void subsino_state::init_trsocean()
-{
-#if 1
-	uint8_t *rom = memregion( "maincpu" )->base();
-	// HACK: patch protection check ("ERROR 08073")
-	rom[Offset] = 0x00;
-
-	//TODO:
-	//rom[0x7ab] = 0x18; //patch "winning protection" check
-	//rom[0x96f] = 0x18; //patch "losing protection" check
-#endif
 }
 
 } // anonymous namespace
@@ -4240,20 +4472,21 @@ GAMEL( 1998, ndongmul,    0,        newhunterb, tisub,    subsino_state, init_ne
 
 GAMEL( 1991, crsbingo,    0,        crsbingo,   crsbingo, subsino_state, init_crsbingo,        ROT0, "Subsino",           "Poker Carnival",                              0,                   layout_crsbingo )
 
-GAMEL( 1994, dinofmly,    0,        dinofmly,   sharkpy,  subsino_state, empty_init,           ROT0, "Subsino",           "Dino Family",                                 MACHINE_NOT_WORKING, layout_sharkpy  ) // stops with 'error password' message during boot
-GAMEL( 1995, dinofmlya,   dinofmly, dinofmly,   sharkpy,  subsino_state, empty_init,           ROT0, "Tangasoft",         "Dino Family (Portuguese, Tangasoft license)", MACHINE_NOT_WORKING, layout_sharkpy  ) // stops with 'error password' message during boot
+GAMEL( 1994, dinofmly,    0,        dinofmly,   dinofmly, subsino_state, empty_init,           ROT0, "Subsino",           "Dino Family",                                 MACHINE_NOT_WORKING, layout_sharkpy  )
+GAMEL( 1995, dinofmlya,   dinofmly, dinofmly,   dinofmly, subsino_state, empty_init,           ROT0, "Tangasoft",         "Dino Family (Portuguese, Tangasoft license)", MACHINE_NOT_WORKING, layout_sharkpy  )
 
-GAMEL( 1995, stbsub,      0,        stbsub,     stbsub,   subsino_state, init_stbsub,          ROT0, "American Alpha",    "Treasure Bonus (Subsino, v1.6)",              0,                   layout_stisub   ) // board CPU module marked 'Super Treasure Island' (alt title?)
-GAMEL( 1995, stisub,      stbsub,   stbsub,     stbsub,   subsino_state, init_stisub,          ROT0, "Subsino",           "Super Treasure Island (Italy, v1.6)",         0,                   layout_stisub   )
-GAMEL( 1995, tesorone,    stbsub,   stbsub,     tesorone, subsino_state, init_tesorone,        ROT0, "Subsino",           "Tesorone Dell'Isola (Italy, v2.41)",          0,                   layout_stisub   )
-GAMEL( 1995, tesorone240, stbsub,   stbsub,     tesorone, subsino_state, init_tesorone,        ROT0, "Subsino",           "Tesorone Dell'Isola (Italy, v2.40)",          0,                   layout_stisub   )
-GAMEL( 1995, tesorone230, stbsub,   stbsub,     tesorone, subsino_state, init_tesorone230,     ROT0, "Subsino",           "Tesorone Dell'Isola (Italy, v2.30)",          0,                   layout_stisub   )
+GAMEL( 1995, stbsub,      0,        stbsub,     stbsub,   subsino_state, empty_init,           ROT0, "American Alpha",    "Treasure Bonus (Subsino, v1.6)",              0,                   layout_stisub   ) // board CPU module marked 'Super Treasure Island' (alt title?)
+GAMEL( 1995, stisub,      stbsub,   stbsub,     stbsub,   subsino_state, empty_init,           ROT0, "Subsino",           "Super Treasure Island (Italy, v1.6)",         0,                   layout_stisub   )
+GAMEL( 1995, tesorone,    stbsub,   stbsub,     tesorone, subsino_state, empty_init,           ROT0, "Subsino",           "Tesorone Dell'Isola (Italy, v2.41)",          0,                   layout_stisub   )
+GAMEL( 1995, tesorone240, stbsub,   stbsub,     tesorone, subsino_state, empty_init,           ROT0, "Subsino",           "Tesorone Dell'Isola (Italy, v2.40)",          0,                   layout_stisub   )
+GAMEL( 1995, tesorone230, stbsub,   stbsub,     tesorone, subsino_state, empty_init,           ROT0, "Subsino",           "Tesorone Dell'Isola (Italy, v2.30)",          0,                   layout_stisub   )
 GAMEL( 1995, sevenlnd,    stbsub,   sevenlnd,   stbsub,   subsino_state, empty_init,           ROT0, "bootleg",           "Seven Land",                                  MACHINE_NOT_WORKING, layout_stisub   )
 GAMEL( 1995, luckyseven,  stbsub,   sevenlnd,   stbsub,   subsino_state, empty_init,           ROT0, "bootleg",           "Lucky Seven",                                 MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING, layout_stisub   )
-GAMEL( 1995, grndprix,    stbsub,   stbsub,     stbsub,   subsino_state, init_grndprix,        ROT0, "bootleg",           "Grand Prix (Treasure Bonus bootleg)",         MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING, layout_stisub   ) // bad dump of a GFX ROM
+GAMEL( 1995, grndprix,    stbsub,   stbsub,     stbsub,   subsino_state, empty_init,           ROT0, "bootleg",           "Grand Prix (Treasure Bonus bootleg)",         MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING, layout_stisub   ) // bad dump of a GFX ROM
 
-GAME(  1996, trsocean,    0,        trsocean,   stbsub,   subsino_state, init_trsocean<0x933>, ROT0, "Subsino / Sunwise", "Treasure Ocean (v1.5A)",                      MACHINE_NOT_WORKING ) // inputs/outputs
-GAME(  1996, trsoceana,   trsocean, trsocean,   stbsub,   subsino_state, init_trsocean<0xe1f>, ROT0, "Subsino",           "Treasure Ocean (v1.2)",                       MACHINE_IMPERFECT_GRAPHICS | MACHINE_NOT_WORKING ) // inputs/outputs. Can only get to the cover puzzle game, so the graphics of the main game are untested
+GAME(  1996, trsocean,    0,        trsocean,   stbsub,   subsino_state, empty_init,           ROT0, "Subsino / Sunwise", "Treasure Ocean (v1.5A)",                      MACHINE_NOT_WORKING ) // inputs/outputs
+
+GAME(  1996, wtrnympha,   wtrnymph, wtrnympha,  wtrnymph, subsino_state, empty_init,           ROT0, "Subsino",           "Water-Nymph (v1.2)",                          MACHINE_NOT_WORKING )
 
 GAMEL( 1996, sharkpy,     0,        sharkpy,    sharkpy,  subsino_state, init_sharkpy,         ROT0, "Subsino",           "Shark Party (Italy, v1.3)",                   0,                   layout_sharkpy  ) // missing POST messages?
 GAMEL( 1996, sharkpya,    sharkpy,  sharkpy,    sharkpy,  subsino_state, init_sharkpy,         ROT0, "Subsino",           "Shark Party (Italy, v1.6)",                   0,                   layout_sharkpy  ) // missing POST messages?
@@ -4263,8 +4496,8 @@ GAMEL( 1995, victor6,     0,        sharkpy,    victor6,  subsino_state, init_sh
 GAMEL( 1995, victor6a,    victor6,  sharkpy,    victor6a, subsino_state, init_sharkpye,        ROT0, "American Alpha",    "Victor 6 (v2.3)",                             0,                   layout_sharkpye ) // ^^
 GAMEL( 1995, victor6b,    victor6,  sharkpy,    victor6b, subsino_state, init_sharkpye,        ROT0, "American Alpha",    "Victor 6 (v1.2)",                             0,                   layout_sharkpye ) // ^^ Version # according to label, not displayed
 
-GAMEL( 1996, smoto20,     0,        srider,     smoto20,  subsino_state, init_smoto20,         ROT0, "Subsino",           "Super Rider (Italy, v2.0)",                   0,                   layout_smoto    )
-GAMEL( 1996, smoto16,     smoto20,  srider,     smoto16,  subsino_state, init_smoto16,         ROT0, "Subsino",           "Super Moto (Italy, v1.6)",                    0,                   layout_smoto    )
-GAMEL( 1996, smoto13,     smoto20,  srider,     smoto16,  subsino_state, init_smoto13,         ROT0, "Subsino",           "Super Rider (v1.3)",                          0,                   layout_smoto    )
+GAMEL( 1996, smoto20,     0,        smoto,      smoto20,  subsino_state, empty_init,           ROT0, "Subsino",           "Super Rider (Italy, v2.0)",                   0,                   layout_smoto    )
+GAMEL( 1996, smoto16,     smoto20,  smoto,      smoto16,  subsino_state, empty_init,           ROT0, "Subsino",           "Super Moto (Italy, v1.6)",                    0,                   layout_smoto    )
+GAMEL( 1996, smoto13,     smoto20,  smoto,      smoto16,  subsino_state, empty_init,           ROT0, "Subsino",           "Super Rider (v1.3)",                          0,                   layout_smoto    )
 
 GAME(  1996, mtrainnv,    mtrain,   stbsub,     stbsub,   subsino_state, empty_init,           ROT0, "Subsino",           "Magic Train (Clear NVRAM ROM?)",              MACHINE_NOT_WORKING )
