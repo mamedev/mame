@@ -80,21 +80,27 @@ void databoard_4105_device::device_add_mconfig(machine_config &config)
 
 INPUT_PORTS_START( databoard_4105 )
 	PORT_START("1E")
-	PORT_DIPNAME( 0x03, 0x03, "Stepping" ) PORT_DIPLOCATION("1E:1,2")
+	PORT_DIPNAME( 0x03, 0x03, "Stepping" ) PORT_DIPLOCATION("1E:8,7")
 	PORT_DIPSETTING(    0x00, DEF_STR( Normal ) )
 	PORT_DIPSETTING(    0x01, "Half (Seagate/Texas)" )
 	PORT_DIPSETTING(    0x02, "Half (Tandon)" )
 	PORT_DIPSETTING(    0x03, "Buffered" )
-	PORT_DIPNAME( 0x0c, 0x04, "Heads" ) PORT_DIPLOCATION("1E:3,4")
+	PORT_DIPNAME( 0x0c, 0x04, "Heads" ) PORT_DIPLOCATION("1E:6,5")
 	PORT_DIPSETTING(    0x00, "2" )
 	PORT_DIPSETTING(    0x04, "4" )
 	PORT_DIPSETTING(    0x08, "6" )
 	PORT_DIPSETTING(    0x0c, "8" )
-	PORT_DIPNAME( 0xf0, 0x30, "Drive Type" ) PORT_DIPLOCATION("1E:5,6,7,8")
-	PORT_DIPSETTING(    0x00, "Seagate ST506" )
-	PORT_DIPSETTING(    0x10, "Rodime RO100" )
-	PORT_DIPSETTING(    0x20, "Shugart SA600" )
-	PORT_DIPSETTING(    0x30, "Seagate ST412" )
+	// drive types from the 4105-10C manual, where 0x10, 0x20 and 0x60 are reserved
+	// the ABC 1600 service manual lists the 4105-00 types, but does not name the card revision
+	PORT_DIPNAME( 0x70, 0x30, "Drive Type" ) PORT_DIPLOCATION("1E:4,3,2")
+	PORT_DIPSETTING(    0x00, "Seagate ST5xx" )
+	PORT_DIPSETTING(    0x30, "Seagate ST4xx" )
+	PORT_DIPSETTING(    0x40, "BASF 618x" )
+	PORT_DIPSETTING(    0x50, "Shugart SA7xx" )
+	PORT_DIPSETTING(    0x70, "Vertex V170" ) // ignores stepping and heads
+	PORT_DIPNAME( 0x80, 0x00, "Drive Initialization" ) PORT_DIPLOCATION("1E:1")
+	PORT_DIPSETTING(    0x00, "Required (Xebec/Western Digital)" )
+	PORT_DIPSETTING(    0x80, "Not Required (Adaptec)" )
 
 	PORT_START("5E")
 	PORT_DIPNAME( 0x3f, 0x25, "Card Address" ) PORT_DIPLOCATION("5E:1,2,3,4,5,6")
@@ -125,6 +131,13 @@ ioport_constructor databoard_4105_device::device_input_ports() const
 
 INPUT_PORTS_START( databoard_4105_00 )
 	PORT_INCLUDE( databoard_4105 )
+
+	PORT_MODIFY("1E")
+	PORT_DIPNAME( 0xf0, 0x30, "Drive Type" ) PORT_DIPLOCATION("1E:4,3,2,1")
+	PORT_DIPSETTING(    0x00, "Seagate ST506" )
+	PORT_DIPSETTING(    0x10, "Rodime RO100" )
+	PORT_DIPSETTING(    0x20, "Shugart SA600" )
+	PORT_DIPSETTING(    0x30, "Seagate ST412" )
 
 	PORT_MODIFY("5E")
 	PORT_BIT( 0x30, 0x20, IPT_CUSTOM )
@@ -283,19 +296,7 @@ void databoard_4105_device::update_dma()
 	m_drq = drq_phase() && req;
 
 	// IRQ
-	bool irq = 1;
-	if (DMA_O2)
-	{
-		if (DMA_O1 && m_drq)
-		{
-			irq = 0;
-		}
-	}
-	else if (DMA_O3)
-	{
-		irq = 0;
-	}
-	m_slot->irq_w(irq);
+	m_slot->irq_w(!((DMA_O1 && m_drq) || (DMA_O3 && !DMA_O2)));
 }
 
 
@@ -316,9 +317,9 @@ void databoard_4105_device::write_dma_register(uint8_t data)
 	    2
 	    3
 	    4
-	    5       byte interrupt enable?
-	    6       DMA/CPU mode (1=DMA, 0=CPU)?
-	    7       error interrupt enable?
+	    5       CPU mode interrupt
+	    6       DMA/CPU mode (1=DMA, 0=CPU)
+	    7       DMA request interrupt enable
 
 	*/
 
@@ -374,7 +375,8 @@ void databoard_4105_device::scsi_ctrl_changed()
 
 void databoard_4105_device::abcbus_cs(uint8_t data)
 {
-	m_cs = (data == m_5e->read());
+	// DM8131 only compares D0-D5
+	m_cs = ((data & 0x3f) == m_5e->read());
 }
 
 
