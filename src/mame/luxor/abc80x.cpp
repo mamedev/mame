@@ -302,14 +302,6 @@ void abc806_state::read_pal_p4(offs_t offset, bool m1l, bool xml, offs_t &m, boo
 	vr = (offset & 0xf800) != 0x7800;
 	bool mux = 0;
 
-	if (!m_keydtr && offset < 0x8000)
-	{
-		romd = 1;
-		hre = 1;
-		vr = 1;
-		mux = 0;
-	}
-
 	if (m_eme && !enl)
 	{
 		romd = 1;
@@ -317,6 +309,15 @@ void abc806_state::read_pal_p4(offs_t offset, bool m1l, bool xml, offs_t &m, boo
 		hre = 1;
 		vr = 1;
 		mux = 1;
+	}
+
+	// A low KEYDTR overrides the 4K page mapping
+	if (!m_keydtr && offset < 0x8000)
+	{
+		romd = 1;
+		hre = 1;
+		vr = 1;
+		mux = 0;
 	}
 
 	if (!m1l)
