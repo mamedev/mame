@@ -766,6 +766,12 @@ void voodoo_2_device::device_start()
 	// TMU configuration has an extra bit
 	m_renderer->set_tmu_config(m_renderer->tmu_config() | 0x800);
 
+	// texels are stored in tiles: only visible when a texture is loaded in
+	// pieces by moving texBaseAddr, as Silent Scope 2 does with 32-row strips
+	// (its textures and the sky that clears each frame came out incomplete)
+	m_tmu[0].set_tiled(true);
+	m_tmu[1].set_tiled(true);
+
 	// initialize Voodoo 2 additions
 	m_sverts = 0;
 	m_cmdfifo.init(m_fbram, m_fbmask + 1);
