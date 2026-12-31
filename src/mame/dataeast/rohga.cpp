@@ -1272,10 +1272,8 @@ void rohga_state::rohga_base(machine_config &config)
 	BUFFERED_SPRITERAM16(config, m_spriteram[0]);
 
 	screen_device &screen(SCREEN(config, "screen"));
-	screen.set_refresh_hz(58);
-	screen.set_vblank_time(ATTOSECONDS_IN_USEC(529));
-	screen.set_size(40*8, 32*8);
-	screen.set_visarea(0*8, 40*8-1, 1*8, 31*8-1);
+	// unverified, assume same as cninja.cpp
+	screen.set_raw(28_MHz_XTAL / 4, 442, 0, 320, 274, 8, 248);
 
 	PALETTE(config, m_palette).set_entries(2048);
 
