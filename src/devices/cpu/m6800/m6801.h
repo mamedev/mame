@@ -280,6 +280,9 @@ public:
 
 protected:
 	mc68120_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock, address_map_constructor internal);
+
+	virtual u64 execute_clocks_to_cycles(u64 clocks) const noexcept override { return clocks; }
+	virtual u64 execute_cycles_to_clocks(u64 cycles) const noexcept override { return cycles; }
 };
 
 
