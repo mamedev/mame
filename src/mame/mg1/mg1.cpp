@@ -7,14 +7,7 @@
  * Sources:
  *   - http://www.cpu-ns32k.net/Whitechapel.html
  *
- * TODO:
- *   - mouse
- */
-/*
- * WIP
- *  - boots 42nix from hard disk image
- *  - cursor sometimes "trapped"
- *  - keyboard intermittently outputs garbage
+ * Boots 42nix from hard disk.
  */
 
 #include "emu.h"
@@ -47,6 +40,8 @@
 
 #include "screen.h"
 #include "speaker.h"
+
+#include <algorithm>
 
 #include "mg1.lh"
 
@@ -412,8 +407,9 @@ MC6845_END_UPDATE(mg1_state::draw_cursor)
 	}
 
 	s32 const cursor_y = m_cursor_cnt[0].value;
-	// The IOP adds 134 before splitting X into 64-pixel columns and
-	// a complemented six-bit delay. Undo the remaining 134 - 64 - 63.
+	// Infer the seven-pixel bias from the boot ROM's default IOP X offset
+	// (134), one 64-pixel column and the complemented delay (134 - 64 - 63).
+	// The host can reprogram the offset.
 	s32 const cursor_x = m_cursor_cnt[1].value - BIT(m_cursor_reg, 2, 6) - 7;
 
 	rectangle cursor(cursor_x, cursor_x + 63, cursor_y, cursor_y + 63);
@@ -427,12 +423,12 @@ MC6845_END_UPDATE(mg1_state::draw_cursor)
 
 		// The shift register starts with byte 7, then loads bytes 0..6
 		// (MG-1 hardware description, section 3.4).
-		auto const cursor_byte = [this, va](unsigned bit)
+		auto const cursor_byte = [this, va](u32 bit)
 		{
 			return m_ram->read((va << 3) | BYTE8_XOR_LE(((bit >> 3) + 7) & 7));
 		};
 
-		unsigned bit = cursor.left() - cursor_x;
+		u32 bit = cursor.left() - cursor_x;
 		u8 data = cursor_byte(bit);
 
 		for (s32 x = cursor.left(); x <= cursor.right(); x++)
@@ -599,7 +595,7 @@ void mg1_state::mg1(machine_config &config)
 	 * selects a 256 divisor, giving a 9600Hz clock which after the 8x divider in the IOP gives a 1200 baud data rate.
 	 */
 	clock_device &kbd_clk(CLOCK(config, "kbd_clock", 2.4576_MHz_XTAL / 256));
-	kbd_clk.signal_handler().set([this](int state) { if (state) m_iop->clock_serial_oversampled(); });
+	kbd_clk.signal_handler().set([this](int state) { if (state) m_iop->clock_serial(); });
 
 	SPEAKER(config, "mono").front_center();
 	SPEAKER_SOUND(config, m_buzzer);
