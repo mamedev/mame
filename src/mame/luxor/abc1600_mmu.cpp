@@ -96,6 +96,7 @@ abc1600_mmu_device::abc1600_mmu_device(machine_config const &mconfig, char const
 	m_fpu(*this, finder_base::DUMMY_TAG),
 	m_segment_ram(*this, "segment_ram", 0x400, ENDIANNESS_LITTLE),
 	m_page_ram(*this, "page_ram", 0x400*2, ENDIANNESS_LITTLE),
+	m_parity(*this, "parity", RAM_SIZE / 8, ENDIANNESS_BIG),
 	m_rstbut(false),
 	m_partst(false),
 	m_parity_error(false),
@@ -147,8 +148,6 @@ void abc1600_mmu_device::device_start()
 	for (auto & s : m_page_ram)
 		s = 0xffff;
 
-	m_parity = make_unique_clear<u8[]>(RAM_SIZE / 8);
-
 	state_add(0, "TASK", m_mmu->m_task).formatstr("%2u");
 	state_add(1, "BOOTE", m_mmu->m_boote).formatstr("%1u");
 	state_add(2, "MAGIC", m_mmu->m_magic).formatstr("%1u");
@@ -158,7 +157,6 @@ void abc1600_mmu_device::device_start()
 	save_item(NAME(m_partst));
 	save_item(NAME(m_parity_error));
 	save_item(NAME(m_parity_used));
-	save_pointer(NAME(m_parity), RAM_SIZE / 8);
 	save_item(NAME(m_sysfs));
 	save_item(NAME(m_sysscc));
 	save_item(NAME(m_dmamap));

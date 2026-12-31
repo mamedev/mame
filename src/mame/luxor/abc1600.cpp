@@ -672,7 +672,7 @@ void abc1600_state::cpu_space_map(address_map &map)
 	map(0xffff0, 0xfffff).m(m_maincpu, FUNC(m68008_device::autovectors_map));
 	map(0xffff5, 0xffff5).lr8(NAME([this]() -> u8 { return m_cio->intack_r(); }));
 	map(0xffffb, 0xffffb).lr8(NAME([this]() -> u8 { return scc_irq_ack_r(); }));
-	map(0xfffff, 0xfffff).lr8(NAME([this]() -> u8 { return nmi_ack_r(); }));
+	map(0xfffff, 0xfffff).r(FUNC(abc1600_state::nmi_ack_r));
 }
 
 

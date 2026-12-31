@@ -152,6 +152,7 @@ private:
 	required_device<abc1600_fpu_slot_device> m_fpu;
 	memory_share_creator<u8> m_segment_ram;
 	memory_share_creator<u16> m_page_ram;
+	memory_share_creator<u8> m_parity; // RAM bytes with wrong parity, one bit each
 
 	void boot_map(address_map &map) ATTR_COLD;
 	void mac_map(address_map &map) ATTR_COLD;
@@ -183,7 +184,6 @@ private:
 	// RAM parity
 	bool m_parity_error;                // 18B/2
 	bool m_parity_used;                 // some bytes have been written with wrong parity
-	std::unique_ptr<u8[]> m_parity;     // bytes with wrong parity, one bit each
 	bool m_sysfs;
 	bool m_sysscc;
 
