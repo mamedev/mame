@@ -1451,10 +1451,23 @@ void tmnt2_state::tmnt2_put_word( uint32_t addr, uint16_t data )
 
 void tmnt2_state::tmnt2_prot_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
+	/*
+	    Offset scale factor (0x100 = 1.0) for a zoom value. The index is the
+	    high byte of the zoom value & 0x7f. The game keeps the matching 053245
+	    zoom values and these scale factors (0x4000 / zoom) in ROM tables and
+	    uses them when it builds sprites in software (object types 0x08 and
+	    0x14). The expressions below give the same values for all 128 entries.
+	*/
+	auto const scale = [] (unsigned index) -> int
+	{
+		unsigned const zoom = (index < 0x18) ? 0x1ff : (index < 0x50) ? (0x1000 / (index - 15)) : (0x8f - index);
+		return 0x4000 / zoom;
+	};
+
 	uint32_t src_addr, dst_addr, mod_addr, attr1, code, attr2, cbase, cmod, color;
-	int xoffs, yoffs, xmod, ymod, zmod, xzoom, yzoom, f1, f2;
+	int xoffs, yoffs, xscale, yscale, f1, f2, type;
 	uint16_t src[4], mod[24];
-	uint8_t keepaspect, xlock, ylock, zlock;
+	uint8_t zlock;    // second cell of an object (shadow, hoverboard...): no height offset
 
 	COMBINE_DATA(&m_protram[offset]);
 
@@ -1471,8 +1484,8 @@ void tmnt2_state::tmnt2_prot_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 
 	for (int i = 0; i < 4; i++)
 		src[i] = tmnt2_get_word(src_addr + i);
-	for (int i = 0; i < 24; i++) mod[i] =
-		tmnt2_get_word(mod_addr + i);
+	for (int i = 0; i < 24; i++)
+		mod[i] = tmnt2_get_word(mod_addr + i);
 
 	code = src[0];            // code
 
@@ -1488,82 +1501,51 @@ void tmnt2_state::tmnt2_prot_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 
 	f2 = mod[0];
 	attr2 |= f2 & 0x0060;     // priority
-	keepaspect = (f2 & 0x0014) == 0x0014;
 	if (f2 & 0x8000) { attr1 |= 0x8000; }   // active
-	if (keepaspect) { attr1 |= 0x4000; }    // keep aspect
-//  if (f2 & 0x????) { attr1 ^= 0x2000; yoffs = -yoffs; }    // flip y (not used?)
-	if (f2 & 0x4000) { attr1 ^= 0x1000; xoffs = -xoffs; }    // flip x
-
-	xmod = (int16_t)mod[6];   // global x
-	ymod = (int16_t)mod[7];   // global y
-	zmod = (int16_t)mod[8];   // global z
-	xzoom = mod[0x1c / 2];
-	yzoom = (keepaspect) ? xzoom : mod[0x1e / 2];
-
-	xlock = ylock = (f2 & 0x003b) == 0x0020;
+	if (f2 & 0x0010) { attr1 |= 0x4000; }   // single zoom value -> keep aspect
+	if (f2 & 0x4000) { attr1 ^= 0x1000; xoffs = -xoffs; }  // flip x
 
 	/*
-	    Scale factor is non-linear. The zoom vales are looked-up from
-	    two to three nested tables and passed through a series of math
-	    operations. The 053990 protection chip is suspected to have its
-	    own tables for translating zoom values to final scale factors.
-	    Currently, the scale curve is only approximated.
-
-	    The most accurate method is to trace how the zoom is transformed
-	    reverse the maths, plug the result into the sprite zoom code and
-	    derive the scale factor from there; but zooming would still suffer
-	    from precision loss in k053245->sprites_draw() and drawgfx()
-	    producing gaps in logical sprite groups.
-
-	    A few sample points on the real curve:
-
-	     Zoom | Scale factor
-	    ------+--------------
-	     0    | 0.0
-	     0x2c | 0x40/0x8d
-	     0x2f | 0x40/0x80
-	     0x4f | 1.0
-	     0x60 | 0x40/0x2f
-	     0x7b | 0x40/0x14
+	    The object type (f2 & 0x1c) is the same value the game uses to pick
+	    its sprite build routine:
+	      0x00/0x0c/0x18/0x1c  no zoom
+	      0x04                 separate x and y zoom
+	      0x10                 one zoom value for both axes
+	      0x08/0x14            the game computes the position in software and
+	                           does not ask the 053990 for it
+	    With (f2 & 0x3b) == 0x20 the offsets are not scaled even if the
+	    sprite itself is zoomed (e.g. the water pipes in the sewer level).
 	*/
-	if (!xlock)
-	{
-		int z = xzoom - 0x4f00;
-		if (z > 0)
-		{
-			z >>= 8;
-			xoffs += (int)(pow(z, /*1.898461*/1.891292) * xoffs / 599.250121);
-		}
-		else if (z < 0)
-		{
-			z = (z >> 3) + (z >> 4) + (z >> 5) + (z >> 6) + xzoom;
-			xoffs = (z > 0) ? (xoffs * z / 0x4f00) : 0;
-		}
-	}
-	if (!ylock)
-	{
-		int z = yzoom - 0x4f00;
-		if (z > 0)
-		{
-			z >>= 8;
-			yoffs += (int)(pow(z, /*1.898461*/1.891292) * yoffs / 599.250121);
-		}
-		else if (z < 0)
-		{
-			z = (z >> 3) + (z >> 4) + (z >> 5) + (z >> 6) + yzoom;
-			yoffs = (z > 0) ? (yoffs * z / 0x4f00) : 0;
-		}
-
-	}
-	if (!zlock) yoffs += zmod;
-	xoffs += xmod;
-	yoffs += ymod;
+	type = f2 & 0x1c;
 
 	tmnt2_put_word(dst_addr +  0, attr1);
 	tmnt2_put_word(dst_addr +  2, code);
+	tmnt2_put_word(dst_addr + 12, attr2 | color);
+
+	if (type == 0x08 || type == 0x14)
+		return;
+
+	xscale = yscale = 0x100;
+	if ((f2 & 0x003b) != 0x0020)
+	{
+		if (type == 0x04)
+		{
+			xscale = scale((mod[0x1c / 2] >> 8) & 0x7f);
+			yscale = scale((mod[0x1e / 2] >> 8) & 0x7f);
+		}
+		else if (type == 0x10)
+			xscale = yscale = scale((mod[0x1c / 2] >> 8) & 0x7f);
+	}
+
+	xoffs = (xoffs * xscale) >> 8;
+	yoffs = (yoffs * yscale) >> 8;
+
+	xoffs += (int16_t)mod[0x0c / 2];      // global x
+	yoffs += (int16_t)mod[0x0e / 2];      // global y
+	yoffs += (int16_t)(zlock ? mod[0x2c / 2] : mod[0x10 / 2]);  // ground offset / height
+
 	tmnt2_put_word(dst_addr +  4, (uint32_t)yoffs);
 	tmnt2_put_word(dst_addr +  6, (uint32_t)xoffs);
-	tmnt2_put_word(dst_addr + 12, attr2 | color);
 }
 
 #else // for reference; do not remove
