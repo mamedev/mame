@@ -178,6 +178,7 @@ A=AMA, P=PRO, these keys don't exist, and so the games cannot be played.
 #include "bus/centronics/ctronics.h"
 #include "bus/generic/carts.h"
 #include "bus/generic/slot.h"
+#include "bus/tutor/slot.h"
 
 #include "softlist_dev.h"
 #include "speaker.h"
@@ -195,14 +196,15 @@ public:
 		m_cass(*this, "cassette"),
 		m_centronics(*this, "centronics"),
 		m_cent_data_out(*this, "cent_data_out"),
-		m_bank1(*this, "bank1"),
-		m_bank2(*this, "bank2"),
+		m_adapter(*this, "adapter"),
+		m_rom(*this, "maincpu"),
+		m_jumpers(*this, "JUMPERS"),
 		m_io_line(*this, "LINE%u", 0U),
-		m_io_line_alt(*this, "LINE%u_alt", 4U),
-		m_bank1_switching(0)
+		m_io_line_alt(*this, "LINE%u_alt", 4U)
 	{
 	}
 
+	void pyuuta(machine_config &config);
 	void pyuutajr(machine_config &config);
 	void tutor(machine_config &config);
 
@@ -212,23 +214,26 @@ protected:
 
 private:
 	required_device<tms9995_device> m_maincpu;
-	required_device<generic_slot_device> m_cart;
+	required_device<tutor_cart_slot_device> m_cart;
 	optional_device<cassette_image_device> m_cass;
 	optional_device<centronics_device> m_centronics;
 	optional_device<output_latch_device> m_cent_data_out;
-	required_memory_bank m_bank1;
-	required_memory_bank m_bank2;
+	optional_device<generic_slot_device> m_adapter;
+	required_region_ptr<uint8_t> m_rom;
+	optional_ioport m_jumpers;
 	optional_ioport_array<8> m_io_line;
 	optional_ioport_array<2> m_io_line_alt;
-	memory_region *m_cart_rom;
 
 	int m_tape_interrupt_enable;
 	emu_timer *m_tape_interrupt_timer;
 
-	int m_bank1_switching;
 	int m_centronics_busy;
 
 	uint8_t key_r(offs_t offset);
+	std::pair<std::error_condition, std::string> adapter_load(device_image_interface &image);
+	uint8_t bios_r(offs_t offset);
+	uint8_t cart_r(offs_t offset);
+	void cart_w(offs_t offset, uint8_t data);
 	uint8_t tutor_mapper_r(offs_t offset);
 	void tutor_mapper_w(offs_t offset, uint8_t data);
 	uint8_t tutor_cassette_r();
@@ -250,32 +255,7 @@ private:
 
 void tutor_state::machine_start()
 {
-	std::string region_tag;
-	m_cart_rom = memregion(region_tag.assign(m_cart->tag()).append(GENERIC_ROM_REGION_TAG));
-
 	m_tape_interrupt_timer = timer_alloc(FUNC(tutor_state::tape_interrupt_handler), this);
-
-	m_bank1->configure_entry(0, memregion("maincpu")->base() + 0x4000);
-	m_bank1->set_entry(0);
-	m_bank2->configure_entry(0, memregion("maincpu")->base() + 0x8000);
-	m_bank2->set_entry(0);
-
-	if (m_cart_rom)
-	{
-		if (m_cart_rom->bytes() > 0x4000)
-		{
-			m_bank1_switching = 1;
-			m_bank1->configure_entry(1, m_cart_rom->base());
-			m_bank1->set_entry(1);
-			m_bank2->configure_entry(1, m_cart_rom->base() + 0x4000);
-			m_bank2->set_entry(1);
-		}
-		else
-		{
-			m_bank2->configure_entry(1, m_cart_rom->base());
-			m_bank2->set_entry(1);
-		}
-	}
 }
 
 void tutor_state::machine_reset()
@@ -331,6 +311,61 @@ uint8_t tutor_state::key_r(offs_t offset)
     Cartridge may also define a boot ROM at base >0000 (see below).
 */
 
+/*
+    Upgrade adapter:
+
+    tanam's adapter plugs into the expansion slot of the original Pyuuta. It
+    disables the built-in system ROM and uses one half of a 27C512 instead, at
+    >0000->3fff or >0000->7fff.
+
+    https://tms9918.hatenablog.com/entry/2018/12/15/142407
+*/
+
+std::pair<std::error_condition, std::string> tutor_state::adapter_load(device_image_interface &image)
+{
+	uint32_t const size = m_adapter->common_get_size("rom");
+
+	if ((size != 0x4000) && (size != 0x8000) && (size != 0x10000))
+		return std::make_pair(image_error::INVALIDLENGTH, "System ROM image must be 16K, 32K or 64K");
+
+	m_adapter->rom_alloc(size, GENERIC_ROM8_WIDTH, ENDIANNESS_BIG);
+	m_adapter->common_load_rom(m_adapter->get_rom_base(), size, "rom");
+	return std::make_pair(std::error_condition(), std::string());
+}
+
+uint8_t tutor_state::bios_r(offs_t offset)
+{
+	if (!m_adapter || !m_adapter->exists())
+		return m_rom[offset];
+
+	ioport_value const jumpers = m_jumpers->read();
+	if ((offset >= 0x4000) && !BIT(jumpers, 1))
+		return 0; // built-in ROM is disabled
+
+	return m_adapter->get_rom_base()[(offset | (BIT(jumpers, 0) << 15)) & (m_adapter->get_rom_size() - 1)];
+}
+
+uint8_t tutor_state::cart_r(offs_t offset)
+{
+	offset += 0x4000;
+
+	if (m_cart->selected(offset))
+		return m_cart->read(offset);
+
+	if (offset < 0x8000)
+		return bios_r(offset);
+
+	return (offset < 0xc000) ? m_rom[offset] : 0; // nothing at >c000 without a cartridge
+}
+
+void tutor_state::cart_w(offs_t offset, uint8_t data)
+{
+	offset += 0x4000;
+
+	if (m_cart->selected(offset))
+		m_cart->write(offset, data);
+}
+
 uint8_t tutor_state::tutor_mapper_r(offs_t offset)
 {
 	int reply;
@@ -361,18 +396,12 @@ void tutor_state::tutor_mapper_w(offs_t offset, uint8_t data)
 
 	case 0x08:
 		/* disable cartridge ROM, enable BASIC ROM at base >8000 */
-		m_bank1->set_entry(0);
-		m_bank2->set_entry(0);
+		m_cart->enable_w(0);
 		break;
 
 	case 0x0c:
 		/* enable cartridge ROM, disable BASIC ROM at base >8000 */
-		if (m_cart_rom)
-		{
-			if (m_bank1_switching)
-				m_bank1->set_entry(1);
-			m_bank2->set_entry(1);
-		}
+		m_cart->enable_w(1);
 		break;
 
 	default:
@@ -559,10 +588,8 @@ void tutor_state::test_w(offs_t offset, uint8_t data)
 
 void tutor_state::tutor_memmap(address_map &map)
 {
-	map(0x0000, 0x3fff).rom();
-	map(0x4000, 0x7fff).bankr("bank1").nopw();
-	map(0x8000, 0xbfff).bankr("bank2").nopw();
-	map(0xc000, 0xdfff).noprw(); /*free for expansion, or cartridge ROM?*/
+	map(0x0000, 0x3fff).r(FUNC(tutor_state::bios_r));
+	map(0x4000, 0xdfff).rw(FUNC(tutor_state::cart_r), FUNC(tutor_state::cart_w)); /*system ROM or cartridge*/
 
 	map(0xe000, 0xe000).rw("tms9928a", FUNC(tms9928a_device::vram_read), FUNC(tms9928a_device::vram_write));    /*VDP data*/
 	map(0xe002, 0xe002).rw("tms9928a", FUNC(tms9928a_device::register_read), FUNC(tms9928a_device::register_write));/*VDP status*/
@@ -577,9 +604,7 @@ void tutor_state::tutor_memmap(address_map &map)
 void tutor_state::pyuutajr_mem(address_map &map)
 {
 	map(0x0000, 0x3fff).rom();
-	map(0x4000, 0x7fff).bankr("bank1").nopw();
-	map(0x8000, 0xbfff).bankr("bank2").nopw();
-	map(0xc000, 0xdfff).noprw(); /*free for expansion, or cartridge ROM?*/
+	map(0x4000, 0xdfff).rw(FUNC(tutor_state::cart_r), FUNC(tutor_state::cart_w)); /*system ROM or cartridge*/
 
 	map(0xe000, 0xe000).rw("tms9928a", FUNC(tms9928a_device::vram_read), FUNC(tms9928a_device::vram_write));    /*VDP data*/
 	map(0xe002, 0xe002).rw("tms9928a", FUNC(tms9928a_device::register_read), FUNC(tms9928a_device::register_write));/*VDP status*/
@@ -719,6 +744,18 @@ static INPUT_PORTS_START(tutor)
 		PORT_BIT(0xf0, IP_ACTIVE_HIGH, IPT_UNUSED)
 INPUT_PORTS_END
 
+static INPUT_PORTS_START(pyuuta)
+	PORT_INCLUDE(tutor)
+
+	PORT_START("JUMPERS")
+	PORT_CONFNAME(0x01, 0x00, "Upgrade Adapter 27C512 Half")
+	PORT_CONFSETTING(   0x01, "1 (second half)")
+	PORT_CONFSETTING(   0x00, "2 (first half)")
+	PORT_CONFNAME(0x02, 0x02, "Upgrade Adapter System ROM Size")
+	PORT_CONFSETTING(   0x00, "16K")
+	PORT_CONFSETTING(   0x02, "32K")
+INPUT_PORTS_END
+
 // Unit only has 12 buttons. LINE0 & 3 are scanned with the others, but have nothing connected?
 static INPUT_PORTS_START(pyuutajr)
 	PORT_START("LINE0")
@@ -777,10 +814,19 @@ void tutor_state::tutor(machine_config &config)
 	CASSETTE(config, "cassette").add_route(ALL_OUTPUTS, "cass_out", 0.25);
 
 	// Cartridge slot
-	GENERIC_CARTSLOT(config, "cartslot", generic_linear_slot, "tutor_cart", "bin");
+	TUTOR_CART_SLOT(config, "cartslot", tutor_cart, nullptr);
 
 	// software lists
 	SOFTWARE_LIST(config, "cart_list").set_original("tutor");
+}
+
+void tutor_state::pyuuta(machine_config &config)
+{
+	tutor(config);
+
+	// upgrade adapter
+	GENERIC_SOCKET(config, m_adapter, generic_linear_slot, "pyuuta_bios", "bin,rom");
+	m_adapter->set_device_load(FUNC(tutor_state::adapter_load));
 }
 
 void tutor_state::pyuutajr(machine_config &config)
@@ -816,5 +862,5 @@ ROM_END
 
 //    YEAR   NAME      PARENT  COMPAT  MACHINE   INPUT     CLASS        INIT        COMPANY   FULLNAME           FLAGS
 COMP( 1983?, tutor,    0,      0,      tutor,    tutor,    tutor_state, empty_init, "Tomy",   "Tomy Tutor" ,     0)
-COMP( 1982,  pyuuta,   tutor,  0,      tutor,    tutor,    tutor_state, empty_init, "Tomy",   "Tomy Pyuuta" ,    0)
+COMP( 1982,  pyuuta,   tutor,  0,      pyuuta,   pyuuta,   tutor_state, empty_init, "Tomy",   "Tomy Pyuuta" ,    0)
 COMP( 1983,  pyuutajr, tutor,  0,      pyuutajr, pyuutajr, tutor_state, empty_init, "Tomy",   "Tomy Pyuuta Jr.", 0)
