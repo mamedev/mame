@@ -8,6 +8,7 @@
 #include "cococart.h"
 #include "machine/intelfsh.h"
 #include "sound/ay8910.h"
+#include "speaker.h"
 
 
 //**************************************************************************
