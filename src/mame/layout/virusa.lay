@@ -552,8 +552,8 @@ license:CC0-1.0
 
 <!-- 2 -->
 		<element ref="knob_1" id="knob_knob_7"><!-- SHAPE --><bounds x="605" y="105" width="88" height="74"/></element>
-		<element ref="knob_0" id="knob_knob_10"><!-- SEMITONE --><bounds x="720" y="105" width="77" height="77"/></element>
-		<element ref="knob_0" id="knob_knob_9"><!-- DETUNE --><bounds x="826" y="105" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_9"><!-- SEMITONE --><bounds x="720" y="105" width="77" height="77"/></element>
+		<element ref="knob_0" id="knob_knob_10"><!-- DETUNE --><bounds x="826" y="105" width="77" height="77"/></element>
 		<element ref="knob_0" id="knob_knob_8"><!-- WAVE SEL / PW --><bounds x="613" y="213" width="77" height="77"/></element>
 		<element ref="button" inputtag="ROW1" inputmask="0x20"><!-- SYNC --><bounds x="716" y="234" width="46" height="60"/></element>
 		<element ref="button" inputtag="ROW1" inputmask="0x01"><!-- FILT ENV MOD --><bounds x="761" y="234" width="46" height="60"/></element>

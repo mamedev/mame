@@ -42,9 +42,9 @@
     identical, so there's probably additional bank switching logic to match.
     All display a charming "DO NOT TOUCH ME" message while programming. :)
 
-    The same bank switching also seems to affect external memory, but I'm
-    not sure how the smaller SRAM is mapped. Some external memory locations
-    are used for other tasks, like communicating with the DSP.
+    The 8051's SRAM has its first 32K at 0x0000 and any of its four 32K
+    pages at 0x8000, selected by P5 bits 5:4 (the firmware only uses pages
+    1-3 there). The DSP host port is at 0x0400.
 
     The initial DSP program and data upload routine is at 0x1FAA. After
     setting up the bus, it churns out all the 24-bit words in banks 3-6
@@ -70,6 +70,8 @@
 #include "cpu/dsp563xx/dsp56364.h"
 #include "cpu/mcs51/sab80c535.h"
 #include "machine/intelfsh.h"
+#include "machine/nvram.h"
+#include "machine/quadmouse.h"
 #include "video/hd44780.h"
 #include "video/pwm.h"
 
@@ -89,50 +91,54 @@ namespace {
 
 class acvirus_state : public driver_device
 {
-public:
+protected:
 	acvirus_state(const machine_config &mconfig, device_type type, const char *tag) :
 		driver_device(mconfig, type, tag),
 		m_maincpu(*this, "maincpu"),
-		m_banked_ram(*this, "banked_ram", 4 * 0x8000, ENDIANNESS_LITTLE),
+		m_an_select(0),
+		m_ram(*this, "ram", 0x20000, ENDIANNESS_LITTLE),
+		m_nvram(*this, "nvram"),
 		m_lcdc(*this, "lcdc"),
 		m_dsp(*this, "dsp"),
 		m_rombank(*this, "rombank"),
+		m_fixedram(*this, "fixedram"),
 		m_rambank(*this, "rambank"),
 		m_row(*this, "ROW%u", 0U),
-		m_knob(*this, "knob_%u", 0U),
 		m_leds(*this, "leds"),
 		m_mdin(*this, "mdin"),
 		m_scan(0),
-		m_an_select(0),
 		m_led_pattern(0),
-		m_mdin_bit(false)
+		m_mdin_bit(true),
+		m_lcd_ctrl(0xe0), // P1 resets high
+		m_lcd_data(0xff)
 	{ }
 
-	void virus_common(machine_config &config) ATTR_COLD;
-	void virusa(machine_config &config) ATTR_COLD;
-	void virusb(machine_config &config) ATTR_COLD;
-	void virusc(machine_config &config) ATTR_COLD;
-	void viruscl(machine_config &config) ATTR_COLD;
-	void virusrck(machine_config &config) ATTR_COLD;
-	void virusrckxl(machine_config &config) ATTR_COLD;
-
-	void init_virus() ATTR_COLD;
-
-protected:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
 
-private:
+	void virusa_common(machine_config &config) ATTR_COLD;
+	void virusb_common(machine_config &config) ATTR_COLD;
+	void virusc_common(machine_config &config) ATTR_COLD;
+
+	u8 p3_r();
+
 	required_device<sab80c535_device> m_maincpu;
-	memory_share_creator<u8> m_banked_ram;
+
+	u8 m_an_select;
+
+private:
+	memory_share_creator<u8> m_ram;
+	required_device<nvram_device> m_nvram;
 	required_device<hd44780_device> m_lcdc;
 	required_device<dsp563xx_device> m_dsp;
 	required_memory_bank m_rombank;
+	required_memory_bank m_fixedram;
 	required_memory_bank m_rambank;
 	required_ioport_array<8> m_row;
-	required_ioport_array<32> m_knob;
 	required_device<pwm_display_device> m_leds;
 	required_device<midi_port_device> m_mdin;
+
+	void virus_common(machine_config &config) ATTR_COLD;
 
 	void prog_map(address_map &map) ATTR_COLD;
 	void data_map(address_map &map) ATTR_COLD;
@@ -142,7 +148,6 @@ private:
 	void dsp_y_map(address_map &map) ATTR_COLD;
 
 	u8 p1_r();
-	u8 p3_r();
 	u8 p4_r();
 	void p1_w(u8 data);
 	void p3_w(u8 data);
@@ -155,9 +160,51 @@ private:
 	void green_palette_init(palette_device &palette) ATTR_COLD;
 
 	u8 m_scan;
-	u8 m_an_select;
 	u8 m_led_pattern;
 	bool m_mdin_bit;
+	u8 m_lcd_ctrl;
+	u8 m_lcd_data;
+};
+
+class acvirus_desktop_state : public acvirus_state
+{
+public:
+	acvirus_desktop_state(const machine_config &mconfig, device_type type, const char *tag) :
+		acvirus_state(mconfig, type, tag),
+		m_knob(*this, "knob_%u", 0U)
+	{ }
+
+	void virusa(machine_config &config) ATTR_COLD;
+	void virusb(machine_config &config) ATTR_COLD;
+	void virusc(machine_config &config) ATTR_COLD;
+	void viruscl(machine_config &config) ATTR_COLD;
+
+	void init_virus() ATTR_COLD;
+
+private:
+	required_ioport_array<32> m_knob;
+
+	void knobs(machine_config &config) ATTR_COLD;
+};
+
+class acvirus_rack_state : public acvirus_state
+{
+public:
+	acvirus_rack_state(const machine_config &mconfig, device_type type, const char *tag) :
+		acvirus_state(mconfig, type, tag),
+		m_encoder(*this, "quadenc_%u", 0U)
+	{ }
+
+	void virusrck(machine_config &config) ATTR_COLD;
+	void virusrckxl(machine_config &config) ATTR_COLD;
+
+private:
+	required_device_array<quadencoder_device, 5> m_encoder;
+
+	void encoders(machine_config &config) ATTR_COLD;
+
+	u8 p3_r();
+	u8 p6_r();
 };
 
 
@@ -166,36 +213,77 @@ void acvirus_state::machine_start()
 	m_rombank->configure_entries(0, 16, memregion("maincpu")->base(), 0x8000);
 	m_rombank->set_entry(3);
 
-	m_rambank->configure_entries(0, 4, m_banked_ram, 0x8000);
+	m_nvram->set_base(&m_ram[0], m_ram.bytes());
+	m_fixedram->set_base(&m_ram[0]);
+	m_rambank->configure_entries(0, 4, m_ram, 0x8000);
 	m_rambank->set_entry(0);
 
 	save_item(NAME(m_scan));
 	save_item(NAME(m_an_select));
 	save_item(NAME(m_led_pattern));
 	save_item(NAME(m_mdin_bit));
+	save_item(NAME(m_lcd_ctrl));
+	save_item(NAME(m_lcd_data));
 }
 
 void acvirus_state::machine_reset()
 {
 }
 
+// The LCD drives DB4-DB7 onto P1.1-P1.4 while E and R/W are high.  The firmware polls the busy flag
+// that way, and the Rack and Rack XL service boot reads the address counter to identify the controller.
 u8 acvirus_state::p1_r()
 {
-	return ~0x10; // m_lcdc ready?
+	if (BIT(m_lcd_ctrl, 5) && BIT(m_lcd_ctrl, 6))
+	{
+		u8 const db = BIT(m_lcd_ctrl, 7) ? m_lcd_data : m_lcdc->db_r();
+		return 0xe1 | ((db >> 3) & 0x1e);
+	}
+	return 0xff;
 }
 
 
 u8 acvirus_state::p3_r()
 {
-	return m_mdin_bit ? 0xfe : 0xff; // MIDI in at P3.0
+	return m_mdin_bit ? 0xff : 0xfe; // MIDI in at P3.0 (RXD)
+}
+
+// Rack encoder 0: phase A at P3.4 (T0), phase B at P3.5 (T1)
+u8 acvirus_rack_state::p3_r()
+{
+	return (acvirus_state::p3_r() & ~0x30) | (m_encoder[0]->mn_r() << 4) | (m_encoder[0]->pl_r() << 5);
+}
+
+// Rack encoders 1-4 on the analog inputs, read as port 6: phase A at P6.(2n-2), phase B at P6.(2n-1)
+u8 acvirus_rack_state::p6_r()
+{
+	u8 data = 0;
+	for (int i = 1; i < 5; i++)
+		data |= ((m_encoder[i]->mn_r() << 0) | (m_encoder[i]->pl_r() << 1)) << ((i - 1) * 2);
+	return data;
 }
 
 void acvirus_state::p1_w(u8 data)
 {
+	// RS and R/W take effect before a rising E and after a falling one
 	m_lcdc->db_w(((data << 3) & 0xf0) | 0x08);
-	m_lcdc->e_w(BIT(data, 5));
-	m_lcdc->rw_w(BIT(data, 6));
-	m_lcdc->rs_w(BIT(data, 7));
+	if (BIT(data, 5))
+	{
+		m_lcdc->rw_w(BIT(data, 6));
+		m_lcdc->rs_w(BIT(data, 7));
+		m_lcdc->e_w(1);
+
+		// a data read advances the address counter, so fetch it once per E pulse
+		if (!BIT(m_lcd_ctrl, 5) && BIT(data, 6) && BIT(data, 7))
+			m_lcd_data = m_lcdc->db_r();
+	}
+	else
+	{
+		m_lcdc->e_w(0);
+		m_lcdc->rw_w(BIT(data, 6));
+		m_lcdc->rs_w(BIT(data, 7));
+	}
+	m_lcd_ctrl = data & 0xe0;
 }
 
 void acvirus_state::p3_w(u8 data)
@@ -220,9 +308,7 @@ void acvirus_state::p4_w(u8 data)
 void acvirus_state::p5_w(u8 data)
 {
 	m_rombank->set_entry((data >> 4) & 15);
-
-	if (BIT(data, 3))
-		m_rambank->set_entry((data >> 4) & 3);
+	m_rambank->set_entry((data >> 4) & 3);
 
 	m_scan = data & 15;
 	m_leds->matrix(1 << m_scan, m_led_pattern);
@@ -237,7 +323,7 @@ void acvirus_state::prog_map(address_map &map)
 
 void acvirus_state::data_map(address_map &map)
 {
-	map(0x0000, 0x7fff).ram();
+	map(0x0000, 0x7fff).bankrw(m_fixedram); // first 32K of the 128K SRAM
 	map(0x0400, 0x0407).rw(m_dsp, FUNC(dsp563xx_device::hi08_r), FUNC(dsp563xx_device::hi08_w));
 	map(0x8000, 0xffff).bankrw(m_rambank);
 }
@@ -283,6 +369,8 @@ void acvirus_state::virus_common(machine_config &config)
 	auto &mdout(MIDI_PORT(config, "mdout"));
 	midiout_slot(mdout);
 
+	NVRAM(config, m_nvram, nvram_device::DEFAULT_ALL_0); // battery-backed SRAM
+
 	m_maincpu->set_addrmap(AS_PROGRAM, &acvirus_state::prog_map);
 	m_maincpu->set_addrmap(AS_DATA, &acvirus_state::data_map);
 	m_maincpu->port_in_cb<1>().set(FUNC(acvirus_state::p1_r));
@@ -293,14 +381,6 @@ void acvirus_state::virus_common(machine_config &config)
 	m_maincpu->port_in_cb<4>().set(FUNC(acvirus_state::p4_r));
 	m_maincpu->port_out_cb<4>().set(FUNC(acvirus_state::p4_w));
 	m_maincpu->port_out_cb<5>().set(FUNC(acvirus_state::p5_w));
-	m_maincpu->an0_func().set([this] { return m_knob[4*0 + m_an_select]->read(); });
-	m_maincpu->an1_func().set([this] { return m_knob[4*1 + m_an_select]->read(); });
-	m_maincpu->an2_func().set([this] { return m_knob[4*2 + m_an_select]->read(); });
-	m_maincpu->an3_func().set([this] { return m_knob[4*3 + m_an_select]->read(); });
-	m_maincpu->an4_func().set([this] { return m_knob[4*4 + m_an_select]->read(); });
-	m_maincpu->an5_func().set([this] { return m_knob[4*5 + m_an_select]->read(); });
-	m_maincpu->an6_func().set([this] { return m_knob[4*6 + m_an_select]->read(); });
-	m_maincpu->an7_func().set([this] { return m_knob[4*7 + m_an_select]->read(); });
 
 	screen_device &screen(SCREEN(config, "screen").set_lcd());
 	screen.set_refresh_hz(60);
@@ -318,7 +398,7 @@ void acvirus_state::virus_common(machine_config &config)
 	SPEAKER(config, "speaker", 2).front();
 }
 
-void acvirus_state::virusa(machine_config &config)
+void acvirus_state::virusa_common(machine_config &config)
 {
 	SAB80C535(config, m_maincpu, XTAL(12'000'000));
 
@@ -331,10 +411,9 @@ void acvirus_state::virusa(machine_config &config)
 	m_dsp->set_hard_omr(0xe);
 
 	PALETTE(config, "palette", FUNC(acvirus_state::green_palette_init), 2);
-	config.set_default_layout(layout_virusa);
 }
 
-void acvirus_state::virusb(machine_config &config)
+void acvirus_state::virusb_common(machine_config &config)
 {
 	SAB80C535(config, m_maincpu, XTAL(12'000'000));
 
@@ -347,10 +426,9 @@ void acvirus_state::virusb(machine_config &config)
 	m_dsp->set_hard_omr(0xe);
 
 	PALETTE(config, "palette", FUNC(acvirus_state::green_palette_init), 2);
-	config.set_default_layout(layout_virusb);
 }
 
-void acvirus_state::virusc(machine_config &config)
+void acvirus_state::virusc_common(machine_config &config)
 {
 	SAB80C535(config, m_maincpu, XTAL(24'000'000)); // 515 really
 
@@ -363,24 +441,66 @@ void acvirus_state::virusc(machine_config &config)
 	m_dsp->set_hard_omr(0xe);
 
 	PALETTE(config, "palette", FUNC(acvirus_state::red_palette_init), 2);
+}
+
+void acvirus_desktop_state::knobs(machine_config &config)
+{
+	m_maincpu->an0_func().set([this] { return m_knob[4*0 + m_an_select]->read(); });
+	m_maincpu->an1_func().set([this] { return m_knob[4*1 + m_an_select]->read(); });
+	m_maincpu->an2_func().set([this] { return m_knob[4*2 + m_an_select]->read(); });
+	m_maincpu->an3_func().set([this] { return m_knob[4*3 + m_an_select]->read(); });
+	m_maincpu->an4_func().set([this] { return m_knob[4*4 + m_an_select]->read(); });
+	m_maincpu->an5_func().set([this] { return m_knob[4*5 + m_an_select]->read(); });
+	m_maincpu->an6_func().set([this] { return m_knob[4*6 + m_an_select]->read(); });
+	m_maincpu->an7_func().set([this] { return m_knob[4*7 + m_an_select]->read(); });
+}
+
+void acvirus_desktop_state::virusa(machine_config &config)
+{
+	virusa_common(config);
+	knobs(config);
+	config.set_default_layout(layout_virusa);
+}
+
+void acvirus_desktop_state::virusb(machine_config &config)
+{
+	virusb_common(config);
+	knobs(config);
+	config.set_default_layout(layout_virusb);
+}
+
+void acvirus_desktop_state::virusc(machine_config &config)
+{
+	virusc_common(config);
+	knobs(config);
 	config.set_default_layout(layout_virusc);
 }
 
-void acvirus_state::viruscl(machine_config &config)
+void acvirus_desktop_state::viruscl(machine_config &config)
 {
 	virusb(config);
 	config.set_default_layout(layout_viruscl);
 }
 
-void acvirus_state::virusrck(machine_config &config)
+void acvirus_rack_state::encoders(machine_config &config)
 {
-	virusb(config);
+	for (auto &encoder : m_encoder)
+		QUADENCODER(config, encoder);
+	m_maincpu->port_in_cb<3>().set(FUNC(acvirus_rack_state::p3_r));
+	m_maincpu->port_in_cb<6>().set(FUNC(acvirus_rack_state::p6_r));
+}
+
+void acvirus_rack_state::virusrck(machine_config &config)
+{
+	virusb_common(config);
+	encoders(config);
 	config.set_default_layout(layout_virusrck);
 }
 
-void acvirus_state::virusrckxl(machine_config &config)
+void acvirus_rack_state::virusrckxl(machine_config &config)
 {
-	virusc(config);
+	virusc_common(config);
+	encoders(config);
 	config.set_default_layout(layout_virusrckxl);
 }
 
@@ -413,10 +533,10 @@ INPUT_PORTS_START( virusa_knobs )
 	PORT_ADJUSTER(64, "Osc 2: Wave/PW") PORT_MINMAX(0, 127)
 
 	PORT_START("knob_9")
-	PORT_ADJUSTER(64, "Osc 2 Detune") PORT_MINMAX(0, 127)
+	PORT_ADJUSTER(64, "Osc 2 Semitone") PORT_MINMAX(0, 127)
 
 	PORT_START("knob_10")
-	PORT_ADJUSTER(64, "Osc 2 Semitone") PORT_MINMAX(0, 127)
+	PORT_ADJUSTER(64, "Osc 2 Detune") PORT_MINMAX(0, 127)
 
 	PORT_START("knob_11")
 	PORT_ADJUSTER(64, "Osc 2 FM Amount") PORT_MINMAX(0, 127)
@@ -711,8 +831,8 @@ static INPUT_PORTS_START( virusc )
 	PORT_START("ROW1")
 	PORT_BIT(0x01, IP_ACTIVE_LOW, IPT_OTHER) PORT_CODE(KEYCODE_8) PORT_NAME("LFOs/Mod: Select")
 	PORT_BIT(0x02, IP_ACTIVE_LOW, IPT_OTHER) PORT_CODE(KEYCODE_9) PORT_NAME("LFOs/Mod: Shape")
-	PORT_BIT(0x04, IP_ACTIVE_LOW, IPT_OTHER) PORT_CODE(KEYCODE_0) PORT_NAME("Edit")//?
-	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_OTHER) PORT_CODE(KEYCODE_Q) PORT_NAME("Global")//?
+	PORT_BIT(0x04, IP_ACTIVE_LOW, IPT_OTHER) PORT_CODE(KEYCODE_0) PORT_NAME("Edit")
+	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_OTHER) PORT_CODE(KEYCODE_Q) PORT_NAME("Global")
 	PORT_BIT(0x10, IP_ACTIVE_LOW, IPT_OTHER) PORT_CODE(KEYCODE_W) PORT_NAME("Osc: Edit")
 	PORT_BIT(0x20, IP_ACTIVE_LOW, IPT_OTHER) PORT_CODE(KEYCODE_E) PORT_NAME("Osc: Sync")
 	PORT_BIT(0x40, IP_ACTIVE_LOW, IPT_OTHER) PORT_CODE(KEYCODE_R) PORT_NAME("Osc 1: Select")
@@ -759,7 +879,20 @@ static INPUT_PORTS_START( virusc )
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( virusrck )
-	PORT_INCLUDE( virusa_knobs )
+	PORT_START("encoder_0")
+	PORT_ADJUSTER(0, "Knob 1") PORT_MINMAX(0, 127) PORT_WRAPS PORT_CHANGED_MEMBER("quadenc_0", FUNC(quadencoder_device::changed), 0)
+
+	PORT_START("encoder_1")
+	PORT_ADJUSTER(0, "Knob 2") PORT_MINMAX(0, 127) PORT_WRAPS PORT_CHANGED_MEMBER("quadenc_1", FUNC(quadencoder_device::changed), 0)
+
+	PORT_START("encoder_2")
+	PORT_ADJUSTER(0, "Knob 3") PORT_MINMAX(0, 127) PORT_WRAPS PORT_CHANGED_MEMBER("quadenc_2", FUNC(quadencoder_device::changed), 0)
+
+	PORT_START("encoder_3")
+	PORT_ADJUSTER(0, "Knob 4") PORT_MINMAX(0, 127) PORT_WRAPS PORT_CHANGED_MEMBER("quadenc_3", FUNC(quadencoder_device::changed), 0)
+
+	PORT_START("encoder_4")
+	PORT_ADJUSTER(0, "Knob 5") PORT_MINMAX(0, 127) PORT_WRAPS PORT_CHANGED_MEMBER("quadenc_4", FUNC(quadencoder_device::changed), 0)
 
 	PORT_START("ROW0")
 	PORT_BIT(0xff, IP_ACTIVE_LOW, IPT_UNUSED)
@@ -842,9 +975,9 @@ ROM_END
 } // anonymous namespace
 
 
-SYST( 1997, virusa,     0, 0, virusa, virusa, acvirus_state, empty_init, "Access", "Virus A", MACHINE_NOT_WORKING|MACHINE_NO_SOUND )
-SYST( 1999, virusb,     0, 0, virusb, virusb, acvirus_state, empty_init, "Access", "Virus B (Ver. T)", MACHINE_NOT_WORKING|MACHINE_NO_SOUND )
-SYST( 2002, virusc,     0, 0, virusc, virusc, acvirus_state, empty_init, "Access", "Virus C", MACHINE_NOT_WORKING|MACHINE_NO_SOUND )
-SYST( 2001, virusrck,   0, 0, virusrck, virusrck, acvirus_state, empty_init, "Access", "Virus Rack (Ver. T)", MACHINE_NOT_WORKING|MACHINE_NO_SOUND )
-SYST( 2002, virusrckxl, 0, 0, virusrckxl, virusrck, acvirus_state, empty_init, "Access", "Virus Rack XL", MACHINE_NOT_WORKING|MACHINE_NO_SOUND )
-SYST( 2004, viruscl,    0, 0, viruscl, virusb, acvirus_state, empty_init, "Access", "Virus Classic", MACHINE_NOT_WORKING|MACHINE_NO_SOUND )
+SYST( 1997, virusa,     0, 0, virusa, virusa, acvirus_desktop_state, empty_init, "Access", "Virus A", MACHINE_NOT_WORKING|MACHINE_NO_SOUND )
+SYST( 1999, virusb,     0, 0, virusb, virusb, acvirus_desktop_state, empty_init, "Access", "Virus B (Ver. T)", MACHINE_NOT_WORKING|MACHINE_NO_SOUND )
+SYST( 2002, virusc,     0, 0, virusc, virusc, acvirus_desktop_state, empty_init, "Access", "Virus C", MACHINE_NOT_WORKING|MACHINE_NO_SOUND )
+SYST( 2001, virusrck,   0, 0, virusrck, virusrck, acvirus_rack_state, empty_init, "Access", "Virus Rack (Ver. T)", MACHINE_NOT_WORKING|MACHINE_NO_SOUND )
+SYST( 2002, virusrckxl, 0, 0, virusrckxl, virusrck, acvirus_rack_state, empty_init, "Access", "Virus Rack XL", MACHINE_NOT_WORKING|MACHINE_NO_SOUND )
+SYST( 2004, viruscl,    0, 0, viruscl, virusb, acvirus_desktop_state, empty_init, "Access", "Virus Classic", MACHINE_NOT_WORKING|MACHINE_NO_SOUND )
