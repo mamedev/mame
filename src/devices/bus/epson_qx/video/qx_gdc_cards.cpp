@@ -235,7 +235,6 @@ UPD7220_DISPLAY_PIXELS_MEMBER(qx_gdc_mono_card_device::hgdc_display_pixels)
 
 qx_gdc_color_card_device::qx_gdc_color_card_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
 	: qx_gdc_card_device(mconfig, type, tag, owner, clock, VRAM_SIZE)
-	, m_vram_bank(*this, "vrambank")
 	, m_vram_bank_val(0)
 {
 }
@@ -243,8 +242,6 @@ qx_gdc_color_card_device::qx_gdc_color_card_device(const machine_config &mconfig
 void qx_gdc_color_card_device::device_start()
 {
 	qx_gdc_card_device::device_start();
-
-	m_vram_bank->configure_entries(0, 3, &m_vram[0], 0x20000);
 
 	save_item(NAME(m_vram_bank_val));
 }
@@ -269,20 +266,34 @@ void qx_gdc_color_card_device::palette_init(palette_device &palette) const
 
 void qx_gdc_color_card_device::upd7220_map(address_map &map)
 {
-	map(0x0000, 0xffff).bankrw("vrambank").mirror(0x30000);
+	map(0x0000, 0xffff).rw(FUNC(qx_gdc_color_card_device::vram_r), FUNC(qx_gdc_color_card_device::vram_w)).mirror(0x30000);
 }
 
+// Port 0x2d selects the planes (1 blue, 2 green, 4 red). Each selected plane
+// gets the GDC's write strobe (QX-10 Option Cards Technical Manual, Fig. 8-11),
+// so more than one can be written at once, or none: RSI Graphics BASIC clears
+// the screen with 07 and 00 in CMODE 1. Reading with more than one selected is
+// bus contention on the real board (section 8.4), modeled here as the AND of
+// the selected planes.
 void qx_gdc_color_card_device::vram_bank_w(uint8_t data)
 {
 	m_vram_bank_val = data;
+}
 
-	int bank = -1;
-	if (data & 1)      bank = 0; // B
-	else if (data & 2) bank = 1; // G
-	else if (data & 4) bank = 2; // R
+uint16_t qx_gdc_color_card_device::vram_r(offs_t offset)
+{
+	uint16_t data = 0xffff;
+	for (int plane = 0; plane < 3; plane++)
+		if (BIT(m_vram_bank_val, plane))
+			data &= m_vram[(offset & 0xffff) | (plane << 16)];
+	return data;
+}
 
-	if (bank >= 0)
-		m_vram_bank->set_entry(bank);
+void qx_gdc_color_card_device::vram_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	for (int plane = 0; plane < 3; plane++)
+		if (BIT(m_vram_bank_val, plane))
+			COMBINE_DATA(&m_vram[(offset & 0xffff) | (plane << 16)]);
 }
 
 void qx_gdc_color_card_device::bank_map(address_map &map)

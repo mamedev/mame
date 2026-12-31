@@ -77,7 +77,7 @@ protected:
 	virtual void palette_init(palette_device &palette) const override;
 	virtual void upd7220_map(address_map &map) override ATTR_COLD;
 	virtual UPD7220_DISPLAY_PIXELS_MEMBER(hgdc_display_pixels) override;
-	virtual uint8_t id_r() override { return 0x00; }
+	virtual uint8_t id_r() override { return 0xfe; }
 	virtual uint8_t text_color(uint8_t attr) const override { return (attr & 4) ? 2 : 1; }
 };
 
@@ -100,16 +100,17 @@ protected:
 	virtual void palette_init(palette_device &palette) const override;
 	virtual void upd7220_map(address_map &map) override ATTR_COLD;
 	virtual UPD7220_DISPLAY_PIXELS_MEMBER(hgdc_display_pixels) override;
-	virtual uint8_t id_r() override { return 0x01; }
+	virtual uint8_t id_r() override { return 0xfd; }
 	virtual uint8_t text_color(uint8_t attr) const override { return 1; }
 
 private:
 	void bank_map(address_map &map) ATTR_COLD;
 	uint8_t vram_bank_r() { return m_vram_bank_val; }
 	void vram_bank_w(uint8_t data);
+	uint16_t vram_r(offs_t offset);
+	void vram_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 
-	memory_bank_creator m_vram_bank;
-	uint8_t m_vram_bank_val;
+	uint8_t m_vram_bank_val; // the planes selected (bit 0 B, 1 G, 2 R)
 };
 
 
