@@ -27,13 +27,11 @@ t6m53_device::t6m53_device(const machine_config &mconfig, const char *tag, devic
 {
 }
 
-
 device_memory_interface::space_config_vector t6m53_device::memory_space_config() const {
 	return space_config_vector {
 		std::make_pair(AS_PROGRAM, &m_program_config)
 	};
 }
-
 
 void t6m53_device::device_start() {
 	std::fill(std::begin(m_regs), std::end(m_regs), 0);
@@ -53,11 +51,15 @@ void t6m53_device::device_start() {
 	state_add(T6M53_DPH, "DPH", m_regs[0x11e >> 1]).formatstr("%02X");
 
 	save_item(NAME(m_regs));
-	save_item(NAME(m_pc));
 	save_item(NAME(m_stack));
+
+	save_item(NAME(m_pc));
+	save_item(NAME(m_previous_pc));
+	save_item(NAME(m_write_repeat));
+
+	save_item(NAME(m_isel));
 	save_item(NAME(m_lastlow));
 	save_item(NAME(m_lasthigh));
-	save_item(NAME(m_isel));
 
 	save_item(NAME(m_ftimer));
 	save_item(NAME(m_vtimer));
@@ -66,9 +68,8 @@ void t6m53_device::device_start() {
 	set_clock_scale(105.0 / m_divisors[0]);
 }
 
-
 void t6m53_device::device_reset() {
-	m_regs[0x10F >> 1] &= 0xB0;
+	m_regs[0x10f >> 1] &= 0xb0;
 	m_pc = 0;
 	m_previous_pc = 0;
 	m_lastlow = 0;
@@ -80,7 +81,6 @@ void t6m53_device::device_reset() {
 	set_clock_scale(105.0 / m_divisors[0]);
 }
 
-
 void t6m53_device::state_import(const device_state_entry &entry) {
 	switch (entry.index()) {
 		case STATE_GENPC:
@@ -91,7 +91,6 @@ void t6m53_device::state_import(const device_state_entry &entry) {
 			break;
 	}
 }
-
 
 void t6m53_device::state_export(const device_state_entry &entry) {
 	switch (entry.index()) {
@@ -178,7 +177,7 @@ void t6m53_device::reg_w4_raw(uint16_t index, uint8_t data) {
 			break;
 
 		case 0x10f:
-			if ((data & 1) && !(m_regs[0x10F >> 1] & 0x10) && !(m_regs[0x10D >> 1] & 0x10))
+			if ((data & 1) && !(m_regs[0x10f >> 1] & 0x10) && !(m_regs[0x10d >> 1] & 0x10))
 				m_regs[0x11a >> 1] = m_regs[0x0f4 >> 1];
 
 			if (data & 4) {
@@ -213,7 +212,6 @@ void t6m53_device::reg_w4_raw(uint16_t index, uint8_t data) {
 		m_regs[index >> 1] = (m_regs[index >> 1] & 0xf0) | (data & 0x0f);
 }
 
-
 uint8_t t6m53_device::reg_r8(uint16_t index) {
 	if ((index & 0x0f0) == 0x0f0) {
 		m_lastlow = REG_A & 0x0f;
@@ -225,7 +223,6 @@ uint8_t t6m53_device::reg_r8(uint16_t index) {
 
 	return reg_r4_raw(index, m_lastlow) | (reg_r4_raw((index & 0x1f0) | ((index + 1) & 0x0f), m_lasthigh) << 4);
 }
-
 
 void t6m53_device::reg_w8(uint16_t index, uint8_t data) {
 	m_lastlow = data & 0x0f;
@@ -241,33 +238,27 @@ void t6m53_device::reg_w8(uint16_t index, uint8_t data) {
 	}
 }
 
-
 inline uint16_t t6m53_device::get_i() const {
 	return ((m_regs[0x102 >> 1] & 1) << 8) | m_regs[0x100 >> 1];
 }
-
 
 inline void t6m53_device::set_i(uint16_t value) {
 	m_regs[0x100 >> 1] = value & 0xff;
 	m_regs[0x102 >> 1] = (m_regs[0x102 >> 1] & 0xf0) | !!(value & 0x100);
 }
 
-
 inline uint16_t t6m53_device::get_dp() const {
 	return (m_regs[0x11e >> 1] << 8) | m_regs[0x11c >> 1];
 }
-
 
 inline void t6m53_device::set_dp(uint16_t value) {
 	m_regs[0x11c >> 1] = value & 0xff;
 	m_regs[0x11e >> 1] = value >> 8;
 }
 
-
 inline uint16_t t6m53_device::add4(uint16_t x, uint8_t y) const {
 	return (x & 0xfff0) | ((x + y) & 0x0f);
 }
-
 
 inline uint16_t t6m53_device::bcd(uint8_t x) {
 	return (x >> 4) * 10 + (x & 0x0f);
@@ -302,34 +293,30 @@ uint8_t t6m53_device::adc(int bits, uint8_t x, uint8_t y, bool &carry, uint16_t 
 	return sum;
 }
 
-
-uint16_t t6m53_device::jyx(uint16_t op, uint16_t offset) const {
+inline uint16_t t6m53_device::jyx(uint16_t op, uint16_t offset) const {
 	const uint16_t YX = ((op & 0xf) << 4) | ((op >> 4) & 0xf);
 	const uint16_t effective_offset = BIT(op, 8) ? offset : offset << 1;
 	return add4(((get_i() & 0x100) ^ 0x100) | YX, effective_offset);
 }
 
-
-uint16_t t6m53_device::wyx(uint16_t op, uint16_t offset) const {
+inline uint16_t t6m53_device::wyx(uint16_t op, uint16_t offset) const {
 	const uint16_t YX = ((op & 0xf) << 4) | ((op >> 4) & 0xf);
 	return ((op & 0x020f) == 0x020f) ? get_i() : add4(((op >> 1) & 0x100) | YX, offset);
 }
 
-
-uint16_t t6m53_device::wyxs(uint16_t op, uint16_t offset) const {
+inline uint16_t t6m53_device::wyxs(uint16_t op, uint16_t offset) const {
 	return ((op & 0x020f) == 0x020f) ? get_i() : wyxs_no_i(op, offset);
 }
 
-uint16_t t6m53_device::wyxs_no_i(uint16_t op, uint16_t offset) const {
+inline uint16_t t6m53_device::wyxs_no_i(uint16_t op, uint16_t offset) const {
 	const uint16_t YX = ((op & 0xf) << 4) | ((op >> 4) & 0xf);
 	const uint16_t effective_offset = BIT(op, 8) ? offset : offset << 1;
 	return add4(((op >> 1) & 0x100) | YX, effective_offset);
 }
 
-uint16_t t6m53_device::ef(uint16_t op, uint16_t offset) const {
+inline uint16_t t6m53_device::ef(uint16_t op, uint16_t offset) const {
 	return add4(0x100 | ((op >> 7) & 0x20) | ((op >> 4) & 0x1f), offset);
 }
-
 
 void t6m53_device::jump_call(bool is_cond, bool condition) {
 	const uint16_t addr = m_program->read_word(m_pc);
