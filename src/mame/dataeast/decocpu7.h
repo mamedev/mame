@@ -35,6 +35,20 @@ protected:
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 	virtual std::unique_ptr<util::disasm_interface> create_disassembler() override;
+
+	static constexpr uint8_t second_stage(uint8_t res)
+	{
+		// Second layer: an opcode of the form xx1x0011 (0x23, 0x33, 0x73, 0xe3 in the
+		// dumps) is executed as BIT zp (0x24). Every column-3 opcode is undocumented
+		// on a 6502 and the bitswap above can't produce one from a documented opcode,
+		// so this never touches legitimate code. Treasure Island has four such bytes
+		// and Zoar one, all at places where only BIT makes sense (the cassette version
+		// of Treasure Island has BIT there) and Zoar's ROMs are verified good.
+		if ((res & 0x2f) == 0x23)
+			return 0x24;
+		else
+			return res;
+	}
 };
 
 DECLARE_DEVICE_TYPE(DECO_CPU7, deco_cpu7_device)

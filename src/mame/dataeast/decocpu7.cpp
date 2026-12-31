@@ -16,6 +16,8 @@ void deco_cpu7_device::device_start()
 {
 	m_mintf = std::make_unique<mi_decrypt>();
 	init();
+
+	save_item(NAME(downcast<mi_decrypt &>(*m_mintf).m_had_written));
 }
 
 void deco_cpu7_device::device_reset()
@@ -32,6 +34,7 @@ uint8_t deco_cpu7_device::mi_decrypt::read_sync(uint16_t adr)
 		if((adr & 0x0104) == 0x0104)
 			res = bitswap<8>(res, 6,5,3,4,2,7,1,0);
 	}
+	res = second_stage(res);
 	return res;
 }
 
@@ -57,5 +60,10 @@ u32 deco_cpu7_device::disassembler::interface_flags() const
 
 u8 deco_cpu7_device::disassembler::decrypt8(u8 value, offs_t pc, bool opcode) const
 {
-	return opcode && m_mintf->m_had_written && ((pc & 0x104) == 0x104) ? bitswap<8>(value,6,5,3,4,2,7,1,0) : value;
+	if(!opcode)
+		return value;
+	if(m_mintf->m_had_written && ((pc & 0x104) == 0x104))
+		value = bitswap<8>(value,6,5,3,4,2,7,1,0);
+	value = second_stage(value);
+	return value;
 }
