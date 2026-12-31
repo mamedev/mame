@@ -287,6 +287,7 @@ private:
 	void nand_command_w(u16 data);
 	void nand_addr_low_w(u16 data);
 	void nand_addr_high_w(u16 data);
+	void nand_send_address();
 	u16 nand_ecc_err1_lb_r();
 	void nand_bch_ctrl_w(u16 data);
 	void nand_ecc_ctrl_w(u16 data);
@@ -352,6 +353,7 @@ private:
 
 	u16 m_nand_addr_low;
 	u16 m_nand_addr_high;
+	bool m_nand_addr_pending;
 
 	u16 m_nand_dma_ctrl;
 	u16 m_nand_ecc_err[4];
