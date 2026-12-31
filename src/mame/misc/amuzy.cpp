@@ -7,7 +7,7 @@
 
     Amuzy HA01-00053 MAIN PCB
 
-    H8/3007 CPU
+    H8/3007 CPU (HD6413007F20, ROM-less 20 MHz version)
     20 MHz XTAL (near H8)
     2x D43256BGU-70LL RAM (near H8)
     Yamaha YGV625-H sprite processor and CRTC (see devices/video/ygv625.cpp)
