@@ -385,9 +385,9 @@ std::pair<std::error_condition, std::vector<dir_entry>> prodos_impl::directory_c
 					}
 				} else if(type >= 1 && type <= 3) {
 					meta.set(meta_name::length, blk->r24l(off + 0x15));
-					meta.set(meta_name::file_type, file_type_to_string(blk->r8(off + 0x10)));
 				}
 
+				meta.set(meta_name::file_type, file_type_to_string(blk->r8(off + 0x10)));
 				meta.set(meta_name::loading_address, blk->r16l(off + 0x1f));
 				meta.set(meta_name::os_version, blk->r8(off + 0x1c));
 				meta.set(meta_name::os_minimum_version, blk->r8(off + 0x1d));
