@@ -1586,7 +1586,7 @@ void sh_common_execution::TAS(uint32_t n)
 	m_sh2_state->ea = m_sh2_state->r[n];
 
 	/* Bus Lock enable */
-	uint32_t temp = read_byte(m_sh2_state->ea);
+	uint32_t temp = read_byte_for_tas(m_sh2_state->ea);
 	if (temp == 0)
 		m_sh2_state->sr |= SH_T;
 	else
@@ -2252,7 +2252,7 @@ void sh_common_execution::code_compile_block(uint8_t mode, offs_t pc)
 				}
 
 				/* validate this code block if we're not pointing into ROM */
-				if (m_program->get_write_ptr(seqhead->physpc) != nullptr)
+				if ((!models_cache() || seqhead->pc >= 0x20000000) && m_program->get_write_ptr(seqhead->physpc) != nullptr)
 					generate_checksum_block(block, compiler, seqhead, seqlast);
 
 				/* label this instruction, if it may be jumped to locally */
@@ -2435,6 +2435,44 @@ void sh_common_execution::generate_checksum_block(drcuml_block &block, compiler_
 
 
 
+// Cached instructions can differ from RAM. Validate at execution time,
+// including the slot before a delayed branch, so that recompilation never
+// repeats branch side effects (e.g. RTE stack pops).
+void sh_common_execution::generate_cache_check(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc)
+{
+	auto const check_opcode = [&](const opcode_desc *op)
+	{
+		UML_MOV(block, mem(&m_sh2_state->arg0), op->pc);
+		UML_CALLC(block, +[](void *ptr) {
+			auto &cpu = *static_cast<sh_common_execution *>(ptr);
+			cpu.m_sh2_state->arg0 = cpu.decrypted_read_word(cpu.m_sh2_state->arg0);
+		}, this);
+		UML_CMP(block, mem(&m_sh2_state->arg0), op->opptr);
+		UML_JMPc(block, COND_E, compiler.labelnum);
+		if (compiler.cycles > desc->cycles)
+			UML_SUB(block, mem(&m_sh2_state->icount), mem(&m_sh2_state->icount), compiler.cycles - desc->cycles);
+		UML_EXH(block, *m_nocode, desc->pc);
+		UML_LABEL(block, compiler.labelnum++);
+	};
+	check_opcode(desc);
+	if (opcode_desc const *const slot = desc->delay.first())
+	{
+		// BT/S and BF/S fall through to the next instruction when not
+		// taken. Only precheck their slot on the taken path.
+		if (desc->is_conditional_branch())
+		{
+			uml::code_label const fallthrough = compiler.labelnum++;
+			UML_TEST(block, mem(&m_sh2_state->sr), SH_T);
+			UML_JMPc(block, BIT(desc->opptr, 9) ? COND_NZ : COND_Z, fallthrough);
+			check_opcode(slot);
+			UML_LABEL(block, fallthrough);
+		}
+		else
+			check_opcode(slot);
+	}
+}
+
+
 /*-------------------------------------------------
     generate_sequence_instruction - generate code
     for a single instruction in a sequence
@@ -2498,6 +2536,9 @@ void sh_common_execution::generate_sequence_instruction(drcuml_block &block, com
 	}
 	else if (!desc->virtual_noop())
 	{
+		if (models_cache() && desc->pc < 0x20000000 && !desc->in_delay_slot())
+			generate_cache_check(block, compiler, desc);
+
 		// otherwise, unless this is a virtual no-op, it's a regular instruction
 		// compile the instruction
 		// on the SH-1/SH-2 a branch in a delay slot raises a slot illegal instruction exception,
@@ -2743,7 +2784,7 @@ bool sh_common_execution::generate_opcode(drcuml_block &block, compiler_state &c
 				else
 					scratch = (ovrpc + 2) + ((opcode & 0xff) * 2) + 2;
 
-				if (m_drcoptions & SH2DRC_STRICT_PCREL)
+				if (models_cache() || (m_drcoptions & SH2DRC_STRICT_PCREL))
 				{
 					UML_MOV(block, I0, scratch);                       // mov r0, scratch
 					SETEA(0);                                          // set ea for debug
@@ -2808,7 +2849,7 @@ bool sh_common_execution::generate_opcode(drcuml_block &block, compiler_state &c
 					scratch = ((ovrpc + 4) & ~3) + ((opcode & 0xff) * 4);
 				}
 
-				if (m_drcoptions & SH2DRC_STRICT_PCREL)
+				if (models_cache() || (m_drcoptions & SH2DRC_STRICT_PCREL))
 				{
 					UML_MOV(block, I0, scratch);                       // mov r0, scratch
 					UML_CALLH(block, *m_read32);                       // read32(r0, r1)
@@ -4100,6 +4141,14 @@ bool sh_common_execution::generate_group_4(drcuml_block &block, compiler_state &
 	case 0x1b: // TAS(Rn);
 		UML_MOV(block, I0, R32(REG_N));        // mov r0, Rn
 		SETEA(0);
+		if (models_cache())
+		{
+			// Only the read portion of TAS uses the cache-through window.
+			UML_CMP(block, I0, 0x20000000);
+			UML_JMPc(block, COND_AE, compiler.labelnum);
+			UML_OR(block, I0, I0, 0x20000000);
+			UML_LABEL(block, compiler.labelnum++);
+		}
 		UML_CALLH(block, *m_read8);          // call read8
 
 		UML_AND(block, mem(&m_sh2_state->sr), mem(&m_sh2_state->sr), ~SH_T);   // and sr, sr, ~T

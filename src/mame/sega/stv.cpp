@@ -121,6 +121,8 @@ by introdon in ST-V ("SG0000000"), and according to the manual it's even wrong.
 #include "segabill.lh"
 #include "segabillv.lh"
 
+static constexpr bool ENABLE_SH7604_CACHE = true;
+
 #define FIRST_SPEEDUP_SLOT  (2)         // in case we remove/alter the BIOS speedups later
 
 #define DUMP_CART_HEADER (0)
@@ -1087,8 +1089,12 @@ void stv_state::stv_mem(address_map &map)
 	map(0x05fe0000, 0x05fe00cf).m(m_scu, FUNC(saturn_scu_device::regs_map));
 
 	map(0x06000000, 0x060fffff).ram().mirror(0x21f00000).share("workram_h");
-	map(0x60000000, 0x600003ff).nopw();
-	map(0xc0000000, 0xc00007ff).ram(); // cache RAM
+
+	if (!ENABLE_SH7604_CACHE)
+	{
+		map(0x60000000, 0x600003ff).nopw();
+		map(0xc0000000, 0xc00007ff).ram(); // cache RAM
+	}
 }
 
 void stv_state::critcrsh_mem(address_map &map)
@@ -1185,12 +1191,14 @@ void stv_state::stv(machine_config &config)
 	/* basic machine hardware */
 	SH7604(config, m_maincpu, MASTER_CLOCK_352/2); // 28.6364 MHz
 	m_maincpu->set_addrmap(AS_PROGRAM, &stv_state::stv_mem);
+	m_maincpu->set_cache_emulation(ENABLE_SH7604_CACHE);
 	m_maincpu->set_is_slave(0);
 	m_maincpu->set_irq_acknowledge_callback(m_scu, FUNC(saturn_scu_device::irq_ack_cb));
 	TIMER(config, "scantimer").configure_scanline(FUNC(stv_state::saturn_scanline), "screen", 0, 1);
 
 	SH7604(config, m_slave, MASTER_CLOCK_352/2); // 28.6364 MHz
 	m_slave->set_addrmap(AS_PROGRAM, &stv_state::stv_mem);
+	m_slave->set_cache_emulation(ENABLE_SH7604_CACHE);
 	m_slave->set_is_slave(1);
 	m_slave->set_irq_acknowledge_callback(m_dcc, FUNC(saturn_dcc_device::irq_ack_cb));
 

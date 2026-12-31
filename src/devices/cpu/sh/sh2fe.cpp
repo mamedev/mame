@@ -26,6 +26,8 @@ uint16_t sh2_device::sh2_frontend::read_word(opcode_desc &desc)
 	// fetch through the cache-through window the same way the interpreter does
 	if (desc.physpc < 0x40000000)
 		desc.physpc &= m_sh->m_am;
+	if (m_sh->models_cache() && desc.pc < 0x20000000)
+		return m_sh->peek_opcode(desc.pc);
 	return m_sh->m_pr16(desc.physpc);
 }
 

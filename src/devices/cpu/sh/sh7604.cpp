@@ -45,6 +45,7 @@ sh7604_device::sh7604_device(const machine_config &mconfig, const char *tag, dev
 	, m_frc_base(0), m_frt_input(0)
 	, m_timer(nullptr), m_wdtimer(nullptr)
 	, m_is_slave(0)
+	, m_cache_data(*this, "cache_data")
 	, m_dma_kludge_cb(*this)
 	, m_dma_fifo_data_available_cb(*this)
 	, m_ftcsr_read_cb(*this)
@@ -74,6 +75,12 @@ sh7604_device::sh7604_device(const machine_config &mconfig, const char *tag, dev
 void sh7604_device::device_start()
 {
 	sh2_device::device_start();
+
+	if (m_cache_emulation)
+	{
+		save_item(NAME(m_cache_tag));
+		save_item(NAME(m_cache_lru));
+	}
 
 	m_timer = timer_alloc(FUNC(sh7604_device::sh2_timer_callback), this);
 	m_timer->adjust(attotime::never);
@@ -180,6 +187,8 @@ void sh7604_device::device_start()
 
 void sh7604_device::device_reset()
 {
+	if (m_cache_emulation)
+		m_ccr = 0;
 	sh2_device::device_reset();
 
 	m_frc = 0;
@@ -258,8 +267,20 @@ void sh7604_device::sh7604_map(address_map &map)
 {
 	map(0x40000000, 0xbfffffff).r(FUNC(sh7604_device::sh2_internal_a5));
 
-//  TODO: cps3boot breaks with this enabled. Needs callback
-//  map(0xc0000000, 0xc0000fff).ram(); // cache data array
+	// Some systems (e.g. CPS-3) need their own handlers for the data array.
+	if (m_cache_emulation)
+	{
+		// Each CPU has its own data array, including the two RAM ways in TW mode.
+		map(0xc0000000, 0xc0000fff).ram().share("cache_data");
+
+		map(0x40000000, 0x47ffffff).w(FUNC(sh7604_device::cache_purge_w));
+		map(0x60000000, 0x7fffffff).rw(FUNC(sh7604_device::cache_address_r), FUNC(sh7604_device::cache_address_w));
+
+		// Area 4 is documented as reserved. Assume reads select the same
+		// data array as area 6, as in Mednafen and Yabause (MT09491).
+		// The alias and its extent still need confirmation on hardware.
+		map(0x80000000, 0x80000fff).mirror(0x1ffff000).readonly().share("cache_data");
+	}
 
 //  map(0xe0000000, 0xe00001ff).mirror(0x1ffffe00).rw(FUNC(sh7604_device::sh7604_r), FUNC(sh7604_device::sh7604_w));
 	// TODO: internal map takes way too much resources if mirrored with 0x1ffffe00
@@ -410,6 +431,153 @@ void sh7604_device::sh2_exception(const char *message, int irqline)
 uint32_t sh7604_device::sh2_internal_a5()
 {
 	return 0xa5a5a5a5;
+}
+
+// Address-array writes take the tag and validity from the *address*,
+// but the six replacement bits from the data (figure 8.11).
+u32 sh7604_device::cache_address_r(offs_t offset)
+{
+	unsigned const set = BIT(offset, 2, 6);
+	return m_cache_tag[set][m_ccr >> 6] | (m_cache_lru[set] << 4);
+}
+
+void sh7604_device::cache_address_w(offs_t offset, u32 data)
+{
+	unsigned const set = BIT(offset, 2, 6);
+	m_cache_tag[set][m_ccr >> 6] = (offset << 2) & (CACHE_TAG_MASK | CACHE_VALID);
+	m_cache_lru[set] = BIT(data, 4, 6);
+}
+
+void sh7604_device::cache_purge_w(offs_t offset, u32 data)
+{
+	u32 const match = (offset << 2) & CACHE_TAG_MASK;
+	for (u32 &tag : m_cache_tag[BIT(offset, 2, 6)])
+		if ((tag & CACHE_TAG_MASK) == match)
+			tag &= ~CACHE_VALID;
+}
+
+// This models the contents and replacement state of the unified cache.
+// TODO: Model miss penalties, bus arbitration and instruction prefetch.
+// The fill path assumes a shared program and opcode space.
+// Only CPU accesses participate. DMA and debugger accesses use the bus
+// directly. Keep the logical address until after checking the cache-through bit.
+u32 *sh7604_device::cache_lookup(offs_t address, cache_access_type type)
+{
+	if (!m_cache_emulation || !BIT(m_ccr, 0) || address >= 0x20000000)
+		return nullptr;
+
+	unsigned const set = BIT(address, 4, 6);
+	u32 const tag = (address & CACHE_TAG_MASK) | CACHE_VALID;
+	u8 &lru = m_cache_lru[set];
+	// Each bit records the relative age of a pair of ways. Tables 8.3/8.4.
+	static constexpr u8 PAIR_MASK[] = { 0x38, 0x26, 0x15, 0x0b };
+	static constexpr u8 OLDEST[] = { 0x38, 0x06, 0x01, 0x00 };
+
+	unsigned way = 0;
+	while (way < 4 && m_cache_tag[set][way] != tag)
+		++way;
+	if (way == 4)
+	{
+		// Write-through, no write allocation. ID and OD disable fills only.
+		if (type == cache_access_type::PEEK || type == cache_access_type::WRITE)
+			return nullptr;
+		if (BIT(m_ccr, type == cache_access_type::FETCH ? 1 : 2))
+			return nullptr;
+
+		if (BIT(m_ccr, 3))
+			way = BIT(lru, 0) ? 2 : 3;
+		else
+		{
+			for (way = 0; way < 4; ++way)
+				if ((lru & PAIR_MASK[way]) == OLDEST[way])
+					break;
+			if (way == 4) // inconsistent LRU written via the address array
+				return nullptr;
+		}
+
+		m_cache_tag[set][way] = tag;
+		// Four longwords in wrapping burst order, requested longword last.
+		offs_t const base = (address & m_am) & ~15U;
+		for (unsigned i = 1; i <= 4; ++i)
+		{
+			unsigned const word = ((address >> 2) + i) & 3;
+			m_cache_data[way * 256 + set * 4 + word] = m_program->read_dword(base + word * 4);
+		}
+	}
+
+	if (type != cache_access_type::PEEK)
+		lru = (lru & ~PAIR_MASK[way]) | (PAIR_MASK[way] ^ OLDEST[way]);
+	return &m_cache_data[way * 256 + BIT(address, 2, 8)];
+}
+
+u8 sh7604_device::read_byte(offs_t address)
+{
+	if (u32 const *word = cache_lookup(address, cache_access_type::READ))
+		return *word >> ((~address & 3) * 8);
+	return sh2_device::read_byte(address);
+}
+
+u8 sh7604_device::read_byte_for_tas(offs_t address)
+{
+	// TAS always reads the external value, but its write still updates a hit.
+	return sh2_device::read_byte(address);
+}
+
+u16 sh7604_device::read_word(offs_t address)
+{
+	if (u32 const *word = cache_lookup(address, cache_access_type::READ))
+		return *word >> ((~address & 2) * 8);
+	return sh2_device::read_word(address);
+}
+
+// The DRC frontend must see cached instructions without filling lines
+// or making speculative fetches count towards replacement.
+u16 sh7604_device::peek_opcode(offs_t pc)
+{
+	if (u32 const *word = cache_lookup(pc, cache_access_type::PEEK))
+		return *word >> ((~pc & 2) * 8);
+	return m_pr16(pc & m_am);
+}
+
+u16 sh7604_device::decrypted_read_word(offs_t address)
+{
+	if (u32 const *word = cache_lookup(address, cache_access_type::FETCH))
+		return *word >> ((~address & 2) * 8);
+	return sh2_device::decrypted_read_word(address);
+}
+
+u32 sh7604_device::read_long(offs_t address)
+{
+	if (u32 const *word = cache_lookup(address, cache_access_type::READ))
+		return *word;
+	return sh2_device::read_long(address);
+}
+
+void sh7604_device::write_byte(offs_t address, u8 data)
+{
+	if (u32 *word = cache_lookup(address, cache_access_type::WRITE))
+	{
+		unsigned const shift = (~address & 3) * 8;
+		*word = (*word & ~(0xffU << shift)) | (u32(data) << shift);
+	}
+	sh2_device::write_byte(address, data);
+}
+
+void sh7604_device::write_word(offs_t address, u16 data)
+{
+	if (u32 *word = cache_lookup(address, cache_access_type::WRITE))
+	{
+		unsigned const shift = (~address & 2) * 8;
+		*word = (*word & ~(0xffffU << shift)) | (u32(data) << shift);
+	}
+	sh2_device::write_word(address, data);
+}
+
+void sh7604_device::write_long(offs_t address, u32 data)
+{
+	if (u32 *word = cache_lookup(address, cache_access_type::WRITE))
+		*word = data;
+	sh2_device::write_long(address, data);
 }
 
 void sh7604_device::sh2_timer_resync()
@@ -1411,7 +1579,14 @@ void sh7604_device::ccr_w(uint8_t data)
 	    ---- --x- Instruction Replacement Disable (ID)
 	    ---- ---x Cache Enable (CE)
 	*/
-	m_ccr = data;
+	if (m_cache_emulation && BIT(data, 4))
+	{
+		for (auto &set : m_cache_tag)
+			for (u32 &tag : set)
+				tag &= ~CACHE_VALID;
+		std::fill(std::begin(m_cache_lru), std::end(m_cache_lru), 0);
+	}
+	m_ccr = m_cache_emulation ? data & ~0x30 : data;
 }
 
 // BCR1/BCR2 are really 16-bit wide, when accessed as dword the upper part is used as unlock

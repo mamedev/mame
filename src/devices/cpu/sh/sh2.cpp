@@ -151,7 +151,7 @@ uint32_t sh2_device::read_long(offs_t offset)
 
 uint16_t sh2_device::decrypted_read_word(offs_t offset)
 {
-	return m_decrypted_program->read_word(offset);
+	return m_decrypted_program->read_word(offset >= 0x40000000 ? offset : offset & m_am);
 }
 
 void sh2_device::write_byte(offs_t offset, uint8_t data)
@@ -304,7 +304,7 @@ void sh2_device::execute_run()
 	{
 		debugger_instruction_hook(m_sh2_state->pc);
 
-		const uint16_t opcode = m_decrypted_program->read_word(m_sh2_state->pc >= 0x40000000 ? m_sh2_state->pc : m_sh2_state->pc & m_am);
+		const uint16_t opcode = decrypted_read_word(m_sh2_state->pc);
 
 		if (m_sh2_state->m_delay)
 		{
@@ -675,6 +675,31 @@ void sh2_device::generate_update_cycles(drcuml_block &block, compiler_state &com
 	compiler.cycles = 0;
 }
 
+template <int Size, bool Write>
+void sh2_device::cache_access(void *ptr)
+{
+	auto &cpu = *static_cast<sh2_device *>(ptr);
+	auto &state = *cpu.m_sh2_state;
+	if constexpr (Write)
+	{
+		if constexpr (Size == 1)
+			cpu.write_byte(state.arg0, state.arg1);
+		else if constexpr (Size == 2)
+			cpu.write_word(state.arg0, state.arg1);
+		else if constexpr (Size == 4)
+			cpu.write_long(state.arg0, state.arg1);
+	}
+	else
+	{
+		if constexpr (Size == 1)
+			state.arg0 = cpu.read_byte(state.arg0);
+		else if constexpr (Size == 2)
+			state.arg0 = cpu.read_word(state.arg0);
+		else if constexpr (Size == 4)
+			state.arg0 = cpu.read_long(state.arg0);
+	}
+}
+
 /*------------------------------------------------------------------
     static_generate_memory_accessor
 ------------------------------------------------------------------*/
@@ -692,6 +717,32 @@ void sh2_device::static_generate_memory_accessor(int size, int iswrite, const ch
 	/* add a global entry for this */
 	alloc_handle(handleptr, name);
 	UML_HANDLE(block, *handleptr);                         // handle  *handleptr
+
+	// Preserve the logical address and use the same path as the interpreter.
+	// Fast RAM pointers would bypass the cache, including on write hits.
+	if (models_cache())
+	{
+		UML_MOV(block, mem(&m_sh2_state->arg0), I0);
+		if (iswrite)
+			UML_MOV(block, mem(&m_sh2_state->arg1), I1);
+		switch (size)
+		{
+		case 1:
+			UML_CALLC(block, (iswrite ? cache_access<1, true> : cache_access<1, false>), this);
+			break;
+		case 2:
+			UML_CALLC(block, (iswrite ? cache_access<2, true> : cache_access<2, false>), this);
+			break;
+		case 4:
+			UML_CALLC(block, (iswrite ? cache_access<4, true> : cache_access<4, false>), this);
+			break;
+		}
+		if (!iswrite)
+			UML_MOV(block, I0, mem(&m_sh2_state->arg0));
+		UML_RET(block);
+		block.end();
+		return;
+	}
 
 	// with internal handlers this becomes easier.
 	// if addr < 0x40000000 AND it with AM and do the read/write, else just do the read/write

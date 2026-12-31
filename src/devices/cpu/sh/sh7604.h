@@ -25,6 +25,7 @@ public:
 	sh7604_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 	void set_is_slave(int slave) { m_is_slave = slave; }
+	void set_cache_emulation(bool enable) { m_cache_emulation = enable; }
 
 	template <typename... T> void set_dma_kludge_callback(T &&... args) { m_dma_kludge_cb.set(std::forward<T>(args)...); }
 
@@ -58,6 +59,27 @@ private:
 	void sh7604_map(address_map &map) ATTR_COLD;
 
 	uint32_t sh2_internal_a5();
+
+	// Unified instruction/data cache (SH7604 hardware manual, section 8).
+	virtual bool models_cache() const override { return m_cache_emulation; }
+	virtual u16 peek_opcode(offs_t pc) override;
+	virtual u8 read_byte(offs_t address) override;
+	virtual u8 read_byte_for_tas(offs_t address) override;
+	virtual u16 read_word(offs_t address) override;
+	virtual u32 read_long(offs_t address) override;
+	virtual u16 decrypted_read_word(offs_t address) override;
+	virtual void write_byte(offs_t address, u8 data) override;
+	virtual void write_word(offs_t address, u16 data) override;
+	virtual void write_long(offs_t address, u32 data) override;
+
+	static constexpr u32 CACHE_TAG_MASK = 0x1ffffc00;
+	static constexpr u32 CACHE_VALID = 0x04;
+
+	enum class cache_access_type { FETCH, READ, WRITE, PEEK };
+	u32 *cache_lookup(offs_t address, cache_access_type type);
+	void cache_purge_w(offs_t offset, u32 data);
+	u32 cache_address_r(offs_t offset);
+	void cache_address_w(offs_t offset, u32 data);
 
 	// SCI
 	uint8_t smr_r();
@@ -258,6 +280,10 @@ private:
 	uint32_t m_active_dma_count[2];
 
 	int m_is_slave;
+	bool m_cache_emulation = false;
+	optional_shared_ptr<u32> m_cache_data;
+	u32 m_cache_tag[64][4]{}; // bits 28:10 = tag, bit 2 = valid
+	u8 m_cache_lru[64]{};
 
 	dma_kludge_delegate              m_dma_kludge_cb;
 	dma_fifo_data_available_delegate m_dma_fifo_data_available_cb;

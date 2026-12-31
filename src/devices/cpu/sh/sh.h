@@ -153,6 +153,7 @@ public:
 	internal_sh2_state *m_sh2_state;
 
 	virtual uint8_t read_byte(offs_t offset) = 0;
+	virtual uint8_t read_byte_for_tas(offs_t offset) { return read_byte(offset); }
 	virtual uint16_t read_word(offs_t offset) = 0;
 	virtual uint32_t read_long(offs_t offset) = 0;
 	virtual uint16_t decrypted_read_word(offs_t offset) = 0;
@@ -455,6 +456,8 @@ public:
 	int m_cpu_type;
 	uint32_t m_am;
 	bool m_isdrc;
+	virtual bool models_cache() const { return false; }
+	virtual u16 peek_opcode(offs_t pc) { return m_pr16(pc & m_am); }
 
 	void sh2drc_set_options(uint32_t options);
 	void sh2drc_add_pcflush(offs_t address);
@@ -470,6 +473,7 @@ public:
 	void log_opcode_desc(const opcode_desc *desclist, int indent);
 	void log_add_disasm_comment(drcuml_block &block, uint32_t pc, uint32_t op);
 	void generate_delay_slot(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc, uint32_t ovrpc);
+	void generate_cache_check(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc);
 	void generate_checksum_block(drcuml_block &block, compiler_state &compiler, const opcode_desc *seqhead, const opcode_desc *seqlast);
 	void generate_sequence_instruction(drcuml_block &block, compiler_state &compiler, const opcode_desc *desc, uint32_t ovrpc);
 	void static_generate_nocode_handler();
