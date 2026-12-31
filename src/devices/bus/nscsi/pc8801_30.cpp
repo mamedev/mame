@@ -245,7 +245,7 @@ void nscsi_cdrom_pc8801_30_device::nec_set_audio_stop_position()
 		{
 			const u8 track_number = bcd_2_dec(m_scsi_cmdbuf[2]);
 			const u32 pregap = toc.tracks[image->get_track(track_number - 1)].pregap;
-			// NB: crazyhos uses this command with track = 1 on pre-title screen intro.
+			// NOTE: pce_cd:crazyhos uses this command with track = 1 on pre-title screen intro.
 			// It's not supposed to playback anything according to real HW refs.
 			frame = toc.tracks[ track_number - 1 ].logframeofs;
 

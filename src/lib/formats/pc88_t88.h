@@ -6,7 +6,7 @@
 
     Format handler for PC-8801 T88 tape images.
 
-    Reference: http://quagma.sakura.ne.jp/manuke/t88format.html    
+    Reference: http://quagma.sakura.ne.jp/manuke/t88format.html
 
 *********************************************************************/
 #ifndef MAME_FORMATS_PC88_T88_H

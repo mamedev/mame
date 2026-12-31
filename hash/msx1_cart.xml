@@ -1411,6 +1411,7 @@ kept for now until finding out what those bytes affect...
 		<description>Akarui Nouen (Japan)</description>
 		<year>1983</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="明るい農園" />
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -2034,6 +2035,7 @@ kept for now until finding out what those bytes affect...
 		<description>Babbulkund 1999 (Japan)</description>
 		<year>1983</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="バブルクンド1999"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -2542,6 +2544,7 @@ kept for now until finding out what those bytes affect...
 		<description>Binary Land (Japan)</description>
 		<year>1984</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="バイナリィランド"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -2775,6 +2778,7 @@ kept for now until finding out what those bytes affect...
 		<description>Bousou Tokkyuu SOS - Stop The Express (Japan)</description>
 		<year>1985</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="暴走特急SOS"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x8000">
@@ -5661,6 +5665,7 @@ kept for now until finding out what those bytes affect...
 		<description>Fireball (Japan)</description>
 		<year>1983</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="ファイヤーボール"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -6238,6 +6243,7 @@ kept for now until finding out what those bytes affect...
 		<description>Gang Man (Japan)</description>
 		<year>1983</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="ギャングマン"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -7066,11 +7072,11 @@ kept for now until finding out what those bytes affect...
 	</software>
 
 	<software name="hitsuji">
-		<description>Hitsuji Yaai (Japan)</description>
+		<description>Hitsuji Ya-i! (Japan)</description>
 		<year>1984</year>
 		<publisher>Hudson Soft</publisher>
 		<info name="serial" value="MX-1001" />
-		<info name="alt_title" value="ひつじやーい" />
+		<info name="alt_title" value="ひつじや～い！"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x2000">
@@ -7924,6 +7930,7 @@ Character creation does not write the new character data.
 		<description>Kaeru Shooter (Japan)</description>
 		<year>1984</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="カエルシューター"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -10423,6 +10430,7 @@ Right/left cursor keys select tape baud rate 1200/2400 respectively.
 		<year>1983</year>
 		<publisher>Hudson Soft</publisher>
 		<info name="serial" value="MXHI 11028"/>
+		<info name="alt_title" value="ナッツ&amp;ミルク" />
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x8000">
@@ -22647,6 +22655,7 @@ legacy FM implementations cannot find it.
 		<description>Killer Station (Japan)</description>
 		<year>1983</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="キラーステーション"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -24749,6 +24758,7 @@ legacy FM implementations cannot find it.
 		<description>Police Dog (Japan)</description>
 		<year>1984</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="ポリスドッグ"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -24774,6 +24784,7 @@ legacy FM implementations cannot find it.
 		<description>Power Fail (Japan)</description>
 		<year>1983</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="パワーフェイル"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -25327,6 +25338,7 @@ legacy FM implementations cannot find it.
 		<description>Sea Bomber (Japan)</description>
 		<year>1983</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="シーボンバー"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -25557,6 +25569,7 @@ legacy FM implementations cannot find it.
 		<description>Sky Diver (Japan)</description>
 		<year>1984</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="スカイダイバー"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -26015,6 +26028,7 @@ legacy FM implementations cannot find it.
 		<description>Submarine Shooter (Japan)</description>
 		<year>1983</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="サブマリンシューター"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -26040,6 +26054,7 @@ legacy FM implementations cannot find it.
 		<description>Super Doors (Japan)</description>
 		<year>1983</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="スーパードアーズ"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">
@@ -27158,7 +27173,8 @@ legacy FM implementations cannot find it.
 	<software name="vegetble">
 		<description>Vegetable Crash (Japan)</description>
 		<year>1984</year>
-		<publisher>HoneyBee Soft Hudson Soft</publisher>
+		<publisher>HoneyBee Soft / Hudson Soft</publisher>
+		<info name="alt_title" value="ベジタブルクラッシュ"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x2000">
@@ -27954,6 +27970,7 @@ legacy FM implementations cannot find it.
 		<description>Zero Fighter (Japan)</description>
 		<year>1984</year>
 		<publisher>Hudson Soft</publisher>
+		<info name="alt_title" value="ゼロファイター"/>
 		<part name="cart" interface="msx_cart">
 			<feature name="start_page" value="1"/>
 			<dataarea name="rom" size="0x4000">

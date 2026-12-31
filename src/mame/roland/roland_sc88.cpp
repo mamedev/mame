@@ -87,10 +87,10 @@ public:
 	{
 	}
 
-	void sc88(machine_config &config);
-	void sc88vl(machine_config &config);
-	void sc88pro(machine_config &config);
-	void vegspro(machine_config &config);
+	void sc88(machine_config &config) ATTR_COLD;
+	void sc88vl(machine_config &config) ATTR_COLD;
+	void sc88pro(machine_config &config) ATTR_COLD;
+	void vegspro(machine_config &config) ATTR_COLD;
 
 	void init_sc88() ATTR_COLD;
 
@@ -100,7 +100,7 @@ protected:
 
 private:
 	HD44780_PIXEL_UPDATE(lcd_pixel_update);
-	void lcd_palette(palette_device &palette) const;
+	void lcd_palette(palette_device &palette) const ATTR_COLD;
 
 	void main_map(address_map &map) ATTR_COLD;
 	void sc88pro_map(address_map &map) ATTR_COLD;
@@ -157,8 +157,8 @@ void roland_sc88_state::init_sc88()
 	u8 *rom = region->base();
 	const u32 size = region->bytes();
 
-	static const u8 address_lines[18] = { 0, 4, 2, 3, 1, 13, 7, 12, 5, 10, 16, 9, 6, 8, 14, 17, 11, 15 };
-	static const u8 data_lines[8] = { 2, 0, 4, 5, 7, 6, 3, 1 };
+	constexpr u8 address_lines[18] = { 0, 4, 2, 3, 1, 13, 7, 12, 5, 10, 16, 9, 6, 8, 14, 17, 11, 15 };
+	constexpr u8 data_lines[8] = { 2, 0, 4, 5, 7, 6, 3, 1 };
 
 	std::vector<u8> scrambled(rom, rom + size);
 	for (u32 i = 0; i < size; i++)
@@ -199,7 +199,6 @@ void roland_sc88_state::machine_reset()
 	m_lcd_fifo_count = 0;
 	m_lcd_command_pending = false;
 	m_lcd_timer->adjust(attotime::never);
-
 }
 
 
@@ -499,8 +498,8 @@ HD44780_PIXEL_UPDATE(roland_sc88_state::lcd_pixel_update)
 	{
 		if (y == 0 && x == 4)
 		{
-			static constexpr u16 L_SHAPE[12] = { 0x600, 0x600, 0x600, 0x600, 0x600, 0x600, 0x600, 0x600, 0x600, 0x600, 0x7ff, 0x7ff };
-			static constexpr u16 R_SHAPE[12] = { 0x7fc, 0x7fe, 0x606, 0x606, 0x606, 0x7fe, 0x7fc, 0x630, 0x618, 0x60c, 0x606, 0x603 };
+			constexpr u16 L_SHAPE[12] = { 0x600, 0x600, 0x600, 0x600, 0x600, 0x600, 0x600, 0x600, 0x600, 0x600, 0x7ff, 0x7ff };
+			constexpr u16 R_SHAPE[12] = { 0x7fc, 0x7fe, 0x606, 0x606, 0x606, 0x7fe, 0x7fc, 0x630, 0x618, 0x60c, 0x606, 0x603 };
 			for (int i = 0; i < 12; i++)
 				for (int j = 0; j < 11; j++)
 				{
@@ -530,8 +529,8 @@ HD44780_PIXEL_UPDATE(roland_sc88_state::lcd_pixel_update)
 	else if (line == 1 && pos < 18)
 	{
 		int const field = pos / 3;
-		static constexpr int FIELD_COL[6] = { 0, 1, 1, 0, 0, 1 };
-		static constexpr int FIELD_ROW[6] = { 1, 1, 2, 2, 3, 3 };
+		constexpr int FIELD_COL[6] = { 0, 1, 1, 0, 0, 1 };
+		constexpr int FIELD_ROW[6] = { 1, 1, 2, 2, 3, 3 };
 		cx = (FIELD_COL[field] ? LCD_COL1_X : LCD_COL0_X) + (pos % 3) * LCD_CHAR_PITCH;
 		cy = LCD_ROW_Y[FIELD_ROW[field]];
 	}
@@ -780,11 +779,11 @@ void roland_sc88_state::vegspro(machine_config &config)
 ROM_START(sc88)
 	ROM_REGION16_BE(0x80000, "progrom", 0)
 	ROM_DEFAULT_BIOS("104")
-	ROM_SYSTEM_BIOS(0, "102", "Control ROM 1.0.2")	// v1.02, 1994-06-16, 18:43 (offset 0x7cff6)
+	ROM_SYSTEM_BIOS(0, "102", "Control ROM 1.0.2")  // v1.02, 1994-06-16, 18:43 (offset 0x7cff6)
 	ROM_LOAD16_WORD_SWAP_BIOS(0, "roland_sc88-control-1.02-hn27c4096h.ic17", 0x00000, 0x80000, CRC(9e9c56f9) SHA1(9291a4e4ac0fea9fb5a39777be501ab3d34877c8))
-	ROM_SYSTEM_BIOS(1, "103", "Control ROM 1.0.3")	// v1.03, 1994-07-01, 10:48 (offset 0x7d136)
+	ROM_SYSTEM_BIOS(1, "103", "Control ROM 1.0.3")  // v1.03, 1994-07-01, 10:48 (offset 0x7d136)
 	ROM_LOAD16_WORD_SWAP_BIOS(1, "roland_sc88-control-1.03-hn27c4096hg-85.ic17", 0x00000, 0x80000, CRC(cf953f71) SHA1(6a25d46b608b317d2604b6424fea7b50978b5d32)) // HN27C4096HG-85
-	ROM_SYSTEM_BIOS(2, "104", "Control ROM 1.0.4")	// v1.04, 1994-08-04, 12:41 (offset 0x7d1a6)
+	ROM_SYSTEM_BIOS(2, "104", "Control ROM 1.0.4")  // v1.04, 1994-08-04, 12:41 (offset 0x7d1a6)
 	// This ROM dump is circulating labelled as "Roland SC88 Version 1.01", but it really is 1.04.
 	ROM_LOAD16_WORD_BIOS(2, "roland_sc88-control-1.04.ic17", 0x00000, 0x80000, CRC(979b6c09) SHA1(3bc9a68703bd09459283b6b45d01d08feaffb744)) // dumper comment: original chip was a 27C4096
 
@@ -818,9 +817,9 @@ ROM_END
 ROM_START(sc88pro)
 	ROM_REGION16_BE(0x100000, "progrom", 0)
 	ROM_DEFAULT_BIOS("104")
-	ROM_SYSTEM_BIOS(0, "102", "Control ROM 1.0.2")	// v1.02, 1996-09-17, 08:01 (offset 0xcf554)
+	ROM_SYSTEM_BIOS(0, "102", "Control ROM 1.0.2")  // v1.02, 1996-09-17, 08:01 (offset 0xcf554)
 	ROM_LOAD16_WORD_BIOS(0, "roland_sc88pro-1.02.ic26", 0x00000, 0x100000, CRC(7b0d392d) SHA1(19906eea7655bc105ef5077ce4fac10c21678225))
-	ROM_SYSTEM_BIOS(1, "104", "Control ROM 1.0.4")	// v1.04, 1997-02-18, 12:11 (offset 0xcf45c)
+	ROM_SYSTEM_BIOS(1, "104", "Control ROM 1.0.4")  // v1.04, 1997-02-18, 12:11 (offset 0xcf45c)
 	ROM_LOAD16_WORD_BIOS(1, "roland_sc88pro-1.04.ic26", 0x00000, 0x100000, CRC(820824d2) SHA1(6d06f00a1f8195a76b3af600ca708003f9a3abdc))
 
 	ROM_REGION(0x2000, "subcpu", 0)
@@ -835,7 +834,7 @@ ROM_START(sc88pro)
 	ROM_LOAD("roland-r01124790-521.ic24", 0x1000000, 0x400000, BAD_DUMP CRC(93541e95) SHA1(e2ad5f0b2e5bdad84e42d080fc2e2fad523cb84b))
 ROM_END
 
-/*
+#if 0
 ROM_START(sk88pro)
 	ROM_REGION16_BE(0x100000, "progrom", 0)
 	ROM_LOAD("roland-r01348078.ic8", 0x00000, 0x100000, NO_DUMP)
@@ -849,7 +848,7 @@ ROM_START(sk88pro)
 	ROM_LOAD("roland-r01348734.ic15", 0x0800000, 0x800000, BAD_DUMP CRC(E2B57861) SHA1(78b37ce0e735ad2c3e51338e74219a103d7fadba))
 	ROM_LOAD("roland-r01233667-314.ic17", 0x1000000, 0x400000, CRC(93541E95) SHA1(e2ad5f0b2e5bdad84e42d080fc2e2fad523cb84b))
 ROM_END
-*/
+#endif
 
 ROM_START(vegspro)
 	ROM_REGION16_BE(0x100000, "progrom", 0)

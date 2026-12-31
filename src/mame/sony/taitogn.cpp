@@ -447,21 +447,21 @@ protected:
 		m_zoom->add_route(0, "speaker", 1.0, 0);
 		m_zoom->add_route(1, "speaker", 1.0, 1);
 
-		m_zoom->subdevice<zsg2_device>("zsg2")->ext_read().set(FUNC(taitogn_state::zsg2_ext_r));
+		m_zoom->subdevice<zsg2_device>("zsg2")->set_addrmap(0, &taitogn_state::zsg2_map);
 	}
 
-	virtual void driver_start() override ATTR_COLD
+	virtual void machine_start() override ATTR_COLD
 	{
-		zn_state::driver_start();
+		zn_state::machine_start();
 
 		save_item(NAME(m_control));
 		save_item(NAME(m_control2));
 		save_item(NAME(m_control3));
 	}
 
-	virtual void driver_reset() override ATTR_COLD
+	virtual void machine_reset() override ATTR_COLD
 	{
-		zn_state::driver_reset();
+		zn_state::machine_reset();
 
 		// halt sound CPU since it has no valid program at start
 		m_mn10200->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
@@ -508,6 +508,12 @@ protected:
 	uint8_t control_r()
 	{
 		return m_control;
+	}
+
+	void zsg2_map(address_map &map) ATTR_COLD
+	{
+		// the ZSG-2 belongs to the Zoom sound board, so the handler's object has to be named
+		map(0x000000, 0x5fffff).r(*this, FUNC(taitogn_state::zsg2_ext_r));
 	}
 
 	void control_w(uint8_t data)
@@ -652,7 +658,7 @@ class ttgnirq_state :
 public:
 	using taitogn_state::taitogn_state;
 
-	virtual void driver_start() override ATTR_COLD
+	virtual void machine_start() override ATTR_COLD
 	{
 		// HACK: IRQ still enabled when clearing bss
 		// bp 80010008,,{d@1f801074=0;g};g
@@ -671,7 +677,7 @@ public:
 			}
 		});
 
-		taitogn_state::driver_start();
+		taitogn_state::machine_start();
 	}
 
 	bool m_installing_tap = false;
@@ -735,9 +741,9 @@ public:
 	}
 
 protected:
-	virtual void driver_start() override ATTR_COLD
+	virtual void machine_start() override ATTR_COLD
 	{
-		taitogn_state::driver_start();
+		taitogn_state::machine_start();
 
 		save_item(NAME(m_trackball));
 		save_item(NAME(m_weight));
@@ -1024,9 +1030,7 @@ INPUT_PORTS_END
 	ROM_SYSTEM_BIOS( 2, "mb2009", "MB2009" ) \
 	ROMX_LOAD( "f35-01_m27c800_modbios_mb-2009_dump_by_aje_fr.bin", 0x000000, 0x100000, CRC(6367aedf) SHA1(8400775e0c974c8b017e26ef9339144cad457c63), ROM_BIOS(2) ) \
 	ROM_SYSTEM_BIOS( 3, "mb2011", "MB2011" ) \
-	ROMX_LOAD( "f35-01_m27c800_modbios_mb-2011.bin", 0x000000, 0x100000, CRC(f98ae118) SHA1(c6918dfbb6fcf686dde4b731e84f740177ab31f0), ROM_BIOS(3) ) \
-	ROM_REGION32_LE( 0x600000, "taito_zoom:zsg2", 0 ) /* only used for length */ \
-	ROM_FILL( 0, 0x600000, 0xff )
+	ROMX_LOAD( "f35-01_m27c800_modbios_mb-2011.bin", 0x000000, 0x100000, CRC(f98ae118) SHA1(c6918dfbb6fcf686dde4b731e84f740177ab31f0), ROM_BIOS(3) )
 
 #define COH1002T_BIOS \
 	ROM_REGION32_LE( 0x080000, "maincpu:rom", 0 ) \
@@ -1040,9 +1044,7 @@ INPUT_PORTS_END
 	ROM_REGION16_LE( 0x200000, "firm", 0 ) \
 	ROM_LOAD( "flash.u30", 0x000000, 0x200000, CRC(9100dbf2) SHA1(9ce888bd2a7e575c8ca71d978cb85de22afb5660) ) \
 	ROM_REGION16_LE( 0x100000, "eprom", 0 ) \
-	ROM_FILL( 0, 0x100000, 0xff ) \
-	ROM_REGION32_LE( 0x600000, "taito_zoom:zsg2", 0 ) /* only used for length*/ \
-	ROM_FILL( 0, 0x600000, 0xff )
+	ROM_FILL( 0, 0x100000, 0xff )
 
 ROM_START( coh3002t )
 	COH3002T_BIOS

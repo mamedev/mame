@@ -10,15 +10,6 @@
 
 */
 
-/*
-
-    TODO:
-
-    - with quantum perfect cpu gets stuck @ 49c3 mov ss,cs:[52ah]
-    - hard disk
-
-*/
-
 #include "emu.h"
 #include "softlist_dev.h"
 #include "bus/centronics/ctronics.h"
@@ -268,6 +259,7 @@ void wangpc_state::fdc_ctrl_w(uint8_t data)
 
 	update_fdc_tc();
 	update_fdc_drq();
+	check_level2_interrupts();
 }
 
 
@@ -982,7 +974,7 @@ uint8_t wangpc_state::ppi_pb_r()
 	data |= m_uart_dr << 5;
 
 	// FDC interrupt
-	data |= m_fdc->get_irq() << 6;
+	data |= (m_fdc->get_irq() || m_fdc_dd0 || m_fdc_dd1) << 6;
 
 	// 8087 interrupt
 	data |= m_fpu_irq << 7;

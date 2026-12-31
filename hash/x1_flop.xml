@@ -124,6 +124,18 @@ Cannot select other options in main menu, including user disk creation [KBD]
 		</part>
 	</software>
 
+	<software name="alienegg">
+		<description>Alien Egg</description>
+		<year>1983</year>
+		<publisher>デービーソフト (dB-Soft)</publisher>
+		<info name="alt_title" value="エイリアン・エッグ"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="348848">
+				<rom name="alien egg (1983)(db-soft)(yuji yoshida).d88" size="348848" crc="8d80fb89" sha1="05c4acd8fc1f563fc8223f4007247c7a53c74956" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="alpha" supported="yes">
 		<description>Alpha</description>
 		<year>1986</year>
@@ -404,6 +416,18 @@ Runs too fast
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="348848">
 				<rom name="chackn.d88" size="348848" crc="257df7de" sha1="2bd62b1c1bdeacdeeef80d603b1e1b34a99cbaa0"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="conan">
+		<description>Conan</description>
+		<year>1986</year>
+		<publisher>コンプティーク (Comptiq)</publisher>
+		<info name="alt_title" value="コナン"/>
+			<part name="cass" interface="x1_cass">
+				<dataarea name="side1" size="392368">
+				<rom name="conan (1986)(comptiq)(data soft)(eric parker)(eric robinson).d88" size="392368" crc="2d7b2d8f" sha1="b4f7eed2c0c9003d944d19531e0c64cb30ec85ab" />
 			</dataarea>
 		</part>
 	</software>
@@ -700,6 +724,18 @@ Prompts user for a System Disk, Data Disk for Lagrange L-2?
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="327680">
 				<rom name="dragon buster (19xx)(namco)(jp).2d" size="327680" crc="89507318" sha1="4a720dbf241d87e3c260022ddab930295af10498"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="drslump">
+		<description>Dr. Slump Hashire! Senbei-san</description>
+		<year>1985</year>
+		<publisher>エニックス (Enix)</publisher>
+		<info name="alt_title" value="Dr.スランプ 走れ!せんべいさん"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="dr. slump hashire senbei-san (1985)(enix)(takashi goto)(akira toriyama)(shueisha).2d" size="327680" crc="7bd03fce" sha1="3c27bdc589cd97e4fffc91e394851916a0c13a44" />
 			</dataarea>
 		</part>
 	</software>
@@ -1312,6 +1348,18 @@ Garbage GFXs on [6845] rightmost column during intro
 		</part>
 	</software>
 
+	<software name="jailbrk">
+		<description>Datsugoku JailBreak</description>
+		<year>1987</year>
+		<publisher>ボンドソフト (Bond Soft)</publisher>
+		<info name="alt_title" value="脱獄 JailBreak"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="403648">
+				<rom name="jail break (1987)(k-guet soft)(bond soft)(paskal ii).d88" size="403648" crc="7142e619" sha1="83477272a8aceb77591a055553e2f9b50d7979fe" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="jesus" supported="partial">
 		<description>Jesus</description>
 		<year>1987</year>
@@ -1364,13 +1412,12 @@ Doesn't really seem an auto demo?
 		</part>
 	</software>
 
-	<software name="legkage" supported="no">
+	<software name="legkage">
 		<description>Kage no Densetsu - The Legend of Kage</description>
 		<year>1987</year>
 		<publisher>ニデコム (Nidecom)</publisher>
 		<notes><![CDATA[
 Uses [z80dma] during gameplay
-Throws "FILE NOT FOUND" during boot (regression)
 ]]></notes>
 
 		<info name="release" value="198702xx"/>
@@ -1378,6 +1425,21 @@ Throws "FILE NOT FOUND" during boot (regression)
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="348848">
 				<rom name="legend of kage.d88" size="348848" crc="1b4fd2e1" sha1="ba078d57c1d544dedecd5ebe358d346015724ac0"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="kantai" supported="no">
+		<description>Senryaku!! Rengou Kantai</description>
+		<year>1984</year>
+		<publisher>バンダイ (Bandai)</publisher>
+		<notes><![CDATA[
+frozen right after start or issue in the controls?
+]]></notes>
+		<info name="alt_title" value="戦略!!連合艦隊"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="348848">
+				<rom name="senryaku rengou kantai (1984)(bandai).d88" size="348848" crc="f8aac277" sha1="60856bcbb42c7ff862f92d13b9751e97b2653c85" />
 			</dataarea>
 		</part>
 	</software>
@@ -1735,6 +1797,18 @@ Expects a [KBD] key press to start (TODO: pinpoint which), eventually goes autop
 		</part>
 	</software>
 
+	<software name="mabelm">
+		<description>Mabel's Mansion</description>
+		<year>1985</year>
+		<publisher>コンプティーク (Comptiq)</publisher>
+		<info name="alt_title" value="メーベルズマンション"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="392368">
+				<rom name="mabel's mansion (1985)(comptiq)(datamost)(kevin bagley).d88" size="392368" crc="57c96fe9" sha1="5968e8e30a969afb25e7e65aa35e206bc7b84f66" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="mjkyojs" supported="yes">
 		<description>Mahjong Kyo Jidai Special</description>
 		<year>1988</year>
@@ -1958,6 +2032,33 @@ Broken [kanji]
 		</part>
 	</software>
 
+	<software name="molemol2">
+		<description>Mole Mole 2</description>
+		<year>1986</year>
+		<publisher>クロスメディアソフト (Cross Media Soft)</publisher>
+		<info name="alt_title" value="モールモール2"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="359728">
+				<rom name="mole mole 2 (1986)(cross media soft)(success corp.)(victor music industries)(hisaki yokoi).d88" size="359728" crc="350ece6a" sha1="3f4b0a724ad8ad56627f3b820e11750d2b6bd0cf" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="moritaot" supported="no">
+		<description>Morita Kazuro no Othello</description>
+		<year>1986</year>
+		<publisher>東芝EMI (Toshiba EMI)</publisher>
+		<notes><![CDATA[
+it attempts to load othello from disk then goes back to search for the program on disk, and so on
+]]></notes>
+		<info name="alt_title" value="森田和郎のオセロ"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="348848">
+				<rom name="morita kazuro no othello (1986)(toshiba emi).d88" size="348848" crc="b632e6ab" sha1="b7d5df1f605fcd5495796a7a2a3a86893b11caac" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="mrproy88" supported="no">
 		<description>Mr. Pro Yakyu '88 Data Shuu</description>
 		<year>1987</year>
@@ -2138,6 +2239,18 @@ Fails [FDC] disk swap after title screen
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="350384">
 				<rom name="orbit3.d88" size="350384" crc="8f8c40f2" sha1="a56132052912c5ef56f0d2e0e5489d49b07bdbcc"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="oushou">
+		<description>Oushou</description>
+		<year>1983</year>
+		<publisher>SPS</publisher>
+		<info name="alt_title" value="王将"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="348848">
+				<rom name="oushou (1983)(sps)(hyo-kin soft).d88" size="348848" crc="c65510d8" sha1="98415ebac49ff91937cf43fd99d6f4a9b5f058a8" />
 			</dataarea>
 		</part>
 	</software>
@@ -3213,6 +3326,17 @@ Expects [KBD] name entry presses with shift held
 		</part>
 	</software>
 
+	<software name="tntbomb">
+		<description>T.N.T. Bomb Bomb</description>
+		<year>1984</year>
+		<publisher>シンキングラビット (Thinking Rabbit)</publisher>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="348848">
+				<rom name="tnt bomb bomb (1984)(thinking rabbit).d88" size="348848" crc="61281f89" sha1="c9641f78deac3899b0891b3d2a6d43e82109ac66" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="tokyo">
 		<description>Tokyo</description>
 		<year>1987</year>
@@ -3735,6 +3859,18 @@ omake: Broken [kanji] when booting with disk 2 in, cfr. https://tcrf.net/Zeliard
 		</part>
 	</software>
 
+	<software name="zion">
+		<description>Zion</description>
+		<year>1985</year>
+		<publisher>クロスメディアソフト (Cross Media Soft)</publisher>
+		<info name="alt_title" value="ザイオン"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="356464">
+				<rom name="zion (1985)(cross media soft)(victor)(hisaki yokoi).d88" size="356464" crc="df9ed3c5" sha1="531436863ea2636f76908bb6b10cd75f643b6132" />
+			</dataarea>
+		</part>
+	</software>
+
 
 
 
@@ -4047,7 +4183,7 @@ omake: Broken [kanji] when booting with disk 2 in, cfr. https://tcrf.net/Zeliard
 	<software name="labyrint">
 		<description>Labyrinth</description>
 		<year>1986?</year>
-		<publisher>パックインビデオ (Pack-in Video)</publisher>
+		<publisher>パックインビデオ (Pack-in-Video)</publisher>
 		<info name="alt_title" value="ラビリンス"/>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="348848">
@@ -5273,7 +5409,7 @@ Not extensively tested
 	<software name="srambo">
 		<description>Super Rambo</description>
 		<year>1986</year>
-		<publisher>パックインビデオ (Pack-in Video)</publisher>
+		<publisher>パックインビデオ (Pack-in-Video)</publisher>
 		<info name="alt_title" value="スーパーランボー"/>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="348848">
@@ -5637,10 +5773,21 @@ Needs [6845] partial updates for first item
 		</part>
 	</software>
 
+	<software name="tapbasa" cloneof="tapbas">
+		<description>HuBASIC CZ-8CB01 (v1.0, Tape vers., alt)</description>
+		<year>19??</year>
+		<publisher>シャープ (Sharp)</publisher>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="348848">
+				<rom name="[os] hubasic cz-8cb01 (hudson soft - sharp).d88" size="348848" crc="e3c05771" sha1="9403258f6b4fc048c8d07fc3b9a6bc7f1c559555" />
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="dbbasic">
 		<description>db-BASIC</description>
 		<year>19??</year>
-		<publisher>&lt;unknown&gt;</publisher>
+		<publisher>デービーソフト (dB-Soft)</publisher>
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="327680">
 				<rom name="db-basic.2d" size="327680" crc="437e3774" sha1="5b67a1170a9480288f7ba341cfbbb1f8f588579f"/>
@@ -6700,6 +6847,21 @@ Has [6845] abuses during gameplay
 		<part name="flop1" interface="floppy_5_25">
 			<dataarea name="flop" size="0x050000">
 				<rom name="dezalis.2d" size="0x050000" crc="d9ba6eb6" sha1="6a6a564b2eabc35dbc1591abb8efcf6a9e98bd10"/>
+			</dataarea>
+		</part>
+	</software>
+
+
+
+<!-- Jel is by マイコンセンターウエノ (Micom Center Ueno) / Space Cruiser is by キャリーラボ (Carry Lab) -->
+	<software name="2_jelsc" supported="partial">
+		<description>Jel + Space Cruiser</description>
+		<year>1983?</year>
+		<publisher>&lt;multidisk&gt;</publisher>
+		<info name="alt_title" value="ジェル + スペースクルーザー"/>
+		<part name="flop1" interface="floppy_5_25">
+			<dataarea name="flop" size="327680">
+				<rom name="jel (1983)(micron data system house)(mark yamagishi).2d" size="327680" crc="7b79d79e" sha1="8f089f257f83e0f8f61c00d912039d319d829d24" />
 			</dataarea>
 		</part>
 	</software>

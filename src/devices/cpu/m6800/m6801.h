@@ -177,6 +177,7 @@ protected:
 	static const op_func m6803_insn[256];
 	static const op_func hd63701_insn[256];
 
+	bool check_irq2_is3();
 	bool check_irq2_ici();
 	bool check_irq2_oci();
 	bool check_irq2_toi();
@@ -279,6 +280,9 @@ public:
 
 protected:
 	mc68120_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock, address_map_constructor internal);
+
+	virtual u64 execute_clocks_to_cycles(u64 clocks) const noexcept override { return clocks; }
+	virtual u64 execute_cycles_to_clocks(u64 cycles) const noexcept override { return cycles; }
 };
 
 

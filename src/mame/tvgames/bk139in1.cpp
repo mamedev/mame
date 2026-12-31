@@ -105,6 +105,56 @@ ROM_START( starbuck )
 	ROM_LOAD( "by25q16est.bin", 0x0000, 0x200000,  CRC(926c1499) SHA1(edd88b11f350e0016ee7dc76e872f9ae8c00aa6c) )
 ROM_END
 
+ROM_START( lxpcsw )
+	ROM_REGION(0x2000000, "maincpu", ROMREGION_ERASE00)
+	ROM_LOAD( "gd25r256e.u2", 0x0000, 0x2000000, CRC(81754520) SHA1(c6969cf12dfd67a1b9c1cd9c98cb37cb0e3b98c6) )
+ROM_END
+
+ROM_START( lxpcswsp )
+	ROM_REGION(0x2000000, "maincpu", ROMREGION_ERASE00)
+	ROM_LOAD( "gd25r256e.u2", 0x0000, 0x2000000, CRC(aa40d091) SHA1(41329eb7d241a166c2411dde976513585f357c88) )
+ROM_END
+
+ROM_START( lxpcswge )
+	ROM_REGION(0x2000000, "maincpu", ROMREGION_ERASE00)
+	ROM_LOAD( "gd25r256e.u2", 0x0000, 0x2000000, CRC(2806ce5e) SHA1(97b335997e48c01e06ab5330d493c332c501d23d) )
+ROM_END
+
+ROM_START( lxpcswit )
+	ROM_REGION(0x2000000, "maincpu", ROMREGION_ERASE00)
+	ROM_LOAD( "gd25r256e.u2", 0x0000, 0x2000000, CRC(7055b5f9) SHA1(257ecb08500b08bfdfc64d6de62c609e955303f8) )
+ROM_END
+
+ROM_START( lxpcku )
+	ROM_REGION(0x2000000, "maincpu", ROMREGION_ERASE00)
+	ROM_LOAD( "gd25r256e.u2", 0x0000, 0x2000000, CRC(97982309) SHA1(872211fb0ce3f216b19e873eac6846cf0110aa54) )
+ROM_END
+
+ROM_START( lxpcit )
+	ROM_REGION(0x2000000, "maincpu", ROMREGION_ERASE00)
+	ROM_LOAD( "gd25r256e.u2", 0x0000, 0x2000000, CRC(ec6f479f) SHA1(2567d1991962fc680f1beff0701edcfea6942bda) )
+ROM_END
+
+ROM_START( lxpcfzsp )
+	ROM_REGION(0x2000000, "maincpu", ROMREGION_ERASE00)
+	ROM_LOAD( "chip.u2", 0x0000, 0x2000000, CRC(9159809f) SHA1(59086c36cafb788598f942d367ee5f98bad638a1) )
+ROM_END
+
+ROM_START( red5_150 )
+	ROM_REGION(0x2000000, "maincpu", ROMREGION_ERASE00)
+	ROM_LOAD( "red5new.u3", 0x0000, 0x2000000, CRC(d7559129) SHA1(0a3a093c7db26cfc4880a29a8b332705c19b1bf7) )
+ROM_END
+
+ROM_START( lxcymsw )
+	ROM_REGION(0x2000000, "maincpu", ROMREGION_ERASE00)
+	ROM_LOAD( "gd25b256d.bin", 0x0000, 0x2000000, CRC(8f7b346c) SHA1(151dcf5458963426d0be9bbd092853de478ca8f7) )
+ROM_END
+
+ROM_START( lxcymts )
+	ROM_REGION(0x2000000, "maincpu", ROMREGION_ERASE00)
+	ROM_LOAD( "gd25b256d.bin", 0x0000, 0x2000000, CRC(159bcb37) SHA1(d48509f9768890ea0d0b6a77858553737ac8dd45) )
+ROM_END
+
 void bk139in1_state::init_bk139in1()
 {
 	u32 *rom = &memregion("maincpu")->as_u32(0xc00 / 4);
@@ -135,6 +185,22 @@ CONS( 2021, lxcyrace, 0, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "
 CONS( 2021, lxcymsm,  0, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Lexibook",  "Cyber Arcade Motion - Superman (JL3180SU)",               MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
 CONS( 2021, lxcympp,  0, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Lexibook",  "Cyber Arcade Motion - Paw Patrol (JL3180PA)",             MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
 CONS( 2021, lxcymls,  0, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Lexibook",  "Cyber Arcade Motion - Lilo & Stitch (JL3180D_01)",        MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+CONS( 2022, lxcymsw,  0, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Lexibook",  "Cyber Arcade Motion - Star Wars (JL3180SW)",              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+CONS( 2022, lxcymts,  0, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Lexibook",  "Cyber Arcade Motion - Toy Story (JL3180TS)",              MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
 CONS( 2021, dgun3944, 0, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "dreamGEAR", "My Arcade All Star Sports (Pixel Pocket, DGUNL3944)",     MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
 // sold by Starbucks China, contains a bunch of NES hacks (including a version of Super Mario Bros) probably running on an emulator
 CONS( 2022, starbuck, 0, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Subor",     "Starbucks x Subor (OEM Q2, China)",                       MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+
+// some Power Console units run on VT32 instead (see nintendo/nes_vt32.cpp)
+CONS( 2022, lxpcsw,   0,      0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Lexibook",  "Power Console - Star Wars (JCG100SWi1, English/French)",   MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+CONS( 2022, lxpcswsp, lxpcsw, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Lexibook",  "Power Console - Star Wars (JCG100SWi2, English/Spanish)",  MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+CONS( 2022, lxpcswge, lxpcsw, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Lexibook",  "Power Console - Star Wars (JCG100SWi3, English/German)",   MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+CONS( 2022, lxpcswit, lxpcsw, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Lexibook",  "Power Console - Star Wars (JCG100SWi5, English/Italian)",  MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+
+CONS( 2022, lxpcku,   0, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Lexibook",  "Power Console - Kuromi (JCG100HK1i1, English/French)",  MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+
+CONS( 2022, lxpcfzsp, 0, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Lexibook",  "Power Console - Frozen (JCG100FZi2, English/Spanish)",  MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+
+CONS( 2022, lxpcit,   0, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Lexibook",  "Power Console (JCG100i5, English/Italian)",  MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )
+
+CONS( 2022, red5_150, 0, 0, bk139in1, bk139in1, bk139in1_state, init_bk139in1, "Red5",      "Retro Handheld Colour Games Console (Red5, 150-in-1)",  MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND )

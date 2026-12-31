@@ -48,10 +48,13 @@ private:
 	void vram_w(offs_t offset, uint8_t data);
 
 	address_space_config m_mgabase1_real_space_config;
+	u32 option_r();
+	void option_w(offs_t offset, u32 data, u32 mem_mask = ~0);
 	u32 mga_index_r();
 	void mga_index_w(offs_t offset, u32 data, u32 mem_mask = ~0);
 	u32 mga_data_r(offs_t offset, u32 mem_mask = ~0);
 	void mga_data_w(offs_t offset, u32 data, u32 mem_mask = ~0);
+	u32 m_option;
 	u32 m_mgabase1_real_index = 0;
 
 	u32 status_r();
@@ -87,12 +90,34 @@ private:
 		u32 ydstorg = 0;
 		u32 bcol = 0;
 		u32 fcol = 0;
+		u32 sgn = 0;
 		u8 sellin = 0;
+		bool ylin = false;
 		drawing_state_t state;
 		s32 current_x, current_y;
+		u8 iload_bltmod, iload_bop;
 	} m_dwgreg;
 
 	void draw_trigger();
+
+	static u8 (*const bop_table[16])(u8 s, u8 d);
+
+	static u8 bop00(u8 s, u8 d);
+	static u8 bop01(u8 s, u8 d);
+	static u8 bop02(u8 s, u8 d);
+	static u8 bop03(u8 s, u8 d);
+	static u8 bop04(u8 s, u8 d);
+	static u8 bop05(u8 s, u8 d);
+	static u8 bop06(u8 s, u8 d);
+	static u8 bop07(u8 s, u8 d);
+	static u8 bop08(u8 s, u8 d);
+	static u8 bop09(u8 s, u8 d);
+	static u8 bop0a(u8 s, u8 d);
+	static u8 bop0b(u8 s, u8 d);
+	static u8 bop0c(u8 s, u8 d);
+	static u8 bop0d(u8 s, u8 d);
+	static u8 bop0e(u8 s, u8 d);
+	static u8 bop0f(u8 s, u8 d);
 };
 
 DECLARE_DEVICE_TYPE(MGA2064W, mga2064w_device);

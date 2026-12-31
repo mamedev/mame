@@ -642,7 +642,7 @@ come from... they might be eventually removed -->
 	<software name="64kbi" supported="yes">
 		<description>EM-64 Expansion memory 64Kb</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="m5_cart">
 			<feature name="slot" value="ram"/>
 			<dataarea name="ram" size="65536">
@@ -653,7 +653,7 @@ come from... they might be eventually removed -->
 	<software name="64kbf" supported="yes">
 		<description>64Kbf Expansion memory 64Kb</description>
 		<year>199?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="m5_cart">
 			<feature name="slot" value="ram"/>
 			<dataarea name="ram" size="65536">
@@ -667,7 +667,7 @@ come from... they might be eventually removed -->
 	<software name="64krx" supported="yes">
 		<description>64Krx Expansion board 64Kb</description>
 		<year>199?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<part name="cart" interface="m5_cart">
 			<feature name="slot" value="ram"/>
 			<dataarea name="ram" size="65536">

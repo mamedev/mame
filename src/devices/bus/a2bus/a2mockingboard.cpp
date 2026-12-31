@@ -460,11 +460,13 @@ void a2bus_echoplus_device::via1_out_b(u8 data)
 	else
 	{
 		// TODO: reading with both PSGs selected should fight for the latch
-		if (BIT(data, 3)) // BC2_1=1 (PSG1 active)
+		// PB3/PB4 are active-low chip selects (verified on real hardware):
+		// ordinary Mockingboard code leaves both low and reaches both PSGs
+		if (!BIT(data, 3)) // PSG1 selected
 		{
 			via_psg_ctrl(*m_ay1, m_porta1, data);
 		}
-		if (BIT(data, 4)) // BC2_2_=1 (PSG2 active)
+		if (!BIT(data, 4)) // PSG2 selected
 		{
 			via_psg_ctrl(*m_ay2, m_porta1, data);
 		}

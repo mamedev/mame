@@ -63,10 +63,10 @@ static INPUT_PORTS_START(gameio_serial)
 	PORT_START("CONFIG")
 	PORT_CONFNAME(0x01, 0x01, "Ready input")
 	/*
-		"If your printer is not equipped with a read ready signal, connect Game I/O pin 2 to pin 1.
-		 This causes continual output without interruption, a state that can be dealt with only by
-		 the hardiest of printers."
-		— Hayden Apple Assembly Language Development System manual, appendix A
+	    "If your printer is not equipped with a read ready signal, connect Game I/O pin 2 to pin 1.
+	     This causes continual output without interruption, a state that can be dealt with only by
+	     the hardiest of printers."
+	    — Hayden Apple Assembly Language Development System manual, appendix A
 	*/
 	PORT_CONFSETTING(0x00, "SW0 = always on")
 	PORT_CONFSETTING(0x01, "SW0 = DSR")

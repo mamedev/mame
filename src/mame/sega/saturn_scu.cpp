@@ -467,7 +467,7 @@ void saturn_scu_device::trigger_dma_direct(uint8_t level)
 		m_dma[level].src_add, m_dma[level].dst_add, m_dma[level].rup ? "RUP" : "", m_dma[level].wup ? "WUP" : "");
 
 	// stv:vmahjong loads game IPL twice at startup, one with cache the other without.
-	if (m_dma_status & 0x30 << level)
+	if (m_dma_status & 0x30 << (level * 4))
 	{
 		LOG("In-flight DMA%d attempt!\n", level);
 		return;
@@ -537,7 +537,7 @@ void saturn_scu_device::trigger_dma_indirect(uint8_t level)
 	LOGMASKED(LOG_DMA_MOVE, "DMA%d indirect W %08x RA %d WA %d\n",
 		level, m_dma[level].dst, m_dma[level].src_add, m_dma[level].dst_add);
 
-	if (m_dma_status & 0x30 << level)
+	if (m_dma_status & 0x30 << (level * 4))
 	{
 		LOG("In-flight DMA%d attempt!\n", level);
 		return;
@@ -610,7 +610,7 @@ TIMER_CALLBACK_MEMBER(saturn_scu_device::dma_tick_cb)
 		if (m_dma[level].done)
 		{
 			// burningru doesn't want to zero existing size
-			//  m_scu.size[dma_ch] = 0;
+			//m_scu.size[dma_ch] = 0;
 
 			m_dma[level].done = false;
 			m_dma[level].live_count = 0;
@@ -667,10 +667,12 @@ TIMER_CALLBACK_MEMBER(saturn_scu_device::dma_tick_cb)
 
 				m_dma[level].mode = DMA_MODE_INDIRECT;
 
-				//if (m_dma[level].bbus_sound_access)
-				//{
-				//	m_sound_dtack_cb(1);
-				//}
+#if 0
+				if (m_dma[level].bbus_sound_access)
+				{
+					m_sound_dtack_cb(1);
+				}
+#endif
 
 				// TODO: other rules still applies
 				if (dst_flags == C_BUS)
@@ -921,8 +923,10 @@ void saturn_scu_device::irq_mask_w(offs_t offset, uint32_t data, uint32_t mem_ma
 
 void saturn_scu_device::irq_status_w(offs_t offset, uint32_t data, uint32_t mem_mask)
 {
-//  if(mem_mask != 0xffffffff)
-//      LOG("%s IST write %08x with %08x\n", this->tag(), data, mem_mask);
+#if 0
+	if(mem_mask != 0xffffffff)
+		LOG("%s IST write %08x with %08x\n", this->tag(), data, mem_mask);
+#endif
 
 	// burningr* uses byte writes when clearing SMPC irqs
 	m_ist &= data | (~mem_mask);

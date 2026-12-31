@@ -212,12 +212,12 @@ void tms340x0_device::memory_w(offs_t offset, uint16_t data)
 		machine().debug_break();
 		//      abort();
 	}
-	TMS34010_WRMEM_WORD(offset, data);
+	pixel_write_word(offset, data);
 }
 
 uint16_t tms340x0_device::memory_r(offs_t offset)
 {
-	return TMS34010_RDMEM_WORD(offset);
+	return pixel_read_word(offset);
 }
 
 void tms340x0_device::shiftreg_w(offs_t offset, uint16_t data)

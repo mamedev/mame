@@ -332,21 +332,21 @@ void mac_scsi_helper_device::write_wrapper(bool pseudo_dma, offs_t offset, u8 da
 		}
 		break;
 
-			case 2:
-				if (!BIT(data, 1))
-					dma_stop();
-				m_scsi_write_callback(2, data);
-				break;
+	case 2:
+		if (!BIT(data, 1))
+			dma_stop();
+		m_scsi_write_callback(2, data);
+		break;
 
-			case 5:
-				if (m_mode == mode::NON_DMA && BIT(m_scsi_read_callback(2), 1))
-				{
-					m_mode = mode::WRITE_DMA;
-				}
-				m_scsi_write_callback(5, data);
-				break;
+	case 5:
+		if (m_mode == mode::NON_DMA && BIT(m_scsi_read_callback(2), 1))
+		{
+			m_mode = mode::WRITE_DMA;
+		}
+		m_scsi_write_callback(5, data);
+		break;
 
-			case 6: case 7:
+	case 6: case 7:
 		if (m_mode == mode::NON_DMA && BIT(m_scsi_read_callback(2), 1))
 			m_mode = mode::READ_WAIT_DRQ;
 		m_scsi_write_callback(offset & 7, data);

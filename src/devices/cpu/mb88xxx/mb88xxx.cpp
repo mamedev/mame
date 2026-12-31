@@ -2,9 +2,9 @@
 // copyright-holders:trwgQ26xxx
 /***************************************************************************
 
-	Fujitsu MB8840x / MB8850xH series 4-bit MCU emulator.
+    Fujitsu MB8840x / MB8850xH series 4-bit MCU emulator.
 
-	Written by trwgQ26xxx, based on Ernesto Corvi's MB88xx MCU emulator.
+    Written by trwgQ26xxx, based on Ernesto Corvi's MB88xx MCU emulator.
 
 ***************************************************************************/
 
@@ -18,77 +18,77 @@ DEFINE_DEVICE_TYPE(MB88503H, mb88503h_cpu_device, "mb88503h", "Fujitsu MB88503H"
 DEFINE_DEVICE_TYPE(MB88505H, mb88505h_cpu_device, "mb88505h", "Fujitsu MB88505H")
 
 /***************************************************************************
-	CONSTANTS
+    CONSTANTS
 ***************************************************************************/
 
-#define SERIAL_PRESCALE			6		// serial bit-clock divisor (same as MB88xx)
-#define TIMER_PRESCALE			32		// internal timer tick divisor (same as MB88xx)
+#define SERIAL_PRESCALE         6       // serial bit-clock divisor (same as MB88xx)
+#define TIMER_PRESCALE          32      // internal timer tick divisor (same as MB88xx)
 
-#define SERIAL_DISABLE_THRESH	1000	// give up driving serial after this many unread bits
+#define SERIAL_DISABLE_THRESH   1000    // give up driving serial after this many unread bits
 
-#define INT_CAUSE_SERIAL		0x01	// PIO bit 0
-#define INT_CAUSE_TIMER			0x02	// PIO bit 1
-#define INT_CAUSE_EXTERNAL		0x04	// PIO bit 2
-#define INT_CAUSE_CLOCK			0x08	// PIO bit 3
+#define INT_CAUSE_SERIAL        0x01    // PIO bit 0
+#define INT_CAUSE_TIMER         0x02    // PIO bit 1
+#define INT_CAUSE_EXTERNAL      0x04    // PIO bit 2
+#define INT_CAUSE_CLOCK         0x08    // PIO bit 3
 
 /***************************************************************************
-	MACROS
+    MACROS
 ***************************************************************************/
 
-#define READOP(a)			(m_cache.read_byte(a))
-#define RDMEM(a)			(m_data.read_byte(a) & 0x0f)
-#define WRMEM(a, v)			(m_data.write_byte((a), (v) & 0x0f))
+#define READOP(a)           (m_cache.read_byte(a))
+#define RDMEM(a)            (m_data.read_byte(a) & 0x0f)
+#define WRMEM(a, v)         (m_data.write_byte((a), (v) & 0x0f))
 
-#define TEST_ST()			(m_st & 1)
-#define TEST_ZF()			(m_zf & 1)
-#define TEST_CF()			(m_cf & 1)
-#define TEST_VF()			(m_vf & 1)
-#define TEST_SF()			(m_sf & 1)
-#define TEST_IF()			(m_if & 1)
+#define TEST_ST()           (m_st & 1)
+#define TEST_ZF()           (m_zf & 1)
+#define TEST_CF()           (m_cf & 1)
+#define TEST_VF()           (m_vf & 1)
+#define TEST_SF()           (m_sf & 1)
+#define TEST_IF()           (m_if & 1)
 
 // ST=0 when carry-out (bit 4 set), else ST=1
-#define UPDATE_ST_C(v)		m_st = ((v) & 0x10) ? 0 : 1
+#define UPDATE_ST_C(v)      m_st = ((v) & 0x10) ? 0 : 1
 // ST=1 when non-zero, ST=0 when zero
-#define UPDATE_ST_Z(v)		m_st = ((v) == 0) ? 0 : 1
+#define UPDATE_ST_Z(v)      m_st = ((v) == 0) ? 0 : 1
 
-#define UPDATE_CF(v)		m_cf = (((v) & 0x10) == 0) ? 0 : 1
-#define UPDATE_ZF(v)		m_zf = ((v) != 0) ? 0 : 1
+#define UPDATE_CF(v)        m_cf = (((v) & 0x10) == 0) ? 0 : 1
+#define UPDATE_ZF(v)        m_zf = ((v) != 0) ? 0 : 1
 
 // Full 12-bit program counter: PA is 6 bits, PC is 6 bits
-#define GETPC()				(((int)m_PA << 6) + m_PC)
+#define GETPC()             (((int)m_PA << 6) + m_PC)
 // Effective data address: X is 4 bits (page), Y is 4 bits (offset)
-#define GETEA()				((m_X << 4) + m_Y)
+#define GETEA()             ((m_X << 4) + m_Y)
 
 // Increment PC; roll over into PA when PC reaches 64
 #define INCPC() do { m_PC++; if (m_PC >= 0x40) { m_PC = 0; m_PA = (m_PA + 1) & 0x3f; } } while (0)
 
 /***************************************************************************
-	ADDRESS MAPS
+    ADDRESS MAPS
 ***************************************************************************/
 
 void mb88xxx_cpu_device::program_12bit(address_map &map)
 {
-	map(0x000, 0xfff).rom();	// 4 KiB (MB88401, MB88501H, MB88505H)
+	map(0x000, 0xfff).rom();    // 4 KiB (MB88401, MB88501H, MB88505H)
 }
 
 void mb88xxx_cpu_device::program_11bit(address_map &map)
 {
-	map(0x000, 0x7ff).rom();	// 2 KiB (MB88503H)
+	map(0x000, 0x7ff).rom();    // 2 KiB (MB88503H)
 }
 
 void mb88xxx_cpu_device::data_c0(address_map &map)
 {
-	map(0x00, 0xbf).ram();		// 192 nibbles (MB88401)
+	map(0x00, 0xbf).ram();      // 192 nibbles (MB88401)
 }
 
 void mb88xxx_cpu_device::data_100(address_map &map)
 {
-	map(0x00, 0xff).ram();		// 256 nibbles (MB8850xH)
+	map(0x00, 0xff).ram();      // 256 nibbles (MB8850xH)
 }
 
 
 /***************************************************************************
-	CONSTRUCTORS
+    CONSTRUCTORS
 ***************************************************************************/
 
 mb88xxx_cpu_device::mb88xxx_cpu_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock, int program_width, int data_width, u8 sb_bits)
@@ -139,7 +139,7 @@ mb88505h_cpu_device::mb88505h_cpu_device(const machine_config &mconfig, const ch
 }
 
 /***************************************************************************
-	MEMORY SPACE CONFIG
+    MEMORY SPACE CONFIG
 ***************************************************************************/
 
 device_memory_interface::space_config_vector mb88xxx_cpu_device::memory_space_config() const
@@ -157,7 +157,7 @@ std::unique_ptr<util::disasm_interface> mb88xxx_cpu_device::create_disassembler(
 
 
 /***************************************************************************
-	INITIALIZATION AND RESET
+    INITIALIZATION AND RESET
 ***************************************************************************/
 
 void mb88xxx_cpu_device::device_start()
@@ -284,7 +284,7 @@ void mb88xxx_cpu_device::device_reset()
 	m_X = 0;
 	m_Y = 0;
 
-	m_st = 1;	// ST starts high (first conditional branch is not taken).
+	m_st = 1;   // ST starts high (first conditional branch is not taken).
 	m_zf = 0;
 	m_cf = 0;
 	m_vf = 0;
@@ -308,7 +308,7 @@ void mb88xxx_cpu_device::device_reset()
 }
 
 /***************************************************************************
-	SERIAL TIMER
+    SERIAL TIMER
 ***************************************************************************/
 
 TIMER_CALLBACK_MEMBER(mb88xxx_cpu_device::serial_timer)
@@ -335,7 +335,7 @@ TIMER_CALLBACK_MEMBER(mb88xxx_cpu_device::serial_timer)
 }
 
 /***************************************************************************
-	PLA / O-PORT WRITE
+    PLA / O-PORT WRITE
 ***************************************************************************/
 
 void mb88xxx_cpu_device::write_pla(u8 index)
@@ -364,7 +364,7 @@ void mb88xxx_cpu_device::write_pla(u8 index)
 }
 
 /***************************************************************************
-	EXTERNAL INPUTS
+    EXTERNAL INPUTS
 ***************************************************************************/
 
 void mb88xxx_cpu_device::execute_set_input(int inputnum, int state)
@@ -396,7 +396,7 @@ void mb88xxx_cpu_device::execute_set_input(int inputnum, int state)
 }
 
 /***************************************************************************
-	PERIPHERAL ENABLE / DISABLE
+    PERIPHERAL ENABLE / DISABLE
 ***************************************************************************/
 
 void mb88xxx_cpu_device::pio_enable(u8 newpio)
@@ -418,7 +418,7 @@ void mb88xxx_cpu_device::pio_enable(u8 newpio)
 }
 
 /***************************************************************************
-	TIMER
+    TIMER
 ***************************************************************************/
 
 void mb88xxx_cpu_device::increment_timer()
@@ -436,7 +436,7 @@ void mb88xxx_cpu_device::increment_timer()
 }
 
 /***************************************************************************
-	CYCLE BURN + INTERRUPT DISPATCH
+    CYCLE BURN + INTERRUPT DISPATCH
 ***************************************************************************/
 
 void mb88xxx_cpu_device::burn_cycles(int cycles)
@@ -502,7 +502,7 @@ void mb88xxx_cpu_device::burn_cycles(int cycles)
 }
 
 /***************************************************************************
-	CORE EXECUTION LOOP
+    CORE EXECUTION LOOP
 ***************************************************************************/
 
 void mb88xxx_cpu_device::execute_run()

@@ -7,14 +7,14 @@
     Implements the card side of the DS cartridge protocol.
 
     The card starts in "raw" mode: the BIOS reads the header and the chip ID,
-	then sends 3C to switch to KEY1 mode, where every command arrives Blowfish
-	encrypted with a keycode derived from the game code in the header.  In
-	that mode it reads the secure area block by block and finally sends Ax to
-	enter main data mode, where the firmware and games fetch everything else
-	with B7 reads.
+    then sends 3C to switch to KEY1 mode, where every command arrives Blowfish
+    encrypted with a keycode derived from the game code in the header.  In
+    that mode it reads the secure area block by block and finally sends Ax to
+    enter main data mode, where the firmware and games fetch everything else
+    with B7 reads.
 
     Dumped images normally carry the secure area decrypted, so we reconstruct
-	and reencrypt it on load to make the handshake work.
+    and reencrypt it on load to make the handshake work.
 
     The backup chip is a generic SPI EEPROM/flash: status, write enable,
     read, page write, JEDEC ID and page/sector erase.  Addresses are two

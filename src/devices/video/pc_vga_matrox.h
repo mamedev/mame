@@ -13,7 +13,7 @@
 class matrox_vga_device :  public svga_device
 {
 public:
-	// SDD refresh rates are doubled
+	// SDD refresh rates are doubled (warrants PLL hookup), overlay
 	static constexpr feature_type imperfect_features() { return feature::GRAPHICS; }
 
 	matrox_vga_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
@@ -24,18 +24,10 @@ public:
 	virtual void mem_w(offs_t offset, uint8_t data) override;
 
 	// TODO: polarity select
-	bool vsync_status() { return vga_vblank(); }
+	bool vsync_status() { return vga_vsync(); }
 	u32 vcount_r() { return screen().vpos() & 0xfff; }
 
-	u8 read_memory(u32 address)
-	{
-		return vga.memory[address % vga.svga_intf.vram_size];
-	}
-
-	void write_memory(u32 address, u8 data)
-	{
-		vga.memory[address % vga.svga_intf.vram_size] = data;
-	}
+	void set_option_interleave(u8 state) { m_interleave_memory = state;	}
 
 	virtual uint32_t screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect) override;
 
@@ -77,6 +69,7 @@ private:
 	u8 m_crtcext_horz_half_count = 0;
 	bool m_mgamode = false;
 	bool m_interlace_mode = false;
+	u8 m_interleave_memory;
 
 	// RAMDAC
 	u8 ramdac_ext_indexed_r();

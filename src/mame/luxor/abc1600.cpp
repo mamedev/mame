@@ -31,6 +31,7 @@
 */
 
 #include "emu.h"
+#include "abc1600_fpu.h"
 #include "abc1600_v.h"
 #include "abc1600_mmu.h"
 #include "bus/abcbus/abcbus.h"
@@ -38,6 +39,7 @@
 #include "bus/rs232/rs232.h"
 #include "cpu/m68000/m68008.h"
 #include "formats/abc1600_dsk.h"
+#include "formats/hxchfe_dsk.h"
 #include "imagedev/floppy.h"
 #include "machine/74259.h"
 #include "machine/e0516.h"
@@ -114,6 +116,8 @@ public:
 		driver_device(mconfig, type, tag),
 		m_maincpu(*this, MC68008P8_TAG),
 		m_mac(*this, "mac"),
+		m_spec_contr_reg(*this, "spec_contr_reg"),
+		m_fpu(*this, "fpu"),
 		m_dma0(*this, Z8410AB1_0_TAG),
 		m_dma1(*this, Z8410AB1_1_TAG),
 		m_dma2(*this, Z8410AB1_2_TAG),
@@ -124,6 +128,7 @@ public:
 		m_rtc(*this, E050_C16PC_TAG),
 		m_nvram(*this, NMC9306_TAG),
 		m_ram(*this, RAM_TAG),
+		m_mover(*this, ABC1600_MOVER_TAG),
 		m_floppy(*this, SAB1797_02P_TAG":%u", 0U),
 		m_bus0i(*this, BUS0I_TAG),
 		m_bus0x(*this, BUS0X_TAG),
@@ -139,6 +144,8 @@ public:
 private:
 	required_device<m68008_device> m_maincpu;
 	required_device<abc1600_mmu_device> m_mac;
+	required_device<ls259_device> m_spec_contr_reg;
+	required_device<abc1600_fpu_slot_device> m_fpu;
 	required_device<z80dma_device> m_dma0;
 	required_device<z80dma_device> m_dma1;
 	required_device<z80dma_device> m_dma2;
@@ -149,6 +156,7 @@ private:
 	required_device<e0516_device> m_rtc;
 	required_device<eeprom_serial_93cxx_device> m_nvram;
 	required_device<ram_device> m_ram;
+	required_device<abc1600_mover_device> m_mover;
 	required_device_array<floppy_connector, 3> m_floppy;
 	required_device<abcbus_slot_device> m_bus0i;
 	required_device<abcbus_slot_device> m_bus0x;
@@ -161,6 +169,7 @@ private:
 
 	static void floppy_formats(format_registration &fr);
 
+	uint8_t card_select(offs_t offset);
 	uint8_t bus_r(offs_t offset);
 	void bus_w(offs_t offset, uint8_t data);
 	uint8_t dart_r(offs_t offset);
@@ -191,6 +200,8 @@ private:
 	void cio_pc_w(uint8_t data);
 
 	void nmi_w(int state);
+	uint8_t nmi_ack_r();
+	void cpu_reset_w(int state);
 
 	void update_br();
 	void update_pren0(int state);
@@ -228,13 +239,11 @@ private:
 //**************************************************************************
 
 //-------------------------------------------------
-//  bus_r -
+//  card_select - select card and bus group
 //-------------------------------------------------
 
-uint8_t abc1600_state::bus_r(offs_t offset)
+uint8_t abc1600_state::card_select(offs_t offset)
 {
-	uint8_t data = 0;
-
 	// card select pulse
 	uint8_t cs = (m_cs7 << 7) | ((offset >> 5) & 0x3f);
 
@@ -254,6 +263,19 @@ uint8_t abc1600_state::bus_r(offs_t offset)
 	m_csb |= m_bus0i->csb_r() << 7;
 
 	m_bus0 = !((m_csb & 0xfc) == 0xfc);
+
+	return cs;
+}
+
+
+//-------------------------------------------------
+//  bus_r -
+//-------------------------------------------------
+
+uint8_t abc1600_state::bus_r(offs_t offset)
+{
+	uint8_t data = 0;
+	uint8_t const cs = card_select(offset);
 
 	if (X11)
 	{
@@ -318,13 +340,13 @@ uint8_t abc1600_state::bus_r(offs_t offset)
 		case INP:
 			if (m_bus0)
 			{
-				data &= m_bus0i->read_inp();
-				data &= m_bus0x->read_inp();
+				data &= m_bus0i->read_inp(0);
+				data &= m_bus0x->read_inp(0);
 			}
 			else
 			{
-				data &= m_bus1->read_inp();
-				data &= m_bus2->read_inp();
+				data &= m_bus1->read_inp(0);
+				data &= m_bus2->read_inp(0);
 			}
 
 			LOG("%s INP %02x: %02x\n", machine().describe_context(), cs, data);
@@ -375,12 +397,7 @@ uint8_t abc1600_state::bus_r(offs_t offset)
 
 void abc1600_state::bus_w(offs_t offset, uint8_t data)
 {
-	uint8_t cs = (m_cs7 << 7) | ((offset >> 5) & 0x3f);
-
-	m_bus0i->write_cs(cs);
-	m_bus0x->write_cs(cs);
-	m_bus1->write_cs(cs);
-	m_bus2->write_cs(cs);
+	uint8_t const cs = card_select(offset);
 
 	switch ((offset >> 1) & 0x07)
 	{
@@ -389,13 +406,13 @@ void abc1600_state::bus_w(offs_t offset, uint8_t data)
 
 		if (m_bus0)
 		{
-			m_bus0i->write_out(data);
-			m_bus0x->write_out(data);
+			m_bus0i->write_out(0, data);
+			m_bus0x->write_out(0, data);
 		}
 		else
 		{
-			m_bus1->write_out(data);
-			m_bus2->write_out(data);
+			m_bus1->write_out(0, data);
+			m_bus2->write_out(0, data);
 		}
 		break;
 
@@ -530,6 +547,9 @@ void abc1600_state::fw1_w(uint8_t data)
 
 	// density select
 	m_fdc->dden_w(BIT(data, 1));
+
+	// 9229B divides 16 MHz to 1 MHz for 5.25" drives and to 2 MHz for 8" drives
+	m_fdc->set_unscaled_clock(XTAL(64'000'000) / (BIT(data, 3) ? 64 : 32));
 }
 
 
@@ -592,6 +612,7 @@ void abc1600_state::sysscc_w(int state)
 	LOG("%s SYSSCC %d\n", machine().describe_context(), state);
 
 	m_sysscc = state;
+	m_mac->sysscc_w(state);
 
 	m_cio->pb5_w(!state);
 
@@ -608,6 +629,7 @@ void abc1600_state::sysfs_w(int state)
 	LOG("%s SYSFS %d\n", machine().describe_context(), state);
 
 	m_sysfs = state;
+	m_mac->sysfs_w(state);
 
 	m_cio->pb6_w(!state);
 
@@ -637,12 +659,12 @@ void abc1600_state::mac_mem(address_map &map)
 	map(0x1ff600, 0x1ff607).mirror(0xf8).rw(FUNC(abc1600_state::scc_r), FUNC(abc1600_state::scc_w));
 	map(0x1ff700, 0x1ff707).mirror(0xf8).rw(FUNC(abc1600_state::cio_r), FUNC(abc1600_state::cio_w));
 	map(0x1ff800, 0x1ff807).mirror(0xf8).m(ABC1600_MOVER_TAG, FUNC(abc1600_mover_device::iowr0_map));
-	map(0x1ff900, 0x1ff907).mirror(0xf8).m(ABC1600_MOVER_TAG, FUNC(abc1600_mover_device::iowr1_map));
+	map(0x1ff900, 0x1ff9ff).m(ABC1600_MOVER_TAG, FUNC(abc1600_mover_device::iowr1_map));
 	map(0x1ffa00, 0x1ffa07).mirror(0xf8).m(ABC1600_MOVER_TAG, FUNC(abc1600_mover_device::iowr2_map));
 	map(0x1ffb00, 0x1ffb00).mirror(0x7e).w(FUNC(abc1600_state::fw0_w));
 	map(0x1ffb01, 0x1ffb01).mirror(0x7e).w(FUNC(abc1600_state::fw1_w));
 	map(0x1ffd00, 0x1ffd07).mirror(0xf8).w("mac", FUNC(abc1600_mmu_device::dmamap_w));
-	map(0x1ffe00, 0x1ffe00).mirror(0xff).w("spec_contr_reg", FUNC(ls259_device::write_nibble_d3));
+	map(0x1ffe00, 0x1ffe00).mirror(0xff).w(m_spec_contr_reg, FUNC(ls259_device::write_nibble_d3));
 }
 
 void abc1600_state::cpu_space_map(address_map &map)
@@ -650,7 +672,7 @@ void abc1600_state::cpu_space_map(address_map &map)
 	map(0xffff0, 0xfffff).m(m_maincpu, FUNC(m68008_device::autovectors_map));
 	map(0xffff5, 0xffff5).lr8(NAME([this]() -> u8 { return m_cio->intack_r(); }));
 	map(0xffffb, 0xffffb).lr8(NAME([this]() -> u8 { return scc_irq_ack_r(); }));
-	map(0xfffff, 0xfffff).lr8(NAME([this]() -> u8 { m_maincpu->set_input_line(M68K_IRQ_7, CLEAR_LINE); return m68008_device::autovector(7); }));
+	map(0xfffff, 0xfffff).r(FUNC(abc1600_state::nmi_ack_r));
 }
 
 
@@ -665,12 +687,18 @@ void abc1600_state::cpu_space_map(address_map &map)
 
 INPUT_CHANGED_MEMBER( abc1600_state::reset )
 {
+	m_mac->rstbut_w(newval);
+
 	if (!oldval && newval)
 	{
+		// the button activates HRST and RST, which do not reach the DMA controllers
 		machine_reset();
+		m_spec_contr_reg->reset();
+		m_mac->hrst_w();
+		m_mover->reset();
+		cpu_reset_w(1);
+		m_maincpu->pulse_input_line(INPUT_LINE_RESET, attotime::zero);
 	}
-
-	m_mac->rstbut_w(newval);
 }
 
 
@@ -697,13 +725,15 @@ INPUT_PORTS_END
 
 void abc1600_state::update_br()
 {
-	// _BR = !_DMADIS || (_DBRQ0 || _DBRQ1 || _DBRQ2)
+	// BR = _DMADIS && (DBRQ0 || DBRQ1 || DBRQ2)
 	// _IOC = IORQ delayed by 1 clock, or IORQ preceded by 1 clock on MINT2 or MINT5
 	// _BGACK = !_BR && !_BG && _IOC
 	// DMA0.BAI = _BGACK
 
-	// workaround for floppy DMA, this should use the 68000 BR line instead
-	m_dma0->bai_w(!m_dmadis || m_dbrq0 || m_dbrq1 || m_dbrq2);
+	bool const br = m_dmadis && (m_dbrq0 || m_dbrq1 || m_dbrq2);
+
+	m_maincpu->set_input_line(INPUT_LINE_HALT, br ? ASSERT_LINE : CLEAR_LINE);
+	m_dma0->bai_w(br);
 }
 
 void abc1600_state::update_pren0(int state)
@@ -864,6 +894,9 @@ uint8_t abc1600_state::cio_pb_r()
 
 	uint8_t data = 0;
 
+	// mover interrupt
+	data |= m_mover->amm_r() << 4;
+
 	data |= !m_sysscc << 5;
 	data |= !m_sysfs << 6;
 
@@ -913,7 +946,7 @@ uint8_t abc1600_state::cio_pc_r()
 	uint8_t data = 0x0d;
 
 	// data in
-	data |= (m_rtc->dio_r() || m_nvram->do_read()) << 1;
+	data |= (m_rtc->dio_r() && m_nvram->do_read()) << 1;
 
 	return data;
 }
@@ -967,11 +1000,13 @@ u8 abc1600_state::scc_irq_ack_r()
 static void abc1600_floppies(device_slot_interface &device)
 {
 	device.option_add("525qd", FLOPPY_525_QD);
+	device.option_add("8dsdd", FLOPPY_8_DSDD);
 }
 
 void abc1600_state::floppy_formats(format_registration &fr)
 {
 	fr.add_mfm_containers();
+	fr.add(FLOPPY_HFE_FORMAT);
 	fr.add(FLOPPY_ABC1600_FORMAT);
 }
 
@@ -986,6 +1021,41 @@ void abc1600_state::nmi_w(int state)
 	if (state == ASSERT_LINE)
 	{
 		m_maincpu->set_input_line(M68K_IRQ_7, ASSERT_LINE);
+	}
+}
+
+uint8_t abc1600_state::nmi_ack_r()
+{
+	if (!machine().side_effects_disabled())
+	{
+		m_maincpu->set_input_line(M68K_IRQ_7, CLEAR_LINE);
+		m_mac->nmiack_w();
+	}
+
+	return m68008_device::autovector(7);
+}
+
+
+//-------------------------------------------------
+//  cpu_reset_w - RST line, from the CPU RESET
+//  instruction or the reset button
+//-------------------------------------------------
+
+void abc1600_state::cpu_reset_w(int state)
+{
+	if (state)
+	{
+		LOG("%s RST\n", machine().describe_context());
+
+		// RST only: the DMA controllers have no reset input, the floppy and task registers are cleared by HRST
+		m_fpu->reset();
+		m_dart->reset();
+		m_scc->reset();
+		m_cio->reset();
+		m_bus0i->reset();
+		m_bus0x->reset();
+		m_bus1->reset();
+		m_bus2->reset();
 	}
 }
 
@@ -1038,6 +1108,7 @@ void abc1600_state::abc1600(machine_config &config)
 	// basic machine hardware
 	M68008(config, m_maincpu, XTAL(64'000'000)/8);
 	m_maincpu->enable_mmu8();
+	m_maincpu->reset_cb().set(FUNC(abc1600_state::cpu_reset_w));
 
 	INPUT_MERGER_ANY_HIGH(config, "irq5").output_handler().set_inputline(m_maincpu, M68K_IRQ_5);
 
@@ -1045,6 +1116,9 @@ void abc1600_state::abc1600(machine_config &config)
 	m_mac->set_addrmap(AS_PROGRAM, &abc1600_state::mac_mem);
 	m_mac->set_addrmap(m68000_base_device::AS_CPU_SPACE, &abc1600_state::cpu_space_map);
 	m_mac->set_cpu(m_maincpu);
+	m_mac->set_fpu(m_fpu);
+	m_mac->nmi_cb().set(FUNC(abc1600_state::nmi_w));
+	m_mac->set_pack_callback(ABC1600_MOVER_TAG, FUNC(abc1600_mover_device::cpu_pack_tick));
 	m_mac->in_tren_cb<0>().set(FUNC(abc1600_state::read_tren0));
 	m_mac->out_tren_cb<0>().set(FUNC(abc1600_state::write_tren0));
 	m_mac->in_tren_cb<1>().set(m_bus1, FUNC(abcbus_slot_device::read_tren));
@@ -1052,18 +1126,20 @@ void abc1600_state::abc1600(machine_config &config)
 	m_mac->in_tren_cb<2>().set(m_bus2, FUNC(abcbus_slot_device::read_tren));
 	m_mac->out_tren_cb<2>().set(m_bus2, FUNC(abcbus_slot_device::write_tren));
 
-	// video hardware
-	abc1600_mover_device &mover(ABC1600_MOVER(config, ABC1600_MOVER_TAG, XTAL(64'000'000)));
-	mover.amm_callback().set(m_cio, FUNC(z8536_device::pb4_w));
+	ABC1600_FPU_SLOT(config, m_fpu, XTAL(64'000'000)/8, abc1600_fpu_cards, nullptr);
 
-	ls259_device &spec_contr_reg(LS259(config, "spec_contr_reg"));
-	spec_contr_reg.q_out_cb<0>().set(FUNC(abc1600_state::cs7_w));
-	spec_contr_reg.q_out_cb<2>().set(FUNC(abc1600_state::btce_w));
-	spec_contr_reg.q_out_cb<3>().set(FUNC(abc1600_state::atce_w));
-	spec_contr_reg.q_out_cb<4>().set(m_mac, FUNC(abc1600_mmu_device::partst_w));
-	spec_contr_reg.q_out_cb<5>().set(FUNC(abc1600_state::dmadis_w));
-	spec_contr_reg.q_out_cb<6>().set(FUNC(abc1600_state::sysscc_w));
-	spec_contr_reg.q_out_cb<7>().set(FUNC(abc1600_state::sysfs_w));
+	// video hardware
+	ABC1600_MOVER(config, m_mover, XTAL(64'000'000));
+	m_mover->amm_callback().set(m_cio, FUNC(z8536_device::pb4_w));
+
+	LS259(config, m_spec_contr_reg);
+	m_spec_contr_reg->q_out_cb<0>().set(FUNC(abc1600_state::cs7_w));
+	m_spec_contr_reg->q_out_cb<2>().set(FUNC(abc1600_state::btce_w));
+	m_spec_contr_reg->q_out_cb<3>().set(FUNC(abc1600_state::atce_w));
+	m_spec_contr_reg->q_out_cb<4>().set(m_mac, FUNC(abc1600_mmu_device::partst_w));
+	m_spec_contr_reg->q_out_cb<5>().set(FUNC(abc1600_state::dmadis_w));
+	m_spec_contr_reg->q_out_cb<6>().set(FUNC(abc1600_state::sysscc_w));
+	m_spec_contr_reg->q_out_cb<7>().set(FUNC(abc1600_state::sysfs_w));
 
 	Z80DMA(config, m_dma0, XTAL(64'000'000)/16);
 	m_dma0->out_busreq_callback().set(FUNC(abc1600_state::dbrq0_w));
@@ -1124,12 +1200,16 @@ void abc1600_state::abc1600(machine_config &config)
 	rs232a.cts_handler().set(m_scc, FUNC(scc8530_device::ctsa_w));
 	rs232a.dcd_handler().set(m_scc, FUNC(scc8530_device::dcda_w));
 	rs232a.ri_handler().set(m_scc, FUNC(scc8530_device::synca_w));
+	rs232a.rxc_handler().set([this](int state) { if (!m_atce) m_scc->rtxca_w(state); });
+	rs232a.txc_handler().set([this](int state) { if (!m_atce) m_scc->trxca_w(state); });
 
 	rs232_port_device &rs232b(RS232_PORT(config, RS232_B_TAG, default_rs232_devices, nullptr));
 	rs232b.rxd_handler().set(m_scc, FUNC(scc8530_device::rxb_w));
 	rs232b.cts_handler().set(m_scc, FUNC(scc8530_device::ctsb_w));
 	rs232b.dcd_handler().set(m_scc, FUNC(scc8530_device::dcdb_w));
 	rs232b.ri_handler().set(m_scc, FUNC(scc8530_device::syncb_w));
+	rs232b.rxc_handler().set([this](int state) { if (!m_btce) m_scc->rtxcb_w(state); });
+	rs232b.txc_handler().set([this](int state) { if (!m_btce) m_scc->trxcb_w(state); });
 
 	Z8536(config, m_cio, XTAL(64'000'000)/16);
 	m_cio->irq_wr_cb().set_inputline(MC68008P8_TAG, M68K_IRQ_2);
@@ -1141,7 +1221,7 @@ void abc1600_state::abc1600(machine_config &config)
 
 	EEPROM_93C06_16BIT(config, m_nvram);
 
-	E0516(config, m_rtc, XTAL(32'768));
+	E0516(config, m_rtc, XTAL(32'768)).set_use_utc(true);
 	m_rtc->outsel_rd_cb().set_constant(0);
 
 	FD1797(config, m_fdc, XTAL(64'000'000)/64); // clocked by 9229B
@@ -1153,7 +1233,7 @@ void abc1600_state::abc1600(machine_config &config)
 	FLOPPY_CONNECTOR(config, m_floppy[2], abc1600_floppies, "525qd", abc1600_state::floppy_formats).enable_sound(true);
 
 	ABCBUS_SLOT(config, m_bus0i, XTAL(64'000'000)/16, abc1600bus_cards, nullptr);
-	m_bus0i->irq_callback().set(m_cio, FUNC(z8536_device::pa7_w));
+	m_bus0i->irq_callback().set(m_cio, FUNC(z8536_device::pa7_w)).invert();
 	m_bus0i->pren_callback().set(FUNC(abc1600_state::update_pren0));
 	m_bus0i->trrq_callback().set(FUNC(abc1600_state::update_drdy0));
 

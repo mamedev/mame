@@ -95,4 +95,3 @@ void isa8_mpu401_device::remap(int space_id, offs_t start, offs_t end)
 		m_isa->install_device(0x330, 0x0331, read8sm_delegate(*m_mpu401, FUNC(mpu401_device::mpu_r)), write8sm_delegate(*m_mpu401, FUNC(mpu401_device::mpu_w)));
 	}
 }
-

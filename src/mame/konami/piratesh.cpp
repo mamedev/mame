@@ -24,7 +24,7 @@
  SEL0 (82)  GND
  MODE (68)  GND
 
- TODO: Music stops if a coin is inserted. MAME or BTNAB?
+ TODO: Music stops if a coin is inserted. MAME or BTANB?
 
 **************************************************************************/
 

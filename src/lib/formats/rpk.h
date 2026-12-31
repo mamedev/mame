@@ -17,9 +17,15 @@
 #include "unzip.h"
 
 #include <cassert>
+#include <cstdint>
 #include <list>
-#include <optional>
 #include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <system_error>
+#include <type_traits>
+#include <vector>
 
 
 /***************************************************************************

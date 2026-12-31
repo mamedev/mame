@@ -4,6 +4,7 @@
 #include "emu.h"
 #include "pc_vga_matrox.h"
 
+//#include "input.h"
 #define DEBUG_VRAM_VIEWER 0
 
 DEFINE_DEVICE_TYPE(MATROX_VGA,  matrox_vga_device,  "matrox_vga",  "Matrox MGA2064W VGA i/f")
@@ -15,6 +16,7 @@ matrox_vga_device::matrox_vga_device(const machine_config &mconfig, const char *
 	// 3 bits of address space?
 	m_crtcext_space_config = address_space_config("crtcext_regs", ENDIANNESS_LITTLE, 8, 8, 0, address_map_constructor(FUNC(matrox_vga_device::crtcext_map), this));
 	// TODO: docs mentions using 0x22 / 0x24 / 0x26 for regular CRTC (coming from plain VGA?)
+	// TODO: Scorched Earth uses GC reg $9 for banking alias, undocumented or bad driver?
 
 	m_ramdac_indexed_space_config = address_space_config("ramdac_indexed_regs", ENDIANNESS_LITTLE, 8, 8, 0, address_map_constructor(FUNC(matrox_vga_device::ramdac_indexed_map), this));
 }
@@ -31,20 +33,21 @@ void matrox_vga_device::device_start()
 {
 	svga_device::device_start();
 
+	save_item(NAME(m_interleave_memory));
 	save_item(NAME(m_cursor_read_index));
 	save_item(NAME(m_cursor_write_index));
 	save_item(NAME(m_cursor_index_state));
 	save_item(NAME(m_cursor_ccr));
 	save_item(NAME(m_cursor_dcc));
-	save_pointer(NAME(m_cursor_color), 12);
-	save_pointer(NAME(m_cursor_ram), 0x400);
+	save_item(NAME(m_cursor_color));
+	save_item(NAME(m_cursor_ram));
 
 	save_item(NAME(m_msc));
 	save_item(NAME(m_truecolor_ctrl));
 	save_item(NAME(m_multiplex_ctrl));
 
 	save_item(NAME(m_pll_par));
-	save_pointer(NAME(m_pll_data), 12);
+	save_item(NAME(m_pll_data));
 }
 
 void matrox_vga_device::device_reset()
@@ -58,6 +61,8 @@ void matrox_vga_device::device_reset()
 
 	m_mgamode = false;
 	m_interlace_mode = false;
+	// m_interleave_memory N/A, comes from PCI host if really initialized at setup mode time
+	// and is supposed to be zero on legacy VGA mode
 
 	m_cursor_read_index = m_cursor_write_index = m_cursor_index_state = 0;
 	m_cursor_ccr = 0;
@@ -130,8 +135,8 @@ u8 matrox_vga_device::crtcext0_address_gen_r()
 void matrox_vga_device::crtcext0_address_gen_w(offs_t offset, u8 data)
 {
 	m_interlace_mode = bool(BIT(data, 7));
-	vga.crtc.offset     = (vga.crtc.offset & 0xff)       | ((data & 0x30) << 4);
-	vga.crtc.start_addr = (vga.crtc.start_addr & 0xffff) | ((data & 0xf) << 16);
+	vga.crtc.offset           = (vga.crtc.offset & 0xff)       | ((data & 0x30) << 4);
+	vga.crtc.start_addr_latch = (vga.crtc.start_addr_latch & 0xfff0ffff) | ((data & 0xf) << 16);
 	if (m_interlace_mode)
 		popmessage("MGA2064W: interlace mode enable");
 //  recompute_params();
@@ -412,7 +417,6 @@ u8 matrox_vga_device::pll_data_r(offs_t offset)
 
 void matrox_vga_device::pll_data_w(offs_t offset, u8 data)
 {
-	assert(offset < 3);
 	const std::string source_pll[] = { "Pixel", "MCLK", "Loop" };
 	const std::string value_pll[] = { "N-value", "M-value", "P-value", "<Status?>" };
 
@@ -420,9 +424,15 @@ void matrox_vga_device::pll_data_w(offs_t offset, u8 data)
 
 	logerror("PLL %s %s %02x W\n", source_pll[offset], value_pll[par], data);
 	// status is read-only
+	// TODO: does it rollback PAR increment back to zero when writing or not?
 	if (par == 3)
 		return;
 	m_pll_data[(offset << 2) | par] = data;
+	// auto-increment PAR, confined to source selection
+	const u8 inc_par = 1 << (offset * 2);
+	const u8 inc_mask = inc_par * 3;
+	const u8 fix_mask = inc_mask ^ 0xff;
+	m_pll_par = ((m_pll_par + inc_par) & inc_mask) | (m_pll_par & fix_mask);
 }
 
 void matrox_vga_device::ramdac_indexed_map(address_map &map)
@@ -548,6 +558,7 @@ void matrox_vga_device::flush_true_color_mode()
 		case 0x5e:
 			if (m_multiplex_ctrl == 0x5b || m_multiplex_ctrl == 0x5c)
 			{
+				// TODO: mga2064w BIOS don't have support for this, verify
 				logerror("\tRGB 8-8-8 mode\n");
 				svga.rgb24_en = 1;
 			}
@@ -630,7 +641,14 @@ void matrox_vga_device::palette_update()
 uint8_t matrox_vga_device::mem_r(offs_t offset)
 {
 	if (m_mgamode)
-		return svga_device::mem_linear_r(offset + (svga.bank_w * 0x10000));
+	{
+		const u8 bank = svga.bank_w;
+		if (BIT(vga.sequencer.data[4], 3))
+			return svga_device::mem_linear_r(offset + (bank * 0x10000));
+
+		// Virtual Pool/SDD banked wants it this way
+		return svga_device::unchained_mem_r(offset, bank * 0x40000);
+	}
 	return svga_device::mem_r(offset);
 }
 
@@ -638,7 +656,11 @@ void matrox_vga_device::mem_w(offs_t offset, uint8_t data)
 {
 	if (m_mgamode)
 	{
-		svga_device::mem_linear_w(offset + (svga.bank_w * 0x10000), data);
+		const u8 bank = svga.bank_w;
+		if (BIT(vga.sequencer.data[4], 3))
+			svga_device::mem_linear_w(offset + (bank * 0x10000), data);
+		else
+			svga_device::unchained_mem_w(offset, bank * 0x40000, data);
 		return;
 	}
 	svga_device::mem_w(offset, data);
@@ -646,6 +668,7 @@ void matrox_vga_device::mem_w(offs_t offset, uint8_t data)
 
 void matrox_vga_device::recompute_params()
 {
+	// PLLSEL
 	u8 xtal_select = (vga.miscellaneous_output & 0x0c) >> 2;
 	int xtal;
 
@@ -653,11 +676,27 @@ void matrox_vga_device::recompute_params()
 	{
 		case 0: xtal = XTAL(25'174'800).value(); break;
 		case 1: xtal = XTAL(28'636'363).value(); break;
-		// TODO: stub, derives from RAMDAC PLLs (MGA2064W has usual rates of 220 MHz)
 		case 2:
 		default:
-			xtal = XTAL(50'000'000).value();
+		{
+			// page 2-8 of TVP3026
+			// constraints (of base values?):
+			// 40 <= N <= 62
+			// 1 <= M <= 62
+			// 0 <= P <= 3
+			// Operating settings (i.e. goes in test mode otherwise)
+			// N & 0xc0 == 0xc0
+			// M & 0xc0 == 0x00
+			// P & 0x30 == 0x30
+			// TODO: remaining P settings (PLLEN [7], PCLKEN [6], LFORCE [3], PFORCE [2])
+			const float n = (float)(65 - (m_pll_data[0] & 0x3f));
+			const float m = (float)(65 - (m_pll_data[1] & 0x3f));
+			const float px = (float)(1 << (m_pll_data[2] & 3));
+			// TODO: make the ref value a configurable setter for later cards
+			const float vco = 8.0f * (float)XTAL(14'318'181).value() * (m / n);
+			xtal = (int)(vco / px);
 			break;
+		}
 	}
 
 	recompute_params_clock(1, xtal);
@@ -666,20 +705,17 @@ void matrox_vga_device::recompute_params()
 uint16_t matrox_vga_device::offset()
 {
 	// SuperVGA modes expects a fixed offset multiplier of x16
-	// TODO: is multiplex ratio taken into account here?
+	// win98se 800x600 expects x8 out of having interleave memory off
 	if (m_mgamode)
-		return (vga.crtc.offset << 4);
+		return vga.crtc.offset << (3 + m_interleave_memory);
 
 	return svga_device::offset();
 }
 
 uint32_t matrox_vga_device::latch_start_addr()
 {
-	// TODO: fails SDD scrolling tests
-	// Looks like it can latch per byte in SVGA modes, which contradicts what's in pc_vga
-	// drawing functions.
-	//if (m_mgamode)
-	//  return (vga.crtc.start_addr << 4);
+	if (m_mgamode)
+		return vga.crtc.start_addr_latch << (2 + m_interleave_memory);
 
 	return vga.crtc.start_addr_latch;
 }
@@ -702,7 +738,7 @@ uint32_t matrox_vga_device::screen_update(screen_device &screen, bitmap_rgb32 &b
 		// mode 2: xga mode -> color 0-1/transparent/complement
 		// mode 3: x-window mode -> transparent/transparent/color 0-1
 		const u8 transparent_pen = 2;
-		for (int y = 0; y < 64; y ++)
+		for (int y = 0; y < 64; y++)
 		{
 			int res_y = y + m_cursor_y - 64;
 			for (int x = 0; x < 64; x++)

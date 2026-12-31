@@ -2,7 +2,7 @@
 // copyright-holders:Aaron Giles
 /***************************************************************************
 
-    Bally/Sente 6VB audio board emulation
+    Bally Sente 6VB audio board emulation
 
     This serial audio board appears to be based on the Sequential Circuits
     Six-Trak synthesizer.

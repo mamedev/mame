@@ -1,0 +1,219 @@
+// license:BSD-3-Clause
+// copyright-holders:Brice Onken
+
+/*
+ * Sony NWB-512 Monochrome Framebuffer and NWP-512D 15" Monochrome CRT Monitor
+ *
+ * The NWB-512 is a NEWS expansion card (board DSC-001) that provides a single-plane monochrome output at 816x1024
+ * resolution. It has hardware-accelerated graphics, provided by the Sony CXD1029 raster operation controller, and pairs
+ * with the NWP-512D 15" monochrome CRT display.
+ *
+ * This expansion card supports the following NEWS workstations:
+ *  - All NWS-800/900 machines
+ *  - NWS-1410/1510
+ *  - PWS-1630
+ *  - All NWS-1700/1800/1900 machines
+ *  - All NWS-3800 machines
+ *
+ * Sources:
+ *  - http://bitsavers.org/pdf/sony/news/1580/9-974-300-11_NWS-1510_1530_1580_EK_Model_Service_Manual_1989.pdf
+ *     Note: The service manual for the 1500 series describes in detail how the raster operations generally work.
+ *     However, while the newer framebuffers use a similar raster engine (using the WSC-SBLT that is an upgraded
+ *     version of the CXD1029) and operate in a similar way, the surrounding details are different.
+ *     I might not have captured all of those differences accurately yet.
+ *  - http://bitsavers.org/pdf/sony/news/Sony_NEWS_Technical_Manual_3ed_199103.pdf
+ *
+ * TODO:
+ *   - Add NEWS I/O Bus slot and convert this to it instead of regular device
+ *   - Cycle-accurate timing (especially for fb->fb copies and status bits)
+ *   - Determine dimming amounts from real hardware
+ *   - Determine if IRQ should be wired for the IOP machines. iopboot and mrx don't use them, but they technically could be connected.
+ */
+
+#include "emu.h"
+
+#include "nwb_512.h"
+
+#define LOG_ROP (1U << 1)
+#define LOG_DATA (1U << 2)
+
+#define VERBOSE (0)
+#include "logmacro.h"
+
+DEFINE_DEVICE_TYPE(NWB_512, nwb_512_device, "nwb_512", "Sony NWB-512 monochrome framebuffer")
+
+namespace
+{
+// The framebuffer font is only rendered properly if bit 5 is set.
+// This might be some kind of ID or revision flag for the Kanji ROM (or the framebuffer as a whole).
+constexpr uint8_t NWB512_STATUS_BASE = 0x20;
+} // namespace
+
+nwb_512_device::nwb_512_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	news_cxd1029_family_device<1, 2048, 2048>(mconfig, NWB_512, tag, owner, clock, NWB512_STATUS_BASE),
+	m_nwp_512d(*this, "nwp_512d")
+{
+}
+
+void nwb_512_device::map(address_map &map)
+{
+	map(0x00000, 0x0ffff).w(FUNC(nwb_512_device::destination_w));
+	map(0x1a000, 0x1bfff).w(FUNC(nwb_512_device::pixel_w));
+	map(0x20000, 0x27fff).w(FUNC(nwb_512_device::source_w));
+	map(0x40000, 0x55fff).w(FUNC(nwb_512_device::limit_w));
+	map(0x60000, 0x60fff).w(FUNC(nwb_512_device::rop_config_w));
+	map(0x70000, 0x70fff).rw(FUNC(nwb_512_device::fifo_r), FUNC(nwb_512_device::fifo_w));
+	map(0x80000, 0x80001).rw(FUNC(nwb_512_device::status_r), FUNC(nwb_512_device::ctrl_w));
+	map(0xa0000, 0xa0003).noprw(); // Unknown, possibly planemask on multiplanar graphics cards with the same ROP engine
+
+	map(0xc0000, 0xfffff).rom().region("krom", 0);
+}
+
+void nwb_512_device::device_add_mconfig(machine_config &config)
+{
+	news_cxd1029_family_device<1, 2048, 2048>::device_add_mconfig(config);
+
+	// Sony NWP-512D 15" Monochrome CRT Monitor
+	constexpr uint16_t HORIZONTAL = 816;
+	constexpr uint16_t VERTICAL = 1024;
+
+	// TODO: measure or find documentation for video timing
+	// The board has a 70.7 MHz crystal
+	// 1066 total lines guessed based on SXGA 1280*1024 mode
+	// 1106 total horizontal clocks calculated to give ~59.97 Hz refresh
+	SCREEN(config, m_nwp_512d);
+	m_nwp_512d->set_raw(70.7_MHz_XTAL,
+			1106, 0, HORIZONTAL,
+			1066, 0, VERTICAL);
+	m_nwp_512d->set_physical_aspect(4, 5); // portrait mode CRT, square-ish pixels/~4:5 ratio assumed
+	m_nwp_512d->set_screen_update(FUNC(nwb_512_device::screen_update));
+	m_nwp_512d->screen_vblank().set(FUNC(nwb_512_device::on_vsync_changed)); // Until timing circuits are emulated, tie this to the screen's vblank callback
+}
+
+uint32_t nwb_512_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
+{
+	const rgb_t white = current_dim_color();
+	const rgb_t black = rgb_t::black();
+	const uint16_t *const vram = m_vram[0];
+
+	for (int y = cliprect.top(); y <= cliprect.bottom(); ++y)
+	{
+		// VRAM consists of two types of memory chips:
+		// 4x NEC uPD41264C-12 64K x 4 dual-port DRAM chips (visible screen and small off-screen area)
+		// 12x Fujitsu MB81464-12 64K x 4 DRAM chips (off-screen buffer)
+		const uint16_t *const row = &vram[coordinate_to_word_offset(0, y)]; // Y: 2048 / 8 = 256 bytes per row, not all visible.
+		uint32_t *dst_pixel = &bitmap.pix(y, cliprect.min_x);
+
+		for (int x = cliprect.left(); x <= cliprect.right(); ++x)
+		{
+			// The NWB-512 is a dimmable pure-monochrome display. Based on pictures of the similar NWS-711 monitor
+			// and the fact that NEWS Desk looks as it does on the laptop displays when assuming black-on-white,
+			// the NWB-512 is most likely also black-on-white (1 = black, 0 = white).
+			*dst_pixel++ = BIT(row[x >> 4], x_to_pixel_offset(x)) ? black : white;
+		}
+	}
+
+	return 0;
+}
+
+void nwb_512_device::limit_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	LOGMASKED(LOG_ROP, "%s limit_w(0x%x, 0x%x, 0x%x)\n", machine().describe_context(), offset, data, mem_mask);
+	check_mem_mask(mem_mask);
+	if (!check_enabled()) return;
+
+	// The read/write bits seem to be set here in a slightly different way from the DSC-008.
+	// This behavior is an educated guess based on what iopboot, mrx, the NWS-800 monitor, and NWS-3800 monitor expect.
+	const bool write_op_start = execution_requested(offset);
+	m_state.fb_write = write_op_start;                              // A14 = start write op
+	m_state.fb_read = !write_op_start || (offset & (0x10000 >> 1)); // A14 clear = read only, otherwise read source type from A16 if writing
+
+	m_state.limit_x = x_address(data);
+	m_state.limit_y = y_address(offset);
+
+	LOGMASKED(LOG_ROP, "Limit set to (0x%x, 0x%x)\n", m_state.limit_x, m_state.limit_y);
+	check_operation_start(offset);
+}
+
+void nwb_512_device::rop_config_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	LOGMASKED(LOG_ROP, "(%s) rop_config_w(0x%x, 0x%x)\n", machine().describe_context(), offset, data);
+	check_mem_mask(mem_mask);
+	if (!check_enabled()) return;
+
+	// These mappings are an educated guess based on NWS-1500 service manual and iopboot/mrx behavior
+	// Experimentation on hardware or an NWB-512/DSC-001 service manual would be required to determine the function of the
+	// other bits, since the DSC-008 probably differs from this card.
+	offset <<= 1; // use byte offset
+	m_state.x_direction = offset & 0x10;
+	m_state.y_direction = offset & 0x20;
+	m_state.row_fill = offset & 0x80;
+	m_state.pixel_mode = offset & 0x800;
+
+	const bool load_rop_function = offset & 0x400;
+	if (load_rop_function)
+	{
+		m_state.rop_function[0] = data & 0xf;
+	}
+
+	LOGMASKED(LOG_ROP, "\t%s%s%s%s%s\n",
+			m_state.row_fill ? "rowfill " : "",
+			m_state.y_direction ? "yfwd " : "yrev ",
+			m_state.x_direction ? "xfwd " : "xrev ",
+			m_state.pixel_mode ? "pixel " : "word ",
+			load_rop_function ? util::string_format("func=0x%x/%s", m_state.rop_function[0], RASTER_OPS[m_state.rop_function[0]]) : "");
+}
+
+void nwb_512_device::pixel_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	LOGMASKED(LOG_ROP, "(%s) pixel_w(0x%x, 0x%x)\n", machine().describe_context(), offset, data);
+	check_mem_mask(mem_mask);
+	if (!check_enabled()) return;
+
+	// Set pixel to 1 at X (data), Y (offset[12:1])
+	const uint16_t x = x_address(data);
+	const uint16_t y = y_address(offset);
+	pixel_write(x, y, 1);
+}
+
+uint16_t nwb_512_device::fifo_r(offs_t offset, uint16_t mem_mask)
+{
+	check_mem_mask(mem_mask);
+	if (!check_enabled()) return 0;
+
+	return fifo_read();
+}
+
+void nwb_512_device::fifo_w(offs_t offset, uint16_t data, uint16_t mem_mask)
+{
+	check_mem_mask(mem_mask);
+	if (!check_enabled()) return;
+
+	// One write kickstarts the reading process when triggered op for the early framebuffers
+	if (m_state.is_read())
+	{
+		LOGMASKED(LOG_DATA, "%s fifo_write: start read operation\n", machine().describe_context());
+		start_operation();
+		return;
+	}
+
+	fifo_write(data);
+}
+
+void nwb_512_device::reset_state()
+{
+	news_cxd1029_family_device<1, 2048, 2048>::reset_state();
+	m_state.plane_mask = 0x1; // Monochrome FB always has its only plane active
+}
+
+ROM_START(nwb_512)
+	// NWB-512 Kanji ROM
+	ROM_REGION32_BE(0x40000, "krom", 0)
+	ROM_LOAD16_BYTE("hn62301ap-aa1.ic128", 0x0000, 0x20000, CRC(3eaa0dbc) SHA1(9c4e66cc122fd60963f51649c945cdfc39f230eb))
+	ROM_LOAD16_BYTE("hn62301ap-aa2.ic127", 0x0001, 0x20000, CRC(b8705af7) SHA1(915333f082ecbfee512f1166fc38d9dd29dcaf26))
+ROM_END
+
+const tiny_rom_entry *nwb_512_device::device_rom_region() const
+{
+	return ROM_NAME(nwb_512);
+}

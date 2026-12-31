@@ -177,6 +177,17 @@ protected:
 	virtual void machine_reset() override ATTR_COLD;
 };
 
+class nes_sh6578_tvdriv17_state : public nes_sh6578_max10in1_state
+{
+public:
+	nes_sh6578_tvdriv17_state(const machine_config &mconfig, device_type type, const char *tag) :
+		nes_sh6578_max10in1_state(mconfig, type, tag)
+	{ }
+
+protected:
+	virtual void extio_w(uint8_t data) override;
+};
+
 uint8_t nes_sh6578_state::bank_r(int bank, uint16_t offset)
 {
 	uint32_t address;
@@ -455,10 +466,14 @@ void nes_sh6578_state::extio_w(uint8_t data)
 void nes_sh6578_max10in1_state::extio_w(uint8_t data)
 {
 	logerror("%s: extio_w : %02x (max10in1)\n", machine().describe_context(), data);
-
-	m_bank->set_entry((data & 0x80) >> 7);
+	m_bank->set_entry(BIT(data, 7));
 }
 
+void nes_sh6578_tvdriv17_state::extio_w(uint8_t data)
+{
+	logerror("%s: extio_w : %02x (tvdriv17)\n", machine().describe_context(), data);
+	m_bank->set_entry(BIT(data, 4));
+}
 
 
 
@@ -752,6 +767,11 @@ ROM_START( 6578cjz2 )
 	ROM_LOAD( "tv game2.bin", 0x00000, 0x100000, CRC(cda1395c) SHA1(b0fdf1d3ebd9b7138ec907a0acdf0ea2d275c990) )
 ROM_END
 
+ROM_START( cocacola )
+	ROM_REGION( 0x100000, "maincpu", 0 )
+	ROM_LOAD( "cocacola_penalty_shootout_f23_8m_1cf7.bin", 0x00000, 0x100000, CRC(25d6d0cd) SHA1(9091291cd6f2cf7eb152bc4e85cfb220a7e79ab7) )
+ROM_END
+
 ROM_START( ablwikid )
 	ROM_REGION( 0x200000, "maincpu", 0 )
 	ROM_LOAD( "mx29f1610atc.u2", 0x00000, 0x200000, CRC(f16abf79) SHA1(aeccbb40d7fdd451ba8e5cca20464da2cf116461) )
@@ -797,6 +817,11 @@ ROM_START( mousekid )
 	ROM_LOAD( "mousekid.ic2", 0x00000, 0x100000, CRC(465d5b5a) SHA1(a27f01ccc7b741b51ea4a9e4455dc4cee4420a89) )
 ROM_END
 
+ROM_START( tvdriv17 )
+	ROM_REGION( 0x200000, "maincpu", ROMREGION_ERASEFF )
+	ROM_LOAD( "sh6578_2mb.bin", 0x000000, 0x200000, CRC(0605064a) SHA1(d2e94bed4bbcdc846834a923c7d6e2d79b180ec4) )
+ROM_END
+
 } // anonymous namespace
 
 
@@ -809,9 +834,12 @@ CONS( 200?, max10in1,  0, 0,  nes_sh6578, nes_sh6578, nes_sh6578_max10in1_state,
 // titles below have various issues (DMA, split interrupt timing etc.)
 
 // aka Wik!d Joystick, sometimes also called Air Blaster like the real Air Blaster game.  Wik!d seems a rebranding (a 'gift' company) so did ABL reuse the Air Blaster name here instead?
-CONS( 200?, ablwikid,    0,  0,  nes_sh6578_pal, nes_sh6578, nes_sh6578_abl_wikid_state, init_nes_sh6578, "Advance Bright Ltd. / JungleTac", "Wikid Joystick 14-in-1", MACHINE_NOT_WORKING )
+CONS( 200?, ablwikid,     0,  0,  nes_sh6578_pal, nes_sh6578, nes_sh6578_abl_wikid_state, init_nes_sh6578, "Advance Bright Ltd. / JungleTac", "Wikid Joystick 14-in-1", MACHINE_NOT_WORKING )
 
 CONS( 2001?, ts_handy11,  0,  0,  nes_sh6578,     nes_sh6578, nes_sh6578_state, init_nes_sh6578, "Techno Source / JungleTac", "Handy Boy 11-in-1 (TV Play Power)", MACHINE_NOT_WORKING ) // possibly newer than 2001
+
+// graphics in Future Soldier are broken (as they are in ablwikid)
+CONS( 200?, tvdriv17,     0,  0,  nes_sh6578, nes_sh6578, nes_sh6578_tvdriv17_state,  init_nes_sh6578, "ABL / JungleTac", "Mega TV Drive Challenge 17-in-1", MACHINE_NOT_WORKING )
 
 // from a blue coloured unit, a yellow one exists, is it the same?
 CONS( 2004?, vsmaxx15,    0,  0,  nes_sh6578, nes_sh6578, nes_sh6578_state, init_nes_sh6578, "Senario / JungleTac", "Vs Maxx 15-in-1", MACHINE_NOT_WORKING )
@@ -847,6 +875,8 @@ CONS( 200?, cpatrolm,    0,  0,  nes_sh6578_pal, nes_sh6578, nes_sh6578_state, i
 CONS( 200?, bb6578,      0,  0,  nes_sh6578,     nes_sh6578, nes_sh6578_state, init_nes_sh6578, "DaiDaiXing Electronics", "TV Games Baseball (SH6578 hardware)", MACHINE_NOT_WORKING )
 
 CONS( 200?, pp6578,      0,  0,  nes_sh6578,     nes_sh6578, nes_sh6578_state, init_nes_sh6578, "DaiDaiXing Electronics", "TV Games Ping Pong (SH6578 hardware)", MACHINE_NOT_WORKING )
+
+CONS( 200?, cocacola,    0,  0,  nes_sh6578,     nes_sh6578, nes_sh6578_state, init_nes_sh6578, "DaiDaiXing Electronics", "Goal Master: Coca Cola Penalty Shootout", MACHINE_NOT_WORKING )
 
 // these don't boot much further than the timetop logo and a splash screen
 // 超级知识大富翁 (Chāojí Zhīshì Dà Fùwēng)

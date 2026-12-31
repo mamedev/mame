@@ -469,6 +469,11 @@ ROM_START( gprnrs1 )
 	ROM_LOAD( "gprnrs1.bin", 0x00000, 0x800000, CRC(c3ffcec8) SHA1(313a790fb51d0b155257f9de84726ed67da43a8f) )
 ROM_END
 
+ROM_START( rs1_152 )
+	ROM_REGION( 0x800000, "mainrom", 0 )
+	ROM_LOAD( "mx29lv640mt.u1", 0x00000, 0x800000, CRC(913a0f92) SHA1(fc0f50a56e59792ae4386eabdce50d3f17637e20) )
+ROM_END
+
 ROM_START( gprnrs16 )
 	ROM_REGION( 0x2000000, "mainrom", 0 )
 	ROM_LOAD( "gprnrs16.bin", 0x00000, 0x2000000, CRC(bdffa40a) SHA1(3d01907211f18e8415171dfc6c1d23cf5952e7bb) )
@@ -515,6 +520,11 @@ ROM_END
 ROM_START( jjfun365 )
 	ROM_REGION( 0x1000000, "mainrom", 0 )
 	ROM_LOAD( "s29gl128p10tfi01.u1", 0x00000, 0x1000000, CRC(d2744949) SHA1(72af5d644d700ebfbabd37c862a81058c4c9c2f3) )
+ROM_END
+
+ROM_START( 2pready )
+	ROM_REGION( 0x2000000, "mainrom", 0 )
+	ROM_LOAD( "s29gl064n90tfi04.u3", 0x00000, 0x800000, CRC(fa01a50c) SHA1(1d7b8ef61738b6894204dc4e7c47a03b05ff9a48) )
 ROM_END
 
 void nes_vt42xx_state::init_rfcp168()
@@ -598,6 +608,8 @@ CONS( 201?, rfcp168,  0,  0,  nes_vt42xx_16mb, nes_vt42xx, nes_vt42xx_state, ini
 // 060-91011011V8.0 SUPER-FC280 on PCB
 CONS( 2022, jjfun365, 0,  0,  nes_vt42xx_16mb, nes_vt42xx, nes_vt42xx_state, init_jjfun365,   "JJFun", "Retro FC Game Box 365-in-1",  MACHINE_NOT_WORKING )
 
+CONS( 201?, 2pready,  0,  0,  nes_vt42xx_8mb,  nes_vt42xx, nes_vt42xx_state, init_g9_666, "Funtime Gifts", "2 Player Ready Desktop Arcade (ET7820, 200-in-1)", MACHINE_NOT_WORKING )
+
 // these share the same bitswap, many duplicates, real game counts to be confirmed, graphical issues in some games
 CONS( 201?, g5_500,   0,  0,  nes_vt42xx_16mb, nes_vt42xx, nes_vt42xx_state, init_g9_666, "<unknown>", "G5 500 in 1 Handheld", MACHINE_NOT_WORKING )
 CONS( 201?, g6_666,   0,  0,  nes_vt42xx_16mb, nes_vt42xx, nes_vt42xx_state, init_g9_666, "<unknown>", "G6 666 in 1 Handheld", MACHINE_NOT_WORKING )
@@ -626,8 +638,9 @@ CONS( 2019, gbox2019, 0,        0, nes_vt42xx_16mb, nes_vt42xx, nes_vt42xx_state
 // ZY003-V8.9 090322 on PCB
 CONS( 2022, gbox2022, gbox2019, 0, nes_vt42xx_16mb, nes_vt42xx, nes_vt42xx_state, empty_init, "Sup", "Game Box 400 in 1 (2022 PCB)", MACHINE_NOT_WORKING )
 
-CONS( 200?, gprnrs1,  0,  0,  nes_vt42xx_8mb,  nes_vt42xx, nes_vt42xx_state, empty_init, "<unknown>", "Game Prince RS-1", MACHINE_IMPERFECT_GRAPHICS )
-CONS( 200?, gprnrs16, 0,  0,  nes_vt42xx_gprnrs16_2x16mb, nes_vt42xx, nes_vt42xx_bitboy_state, empty_init, "<unknown>", "Game Prince RS-16", MACHINE_IMPERFECT_GRAPHICS )
+CONS( 200?, gprnrs1,  0,  0,  nes_vt42xx_8mb,  nes_vt42xx, nes_vt42xx_state, empty_init, "<unknown>", "Game Prince RS-1 152-in-1", MACHINE_IMPERFECT_GRAPHICS )
+CONS( 200?, rs1_152,  0,  0,  nes_vt42xx_8mb,  nes_vt42xx, nes_vt42xx_state, empty_init, "<unknown>", "RS-1 152-in-1", MACHINE_IMPERFECT_GRAPHICS )
+CONS( 200?, gprnrs16, 0,  0,  nes_vt42xx_gprnrs16_2x16mb, nes_vt42xx, nes_vt42xx_bitboy_state, empty_init, "<unknown>", "Game Prince RS-16 260-in-1", MACHINE_IMPERFECT_GRAPHICS )
 CONS( 201?, wol260,   gprnrs16, 0, nes_vt42xx_gprnrs16_2x16mb, nes_vt42xx, nes_vt42xx_bitboy_state, empty_init, "Wolsen", "260 in 1 Handheld Game (Wolsen)", MACHINE_IMPERFECT_GRAPHICS )
 
 CONS( 200?, mc_9x6ss, 0,        0, nes_vt42xx_4mb, nes_vt42xx, nes_vt42xx_state, empty_init, "<unknown>", "999999 in 1 (PXP2 Slim Station)", MACHINE_IMPERFECT_GRAPHICS )

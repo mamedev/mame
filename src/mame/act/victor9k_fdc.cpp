@@ -25,10 +25,6 @@
 
 */
 
-/*
-    TODO: write protect
-*/
-
 #include "emu.h"
 #include "victor9k_fdc.h"
 
@@ -204,6 +200,7 @@ victor_9000_fdc_device::victor_9000_fdc_device(const machine_config &mconfig, co
 	m_floppy(*this, I8048_TAG":%u", 0U),
 	m_gcr_rom(*this, "gcr"),
 	m_leds(*this, "led%u", 0U),
+	m_p2(0),
 	m_da{0, 0},
 	m_start{1, 1},
 	m_stop{1, 1},
@@ -222,6 +219,10 @@ victor_9000_fdc_device::victor_9000_fdc_device(const machine_config &mconfig, co
 	m_stp{0, 0},
 	m_drive(0),
 	m_side(0),
+	m_drw(1),
+	m_erase(1),
+	m_wd(0),
+	m_wrsync(1),
 	m_via4_irq(CLEAR_LINE),
 	m_via5_irq(CLEAR_LINE),
 	m_via6_irq(CLEAR_LINE),
@@ -245,6 +246,7 @@ void victor_9000_fdc_device::device_start()
 	t_tach[1] = timer_alloc(FUNC(victor_9000_fdc_device::tach1_tick), this);
 
 	// state saving
+	save_item(NAME(m_p2));
 	save_item(NAME(m_da));
 	save_item(NAME(m_start));
 	save_item(NAME(m_stop));
@@ -265,9 +267,75 @@ void victor_9000_fdc_device::device_start()
 	save_item(NAME(m_side));
 	save_item(NAME(m_drw));
 	save_item(NAME(m_erase));
+	save_item(NAME(m_wd));
+	save_item(NAME(m_wrsync));
 	save_item(NAME(m_via4_irq));
 	save_item(NAME(m_via5_irq));
 	save_item(NAME(m_via6_irq));
+
+	save_item(NAME(cur_live.tm));
+	save_item(NAME(cur_live.state));
+	save_item(NAME(cur_live.next_state));
+	save_item(NAME(cur_live.drive));
+	save_item(NAME(cur_live.side));
+	save_item(NAME(cur_live.drw));
+	save_item(NAME(cur_live.i));
+	save_item(NAME(cur_live.e));
+	save_item(NAME(cur_live.shift_reg));
+	save_item(NAME(cur_live.bit_counter));
+	save_item(NAME(cur_live.sync_bit_counter));
+	save_item(NAME(cur_live.sync_byte_counter));
+	save_item(NAME(cur_live.brdy));
+	save_item(NAME(cur_live.lbrdy_changed));
+	save_item(NAME(cur_live.sync));
+	save_item(NAME(cur_live.syn));
+	save_item(NAME(cur_live.syn_changed));
+	save_item(NAME(cur_live.gcr_err));
+	save_item(NAME(cur_live.shift_reg_write));
+	save_item(NAME(cur_live.wd));
+	save_item(NAME(cur_live.wrsync));
+	save_item(NAME(cur_live.gcr_data));
+	save_item(NAME(cur_live.erase));
+
+	save_item(NAME(checkpoint_live.tm));
+	save_item(NAME(checkpoint_live.state));
+	save_item(NAME(checkpoint_live.next_state));
+	save_item(NAME(checkpoint_live.drive));
+	save_item(NAME(checkpoint_live.side));
+	save_item(NAME(checkpoint_live.drw));
+	save_item(NAME(checkpoint_live.i));
+	save_item(NAME(checkpoint_live.e));
+	save_item(NAME(checkpoint_live.shift_reg));
+	save_item(NAME(checkpoint_live.bit_counter));
+	save_item(NAME(checkpoint_live.sync_bit_counter));
+	save_item(NAME(checkpoint_live.sync_byte_counter));
+	save_item(NAME(checkpoint_live.brdy));
+	save_item(NAME(checkpoint_live.lbrdy_changed));
+	save_item(NAME(checkpoint_live.sync));
+	save_item(NAME(checkpoint_live.syn));
+	save_item(NAME(checkpoint_live.syn_changed));
+	save_item(NAME(checkpoint_live.gcr_err));
+	save_item(NAME(checkpoint_live.shift_reg_write));
+	save_item(NAME(checkpoint_live.wd));
+	save_item(NAME(checkpoint_live.wrsync));
+	save_item(NAME(checkpoint_live.gcr_data));
+	save_item(NAME(checkpoint_live.erase));
+
+	save_item(NAME(cur_pll.ctime));
+	save_item(NAME(cur_pll.period));
+	save_item(NAME(cur_pll.min_period));
+	save_item(NAME(cur_pll.max_period));
+	save_item(NAME(cur_pll.period_adjust_base));
+	save_item(NAME(cur_pll.phase_adjust));
+	save_item(NAME(cur_pll.freq_hist));
+
+	save_item(NAME(checkpoint_pll.ctime));
+	save_item(NAME(checkpoint_pll.period));
+	save_item(NAME(checkpoint_pll.min_period));
+	save_item(NAME(checkpoint_pll.max_period));
+	save_item(NAME(checkpoint_pll.period_adjust_base));
+	save_item(NAME(checkpoint_pll.phase_adjust));
+	save_item(NAME(checkpoint_pll.freq_hist));
 }
 
 
@@ -280,6 +348,9 @@ void victor_9000_fdc_device::device_reset()
 	m_maincpu->set_input_line(INPUT_LINE_RESET, ASSERT_LINE);
 
 	live_abort();
+
+	m_syn_cb(cur_live.syn);
+	cur_live.syn_changed = false;
 
 	// reset devices
 	m_via4->reset();
@@ -547,6 +618,8 @@ void victor_9000_fdc_device::update_stepper_motor(floppy_image_device *floppy, i
 
 void victor_9000_fdc_device::update_spindle_motor(floppy_image_device *floppy, emu_timer *t_tach, bool start, bool stop, bool sel, float tach_hz)
 {
+	if (!floppy) return;
+
 	if (start && !stop && floppy->mon_r())
 	{
 		LOGSCP("%s: motor start\n", floppy->tag());
@@ -564,7 +637,7 @@ void victor_9000_fdc_device::update_spindle_motor(floppy_image_device *floppy, e
 
 void victor_9000_fdc_device::update_rpm(floppy_image_device *floppy, emu_timer *t_tach, bool sel, uint8_t dacval, float &tach_hz)
 {
-	if (sel)
+	if (floppy && sel)
 	{
 		// Map DAC value to RPM, using the range of RPMs for zones 0 to 8,
 		// and adding some margin.  The SCP will adjust the DAC value
@@ -828,7 +901,8 @@ uint8_t victor_9000_fdc_device::via6_pa_r()
 	data |= (m_floppy[1]->get_device() ? m_floppy[1]->get_device()->trk00_r() : 0) << 3;
 
 	// write protect sense
-	data |= (m_drive ? (m_floppy[1]->get_device() ? m_floppy[1]->get_device()->wpt_r() : 0) : (m_floppy[0]->get_device() ? m_floppy[0]->get_device()->wpt_r() : 0)) << 6;
+	floppy_image_device *floppy = get_floppy();
+	data |= (floppy ? floppy->wpt_r() : 1) << 6;
 
 	// disk sync detect
 	data |= checkpoint_live.sync << 7;
@@ -1247,7 +1321,7 @@ void victor_9000_fdc_device::live_run(const attotime &limit)
 
 			// write bit
 			int write_bit = 0;
-			if (!cur_live.drw && !get_floppy()->wpt_r())
+			if (!cur_live.drw)
 			{
 				write_bit = BIT(cur_live.shift_reg_write, 9);
 				if (pll_write_next_bit(write_bit, cur_live.tm, get_floppy(), limit))
@@ -1291,7 +1365,7 @@ void victor_9000_fdc_device::live_run(const attotime &limit)
 			if (sync)
 			{
 				cur_live.sync_bit_counter = 0;
-				cur_live.sync_byte_counter = 10; // TODO 9 in schematics
+				cur_live.sync_byte_counter = 9;
 			}
 			else if (!cur_live.sync)
 			{
@@ -1308,7 +1382,7 @@ void victor_9000_fdc_device::live_run(const attotime &limit)
 			}
 
 			// syn
-			int syn = !(cur_live.sync_byte_counter == 15);
+			int syn = !(cur_live.sync_byte_counter == 15 && cur_live.sync_bit_counter == 9);
 
 			// GCR decoder
 			if (cur_live.drw)

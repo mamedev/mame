@@ -186,7 +186,7 @@ license:CC0-1.0
 	<software name="xxxnec">
 		<description>Unknown Documentation Disk</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<part name="flop1" interface="floppy_8">
 			<dataarea name="flop" size="215269">
 				<rom name="nec.imd" size="215269" crc="1f85b4a1" sha1="bef73b0123e41f549996abcc8b7e70cdd370d12b"/>
@@ -232,7 +232,7 @@ license:CC0-1.0
 	<software name="pubdom">
 		<description>CP/M Public Domain Programs (Master Copy)</description>
 		<year>198?</year>
-		<publisher>unknown</publisher>
+		<publisher>&lt;unknown&gt;</publisher>
 		<part name="flop1" interface="floppy_8">
 			<dataarea name="flop" size="920523">
 				<rom name="pubdom.imd" size="920523" crc="412691e0" sha1="6009993da96fdab082ec4255c893aa77480f29e7" status="baddump"/>

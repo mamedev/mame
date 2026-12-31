@@ -223,7 +223,7 @@ void namco_de_pcbstack_device::device_add_mconfig(machine_config &config)
 	MB87077(config, m_mb87077[0]);
 	MB87077(config, m_mb87077[1]);
 
-	C140(config, m_c140, 49.152_MHz_XTAL / 384 / 6);
+	C140(config, m_c140, 49.152_MHz_XTAL / 8 / 288);
 	m_c140->set_addrmap(0, &namco_de_pcbstack_device::c140_map);
 	m_c140->int1_callback().set_inputline(m_audiocpu, M6809_FIRQ_LINE);
 

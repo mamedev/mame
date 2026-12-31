@@ -49,6 +49,7 @@
 #include "emu.h"
 #include "cpu/upd7810/upd7810.h"
 #include "sound/ay8910.h"
+#include "sound/upd7759.h"
 #include "video/mc6845.h"
 #include "video/ramdac.h"
 #include "emupal.h"
@@ -69,7 +70,8 @@ public:
 		driver_device(mconfig, type, tag),
 		m_videoram(*this, "videoram"),
 		m_maincpu(*this, "maincpu"),
-		m_gfxdecode(*this, "gfxdecode")
+		m_gfxdecode(*this, "gfxdecode"),
+		m_adpcm(*this, "adpcm")
 	{ }
 
 	void nibble(machine_config &config);
@@ -84,6 +86,7 @@ private:
 	tilemap_t *m_bg_tilemap = nullptr;
 	required_device<cpu_device> m_maincpu;
 	required_device<gfxdecode_device> m_gfxdecode;
+	required_device<upd7759_device> m_adpcm;
 
 	void nibble_videoram_w(offs_t offset, uint8_t data, uint8_t mem_mask = ~0);
 	TILE_GET_INFO_MEMBER(get_bg_tile_info);
@@ -338,11 +341,12 @@ GFXDECODE_END
 
 void nibble_state::nibble(machine_config &config)
 {
+	// basic machine hardware
 	UPD78C11(config, m_maincpu, MASTER_CLOCK); // type guessed; clock not verified
 	m_maincpu->set_addrmap(AS_PROGRAM, &nibble_state::nibble_map);
 	//m_maincpu->set_vblank_int("screen", FUNC(nibble_state::nibble_interrupt));
 
-	/* video hardware */
+	// video hardware
 	screen_device &screen(SCREEN(config, "screen"));
 	screen.set_refresh_hz(60);
 	screen.set_vblank_time(ATTOSECONDS_IN_USEC(0));
@@ -367,8 +371,13 @@ void nibble_state::nibble(machine_config &config)
 	crtc.set_show_border_area(false);
 	crtc.set_char_width(8);
 
+	// sound hardware
 	SPEAKER(config, "mono").front_center();
+
 	AY8910(config, "aysnd", MASTER_CLOCK/8).add_route(ALL_OUTPUTS, "mono", 0.50);
+
+	UPD7759(config, m_adpcm);
+	m_adpcm->add_route(ALL_OUTPUTS, "mono", 0.50);
 }
 
 
@@ -394,8 +403,8 @@ ROM_START( l9nibble )
 	ROM_LOAD( "07.u145", 0x60000, 0x10000, CRC(4f757912) SHA1(63e5fc2672552463060680b7a5a94df45f3d4b68) )
 	ROM_LOAD( "08.u152", 0x70000, 0x10000, CRC(4f878ee4) SHA1(215f3ead0c358cc09c21515981cbb0a1e58c2ca6) )
 
-	ROM_REGION( 0x20000, "user", 0 )
-	ROM_LOAD( "10.u138", 0x00000, 0x20000, CRC(ed831d2a) SHA1(ce5c3b24979d220215d7f0e8d50f45550aec15bd) ) // unknown data...
+	ROM_REGION( 0x20000, "adpcm", 0 )
+	ROM_LOAD( "10.u138", 0x00000, 0x20000, CRC(ed831d2a) SHA1(ce5c3b24979d220215d7f0e8d50f45550aec15bd) )  // upd7759 adpcm samples
 
 	ROM_REGION( 0x0400, "plds", 0 )
 	ROM_LOAD( "pal16l8acn.u23",  0x0000, 0x0104, NO_DUMP )

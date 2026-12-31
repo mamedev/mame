@@ -151,9 +151,39 @@ static const std::map<u8, const char *> s_file_types =
 	{ 0x13, "AFM" }, // SOS
 	{ 0x14, "AFR" }, // SOS
 	{ 0x15, "SCL" }, // SOS
+	{ 0x16, "PFS" },
 	{ 0x19, "ADB" },
 	{ 0x1a, "AWP" },
 	{ 0x1b, "ASP" },
+	{ 0x20, "TDM" },
+	{ 0x2a, "8SC" },
+	{ 0x2b, "8OB" },
+	{ 0x2c, "8IC" },
+	{ 0x2d, "8LD" },
+	{ 0x2e, "P8C" },
+	{ 0x40, "DIC" },
+	{ 0x42, "FTD" },
+	{ 0x50, "GWP" },
+	{ 0x51, "GSS" },
+	{ 0x52, "GDB" },
+	{ 0x53, "DRW" },
+	{ 0x54, "GDP" },
+	{ 0x55, "HMD" },
+	{ 0x56, "EDU" },
+	{ 0x57, "STN" },
+	{ 0x58, "HLP" },
+	{ 0x59, "COM" },
+	{ 0x5a, "CFG" },
+	{ 0x5b, "ANM" },
+	{ 0x5c, "MUM" },
+	{ 0x5d, "ENT" },
+	{ 0x5e, "DVU" },
+	{ 0x5f, "FIN" },
+	{ 0x6b, "BIO" },
+	{ 0x6d, "TDR" },
+	{ 0x6e, "PRE" },
+	{ 0x6f, "HDV" },
+	{ 0xa0, "WP_" },
 	{ 0xab, "GSB" },
 	{ 0xac, "TDF" },
 	{ 0xad, "BDF" },
@@ -169,14 +199,27 @@ static const std::map<u8, const char *> s_file_types =
 	{ 0xb9, "CDA" },
 	{ 0xba, "TOL" },
 	{ 0xbb, "DRV" },
-	{ 0xbc, "GLF" },
+	{ 0xbc, "LDF" },
 	{ 0xbd, "FST" },
+	{ 0xbf, "DOC" },
 	{ 0xc0, "PNT" },
 	{ 0xc1, "PIC" },
+	{ 0xc2, "ANI" },
+	{ 0xc3, "PAL" },
+	{ 0xc5, "OOG" },
+	{ 0xc6, "SCR" },
+	{ 0xc7, "CDV" },
 	{ 0xc8, "FON" },
 	{ 0xc9, "FND" },
 	{ 0xca, "ICN" },
 	{ 0xcb, "AIF" },
+	{ 0xd5, "MUS" },
+	{ 0xd6, "INS" },
+	{ 0xd7, "MDI" },
+	{ 0xd8, "SND" },
+	{ 0xdb, "DBM" },
+	{ 0xe0, "LBR" },
+	{ 0xe2, "ATK" },
 	{ 0xee, "R16" },
 	{ 0xef, "PAS" },
 	{ 0xf0, "CMD" },
@@ -349,6 +392,8 @@ meta_data prodos_impl::volume_metadata()
 
 std::pair<std::error_condition, std::vector<dir_entry>> prodos_impl::directory_contents(const std::vector<std::string> &path)
 {
+	u32 blocks = m_blockdev.block_count();
+
 	u16 block;
 	if(path.empty())
 		block = 2;
@@ -358,6 +403,8 @@ std::pair<std::error_condition, std::vector<dir_entry>> prodos_impl::directory_c
 		if(!off || !dir)
 			return std::make_pair(error::not_found, std::vector<dir_entry>());
 		block = blk->r16l(off + 0x11);
+		if(block >= blocks)
+			return std::make_pair(error::invalid_block, std::vector<dir_entry>());
 	}
 
 	std::vector<dir_entry> res;
@@ -373,15 +420,16 @@ std::pair<std::error_condition, std::vector<dir_entry>> prodos_impl::directory_c
 				type >>= 4;
 
 				if(type == 5) {
-					auto rootblk = m_blockdev.get(blk->r16l(off + 0x11));
-					meta.set(meta_name::length, rootblk->r24l(0x005));
-					meta.set(meta_name::rsrc_length, rootblk->r24l(0x105));
-
+					if(blk->r16l(off + 0x11) < blocks) {
+						auto rootblk = m_blockdev.get(blk->r16l(off + 0x11));
+						meta.set(meta_name::length, rootblk->r24l(0x005));
+						meta.set(meta_name::rsrc_length, rootblk->r24l(0x105));
+					}
 				} else if(type >= 1 && type <= 3) {
 					meta.set(meta_name::length, blk->r24l(off + 0x15));
-					meta.set(meta_name::file_type, file_type_to_string(blk->r8(off + 0x10)));
 				}
 
+				meta.set(meta_name::file_type, file_type_to_string(blk->r8(off + 0x10)));
 				meta.set(meta_name::loading_address, blk->r16l(off + 0x1f));
 				meta.set(meta_name::os_version, blk->r8(off + 0x1c));
 				meta.set(meta_name::os_minimum_version, blk->r8(off + 0x1d));
@@ -431,6 +479,8 @@ std::tuple<fsblk_t::block_t::ptr, u32, bool> prodos_impl::path_find(const std::v
 			return std::make_tuple(blk, 0U, false);
 
 		block = blk->r16l(off + 0x11);
+		if(block >= m_blockdev.block_count())
+			return std::make_tuple(blk, 0U, false);
 	}
 }
 
@@ -453,6 +503,8 @@ std::pair<std::error_condition, meta_data> prodos_impl::metadata(const std::vect
 	if(!dir) {
 		type >>= 4;
 		if(type == 5) {
+			if(blk->r16l(off + 0x11) >= m_blockdev.block_count())
+				return std::make_pair(error::invalid_block, meta_data());
 			auto rootblk = m_blockdev.get(blk->r16l(off + 0x11));
 			res.set(meta_name::length, rootblk->r24l(0x005));
 			res.set(meta_name::rsrc_length, rootblk->r24l(0x105));
@@ -470,6 +522,11 @@ std::pair<std::error_condition, meta_data> prodos_impl::metadata(const std::vect
 std::pair<std::error_condition, std::vector<u8>> prodos_impl::any_read(u8 type, u16 block, u32 length)
 {
 	std::pair<std::error_condition, std::vector<u8>> data;
+	u32 blocks = m_blockdev.block_count();
+	if(block >= blocks) {
+		data.first = error::invalid_block;
+		return data;
+	}
 	data.first = std::error_condition();
 	data.second.resize((length + 511) & ~511);
 	u32 nb = data.second.size()/512;
@@ -488,6 +545,10 @@ std::pair<std::error_condition, std::vector<u8>> prodos_impl::any_read(u8 type, 
 		auto iblk = m_blockdev.get(block);
 		for(u32 i=0; i != 256 && dst != end; i++) {
 			u16 blk = iblk->r8(i) | (iblk->r8(i | 0x100) << 8);
+			if(blk >= blocks) {
+				data.first = error::invalid_block;
+				return data;
+			}
 			if(blk)
 				m_blockdev.get(blk)->read(0, dst, 512);
 			else
@@ -501,9 +562,25 @@ std::pair<std::error_condition, std::vector<u8>> prodos_impl::any_read(u8 type, 
 		auto mblk = m_blockdev.get(block);
 		for(u32 j=0; dst != end; j += 256) {
 			u32 idx = j/256;
-			auto iblk = m_blockdev.get(mblk->r8(idx) | (mblk->r8(idx | 0x100) << 8));
+			u16 iblkno = mblk->r8(idx) | (mblk->r8(idx | 0x100) << 8);
+			if(iblkno >= blocks) {
+				data.first = error::invalid_block;
+				return data;
+			}
+			if(!iblkno) {
+				// Sparse tree files may omit a whole index block
+				u32 size = std::min<u32>(end - dst, 256*512);
+				std::fill_n(dst, size, 0);
+				dst += size;
+				continue;
+			}
+			auto iblk = m_blockdev.get(iblkno);
 			for(u32 i=0; i != 256 && dst != end; i++) {
 				u16 blk = iblk->r8(i) | (iblk->r8(i | 0x100) << 8);
+				if(blk >= blocks) {
+					data.first = error::invalid_block;
+					return data;
+				}
 				if(blk)
 					m_blockdev.get(blk)->read(0, dst, 512);
 				else
@@ -536,6 +613,8 @@ std::pair<std::error_condition, std::vector<u8>> prodos_impl::file_read(const st
 		return any_read(type, blk->r16l(off + 0x11), blk->r24l(off + 0x15));
 
 	else if(type == 5) {
+		if(blk->r16l(off + 0x11) >= m_blockdev.block_count())
+			return std::make_pair(error::invalid_block, std::vector<u8>());
 		auto kblk = m_blockdev.get(blk->r16l(off + 0x11));
 		return any_read(kblk->r8(0x000), kblk->r16l(0x001), kblk->r24l(0x005));
 
@@ -561,6 +640,10 @@ std::pair<std::error_condition, std::vector<u8>> prodos_impl::file_rsrc_read(con
 
 std::error_condition prodos_impl::any_blocks(std::vector<u32> &alloc_blocks, std::vector<u32> &data_blocks, u8 type, u16 block, u32 length)
 {
+	u32 blocks = m_blockdev.block_count();
+	if(block >= blocks)
+		return error::invalid_block;
+
 	u32 nb = (length + 511) / 512;
 
 	switch(type) {
@@ -574,6 +657,8 @@ std::error_condition prodos_impl::any_blocks(std::vector<u32> &alloc_blocks, std
 		auto iblk = m_blockdev.get(block);
 		for(u32 i=0; i != 256 && nb != 0; i++, nb--) {
 			u16 blk = iblk->r8(i) | (iblk->r8(i | 0x100) << 8);
+			if(blk >= blocks)
+				return error::invalid_block;
 			if(blk)
 				data_blocks.push_back(blk);
 		}
@@ -585,10 +670,20 @@ std::error_condition prodos_impl::any_blocks(std::vector<u32> &alloc_blocks, std
 		auto mblk = m_blockdev.get(block);
 		for(u32 j=0; nb != 0; j += 256) {
 			u32 idx = j/256;
-			alloc_blocks.push_back(mblk->r8(idx) | (mblk->r8(idx | 0x100) << 8));
-			auto iblk = m_blockdev.get(alloc_blocks.back());
+			u16 iblkno = mblk->r8(idx) | (mblk->r8(idx | 0x100) << 8);
+			if(iblkno >= blocks)
+				return error::invalid_block;
+			if(!iblkno) {
+				// Sparse tree files may omit a whole index block
+				nb -= std::min<u32>(nb, 256);
+				continue;
+			}
+			alloc_blocks.push_back(iblkno);
+			auto iblk = m_blockdev.get(iblkno);
 			for(u32 i=0; i != 256 && nb != 0; i++, nb--) {
 				u16 blk = iblk->r8(i) | (iblk->r8(i | 0x100) << 8);
+				if(blk >= blocks)
+					return error::invalid_block;
 				if(blk)
 					data_blocks.push_back(blk);
 			}
@@ -627,6 +722,8 @@ std::tuple<std::error_condition, std::vector<u32>, std::vector<u32>> prodos_impl
 		std::vector<u32> data_blocks;
 		if((blk->r8(off) & 0xf0) == 0x50) {
 			alloc_blocks.push_back(blk->r16l(off + 0x11));
+			if(alloc_blocks.back() >= m_blockdev.block_count())
+				return std::make_tuple(error::invalid_block, std::vector<u32>(), std::vector<u32>());
 			auto kblk = m_blockdev.get(alloc_blocks.back());
 			for(u16 koff = 0; koff != 0x200; koff += 0x100) {
 				std::error_condition err = any_blocks(alloc_blocks, data_blocks, kblk->r8(koff + 0), kblk->r16l(koff + 1), kblk->r24l(koff + 5));

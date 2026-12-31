@@ -42,7 +42,7 @@ public:
 		, m_keys(*this, "KEY%u", 0)
 	{}
 
-	void xr10(machine_config &config);
+	void xr10(machine_config &config) ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -252,6 +252,6 @@ ROM_START( xr10 )
 	ROM_LOAD16_WORD( "mb834200a-20-0d2.ic8", 0x080000, 0x080000, NO_DUMP )
 ROM_END
 
-}
+} // anonymous namespace
 
 SYST( 1990, xr10, 0, 0, xr10, xr10, xr10_state, empty_init, "Akai", "XR10 16 Bit PCM Drum Machine", MACHINE_NOT_WORKING | MACHINE_NO_SOUND | MACHINE_SUPPORTS_SAVE )

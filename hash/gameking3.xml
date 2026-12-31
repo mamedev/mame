@@ -123,4 +123,28 @@ see gameking.xml for information about cartridge types
 		</part>
 	</software>
 
+	<software name="aeolus" supported="partial">
+		<description>Aeolus</description>
+		<year>200?</year>
+		<publisher>TimeTop</publisher>
+		<part name="cart" interface="gameking_cart">
+			<feature name="serial" value="K940-9949260004"/>
+			<dataarea name="rom" size="524288">
+				<rom name="aeolus.gk3" size="524288" crc="0b5ed35b" sha1="915dbc1a21b913b94ee4e3636b6fab9736159c4b"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="blzplane" supported="partial">
+		<description>Blaze Plane</description>
+		<year>200?</year>
+		<publisher>TimeTop</publisher>
+		<part name="cart" interface="gameking_cart">
+			<feature name="serial" value="K940-9949260007"/>
+			<dataarea name="rom" size="524288">
+				<rom name="blazeplane.gk3" size="524288" crc="b1c4e774" sha1="01a40598565eaa4eaf8c141e7224c353b9141914"/>
+			</dataarea>
+		</part>
+	</software>
+
 </softwarelist>

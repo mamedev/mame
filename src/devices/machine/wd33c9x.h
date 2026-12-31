@@ -36,6 +36,9 @@ public:
 	// Master Reset (MR) Interface
 	void reset_w(int state);
 
+	// SCSI bus RST output
+	void bus_reset_w(int state);
+
 	// DMA Interface (for use with DRQ)
 	uint8_t dma_r();
 	void dma_w(const uint8_t data);
@@ -104,7 +107,6 @@ private:
 	bool m_drq_state;
 
 	void delay(uint32_t cycles);
-	void delay_cycles(uint32_t cycles);
 	emu_timer *m_timer;
 
 	bool set_command_length(const uint8_t cc);

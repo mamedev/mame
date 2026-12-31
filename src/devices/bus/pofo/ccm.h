@@ -89,8 +89,8 @@ protected:
 // ======================> portfolio_memory_card_slot_device
 
 class portfolio_memory_card_slot_device : public device_t,
-									 	  public device_single_card_slot_interface<device_portfolio_memory_card_slot_interface>,
-									 	  public device_memcard_image_interface
+										  public device_single_card_slot_interface<device_portfolio_memory_card_slot_interface>,
+										  public device_memcard_image_interface
 {
 public:
 	// construction/destruction

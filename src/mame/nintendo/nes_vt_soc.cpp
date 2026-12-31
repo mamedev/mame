@@ -334,7 +334,7 @@ u16 nes_vt02_vt03_soc_device::decode_nt_addr(u16 addr, bool handle_single_page)
 	   'Action Ball'
 	*/
 
-	if ((!(m_410x[0x6] & 0x02)) || handle_single_page == false)
+	if (!(m_410x[0x6] & 0x02) || !handle_single_page)
 	{
 		bool vert_mirror = !(m_410x[0x6] & 0x01);
 		int a11 = (addr >> 11) & 0x01;

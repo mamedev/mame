@@ -759,7 +759,7 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="cannonbb" supported="no">
+	<software name="cannonbb">
 		<description>Cannonball Blitz (NTSC)</description>
 		<year>1982</year>
 		<publisher>Sierra</publisher>
@@ -767,7 +767,7 @@ B-2007 : Innovative Computing
 		<sharedfeat name="compatibility" value="NTSC"/>
 		<part name="cart" interface="vic1001_cart">
 			<dataarea name="blk1" size="0x2000">
-				<rom name="cannonball blitz (sierra)(1982)(cbl-401)(ju).20" size="0x1000" crc="a72e825a" sha1="1e9ca737475b7bb6f87bba66f69125f8c894e1e7" offset="0x0000" />
+				<rom name="cannonball blitz (sierra)(1982)(cbl-401)(ju).20" size="0x1000" crc="a72e825a" sha1="1e9ca737475b7bb6f87bba66f69125f8c894e1e7" offset="0x1000" />
 			</dataarea>
 			<dataarea name="blk5" size="0x2000">
 				<rom name="cannonball blitz (sierra)(1982)(cbl-401)(ju).a0" size="0x2000" crc="0007facf" sha1="35dd45295f074b4aaff7026e9bd006794187edd0" offset="0x0000" />
@@ -775,7 +775,7 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="capflag" supported="no">
+	<software name="capflag">
 		<description>Capture the Flag (NTSC)</description>
 		<year>1983</year>
 		<publisher>Sirius</publisher>
@@ -788,7 +788,7 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="capflag1" cloneof="capflag" supported="no">
+	<software name="capflag1" cloneof="capflag">
 		<description>Capture the Flag (NTSC-M)</description>
 		<!-- Requires 6560-101 (NTSC-M) video timing. -->
 		<year>1983</year>
@@ -951,6 +951,7 @@ B-2007 : Innovative Computing
 		<year>1982</year>
 		<publisher>Commodore</publisher>
 		<info name="serial" value="VIC-1931" />
+		<sharedfeat name="joy1_default" value="pad"/>
 		<sharedfeat name="compatibility" value="NTSC"/>
 		<part name="cart" interface="vic1001_cart">
 			<dataarea name="blk5" size="0x2000">
@@ -1627,6 +1628,7 @@ B-2007 : Innovative Computing
 		<year>198?</year>
 		<publisher>Commodore</publisher>
 		<info name="serial" value="VIC-1112" />
+		<info name="usage" value="Enter 'SYS 45065' to start" />
 		<sharedfeat name="compatibility" value="NTSC,PAL"/>
 		<part name="cart" interface="vic1001_cart">
 			<feature name="slot" value="ieee488" />
@@ -2044,7 +2046,7 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="moneywar" supported="no">
+	<software name="moneywar">
 		<description>Money Wars (NTSC)</description>
 		<year>1982</year>
 		<publisher>Commodore</publisher>
@@ -2057,7 +2059,7 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="moneywar1" cloneof="moneywar" supported="no">
+	<software name="moneywar1" cloneof="moneywar">
 		<description>Money Wars (NTSC, alt)</description>
 		<year>1982</year>
 		<publisher>Commodore</publisher>
@@ -2072,7 +2074,7 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="moneywar2" cloneof="moneywar" supported="no">
+	<software name="moneywar2" cloneof="moneywar">
 		<description>Money Wars (NTSC, alt 2)</description>
 		<year>1982</year>
 		<publisher>Commodore</publisher>
@@ -3148,7 +3150,7 @@ B-2007 : Innovative Computing
 		<year>1982</year>
 		<publisher>Commodore</publisher>
 		<info name="serial" value="VIC-1921" />
-		<info name="usage" value="Game Paddles required" />
+		<sharedfeat name="joy1_default" value="pad"/>
 		<sharedfeat name="compatibility" value="NTSC"/>
 		<part name="cart" interface="vic1001_cart">
 			<dataarea name="blk5" size="0x2000">
@@ -3164,7 +3166,7 @@ B-2007 : Innovative Computing
 		<year>1982</year>
 		<publisher>Commodore</publisher>
 		<info name="serial" value="VIC-1921" />
-		<info name="usage" value="Game Paddles required" />
+		<sharedfeat name="joy1_default" value="pad"/>
 		<sharedfeat name="compatibility" value="NTSC"/>
 		<part name="cart" interface="vic1001_cart">
 			<dataarea name="blk5" size="0x2000">
@@ -3257,7 +3259,7 @@ B-2007 : Innovative Computing
 		<year>1981</year>
 		<publisher>Commodore</publisher>
 		<info name="serial" value="VIC-1911" />
-		<info name="usage" value="Game Paddles required" />
+		<sharedfeat name="joy1_default" value="pad"/>
 		<sharedfeat name="compatibility" value="NTSC,PAL"/>
 		<part name="cart" interface="vic1001_cart">
 			<dataarea name="blk5" size="0x2000">
@@ -3271,7 +3273,7 @@ B-2007 : Innovative Computing
 		<year>1981</year>
 		<publisher>Commodore</publisher>
 		<info name="serial" value="VIC-1911" />
-		<info name="usage" value="Game Paddles required" />
+		<sharedfeat name="joy1_default" value="pad"/>
 		<sharedfeat name="compatibility" value="NTSC,PAL"/>
 		<part name="cart" interface="vic1001_cart">
 			<dataarea name="blk5" size="0x2000">
@@ -3552,19 +3554,6 @@ B-2007 : Innovative Computing
 		</part>
 	</software>
 
-	<software name="fp" supported="no">
-		<description>Vic Flash Plugin</description>
-		<year>2008</year>
-		<publisher>Marko Mäkelä</publisher>
-		<sharedfeat name="compatibility" value="NTSC,PAL"/>
-		<part name="cart" interface="vic1001_cart">
-			<feature name="slot" value="fp" />
-			<dataarea name="rom" size="0x400000">
-				<rom name="menu-s.bin" size="0x400000" crc="de4f023b" sha1="164666798dfcee7d6b86a39548af4a97d72c0852" offset="0x0000" />
-			</dataarea>
-		</part>
-	</software>
-
 	<software name="forth11">
 		<description>VIC Forth v1.1</description>
 		<year>1982</year>
@@ -3675,6 +3664,7 @@ B-2007 : Innovative Computing
 		<publisher>Commodore</publisher>
 		<sharedfeat name="compatibility" value="NTSC"/>
 		<part name="cart" interface="vic1001_cart">
+			<feature name="slot" value="3k" />
 			<dataarea name="blk5" size="0x2000">
 				<rom name="vic20 diagnostic cartridge (commodore)(1980)(ju).a0" size="0x1000" crc="a351a316" sha1="bf90b19e175d60bff7a52e9a9feee6ad20f3b38b" offset="0x0000" />
 			</dataarea>
@@ -3687,6 +3677,7 @@ B-2007 : Innovative Computing
 		<publisher>Commodore</publisher>
 		<sharedfeat name="compatibility" value="PAL"/>
 		<part name="cart" interface="vic1001_cart">
+			<feature name="slot" value="3k" />
 			<dataarea name="blk5" size="0x2000">
 				<rom name="324173-01 vc 20 diag" size="0x1000" crc="bead85aa" sha1="b0f54a7a736f92c2a47fbb7fa44854407033b8ec" offset="0x0000" />
 			</dataarea>
@@ -3929,20 +3920,6 @@ B-2007 : Innovative Computing
 		<part name="cart" interface="vic1001_cart">
 			<dataarea name="blk5" size="0x2000">
 				<rom name="vickit 5.b2" size="0x1000" crc="73f7099f" sha1="a2d3dd16b81b3d45e5b849d634018d434c4be7d3" offset="0x1000" />
-			</dataarea>
-		</part>
-	</software>
-
-	<software name="data20dm">
-		<description>Data 20 Display Manager</description>
-		<year>1982</year>
-		<publisher>Data 20 Corporation</publisher>
-		<info name="usage" value="SYS 40969 for 40 column mode, SYS 40972 for 80 column mode, SYS 40975 for VIC mode, SYS 40978 to restart 40/80 column mode" />
-		<sharedfeat name="compatibility" value="NTSC,PAL"/>
-		<part name="cart" interface="vic1001_cart">
-			<feature name="slot" value="videopak" />
-			<dataarea name="blk5" size="0x800">
-				<rom name="data20.bin" size="0x800" crc="b7b1899f" sha1="aac8388d16d789126a917958282e9bc6da1038c6" offset="0" />
 			</dataarea>
 		</part>
 	</software>

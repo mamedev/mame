@@ -15,7 +15,7 @@
 //  TYPE DEFINITIONS
 //**************************************************************************
 
-// ======================> mb63h114_device
+// ======================> mb63h158_device
 
 class mb63h158_device : public device_t
 {
@@ -23,16 +23,19 @@ public:
 	// device type constructor
 	mb63h158_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
 
+	auto matrix_cb() { return m_matrix_cb.bind(); }
+	auto velocity_cb() { return m_velocity_cb.bind(); }
+
 	// CPU read handler
 	u8 read(offs_t offset);
 
 protected:
 	// device-specific overrides
 	virtual void device_start() override ATTR_COLD;
-	virtual void device_reset() override ATTR_COLD;
 
 private:
-	// TODO
+	devcb_read8 m_matrix_cb;
+	devcb_read8 m_velocity_cb;
 };
 
 

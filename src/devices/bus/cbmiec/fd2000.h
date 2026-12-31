@@ -37,6 +37,7 @@ public:
 	void via_pa_w(uint8_t data);
 	uint8_t via_pb_r();
 	void via_pb_w(uint8_t data);
+	uint8_t via_r(offs_t offset);
 	uint8_t rtc_r(offs_t offset);
 	void via_cb1_w(int state);
 	void via_cb2_w(int state);
@@ -47,6 +48,7 @@ protected:
 	fd2000_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
 
 	// device-level overrides
+	virtual void device_config_complete() override ATTR_COLD { set_address_default(8, 0x07); }
 	virtual void device_start() override ATTR_COLD;
 
 	// optional information overrides
@@ -69,6 +71,7 @@ protected:
 	required_device<upd765_family_device> m_fdc;
 	output_finder<3> m_leds;
 	required_ioport m_pb;
+	required_ioport m_address;
 
 private:
 	enum
@@ -88,8 +91,7 @@ private:
 	bool m_iec_clk = 1;
 	bool m_iec_data = 1;
 
-	emu_timer *m_iec_sync_timer;
-	TIMER_CALLBACK_MEMBER(iec_sync_tick);
+	void update_iec();
 };
 
 

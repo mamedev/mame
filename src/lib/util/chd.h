@@ -210,7 +210,7 @@ constexpr uint8_t CHD_MDFLAGS_CHECKSUM = 0x01;        // indicates data is check
 
 // standard hard disk metadata
 constexpr chd_metadata_tag HARD_DISK_METADATA_TAG = CHD_MAKE_TAG('G','D','D','D');
-extern const char *HARD_DISK_METADATA_FORMAT;
+extern char const *const HARD_DISK_METADATA_FORMAT;
 
 // hard disk identify information
 constexpr chd_metadata_tag HARD_DISK_IDENT_METADATA_TAG = CHD_MAKE_TAG('I','D','N','T');
@@ -224,21 +224,21 @@ constexpr chd_metadata_tag PCMCIA_CIS_METADATA_TAG = CHD_MAKE_TAG('C','I','S',' 
 // standard CD-ROM metadata
 constexpr chd_metadata_tag CDROM_OLD_METADATA_TAG = CHD_MAKE_TAG('C','H','C','D');
 constexpr chd_metadata_tag CDROM_TRACK_METADATA_TAG = CHD_MAKE_TAG('C','H','T','R');
-extern const char *CDROM_TRACK_METADATA_FORMAT;
+extern char const *const CDROM_TRACK_METADATA_FORMAT;
 constexpr chd_metadata_tag CDROM_TRACK_METADATA2_TAG = CHD_MAKE_TAG('C','H','T','2');
-extern const char *CDROM_TRACK_METADATA2_FORMAT;
-constexpr chd_metadata_tag CDROM_SESSION_METADATA_TAG = CHD_MAKE_TAG('C','H','S','E');
-extern const char *CDROM_SESSION_METADATA_FORMAT;
+extern char const *const CDROM_TRACK_METADATA2_FORMAT;
+constexpr chd_metadata_tag CDROM_TRACK_METADATA3_TAG = CHD_MAKE_TAG('C','H','T','3');
+extern char const *const CDROM_TRACK_METADATA3_FORMAT;
 constexpr chd_metadata_tag GDROM_OLD_METADATA_TAG = CHD_MAKE_TAG('C','H','G','T');
 constexpr chd_metadata_tag GDROM_TRACK_METADATA_TAG = CHD_MAKE_TAG('C', 'H', 'G', 'D');
-extern const char *GDROM_TRACK_METADATA_FORMAT;
+extern char const *const GDROM_TRACK_METADATA_FORMAT;
 
 // standard DVD metafata
 constexpr chd_metadata_tag DVD_METADATA_TAG = CHD_MAKE_TAG('D', 'V', 'D', ' ');
 
 // standard A/V metadata
 constexpr chd_metadata_tag AV_METADATA_TAG = CHD_MAKE_TAG('A','V','A','V');
-extern const char *AV_METADATA_FORMAT;
+extern char const *const AV_METADATA_FORMAT;
 
 // A/V laserdisc frame metadata
 constexpr chd_metadata_tag AV_LD_METADATA_TAG = CHD_MAKE_TAG('A','V','L','D');
@@ -349,7 +349,6 @@ public:
 
 	// metadata management
 	std::error_condition read_metadata(chd_metadata_tag searchtag, uint32_t searchindex, std::string &output);
-	std::error_condition read_metadata(chd_metadata_tag searchtag, uint32_t searchindex, std::string &output, uint32_t &index);
 	std::error_condition read_metadata(chd_metadata_tag searchtag, uint32_t searchindex, std::vector<uint8_t> &output);
 	std::error_condition read_metadata(chd_metadata_tag searchtag, uint32_t searchindex, void *output, uint32_t outputlen, uint32_t &resultlen);
 	std::error_condition read_metadata(chd_metadata_tag searchtag, uint32_t searchindex, std::vector<uint8_t> &output, chd_metadata_tag &resulttag, uint8_t &resultflags);

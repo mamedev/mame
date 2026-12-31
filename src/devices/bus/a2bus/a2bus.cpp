@@ -169,6 +169,8 @@ a2bus_device::a2bus_device(const machine_config &mconfig, device_type type, cons
 	, m_out_inh_cb(*this)
 	, m_out_dma_cb(*this)
 	, m_in_open_bus_cb(*this, 0xff)
+	, m_q3_count(*this)
+	, m_q3_time(*this)
 	, m_slot_irq_mask(0), m_slot_nmi_mask(0), m_dma_bank(0)
 {
 }
@@ -179,6 +181,9 @@ a2bus_device::a2bus_device(const machine_config &mconfig, device_type type, cons
 
 void a2bus_device::device_start()
 {
+	m_q3_count.resolve();
+	m_q3_time.resolve();
+
 	// clear slots
 	std::fill(std::begin(m_device_list), std::end(m_device_list), nullptr);
 

@@ -1562,7 +1562,7 @@ static INPUT_PORTS_START( midres2 )
 
 	// game reads positional buffers but discards the result and instead reads the rotation state from b3
 	// Press once for rotating clockwise, depress and press again for counterclockwise
-	// NB: this matches MD port B-1 control scheme
+	// NOTE: this matches megadriv:midres B-1 control scheme
 	PORT_MODIFY("INPUTS")
 	PORT_BIT( 0x0040, IP_ACTIVE_LOW, IPT_BUTTON3 ) PORT_NAME("P1 Rotation") PORT_PLAYER(1)
 	PORT_BIT( 0x4000, IP_ACTIVE_LOW, IPT_BUTTON3 ) PORT_NAME("P2 Rotation") PORT_PLAYER(2)
@@ -2254,7 +2254,7 @@ void slyspy_state::slyspy(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &slyspy_state::main_map);
 	m_maincpu->set_vblank_int("screen", FUNC(slyspy_state::irq6_line_hold)); /* VBL, apparently it auto-acks */
 
-	// TODO: both games doesn't like /3 here, MT #06740
+	// TODO: both games doesn't like /3 here, MT06740
 	h6280_device &audiocpu(H6280(config, m_audiocpu, XTAL(12'000'000)/2/2)); /* verified on pcb (6Mhz is XIN on pin 10 of H6280) */
 	audiocpu.set_addrmap(AS_PROGRAM, &slyspy_state::sound_map);
 	audiocpu.add_route(ALL_OUTPUTS, "mono", 0); // internal sound unused

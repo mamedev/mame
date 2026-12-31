@@ -103,7 +103,7 @@ license:CC0-1.0
 			<dataarea name="rom" size="32768">
 				<rom name="music.bin" size="32768" crc="622010e1" sha1="61f40e4b7576d4d55322f3d6eef2038aa784336e" offset="000000" />
 			</dataarea>
-			<dataarea name="ram" size="10240">
+			<dataarea name="ram" size="16384">
 			</dataarea>
 		</part>
 	</software>
@@ -119,7 +119,7 @@ license:CC0-1.0
 			<dataarea name="rom" size="32768">
 				<rom name="music (jp).bin" size="32768" crc="2ec28526" sha1="a2137e818242e8b361d5d5677797034c55fb1a2d" offset="000000" />
 			</dataarea>
-			<dataarea name="ram" size="10240">
+			<dataarea name="ram" size="16384">
 			</dataarea>
 		</part>
 	</software>

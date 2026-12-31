@@ -26,6 +26,15 @@ public:
 	iwm_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock, XTAL q3_clock) :
 		iwm_device(mconfig, tag, owner, clock, q3_clock.value()) {}
 
+	// optional Q3 from the host, for a machine where it is not a steady clock:
+	// the number of clocks up to a time, and the time the count first reaches a number
+	// (q3_clock must still be set, it is what enables the Q3 time base)
+	using q3_count_delegate = device_delegate<u64 (const attotime &tm)>;
+	using q3_time_delegate = device_delegate<attotime (u64 clocks)>;
+
+	template <typename... T> void set_q3_count(T &&... args) { m_q3_count.set(std::forward<T>(args)...); }
+	template <typename... T> void set_q3_time(T &&... args) { m_q3_time.set(std::forward<T>(args)...); }
+
 	virtual u8 read(offs_t offset) override;
 	virtual void write(offs_t offset, u8 data) override;
 
@@ -57,6 +66,9 @@ private:
 		SW_WINDOW_END,
 		SW_UNDERRUN,
 	};
+
+	q3_count_delegate m_q3_count;
+	q3_time_delegate m_q3_time;
 
 	floppy_image_device *m_floppy;
 	emu_timer *m_timer;

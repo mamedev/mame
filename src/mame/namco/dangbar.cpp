@@ -26,13 +26,17 @@ Led display PCB named Namco ST-M4
  CPU: Sharp LZ8415M
  Xtal: Marked "D122C5" on X1 position
  Display controller: Seiko-Epson SED1351F-0A
+
 */
 
 #include "emu.h"
+
 #include "cpu/m6809/m6809.h"
 #include "cpu/mc68hc11/mc68hc11.h"
 #include "cpu/z80/z80.h"
+#include "machine/z80sio.h"
 #include "sound/c140.h"
+
 #include "speaker.h"
 
 
@@ -53,8 +57,8 @@ protected:
 	virtual void main_map(address_map &map) ATTR_COLD;
 
 	required_device<mc68hc11_cpu_device> m_maincpu;
-private:
 
+private:
 	void audio_map(address_map &map) ATTR_COLD;
 };
 
@@ -70,6 +74,7 @@ public:
 
 protected:
 	virtual void main_map(address_map &map) override ATTR_COLD;
+
 private:
 	required_device<z80_device> m_ledcpu;
 
@@ -119,6 +124,8 @@ void dangbar_state::ledcpu_map(address_map &map)
 void dangbar_state::ledcpu_io(address_map &map)
 {
 	map.global_mask(0xff);
+	map(0x0c, 0x0f).rw("ledsio", FUNC(z80sio_device::ba_cd_r), FUNC(z80sio_device::ba_cd_w));
+	//map(0x20, 0x2f).m("lcdc", FUNC(sed1351_device::register_map));
 }
 
 static INPUT_PORTS_START( dangbar )
@@ -153,7 +160,7 @@ void sspanic_state::sspanic(machine_config &config)
 	// sound hardware
 	SPEAKER(config, "mono").front_center(); // TODO: verify if stereo
 
-	C140(config, "c140", 49.152_MHz_XTAL / 384 / 6).add_route(ALL_OUTPUTS, "mono", 0.75); // 21.333kHz, copied from other Namco drivers
+	C140(config, "c140", 49.152_MHz_XTAL / 8 / 288).add_route(ALL_OUTPUTS, "mono", 0.75); // 21.333kHz, copied from other Namco drivers
 }
 
 // IM 2
@@ -185,6 +192,8 @@ void dangbar_state::dangbar(machine_config &config)
 	m_ledcpu->set_addrmap(AS_IO, &dangbar_state::ledcpu_io);
 	m_ledcpu->set_periodic_int(FUNC(dangbar_state::led_timer_irq), attotime::from_hz(60));
 	m_ledcpu->set_irq_acknowledge_callback(FUNC(dangbar_state::led_vector_r));
+
+	Z80SIO(config, "ledsio", 12'000'000 / 2);
 
 	// video hardware
 	// TODO: LED screen

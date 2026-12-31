@@ -4,6 +4,13 @@
 #include "emu.h"
 #include "cdi220_lcd.h"
 
+#define LOG_STATE    (1U << 1)
+
+#define VERBOSE      (0)
+#include "logmacro.h"
+
+DEFINE_DEVICE_TYPE(CDI220_LCD, cdi220_lcd, "cdi220_lcd", "CD-i 220 LCD")
+
 // 14 segment display font
 static const uint8_t cdi220_lcd_char[20*22] =
 {
@@ -54,9 +61,9 @@ static const struct
 	int x, y;
 } cdi220_lcd_indicators[] =
 {
-	{ 0x2000, "MUTE",					2, LCD_SIDE_Y0 },
-	{ 0x0004, "PAUSE",					2, LCD_SIDE_Y1 },
-	{ 0x1000, "PLAY",					2, LCD_SIDE_Y2 },
+	{ 0x2000, "MUTE",                   2, LCD_SIDE_Y0 },
+	{ 0x0004, "PAUSE",                  2, LCD_SIDE_Y1 },
+	{ 0x1000, "PLAY",                   2, LCD_SIDE_Y2 },
 	{ 0x0400, "FTS",          LCD_DIGIT_X,           6 },
 	{ 0x0100, "COMPACT DISC", LCD_RIGHT_X, LCD_SIDE_Y0 },
 	{ 0x0200, "INTERACTIVE",  LCD_RIGHT_X, LCD_SIDE_Y1 },
@@ -65,7 +72,7 @@ static const struct
 	// TODO: Unused indicator lights. If these are drawn, there is an unknown behavior.
 	{ 0x0001, "ONE",      0, 0 },
 	{ 0x0002, "TWO",      0, 0 },
-	{ 0x0008, "FOUR",	  0, 0 },
+	{ 0x0008, "FOUR",     0, 0 },
 	{ 0x0010, "FIVE",     0, 0 },
 	{ 0x0020, "SIX",      0, 0 },
 	{ 0x0040, "SEVEN",    0, 0 },
@@ -86,7 +93,39 @@ static const char *const cdi220_lcd_digit_legend[16] =
 	"",         ""          // 7: extra indicators
 };
 
-void draw_lcd_text(bitmap_rgb32& bitmap, const rectangle& bounds, int x, int y, const char* text)
+cdi220_lcd::cdi220_lcd(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: device_t(mconfig, CDI220_LCD, tag, owner, clock)
+	, m_screen(*this, "screen")
+{
+}
+
+void cdi220_lcd::device_add_mconfig(machine_config &config)
+{
+	SCREEN(config, m_screen);
+	m_screen->set_refresh_hz(60);
+	m_screen->set_vblank_time(ATTOSECONDS_IN_USEC(0));
+	m_screen->set_size(WIDTH, HEIGHT);
+	m_screen->set_visarea_full();
+	m_screen->set_screen_update(FUNC(cdi220_lcd::screen_update));
+}
+
+void cdi220_lcd::device_start()
+{
+	save_item(NAME(lcd_state));
+}
+
+void cdi220_lcd::device_reset()
+{
+	std::fill(std::begin(lcd_state), std::end(lcd_state), 0);
+}
+
+void cdi220_lcd::state_w(offs_t offset, uint8_t data)
+{
+	LOGMASKED(LOG_STATE, "state[%d] = %02x\n", offset, data);
+	lcd_state[offset] = data;
+}
+
+void cdi220_lcd::draw_lcd_text(bitmap_rgb32& bitmap, const rectangle& bounds, int x, int y, const char* text)
 {
 	for (const char* p = text; *p != '\0'; p++)
 	{
@@ -128,7 +167,13 @@ void cdi220_lcd::draw_digit(bitmap_rgb32& bitmap, const rectangle& bounds, const
 		draw_lcd_text(bitmap, bounds, x0, y1, cdi220_lcd_digit_legend[idx * 2 + 1]);
 }
 
-void cdi220_lcd::draw(bitmap_rgb32 &bitmap, const rectangle & bounds, const uint8_t *lcd_state)
+uint32_t cdi220_lcd::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
+{
+	draw(bitmap, cliprect);
+	return 0;
+}
+
+void cdi220_lcd::draw(bitmap_rgb32& bitmap, const rectangle& bounds)
 {
 	bitmap.fill(rgb_t::black(), bounds);
 
@@ -153,7 +198,7 @@ void cdi220_lcd::draw(bitmap_rgb32 &bitmap, const rectangle & bounds, const uint
 	}
 
 	// Draws a small or big triangle
-	const uint16_t play_data = (lcd_state[7 * 2] << 8)	| lcd_state[7 * 2 + 1];
+	const uint16_t play_data = (lcd_state[7 * 2] << 8)  | lcd_state[7 * 2 + 1];
 	bool upper = BIT(play_data, 7);
 	bool lower = BIT(play_data, 6);
 	if (upper || lower)

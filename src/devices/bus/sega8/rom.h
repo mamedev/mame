@@ -100,10 +100,6 @@ public:
 	virtual uint8_t read_cart(offs_t offset) override;
 	virtual void write_cart(offs_t offset, uint8_t data) override;
 	virtual void write_mapper(offs_t offset, uint8_t data) override { }
-
-	// has internal RAM which overwrites the system one!
-	virtual uint8_t read_ram(offs_t offset) override;
-	virtual void write_ram(offs_t offset, uint8_t data) override;
 };
 
 

@@ -195,6 +195,8 @@ protected:
 	virtual u8 kanji_r(offs_t offset);
 	virtual void kanji_w(offs_t offset, uint8_t data);
 
+	virtual u8 kanji_bank_r();
+
 	uint8_t m_nmi_ff = 0;
 
 	virtual u8 ppi_prn_portb_r();
@@ -207,7 +209,7 @@ private:
 
 	u8 ppi_sys_portb_r();
 
-	void draw_text(bitmap_rgb32 &bitmap, uint32_t addr, int y, int wd, int pitch, int lr, int cursor_on, int cursor_addr, int cursor_bot, int cursor_top, bool lower);
+	void draw_text(bitmap_rgb32 &bitmap, uint32_t addr, int y, int wd, int pitch, int lr, int cursor_on, int cursor_addr, int cursor_bot, int cursor_top, int topline, int botline, bool lower);
 
 //  uint8_t winram_r();
 //  void winram_w(uint8_t data);
@@ -261,7 +263,7 @@ protected:
 	UPD7220_DISPLAY_PIXELS_MEMBER( hgdc_display_pixels );
 
 	virtual void video_start() override ATTR_COLD;
-	void pc9801_palette(palette_device &palette) const;
+	virtual void palette_init(palette_device &palette) const ATTR_COLD;
 
 	uint8_t *m_char_rom = nullptr;
 	uint8_t *m_kanji_rom = nullptr;
@@ -305,10 +307,13 @@ private:
 	std::unique_ptr<uint16_t[]> m_tvram;
 	uint8_t m_gfx_ff = 0;
 	uint8_t m_txt_scroll_reg[8]{};
+
+protected:
 	uint8_t m_pal_clut[4]{};
 
 //  Mouse
 protected:
+
 	struct{
 		uint8_t control = 0;
 		uint8_t lx = 0, ly = 0;
@@ -378,6 +383,7 @@ protected:
 
 	uint16_t upd7220_grcg_r(offs_t offset, uint16_t mem_mask = ~0);
 	void upd7220_grcg_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
+	uint16_t upd7220_grcg_gdc_r(offs_t offset, uint16_t mem_mask = ~0);
 
 	void upd7220_grcg_2_map(address_map &map) ATTR_COLD;
 
@@ -508,6 +514,8 @@ public:
 		, m_sdip(*this, "sdip")
 	{
 	}
+
+	void pc9801da(machine_config &config);
 	void pc9801us(machine_config &config);
 	void pc9801fs(machine_config &config);
 
@@ -517,9 +525,9 @@ protected:
 	DECLARE_MACHINE_START(pc9801us);
 
 
-	// SDIP, PC9801DA onward
+	// SDIP, PC9801DA onward, except for Ap, As, Ae
 protected:
-	required_device<pc98_sdip_device> m_sdip;
+	optional_device<pc98_sdip_device> m_sdip;
 };
 
 /**********************************************************
@@ -534,6 +542,7 @@ public:
 	pc9801bx_state(const machine_config &mconfig, device_type type, const char *tag)
 		: pc9801us_state(mconfig, type, tag)
 		, m_hole_15M_view(*this, "hole_15M_view")
+		, m_bios_view(*this, "bios_view")
 	{
 	}
 
@@ -551,7 +560,12 @@ protected:
 
 	u8 m_hole_15m;
 
+	virtual void itf_43d_bank_w(offs_t offset, uint8_t data) override;
+	virtual void cbus_43f_bank_w(offs_t offset, uint8_t data) override;
+
 	memory_view m_hole_15M_view;
+	// Bx2 at least, then PC-9821Af onward
+	memory_view m_bios_view;
 private:
 	u8 i486_cpu_mode_r(offs_t offset);
 	u8 gdc_31kHz_r(offs_t offset);

@@ -578,7 +578,7 @@ void pce_cd_device::nec_set_audio_stop_position()
 		{
 			const u8 track_number = bcd_2_dec(m_command_buffer[2]);
 			const u32 pregap = m_toc->tracks[m_cdrom->get_track(track_number - 1)].pregap;
-			// NB: crazyhos uses this command with track = 1 on pre-title screen intro.
+			// NOTE: pce_cd:crazyhos uses this command with track = 1 on pre-title screen intro.
 			// It's not supposed to playback anything according to real HW refs.
 			frame = m_toc->tracks[track_number - 1].logframeofs;
 

@@ -48,7 +48,7 @@ const tiny_rom_entry *wozfdc_device::device_rom_region() const
 
 void wozfdc_device::device_add_mconfig(machine_config &config)
 {
-	F9334(config, m_phaselatch); // 9334 on circuit diagram but 74LS259 in parts list; actual chip may vary
+	F9334(config, m_phaselatch); // 9334 on circuit diagram but 74LS259 in parts list; actual chip may vary
 	m_phaselatch->parallel_out_cb().set(FUNC(wozfdc_device::set_phase));
 }
 
@@ -59,7 +59,9 @@ void wozfdc_device::device_add_mconfig(machine_config &config)
 wozfdc_device::wozfdc_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock) :
 	device_t(mconfig, type, tag, owner, clock),
 	m_rom_p6(*this, DISKII_P6_REGION),
-	m_phaselatch(*this, "phaselatch")
+	m_phaselatch(*this, "phaselatch"),
+	m_q3_count(*this),
+	m_q3_time(*this)
 {
 }
 
@@ -79,8 +81,13 @@ appleiii_fdc_device::appleiii_fdc_device(const machine_config &mconfig, const ch
 
 void wozfdc_device::device_start()
 {
+	m_q3_count.resolve();
+	m_q3_time.resolve();
+
 	timer = timer_alloc(FUNC(wozfdc_device::generic_tick), this);
 	delay_timer = timer_alloc(FUNC(wozfdc_device::delayed_tick), this);
+
+	floppy = nullptr;
 
 	save_item(NAME(last_6502_write));
 	save_item(NAME(mode_write));
@@ -97,6 +104,8 @@ void wozfdc_device::device_start()
 
 void wozfdc_device::device_reset()
 {
+	if(floppy)
+		floppy->mon_w(true);
 	floppy = nullptr;
 	active = MODE_IDLE;
 	mode_write = false;
@@ -228,7 +237,10 @@ void wozfdc_device::write(offs_t offset, uint8_t data)
 void wozfdc_device::set_phase(uint8_t data)
 {
 	if (floppy && active)
-		floppy->seek_phase_w(data);
+	{
+		//logerror("%s: Seek phase %d%d%d%d\n", machine().time().to_string(), BIT(data, 3), BIT(data, 2), BIT(data, 1), BIT(data, 0));
+		floppy->seek_phase_w(data & 0xf);
+	}
 }
 
 void wozfdc_device::control(int offset)
@@ -260,10 +272,10 @@ void wozfdc_device::control(int offset)
 			}
 			break;
 		case 0xa:
-				external_io_select = false;
-				if(floppy != floppy0->get_device()) {
-					if(active)
-						floppy->mon_w(true);
+			external_io_select = false;
+			if(floppy != floppy0->get_device()) {
+				if(active)
+					floppy->mon_w(true);
 				floppy = floppy0->get_device();
 				if(active)
 					floppy->mon_w(false);
@@ -327,6 +339,10 @@ void wozfdc_device::control(int offset)
 
 uint64_t wozfdc_device::time_to_cycles(const attotime &tm)
 {
+	// A host whose Q3 is not a steady clock counts it for us
+	if(!m_q3_count.isnull())
+		return m_q3_count(tm);
+
 	// Clock is falling edges of the ~2Mhz clock
 	// The 1021800 must be the controlling 6502's speed
 
@@ -337,6 +353,10 @@ uint64_t wozfdc_device::time_to_cycles(const attotime &tm)
 
 attotime wozfdc_device::cycles_to_time(uint64_t cycles)
 {
+	// The step after that many cycles runs on the next clock
+	if(!m_q3_time.isnull())
+		return m_q3_time(cycles+1);
+
 	return attotime::from_ticks(cycles*2+1, clock()*2);
 }
 

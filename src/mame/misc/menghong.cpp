@@ -122,11 +122,17 @@ public:
 	void crzyddz2(machine_config &config) ATTR_COLD;
 	void menghong(machine_config &config) ATTR_COLD;
 
+	void init_cheshen() ATTR_COLD;
+	void init_fkddz3() ATTR_COLD;
+	void init_lzddz() ATTR_COLD;
+
 protected:
 	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
 
 private:
+	struct key_range { u32 end; u16 key; };
+
 	// memory pointers
 	required_shared_ptr<u32> m_workram;
 	required_region_ptr<u32> m_flash;
@@ -169,6 +175,8 @@ private:
 
 	void menghong_mem(address_map &map) ATTR_COLD;
 	void crzyddz2_mem(address_map &map) ATTR_COLD;
+
+	void decrypt_program(std::initializer_list<key_range> keys) ATTR_COLD;
 };
 
 
@@ -577,6 +585,21 @@ ROM_START( fkddz2 )
 	ROM_REGION( 0x0100, "pic_data", ROMREGION_ERASEFF )
 ROM_END
 
+// 疯狂斗地主II代加强版 (Fēngkuáng Dòu Dìzhǔ II Dài Jiāqiáng Bǎn)
+// 070405-fd-VER1.2 PCB, same as the one documented at the top
+ROM_START( fkddz2jqb )
+	ROM_REGION32_LE( 0x1000000, "flash", 0 )
+	ROM_LOAD( "m59pw1282.u48", 0x000000, 0x1000000, CRC(5e3c548f) SHA1(a1b16a5f6bd4ab3f20b382171e7d7548b78d15b0) )
+
+	ROM_REGION( 0x0400000, "maincpu", 0 )
+	ROM_LOAD( "27c322.u49", 0x000000, 0x0400000, CRC(6e212611) SHA1(8d7401600c64318331a74ee44ea1b7ee8dfbedc2) ) // 1ST AND 2ND HALF IDENTICAL
+
+	ROM_REGION( 0x4280, "pic", 0 )
+	ROM_LOAD("hy04", 0x000000, 0x4280, NO_DUMP )
+
+	ROM_REGION( 0x0100, "pic_data", ROMREGION_ERASEFF )
+ROM_END
+
 // 极品斗地主 (Jípǐn Dòu Dìzhǔ)
 // Sealy 2005.7 PCB
 // PCB is very similar to the one documented at the top, but with KEY02 instead of HY04 and standard ROMs instead of flash
@@ -657,15 +680,158 @@ ROM_START( wakeng )
 	ROM_REGION( 0x0100, "pic_data", ROMREGION_ERASEFF )
 ROM_END
 
+// 疯狂跑得快 (Fēngkuáng Pǎodékuài)
+// 070405-fd-VER1.2 PCB, same as the one documented at the top
+ROM_START( fkpdk )
+	ROM_REGION32_LE( 0x1000000, "flash", 0 )
+	ROM_LOAD( "m59pw1282.u48", 0x000000, 0x1000000, CRC(c63f9a35) SHA1(ac9302da8a66a4896332d3704bfd3cc73fbb19ea) )
+
+	ROM_REGION( 0x0400000, "maincpu", ROMREGION_ERASEFF )
+	ROM_LOAD( "29f1615.u49", 0x000000, 0x0200000, CRC(bac2baeb) SHA1(b3b77c1fe2811ed8e37c91d8a7cbc6472af70d64) ) // 1xxxxxxxxxxxxxxxxxxxx = 0xFF
+
+	ROM_REGION( 0x4280, "pic", 0 )
+	ROM_LOAD("hy04", 0x000000, 0x4280, NO_DUMP )
+
+	ROM_REGION( 0x0100, "pic_data", ROMREGION_ERASEFF )
+ROM_END
+
+// 牛霸天下 (Niú Bà Tiānxià)
+// 070324-PJH-VER1.0 PCB
+ROM_START( nbtx )
+	ROM_REGION32_LE( 0x1000000, "flash", 0 )
+	ROM_LOAD( "m59pw1282", 0x000000, 0x1000000, CRC(89cf826f) SHA1(b471bb5a36478311deb8dcdf20c03ad7c8b9dd68) )
+
+	ROM_REGION( 0x0400000, "maincpu", ROMREGION_ERASEFF )
+	ROM_LOAD( "27c160", 0x000000, 0x0200000, CRC(8f275769) SHA1(68e9b14692cdff85f4b521b49ebcb53b8e861349) ) // 1xxxxxxxxxxxxxxxxxxxx = 0xFF
+
+	ROM_REGION( 0x4280, "pic", 0 )
+	ROM_LOAD("hy04", 0x000000, 0x4280, NO_DUMP )
+
+	ROM_REGION( 0x0100, "pic_data", ROMREGION_ERASEFF )
+ROM_END
+
+/*
+    The following boards have an Amazon-LF and an FPGA between the program flash and the SoC (an Actel
+    on lzddz, covered by a hologram sticker on cheshen and fkddz3), like the boards in
+    sealy/sealy_eagle.cpp. The programs are encrypted (see decrypt_program()), and the end of the flash
+    is filled with random looking data, as in the sealy_eagle.cpp games.
+*/
+
+// 车神 (Chē Shén)
+// 081124cs-ver2.3 PCB
+ROM_START( cheshen )
+	ROM_REGION32_LE( 0x1000000, "flash", 0 )
+	ROM_LOAD( "m59pw1282", 0x000000, 0x1000000, CRC(ef1410a9) SHA1(91a6ae6e52b39e12361f29a8ce4469b9cd009b9b) )
+
+	ROM_REGION( 0x0400000, "maincpu", ROMREGION_ERASEFF )
+	ROM_LOAD( "lh28f160bjd", 0x000000, 0x0200000, CRC(5a746bcf) SHA1(4f9ed2a5af4a5ef6948ddaa329ad278992ed1b5b) ) // encrypted
+
+	ROM_REGION( 0x4280, "pic", 0 )
+	ROM_LOAD("hy04", 0x000000, 0x4280, NO_DUMP )
+
+	ROM_REGION( 0x0100, "pic_data", ROMREGION_ERASEFF )
+ROM_END
+
+// 疯狂斗地主III代 (Fēngkuáng Dòu Dìzhǔ III Dài)
+ROM_START( fkddz3 )
+	ROM_REGION32_LE( 0x1000000, "flash", 0 )
+	ROM_LOAD( "m59pw1282", 0x000000, 0x1000000, CRC(01f0ec09) SHA1(1e98a31219d379709eb55fcf3f7b9838d261a9ea) )
+
+	ROM_REGION( 0x0400000, "maincpu", ROMREGION_ERASEFF )
+	ROM_LOAD( "29f1615", 0x000000, 0x0200000, CRC(9dc67cee) SHA1(8264434348056354ad826f1b0f7504d841c37b66) ) // encrypted
+
+	ROM_REGION( 0x4280, "pic", 0 )
+	ROM_LOAD("hy04", 0x000000, 0x4280, NO_DUMP )
+
+	ROM_REGION( 0x0100, "pic_data", ROMREGION_ERASEFF )
+ROM_END
+
+ROM_START( fkddz3a )
+	ROM_REGION32_LE( 0x1000000, "flash", 0 )
+	ROM_LOAD( "m59pw1282", 0x000000, 0x1000000, CRC(01f0ec09) SHA1(1e98a31219d379709eb55fcf3f7b9838d261a9ea) )
+
+	ROM_REGION( 0x0400000, "maincpu", ROMREGION_ERASEFF )
+	ROM_LOAD( "lh28f160bjd", 0x000000, 0x0200000, CRC(88258d52) SHA1(ae80edd71f7d8f67159cd60247487ae315c972c2) ) // encrypted, "99" handwritten on the label
+
+	ROM_REGION( 0x4280, "pic", 0 )
+	ROM_LOAD("hy04", 0x000000, 0x4280, NO_DUMP )
+
+	ROM_REGION( 0x0100, "pic_data", ROMREGION_ERASEFF )
+ROM_END
+
+// 赖子斗地主 (Làizi Dòu Dìzhǔ)
+// 091102-lzdd PCB
+ROM_START( lzddz )
+	ROM_REGION32_LE( 0x1000000, "flash", 0 )
+	ROM_LOAD( "m59pw1282", 0x000000, 0x1000000, CRC(bd3c2ab6) SHA1(6a53328682fb907ad23cc113b85d17addba23239) )
+
+	ROM_REGION( 0x0400000, "maincpu", ROMREGION_ERASEFF )
+	ROM_LOAD( "lh28f160bjd", 0x000000, 0x0200000, CRC(bb4cbf53) SHA1(c1cf8efac548c4eb158178d30efa4f749c0fa6dc) ) // encrypted
+
+	ROM_REGION( 0x4280, "pic", 0 )
+	ROM_LOAD("hy04", 0x000000, 0x4280, NO_DUMP )
+
+	ROM_REGION( 0x0100, "pic_data", ROMREGION_ERASEFF )
+ROM_END
+
+
+// The FPGA between the program flash and the SoC XORs the data with a key chosen by comparing the
+// address with a list of boundaries (different for each game, not aligned to any power of two).
+// Unlike sealy_eagle.cpp, the address and data lines aren't scrambled. The boundaries were found from
+// the code, the zero filled areas and the text, and they're verified by the checksum of 0x10000
+// onwards that the programs keep at 0xfffc (length at 0xfff8).
+// TODO: cheshen and lzddz also program four more ranges with random keys into the FPGA, through a
+// bit-banged protocol on the PIO (0x0734 in cheshen), then copy the game to RAM undoing those keys
+// and check the checksum; as this isn't emulated, they restart.
+void menghong_state::decrypt_program(std::initializer_list<key_range> keys)
+{
+	u8 *const rom = memregion("maincpu")->base();
+
+	u32 start = 0;
+	for (auto const &k : keys)
+	{
+		for (u32 i = start; i < k.end; i += 2)
+		{
+			rom[i] ^= k.key & 0xff;
+			rom[i + 1] ^= k.key >> 8;
+		}
+		start = k.end;
+	}
+}
+
+void menghong_state::init_cheshen()
+{
+	decrypt_program({ { 0x02e75c, 0xe5d2 }, { 0x06a006, 0x39a0 }, { 0x08bd48, 0x1b05 }, { 0x09236a, 0x9f38 }, { 0x0ac974, 0x76ce },
+			{ 0x0b3668, 0xd4be }, { 0x200000, 0x0000 } });
+}
+
+void menghong_state::init_fkddz3()
+{
+	decrypt_program({ { 0x01c430, 0x38a5 }, { 0x03b580, 0x274b }, { 0x09bcc0, 0x76df }, { 0x200000, 0x59ac } });
+}
+
+void menghong_state::init_lzddz()
+{
+	decrypt_program({ { 0x0258f6, 0x159a }, { 0x0672f0, 0x8be2 }, { 0x09ac54, 0xf3d1 }, { 0x0ab54a, 0x76c7 }, { 0x0c1fdc, 0xa05b },
+			{ 0x200000, 0x9717 } });
+}
+
 } // anonymous namespace
 
 
-GAME( 2004?, menghong,  0,        menghong, crzyddz2, menghong_state, empty_init,    ROT0, "Sealy", "Meng Hong Lou",            MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2004?, menghonga, menghong, menghong, crzyddz2, menghong_state, empty_init,    ROT0, "Sealy", "Meng Hong Lou (earlier)",  MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2006,  jzst,      fkddz2,   crzyddz2, crzyddz2, menghong_state, empty_init,    ROT0, "Sealy", "Jue Zhan Shanghai Tan",    MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2006,  fkddz2,    0,        crzyddz2, crzyddz2, menghong_state, empty_init,    ROT0, "Sealy", "Fengkuang Dou Dizhu II",   MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2005,  jpddz,     0,        crzyddz2, crzyddz2, menghong_state, empty_init,    ROT0, "Sealy", "Jipin Dou Dizhu (set 1)",  MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION ) // this one boots
-GAME( 2005,  jpddza,    jpddz,    crzyddz2, crzyddz2, menghong_state, empty_init,    ROT0, "Sealy", "Jipin Dou Dizhu (set 2)",  MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION ) // this one doesn't
-GAME( 2005,  sandayi,   0,        crzyddz2, crzyddz2, menghong_state, empty_init,    ROT0, "Sealy", "San Da Yi",                MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
-GAME( 200?,  pljh2,     0,        crzyddz2, crzyddz2, menghong_state, empty_init,    ROT0, "Sealy", "Piaoliang Jinhua 2",       MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
-GAME( 2006,  wakeng,    0,        crzyddz2, crzyddz2, menghong_state, empty_init,    ROT0, "Sealy", "Wakeng",                   MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2004?, menghong,  0,        menghong, crzyddz2, menghong_state, empty_init,   ROT0, "Sealy", "Meng Hong Lou",                             MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2004?, menghonga, menghong, menghong, crzyddz2, menghong_state, empty_init,   ROT0, "Sealy", "Meng Hong Lou (earlier)",                   MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2006,  jzst,      fkddz2,   crzyddz2, crzyddz2, menghong_state, empty_init,   ROT0, "Sealy", "Jue Zhan Shanghai Tan",                     MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2006,  fkddz2,    0,        crzyddz2, crzyddz2, menghong_state, empty_init,   ROT0, "Sealy", "Fengkuang Dou Dizhu II",                    MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 200?,  fkddz2jqb, fkddz2,   crzyddz2, crzyddz2, menghong_state, empty_init,   ROT0, "Sealy", "Fengkuang Dou Dizhu II Jiaqiang Ban",       MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2005,  jpddz,     0,        crzyddz2, crzyddz2, menghong_state, empty_init,   ROT0, "Sealy", "Jipin Dou Dizhu (set 1)",                   MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION ) // this one boots
+GAME( 2005,  jpddza,    jpddz,    crzyddz2, crzyddz2, menghong_state, empty_init,   ROT0, "Sealy", "Jipin Dou Dizhu (set 2)",                   MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION ) // this one doesn't
+GAME( 2005,  sandayi,   0,        crzyddz2, crzyddz2, menghong_state, empty_init,   ROT0, "Sealy", "San Da Yi",                                 MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 200?,  pljh2,     0,        crzyddz2, crzyddz2, menghong_state, empty_init,   ROT0, "Sealy", "Piaoliang Jinhua 2",                        MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 2006,  wakeng,    0,        crzyddz2, crzyddz2, menghong_state, empty_init,   ROT0, "Sealy", "Wakeng (VRender0-based hardware)",          MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 200?,  fkpdk,     0,        crzyddz2, crzyddz2, menghong_state, empty_init,   ROT0, "Sealy", "Fengkuang Paodekuai",                       MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 200?,  nbtx,      0,        crzyddz2, crzyddz2, menghong_state, empty_init,   ROT0, "Sealy", "Niu Ba Tianxia",                            MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 200?,  cheshen,   0,        crzyddz2, crzyddz2, menghong_state, init_cheshen, ROT0, "Sealy", "Che Shen",                                  MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 200?,  fkddz3,    0,        crzyddz2, crzyddz2, menghong_state, init_fkddz3,  ROT0, "Sealy", "Fengkuang Dou Dizhu III (set 1)",           MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 200?,  fkddz3a,   fkddz3,   crzyddz2, crzyddz2, menghong_state, init_fkddz3,  ROT0, "Sealy", "Fengkuang Dou Dizhu III (set 2)",           MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )
+GAME( 20??,  lzddz,     0,        crzyddz2, crzyddz2, menghong_state, init_lzddz,   ROT0, "Sealy", "Laizi Dou Dizhu (VRender0-based hardware)", MACHINE_NOT_WORKING | MACHINE_UNEMULATED_PROTECTION )

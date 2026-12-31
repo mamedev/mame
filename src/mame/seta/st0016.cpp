@@ -589,7 +589,7 @@ void st0016_cpu_device::draw_sprites(bitmap_ind16 &bitmap, const rectangle &clip
 									if (!flipx) { drawxpos = xpos + xloop; }
 									else { drawxpos = (xpos + 8 - 1) - xloop; }
 
-									if (drawxpos > cliprect.max_x)
+									if (drawxpos > cliprect.right())
 										drawxpos -= 512; // wrap around
 
 									if (cliprect.contains(drawxpos, drawypos))
@@ -678,7 +678,7 @@ void st0016_cpu_device::startup()
 TILE_GET_INFO_MEMBER(st0016_cpu_device::get_tile_info)
 {
 	tilemap_info *const layer = (tilemap_info *)tilemap.user_data();
-	tile_index = layer->vram_base + (tile_index << 2);	
+	tile_index = layer->vram_base + (tile_index << 2);
 	const u32 code = get_u16le(&m_spriteram[tile_index]);
 	const u32 color = m_spriteram[tile_index + 2];
 	const u8 flags = TILE_FLIPXY(m_spriteram[tile_index + 3] >> 6); // crownpkr test mode doesn't seem to agree with this
@@ -697,11 +697,11 @@ void st0016_cpu_device::draw_bgmap(bitmap_ind16 &bitmap, const rectangle &clipre
 		{
 			tilemap_t *tilemap = m_tilemap[i].tmap;
 			bitmap_ind16 &pixmap = tilemap->pixmap();
-			for (int sy = cliprect.min_y; sy <= cliprect.max_y; sy++)
+			for (int sy = cliprect.top(); sy <= cliprect.bottom(); sy++)
 			{
 				const u16 *const srcline = &pixmap.pix((tilemap->scrolly() + sy - m_spr_dy) & 0xff);
 				u16 *const destline = &bitmap.pix(sy);
-				for (int sx = cliprect.min_x; sx <= cliprect.max_x; sx++)
+				for (int sx = cliprect.left(); sx <= cliprect.right(); sx++)
 				{
 					const u16 pixdata = srcline[(tilemap->scrollx() + sx - m_spr_dx) & 0x1ff];
 					const bool is_trans = (pixdata & 0xf) == 0;

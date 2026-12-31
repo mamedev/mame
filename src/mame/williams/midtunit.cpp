@@ -645,6 +645,12 @@ void midtunit_adpcm_state::tunit_adpcm(machine_config &config)
 	WILLIAMS_ADPCM_SOUND(config, m_adpcm_sound).add_route(ALL_OUTPUTS, "speaker", 1.0);
 }
 
+void midtunit_adpcm_state::tunit_adpcm_a14732(machine_config &config)
+{
+	tunit_adpcm(config);
+	WILLIAMS_ADPCM_A14732_SOUND(config.replace(), m_adpcm_sound).add_route(ALL_OUTPUTS, "speaker", 1.0);
+}
+
 
 void mk2_state::mk2(machine_config &config)
 {
@@ -1829,18 +1835,18 @@ GAME( 1993, mk2chal,    mk2,      mk2,         mk2,      mk2_state,            i
 
 GAME( 1993, jdreddp,    0,        tunit_adpcm, jdreddp,  midtunit_adpcm_state, init_jdreddp,  ROT0, "Midway",   "Judge Dredd (rev TA1 7/12/92, location test)", MACHINE_SUPPORTS_SAVE )
 
-GAME( 1993, nbajam,     0,        tunit_adpcm, nbajam,   midtunit_adpcm_state, init_nbajam,   ROT0, "Midway",   "NBA Jam (rev 3.01 4/07/93)", MACHINE_SUPPORTS_SAVE )
-GAME( 1993, nbajamr2,   nbajam,   tunit_adpcm, nbajam,   midtunit_adpcm_state, init_nbajam,   ROT0, "Midway",   "NBA Jam (rev 2.00 2/10/93)", MACHINE_SUPPORTS_SAVE )
-GAME( 1993, nbajamr1,   nbajam,   tunit_adpcm, nbajam,   midtunit_adpcm_state, init_nbajam,   ROT0, "Midway",   "NBA Jam (rev 1.00 2/1/93)", MACHINE_SUPPORTS_SAVE )
-GAME( 1993, nbajamp2,   nbajam,   tunit_adpcm, nbajam,   midtunit_adpcm_state, init_nbajam,   ROT0, "Midway",   "NBA Jam (proto v 2.00 1/24/93)", MACHINE_SUPPORTS_SAVE )
-GAME( 1993, nbajamp1,   nbajam,   tunit_adpcm, nbajam,   midtunit_adpcm_state, init_nbajam,   ROT0, "Midway",   "NBA Jam (proto v 1.01 1/23/93)", MACHINE_SUPPORTS_SAVE )
+GAME( 1993, nbajam,     0,        tunit_adpcm_a14732, nbajam,   midtunit_adpcm_state, init_nbajam,   ROT0, "Midway",   "NBA Jam (rev 3.01 4/07/93)", MACHINE_SUPPORTS_SAVE )
+GAME( 1993, nbajamr2,   nbajam,   tunit_adpcm_a14732, nbajam,   midtunit_adpcm_state, init_nbajam,   ROT0, "Midway",   "NBA Jam (rev 2.00 2/10/93)", MACHINE_SUPPORTS_SAVE )
+GAME( 1993, nbajamr1,   nbajam,   tunit_adpcm_a14732, nbajam,   midtunit_adpcm_state, init_nbajam,   ROT0, "Midway",   "NBA Jam (rev 1.00 2/1/93)", MACHINE_SUPPORTS_SAVE )
+GAME( 1993, nbajamp2,   nbajam,   tunit_adpcm_a14732, nbajam,   midtunit_adpcm_state, init_nbajam,   ROT0, "Midway",   "NBA Jam (proto v 2.00 1/24/93)", MACHINE_SUPPORTS_SAVE )
+GAME( 1993, nbajamp1,   nbajam,   tunit_adpcm_a14732, nbajam,   midtunit_adpcm_state, init_nbajam,   ROT0, "Midway",   "NBA Jam (proto v 1.01 1/23/93)", MACHINE_SUPPORTS_SAVE )
 
-GAME( 1994, nbajamte,   0,        tunit_adpcm, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 4.0 3/23/94)", MACHINE_SUPPORTS_SAVE )
-GAME( 1994, nbajamte4,  nbajamte, tunit_adpcm, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 4.0 3/03/94)", MACHINE_SUPPORTS_SAVE )
-GAME( 1994, nbajamte3,  nbajamte, tunit_adpcm, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 3.0 3/04/94)", MACHINE_SUPPORTS_SAVE )
-GAME( 1994, nbajamte3a, nbajamte, tunit_adpcm, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 3.0 2/26/94)", MACHINE_SUPPORTS_SAVE )
-GAME( 1994, nbajamte2,  nbajamte, tunit_adpcm, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 2.1 2/06/94)", MACHINE_SUPPORTS_SAVE )
-GAME( 1994, nbajamte2a, nbajamte, tunit_adpcm, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 2.0 1/28/94)", MACHINE_SUPPORTS_SAVE )
-GAME( 1994, nbajamte1,  nbajamte, tunit_adpcm, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 1.00 1/17/94)", MACHINE_SUPPORTS_SAVE )
-GAME( 1993, nbajamtep2, nbajamte, tunit_adpcm, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (proto 2.00 12/17/93)", MACHINE_SUPPORTS_SAVE )
-GAME( 1995, nbajamten,  nbajamte, tunit_adpcm, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (Nani Edition, rev 5.2 8/11/95, prototype)", MACHINE_SUPPORTS_SAVE )
+GAME( 1994, nbajamte,   0,        tunit_adpcm_a14732, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 4.0 3/23/94)", MACHINE_SUPPORTS_SAVE )
+GAME( 1994, nbajamte4,  nbajamte, tunit_adpcm_a14732, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 4.0 3/03/94)", MACHINE_SUPPORTS_SAVE )
+GAME( 1994, nbajamte3,  nbajamte, tunit_adpcm_a14732, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 3.0 3/04/94)", MACHINE_SUPPORTS_SAVE )
+GAME( 1994, nbajamte3a, nbajamte, tunit_adpcm_a14732, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 3.0 2/26/94)", MACHINE_SUPPORTS_SAVE )
+GAME( 1994, nbajamte2,  nbajamte, tunit_adpcm_a14732, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 2.1 2/06/94)", MACHINE_SUPPORTS_SAVE )
+GAME( 1994, nbajamte2a, nbajamte, tunit_adpcm_a14732, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 2.0 1/28/94)", MACHINE_SUPPORTS_SAVE )
+GAME( 1994, nbajamte1,  nbajamte, tunit_adpcm_a14732, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (rev 1.00 1/17/94)", MACHINE_SUPPORTS_SAVE )
+GAME( 1993, nbajamtep2, nbajamte, tunit_adpcm_a14732, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (proto 2.00 12/17/93)", MACHINE_SUPPORTS_SAVE )
+GAME( 1995, nbajamten,  nbajamte, tunit_adpcm_a14732, nbajamte, midtunit_adpcm_state, init_nbajamte, ROT0, "Midway",   "NBA Jam Tournament Edition (Nani Edition, rev 5.2 8/11/95, prototype)", MACHINE_SUPPORTS_SAVE )

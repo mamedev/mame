@@ -53,13 +53,13 @@
 
 void zx_state::zx80_map(address_map &map)
 {
-	map(0x0000, 0x0fff).rom().mirror(0x3000);
+	map(0x0000, 0x0fff).mirror(0x3000).rom();
 	map(0x4000, 0xffff).ram();
 }
 
 void zx_state::zx81_map(address_map &map)
 {
-	map(0x0000, 0x1fff).rom().mirror(0x2000);
+	map(0x0000, 0x1fff).mirror(0x2000).rom();
 	map(0x4000, 0xffff).ram();
 }
 
@@ -72,7 +72,7 @@ void zx_state::pc8300_map(address_map &map)
 void zx_state::tk85_map(address_map &map)
 {
 	map(0x0000, 0x1fff).rom();
-	map(0x2000, 0x27ff).rom().mirror(0x1800);
+	map(0x2000, 0x27ff).mirror(0x1800).rom();
 	map(0x4000, 0xffff).ram();
 }
 

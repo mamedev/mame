@@ -538,39 +538,23 @@ void sega8_basic_l3_device::write_ram(offs_t offset, uint8_t data)
 
 /*-------------------------------------------------
 
- Music Editor cart featured 10K of oncart RAM, mapped
- in 0x8000-0x9fff and 0xc000-0xffff
+ Music Editor cart featured 16K of oncart RAM, mapped
+ in 0x8000-0xbfff
 
  -------------------------------------------------*/
 
 uint8_t sega8_music_editor_device::read_cart(offs_t offset)
 {
-	// 8K of RAM sits in 0x8000-0x9fff
-	if (offset >= 0x8000 && offset < 0xa000)
-		return m_ram[offset & 0x1fff];
+	if (offset >= 0x8000)
+		return m_ram[offset & 0x3fff];
 
 	return m_rom[offset % m_rom_size];
 }
 
 void sega8_music_editor_device::write_cart(offs_t offset, uint8_t data)
 {
-	// 8K of RAM sits in 0x8000-0x9fff
-	if (offset >= 0x8000 && offset < 0xa000)
-		m_ram[offset & 0x1fff] = data;
-}
-
-uint8_t sega8_music_editor_device::read_ram(offs_t offset)
-{
-	// 2K more of RAM sits in 0xc000-0xc3ff (and mirrored up to 0xffff)
-	// or should it simply go to the 2K of SC3000 RAM???
-	return m_ram[0x2000 + (offset & 0x7ff)];
-}
-
-void sega8_music_editor_device::write_ram(offs_t offset, uint8_t data)
-{
-	// 2K more of RAM sits in 0xc000-0xc3ff (and mirrored up to 0xffff)
-	// or should it simply go to the 2K of SC3000 RAM???
-	m_ram[0x2000 + (offset & 0x7ff)] = data;
+	if (offset >= 0x8000)
+		m_ram[offset & 0x3fff] = data;
 }
 
 

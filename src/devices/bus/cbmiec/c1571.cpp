@@ -6,14 +6,6 @@
 
 **********************************************************************/
 
-/*
-
-    TODO:
-
-	- MFM
-
-*/
-
 #include "emu.h"
 #include "c1571.h"
 
@@ -74,10 +66,12 @@ ROM_START( c1571 )
 	ROM_DEFAULT_BIOS("r5")
 	ROM_SYSTEM_BIOS( 0, "r3", "Revision 3" )
 	ROMX_LOAD( "310654-03.u2", 0x0000, 0x8000, CRC(3889b8b8) SHA1(e649ef4419d65829d2afd65e07d31f3ce147d6eb), ROM_BIOS(0) )
-	ROM_SYSTEM_BIOS( 1, "r5", "Revision 5" )
-	ROMX_LOAD( "310654-05.u2", 0x0000, 0x8000, CRC(5755bae3) SHA1(f1be619c106641a685f6609e4d43d6fc9eac1e70), ROM_BIOS(1) )
-	ROM_SYSTEM_BIOS( 2, "jiffydos", "JiffyDOS v6.01" )
-	ROMX_LOAD( "jiffydos 1571.u2", 0x0000, 0x8000, CRC(fe6cac6d) SHA1(d4b79b60cf1eaa399d0932200eb7811e00455249), ROM_BIOS(2) )
+	ROM_SYSTEM_BIOS( 1, "r4", "Revision 4" )
+	ROMX_LOAD( "310654-04.u2", 0x0000, 0x8000, CRC(49cc496d) SHA1(cc61b82ed9e102ff28a337d075ed00dfb8e7ae52), ROM_BIOS(1) )
+	ROM_SYSTEM_BIOS( 2, "r5", "Revision 5" )
+	ROMX_LOAD( "310654-05.u2", 0x0000, 0x8000, CRC(5755bae3) SHA1(f1be619c106641a685f6609e4d43d6fc9eac1e70), ROM_BIOS(2) )
+	ROM_SYSTEM_BIOS( 3, "jiffydos", "JiffyDOS v6.01" )
+	ROMX_LOAD( "jiffydos 1571.u2", 0x0000, 0x8000, CRC(fe6cac6d) SHA1(d4b79b60cf1eaa399d0932200eb7811e00455249), ROM_BIOS(3) )
 ROM_END
 
 
@@ -98,7 +92,7 @@ const tiny_rom_entry *c1571_device::device_rom_region() const
 void c1571_device::c1571_mem(address_map &map)
 {
 	map(0x0000, 0x07ff).ram();
-	map(0x1800, 0x180f).mirror(0x03f0).m(m_via0, FUNC(via6522_device::map));
+	map(0x1800, 0x180f).mirror(0x03f0).r(FUNC(c1571_device::via0_r)).w(m_via0, FUNC(via6522_device::write));
 	map(0x1c00, 0x1c0f).mirror(0x03f0).rw(FUNC(c1571_device::via1_r), FUNC(c1571_device::via1_w));
 	map(0x2000, 0x2003).mirror(0x1ffc).rw(m_fdc, FUNC(wd1770_device::read), FUNC(wd1770_device::write));
 	map(0x4000, 0x400f).mirror(0x3ff0).rw(m_cia, FUNC(mos6526_device::read), FUNC(mos6526_device::write));
@@ -176,7 +170,7 @@ void c1571_device::via0_pa_w(uint8_t data)
 	// attention out
 	m_iec_atn = !BIT(data, 6);
 
-	m_iec_sync_timer->adjust(attotime::zero);
+	update_iec();
 }
 
 uint8_t c1571_device::via0_pb_r()
@@ -205,7 +199,7 @@ uint8_t c1571_device::via0_pb_r()
 	data |= !m_bus->clk_r() << 2;
 
 	// serial bus address
-	data |= ((m_slot->get_address() - 8) & 0x03) << 5;
+	data |= (m_address->read() & 0x03) << 5;
 
 	// attention in
 	data |= !m_bus->atn_r() << 7;
@@ -239,7 +233,15 @@ void c1571_device::via0_pb_w(uint8_t data)
 	// attention acknowledge
 	m_ga->atna_w(BIT(data, 4));
 
-	m_iec_sync_timer->adjust(attotime::zero);
+	update_iec();
+}
+
+uint8_t c1571_device::via0_r(offs_t offset)
+{
+	if (!offset && !m_bus->sample_ready(*m_maincpu))
+		return 0xff;
+
+	return m_via0->read(offset);
 }
 
 uint8_t c1571_device::via1_r(offs_t offset)
@@ -309,7 +311,7 @@ void c1571_device::via1_pb_w(uint8_t data)
 	m_ga->mtr_w(BIT(data, 2));
 
 	// stepper motor
-	m_ga->stp_w(data & 0x03); // TODO actually STP1=0, STP0=!(PB0^PB1), Y0=PB1, Y2=!PB1
+	m_ga->stp_w(data & 0x03);
 
 	// activity LED
 	m_leds[LED_ACT] = BIT(data, 3);
@@ -327,14 +329,14 @@ void c1571_device::cia_cnt_w(int state)
 {
 	m_cnt_out = state;
 
-	m_iec_sync_timer->adjust(attotime::zero);
+	update_iec();
 }
 
 void c1571_device::cia_sp_w(int state)
 {
 	m_sp_out = state;
 
-	m_iec_sync_timer->adjust(attotime::zero);
+	update_iec();
 }
 
 
@@ -411,6 +413,7 @@ void c1571_device::add_base_mconfig(machine_config &config)
 	connector.option_add("525qd", FLOPPY_525_QD);
 	connector.set_default_option("525qd");
 	connector.set_fixed(true);
+	connector.set_media_change_time(attotime::from_msec(100));
 	connector.set_formats(c1571_device::floppy_formats);
 	connector.enable_sound(true);
 }
@@ -509,8 +512,6 @@ c1570_device::c1570_device(const machine_config &mconfig, const char *tag, devic
 
 void c1571_device::device_start()
 {
-	m_iec_sync_timer = timer_alloc(FUNC(c1571_device::iec_sync_tick), this);
-
 	// install image callbacks
 	m_ga->set_floppy(m_floppy);
 	m_floppy->setup_wpt_cb(floppy_image_device::wpt_cb(&c1571_device::wpt_callback, this));
@@ -532,8 +533,11 @@ void c1571_device::device_start()
 
 void c1571_device::device_reset()
 {
-	m_fdc->set_floppy(m_floppy);
-	m_fdc->dden_w(0);
+	if (m_fdc)
+	{
+		m_fdc->set_floppy(m_floppy);
+		m_fdc->dden_w(0);
+	}
 
 	m_sp_out = 1;
 	m_data_out = 1;
@@ -541,7 +545,7 @@ void c1571_device::device_reset()
 	m_iec_atn = 1;
 	m_iec_clk = 1;
 
-	m_iec_sync_timer->adjust(attotime::zero);
+	update_iec();
 }
 
 
@@ -551,7 +555,7 @@ void c1571_device::device_reset()
 
 void c1571_device::cbm_iec_srq(int state)
 {
-	m_iec_sync_timer->adjust(attotime::zero);
+	update_iec();
 }
 
 
@@ -561,7 +565,7 @@ void c1571_device::cbm_iec_srq(int state)
 
 void c1571_device::cbm_iec_atn(int state)
 {
-	m_iec_sync_timer->adjust(attotime::zero);
+	update_iec();
 }
 
 
@@ -571,7 +575,7 @@ void c1571_device::cbm_iec_atn(int state)
 
 void c1571_device::cbm_iec_data(int state)
 {
-	m_iec_sync_timer->adjust(attotime::zero);
+	update_iec();
 }
 
 
@@ -583,7 +587,7 @@ void c1571_device::cbm_iec_reset(int state)
 {
 	if (!state)
 	{
-		device_reset();
+		reset();
 	}
 }
 
@@ -592,7 +596,7 @@ void c1571_device::cbm_iec_reset(int state)
 //  update_iec -
 //-------------------------------------------------
 
-TIMER_CALLBACK_MEMBER(c1571_device::iec_sync_tick)
+void c1571_device::update_iec()
 {
 	m_cia->cnt_w(m_ser_dir || m_bus->srq_r());
 	m_cia->sp_w(m_ser_dir || m_bus->data_r());

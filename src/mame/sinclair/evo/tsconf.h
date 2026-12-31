@@ -35,6 +35,7 @@ public:
 		, m_sprites_raw(*this, "sprites_raw", 64U * 64 * 8 * 8, ENDIANNESS_LITTLE)
 		, m_keyboard(*this, "pc_keyboard")
 		, m_io_mouse(*this, "mouse_input%u", 1U)
+		, m_io_layers(*this, "LYRS")
 		, m_beta(*this, "beta")
 		, m_dma(*this, "dma")
 		, m_sdcard(*this, "sdcard")
@@ -163,7 +164,9 @@ private:
 	INTERRUPT_GEN_MEMBER(tsconf_vblank_interrupt);
 	IRQ_CALLBACK_MEMBER(irq_vector);
 	u8 m_int_mask;
+	bool m_port_7ffd_locked = false;
 	bool m_update_on_m1;
+	void uart_int_w(int state);
 
 	TILE_GET_INFO_MEMBER(get_tile_info_txt);
 	template <u8 Layer>
@@ -181,6 +184,8 @@ private:
 	void tsconf_update_video_mode();
 	void copy_tiles_to_raw(const u8 *tiles_src, u8 *raw_target);
 	attotime copper_until_pos_r(u16 pos);
+	void copper_int_w(int state);
+	void copper_rdy_w(int state);
 
 	u8 tsconf_port_xx1f_r(offs_t offset);
 	void tsconf_port_7ffd_w(u8 data);
@@ -216,10 +221,12 @@ private:
 	void ram_write16(offs_t offset, u16 data);
 	u16 ram_read16(offs_t offset);
 	u16 spi_read16();
+	void spi_write16(u16 data);
 	void dma_ready(int line);
 
 	std::map<tsconf_regs, u8> m_scanline_delayed_regs_update;
 	u8 m_regs[0x100];
+	bool m_copper_ready;
 
 	memory_view m_io_shadow_view;
 	memory_view m_bank0_rom;
@@ -229,6 +236,7 @@ private:
 
 	required_device<at_keyboard_device> m_keyboard;
 	required_ioport_array<4> m_io_mouse;
+	optional_ioport m_io_layers;
 
 	required_device<tsconf_beta_device> m_beta;
 	required_device<tsconfdma_device> m_dma;

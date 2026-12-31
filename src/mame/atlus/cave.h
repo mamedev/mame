@@ -69,6 +69,7 @@ public:
 	void esprade(machine_config &config) ATTR_COLD;
 	void gaia(machine_config &config) ATTR_COLD;
 	void guwange(machine_config &config) ATTR_COLD;
+	void hotdogstbl(machine_config &config) ATTR_COLD;
 	void jumbogod(machine_config &config) ATTR_COLD;
 	void korokoro(machine_config &config) ATTR_COLD;
 	void paccarn(machine_config &config) ATTR_COLD;
@@ -128,6 +129,8 @@ protected:
 	// misc
 	int       m_time_vblank_irq = 0;
 	u8        m_agallet_vblank_irq = 0U;
+	u8        m_frame_toggle = 0U;
+	bool      m_unknown_irq_at_reset = false;
 
 	u16       m_leds[2]{};
 
@@ -136,6 +139,7 @@ protected:
 	void namco_em_common(machine_config &config) ATTR_COLD;
 
 	u16 irq_cause_r(offs_t offset);
+	u16 irq_cause_013_r(offs_t offset);
 	void gaia_coin_w(u8 data);
 	u16 donpachi_videoregs_r(offs_t offset);
 	void jumbogod_leds_w(u8 data);
@@ -168,6 +172,7 @@ protected:
 	void esprade_map(address_map &map) ATTR_COLD;
 	void gaia_map(address_map &map) ATTR_COLD;
 	void guwange_map(address_map &map) ATTR_COLD;
+	void hotdogstbl_map(address_map &map) ATTR_COLD;
 	void jumbogod_map(address_map &map) ATTR_COLD;
 	void korokoro_map(address_map &map) ATTR_COLD;
 	void paccarn_map(address_map &map) ATTR_COLD;

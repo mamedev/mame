@@ -12,9 +12,6 @@ References:
 TODO:
 - C-Bus SCSI support, remove IDE ROM loads where doesn't belong by default;
 \- load actual IDE BIOSes from IPL romsets where applicable (pc9801bx onward, all pc9821)
-- Port over pc88va SASI version in common C-Bus option;
-- Remove kludge for POR bit in a20_ctrl_w fn;
-\- Causes "SYSTEM SHUTDOWN"s on OS installs/reboots (soft reset the machine manually);
 - DAC1BIT has a bit of clicking with start/end of samples, is it fixable or just a btanb?
 - Incomplete FDC inner semantics with the dual ports;
 \- floppy sounds never silences when drive is idle (disabled for the time being);
@@ -23,11 +20,12 @@ TODO:
 - GP-IB emulation, μPD7210;
 - Per-system dip-switches/configurations;
 - Disable EGC use where it's not mounted normally (testable thru dbuster and hypbingo)
+\- this in turn implies decoupling all the various video cards from the base driver.
 
 TODO (pc9801/pc9801f):
 - Move vanilla FDC 2HD/2DD to a separate (legacy?) bus, and split pc9801f (default: 2DD)
   from pc9801m (2HD) and vanilla pc9801 (none);
-- it currently hooks up half size kanji ROMs, causing missing text in many games;
+- dumped kanji ROMs are half size, worked around with an extra ROM for now;
 
 TODO (pc9801uv2):
 - Not enough software for the specific 3.5" 2DD format;
@@ -37,18 +35,26 @@ TODO (pc9801rs):
 - Remove IDE hack to not make 512 to 256 sector byte translations
 \- probably need a working C-Bus IDE in place, or a SCSI option;
 
-TODO (pc9801us / pc9801fs):
+TODO (pc9801da):
+- requires internal SASI BIOS hooked up, but in turn that bank is cooked with current dump;
+
+TODO (pc9801us):
 - "Invalid Command Byte 13" for bitmap upd7220 at POST (?)
 - RAM check detects more RAM than what's really installed (and saves previous detection in MEMSW);
-- pc9801fs: Crashes with Japanese error for "HDD failure" when mounted with IDE BIOS
-\- wants specifically (the internal) SCSI?
+
+TODO (pc9801fs, on top of pc9801us notes):
+- no way to get past "run-time error R6003" with format /h in msdos62
+\- attempts to read a "VOL1" string from an unformatted HDD ...
 
 TODO (pc9801bx2):
-- "SYSTEM SHUTDOWN" at POST, SDIP related, soft reset to bypass;
-- Accesses $8f0-$8f2 PMC area, shared with 98NOTE machines;
-- A non-fatal "MEMORY ERROR" is always thrown no matter the RAM size afterwards, related?
+- Accesses $8f0-$8f2 PMC area, shared with 98NOTE machines and pc9821as;
+- A non-fatal "MEMORY ERROR" is always thrown no matter the RAM size afterwards, missing
+  stealth SRAM hookup.
+  NOTE: stealth SRAM must be introduced between pc9821ce ~ pc9801bx2 (former doesn't have it)
 - unemulated conventional or EMS RAM bank, definitely should have one given the odd minimum RAM
   size;
+- keyboard never brings setup mode;
+- Runs at 38.x Hz by default;
 
 TODO (pc9801ux):
 - "I/O Error" on any 3.5" floppy, specific to this romset (i.e. those works on pc9821).
@@ -272,6 +278,17 @@ void pc9801_state::pc9801_io(address_map &map)
  *
  ************************************/
 
+// TODO: fallback placeholder
+// KAC really determines who has the access rights wrt kanji windows
+// 0 = code access (software can access kanji only during vblank),
+// 1 = dot access (drawing HW cannot display Kanji, software can access it anytime)
+// Vanilla PC-9801 can't set this (always runs in code access), plus we have to deal with stealth
+// SRAM later on, cfr. pc9821.cpp
+uint8_t pc9801_state::kanji_bank_r()
+{
+	return !m_video_ff[KAC_REG];
+}
+
 // TODO: convert to device
 // TODO: having this non-linear makes the system to boot in BASIC for PC-9821. Perhaps it stores settings? How to change these?
 uint8_t pc9801vm_state::pc9801rs_knjram_r(offs_t offset)
@@ -295,7 +312,7 @@ uint8_t pc9801vm_state::pc9801rs_knjram_r(offs_t offset)
 	// rxtrain wants the LR setting for PCG area
 	if((m_font_addr & 0xff00) == 0x5600 || (m_font_addr & 0xff00) == 0x5700)
 	{
-		pcg_offset |= (!m_video_ff[KAC_REG] << 12);
+		pcg_offset |= (kanji_bank_r() << 12);
 		return kanji_r(pcg_offset | m_font_lr);
 	}
 
@@ -313,13 +330,7 @@ void pc9801vm_state::pc9801rs_knjram_w(offs_t offset, uint8_t data)
 
 	if((m_font_addr & 0xff00) == 0x5600 || (m_font_addr & 0xff00) == 0x5700)
 	{
-		// HACK: don't know yet how KAC works
-		// 0=code access, 1=dot access
-		// os2warp3 expects a kanjiram flag to RAM $596 -> PCG offset 000ac429,
-		// will otherwise moan for CPU not set High.
-		// This traces back by POST routines setting that location with 0x80, then it successively
-		// wipes out a good chunk of the area with KAC mode enabled ...
-		pcg_offset |= (!m_video_ff[KAC_REG] << 12);
+		pcg_offset |= (kanji_bank_r() << 12);
 		kanji_w(pcg_offset, data);
 	}
 }
@@ -344,6 +355,12 @@ void pc9801vm_state::cbus_43f_bank_w(offs_t offset, uint8_t data)
 		m_vram_bank = (data & 2) >> 1;
 	else
 	{
+		if ((data & 0xf0) == 0xa0)
+		{
+			logerror("C-Bus $43f 0xa0 cache flush\n");
+			return;
+		}
+
 		logerror("Unknown C-Bus $43f bank setting %02x\n",data);
 	}
 }
@@ -368,11 +385,6 @@ void pc9801vm_state::a20_ctrl_w(offs_t offset, uint8_t data)
 {
 	if(offset == 0x00)
 	{
-		uint8_t por;
-		/* reset POR bit */
-		// TODO: is there any other way that doesn't involve direct r/w of ppi address?
-		por = m_ppi_sys->read(2) & ~0x20;
-		m_ppi_sys->write(2, por);
 		m_maincpu->pulse_input_line(INPUT_LINE_RESET, attotime::zero);
 		m_gate_a20 = 0;
 	}
@@ -883,6 +895,35 @@ void pc9801us_state::pc9801us_io(address_map &map)
 //  map(0x8f1f, 0x8f1f).w(m_sdip, FUNC(pc98_sdip_device::bank_w));
 }
 
+void pc9801bx_state::itf_43d_bank_w(offs_t offset, uint8_t data)
+{
+	// assume overlay disabled on writes to $43d
+	m_bios_view.disable();
+	pc9801vm_state::itf_43d_bank_w(offset, data);
+}
+
+void pc9801bx_state::cbus_43f_bank_w(offs_t offset, uint8_t data)
+{
+	if ((data & 0xf8) == 0xe0)
+	{
+		logerror("C-Bus overlay set %02x\n", data);
+		m_bios_view.select(data & 0x7);
+		return;
+	}
+
+	// Exit setup mode disarms overlay with a 0xe8 write
+	// (or writes are >> 1 and undocumented mem is wrong?)
+	if ((data & 0xf8) == 0xe8)
+	{
+		logerror("C-Bus overlay disable (%02x)\n", data);
+		m_bios_view.disable();
+		return;
+	}
+
+	pc9801vm_state::cbus_43f_bank_w(offset, data);
+}
+
+
 void pc9801bx_state::pc9801bx2_map(address_map &map)
 {
 	pc9801vm_map(map);
@@ -898,6 +939,12 @@ void pc9801bx_state::pc9801bx2_map(address_map &map)
 //  map(0x000da000, 0x000dbfff).ram(); // ide ram (declared in RS)
 //  map(0x000e0000, 0x000e7fff).rw(FUNC(pc9821_state::pc9821_grcg_gvram0_r), FUNC(pc9821_state::pc9821_grcg_gvram0_w));
 	map(0x000e8000, 0x000fffff).m(m_ipl, FUNC(address_map_bank_device::amap16));
+
+	map(0x000f8000, 0x000fffff).view(m_bios_view);
+	// TODO: remaining settings
+	m_bios_view[4](0x000f8000, 0x000fffff).rom().region("biosrom", 0x10000);
+	// setup mode
+	m_bios_view[6](0x000f8000, 0x000fffff).rom().region("biosrom", 0x18000);
 
 	map(0x00100000, 0x00efffff).rw("simm", FUNC(pc9801_61_simm_device::read_ext), FUNC(pc9801_61_simm_device::write_ext));
 	map(0x00f00000, 0x00ffffff).view(m_hole_15M_view);
@@ -995,7 +1042,7 @@ void pc9801_state::upd7220_2_map(address_map &map)
 
 void pc9801vm_state::upd7220_grcg_2_map(address_map &map)
 {
-	map(0x00000, 0x3ffff).rw(FUNC(pc9801vm_state::upd7220_grcg_r), FUNC(pc9801vm_state::upd7220_grcg_w)).share("video_ram_2");
+	map(0x00000, 0x3ffff).rw(FUNC(pc9801vm_state::upd7220_grcg_gdc_r), FUNC(pc9801vm_state::upd7220_grcg_w)).share("video_ram_2");
 }
 
 ioport_value pc98_base_state::system_type_r()
@@ -1720,11 +1767,14 @@ uint32_t pc9801vm_state::a20_286(bool state)
 *
 ****************************************/
 
-void pc9801_state::pc9801_palette(palette_device &palette) const
+void pc9801_state::palette_init(palette_device &palette) const
 {
+	// set fixed BRG for text GDC palette
 	for(int i = 0; i < 8; i++)
-		palette.set_pen_color(i, pal1bit(i >> 1), pal1bit(i >> 2), pal1bit(i >> 0));
+		palette.set_pen_color(i, pal1bit(BIT(i, 1)), pal1bit(BIT(i, 2)), pal1bit(BIT(i, 0)));
 
+	// clear bitmap GDC palette(s) for debugging aid
+	// assume undefined content on real HW
 	for(int i = 8; i < palette.entries(); i++)
 		palette.set_pen_color(i, rgb_t::black());
 }
@@ -1840,8 +1890,7 @@ MACHINE_RESET_MEMBER(pc9801bx_state,pc9801bx2)
 {
 	MACHINE_RESET_CALL_MEMBER(pc9801rs);
 
-	// TODO: if returning default 0xfe / 0xfb then it never ever surpass the "SYSTEM SHUTDOWN" even with a soft reset
-	m_dma_access_ctrl = 0x00;
+	m_dma_access_ctrl = 0xfe;
 }
 
 void pc9801_state::vrtc_irq(int state)
@@ -1959,7 +2008,7 @@ void pc9801_state::pc9801_cbus(machine_config &config)
 	m_cbus_root->int_cb<6>().set("pic8259_slave", FUNC(pic8259_device::ir5_w));
 	m_cbus_root->int_cb<7>().set("pic8259_slave", FUNC(pic8259_device::ir2_w)); // INT41
 	m_cbus_root->drq_cb<0>().set(m_dmac, FUNC(am9517a_device::dreq0_w)).invert();
-//	m_cbus_root->drq_cb<2>().set(m_dmac, FUNC(am9517a_device::dreq2_w)).invert();
+//  m_cbus_root->drq_cb<2>().set(m_dmac, FUNC(am9517a_device::dreq2_w)).invert();
 	m_cbus_root->drq_cb<3>().set(m_dmac, FUNC(am9517a_device::dreq3_w)).invert();
 }
 
@@ -2103,7 +2152,7 @@ void pc9801_state::pc9801(machine_config &config)
 	m_maincpu->set_irq_acknowledge_callback("pic8259_master", FUNC(pic8259_device::inta_cb));
 
 	pc9801_cbus(config);
-	PC98_CBUS_SLOT(config, "cbus:0", 0, "cbus", pc98_cbus_devices, "pc9801_26");
+	PC98_CBUS_SLOT(config, "cbus:0", 0, "cbus", pc98_cbus_devices, "pc9801_03");
 	PC98_CBUS_SLOT(config, "cbus:1", 0, "cbus", pc98_cbus_devices, nullptr);
 	PC98_CBUS_SLOT(config, "cbus:2", 0, "cbus", pc98_cbus_devices, nullptr);
 	PC98_CBUS_SLOT(config, "cbus:3", 0, "cbus", pc98_cbus_devices, nullptr);
@@ -2124,7 +2173,7 @@ void pc9801_state::pc9801(machine_config &config)
 	UPD1990A(config, m_rtc);
 
 	BEEP(config, m_beeper, 2400).add_route(ALL_OUTPUTS, "mono", 0.15);
-	PALETTE(config, m_palette, FUNC(pc9801_state::pc9801_palette), 16);
+	PALETTE(config, m_palette, FUNC(pc9801_state::palette_init), 16);
 
 	// TODO: should be PC80S31, using 'K variant for the better BIOS instead
 	// (and no patch downstream).
@@ -2209,7 +2258,7 @@ void pc9801vm_state::pc9801vm(machine_config &config)
 	SPEAKER_SOUND(config, m_dac1bit).add_route(ALL_OUTPUTS, "mono", 0.40);
 
 	// analog mode optional on earlier VM, with PC-9801-24 gfx board
-	PALETTE(config, m_palette, FUNC(pc9801vm_state::pc9801_palette), 16 + 16);
+	PALETTE(config, m_palette, FUNC(pc9801vm_state::palette_init), 16 + 16);
 }
 
 // UV is essentially a VM with 3.5" 2DD drives
@@ -2316,6 +2365,33 @@ void pc9801vm_state::pc9801rs(machine_config &config)
 //  RAM(config, m_ram).set_default_size("2M").set_extra_options("640K,4M,8M,14M,15M");
 }
 
+void pc9801us_state::pc9801da(machine_config &config)
+{
+	pc9801rs(config);
+	const XTAL xtal = XTAL(20'000'000); // ~20 MHz
+	I386SX(config.replace(), m_maincpu, xtal); 	// i386DX really
+	m_maincpu->set_addrmap(AS_PROGRAM, &pc9801us_state::pc9801rs_map);
+	m_maincpu->set_addrmap(AS_IO, &pc9801us_state::pc9801us_io);
+	m_maincpu->set_irq_acknowledge_callback("pic8259_master", FUNC(pic8259_device::inta_cb));
+
+	// alt /U versions with 3.5"
+	config_floppy_525hd(config);
+
+	pit_clock_config(config, xtal / 4);
+
+	PC98_119_KBD(config.replace(), m_keyb, 0);
+	m_keyb->rxd_callback().set("sio_kbd", FUNC(i8251_device::write_rxd));
+
+	PC98_SDIP(config, "sdip");
+
+//	PC98_CBUS_SLOT(config, "cbus:mb1", 0, "cbus", pc98_cbus_devices, "sasi_pc98", true);
+
+	// RAM 640KB ~ 14.6MB
+	// 12MB extension (EMS?)
+	// m_ram->set_default_size("2M");
+	// m_ram->set_extra_options("640K,4M,8M,14M,15M");
+}
+
 void pc9801us_state::pc9801us(machine_config &config)
 {
 	pc9801rs(config);
@@ -2352,6 +2428,8 @@ void pc9801us_state::pc9801fs(machine_config &config)
 	config_floppy_525hd(config);
 
 	// optional SCSI HDD
+	PC98_CBUS_SLOT(config, "cbus:mb1", 0, "cbus", pc98_cbus_devices, "scsi1_pc98", true);
+	// TODO: SASI BIOS hookup
 
 	pit_clock_config(config, xtal / 4);
 
@@ -2380,6 +2458,9 @@ void pc9801bx_state::pc9801bx2(machine_config &config)
 	pit_clock_config(config, xtal / 4); // unknown, fixes timer error at POST, /4 ~ /7
 
 	PC98_SDIP(config, "sdip");
+
+	PC98_119_KBD(config.replace(), m_keyb, 0);
+	m_keyb->rxd_callback().set("sio_kbd", FUNC(i8251_device::write_rxd));
 
 	// RAM 1.8 MB (U2/M2) / 3.6 MB (U7) ~ 19.6 MB (from EMS?)
 	config.device_remove("simm");
@@ -2672,6 +2753,40 @@ ROM_START( pc9801dx )
 //  LOAD_IDE_ROM
 ROM_END
 
+ROM_START( pc9801da )
+	ROM_REGION16_LE( 0x40000, "biosrom", ROMREGION_ERASEFF )
+	// TODO: BAD_DUMP is more of a reminder here (requires 2nd dump to verify)
+	// This may really be an early revision with neither SASI nor SCSI.
+	// Or, the ROM(s) are really overlaid from the card options themselves (so still internal just
+	// not from the main mobo)
+	ROM_LOAD16_BYTE( "hrc02.bin",  0x000000, 0x020000, BAD_DUMP CRC(4dcd4f0e) SHA1(32a7dc9c7adbfc895182b1e3a3706c7e9741cb05) )
+	ROM_LOAD16_BYTE( "hrc01.bin",  0x000001, 0x020000, BAD_DUMP CRC(1ae6c6eb) SHA1(6caebd2e47fd9c2aee5a33059e6244afa5025d0f) )
+
+	ROM_REGION16_LE( 0x30000, "ipl", ROMREGION_ERASEFF )
+	// https://bauxite.sakura.ne.jp/wiki/mypad.cgi?p=PC-98x1%2Fmisc%2FPC-9801DA%A4%CEROM
+	// 0x0c000-0x0ffff sound ROM BIOS
+	// 0x10000-0x13fff ^ mirror
+	// 0x14000-0x16fff <empty>
+	// 0x17000-0x17fff SASI disk BIOS
+	// 0x18000-0x1ffff <empty>
+	// ... allegedly, 0x10000 ~ 0x1ffff seems rather a repeat of BASIC stuff with this dump.
+	ROM_COPY( "biosrom", 0x20000, 0x10000, 0x08000 )  //ITF ROM
+	ROM_COPY( "biosrom", 0x28000, 0x18000, 0x08000 )  //BIOS ROM
+	ROM_COPY( "biosrom", 0x30000, 0x20000, 0x08000 )
+	ROM_COPY( "biosrom", 0x38000, 0x28000, 0x08000 )
+
+	ROM_REGION( 0x80000, "chargen", 0 )
+	ROM_LOAD( "font_ux.rom",     0x000000, 0x046800, BAD_DUMP CRC(19a76eeb) SHA1(96a006e8515157a624599c2b53a581ae0dd560fd) )
+
+	LOAD_KANJI_ROMS
+	// NOTE: Crashes with Japanese error for "HDD failure" when mounted with IDE BIOS
+//	LOAD_IDE_ROM
+
+//	ROM_REGION16_LE( 0x8000, "cbus:mb1:sasi_pc98:bios", 0 )
+//	ROM_COPY( "biosrom", 0x17000, 0x00000, 0x01000 )
+ROM_END
+
+
 /*
 US - i386SX @ 16 MHz
 
@@ -2715,8 +2830,10 @@ ROM_START( pc9801fs )
 	ROM_REGION16_LE( 0x30000, "ipl", ROMREGION_ERASEFF )
 	// 0x0c000-0x0ffff sound ROM BIOS
 	// 0x10000-0x13fff ^ mirror
-	// 0x14000-0x16fff <unknown>
-	// 0x17000-0x17fff SCSI disk BIOS?
+	// 0x14000-0x14fff SCSI disk BIOS bank 0
+	// 0x15000-0x15fff <empty>
+	// 0x16000-0x16fff SCSI disk BIOS bank 1
+	// 0x17000-0x17fff SASI disk BIOS
 	// 0x18000-0x1ffff <empty>
 	ROM_COPY( "biosrom", 0x20000, 0x10000, 0x08000 )  //ITF ROM
 	ROM_COPY( "biosrom", 0x28000, 0x18000, 0x08000 )  //BIOS ROM
@@ -2727,10 +2844,13 @@ ROM_START( pc9801fs )
 	ROM_LOAD( "font_ux.rom",     0x000000, 0x046800, BAD_DUMP CRC(19a76eeb) SHA1(96a006e8515157a624599c2b53a581ae0dd560fd) )
 
 	LOAD_KANJI_ROMS
+	// NOTE: Crashes with Japanese error for "HDD failure" when mounted with IDE BIOS
 //  LOAD_IDE_ROM
 
-//  ROM_REGION( 0x4000, "scsi", ROMREGION_ERASEVAL(0xcb) )
-//  ROM_COPY( "biosrom", 0x16000, 0x00000, 0x02000 )
+	// NOTE: SCSI BIOS is always selected as "external" (0xfd) in PkgId regardless of DSW2:6
+	ROM_REGION16_LE( 0x8000, "cbus:mb1:scsi1_pc98:bios", 0 )
+	ROM_COPY( "biosrom", 0x14000, 0x00000, 0x01000 )
+	ROM_COPY( "biosrom", 0x16000, 0x01000, 0x01000 )
 ROM_END
 
 /*
@@ -2806,17 +2926,22 @@ Floppy 5.25" x 2, otherwise same as U2
 
 ROM_START( pc9801bx2 )
 	ROM_REGION16_LE( 0x40000, "biosrom", ROMREGION_ERASEFF )
-	// baddump: getitf98 format
-	ROM_LOAD( "pc98bank0.bin",  0x00000, 0x08000, BAD_DUMP CRC(bfd100cc) SHA1(cf8e6a5679cca7761481abef0ba4b35ead39efdb) )
-	ROM_LOAD( "pc98bank1.bin",  0x08000, 0x08000, BAD_DUMP CRC(d0562af8) SHA1(2c4fd27eb598f4b8a00f3e86941ba27007d58e47) )
-	ROM_LOAD( "pc98bank2.bin",  0x10000, 0x08000, BAD_DUMP CRC(12818a14) SHA1(9c31e8ac85d78fa779d6bbc2095557065294ec09) )
-	ROM_LOAD( "pc98bank3.bin",  0x18000, 0x08000, BAD_DUMP CRC(d0bda44e) SHA1(c1022a3b2be4d2a1e43914df9e4605254e5f99d5) )
-	ROM_LOAD( "pc98bank4.bin",  0x20000, 0x08000, BAD_DUMP CRC(be8092f4) SHA1(12c8a166b8c6ebbef85568b67e1f098562883365) )
-	ROM_LOAD( "pc98bank5.bin",  0x28000, 0x08000, BAD_DUMP CRC(4e32081e) SHA1(e23571273b7cad01aa116cb7414c5115a1093f85) )
-	ROM_LOAD( "pc98bank6.bin",  0x30000, 0x08000, BAD_DUMP CRC(f878c160) SHA1(cad47f09075ffe4f7b51bb937c9f716c709d4596) )
-	ROM_LOAD( "pc98bank7.bin",  0x38000, 0x08000, BAD_DUMP CRC(1bd6537b) SHA1(ff9ee1c976a12b87851635ce8991ac4ad607675b) )
+//  ROM_LOAD( "pc98bank0.bin",  0x00000, 0x08000, BAD_DUMP CRC(bfd100cc) SHA1(cf8e6a5679cca7761481abef0ba4b35ead39efdb) )
+//  ROM_LOAD( "pc98bank1.bin",  0x08000, 0x08000, BAD_DUMP CRC(d0562af8) SHA1(2c4fd27eb598f4b8a00f3e86941ba27007d58e47) )
+//  ROM_LOAD( "pc98bank2.bin",  0x10000, 0x08000, BAD_DUMP CRC(12818a14) SHA1(9c31e8ac85d78fa779d6bbc2095557065294ec09) )
+//  ROM_LOAD( "pc98bank3.bin",  0x18000, 0x08000, BAD_DUMP CRC(d0bda44e) SHA1(c1022a3b2be4d2a1e43914df9e4605254e5f99d5) )
+//  ROM_LOAD( "pc98bank4.bin",  0x20000, 0x08000, BAD_DUMP CRC(be8092f4) SHA1(12c8a166b8c6ebbef85568b67e1f098562883365) )
+//  ROM_LOAD( "pc98bank5.bin",  0x28000, 0x08000, BAD_DUMP CRC(4e32081e) SHA1(e23571273b7cad01aa116cb7414c5115a1093f85) )
+//  ROM_LOAD( "pc98bank6.bin",  0x30000, 0x08000, BAD_DUMP CRC(f878c160) SHA1(cad47f09075ffe4f7b51bb937c9f716c709d4596) )
+//  ROM_LOAD( "pc98bank7.bin",  0x38000, 0x08000, BAD_DUMP CRC(1bd6537b) SHA1(ff9ee1c976a12b87851635ce8991ac4ad607675b) )
+	// TODO: ROM label, verify with actual chip level dump
+	ROM_LOAD( "getitf98_bx2.bin", 0x00000, 0x40000, CRC(e8832068) SHA1(f78958eeef283debb7eafb31b418cf8f1cbfe72e) )
 
 	ROM_REGION16_LE( 0x30000, "ipl", ROMREGION_ERASEFF )
+	// 0x00000: KBCRT X47 891105
+	// 0x0c000: sound BIOS
+	// 0x17000: SCSI BIOS?
+	// 0x18000: IDE BIOS
 	// 0x1a000: setup mode
 	ROM_COPY( "biosrom", 0x20000, 0x10000, 0x8000 ) // ITF ROM
 	ROM_COPY( "biosrom", 0x28000, 0x18000, 0x8000 ) // BIOS ROM
@@ -2967,13 +3092,13 @@ void pc9801vm_state::init_pc9801vm_kanji()
 // We keep track of anything undumped of note that belongs to the "PC-98" family tree here, and try to give a
 // sub-tree code in state machine if not obvious from the naming suffix.
 // This is also repeated in SW list reports, i.e. you have to use an "On RS class xxx" format to indicate a bug report
-// specifically happening for PC9801RS. This will be hopefully put into stone with driver splits at some point in future.
+// specifically happening for PC-9801RS. This will be hopefully put into stone with driver splits at some point in future.
 
 // "vanilla" class (i86, E/F/M)
-COMP( 1982, pc9801,     0,        0, pc9801,    pc9801,   pc9801_state, empty_init,   "NEC",   "PC-9801",   MACHINE_NOT_WORKING ) // genuine dump
+COMP( 1982, pc9801,     0,        0, pc9801,    pc9801,   pc9801_state, empty_init,   "NEC",   "PC-9801",   0 ) // genuine dump
 //COMP(1983, pc9801e same with 8MHz CPU bump
-COMP( 1983, pc9801f,    pc9801,   0, pc9801f,   pc9801,   pc9801_state, empty_init,   "NEC",   "PC-9801F",  MACHINE_NOT_WORKING ) // genuine dump
-COMP( 1984, pc9801m2,   pc9801,   0, pc9801m,   pc9801,   pc9801_state, empty_init,   "NEC",   "PC-9801M2", MACHINE_NOT_WORKING )
+COMP( 1983, pc9801f,    pc9801,   0, pc9801f,   pc9801,   pc9801_state, empty_init,   "NEC",   "PC-9801F",  0 ) // genuine dump
+COMP( 1984, pc9801m2,   pc9801,   0, pc9801m,   pc9801,   pc9801_state, empty_init,   "NEC",   "PC-9801M2", MACHINE_NOT_WORKING ) // off about how it behaves
 //COMP(1985, pc9801m3 same with slotted SASI + 20MB
 
 // VM class (V30)
@@ -3007,15 +3132,14 @@ COMP( 1989, pc9801rs,   0,        0, pc9801rs,  pc9801vx, pc9801vm_state, init_p
 COMP( 1990, pc9801dx,   0,        0, pc9801dx,  pc9801vx, pc9801vm_state, init_pc9801_kanji,   "NEC",   "PC-9801DX",                     MACHINE_NOT_WORKING )
 
 // DA class (i386DX + SDIP and EMS)
-//COMP( 1991, pc9801da
-// ROM mapping at https://bauxite.sakura.ne.jp/wiki/mypad.cgi?p=PC-98x1%2Fmisc%2FPC-9801DA%A4%CEROM
+COMP( 1991, pc9801da,   0,        0, pc9801da,  pc9801vx, pc9801us_state, init_pc9801_kanji,   "NEC",   "PC-9801DA",                     MACHINE_NOT_WORKING )
 
 // UF class (V30HL, Tower form factor)
 //COMP( 1991, pc9801uf
 //COMP( 1991, pc9801ur
 
 // FS class (i386SX + ?)
-COMP( 1992, pc9801fs,   0,        0, pc9801fs,  pc9801vx, pc9801us_state, init_pc9801_kanji,   "NEC",   "PC-9801FS",                     MACHINE_NOT_WORKING )
+COMP( 1992, pc9801fs,  0,        0, pc9801fs,  pc9801vx, pc9801us_state, init_pc9801_kanji,   "NEC",   "PC-9801FS",                     MACHINE_NOT_WORKING )
 
 // US class (i386SX + SDIP, optional high-reso according to BIOS? Derivatives of UX)
 COMP( 1992, pc9801us,   0,        0, pc9801us,  pc9801vx, pc9801us_state, init_pc9801_kanji,   "NEC",   "PC-9801US",                     MACHINE_NOT_WORKING )
@@ -3027,7 +3151,7 @@ COMP( 1992, pc9801us,   0,        0, pc9801us,  pc9801vx, pc9801us_state, init_p
 //COMP( 1993, pc9801bx
 COMP( 1993, pc9801bx2,  0,        0, pc9801bx2, pc9801vx, pc9801bx_state, init_pc9801_kanji,   "NEC",   "PC-9801BX2/U2 (98 FELLOW)",                 MACHINE_NOT_WORKING )
 //COMP( 1993, pc9801bx3
-//COMP( 1995, pc9801bx4
+// PC-9801BX4 in pc9821.cpp (rebranded xe10)
 
 // BS class (i486sx, "98 FELLOW")
 //COMP( 1993, pc9801bs2

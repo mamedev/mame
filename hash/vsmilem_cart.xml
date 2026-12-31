@@ -43,7 +43,7 @@ Language:
 |   XX   | 80-084020(US)     | Dora the Explorer: Dora's Fix It Adventure (rev. 3?)                                      |
 |   **   | 80-084021(US)     | Dora the Explorer: Dora's Fix It Adventure (pocket version, same ROM as 80-084020(US))    |
 |   XX   | 80-084022(NL)     | Dora: Dora's Reparatie Avontuur                                                           |
-|        | 80-084023(UK)     | Dora the Explorer: Dora's Fix It Adventure                                                |
+|   XX   | 80-084023(UK)     | Dora the Explorer: Dora's Fix It Adventure (ROM identical to doram3 / vsmile84020-3.bin)  |
 |   XX   | 80-084024(GE)     | Dora: Doras Reparatur-Abenteuer                                                           |
 |   XX   | 80-084024(GE)     | Dora: Doras Reparatur-Abenteuer (rev. 2)                                                  |
 |   XX   | 80-084025(FR)     | Dora L'Exploratrice : Les Adventures De Dora Apprentie Mécano                             |
@@ -57,7 +57,7 @@ Language:
 |   XX   | 80-084047(SP)     | ¡¡Scooby-Doo!! - Misterio en el Parque                                                    |
 +========+===================+===========================================================================================+
 |   XX   | 80-084060(US)     | Thomas and Friends - Engines Working Together                                             |
-|        | 80-084063(UK)     | Thomas and Friends - Engines Working Together                                             |
+|   XX   | 80-084063(UK)     | Thomas and Friends - Engines Working Together                                             |
 |   XX   | 80-084064(GE)     | Thomas - Freunde halten zusammen                                                          |
 +========+===================+===========================================================================================+
 |   XX   | 80-084080(US)     | Wall-E                                                                                    |
@@ -89,7 +89,7 @@ Language:
 +========+===================+===========================================================================================+
 |   XX   | 80-084180(US)     | Mickey Mouse Clubhouse                                                                    |
 |        | 80-084182(NL)     | Mickey Mouse Clubhouse                                                                    |
-|        | 80-084183(UK)     | Mickey Mouse Clubhouse                                                                    |
+|   XX   | 80-084183(UK)     | Mickey Mouse Clubhouse (ROM identical to mickeychma)                                      |
 |   XX   | 80-084184(GE)     | Micky Maus Wunderhaus                                                                     |
 |        | 80-084185(FR)     | La Maison de Mickey (ever released?)                                                      |
 |   XX   | 80-084185-005(FR) | La Maison de Mickey                                                                       |
@@ -221,7 +221,7 @@ Language:
 |        | 80-084587(SP)     | Cars 2                                                                                    |
 +========+===================+===========================================================================================+
 |        | 80-084600(US)     | <Unknown> (Should be Orange colored Cinderella - Cinderella's Magic Wishes)               |
-|        | 80-084603(UK)     | Cinderella - Cinderella's Magic Wishes                                                    |
+|   XX   | 80-084603(UK)     | Cinderella - Cinderella's Magic Wishes                                                    |
 |   XX   | 80-084604(GE)     | Cinderella - Lernen im Maerchenland                                                       |
 |   XX   | 80-084604(GE)     | Cinderella - Lernen im Maerchenland (rev. 2?)                                             |
 |   XX   | 80-084605(FR)     | Cendrillon - Le rêve enchanté de Cendrillon                                               |
@@ -487,7 +487,19 @@ Language:
 		</part>
 	</software>
 
-	<software name="cinderlamge2">
+	<software name="cinder">
+		<description>Disney Princess Cinderella - Cinderella's Magic Wishes (UK)</description>
+		<year>2010</year>
+		<publisher>VTech</publisher>
+		<info name="serial" value="80-084603(UK)" />
+		<part name="cart" interface="vsmile_cart">
+			<dataarea name="rom" size="8388608">
+				<rom name="80-084603 - Cinderella - Cinderella's Magic Wishes (UK).bin" size="8388608" crc="4fa454a6" sha1="123910041f662e80277843e270d9e40cf13a3ff0" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="cinderge2" cloneof="cinder">
 		<description>Disneys Princess Cinderella - Lernen im Märchenland (Germany, rev. 2?)</description>
 		<year>2010</year>
 		<publisher>VTech</publisher>
@@ -499,7 +511,7 @@ Language:
 		</part>
 	</software>
 
-	<software name="cinderlamge" cloneof="cinderlamge2">
+	<software name="cinderge" cloneof="cinder">
 		<description>Disneys Princess Cinderella - Lernen im Märchenland (Germany)</description>
 		<year>2010</year>
 		<publisher>VTech</publisher>
@@ -514,7 +526,7 @@ Language:
 		</part>
 	</software>
 
-	<software name="cinderlamfr" cloneof="cinderlamge2">
+	<software name="cinderfr" cloneof="cinder">
 		<description>Walt Disney Cendrillon - Le rêve enchanté de Cendrillon (France)</description>
 		<year>2010</year>
 		<publisher>VTech</publisher>
@@ -526,8 +538,9 @@ Language:
 		</part>
 	</software>
 
+	<!-- 80-084023 - Dora's Fix-It Adventure (UK) is identical -->
 	<software name="doram3">
-		<description>Nickelodeon Dora the Explorer - Dora's Fix It Adventure (USA, rev. 3?)</description>
+		<description>Nickelodeon Dora the Explorer - Dora's Fix It Adventure (USA/UK, rev. 3?)</description>
 		<year>2008</year>
 		<publisher>VTech</publisher>
 		<info name="serial" value="80-084020(US)" /> <!-- Same ROM as 084021(US) -->
@@ -778,8 +791,9 @@ Language:
 		</part>
 	</software>
 
+	<!-- 80-084183 - Mickey Mouse - Clubhouse (UK) is identical -->
 	<software name="mickeychma" cloneof="mickeychm">
-		<description>Disney Mickey Mouse Clubhouse (alt, USA)</description>
+		<description>Disney Mickey Mouse Clubhouse (USA/UK)</description>
 		<year>2008</year>
 		<publisher>VTech</publisher>
 		<info name="serial" value="80-084180(US)" />
@@ -1346,6 +1360,18 @@ Language:
 		<part name="cart" interface="vsmile_cart">
 			<dataarea name="rom" size="8388608">
 				<rom name="Thomas and Friends - Engines Working Together 80-084060(US) (Motion).bin" size="8388608" crc="37ac541b" sha1="5f75fc5e006986b086fb58b522ffb3db0f5822eb" />
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="thomasmuk" cloneof="thomasm">
+		<description>Thomas &amp; Friends - Engines Working Together (UK)</description>
+		<year>2009</year>
+		<publisher>VTech</publisher>
+		<info name="serial" value="80-084063(UK)" />
+		<part name="cart" interface="vsmile_cart">
+			<dataarea name="rom" size="8388608">
+				<rom name="80-084063 - Thomas and Friends - Engines Working Together (UK).bin" size="8388608" crc="7dd4371a" sha1="cb26176f71d0f4ca05f1837cadab3fdf01fe4753" />
 			</dataarea>
 		</part>
 	</software>

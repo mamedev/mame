@@ -326,6 +326,9 @@ def LoadLst(filename):
     ins = None
     for n, line in enumerate(io.open(filename, "r")):
         line = line.rstrip()
+        if line.startswith("#"):
+            # comments (license header)
+            continue
         if not line and ins:
             # new lines separate intructions
             ins.Finalize()

@@ -46,7 +46,25 @@ static constexpr uint64_t DOUBLE_ZERO = 0;
 
 static constexpr uint32_t CODEPAGE_SIZE = 0x1'0000'0000ULL / 4096 / 8;
 
-static constexpr uint32_t SPR60X_HID0_ICFI			= 0x0000'0800;
+// MMU page geometry used for compiled code tracking
+static constexpr uint32_t MMU_PAGE_SHIFT = 12;
+static constexpr offs_t MMU_PAGE_BYTES = offs_t(1) << MMU_PAGE_SHIFT;
+static constexpr offs_t MMU_PAGE_OFFSET_MASK = MMU_PAGE_BYTES - 1;
+
+static constexpr uint32_t SPR60X_HID0_ICE           = 0x0000'8000;
+static constexpr uint32_t SPR60X_HID0_DCE           = 0x0000'4000;
+static constexpr uint32_t SPR60X_HID0_ICFI          = 0x0000'0800;
+static constexpr uint32_t SPR60X_HID0_DCFI          = 0x0000'0400;
+
+// 740/750/755/7400/7410 thermal assist unit: THRM1/THRM2 and THRM3 bits
+static constexpr uint32_t SPR7XX_THRM_TIN           = 0x8000'0000;  // threshold exceeded (read-only)
+static constexpr uint32_t SPR7XX_THRM_TIV           = 0x4000'0000;  // comparison valid (read-only)
+static constexpr uint32_t SPR7XX_THRM_THRESHOLD     = 0x3f80'0000;
+static constexpr uint32_t SPR7XX_THRM_TID           = 0x0000'0004;
+static constexpr uint32_t SPR7XX_THRM_TIE           = 0x0000'0002;
+static constexpr uint32_t SPR7XX_THRM_V             = 0x0000'0001;
+static constexpr uint32_t SPR7XX_THRM3_SITV         = 0x0000'3ffe;
+static constexpr uint32_t SPR7XX_THRM3_E            = 0x0000'0001;
 
 /***************************************************************************
     PRIVATE GLOBAL VARIABLES
@@ -222,6 +240,7 @@ DEFINE_DEVICE_TYPE(PPC403GCX, ppc403gcx_device, "ppc403gcx",  "IBM PowerPC 403GC
 DEFINE_DEVICE_TYPE(PPC405GP,  ppc405gp_device,  "ppc405gp",   "IBM PowerPC 405GP")
 DEFINE_DEVICE_TYPE(PPC740,    ppc740_device,    "ppc740",     "IBM PowerPC 740")
 DEFINE_DEVICE_TYPE(PPC750,    ppc750_device,    "ppc750",     "IBM PowerPC 750")
+DEFINE_DEVICE_TYPE(PPCGEKKO,  ppcgekko_device,  "ppcgekko",   "IBM PowerPC Gekko")
 
 
 ppc_device::ppc_device(
@@ -235,6 +254,7 @@ ppc_device::ppc_device(
 	, m_program_config("program", ENDIANNESS_BIG, data_bits, address_bits, 0, internal_map)
 	, c_bus_frequency(0)
 	, c_serial_clock(0)
+	, c_rtc_clock(7'812'500)
 	, m_core(nullptr)
 	, m_bus_freq_multiplier(1)
 	, m_flavor(flavor)
@@ -244,14 +264,15 @@ ppc_device::ppc_device(
 	, m_dcr_read_func(*this)
 	, m_dcr_write_func(*this)
 	, m_dcstore_cb(*this)
+	, m_wpar_cb(*this)
 	, m_ext_dma_read_cb(*this)
 	, m_ext_dma_write_cb(*this)
-	, m_cache(CACHE_SIZE + sizeof(internal_ppc_state))
-	, m_drcuml(nullptr)
+	, m_drcuml(*this, CACHE_SIZE + sizeof(internal_ppc_state))
 	, m_drcfe(nullptr)
 	, m_drcoptions(0)
+	, m_track_physical_code(false)
 	, m_reservation_mask(~uint32_t(reservation_size - 1))
-	, m_dasm(powerpc_disassembler())
+	, m_dasm((cap & PPCCAP_PAIRED_SINGLES) ? powerpc_disassembler::I_GEKKO : powerpc_disassembler::I_POWERPC)
 {
 	assert(std::has_single_bit(reservation_size));
 
@@ -269,27 +290,27 @@ ppc_device::~ppc_device()
 }
 
 ppc603_device::ppc603_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: ppc_device(mconfig, PPC603, tag, owner, clock, 32, 64, PPC_MODEL_603, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_603_MMU, 4, address_map_constructor(), 32)
+	: ppc_device(mconfig, PPC603, tag, owner, clock, 32, 64, PPC_MODEL_603, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_603_MMU | PPCCAP_FRES_FULL, 4, address_map_constructor(), 32)
 {
 }
 
 ppc603e_device::ppc603e_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: ppc_device(mconfig, PPC603E, tag, owner, clock, 32, 64, PPC_MODEL_603E, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_603_MMU, 4, address_map_constructor(), 32)
+	: ppc_device(mconfig, PPC603E, tag, owner, clock, 32, 64, PPC_MODEL_603E, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_603_MMU | PPCCAP_FRES_FULL, 4, address_map_constructor(), 32)
 {
 }
 
 ppc603r_device::ppc603r_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: ppc_device(mconfig, PPC603R, tag, owner, clock, 32, 64, PPC_MODEL_603R, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_603_MMU, 4, address_map_constructor(), 32)
+	: ppc_device(mconfig, PPC603R, tag, owner, clock, 32, 64, PPC_MODEL_603R, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_603_MMU | PPCCAP_FRES_FULL, 4, address_map_constructor(), 32)
 {
 }
 
 ppc602_device::ppc602_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: ppc_device(mconfig, PPC602, tag, owner, clock, 32, 64, PPC_MODEL_602, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_603_MMU, 4, address_map_constructor(), 32)
+	: ppc_device(mconfig, PPC602, tag, owner, clock, 32, 64, PPC_MODEL_602, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_603_MMU | PPCCAP_FRES_FULL, 4, address_map_constructor(), 32)
 {
 }
 
 mpc8240_device::mpc8240_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: ppc_device(mconfig, MPC8240, tag, owner, clock, 32, 64, PPC_MODEL_MPC8240, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_603_MMU, 4/* unknown */, address_map_constructor(), 32)
+	: ppc_device(mconfig, MPC8240, tag, owner, clock, 32, 64, PPC_MODEL_MPC8240, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_603_MMU | PPCCAP_FRES_FULL, 4/* unknown */, address_map_constructor(), 32)
 {
 }
 
@@ -305,7 +326,7 @@ std::unique_ptr<util::disasm_interface> ppc601_device::create_disassembler()
 }
 
 ppc604_device::ppc604_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: ppc_device(mconfig, PPC604, tag, owner, clock, 32, 64, PPC_MODEL_604, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_604_MMU, 4, address_map_constructor(), 32)
+	: ppc_device(mconfig, PPC604, tag, owner, clock, 32, 64, PPC_MODEL_604, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_604_MMU | PPCCAP_FRES_FULL, 4, address_map_constructor(), 32)
 {
 }
 
@@ -316,6 +337,11 @@ ppc740_device::ppc740_device(const machine_config &mconfig, const char *tag, dev
 
 ppc750_device::ppc750_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: ppc_device(mconfig, PPC750, tag, owner, clock, 32, 64, PPC_MODEL_750, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_604_MMU | PPCCAP_750_TLB, 4, address_map_constructor(), 32)
+{
+}
+
+ppcgekko_device::ppcgekko_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: ppc_device(mconfig, PPCGEKKO, tag, owner, clock, 32, 64, PPC_MODEL_GEKKO, PPCCAP_OEA | PPCCAP_VEA | PPCCAP_FPU | PPCCAP_MISALIGNED | PPCCAP_604_MMU | PPCCAP_750_TLB | PPCCAP_PAIRED_SINGLES, 4, address_map_constructor(), 32)
 {
 }
 
@@ -340,7 +366,7 @@ ppc403gcx_device::ppc403gcx_device(const machine_config &mconfig, const char *ta
 }
 
 ppc405gp_device::ppc405gp_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: ppc4xx_device(mconfig, PPC405GP, tag, owner, clock, PPC_MODEL_405GP, PPCCAP_4XX | PPCCAP_VEA, 1, 32)
+	: ppc4xx_device(mconfig, PPC405GP, tag, owner, clock, PPC_MODEL_405GP, PPCCAP_4XX | PPCCAP_VEA | PPCCAP_MISALIGNED, 1, 32)
 {
 }
 
@@ -453,6 +479,18 @@ inline void ppc_device::set_timebase(uint64_t newtb)
 
 
 /*-------------------------------------------------
+    get_rtc - return the 601 RTC
+-------------------------------------------------*/
+
+inline uint64_t ppc_device::get_rtc()
+{
+	const uint64_t elapsed = total_cycles() - m_rtc_zero_cycles;
+	const uint64_t rate = uint64_t(c_rtc_clock) * 128;
+	return (elapsed / clock()) * rate + (elapsed % clock()) * rate / clock();
+}
+
+
+/*-------------------------------------------------
     get_decremeter - return the current
     decrementer value
 -------------------------------------------------*/
@@ -503,8 +541,9 @@ void ppc_device::set_decrementer(uint32_t newdec)
 
 /*-------------------------------------------------
     The 601's decrementer, like the 601-specific
-    RTC mechanism, counts nanoseconds, not bus
-    clocks.  This implementation allows pmac6100
+    RTC mechanism, counts 128 per RTC input clock
+    (nanoseconds at the nominal 7.8125 MHz), not
+    bus clocks.  This implementation allows pmac6100
     to Gestalt itself properly (the boot ROM counts
     decrementer ticks vs. instruction execution).
 -------------------------------------------------*/
@@ -512,12 +551,14 @@ void ppc_device::set_decrementer(uint32_t newdec)
 uint32_t ppc601_device::get_decrementer()
 {
 	const int64_t cycles_until_zero = (int64_t)m_dec_zero_cycles - (int64_t)total_cycles();
-	return (uint32_t)(cycles_until_zero * 1'000'000'000LL / clock());
+	const int64_t rate = int64_t(c_rtc_clock) * 128;
+	return (uint32_t)(cycles_until_zero * rate / clock());
 }
 
 void ppc601_device::set_decrementer(uint32_t newdec)
 {
-	m_dec_zero_cycles = total_cycles() + (uint64_t)newdec * clock() / 1'000'000'000;
+	const uint64_t rate = uint64_t(c_rtc_clock) * 128;
+	m_dec_zero_cycles = total_cycles() + (uint64_t)newdec * clock() / rate;
 	m_decrementer_int_timer->adjust(cycles_to_attotime(m_dec_zero_cycles - total_cycles()));
 }
 
@@ -527,7 +568,7 @@ TIMER_CALLBACK_MEMBER(ppc601_device::decrementer_int_callback)
 	m_core->irq_pending |= 0x02;
 
 	// advance by another full tick
-	m_dec_zero_cycles += ((uint64_t)1 << 32) * clock() / 1'000'000'000;
+	m_dec_zero_cycles += ((uint64_t)1 << 32) * clock() / (uint64_t(c_rtc_clock) * 128);
 	m_decrementer_int_timer->adjust(cycles_to_attotime(m_dec_zero_cycles - total_cycles()));
 }
 
@@ -558,17 +599,23 @@ static inline int is_snan_double(double x)
 
 void ppc_device::device_start()
 {
+	/* initialize the UML generator */
+	uint32_t flags = 0;
+	m_drcuml.initialize(flags, 8, 32, 2, COMPILE_FORWARDS_BYTES);
+
 	// allocate the core from the near cache
-	m_cache.allocate_cache(mconfig().options().drc_rwx());
-	m_core = m_cache.alloc_near<internal_ppc_state>();
+	m_core = m_drcuml.cache_alloc_near<internal_ppc_state>();
 	memset(m_core, 0, sizeof(internal_ppc_state));
+	m_core->fp1 = 1.0;
 
 	// init bitmap of which logical pages have compiled code
 	m_codepage_bits.assign(CODEPAGE_SIZE, 0);    // 0x1'0000'0000 / 4096 = 0x10'0000
+	m_physpage_bits.assign(CODEPAGE_SIZE, 0);
 
 	m_entry = nullptr;
 	m_nocode = nullptr;
 	m_out_of_cycles = nullptr;
+	m_bus_retry = nullptr;
 	m_tlb_mismatch = nullptr;
 	m_swap_tgpr = nullptr;
 	for (auto &lsw : m_lsw)
@@ -589,6 +636,11 @@ void ppc_device::device_start()
 	std::fill(std::begin(m_write32align), std::end(m_write32align), nullptr);
 	std::fill(std::begin(m_write32mask), std::end(m_write32mask), nullptr);
 	std::fill(std::begin(m_write32reserve), std::end(m_write32reserve), nullptr);
+	for (auto &mode : m_psq)
+	{
+		for (auto &direction : mode)
+			std::fill(std::begin(direction), std::end(direction), nullptr);
+	}
 	std::fill(std::begin(m_read64), std::end(m_read64), nullptr);
 	std::fill(std::begin(m_read64mask), std::end(m_read64mask), nullptr);
 	std::fill(std::begin(m_write64), std::end(m_write64), nullptr);
@@ -596,6 +648,7 @@ void ppc_device::device_start()
 	std::fill(std::begin(m_exception), std::end(m_exception), nullptr);
 	std::fill(std::begin(m_exception_norecover), std::end(m_exception_norecover), nullptr);
 	m_fpscr_finish = nullptr;
+	m_fp_add = m_fp_sub = m_fp_mul = m_fp_madd = nullptr;
 	m_code_write_reset = nullptr;
 
 	/* initialize the implementation state tables */
@@ -777,8 +830,13 @@ void ppc_device::device_start()
 
 	/* register for save states */
 	save_item(NAME(m_core->pc));
+	save_item(NAME(m_checkstop));
 	save_item(NAME(m_core->r));
 	save_item(NAME(m_core->f));
+	if (m_cap & PPCCAP_PAIRED_SINGLES)
+	{
+		save_item(NAME(m_core->ps1));
+	}
 	save_item(NAME(m_core->cr));
 	save_item(NAME(m_core->xerso));
 	save_item(NAME(m_core->fpscr));
@@ -801,11 +859,13 @@ void ppc_device::device_start()
 	{
 		save_item(NAME(m_core->mmu603_cmp));
 		save_item(NAME(m_core->mmu603_hash));
+		save_item(NAME(m_core->mmu603_key));
 		save_item(NAME(m_core->mmu603_r));
 	}
 	save_item(NAME(m_core->irq_pending));
 	save_item(NAME(m_tb_zero_cycles));
 	save_item(NAME(m_dec_zero_cycles));
+	save_item(NAME(m_rtc_zero_cycles));
 
 	save_item(NAME(m_core->reserve));
 	save_item(NAME(m_core->reserve_address));
@@ -844,14 +904,26 @@ void ppc_device::device_start()
 	state_add(PPC_DEC,   "DEC", m_debugger_temp).callimport().callexport().formatstr("%08X");
 
 	for (int regnum = 0; regnum < 16; regnum++)
-		state_add(PPC_SR0 + regnum, string_format("SR%d", regnum).c_str(), m_core->sr[regnum]).formatstr("%08X");
+		state_add(PPC_SR0 + regnum, string_format("SR%d", regnum), m_core->sr[regnum]).formatstr("%08X");
 
 	for (int regnum = 0; regnum < 32; regnum++)
-		state_add(PPC_R0 + regnum, string_format("R%d", regnum).c_str(), m_core->r[regnum]).formatstr("%08X");
+		state_add(PPC_R0 + regnum, string_format("R%d", regnum), m_core->r[regnum]).formatstr("%08X");
 
 	for (int regnum = 0; regnum < 32; regnum++)
-		state_add(PPC_F0 + regnum, string_format("F%d", regnum).c_str(), m_core->f[regnum]).formatstr("%12s");
+		state_add(PPC_F0 + regnum, string_format("F%d", regnum), m_core->f[regnum]).formatstr("%12s");
 	state_add(PPC_FPSCR, "FPSCR", m_core->fpscr).formatstr("%08X");
+
+	if (m_cap & PPCCAP_PAIRED_SINGLES)
+	{
+		for (int regnum = 0; regnum < 32; regnum++)
+			state_add(PPC_PS1_0 + regnum, string_format("PS1_%d", regnum), m_core->ps1[regnum]).formatstr("%12s");
+		for (int regnum = 0; regnum < 8; regnum++)
+			state_add(PPC_GQR0 + regnum, string_format("GQR%d", regnum), m_core->spr[SPRGEKKO_GQR0 + regnum]).formatstr("%08X");
+		state_add(PPC_HID2, "HID2", m_core->spr[SPRGEKKO_HID2]).formatstr("%08X");
+		state_add(PPC_WPAR, "WPAR", m_core->spr[SPRGEKKO_WPAR]).formatstr("%08X").readonly();
+		state_add(PPC_DMAU, "DMAU", m_core->spr[SPRGEKKO_DMAU]).formatstr("%08X");
+		state_add(PPC_DMAL, "DMAL", m_core->spr[SPRGEKKO_DMAL]).formatstr("%08X").readonly();
+	}
 
 	state_add(STATE_GENPC, "GENPC", m_core->pc).noshow();
 	state_add(STATE_GENPCBASE, "CURPC", m_core->pc).noshow();
@@ -859,54 +931,51 @@ void ppc_device::device_start()
 
 	set_icountptr(m_core->icount);
 
-	uint32_t flags = 0;
-	/* initialize the UML generator */
-	m_drcuml = std::make_unique<drcuml_state>(*this, m_cache, flags, 8, 32, 2, COMPILE_FORWARDS_BYTES);
-
 	/* add symbols for our stuff */
-	m_drcuml->symbol_add(&m_core->pc, sizeof(m_core->pc), "pc");
-	m_drcuml->symbol_add(&m_core->icount, sizeof(m_core->icount), "icount");
+	m_drcuml.symbol_add(&m_core->pc, sizeof(m_core->pc), "pc");
+	m_drcuml.symbol_add(&m_core->icount, sizeof(m_core->icount), "icount");
 	for (int regnum = 0; regnum < 32; regnum++)
 	{
 		char buf[10];
 		snprintf(buf, 10, "r%d", regnum);
-		m_drcuml->symbol_add(&m_core->r[regnum], sizeof(m_core->r[regnum]), buf);
+		m_drcuml.symbol_add(&m_core->r[regnum], sizeof(m_core->r[regnum]), buf);
 		snprintf(buf, 10, "fpr%d", regnum);
-		m_drcuml->symbol_add(&m_core->f[regnum], sizeof(m_core->f[regnum]), buf);
+		m_drcuml.symbol_add(&m_core->f[regnum], sizeof(m_core->f[regnum]), buf);
 	}
 	for (int regnum = 0; regnum < 8; regnum++)
 	{
 		char buf[10];
 		snprintf(buf, 10, "cr%d", regnum);
-		m_drcuml->symbol_add(&m_core->cr[regnum], sizeof(m_core->cr[regnum]), buf);
+		m_drcuml.symbol_add(&m_core->cr[regnum], sizeof(m_core->cr[regnum]), buf);
 	}
-	m_drcuml->symbol_add(&m_core->xerso, sizeof(m_core->xerso), "xerso");
-	m_drcuml->symbol_add(&m_core->fpscr, sizeof(m_core->fpscr), "fpscr");
-	m_drcuml->symbol_add(&m_core->msr, sizeof(m_core->msr), "msr");
-	m_drcuml->symbol_add(&m_core->sr, sizeof(m_core->sr), "sr");
-	m_drcuml->symbol_add(&m_core->spr[SPR_XER], sizeof(m_core->spr[SPR_XER]), "xer");
-	m_drcuml->symbol_add(&m_core->spr[SPR_LR], sizeof(m_core->spr[SPR_LR]), "lr");
-	m_drcuml->symbol_add(&m_core->spr[SPR_CTR], sizeof(m_core->spr[SPR_CTR]), "ctr");
-	m_drcuml->symbol_add(&m_core->spr, sizeof(m_core->spr), "spr");
-	m_drcuml->symbol_add(&m_dcr, sizeof(m_dcr), "dcr");
-	m_drcuml->symbol_add(&m_core->param0, sizeof(m_core->param0), "param0");
-	m_drcuml->symbol_add(&m_core->param1, sizeof(m_core->param1), "param1");
-	m_drcuml->symbol_add(&m_core->irq_pending, sizeof(m_core->irq_pending), "irq_pending");
-	m_drcuml->symbol_add(&m_core->mode, sizeof(m_core->mode), "mode");
-	m_drcuml->symbol_add(&m_core->arg0, sizeof(m_core->arg0), "arg0");
-	m_drcuml->symbol_add(&m_arg1, sizeof(m_arg1), "arg1");
-	m_drcuml->symbol_add(&m_core->updateaddr, sizeof(m_core->updateaddr), "updateaddr");
-	m_drcuml->symbol_add(&m_core->swcount, sizeof(m_core->swcount), "swcount");
-	m_drcuml->symbol_add(&m_core->tempaddr, sizeof(m_core->tempaddr), "tempaddr");
-	m_drcuml->symbol_add(&m_core->tempdata, sizeof(m_core->tempdata), "tempdata");
-	m_drcuml->symbol_add(&m_core->fp0, sizeof(m_core->fp0), "fp0");
-	m_drcuml->symbol_add(&m_fpmode, sizeof(m_fpmode), "fpmode");
-	m_drcuml->symbol_add(&m_sz_cr_table, sizeof(m_sz_cr_table), "sz_cr_table");
-	m_drcuml->symbol_add(&m_cmp_cr_table, sizeof(m_cmp_cr_table), "cmp_cr_table");
-	m_drcuml->symbol_add(&m_cmpl_cr_table, sizeof(m_cmpl_cr_table), "cmpl_cr_table");
-	m_drcuml->symbol_add(&m_fcmp_cr_table, sizeof(m_fcmp_cr_table), "fcmp_cr_table");
-	m_drcuml->symbol_add(&m_core->reserve, sizeof(m_core->reserve), "reserve");
-	m_drcuml->symbol_add(&m_core->reserve_address, sizeof(m_core->reserve_address), "reserve_address");
+	m_drcuml.symbol_add(&m_core->xerso, sizeof(m_core->xerso), "xerso");
+	m_drcuml.symbol_add(&m_core->fpscr, sizeof(m_core->fpscr), "fpscr");
+	m_drcuml.symbol_add(&m_core->msr, sizeof(m_core->msr), "msr");
+	m_drcuml.symbol_add(&m_core->sr, sizeof(m_core->sr), "sr");
+	m_drcuml.symbol_add(&m_core->spr[SPR_XER], sizeof(m_core->spr[SPR_XER]), "xer");
+	m_drcuml.symbol_add(&m_core->spr[SPR_LR], sizeof(m_core->spr[SPR_LR]), "lr");
+	m_drcuml.symbol_add(&m_core->spr[SPR_CTR], sizeof(m_core->spr[SPR_CTR]), "ctr");
+	m_drcuml.symbol_add(&m_core->spr, sizeof(m_core->spr), "spr");
+	m_drcuml.symbol_add(&m_dcr, sizeof(m_dcr), "dcr");
+	m_drcuml.symbol_add(&m_core->param0, sizeof(m_core->param0), "param0");
+	m_drcuml.symbol_add(&m_core->param1, sizeof(m_core->param1), "param1");
+	m_drcuml.symbol_add(&m_core->irq_pending, sizeof(m_core->irq_pending), "irq_pending");
+	m_drcuml.symbol_add(&m_core->mode, sizeof(m_core->mode), "mode");
+	m_drcuml.symbol_add(&m_core->arg0, sizeof(m_core->arg0), "arg0");
+	m_drcuml.symbol_add(&m_arg1, sizeof(m_arg1), "arg1");
+	m_drcuml.symbol_add(&m_core->updateaddr, sizeof(m_core->updateaddr), "updateaddr");
+	m_drcuml.symbol_add(&m_core->swcount, sizeof(m_core->swcount), "swcount");
+	m_drcuml.symbol_add(&m_core->tempaddr, sizeof(m_core->tempaddr), "tempaddr");
+	m_drcuml.symbol_add(&m_core->tempdata, sizeof(m_core->tempdata), "tempdata");
+	m_drcuml.symbol_add(&m_core->fp0, sizeof(m_core->fp0), "fp0");
+	m_drcuml.symbol_add(&m_core->fp1, sizeof(m_core->fp1), "fp1");
+	m_drcuml.symbol_add(&m_fpmode, sizeof(m_fpmode), "fpmode");
+	m_drcuml.symbol_add(&m_sz_cr_table, sizeof(m_sz_cr_table), "sz_cr_table");
+	m_drcuml.symbol_add(&m_cmp_cr_table, sizeof(m_cmp_cr_table), "cmp_cr_table");
+	m_drcuml.symbol_add(&m_cmpl_cr_table, sizeof(m_cmpl_cr_table), "cmpl_cr_table");
+	m_drcuml.symbol_add(&m_fcmp_cr_table, sizeof(m_fcmp_cr_table), "fcmp_cr_table");
+	m_drcuml.symbol_add(&m_core->reserve, sizeof(m_core->reserve), "reserve");
+	m_drcuml.symbol_add(&m_core->reserve_address, sizeof(m_core->reserve_address), "reserve_address");
 
 	/* initialize the front-end helper */
 	m_drcfe = std::make_unique<frontend>(*this, COMPILE_BACKWARDS_BYTES, COMPILE_FORWARDS_BYTES, SINGLE_INSTRUCTION_MODE ? 1 : COMPILE_MAX_SEQUENCE);
@@ -922,7 +991,7 @@ void ppc_device::device_start()
 	if (!DISABLE_FAST_REGISTERS)
 	{
 		drcbe_info beinfo;
-		m_drcuml->get_backend_info(beinfo);
+		m_drcuml.get_backend_info(beinfo);
 		if (beinfo.direct_iregs > 5)
 			m_regmap[0] = uml::I5;
 		if (beinfo.direct_iregs > 6)
@@ -952,17 +1021,13 @@ void ppc_device::device_start()
 		static_generate_nocode_handler();
 		static_generate_out_of_cycles();
 		static_generate_tlb_mismatch();
-		// 601 has a unified cache, so code can self-modify without icbi.
-		// PPCDRC_STRICT_601_SELF_MODIFY causes the write accessors to watch for stores
-		// to compiled code pages.
-		if (m_flavor == PPC_MODEL_601 && (m_drcoptions & PPCDRC_STRICT_601_SELF_MODIFY))
-			static_generate_code_write_reset();
 		if (m_cap & PPCCAP_603_MMU)
 			static_generate_swap_tgpr();
 
 		/* append exception handlers for various types */
 		static_generate_exception(EXCEPTION_RESET,     true,  "exception_reset");
 		static_generate_exception(EXCEPTION_MACHCHECK, true,  "exception_machine_check");
+		static_generate_exception(EXCEPTION_MACHCHECK, false, "exception_machine_check_norecover");
 		static_generate_exception(EXCEPTION_DSI,       true,  "exception_dsi");
 		static_generate_exception(EXCEPTION_ISI,       true,  "exception_isi");
 		static_generate_exception(EXCEPTION_EI,        true,  "exception_ei");
@@ -983,8 +1048,39 @@ void ppc_device::device_start()
 
 		// add the shared floating-point status-flag finalizer
 		static_generate_fpscr_finish();
+		static_generate_fp_arithmetic();
+	}
+	catch (drcuml_block::abort_compilation &)
+	{
+		fatalerror("Error generating PPC static handlers\n");
+	}
 
-		/* add subroutines for memory accesses */
+	/* mark the cache dirty so it is updated on next execute */
+	m_cache_dirty = true;
+}
+
+/*-------------------------------------------------
+    static_generate_memory_handlers - generate the
+    memory accessor subroutines.  These bake in
+    the fast RAM regions, so they are generated at
+    the first reset, after the driver has added
+    its fast RAM regions
+-------------------------------------------------*/
+
+void ppc_device::static_generate_memory_handlers()
+{
+	try
+	{
+		// the accessors dispatch to these, so they follow the same option values
+		if (m_drcoptions & PPCDRC_BUS_RETRY)
+			static_generate_bus_retry();
+		// 601 has a unified cache, so code can self-modify without icbi.
+		// PPCDRC_STRICT_601_SELF_MODIFY causes the write accessors to watch for stores
+		// to compiled code pages.
+		if (m_flavor == PPC_MODEL_601 && (m_drcoptions & PPCDRC_STRICT_601_SELF_MODIFY))
+			static_generate_code_write_reset();
+
+		// add subroutines for memory accesses
 		for (int mode = 0; mode < 8; mode++)
 		{
 			static_generate_memory_accessor(mode, 1, false, false, false, "read8", m_read8[mode], nullptr);
@@ -1005,6 +1101,14 @@ void ppc_device::device_start()
 			static_generate_memory_accessor(mode, 8, false, false, false, "read64", m_read64[mode], m_read64mask[mode]);
 			static_generate_memory_accessor(mode, 8, true, true, false, "write64mask", m_write64mask[mode], nullptr);
 			static_generate_memory_accessor(mode, 8, true, false, false, "write64", m_write64[mode], m_write64mask[mode]);
+			if (m_cap & PPCCAP_PAIRED_SINGLES)
+			{
+				for (u32 lane = 0; lane < 2; ++lane)
+				{
+					static_generate_psq(mode, false, lane);
+					static_generate_psq(mode, true, lane);
+				}
+			}
 			static_generate_lsw_entries(mode);
 			static_generate_stsw_entries(mode);
 		}
@@ -1013,9 +1117,6 @@ void ppc_device::device_start()
 	{
 		fatalerror("Error generating PPC static handlers\n");
 	}
-
-	/* mark the cache dirty so it is updated on next execute */
-	m_cache_dirty = true;
 }
 
 void ppc_device::state_export(const device_state_entry &entry)
@@ -1057,11 +1158,11 @@ void ppc_device::state_import(const device_state_entry &entry)
 			break;
 
 		case PPC_TBL:
-			set_timebase((get_timebase() & ~u64(0x00ffffff00000000U)) | m_debugger_temp);
+			set_timebase((get_timebase() & u64(0xffffffff00000000U)) | uint32_t(m_debugger_temp));
 			break;
 
 		case PPC_TBH:
-			set_timebase((get_timebase() & ~u64(0x00000000ffffffffU)) | ((uint64_t)(m_debugger_temp & 0x00ffffff) << 32));
+			set_timebase((get_timebase() & u64(0x00000000ffffffffU)) | (m_debugger_temp << 32));
 			break;
 
 		case PPC_DEC:
@@ -1073,6 +1174,12 @@ void ppc_device::state_import(const device_state_entry &entry)
 
 void ppc_device::state_string_export(const device_state_entry &entry, std::string &str) const
 {
+	if (entry.index() >= PPC_PS1_0 && entry.index() <= PPC_PS1_31)
+	{
+		str = string_format("%12f", m_core->ps1[entry.index() - PPC_PS1_0]);
+		return;
+	}
+
 	switch (entry.index())
 	{
 		case PPC_F0:
@@ -1216,20 +1323,85 @@ void ppc_device::device_stop()
 
 
 /*-------------------------------------------------
+    device_post_load - rebuild the DRC mode,
+    which is only updated when the MSR changes
+-------------------------------------------------*/
+
+void ppc_device::device_post_load()
+{
+	// same as generate_update_mode()
+	const u32 msr = m_core->msr;
+	u32 mode = (m_flavor == PPC_MODEL_601) ? BIT(m_core->spr[SPR603_HID0], 3) : (msr & MSR_LE);
+
+	if ((m_cap & PPCCAP_OEA) || (m_flavor == PPC_MODEL_403GCX))
+	{
+		mode |= (msr & MSROEA_DR) ? 0x02 : 0;
+	}
+
+	if (m_cap & PPCCAP_4XX)
+	{
+		mode |= (msr & MSR4XX_PE) ? 0x02 : 0;
+	}
+	mode |= (msr & MSR_PR) ? 0x04 : 0;
+	m_core->mode = mode;
+
+	// the compiled code may be for different memory contents
+	m_cache_dirty = true;
+}
+
+
+/*-------------------------------------------------
     ppccom_reset - reset the state of all the
     registers
 -------------------------------------------------*/
 
 void ppc_device::device_reset()
 {
-	/* initialize the OEA state */
+	m_checkstop = false;
+
+	// the memory accessors are generated once, after the driver has added its fast RAM regions
+	if (!m_read8[0])
+	{
+		static_generate_memory_handlers();
+		m_cache_dirty = true;
+	}
+
+	// discard any pending retry request (this getter clears the flag)
+	access_to_be_redone();
+
+	// initialize the OEA state
 	if (m_cap & PPCCAP_OEA)
 	{
-		/* PC to the reset vector; MSR has IP set to start */
+		// PC to the reset vector; MSR has IP set to start
 		m_core->pc = 0xfff00100;
 		m_core->msr = MSROEA_IP;
+		m_core->spr[SPROEA_SRR0] = 0;
+		m_core->spr[SPROEA_SRR1] = 0;
+		if (m_flavor != PPC_MODEL_601)
+			m_core->spr[SPR603_HID0] = 0;
+		if (is_750_class())
+		{
+			// PMC1 is undefined after a reset; it is cleared because it is kept relative to total_cycles()
+			m_core->spr[SPR7XX_MMCR0] = 0;
+			m_core->spr[SPR7XX_PMC1] = 0;
+		}
+		if (m_cap & PPCCAP_PAIRED_SINGLES)
+		{
+			for (int regnum = 0; regnum < 8; regnum++)
+				m_core->spr[SPRGEKKO_GQR0 + regnum] = 0;
+			m_core->spr[SPRGEKKO_HID2] = 0;
+			m_core->spr[SPRGEKKO_WPAR] = 0;
+			m_core->spr[SPRGEKKO_DMAU] = 0;
+			m_core->spr[SPRGEKKO_DMAL] = 0;
+		}
+		if (has_thermal_assist())
+		{
+			m_core->spr[SPR7XX_THRM1] = 0;
+			m_core->spr[SPR7XX_THRM2] = 0;
+			m_core->spr[SPR7XX_THRM3] = 0;
+		}
 
-		/* reset the decrementer */
+		// reset the decrementer
 		m_dec_zero_cycles = total_cycles();
 		if (m_tb_divisor || (m_flavor == PPC_MODEL_601))
 		{
@@ -1237,35 +1409,51 @@ void ppc_device::device_reset()
 		}
 	}
 
-	/* initialize the 4XX state */
+	// initialize the 4XX state
 	if (m_cap & PPCCAP_4XX)
 	{
-		/* PC to the last word; MSR to 0 */
+		// PC to the last word; MSR to 0
 		m_core->pc = 0xfffffffc;
 		m_core->msr = 0;
 
-		/* reset the SPU status */
+		// reset the SPU status
 		m_core->spr[SPR4XX_TCR] &= ~PPC4XX_TCR_WRC_MASK;
 		m_spu.regs[SPU4XX_LINE_STATUS] = 0x06;
 	}
 
-	/* initialize the 602 HID0 register */
+	// initialize the 602 HID0 register
 	if (m_flavor == PPC_MODEL_602)
 	{
 		m_core->spr[SPR602_ESASRR] = 0;
 		m_core->spr[SPR603_HID0] = 1;
 	}
+	else if (m_flavor == PPC_MODEL_603E || m_flavor == PPC_MODEL_603EV || m_flavor == PPC_MODEL_603R)
+	{
+		// initialize the 603e HID1 register; PC0-PC3 are a read-only view of the PLL_CFG pins
+		// PLL_CFG0-3 encodings indexed by twice the CPU:bus ratio (0 = no such setting)
+		static constexpr uint8_t pll_cfg[13] = {0, 0, 0x1, 0xc, 0x4, 0x6, 0x8, 0xe, 0xa, 0x7, 0xb, 0x9, 0xd};
+		uint32_t const ratio = m_system_clock ? ((uint64_t(clock()) * 4 + m_system_clock) / (uint64_t(m_system_clock) * 2)) : 0;
+		m_core->spr[SPR603_HID1] = (ratio < std::size(pll_cfg)) ? (uint32_t(pll_cfg[ratio]) << 28) : 0;
+	}
+	else if (is_750_class())
+	{
+		// The 740/750 HID1 register is different from the 603e
+		// Source: MPC750 hardware specifications, table 17 (indexed by twice the CPU:bus ratio)
+		static constexpr uint8_t pll_cfg[17] = {0, 0, 0x3, 0, 0, 0, 0x8, 0xe, 0xa, 0x7, 0xb, 0x9, 0xd, 0x5, 0x2, 0x1, 0xc};
+		uint32_t const ratio = m_system_clock ? ((uint64_t(clock()) * 4 + m_system_clock) / (uint64_t(m_system_clock) * 2)) : 0;
+		m_core->spr[SPR603_HID1] = (ratio < std::size(pll_cfg)) ? (uint32_t(pll_cfg[ratio]) << 28) : 0;
+	}
 
-	/* time base starts here */
+	// time base starts here
 	m_tb_zero_cycles = total_cycles();
 
-	/* clear interrupts */
+	// clear interrupts
 	m_core->irq_pending = 0;
 
 	// clear the "any page has code" flag
 	m_core->m_codepage_any = 0;
 
-	/* flush the TLB */
+	// flush the TLB
 	if (m_cap & PPCCAP_603_MMU)
 	{
 		for (int tlbindex = 0; tlbindex < PPC603_FIXED_TLB_ENTRIES; tlbindex++)
@@ -1274,7 +1462,7 @@ void ppc_device::device_reset()
 		}
 	}
 
-	/* Mark the cache dirty */
+	// Mark the cache dirty
 	m_core->mode = 0;
 	m_cache_dirty = true;
 }
@@ -1287,7 +1475,7 @@ void ppc_device::device_reset()
 
 std::unique_ptr<util::disasm_interface> ppc_device::create_disassembler()
 {
-	return std::make_unique<powerpc_disassembler>(powerpc_disassembler::I_POWERPC);
+	return std::make_unique<powerpc_disassembler>((m_cap & PPCCAP_PAIRED_SINGLES) ? powerpc_disassembler::I_GEKKO : powerpc_disassembler::I_POWERPC);
 }
 
 
@@ -1428,10 +1616,10 @@ uint32_t ppc_device::ppccom_translate_address_internal(int intention, bool debug
 	}
 #endif
 
-	/* look up the segment register */
+	// look up the segment register; a fetch from a no-execute segment is an ISI with SRR1[3] set
 	segreg = m_core->sr[address >> 28];
 	if (transtype == TR_FETCH && (segreg & 0x10000000))
-		return DSISR_PROTECTED | ((transtype == TR_WRITE) ? DSISR_STORE : 0);
+		return DSISR_NOEXEC;
 
 	/* check for memory-forced I/O */
 	if (m_cap & PPCCAP_MFIOC)
@@ -1452,17 +1640,43 @@ uint32_t ppc_device::ppccom_translate_address_internal(int intention, bool debug
 	hashmask = ((m_core->spr[SPROEA_SDR1] & 0x1ff) << 16) | 0xffff;
 	hash = (segreg & 0x7ffff) ^ ((address >> 12) & 0xffff);
 
-	/* if we're simulating the 603 MMU, fill in the data and stop here */
+	// If we're simulating the 603 MMU, fill in the table search registers and stop here
 	if (m_cap & PPCCAP_603_MMU)
 	{
 		uint32_t entry = vtlb_table()[address >> 12];
 		m_core->mmu603_cmp = 0x80000000 | ((segreg & 0xffffff) << 7) | (0 << 6) | ((address >> 22) & 0x3f);
 		m_core->mmu603_hash[0] = hashbase | ((hash << 6) & hashmask);
 		m_core->mmu603_hash[1] = hashbase | ((~hash << 6) & hashmask);
+		m_core->mmu603_key = (segreg >> (29 + transpriv)) & 1;   // SRR1[KEY]: SR[Ks] for a supervisor access, SR[Kp] for a user access
+
+		// Entries loaded by tlbld/tlbli carry per-mode permissions derived from the PTE's PP bits and the segment key.
+		// The 603 has separate instruction and data TLBs that software reloads independently (and possibly from
+		// different page tables), so an entry only answers for the TLB that loaded it: a page held by the other
+		// TLB alone still takes the miss exception so the software table search can run.
 		if ((entry & (FLAG_FIXED | FLAG_VALID)) == (FLAG_FIXED | FLAG_VALID))
 		{
-			address = (entry & 0xfffff000) | (address & 0x00000fff);
-			return 0x001;
+			if (entry & ((transtype == TR_FETCH) ? VTLB_603_ITLB : VTLB_603_DTLB))
+			{
+				if (entry & (1 << (intention & (TR_TYPE | TR_USER))))
+				{
+					address = (entry & 0xfffff000) | (address & 0x00000fff);
+					return 0x001;
+				}
+
+				// A store to a page whose C bit is clear takes the TLB miss on store exception so the handler
+				// can check protection and set C (603e User's Manual Table 5-4).
+				// Anything else the hardware refuses on a TLB hit is a page protection violation (Table 5-3)
+				if (transtype == TR_WRITE && !(entry & VTLB_603_CHANGED))
+					return DSISR_NOT_FOUND | DSISR_STORE;
+				return DSISR_PROTECTED | ((transtype == TR_WRITE) ? DSISR_STORE : 0);
+			}
+
+			// let the debugger see through the other TLB's translation
+			if (debug)
+			{
+				address = (entry & 0xfffff000) | (address & 0x00000fff);
+				return 0x001;
+			}
 		}
 		return DSISR_NOT_FOUND | ((transtype == TR_WRITE) ? DSISR_STORE : 0);
 	}
@@ -1532,6 +1746,18 @@ bool ppc_device::memory_translate(int spacenum, int intention, offs_t &address, 
 
 
 /*-------------------------------------------------
+    ppccom_fetch_intention - translation intent for an
+    instruction fetch at the current privilege
+    level
+-------------------------------------------------*/
+
+int ppc_device::ppccom_fetch_intention() const
+{
+	return TR_FETCH | ((m_core->msr & MSR_PR) ? TR_USER : 0);
+}
+
+
+/*-------------------------------------------------
     ppccom_tlb_fill - handle a missing TLB entry
 -------------------------------------------------*/
 
@@ -1540,11 +1766,51 @@ void ppc_device::ppccom_tlb_fill()
 	offs_t address = m_core->param0;
 	if (ppccom_translate_address_internal(m_core->param1, false, address) > 1)
 	{
-		// The page tables no longer translate this address, so kick it out of the TLB
-		vtlb_flush_address(m_core->param0);
+		// The page tables no longer translate this address, so kick it out of the TLB, except on the 603.
+		if (!(m_cap & PPCCAP_603_MMU))
+			vtlb_flush_address(m_core->param0);
 		return;
 	}
-	vtlb_fill(m_core->param0, address, m_core->param1);
+
+	tlb_fill_translated(m_core->param0, address, m_core->param1);
+}
+
+
+/*-------------------------------------------------
+    tlb_fill_translated - cache a translation,
+    first retiring a stale entry for the same
+    effective page that maps a different physical
+    page
+-------------------------------------------------*/
+
+void ppc_device::tlb_fill_translated(offs_t pc, offs_t address, int intent)
+{
+	// Supervisor BATs and user page tables can map the same effective page
+	// to different physical pages. Retire the cached permissions along with
+	// the old physical address before caching this translation.
+	vtlb_entry const entry = vtlb_table()[pc >> 12];
+	if ((entry & FLAG_VALID) && !(entry & FLAG_FIXED) && ((entry ^ address) & ~uint32_t(POWERPC_MIN_PAGE_MASK)))
+		vtlb_flush_address(pc);
+
+	vtlb_fill(pc, address, intent);
+}
+
+
+/*-------------------------------------------------
+    compile_time_tlb_fill - fill the fetch TLB
+    entry for a page the recompiler is about to
+    validate.  The 603 miss fields the translation
+    writes are scratch values that every miss path
+    recomputes just before it uses them, as the
+    frontend's fetch translation already assumes.
+-------------------------------------------------*/
+
+void ppc_device::compile_time_tlb_fill(offs_t pc)
+{
+	int const intent = ppccom_fetch_intention();
+	offs_t address = pc;
+	if (ppccom_translate_address_internal(intent, false, address) <= 1)
+		tlb_fill_translated(pc, address, intent);
 }
 
 
@@ -1565,12 +1831,21 @@ void ppc_device::ppccom_tlb_flush()
     the MMU has been touched.  Called from the
     block entry check when the block's cached
     translation generation is out of date.
+    Returns 0 in param1 if the mapping still
+    holds, 1 if the code moved and 2 if the
+    address does not translate at the moment.
 -------------------------------------------------*/
 
 void ppc_device::ppc_check_translation(ppc_entry_check *chk)
 {
 	offs_t addr = chk->pc;
-	if (ppccom_translate_address_internal(TR_FETCH, false, addr) <= 1 && addr == chk->physpc)
+	if (ppccom_translate_address_internal(ppccom_fetch_intention(), false, addr) > 1)
+	{
+		// Not mapped right now, which on a 603 only means the page is not in the TLB.
+		// The code may still be valid, so take the fetch fault and check again afterwards.
+		m_core->param1 = 2;
+	}
+	else if (addr == chk->physpc)
 	{
 		// mapping unchanged; the block stays valid for the current generation
 		chk->generation = m_core->m_translation_generation;
@@ -1578,28 +1853,53 @@ void ppc_device::ppc_check_translation(ppc_entry_check *chk)
 	}
 	else
 	{
-		// the code moved (or is no longer mapped); recompile at next entry
+		// the code moved; recompile at next entry
 		m_core->param1 = 1;
 	}
 }
 
 
 /*-------------------------------------------------
-    invalidate_code_range - invalidate the hash
-    entries of every code page in an effective
-    address range whose translation changed, so
-    stale blocks are recompiled at next entry
-    instead of flushing the whole cache.  Returns
-    true if anything was invalidated.
+    invalidate_code_page - invalidate the hash
+    entries of every sequence that can share a
+    block with code from one effective page, so
+    those blocks are recompiled at next entry
+-------------------------------------------------*/
+
+void ppc_device::invalidate_code_page(uint32_t page)
+{
+	// A block holds sequences from up to COMPILE_BACKWARDS_BYTES before its
+	// entry point e to COMPILE_FORWARDS_BYTES after it, and branches between
+	// them are local jumps that skip the hash entry's checks.  A block holding
+	// code from address a therefore has e - COMPILE_BACKWARDS_BYTES <= a <=
+	// e + COMPILE_FORWARDS_BYTES, so its sequences start within
+	// COMPILE_BACKWARDS_BYTES + COMPILE_FORWARDS_BYTES of a on either side.
+	// Drop the hash entries of every sequence in that span around the page, not
+	// just those in the page itself.  Neighbouring pages keep their code page
+	// bits, as their contents didn't change.
+	constexpr offs_t BLOCK_REACH = COMPILE_BACKWARDS_BYTES + COMPILE_FORWARDS_BYTES;
+	offs_t const pagestart = offs_t(page) << MMU_PAGE_SHIFT;
+	offs_t const pageend = pagestart | MMU_PAGE_OFFSET_MASK;
+	m_drcuml.hash_invalidate_range(
+			pagestart - std::min<offs_t>(pagestart, BLOCK_REACH),
+			pageend + std::min<offs_t>(~pageend, BLOCK_REACH));
+}
+
+
+/*-------------------------------------------------
+    invalidate_code_range - invalidate the code
+    compiled from every page with compiled code in
+    an effective address range whose contents
+    changed (see invalidate_code_page), instead of
+    flushing the whole cache.  Returns true if
+    anything was invalidated.
 -------------------------------------------------*/
 
 bool ppc_device::invalidate_code_range(offs_t start, offs_t end)
 {
-	// A sequence starting on an earlier page can extend into this range, but
-	// invalidate_range() backs the start up by the maximum sequence length to
-	// catch those, so only the pages actually touched need to be considered.
-	uint32_t page = start >> 12;
-	uint32_t const lastpage = end >> 12;
+	// For a large range the widened ranges of adjacent pages simply overlap.
+	uint32_t page = start >> MMU_PAGE_SHIFT;
+	uint32_t const lastpage = end >> MMU_PAGE_SHIFT;
 	bool invalidated = false;
 
 	while (page <= lastpage)
@@ -1613,12 +1913,160 @@ bool ppc_device::invalidate_code_range(offs_t start, offs_t end)
 
 		if (BIT(m_codepage_bits[page >> 3], page & 7))
 		{
-			m_drcuml->hash_invalidate_range(page << 12, (page << 12) | 0xfff);
+			invalidate_code_page(page);
 			invalidated = true;
 		}
 		page++;
 	}
 	return invalidated;
+}
+
+
+/*-------------------------------------------------
+    has_icache_flash_invalidate - true if HID0
+    has the ICFI bit, which is the case on every
+    OEA part except the 601
+-------------------------------------------------*/
+
+bool ppc_device::has_icache_flash_invalidate() const
+{
+	return (m_cap & PPCCAP_OEA) && (m_flavor != PPC_MODEL_601);
+}
+
+
+/*-------------------------------------------------
+    code_page_memory - host memory backing a whole
+    physical code page, or nullptr if reads of the
+    page aren't one contiguous block of host memory
+-------------------------------------------------*/
+
+const uint8_t *ppc_device::code_page_memory(offs_t physbase) const
+{
+	// A missing write pointer doesn't make a page read-only: a write tap (the
+	// BeBox's MPC105 snoop, a Lua tap, a watchpoint) or a write handler leaves
+	// RAM without one.  Compare what reads return instead; ROM simply never
+	// changes.
+
+	// The pointers address the bus-width unit holding the address, so compare
+	// against the start of the page's last 64-bit unit.
+	constexpr offs_t LAST_UNIT_OFFSET = MMU_PAGE_BYTES - 8;
+	auto const *const base = static_cast<const uint8_t *>(m_program->get_read_ptr(physbase));
+	if (!base || (static_cast<const uint8_t *>(m_program->get_read_ptr(physbase | LAST_UNIT_OFFSET)) != (base + LAST_UNIT_OFFSET)))
+		return nullptr;
+	return base;
+}
+
+
+/*-------------------------------------------------
+    code_snapshot_matches - true if a code page
+    snapshot still holds what its physical page
+    contains
+-------------------------------------------------*/
+
+bool ppc_device::code_snapshot_matches(uint32_t physpage, const code_page_snapshot &snap) const
+{
+	const uint8_t *const mem = code_page_memory(offs_t(physpage) << MMU_PAGE_SHIFT);
+	return mem && snap.bytes && std::equal(mem, mem + MMU_PAGE_BYTES, snap.bytes.get());
+}
+
+
+/*-------------------------------------------------
+    snapshot_code_page - remember the contents of
+    a writable physical page the DRC is compiling
+    code from, and the effective page it is
+    compiling it at (see icache_flash_invalidate)
+-------------------------------------------------*/
+
+void ppc_device::snapshot_code_page(uint32_t page, offs_t physbase)
+{
+	// A page that can't be read as one block of host memory can't be compared,
+	// so it gets an entry without bytes, marked dirty: every ICFI discards its
+	// code, as it did before snapshots.
+	const uint8_t *const mem = code_page_memory(physbase);
+
+	uint32_t const physpage = physbase >> MMU_PAGE_SHIFT;
+	auto const [it, inserted] = m_code_snapshots.try_emplace(physpage);
+	code_page_snapshot &snap = it->second;
+	if (std::find(snap.logical.begin(), snap.logical.end(), page) == snap.logical.end())
+		snap.logical.push_back(page);
+
+	if (inserted)
+	{
+		if (mem)
+		{
+			snap.bytes = std::make_unique<uint8_t []>(MMU_PAGE_BYTES);
+			std::copy_n(mem, MMU_PAGE_BYTES, snap.bytes.get());
+		}
+		else
+		{
+			snap.dirty = true;
+		}
+		return;
+	}
+
+	// Blocks compiled from this page earlier used the snapshot's bytes, and the
+	// code being compiled uses what memory holds now.  If the two differ, the
+	// snapshot can no longer vouch for every block compiled from the page, so
+	// the next ICFI has to discard them all.
+	if (!snap.dirty && !code_snapshot_matches(physpage, snap))
+		snap.dirty = true;
+}
+
+
+/*-------------------------------------------------
+    snapshot_sequence_pages - snapshot every page
+    an instruction sequence was compiled from
+-------------------------------------------------*/
+
+void ppc_device::snapshot_sequence_pages(const opcode_desc *first, const opcode_desc *last)
+{
+	if (!has_icache_flash_invalidate())
+		return;
+
+	uint32_t lastpage = ~uint32_t(0);
+	for (const opcode_desc *desc = first; ; desc = desc->next())
+	{
+		// a descriptor that faulted has no valid physical address
+		if (!desc->compiler_page_fault() && ((desc->pc >> MMU_PAGE_SHIFT) != lastpage))
+		{
+			lastpage = desc->pc >> MMU_PAGE_SHIFT;
+			snapshot_code_page(lastpage, desc->physpc & ~MMU_PAGE_OFFSET_MASK);
+		}
+		if (desc == last)
+			break;
+	}
+}
+
+
+/*-------------------------------------------------
+    icache_flash_invalidate - HID0[ICFI] was set:
+    discard compiled code for every page whose
+    bytes changed since it was compiled.  Returns
+    true if anything was invalidated.
+-------------------------------------------------*/
+
+bool ppc_device::icache_flash_invalidate()
+{
+	bool discarded = false;
+	for (auto it = m_code_snapshots.begin(); it != m_code_snapshots.end(); )
+	{
+		code_page_snapshot const &snap = it->second;
+		if (!snap.dirty && code_snapshot_matches(it->first, snap))
+		{
+			++it;
+			continue;
+		}
+
+		// discard the code compiled from this physical page at every effective
+		// page it was compiled at, whatever that page's code page bit says;
+		// invalidate_code_page() leaves the snapshots alone, so the iterator
+		// stays valid across these calls
+		for (uint32_t const page : snap.logical)
+			invalidate_code_page(page);
+		it = m_code_snapshots.erase(it);
+		discarded = true;
+	}
+	return discarded;
 }
 
 
@@ -1640,6 +2088,12 @@ void ppc_device::ppccom_execute_mtsr()
 	{
 		m_core->sr[seg] = newval;
 		vtlb_flush_dynamic();
+
+		// 603 TLB entries are tagged with the VSID, so a new VSID retires the segment's fixed entries.
+		if (m_cap & PPCCAP_603_MMU)
+		{
+			vtlb_flush_fixed(seg << 28, 0xf000'0000);
+		}
 
 		// Only a change to the VSID (or the T bit) actually remaps the segment.
 		// If that happens, bump the translation generation.
@@ -1739,12 +2193,12 @@ void ppc_device::ppccom_get_dsisr()
 void ppc_device::ppccom_dcbz_check()
 {
 	/*
-		HACK: Mac OS 9 uses DCBZ to pre-warm a cache line over the ATI Rage,
-		but it doesn't expect it to flush out to the hardware until it's written
-		non-zero data there.  Fixing this correctly needs proper data cache
-		emulation, which is under investigation.  Until then, this allows us to
-		deal with other issues and since it's gated by PPCDRC_MACOS_CACHE_HACK,
-		the blast radius is confined solely to slotted PCI PowerMacs.
+	    HACK: Mac OS 9 uses DCBZ to pre-warm a cache line over the ATI Rage,
+	    but it doesn't expect it to flush out to the hardware until it's written
+	    non-zero data there.  Fixing this correctly needs proper data cache
+	    emulation, which is under investigation.  Until then, this allows us to
+	    deal with other issues and since it's gated by PPCDRC_MACOS_CACHE_HACK,
+	    the blast radius is confined solely to slotted PCI PowerMacs.
 	*/
 	offs_t address = m_core->param0;
 	m_core->param1 = 1;
@@ -1763,13 +2217,29 @@ void ppc_device::ppccom_dcbz_check()
 
 void ppc_device::ppccom_execute_tlbie()
 {
-	// The 603/604/750 TLBs are indexed by the low bits of the effective page index alone
-	// (EA[14-19] on the 750), so tlbie invalidates that whole class.  Mac OS X aliases
-	// user pages through its copyin/copyout window and expects the tlbie of the user
-	// address to flush the alias as well.
-	for (uint32_t seg = 0; seg < 16; seg++)
+	// Gekko software can supply just EA[14:19] to invalidate a TLB set.
+	// FIXME: the 604/750 path below flushes one page per segment, not the
+	// whole EA[14:19] class.  Fix that and remove this.
+	if (m_flavor == PPC_MODEL_GEKKO)
 	{
-		vtlb_flush_address((m_core->param0 & 0x0fffffff) | (seg << 28));
+		ppccom_execute_tlbia();
+		return;
+	}
+
+	// The 603/604/750 TLBs are indexed by the low bits of the effective page index alone
+	// (EA[15-19] on the 603, EA[14-19] on the 750), so tlbie invalidates that whole class.
+	// Mac OS X aliases user pages through its copyin/copyout window and expects the tlbie
+	// of the user address to flush the alias as well.
+	if (m_cap & PPCCAP_603_MMU)
+	{
+		vtlb_flush_fixed(m_core->param0, 0x0001f000);
+	}
+	else
+	{
+		for (uint32_t seg = 0; seg < 16; seg++)
+		{
+			vtlb_flush_address((m_core->param0 & 0x0fffffff) | (seg << 28));
+		}
 	}
 
 	// A page table entry for this page may have changed; if code was compiled
@@ -1806,24 +2276,80 @@ void ppc_device::ppccom_execute_tlbia()
 
 void ppc_device::ppccom_execute_tlbl()
 {
-	uint32_t address = m_core->param0;
-	int isitlb = m_core->param1;
-	vtlb_entry flags;
-	int entrynum;
+	uint32_t const address = m_core->param0;
+	int const isitlb = m_core->param1;
 
 	if (m_flavor == PPC_MODEL_602) // TODO
 		return;
 
 	// determine entry number; we use machine().rand() for associativity
-	entrynum = ((address >> 12) & 0x1f) | (machine().rand() & 0x20) | (isitlb ? 0x40 : 0);
+	int const entrynum = ((address >> 12) & 0x1f) | (machine().rand() & 0x20) | (isitlb ? 0x40 : 0);
 
-	// Determine the access flags, for both supervisor and user modes.
-	flags = FLAG_VALID | READ_ALLOWED | FETCH_ALLOWED | USER_READ_ALLOWED | USER_FETCH_ALLOWED;
-	if (m_core->spr[SPR603_RPA] & 0x80)
-		flags |= WRITE_ALLOWED | USER_WRITE_ALLOWED;
+	// The real TLB stores the PTE's PP bits and applies the segment's Ks/Kp key at access time.
+	// The VTLB holds per-mode permissions instead, so derive them here from the RPA and the segment
+	// register of the missed address.
+	uint32_t const rpa = m_core->spr[SPR603_RPA];
+	uint32_t const segreg = m_core->sr[address >> 28];
+	uint8_t const pp = rpa & 3;
+	uint8_t const ks = (segreg >> 30) & 1;
+	uint8_t const kp = (segreg >> 29) & 1;
+
+	// tlbli only fills the instruction TLB and tlbld only the data TLB, so an entry grants just the
+	// accesses its own TLB is asked about.
+	vtlb_entry flags = FLAG_VALID;
+	if (isitlb)
+	{
+		flags |= VTLB_603_ITLB;
+		if (page_access_allowed(TR_READ, ks, pp))
+		{
+			flags |= FETCH_ALLOWED;
+		}
+		if (page_access_allowed(TR_READ, kp, pp))
+		{
+			flags |= USER_FETCH_ALLOWED;
+		}
+	}
+	else
+	{
+		flags |= VTLB_603_DTLB;
+		if (page_access_allowed(TR_READ, ks, pp))
+		{
+			flags |= READ_ALLOWED;
+		}
+		if (page_access_allowed(TR_READ, kp, pp))
+		{
+			flags |= USER_READ_ALLOWED;
+		}
+
+		// A store to a page with C = 0 must take the TLB miss on store exception so the handler can set C.
+		if (rpa & 0x80)
+		{
+			flags |= VTLB_603_CHANGED;
+			if (page_access_allowed(TR_WRITE, ks, pp))
+			{
+				flags |= WRITE_ALLOWED;
+			}
+			if (page_access_allowed(TR_WRITE, kp, pp))
+			{
+				flags |= USER_WRITE_ALLOWED;
+			}
+		}
+	}
+
+	// The VTLB has a single entry per effective page, so the instruction and data TLB entries for a page
+	// share it.  Keep the other TLB's permissions when it already maps the page to the same physical page;
+	// otherwise the new translation takes over and the other TLB simply misses again.
+	vtlb_entry const old = vtlb_table()[address >> 12];
+	if (((old & (FLAG_FIXED | FLAG_VALID)) == (FLAG_FIXED | FLAG_VALID)) && (((old ^ rpa) & 0xfffff000) == 0))
+	{
+		vtlb_entry const other = isitlb
+				? (VTLB_603_DTLB | VTLB_603_CHANGED | READ_ALLOWED | WRITE_ALLOWED | USER_READ_ALLOWED | USER_WRITE_ALLOWED)
+				: (VTLB_603_ITLB | FETCH_ALLOWED | USER_FETCH_ALLOWED);
+		flags |= old & other;
+	}
 
 	// load the entry
-	vtlb_load(entrynum, 1, address, (m_core->spr[SPR603_RPA] & 0xfffff000) | flags);
+	vtlb_load(entrynum, 1, address, (rpa & 0xfffff000) | flags);
 }
 
 
@@ -1846,6 +2372,13 @@ void ppc_device::ppccom_execute_mftb()
 	}
 }
 
+
+// The GameCube IPL measures the CPU/bus ratio using PMC1 event 1.
+// Only cycle counting and the global freeze bit are implemented.
+static constexpr bool pmc1_counts_cycles(u32 mmcr0)
+{
+	return !BIT(mmcr0, 31) && BIT(mmcr0, 6, 7) == 1;
+}
 
 /*-------------------------------------------------
     ppccom_execute_mfspr - execute an MFSPR
@@ -1903,15 +2436,11 @@ void ppc_device::ppccom_execute_mfspr()
 				return;
 
 			case SPR601_RTCUR_PWR:
-				m_core->param1 = (total_cycles() - m_rtc_zero_cycles) / clock();
+				m_core->param1 = get_rtc() / 1'000'000'000;
 				return;
 
 			case SPR601_RTCLR_PWR:
-				{
-					// get fractional seconds and convert to nanoseconds
-					const uint64_t remainder = (total_cycles() - m_rtc_zero_cycles) % clock();
-					m_core->param1 = (remainder * 1'000'000'000ULL) / clock();
-				}
+				m_core->param1 = get_rtc() % 1'000'000'000;
 				return;
 		}
 	}
@@ -2002,6 +2531,47 @@ void ppc_device::ppccom_execute_mfspr()
 		}
 	}
 
+	if (is_750_class())
+	{
+		switch (m_core->param0)
+		{
+			/* same as MFTB (see MPC750 family manual, §2.3.5.1) */
+			case SPRVEA_TBL_R:
+				m_core->param1 = get_timebase();
+				return;
+			case SPRVEA_TBU_R:
+				m_core->param1 = get_timebase() >> 32;
+				return;
+		}
+	}
+
+	if (is_750_class() && m_core->param0 == SPR7XX_PMC1)
+	{
+		m_core->param1 = m_core->spr[SPR7XX_PMC1];
+		if (pmc1_counts_cycles(m_core->spr[SPR7XX_MMCR0]))
+			m_core->param1 += total_cycles();
+		return;
+	}
+
+	// the Gekko registers all read back as stored
+	if ((m_cap & PPCCAP_PAIRED_SINGLES) && m_core->param0 >= SPRGEKKO_GQR0 && m_core->param0 <= SPRGEKKO_DMAL)
+	{
+		m_core->param1 = m_core->spr[m_core->param0];
+		return;
+	}
+
+	/* handle the thermal assist unit */
+	if (has_thermal_assist())
+	{
+		switch (m_core->param0)
+		{
+			case SPR7XX_THRM1:
+			case SPR7XX_THRM2:
+				m_core->param1 = get_thrm(m_core->param0);
+				return;
+		}
+	}
+
 	/* default handling */
 	osd_printf_debug("SPR %03X read\n", m_core->param0);
 	m_core->param1 = m_core->spr[m_core->param0];
@@ -2015,6 +2585,52 @@ void ppc_device::ppccom_execute_mfspr()
 
 void ppc_device::ppccom_execute_mtspr()
 {
+	// Gekko paired single, write pipe and locked cache registers
+	if ((m_cap & PPCCAP_PAIRED_SINGLES) && m_core->param0 >= SPRGEKKO_GQR0 && m_core->param0 <= SPRGEKKO_DMAL)
+	{
+		switch (m_core->param0)
+		{
+			// Reprogramming the write pipe discards a partial gather burst,
+			// even when the destination is unchanged. Completed bursts are
+			// delivered synchronously, so the busy bit reads as zero.
+			case SPRGEKKO_WPAR:
+				m_core->spr[SPRGEKKO_WPAR] = m_core->param1 & ~31U;
+				m_wpar_cb(m_core->spr[SPRGEKKO_WPAR]);
+				return;
+
+			// Locked cache DMA. The block count is split across both
+			// registers, with zero denoting 128 lines. Transfers complete
+			// synchronously, so the queue count in HID2 stays zero and a
+			// flush has nothing to discard.
+			case SPRGEKKO_DMAL:
+			{
+				u32 const lower = m_core->param1;
+				m_core->spr[SPRGEKKO_DMAL] = lower & ~3U; // flush and trigger are strobes
+				if (BIT(lower, 1) && !BIT(lower, 0) && BIT(m_core->spr[SPRGEKKO_HID2], 28))
+				{
+					u32 const upper = m_core->spr[SPRGEKKO_DMAU];
+					u32 const blocks = (BIT(upper, 0, 5) << 2) | BIT(lower, 2, 2);
+					u32 const bytes = (blocks ? blocks : 128) * 32;
+					u32 const address = upper & ~31U;
+					u32 const cache = lower & ~31U;
+					for (u32 i = 0; i < bytes; i += 8)
+					{
+						if (BIT(lower, 4))
+							m_program->write_qword(cache + i, m_program->read_qword(address + i));
+						else
+							m_program->write_qword(address + i, m_program->read_qword(cache + i));
+					}
+				}
+				return;
+			}
+
+			// the quantization registers, HID2 and DMAU are plain storage
+			default:
+				m_core->spr[m_core->param0] = m_core->param1;
+				return;
+		}
+	}
+
 	/* handle OEA SPRs */
 	if (m_cap & PPCCAP_OEA)
 	{
@@ -2032,14 +2648,26 @@ void ppc_device::ppccom_execute_mtspr()
 
 			// register that affects the instruction cache
 			case SPR603_HID0:
-				// flush the I-cache on a 0->1 transition of ICFI, konamim2 does this
-				// valid on all OEA parts except 601
-				if ((m_flavor != PPC_MODEL_601) && m_core->m_codepage_any
-						&& ((m_core->param1 & ~m_core->spr[SPR603_HID0]) & SPR60X_HID0_ICFI))
-				{
-					invalidate_code_range(0, 0xffffffff);
-				}
 				m_core->spr[m_core->param0] = m_core->param1;
+
+				// The 750 family clears ICFI and DCFI itself once the invalidate
+				// completes, provided that cache is enabled.
+				if (is_750_class())
+				{
+					if (m_core->param1 & SPR60X_HID0_ICE)
+						m_core->spr[SPR603_HID0] &= ~SPR60X_HID0_ICFI;
+					if (m_core->param1 & SPR60X_HID0_DCE)
+						m_core->spr[SPR603_HID0] &= ~SPR60X_HID0_DCFI;
+				}
+
+				// Setting ICFI invalidates the whole instruction cache on every OEA
+				// part except the 601 (konamim2 relies on it).  Tell the DRC (via
+				// param1) whether compiled code was discarded, so it can leave the
+				// current block like it does after an icbi.  The 601 has no ICFI;
+				// its HID0 holds the little-endian mode bit, which the DRC picks
+				// up itself after the write.
+				if (has_icache_flash_invalidate())
+					m_core->param1 = ((m_core->param1 & SPR60X_HID0_ICFI) && icache_flash_invalidate()) ? 1 : 0;
 				return;
 
 			// registers that affect the memory map
@@ -2090,6 +2718,17 @@ void ppc_device::ppccom_execute_mtspr()
 						}
 					}
 
+					// A 603 BAT hit takes priority over the TLB, but the VTLB is consulted before the BATs, so
+					// fixed entries loaded by tlbld/tlbli inside the BAT's new range would keep shadowing it.
+					// Only the upper register sets the range and the valid bits.
+					const bool is_bat_upper = (m_core->param0 != SPROEA_SDR1) && !(m_core->param0 & 1);
+					if ((m_cap & PPCCAP_603_MMU) && is_bat_upper && (m_core->param1 & 0x3)
+							&& (((m_core->spr[m_core->param0] ^ m_core->param1) & 0xfffe'1fff) != 0))
+					{
+						const uint32_t newupper = m_core->param1;
+						vtlb_flush_fixed(newupper, (~newupper << 15) & 0xfffe'0000);
+					}
+
 					m_core->spr[m_core->param0] = m_core->param1;
 					ppccom_tlb_flush();
 
@@ -2103,6 +2742,19 @@ void ppc_device::ppccom_execute_mtspr()
 			/* decrementer */
 			case SPROEA_DEC:
 				set_decrementer(m_core->param1);
+				return;
+
+			/* OEA timebase (the 601 has the POWER real-time clock instead) */
+			case SPROEA_TBL_W:
+				if (m_flavor == PPC_MODEL_601)
+					break;
+				set_timebase((get_timebase() & u64(0xffffffff00000000U)) | m_core->param1);
+				return;
+
+			case SPROEA_TBU_W:
+				if (m_flavor == PPC_MODEL_601)
+					break;
+				set_timebase((get_timebase() & u64(0x00000000ffffffffU)) | (uint64_t(m_core->param1) << 32));
 				return;
 		}
 	}
@@ -2151,23 +2803,16 @@ void ppc_device::ppccom_execute_mtspr()
 			case SPR603_HASH2:
 			case SPR603_IMISS:
 			case SPR603_ICMP:
+			case SPR603_HID1:
 				return;
 
 			/* write-through no-ops */
 			case SPR603_RPA:
-			case SPR603_HID1:
 			case SPR603_IABR:
 			case SPR603_HID2:
 				m_core->spr[m_core->param0] = m_core->param1;
 				return;
 
-			/* timebase */
-			case SPR603_TBL_W:
-				set_timebase((get_timebase() & ~u64(0xffffffff00000000U)) | m_core->param1);
-				return;
-			case SPR603_TBU_W:
-				set_timebase((get_timebase() & ~u64(0x00000000ffffffffU)) | ((uint64_t)m_core->param1 << 32));
-				return;
 		}
 	}
 
@@ -2222,10 +2867,55 @@ void ppc_device::ppccom_execute_mtspr()
 
 			/* timebase */
 			case SPR4XX_TBLO:
-				set_timebase((get_timebase() & ~u64(0x00ffffff00000000U)) | m_core->param1);
+				set_timebase((get_timebase() & u64(0x00ffffff00000000U)) | m_core->param1);
 				return;
 			case SPR4XX_TBHI:
-				set_timebase((get_timebase() & ~u64(0x00000000ffffffffU)) | ((uint64_t)(m_core->param1 & 0x00ffffff) << 32));
+				set_timebase((get_timebase() & u64(0x00000000ffffffffU)) | (uint64_t(m_core->param1 & 0x00ffffff) << 32));
+				return;
+		}
+	}
+
+	if (is_750_class())
+	{
+		switch (m_core->param0)
+		{
+			/* read-only */
+			case SPR603_HID1:
+				return;
+		}
+	}
+
+	if (is_750_class() && (m_core->param0 == SPR7XX_MMCR0 || m_core->param0 == SPR7XX_PMC1))
+	{
+		// Store a bias against total_cycles() while counting, and the
+		// actual count while frozen. Changing the event preserves PMC1.
+		u32 &pmc1 = m_core->spr[SPR7XX_PMC1];
+		u32 const cycles = total_cycles();
+		if (pmc1_counts_cycles(m_core->spr[SPR7XX_MMCR0]))
+		{
+			pmc1 += cycles;
+		}
+		m_core->spr[m_core->param0] = m_core->param1;
+		if (pmc1_counts_cycles(m_core->spr[SPR7XX_MMCR0]))
+		{
+			pmc1 -= cycles;
+		}
+		return;
+	}
+
+	/* handle the thermal assist unit */
+	if (has_thermal_assist())
+	{
+		switch (m_core->param0)
+		{
+			/* TIN and TIV are set by the comparison */
+			case SPR7XX_THRM1:
+			case SPR7XX_THRM2:
+				m_core->spr[m_core->param0] = m_core->param1 & (SPR7XX_THRM_THRESHOLD | SPR7XX_THRM_TID | SPR7XX_THRM_TIE | SPR7XX_THRM_V);
+				return;
+
+			case SPR7XX_THRM3:
+				m_core->spr[m_core->param0] = m_core->param1 & (SPR7XX_THRM3_SITV | SPR7XX_THRM3_E);
 				return;
 		}
 	}
@@ -2233,6 +2923,74 @@ void ppc_device::ppccom_execute_mtspr()
 	/* default handling */
 	osd_printf_debug("SPR %03X write = %08X\n", m_core->param0, m_core->param1);
 	m_core->spr[m_core->param0] = m_core->param1;
+}
+
+
+/*-------------------------------------------------
+    has_thermal_assist - whether this model has
+    the thermal assist unit (THRM1-THRM3)
+-------------------------------------------------*/
+
+bool ppc_device::has_thermal_assist() const
+{
+	switch (m_flavor)
+	{
+		case PPC_MODEL_740:
+		case PPC_MODEL_740P:
+		case PPC_MODEL_755:
+		case PPC_MODEL_GEKKO:
+		case PPC_MODEL_7400:
+		case PPC_MODEL_7410:
+			return true;
+
+		default:
+			return false;
+	}
+}
+
+
+/*-------------------------------------------------
+    is_750_class - whether this model belongs to
+    the 740/750 family, which includes Gekko
+-------------------------------------------------*/
+
+bool ppc_device::is_750_class() const
+{
+	switch (m_flavor)
+	{
+		case PPC_MODEL_740:
+		case PPC_MODEL_740P:
+		case PPC_MODEL_755:
+		case PPC_MODEL_GEKKO:
+			return true;
+
+		default:
+			return false;
+	}
+}
+
+
+/*-------------------------------------------------
+    get_thrm - read THRM1 or THRM2: with the TAU
+    enabled in THRM3 and the register's V bit set,
+    the comparison against the threshold is always
+    complete (TIV) and TIN gives its result
+-------------------------------------------------*/
+
+uint32_t ppc_device::get_thrm(uint32_t spr) const
+{
+	// TODO: the die temperature is fixed; the sample interval (THRM3 SITV) and the thermal
+	// management exception aren't emulated
+	constexpr uint32_t JUNCTION_TEMPERATURE = 40; // degrees Celsius
+
+	uint32_t data = m_core->spr[spr];
+	if ((m_core->spr[SPR7XX_THRM3] & SPR7XX_THRM3_E) && (data & SPR7XX_THRM_V))
+	{
+		const uint32_t threshold = BIT(data, 23, 7);
+		const bool exceeded = (data & SPR7XX_THRM_TID) ? (JUNCTION_TEMPERATURE < threshold) : (JUNCTION_TEMPERATURE > threshold);
+		data |= SPR7XX_THRM_TIV | (exceeded ? SPR7XX_THRM_TIN : 0);
+	}
+	return data;
 }
 
 
@@ -2408,7 +3166,7 @@ void ppc_device::ppccom_fcmp_vx()
 	uint32_t newexc = 0;
 
 	const bool snan = is_snan_double(a) || is_snan_double(b);
-	const bool fcmpo = (((op >> 1) & 0x3ff) == 0x020);
+	const bool fcmpo = BIT(op, 6); // FCMPO or PS_CMPO0/1
 
 	if (snan)
 	{
@@ -2495,6 +3253,11 @@ void ppc_device::execute_set_input(int inputnum, int state)
 	{
 		case PPC_IRQ:
 			m_core->irq_pending = (m_core->irq_pending & ~1) | ((state != CLEAR_LINE) ? 1 : 0);
+			break;
+
+		case PPC_SMI:
+			if (m_cap & PPCCAP_603_MMU)
+				m_core->irq_pending = (m_core->irq_pending & ~4) | ((state != CLEAR_LINE) ? 4 : 0);
 			break;
 	}
 }

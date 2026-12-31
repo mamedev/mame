@@ -2,13 +2,13 @@
 // copyright-holders:R. Belmont
 /***************************************************************************
 
-	tda7433.cpp - STMicroelectronics TDA7433 I2C volume/tone control
+    tda7433.cpp - STMicroelectronics TDA7433 I2C volume/tone control
     Emulation by R. Belmont
 
-	Master volume, bass and treble, and 4 independent speaker attenuators
-	with mute switches.
+    Master volume, bass and treble, and 4 independent speaker attenuators
+    with mute switches.
 
-	TODO: bass/treble control
+    TODO: bass/treble control
 
 ***************************************************************************/
 

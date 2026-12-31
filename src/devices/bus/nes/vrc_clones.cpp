@@ -41,6 +41,7 @@ DEFINE_DEVICE_TYPE(NES_T230,        nes_t230_device,        "nes_t230",        "
 DEFINE_DEVICE_TYPE(NES_TF1201,      nes_tf1201_device,      "nes_tf1201",      "NES Cart UNL-TF1201 PCB")
 DEFINE_DEVICE_TYPE(NES_TH21311,     nes_th21311_device,     "nes_th21311",     "NES Cart UNL-TH2131-1 PCB")
 DEFINE_DEVICE_TYPE(NES_WAIXING_SGZ, nes_waixing_sgz_device, "nes_waixing_sgz", "NES Cart Waixing San Guo Zhi PCB")
+DEFINE_DEVICE_TYPE(NES_WAIXING_FS306, nes_waixing_fs306_device, "nes_waixing_fs306", "NES Cart Waixing FS-306 PCB")
 DEFINE_DEVICE_TYPE(NES_HENGG_SHJY3, nes_hengg_shjy3_device, "nes_hengg_shjy3", "NES Cart Henggedianzi Shen Hua Jian Yun III PCB")
 
 
@@ -116,6 +117,11 @@ nes_waixing_sgz_device::nes_waixing_sgz_device(const machine_config &mconfig, co
 
 nes_hengg_shjy3_device::nes_hengg_shjy3_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: nes_waixing_sgz_device(mconfig, NES_HENGG_SHJY3, tag, owner, clock, 0x04)
+{
+}
+
+nes_waixing_fs306_device::nes_waixing_fs306_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
+	: nes_konami_vrc4_device(mconfig, NES_WAIXING_FS306, tag, owner, clock), m_prg_bank_c(0), m_ram_start(0xff), m_ram_end(0x00)
 {
 }
 
@@ -664,6 +670,120 @@ void nes_waixing_sgz_device::chr_w(offs_t offset, u8 data)
 			m_chr_match = 0x04;
 			break;
 	}
+}
+
+/*-------------------------------------------------
+
+ Waixing FS-306 board
+
+ Games: Ba Wang de Da Lu (Chinese translation of Sangokushi II)
+
+ VRC4 clone with A0 and A1 on CPU A10 and A11, plus a GAL that
+ maps CHR-RAM in place of some CHR-ROM banks, as on the FS-303
+ board: the number of the CHR-ROM bank that the PPU writes to
+ selects which banks are CHR-RAM. Only 2 KiB of CHR-RAM are
+ mounted. The VRC4 external select ($9C00) also gives a third
+ selectable PRG bank at $C000 and one CIRAM page for each of
+ the four nametables.
+
+ NES 2.0: mapper 544
+
+ In MAME: Supported.
+
+ -------------------------------------------------*/
+
+void nes_waixing_fs306_device::device_start()
+{
+	nes_konami_vrc4_device::device_start();
+	save_item(NAME(m_prg_bank_c));
+	save_item(NAME(m_ram_start));
+	save_item(NAME(m_ram_end));
+
+	// VRC4 A1 and A0
+	m_vrc_ls_prg_a = 11;
+	m_vrc_ls_prg_b = 10;
+}
+
+void nes_waixing_fs306_device::pcb_reset()
+{
+	m_prg_bank_c = 0;
+	select_chr_ram(0x80);   // power-on value of the GAL
+	nes_konami_vrc4_device::pcb_reset();
+}
+
+void nes_waixing_fs306_device::set_prg()
+{
+	prg8_89(m_mmc_prg_bank[0] & 0x1f);
+	prg8_ab(m_mmc_prg_bank[1] & 0x1f);
+	prg8_cd(m_prg_bank_c & 0x1f);
+	prg8_ef(0x1f);
+}
+
+void nes_waixing_fs306_device::set_chr()
+{
+	for (int i = 0; i < 8; i++)
+	{
+		if (chr_ram(m_mmc_vrom_bank[i]))
+			chr1_x(i, m_mmc_vrom_bank[i] & 0x01, CHRRAM);
+		else
+			chr1_x(i, m_mmc_vrom_bank[i], CHRROM);
+	}
+}
+
+// same decoding of the bank number as on the FS-303 board, except for $C8
+void nes_waixing_fs306_device::select_chr_ram(u8 bank)
+{
+	if (!BIT(bank, 7))
+		return;
+
+	// ROM only: empty range
+	m_ram_start = 0xff;
+	m_ram_end = 0x00;
+	if (BIT(bank, 4))
+		return;
+
+	switch (bank & 0xca)
+	{
+		case 0x80: m_ram_start = 0x28; m_ram_end = 0x2b; break;
+		case 0x82: m_ram_start = 0x00; m_ram_end = 0x03; break;
+		case 0x88: m_ram_start = 0x4c; m_ram_end = 0x4f; break;
+		case 0x8a: m_ram_start = 0x64; m_ram_end = 0x67; break;
+		case 0xc0: m_ram_start = 0x46; m_ram_end = 0x47; break;
+		case 0xc2: m_ram_start = 0x7c; m_ram_end = 0x7d; break;
+		case 0xc8: m_ram_start = 0x04; m_ram_end = 0x05; break;
+		case 0xca: break;
+	}
+}
+
+void nes_waixing_fs306_device::chr_w(offs_t offset, u8 data)
+{
+	u16 const bank = m_mmc_vrom_bank[BIT(offset, 10, 3)];
+	if (chr_ram(bank))
+		device_nes_cart_interface::chr_w(offset, data);
+	else
+	{
+		select_chr_ram(bank & 0xff);
+		set_chr();
+	}
+}
+
+void nes_waixing_fs306_device::write_h(offs_t offset, u8 data)
+{
+	LOG("waixing_fs306 write_h, offset: %04x, data: %02x\n", offset, data);
+
+	// VRC4 external select: $9C00 PRG bank at $C000, $9C0C-$9C0F CIRAM page of each nametable
+	if ((offset & 0x7c00) == 0x1c00)
+	{
+		if (BIT(offset, 2))
+			set_nt_page(offset & 0x03, CIRAM, data & 0x01, 1);
+		else
+		{
+			m_prg_bank_c = data;
+			set_prg();
+		}
+	}
+	else
+		nes_konami_vrc4_device::write_h(offset, data);
 }
 
 /*-------------------------------------------------

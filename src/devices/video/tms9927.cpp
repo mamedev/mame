@@ -265,9 +265,17 @@ uint8_t tms9927_device::read(offs_t offset)
 {
 	switch (offset)
 	{
-		case 0x08:  /* READ CURSOR CHARACTER ADDRESS */
-		case 0x09:  /* READ CURSOR ROW ADDRESS */
-			return m_reg[offset - 0x08 + 7];
+		// note these are in the opposite order to the registers for loading the cursor address
+		// TMS9927 datasheet explains this in table 1 "Select Decodes":
+		// S0-S3	Offset	Command
+		// 1000		08		Read Cursor Row Address
+		// 1001		09		Read Cursor Character Address
+
+		case 0x08:  /* READ CURSOR ROW ADDRESS */
+			return m_reg[8];
+
+		case 0x09:  /* READ CURSOR CHARACTER ADDRESS */
+			return m_reg[7];
 
 		default:
 			if (!machine().side_effects_disabled())
@@ -294,7 +302,7 @@ bool tms9927_device::cursor_bounds(rectangle &bounds) const
 	bounds.min_y = cursory * SCANS_PER_DATA_ROW;
 	bounds.max_y = bounds.min_y + SCANS_PER_DATA_ROW - 1;
 
-	return (cursorx < HCOUNT && cursory <= LAST_DISP_DATA_ROW);
+	return (cursorx < HCOUNT && CURSOR_ROW_ADDRESS < DATA_ROWS_PER_FRAME);
 }
 
 

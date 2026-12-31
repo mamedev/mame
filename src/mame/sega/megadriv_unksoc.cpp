@@ -418,6 +418,14 @@ ROM_START( ra145 )
 	ROM_LOAD16_WORD_SWAP( "ra145.bin", 0x000000, 0x8000000, BAD_DUMP CRC(30583950) SHA1(855eae232e3830a505f9bc1a26edb3a7d15ce4d1) )
 ROM_END
 
+ROM_START( pxp3_51 )
+	ROM_REGION(0x8000000, "maincpu", ROMREGION_ERASEFF)
+	ROM_LOAD16_WORD_SWAP( "pxp3_red.bin", 0x0000,  0x8000000, CRC(2099e6c8) SHA1(da068db534809a4b34ae532f9404b37910992f92) )
+
+	ROM_REGION( 0x6000, "mcu", ROMREGION_ERASE00 )
+	ROM_LOAD( "pxp3_8051_mcu_irom_0000-5fff.bin", 0x0000, 0x6000, CRC(95870614) SHA1(88f05790b67ebb4bd3a6df11260552b5a88822ca) )
+ROM_END
+
 void megadriv_dgunl_state::init_dgunl3227()
 {
 	uint8_t* rom = memregion("rom")->base();
@@ -509,3 +517,4 @@ CONS( 2018, dgunl3227,  0,        0, megadriv_dgunl_ntsc, dgunl_1player,        
 CONS( 2018, dgunl3227a, dgunl3227,0, megadriv_dgunl_ntsc, dgunl_1player,         megadriv_dgunl_state, init_dgunl3227,    "dreamGEAR",            "My Arcade Pac-Man Pocket Player (DGUNL-3227, older)", 0 )
 
 CONS( 2018, ra145,      0,        0, megadriv_ra145_ntsc, ra145_6button,         megadriv_ra145_state, init_ra145,        "<unknown>",            "Retro Arcade 16 Bits Classic Edition Mini TV Game Console - 145 Classic Games - TV Arcade Plug and Play (Mega Drive bootlegs)", MACHINE_NOT_WORKING )
+CONS( 201?, pxp3_51,    0,        0, megadriv_ra145_ntsc, ra145_6button,         megadriv_ra145_state, init_ra145,        "<unknown>",            "PXP3 Slim Station (unknown Mega Drive clone SoC with 8051)", MACHINE_NOT_WORKING )

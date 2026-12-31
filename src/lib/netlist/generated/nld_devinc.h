@@ -752,6 +752,12 @@
 	__VA_OPT__(NET_CHECK_PARAM_COUNT(PROM_82S123, PNARGS(__VA_ARGS__), 6)) \
 	NET_REGISTER_DEV(PROM_82S123, name __VA_OPT__(,) __VA_ARGS__)
 
+// usage       : PROM_82S23(name, CEQ, A0, A1, A2, A3, A4)
+// auto connect: VCC, GND
+#define PROM_82S23(name, ...) \
+	__VA_OPT__(NET_CHECK_PARAM_COUNT(PROM_82S23, PNARGS(__VA_ARGS__), 6)) \
+	NET_REGISTER_DEV(PROM_82S23, name __VA_OPT__(,) __VA_ARGS__)
+
 // usage       : EPROM_2716(name, CE2Q, CE1Q, A0, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10)
 // auto connect: VCC, GND
 #define EPROM_2716(name, ...) \

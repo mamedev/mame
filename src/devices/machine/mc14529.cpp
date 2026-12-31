@@ -325,7 +325,7 @@ void mc14529_device::queue_switch_update(unsigned new_address)
 #ifdef MAME_DEBUG
 		fatalerror("mc14529: transition pool exhausted: slot %u\n", slot);
 #else
- 		osd_printf_error("mc14529: transition pool exhausted, forcing early commit of slot %u\n", slot);
+		osd_printf_error("mc14529: transition pool exhausted, forcing early commit of slot %u\n", slot);
 #endif
 		m_pending_timer[slot]->adjust(attotime::never);
 		delay_expired(m_pending_timer[slot]->param());
@@ -388,7 +388,7 @@ void mc14529_device::queue_value_update(unsigned selector, unsigned channel, u8 
 #ifdef MAME_DEBUG
 		fatalerror("mc14529: transition pool exhausted: slot %u\n", slot);
 #else
- 		osd_printf_error("mc14529: transition pool exhausted, forcing early commit of slot %u\n", slot);
+		osd_printf_error("mc14529: transition pool exhausted, forcing early commit of slot %u\n", slot);
 #endif
 		m_pending_timer[slot]->adjust(attotime::never);
 		delay_expired(m_pending_timer[slot]->param());

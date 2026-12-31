@@ -18,7 +18,6 @@ class wecleman_state : public driver_device
 public:
 	wecleman_state(const machine_config &mconfig, device_type type, const char *tag)
 		: driver_device(mconfig, type, tag)
-		, m_videostatus(*this, "videostatus")
 		, m_protection_ram(*this, "protection_ram")
 		, m_blitter_regs(*this, "blitter_regs")
 		, m_pageram(*this, "pageram")
@@ -55,7 +54,6 @@ protected:
 		HOTCHASE_ID
 	};
 
-	optional_shared_ptr<uint16_t> m_videostatus;
 	optional_shared_ptr<uint16_t> m_protection_ram;
 	required_shared_ptr<uint16_t> m_blitter_regs;
 	optional_shared_ptr<uint16_t> m_pageram;
@@ -80,9 +78,6 @@ protected:
 	int32_t m_spr_offsx = 0;
 	int32_t m_spr_offsy = 0;
 	int32_t m_spr_count = 0;
-	int32_t m_cloud_blend = 0;
-	int32_t m_cloud_ds = 0;
-	int32_t m_cloud_visible = 0;
 	int32_t m_sound_hw_type = 0;
 	bool m_hotchase_sound_hs = 0;
 	pen_t m_black_pen{};
@@ -96,7 +91,6 @@ protected:
 
 	void wecleman_txtram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	void wecleman_pageram_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
-	void wecleman_videostatus_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	void wecleman_paletteram16_SSSSBBBBGGGGRRRR_word_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	void wecleman_K00723216_bank_w(uint8_t data);
 	void wecleman_volume_callback(uint8_t data);
@@ -107,7 +101,6 @@ protected:
 
 	uint32_t screen_update_wecleman(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	TIMER_DEVICE_CALLBACK_MEMBER(wecleman_scanline);
-	void draw_cloud(bitmap_rgb32 &bitmap,gfx_element *gfx,uint16_t *tm_base,int x0,int y0,int xcount,int ycount,int scrollx,int scrolly,int tmw_l2,int tmh_l2,int alpha,int pal_offset);
 	void wecleman_unpack_sprites();
 	void bitswap(uint8_t *src,size_t len,int _14,int _13,int _12,int _11,int _10,int _f,int _e,int _d,int _c,int _b,int _a,int _9,int _8,int _7,int _6,int _5,int _4,int _3,int _2,int _1,int _0);
 	void get_sprite_info();

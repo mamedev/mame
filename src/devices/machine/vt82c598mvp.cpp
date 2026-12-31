@@ -14,11 +14,12 @@
 
 #include "logmacro.h"
 
-DEFINE_DEVICE_TYPE(VT82C598MVP_HOST, vt82c598mvp_host_device, "vt82c598mvp_host", "Via VT82C598MVP \"Apollo MVP3\" Host")
+DEFINE_DEVICE_TYPE(VT82C598MVP_HOST, vt82c598mvp_host_device, "vt82c598mvp_host", "VIA VT82C598MVP \"Apollo MVP3\" Host")
 
 vt82c598mvp_host_device::vt82c598mvp_host_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
 	: pci_host_device(mconfig, type, tag, owner, clock)
 	, m_host_cpu(*this, finder_base::DUMMY_TAG)
+	, m_device_id_unlock(0)
 {
 }
 
@@ -76,6 +77,8 @@ void vt82c598mvp_host_device::device_start()
 	save_item(NAME(m_agp_command));
 	save_item(NAME(m_agp_control));
 
+	save_item(NAME(m_device_id_unlock));
+
 	save_item(NAME(m_smiact));
 }
 
@@ -85,6 +88,7 @@ void vt82c598mvp_host_device::device_reset()
 
 	command = 0x0006;
 	status = 0x0290;
+	m_device_id_unlock = 0;
 
 	m_cache_control_1 = m_cache_control_2 = m_noncache_control = m_system_perf_control = 0;
 	m_dram_type = 0;
@@ -124,6 +128,9 @@ u8 vt82c598mvp_host_device::capptr_r()
 void vt82c598mvp_host_device::config_map(address_map &map)
 {
 	pci_host_device::config_map(map);
+	// clear unused ranges
+	map(0x14, 0x33).noprw();
+	map(0x38, 0x4f).noprw();
 	map(0x50, 0x50).lrw8(
 		NAME([this] () { return m_cache_control_1; }),
 		NAME([this] (offs_t offset, u8 data) {
@@ -143,14 +150,14 @@ void vt82c598mvp_host_device::config_map(address_map &map)
 		NAME([this] () { return m_noncache_control; }),
 		NAME([this] (offs_t offset, u8 data) {
 			m_noncache_control = data & 0xf5;
-			LOG("52h: Non-Cacheable Control 2 %02x\n", data);
+			LOG("52h: Non-Cacheable Control %02x\n", data);
 		})
 	);
 	map(0x53, 0x53).lrw8(
 		NAME([this] () { return m_system_perf_control; }),
 		NAME([this] (offs_t offset, u8 data) {
 			m_system_perf_control = data & 0xf0;
-			LOG("53h: System Performance Control 2 %02x\n", data);
+			LOG("53h: System Performance Control %02x\n", data);
 		})
 	);
 	map(0x54, 0x57).lrw16(
@@ -385,6 +392,35 @@ void vt82c598mvp_host_device::config_map(address_map &map)
 		})
 	);
 	// 0xfc ~ 0xff <reserved>
+	// All BIOSes uses this as a device ID override
+	// downgrading itself as a set_ids(0x11060597 VP3 for some reason.
+	// TODO: bit 1 overrides AGP register $a7 in later iterations
+	map(0xfc, 0xff).lrw32(
+		NAME([this] (offs_t offset, u32 mem_mask) {
+			if (!machine().side_effects_disabled())
+				LOG("FCh: <reserved> read %08x\n", mem_mask);
+			return BIT(main_id, 0, 16) << 16 | m_device_id_unlock;
+		}),
+		NAME([this] (offs_t offset, u32 data, u32 mem_mask) {
+			if (ACCESSING_BITS_0_7)
+				m_device_id_unlock = BIT(data, 0);
+			if (m_device_id_unlock)
+			{
+				if (ACCESSING_BITS_16_23)
+				{
+					main_id &= 0xffff'ff00;
+					main_id |= data >> 16;
+				}
+
+				if (ACCESSING_BITS_24_31)
+				{
+					main_id &= 0xffff'00ff;
+					main_id |= data >> 16;
+				}
+			}
+			LOG("FCh: <reserved> write %08x & %08x\n", data, mem_mask);
+		})
+	);
 }
 
 void vt82c598mvp_host_device::aperture_map(address_map &map)
@@ -499,8 +535,12 @@ void vt82c598mvp_host_device::map_extra(
  *
  * VT82C598MVP Bridge section
  *
+ * TODO:
+ * - win98se driver maps two extra I/Os in $1000-$1003 and $1004-$1007
+ *
  */
 
+// win98se: "VIA Tech 8598 CPU to AGP controller"
 DEFINE_DEVICE_TYPE(VT82C598MVP_BRIDGE, vt82c598mvp_bridge_device, "vt82c598mvp_bridge", "Via VT82C598MVP \"Apollo MVP3\" PCI-to-PCI Bridge")
 
 vt82c598mvp_bridge_device::vt82c598mvp_bridge_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)

@@ -23,12 +23,15 @@ PCB has a single OSC at 24MHz
 *******************************************************************************************/
 
 #include "emu.h"
+
 #include "cpu/arm7/arm7.h"
 #include "machine/acorn_ioc.h"
 #include "machine/acorn_memc.h"
 #include "machine/acorn_vidc.h"
 #include "machine/pcf8583.h"
+
 #include "screen.h"
+#include "speaker.h"
 
 
 namespace {

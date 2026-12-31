@@ -718,13 +718,14 @@ public:
 		m_io_p1(*this, "IN0")
 	{ }
 
-	void vt1682_lxts3(machine_config& config);
-	void vt1682_24c02(machine_config& config);
-	void vt1682_unk1682(machine_config& config);
+	void vt1682_lxts3(machine_config &config) ATTR_COLD;
+	void vt1682_24c02(machine_config &config) ATTR_COLD;
+	void vt1682_unk1682(machine_config &config) ATTR_COLD;
+	void vt1682_maxipes60_24c02(machine_config &config) ATTR_COLD;
 
-	void unk1682_init();
-	void njp60in1_init();
-	void pgs268_init();
+	void unk1682_init() ATTR_COLD;
+	void njp60in1_init() ATTR_COLD;
+	void pgs268_init() ATTR_COLD;
 
 protected:
 	uint8_t uio_porta_r();
@@ -6245,6 +6246,14 @@ void vt1682_lxts3_state::vt1682_24c02(machine_config& config)
 	I2C_24C02(config, m_seeprom);
 }
 
+void vt1682_lxts3_state::vt1682_maxipes60_24c02(machine_config& config)
+{
+	vt1682_24c02(config);
+
+	M6502_SWAP_OP_D5_D6(config.replace(), m_maincpu, MAIN_CPU_CLOCK_NTSC); // doesn't use the same bitswap as the other VT1682 games...
+	m_maincpu->set_addrmap(AS_PROGRAM, &vt1682_lxts3_state::vt_vt1682_map);
+}
+
 void vt1682_anpncpc_state::anpncpc(machine_config& config)
 {
 	vt1682_lxts3(config);
@@ -6483,6 +6492,21 @@ ROM_START( unk1682 )
 ROM_END
 
 
+ROM_START( maxips60 )
+	ROM_REGION( 0x1000, "internal", 0 )
+	// Internal ROM dumped from this unit, but not used (software boots from external ROM)
+	// This is a generic looking VRT program designed to boot software from a NAND, it also
+	// doesn't use the opcode bitswap, unlike the external ROM
+	ROM_LOAD( "vt1682_introm.bin", 0x00000, 0x1000, CRC(c213b318) SHA1(a75c3f87032cfbc144c9073f5b9e22911fdce9b8) )
+
+	ROM_REGION( 0x2000000, "mainrom", 0 )
+	ROM_LOAD( "maxipesfik_60in1.u7", 0x00000, 0x2000000, CRC(6a7f6d0a) SHA1(c00b0e3297a27239bde2f0143107066480d7c626) )
+
+	// This contains the parameters for the LCD
+	ROM_REGION( 0x100, "seeprom", 0 )
+	ROM_LOAD( "24c02.u6", 0x00000, 0x100, CRC(39e70525) SHA1(aa432bd780eeda23369500d206dc8f74696afed1) )
+ROM_END
+
 ROM_START( njp60in1 )
 	ROM_REGION( 0x2000000, "mainrom", 0 )
 	ROM_LOAD( "60-in-1.bin", 0x00000, 0x2000000, CRC(7b2ee951) SHA1(fc7c214704908b85676efc64a21930483d24a457) )
@@ -6562,6 +6586,11 @@ ROM_START( cmpmx11 )
 	// this set doesn't use external banking, and expects the 8Mbytes to map straight
 ROM_END
 
+ROM_START( cmpkt30 )
+	ROM_REGION( 0x4000000, "mainrom", ROMREGION_ERASE00 )
+	ROM_LOAD( "cmp30in1.u3", 0x000000, 0x800000, CRC(2bc18659) SHA1(95efdbadfb39ae072783a1cef6e61d996615b2c9) )
+ROM_END
+
 } // anonymous namespace
 
 
@@ -6639,6 +6668,8 @@ CONS( 200?, dance555,  0,  0,  vt1682_exsportp,   dance555, vt1682_exsport_state
 // has 21.477 Mhz XTAL
 CONS( 200?, njp60in1,  0,  0,   vt1682_24c02, njp60in1, vt1682_lxts3_state, njp60in1_init, "<unknown>", "NJ Pocket 60-in-1 handheld 'X zero' (NTSC)", MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND)
 
+CONS( 200?, maxips60,  0,  0,   vt1682_maxipes60_24c02, njp60in1, vt1682_lxts3_state, regular_init, "GoGEN", "Maxipes Fik 60-in-1", MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND)
+
 // fewer than 268 games, there are repeats
 CONS( 200?, pgs268,  0,  0,   vt1682_24c02, njp60in1, vt1682_lxts3_state, pgs268_init, "<unknown>", "Portable Game Station 268-in-1", MACHINE_IMPERFECT_GRAPHICS | MACHINE_IMPERFECT_SOUND)
 
@@ -6670,3 +6701,6 @@ CONS( 2007, cmpmx11,     0,        0,  mx10, mx10, vt1682_mx10_state, mx10_init,
 // only Jungle Soft is shown on box for manufacturer details, 30-in-1 versions also exist
 // see https://bootleggames.fandom.com/wiki/Classic_Max_Pocket for other units with these games
 CONS( 2007, cmpmx10,     0,        0,  mx10, mx10, vt1682_mx10_state, mx10_init, "Jungle Soft",    "Classic Max Pocket Mx-10 - 12 in 1 (vertical)", ROT270 | MACHINE_IMPERFECT_GRAPHICS )
+
+// a version of this also exists on VT36x hardware
+CONS( 2008, cmpkt30,     0,        0,  mx10, mx10, vt1682_mx10_state, mx10_init, "Jungle Soft",    "Classic Max Pocket - 30 in 1 (horizontal)", MACHINE_IMPERFECT_GRAPHICS )

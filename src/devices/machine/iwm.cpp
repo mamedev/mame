@@ -23,6 +23,8 @@ DEFINE_DEVICE_TYPE(IWM, iwm_device, "iwm", "Apple IWM floppy controller")
 
 iwm_device::iwm_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock, uint32_t q3_clock) :
 	applefdintf_device(mconfig, IWM, tag, owner, clock),
+	m_q3_count(*this),
+	m_q3_time(*this),
 	m_floppy(nullptr),
 	m_q3_clock(q3_clock)
 {
@@ -31,6 +33,9 @@ iwm_device::iwm_device(const machine_config &mconfig, const char *tag, device_t 
 void iwm_device::device_start()
 {
 	applefdintf_device::device_start();
+
+	m_q3_count.resolve();
+	m_q3_time.resolve();
 
 	m_timer = timer_alloc(FUNC(iwm_device::update_timer_tick), this);
 	save_item(NAME(m_last_sync));
@@ -287,11 +292,18 @@ void iwm_device::data_w(u8 data)
 
 u64 iwm_device::time_to_cycles(const attotime &tm) const
 {
+	// A host whose Q3 is not a steady clock counts it for us
+	if(m_q3_clock_active && !m_q3_count.isnull())
+		return m_q3_count(tm);
+
 	return tm.as_ticks(m_q3_clock_active ? m_q3_clock : clock());
 }
 
 attotime iwm_device::cycles_to_time(u64 cycles) const
 {
+	if(m_q3_clock_active && !m_q3_time.isnull())
+		return m_q3_time(cycles);
+
 	return attotime::from_ticks(cycles, m_q3_clock_active ? m_q3_clock : clock());
 }
 
@@ -337,7 +349,7 @@ void iwm_device::write_clock_start()
 {
 	if(is_sync() && m_q3_clock) {
 		m_q3_clock_active = true;
-		m_last_sync = machine().time().as_ticks(m_q3_clock);
+		m_last_sync = time_to_cycles(machine().time());
 	}
 	if(m_floppy)
 		m_floppy->write_start(cycles_to_time(m_last_sync));
@@ -356,7 +368,7 @@ void iwm_device::sync()
 	if(!m_active)
 		return;
 
-	u64 next_sync = machine().time().as_ticks(m_q3_clock_active ? m_q3_clock : clock());
+	u64 next_sync = time_to_cycles(machine().time());
 	switch(m_rw) {
 	case MODE_IDLE:
 		m_last_sync = next_sync;

@@ -24,7 +24,7 @@ public:
 	virtual uint8_t chr_r(offs_t offset) override;
 	virtual uint8_t nt_r(offs_t offset) override;
 
-	virtual void scanline_irq(int scanline, bool vblank, bool blanked) override;
+	virtual void hblank_irq(int scanline, bool vblank, bool blanked) override;
 	virtual void pcb_reset() override;
 
 protected:

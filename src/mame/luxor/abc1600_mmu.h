@@ -11,20 +11,32 @@
 
 #pragma once
 
+#include "abc1600_fpu.h"
+
 #include "cpu/m68000/m68008.h"
 #include "machine/watchdog.h"
 
 class abc1600_mmu_device : public device_t, public device_memory_interface, public device_state_interface
 {
 public:
+	using pack_delegate = device_delegate<u64 (u64 das, bool write)>;
+
 	abc1600_mmu_device(machine_config const &mconfig, char const *tag, device_t *owner, u32 clock = 0);
 
 	template <typename T> void set_cpu(T &&tag) { m_maincpu.set_tag(std::forward<T>(tag)); }
+	template <typename T> void set_fpu(T &&tag) { m_fpu.set_tag(std::forward<T>(tag)); }
+	template <typename... T> void set_pack_callback(T &&... args) { m_pack_cb.set(std::forward<T>(args)...); }
 	template <int N> auto in_tren_cb() { return m_read_tren[N].bind(); }
 	template <int N> auto out_tren_cb() { return m_write_tren[N].bind(); }
 
-	void partst_w(int state) { m_partst = state; }
+	auto nmi_cb() { return m_write_nmi.bind(); }
+
+	void partst_w(int state);
+	void nmiack_w();
+	void hrst_w();
 	void rstbut_w(int state) { m_rstbut = state; }
+	void sysfs_w(int state) { m_sysfs = state; }
+	void sysscc_w(int state) { m_sysscc = state; }
 
 	void dmamap_w(offs_t offset, uint8_t data);
 
@@ -45,6 +57,7 @@ public:
 
 protected:
 	// device_t implementation
+	virtual void device_resolve_objects() override ATTR_COLD;
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 
@@ -56,12 +69,12 @@ protected:
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
 
 private:
-	static constexpr int DMAOK = 0x04;
-
 	enum {
 		AS_BOOT = 7,
 		AS_MAC = 8
 	};
+
+	static constexpr offs_t RAM_SIZE = 0x100000;
 
 	enum {
 		DMAMAP_R2_LO = 0,
@@ -77,7 +90,7 @@ private:
 		friend class abc1600_mmu_device;
 
 	public:
-		mmu(m68008_device *maincpu, address_space &boot, address_space &program, address_space &cpu_space, address_space &mac_space, u8 *segment_ram, u16 *page_ram);
+		mmu(abc1600_mmu_device &host, m68008_device *maincpu, pack_delegate &pack, address_space &boot, address_space &program, address_space &cpu_space, address_space &mac_space, u8 *segment_ram, u16 *page_ram);
 		virtual ~mmu() = default;
 
 		virtual u8 read_program(offs_t addr) override;
@@ -89,7 +102,11 @@ private:
 		virtual bool translate(int spacenum, int intention, offs_t &address, address_space *&target_space) override;
 
 	private:
+		enum class bus_target : u8 { OTHER, RAM, VIDEO, IO, INTACK };
+
+		abc1600_mmu_device &m_host;
 		m68008_device *m_maincpu;
+		pack_delegate &m_pack;
 		u8 *m_segment_ram;
 		u16 *m_page_ram;
 		address_space &m_a_boot, &m_a_program, &m_a_cpu_space, &m_a_mac_space;
@@ -106,23 +123,36 @@ private:
 		offs_t get_physical_address(offs_t logical, int task, bool &nonx, bool &wp);
 		u8 mmu_read(offs_t logical, int intention);
 		void mmu_write(offs_t logical, u8 data);
+		static bus_target physical_target(offs_t physical);
+		void bus_cycle(bus_target target, bool write);
 
-		bool m_super = false;
-		bool m_boote = 0;
-		bool m_magic = 0;
-		int m_task = 0;
-		u8 m_cause = 0;
+		bool m_super;
+		bool m_boote;
+		bool m_magic;
+		int m_task;
+		u8 m_cause;
+
+		u64 m_cycle_base; // CPU clock periods before the last reset
+
+		// bus timing in half CPU clock periods
+		u64 m_bus_end;
+		u64 m_refresh;
+		u64 m_rack_ready;
 	};
 
+	pack_delegate m_pack_cb;
 	devcb_read8::array<3> m_read_tren;
 	devcb_write8::array<3> m_write_tren;
+	devcb_write_line m_write_nmi;
 
 	required_device<m68008_device> m_maincpu;
 	std::unique_ptr<mmu> m_mmu;
 	address_space_config m_boot_config, m_program_config, m_cpu_space_config, m_s_program_config;
 	required_device<watchdog_timer_device> m_watchdog;
+	required_device<abc1600_fpu_slot_device> m_fpu;
 	memory_share_creator<u8> m_segment_ram;
 	memory_share_creator<u16> m_page_ram;
+	memory_share_creator<u8> m_parity; // RAM bytes with wrong parity, one bit each
 
 	void boot_map(address_map &map) ATTR_COLD;
 	void mac_map(address_map &map) ATTR_COLD;
@@ -145,8 +175,17 @@ private:
 	uint8_t dma_iorq_r(int dmamap, offs_t offset);
 	void dma_iorq_w(int dmamap, offs_t offset, uint8_t data);
 
-	bool m_rstbut = 0;
-	bool m_partst = 0;
+	void parity_w(offs_t physical);
+	void parity_r(offs_t physical, bool dma);
+
+	bool m_rstbut;
+	bool m_partst;
+
+	// RAM parity
+	bool m_parity_error;                // 18B/2
+	bool m_parity_used;                 // some bytes have been written with wrong parity
+	bool m_sysfs;
+	bool m_sysscc;
 
 	u8 m_dmamap[8];
 };

@@ -10,12 +10,15 @@
 
 #include "emu.h"
 #include "debugger.h"
-#include "osdepend.h"
-#include "video.h"
+
 #include "debug/debugcpu.h"
 #include "debug/debugcmd.h"
 #include "debug/debugcon.h"
 #include "debug/debugvw.h"
+#include "video.h"
+
+#include "osdepend.h"
+
 #include <cctype>
 
 /***************************************************************************

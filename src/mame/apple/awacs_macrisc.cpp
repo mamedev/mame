@@ -57,6 +57,7 @@ awacs_macrisc_device::awacs_macrisc_device(const machine_config &mconfig, device
 	, m_output_cb(*this, 0)
 	, m_input_cb(*this)
 	, m_stream(nullptr)
+	, m_registers{}
 {
 }
 

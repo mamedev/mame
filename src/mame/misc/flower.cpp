@@ -8,8 +8,7 @@
     original "wiped off due of not anymore licensable" driver by insideoutboy.
 
     TODO:
-    - CPU speed is probably wrong. The pacing is fine at 3.072MHz, but then
-      the game locks up sometimes. Or is the cause elsewhere?
+    - verify CPU clock divider;
     - priority might be wrong in some places (title screen stars around the
       galaxy, planet ship 3rd boss, 2nd boss);
     - sound chips (similar to Namco custom chips?)
@@ -506,21 +505,25 @@ void flower_state::slave_irq_ack_w(int state)
 void flower_state::flower(machine_config &config)
 {
 	constexpr XTAL MASTER_CLOCK = 18.432_MHz_XTAL;
+	constexpr XTAL CPU_CLOCK = MASTER_CLOCK / 6;
 
-	Z80(config, m_mastercpu, MASTER_CLOCK / 4); // divider unknown
+	Z80(config, m_mastercpu, CPU_CLOCK);
 	m_mastercpu->set_addrmap(AS_PROGRAM, &flower_state::shared_map);
 
-	Z80(config, m_slavecpu, MASTER_CLOCK / 4); // divider unknown
+	Z80(config, m_slavecpu, CPU_CLOCK);
 	m_slavecpu->set_addrmap(AS_PROGRAM, &flower_state::shared_map);
 
-	Z80(config, m_audiocpu, MASTER_CLOCK / 4); // divider unknown
+	Z80(config, m_audiocpu, CPU_CLOCK);
 	m_audiocpu->set_addrmap(AS_PROGRAM, &flower_state::audio_map);
 	m_audiocpu->set_periodic_int(FUNC(flower_state::irq0_line_hold), attotime::from_hz(90));
 
 	config.set_maximum_quantum(attotime::from_hz(m_mastercpu->clock() / 4));
 
 	ls259_device &outlatch(LS259(config, "outlatch")); // M74LS259P @ 11K
-	outlatch.q_out_cb<0>().set_nop();
+	// The master raises Q0 at $008c after clearing shared RAM, releasing the slave from reset.
+	// Otherwise the clear wipes out the slave's first ready flag at $c01c. The
+	// vblank handlers then run a frame apart and can starve the master's main loop.
+	outlatch.q_out_cb<0>().set_inputline(m_slavecpu, INPUT_LINE_RESET).invert();
 	outlatch.q_out_cb<1>().set(FUNC(flower_state::flipscreen_w));
 	outlatch.q_out_cb<2>().set(FUNC(flower_state::master_irq_ack_w));
 	outlatch.q_out_cb<3>().set(FUNC(flower_state::slave_irq_ack_w));

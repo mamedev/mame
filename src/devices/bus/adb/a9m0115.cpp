@@ -3,8 +3,8 @@
 /*********************************************************************
 
     a9m0115.cpp
-	Apple A9M0115 Extended Keyboard
-	Apple A9M3501 Extended Keyboard II
+    Apple A9M0115 Extended Keyboard
+    Apple A9M3501 Extended Keyboard II
     by R. Belmont
 
     Port 1: bits 3-0: Key matrix row select.  This is a row *number* 0-15 fed
@@ -35,7 +35,7 @@
 
     Handler ID 2 is reported by default.  A Listen Register 3 can switch the
     keyboard to handler 3, which makes the right-hand modifiers report unique
-	scan codes.
+    scan codes.
 
 *********************************************************************/
 
@@ -263,7 +263,7 @@ void a9m0115_device::device_add_mconfig(machine_config &config)
 	m_mcu->p2_in_cb().set_ioport("P2");
 	m_mcu->t0_in_cb().set(FUNC(a9m0115_device::t0_r));
 	m_mcu->t1_in_cb().set(FUNC(a9m0115_device::t1_r));
-	// The firmware read-modify-writes Port 1 to change rows, 
+	// The firmware read-modify-writes Port 1 to change rows,
 	// and leaving the callback unset makes "in a,p1" return
 	// the latched value.
 }

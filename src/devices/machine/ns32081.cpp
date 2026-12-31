@@ -110,6 +110,9 @@ template <typename T> T ns32081_device_base::read()
 	{
 		T const data = m_op[2].value >> (m_op[2].issued * 8);
 
+		if (machine().side_effects_disabled())
+			return data;
+
 		m_op[2].issued += sizeof(T);
 
 		LOG("read %d data 0x%0*x (%s)\n",
@@ -124,7 +127,8 @@ template <typename T> T ns32081_device_base::read()
 		return data;
 	}
 
-	logerror("read protocol error (%s)\n", machine().describe_context());
+	if (!machine().side_effects_disabled())
+		logerror("read protocol error (%s)\n", machine().describe_context());
 	return 0;
 }
 
@@ -657,6 +661,9 @@ u16 ns32081_device_base::status(int *icount)
 {
 	if (m_state == STATUS)
 	{
+		if (machine().side_effects_disabled())
+			return m_status;
+
 		m_state = (m_op[2].issued == m_op[2].expected) ? IDLE : RESULT;
 
 		if (icount)
@@ -668,7 +675,8 @@ u16 ns32081_device_base::status(int *icount)
 		return m_status;
 	}
 
-	logerror("status protocol error (%s)\n", machine().describe_context());
+	if (!machine().side_effects_disabled())
+		logerror("status protocol error (%s)\n", machine().describe_context());
 	return 0;
 }
 
@@ -703,7 +711,7 @@ void ns32081_device::state_add(device_state_interface &parent, int &index)
 	ns32081_device_base::state_add(parent, index);
 
 	for (unsigned i = 0; i < 8; i++)
-		parent.state_add(index++, util::string_format("F%d", i).c_str(), m_f[i]).formatstr("%08X");
+		parent.state_add(index++, util::string_format("F%d", i), m_f[i]).formatstr("%08X");
 }
 
 void ns32081_device::reg_get(unsigned const op_size, u64 &op_value, unsigned const reg) const
@@ -769,7 +777,7 @@ void ns32381_device::state_add(device_state_interface &parent, int &index)
 	ns32081_device_base::state_add(parent, index);
 
 	for (unsigned i = 0; i < 8; i++)
-		parent.state_add(index++, util::string_format("L%d", i).c_str(), m_l[i]).formatstr("%016X");
+		parent.state_add(index++, util::string_format("L%d", i), m_l[i]).formatstr("%016X");
 }
 
 void ns32381_device::reg_get(unsigned const op_size, u64 &op_value, unsigned const reg) const

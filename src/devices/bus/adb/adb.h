@@ -61,6 +61,9 @@ private:
 
 	adb_dev_t m_dev[MAX_DEVICES];
 	unsigned m_devcnt;
+	std::vector<device_execute_interface *> m_execs;
+	emu_timer *m_host_timer;
+	attotime m_interleave_end;
 
 	int m_adb_line;
 	int m_poweron_line;
@@ -75,6 +78,7 @@ private:
 	void update_adb_line();
 	void update_poweron_line();
 	void update_anykeydown();
+	TIMER_CALLBACK_MEMBER(host_line_sync);
 
 	friend class adb_device_interface;
 };

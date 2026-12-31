@@ -32,6 +32,8 @@ SMPC NVRAM contents:
 #include "screen.h"
 #include "coreutil.h"
 
+#include <algorithm>
+
 #define LOG_COMMAND (1U << 1)
 #define LOG_PAD_CMD (1U << 2)
 
@@ -146,6 +148,7 @@ void smpc_hle_device::device_start()
 	save_item(NAME(m_prev_cdoff));
 
 	m_cmd_timer = timer_alloc(FUNC(smpc_hle_device::handle_command), this);
+	m_syshalt_timer = timer_alloc(FUNC(smpc_hle_device::system_halt), this);
 	m_rtc_timer = timer_alloc(FUNC(smpc_hle_device::handle_rtc_increment), this);
 	m_intback_timer = timer_alloc(FUNC(smpc_hle_device::intback_continue_request), this);
 	m_sndres_timer = timer_alloc(FUNC(smpc_hle_device::sound_reset), this);
@@ -170,6 +173,7 @@ void smpc_hle_device::device_reset()
 	memset(m_oreg, 0, 32);
 
 	m_cmd_timer->reset();
+	m_syshalt_timer->reset();
 	m_intback_timer->reset();
 	m_sndres_timer->reset();
 	m_comreg = 0xff;
@@ -399,11 +403,16 @@ void smpc_hle_device::command_register_w(uint8_t data)
 			// This takes the equivalent of 3~4 frame cycles.
 			// (cfr. diagram on page 3 of SMPC manual)
 			// - shanhigw/sokyugrt/prikura (would otherwise set 2 credits at startup)
-			m_syshalt(1);
+			// The halt is deferred so that the BIOS clock change routine gets to execute the SLEEP
+			// that follows the command write, putting the Master SH2 in standby mode (which
+			// initializes its FRT, cfr. SH7604 hardware manual table 14.3).
+			// - madden98u otherwise dispatches to the (switched off) Slave SH2 after the FMV
+			//   from a stale input capture flag and hangs.
+			m_syshalt_timer->adjust(attotime::from_usec(10));
 
 			m_ckchg_tick = 5;
 
-			m_cmd_timer->adjust(m_screen->time_until_pos(m_screen->visible_area().max_y, 0));
+			m_cmd_timer->adjust(m_screen->time_until_pos(m_screen->visible_area().bottom(), 0));
 
 			break;
 		case 0x10:
@@ -437,6 +446,11 @@ void smpc_hle_device::command_register_w(uint8_t data)
 	}
 }
 
+
+TIMER_CALLBACK_MEMBER(smpc_hle_device::system_halt)
+{
+	m_syshalt(1);
+}
 
 TIMER_CALLBACK_MEMBER(smpc_hle_device::handle_command)
 {
@@ -512,11 +526,11 @@ TIMER_CALLBACK_MEMBER(smpc_hle_device::handle_command)
 				m_sndres(1);
 
 				// setup the new dot select
-				m_cur_dotsel = (m_comreg & 1) ^ 1;
+				m_cur_dotsel = BIT(~m_comreg, 0);
 			}
 
 			if (m_ckchg_tick >= 1)
-				m_cmd_timer->adjust(m_screen->time_until_pos(m_screen->visible_area().max_y, 0));
+				m_cmd_timer->adjust(m_screen->time_until_pos(m_screen->visible_area().bottom(), 0));
 			else
 			{
 				// send an unconditional NMI to Master SH2
@@ -574,7 +588,7 @@ TIMER_CALLBACK_MEMBER(smpc_hle_device::handle_command)
 			return;
 	}
 
-//	LOGMASKED(LOG_COMMAND, "acknowledge for command %02x\n", m_comreg);
+	//LOGMASKED(LOG_COMMAND, "acknowledge for command %02x\n", m_comreg);
 	m_command_in_progress = false;
 	m_oreg[31] = m_comreg;
 	sf_ack(false);
@@ -589,16 +603,13 @@ TIMER_CALLBACK_MEMBER(smpc_hle_device::sound_reset)
 
 void smpc_hle_device::resolve_intback()
 {
-	int i;
-
 	m_command_in_progress = false;
 
 	if(m_intback_buf[0] != 0)
 	{
 		m_oreg[0] = ((m_smem[4] & 0x80) | ((!m_NMI_reset & 1) << 6));
 
-		for(i = 0; i < 7; i++)
-			m_oreg[1+i] = m_rtc_data[i];
+		std::copy_n(m_rtc_data, 7, &m_oreg[1]);
 
 		m_oreg[8] = 0; // CTG0 / CTG1?
 
@@ -615,24 +626,22 @@ void smpc_hle_device::resolve_intback()
 		m_oreg[10] = 0 << 7 |
 					 m_cur_dotsel << 6 |
 					 1 << 5 |
-					 ((m_prev_sshoff & 1) ^ 1) << 4 |
+					 BIT(~m_prev_sshoff, 0) << 4 |
 					 0 << 3 |
 					 1 << 2 |
 					 0 << 1 |
-					 ((m_prev_sndoff & 1) ^ 1) << 0;
+					 BIT(~m_prev_sndoff, 0) << 0;
 
 		/*
 		 * -x-- ---- CDON
 		 * ---- --1- <unknown>
 		 */
-		m_oreg[11] = ((m_prev_cdoff & 1) ^ 1) << 6
+		m_oreg[11] = BIT(~m_prev_cdoff, 0) << 6
 					| (1 << 1);
 
-		for(i=0;i<4;i++)
-			m_oreg[12+i] = m_smem[i];
+		std::copy_n(m_smem, 4, &m_oreg[12]);
 
-		for(i=0;i<15;i++)
-			m_oreg[16+i] = 0xff; // undefined
+		std::fill_n(&m_oreg[16], 15, 0xff); // undefined
 
 		m_intback_stage = (m_intback_buf[1] & 8) >> 3; // first peripheral
 		sr_set(0x40 | (m_intback_stage << 5));
@@ -683,14 +692,11 @@ TIMER_CALLBACK_MEMBER(smpc_hle_device::intback_continue_request)
 
 int smpc_hle_device::DectoBCD(int num)
 {
-	int i, cnt = 0, tmp, res = 0;
+	int cnt = 0, res = 0;
 
-	while (num > 0) {
-		tmp = num;
-		while (tmp >= 10) tmp %= 10;
-		for (i=0; i<cnt; i++)
-			tmp *= 16;
-		res += tmp;
+	while (num > 0)
+	{
+		res += (num % 10) << (cnt * 4);
 		cnt++;
 		num /= 10;
 	}

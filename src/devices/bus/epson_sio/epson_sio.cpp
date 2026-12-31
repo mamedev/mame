@@ -10,6 +10,7 @@
 #include "epson_sio.h"
 
 // supported devices
+#include "hx20dc.h"
 #include "pf10.h"
 #include "tf20.h"
 
@@ -102,6 +103,7 @@ void epson_sio_device::pout_w(int state)
 
 void epson_sio_devices(device_slot_interface &device)
 {
+	device.option_add("hx20dc", EPSON_HX20DC);
 	device.option_add("pf10", EPSON_PF10);
 	device.option_add("tf20", EPSON_TF20);
 }

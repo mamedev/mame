@@ -26,6 +26,9 @@
 #include "util/endianness.h"
 #include "util/vecstream.h"
 
+#include <algorithm>
+#include <bit>
+#include <cmath>
 #include <locale>
 
 
@@ -46,7 +49,7 @@
 #define MODE_USER                       0x04
 
 // Mask for the actual part of a vTLB entry that needs to cause a recompile
-#define VTLB_MAPPING_MASK               (~vtlb_entry(FLAGS_MASK) | FLAG_VALID)
+#define VTLB_MAPPING_MASK               (~vtlb_entry(POWERPC_MIN_PAGE_MASK) | FLAG_VALID)   // physical page and valid bit only; the 603 tag bits above FLAGS_MASK may change without remapping
 
 // exit codes
 #define EXECUTE_OUT_OF_CYCLES           0
@@ -108,10 +111,10 @@
     already allocated
 -------------------------------------------------*/
 
-inline void ppc_device::alloc_handle(drcuml_state *drcuml, uml::code_handle **handleptr, const char *name)
+inline void ppc_device::alloc_handle(uml::code_handle **handleptr, const char *name)
 {
 	if (*handleptr == nullptr)
-		*handleptr = drcuml->handle_alloc(name);
+		*handleptr = m_drcuml.handle_alloc(name);
 }
 
 
@@ -243,7 +246,7 @@ void ppc_device::execute_run()
 	do
 	{
 		// run as much as we can
-		execute_result = m_drcuml->execute(*m_entry);
+		execute_result = m_drcuml.execute(*m_entry);
 
 		// if we need to recompile, do it
 		if (execute_result == EXECUTE_MISSING_CODE)
@@ -314,11 +317,14 @@ void ppc_device::ppcdrc_add_hotspot(offs_t pc, uint32_t opcode, uint32_t cycles)
 void ppc_device::code_flush_cache()
 {
 	// empty the transient cache contents
-	m_drcuml->reset();
+	m_drcuml.reset();
 
 	// no compiled code remains, so forget which pages held it
 	std::fill(m_codepage_bits.begin(), m_codepage_bits.end(), 0);
 	m_core->m_codepage_any = false;
+	m_code_snapshots.clear();
+	std::fill(m_physpage_bits.begin(), m_physpage_bits.end(), 0);
+	m_physpage_logical.clear();
 
 	// the generated code is gone, so the reuse entries pointing to it can be flushed
 	m_reuse_cache.clear();
@@ -327,9 +333,132 @@ void ppc_device::code_flush_cache()
 	// also release the per-block translation checks
 	for (ppc_entry_check *chk : m_entry_checks)
 	{
-		m_cache.dealloc(chk, sizeof(*chk));
+		m_drcuml.cache_dealloc(chk, sizeof(*chk));
 	}
 	m_entry_checks.clear();
+}
+
+
+/*-------------------------------------------------
+    signal_external_write - another bus master
+    wrote this physical range
+-------------------------------------------------*/
+
+void ppc_device::signal_external_write(offs_t physical_address, u32 length)
+{
+	if (!length)
+	{
+		return;
+	}
+
+	// a write anywhere in the reservation granule cancels the reservation
+	const offs_t last = physical_address + std::min<offs_t>(length - 1, ~physical_address);
+	if (m_core->reserve && ((physical_address & m_reservation_mask) <= m_core->reserve_address) && ((last & m_reservation_mask) >= m_core->reserve_address))
+	{
+		m_core->reserve = 0;
+	}
+
+	// Physical pages are only tracked from the first report on, so drop everything
+	// compiled before then.
+	if (!m_track_physical_code)
+	{
+		m_track_physical_code = true;
+		m_cache_dirty = true;
+		return;
+	}
+
+	// recompile every block that was compiled from a written page
+	for (uint32_t page = physical_address >> 12; page <= (last >> 12); page++)
+	{
+		if (BIT(m_physpage_bits[page >> 3], page & 7))
+		{
+			m_physpage_bits[page >> 3] &= ~(1 << (page & 7));
+			const auto found = m_physpage_logical.find(page);
+			if (found != m_physpage_logical.end())
+			{
+				for (const uint32_t logical : found->second)
+				{
+					m_drcuml.hash_invalidate_range(logical << 12, (logical << 12) | 0xfff);
+				}
+				m_physpage_logical.erase(found);
+			}
+		}
+	}
+}
+
+
+/*-------------------------------------------------
+    note_physical_code - record the physical pages
+    a block was compiled from against every logical
+    page it can be entered at
+-------------------------------------------------*/
+
+void ppc_device::note_physical_code(const opcode_desc *desclist)
+{
+	if (!m_track_physical_code)
+	{
+		return;
+	}
+
+	// the compile window can only span two pages
+	static_assert((COMPILE_BACKWARDS_BYTES + COMPILE_FORWARDS_BYTES) <= 4096);
+	uint32_t logical[2];
+	uint32_t physical[2];
+	uint32_t logcount = 0;
+	uint32_t physcount = 0;
+	for (const opcode_desc *desc = desclist; desc != nullptr; desc = desc->next())
+	{
+		if (desc->compiler_page_fault())
+		{
+			continue;
+		}
+
+		const uint32_t logpage = desc->pc >> 12;
+		const uint32_t physpage = desc->physpc >> 12;
+		if ((std::find(logical, logical + logcount, logpage) == (logical + logcount)) && (logcount < std::size(logical)))
+		{
+			logical[logcount++] = logpage;
+		}
+		if ((std::find(physical, physical + physcount, physpage) == (physical + physcount)) && (physcount < std::size(physical)))
+		{
+			physical[physcount++] = physpage;
+		}
+	}
+
+	for (uint32_t p = 0; p < physcount; p++)
+	{
+		m_physpage_bits[physical[p] >> 3] |= 1 << (physical[p] & 7);
+		std::vector<uint32_t> &pages = m_physpage_logical[physical[p]];
+		for (uint32_t l = 0; l < logcount; l++)
+		{
+			if (std::find(pages.begin(), pages.end(), logical[l]) == pages.end())
+			{
+				pages.push_back(logical[l]);
+			}
+		}
+	}
+}
+
+
+/*-------------------------------------------------
+    note_sequence_pages - mark every effective
+    page an instruction sequence was compiled
+    from as holding compiled code
+-------------------------------------------------*/
+
+void ppc_device::note_sequence_pages(const opcode_desc *first, const opcode_desc *last)
+{
+	uint32_t lastpage = ~uint32_t(0);
+	for (const opcode_desc *desc = first; ; desc = desc->next())
+	{
+		if ((desc->pc >> 12) != lastpage)
+		{
+			lastpage = desc->pc >> 12;
+			note_code_page(lastpage);
+		}
+		if (desc == last)
+			break;
+	}
 }
 
 
@@ -351,7 +480,7 @@ bool ppc_device::reuse_entry_checks(uint32_t first, uint32_t count)
 	{
 		ppc_entry_check *const chk = m_entry_checks[first + i];
 		offs_t addr = chk->pc;
-		if ((ppccom_translate_address_internal(TR_FETCH, false, addr) > 1) || (addr != chk->physpc))
+		if ((ppccom_translate_address_internal(ppccom_fetch_intention(), false, addr) > 1) || (addr != chk->physpc))
 			return false;
 
 		chk->generation = m_core->m_translation_generation;
@@ -376,14 +505,17 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 
 	// get a description of this sequence
 	desclist = m_drcfe->describe_code(pc, (mode & MODE_LITTLE_ENDIAN) != 0);
-	if (m_drcuml->logging() || m_drcuml->logging_native())
+	if (m_drcuml.logging() || m_drcuml.logging_native())
 		log_opcode_desc(desclist, 0);
 
 	// Do a signature over every word of the sequence, so the reuse check below is exact.
+	// Also find the last descriptor.
 	uint32_t seqsig = 0;
+	const opcode_desc *desclast = nullptr;
 	for (const opcode_desc *desc = desclist; desc != nullptr; desc = desc->next())
 	{
 		seqsig = (seqsig * 31u) ^ desc->opptr;
+		desclast = desc;
 	}
 
 	const uint64_t reusekey = (uint64_t(mode) << 32) | pc;
@@ -405,24 +537,17 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 				&& (reuse->second.sig == seqsig)
 				&& (reuse->second.physpc == desclist->physpc)
 				&& reuse_entry_checks(reuse->second.checkfirst, reuse->second.checkcount)
-				&& m_drcuml->hash_set_codeptr(mode, pc, reuse->second.code))
+				&& m_drcuml.hash_set_codeptr(mode, pc, reuse->second.code))
 		{
-			// mark the pages this sequence covers as having valid code again
-			const opcode_desc *seqend = desclist;
-			while ((seqend != nullptr) && !seqend->end_sequence())
-			{
-				seqend = seqend->next();
-			}
+			// The reused code is the whole block generated for this window, so
+			// mark the pages of every sequence in it as having valid code again,
+			// as a fresh compile does
+			note_sequence_pages(desclist, desclast);
+			note_physical_code(desclist);
 
-			if (seqend == nullptr)
-			{
-				seqend = desclist;
-			}
-
-			for (uint32_t pg = desclist->pc >> 12; pg <= (seqend->pc >> 12); pg++)
-			{
-				note_code_page(pg);
-			}
+			// and snapshot them, so a later icache flash invalidate still
+			// notices if any of this code is replaced
+			snapshot_sequence_pages(desclist, desclast);
 			m_codewrite_skip_page = ~uint32_t(0);
 			m_last_reuse = reusekey;
 			return;
@@ -439,7 +564,19 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 			checkbase = m_entry_checks.size();
 
 			// start the block
-			drcuml_block &block(m_drcuml->begin_block(4096));
+			drcuml_block &block(m_drcuml.begin_block(4096));
+
+			if (desclist != nullptr)
+			{
+				// remember which effective pages hold compiled code: icbi, the 601
+				// write watch and ICFI only invalidate code on those pages, and
+				// tlbie/tlbia only bump the translation generation for them
+				note_sequence_pages(desclist, desclast);
+
+				// and what those pages held, so an icache flash invalidate can tell
+				// whether the code was replaced behind the DRC's back
+				snapshot_sequence_pages(desclist, desclast);
+			}
 
 			// loop until we get through all instruction sequences
 			for (seqhead = desclist; seqhead != nullptr; seqhead = seqlast->next())
@@ -448,7 +585,7 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 				uint32_t nextpc;
 
 				// add a code log entry
-				if (m_drcuml->logging())
+				if (m_drcuml.logging())
 					block.append_comment("-------------------------");                         // comment
 
 				// determine the last instruction in this sequence
@@ -459,13 +596,17 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 				}
 				assert(seqlast != nullptr);
 
-				// remember that the effective pages this sequence covers now hold compiled
-				// code, so a later TLB invalidation of one of them can trigger a flush
-				for (uint32_t pg = seqhead->pc >> 12; pg <= (seqlast->pc >> 12); pg++)
-					note_code_page(pg);
+				// a page that could not be translated is not compiled into this block; leave it to the code compiled there
+				if ((seqhead != desclist) && seqhead->compiler_page_fault())
+				{
+					UML_LABEL(block, seqhead->pc | 0x80000000);                                     // label   seqhead->pc | 0x80000000
+					UML_HASHJMP(block, m_core->mode, seqhead->pc, *m_nocode);                       // hashjmp <mode>,seqhead->pc,nocode
+					continue;
+				}
+				const bool unmapped_tail = (seqlast != desclist) && seqlast->compiler_page_fault();
 
 				// if we don't have a hash for this mode/pc, or if we are overriding all, add one
-				if (override || !m_drcuml->hash_exists(mode, seqhead->pc))
+				if (override || !m_drcuml.hash_exists(mode, seqhead->pc))
 					UML_HASH(block, mode, seqhead->pc);                                             // hash    mode,pc
 
 				// if we already have a hash, and this is the first sequence, assume that we
@@ -493,15 +634,30 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 				// validate this code block if we're not pointing into ROM
 				if (m_program->get_write_ptr(seqhead->physpc) != nullptr)
 				{
-					generate_checksum_block(block, &compiler, seqhead, seqlast);               // <checksum>
+					// Triforce hack: with the instruction cache enabled, only icbi and
+					// HID0[ICFI] invalidate compiled code
+					if (m_drcoptions & PPCDRC_ICACHE_HACK)
+					{
+						const uml::code_label cached = compiler.labelnum++;
+						UML_TEST(block, SPR32(SPR603_HID0), 0x8000);                                // test    [hid0],ICE
+						UML_JMPc(block, COND_NZ, cached);                                           // jmp     cached,nz
+						generate_checksum_block(block, &compiler, seqhead, seqlast);
+						UML_LABEL(block, cached);                                                   // cached:
+					}
+					else
+					{
+						generate_checksum_block(block, &compiler, seqhead, seqlast);
+					}
 				}
 				// label this instruction, if it may be jumped to locally
 				if (seqhead->is_branch_target())
 				{
 					UML_LABEL(block, seqhead->pc | 0x80000000);                                     // label   seqhead->pc | 0x80000000
 				}
+				compiler.checked = fp_check::NONE;
+
 				// iterate over instructions in the sequence and compile them
-				for (curdesc = seqhead; curdesc != seqlast->next(); curdesc = curdesc->next())
+				for (curdesc = seqhead; curdesc != (unmapped_tail ? seqlast : seqlast->next()); curdesc = curdesc->next())
 				{
 					generate_sequence_instruction(block, &compiler, curdesc);                  // <instruction>
 				}
@@ -509,6 +665,11 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 				if (seqlast->return_to_start())
 				{
 					nextpc = pc;
+				}
+				// stop in front of a page that could not be translated
+				else if (unmapped_tail)
+				{
+					nextpc = seqlast->pc;
 				}
 				// otherwise we just go to the next instruction
 				else
@@ -543,8 +704,10 @@ void ppc_device::code_compile_block(uint8_t mode, offs_t pc)
 	// remember what was generated so an identical recompile can reuse it
 	if (desclist != nullptr)
 	{
-		drccodeptr const code = m_drcuml->hash_get_codeptr(mode, pc);
-		if (code != nullptr)
+		note_physical_code(desclist);
+
+		auto const code = m_drcuml.hash_get_codeptr(mode, pc);
+		if (code)
 		{
 			m_reuse_cache[reusekey] = reuse_entry{
 					code, desclist->physpc, seqsig,
@@ -642,6 +805,10 @@ static bool is_floating_point_op(uint32_t op)
 {
 	switch (op >> 26)
 	{
+		case 0x04:
+			return G_XO(op) != 0x3f6; // DCBZ_L doesn't require MSR[FP]
+
+		case 0x38:  case 0x39:  case 0x3c:  case 0x3d:  // Gekko paired singles
 		case 0x30:  case 0x31:  case 0x32:  case 0x33:  // lfs, lfsu, lfd, lfdu
 		case 0x34:  case 0x35:  case 0x36:  case 0x37:  // stfs, stfsu, stfd, stfdu
 		case 0x3b:                                      // single precision arithmetic
@@ -785,13 +952,13 @@ void ppc_device::static_generate_entry_point()
 	uml::code_label skip = 1;
 
 	// begin generating
-	drcuml_block &block(m_drcuml->begin_invariant_block(20));
+	drcuml_block &block(m_drcuml.begin_invariant_block(32));
 
 	// forward references
-	alloc_handle(m_drcuml.get(), &m_nocode, "nocode");
-	alloc_handle(m_drcuml.get(), &m_exception_norecover[EXCEPTION_EI], "exception_ei_norecover");
+	alloc_handle(&m_nocode, "nocode");
+	alloc_handle(&m_exception_norecover[EXCEPTION_EI], "exception_ei_norecover");
 
-	alloc_handle(m_drcuml.get(), &m_entry, "entry");
+	alloc_handle(&m_entry, "entry");
 	UML_HANDLE(block, *m_entry);                                                // handle  entry
 
 	// reset the FPU mode
@@ -811,6 +978,29 @@ void ppc_device::static_generate_entry_point()
 	UML_CALLH(block, *m_exception_norecover[EXCEPTION_EI]);                     // callh   exception_norecover
 	UML_LABEL(block, skip);                                                     // skip:
 
+	if (m_cap & PPCCAP_OEA)
+	{
+		// Keep the CPU asleep between slices until an enabled interrupt is taken.
+		// The saved PC is already the instruction after the MTMSR that set POW.
+		uml::code_label const awake = 2;
+		UML_TEST(block, MSR32, MSROEA_POW);
+		UML_JMPc(block, COND_Z, awake);
+		UML_MOV(block, mem(&m_core->icount), 0);
+		UML_EXIT(block, EXECUTE_OUT_OF_CYCLES);
+		UML_LABEL(block, awake);
+	}
+
+	if (m_drcoptions & PPCDRC_BUS_ERROR)
+	{
+		uml::code_label const running = 3;
+		UML_LOAD(block, I0, &m_checkstop, 0, SIZE_BYTE, SCALE_x1);
+		UML_TEST(block, I0, 1);
+		UML_JMPc(block, COND_Z, running);
+		UML_MOV(block, mem(&m_core->icount), 0);
+		UML_EXIT(block, EXECUTE_OUT_OF_CYCLES);
+		UML_LABEL(block, running);
+	}
+
 	// generate a hash jump via the current mode and PC
 	UML_HASHJMP(block, mem(&m_core->mode), mem(&m_core->pc), *m_nocode);        // hashjmp <mode>,<pc>,nocode
 
@@ -826,16 +1016,16 @@ void ppc_device::static_generate_entry_point()
 void ppc_device::static_generate_nocode_handler()
 {
 	// begin generating
-	drcuml_block &block(m_drcuml->begin_invariant_block(10));
+	drcuml_block &block(m_drcuml.begin_invariant_block(10));
 
 	// generate a hash jump via the current mode and PC
-	alloc_handle(m_drcuml.get(), &m_nocode, "nocode");
-	UML_HANDLE(block, *m_nocode);                                              // handle  nocode
-	UML_GETEXP(block, I0);                                                              // getexp  i0
-	UML_MOV(block, mem(&m_core->pc), I0);                                                  // mov     [pc],i0
-	save_fast_iregs(block);                                                            // <save fastregs>
+	alloc_handle(&m_nocode, "nocode");
+	UML_HANDLE(block, *m_nocode);                                          // handle  nocode
+	UML_GETEXP(block, I0);                                                 // getexp  i0
+	UML_MOV(block, mem(&m_core->pc), I0);                                  // mov     [pc],i0
+	save_fast_iregs(block);                                                // <save fastregs>
 	save_fast_fregs(block);
-	UML_EXIT(block, EXECUTE_MISSING_CODE);                                              // exit    EXECUTE_MISSING_CODE
+	UML_EXIT(block, EXECUTE_MISSING_CODE);                                 // exit    EXECUTE_MISSING_CODE
 
 	block.end();
 }
@@ -854,9 +1044,9 @@ void ppc_device::static_generate_nocode_handler()
 
 void ppc_device::static_generate_code_write_reset()
 {
-	drcuml_block &block(m_drcuml->begin_invariant_block(20));
+	drcuml_block &block(m_drcuml.begin_invariant_block(20));
 
-	alloc_handle(m_drcuml.get(), &m_code_write_reset, "code_write_reset");
+	alloc_handle(&m_code_write_reset, "code_write_reset");
 	UML_HANDLE(block, *m_code_write_reset);                                // handle  code_write_reset
 	UML_GETEXP(block, I0);                                                 // getexp  i0 (effective store address)
 	UML_MOV(block, mem(&m_core->param0), I0);                              // mov     [param0],i0
@@ -885,10 +1075,10 @@ void ppc_device::static_generate_code_write_reset()
 void ppc_device::static_generate_out_of_cycles()
 {
 	// begin generating
-	drcuml_block &block(m_drcuml->begin_invariant_block(10));
+	drcuml_block &block(m_drcuml.begin_invariant_block(10));
 
 	// generate a hash jump via the current mode and PC
-	alloc_handle(m_drcuml.get(), &m_out_of_cycles, "out_of_cycles");
+	alloc_handle(&m_out_of_cycles, "out_of_cycles");
 	UML_HANDLE(block, *m_out_of_cycles);                                       // handle  out_of_cycles
 	UML_GETEXP(block, I0);                                                              // getexp  i0
 	UML_MOV(block, mem(&m_core->pc), I0);                                                  // mov     <pc>,i0
@@ -901,37 +1091,68 @@ void ppc_device::static_generate_out_of_cycles()
 
 
 /*-------------------------------------------------
+    static_generate_bus_retry - abandon the stalled
+    load/store and exit so the instruction re-runs
+-------------------------------------------------*/
+
+void ppc_device::static_generate_bus_retry()
+{
+	drcuml_block &block(m_drcuml.begin_invariant_block(16));
+	alloc_handle(&m_bus_retry, "bus_retry");
+	UML_HANDLE(block, *m_bus_retry);
+	UML_RECOVER(block, I0, MAPVAR_PC);
+	UML_RECOVER(block, I1, MAPVAR_CYCLES);
+	UML_MOV(block, mem(&m_core->pc), I0);
+	UML_STORE(block, access_to_be_redone_ptr(), 0, 0, SIZE_BYTE, SCALE_x1);
+	UML_SUB(block, mem(&m_core->icount), mem(&m_core->icount), I1);
+	save_fast_iregs(block);
+	save_fast_fregs(block);
+	UML_EXIT(block, EXECUTE_OUT_OF_CYCLES);
+	block.end();
+}
+
+
+/*-------------------------------------------------
     static_generate_tlb_mismatch - generate a
     TLB mismatch handler
 -------------------------------------------------*/
 
 void ppc_device::static_generate_tlb_mismatch()
 {
-	int isi, exit;
+	int isi, exit, itlbmiss;
 	uml::code_label label = 1;
 
 	// forward references
-	alloc_handle(m_drcuml.get(), &m_exception[EXCEPTION_ISI], "exception_isi");
+	alloc_handle(&m_exception[EXCEPTION_ISI], "exception_isi");
 	if (m_cap & PPCCAP_603_MMU)
-		alloc_handle(m_drcuml.get(), &m_exception[EXCEPTION_ITLBMISS], "exception_itlb_miss");
+		alloc_handle(&m_exception[EXCEPTION_ITLBMISS], "exception_itlb_miss");
 
 	// begin generating
-	drcuml_block &block(m_drcuml->begin_invariant_block(20));
+	drcuml_block &block(m_drcuml.begin_invariant_block(20));
 
 	// generate a hash jump via the current mode and PC
-	alloc_handle(m_drcuml.get(), &m_tlb_mismatch, "tlb_mismatch");
+	alloc_handle(&m_tlb_mismatch, "tlb_mismatch");
 	UML_HANDLE(block, *m_tlb_mismatch);                                     // handle  tlb_mismatch
 	UML_RECOVER(block, I0, MAPVAR_PC);                                      // recover i0,PC
 	UML_SHR(block, I1, I0, 12);                                             // shr     i1,i0,12
 	UML_LOAD(block, I2, (void *)vtlb_table(), I1, SIZE_DWORD, SCALE_x4);    // load    i2,[vtlb],i1,dword
 	UML_MOV(block, mem(&m_core->param0), I0);                               // mov     [param0],i0
-	UML_MOV(block, mem(&m_core->param1), TR_FETCH);                         // mov     [param1],TR_FETCH
+
+	// the fetch is checked with the permissions of the current privilege level (MSR[PR] is bit 2 of the mode)
+	UML_MOV(block, I3, TR_FETCH);                                           // mov     i3,TR_FETCH
+	UML_TEST(block, mem(&m_core->mode), MODE_USER);                         // test    [mode],MODE_USER
+	UML_MOVc(block, COND_NZ, I3, TR_UFETCH);                                // mov     i3,TR_UFETCH,nz
+	UML_MOV(block, mem(&m_core->param1), I3);                               // mov     [param1],i3
 	UML_CALLC(block, cfunc_ppccom_mismatch, this);
 	UML_CALLC(block, cfunc_ppccom_tlb_fill, this);                          // callc   tlbfill,ppc
 	UML_LOAD(block, I1, (void *)vtlb_table(), I1, SIZE_DWORD, SCALE_x4);    // load    i1,[vtlb],i1,dword
-	UML_TEST(block, I1, FETCH_ALLOWED);                                     // test    i1,FETCH_ALLOWED
+	UML_SHL(block, I3, 1, I3);                                              // shl     i3,1,i3
+	UML_TEST(block, I1, I3);                                                // test    i1,i3   ; (USER_)FETCH_ALLOWED
 	UML_JMPc(block, COND_Z, isi = label++);                                 // jmp     isi,z
-	UML_CMP(block, I2, 0);                                                  // cmp     i2,0
+	// If the stale entry didn't allow fetches in this mode (flushed, or only filled
+	// by data accesses so far), the block itself may still be valid: re-enter it and
+	// let its TLB check decide.  Only recompile if a fetchable mapping was replaced.
+	UML_TEST(block, I2, I3);                                                // test    i2,i3   ; (USER_)FETCH_ALLOWED
 	UML_JMPc(block, COND_NZ, exit = label++);                               // jmp     exit,nz
 	UML_HASHJMP(block, mem(&m_core->mode), I0, *m_nocode);                  // hashjmp <mode>,i0,nocode
 	UML_LABEL(block, exit);                                                 // exit:
@@ -940,22 +1161,31 @@ void ppc_device::static_generate_tlb_mismatch()
 	save_fast_fregs(block);
 	UML_EXIT(block, EXECUTE_MISSING_CODE);                                  // exit    EXECUTE_MISSING_CODE
 	UML_LABEL(block, isi);                                                  // isi:
+
+	// an ISI reports its fault reason in SRR1 (passed as the exception parameter)
+	UML_MOV(block, mem(&m_core->param1), TR_FETCH);                         // this was an instruction fetch (get_dsisr adds the privilege level)
+	UML_CALLC(block, cfunc_ppccom_get_dsisr, this);                         // get reason to param1
+	UML_MOV(block, I1, mem(&m_core->param1));                               // mov     i1,[param1]
+	UML_AND(block, I1, I1, DSISR_NOT_FOUND | DSISR_PROTECTED | DSISR_NOEXEC);   // keep the SRR1 ISI reason bits
 	if (!(m_cap & PPCCAP_603_MMU))
 	{
-		// an ISI reports its fault reason in SRR1 (passed as the exception parameter)
-		UML_MOV(block, mem(&m_core->param1), TR_FETCH);                     // this was an instruction fetch
-		UML_CALLC(block, cfunc_ppccom_get_dsisr, this);                     // get reason to param1
-		UML_MOV(block, I0, mem(&m_core->param1));                           // mov i0, [param1]
-		UML_AND(block, I0, I0, DSISR_NOT_FOUND | DSISR_PROTECTED);          // keep the SRR1 ISI reason bits
-		UML_EXH(block, *m_exception[EXCEPTION_ISI], I0);                    // exh isi,i0
+		UML_MOV(block, I0, I1);                                             // mov     i0,i1
+		UML_EXH(block, *m_exception[EXCEPTION_ISI], I0);                    // exh     isi,i0
 	}
 	else
 	{
-		UML_MOV(block, SPR32(SPR603_IMISS), I0);                                        // mov     [imiss],i0
-		UML_MOV(block, SPR32(SPR603_ICMP), mem(&m_core->mmu603_cmp));                          // mov     [icmp],[mmu603_cmp]
-		UML_MOV(block, SPR32(SPR603_HASH1), mem(&m_core->mmu603_hash[0]));                     // mov     [hash1],[mmu603_hash][0]
-		UML_MOV(block, SPR32(SPR603_HASH2), mem(&m_core->mmu603_hash[1]));                     // mov     [hash2],[mmu603_hash][1]
-		UML_EXH(block, *m_exception[EXCEPTION_ITLBMISS], I0);              // exh     itlbmiss,i0
+		// The 603 takes the ISI itself when a BAT, the segment or a loaded TLB entry refuses the fetch.
+		// Only a page with no TLB entry is left to the software table search (Table 5-3 of the MPC603e User's Manual).
+		UML_TEST(block, I1, DSISR_PROTECTED | DSISR_NOEXEC);                // test    i1,protected|noexec
+		UML_JMPc(block, COND_Z, itlbmiss = label++);                        // jmp     itlbmiss,z
+		UML_MOV(block, I0, I1);                                             // mov     i0,i1
+		UML_EXH(block, *m_exception[EXCEPTION_ISI], I0);                    // exh     isi,i0
+		UML_LABEL(block, itlbmiss);                                         // itlbmiss:
+		UML_MOV(block, SPR32(SPR603_IMISS), I0);                            // mov     [imiss],i0
+		UML_MOV(block, SPR32(SPR603_ICMP), mem(&m_core->mmu603_cmp));       // mov     [icmp],[mmu603_cmp]
+		UML_MOV(block, SPR32(SPR603_HASH1), mem(&m_core->mmu603_hash[0]));  // mov     [hash1],[mmu603_hash][0]
+		UML_MOV(block, SPR32(SPR603_HASH2), mem(&m_core->mmu603_hash[1]));  // mov     [hash2],[mmu603_hash][1]
+		UML_EXH(block, *m_exception[EXCEPTION_ITLBMISS], I0);               // exh     itlbmiss,i0
 	}
 
 	block.end();
@@ -974,17 +1204,17 @@ void ppc_device::static_generate_exception(uint8_t exception, int recover, const
 	uml::code_label label = 1;
 
 	// begin generating
-	drcuml_block &block(m_drcuml->begin_invariant_block(1024));
+	drcuml_block &block(m_drcuml.begin_invariant_block(1024));
 
 	// add a global entry for this
-	alloc_handle(m_drcuml.get(), &exception_handle, name);
-	UML_HANDLE(block, *exception_handle);                                                   // handle  name
+	alloc_handle(&exception_handle, name);
+	UML_HANDLE(block, *exception_handle);                                               // handle  name
 
-	// DSIs and alignment exceptions report the faulting data address in DAR (ISIs uses SRR0/SRR1 instead)
+	// DSIs and alignment exceptions report the faulting data address in DAR, DEAR on the 4xx (ISIs uses SRR0/SRR1 instead)
 	if (exception == EXCEPTION_DSI || exception == EXCEPTION_ALIGN)
 	{
 		UML_GETEXP(block, I0);                                                          // getexp  i0
-		UML_MOV(block, SPR32(SPROEA_DAR), I0);                                          // mov     [dar],i0
+		UML_MOV(block, SPR32((m_cap & PPCCAP_4XX) ? SPR4XX_DEAR : SPROEA_DAR), I0);     // mov     [dar/dear],i0
 	}
 
 	// fetch the PC and uncounted cycles
@@ -993,6 +1223,9 @@ void ppc_device::static_generate_exception(uint8_t exception, int recover, const
 		UML_RECOVER(block, I0, MAPVAR_PC);                                              // recover i0,PC
 		UML_RECOVER(block, I1, MAPVAR_CYCLES);                                          // recover i1,CYCLES
 	}
+
+	// charge the cycles before exception setup and mode generation reuse I1
+	UML_SUB(block, mem(&m_core->icount), mem(&m_core->icount), I1);
 
 	// OEA handling of SRR exceptions
 	if (m_cap & PPCCAP_OEA)
@@ -1005,12 +1238,26 @@ void ppc_device::static_generate_exception(uint8_t exception, int recover, const
 		if (exception == EXCEPTION_EI)
 		{
 			uml::code_label not_decrementer;
+			uml::code_label const selected = label++;
+
+			// 603-family SMI is level-sensitive and takes priority over INT
+			// and the decrementer. The common entry already tests MSR[EE].
+			if (m_cap & PPCCAP_603_MMU)
+			{
+				uml::code_label const not_smi = label++;
+				UML_TEST(block, mem(&m_core->irq_pending), 0x04);
+				UML_JMPc(block, COND_Z, not_smi);
+				UML_MOV(block, I3, EXCEPTION_SMI << 8);
+				UML_JMP(block, selected);
+				UML_LABEL(block, not_smi);
+			}
 
 			UML_TEST(block, mem(&m_core->irq_pending), 0x01);                              // test    [irq_pending],0x01
 			UML_JMPc(block, COND_NZ, not_decrementer = label++);                                // jmp     not_decrementer,nz
 			UML_MOV(block, I3, EXCEPTION_DECREMENT << 8);                           // mov     i3,EXCEPTION_DECREMENT << 8
 			UML_AND(block, mem(&m_core->irq_pending), mem(&m_core->irq_pending), ~0x02);      // and     [irq_pending],[irq_pending],~0x02
 			UML_LABEL(block, not_decrementer);                                          // not_decrementer:
+			UML_LABEL(block, selected);
 		}
 
 		// exception PC goes into SRR0
@@ -1018,6 +1265,20 @@ void ppc_device::static_generate_exception(uint8_t exception, int recover, const
 
 		// MSR bits go into SRR1, along with some exception-specific data
 		UML_AND(block, SPR32(SPROEA_SRR1), MSR32, 0x87c0ffff);                          // and     [srr1],[msr],0x87c0ffff
+		if (exception == EXCEPTION_EI && (m_cap & PPCCAP_603_MMU))
+		{
+			uml::code_label const not_smi = label++;
+			UML_CMP(block, I3, EXCEPTION_SMI << 8);
+			UML_JMPc(block, COND_NE, not_smi);
+			UML_AND(block, SPR32(SPROEA_SRR1), SPR32(SPROEA_SRR1), 0x0000ffff);
+			UML_LABEL(block, not_smi);
+		}
+
+		if (exception == EXCEPTION_MACHCHECK)
+		{
+			UML_AND(block, SPR32(SPROEA_SRR1), MSR32, 0x0000fffd);
+			UML_OR(block, SPR32(SPROEA_SRR1), SPR32(SPROEA_SRR1), 0x00040000);
+		}
 
 		// an ISI (reason flags) and a PROGRAM exception both carry their SRR1 status in the exception parameter
 		if (exception == EXCEPTION_ISI || exception == EXCEPTION_PROGRAM)
@@ -1029,10 +1290,13 @@ void ppc_device::static_generate_exception(uint8_t exception, int recover, const
 		{
 			if (exception == EXCEPTION_ITLBMISS)
 				UML_OR(block, SPR32(SPROEA_SRR1), SPR32(SPROEA_SRR1), 0x00040000);      // or      [srr1],0x00040000
-			else if (exception == EXCEPTION_DTLBMISSL)
+			else if (exception == EXCEPTION_DTLBMISSS)
 				UML_OR(block, SPR32(SPROEA_SRR1), SPR32(SPROEA_SRR1), 0x00010000);      // or      [srr1],0x00010000
 			if (exception == EXCEPTION_ITLBMISS || exception == EXCEPTION_DTLBMISSL || exception == EXCEPTION_DTLBMISSS)
-				UML_ROLINS(block, SPR32(SPROEA_SRR1), CR32(0), 28, CRMASK(0));  // rolins  [srr1],[cr0],28,crmask(0)
+			{
+				UML_ROLINS(block, SPR32(SPROEA_SRR1), mem(&m_core->mmu603_key), 19, 0x00080000);    // rolins  [srr1],[mmu603_key],19,0x00080000 ; SRR1[KEY]
+				UML_ROLINS(block, SPR32(SPROEA_SRR1), CR32(0), 28, CRMASK(0));                      // rolins  [srr1],[cr0],28,crmask(0)
+			}
 		}
 
 		// update MSR
@@ -1131,8 +1395,8 @@ void ppc_device::static_generate_exception(uint8_t exception, int recover, const
 		UML_CALLC(block, cfunc_printf_exception, this);                                      // callc   cfunc_printf_exception,ppc
 	}
 
-	// adjust cycles
-	UML_SUB(block, mem(&m_core->icount), mem(&m_core->icount), I1);                           // sub     icount,icount,cycles
+	// exit the timeslice after completing the exception state
+	UML_CMP(block, mem(&m_core->icount), 0);                                 // cmp     icount,0
 	UML_EXHc(block, COND_S, *m_out_of_cycles, I0);                         // exh     out_of_cycles,i0
 	UML_HASHJMP(block, mem(&m_core->mode), I0, *m_nocode);          // hashjmp <mode>,i0,nocode
 
@@ -1172,10 +1436,10 @@ void ppc_device::static_generate_memory_accessor(
 		translate_type = iswrite ? TR_WRITE : TR_READ;
 
 	// begin generating
-	drcuml_block &block(m_drcuml->begin_invariant_block(1024));
+	drcuml_block &block(m_drcuml.begin_invariant_block(1024));
 
 	// add a global entry for this
-	alloc_handle(m_drcuml.get(), &handleptr, name);
+	alloc_handle(&handleptr, name);
 	UML_HANDLE(block, *handleptr);                                                          // handle  *handleptr
 
 	// The 601 has a unified I+D cache, so self-modifying code can omit
@@ -1304,6 +1568,14 @@ void ppc_device::static_generate_memory_accessor(
 					else if (size == 2)
 					{
 						UML_XOR(block, I0, I0, fastxor & 6);                        // xor     i0,i0,fastxor & 6
+						if (ismasked)
+						{
+							UML_LOAD(block, I3, fastbase, I0, SIZE_WORD, SCALE_x1);     // load    i3,fastbase,i0,word_x1
+							UML_AND(block, I1, I1, I2);                         // and     i1,i1,i2
+							UML_XOR(block, I2, I2, 0xffffffff);                 // xor     i2,i2,0xffffffff
+							UML_AND(block, I3, I3, I2);                         // and     i3,i3,i2
+							UML_OR(block, I1, I1, I3);                          // or      i1,i1,i3
+						}
 						UML_STORE(block, fastbase, I0, I1, SIZE_WORD, SCALE_x1);        // store   fastbase,i0,i1,word_x1
 					}
 					else if (size == 4)
@@ -1336,6 +1608,10 @@ void ppc_device::static_generate_memory_accessor(
 
 				UML_LABEL(block, skip);                                                     // skip:
 			}
+
+	// clear first, so a request this instruction never made can't discard an unrelated transfer
+	if (m_drcoptions & PPCDRC_BUS_RETRY)
+		UML_STORE(block, access_to_be_redone_ptr(), 0, 0, SIZE_BYTE, SCALE_x1);
 
 	switch (size)
 	{
@@ -1396,6 +1672,14 @@ void ppc_device::static_generate_memory_accessor(
 					UML_DREADM(block, I0, I0, I2, SIZE_QWORD, SPACE_PROGRAM);           // dreadm  i0,i0,i2,program_qword
 			}
 			break;
+	}
+
+	// unwind before the destination and update-address registers are written
+	if (m_drcoptions & PPCDRC_BUS_RETRY)
+	{
+		UML_LOAD(block, I3, access_to_be_redone_ptr(), 0, SIZE_BYTE, SCALE_x1);
+		UML_TEST(block, I3, 1);
+		UML_EXHc(block, COND_NZ, *m_bus_retry, 0);
 	}
 
 	// 601 codewatch continued: if the store is to a page with compiled code,
@@ -1582,8 +1866,7 @@ void ppc_device::static_generate_memory_accessor(
 
 		if (m_cap & PPCCAP_4XX)
 		{
-			// 4XX case: protection exception
-			UML_MOV(block, SPR32(SPR4XX_DEAR), I0);          // mov     [dear],i0
+			// 4XX case: protection exception (DEAR set by handler)
 			UML_EXH(block, *m_exception[EXCEPTION_DSI], I0); // exh     dsi,i0
 		}
 		else if (m_cap & PPCCAP_603_MMU)
@@ -1632,10 +1915,10 @@ void ppc_device::static_generate_swap_tgpr()
 	int regnum;
 
 	// begin generating
-	drcuml_block &block(m_drcuml->begin_invariant_block(30));
+	drcuml_block &block(m_drcuml.begin_invariant_block(30));
 
 	// generate a hash jump via the current mode and PC
-	alloc_handle(m_drcuml.get(), &m_swap_tgpr, "swap_tgpr");
+	alloc_handle(&m_swap_tgpr, "swap_tgpr");
 	UML_HANDLE(block, *m_swap_tgpr);                                           // handle  swap_tgpr
 	for (regnum = 0; regnum < 4; regnum++)
 	{
@@ -1645,6 +1928,90 @@ void ppc_device::static_generate_swap_tgpr()
 	}
 	UML_RET(block);                                                                         // ret
 
+	block.end();
+}
+
+
+/*-------------------------------------------------
+    Gekko PSQ fallback. Transfer one lane at a time
+    so that a fault on the second access leaves
+    the first complete. I4 holds the GQR across
+    memory calls (which use I0-I3), updateaddr
+    holds the base address and F0 carries a float.
+-------------------------------------------------*/
+
+void ppc_device::static_generate_psq(int mode, bool load, u32 lane)
+{
+	using namespace uml;
+	auto const dequantize = +[](internal_ppc_state &state)
+	{
+		u32 const format = state.param0 >> 16;
+		int const sample = BIT(format, 1) ? util::sext(state.param1, BIT(format, 0) ? 16 : 8) : int(state.param1);
+		int const scale = util::sext(format >> 8, 6);
+		state.param1 = std::bit_cast<u32>(std::ldexp(float(sample), -scale));
+	};
+	auto const quantize = +[](internal_ppc_state &state)
+	{
+		u32 const format = state.param0;
+		int const range = BIT(format, 0) ? 65536 : 256;
+		int const low = BIT(format, 1) ? -range / 2 : 0;
+		int const scale = util::sext(format >> 8, 6);
+		float const value = std::ldexp(std::bit_cast<float>(state.param1), scale);
+		// NaN converts like positive overflow
+		float const high = float(low + range - 1);
+		state.param1 = s32(!(value < high) ? high : (value < float(low)) ? float(low) : value);
+	};
+
+	drcuml_block &block(m_drcuml.begin_invariant_block(64));
+	auto &handle = m_psq[mode][load][lane];
+	alloc_handle(&handle, load ? "psq_l" : "psq_st");
+	UML_HANDLE(block, *handle);                                             // handle  psq_l/psq_st
+	u32 const shift = load ? 16 : 0;
+	uml::code_label const unquantized = 1, half = 2, next = 3;
+	UML_TEST(block, I4, 7 << shift);                                        // test    i4,7 << shift
+	UML_JMPc(block, COND_Z, unquantized);                                   // jmp     unquantized,z
+	// Types 1-3 are reserved. The manual doesn't say how they behave;
+	// taking a program exception is a guess.
+	UML_TEST(block, I4, 4 << shift);                                        // test    i4,4 << shift
+	UML_EXHc(block, COND_Z, *m_exception[EXCEPTION_PROGRAM], 0x80000);      // exh     program,0x80000,z
+	if (!load)
+	{
+		UML_MOV(block, mem(&m_core->param0), I4);                           // mov     [param0],i4
+		UML_ICOPYFS(block, mem(&m_core->param1), F0);                       // icopyfs [param1],f0
+		UML_CALLC(block, quantize, m_core);                                 // callc   quantize,core
+		UML_MOV(block, I1, mem(&m_core->param1));                           // mov     i1,[param1]
+	}
+	UML_TEST(block, I4, 1 << shift);                                        // test    i4,1 << shift
+	UML_JMPc(block, COND_NZ, half);                                         // jmp     half,nz
+	UML_ADD(block, I0, mem(&m_core->updateaddr), lane);                     // add     i0,[updateaddr],lane
+	UML_CALLH(block, *(load ? m_read8 : m_write8)[mode]);                   // callh   read8/write8
+	UML_JMP(block, next);                                                   // jmp     next
+	UML_LABEL(block, half);                                                 // half:
+	UML_ADD(block, I0, mem(&m_core->updateaddr), lane * 2);                 // add     i0,[updateaddr],lane * 2
+	UML_CALLH(block, *(load ? m_read16 : m_write16)[mode]);                 // callh   read16/write16
+	UML_LABEL(block, next);                                                 // next:
+	if (load)
+	{
+		UML_MOV(block, mem(&m_core->param0), I4);                           // mov     [param0],i4
+		UML_MOV(block, mem(&m_core->param1), I0);                           // mov     [param1],i0
+		UML_CALLC(block, dequantize, m_core);                               // callc   dequantize,core
+		UML_FSCOPYI(block, F0, mem(&m_core->param1));                       // fscopyi f0,[param1]
+	}
+	UML_RET(block);                                                         // ret
+
+	UML_LABEL(block, unquantized);                                          // unquantized:
+	UML_ADD(block, I0, mem(&m_core->updateaddr), lane * 4);                 // add     i0,[updateaddr],lane * 4
+	if (load)
+	{
+		UML_CALLH(block, *m_read32[mode]);                                  // callh   read32
+		UML_FSCOPYI(block, F0, I0);                                         // fscopyi f0,i0
+	}
+	else
+	{
+		UML_ICOPYFS(block, I1, F0);                                         // icopyfs i1,f0
+		UML_CALLH(block, *m_write32[mode]);                                 // callh   write32
+	}
+	UML_RET(block);                                                         // ret
 	block.end();
 }
 
@@ -1660,7 +2027,7 @@ void ppc_device::static_generate_lsw_entries(int mode)
 	int regnum;
 
 	// begin generating
-	drcuml_block &block(m_drcuml->begin_invariant_block(32 * 30));
+	drcuml_block &block(m_drcuml.begin_invariant_block(32 * 30));
 
 	// iterate over all possible registers
 	for (regnum = 0; regnum < 32; regnum++)
@@ -1669,7 +2036,7 @@ void ppc_device::static_generate_lsw_entries(int mode)
 
 		// allocate a handle
 		snprintf(temp, 20, "lsw%d", regnum);
-		alloc_handle(m_drcuml.get(), &m_lsw[mode][regnum], temp);
+		alloc_handle(&m_lsw[mode][regnum], temp);
 		UML_HANDLE(block, *m_lsw[mode][regnum]);                               // handle  lsw<regnum>
 		UML_LABEL(block, regnum);                                                       // regnum:
 		UML_ADD(block, I0, mem(&m_core->updateaddr), 0);                 // add     i0,[updateaddr],0
@@ -1712,7 +2079,7 @@ void ppc_device::static_generate_lsw_entries(int mode)
 void ppc_device::static_generate_stsw_entries(int mode)
 {
 	// begin generating
-	drcuml_block &block(m_drcuml->begin_invariant_block(32 * 30));
+	drcuml_block &block(m_drcuml.begin_invariant_block(32 * 30));
 
 	// iterate over all possible registers
 	for (int regnum = 0; regnum < 32; regnum++)
@@ -1721,7 +2088,7 @@ void ppc_device::static_generate_stsw_entries(int mode)
 
 		// allocate a handle
 		snprintf(temp, 20, "stsw%d", regnum);
-		alloc_handle(m_drcuml.get(), &m_stsw[mode][regnum], temp);
+		alloc_handle(&m_stsw[mode][regnum], temp);
 		UML_HANDLE(block, *m_stsw[mode][regnum]);                              // handle  stsw<regnum>
 		UML_LABEL(block, regnum);                                                       // regnum:
 		UML_ADD(block, I0, mem(&m_core->updateaddr), 0);                 // add     i0,[updateaddr],0
@@ -1802,6 +2169,9 @@ void ppc_device::generate_update_mode(drcuml_block &block)
 
 void ppc_device::generate_update_cycles(drcuml_block &block, compiler_state *compiler, uml::parameter param, bool allow_exception)
 {
+	if (compiler->checkbuserror)
+		generate_bus_error_check(block, compiler, param);
+
 	// check full interrupts if pending
 	if (compiler->checkints)
 	{
@@ -1827,6 +2197,31 @@ void ppc_device::generate_update_cycles(drcuml_block &block, compiler_state *com
 			UML_EXHc(block, COND_S, *m_out_of_cycles, param);      // exh     out_of_cycles,nextpc
 	}
 	compiler->cycles = 0;
+}
+
+
+void ppc_device::generate_bus_error_check(drcuml_block &block, compiler_state *compiler, uml::parameter param)
+{
+	uml::code_label skip, machcheck;
+
+	compiler->checkbuserror = false;
+	UML_LOAD(block, I3, &m_bus_error, 0, SIZE_BYTE, SCALE_x1);
+	UML_TEST(block, I3, 1);
+	UML_JMPc(block, COND_Z, skip = compiler->labelnum++);
+	UML_STORE(block, &m_bus_error, 0, 0, SIZE_BYTE, SCALE_x1);
+	UML_TEST(block, MSR32, MSR_ME);
+	UML_JMPc(block, COND_NZ, machcheck = compiler->labelnum++);
+	UML_STORE(block, &m_checkstop, 0, 1, SIZE_BYTE, SCALE_x1);
+	UML_MOV(block, mem(&m_core->pc), param);
+	save_fast_iregs(block);
+	save_fast_fregs(block);
+	UML_MOV(block, mem(&m_core->icount), 0);
+	UML_EXIT(block, EXECUTE_OUT_OF_CYCLES);
+	UML_LABEL(block, machcheck);
+	UML_MOV(block, I0, param);
+	UML_MOV(block, I1, compiler->cycles);
+	UML_CALLH(block, *m_exception_norecover[EXCEPTION_MACHCHECK]);
+	UML_LABEL(block, skip);
 }
 
 
@@ -1864,7 +2259,7 @@ void ppc_device::generate_translation_check(drcuml_block &block, compiler_state 
 	}
 	// Allocate from the permanent cache region (the code region is not
 	// writable during execution); released again on cache flush
-	auto *chk = reinterpret_cast<ppc_entry_check *>(m_cache.alloc(sizeof(ppc_entry_check), std::align_val_t(alignof(ppc_entry_check))));
+	auto *const chk = m_drcuml.cache_alloc<ppc_entry_check>();
 	if (chk == nullptr)
 	{
 		// Allocation failed, out of cache
@@ -1880,12 +2275,22 @@ void ppc_device::generate_translation_check(drcuml_block &block, compiler_state 
 	chk->physpc = seqhead->physpc ^ ((mode & MODE_LITTLE_ENDIAN) ? 4 : 0);
 
 	uml::code_label const gen_current = compiler->labelnum++;
+
+	// the TLB mismatch handler recovers the PC from the map variables
+	UML_MAPVAR(block, MAPVAR_PC, seqhead->pc);                             // mapvar  PC,seqhead->pc
+	UML_MAPVAR(block, MAPVAR_CYCLES, compiler->cycles);                    // mapvar  CYCLES,compiler->cycles
 	UML_LOAD(block, I0, &chk->generation, 0, SIZE_DWORD, SCALE_x1);        // load    i0,chk->generation
 	UML_CMP(block, I0, mem(&m_core->m_translation_generation));            // cmp     i0,[m_translation_generation]
 	UML_JMPc(block, COND_E, gen_current);                                  // je      gen_current
 	UML_CALLC(block, cfunc_ppc_check_translation, chk);                    // callc   ppc_check_translation,chk
-	UML_CMP(block, mem(&m_core->param1), 0);                               // cmp     [param1],0
-	UML_EXHc(block, COND_NE, *m_nocode, seqhead->pc);                      // exhne   nocode,seqhead->pc
+
+	// if the code moved, recompile it
+	UML_CMP(block, mem(&m_core->param1), 1);                               // cmp     [param1],1
+	UML_EXHc(block, COND_E, *m_nocode, seqhead->pc);                       // exhe    nocode,seqhead->pc
+
+	// if the address does not translate, take the fault and keep the code
+	UML_CMP(block, mem(&m_core->param1), 2);                               // cmp     [param1],2
+	UML_EXHc(block, COND_E, *m_tlb_mismatch, 0);                           // exhe    tlb_mismatch,0
 
 	// gen_current:
 	UML_LABEL(block, gen_current);
@@ -1900,7 +2305,7 @@ void ppc_device::generate_translation_check(drcuml_block &block, compiler_state 
 void ppc_device::generate_checksum_block(drcuml_block &block, compiler_state *compiler, const opcode_desc *seqhead, const opcode_desc *seqlast)
 {
 	const opcode_desc *curdesc;
-	if (m_drcuml->logging())
+	if (m_drcuml.logging())
 		block.append_comment("[Validation for %08X]", seqhead->pc);                        // comment
 
 	// loose verify or single instruction: just compare and fail
@@ -1950,7 +2355,7 @@ void ppc_device::generate_sequence_instruction(drcuml_block &block, compiler_sta
 	int hotnum;
 
 	// add an entry for the log
-	if (m_drcuml->logging() && !desc->virtual_noop())
+	if (m_drcuml.logging() && !desc->virtual_noop())
 		log_add_disasm_comment(block, desc->pc, desc->opptr);
 
 	// set the PC map variable
@@ -2017,6 +2422,13 @@ void ppc_device::generate_sequence_instruction(drcuml_block &block, compiler_sta
 	{
 		const vtlb_entry *tlbtable = vtlb_table();
 
+		// If the page's entry can't fetch at compile time (evicted, flushed, or only
+		// filled by data accesses so far), fill it for fetch as the TLB mismatch
+		// handler would.  Without a fetchable entry the block would get an
+		// unconditional mismatch exit, or a compare against a data-only entry.
+		if (!(tlbtable[desc->pc >> 12] & (1 << ppccom_fetch_intention())))
+			compile_time_tlb_fill(desc->pc);
+
 		if (tlbtable[desc->pc >> 12] != 0)
 		{
 			if (PRINTF_MMU)
@@ -2067,10 +2479,28 @@ void ppc_device::generate_sequence_instruction(drcuml_block &block, compiler_sta
 	{
 		// If this is an FPU instruction and MSR[FP] is clear, generate a "NO FPU" exception.
 		// Mac OS uses this for a sort of lazy FPU context switching.
+		// Consecutive FP instructions cannot change MSR[FP] or Gekko's
+		// HID2. Recheck at each sequence entry, after any other opcode
+		// and whenever the debugger could have modified the registers.
 		if ((m_cap & PPCCAP_OEA) && is_floating_point_op(desc->opptr))
 		{
-			UML_TEST(block, mem(&m_core->msr), MSROEA_FP);                  // test    [msr],MSROEA_FP
-			UML_EXHc(block, COND_Z, *m_exception[EXCEPTION_NOFPU], 0);      // exh     nofpu,0,z
+			if (compiler->checked == fp_check::NONE)
+			{
+				UML_TEST(block, mem(&m_core->msr), MSROEA_FP);                  // test    [msr],MSROEA_FP
+				UML_EXHc(block, COND_Z, *m_exception[EXCEPTION_NOFPU], 0);      // exh     nofpu,0,z
+				if (!debugger_enabled())
+					compiler->checked = fp_check::FPU;
+			}
+		}
+		else
+		{
+			compiler->checked = fp_check::NONE;
+		}
+
+		if ((m_drcoptions & PPCDRC_BUS_ERROR) && (desc->reads_memory() || desc->writes_memory()))
+		{
+			UML_STORE(block, &m_bus_error, 0, 0, SIZE_BYTE, SCALE_x1);
+			compiler->checkbuserror = true;
 		}
 
 		// otherwise, unless this is a virtual no-op, it's a regular instruction
@@ -2081,6 +2511,20 @@ void ppc_device::generate_sequence_instruction(drcuml_block &block, compiler_sta
 			UML_MOV(block, mem(&m_core->arg0), desc->opptr);
 			UML_CALLC(block, cfunc_unimplemented, this);
 		}
+		// Gekko replicates scalar single-precision loads and arithmetic
+		// results into both lanes. Double-precision operations preserve PS1.
+		if (m_cap & PPCCAP_PAIRED_SINGLES)
+		{
+			u32 const op = desc->opptr;
+			u32 const primary = op >> 26;
+			u32 const xo = G_XO(op);
+			if (primary == 0x30 || primary == 0x31 || primary == 0x3b
+					|| (primary == 0x1f && (xo == 535 || xo == 567)) // LFSX, LFSUX
+					|| (primary == 0x3f && xo == 12)) // FRSP
+				UML_FDMOV(block, mem(&m_core->ps1[G_RD(op)]), F64(G_RD(op)));   // fdmov   ps1(rd),ps0(rd)
+		}
+		if (compiler->checkbuserror)
+			generate_bus_error_check(block, compiler, desc->pc + 4);
 	}
 }
 
@@ -2242,7 +2686,7 @@ static void generate_d_is_snan(drcuml_block &block, const uml::parameter &dst, c
 
 void ppc_device::static_generate_fpscr_finish()
 {
-	drcuml_block &block(m_drcuml->begin_invariant_block(100));
+	drcuml_block &block(m_drcuml.begin_invariant_block(100));
 	uml::code_label label = 1;
 	uml::code_label const lab_nan = label++;
 	uml::code_label const lab_inf = label++;
@@ -2250,7 +2694,7 @@ void ppc_device::static_generate_fpscr_finish()
 	uml::code_label const lab_denorm = label++;
 	uml::code_label const lab_done = label++;
 
-	alloc_handle(m_drcuml.get(), &m_fpscr_finish, "fpscr_finish");
+	alloc_handle(&m_fpscr_finish, "fpscr_finish");
 	UML_HANDLE(block, *m_fpscr_finish);
 
 	// OR in the new exception bits; latch FX on a 0->1 transition
@@ -2342,12 +2786,10 @@ void ppc_device::static_generate_fpscr_finish()
     I8 = 1 if any operand was infinity
 -------------------------------------------------*/
 
-static void generate_fp_invalid_addsub(drcuml_block &block, const uml::parameter &fa, const uml::parameter &fb, bool subtract)
+static void generate_fp_invalid_addsub(drcuml_block &block, bool subtract)
 {
 	using namespace uml;
-	UML_MOV(block, I0, 0);                                        // clear the flags accumulator
-	UML_ICOPYFD(block, I2, fa);                                   // capture the bit patterns of the two operands
-	UML_ICOPYFD(block, I3, fb);
+	UML_MOV(block, I0, 0);                                        // mov     i0,0
 	generate_d_is_snan(block, I8, I2, I9);                        // set VXSNAN if either operand is SNaN
 	generate_d_is_snan(block, I8, I3, I9);
 	generate_d_is_inf(block, I4, I2);                             // I4 = operand A is infinity
@@ -2370,12 +2812,10 @@ static void generate_fp_invalid_addsub(drcuml_block &block, const uml::parameter
 	UML_OR(block, I8, I4, I8);                                  // I8 = either operand was infinity
 }
 
-static void generate_fp_invalid_mul(drcuml_block &block, const uml::parameter &fa, const uml::parameter &fc)
+static void generate_fp_invalid_mul(drcuml_block &block)
 {
 	using namespace uml;
 	UML_MOV(block, I0, 0);
-	UML_ICOPYFD(block, I2, fa);
-	UML_ICOPYFD(block, I4, fc);
 	generate_d_is_snan(block, I8, I2, I9);
 	generate_d_is_snan(block, I8, I4, I9);
 
@@ -2465,15 +2905,10 @@ static void generate_fp_invalid_res(drcuml_block &block, const uml::parameter &f
 	generate_d_is_inf(block, I8, I3);
 }
 
-static void generate_fp_invalid_madd(drcuml_block &block, const uml::parameter &fa, const uml::parameter &fb, const uml::parameter &fc)
+static void generate_fp_invalid_madd(drcuml_block &block)
 {
 	using namespace uml;
 	UML_MOV(block, I0, 0);
-	UML_ICOPYFD(block, I2, fa);
-	UML_ICOPYFD(block, I3, fb);
-	UML_ICOPYFD(block, I4, fc);
-
-	// get the NaN flags out of the way for the 3 operands
 	generate_d_is_snan(block, I8, I2, I9);
 	generate_d_is_snan(block, I8, I3, I9);
 	generate_d_is_snan(block, I8, I4, I9);
@@ -2512,30 +2947,30 @@ static void generate_fp_invalid_rsp(drcuml_block &block, const uml::parameter &f
 
 
 /*-------------------------------------------------
-    generate_fp_flags - finalize FPSCR
-
-    On input:
-    I0 = accumulated FPSCR flags
-    I8 = 1 if any operand was infinity
-
-    I0 is updated and passed on to the fpscr_finish routine
+    generate_fp_overflow - add OX to I0 if the
+    result is infinite, no input was infinite (I8)
+    and division by zero was not the cause.
+    Leave the result bits in I1 for fpscr_finish.
 -------------------------------------------------*/
 
-void ppc_device::generate_fp_flags(drcuml_block &block, const opcode_desc *desc)
+static void generate_fp_overflow(drcuml_block &block, const uml::parameter &result)
 {
 	using namespace uml;
-	const uint32_t op = desc->opptr;
-
-	UML_ICOPYFD(block, I1, F64(G_RD(op)));                       // copy the result of the operation to I1
+	UML_ICOPYFD(block, I1, result);                              // icopyfd i1,result
 	generate_d_is_inf(block, I9, I1);                            // I9 = result is infinity
 	UML_XOR(block, I2, I8, 1);                                   // I2 = 1 if no operand was infinity
 	UML_AND(block, I9, I9, I2);                                  // I9 &= I2
 	UML_TEST(block, I0, FPSCR_ZX);                               // is the ZX flag set? (divide by zero)?
-	UML_SETc(block, COND_Z, I2);                                 // I2 = 1 if ZX flag is set (divide by zero)
+	UML_SETc(block, COND_Z, I2);                                 // I2 = 1 if ZX is clear
 	UML_AND(block, I9, I9, I2);                                  // I9 &= I2
 	UML_ROLINS(block, I0, I9, FPSCR_OX_BIT, FPSCR_OX);           // set FPSCR_OX in I0 if I9 is set
+}
 
-	// finish things up for FPSCR
+
+void ppc_device::generate_fp_flags(drcuml_block &block, const opcode_desc *desc)
+{
+	uint32_t const op = desc->opptr;
+	generate_fp_overflow(block, F64(G_RD(op)));
 	UML_CALLH(block, *m_fpscr_finish);
 
 	// set CR1 based on FPSCR flags FX, FEX, VX, and OX
@@ -2544,6 +2979,145 @@ void ppc_device::generate_fp_flags(drcuml_block &block, const opcode_desc *desc)
 		UML_ROLAND(block, CR32(1), FPSCR32, 4, 0x0f);
 	}
 }
+
+/*-------------------------------------------------
+    Keep the operand checks for non-finite results
+    out of the generated instruction stream.
+
+    F0: the rounded result
+    I2/I3/I4: the original operands A/B/C, respectively
+-------------------------------------------------*/
+
+void ppc_device::static_generate_fp_arithmetic()
+{
+	auto const generate = [this](uml::code_handle *&handle, const char *name, auto check)
+	{
+		drcuml_block &block(m_drcuml.begin_invariant_block(100));
+		alloc_handle(&handle, name);
+		UML_HANDLE(block, *handle);                 // handle  name
+		check(block);
+		generate_fp_overflow(block, uml::F0);
+		UML_CALLH(block, *m_fpscr_finish);          // callh   fpscr_finish
+		UML_RET(block);                             // ret
+		block.end();
+	};
+
+	generate(m_fp_add, "fp_add", [](drcuml_block &block) { generate_fp_invalid_addsub(block, false); });
+	generate(m_fp_sub, "fp_sub", [](drcuml_block &block) { generate_fp_invalid_addsub(block, true); });
+	generate(m_fp_mul, "fp_mul", generate_fp_invalid_mul);
+	generate(m_fp_madd, "fp_madd", generate_fp_invalid_madd);
+}
+
+
+bool ppc_device::generate_fp_arithmetic(drcuml_block &block, compiler_state *compiler, const opcode_desc *desc)
+{
+	using namespace uml;
+	uint32_t const op = desc->opptr;
+	uint32_t const func = G_XO(op) & 0x1f;
+	uml::code_handle *special;
+
+	// The destination may alias any source. Keep the result in F0 until
+	// we know whether we need the original operands to set exception bits.
+	switch (func)
+	{
+		case 0x15:  // FADD(S)
+			UML_FDADD(block, F0, F64(G_RA(op)), F64(G_RB(op)));                 // fdadd   f0,ra,rb
+			special = m_fp_add;
+			break;
+
+		case 0x14:  // FSUB(S)
+			UML_FDSUB(block, F0, F64(G_RA(op)), F64(G_RB(op)));                 // fdsub   f0,ra,rb
+			special = m_fp_sub;
+			break;
+
+		case 0x19:  // FMUL(S)
+			UML_FDMUL(block, F0, F64(G_RA(op)), F64(G_REGC(op)));               // fdmul   f0,ra,rc
+			special = m_fp_mul;
+			break;
+
+		case 0x1c:  // FMSUB(S)
+		case 0x1d:  // FMADD(S)
+		case 0x1e:  // FNMSUB(S)
+		case 0x1f:  // FNMADD(S)
+			UML_FDMUL(block, F0, F64(G_RA(op)), F64(G_REGC(op)));               // fdmul   f0,ra,rc
+			if (func & 1)
+				UML_FDADD(block, F0, F0, F64(G_RB(op)));                        // fdadd   f0,f0,rb
+			else
+				UML_FDSUB(block, F0, F0, F64(G_RB(op)));                        // fdsub   f0,f0,rb
+			special = m_fp_madd;
+			break;
+
+		default:
+			return false;
+	}
+
+	if ((op >> 26) == 0x3b && (m_drcoptions & PPCDRC_ACCURATE_SINGLES))
+		UML_FDRNDS(block, F0, F0);                                              // fdrnds  f0,f0
+
+	// FNMSUB and FNMADD negate the rounded result of FMSUB and FMADD,
+	// so terms that cancel give -0.
+	bool const negate = func >= 0x1e;
+	if (negate)
+		UML_FDNEG(block, F0, F0);                                               // fdneg   f0,f0
+
+	// For these operations, an invalid input combination or a signalling
+	// NaN produces NaN, and overflow can produce infinity after rounding.
+	// A finite result therefore needs none of the operand checks above.
+	uml::code_label const nonfinite = compiler->labelnum++;
+	uml::code_label const classify = compiler->labelnum++;
+	uml::code_label const done = compiler->labelnum++;
+	UML_ICOPYFD(block, I1, F0);                                                 // icopyfd i1,f0
+	UML_DAND(block, I2, I1, 0x7fffffffffffffffULL);                             // dand    i2,i1,0x7fffffffffffffff
+	UML_DCMP(block, I2, 0x7ff0000000000000ULL);                                 // dcmp    i2,0x7ff0000000000000
+	UML_JMPc(block, COND_AE, nonfinite);                                        // jmp     nonfinite,ae
+
+	// Normal result with exceptions masked. Preserve sticky flags, clear
+	// FEX, recompute VX from its causes, and set FPRF from the sign.
+	UML_DCMP(block, I2, 0x0010000000000000ULL);                                 // dcmp    i2,0x0010000000000000
+	UML_JMPc(block, COND_B, classify);                                          // jmp     classify,b
+	UML_TEST(block, FPSCR32, FPSCR_ENABLE_MASK);                                // test    [fpscr],FPSCR_ENABLE_MASK
+	UML_JMPc(block, COND_NZ, classify);                                         // jmp     classify,nz
+	UML_MOV(block, I3, FPRF_POS_NORMAL);                                        // mov     i3,FPRF_POS_NORMAL
+	UML_DTEST(block, I1, 0x8000000000000000ULL);                                // dtest   i1,0x8000000000000000
+	UML_MOVc(block, COND_NZ, I3, FPRF_NEG_NORMAL);                              // mov     i3,FPRF_NEG_NORMAL,nz
+	UML_AND(block, I2, FPSCR32, ~uint32_t(FPRF_MASK | FPSCR_FEX | FPSCR_VX));   // and     i2,[fpscr],~(FPRF_MASK | FPSCR_FEX | FPSCR_VX)
+	UML_TEST(block, I2, FPSCR_VX_ANY);                                          // test    i2,FPSCR_VX_ANY
+	UML_SETc(block, COND_NZ, I0);                                               // set     i0,nz
+	UML_ROLINS(block, I2, I0, 29, FPSCR_VX);                                    // rolins  i2,i0,29,FPSCR_VX
+	UML_OR(block, FPSCR32, I2, I3);                                             // or      [fpscr],i2,i3
+	UML_JMP(block, done);                                                       // jmp     done
+
+	// Signed zero, denormals and enabled exceptions still need the full
+	// result classification and summary calculation, with no new flags.
+	UML_LABEL(block, classify);                                                 // classify:
+	UML_MOV(block, I0, 0);                                                      // mov     i0,0
+	UML_CALLH(block, *m_fpscr_finish);                                          // callh   fpscr_finish
+	UML_JMP(block, done);                                                       // jmp     done
+
+	UML_LABEL(block, nonfinite);                                                // nonfinite:
+	if (negate)
+	{
+		// a NaN keeps its sign
+		uml::code_label const infinite = compiler->labelnum++;
+		UML_DCMP(block, I2, 0x7ff0000000000000ULL);                             // dcmp    i2,0x7ff0000000000000
+		UML_JMPc(block, COND_E, infinite);                                      // jmp     infinite,e
+		UML_FDNEG(block, F0, F0);                                               // fdneg   f0,f0
+		UML_LABEL(block, infinite);                                             // infinite:
+	}
+	UML_ICOPYFD(block, I2, F64(G_RA(op)));                                      // icopyfd i2,ra
+	if (func != 0x19)
+		UML_ICOPYFD(block, I3, F64(G_RB(op)));                                  // icopyfd i3,rb
+	if (func == 0x19 || func >= 0x1c)
+		UML_ICOPYFD(block, I4, F64(G_REGC(op)));                                // icopyfd i4,rc
+	UML_CALLH(block, *special);                                                 // callh   special
+
+	UML_LABEL(block, done);                                                     // done:
+	UML_FDMOV(block, F64(G_RD(op)), F0);                                        // fdmov   rd,f0
+	if (op & M_RC)
+		UML_ROLAND(block, CR32(1), FPSCR32, 4, 0x0f);                           // roland  cr(1),[fpscr],4,0x0f
+	return true;
+}
+
 
 /*-------------------------------------------------
     generate_set_fmod - set the host FP rounding
@@ -2936,15 +3510,29 @@ bool ppc_device::generate_opcode(drcuml_block &block, compiler_state *compiler, 
 
 		case 0x2e:  // LMW
 			UML_MAPVAR(block, MAPVAR_DSISR, DSISR_IMMU(op));                                // mapvar  dsisr,DSISR_IMMU(op)
-			UML_MOV(block, mem(&m_core->tempaddr), R32Z(G_RA(op)));                  // mov     [tempaddr],ra
+
+			// multiples always take an alignment exception in little-endian mode
+			if (m_core->mode & MODE_LITTLE_ENDIAN)
+			{
+				UML_ADD(block, I0, R32Z(G_RA(op)), (int16_t)G_SIMM(op));                   // add     i0,ra,simm
+				UML_MOV(block, SPR32(SPROEA_DSISR), DSISR_IMMU(op));                       // mov     [dsisr],DSISR_IMMU(op)
+				UML_EXH(block, *m_exception[EXCEPTION_ALIGN], I0);                         // exh     align,i0
+				return true;
+			}
 
 			for (int regnum = G_RD(op); regnum < 32; regnum++)
 			{
-				UML_ADD(block, I0, mem(&m_core->tempaddr), (int16_t)G_SIMM(op) + 4 * (regnum - G_RD(op)));
-																							// add     i0,[tempaddr],simm + 4*(regnum-rd)
-				UML_CALLH(block, *m_read32align[m_core->mode]);         // callh   read32align
+				// a split access uses [tempaddr], so read ra each time
+				UML_ADD(block, I0, R32Z(G_RA(op)), (int16_t)G_SIMM(op) + 4 * (regnum - G_RD(op)));
+																							// add     i0,ra,simm + 4*(regnum-rd)
+				// the 601 and the 4xx apply their single-word alignment rules to multiples
+				if ((m_cap & PPCCAP_4XX) || (m_flavor == PPC_MODEL_601))
+					UML_CALLH(block, *m_read32[m_core->mode]);          // callh   read32
+				else
+					UML_CALLH(block, *m_read32align[m_core->mode]);     // callh   read32align
 
-				if (regnum != G_RA(op) || ((m_cap & PPCCAP_4XX) && regnum == 31))
+				// the 601 loads r0 when it is ra, the 4xx load r31 when it is ra
+				if (regnum != G_RA(op) || (regnum == 0 && m_flavor == PPC_MODEL_601) || ((m_cap & PPCCAP_4XX) && regnum == 31))
 					UML_MOV(block, R32(regnum), I0);                                        // mov     regnum,i0
 			}
 			generate_update_cycles(block, compiler, desc->pc + 4, true);           // <update cycles>
@@ -2952,13 +3540,26 @@ bool ppc_device::generate_opcode(drcuml_block &block, compiler_state *compiler, 
 
 		case 0x2f:  // STMW
 			UML_MAPVAR(block, MAPVAR_DSISR, DSISR_IMMU(op));                                // mapvar  dsisr,DSISR_IMMU(op)
-			UML_MOV(block, mem(&m_core->tempaddr), R32Z(G_RA(op)));                  // mov     [tempaddr],ra
+
+			// multiples always take an alignment exception in little-endian mode
+			if (m_core->mode & MODE_LITTLE_ENDIAN)
+			{
+				UML_ADD(block, I0, R32Z(G_RA(op)), (int16_t)G_SIMM(op));                   // add     i0,ra,simm
+				UML_MOV(block, SPR32(SPROEA_DSISR), DSISR_IMMU(op));                       // mov     [dsisr],DSISR_IMMU(op)
+				UML_EXH(block, *m_exception[EXCEPTION_ALIGN], I0);                         // exh     align,i0
+				return true;
+			}
+
 			for (int regnum = G_RS(op); regnum < 32; regnum++)
 			{
-				UML_ADD(block, I0, mem(&m_core->tempaddr), (int16_t)G_SIMM(op) + 4 * (regnum - G_RS(op)));
-																							// add     i0,[tempaddr],simm + 4*(regnum-rs)
+				UML_ADD(block, I0, R32Z(G_RA(op)), (int16_t)G_SIMM(op) + 4 * (regnum - G_RS(op)));
+																							// add     i0,ra,simm + 4*(regnum-rs)
 				UML_MOV(block, I1, R32(regnum));                                        // mov     i1,regnum
-				UML_CALLH(block, *m_write32align[m_core->mode]);            // callh   write32align
+				// the 601 and the 4xx apply their single-word alignment rules to multiples
+				if ((m_cap & PPCCAP_4XX) || (m_flavor == PPC_MODEL_601))
+					UML_CALLH(block, *m_write32[m_core->mode]);         // callh   write32
+				else
+					UML_CALLH(block, *m_write32align[m_core->mode]);    // callh   write32align
 			}
 			generate_update_cycles(block, compiler, desc->pc + 4, true);           // <update cycles>
 			return true;
@@ -3039,6 +3640,18 @@ bool ppc_device::generate_opcode(drcuml_block &block, compiler_state *compiler, 
 			generate_update_cycles(block, compiler, desc->pc + 4, true);           // <update cycles>
 			return true;
 
+		case 0x04:  // Gekko locked cache and paired single ops
+			if (G_XO(op) == 0x3f6) // DCBZ_L
+				return generate_instruction_1f(block, compiler, desc);
+			if ((G_XO(op) & 0x1e) != 6)
+				return generate_instruction_04(block, compiler, desc);
+			[[fallthrough]]; // PSQ_LX/LUX, PSQ_STX/STUX
+		case 0x38: case 0x39:  // PSQ_L, PSQ_LU
+		case 0x3c: case 0x3d:  // PSQ_ST, PSQ_STU
+			generate_psq(block, compiler, op);
+			generate_update_cycles(block, compiler, desc->pc + 4, true);
+			return true;
+
 		case 0x3b:  // 0x3b group
 			return generate_instruction_3b(block, compiler, desc);                     // <group3b>
 
@@ -3047,6 +3660,266 @@ bool ppc_device::generate_opcode(drcuml_block &block, compiler_state *compiler, 
 	}
 
 	return false;
+}
+
+
+void ppc_device::generate_fp_compare(drcuml_block &block, compiler_state *compiler, u32 op, uml::parameter a, uml::parameter b)
+{
+	UML_FDCMP(block, a, b);                                             // fdcmp   a,b
+	UML_GETFLGS(block, I0, FLAG_C | FLAG_Z | FLAG_U);                   // getflgs i0,czu
+	UML_LOAD(block, I1, m_fcmp_cr_table, I0, SIZE_BYTE, SCALE_x1);      // load    i1,fcmp_cr_table,i0,byte
+	UML_MOV(block, CR32(G_CRFD(op)), I1);                               // mov     [crn],i1
+	UML_ROLINS(block, FPSCR32, I1, 12, 0x0000f000);                     // rolins  [fpscr],i1,12,FPCC
+	/* raise the invalid-operation FPSCR bits only on the (rare) unordered (NaN) case */
+	UML_TEST(block, I0, FLAG_U);                                        // test    i0,FLAG_U
+	UML_JMPc(block, COND_Z, compiler->labelnum);                        // jmp     skip,z
+	UML_FDMOV(block, mem(&m_core->fpscr_op[0]), a);                     // fdmov   [fpscr_op0],a
+	UML_FDMOV(block, mem(&m_core->fpscr_op[1]), b);                     // fdmov   [fpscr_op1],b
+	UML_MOV(block, mem(&m_core->param0), op);                           // mov     [param0],opcode
+	UML_CALLC(block, cfunc_ppccom_fcmp_vx, this);                       // callc   fcmp_vx,ppc
+	UML_LABEL(block, compiler->labelnum++);                             // skip:
+}
+
+
+// Gekko paired-single quantized loads and stores.
+void ppc_device::generate_psq(drcuml_block &block, compiler_state *compiler, u32 op)
+{
+	using namespace uml;
+	u32 const opswitch = op >> 26;
+	bool const indexed = opswitch == 0x04;
+	bool const load = indexed ? !BIT(op, 1) : !BIT(opswitch, 2);
+	bool const update = indexed ? BIT(op, 6) : BIT(opswitch, 0);
+	u32 const gqr = SPRGEKKO_GQR0 + BIT(op, indexed ? 7 : 12, 3);
+	bool const single = BIT(op, indexed ? 10 : 15);
+
+	// The indexed forms need only PSE; the others need LSQE as well.
+	fp_check const needed = indexed ? fp_check::PSE : fp_check::LSQE;
+	if (compiler->checked < needed)
+	{
+		u32 const enables = indexed ? 0x20000000 : 0xa0000000; // PSE, or LSQE and PSE
+		UML_AND(block, I0, SPR32(SPRGEKKO_HID2), enables);                          // and     i0,[hid2],enables
+		UML_CMP(block, I0, enables);                                                // cmp     i0,enables
+		UML_EXHc(block, COND_NE, *m_exception[EXCEPTION_PROGRAM], 0x80000);         // exh     program,0x80000,ne
+		if (!debugger_enabled())
+			compiler->checked = needed;
+	}
+
+	if (indexed)
+	{
+		UML_MAPVAR(block, MAPVAR_DSISR, update ? DSISR_IDXU(op) : DSISR_IDX(op));   // mapvar  dsisr,DSISR_IDX[U](op)
+		UML_ADD(block, I0, R32Z(G_RA(op)), R32(G_RB(op)));                          // add     i0,ra,rb
+	}
+	else
+	{
+		UML_MAPVAR(block, MAPVAR_DSISR, update ? DSISR_IMMU(op) : DSISR_IMM(op));   // mapvar  dsisr,DSISR_IMM[U](op)
+		UML_ADD(block, I0, R32Z(G_RA(op)), util::sext(op, 12));                     // add     i0,ra,simm12
+	}
+
+	if (update)
+		UML_MOV(block, mem(&m_core->updateaddr), I0);                               // mov     [updateaddr],i0
+
+	// Check the live GQR. The load and store formats are independent.
+	u32 const shift = load ? 16 : 0;
+	uml::code_label const done = compiler->labelnum++;
+
+	// Both words of a float pair can share one translation if they
+	// are aligned, on the same page and wholly in direct RAM.
+	auto const &ram = m_fastram[0];
+	if (!debugger_enabled() && !(m_core->mode & MODE_LITTLE_ENDIAN)
+			&& ram.base && !ram.start && ram.end >= 7 && (load || !ram.readonly))
+	{
+		uml::code_label const slow = compiler->labelnum++;
+		UML_TEST(block, SPR32(gqr), 7 << shift);                                    // test    [gqr],7 << shift
+		UML_JMPc(block, COND_NZ, slow);                                             // jmp     slow,nz
+		UML_TEST(block, I0, 3);                                                     // test    i0,3
+		UML_JMPc(block, COND_NZ, slow);                                             // jmp     slow,nz
+		if (m_core->mode & MODE_DATA_TRANSLATION)
+		{
+			if (!single)
+			{
+				UML_AND(block, I1, I0, 0xfff);                                      // and     i1,i0,0xfff
+				UML_CMP(block, I1, 0xffc);                                          // cmp     i1,0xffc
+				UML_JMPc(block, COND_E, slow);                                      // jmp     slow,e
+			}
+			bool const user = m_core->mode & MODE_USER;
+			int const intention = (load ? TR_READ : TR_WRITE) | (user ? TR_USER : 0);
+			UML_SHR(block, I1, I0, 12);                                             // shr     i1,i0,12
+			UML_LOAD(block, I1, vtlb_table(), I1, SIZE_DWORD, SCALE_x4);            // load    i1,[vtlb],i1,dword
+			UML_TEST(block, I1, 1 << intention);                                    // test    i1,1 << intention
+			UML_JMPc(block, COND_Z, slow);                                          // jmp     slow,z
+			UML_ROLINS(block, I1, I0, 0, 0xfff);                                    // rolins  i1,i0,0,0xfff
+		}
+		else
+		{
+			UML_MOV(block, I1, I0);                                                 // mov     i1,i0
+		}
+
+		UML_CMP(block, I1, ram.end - (single ? 3 : 7));                             // cmp     i1,ram.end - (single ? 3 : 7)
+		UML_JMPc(block, COND_A, slow);                                              // jmp     slow,a
+
+		// The 64-bit big-endian bus orders the two words within each
+		// doubleword. A pair can straddle two such doublewords.
+		UML_SHR(block, I0, I1, 2);                                                  // shr     i0,i1,2
+		for (u32 lane = 0; lane < (single ? 1 : 2); ++lane)
+		{
+			auto const reg = lane ? uml::mem(&m_core->ps1[G_RD(op)]) : F64(G_RD(op));
+			if (lane)
+				UML_ADD(block, I0, I0, 1);                                          // add     i0,i0,1
+			UML_XOR(block, I1, I0, DWORD_XOR_BE(0) >> 2);                           // xor     i1,i0,DWORD_XOR_BE(0) >> 2
+			if (load)
+			{
+				UML_FSLOAD(block, F0, ram.base, I1);                                // fsload  f0,ram.base,i1
+				UML_FDFRFLT(block, reg, F0, SIZE_DWORD);                            // fdfrflt reg,f0,dword
+			}
+			else
+			{
+				UML_FSFRFLT(block, F0, reg, SIZE_QWORD);                            // fsfrflt f0,reg,qword
+				UML_FSSTORE(block, ram.base, I1, F0);                               // fsstore ram.base,i1,f0
+			}
+		}
+		UML_JMP(block, done);                                                       // jmp     done
+		UML_LABEL(block, slow);                                                     // slow:
+	}
+
+	// I0 still contains the effective address on every slow exit.
+	if (!update)
+		UML_MOV(block, mem(&m_core->updateaddr), I0);                               // mov     [updateaddr],i0
+	UML_MOV(block, I4, SPR32(gqr));                                                 // mov     i4,[gqr]
+	for (u32 lane = 0; lane < (single ? 1 : 2); ++lane)
+	{
+		auto const reg = lane ? uml::mem(&m_core->ps1[G_RD(op)]) : F64(G_RD(op));
+		if (!load)
+			UML_FSFRFLT(block, F0, reg, SIZE_QWORD);                                // fsfrflt f0,reg,qword
+		UML_CALLH(block, *m_psq[m_core->mode][load][lane]);                         // callh   psq_l/psq_st
+		if (load)
+			UML_FDFRFLT(block, reg, F0, SIZE_DWORD);                                // fdfrflt reg,f0,dword
+	}
+
+	UML_LABEL(block, done);                                                         // done:
+	if (update)
+		UML_MOV(block, R32(G_RA(op)), mem(&m_core->updateaddr));                    // mov     ra,[updateaddr]
+	if (load && single)
+		UML_DMOV(block, mem(&m_core->ps1[G_RD(op)]), 0x3ff0000000000000ULL);        // dmov    ps1(rd),1.0
+}
+
+
+// Gekko paired-single operations used by the IPL vector and matrix code.
+// Compute both results before writing either lane: the destination may
+// alias a source, including a scalar multiplier shared by both lanes.
+// TODO: FPSCR exception flags, non-finite operands and fused rounding.
+bool ppc_device::generate_instruction_04(drcuml_block &block, compiler_state *compiler, const opcode_desc *desc)
+{
+	using namespace uml;
+	u32 const op = desc->opptr;
+	u32 const xo = G_XO(op);
+	u32 const func = xo & 0x1f;
+	auto const lane = [this](u32 reg, bool high) -> uml::parameter
+	{
+		return high ? mem(&m_core->ps1[reg]) : F64(reg);
+	};
+
+	if (compiler->checked < fp_check::PSE)
+	{
+		UML_TEST(block, SPR32(SPRGEKKO_HID2), 0x20000000);                              // test    [hid2],PSE
+		UML_EXHc(block, COND_Z, *m_exception[EXCEPTION_PROGRAM], 0x80000);              // exh     program,0x80000,z
+		if (!debugger_enabled())
+			compiler->checked = fp_check::PSE;
+	}
+
+	if (func == 0) // PS_CMPU0/O0/U1/O1
+	{
+		generate_fp_compare(block, compiler, op, lane(G_RA(op), BIT(xo, 6)), lane(G_RB(op), BIT(xo, 6)));
+		return true;
+	}
+
+	for (u32 i = 0; i < 2; ++i)
+	{
+		auto const result = i ? F1 : F0;
+		auto const a = lane(G_RA(op), i);
+		auto const b = lane(G_RB(op), i);
+		auto const c = lane(G_REGC(op), i);
+		switch (func)
+		{
+			case 10: case 11: // PS_SUM0/1
+				if (i == (func & 1))
+					UML_FDADD(block, result, lane(G_RA(op), 0), lane(G_RB(op), 1));     // fdadd   result,ps0(ra),ps1(rb)
+				else
+					UML_FDMOV(block, result, c);                                        // fdmov   result,c
+				break;
+
+			case 12: case 13: // PS_MULS0/1
+			case 14: case 15: // PS_MADDS0/1
+				UML_FDMUL(block, result, a, lane(G_REGC(op), func & 1));                // fdmul   result,a,ps0/1(rc)
+				if (func >= 14)
+					UML_FDADD(block, result, result, b);                                // fdadd   result,result,b
+				break;
+
+			case 18: // PS_DIV
+				UML_FDDIV(block, result, a, b);                                         // fddiv   result,a,b
+				break;
+			case 20: // PS_SUB
+				UML_FDSUB(block, result, a, b);                                         // fdsub   result,a,b
+				break;
+			case 21: // PS_ADD
+				UML_FDADD(block, result, a, b);                                         // fdadd   result,a,b
+				break;
+			case 23: // PS_SEL
+				UML_FDCMP(block, a, mem(&m_core->fp0));                                 // fdcmp   a,[fp0]
+				UML_FDMOVc(block, COND_AE, result, c);                                  // fdmov   result,c,AE
+				UML_FDMOVc(block, COND_B, result, b);                                   // fdmov   result,b,B
+				continue;
+			case 24: // PS_RES
+				UML_FDRECIP(block, result, b);                                          // fdrecip result,b
+				break;
+			case 25: // PS_MUL
+				UML_FDMUL(block, result, a, c);                                         // fdmul   result,a,c
+				break;
+			case 26: // PS_RSQRTE - approximate as for scalar FRSQRTE
+				UML_FDRSQRT(block, result, b);                                          // fdrsqrt result,b
+				break;
+
+			case 28: case 29: case 30: case 31: // PS_MSUB/MADD/NMSUB/NMADD
+				UML_FDMUL(block, result, a, c);                                         // fdmul   result,a,c
+				if (func & 1)
+					UML_FDADD(block, result, result, b);                                // fdadd   result,result,b
+				else
+					UML_FDSUB(block, result, result, b);                                // fdsub   result,result,b
+				if (func & 2)
+					UML_FDNEG(block, result, result);                                   // fdneg   result,result
+				break;
+
+			default:
+				switch (xo)
+				{
+					case 40: // PS_NEG
+						UML_FDNEG(block, result, b);                                    // fdneg   result,b
+						break;
+					case 72: // PS_MR
+						UML_FDMOV(block, result, b);                                    // fdmov   result,b
+						break;
+					case 136: // PS_NABS
+						UML_FDABS(block, result, b);                                    // fdabs   result,b
+						UML_FDNEG(block, result, result);                               // fdneg   result,result
+						break;
+					case 264: // PS_ABS
+						UML_FDABS(block, result, b);                                    // fdabs   result,b
+						break;
+					case 528: case 560: case 592: case 624: // PS_MERGE00/01/10/11
+						UML_FDMOV(block, result, i ? lane(G_RB(op), BIT(xo, 5)) : lane(G_RA(op), BIT(xo, 6)));
+																						// fdmov   result,ps0/1(ra/rb)
+						break;
+					default:
+						return false;
+				}
+				continue;
+		}
+		UML_FDRNDS(block, result, result);                                              // fdrnds  result,result
+	}
+	UML_FDMOV(block, F64(G_RD(op)), F0);                                                // fdmov   ps0(rd),f0
+	UML_FDMOV(block, mem(&m_core->ps1[G_RD(op)]), F1);                                  // fdmov   ps1(rd),f1
+	if (op & M_RC)
+		UML_SHR(block, CR32(1), FPSCR32, 28);                                           // shr     cr(1),[fpscr],28
+	return true;
 }
 
 
@@ -3889,7 +4762,7 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 		case 0x216:  // LWBRX
 			UML_ADD(block, I0, R32Z(G_RA(op)), R32(G_RB(op)));                          // add     i0,ra,rb
 			UML_MAPVAR(block, MAPVAR_DSISR, DSISR_IDX(op));                                 // mapvar  dsisr,DSISR_IDX(op)
-			UML_CALLH(block, *m_read32align[m_core->mode]);             // callh   read32align
+			UML_CALLH(block, *m_read32[m_core->mode]);                  // callh   read32
 			UML_BSWAP(block, R32(G_RD(op)), I0);                                        // bswap   rd,i0
 			generate_update_cycles(block, compiler, desc->pc + 4, true);           // <update cycles>
 			return true;
@@ -3964,6 +4837,14 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 			return true;
 
 		case 0x255:  // LSWI
+			// strings always take an alignment exception in little-endian mode
+			if (m_core->mode & MODE_LITTLE_ENDIAN)
+			{
+				UML_MOV(block, SPR32(SPROEA_DSISR), DSISR_IDXU(op));                       // mov     [dsisr],DSISR_IDXU(op)
+				UML_EXH(block, *m_exception[EXCEPTION_ALIGN], R32Z(G_RA(op)));             // exh     align,ra
+				return true;
+			}
+
 			UML_MOV(block, mem(&m_core->updateaddr), R32Z(G_RA(op)));                // mov     [updateaddr],ra
 			UML_MOV(block, mem(&m_core->swcount), ((G_NB(op) - 1) & 0x1f) + 1);  // mov     [swcount],G_NB
 			UML_CALLH(block, *m_lsw[m_core->mode][G_RD(op)]);           // call    lsw[rd]
@@ -3971,6 +4852,15 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 			return true;
 
 		case 0x215:  // LSWX
+			// strings always take an alignment exception in little-endian mode, even with a zero count
+			if (m_core->mode & MODE_LITTLE_ENDIAN)
+			{
+				UML_ADD(block, I0, R32Z(G_RA(op)), R32(G_RB(op)));                         // add     i0,ra,rb
+				UML_MOV(block, SPR32(SPROEA_DSISR), DSISR_IDXU(op));                       // mov     [dsisr],DSISR_IDXU(op)
+				UML_EXH(block, *m_exception[EXCEPTION_ALIGN], I0);                         // exh     align,i0
+				return true;
+			}
+
 			UML_ADD(block, mem(&m_core->updateaddr), R32Z(G_RA(op)), R32(G_RB(op))); // add     [updateaddr],ra,rb
 			UML_AND(block, I0, SPR32(SPR_XER), 0x7f);   // and     i0,[xer],0x7f
 			UML_SUB(block, mem(&m_core->icount), mem(&m_core->icount), I0);// sub  icount,icount,i0
@@ -4111,6 +5001,14 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 			return true;
 
 		case 0x2d5:  // STSWI
+			// strings always take an alignment exception in little-endian mode
+			if (m_core->mode & MODE_LITTLE_ENDIAN)
+			{
+				UML_MOV(block, SPR32(SPROEA_DSISR), DSISR_IDXU(op));                       // mov     [dsisr],DSISR_IDXU(op)
+				UML_EXH(block, *m_exception[EXCEPTION_ALIGN], R32Z(G_RA(op)));             // exh     align,ra
+				return true;
+			}
+
 			UML_MOV(block, mem(&m_core->updateaddr), R32Z(G_RA(op)));           // mov     [updateaddr],ra
 			UML_MOV(block, mem(&m_core->swcount), ((G_NB(op) - 1) & 0x1f) + 1); // mov     [swcount],G_NB
 			UML_CALLH(block, *m_stsw[m_core->mode][G_RD(op)]);                  // call    stsw[rd]
@@ -4118,6 +5016,15 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 			return true;
 
 		case 0x295:  // STSWX
+			// strings always take an alignment exception in little-endian mode, even with a zero count
+			if (m_core->mode & MODE_LITTLE_ENDIAN)
+			{
+				UML_ADD(block, I0, R32Z(G_RA(op)), R32(G_RB(op)));                         // add     i0,ra,rb
+				UML_MOV(block, SPR32(SPROEA_DSISR), DSISR_IDXU(op));                       // mov     [dsisr],DSISR_IDXU(op)
+				UML_EXH(block, *m_exception[EXCEPTION_ALIGN], I0);                         // exh     align,i0
+				return true;
+			}
+
 			UML_ADD(block, mem(&m_core->updateaddr), R32Z(G_RA(op)), R32(G_RB(op))); // add     [updateaddr],ra,rb
 			UML_AND(block, I0, SPR32(SPR_XER), 0x7f);   // and     i0,[xer],0x7f
 			UML_SUB(block, mem(&m_core->icount), mem(&m_core->icount), I0);     // sub     icount,icount,i0
@@ -4179,6 +5086,14 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 			{
 				uml::code_label const skip = compiler->labelnum++;
 				UML_ADD(block, I0, R32Z(G_RA(op)), R32(G_RB(op)));                          // add     i0,ra,rb
+				if ((op >> 26) == 4) // Gekko DCBZ_L
+				{
+					UML_TEST(block, SPR32(SPRGEKKO_HID2), 0x10000000);                      // test    [hid2],LCE
+					UML_EXHc(block, COND_Z, *m_exception[EXCEPTION_PROGRAM], 0x80000);      // exh     program,0x80000,z
+					UML_TEST(block, SPR32(SPR603_HID0), 0x4000);                            // test    [hid0],DCE
+					UML_MOVc(block, COND_Z, SPR32(SPROEA_DSISR), DSISR_IDX(op));            // mov     [dsisr],DSISR_IDX(op),z
+					UML_EXHc(block, COND_Z, *m_exception[EXCEPTION_ALIGN], I0);             // exh     align,i0,z
+				}
 				UML_AND(block, mem(&m_core->tempaddr), I0, ~(m_cache_line_size - 1));
 																							// and     [tempaddr],i0,~(cache_line_size - 1)
 				if (m_drcoptions & PPCDRC_MACOS_CACHE_HACK)
@@ -4320,8 +5235,9 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 				UML_JMPc(block, COND_Z, nosleep);                               // jmp     nosleep,z
 				UML_TEST(block, mem(&m_core->irq_pending), ~uint32_t(0));       // test    [irq_pending],~0
 				UML_JMPc(block, COND_NZ, nosleep);                              // jmp     nosleep,nz
-				UML_MOV(block, mem(&m_core->pc), desc->pc);                     // mov     [pc],desc->pc
+				UML_MOV(block, mem(&m_core->pc), desc->pc + 4);                 // resume after MTMSR when the interrupt wakes the CPU
 				save_fast_iregs(block);                                         // <save fastregs>
+				save_fast_fregs(block);
 				UML_MOV(block, mem(&m_core->icount), 0);                        // mov     [icount],0
 				UML_EXIT(block, EXECUTE_OUT_OF_CYCLES);                         // exit    EXECUTE_OUT_OF_CYCLES
 				UML_LABEL(block, nosleep);                                      // nosleep:
@@ -4351,6 +5267,13 @@ bool ppc_device::generate_instruction_1f(drcuml_block &block, compiler_state *co
 					// the little endian mode bit is in HID0 on PPC601;
 					// thus, update mode for that scenario in case HID0_LM changed
 					generate_update_mode(block);                                // <update mode>
+				}
+				else if (spr == SPR603_HID0 && has_icache_flash_invalidate())
+				{
+					// ppccom_execute_mtspr() sets param1 if an icache flash
+					// invalidate discarded compiled code, which may include this
+					// block.  Exit so execution continues with a fresh lookup.
+					generate_recompile_if(block, compiler, desc, uml::mem(&m_core->param1), EXECUTE_MISSING_CODE);
 				}
 				compiler->checkints = true;
 				generate_update_cycles(block, compiler, desc->pc + 4, true);    // <update cycles>
@@ -4479,33 +5402,6 @@ bool ppc_device::generate_instruction_3b(drcuml_block &block, compiler_state *co
 
 	switch (opswitch)
 	{
-		case 0x15:  // FADDSx
-			if (!(m_drcoptions & PPCDRC_ACCURATE_SINGLES))
-				return generate_instruction_3f(block, compiler, desc);
-			generate_fp_invalid_addsub(block, F64(G_RA(op)), F64(G_RB(op)), false);
-			UML_FDADD(block, F0, F64(G_RA(op)), F64(G_RB(op)));                     // fdadd   f0,ra,rb
-			UML_FDRNDS(block, F64(G_RD(op)), F0);                                       // fdrnds  rd,f0
-			generate_fp_flags(block, desc);
-			return true;
-
-		case 0x14:  // FSUBSx
-			if (!(m_drcoptions & PPCDRC_ACCURATE_SINGLES))
-				return generate_instruction_3f(block, compiler, desc);
-			generate_fp_invalid_addsub(block, F64(G_RA(op)), F64(G_RB(op)), true);
-			UML_FDSUB(block, F0, F64(G_RA(op)), F64(G_RB(op)));                     // fdsub   f0,ra,rb
-			UML_FDRNDS(block, F64(G_RD(op)), F0);                                       // fdrnds  rd,f0
-			generate_fp_flags(block, desc);
-			return true;
-
-		case 0x19:  // FMULSx
-			if (!(m_drcoptions & PPCDRC_ACCURATE_SINGLES))
-				return generate_instruction_3f(block, compiler, desc);
-			generate_fp_invalid_mul(block, F64(G_RA(op)), F64(G_REGC(op)));
-			UML_FDMUL(block, F0, F64(G_RA(op)), F64(G_REGC(op)));                       // fdmul   f0,ra,rc
-			UML_FDRNDS(block, F64(G_RD(op)), F0);                                       // fdrnds  rd,f0
-			generate_fp_flags(block, desc);
-			return true;
-
 		case 0x12:  // FDIVSx
 			if (!(m_drcoptions & PPCDRC_ACCURATE_SINGLES))
 				return generate_instruction_3f(block, compiler, desc);
@@ -4515,78 +5411,30 @@ bool ppc_device::generate_instruction_3b(drcuml_block &block, compiler_state *co
 			generate_fp_flags(block, desc);
 			return true;
 
-		case 0x16:  // FSQRTSx
-			if (m_flavor == PPC_MODEL_601)                                              // 601 has no fsqrts
-			{
-				return false;
-			}
-			if (!(m_drcoptions & PPCDRC_ACCURATE_SINGLES))
-			{
-				return generate_instruction_3f(block, compiler, desc);
-			}
-			generate_fp_invalid_sqrt(block, F64(G_RB(op)), false);
-			UML_FDSQRT(block, F0, F64(G_RB(op)));                                       // fdsqrt  f0,rb
-			UML_FDRNDS(block, F64(G_RD(op)), F0);                                       // fdrnds  rd,f0
-			generate_fp_flags(block, desc);
-			return true;
-
 		case 0x18:  // FRESx
-			if (m_flavor == PPC_MODEL_601)                                          // 601 has no fres
+			if (m_flavor == PPC_MODEL_601)                                              // 601 has no fres
 			{
 				return false;
 			}
 			generate_fp_invalid_res(block, F64(G_RB(op)));
-			UML_FSFRFLT(block, F0, F64(G_RB(op)), SIZE_QWORD);                              // fsfrlt  f0,rb,qword
-			UML_FSRECIP(block, F0, F0);                                         // fsrecip f0,f0
-			UML_FDFRFLT(block, F64(G_RD(op)), F0, SIZE_DWORD);                              // fdfrflt rd,f0,dword
+			if (m_cap & PPCCAP_FRES_FULL)
+			{
+				UML_FDDIV(block, F0, mem(&m_core->fp1), F64(G_RB(op)));                 // fddiv   f0,[fp1],rb
+				UML_FDRNDS(block, F64(G_RD(op)), F0);                                   // fdrnds  rd,f0
+			}
+			else
+			{
+				UML_FSFRFLT(block, F0, F64(G_RB(op)), SIZE_QWORD);                      // fsfrflt f0,rb,qword
+				UML_FSRECIP(block, F0, F0);                                             // fsrecip f0,f0
+				UML_FDFRFLT(block, F64(G_RD(op)), F0, SIZE_DWORD);                      // fdfrflt rd,f0,dword
+			}
 			generate_fp_flags(block, desc);
 			return true;
 
-		case 0x1d:  // FMADDSx
-			if (!(m_drcoptions & PPCDRC_ACCURATE_SINGLES))
-				return generate_instruction_3f(block, compiler, desc);
-			generate_fp_invalid_madd(block, F64(G_RA(op)), F64(G_RB(op)), F64(G_REGC(op)));
-			UML_FDMUL(block, F0, F64(G_RA(op)), F64(G_REGC(op)));                       // fdmul   f0,ra,rc
-			UML_FDADD(block, F0, F0, F64(G_RB(op)));                                // fdadd   f0,f0,rb
-			UML_FDRNDS(block, F64(G_RD(op)), F0);                                       // fdrnds  rd,f0
-			generate_fp_flags(block, desc);
-			return true;
-
-		case 0x1c:  // FMSUBSx
-			if (!(m_drcoptions & PPCDRC_ACCURATE_SINGLES))
-				return generate_instruction_3f(block, compiler, desc);
-			generate_fp_invalid_madd(block, F64(G_RA(op)), F64(G_RB(op)), F64(G_REGC(op)));
-			UML_FDMUL(block, F0, F64(G_RA(op)), F64(G_REGC(op)));                       // fdmul   f0,ra,rc
-			UML_FDSUB(block, F0, F0, F64(G_RB(op)));                                // fdsub   f0,f0,rb
-			UML_FDRNDS(block, F64(G_RD(op)), F0);                                       // fdrnds  rd,f0
-			generate_fp_flags(block, desc);
-			return true;
-
-		case 0x1f:  // FNMADDSx
-			if (!(m_drcoptions & PPCDRC_ACCURATE_SINGLES))
-				return generate_instruction_3f(block, compiler, desc);
-			generate_fp_invalid_madd(block, F64(G_RA(op)), F64(G_RB(op)), F64(G_REGC(op)));
-			UML_FDMUL(block, F0, F64(G_RA(op)), F64(G_REGC(op)));                       // fdmul   f0,ra,rc
-			UML_FDADD(block, F0, F0, F64(G_RB(op)));                                // fdadd   f0,f0,rb
-			UML_FDNEG(block, F0, F0);                                               // fdneg   f0,f0
-			UML_FDRNDS(block, F64(G_RD(op)), F0);                                       // fdrnds  rd,f0
-			generate_fp_flags(block, desc);
-			return true;
-
-		case 0x1e:  // FNMSUBSx
-			if (!(m_drcoptions & PPCDRC_ACCURATE_SINGLES))
-				return generate_instruction_3f(block, compiler, desc);
-			generate_fp_invalid_madd(block, F64(G_RA(op)), F64(G_RB(op)), F64(G_REGC(op)));
-			UML_FDMUL(block, F0, F64(G_RA(op)), F64(G_REGC(op)));                       // fdmul   f0,ra,rc
-			UML_FDSUB(block, F0, F64(G_RB(op)), F0);                                // fdsub   f0,rb,f0
-			UML_FDRNDS(block, F64(G_RD(op)), F0);                                       // fdrnds  rd,f0
-			generate_fp_flags(block, desc);
-			return true;
+		default:
+			return generate_fp_arithmetic(block, compiler, desc);
 	}
-
-	return false;
 }
-
 
 
 /*-------------------------------------------------
@@ -4604,37 +5452,9 @@ bool ppc_device::generate_instruction_3f(drcuml_block &block, compiler_state *co
 		opswitch &= 0x1f;
 		switch (opswitch)
 		{
-			case 0x15:  // FADDx
-				generate_fp_invalid_addsub(block, F64(G_RA(op)), F64(G_RB(op)), false);
-				UML_FDADD(block, F64(G_RD(op)), F64(G_RA(op)), F64(G_RB(op)));              // fdadd   rd,ra,rb
-				generate_fp_flags(block, desc);
-				return true;
-
-			case 0x14:  // FSUBx
-				generate_fp_invalid_addsub(block, F64(G_RA(op)), F64(G_RB(op)), true);
-				UML_FDSUB(block, F64(G_RD(op)), F64(G_RA(op)), F64(G_RB(op)));              // fdsub   rd,ra,rb
-				generate_fp_flags(block, desc);
-				return true;
-
-			case 0x19:  // FMULx
-				generate_fp_invalid_mul(block, F64(G_RA(op)), F64(G_REGC(op)));
-				UML_FDMUL(block, F64(G_RD(op)), F64(G_RA(op)), F64(G_REGC(op)));            // fdmul   rd,ra,rc
-				generate_fp_flags(block, desc);
-				return true;
-
 			case 0x12:  // FDIVx
 				generate_fp_invalid_div(block, F64(G_RA(op)), F64(G_RB(op)));
 				UML_FDDIV(block, F64(G_RD(op)), F64(G_RA(op)), F64(G_RB(op)));              // fddiv   rd,ra,rb
-				generate_fp_flags(block, desc);
-				return true;
-
-			case 0x16:  // FSQRTx
-				if (m_flavor == PPC_MODEL_601)                                          // 601 has no fsqrt
-				{
-					return false;
-				}
-				generate_fp_invalid_sqrt(block, F64(G_RB(op)), false);
-				UML_FDSQRT(block, F64(G_RD(op)), F64(G_RB(op)));                            // fdsqrt  rd,rb
 				generate_fp_flags(block, desc);
 				return true;
 
@@ -4658,34 +5478,8 @@ bool ppc_device::generate_instruction_3f(drcuml_block &block, compiler_state *co
 				UML_FDMOVc(block, COND_B, F64(G_RD(op)), F64(G_RB(op)));                    // fdmov   rd,rb,B
 				return true;
 
-			case 0x1d:  // FMADDx
-				generate_fp_invalid_madd(block, F64(G_RA(op)), F64(G_RB(op)), F64(G_REGC(op)));
-				UML_FDMUL(block, F0, F64(G_RA(op)), F64(G_REGC(op)));                       // fdmul   f0,ra,rc
-				UML_FDADD(block, F64(G_RD(op)), F0, F64(G_RB(op)));                         // fdadd   rd,f0,rb
-				generate_fp_flags(block, desc);
-				return true;
-
-			case 0x1f:  // FNMADDx
-				generate_fp_invalid_madd(block, F64(G_RA(op)), F64(G_RB(op)), F64(G_REGC(op)));
-				UML_FDMUL(block, F0, F64(G_RA(op)), F64(G_REGC(op)));                       // fdmul   f0,ra,rc
-				UML_FDADD(block, F0, F0, F64(G_RB(op)));                                    // fdadd   f0,f0,rb
-				UML_FDNEG(block, F64(G_RD(op)), F0);                                        // fdneg   rd,f0
-				generate_fp_flags(block, desc);
-				return true;
-
-			case 0x1c:  // FMSUBx
-				generate_fp_invalid_madd(block, F64(G_RA(op)), F64(G_RB(op)), F64(G_REGC(op)));
-				UML_FDMUL(block, F0, F64(G_RA(op)), F64(G_REGC(op)));                       // fdmul   f0,ra,rc
-				UML_FDSUB(block, F64(G_RD(op)), F0, F64(G_RB(op)));                         // fdsub   rd,f0,rb
-				generate_fp_flags(block, desc);
-				return true;
-
-			case 0x1e:  // FNMSUBx
-				generate_fp_invalid_madd(block, F64(G_RA(op)), F64(G_RB(op)), F64(G_REGC(op)));
-				UML_FDMUL(block, F0, F64(G_RA(op)), F64(G_REGC(op)));                       // fdmul   f0,ra,rc
-				UML_FDSUB(block, F64(G_RD(op)), F64(G_RB(op)), F0);                         // fdsub   rd,rb,f0
-				generate_fp_flags(block, desc);
-				return true;
+			default:
+				return generate_fp_arithmetic(block, compiler, desc);
 		}
 	}
 	else
@@ -4699,19 +5493,7 @@ bool ppc_device::generate_instruction_3f(drcuml_block &block, compiler_state *co
 
 			case 0x000:  // FCMPU
 			case 0x020:  // FCMPO
-				UML_FDCMP(block, F64(G_RA(op)), F64(G_RB(op)));                             // fdcmp   ra,rb
-				UML_GETFLGS(block, I0, FLAG_C | FLAG_Z | FLAG_U);                           // getflgs i0,czu
-				UML_LOAD(block, I1, m_fcmp_cr_table, I0, SIZE_BYTE, SCALE_x1);              // load    i1,fcmp_cr_table,i0,byte
-				UML_MOV(block, CR32(G_CRFD(op)), I1);                                       // mov     [crn],i1  (FP compare: bit0 is the FU/unordered bit, no XER[SO] copy)
-				UML_ROLINS(block, FPSCR32, I1, 12, 0x0000f000);                            // rolins  [fpscr],i1,12,FPCC  (update FPCC field)
-				/* raise the invalid-operation FPSCR bits only on the (rare) unordered (NaN) case */
-				UML_TEST(block, I0, FLAG_U);                                                // test    i0,FLAG_U
-				UML_JMPc(block, COND_Z, compiler->labelnum);                                // jz      skip
-				UML_FDMOV(block, mem(&m_core->fpscr_op[0]), F64(G_RA(op)));                  // capture ra,rb for the fcmp_vx cfunc
-				UML_FDMOV(block, mem(&m_core->fpscr_op[1]), F64(G_RB(op)));
-				UML_MOV(block, mem(&m_core->param0), desc->opptr);                          // mov     [param0],opcode
-				UML_CALLC(block, cfunc_ppccom_fcmp_vx, this);                               // callc   fcmp_vx
-				UML_LABEL(block, compiler->labelnum++);                                     // skip:
+				generate_fp_compare(block, compiler, op, F64(G_RA(op)), F64(G_RB(op)));
 				return true;
 
 			case 0x00c:  // FRSPx
@@ -4804,7 +5586,7 @@ bool ppc_device::generate_instruction_3f(drcuml_block &block, compiler_state *co
 
 void ppc_device::log_add_disasm_comment(drcuml_block &block, uint32_t pc, uint32_t op)
 {
-	if (m_drcuml->logging())
+	if (m_drcuml.logging())
 	{
 		std::ostringstream stream;
 		stream.imbue(std::locale::classic());
@@ -4825,7 +5607,7 @@ void ppc_device::log_opcode_desc(const opcode_desc *desclist, int indent)
 
 	// assume no indent is the start of a sequence and needs a heading
 	if (indent == 0)
-		m_drcuml->log_printf("\nDescriptor list @ %08X\n", desclist->pc);
+		m_drcuml.log_printf("\nDescriptor list @ %08X\n", desclist->pc);
 
 	// output each description
 	for ( ; desclist != nullptr; desclist = desclist->next())
@@ -4834,7 +5616,7 @@ void ppc_device::log_opcode_desc(const opcode_desc *desclist, int indent)
 		buffer.seekp(0);
 		desclist->log_flags(buffer);
 		buffer.put('\0');
-		m_drcuml->log_printf("%08X [%08X] t:%08X f:%s: ", desclist->pc, desclist->physpc, desclist->targetpc, &buffer.vec()[0]);
+		m_drcuml.log_printf("%08X [%08X] t:%08X f:%s: ", desclist->pc, desclist->physpc, desclist->targetpc, &buffer.vec()[0]);
 
 		// disassemble the current instruction and output it to the log
 		buffer.clear();
@@ -4844,7 +5626,7 @@ void ppc_device::log_opcode_desc(const opcode_desc *desclist, int indent)
 		else
 			m_dasm.dasm_one(buffer, desclist->pc, desclist->opptr);
 		buffer.put('\0');
-		m_drcuml->log_printf(
+		m_drcuml.log_printf(
 				(desclist->regin.any() || desclist->regout.any()) ? "%-30s" : "%s",
 				&buffer.vec()[0]);
 
@@ -4860,7 +5642,7 @@ void ppc_device::log_opcode_desc(const opcode_desc *desclist, int indent)
 		if (desclist->regout.any())
 			desclist->log_registers_modified(buffer);
 		buffer.put('\0');
-		m_drcuml->log_printf("%s\n", &buffer.vec()[0]);
+		m_drcuml.log_printf("%s\n", &buffer.vec()[0]);
 
 		// if we have a delay slot, output it recursively
 		if (desclist->delay.first() != nullptr)
@@ -4868,6 +5650,6 @@ void ppc_device::log_opcode_desc(const opcode_desc *desclist, int indent)
 
 		// at the end of a sequence add a dividing line
 		if (desclist->end_sequence())
-			m_drcuml->log_printf("-----\n");
+			m_drcuml.log_printf("-----\n");
 	}
 }

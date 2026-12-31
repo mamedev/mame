@@ -2,19 +2,19 @@
 // copyright-holders:trwgQ26xxx
 /***************************************************************************
 
-	Fujitsu MB8840x / MB8850xH series 4-bit MCU emulator.
+    Fujitsu MB8840x / MB8850xH series 4-bit MCU emulator.
 
-	Written by trwgQ26xxx, based on Ernesto Corvi's MB88xx MCU emulator.
+    Written by trwgQ26xxx, based on Ernesto Corvi's MB88xx MCU emulator.
 
-	MB8840x series (NMOS): MB88401
-	MB8850xH series (CMOS): MB88501H, MB88503H, MB88505H
-	Evolved from the MB8840 series.  Key differences vs. the older MB88xx:
-		- 12-bit program address space (4 KiB max ROM)
-		- 8-bit data address space (up to 256 nibbles RAM)
-		- Opcode 0x3D is a two-byte EXT prefix (JPXY/LRXA/AI/LXID/SBA/RBA/
-		ICX/RST) instead of the old single-byte JPA instruction
-		- CALL/JPL use a 4-bit page field from the opcode (0x60-0x6F / 0x70-0x7F)
-		giving a full 12-bit target address
+    MB8840x series (NMOS): MB88401
+    MB8850xH series (CMOS): MB88501H, MB88503H, MB88505H
+    Evolved from the MB8840 series.  Key differences vs. the older MB88xx:
+        - 12-bit program address space (4 KiB max ROM)
+        - 8-bit data address space (up to 256 nibbles RAM)
+        - Opcode 0x3D is a two-byte EXT prefix (JPXY/LRXA/AI/LXID/SBA/RBA/
+        ICX/RST) instead of the old single-byte JPA instruction
+        - CALL/JPL use a 4-bit page field from the opcode (0x60-0x6F / 0x70-0x7F)
+        giving a full 12-bit target address
 
 ****************************************************************************
               ___________                         ___________
@@ -49,7 +49,7 @@
 #pragma once
 
 /***************************************************************************
-	REGISTER ENUMERATION
+    REGISTER ENUMERATION
 ***************************************************************************/
 
 enum
@@ -98,10 +98,10 @@ public:
 	void set_pla_bits(u8 bits) { m_pla_bits = bits; }
 	void set_pla_data(u8 *pla) { m_pla_data = pla; }
 
-	void data_c0(address_map &map) ATTR_COLD;		// 192 nibbles (MB88401)
-	void data_100(address_map &map) ATTR_COLD;		// 256 nibbles (MB8850xH)
-	void program_12bit(address_map &map) ATTR_COLD;	// 4 KiB ROM
-	void program_11bit(address_map &map) ATTR_COLD;	// 2 KiB ROM (MB88503H)
+	void data_c0(address_map &map) ATTR_COLD;       // 192 nibbles (MB88401)
+	void data_100(address_map &map) ATTR_COLD;      // 256 nibbles (MB8850xH)
+	void program_12bit(address_map &map) ATTR_COLD; // 4 KiB ROM
+	void program_11bit(address_map &map) ATTR_COLD; // 2 KiB ROM (MB88503H)
 
 protected:
 	mb88xxx_cpu_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock, int program_width, int data_width, u8 sb_bits);
@@ -135,64 +135,64 @@ private:
 	address_space_config m_data_config;
 
 	// Registers
-	u8	m_PC;		// Program counter, 6 bits (offset within page)
-	u8	m_PA;		// Page address, 6 bits -> full addr = (PA<<6)|PC
-	u16	m_SP[8];	// 8-deep stack: bits[11:0]=addr, [13]=ST, [14]=ZF, [15]=CF
-	u8	m_SI;		// Stack index, 3 bits
-	u8	m_A;		// Accumulator, 4 bits
-	u8	m_X;		// X register, 4 bits
-	u8	m_Y;		// Y register, 4 bits
+	u8  m_PC;       // Program counter, 6 bits (offset within page)
+	u8  m_PA;       // Page address, 6 bits -> full addr = (PA<<6)|PC
+	u16 m_SP[8];    // 8-deep stack: bits[11:0]=addr, [13]=ST, [14]=ZF, [15]=CF
+	u8  m_SI;       // Stack index, 3 bits
+	u8  m_A;        // Accumulator, 4 bits
+	u8  m_X;        // X register, 4 bits
+	u8  m_Y;        // Y register, 4 bits
 
 	// Flags
-	u8	m_st;		// Status/condition flag, 1bit
-	u8	m_zf;		// Zero flag, 1bit
-	u8	m_cf;		// Carry flag, 1bit
-	u8	m_vf;		// Timer overflow flag, 1bit
-	u8	m_sf;		// Serial buffer full/empty flag, 1bit
-	u8	m_if;		// IRQ pin state (logical level, 1=active), 1bit
+	u8  m_st;       // Status/condition flag, 1bit
+	u8  m_zf;       // Zero flag, 1bit
+	u8  m_cf;       // Carry flag, 1bit
+	u8  m_vf;       // Timer overflow flag, 1bit
+	u8  m_sf;       // Serial buffer full/empty flag, 1bit
+	u8  m_if;       // IRQ pin state (logical level, 1=active), 1bit
 
 	// Peripheral control (EN/DIS register)
-	u8	m_pio;		// 8-bit: b0=SBI b1=TMR b2=IRQ b3=CLK b4=TO b5=PSC b6=SC b7=TC
+	u8  m_pio;      // 8-bit: b0=SBI b1=TMR b2=IRQ b3=CLK b4=TO b5=PSC b6=SC b7=TC
 
 	// Timer registers
-	u8	m_TH;		// Timer High, 4 bits
-	u8	m_TL;		// Timer Low, 4 bits
-	u8	m_TP;		// Timer Prescale, 6 bits
-	u8	m_ctr;// Last TC pin state (for edge detection)
+	u8  m_TH;       // Timer High, 4 bits
+	u8  m_TL;       // Timer Low, 4 bits
+	u8  m_TP;       // Timer Prescale, 6 bits
+	u8  m_ctr;// Last TC pin state (for edge detection)
 
 	// Serial
-	u8	m_SB;			// serial buffer, 4 or 8 bits depending on variant
-	u16	m_SBcount;		// bits received since last read
-	u8	m_sb_bits;		// 4 for most variants, 8 for MB88505H
+	u8  m_SB;           // serial buffer, 4 or 8 bits depending on variant
+	u16 m_SBcount;      // bits received since last read
+	u8  m_sb_bits;      // 4 for most variants, 8 for MB88505H
 	emu_timer *m_serial;// timer for serial input/output
 
 	// PLA
-	u8 *m_pla_data;	// pointer to PLA data (8-bit pass-through by default)
-	u8 m_pla_bits;	// number of bits in PLA output (4 or 8)
-	u8 m_o_output;	// latched O-port byte
+	u8 *m_pla_data; // pointer to PLA data (8-bit pass-through by default)
+	u8 m_pla_bits;  // number of bits in PLA output (4 or 8)
+	u8 m_o_output;  // latched O-port byte
 
 	// Port callbacks
-	devcb_read8 m_read_k;				// 4-bit parallel input-only port
-	devcb_write8 m_write_o;				// 8-bit output through optional PLA
-	devcb_write8 m_write_p;				// 4-bit output-only port
-	devcb_read8::array<4> m_read_r;		// 4-bit input-output ports (R0-R3, R4-R7, R8-R11, R12-R14)
-	devcb_write8::array<4> m_write_r;	// 4-bit input-output ports (R0-R3, R4-R7, R8-R11, R12-R14)
-	devcb_read_line m_read_si;			// serial data input
-	devcb_write_line m_write_so;		// serial data output
+	devcb_read8 m_read_k;               // 4-bit parallel input-only port
+	devcb_write8 m_write_o;             // 8-bit output through optional PLA
+	devcb_write8 m_write_p;             // 4-bit output-only port
+	devcb_read8::array<4> m_read_r;     // 4-bit input-output ports (R0-R3, R4-R7, R8-R11, R12-R14)
+	devcb_write8::array<4> m_write_r;   // 4-bit input-output ports (R0-R3, R4-R7, R8-R11, R12-R14)
+	devcb_read_line m_read_si;          // serial data input
+	devcb_write_line m_write_so;        // serial data output
 
 	// Interrupt handling
-	u8 m_pending_irq;	// pending IRQ state (logical level, 1=active)
-	bool m_in_irq;		// whether currently servicing an IRQ (to prevent re-entry)
+	u8 m_pending_irq;   // pending IRQ state (logical level, 1=active)
+	bool m_in_irq;      // whether currently servicing an IRQ (to prevent re-entry)
 
 	// Memory interfaces (12-bit program, 8-bit data for all variants)
-	memory_access<12, 0, 0, ENDIANNESS_BIG>::cache m_cache;		// 12-bit program space cache
+	memory_access<12, 0, 0, ENDIANNESS_BIG>::cache m_cache;     // 12-bit program space cache
 	memory_access<12, 0, 0, ENDIANNESS_BIG>::specific m_program;// 12-bit program space access
-	memory_access< 8, 0, 0, ENDIANNESS_BIG>::specific m_data;	// 8-bit data space access
+	memory_access< 8, 0, 0, ENDIANNESS_BIG>::specific m_data;   // 8-bit data space access
 
-	int m_icount;		// instruction cycle counter
+	int m_icount;       // instruction cycle counter
 
 	// Debugger shadow registers
-	u16 m_debugger_pc;	// shadow PC (12 bits)
+	u16 m_debugger_pc;  // shadow PC (12 bits)
 	u8 m_debugger_flags;// shadow flags (ST/ZF/CF/VF/SF/IF)
 
 	TIMER_CALLBACK_MEMBER(serial_timer);
@@ -203,7 +203,7 @@ private:
 };
 
 /***************************************************************************
-	DEVICE TYPE DECLARATIONS
+    DEVICE TYPE DECLARATIONS
 ***************************************************************************/
 
 // MB88400 series (NMOS)

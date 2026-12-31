@@ -54,7 +54,10 @@ XTAL notes (differs per model):
 TODO:
 - backgamm doesn't draw all the chars/sprites, it does multiple screen updates
   and writes to the ptr/color registers, but does not increment the Y regs.
-  Does it (ab)use an undocumented 8245 feature?
+  Does it (ab)use an undocumented 8245 feature? According to research by bataais,
+  it forces the 8245 to skip the end of pattern signal by turning off the display
+  before it finished drawing the char/sprite. It continues drawing after turning
+  on the display again. There are 20 separate end of pattern signals.
 - G7400 helicopt sometimes locks up at the sea level, timing or IRQ related?
 - testcartpl is French instead of English on G7400. It's due to inaccurate mcs48
   timer emulation. It sets up the timer to trigger an IRQ exactly 32 cycles later,
@@ -307,9 +310,12 @@ u32 odyssey2_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, c
 	u8 lum = ~m_p1 >> 4 & 0x08;
 
 	// apply external LUM setting
-	for (int y = cliprect.min_y; y <= cliprect.max_y; y++)
-		for (int x = cliprect.min_x; x <= cliprect.max_x; x++)
-			bitmap.pix(y, x) |= lum;
+	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
+	{
+		auto *const dst = &bitmap.pix(y);
+		for (int x = cliprect.left(); x <= cliprect.right(); x++)
+			dst[x] |= lum;
+	}
 
 	return 0;
 }
@@ -320,14 +326,14 @@ u32 vpp_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const 
 	bitmap_ind16 *ef934x_bitmap = m_ef934x->get_bitmap();
 
 	// apply external LUM setting
-	for (int y = cliprect.min_y; y <= cliprect.max_y; y++)
+	rectangle clip = cliprect;
+	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
 	{
-		rectangle clip = cliprect;
-		clip.min_y = clip.max_y = y;
+		clip.sety(y, y);
 
 		m_i8244->screen_update(screen, bitmap, clip);
 
-		for (int x = clip.min_x; x <= clip.max_x; x++)
+		for (int x = clip.left(); x <= clip.right(); x++)
 		{
 			u16 d = bitmap.pix(y, x) & 7;
 			u16 e = ef934x_bitmap->pix(y, x);

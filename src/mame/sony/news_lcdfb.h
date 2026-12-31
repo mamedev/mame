@@ -11,14 +11,10 @@
 
 #include "screen.h"
 
-class news_lcd_device : public device_t {
+class news_lcd_device : public device_t
+{
 public:
-	news_lcd_device(const machine_config &mconfig, const char *tag, device_t *owner) :
-	 news_lcd_device(mconfig, tag, owner, 0)
-	{
-	}
-
-	news_lcd_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
+	news_lcd_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0U);
 
 	template <typename T> void set_vram(T &&tag) { m_vram.set_tag(std::forward<T>(tag)); }
 
@@ -39,11 +35,11 @@ private:
 	required_device<screen_device> m_lcd;
 	required_shared_ptr<u32> m_vram;
 
-	bool m_lcd_enable = false;
-	bool m_lcd_dim = false;
+	bool m_lcd_enable;
+	bool m_lcd_dim;
 };
 
 
 DECLARE_DEVICE_TYPE(NEWS_LCD, news_lcd_device)
 
-#endif
+#endif // MAME_SONY_NEWS_LCDFB_H

@@ -97,8 +97,36 @@
     The protocol changes back to normal mode after transmitting the control
     sequence.
 
+    --------------
+
+    PIO wiring
+
+    The PIO interface is a bidirectional parallel interface, similar to a
+    Centronics interface. Hence, parallel printers with Centronics interface
+    may be connected by a cable with a 16-pin plug on the card side and an
+    Amphenol plug on the printer side.
+
+    PIO side                  Printer
+       1   HANDSHAKEOUT  ---> /STROBE
+       2   D7 LSB        ---  D0
+       3   D6            ---  D1
+       4   D5            ---  D2
+       5   D4            ---  D3
+       6   D3            ---  D4
+       7   D2            ---  D5
+       8   D1            ---  D6
+       9   D0 MSB        ---  D7
+       10  HANDSHAKEIN  <---  /ACK
+       11  GND       -|  n.c. BUSY     connected to chassis GND
+       12  +5V / 10 Ohm  n.c. PE
+       13  SPAREIN       n.c. SEL
+       14  SPAREOUT      n.c. /AUTOFD
+       15  +5V / 1 kOhm  n.c. /ERROR
+       16  GND      -|   n.c. /INIT    connected to logic GND
+
     Michael Zapf
     February 2012: Rewritten as class
+    December 2026: Connect Centronics devices to PIO
 
 *****************************************************************************/
 
@@ -114,13 +142,15 @@
 #define LOG_IN          (1U << 7)
 #define LOG_OUT         (1U << 8)
 #define LOG_ILA         (1U << 9)
+#define LOG_PIO         (1U << 10)
+#define LOG_CRU         (1U << 11)
 
-#define VERBOSE (LOG_CONFIG | LOG_WARN)
+#define VERBOSE (LOG_GENERAL | LOG_CONFIG | LOG_WARN)
 #include "logmacro.h"
 
 DEFINE_DEVICE_TYPE(TI99_RS232,     bus::ti99::peb::ti_rs232_pio_device,      "ti99_rs232",           "TI-99 RS232/PIO interface")
 DEFINE_DEVICE_TYPE(TI99_RS232_DEV, bus::ti99::peb::ti_rs232_attached_device, "ti99_rs232_atttached", "TI-99 Serial attached device")
-DEFINE_DEVICE_TYPE(TI99_PIO_DEV,   bus::ti99::peb::ti_pio_attached_device,   "ti99_pio_attached",    "TI-99 Parallel attached device")
+DEFINE_DEVICE_TYPE(FILE_PRINTER,   bus::ti99::peb::file_printer_device, "file_printer", "Print to file")
 
 namespace bus::ti99::peb {
 
@@ -148,11 +178,13 @@ ti_rs232_pio_device::ti_rs232_pio_device(const machine_config &mconfig, const ch
 	m_uart1(*this, UART1),
 	m_serdev0(*this, SERDEV0),
 	m_serdev1(*this, SERDEV1),
-	m_piodev(*this, PIODEV),
+	m_pio_conn(*this, PIODEV),
+	m_pio_out(*this, "piolatch"),
+	m_pio_ack_timer(nullptr),
 	m_dsrrom(nullptr),
 	m_pio_direction_in(false),
 	m_pio_handshakeout(false),
-	m_pio_handshakein(false),
+	m_pio_ack_in(0),
 	m_pio_spareout(false),
 	m_pio_sparein(false),
 	m_flag0(false),
@@ -162,7 +194,8 @@ ti_rs232_pio_device::ti_rs232_pio_device(const machine_config &mconfig, const ch
 	m_pio_readable(false),
 	m_pio_writable(false),
 	m_pio_write(false),
-	m_ila(0)
+	m_ila(0),
+	m_cruold(255)
 {
 }
 
@@ -174,12 +207,6 @@ ti_rs232_attached_device::ti_rs232_attached_device(const machine_config &mconfig
 	: device_t(mconfig, TI99_RS232_DEV, tag, owner, clock),
 	device_image_interface(mconfig, *this),
 	m_uart(nullptr)
-{
-}
-
-ti_pio_attached_device::ti_pio_attached_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: device_t(mconfig, TI99_PIO_DEV, tag, owner, clock),
-	device_image_interface(mconfig, *this)
 {
 }
 
@@ -201,35 +228,6 @@ void ti_rs232_attached_device::call_unload()
 	m_uart->set_clock(false);
 }
 
-/*
-    Initialize pio unit and open image
-*/
-std::pair<std::error_condition, std::string> ti_pio_attached_device::call_load()
-{
-	// tell whether the image is readable
-	m_card->m_pio_readable = true;
-	// tell whether the image is writable
-	m_card->m_pio_writable = !is_readonly();
-
-	if (m_card->m_pio_write && m_card->m_pio_writable)
-		m_card->m_pio_handshakein = false;    // receiver ready
-	else
-		m_card->m_pio_handshakein = true;
-
-	return std::make_pair(std::error_condition(), std::string());  // OK
-}
-
-/*
-    close a pio image
-*/
-void ti_pio_attached_device::call_unload()
-{
-	m_card->m_pio_writable = false;
-	m_card->m_pio_handshakein = true; /* receiver not ready */
-	m_card->m_pio_sparein = false;
-}
-
-/****************************************************************************/
 
 /*
     CRU read
@@ -242,7 +240,7 @@ void ti_rs232_pio_device::crureadz(offs_t offset, uint8_t *value)
 		{
 			uint8_t reply = 0x00;
 			if (m_pio_direction_in)         reply |= 0x02;
-			if (m_pio_handshakein)          reply |= 0x04;
+			if (m_pio_ack_in)               reply |= 0x04;
 			if (m_pio_sparein)              reply |= 0x08;
 			if (m_flag0)                    reply |= 0x10;
 			// The CTS line is realized as CRU bits
@@ -251,6 +249,9 @@ void ti_rs232_pio_device::crureadz(offs_t offset, uint8_t *value)
 			if ((m_signals[1] & tms9902_device::CTS)!=0)    reply |= 0x40;
 			if (m_led)                      reply |= 0x80;
 			*value = BIT(reply, (offset>>1) & 7);
+			if (m_cruold != *value)
+				LOGMASKED(LOG_CRU, "Read CRU -> %02x\n", *value);
+			m_cruold = *value;
 			return;
 		}
 		if ((offset & 0x00c0)==0x0040)
@@ -291,60 +292,55 @@ void ti_rs232_pio_device::cruwrite(offs_t offset, uint8_t data)
 
 void ti_rs232_pio_device::selected_w(int state)
 {
+	LOGMASKED(LOG_CRU, "Card selected: %d\n", state);
 	m_selected = state;
 }
 
 void ti_rs232_pio_device::pio_direction_in_w(int state)
 {
+	LOGMASKED(LOG_PIO, "Set direction: %d\n", state);
 	m_pio_direction_in = state;
 }
 
-void ti_rs232_pio_device::pio_handshake_out_w(int state)
+void ti_rs232_pio_device::pio_strobe_w(int state)
 {
-	m_pio_handshakeout = state;
-	if (m_pio_write && m_pio_writable && (!m_pio_direction_in))
-	{   /* PIO in output mode */
-		if (!m_pio_handshakeout)
-		{   /* write data strobe */
-			/* write data and acknowledge */
-			uint8_t buf = m_pio_out_buffer;
-			int ret = m_piodev->fwrite(&buf, 1);
-			if (ret)
-				m_pio_handshakein = 1;
-		}
-		else
-		{
-			/* end strobe */
-			/* we can write some data: set receiver ready */
-			m_pio_handshakein = 0;
-		}
+	LOGMASKED(LOG_PIO, "Strobe out: %d (%s)\n", state, state? "clear" : "active");
+	m_pio_conn->write_strobe(state);
+}
+
+void ti_rs232_pio_device::pio_ack_in(int state)
+{
+	LOGMASKED(LOG_PIO, "ACK in: %d\n", state);
+	if (state == ASSERT_LINE)
+	{
+		if (m_pio_ack_in != state) LOGMASKED(LOG_PIO, "ACK 0->1 (active)\n");
+		m_pio_ack_in = state;
 	}
-	if ((!m_pio_write) && m_pio_readable /*&& pio_direction_in*/)
-	{   /* PIO in input mode */
-		if (!m_pio_handshakeout)
-		{   /* receiver ready */
-			/* send data and strobe */
-			uint8_t buf;
-			if (m_piodev->fread(&buf, 1))
-				m_pio_in_buffer = buf;
-			m_pio_handshakein = 0;
-		}
-		else
+	else
+	{
+		if (m_pio_ack_in != state)
 		{
-			/* data acknowledge */
-			/* we can send some data: set transmitter ready */
-			m_pio_handshakein = 1;
+			m_pio_ack_timer->adjust(attotime::from_usec(100));
 		}
 	}
 }
 
+TIMER_CALLBACK_MEMBER(ti_rs232_pio_device::pio_ack_in_done)
+{
+	m_pio_ack_in = 0;
+	LOGMASKED(LOG_PIO, "ACK 1->0 (clear)\n");
+}
+
+
 void ti_rs232_pio_device::pio_spareout_w(int state)
 {
+	LOGMASKED(LOG_PIO, "Spare out: %d\n", state);
 	m_pio_spareout = state;
 }
 
 void ti_rs232_pio_device::flag0_w(int state)
 {
+	LOGMASKED(LOG_PIO, "Flag 0: %d\n", state);
 	m_flag0 = state;
 }
 
@@ -391,7 +387,7 @@ void ti_rs232_pio_device::readz(offs_t offset, uint8_t *value)
 		}
 		else
 		{
-			*value = m_pio_direction_in ? m_pio_in_buffer : m_pio_out_buffer;
+			if (m_pio_direction_in) *value = m_pio_in_buffer;
 		}
 	}
 }
@@ -405,9 +401,68 @@ void ti_rs232_pio_device::write(offs_t offset, uint8_t data)
 	{
 		if ((offset & 0x1001)==0x1000)
 		{
-			m_pio_out_buffer = data;
+			// Write into the output latch
+			LOGMASKED(LOG_PIO, "Latch <- %02x\n", data);
+			m_pio_out->write(data);
 		}
 	}
+}
+
+/**************************************************************************
+     File printer
+**************************************************************************/
+
+#define PIOFILE "pio.out"
+
+file_printer_device::file_printer_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	device_t(mconfig, FILE_PRINTER, tag, owner, clock),
+	device_centronics_peripheral_interface( mconfig, *this ),
+	m_strobe(1),
+	m_data(0)
+{
+}
+
+void file_printer_device::device_start()
+{
+	m_ack_timer = timer_alloc(FUNC(file_printer_device::ack_timer_tick), this);
+
+	m_output_file = std::make_unique<emu_file>("", OPEN_FLAG_WRITE | OPEN_FLAG_CREATE);
+
+	std::error_condition const filerr = m_output_file->open(PIOFILE);
+	if (filerr)
+		throw emu_fatalerror("file_printer_device: Failed to open file '%s' for output (%s:%d %s)", PIOFILE, filerr.category().name(), filerr.value(), filerr.message());
+}
+
+void file_printer_device::device_reset()
+{
+	output_busy(false);
+	output_fault(1);
+	output_ack(0);
+	output_select(1);
+	output_perror(0);
+}
+
+TIMER_CALLBACK_MEMBER(file_printer_device::ack_timer_tick)
+{
+	output_ack(0);
+}
+
+void file_printer_device::input_strobe(int state)
+{
+	if (m_strobe == 1 && state == 0)
+	{
+		// Acknowledge
+		output_ack(1);
+		m_ack_timer->adjust(attotime::from_usec(5));
+		// Write to the file
+		auto const [err, actual] = util::write(*m_output_file, &m_data, 1);
+		if (err)
+			LOGMASKED(LOG_WARN, "PIO file output error\n");
+	}
+	else
+		output_ack(0);
+
+	m_strobe = state;
 }
 
 /**************************************************************************/
@@ -1014,7 +1069,7 @@ void ti_rs232_pio_device::device_start()
 
 	m_pio_write = true; // required for call_load of pio_attached_device
 	m_pio_writable = false;
-	m_pio_handshakein = false;
+	m_pio_ack_in = 0;
 
 	// We don't save the receive buffers for persistent state
 	save_pointer(NAME(m_signals),2);
@@ -1022,7 +1077,7 @@ void ti_rs232_pio_device::device_start()
 	save_pointer(NAME(m_time_hold),2);
 	save_item(NAME(m_pio_direction_in));
 	save_item(NAME(m_pio_handshakeout));
-	save_item(NAME(m_pio_handshakein));
+	save_item(NAME(m_pio_ack_in));
 	save_item(NAME(m_pio_spareout));
 	save_item(NAME(m_pio_sparein));
 	save_item(NAME(m_flag0));
@@ -1033,6 +1088,8 @@ void ti_rs232_pio_device::device_start()
 	save_item(NAME(m_pio_writable));
 	save_item(NAME(m_pio_write));
 	save_item(NAME(m_ila));
+
+	m_pio_ack_timer = timer_alloc(FUNC(ti_rs232_pio_device::pio_ack_in_done), this);
 }
 
 void ti_rs232_pio_device::device_stop()
@@ -1086,6 +1143,12 @@ INPUT_PORTS_START( ti_rs232 )
 		PORT_CONFSETTING(    0x02, "5-20" )
 INPUT_PORTS_END
 
+void print_devices(device_slot_interface &device)
+{
+	centronics_devices(device);
+	device.option_add("file", FILE_PRINTER);
+}
+
 void ti_rs232_pio_device::device_add_mconfig(machine_config &config)
 {
 	TMS9902(config, m_uart0, 3000000);
@@ -1103,13 +1166,16 @@ void ti_rs232_pio_device::device_add_mconfig(machine_config &config)
 	TI99_RS232_DEV(config, m_serdev1);
 	m_serdev1->connect(m_uart1);
 
-	TI99_PIO_DEV(config, m_piodev);
-	m_piodev->set_card(this);
+	CENTRONICS(config, m_pio_conn, print_devices, nullptr);
+	m_pio_conn->ack_handler().set(FUNC(ti_rs232_pio_device::pio_ack_in));
+
+	OUTPUT_LATCH(config, m_pio_out);
+	m_pio_conn->set_output_latch(*m_pio_out);
 
 	LS259(config, m_crulatch); // U12
 	m_crulatch->q_out_cb<0>().set(FUNC(ti_rs232_pio_device::selected_w));
 	m_crulatch->q_out_cb<1>().set(FUNC(ti_rs232_pio_device::pio_direction_in_w));
-	m_crulatch->q_out_cb<2>().set(FUNC(ti_rs232_pio_device::pio_handshake_out_w));
+	m_crulatch->q_out_cb<2>().set(FUNC(ti_rs232_pio_device::pio_strobe_w));
 	m_crulatch->q_out_cb<3>().set(FUNC(ti_rs232_pio_device::pio_spareout_w));
 	m_crulatch->q_out_cb<4>().set(FUNC(ti_rs232_pio_device::flag0_w));
 	m_crulatch->q_out_cb<5>().set(FUNC(ti_rs232_pio_device::cts0_w));

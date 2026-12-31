@@ -35,6 +35,36 @@ Fujitsu FM-8 cassette images
 		</part>
 	</software>
 
+	<software name="busntour" supported="no">
+		<description>Business Tour</description>
+		<year>1984</year>
+		<publisher>ボーステック (Bothtec)</publisher>
+		<notes><![CDATA[
+This should be FM8 compatible as well, but gives 
+	Syntax Error In 130
+when loaded, while it works on FM7
+]]></notes>
+		<info name="alt_title" value="チャンピオン バルダーダッシュ"/>
+		<info name="serial" value="SA-8405"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="1764334">
+				<rom name="business tour.t77" size="1764334" crc="c4726eec" sha1="1082cc87bf265c47a062411002008a8d24096448"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="butsujd">
+		<description>Butsuri Jikken Denki</description>
+		<year>198?</year>
+		<publisher>ストラットフォードC.C.C. (Stratford Computer Center)</publisher>
+		<info name="alt_title" value="物理実験電気"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="1417822">
+				<rom name="butsuri jikken denki.t77" size="1417822" crc="e875612f" sha1="4e391174bfa4ae69fedd7c4c495cd063cbfd66bc"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="capricrn">
 		<description>Minami no Shima no Capricorn</description>
 		<year>1983</year>
@@ -294,6 +324,19 @@ Fujitsu FM-8 cassette images
 			<feature name="part_id" value="Editor" />
 			<dataarea name="cass" size="853574">
 				<rom name="soko_edit.t77" size="853574" crc="32d61e93" sha1="68eab3da4f0758c7b9f5f4485dadd0ad43556218"/>
+			</dataarea>
+		</part>
+	</software>
+
+	<software name="stardust">
+		<description>Star Dust</description>
+		<year>1983</year>
+		<publisher>アスキー (ASCII)</publisher>
+		<info name="serial" value="EF006"/>
+		<info name="alt_title" value="スターダスト"/>
+		<part name="cass1" interface="fm7_cass">
+			<dataarea name="cass" size="1130116">
+				<rom name="stardust.t77" size="1130116" crc="f4f6ca01" sha1="5832778d97079fbe515bd3a7b94af1d378bf7c41"/>
 			</dataarea>
 		</part>
 	</software>

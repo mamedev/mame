@@ -52,6 +52,7 @@ protected:
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
 
+private:
 	void p2_w(u8 data);
 	u8 p1_r();
 	int t0_r();
@@ -61,7 +62,6 @@ protected:
 	required_ioport_array<8> m_columns;
 	required_ioport m_modifiers;
 
-private:
 	devcb_write_line m_irq_cb;
 	devcb_write_line m_dma_cb;
 	devcb_write_line m_nmi_cb;

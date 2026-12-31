@@ -153,17 +153,6 @@ Notes:
 //**************************************************************************
 
 //-------------------------------------------------
-//  DISCRETE_SOUND( abc800 )
-//-------------------------------------------------
-
-static DISCRETE_SOUND_START( abc800_discrete )
-	DISCRETE_INPUT_LOGIC(NODE_01)
-	DISCRETE_LOGIC_JKFLIPFLOP(NODE_02, 1,1, NODE_01, 1, 1) // 74LS393 @ 7C (input _CP0, output Q0)
-	DISCRETE_OUTPUT(NODE_02, 5000)
-DISCRETE_SOUND_END
-
-
-//-------------------------------------------------
 //  pling_r - speaker read
 //-------------------------------------------------
 
@@ -171,8 +160,9 @@ uint8_t abc800_state::pling_r()
 {
 	if (!machine().side_effects_disabled())
 	{
-		m_discrete->write(NODE_01, 0);
-		m_discrete->write(NODE_01, 1);
+		// every read clocks a divide-by-two stage
+		m_pling = !m_pling; // 74LS390 @ 7C, output QA
+		m_speaker->level_w(m_pling);
 	}
 
 	return 0xff;
@@ -184,103 +174,32 @@ uint8_t abc800_state::pling_r()
 //  MEMORY BANKING
 //**************************************************************************
 
-uint8_t abc800_state::read(offs_t offset)
+//-------------------------------------------------
+//  update_view - select what is mapped at 0000-7FFF
+//-------------------------------------------------
+
+void abc800_view_state::update_view()
 {
-	uint8_t data = 0xff;
-
-	if (offset < 0x4000 && (!m_keydtr || m_fetch_charram))
-	{
-		data = m_video_ram[offset];
-	}
-	else if (offset < 0x7800)
-	{
-		data = m_rom->base()[offset];
-	}
-	else if (offset < 0x8000 && m_fetch_charram)
-	{
-		data = m_rom->base()[offset];
-	}
-	else if (offset < 0x8000)
-	{
-		data = m_char_ram[offset & (m_char_ram_size - 1)];
-	}
+	if (m_fetch_charram)
+		m_view.select(2); // executing the HR routines in ROM at 7800-7FFF
 	else
-	{
-		data = m_ram->pointer()[offset & m_ram->mask()];
-	}
-
-	return data;
+		m_view.select(m_keydtr ? 0 : 1);
 }
 
-void abc800_state::write(offs_t offset, uint8_t data)
+void abc802_state::update_view()
 {
-	if (offset < 0x4000 && (!m_keydtr || m_fetch_charram))
-	{
-		m_video_ram[offset] = data;
-	}
-	else if (offset >= 0x7800 && offset < 0x8000)
-	{
-		m_char_ram[offset & (m_char_ram_size - 1)] = data;
-	}
-	else if (offset >= 0x8000)
-	{
-		m_ram->pointer()[offset & m_ram->mask()] = data;
-	}
+	if (!m_lrs)
+		m_view.select(2);
+	else
+		m_view.select(m_fetch_charram ? 1 : 0);
 }
 
-uint8_t abc802_state::read(offs_t offset)
+void abc800_view_state::set_fetch_charram(bool state)
 {
-	uint8_t data = 0xff;
-
-	if (offset < 0x8000)
+	if (m_fetch_charram != state)
 	{
-		if (!m_lrs)
-		{
-			data = m_ram->pointer()[offset];
-		}
-		else
-		{
-			if (offset < 0x7800)
-			{
-				data = m_rom->base()[offset];
-			}
-			else
-			{
-				if (m_fetch_charram)
-				{
-					data = m_rom->base()[offset];
-				}
-				else
-				{
-					data = m_char_ram[offset & (m_char_ram_size - 1)];
-				}
-			}
-		}
-	}
-	else
-	{
-		data = m_ram->pointer()[offset];
-	}
-
-	return data;
-}
-
-void abc802_state::write(offs_t offset, uint8_t data)
-{
-	if (offset < 0x8000)
-	{
-		if (!m_lrs)
-		{
-			m_ram->pointer()[offset] = data;
-		}
-		else if (offset >= 0x7800)
-		{
-			m_char_ram[offset & (m_char_ram_size - 1)] = data;
-		}
-	}
-	else
-	{
-		m_ram->pointer()[offset] = data;
+		m_fetch_charram = state;
+		update_view();
 	}
 }
 
@@ -289,9 +208,9 @@ void abc806_state::read_pal_p4(offs_t offset, bool m1l, bool xml, offs_t &m, boo
 	uint8_t map = m_map[offset >> 12] ^ 0xff;
 	bool enl = BIT(map, 7);
 
-	if (!m1l)
+	if (!m1l && !machine().side_effects_disabled())
 	{
-		m_30k = ((offset & 0xf800) == 0x7800);
+		m_30k = ((offset & 0xf800) == 0x7800) && (!m_eme || enl);
 	}
 
 	/*
@@ -310,14 +229,6 @@ void abc806_state::read_pal_p4(offs_t offset, bool m1l, bool xml, offs_t &m, boo
 	vr = (offset & 0xf800) != 0x7800;
 	bool mux = 0;
 
-	if (!m_keydtr && offset < 0x8000)
-	{
-		romd = 1;
-		hre = 1;
-		vr = 1;
-		mux = 0;
-	}
-
 	if (m_eme && !enl)
 	{
 		romd = 1;
@@ -327,14 +238,28 @@ void abc806_state::read_pal_p4(offs_t offset, bool m1l, bool xml, offs_t &m, boo
 		mux = 1;
 	}
 
+	// A low KEYDTR overrides the 4K page mapping
+	if (!m_keydtr && offset < 0x8000)
+	{
+		romd = 1;
+		hre = 1;
+		vr = 1;
+		mux = 0;
+	}
+
 	if (!m1l)
 	{
 		vr = 1;
 	}
-	else if (m_30k && offset < 0x7800)
+	else if (m_30k && offset < 0x8000)
 	{
-		romd = ramd = hre = vr = 1;
+		vr = 1;
 		mux = 0;
+
+		if (offset < 0x7800)
+		{
+			romd = ramd = hre = 1;
+		}
 	}
 
 	m = (mux ? ((map & 0x7f) << 12 | (offset & 0xfff)) : ((m_hrs & 0xf0) << 11 | (offset & 0x7fff))) & videoram_mask();
@@ -429,18 +354,20 @@ void abc806_state::write(offs_t offset, uint8_t data)
 //  m1_r - opcode read
 //-------------------------------------------------
 
-uint8_t abc800_state::m1_r(offs_t offset)
+uint8_t abc800_view_state::m1_r(offs_t offset)
 {
-	if (offset >= 0x7800 && offset < 0x8000)
-	{
-		m_fetch_charram = true;
+	bool const fetch_charram = m_fetch_charram;
 
-		return m_rom->base()[offset];
+	set_fetch_charram(offset >= 0x7800 && offset < 0x8000);
+
+	uint8_t const data = m_program.read_byte(offset);
+
+	if (machine().side_effects_disabled())
+	{
+		set_fetch_charram(fetch_charram);
 	}
 
-	m_fetch_charram = false;
-
-	return m_maincpu->space(AS_PROGRAM).read_byte(offset);
+	return data;
 }
 
 
@@ -504,9 +431,48 @@ void abc800_state::abc800_m1(address_map &map)
 //  ADDRESS_MAP( abc800_mem )
 //-------------------------------------------------
 
-void abc800_state::abc800_mem(address_map &map)
+void abc800_view_state::abc800_mem(address_map &map)
 {
-	map(0x0000, 0xffff).rw(FUNC(abc800_state::read), FUNC(abc800_state::write));
+	map(0x0000, 0x7fff).view(m_view);
+
+	// BASIC ROM and text RAM
+	m_view[0](0x0000, 0x77ff).rom().region(Z80_TAG, 0x0000);
+
+	// HR graphics RAM and text RAM
+	m_view[1](0x0000, 0x3fff).ram().share(m_video_ram);
+	m_view[1](0x4000, 0x77ff).rom().region(Z80_TAG, 0x4000);
+
+	// HR graphics RAM and HR routines in ROM
+	m_view[2](0x0000, 0x3fff).ram().share(m_video_ram);
+	m_view[2](0x4000, 0x7fff).rom().region(Z80_TAG, 0x4000);
+
+	// 8000-FFFF is RAM, installed in machine_start
+}
+
+
+//-------------------------------------------------
+//  ADDRESS_MAP( abc800c_mem )
+//-------------------------------------------------
+
+void abc800c_state::abc800c_mem(address_map &map)
+{
+	abc800_mem(map);
+
+	m_view[0](0x7800, 0x7bff).mirror(0x0400).ram().share(m_char_ram);
+	m_view[1](0x7800, 0x7bff).mirror(0x0400).ram().share(m_char_ram);
+}
+
+
+//-------------------------------------------------
+//  ADDRESS_MAP( abc800m_mem )
+//-------------------------------------------------
+
+void abc800m_state::abc800m_mem(address_map &map)
+{
+	abc800_mem(map);
+
+	m_view[0](0x7800, 0x7fff).ram().share(m_char_ram);
+	m_view[1](0x7800, 0x7fff).ram().share(m_char_ram);
 }
 
 
@@ -564,7 +530,16 @@ void abc800_state::abc800m_io(address_map &map)
 
 void abc802_state::abc802_mem(address_map &map)
 {
-	map(0x0000, 0xffff).rw(FUNC(abc802_state::read), FUNC(abc802_state::write));
+	map(0x0000, 0x7fff).view(m_view);
+
+	// BASIC ROM and text RAM
+	m_view[0](0x0000, 0x77ff).rom().region(Z80_TAG, 0x0000);
+	m_view[0](0x7800, 0x7fff).ram().share(m_char_ram);
+
+	// executing from ROM at 7800-7FFF, 0000-77FF is RAM and the text RAM is not selected
+	m_view[1](0x7800, 0x7fff).rom().region(Z80_TAG, 0x7800);
+
+	// RAM is installed in machine_start: view 1 at 0000-77FF, view 2 (low RAM) at 0000-7FFF, and 8000-FFFF
 }
 
 
@@ -600,6 +575,7 @@ void abc806_state::abc806_io(address_map &map)
 {
 	abc800m_io(map);
 
+	map(0x05, 0x05).mirror(0xff18).nopr(); // INP5 is not used on the ABC 806
 	map(0x06, 0x06).mirror(0xff18).w(FUNC(abc806_state::hrs_w));
 	map(0x07, 0x07).select(0xff00).mirror(0x18).w(FUNC(abc806_state::hrc_w));
 	map(0x34, 0x34).select(0xff00).rw(FUNC(abc806_state::mai_r), FUNC(abc806_state::mao_w));
@@ -719,18 +695,6 @@ void abc800_state::cassette_output_tick(int state)
 //  Z80CTC
 //-------------------------------------------------
 
-TIMER_DEVICE_CALLBACK_MEMBER( abc800_state::ctc_tick )
-{
-	m_ctc->trg0(1);
-	m_ctc->trg0(0);
-
-	m_ctc->trg1(1);
-	m_ctc->trg1(0);
-
-	m_ctc->trg2(1);
-	m_ctc->trg2(0);
-}
-
 void abc800_state::ctc_z0_w(int state)
 {
 	if (BIT(m_sb, 2))
@@ -772,11 +736,15 @@ void abc800_state::sio_dtrb_w(int state)
 
 	if (!state)
 	{
+		if (!m_cassette->motor_on())
+			m_cassette_timer->adjust(attotime::from_hz(44100), 0, attotime::from_hz(44100));
+
 		m_cassette->change_state(CASSETTE_MOTOR_ENABLED, CASSETTE_MASK_MOTOR);
 	}
 	else
 	{
 		m_cassette->change_state(CASSETTE_MOTOR_DISABLED, CASSETTE_MASK_MOTOR);
+		m_cassette_timer->reset();
 	}
 }
 
@@ -804,6 +772,13 @@ void abc800_state::keydtr_w(int state)
 	m_keydtr = state;
 }
 
+void abc800_view_state::keydtr_w(int state)
+{
+	abc800_state::keydtr_w(state);
+
+	update_view();
+}
+
 
 //-------------------------------------------------
 //  Z80DART abc802
@@ -814,6 +789,7 @@ void abc802_state::lrs_w(int state)
 	LOG("%s LRS %u\n",machine().describe_context(),state);
 
 	m_lrs = state;
+	update_view();
 }
 
 void abc802_state::mux80_40_w(int state)
@@ -846,12 +822,19 @@ static const z80_daisy_config abc800_daisy_chain[] =
 //  abc800
 //-------------------------------------------------
 
-void abc800_state::machine_start()
+void abc800_view_state::machine_start()
 {
+	m_maincpu->space(AS_PROGRAM).install_ram(0x8000, 0xffff, m_ram->pointer());
+	m_maincpu->space(AS_PROGRAM).specific(m_program);
+
+	update_view();
+
 	// register for state saving
+	save_item(NAME(m_keydtr));
 	save_item(NAME(m_fetch_charram));
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
+	save_item(NAME(m_pling));
 	save_item(NAME(m_sio_txcb));
 	save_item(NAME(m_sio_txdb));
 	save_item(NAME(m_sio_rtsb));
@@ -870,6 +853,7 @@ void abc800_state::machine_reset()
 	m_dart->ctsb_w(0); // 0 = 50Hz, 1 = 60Hz
 
 	m_dfd_in = 0;
+	m_pling = false;
 }
 
 
@@ -879,9 +863,18 @@ void abc800_state::machine_reset()
 
 void abc802_state::machine_start()
 {
+	m_view[1].install_ram(0x0000, 0x77ff, m_ram->pointer());
+	m_view[2].install_ram(0x0000, 0x7fff, m_ram->pointer());
+	m_maincpu->space(AS_PROGRAM).install_ram(0x8000, 0xffff, m_ram->pointer() + 0x8000);
+	m_maincpu->space(AS_PROGRAM).specific(m_program);
+
+	update_view();
+
 	// register for state saving
+	save_item(NAME(m_fetch_charram));
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
+	save_item(NAME(m_pling));
 	save_item(NAME(m_sio_txcb));
 	save_item(NAME(m_sio_txdb));
 	save_item(NAME(m_sio_rtsb));
@@ -898,6 +891,7 @@ void abc802_state::machine_reset()
 
 	// memory banking
 	m_lrs = 1;
+	update_view();
 
 	// clear screen time out (S1)
 	m_sio->dcdb_w(BIT(config, 0));
@@ -912,6 +906,7 @@ void abc802_state::machine_reset()
 	m_dart->ctsb_w(BIT(config, 3)); // 0 = 50Hz, 1 = 60Hz
 
 	m_dfd_in = 0;
+	m_pling = false;
 }
 
 
@@ -922,7 +917,6 @@ void abc802_state::machine_reset()
 void abc806_state::machine_start()
 {
 	// register for state saving
-	save_item(NAME(m_fetch_charram));
 	save_item(NAME(m_sb));
 	save_item(NAME(m_ctc_z0));
 	save_item(NAME(m_sio_txcb));
@@ -1036,12 +1030,14 @@ void abc800_state::common(machine_config &config)
 
 	// peripheral hardware
 	Z80CTC(config, m_ctc, ABC800_X01/2/2);
+	m_ctc->set_clk<0>(ABC800_X01/2/2/2);
+	m_ctc->set_clk<1>(ABC800_X01/2/2/2);
+	m_ctc->set_clk<2>(ABC800_X01/2/2/2);
 	m_ctc->intr_callback().set_inputline(m_maincpu, INPUT_LINE_IRQ0);
 	m_ctc->zc_callback<0>().set(FUNC(abc800_state::ctc_z0_w));
 	m_ctc->zc_callback<1>().set(FUNC(abc800_state::ctc_z1_w));
 	m_ctc->zc_callback<2>().set(m_dart, FUNC(z80dart_device::rxca_w));
 	m_ctc->zc_callback<2>().append(m_dart, FUNC(z80dart_device::txca_w));
-	TIMER(config, TIMER_CTC_TAG).configure_periodic(FUNC(abc800_state::ctc_tick), attotime::from_hz(ABC800_X01/2/2/2));
 
 	Z80SIO(config, m_sio, ABC800_X01/2/2);
 	m_sio->out_txda_callback().set(RS232_B_TAG, FUNC(rs232_port_device::write_txd));
@@ -1058,10 +1054,6 @@ void abc800_state::common(machine_config &config)
 	m_dart->out_rtsa_callback().set(RS232_A_TAG, FUNC(rs232_port_device::write_rts));
 	m_dart->out_txdb_callback().set(ABC_KEYBOARD_PORT_TAG, FUNC(abc_keyboard_port_device::txd_w));
 	m_dart->out_int_callback().set_inputline(m_maincpu, INPUT_LINE_IRQ0);
-
-	// sound hardware
-	SPEAKER(config, "mono").front_center();
-	DISCRETE(config, m_discrete, abc800_discrete).add_route(ALL_OUTPUTS, "mono", 0.80);
 
 	rs232_port_device &rs232a(RS232_PORT(config, RS232_A_TAG, printer_devices, nullptr));
 	rs232a.rxd_handler().set(m_dart, FUNC(z80dart_device::rxa_w));
@@ -1088,6 +1080,17 @@ void abc800_state::common(machine_config &config)
 
 
 //-------------------------------------------------
+//  machine_config( abc800_sound )
+//-------------------------------------------------
+
+void abc800_state::abc800_sound(machine_config &config)
+{
+	SPEAKER(config, "mono").front_center();
+	SPEAKER_SOUND(config, m_speaker).add_route(ALL_OUTPUTS, "mono", 0.12);
+}
+
+
+//-------------------------------------------------
 //  machine_config( abc800c )
 //-------------------------------------------------
 
@@ -1096,11 +1099,14 @@ void abc800c_state::abc800c(machine_config &config)
 	common(config);
 
 	// basic machine hardware
-	m_maincpu->set_addrmap(AS_PROGRAM, &abc800_state::abc800_mem);
+	m_maincpu->set_addrmap(AS_PROGRAM, &abc800c_state::abc800c_mem);
 	m_maincpu->set_addrmap(AS_IO, &abc800c_state::abc800c_io);
 
 	// video hardware
 	abc800c_video(config);
+
+	// sound hardware
+	abc800_sound(config);
 
 	// peripheral hardware
 	m_dart->out_dtrb_callback().set(FUNC(abc800_state::keydtr_w));
@@ -1116,7 +1122,7 @@ void abc800c_state::abc800c(machine_config &config)
 	m_cassette->set_default_state(CASSETTE_STOPPED | CASSETTE_MOTOR_DISABLED | CASSETTE_SPEAKER_ENABLED);
 	m_cassette->set_interface("abc800_cass");
 	m_cassette->add_route(ALL_OUTPUTS, "mono", 0.05);
-	TIMER(config, TIMER_CASSETTE_TAG).configure_periodic(FUNC(abc800_state::cassette_input_tick), attotime::from_hz(44100));
+	TIMER(config, TIMER_CASSETTE_TAG).configure_generic(FUNC(abc800_state::cassette_input_tick));
 
 	// internal ram
 	RAM(config, RAM_TAG).set_default_size("32K");
@@ -1132,11 +1138,14 @@ void abc800m_state::abc800m(machine_config &config)
 	common(config);
 
 	// basic machine hardware
-	m_maincpu->set_addrmap(AS_PROGRAM, &abc800_state::abc800_mem);
+	m_maincpu->set_addrmap(AS_PROGRAM, &abc800m_state::abc800m_mem);
 	m_maincpu->set_addrmap(AS_IO, &abc800m_state::abc800m_io);
 
 	// video hardware
 	abc800m_video(config);
+
+	// sound hardware
+	abc800_sound(config);
 
 	// peripheral hardware
 	m_dart->out_dtrb_callback().set(FUNC(abc800_state::keydtr_w));
@@ -1152,7 +1161,7 @@ void abc800m_state::abc800m(machine_config &config)
 	m_cassette->set_default_state(CASSETTE_STOPPED | CASSETTE_MOTOR_DISABLED | CASSETTE_SPEAKER_ENABLED);
 	m_cassette->set_interface("abc800_cass");
 	m_cassette->add_route(ALL_OUTPUTS, "mono", 0.05);
-	TIMER(config, TIMER_CASSETTE_TAG).configure_periodic(FUNC(abc800_state::cassette_input_tick), attotime::from_hz(44100));
+	TIMER(config, TIMER_CASSETTE_TAG).configure_generic(FUNC(abc800_state::cassette_input_tick));
 
 	// internal ram
 	RAM(config, RAM_TAG).set_default_size("32K");
@@ -1174,6 +1183,9 @@ void abc802_state::abc802(machine_config &config)
 	// video hardware
 	abc802_video(config);
 
+	// sound hardware
+	abc800_sound(config);
+
 	// peripheral hardware
 	m_dart->out_dtrb_callback().set(FUNC(abc802_state::lrs_w));
 	m_dart->out_rtsb_callback().set(FUNC(abc802_state::mux80_40_w));
@@ -1189,7 +1201,7 @@ void abc802_state::abc802(machine_config &config)
 	m_cassette->set_default_state(CASSETTE_STOPPED | CASSETTE_MOTOR_DISABLED | CASSETTE_SPEAKER_ENABLED);
 	m_cassette->set_interface("abc800_cass");
 	m_cassette->add_route(ALL_OUTPUTS, "mono", 0.05);
-	TIMER(config, TIMER_CASSETTE_TAG).configure_periodic(FUNC(abc800_state::cassette_input_tick), attotime::from_hz(44100));
+	TIMER(config, TIMER_CASSETTE_TAG).configure_generic(FUNC(abc800_state::cassette_input_tick));
 
 	// internal ram
 	RAM(config, RAM_TAG).set_default_size("64K");
@@ -1295,9 +1307,9 @@ ROM_START( abc800c )
 	ROMX_LOAD( "abc 6-23.2k", 0x6000, 0x1000, CRC(63a5646c) SHA1(e97c94d97ea19821e4c576e9006ed1f1f5e3d7cb), ROM_BIOS(1) )
 	ROM_SYSTEM_BIOS( 2, "6-13", "ABC-DOS (1982-07-19)" )
 	ROMX_LOAD( "abc 6-13.2k", 0x6000, 0x1000, CRC(6fa71fb6) SHA1(b037dfb3de7b65d244c6357cd146376d4237dab6), ROM_BIOS(2) )
-	ROM_SYSTEM_BIOS( 3, "6-11", "UFD-DOS v.19 (1983-05-31)" )
+	ROM_SYSTEM_BIOS( 3, "6-11", "UFD-DOS v.15 (1983-05-31)" )
 	ROMX_LOAD( "abc 6-11.2k", 0x6000, 0x1000, CRC(2a45be80) SHA1(bf08a18a74e8bdaee2656a3c8246c0122398b58f), ROM_BIOS(3) )
-	ROM_SYSTEM_BIOS( 4, "6-52", "UFD-DOS v.20 (1984-03-02)" )
+	ROM_SYSTEM_BIOS( 4, "6-52", "UFD-DOS v.19 (1984-03-02)" )
 	ROMX_LOAD( "abc 6-52.2k", 0x6000, 0x1000, CRC(c311b57a) SHA1(4bd2a541314e53955a0d53ef2f9822a202daa485), ROM_BIOS(4) )
 	ROM_LOAD( "abc 7-2.2j",   0x7000, 0x1000, CRC(fd137866) SHA1(3ac914d90db1503f61397c0ea26914eb38725044) )
 	ROM_LOAD( "abc 7-21.2j",  0x7000, 0x1000, CRC(4d2b589f) SHA1(8772119e002943d9891f77eb59d1d2491a834ccd) )
@@ -1330,9 +1342,9 @@ ROM_START( abc800m )
 	ROMX_LOAD( "abc 6-23.2k", 0x6000, 0x1000, CRC(63a5646c) SHA1(e97c94d97ea19821e4c576e9006ed1f1f5e3d7cb), ROM_BIOS(1) )
 	ROM_SYSTEM_BIOS( 2, "6-13", "ABC-DOS (1982-07-19)" )
 	ROMX_LOAD( "abc 6-13.2k", 0x6000, 0x1000, CRC(6fa71fb6) SHA1(b037dfb3de7b65d244c6357cd146376d4237dab6), ROM_BIOS(2) )
-	ROM_SYSTEM_BIOS( 3, "6-11", "UFD-DOS v.19 (1983-05-31)" )
+	ROM_SYSTEM_BIOS( 3, "6-11", "UFD-DOS v.15 (1983-05-31)" )
 	ROMX_LOAD( "abc 6-11.2k", 0x6000, 0x1000, CRC(2a45be80) SHA1(bf08a18a74e8bdaee2656a3c8246c0122398b58f), ROM_BIOS(3) )
-	ROM_SYSTEM_BIOS( 4, "6-52", "UFD-DOS v.20 (1984-03-02)" )
+	ROM_SYSTEM_BIOS( 4, "6-52", "UFD-DOS v.19 (1984-03-02)" )
 	ROMX_LOAD( "abc 6-52.2k", 0x6000, 0x1000, CRC(c311b57a) SHA1(4bd2a541314e53955a0d53ef2f9822a202daa485), ROM_BIOS(4) )
 	ROM_LOAD( "abc 7-2.2j",   0x7000, 0x1000, CRC(fd137866) SHA1(3ac914d90db1503f61397c0ea26914eb38725044) )
 	ROM_LOAD( "abc 7-21.2j",  0x7000, 0x1000, CRC(4d2b589f) SHA1(8772119e002943d9891f77eb59d1d2491a834ccd) )
@@ -1385,13 +1397,13 @@ ROM_START( abc802 )
 	ROM_LOAD( "abc 02-11.9f",  0x0000, 0x2000, CRC(b86537b2) SHA1(4b7731ef801f9a03de0b5acd955f1e4a1828355d) )
 	ROM_LOAD( "abc 12-11.11f", 0x2000, 0x2000, CRC(3561c671) SHA1(f12a7c0fe5670ffed53c794d96eb8959c4d9f828) )
 	ROM_LOAD( "abc 22-11.12f", 0x4000, 0x2000, CRC(8dcb1cc7) SHA1(535cfd66c84c0370fd022d6edf702d3d1ad1b113) )
-	ROM_SYSTEM_BIOS( 0, "abc", "ABC-DOS (1983-05-31)" )
+	ROM_SYSTEM_BIOS( 0, "abc", "UFD-DOS v.15 (1983-05-31)" )
 	ROMX_LOAD( "abc 32-12.14f", 0x6000, 0x2000, CRC(23cd0f43) SHA1(639daec4565dcdb4de408b808d0c6cd97baa35d2), ROM_BIOS(0) )
 	ROM_SYSTEM_BIOS( 1, "ufd19", "UFD-DOS v.19 (1984-03-02)" )
 	ROMX_LOAD( "abc 32-21.14f", 0x6000, 0x2000, CRC(57050b98) SHA1(b977e54d1426346a97c98febd8a193c3e8259574), ROM_BIOS(1) )
 	ROM_SYSTEM_BIOS( 2, "ufd20", "UFD-DOS v.20 (1984-04-03)" )
 	ROMX_LOAD( "abc 32-31.14f", 0x6000, 0x2000, CRC(fc8be7a8) SHA1(a1d4cb45cf5ae21e636dddfa70c99bfd2050ad60), ROM_BIOS(2) )
-	ROM_SYSTEM_BIOS( 3, "mica620", "MICA DOS v.20 (1984-03-02)" )
+	ROM_SYSTEM_BIOS( 3, "mica620", "MICA DOS v.19 (1984-03-02)" )
 	ROMX_LOAD( "mica820.14f",   0x6000, 0x2000, CRC(edf998af) SHA1(daae7e1ff6ef3e0ddb83e932f324c56f4a98f79b), ROM_BIOS(3) )
 	ROM_SYSTEM_BIOS( 4, "luxnet01", "LUXNET node 1" )
 	ROMX_LOAD( "322n01.14f",   0x6000, 0x2000, CRC(0911bc92) SHA1(bf58b3be40ce07638eb265aa2dd97c5562a0c41b), ROM_BIOS(4) )

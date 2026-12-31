@@ -10,22 +10,18 @@
 
 #pragma once
 
-#include "jag_blitter.h"
-
 #include "bus/generic/slot.h"
 #include "cpu/jaguar/jaguar.h"
-#include "imagedev/cdromimg.h"
 #include "imagedev/snapquik.h"
 #include "machine/eepromser.h"
 #include "machine/nvram.h"
 #include "machine/vt83c461.h"
 #include "sound/dac.h"
 
-#include "screen.h"
 #include "emupal.h"
+#include "screen.h"
 
-#include "cdrom.h"
-
+#include "jaguar_butch.h"
 
 #ifndef ENABLE_SPEEDUP_HACKS
 #define ENABLE_SPEEDUP_HACKS 1
@@ -43,7 +39,6 @@ public:
 		: driver_device(mconfig, type, tag)
 		, m_maincpu(*this, "maincpu")
 		, m_gpu(*this, "gpu")
-		, m_blitter(*this, "blitter")
 		, m_dsp(*this, "dsp")
 		, m_ldac(*this, "ldac")
 		, m_rdac(*this, "rdac")
@@ -127,7 +122,6 @@ protected:
 	// devices
 	required_device<cpu_device> m_maincpu;
 	required_device<jaguargpu_cpu_device> m_gpu;
-	required_device<jag_blitter_device> m_blitter;
 	required_device<jaguardsp_cpu_device> m_dsp;
 	required_device<dac_word_interface> m_ldac;
 	required_device<dac_word_interface> m_rdac;
@@ -164,6 +158,9 @@ protected:
 	uint32_t m_joystick_data = 0;
 
 private:
+	// External 16-bit transfer latches: Tom/GPU, Jerry/DSP.
+	u32 m_risc_read_latch[2]{};
+	u16 m_risc_write_latch[2]{};
 	uint32_t m_misc_control_data = 0;
 	bool m_eeprom_enable = false;
 	uint32_t *m_gpu_jump_address = 0;
@@ -206,11 +203,6 @@ private:
 	emu_timer *m_blitter_done_timer = nullptr;
 	uint8_t m_blitter_status = 0;
 
-	static void (jaguar_state::*const bitmap4[8])(uint16_t *, int32_t, int32_t, uint32_t *, int32_t, uint16_t *);
-	static void (jaguar_state::*const bitmap8[8])(uint16_t *, int32_t, int32_t, uint32_t *, int32_t, uint16_t *);
-	static void (jaguar_state::*const bitmap16[8])(uint16_t *, int32_t, int32_t, uint32_t *, int32_t);
-	static void (jaguar_state::*const bitmap32[8])(uint16_t *, int32_t, int32_t, uint32_t *, int32_t);
-
 	uint32_t misc_control_r();
 	void misc_control_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 	uint32_t gpuctrl_r(offs_t offset, uint32_t mem_mask = ~0);
@@ -229,22 +221,16 @@ private:
 	[[maybe_unused]] uint32_t main_gpu_wait_r();
 	[[maybe_unused]] void area51_main_speedup_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 	[[maybe_unused]] void area51mx_main_speedup_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
-	uint16_t gpuctrl_r16(offs_t offset, uint16_t mem_mask = ~0);
-	void gpuctrl_w16(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
+	template <unsigned Which> u16 risc_host_r(offs_t offset);
+	template <unsigned Which> void risc_host_w(offs_t offset, u16 data, u16 mem_mask = ~0);
 	uint16_t blitter_r16(offs_t offset, uint16_t mem_mask = ~0);
 	void blitter_w16(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
-	uint16_t serial_r16(offs_t offset);
-	void serial_w16(offs_t offset, uint16_t data);
-	uint16_t dspctrl_r16(offs_t offset, uint16_t mem_mask = ~0);
-	void dspctrl_w16(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	uint16_t joystick_r16(offs_t offset);
 	void joystick_w16(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	uint32_t shared_ram_r(offs_t offset);
 	void shared_ram_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 	uint32_t rom_base_r(offs_t offset);
 	uint32_t wave_rom_r(offs_t offset);
-	uint32_t dsp_ram_r(offs_t offset);
-	void dsp_ram_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 	uint32_t gpu_clut_r(offs_t offset);
 	void gpu_clut_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 	uint32_t gpu_ram_r(offs_t offset);
@@ -252,8 +238,6 @@ private:
 	uint16_t shared_ram_r16(offs_t offset);
 	void shared_ram_w16(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	uint16_t cart_base_r16(offs_t offset);
-	uint16_t dsp_ram_r16(offs_t offset);
-	void dsp_ram_w16(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	uint16_t gpu_clut_r16(offs_t offset);
 	void gpu_clut_w16(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	uint16_t gpu_ram_r16(offs_t offset);
@@ -329,26 +313,6 @@ private:
 	uint32_t process_scaled_bitmap(uint16_t *scanline, uint32_t *objdata, int vc);
 	uint32_t process_branch(uint32_t *objdata, uint32_t object_pointer, int vc);
 	void process_object_list(int vc, uint16_t *_scanline);
-	void bitmap_4_draw(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint8_t flags, int32_t dxpos, uint16_t *clutbase);
-	void bitmap_4_0(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_4_1(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_4_2(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_4_3(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_4_4(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_4_5(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_4_6(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_4_7(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_8_draw(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint8_t flags, int32_t dxpos, uint16_t *clutbase);
-	void bitmap_8_0(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_8_1(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_8_2(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_8_3(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_8_4(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_8_5(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_8_6(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-	void bitmap_8_7(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint16_t *clutbase);
-//  void bitmap_16_draw(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint8_t flags, int32_t dxpos);
-//  void bitmap_32_draw(uint16_t *scanline, int32_t firstpix, int32_t iwidth, uint32_t *src, int32_t xpos, uint8_t flags, int32_t dxpos);
 
 	// from jagblit.ipp
 	void generic_blitter(uint32_t command, uint32_t a1flags, uint32_t a2flags);
@@ -362,7 +326,7 @@ private:
 	void blitter_x1800x01_xxxxxx_xxxxxx(uint32_t command, uint32_t a1flags, uint32_t a2flags);
 
 protected:
-	// TODO: protected because reused (differently) by jaguarcd
+	// TODO: move in cart space
 	optional_device<eeprom_serial_93cxx_device> m_eeprom;
 private:
 	optional_device<vt83c461_device> m_ide;
@@ -375,7 +339,7 @@ class jaguarcd_state : public jaguar_state
 public:
 	jaguarcd_state(const machine_config &mconfig, device_type type, const char *tag)
 		: jaguar_state(mconfig, type, tag)
-		, m_cdrom(*this, "cdrom")
+		, m_butch(*this, "butch")
 		, m_cd_bios(*this, "cdbios")
 	{
 	}
@@ -388,10 +352,8 @@ protected:
 	virtual void machine_reset() override ATTR_COLD;
 
 private:
-	uint16_t butch_regs_r16(offs_t offset);
+	uint16_t butch_regs_r16(offs_t offset, uint16_t mem_mask = ~0);
 	void butch_regs_w16(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
-	uint32_t butch_regs_r(offs_t offset, uint32_t mem_mask = ~0);
-	void butch_regs_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 
 	uint32_t cd_bios_r(address_space &space, offs_t offset);
 
@@ -399,13 +361,8 @@ private:
 	void jagcd_gpu_dsp_map(address_map &map) ATTR_COLD;
 
 	// devices
-	required_device<cdrom_image_device> m_cdrom;
+	required_device<jagcd_butch_device> m_butch;
 	required_region_ptr<uint16_t> m_cd_bios;
-
-	uint32_t m_butch_regs[0x40/4]{};
-	uint32_t m_butch_cmd_response[0x102]{};
-	uint8_t m_butch_cmd_index = 0U;
-	uint8_t m_butch_cmd_size = 0U;
 };
 
 #endif // MAME_ATARI_JAGUAR_H

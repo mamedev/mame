@@ -314,7 +314,7 @@ void cadr_cpu_device::get_m_source()
 		case 0x03:
 			m_m = m_pdl_index;
 			break;
-		case 0x05: 
+		case 0x05:
 			LOGMASKED(LOG_TRACE, "read pdl[%x(%o)] %x(%o)\n", m_pdl_index, m_pdl_index, m_pdl[m_pdl_index], m_pdl[m_pdl_index]);
 			m_m = m_pdl[m_pdl_index];
 			break;

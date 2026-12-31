@@ -2,231 +2,276 @@
 <!--
 license:CC0-1.0
 copyright-holders: Roberto Fresca
+*********************************************************
 
-**********************************************
+  New Lucky 8 Lines (2 players) control panel
+  High-Realism Internal Layout
 
-  Lucky 8 Lines control panel.
+  Dual Mahjong/Hanafuda-style control panel
+  (Press BIG on either panel to take active control)
 
-**********************************************
+  3D Plastic Buttons with Layered Bevels
+
+  .======. .======. .======. .======. .======. .======.
+  | TAKE | |DOUBLE| | BIG  | |SMALL | | BET  | |START |
+  |      | |      | |      | |INFO  | |      | |      |
+  '======' '======' '======' '======' '======' '======'
+
+  .======. .======. .======. .======. .======. .======.
+  | TAKE | |DOUBLE| | BIG  | |SMALL | | BET  | |START |
+  |      | |      | |      | |INFO  | |      | |      |
+  '======' '======' '======' '======' '======' '======'
+
+*********************************************************
 -->
 <mamelayout version="2">
 
-	<element name="Bet" defstate="0">
-		<rect state="1"><color red="1.0" green="1.0" blue="0.0" /></rect>
-		<rect state="0"><color red="0.2" green="0.2" blue="0.0" /></rect>
-		<text string="BET">
-			<color red="0.0" green="0.0" blue="0.0" />
-			<bounds x="0" y="0.3" width="1" height="0.4" />
-		</text>
+	<!-- BUTTON GRAPHICS -->
+
+	<!-- Amber / Orange button (BET) -->
+	<element name="amber_btn" defstate="0">
+		<rect state="0"><color red="0.18" green="0.08" blue="0.02" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+		<rect state="1"><color red="0.48" green="0.22" blue="0.04" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+
+		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.04" y="0.04" width="0.92" height="0.92" /></rect>
+
+		<!-- button face -->
+		<rect state="0"><color red="0.38" green="0.15" blue="0.02" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+		<rect state="1"><color red="0.85" green="0.40" blue="0.0" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+
+		<!-- button face reflection -->
+		<rect state="0"><color red="0.46" green="0.20" blue="0.06" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+		<rect state="1"><color red="1.0" green="0.65" blue="0.30" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
 	</element>
 
-	<element name="Start" defstate="0">
-		<rect state="1"><color red="0.0" green="1.0" blue="0.0" /></rect>
-		<rect state="0"><color red="0.0" green="0.2" blue="0.0" /></rect>
-		<text string="START">
-			<color red="0.0" green="0.0" blue="0.0" />
-			<bounds x="0" y="0.3" width="1" height="0.4" />
-		</text>
+	<!-- White button (TAKE, DOUBLE) -->
+	<element name="white_btn" defstate="0">
+		<rect state="0"><color red="0.10" green="0.10" blue="0.10" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+		<rect state="1"><color red="0.35" green="0.35" blue="0.35" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+
+		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.04" y="0.04" width="0.92" height="0.92" /></rect>
+
+		<!-- button face -->
+		<rect state="0"><color red="0.18" green="0.18" blue="0.18" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+		<rect state="1"><color red="0.75" green="0.75" blue="0.75" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+
+		<!-- button face reflection -->
+		<rect state="0"><color red="0.24" green="0.24" blue="0.24" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+		<rect state="1"><color red="1.0" green="1.0" blue="1.0" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
 	</element>
 
-	<element name="Dup" defstate="0">
-		<rect state="1"><color red="1.0" green="0.0" blue="0.0" /></rect>
-		<rect state="0"><color red="0.2" green="0.0" blue="0.0" /></rect>
-		<text string="DOUBLE">
-			<color red="0.0" green="0.0" blue="0.0" />
-			<bounds x="0" y="0.3" width="1" height="0.4" />
-		</text>
+	<!-- Red button (BIG, SMALL/INFO) -->
+	<element name="red_btn" defstate="0">
+		<rect state="0"><color red="0.18" green="0.02" blue="0.02" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+		<rect state="1"><color red="0.48" green="0.04" blue="0.04" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+
+		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.04" y="0.04" width="0.92" height="0.92" /></rect>
+
+		<!-- button face -->
+		<rect state="0"><color red="0.38" green="0.02" blue="0.02" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+		<rect state="1"><color red="0.85" green="0.0" blue="0.0" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+
+		<!-- button face reflection -->
+		<rect state="0"><color red="0.44" green="0.08" blue="0.08" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+		<rect state="1"><color red="1.0" green="0.30" blue="0.30" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
 	</element>
 
-	<element name="Take" defstate="0">
-		<rect state="1"><color red="1.0" green="0.0" blue="0.0" /></rect>
-		<rect state="0"><color red="0.2" green="0.0" blue="0.0" /></rect>
-		<text string="TAKE">
-			<color red="0.0" green="0.0" blue="0.0" />
-			<bounds x="0" y="0.3" width="1" height="0.4" />
-		</text>
+	<!-- Green button (START) -->
+	<element name="green_btn" defstate="0">
+		<rect state="0"><color red="0.02" green="0.18" blue="0.02" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+		<rect state="1"><color red="0.04" green="0.48" blue="0.04" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+
+		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.04" y="0.04" width="0.92" height="0.92" /></rect>
+
+		<!-- button face -->
+		<rect state="0"><color red="0.02" green="0.35" blue="0.02" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+		<rect state="1"><color red="0.0" green="0.80" blue="0.0" /><bounds x="0.08" y="0.08" width="0.84" height="0.84" /></rect>
+
+		<!-- button face reflection -->
+		<rect state="0"><color red="0.08" green="0.44" blue="0.08" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
+		<rect state="1"><color red="0.35" green="1.0" blue="0.35" /><bounds x="0.12" y="0.12" width="0.76" height="0.25" /></rect>
 	</element>
 
-	<element name="Big" defstate="0">
-		<rect state="1"><color red="0.0" green="0.0" blue="1.0" /></rect>
-		<rect state="0"><color red="0.0" green="0.0" blue="0.5" /></rect>
-		<text string="BIG">
-			<color red="0.0" green="0.0" blue="0.0" />
-			<bounds x="0" y="0.3" width="1" height="0.4" />
-		</text>
+	<!-- BUTTON TEXT LABELS -->
+
+	<element name="txt_take">
+		<text string="TAKE"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.16" y="0.30" width="0.68" height="0.40" /></text>
 	</element>
 
-	<element name="Small" defstate="0">
-		<rect state="1"><color red="0.0" green="0.0" blue="1.0" /></rect>
-		<rect state="0"><color red="0.0" green="0.0" blue="0.5" /></rect>
-		<text string="SMALL">
-			<color red="0.0" green="0.0" blue="0.0" />
-			<bounds x="0" y="0.1" width="1" height="0.4" />
-		</text>
-		<text string="INFO">
-			<color red="0.0" green="0.0" blue="0.0" />
-			<bounds x="0" y="0.5" width="1" height="0.4" />
-		</text>
+	<element name="txt_dup">
+		<text string="DOUBLE"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.08" y="0.30" width="0.84" height="0.40" /></text>
 	</element>
 
-
-	<element name="Bet_B" defstate="0">
-		<rect state="1"><color red="0.7" green="0.7" blue="0.0" /></rect>
-		<rect state="0"><color red="0.1" green="0.1" blue="0.0" /></rect>
+	<element name="txt_big">
+		<text string="BIG"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.18" y="0.30" width="0.64" height="0.40" /></text>
 	</element>
 
-	<element name="Start_B" defstate="0">
-		<rect state="1"><color red="0.0" green="0.7" blue="0.0" /></rect>
-		<rect state="0"><color red="0.0" green="0.1" blue="0.0" /></rect>
+	<element name="txt_small">
+		<text string="SMALL"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.18" y="0.22" width="0.64" height="0.27" /></text>
+		<text string="INFO"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.18" y="0.51" width="0.64" height="0.27" /></text>
 	</element>
 
-	<element name="Dup_B" defstate="0">
-		<rect state="1"><color red="0.7" green="0.0" blue="0.0" /></rect>
-		<rect state="0"><color red="0.1" green="0.0" blue="0.0" /></rect>
+	<element name="txt_bet">
+		<text string="BET"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.18" y="0.30" width="0.64" height="0.40" /></text>
 	</element>
 
-	<element name="Info_B" defstate="0">
-		<rect state="1"><color red="0.0" green="0.0" blue="0.7" /></rect>
-		<rect state="0"><color red="0.0" green="0.0" blue="0.4" /></rect>
+	<element name="txt_start">
+		<text string="START"><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.12" y="0.30" width="0.76" height="0.40" /></text>
 	</element>
 
+	<!-- CONTROL PANEL (Thin Bevel + Black Background) -->
 
 	<element name="cpanel">
-		<rect><color red="0.0" green="0.0" blue="0.0" /></rect>
+		<!-- Outer black margin -->
+		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.0" y="0.0" width="1.0" height="1.0" /></rect>
+		<!-- Dark subtle thin bevel -->
+		<rect><color red="0.12" green="0.12" blue="0.12" /><bounds x="0.002" y="0.04" width="0.996" height="0.92" /></rect>
+		<!-- Black inner background -->
+		<rect><color red="0.0" green="0.0" blue="0.0" /><bounds x="0.004" y="0.06" width="0.992" height="0.88" /></rect>
 	</element>
 
-	<element name="cpanel1">
-		<rect><color red="0.15" green="0.15" blue="0.15" /></rect>
-	</element>
-
-	<element name="cpanel2">
-		<rect><color red="0.10" green="0.10" blue="0.10" /></rect>
-	</element>
-
-	<element name="cpanel3">
-		<rect><color red="0.05" green="0.05" blue="0.05" /></rect>
-	</element>
+	<!-- PLAYER 1 CONTROLS GROUP -->
 
 	<group name="p1lamps">
-		<element ref="cpanel"><bounds left="0" right="4" top="0" bottom="0.40" /></element>
-
-		<element ref="cpanel1"><bounds left="0" right="4" top="0.02" bottom="0.38" /></element>
-		<element ref="cpanel2"><bounds left="0" right="4" top="0.03" bottom="0.37" /></element>
-		<element ref="cpanel3"><bounds left="0" right="4" top="0.04" bottom="0.36" /></element>
-		<element ref="cpanel"><bounds left="0" right="4" top="0.05" bottom="0.35" /></element>
-
-
-		<element name="lamp3" ref="Bet_B" inputtag="IN0" inputmask="0x20">
-			<bounds x="0.05" y="0.08" width="0.40" height="0.24" />
-		</element>
-		<element name="lamp3" ref="Bet" inputtag="IN0" inputmask="0x20">
-			<bounds x="0.07" y="0.10" width="0.36" height="0.20" />
+		<element ref="cpanel">
+			<bounds left="0" right="4" top="0" bottom="0.34" />
 		</element>
 
-		<element name="lamp5" ref="Start_B" inputtag="IN0" inputmask="0x80">
-			<bounds x="0.65" y="0.08" width="0.50" height="0.24" />
+		<!-- TAKE (White) -->
+		<element name="lamp2" ref="white_btn" inputtag="IN0" inputmask="0x10">
+			<bounds x="0.54" y="0.07" width="0.42" height="0.20" />
 		</element>
-		<element name="lamp5" ref="Start" inputtag="IN0" inputmask="0x80">
-			<bounds x="0.67" y="0.10" width="0.46" height="0.20" />
-		</element>
-
-		<element name="lamp1" ref="Dup_B" inputtag="IN0" inputmask="0x08">
-			<bounds x="1.40" y="0.08" width="0.50" height="0.24" />
-		</element>
-		<element name="lamp1" ref="Dup" inputtag="IN0" inputmask="0x08">
-			<bounds x="1.42" y="0.10" width="0.46" height="0.20" />
+		<element ref="txt_take">
+			<bounds x="0.57" y="0.12" width="0.36" height="0.10" />
 		</element>
 
-		<element name="lamp2" ref="Dup_B" inputtag="IN0" inputmask="0x10">
-			<bounds x="2.05" y="0.08" width="0.50" height="0.24" />
+		<!-- DOUBLE (White) -->
+		<element name="lamp1" ref="white_btn" inputtag="IN0" inputmask="0x08">
+			<bounds x="1.04" y="0.07" width="0.42" height="0.20" />
 		</element>
-		<element name="lamp2" ref="Take" inputtag="IN0" inputmask="0x10">
-			<bounds x="2.07" y="0.10" width="0.46" height="0.20" />
-		</element>
-
-		<element name="button" ref="Info_B" inputtag="IN0" inputmask="0x04">
-			<bounds x="2.80" y="0.08" width="0.50" height="0.24" />
-		</element>
-		<element name="button" ref="Big" inputtag="IN0" inputmask="0x04">
-			<bounds x="2.82" y="0.10" width="0.46" height="0.20" />
+		<element ref="txt_dup">
+			<bounds x="1.07" y="0.12" width="0.36" height="0.10" />
 		</element>
 
-		<element name="lamp4" ref="Info_B" inputtag="IN0" inputmask="0x40">
-			<bounds x="3.45" y="0.08" width="0.50" height="0.24" />
+		<!-- BIG (Red, no lamp) -->
+		<element ref="red_btn" inputtag="IN0" inputmask="0x04">
+			<bounds x="1.54" y="0.07" width="0.42" height="0.20" />
 		</element>
-		<element name="lamp4" ref="Small" inputtag="IN0" inputmask="0x40">
-			<bounds x="3.47" y="0.10" width="0.46" height="0.20" />
+		<element ref="txt_big">
+			<bounds x="1.57" y="0.12" width="0.36" height="0.10" />
+		</element>
+
+		<!-- SMALL / INFO (Red) -->
+		<element name="lamp4" ref="red_btn" inputtag="IN0" inputmask="0x40">
+			<bounds x="2.04" y="0.07" width="0.42" height="0.20" />
+		</element>
+		<element ref="txt_small">
+			<bounds x="2.08" y="0.10" width="0.34" height="0.14" />
+		</element>
+
+		<!-- BET (Amber) -->
+		<element name="lamp3" ref="amber_btn" inputtag="IN0" inputmask="0x20">
+			<bounds x="2.54" y="0.07" width="0.42" height="0.20" />
+		</element>
+		<element ref="txt_bet">
+			<bounds x="2.57" y="0.12" width="0.36" height="0.10" />
+		</element>
+
+		<!-- START (Green) -->
+		<element name="lamp5" ref="green_btn" inputtag="IN0" inputmask="0x80">
+			<bounds x="3.04" y="0.07" width="0.42" height="0.20" />
+		</element>
+		<element ref="txt_start">
+			<bounds x="3.07" y="0.12" width="0.36" height="0.10" />
 		</element>
 	</group>
+
+	<!-- PLAYER 2 CONTROLS GROUP -->
 
 	<group name="p2lamps">
-		<element ref="cpanel"><bounds left="0" right="4" top="0" bottom="0.40" /></element>
-
-		<element ref="cpanel1"><bounds left="0" right="4" top="0.02" bottom="0.38" /></element>
-		<element ref="cpanel2"><bounds left="0" right="4" top="0.03" bottom="0.37" /></element>
-		<element ref="cpanel3"><bounds left="0" right="4" top="0.04" bottom="0.36" /></element>
-		<element ref="cpanel"><bounds left="0" right="4" top="0.05" bottom="0.35" /></element>
-
-
-		<element name="lamp11" ref="Bet_B" inputtag="IN1" inputmask="0x20">
-			<bounds x="0.05" y="0.08" width="0.40" height="0.24" />
-		</element>
-		<element name="lamp11" ref="Bet" inputtag="IN1" inputmask="0x20">
-			<bounds x="0.07" y="0.10" width="0.36" height="0.20" />
+		<element ref="cpanel">
+			<bounds left="0" right="4" top="0" bottom="0.34" />
 		</element>
 
-		<element name="lamp13" ref="Start_B" inputtag="IN1" inputmask="0x80">
-			<bounds x="0.65" y="0.08" width="0.50" height="0.24" />
+		<!-- TAKE (White) -->
+		<element name="lamp10" ref="white_btn" inputtag="IN1" inputmask="0x10">
+			<bounds x="0.54" y="0.07" width="0.42" height="0.20" />
 		</element>
-		<element name="lamp13" ref="Start" inputtag="IN1" inputmask="0x80">
-			<bounds x="0.67" y="0.10" width="0.46" height="0.20" />
-		</element>
-
-		<element name="lamp9" ref="Dup_B" inputtag="IN1" inputmask="0x08">
-			<bounds x="1.40" y="0.08" width="0.50" height="0.24" />
-		</element>
-		<element name="lamp9" ref="Dup" inputtag="IN1" inputmask="0x08">
-			<bounds x="1.42" y="0.10" width="0.46" height="0.20" />
+		<element ref="txt_take">
+			<bounds x="0.57" y="0.12" width="0.36" height="0.10" />
 		</element>
 
-		<element name="lamp10" ref="Dup_B" inputtag="IN1" inputmask="0x10">
-			<bounds x="2.05" y="0.08" width="0.50" height="0.24" />
+		<!-- DOUBLE (White) -->
+		<element name="lamp9" ref="white_btn" inputtag="IN1" inputmask="0x08">
+			<bounds x="1.04" y="0.07" width="0.42" height="0.20" />
 		</element>
-		<element name="lamp10" ref="Take" inputtag="IN1" inputmask="0x10">
-			<bounds x="2.07" y="0.10" width="0.46" height="0.20" />
-		</element>
-
-		<element name="button" ref="Info_B" inputtag="IN1" inputmask="0x04">
-			<bounds x="2.80" y="0.08" width="0.50" height="0.24" />
-		</element>
-		<element name="button" ref="Big" inputtag="IN1" inputmask="0x04">
-			<bounds x="2.82" y="0.10" width="0.46" height="0.20" />
+		<element ref="txt_dup">
+			<bounds x="1.07" y="0.12" width="0.36" height="0.10" />
 		</element>
 
-		<element name="lamp12" ref="Info_B" inputtag="IN1" inputmask="0x40">
-			<bounds x="3.45" y="0.08" width="0.50" height="0.24" />
+		<!-- BIG (Red, no lamp) -->
+		<element ref="red_btn" inputtag="IN1" inputmask="0x04">
+			<bounds x="1.54" y="0.07" width="0.42" height="0.20" />
 		</element>
-		<element name="lamp12" ref="Small" inputtag="IN1" inputmask="0x40">
-			<bounds x="3.47" y="0.10" width="0.46" height="0.20" />
+		<element ref="txt_big">
+			<bounds x="1.57" y="0.12" width="0.36" height="0.10" />
+		</element>
+
+		<!-- SMALL / INFO (Red) -->
+		<element name="lamp12" ref="red_btn" inputtag="IN1" inputmask="0x40">
+			<bounds x="2.04" y="0.07" width="0.42" height="0.20" />
+		</element>
+		<element ref="txt_small">
+			<bounds x="2.08" y="0.10" width="0.34" height="0.14" />
+		</element>
+
+		<!-- BET (Amber) -->
+		<element name="lamp11" ref="amber_btn" inputtag="IN1" inputmask="0x20">
+			<bounds x="2.54" y="0.07" width="0.42" height="0.20" />
+		</element>
+		<element ref="txt_bet">
+			<bounds x="2.57" y="0.12" width="0.36" height="0.10" />
+		</element>
+
+		<!-- START (Green) -->
+		<element name="lamp13" ref="green_btn" inputtag="IN1" inputmask="0x80">
+			<bounds x="3.04" y="0.07" width="0.42" height="0.20" />
+		</element>
+		<element ref="txt_start">
+			<bounds x="3.07" y="0.12" width="0.36" height="0.10" />
 		</element>
 	</group>
 
-	<view name="Button Lamps">
-		<screen index="0"><bounds left="0" top="0" right="4" bottom="3" /></screen>
-		<group ref="p1lamps"><bounds left="0" top="3" right="4" bottom="3.4" /></group>
-		<group ref="p2lamps"><bounds left="0" top="3.4" right="4" bottom="3.8" /></group>
-	</view>
+	<!-- SCREEN VIEWS -->
 
+	<view name="Button Lamps">
+		<screen index="0">
+			<bounds left="0" top="0" right="4" bottom="3" />
+		</screen>
+		<group ref="p1lamps">
+			<bounds left="0" top="3" right="4" bottom="3.34" />
+		</group>
+		<group ref="p2lamps">
+			<bounds left="0" top="3.34" right="4" bottom="3.68" />
+		</group>
+	</view>
 
 	<view name="P1 Button Lamps">
-		<screen index="0"><bounds left="0" top="0" right="4" bottom="3" /></screen>
-		<group ref="p1lamps"><bounds left="0" top="3" right="4" bottom="3.4" /></group>
+		<screen index="0">
+			<bounds left="0" top="0" right="4" bottom="3" />
+		</screen>
+		<group ref="p1lamps">
+			<bounds left="0" top="3" right="4" bottom="3.34" />
+		</group>
 	</view>
 
-
 	<view name="P2 Button Lamps">
-		<screen index="0"><bounds left="0" top="0" right="4" bottom="3" /></screen>
-		<group ref="p2lamps"><bounds left="0" top="3" right="4" bottom="3.4" /></group>
+		<screen index="0">
+			<bounds left="0" top="0" right="4" bottom="3" />
+		</screen>
+		<group ref="p2lamps">
+			<bounds left="0" top="3" right="4" bottom="3.34" />
+		</group>
 	</view>
 
 </mamelayout>

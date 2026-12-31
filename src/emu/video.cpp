@@ -13,12 +13,12 @@
 
 #include "crsshair.h"
 #include "debugger.h"
+#include "divo.h"
 #include "emuopts.h"
 #include "fileio.h"
 #include "main.h"
 #include "output.h"
 #include "screen.h"
-#include "divo.h"
 
 #include "ui/uimain.h"
 
@@ -634,7 +634,7 @@ bool video_manager::finish_screen_updates()
 	for (device_video_output_interface &output : iter)
 	{
 		if (auto *screen = dynamic_cast<screen_device *>(&output))
-			screen->update_partial(screen->visible_area().max_y);
+			screen->update_partial(screen->visible_area().bottom());
 
 		if (machine().render().is_live(output))
 			has_live_screen = true;

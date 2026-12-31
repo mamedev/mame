@@ -26,8 +26,12 @@ TODO:
 #include "emu.h"
 #include "pc9801_55.h"
 
+#include "bus/nscsi/cdr52.h"
+#include "bus/nscsi/pc98_hd.h"
+
 DEFINE_DEVICE_TYPE(PC9801_55U, pc9801_55u_device, "pc9801_55u", "NEC PC-9801-55U SCSI interface")
 DEFINE_DEVICE_TYPE(PC9801_55L, pc9801_55l_device, "pc9801_55l", "NEC PC-9801-55L SCSI interface")
+DEFINE_DEVICE_TYPE(SCSI1_PC98, scsi1_pc98_device, "scsi1_pc98", "NEC PC-98 built-in SCSI-1 interface")
 
 pc9801_55_device::pc9801_55_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
 	: device_t(mconfig, type, tag, owner, clock)
@@ -49,10 +53,22 @@ pc9801_55u_device::pc9801_55u_device(const machine_config &mconfig, const char *
 
 }
 
+pc9801_55u_device::pc9801_55u_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
+	: pc9801_55_device(mconfig, type, tag, owner, clock)
+{
+}
+
+
 pc9801_55l_device::pc9801_55l_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: pc9801_55_device(mconfig, PC9801_55L, tag, owner, clock)
 {
 	m_space_io_config = address_space_config("io_regs", ENDIANNESS_LITTLE, 8, 8, 0, address_map_constructor(FUNC(pc9801_55l_device::internal_map), this));
+}
+
+scsi1_pc98_device::scsi1_pc98_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: pc9801_55u_device(mconfig, SCSI1_PC98, tag, owner, clock)
+{
+	m_space_io_config = address_space_config("io_regs", ENDIANNESS_LITTLE, 8, 8, 0, address_map_constructor(FUNC(scsi1_pc98_device::internal_map), this));
 }
 
 
@@ -80,6 +96,12 @@ ROM_END
 const tiny_rom_entry *pc9801_55l_device::device_rom_region() const
 {
 	return ROM_NAME( pc9801_55l );
+}
+
+const tiny_rom_entry *scsi1_pc98_device::device_rom_region() const
+{
+	// mapped from client bases
+	return nullptr;
 }
 
 void pc9801_55_device::scsi_irq_w(int state)
@@ -112,14 +134,13 @@ void pc9801_55_device::dack_w(int line, u8 data)
 static void pc98_scsi_devices(device_slot_interface &device)
 {
 	device.option_add("harddisk", NSCSI_PC98_HD);
-	// TODO: at least a CD-ROM option
+	device.option_add("cdr52", NSCSI_CDR52);
 }
 
 
 void pc9801_55_device::device_add_mconfig(machine_config &config)
 {
 	NSCSI_BUS(config, m_scsi_bus);
-	// TODO: currently returning default_scsi_devices, checkout if true for PC-98
 	NSCSI_CONNECTOR(config, "scsi:0", pc98_scsi_devices, nullptr);
 	NSCSI_CONNECTOR(config, "scsi:1", pc98_scsi_devices, nullptr);
 	NSCSI_CONNECTOR(config, "scsi:2", pc98_scsi_devices, nullptr);
@@ -217,7 +238,9 @@ void pc9801_55_device::device_start()
 
 void pc9801_55_device::device_reset()
 {
-	m_int_line = 3;
+	// Route the interrupt selected by SW1, as the BIOS does.
+	static constexpr u8 interrupt_lines[8] = { 0, 1, 2, 3, 5, 6, 3, 3 };
+	m_int_line = interrupt_lines[(m_dsw1->read() >> 3) & 7];
 
 	m_rom_bank = 0;
 
@@ -252,7 +275,9 @@ void pc9801_55_device::increment_addr()
 {
 	if (machine().side_effects_disabled()) return;
 
-	if (m_ar <= 0x19)
+	// 'A documentation says command, data and auxiliary status
+	// 'B omits aux, assume same deal anyway.
+	if (m_ar <= 0x17)
 		m_ar ++;
 }
 
@@ -316,8 +341,12 @@ void pc9801_55_device::internal_map(address_map &map)
 
 			if (BIT(m_port30, 1) && !(BIT(data, 1)))
 			{
+				// Propagate the current WRS1 falling-edge reset to both the WD33C93A
+				// and the SCSI bus so attached targets restart.
+				// TODO: WRS1 should hold RST while set; RRST needs a separate read-clear latch.
 				m_wdc->reset_w(1);
 				m_wdc->reset_w(0);
+				m_wdc->bus_reset_w(1);
 			}
 
 			if ((data & 0xc0) != (m_port30 & 0xc0))
@@ -337,19 +366,20 @@ void pc9801_55_device::internal_map(address_map &map)
 		}),
 		NAME([this] (offs_t offset, u8 data) {
 			logerror("$32 PkgIdRegister %02x\n", data);
-			m_pkg_id = data;
+			// Writes are read back with all bits inverted.
+			m_pkg_id = ~data;
 		})
 	);
 
 	// write <prohibited>, NEC reserved
 	// read:
-	// x--- ---- SCSI RST signal on SCSI bus (active low, drives low when read)
+	// x--- ---- SCSI RST signal on SCSI bus (TODO: RRST detection latch)
 	// --xx xxxx DSW1 INT and SCSI ID
 	map(0x33, 0x33).lr8(
 		NAME([this] (offs_t offset) {
 			u8 scsi_reset = (m_scsi_bus->ctrl_r() & nscsi_device_interface::S_RST) ? 0x80 : 0;
 			if (!machine().side_effects_disabled())
-				m_scsi_bus->ctrl_w(7, 0, nscsi_device_interface::S_RST);
+				m_wdc->bus_reset_w(0);
 			return (m_dsw1->read() & 0x3f) | scsi_reset;
 		})
 	);

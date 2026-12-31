@@ -33,6 +33,8 @@ public:
 	databoard_4105_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 protected:
+	databoard_4105_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
+
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
@@ -44,8 +46,8 @@ protected:
 	// device_abcbus_interface overrides
 	virtual void abcbus_cs(uint8_t data) override;
 	virtual int abcbus_csb() override;
-	virtual uint8_t abcbus_inp() override;
-	virtual void abcbus_out(uint8_t data) override;
+	virtual uint8_t abcbus_inp(offs_t offset) override;
+	virtual void abcbus_out(offs_t offset, uint8_t data) override;
 	virtual uint8_t abcbus_stat() override;
 	virtual void abcbus_c1(uint8_t data) override;
 	virtual void abcbus_c3(uint8_t data) override;
@@ -56,6 +58,9 @@ protected:
 
 	// nscsi_device_interface overrides
 	virtual void scsi_ctrl_changed() override;
+
+	virtual bool drq_phase() const;
+	virtual bool drq_status() const;
 
 private:
 	void internal_reset();
@@ -78,8 +83,24 @@ private:
 };
 
 
+// ======================> databoard_4105_00_device
+
+class databoard_4105_00_device : public databoard_4105_device
+{
+public:
+	databoard_4105_00_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
+
+protected:
+	virtual ioport_constructor device_input_ports() const override ATTR_COLD;
+
+	virtual bool drq_phase() const override;
+	virtual bool drq_status() const override;
+};
+
+
 // device type definition
 DECLARE_DEVICE_TYPE(DATABOARD_4105, databoard_4105_device)
+DECLARE_DEVICE_TYPE(DATABOARD_4105_00, databoard_4105_00_device)
 
 
 #endif // MAME_BUS_ABCBUS_DB4105_H

@@ -18,6 +18,7 @@ public:
 
 	virtual uint8_t mem_r(offs_t offset) override;
 	virtual void mem_w(offs_t offset, uint8_t data) override;
+
 protected:
 	pvga1a_vga_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
 
@@ -27,6 +28,8 @@ protected:
 
 	u8 m_video_select = 0;
 	u8 m_crtc_lock = 0;
+	u16 m_pr0a, m_pr0b;
+
 private:
 	virtual u8 gc_data_r(offs_t offset) override;
 	virtual void gc_data_w(offs_t offset, u8 data) override;
@@ -99,6 +102,10 @@ private:
 	void interlace_w(offs_t offset, u8 data);
 	u8 misc_control_1_r(offs_t offset);
 	void misc_control_1_w(offs_t offset, u8 data);
+	u8 misc_control_2_r(offs_t offset);
+	void misc_control_2_w(offs_t offset, u8 data);
+	u8 misc_control_3_r(offs_t offset);
+	void misc_control_3_w(offs_t offset, u8 data);
 
 	bool m_ext_crtc_read_unlock = false;
 	bool m_ext_crtc_write_unlock = false;
@@ -108,6 +115,8 @@ private:
 	u8 m_interlace_end = 0;
 	bool m_interlace_mode = 0;
 	u8 m_pr15 = 0;
+	u8 m_pr16 = 0;
+	u8 m_pr17 = 0;
 
 	devcb_read_line m_cnf15_read_cb;
 	devcb_read_line m_cnf14_read_cb;
@@ -156,6 +165,12 @@ protected:
 
 	virtual void device_reset() override ATTR_COLD;
 	virtual u16 line_compare_mask() override;
+
+	virtual u8 id_r(offs_t offset);
+
+	u8 video_memory_mapping_r();
+	virtual void video_memory_mapping_w(offs_t offset, u8 data);
+	u8 m_pr34 = 0;
 private:
 	u8 vert_timing_overflow_r(offs_t offset);
 	void vert_timing_overflow_w(offs_t offset, u8 data);
@@ -176,6 +191,7 @@ protected:
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
 
+	virtual u8 id_r(offs_t offset) override;
 private:
 	address_space_config m_sysctrl_space_config;
 	address_space_config m_bitblt_space_config;
@@ -201,6 +217,9 @@ public:
 
 protected:
 	wd90c33_vga_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
+
+	virtual u8 id_r(offs_t offset) override;
+	virtual void video_memory_mapping_w(offs_t offset, u8 data) override;
 };
 
 DECLARE_DEVICE_TYPE(PVGA1A, pvga1a_vga_device)

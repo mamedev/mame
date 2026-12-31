@@ -36,7 +36,7 @@
             the receive state machine and BIL/BIH read the live level.
 
     TIMER:  Also the ADB line.  The timer only counts while the ADB line is high,
-	        which gets cheap pulse-width measurement without polling/cycle counting.
+            which gets cheap pulse-width measurement without polling/cycle counting.
 
 *********************************************************************/
 
@@ -188,7 +188,7 @@ void a9m0331_device::adb_w(int state)
 	}
 
 	m_mcu->set_input_line(M6805_IRQ_LINE, state ? CLEAR_LINE : ASSERT_LINE);
-	
+
 	m_mcu->timer_w(state);
 }
 

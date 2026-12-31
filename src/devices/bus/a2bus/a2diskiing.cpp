@@ -30,7 +30,7 @@ namespace {
 
 static void a2_floppies(device_slot_interface &device)
 {
-	device.option_add("525", FLOPPY_525_SD);
+	device.option_add("525", FLOPPY_525_APPLE);
 }
 
 ROM_START( diskiing )
@@ -185,7 +185,7 @@ void diskiing_device::device_add_mconfig(machine_config &config)
 {
 	DISKII_FDC(config, m_wozfdc, A2BUS_1M_CLOCK*2);
 	for (auto &floppy : m_floppy)
-		FLOPPY_CONNECTOR(config, floppy, a2_floppies, "525", diskiing_device::floppy_formats).enable_sound(true);
+		FLOPPY_CONNECTOR(config, floppy, a2_floppies, "525", diskiing_device::floppy_formats).enable_sound("a2diskiing");
 }
 
 void a2bus_diskiing13_device::device_add_mconfig(machine_config &config)
@@ -269,6 +269,9 @@ a2bus_agat9flop_device::a2bus_agat9flop_device(const machine_config &mconfig, co
 
 void diskiing_device::device_start()
 {
+	// a host whose Q3 is not a steady clock supplies it
+	m_wozfdc->set_q3_count(a2bus().q3_count());
+	m_wozfdc->set_q3_time(a2bus().q3_time());
 }
 
 void diskiing_device::device_reset()

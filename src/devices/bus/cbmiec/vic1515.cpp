@@ -4,7 +4,7 @@
 
     Commodore VIC-1515 Printer emulation
 
-	(Seikosha GP 80 with modified controller PCB)
+    (Seikosha GP 80 with modified controller PCB)
 
 **********************************************************************/
 
@@ -34,7 +34,13 @@ DEFINE_DEVICE_TYPE(VIC1515, vic1515_device, "vic1515", "VIC-1515 Graphic Printer
 
 ROM_START( vic1515 )
 	ROM_REGION( 0x1000, MB8881_TAG, 0 )
-	ROM_LOAD( "805-5.p4", 0x0000, 0x1000, CRC(05a99a5a) SHA1(035c23dc83923eea34feea260445356a909fbd98) )
+	ROM_DEFAULT_BIOS("805-5")
+	ROM_SYSTEM_BIOS( 0, "805-5", "805-5" )
+	ROMX_LOAD( "805-5.p4", 0x0000, 0x1000, CRC(05a99a5a) SHA1(035c23dc83923eea34feea260445356a909fbd98), ROM_BIOS(0) )
+	ROM_SYSTEM_BIOS( 1, "80j5", "80J5 (Japan)" )
+	ROMX_LOAD( "vic1515-80j5.p4", 0x0000, 0x1000, CRC(544af3c6) SHA1(520742253921d6d2b8fd8eba7d0f7afe6bb75126), ROM_BIOS(1) )
+	ROM_SYSTEM_BIOS( 2, "jp", "Japan" )
+	ROMX_LOAD( "vic1515-jp.p4", 0x0000, 0x1000, CRC(ba24927b) SHA1(bebc8bcac7a7f930d01cfa8d8e3706c705ab250b), ROM_BIOS(2) )
 ROM_END
 
 
@@ -83,16 +89,16 @@ void vic1515_device::p1_w(uint8_t data)
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P10		_PIN
-		P11		_LFC
-		P12		_HC
-		P13		_MOT
-		P14
-		P15		_ER
-		P16		_DOF
-		P17		_DPL
+	    P10     _PIN
+	    P11     _LFC
+	    P12     _HC
+	    P13     _MOT
+	    P14
+	    P15     _ER
+	    P16     _DOF
+	    P17     _DPL
 
 	*/
 
@@ -120,23 +126,23 @@ uint8_t vic1515_device::p2_r()
 {
 	/*
 
-		bit		description
+	    bit     description
 
-		P20		A8
-		P21		A9
-		P22		A10
-		P23		A11
-		P24		HOME
-		P25		_TEST
-		P26		4/5
-		P27		ATN
+	    P20     A8
+	    P21     A9
+	    P22     A10
+	    P23     A11
+	    P24     HOME
+	    P25     _TEST
+	    P26     4/5
+	    P27     ATN
 
 	*/
 
 	u8 data = 0x00;
-	
+
 	data |= m_printer->home_r() << 4;
-	
+
 	u8 sds = m_sds->read();
 	bool const test_mode = (sds == 2);
 	bool const addr5 = (sds == 1);
@@ -198,6 +204,19 @@ vic1515_device::vic1515_device(const machine_config &mconfig, const char *tag, d
 	m_printer(*this, "printer"),
 	m_sds(*this, "SDS")
 {
+}
+
+
+//-------------------------------------------------
+//  device_config_complete - default the
+//  self-diagnostic switch to the slot address
+//-------------------------------------------------
+
+void vic1515_device::device_config_complete()
+{
+	int const address = configured_address();
+	if (address == 4 || address == 5)
+		set_switch_default("SDS", 0x03, address - 4);
 }
 
 

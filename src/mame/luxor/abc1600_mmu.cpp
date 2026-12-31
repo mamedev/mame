@@ -57,6 +57,9 @@ uint8_t abc1600_mmu_device::mac_r(offs_t offset)
 	case 0x0: return page_hi_r(offset);
 	case 0x1: return page_lo_r(offset);
 	case 0x3: return segment_r(offset);
+	case 0x4:
+	case 0x5:
+	case 0x6: return m_fpu->read(offset);
 	case 0x7: return cause_r();
 	default: return 0;
 	}
@@ -70,6 +73,8 @@ void abc1600_mmu_device::mac_w(offs_t offset, uint8_t data)
 	case 0x1: page_lo_w(offset, data); break;
 	case 0x3: segment_w(offset, data); break;
 	case 0x5: task_w(offset, data); break;
+	case 0x6:
+	case 0x7: m_fpu->write(offset, data); break;
 	default: break;
 	}
 }
@@ -78,21 +83,33 @@ abc1600_mmu_device::abc1600_mmu_device(machine_config const &mconfig, char const
 	device_t(mconfig, LUXOR_ABC1600_MMU, tag, owner, clock),
 	device_memory_interface(mconfig, *this),
 	device_state_interface(mconfig, *this),
+	m_pack_cb(*this),
 	m_read_tren(*this, 0xff),
 	m_write_tren(*this),
+	m_write_nmi(*this),
 	m_maincpu(*this, finder_base::DUMMY_TAG),
 	m_boot_config("boot", ENDIANNESS_BIG, 8, 17, 0, address_map_constructor(FUNC(abc1600_mmu_device::boot_map), this)),
 	m_program_config("program", ENDIANNESS_BIG, 8, 21),
 	m_cpu_space_config("cpu_space", ENDIANNESS_BIG, 8, 20),
 	m_s_program_config("mac", ENDIANNESS_BIG, 8, 20, 0, address_map_constructor(FUNC(abc1600_mmu_device::mac_map), this)),
 	m_watchdog(*this, "watchdog"),
+	m_fpu(*this, finder_base::DUMMY_TAG),
 	m_segment_ram(*this, "segment_ram", 0x400, ENDIANNESS_LITTLE),
-	m_page_ram(*this, "page_ram", 0x400*2, ENDIANNESS_LITTLE)
+	m_page_ram(*this, "page_ram", 0x400*2, ENDIANNESS_LITTLE),
+	m_parity(*this, "parity", RAM_SIZE / 8, ENDIANNESS_BIG),
+	m_rstbut(false),
+	m_partst(false),
+	m_parity_error(false),
+	m_parity_used(false),
+	m_sysfs(false),
+	m_sysscc(false)
 {
 }
 
-abc1600_mmu_device::mmu::mmu(m68008_device *maincpu, address_space &boot, address_space &program, address_space &cpu_space, address_space &mac_space, u8 *segment_ram, u16 *page_ram) :
+abc1600_mmu_device::mmu::mmu(abc1600_mmu_device &host, m68008_device *maincpu, pack_delegate &pack, address_space &boot, address_space &program, address_space &cpu_space, address_space &mac_space, u8 *segment_ram, u16 *page_ram) :
+	m_host(host),
 	m_maincpu(maincpu),
+	m_pack(pack),
 	m_segment_ram(segment_ram),
 	m_page_ram(page_ram),
 	m_a_boot(boot),
@@ -102,7 +119,12 @@ abc1600_mmu_device::mmu::mmu(m68008_device *maincpu, address_space &boot, addres
 	m_super(false),
 	m_boote(0),
 	m_magic(0),
-	m_task(0)
+	m_task(0),
+	m_cause(0),
+	m_cycle_base(0),
+	m_bus_end(0),
+	m_refresh(0),
+	m_rack_ready(0)
 {
 	boot.specific(m_boot);
 	program.specific(m_program);
@@ -110,9 +132,14 @@ abc1600_mmu_device::mmu::mmu(m68008_device *maincpu, address_space &boot, addres
 	mac_space.specific(m_s_program);
 }
 
+void abc1600_mmu_device::device_resolve_objects()
+{
+	m_pack_cb.resolve();
+}
+
 void abc1600_mmu_device::device_start()
 {
-	m_mmu = std::make_unique<mmu>(m_maincpu.target(), space(AS_BOOT), space(AS_PROGRAM), space(m68000_base_device::AS_CPU_SPACE), space(AS_MAC), m_segment_ram.target(), m_page_ram.target());
+	m_mmu = std::make_unique<mmu>(*this, m_maincpu.target(), m_pack_cb, space(AS_BOOT), space(AS_PROGRAM), space(m68000_base_device::AS_CPU_SPACE), space(AS_MAC), m_segment_ram.target(), m_page_ram.target());
 	m_maincpu->set_current_mmu8(m_mmu.get());
 
 	for (auto & s : m_segment_ram)
@@ -128,17 +155,43 @@ void abc1600_mmu_device::device_start()
 	// state saving
 	save_item(NAME(m_rstbut));
 	save_item(NAME(m_partst));
+	save_item(NAME(m_parity_error));
+	save_item(NAME(m_parity_used));
+	save_item(NAME(m_sysfs));
+	save_item(NAME(m_sysscc));
 	save_item(NAME(m_dmamap));
 	save_item(NAME(m_mmu->m_super));
 	save_item(NAME(m_mmu->m_boote));
 	save_item(NAME(m_mmu->m_magic));
 	save_item(NAME(m_mmu->m_task));
 	save_item(NAME(m_mmu->m_cause));
+	save_item(NAME(m_mmu->m_cycle_base));
+	save_item(NAME(m_mmu->m_bus_end));
+	save_item(NAME(m_mmu->m_refresh));
+	save_item(NAME(m_mmu->m_rack_ready));
 }
 
 void abc1600_mmu_device::device_reset()
 {
+	hrst_w();
+
+	// the CAUSE register is cleared by PON
+	m_mmu->m_cause = 0;
+}
+
+void abc1600_mmu_device::hrst_w()
+{
+	// the reset button does not clear the CAUSE register or the watchdog counter
 	m_mmu->reset();
+
+	nmiack_w();
+}
+
+void abc1600_mmu_device::nmiack_w()
+{
+	m_parity_error = false;
+
+	m_write_nmi(CLEAR_LINE);
 }
 
 device_memory_interface::space_config_vector abc1600_mmu_device::memory_space_config() const
@@ -156,7 +209,12 @@ void abc1600_mmu_device::mmu::reset()
 	m_boote = 0;
 	m_magic = 0;
 	m_task = 0;
-	m_cause = 0;
+
+	// the CPU cycle counter restarts from zero, keep the bus timing in step with the video sequencer
+	m_cycle_base = m_maincpu->local_time().as_ticks(m_maincpu->clock());
+	m_bus_end = 0;
+	m_refresh = 0;
+	m_rack_ready = 0;
 }
 
 bool abc1600_mmu_device::mmu::ifc2(int intention) const
@@ -200,8 +258,6 @@ offs_t abc1600_mmu_device::mmu::get_physical_address(offs_t logical, int intenti
 	nonx = PAGE_NONX;
 	wp = PAGE_WP;
 
-	m_cause = ((logical >> 13) & 0x1f) | DMAOK;
-
 	return physical;
 }
 
@@ -235,13 +291,80 @@ bool abc1600_mmu_device::mmu::translate(int spacenum, int intention, offs_t &add
 	return true;
 }
 
+abc1600_mmu_device::mmu::bus_target abc1600_mmu_device::mmu::physical_target(offs_t physical)
+{
+	if (physical < RAM_SIZE)
+		return bus_target::RAM;
+
+	if (physical < 0x180000)
+		return bus_target::VIDEO;
+
+	if (physical >= 0x1fe000)
+		return bus_target::IO;
+
+	return bus_target::OTHER;
+}
+
+void abc1600_mmu_device::mmu::bus_cycle(bus_target target, bool write)
+{
+	// times are in half CPU clock periods, PCLK rises on multiples of 4
+	constexpr u64 REFRESH_PERIOD = 2 * 120; // E/2/6
+	u64 const start = (m_cycle_base + m_maincpu->total_cycles()) * 2;
+	u64 wait = 0;
+
+	// refresh starts on a CLK* edge 2.5 clocks after RFRQ when AS is inactive, RACK is held off for 5.5 clocks
+	if (m_refresh + 5 <= start + 1)
+	{
+		m_refresh += ((start + 1 - (m_refresh + 5)) / REFRESH_PERIOD) * REFRESH_PERIOD;
+		m_rack_ready = std::max(m_refresh + 5, m_bus_end + 1) + 11;
+		m_refresh += REFRESH_PERIOD;
+	}
+
+	if (target == bus_target::RAM)
+	{
+		if (m_rack_ready > start + 4)
+			wait = (m_rack_ready - (start + 4)) / 2;
+	}
+	else if (target == bus_target::VIDEO)
+	{
+		u64 das = std::max(start + 4, m_rack_ready);
+		das += das & 1;
+
+		u64 const pack = (m_pack(das * 4, write) + 3) / 4;
+
+		if (pack > start + 4)
+			wait = (pack - (start + 4) + 1) / 2;
+	}
+	else if (target == bus_target::IO || target == bus_target::INTACK)
+	{
+		auto const next_edge = [] (u64 t, u64 phase) { return t + 1 + ((phase - (t + 1)) & 3); };
+
+		u64 const gds = next_edge(start + (write ? 4 : 2), 2);  // 3C/2
+		u64 const ack = next_edge(gds, 0) + (write ? 4 : 0) + ((target == bus_target::INTACK) ? 8 : 0);  // 11E
+		u64 const ioack = next_edge(ack, 2) + 1;               // 9C/2, 9C/1
+
+		wait = (ioack + 2 - (start + 5)) / 2;
+	}
+
+	m_bus_end = start + 8 + wait * 2;
+
+	if (wait)
+		m_maincpu->adjust_icount(-int(wait));
+}
+
 u8 abc1600_mmu_device::mmu::mmu_read(offs_t logical, int intention)
 {
 	if (!m_boote && (logical < 0x20000))
+	{
+		bus_cycle(bus_target::OTHER, false);
 		return m_boot.read_interruptible(logical);
+	}
 
 	if (!ifc2(intention) && BIT(logical, 19))
+	{
+		bus_cycle(bus_target::OTHER, false);
 		return m_s_program.read_interruptible(logical);
+	}
 
 	bool nonx, wp;
 	offs_t physical = get_physical_address(logical, intention, nonx, wp);
@@ -251,12 +374,18 @@ u8 abc1600_mmu_device::mmu::mmu_read(offs_t logical, int intention)
 		return 0xff;
 	}
 
+	bus_cycle(physical_target(physical), false);
+
+	if (m_host.m_parity_used)
+		m_host.parity_r(physical, false);
+
 	return m_program.read_interruptible(physical);
 }
 
 void abc1600_mmu_device::mmu::mmu_write(offs_t logical, u8 data)
 {
 	if (!ifc2(TR_WRITE) && BIT(logical, 19)) {
+		bus_cycle(bus_target::OTHER, true);
 		m_s_program.write_interruptible(logical, data);
 		return;
 	}
@@ -268,6 +397,11 @@ void abc1600_mmu_device::mmu::mmu_write(offs_t logical, u8 data)
 		m_maincpu->trigger_bus_error();
 		return;
 	}
+
+	bus_cycle(physical_target(physical), true);
+
+	if (m_host.m_partst || m_host.m_parity_used)
+		m_host.parity_w(physical);
 
 	m_program.write_interruptible(physical, data);
 }
@@ -294,12 +428,56 @@ void abc1600_mmu_device::mmu::write_data(offs_t logical, u8 data)
 
 u8 abc1600_mmu_device::mmu::read_cpu(offs_t logical)
 {
+	u8 const level = (logical >> 1) & 7;
+	bus_cycle((level == 2 || level == 5) ? bus_target::INTACK : bus_target::OTHER, false);
+
 	return m_cpu_space.read_byte(logical);
 }
 
 void abc1600_mmu_device::mmu::set_super(bool super)
 {
 	m_super = super;
+}
+
+void abc1600_mmu_device::partst_w(int state)
+{
+	m_partst = state;
+
+	// CAUSE register (14E) is held clear
+	if (m_partst)
+		m_mmu->m_cause = 0;
+}
+
+void abc1600_mmu_device::parity_w(offs_t physical)
+{
+	if (physical >= RAM_SIZE)
+		return;
+
+	// PARTST is the ninth input of the parity generator (19D)
+	// RAM which has not been written since power-on is assumed to have correct parity
+	if (m_partst)
+	{
+		m_parity[physical >> 3] |= 1 << (physical & 7);
+		m_parity_used = true;
+	}
+	else
+	{
+		m_parity[physical >> 3] &= ~(1 << (physical & 7));
+	}
+}
+
+void abc1600_mmu_device::parity_r(offs_t physical, bool dma)
+{
+	if (physical >= RAM_SIZE || m_partst || m_parity_error || !BIT(m_parity[physical >> 3], physical & 7))
+		return;
+
+	// 18B/2 is set until the NMI is acknowledged
+	m_parity_error = true;
+	m_mmu->m_cause = ((physical >> 16) << 3) | (dma ? 0 : 0x04) | 0x02;
+
+	LOG("%s parity error at %06x\n", machine().describe_context(), physical);
+
+	m_write_nmi(ASSERT_LINE);
 }
 
 uint8_t abc1600_mmu_device::cause_r()
@@ -309,8 +487,8 @@ uint8_t abc1600_mmu_device::cause_r()
 	    bit     description
 
 	    0       RSTBUT
-	    1       1
-	    2       DMAOK
+	    1       parity error
+	    2       DMAOK*
 	    3       X16
 	    4       X17
 	    5       X18
@@ -319,12 +497,7 @@ uint8_t abc1600_mmu_device::cause_r()
 
 	*/
 
-	uint8_t data = m_rstbut | 0x02;
-
-	if (!m_partst)
-	{
-		data |= m_mmu->m_cause;
-	}
+	uint8_t const data = m_rstbut | m_mmu->m_cause;
 
 	if (!machine().side_effects_disabled())
 	{
@@ -542,8 +715,6 @@ offs_t abc1600_mmu_device::get_dma_address(int index, offs_t logical, bool &rw)
 	uint8_t dmamap_addr = index | BIT(logical, 15);
 	uint8_t dmamap = m_dmamap[dmamap_addr];
 
-	m_mmu->m_cause = (dmamap & 0x1f) << 3;
-
 	rw = BIT(dmamap, 7);
 
 	return ((dmamap & 0x1f) << 16) | logical;
@@ -558,13 +729,22 @@ uint8_t abc1600_mmu_device::dma_mreq_r(int index, int dmamap, offs_t logical)
 
 	if (rw)
 	{
+		if (m_parity_used)
+			parity_r(physical, true);
+
 		data = space(AS_PROGRAM).read_byte(physical);
 
 		m_write_tren[index](data);
+
+		if (!((index == 0 && m_sysfs) || (index == 1 && m_sysscc)))
+			data = 0xff;
 	}
 	else
 	{
 		data = m_read_tren[index](data);
+
+		if (m_partst || m_parity_used)
+			parity_w(physical);
 
 		space(AS_PROGRAM).write_byte(physical, data);
 	}
@@ -583,6 +763,9 @@ void abc1600_mmu_device::dma_mreq_w(int index, int dmamap, offs_t logical, uint8
 
 	if (!rw)
 	{
+		if (m_partst || m_parity_used)
+			parity_w(physical);
+
 		space(AS_PROGRAM).write_byte(physical, data);
 	}
 }

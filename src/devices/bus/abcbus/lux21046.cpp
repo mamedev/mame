@@ -865,14 +865,16 @@ uint8_t luxor_55_21046_device::abcbus_stat()
 //  abcbus_inp -
 //-------------------------------------------------
 
-uint8_t luxor_55_21046_device::abcbus_inp()
+uint8_t luxor_55_21046_device::abcbus_inp(offs_t offset)
 {
 	uint8_t data = 0xff;
 
 	if (m_cs)
 	{
 		data = m_inp;
-		m_busy = 1;
+
+		if (!machine().side_effects_disabled())
+			m_busy = 1;
 	}
 
 	return data;
@@ -883,7 +885,7 @@ uint8_t luxor_55_21046_device::abcbus_inp()
 //  abcbus_out -
 //-------------------------------------------------
 
-void luxor_55_21046_device::abcbus_out(uint8_t data)
+void luxor_55_21046_device::abcbus_out(offs_t offset, uint8_t data)
 {
 	if (m_cs)
 	{
@@ -941,7 +943,7 @@ void luxor_55_21046_device::abcbus_c4(uint8_t data)
 
 uint8_t luxor_55_21046_device::out_r()
 {
-	if (m_busy && !machine().side_effects_disabled())
+	if (!m_force_busy && !machine().side_effects_disabled())
 	{
 		m_busy = 0;
 	}
@@ -956,7 +958,7 @@ uint8_t luxor_55_21046_device::out_r()
 
 void luxor_55_21046_device::inp_w(uint8_t data)
 {
-	if (m_busy)
+	if (!m_force_busy)
 	{
 		m_busy = 0;
 	}
@@ -989,7 +991,9 @@ void luxor_55_21046_device::_4b_w(uint8_t data)
 	m_status = data & 0xce;
 
 	// busy
-	if (!BIT(data, 0))
+	m_force_busy = !BIT(data, 0);
+
+	if (m_force_busy)
 	{
 		m_busy = 1;
 	}
@@ -1028,11 +1032,17 @@ void luxor_55_21046_device::_9b_w(uint8_t data)
 
 	m_fdc->set_floppy(m_selected_floppy);
 
+	// motor enable, common to all drives
+	for (auto &connector : m_floppy)
+	{
+		floppy_image_device *floppy = connector->get_device();
+
+		if (floppy)
+			floppy->mon_w(!BIT(data, 3));
+	}
+
 	if (m_selected_floppy)
 	{
-		// motor enable
-		m_selected_floppy->mon_w(!BIT(data, 3));
-
 		// side select
 		m_selected_floppy->ss_w(BIT(data, 5));
 	}

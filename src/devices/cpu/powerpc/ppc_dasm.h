@@ -1,9 +1,9 @@
 // license:BSD-3-Clause
-// copyright-holders:Aaron Giles
+// copyright-holders:Aaron Giles, R. Belmont
 /*
- * disasm.c
+ * ppc_dasm.h
  *
- * PowerPC 603e disassembler.
+ * POWER and PowerPC disassembler.
  *
  * When possible, invalid forms of instructions are checked for. To the best
  * of my knowledge, all appropriate load/store instructions are checked. I'm
@@ -28,6 +28,8 @@ public:
 	{
 		I_POWER   = 1 << 0,
 		I_POWERPC = 1 << 1,
+		I_PS      = 1 << 2,
+		I_GEKKO   = I_POWERPC | I_PS,
 	};
 
 	powerpc_disassembler(implementation impl = I_POWERPC)
@@ -66,6 +68,7 @@ private:
 		F_RT_D_RA_0,    // rT, d(rA|0)
 		F_RT_D_RA,      // rT, d(rA)
 		F_RA_RT_RB,     // rA, rT, rB
+		F_PSQ,          // frT, d(RA|0), W, I
 		F_FRT_D_RA_0,   // frT, d(RA|0)
 		F_FRT_D_RA,     // frT, d(RA)
 		F_FRT_RA_0_RB,  // frT, rA|0, rB
@@ -144,7 +147,7 @@ private:
 	static const char *const crbit[4];
 	static const char *const crnbit[4];
 
-	static std::string SPR(int spr_field);
+	std::string SPR(int spr_field) const;
 	static std::string DCR(int dcr_field);
 	static std::string DecodeSigned16(uint32_t op, int do_unsigned);
 	static uint32_t Mask(unsigned const mb, unsigned const me);

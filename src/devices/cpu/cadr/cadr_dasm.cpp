@@ -102,7 +102,9 @@ void m_source(std::ostream &stream, bool &need_sp, u64 op)
 		case 0x01: output(stream, need_sp, "MICRO-STACK-PNTR-AND-DATA"); break;
 		case 0x02: output(stream, need_sp, "PDL-BUFFER-POINTER-%o", op & 0x3ff); break;
 		case 0x03: output(stream, need_sp, "PDL-BUFFER-INDEX-%o", op & 0x3ff); break;
-//		case 0x04: output(stream, need_sp, "C-PDL-BUFFER-INDEX--"); break; // not official
+#if 0
+		case 0x04: output(stream, need_sp, "C-PDL-BUFFER-INDEX--"); break; // not official
+#endif
 		case 0x05: output(stream, need_sp, "C-PDL-BUFFER-INDEX"); break;
 		case 0x06: output(stream, need_sp, "C-OPC-BUFFER-%05o", op & 0x1fff); break;
 		case 0x07: output(stream, need_sp, "Q-R"); break;
@@ -111,9 +113,11 @@ void m_source(std::ostream &stream, bool &need_sp, u64 op)
 		case 0x0a: output(stream, need_sp, "MD"); break;
 		case 0x0b: output(stream, need_sp, "LOCATION-COUNTER"); break;
 		case 0x0c: output(stream, need_sp, "MICRO-STACK-PNTR-AND-DATA-POP"); break;
-//		case 0x0d: output(stream, need_sp, "reserved-0d"); break;
-//		case 0x0e: output(stream, need_sp, "reserved-0e"); break;
-//		case 0x0f: output(stream, need_sp, "reserved-0f"); break;
+#if 0
+		case 0x0d: output(stream, need_sp, "reserved-0d"); break;
+		case 0x0e: output(stream, need_sp, "reserved-0e"); break;
+		case 0x0f: output(stream, need_sp, "reserved-0f"); break;
+#endif
 		case 0x14: output(stream, need_sp, "C-PDL-BUFFER-POINTER-POP"); break;
 		case 0x15: output(stream, need_sp, "C-PDL-BUFFER-POINTER"); break;
 		default:   output(stream, need_sp, "FSOURCE-%o", (op >> 26) & 0x1f); break;

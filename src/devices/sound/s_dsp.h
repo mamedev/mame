@@ -97,7 +97,7 @@ private:
 	voice_state_type      m_voice_state[8];
 
 	/* Noise stuff */
-	u32                   m_noise_cnt;
+	s32                   m_noise_cnt;          /* must be signed: it goes below 0 if the rate changes mid-count */
 	u32                   m_noise_lev;
 
 	/* These are for the FIR echo filter */

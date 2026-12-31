@@ -7,6 +7,8 @@
 
 #include "nxrom.h"
 
+#include "cpu/pic16c5x/pic16c5x.h"
+
 
 // ======================> nes_gs2015_device
 
@@ -71,6 +73,24 @@ class nes_3dblock_device : public nes_nrom_device
 public:
 	// construction/destruction
 	nes_3dblock_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
+
+	virtual u8 read_h(offs_t offset) override;
+
+	virtual void pcb_start(running_machine &machine, u8 *ciram_ptr, bool cart_mounted) override;
+
+protected:
+	// device-level overrides
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
+	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
+
+private:
+	u8 pic_porta_r();
+	void pic_porta_w(offs_t offset, u8 data, u8 mem_mask);
+	u8 pic_portb_r();
+
+	required_device<pic16c54_device> m_pic;
+	u16 m_address; // last address on the CPU bus
 };
 
 

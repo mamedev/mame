@@ -84,13 +84,13 @@ public:
 	{
 	}
 
-	void burnstrk(machine_config &config);
+	void burnstrk(machine_config &config) ATTR_COLD;
 
 private:
 	void main_io(address_map &map) ATTR_COLD;
 	void main_map(address_map &map) ATTR_COLD;
 
-//	static void superio_config(device_t *device);
+	//static void superio_config(device_t *device);
 
 	required_device<pentium2_device> m_maincpu;
 };
@@ -156,19 +156,21 @@ void eoforce_state::burnstrk(machine_config &config)
 	//ISA16_SLOT(config, "board4", 0, "pci:07.0:isabus", isa_internal_devices, "superio", true).set_option_machine_config("superio", superio_config);
 	ISA16_SLOT(config, "isa1",   0, "pci:07.0:isabus", pc_isa16_cards, nullptr, false);
 
-//	rs232_port_device &serport0(RS232_PORT(config, "serport0", isa_com, "logitech_mouse"));
-//	serport0.rxd_handler().set("board4:superio", FUNC(fdc37c665ir_device::rxd1_w));
-//	serport0.dcd_handler().set("board4:superio", FUNC(fdc37c665ir_device::ndcd1_w));
-//	serport0.dsr_handler().set("board4:superio", FUNC(fdc37c665ir_device::ndsr1_w));
-//	serport0.ri_handler().set("board4:superio", FUNC(fdc37c665ir_device::nri1_w));
-//	serport0.cts_handler().set("board4:superio", FUNC(fdc37c665ir_device::ncts1_w));
-//
-//	rs232_port_device &serport1(RS232_PORT(config, "serport1", isa_com, nullptr));
-//	serport1.rxd_handler().set("board4:superio", FUNC(fdc37c665ir_device::rxd2_w));
-//	serport1.dcd_handler().set("board4:superio", FUNC(fdc37c665ir_device::ndcd2_w));
-//	serport1.dsr_handler().set("board4:superio", FUNC(fdc37c665ir_device::ndsr2_w));
-//	serport1.ri_handler().set("board4:superio", FUNC(fdc37c665ir_device::nri2_w));
-//	serport1.cts_handler().set("board4:superio", FUNC(fdc37c665ir_device::ncts2_w));
+#if 0
+	rs232_port_device &serport0(RS232_PORT(config, "serport0", isa_com, "logitech_mouse"));
+	serport0.rxd_handler().set("board4:superio", FUNC(fdc37c665ir_device::rxd1_w));
+	serport0.dcd_handler().set("board4:superio", FUNC(fdc37c665ir_device::ndcd1_w));
+	serport0.dsr_handler().set("board4:superio", FUNC(fdc37c665ir_device::ndsr1_w));
+	serport0.ri_handler().set("board4:superio", FUNC(fdc37c665ir_device::nri1_w));
+	serport0.cts_handler().set("board4:superio", FUNC(fdc37c665ir_device::ncts1_w));
+
+	rs232_port_device &serport1(RS232_PORT(config, "serport1", isa_com, nullptr));
+	serport1.rxd_handler().set("board4:superio", FUNC(fdc37c665ir_device::rxd2_w));
+	serport1.dcd_handler().set("board4:superio", FUNC(fdc37c665ir_device::ndcd2_w));
+	serport1.dsr_handler().set("board4:superio", FUNC(fdc37c665ir_device::ndsr2_w));
+	serport1.ri_handler().set("board4:superio", FUNC(fdc37c665ir_device::nri2_w));
+	serport1.cts_handler().set("board4:superio", FUNC(fdc37c665ir_device::ncts2_w));
+#endif
 }
 
 ROM_START( burnstrk )
@@ -184,7 +186,7 @@ ROM_START( burnstrk )
 	DISK_IMAGE("burning_striker", 0, BAD_DUMP SHA1(3bd84bcd4dfeb480915cd7de969d53a38e5e9e45))
 ROM_END
 
-} // Anonymous namespace
+} // anonymous namespace
 
 
 GAME(2003, burnstrk, 0, burnstrk, 0, eoforce_state, empty_init, ROT0, "Eolith", "Burning Striker", MACHINE_IMPERFECT_SOUND | MACHINE_NOT_WORKING)

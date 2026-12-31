@@ -20,7 +20,8 @@ Konami PWB 452093A boards
 
  Mario Roulette
  Shuriken Boy (しゅりけんボーイ)
- Fuusen Pentai (ふうせんペン太)
+ Fuusen Penta (ふうせんペン太)
+ Imohori Penta (いもほりペン太)
 
  Main CPU:  Z80
  Sound: uPD7759C
@@ -32,6 +33,7 @@ Konami PWB 452093A boards
 
 Konami PWB 452574A boards
 
+ Kung Fu Kid (カンフーキッド)
  Dam Dam Boy (ダムダムボーイ)
  Buttobi Striker (ぶっとびストライカー)
 
@@ -104,12 +106,14 @@ public:
 
 	void shuriboy(machine_config &config);
 	void ddboy(machine_config &config);
+	void kungfukd(machine_config &config) ATTR_COLD;
 	void chusenoh(machine_config &config);
 	void tsukande(machine_config &config);
 	void fuusenpn(machine_config &config);
 	void mariorou(machine_config &config);
 	void tsupenta(machine_config &config);
 	void tsururin(machine_config &config);
+	void imohorip(machine_config &config);
 
 	void ddboy_init();
 	void chusenoh_init();
@@ -665,6 +669,35 @@ static INPUT_PORTS_START( ddboy )
 	PORT_DIPSETTING(    0x00, "18 sec" )
 INPUT_PORTS_END
 
+static INPUT_PORTS_START( kungfukd )
+	PORT_INCLUDE( ddboy )
+
+	PORT_MODIFY("DSW1")
+	PORT_DIPNAME( 0x78, 0x00, "Coin Slot 2" )        PORT_DIPLOCATION("SW1:4,5,6,7")
+	PORT_DIPSETTING(    0x78, "1 Medal" )
+	PORT_DIPSETTING(    0x70, "2 Medals" )
+	PORT_DIPSETTING(    0x68, "3 Medals" )
+	PORT_DIPSETTING(    0x60, "4 Medals" )
+	PORT_DIPSETTING(    0x58, "5 Medals" )
+	PORT_DIPSETTING(    0x50, "6 Medals" )
+	PORT_DIPSETTING(    0x48, "7 Medals" )
+	PORT_DIPSETTING(    0x40, "8 Medals" )
+	PORT_DIPSETTING(    0x38, "9 Medals" )
+	PORT_DIPSETTING(    0x30, "10 Medals" )
+	PORT_DIPSETTING(    0x28, "11 Medals" )
+	PORT_DIPSETTING(    0x20, "12 Medals" )
+	PORT_DIPSETTING(    0x18, "13 Medals" )
+	PORT_DIPSETTING(    0x10, "14 Medals" )
+	PORT_DIPSETTING(    0x08, "15 Medals" )
+	PORT_DIPSETTING(    0x00, "16 Medals" )
+	PORT_DIPNAME( 0x80, 0x80, DEF_STR( Unused ) )    PORT_DIPLOCATION("SW1:8")
+	PORT_DIPSETTING(    0x80, DEF_STR( Off ) )
+	PORT_DIPSETTING(    0x00, DEF_STR( On ) )
+
+	PORT_MODIFY("IN2")
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::line_r))
+INPUT_PORTS_END
+
 static INPUT_PORTS_START( shuriboy )
 	PORT_INCLUDE( konmedal )
 
@@ -964,6 +997,23 @@ void konmedal_state::ddboy(machine_config &config)
 	K051649(config, "k051649", 14.318181_MHz_XTAL / 4).add_route(ALL_OUTPUTS, "mono", 0.45);
 }
 
+void konmedal_state::kungfukd(machine_config &config)
+{
+	ddboy(config);
+	m_nvram->set_custom_handler(FUNC(konmedal_state::fuusenpn_nvram_init));
+
+	// TODO: derive layer priority and palette bank directly from the priority PROM (340a10.14g) for all GX-based sets
+	m_layer_colorbase[0] = 8;
+	m_layer_colorbase[1] = 0;
+	m_layer_colorbase[2] = 8;
+	m_layer_colorbase[3] = 8;
+
+	m_layer_order[0] = 0;
+	m_layer_order[1] = 1;
+	m_layer_order[2] = 3;
+	m_layer_order[3] = 2;
+}
+
 void konmedal_state::chusenoh(machine_config &config)
 {
 	ddboy(config);
@@ -1096,6 +1146,12 @@ void konmedal_state::mariorou(machine_config &config)
 	m_nvram->set_custom_handler(FUNC(konmedal_state::mario_nvram_init));
 }
 
+void konmedal_state::imohorip(machine_config &config)
+{
+	shuriboy(config);
+	m_nvram->set_custom_handler(FUNC(konmedal_state::fuusenpn_nvram_init));
+}
+
 void konmedal_state::tsupenta(machine_config &config)
 {
 	shuriboy(config);
@@ -1226,6 +1282,26 @@ ROM_START( ddboya )
 	ROM_LOAD( "342_a10.82s129.14g", 0x000300, 0x000100, CRC(1fa443f9) SHA1(84b0a36a4e49bf75bda1871bf52090ee5a75cd03) ) // P(riority?)
 ROM_END
 
+ROM_START( kungfukd )
+	ROM_REGION( 0x20000, "maincpu", 0 ) // main program
+	ROM_LOAD( "340_b02.4d", 0x000000, 0x020000, CRC(9d3d5a4a) SHA1(58b33b66ae4c559697e6792140062ac189374203) )
+
+	ROM_REGION( 0x80000, "k056832", 0 ) // tilemaps
+	ROM_LOAD32_BYTE( "340_a03.4f", 0x000002, 0x020000, CRC(32255977) SHA1(0bf0075689787003e55c8a8d0131cbe02abfd502) )
+	ROM_LOAD32_BYTE( "340_a04.4g", 0x000003, 0x020000, CRC(ca75939a) SHA1(fc4d1157203a1ffca822ad0b624c31cf51316e14) )
+	ROM_LOAD32_BYTE( "340_a05.4h", 0x000000, 0x020000, CRC(7762dd88) SHA1(e266503dc691c18a66a0df380aad1d5f3ce410d9) )
+	ROM_LOAD32_BYTE( "340_a06.4j", 0x000001, 0x020000, CRC(6f7a65ef) SHA1(0e91af0f15d95d8851ad04c0760090622fc544c4) )
+
+	ROM_REGION( 0x400, "proms", 0 )
+	ROM_LOAD( "340a07.13f", 0x000000, 0x000100, CRC(564aa494) SHA1(2502ad58770d754f3133e990cfa8d0b1d6de8879) ) // R
+	ROM_LOAD( "340a08.14f", 0x000100, 0x000100, CRC(0e6ad038) SHA1(b04789f2d51edb80b86df5acb85f8149c5c84ab4) ) // G
+	ROM_LOAD( "340a09.15f", 0x000200, 0x000100, CRC(4177117c) SHA1(85ac73368bb1f47823c53ee256f5c2d8e42a3ca5) ) // B
+	ROM_LOAD( "340a10.14g", 0x000300, 0x000100, CRC(8f13a215) SHA1(2f0e62f194f73c877f07a69ed2dd136fcd44cf9e) ) // Priority
+
+	ROM_REGION( 0x40000, "oki", 0 )
+	ROM_LOAD( "340_a01.8b", 0x000000, 0x040000, CRC(63355e23) SHA1(5738f90fc5eb71a490bb57cb0ebf4133981c5078) )
+ROM_END
+
 ROM_START( buttobi )
 	ROM_REGION( 0x20000, "maincpu", 0 ) /* main program */
 
@@ -1346,6 +1422,26 @@ ROM_START( mariorou )
 	ROM_LOAD( "111_a10.3e.82s129", 0x000300, 0x000100, CRC(07ffc2ed) SHA1(37955d1788a86b90439233bb098c59b191056f68) )
 ROM_END
 
+ROM_START( imohorip )
+	ROM_REGION( 0x10000, "maincpu", 0 ) /* main program */
+	ROM_LOAD( "gs235_a01.13g", 0x000000, 0x010000, CRC(228366d9) SHA1(d601c23aaf039133c787cab94cc548c7d6ce8c11) )
+
+	ROM_REGION(0x40000, "k052109", 0) /* tilemaps */
+	ROM_LOAD32_BYTE( "gs235_a03.2h", 0x000000, 0x010000, CRC(72bcfad5) SHA1(4b306cd339d9863fdc013293d9959d7346d7c783) )
+	ROM_LOAD32_BYTE( "gs235_a04.4h", 0x000001, 0x010000, CRC(52c24a4e) SHA1(e06caa69c907b99a28059bf4a41cd415edd41b31) )
+	ROM_LOAD32_BYTE( "gs235_a05.5h", 0x000002, 0x010000, CRC(d74611b1) SHA1(d03df5a248e2c5c1fbcdeab2fc613b814056d596) )
+	ROM_LOAD32_BYTE( "gs235_a06.7h", 0x000003, 0x010000, CRC(03ef0e50) SHA1(5362a3b5931874e27896e918aad723ec967c5b23) )
+
+	ROM_REGION(0x200000, "upd", 0)
+	ROM_LOAD( "gs235_a02.13c", 0x000000, 0x020000, CRC(27d54905) SHA1(57e08df1fa41990710e0059db10d40ef2bb48f13) )
+
+	ROM_REGION(0x1000, "proms", ROMREGION_ERASE00) // am27s21apc
+	ROM_LOAD( "gs235_a07.2d", 0x000000, 0x000800, CRC(8923a4db) SHA1(42a15141748d091928fbe916efac4b42ba6aee15) )
+	ROM_LOAD( "gs235_a08.3d", 0x000100, 0x000800, CRC(8b325cd9) SHA1(d9818014c051a353342d58e99648b65d4c07703f) )
+	ROM_LOAD( "gs235_a09.4d", 0x000200, 0x000800, CRC(5c6183b4) SHA1(f1b13e6ae5b000703bec0d152d0c7507e15e5e02) )
+	ROM_LOAD( "gs235_a10.3e", 0x000300, 0x000800, CRC(3884fd89) SHA1(65caa153adc126ab4aea7b28460ac3ada0b6db65) )
+ROM_END
+
 ROM_START( tsupenta )
 	ROM_REGION( 0x10000, "maincpu", 0 ) /* main program */
 	ROM_LOAD( "gs_002_f01.13g", 0x000000, 0x010000, CRC(a183a08a) SHA1(9b2af3402b2f07c2cb7e87af64cc9a62589e2358) )
@@ -1394,10 +1490,12 @@ GAME( 1990, tsururin, 0,     tsururin, tsururin, konmedal_state, mario_init,    
 GAME( 1991, slimekun, 0,     tsupenta, slimekun, konmedal_state, mario_init,    ROT0, "Konami", "Slime Kun", MACHINE_SUPPORTS_SAVE )
 GAME( 1991, mariorou, 0,     mariorou, mario,    konmedal_state, mario_init,    ROT0, "Konami", "Mario Roulette", MACHINE_SUPPORTS_SAVE )
 GAME( 1991, tsupenta, 0,     tsupenta, tsupenta, konmedal_state, mario_init,    ROT0, "Konami", "Tsurikko Penta", MACHINE_SUPPORTS_SAVE )
+GAME( 1992, imohorip, 0,     imohorip, mario,   konmedal_state, mario_init,    ROT0, "Konami", "Imohori Penta", MACHINE_SUPPORTS_SAVE )
 GAME( 1993, shuriboy, 0,     shuriboy, shuriboy, konmedal_state, shuri_init,    ROT0, "Konami", "Shuriken Boy", MACHINE_SUPPORTS_SAVE )
-GAME( 1993, fuusenpn, 0,     fuusenpn, fuusenpn, konmedal_state, fuusen_init,   ROT0, "Konami", "Fuusen Pentai", MACHINE_SUPPORTS_SAVE )
+GAME( 1993, fuusenpn, 0,     fuusenpn, fuusenpn, konmedal_state, fuusen_init,   ROT0, "Konami", "Fuusen Penta", MACHINE_SUPPORTS_SAVE )
 
 // Konami PWB 452574A boards (GX tilemaps)
+GAME( 1993, kungfukd, 0,     kungfukd, kungfukd, konmedal_state, empty_init,    ROT0, "Konami", "Kung Fu Kid", MACHINE_SUPPORTS_SAVE )
 GAME( 1994, buttobi,  0,     ddboy,    ddboy,    konmedal_state, buttobi_init,  ROT0, "Konami", "Buttobi Striker", MACHINE_IMPERFECT_GRAPHICS | MACHINE_SUPPORTS_SAVE )
 GAME( 1994, ddboy,    0,     ddboy,    ddboy,    konmedal_state, ddboy_init,    ROT0, "Konami", "Dam Dam Boy (on dedicated PCB)", MACHINE_IMPERFECT_GRAPHICS | MACHINE_SUPPORTS_SAVE )
 
