@@ -582,9 +582,6 @@ void sat_console_state::saturn_mem(address_map &map)
 	map(0x05fe0000, 0x05fe00cf).m(m_scu, FUNC(saturn_scu_device::regs_map));
 
 	map(0x06000000, 0x060fffff).ram().mirror(0x21f00000).share("workram_h");
-	map(0x40000000, 0x46ffffff).nopw(); // associative purge page
-	map(0x60000000, 0x600003ff).nopw(); // cache address array
-	map(0xc0000000, 0xc0000fff).ram(); // cache data array, Dragon Ball Z sprites relies on this
 }
 
 // NOTE: waitstate weights should be +2/+1, going +2 for both r/w kills BIOS startup sound already.
@@ -811,12 +808,14 @@ void sat_console_state::saturn(machine_config &config)
 	/* basic machine hardware */
 	SH7604(config, m_maincpu, MASTER_CLOCK_352 / 2); // 28.6364 MHz
 	m_maincpu->set_addrmap(AS_PROGRAM, &sat_console_state::saturn_mem);
+	m_maincpu->set_cache_emulation(true);
 	m_maincpu->set_is_slave(0);
 	m_maincpu->set_irq_acknowledge_callback(m_scu, FUNC(saturn_scu_device::irq_ack_cb));
 	TIMER(config, "scantimer").configure_scanline(FUNC(sat_console_state::saturn_scanline), "screen", 0, 1);
 
 	SH7604(config, m_slave, MASTER_CLOCK_352 / 2); // 28.6364 MHz
 	m_slave->set_addrmap(AS_PROGRAM, &sat_console_state::saturn_mem);
+	m_slave->set_cache_emulation(true);
 	m_slave->set_is_slave(1);
 	m_slave->set_irq_acknowledge_callback(m_dcc, FUNC(saturn_dcc_device::irq_ack_cb));
 

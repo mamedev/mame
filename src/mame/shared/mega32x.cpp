@@ -1429,8 +1429,6 @@ void sega_32x_device::sh2_common_map(address_map &map)
 
 	map(0x02000000, 0x023fffff).rom().region(":gamecart_sh2", 0);
 	map(0x22000000, 0x223fffff).rom().region(":gamecart_sh2", 0); // cart mirror (fifa96)
-
-	map(0xc0000000, 0xc0000fff).ram();
 }
 
 void sega_32x_device::sh2_main_map(address_map &map)
@@ -1656,19 +1654,21 @@ const rom_entry *sega_32x_device::device_rom_region() const
 // and some stages simply freeze the game, the is not good for performance however.
 //
 // some games appear to dislike 'perfect' levels of interleave, probably due to
-// non-emulated cache, ram waitstates and other issues?
+// unemulated cache timing, RAM wait states and other issues?
 
 void sega_32x_device::device_add_mconfig(machine_config &config)
 {
 	// HD6417095
 	SH7604(config, m_master_cpu, DERIVED_CLOCK(1, 1));
 	m_master_cpu->set_addrmap(AS_PROGRAM, &sega_32x_device::sh2_main_map);
+	m_master_cpu->set_cache_emulation(true);
 	m_master_cpu->set_is_slave(0);
 	m_master_cpu->set_dma_fifo_data_available_callback(FUNC(sega_32x_device::_32x_fifo_available_callback));
 
 	// HD6417095
 	SH7604(config, m_slave_cpu, DERIVED_CLOCK(1, 1));
 	m_slave_cpu->set_addrmap(AS_PROGRAM, &sega_32x_device::sh2_slave_map);
+	m_slave_cpu->set_cache_emulation(true);
 	m_slave_cpu->set_is_slave(1);
 	m_slave_cpu->set_dma_fifo_data_available_callback(FUNC(sega_32x_device::_32x_fifo_available_callback));
 
@@ -1679,7 +1679,7 @@ void sega_32x_device::device_add_mconfig(machine_config &config)
 	// twcmd: expects /64 after FIFO rewrite
 
 	// some games appear to dislike 'perfect' levels of interleave, probably due to
-	// non-emulated cache, ram waitstates and other issues?
+	// unemulated cache timing, RAM wait states and other issues?
 	const unsigned quantum_hz = this->clock() / 128;
 	config.set_maximum_quantum(attotime::from_hz(quantum_hz));
 //  config.set_maximum_quantum(attotime::from_hz(1800000));
