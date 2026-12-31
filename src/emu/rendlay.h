@@ -531,6 +531,7 @@ public:
 	bool hide_inactive_pointers() const { return m_ptr_time_out; }
 
 	// setters
+	void qualify_name(std::string_view source);
 	void set_show_pointers(bool value) noexcept;
 	void set_hide_inactive_pointers(bool value) noexcept ATTR_COLD;
 

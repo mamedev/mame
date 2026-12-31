@@ -599,6 +599,10 @@ private:
 	void load_layout_files(const internal_layout *layoutfile, bool singlefile);
 	void load_layout_files(util::xml::data_node const &rootnode, bool singlefile);
 	void load_additional_layout_files(const char *basename, bool have_artwork);
+	void load_remaining_artwork(const char *basename, std::vector<std::string> &searched);
+	std::vector<std::string> generic_artwork_names() const;
+	bool load_alternate_artwork(const char *name, std::vector<std::string> &searched);
+	bool load_external_artwork(const char *name, std::vector<std::string> &searched);
 	bool load_layout_file(const char *dirname, const char *filename);
 	bool load_layout_file(const char *dirname, const internal_layout &layout_data, device_t *device = nullptr);
 	bool load_layout_file(device_t &device, util::xml::data_node const &rootnode, const char *searchpath, const char *dirname);
