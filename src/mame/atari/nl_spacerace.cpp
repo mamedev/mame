@@ -764,16 +764,13 @@ NET_C(LATCH_CLR_AND.Q, GAME_LATCH.1)
 	NET_C(F9.8, E8.1)
 	NET_C(C8.6, D8.1)
 	NET_C(E8.12, D8.2)
-	NET_C(V256_n, D9.2)
-	//NET_C(C9.3, D9.5)
+	
+    NET_C(V256_n, D9.2)
+	RES(D9_CTRL_R, RES_K(10.0))
+	NET_C(C9.6, D9_CTRL_R.1)
+	NET_C(D9_CTRL_R.2, D9.5)
 	NET_C(D9.3, E9.1)
-
-	// Buffer invertente analogico (come sulla PCB originale): 
-// all'inizio partita C9.6=0V -> D9.5=3.5V (barra piena); a fine partita C9.6=3.33V -> D9.5=0.2V (barra vuota)
-AFUNC(FUEL_BUF, 1, "0.15 + A0")
-NET_C(C9.6, FUEL_BUF.A0)
-NET_C(FUEL_BUF.Q, D9.5)
-
+	
 	NET_C(GND, L4.4)
 	NET_C(H256_n, L4.5)
 	NET_C(VBLANK_n, L4.3)
@@ -929,5 +926,9 @@ NET_C(FUEL_BUF.Q, D9.5)
 	NET_C(GND, Q3SW.GND, Q6SW.GND, Q9SW.GND, K2.7)
 	// floating pins in DICE
 	NET_C(GND, B9.3, B9.11, D5.3, D8.9, D8.10, E4.8, E4.9, E9.9, E9.11, E9.13, F2.1, F2.2, F2.4, F2.5, F2.9, F2.10, H1.3, H1.4, H1.5, J6.9, J6.10, J6.11, L6.1, L6.2)
+
+	//LOG(log_c9_6, C9.6)
+	//LOG(log_c9_3, C9.3)
+	//LOG(log_c9_4, C9.4)
 
 }
