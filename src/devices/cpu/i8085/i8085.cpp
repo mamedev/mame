@@ -14,6 +14,9 @@
  *   - most of those is_8085 can probably be done better, like function overrides
  *   - READY is incomplete: it can only add wait states to the I/O cycle of IN and
  *     OUT, not to memory accesses (opcode and operand fetches included)
+ *   - ideally, it should give back the cycles (icount) after a canceled I/O access;
+ *     this is not implemented, since MAME only emulates this CPU's timing at
+ *     opcode granularity
  *
  * ---------------------------------------------------------------------------
  *
