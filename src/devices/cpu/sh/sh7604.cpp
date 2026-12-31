@@ -267,7 +267,6 @@ void sh7604_device::sh7604_map(address_map &map)
 {
 	map(0x40000000, 0xbfffffff).r(FUNC(sh7604_device::sh2_internal_a5));
 
-	// Some systems (e.g. CPS-3) need their own handlers for the data array.
 	if (m_cache_emulation)
 	{
 		// Each CPU has its own data array, including the two RAM ways in TW mode.
@@ -458,7 +457,8 @@ void sh7604_device::cache_purge_w(offs_t offset, u32 data)
 
 // This models the contents and replacement state of the unified cache.
 // TODO: Model miss penalties, bus arbitration and instruction prefetch.
-// The fill path assumes a shared program and opcode space.
+// Fills use the data bus. In ranges with separate opcode decoding, fetches
+// still update tags and LRU before reading the instruction from AS_OPCODES.
 // Only CPU accesses participate. DMA and debugger accesses use the bus
 // directly. Keep the logical address until after checking the cache-through bit.
 u32 *sh7604_device::cache_lookup(offs_t address, cache_access_type type)
@@ -507,6 +507,8 @@ u32 *sh7604_device::cache_lookup(offs_t address, cache_access_type type)
 
 	if (type != cache_access_type::PEEK)
 		lru = (lru & ~PAIR_MASK[way]) | (PAIR_MASK[way] ^ OLDEST[way]);
+	if ((type == cache_access_type::FETCH || type == cache_access_type::PEEK) && address >= m_opcode_start && address <= m_opcode_end)
+		return nullptr;
 	return &m_cache_data[way * 256 + BIT(address, 2, 8)];
 }
 

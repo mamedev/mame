@@ -35,6 +35,9 @@ public:
 
 	void sh2_notify_dma_data_available();
 
+	// Address range where the opcode view differs from the cached bus data.
+	void set_opcode_range(offs_t start, offs_t end) { m_opcode_start = start; m_opcode_end = end; }
+
 protected:
 	sh7604_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, int cpu_type, address_map_constructor internal_map, int addrlines);
 
@@ -281,6 +284,8 @@ private:
 
 	int m_is_slave;
 	bool m_cache_emulation = false;
+	offs_t m_opcode_start = 0xffffffff;
+	offs_t m_opcode_end = 0;
 	optional_shared_ptr<u32> m_cache_data;
 	u32 m_cache_tag[64][4]{}; // bits 28:10 = tag, bit 2 = valid
 	u8 m_cache_lru[64]{};

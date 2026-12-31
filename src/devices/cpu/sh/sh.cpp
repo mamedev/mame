@@ -2252,7 +2252,7 @@ void sh_common_execution::code_compile_block(uint8_t mode, offs_t pc)
 				}
 
 				/* validate this code block if we're not pointing into ROM */
-				if ((!models_cache() || seqhead->pc >= 0x20000000) && m_program->get_write_ptr(seqhead->physpc) != nullptr)
+				if (!needs_cache_check(seqhead->pc) && m_program->get_write_ptr(seqhead->physpc) != nullptr)
 					generate_checksum_block(block, compiler, seqhead, seqlast);
 
 				/* label this instruction, if it may be jumped to locally */
@@ -2536,7 +2536,7 @@ void sh_common_execution::generate_sequence_instruction(drcuml_block &block, com
 	}
 	else if (!desc->virtual_noop())
 	{
-		if (models_cache() && desc->pc < 0x20000000 && !desc->in_delay_slot())
+		if (needs_cache_check(desc->pc) && !desc->in_delay_slot())
 			generate_cache_check(block, compiler, desc);
 
 		// otherwise, unless this is a virtual no-op, it's a regular instruction

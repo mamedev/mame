@@ -457,6 +457,8 @@ public:
 	uint32_t m_am;
 	bool m_isdrc;
 	virtual bool models_cache() const { return false; }
+	// The data array may also have an opcode handler with no direct read pointer (CPS-3).
+	bool needs_cache_check(offs_t pc) const { return models_cache() && (pc < 0x20000000 || (pc & 0xfffff000) == 0xc0000000); }
 	virtual u16 peek_opcode(offs_t pc) { return m_pr16(pc & m_am); }
 
 	void sh2drc_set_options(uint32_t options);
