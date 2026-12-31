@@ -2415,10 +2415,12 @@ void generalplus_gpl162xx_base_device::nand_peripheral_map(address_map &map)
 	map(0x007852, 0x007852).w(FUNC(generalplus_gpl16250va_device::nand_addr_low_w)); // NAND Low Address Reg
 	map(0x007853, 0x007853).w(FUNC(generalplus_gpl16250va_device::nand_addr_high_w)); // NAND High Address Reg
 	map(0x007854, 0x007854).rw(FUNC(generalplus_gpl16250va_device::nand_data_r), FUNC(generalplus_gpl16250va_device::nand_data_w)); // NAND Data Reg
-	map(0x007855, 0x007855).w(FUNC(generalplus_gpl16250va_device::nand_dma_ctrl_w)); // NAND DMA / INT Control
+	map(0x007855, 0x007855).rw(FUNC(generalplus_gpl16250va_device::nand_dma_ctrl_r), FUNC(generalplus_gpl16250va_device::nand_dma_ctrl_w)); // NAND DMA / INT Control
 	map(0x007856, 0x007856).w(FUNC(generalplus_gpl16250va_device::nand_bch_ctrl_w)); // usually 0x0021?
 
 	map(0x007857, 0x007857).w(FUNC(generalplus_gpl16250va_device::nand_ecc_ctrl_w));
+	map(0x00784e, 0x00784e).r(FUNC(generalplus_gpl16250va_device::nand_ecc_err1_hb_r));
+	map(0x00784f, 0x00784f).r(FUNC(generalplus_gpl16250va_device::nand_ecc_err0_hb_r));
 
 	// 7858 - 785f can have a different meaning if nand_bch_ctrl bit 0 is set!
 
@@ -2658,8 +2660,9 @@ void generalplus_gpl162xx_base_device::device_reset()
 
 	m_nand_addr_low = 0x0000;
 	m_nand_addr_high = 0x0000;
-	m_nand_dma_ctrl = 0x0000;
-	m_nand_ctrl = 0x0000;
+	m_nand_dma_ctrl = 0x1600;
+	m_nand_ctrl = 0x00ff;
+	for (auto &e : m_nand_ecc_err) e = 0x07ff;
 	m_nand_ecc_cpckr_lb = 0x0000;
 	m_nand_ecc_lpr_ckh_lb = 0x0000;
 	m_nand_ecc_lpr_ckl_lb = 0x0000;
@@ -2805,12 +2808,15 @@ void generalplus_gpl16250va_device::device_add_mconfig(machine_config &config)
 u16 generalplus_gpl162xx_base_device::nand_data_r()
 {
 	// straight trampoline for now, but this is talking to the NAND controller, which in turn talks to the NAND
-	return m_nand_data_in();
+	const u16 data = m_nand_data_in();
+	m_nand_dma_ctrl |= 0x8000; // REQF: command/address/data cycle done and NAND ready
+	return data;
 }
 
 void generalplus_gpl162xx_base_device::nand_data_w(u16 data)
 {
 	m_nand_data_out(data & 0xff);
+	m_nand_dma_ctrl |= 0x8000;
 }
 
 // 7998
@@ -2818,32 +2824,32 @@ void generalplus_gpl162xx_base_device::nand_data_w(u16 data)
 void generalplus_gpl162xx_base_device::nand_command_w(u16 data)
 {
 	// documentation indicate this is a 16-bit port, but NAND commands are 8-bit?
-	logerror("%s:generalplus_gpl162xx_base_device::nand_command_w %04x\n", machine().describe_context(), data);
+	LOGMASKED(LOG_GPL162XX, "%s:generalplus_gpl162xx_base_device::nand_command_w %04x\n", machine().describe_context(), data);
 	m_nand_command_out(data & 0xff);
+	m_nand_dma_ctrl |= 0x8000; // REQF
 }
 
 void generalplus_gpl162xx_base_device::nand_addr_low_w(u16 data)
 {
-	logerror("%s:generalplus_gpl162xx_base_device::nand_addr_low_w %04x\n", machine().describe_context(), data);
+	LOGMASKED(LOG_GPL162XX, "%s:generalplus_gpl162xx_base_device::nand_addr_low_w %04x\n", machine().describe_context(), data);
 	m_nand_addr_low = data;
 }
 
 void generalplus_gpl162xx_base_device::nand_addr_high_w(u16 data)
 {
-	logerror("%s:generalplus_gpl162xx_base_device::nand_addr_high_w %04x\n", machine().describe_context(), data);
+	LOGMASKED(LOG_GPL162XX, "%s:generalplus_gpl162xx_base_device::nand_addr_high_w %04x\n", machine().describe_context(), data);
 	m_nand_addr_high = data;
 
-	// documentation indicates that the NAND Interface won't write the address to the NAND, even if only 2 bytes are needed
-	// unless this address is written, so presumably all 4 address bytes get sent after the write here
-
-	// m_nand_dma_ctrl is 8600 when this is written, which would indicate the 4th byte isn't used
-	// but it's needed? (eg. jak_gtg going to title screen) so maybe doesn't realte to these bytes
-
-	// the timing of these writes on hardware is unclear
+	// P_NF_INT_Ctrl ADR2EN/ADR3EN/ADR4EN (bits 9/10/11) select how many address cycles are sent.
+	// Cycle 1 is always sent, cycles 2..4 follow the enables (the 2048+64 part uses all four).
 	m_nand_address_out(m_nand_addr_low & 0xff);
-	m_nand_address_out(m_nand_addr_low >> 8);
-	m_nand_address_out(m_nand_addr_high & 0xff);
-	m_nand_address_out(m_nand_addr_high >> 8);
+	if (m_nand_dma_ctrl & 0x0200)
+		m_nand_address_out(m_nand_addr_low >> 8);
+	if (m_nand_dma_ctrl & 0x0400)
+		m_nand_address_out(m_nand_addr_high & 0xff);
+	if (m_nand_dma_ctrl & 0x0800)
+		m_nand_address_out(m_nand_addr_high >> 8);
+	m_nand_dma_ctrl |= 0x8000; // REQF
 }
 
 // 0x7855 - P_NF_INT_Ctrl ( DMA/INT Control Register )
@@ -2868,10 +2874,17 @@ void generalplus_gpl162xx_base_device::nand_addr_high_w(u16 data)
 //  1
 //  0
 
+u16 generalplus_gpl162xx_base_device::nand_dma_ctrl_r()
+{
+	LOGMASKED(LOG_GPL162XX, "%s:generalplus_gpl162xx_base_device::nand_dma_ctrl_r\n", machine().describe_context());
+	return m_nand_dma_ctrl;
+}
+
 void generalplus_gpl162xx_base_device::nand_dma_ctrl_w(u16 data)
 {
-	logerror("%s:generalplus_gpl162xx_base_device::nand_dma_ctrl_w(?) %04x\n", machine().describe_context(), data);
-	m_nand_dma_ctrl = data;
+	LOGMASKED(LOG_GPL162XX, "%s:generalplus_gpl162xx_base_device::nand_dma_ctrl_w %04x\n", machine().describe_context(), data);
+	// bit 15 REQF is write-1-to-clear; bits 14..9 are control; bit 12 keeps its reset value
+	m_nand_dma_ctrl = u16((m_nand_dma_ctrl & 0x8000 & ~(data & 0x8000)) | (data & 0x6e00) | (m_nand_dma_ctrl & 0x1000));
 }
 
 // 0x7850 - P_NF_Ctrl ( NAND Flash Control Register )
@@ -2898,16 +2911,14 @@ void generalplus_gpl162xx_base_device::nand_dma_ctrl_w(u16 data)
 
 u16 generalplus_gpl162xx_base_device::nand_7850_status_r()
 {
-	// TODO, talks to the NAND controller, which talks to the NAND
-	// so the status byte here should reflect that
-	// 0x8000 = ready
-	return m_nand_ctrl | 0x8000;
+	// 0x8000 = NAND ready
+	return (m_nand_ctrl & 0x7fff) | 0x8000;
 }
 
 void generalplus_gpl162xx_base_device::nand_7850_w(u16 data)
 {
-	logerror("%s:generalplus_gpl162xx_base_device::nand_7850_w %04x\n", machine().describe_context(), data);
-	m_nand_ctrl = data;
+	LOGMASKED(LOG_GPL162XX, "%s:generalplus_gpl162xx_base_device::nand_7850_w %04x\n", machine().describe_context(), data);
+	m_nand_ctrl = data & 0x7fff;
 }
 
 // 0x7856 - P_BCH_Control ( BCH Control Register )
@@ -2940,8 +2951,10 @@ void generalplus_gpl162xx_base_device::nand_bch_ctrl_w(u16 data)
 
 void generalplus_gpl162xx_base_device::nand_ecc_ctrl_w(u16 data)
 {
-	logerror("%s:generalplus_gpl162xx_base_device::nand_ecc_ctrl_w %04x\n", machine().describe_context(), data);
+	LOGMASKED(LOG_GPL162XX, "%s:generalplus_gpl162xx_base_device::nand_ecc_ctrl_w %04x\n", machine().describe_context(), data);
 	m_nand_ecc_ctrl = data;
+	if (data & 0x0003) // ERST / CKP: no bit errors are generated by the model
+		for (auto &e : m_nand_ecc_err) e = 0x07ff;
 }
 
 void generalplus_gpl162xx_base_device::nand_ecc_lpr_ckl_lb_w(u16 data)
@@ -2965,13 +2978,23 @@ void generalplus_gpl162xx_base_device::nand_ecc_cpckr_lb_w(u16 data)
 // [:maincpu] ':maincpu' (00146D)  jak_tsm
 u16 generalplus_gpl162xx_base_device::nand_ecc_err0_lb_r()
 {
-	return 0x0000;
+	return m_nand_ecc_err[0];
 }
 
 //[:maincpu] ':maincpu' (001490)  jak_tsm
 u16 generalplus_gpl162xx_base_device::nand_ecc_err1_lb_r()
 {
-	return 0x0000;
+	return m_nand_ecc_err[1];
+}
+
+u16 generalplus_gpl162xx_base_device::nand_ecc_err0_hb_r()
+{
+	return m_nand_ecc_err[2];
+}
+
+u16 generalplus_gpl162xx_base_device::nand_ecc_err1_hb_r()
+{
+	return m_nand_ecc_err[3];
 }
 
 u16 generalplus_gpl162xx_base_device::spi_rxstatus_r()
