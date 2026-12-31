@@ -1595,9 +1595,9 @@ void szjl_state::init_szjl()
 } // anonymous namespace
 
 
-GAME( 2003,  luckyvl,      0,        luckyvl,  luckyvl,  luckyvl_state,  init_luckyvl,      ROT0, "Shyh-Yuan Electronics", "Lucky V Line (V202)",             MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
-GAME( 1999?, zhonggmj,     0,        zhonggmj, zhonggmj, zhonggmj_state, init_zhonggmj,     ROT0, "I.A.M.",                "Zhongguo Majiang (CMJ-32CN)",     MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
-GAME( 1999?, zhonggmj25cn, zhonggmj, zhonggmj, zhonggmj, zhonggmj_state, init_zhonggmj25cn, ROT0, "I.A.M.",                "Zhongguo Majiang (CMJ-25CN)",     MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
-GAME( 199?,  zhsihai,      0,        mahjong,  zhsihai,  zhonggmj_state, init_zhsihai,      ROT0, "I.A.M.",                "Zongheng Sihai (GSE-596, V2.02)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
-GAME( 199?,  mgjinpai,     0,        mgjinpai, mgjinpai, zhonggmj_state, init_mgjinpai,     ROT0, "I.T.F.",                "Manguan Jinpai (MG-26-TW)",       MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
-GAME( 2000?, szjl,         0,        szjl,     szjl,     szjl_state,     init_szjl,         ROT0, "I.A.M.",                "Shenzhou Jielong (GLPK-15CN)",    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
+GAME( 2003,  luckyvl,      0,        luckyvl,  luckyvl,  luckyvl_state,  init_luckyvl,      ROT0, "Shyh-Yuan Electronics",     "Lucky V Line (V202)",                            MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
+GAME( 1999?, zhonggmj,     0,        zhonggmj, zhonggmj, zhonggmj_state, init_zhonggmj,     ROT0, "I.A.M.",                    "Zhongguo Majiang (CMJ-32CN)",                    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
+GAME( 1999?, zhonggmj25cn, zhonggmj, zhonggmj, zhonggmj, zhonggmj_state, init_zhonggmj25cn, ROT0, "I.A.M.",                    "Zhongguo Majiang (CMJ-25CN)",                    MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
+GAME( 199?,  zhsihai,      0,        mahjong,  zhsihai,  zhonggmj_state, init_zhsihai,      ROT0, "I.A.M. / Gauss Enterprise", "Zongheng Sihai (GSE-596, V2.02)",                MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
+GAME( 199?,  mgjinpai,     0,        mgjinpai, mgjinpai, zhonggmj_state, init_mgjinpai,     ROT0, "I.T.F.",                    "Manguan Jinpai (MG-26-TW)",                      MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
+GAME( 2000?, szjl,         0,        szjl,     szjl,     szjl_state,     init_szjl,         ROT0, "I.A.M.",                    "Shenzhou Jielong (GLPK-15CN)",                   MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING | MACHINE_SUPPORTS_SAVE )
