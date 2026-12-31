@@ -59,7 +59,6 @@ public:
 
 	void vgame(machine_config &config) ATTR_COLD;
 
-	void init_program() ATTR_COLD;
 	void init_cjlddz() ATTR_COLD;
 
 protected:
@@ -93,6 +92,7 @@ public:
 
 	void init_cmx() ATTR_COLD;
 	void init_mjxy2() ATTR_COLD;
+	void init_hbwang() ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -111,6 +111,8 @@ private:
 	required_ioport m_pa;
 
 	u32 m_gfx_unit_words = 1;
+
+	void descramble_gfx_32bit(u16 lo_xor, u16 hi_xor) ATTR_COLD;
 
 	void native_common(machine_config &config) ATTR_COLD;
 	void poker_map(address_map &map) ATTR_COLD;
@@ -332,19 +334,40 @@ void vgame_native_state::oki_map(address_map &map)
 }
 
 
+// Switch positions come from the I/O test screens, which agree in all sets with dumped internal ROM. No pin found for SW2:8.
+static INPUT_PORTS_START( dsw )
+	PORT_START("PA")
+	PORT_DIPUNKNOWN_DIPLOC( 0x00040000, 0x00040000, "SW1:1" )
+	PORT_DIPNAME( 0x00020000, 0x00000000, "Cabinet Link" ) PORT_DIPLOCATION("SW1:2") // the only switch set to on in the hbwang PCB photo
+	PORT_DIPSETTING(          0x00000000, "Standalone" )
+	PORT_DIPSETTING(          0x00020000, "Linked" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00010000, 0x00010000, "SW1:3" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00008000, 0x00008000, "SW1:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00004000, 0x00004000, "SW1:5" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00002000, 0x00002000, "SW1:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00001000, 0x00001000, "SW1:7" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00000800, 0x00000800, "SW1:8" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00000400, 0x00000400, "SW2:1" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00000200, 0x00000200, "SW2:2" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00000100, 0x00000100, "SW2:3" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00000080, 0x00000080, "SW2:4" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00000010, 0x00000010, "SW2:5" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00000008, 0x00000008, "SW2:6" )
+	PORT_DIPUNKNOWN_DIPLOC( 0x00000004, 0x00000004, "SW2:7" )
+	PORT_BIT( 0x7ff80063, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x80000000, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::line_r))
+INPUT_PORTS_END
+
 static INPUT_PORTS_START( cmx )
+	PORT_INCLUDE(dsw)
+
 	// Default switch settings select key table 1 at 0x200000b0.
 	// Pin assignments come from the five descriptors at 0x20000000.
-	PORT_START("PA")
+	PORT_MODIFY("PA")
 	PORT_BIT( 0x00000001, IP_ACTIVE_LOW, IPT_GAMBLE_HIGH )
 	PORT_BIT( 0x00000002, IP_ACTIVE_LOW, IPT_GAMBLE_LOW )
 	PORT_BIT( 0x10000000, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )
 	PORT_BIT( 0x20000000, IP_ACTIVE_LOW, IPT_GAMBLE_BET )
-	PORT_BIT( 0x80000000, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::line_r))
-	PORT_CONFNAME( 0x00020000, 0x00000000, "Cabinet Link" ) // physical implementation not identified
-	PORT_CONFSETTING(        0x00000000, "Standalone" )
-	PORT_CONFSETTING(        0x00020000, "Linked" )
-	PORT_BIT( 0x4ffdfffc, IP_ACTIVE_LOW, IPT_UNKNOWN )
 
 	PORT_START("PB")
 	PORT_BIT( 0x00040000, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
@@ -366,19 +389,90 @@ static INPUT_PORTS_START( cmx )
 	PORT_BIT( 0xffff, IP_ACTIVE_LOW, IPT_UNKNOWN )
 INPUT_PORTS_END
 
+static INPUT_PORTS_START( cjdn )
+	PORT_INCLUDE(cmx)
+
+	// Default operator settings select the POKER panel; functions verified in the I/O test.
+	PORT_MODIFY("PA")
+	PORT_BIT( 0x00000001, IP_ACTIVE_LOW, IPT_GAMBLE_HIGH ) PORT_NAME("Red")
+	PORT_BIT( 0x00000002, IP_ACTIVE_LOW, IPT_GAMBLE_LOW ) PORT_NAME("Black")
+
+	PORT_MODIFY("PB")
+	PORT_BIT( 0x00200000, IP_ACTIVE_LOW, IPT_POKER_HOLD5 ) PORT_NAME("Hold 5 / Give Up")
+	PORT_BIT( 0x00400000, IP_ACTIVE_LOW, IPT_POKER_HOLD4 ) PORT_NAME("Hold 4 / Help")
+	PORT_BIT( 0x02000000, IP_ACTIVE_LOW, IPT_POKER_HOLD1 )
+	PORT_BIT( 0x10000000, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x80000000, IP_ACTIVE_LOW, IPT_START1 )
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( cjsjh )
+	PORT_INCLUDE(dsw)
+
+	// Default operator settings select the JAMMA panel; functions verified in the I/O test.
+	PORT_MODIFY("PA")
+	PORT_BIT( 0x00000001, IP_ACTIVE_LOW, IPT_BUTTON2 ) PORT_NAME("Look / Small / Half Double Up")
+	PORT_BIT( 0x00000002, IP_ACTIVE_LOW, IPT_GAMBLE_BET ) PORT_NAME("Bet / Compare / Double Up")
+	PORT_BIT( 0x10000000, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )
+
+	PORT_START("PB")
+	PORT_BIT( 0x00100000, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )
+	PORT_BIT( 0x00200000, IP_ACTIVE_LOW, IPT_BUTTON3 ) PORT_NAME("Give Up / Big / Double Double Up")
+	PORT_BIT( 0x00400000, IP_ACTIVE_LOW, IPT_JOYSTICK_RIGHT ) PORT_4WAY PORT_NAME("Right / Raise 0.2")
+	PORT_BIT( 0x00800000, IP_ACTIVE_LOW, IPT_JOYSTICK_LEFT ) PORT_4WAY PORT_NAME("Left / Raise 0.1")
+	PORT_BIT( 0x01000000, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN ) PORT_4WAY PORT_NAME("Down / Call")
+	PORT_BIT( 0x02000000, IP_ACTIVE_LOW, IPT_JOYSTICK_UP ) PORT_4WAY PORT_NAME("Up / Raise 0.5")
+	PORT_BIT( 0x04000000, IP_ACTIVE_LOW, IPT_COIN1 )
+	PORT_BIT( 0x08000000, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
+	PORT_BIT( 0x20000000, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
+	PORT_BIT( 0x40000000, IP_ACTIVE_LOW, IPT_SERVICE )
+	PORT_BIT( 0x80000000, IP_ACTIVE_LOW, IPT_START1 ) PORT_NAME("Start / Take Score")
+	PORT_BIT( 0x100fffff, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("EXT")
+	PORT_BIT( 0xffff, IP_ACTIVE_LOW, IPT_UNKNOWN )
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( hbwang )
+	PORT_INCLUDE(dsw)
+	PORT_INCLUDE(mahjong_matrix_1p_bet_wup) // same key numbers as mjxy2, only used when the MJ panel is selected in the operator settings
+
+	// Default operator settings select the JAMMA panel; functions verified in the I/O test.
+	PORT_MODIFY("PA")
+	PORT_BIT( 0x00000001, IP_ACTIVE_LOW, IPT_GAMBLE_LOW ) PORT_NAME("Small / Half Double Up")
+	PORT_BIT( 0x00000002, IP_ACTIVE_LOW, IPT_GAMBLE_BET ) PORT_NAME("Bet / Double Up")
+	PORT_BIT( 0x10000000, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )
+
+	PORT_START("PB")
+	PORT_BIT( 0x00100000, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )
+	PORT_BIT( 0x00200000, IP_ACTIVE_LOW, IPT_GAMBLE_HIGH ) PORT_NAME("Big / Double Double Up")
+	PORT_BIT( 0x00400000, IP_ACTIVE_LOW, IPT_POKER_HOLD4 )
+	PORT_BIT( 0x00800000, IP_ACTIVE_LOW, IPT_POKER_HOLD3 )
+	PORT_BIT( 0x01000000, IP_ACTIVE_LOW, IPT_POKER_HOLD2 )
+	PORT_BIT( 0x02000000, IP_ACTIVE_LOW, IPT_POKER_HOLD1 )
+	PORT_BIT( 0x04000000, IP_ACTIVE_LOW, IPT_COIN1 )
+	PORT_BIT( 0x08000000, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
+	PORT_BIT( 0x10000000, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
+	PORT_BIT( 0x20000000, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_NAME("Buy")
+	PORT_BIT( 0x40000000, IP_ACTIVE_LOW, IPT_SERVICE )
+	PORT_BIT( 0x80000000, IP_ACTIVE_LOW, IPT_START1 ) PORT_NAME("Start / Take Score")
+	PORT_BIT( 0x000fffff, IP_ACTIVE_LOW, IPT_UNKNOWN )
+
+	PORT_START("EXT")
+	PORT_BIT( 0xffff, IP_ACTIVE_LOW, IPT_UNKNOWN )
+INPUT_PORTS_END
+
 static INPUT_PORTS_START( mjxy2 )
 	// Functions come from the key tables at 0x2000003c (49 entries each); setting 18
 	// selects table 0 (JAMMA panel) or table 4 (mahjong keyboard, default).
 	// Pin numbering for table 0 comes from the five descriptors at 0x20000000.
 	// Names from the I/O test tables at 0x20009460 (MJ) and 0x20009670 (JAMMA).
+	PORT_INCLUDE(dsw)
 	PORT_INCLUDE(mahjong_matrix_1p_bet_wup) // key numbers 0x8000-0x801d in key table 4: row * 6 + column
 
-	PORT_START("PA")
+	PORT_MODIFY("PA")
 	PORT_BIT( 0x00000001, IP_ACTIVE_LOW, IPT_BUTTON1 ) PORT_NAME("Confirm")
 	PORT_BIT( 0x00000002, IP_ACTIVE_LOW, IPT_GAMBLE_BET )
 	PORT_BIT( 0x10000000, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )
-	PORT_BIT( 0x80000000, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(hopper_device::line_r))
-	PORT_BIT( 0x6ffffffc, IP_ACTIVE_LOW, IPT_UNKNOWN )
 
 	PORT_START("PB")
 	PORT_BIT( 0x00100000, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )
@@ -560,6 +654,28 @@ ROM_START( mjxy2 )
 	// EEPROM dump for mjxy2 was 0xff filled
 ROM_END
 
+// VGAME-0030-02-AG PCB, same as mjxy2
+// all labels have 海霸王 (Hai Ba Wang) prepended to what's below
+ROM_START( hbwang ) // Feb  3 2009 10:46:49 string in internal ROM
+	ROM_REGION( 0x40000, "maincpu", 0 )
+	ROM_LOAD( "vgame_sealord_s100cn.bin", 0x00000, 0x40000, CRC(51b3a4e4) SHA1(a54cd6d18f1c912b790c03ae2b5f28355961d0ce) )
+
+	ROM_REGION32_LE( 0x200000, "mainrom", 0 ) // dumped as EV29LV160
+	ROM_LOAD( "s101cn.u12", 0x000000, 0x200000, CRC(425536f0) SHA1(d659838db3a4484fa7391160f2a6b1725675a36b) )
+
+	ROM_REGION( 0x400000, "gfx", 0 ) // dumped as EV29LV160
+	ROM_LOAD32_WORD( "cg_01cu3.u3", 0x000000, 0x200000, CRC(0610e599) SHA1(fe2e1988bb9485bceab4cab2a8e5250d17781477) ) // FIXED BITS (xxxxxxxx0xxxxxxx)
+	ROM_LOAD32_WORD( "cg_01cu7.u7", 0x000002, 0x200000, CRC(eae4c994) SHA1(bb98c5da47cdfe8b1d81b276f563fa9025b82f9f) ) // FIXED BITS (xxxxxxxx0xxxxxxx)
+
+	ROM_REGION( 0x200000, "oki", 0 )
+	ROM_LOAD( "sp_101.u43", 0x000000, 0x200000, CRC(95a42430) SHA1(65ba44d4360c02f91d1265477a85ac79f3eb2e6f) ) // 1xxxxxxxxxxxxxxxxxxxx = 0x00
+
+	ROM_REGION16_LE( 0x200, "eeprom", 0 )
+	// not dumped, initialized by the game itself: password-protected reset (hold Bookkeeping during boot), then code number and machine number
+	// set to 001 as it refuses to start a game without them
+	ROM_LOAD( "93c66.u13", 0x000, 0x200, CRC(ad82aa10) SHA1(29f5150f54f330b5804a25eb90bed6c3ce539ef3) )
+ROM_END
+
 /*
 Chao Ji Sai Jin Hua (201CN), VGAME, 2007
 Chao Ji Dou Niu (V305CN), VGAME, 2008 (book-keeping screen shows V400 .0)
@@ -615,6 +731,7 @@ Notes:
                   two complete CRC-checked hardware scans agree byte-for-byte;
                   0x0000c3b4-0x0007ffff is erased, with no 256 KiB repetition.
                   Package/temperature ordering suffixes are not encoded in CIDR.
+                  Chao Ji Dou Niu's CPU also reads 0x272a0940 and Chao Ji Sai Jin Hua's 0x272a0a40.
                   Other games/markings remain unverified.
                   Woolly Mammoth mirrors flash at 0x00040000-0x0007ffff.
                   Its flash bytes 0x0000f52c-0x0003ffff are erased (0xff).
@@ -622,7 +739,8 @@ Notes:
                   Each chip is printed with a game-specific code.
                   "VGAME-002" - Chao Ji Sai Jin Hua
                   "VGAME-007" - Chao Ji Dou Niu
-                  007 also seen on Mahjong School 2 and Chaoji Laizi Dou Dizhu so these might use the same internal ROM.
+                  007 also seen on Mahjong School 2 and Chaoji Laizi Dou Dizhu. The marking doesn't identify the
+                  internal ROM, all those dumped so far are different.
       VGAME-003 - QFP240 Custom Graphics Chip. Possibly similar to IGS023 or IGS031. Chip has additional
                   logic and other functions such as providing the 1MHz clock for the M6295.
                   The same type of chip exists on Mahjong School 2 and Chaoji Laizi Dou Dizhu marked "VGAME-008"
@@ -658,7 +776,7 @@ Notes:
 
 ROM_START( cjdn ) // Oct  1 2008 15:58:54 string in ROM
 	ROM_REGION( 0x40000, "maincpu", 0 )
-	ROM_LOAD( "internal.bin",  0x00000, 0x40000, NO_DUMP )
+	ROM_LOAD( "vgame_douniu_v100cn.bin", 0x00000, 0x40000, CRC(2af18a29) SHA1(02f9ad85147c9f9d4a386d77feffbf23612da951) )
 
 	ROM_REGION32_LE( 0x200000, "mainrom", 0 )
 	ROM_LOAD( "v305cn.u8", 0x000000, 0x200000, CRC(bffb20c0) SHA1(bf2293bfc4711d0b930c491f579418d5e7c0800f) )
@@ -673,8 +791,8 @@ ROM_START( cjdn ) // Oct  1 2008 15:58:54 string in ROM
 ROM_END
 
 ROM_START( cjsjh ) // Nov  2 2007 16:05:26 string in ROM
-	ROM_REGION( 0x40000, "maincpu", 0 )
-	ROM_LOAD( "internal.bin",  0x00000, 0x40000, NO_DUMP )
+	ROM_REGION( 0x80000, "maincpu", 0 )
+	ROM_LOAD( "vgame_jinhua_v201cn.bin", 0x00000, 0x80000, CRC(fd1d6522) SHA1(03b022485aa6583d5fff06c25e8fa0124e9126ef) )
 
 	ROM_REGION32_LE( 0x200000, "mainrom", 0 )
 	ROM_LOAD( "vxxxcn.u8", 0x000000, 0x200000, CRC(911d8dce) SHA1(1d9386c4a9e118d02b5b29f9e9ce90ef1d6f419f) ) // label not readable
@@ -780,25 +898,35 @@ void vgame_native_state::init_cmx()
 	}
 }
 
-void vgame_native_state::init_mjxy2()
+void vgame_native_state::descramble_gfx_32bit(u16 lo_xor, u16 hi_xor)
 {
-	init_rom();
-
 	m_gfx_unit_words = 2;
 
 	// two 16-bit ROMs on a 32-bit bus, six pixels per unit: u3 holds the
 	// first three with all lanes bit-reversed, u7 the last three with only
-	// its first lane bit-reversed
+	// its first lane bit-reversed; each ROM has its own fixed data line XOR
 	u8 *const gfx = memregion("gfx")->base();
 
 	for (u32 i = 0; i < memregion("gfx")->bytes(); i += 4)
 	{
-		u16 const lo = get_u16le(&gfx[i]);
-		u16 const hi = get_u16le(&gfx[i + 2]);
+		u16 const lo = get_u16le(&gfx[i]) ^ lo_xor;
+		u16 const hi = get_u16le(&gfx[i + 2]) ^ hi_xor;
 
 		put_u16le(&gfx[i], bitswap<16>(lo, 15, 10, 11, 12, 13, 14, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4));
 		put_u16le(&gfx[i + 2], bitswap<16>(hi, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 0, 1, 2, 3, 4));
 	}
+}
+
+void vgame_native_state::init_mjxy2()
+{
+	init_rom();
+	descramble_gfx_32bit(0x0000, 0x0000);
+}
+
+void vgame_native_state::init_hbwang()
+{
+	init_rom();
+	descramble_gfx_32bit(0x514a, 0x0014);
 }
 
 void vgame_skeleton_state::decrypt_program_to_ram()
@@ -809,8 +937,9 @@ void vgame_skeleton_state::decrypt_program_to_ram()
 	uint8_t *rom = memregion("mainrom")->base();
 	address_space &space = m_maincpu->space(AS_PROGRAM);
 
-	// In these six dumps, the initial key equals the filler byte at 0x80000:
-	// cjdn 0x0e, cjsjh 0x0c, mjxy2 0x35, cjlddz 0x76, cmx 0x22, bsl 0x88.
+	// In these seven dumps, the initial key equals the filler byte at 0x80000:
+	// cjdn 0x0e, cjsjh 0x0c, mjxy2 0x35, cjlddz 0x76, cmx 0x22, bsl 0x88,
+	// hbwang 0x99.
 	uint8_t key = rom[0x80000];
 	uint32_t rambase = 0x00200000;
 
@@ -829,13 +958,6 @@ void vgame_skeleton_state::decrypt_program_to_ram()
 	}
 }
 
-void vgame_skeleton_state::init_program()
-{
-	init_rom();
-
-	m_program_address = 0x30000;
-}
-
 void vgame_skeleton_state::init_cjlddz()
 {
 	init_rom();
@@ -849,8 +971,9 @@ void vgame_skeleton_state::init_cjlddz()
 
 GAME( 200?, hilice,  0, vgame, hilice, vgame_skeleton_state, empty_init,   ROT0, "VGame", "Hi Lice (V102FA)",                            MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 GAME( 200?, mjxy2,   0, mjxy2, mjxy2,  vgame_mj_state,       init_mjxy2,   ROT0, "VGame", "Majiang Xueyuan 2 - Mahjong School (V108TW)", MACHINE_NOT_WORKING )
-GAME( 2008, cjdn,    0, vgame, hilice, vgame_skeleton_state, init_program, ROT0, "VGame", "Chao Ji Dou Niu (V305CN)",                    MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
-GAME( 2007, cjsjh,   0, vgame, hilice, vgame_skeleton_state, init_program, ROT0, "VGame", "Chao Ji Sai Jin Hua (V201CN)",                MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
+GAME( 2009, hbwang,  0, mjxy2, hbwang, vgame_mj_state,       init_hbwang,  ROT0, "VGame", "Hai Ba Wang (S101CN)",                        MACHINE_NOT_WORKING )
+GAME( 2008, cjdn,    0, cmx,   cjdn,   vgame_native_state,   init_cmx,     ROT0, "VGame", "Chao Ji Dou Niu (V305CN)",                    MACHINE_NOT_WORKING )
+GAME( 2007, cjsjh,   0, bsl,   cjsjh,  vgame_native_state,   init_cmx,     ROT0, "VGame", "Chao Ji Sai Jin Hua (V201CN)",                MACHINE_NOT_WORKING )
 GAME( 200?, cjlddz,  0, vgame, hilice, vgame_skeleton_state, init_cjlddz,  ROT0, "VGame", "Chao Ji Laizi Dou Dizhu (V109CN)",            MACHINE_NO_SOUND | MACHINE_NOT_WORKING )
 GAME( 200?, cmx,     0, cmx,   cmx,    vgame_native_state,   init_cmx,     ROT0, "VGame", "Chang Mao Xiang (V104CN)",                    MACHINE_NOT_WORKING )
 GAME( 200?, bsl,     0, bsl,   cmx,    vgame_native_state,   init_cmx,     ROT0, "VGame", "Bian Se Long (V504CN)",                       MACHINE_NOT_WORKING )
