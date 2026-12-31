@@ -45,7 +45,6 @@ instead of the off-the-shelf RAMDAC.
 TODO:
 - bishjan, new2001, humlan, saklove, squeenb, queenbn: game is sometimes too fast (can bishjan read the VBLANK state? saklove and xplan can).
 - xtrain: it runs faster than a video from the real thing. It doesn't use vblank irqs (but reads the vblank bit).
-- mtrain: implement hopper.
 - xplan: starts with 4 credits, no controls to move the aircraft
 - H8 internal ROM revisions aren't tied to the SG002 / SG003 PCBs: sportchl has an SP006, wildeagl and wwwest have an SP002.
   The internal ROM checks a CRC-16 of the program ROM at boot with a revision specific polynomial (SS9689: 0x8007, SS2000: 0x1122,
@@ -110,7 +109,7 @@ protected:
 	void base(machine_config &config) ATTR_COLD;
 
 	required_device<ds2430a_device> m_eeprom;
-	optional_device<ticket_dispenser_device> m_hopper; // TODO: hook up where missing
+	optional_device<ticket_dispenser_device> m_hopper; // new2001 doesn't use it
 	output_finder<9> m_leds;
 	required_device<cpu_device> m_maincpu;
 	required_device<screen_device> m_screen;
@@ -195,6 +194,7 @@ public:
 
 	void expcard(machine_config &config) ATTR_COLD;
 	void jgaoshou(machine_config &config) ATTR_COLD;
+	void ntrecity(machine_config &config) ATTR_COLD;
 	void ptrain(machine_config &config) ATTR_COLD;
 	void saklove(machine_config &config) ATTR_COLD;
 	void xplan(machine_config &config) ATTR_COLD;
@@ -218,7 +218,6 @@ private:
 	void xtrain_out_a_w(uint8_t data);
 	void xtrain_out_b_w(uint8_t data);
 	void xtrain_out_c_w(uint8_t data);
-	void xtrain_out_d_w(uint8_t data);
 
 	void am188_base(machine_config &config) ATTR_COLD;
 
@@ -239,6 +238,7 @@ public:
 		, m_sound(*this, "ss9x04")
 	{ }
 
+	void bigboss(machine_config &config) ATTR_COLD;
 	void humlan(machine_config &config) ATTR_COLD;
 	void new2001(machine_config &config) ATTR_COLD;
 	void queenbn(machine_config &config) ATTR_COLD;
@@ -548,8 +548,11 @@ void h8_state::humlan_output1_w(uint8_t data)
 {
 	m_leds[1] = BIT(data, 7); // take
 	m_leds[0] = BIT(data, 6); // start
+	machine().bookkeeping().coin_counter_w(3, data & 0x20); // ticket / key out
+	machine().bookkeeping().coin_counter_w(2, data & 0x10); // coin out
 	machine().bookkeeping().coin_counter_w(1, data & 0x04); // key in
 	machine().bookkeeping().coin_counter_w(0, data & 0x02); // coin in
+	m_hopper->motor_w(BIT(data, 0)); // shared motor for both payout methods
 }
 
 void meter_state::machine_reset()
@@ -592,6 +595,8 @@ void am188_state::expcard_out_a_w(uint8_t data)
 {
 	machine().bookkeeping().coin_counter_w(0,    data & 0x01 );  // coin in
 	machine().bookkeeping().coin_counter_w(1,    data & 0x02 );  // key in
+	machine().bookkeeping().coin_counter_w(2,    data & 0x04 );  // pay out
+	machine().bookkeeping().coin_counter_w(3,    data & 0x08 );  // key out
 
 	m_leds[5] = BIT(data, 4);   // start
 }
@@ -604,7 +609,7 @@ void am188_state::jgaoshou_out_a_w(uint8_t data)
 	m_leds[2] = BIT(data, 2);
 	m_leds[3] = BIT(data, 0);
 
-	m_ticket->motor_w(BIT(data, 4));
+	m_hopper->motor_w(BIT(data, 4));
 
 	m_eeprom->data_w(!BIT(data, 6));
 }
@@ -615,10 +620,11 @@ void am188_state::jgaoshou_out_a_w(uint8_t data)
 
 void z180_state::output0_w(uint8_t data)
 {
-	machine().bookkeeping().coin_counter_w(0,    data & 0x01 );  // key in
-	machine().bookkeeping().coin_counter_w(1,    data & 0x02 );  // coin in
-	machine().bookkeeping().coin_counter_w(2,    data & 0x10 );  // pay out
-//  machine().bookkeeping().coin_counter_w(3,   data & 0x20 );  // hopper motor
+	machine().bookkeeping().coin_counter_w(0,    data & 0x01 );  // coin in
+	machine().bookkeeping().coin_counter_w(1,    data & 0x02 );  // key in
+	machine().bookkeeping().coin_counter_w(2,    data & 0x10 );  // key out
+	machine().bookkeeping().coin_counter_w(3,    data & 0x08 );  // pay out
+	m_hopper->motor_w(BIT(data, 5));
 }
 
 void z180_state::output1_w(uint8_t data)
@@ -699,6 +705,9 @@ void am188_state::saklove_output0_w(uint8_t data)
 {
 	machine().bookkeeping().coin_counter_w(0,    data & 0x01 );  // coin in
 	machine().bookkeeping().coin_counter_w(1,    data & 0x02 );  // key in
+
+	if (m_ticket.found())
+		m_ticket->motor_w(BIT(data, 3));
 }
 
 void am188_state::saklove_output1_w(uint8_t data)
@@ -711,7 +720,8 @@ void am188_state::saklove_output2_w(uint8_t data)
 
 void am188_state::saklove_output3_w(uint8_t data)
 {
-	// 1, 2, 4
+	// 1, 2
+	m_hopper->motor_w(BIT(data, 2));
 	m_eeprom->data_w(!BIT(data, 6));
 }
 
@@ -761,6 +771,7 @@ void am188_state::saklove_io(address_map &map)
 
 void am188_state::xplan_out_d_w(uint8_t data)
 {
+	m_hopper->motor_w(BIT(data, 2));
 	m_eeprom->data_w(!BIT(data, 6));
 }
 
@@ -780,8 +791,10 @@ void am188_state::xplan_out_b_w(uint8_t data)
 
 void am188_state::xplan_out_a_w(uint8_t data)
 {
-	machine().bookkeeping().coin_counter_w(0,    data & 0x01 );
-	machine().bookkeeping().coin_counter_w(1,    data & 0x02 );
+	machine().bookkeeping().coin_counter_w(0,    data & 0x01 );  // coin in
+	machine().bookkeeping().coin_counter_w(1,    data & 0x02 );  // key in
+	machine().bookkeeping().coin_counter_w(2,    data & 0x04 );  // pay out
+	machine().bookkeeping().coin_counter_w(3,    data & 0x08 );  // key out
 
 	m_leds[6] = BIT(data, 4);   // start / take
 }
@@ -823,12 +836,6 @@ void am188_state::xplan_io(address_map &map)
 /***************************************************************************
                                 X-Train
 ***************************************************************************/
-
-void am188_state::xtrain_out_d_w(uint8_t data)
-{
-	m_hopper->motor_w(BIT(data, 2));
-	m_eeprom->data_w(!BIT(data, 6));
-}
 
 void am188_state::xtrain_out_c_w(uint8_t data)
 {
@@ -1045,8 +1052,8 @@ static INPUT_PORTS_START( humlan )
 	PORT_START("IN-C") // c00003
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN  )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_SERVICE       ) PORT_IMPULSE(1) // service mode (press twice for inputs)
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN       ) // ?
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN       ) // ?
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // hopper sensor
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_OTHER         ) PORT_NAME("Reset") PORT_CODE(KEYCODE_F1)
@@ -1062,36 +1069,21 @@ static INPUT_PORTS_START( humlan )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_POKER_HOLD2   ) PORT_NAME("Hold 2 / Big")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK   ) // stats (keep pressed during boot for service mode)
-	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN       ) // ?
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT ) // humlan: keep pressed for 3 seconds
 
 	PORT_START("IN-A") // c00005
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN       )
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN       )
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN       )
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // ticket sensor
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_OTHER ) PORT_NAME("Ticket Out") PORT_CODE(KEYCODE_T) // only in the sets with a ticket mode
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_START1        ) PORT_NAME("Start")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_POKER_HOLD3   ) PORT_NAME("Hold 3 / Small")
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_BET    )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_COIN1         ) PORT_IMPULSE(1)
 INPUT_PORTS_END
 
-static INPUT_PORTS_START( wildeagl )
-	PORT_INCLUDE( humlan )
-
-	PORT_MODIFY("IN-A")
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // ticket sensor
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_OTHER ) PORT_NAME("Ticket Out") PORT_CODE(KEYCODE_T)
-
-	PORT_MODIFY("IN-B")
-	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
-
-	PORT_MODIFY("IN-C")
-	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // hopper sensor
-INPUT_PORTS_END
-
 static INPUT_PORTS_START( sportchl )
-	PORT_INCLUDE( wildeagl )
+	PORT_INCLUDE( humlan )
 
 	PORT_MODIFY("IN-A")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_POKER_HOLD4 ) PORT_NAME("Hold 4 / Small")
@@ -1107,7 +1099,7 @@ static INPUT_PORTS_START( sportchl )
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( wwwest )
-	PORT_INCLUDE( wildeagl )
+	PORT_INCLUDE( humlan )
 
 	PORT_MODIFY("IN-A")
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SLOT_STOP2 ) PORT_NAME("Stop 2 / Small")
@@ -1198,19 +1190,19 @@ static INPUT_PORTS_START( expcard )
 
 	PORT_START("IN-C")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK  )                                   // stats (keep pressed during boot for service mode)
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_POKER_CANCEL )                                   // cancel?
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN      )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN      )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN )                                   // key in
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN      )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_SERVICE      ) PORT_IMPULSE(1)                   // service mode
-	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN      )
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
 
 	PORT_START("IN-D")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN      )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN      )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN      )
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN      )
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // hopper sensor
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_OTHER        ) PORT_NAME("Reset") PORT_CODE(KEYCODE_F1)  // reset
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN      )
 	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_OTHER       ) // serial out
@@ -1259,7 +1251,7 @@ static INPUT_PORTS_START( jgaoshou )
 	PORT_DIPUNKNOWN_DIPLOC( 0x80, 0x80, "SW4:8" )
 
 	PORT_START("IN-A")
-	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket", FUNC(ticket_dispenser_device::line_r))
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_GAMBLE_LOW )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_GAMBLE_HIGH )
@@ -1412,12 +1404,12 @@ static INPUT_PORTS_START( mtrain )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK   )  // stats
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE       )  // service mode
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )  // payout (hopper error)
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )  // payout
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )  // key out
 
 	PORT_START("IN-C")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SLOT_STOP3 ) PORT_NAME("Stop 3 / Small")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN    )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN    )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_SLOT_STOP2 ) PORT_NAME("Stop 2 / Big")
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN    )
@@ -1559,12 +1551,12 @@ static INPUT_PORTS_START( strain ) // inputs need verifying
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK   )  // stats
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE       )  // service mode
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )  // payout (hopper error)
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )  // payout
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )  // key out
 
 	PORT_START("IN-C")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SLOT_STOP3 ) PORT_NAME("Stop 3")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN    )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN    )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_SLOT_STOP2 ) PORT_NAME("Stop 2")
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN    )
@@ -1706,12 +1698,12 @@ static INPUT_PORTS_START( tbonusal ) // inputs need verifying
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK   )  // stats
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE       )  // service mode
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )  // payout (hopper error)
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )  // payout
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )  // key out
 
 	PORT_START("IN-C")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SLOT_STOP3 ) PORT_NAME("Stop 3")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN    )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN    )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_SLOT_STOP2 ) PORT_NAME("Stop 2")
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN    )
@@ -1839,19 +1831,19 @@ static INPUT_PORTS_START( saklove )
 
 	PORT_START("IN-C")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SERVICE1 ) PORT_NAME("Statistics")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN  )   // used?
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN  )   // used?
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_COIN2    )   // key in
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN  )   // used?
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_SERVICE  ) PORT_IMPULSE(2)   // service mode
-	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN  )   // used?
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
 
 	PORT_START("IN-D")  // bits 3 and 4 shown in test mode
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN  )
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN  ) // used?
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // hopper sensor
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_OTHER    ) PORT_NAME("Reset") PORT_CODE(KEYCODE_F1)
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_OTHER   ) // serial out
@@ -1989,23 +1981,40 @@ static INPUT_PORTS_START( treacity )
 
 	PORT_START("IN-C")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SERVICE1 ) PORT_NAME("Statistics")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN  )   // used?
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN  )   // used?
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_COIN2    )   // key in
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN  )   // used?
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_SERVICE  ) PORT_IMPULSE(2)   // service mode
-	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_UNKNOWN  )   // used?
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
 
 	PORT_START("IN-D")  // bits 3 and 4 shown in test mode
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN  )
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN  ) // used?
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // hopper sensor
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_OTHER    ) PORT_NAME("Reset") PORT_CODE(KEYCODE_F1)
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN  )
 	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_OTHER   ) // serial out
 	PORT_BIT( 0x80, IP_ACTIVE_HIGH, IPT_CUSTOM  ) PORT_READ_LINE_DEVICE_MEMBER("eeprom", FUNC(ds2430a_device::data_r)) // serial in
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( ntrecity )
+	PORT_INCLUDE( treacity )
+
+	PORT_MODIFY("DSW4")
+	PORT_DIPNAME( 0x0c, 0x0c, "Payout Style" )          PORT_DIPLOCATION("SW4:3,4")
+	PORT_DIPSETTING(    0x0c, "Ticket" )
+	PORT_DIPSETTING(    0x08, "Hopper" )
+	PORT_DIPSETTING(    0x04, "Both" )
+	PORT_DIPSETTING(    0x00, "Both" )
+
+	PORT_MODIFY("IN-A")
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_BUTTON5 ) PORT_NAME("Big or Small 1 / Ticket Out")
+
+	PORT_MODIFY("IN-B")
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("ticket", FUNC(ticket_dispenser_device::line_r)) // ticket sensor
 INPUT_PORTS_END
 
 /***************************************************************************
@@ -2057,19 +2066,19 @@ static INPUT_PORTS_START( xplan )
 
 	PORT_START("IN-C")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK   )                      // stats (keep pressed during boot for service mode)
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN       )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_KEYIN  )                      // key in
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_SERVICE       )  PORT_IMPULSE(1)     // service mode
-	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )                      // pay-out
+	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
 
 	PORT_START("IN-D")  // bits 3 and 4 shown in test mode
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN       )
-	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN       )                      // used?
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // hopper sensor
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_OTHER         ) PORT_NAME("Reset") PORT_CODE(KEYCODE_F1)
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x40, IP_ACTIVE_HIGH, IPT_OTHER        ) // serial out
@@ -2273,12 +2282,12 @@ static INPUT_PORTS_START( wtrnymph )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN       )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK   )  // stats
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE       )  // service mode
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )  // payout (hopper error)
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )  // payout
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )  // key out
 
 	PORT_START("IN-C")
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_SLOT_STOP3 ) PORT_NAME("Stop 3 / Right")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN    )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r)) // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_UNKNOWN    )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_SLOT_STOP2 ) PORT_NAME("Stop 2 / Left / Play Gambling 1")        // C \__ play gambling game
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_OTHER      ) PORT_NAME("Play Gambling 2") PORT_CODE(KEYCODE_D)   // D /
@@ -2339,8 +2348,6 @@ void h8_state::h8_base(machine_config &config)
 	io.in_port_callback<6>().set(FUNC(h8_state::serial_r));  // IN D
 	io.in_port_callback<7>().set(FUNC(h8_state::unknown_r));
 
-	TICKET_DISPENSER(config, m_hopper, attotime::from_msec(200));
-
 	m_eeprom->set_timing_scale(0.24);
 
 	// video hardware
@@ -2362,6 +2369,8 @@ void bishjan_state::bishjan(machine_config &config)
 	io.in_port_callback<5>().set_ioport("SYSTEM");  // IN A
 	io.in_port_callback<9>().set_ioport("RESET");
 	io.out_port_callback<9>().set(FUNC(bishjan_state::outputs_w));
+
+	TICKET_DISPENSER(config, m_hopper, attotime::from_msec(200));
 
 	m_screen->set_raw(XTAL(44'100'000) / 4, 701, 0, 512, 264, 0, 240);
 }
@@ -2390,9 +2399,21 @@ void h8_state::new2001(machine_config &config)
 	m_screen->set_raw(XTAL(44'100'000) / 3, 933, 0, 640, 264, 0, 240);
 }
 
-void h8_state::trea2000(machine_config &config)
+void h8_state::bigboss(machine_config &config)
 {
 	new2001(config);
+
+	ss9802_device &io(*subdevice<ss9802_device>("io"));
+	io.out_port_callback<8>().set(FUNC(h8_state::humlan_output0_w));
+	io.out_port_callback<9>().set(FUNC(h8_state::humlan_output1_w));
+
+	// Both payout modes drive the same motor. Timing is unverified, but some sets stop with "HOPPER JAM" if it's 200 ms
+	HOPPER(config, m_hopper, attotime::from_msec(100));
+}
+
+void h8_state::trea2000(machine_config &config)
+{
+	bigboss(config);
 
 	m_maincpu->set_clock(XTAL(48'000'000) / 3);
 	m_sound->set_clock(XTAL(48'000'000));
@@ -2401,13 +2422,9 @@ void h8_state::trea2000(machine_config &config)
 
 void h8_state::humlan(machine_config &config)
 {
-	new2001(config);
+	bigboss(config);
 
 	m_maincpu->set_clock(XTAL(48'000'000) / 3);
-
-	ss9802_device &io(*subdevice<ss9802_device>("io"));
-	io.out_port_callback<8>().set(FUNC(h8_state::humlan_output0_w));
-	io.out_port_callback<9>().set(FUNC(h8_state::humlan_output1_w));
 
 	m_eeprom->set_timing_scale(0.32);
 
@@ -2444,10 +2461,7 @@ void meter_state::wildeagl(machine_config &config)
 	skillgam(config);
 
 	ss9802_device &io(*subdevice<ss9802_device>("io"));
-	io.out_port_callback<9>().set(FUNC(meter_state::output1_w));
-
-	// Both payout modes drive the same motor. Timing and physical meter response are unverified.
-	HOPPER(config.replace(), m_hopper, attotime::from_msec(100));
+	io.out_port_callback<9>().set(FUNC(meter_state::output1_w)); // TODO: verify the physical meter response
 }
 
 /***************************************************************************
@@ -2461,6 +2475,8 @@ void z180_state::mtrain(machine_config &config)
 	m_maincpu->set_addrmap(AS_IO, &z180_state::io_map);
 
 	base(config);
+
+	TICKET_DISPENSER(config, m_hopper, attotime::from_msec(200));
 
 	ss9602_device &io(SS9602(config, "io"));
 	io.out_port_callback<0>().set(FUNC(z180_state::output0_w));
@@ -2523,6 +2539,8 @@ void am188_state::am188_base(machine_config &config)
 
 	base(config);
 
+	HOPPER(config, m_hopper, attotime::from_msec(200));
+
 	m_screen->set_raw(XTAL(12'000'000), 774, 0, 512, 264, 0, 240); // game reads vblank state
 
 	OKIM6295(config, m_oki, XTAL(8'467'200) / 8, okim6295_device::PIN7_HIGH);    // probably
@@ -2553,6 +2571,13 @@ void am188_state::saklove(machine_config &config)
 	m_oki->add_route(ALL_OUTPUTS, "mono", 0.80);
 
 	YM3812(config, "ymsnd", XTAL(12'000'000) / 4).add_route(ALL_OUTPUTS, "mono", 0.80); // ? chip and clock unknown
+}
+
+void am188_state::ntrecity(machine_config &config)
+{
+	saklove(config);
+
+	TICKET_DISPENSER(config, m_ticket, attotime::from_msec(200));
 }
 
 void am188_state::xplan(machine_config &config)
@@ -2586,12 +2611,9 @@ void am188_state::xtrain(machine_config &config)
 	xplan(config);
 
 	ss9802_device &io(*subdevice<ss9802_device>("io"));
-	io.out_port_callback<6>().set(FUNC(am188_state::xtrain_out_d_w)); // D
 	io.out_port_callback<7>().set(FUNC(am188_state::xtrain_out_c_w)); // C
 	io.out_port_callback<8>().set(FUNC(am188_state::xtrain_out_b_w)); // B
 	io.out_port_callback<9>().set(FUNC(am188_state::xtrain_out_a_w)); // A
-
-	HOPPER(config, m_hopper, attotime::from_msec(200));
 }
 
 void am188_state::ptrain(machine_config &config)
@@ -2626,8 +2648,6 @@ void am188_state::jgaoshou(machine_config &config)
 	io.in_port_callback<8>().set_ioport("DSW1");
 	io.in_port_callback<9>().set_ioport("IN-D");
 	io.out_port_callback<9>().set(FUNC(am188_state::jgaoshou_out_a_w));
-
-	TICKET_DISPENSER(config, m_ticket, attotime::from_msec(200));
 }
 
 
@@ -4026,14 +4046,14 @@ GAME( 1999, ptraina,     ptrain,   ptrain,   ptrain,   am188_state,   empty_init
 GAME( 1997, treacity,    0,        saklove,  treacity, am188_state,   empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure City (Ver. 208)",                           MACHINE_NOT_WORKING )
 GAME( 1997, treacity202, treacity, saklove,  treacity, am188_state,   empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure City (Ver. 202)",                           MACHINE_NOT_WORKING )
 
-GAME( 1999, ntrecity,    0,        saklove,  treacity, am188_state,   empty_init,    ROT0, "Subsino",                          "New Treasure City (Italy, Ver. 1.6)",                MACHINE_NOT_WORKING )
+GAME( 1999, ntrecity,    0,        ntrecity, ntrecity, am188_state,   empty_init,    ROT0, "Subsino",                          "New Treasure City (Italy, Ver. 1.6)",                MACHINE_NOT_WORKING )
 
 GAME( 1999, bishjan,     0,        bishjan,  bishjan,  bishjan_state, empty_init,    ROT0, "Subsino",                          "Bishou Jan (Japan, Ver. 203)",                       0 )
 GAME( 1999, xiaoao,      bishjan,  xiaoao,   bishjan,  bishjan_state, empty_init,    ROT0, "Subsino",                          "Xiao Ao Jiang Hu (China, Ver. 1.00)",                0 )
 
 GAME( 2000, new2001,     0,        new2001,  new2001,  h8_state,      empty_init,    ROT0, "Subsino",                          "New 2001 (Italy, Ver. 200N)",                        0 )
 
-GAME( 2000, trea2000,    0,        trea2000, new2001,  h8_state,      empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure 2000 (Ver. 107)",                           MACHINE_NOT_WORKING )
+GAME( 2000, trea2000,    0,        trea2000, humlan,   h8_state,      empty_init,    ROT0, "Subsino (American Alpha license)", "Treasure 2000 (Ver. 107)",                           MACHINE_NOT_WORKING )
 
 GAME( 2006, xplan,       0,        xplan,    xplan,    am188_state,   empty_init,    ROT0, "Subsino",                          "X-Plan (Ver. 101)",                                  MACHINE_NOT_WORKING )
 
@@ -4062,13 +4082,13 @@ GAME( 200?, treamary,    0,        bishjan,  bishjan,  bishjan_state, empty_init
 
 GAME( 200?, goldenti,    0,        humlan,   queenbee, h8_state,      empty_init,    ROT0, "Subsino (American Alpha license)", "Golden Treasure Island (Ver. Alpha 100)",            MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING ) // severe timing issues
 
-GAME( 2005, bigboss,     0,        new2001,  humlan,   h8_state,      empty_init,    ROT0, "Subsino (American Alpha license)", "Big Boss (Ver. Alpha 208)",                          MACHINE_NOT_WORKING ) // needs I/O checking
-GAME( 2005, dongshiz212, bigboss,  new2001,  humlan,   h8_state,      empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",                     MACHINE_NOT_WORKING ) // needs I/O checking
-GAME( 2005, dongshizw200,bigboss,  new2001,  humlan,   h8_state,      empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. W200)",                    MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2005, bigboss,     0,        bigboss,  humlan,   h8_state,      empty_init,    ROT0, "Subsino (American Alpha license)", "Big Boss (Ver. Alpha 208)",                          MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2005, dongshiz212, bigboss,  bigboss,  humlan,   h8_state,      empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. 212)",                     MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2005, dongshizw200,bigboss,  bigboss,  humlan,   h8_state,      empty_init,    ROT0, "Subsino",                          "Dongshizhang (China, Ver. W200)",                    MACHINE_NOT_WORKING ) // needs I/O checking
 
-GAME( 2006, wildeagl,    0,        wildeagl, wildeagl, meter_state,   empty_init,    ROT0, "Subsino (LSE license)",            "Wild Eagle (LSE, Ver. 103)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
+GAME( 2006, wildeagl,    0,        wildeagl, humlan,   meter_state,   empty_init,    ROT0, "Subsino (LSE license)",            "Wild Eagle (LSE, Ver. 103)",                         MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
 
 GAME( 2006, wwwest,      0,        wildeagl, wwwest,   meter_state,   empty_init,    ROT0, "Subsino",                          "Wild Wild West (USA, Ver. 102)",                     MACHINE_NOT_WORKING | MACHINE_IMPERFECT_TIMING )
-GAME( 2007, wwwest107c,  wwwest,   new2001,  humlan,   h8_state,      empty_init,    ROT0, "Subsino",                          "Xibu Wang (China, Ver. 107)",                        MACHINE_NOT_WORKING ) // needs I/O checking
+GAME( 2007, wwwest107c,  wwwest,   bigboss,  humlan,   h8_state,      empty_init,    ROT0, "Subsino",                          "Xibu Wang (China, Ver. 107)",                        MACHINE_NOT_WORKING ) // needs I/O checking
 
 GAME( 2007, skillgam,    0,        skillgam, humlan,   h8_state,      empty_init,    ROT0, "Subsino (D2 Enterprises license)", "Skill Games (Ver. USA-113)",                         MACHINE_NOT_WORKING ) // needs I/O checking

@@ -20,10 +20,6 @@
   SOUND:  M6295, YM2413 or YM3812
   OTHER:  Battery
 
-To Do:
-
-- Hopper emulation currently hooked up in stbsub, tesorone and smoto. Add to others.
-
 ****************************************************************************
 
   Game Notes:
@@ -432,6 +428,7 @@ public:
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
 
 private:
 	required_device<cpu_device> m_maincpu;
@@ -450,6 +447,7 @@ private:
 	uint8_t out_c_r();
 	void out_c_w(uint8_t data);
 	void stbsub_out_c_w(uint8_t data);
+	void victor21_out_a_w(uint8_t data);
 	uint8_t reel_scrollattr_r(offs_t offset);
 	void reel_scrollattr_w(offs_t offset, uint8_t data);
 
@@ -486,6 +484,14 @@ void subsino_state::machine_start()
 {
 	save_item(NAME(m_out_b));
 	save_item(NAME(m_out_c));
+}
+
+void subsino_state::machine_reset()
+{
+	// Treasure Island, Shark Party, Victor 6 and their clones check that this register reads 0x80 at boot, before writing it.
+	// If it doesn't, Shark Party and Victor 6 disable the payouts, newhunterc and ndongmul hang shortly after starting to play
+	// TODO: is it the power-on value, or is it written by the internal ROM (not dumped)?
+	m_out_c = 0x80;
 }
 
 
@@ -552,7 +558,7 @@ void subsino_state::_3proms_palette(palette_device &palette) const
 *                          Lamps & other outputs.                          *
 ***************************************************************************/
 
-void subsino_state::out_a_w(uint8_t data)
+void subsino_state::victor21_out_a_w(uint8_t data)
 {
 /***** COIN PULSE: *****
 
@@ -563,8 +569,9 @@ void subsino_state::out_a_w(uint8_t data)
   7654 3210
   ---- ---x  Coin pulse.
   ---- --x-  Key In pulse.
+  ---- x---  Payout pulse.
   ---x ----  Key Out pulse.
-  --x- ----  Payout pulse.
+  --x- ----  Hopper motor (port C bit 4 of the 8255 in Victor 5 and Victor 21).
 
 
   * Treasure Island.
@@ -572,8 +579,9 @@ void subsino_state::out_a_w(uint8_t data)
   7654 3210
   ---- ---x  Key In pulse.
   ---- --x-  Coin pulse.
+  ---- x---  Payout pulse.
   ---x ----  Key Out pulse.
-  --x- ----  Payout pulse.
+  --x- ----  Hopper motor.
 
 
   * Super Rider, Super Moto, Shark Party.
@@ -589,11 +597,16 @@ void subsino_state::out_a_w(uint8_t data)
 	machine().bookkeeping().coin_counter_w(0, data & 0x01 );    // coin / keyin
 	machine().bookkeeping().coin_counter_w(1, data & 0x02 );    // keyin / coin
 	machine().bookkeeping().coin_counter_w(2, data & 0x10 );    // keyout
-	machine().bookkeeping().coin_counter_w(3, data & 0x20 );    // payout
-
-	m_hopper->motor_w(BIT(data, 5));   // hopper motor
+	machine().bookkeeping().coin_counter_w(3, data & 0x08 );    // payout
 
 //  popmessage("Out A %02x",data);
+}
+
+void subsino_state::out_a_w(uint8_t data)
+{
+	victor21_out_a_w(data);
+
+	m_hopper->motor_w(BIT(data, 5));   // hopper motor
 }
 
 uint8_t subsino_state::out_b_r()
@@ -1151,12 +1164,12 @@ static INPUT_PORTS_START( victor21 )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_COIN3 )          PORT_IMPULSE(3) // coin 3
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )                            PORT_NAME("Stats")  // Bookkeeping.
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE1 )                               PORT_NAME("Settings")   // Game Rate.
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )  // no payout?
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )  // payout
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )  // key out
 
 	PORT_START( "INC" )
-	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_H) PORT_NAME("Hopper Full")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))  // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_MEMORY_RESET )                           PORT_NAME("Reset")  // hard reset
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -1263,8 +1276,8 @@ static INPUT_PORTS_START( victor5 )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )  // key out
 
 	PORT_START( "INC" )
-	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_OTHER ) PORT_CODE(KEYCODE_H) PORT_NAME("Hopper Full")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))  // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_MEMORY_RESET )                           PORT_NAME("Reset")  // hard reset
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -1400,7 +1413,7 @@ static INPUT_PORTS_START( tisub )
 
 	PORT_START( "INC" )
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))  // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_MEMORY_RESET )                           PORT_NAME("Reset")  // hard reset
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -1910,7 +1923,7 @@ static INPUT_PORTS_START( crsbingo )
 
 	PORT_START( "INC" )
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))  // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_MEMORY_RESET )                           PORT_NAME("Reset")  // hard reset
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -1997,12 +2010,12 @@ static INPUT_PORTS_START( sharkpy )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )                            PORT_NAME("Stats / Test")   // Bookkeeping.
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE1 )                               PORT_NAME("Settings")   // Game Rate & others.
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )  // payout?
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )  // payout
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )  // key out?
 
 	PORT_START( "INC" )
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_UNKNOWN )
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))  // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_MEMORY_RESET )                           PORT_NAME("Reset")  // hard reset
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -2222,12 +2235,12 @@ static INPUT_PORTS_START( sharkpye )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )                            PORT_NAME("Stats / Test")   // Bookkeeping.
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE1 )                               PORT_NAME("Settings")   // Game Rate & others.
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
 
 	PORT_START( "INC" )
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_POKER_HOLD4 )    PORT_NAME("Hold 4 / Small")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))  // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_MEMORY_RESET )                           PORT_NAME("Reset Switch")   // hard reset
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_POKER_HOLD5 )    PORT_NAME("Hold 5 / Big")
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -2522,12 +2535,12 @@ static INPUT_PORTS_START( victor6 )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )                            PORT_NAME("Stats / Test")   // Bookkeeping.
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE1 )                               PORT_NAME("Settings")   // Game Rate & others.
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
 
 	PORT_START( "INC" )
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_POKER_HOLD4 )    PORT_NAME("Hold 4 / Small")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))  // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_MEMORY_RESET )                           PORT_NAME("Reset Switch")   // hard reset
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_POKER_HOLD5 )    PORT_NAME("Hold 5 / Big")
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -2630,12 +2643,12 @@ static INPUT_PORTS_START( victor6a )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )                            PORT_NAME("Stats / Test")   // Bookkeeping.
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE1 )                               PORT_NAME("Settings")   // Game Rate & others.
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
 
 	PORT_START( "INC" )
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_POKER_HOLD4 )    PORT_NAME("Hold 4 / Small")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))  // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_MEMORY_RESET )                           PORT_NAME("Reset Switch")   // hard reset
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_POKER_HOLD5 )    PORT_NAME("Hold 5 / Big")
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -2738,12 +2751,12 @@ static INPUT_PORTS_START( victor6b )
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_UNKNOWN )
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_GAMBLE_BOOK )                            PORT_NAME("Stats / Test")   // Bookkeeping.
 	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_SERVICE1 )                               PORT_NAME("Settings")   // Game Rate & others.
-	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x40, IP_ACTIVE_LOW, IPT_GAMBLE_PAYOUT )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_GAMBLE_KEYOUT )
 
 	PORT_START( "INC" )
 	PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_POKER_HOLD4 )    PORT_NAME("Hold 4 / Small")
-	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_UNKNOWN )
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_CUSTOM ) PORT_READ_LINE_DEVICE_MEMBER("hopper", FUNC(ticket_dispenser_device::line_r))  // hopper sensor
 	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_MEMORY_RESET )                           PORT_NAME("Reset Switch")   // hard reset
 	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_POKER_HOLD5 )    PORT_NAME("Hold 5 / Big")
 	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_UNKNOWN )
@@ -2887,11 +2900,13 @@ void subsino_state::victor21(machine_config &config)
 	m_maincpu->set_addrmap(AS_PROGRAM, &subsino_state::victor21_map);
 
 	i8255_device &ppi(I8255A(config, "ppi"));
-	ppi.out_pa_callback().set(FUNC(subsino_state::out_a_w));
+	ppi.out_pa_callback().set(FUNC(subsino_state::victor21_out_a_w));
 	ppi.tri_pa_callback().set_constant(0);
 	ppi.out_pb_callback().set(FUNC(subsino_state::out_b_w));
 	ppi.tri_pb_callback().set_constant(0);
 	ppi.in_pc_callback().set_ioport("INC");
+	ppi.out_pc_callback().set(m_hopper, FUNC(ticket_dispenser_device::motor_w)).bit(4);
+	ppi.tri_pc_callback().set_constant(0);
 
 	// video hardware
 	SS9101(config, m_video, m_palette, subsino_depth3);
@@ -4467,7 +4482,7 @@ GAMEL( 1993, newhunterb,  tisub,    newhunterb, tisub,    subsino_state, init_ne
 
 GAMEL( 1993, newhunterc,  tisub,    newhunterb, tisub,    subsino_state, init_newhunterc,      ROT0, "bootleg",           "New HUNTer (bootleg, set 2)",                 MACHINE_NOT_WORKING, layout_tisubb   ) // 1989 on screen, but "Copyright 1993 SubSino Corp. Taipei, Taiwan." on program ROM
 GAMEL( 1993, newhunterd,  tisub,    newhunterd, tisub,    subsino_state, empty_init,           ROT0, "bootleg",           "New HUNTer (bootleg, set 3)",                 MACHINE_NOT_WORKING, layout_tisubb   )
-GAMEL( 1998, ndongmul,    0,        newhunterb, tisub,    subsino_state, init_newhunterc,      ROT0, "Hyoja Game",        "New DongmulDongmul",                          MACHINE_NOT_WORKING, layout_tisubb   ) // hangs after a while
+GAMEL( 1998, ndongmul,    0,        newhunterb, tisub,    subsino_state, init_newhunterc,      ROT0, "Hyoja Game",        "New DongmulDongmul",                          MACHINE_NOT_WORKING, layout_tisubb   )
 
 
 GAMEL( 1991, crsbingo,    0,        crsbingo,   crsbingo, subsino_state, init_crsbingo,        ROT0, "Subsino",           "Poker Carnival",                              0,                   layout_crsbingo )
