@@ -494,7 +494,7 @@ void mg1_state::mg1(machine_config &config)
 
 	NVRAM(config, m_sram); // 2xTC5516AP 2048x8 SRAM
 
-	MC68121(config, m_iop, 8_MHz_XTAL / 8); // MC68121 (mode 2)
+	MC68121(config, m_iop, 8_MHz_XTAL / 2); // mode 2, internal divide by four gives a 1 MHz E clock
 	m_iop->set_addrmap(0, &mg1_state::iop_map);
 	m_iop->in_p2_cb().set([this]() { return m_iop_p2; });
 
@@ -519,7 +519,7 @@ void mg1_state::mg1(machine_config &config)
 	m_dma[1]->out_int().set(m_icu, FUNC(ns32202_device::ir_w<4>));
 	m_dma[1]->set_addrmap(am9516_device::SYSTEM_MEM, &mg1_state::dma_map);
 
-	I8251(config, m_usart, m_iop->clock());
+	I8251(config, m_usart, 8_MHz_XTAL / 8);
 	m_icu->out_cout().set(m_usart, FUNC(i8251_device::rx_clock_w));
 	m_icu->out_cout().append(m_usart, FUNC(i8251_device::tx_clock_w));
 	m_usart->rxrdy_handler().set(m_icu, FUNC(ns32202_device::ir_w<1>));
