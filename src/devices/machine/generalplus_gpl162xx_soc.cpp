@@ -2589,6 +2589,7 @@ void generalplus_gpl162xx_base_device::device_start()
 	save_item(NAME(m_timer_preload));
 	save_item(NAME(m_timer_ccp_ctrl));
 	save_item(NAME(m_timer_cc_reg));
+	save_item(NAME(m_nand_addr_pending));
 }
 
 void generalplus_gpl162xx_base_device::device_reset()
@@ -2660,6 +2661,7 @@ void generalplus_gpl162xx_base_device::device_reset()
 
 	m_nand_addr_low = 0x0000;
 	m_nand_addr_high = 0x0000;
+	m_nand_addr_pending = false;
 	m_nand_dma_ctrl = 0x1600;
 	m_nand_ctrl = 0x00ff;
 	for (auto &e : m_nand_ecc_err) e = 0x07ff;
@@ -2808,6 +2810,8 @@ void generalplus_gpl16250va_device::device_add_mconfig(machine_config &config)
 u16 generalplus_gpl162xx_base_device::nand_data_r()
 {
 	// straight trampoline for now, but this is talking to the NAND controller, which in turn talks to the NAND
+	if (m_nand_addr_pending)
+		nand_send_address();
 	const u16 data = m_nand_data_in();
 	m_nand_dma_ctrl |= 0x8000; // REQF: command/address/data cycle done and NAND ready
 	return data;
@@ -2815,6 +2819,8 @@ u16 generalplus_gpl162xx_base_device::nand_data_r()
 
 void generalplus_gpl162xx_base_device::nand_data_w(u16 data)
 {
+	if (m_nand_addr_pending)
+		nand_send_address();
 	m_nand_data_out(data & 0xff);
 	m_nand_dma_ctrl |= 0x8000;
 }
@@ -2825,6 +2831,8 @@ void generalplus_gpl162xx_base_device::nand_command_w(u16 data)
 {
 	// documentation indicate this is a 16-bit port, but NAND commands are 8-bit?
 	LOGMASKED(LOG_GPL162XX, "%s:generalplus_gpl162xx_base_device::nand_command_w %04x\n", machine().describe_context(), data);
+	if (m_nand_addr_pending)
+		nand_send_address();
 	m_nand_command_out(data & 0xff);
 	m_nand_dma_ctrl |= 0x8000; // REQF
 }
@@ -2832,16 +2840,29 @@ void generalplus_gpl162xx_base_device::nand_command_w(u16 data)
 void generalplus_gpl162xx_base_device::nand_addr_low_w(u16 data)
 {
 	LOGMASKED(LOG_GPL162XX, "%s:generalplus_gpl162xx_base_device::nand_addr_low_w %04x\n", machine().describe_context(), data);
+	// A new address pair starts here, so commit any previous pair first.
+	if (m_nand_addr_pending)
+		nand_send_address();
 	m_nand_addr_low = data;
 }
 
 void generalplus_gpl162xx_base_device::nand_addr_high_w(u16 data)
 {
 	LOGMASKED(LOG_GPL162XX, "%s:generalplus_gpl162xx_base_device::nand_addr_high_w %04x\n", machine().describe_context(), data);
+	if (m_nand_addr_pending)
+		nand_send_address();
 	m_nand_addr_high = data;
+	m_nand_addr_pending = true;
+	m_nand_dma_ctrl |= 0x8000; // REQF
+}
 
+void generalplus_gpl162xx_base_device::nand_send_address()
+{
 	// P_NF_INT_Ctrl ADR2EN/ADR3EN/ADR4EN (bits 9/10/11) select how many address cycles are sent.
 	// Cycle 1 is always sent, cycles 2..4 follow the enables (the 2048+64 part uses all four).
+	// Address cycles are committed on the next command/data access (or the next address write),
+	// by which point the control register has its final value (e.g. DMAEN/ADR4EN written after the address).
+	m_nand_addr_pending = false;
 	m_nand_address_out(m_nand_addr_low & 0xff);
 	if (m_nand_dma_ctrl & 0x0200)
 		m_nand_address_out(m_nand_addr_low >> 8);
