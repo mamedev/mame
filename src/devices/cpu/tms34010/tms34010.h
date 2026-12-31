@@ -964,6 +964,11 @@ class tms34010_device : public tms340x0_device
 public:
 	tms34010_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
+	// Optional instruction timing. The callback receives the bit address of
+	// a four-word subsegment and returns its fill cost in half machine states.
+	void set_icache_fill_cb(std::function<int (offs_t)> cb) { m_icache_fill = std::move(cb); }
+	uint64_t icache_misses() const { return m_ic_misses; }
+
 	/* Reads & writes to the 34010 I/O registers; place at 0xc0000000 */
 	virtual void io_register_w(offs_t offset, u16 data, u16 mem_mask = ~u16(0)) override;
 	virtual u16 io_register_r(offs_t offset) override;
@@ -971,6 +976,7 @@ public:
 protected:
 	// device-level overrides
 	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
 
 	virtual uint64_t execute_clocks_to_cycles(uint64_t clocks) const noexcept override { return (clocks + 8 - 1) / 8; }
 	virtual uint64_t execute_cycles_to_clocks(uint64_t cycles) const noexcept override { return (cycles * 8); }
@@ -992,6 +998,17 @@ protected:
 
 private:
 	static const opcode_func s_opcode_table[65536 >> 4];
+
+	void icache_flush();
+	void icache_fetch(offs_t pc);
+	uint16_t fetch_instruction_word(offs_t pc);
+
+	std::function<int (offs_t)> m_icache_fill;
+	uint32_t m_ic_tag[4];
+	uint8_t m_ic_present[4];
+	uint8_t m_ic_lru[4]; // most recently used first
+	uint8_t m_ic_frac = 0; // eighths of a machine state
+	uint64_t m_ic_misses = 0;
 
 	memory_access<32, 1, 3, ENDIANNESS_LITTLE>::cache m_cache;
 	memory_access<32, 1, 3, ENDIANNESS_LITTLE>::specific m_program;
