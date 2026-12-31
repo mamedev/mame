@@ -13,7 +13,7 @@ namespace osd::debugger::qt {
 LogWindow::LogWindow(DebuggerQt &debugger, QWidget *parent) :
 	WindowQt(debugger, nullptr)
 {
-	setWindowTitle("Debug: Machine Log");
+	setWindowTitle("Machine Log");
 
 	if (parent)
 	{

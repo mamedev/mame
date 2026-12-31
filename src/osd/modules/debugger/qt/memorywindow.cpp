@@ -29,7 +29,7 @@ MemoryWindow::MemoryWindow(DebuggerQt &debugger, QWidget *parent) :
 	WindowQt(debugger, nullptr),
 	m_inputHistory()
 {
-	setWindowTitle("Debug: Memory View");
+	setWindowTitle("Memory View");
 
 	if (parent)
 	{

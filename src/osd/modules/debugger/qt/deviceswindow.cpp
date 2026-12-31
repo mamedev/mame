@@ -118,7 +118,7 @@ DevicesWindow::DevicesWindow(DebuggerQt &debugger, QWidget *parent) :
 {
 	m_selected_device = nullptr;
 
-	setWindowTitle("Debug: All Devices");
+	setWindowTitle("All Devices");
 
 	if (parent != nullptr)
 	{

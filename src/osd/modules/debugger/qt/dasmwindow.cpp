@@ -26,7 +26,7 @@ DasmWindow::DasmWindow(DebuggerQt &debugger, QWidget *parent) :
 	WindowQt(debugger, nullptr),
 	m_inputHistory()
 {
-	setWindowTitle("Debug: Disassembly View");
+	setWindowTitle("Disassembly View");
 
 	if (parent)
 	{

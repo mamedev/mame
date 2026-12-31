@@ -163,7 +163,7 @@ void DeviceInformationWindow::saveConfigurationToNode(util::xml::data_node &node
 
 void DeviceInformationWindow::fill_device_information()
 {
-	setWindowTitle(util::string_format("Debug: Device %s", m_device->tag()).c_str());
+	setWindowTitle(util::string_format("Device %s", m_device->tag()).c_str());
 
 	QFrame *mainWindowFrame = new QFrame(this);
 	QVBoxLayout *vLayout = new QVBoxLayout(mainWindowFrame);
