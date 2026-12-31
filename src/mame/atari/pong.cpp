@@ -63,6 +63,7 @@ TODO: Volleyball...
 #include "nl_pong.h"
 #include "nl_pongdoubles.h"
 #include "nl_quadrapong.h"
+#include "nl_spacerace.h"
 
 #include "screen.h"
 #include "speaker.h"
@@ -221,6 +222,28 @@ private:
 		m_video->update_sync(data, time);
 	}
 
+};
+
+class spacerace_state : public ttl_mono_state
+{
+public:
+	spacerace_state(const machine_config &mconfig, device_type type, const char *tag)
+		: ttl_mono_state(mconfig, type, tag)
+	{
+	}
+
+	void spacerace(machine_config &config);
+
+private:
+	NETDEV_ANALOG_CALLBACK_MEMBER(video_cb)
+	{
+		m_video->update_monochrome(data, time);
+	}
+
+	NETDEV_ANALOG_CALLBACK_MEMBER(sync_cb)
+	{
+		m_video->update_sync(data, time);
+	}
 };
 
 
@@ -413,6 +436,16 @@ static INPUT_PORTS_START( quadrapong )
 	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1 )     NETLIST_LOGIC_PORT_CHANGED("maincpu", "coinsw")
 	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_START1 )     NETLIST_LOGIC_PORT_CHANGED("maincpu", "startsw")
 
+INPUT_PORTS_END
+
+static INPUT_PORTS_START( spacerace )
+	PORT_START("IN0")
+	PORT_BIT( 0x01, IP_ACTIVE_HIGH, IPT_COIN1 ) NETLIST_LOGIC_PORT_CHANGED("maincpu", "coinsw")
+	PORT_BIT( 0x02, IP_ACTIVE_HIGH, IPT_START1 ) NETLIST_LOGIC_PORT_CHANGED("maincpu", "startsw")
+	PORT_BIT( 0x04, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP ) PORT_PLAYER(1) NETLIST_LOGIC_PORT_CHANGED("maincpu", "p1up")
+	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN ) PORT_PLAYER(1) NETLIST_LOGIC_PORT_CHANGED("maincpu", "p1down")
+	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP ) PORT_PLAYER(2) NETLIST_LOGIC_PORT_CHANGED("maincpu", "p2up")
+	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN ) PORT_PLAYER(2) NETLIST_LOGIC_PORT_CHANGED("maincpu", "p2down")
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( breakout )
@@ -638,6 +671,36 @@ void quadrapong_state::quadrapong(machine_config &config)
 	DAC_16BIT_R2R_TWOS_COMPLEMENT(config, m_dac, 0).add_route(ALL_OUTPUTS, "speaker", 0.5); // unknown DAC
 }
 
+void spacerace_state::spacerace(machine_config &config)
+{
+	NETLIST_CPU(config, "maincpu", netlist::config::DEFAULT_CLOCK()).set_source(NETLIST_NAME(spacerace));
+
+	NETLIST_LOGIC_INPUT(config, "maincpu:coinsw", "COIN_SW.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:startsw", "START_SW.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:p1up", "P1_UP_SW.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:p1down", "P1_DOWN_SW.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:p2up", "P2_UP_SW.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:p2down", "P2_DOWN_SW.POS", 0);
+
+	NETLIST_ANALOG_OUTPUT(config, "maincpu:snd0").set_params("AUDIO", FUNC(spacerace_state::sound_cb_analog));
+	NETLIST_ANALOG_OUTPUT(config, "maincpu:vid0").set_params("videomix", FUNC(spacerace_state::video_cb));
+	NETLIST_ANALOG_OUTPUT(config, "maincpu:sync").set_params("COMPOSITE_SYNC", FUNC(spacerace_state::sync_cb));
+
+	SCREEN(config, "screen");
+	FIXFREQ(config, m_video)
+		.set_monitor_clock(MASTER_CLOCK_PONG)
+		.set_horz_params(H_TOTAL_PONG-66,H_TOTAL_PONG-40,H_TOTAL_PONG-8,H_TOTAL_PONG)
+		.set_vert_params(V_TOTAL_PONG-22,V_TOTAL_PONG-10,V_TOTAL_PONG-8,V_TOTAL_PONG)
+		.set_fieldcount(1)
+		.set_threshold(2.0)
+		.set_gain(0.65)
+		.set_horz_scale(2)
+		.set_screen("screen");		
+
+	SPEAKER(config, "speaker").front_center();
+	DAC_16BIT_R2R_TWOS_COMPLEMENT(config, m_dac, 0).add_route(ALL_OUTPUTS, "speaker", 0.5);
+}
+
 void rebound_state::rebound(machine_config &config)
 {
 	/* basic machine hardware */
@@ -701,6 +764,10 @@ ROM_START( quadrapong ) /* dummy to satisfy game entry*/
 	ROM_REGION( 0x10000, "maincpu", ROMREGION_ERASE00 )
 ROM_END
 
+ROM_START( spacerace ) /* dummy to satisfy game entry*/
+	ROM_REGION( 0x10000, "maincpu", ROMREGION_ERASE00 )
+ROM_END
+
 ROM_START( rebound ) /* dummy to satisfy game entry*/
 	ROM_REGION( 0x10000, "maincpu", ROMREGION_ERASE00 )
 ROM_END
@@ -753,6 +820,7 @@ GAME(  1973, pongd,     0, pongd,    pongd,     pong_state,     empty_init, ROT0
 GAMEL( 1974, rebound,   0, rebound,  rebound,   rebound_state,  empty_init, ROT0,  "Atari", "Rebound (Rev B)", MACHINE_SUPPORTS_SAVE, layout_rebound)
 GAMEL( 1976, breakout,  0, breakout, breakout,  breakout_state, empty_init, ROT90, "Atari", "Breakout", MACHINE_SUPPORTS_SAVE, layout_breakout)
 GAME( 1974, quadrapong, 0, quadrapong,quadrapong,quadrapong_state,empty_init,ROT0, "Atari", "Quadrapong", MACHINE_SUPPORTS_SAVE)
+GAME( 1973, spacerace, 0, spacerace, spacerace, spacerace_state, empty_init, ROT0, "Atari", "Space Race", MACHINE_SUPPORTS_SAVE)
 
 // 100% TTL
 //GAMEL(1974, spike,      rebound,  rebound,  rebound,  rebound_state,  empty_init, ROT0,  "Atari/Kee", "Spike", MACHINE_NO_SOUND | MACHINE_NOT_WORKING)
