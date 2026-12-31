@@ -881,9 +881,11 @@ u8 tek440x_state::videocntl_r()
 		ans |= BIT(m_videobase_offset + 23 + m_screen->hpos() / 16, 4) << 4;
 	}
 
-	if (m_screen->hblank() == 0)
+	if (!m_screen->hblank())
+	{
 		ans |= 0x40;
-
+	}
+	
 	// reading out from valid location
 	if ((m_videobase_offset + 23) >= 0)
 	{
