@@ -799,10 +799,15 @@
     resolving flickering in Accounting mode.
   - Derived Super Draw's machine configuration and input
     definitions from Top Draw.
+  - Isolated Top Draw and Super Draw functionality in a
+    dedicated derived class (topdraw_state).
+  - Investigated port EFh reads through debugger analysis.
+  - Removed program counter-dependent status handling
+    for Top Draw and Super Draw.
   - Verified gameplay, graphics, and Accounting functionality
-    in both sets.
-  - Further identification and verification of DIP switch
-    functions is ongoing.
+    through regression testing.
+  - Further investigation of hardware timing, Accounting
+    signals, and DIP switch functions is ongoing.
 
 *******************************************************************************/
 
@@ -843,12 +848,12 @@ public:
 		driver_device(mconfig, type, tag),
 		m_maincpu(*this, "maincpu"),
 		m_ppi8255(*this, "ppi8255_%u", 0),
-		m_discrete(*this, "discrete"),
 		m_gfxdecode(*this, "gfxdecode"),
 		m_screen(*this, "screen"),
+		m_nvram(*this, "nvram"),
+		m_discrete(*this, "discrete"),
 		m_palette(*this, "palette"),
 		m_hopper(*this, "hopper"),
-		m_nvram(*this, "nvram"),
 		m_decrypted_opcodes(*this, "decrypted_opcodes"),
 		m_lamps(*this, "lamp%u", 0U)
 	{ }
@@ -872,13 +877,10 @@ public:
 	void cgidjp(machine_config &config) ATTR_COLD;
 	void cdrawpkr(machine_config &config) ATTR_COLD;
 	void krampcb4(machine_config &config) ATTR_COLD;
-	void superdraw(machine_config &config) ATTR_COLD;
-    void topdrawc(machine_config &config) ATTR_COLD;
 
 	void init_enc() ATTR_COLD;
 	void init_unka() ATTR_COLD;
 	void init_kram4() ATTR_COLD;
-	void init_topdrawa() ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -886,17 +888,26 @@ protected:
 
 	void noraut_base(machine_config &config) ATTR_COLD;
 
-	virtual void machine_reset() override ATTR_COLD;
-
-private:
 	void ppi2_obf_w(int state);
-	TIMER_CALLBACK_MEMBER(ppi2_ack);
-	uint8_t test2_r();
 	uint8_t test3_r();
-	uint8_t test4_r();
-	TIMER_DEVICE_CALLBACK_MEMBER(test_timer_cb);
 	void mainlamps_w(uint8_t data);
 	void soundlamps_w(uint8_t data);
+
+	std::unique_ptr<uint16_t[]> m_np_vram;
+	required_device<cpu_device> m_maincpu;
+	required_device_array<i8255_device, 3> m_ppi8255;
+	required_device<gfxdecode_device> m_gfxdecode;
+	required_device<screen_device> m_screen;
+	required_shared_ptr<uint8_t> m_nvram;
+
+	int m_vreg = 0;
+	int m_test_count = 0;
+
+private:
+	TIMER_CALLBACK_MEMBER(ppi2_ack);
+	uint8_t test2_r();
+	uint8_t test4_r();
+	TIMER_DEVICE_CALLBACK_MEMBER(test_timer_cb);
 	void counterlamps_w(uint8_t data);
 	void ppi2_b_w(uint8_t data);
 	void norautp_palette(palette_device &palette) const;
@@ -929,57 +940,68 @@ private:
 	void nortest1_map(address_map &map) ATTR_COLD;
 	void ssjkrpkr_map(address_map &map) ATTR_COLD;
 	void krampcb4_map(address_map &map) ATTR_COLD;
-	// TopDraw / SuperDraw input and status handlers
-	uint8_t topdraw_in1_r();
-	uint8_t topdraw_status_r();
-
-	// TopDraw / SuperDraw output handlers
-	void topdraw_mainlamps_w(uint8_t data);
-	void topdraw_soundlamps_w(uint8_t data);
-	void topdraw_ppi2_pc_w(uint8_t data);
-
-	// TopDraw / SuperDraw video
-	uint32_t screen_update_topdraw(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
-	void topdraw_palette(palette_device &palette) const;
-
-	// TopDraw / SuperDraw address maps
-	void topdraw_common_map(address_map &map) ATTR_COLD;
-	void topdrawc_map(address_map &map) ATTR_COLD;
-	void superdraw_map(address_map &map) ATTR_COLD;
-	void topdraw_portmap(address_map &map) ATTR_COLD;
-
-	// TopDraw / SuperDraw machine configuration
-	void topdraw_common_video(machine_config &config) ATTR_COLD;
 
 	uint8_t nvram_r(offs_t offset);
 	void nvram_w(offs_t offset, uint8_t data);
 	void nvunlock_w(offs_t offset, uint8_t data);
 
-	std::unique_ptr<uint16_t[]> m_np_vram;
-	required_device<cpu_device> m_maincpu;
-	required_device_array<i8255_device, 3> m_ppi8255;
 	required_device<discrete_sound_device> m_discrete;
-	required_device<gfxdecode_device> m_gfxdecode;
-	required_device<screen_device> m_screen;
 	required_device<palette_device> m_palette;
 	required_device<ticket_dispenser_device> m_hopper;
-	required_shared_ptr<uint8_t> m_nvram;
 	optional_shared_ptr<uint8_t> m_decrypted_opcodes;
 	output_finder<12> m_lamps;
 
 	bool m_display_line_control = false;
 	bool m_nvunlock = false;
 	uint8_t m_videoram[0x800] = {};
-	int m_vreg = 0;
 	int m_test3 = 1;
 	int m_test3b = 0;
-	int m_test_count = 0;
+};
 
-	// TopDraw / SuperDraw accounting state
+class topdraw_state : public norautp_state
+{
+public:
+	topdraw_state(const machine_config &mconfig, device_type type, const char *tag) :
+		norautp_state(mconfig, type, tag)
+	{ }
+
+	void topdrawc(machine_config &config) ATTR_COLD;
+	void superdraw(machine_config &config) ATTR_COLD;
+
+	void init_topdrawa() ATTR_COLD;
+
+protected:
+	virtual void machine_start() override ATTR_COLD;
+	virtual void machine_reset() override ATTR_COLD;
+
+private:
+	// Input and status handlers
+	uint8_t topdraw_in1_r();
+	uint8_t topdraw_status_r();
+
+	// Output handlers
+	void topdraw_mainlamps_w(uint8_t data);
+	void topdraw_soundlamps_w(uint8_t data);
+	void topdraw_ppi2_pc_w(uint8_t data);
+
+	// Video
+	uint32_t screen_update_topdraw(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
+	void topdraw_palette(palette_device &palette) const;
+
+	// Address maps
+	void topdraw_common_map(address_map &map) ATTR_COLD;
+	void topdrawc_map(address_map &map) ATTR_COLD;
+	void superdraw_map(address_map &map) ATTR_COLD;
+	void topdraw_portmap(address_map &map) ATTR_COLD;
+
+	// Machine configuration
+	void topdraw_common_video(machine_config &config) ATTR_COLD;
+
+	// Accounting state
 	bool m_topdraw_accounting_active = false;
 	bool m_topdraw_accounting_chord = false;
 
-	// TopDraw / SuperDraw video state
+	// Video state
 	bool m_topdraw_small_rows = false;
 	bool m_topdraw_deal_lamp = false;
 	uint8_t m_topdraw_mainlamps = 0;
@@ -987,11 +1009,15 @@ private:
 	uint16_t m_topdraw_paytable_vram[64] = {};
 };
 
-
 void norautp_state::machine_start()
 {
 	save_item(NAME(m_videoram));
 	save_item(NAME(m_nvunlock));
+}
+
+void topdraw_state::machine_start()
+{
+	norautp_state::machine_start();
 
 	save_item(NAME(m_topdraw_accounting_active));
 	save_item(NAME(m_topdraw_accounting_chord));
@@ -1002,10 +1028,12 @@ void norautp_state::machine_start()
 	save_item(NAME(m_topdraw_paytable_vram));
 }
 
-void norautp_state::machine_reset()
+void topdraw_state::machine_reset()
 {
-    m_topdraw_accounting_active = false;
-    m_topdraw_accounting_chord = false;
+	norautp_state::machine_reset();
+
+	m_topdraw_accounting_active = false;
+	m_topdraw_accounting_chord = false;
 	m_topdraw_small_rows = false;
 	m_topdraw_deal_lamp = false;
 	m_topdraw_mainlamps = 0;
@@ -1059,7 +1087,7 @@ uint32_t norautp_state::screen_update_dphl(screen_device &screen, bitmap_ind16 &
 	return 0;
 }
 
-uint32_t norautp_state::screen_update_topdraw(
+uint32_t topdraw_state::screen_update_topdraw(
     screen_device &screen,
     bitmap_ind16 &bitmap,
     const rectangle &cliprect)
@@ -1202,7 +1230,7 @@ void norautp_state::bp_based_palette(palette_device &palette) const
 	}
 }
 
-void norautp_state::topdraw_palette(palette_device &palette) const
+void topdraw_state::topdraw_palette(palette_device &palette) const
 {
     uint8_t const *const color_prom = memregion("proms")->base();
 
@@ -1258,7 +1286,7 @@ void norautp_state::mainlamps_w(uint8_t data)
 //  popmessage("lamps: %02x", data);
 }
 
-void norautp_state::topdraw_mainlamps_w(uint8_t data)
+void topdraw_state::topdraw_mainlamps_w(uint8_t data)
 {
     m_topdraw_mainlamps = data;
 
@@ -1315,7 +1343,7 @@ void norautp_state::soundlamps_w(uint8_t data)
 //  popmessage("sound bits 4-5-6-7: %02x, %02x, %02x, %02x", ((data >> 4) & 0x01), ((data >> 5) & 0x01), ((data >> 6) & 0x01), ((data >> 7) & 0x01));
 }
 
-void norautp_state::topdraw_soundlamps_w(uint8_t data)
+void topdraw_state::topdraw_soundlamps_w(uint8_t data)
 {
     m_topdraw_deal_lamp = BIT(data, 0);
 
@@ -1342,7 +1370,7 @@ void norautp_state::ppi2_b_w(uint8_t data)
 
 }
 
-void norautp_state::topdraw_ppi2_pc_w(uint8_t data)
+void topdraw_state::topdraw_ppi2_pc_w(uint8_t data)
 {
     // Experimental character-size control.
     m_topdraw_small_rows = BIT(data, 1);
@@ -1395,31 +1423,27 @@ uint8_t norautp_state::test4_r()
 	return m_test3;
 }
 
-uint8_t norautp_state::topdraw_status_r()
+uint8_t topdraw_state::topdraw_status_r()
 {
-    // Check the Accounting button combination.
-    topdraw_in1_r();
+	topdraw_in1_r();
 
-    if (m_maincpu->pc() == 0x48 || m_maincpu->pc() == 0x747)
-        return test3_r();
+	uint8_t const mode = ioport("MODE")->read();
+	uint8_t status = (m_test_count & 0x0f) | 0x10 | (mode & 0x40);
 
-    uint8_t mode = ioport("MODE")->read();
-    uint8_t status = test3_r() | (mode & 0x40);
+	if ((mode & 0x80) && m_topdraw_accounting_active)
+	{
+		status &= ~0x0e;
 
-    if ((mode & 0x80) && m_topdraw_accounting_active)
-    {
-        status &= ~0x0e;
+		// Experimental 625 Hz diagnostic clock.
+		// Actual hardware frequency is unknown.
+		if (BIT(m_test_count, 3))
+			status |= 0x06;
+	}
 
-        // Experimental 625 Hz diagnostic clock.
-        // Actual hardware frequency is unknown.
-        if (BIT(m_test_count, 3))
-            status |= 0x06;
-    }
-
-    return status;
+	return status;
 }
 
-uint8_t norautp_state::topdraw_in1_r()
+uint8_t topdraw_state::topdraw_in1_r()
 {
     constexpr uint8_t chord_mask = 0x85;
 
@@ -1743,7 +1767,7 @@ void norautp_state::krampcb4_map(address_map &map)
 //  map(0xff00, 0xffff).ram();
 }
 
-void norautp_state::topdrawc_map(address_map &map)
+void topdraw_state::topdrawc_map(address_map &map)
 {
 	topdraw_common_map(map);
 
@@ -1752,7 +1776,7 @@ void norautp_state::topdrawc_map(address_map &map)
     map(0x8002, 0x8003).rom().region("maincpu", 0x0002);
 }
 
-void norautp_state::superdraw_map(address_map &map)
+void topdraw_state::superdraw_map(address_map &map)
 {
 	topdraw_common_map(map);
 
@@ -1761,7 +1785,7 @@ void norautp_state::superdraw_map(address_map &map)
     map(0x8003, 0x8003).portr("DSW3");
 }
 
-void norautp_state::topdraw_common_map(address_map &map)
+void topdraw_state::topdraw_common_map(address_map &map)
 {
     map(0x0000, 0x7fff).rom();
     map(0x8004, 0x9fff).rom().region("maincpu", 0x0004);
@@ -1796,14 +1820,14 @@ void norautp_state::drhl_portmap(address_map &map)
 	map(0xef, 0xef).r(FUNC(norautp_state::test4_r));
 }
 
-void norautp_state::topdraw_portmap(address_map &map)
+void topdraw_state::topdraw_portmap(address_map &map)
 {
     map.global_mask(0xff);
 
     map(0x7c, 0x7f).rw("ppi8255_0", FUNC(i8255_device::read), FUNC(i8255_device::write));
     map(0xbc, 0xbf).rw("ppi8255_1", FUNC(i8255_device::read), FUNC(i8255_device::write));
     map(0xdc, 0xdf).rw("ppi8255_2", FUNC(i8255_device::read), FUNC(i8255_device::write));
-    map(0xef, 0xef).r(FUNC(norautp_state::topdraw_status_r));
+    map(0xef, 0xef).r(FUNC(topdraw_state::topdraw_status_r));
 }
 
 /*********************************************
@@ -3308,36 +3332,36 @@ void norautp_state::krampcb4(machine_config &config)
 	m_discrete->set_intf(dphl_discrete);
 }
 
-void norautp_state::topdraw_common_video(machine_config &config)
+void topdraw_state::topdraw_common_video(machine_config &config)
 {
-    m_ppi8255[2]->out_pc_callback().set(FUNC(norautp_state::topdraw_ppi2_pc_w));
+    m_ppi8255[2]->out_pc_callback().set(FUNC(topdraw_state::topdraw_ppi2_pc_w));
 
-    m_screen->set_screen_update(FUNC(norautp_state::screen_update_topdraw));
+    m_screen->set_screen_update(FUNC(topdraw_state::screen_update_topdraw));
 
-    PALETTE(config.replace(), "palette", FUNC(norautp_state::topdraw_palette), 512);
+    PALETTE(config.replace(), "palette", FUNC(topdraw_state::topdraw_palette), 512);
 
-    m_ppi8255[1]->out_pc_callback().set(FUNC(norautp_state::topdraw_soundlamps_w));
+    m_ppi8255[1]->out_pc_callback().set(FUNC(topdraw_state::topdraw_soundlamps_w));
 
-    m_ppi8255[0]->out_pb_callback().set(FUNC(norautp_state::topdraw_mainlamps_w));
+    m_ppi8255[0]->out_pb_callback().set(FUNC(topdraw_state::topdraw_mainlamps_w));
 }
 
-void norautp_state::topdrawc(machine_config &config)
+void topdraw_state::topdrawc(machine_config &config)
 {
     dphl(config);
 
-    m_maincpu->set_addrmap(AS_PROGRAM, &norautp_state::topdrawc_map);
-    m_maincpu->set_addrmap(AS_IO, &norautp_state::topdraw_portmap);
+    m_maincpu->set_addrmap(AS_PROGRAM, &topdraw_state::topdrawc_map);
+    m_maincpu->set_addrmap(AS_IO, &topdraw_state::topdraw_portmap);
 
-    m_ppi8255[1]->in_pb_callback().set(FUNC(norautp_state::topdraw_in1_r));
+    m_ppi8255[1]->in_pb_callback().set(FUNC(topdraw_state::topdraw_in1_r));
 
     topdraw_common_video(config);
 }
 
-void norautp_state::superdraw(machine_config &config)
+void topdraw_state::superdraw(machine_config &config)
 {
 	topdrawc(config);
 
-    m_maincpu->set_addrmap(AS_PROGRAM, &norautp_state::superdraw_map);
+    m_maincpu->set_addrmap(AS_PROGRAM, &topdraw_state::superdraw_map);
 }
 
 /*********************************************
@@ -7281,7 +7305,7 @@ void norautp_state::init_kram4()
 	}
 }
 
-void norautp_state::init_topdrawa()
+void topdraw_state::init_topdrawa()
 {
     uint8_t *rom = memregion("maincpu")->base();
 
@@ -7381,12 +7405,12 @@ GAME(  1984, krampcb7,  0,        krampcb4,  dphl,       norautp_state, init_kra
 GAME(  1984, krampcb8,  0,        krampcb4,  dphl,       norautp_state, init_kram4, ROT0, "M.Kramer Manufacturing.",     "System 3000 Kramergame Poker (encrypted set 5)", MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )  // encrypted
 GAME(  198?, krampcb9,  0,        krampcb4,  dphl,       norautp_state, init_kram4, ROT0, "M.Kramer Manufacturing.",     "unknown Kramer Poker (encrypted)",  MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING )  // encrypted
 //Top Draw sets
-GAMEL(  198?, topdraw,   0,        topdrawc,  topdrawc,  norautp_state, init_topdrawa, ROT0, "SMS Manufacturing Corp.",  "Top Draw  (set 1)",                MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING,                                                 layout_noraut10 )
-GAMEL(  1987, topdrawa,  topdraw,  topdrawc,  topdrawc,  norautp_state, init_topdrawa, ROT0, "SMS Manufacturing Corp.",  "Top Draw  (set 2)",                0,                                                 layout_noraut10 ) //never was encrypted
-GAMEL(  1987, topdrawb,  topdraw,  topdrawc,  topdrawc,  norautp_state, empty_init,    ROT0, "SMS Manufacturing Corp.",  "Top Draw  (set 3)",                0,                                                 layout_noraut10 ) //never was encrypted
-GAMEL(  1987, topdrawba, topdraw,  topdrawc,  topdrawc,  norautp_state, empty_init,    ROT0, "SMS Manufacturing Corp.",  "Top Draw  (set 4)",                0,                                                 layout_noraut10 ) //never was encrypted
-GAMEL(  1987, topdrawc,  topdraw,  topdrawc,  topdrawc,  norautp_state, empty_init,    ROT0, "SMS MFG. 1987",            "Top Draw  (set 5)",                0,                                                 layout_noraut10 ) //never was encrypted
-GAMEL(  1988, superdraw,  0,      superdraw, superdraw,  norautp_state, empty_init,    ROT0, "M & S Research",           "Super Draw 1988",                 0,                                                 layout_noraut10 ) //Top Draw mod
+GAMEL(  198?, topdraw,   0,        topdrawc,  topdrawc,  topdraw_state, init_topdrawa, ROT0, "SMS Manufacturing Corp.",  "Top Draw  (set 1)",                MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING,                                                 layout_noraut10 )
+GAMEL(  1987, topdrawa,  topdraw,  topdrawc,  topdrawc,  topdraw_state, init_topdrawa, ROT0, "SMS Manufacturing Corp.",  "Top Draw  (set 2)",                0,                                                 layout_noraut10 ) //never was encrypted
+GAMEL(  1987, topdrawb,  topdraw,  topdrawc,  topdrawc,  topdraw_state, empty_init,    ROT0, "SMS Manufacturing Corp.",  "Top Draw  (set 3)",                0,                                                 layout_noraut10 ) //never was encrypted
+GAMEL(  1987, topdrawba, topdraw,  topdrawc,  topdrawc,  topdraw_state, empty_init,    ROT0, "SMS Manufacturing Corp.",  "Top Draw  (set 4)",                0,                                                 layout_noraut10 ) //never was encrypted
+GAMEL(  1987, topdrawc,  topdraw,  topdrawc,  topdrawc,  topdraw_state, empty_init,    ROT0, "SMS MFG. 1987",            "Top Draw  (set 5)",                0,                                                 layout_noraut10 ) //never was encrypted
+GAMEL(  1988, superdraw,  0,      superdraw, superdraw,  topdraw_state, empty_init,    ROT0, "M & S Research",           "Super Draw 1988",                 0,                                                 layout_noraut10 ) //Top Draw mod
 
 
 // The following ones also have a custom 68705 MCU
