@@ -446,6 +446,17 @@ static INPUT_PORTS_START( spacerace )
 	PORT_BIT( 0x08, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN ) PORT_PLAYER(1) NETLIST_LOGIC_PORT_CHANGED("maincpu", "p1down")
 	PORT_BIT( 0x10, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP ) PORT_PLAYER(2) NETLIST_LOGIC_PORT_CHANGED("maincpu", "p2up")
 	PORT_BIT( 0x20, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN ) PORT_PLAYER(2) NETLIST_LOGIC_PORT_CHANGED("maincpu", "p2down")
+	/*PORT_BIT( 0x01, IP_ACTIVE_LOW, IPT_COIN1 )         NETLIST_LOGIC_PORT_CHANGED("maincpu", "coinsw")
+	PORT_BIT( 0x02, IP_ACTIVE_LOW, IPT_START1 )        NETLIST_LOGIC_PORT_CHANGED("maincpu", "startsw")
+	PORT_BIT( 0x04, IP_ACTIVE_LOW, IPT_JOYSTICK_UP )   PORT_PLAYER(1) NETLIST_LOGIC_PORT_CHANGED("maincpu", "p1up")
+	PORT_BIT( 0x08, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN ) PORT_PLAYER(1) NETLIST_LOGIC_PORT_CHANGED("maincpu", "p1down")
+	PORT_BIT( 0x10, IP_ACTIVE_LOW, IPT_JOYSTICK_UP )   PORT_PLAYER(2) NETLIST_LOGIC_PORT_CHANGED("maincpu", "p2up")
+	PORT_BIT( 0x20, IP_ACTIVE_LOW, IPT_JOYSTICK_DOWN ) PORT_PLAYER(2) NETLIST_LOGIC_PORT_CHANGED("maincpu", "p2down")*/
+
+	PORT_START("DIPS")
+	PORT_DIPNAME( 0x01, 0x00, DEF_STR( Coinage ) ) PORT_DIPLOCATION("SW1:1") NETLIST_LOGIC_PORT_CHANGED("maincpu", "dsw1")
+	PORT_DIPSETTING(    0x00, DEF_STR( 1C_1C ) )
+	PORT_DIPSETTING(    0x01, DEF_STR( 1C_2C ) )
 INPUT_PORTS_END
 
 static INPUT_PORTS_START( breakout )
@@ -681,6 +692,7 @@ void spacerace_state::spacerace(machine_config &config)
 	NETLIST_LOGIC_INPUT(config, "maincpu:p1down", "P1_DOWN_SW.POS", 0);
 	NETLIST_LOGIC_INPUT(config, "maincpu:p2up", "P2_UP_SW.POS", 0);
 	NETLIST_LOGIC_INPUT(config, "maincpu:p2down", "P2_DOWN_SW.POS", 0);
+	NETLIST_LOGIC_INPUT(config, "maincpu:dsw1", "DSW1.POS", 0);
 
 	NETLIST_ANALOG_OUTPUT(config, "maincpu:snd0").set_params("AUDIO", FUNC(spacerace_state::sound_cb_analog));
 	NETLIST_ANALOG_OUTPUT(config, "maincpu:vid0").set_params("videomix", FUNC(spacerace_state::video_cb));
