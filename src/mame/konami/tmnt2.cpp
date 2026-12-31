@@ -13,8 +13,8 @@ driver by Nicola Salmoria
 
 Notes:
 - Golfing Greats has a peculiar way to know where the ball is laying: the
-  hardware latches the color of roz pixel at the center (more or less) of the
-  screen, and uses that to determine if it's water, fairway etc.
+  hardware latches the roz pixel under an invisible ball marker sprite, and
+  uses that to determine if it's water, fairway etc.
 - glfgreatj uses a special controller.
   1 "shot controller (with stance selection button on the top of it)" and 3
   buttons for shot direction (right/left) and club selection.
@@ -27,10 +27,6 @@ Notes:
   trick to disable sprites by simply not triggering OBJDMA.
 
 TODO:
-- glfgreat: imperfect protection emulation:
-  1. putting to MAX power on green causes the game to return an incorrect
-     value a.k.a. it detects a bunker/rough/water hazard;
-  2. top/back spins doesn't have any effect in-game;
 - prmrsocr: when the field rotates before the penalty kicks, parts of the
   053936 tilemap that shouldn't be seen are visible. Maybe the tilemap ROM is
   banked, or there are controls to clip the visible region (registers 0x06 and
@@ -319,7 +315,6 @@ protected:
 
 	// video-related
 	tilemap_t *m_roz_tilemap = nullptr;
-	uint16_t m_glfgreat_pixel = 0;
 	uint8_t m_roz_char_bank = 0;
 };
 
@@ -344,6 +339,10 @@ private:
 	uint16_t glfgreat_ball_r();
 
 	TILE_GET_INFO_MEMBER(glfgreat_get_roz_tile_info);
+	K053244_CB_MEMBER(glfgreat_sprite_callback);
+
+	void find_ball_marker(int state);
+	TIMER_CALLBACK_MEMBER(update_ball_latch);
 
 	void glfgreat_audio_map(address_map &map) ATTR_COLD;
 	void glfgreat_main_map(address_map &map) ATTR_COLD;
@@ -353,6 +352,14 @@ private:
 	uint8_t m_controller_select = 0;
 	uint8_t m_roz_rom_bank = 0;
 	uint8_t m_roz_rom_mode = 0;
+
+	// ball lie latch
+	bitmap_ind16 m_hit_obj_bitmap;
+	bitmap_ind16 m_hit_roz_bitmap;
+	bitmap_ind8 m_hit_pri_bitmap;
+	emu_timer *m_ball_latch_timer = nullptr;
+	bool m_hit_pass = false;
+	uint8_t m_ball_latch = 0;
 };
 
 // with K054539 sound hardware
@@ -852,7 +859,13 @@ void glfgreat_state::video_start()
 	save_item(NAME(m_roz_rom_bank));
 	save_item(NAME(m_roz_rom_mode));
 
-	save_item(NAME(m_glfgreat_pixel));
+	m_screen->register_screen_bitmap(m_hit_obj_bitmap);
+	m_screen->register_screen_bitmap(m_hit_roz_bitmap);
+	m_screen->register_screen_bitmap(m_hit_pri_bitmap);
+
+	m_ball_latch_timer = timer_alloc(FUNC(glfgreat_state::update_ball_latch), this);
+
+	save_item(NAME(m_ball_latch));
 }
 
 void prmrsocr_state::video_start()
@@ -1129,14 +1142,61 @@ uint32_t lgtnfght_state::screen_update_lgtnfght(screen_device &screen, bitmap_in
 
 uint16_t glfgreat_state::glfgreat_ball_r()
 {
-#ifdef MAME_DEBUG
-	popmessage("%04x", m_glfgreat_pixel);
-#endif
-	// if out of the ROZ layer palette range, it's in the water - return 0
-	if (m_glfgreat_pixel < 0x400 || m_glfgreat_pixel >= 0x500)
-		return 0;
+	return m_ball_latch;
+}
+
+K053244_CB_MEMBER(glfgreat_state::glfgreat_sprite_callback)
+{
+	if (m_hit_pass)
+	{
+		// raw color and pen, no priority
+		color &= 0x1f;
+		priority = 0;
+	}
 	else
-		return m_glfgreat_pixel & 0xff;
+	{
+		lgtnfght_sprite_callback(code, color, priority);
+	}
+}
+
+void glfgreat_state::find_ball_marker(int state)
+{
+	// sprites are already buffered when the visible area starts
+	if (state)
+		return;
+
+	// raw sprites
+	rectangle const &visarea = m_screen->visible_area();
+	m_hit_obj_bitmap.fill(0, visarea);
+	m_hit_pri_bitmap.fill(0, visarea);
+	m_hit_pass = true;
+	m_k053245->sprites_draw(m_hit_obj_bitmap, visarea, m_hit_pri_bitmap);
+	m_hit_pass = false;
+
+	// last marker pixel in raster order wins
+	for (int y = visarea.bottom(); y >= visarea.top(); y--)
+	{
+		uint16_t const *const obj = &m_hit_obj_bitmap.pix(y);
+		for (int x = visarea.right(); x >= visarea.left(); x--)
+		{
+			if ((obj[x] & 0x1fe) == 0x1fe)
+			{
+				m_ball_latch_timer->adjust(m_screen->time_until_pos(y, x), (y << 16) | x);
+				return;
+			}
+		}
+	}
+}
+
+TIMER_CALLBACK_MEMBER(glfgreat_state::update_ball_latch)
+{
+	// raw roz pixel, sampled when the beam reaches the marker
+	int const x = param & 0xffff;
+	int const y = param >> 16;
+	rectangle const pixel(x, x, y, y);
+	m_hit_roz_bitmap.fill(0, pixel);
+	m_k053936->zoom_draw(*m_screen, m_hit_roz_bitmap, pixel, m_roz_tilemap, TILEMAP_DRAW_OPAQUE, 0, 1);
+	m_ball_latch = m_hit_roz_bitmap.pix(y, x) & 0xff;
 }
 
 uint32_t tmnt2_roz_base_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
@@ -1174,7 +1234,6 @@ uint32_t tmnt2_roz_base_state::screen_update(screen_device &screen, bitmap_ind16
 	if (m_layerpri[0] >= 0x30 && m_layerpri[1] < 0x30)
 	{
 		m_k053936->zoom_draw(screen, bitmap, cliprect, m_roz_tilemap, 0, 1, 1);
-		m_glfgreat_pixel = bitmap.pix(0x80, 0x105);
 	}
 
 	m_k052109->tilemap_draw(screen, bitmap, cliprect, layer[1], 0, 2);
@@ -1182,7 +1241,6 @@ uint32_t tmnt2_roz_base_state::screen_update(screen_device &screen, bitmap_ind16
 	if (m_layerpri[1] >= 0x30 && m_layerpri[2] < 0x30)
 	{
 		m_k053936->zoom_draw(screen, bitmap, cliprect, m_roz_tilemap, 0, 1, 1);
-		m_glfgreat_pixel = bitmap.pix(0x80, 0x105);
 	}
 
 	m_k052109->tilemap_draw(screen, bitmap, cliprect, layer[2], 0, 4);
@@ -1190,7 +1248,6 @@ uint32_t tmnt2_roz_base_state::screen_update(screen_device &screen, bitmap_ind16
 	if (m_layerpri[2] >= 0x30)
 	{
 		m_k053936->zoom_draw(screen, bitmap, cliprect, m_roz_tilemap, 0, 1, 1);
-		m_glfgreat_pixel = bitmap.pix(0x80, 0x105);
 	}
 
 	m_k053245->sprites_draw(bitmap, cliprect, screen.priority());
@@ -1389,7 +1446,7 @@ void glfgreat_state::glfgreat_main_map(address_map &map)
 	map(0x120002, 0x120003).portr("P3_P4");
 	map(0x120004, 0x120005).portr("COINS_DSW3");
 	map(0x120006, 0x120007).portr("DSW1_DSW2");
-	map(0x121000, 0x121001).r(FUNC(glfgreat_state::glfgreat_ball_r));   /* returns the color of the center pixel of the roz layer */
+	map(0x121000, 0x121001).r(FUNC(glfgreat_state::glfgreat_ball_r));   // roz pixel under the ball marker sprite
 	map(0x122000, 0x122001).w(FUNC(glfgreat_state::glfgreat_122000_w));
 	map(0x123000, 0x123000).rw("adc", FUNC(adc0804_device::read), FUNC(adc0804_device::write));
 	map(0x124000, 0x124001).w("watchdog", FUNC(watchdog_timer_device::reset16_w));
@@ -2568,6 +2625,7 @@ void glfgreat_state::glfgreat(machine_config &config)
 	SCREEN(config, m_screen);
 	m_screen->set_raw(24_MHz_XTAL / 4, 384, 0+16, 320-16, 264, 16, 240);
 	m_screen->set_screen_update(FUNC(glfgreat_state::screen_update));
+	m_screen->screen_vblank().set(FUNC(glfgreat_state::find_ball_marker));
 	m_screen->set_palette(m_palette);
 
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_glfgreat);
@@ -2584,7 +2642,7 @@ void glfgreat_state::glfgreat(machine_config &config)
 
 	K053245(config, m_k053245, 24_MHz_XTAL);
 	m_k053245->set_palette(m_palette);
-	m_k053245->set_sprite_callback(FUNC(glfgreat_state::lgtnfght_sprite_callback));
+	m_k053245->set_sprite_callback(FUNC(glfgreat_state::glfgreat_sprite_callback));
 
 	K053936(config, m_k053936);
 	m_k053936->set_wrap(1);
