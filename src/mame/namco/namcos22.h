@@ -73,6 +73,16 @@ struct namcos22_polyvertex
 	int bri;  // 0..0xff
 };
 
+// a quad, and one more for each plane it's clipped to
+#define NAMCOS22_MAX_CLIPVERTS (4 + 5)
+
+struct namcos22_clipvertex
+{
+	poly3d_t x, y, z;
+	poly3d_t u, v;
+	poly3d_t bri;
+};
+
 struct namcos22_scenenode
 {
 	namcos22_scenenode_type type;
@@ -87,7 +97,6 @@ struct namcos22_scenenode
 		struct
 		{
 			int vx, vy;
-			int vu, vd, vl, vr;
 			int texturebank;
 			int color;
 			int cmode;
@@ -96,7 +105,8 @@ struct namcos22_scenenode
 			int cz_adjust;
 			int objectflags;
 			bool direct;
-			namcos22_polyvertex v[4];
+			int clipverts;
+			namcos22_clipvertex v[NAMCOS22_MAX_CLIPVERTS];
 		} quad;
 
 		struct
@@ -382,6 +392,7 @@ protected:
 	void transform_normal(float *nx, float *ny, float *nz, float m[4][4]);
 	void register_normals(int addr, float m[4][4]);
 
+	int clip_quad(const namcos22_polyvertex *v, namcos22_clipvertex *clipv) const;
 	void blit_single_quad(u32 color, u32 addr, float m[4][4], int polyshift, int flags, int packetformat);
 	void blit_quads(int addr, int len, float m[4][4]);
 	void blit_polyobject(int code, float m[4][4]);

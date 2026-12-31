@@ -294,6 +294,18 @@ inline void namcos22_renderer::dispatch_scanline_poly(scanline_func callback, in
 		case 6:
 			render_polygon<6,4>(m_cliprect, render_delegate(callback, this), clipv);
 			break;
+
+		case 7:
+			render_polygon<7,4>(m_cliprect, render_delegate(callback, this), clipv);
+			break;
+
+		case 8:
+			render_polygon<8,4>(m_cliprect, render_delegate(callback, this), clipv);
+			break;
+
+		case 9:
+			render_polygon<9,4>(m_cliprect, render_delegate(callback, this), clipv);
+			break;
 	}
 }
 
@@ -301,62 +313,31 @@ inline void namcos22_renderer::dispatch_scanline_poly(scanline_func callback, in
 
 void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bitmap, struct namcos22_scenenode *node)
 {
-	vertex_t v[4];
-	vertex_t clipv[6];
-	int clipverts;
-	int vertnum;
+	vertex_t clipv[NAMCOS22_MAX_CLIPVERTS];
+	const int clipverts = node->data.quad.clipverts;
 	const bool direct = node->data.quad.direct;
 
-	// scene clip
 	const int cx = 320 + node->data.quad.vx;
 	const int cy = 240 + node->data.quad.vy;
-	m_cliprect.set(cx + node->data.quad.vl, cx - node->data.quad.vr - 1, cy + node->data.quad.vu, cy - node->data.quad.vd - 1);
-	m_cliprect &= screen.visible_area();
 
-	// non-direct case: project and z-clip
-	if (!direct)
+	// quads are already clipped to their window, direct ones can go off the screen
+	m_cliprect = screen.visible_area();
+
+	for (int vertnum = 0; vertnum < clipverts; vertnum++)
 	{
-		for (vertnum = 0; vertnum < 4; vertnum++)
-		{
-			v[vertnum].x = node->data.quad.v[vertnum].x;
-			v[vertnum].y = node->data.quad.v[vertnum].y;
-			v[vertnum].p[0] = node->data.quad.v[vertnum].z;
-			v[vertnum].p[1] = node->data.quad.v[vertnum].u;
-			v[vertnum].p[2] = node->data.quad.v[vertnum].v;
-			v[vertnum].p[3] = node->data.quad.v[vertnum].bri;
-		}
+		const namcos22_clipvertex &v = node->data.quad.v[vertnum];
 
-		clipverts = zclip_if_less<4>(4, v, clipv, 0.00001);
-		assert(clipverts <= std::size(clipv));
-		if (clipverts < 3)
-			return;
+		// non-direct case: project, it's already clipped
+		// direct case: treat z as 1/z
+		const poly3d_t ooz = direct ? v.z : (1.0 / v.z);
+		const poly3d_t scale = direct ? 1.0 : ooz;
 
-		for (vertnum = 0; vertnum < clipverts; vertnum++)
-		{
-			const poly3d_t ooz = 1.0 / clipv[vertnum].p[0];
-			clipv[vertnum].x = cx + clipv[vertnum].x * ooz;
-			clipv[vertnum].y = cy - clipv[vertnum].y * ooz;
-			clipv[vertnum].p[0] = ooz;
-			clipv[vertnum].p[1] = (clipv[vertnum].p[1] + 0.5) * ooz; // u
-			clipv[vertnum].p[2] = (clipv[vertnum].p[2] + 0.5) * ooz; // v
-			clipv[vertnum].p[3] = (clipv[vertnum].p[3] + 0.5) * ooz; // bri
-		}
-	}
-
-	// direct case: don't clip, and treat pv->z as 1/z
-	else
-	{
-		clipverts = 4;
-		for (vertnum = 0; vertnum < 4; vertnum++)
-		{
-			const poly3d_t ooz = node->data.quad.v[vertnum].z;
-			clipv[vertnum].x = cx + node->data.quad.v[vertnum].x;
-			clipv[vertnum].y = cy - node->data.quad.v[vertnum].y;
-			clipv[vertnum].p[0] = ooz;
-			clipv[vertnum].p[1] = (node->data.quad.v[vertnum].u + 0.5) * ooz;
-			clipv[vertnum].p[2] = (node->data.quad.v[vertnum].v + 0.5) * ooz;
-			clipv[vertnum].p[3] = (node->data.quad.v[vertnum].bri + 0.5) * ooz;
-		}
+		clipv[vertnum].x = cx + v.x * scale;
+		clipv[vertnum].y = cy - v.y * scale;
+		clipv[vertnum].p[0] = ooz;
+		clipv[vertnum].p[1] = (v.u + 0.5) * ooz;
+		clipv[vertnum].p[2] = (v.v + 0.5) * ooz;
+		clipv[vertnum].p[3] = (v.bri + 0.5) * ooz;
 	}
 
 	const int color = node->data.quad.color;
@@ -882,9 +863,10 @@ void namcos22_state::draw_direct_poly(const u16 *src)
 	node->data.quad.objectflags = 0;
 	src += 4;
 
+	node->data.quad.clipverts = 4;
 	for (int i = 0; i < 4; i++)
 	{
-		namcos22_polyvertex *p = &node->data.quad.v[i];
+		namcos22_clipvertex *p = &node->data.quad.v[i];
 		if (m_is_ss22)
 		{
 			p->u = src[0] >> 4;
@@ -918,21 +900,84 @@ void namcos22_state::draw_direct_poly(const u16 *src)
 	}
 
 	node->data.quad.direct = true;
+
+	// s22 testmode expects vx = -320, vy = -240
 	node->data.quad.vx = 0;
 	node->data.quad.vy = 0;
-	node->data.quad.vu = -240;
-	node->data.quad.vd = -240;
-	node->data.quad.vl = -320;
-	node->data.quad.vr = -320;
-	return;
+}
 
-	// s22 testmode expects:
-	node->data.quad.vx = -320;
-	node->data.quad.vy = -240;
-	node->data.quad.vu = 0;
-	node->data.quad.vd = -480;
-	node->data.quad.vl = 0;
-	node->data.quad.vr = -640;
+int namcos22_state::clip_quad(const namcos22_polyvertex *v, namcos22_clipvertex *clipv) const
+{
+	/**
+	* @brief clip a quad to the near plane and the 4 sides of the viewport's window, in view space
+	*
+	* @return number of vertices in clipv, 0 if no part of the quad is visible
+	*/
+
+	// inside is x * [0] + y * [1] + z * [2] >= [3], with x and y scaled by the zoom
+	const poly3d_t planes[5][4] =
+	{
+		{ 0.0, 0.0, 1.0, 0.00001 },
+		{ 1.0, 0.0, poly3d_t(-m_camera_vl), 0.0 },
+		{ -1.0, 0.0, poly3d_t(-m_camera_vr), 0.0 },
+		{ 0.0, -1.0, poly3d_t(-m_camera_vu), 0.0 },
+		{ 0.0, 1.0, poly3d_t(-m_camera_vd), 0.0 }
+	};
+
+	// (a twisted quad could have more vertices, they are ignored)
+	namcos22_clipvertex buf[2][NAMCOS22_MAX_CLIPVERTS + 1];
+	int count = 4;
+	int cur = 0;
+
+	for (int i = 0; i < 4; i++)
+	{
+		buf[cur][i].x = v[i].x * m_camera_zoom;
+		buf[cur][i].y = v[i].y * m_camera_zoom;
+		buf[cur][i].z = v[i].z;
+		buf[cur][i].u = v[i].u & 0xfff;
+		buf[cur][i].v = v[i].v & 0xfff;
+		buf[cur][i].bri = v[i].bri;
+	}
+
+	for (const auto &plane : planes)
+	{
+		const namcos22_clipvertex *const src = buf[cur];
+		namcos22_clipvertex *const dst = buf[cur ^ 1];
+		int kept = 0;
+
+		for (int i = 0; i < count && kept < NAMCOS22_MAX_CLIPVERTS; i++)
+		{
+			const namcos22_clipvertex &a = src[i];
+			const namcos22_clipvertex &b = src[(i + 1) % count];
+			const poly3d_t da = a.x * plane[0] + a.y * plane[1] + a.z * plane[2] - plane[3];
+			const poly3d_t db = b.x * plane[0] + b.y * plane[1] + b.z * plane[2] - plane[3];
+
+			if (da >= 0.0)
+				dst[kept++] = a;
+
+			// the edge crosses the plane
+			if ((da >= 0.0) != (db >= 0.0))
+			{
+				const poly3d_t t = da / (da - db);
+				namcos22_clipvertex &c = dst[kept++];
+				c.x = a.x + t * (b.x - a.x);
+				c.y = a.y + t * (b.y - a.y);
+				c.z = a.z + t * (b.z - a.z);
+				c.u = a.u + t * (b.u - a.u);
+				c.v = a.v + t * (b.v - a.v);
+				c.bri = a.bri + t * (b.bri - a.bri);
+			}
+		}
+
+		count = std::min(kept, NAMCOS22_MAX_CLIPVERTS);
+		cur ^= 1;
+
+		if (count < 3)
+			return 0;
+	}
+
+	std::copy_n(buf[cur], count, clipv);
+	return count;
 }
 
 void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int polyshift, int flags, int packetformat)
@@ -981,19 +1026,6 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 		transform_point(&pv->x, &pv->y, &pv->z, m);
 	}
 
-	float zmin = 0.0f;
-	float zmax = 0.0f;
-
-	for (int i = 0; i < 4; i++)
-	{
-		if (i == 0 || v[i].z > zmax) zmax = v[i].z;
-		if (i == 0 || v[i].z < zmin) zmin = v[i].z;
-	}
-
-	// fully behind camera
-	if (zmax < 0.0f)
-		return;
-
 	// backface cull one-sided polygons
 	if (BIT(flags, 5))
 	{
@@ -1009,55 +1041,6 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 		if ((m_cullflip && c1 <= 0.0f && c2 <= 0.0f) || (!m_cullflip && c1 >= 0.0f && c2 >= 0.0f))
 			return;
 	}
-
-	int zsort = 0;
-	if (zmin < 0.0f) zmin = 0.0f;
-
-	switch (flags & 0x300)
-	{
-		case 0x000:
-			zsort = zmin + 0.5f;
-			break;
-
-		case 0x100:
-			zsort = zmax + 0.5f;
-			break;
-
-		default:
-			zsort = (zmin + zmax) / 2.0f + 0.5f;
-			break;
-	}
-
-	if (zsort > 0x1fffff) zsort = 0x1fffff;
-	int absolute_priority = m_absolute_priority & 7;
-
-	/* relative: representative z + shift values
-	* 1x.xxxx.xxxxxxxx.xxxxxxxx fixed z value
-	* 0x.xx--.--------.-------- absolute priority shift
-	* 0-.--xx.xxxxxxxx.xxxxxxxx z-representative value shift
-	*/
-	if (polyshift & 0x200000)
-		zsort = polyshift & 0x1fffff;
-	else
-	{
-		zsort += signed18(polyshift);
-		absolute_priority += (polyshift & 0x1c0000) >> 18;
-	}
-
-	if (m_objectshift & 0x200000)
-		zsort = m_objectshift & 0x1fffff;
-	else
-	{
-		zsort += signed18(m_objectshift);
-		absolute_priority += (m_objectshift & 0x1c0000) >> 18;
-	}
-
-	zsort = std::clamp(zsort, 0, 0x1fffff);
-	absolute_priority &= 7;
-	zsort |= (absolute_priority << 21);
-
-	zmax = std::clamp(zmax, 0.0f, (float)0x1fffff);
-	int cz_value = zmax + 0.5f; // not from zsort
 
 	// u, v
 	for (int i = 0; i < 4; i++)
@@ -1109,6 +1092,71 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 			v[i].bri = color >> 16 & 0xff;
 	}
 
+	namcos22_clipvertex clipv[NAMCOS22_MAX_CLIPVERTS];
+	const int clipverts = clip_quad(v, clipv);
+	if (clipverts == 0)
+		return;
+
+	// the sort and the fog go by the visible part of the quad
+	float znear = clipv[0].z;
+	float zfar = clipv[0].z;
+	for (int i = 1; i < clipverts; i++)
+	{
+		znear = std::min(znear, float(clipv[i].z));
+		zfar = std::max(zfar, float(clipv[i].z));
+	}
+
+	float sort_depth;
+	switch (flags & 0x300)
+	{
+		case 0x000:
+			sort_depth = znear;
+			break;
+
+		case 0x100:
+			sort_depth = zfar;
+			break;
+
+		default:
+			sort_depth = 2.0f * znear * zfar / (znear + zfar); // halfway in 1/z
+			break;
+	}
+
+	// airco22b sets this bit: its scenery goes out to about twice the maximum z
+	const float depth_scale = BIT(m_absolute_priority, 4) ? 4.0f : 1.0f;
+	sort_depth /= depth_scale;
+	const float fog_depth = zfar / depth_scale;
+
+	int zsort = std::min(sort_depth, float(0x1fffff)) + 0.5f;
+	int absolute_priority = m_absolute_priority & 7;
+
+	/* relative: representative z + shift values
+	* 1x.xxxx.xxxxxxxx.xxxxxxxx fixed z value
+	* 0x.xx--.--------.-------- absolute priority shift
+	* 0-.--xx.xxxxxxxx.xxxxxxxx z-representative value shift
+	*/
+	if (polyshift & 0x200000)
+		zsort = polyshift & 0x1fffff;
+	else
+	{
+		zsort += signed18(polyshift);
+		absolute_priority += (polyshift & 0x1c0000) >> 18;
+	}
+
+	if (m_objectshift & 0x200000)
+		zsort = m_objectshift & 0x1fffff;
+	else
+	{
+		zsort += signed18(m_objectshift);
+		absolute_priority += (m_objectshift & 0x1c0000) >> 18;
+	}
+
+	zsort = std::clamp(zsort, 0, 0x1fffff);
+	absolute_priority &= 7;
+	zsort |= (absolute_priority << 21);
+
+	int cz_value = std::min(fog_depth, float(0x1fffff)) + 0.5f; // not from zsort
+
 	// allocate quad
 	struct namcos22_scenenode *node = m_poly->new_scenenode(machine(), zsort, NAMCOS22_SCENENODE_QUAD);
 	node->data.quad.cmode = v[0].u >> 12 & 0xf;
@@ -1119,24 +1167,12 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 	node->data.quad.cz_adjust = m_cz_adjust;
 	node->data.quad.objectflags = m_objectflags;
 
-	for (int i = 0; i < 4; i++)
-	{
-		namcos22_polyvertex *p = &node->data.quad.v[i];
-		p->x = v[i].x * m_camera_zoom;
-		p->y = v[i].y * m_camera_zoom;
-		p->z = v[i].z;
-		p->u = v[i].u & 0xfff;
-		p->v = v[i].v & 0xfff;
-		p->bri = v[i].bri;
-	}
+	node->data.quad.clipverts = clipverts;
+	std::copy_n(clipv, clipverts, node->data.quad.v);
 
 	node->data.quad.direct = false;
 	node->data.quad.vx = m_camera_vx;
 	node->data.quad.vy = m_camera_vy;
-	node->data.quad.vu = m_camera_vu;
-	node->data.quad.vd = m_camera_vd;
-	node->data.quad.vl = m_camera_vl;
-	node->data.quad.vr = m_camera_vr;
 }
 
 
