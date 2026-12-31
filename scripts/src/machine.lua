@@ -991,6 +991,30 @@ end
 
 ---------------------------------------------------
 --
+--@src/devices/machine/atmel_arm_pio.h,MACHINES["AT91_PIO"] = true
+---------------------------------------------------
+
+if MACHINES["AT91_PIO"] then
+	files {
+		MAME_DIR .. "src/devices/machine/atmel_arm_pio.cpp",
+		MAME_DIR .. "src/devices/machine/atmel_arm_pio.h",
+	}
+end
+
+---------------------------------------------------
+--
+--@src/devices/machine/atmel_arm_tc.h,MACHINES["AT91_TC"] = true
+---------------------------------------------------
+
+if MACHINES["AT91_TC"] then
+	files {
+		MAME_DIR .. "src/devices/machine/atmel_arm_tc.cpp",
+		MAME_DIR .. "src/devices/machine/atmel_arm_tc.h",
+	}
+end
+
+---------------------------------------------------
+--
 --@src/devices/machine/ay31015.h,MACHINES["AY31015"] = true
 ---------------------------------------------------
 
