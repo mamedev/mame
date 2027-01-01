@@ -257,6 +257,11 @@ protected:
 	void push(uint32_t value, uint32_t *reg);
 	uint16_t pop(uint32_t *reg);
 
+	// FR bit 11 is FIR_MOV in unSP 1.2+ (0 = FIR move enabled); the legacy
+	// 1.0/1.1 path keeps the old polarity.
+	virtual bool fir_move_from_fr(uint16_t fr) const { return BIT(fr, 11); }
+	virtual uint16_t fir_move_to_fr(bool fir_move) const { return fir_move ? (1u << 11) : 0; }
+
 	void update_nz(uint32_t value);
 	void update_nzsc(uint32_t value, uint16_t r0, uint16_t r1);
 	bool do_basic_alu_ops(const uint16_t& op0, uint32_t& lres, uint16_t& r0, uint16_t& r1, uint32_t& r2, bool update_flags);
@@ -385,6 +390,9 @@ protected:
 	virtual void check_irqs() override;
 	virtual void reti() override;
 	virtual void execute_break(uint16_t op) override;
+	virtual bool fir_move_from_fr(uint16_t fr) const override { return !BIT(fr, 11); }
+	virtual uint16_t fir_move_to_fr(bool fir_move) const override { return fir_move ? 0 : (1u << 11); }
+
 	void enter_interrupt(uint16_t vec, int irq);
 	unsigned sb_mode() const { return m_core->m_in_fiq ? 2 : (m_core->m_irq_depth > 0 ? 1 : 0); }
 	void sb_save() { m_core->m_sb_bank[sb_mode()] = m_core->m_sb; }

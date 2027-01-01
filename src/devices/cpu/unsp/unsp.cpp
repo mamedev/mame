@@ -701,7 +701,7 @@ void unsp_device::set_fr(uint16_t fr)
 		std::swap<uint32_t>(m_core->m_r[REG_R4], m_core->m_secbank[REG_SR4]);
 	}
 	m_core->m_fra = BIT(fr, 12);
-	m_core->m_fir_move = BIT(fr, 11);
+	m_core->m_fir_move = fir_move_from_fr(fr);
 	m_core->m_sb = (fr >> 7) & 0xf;
 	m_core->m_enable_fiq = BIT(fr, 6);
 	m_core->m_enable_irq = BIT(fr, 5);
@@ -714,7 +714,7 @@ uint16_t unsp_device::get_fr()
 	uint16_t fr = m_core->m_aq << 14;
 	fr |= m_core->m_bnk << 13;
 	fr |= m_core->m_fra << 12;
-	fr |= m_core->m_fir_move << 11;
+	fr |= fir_move_to_fr(m_core->m_fir_move);
 	fr |= m_core->m_sb << 7;
 	fr |= m_core->m_enable_fiq << 6;
 	fr |= m_core->m_enable_irq << 5;
