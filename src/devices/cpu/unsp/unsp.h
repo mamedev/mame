@@ -162,6 +162,11 @@ protected:
 		uint32_t m_divq_divisor;
 		uint32_t m_divq_a;
 
+		uint32_t m_sb_bank[3];
+		uint32_t m_in_brk;
+		uint32_t m_in_fiq;
+		uint32_t m_irq_depth;
+
 		uint32_t m_arg0;
 		uint32_t m_arg1;
 		uint32_t m_jmpdest;

@@ -289,6 +289,10 @@ void unsp_device::device_start()
 	save_item(NAME(m_core->m_enable_irq));
 	save_item(NAME(m_core->m_enable_fiq));
 	save_item(NAME(m_core->m_irq));
+	save_item(NAME(m_core->m_in_fiq));
+	save_item(NAME(m_core->m_in_brk));
+	save_item(NAME(m_core->m_irq_depth));
+	save_item(NAME(m_core->m_sb_bank));
 	save_item(NAME(m_core->m_fir_move));
 	save_item(NAME(m_core->m_sirq));
 	save_item(NAME(m_core->m_sb));
@@ -300,6 +304,7 @@ void unsp_device::device_start()
 	save_item(NAME(m_core->m_divq_bit));
 	save_item(NAME(m_core->m_divq_dividend));
 	save_item(NAME(m_core->m_divq_divisor));
+	save_item(NAME(m_core->m_secbank));
 
 	set_icountptr(m_core->m_icount);
 }
@@ -346,6 +351,11 @@ void unsp_device::device_reset()
 	m_core->m_pri = 8;
 	m_core->m_fiq = 0;
 	m_core->m_irq = 0;
+	m_core->m_in_fiq = 0;
+	m_core->m_in_brk = 0;
+	m_core->m_irq_depth = 0;
+	for (auto &b : m_core->m_sb_bank)
+		b = 0;
 	m_core->m_sirq = 0;
 	m_core->m_divq_bit = UINT_MAX;
 }
