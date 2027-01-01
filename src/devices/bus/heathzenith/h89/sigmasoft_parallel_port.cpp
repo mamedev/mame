@@ -103,7 +103,7 @@ void sigmasoft_parallel_port::igc_w(u8 offset, u8 val)
 
 void sigmasoft_parallel_port::write(offs_t offset, u8 data)
 {
-	LOGFUNC("%s: write reg %d: %02x\n", machine().describe_context(), offset, data);
+	LOGFUNC("%s: write reg 0x%02x: 0x%02x\n", machine().describe_context(), offset, data);
 
 	offset &= 0x07;
 
@@ -153,7 +153,7 @@ u8 sigmasoft_parallel_port::read(offs_t offset)
 
 	if (!machine().side_effects_disabled())
 	{
-		LOGFUNC("%s: read reg %d: %02x\n", machine().describe_context(), offset, value);
+		LOGFUNC("%s: read reg 0x%02x: 0x%02x\n", machine().describe_context(), offset, value);
 	}
 
 	return value;
