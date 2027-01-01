@@ -50,7 +50,6 @@
     - SW1 jumpers 6 - 8
     - the status port's request bit stays set while the disk is read or written,
       it should only be set when a byte can be transferred
-    - the WD1015-14 only supports eight heads, higher head numbers are accepted
     - a transfer that runs past the end of the drive is rejected before it starts,
       it should transfer the sectors up to the end and then fail with error 21 and
       the address of the failing sector
@@ -94,6 +93,8 @@ protected:
 private:
 	u8 host_r(offs_t offset);
 
+	std::error_condition load_hd(device_image_interface &image);
+
 	void irq5_w(int state) { m_isa->irq5_w(state); }
 	void drq3_w(int state) { m_isa->drq3_w(state); }
 
@@ -124,6 +125,19 @@ u8 isa8_wd1002s_wx2_device::host_r(offs_t offset)
 		data |= 0xc0;
 
 	return data;
+}
+
+std::error_condition isa8_wd1002s_wx2_device::load_hd(device_image_interface &image)
+{
+	// the board only does 512 bytes per sector
+	u32 const sectorbytes = downcast<harddisk_image_device &>(image).get_info().sectorbytes;
+	if (sectorbytes != 512)
+	{
+		osd_printf_error("%s: the image has %u bytes per sector, this controller needs 512\n", image.device().tag(), sectorbytes);
+		return image_error::UNSUPPORTED;
+	}
+
+	return std::error_condition();
 }
 
 u8 isa8_wd1002s_wx2_device::dack_r(int line)
@@ -164,8 +178,8 @@ void isa8_wd1002s_wx2_device::device_add_mconfig(machine_config &config)
 	m_hdc->in_data_callback().set(m_mcu, FUNC(wd1015_device::hdc_data_r));
 	m_hdc->out_data_callback().set(m_mcu, FUNC(wd1015_device::hdc_data_w));
 
-	HARDDISK(config, "hdc:0", "st_hdd");
-	HARDDISK(config, "hdc:1", "st_hdd");
+	HARDDISK(config, "hdc:0", "st_hdd").set_device_load(FUNC(isa8_wd1002s_wx2_device::load_hd));
+	HARDDISK(config, "hdc:1", "st_hdd").set_device_load(FUNC(isa8_wd1002s_wx2_device::load_hd));
 
 	WD1015_14(config, m_mcu);
 	m_mcu->set_host(*m_host);
