@@ -236,6 +236,7 @@ protected:
 	void execute_fxxx_100_group(uint16_t op);
 	virtual void execute_extended_group(uint16_t op);
 	virtual void execute_exxx_group(uint16_t op);
+	void execute_muls(const uint16_t rd, const uint16_t rs, const uint16_t size, bool sd, bool ss);
 	void execute_muls_ss(const uint16_t rd, const uint16_t rs, const uint16_t size);
 	void unimplemented_opcode(uint16_t op);
 	void unimplemented_opcode(uint16_t op, uint16_t ximm);

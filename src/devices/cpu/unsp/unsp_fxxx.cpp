@@ -198,12 +198,9 @@ inline void unsp_device::execute_fxxx_010_group(uint16_t op)
 		return;
 	}
 
-	// signed * unsigned  (size 16,1,2,3,4,5,6,7)
-	// MULS    1 1 1 1*  r r r 0*  1 0*s s   s r r r    (1* = sign bit, 0* = sign bit 0* = upper size bit)
-
-	// MULS us with upper size bit not set
-	logerror("MULS us\n");
-	unimplemented_opcode(op);
+	// MULS us (unsigned * signed), upper size bit clear
+	const uint16_t size = ((op >> 3) & 0xf) ? ((op >> 3) & 0xf) : 16;
+	execute_muls((op >> 9) & 7, op & 7, size, false, true);
 	return;
 }
 
@@ -220,13 +217,9 @@ inline void unsp_device::execute_fxxx_011_group(uint16_t op)
 		return;
 	}
 
-	// signed * unsigned  (size 8,9,10,11,12,13,14,15)
-	// MULS    1 1 1 1*  r r r 0*  1 1*s s   s r r r    (1* = sign bit, 0* = sign bit 1* = upper size bit)
-
-	// MULS us with upper size bit set
-	logerror("MULS us\n");
-	unimplemented_opcode(op);
-
+	// MULS us (unsigned * signed), upper size bit set
+	const uint16_t size = ((op >> 3) & 0xf) ? ((op >> 3) & 0xf) : 16;
+	execute_muls((op >> 9) & 7, op & 7, size, false, true);
 	return;
 }
 
@@ -513,14 +506,12 @@ inline void unsp_device::execute_fxxx_110_group(uint16_t op)
 	// signed * signed  (size 16,1,2,3,4,5,6,7)
 	// MULS    1 1 1 1*  r r r 1*  1 0*s s   s r r r    (1* = sign bit, 1* = sign bit 0* = upper size bit)
 
-	// MULS ss with upper size bit not set
-	const uint16_t size = ((op >> 3) & 7) ? ((op >> 3) & 7) : 16;
-	const uint16_t rd = (op >> 9) & 7;
-	const uint16_t rs = op & 7;
-	execute_muls_ss(rd, rs, size);
+	// MULS ss
+	const uint16_t size = ((op >> 3) & 0xf) ? ((op >> 3) & 0xf) : 16;
+	execute_muls((op >> 9) & 7, op & 7, size, true, true);
 }
 
-void unsp_device::execute_muls_ss(const uint16_t rd, const uint16_t rs, const uint16_t size)
+void unsp_device::execute_muls(const uint16_t rd, const uint16_t rs, const uint16_t size, bool sd, bool ss)
 {
 	const uint32_t rdv = m_core->m_r[rd];
 	const uint32_t rsv = m_core->m_r[rs];
@@ -530,18 +521,16 @@ void unsp_device::execute_muls_ss(const uint16_t rd, const uint16_t rs, const ui
 	{
 		values[i] = read16(rdv + i);
 		const uint16_t rhs = read16(rsv + i);
-		uint32_t tres = values[i] * rhs;
-		if (values[i] & 0x8000)
+		const int64_t a = sd ? int64_t(int16_t(values[i])) : int64_t(values[i]);
+		const int64_t b = ss ? int64_t(int16_t(rhs)) : int64_t(rhs);
+		int64_t p = a * b;
+		if (m_core->m_fra)
 		{
-			tres -= rhs << 16;
+			p *= 2;
 		}
-		if (rhs & 0x8000)
-		{
-			tres -= values[i] << 16;
-		}
-		lres += (int64_t)(int32_t)tres;
+		lres += p;
 	}
-	m_core->m_sb = 0;
+	m_core->m_sb = unsigned((uint64_t(lres) >> 32) & 0xf);
 	if (m_core->m_fir_move)
 	{
 		for (uint16_t i = size - 1; i > 0; i--)
@@ -549,10 +538,24 @@ void unsp_device::execute_muls_ss(const uint16_t rd, const uint16_t rs, const ui
 			write16(rdv + i, values[i - 1]);
 		}
 	}
-	m_core->m_r[rd] += size;
-	m_core->m_r[rs] += size;
-	m_core->m_r[REG_R4] = (uint16_t)(lres >> 16);
+	m_core->m_r[rd] = rdv + size;
+	m_core->m_r[rs] = rsv + size;
+	m_core->m_r[REG_R4] = (uint16_t)(uint32_t(lres) >> 16);
 	m_core->m_r[REG_R3] = (uint16_t)lres;
+	const bool ovf = (sd || ss) ? (lres > INT32_MAX || lres < INT32_MIN) : (uint64_t(lres) > UINT32_MAX);
+	if (ovf)
+	{
+		m_core->m_r[REG_SR] |= UNSP_S;
+	}
+	else
+	{
+		m_core->m_r[REG_SR] &= ~UNSP_S;
+	}
+}
+
+void unsp_device::execute_muls_ss(const uint16_t rd, const uint16_t rs, const uint16_t size)
+{
+	execute_muls(rd, rs, size, true, true);
 }
 
 inline void unsp_device::execute_fxxx_111_group(uint16_t op)
@@ -565,9 +568,8 @@ inline void unsp_device::execute_fxxx_111_group(uint16_t op)
 	// MULS    1 1 1 1*  r r r 1*  1 1*s s   s r r r    (1* = sign bit, 1* = sign bit 1* = upper size bit)
 
 	// MULS ss with upper size bit set.
-	const uint16_t rd = (op >> 9) & 7;
-	const uint16_t rs = op & 7;
-	execute_muls_ss(rd, rs, ((op >> 3) & 7) + 8);
+	const uint16_t size = ((op >> 3) & 0xf) ? ((op >> 3) & 0xf) : 16;
+	execute_muls((op >> 9) & 7, op & 7, size, true, true);
 }
 
 void unsp_device::execute_fxxx_group(uint16_t op)
