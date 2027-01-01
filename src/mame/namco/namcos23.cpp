@@ -1257,6 +1257,7 @@ It can also be used with Final Furlong when wired correctly.
 #include "endianness.h"
 
 #include <cfloat>
+#include <numeric>
 
 #define LOG_CLIP_DATA       (1ULL << 1)
 #define LOG_3D_STATE_ERR    (1ULL << 2)
@@ -1471,6 +1472,7 @@ struct namcos23_render_entry
 	s16 vp_offset_y;
 	float vp_fov;
 	namcos23_window window = {}; // not saved, to keep existing states loadable
+	u16 view_layer = 0; // likewise
 
 	// Keep the payloads separate so each can be saved with its native element sizes.
 	namcos23_model_data model;
@@ -1667,6 +1669,9 @@ struct render_t
 	int cur;
 	int poly_count;
 	int count[2];
+	// Entry indices where the game started a new view. Not saved, to keep existing states loadable.
+	int view_count[2] = { 0, 0 };
+	int view_pos[2][32];
 	namcos23_render_entry entries[2][RENDER_MAX_ENTRIES];
 	namcos23_poly_entry polys[POLY_MAX_ENTRIES];
 	namcos23_poly_entry *poly_order[POLY_MAX_ENTRIES];
@@ -1973,6 +1978,7 @@ protected:
 	emu_timer *m_subcpu_scanline_off_timer;
 
 	u16 m_absolute_priority;
+	u16 m_view_layer = 0; // not saved; the game sets it again in every display list
 	u16 m_tx;
 	u16 m_ty;
 	u16 m_model_blend_factor;
@@ -2405,6 +2411,7 @@ void namcos23_state::c435_state_set_interrupt(const u16 *param)
 
 void namcos23_state::c435_state_set_viewport_data(const u16 *param)
 {
+	m_view_layer = param[3]; // lower numbers are in front
 	const u32 vp_data_raw = ((u32)param[7] << 16) | param[8];
 	const u16 vp_offset_x_raw = (u16)(vp_data_raw & 0x0fff);
 	const u16 vp_offset_y_raw = (u16)((vp_data_raw >> 12) & 0x0fff);
@@ -2454,6 +2461,7 @@ void namcos23_state::set_window(namcos23_render_entry &re) const
 	// Their edges need not be axis-aligned (e.g. the screen in the Panic Park rules).
 	for (int i = 0; i < 4; i++)
 		re.window[i] = { m_clip_data[i * 4], m_clip_data[i * 4 + 1], m_clip_data[i * 4 + 2] * m_clip_data[23] };
+	re.view_layer = m_view_layer;
 }
 
 void namcos23_state::c435_state_reset_w(u16 data)
@@ -3036,6 +3044,16 @@ void namcos23_state::c435_state_set(u16 type, const u16 *param)
 	case 0x0046:
 		c435_state_set_viewport_data(param);
 		break;
+	case 0x00c2:
+	{
+		// Starts a new view, which is depth-sorted on its own (see render_run).
+		const int cur = m_render.cur;
+		const int pos = m_render.count[cur];
+		int &views = m_render.view_count[cur];
+		if (pos && views < std::size(m_render.view_pos[cur]) && (!views || m_render.view_pos[cur][views - 1] != pos))
+			m_render.view_pos[cur][views++] = pos;
+		break;
+	}
 	case 0x00c8:
 		c435_state_set_clip_data_line(param);
 		break;
@@ -4615,6 +4633,9 @@ void gorgon_state::render_run(screen_device &screen, bitmap_rgb32 &bitmap)
 {
 	render_t &render = m_render;
 
+	// Sprites are depth-sorted against all polygons, so don't split this list.
+	render.view_count[!render.cur] = 0;
+
 	if (BIT(m_c404.layer_flags, 1) && !BIT(m_c435.spritedata[0], 0))
 	{
 		bool y_lowres = !BIT(m_c435.spritedata[0], 2);
@@ -4737,18 +4758,41 @@ void namcos23_state::render_run(screen_device &screen, bitmap_rgb32 &bitmap)
 	render_t &render = m_render;
 	const namcos23_render_entry *re = render.entries[!render.cur];
 
-	render.poly_count = 0;
-	for (int i = 0; i < render.count[!render.cur]; i++)
+	// Each view is depth-sorted by itself. Views are drawn from the highest layer
+	// number to the lowest (frontmost), in submission order when layers are equal.
+	const int views = render.view_count[!render.cur];
+	const int total = render.count[!render.cur];
+	const auto view_start = [&] (int view) { return view ? render.view_pos[!render.cur][view - 1] : 0; };
+	const auto view_end = [&] (int view) { return (view < views) ? render.view_pos[!render.cur][view] : total; };
+	// Only models and immediates belong to a view; direct polys and sprites carry no layer.
+	// A view without any, such as one holding just the full-screen backdrop, goes to the back.
+	// The last one is used because the first view can start with entries queued before its setup.
+	const auto view_layer = [&] (int view)
 	{
-		dispatch_render_entry(re);
-		re++;
+		for (int i = view_end(view) - 1; i >= view_start(view); i--)
+			if (re[i].type == MODEL || re[i].type == IMMEDIATE)
+				return int(re[i].view_layer);
+		return 0x10000;
+	};
+
+	int order[std::size(decltype(render.view_pos){}[0]) + 1];
+	std::iota(order, order + views + 1, 0);
+	std::stable_sort(order, order + views + 1, [&] (int a, int b) { return view_layer(a) > view_layer(b); });
+
+	render.poly_count = 0;
+	for (int v = 0; v <= views; v++)
+	{
+		for (int i = view_start(order[v]); i < view_end(order[v]); i++)
+			dispatch_render_entry(&re[i]);
+		render.polymgr->render_flush(screen, bitmap);
+		render.poly_count = 0;
 	}
 
-	render.polymgr->render_flush(screen, bitmap);
 	render.polymgr->wait();
 
 	render.cur = !render.cur;
 	render.count[render.cur] = 0;
+	render.view_count[render.cur] = 0;
 }
 
 
@@ -5119,6 +5163,7 @@ u32 namcos23_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, c
 	{
 		m_render.cur = !m_render.cur;
 		m_render.count[m_render.cur] = 0;
+		m_render.view_count[m_render.cur] = 0;
 		m_render.poly_count = 0;
 
 		return UPDATE_HAS_NOT_CHANGED;
@@ -6779,6 +6824,7 @@ void crszone_state::machine_start()
 void namcos23_state::machine_reset()
 {
 	m_absolute_priority = 0;
+	m_view_layer = 0;
 	m_tx = 0;
 	m_ty = 0;
 	m_model_blend_factor = 0x4000;
