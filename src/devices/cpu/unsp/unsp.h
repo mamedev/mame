@@ -295,9 +295,9 @@ private:
 	uint32_t m_log_ops;
 #endif
 
-	inline void trigger_fiq();
-	inline void trigger_irq(int line);
-	void check_irqs();
+	void trigger_fiq();
+	void trigger_irq(int line);
+	virtual void check_irqs();
 
 	std::unique_ptr<drcuml_state> m_drcuml;
 	std::unique_ptr<frontend> m_drcfe;
@@ -349,6 +349,7 @@ private:
 	FILE *m_log_file;
 #endif
 protected:
+	uint16_t vectorbase() const { return m_vectorbase; }
 	int m_numregs;
 };
 
@@ -378,6 +379,12 @@ protected:
 	virtual void execute_exxx_group(uint16_t op) override;
 	void execute_divq(uint16_t op);
 	bool op_is_divq(const uint16_t op) override;
+
+	virtual void check_irqs() override;
+	void enter_interrupt(uint16_t vec, int irq);
+	unsigned sb_mode() const { return m_core->m_in_fiq ? 2 : (m_core->m_irq_depth > 0 ? 1 : 0); }
+	void sb_save() { m_core->m_sb_bank[sb_mode()] = m_core->m_sb; }
+	void sb_load() { m_core->m_sb = m_core->m_sb_bank[sb_mode()]; }
 
 	virtual std::unique_ptr<util::disasm_interface> create_disassembler() override;
 };

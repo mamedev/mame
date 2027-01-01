@@ -523,6 +523,53 @@ void unsp_device::check_irqs()
 		trigger_irq(highest_irq - 1);
 }
 
+void unsp_12_device::enter_interrupt(uint16_t vec, int irq)
+{
+	push(m_core->m_r[REG_PC], &m_core->m_r[REG_SP]);
+	push(m_core->m_r[REG_SR], &m_core->m_r[REG_SP]);
+	if (irq >= 0 && m_core->m_ine)
+	{
+		push(get_fr(), &m_core->m_r[REG_SP]);
+		m_core->m_pri = irq;
+	}
+	m_core->m_r[REG_PC] = read16(vec);
+	m_core->m_r[REG_SR] &= 0xffc0; // CS = 0, preserve flags/DS
+}
+
+void unsp_12_device::check_irqs()
+{
+	// RESET > BREAK > FIQ > IRQ0..7. A request is taken only if it outranks
+	// the routine currently being serviced [GUIDE 1.8.2/1.8.4].
+	if ((m_core->m_sirq & (1u << UNSP_FIQ_LINE)) && m_core->m_enable_fiq &&
+		!m_core->m_in_fiq && !m_core->m_in_brk)
+	{
+		standard_irq_callback(UNSP_FIQ_LINE, m_core->m_r[REG_PC]);
+		sb_save();
+		enter_interrupt(vectorbase() + 0x06, -1);
+		m_core->m_in_fiq = 1;
+		sb_load();
+		return;
+	}
+
+	if (!(m_core->m_sirq & 0x1fe) || !m_core->m_enable_irq || m_core->m_in_fiq || m_core->m_in_brk)
+		return;
+
+	const uint32_t pri = m_core->m_pri;
+	for (unsigned n = 0; n < 8; ++n)
+	{
+		if (!(m_core->m_sirq & (1u << (UNSP_IRQ0_LINE + n))) || n >= pri)
+			continue;
+		if (m_core->m_irq_depth > 0 && !m_core->m_ine)
+			return;
+		standard_irq_callback(UNSP_IRQ0_LINE + n, m_core->m_r[REG_PC]);
+		sb_save();
+		enter_interrupt(vectorbase() + 0x08 + n, int(n));
+		++m_core->m_irq_depth;
+		sb_load();
+		return;
+	}
+}
+
 
 inline void unsp_device::execute_one(const uint16_t op)
 {
