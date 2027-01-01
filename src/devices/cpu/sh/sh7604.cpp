@@ -157,6 +157,8 @@ void sh7604_device::device_start()
 
 	// DMAC
 	save_item(NAME(m_dmaor));
+	save_item(NAME(m_dma_irq));
+	save_item(NAME(m_internal_irq_dma));
 	save_item(STRUCT_MEMBER(m_dmac, drcr));
 	save_item(STRUCT_MEMBER(m_dmac, sar));
 	save_item(STRUCT_MEMBER(m_dmac, dar));
@@ -188,6 +190,7 @@ void sh7604_device::device_reset()
 	m_frc_base = 0;
 	m_frt_input = 0;
 
+	m_internal_irq_dma = -1;
 	for (int i = 0; i < 2; i++)
 	{
 		m_dma_timer_active[i] = 0;
@@ -380,6 +383,11 @@ void sh7604_device::sh2_exception(const char *message, int irqline)
 			vector = m_internal_irq_vector;
 			/* avoid spurious irqs with this (TODO: needs a better fix) */
 			m_sh2_state->internal_irq_level = -1;
+			if (m_internal_irq_dma >= 0)
+			{
+				m_dma_irq[m_internal_irq_dma] = 0;
+				sh2_recalc_irq();
+			}
 			LOG("SH-2 exception #%d (internal vector: $%x) after [%s]\n", irqline, vector, message);
 		}
 		else
@@ -1564,25 +1572,20 @@ void sh7604_device::sh2_recalc_irq()
 		}
 	}
 
-	// DMA irqs
-	if ((m_dmac[0].chcr & 6) == 6 && m_dma_irq[0])
+	// Keep masked DMA requests pending until the CPU accepts the interrupt.
+	m_internal_irq_dma = -1;
+	level = m_irq_level.dmac & 15;
+	if (level > irq)
 	{
-		level = m_irq_level.dmac & 15;
-		if (level > irq)
+		for (int channel = 0; channel < 2; channel++)
 		{
-			irq = level;
-			m_dma_irq[0] &= ~1;
-			vector = m_irq_vector.dmac[0] & 0x7f;
-		}
-	}
-	else if ((m_dmac[1].chcr & 6) == 6 && m_dma_irq[1])
-	{
-		level = m_irq_level.dmac & 15;
-		if (level > irq)
-		{
-			irq = level;
-			m_dma_irq[1] &= ~1;
-			vector = m_irq_vector.dmac[1] & 0x7f;
+			if ((m_dmac[channel].chcr & 6) == 6 && m_dma_irq[channel])
+			{
+				irq = level;
+				vector = m_irq_vector.dmac[channel] & 0x7f;
+				m_internal_irq_dma = channel;
+				break;
+			}
 		}
 	}
 
@@ -1673,6 +1676,12 @@ void sh7604_device::chcr_w(offs_t offset, uint32_t data, uint32_t mem_mask)
 	COMBINE_DATA(&m_dmac[Channel].chcr);
 	m_dmac[Channel].chcr = (data & ~2) | (old & m_dmac[Channel].chcr & 2);
 	sh2_dmac_check(Channel);
+	if (m_dma_irq[Channel] && ((old ^ m_dmac[Channel].chcr) & 6))
+	{
+		if (!(m_dmac[Channel].chcr & 2))
+			m_dma_irq[Channel] = 0;
+		sh2_recalc_irq();
+	}
 }
 
 uint32_t sh7604_device::dmaor_r()
