@@ -45,7 +45,9 @@ sh7604_device::sh7604_device(const machine_config &mconfig, const char *tag, dev
 	, m_frc_base(0), m_frt_input(0)
 	, m_timer(nullptr), m_wdtimer(nullptr)
 	, m_is_slave(0)
+	, m_opcode_start(0xffffffff), m_opcode_end(0)
 	, m_cache_data(*this, "cache_data")
+	, m_cache_tag{}, m_cache_lru{}
 	, m_dma_kludge_cb(*this)
 	, m_dma_fifo_data_available_cb(*this)
 	, m_ftcsr_read_cb(*this)

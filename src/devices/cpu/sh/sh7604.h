@@ -282,11 +282,11 @@ private:
 	uint32_t m_active_dma_count[2];
 
 	int m_is_slave;
-	offs_t m_opcode_start = 0xffffffff;
-	offs_t m_opcode_end = 0;
+	offs_t m_opcode_start;
+	offs_t m_opcode_end;
 	required_shared_ptr<u32> m_cache_data;
-	u32 m_cache_tag[64][4]{}; // bits 28:10 = tag, bit 2 = valid
-	u8 m_cache_lru[64]{};
+	u32 m_cache_tag[64][4]; // bits 28:10 = tag, bit 2 = valid
+	u8 m_cache_lru[64];
 
 	dma_kludge_delegate              m_dma_kludge_cb;
 	dma_fifo_data_available_delegate m_dma_fifo_data_available_cb;
