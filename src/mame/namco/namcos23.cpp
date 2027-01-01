@@ -1462,8 +1462,8 @@ struct namcos23_render_entry
 	u8 screen_fade_b;
 	u8 screen_fade_factor;
 	u8 fade_flags;
-	s16 vp_size_x;
-	s16 vp_size_y;
+	u16 vp_size_x;
+	u16 vp_size_y;
 	s16 vp_offset_x;
 	s16 vp_offset_y;
 	float vp_fov;
@@ -1512,8 +1512,8 @@ struct namcos23_render_data
 	s32 alpha_inv;
 	u8 poly_alpha_pen;
 	u8 prioverchar;
-	s16 vp_size_x;
-	s16 vp_size_y;
+	u16 vp_size_x;
+	u16 vp_size_y;
 	s16 vp_offset_x;
 	s16 vp_offset_y;
 
@@ -1905,7 +1905,7 @@ protected:
 
 	void render_apply_transform(s32 xi, s32 yi, s32 zi, const namcos23_render_entry *re, float &x, float &y, float &z);
 	void render_apply_matrot(s32 xi, s32 yi, s32 zi, const namcos23_render_entry *re, float &x, float &y, float &z);
-	void render_project(poly_vertex &v, const s16 vp_size_x, const s16 vp_size_y, const float vp_fov);
+	void render_project(poly_vertex &v, const u16 vp_size_x, const u16 vp_size_y, const float vp_fov);
 	void render_model(const namcos23_render_entry *re);
 	void render_direct_poly(const namcos23_render_entry *re);
 	void render_immediate(const namcos23_render_entry *re);
@@ -1974,8 +1974,8 @@ protected:
 	u16 m_light_ambient;
 	float m_clip_data[8*3];
 	u8 m_clip_data_line;
-	s16 m_vp_size_x;
-	s16 m_vp_size_y;
+	u16 m_vp_size_x;
+	u16 m_vp_size_y;
 	s16 m_vp_offset_x;
 	s16 m_vp_offset_y;
 
@@ -2427,8 +2427,9 @@ void namcos23_state::c435_state_set_clip_data_line(const u16 *param)
 
 	if (m_clip_data_line == 0 && m_clip_data[10] != 0.f)
 	{
-		m_vp_size_y = (s16)std::roundf(std::abs(m_clip_data[10]) * std::abs(m_clip_data[23]));
-		m_vp_size_x = (s16)std::roundf((float)m_vp_size_y * std::abs(m_clip_data[2]) / std::abs(m_clip_data[10]));
+		// Viewport dimensions can exceed the signed 16-bit range.
+		m_vp_size_y = u16(std::roundf(std::abs(m_clip_data[10]) * std::abs(m_clip_data[23])));
+		m_vp_size_x = u16(std::roundf(float(m_vp_size_y) * std::abs(m_clip_data[2]) / std::abs(m_clip_data[10])));
 	}
 
 	std::ostringstream buf2;
@@ -3765,7 +3766,7 @@ void namcos23_state::render_apply_matrot(s32 xi, s32 yi, s32 zi, const namcos23_
 	z = (re->model.m[6] * xi + re->model.m[7] * yi + re->model.m[8] * zi) / 4194304.f;
 }
 
-void namcos23_state::render_project(poly_vertex &pv, const s16 vp_size_x, const s16 vp_size_y, const float vp_fov)
+void namcos23_state::render_project(poly_vertex &pv, const u16 vp_size_x, const u16 vp_size_y, const float vp_fov)
 {
 	// 768 validated by the title screen size on tc2:
 	// texture is 640x480, x range is 3.125, y range is 2.34375, z is 3.75
@@ -4429,13 +4430,13 @@ static int render_poly_compare(const void *i1, const void *i2)
 
 #define RENDER_SCANLINE_ENTRY(stencil, shade, polyfade, colorfade, blend, polyalpha) \
 	if (p->vertex_count == 3) \
-		render_triangle<4>(scissor, render_delegate(&namcos23_renderer::render_scanline<stencil, shade, polyfade, colorfade, blend, polyalpha>, this), p->pv[0], p->pv[1], p->pv[2]); \
+		render_triangle<4>(scissor, render_delegate(&namcos23_renderer::render_scanline<stencil, shade, polyfade, colorfade, blend, polyalpha>, this), vertices[0], vertices[1], vertices[2]); \
 	else if (p->vertex_count == 4) \
-		render_triangle_fan<4>(scissor, render_delegate(&namcos23_renderer::render_scanline<stencil, shade, polyfade, colorfade, blend, polyalpha>, this), 4, p->pv); \
+		render_triangle_fan<4>(scissor, render_delegate(&namcos23_renderer::render_scanline<stencil, shade, polyfade, colorfade, blend, polyalpha>, this), 4, vertices); \
 	else if (p->vertex_count == 5) \
-		render_triangle_fan<4>(scissor, render_delegate(&namcos23_renderer::render_scanline<stencil, shade, polyfade, colorfade, blend, polyalpha>, this), 5, p->pv); \
+		render_triangle_fan<4>(scissor, render_delegate(&namcos23_renderer::render_scanline<stencil, shade, polyfade, colorfade, blend, polyalpha>, this), 5, vertices); \
 	else if (p->vertex_count == 6) \
-		render_triangle_fan<4>(scissor, render_delegate(&namcos23_renderer::render_scanline<stencil, shade, polyfade, colorfade, blend, polyalpha>, this), 6, p->pv); \
+		render_triangle_fan<4>(scissor, render_delegate(&namcos23_renderer::render_scanline<stencil, shade, polyfade, colorfade, blend, polyalpha>, this), 6, vertices); \
 	break;
 
 void namcos23_renderer::render_flush(screen_device &screen, bitmap_rgb32 &bitmap)
@@ -4468,6 +4469,20 @@ void namcos23_renderer::render_flush(screen_device &screen, bitmap_rgb32 &bitmap
 		}
 		else
 		{
+			poly_vertex vertices[6];
+			const s32 clip_left = 320 - p->rd.vp_size_x + p->rd.vp_offset_x;
+			const s32 clip_top = 240 - p->rd.vp_size_y - p->rd.vp_offset_y;
+			for (int vertex = 0; vertex < p->vertex_count; vertex++)
+			{
+				vertices[vertex] = p->pv[vertex];
+				vertices[vertex].x += clip_left;
+				vertices[vertex].y += clip_top;
+			}
+
+			extra.vp_size_x = 320;
+			extra.vp_size_y = 240;
+			extra.vp_offset_x = 0;
+			extra.vp_offset_y = 0;
 			const u8 render_hash = u32(p->rd.stencil_enabled) << 5 |
 				u32(p->rd.shade_enabled) << 4 |
 				u32(p->rd.pfade_enabled) << 3 |
