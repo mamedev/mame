@@ -43,6 +43,7 @@ sh7604_device::sh7604_device(const machine_config &mconfig, const char *tag, dev
 	, m_bcr1(0), m_bcr2(0), m_wcr(0), m_mcr(0), m_rtcsr(0), m_rtcor(0), m_rtcnt(0)
 	, m_frc_base(0), m_frt_input(0)
 	, m_timer(nullptr), m_wdtimer(nullptr)
+	, m_internal_irq_dma(-1)
 	, m_is_slave(0)
 	, m_dma_kludge_cb(*this)
 	, m_dma_fifo_data_available_cb(*this)

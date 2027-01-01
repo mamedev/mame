@@ -245,7 +245,7 @@ private:
 	emu_timer *m_dma_current_active_timer[2];
 	int m_dma_timer_active[2];
 	uint8_t m_dma_irq[2];
-	int8_t m_internal_irq_dma = -1;
+	int8_t m_internal_irq_dma;
 
 	int m_active_dma_incs[2];
 	int m_active_dma_incd[2];
