@@ -1,0 +1,65 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+authors:John Bennett
+-->
+<!--
+	DS-5000 Driving Simulator
+
+	screen_1 to screen_3 are the forward view (screen_3 left, screen_2 centre, screen_1 right).
+	screen_4 to screen_6 are the mirrors (screen_6 left door mirror, screen_5 rear-view mirror, screen_4 right door mirror).
+-->
+<mamelayout version="2">
+	<element name="speed_label"><text string="SPEED"><color red="0.7" green="0.7" blue="0.7" /></text></element>
+	<element name="rpm_label"><text string="TACHO"><color red="0.7" green="0.7" blue="0.7" /></text></element>
+	<element name="gear_label"><text string="GEAR"><color red="0.7" green="0.7" blue="0.7" /></text></element>
+
+	<!-- automatic transmission position, from output "gear" -->
+	<element name="gear" defstate="0">
+		<text state="0" string="P"><color red="1.0" green="0.6" blue="0.1" /></text>
+		<text state="1" string="R"><color red="1.0" green="0.6" blue="0.1" /></text>
+		<text state="2" string="N"><color red="1.0" green="0.6" blue="0.1" /></text>
+		<text state="3" string="L"><color red="1.0" green="0.6" blue="0.1" /></text>
+		<text state="4" string="2"><color red="1.0" green="0.6" blue="0.1" /></text>
+		<text state="5" string="D"><color red="1.0" green="0.6" blue="0.1" /></text>
+	</element>
+
+	<element name="counter">
+		<simplecounter maxstate="255" digits="3"><color red="1.0" green="0.6" blue="0.1" /></simplecounter>
+	</element>
+
+	<!-- Default: Mimic real machine: forward screens in a row with the mirrors surrounding around at half size -->
+	<view name="Cockpit">
+		<screen tag="screen_5"><bounds x="898" y="0" width="248" height="240" /></screen>     <!-- rear-view mirror -->
+		<screen tag="screen_3"><bounds x="268" y="260" width="496" height="480" /></screen>   <!-- front left -->
+		<screen tag="screen_2"><bounds x="774" y="260" width="496" height="480" /></screen>   <!-- front centre -->
+		<screen tag="screen_1"><bounds x="1280" y="260" width="496" height="480" /></screen>  <!-- front right -->
+		<screen tag="screen_6"><bounds x="0" y="380" width="248" height="240" /></screen>     <!-- left door mirror -->
+		<screen tag="screen_4"><bounds x="1796" y="380" width="248" height="240" /></screen>  <!-- right door mirror -->
+
+		<!-- dashboard outputs from the I/O PCB -->
+		<element ref="gear_label"><bounds x="1220" y="60" width="160" height="40" /></element>
+		<element name="gear" ref="gear"><bounds x="1220" y="100" width="160" height="90" /></element>
+		<element ref="speed_label"><bounds x="1450" y="60" width="200" height="40" /></element>
+		<element name="speedo" ref="counter"><bounds x="1450" y="100" width="200" height="90" /></element>
+		<element ref="rpm_label"><bounds x="1720" y="60" width="200" height="40" /></element>
+		<element name="tacho" ref="counter"><bounds x="1720" y="100" width="200" height="90" /></element>
+	</view>
+
+	<!-- Every screen full size in one row: the forward view, then the mirrors -->
+	<view name="All Screens (Row)">
+		<screen tag="screen_3"><bounds x="0" y="0" width="496" height="480" /></screen>
+		<screen tag="screen_2"><bounds x="496" y="0" width="496" height="480" /></screen>
+		<screen tag="screen_1"><bounds x="992" y="0" width="496" height="480" /></screen>
+		<screen tag="screen_6"><bounds x="1508" y="0" width="496" height="480" /></screen>
+		<screen tag="screen_5"><bounds x="2004" y="0" width="496" height="480" /></screen>
+		<screen tag="screen_4"><bounds x="2500" y="0" width="496" height="480" /></screen>
+	</view>
+
+	<!-- Forward view only -->
+	<view name="Front Screens">
+		<screen tag="screen_3"><bounds x="0" y="0" width="496" height="480" /></screen>
+		<screen tag="screen_2"><bounds x="496" y="0" width="496" height="480" /></screen>
+		<screen tag="screen_1"><bounds x="992" y="0" width="496" height="480" /></screen>
+	</view>
+</mamelayout>
