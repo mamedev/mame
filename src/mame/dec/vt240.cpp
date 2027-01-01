@@ -703,6 +703,7 @@ void vt240_state::vt240(machine_config &config)
 
 void vt240_state::mc7105(machine_config &config)
 {
+	// The MC7105 uses a Soviet К1809ВГ4, a clone of the original uPD7220.
 	vt240(config);
 
 	config.device_remove("lk201");

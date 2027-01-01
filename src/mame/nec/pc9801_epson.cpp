@@ -4,6 +4,9 @@
 
 Epson PC98[01] class machine
 
+TODO:
+- Emulate Epson's custom display hardware. The two uPD7220As are stand-ins.
+
 TODO (pc286vs):
 - Verify A20 gate usage, seems to reuse the same hookup as later Epson variants;
 - Not extensively tested beyond not having a working SASI/SCSI option (using IDE as fallback);

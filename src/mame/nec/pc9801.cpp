@@ -1042,6 +1042,7 @@ void pc9801_state::upd7220_2_map(address_map &map)
 
 void pc9801vm_state::upd7220_grcg_2_map(address_map &map)
 {
+	map.global_mask(0x3ffff);
 	map(0x00000, 0x3ffff).rw(FUNC(pc9801vm_state::upd7220_grcg_gdc_r), FUNC(pc9801vm_state::upd7220_grcg_w)).share("video_ram_2");
 }
 
@@ -2123,10 +2124,6 @@ void pc9801_state::pc9801_common(machine_config &config)
 	m_screen->set_raw(21.0526_MHz_XTAL, 848, 0, 640, 440, 0, 400);
 	m_screen->set_screen_update(FUNC(pc9801_state::screen_update));
 
-	UPD7220(config, m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
-	UPD7220(config, m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
-	config_video(config);
-
 	SPEAKER(config, "mono").front_center();
 
 	GFXDECODE(config, m_gfxdecode, m_palette, gfx_pc9801);
@@ -2165,6 +2162,11 @@ void pc9801_state::pc9801(machine_config &config)
 //  RAM(config, m_ram).set_default_size("640K").set_extra_options("128K,256K,384K,512K");
 
 	pc9801_common(config);
+
+	UPD7220(config, m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD7220(config, m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
+
 	m_ppi_sys->out_pc_callback().set(FUNC(pc9801_state::ppi_sys_beep_portc_w));
 
 	MCFG_MACHINE_START_OVERRIDE(pc9801_state, pc9801f)
@@ -2183,12 +2185,22 @@ void pc9801_state::pc9801(machine_config &config)
 void pc9801_state::pc9801f(machine_config &config)
 {
 	pc9801(config);
+
+	UPD7220A(config.replace(), m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD7220A(config.replace(), m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
+
 	PC98_CBUS_SLOT(config.replace(), "cbus:1", 0, "cbus", pc98_cbus_devices, "fdd_2dd");
 }
 
 void pc9801_state::pc9801m(machine_config &config)
 {
 	pc9801(config);
+
+	UPD7220A(config.replace(), m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD7220A(config.replace(), m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
+
 	PC98_CBUS_SLOT(config.replace(), "cbus:1", 0, "cbus", pc98_cbus_devices, "fdd_2hd");
 }
 
@@ -2200,6 +2212,11 @@ void pc9801vm_state::pc9801vm(machine_config &config)
 	m_maincpu->set_irq_acknowledge_callback("pic8259_master", FUNC(pic8259_device::inta_cb));
 
 	pc9801_common(config);
+
+	UPD7220A(config, m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD7220A(config, m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
+
 	pc9801_cbus(config);
 	PC98_CBUS_SLOT(config, "cbus:0", 0, "cbus", pc98_cbus_devices, "pc9801_26");
 	PC98_CBUS_SLOT(config, "cbus:1", 0, "cbus", pc98_cbus_devices, nullptr);
@@ -2436,6 +2453,10 @@ void pc9801us_state::pc9801fs(machine_config &config)
 //  PC98_119_KBD(config.replace(), m_keyb);
 //  m_keyb->rxd_callback().set("sio_kbd", FUNC(i8251_device::write_rxd));
 
+	UPD72020(config.replace(), m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD72020(config.replace(), m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
+
 	PC98_SDIP(config, "sdip");
 
 	// RAM 640KB ~ 14.6MB
@@ -2456,6 +2477,10 @@ void pc9801bx_state::pc9801bx2(machine_config &config)
 	MCFG_MACHINE_RESET_OVERRIDE(pc9801bx_state, pc9801bx2)
 
 	pit_clock_config(config, xtal / 4); // unknown, fixes timer error at POST, /4 ~ /7
+
+	UPD72020(config.replace(), m_hgdc[0], 21.0526_MHz_XTAL / 8, "screen");
+	UPD72020(config.replace(), m_hgdc[1], 21.0526_MHz_XTAL / 8, "screen");
+	config_video(config);
 
 	PC98_SDIP(config, "sdip");
 
