@@ -965,6 +965,7 @@ static INPUT_PORTS_START( nitrobal )
 	PORT_BIT( 0x80, IP_ACTIVE_LOW, IPT_COIN3 )
 INPUT_PORTS_END
 
+// "TILT    OFF" string shown in service mode is hardcoded and does not reflect the state of any input
 static INPUT_PORTS_START( schmeisr )
 	PORT_START("INPUTS")
 	PORT_BIT( 0x0001, IP_ACTIVE_LOW, IPT_JOYSTICK_UP ) PORT_8WAY
