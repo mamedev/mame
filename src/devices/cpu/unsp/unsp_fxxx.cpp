@@ -392,11 +392,11 @@ void unsp_12_device::execute_fxxx_101_group(uint16_t op)
 
 		if (r4 & 0x8000)
 		{
-			m_core->m_r[REG_R2] = std::countl_one(r4) - 1;
+			m_core->m_r[REG_R2] = std::countl_one(uint32_t(0xffff0000 | r4)) - 17;
 		}
 		else
 		{
-			m_core->m_r[REG_R2] = std::countl_zero(r4) - 1;
+			m_core->m_r[REG_R2] = std::countl_zero(uint32_t(r4)) - 17; // -17 because countl_zero works with 32-bit values
 		}
 
 		return;
