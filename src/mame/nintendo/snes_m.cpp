@@ -30,9 +30,16 @@
 
 uint32_t snes_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
-	/* NTSC SNES draw range is 1-225. */
+	/* SNES draw range is 1-224 (1-239 with overscan).  The visible area is one line taller, but that line
+	is already in vblank, when games change scroll, palette and VRAM: leave it black (Lion King, The). */
+	const int lines = (m_ppu->last_visible_line() - 1) * m_ppu->interlace();
 	for (int y = cliprect.min_y; y <= cliprect.max_y; y++)
-		m_ppu->refresh_scanline(bitmap, y + 1);
+	{
+		if (y < lines)
+			m_ppu->refresh_scanline(bitmap, y + 1);
+		else
+			bitmap.plot_box(cliprect.min_x, y, cliprect.width(), 1, rgb_t::black());
+	}
 
 	return 0;
 }
