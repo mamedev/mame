@@ -2628,6 +2628,8 @@ breakout
 pong
 pongd
 rebound
+quadrapong
+spacerace
 
 @source:atari/poolshrk.cpp
 poolshrk
