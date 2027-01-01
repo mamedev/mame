@@ -15,6 +15,9 @@ public:
 	template <typename T> void set_fpu(T &&tag) { m_fpu.set_tag(std::forward<T>(tag)); }
 	template <typename T> void set_mmu(T &&tag) { m_mmu.set_tag(std::forward<T>(tag)); }
 
+	// clock cycles added to each memory bus cycle
+	void set_wait_states(unsigned ws) { m_ws = ws; }
+
 	void rdy_w(int state) { m_ready = !state; }
 
 protected:
@@ -80,7 +83,7 @@ protected:
 		// number of bus cycles required for the transfer
 		unsigned const n = (bytes + (address & (bpt - 1)) + (bpt - 1)) >> Width;
 
-		return 3 + (n - 1) * 4 + n * tmmu;
+		return 3 + (n - 1) * 4 + n * (tmmu + m_ws);
 	}
 
 	struct addr_mode
@@ -162,6 +165,7 @@ protected:
 
 private:
 	u32 const m_address_mask;
+	unsigned m_ws;
 
 	// configuration
 	address_space_config m_program_config;

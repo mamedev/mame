@@ -98,6 +98,7 @@ template <int HighBits, int Width>ns32000_device<HighBits, Width>::ns32000_devic
 	: cpu_device(mconfig, type, tag, owner, clock)
 	, m_mmu_uses_cfg_m(true)
 	, m_address_mask(util::make_bitmask<u32>(HighBits))
+	, m_ws(0)
 	, m_program_config("program", ENDIANNESS_LITTLE, 8 << Width, HighBits, 0)
 	, m_iam_config("iam", ENDIANNESS_LITTLE, 8 << Width, HighBits, 0)
 	, m_iac_config("iac", ENDIANNESS_LITTLE, 8 << Width, HighBits, 0)
