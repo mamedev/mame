@@ -54,6 +54,7 @@
 
 // devices
 DEFINE_DEVICE_TYPE(PIONEER_LDV4200HLE, pioneer_ldv4200hle_device, "ldv4200hle", "Pioneer LD-V4200 HLE")
+DEFINE_DEVICE_TYPE(PIONEER_LDV8000HLE, pioneer_ldv8000hle_device, "ldv8000hle", "Pioneer LD-V8000 HLE")
 
 
 
@@ -66,10 +67,21 @@ DEFINE_DEVICE_TYPE(PIONEER_LDV4200HLE, pioneer_ldv4200hle_device, "ldv4200hle", 
 //-------------------------------------------------
 
 pioneer_ldv4200hle_device::pioneer_ldv4200hle_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: laserdisc_device(mconfig, PIONEER_LDV4200HLE, tag, owner, clock)
+	: pioneer_ldv4200hle_device(mconfig, PIONEER_LDV4200HLE, tag, owner, clock, 0)
+{
+}
+
+pioneer_ldv4200hle_device::pioneer_ldv4200hle_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock, uint8_t power_on_audio)
+	: laserdisc_device(mconfig, type, tag, owner, clock)
 	, device_serial_interface(mconfig, *this)
+	, m_power_on_audio(power_on_audio)
 	, m_serial_tx(*this)
 	, m_vbi_fetch(nullptr)
+	, m_reply_timer(nullptr)
+	, m_serial_rate(4800)
+	, m_reply_delay(attotime::zero)
+	, m_as1_no_disc_errors(false)
+	, m_swap_red_blue(false)
 	, m_cmd_length(0)
 	, m_cmd_running(false)
 	, m_reply_write_index(0)
@@ -97,6 +109,52 @@ pioneer_ldv4200hle_device::pioneer_ldv4200hle_device(const machine_config &mconf
 	, m_aux_port(3)
 	, m_curr_frame(0)
 {
+}
+
+pioneer_ldv8000hle_device::pioneer_ldv8000hle_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: pioneer_ldv4200hle_device(mconfig, PIONEER_LDV8000HLE, tag, owner, clock, 3)
+	, m_reg_h(0)
+{
+}
+
+bool pioneer_ldv4200hle_device::process_model_command(uint16_t, uint32_t, error_code &, char (&)[11])
+{
+	return false;
+}
+
+void pioneer_ldv8000hle_device::device_start()
+{
+	pioneer_ldv4200hle_device::device_start();
+	save_item(NAME(m_reg_h));
+}
+
+bool pioneer_ldv8000hle_device::process_model_command(uint16_t command, uint32_t value, error_code &err, char (&response)[11])
+{
+	switch (command)
+	{
+	case make_ldv4000_command("RH"):
+		if (value == ~uint32_t(0))
+			err = ERR_MISSING_ARGUMENT;
+		else if (value > 255)
+			err = ERR_NOT_AVAILABLE; // Provisional response to an out-of-range value.
+		else
+		{
+			m_reg_h = uint8_t(value);
+			if (m_reg_h)
+				logerror("%s: LD-V8000 Register H effects are not emulated (value %u)\n", machine().describe_context(), uint32_t(m_reg_h));
+		}
+		return true;
+
+	case make_ldv4000_command("$H"):
+		response[0] = 'H';
+		for (uint32_t bit = 0; bit < 8; ++bit)
+			response[bit + 1] = '0' + BIT(m_reg_h, 7 - bit);
+		response[9] = '\r';
+		response[10] = '\0';
+		return true;
+	}
+
+	return false;
 }
 
 
@@ -136,6 +194,14 @@ void pioneer_ldv4200hle_device::queue_reply(const char *reply)
 	char print_buf[128];
 
 	uint8_t max_writable = (uint8_t)std::size(m_reply_buffer);
+	size_t const length = strlen(reply);
+	size_t const used = (m_reply_write_index + max_writable - m_reply_read_index) % max_writable;
+	if (length >= max_writable - used)
+	{
+		logerror("%s: LD-V4200 reply queue overflow\n", machine().describe_context());
+		return;
+	}
+
 	for (uint8_t i = 0; i < max_writable && reply[i] != 0; i++)
 	{
 		m_reply_buffer[m_reply_write_index] = reply[i];
@@ -143,6 +209,8 @@ void pioneer_ldv4200hle_device::queue_reply(const char *reply)
 		print_buf[i] = (reply[i] == '\x0d' ? 0 : reply[i]);
 	}
 	LOGMASKED(LOG_REPLIES, "Sending reply: %s\n", print_buf);
+	if (m_as1_no_disc_errors)
+		logerror("%s: LD-V4200 reply %.*s\n", machine().describe_context(), int(length - (length && reply[length - 1] == '\r')), reply);
 
 	if (!m_replying)
 	{
@@ -202,6 +270,7 @@ void pioneer_ldv4200hle_device::process_command_buffer()
 	error_code err = ERR_NONE;
 	uint8_t cmd_index = 0;
 	bool send_reply = true;
+	char response[11] = { 0 };
 	while (cmd_index < m_cmd_length && err == ERR_NONE)
 	{
 		if (cmd_index == (m_cmd_length - 1) && m_cmd_buffer[cmd_index] == 0x0d)
@@ -216,10 +285,18 @@ void pioneer_ldv4200hle_device::process_command_buffer()
 		}
 		if (err == ERR_NONE)
 		{
-			cmd_index += process_command(cmd_index, value, err);
+			cmd_index += process_command(cmd_index, value, err, response);
 			if (m_cmd_running)
 			{
 				send_reply = false;
+
+				// the rest of the line waits for the running command to complete
+				if (cmd_index < m_cmd_length && !(cmd_index == m_cmd_length - 1 && m_cmd_buffer[cmd_index] == 0x0d))
+				{
+					m_deferred_length = m_cmd_length - cmd_index;
+					std::copy_n(&m_cmd_buffer[cmd_index], m_deferred_length, m_deferred_cmd);
+				}
+				break;
 			}
 		}
 	}
@@ -228,13 +305,41 @@ void pioneer_ldv4200hle_device::process_command_buffer()
 	{
 		if (err == ERR_NONE)
 		{
-			queue_reply("R\x0d");
+			queue_reply(response[0] ? response : "R\x0d");
 		}
 		else
 		{
 			queue_error(err);
 		}
 	}
+}
+
+
+//-------------------------------------------------
+//  finish_running_command - complete a search or
+//  stop-mark command, then run any commands that
+//  were queued behind it on the same line
+//-------------------------------------------------
+
+void pioneer_ldv4200hle_device::finish_running_command()
+{
+	m_cmd_running = false;
+	if (!m_deferred_length)
+	{
+		queue_reply("R\x0d");
+		return;
+	}
+
+	// preserve any partially received command while the deferred line runs
+	char saved[std::size(m_cmd_buffer)];
+	std::copy(std::begin(m_cmd_buffer), std::end(m_cmd_buffer), saved);
+	uint8_t const saved_length = m_cmd_length;
+	std::copy_n(m_deferred_cmd, m_deferred_length, m_cmd_buffer);
+	m_cmd_length = m_deferred_length;
+	m_deferred_length = 0;
+	process_command_buffer();
+	std::copy(std::begin(saved), std::end(saved), m_cmd_buffer);
+	m_cmd_length = saved_length;
 }
 
 
@@ -312,7 +417,7 @@ uint8_t pioneer_ldv4200hle_device::parse_numeric_value(uint8_t cmd_index, uint32
 //  from the command buffer
 //-------------------------------------------------
 
-uint8_t pioneer_ldv4200hle_device::process_command(uint8_t cmd_index, uint32_t value, error_code &err)
+uint8_t pioneer_ldv4200hle_device::process_command(uint8_t cmd_index, uint32_t value, error_code &err, char (&response)[11])
 {
 	const uint8_t remaining_bytes = m_cmd_length - cmd_index;
 	if (remaining_bytes == 1 && m_cmd_buffer[cmd_index] == 0x0d)
@@ -603,8 +708,11 @@ uint8_t pioneer_ldv4200hle_device::process_command(uint8_t cmd_index, uint32_t v
 			LOGMASKED(LOG_COMMANDS, "%s: Command: Input Number Wait\n", machine().describe_context());
 			break;
 		default:
-			LOGMASKED(LOG_COMMANDS, "%s: Command: Unknown (%c%c)\n", machine().describe_context(), m_cmd_buffer[cmd_index], m_cmd_buffer[cmd_index + 1]);
-			err = ERR_NOT_AVAILABLE;
+			if (!process_model_command(command, value, err, response))
+			{
+				LOGMASKED(LOG_COMMANDS, "%s: Command: Unknown (%c%c)\n", machine().describe_context(), m_cmd_buffer[cmd_index], m_cmd_buffer[cmd_index + 1]);
+				err = ERR_NOT_AVAILABLE;
+			}
 			break;
 	}
 
@@ -630,6 +738,11 @@ void pioneer_ldv4200hle_device::begin_search(uint32_t value)
 	}
 
 	set_audio_squelch(true, true);
+
+	// A real player seeks across the lead-in quickly; the generic slider would play through it at normal speed
+	const slider_position slider = get_slider_position();
+	if (slider == SLIDER_MINIMUM || slider == SLIDER_VIRTUAL_LEADIN)
+		advance_slider(900); // virtual lead-in length
 
 	if (std::abs((int32_t)m_search_frame - (int32_t)m_curr_frame) > 100)
 	{
@@ -682,11 +795,14 @@ void pioneer_ldv4200hle_device::device_start()
 
 	// allocate timers
 	m_vbi_fetch = timer_alloc(FUNC(pioneer_ldv4200hle_device::process_vbi_data), this);
+	m_reply_timer = timer_alloc(FUNC(pioneer_ldv4200hle_device::send_reply_byte), this);
 
 	// register state saving
 	save_item(NAME(m_cmd_buffer));
 	save_item(NAME(m_cmd_length));
 	save_item(NAME(m_cmd_running));
+	save_item(NAME(m_deferred_cmd));
+	save_item(NAME(m_deferred_length));
 	save_item(NAME(m_reply_buffer));
 	save_item(NAME(m_reply_write_index));
 	save_item(NAME(m_reply_read_index));
@@ -726,16 +842,18 @@ void pioneer_ldv4200hle_device::device_reset()
 	laserdisc_device::device_reset();
 
 	// initialize diserial
-	set_tra_rate(attotime::from_hz(4800));
-	set_rcv_rate(attotime::from_hz(4800));
+	set_tra_rate(attotime::from_hz(m_serial_rate));
+	set_rcv_rate(attotime::from_hz(m_serial_rate));
 	set_data_frame(1, 8, PARITY_NONE, STOP_BITS_1);
 
 	// reset our state
 	m_vbi_fetch->adjust(attotime::never);
+	m_reply_timer->adjust(attotime::never);
 
 	std::fill_n(m_cmd_buffer, std::size(m_cmd_buffer), 0);
 	m_cmd_length = 0;
 	m_cmd_running = false;
+	m_deferred_length = 0;
 	std::fill_n(m_reply_buffer, std::size(m_reply_buffer), 0);
 	m_reply_write_index = 0;
 	m_reply_read_index = 0;
@@ -750,7 +868,7 @@ void pioneer_ldv4200hle_device::device_reset()
 	m_mark_frame = ~uint32_t(0);
 	m_key_lock = 0;
 	m_video_switch = 1;
-	m_audio_switch = 0;
+	m_audio_switch = m_power_on_audio;
 	m_display_switch = 0;
 	m_address_flag = ADDRESS_FRAME;
 	m_speed = 60;
@@ -763,6 +881,7 @@ void pioneer_ldv4200hle_device::device_reset()
 	m_aux_port = 3;
 	m_curr_frame = 0;
 
+	m_serial_tx(1);
 	video_enable(false);
 	set_audio_squelch(true, true);
 }
@@ -820,8 +939,7 @@ TIMER_CALLBACK_MEMBER(pioneer_ldv4200hle_device::process_vbi_data)
 					if (m_cmd_running)
 					{
 						LOGMASKED(LOG_SEARCHES | LOG_COMMANDS, "%s: Stop Mark: Command running, sending reply\n", machine().describe_context());
-						m_cmd_running = false;
-						queue_reply("R\x0d");
+						finish_running_command();
 					}
 				}
 			}
@@ -853,8 +971,7 @@ TIMER_CALLBACK_MEMBER(pioneer_ldv4200hle_device::process_vbi_data)
 					if (m_cmd_running)
 					{
 						LOGMASKED(LOG_SEARCHES | LOG_COMMANDS, "%s: Search Mark: Command running, sending reply\n", machine().describe_context());
-						m_cmd_running = false;
-						queue_reply("R\x0d");
+						finish_running_command();
 					}
 				}
 				else if (delta <= 2 && delta > 0)
@@ -883,6 +1000,25 @@ TIMER_CALLBACK_MEMBER(pioneer_ldv4200hle_device::process_vbi_data)
 //  player_vsync - VSYNC callback, called at the
 //  start of the blanking period
 //-------------------------------------------------
+
+void pioneer_ldv4200hle_device::player_overlay(bitmap_yuy16 &bitmap)
+{
+	if (!m_swap_red_blue)
+		return;
+
+	// Pixels alternate Cb/Cr in the low byte
+	for (int y = 0; y < bitmap.height(); y++)
+	{
+		uint16_t *row = &bitmap.pix(y);
+		for (int x = 0; x + 1 < bitmap.width(); x += 2)
+		{
+			uint16_t const cb = row[x] & 0xff;
+			uint16_t const cr = row[x + 1] & 0xff;
+			row[x] = (row[x] & 0xff00) | cr;
+			row[x + 1] = (row[x + 1] & 0xff00) | cb;
+		}
+	}
+}
 
 void pioneer_ldv4200hle_device::player_vsync(const vbi_metadata &vbi, int fieldnum, const attotime &curtime)
 {
@@ -955,6 +1091,12 @@ void pioneer_ldv4200hle_device::rcv_complete()
 void pioneer_ldv4200hle_device::tra_complete()
 {
 	m_reply_read_index = (m_reply_read_index + 1) % (uint8_t)std::size(m_reply_buffer);
+	if (m_reply_delay != attotime::zero)
+	{
+		m_reply_timer->adjust(m_reply_delay);
+		return;
+	}
+
 	if (m_reply_read_index != m_reply_write_index)
 	{
 		uint8_t data = (uint8_t)m_reply_buffer[m_reply_read_index];
@@ -965,6 +1107,14 @@ void pioneer_ldv4200hle_device::tra_complete()
 	{
 		m_replying = false;
 	}
+}
+
+TIMER_CALLBACK_MEMBER(pioneer_ldv4200hle_device::send_reply_byte)
+{
+	if (m_reply_read_index != m_reply_write_index)
+		transmit_register_setup((uint8_t)m_reply_buffer[m_reply_read_index]);
+	else
+		m_replying = false;
 }
 
 
