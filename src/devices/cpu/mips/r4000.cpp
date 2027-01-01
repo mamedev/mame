@@ -219,6 +219,7 @@ void r4000_base_device::device_reset()
 		m_cp0[CP0_Status] = SR_BEV | SR_ERL;
 
 	m_hilo_delay = 0;
+	m_status_delay = 0;
 	m_branch_state = NONE;
 	m_pc = s64(s32(0xbfc00000));
 	m_r[0] = 0;
@@ -301,7 +302,7 @@ void r4000_base_device::execute_run()
 			[this](u32 const op)
 			{
 				// check interrupts
-				if ((CAUSE & SR & CAUSE_IP) && (SR & SR_IE) && !(SR & (SR_EXL | SR_ERL)))
+				if (!m_status_delay && (CAUSE & SR & CAUSE_IP) && (SR & SR_IE) && !(SR & (SR_EXL | SR_ERL)))
 					cpu_exception(EXCEPTION_INT);
 				else
 					cpu_execute(op);
@@ -332,6 +333,9 @@ void r4000_base_device::execute_run()
 			m_branch_state = NONE;
 			break;
 		}
+
+		if (m_status_delay)
+			m_status_delay--;
 
 		if (m_hilo_delay)
 			m_hilo_delay--;
@@ -1532,6 +1536,8 @@ void r4000_base_device::cp0_set(unsigned const reg, u64 const data)
 		cp0_update_timer(true);
 		break;
 	case CP0_Status:
+		if ((SR & (SR_IE | SR_EXL | SR_ERL)) != SR_IE && (data & (SR_IE | SR_EXL | SR_ERL)) == SR_IE)
+			m_status_delay = 4;
 		m_cp0[CP0_Status] = u32(data) & ~u32(0x01a80000);
 
 		if (data & SR_RE)
