@@ -157,7 +157,7 @@ void igc_lightpen_device::screen_vblank(screen_device &screen, bool vblank_state
 	}
 }
 
-// true if at least half of the area around the beam is lit
+// true if at least half of the area around the beam that it has drawn is lit
 bool igc_lightpen_device::light_detected(int x, int y) const
 {
 	screen_device &screen = m_port->screen();
@@ -175,10 +175,14 @@ bool igc_lightpen_device::light_detected(int x, int y) const
 	area &= screen.visible_area();
 
 	int lit = 0;
+	int drawn = 0;
 
 	for (int j = area.top(); j <= area.bottom(); j++)
 	{
-		for (int i = area.left(); i <= area.right(); i++)
+		// the beam hasn't reached the pixels to its right yet
+		int const right = (j == y) ? x : area.right();
+
+		for (int i = area.left(); i <= right; i++)
 		{
 			rgb_t const pix = screen.pixel(i, j);
 
@@ -186,10 +190,12 @@ bool igc_lightpen_device::light_detected(int x, int y) const
 			{
 				lit++;
 			}
+
+			drawn++;
 		}
 	}
 
-	return lit * 2 >= area.width() * area.height();
+	return lit * 2 >= drawn;
 }
 
 TIMER_CALLBACK_MEMBER(igc_lightpen_device::beam_hit)
