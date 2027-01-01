@@ -34,7 +34,6 @@ public:
 		m_palette_ram(*this, "palette_ram"),
 		m_v3t_ram(*this, "v3t_ram"),
 		m_main_ram(*this, "main_ram"),
-		m_cache_ram(*this, "cache_ram"),
 		m_paddle(*this, "PADDLE.%c", 'A')
 	{ }
 
@@ -104,7 +103,6 @@ private:
 	required_shared_ptr<u32> m_palette_ram;
 	required_shared_ptr<u32> m_v3t_ram;
 	required_shared_ptr<u32> m_main_ram;
-	required_shared_ptr<u32> m_cache_ram;
 
 	optional_ioport_array<4> m_paddle;
 
