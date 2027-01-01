@@ -1154,7 +1154,9 @@ template <int HighBits, int Width> void ns32000_device<HighBits, Width>::execute
 						if (!(m_cfg & CFG_DE))
 						{
 							u16 const mod = mem_read<u16>(ns32000::ST_ODT, SP() + 4);
-							u32 const sb = mem_read<u32>(ns32000::ST_ODT, mod);
+
+							// the module table is read in the mode being returned to
+							u32 const sb = mem_read<u32>(ns32000::ST_ODT, mod, BIT(psr, 8));
 
 							m_mod = mod;
 							m_sb = sb;
@@ -1200,7 +1202,9 @@ template <int HighBits, int Width> void ns32000_device<HighBits, Width>::execute
 						if (!(m_cfg & CFG_DE))
 						{
 							u16 const mod = mem_read<u16>(ns32000::ST_ODT, SP() + 4);
-							u32 const sb = mem_read<u32>(ns32000::ST_ODT, mod);
+
+							// the module table is read in the mode being returned to
+							u32 const sb = mem_read<u32>(ns32000::ST_ODT, mod, BIT(psr, 8));
 
 							m_mod = mod;
 							m_sb = sb;
