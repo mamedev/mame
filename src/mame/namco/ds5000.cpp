@@ -550,7 +550,7 @@ void ds5000_state::iopcb_rx_irq(int state)
 		return;
 	}
 
-	u16 const len = m_sci_io->reg_r(namco_c139_device::REG_RXOFFSET) - 0x1000;
+	u16 const len = m_sci_io->rx_offset_r() - 0x1000;
 
 	if (len == 0x39)
 	{
@@ -581,9 +581,9 @@ void ds5000_state::iopcb_rx_irq(int state)
 	}
 
 	// Now set register values for comms back to 68000
-	m_sci_io->reg_w(namco_c139_device::REG_STATUS, namco_c139_device::STATUS_ACK);   // Status reg to zero (acknowledge)
-	m_sci_io->reg_w(namco_c139_device::REG_MODE, ~namco_c139_device::MODE_NOT_RXSYNC & 0xF);    // re-arm with Mode '0xD' (IRQ on RX frame)
-	m_sci_io->reg_w(namco_c139_device::REG_RXOFFSET, 0);   // Reset RX offset back to $1000 (9-bit words)
+	m_sci_io->status_w(namco_c139_device::STATUS_ACK);   // Status reg to zero (acknowledge)
+	m_sci_io->mode_w(~namco_c139_device::MODE_NOT_RXSYNC & 0xF);    // re-arm with Mode '0xD' (IRQ on RX frame)
+	m_sci_io->rx_offset_w(0, 0);   // Reset RX offset back to $1000 (9-bit words)
 	iopcb_send_reply();
 }
 
@@ -600,9 +600,9 @@ void ds5000_state::optpcb_rx_irq(int state)
 	}
 
 	// Just return serial data to the 68000
-	m_sci_option->reg_w(namco_c139_device::REG_STATUS, namco_c139_device::STATUS_ACK);   // Status reg to zero (acknowledge)
-	m_sci_option->reg_w(namco_c139_device::REG_MODE, ~namco_c139_device::MODE_NOT_RXSYNC & 0xF);    // re-arm with Mode '0xD' (IRQ on RX frame)
-	m_sci_option->reg_w(namco_c139_device::REG_RXOFFSET, 0);   // Reset RX offset back to $1000 (9-bit words)
+	m_sci_option->status_w(namco_c139_device::STATUS_ACK);   // Status reg to zero (acknowledge)
+	m_sci_option->mode_w(~namco_c139_device::MODE_NOT_RXSYNC & 0xF);    // re-arm with Mode '0xD' (IRQ on RX frame)
+	m_sci_option->rx_offset_w(0, 0);   // Reset RX offset back to $1000 (9-bit words)
 
 
 	optpcb_send_reply();
@@ -684,7 +684,7 @@ void ds5000_state::c139_send(namco_c139_device& sci, const u8* data, unsigned co
 {
 	u8 csum = 0;
 
-	sci.reg_w(namco_c139_device::REG_CONTROL, namco_c139_device::CONTROL_BIT8_OVERRIDE);    // data words, bit 8 clear
+	sci.control_w(namco_c139_device::CONTROL_BIT8_OVERRIDE);    // data words, bit 8 clear
 
 	for (unsigned i = 0; i < count; i++)
 	{
@@ -693,13 +693,13 @@ void ds5000_state::c139_send(namco_c139_device& sci, const u8* data, unsigned co
 	}
 
 	sci.ram_w(count, csum);                              // checksum word
-	sci.reg_w(namco_c139_device::REG_CONTROL,
-			namco_c139_device::CONTROL_BIT8_OVERRIDE | namco_c139_device::CONTROL_BIT8_VALUE);// next word in buffer sets bit 8 (end of message)
+	// next word in buffer sets bit 8 (end of message)
+	sci.control_w(namco_c139_device::CONTROL_BIT8_OVERRIDE | namco_c139_device::CONTROL_BIT8_VALUE);
 	sci.ram_w(count + 1, 0xff);                          // end word
-	sci.reg_w(namco_c139_device::REG_CONTROL, 0);
+	sci.control_w(0x0);
 
-	sci.reg_w(namco_c139_device::REG_TXOFFSET, 0);       // TX offset of zero
-	sci.reg_w(namco_c139_device::REG_TXSIZE, count + 2); // Words to send (MODE $D, START 0)
+	sci.tx_offset_w(0, 0);       // TX offset of zero
+	sci.tx_size_w(count + 2); // Words to send (MODE $D, START 0)
 }
 
 
@@ -762,9 +762,9 @@ void ds5000_state::machine_reset()
 	*/
 	for (namco_c139_device* sci : { m_sci_io.target(), m_sci_option.target() })
 	{
-		sci->reg_w(namco_c139_device::REG_MODE, ~namco_c139_device::MODE_NOT_RXSYNC & 0xF);   // MODE $D, as the main board uses TXSIZE for writing with no TX-complete IRQ
-		sci->reg_w(namco_c139_device::REG_START, 0);      // Go. Don't hold transmit.
-		sci->reg_w(namco_c139_device::REG_RXOFFSET, 0);   // RX buffer starts at 0x1000th 9-bit word location
+		sci->mode_w(~namco_c139_device::MODE_NOT_RXSYNC & 0xF);   // MODE '$D', as the main board uses TXSIZE for writing with no TX-complete IRQ
+		sci->start_w(0);        // Go. Don't hold transmit.
+		sci->rx_offset_w(0, 0);  // RX buffer starts at 0x1000th 9-bit word location
 	}
 }
 

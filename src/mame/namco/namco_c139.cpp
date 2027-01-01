@@ -19,7 +19,7 @@
     Registers ( determined from test rig and code analysis)
     *********************************************************
 
-    reg 0 STATUS   (reset $0,       Reads $C): status flags (frame error, end of frame, TX empty, RX empty)
+    reg 0 STATUS   (reset $C):      Status flags (frame error, end of frame, TX empty, RX empty)
     reg 1 MODE     (reset $F):      Selects the interrupt condition
     reg 2 CONTROL  (reset $0):      Where RAM bit 8 (the end-of-frame marker) comes from on CPU writes
     reg 3 START    (reset $0):      Bit 0 holds transmission, bit 1 selects 2 Mbit/s
@@ -61,9 +61,17 @@ void namco_c139_device::data_map(address_map &map)
 	map(0x0000, 0x3fff).rw(FUNC(namco_c139_device::ram_r), FUNC(namco_c139_device::ram_w));
 }
 
+
 void namco_c139_device::regs_map(address_map &map)
 {
-	map(0x00, 0x0f).rw(FUNC(namco_c139_device::reg_r), FUNC(namco_c139_device::reg_w));
+	map(0x00, 0x01).rw(FUNC(namco_c139_device::status_r), FUNC(namco_c139_device::status_w));
+	map(0x02, 0x03).rw(FUNC(namco_c139_device::mode_r), FUNC(namco_c139_device::mode_w));
+	map(0x04, 0x05).rw(FUNC(namco_c139_device::control_r), FUNC(namco_c139_device::control_w));
+	map(0x06, 0x07).rw(FUNC(namco_c139_device::start_r), FUNC(namco_c139_device::start_w));
+	map(0x08, 0x09).rw(FUNC(namco_c139_device::rx_size_r), FUNC(namco_c139_device::rx_size_w));
+	map(0x0a, 0x0b).rw(FUNC(namco_c139_device::tx_size_r), FUNC(namco_c139_device::tx_size_w));
+	map(0x0c, 0x0d).rw(FUNC(namco_c139_device::rx_offset_r), FUNC(namco_c139_device::rx_offset_w));
+	map(0x0e, 0x0f).rw(FUNC(namco_c139_device::tx_offset_r), FUNC(namco_c139_device::tx_offset_w));
 }
 
 namco_c139_device::namco_c139_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
@@ -79,7 +87,15 @@ void namco_c139_device::device_start()
 	m_tx_timer = timer_alloc(FUNC(namco_c139_device::tx_timer_callback), this);
 
 	save_item(NAME(m_ram));
-	save_item(NAME(m_reg));
+	save_item(NAME(m_status));
+	save_item(NAME(m_mode));
+	save_item(NAME(m_control));
+	save_item(NAME(m_start));
+	save_item(NAME(m_rx_size));
+	save_item(NAME(m_tx_size));
+	save_item(NAME(m_rx_offset));
+	save_item(NAME(m_tx_offset));
+
 	save_item(NAME(m_rx_fifo));
 	save_item(NAME(m_rx_head));
 	save_item(NAME(m_rx_tail));
@@ -89,10 +105,18 @@ void namco_c139_device::device_start()
 
 void namco_c139_device::device_reset()
 {
+	//SRAM
 	std::fill(std::begin(m_ram), std::end(m_ram), 0);
-	std::fill(std::begin(m_reg), std::end(m_reg), 0);
-	m_reg[REG_MODE] = MODE_IDLE;
-	m_reg[REG_RXOFFSET] = SRAM_BUFFER_SIZE;
+
+	//Register defaults
+	m_status = 0;
+	m_mode = MODE_IDLE;
+	m_control = 0;
+	m_start = 0;
+	m_rx_size = 0;
+	m_tx_size = 0;
+	m_rx_offset = SRAM_BUFFER_SIZE;
+	m_tx_offset = 0;
 
 	m_rx_head = m_rx_tail = 0;
 	m_tx_state = TX_IDLE;
@@ -133,70 +157,141 @@ u16 namco_c139_device::ram_r(offs_t offset)
 void namco_c139_device::ram_w(offs_t offset, u16 data, u16 mem_mask)
 {
 	// The SRAM is 9-bits wide.
-	// CONTROL bit 0 set: bit 8 set via CONTROL register bit 1
-	// CONTROL bit 0 clear: bit 8 set by CPU data bus.
+	// control register bit 0 set: bit 8 is set via control register bit 1
+	// control register bit 0 clear: bit 8 is set by CPU data bus.
 	u16 &w = m_ram[offset & SRAM_MASK];
 
 	if (ACCESSING_BITS_0_7)
 		w = (w & 0x100) | (data & 0xff);
 
-	if (m_reg[REG_CONTROL] & CONTROL_BIT8_OVERRIDE)
-		w = (w & 0xff) | ((m_reg[REG_CONTROL] & CONTROL_BIT8_VALUE) ? 0x100 : 0);
+	if (m_control & CONTROL_BIT8_OVERRIDE)
+		w = (w & 0xff) | ((m_control & CONTROL_BIT8_VALUE) ? 0x100 : 0);
 	else if (ACCESSING_BITS_8_15)
 		w = (w & 0xff) | (data & 0x100);
 }
 
-u16 namco_c139_device::reg_r(offs_t offset)
-{
-	offset &= 0x07;
 
-	switch (offset)
-	{
-		case REG_STATUS: // Events in bits 0-1, live bits 2-3
-		{
-			return (m_reg[REG_STATUS] & (STATUS_FRAME_ERROR | STATUS_RX_DONE)) // Get stored event flags
-				| (m_reg[REG_TXSIZE] ? 0 : STATUS_TX_DONE)      // Get latest bit settings for TX and RX
-				| (m_reg[REG_RXSIZE] ? 0 : STATUS_RX_FULL);
-		}
-		case REG_RXOFFSET:
-		{
-			return m_reg[REG_RXOFFSET] | SRAM_BUFFER_SIZE; // The RX pointer can't point below $1000
-		}
-		default:
-		{
-			return m_reg[offset];
-		}
-	}
+// reg 0: STATUS
+u16 namco_c139_device::status_r()
+{
+	return (m_status & (STATUS_FRAME_ERROR | STATUS_RX_DONE)) // Get stored event flags
+		| (m_tx_size ? 0 : STATUS_TX_DONE)      // Get latest bit settings for TX and RX
+		| (m_rx_size ? 0 : STATUS_RX_FULL);
 }
 
-void namco_c139_device::reg_w(offs_t offset, u16 data, u16 mem_mask)
+void namco_c139_device::status_w(u16 data)
 {
-	offset &= 0x07;
+	m_status = 0;   // Any write acknowledges, and releases the interrupt output
+	LOG("%s: status_w %04x\n", machine().describe_context(), data);
+	set_irq(false);
+}
 
-	if (offset == REG_STATUS)
-	{
-		m_reg[REG_STATUS] = 0;   // Any write acknowledges, and releases the interrupt output
-		set_irq(false);
-		return;
-	}
 
-	COMBINE_DATA(&m_reg[offset]);
+// reg 1: MODE
+u16 namco_c139_device::mode_r()
+{
+	return m_mode;
+}
 
-	// Apply register mask before saving register (word widths vary across registers)
-	m_reg[offset] &= REG_MASK[offset];
+void namco_c139_device::mode_w(u16 data)
+{
+	m_mode = data & 0xf;
+	LOG("%s: mode_w %04x\n", machine().describe_context(), m_mode);
+	check_irq();
+}
 
-	switch (offset)
-	{
-		case REG_START:     // If start bit 0 is clear, we may start a pending transmission
-		case REG_TXSIZE:    // Writing TXSIZE starts a send
-			try_transmit();
-			break;
 
-		default:
-			break;
-	}
+// reg 2: CONTROL
+u16 namco_c139_device::control_r()
+{
+	return m_control;
+}
 
-	check_irq();   // Changes to MODE, TXSIZE or RXSIZE registers can start an IRQ
+void namco_c139_device::control_w(u16 data)
+{
+	m_control = data & 0x3;
+	LOG("%s: control_w %04x\n", machine().describe_context(), m_control);
+	check_irq();
+}
+
+
+// reg 3: START
+u16 namco_c139_device::start_r()
+{
+	return m_start;
+}
+
+void namco_c139_device::start_w(u16 data)
+{
+	m_start = data & 0x3;
+	LOG("%s: start_w %04x\n", machine().describe_context(), m_start);
+	try_transmit();
+	check_irq();
+}
+
+
+// reg 4: RXSIZE
+u16 namco_c139_device::rx_size_r()
+{
+	return m_rx_size;
+}
+
+void namco_c139_device::rx_size_w(u16 data)
+{
+	m_rx_size = data & 0xff;
+	LOG("%s: rx_size_w %04x\n", machine().describe_context(), m_rx_size);
+	check_irq();
+}
+
+
+// reg 5: TXSIZE
+u16 namco_c139_device::tx_size_r()
+{
+	return m_tx_size;
+}
+
+void namco_c139_device::tx_size_w(u16 data)
+{
+	m_tx_size = data & 0xff;
+	LOG("%s: tx_size_w %04x\n", machine().describe_context(), m_tx_size);
+
+	try_transmit();
+
+	check_irq();
+}
+
+
+// reg 6: RXOFFSET
+u16 namco_c139_device::rx_offset_r()
+{
+	return m_rx_offset | SRAM_BUFFER_SIZE; // The RX pointer can't point below $1000
+}
+
+void namco_c139_device::rx_offset_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_rx_offset);
+
+	m_rx_offset &= 0x1fff;
+	LOG("%s: rx_offset_w %04x\n", machine().describe_context(), m_rx_offset);
+
+	check_irq();
+}
+
+
+// reg 7: TXOFFSET
+u16 namco_c139_device::tx_offset_r()
+{
+	return m_tx_offset;
+}
+
+void namco_c139_device::tx_offset_w(offs_t offset, u16 data, u16 mem_mask)
+{
+	COMBINE_DATA(&m_tx_offset);
+
+	m_tx_offset &= 0x1fff;
+	LOG("%s: tx_offset_w %04x\n", machine().describe_context(), m_tx_offset);
+
+	check_irq();
 }
 
 
@@ -207,25 +302,24 @@ void namco_c139_device::reg_w(offs_t offset, u16 data, u16 mem_mask)
 /**
 *   Raise the interrupt based on MODE register settings.
 *   A one-shot interrupt system as the chip resets after firing.
+*   Changes to MODE, TXSIZE or RXSIZE registers can start an IRQ
 */
 void namco_c139_device::check_irq()
 {
-	bool const tx_empty = (m_reg[REG_TXSIZE] == 0);
-	bool const rx_empty = (m_reg[REG_RXSIZE] == 0);
-	bool const rx_sync_bit = (m_reg[REG_STATUS] & STATUS_RX_DONE) != 0;
-
-	u16 const mode = m_reg[REG_MODE];
+	bool const tx_empty = (m_tx_size == 0);
+	bool const rx_empty = (m_rx_size == 0);
+	bool const rx_sync_bit = (m_status & STATUS_RX_DONE) != 0;
 
 	bool const irq_fire =
-			(!(mode & MODE_NOT_TXEMPTY) && tx_empty) ||
-			(!(mode & MODE_NOT_RXEMPTY) && rx_empty) ||
-			((mode & MODE_NOT_TXEMPTY) && !(mode & MODE_NOT_RXSYNC) && rx_sync_bit);
+			(!(m_mode & MODE_NOT_TXEMPTY) && tx_empty) ||
+			(!(m_mode & MODE_NOT_RXEMPTY) && rx_empty) ||
+			((m_mode & MODE_NOT_TXEMPTY) && !(m_mode & MODE_NOT_RXSYNC) && rx_sync_bit);
 
 
 	if (irq_fire)
 	{
 		// Chip goes to idle state as one shot IRQ system
-		m_reg[REG_MODE] = MODE_IDLE;
+		m_mode = MODE_IDLE;
 
 		// Every interrupt is a new edge, even if the last one wasn't acknowledged
 		if (m_irq_line)
@@ -272,9 +366,8 @@ void namco_c139_device::set_irq(bool state)
 */
 void namco_c139_device::try_transmit()
 {
-	unsigned const count = m_reg[REG_TXSIZE];
 
-	if ((m_tx_state != TX_IDLE) || (m_reg[REG_START] & START_HOLD) || (count == 0))
+	if ((m_tx_state != TX_IDLE) || (m_start & START_HOLD) || (m_tx_size == 0))
 		return;
 
 	// Start a one-shot timer of a small delay (one word time seems adequate)
@@ -290,7 +383,7 @@ void namco_c139_device::try_transmit()
 attotime namco_c139_device::word_time() const
 {
 	// 11 bits per word (start, 9 data, stop) at 1 Mbps or 2 Mbps
-	return attotime::from_nsec((m_reg[REG_START] & START_BAUD) ? 5500 : 11000);
+	return attotime::from_nsec((m_start & START_BAUD) ? 5500 : 11000);
 }
 
 /**
@@ -300,11 +393,11 @@ attotime namco_c139_device::word_time() const
 */
 void namco_c139_device::start_send()
 {
-	unsigned const count = m_reg[REG_TXSIZE];
+	unsigned const count = m_tx_size;
 
 	// If the start has been intercepted by the CPU setting the start_hold bit,
 	// then don't transmit
-	if ((m_reg[REG_START] & START_HOLD) || (count == 0))
+	if ((m_start & START_HOLD) || (count == 0))
 	{
 		m_tx_state = TX_IDLE;
 		return;
@@ -313,7 +406,7 @@ void namco_c139_device::start_send()
 	// Transmit (to our interim buffer)
 	// TXOFFSET counts up within its own half,
 	// like RXOFFSET: bit 12 stays as written and the low 12 bits wrap ($0FFF -> $0000)
-	u16 offset = m_reg[REG_TXOFFSET];
+	u16 offset = m_tx_offset;
 	u16 const half = offset & SRAM_BUFFER_SIZE;
 	for (unsigned i = 0; i < count; i++)
 	{
@@ -324,7 +417,7 @@ void namco_c139_device::start_send()
 
 	m_tx_cable.count = count;
 
-	m_reg[REG_TXOFFSET] = offset;
+	m_tx_offset = offset;
 
 	// Transmission duration
 	m_tx_cable.duration = word_time() * count;
@@ -342,8 +435,8 @@ void namco_c139_device::start_send()
 }
 
 
-/*
-    Start delay over (start the send), or send complete
+/**
+*   Start delay over (start the send), or send complete
 */
 TIMER_CALLBACK_MEMBER(namco_c139_device::tx_timer_callback)
 {
@@ -354,7 +447,7 @@ TIMER_CALLBACK_MEMBER(namco_c139_device::tx_timer_callback)
 	}
 
 	m_tx_state = TX_IDLE;
-	m_reg[REG_TXSIZE] = 0;
+	m_tx_size = 0;
 	check_irq();
 }
 
@@ -364,7 +457,7 @@ TIMER_CALLBACK_MEMBER(namco_c139_device::tx_timer_callback)
 *   The words go into the interim RX FIFO rather than straight into RAM and registers, and
 *   rx_timer_callback delivers them when the last word has arrived.
 *   Being a timer, it runs once MAME's scheduler has brought every CPU up to that moment,
-*   so m_ram[] and m_reg[] change at the same emulated time for all CPUs.
+*   so m_ram[] and registers change at the same emulated time for all CPUs.
 *   Copying the words here also frees the sender's cable (internal_link_t) for its next frame.
 */
 void namco_c139_device::frame_arrived(const internal_link_t &link)
@@ -401,16 +494,15 @@ TIMER_CALLBACK_MEMBER(namco_c139_device::rx_timer_callback)
 		m_rx_tail = (m_rx_tail + 1) % RX_FIFO_SIZE;
 
 		// Update RAM and registers as each word arrives
-		u16 const ofs = m_reg[REG_RXOFFSET];
-		m_ram[SRAM_BUFFER_SIZE | (ofs & BUFFER_MASK)] = word & 0x1ff;
-		m_reg[REG_RXOFFSET] = SRAM_BUFFER_SIZE | ((ofs + 1) & BUFFER_MASK);
+		m_ram[SRAM_BUFFER_SIZE | (m_rx_offset & BUFFER_MASK)] = word & 0x1ff;
+		m_rx_offset = SRAM_BUFFER_SIZE | ((m_rx_offset + 1) & BUFFER_MASK);
 
 		// Count down the RXSIZE register
-		m_reg[REG_RXSIZE] = (m_reg[REG_RXSIZE] - 1) & 0xff;
+		m_rx_size = (m_rx_size - 1) & 0xff;
 
 		if (BIT(word, 8))
 		{
-			m_reg[REG_STATUS] |= STATUS_RX_DONE;
+			m_status |= STATUS_RX_DONE;
 		}
 
 		check_irq();

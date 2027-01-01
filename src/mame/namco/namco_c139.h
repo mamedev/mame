@@ -17,20 +17,8 @@
 class namco_c139_device : public device_t
 {
 public:
-	// Registers. See enums below for more info on bitfields
-	enum
-	{
-		REG_STATUS = 0,    // Event and live status bits, any write acknowledges
-		REG_MODE,          // Interrupt condition, see the MODE bits below; $F = idle
-		REG_CONTROL,       // Where RAM bit 8 comes from on CPU writes
-		REG_START,         // Hold transmission, set baud rate
-		REG_RXSIZE,        // 8-bit down-counter, decremented per word received
-		REG_TXSIZE,        // Words to send, written to start; reads 0 when the send has finished
-		REG_RXOFFSET,      // RX write pointer, word address $1000-$1FFF (bit 12 always reads 1)
-		REG_TXOFFSET       // TX read pointer, word address; counts within its half ($0FFF -> $0000)
-	};
 
-	/* REG_STATUS
+	/*  STATUS register (m_status)
 	    bits 0-1: events (any write clears them),
 	    bits 2-3: live updates
 	    bits 4-7: unknown/unused
@@ -46,7 +34,7 @@ public:
 		STATUS_RX_FULL = 0x08       // RXSIZE is 0
 	};
 
-	/* REG_MODE
+	/*  MODE register (m_mode)
 	    Interrupt control
 	*/
 	enum : u16
@@ -58,9 +46,8 @@ public:
 		MODE_IDLE = 0x0f                // Reset value, and set by the chip when it raises an interrupt
 	};
 
-
 	/*
-	    REG_CONTROL
+	    CONTROL register (m_control)
 	    Bit 8 (frame end-marker) settings
 	*/
 	enum : u16
@@ -70,7 +57,7 @@ public:
 	};
 
 	/*
-	    REG_START
+	    START register (m_start)
 	    Blocks transmissions
 	    Also sets the bit rate (see the SCI loopback test in System 2 test mode)
 	*/
@@ -80,9 +67,11 @@ public:
 		START_BAUD = 0x2  // Clear = 1 Mbit/s, set = 2 Mbit/s
 	};
 
-
-	// SRAM: 8K 9-bit words, split into a 4K TX half ($0000-$0FFF)
-	// and a 4K RX half ($1000-$1FFF)
+	/*
+	    SRAM: 8K * 9-bit words,
+	    split into a 4K TX half ($0000 - $0FFF)
+	    and a 4K RX half ($1000-$1FFF)
+	*/
 	static constexpr u16 SRAM_BUFFER_SIZE = 0x1000;    // Size of one half
 	static constexpr u16 BUFFER_MASK = 0x0fff;
 	static constexpr u16 SRAM_MASK = 0x1fff;
@@ -119,12 +108,29 @@ public:
 
 	u16 ram_r(offs_t offset);
 	void ram_w(offs_t offset, u16 data, u16 mem_mask = ~0);
-	u16 reg_r(offs_t offset);
-	void reg_w(offs_t offset, u16 data, u16 mem_mask = ~0);
 
 	// Connect this chip's RX input into another chip's TX output.
 	// Call from the machine configuration
 	void receive_from(namco_c139_device &sender);
+
+
+	// Register access
+	u16 status_r();
+	void status_w(u16 data);
+	u16 mode_r();
+	void mode_w(u16 data);
+	u16 control_r();
+	void control_w(u16 data);
+	u16 start_r();
+	void start_w(u16 data);
+	u16 rx_size_r();
+	void rx_size_w(u16 data);
+	u16 tx_size_r();
+	void tx_size_w(u16 data);
+	u16 rx_offset_r();
+	void rx_offset_w(offs_t offset, u16 data, u16 mem_mask = ~0);
+	u16 tx_offset_r();
+	void tx_offset_w(offs_t offset, u16 data, u16 mem_mask = ~0);
 
 
 protected:
@@ -153,7 +159,16 @@ private:
 	emu_timer *m_tx_timer = nullptr;
 
 	u16 m_ram[2 * SRAM_BUFFER_SIZE];    // 9-bit SRAM, 8K split in half: $0000-$0FFF = TX, $1000-$1FFF = RX
-	u16 m_reg[0x10];
+
+	// registers
+	u16 m_status;       // Event and live status bits, any write acknowledges
+	u16 m_mode;         // Interrupt conditions, see the MODE bits above; $F = idle
+	u16 m_control;      // Where RAM bit 8 comes from on CPU writes
+	u16 m_start;        // Hold transmission, set baud rate
+	u16 m_rx_size;      // 8-bit down-counter, decremented per word received
+	u16 m_tx_size;      // Words to send, written to start; reads 0 when the send has finished
+	u16 m_rx_offset;    // RX write pointer, word address $1000-$1FFF (bit 12 always reads 1)
+	u16 m_tx_offset;    // TX read pointer, word address; counts within its half ($0FFF -> $0000)
 
 	// The wire: words sent to us but not yet delivered to RAM
 	u16 m_rx_fifo[RX_FIFO_SIZE];
@@ -164,7 +179,6 @@ private:
 	u8 m_tx_state = TX_IDLE;    // TX_STARTING: the one-word start delay; TX_SENDING: words on the wire
 	bool m_irq_line = false;    // Interrupt output, asserted until a STATUS write
 
-	static constexpr u16 REG_MASK[8] = { 0x000f, 0x000f, 0x0003, 0x0003, 0x00ff, 0x00ff, 0x1fff, 0x1fff };    // Register write masks
 };
 
 
