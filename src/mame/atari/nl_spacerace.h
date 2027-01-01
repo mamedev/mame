@@ -1,4 +1,4 @@
-// license:BSD-3-Clause
-// copyright-holders:Arosio Stefano
+// license:CC0-1.0
+// copyright-holders:Adam Bousley, Arosio Stefano
 
 NETLIST_EXTERNAL(spacerace)

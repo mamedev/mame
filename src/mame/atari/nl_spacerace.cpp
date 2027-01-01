@@ -1,12 +1,21 @@
-// license:BSD-3-Clause
-// copyright-holders:Arosio Stefano
+// license:CC0-1.0
+// copyright-holders:Adam Bousley, Arosio Stefano
 /***************************************************************************
+    Space Race (Atari 1973)
 
-    Atari Space Race (1973)
+    Initial work is based on DICE Emulator source code by Adams Bousley.
+    Dice Project Page: http://sourceforge.net/projects/dice/
 
-    Discrete logic port based on the DICE circuit description.
-    DICE-specific devices are implemented with MAME netlist components.
-    The DICE source was relicensed for MAME-compatible use.
+	Arcade Museum has the original schematics of the game: https://www.arcade-museum.com/manuals-videogames/S/SpaceRace.pdf
+
+	Licence
+    As stated in https://github.com/mamedev/mame/pull/16886 by Adam Bousley: 
+      I'm fine with relicensing under either of the GPL v2 or BSD licences, both for these drivers and any other DICE source code.
+ 
+	Approximation: 
+	- the 9311 decoder is implemented with 7420 and 7404 gates, and the diode matrix is implemented with 7421 gates. 
+	  (matrix is correct but timing can be the cause of 3 erroneous pixels)
+	- The emulation speed is not satisfactory.
 
 ***************************************************************************/
 
@@ -20,6 +29,7 @@ NETLIST_START(spacerace)
 	PARAM(Solver.ACCURACY, 1e-7)
 	MAINCLOCK(CLOCK, 14318000.0)
 	ANALOG_INPUT(V5, 5.0)
+	ANALOG_INPUT(V1_4, 1.4)
 	ALIAS(VCC, V5)
 
 	SWITCH2(COIN_SW)
@@ -765,10 +775,13 @@ NET_C(LATCH_CLR_AND.Q, GAME_LATCH.1)
 	NET_C(C8.6, D8.1)
 	NET_C(E8.12, D8.2)
 	
-    NET_C(V256_n, D9.2)
-	RES(D9_CTRL_R, RES_K(10.0))
-	NET_C(C9.6, D9_CTRL_R.1)
-	NET_C(D9_CTRL_R.2, D9.5)
+	NET_C(V256_n, D9.2)
+	VCVS(D9_CV_BUFFER)
+	PARAM(D9_CV_BUFFER.G, 0.58)
+	NET_C(D9_CV_BUFFER.IP, C9.6)
+	NET_C(D9_CV_BUFFER.IN, GND)
+	NET_C(D9_CV_BUFFER.OP, D9.5)
+	NET_C(D9_CV_BUFFER.ON, V1_4)
 	NET_C(D9.3, E9.1)
 	
 	NET_C(GND, L4.4)
@@ -926,9 +939,5 @@ NET_C(LATCH_CLR_AND.Q, GAME_LATCH.1)
 	NET_C(GND, Q3SW.GND, Q6SW.GND, Q9SW.GND, K2.7)
 	// floating pins in DICE
 	NET_C(GND, B9.3, B9.11, D5.3, D8.9, D8.10, E4.8, E4.9, E9.9, E9.11, E9.13, F2.1, F2.2, F2.4, F2.5, F2.9, F2.10, H1.3, H1.4, H1.5, J6.9, J6.10, J6.11, L6.1, L6.2)
-
-	//LOG(log_c9_6, C9.6)
-	//LOG(log_c9_3, C9.3)
-	//LOG(log_c9_4, C9.4)
 
 }
