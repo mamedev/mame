@@ -141,7 +141,7 @@ bool writer_importer::on_read_local_fixed_symbol_value(const local_fixed_symbol_
 {
 	assert (value.symbol_name_index < m_symbol_names.size());
 	const char * sym_name = m_symbol_names[value.symbol_name_index].c_str();
-	const local_fixed_address_range * local_fixed_address_ranges = reinterpret_cast<const local_fixed_address_range *> ((&value) + 1);
+	local_fixed_address_range * local_fixed_address_ranges = get_local_fixed_address_ranges(value);
 	for (u32 i = 0; i < value.num_address_ranges; i++)
 	{
 		m_gen.add_local_fixed_symbol(
@@ -159,7 +159,7 @@ bool writer_importer::on_read_local_relative_symbol_value(const local_relative_s
 	assert (value.symbol_name_index < m_symbol_names.size());
 	const char * sym_name = m_symbol_names[value.symbol_name_index].c_str();
 	local_relative_eval_rule * local_relative_eval_rules = get_local_relative_eval_rules(value);
-	
+
 	for (u32 i = 0; i < value.num_local_relative_eval_rules; i++)
 	{
 		m_gen.add_local_relative_symbol(
@@ -333,12 +333,12 @@ int srcdbg_simple_generator::add_local_fixed_symbol(const char * symbol_name, un
 	if (ret != MAME_SRCDBG_E_SUCCESS)
 		return ret;
 
-    if (entry_ptr == nullptr)
-    {
-        m_local_fixed_symbol_values.push_back(local);
+	if (entry_ptr == nullptr)
+	{
+		m_local_fixed_symbol_values.push_back(local);
 		entry_ptr = &m_local_fixed_symbol_values[m_local_fixed_symbol_values.size() - 1];
 		m_header.local_fixed_symbol_values_size += sizeof(local_fixed_symbol_value);
-    }
+	}
 
 	local_fixed_address_range range;
 	range.range.address_first = address_first;
@@ -377,12 +377,12 @@ int srcdbg_simple_generator::add_local_relative_symbol(const char * symbol_name,
 	if (ret != MAME_SRCDBG_E_SUCCESS)
 		return ret;
 
-    if (entry_ptr == nullptr)
-    {
+	if (entry_ptr == nullptr)
+	{
 		m_local_relative_symbol_values.push_back(local);
 		entry_ptr = &m_local_relative_symbol_values[m_local_relative_symbol_values.size() - 1];
 		m_header.local_relative_symbol_values_size += sizeof(local_relative_symbol_value);
-    }
+	}
 
 	local_relative_eval_rule value;
 	value.range.address_first = address_first;
