@@ -33982,6 +33982,16 @@ vampire
 shadfgtr
 vcombat
 
+@source:misc/vgame.cpp
+bsl
+cjdn
+cjlddz
+cjsjh
+cmx
+hbwang
+hilice
+mjxy2
+
 @source:misc/videoart.cpp
 videoart
 
@@ -44991,16 +45001,6 @@ vectrix
 @source:skeleton/venteta.cpp
 venteta
 
-@source:skeleton/vgame.cpp
-bsl
-cjdn
-cjlddz
-cjsjh
-cmx
-hbwang
-hilice
-mjxy2
-
 @source:skeleton/vp415.cpp
 vp415
 
@@ -50195,6 +50195,10 @@ zero2
 
 @source:williams/wmg.cpp
 wmg
+
+@source:wing/dragon_t0307.cpp
+furaijin
+ninjasht
 
 @source:wing/eagle_9619b.cpp
 trfruits

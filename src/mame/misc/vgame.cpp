@@ -8,6 +8,8 @@ Video slots / mahjongs by VGame.
 
 #include "emu.h"
 
+#include "mahjong.h"
+
 #include "cpu/arm7/arm7.h"
 #include "cpu/arm7/at91sam7se.h"
 #include "machine/eepromser.h"
@@ -17,8 +19,6 @@ Video slots / mahjongs by VGame.
 
 #include "screen.h"
 #include "speaker.h"
-
-#include "mahjong.h"
 
 #include "util/multibyte.h"
 
