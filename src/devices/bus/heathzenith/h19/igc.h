@@ -60,6 +60,7 @@ private:
 	u8 input_device_r(u32 n);
 	void lpstb_w(int state);
 
+	u64 fill_writes_pending() const;
 	void update_fill();
 	void igc_vsync_w(int val);
 

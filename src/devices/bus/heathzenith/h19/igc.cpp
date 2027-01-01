@@ -265,6 +265,13 @@ void heath_igc_tlb_device::sigma_ctrl_w(u8 data)
  * selected bank at the I/O address and increments the I/O address. The writes
  * that have happened since the last update are applied here.
  */
+
+// fill writes since the last update, only meaningful while the fill bit is set
+u64 heath_igc_tlb_device::fill_writes_pending() const
+{
+	return (machine().time() - m_fill_start).as_ticks(IGC_FILL_CLOCK) - m_fill_count;
+}
+
 void heath_igc_tlb_device::update_fill()
 {
 	if (!m_video_fill_enabled)
@@ -272,11 +279,10 @@ void heath_igc_tlb_device::update_fill()
 		return;
 	}
 
-	u64 const total = (machine().time() - m_fill_start).as_ticks(IGC_FILL_CLOCK);
-	u64 const count = total - m_fill_count;
+	u64 const count = fill_writes_pending();
 	u32 const bank  = m_memory_bank_select << 16;
 
-	m_fill_count = total;
+	m_fill_count += count;
 
 	if (count >= 0x10000)
 	{
@@ -392,6 +398,15 @@ MC6845_UPDATE_ROW(heath_igc_tlb_device::crtc_update_row)
 	{
 		u8 video_invert = m_video_invert_enabled ? 0xff : 0;
 
+		// Fill writes to bank 0 that haven't been applied yet, starting at the I/O address.
+		// Drawing works them out rather than bringing the fill up to date.
+		u32 fill_pending = 0;
+
+		if (m_pixel_video_enabled && m_video_fill_enabled && (m_memory_bank_select == 0))
+		{
+			fill_pending = u32(std::min<u64>(fill_writes_pending(), 0x10000));
+		}
+
 		for (int x = 0; x < x_count; x++)
 		{
 			u8 output = 0x00;
@@ -415,7 +430,9 @@ MC6845_UPDATE_ROW(heath_igc_tlb_device::crtc_update_row)
 			// Bank 2 is also displayed in bank interlace mode, which is not implemented.
 			if (m_pixel_video_enabled)
 			{
-				output |= m_p_graphic_ram[video_address(y, x)];
+				u16 const addr = video_address(y, x);
+
+				output |= (u16(addr - m_io_address) < fill_pending) ? m_data_reg : m_p_graphic_ram[addr];
 			}
 
 			output ^= video_invert;
