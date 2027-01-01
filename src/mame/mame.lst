@@ -32716,6 +32716,10 @@ syutnori
 malzak
 malzak2
 
+@source:misc/marsvending.cpp
+apvm110
+apvm110a
+
 @source:misc/marywu.cpp
 marywu
 
@@ -44577,10 +44581,6 @@ luckyjkr
 
 @source:skeleton/madmoney2.cpp
 madmoney2
-
-@source:skeleton/marsvending.cpp
-apvm110
-apvm110a
 
 @source:skeleton/mcc1.cpp
 mcc1
