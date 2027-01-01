@@ -463,7 +463,7 @@ private:
 			u32 crc,
 			std::string_view name,
 			std::error_condition &filerr);
-	int rom_fread(emu_file *file, u8 *buffer, int length, const rom_entry *parent_region);
+	int rom_fread(emu_file *file, u8 *buffer, int length);
 	int read_rom_data(emu_file *file, memory_region &region, const rom_entry *parent_region, const rom_entry *romp);
 	void fill_rom_data(memory_region &region, const rom_entry *romp);
 	void copy_rom_data(device_t &device, memory_region &region, const rom_entry *romp);
