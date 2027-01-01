@@ -347,14 +347,11 @@ uint32_t t6963c_device::screen_update(screen_device &screen, bitmap_ind16 &bitma
 
 				for(int cy=0; cy<8; cy++)
 				{
+					// With the internal CG ROM selected, codes 80-FF come from the upper half of the
+					// 2K CG RAM block; with external CG RAM, all codes come from it.
 					u8 data;
-					if (!BIT(m_mode, 3))
-					{
-						if (c < 0x80)
-							data = m_cgrom[c * 8 + cy];
-						else
-							data = m_display_ram->read_byte(m_cgram_offset + (c & 0x7f) * 8 + cy);
-					}
+					if (!BIT(m_mode, 3) && c < 0x80)
+						data = m_cgrom[c * 8 + cy];
 					else
 						data = m_display_ram->read_byte(m_cgram_offset + c * 8 + cy);
 
