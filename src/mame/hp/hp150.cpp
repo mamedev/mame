@@ -682,7 +682,7 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 			const bool cursor_cell = cursor_on && row == cursor_row && col == cursor_col;
 			if (eol && !cursor_cell)
 				continue;
-			const uint8_t code = eol ? 0 : (raw & 0x7f);
+			const uint8_t code = eol ? 0x20 : (raw & 0x7f);
 			// Attribute / char-set byte (odd byte of the cell pair, TRM section 7,
 			// "Enhancement/Character Set Byte"): D3 = blink, D4 = inverse video, D5 = underline,
 			// D6 = half-bright. D7=security is not modelled.
@@ -692,9 +692,6 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 			const bool inverse = bool(BIT(attr, 4)) != (cursor_cell && blob);
 			const bool underline = BIT(attr, 5);
 			const rgb_t fg = BIT(attr, 6) ? HALF : FULL;   // D6 half-bright
-			// Control codes 0x00-0x1f are not displayed in normal mode (the char-gen holds their
-			// mnemonic glyphs only for DISPLAY FUNCTIONS mode).
-			const bool blank = (code < 0x20);
 			// Char-gen is 8 sets x 128 chars x 16 bytes. The attribute byte's char-set code (D2-D0)
 			// selects the set: 0=Roman, 1=Roman Extension (accents), 2=Line Drawing, 3=Math,
 			// 4-7=bold/italic variants.
@@ -702,7 +699,7 @@ uint32_t hp150_state::screen_update(screen_device &screen, bitmap_rgb32 &bitmap,
 			const bool line_draw = (attr & 0x07) == 2;
 			for (int gy = 0; gy < CELL_H; gy++)
 			{
-				const uint8_t b = blank ? 0xff : glyph[gy];
+				const uint8_t b = glyph[gy];
 				// underline = scan line 13 of the 14-line cell, index 12 (TRM p. 3-28)
 				const bool ul_line = !blink_off && underline && gy == 12;
 				const bool cursor_line = cursor_cell && !blob && gy >= 12;
