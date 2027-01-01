@@ -1661,14 +1661,12 @@ void sega_32x_device::device_add_mconfig(machine_config &config)
 	// HD6417095
 	SH7604(config, m_master_cpu, DERIVED_CLOCK(1, 1));
 	m_master_cpu->set_addrmap(AS_PROGRAM, &sega_32x_device::sh2_main_map);
-	m_master_cpu->set_cache_emulation(true);
 	m_master_cpu->set_is_slave(0);
 	m_master_cpu->set_dma_fifo_data_available_callback(FUNC(sega_32x_device::_32x_fifo_available_callback));
 
 	// HD6417095
 	SH7604(config, m_slave_cpu, DERIVED_CLOCK(1, 1));
 	m_slave_cpu->set_addrmap(AS_PROGRAM, &sega_32x_device::sh2_slave_map);
-	m_slave_cpu->set_cache_emulation(true);
 	m_slave_cpu->set_is_slave(1);
 	m_slave_cpu->set_dma_fifo_data_available_callback(FUNC(sega_32x_device::_32x_fifo_available_callback));
 

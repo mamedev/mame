@@ -795,7 +795,6 @@ void skns_state::skns(machine_config &config)
 {
 	SH7604(config, m_maincpu, XTAL(28'636'000));
 	m_maincpu->set_addrmap(AS_PROGRAM, &skns_state::skns_map);
-	m_maincpu->set_cache_emulation(true);
 
 	TIMER(config, "scantimer").configure_scanline(FUNC(skns_state::irq), "screen", 0, 1);
 

@@ -851,7 +851,6 @@ void psikyosh_state::psikyo3v1(machine_config &config)
 	/* basic machine hardware */
 	SH7604(config, m_maincpu, MASTER_CLOCK/2);
 	m_maincpu->set_addrmap(AS_PROGRAM, &psikyosh_state::ps3v1_map);
-	m_maincpu->set_cache_emulation(true);
 	m_maincpu->set_vblank_int("screen", FUNC(psikyosh_state::interrupt));
 
 	WATCHDOG_TIMER(config, "watchdog");

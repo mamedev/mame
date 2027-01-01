@@ -25,7 +25,6 @@ public:
 	sh7604_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock);
 
 	void set_is_slave(int slave) { m_is_slave = slave; }
-	void set_cache_emulation(bool enable) { m_cache_emulation = enable; }
 
 	template <typename... T> void set_dma_kludge_callback(T &&... args) { m_dma_kludge_cb.set(std::forward<T>(args)...); }
 
@@ -64,7 +63,7 @@ private:
 	uint32_t sh2_internal_a5();
 
 	// Unified instruction/data cache (SH7604 hardware manual, section 8).
-	virtual bool models_cache() const override { return m_cache_emulation; }
+	virtual bool models_cache() const override { return true; }
 	virtual u16 peek_opcode(offs_t pc) override;
 	virtual u8 read_byte(offs_t address) override;
 	virtual u8 read_byte_for_tas(offs_t address) override;
@@ -283,10 +282,9 @@ private:
 	uint32_t m_active_dma_count[2];
 
 	int m_is_slave;
-	bool m_cache_emulation = false;
 	offs_t m_opcode_start = 0xffffffff;
 	offs_t m_opcode_end = 0;
-	optional_shared_ptr<u32> m_cache_data;
+	required_shared_ptr<u32> m_cache_data;
 	u32 m_cache_tag[64][4]{}; // bits 28:10 = tag, bit 2 = valid
 	u8 m_cache_lru[64]{};
 

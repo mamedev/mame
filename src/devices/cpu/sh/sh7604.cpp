@@ -76,11 +76,8 @@ void sh7604_device::device_start()
 {
 	sh2_device::device_start();
 
-	if (m_cache_emulation)
-	{
-		save_item(NAME(m_cache_tag));
-		save_item(NAME(m_cache_lru));
-	}
+	save_item(NAME(m_cache_tag));
+	save_item(NAME(m_cache_lru));
 
 	m_timer = timer_alloc(FUNC(sh7604_device::sh2_timer_callback), this);
 	m_timer->adjust(attotime::never);
@@ -187,8 +184,7 @@ void sh7604_device::device_start()
 
 void sh7604_device::device_reset()
 {
-	if (m_cache_emulation)
-		m_ccr = 0;
+	m_ccr = 0;
 	sh2_device::device_reset();
 
 	m_frc = 0;
@@ -267,19 +263,16 @@ void sh7604_device::sh7604_map(address_map &map)
 {
 	map(0x40000000, 0xbfffffff).r(FUNC(sh7604_device::sh2_internal_a5));
 
-	if (m_cache_emulation)
-	{
-		// Each CPU has its own data array, including the two RAM ways in TW mode.
-		map(0xc0000000, 0xc0000fff).ram().share("cache_data");
+	// Each CPU has its own data array, including the two RAM ways in TW mode.
+	map(0xc0000000, 0xc0000fff).ram().share("cache_data");
 
-		map(0x40000000, 0x47ffffff).w(FUNC(sh7604_device::cache_purge_w));
-		map(0x60000000, 0x7fffffff).rw(FUNC(sh7604_device::cache_address_r), FUNC(sh7604_device::cache_address_w));
+	map(0x40000000, 0x47ffffff).w(FUNC(sh7604_device::cache_purge_w));
+	map(0x60000000, 0x7fffffff).rw(FUNC(sh7604_device::cache_address_r), FUNC(sh7604_device::cache_address_w));
 
-		// Area 4 is documented as reserved. Assume reads select the same
-		// data array as area 6, as in Mednafen and Yabause (MT09491).
-		// The alias and its extent still need confirmation on hardware.
-		map(0x80000000, 0x80000fff).mirror(0x1ffff000).readonly().share("cache_data");
-	}
+	// Area 4 is documented as reserved. Assume reads select the same
+	// data array as area 6, as in Mednafen and Yabause (MT09491).
+	// The alias and its extent still need confirmation on hardware.
+	map(0x80000000, 0x80000fff).mirror(0x1ffff000).readonly().share("cache_data");
 
 //  map(0xe0000000, 0xe00001ff).mirror(0x1ffffe00).rw(FUNC(sh7604_device::sh7604_r), FUNC(sh7604_device::sh7604_w));
 	// TODO: internal map takes way too much resources if mirrored with 0x1ffffe00
@@ -464,7 +457,7 @@ void sh7604_device::cache_purge_w(offs_t offset, u32 data)
 // directly. Keep the logical address until after checking the cache-through bit.
 u32 *sh7604_device::cache_lookup(offs_t address, cache_access_type type)
 {
-	if (!m_cache_emulation || !BIT(m_ccr, 0) || address >= 0x20000000)
+	if (!BIT(m_ccr, 0) || address >= 0x20000000)
 		return nullptr;
 
 	unsigned const set = BIT(address, 4, 6);
@@ -1588,14 +1581,14 @@ void sh7604_device::ccr_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 	    ---- --x- Instruction Replacement Disable (ID)
 	    ---- ---x Cache Enable (CE)
 	*/
-	if (m_cache_emulation && BIT(data, 4))
+	if (BIT(data, 4))
 	{
 		for (auto &set : m_cache_tag)
 			for (u32 &tag : set)
 				tag &= ~CACHE_VALID;
 		std::fill(std::begin(m_cache_lru), std::end(m_cache_lru), 0);
 	}
-	m_ccr = m_cache_emulation ? data & ~0x30 : data;
+	m_ccr = data & ~0x30;
 }
 
 // BCR1/BCR2 are really 16-bit wide, when accessed as dword the upper part is used as unlock

@@ -539,9 +539,8 @@ void deco_mlc_state::machine_reset()
 void deco_mlc_state::avengrgs(machine_config &config)
 {
 	// basic machine hardware
-	sh7604_device &maincpu(SH7604(config, m_maincpu, 42000000/2)); // 21 MHz clock confirmed on real board
-	maincpu.set_addrmap(AS_PROGRAM, &deco_mlc_state::avengrgs_map);
-	maincpu.set_cache_emulation(true);
+	SH7604(config, m_maincpu, 42000000/2); // 21 MHz clock confirmed on real board
+	m_maincpu->set_addrmap(AS_PROGRAM, &deco_mlc_state::avengrgs_map);
 
 	EEPROM_93C46_16BIT(config, m_eeprom); // Actually 93c45
 

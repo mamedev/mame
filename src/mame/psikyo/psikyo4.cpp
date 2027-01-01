@@ -531,7 +531,6 @@ void psikyo4_state::ps4big(machine_config &config)
 	/* basic machine hardware */
 	SH7604(config, m_maincpu, 57272700/2);
 	m_maincpu->set_addrmap(AS_PROGRAM, &psikyo4_state::ps4_map);
-	m_maincpu->set_cache_emulation(true);
 	m_maincpu->set_vblank_int("lscreen", FUNC(psikyo4_state::interrupt));
 
 	EEPROM_93C56_8BIT(config, m_eeprom).default_value(0);
