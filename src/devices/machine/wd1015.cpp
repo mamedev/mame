@@ -365,6 +365,13 @@ void wd1015_device::issue_hdc_command(uint8_t command)
 	m_hdc->write(7, command);
 }
 
+// how many of the remaining sectors the next WD1010 command transfers: the WD1010's
+// sector count register is 8 bits, so 256 sectors take a second command for the last one
+int wd1015_device::chunk_length(int remaining) const
+{
+	return std::min(remaining, 255);
+}
+
 void wd1015_device::begin_command()
 {
 	// wd1015_device never uses the WD11C00-17's own RA counter for addressing (see
@@ -538,10 +545,8 @@ void wd1015_device::begin_command()
 
 		m_remaining = count;
 		setup_task_file(drive, head, cylinder, sector);
-		// wd1010's sector-count register is 8 bits, so a 256-sector request (cdb[4]==0)
-		// is capped to a 255-sector burst here; advance_or_finish() issues the 1-sector
-		// remainder as a second command once this one completes
-		m_chunk_sectors = (count > 255) ? 255 : count;
+		// advance_or_finish() issues the commands for the rest once this one completes
+		m_chunk_sectors = chunk_length(count);
 		m_hdc->write(2, m_chunk_sectors);
 		// bit 2 tells wd1010 to chain through the sector-count register itself instead of
 		// stopping after one sector, so the whole burst arrives as a single uninterrupted
@@ -576,7 +581,7 @@ void wd1015_device::begin_command()
 		setup_task_file(drive, head, cylinder, sector);
 		// same native chaining as READ/VERIFY above: collect the whole chunk from the host
 		// first (PHASE_DATA_OUT below), then let wd1010 write it as one multi-sector burst
-		m_chunk_sectors = (count > 255) ? 255 : count;
+		m_chunk_sectors = chunk_length(count);
 		m_hdc->write(2, m_chunk_sectors);
 		m_phase = PHASE_DATA_OUT;
 		m_secptr = 0;
@@ -609,9 +614,7 @@ void wd1015_device::keep_host_address_in_window(uint32_t length)
 
 void wd1015_device::advance_or_finish()
 {
-	// only gets here again if the original request was a >255-sector burst (cdb[4]==0,
-	// i.e. 256 sectors -- the CDB's count field is a single byte), once the first
-	// 255-sector chunk completes; the 1-sector remainder is issued as a second command
+	// a chunk (see chunk_length()) is done, go on with the next one if there are sectors left
 	int const done = std::min<int>(m_remaining, m_chunk_sectors);
 	m_remaining -= done;
 
@@ -646,16 +649,16 @@ void wd1015_device::advance_or_finish()
 
 		if (m_pending_command == CDB_WRITE)
 		{
-			// the remainder of a >255-sector burst is at most 1 sector (see above)
-			m_chunk_sectors = 1;
+			m_chunk_sectors = chunk_length(m_remaining);
+			m_hdc->write(2, m_chunk_sectors);
 			m_phase = PHASE_DATA_OUT;
 			m_secptr = 0;
 			m_host->cd_w(0);
 			m_host->io_w(0);
 		}
-		else // READ or VERIFY: issue the remainder of a >255-sector burst
+		else // READ or VERIFY
 		{
-			m_chunk_sectors = (m_remaining > 255) ? 255 : m_remaining;
+			m_chunk_sectors = chunk_length(m_remaining);
 			m_hdc->write(2, m_chunk_sectors);
 			// mark this as a command-pending gap, not a data phase, before reissuing:
 			// otherwise C/D=0 and I/O=1 are still left over from the previous burst's
@@ -788,18 +791,31 @@ void wd1015_14_device::self_test()
 
 	for (int i = 0; i < SECTOR_SIZE; i++)
 		m_secbuf[i] = PATTERN[i % std::size(PATTERN)];
-	m_chunk_sectors = 1;
 
 	std::fill(std::begin(m_sense), std::end(m_sense), 0);
 }
 
-void wd1015_14_device::ram_w(offs_t offset, uint8_t data)
+void wd1015_14_device::issue_hdc_command(uint8_t command)
 {
-	wd1015_device::ram_w(offset, data);
+	// no data request while the disk is busy, and after a sector was read this mustn't look like a result
+	m_host->cd_w(1);
+	m_host->io_w(0);
 
-	// the data phase is over, so no data request while the sector is written
-	if (m_phase == PHASE_WAIT_HDC)
-		m_host->cd_w(1);
+	// back to the start of the sector buffer, there is no data request once the address reaches bit 10
+	m_host->write(0x60, 0);
+
+	wd1015_device::issue_hdc_command(command);
+}
+
+// every sector is a command of its own, the WD1015 steps the head and the cylinder between them
+int wd1015_14_device::chunk_length(int remaining) const
+{
+	return 1;
+}
+
+int wd1015_14_device::max_heads(int drive) const
+{
+	return std::min(wd1015_device::max_heads(drive), MAX_HEADS);
 }
 
 struct wd1015_14_device::disk_address
@@ -824,13 +840,6 @@ void wd1015_14_device::begin_command()
 {
 	// keep the host's address counter clear of bit 10, for the commands handled here too
 	m_host->write(0x60, 0);
-
-	// the firmware buffers one sector at a time, so the buffer still holds the last one transferred
-	if (m_chunk_sectors > 1)
-	{
-		std::copy_n(&m_secbuf[SECTOR_SIZE * (m_chunk_sectors - 1)], SECTOR_SIZE, &m_secbuf[0]);
-		m_chunk_sectors = 1;
-	}
 
 	// an error only belongs to the command that had it, REQUEST SENSE reports the one before it
 	m_error = false;
@@ -896,7 +905,6 @@ bool wd1015_14_device::address_in_range(const disk_address &address, int heads, 
 uint8_t wd1015_14_device::format()
 {
 	disk_address const first = command_address();
-	int const interleave = m_cdb[4];
 
 	harddisk_image_device &hdd = *m_hdd[first.drive];
 	if (!hdd.exists())
@@ -911,6 +919,7 @@ uint8_t wd1015_14_device::format()
 		return SENSE_ILLEGAL_ADDRESS;
 
 	// the image has no sector order to interleave, but the value still has to be valid (0 is the same as 1)
+	int const interleave = m_cdb[4];
 	if (interleave >= info.sectors)
 		return SENSE_INVALID_COMMAND;
 

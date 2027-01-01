@@ -53,7 +53,7 @@ public:
 
 	// WD11C00-17 glue: RAM window (in_ramcs/out_ramwr), software reset (out_mr), new command (out_busy)
 	uint8_t ram_r(offs_t offset);
-	virtual void ram_w(offs_t offset, uint8_t data);
+	void ram_w(offs_t offset, uint8_t data);
 	virtual void mr_w(int state);
 	void busy_w(int state);
 
@@ -108,7 +108,8 @@ protected:
 	virtual void controller_diagnostic_extra() { }
 
 	void setup_task_file(int drive, int head, int cylinder, int sector);
-	void issue_hdc_command(uint8_t command);
+	virtual void issue_hdc_command(uint8_t command);
+	virtual int chunk_length(int remaining) const;
 	bool format_track(int drive, int head, int cylinder);
 	void advance_or_finish();
 	void keep_host_address_in_window(uint32_t length);
@@ -116,7 +117,7 @@ protected:
 	void start_data_in(bool sense, int length);
 	void enter_status_phase();
 	uint8_t sense_code_from_status(uint8_t status) const;
-	int max_heads(int drive) const;
+	virtual int max_heads(int drive) const;
 	int max_cylinders(int drive) const;
 	bool multi_sector_out_of_range(int drive, int head, int cylinder, int sector, int count) const;
 
@@ -196,7 +197,8 @@ DECLARE_DEVICE_TYPE(WD1015PL5402, wd1015pl5402_device)
 
 // WD1015-14, fitted to the WD1002S-WX2. Not dumped; what differs from the
 // generic behaviour comes from the WD1002S-WX2 OEM manual: the commands with a
-// disk address check it, the format commands also check the interleave and write
+// disk address check it, heads 8 to 15 don't exist, a transfer is one WD1010
+// command for each sector, the format commands also check the interleave and write
 // the contents of the sector buffer, FORMAT DRIVE starts at the given track, the
 // sector buffer test also runs after a reset and leaves its pattern in the
 // buffer, there is no data request while a sector is written, and the sense data
@@ -212,7 +214,6 @@ public:
 	wd1015_14_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 
 	// wd1015_device implementation
-	virtual void ram_w(offs_t offset, uint8_t data) override;
 	virtual void mr_w(int state) override;
 
 protected:
@@ -222,9 +223,13 @@ protected:
 
 	// wd1015_device implementation
 	virtual void begin_command() override;
+	virtual void issue_hdc_command(uint8_t command) override;
+	virtual int chunk_length(int remaining) const override;
+	virtual int max_heads(int drive) const override;
 
 private:
 	static constexpr int SECTOR_SIZE = 512;
+	static constexpr int MAX_HEADS = 8; // the WD1015-24 has 16
 
 	static constexpr uint8_t SENSE_NONE            = 0x00;
 	static constexpr uint8_t SENSE_WRITE_FAULT     = 0x03;
