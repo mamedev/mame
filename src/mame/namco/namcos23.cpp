@@ -1441,6 +1441,9 @@ struct namcos23_sprite_data
 	u8 fade_enabled;
 };
 
+// View window as four clip planes (x, y, z * fov); all zero means unclipped.
+using namcos23_window = std::array<std::array<float, 3>, 4>;
+
 struct namcos23_render_entry
 {
 	int type;
@@ -1467,6 +1470,7 @@ struct namcos23_render_entry
 	s16 vp_offset_x;
 	s16 vp_offset_y;
 	float vp_fov;
+	namcos23_window window = {}; // not saved, to keep existing states loadable
 
 	// Keep the payloads separate so each can be saved with its native element sizes.
 	namcos23_model_data model;
@@ -1477,6 +1481,7 @@ struct namcos23_render_entry
 
 struct namcos23_render_data
 {
+	namcos23_window window;
 	u32 rgb;
 	float intensity_base;
 	const pen_t *pens;
@@ -1856,6 +1861,7 @@ protected:
 	void c435_state_set_interrupt(const u16 *param);
 	void c435_state_set_viewport_data(const u16 *param);
 	void c435_state_set_clip_data_line(const u16 *param);
+	void set_window(namcos23_render_entry &re) const;
 	void c435_state_set(u16 type, const u16 *param);
 	int c435_get_state_entry_size(u16 type);
 
@@ -2442,6 +2448,14 @@ void namcos23_state::c435_state_set_clip_data_line(const u16 *param)
 	LOGMASKED(LOG_CLIP_DATA, "%s: %s", machine().describe_context(), std::move(buf2).str());
 }
 
+void namcos23_state::set_window(namcos23_render_entry &re) const
+{
+	// The first two clip data lines hold the left, right, top and bottom planes.
+	// Their edges need not be axis-aligned (e.g. the screen in the Panic Park rules).
+	for (int i = 0; i < 4; i++)
+		re.window[i] = { m_clip_data[i * 4], m_clip_data[i * 4 + 1], m_clip_data[i * 4 + 2] * m_clip_data[23] };
+}
+
 void namcos23_state::c435_state_reset_w(u16 data)
 {
 	m_c435.buffer_pos = 0;
@@ -2808,6 +2822,7 @@ void namcos23_state::c435_state_set(u16 type, const u16 *param)
 		re->vp_offset_x = m_vp_offset_x;
 		re->vp_offset_y = m_vp_offset_y;
 		re->vp_fov = m_clip_data[23];
+		set_window(*re);
 		if (m_c435.buffer[0] == 0x4f38)
 		{
 			re->immediate.type  =  param[ 0];
@@ -2894,6 +2909,7 @@ void namcos23_state::c435_state_set(u16 type, const u16 *param)
 		re->vp_offset_x = m_vp_offset_x;
 		re->vp_offset_y = m_vp_offset_y;
 		re->vp_fov = m_clip_data[23];
+		set_window(*re);
 		/*
 		3-e0: 1110 0000, has shade+tex+pos
 		3-a0: 1010 0000, has tex+pos
@@ -2981,6 +2997,7 @@ void namcos23_state::c435_state_set(u16 type, const u16 *param)
 		re->vp_offset_x = m_vp_offset_x;
 		re->vp_offset_y = m_vp_offset_y;
 		re->vp_fov = m_clip_data[23];
+		set_window(*re);
 		re->immediate.type  =  param[ 0];
 		re->immediate.h     = (param[ 1] << 16) | param[ 2];
 		re->immediate.pal   = (param[ 3] << 16) | param[ 4];
@@ -3149,6 +3166,7 @@ void namcos23_state::c435_render() // 8
 	re->vp_offset_x = m_vp_offset_x;
 	re->vp_offset_y = m_vp_offset_y;
 	re->vp_fov = m_clip_data[23];
+	set_window(*re);
 	re->model.light_vector[0] = m_light_vector[0];
 	re->model.light_vector[1] = m_light_vector[1];
 	re->model.light_vector[2] = m_light_vector[2];
@@ -3630,6 +3648,27 @@ void namcos23_renderer::render_scanline(s32 scanline, const extent_t& extent, co
 
 	s32 start_x = extent.startx;
 	s32 stop_x = std::min<s32>(extent.stopx, clip_right - clip_left);
+
+	// Narrow the span to the view window; its edges may be slanted.
+	const float center_y = offset_scanline + 0.5f;
+	for (auto const &plane : rd.window)
+	{
+		const float k = plane[1] * center_y + plane[2];
+		if (plane[0] > 0.0f)
+			stop_x = std::min<s32>(stop_x, std::floor(std::clamp(-k / plane[0] - 0.5f, -1.0f, 640.0f)) + 1);
+		else if (plane[0] < 0.0f)
+			start_x = std::max<s32>(start_x, std::ceil(std::clamp(-k / plane[0] - 0.5f, -1.0f, 640.0f)));
+		else if (k > 0.0f)
+			return;
+	}
+	if (start_x >= stop_x)
+		return;
+
+	const float skipped = start_x - extent.startx;
+	z += dz * skipped;
+	u += du * skipped;
+	v += dv * skipped;
+	i += di * skipped;
 	const auto reciprocal = [](float depth)
 	{
 #if defined(__SSE2__)
@@ -3860,6 +3899,7 @@ void namcos23_state::render_direct_poly(const namcos23_render_entry *re)
 		p->rd.vp_size_y = re->vp_size_y;
 		p->rd.vp_offset_x = re->vp_offset_x;
 		p->rd.vp_offset_y = re->vp_offset_y;
+		p->rd.window = {};
 
 		p->rd.fogfactor = 0;
 		p->rd.fadefactor = 0xff;
@@ -3955,6 +3995,7 @@ void gorgon_state::render_sprite_tile(u32 code_offset, const namcos23_render_ent
 		p->index = render.poly_count;
 
 		p->rd.sprite = true;
+		p->rd.window = {};
 		p->rd.immediate = false;
 		p->rd.shade_enabled = false;
 		p->rd.sprite_source = gfx->get_data(code % gfx->elements());
@@ -4071,6 +4112,7 @@ void namcos23_state::render_immediate(const namcos23_render_entry *re)
 		p->rd.vp_size_y = re->vp_size_y;
 		p->rd.vp_offset_x = re->vp_offset_x;
 		p->rd.vp_offset_y = re->vp_offset_y;
+		p->rd.window = re->window;
 		p->rd.tbase = 0;
 
 		// global fade
@@ -4376,6 +4418,7 @@ void namcos23_state::render_model(const namcos23_render_entry *re)
 			p->rd.vp_size_y = re->vp_size_y;
 			p->rd.vp_offset_x = re->vp_offset_x;
 			p->rd.vp_offset_y = re->vp_offset_y;
+			p->rd.window = re->window;
 
 			p->rd.fogfactor = 0;
 			p->rd.fadefactor = 0xff;
@@ -4478,6 +4521,12 @@ void namcos23_renderer::render_flush(screen_device &screen, bitmap_rgb32 &bitmap
 				vertices[vertex].x += clip_left;
 				vertices[vertex].y += clip_top;
 			}
+
+			// Turn the view-space clip planes (x, y, z * fov) into screen-space lines.
+			const float center_x = 320 + p->rd.vp_offset_x;
+			const float center_y = 240 - p->rd.vp_offset_y;
+			for (auto &plane : extra.window)
+				plane = { plane[0], -plane[1], plane[2] - plane[0] * center_x + plane[1] * center_y };
 
 			extra.vp_size_x = 320;
 			extra.vp_size_y = 240;
