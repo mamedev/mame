@@ -155,6 +155,8 @@ wd_fdc_device_base::wd_fdc_device_base(const machine_config &mconfig, device_typ
 	mon_cb(*this)
 {
 	force_ready = false;
+	external_ready = false;
+	ready_in = false;
 	disable_motor_control = false;
 	spinup_on_interrupt = false;
 	extended_ddam = false;
@@ -164,6 +166,35 @@ wd_fdc_device_base::wd_fdc_device_base(const machine_config &mconfig, device_typ
 void wd_fdc_device_base::set_force_ready(bool _force_ready)
 {
 	force_ready = _force_ready;
+}
+
+void wd_fdc_device_base::set_external_ready(bool _external_ready)
+{
+	external_ready = _external_ready;
+}
+
+void wd_fdc_device_base::ready_w(int state)
+{
+	if(bool(state) == ready_in)
+		return;
+
+	bool const prev_ready = is_ready();
+	ready_in = bool(state);
+
+	if(!external_ready)
+		return;
+
+	// force_ready or an unhooked READY keep the effective level unchanged
+	bool const next_ready = is_ready();
+	if(next_ready == prev_ready)
+		return;
+
+	live_sync();
+
+	if(!intrq && (((intrq_cond & I_RDY) && next_ready) || ((intrq_cond & I_NRDY) && !next_ready))) {
+		intrq = true;
+		intrq_cb(intrq);
+	}
 }
 
 void wd_fdc_device_base::set_disable_motor_control(bool _disable_motor_control)
@@ -207,6 +238,7 @@ void wd_fdc_device_base::device_start()
 	if (!disable_mfm)
 		save_item(NAME(dden));
 	save_item(NAME(mr));
+	save_item(NAME(ready_in));
 	save_item(NAME(intrq));
 	save_item(NAME(drq));
 	if (head_control)
@@ -264,6 +296,19 @@ void wd_fdc_device_base::soft_reset()
 void wd_fdc_device_base::mr_w(int state)
 {
 	if(mr && !state) {
+		// register writes made before reset have reached the chip by now,
+		// a command waiting to start is lost
+		if(t_track->enabled()) {
+			t_track->adjust(attotime::never);
+			do_track_w();
+		}
+		if(t_sector->enabled()) {
+			t_sector->adjust(attotime::never);
+			do_sector_w();
+		}
+		t_cmd->adjust(attotime::never);
+		delay_cmd = false;
+
 		command = 0x03;
 		main_state = IDLE;
 		sub_state = IDLE;
@@ -602,7 +647,13 @@ bool wd_fdc_device_base::sector_matches() const
 
 bool wd_fdc_device_base::is_ready()
 {
-	return !ready_hooked || force_ready || (floppy && !floppy->ready_r());
+	if(!ready_hooked || force_ready)
+		return true;
+
+	if(external_ready)
+		return ready_in;
+
+	return floppy && !floppy->ready_r();
 }
 
 void wd_fdc_device_base::read_sector_start()
@@ -1552,7 +1603,9 @@ void wd_fdc_device_base::ready_callback(floppy_image_device *floppy, int state)
 		return;
 
 	live_sync();
-	if(!ready_hooked)
+
+	// with an external READY input, the board decides what the FDC sees
+	if(!ready_hooked || external_ready)
 		return;
 
 	if(!intrq && (((intrq_cond & I_RDY) && !state) || ((intrq_cond & I_NRDY) && state))) {
