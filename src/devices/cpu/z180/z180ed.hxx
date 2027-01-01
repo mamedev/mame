@@ -9,7 +9,7 @@ OP(illegal,2)
 /**********************************************************
  * special opcodes (ED prefix)
  **********************************************************/
-OP(ed,00) { unsigned n = ARG(); _B = IN( n );                       } /* IN0  B,(n)       */
+OP(ed,00) { _B = IN0(ARG());                                        } /* IN0  B,(n)       */
 OP(ed,01) { unsigned n = ARG(); OUT( n, _B );                       } /* OUT0 (n),B       */
 OP(ed,02) { illegal_2();                                            } /* DB   ED          */
 OP(ed,03) { illegal_2();                                            } /* DB   ED          */
@@ -18,7 +18,7 @@ OP(ed,05) { illegal_2();                                            } /* DB   ED
 OP(ed,06) { illegal_2();                                            } /* DB   ED          */
 OP(ed,07) { illegal_2();                                            } /* DB   ED          */
 
-OP(ed,08) { unsigned n = ARG(); _C = IN( n );                       } /* IN0  C,(n)       */
+OP(ed,08) { _C = IN0(ARG());                                        } /* IN0  C,(n)       */
 OP(ed,09) { unsigned n = ARG(); OUT( n, _C );                       } /* OUT0 (n),C       */
 OP(ed,0a) { illegal_2();                                            } /* DB   ED          */
 OP(ed,0b) { illegal_2();                                            } /* DB   ED          */
@@ -27,7 +27,7 @@ OP(ed,0d) { illegal_2();                                            } /* DB   ED
 OP(ed,0e) { illegal_2();                                            } /* DB   ED          */
 OP(ed,0f) { illegal_2();                                            } /* DB   ED          */
 
-OP(ed,10) { unsigned n = ARG(); _D = IN( n );                       } /* IN0  D,(n)       */
+OP(ed,10) { _D = IN0(ARG());                                        } /* IN0  D,(n)       */
 OP(ed,11) { unsigned n = ARG(); OUT( n, _D );                       } /* OUT0 (n),D       */
 OP(ed,12) { illegal_2();                                            } /* DB   ED          */
 OP(ed,13) { illegal_2();                                            } /* DB   ED          */
@@ -36,7 +36,7 @@ OP(ed,15) { illegal_2();                                            } /* DB   ED
 OP(ed,16) { illegal_2();                                            } /* DB   ED          */
 OP(ed,17) { illegal_2();                                            } /* DB   ED          */
 
-OP(ed,18) { unsigned n = ARG(); _E = IN( n );                       } /* IN0  E,(n)       */
+OP(ed,18) { _E = IN0(ARG());                                        } /* IN0  E,(n)       */
 OP(ed,19) { unsigned n = ARG(); OUT( n, _E );                       } /* OUT0 (n),E       */
 OP(ed,1a) { illegal_2();                                            } /* DB   ED          */
 OP(ed,1b) { illegal_2();                                            } /* DB   ED          */
@@ -45,7 +45,7 @@ OP(ed,1d) { illegal_2();                                            } /* DB   ED
 OP(ed,1e) { illegal_2();                                            } /* DB   ED          */
 OP(ed,1f) { illegal_2();                                            } /* DB   ED          */
 
-OP(ed,20) { unsigned n = ARG(); _H = IN( n );                       } /* IN0  H,(n)       */
+OP(ed,20) { _H = IN0(ARG());                                        } /* IN0  H,(n)       */
 OP(ed,21) { unsigned n = ARG(); OUT( n, _H );                       } /* OUT0 (n),H       */
 OP(ed,22) { illegal_2();                                            } /* DB   ED          */
 OP(ed,23) { illegal_2();                                            } /* DB   ED          */
@@ -54,7 +54,7 @@ OP(ed,25) { illegal_2();                                            } /* DB   ED
 OP(ed,26) { illegal_2();                                            } /* DB   ED          */
 OP(ed,27) { illegal_2();                                            } /* DB   ED          */
 
-OP(ed,28) { unsigned n = ARG(); _L = IN( n );                       } /* IN0  L,(n)       */
+OP(ed,28) { _L = IN0(ARG());                                        } /* IN0  L,(n)       */
 OP(ed,29) { unsigned n = ARG(); OUT( n, _L );                       } /* OUT0 (n),L       */
 OP(ed,2a) { illegal_2();                                            } /* DB   ED          */
 OP(ed,2b) { illegal_2();                                            } /* DB   ED          */
@@ -63,7 +63,7 @@ OP(ed,2d) { illegal_2();                                            } /* DB   ED
 OP(ed,2e) { illegal_2();                                            } /* DB   ED          */
 OP(ed,2f) { illegal_2();                                            } /* DB   ED          */
 
-OP(ed,30) { unsigned n = ARG(); IN( n );                          } /* IN0  (n)         */
+OP(ed,30) { IN0(ARG());                                           } /* IN0  (n)         */
 OP(ed,31) { unsigned n = ARG(); OUT( n, 0 );                      } /* OUT0 (n)         */
 OP(ed,32) { illegal_2();                                            } /* DB   ED          */
 OP(ed,33) { illegal_2();                                            } /* DB   ED          */
@@ -72,7 +72,7 @@ OP(ed,35) { illegal_2();                                            } /* DB   ED
 OP(ed,36) { illegal_2();                                            } /* DB   ED          */
 OP(ed,37) { illegal_2();                                            } /* DB   ED          */
 
-OP(ed,38) { unsigned n = ARG(); _A = IN( n );                       } /* IN0  A,(n)       */
+OP(ed,38) { _A = IN0(ARG());                                        } /* IN0  A,(n)       */
 OP(ed,39) { unsigned n = ARG(); OUT( n, _A );                       } /* OUT0 (n),A       */
 OP(ed,3a) { illegal_2();                                            } /* DB   ED          */
 OP(ed,3b) { illegal_2();                                            } /* DB   ED          */
