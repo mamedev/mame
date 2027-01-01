@@ -81,7 +81,6 @@ private:
 	u32 mlc_20007c_r();
 	u32 mlc_scanline_r();
 	void irq_ram_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
-	u32 avengrgs_speedup_r();
 	void eeprom_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
 	u32 spriteram_r(offs_t offset, uint32_t mem_mask = ~0);
 	void spriteram_w(offs_t offset, uint32_t data, uint32_t mem_mask = ~0);
