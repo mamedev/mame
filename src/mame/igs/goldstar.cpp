@@ -250,6 +250,31 @@
   will be sent to the credit box for play.
 
 
+---------------------------------------------------------------------------
+
+  PPI 8255 Hardware Notes (Cherry Master & related PCBs)
+  ------------------------------------------------------
+
+  These boards use two genuine PPIs 8255 mapped at I/O ports 0x04-0x07 and
+  0x08-0x0b, dedicated exclusively to reading player inputs and DIP switches.
+
+  Hardware verification (via a custom Z80 diagnostic ROM and PCB probing)
+  confirmed that pin 36 (/WR) on both PPI 8255 ICs is tied high (~3.6 V TTL)
+  on the board. Because no CPU write cycles ever reach the chips, both PPIs
+  remain permanently locked in their default post-reset all-inputs mode
+  (control word 0x9B) and ignore all writes, even when tested with a modified
+  ROM writing 0x80 (all outputs).
+
+  At boot, the program code writes dummy control words (0xF8 and 0xFB) as a
+  protection measure: if writes were enabled on the PPIs, these values would
+  set Group A to Mode 2 (bidirectional bus with handshaking lines on Port C)
+  instead of the standard input ports the game expects, preventing it from
+  working at all.
+
+  For this reason, ports 0x04-0x0b are mapped as read-only in the driver,
+  allowing the program ROMs to run unmodified without the previous patches.
+
+
 ***************************************************************************/
 
 
@@ -487,8 +512,6 @@ public:
 	void init_alienatt() ATTR_COLD;
 	void init_animalhs() ATTR_COLD;
 	void init_chthree() ATTR_COLD;
-	void init_cll() ATTR_COLD;
-	void init_cm() ATTR_COLD;
 	void init_cm99() ATTR_COLD;
 	void init_cm99hc() ATTR_COLD;
 	void init_cmast91() ATTR_COLD;
@@ -499,7 +522,6 @@ public:
 	void init_cmtetrisc() ATTR_COLD;
 	void init_cmtetrisd() ATTR_COLD;
 	void init_cmtetriskr() ATTR_COLD;
-	void init_cmv4() ATTR_COLD;
 	void init_cmv823() ATTR_COLD;
 	void init_crazybonb() ATTR_COLD;
 	void init_cutya() ATTR_COLD;
@@ -1071,8 +1093,6 @@ public:
 	{ }
 
 	void cd3poker(machine_config &config) ATTR_COLD;
-
-	void init_3cdp() ATTR_COLD;
 
 protected:
 	virtual void machine_start() override ATTR_COLD;
@@ -4951,8 +4971,13 @@ void cmaster_state::cm_portmap(address_map &map)
 	map.global_mask(0xff);
 	map(0x01, 0x01).r("aysnd", FUNC(ay8910_device::data_r));
 	map(0x02, 0x03).w("aysnd", FUNC(ay8910_device::data_address_w));
-	map(0x04, 0x07).rw("ppi8255_0", FUNC(i8255_device::read), FUNC(i8255_device::write));  // Inputs
-	map(0x08, 0x0b).rw("ppi8255_1", FUNC(i8255_device::read), FUNC(i8255_device::write));  // DIP switches
+
+//  /WR (pin 36) is tied high on both 8255A PPIs on the PCB,
+//  keeping them permanently locked in all-inputs reset state
+//  and ignoring the boot initialization writes (0xF8/0xFB).
+	map(0x04, 0x07).r("ppi8255_0", FUNC(i8255_device::read));  // Inputs
+	map(0x08, 0x0b).r("ppi8255_1", FUNC(i8255_device::read));  // DIP switches
+
 	map(0x10, 0x10).w(FUNC(cmaster_state::outport0_w));
 	map(0x11, 0x11).w(FUNC(cmaster_state::coincount_w));
 	map(0x12, 0x12).w(FUNC(cmaster_state::p1_lamps_w));
@@ -5241,7 +5266,12 @@ void cmaster_state::cmast91_portmap(address_map &map)
 	map(0x01, 0x01).portr("IN1").w(FUNC(cmaster_state::background_col_w));
 	map(0x02, 0x02).portr("IN2").w(FUNC(cmaster_state::p1_lamps_w));
 	map(0x03, 0x03).w(FUNC(cmaster_state::coincount_w));
-	map(0x10, 0x13).rw("ppi8255_0", FUNC(i8255_device::read), FUNC(i8255_device::write));  // DIP switches
+
+//  /WR (pin 36) is tied high on 8255A PPIs on the PCB,
+//  keeping them permanently locked in all-inputs reset state
+//  and ignoring the boot initialization writes (0xF8/0xFB).
+	map(0x10, 0x13).r("ppi8255_0", FUNC(i8255_device::read));  // DIP switches
+
 	map(0x21, 0x21).r("aysnd", FUNC(ay8910_device::data_r));
 	map(0x22, 0x23).w("aysnd", FUNC(ay8910_device::data_address_w));
 }
@@ -34056,14 +34086,6 @@ void cmaster_state::init_crazybonb()
 	rom[0x2528]=0xb5;
 }
 
-void cd3poker_state::init_3cdp()  // v1.6 & v1.0
-{
-	// HACK: why it needs to initialize PPIs like this?
-	uint8_t *rom = memregion("maincpu")->base();
-
-	rom[0x0209] = 0x9b; // ppi0 init
-	rom[0x020d] = 0x9b; // ppi1 init
-}
 
 void goldstar_state::init_ladylinrb()
 {
@@ -34813,27 +34835,6 @@ void cb3_state::init_chrygld()
 	dump_to_file(rom);
 }
 
-void cmaster_state::init_cm()
-{
-	uint8_t *rom = memregion("maincpu")->base();
-
-	// HACK: force PPI mode 0 for all, and A, B & C as input
-	// the mixed modes 2-0 are not working properly.
-
-	rom[0x0021] = 0x9b;
-	rom[0x0025] = 0x9b;
-}
-
-void cmaster_state::init_cmv4()
-{
-	uint8_t *rom = memregion("maincpu")->base();
-
-	// HACK: force PPI mode 0 for all, and A, B & C as input
-	// the mixed modes 2-0 are not working properly.
-	rom[0x0209] = 0x9b;
-	rom[0x020d] = 0x9b;
-}
-
 
 void cmaster_state::init_cmv823()
 {
@@ -34865,11 +34866,6 @@ void cmaster_state::init_cmv823()
 			}
 		}
 	}
-
-	// HACK: force PPI mode 0 for all, and A, B & C as input
-	// the mixed modes 2-0 are not working properly.
-	rom[0x001f] = 0x9b;
-	rom[0x0023] = 0x9b;
 }
 
 
@@ -34903,18 +34899,11 @@ void cmaster_state::init_cmpap()
 			}
 		}
 	}
-
-	// HACK: force PPI mode 0 for all, and A, B & C as input
-	// the mixed modes 2-0 are not working properly.
-	rom[0x007a] = 0x9b;
-	rom[0x007e] = 0x9b;
 }
 
 
 void cmaster_state::init_hamhouse()
 {
-	init_cmv4();
-
 	// rearrange the palette ROM contents to what MAME expects
 	uint8_t *proms_base = memregion("proms_base")->base();
 	uint8_t *proms = memregion("proms")->base();
@@ -34932,8 +34921,6 @@ void cmaster_state::init_hamhouse()
 
 void cmaster_state::init_hamhouse9()
 {
-	init_cmv4();
-
 	uint8_t *rom = memregion("maincpu")->base();
 	std::vector<uint8_t> buffer(0x10000);
 
@@ -34970,8 +34957,6 @@ void cmaster_state::init_cmpacmanb()
 	for (int i = 0; i < 0x8000; i += 0x100)
 		for (int j = 0; j < 0x10; j++)
 			memcpy(rom + i + j * 0x10, &buffer[i + swap_table[j]], 0x10);
-
-	init_cm();
 }
 
 void cmaster_state::init_cmtetrisc()
@@ -34980,8 +34965,6 @@ void cmaster_state::init_cmtetrisc()
 
 	for (int i = 0; i < 0x10000; i++)
 		rom[i] = bitswap<8>(rom[i] ^ 0x53, 4, 1, 6, 5, 7, 0, 3, 2);
-
-	init_cm();
 }
 
 void cmaster_state::init_cmtetrisd()
@@ -35004,8 +34987,6 @@ void cmaster_state::init_cmtetrisd()
 	// swap some 0x1000 blocks around
 	for (int i = 0; i < 0x10; i ++)
 		memcpy(rom + i * 0x1000, &buffer[swap_table[i]], 0x1000);
-
-	init_cm();
 }
 
 void cmaster_state::init_cmtetriskr()
@@ -35128,23 +35109,6 @@ void cmaster_state::init_cmast91()
 	save_item(NAME(m_enable_reg));
 	save_item(NAME(m_cmaster_girl_num));
 	save_item(NAME(m_cmaster_girl_pal));
-
-	uint8_t *rom = memregion("maincpu")->base();
-
-	// HACK: force PPI mode 0 for all, and A, B & C as input
-	// the mixed modes 2-0 are not working properly.
-	rom[0x0070] = 0x9b;
-	rom[0x0a92] = 0x9b;
-}
-
-void cmaster_state::init_cll()
-{
-	uint8_t *rom = memregion("maincpu")->base();
-
-	// HACK: force PPI mode 0 for all, and A, B & C as input
-	// the mixed modes 2-0 are not working properly.
-	rom[0x0070] = 0x9b;
-	rom[0x0a9c] = 0x9b;
 }
 
 void wingco_state::init_lucky8a()
@@ -36265,10 +36229,8 @@ void cmaster_state::init_chthree()
 			std::swap(rom[i], rom[addr]);
 	}
 
-	// HACK: PPI settings and checksum correction
+	// checksum correction
 	rom[0x1ff] = 0xbd;
-	rom[0x209] = 0x9b;
-	rom[0x20d] = 0x9b;
 
 	// TODO: can the following be done with GFXDECODE?
 
@@ -36627,8 +36589,6 @@ void cmaster_state::init_cmezspina()
 
 		rom[i] = x;
 	}
-
-	init_cmv4();
 }
 
 void cmaster_state::init_reelmag()
@@ -36767,8 +36727,6 @@ void goldstar_state::init_moonlghtb()
 
 void cmaster_state::init_cutya()
 {
-	init_cmv4();
-
 	uint8_t *rom = memregion("maincpu")->base();
 
 	rom[0x02e6] = 0x83;  // jp 0301h -> jp 8301h  start
@@ -36852,8 +36810,6 @@ void cmast97_state::init_cm97()
 
 void cmaster_state::init_cm99()
 {
-	init_cmv4();
-
 //  840d:  lda  a, ($d4b6)
 //  8410:  or   a
 //  8411:  jp   nz, $0000
@@ -36985,52 +36941,52 @@ GAME(  1994, chryanglb,  ncb3,     chryanglb, chryanglb, cmaster_state, init_chr
 
 // cherry master hardware has a rather different mem map, but is basically the same
 GAMEL( 198?, cmv823,     0,        cm,       cmv801,   cmaster_state,  init_cmv823,    ROT0, "Corsica",           "Cherry Master (ED-96, Corsica CM v8.23)",     0,                   layout_cmv4 )  // encrypted
-GAMEL( 198?, cmv801,     cmv823,   cm,       cmv801,   cmaster_state,  init_cm,        ROT0, "Corsica",           "Cherry Master (ED-96, Corsica CM v8.01)",     0,                   layout_cmv4 )  // says ED-96 where the manufacturer is on some games...
+GAMEL( 198?, cmv801,     cmv823,   cm,       cmv801,   cmaster_state,  empty_init,     ROT0, "Corsica",           "Cherry Master (ED-96, Corsica CM v8.01)",     0,                   layout_cmv4 )  // says ED-96 where the manufacturer is on some games...
 GAMEL( 198?, cmpap,      0,        cm,       cmpap,    cmaster_state,  init_cmpap,     ROT0, "Pick-A-Party Brazil", "Cherry Master (ED-98, Pick-A-Party)",       0,                   layout_cmv4 )
 
 
 // most of these are almost certainly bootlegs, with added features, hacked payouts etc. identifying which are
 // the original, unmodified Dyna versions is almost impossible due to lack of documentation from back in the day,
 // even original boards almost always run modified sets
-GAMEL( 1992, cmv4,       0,        cm,       cmv4,     cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master (ver.4, set 1)",                0,                   layout_cmv4 )
-GAMEL( 1992, cmv4a,      cmv4,     cm,       cmv4,     cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master (ver.4, set 2)",                0,                   layout_cmv4 ) // with tetris tiles leftover
-GAMEL( 199?, cmwm,       cmv4,     cm,       cmv4,     cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master (Watermelon bootleg / hack)",   0,                   layout_cmv4 ) // CM Fruit Bonus ver.2 T bootleg/hack
-GAMEL( 1995, cmfun,      cmv4,     cm,       cmv4,     cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master (Fun USA v2.5 bootleg / hack)", 0,                   layout_cmv4 )
-GAMEL( 1996, 3cdpoker,   0,        cd3poker, cmv4,     cd3poker_state, init_3cdp,      ROT0, "Armaly Labs",       "3 Cards Poker 96 (V1.6)",                     0,                   layout_cmv4 )
-GAMEL( 1996, 3cdpokera,  3cdpoker, cd3poker, cmv4,     cd3poker_state, init_3cdp,      ROT0, "Armaly Labs",       "3 Cards Poker 96 (V1.0)",                     0,                   layout_cmv4 )
+GAMEL( 1992, cmv4,       0,        cm,       cmv4,     cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master (ver.4, set 1)",                0,                   layout_cmv4 )
+GAMEL( 1992, cmv4a,      cmv4,     cm,       cmv4,     cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master (ver.4, set 2)",                0,                   layout_cmv4 ) // with tetris tiles leftover
+GAMEL( 199?, cmwm,       cmv4,     cm,       cmv4,     cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master (Watermelon bootleg / hack)",   0,                   layout_cmv4 ) // CM Fruit Bonus ver.2 T bootleg/hack
+GAMEL( 1995, cmfun,      cmv4,     cm,       cmv4,     cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master (Fun USA v2.5 bootleg / hack)", 0,                   layout_cmv4 )
+GAMEL( 1996, 3cdpoker,   0,        cd3poker, cmv4,     cd3poker_state, empty_init,     ROT0, "Armaly Labs",       "3 Cards Poker 96 (V1.6)",                     0,                   layout_cmv4 )
+GAMEL( 1996, 3cdpokera,  3cdpoker, cd3poker, cmv4,     cd3poker_state, empty_init,     ROT0, "Armaly Labs",       "3 Cards Poker 96 (V1.0)",                     0,                   layout_cmv4 )
 GAMEL( 1991, cmaster,    0,        cm,       cmaster,  cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 1)",           0,                   layout_cmaster )
-GAMEL( 1991, cmasterb,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 2)",           0,                   layout_cmasterb )
-GAMEL( 1991, cm1codar,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "CODERE Argentina",  "Cherry Master I (ver.1.01, Spanish, CODERE, set 1)",  0,           layout_cmasterb )
-GAMEL( 1991, cm1codara,  cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "CODERE Argentina",  "Cherry Master I (ver.1.01, Spanish, CODERE, set 2)",  0,           layout_cmasterb )
-GAMEL( 1991, cm1codarb,  cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "CODERE Argentina",  "Cherry Master I (ver.1.01, Spanish, CODERE, set 3)",  0,           layout_cmasterb )
-GAMEL( 1991, cm1spa,     cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, Spanish, Dyna)",   0,                   layout_cmasterb )
+GAMEL( 1991, cmasterb,   cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 2)",           0,                   layout_cmasterb )
+GAMEL( 1991, cm1codar,   cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "CODERE Argentina",  "Cherry Master I (ver.1.01, Spanish, CODERE, set 1)",  0,           layout_cmasterb )
+GAMEL( 1991, cm1codara,  cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "CODERE Argentina",  "Cherry Master I (ver.1.01, Spanish, CODERE, set 2)",  0,           layout_cmasterb )
+GAMEL( 1991, cm1codarb,  cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "CODERE Argentina",  "Cherry Master I (ver.1.01, Spanish, CODERE, set 3)",  0,           layout_cmasterb )
+GAMEL( 1991, cm1spa,     cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, Spanish, Dyna)",   0,                   layout_cmasterb )
 GAMEL( 1991, packsystem, cmaster,  cm,       cmasterb, cmaster_state,  init_cmezspina, ROT0, "bootleg",           "Pack System (Game FB55 ver.2, encrypted)",    0,                   layout_cmasterb )
-GAMEL( 1991, cmezspin,   cmaster,  cm,       cmezspin, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (E-Z Spin bootleg / hack)",   0,                   layout_cmezspin ) // CM Fruit Bonus 55 ver.2 bootleg/hack
+GAMEL( 1991, cmezspin,   cmaster,  cm,       cmezspin, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (E-Z Spin bootleg / hack)",   0,                   layout_cmezspin ) // CM Fruit Bonus 55 ver.2 bootleg/hack
 GAMEL( 199?, cmezspina,  cmaster,  cm,       cmezspin, cmaster_state,  init_cmezspina, ROT0, "bootleg",           "Cherry Master I (E-Z Spin Hands Count bootleg / hack, set 1)", 0,  layout_cmezspin )
 GAMEL( 199?, cmezspinb,  cmaster,  cm,       cmezspin, cmaster_state,  init_cmezspina, ROT0, "bootleg",           "Cherry Master I (E-Z Spin Hands Count bootleg / hack, set 2)", 0,  layout_cmezspin )
-GAMEL( 1991, cmasterc,   cmaster,  cmasterc, cmasterc, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 3)",           0,                   layout_cmasterc )
-GAMEL( 1991, cmasterbv,  cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 4, with Blitz Poker ROM?)", MACHINE_NOT_WORKING, layout_cmasterb ) // Cherry Master works, but no idea how to use the Blitz ROM
-GAMEL( 1991, cmasterd,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 5)",           0,                   layout_cmasterd )
-GAMEL( 1991, cmastere,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 6)",           0,                   layout_cmasterb )
-GAMEL( 1991, cmasterf,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 7)",           0,                   layout_cmasterb )
-GAMEL( 1991, cmasterg,   cmaster,  cm,       cmasterg, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 8, V4-B-)",    0,                   layout_cmasterb )
-GAMEL( 1991, cmasterh,   cmaster,  cm,       cmasterh, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.10)",                  0,                   layout_cmasterb )
-GAMEL( 1991, cmasteri,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 9)",           0,                   layout_cmasterb ) // NMC27CP128Q being 32k x8 instead of 16k x8...
-GAMEL( 1991, cmasterj,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 10, BET stops all)",  0,            layout_cmasterb )
-GAMEL( 1991, cmasterk,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 11, TAKE stops all)", 0,            layout_cmasterb )
-GAMEL( 1991, cmasterl,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 12)",          0,                   layout_cmasterb )
-GAMEL( 1991, cmasterm,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 13, BET stops all)",  0,            layout_cmasterb )
-GAMEL( 1991, cmastern,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 14, TAKE stops all)", 0,            layout_cmasterb )
-GAMEL( 1991, skillmst,   cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "bootleg",           "Skill Master (ver.fst v5.0)",                 0,                   layout_cmasterb )
-GAMEL( 1991, skillmsta,  cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "bootleg",           "Skill Master (ver.fst v3.0)",                 0,                   layout_cmasterb )
-GAMEL( 1991, cutyline,   0,        cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "Dyna",              "Cuty Line (LC-88, ver.1.01)",                 0,                   layout_cmasterb )
+GAMEL( 1991, cmasterc,   cmaster,  cmasterc, cmasterc, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 3)",           0,                   layout_cmasterc )
+GAMEL( 1991, cmasterbv,  cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 4, with Blitz Poker ROM?)", MACHINE_NOT_WORKING, layout_cmasterb ) // Cherry Master works, but no idea how to use the Blitz ROM
+GAMEL( 1991, cmasterd,   cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 5)",           0,                   layout_cmasterd )
+GAMEL( 1991, cmastere,   cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 6)",           0,                   layout_cmasterb )
+GAMEL( 1991, cmasterf,   cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 7)",           0,                   layout_cmasterb )
+GAMEL( 1991, cmasterg,   cmaster,  cm,       cmasterg, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 8, V4-B-)",    0,                   layout_cmasterb )
+GAMEL( 1991, cmasterh,   cmaster,  cm,       cmasterh, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.10)",                  0,                   layout_cmasterb )
+GAMEL( 1991, cmasteri,   cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 9)",           0,                   layout_cmasterb ) // NMC27CP128Q being 32k x8 instead of 16k x8...
+GAMEL( 1991, cmasterj,   cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 10, BET stops all)",  0,            layout_cmasterb )
+GAMEL( 1991, cmasterk,   cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 11, TAKE stops all)", 0,            layout_cmasterb )
+GAMEL( 1991, cmasterl,   cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 12)",          0,                   layout_cmasterb )
+GAMEL( 1991, cmasterm,   cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 13, BET stops all)",  0,            layout_cmasterb )
+GAMEL( 1991, cmastern,   cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cherry Master I (ver.1.01, set 14, TAKE stops all)", 0,            layout_cmasterb )
+GAMEL( 1991, skillmst,   cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "bootleg",           "Skill Master (ver.fst v5.0)",                 0,                   layout_cmasterb )
+GAMEL( 1991, skillmsta,  cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "bootleg",           "Skill Master (ver.fst v3.0)",                 0,                   layout_cmasterb )
+GAMEL( 1991, cutyline,   0,        cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "Dyna",              "Cuty Line (LC-88, ver.1.01)",                 0,                   layout_cmasterb )
 GAMEL( 1991, cutylinea,  cutyline, cm,       cutylinea, cmaster_state, init_cutya,     ROT0, "bootleg",           "Cuty Line (LC-88 bootleg, ver.8.05C)",        MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_cmasterb ) // needs correct memory map
 GAMEL( 1991, cutylineb,  cutyline, cutylineb,cutylinea, cmaster_state, init_cutya,     ROT0, "bootleg",           "Cuty Line (LC-88 bootleg, ver.7C.14)",        MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_cmasterb ) // needs correct memory map
 GAMEL( 1991, cutylinec,  cutyline, cm,       cutylinea, cmaster_state, init_cutya,     ROT0, "bootleg",           "Cuty Line (LC-88 bootleg, ver.7.07C)",        MACHINE_UNEMULATED_PROTECTION | MACHINE_NOT_WORKING, layout_cmasterb ) // needs correct memory map
-GAMEL( 1991, lonestar,   cmaster,  cm,       cmasterh, cmaster_state,  init_cmv4,      ROT0, "bootleg",           "Lonestar Roundup (set 1)",                    0,                   layout_cmasterb )
-GAMEL( 1991, lonestara,  cmaster,  cm,       cmasterh, cmaster_state,  init_cmv4,      ROT0, "bootleg",           "Lonestar Roundup (set 2)",                    0,                   layout_cmasterb )
-GAMEL( 1991, skdelux2k,  cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "bootleg",           "Florida Skill Deluxe 2K (FBV2 ver.T)",        0,                   layout_cmasterb )
-GAMEL( 1991, skdelux99,  cmaster,  cm,       cmasterb, cmaster_state,  init_cmv4,      ROT0, "bootleg",           "Florida Skill Deluxe 99 (FBV2 ver.T)",        0,                   layout_cmasterb )
+GAMEL( 1991, lonestar,   cmaster,  cm,       cmasterh, cmaster_state,  empty_init,     ROT0, "bootleg",           "Lonestar Roundup (set 1)",                    0,                   layout_cmasterb )
+GAMEL( 1991, lonestara,  cmaster,  cm,       cmasterh, cmaster_state,  empty_init,     ROT0, "bootleg",           "Lonestar Roundup (set 2)",                    0,                   layout_cmasterb )
+GAMEL( 1991, skdelux2k,  cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "bootleg",           "Florida Skill Deluxe 2K (FBV2 ver.T)",        0,                   layout_cmasterb )
+GAMEL( 1991, skdelux99,  cmaster,  cm,       cmasterb, cmaster_state,  empty_init,     ROT0, "bootleg",           "Florida Skill Deluxe 99 (FBV2 ver.T)",        0,                   layout_cmasterb )
 GAMEL( 199?, super7,     cmaster,  super7,   super7,   cmaster_state,  init_super7,    ROT0, "bootleg",           "Super Seven (ver. 2.3)",                      MACHINE_NOT_WORKING, layout_super7 ) // inputs / outputs needs verifying
 GAMEL( 1993, wcat3a,     wcat3,    wcat3a,   wcat3a,   cmaster_state,  init_wcat3a,    ROT0, "E.A.I.",            "Wild Cat S (CMV4 hardware)",                  0,                   layout_wcat3a ) // CAT2 101893
 GAMEL( 1993, ll3,        0,        ll3,      ll3,      cmaster_state,  init_ll3,       ROT0, "bootleg",           "Lucky Line III (ver 2.00, Wang QL-1 v3.03, set 1)",            0,  layout_ll3 )
@@ -37085,9 +37041,9 @@ GAMEL( 1991, animalhsa,   animalhs,   animalhs, animalhs,  cmaster_state, init_a
 
 GAME(  1991, cmast91,     0,          cmast91,  cmast91,  cmaster_state,  init_cmast91,    ROT0, "Dyna",               "Cherry Master '91 (ver.1.30)",               0 )
 GAME(  1991, cmast91g,    cmast91,    cmast91,  cmast91,  cmaster_state,  init_cmast91,    ROT0, "hack (TV Games)",    "Cherry Master '91 (ver.92311, German hack)", 0 )
-GAMEL( 1991, cll,         0,          cmast91,  cmast91,  cmaster_state,  init_cll,        ROT0, "Dyna / TAB Austria", "Cuty Line Limited (ver.1.30, CLLB)",         0,                   layout_cmv4 ) // needs verifying dips, missing girls
-GAMEL( 1991, clla,        cll,        cmast91,  cmast91,  cmaster_state,  init_cll,        ROT0, "Dyna / TAB Austria", "Cuty Line Limited (ver.1.30, CLLJ, set 1)",  0,                   layout_cmv4 ) // needs verifying dips, missing girls
-GAMEL( 1991, cllb,        cll,        cmast91,  cmast91,  cmaster_state,  init_cll,        ROT0, "Dyna / TAB Austria", "Cuty Line Limited (ver.1.30, CLLJ, set 2)",  0,                   layout_cmv4 ) // needs verifying dips, missing girls
+GAMEL( 1991, cll,         0,          cmast91,  cmast91,  cmaster_state,  empty_init,      ROT0, "Dyna / TAB Austria", "Cuty Line Limited (ver.1.30, CLLB)",         0,                   layout_cmv4 ) // needs verifying dips, missing girls
+GAMEL( 1991, clla,        cll,        cmast91,  cmast91,  cmaster_state,  empty_init,      ROT0, "Dyna / TAB Austria", "Cuty Line Limited (ver.1.30, CLLJ, set 1)",  0,                   layout_cmv4 ) // needs verifying dips, missing girls
+GAMEL( 1991, cllb,        cll,        cmast91,  cmast91,  cmaster_state,  empty_init,      ROT0, "Dyna / TAB Austria", "Cuty Line Limited (ver.1.30, CLLJ, set 2)",  0,                   layout_cmv4 ) // needs verifying dips, missing girls
 GAMEL( 1996, cmast97,     0,          cmast97,  cmast97,  cmast97_state,  init_cm97,       ROT0, "Dyna",               "Cherry Master '97 (V1.7, set 1)",            0,                   layout_cmast97 )
 GAMEL( 1997, cmast97a,    cmast97,    cmast97,  cmast97a, cmast97_state,  empty_init,      ROT0, "Dyna",               "Cherry Master '97 (V1.7, set 2, no girls)",  0,                   layout_cmast97 )
 GAMEL( 1996, cmast97b,    cmast97,    cmast97,  cmast97a, cmast97_state,  empty_init,      ROT0, "Dyna",               "Cherry Master '97 (V1.7, set 3, no girls)",  0,                   layout_cmast97 )
@@ -37409,11 +37365,11 @@ GAMEL( 1997, crazybona,   crazybon,  crazybon, crazybon,  cmaster_state,  empty_
 // to avoid inspections, police or whatever purposes
 
 //     YEAR  NAME        PARENT    MACHINE    INPUT     STATE           INIT            ROT   COMPANY                    FULLNAME                                                                    FLAGS                                           LAYOUT
-GAMEL( 198?, cmpacman,   0,        cm,        cmpacman, cmaster_state,  init_cm,        ROT0, "<unknown>",               "Super Pacman (v1.2) + Cherry Master (Corsica, v8.31, unencrypted, set 1)", 0,                                              layout_cmpacman ) // need to press K to switch between games...
-GAMEL( 198?, cmpacmana,  cmpacman, cm,        cmpacman, cmaster_state,  init_cm,        ROT0, "<unknown>",               "Super Pacman (v1.2) + Cherry Master (Corsica, v8.31, unencrypted, set 2)", 0,                                              layout_cmpacman ) // need to press K to switch between games...
+GAMEL( 198?, cmpacman,   0,        cm,        cmpacman, cmaster_state,  empty_init,     ROT0, "<unknown>",               "Super Pacman (v1.2) + Cherry Master (Corsica, v8.31, unencrypted, set 1)", 0,                                              layout_cmpacman ) // need to press K to switch between games...
+GAMEL( 198?, cmpacmana,  cmpacman, cm,        cmpacman, cmaster_state,  empty_init,     ROT0, "<unknown>",               "Super Pacman (v1.2) + Cherry Master (Corsica, v8.31, unencrypted, set 2)", 0,                                              layout_cmpacman ) // need to press K to switch between games...
 GAMEL( 198?, cmpacmanb,  cmpacman, cm,        cmpacman, cmaster_state,  init_cmpacmanb, ROT0, "<unknown>",               "Super Pacman (v1.2) + Cherry Master (Corsica, v8.31, encrypted)",          0,                                              layout_cmpacman ) // need to press K to switch between games...
-GAMEL( 198?, cmtetris,   0,        cm,        cmtetris, cmaster_state,  init_cm,        ROT0, "<unknown>",               "Tetris + Cherry Master (Corsica, v8.01, unencrypted, set 1)",              0,                                              layout_cmpacman ) // need to press K/L to switch between games...
-GAMEL( 198?, cmtetrisa,  cmtetris, cm,        cmtetris, cmaster_state,  init_cm,        ROT0, "<unknown>",               "Tetris + Cherry Master (Corsica, v8.01, unencrypted, set 2)",              0,                                              layout_cmpacman )
+GAMEL( 198?, cmtetris,   0,        cm,        cmtetris, cmaster_state,  empty_init,     ROT0, "<unknown>",               "Tetris + Cherry Master (Corsica, v8.01, unencrypted, set 1)",              0,                                              layout_cmpacman ) // need to press K/L to switch between games...
+GAMEL( 198?, cmtetrisa,  cmtetris, cm,        cmtetris, cmaster_state,  empty_init,     ROT0, "<unknown>",               "Tetris + Cherry Master (Corsica, v8.01, unencrypted, set 2)",              0,                                              layout_cmpacman )
 GAMEL( 198?, cmtetrisb,  cmtetris, cmtetrisb, cmtetrisb, cmaster_state, init_cmtetrisb, ROT0, "<unknown>",               "Tetris + Cherry Master (+K, Canada Version, encrypted)",                   0,                                              layout_cmpacman ) // need to press K/L to switch between games...
 GAMEL( 198?, cmtetrisc,  cmtetris, cm,        cmtetris, cmaster_state,  init_cmtetrisc, ROT0, "<unknown>",               "Tetris + Cherry Master (Corsica, v8.01, encrypted)",                       0,                                              layout_cmpacman )
 GAMEL( 198?, cmtetrisd,  cmtetris, cm,        cmtetris, cmaster_state,  init_cmtetrisd, ROT0, "bootleg (Aidonis Games)", "Tetris + Cherry Master (Aidonis Games bootleg)",                           0,                                              layout_cmpacman ) // seems to have been hacked to run the slot game as default, see 0x8ba8
