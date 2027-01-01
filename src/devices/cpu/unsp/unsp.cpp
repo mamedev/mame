@@ -571,6 +571,13 @@ void unsp_12_device::check_irqs()
 }
 
 
+void unsp_12_device::execute_break(uint16_t)
+{
+	enter_interrupt(vectorbase() + 0x05, -1);
+	m_core->m_in_brk = 1;
+}
+
+
 inline void unsp_device::execute_one(const uint16_t op)
 {
 	const uint16_t op0 = (op >> 12) & 15;

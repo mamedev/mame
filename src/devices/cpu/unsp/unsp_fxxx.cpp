@@ -411,6 +411,11 @@ void unsp_12_device::execute_fxxx_101_group(uint16_t op)
 }
 
 
+void unsp_device::execute_break(uint16_t op)
+{
+	unimplemented_opcode(op);
+}
+
 void unsp_device::execute_fxxx_101_group(uint16_t op)
 {
 	//                           |   | |
@@ -457,8 +462,7 @@ void unsp_device::execute_fxxx_101_group(uint16_t op)
 	case 0xf168: case 0xf368: case 0xf568: case 0xf768: case 0xf968: case 0xfb68: case 0xfd68: case 0xff68:
 	case 0xf170: case 0xf370: case 0xf570: case 0xf770: case 0xf970: case 0xfb70: case 0xfd70: case 0xff70:
 	case 0xf178: case 0xf378: case 0xf578: case 0xf778: case 0xf978: case 0xfb78: case 0xfd78: case 0xff78:
-		// break (call vector fff5?)
-		unimplemented_opcode(op);
+		execute_break(op);
 		return;
 
 	case 0xf165: case 0xf365: case 0xf565: case 0xf765: case 0xf965: case 0xfb65: case 0xfd65: case 0xff65:

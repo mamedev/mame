@@ -298,6 +298,8 @@ private:
 	void trigger_fiq();
 	void trigger_irq(int line);
 	virtual void check_irqs();
+	virtual void reti();
+	virtual void execute_break(uint16_t op);
 
 	std::unique_ptr<drcuml_state> m_drcuml;
 	std::unique_ptr<frontend> m_drcfe;
@@ -381,6 +383,8 @@ protected:
 	bool op_is_divq(const uint16_t op) override;
 
 	virtual void check_irqs() override;
+	virtual void reti() override;
+	virtual void execute_break(uint16_t op) override;
 	void enter_interrupt(uint16_t vec, int irq);
 	unsigned sb_mode() const { return m_core->m_in_fiq ? 2 : (m_core->m_irq_depth > 0 ? 1 : 0); }
 	void sb_save() { m_core->m_sb_bank[sb_mode()] = m_core->m_sb; }
