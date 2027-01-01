@@ -73,9 +73,6 @@ struct namcos22_polyvertex
 	int bri;  // 0..0xff
 };
 
-// a quad, and one more for each plane it's clipped to
-#define NAMCOS22_MAX_CLIPVERTS (4 + 5)
-
 struct namcos22_clipvertex
 {
 	poly3d_t x, y, z;
@@ -85,6 +82,9 @@ struct namcos22_clipvertex
 
 struct namcos22_scenenode
 {
+	// a quad, and one more for each plane it's clipped to
+	static constexpr int MAX_CLIPVERTS = 4 + 5;
+
 	namcos22_scenenode_type type;
 	struct namcos22_scenenode *next;
 	union
@@ -106,7 +106,7 @@ struct namcos22_scenenode
 			int objectflags;
 			bool direct;
 			int clipverts;
-			namcos22_clipvertex v[NAMCOS22_MAX_CLIPVERTS];
+			namcos22_clipvertex v[MAX_CLIPVERTS];
 		} quad;
 
 		struct

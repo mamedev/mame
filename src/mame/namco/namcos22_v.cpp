@@ -11,6 +11,8 @@
 
 #include "video.h"
 
+#include <algorithm>
+
 
 // poly constructor
 
@@ -313,7 +315,7 @@ inline void namcos22_renderer::dispatch_scanline_poly(scanline_func callback, in
 
 void namcos22_renderer::poly3d_drawquad(screen_device &screen, bitmap_rgb32 &bitmap, struct namcos22_scenenode *node)
 {
-	vertex_t clipv[NAMCOS22_MAX_CLIPVERTS];
+	vertex_t clipv[namcos22_scenenode::MAX_CLIPVERTS];
 	const int clipverts = node->data.quad.clipverts;
 	const bool direct = node->data.quad.direct;
 
@@ -866,7 +868,7 @@ void namcos22_state::draw_direct_poly(const u16 *src)
 	node->data.quad.clipverts = 4;
 	for (int i = 0; i < 4; i++)
 	{
-		namcos22_clipvertex *p = &node->data.quad.v[i];
+		namcos22_clipvertex *const p = &node->data.quad.v[i];
 		if (m_is_ss22)
 		{
 			p->u = src[0] >> 4;
@@ -901,7 +903,7 @@ void namcos22_state::draw_direct_poly(const u16 *src)
 
 	node->data.quad.direct = true;
 
-	// s22 testmode expects vx = -320, vy = -240
+	// FIXME: s22 testmode expects vx = -320, vy = -240, but games expect 0, 0
 	node->data.quad.vx = 0;
 	node->data.quad.vy = 0;
 }
@@ -925,7 +927,7 @@ int namcos22_state::clip_quad(const namcos22_polyvertex *v, namcos22_clipvertex 
 	};
 
 	// (a twisted quad could have more vertices, they are ignored)
-	namcos22_clipvertex buf[2][NAMCOS22_MAX_CLIPVERTS + 1];
+	namcos22_clipvertex buf[2][namcos22_scenenode::MAX_CLIPVERTS + 1];
 	int count = 4;
 	int cur = 0;
 
@@ -945,12 +947,19 @@ int namcos22_state::clip_quad(const namcos22_polyvertex *v, namcos22_clipvertex 
 		namcos22_clipvertex *const dst = buf[cur ^ 1];
 		int kept = 0;
 
-		for (int i = 0; i < count && kept < NAMCOS22_MAX_CLIPVERTS; i++)
+		// signed distance from the plane, negative is outside
+		const auto distance = [&plane] (const namcos22_clipvertex &p)
+		{
+			return p.x * plane[0] + p.y * plane[1] + p.z * plane[2] - plane[3];
+		};
+
+		poly3d_t da = distance(src[0]);
+
+		for (int i = 0; i < count && kept < namcos22_scenenode::MAX_CLIPVERTS; i++)
 		{
 			const namcos22_clipvertex &a = src[i];
 			const namcos22_clipvertex &b = src[(i + 1) % count];
-			const poly3d_t da = a.x * plane[0] + a.y * plane[1] + a.z * plane[2] - plane[3];
-			const poly3d_t db = b.x * plane[0] + b.y * plane[1] + b.z * plane[2] - plane[3];
+			const poly3d_t db = distance(b);
 
 			if (da >= 0.0)
 				dst[kept++] = a;
@@ -967,9 +976,11 @@ int namcos22_state::clip_quad(const namcos22_polyvertex *v, namcos22_clipvertex 
 				c.v = a.v + t * (b.v - a.v);
 				c.bri = a.bri + t * (b.bri - a.bri);
 			}
+
+			da = db;
 		}
 
-		count = std::min(kept, NAMCOS22_MAX_CLIPVERTS);
+		count = std::min(kept, namcos22_scenenode::MAX_CLIPVERTS);
 		cur ^= 1;
 
 		if (count < 3)
@@ -1092,7 +1103,7 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 			v[i].bri = color >> 16 & 0xff;
 	}
 
-	namcos22_clipvertex clipv[NAMCOS22_MAX_CLIPVERTS];
+	namcos22_clipvertex clipv[namcos22_scenenode::MAX_CLIPVERTS];
 	const int clipverts = clip_quad(v, clipv);
 	if (clipverts == 0)
 		return;
@@ -1102,8 +1113,8 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 	float zfar = clipv[0].z;
 	for (int i = 1; i < clipverts; i++)
 	{
-		znear = std::min(znear, float(clipv[i].z));
-		zfar = std::max(zfar, float(clipv[i].z));
+		znear = std::min<float>(znear, clipv[i].z);
+		zfar = std::max<float>(zfar, clipv[i].z);
 	}
 
 	float sort_depth;
@@ -1127,7 +1138,7 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 	sort_depth /= depth_scale;
 	const float fog_depth = zfar / depth_scale;
 
-	int zsort = std::min(sort_depth, float(0x1fffff)) + 0.5f;
+	int zsort = std::min<float>(sort_depth, 0x1fffff) + 0.5f;
 	int absolute_priority = m_absolute_priority & 7;
 
 	/* relative: representative z + shift values
@@ -1155,7 +1166,7 @@ void namcos22_state::blit_single_quad(u32 color, u32 addr, float m[4][4], int po
 	absolute_priority &= 7;
 	zsort |= (absolute_priority << 21);
 
-	int cz_value = std::min(fog_depth, float(0x1fffff)) + 0.5f; // not from zsort
+	const int cz_value = std::min<float>(fog_depth, 0x1fffff) + 0.5f; // not from zsort
 
 	// allocate quad
 	struct namcos22_scenenode *node = m_poly->new_scenenode(machine(), zsort, NAMCOS22_SCENENODE_QUAD);
