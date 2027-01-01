@@ -1991,7 +1991,7 @@ ROM_START( benberob )
 	ROM_REGION( 0x10000, "maincpu", 0 ) //MAIN PRG
 	ROM_LOAD( "a26_01.31",   0x4000, 0x4000, CRC(9ed566ba) SHA1(15c042e727b00b1dc6f24c72226d1a361fc0fa58) )
 	ROM_LOAD( "a26_02.52",   0x8000, 0x4000, CRC(a563a033) SHA1(c2c4a73f190303b7101e7849a638d35a80e4c36b) )
-	ROM_LOAD( "a26_03.50",   0xc000, 0x4000, CRC(975849ef) SHA1(2724c3b7cca724bee5ae8331037529bfd8285011) ) // bad?
+	ROM_LOAD( "a26_03.50",   0xc000, 0x4000, BAD_DUMP CRC(975849ef) SHA1(2724c3b7cca724bee5ae8331037529bfd8285011) )
 
 	ROM_REGION( 0x10000, "audiocpu", 0 ) //SOUND
 	ROM_LOAD( "a26_12.5",    0x0000, 0x4000, CRC(7fd728f3) SHA1(772c14d9254e43a56f1e67ad4dd5d7840df50e34) )
@@ -2234,7 +2234,7 @@ void halleys_state::init_benberob()
 	// subtracts 7. Since it's 0 (0-7), it wraps to 0xf9, and now the explosion
 	// hitbox is the size of the screen, and Ben dies.
 
-	u8 *rom = memregion("maincpu")->base();
+	uint8_t *rom = memregion("maincpu")->base();
 	rom[0xc000] = 0x22;
 	rom[0xc001] = 0x30;
 
