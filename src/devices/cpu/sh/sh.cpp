@@ -935,7 +935,9 @@ void sh_common_execution::MAC_L(uint32_t m, uint32_t n)
 		m_sh2_state->mach = res2;
 		m_sh2_state->macl = res0;
 	}
-	m_sh2_state->icount -= 2;
+	// The DRC already accounts for all three cycles in the opcode descriptor.
+	if (!m_isdrc)
+		m_sh2_state->icount -= 2;
 }
 
 /*  MAC.W   @Rm+,@Rn+ */
@@ -985,7 +987,9 @@ void sh_common_execution::MAC_W(uint32_t m, uint32_t n)
 		if (m_cpu_type == CPU_TYPE_SH1)
 			m_sh2_state->mach = util::sext(m_sh2_state->mach, 10);
 	}
-	m_sh2_state->icount -= 2;
+	// The DRC already accounts for all three cycles in the opcode descriptor.
+	if (!m_isdrc)
+		m_sh2_state->icount -= 2;
 }
 
 /*  MOV     Rm,Rn */
