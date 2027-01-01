@@ -72,6 +72,8 @@ inline void unsp_device::execute_fxxx_000_group(uint16_t op)
 	{
 		lres -= m_core->m_r[opa] << 16;
 	}
+	if (m_core->m_fra)
+		lres <<= 1;
 	m_core->m_r[REG_R4] = lres >> 16;
 	m_core->m_r[REG_R3] = (uint16_t)lres;
 
@@ -246,6 +248,8 @@ inline void unsp_device::execute_fxxx_100_group(uint16_t op)
 		{
 			lres -= m_core->m_r[opb] << 16;
 		}
+		if (m_core->m_fra)
+			lres <<= 1;
 		m_core->m_r[REG_R4] = lres >> 16;
 		m_core->m_r[REG_R3] = (uint16_t)lres;
 
