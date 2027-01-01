@@ -534,6 +534,16 @@ static INPUT_PORTS_START( dynduke )
 INPUT_PORTS_END
 
 
+static INPUT_PORTS_START( dbldyn )
+	PORT_INCLUDE( dynduke )
+
+	PORT_MODIFY("DSW")
+	PORT_DIPNAME( 0x0200, 0x0200, DEF_STR( Lives ) )          PORT_DIPLOCATION("SW2:2")
+	PORT_DIPSETTING(      0x0200, "1" )
+	PORT_DIPSETTING(      0x0000, "2" )
+INPUT_PORTS_END
+
+
 // Graphics Layouts
 
 static const gfx_layout charlayout =
@@ -1085,5 +1095,5 @@ GAME( 1989, dyndukea,  dynduke, dynduke, dynduke, dynduke_state, init_dynduke, R
 GAME( 1989, dyndukej,  dynduke, dynduke, dynduke, dynduke_state, init_dynduke, ROT0, "Seibu Kaihatsu",                  "Dynamite Duke (Japan, 03SEP89)",        MACHINE_SUPPORTS_SAVE )
 GAME( 1989, dyndukeja, dynduke, dynduke, dynduke, dynduke_state, init_dynduke, ROT0, "Seibu Kaihatsu",                  "Dynamite Duke (Japan, 25JUL89)",        MACHINE_SUPPORTS_SAVE )
 GAME( 1989, dyndukeu,  dynduke, dynduke, dynduke, dynduke_state, init_dynduke, ROT0, "Seibu Kaihatsu (Fabtek license)", "Dynamite Duke (US, 25JUL89)",           MACHINE_SUPPORTS_SAVE )
-GAME( 1989, dbldynj,   0,       dbldyn,  dynduke, dynduke_state, init_dynduke, ROT0, "Seibu Kaihatsu",                  "The Double Dynamites (Japan, 13NOV89)", MACHINE_SUPPORTS_SAVE )
-GAME( 1989, dbldynu,   dbldynj, dynduke, dynduke, dynduke_state, init_dynduke, ROT0, "Seibu Kaihatsu (Fabtek license)", "The Double Dynamites (US, 13NOV89)",    MACHINE_SUPPORTS_SAVE )
+GAME( 1989, dbldynj,   0,       dbldyn,  dbldyn,  dynduke_state, init_dynduke, ROT0, "Seibu Kaihatsu",                  "The Double Dynamites (Japan, 13NOV89)", MACHINE_SUPPORTS_SAVE )
+GAME( 1989, dbldynu,   dbldynj, dynduke, dbldyn,  dynduke_state, init_dynduke, ROT0, "Seibu Kaihatsu (Fabtek license)", "The Double Dynamites (US, 13NOV89)",    MACHINE_SUPPORTS_SAVE )
