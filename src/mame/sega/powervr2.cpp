@@ -2901,17 +2901,17 @@ inline void powervr2_device::render_tri_sorted(bitmap_rgb32 &bitmap, texinfo *ti
 	};
 
 	float db02dy[4] = {
-		dy01 ? db02[0]/dy02 : 0,
-		dy01 ? db02[1]/dy02 : 0,
-		dy01 ? db02[2]/dy02 : 0,
-		dy01 ? db02[3]/dy02 : 0
+		dy02 ? db02[0]/dy02 : 0,
+		dy02 ? db02[1]/dy02 : 0,
+		dy02 ? db02[2]/dy02 : 0,
+		dy02 ? db02[3]/dy02 : 0
 	};
 
 	float db12dy[4] = {
-		dy01 ? db12[0]/dy12 : 0,
-		dy01 ? db12[1]/dy12 : 0,
-		dy01 ? db12[2]/dy12 : 0,
-		dy01 ? db12[3]/dy12 : 0
+		dy12 ? db12[0]/dy12 : 0,
+		dy12 ? db12[1]/dy12 : 0,
+		dy12 ? db12[2]/dy12 : 0,
+		dy12 ? db12[3]/dy12 : 0
 	};
 
 	float do01dy[4] = {
@@ -2922,17 +2922,17 @@ inline void powervr2_device::render_tri_sorted(bitmap_rgb32 &bitmap, texinfo *ti
 	};
 
 	float do02dy[4] = {
-		dy01 ? do02[0]/dy02 : 0,
-		dy01 ? do02[1]/dy02 : 0,
-		dy01 ? do02[2]/dy02 : 0,
-		dy01 ? do02[3]/dy02 : 0
+		dy02 ? do02[0]/dy02 : 0,
+		dy02 ? do02[1]/dy02 : 0,
+		dy02 ? do02[2]/dy02 : 0,
+		dy02 ? do02[3]/dy02 : 0
 	};
 
 	float do12dy[4] = {
-		dy01 ? do12[0]/dy12 : 0,
-		dy01 ? do12[1]/dy12 : 0,
-		dy01 ? do12[2]/dy12 : 0,
-		dy01 ? do12[3]/dy12 : 0
+		dy12 ? do12[0]/dy12 : 0,
+		dy12 ? do12[1]/dy12 : 0,
+		dy12 ? do12[2]/dy12 : 0,
+		dy12 ? do12[3]/dy12 : 0
 	};
 
 	dx01dy = dy01 ? (v1->x-v0->x)/dy01 : 0;
