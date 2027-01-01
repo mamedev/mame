@@ -140,8 +140,16 @@ protected:
 	TILE_GET_INFO_MEMBER(get_tile_info);
 	TILE_GET_INFO_MEMBER(get_text_tile_info);
 
+	enum class sprite_list_state : uint8_t
+	{
+		RUNNING,            /* drawn at once, or finished */
+		WAITING_FOR_CPU,    /* on a jump to itself, until the CPU changes that entry */
+		DRAWING             /* going on after such a wait, at the engine's speed */
+	};
+
 	TIMER_CALLBACK_MEMBER(end_of_vblank_int);
 	TIMER_CALLBACK_MEMBER(update_sprites);
+	TIMER_CALLBACK_MEMBER(sprite_list_resume);
 
 	void system32_set_vblank(int state);
 	inline uint16_t xBBBBBGGGGGRRRRR_to_xBGRBBBBGGGGRRRR(uint16_t value);
@@ -154,6 +162,8 @@ protected:
 	void sprite_swap_buffers();
 	int draw_one_sprite(uint16_t const *data, int xoffs, int yoffs, const rectangle &clipin, const rectangle &clipout);
 	void sprite_render_list();
+	void sprite_run_list(bool timed);
+	void sprite_finish_list();
 	inline uint8_t compute_color_offsets(int which, int layerbit, int layerflag);
 	inline uint16_t compute_sprite_blend(uint8_t encoding);
 	inline uint16_t *get_layer_scanline(int layer, int scanline);
@@ -265,6 +275,15 @@ protected:
 	std::unique_ptr<uint16_t[]> m_solid_0000;
 	std::unique_ptr<uint16_t[]> m_solid_ffff;
 	uint8_t m_sprite_render_count = 0;
+	/* the sprite list's progress, kept while it waits on a jump to itself, and as it goes on from there at the engine's speed */
+	static constexpr int32_t SPRITE_PIXELS_PER_LINE = 1024;  /* a guess */
+	sprite_list_state m_sprite_list_state = sprite_list_state::RUNNING;
+	int32_t m_sprite_list_budget = 0;  /* pixels it may draw this line */
+	int32_t m_sprite_list_num = 0;
+	int32_t m_sprite_list_entries = 0;
+	int32_t m_sprite_list_xoffs = 0;
+	int32_t m_sprite_list_yoffs = 0;
+	int32_t m_sprite_list_clip[8]{};  /* inclusive, then exclusive: min x, max x, min y, max y */
 	uint8_t m_sprite_control_latched[8]{};
 	uint8_t m_sprite_control[8]{};
 	std::unique_ptr<uint32_t[]> m_spriteram_32bit;
@@ -276,6 +295,7 @@ protected:
 	int m_print_count = 0;
 	emu_timer *m_vblank_end_int_timer = nullptr;
 	emu_timer *m_update_sprites_timer = nullptr;
+	emu_timer *m_sprite_list_timer = nullptr;
 
 	// Binary outputs
 	// FIXME: split this up into derived classes so games only show the outputs they actually have
