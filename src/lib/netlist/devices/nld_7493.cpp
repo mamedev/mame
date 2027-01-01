@@ -64,58 +64,75 @@ namespace netlist::devices {
 	NETLIB_OBJECT(7493)
 	{
 		NETLIB_CONSTRUCTOR(7493)
-		, m_CLKA(*this, "CLKA", NETLIB_DELEGATE(inputs))
-		, m_CLKB(*this, "CLKB", NETLIB_DELEGATE(inputs))
+		, m_count_startup(*this, "COUNT_STARTUP", true)
+		, m_skip_startup(!m_count_startup())
+		, m_CLKA(*this, "CLKA", NETLIB_DELEGATE(updA))
+		, m_CLKB(*this, "CLKB", NETLIB_DELEGATE(updB))
 		, m_QA(*this, "QA")
 		, m_QBCD(*this, {"QB", "QC", "QD"})
 		, m_a(*this, "m_a", 0)
 		, m_bcd(*this, "m_b", 0)
-		, m_last_A(*this, "m_lA", 0)
-		, m_last_B(*this, "m_lB", 0)
-		, m_R1(*this, "R1", NETLIB_DELEGATE(inputs))
-		, m_R2(*this, "R2", NETLIB_DELEGATE(inputs))
+		, m_swept(*this, "m_swept", 0U)
+		, m_R1(*this, "R1", NETLIB_DELEGATE(resets))
+		, m_R2(*this, "R2", NETLIB_DELEGATE(resets))
 		, m_power_pins(*this)
 		{
 		}
 
 	private:
+		// The startup sweep runs each clock handler once before the first
+		// real edge. COUNT_STARTUP = 1 (the default) lets that call count, so
+		// both counter sections power up at 1 as the existing netlists expect;
+		// indy4 and crashnsc were tuned on a power-up count of 0.
 		NETLIB_RESETI()
 		{
 			m_a = m_bcd = 0;
-			m_last_A = 0;
-			m_last_B = 0;
+			m_swept = 0;
+			m_CLKA.set_state(logic_t::STATE_INP_HL);
+			m_CLKB.set_state(logic_t::STATE_INP_HL);
 		}
 
-		// The clocks are tracked by level, as in the 7490. Edge-triggered
-		// clock inputs froze the netlist when a counter output reached CLKA
-		// through a NAND gate.
-		NETLIB_HANDLERI(inputs)
+		NETLIB_HANDLERI(resets)
 		{
-			const auto new_A(m_CLKA());
-			const auto new_B(m_CLKB());
-			if (m_R1() & m_R2())
+			if (!(m_R1() && m_R2()))
 			{
-				m_a = m_bcd = 0;
-				m_QA.push(0, NLTIME_FROM_NS(40));
-				m_QBCD.push(0, NLTIME_FROM_NS(40));
+				m_CLKA.activate_hl();
+				m_CLKB.activate_hl();
 			}
 			else
 			{
-				if (m_last_A && !new_A)  // High - Low
-				{
-					m_a ^= 1;
-					m_QA.push(m_a, out_delay[0]);
-				}
-				if (m_last_B && !new_B)  // High - Low
-				{
-					const auto cnt(++m_bcd &= 0x07);
-					m_QBCD.push(cnt, out_delay);
-				}
+				m_CLKA.inactivate();
+				m_CLKB.inactivate();
+				m_QA.push(0, NLTIME_FROM_NS(40));
+				m_QBCD.push(0, NLTIME_FROM_NS(40));
+				m_a = m_bcd = 0;
 			}
-			m_last_A = new_A;
-			m_last_B = new_B;
 		}
 
+		NETLIB_HANDLERI(updA)
+		{
+			if (m_skip_startup && (m_swept & 1U) == 0U)
+			{
+				m_swept |= 1U;
+				return;
+			}
+			m_a ^= 1;
+			m_QA.push(m_a, out_delay[0]);
+		}
+
+		NETLIB_HANDLERI(updB)
+		{
+			if (m_skip_startup && (m_swept & 2U) == 0U)
+			{
+				m_swept |= 2U;
+				return;
+			}
+			const auto cnt(++m_bcd &= 0x07);
+			m_QBCD.push(cnt, out_delay);
+		}
+
+		param_logic_t m_count_startup;
+		const bool m_skip_startup;
 		logic_input_t m_CLKA;
 		logic_input_t m_CLKB;
 
@@ -124,8 +141,7 @@ namespace netlist::devices {
 
 		state_var<unsigned> m_a;
 		state_var<unsigned> m_bcd;
-		state_var<netlist_sig_t> m_last_A;
-		state_var<netlist_sig_t> m_last_B;
+		state_var<unsigned> m_swept;
 
 		logic_input_t m_R1;
 		logic_input_t m_R2;

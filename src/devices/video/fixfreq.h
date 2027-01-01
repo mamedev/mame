@@ -183,6 +183,8 @@ struct fixedfreq_monitor_state
 		m_sig_composite = 0;
 		m_sig_field = 0;
 
+		m_last_fragments.clear();
+
 		// htotal = m_desc.m_hbackporch;
 		// vtotal = m_desc.m_vbackporch;
 
@@ -210,6 +212,32 @@ struct fixedfreq_monitor_state
 		m_sig_composite = 0;
 		m_sig_field = 0;
 		m_fragments.clear();
+		m_last_fragments.clear();
+	}
+
+	// The frame is complete when its vertical sync begins.  Its fragments
+	// stay on hand: the next frame overwrites them row by row, so the screen
+	// can be redrawn at any time, also without a new signal.
+	void frame_done()
+	{
+		m_last_fragments.swap(m_fragments);
+		m_fragments.clear();
+	}
+
+	// Calls op(fragment, first of a frame) with the fragments that make up the
+	// picture: the finished frame, which the frame in progress overwrites row
+	// by row, unless that already spans the whole clip.
+	template <typename F>
+	void for_each_fragment(const rectangle &cliprect, F op)
+	{
+		const bool complete = !m_fragments.empty()
+							  && m_fragments.front().y <= cliprect.top()
+							  && m_fragments.back().y >= cliprect.bottom();
+		if (!complete)
+			for (auto &f : m_last_fragments)
+				op(f, &f == &m_last_fragments.front());
+		for (auto &f : m_fragments)
+			op(f, &f == &m_fragments.front());
 	}
 
 	void update_sync_channel(const time_type &time, double newval);
@@ -243,6 +271,7 @@ struct fixedfreq_monitor_state
 	int                                 m_sig_composite;
 	int                                 m_sig_field;
 	std::vector<fixedfreq_monitor_line> m_fragments;
+	std::vector<fixedfreq_monitor_line> m_last_fragments;
 };
 
 // ======================> fixedfreq_device

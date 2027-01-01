@@ -1369,6 +1369,9 @@ static NETLIST_START(TTL_7493_DIP)
 	TTL_7493(A)
 	NC_PIN(NC)
 
+	DEFPARAM(COUNT_STARTUP, 1)
+	PARAM(A.COUNT_STARTUP, "$(@.COUNT_STARTUP)")
+
 	DIPPINS(            //       +--------------+
 		A.CLKB, A.CLKA, //  CLKB |1     ++    14| CLKA
 		A.R1, NC.I,     //   R01 |2           13| NC
