@@ -272,6 +272,7 @@ private:
 	optional_memory_bank m_okibank;
 
 	uint16_t m_vram_tile_addition[2]; // galsnew
+	bool m_bitmap_flip = false;
 
 	template<unsigned Layer> void tilebank_w(u8 data);
 
@@ -327,6 +328,7 @@ void expro02_state::machine_start()
 {
 	m_okibank->configure_entries(0, 16, memregion("oki")->base(), 0x10000);
 	save_item(NAME(m_vram_tile_addition));
+	save_item(NAME(m_bitmap_flip));
 }
 
 void expro02_state::expro02_palette(palette_device &palette) const
@@ -341,9 +343,10 @@ void expro02_state::expro02_palette(palette_device &palette) const
 uint32_t expro02_state::screen_update_backgrounds(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
 //  kaneko16_fill_bitmap(machine(),bitmap,cliprect);
-	int count;
-
-	count = 0;
+	// Flip both bitmaps around the 256 x 224 visible area.
+	const int step = m_bitmap_flip ? -1 : 1;
+	const u16 start = m_bitmap_flip ? (256 * 224 - 1) : 0;
+	u16 count = start;
 	for (int y = 0; y < 256; y++)
 	{
 		uint16_t *const dest = &bitmap.pix(y);
@@ -364,11 +367,11 @@ uint32_t expro02_state::screen_update_backgrounds(screen_device &screen, bitmap_
 			}
 			*/
 
-			count++;
+			count += step;
 		}
 	}
 
-	count = 0;
+	count = start;
 	for (int y = 0; y < 256; y++)
 	{
 		uint16_t *const dest = &bitmap.pix(y);
@@ -378,7 +381,7 @@ uint32_t expro02_state::screen_update_backgrounds(screen_device &screen, bitmap_
 			if (!(m_paletteram[dat] & 0x0001))
 				dest[x] = dat;
 
-			count++;
+			count += step;
 		}
 	}
 
@@ -457,6 +460,7 @@ static INPUT_PORTS_START( expro02 ) // TODO: at least for the 1994 version of Ne
 	PORT_DIPSETTING(      0x0002, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
 	PORT_SERVICE_DIPLOC( 0x0004, IP_ACTIVE_LOW, "SWB:3" )
+	// SWB:4 selects the pricing table for both slots (Fantasia $0a0e, Gals Panic $10e4).
 	PORT_DIPNAME( 0x0008, 0x0008, "Alternate Coinage" )  PORT_DIPLOCATION("SWB:4")
 	PORT_DIPSETTING(      0x0008, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
@@ -542,38 +546,21 @@ INPUT_PORTS_END
 
 
 static INPUT_PORTS_START( fantasia )
-	PORT_INCLUDE( expro02 )
+	PORT_INCLUDE( galsnew )
 
 	PORT_MODIFY("DSW1")
-	PORT_DIPNAME(0x0004, 0x0000, DEF_STR(Unknown))  PORT_DIPLOCATION("SWA:3") //Manual says "Draw a diagonal" ON-OFF
-	PORT_DIPSETTING(	  0x0004, DEF_STR(Off))
-	PORT_DIPSETTING(	  0x0000, DEF_STR(On))
-	PORT_DIPNAME(0x0008, 0x0008, DEF_STR(Unknown))  PORT_DIPLOCATION("SWA:4") //Manual says "Draw a diagonal" ON-OFF
-	PORT_DIPSETTING(0x0008, DEF_STR(Off))
-	PORT_DIPSETTING(0x0000, DEF_STR(On))
-	PORT_DIPNAME( 0x0030, 0x0030, DEF_STR( Lives ) )    PORT_DIPLOCATION("SWA:5,6")
-	PORT_DIPSETTING(      0x0010, "2" )
-	PORT_DIPSETTING(      0x0030, "3" )
-	PORT_DIPSETTING(      0x0020, "4" )
-	PORT_DIPSETTING(      0x0000, "5" )
-	PORT_DIPNAME( 0x0040, 0x0040, DEF_STR( Demo_Sounds ) )  PORT_DIPLOCATION("SWA:7")
-	PORT_DIPSETTING(      0x0000, DEF_STR( Off ) )
-	PORT_DIPSETTING(      0x0040, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0080, 0x0080, DEF_STR(Unknown))   PORT_DIPLOCATION("SWA:8")
-	PORT_DIPSETTING(      0x0000, DEF_STR( Off ) )
-	PORT_DIPSETTING(      0x0080, DEF_STR( On ) )
-	GALS_PANIC_JOYSTICK_8WAY(1)
-		
-	PORT_MODIFY("DSW2")
-	PORT_DIPNAME( 0x0001, 0x0001, DEF_STR( Unknown ) )  PORT_DIPLOCATION("SWB:1") //Manual says "Default Settings" OFF
-	PORT_DIPSETTING(      0x0001, DEF_STR( Off ) ) 
+	// The manual specifies SWA:3 on and SWA:4 off. Diagonal movement works in all four combinations.
+	PORT_DIPNAME( 0x0004, 0x0000, DEF_STR( Unknown ) )  PORT_DIPLOCATION("SWA:3")
+	PORT_DIPSETTING(      0x0004, DEF_STR( Off ) )
 	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
-	PORT_DIPNAME( 0x0002, 0x0002, DEF_STR( Unknown ) )  PORT_DIPLOCATION("SWB:2") //Manual says "Default Settings" OFF
-	PORT_DIPSETTING(      0x0002, DEF_STR( Off ) ) 
-	PORT_DIPSETTING(      0x0000, DEF_STR( On ) ) //this setting make the game unplayable (graphic problems)
+	PORT_DIPNAME( 0x0008, 0x0008, "Pause Enable" )      PORT_DIPLOCATION("SWA:4") // $0734: P1 button 3 pauses, P1 button 1 resumes
+	PORT_DIPSETTING(      0x0008, DEF_STR( Off ) )
+	PORT_DIPSETTING(      0x0000, DEF_STR( On ) )
+	PORT_DIPUNKNOWN_DIPLOC( 0x0080, 0x0080, "SWA:8" )
+	GALS_PANIC_JOYSTICK_8WAY(1)
+
+	PORT_MODIFY("DSW2")
 	GALS_PANIC_JOYSTICK_8WAY(2)
-
-
 INPUT_PORTS_END
 
 
@@ -774,6 +761,8 @@ void expro02_state::fantasia_map(address_map &map)
 	map(0x800004, 0x800005).portr("SYSTEM");
 	map(0x800006, 0x800007).noprw(); // ? used ?
 	map(0x900000, 0x900000).w(FUNC(expro02_state::oki_bankswitch_w));
+	// Fantasia sets bit 6 alongside the sprite and VIEW2 flip bits at startup.
+	map(0x900001, 0x900001).lw8(NAME([this](u8 data) { m_bitmap_flip = BIT(data, 6); }));
 	map(0xa00000, 0xa00001).nopw();    /* ??? */
 	map(0xc80000, 0xc8ffff).ram();
 	map(0xf00000, 0xf00000).rw("oki", FUNC(okim6295_device::read), FUNC(okim6295_device::write));
@@ -998,6 +987,10 @@ void expro02_state::comad(machine_config &config)
 	config.device_remove("calc1");
 
 	m_view2->set_offset(0, 0, 256, 224);
+	// In flipped mode the game drops 16 and 24 pixels of X scroll respectively.
+	// The second layer also has a two-pixel offset in normal orientation.
+	m_view2->set_flipped_offsets(-16, -26, 0);
+	m_kaneko_spr->set_flip_size(256, 224);
 
 	// FIXME: can't be 0 seconds
 	subdevice<watchdog_timer_device>("watchdog")->set_time(attotime::from_seconds(0));
@@ -1006,6 +999,7 @@ void expro02_state::comad(machine_config &config)
 void expro02_state::comad_noview2(machine_config &config)
 {
 	comad(config);
+	m_kaneko_spr->set_flip_size(0, 0);
 
 	config.device_remove("view2");
 }
