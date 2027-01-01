@@ -326,6 +326,20 @@ u8 ns32202_device::interrupt_acknowledge(bool side_effects)
 	side_effects &= !machine().side_effects_disabled();
 	u8 vector = m_hvct | 0x0f;
 
+	// a software vector read while an interrupt is in service reports that
+	// interrupt: its acknowledge cycle has already cleared an edge-triggered
+	// request, so arbitrating again would not find it
+	if (!side_effects && m_isrv)
+	{
+		u16 mask = m_fprt ? m_fprt : 1;
+		while (!(m_isrv & mask))
+			mask = (mask << 1) | (mask >> 15);
+
+		unsigned const number = std::bit_width(mask) - 1;
+
+		return (m_csrc & mask) ? (0xf0 | number) : (m_hvct | number);
+	}
+
 	// in fixed priority mode, an in-service interrupt blocks itself and
 	// all lower priorities (except an equal-priority cascade): such a
 	// pending interrupt must not be acknowledged
