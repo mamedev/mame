@@ -1322,7 +1322,10 @@ void upd765_family_device::live_run(attotime limit)
 		case WRITE_TRACK_SECTOR:
 			if(!cur_live.byte_counter) {
 				command[3]--;
-				fifo_expect(4, true);
+				if(command[3])
+					fifo_expect(4, true);
+				else if(fifo_pos < 4) // the last sector: only what its ID still lacks
+					fifo_expect(4 - fifo_pos, true);
 			}
 			if(mfm) {
 				if(cur_live.byte_counter < 12)
