@@ -734,6 +734,9 @@ dcs_audio_device::dcs_audio_device(const machine_config &mconfig, device_type ty
 	m_timer_period(0),
 	m_timers_fired(0),
 	m_sram(nullptr),
+	m_polling_value(0),
+	m_polling32_value(0),
+	m_dmovlay_val(0),
 	m_dram_in_mb(0)
 {
 	m_dmadac[0] = m_dmadac[1] = m_dmadac[2] = m_dmadac[3] = m_dmadac[4] = m_dmadac[5] = nullptr;

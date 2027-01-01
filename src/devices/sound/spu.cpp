@@ -1037,9 +1037,13 @@ void spu_device::device_reset()
 	cdda_cnt=0;
 	cdda_playing=false;
 	m_decoded_data_ptr.fill(0);
+	m_decoded_data_remaining.fill(0);
+	m_fifo.fill(0);
 	m_fifo_ptr=0;
+	m_voice_active=0;
+	taddr=0;
 
-	std::fill_n(&reg[0], sizeof(reg)/sizeof(unsigned short), 0);
+	std::fill(std::begin(reg), std::end(reg), 0);
 	std::fill_n(spureg._unknown4, sizeof(spureg._unknown4)/sizeof(unsigned short), 0xff);
 	std::fill_n(voice, 24, voiceinfo());
 

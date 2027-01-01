@@ -2627,6 +2627,7 @@ void m68000_musashi_device::clear_all()
 	m_fpiar = 0;
 	m_fpsr = 0;
 	m_fpcr = 0;
+	std::fill(std::begin(m_fpr), std::end(m_fpr), extFloat80_t());
 	m_t1_flag = 0;
 	m_t0_flag = 0;
 	m_s_flag = 0;
@@ -2716,6 +2717,7 @@ void m68000_musashi_device::clear_all()
 	m_mmu_tt0 = m_mmu_tt1 = 0;
 	m_mmu_itt0 = m_mmu_itt1 = m_mmu_dtt0 = m_mmu_dtt1 = 0;
 	m_mmu_acr0 = m_mmu_acr1 = m_mmu_acr2 = m_mmu_acr3 = 0;
+	m_mmu_last_page_entry = m_mmu_last_page_entry_addr = 0;
 	m_mmu_tmp_sr = 0;
 	m_mmu_tmp_fc = 0;
 	m_mmu_tmp_rw = 0;
@@ -2724,6 +2726,8 @@ void m68000_musashi_device::clear_all()
 	m_restart_instruction = false;
 	m_rerun_pc = 0;
 	m_rerun_count = 0;
+	for (auto &rerun : m_rerun)
+		rerun = { };
 	m_mmu_tmp_buserror_fc = 0;
 	m_mmu_tmp_buserror_rw = 0;
 

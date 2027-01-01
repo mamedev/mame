@@ -132,6 +132,7 @@ z180_device::z180_device(const machine_config &mconfig, device_type type, const 
 	m_dma_mar1.d = 0;
 	m_dma_iar1.d = 0;
 	m_dma_bcr[0].w = m_dma_bcr[1].w = 0;
+	m_ioltemp = 0;
 }
 
 std::unique_ptr<util::disasm_interface> z180_device::create_disassembler()

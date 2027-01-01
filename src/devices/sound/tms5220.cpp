@@ -1774,12 +1774,14 @@ void tms5220_device::device_reset()
 	m_data_latched = false;
 
 	m_RDB_flag = false;
+	m_read_byte_register = 0;
+	m_read_latch = 0;
 
 	/* initialize the energy/pitch/k states */
 #ifdef TMS5220_PERFECT_INTERPOLATION_HACK
 	m_old_frame_energy_idx = m_old_frame_pitch_idx = 0;
 	std::fill(std::begin(m_old_frame_k_idx), std::end(m_old_frame_k_idx), 0);
-	m_old_zpar = false;
+	m_old_zpar = m_old_uv_zpar = false;
 #endif
 	m_new_frame_energy_idx = m_current_energy =  m_previous_energy = 0;
 	m_new_frame_pitch_idx = m_current_pitch = 0;
@@ -1789,6 +1791,8 @@ void tms5220_device::device_reset()
 
 	/* initialize the sample generators */
 	m_inhibit = true;
+	m_pitch_zero = false;
+	m_excitation_data = 0;
 	m_subcycle = m_c_variant_rate = m_pitch_count = m_PC = 0;
 	m_subc_reload = FORCE_SUBC_RELOAD;
 	m_OLDE = m_OLDP = true;

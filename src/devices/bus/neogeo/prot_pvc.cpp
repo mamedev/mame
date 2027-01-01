@@ -19,6 +19,8 @@ pvc_prot_device::pvc_prot_device(const machine_config &mconfig, const char *tag,
 
 void pvc_prot_device::device_start()
 {
+	std::fill(std::begin(m_cart_ram), std::end(m_cart_ram), 0);
+
 	save_item(NAME(m_cart_ram));
 }
 

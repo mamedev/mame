@@ -1857,6 +1857,19 @@ void psxcpu_device::device_start()
 	m_program->cache(m_instruction);
 	m_program->specific(m_data);
 
+	m_op = 0;
+	m_hi = 0;
+	m_lo = 0;
+	std::fill(std::begin(m_r), std::end(m_r), 0);
+	std::fill(std::begin(m_cp0r), std::end(m_cp0r), 0);
+	std::fill(std::begin(m_icacheTag), std::end(m_icacheTag), 0);
+	std::fill(std::begin(m_icache), std::end(m_icache), 0);
+	std::fill(std::begin(m_dcache), std::end(m_dcache), 0);
+	m_multiplier_operand1 = 0;
+	m_multiplier_operand2 = 0;
+	m_exp_base = 0;
+	m_exp_config = 0;
+
 	save_item( NAME( m_op ) );
 	save_item( NAME( m_pc ) );
 	save_item( NAME( m_delayv ) );
