@@ -131,7 +131,6 @@ public:
 
 protected:
 	// device_t implementation
-	virtual void device_reset() override ATTR_COLD;
 	virtual void device_post_load() override ATTR_COLD;
 
 	// device_nvram_interface implementation
@@ -149,6 +148,7 @@ protected:
 private:
 	void decode_calendar(offs_t offset);
 	void registers_updated();
+	void update_clock_timer();
 };
 
 

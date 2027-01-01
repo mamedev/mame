@@ -1,0 +1,370 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+
+The front is drawn from photos of an Icatel TP-5000 C, a similar card phone. No photos of the TPCI
+are known, so it may differ.
+-->
+<mamelayout version="2">
+	<element name="case">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" width="1820" height="2060" viewBox="-190 -30 910 1030">
+			<defs>
+				<linearGradient id="case" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="960">
+					<stop offset="0" stop-color="#8a8270"/>
+					<stop offset="0.05" stop-color="#787161"/>
+					<stop offset="1" stop-color="#6b6555"/>
+				</linearGradient>
+				<linearGradient id="bay" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="330" y2="0">
+					<stop offset="0" stop-color="#575244"/>
+					<stop offset="0.12" stop-color="#6a6454"/>
+					<stop offset="0.8" stop-color="#6f6959"/>
+					<stop offset="1" stop-color="#4e4a3e"/>
+				</linearGradient>
+				<linearGradient id="mod" gradientUnits="userSpaceOnUse" x1="330" y1="0" x2="700" y2="0">
+					<stop offset="0" stop-color="#8d8674"/>
+					<stop offset="0.06" stop-color="#7b7463"/>
+					<stop offset="0.94" stop-color="#746d5d"/>
+					<stop offset="1" stop-color="#5a5548"/>
+				</linearGradient>
+				<linearGradient id="lcdb" gradientUnits="userSpaceOnUse" x1="0" y1="55" x2="0" y2="235">
+					<stop offset="0" stop-color="#3a3b40"/>
+					<stop offset="0.2" stop-color="#2b2c31"/>
+					<stop offset="0.35" stop-color="#3b3c42"/>
+					<stop offset="0.8" stop-color="#34353a"/>
+					<stop offset="1" stop-color="#232428"/>
+				</linearGradient>
+				<linearGradient id="slotb" gradientUnits="userSpaceOnUse" x1="0" y1="500" x2="0" y2="700">
+					<stop offset="0" stop-color="#222327"/>
+					<stop offset="0.1" stop-color="#3a3b41"/>
+					<stop offset="0.35" stop-color="#44454b"/>
+					<stop offset="0.75" stop-color="#2c2d32"/>
+					<stop offset="0.85" stop-color="#222327"/>
+					<stop offset="1" stop-color="#303136"/>
+				</linearGradient>
+				<linearGradient id="rec" gradientUnits="userSpaceOnUse" x1="0" y1="541.5" x2="0" y2="659.5">
+					<stop offset="0" stop-color="#141518"/>
+					<stop offset="0.5" stop-color="#1c1d20"/>
+					<stop offset="0.52" stop-color="#3a3b3f"/>
+					<stop offset="1" stop-color="#2a2b2f"/>
+				</linearGradient>
+				<linearGradient id="fork" gradientUnits="userSpaceOnUse" x1="80" y1="0" x2="270" y2="0">
+					<stop offset="0" stop-color="#e2e4e5"/>
+					<stop offset="0.5" stop-color="#a5a8aa"/>
+					<stop offset="1" stop-color="#d6d8d9"/>
+				</linearGradient>
+			</defs>
+			<rect x="-34" y="855" width="40" height="78" rx="6" fill="#7f8183"/>
+			<path d="M0,28 Q0,10 18,10 L365,10 L365,957 L14,957 Q0,957 0,940 Z" fill="url(#case)"/>
+			<path d="M22,30 L322,30 L322,625 Q300,665 240,675 L22,675 Z" fill="url(#bay)"/>
+			<path d="M14,675 L330,675 L330,687 L14,687 Z" fill="#8f8875"/>
+			<path d="M96,70 L110,62 L132,168 L222,168 L246,62 L260,72 L236,206 L114,206 Z" fill="url(#fork)" stroke="#6a6d70" stroke-width="1.5"/>
+			<rect x="28" y="745" width="13" height="200" rx="5" fill="#605b4c"/>
+			<rect x="52" y="745" width="13" height="200" rx="5" fill="#605b4c"/>
+			<rect x="76" y="745" width="13" height="200" rx="5" fill="#605b4c"/>
+			<rect x="254" y="745" width="13" height="200" rx="5" fill="#605b4c"/>
+			<rect x="278" y="745" width="13" height="200" rx="5" fill="#605b4c"/>
+			<rect x="302" y="745" width="13" height="200" rx="5" fill="#605b4c"/>
+			<circle cx="216" cy="235" r="2.6" fill="#2e2b24"/>
+			<circle cx="232" cy="248" r="2.6" fill="#2e2b24"/>
+			<circle cx="212" cy="262" r="2.6" fill="#2e2b24"/>
+			<circle cx="236" cy="275" r="2.6" fill="#2e2b24"/>
+			<circle cx="218" cy="290" r="2.6" fill="#2e2b24"/>
+			<circle cx="230" cy="304" r="2.6" fill="#2e2b24"/>
+			<circle cx="210" cy="316" r="2.6" fill="#2e2b24"/>
+			<rect x="196" y="403" width="66" height="69" rx="6" fill="#24252a"/>
+			<rect x="212" y="420" width="34" height="30" rx="3" fill="#15161a"/>
+			<path d="M340,24 Q340,0 366,0 L674,0 Q698,0 698,24 L698,70 Q712,120 698,235 L698,445
+				Q716,560 700,725 L700,940 Q700,957 684,957 L345,957 L345,725 Q326,590 340,445 L340,235
+				Q326,130 340,70 Z" fill="url(#mod)"/>
+			<rect x="460" y="12.5" width="118" height="30" rx="6" fill="#20254f" stroke="#12152e" stroke-width="1.5"/>
+			<path d="M357,62 Q357,55 365,55 L673,55 Q681,55 681,62 L681,235 L357,235 Z" fill="url(#lcdb)"/>
+			<rect x="357" y="233" width="324" height="269" fill="#37383d"/>
+			<path d="M357,500 L681,500 L681,692 Q681,700 673,700 L365,700 Q357,700 357,692 Z" fill="url(#slotb)"/>
+			<path d="M357,234 L681,234 M357,501 L681,501" stroke="#1d1e21" stroke-width="2"/>
+			<rect x="421" y="114.5" width="196" height="60" rx="3" fill="#18191c"/>
+			<rect x="424" y="117.5" width="190" height="54" rx="2" fill="#a9a89f"/>
+			<rect x="479" y="541.5" width="80" height="118" rx="4" fill="url(#rec)" stroke="#101114" stroke-width="2"/>
+			<rect x="430.5" y="588" width="177" height="26" rx="13" fill="#131417"/>
+			<rect x="434.5" y="599" width="169" height="4" rx="2" fill="#000"/>
+			<rect x="407" y="275.75" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="466.3" y="275.75" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="525.6" y="275.75" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="584.9" y="275.75" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="407" y="325.25" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="466.3" y="325.25" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="525.6" y="325.25" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="584.9" y="325.25" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="407" y="374.75" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="466.3" y="374.75" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="525.6" y="374.75" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="584.9" y="374.75" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="407" y="424.25" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="466.3" y="424.25" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="525.6" y="424.25" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="584.9" y="424.25" width="46" height="35" rx="6" fill="#1b1c1f"/>
+			<rect x="364" y="725.5" width="310" height="206" rx="6" fill="#f1f1f2" stroke="#9a9ca0" stroke-width="1.5"/>
+			<circle cx="378" cy="739.5" r="6" fill="#b9bcbf" stroke="#6e7174" stroke-width="1"/>
+			<path d="M374,736.5 L382,742.5" stroke="#55585b" stroke-width="1.6"/>
+			<circle cx="660" cy="739.5" r="6" fill="#b9bcbf" stroke="#6e7174" stroke-width="1"/>
+			<path d="M656,736.5 L664,742.5" stroke="#55585b" stroke-width="1.6"/>
+			<circle cx="378" cy="917.5" r="6" fill="#b9bcbf" stroke="#6e7174" stroke-width="1"/>
+			<path d="M374,914.5 L382,920.5" stroke="#55585b" stroke-width="1.6"/>
+			<circle cx="660" cy="917.5" r="6" fill="#b9bcbf" stroke="#6e7174" stroke-width="1"/>
+			<path d="M656,914.5 L664,920.5" stroke="#55585b" stroke-width="1.6"/>
+			<path d="M374,797.5 L664,797.5 M374,859.5 L664,859.5" stroke="#555" stroke-width="1.2"/>
+			<rect x="382" y="809.5" width="44" height="40" rx="3" fill="none" stroke="#333" stroke-width="1.4"/>
+			<rect x="439" y="809.5" width="44" height="40" rx="3" fill="none" stroke="#333" stroke-width="1.4"/>
+			<rect x="496" y="809.5" width="44" height="40" rx="3" fill="none" stroke="#333" stroke-width="1.4"/>
+			<rect x="553" y="809.5" width="44" height="40" rx="3" fill="none" stroke="#333" stroke-width="1.4"/>
+			<rect x="610" y="809.5" width="44" height="40" rx="3" fill="none" stroke="#333" stroke-width="1.4"/>
+			<path d="M390,839.5 Q390,819.5 404,819.5 Q418,819.5 418,839.5 M404,835.5 L404,821.5
+				M399,826.5 L404,820.5 L409,826.5" fill="none" stroke="#222" stroke-width="2"/>
+			<path d="M448,829.5 L474,829.5 M461,815.5 L461,826.5 M457,822.5 L461,827.5 L465,822.5" fill="none" stroke="#222" stroke-width="2"/>
+			<rect x="454" y="833.5" width="14" height="9" fill="#222"/>
+			<rect x="507" y="814.5" width="6" height="5" fill="#222"/>
+			<rect x="507" y="822.5" width="6" height="5" fill="#222"/>
+			<rect x="507" y="830.5" width="6" height="5" fill="#222"/>
+			<rect x="507" y="838.5" width="6" height="5" fill="#222"/>
+			<rect x="516" y="814.5" width="6" height="5" fill="#222"/>
+			<rect x="516" y="822.5" width="6" height="5" fill="#222"/>
+			<rect x="516" y="830.5" width="6" height="5" fill="#222"/>
+			<rect x="516" y="838.5" width="6" height="5" fill="#222"/>
+			<rect x="525" y="814.5" width="6" height="5" fill="#222"/>
+			<rect x="525" y="822.5" width="6" height="5" fill="#222"/>
+			<rect x="525" y="830.5" width="6" height="5" fill="#222"/>
+			<rect x="525" y="838.5" width="6" height="5" fill="#222"/>
+			<path d="M563,839.5 Q559,825.5 570,817.5 Q582,813.5 588,823.5" fill="none" stroke="#222" stroke-width="4"/>
+			<circle cx="576" cy="833.5" r="6" fill="none" stroke="#222" stroke-width="1.6"/>
+			<path d="M618,839.5 Q618,821.5 632,821.5 Q646,821.5 646,839.5 M632,809.5 L632,823.5" fill="none" stroke="#222" stroke-width="2"/>
+		</svg>]]></data></image>
+	</element>
+	<element name="handset" defstate="0">
+		<image state="0"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" width="1030" height="2060" viewBox="-190 -30 515 1030">
+			<defs>
+				<linearGradient id="h" gradientUnits="userSpaceOnUse" x1="95" y1="0" x2="235" y2="0">
+					<stop offset="0" stop-color="#0e0e14"/>
+					<stop offset="0.3" stop-color="#3b3b46"/>
+					<stop offset="0.42" stop-color="#a9abb8"/>
+					<stop offset="0.5" stop-color="#2a2a33"/>
+					<stop offset="1" stop-color="#0b0b10"/>
+				</linearGradient>
+				<linearGradient id="hb" gradientUnits="userSpaceOnUse" x1="60" y1="0" x2="262" y2="0">
+					<stop offset="0" stop-color="#08080c"/>
+					<stop offset="0.35" stop-color="#34343e"/>
+					<stop offset="0.45" stop-color="#7c7e8a"/>
+					<stop offset="0.55" stop-color="#25252d"/>
+					<stop offset="1" stop-color="#060609"/>
+				</linearGradient>
+			</defs>
+			<path d="M100,70 Q96,8 170,2 Q248,6 250,78 Q250,118 224,140 Q218,300 222,450
+				Q248,490 240,545 Q226,602 160,606 Q84,602 72,545 Q70,495 106,455 Q122,300 120,136
+				Q100,110 100,70 Z" fill="url(#hb)"/>
+			<path d="M126,60 Q150,22 190,40 Q216,60 212,140 Q206,300 212,470 Q206,545 160,566
+				Q128,540 128,460 Q140,300 132,140 Z" fill="url(#h)" opacity="0.85"/>
+			<path d="M158,602 C150,690 60,770 -10,800 C-110,845 -150,760 -160,700
+				C-168,610 -60,560 40,600 C180,650 220,800 190,910 C165,985 90,1000 40,960
+				C10,935 -5,915 -14,893" fill="none" stroke="#57595b" stroke-width="15"/>
+			<path d="M158,602 C150,690 60,770 -10,800 C-110,845 -150,760 -160,700
+				C-168,610 -60,560 40,600 C180,650 220,800 190,910 C165,985 90,1000 40,960
+				C10,935 -5,915 -14,893" fill="none" stroke="#b4b6b8" stroke-width="11"/>
+			<path d="M158,602 C150,690 60,770 -10,800 C-110,845 -150,760 -160,700
+				C-168,610 -60,560 40,600 C180,650 220,800 190,910 C165,985 90,1000 40,960
+				C10,935 -5,915 -14,893" fill="none" stroke="#6b6d70" stroke-width="11" stroke-dasharray="1.6 4.4"/>
+		</svg>]]></data></image>
+		<image state="1"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" width="1030" height="2060" viewBox="-190 -30 515 1030">
+			<defs>
+				<linearGradient id="h" gradientUnits="userSpaceOnUse" x1="-56.6" y1="257.5" x2="82.9" y2="269.7">
+					<stop offset="0" stop-color="#0e0e14"/>
+					<stop offset="0.3" stop-color="#3b3b46"/>
+					<stop offset="0.42" stop-color="#a9abb8"/>
+					<stop offset="0.5" stop-color="#2a2a33"/>
+					<stop offset="1" stop-color="#0b0b10"/>
+				</linearGradient>
+				<linearGradient id="hb" gradientUnits="userSpaceOnUse" x1="-91.5" y1="254.4" x2="109.8" y2="272">
+					<stop offset="0" stop-color="#08080c"/>
+					<stop offset="0.35" stop-color="#34343e"/>
+					<stop offset="0.45" stop-color="#7c7e8a"/>
+					<stop offset="0.55" stop-color="#25252d"/>
+					<stop offset="1" stop-color="#060609"/>
+				</linearGradient>
+			</defs>
+			<path d="M-66,850 C-80,990 -40,1000 -14,893" fill="none" stroke="#57595b" stroke-width="15"/>
+			<path d="M-66,850 C-80,990 -40,1000 -14,893" fill="none" stroke="#b4b6b8" stroke-width="11"/>
+			<path d="M-66,850 C-80,990 -40,1000 -14,893" fill="none" stroke="#6b6d70" stroke-width="11" stroke-dasharray="1.6 4.4"/>
+			<path d="M-57.7,327.6 Q-56.3,265.5 17.9,266 Q95.3,276.8 91,348.7 Q87.5,388.5 59.7,408.2
+				Q39.8,567.1 30.7,716.8 Q53.1,758.9 40.3,813 Q21.4,868.6 -44.7,866.8 Q-120,856.2 -127,798.4
+				Q-124.7,748.4 -85.3,711.7 Q-55.9,558.7 -43.6,395.1 Q-61.2,367.5 -57.7,327.6 Z" fill="url(#hb)"/>
+			<path d="M-31,319.9 Q-3.7,284.2 34.5,305.6 Q58.7,327.8 47.7,407.1 Q27.8,566 19,735.9
+				Q6.5,810.1 -41.2,827 Q-70.8,798.3 -63.8,718.6 Q-37.9,560.3 -31.9,400.2 Z" fill="url(#h)" opacity="0.85"/>
+		</svg>]]></data></image>
+	</element>
+	<element name="card" defstate="0">
+		<image state="1"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" width="388" height="640" viewBox="420 560 194 320">
+			<rect x="438" y="587" width="157" height="8" rx="2" fill="#e9b000"/><rect x="438" y="592" width="157" height="3" fill="#a67d00"/>
+		</svg>]]></data></image>
+		<image state="2"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" width="388" height="640" viewBox="420 560 194 320">
+			<rect x="438" y="608" width="157" height="250" rx="9" fill="#e9b000"/>
+			<path d="M438,656 Q520,616 595,676 L595,776 Q520,716 438,766 Z" fill="#12703c"/>
+			<rect x="438" y="608" width="157" height="250" rx="9" fill="none" stroke="#7a5d00" stroke-width="1.5"/>
+			<circle cx="516" cy="706" r="28" fill="#f4e9c0"/>
+		</svg>]]></data></image>
+	</element>
+
+	<!-- light grey, colored where it is used -->
+	<element name="key" defstate="0">
+		<image state="0"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" width="92" height="70" viewBox="0 0 46 35">
+			<defs>
+				<linearGradient id="k" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="46" y2="35">
+					<stop offset="0" stop-color="#ffffff"/>
+					<stop offset="0.5" stop-color="#dcdcdc"/>
+					<stop offset="1" stop-color="#acacac"/>
+				</linearGradient>
+			</defs>
+			<rect x="0.5" y="0.5" width="45" height="34" rx="5" fill="url(#k)" stroke="#4f4f4f" stroke-width="1"/>
+		</svg>]]></data></image>
+		<image state="1"><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" width="92" height="70" viewBox="0 0 46 35">
+			<defs>
+				<linearGradient id="k" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="46" y2="35">
+					<stop offset="0" stop-color="#c6c6c6"/>
+					<stop offset="0.5" stop-color="#a7a7a7"/>
+					<stop offset="1" stop-color="#848484"/>
+				</linearGradient>
+			</defs>
+			<rect x="0.5" y="0.5" width="45" height="34" rx="5" fill="url(#k)" stroke="#4f4f4f" stroke-width="1"/>
+		</svg>]]></data></image>
+	</element>
+	<element name="arrow">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" width="92" height="70" viewBox="0 0 46 35">
+			<path d="M23,8 L34,18 L29,18 L29,26 L17,26 L17,18 L12,18 Z" fill="none" stroke="#1c1c1e" stroke-width="2.2"/>
+		</svg>]]></data></image>
+	</element>
+	<repeat count="10">
+		<param name="digit" start="0" increment="1"/>
+		<element name="label_~digit~"><text string="~digit~"><color red="0.09" green="0.09" blue="0.1"/></text></element>
+	</repeat>
+	<element name="label_star"><text string="*"><color red="0.09" green="0.09" blue="0.1"/></text></element>
+	<element name="label_hash"><text string="#"><color red="0.09" green="0.09" blue="0.1"/></text></element>
+	<element name="letters_1">
+		<text string="-"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="0.0" width="11" height="10"/></text>
+		<text string="Q"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="10.3" width="11" height="10"/></text>
+		<text string="Z"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="20.6" width="11" height="10"/></text>
+	</element>
+	<element name="letters_2">
+		<text string="A"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="0.0" width="11" height="10"/></text>
+		<text string="B"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="10.3" width="11" height="10"/></text>
+		<text string="C"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="20.6" width="11" height="10"/></text>
+	</element>
+	<element name="letters_3">
+		<text string="D"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="0.0" width="11" height="10"/></text>
+		<text string="E"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="10.3" width="11" height="10"/></text>
+		<text string="F"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="20.6" width="11" height="10"/></text>
+	</element>
+	<element name="letters_4">
+		<text string="G"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="0.0" width="11" height="10"/></text>
+		<text string="H"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="10.3" width="11" height="10"/></text>
+		<text string="I"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="20.6" width="11" height="10"/></text>
+	</element>
+	<element name="letters_5">
+		<text string="J"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="0.0" width="11" height="10"/></text>
+		<text string="K"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="10.3" width="11" height="10"/></text>
+		<text string="L"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="20.6" width="11" height="10"/></text>
+	</element>
+	<element name="letters_6">
+		<text string="M"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="0.0" width="11" height="10"/></text>
+		<text string="N"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="10.3" width="11" height="10"/></text>
+		<text string="O"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="20.6" width="11" height="10"/></text>
+	</element>
+	<element name="letters_7">
+		<text string="P"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="0.0" width="11" height="10"/></text>
+		<text string="R"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="10.3" width="11" height="10"/></text>
+		<text string="S"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="20.6" width="11" height="10"/></text>
+	</element>
+	<element name="letters_8">
+		<text string="T"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="0.0" width="11" height="10"/></text>
+		<text string="U"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="10.3" width="11" height="10"/></text>
+		<text string="V"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="20.6" width="11" height="10"/></text>
+	</element>
+	<element name="letters_9">
+		<text string="W"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="0.0" width="11" height="10"/></text>
+		<text string="X"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="10.3" width="11" height="10"/></text>
+		<text string="Y"><color red="0.09" green="0.09" blue="0.1"/><bounds x="0" y="20.6" width="11" height="10"/></text>
+	</element>
+	<element name="click"><rect><color red="0" green="0" blue="0" alpha="0"/></rect></element>
+	<element name="back"><rect><color red="0.62" green="0.63" blue="0.65"/></rect></element>
+	<element name="glass">
+		<image><data><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" width="448" height="124" viewBox="0 0 224 62">
+			<path d="M0,0 L90,0 L40,62 L0,62 Z" fill="#fff" opacity="0.06"/>
+		</svg>]]></data></image>
+	</element>
+
+	<group name="front">
+		<element ref="case"><bounds x="-190" y="-30" width="910" height="1030"/></element>
+		<screen index="0"><bounds x="426.5" y="120.5" width="185" height="48"/></screen>
+		<element ref="glass"><bounds x="424" y="117.5" width="190" height="54"/></element>
+		<repeat count="3">
+			<param name="mask" start="0x01" lshift="1"/>
+			<param name="y" start="277.75" increment="49.5"/>
+			<param name="ty" start="279.75" increment="49.5"/>
+			<param name="d0" start="1" increment="3"/>
+			<param name="d1" start="2" increment="3"/>
+			<param name="d2" start="3" increment="3"/>
+			<repeat count="3">
+				<param name="col" start="0" increment="1"/>
+				<param name="x" start="409" increment="59.3"/>
+				<element ref="key" inputtag="COL~col~" inputmask="~mask~">
+					<bounds x="~x~" y="~y~" width="42" height="31"/>
+					<color red="0.914" green="0.871" blue="0.824"/>
+				</element>
+			</repeat>
+			<element ref="label_~d0~"><bounds x="411" y="~ty~" width="24" height="27"/></element>
+			<element ref="letters_~d0~"><bounds x="437" y="~ty~" width="10" height="27"/></element>
+			<element ref="label_~d1~"><bounds x="470.3" y="~ty~" width="24" height="27"/></element>
+			<element ref="letters_~d1~"><bounds x="496.3" y="~ty~" width="10" height="27"/></element>
+			<element ref="label_~d2~"><bounds x="529.6" y="~ty~" width="24" height="27"/></element>
+			<element ref="letters_~d2~"><bounds x="555.6" y="~ty~" width="10" height="27"/></element>
+		</repeat>
+		<repeat count="3">
+			<param name="col" start="0" increment="1"/>
+			<param name="x" start="409" increment="59.3"/>
+			<element ref="key" inputtag="COL~col~" inputmask="0x08">
+				<bounds x="~x~" y="426.25" width="42" height="31"/>
+				<color red="0.914" green="0.871" blue="0.824"/>
+			</element>
+		</repeat>
+		<element ref="label_star"><bounds x="415" y="430.25" width="30" height="25"/></element>
+		<element ref="label_0"><bounds x="474.3" y="428.25" width="30" height="27"/></element>
+		<element ref="label_hash"><bounds x="533.6" y="428.25" width="30" height="27"/></element>
+		<element ref="key" inputtag="COL3" inputmask="0x01">
+			<bounds x="586.9" y="277.75" width="42" height="31"/>
+			<color red="0.914" green="0.871" blue="0.824"/>
+		</element>
+		<element ref="arrow"><bounds x="586.9" y="277.75" width="42" height="31"/></element>
+		<element ref="key" inputtag="COL3" inputmask="0x02">
+			<bounds x="586.9" y="327.25" width="42" height="31"/>
+			<color red="0.914" green="0.871" blue="0.824"/>
+		</element>
+		<element ref="arrow"><bounds x="586.9" y="327.25" width="42" height="31"/><orientation rotate="180"/></element>
+		<element ref="key">
+			<bounds x="586.9" y="376.75" width="42" height="31"/>
+			<color red="0.914" green="0.871" blue="0.824"/>
+		</element>
+		<element ref="key">
+			<bounds x="586.9" y="426.25" width="42" height="31"/>
+			<color red="0.914" green="0.871" blue="0.824"/>
+		</element>
+		<element ref="card" name="reader:card"><bounds x="422.5" y="570" width="194" height="320"/></element>
+		<element ref="click" inputtag="reader:CARD" inputmask="0x01"><bounds x="422.5" y="510" width="194" height="200"/></element>
+		<element ref="handset" inputtag="CI15" inputmask="0x01"><bounds x="-190" y="-30" width="515" height="1030"/></element>
+	</group>
+
+	<view name="Telephone">
+		<bounds x="-190" y="-30" width="910" height="1030"/>
+		<element ref="back"><bounds x="-190" y="-30" width="910" height="1030"/></element>
+		<group ref="front"/>
+	</view>
+	<view name="Display and Keypad">
+		<bounds x="325" y="-12" width="395" height="760"/>
+		<element ref="back"><bounds x="-190" y="-30" width="910" height="1030"/></element>
+		<group ref="front"/>
+	</view>
+</mamelayout>
