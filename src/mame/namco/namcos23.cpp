@@ -1538,7 +1538,8 @@ public:
 
 private:
 	bool stencil_lookup(u32 x, u32 y);
-	u32 texture_lookup(const pen_t *pens, int penshift, int penmask, u32 x, u32 y, u8 &pen);
+	template <bool DirectPalette>
+	u32 texture_lookup(const pen_t *pens, int penshift, int penmask, u32 x, u32 y, u8 &pen, u32 &cached_tileid, u32 &cached_tile, u32 &cached_attr);
 
 	namcos23_state& m_state;
 	std::unique_ptr<u32[]> m_tmrom_decoded;
@@ -3484,19 +3485,27 @@ bool namcos23_renderer::stencil_lookup(u32 x, u32 y)
 	return !BIT(m_texram[offs], bit);
 }
 
-u32 namcos23_renderer::texture_lookup(const pen_t *pens, int penshift, int penmask, u32 u, u32 v, u8 &pen)
+template <bool DirectPalette>
+u32 namcos23_renderer::texture_lookup(const pen_t *pens, int penshift, int penmask, u32 u, u32 v, u8 &pen, u32 &cached_tileid, u32 &cached_tile, u32 &cached_attr)
 {
 	const u32 tileid = ((u >> 4) & 0xff) | ((v << 4) & m_tileid_mask);
-	const u32 tile = m_tmrom_decoded[tileid];
-	const u32 attr = m_texattr_decoded[tileid];
-	if (BIT(attr, 0))
+	if (tileid != cached_tileid)
+	{
+		cached_tileid = tileid;
+		cached_tile = m_tmrom_decoded[tileid];
+		cached_attr = m_texattr_decoded[tileid];
+	}
+	if (BIT(cached_attr, 0))
 		v = ~v;
-	if (BIT(attr, 1))
+	if (BIT(cached_attr, 1))
 		u = ~u;
-	if (BIT(attr, 2))
+	if (BIT(cached_attr, 2))
 		std::swap(u, v);
-	pen = m_texrom[tile | ((v << 4) & 0xf0) | (u & 0x0f)];
-	return pens[(pen >> penshift) & penmask];
+	pen = m_texrom[cached_tile | ((v << 4) & 0xf0) | (u & 0x0f)];
+	if constexpr (DirectPalette)
+		return pens[pen];
+	else
+		return pens[(pen >> penshift) & penmask];
 }
 
 void namcos23_renderer::render_sprite_scanline(s32 scanline, const extent_t& extent, const namcos23_render_data& object, int threadid)
@@ -3613,76 +3622,129 @@ void namcos23_renderer::render_scanline(s32 scanline, const extent_t& extent, co
 		penshift = 4 * (~rd.cmode & 1);
 	}
 
-	for (int x = extent.startx; x < extent.stopx; x++)
+	// Consecutive pixels often sample the same 16x16 texture tile.
+	u32 cached_tileid = ~u32(0);
+	u32 cached_tile = 0;
+	u32 cached_attr = 0;
+
+	s32 start_x = extent.startx;
+	s32 stop_x = std::min<s32>(extent.stopx, clip_right - clip_left);
+	const auto reciprocal = [](float depth)
 	{
-		float ooz = 1.0f / z;
-		u32 tx = u32(u * ooz);
-		u32 ty = u32(v * ooz);
-		u8 pen = 0;
-		const u32 view_x = x + clip_left;
-		if ((!Stencil || !stencil_lookup(tx, ty)) && view_x >= clip_left && view_x < clip_right)
+#if defined(__SSE2__)
+		const float estimate = recip_approx(depth);
+		return estimate * (2.0f - depth * estimate);
+#else
+		return 1.0f / depth;
+#endif
+	};
+	const auto shade_for_pixel = [intensity_base = rd.intensity_base](float intensity, float ooz)
+	{
+		return std::clamp<s32>(intensity_base + intensity * ooz, 0, 255);
+	};
+	const auto render_pixels = [&]<bool DirectPalette>(auto const &reciprocal_for_pixel, auto const &shade_for_pixel)
+	{
+		for (int x = start_x; x < stop_x; x++)
 		{
-			ty += rd.tbase;
-			u32 tex_rgb = texture_lookup(pens, penshift, penmask, tx, ty, pen);
-			s32 r = s32((tex_rgb >> 16) & 0xff);
-			s32 g = s32((tex_rgb >> 8) & 0xff);
-			s32 b = s32(tex_rgb & 0xff);
-
-			if (Shade)
+			const float ooz = reciprocal_for_pixel(z);
+			u32 tx = u32(u * ooz);
+			u32 ty = u32(v * ooz);
+			u8 pen = 0;
+			const u32 view_x = x + clip_left;
+			if (!Stencil || !stencil_lookup(tx, ty))
 			{
-				// Six fractional bits: 0x40 is unity, and larger intensities brighten the texel.
-				const s32 shade = std::clamp<s32>(rd.intensity_base + i * ooz, 0, 255);
-				r = std::min((r * shade) >> 6, 255);
-				g = std::min((g * shade) >> 6, 255);
-				b = std::min((b * shade) >> 6, 255);
+				ty += rd.tbase;
+				u32 tex_rgb = texture_lookup<DirectPalette>(pens, penshift, penmask, tx, ty, pen, cached_tileid, cached_tile, cached_attr);
+				s32 r = s32((tex_rgb >> 16) & 0xff);
+				s32 g = s32((tex_rgb >> 8) & 0xff);
+				s32 b = s32(tex_rgb & 0xff);
+
+				if (Shade)
+				{
+					// Six fractional bits: 0x40 is unity, and larger intensities brighten the texel.
+					const s32 shade = shade_for_pixel(i, ooz);
+					if (shade != 0x40)
+					{
+						r = std::min((r * shade) >> 6, 255);
+						g = std::min((g * shade) >> 6, 255);
+						b = std::min((b * shade) >> 6, 255);
+					}
+				}
+
+				if (PolyFade)
+				{
+					r = (r * polycolor_r) >> 8;
+					g = (g * polycolor_g) >> 8;
+					b = (b * polycolor_b) >> 8;
+				}
+
+				if (ColorFade)
+				{
+					r = ((r * fadefactor) + (fadecolor_r * fadefactor_inv)) >> 8;
+					g = ((g * fadefactor) + (fadecolor_g * fadefactor_inv)) >> 8;
+					b = ((b * fadefactor) + (fadecolor_b * fadefactor_inv)) >> 8;
+				}
+
+				u32 drgb;
+				s32 dr, dg, db;
+				if (Blend || (PolyAlpha && (alpha_enabled || pen == alpha_pen)))
+				{
+					drgb = dest[view_x];
+					dr = s32((drgb >> 16) & 0xff);
+					dg = s32((drgb >> 8) & 0xff);
+					db = s32(drgb & 0xff);
+				}
+
+				if (PolyAlpha && (alpha_enabled || pen == alpha_pen))
+				{
+					r = ((r * alphafactor) + (dr * alphafactor_inv)) >> 8;
+					g = ((g * alphafactor) + (dg * alphafactor_inv)) >> 8;
+					b = ((b * alphafactor) + (db * alphafactor_inv)) >> 8;
+				}
+				else if (Blend)
+				{
+					r = ((r * 0x80) + (dr * 0x80)) >> 8;
+					g = ((g * 0x80) + (dg * 0x80)) >> 8;
+					b = ((b * 0x80) + (db * 0x80)) >> 8;
+				}
+
+				dest[view_x] = 0xff000000 | (r << 16) | (g << 8) | b;
+				primap[view_x] = (primap[view_x] & ~1) | prioverchar;
 			}
 
-			if (PolyFade)
-			{
-				r = (r * polycolor_r) >> 8;
-				g = (g * polycolor_g) >> 8;
-				b = (b * polycolor_b) >> 8;
-			}
-
-			if (ColorFade)
-			{
-				r = ((r * fadefactor) + (fadecolor_r * fadefactor_inv)) >> 8;
-				g = ((g * fadefactor) + (fadecolor_g * fadefactor_inv)) >> 8;
-				b = ((b * fadefactor) + (fadecolor_b * fadefactor_inv)) >> 8;
-			}
-
-			u32 drgb;
-			s32 dr, dg, db;
-			if (Blend || (PolyAlpha && (alpha_enabled || pen == alpha_pen)))
-			{
-				drgb = dest[view_x];
-				dr = s32((drgb >> 16) & 0xff);
-				dg = s32((drgb >> 8) & 0xff);
-				db = s32(drgb & 0xff);
-			}
-
-			if (PolyAlpha && (alpha_enabled || pen == alpha_pen))
-			{
-				r = ((r * alphafactor) + (dr * alphafactor_inv)) >> 8;
-				g = ((g * alphafactor) + (dg * alphafactor_inv)) >> 8;
-				b = ((b * alphafactor) + (db * alphafactor_inv)) >> 8;
-			}
-			else if (Blend)
-			{
-				r = ((r * 0x80) + (dr * 0x80)) >> 8;
-				g = ((g * 0x80) + (dg * 0x80)) >> 8;
-				b = ((b * 0x80) + (db * 0x80)) >> 8;
-			}
-
-			dest[view_x] = 0xff000000 | (r << 16) | (g << 8) | b;
-			primap[view_x] = (primap[view_x] & ~1) | prioverchar;
+			z += dz;
+			u += du;
+			v += dv;
+			i += di;
 		}
+	};
+	const auto render_with_palette = [&](auto const &reciprocal_for_pixel, auto const &shade_for_pixel)
+	{
+		if (!penshift && (penmask == 0xff))
+			render_pixels.template operator()<true>(reciprocal_for_pixel, shade_for_pixel);
+		else
+			render_pixels.template operator()<false>(reciprocal_for_pixel, shade_for_pixel);
+	};
 
-		z += dz;
-		u += du;
-		v += dv;
-		i += di;
+	if (dz == 0.0f)
+	{
+		const float ooz = reciprocal(z);
+		const auto fixed_reciprocal = [ooz](float) { return ooz; };
+		if constexpr (Shade)
+		{
+			if (di == 0.0f)
+			{
+				const s32 shade = shade_for_pixel(i, ooz);
+				render_with_palette(fixed_reciprocal, [shade](float, float) { return shade; });
+			}
+			else
+				render_with_palette(fixed_reciprocal, shade_for_pixel);
+		}
+		else
+			render_with_palette(fixed_reciprocal, shade_for_pixel);
 	}
+	else
+		render_with_palette(reciprocal, shade_for_pixel);
 }
 
 void namcos23_state::render_apply_transform(s32 xi, s32 yi, s32 zi, const namcos23_render_entry *re, float &x, float &y, float &z)
