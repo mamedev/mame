@@ -84,7 +84,10 @@ uint8_t pc_noppi_mb_device::pc_dma_read_byte(offs_t offset)
 
 	address_space &spaceio = m_maincpu->space(AS_PROGRAM);
 	offs_t page_offset = (offs_t(m_dma_offset[m_dma_channel]) << 16) & 0x0f0000;
-	return spaceio.read_byte(page_offset + offset);
+	m_dma_memory_cycle = true;
+	const uint8_t data = spaceio.read_byte(page_offset + offset);
+	m_dma_memory_cycle = false;
+	return data;
 }
 
 void pc_noppi_mb_device::pc_dma_write_byte(offs_t offset, uint8_t data)
@@ -94,7 +97,9 @@ void pc_noppi_mb_device::pc_dma_write_byte(offs_t offset, uint8_t data)
 
 	address_space &spaceio = m_maincpu->space(AS_PROGRAM);
 	offs_t page_offset = (offs_t(m_dma_offset[m_dma_channel]) << 16) & 0x0f0000;
+	m_dma_memory_cycle = true;
 	spaceio.write_byte(page_offset + offset, data);
+	m_dma_memory_cycle = false;
 }
 
 
@@ -625,6 +630,7 @@ void pc_noppi_mb_device::device_start()
 	save_item(NAME(m_dma_channel));
 	save_item(NAME(m_dma_offset));
 	save_item(NAME(m_cur_eop));
+	save_item(NAME(m_dma_memory_cycle));
 }
 
 
@@ -653,6 +659,7 @@ void pc_noppi_mb_device::device_reset()
 	m_dma_channel = -1;
 	std::fill(std::begin(m_dma_offset), std::end(m_dma_offset), 0);
 	m_cur_eop = false;
+	m_dma_memory_cycle = false;
 
 	m_speaker->level_w(0);
 }
