@@ -44252,6 +44252,9 @@ monkyjmp
 @source:skeleton/d400.cpp
 d461
 
+@source:skeleton/daito_pachislo.cpp
+yoshimune
+
 @source:skeleton/daruma.cpp
 ds348
 
