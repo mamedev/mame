@@ -3431,6 +3431,8 @@ if BUSES["ISA"] then
 		MAME_DIR .. "src/devices/bus/isa/vga_ati.h",
 		MAME_DIR .. "src/devices/bus/isa/wd1002a_wx1.cpp",
 		MAME_DIR .. "src/devices/bus/isa/wd1002a_wx1.h",
+		MAME_DIR .. "src/devices/bus/isa/wd1002s_wx2.cpp",
+		MAME_DIR .. "src/devices/bus/isa/wd1002s_wx2.h",
 		MAME_DIR .. "src/devices/bus/isa/wd1007a.cpp",
 		MAME_DIR .. "src/devices/bus/isa/wd1007a.h",
 		MAME_DIR .. "src/devices/bus/isa/wdxt_gen.cpp",

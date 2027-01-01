@@ -111,6 +111,8 @@ void wd1010_device::device_start()
 
 void wd1010_device::device_reset()
 {
+	// same as a pulse on MR
+	mr_w(1);
 }
 
 //-------------------------------------------------

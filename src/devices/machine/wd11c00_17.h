@@ -83,11 +83,11 @@ private:
 
 	offs_t m_ra;
 
-	int m_irq5;
-	int m_drq3;
-	int m_busy;
-	int m_req;
-	int m_ra3;
+	uint8_t m_irq5;
+	uint8_t m_drq3;
+	uint8_t m_busy;
+	uint8_t m_req;
+	uint8_t m_ra3;
 };
 
 
