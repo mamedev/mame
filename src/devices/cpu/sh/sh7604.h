@@ -183,7 +183,7 @@ private:
 	uint16_t fmr_sbycr_r();
 	void fmr_sbycr_w(offs_t offset, uint16_t data, uint16_t mem_mask = ~0);
 	uint8_t ccr_r();
-	void ccr_w(uint8_t data);
+	void ccr_w(offs_t offset, uint16_t data, uint16_t mem_mask);
 
 	// BSC
 	uint32_t bcr1_r();

@@ -3278,6 +3278,7 @@ void coolridr_state::coolridr(machine_config &config)
 {
 	SH7604(config, m_maincpu, XTAL(28'000'000)); // 28 MHz
 	m_maincpu->set_addrmap(AS_PROGRAM, &coolridr_state::coolridr_h1_map);
+	m_maincpu->set_cache_emulation(true);
 	TIMER(config, "scantimer").configure_scanline(FUNC(coolridr_state::interrupt_main), "screen", 0, 1);
 
 	M68000(config, m_soundcpu, XTAL(32'000'000) / 2); // 16 MHz

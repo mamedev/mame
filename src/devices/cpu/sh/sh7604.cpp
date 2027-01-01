@@ -319,7 +319,8 @@ void sh7604_device::sh7604_map(address_map &map)
 
 	// standby and cache control
 	map(0xfffffe90, 0xfffffe91).rw(FUNC(sh7604_device::fmr_sbycr_r), FUNC(sh7604_device::fmr_sbycr_w));
-	map(0xfffffe92, 0xfffffe92).rw(FUNC(sh7604_device::ccr_r), FUNC(sh7604_device::ccr_w));
+	map(0xfffffe92, 0xfffffe92).r(FUNC(sh7604_device::ccr_r));
+	map(0xfffffe92, 0xfffffe93).w(FUNC(sh7604_device::ccr_w));
 
 	// INTC second section
 	map(0xfffffee0, 0xfffffee1).rw(FUNC(sh7604_device::intc_icr_r), FUNC(sh7604_device::intc_icr_w));
@@ -1571,8 +1572,14 @@ uint8_t sh7604_device::ccr_r()
 	return m_ccr & ~0x30;
 }
 
-void sh7604_device::ccr_w(uint8_t data)
+void sh7604_device::ccr_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
+	// Sega H1 uses MOV.W to select each way and enable the cache with the low byte.
+	if (!ACCESSING_BITS_8_15)
+		return;
+	if (!ACCESSING_BITS_0_7)
+		data >>= 8;
+
 	/*
 	    xx-- ---- Way 0/1
 	    ---x ---- Cache Purge (CP), write only
