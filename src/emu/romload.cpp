@@ -792,13 +792,13 @@ std::unique_ptr<emu_file> rom_load_manager::open_rom_file(
     random data for a nullptr file
 -------------------------------------------------*/
 
-int rom_load_manager::rom_fread(emu_file *file, u8 *buffer, int length, const rom_entry *parent_region)
+int rom_load_manager::rom_fread(emu_file *file, u8 *buffer, int length)
 {
 	if (file) // files just pass through
 		return file->read(buffer, length);
 
-	if (!ROMREGION_ISERASE(parent_region)) // otherwise, fill with randomness unless it was already specifically erased
-		fill_random(buffer, length);
+	// otherwise, fill with randomness
+	fill_random(buffer, length);
 
 	return length;
 }
@@ -838,9 +838,13 @@ int rom_load_manager::read_rom_data(
 	if (numbytes == 0)
 		throw emu_fatalerror("Error in RomModule definition: %s has an invalid length\n", romp->name());
 
+	// if the file is missing and the region was specifically erased, leave it alone
+	if (!file && ROMREGION_ISERASE(parent_region))
+		return numbytes;
+
 	// special case for simple loads
 	if ((datamask == 0xff) && ((groupsize == 1) || !reversed) && (skip == 0))
-		return rom_fread(file, base, numbytes, parent_region);
+		return rom_fread(file, base, numbytes);
 
 	// use a temporary buffer for complex loads
 	u32 const tempbufsize(std::min(TEMPBUFFER_MAX_SIZE, numbytes));
@@ -856,7 +860,7 @@ int rom_load_manager::read_rom_data(
 
 		// read as much as we can
 		LOG("  Reading %X bytes into buffer\n", bytesleft);
-		if (rom_fread(file, bufptr, bytesleft, parent_region) != bytesleft)
+		if (rom_fread(file, bufptr, bytesleft) != bytesleft)
 			return 0;
 		numbytes -= bytesleft;
 
