@@ -31,11 +31,6 @@ TODO:
 - there's a sprite limit per scanline, eg. timecris submarine explosion smoke partially erases sprites on real hardware
 - adillor race end should fade polygons to red, these are vics sprites with a size of 0, expected x/y size is 0x100
 - propcycl attract mode, when the altar button is pressed, global fade should affect the background sprite
-- polygon position problems? (also has glitches on real hw, but not as bad)
-  + timecris stage 1-2 start, beam appears through platform
-  + timecris stage 2-1 final section, steel beam appears through plank
-  + cybrcycc speed dial should be more to the left
-  + most of it is zsort related, there's plenty more, but need clearly visible cases with PCB evidence
 - improve ss22 spot, used in dirtdash, alpines highscore entry, testmode screen#14 - not understood well:
   + alpines uses spot_factor without spotram: emulated as text palette f light levels darkening the polygons,
     maybe the same unit as spotram (unverified on dirtdash)
@@ -52,8 +47,7 @@ TODO:
   + cybrcycc game over screen has a weird glitch during fade (see the "E" of "GAME")
 
 BTANB:
-- ridgerac suspension bridge, cables appearing through the guardrail (worse on MAME, see poly position in TODO?),
-  I think they improved it in ridgera2, but it still happens there on MAME
+- ridgerac suspension bridge, cables appearing through the guardrail, I think they improved it in ridgera2
 - ridgerac sunset gradual fade is not smooth (good in ridgera2)
 - ridgera2 rearview mirror is glitchy when driving downhill towards the beach
 - victlap titlescreen, saturated colors instead of a clean fade
