@@ -35,11 +35,24 @@ private:
 	template <unsigned S> void rst55_w(u8 data) { m_cpu->set_input_line(I8085_RST55_LINE, S); }
 	void apzint_w(u8 data) { int_w(2, 0); }
 
+	void mbx_w(offs_t offset, u16 data, u16 mem_mask);
+	template <bool Lock> void buslock_w(u8 data);
+	void hostint_w(u8 data);
+	void hostint_ack();
+	TIMER_CALLBACK_MEMBER(hostint_release);
+
 	required_device<i8085a_cpu_device> m_cpu;
 	required_shared_ptr<u8> m_mbx;
 	required_device<input_merger_any_high_device> m_rst65;
 	required_device_array<scn2681_device, 3> m_duart;
 	required_device_array<rs232_port_device, 6> m_port;
+
+	emu_timer *m_hostint_rel;
+
+	bool m_hostint_held;
+	bool m_buslock;
+	u16 m_lockpend[16][3]; // host writes held off by the lock: offset, data, mask
+	u8 m_lockpend_n;
 
 	bool m_installed;
 };

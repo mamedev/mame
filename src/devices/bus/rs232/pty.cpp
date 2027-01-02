@@ -77,6 +77,10 @@ void pseudo_terminal_device::device_start()
 	m_timer_poll = timer_alloc(FUNC(pseudo_terminal_device::update_queue), this);
 
 	open();
+	if (is_open())
+		osd_printf_info("[%s] Pty slave is %s\n", tag(), slave_name());
+	else
+		osd_printf_info("[%s] Pty failed to open\n", tag());
 }
 
 void pseudo_terminal_device::device_stop()

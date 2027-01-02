@@ -98,6 +98,7 @@ template <int HighBits, int Width>ns32000_device<HighBits, Width>::ns32000_devic
 	: cpu_device(mconfig, type, tag, owner, clock)
 	, m_mmu_uses_cfg_m(true)
 	, m_address_mask(util::make_bitmask<u32>(HighBits))
+	, m_ws(0)
 	, m_program_config("program", ENDIANNESS_LITTLE, 8 << Width, HighBits, 0)
 	, m_iam_config("iam", ENDIANNESS_LITTLE, 8 << Width, HighBits, 0)
 	, m_iac_config("iac", ENDIANNESS_LITTLE, 8 << Width, HighBits, 0)
@@ -1154,7 +1155,9 @@ template <int HighBits, int Width> void ns32000_device<HighBits, Width>::execute
 						if (!(m_cfg & CFG_DE))
 						{
 							u16 const mod = mem_read<u16>(ns32000::ST_ODT, SP() + 4);
-							u32 const sb = mem_read<u32>(ns32000::ST_ODT, mod);
+
+							// the module table is read in the mode being returned to
+							u32 const sb = mem_read<u32>(ns32000::ST_ODT, mod, BIT(psr, 8));
 
 							m_mod = mod;
 							m_sb = sb;
@@ -1200,7 +1203,9 @@ template <int HighBits, int Width> void ns32000_device<HighBits, Width>::execute
 						if (!(m_cfg & CFG_DE))
 						{
 							u16 const mod = mem_read<u16>(ns32000::ST_ODT, SP() + 4);
-							u32 const sb = mem_read<u32>(ns32000::ST_ODT, mod);
+
+							// the module table is read in the mode being returned to
+							u32 const sb = mem_read<u32>(ns32000::ST_ODT, mod, BIT(psr, 8));
 
 							m_mod = mod;
 							m_sb = sb;
