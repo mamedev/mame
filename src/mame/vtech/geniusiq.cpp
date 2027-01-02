@@ -662,6 +662,17 @@ INPUT_PORTS_END
 
 void geniusiq_state::machine_start()
 {
+	save_item(NAME(m_keyboard.buffer));
+	save_item(NAME(m_keyboard.head));
+	save_item(NAME(m_keyboard.tail));
+	save_item(NAME(m_mouse_posx));
+	save_item(NAME(m_mouse_posy));
+	save_item(NAME(m_mouse_gfx_posx));
+	save_item(NAME(m_mouse_gfx_posy));
+	save_item(NAME(m_gfx_x));
+	save_item(NAME(m_gfx_y));
+	save_item(NAME(m_gfx_base));
+	save_item(NAME(m_gfx_color));
 }
 
 void geniusiq_state::machine_reset()
