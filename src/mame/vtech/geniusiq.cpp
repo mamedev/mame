@@ -214,6 +214,7 @@ private:
 	void gfx_dest_w(offs_t offset, uint16_t data);
 	void gfx_color_w(offs_t offset, uint16_t data);
 	void gfx_idx_w(uint16_t data);
+	int input_space() const;
 	void queue_input(uint16_t data);
 	uint16_t cart_state_r();
 
@@ -368,25 +369,30 @@ uint16_t geniusiq_state::input_r()
 	    ---- ---- -xxx xxxx     this is the scan code
 	*/
 
-	uint16_t data = 0;
+	if (m_keyboard.head == m_keyboard.tail)
+		return 0;
 
-	if(m_keyboard.head != m_keyboard.tail)
+	uint16_t const data = m_keyboard.buffer[m_keyboard.head] | 0x0100;
+	if (!machine().side_effects_disabled())
 	{
-		data = m_keyboard.buffer[m_keyboard.head];
-
-		m_keyboard.head = (m_keyboard.head+1) % KEYBOARD_QUEUE_SIZE;
-
-		data |= (1<<8);
+		m_keyboard.head = (m_keyboard.head + 1) % KEYBOARD_QUEUE_SIZE;
+		if (m_keyboard.head == m_keyboard.tail)
+			m_maincpu->set_input_line(M68K_IRQ_4, CLEAR_LINE);
 	}
-
-	if(m_keyboard.head == m_keyboard.tail)
-		m_maincpu->set_input_line(M68K_IRQ_4, CLEAR_LINE);
-
 	return data;
+}
+
+int geniusiq_state::input_space() const
+{
+	// Reserve one entry to distinguish a full FIFO from an empty one.
+	return (m_keyboard.head + KEYBOARD_QUEUE_SIZE - 1 - m_keyboard.tail) % KEYBOARD_QUEUE_SIZE;
 }
 
 void geniusiq_state::queue_input(uint16_t data)
 {
+	if (!input_space())
+		return;
+
 	m_keyboard.buffer[m_keyboard.tail] = data;
 
 	m_keyboard.tail = (m_keyboard.tail+1) % KEYBOARD_QUEUE_SIZE;
@@ -397,6 +403,11 @@ void geniusiq_state::queue_input(uint16_t data)
 
 INPUT_CHANGED_MEMBER( geniusiq_state::send_mouse_input )
 {
+	// Don't enqueue a partial three-word mouse packet. Keep the previous
+	// position so the next successful update includes the pending delta.
+	if (input_space() < 3)
+		return;
+
 	uint8_t new_mouse_x = ioport("MOUSEX")->read();
 	uint8_t new_mouse_y = ioport("MOUSEY")->read();
 	uint8_t mouse_buttons = ioport("MOUSE")->read();
@@ -659,6 +670,7 @@ void geniusiq_state::machine_start()
 void geniusiq_state::machine_reset()
 {
 	m_keyboard.head = m_keyboard.tail = 0;
+	m_maincpu->set_input_line(M68K_IRQ_4, CLEAR_LINE);
 
 	m_gfx_y = 0;
 	m_gfx_x = 0;
