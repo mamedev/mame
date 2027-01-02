@@ -824,9 +824,8 @@ void sms_state::setup_media_slots()
 	else if (m_has_jpn_sms_cart_slot && (m_mem_device_enabled & ENABLE_CART))
 	{
 		// a bunch of SG1000 carts (compatible with SG1000 Mark III) use their own RAM...
-		// TODO: are BASIC and Music actually compatible with Mark III??
+		// TODO: is BASIC actually compatible with Mark III??
 		if (m_cartslot->get_type() == SEGA8_BASIC_L3 ||
-			m_cartslot->get_type() == SEGA8_MUSIC_EDITOR ||
 			m_cartslot->get_type() == SEGA8_DAHJEE_TYPEA ||
 			m_cartslot->get_type() == SEGA8_DAHJEE_TYPEB ||
 			m_cartslot->get_type() == SEGA8_SEOJIN)

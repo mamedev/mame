@@ -5,8 +5,7 @@
 6801 and derivatives
 
 TODO:
-- improve serial emulation: receiver listens to start bit at 8*data rate,
-  and will start reading 1.5 'bits' after the start bit
+- improve start-bit sampling with internally clocked SCI
 - improve RAM control register
 - improve STBY pin? RES pin (reset) should be ineffective while STBY is low
 - every IS3 strobe should set the IS3 flag, not only one that latches port 3
@@ -961,6 +960,7 @@ void m6801_cpu_device::set_rmcr(u8 data)
 {
 	if (m_rmcr == data) return;
 
+	reset_sci_receiver();
 	m_rmcr = data;
 
 	switch ((m_rmcr & M6801_RMCR_CC_MASK) >> 2)
@@ -994,6 +994,7 @@ void hd6301x_cpu_device::set_rmcr(u8 data)
 {
 	if (m_rmcr == data) return;
 
+	reset_sci_receiver();
 	m_rmcr = data;
 
 	switch ((m_rmcr & 0x1c) >> 2)
@@ -1248,10 +1249,47 @@ void m6801_cpu_device::sci_clock_internal(u8 divider)
 	}
 }
 
+// Keep the transmitter free-running while the receiver synchronises to
+// each start bit (MC6801 reference manual, sections 6.2 and 6.4.2).
 void m6801_cpu_device::clock_serial()
 {
-	if (m_use_ext_serclock)
-		sci_clock_internal(m_sclk_divider);
+	if (!m_use_ext_serclock)
+		return;
+
+	if (++m_sci_clocks >= m_sclk_divider)
+	{
+		m_sci_clocks = 0;
+		serial_transmit();
+	}
+
+	if (!(m_trcsr & M6801_TRCSR_RE) || (m_trcsr & M6801_TRCSR_WU))
+	{
+		if (!m_sci_clocks)
+			serial_receive();
+		return;
+	}
+
+	// Check for a low start bit on every external clock.  Verify it at
+	// its centre, then sample data and stop bits at one-bit intervals.
+	if (!m_rx_clocks)
+	{
+		if (m_rxbits == M6801_SERIAL_START && !m6801_rx())
+			m_rx_clocks = m_sclk_divider / 2;
+	}
+	else if (!--m_rx_clocks)
+	{
+		serial_receive();
+		if (m_rxbits != M6801_SERIAL_START)
+			m_rx_clocks = m_sclk_divider;
+	}
+}
+
+void m6801_cpu_device::reset_sci_receiver()
+{
+	// The bit counter also counts idle bits during wake-up.  Discard it
+	// along with the sample phase when abandoning a frame or wake-up.
+	m_rxbits = M6801_SERIAL_START;
+	m_rx_clocks = 0;
 }
 
 void m6801_cpu_device::reset_sci_timer()
@@ -1374,6 +1412,7 @@ void m6801_cpu_device::device_start()
 	m_trcsr_read_rdrf = 0;
 	m_tx = 0;
 	m_sci_clocks = 0;
+	m_rx_clocks = 0;
 	m_use_ext_serclock = false;
 
 	m_latch09 = 0;
@@ -1411,6 +1450,7 @@ void m6801_cpu_device::device_start()
 	save_item(NAME(m_trcsr_read_rdrf));
 	save_item(NAME(m_tx));
 	save_item(NAME(m_sci_clocks));
+	save_item(NAME(m_rx_clocks));
 	save_item(NAME(m_use_ext_serclock));
 
 	save_item(NAME(m_latch09));
@@ -1500,7 +1540,8 @@ void m6801_cpu_device::device_reset()
 	m_trcsr = M6801_TRCSR_TDRE;
 
 	m_txstate = M6801_TX_STATE_INIT;
-	m_txbits = m_rxbits = 0;
+	m_txbits = 0;
+	reset_sci_receiver();
 	m_tx = 1;
 	m_trcsr_read_tdre = 0;
 	m_trcsr_read_orfe = 0;
@@ -2505,10 +2546,8 @@ void m6801_cpu_device::sci_trcsr_w(u8 data)
 		m_tx = 1;
 	}
 
-	if ((data & M6801_TRCSR_RE) && !(m_trcsr & M6801_TRCSR_RE))
-	{
-		m_rxbits = 0;
-	}
+	if ((m_trcsr ^ data) & (M6801_TRCSR_RE | M6801_TRCSR_WU))
+		reset_sci_receiver();
 
 	m_trcsr = (m_trcsr & 0xe0) | (data & 0x1f);
 }

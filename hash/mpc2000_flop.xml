@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE softwarelist SYSTEM "softwarelist.dtd">
+<!--
+license:CC0-1.0
+-->
+<softwarelist name="mpc2000_flop" description="Akai MPC2000 floppies">
+	<software name="os172" supported="yes">
+		<description>MPC2000 OS 1.72</description>
+		<year>1999</year>
+		<publisher>Akai</publisher>
+		<info name="usage" value="Use with MPC2000, not MPC2000XL"/>
+		<part name="disk1" interface="floppy_3_5">
+			<dataarea name="flop" size="1474560">
+				<rom name="os172.ima" size="1474560" crc="47132e33" sha1="cfedb566921f797d0b0c8e399e5082b467b2880e"/>
+			</dataarea>
+		</part>
+	</software>
+</softwarelist>

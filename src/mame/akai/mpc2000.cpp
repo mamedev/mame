@@ -5,9 +5,11 @@
     mpc2000.cpp - Akai MPC2000/MPC2000XL music workstation
     Driver by R. Belmont
 
-    This is a cost-reduced MPC3000, with fewer MIDI ports, IDE alongside
-    SCSI, and a few other omissions.  The actual sound generation is identical
-    to the 3000 however.
+    MPC2000 is a severely cost-reduced MPC3000, with fewer MIDI ports,
+    no 8-channel outputs, and a few other concessions.  The actual sound
+    generation is identical to the 3000 however.
+
+    MPC2000XL adds 4 times the RAM and an ATA interface.
 
     Hardware:
         CPU: NEC V53 (32 MHz)
@@ -22,7 +24,6 @@
     TODO:
         - FDC motor is never turned off, at least via auxcmd.  Is there some other uPD76x
           mechanism that might do this?  Floppy sounds are disabled for now because of this.
-        - SCSI and ATA don't work (SCSI has the same issues as MPC3000, likely the same cause)
         - Boot ROM is an Intel E28F800B5 "boot block flash", and can be live updated.
 
 ***************************************************************************/
@@ -61,6 +62,7 @@
 #include "formats/pc_dsk.h"
 #include "formats/td0_dsk.h"
 
+#include "mpc2000.lh"
 #include "mpc2000xl.lh"
 
 namespace {
@@ -89,9 +91,9 @@ public:
 		, m_keys(*this, "Y%u", 0)
 		, m_drums(*this, "PB%u", 0)
 		, m_dataentry(*this, "DATAENTRY")
+		, m_variation(*this, "VARIATION")
 		, m_key_scan_row(0)
 		, m_drum_scan_row(0)
-		, m_variation_slider(0)
 		, m_last_dial(0)
 		, m_count_dial(0)
 		, m_quadrature_phase(0)
@@ -108,11 +110,8 @@ public:
 		std::fill_n(&m_vram[0], std::size(m_vram), 0);
 	}
 
-	void mpc2000(machine_config &config);
-
-	void init_mpc2000();
-
-	DECLARE_INPUT_CHANGED_MEMBER(variation_changed);
+	void mpc2000(machine_config &config) ATTR_COLD;
+	void mpc2000xl(machine_config &config) ATTR_COLD;
 
 private:
 	required_device<v53a_device> m_maincpu;
@@ -124,19 +123,23 @@ private:
 	required_device<screen_device> m_screen;
 	required_device<upd72069_device> m_fdc;
 	required_device<floppy_connector> m_floppy;
-	required_device<ata_interface_device> m_ata;
+	optional_device<ata_interface_device> m_ata;
 	required_device<mb89371_device> m_sio;
 	required_ioport_array<8> m_keys;
 	required_ioport_array<4> m_drums;
 	required_ioport m_dataentry;
+	required_ioport m_variation;
 
 	static void floppies(device_slot_interface &device);
 
 	virtual void machine_start() override ATTR_COLD;
-	virtual void machine_reset() override ATTR_COLD;
+
+	void mpc2000base(machine_config &config) ATTR_COLD;
 
 	void mpc2000_map(address_map &map) ATTR_COLD;
+	void mpc2000xl_map(address_map &map) ATTR_COLD;
 	void mpc2000_io_map(address_map &map) ATTR_COLD;
+	void mpc2000xl_io_map(address_map &map) ATTR_COLD;
 	void mpc2000_sub_map(address_map &map) ATTR_COLD;
 	void dsp_map(address_map &map) ATTR_COLD;
 	void dsp_rom_map(address_map &map) ATTR_COLD;
@@ -158,11 +161,8 @@ private:
 	uint8_t subcpu_pc_r();
 	void subcpu_pb_w(uint8_t data);
 	void subcpu_pc_w(uint8_t data);
-	uint8_t an0_pads_r();
-	uint8_t an1_pads_r();
-	uint8_t an2_pads_r();
-	uint8_t an3_pads_r();
-	uint8_t an4_r();
+	template <uint32_t Row> uint8_t mpc2000_pads_r();
+	template <uint32_t Column> uint8_t mpc2000xl_pads_r();
 
 	void fdc_scsi_w(int state);
 	void fdc_irq_w(int state);
@@ -175,7 +175,7 @@ private:
 
 	TIMER_DEVICE_CALLBACK_MEMBER(dial_timer_tick);
 
-	uint8_t m_key_scan_row, m_drum_scan_row, m_variation_slider;
+	uint8_t m_key_scan_row, m_drum_scan_row;
 	int m_last_dial, m_count_dial, m_quadrature_phase;
 	int m_fdc_ata, m_fdc_irq, m_fdc_drq, m_ata_irq, m_ata_drq;
 
@@ -191,18 +191,17 @@ void mpc2000_state::machine_start()
 	save_item(NAME(m_drum_scan_row));
 }
 
-void mpc2000_state::machine_reset()
-{
-	// all CTS lines are connected to GND
-	m_sio->write_cts<0>(CLEAR_LINE);
-	m_sio->write_cts<1>(CLEAR_LINE);
-	m_fdc->ready_w(CLEAR_LINE);
-}
-
 void mpc2000_state::mpc2000_map(address_map &map)
 {
+	map(0x00'0000, 0x07'ffff).ram(); // RAM is 2x HM514260 (256K x 16 bit) for a total of 1MiB
+	map(0x08'0000, 0x0f'ffff).mirror(0x70'0000).rom().region("maincpu", 0);
+	map(0x18'0000, 0x1f'ffff).ram();
+}
+
+void mpc2000_state::mpc2000xl_map(address_map &map)
+{
 	map(0x00'0000, 0x07'ffff).ram(); // RAM is 2x HM5118160 (1M x 16 bit) for a total of 4MiB
-	map(0x08'0000, 0x0f'ffff).rom().region("maincpu", 0).mirror(0x70'0000);
+	map(0x08'0000, 0x0f'ffff).mirror(0x70'0000).rom().region("maincpu", 0);
 	map(0x10'0000, 0x17'ffff).ram();
 	map(0x20'0000, 0x27'ffff).ram();
 	map(0x30'0000, 0x37'ffff).ram();
@@ -230,22 +229,38 @@ E0 = IDECS1N
 1C0 = LTCCSN
 1E0 = IDECS0N
 */
-void mpc2000_state::mpc2000_io_map(address_map &map)
+void mpc2000_state::mpc2000xl_io_map(address_map &map)
 {
-	map(0x0000, 0x001f).m("spc", FUNC(mb89352_device::map)).umask16(0x00ff);
-	map(0x0020, 0x0023).m(m_fdc, FUNC(upd72069_device::map)).umask16(0x00ff);
-	map(0x0060, 0x0063).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<0>)).umask16(0x00ff);
+	map(0x0000, 0x001f).umask16(0x00ff).m("spc", FUNC(mb89352_device::map));
+	map(0x0020, 0x0023).umask16(0x00ff).m(m_fdc, FUNC(upd72069_device::map));
+	map(0x0060, 0x0063).umask16(0x00ff).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<0>));
 	map(0x0080, 0x008f).m(m_dsp, FUNC(l7a1045_sound_device::map));
 	map(0x00a0, 0x00a3).nopw(); // silence effects writes
-	map(0x00c0, 0x00c0).rw(FUNC(mpc2000_state::wadcsn_r), FUNC(mpc2000_state::wadcn_w)).umask16(0x00ff);
+	map(0x00c0, 0x00c0).umask16(0x00ff).rw(FUNC(mpc2000_state::wadcsn_r), FUNC(mpc2000_state::wadcn_w));
 	map(0x00e0, 0x00ff).rw(m_ata, FUNC(ata_interface_device::cs1_r), FUNC(ata_interface_device::cs1_w));
 
-	map(0x0100, 0x0103).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<1>)).umask16(0x00ff);
-	map(0x0140, 0x015f).w("loledlatch", FUNC(hc259_device::write_a3)).umask16(0x00ff);
-	map(0x0160, 0x017f).w("hiledlatch", FUNC(hc259_device::write_a3)).umask16(0x00ff);
-	map(0x0180, 0x0187).m(m_sio, FUNC(mb89371_device::map<0>)).umask16(0x00ff);
-	map(0x01a0, 0x01a7).m(m_sio, FUNC(mb89371_device::map<1>)).umask16(0x00ff);
+	map(0x0100, 0x0103).umask16(0x00ff).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<1>));
+	map(0x0140, 0x015f).umask16(0x00ff).w("loledlatch", FUNC(hc259_device::write_a3));
+	map(0x0160, 0x017f).umask16(0x00ff).w("hiledlatch", FUNC(hc259_device::write_a3));
+	map(0x0180, 0x0187).umask16(0x00ff).m(m_sio, FUNC(mb89371_device::map<0>));
+	map(0x01a0, 0x01a7).umask16(0x00ff).m(m_sio, FUNC(mb89371_device::map<1>));
 	map(0x01e0, 0x01ff).rw(m_ata, FUNC(ata_interface_device::cs0_r), FUNC(ata_interface_device::cs0_w));
+}
+
+void mpc2000_state::mpc2000_io_map(address_map &map)
+{
+	map(0x0000, 0x001f).umask16(0x00ff).m("spc", FUNC(mb89352_device::map));
+	map(0x0020, 0x0023).umask16(0x00ff).m(m_fdc, FUNC(upd72069_device::map));
+	map(0x0060, 0x0063).umask16(0x00ff).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<0>));
+	map(0x0080, 0x008f).m(m_dsp, FUNC(l7a1045_sound_device::map));
+	map(0x00a0, 0x00a3).nopw(); // silence effects writes
+	map(0x00c0, 0x00c0).umask16(0x00ff).rw(FUNC(mpc2000_state::wadcsn_r), FUNC(mpc2000_state::wadcn_w));
+
+	map(0x0100, 0x0103).umask16(0x00ff).rw(FUNC(mpc2000_state::lcd_csr), FUNC(mpc2000_state::lcd_csw<1>));
+	map(0x0140, 0x015f).umask16(0x00ff).w("loledlatch", FUNC(hc259_device::write_a3));
+	map(0x0160, 0x017f).umask16(0x00ff).w("hiledlatch", FUNC(hc259_device::write_a3));
+	map(0x0180, 0x0187).umask16(0x00ff).m(m_sio, FUNC(mb89371_device::map<0>));
+	map(0x01a0, 0x01a7).umask16(0x00ff).m(m_sio, FUNC(mb89371_device::map<1>));
 }
 
 uint16_t mpc2000_state::dma_mem16r_cb(offs_t offset)
@@ -373,33 +388,11 @@ void mpc2000_state::wadcn_w(uint8_t data)
 	m_wadcsn = data;
 }
 
-INPUT_CHANGED_MEMBER(mpc2000_state::variation_changed)
-{
-	if (!oldval && newval)
-	{
-		m_variation_slider = newval;
-	}
-}
-
 TIMER_DEVICE_CALLBACK_MEMBER(mpc2000_state::dial_timer_tick)
 {
 	const int new_dial = m_dataentry->read();
-
-	if (new_dial != m_last_dial)
-	{
-		int diff = new_dial - m_last_dial;
-		if (diff > 0x80)
-		{
-			diff = 0x100 - diff;
-		}
-		if (diff < -0x80)
-		{
-			diff = -0x100 - diff;
-		}
-
-		m_count_dial += diff;
-		m_last_dial = new_dial;
-	}
+	m_count_dial += int8_t(new_dial - m_last_dial);
+	m_last_dial = new_dial;
 }
 
 uint8_t mpc2000_state::subcpu_pa_r()
@@ -462,7 +455,7 @@ uint8_t mpc2000_state::subcpu_pc_r()
 	return rv;
 }
 
-// drum pad row select, active low
+// Drum pad scan lines, active low
 void mpc2000_state::subcpu_pb_w(uint8_t data)
 {
 	m_drum_scan_row = data;
@@ -474,53 +467,27 @@ void mpc2000_state::subcpu_pc_w(uint8_t data)
 	m_key_scan_row = ((data ^ 0xff) >> 1) & 7;
 }
 
-uint8_t mpc2000_state::an0_pads_r()
+// The original selects columns from left to right and reads rows from bottom to top.
+template <uint32_t Row>
+uint8_t mpc2000_state::mpc2000_pads_r()
 {
-	unsigned hit = 0;
-	for (unsigned i = 0; 4 > i; ++i)
-	{
-		if (!BIT(m_drum_scan_row, 3 - i))
-			hit |= m_drums[i]->read();
-	}
-	return BIT(hit, 7) ? 0xff : 0;
+	const uint8_t hit = m_drums[3 - Row]->read() >> 4;
+	return (hit & ~m_drum_scan_row) ? 0xff : 0;
 }
 
-uint8_t mpc2000_state::an1_pads_r()
+// The XL selects rows from bottom to top and reads columns from right to left.
+template <uint32_t Column>
+uint8_t mpc2000_state::mpc2000xl_pads_r()
 {
-	unsigned hit = 0;
-	for (unsigned i = 0; 4 > i; ++i)
+	for (uint32_t i = 0; i < 4; ++i)
 	{
-		if (!BIT(m_drum_scan_row, 3 - i))
-			hit |= m_drums[i]->read();
+		if (!BIT(m_drum_scan_row, 3 - i) && BIT(m_drums[i]->read(), 7 - Column))
+		{
+			return 0xff;
+		}
 	}
-	return BIT(hit, 6) ? 0xff : 0;
-}
 
-uint8_t mpc2000_state::an2_pads_r()
-{
-	unsigned hit = 0;
-	for (unsigned i = 0; 4 > i; ++i)
-	{
-		if (!BIT(m_drum_scan_row, 3 - i))
-			hit |= m_drums[i]->read();
-	}
-	return BIT(hit, 5) ? 0xff : 0;
-}
-
-uint8_t mpc2000_state::an3_pads_r()
-{
-	unsigned hit = 0;
-	for (unsigned i = 0; 4 > i; ++i)
-	{
-		if (!BIT(m_drum_scan_row, 3 - i))
-			hit |= m_drums[i]->read();
-	}
-	return BIT(hit, 4) ? 0xff : 0;
-}
-
-uint8_t mpc2000_state::an4_r()
-{
-	return m_variation_slider;
+	return 0;
 }
 
 void mpc2000_state::fdc_scsi_w(int state)
@@ -589,11 +556,9 @@ static void add_formats(format_registration &fr)
 	fr.add(FLOPPY_HFE_FORMAT);
 }
 
-void mpc2000_state::mpc2000(machine_config &config)
+void mpc2000_state::mpc2000base(machine_config &config)
 {
 	V53A(config, m_maincpu, 32_MHz_XTAL);
-	m_maincpu->set_addrmap(AS_PROGRAM, &mpc2000_state::mpc2000_map);
-	m_maincpu->set_addrmap(AS_IO, &mpc2000_state::mpc2000_io_map);
 	m_maincpu->out_hreq_cb().set(m_maincpu, FUNC(v53a_device::hack_w));
 	m_maincpu->in_memr_cb().set(FUNC(mpc2000_state::dma_memr_cb));
 	m_maincpu->out_memw_cb().set(FUNC(mpc2000_state::dma_memw_cb));
@@ -604,8 +569,6 @@ void mpc2000_state::mpc2000(machine_config &config)
 	m_maincpu->out_iow_cb<0>().set("spc", FUNC(mb89352_device::dma_w));
 	m_maincpu->in_ior_cb<1>().set(m_fdc, FUNC(upd72069_device::dma_r));
 	m_maincpu->out_iow_cb<1>().set(m_fdc, FUNC(upd72069_device::dma_w));
-	m_maincpu->in_io16r_cb<1>().set(m_ata, FUNC(ata_interface_device::read_dma));
-	m_maincpu->out_io16w_cb<1>().set(m_ata, FUNC(ata_interface_device::write_dma));
 	m_maincpu->in_io16r_cb<3>().set(m_dsp, FUNC(l7a1045_sound_device::dma_r16_cb));
 	m_maincpu->out_io16w_cb<3>().set(m_dsp, FUNC(l7a1045_sound_device::dma_w16_cb));
 	m_maincpu->set_tclk(4'000'000); // FIXME: DAWCK generated by DSP (also tied to V53 DSR input)
@@ -625,14 +588,15 @@ void mpc2000_state::mpc2000(machine_config &config)
 	loledlatch.q_out_cb<2>().set_output("led2").invert(); // Undo Sq
 	loledlatch.q_out_cb<3>().set_output("led3").invert(); // Play
 	loledlatch.q_out_cb<4>().set_output("led4").invert(); // Over Dub
-	loledlatch.q_out_cb<5>().set_output("led5").invert(); // not used
-	loledlatch.q_out_cb<6>().set_output("led6").invert(); // not used
-	loledlatch.q_out_cb<7>().set_output("led7").invert(); // not used
+	loledlatch.q_out_cb<5>().set_output("led5").invert(); // Full Level (2000)
+	loledlatch.q_out_cb<6>().set_output("led6").invert(); // 16 Levels (2000)
+	loledlatch.q_out_cb<7>().set_output("led7").invert(); // Bank D (2000)
 
 	hc259_device &hiledlatch(HC259(config, "hiledlatch"));
-	hiledlatch.q_out_cb<0>().set_output("led8").invert();  // Full Level
-	hiledlatch.q_out_cb<1>().set_output("led9").invert();  // Bank D
-	hiledlatch.q_out_cb<2>().set_output("led10").invert(); // Bank B
+	hiledlatch.q_out_cb<0>().set_output("led8").invert();  // Bank B (2000), Full Level (XL)
+	hiledlatch.q_out_cb<1>().set_output("led9").invert();  // Bank C (2000), Bank D (XL)
+	hiledlatch.q_out_cb<2>().set_output("led10").invert(); // Bank A (2000), Bank B (XL)
+	// Remaining outputs are used only on the XL.
 	hiledlatch.q_out_cb<3>().set_output("led11").invert(); // Track Mute
 	hiledlatch.q_out_cb<4>().set_output("led12").invert(); // Next Seq
 	hiledlatch.q_out_cb<5>().set_output("led13").invert(); // Bank A
@@ -647,22 +611,17 @@ void mpc2000_state::mpc2000(machine_config &config)
 	m_subcpu->pc_in_cb().set(FUNC(mpc2000_state::subcpu_pc_r));
 	m_subcpu->pb_out_cb().set(FUNC(mpc2000_state::subcpu_pb_w));
 	m_subcpu->pc_out_cb().set(FUNC(mpc2000_state::subcpu_pc_w));
-	m_subcpu->an0_func().set(FUNC(mpc2000_state::an0_pads_r));
-	m_subcpu->an1_func().set(FUNC(mpc2000_state::an1_pads_r));
-	m_subcpu->an2_func().set(FUNC(mpc2000_state::an2_pads_r));
-	m_subcpu->an3_func().set(FUNC(mpc2000_state::an3_pads_r));
-	m_subcpu->an4_func().set(FUNC(mpc2000_state::an4_r));
 
 	SCREEN(config, m_screen).set_lcd();
 	m_screen->set_refresh_hz(80);
 	m_screen->set_screen_update(FUNC(mpc2000_state::screen_update));
 	m_screen->set_size(248, 60);
-	m_screen->set_visarea(0, 248-1, 0, 60-1);
+	m_screen->set_visarea(0, 248 - 1, 0, 60 - 1);
 	m_screen->set_palette("palette");
 
 	PALETTE(config, "palette", FUNC(mpc2000_state::mpc2000_palette), 2);
 
-	UPD72069(config, m_fdc, V53_CLKOUT); // actually UPD72068, which is software-identical
+	UPD72069(config, m_fdc, V53_CLKOUT);    // actually UPD72068, which is software-identical
 	m_fdc->set_ready_line_connected(false); // uPD READY pin is grounded on schematic
 	m_fdc->set_ts_line_connected(false);    // actually connected to DSKCHG (!)
 	m_fdc->intrq_wr_callback().set(FUNC(mpc2000_state::fdc_irq_w));
@@ -670,10 +629,6 @@ void mpc2000_state::mpc2000(machine_config &config)
 	m_fdc->ts_rd_callback().set(FUNC(mpc2000_state::ts_r));
 
 	FLOPPY_CONNECTOR(config, m_floppy, mpc2000_state::floppies, "35hd", add_formats).enable_sound(false);
-
-	ATA_INTERFACE(config, m_ata).options(ata_devices, "cdrom", nullptr, false);
-	m_ata->irq_handler().set(FUNC(mpc2000_state::ata_irq_w));
-	m_ata->dmarq_handler().set(FUNC(mpc2000_state::ata_drq_w));
 
 	INPUT_MERGER_ANY_HIGH(config, "intp4").output_handler().set_inputline(m_maincpu, INPUT_LINE_IRQ4);
 
@@ -693,8 +648,8 @@ void mpc2000_state::mpc2000(machine_config &config)
 	MIDI_PORT(config, "mdout2", midiout_slot, "midiout");
 
 	auto &scsi(NSCSI_BUS(config, "scsi"));
-	NSCSI_CONNECTOR(config, "scsi:0", default_scsi_devices, nullptr);
-	NSCSI_CONNECTOR(config, "scsi:1", default_scsi_devices, nullptr);
+	NSCSI_CONNECTOR(config, "scsi:0", default_scsi_devices, "harddisk");
+	NSCSI_CONNECTOR(config, "scsi:1", default_scsi_devices, "cdrom_2x");
 	NSCSI_CONNECTOR(config, "scsi:2", default_scsi_devices, nullptr);
 	NSCSI_CONNECTOR(config, "scsi:3", default_scsi_devices, nullptr);
 	NSCSI_CONNECTOR(config, "scsi:4", default_scsi_devices, nullptr);
@@ -740,11 +695,49 @@ void mpc2000_state::mpc2000(machine_config &config)
 
 	// back compatible with MPC3000 and MPC60 disks
 	SOFTWARE_LIST(config, "flop_mpc3000").set_original("mpc3000_flop");
+}
+
+void mpc2000_state::mpc2000(machine_config &config)
+{
+	mpc2000base(config);
+	m_maincpu->set_addrmap(AS_PROGRAM, &mpc2000_state::mpc2000_map);
+	m_maincpu->set_addrmap(AS_IO, &mpc2000_state::mpc2000_io_map);
+
+	m_subcpu->an0_func().set(FUNC(mpc2000_state::mpc2000_pads_r<0>));
+	m_subcpu->an1_func().set(FUNC(mpc2000_state::mpc2000_pads_r<1>));
+	m_subcpu->an2_func().set(FUNC(mpc2000_state::mpc2000_pads_r<2>));
+	m_subcpu->an3_func().set(FUNC(mpc2000_state::mpc2000_pads_r<3>));
+	// The original panel firmware clips the note variation input at 127.
+	m_subcpu->an4_func().set([this]() { return uint8_t(m_variation->read() * 127 / 100); });
+
+	SOFTWARE_LIST(config, "flop_mpc2000").set_original("mpc2000_flop");
+
+	config.set_default_layout(layout_mpc2000);
+}
+
+void mpc2000_state::mpc2000xl(machine_config &config)
+{
+	mpc2000base(config);
+	m_maincpu->set_addrmap(AS_PROGRAM, &mpc2000_state::mpc2000xl_map);
+	m_maincpu->set_addrmap(AS_IO, &mpc2000_state::mpc2000xl_io_map);
+
+	m_subcpu->an0_func().set(FUNC(mpc2000_state::mpc2000xl_pads_r<0>));
+	m_subcpu->an1_func().set(FUNC(mpc2000_state::mpc2000xl_pads_r<1>));
+	m_subcpu->an2_func().set(FUNC(mpc2000_state::mpc2000xl_pads_r<2>));
+	m_subcpu->an3_func().set(FUNC(mpc2000_state::mpc2000xl_pads_r<3>));
+	m_subcpu->an4_func().set([this]() { return uint8_t(m_variation->read() * 255 / 100); });
+
+	ATA_INTERFACE(config, m_ata).options(ata_devices, nullptr, nullptr, false);
+	m_ata->irq_handler().set(FUNC(mpc2000_state::ata_irq_w));
+	m_ata->dmarq_handler().set(FUNC(mpc2000_state::ata_drq_w));
+
+	m_maincpu->in_io16r_cb<1>().set(m_ata, FUNC(ata_interface_device::read_dma));
+	m_maincpu->out_io16w_cb<1>().set(m_ata, FUNC(ata_interface_device::write_dma));
 
 	config.set_default_layout(layout_mpc2000xl);
 }
 
-static INPUT_PORTS_START( mpc2000 )
+static INPUT_PORTS_START( mpc2000xl )
 	PORT_START("Y0")
 	PORT_BIT(0x81, IP_ACTIVE_LOW, IPT_UNUSED)
 	PORT_BIT(0x02, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME("Soft Key 1") PORT_CODE(KEYCODE_F1)
@@ -840,11 +833,43 @@ static INPUT_PORTS_START( mpc2000 )
 	PORT_BIT(0x80, IP_ACTIVE_HIGH, IPT_KEYBOARD) PORT_NAME("Pad 4") PORT_CODE(KEYCODE_3_PAD)
 
 	PORT_START("VARIATION")
-	PORT_ADJUSTER(100, "NOTE VARIATION") PORT_CHANGED_MEMBER(DEVICE_SELF, FUNC(mpc2000_state::variation_changed), 1)
+	PORT_ADJUSTER(100, "NOTE VARIATION")
 
 	PORT_START("DATAENTRY")
-	PORT_BIT( 0xff, 0x00, IPT_DIAL) PORT_SENSITIVITY(100) PORT_KEYDELTA(0) PORT_CODE_DEC(KEYCODE_F14) PORT_CODE_INC(KEYCODE_F15)
+	PORT_BIT(0xff, 0x00, IPT_DIAL) PORT_SENSITIVITY(100) PORT_KEYDELTA(0) PORT_CODE_DEC(KEYCODE_OPENBRACE) PORT_CODE_INC(KEYCODE_CLOSEBRACE)
 INPUT_PORTS_END
+
+static INPUT_PORTS_START( mpc2000 )
+	PORT_INCLUDE(mpc2000xl)
+
+	// The original panel scans only Y0-Y5, with the three pad controls on PA7.
+	PORT_MODIFY("Y0")
+	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME("Pad Bank") PORT_CODE(KEYCODE_N)
+
+	PORT_MODIFY("Y1")
+	PORT_BIT(0x08, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME("2 / Punch") PORT_CODE(KEYCODE_2)
+	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME("Full Level") PORT_CODE(KEYCODE_F8)
+
+	PORT_MODIFY("Y2")
+	PORT_BIT(0x04, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME("3 / Disk") PORT_CODE(KEYCODE_3)
+	PORT_BIT(0x80, IP_ACTIVE_LOW, IPT_KEYBOARD) PORT_NAME("16 Levels") PORT_CODE(KEYCODE_F9)
+
+	PORT_MODIFY("Y6")
+	PORT_BIT(0xff, IP_ACTIVE_LOW, IPT_UNUSED)
+
+	PORT_MODIFY("Y7")
+	PORT_BIT(0xff, IP_ACTIVE_LOW, IPT_UNUSED)
+INPUT_PORTS_END
+
+ROM_START( mpc2000 )
+	ROM_REGION(0x80000, "maincpu", 0)   // V53 code
+	ROM_LOAD( "mpc2000_v1.bin", 0x070000, 0x008000, CRC(b9792554) SHA1(937879a3e052facb97c78e3ec6906ce4d79efc9f) )
+	// The ROM is meant to live at F000:0000 but needs to also appear at F800:0000 for the boot vector
+	ROM_COPY("maincpu", 0x70000, 0x78000, 0x8000)
+
+	ROM_REGION(0x8000, "subcpu", 0)    // uPD78C10 panel controller code
+	ROM_LOAD( "mpc2000pad_1.0.bin", 0x000000, 0x008000, CRC(7c4aa550) SHA1(9d81544b5c486168a7d00d39919ac210b615e472) )
+ROM_END
 
 ROM_START( mpc2000xl )
 	ROM_REGION(0x80000, "maincpu", 0)   // V53 code
@@ -870,10 +895,7 @@ ROM_START( mpc2000xl )
 	ROM_LOAD( "akai mpc2000xl op v1_0.bin", 0x000000, 0x008000, CRC(24382ade) SHA1(b02ca9b8a4ae41f4414e12d5188f638dbb99f36c) )
 ROM_END
 
-void mpc2000_state::init_mpc2000()
-{
-}
-
 } // anonymous namespace
 
-CONS( 1994, mpc2000xl, 0, 0, mpc2000, mpc2000, mpc2000_state, init_mpc2000, "Akai / Roger Linn", "MPC 2000XL", MACHINE_NOT_WORKING )
+CONS( 1997, mpc2000, 0, 0, mpc2000, mpc2000, mpc2000_state, empty_init, "Akai / Roger Linn", "MPC 2000", MACHINE_NOT_WORKING )
+CONS( 1999, mpc2000xl, 0, 0, mpc2000xl, mpc2000xl, mpc2000_state, empty_init, "Akai / Roger Linn", "MPC 2000XL", MACHINE_NOT_WORKING )

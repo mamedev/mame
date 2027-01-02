@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:Curt Coder
+// copyright-holders:Curt Coder, Mark Garlanger
 /**********************************************************************
 
     Western Digital WD1015 Buffer Manager Control Processor
@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 
 
 //**************************************************************************
@@ -19,6 +20,7 @@
 
 DEFINE_DEVICE_TYPE(WD1015, wd1015_device, "wd1015", "WD1015 Buffer Manager")
 DEFINE_DEVICE_TYPE(WD1015PL5402, wd1015pl5402_device, "wd1015pl5402", "WD1015-PL-54-02 Buffer Manager")
+DEFINE_DEVICE_TYPE(WD1015_14, wd1015_14_device, "wd1015_14", "WD1015-14 Buffer Manager")
 
 
 //-------------------------------------------------
@@ -153,16 +155,20 @@ uint8_t wd1015_device::ram_r(offs_t offset)
 	if (m_phase == PHASE_DATA_IN && m_secptr < m_din_len)
 	{
 		uint8_t const data = m_din_sense ? m_sense[m_secptr] : m_secbuf[m_secptr];
-		m_secptr++;
-		keep_host_address_in_window(m_din_len);
-		if (m_secptr == m_din_len)
-			advance_or_finish();
+		if (!machine().side_effects_disabled())
+		{
+			m_secptr++;
+			keep_host_address_in_window(m_din_len);
+			if (m_secptr == m_din_len)
+				advance_or_finish();
+		}
 		return data;
 	}
 
 	// PHASE_STATUS (or a stray read once the data phase is drained): serve the
 	// completion byte and release BUSY so the host can select() the next command
-	m_host->ireq_w(0);
+	if (!machine().side_effects_disabled())
+		m_host->ireq_w(0);
 	return m_completion;
 }
 
@@ -359,6 +365,13 @@ void wd1015_device::issue_hdc_command(uint8_t command)
 	m_hdc->write(7, command);
 }
 
+// how many of the remaining sectors the next WD1010 command transfers: the WD1010's
+// sector count register is 8 bits, so 256 sectors take a second command for the last one
+int wd1015_device::chunk_length(int remaining) const
+{
+	return std::min(remaining, 255);
+}
+
 void wd1015_device::begin_command()
 {
 	// wd1015_device never uses the WD11C00-17's own RA counter for addressing (see
@@ -532,10 +545,8 @@ void wd1015_device::begin_command()
 
 		m_remaining = count;
 		setup_task_file(drive, head, cylinder, sector);
-		// wd1010's sector-count register is 8 bits, so a 256-sector request (cdb[4]==0)
-		// is capped to a 255-sector burst here; advance_or_finish() issues the 1-sector
-		// remainder as a second command once this one completes
-		m_chunk_sectors = (count > 255) ? 255 : count;
+		// advance_or_finish() issues the commands for the rest once this one completes
+		m_chunk_sectors = chunk_length(count);
 		m_hdc->write(2, m_chunk_sectors);
 		// bit 2 tells wd1010 to chain through the sector-count register itself instead of
 		// stopping after one sector, so the whole burst arrives as a single uninterrupted
@@ -570,7 +581,7 @@ void wd1015_device::begin_command()
 		setup_task_file(drive, head, cylinder, sector);
 		// same native chaining as READ/VERIFY above: collect the whole chunk from the host
 		// first (PHASE_DATA_OUT below), then let wd1010 write it as one multi-sector burst
-		m_chunk_sectors = (count > 255) ? 255 : count;
+		m_chunk_sectors = chunk_length(count);
 		m_hdc->write(2, m_chunk_sectors);
 		m_phase = PHASE_DATA_OUT;
 		m_secptr = 0;
@@ -603,9 +614,7 @@ void wd1015_device::keep_host_address_in_window(uint32_t length)
 
 void wd1015_device::advance_or_finish()
 {
-	// only gets here again if the original request was a >255-sector burst (cdb[4]==0,
-	// i.e. 256 sectors -- the CDB's count field is a single byte), once the first
-	// 255-sector chunk completes; the 1-sector remainder is issued as a second command
+	// a chunk (see chunk_length()) is done, go on with the next one if there are sectors left
 	int const done = std::min<int>(m_remaining, m_chunk_sectors);
 	m_remaining -= done;
 
@@ -640,16 +649,16 @@ void wd1015_device::advance_or_finish()
 
 		if (m_pending_command == CDB_WRITE)
 		{
-			// the remainder of a >255-sector burst is at most 1 sector (see above)
-			m_chunk_sectors = 1;
+			m_chunk_sectors = chunk_length(m_remaining);
+			m_hdc->write(2, m_chunk_sectors);
 			m_phase = PHASE_DATA_OUT;
 			m_secptr = 0;
 			m_host->cd_w(0);
 			m_host->io_w(0);
 		}
-		else // READ or VERIFY: issue the remainder of a >255-sector burst
+		else // READ or VERIFY
 		{
-			m_chunk_sectors = (m_remaining > 255) ? 255 : m_remaining;
+			m_chunk_sectors = chunk_length(m_remaining);
 			m_hdc->write(2, m_chunk_sectors);
 			// mark this as a command-pending gap, not a data phase, before reissuing:
 			// otherwise C/D=0 and I/O=1 are still left over from the previous burst's
@@ -727,4 +736,217 @@ void wd1015pl5402_device::controller_diagnostic_extra()
 	// BUFFER; reproduced verbatim even though nothing is known to read them back
 	m_secbuf[0] = 0x2d;
 	m_secbuf[1] = 0x54;
+}
+
+
+//**************************************************************************
+//  wd1015_14_device
+//**************************************************************************
+
+wd1015_14_device::wd1015_14_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: wd1015_device(mconfig, WD1015_14, tag, owner, clock)
+{
+}
+
+ROM_START( wd1015_14 )
+	ROM_REGION( 0x800, "mcu", 0 )
+	ROM_LOAD( "wd1015-14.u11", 0x000, 0x800, NO_DUMP )
+ROM_END
+
+const tiny_rom_entry *wd1015_14_device::device_rom_region() const
+{
+	return ROM_NAME( wd1015_14 );
+}
+
+void wd1015_14_device::device_reset()
+{
+	wd1015_device::device_reset();
+
+	restart();
+}
+
+void wd1015_14_device::mr_w(int state)
+{
+	wd1015_device::mr_w(state);
+
+	if (state)
+		restart();
+}
+
+void wd1015_14_device::restart()
+{
+	// discard the drive parameters: the firmware of the WD1015-PL-54-02 loads defaults here,
+	// but this falls back to the geometry of the mounted image
+	for (auto &geometry : m_geometry)
+		geometry.programmed = false;
+
+	self_test();
+}
+
+// Runs after a reset and for the diagnostic commands. Nothing can fail, but the
+// sector buffer test leaves its pattern behind, and a format then writes that.
+void wd1015_14_device::self_test()
+{
+	static constexpr uint8_t PATTERN[] = { 0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
+
+	for (int i = 0; i < SECTOR_SIZE; i++)
+		m_secbuf[i] = PATTERN[i % std::size(PATTERN)];
+
+	std::fill(std::begin(m_sense), std::end(m_sense), 0);
+}
+
+void wd1015_14_device::issue_hdc_command(uint8_t command)
+{
+	// no data request while the disk is busy, and after a sector was read this mustn't look like a result
+	m_host->cd_w(1);
+	m_host->io_w(0);
+
+	// back to the start of the sector buffer, there is no data request once the address reaches bit 10
+	m_host->write(0x60, 0);
+
+	wd1015_device::issue_hdc_command(command);
+}
+
+// every sector is a command of its own, the WD1015 steps the head and the cylinder between them
+int wd1015_14_device::chunk_length(int remaining) const
+{
+	return 1;
+}
+
+int wd1015_14_device::max_heads(int drive) const
+{
+	return std::min(wd1015_device::max_heads(drive), MAX_HEADS);
+}
+
+struct wd1015_14_device::disk_address
+{
+	int drive;
+	int head;
+	int cylinder;
+	int sector;
+};
+
+// the disk address in the command block
+wd1015_14_device::disk_address wd1015_14_device::command_address() const
+{
+	return disk_address{
+			BIT(m_cdb[1], 5),
+			m_cdb[1] & 0x1f,
+			((m_cdb[2] & 0xc0) << 2) | m_cdb[3],
+			m_cdb[2] & 0x3f };
+}
+
+void wd1015_14_device::begin_command()
+{
+	// keep the host's address counter clear of bit 10, for the commands handled here too
+	m_host->write(0x60, 0);
+
+	// an error only belongs to the command that had it, REQUEST SENSE reports the one before it
+	m_error = false;
+	if (m_cdb[0] != CDB_SENSE)
+		std::fill(std::begin(m_sense), std::end(m_sense), 0);
+
+	switch (m_cdb[0])
+	{
+	case CDB_FORMAT_DRV:
+	case CDB_FORMAT_TRK:
+	case CDB_FORMAT_BAD: // bad track marks can't be stored in the image
+	{
+		std::copy_n(&m_cdb[1], 3, &m_sense[1]);
+		uint8_t const error = format();
+		bool const address_valid = (error != SENSE_NOT_READY) && (error != SENSE_INVALID_COMMAND);
+		m_sense[0] = address_valid ? (SENSE_ADDRESS_VALID | error) : error;
+		complete((error != SENSE_NONE) ? 1 : 0);
+		break;
+	}
+
+	case CDB_VERIFY:
+	case CDB_READ:
+	case CDB_WRITE:
+	case CDB_SEEK:
+	{
+		// without a drive there is no geometry to check, and the error is drive not ready
+		disk_address const address = command_address();
+		int const drive = address.drive;
+		if (m_hdd[drive]->exists() && !address_in_range(address, max_heads(drive), max_cylinders(drive)))
+		{
+			m_sense[0] = SENSE_ADDRESS_VALID | SENSE_ILLEGAL_ADDRESS;
+			std::copy_n(&m_cdb[1], 3, &m_sense[1]);
+			complete(1);
+		}
+		else
+		{
+			wd1015_device::begin_command();
+		}
+		break;
+	}
+
+	case CDB_RAM_DIAG:
+	case CDB_CTRL_DIAG:
+		self_test();
+		wd1015_device::begin_command();
+		break;
+
+	default:
+		wd1015_device::begin_command();
+		break;
+	}
+}
+
+// checks an address against the given geometry, and the sectors per track of the image
+bool wd1015_14_device::address_in_range(const disk_address &address, int heads, int cylinders) const
+{
+	return (address.head < heads) && (address.cylinder < cylinders) && (address.sector < m_hdd[address.drive]->get_info().sectors);
+}
+
+// Formats one track, or for FORMAT DRIVE every track from the given one to the
+// end of the drive. The data fields get the contents of the sector buffer. The
+// sense address is left at the track after the last one, or at the one that failed.
+uint8_t wd1015_14_device::format()
+{
+	disk_address const first = command_address();
+
+	harddisk_image_device &hdd = *m_hdd[first.drive];
+	if (!hdd.exists())
+		return SENSE_NOT_READY;
+
+	auto const &info = hdd.get_info();
+	int const heads = std::min<int>(max_heads(first.drive), info.heads);
+	int const cylinders = std::min<int>(max_cylinders(first.drive), info.cylinders);
+
+	// a track is always formatted from its first sector, but the given one still has to be valid
+	if (!address_in_range(first, heads, cylinders))
+		return SENSE_ILLEGAL_ADDRESS;
+
+	// the image has no sector order to interleave, but the value still has to be valid (0 is the same as 1)
+	int const interleave = m_cdb[4];
+	if (interleave >= info.sectors)
+		return SENSE_INVALID_COMMAND;
+
+	bool const whole_drive = m_cdb[0] == CDB_FORMAT_DRV;
+	int const first_track = first.cylinder * heads + first.head;
+	int const last_track = whole_drive ? (cylinders * heads - 1) : first_track;
+	for (int track = first_track; track <= last_track; track++)
+	{
+		uint32_t const lba = ((track / heads) * info.heads + (track % heads)) * info.sectors;
+		for (int sector = 0; sector < info.sectors; sector++)
+		{
+			if (!hdd.write(lba + sector, &m_secbuf[0]))
+			{
+				set_sense_track(track / heads, track % heads);
+				return SENSE_WRITE_FAULT;
+			}
+		}
+	}
+
+	set_sense_track((last_track + 1) / heads, (last_track + 1) % heads);
+	return SENSE_NONE;
+}
+
+// points the sense address at the first sector of a track
+void wd1015_14_device::set_sense_track(int cylinder, int head)
+{
+	m_sense[1] = (m_cdb[1] & 0x20) | head;
+	m_sense[2] = BIT(cylinder, 8, 2) << 6;
+	m_sense[3] = cylinder & 0xff;
 }

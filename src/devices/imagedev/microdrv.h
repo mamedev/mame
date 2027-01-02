@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:Curt Coder
+// copyright-holders:Curt Coder, Sylvain Glaize
 /*********************************************************************
 
     microdrv.h
@@ -20,14 +20,12 @@
     TYPE DEFINITIONS
 ***************************************************************************/
 
-// ======================> microdrive_image_device
-
 class microdrive_image_device : public microtape_image_device
 {
 public:
 	// construction/destruction
 	microdrive_image_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
-	~microdrive_image_device() override = default;
+	virtual ~microdrive_image_device() override;
 
 	auto comms_out_wr_callback() { return m_write_comms_out.bind(); }
 	auto data1_out_wr_callback() { return m_write_data1_out.bind(); }
@@ -36,13 +34,13 @@ public:
 	auto tx_pair_rd_callback() { return m_read_tx_pair.bind(); }
 
 	// device_image_interface implementation
-	std::pair<std::error_condition, std::string> call_load() override;
-	void call_unload() override;
-	std::pair<std::error_condition, std::string> call_create(int format_type, util::option_resolution *format_options) override;
+	virtual std::pair<std::error_condition, std::string> call_load() override;
+	virtual void call_unload() override;
+	virtual std::pair<std::error_condition, std::string> call_create(int format_type, util::option_resolution *format_options) override;
 
-	bool is_creatable() const noexcept override { return true; }
-	const char *image_interface() const noexcept override { return "ql_cass"; }
-	const char *file_extensions() const noexcept override { return "mdv,mdr"; }
+	virtual bool is_creatable() const noexcept override { return true; }
+	virtual const char *image_interface() const noexcept override { return "ql_cass"; }
+	virtual const char *file_extensions() const noexcept override { return "mdv,mdr"; }
 
 	// specific implementation
 	void clk_w(int state);
@@ -54,7 +52,7 @@ public:
 
 protected:
 	// device_t implementation
-	void device_start() override ATTR_COLD;
+	virtual void device_start() override ATTR_COLD;
 
 	TIMER_CALLBACK_MEMBER(bit_timer);
 
@@ -69,27 +67,27 @@ private:
 	devcb_write_line m_write_gap_out;
 	devcb_read16 m_read_tx_pair;
 
-	int m_clk;
-	int m_comms_in;
-	int m_comms_out;
-	int m_erase;
-	int m_read_write;
+	uint8_t m_clk;
+	uint8_t m_comms_in;
+	uint8_t m_comms_out;
+	uint8_t m_erase;
+	uint8_t m_read_write;
 
 	// tape timeline: one entry per byte pair position
-	std::unique_ptr<uint8_t[]> m_left;
-	std::unique_ptr<uint8_t[]> m_right;
-	std::unique_ptr<uint8_t[]> m_erased;
+	std::unique_ptr<uint8_t []> m_left;
+	std::unique_ptr<uint8_t []> m_right;
+	std::unique_ptr<uint8_t []> m_erased;
 
-	int m_bit_offset;
-	int m_byte_pair_offset;
-	int m_gap_level;
+	uint8_t m_bit_offset;
+	uint32_t m_byte_pair_offset;
+	int8_t m_gap_level;
 	bool m_dirty;
 
 	emu_timer *m_bit_timer;
 };
 
 
-// device type definition
+// device type declaration
 DECLARE_DEVICE_TYPE(MICRODRIVE, microdrive_image_device)
 
 #endif // MAME_IMAGEDEV_MICRODRV_H

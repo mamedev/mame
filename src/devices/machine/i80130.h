@@ -61,7 +61,7 @@ private:
 	devcb_write_line m_write_baud;
 
 	void irq_w(int state) { m_write_irq(state); }
-	void systick_w(int state) { m_write_systick(state); }
+	void systick_w(int state);
 	void delay_w(int state) { m_write_delay(state); }
 	void baud_w(int state) { m_write_baud(state); }
 

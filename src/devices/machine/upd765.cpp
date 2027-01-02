@@ -66,7 +66,7 @@ DEFINE_DEVICE_TYPE(HD63266F,       hd63266f_device,       "hd63266f",       "Hit
 
 void upd765a_device::map(address_map &map)
 {
-	map(0x0, 0x0).r(FUNC(upd765a_device::msr_r));
+	map(0x0, 0x0).rw(FUNC(upd765a_device::msr_r), FUNC(upd765a_device::fifo_w));
 	map(0x1, 0x1).rw(FUNC(upd765a_device::fifo_r), FUNC(upd765a_device::fifo_w));
 }
 

@@ -280,9 +280,11 @@ void hd63450_device::dma_transfer_start(int channel)
 	m_reg[channel].csr &= ~0x30;  // Reset Error and Normal termination bits
 	if ((m_reg[channel].ocr & 0x0c) == 0x08)  // Array chain
 	{
+		m_own(0);
 		m_reg[channel].mar = m_dma_space->read_word(m_reg[channel].bar) << 16;
 		m_reg[channel].mar |= m_dma_space->read_word(m_reg[channel].bar+2);
 		m_reg[channel].mtc = m_dma_space->read_word(m_reg[channel].bar+4);
+		m_own(1);
 		m_reg[channel].bar += 6;
 		if (m_reg[channel].btc > 0)
 			m_reg[channel].btc--;
@@ -290,11 +292,13 @@ void hd63450_device::dma_transfer_start(int channel)
 	else if ((m_reg[channel].ocr & 0x0c) == 0x0c) // Link array chain
 	{
 		u32 bar = m_reg[channel].bar;
+		m_own(0);
 		m_reg[channel].mar = m_dma_space->read_word(bar) << 16;
 		m_reg[channel].mar |= m_dma_space->read_word(bar+2);
 		m_reg[channel].mtc = m_dma_space->read_word(bar+4);
 		m_reg[channel].bar = m_dma_space->read_word(bar+6) << 16;
 		m_reg[channel].bar |= m_dma_space->read_word(bar+8);
+		m_own(1);
 	}
 
 	// Burst transfers will halt the CPU until the transfer is complete
@@ -482,20 +486,24 @@ void hd63450_device::single_transfer(int x)
 		if ((m_reg[x].ocr & 0x0c) == 0x08 && m_reg[x].btc > 0)
 		{
 			m_reg[x].btc--;
+			m_own(0);
 			m_reg[x].mar = m_dma_space->read_word(m_reg[x].bar) << 16;
 			m_reg[x].mar |= m_dma_space->read_word(m_reg[x].bar+2);
 			m_reg[x].mtc = m_dma_space->read_word(m_reg[x].bar+4);
+			m_own(1);
 			m_reg[x].bar += 6;
 			return;
 		}
 		else if ((m_reg[x].ocr & 0x0c) == 0x0c && m_reg[x].bar)
 		{
 			u32 bar = m_reg[x].bar;
+			m_own(0);
 			m_reg[x].mar = m_dma_space->read_word(bar) << 16;
 			m_reg[x].mar |= m_dma_space->read_word(bar+2);
 			m_reg[x].mtc = m_dma_space->read_word(bar+4);
 			m_reg[x].bar = m_dma_space->read_word(bar+6) << 16;
 			m_reg[x].bar |= m_dma_space->read_word(bar+8);
+			m_own(1);
 			return;
 		}
 		else if (m_reg[x].ccr & 0x40)

@@ -494,7 +494,6 @@ void kov3_state::module_rom_w(offs_t offset, u16 data)
 		}
 }
 
-// very primitive Atmel ARM PIO simulation, should be improved and devicified
 void kov3_state::module_ctrl_w(u32 data)
 {
 	module_data_w((data & 0x100) ? ASSERT_LINE : CLEAR_LINE);

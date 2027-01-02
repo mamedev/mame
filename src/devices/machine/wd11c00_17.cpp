@@ -124,7 +124,8 @@ inline uint8_t wd11c00_17_device::read_data()
 	{
 		data = m_in_ramcs_cb(m_ra & 0x7ff);
 
-		increment_address();
+		if (!machine().side_effects_disabled())
+			increment_address();
 	}
 
 	return data;
@@ -198,6 +199,7 @@ wd11c00_17_device::wd11c00_17_device(const machine_config &mconfig, const char *
 	, m_in_cs1010_cb(*this, 0)
 	, m_out_cs1010_cb(*this)
 	, m_status(0)
+	, m_mask(0)
 	, m_ra(0)
 	, m_irq5(CLEAR_LINE)
 	, m_drq3(CLEAR_LINE)
@@ -214,6 +216,14 @@ wd11c00_17_device::wd11c00_17_device(const machine_config &mconfig, const char *
 
 void wd11c00_17_device::device_start()
 {
+	save_item(NAME(m_status));
+	save_item(NAME(m_mask));
+	save_item(NAME(m_ra));
+	save_item(NAME(m_irq5));
+	save_item(NAME(m_drq3));
+	save_item(NAME(m_busy));
+	save_item(NAME(m_req));
+	save_item(NAME(m_ra3));
 }
 
 
@@ -223,7 +233,7 @@ void wd11c00_17_device::device_start()
 
 void wd11c00_17_device::device_reset()
 {
-	m_status &= ~(STATUS_IRQ | STATUS_DRQ | STATUS_BUSY);
+	m_status = 0;
 	m_mask = 0;
 	m_ra = 0;
 
@@ -249,6 +259,13 @@ uint8_t wd11c00_17_device::io_r(offs_t offset)
 
 	case 1: // Read Board Hardware Status
 		data = m_status;
+
+		// these two are the state of the IRQ5 and DRQ3 lines, so they read as 0 while the host has them disabled
+		if (!(m_mask & MASK_IRQ))
+			data &= ~STATUS_IRQ;
+		if (!(m_mask & MASK_DMA))
+			data &= ~STATUS_DRQ;
+
 		check_interrupt();
 		break;
 
@@ -396,7 +413,8 @@ void wd11c00_17_device::ireq_w(int state)
 		{
 			if (m_status & STATUS_I_O)
 			{
-				m_status &= ~(STATUS_BUSY | STATUS_I_O);
+				// the handshake bits are all 0 when idle, hosts that poll wait for that before the next command
+				m_status &= ~(STATUS_BUSY | STATUS_C_D | STATUS_I_O);
 			}
 		}
 	}

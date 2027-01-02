@@ -7,7 +7,9 @@
 
 #include "emu.h"
 #include "gt913_timer.h"
+
 #include "h8_cpu_base.h"
+
 
 //**************************************************************************
 //  DEVICE DEFINITIONS
@@ -57,7 +59,7 @@ u64 gt913_timer_device::internal_update(u64 current_time)
 
 void gt913_timer_device::notify_standby(int state)
 {
-	if(!state && m_event_time)
+	if (!state && m_event_time)
 	{
 		u64 delta = m_cpu->total_cycles() - m_cpu->standby_time();
 		m_event_time += delta;
@@ -67,7 +69,7 @@ void gt913_timer_device::notify_standby(int state)
 
 void gt913_timer_device::update_counter(u64 cur_time)
 {
-	if(!cur_time)
+	if (!cur_time)
 		cur_time = m_cpu->total_cycles();
 
 	const u64 base_time = (m_last_clock_update + m_clock_divider/2) / m_clock_divider;
@@ -96,7 +98,7 @@ void gt913_timer_device::recalc_event(u64 cur_time)
 
 	if (m_tcnt)
 	{
-		if(!cur_time)
+		if (!cur_time)
 			cur_time = m_cpu->total_cycles();
 
 		const u64 base_time = (cur_time + m_clock_divider/2) / m_clock_divider;
@@ -108,7 +110,7 @@ void gt913_timer_device::recalc_event(u64 cur_time)
 		m_event_time = 0;
 	}
 
-	if(old_event_time != m_event_time && update_cpu)
+	if (old_event_time != m_event_time && update_cpu)
 		m_cpu->internal_update();
 }
 

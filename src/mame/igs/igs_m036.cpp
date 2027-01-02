@@ -203,6 +203,7 @@ private:
 	void decrypt(int state);
 
 	void screen_vblank(int state);
+	void vblank_ack_w(u32 data);
 };
 
 class hopper_state : public m036_base_state
@@ -501,7 +502,7 @@ void m036_base_state::machine_start()
 void m036_base_state::machine_reset()
 {
 	m_key_select = 0xffff;
-	m_pio_out = 0;
+	m_pio_out = 0xffff'ffff;
 	restore_decrypted_state();
 }
 
@@ -674,11 +675,17 @@ void m036_hyleyuan_state::machine_reset()
 
 void m036_base_state::screen_vblank(int state)
 {
-	// The internal ROM acknowledges this latched source through the AIC.
+	// level sensitive source, cleared by vblank_ack_w
 	if (state)
-	{
 		m_maincpu->set_aic_irq(2, ASSERT_LINE);
-	}
+}
+
+void m036_base_state::vblank_ack_w(u32 data)
+{
+	// The internal ROMs write 1 at startup and on entry to the vblank handler, and 0 on exit.
+	// Acknowledging on 1 is assumed: nothing else in the handler can clear the request.
+	if (BIT(data, 0))
+		m_maincpu->set_aic_irq(2, CLEAR_LINE);
 }
 
 
@@ -702,7 +709,7 @@ void m036_base_state::m036_boot_map(address_map &map)
 	map(0x0350'0000, 0x0350'0003).nopw();
 	map(0x0352'0000, 0x0352'0003).lr32(NAME([] () -> u32 { return 1; })); // TODO: video ready/busy timing
 	map(0x0354'0000, 0x0354'0003).nopw();
-	map(0x0356'0000, 0x0356'0003).nopw();
+	map(0x0356'0000, 0x0356'0003).w(FUNC(m036_base_state::vblank_ack_w));
 
 	map(0x1000'0000, 0x101f'ffff).rom().region("user1", 0);
 	// External SRAM also holds settings, credits and bookkeeping. The startup

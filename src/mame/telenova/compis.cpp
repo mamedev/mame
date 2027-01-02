@@ -18,6 +18,8 @@
         - Intel 82720 GDC Graphic display processor (NEC uPD 7220)
         - Intel 8272 FDC Floppy disk controller (Intel iSBX-218A)
         - Western Digital WD1002-05 Winchester controller
+        - J5 Styr- och mätkontakt (DIN-6); also hosts Esselte programvarunyckel
+          software keys (see PPI section)
 
     Memory map:
 
@@ -47,6 +49,7 @@
 #include "emu.h"
 #include "bus/centronics/ctronics.h"
 #include "bus/compis/graphics.h"
+#include "bus/compis/j5.h"
 #include "bus/isbx/isbx.h"
 #include "bus/rs232/rs232.h"
 #include "cpu/i86/i186.h"
@@ -102,7 +105,15 @@ public:
 		m_isbx0(*this, ISBX_0_TAG),
 		m_isbx1(*this, ISBX_1_TAG),
 		m_ram(*this, RAM_TAG),
-		m_s8(*this, "S8")
+		m_j5(*this, "j5"),
+		m_s8(*this, "S8"),
+		m_j5_pin4(1),
+		m_j5_pin5(1),
+		m_dsra(1),
+		m_dsrb(1),
+		m_select(0),
+		m_tmrin0(0),
+		m_tmrin1(0)
 	{ }
 
 	required_device<i80186_cpu_device> m_maincpu;
@@ -118,6 +129,7 @@ public:
 	required_device<isbx_slot_device> m_isbx0;
 	required_device<isbx_slot_device> m_isbx1;
 	required_device<ram_device> m_ram;
+	required_device<compis_j5_slot_device> m_j5;
 	required_ioport m_s8;
 
 	virtual void machine_start() override ATTR_COLD;
@@ -157,6 +169,21 @@ public:
 
 	void write_centronics_busy(int state);
 	void write_centronics_select(int state);
+
+	int m_j5_pin4;
+	int m_j5_pin5;
+	int m_dsra;
+	int m_dsrb;
+	int m_select;
+	int m_tmrin0;
+	int m_tmrin1;
+
+	void j5_pin4_w(int state);
+	void j5_pin5_w(int state);
+	void dsra_w(int state);
+	void dsrb_w(int state);
+	int tmrin0_r();
+	void update_tmrin();
 
 	int m_tmr0;
 	void compis(machine_config &config);
@@ -568,16 +595,12 @@ void compis_state::tmr0_w(int state)
 	m_tmr0 = state;
 
 	m_cassette->output(m_tmr0 ? -1 : 1);
-
-	m_maincpu->tmrin0_w(state);
 }
 
 void compis_state::tmr1_w(int state)
 {
 	m_isbx0->mclk_w(state);
 	m_isbx1->mclk_w(state);
-
-	m_maincpu->tmrin1_w(state);
 }
 
 
@@ -602,6 +625,24 @@ void compis_state::tmr5_w(int state)
 //  I8255A interface
 //-------------------------------------------------
 
+/*
+    J5 - Styr- och mätkontakt / programvarunyckel
+
+    J5 is a 6-pin DIN (IEC 60130-9 / DIN 45322 6/240°) control and measurement
+    port. Many titles also require a "programvarunyckel" (software key)
+    plugged into J5; see bus/compis/esselte_key.cpp.
+
+    Host wiring (pin numbers on the plug; socket face view is mirrored L/R):
+
+        DIN  8255
+        1    PC0
+        2    PC1
+        3    GND
+        4    PB0
+        5    PB1
+        6    +5V
+*/
+
 void compis_state::write_centronics_busy(int state)
 {
 	m_centronics_busy = state;
@@ -612,6 +653,51 @@ void compis_state::write_centronics_select(int state)
 	m_centronics_select = state;
 }
 
+void compis_state::j5_pin4_w(int state)
+{
+	m_j5_pin4 = state;
+	update_tmrin();
+}
+
+void compis_state::j5_pin5_w(int state)
+{
+	m_j5_pin5 = state;
+	update_tmrin();
+}
+
+void compis_state::dsra_w(int state)
+{
+	m_dsra = state;
+}
+
+void compis_state::dsrb_w(int state)
+{
+	m_dsrb = state;
+}
+
+int compis_state::tmrin0_r()
+{
+	return m_select ? m_j5_pin4 : (m_cassette->input() > 0.0);
+}
+
+void compis_state::update_tmrin()
+{
+	int const tmrin0 = tmrin0_r();
+	int const tmrin1 = m_select ? m_j5_pin5 : 1; // V2-2 open
+
+	if (m_tmrin0 != tmrin0)
+	{
+		m_tmrin0 = tmrin0;
+		m_maincpu->tmrin0_w(tmrin0);
+	}
+
+	if (m_tmrin1 != tmrin1)
+	{
+		m_tmrin1 = tmrin1;
+		m_maincpu->tmrin1_w(tmrin1);
+	}
+}
+
 uint8_t compis_state::ppi_pb_r()
 {
 	/*
@@ -620,7 +706,7 @@ uint8_t compis_state::ppi_pb_r()
 
 	    0       J5-4
 	    1       J5-5
-	    2       J6-3 Cassette read
+	    2       J6-3 Cassette read / J5-4
 	    3       J2-6 DSR / S8-4 Test
 	    4       J4-6 DSR / S8-3 Test
 	    5       J7-11 Centronics BUSY
@@ -631,11 +717,23 @@ uint8_t compis_state::ppi_pb_r()
 
 	uint8_t data = 0;
 
-	/* DIP switch - Test mode */
-	data = m_s8->read();
+	if (m_select)
+	{
+		data |= m_dsra << 3;
+		data |= m_dsrb << 4;
+	}
+	else
+	{
+		/* DIP switch - Test mode */
+		data |= m_s8->read();
+	}
 
-	// cassette
-	data |= (m_cassette->input() > 0.0) << 2;
+	// J5 inputs
+	data |= m_j5_pin4 << 0;
+	data |= m_j5_pin5 << 1;
+
+	// cassette or J5
+	data |= tmrin0_r() << 2;
 
 	/* Centronics busy */
 	data |= m_centronics_busy << 5;
@@ -664,6 +762,12 @@ void compis_state::ppi_pc_w(uint8_t data)
 
 	*/
 
+	m_j5->pin1_w(BIT(data, 0));
+	m_j5->pin2_w(BIT(data, 1));
+
+	m_select = BIT(data, 2);
+	update_tmrin();
+
 	m_isbx0->opt1_w(BIT(data, 4));
 
 	m_centronics->write_strobe(BIT(data, 5));
@@ -678,7 +782,7 @@ void compis_state::ppi_pc_w(uint8_t data)
 
 TIMER_DEVICE_CALLBACK_MEMBER( compis_state::tape_tick )
 {
-	m_maincpu->tmrin0_w(m_cassette->input() > 0.0);
+	update_tmrin();
 }
 
 
@@ -713,6 +817,13 @@ void compis_state::machine_start()
 	save_item(NAME(m_centronics_busy));
 	save_item(NAME(m_centronics_select));
 	save_item(NAME(m_tmr0));
+	save_item(NAME(m_j5_pin4));
+	save_item(NAME(m_j5_pin5));
+	save_item(NAME(m_dsra));
+	save_item(NAME(m_dsrb));
+	save_item(NAME(m_select));
+	save_item(NAME(m_tmrin0));
+	save_item(NAME(m_tmrin1));
 }
 
 
@@ -799,11 +910,13 @@ void compis_state::compis(machine_config &config)
 	rs232a.rxd_handler().set(m_mpsc, FUNC(i8274_device::rxa_w));
 	rs232a.dcd_handler().set(m_mpsc, FUNC(i8274_device::dcda_w));
 	rs232a.cts_handler().set(m_mpsc, FUNC(i8274_device::ctsa_w));
+	rs232a.dsr_handler().set(FUNC(compis_state::dsra_w));
 
 	rs232_port_device &rs232b(RS232_PORT(config, RS232_B_TAG, default_rs232_devices, nullptr));
 	rs232b.rxd_handler().set(m_mpsc, FUNC(i8274_device::rxb_w));
 	rs232b.dcd_handler().set(m_mpsc, FUNC(i8274_device::dcdb_w));
 	rs232b.cts_handler().set(m_mpsc, FUNC(i8274_device::ctsb_w));
+	rs232b.dsr_handler().set(FUNC(compis_state::dsrb_w));
 
 	CENTRONICS(config, m_centronics, centronics_devices, "printer");
 	m_centronics->busy_handler().set(FUNC(compis_state::write_centronics_busy));
@@ -823,6 +936,10 @@ void compis_state::compis(machine_config &config)
 	m_isbx1->mintr0().set(m_osp, FUNC(i80130_device::ir6_w));
 	m_isbx1->mintr1().set(m_osp, FUNC(i80130_device::ir5_w));
 	m_isbx1->mdrqt().set(m_maincpu, FUNC(i80186_cpu_device::drq1_w));
+
+	COMPIS_J5_SLOT(config, m_j5, compis_j5_devices, nullptr);
+	m_j5->pin4_handler().set(FUNC(compis_state::j5_pin4_w));
+	m_j5->pin5_handler().set(FUNC(compis_state::j5_pin5_w));
 
 	// software lists
 	SOFTWARE_LIST(config, "flop_list").set_original("compis_flop");

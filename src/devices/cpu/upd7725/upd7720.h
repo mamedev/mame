@@ -28,8 +28,6 @@ enum
 //  TYPE DEFINITIONS
 //**************************************************************************
 
-// ======================> upd7720_device
-
 class upd772x_device : public cpu_device
 {
 public:
@@ -59,8 +57,6 @@ protected:
 	virtual space_config_vector memory_space_config() const override;
 
 	// device_state_interface overrides
-	virtual void state_import(const device_state_entry &entry) override;
-	virtual void state_export(const device_state_entry &entry) override;
 	virtual void state_string_export(const device_state_entry &entry, std::string &str) const override;
 
 	// device_disasm_interface implementation

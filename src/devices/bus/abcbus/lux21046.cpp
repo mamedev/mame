@@ -872,7 +872,9 @@ uint8_t luxor_55_21046_device::abcbus_inp(offs_t offset)
 	if (m_cs)
 	{
 		data = m_inp;
-		m_busy = 1;
+
+		if (!machine().side_effects_disabled())
+			m_busy = 1;
 	}
 
 	return data;
@@ -1030,11 +1032,17 @@ void luxor_55_21046_device::_9b_w(uint8_t data)
 
 	m_fdc->set_floppy(m_selected_floppy);
 
+	// motor enable, common to all drives
+	for (auto &connector : m_floppy)
+	{
+		floppy_image_device *floppy = connector->get_device();
+
+		if (floppy)
+			floppy->mon_w(!BIT(data, 3));
+	}
+
 	if (m_selected_floppy)
 	{
-		// motor enable
-		m_selected_floppy->mon_w(!BIT(data, 3));
-
 		// side select
 		m_selected_floppy->ss_w(BIT(data, 5));
 	}

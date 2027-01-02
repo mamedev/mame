@@ -600,7 +600,7 @@ void s3000_state::base(machine_config &config)
 	m_maincpu->in_io16r_cb<3>().set(m_dsp, FUNC(l7a1045_sound_device::dma_r16_cb));
 	m_maincpu->out_io16w_cb<3>().set(m_dsp, FUNC(l7a1045_sound_device::dma_w16_cb));
 
-	m_maincpu->set_tclk(32_MHz_XTAL/32); // only timer 2 uses external TCLK, and it needs to be ~1 MHz for panel key repeat to be sane
+	m_maincpu->set_tclk(32_MHz_XTAL / 64); // 500 kHz gives the same 512 us tick as the S3000XL
 	m_maincpu->v53_tout_handler<0>().set_inputline(m_maincpu, INPUT_LINE_IRQ1);
 
 	constexpr XTAL V53_CLKOUT = 32_MHz_XTAL / 2;

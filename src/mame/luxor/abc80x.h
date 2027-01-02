@@ -25,7 +25,7 @@
 #include "machine/z80ctc.h"
 #include "machine/z80daisy.h"
 #include "machine/z80sio.h"
-#include "sound/discrete.h"
+#include "sound/spkrdev.h"
 #include "video/mc6845.h"
 #include "video/saa5050.h"
 
@@ -62,7 +62,7 @@
 #define Z80CTC_TAG          "z80ctc"
 #define Z80SIO_TAG          "z80sio"
 #define Z80DART_TAG         "z80dart"
-#define DISCRETE_TAG        "discrete"
+#define SPEAKER_TAG         "speaker"
 #define CASSETTE_TAG        "cas"
 #define RS232_A_TAG         "pr"
 #define RS232_B_TAG         "v24"
@@ -86,29 +86,28 @@ public:
 		m_ctc(*this, Z80CTC_TAG),
 		m_dart(*this, Z80DART_TAG),
 		m_sio(*this, Z80SIO_TAG),
-		m_discrete(*this, DISCRETE_TAG),
+		m_speaker(*this, SPEAKER_TAG),
 		m_cassette(*this, CASSETTE_TAG),
 		m_cassette_timer(*this, TIMER_CASSETTE_TAG),
 		m_quickload(*this, "quickload"),
 		m_ram(*this, RAM_TAG),
 		m_rom(*this, Z80_TAG),
 		m_video_ram(*this, "video_ram", 0x4000, ENDIANNESS_LITTLE),
-		m_char_ram(*this, "char_ram", 0x800, ENDIANNESS_LITTLE),
+		m_char_ram(*this, "char_ram", char_ram_size, ENDIANNESS_LITTLE),
 		m_io_sb(*this, "SB"),
 		m_ctc_z0(0),
 		m_sio_txcb(0),
 		m_sio_txdb(1),
 		m_sio_rtsb(1),
 		m_dfd_out(0),
-		m_tape_ctr(4),
-		m_char_ram_size(char_ram_size)
+		m_tape_ctr(4)
 	{ }
 
 	required_device<z80_device> m_maincpu;
 	required_device<z80ctc_device> m_ctc;
 	required_device<z80dart_device> m_dart;
 	required_device<z80sio_device> m_sio;
-	optional_device<discrete_sound_device> m_discrete;
+	optional_device<speaker_sound_device> m_speaker;
 	optional_device<cassette_image_device> m_cassette;
 	optional_device<timer_device> m_cassette_timer;
 	required_device<snapshot_image_device> m_quickload;
@@ -118,15 +117,12 @@ public:
 	memory_share_creator<uint8_t> m_char_ram;
 	required_ioport m_io_sb;
 
-	virtual void machine_start() override ATTR_COLD;
 	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
 	void cassette_output_tick(int state);
 
-	uint8_t read(offs_t offset);
-	void write(offs_t offset, uint8_t data);
-	virtual uint8_t m1_r(offs_t offset);
+	virtual uint8_t m1_r(offs_t offset) = 0;
 	uint8_t pling_r();
 	void hrs_w(uint8_t data);
 	void hrc_w(uint8_t data);
@@ -135,14 +131,13 @@ public:
 	void sio_txdb_w(int state);
 	void sio_dtrb_w(int state);
 	void sio_rtsb_w(int state);
-	void keydtr_w(int state);
+	virtual void keydtr_w(int state);
 	TIMER_DEVICE_CALLBACK_MEMBER( cassette_input_tick );
 
 	DECLARE_QUICKLOAD_LOAD_MEMBER(quickload_cb);
 
 	// memory state
 	int m_keydtr = 0;               // keyboard DTR
-	bool m_fetch_charram = false;        // opcode fetched from character RAM region (0x7800-0x7fff)
 
 	// serial state
 	uint8_t m_sb = 0;
@@ -154,26 +149,55 @@ public:
 	int m_dfd_in = 0;
 	int m_tape_ctr;
 
+	// sound state
+	bool m_pling = false;                // speaker flip-flop
+
 	// video state
-	size_t m_char_ram_size = 0;
 	uint8_t m_hrs = 0;                    // HR picture start scanline
 	uint8_t m_fgctl = 0;                  // HR foreground control
 	void common(machine_config &config);
+	void abc800_sound(machine_config &config);
 	void abc800_m1(address_map &map) ATTR_COLD;
-	void abc800_mem(address_map &map) ATTR_COLD;
 	void abc800_io(address_map &map) ATTR_COLD;
 	void abc800m_io(address_map &map) ATTR_COLD;
 	void abc800c_io(address_map &map) ATTR_COLD;
 };
 
 
+// ======================> abc800_view_state
+
+class abc800_view_state : public abc800_state
+{
+public:
+	abc800_view_state(const machine_config &mconfig, device_type type, const char *tag, size_t char_ram_size) :
+		abc800_state(mconfig, type, tag, char_ram_size),
+		m_view(*this, "view")
+	{ }
+
+	memory_view m_view;
+	memory_access<16, 0, 0, ENDIANNESS_LITTLE>::specific m_program;
+
+	virtual void machine_start() override ATTR_COLD;
+
+	virtual void update_view();
+	void set_fetch_charram(bool state);
+	virtual uint8_t m1_r(offs_t offset) override;
+	virtual void keydtr_w(int state) override;
+
+	// memory state
+	bool m_fetch_charram = false;        // opcode fetched from character RAM region (0x7800-0x7fff)
+
+	void abc800_mem(address_map &map) ATTR_COLD;
+};
+
+
 // ======================> abc800m_state
 
-class abc800m_state : public abc800_state
+class abc800m_state : public abc800_view_state
 {
 public:
 	abc800m_state(const machine_config &mconfig, device_type type, const char *tag) :
-		abc800_state(mconfig, type, tag, ABC800M_CHAR_RAM_SIZE),
+		abc800_view_state(mconfig, type, tag, ABC800M_CHAR_RAM_SIZE),
 		m_crtc(*this, MC6845_TAG),
 		m_palette(*this, "palette"),
 		m_fgctl_prom(*this, "hru2"),
@@ -191,17 +215,18 @@ public:
 
 	MC6845_UPDATE_ROW( abc800m_update_row );
 	void abc800m(machine_config &config);
+	void abc800m_mem(address_map &map) ATTR_COLD;
 	void abc800m_video(machine_config &config);
 };
 
 
 // ======================> abc800c_state
 
-class abc800c_state : public abc800_state
+class abc800c_state : public abc800_view_state
 {
 public:
 	abc800c_state(const machine_config &mconfig, device_type type, const char *tag) :
-		abc800_state(mconfig, type, tag, ABC800C_CHAR_RAM_SIZE),
+		abc800_view_state(mconfig, type, tag, ABC800C_CHAR_RAM_SIZE),
 		m_trom(*this, SAA5052_TAG),
 		m_palette(*this, "palette"),
 		m_fgctl_prom(*this, "hru2")
@@ -218,17 +243,18 @@ public:
 	uint8_t char_ram_r(offs_t offset);
 	void abc800c_palette(palette_device &palette) const;
 	void abc800c(machine_config &config);
+	void abc800c_mem(address_map &map) ATTR_COLD;
 	void abc800c_video(machine_config &config);
 };
 
 
 // ======================> abc802_state
 
-class abc802_state : public abc800_state
+class abc802_state : public abc800_view_state
 {
 public:
 	abc802_state(const machine_config &mconfig, device_type type, const char *tag) :
-		abc800_state(mconfig, type, tag, ABC802_CHAR_RAM_SIZE),
+		abc800_view_state(mconfig, type, tag, ABC802_CHAR_RAM_SIZE),
 		m_crtc(*this, MC6845_TAG),
 		m_palette(*this, "palette"),
 		m_char_rom(*this, MC6845_TAG),
@@ -244,8 +270,7 @@ public:
 	virtual void machine_reset() override ATTR_COLD;
 	virtual void video_start() override ATTR_COLD;
 
-	uint8_t read(offs_t offset);
-	void write(offs_t offset, uint8_t data);
+	virtual void update_view() override;
 	void lrs_w(int state);
 	void mux80_40_w(int state);
 	void vs_w(int state);

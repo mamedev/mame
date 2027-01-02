@@ -22,36 +22,10 @@
 igs036_cpu_device::igs036_cpu_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
 	: arm946es_cpu_device(mconfig, IGS036, tag, owner, clock, address_map_constructor(FUNC(igs036_cpu_device::onboard_peripherals), this))
 	, m_arm_aic(*this, "arm_aic")
-	, m_read_gpio(*this, 0)
-	, m_write_gpio(*this)
+	, m_pio(*this, "pio")
+	, m_tc(*this, "tc")
 	, m_do_decrypt(*this)
 {
-}
-
-u32 igs036_cpu_device::gpio_out_r()
-{
-	return m_pio_out_data;
-}
-
-u32 igs036_cpu_device::gpio_r()
-{
-	return m_read_gpio();
-}
-
-void igs036_cpu_device::gpio_w(offs_t offset, u32 data, u32 mem_mask)
-{
-	u32 const previous = m_pio_out_data;
-	if (offset == 0)
-	{
-		m_pio_out_data |= data & mem_mask;
-	}
-	else
-	{
-		m_pio_out_data &= ~(data & mem_mask);
-	}
-
-	if (m_pio_out_data != previous)
-		m_write_gpio(m_pio_out_data);
 }
 
 u32 igs036_cpu_device::encryption_control_r()
@@ -78,14 +52,12 @@ void igs036_cpu_device::onboard_peripherals(address_map &map)
 	map(0x0200'0000, 0x0200'ffff).ram().share("sram");
 
 	// IGS036 system peripherals, also used by PGM2.
-	map(0xfffa'0000, 0xfffa'00c7).rw(FUNC(igs036_cpu_device::timer_r), FUNC(igs036_cpu_device::timer_w));
+	map(0xfffa'0000, 0xfffa'00c7).m(m_tc, FUNC(at91_tc_device::regs_map));
 	map(0xffff'ec00, 0xffff'ec7f).nopw(); // TODO: static memory controller
 	map(0xffff'ee00, 0xffff'ee57).nopw(); // TODO: bus matrix
 	map(0xffff'f000, 0xffff'f14b).m(m_arm_aic, FUNC(arm_aic_device::regs_map));
 	map(0xffff'f200, 0xffff'f247).nopw(); // TODO: debug UART
-	map(0xffff'f430, 0xffff'f437).w(FUNC(igs036_cpu_device::gpio_w));
-	map(0xffff'f430, 0xffff'f437).r(FUNC(igs036_cpu_device::gpio_out_r));
-	map(0xffff'f438, 0xffff'f43f).r(FUNC(igs036_cpu_device::gpio_r));
+	map(0xffff'f400, 0xffff'f5ff).m(m_pio, FUNC(at91_pio_device::regs_map));
 	// Several internal ROMs verify that bit 2 reads back set after enabling
 	// decryption, and stop before the checksum if it is clear.
 	map(0xffff'fa08, 0xffff'fa0b).rw(FUNC(igs036_cpu_device::encryption_control_r), FUNC(igs036_cpu_device::encryption_control_w));
@@ -101,7 +73,21 @@ void igs036_cpu_device::device_add_mconfig(machine_config &config)
 {
 	arm946es_cpu_device::device_add_mconfig(config);
 
-	ARM_AIC(config, m_arm_aic).irq_callback().set_inputline(DEVICE_SELF, ARM7_IRQ_LINE);
+	ARM_AIC(config, m_arm_aic);
+	m_arm_aic->irq_callback().set_inputline(DEVICE_SELF, ARM7_IRQ_LINE);
+	m_arm_aic->fiq_callback().set_inputline(DEVICE_SELF, ARM7_FIRQ_LINE);
+
+	AT91_PIO(config, m_pio);
+
+	// Keep the peripheral time base separate from the provisional CPU PLL.
+	// Scaling it with the HD core clock accelerates input scanning/debounce
+	// and breaks normal coin/button operation in Hou Ye Leyuan.
+	// TODO: TIMER_CLOCK5 may be the 32768 Hz slow clock here, no game seen so far selects it.
+	AT91_TC(config, m_tc, 20_MHz_XTAL);
+	m_tc->irq_callback<0>().set([this] (int state) { m_arm_aic->set_irq(6, state); });
+	m_tc->irq_callback<1>().set([this] (int state) { m_arm_aic->set_irq(7, state); });
+	m_tc->irq_callback<2>().set([this] (int state) { m_arm_aic->set_irq(8, state); });
+
 	NVRAM(config, "sram", nvram_device::DEFAULT_ALL_0);
 }
 
@@ -119,112 +105,12 @@ void igs036_cpu_device::encryption_w(offs_t offset, u8 data)
 }
 
 
-u32 igs036_cpu_device::timer_clock(u32 channel) const
-{
-	// Keep the peripheral time base separate from the provisional CPU PLL.
-	// Scaling it with the HD core clock accelerates input scanning/debounce
-	// and breaks normal coin/button operation in Hou Ye Leyuan.
-	static constexpr u32 DIVISORS[4] = { 2, 8, 32, 128 };
-	u32 const clock = m_tc_regs[channel][1] & 7;
-	return clock < 4 ? (20_MHz_XTAL).value() / DIVISORS[clock] : clock == 4 ? 32'768 : 0;
-}
-
-
-void igs036_cpu_device::timer_schedule(u32 channel)
-{
-	u32 const clock = timer_clock(channel);
-	if (m_tc_enabled[channel] && clock)
-		m_tc_timer[channel]->adjust(attotime::from_ticks(m_tc_regs[channel][7] ? m_tc_regs[channel][7] : 0x10'000, clock), channel);
-	else
-		m_tc_timer[channel]->adjust(attotime::never);
-}
-
-
-TIMER_CALLBACK_MEMBER(igs036_cpu_device::timer_expired)
-{
-	u32 const channel = param;
-	m_tc_regs[channel][8] |= 0x10; // CPCS
-	if (m_tc_regs[channel][11] & 0x10)
-		m_arm_aic->set_irq(6 + channel, ASSERT_LINE);
-	timer_schedule(channel);
-}
-
-
-u32 igs036_cpu_device::timer_r(offs_t offset)
-{
-	u32 const channel = offset / 16;
-	u32 const reg = offset % 16;
-	if (channel >= 3)
-		return 0;
-	if (reg == 4) // CV
-		return m_tc_enabled[channel] ? m_tc_timer[channel]->elapsed().as_ticks(timer_clock(channel)) & 0xffff : 0;
-	if (reg == 8) // SR, interrupt flags cleared on read
-	{
-		u32 const result = m_tc_regs[channel][8] | (m_tc_enabled[channel] ? 0x1'0000 : 0);
-		if (!machine().side_effects_disabled())
-		{
-			m_tc_regs[channel][8] = 0;
-			m_arm_aic->set_irq(6 + channel, CLEAR_LINE);
-		}
-		return result;
-	}
-	return m_tc_regs[channel][reg];
-}
-
-
-void igs036_cpu_device::timer_w(offs_t offset, u32 data, u32 mem_mask)
-{
-	u32 const channel = offset / 16;
-	u32 const reg = offset % 16;
-	if (channel >= 3)
-	{
-		if (offset == 0x30 && BIT(data & mem_mask, 0))
-		{
-			for (u32 i = 0; i < 3; ++i)
-				timer_schedule(i);
-		}
-		return;
-	}
-	data &= mem_mask;
-	switch (reg)
-	{
-	case 0: // CCR
-		if (BIT(data, 0))
-			m_tc_enabled[channel] = true;
-		if (BIT(data, 1))
-			m_tc_enabled[channel] = false;
-		timer_schedule(channel);
-		break;
-	case 9: // IER
-		m_tc_regs[channel][11] |= data;
-		m_arm_aic->set_irq(6 + channel, (m_tc_regs[channel][8] & m_tc_regs[channel][11] & 0x10) ? ASSERT_LINE : CLEAR_LINE);
-		break;
-	case 10: // IDR
-		m_tc_regs[channel][11] &= ~data;
-		m_arm_aic->set_irq(6 + channel, (m_tc_regs[channel][8] & m_tc_regs[channel][11] & 0x10) ? ASSERT_LINE : CLEAR_LINE);
-		break;
-	case 4: case 8: case 11: // read-only
-		break;
-	default:
-		COMBINE_DATA(&m_tc_regs[channel][reg]);
-		if (reg == 1 || reg == 7)
-			timer_schedule(channel);
-		break;
-	}
-}
-
 void igs036_cpu_device::device_start()
 {
 	arm946es_cpu_device::device_start();
 
 	save_item(NAME(m_has_decrypted));
 	save_item(NAME(m_encryption_table));
-	save_item(NAME(m_tc_regs));
-	save_item(NAME(m_tc_enabled));
-	save_item(NAME(m_pio_out_data));
-
-	for (u32 i = 0; i < std::size(m_tc_timer); ++i)
-		m_tc_timer[i] = timer_alloc(FUNC(igs036_cpu_device::timer_expired), this);
 }
 
 void igs036_cpu_device::device_reset()
@@ -234,14 +120,6 @@ void igs036_cpu_device::device_reset()
 	std::fill(std::begin(m_encryption_table), std::end(m_encryption_table), 0);
 
 	m_has_decrypted = false;
-	m_pio_out_data = 0;
-
-	for (u32 i = 0; i < 3; ++i)
-	{
-		std::fill(std::begin(m_tc_regs[i]), std::end(m_tc_regs[i]), 0);
-		m_tc_enabled[i] = false;
-		m_tc_timer[i]->adjust(attotime::never);
-	}
 }
 
 DEFINE_DEVICE_TYPE(IGS036,       igs036_cpu_device,       "igs036",       "IGS036")

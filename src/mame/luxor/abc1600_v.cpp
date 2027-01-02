@@ -1723,7 +1723,7 @@ void abc1600_mover_device::render_rows(int end)
 
 	if (m_endisp)
 	{
-		m_bitmap.fill(m_palette->pen(FRAME_POL), rows);
+		m_bitmap.fill(m_palette->pen(BLANK ? 0 : FRAME_POL), rows);
 		m_crtc->screen_update(*m_screen, m_bitmap, frame);
 	}
 	else

@@ -341,10 +341,9 @@ void catalyst_state::pm7200(machine_config &config)
 	m_cuda->linechange_callback().set(m_adbbus, FUNC(adb_bus_device::adb_host_line_w));
 	m_cuda->via_clock_callback().set(m_grandcentral, FUNC(heathrow_device::cb1_w));
 	m_cuda->via_data_callback().set(m_grandcentral, FUNC(heathrow_device::cb2_w));
+	m_cuda->set_quantum_boost(true);
 	m_adbbus->out_adb_callback().set(m_cuda, FUNC(cuda_device::set_adb_line));
 	m_adbbus->out_poweron_callback().set(m_cuda, FUNC(cuda_device::set_adb_power));
-
-	config.set_perfect_quantum(m_maincpu);
 
 	m_grandcentral->pb3_callback().set(m_cuda, FUNC(cuda_device::get_treq));
 	m_grandcentral->pb4_callback().set(m_cuda, FUNC(cuda_device::set_byteack));

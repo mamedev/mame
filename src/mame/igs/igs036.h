@@ -7,6 +7,8 @@
 
 #include "cpu/arm7/arm7.h"
 #include "machine/atmel_arm_aic.h"
+#include "machine/atmel_arm_pio.h"
+#include "machine/atmel_arm_tc.h"
 
 class igs036_cpu_device : public arm946es_cpu_device
 {
@@ -18,8 +20,8 @@ public:
 
 	u8 const *get_encryption_table() const { return m_encryption_table; }
 
-	auto set_gpio_r() { return m_read_gpio.bind(); }
-	auto set_gpio_w() { return m_write_gpio.bind(); }
+	auto set_gpio_r() { return m_pio.lookup()->in_callback(); }
+	auto set_gpio_w() { return m_pio.lookup()->out_callback(); }
 	auto set_do_decrypt() { return m_do_decrypt.bind(); }
 
 	bool get_has_decrypted() const { return m_has_decrypted; }
@@ -36,27 +38,14 @@ private:
 	void encryption_control_w(offs_t offset, u32 data, u32 mem_mask);
 	u8 encryption_r(offs_t offset);
 	void encryption_w(offs_t offset, u8 data);
-	u32 gpio_r();
-	void gpio_w(offs_t offset, u32 data, u32 mem_mask = ~0U);
-	u32 gpio_out_r();
-
-	u32 timer_r(offs_t offset);
-	void timer_w(offs_t offset, u32 data, u32 mem_mask = ~0U);
-	void timer_schedule(u32 channel);
-	u32 timer_clock(u32 channel) const;
-	TIMER_CALLBACK_MEMBER(timer_expired);
 
 	required_device<arm_aic_device> m_arm_aic;
-	devcb_read32 m_read_gpio;
-	devcb_write32 m_write_gpio;
+	required_device<at91_pio_device> m_pio;
+	required_device<at91_tc_device> m_tc;
 	devcb_write_line m_do_decrypt;
 
-	emu_timer *m_tc_timer[3];
-	u32 m_tc_regs[3][16];
-	bool m_tc_enabled[3];
 	u8 m_encryption_table[0x100];
 	bool m_has_decrypted;
-	u32 m_pio_out_data;
 };
 
 DECLARE_DEVICE_TYPE(IGS036,       igs036_cpu_device)

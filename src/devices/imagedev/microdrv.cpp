@@ -25,40 +25,134 @@
 ***************************************************************************/
 
 namespace {
-	constexpr int MDV_SECTOR_COUNT           = 255;
-	constexpr int MDV_SECTOR_LENGTH          = 686;
-	constexpr int MDV_IMAGE_LENGTH           = MDV_SECTOR_COUNT * MDV_SECTOR_LENGTH;
 
-	// QLAY image format: sector byte layout
-	[[maybe_unused]]
-	constexpr int MDV_OFFSET_HEADER_PREAMBLE = 0;   // 10x00 + 2xFF (unused, only for reference)
-	constexpr int MDV_OFFSET_HEADER          = 12;  // sflag, sno, name[10], rand[2], csum[2]
-	constexpr int MDV_OFFSET_BLOCK_PREAMBLE  = 28;  // 10x00 + 2xFF
-	constexpr int MDV_OFFSET_BLOCK_HEADER    = 40;  // fno, bno, csum[2]
-	constexpr int MDV_OFFSET_DATA_PREAMBLE   = 44;  // 6x00 + 2xFF
-	constexpr int MDV_OFFSET_DATA            = 52;  // 512 data + csum[2]
-	[[maybe_unused]]
-	constexpr int MDV_OFFSET_FILLER          = 566; // (unused, only for reference)
+constexpr int MDV_SECTOR_COUNT           = 255;
+constexpr int MDV_SECTOR_LENGTH          = 686;
+constexpr int MDV_IMAGE_LENGTH           = MDV_SECTOR_COUNT * MDV_SECTOR_LENGTH;
 
-	// record sizes on tape (after the preamble sync)
-	constexpr int MDV_HEADER_LENGTH          = 16;  // sflag, sno, name[10], rand[2], csum[2]
-	constexpr int MDV_BLOCK_HEADER_LENGTH    = 4;   // fno, bno, csum[2]
-	constexpr int MDV_DATA_LENGTH            = 514; // 512 data + csum[2]
+// QLAY image format: sector byte layout
+[[maybe_unused]]
+constexpr int MDV_OFFSET_HEADER_PREAMBLE = 0;   // 10x00 + 2xFF (unused, only for reference)
+constexpr int MDV_OFFSET_HEADER          = 12;  // sflag, sno, name[10], rand[2], csum[2]
+constexpr int MDV_OFFSET_BLOCK_PREAMBLE  = 28;  // 10x00 + 2xFF
+constexpr int MDV_OFFSET_BLOCK_HEADER    = 40;  // fno, bno, csum[2]
+constexpr int MDV_OFFSET_DATA_PREAMBLE   = 44;  // 6x00 + 2xFF
+constexpr int MDV_OFFSET_DATA            = 52;  // 512 data + csum[2]
+[[maybe_unused]]
+constexpr int MDV_OFFSET_FILLER          = 566; // (unused, only for reference)
 
-	// 40us/byte deduced from Minerva ROM sources
-	// Both tracks shift one bit per tick, so a byte pair takes 8 ticks
-	// 80us -> 100kHz per track
-	constexpr int MDV_BITRATE                = 100000;
+// record sizes on tape (after the preamble sync)
+constexpr int MDV_HEADER_LENGTH          = 16;  // sflag, sno, name[10], rand[2], csum[2]
+constexpr int MDV_BLOCK_HEADER_LENGTH    = 4;   // fno, bno, csum[2]
+constexpr int MDV_DATA_LENGTH            = 514; // 512 data + csum[2]
 
-	// Tape timeline in byte-pair positions.
-	// QLAY images store no erased regions, they have to be reconstructed
-	// One byte pair is 80us
-	constexpr int MDV_PAIRS_HEADER           = 14;  // QLAY bytes 0-27
-	constexpr int MDV_PAIRS_BLOCK_GAP        = 35;  // 2.8ms erased gap between header and block
-	constexpr int MDV_PAIRS_BLOCK            = 269; // QLAY bytes 28-565
-	constexpr int MDV_PAIRS_SECTOR_GAP       = 60;  // 4.8ms erased gap (filler)
-	constexpr int MDV_PAIRS_PER_SECTOR       = MDV_PAIRS_HEADER + MDV_PAIRS_BLOCK_GAP + MDV_PAIRS_BLOCK + MDV_PAIRS_SECTOR_GAP;
-	constexpr int MDV_TAPE_PAIRS             = MDV_SECTOR_COUNT * MDV_PAIRS_PER_SECTOR;
+// 40us/byte deduced from Minerva ROM sources
+// Both tracks shift one bit per tick, so a byte pair takes 8 ticks
+// 80us -> 100kHz per track
+constexpr int MDV_BITRATE                = 100000;
+
+// Tape timeline in byte-pair positions.
+// QLAY images store no erased regions, they have to be reconstructed
+// One byte pair is 80us
+constexpr int MDV_PAIRS_HEADER           = 14;  // QLAY bytes 0-27
+constexpr int MDV_PAIRS_BLOCK_GAP        = 35;  // 2.8ms erased gap between header and block
+constexpr int MDV_PAIRS_BLOCK            = 269; // QLAY bytes 28-565
+constexpr int MDV_PAIRS_SECTOR_GAP       = 60;  // 4.8ms erased gap (filler)
+constexpr int MDV_PAIRS_PER_SECTOR       = MDV_PAIRS_HEADER + MDV_PAIRS_BLOCK_GAP + MDV_PAIRS_BLOCK + MDV_PAIRS_SECTOR_GAP;
+constexpr int MDV_TAPE_PAIRS             = MDV_SECTOR_COUNT * MDV_PAIRS_PER_SECTOR;
+
+// Helper functions for tape_to_image
+
+bool read_tape_record_header(
+		uint8_t *image, const std::vector<uint8_t> &tape_data,
+		int &slot, int &next_slot, size_t &p)
+{
+	if (p + MDV_HEADER_LENGTH > tape_data.size() || next_slot >= MDV_SECTOR_COUNT)
+		return false;
+
+	slot = next_slot;
+	next_slot += 1;
+
+	uint8_t *sector = image + slot * MDV_SECTOR_LENGTH;
+	sector[10] = 0xff;
+	sector[11] = 0xff;
+	memcpy(sector + MDV_OFFSET_HEADER, tape_data.data() + p, MDV_HEADER_LENGTH);
+	p += MDV_HEADER_LENGTH;
+
+	return true;
+}
+
+void fill_image_data_record(uint8_t *image, const uint8_t *data_header, const uint8_t *data, int slot)
+{
+	uint8_t *sector = image + slot * MDV_SECTOR_LENGTH;
+	sector[MDV_OFFSET_BLOCK_PREAMBLE + 10] = 0xff;
+	sector[MDV_OFFSET_BLOCK_PREAMBLE + 11] = 0xff;
+	memcpy(sector + MDV_OFFSET_BLOCK_HEADER, data_header, MDV_BLOCK_HEADER_LENGTH);
+	sector[MDV_OFFSET_DATA_PREAMBLE + 6] = 0xff;
+	sector[MDV_OFFSET_DATA_PREAMBLE + 7] = 0xff;
+	memcpy(sector + MDV_OFFSET_DATA, data, MDV_DATA_LENGTH);
+};
+
+
+bool read_tape_record_data(
+		uint8_t *image, const std::vector<uint8_t> &tape_data,
+		int slot, size_t &p, std::vector<uint8_t> &orphan)
+{
+	if (p + MDV_BLOCK_HEADER_LENGTH > tape_data.size())
+		return false;
+
+	// keep data header pointer, it's copied only if a valid data is found
+	const uint8_t *data_header = tape_data.data() + p;
+	p += MDV_BLOCK_HEADER_LENGTH;
+
+	// sync on the inner (smaller) preamble
+	size_t d = p;
+	while (d + 1 < tape_data.size() && tape_data[d] == 0x00)
+		d++;
+
+	if (d + 1 < tape_data.size() && tape_data[d] == 0xff && tape_data[d + 1] == 0xff)
+	{
+		d += 2;
+		if (d + MDV_DATA_LENGTH > tape_data.size())
+			return true; // it seems ROM can produce header only sectors (orphans?)
+		if (slot >= 0)
+		{
+			fill_image_data_record(image, data_header, tape_data.data() + d, slot);
+		}
+		else if (orphan.empty())
+		{
+			// a data record arrived before any header at start of tape
+			// keep it aside to pair it later with the last header on tape
+			orphan.assign(data_header, data_header + MDV_BLOCK_HEADER_LENGTH);
+			orphan.insert(orphan.end(), tape_data.data() + d, tape_data.data() + d + MDV_DATA_LENGTH);
+		}
+
+		p = d + MDV_DATA_LENGTH;
+	}
+	// no data record found: leave p after the block header
+	// and resync on the next preamble
+	return true;
+}
+
+bool read_tape_record(
+		uint8_t *image, const std::vector<uint8_t> &tape_data,
+		int &slot, int &next_slot, size_t &p, std::vector<uint8_t> &orphan)
+{
+	if (p >= tape_data.size())
+		return false;
+
+	if (tape_data[p] == 0xff)
+	{
+		if (!read_tape_record_header(image, tape_data, slot, next_slot, p))
+			return false;
+	}
+	else if (!read_tape_record_data(image, tape_data, slot, p, orphan))
+	{
+		return false;
+	}
+	return true;
+}
+
 } // anonymous namespace
 
 /***************************************************************************
@@ -78,12 +172,16 @@ microdrive_image_device::microdrive_image_device(const machine_config &mconfig, 
 {
 }
 
+microdrive_image_device::~microdrive_image_device()
+{
+}
+
 void microdrive_image_device::device_start()
 {
 	// allocate the tape timeline
-	m_left = std::make_unique<uint8_t[]>(MDV_TAPE_PAIRS);
-	m_right = std::make_unique<uint8_t[]>(MDV_TAPE_PAIRS);
-	m_erased = std::make_unique<uint8_t[]>(MDV_TAPE_PAIRS);
+	m_left = std::make_unique<uint8_t []>(MDV_TAPE_PAIRS);
+	m_right = std::make_unique<uint8_t []>(MDV_TAPE_PAIRS);
+	m_erased = std::make_unique<uint8_t []>(MDV_TAPE_PAIRS);
 	memset(m_erased.get(), 1, MDV_TAPE_PAIRS); // no tape == all erased
 
 	// allocate timers
@@ -162,103 +260,6 @@ void microdrive_image_device::tape_from_image(const uint8_t *image)
 			m_erased[pos] = 0;
 		}
 	}
-}
-
-// Helper functions for tape_to_image
-
-bool read_tape_record_header(uint8_t *image, const std::vector<uint8_t> &tape_data,
-	int &slot, int &next_slot, size_t &p)
-{
-	if (p + MDV_HEADER_LENGTH > tape_data.size() || next_slot >= MDV_SECTOR_COUNT) {
-		return false;
-	}
-
-	slot = next_slot;
-	next_slot += 1;
-
-	uint8_t *sector = image + slot * MDV_SECTOR_LENGTH;
-	sector[10] = 0xff;
-	sector[11] = 0xff;
-	memcpy(sector + MDV_OFFSET_HEADER, tape_data.data() + p, MDV_HEADER_LENGTH);
-	p += MDV_HEADER_LENGTH;
-
-	return true;
-}
-
-void fill_image_data_record(uint8_t *image, const uint8_t *data_header, const uint8_t *data, int slot)
-{
-	uint8_t *sector = image + slot * MDV_SECTOR_LENGTH;
-	sector[MDV_OFFSET_BLOCK_PREAMBLE + 10] = 0xff;
-	sector[MDV_OFFSET_BLOCK_PREAMBLE + 11] = 0xff;
-	memcpy(sector + MDV_OFFSET_BLOCK_HEADER, data_header, MDV_BLOCK_HEADER_LENGTH);
-	sector[MDV_OFFSET_DATA_PREAMBLE + 6] = 0xff;
-	sector[MDV_OFFSET_DATA_PREAMBLE + 7] = 0xff;
-	memcpy(sector + MDV_OFFSET_DATA, data, MDV_DATA_LENGTH);
-};
-
-
-bool read_tape_record_data(uint8_t *image, const std::vector<uint8_t> &tape_data,
-						   const int &slot, size_t &p, std::vector<uint8_t> &orphan)
-{
-	if (p + MDV_BLOCK_HEADER_LENGTH > tape_data.size()) {
-		return false;
-	}
-
-	// keep data header pointer, it's copied only if a valid data is found
-	const uint8_t *data_header = tape_data.data() + p;
-	p += MDV_BLOCK_HEADER_LENGTH;
-
-	// sync on the inner (smaller) preamble
-	size_t d = p;
-	while (d + 1 < tape_data.size() && tape_data[d] == 0x00) {
-		d++;
-	}
-
-	if (d + 1 < tape_data.size() && tape_data[d] == 0xff && tape_data[d + 1] == 0xff)
-	{
-		d += 2;
-		if (d + MDV_DATA_LENGTH > tape_data.size()) {
-			return true; // it seems ROM can produce header only sectors (orphans?)
-		}
-		if (slot >= 0)
-		{
-			fill_image_data_record(image, data_header, tape_data.data() + d, slot);
-		}
-		else if (orphan.empty())
-		{
-			// a data record arrived before any header at start of tape
-			// keep it aside to pair it later with the last header on tape
-			orphan.assign(data_header, data_header + MDV_BLOCK_HEADER_LENGTH);
-			orphan.insert(orphan.end(), tape_data.data() + d, tape_data.data() + d + MDV_DATA_LENGTH);
-		}
-
-		p = d + MDV_DATA_LENGTH;
-	}
-	// no data record found: leave p after the block header
-	// and resync on the next preamble
-	return true;
-}
-
-bool read_tape_record(uint8_t *image, const std::vector<uint8_t> &tape_data,
-	int &slot, int &next_slot, size_t &p, std::vector<uint8_t> &orphan)
-{
-	if (p >= tape_data.size())
-	{
-		return false;
-	}
-
-	if (tape_data[p] == 0xff)
-	{
-		if (!read_tape_record_header(image, tape_data, slot, next_slot, p))
-		{
-			return false;
-		}
-	}
-	else if (!read_tape_record_data(image, tape_data, slot, p, orphan))
-	{
-		return false;
-	}
-	return true;
 }
 
 //-------------------------------------------------
@@ -367,7 +368,7 @@ std::pair<std::error_condition, std::string> microdrive_image_device::call_load(
 
 	m_bit_offset = 0;
 	m_byte_pair_offset = 0;
-	m_clk = 0;
+	m_clk = 0; // FIXME: external input changing in response it internal event
 	m_gap_level = -1;
 	m_dirty = false;
 

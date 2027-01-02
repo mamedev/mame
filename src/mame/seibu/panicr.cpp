@@ -5,8 +5,11 @@ Panic Road
 ----------
 
 TODO:
- - collisions don't always work, you can hit the ball out of the playfield quite easily if you know how, hence MACHINE_NOT_WORKING
- - are priorities with sprites 100%, sprite-sprite priorities are ugly in many places, maybe the SEI0010BU are 3 sprite chips?
+ - verify collision readback during changes in scroll.  Two shakes during
+   a tunnel launch can reverse the ball back through the opening.
+ - verify sprite priorities against the PCB
+
+Program addresses below refer to the Japanese set.
 
 --
 
@@ -106,7 +109,7 @@ private:
 	void t5182shared_w(offs_t offset, uint8_t data);
 
 	TILE_GET_INFO_MEMBER(get_bgtile_info);
-	TILE_GET_INFO_MEMBER(get_infotile_info_2);
+	TILE_GET_INFO_MEMBER(get_collision_tile_info);
 	TILE_GET_INFO_MEMBER(get_txttile_info);
 
 	virtual void machine_start() override ATTR_COLD;
@@ -115,7 +118,7 @@ private:
 	void panicr_palette(palette_device &palette) const;
 
 	uint32_t screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
-	void draw_sprites(bitmap_ind16 &bitmap, const rectangle &cliprect);
+	void draw_sprites(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect);
 
 	TIMER_DEVICE_CALLBACK_MEMBER(scanline);
 	IRQ_CALLBACK_MEMBER(cpu_acknowledge_irq);
@@ -136,14 +139,11 @@ private:
 	required_region_ptr<uint8_t> m_attrrom;
 
 	tilemap_t *m_bgtilemap = nullptr;
-	tilemap_t *m_infotilemap_2 = nullptr;
+	tilemap_t *m_collision_tilemap = nullptr;
 	tilemap_t *m_txttilemap = nullptr;
 
 	int m_scrollx = 0;
-	std::unique_ptr<bitmap_ind16> m_temprender;
-	std::unique_ptr<bitmap_ind16> m_tempbitmap_1;
-	rectangle m_tempbitmap_clip;
-
+	bool m_cocktail_flip = false;
 	uint8_t m_irq_vector = 0;
 };
 
@@ -212,7 +212,7 @@ TILE_GET_INFO_MEMBER(panicr_state::get_bgtile_info)
 }
 
 
-TILE_GET_INFO_MEMBER(panicr_state::get_infotile_info_2)
+TILE_GET_INFO_MEMBER(panicr_state::get_collision_tile_info)
 {
 	int code = m_tilerom[tile_index];
 	int const attr = m_attrrom[tile_index];
@@ -240,6 +240,7 @@ TILE_GET_INFO_MEMBER(panicr_state::get_txttile_info)
 
 void panicr_state::machine_start()
 {
+	save_item(NAME(m_cocktail_flip));
 	save_item(NAME(m_irq_vector));
 }
 
@@ -251,7 +252,8 @@ void panicr_state::machine_reset()
 void panicr_state::video_start()
 {
 	m_bgtilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(panicr_state::get_bgtile_info)), TILEMAP_SCAN_ROWS, 16,16, 1024,16);
-	m_infotilemap_2 = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(panicr_state::get_infotile_info_2)), TILEMAP_SCAN_ROWS, 16,16, 1024,16);
+	m_bgtilemap->map_pens_to_layer(0, 0x10, 0x10, TILEMAP_PIXEL_LAYER1);
+	m_collision_tilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(panicr_state::get_collision_tile_info)), TILEMAP_SCAN_ROWS, 16,16, 1024,16);
 
 	m_txttilemap = &machine().tilemap().create(*m_gfxdecode, tilemap_get_info_delegate(*this, FUNC(panicr_state::get_txttile_info)), TILEMAP_SCAN_ROWS, 8,8, 32,32);
 	m_txttilemap->configure_groups(*m_gfxdecode->gfx(0), 0);
@@ -259,77 +261,36 @@ void panicr_state::video_start()
 	save_item(NAME(m_scrollx));
 }
 
-void panicr_state::draw_sprites(bitmap_ind16 &bitmap,const rectangle &cliprect )
+void panicr_state::draw_sprites(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
-	// ssss ssss | Fx-- cccc | yyyy yyyy | xxxx xxxx
-
-	for (int offs = m_spriteram.bytes() - 16; offs >= 0; offs -= 16)
+	// 0xf6092 clears 192 entries at 0x20-byte intervals.  0xf3464 divides
+	// these into three lists starting at 0x2000, 0x2300 and 0x3500.
+	// ssss ssss | FxP- cccc | yyyy yyyy | xxxx xxxx
+	for (int offs = 0; offs < 0x1800; offs += 0x20)
 	{
-		bool const flipx = false;
-		bool const flipy = BIT(m_spriteram[offs + 1], 7);
+		uint8_t const attr = m_spriteram[offs + 1];
 		int const y = m_spriteram[offs + 2];
-		int x = m_spriteram[offs + 3];
-		if (BIT(m_spriteram[offs + 1], 6)) x -= 0x100;
+		int const x = m_spriteram[offs + 3] - (BIT(attr, 6) ? 0x100 : 0);
+		uint32_t const color = attr & 0x0f;
+		uint32_t const sprite = m_spriteram[offs] | (uint32_t(*m_spritebank) << 8);
 
-		if (BIT(m_spriteram[offs + 1], 5))
-		{
-			// often set
-		}
-
-		if (BIT(m_spriteram[offs + 1], 4))
-		{
-			popmessage("(BIT(spriteram[offs + 1], 4)) %02x\n", BIT(m_spriteram[offs + 1], 4));
-		}
-
-		uint32_t const color = m_spriteram[offs + 1] & 0x0f;
-		uint32_t const sprite = m_spriteram[offs + 0] | (*m_spritebank << 8);
-
-		m_gfxdecode->gfx(2)->transmask(bitmap,cliprect,
-				sprite,
-				color, flipx, flipy, x, y,
-				m_palette->transpen_mask(*m_gfxdecode->gfx(2), color, 0));
+		// Normally the ball is last in the middle list.  When it can
+		// cross obstacles, 0xf3587 puts it first and sets bit 5, apparently
+		// giving it priority over foreground pixels as well.
+		uint32_t const pmask = BIT(attr, 5) ? 0 : GFX_PMASK_1;
+		m_gfxdecode->gfx(2)->prio_transmask(bitmap, cliprect, sprite, color, false, BIT(attr, 7), x, y,
+				screen.priority(), pmask, m_palette->transpen_mask(*m_gfxdecode->gfx(2), color, 0));
 	}
 }
 
 uint32_t panicr_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
+	screen.priority().fill(0, cliprect);
 	m_bgtilemap->set_scrollx(0, m_scrollx);
-	m_bgtilemap->draw(screen, *m_temprender, m_tempbitmap_clip, 0,0);
-
-//  m_infotilemap_2->set_scrollx(0, m_scrollx);
-//  m_infotilemap_2->draw(screen, *m_temprender, m_tempbitmap_clip, 0,0);
-
-	bitmap.fill(m_palette->black_pen(), cliprect);
-
-	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
-	{
-		uint16_t const *const srcline = &m_temprender->pix(y);
-		uint16_t *const dstline = &bitmap.pix(y);
-
-		for (int x = cliprect.left(); x <= cliprect.right(); x++)
-		{
-			uint16_t const dat = srcline[x];
-
-			dstline[x] = ((dat & 0x00f) | ((dat & 0x1e0)>>0)) + 0x200;
-		}
-	}
-
-	draw_sprites(bitmap,cliprect);
-
-	for (int y = cliprect.top(); y <= cliprect.bottom(); y++)
-	{
-		uint16_t const *const srcline = &m_temprender->pix(y);
-		uint16_t *const dstline = &bitmap.pix(y);
-
-		for (int x = cliprect.left(); x <= cliprect.right(); x++)
-		{
-			uint16_t const dat = srcline[x];
-			if (dat & 0x10)
-				dstline[x] = ((dat & 0x00f) | ((dat & 0x1e0)>>0)) + 0x200;
-		}
-	}
-
-	m_txttilemap->draw(screen, bitmap, cliprect, 0,0);
+	m_bgtilemap->draw(screen, bitmap, cliprect, TILEMAP_DRAW_LAYER0, 0);
+	m_bgtilemap->draw(screen, bitmap, cliprect, TILEMAP_DRAW_LAYER1, 1);
+	draw_sprites(screen, bitmap, cliprect);
+	m_txttilemap->draw(screen, bitmap, cliprect, 0, 0);
 
 	return 0;
 }
@@ -351,38 +312,28 @@ void panicr_state::textram_w(offs_t offset, uint8_t data)
 
 uint8_t panicr_state::collision_r(offs_t offset)
 {
-	// re-render the collision data here
-	// collisions are based on 2 bits from the tile data, relative to a page of tiles
-	//
-	// the 2 collision bits represent
-	// solid areas of the playfield
-	// areas where flippers affect the ball
-	//
-	// there is a 3rd additional bit that is used as priority, we're not concerned about that here
+	// The game reads five bytes per line for a 16-pixel ball.  The four
+	// masks at 0xf6b46 shift the outline left by two bits per pixel, so
+	// the first pixel of each byte is in bits 1:0 (bit 1 is solid, bit 0
+	// enables flipper collisions).
+	int const y = offset >> 6;
 
-	m_infotilemap_2->set_scrollx(0, m_scrollx & 0xffff);
-	m_infotilemap_2->draw(*m_screen, *m_tempbitmap_1, m_tempbitmap_clip, 0,0);
+	// 0xf2e3c adds the current scroll and a displacement set at 0xf0082
+	// to the ball's screen X.  For the second player in cocktail mode
+	// the displacement changes from +4 to -8 and 0xf2e86 inverts A0.
+	// The sprite already accounts for the next scroll, but the registers
+	// still select the current 256-pixel window during readback.
+	int const column = offset & 0x3f;
+	int const first_pixel = m_cocktail_flip ? ((column ^ 1) * 4 + 8) : (column * 4 - 4);
+	int const x = (first_pixel - m_scrollx) & 0xff;
+	uint16_t const *const line = &m_collision_tilemap->pixmap().pix(y);
+	uint8_t data = 0;
 
-	int actual_column = offset & 0x3f;
-	int const actual_line = offset >> 6;
-
-	actual_column = actual_column * 4;
-
-	actual_column -= m_scrollx;
-	actual_column &= 0xff;
-
-	uint8_t ret = 0;
-	uint16_t const *const srcline = &m_tempbitmap_1->pix(actual_line);
-
-	ret |= (srcline[(actual_column + 0) & 0xff] & 3) << 6;
-	ret |= (srcline[(actual_column + 1) & 0xff] & 3) << 4;
-	ret |= (srcline[(actual_column + 2) & 0xff] & 3) << 2;
-	ret |= (srcline[(actual_column + 3) & 0xff] & 3) << 0;
-
-	if (!machine().side_effects_disabled())
-		logerror("%06x: (scroll x upper bits is %04x (full %04x)) read %d %d\n", m_maincpu->pc(), (m_scrollx&0xff00)>>8, m_scrollx,  actual_line, actual_column);
-
-	return ret;
+	for (int i = 0; i < 4; i++)
+	{
+		data |= (line[(m_scrollx + ((x + i) & 0xff)) & 0x3fff] & 3) << (2 * i);
+	}
+	return data;
 }
 
 
@@ -400,6 +351,9 @@ void panicr_state::scrollx_hi_w(uint8_t data)
 
 void panicr_state::output_w(uint8_t data)
 {
+	// 0xf5695 selects the cocktail orientation with bit 2.
+	m_cocktail_flip = BIT(data, 2);
+
 	// d6, d7: play counter? (it only triggers on 1st coin)
 	machine().bookkeeping().coin_counter_w(0, BIT(data, 6));
 	machine().bookkeeping().coin_counter_w(1, BIT(data, 7));
@@ -426,9 +380,12 @@ void panicr_state::t5182shared_w(offs_t offset, uint8_t data)
 
 void panicr_state::panicr_map(address_map &map)
 {
-	map(0x00000, 0x01fff).ram().share(m_mainram);
-	map(0x02000, 0x03cff).ram().share(m_spriteram); // how big is sprite ram, some places definitely have sprites at 3000+
-	map(0x03d00, 0x03fff).ram();
+	// If the ball gets a negative Y position (shake+tunnel), 0xf2e8a reads the first collision row at
+	// 0x7fc0-0x7fff.  Current working theory is that A14 is not decoded for RAM, and indeed mirroring
+	// RAM there prevents the ball from going haywire.
+	map(0x00000, 0x01fff).mirror(0x04000).ram().share(m_mainram);
+	map(0x02000, 0x03cff).mirror(0x04000).ram().share(m_spriteram); // sprite lists occupy 0x2000-0x37ff
+	map(0x03d00, 0x03fff).mirror(0x04000).ram();
 	map(0x08000, 0x0bfff).r(FUNC(panicr_state::collision_r));
 	map(0x0c000, 0x0cfff).ram().w(FUNC(panicr_state::textram_w)).share(m_textram);
 	map(0x0d000, 0x0d000).w(m_t5182, FUNC(t5182_device::sound_irq_w));
@@ -556,7 +513,7 @@ static const gfx_layout bgtilelayout =
 };
 
 
-static const gfx_layout infotilelayout_2 =
+static constexpr gfx_layout collisionlayout =
 {
 	16,16,
 	RGN_FRAC(1,4),
@@ -589,7 +546,7 @@ static GFXDECODE_START( gfx_panicr )
 	GFXDECODE_ENTRY( "chars",   0, charlayout,       0x000,  8 )
 	GFXDECODE_ENTRY( "tiles",   0, bgtilelayout,     0x200, 32 )
 	GFXDECODE_ENTRY( "sprites", 0, spritelayout,     0x100, 16 )
-	GFXDECODE_ENTRY( "tiles",   0, infotilelayout_2, 0x100, 16 ) // palette is just to make it viewable with F4
+	GFXDECODE_ENTRY( "tiles",   0, collisionlayout,   0x100, 16 ) // palette is just to make it viewable with F4
 
 GFXDECODE_END
 
@@ -816,13 +773,6 @@ void panicr_state::init_panicr()
 			memcpy(&rom[i + (size / 16) * j], &buf[i * 16 + 8 * j], 8);
 		}
 	}
-
-	m_tempbitmap_1 = std::make_unique<bitmap_ind16>(256, 256);
-	m_temprender = std::make_unique<bitmap_ind16>(256, 256);
-	m_tempbitmap_clip.set(0, 256-1, 0, 256-1);
-
-	m_tempbitmap_1->fill(0, m_tempbitmap_clip);
-
 }
 
 } // anonymous namespace

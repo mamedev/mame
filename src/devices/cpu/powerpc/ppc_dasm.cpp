@@ -1,9 +1,9 @@
 // license:BSD-3-Clause
-// copyright-holders:Aaron Giles
+// copyright-holders:Aaron Giles, R. Belmont
 /*
- * disasm.c
+ * ppc_dasm.cpp
  *
- * PowerPC 603e disassembler.
+ * POWER and PowerPC disassembler.
  *
  * When possible, invalid forms of instructions are checked for. To the best
  * of my knowledge, all appropriate load/store instructions are checked. I'm
@@ -344,6 +344,46 @@ const powerpc_disassembler::IDESCR powerpc_disassembler::itab[] =
 	{ "tlbld",  D_OP(31)|D_XO(978), M_RB,                       F_RB,           0,              I_POWERPC },
 	{ "tlbli",  D_OP(31)|D_XO(1010),M_RB,                       F_RB,           0,              I_POWERPC },
 
+	// Gekko locked cache and paired singles
+	{ "dcbz_l",     D_OP(4)|D_XO(1014), M_RA|M_RB,                  F_RA_0_RB,          0,         I_PS },
+	{ "ps_cmpu0",   D_OP(4)|D_XO(0),   M_CRFD|M_RA|M_RB,           F_FCMP,             0,         I_PS },
+	{ "ps_cmpo0",   D_OP(4)|D_XO(32),  M_CRFD|M_RA|M_RB,           F_FCMP,             0,         I_PS },
+	{ "ps_cmpu1",   D_OP(4)|D_XO(64),  M_CRFD|M_RA|M_RB,           F_FCMP,             0,         I_PS },
+	{ "ps_cmpo1",   D_OP(4)|D_XO(96),  M_CRFD|M_RA|M_RB,           F_FCMP,             0,         I_PS },
+	{ "ps_sum0",    D_OP(4)|D_XO(10),  M_RT|M_RA|M_RB|M_REGC|M_RC, F_FRT_FRA_FRC_FRB,  FL_RC,     I_PS },
+	{ "ps_sum1",    D_OP(4)|D_XO(11),  M_RT|M_RA|M_RB|M_REGC|M_RC, F_FRT_FRA_FRC_FRB,  FL_RC,     I_PS },
+	{ "ps_muls0",   D_OP(4)|D_XO(12),  M_RT|M_RA|M_REGC|M_RC,      F_FRT_FRA_FRC,      FL_RC,     I_PS },
+	{ "ps_muls1",   D_OP(4)|D_XO(13),  M_RT|M_RA|M_REGC|M_RC,      F_FRT_FRA_FRC,      FL_RC,     I_PS },
+	{ "ps_madds0",  D_OP(4)|D_XO(14),  M_RT|M_RA|M_RB|M_REGC|M_RC, F_FRT_FRA_FRC_FRB,  FL_RC,     I_PS },
+	{ "ps_madds1",  D_OP(4)|D_XO(15),  M_RT|M_RA|M_RB|M_REGC|M_RC, F_FRT_FRA_FRC_FRB,  FL_RC,     I_PS },
+	{ "ps_div",     D_OP(4)|D_XO(18),  M_RT|M_RA|M_RB|M_RC,        F_FRT_FRA_FRB,      FL_RC,     I_PS },
+	{ "ps_sub",     D_OP(4)|D_XO(20),  M_RT|M_RA|M_RB|M_RC,        F_FRT_FRA_FRB,      FL_RC,     I_PS },
+	{ "ps_add",     D_OP(4)|D_XO(21),  M_RT|M_RA|M_RB|M_RC,        F_FRT_FRA_FRB,      FL_RC,     I_PS },
+	{ "ps_sel",     D_OP(4)|D_XO(23),  M_RT|M_RA|M_RB|M_REGC|M_RC, F_FRT_FRA_FRC_FRB,  FL_RC,     I_PS },
+	{ "ps_mul",     D_OP(4)|D_XO(25),  M_RT|M_RA|M_REGC|M_RC,      F_FRT_FRA_FRC,      FL_RC,     I_PS },
+	{ "ps_res",     D_OP(4)|D_XO(24),  M_RT|M_RB|M_RC,             F_FRT_FRB,          FL_RC,     I_PS },
+	{ "ps_rsqrte",  D_OP(4)|D_XO(26),  M_RT|M_RB|M_RC,             F_FRT_FRB,          FL_RC,     I_PS },
+	{ "ps_msub",    D_OP(4)|D_XO(28),  M_RT|M_RA|M_RB|M_REGC|M_RC, F_FRT_FRA_FRC_FRB,  FL_RC,     I_PS },
+	{ "ps_madd",    D_OP(4)|D_XO(29),  M_RT|M_RA|M_RB|M_REGC|M_RC, F_FRT_FRA_FRC_FRB,  FL_RC,     I_PS },
+	{ "ps_nmsub",   D_OP(4)|D_XO(30),  M_RT|M_RA|M_RB|M_REGC|M_RC, F_FRT_FRA_FRC_FRB,  FL_RC,     I_PS },
+	{ "ps_nmadd",   D_OP(4)|D_XO(31),  M_RT|M_RA|M_RB|M_REGC|M_RC, F_FRT_FRA_FRC_FRB,  FL_RC,     I_PS },
+	{ "ps_neg",     D_OP(4)|D_XO(40),  M_RT|M_RB|M_RC,             F_FRT_FRB,          FL_RC,     I_PS },
+	{ "ps_mr",      D_OP(4)|D_XO(72),  M_RT|M_RB|M_RC,             F_FRT_FRB,          FL_RC,     I_PS },
+	{ "ps_nabs",    D_OP(4)|D_XO(136), M_RT|M_RB|M_RC,             F_FRT_FRB,          FL_RC,     I_PS },
+	{ "ps_abs",     D_OP(4)|D_XO(264), M_RT|M_RB|M_RC,             F_FRT_FRB,          FL_RC,     I_PS },
+	{ "ps_merge00", D_OP(4)|D_XO(528), M_RT|M_RA|M_RB|M_RC,        F_FRT_FRA_FRB,      FL_RC,     I_PS },
+	{ "ps_merge01", D_OP(4)|D_XO(560), M_RT|M_RA|M_RB|M_RC,        F_FRT_FRA_FRB,      FL_RC,     I_PS },
+	{ "ps_merge10", D_OP(4)|D_XO(592), M_RT|M_RA|M_RB|M_RC,        F_FRT_FRA_FRB,      FL_RC,     I_PS },
+	{ "ps_merge11", D_OP(4)|D_XO(624), M_RT|M_RA|M_RB|M_RC,        F_FRT_FRA_FRB,      FL_RC,     I_PS },
+	{ "psq_lx",     D_OP(4)|D_XO(6),   M_RT|M_RA|M_RB|0x780,       F_PSQ,              0,         I_PS },
+	{ "psq_lux",    D_OP(4)|D_XO(38),  M_RT|M_RA|M_RB|0x780,       F_PSQ,              0,         I_PS },
+	{ "psq_stx",    D_OP(4)|D_XO(7),   M_RT|M_RA|M_RB|0x780,       F_PSQ,              0,         I_PS },
+	{ "psq_stux",   D_OP(4)|D_XO(39),  M_RT|M_RA|M_RB|0x780,       F_PSQ,              0,         I_PS },
+	{ "psq_l",      D_OP(56),          M_RT|M_RA|M_D,              F_PSQ,              0,         I_PS },
+	{ "psq_lu",     D_OP(57),          M_RT|M_RA|M_D,              F_PSQ,              0,         I_PS },
+	{ "psq_st",     D_OP(60),          M_RT|M_RA|M_D,              F_PSQ,              0,         I_PS },
+	{ "psq_stu",    D_OP(61),          M_RT|M_RA|M_D,              F_PSQ,              0,         I_PS },
+
 	// POWER2 instructions
 	{ "lfq",    D_OP(56),           M_RT|M_RA|M_D,              F_FRT_D_RA_0,   0,              I_POWER },
 	{ "lfqu",   D_OP(57),           M_RT|M_RA|M_D,              F_FRT_D_RA_0,   0,              I_POWER },
@@ -372,7 +412,7 @@ const char *const powerpc_disassembler::crnbit[4] = { "ge", "le", "ne", "nso" };
  * no name is associated with the field value, return the value itself.
  */
 
-std::string powerpc_disassembler::SPR(int spr_field)
+std::string powerpc_disassembler::SPR(int spr_field) const
 {
 	int spr;
 
@@ -382,6 +422,21 @@ std::string powerpc_disassembler::SPR(int spr_field)
 
 	spr = (spr_field >> 5) & 0x1f;
 	spr |= (spr_field & 0x1f) << 5;
+
+	if (m_implementation & I_PS)
+	{
+		if (spr >= SPRGEKKO_GQR0 && spr < SPRGEKKO_GQR0 + 8)
+			return util::string_format("gqr%d", spr - SPRGEKKO_GQR0);
+		switch (spr)
+		{
+			case SPRGEKKO_HID2: return "hid2";
+			case SPRGEKKO_WPAR: return "wpar";
+			case SPRGEKKO_DMAU: return "dmau";
+			case SPRGEKKO_DMAL: return "dmal";
+			case SPR7XX_MMCR0:  return "mmcr0";
+			case SPR7XX_PMC1:   return "pmc1";
+		}
+	}
 
 	/*
 	 * Append the SPR name to the destination string using strcat()
@@ -970,6 +1025,15 @@ offs_t powerpc_disassembler::dasm_one(std::ostream &stream, uint32_t pc, uint32_
 
 			case F_RT_D_RA:
 				oprs = util::string_format("r%d,%s(r%d)", G_RT(op), signed16, G_RA(op));
+				break;
+
+			case F_PSQ:
+				if ((op >> 26) == 4)
+					oprs = util::string_format("f%d,%s,r%d,%d,%d", G_RT(op), G_RA(op) ? util::string_format("r%d", G_RA(op)) : "0", G_RB(op), BIT(op, 10), BIT(op, 7, 3));
+				else if (G_RA(op))
+					oprs = util::string_format("f%d,%d(r%d),%d,%d", G_RT(op), util::sext(op, 12), G_RA(op), BIT(op, 15), BIT(op, 12, 3));
+				else
+					oprs = util::string_format("f%d,%d,%d,%d", G_RT(op), util::sext(op, 12), BIT(op, 15), BIT(op, 12, 3));
 				break;
 
 			case F_FRT_D_RA_0:

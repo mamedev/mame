@@ -58,7 +58,8 @@ Notes:
 //  DEVICE DEFINITIONS
 //**************************************************************************
 
-DEFINE_DEVICE_TYPE(DATABOARD_4105, databoard_4105_device, "db4105", "DataBoard 4105 SASI controller")
+DEFINE_DEVICE_TYPE(DATABOARD_4105, databoard_4105_device, "db4105", "DataBoard 4105-10 SASI controller")
+DEFINE_DEVICE_TYPE(DATABOARD_4105_00, databoard_4105_00_device, "db4105_00", "DataBoard 4105-00 SASI controller")
 
 
 //-------------------------------------------------
@@ -79,21 +80,27 @@ void databoard_4105_device::device_add_mconfig(machine_config &config)
 
 INPUT_PORTS_START( databoard_4105 )
 	PORT_START("1E")
-	PORT_DIPNAME( 0x03, 0x03, "Stepping" ) PORT_DIPLOCATION("1E:1,2")
+	PORT_DIPNAME( 0x03, 0x03, "Stepping" ) PORT_DIPLOCATION("1E:8,7")
 	PORT_DIPSETTING(    0x00, DEF_STR( Normal ) )
 	PORT_DIPSETTING(    0x01, "Half (Seagate/Texas)" )
 	PORT_DIPSETTING(    0x02, "Half (Tandon)" )
 	PORT_DIPSETTING(    0x03, "Buffered" )
-	PORT_DIPNAME( 0x0c, 0x04, "Heads" ) PORT_DIPLOCATION("1E:3,4")
+	PORT_DIPNAME( 0x0c, 0x04, "Heads" ) PORT_DIPLOCATION("1E:6,5")
 	PORT_DIPSETTING(    0x00, "2" )
 	PORT_DIPSETTING(    0x04, "4" )
 	PORT_DIPSETTING(    0x08, "6" )
 	PORT_DIPSETTING(    0x0c, "8" )
-	PORT_DIPNAME( 0xf0, 0x30, "Drive Type" ) PORT_DIPLOCATION("1E:5,6,7,8")
-	PORT_DIPSETTING(    0x00, "Seagate ST506" )
-	PORT_DIPSETTING(    0x10, "Rodime RO100" )
-	PORT_DIPSETTING(    0x20, "Shugart SA600" )
-	PORT_DIPSETTING(    0x30, "Seagate ST412" )
+	// drive types from the 4105-10C manual, where 0x10, 0x20 and 0x60 are reserved
+	// the ABC 1600 service manual lists the 4105-00 types, but does not name the card revision
+	PORT_DIPNAME( 0x70, 0x30, "Drive Type" ) PORT_DIPLOCATION("1E:4,3,2")
+	PORT_DIPSETTING(    0x00, "Seagate ST5xx" )
+	PORT_DIPSETTING(    0x30, "Seagate ST4xx" )
+	PORT_DIPSETTING(    0x40, "BASF 618x" )
+	PORT_DIPSETTING(    0x50, "Shugart SA7xx" )
+	PORT_DIPSETTING(    0x70, "Vertex V170" ) // ignores stepping and heads
+	PORT_DIPNAME( 0x80, 0x00, "Drive Initialization" ) PORT_DIPLOCATION("1E:1")
+	PORT_DIPSETTING(    0x00, "Required (Xebec/Western Digital)" )
+	PORT_DIPSETTING(    0x80, "Not Required (Adaptec)" )
 
 	PORT_START("5E")
 	PORT_DIPNAME( 0x3f, 0x25, "Card Address" ) PORT_DIPLOCATION("5E:1,2,3,4,5,6")
@@ -118,6 +125,37 @@ ioport_constructor databoard_4105_device::device_input_ports() const
 }
 
 
+//-------------------------------------------------
+//  INPUT_PORTS( databoard_4105_00 )
+//-------------------------------------------------
+
+INPUT_PORTS_START( databoard_4105_00 )
+	PORT_INCLUDE( databoard_4105 )
+
+	PORT_MODIFY("1E")
+	PORT_DIPNAME( 0xf0, 0x30, "Drive Type" ) PORT_DIPLOCATION("1E:4,3,2,1")
+	PORT_DIPSETTING(    0x00, "Seagate ST506" )
+	PORT_DIPSETTING(    0x10, "Rodime RO100" )
+	PORT_DIPSETTING(    0x20, "Shugart SA600" )
+	PORT_DIPSETTING(    0x30, "Seagate ST412" )
+
+	PORT_MODIFY("5E")
+	PORT_BIT( 0x30, 0x20, IPT_CUSTOM )
+	PORT_DIPNAME( 0x0f, 0x05, "Card Address" ) PORT_DIPLOCATION("S:1,2,3,4")
+	PORT_DIPSETTING(    0x05, "37" )
+	PORT_DIPSETTING(    0x06, "38" )
+	PORT_DIPSETTING(    0x0d, "45" )
+
+	PORT_MODIFY("S1")
+	PORT_BIT( 0x01, 0x00, IPT_CUSTOM ) // TREN always connected via delay circuit
+INPUT_PORTS_END
+
+ioport_constructor databoard_4105_00_device::device_input_ports() const
+{
+	return INPUT_PORTS_NAME( databoard_4105_00 );
+}
+
+
 
 //**************************************************************************
 //  LIVE DEVICE
@@ -127,17 +165,30 @@ ioport_constructor databoard_4105_device::device_input_ports() const
 //  databoard_4105_device - constructor
 //-------------------------------------------------
 
-databoard_4105_device::databoard_4105_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
-	device_t(mconfig, DATABOARD_4105, tag, owner, clock),
+databoard_4105_device::databoard_4105_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock) :
+	device_t(mconfig, type, tag, owner, clock),
 	nscsi_device_interface(mconfig, *this),
 	device_abcbus_card_interface(mconfig, *this),
 	m_1e(*this, "1E"),
 	m_5e(*this, "5E"),
 	m_cs(false),
+	m_data_out(0),
 	m_dma(0),
+	m_req(false),
+	m_drq(false),
 	m_pren(1),
 	m_prac(1),
 	m_trrq(1)
+{
+}
+
+databoard_4105_device::databoard_4105_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	databoard_4105_device(mconfig, DATABOARD_4105, tag, owner, clock)
+{
+}
+
+databoard_4105_00_device::databoard_4105_00_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	databoard_4105_device(mconfig, DATABOARD_4105_00, tag, owner, clock)
 {
 }
 
@@ -155,6 +206,7 @@ void databoard_4105_device::device_start()
 	save_item(NAME(m_req));
 	save_item(NAME(m_drq));
 	save_item(NAME(m_pren));
+	save_item(NAME(m_prac));
 	save_item(NAME(m_trrq));
 }
 
@@ -186,6 +238,39 @@ void databoard_4105_device::internal_reset()
 }
 
 
+//-------------------------------------------------
+//  drq_phase - bus phases which raise a request
+//-------------------------------------------------
+
+bool databoard_4105_device::drq_phase() const
+{
+	// status phase, or data phase in CPU mode
+	return (m_scsi_bus->ctrl_r() & S_CTL) ? (m_scsi_bus->ctrl_r() & S_INP) : !DMA_O2;
+}
+
+bool databoard_4105_00_device::drq_phase() const
+{
+	// 4105-00 does not have the LS00 at 4A, which adds the data phase in CPU mode
+	return (m_scsi_bus->ctrl_r() & S_CTL) && (m_scsi_bus->ctrl_r() & S_INP);
+}
+
+
+//-------------------------------------------------
+//  drq_status - DMA request bit in the status
+//-------------------------------------------------
+
+bool databoard_4105_device::drq_status() const
+{
+	return m_drq;
+}
+
+bool databoard_4105_00_device::drq_status() const
+{
+	// not gated by REQ
+	return drq_phase();
+}
+
+
 void databoard_4105_device::update_dma()
 {
 	// TRRQ
@@ -208,23 +293,10 @@ void databoard_4105_device::update_dma()
 	m_slot->trrq_w(DMA_O2 ? m_trrq : 1);
 
 	// DRQ
-	bool io = m_scsi_bus->ctrl_r() & S_INP;
-	m_drq = (!((!cd || !io) && !(!cd && !DMA_O2))) && req;
+	m_drq = drq_phase() && req;
 
 	// IRQ
-	bool irq = 1;
-	if (DMA_O2)
-	{
-		if (DMA_O1 && m_drq)
-		{
-			irq = 0;
-		}
-	}
-	else if (DMA_O3)
-	{
-		irq = 0;
-	}
-	m_slot->irq_w(irq);
+	m_slot->irq_w(!((DMA_O1 && m_drq) || (DMA_O3 && !DMA_O2)));
 }
 
 
@@ -245,9 +317,9 @@ void databoard_4105_device::write_dma_register(uint8_t data)
 	    2
 	    3
 	    4
-	    5       byte interrupt enable?
-	    6       DMA/CPU mode (1=DMA, 0=CPU)?
-	    7       error interrupt enable?
+	    5       CPU mode interrupt
+	    6       DMA/CPU mode (1=DMA, 0=CPU)
+	    7       DMA request interrupt enable
 
 	*/
 
@@ -303,7 +375,8 @@ void databoard_4105_device::scsi_ctrl_changed()
 
 void databoard_4105_device::abcbus_cs(uint8_t data)
 {
-	m_cs = (data == m_5e->read());
+	// DM8131 only compares D0-D5
+	m_cs = ((data & 0x3f) == m_5e->read());
 }
 
 
@@ -349,7 +422,7 @@ uint8_t databoard_4105_device::abcbus_stat()
 
 		data |= !DMA_O3 << 5;
 		data |= !m_pren << 6;
-		data |= !m_drq << 7;
+		data |= !drq_status() << 7;
 	}
 
 	return data;
@@ -375,13 +448,16 @@ uint8_t databoard_4105_device::abcbus_inp(offs_t offset)
 			data = m_1e->read();
 		}
 
-		// clock REQ FF
-		m_req = m_scsi_bus->ctrl_r() & S_REQ;
+		if (!machine().side_effects_disabled())
+		{
+			// clock REQ FF
+			m_req = m_scsi_bus->ctrl_r() & S_REQ;
 
-		update_ack();
-		update_dma();
+			update_ack();
+			update_dma();
 
-		if (LOG) logerror("%s INP %02x\n", machine().describe_context(), data);
+			if (LOG) logerror("%s INP %02x\n", machine().describe_context(), data);
+		}
 	}
 
 	return data;
@@ -463,13 +539,16 @@ uint8_t databoard_4105_device::abcbus_tren()
 			data = m_scsi_bus->data_r();
 		}
 
-		// clock REQ FF
-		m_req = m_scsi_bus->ctrl_r() & S_REQ;
+		if (!machine().side_effects_disabled())
+		{
+			// clock REQ FF
+			m_req = m_scsi_bus->ctrl_r() & S_REQ;
 
-		update_ack();
-		update_dma();
+			update_ack();
+			update_dma();
 
-		if (LOG) logerror("%s TREN R %02x\n", machine().describe_context(), data);
+			if (LOG) logerror("%s TREN R %02x\n", machine().describe_context(), data);
+		}
 	}
 
 	return data;

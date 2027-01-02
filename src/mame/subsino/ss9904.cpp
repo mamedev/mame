@@ -7,20 +7,27 @@
 
     Found on the H8/3044 based Subsino boards (Bishou Jan, Xiao Ao Jiang Hu,
     Last Fighting, New 2001, Queen Bee, X-Reel, Humlan's Lyckohjul, ...).
-    The chip reads its own sample ROM (4 or 8 Mbit) and is driven through a
+    The chip reads its own sample ROM and is driven through a
     single byte-wide port:
 
-      4E a0 a1 a2 a3   init / configuration.  Every game sends 4E 00 10 52 xx
+      4E a0 a1 a2 a3   init / configuration.  Games send 4E 00 10 52 xx
                        at boot; bit 4 of xx clear (0xE5) selects the address
-                       scrambled ROM layout (1999-2000 games), set (0xF5) the
-                       plain layout (2000+ games).  The other bits are unknown.
+                       scrambled ROM layout (1999-2000 games, Formosa, Cool-Bi
+                       Cool-Bi), set (0xF5) the plain layout (most 2000+ games).
+                       Formosa and Cool-Bi Cool-Bi use 54 instead of 52, and
+                       both have a sample rate divider of 2560. It can't be
+                       the only thing selecting it: 52 is used with both 6144
+                       and 4608 (Last Fighting).
+                       The other bits are unknown.
       0x xxxx          key off: stop the channels whose bit is set (0F = all)
       88+ch pp nn      key on: play sample nn of table page pp on channel ch
                        (pp is always 04 -> table at byte address 0x2000)
       read             bits 0-3: channel 0-3 busy
 
-    Writes of 10-13 to the same port drive the Dallas 1-wire EEPROM line on
-    these boards and are ignored here.
+    Commands 11/12 force the handshake output low/high for diagnostics. The
+    games always send 10 right after them, but here any byte restores normal
+    operation. Writes of 10/13 also drive the Dallas 1-wire EEPROM line on
+    boards where it shares the sound port.
 
     Sample ROM: table entry n at (pp << 11) + 8*n, two little-endian u32
     (start, length) in nibbles; data are 4-bit codes, low nibble first.
@@ -41,7 +48,11 @@
     Sample rate: clock / 6144 - 44.1 MHz / 6144 = 7178 Hz measured on Xiao Ao
     Jiang Hu (SS9904) and 48 MHz / 6144 = 7812.5 Hz measured on a Queen Bee
     board (SS9804).  Last Fighting (SS9804 0001, 32 MHz) is the exception at
-    32 MHz / 4608 = 6944 Hz; its driver sets that divider explicitly.
+    32 MHz / 4608 = 6944 Hz; its driver sets that divider explicitly.  Cool-Bi
+    Cool-Bi (also 32 MHz) uses 32 MHz / 2560 = 12500 Hz, measured on a recording
+    of the cabinet.  Formosa (50.35 MHz) has the same divider (19668 Hz): it was
+    derived from a sound in common with Sport Challenge (44.1 MHz / 6144), the
+    ratio of the two sample rates is 2.7405 (expected 2.7401).
 
     The real output ramps about half way to the new value during the preceding
     sample period before stepping to it (a gentle low-pass); not emulated.
@@ -212,7 +223,7 @@ void ss9904_device::write(u8 data)
 		switch (m_cmd & 0xf0)
 		{
 		case 0x40:
-			// 4E 00 10 52 E5/F5: configuration
+			// 4E 00 10 52/54 E5/F5: configuration
 			if (m_scramble_override < 0)
 			{
 				m_scrambled = !BIT(m_args[3], 4);
@@ -234,7 +245,12 @@ void ss9904_device::write(u8 data)
 		break;
 
 	case 0x10:
-		// 1-wire EEPROM bit-banging shares the port
+		// Diagnostic control of the handshake output (the next byte restores normal operation).
+		if (data == 0x11 || data == 0x12)
+		{
+			m_busy = BIT(data, 1);
+			m_busy_timer->adjust(attotime::never);
+		}
 		break;
 
 	case 0x40:

@@ -436,7 +436,6 @@ void maclc_state::maclc_base(machine_config &config)
 	m_adbbus->out_adb_callback().set(m_egret, FUNC(egret_device::set_adb_line));
 	ADB_CONNECTOR(config, "adb:0", adb_devices, "kbd_ii");
 	ADB_CONNECTOR(config, "adb:1", adb_devices, "apple_mouse");
-	config.set_perfect_quantum(m_maincpu);
 
 	m_v8->pb3_callback().set(m_egret, FUNC(egret_device::get_xcvr_session));
 	m_v8->pb4_callback().set(m_egret, FUNC(egret_device::set_via_full));
@@ -461,6 +460,7 @@ void maclc_state::scc_gpi(machine_config &config)
 void maclc_state::maclc(machine_config &config)
 {
 	maclc_base(config);
+	config.set_perfect_quantum(m_maincpu);
 
 	NUBUS_SLOT(config, "lcpds", "pds", mac_pdslc_orig_cards, nullptr);
 
@@ -472,6 +472,7 @@ void maclc_state::maclc(machine_config &config)
 void maclc_state::maclc2(machine_config &config)
 {
 	maclc_base(config);
+	config.set_perfect_quantum(m_maincpu);
 
 	NUBUS_SLOT(config, "lcpds", "pds", mac_pdslc_cards, nullptr);
 
@@ -505,9 +506,9 @@ void maclc_state::maccclas(machine_config &config)
 	m_cuda->via_clock_callback().set(m_v8, FUNC(v8_device::cb1_w));
 	m_cuda->via_data_callback().set(m_v8, FUNC(v8_device::cb2_w));
 	m_cuda->nmi_callback().set_inputline(m_maincpu, M68K_IRQ_7);
+	m_cuda->set_quantum_boost(true);
 	m_adbbus->out_adb_callback().set(m_cuda, FUNC(cuda_device::set_adb_line));
 	m_adbbus->out_poweron_callback().set(m_cuda, FUNC(cuda_device::set_adb_power));
-	config.set_perfect_quantum(m_maincpu);
 
 	SPICE(config.replace(), m_v8, C15M);
 	m_v8->set_maincpu_tag("maincpu");
@@ -556,9 +557,9 @@ void maclc_state::mactv(machine_config &config)
 	m_cuda->via_clock_callback().set(m_v8, FUNC(v8_device::cb1_w));
 	m_cuda->via_data_callback().set(m_v8, FUNC(v8_device::cb2_w));
 	m_cuda->nmi_callback().set_inputline(m_maincpu, M68K_IRQ_7);
+	m_cuda->set_quantum_boost(true);
 	m_adbbus->out_adb_callback().set(m_cuda, FUNC(cuda_device::set_adb_line));
 	m_adbbus->out_poweron_callback().set(m_cuda, FUNC(cuda_device::set_adb_power));
-	config.set_perfect_quantum(m_maincpu);
 
 	TINKERBELL(config.replace(), m_v8, C15M);
 	m_v8->set_maincpu_tag("maincpu");
@@ -587,6 +588,7 @@ void maclc_state::macclas2(machine_config &config)
 {
 	maclc_base(config);
 	scc_gpi(config);
+	config.set_perfect_quantum(m_maincpu);
 
 	M68030(config.replace(), m_maincpu, C15M);
 	m_maincpu->set_addrmap(AS_PROGRAM, &maclc_state::maclc_map);

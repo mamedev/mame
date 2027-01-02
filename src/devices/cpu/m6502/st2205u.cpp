@@ -83,10 +83,11 @@ st2205u_base_device::st2205u_base_device(const machine_config &mconfig, device_t
 }
 
 st2205u_device::st2205u_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: st2205u_base_device(mconfig, ST2205U, tag, owner, clock,
-					address_map_constructor(FUNC(st2205u_device::int_map), this),
-					26, // logical; only 23 address lines are brought out
-					true)
+	: st2205u_base_device(
+			mconfig, ST2205U, tag, owner, clock,
+			address_map_constructor(FUNC(st2205u_device::int_map), this),
+			26, // logical; only 23 address lines are brought out
+			true)
 	, m_lbuf(0)
 	, m_lpal_index(0)
 	, m_gray_levels{0}
@@ -94,10 +95,11 @@ st2205u_device::st2205u_device(const machine_config &mconfig, const char *tag, d
 }
 
 st2302u_device::st2302u_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
-	: st2205u_base_device(mconfig, ST2302U, tag, owner, clock,
-					address_map_constructor(FUNC(st2302u_device::int_map), this),
-					26, // ???
-					false)
+	: st2205u_base_device(
+			mconfig, ST2302U, tag, owner, clock,
+			address_map_constructor(FUNC(st2302u_device::int_map), this),
+			26, // ???
+			false)
 {
 }
 
@@ -106,8 +108,10 @@ void st2205u_base_device::sound_stream_update(sound_stream &stream)
 	constexpr int OUTPUT_SCALE = 0x200 * 0x3f * 4;
 	sound_stream::sample_t output = 0.0F;
 	for (int channel = 0; channel < 4; channel++)
+	{
 		if (!BIT(m_psgc, 0) && BIT(m_psgc, channel + 4))
 			output += sound_stream::sample_t(double(m_psg_output[channel] * (m_psg_vol[channel] & 0x3f)) / OUTPUT_SCALE);
+	}
 
 	// The four channels are mixed internally and output mode 3 selects the current DAC rather than PWM.
 	const bool current_dac = BIT(m_psgc, 1, 2) == 3;
@@ -693,13 +697,13 @@ void st2205u_base_device::vol_w(offs_t offset, u8 data)
 
 u8 st2205u_base_device::volm_r(offs_t offset)
 {
-	return m_psg_volm[offset] | (offset == 1 ? 0x80 : 0xc0);
+	return m_psg_volm[offset] | ((offset == 1) ? 0x80 : 0xc0);
 }
 
 void st2205u_base_device::volm_w(offs_t offset, u8 data)
 {
 	m_stream->update();
-	m_psg_volm[offset] = data & (offset == 1 ? 0x7f : 0x3f);
+	m_psg_volm[offset] = data & ((offset == 1) ? 0x7f : 0x3f);
 }
 
 void st2205u_base_device::st2xxx_tclk_start()
@@ -724,7 +728,7 @@ void st2205u_base_device::st2xxx_tclk_stop()
 u32 st2205u_base_device::tclk_pres_div(u8 mode) const
 {
 	assert(mode < 6);
-	static constexpr u16 divtable[6] = { 2, 4, 8, 32, 1024, 4096 };
+	constexpr u16 divtable[6] = { 2, 4, 8, 32, 1024, 4096 };
 
 	return divtable[mode];
 }
@@ -792,7 +796,9 @@ void st2205u_base_device::timer_12bit_process(int t)
 				LOGDAC("Playing DAC sample %02X on channel %d\n", psg_data & 0xff, t);
 			}
 			else
+			{
 				m_psg_output[t] = 0;
+			}
 
 			--m_fifo_filled[t];
 			m_fifo_pos[t] = (m_fifo_pos[t] + 1) & 15;
@@ -902,7 +908,7 @@ void st2205u_base_device::tien_w(u8 data)
 
 unsigned st2205u_device::st2xxx_lfr_clocks() const
 {
-	unsigned lcdcks = ((m_lxmax * 2 + m_lfra * 4) + 5) * (m_lymax ? m_lymax : 256) * ((m_lctr & 0x03) == 0 ? 2 : 4);
+	unsigned lcdcks = ((m_lxmax * 2 + m_lfra * 4) + 5) * (m_lymax ? m_lymax : 256) * (((m_lctr & 0x03) == 0) ? 2 : 4);
 
 	if ((m_lckr & 0x30) == 0x00 || (m_lckr & 0x30) == 0x30)
 		return lcdcks * std::max(((m_lckr & 0x0c) >> 2) * 8, 4);

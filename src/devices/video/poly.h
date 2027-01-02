@@ -161,8 +161,9 @@ public:
 			repopulate();
 		else
 		{
-			// otherwise, reallocate and get rid of the chain
-			realloc(m_max);
+			// Leave room for incremental growth so minor increases in usage don't
+			// cause a another full allocation.
+			realloc(std::max(m_max + 1, m_allocated + m_allocated / 4));
 			m_chain.reset();
 		}
 	}
@@ -723,9 +724,20 @@ void poly_manager<BaseType, ObjectType, MaxParams, Flags>::flush_buckets(bool wa
 template<typename BaseType, class ObjectType, int MaxParams, u8 Flags>
 void poly_manager<BaseType, ObjectType, MaxParams, Flags>::wait(char const *debug_reason)
 {
-	// early out if no units outstanding
+	// No units are outstanding, but we still need to deallocate the object data.
+	// This became a malloc bomb in lamaachin's attract mode where a fully populated
+	// scene is intentionally clipped off by a 0x0 viewport.
 	if (m_unit.count() == 0)
+	{
+		if (m_object.count() > 1 || m_primitive.count() != 0)
+		{
+			for (auto array : m_arrays)
+			{
+				array->reset();
+			}
+		}
 		return;
+	}
 
 #if TRACK_POLY_WAITS
 	int items = osd_work_queue_items(m_queue);

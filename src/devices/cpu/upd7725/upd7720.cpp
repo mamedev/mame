@@ -48,8 +48,8 @@ upd772x_device::upd772x_device(const machine_config &mconfig, device_type type, 
 {
 }
 
-upd7720_device::upd7720_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: upd772x_device(mconfig, UPD7720, tag, owner, clock, 9, 10/*, 7*/)
+upd7720_device::upd7720_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	upd772x_device(mconfig, UPD7720, tag, owner, clock, 9, 10/*, 7*/)
 {
 }
 
@@ -181,26 +181,6 @@ device_memory_interface::space_config_vector upd772x_device::memory_space_config
 
 
 //-------------------------------------------------
-//  state_import - import state into the device,
-//  after it has been set
-//-------------------------------------------------
-
-void upd772x_device::state_import(const device_state_entry &entry)
-{
-}
-
-
-//-------------------------------------------------
-//  state_export - export state from the device,
-//  to a known location where it can be read
-//-------------------------------------------------
-
-void upd772x_device::state_export(const device_state_entry &entry)
-{
-}
-
-
-//-------------------------------------------------
 //  state_string_export - export state as a string
 //  for the debugger
 //-------------------------------------------------
@@ -211,22 +191,22 @@ void upd772x_device::state_string_export(const device_state_entry &entry, std::s
 	{
 		case D7720_FLAGA:
 			str = string_format("%s %s %c%c %s %s %s %s",
-							m_flaga.s1 ? "S1" : "s1",
-							m_flaga.s0 ? "S0" : "s0",
-							m_flaga.c ? 'C' : 'c',
-							m_flaga.z ? 'Z' : 'z',
-							m_flaga.ov1 ? "OV1" : "ov1",
-							m_flaga.ov0 ? "OV0" : "ov0");
+					m_flaga.s1 ? "S1" : "s1",
+					m_flaga.s0 ? "S0" : "s0",
+					m_flaga.c ? 'C' : 'c',
+					m_flaga.z ? 'Z' : 'z',
+					m_flaga.ov1 ? "OV1" : "ov1",
+					m_flaga.ov0 ? "OV0" : "ov0");
 			break;
 
 		case D7720_FLAGB:
 			str = string_format("%s %s %c%c %s %s %s %s",
-							m_flagb.s1 ? "S1" : "s1",
-							m_flagb.s0 ? "S0" : "s0",
-							m_flagb.c ? 'C' : 'c',
-							m_flagb.z ? 'Z' : 'z',
-							m_flagb.ov1 ? "OV1" : "ov1",
-							m_flagb.ov0 ? "OV0" : "ov0");
+					m_flagb.s1 ? "S1" : "s1",
+					m_flagb.s0 ? "S0" : "s0",
+					m_flagb.c ? 'C' : 'c',
+					m_flagb.z ? 'Z' : 'z',
+					m_flagb.ov1 ? "OV1" : "ov1",
+					m_flagb.ov0 ? "OV0" : "ov0");
 			break;
 	}
 }
@@ -336,7 +316,7 @@ void upd772x_device::execute_run()
 			m_irq_firing = 0;
 		}
 
-		switch(opcode >> 21)
+		switch (opcode >> 21)
 		{
 			case 0: exec_op(opcode); break;
 			case 1: exec_rt(opcode); break;
@@ -355,16 +335,17 @@ void upd772x_device::execute_run()
 
 void upd772x_device::exec_op(uint32_t opcode)
 {
-	uint8_t pselect = (opcode >> 19)&0x3;  //P select
-	uint8_t alu     = (opcode >> 15)&0xf;  //ALU operation mode
-	uint8_t asl     = (opcode >> 14)&0x1;  //accumulator select
-	uint8_t dpl     = (opcode >> 12)&0x3;  //DP low modify
-	uint8_t dphm    = (opcode >>  9)&0x7;  //DP high XOR modify
-	uint8_t rpdcr   = (opcode >>  8)&0x1;  //RP decrement
-	uint8_t src     = (opcode >>  4)&0xf;  //move source
-	uint8_t dst     = (opcode >>  0)&0xf;  //move destination
+	uint8_t const pselect = (opcode >> 19) & 0x3;  // P select
+	uint8_t const alu     = (opcode >> 15) & 0xf;  // ALU operation mode
+	uint8_t const asl     = (opcode >> 14) & 0x1;  // accumulator select
+	uint8_t const dpl     = (opcode >> 12) & 0x3;  // DP low modify
+	uint8_t const dphm    = (opcode >>  9) & 0x7;  // DP high XOR modify
+	uint8_t const rpdcr   = (opcode >>  8) & 0x1;  // RP decrement
+	uint8_t const src     = (opcode >>  4) & 0xf;  // move source
+	uint8_t const dst     = (opcode >>  0) & 0xf;  // move destination
 
-	switch(src) {
+	switch (src)
+	{
 		case  0: m_idb = 0x0000; break;
 		case  1: m_idb = m_a; break;
 		case  2: m_idb = m_b; break;
@@ -383,7 +364,7 @@ void upd772x_device::exec_op(uint32_t opcode)
 		case 15: m_idb = m_dataram.read_word(m_dp & m_drammask); break;
 	}
 
-	if(alu) // != 0 NOP
+	if (alu) // != 0 NOP
 	{
 		uint16_t p=0, q=0, r=0;
 		Flag flag;
@@ -394,7 +375,7 @@ void upd772x_device::exec_op(uint32_t opcode)
 		flag.ov0 = 0;
 		flag.ov1 = 0;
 
-		switch(pselect)
+		switch (pselect)
 		{
 			case 0: p = m_dataram.read_word(m_dp & m_drammask); break;
 			case 1: p = m_idb; break;
@@ -402,13 +383,13 @@ void upd772x_device::exec_op(uint32_t opcode)
 			case 3: p = m_n; break;
 		}
 
-		switch(asl)
+		switch (asl)
 		{
 			case 0: q = m_a; flag = m_flaga; c = m_flagb.c; break;
 			case 1: q = m_b; flag = m_flagb; c = m_flaga.c; break;
 		}
 
-		switch(alu)
+		switch (alu)
 		{
 			case 0x1: r = q | p; break;                    // 1 OR
 			case 0x2: r = q & p; break;                    // 2 AND
@@ -429,16 +410,17 @@ void upd772x_device::exec_op(uint32_t opcode)
 
 		flag.s0 = (r & 0x8000);
 		flag.z = (r == 0);
-		if(!flag.ov1) flag.s1 = flag.s0;
+		if (!flag.ov1)
+			flag.s1 = flag.s0;
 
-		switch(alu)
+		switch (alu)
 		{
 			case 0x1: case 0x2: case 0x3: case 0xa: case 0xd: case 0xe: case 0xf:
 				flag.c = 0;
 				flag.ov0 = flag.ov1 = 0; // OV0 and OV1 are cleared by any non-add/sub/nop operation
 				break;
 			case 0x4: case 0x5: case 0x6: case 0x7: case 0x8: case 0x9:
-				if(alu & 1)
+				if (alu & 1)
 				{
 					//addition
 					flag.ov0 = (q ^ r) & ~(q ^ p) & 0x8000;
@@ -462,7 +444,7 @@ void upd772x_device::exec_op(uint32_t opcode)
 				break;
 		}
 
-		switch(asl)
+		switch (asl)
 		{
 			case 0: m_a = r; m_flaga = flag; break;
 			case 1: m_b = r; m_flagb = flag; break;
@@ -473,7 +455,7 @@ void upd772x_device::exec_op(uint32_t opcode)
 
 	if (dst != 4)
 	{
-		switch(dpl)
+		switch (dpl)
 		{
 			case 1: m_dp = (m_dp & 0xf0) + ((m_dp + 1) & 0x0f); break;  //DPINC
 			case 2: m_dp = (m_dp & 0xf0) + ((m_dp - 1) & 0x0f); break;  //DPDEC
@@ -483,7 +465,8 @@ void upd772x_device::exec_op(uint32_t opcode)
 		m_dp ^= dphm << 4;
 	}
 
-	if(rpdcr && (dst != 5)) m_rp--;
+	if (rpdcr && (dst != 5))
+		m_rp--;
 }
 
 void upd772x_device::exec_rt(uint32_t opcode)
@@ -495,51 +478,51 @@ void upd772x_device::exec_rt(uint32_t opcode)
 
 void upd772x_device::exec_jp(uint32_t opcode)
 {
-	uint16_t brch = (opcode >> 13) & 0xff;  //branch
-	uint16_t na  =  (opcode >>  4) & 0x1ff;  //next address
+	uint16_t const brch = (opcode >> 13) & 0xff;  // branch
+	uint16_t const na  =  (opcode >>  4) & 0x1ff; // next address
 
-	switch(brch)
+	switch (brch)
 	{
-		case 0x040: if(m_flaga.c == 0) m_pc = na; return;  //JNCA
-		case 0x041: if(m_flaga.c == 1) m_pc = na; return;  //JCA
-		case 0x042: if(m_flagb.c == 0) m_pc = na; return;  //JNCB
-		case 0x043: if(m_flagb.c == 1) m_pc = na; return;  //JCB
+		case 0x040: if (m_flaga.c == 0) m_pc = na; return;  //JNCA
+		case 0x041: if (m_flaga.c == 1) m_pc = na; return;  //JCA
+		case 0x042: if (m_flagb.c == 0) m_pc = na; return;  //JNCB
+		case 0x043: if (m_flagb.c == 1) m_pc = na; return;  //JCB
 
-		case 0x044: if(m_flaga.z == 0) m_pc = na; return;  //JNZA
-		case 0x045: if(m_flaga.z == 1) m_pc = na; return;  //JZA
-		case 0x046: if(m_flagb.z == 0) m_pc = na; return;  //JNZB
-		case 0x047: if(m_flagb.z == 1) m_pc = na; return;  //JZB
+		case 0x044: if (m_flaga.z == 0) m_pc = na; return;  //JNZA
+		case 0x045: if (m_flaga.z == 1) m_pc = na; return;  //JZA
+		case 0x046: if (m_flagb.z == 0) m_pc = na; return;  //JNZB
+		case 0x047: if (m_flagb.z == 1) m_pc = na; return;  //JZB
 
-		case 0x048: if(m_flaga.ov0 == 0) m_pc = na; return;  //JNOVA0
-		case 0x049: if(m_flaga.ov0 == 1) m_pc = na; return;  //JOVA0
-		case 0x04a: if(m_flagb.ov0 == 0) m_pc = na; return;  //JNOVB0
-		case 0x04b: if(m_flagb.ov0 == 1) m_pc = na; return;  //JOVB0
+		case 0x048: if (m_flaga.ov0 == 0) m_pc = na; return;  //JNOVA0
+		case 0x049: if (m_flaga.ov0 == 1) m_pc = na; return;  //JOVA0
+		case 0x04a: if (m_flagb.ov0 == 0) m_pc = na; return;  //JNOVB0
+		case 0x04b: if (m_flagb.ov0 == 1) m_pc = na; return;  //JOVB0
 
-		case 0x04c: if(m_flaga.ov1 == 0) m_pc = na; return;  //JNOVA1
-		case 0x04d: if(m_flaga.ov1 == 1) m_pc = na; return;  //JOVA1
-		case 0x04e: if(m_flagb.ov1 == 0) m_pc = na; return;  //JNOVB1
-		case 0x04f: if(m_flagb.ov1 == 1) m_pc = na; return;  //JOVB1
+		case 0x04c: if (m_flaga.ov1 == 0) m_pc = na; return;  //JNOVA1
+		case 0x04d: if (m_flaga.ov1 == 1) m_pc = na; return;  //JOVA1
+		case 0x04e: if (m_flagb.ov1 == 0) m_pc = na; return;  //JNOVB1
+		case 0x04f: if (m_flagb.ov1 == 1) m_pc = na; return;  //JOVB1
 
-		case 0x050: if(m_flaga.s0 == 0) m_pc = na; return;  //JNSA0
-		case 0x051: if(m_flaga.s0 == 1) m_pc = na; return;  //JSA0
-		case 0x052: if(m_flagb.s0 == 0) m_pc = na; return;  //JNSB0
-		case 0x053: if(m_flagb.s0 == 1) m_pc = na; return;  //JSB0
+		case 0x050: if (m_flaga.s0 == 0) m_pc = na; return;  //JNSA0
+		case 0x051: if (m_flaga.s0 == 1) m_pc = na; return;  //JSA0
+		case 0x052: if (m_flagb.s0 == 0) m_pc = na; return;  //JNSB0
+		case 0x053: if (m_flagb.s0 == 1) m_pc = na; return;  //JSB0
 
-		case 0x054: if(m_flaga.s1 == 0) m_pc = na; return;  //JNSA1
-		case 0x055: if(m_flaga.s1 == 1) m_pc = na; return;  //JSA1
-		case 0x056: if(m_flagb.s1 == 0) m_pc = na; return;  //JNSB1
-		case 0x057: if(m_flagb.s1 == 1) m_pc = na; return;  //JSB1
+		case 0x054: if (m_flaga.s1 == 0) m_pc = na; return;  //JNSA1
+		case 0x055: if (m_flaga.s1 == 1) m_pc = na; return;  //JSA1
+		case 0x056: if (m_flagb.s1 == 0) m_pc = na; return;  //JNSB1
+		case 0x057: if (m_flagb.s1 == 1) m_pc = na; return;  //JSB1
 
-		case 0x058: if((m_dp & 0x0f) == 0x00) m_pc = na; return;  //JDPL0
-		case 0x059: if((m_dp & 0x0f) == 0x0f) m_pc = na; return;  //JDPLF
+		case 0x058: if ((m_dp & 0x0f) == 0x00) m_pc = na; return;  //JDPL0
+		case 0x059: if ((m_dp & 0x0f) == 0x0f) m_pc = na; return;  //JDPLF
 
-		case 0x05a: if(m_siack == 0) m_pc = na; return;  //JNSIAK
-		case 0x05b: if(m_siack == 1) m_pc = na; return;  //JSIAK
-		case 0x05c: if(m_soack == 0) m_pc = na; return;  //JNSOAK
-		case 0x05d: if(m_soack == 1) m_pc = na; return;  //JSOAK
+		case 0x05a: if (m_siack == 0) m_pc = na; return;  //JNSIAK
+		case 0x05b: if (m_siack == 1) m_pc = na; return;  //JSIAK
+		case 0x05c: if (m_soack == 0) m_pc = na; return;  //JNSOAK
+		case 0x05d: if (m_soack == 1) m_pc = na; return;  //JSOAK
 
-		case 0x05e: if(~m_sr & D7720SR_RQM) m_pc = na; return;  //JNRQM
-		case 0x05f: if( m_sr & D7720SR_RQM) m_pc = na; return;  //JRQM
+		case 0x05e: if (~m_sr & D7720SR_RQM) m_pc = na; return;  //JNRQM
+		case 0x05f: if ( m_sr & D7720SR_RQM) m_pc = na; return;  //JRQM
 
 		case 0x080: m_pc = na; return;  //JMP
 
@@ -555,7 +538,7 @@ void upd772x_device::exec_ld(uint32_t opcode)
 
 	m_idb = id;
 
-	switch(dst)
+	switch (dst)
 	{
 		case  0: break;
 		case  1: m_a = id; break;
@@ -589,7 +572,7 @@ uint8_t upd772x_device::data_r()
 	if (~m_sr & D7720SR_DRC)
 	{
 		//16-bit
-		if(~m_sr & D7720SR_DRS)
+		if (~m_sr & D7720SR_DRS)
 		{
 			if (!machine().side_effects_disabled())
 				m_sr |= D7720SR_DRS;

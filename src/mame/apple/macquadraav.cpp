@@ -361,9 +361,9 @@ void quadraav_state::macqd840(machine_config &config)
 	m_cuda->via_clock_callback().set(m_psc, FUNC(psc_device::cb1_w));
 	m_cuda->via_data_callback().set(m_psc, FUNC(psc_device::cb2_w));
 	m_cuda->nmi_callback().set_inputline(m_maincpu, M68K_IRQ_7);
+	m_cuda->set_quantum_boost(true);
 	m_adbbus->out_adb_callback().set(m_cuda, FUNC(cuda_device::set_adb_line));
 	m_adbbus->out_poweron_callback().set(m_cuda, FUNC(cuda_device::set_adb_power));
-	config.set_perfect_quantum(m_maincpu);
 
 	m_psc->pb3_callback().set(m_cuda, FUNC(cuda_device::get_treq));
 	m_psc->pb4_callback().set(m_cuda, FUNC(cuda_device::set_byteack));

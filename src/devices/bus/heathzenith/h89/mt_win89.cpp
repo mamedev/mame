@@ -9,17 +9,36 @@
   the card's ROM is selected at power on, and the software can switch to
   the other one.
 
-  The hard drive interface is an "ISA" slot (most pins are hard wired) for
-  an Everex EV-390 hard drive controller.
+  The hard drive interface is an 8-bit ISA slot for a PC/XT hard drive
+  controller at its standard address (0x320 - 0x323). Only the data lines, A0,
+  A1, the I/O strobes and reset reach the slot; the other address lines are
+  hard wired, and there is no DMA or interrupt, so the software polls the
+  status port and moves the data itself.
+
+  The WIN89 came with a controller, an Everex EV-390, which was considered
+  compatible with the Western Digital WD1002-WX2. The June 1989 catalogue also
+  lists the WIN89i, without a drive or controller, for use with an ST-225 and
+  an unspecified Western Digital controller.
+
+  The software expects a Seagate ST-225 (615 cylinders, 4 heads, 17 sectors of
+  512 bytes) as the first drive:
+    chdman createhd -o win89.chd -chs 615,4,17 -ss 512
 
   I/O ports
     0x10 - 0x17  8255 printer port (A2 is not decoded, so 0x14 - 0x17 mirror 0x10 - 0x13)
     0x20 - 0x27  hard drive controller
       0x20  data
-      0x21  status/command
-      0x22  configuration
-      0x24  controller reset
-      0x25  system ROM select (write only), bit 0: 0 = card ROM, 1 = original ROM
+      0x21  status (read), controller reset (write)
+      0x22  drive configuration (read), controller select (write)
+      0x23  DMA and interrupt enable (write)
+      0x24  reset line of the slot
+      0x25  system ROM select, bit 0: 0 = card ROM, 1 = original ROM
+
+  The controller's I/O strobes are active for all of 0x20 - 0x27 and A2 doesn't
+  reach the slot, so an access to 0x24 - 0x27 also reaches the controller, as
+  0x20 - 0x23. Selecting a system ROM resets the controller that way. The
+  strobes for 0x24 and 0x25 don't depend on the direction either: a read of
+  0x25 latches bit 0 of the controller's status.
 
   The manual says a write to 0x14 - 0x17 resets the 8255, but the schematic
   has its RESET pin tied to ground.
@@ -35,7 +54,7 @@
     PC7        fault
 
   TODO
-    - hard drive controller
+    - the Everex controller, no ROM dump is known
 
 ****************************************************************************/
 
@@ -44,6 +63,8 @@
 #include "mt_win89.h"
 
 #include "bus/centronics/ctronics.h"
+#include "bus/isa/isa.h"
+#include "bus/isa/wd1002s_wx2.h"
 #include "machine/buffer.h"
 #include "machine/i8255.h"
 #include "machine/output_latch.h"
@@ -54,8 +75,6 @@ namespace {
 class mt_win89_device : public device_t, public device_h89bus_left_card_interface
 {
 public:
-	static constexpr feature_type unemulated_features() { return feature::DISK; }
-
 	mt_win89_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
 
 	// device_h89bus_left_card_interface implementation
@@ -69,16 +88,29 @@ protected:
 	virtual const tiny_rom_entry *device_rom_region() const override ATTR_COLD;
 
 private:
-	void rom_select_w(u8 data);
+	// the slot's address lines above A1 are hard wired to this address
+	static constexpr offs_t CONTROLLER_BASE = 0x320;
+
+	u8 controller_r(offs_t offset);
+	void controller_w(offs_t offset, u8 data);
+	void control_strobe(offs_t offset, u8 data);
 
 	required_region_ptr<u8> m_sys_rom;
 	required_device<i8255_device> m_par;
 	required_device<centronics_device> m_centronics;
 	required_device<output_latch_device> m_cent_data_out;
 	required_device<input_buffer_device> m_cent_status_in;
+	required_device<isa8_device> m_isa_bus;
+	required_device<isa8_slot_device> m_isa_slot;
 
 	bool m_original_rom;
 };
+
+
+void controllers(device_slot_interface &device)
+{
+	device.option_add("wd1002s_wx2", ISA8_WD1002S_WX2);
+}
 
 
 mt_win89_device::mt_win89_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
@@ -88,7 +120,9 @@ mt_win89_device::mt_win89_device(const machine_config &mconfig, const char *tag,
 	m_par(*this, "parallel_port"),
 	m_centronics(*this, "centronics"),
 	m_cent_data_out(*this, "cent_data_out"),
-	m_cent_status_in(*this, "cent_status_in")
+	m_cent_status_in(*this, "cent_status_in"),
+	m_isa_bus(*this, "isabus"),
+	m_isa_slot(*this, "isa")
 {
 }
 
@@ -97,11 +131,39 @@ u8 *mt_win89_device::sys_rom()
 	return &m_sys_rom[0];
 }
 
-void mt_win89_device::rom_select_w(u8 data)
+u8 mt_win89_device::controller_r(offs_t offset)
 {
-	m_original_rom = BIT(data, 0);
+	u8 const data = m_isa_bus->io_r(CONTROLLER_BASE + (offset & 0x03));
 
-	select_card_sys_rom(!m_original_rom);
+	if (!machine().side_effects_disabled())
+	{
+		control_strobe(offset, data);
+	}
+
+	return data;
+}
+
+void mt_win89_device::controller_w(offs_t offset, u8 data)
+{
+	m_isa_bus->io_w(CONTROLLER_BASE + (offset & 0x03), data);
+
+	control_strobe(offset, data);
+}
+
+// strobes the card decodes for itself, for a read or a write
+void mt_win89_device::control_strobe(offs_t offset, u8 data)
+{
+	switch (offset)
+	{
+	case 0x04:
+		m_isa_slot->reset();
+		break;
+
+	case 0x05:
+		m_original_rom = BIT(data, 0);
+		select_card_sys_rom(!m_original_rom);
+		break;
+	}
 }
 
 void mt_win89_device::device_start()
@@ -114,8 +176,12 @@ void mt_win89_device::device_start()
 	h89bus().install_io_device(0x10, 0x17,
 			read8sm_delegate(*m_par, FUNC(i8255_device::read)),
 			write8sm_delegate(*m_par, FUNC(i8255_device::write)));
-	h89bus().install_io_device(0x25, 0x25,
-			write8smo_delegate(*this, FUNC(mt_win89_device::rom_select_w)));
+	h89bus().install_io_device(0x20, 0x27,
+			read8sm_delegate(*this, FUNC(mt_win89_device::controller_r)),
+			write8sm_delegate(*this, FUNC(mt_win89_device::controller_w)));
+
+	// nothing drives the data lines of an empty slot
+	m_isa_bus->space(isa8_device::AS_ISA_IO).unmap_value_high();
 }
 
 void mt_win89_device::device_reset()
@@ -140,6 +206,11 @@ void mt_win89_device::device_add_mconfig(machine_config &config)
 	m_centronics->perror_handler().set(m_cent_status_in, FUNC(input_buffer_device::write_bit4));
 	m_centronics->busy_handler().set(m_cent_status_in, FUNC(input_buffer_device::write_bit5));
 	m_centronics->fault_handler().set(m_cent_status_in, FUNC(input_buffer_device::write_bit7));
+
+	ISA8(config, m_isa_bus);
+	m_isa_bus->set_custom_spaces();
+
+	ISA8_SLOT(config, m_isa_slot, 0, m_isa_bus, controllers, "wd1002s_wx2", false);
 }
 
 ROM_START(mt_win89)

@@ -26,6 +26,7 @@ adb_bus_device::adb_bus_device(const machine_config &mconfig, const char *tag, d
 	m_adb_handler(*this),
 	m_poweron_handler(*this),
 	m_devcnt(0),
+	m_host_timer(nullptr),
 	m_adb_line(ASSERT_LINE),
 	m_poweron_line(ASSERT_LINE),
 	m_anykeydown_state(CLEAR_LINE),
@@ -38,6 +39,18 @@ adb_bus_device::adb_bus_device(const machine_config &mconfig, const char *tag, d
 
 void adb_bus_device::device_start()
 {
+	m_host_timer = timer_alloc(FUNC(adb_bus_device::host_line_sync), this);
+
+	// CPUs of the low-level devices, which a transaction's first edge has to wait for
+	for (unsigned i = 0; i < m_devcnt; i++)
+	{
+		for (device_execute_interface &exec : execute_interface_enumerator(*m_dev[i].m_dev))
+		{
+			m_execs.push_back(&exec);
+		}
+	}
+
+	save_item(NAME(m_interleave_end));
 	save_item(NAME(m_adb_line));
 	save_item(NAME(m_poweron_line));
 	save_item(NAME(m_anykeydown_state));
@@ -53,6 +66,8 @@ void adb_bus_device::device_start()
 
 void adb_bus_device::device_reset()
 {
+	m_host_timer->enable(false);
+	m_interleave_end = attotime::zero;
 	m_updating_adb = false;
 	m_adb_update_pending = false;
 	m_host_drive_state = ASSERT_LINE;
@@ -102,8 +117,11 @@ void adb_bus_device::update_adb_line()
 			}
 
 			// The host and low-level devices often poll the line in firmware.  Keep
-			// them interleaved through the longest in-progress bus interval.
-			machine().scheduler().perfect_quantum(attotime::from_usec(500));
+			// them interleaved through the longest interval that can follow the
+			// attention pulse after a falling edge.
+			const attotime interleave = attotime::from_usec(m_adb_line ? 500 : 1000);
+			machine().scheduler().perfect_quantum(interleave);
+			m_interleave_end = machine().time() + interleave;
 		}
 	}
 	while (m_adb_update_pending);
@@ -138,9 +156,43 @@ void adb_bus_device::update_anykeydown()
 void adb_bus_device::adb_host_line_w(int state)
 {
 	state = state ? ASSERT_LINE : CLEAR_LINE;
-	if (state != m_host_drive_state)
+
+	if (m_host_timer->enabled())
 	{
-		m_host_drive_state = state;
+		m_host_timer->enable(false);
+		host_line_sync(CLEAR_LINE);
+	}
+
+	// A host with its own CPU can start a transaction whenever it likes, up to a
+	// timeslice away from where the devices' CPUs are.  Hold it until they have
+	// all reached the first edge so everyone's in sync.
+	device_execute_interface *const host = machine().scheduler().currently_executing();
+	const attotime now = machine().time();
+	if (host && !m_execs.empty() && (state == CLEAR_LINE) && (m_host_drive_state != CLEAR_LINE) && (now >= m_interleave_end))
+	{
+		attotime wait = attotime::zero;
+		for (device_execute_interface *const exec : m_execs)
+		{
+			wait = std::max(wait, exec->local_time() - now);
+		}
+
+		if (wait > attotime::zero)
+		{
+			host->spin_until_time(wait);
+		}
+		m_host_timer->adjust(wait, state);
+	}
+	else
+	{
+		host_line_sync(state);
+	}
+}
+
+TIMER_CALLBACK_MEMBER(adb_bus_device::host_line_sync)
+{
+	if (param != m_host_drive_state)
+	{
+		m_host_drive_state = param;
 		update_adb_line();
 	}
 }

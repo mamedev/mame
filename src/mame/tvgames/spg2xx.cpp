@@ -1344,6 +1344,27 @@ static INPUT_PORTS_START( knd )
 INPUT_PORTS_END
 
 
+static INPUT_PORTS_START( shantaet )
+	PORT_START("P1")
+	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_JOYSTICK_LEFT )
+	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_JOYSTICK_RIGHT )
+	PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP )
+	PORT_BIT( 0x0008, IP_ACTIVE_HIGH, IPT_JOYSTICK_DOWN )
+	PORT_BIT( 0x0010, IP_ACTIVE_HIGH, IPT_BUTTON5 )
+	PORT_BIT( 0x0020, IP_ACTIVE_HIGH, IPT_BUTTON2 ) PORT_NAME("Hair Whip")
+	PORT_BIT( 0x0040, IP_ACTIVE_HIGH, IPT_BUTTON3 ) PORT_NAME("Fireball")
+	PORT_BIT( 0xff80, IP_ACTIVE_HIGH, IPT_UNUSED )
+
+	PORT_START("P2")
+	PORT_BIT( 0xffff, IP_ACTIVE_HIGH, IPT_UNUSED )
+
+	PORT_START("P3")
+	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_BUTTON1 ) PORT_NAME("Jump")
+	PORT_BIT( 0x0002, IP_ACTIVE_HIGH, IPT_BUTTON4 ) PORT_NAME("Transform")
+	PORT_BIT( 0x0004, IP_ACTIVE_HIGH, IPT_START1 )
+	PORT_BIT( 0xfff8, IP_ACTIVE_HIGH, IPT_UNUSED )
+INPUT_PORTS_END
+
 static INPUT_PORTS_START( tmntbftc )
 	PORT_START("P1")
 	PORT_BIT( 0x0001, IP_ACTIVE_HIGH, IPT_JOYSTICK_UP )
@@ -2863,6 +2884,38 @@ ROM_START( drumsups )
 ROM_END
 
 
+
+ROM_START( shantaet )
+	ROM_REGION( 0x800000, "maincpu", ROMREGION_ERASE00 )
+#if 0
+// The surviving S-record development build converts directly to this binary.
+// The linker placed the resource directory at word 0x914f6, but the lookup routine at
+// 0x5db0 reads from 0x90000.  The sound calls also use fixed addresses that disagree
+// with the linker table at 0x5ea3.  Packing its ten SP_ToneMaker blocks in table order
+// from 0x40000 reproduces every address passed to 0x52d6.  This spans 0x90000, so put
+// the resource block at 0x10000 and select bank 1 for both directory and data reads.
+// The source uses little-endian words. ROM_FILL offsets are after the word swap.
+
+	ROM_LOAD16_WORD_SWAP( "shantae.bin", 0x00000 * 2, 0x0c4f3 * 2, CRC(7051429d) SHA1(f0b6427f0cd7769cc6360c23ead9b55089d979bf) )
+	ROM_CONTINUE(                        0xc1c6e * 2, 0x02a1d * 2 ) // effect 2
+	ROM_CONTINUE(                        0xce678 * 2, 0x00c0f * 2 ) // effect 8
+	ROM_CONTINUE(                        0x0fb1f * 2, 0x004e1 * 2 ) // interrupt vectors
+	ROM_CONTINUE(                        0x40000 * 2, 0x814f6 * 2 ) // music
+	ROM_CONTINUE(                        0x10000 * 2, 0x23368 * 2 ) // resource directory and data
+	ROM_CONTINUE(                        0xc99f6 * 2, 0x04c82 * 2 ) // effect 7
+	ROM_CONTINUE(                        0xcf287 * 2, 0x02072 * 2 ) // effect 9
+	ROM_CONTINUE(                        0xc7a74 * 2, 0x01f82 * 2 ) // effect 6
+	ROM_CONTINUE(                        0xc468b * 2, 0x01ba1 * 2 ) // effect 3
+	ROM_CONTINUE(                        0xc6a59 * 2, 0x0101b * 2 ) // effect 5
+	ROM_CONTINUE(                        0xc622c * 2, 0x0082d * 2 ) // effect 4
+	ROM_CONTINUE(                        0xc14f6 * 2, 0x00778 * 2 ) // effect 1
+
+	ROM_FILL( 0x5db5 * 2,     1, 0x04 ) // DS = 1 instead of 9
+	ROM_FILL( 0x5ecc * 2 + 1, 1, 0x01 ) // resource base bank
+#endif
+	ROM_LOAD16_WORD_SWAP( "shantae-tv-reconstructed.bin", 0x00000, 0x200000, CRC(4228a544) SHA1(d5a0f2ab45c4f4a1f0a3fee045d3c0fe5f35d78e) )
+ROM_END
+
 ROM_START( tmntbftc )
 	ROM_REGION( 0x800000, "maincpu", ROMREGION_ERASE00 )
 	ROM_LOAD16_WORD_SWAP( "tmntbftc.bin", 0x000000, 0x400000, CRC(f923da5b) SHA1(79b290b75d06dabd0f579800edc4453b044c8fd4) )
@@ -3340,6 +3393,9 @@ CONS( 200?, jouet,      0,        0,      spg2xx,     spg2xx,     spg2xx_game_st
 CONS( 2008, senspeed,   0,        0,      senspeed,   senspeed,   spg2xx_game_senspeed_state,      empty_init,    "Senario", "Speed Racer (Senario)", MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
 
 CONS( 200?, jjstrip,    0,        0,      tvsprt10,   jjstrip,    spg2xx_game_state,               empty_init,    "Shiggles Inc.", "Club Jenna Presents: Jenna Jameson's Strip Poker", MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
+
+// The title screen dates the code to 2004.
+CONS( 2004, shantaet,   0,        0,      spg2xx,     shantaet,   spg2xx_game_state,               empty_init,    "WayForward", "Shantae TV (prototype)", MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
 
 CONS( 2005, tmntbftc,   0,        0,      spg2xx,     tmntbftc,   spg2xx_game_state,               empty_init,    "Tech2Go / WayForward", "Teenage Mutant Ninja Turtles: Battle for the City", MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
 

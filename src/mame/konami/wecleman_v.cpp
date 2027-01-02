@@ -13,11 +13,6 @@
 #include "wecleman.h"
 
 #define BMP_PAD     8
-#define BLEND_STEPS 16
-#define BLEND_MIN   0
-#define BLEND_MAX   (BLEND_STEPS*0x20-1)
-#define BLEND_INC   1
-#define BLEND_DEC   -8
 
 #define SPRITE_FLIPX    0x01
 #define SPRITE_FLIPY    0x02
@@ -618,105 +613,6 @@ void wecleman_state::wecleman_draw_road(bitmap_rgb32 &bitmap, const rectangle &c
 #undef XSIZE
 }
 
-/*------------------------------------------------------------------------
-                                Sky Drawing
-------------------------------------------------------------------------*/
-
-// blends two 8x8x16bpp direct RGB tilemaps
-void wecleman_state::draw_cloud(bitmap_rgb32 &bitmap,
-					gfx_element *gfx,
-					uint16_t *tm_base,
-					int x0, int y0,             // target coordinate
-					int xcount, int ycount,     // number of tiles to draw in x and y
-					int scrollx, int scrolly,       // tilemap scroll position
-					int tmw_l2, int tmh_l2,     // tilemap width and height in log(2)
-					int alpha, int pal_offset ) // alpha(0-3f), # of color codes to shift
-{
-	if (alpha > 0x1f) return;
-
-	int const tilew = gfx->width();
-	int const tileh = gfx->height();
-
-	int const tmmaskx = (1<<tmw_l2) - 1;
-	int const tmmasky = (1<<tmh_l2) - 1;
-
-	scrollx &= ((tilew<<tmw_l2) - 1);
-	scrolly &= ((tileh<<tmh_l2) - 1);
-
-	int tmskipx = scrollx / tilew;
-	int const dx = -(scrollx & (tilew-1));
-	int tmskipy = scrolly / tileh;
-	int const dy = -(scrolly & (tileh-1));
-
-	uint32_t *dst_base = &bitmap.pix(y0+dy, x0+dx);
-
-	pen_t const *const pal_base = m_palette->pens() + pal_offset * gfx->granularity();
-
-	dst_base += 8;
-	for (int i = 0; i < ycount; i++)
-	{
-		uint16_t const *const tmap_ptr = tm_base + ((tmskipy++ & tmmasky)<<tmw_l2);
-		int tmscanx = tmskipx;
-
-		for (int j = 0; j < xcount; j++)
-		{
-			uint16_t tiledata = tmap_ptr[tmscanx++ & tmmaskx];
-
-			// Wec Le Mans specific: decodes tile index in EBX
-			uint16_t tile_index = tiledata & 0xfff;
-
-			// Wec Le Mans specific: decodes tile color in EAX
-			uint16_t tile_color = ((tiledata >> 5) & 0x78) + (tiledata >> 12);
-
-			uint8_t const *src_ptr = gfx->get_data(tile_index);
-			pen_t const *const pal_ptr = pal_base + tile_color * gfx->granularity();
-			uint32_t *dst_ptr = dst_base + j * tilew;
-
-			/* alpha case */
-			if (alpha > 0)
-			{
-				for (int ty = 0; ty < tileh; ty++)
-				{
-					for (int tx = 0; tx < tilew; tx++)
-					{
-						uint8_t srcpix = *src_ptr++;
-						pen_t srcrgb = pal_ptr[srcpix];
-						uint32_t dstrgb = dst_ptr[tx];
-
-						int sr = (srcrgb >> 3) & 0x1f;
-						int sg = (srcrgb >> 11) & 0x1f;
-						int sb = (srcrgb >> 19) & 0x1f;
-
-						int dr = (dstrgb >> 3) & 0x1f;
-						int dg = (dstrgb >> 11) & 0x1f;
-						int db = (dstrgb >> 19) & 0x1f;
-
-						dr = (((dr - sr) * alpha) >> 5) + dr;
-						dg = (((dg - sg) * alpha) >> 5) + dg;
-						db = (((db - sb) * alpha) >> 5) + db;
-
-						dst_ptr[tx] = rgb_t(pal5bit(db), pal5bit(dg), pal5bit(dr));
-					}
-					dst_ptr += bitmap.rowpixels();
-				}
-			}
-
-			/* non-alpha case */
-			else
-			{
-				for (int ty = 0; ty < tileh; ty++)
-				{
-					for (int tx = 0; tx < tilew; tx++)
-						dst_ptr[tx] = pal_ptr[*src_ptr++];
-					dst_ptr += bitmap.rowpixels();
-				}
-			}
-		}
-
-		dst_base += bitmap.rowpixels() * tileh;
-	}
-}
-
 /***************************************************************************
                                 Hot Chase
 ***************************************************************************/
@@ -784,28 +680,6 @@ void hotchase_state::hotchase_draw_road(bitmap_ind16 &bitmap, const rectangle &c
                             Palette Routines
 ***************************************************************************/
 
-// new video and palette code
-// TODO: remove me.
-void wecleman_state::wecleman_videostatus_w(offs_t offset, uint16_t data, uint16_t mem_mask)
-{
-	COMBINE_DATA(m_videostatus);
-
-	// bit0-6: background transition, 0=off, 1=on
-	// bit7: palette being changed, 0=no, 1=yes
-	if (ACCESSING_BITS_0_7)
-	{
-		if ((data & 0x7f) == 0 && !m_cloud_ds)
-			m_cloud_ds = BLEND_INC;
-		else
-		if ((data & 0x7f) == 1 && !m_cloud_visible)
-		{
-			data ^= 1;
-			m_cloud_ds = BLEND_DEC;
-			m_cloud_visible = 1;
-		}
-	}
-}
-
 void hotchase_state::hotchase_paletteram16_SBGRBBBBGGGGRRRR_word_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	int newword, r, g, b;
@@ -855,9 +729,6 @@ void wecleman_state::video_start()
 	m_gfx_bank = bank;
 	m_spr_offsx = -0xbc + BMP_PAD;
 	m_spr_offsy = 1 + BMP_PAD;
-	m_cloud_blend = BLEND_MAX;
-	m_cloud_ds = 0;
-	m_cloud_visible = 0;
 	m_black_pen = m_palette->black_pen();
 	std::fill(std::begin(m_bgpage), std::end(m_bgpage), 0);
 	std::fill(std::begin(m_fgpage), std::end(m_fgpage), 0);
@@ -952,9 +823,6 @@ uint32_t wecleman_state::screen_update_wecleman(screen_device &screen, bitmap_rg
 	int fg_y = (m_txtram[0x0f24 >> 1] & (TILEMAP_DIMY - 1));
 	int bg_y = (m_txtram[0x0f26 >> 1] & (TILEMAP_DIMY - 1));
 
-	int cloud_sx = m_txtram[0xfee >> 1] + 0xb0;
-	int cloud_sy = bg_y;
-
 	m_bg_tilemap->set_scrolly(0, bg_y -BMP_PAD);
 	m_fg_tilemap->set_scrolly(0, fg_y -BMP_PAD);
 
@@ -986,29 +854,7 @@ uint32_t wecleman_state::screen_update_wecleman(screen_device &screen, bitmap_rg
 
 		/* Draw the background */
 		m_bg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
-	}
 
-	// draws the cloud layer; needs work
-	if (m_cloud_visible)
-	{
-		/* palette hacks! */
-		((pen_t *)mrct)[0] = ((pen_t *)mrct)[0x40] = ((pen_t *)mrct)[0x200] = ((pen_t *)mrct)[0x205];
-
-		if (video_on)
-		{
-			draw_cloud(bitmap, m_gfxdecode->gfx(0), &m_pageram[0x1800], BMP_PAD, BMP_PAD, 41, 20, cloud_sx, cloud_sy, 6, 5, m_cloud_blend/BLEND_STEPS, 0);
-		}
-
-		m_cloud_blend += m_cloud_ds;
-
-		if (m_cloud_blend < BLEND_MIN)
-			{ m_cloud_blend = BLEND_MIN; m_cloud_ds = 0; *m_videostatus |= 1; }
-		else if (m_cloud_blend > BLEND_MAX)
-			{ m_cloud_blend = BLEND_MAX; m_cloud_ds = 0; m_cloud_visible = 0; }
-	}
-
-	if (video_on)
-	{
 		/* Draw the foreground */
 		m_fg_tilemap->draw(screen, bitmap, cliprect, 0, 0);
 

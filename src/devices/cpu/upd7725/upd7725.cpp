@@ -47,13 +47,6 @@ necdsp_device::necdsp_device(const machine_config &mconfig, device_type type, co
 {
 }
 
-#if 0
-upd7720_device::upd7720_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
-	necdsp_device(mconfig, UPD7720, tag, owner, clock, 9, 10, 7)
-{
-}
-#endif
-
 upd7725_device::upd7725_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
 	necdsp_device(mconfig, UPD7725, tag, owner, clock, 11, 11, 8)
 {

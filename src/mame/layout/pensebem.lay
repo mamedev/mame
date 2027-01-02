@@ -1,0 +1,63 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+copyright-holders:Felipe Sanches
+-->
+<mamelayout version="2">
+	<element name="key">
+		<rect state="0"><color alpha="0" /></rect>
+		<rect state="1"><color red="0.0" green="0.0" blue="0.0" alpha="0.35" /></rect>
+	</element>
+
+	<element name="slanted_key">
+		<rect state="0"><color alpha="0" /></rect>
+		<image state="1">
+			<data><![CDATA[
+				<svg xmlns="http://www.w3.org/2000/svg" width="180" height="192" viewBox="0 0 180 192">
+					<polygon points="50,0 180,0 130,192 0,192" fill="#ffffff" />
+				</svg>
+			]]></data>
+			<color red="0.0" green="0.0" blue="0.0" alpha="0.35" />
+		</image>
+	</element>
+
+	<group name="pensebem">
+		<bounds x="0" y="0" width="1490" height="1080" />
+		<screen tag="screen"><bounds x="0" y="0" width="1490" height="1080" /></screen>
+		<element ref="slanted_key" inputtag="ROW0" inputmask="0x01"><bounds x="141" y="486" width="180" height="192" /></element>
+		<element ref="slanted_key" inputtag="ROW0" inputmask="0x04"><bounds x="316" y="486" width="179" height="192" /></element>
+		<element ref="slanted_key" inputtag="ROW0" inputmask="0x02"><bounds x="490" y="486" width="179" height="192" /></element>
+		<element ref="slanted_key" inputtag="ROW0" inputmask="0x80"><bounds x="664" y="486" width="179" height="192" /></element>
+		<element ref="key" inputtag="ROW0" inputmask="0x20"><bounds x="920" y="491" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW0" inputmask="0x10"><bounds x="1037" y="491" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW0" inputmask="0x08"><bounds x="1154" y="491" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW1" inputmask="0x40"><bounds x="863" y="603" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW1" inputmask="0x20"><bounds x="980" y="603" width="86" height="81" /></element>
+		<element ref="key" inputtag="ROW1" inputmask="0x10"><bounds x="1096" y="603" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW1" inputmask="0x08"><bounds x="1213" y="603" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW1" inputmask="0x80"><bounds x="197" y="713" width="86" height="81" /></element>
+		<element ref="key" inputtag="ROW1" inputmask="0x01"><bounds x="316" y="713" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW3" inputmask="0x01"><bounds x="436" y="713" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW3" inputmask="0x04"><bounds x="555" y="713" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW3" inputmask="0x02"><bounds x="675" y="713" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW3" inputmask="0x80"><bounds x="794" y="713" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW3" inputmask="0x40"><bounds x="914" y="713" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW3" inputmask="0x20"><bounds x="1034" y="713" width="86" height="81" /></element>
+		<element ref="key" inputtag="ROW3" inputmask="0x10"><bounds x="1153" y="713" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW3" inputmask="0x08"><bounds x="1273" y="713" width="86" height="81" /></element>
+		<element ref="key" inputtag="ROW1" inputmask="0x02"><bounds x="140" y="829" width="86" height="81" /></element>
+		<element ref="key" inputtag="ROW1" inputmask="0x04"><bounds x="259" y="829" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW2" inputmask="0x01"><bounds x="379" y="829" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW2" inputmask="0x04"><bounds x="498" y="829" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW2" inputmask="0x02"><bounds x="618" y="829" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW2" inputmask="0x80"><bounds x="738" y="829" width="86" height="81" /></element>
+		<element ref="key" inputtag="ROW2" inputmask="0x40"><bounds x="857" y="829" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW2" inputmask="0x20"><bounds x="977" y="829" width="86" height="81" /></element>
+		<element ref="key" inputtag="ROW2" inputmask="0x10"><bounds x="1096" y="829" width="87" height="81" /></element>
+		<element ref="key" inputtag="ROW2" inputmask="0x08"><bounds x="1216" y="829" width="86" height="81" /></element>
+	</group>
+
+	<view name="Pense Bem">
+		<group ref="pensebem"><bounds x="0" y="0" width="1490" height="1080" /></group>
+	</view>
+</mamelayout>

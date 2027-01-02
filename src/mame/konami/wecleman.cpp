@@ -125,6 +125,7 @@ d2.w                    -> 108f24 fg y scroll
 424.w                   speed BCD
 43c.w                   accel?
 440.w                   level?
+494.w                   bit 7 requests a cloud page change, bit 0 selects 2222 or 3333 -> 108efe
 
 806.w                   scrollx related
 80e.w                   scrolly related
@@ -248,7 +249,7 @@ xx-xx-2003 Acho A. Tang
 - modified zoom equation to close tile gaps
 - fixed a few tile glitches
 - converted driver to use RGB direct
-- cloud transition(needs verification from board owners)
+- simulated cloud transition (since removed)
 - fixed sound banking
 - source clean-up
 
@@ -522,9 +523,7 @@ void wecleman_state::blitter_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 void wecleman_state::wecleman_map(address_map &map)
 {
 	map(0x000000, 0x03ffff).rom(); // ROM (03c000-03ffff used as RAM sometimes!)
-	map(0x040000, 0x040493).ram(); // RAM
-	map(0x040494, 0x040495).ram().w(FUNC(wecleman_state::wecleman_videostatus_w)).share("videostatus");   // cloud blending control (HACK)
-	map(0x040496, 0x043fff).ram(); // RAM
+	map(0x040000, 0x043fff).ram(); // Work RAM
 	map(0x060000, 0x060005).w(FUNC(wecleman_state::wecleman_protection_w)).share("protection_ram");
 	map(0x060006, 0x060007).r(FUNC(wecleman_state::wecleman_protection_r)); // MCU read
 	map(0x080000, 0x080011).ram().w(FUNC(wecleman_state::blitter_w)).share("blitter_regs");   // Blitter

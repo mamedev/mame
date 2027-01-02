@@ -62,6 +62,7 @@ public:
 
 	void vp(machine_config &config) ATTR_COLD;
 	void mvp3(machine_config &config) ATTR_COLD;
+	void nmc5vm5(machine_config &config) ATTR_COLD;
 	void apollopro(machine_config &config) ATTR_COLD;
 	void ga6vx(machine_config &config) ATTR_COLD;
 	void ct6vta2(machine_config &config) ATTR_COLD;
@@ -288,6 +289,27 @@ void mvp3_state::mvp3(machine_config &config)
 	serport1.cts_handler().set("board4:it8661f", FUNC(it8661f_device::ncts2_w));
 
 	x86_softlists(config);
+}
+
+void mvp3_state::nmc5vm5(machine_config &config)
+{
+	mvp3(config);
+	// TODO: W83877T for nmc5vm5
+	ISA16_SLOT(config.replace(), "board4", 0, "pci:07.0:isabus", isa_internal_devices, "w83877tf", true).set_option_machine_config("w83877tf", winbond_superio_config);
+
+	rs232_port_device &serport0(RS232_PORT(config.replace(), "serport0", isa_com, "logitech_mouse"));
+	serport0.rxd_handler().set("board4:w83877tf", FUNC(w83877tf_device::rxd1_w));
+	serport0.dcd_handler().set("board4:w83877tf", FUNC(w83877tf_device::ndcd1_w));
+	serport0.dsr_handler().set("board4:w83877tf", FUNC(w83877tf_device::ndsr1_w));
+	serport0.ri_handler().set("board4:w83877tf", FUNC(w83877tf_device::nri1_w));
+	serport0.cts_handler().set("board4:w83877tf", FUNC(w83877tf_device::ncts1_w));
+
+	rs232_port_device &serport1(RS232_PORT(config.replace(), "serport1", isa_com, nullptr));
+	serport1.rxd_handler().set("board4:w83877tf", FUNC(w83877tf_device::rxd2_w));
+	serport1.dcd_handler().set("board4:w83877tf", FUNC(w83877tf_device::ndcd2_w));
+	serport1.dsr_handler().set("board4:w83877tf", FUNC(w83877tf_device::ndsr2_w));
+	serport1.ri_handler().set("board4:w83877tf", FUNC(w83877tf_device::nri2_w));
+	serport1.cts_handler().set("board4:w83877tf", FUNC(w83877tf_device::ncts2_w));
 }
 
 void mvp3_state::apollopro(machine_config &config)
@@ -519,6 +541,33 @@ ROM_START( ls5amvp3 )
 	ROMX_LOAD( "lec9-0.bin", 0x00000, 0x20000, CRC(7e3a18e5) SHA1(e178eb1ff2a1257f7daf9a32ba4c05739a445568), ROM_BIOS(0))
 ROM_END
 
+ROM_START( 5via77 )
+	ROM_REGION32_LE(0x20000, "pci:07.0", 0)
+	ROM_SYSTEM_BIOS(0, "a7",      "A7 (01/25/2002)")
+	ROMX_LOAD( "via77a7.bin",  0x00000, 0x20000, CRC(f95fa381) SHA1(c48867fca70cbda0e638d7df120ad4444a62ec2e), ROM_BIOS(0))
+	ROM_SYSTEM_BIOS(1, "a3",      "A3 (09/14/1998)")
+	ROMX_LOAD( "5via77a3.bin", 0x00000, 0x20000, CRC(0a8de100) SHA1(a104b253fab53f1d785ea64b2442b1035fe1eed4), ROM_BIOS(1))
+ROM_END
+
+ROM_START( nmc5vm5 )
+	ROM_REGION32_LE(0x20000, "pci:07.0", 0)
+	ROM_SYSTEM_BIOS(0, "v41",      "v4.1 (08/09/2002 eSupport upgrade)")
+	ROMX_LOAD( "2a5lepac.bin", 0x00000, 0x20000, CRC(106b1199) SHA1(88328d1f041385f64b2bc227772567be3024b741), ROM_BIOS(0))
+	ROM_SYSTEM_BIOS(1, "v0411",    "v0411 (04/11/00)")
+	ROMX_LOAD( "vp300411.bin", 0x00000, 0x20000, CRC(6a04a684) SHA1(b249fc9e70eeeccaccc68001886efe00229f93b7), ROM_BIOS(1))
+	ROM_SYSTEM_BIOS(2, "v0411mic", "v0411 (04/11/00 ENMIC)")
+	ROMX_LOAD( "5vm1104.bin",  0x00000, 0x20000, CRC(82fbbbcd) SHA1(6f75b1485270dd90b037845e62eba3bb76558017), ROM_BIOS(2))
+ROM_END
+
+ROM_START( p5mvp3 )
+	ROM_REGION32_LE(0x40000, "pci:07.0", 0)
+	ROM_SYSTEM_BIOS(0, "v30sl",    "v3.0SL (07/12/2000 Beta)")
+	ROMX_LOAD( "m1_b30a.bin",  0x00000, 0x40000, CRC(7d40ba83) SHA1(878d5ccbee98d4111acadc085278ca516fe0e6d6), ROM_BIOS(0))
+	ROM_SYSTEM_BIOS(1, "v20sl",    "v2.0SL (03/17/99)")
+	ROMX_LOAD( "m1_v20sl.bin", 0x00000, 0x40000, CRC(77a961ea) SHA1(530a19f2046515e17ab6499bd747e8297f0afeb2), ROM_BIOS(1))
+ROM_END
+
+
 ROM_START( zidabx98 )
 	ROM_REGION32_LE(0x20000, "pci:07.0", 0)
 	ROM_DEFAULT_BIOS("v105")
@@ -565,8 +614,13 @@ ROM_END
 COMP(1997, hot579,      0,     0, vp,          0, mvp3_state, empty_init, "Shuttle",    "HOT-579 (VIA VP chipset)", MACHINE_NOT_WORKING )
 COMP(1998, pcm573,      0,     0, vp,          0, mvp3_state, empty_init, "PCChips",    "M573 (VIA VP chipset)", MACHINE_NOT_WORKING )
 
-// MVP3 chipset
+// MVP3 chipset + ITE Super I/O
 COMP(1998, ls5amvp3,    0,     0, mvp3,        0, mvp3_state, empty_init, "Lucky Star", "5AMVP3 (VIA MVP3 chipset)", MACHINE_NOT_WORKING )
+COMP(1998, p5mvp3,      0,     0, mvp3,        0, mvp3_state, empty_init, "QDI / Lucky Tech", "P5MVP3/A3 (VIA MVP3 chipset)", MACHINE_NOT_WORKING )
+
+// MVP3 chipset + Winbond Super I/O
+COMP(1998, 5via77,      0,     0, nmc5vm5,     0, mvp3_state, empty_init, "Acorp",      "5VIA77 (VIA MVP3 chipset)", MACHINE_NOT_WORKING )
+COMP(1998, nmc5vm5,     0,     0, nmc5vm5,     0, mvp3_state, empty_init, "EPoX",       "NMC-5VM5 (VIA MVP3 chipset)", MACHINE_NOT_WORKING )
 
 // Apollo Pro chipset + 586B
 COMP(1998, zidabx98,    0,     0, apollopro,   0, mvp3_state, empty_init, "Zida",       "BX98 (VIA Apollo Pro chipset)", MACHINE_NOT_WORKING ) // a.k.a. Zida [Tomato] BX98-AT / Kobian/Mercury KOB BX98

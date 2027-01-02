@@ -45,6 +45,7 @@
 #include "pd32.h"
 #include "ultra12f.h"
 #include "wd1002a_wx1.h"
+#include "wd1002s_wx2.h"
 #include "wd1007a.h"
 #include "wdxt_gen.h"
 
@@ -93,6 +94,7 @@
 #include "3xtwin.h"
 #include "eis_sad8852.h"
 #include "eis_twib.h"
+#include "kiselev_eth.h"
 #include "ne1000.h"
 #include "ne2000.h"
 #include "np600.h"
@@ -159,10 +161,12 @@ void pc_isa8_cards(device_slot_interface &device)
 	device.option_add("mpu401", ISA8_MPU401);
 	device.option_add("pcmidi", ISA8_PCMIDI);
 	device.option_add("ne1000", NE1000);
+	device.option_add("kiselev_eth", ISA8_KISELEV_ETH);
 	device.option_add("3c503", EL2_3C503);
 	device.option_add("lpt", ISA8_LPT);
 	device.option_add("ibm_mfc", ISA8_IBM_MFC);
 	device.option_add("wd1002a_wx1", ISA8_WD1002A_WX1);
+	device.option_add("wd1002s_wx2", ISA8_WD1002S_WX2);
 	device.option_add("dectalk", ISA8_DECTALK);
 	device.option_add("prose4k1", ISA8_PROSE4001);
 	device.option_add("pds", ISA8_PDS);

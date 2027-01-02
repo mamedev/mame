@@ -217,9 +217,9 @@ void quadra605_state::macqd605(machine_config &config)
 	m_cuda->via_clock_callback().set(m_primetime, FUNC(primetime_device::cb1_w));
 	m_cuda->via_data_callback().set(m_primetime, FUNC(primetime_device::cb2_w));
 	m_cuda->nmi_callback().set_inputline(m_maincpu, M68K_IRQ_7);
+	m_cuda->set_quantum_boost(true);
 	m_adbbus->out_adb_callback().set(m_cuda, FUNC(cuda_device::set_adb_line));
 	m_adbbus->out_poweron_callback().set(m_cuda, FUNC(cuda_device::set_adb_power));
-	config.set_perfect_quantum(m_maincpu);
 
 	APPLE_DFAC2(config, m_dfac2, 22257);
 	m_dfac2->sda_callback().set(m_cuda, FUNC(cuda_device::set_iic_sda));

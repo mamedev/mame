@@ -1476,7 +1476,7 @@ protected:
 	// jvs_hle_device
 	virtual const char* device_id() override
 	{
-		return "FCA-1;Ver1.00;JPN,Multipurpose + Rotary Encoder";
+		return "namco ltd.;FCA-1;Ver1.00;JPN,Multipurpose + Rotary Encoder";
 	}
 };
 

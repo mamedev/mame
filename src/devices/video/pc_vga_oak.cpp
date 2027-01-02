@@ -7,6 +7,7 @@
 #define LOG_BANK       (1U << 2) // extended segment regs
 
 #define VERBOSE (LOG_GENERAL)
+//#define LOG_OUTPUT_FUNC osd_printf_info
 
 #include "logmacro.h"
 
@@ -52,6 +53,7 @@ void oak_oti111_vga_device::device_reset()
 	m_oti_map_select = false;
 	m_oti_aperture_mask = 0x3ffff;
 	m_oak_gfx_mode = false;
+	m_oti_crt_overflow = 0;
 
 	m_cursor_control = 0;
 }
@@ -224,8 +226,34 @@ void oak_oti111_vga_device::oak_map(address_map &map)
 	//map(0x28, 0x28) Refresh Control
 	//map(0x29, 0x29) Hardware Window Arbitration
 
-	//map(0x30, 0x30) OTI CRT Overflow
-	//map(0x31, 0x31) CRT Start Address
+	map(0x30, 0x30).lrw8(
+		NAME([this] (offs_t offset) {
+			return m_oti_crt_overflow;
+		}),
+		NAME([this] (offs_t offset, u8 data) {
+			u32 const old = m_oti_crt_overflow;
+			LOG("OAK30: OTI CRT Overflow %02x\n", data);
+			vga.crtc.vert_total         = (BIT(data, 0) << 10) | (vga.crtc.vert_total & 0x3ff);
+			vga.crtc.vert_blank_start   = (BIT(data, 1) << 10) | (vga.crtc.vert_blank_start & 0x3ff);
+			vga.crtc.vert_retrace_start = (BIT(data, 2) << 10) | (vga.crtc.vert_retrace_start & 0x3ff);
+			vga.crtc.offset             = (BIT(data, 3) << 8)  | (vga.crtc.offset & 0xff);
+			m_oti_crt_overflow = data;
+			// TODO: as below, BIOS first sets then clears interlace when supposed to stay high
+			if (BIT(old, 7) ^ BIT(data, 7))
+				recompute_params();
+		})
+	);
+	map(0x31, 0x31).lrw8(
+		NAME([this] (offs_t offset) {
+			return (vga.crtc.start_addr_latch >> 16) & 0x7f;
+		}),
+		NAME([this] (offs_t offset, u8 data) {
+			LOG("OAK31: CRT Start Address %02x\n", data);
+			// TODO: why POST sets 0x0c, breaking everything?
+			//vga.crtc.start_addr_latch = (vga.crtc.start_addr_latch & 0xff80ffff) | ((data & 0x7f) << 16);
+			vga.crtc.start_addr_latch = (vga.crtc.start_addr_latch & 0xfffcffff) | ((data & 0x03) << 16);
+		})
+	);
 	//map(0x32, 0x32) HSync/2 Start
 	map(0x33, 0x33).lrw8(
 		NAME([this] (offs_t offset) {

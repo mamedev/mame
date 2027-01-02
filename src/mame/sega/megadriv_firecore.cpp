@@ -12,7 +12,8 @@
     BTANB (these happen on real hardware)
      - pxp3: some games run too quickly; the Firecore bypasses region lock
        but doesn't change the timings to PAL
-     - pxp3: Sonic & Knuckles boots to the 'NO WAY' screen
+     - pxp3: Sonic & Knuckles boots to the 'NO WAY' screen (it is meant to
+	   work correctly on atgmd however)
 */
 
 #include "emu.h"
@@ -104,11 +105,13 @@ public:
 	md_pxp3_state(const machine_config &mconfig, device_type type, const char *tag) :
 		md_firecore_state(mconfig, type, tag),
 		m_io_menu(*this, "MENU"),
-		m_chunk_mask{ 0, 0, 0, 0 }
+		m_chunk_mask{ 0, 0, 0, 0, 0 }
 	{ }
 
 	void init_mahg156() ATTR_COLD;
 	void init_pxp3() ATTR_COLD;
+	void init_boyu() ATTR_COLD;
+	void init_y519() ATTR_COLD;
 
 	DECLARE_INPUT_CHANGED_MEMBER(menu_changed);
 
@@ -118,7 +121,7 @@ private:
 
 	required_ioport m_io_menu;
 
-	uint16_t m_chunk_mask[4];   // GPIO bits (in 0xa10104) driving flash A23, A24, A25, A26
+	uint16_t m_chunk_mask[5];   // GPIO bits (in 0xa10104) driving flash A23, A24, A25, A26, A27
 };
 
 /*
@@ -146,7 +149,7 @@ uint32_t md_pxp3_state::get_external_bank_bits()
 	const uint16_t data = m_gpio[0];
 	const uint16_t dir = m_gpio[1];
 	uint32_t chunk = 0;
-	for (int i = 0; i < 4; i++)
+	for (int i = 0; i < 5; i++)
 	{
 		const uint16_t mask = m_chunk_mask[i];
 		const bool level = (dir & mask) ? bool(data & mask) : true; // inputs are pulled high
@@ -171,6 +174,10 @@ uint32_t md_reactor_state::get_external_bank_bits()
 
 uint16_t md_firecore_state::redkid_rom_r(offs_t offset)
 {
+	// GPIO 0x0800 configured as output and driven low = bus switched to the (empty/non-existant) cartridge slot
+	if ((m_gpio[1] & 0x0800) && !(m_gpio[0] & 0x0800))
+		return 0xffff;
+
 	uint32_t external_bank = get_external_bank_bits();
 
 	const uint32_t byteaddr = offset << 1;
@@ -242,6 +249,9 @@ uint16_t md_firecore_state::redkid_xregs_r(offs_t offset)
 {
 	if (!machine().side_effects_disabled())
 		LOGMASKED(LOG_XREGS, "%s: redkid_xregs_r %02x (unknown)\n", machine().describe_context(), offset);
+
+	if (offset == 0x19)
+		return 0xffff;
 
 	return m_xregs[offset];
 }
@@ -622,6 +632,10 @@ ROM_START( dcat16 )
 	ROM_LOAD16_WORD_SWAP( "mg6025.u1", 0x000000,  0x800000, CRC(5453d673) SHA1(b9f8d849cbed81fe73525229f4897ccaeeb7a833) )
 ROM_END
 
+ROM_START( atgmd )
+	ROM_REGION(0x800000, "maincpu", ROMREGION_ERASEFF)
+	ROM_LOAD16_WORD_SWAP( "atgames.u2", 0x000000,  0x800000, CRC(c6a2bd40) SHA1(c4afdc6e7eb79491b36a23bbbe5c892e8cb487e0) )
+ROM_END
 
 ROM_START( mahg156 )
 	ROM_REGION(0x8000000, "maincpu", ROMREGION_ERASEFF)
@@ -669,6 +683,36 @@ ROM_START( pxp3a )
 	ROM_LOAD16_WORD_SWAP( "pxp3_blue.bin", 0x0000000, 0x8000000, CRC(f5e36263) SHA1(98f551358be92591fa34304d97fbf48482801123) ) // glob, no clear IC position
 ROM_END
 
+ROM_START( pxp3b )
+	ROM_REGION(0x8000000, "maincpu", ROMREGION_ERASEFF)
+	ROM_LOAD16_WORD_SWAP( "firecore pxp3 - nfal 877666.bin", 0x0000000, 0x8000000, CRC(95867a3b) SHA1(31d8ac9acc832d04fff345aaeb1988bfc9cc44c5) ) // glob, no clear IC position
+ROM_END
+
+ROM_START( pxp3c )
+	ROM_REGION(0x8000000, "maincpu", ROMREGION_ERASEFF)
+	ROM_LOAD16_WORD_SWAP( "firecore pxp3 nfar 877666.bin", 0x0000000, 0x8000000, CRC(7f75700a) SHA1(b4ee3a6a56e76dad301f8b57649d554715cf5354) ) // glob, no clear IC position
+ROM_END
+
+ROM_START( pxp3d )
+	ROM_REGION(0x8000000, "maincpu", ROMREGION_ERASEFF)
+	ROM_LOAD16_WORD_SWAP( "firecore pxp3 - nft 877666.bin", 0x0000000, 0x8000000, CRC(582e865d) SHA1(d20940c90e976286c8d1f62aa8bac63397124393) ) // glob, no clear IC position
+ROM_END
+
+ROM_START( pxp3e )
+	ROM_REGION(0x8000000, "maincpu", ROMREGION_ERASEFF)
+	ROM_LOAD16_WORD_SWAP( "pxp3 - nfp 877666 2017.bin", 0x0000000, 0x8000000, CRC(36cf002c) SHA1(14e56c9c30b6d2e2cf0873925cd4d2749de2e97c) ) // glob, no clear IC position
+ROM_END
+
+ROM_START( boyup2p )
+	ROM_REGION(0x10000000, "maincpu", ROMREGION_ERASEFF)
+	ROM_LOAD16_WORD_SWAP( "boyu.bin", 0x0000000, 0x10000000, CRC(ac14e26f) SHA1(ed2d7b890096f6e483b750b8a6981625b3cc07d2) ) // BGA on subboard, no clear IC position
+ROM_END
+
+ROM_START( y519 )
+	ROM_REGION(0x8000000, "maincpu", ROMREGION_ERASEFF)
+	ROM_LOAD16_WORD_SWAP( "msp55lv100s.u1", 0x0000000, 0x8000000, CRC(9691aa6e) SHA1(e58519b0cc19f8ce00dc80016409867e5933f222) )
+ROM_END
+
 ROM_START( mdhh100 )
 	ROM_REGION(0x8000000, "maincpu", ROMREGION_ERASEFF)
 	ROM_LOAD16_WORD_SWAP( "s29gl01gp11tfir1.u13", 0x0000000, 0x8000000, CRC(564ab33a) SHA1(e455aaa9ed6f302d1ebe55b5202f983af612c415) )
@@ -677,6 +721,11 @@ ROM_END
 ROM_START( msi_sf2 )
 	ROM_REGION( 0x400000, "maincpu", 0 )
 	ROM_LOAD16_WORD_SWAP( "29lv320.bin", 0x000000, 0x400000, CRC(465b12f0) SHA1(7a058f6feb4f08f56ae0f7369c2ca9a9fe2ed40e) )
+ROM_END
+
+ROM_START( sf2mdhh )
+	ROM_REGION( 0x400000, "maincpu", 0 )
+	ROM_LOAD16_WORD_SWAP( "s29gl032.u13", 0x000000, 0x400000, CRC(5f940eb0) SHA1(31a0af85f45ab1afd4c2b348b1701a585ff125b4) )
 ROM_END
 
 ROM_START( bfmk )
@@ -731,6 +780,16 @@ void md_pxp3_state::init_pxp3() // also mdhh100
 	init_megadriv();
 }
 
+void md_pxp3_state::init_boyu()
+{
+	m_romsize = memregion("maincpu")->bytes();
+	m_chunk_mask[0] = 0x0020; // A23
+	m_chunk_mask[1] = 0x0400; // A24
+	m_chunk_mask[2] = 0x0004; // A25
+	m_chunk_mask[3] = 0x0010; // A26
+	m_chunk_mask[4] = 0x0001; // A27
+	init_megadriv();
+}
 
 void md_reactor_state::init_atgame40()
 {
@@ -754,6 +813,31 @@ void md_reactor_state::init_reactor()
 
 		ROM[i] = ROM[i] ^ 0xa5a5;
 	}
+}
+
+
+void md_pxp3_state::init_y519()
+{
+    init_megadrie();
+
+    uint16_t *ROM = (uint16_t*)memregion("maincpu")->base();
+    const int size = memregion("maincpu")->bytes();
+
+    std::vector<uint16_t> buffer(size / 2);
+    for (int i = 0; i < size / 2; i++)
+        buffer[i] = bitswap<16>(ROM[i], 15, 7, 14, 6,  13,  5,  12,  4,
+                                        11, 3, 10,  2,  9,  1,  8,  0);
+
+    for (int i = 0; i < size / 2; i++)
+        ROM[i] = buffer[bitswap<26>(i, 23, 22, 17, 25, 21, 20, 19, 18, 24,
+                                       16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)];
+
+    // only 3 bank lines are driven -> 64MiB used, menu in chunk 7
+    m_romsize = 0x4000000;
+    m_chunk_mask[0] = 0x0020; // A23
+    m_chunk_mask[1] = 0x2000; // A24
+    m_chunk_mask[2] = 0x4000; // A25
+    m_chunk_mask[3] = 0x0000; // not connected (masked off by m_romsize)
 }
 
 } // anonymous namespace
@@ -791,6 +875,9 @@ CONS( 2021, mateta,    matet,    0, md_firecore,    md_common, md_firecore_state
 // From a European unit but NTSC? - code is hacked from original USA Genesis game with region check still intact? (does the clone hardware always identify as such? or does the bypassed boot code skip the check?)
 CONS( 2018, msi_sf2,   0,        0, md_firecore_6b, msi_6b,    md_firecore_state, init_megadriv, "MSI / Capcom / Sega", "Street Fighter II: Special Champion Edition (MSI Plug & Play) (Europe)", MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
 
+// similar to above, but in handheld form
+CONS( 2018, sf2mdhh,   0,        0, md_firecore_6b, msi_6b,    md_firecore_state, init_megadriv, "<unknown>", "Street Fighter II: Special Champion Edition - Classic Arcade Handheld", MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
+
 // the Firecore video mode part doesn't work correctly, game can boot if you skip over it
 CONS( 2019, bfmk,      0,        0, md_firecore_6b, msi_6b,    md_firecore_state, init_megadriv, "Basic Fun", "Mortal Kombat: Arcade Classics", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
 
@@ -803,6 +890,9 @@ CONS( 2012, atgame40,  0,        0, md_firecore_pal,    md_common, md_reactor_st
 // has an SD card slot? (the menu has an 'SD CARTRIDGE' entry, not emulated)
 // 8MiB flash only, menu at 0 (DMC-RK2-MST), the built-in games use the Firecore extended video mode
 CONS( 200?, dcat16,    0,        0, md_firecore,    mdhh100, md_reactor_state, init_atgame40,     "Firecore",  "D-CAT16 (Firecore handheld)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
+
+// green AtGames logo on unit
+CONS( 200?, atgmd,     0,        0, md_firecore,    mdhh100, md_reactor_state, init_atgame40,     "AtGames",  "Mega Drive Game Console (AtGames, Firecore, 15-in-1)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
 
 // Two systems in one unit - Firecore Genesis and VT02/VT03
 CONS( 200?, sarc110,   0,        0, md_firecore_pal,    mdhh100, md_reactor_state, init_atgame40,  "<unknown>", "Super Arcade 101-in-1 (Firecore/VT hybrid, set 1)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
@@ -819,8 +909,17 @@ CONS( 2009, reactmd,   0,        0, md_firecore_pal,    mdhh100, md_reactor_stat
 // there are PXP3 Slim Stations on other SoCs too
 // these ones have the volume control and power switch at the bottom
 // game code is from the first menu, other menus have their own codes (which seem to be the same between units, even when the menu differs)
-CONS( 201?, pxp3,      0,        0, md_firecore,    pxp3,      md_pxp3_state, init_pxp3,     "<unknown>", "PXP3 Slim Station (Firecore, NFAQ877666)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
+CONS( 2015, pxp3,      0,        0, md_firecore,    pxp3,      md_pxp3_state, init_pxp3,     "<unknown>", "PXP3 Slim Station (Firecore, NFAQ877666)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
 CONS( 201?, pxp3a,     pxp3,     0, md_firecore,    pxp3,      md_pxp3_state, init_pxp3,     "<unknown>", "PXP3 Slim Station (Firecore, NFS877666)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
+CONS( 2014, pxp3b,     pxp3,     0, md_firecore,    pxp3,      md_pxp3_state, init_pxp3,     "<unknown>", "PXP3 Slim Station (Firecore, NFAL877666)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
+CONS( 2015, pxp3d,     pxp3,     0, md_firecore,    pxp3,      md_pxp3_state, init_pxp3,     "<unknown>", "PXP3 Slim Station (Firecore, NFT877666)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
+CONS( 2017, pxp3c,     pxp3,     0, md_firecore,    pxp3,      md_pxp3_state, init_pxp3,     "<unknown>", "PXP3 Slim Station (Firecore, NFAR877666)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
+CONS( 2017, pxp3e,     pxp3,     0, md_firecore,    pxp3,      md_pxp3_state, init_pxp3,     "<unknown>", "PXP3 Slim Station (Firecore, NFP877666)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
+
+CONS( 201?, boyup2p,   0,        0, md_firecore,    mahg156,   md_pxp3_state, init_boyu,     "<unknown>", "BOYU P2P Pocket Light - Digital Pocket System", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
+
+// has "Sega Mega Drive Arcade Classic Wireless Game Console" and "Manufactured by: Hantat Technology Limited" on the back of the base unit
+CONS( 201?, y519,      0,        0, md_firecore_6b, mahg156,   md_pxp3_state, init_y519,     "AtGames / Sega", "Mega Drive Classic Game Console (Firecore, batch Y519, 80-in-1)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )
 
 // reads from jumper port, like pxp3, but all 156 games are displayed on the first menu, no physical jumper
 CONS( 201?, mahg156,   0,        0, md_firecore_6b, mahg156,   md_pxp3_state, init_mahg156,  "<unknown>", "Mini Arcade Handheld Game Console 2.8 Inch Screen Built in 156 Retro Games (Firecore)", MACHINE_NOT_WORKING | MACHINE_IMPERFECT_SOUND | MACHINE_IMPERFECT_GRAPHICS )

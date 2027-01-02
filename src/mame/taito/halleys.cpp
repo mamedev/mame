@@ -21,6 +21,8 @@ Halley's Comet, 1986 Taito
       instead of costly bitmaps.
     - Ben Bero Beh has collision problems with the falling fireballs and a minor
       priority glitch with the "Elevator Action" baddies.
+    - Ben Bero Beh 1st two bytes in "a26_03.50" are unexpectedly 0, bad dump or
+      protection related? See patch in init_benberob. Very unlikely it's a BTANB.
     - IRQ system needs a complete rewrite
     - De-achoize the blitter code
 
@@ -396,7 +398,6 @@ void halleys_state::blit(int offset)
 	int eax, ebx, ecx, edx;    // scratch
 	uint16_t ax; uint8_t al, ah;      // partial regs
 
-
 	param = m_blitter_ram + offset;
 
 
@@ -645,7 +646,7 @@ if (0) {
 
 //--------------------------------------------------------------------------
 
-	// single-pen block or transparent blit
+		// single-pen block or transparent blit
 		if ((flags & (SINGLE_PEN | COLOR_ON)) == SINGLE_PEN + COLOR_ON)
 		{
 			if (!(flags & IGNORE_0)) BLOCK_WIPE_COMMON
@@ -1266,30 +1267,23 @@ void halleys_state::paletteram_w(offs_t offset, uint8_t data)
 
 void halleys_state::video_start()
 {
-#define HALLEYS_Y0  0x8e
-#define HALLEYS_X0  0x9a
-#define HALLEYS_Y1  0xa2
-#define HALLEYS_X1  0xa3
-
-	int dst, src, c;
-
 	// create short cuts to scroll registers
-	m_scrolly0 = m_io_ram + HALLEYS_Y0;
-	m_scrollx0 = m_io_ram + HALLEYS_X0;
-	m_scrolly1 = m_io_ram + HALLEYS_Y1;
-	m_scrollx1 = m_io_ram + HALLEYS_X1;
+	m_scrolly0 = m_io_ram + 0x8e;
+	m_scrollx0 = m_io_ram + 0x9a;
+	m_scrolly1 = m_io_ram + 0xa2;
+	m_scrollx1 = m_io_ram + 0xa3;
 
 	// fill alpha table
-	for (src=0; src<256; src++)
-	for (dst=0; dst<256; dst++)
-	{
-		c  = (((src&0xc0)+(dst&0xc0))>>1) & 0xc0;
-		c += (((src&0x30)+(dst&0x30))>>1) & 0x30;
-		c += (((src&0x0c)+(dst&0x0c))>>1) & 0x0c;
-		c += (((src&0x03)+(dst&0x03))>>1) & 0x03;
+	for (int src = 0; src < 256; src++)
+		for (int dst = 0; dst < 256; dst++)
+		{
+			uint8_t c = (((src & 0xc0) + (dst & 0xc0)) >> 1) & 0xc0;
+			c |= (((src & 0x30) + (dst & 0x30)) >> 1) & 0x30;
+			c |= (((src & 0x0c) + (dst & 0x0c)) >> 1) & 0x0c;
+			c |= (((src & 0x03) + (dst & 0x03)) >> 1) & 0x03;
 
-		m_alpha_table[(src<<8)+dst] = c | BG_RGB;
-	}
+			m_alpha_table[(src << 8) | dst] = c | BG_RGB;
+		}
 
 	m_paletteram.resize(m_palette->entries());
 	m_palette->basemem().set(m_paletteram, ENDIANNESS_LITTLE, 1);
@@ -1952,7 +1946,6 @@ void halleys_state::halleys(machine_config &config)
 	m_audiocpu->set_addrmap(AS_PROGRAM, &halleys_state::sound_map);
 	m_audiocpu->set_periodic_int(FUNC(halleys_state::irq0_line_hold), attotime::from_hz((double)6000000/(4*16*16*10*16)));
 
-
 	// video hardware
 	screen_device &screen(SCREEN(config, "screen"));
 	screen.set_refresh_hz(59.50); /* verified on PCB */
@@ -1970,9 +1963,7 @@ void halleys_state::halleys(machine_config &config)
 	GENERIC_LATCH_8(config, m_soundlatch);
 
 	YM2149(config, "ay1", XTAL(6'000'000)/4).add_route(ALL_OUTPUTS, "mono", 0.15); /* verified on pcb */
-
 	YM2149(config, "ay2", XTAL(6'000'000)/4).add_route(ALL_OUTPUTS, "mono", 0.15); /* verified on pcb */
-
 	YM2149(config, "ay3", XTAL(6'000'000)/4).add_route(ALL_OUTPUTS, "mono", 0.15); /* verified on pcb */
 
 	ym2149_device &ay4(YM2149(config, "ay4", XTAL(6'000'000)/4)); /* verified on pcb */
@@ -2000,7 +1991,7 @@ ROM_START( benberob )
 	ROM_REGION( 0x10000, "maincpu", 0 ) //MAIN PRG
 	ROM_LOAD( "a26_01.31",   0x4000, 0x4000, CRC(9ed566ba) SHA1(15c042e727b00b1dc6f24c72226d1a361fc0fa58) )
 	ROM_LOAD( "a26_02.52",   0x8000, 0x4000, CRC(a563a033) SHA1(c2c4a73f190303b7101e7849a638d35a80e4c36b) )
-	ROM_LOAD( "a26_03.50",   0xc000, 0x4000, CRC(975849ef) SHA1(2724c3b7cca724bee5ae8331037529bfd8285011) )
+	ROM_LOAD( "a26_03.50",   0xc000, 0x4000, BAD_DUMP CRC(975849ef) SHA1(2724c3b7cca724bee5ae8331037529bfd8285011) )
 
 	ROM_REGION( 0x10000, "audiocpu", 0 ) //SOUND
 	ROM_LOAD( "a26_12.5",    0x0000, 0x4000, CRC(7fd728f3) SHA1(772c14d9254e43a56f1e67ad4dd5d7840df50e34) )
@@ -2037,7 +2028,7 @@ ROM_START( halleysc )
 	ROM_LOAD( "a62_12.78",   0x00000, 0x4000, CRC(c5834a7a) SHA1(4a24b3fa707cde89ad5a52d4e994412fcf28e81f) )
 	ROM_LOAD( "a62_10.77",   0x04000, 0x4000, CRC(3ae7231e) SHA1(277f12570001d82104c79d3d0a58a0b57ed18778) )
 	ROM_LOAD( "a62_08.80",   0x08000, 0x4000, CRC(b9210dbe) SHA1(f72f2307e9acd2dd622a3efce71bd334b68a9b60) )
-	ROM_LOAD( "a62-16.79",   0x0c000, 0x4000, CRC(1165a622) SHA1(6a0b4a3eadf157f89c69b5202bd4f895f92a3ef1) ) //bad?
+	ROM_LOAD( "a62-16.79",   0x0c000, 0x4000, CRC(1165a622) SHA1(6a0b4a3eadf157f89c69b5202bd4f895f92a3ef1) ) // bad?
 	ROM_LOAD( "a62_11.89",   0x10000, 0x4000, CRC(d0e9974e) SHA1(6826cfb4fbf098ed7b9d8b00e2684d7c85a13c11) )
 	ROM_LOAD( "a62_09.88",   0x14000, 0x4000, CRC(e93ef281) SHA1(8bfe1ecce1c7107a5bd1b43b531594c8cfc0719d) )
 	ROM_LOAD( "a62_07.91",   0x18000, 0x4000, CRC(64c95e8b) SHA1(4c3320a764b13a5751c0019c9fafb899ea2f908f) )
@@ -2167,54 +2158,44 @@ ROM_END
 
 void halleys_state::init_common()
 {
-	uint8_t *buf, *rom;
-	int addr, i;
-	uint8_t al, ah, dl, dh;
-
-
 	// allocate memory for unpacked graphics
 	m_gfx_plane_alloc = std::make_unique<uint8_t[]>(0x100000);
 	m_gfx_plane02 = &m_gfx_plane_alloc[0];
 	m_gfx_plane13 = &m_gfx_plane_alloc[0x80000];
 
-
 	// allocate memory for render layers
 	m_render_layer_alloc = std::make_unique<uint16_t[]>(SCREEN_BYTESIZE * MAX_LAYERS / 2);
-	for (i=0; i<MAX_LAYERS; i++)
+	for (int i = 0; i < MAX_LAYERS; i++)
 		m_render_layer[i] = &m_render_layer_alloc[SCREEN_BYTESIZE * i / 2];
-
 
 	// allocate memory for pre-processed ROMs
 	m_gfx1_base = std::make_unique<uint8_t[]>(0x20000);
 
-
 	// allocate memory for alpha table
 	m_alpha_table = std::make_unique<uint32_t[]>(0x10000);
-
 
 	// allocate memory for hardware collision list
 	m_collision_list = std::make_unique<uint8_t[]>(MAX_SPRITES);
 
-
 	// decrypt main program ROM
-	rom = m_cpu1_base = memregion("maincpu")->base();
-	buf = m_gfx1_base.get();
+	uint8_t *rom = m_cpu1_base = memregion("maincpu")->base();
+	uint8_t *buf = m_gfx1_base.get();
 
-	for (i=0; i<0x10000; i++)
+	for (int i = 0; i < 0x10000; i++)
 	{
-		addr = bitswap<16>(i,15,14,13,12,11,10,1,0,4,5,6,3,7,8,9,2);
+		uint16_t addr = bitswap<16>(i,15,14,13,12,11,10,1,0,4,5,6,3,7,8,9,2);
 		buf[i] = bitswap<8>(rom[addr],0,7,6,5,1,4,2,3);
 	}
-
 	memcpy(rom, buf, 0x10000);
-
 
 	// swap graphics ROM addresses and unpack each pixel
 	rom = memregion("gfx1")->base();
 	buf = m_gfx_plane02;
 
-	for (i=0xffff; i>=0; i--)
+	for (int i = 0xffff; i >= 0; i--)
 	{
+		uint8_t al, ah, dl, dh;
+
 		al = rom[i];
 		ah = rom[i+0x10000];
 		m_gfx1_base[0xffff-i] = al;
@@ -2245,20 +2226,27 @@ void halleys_state::init_common()
 void halleys_state::init_benberob()
 {
 	m_game_id = GAME_BENBEROB;
+	m_blitter_reset_timer = timer_alloc(FUNC(halleys_state::blitter_reset), this);
+
+	// HACK: Fill in 2 missing bytes from "a26_03.50". Without these, Ben dies
+	// from phantom deaths, especially in level 2.
+	// The phantom deaths cause: game takes the height of the explosion and
+	// subtracts 7. Since it's 0 (0-7), it wraps to 0xf9, and now the explosion
+	// hitbox is the size of the screen, and Ben dies.
+
+	uint8_t *rom = memregion("maincpu")->base();
+	rom[0xc000] = 0x22;
+	rom[0xc001] = 0x30;
 
 	init_common();
-
-	m_blitter_reset_timer = timer_alloc(FUNC(halleys_state::blitter_reset), this);
 }
 
 
 void halleys_state::init_halleys()
 {
-/*
-LDA $66     96 66
-BNE +0E     26 0E <-- Intercept here
-ANDCC #$EF  1C EF
-*/
+	// LDA $66     96 66
+	// BNE +0E     26 0E <-- Intercept here
+	// ANDCC #$EF  1C EF
 
 	m_game_id = GAME_HALLEYS;
 	m_collision_detection = 0xb114;

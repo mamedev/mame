@@ -657,6 +657,7 @@
 *****************************************************************************************************************/
 
 #include "emu.h"
+
 #include "bus/rs232/rs232.h"
 #include "cpu/arm7/arm7.h"
 #include "machine/acorn_ioc.h"
@@ -670,6 +671,8 @@
 #include "machine/nvram.h"
 #include "machine/ins8250.h"
 #include "machine/ticket.h"
+
+#include "speaker.h"
 
 // Non-US button layouts    Bet buttons       Lines Gamble     Notes
 #include "aristmk5.lh"   // 1, 2, 3, 5, 10    20    suits      Take Win/Start Feature

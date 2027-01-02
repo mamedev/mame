@@ -25,8 +25,16 @@
 // device type definition
 DEFINE_DEVICE_TYPE(M50734, m50734_device, "m50734", "Mitsubishi M50734")
 
+// UART status flags
+static constexpr u8 UART_RI = 0x01; // receive interrupt request
+static constexpr u8 UART_TI = 0x02; // transmit empty
+static constexpr u8 UART_PE = 0x04; // parity error
+static constexpr u8 UART_FE = 0x08; // framing error
+static constexpr u8 UART_OE = 0x10; // overrun error
+
 m50734_device::m50734_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: m740_device(mconfig, M50734, tag, owner, clock)
+	, device_serial_interface(mconfig, *this)
 	, m_data_config("data", ENDIANNESS_LITTLE, 8, 16, 0)
 	, m_port_in_cb(*this, 0)
 	, m_port_out_cb(*this)
@@ -49,6 +57,11 @@ m50734_device::m50734_device(const machine_config &mconfig, const char *tag, dev
 	, m_tx_reload(0xffff)
 	, m_timer_w_count(0xff)
 	, m_timer_w_base(0)
+	, m_timer_b(0xff)
+	, m_uart_control(0)
+	, m_uart_status(0)
+	, m_uart_rx(0)
+	, m_txd(true)
 	, m_sio_data(0)
 	, m_sio_counter(0)
 	, m_sclk_state(true)
@@ -96,7 +109,12 @@ void m50734_device::port_update()
 {
 	u8 data = (m_port_latch[N] & m_port_direction[N]) | (m_port_3state[N] & ~m_port_direction[N]);
 
-	if constexpr (N == 2)
+	if constexpr (N == 0)
+	{
+		if (BIT(m_p0_function & m_port_direction[0], 6))
+			data = (data & ~0x40) | (m_txd << 6);
+	}
+	else if constexpr (N == 2)
 	{
 		// the stepper motor phase outputs replace the port latch when selected
 		if (BIT(m_p2_p3_function, 6))
@@ -177,6 +195,11 @@ void m50734_device::device_start()
 	save_item(NAME(m_tx_reload));
 	save_item(NAME(m_timer_w_count));
 	save_item(NAME(m_timer_w_base));
+	save_item(NAME(m_timer_b));
+	save_item(NAME(m_uart_control));
+	save_item(NAME(m_uart_status));
+	save_item(NAME(m_uart_rx));
+	save_item(NAME(m_txd));
 	save_item(NAME(m_sio_data));
 	save_item(NAME(m_sio_counter));
 	save_item(NAME(m_sclk_state));
@@ -218,6 +241,8 @@ void m50734_device::device_reset()
 	set_input_line(M740_INT3_LINE, CLEAR_LINE);
 	set_input_line(M740_INT4_LINE, CLEAR_LINE);
 
+	m_uart_control = 0;
+	update_uart(0xff);
 	m_sio_counter = 0;
 	m_sclk_state = true;
 	m_sio_timer->adjust(attotime::never);
@@ -315,6 +340,14 @@ void m50734_device::request_interrupt(int reg, u8 mask)
 	update_interrupt_lines(reg, old_effective, m_interrupt_control[reg] | m_ic_pending[reg]);
 }
 
+void m50734_device::update_int1()
+{
+	// External INT1 and UART receive share the vector at $fffa.
+	const bool external = ((m_interrupt_control[0] | m_ic_pending[0]) & 3) == 3;
+	const bool receive = BIT(m_uart_control, 4) && (m_uart_status & UART_RI);
+	m740_device::execute_set_input(M740_INT1_LINE, (external || receive) ? ASSERT_LINE : CLEAR_LINE);
+}
+
 // Each request bit is paired with the enable bit below it
 void m50734_device::update_interrupt_lines(int reg, u8 old_effective, u8 new_effective)
 {
@@ -328,7 +361,7 @@ void m50734_device::update_interrupt_lines(int reg, u8 old_effective, u8 new_eff
 	{
 	case 0:
 		if ((old_active ^ new_active) & 0x01)
-			m740_device::execute_set_input(M740_INT1_LINE, BIT(new_active, 0) ? ASSERT_LINE : CLEAR_LINE);
+			update_int1();
 		if ((old_active ^ new_active) & 0x04)
 			m740_device::execute_set_input(M740_INT0_LINE, BIT(new_active, 2) ? ASSERT_LINE : CLEAR_LINE);
 		if (bool(old_active & 0x50) != bool(new_active & 0x50))
@@ -443,6 +476,118 @@ u8 m50734_device::p1_latch_r()
 	return m_int_state[0] ? m_port_in_cb[1]() : m_p1_latch;
 }
 
+void m50734_device::update_uart(u8 changed)
+{
+	// Timer B supplies 16 clocks per bit. Changing the interrupt mask
+	// alone must not disturb either shift register.
+	const int divider = (BIT(m_uart_control, 3) ? 32 : 8) * (m_timer_b + 1) * 16;
+	if (changed & 0x07)
+	{
+		const parity_t parity = !BIT(m_uart_control, 1) ? PARITY_NONE : BIT(m_uart_control, 2) ? PARITY_ODD : PARITY_EVEN;
+		set_data_frame(1, BIT(m_uart_control, 0) ? 8 : 7, parity, STOP_BITS_1);
+	}
+	if (changed & 0x48)
+	{
+		set_tra_rate(clock(), divider);
+		if (BIT(m_uart_control, 6))
+			m_uart_status |= UART_TI;
+		else
+			m_uart_status &= ~UART_TI;
+		if (!std::exchange(m_txd, true))
+			port_update<0>();
+	}
+	if (changed & 0x88)
+	{
+		set_rcv_rate(clock(), divider);
+		if (BIT(m_uart_control, 7))
+			rx_w(1);
+		else
+			m_uart_status &= UART_TI;
+	}
+	update_int1();
+}
+
+u8 m50734_device::uart_control_r()
+{
+	return m_uart_control;
+}
+
+void m50734_device::uart_control_w(u8 data)
+{
+	data &= 0xdf;
+	const u8 old = std::exchange(m_uart_control, data);
+	update_uart(old ^ data);
+}
+
+u8 m50734_device::uart_status_r()
+{
+	return m_uart_status;
+}
+
+u8 m50734_device::timer_b_r()
+{
+	return m_timer_b;
+}
+
+void m50734_device::timer_b_w(u8 data)
+{
+	m_timer_b = data;
+	update_uart(0x08);
+}
+
+void m50734_device::uart_tx_w(u8 data)
+{
+	if (BIT(m_uart_control, 6))
+	{
+		m_uart_status &= ~UART_TI;
+		transmit_register_setup(data);
+	}
+}
+
+void m50734_device::tra_callback()
+{
+	const bool txd = transmit_register_get_data_bit();
+	if (std::exchange(m_txd, txd) != txd && BIT(m_p0_function, 6))
+		port_update<0>();
+}
+
+void m50734_device::tra_complete()
+{
+	m_uart_status |= UART_TI;
+}
+
+void m50734_device::rxd_w(int state)
+{
+	if (BIT(m_uart_control, 7))
+		rx_w(state);
+}
+
+void m50734_device::rcv_complete()
+{
+	receive_register_extract();
+	m_uart_rx = get_received_char();
+	if (m_uart_status & UART_RI)
+		m_uart_status |= UART_OE;
+	if (is_receive_framing_error())
+		m_uart_status |= UART_FE;
+	if (is_receive_parity_error())
+		m_uart_status |= UART_PE;
+	m_uart_status |= UART_RI;
+	update_int1();
+}
+
+u8 m50734_device::uart_rx_r()
+{
+	return m_uart_rx;
+}
+
+void m50734_device::uart_rx_w(u8 data)
+{
+	// Writing the receive buffer acknowledges reception and all errors.
+	m_uart_status &= UART_TI;
+	update_int1();
+}
+
 u8 m50734_device::sio_r()
 {
 	return m_sio_data;
@@ -526,7 +671,8 @@ u8 m50734_device::p0_function_r()
 void m50734_device::p0_function_w(u8 data)
 {
 	LOGMASKED(LOG_INIT, "%s: Port P0 function = $%02X\n", machine().describe_context(), data);
-	m_p0_function = data;
+	if ((std::exchange(m_p0_function, data) ^ data) & 0x40)
+		port_update<0>();
 }
 
 u8 m50734_device::p2_p3_function_r()
@@ -695,10 +841,13 @@ void m50734_device::timer_x_w(offs_t offset, u8 data)
 
 void m50734_device::internal_map(address_map &map)
 {
-	// TODO: UART, baud rate generator
 	map(0x00da, 0x00db).rw(FUNC(m50734_device::timer_x_r), FUNC(m50734_device::timer_x_w));
 	map(0x00dc, 0x00e1).rw(FUNC(m50734_device::timer_r), FUNC(m50734_device::timer_w));
 	map(0x00e2, 0x00e3).rw(FUNC(m50734_device::step_counter_r), FUNC(m50734_device::step_counter_w));
+	map(0x00e4, 0x00e4).w(FUNC(m50734_device::uart_tx_w));
+	map(0x00e5, 0x00e5).rw(FUNC(m50734_device::uart_rx_r), FUNC(m50734_device::uart_rx_w));
+	map(0x00e6, 0x00e6).rw(FUNC(m50734_device::uart_control_r), FUNC(m50734_device::uart_control_w));
+	map(0x00e7, 0x00e7).r(FUNC(m50734_device::uart_status_r));
 	map(0x00e8, 0x00e8).rw(FUNC(m50734_device::sio_r), FUNC(m50734_device::sio_w));
 	map(0x00e9, 0x00e9).rw(FUNC(m50734_device::ad_control_r), FUNC(m50734_device::ad_control_w));
 	map(0x00ea, 0x00ea).r(FUNC(m50734_device::ad_r));
@@ -713,6 +862,7 @@ void m50734_device::internal_map(address_map &map)
 	map(0x00f6, 0x00f7).rw(FUNC(m50734_device::port_r<0>), FUNC(m50734_device::port_w<0>));
 	map(0x00f8, 0x00f9).rw(FUNC(m50734_device::smcon_r), FUNC(m50734_device::smcon_w));
 	map(0x00fa, 0x00fa).rw(FUNC(m50734_device::timer_s_r), FUNC(m50734_device::timer_s_w));
+	map(0x00fb, 0x00fb).rw(FUNC(m50734_device::timer_b_r), FUNC(m50734_device::timer_b_w));
 	map(0x00fc, 0x00fc).rw(FUNC(m50734_device::timer_w_r), FUNC(m50734_device::timer_w_w));
 	map(0x00fd, 0x00ff).rw(FUNC(m50734_device::interrupt_control_r), FUNC(m50734_device::interrupt_control_w));
 }

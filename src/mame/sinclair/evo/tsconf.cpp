@@ -191,6 +191,7 @@ void tsconf_state::machine_start()
 	m_bank_ram[0]->configure_entries(0, m_ram->size() / 0x4000, m_ram->pointer(), 0x4000);
 
 	save_item(NAME(m_int_mask));
+	save_item(NAME(m_port_7ffd_locked));
 	save_item(NAME(m_update_on_m1));
 	save_item(NAME(m_regs));
 	save_item(NAME(m_cache_line_addr));
@@ -198,11 +199,15 @@ void tsconf_state::machine_start()
 	save_item(NAME(m_zctl_cs));
 	save_item(NAME(m_port_f7_ext));
 	save_item(NAME(m_gfx_y_frame_offset));
+
+	// tsconf2
+	save_item(NAME(m_copper_ready));
 }
 
 void tsconf_state::machine_reset()
 {
 	m_update_on_m1 = false;
+	m_port_7ffd_locked = false;
 
 	m_frame_irq_timer->adjust(attotime::never);
 	m_scanline_irq_timer->adjust(attotime::never);
@@ -252,6 +257,9 @@ void tsconf_state::machine_reset()
 	u16 const *const cram_init = &memregion("cram_init")->as_u16();
 	for (auto i = 0; i < 0x100; i++)
 		cram_write16(i << 1, cram_init[i]); // init color RAM
+
+	// tsconf2
+	m_copper_ready = false;
 }
 
 void tsconf_state::device_post_load()
@@ -260,7 +268,9 @@ void tsconf_state::device_post_load()
 	m_sprites_cache.clear();
 	copy_tiles_to_raw(m_ram->pointer() + ((m_regs[SG_PAGE] & 0xf8) << 14), m_sprites_raw.target());
 	copy_tiles_to_raw(m_ram->pointer() + ((m_regs[T0_G_PAGE] & 0xf8) << 14), m_tiles_raw[0].target());
+	m_gfxdecode->gfx(TM_TILES0)->mark_all_dirty();
 	copy_tiles_to_raw(m_ram->pointer() + ((m_regs[T1_G_PAGE] & 0xf8) << 14), m_tiles_raw[1].target());
+	m_gfxdecode->gfx(TM_TILES1)->mark_all_dirty();
 }
 
 INPUT_PORTS_START( tsconf )
@@ -380,6 +390,8 @@ void tsconf_state::tsconf2(machine_config &config)
 	tsconf(config);
 	TSCONF_COPPER(config, m_copper, 28_MHz_XTAL);
 	m_copper->out_wreg_cb().set(FUNC(tsconf_state::tsconf_port_xxaf_w));
+	m_copper->out_int_cb().set(FUNC(tsconf_state::copper_int_w));
+	m_copper->out_rdy_cb().set(FUNC(tsconf_state::copper_rdy_w));
 	m_copper->set_in_until_pos_cb(FUNC(tsconf_state::copper_until_pos_r));
 
 	m_dma->on_ready_callback().append(m_copper, FUNC(tsconf_copper_device::dma_ready_w));

@@ -20,13 +20,15 @@
 
 #include "corestr.h"
 #include "multibyte.h"
-#include "osdfile.h"
 #include "path.h"
 #include "strformat.h"
+
+#include "osdfile.h"
 
 #include <cassert>
 #include <cstdlib>
 #include <cstring>
+#include <bitset>
 #include <tuple>
 
 
@@ -886,73 +888,6 @@ const char *cdrom_file::get_subtype_string(uint32_t subtype)
     INTERNAL UTILITIES
 ***************************************************************************/
 
-namespace {
-
-// CHSE gives each session's first track; older entries without TRACK rely on entry order
-std::error_condition parse_session_metadata(chd_file &chd, cdrom_file::toc &toc)
-{
-	const int numtrks = toc.numtrks;
-	int firsttrack[cdrom_file::MAX_TRACKS];
-	int numsessions = 0;
-	bool legacy = false;
-	std::string metadata;
-
-	while (!chd.read_metadata(CDROM_SESSION_METADATA_TAG, numsessions, metadata))
-	{
-		int session = 0, track = 0;
-		const int fields = sscanf(metadata.c_str(), CDROM_SESSION_METADATA_FORMAT, &session, &track);
-		if (!numsessions)
-			legacy = fields == 1;
-		if (numsessions >= numtrks || fields != (legacy ? 1 : 2) || session != numsessions + 1)
-			return chd_file::error::INVALID_DATA;
-
-		if (!legacy)
-		{
-			const bool ordered = numsessions ? (track > firsttrack[numsessions - 1]) : (track == 1);
-			if (!ordered || track > numtrks)
-				return chd_file::error::INVALID_DATA;
-			firsttrack[numsessions] = track;
-		}
-		numsessions++;
-	}
-
-	if (!numsessions)
-		return std::error_condition();
-
-	if (legacy)
-	{
-		std::vector<uint8_t> entry;
-		chd_metadata_tag tag;
-		uint8_t flags;
-		int session = 0, track = 0;
-		for (uint32_t index = 0; !chd.read_metadata(CHDMETATAG_WILDCARD, index, entry, tag, flags); index++)
-		{
-			if (tag == CDROM_SESSION_METADATA_TAG)
-				session++;
-			else if ((tag == CDROM_TRACK_METADATA_TAG || tag == CDROM_TRACK_METADATA2_TAG || tag == GDROM_OLD_METADATA_TAG || tag == GDROM_TRACK_METADATA_TAG) && track < numtrks)
-				toc.tracks[track++].session = session ? session - 1 : 0;
-		}
-	}
-	else
-	{
-		int session = 0;
-		for (int track = 0; track < numtrks; track++)
-		{
-			if (session + 1 < numsessions && track + 1 == firsttrack[session + 1])
-				session++;
-			toc.tracks[track].session = session;
-		}
-	}
-
-	toc.numsessions = toc.tracks[numtrks - 1].session + 1;
-	if (toc.numsessions > 1)
-		toc.flags |= cdrom_file::CD_FLAG_MULTISESSION;
-
-	return std::error_condition();
-}
-
-} // anonymous namespace
-
 /*-------------------------------------------------
     parse_metadata - parse metadata into the
     TOC structure
@@ -974,102 +909,197 @@ std::error_condition cdrom_file::parse_metadata(chd_file *chd, toc &toc)
 	std::string metadata;
 	std::error_condition err;
 
-	/* clear structures */
+	// clear structures
 	memset(&toc, 0, sizeof(toc));
-
 	toc.numsessions = 1;
 
-	/* start with no tracks */
-	for (toc.numtrks = 0; toc.numtrks < MAX_TRACKS; toc.numtrks++)
+	// start with no tracks
+	std::bitset<MAX_TRACKS> tracks_found;
+	struct
 	{
-		int tracknum, frames, pregap, postgap, padframes;
+		int session, tracknum;
+		int frames, pregap, postgap, padframes;
 		char type[16], subtype[16], pgtype[16], pgsub[16];
-		track_info *track;
 
-		tracknum = -1;
-		frames = pregap = postgap = padframes = 0;
-		std::fill(std::begin(type), std::end(type), 0);
-		std::fill(std::begin(subtype), std::end(subtype), 0);
-		std::fill(std::begin(pgtype), std::end(pgtype), 0);
-		std::fill(std::begin(pgsub), std::end(pgsub), 0);
-
-		// fetch the metadata for this track
-		if (!chd->read_metadata(CDROM_TRACK_METADATA_TAG, toc.numtrks, metadata))
+		void clear()
 		{
-			if (sscanf(metadata.c_str(), CDROM_TRACK_METADATA_FORMAT, &tracknum, type, subtype, &frames) != 4)
-				return chd_file::error::INVALID_DATA;
+			session = 1;
+			tracknum = -1;
+			frames = pregap = postgap = padframes = 0;
+			std::ranges::fill(type, 0);
+			std::ranges::fill(subtype, 0);
+			std::ranges::fill(pgtype, 0);
+			std::ranges::fill(pgsub, 0);
 		}
-		else if (!chd->read_metadata(CDROM_TRACK_METADATA2_TAG, toc.numtrks, metadata))
-		{
-			if (sscanf(metadata.c_str(), CDROM_TRACK_METADATA2_FORMAT, &tracknum, type, subtype, &frames, &pregap, pgtype, pgsub, &postgap) != 8)
-				return chd_file::error::INVALID_DATA;
-		}
-		else
-		{
-			// fall through to GD-ROM detection
-			err = chd->read_metadata(GDROM_OLD_METADATA_TAG, toc.numtrks, metadata);
-			if (!err)
-				toc.flags |= CD_FLAG_GDROMLE; // legacy GDROM track was detected
-			else
-				err = chd->read_metadata(GDROM_TRACK_METADATA_TAG, toc.numtrks, metadata);
-
-			if (err)
-				break;
-
-			if (sscanf(metadata.c_str(), GDROM_TRACK_METADATA_FORMAT, &tracknum, type, subtype, &frames, &padframes, &pregap, pgtype, pgsub, &postgap) != 9)
-				return chd_file::error::INVALID_DATA;
-
-			toc.flags |= CD_FLAG_GDROM;
-		}
-
-		if (tracknum == 0 || tracknum > MAX_TRACKS)
-			return chd_file::error::INVALID_DATA;
-
-		track = &toc.tracks[tracknum - 1];
-
-		// extract the track type and determine the data size
-		track->trktype = CD_TRACK_MODE1;
-		track->datasize = 0;
-		convert_type_string_to_track_info(type, track);
-		if (track->datasize == 0)
-			return chd_file::error::INVALID_DATA;
-
-		// extract the subtype and determine the subcode data size
-		track->subtype = CD_SUB_NONE;
-		track->subsize = 0;
-		convert_subtype_string_to_track_info(subtype, track);
-
-		// set the frames and extra frames data
-		track->frames = frames;
-		track->padframes = padframes;
-		int padded = (frames + TRACK_PADDING - 1) / TRACK_PADDING;
-		track->extraframes = padded * TRACK_PADDING - frames;
-
-		// set the pregap info
-		track->pregap = pregap;
-		track->pgtype = CD_TRACK_MODE1;
-		track->pgsub = CD_SUB_NONE;
-		track->pgdatasize = 0;
-		track->pgsubsize = 0;
-		if (track->pregap > 0)
-		{
-			if (pgtype[0] == 'V')
+	} trackdata;
+	auto const fill_track_info =
+			[&toc, &tracks_found, &trackdata] () -> std::error_condition
 			{
-				convert_type_string_to_pregap_info(&pgtype[1], track);
-			}
+				// sanity check session and track number
+				if ((trackdata.session < 1) || (trackdata.tracknum < 1) || (trackdata.tracknum > MAX_TRACKS) || tracks_found[trackdata.tracknum - 1])
+					return chd_file::error::INVALID_DATA;
 
-			convert_subtype_string_to_pregap_info(pgsub, track);
-		}
+				if (trackdata.session > 1)
+					toc.flags |= cdrom_file::CD_FLAG_MULTISESSION;
+				if (trackdata.session > toc.numsessions)
+					toc.numsessions = trackdata.session;
+				if (trackdata.tracknum > toc.numtrks)
+					toc.numtrks = trackdata.tracknum;
 
-		/* set the postgap info */
-		track->postgap = postgap;
+				auto &track = toc.tracks[trackdata.tracknum - 1];
+				tracks_found[trackdata.tracknum - 1] = true;
+				track.session = trackdata.session - 1;
+
+				// extract the track type and determine the data size
+				track.trktype = CD_TRACK_MODE1;
+				track.datasize = 0;
+				convert_type_string_to_track_info(trackdata.type, &track);
+				if (track.datasize == 0)
+					return chd_file::error::INVALID_DATA;
+
+				// extract the subtype and determine the subcode data size
+				track.subtype = CD_SUB_NONE;
+				track.subsize = 0;
+				convert_subtype_string_to_track_info(trackdata.subtype, &track);
+
+				// set the frames and extra frames data
+				track.frames = trackdata.frames;
+				track.padframes = trackdata.padframes;
+				const int padded = (trackdata.frames + TRACK_PADDING - 1) / TRACK_PADDING;
+				track.extraframes = padded * TRACK_PADDING - trackdata.frames;
+
+				// set the pregap info
+				track.pregap = trackdata.pregap;
+				track.pgtype = CD_TRACK_MODE1;
+				track.pgsub = CD_SUB_NONE;
+				track.pgdatasize = 0;
+				track.pgsubsize = 0;
+				if (track.pregap > 0)
+				{
+					if (trackdata.pgtype[0] == 'V')
+						convert_type_string_to_pregap_info(&trackdata.pgtype[1], &track);
+
+					convert_subtype_string_to_pregap_info(trackdata.pgsub, &track);
+				}
+
+				// set the postgap info
+				track.postgap = trackdata.postgap;
+
+				return std::error_condition();
+			};
+
+	// CD track format 1
+	for (uint32_t metaindex = 0; ; metaindex++)
+	{
+		err = chd->read_metadata(CDROM_TRACK_METADATA_TAG, metaindex, metadata);
+		if (err == chd_file::error::METADATA_NOT_FOUND)
+			break;
+		else if (err)
+			return err;
+
+		trackdata.clear();
+		if (sscanf(metadata.c_str(), CDROM_TRACK_METADATA_FORMAT, &trackdata.tracknum, trackdata.type, trackdata.subtype, &trackdata.frames) != 4)
+			return chd_file::error::INVALID_DATA;
+
+		err = fill_track_info();
+		if (err)
+			return err;
 	}
 
-	/* if we got any tracks this way, we're done */
-	if (toc.numtrks > 0)
-		return parse_session_metadata(*chd, toc);
+	// CD track format 2
+	for (uint32_t metaindex = 0; ; metaindex++)
+	{
+		err = chd->read_metadata(CDROM_TRACK_METADATA2_TAG, metaindex, metadata);
+		if (err == chd_file::error::METADATA_NOT_FOUND)
+			break;
+		else if (err)
+			return err;
 
-	osd_printf_info("toc.numtrks = %u?!\n", toc.numtrks);
+		trackdata.clear();
+		if (sscanf(metadata.c_str(), CDROM_TRACK_METADATA2_FORMAT, &trackdata.tracknum, trackdata.type, trackdata.subtype, &trackdata.frames, &trackdata.pregap, trackdata.pgtype, trackdata.pgsub, &trackdata.postgap) != 8)
+			return chd_file::error::INVALID_DATA;
+
+		err = fill_track_info();
+		if (err)
+			return err;
+	}
+
+	// CD track format 3
+	for (uint32_t metaindex = 0; ; metaindex++)
+	{
+		err = chd->read_metadata(CDROM_TRACK_METADATA3_TAG, metaindex, metadata);
+		if (err == chd_file::error::METADATA_NOT_FOUND)
+			break;
+		else if (err)
+			return err;
+
+		trackdata.clear();
+		if (sscanf(metadata.c_str(), CDROM_TRACK_METADATA3_FORMAT, &trackdata.session, &trackdata.tracknum, trackdata.type, trackdata.subtype, &trackdata.frames, &trackdata.pregap, trackdata.pgtype, trackdata.pgsub, &trackdata.postgap) != 9)
+			return chd_file::error::INVALID_DATA;
+
+		err = fill_track_info();
+		if (err)
+			return err;
+	}
+
+	if (toc.numtrks == 0)
+	{
+		// GD-ROM track format 1
+		for (uint32_t metaindex = 0; ; metaindex++)
+		{
+			err = chd->read_metadata(GDROM_OLD_METADATA_TAG, metaindex, metadata);
+			if (err == chd_file::error::METADATA_NOT_FOUND)
+				break;
+			else if (err)
+				return err;
+
+			trackdata.clear();
+			if (sscanf(metadata.c_str(), GDROM_TRACK_METADATA_FORMAT, &trackdata.tracknum, trackdata.type, trackdata.subtype, &trackdata.frames, &trackdata.padframes, &trackdata.pregap, trackdata.pgtype, trackdata.pgsub, &trackdata.postgap) != 9)
+				return chd_file::error::INVALID_DATA;
+
+			toc.flags |= CD_FLAG_GDROMLE; // legacy GDROM track was detected
+			err = fill_track_info();
+			if (err)
+				return err;
+		}
+
+		// GD-ROM track format 2
+		for (uint32_t metaindex = 0; ; metaindex++)
+		{
+			err = chd->read_metadata(GDROM_TRACK_METADATA_TAG, metaindex, metadata);
+			if (err == chd_file::error::METADATA_NOT_FOUND)
+				break;
+			else if (err)
+				return err;
+
+			trackdata.clear();
+			if (sscanf(metadata.c_str(), GDROM_TRACK_METADATA_FORMAT, &trackdata.tracknum, trackdata.type, trackdata.subtype, &trackdata.frames, &trackdata.padframes, &trackdata.pregap, trackdata.pgtype, trackdata.pgsub, &trackdata.postgap) != 9)
+				return chd_file::error::INVALID_DATA;
+
+			err = fill_track_info();
+			if (err)
+				return err;
+		}
+
+		if (toc.numtrks > 0)
+			toc.flags |= CD_FLAG_GDROM;
+	}
+
+	// if any tracks were found this way, check that they're contiguous
+	if (toc.numtrks > 0)
+	{
+		int session = 0;
+		for (int i = 0; i < toc.numtrks; i++)
+		{
+			if (!tracks_found[i])
+				return chd_file::error::INVALID_DATA;
+			if (toc.tracks[i].session == (session + 1))
+				session = toc.tracks[i].session;
+			else if (toc.tracks[i].session != session)
+				return chd_file::error::INVALID_DATA;
+		}
+		return std::error_condition();
+	}
 
 	/* look for old-style metadata */
 	std::vector<uint8_t> oldmetadata;
@@ -1138,56 +1168,63 @@ std::error_condition cdrom_file::parse_metadata(chd_file *chd, toc &toc)
 std::error_condition cdrom_file::write_metadata(chd_file *chd, const toc &toc)
 {
 	std::error_condition err;
+	std::string metadata, submode;
 	uint32_t sessionnum = -1;
+	int metaindex = 0;
 
 	/* write the metadata */
 	for (int i = 0; i < toc.numtrks; i++)
 	{
-		char submode[32];
+		auto const &track = toc.tracks[i];
 
-		if (toc.tracks[i].pgdatasize > 0)
+		if (track.pgdatasize > 0)
 		{
-			strcpy(&submode[1], get_type_string(toc.tracks[i].pgtype));
-			submode[0] = 'V';   // indicate valid submode
+			submode = "V"; // indicate valid submode
+			submode.append(get_type_string(track.pgtype));
 		}
 		else
 		{
-			strcpy(submode, get_type_string(toc.tracks[i].pgtype));
+			submode = get_type_string(track.pgtype);
 		}
 
-		std::string metadata;
 
-		if (toc.numsessions > 1 && sessionnum != toc.tracks[i].session)
+		if (toc.numsessions > 1 && sessionnum != track.session)
 		{
 			// sessions must start at 1 and run in order, or the CHD can't be read back
-			if (toc.tracks[i].session != sessionnum + 1)
+			if (track.session != sessionnum + 1)
 				return chd_file::error::INVALID_DATA;
 
-			metadata = util::string_format(CDROM_SESSION_METADATA_FORMAT, toc.tracks[i].session + 1, i + 1);
-			err = chd->write_metadata(CDROM_SESSION_METADATA_TAG, toc.tracks[i].session, metadata);
-			if (err)
-				return err;
-
-			sessionnum = toc.tracks[i].session;
+			sessionnum = track.session;
+			if (track.session == 1)
+				metaindex = 0;
 		}
 
 		if (toc.flags & CD_FLAG_GDROM)
 		{
-			metadata = util::string_format(GDROM_TRACK_METADATA_FORMAT, i + 1, get_type_string(toc.tracks[i].trktype),
-					get_subtype_string(toc.tracks[i].subtype), toc.tracks[i].frames, toc.tracks[i].padframes,
-					toc.tracks[i].pregap, submode,
-					get_subtype_string(toc.tracks[i].pgsub), toc.tracks[i].postgap);
+			metadata = util::string_format(GDROM_TRACK_METADATA_FORMAT, i + 1, get_type_string(track.trktype),
+					get_subtype_string(track.subtype), track.frames, track.padframes,
+					track.pregap, submode,
+					get_subtype_string(track.pgsub), track.postgap);
 
-			err = chd->write_metadata(GDROM_TRACK_METADATA_TAG, i, metadata);
+			err = chd->write_metadata(GDROM_TRACK_METADATA_TAG, metaindex, metadata);
+		}
+		else if (sessionnum > 0)
+		{
+			metadata = util::string_format(CDROM_TRACK_METADATA3_FORMAT, sessionnum + 1, i + 1, get_type_string(track.trktype),
+					get_subtype_string(track.subtype), track.frames, track.pregap,
+					submode, get_subtype_string(track.pgsub),
+					track.postgap);
+			err = chd->write_metadata(CDROM_TRACK_METADATA3_TAG, metaindex, metadata);
 		}
 		else
 		{
-			metadata = util::string_format(CDROM_TRACK_METADATA2_FORMAT, i + 1, get_type_string(toc.tracks[i].trktype),
-					get_subtype_string(toc.tracks[i].subtype), toc.tracks[i].frames, toc.tracks[i].pregap,
-					submode, get_subtype_string(toc.tracks[i].pgsub),
-					toc.tracks[i].postgap);
-			err = chd->write_metadata(CDROM_TRACK_METADATA2_TAG, i, metadata);
+			metadata = util::string_format(CDROM_TRACK_METADATA2_FORMAT, i + 1, get_type_string(track.trktype),
+					get_subtype_string(track.subtype), track.frames, track.pregap,
+					submode, get_subtype_string(track.pgsub),
+					track.postgap);
+			err = chd->write_metadata(CDROM_TRACK_METADATA2_TAG, metaindex, metadata);
 		}
+		metaindex++;
 		if (err)
 			return err;
 	}

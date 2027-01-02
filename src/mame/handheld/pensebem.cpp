@@ -110,6 +110,8 @@ Port B, bit 1
 #include "screen_svg.h"
 #include "speaker.h"
 
+#include "pensebem.lh"
+
 
 namespace {
 
@@ -289,6 +291,8 @@ void pensebem2017_state::pensebem2017(machine_config &config)
 	/* sound hardware */
 	SPEAKER(config, "speaker").front_center();
 	DAC_1BIT(config, m_dac, 0).add_route(ALL_OUTPUTS, "speaker", 0.5);
+
+	config.set_default_layout(layout_pensebem);
 }
 
 ROM_START( pbem2017 )

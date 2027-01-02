@@ -196,7 +196,6 @@ void wangpc_wdc_device::device_add_mconfig(machine_config &config)
 	m_ctc->intr_callback().set_inputline(m_maincpu, INPUT_LINE_IRQ0);
 
 	HARDDISK(config, m_harddisk, 0);
-
 }
 
 
@@ -297,10 +296,11 @@ wangpc_wdc_device::wangpc_wdc_device(const machine_config &mconfig, const char *
 	device_wangpcbus_card_interface(mconfig, *this),
 	m_maincpu(*this, Z80_TAG),
 	m_ctc(*this, MK3882_TAG),
+	m_harddisk(*this, "harddisk"),
 	m_status(0), m_response(0), m_cmd(0), m_drive_ctrl(0), m_handshake(0),
 	m_option(0), m_cmd_pending(false), m_irq(CLEAR_LINE),
 	m_index_timer(nullptr), m_xfer_timer(nullptr),
-	m_harddisk(*this, "harddisk"), m_serializer(0), m_dma_select(0),
+	m_serializer(0), m_dma_select(0),
 	m_dma_active(false), m_dma_enabled(false), m_dma_count(0),
 	m_dma_addr(0), m_buffer{}
 {

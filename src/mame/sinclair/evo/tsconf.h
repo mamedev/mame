@@ -164,6 +164,7 @@ private:
 	INTERRUPT_GEN_MEMBER(tsconf_vblank_interrupt);
 	IRQ_CALLBACK_MEMBER(irq_vector);
 	u8 m_int_mask;
+	bool m_port_7ffd_locked = false;
 	bool m_update_on_m1;
 	void uart_int_w(int state);
 
@@ -183,6 +184,8 @@ private:
 	void tsconf_update_video_mode();
 	void copy_tiles_to_raw(const u8 *tiles_src, u8 *raw_target);
 	attotime copper_until_pos_r(u16 pos);
+	void copper_int_w(int state);
+	void copper_rdy_w(int state);
 
 	u8 tsconf_port_xx1f_r(offs_t offset);
 	void tsconf_port_7ffd_w(u8 data);
@@ -223,6 +226,7 @@ private:
 
 	std::map<tsconf_regs, u8> m_scanline_delayed_regs_update;
 	u8 m_regs[0x100];
+	bool m_copper_ready;
 
 	memory_view m_io_shadow_view;
 	memory_view m_bank0_rom;

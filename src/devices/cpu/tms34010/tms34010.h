@@ -351,6 +351,11 @@ protected:
 	uint16_t              m_shiftreg[(8 * 512 * sizeof(uint16_t))/2];
 
 
+	uint16_t plane_mask() const;
+	uint16_t pixel_read_word(offs_t address);
+	void pixel_write_word(offs_t address, uint16_t data);
+	void pixel_write_word(offs_t address, uint16_t data, uint16_t original);
+
 	virtual uint32_t TMS34010_RDMEM_WORD(offs_t A) = 0;
 	virtual uint32_t TMS34010_RDMEM_DWORD(offs_t A) = 0;
 	virtual void TMS34010_WRMEM_WORD(offs_t A, uint32_t V) = 0;

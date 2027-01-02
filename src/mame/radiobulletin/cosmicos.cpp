@@ -8,8 +8,8 @@
 
     Press G to start, and to enable the debugger (if -debug used).
     The video options include 8-digit LEDs, 2-digit LEDs, and CRT,
-    of which the default is the 8-digit LEDs. Unknown how to enable
-    the others.
+    of which the default is the 8-digit LEDs together with the CRT.
+    Unknown how to enable the others.
 
     HEX-monitor
 
@@ -394,8 +394,8 @@ void cosmicos_state::set_cdp1802_mode(int mode)
 	case MODE_PAUSE:
 		m_leds[LED_PAUSE] = 1;
 
-		m_wait = 1;
-		m_clear = 0;
+		m_wait = 0;
+		m_clear = 1;
 		break;
 
 	case MODE_RESET:

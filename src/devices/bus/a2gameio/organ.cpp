@@ -35,11 +35,11 @@ public:
 	apple_organ_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock);
 
 protected:
-	// device-level overrides
+	// device_t implementation
 	virtual void device_add_mconfig(machine_config &config) override ATTR_COLD;
 	virtual void device_start() override ATTR_COLD;
 
-	// device_a2gameio_interface overrides
+	// device_a2gameio_interface implementation
 	virtual void an0_w(int state) override;
 	virtual void an1_w(int state) override;
 	virtual void an2_w(int state) override;

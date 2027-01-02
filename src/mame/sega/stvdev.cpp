@@ -67,6 +67,8 @@ void stvdev_state::stvdev(machine_config &config)
 ROM_START( stvdev )
 	ROM_REGION32_LE( 0x20000, "bios", ROMREGION_ERASEFF )
 	ROM_LOAD( "epr-19159.u0628", 0, 0x20000, CRC(70735b87) SHA1(825954978a6b09d307ec33ef46128a45a76ff63b) )
+
+	// provided dump was with MPR-17951A.ic8 (identical to stvbios jp3)
 ROM_END
 
 } // anonymous namespace

@@ -58,7 +58,7 @@ protected:
 	u8 m_onesec;
 	emu_timer *m_timer, *m_prog_timer;
 
-	TIMER_CALLBACK_MEMBER(seconds_tick);
+	virtual TIMER_CALLBACK_MEMBER(seconds_tick);
 	virtual TIMER_CALLBACK_MEMBER(timer_tick);
 };
 
@@ -94,6 +94,7 @@ protected:
 
 	virtual void interrupt_vector() override;
 
+	virtual TIMER_CALLBACK_MEMBER(seconds_tick) override;
 	virtual TIMER_CALLBACK_MEMBER(timer_tick) override;
 
 	required_shared_ptr<u8> m_internal_ram;
@@ -107,6 +108,8 @@ private:
 	void update_portb();
 	void timer_ctrl_w(u8 data);
 	void update_timer_irq();
+	void onesec_w(u8 data);
+	void update_cpi();
 	void ssi_irq_w(int state);
 	u8 scsr_r();
 	void scsr_w(u8 data);

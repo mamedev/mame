@@ -26,6 +26,8 @@ DEFINE_DEVICE_TYPE(MB63H158, mb63h158_device, "mb63h158", "Kawai MB63H158 Touch 
 
 mb63h158_device::mb63h158_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: device_t(mconfig, MB63H158, tag, owner, clock)
+	, m_matrix_cb(*this, 0)
+	, m_velocity_cb(*this, 0)
 {
 }
 
@@ -33,12 +35,13 @@ void mb63h158_device::device_start()
 {
 }
 
-void mb63h158_device::device_reset()
-{
-}
-
 u8 mb63h158_device::read(offs_t offset)
 {
-	// TODO
-	return 0;
+	// The upper bank reports four pairs of contacts per
+	// scan address. The lower bank holds a velocity for each pair.
+	// Supply the scan results directly until contact timing is modelled.
+	if (BIT(offset, 7))
+		return m_matrix_cb(offset & 0x7f);
+	else
+		return m_velocity_cb(offset); // bit 7 indicates valid data on the K1
 }

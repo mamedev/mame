@@ -32,7 +32,6 @@
 #define LOG_ALL         (LOG_SETUP|LOG_PARAMS|LOG_CALC)
 
 //#define VERBOSE         (LOG_SETUP)
-#define VERBOSE         (LOG_SETUP|LOG_PARAMS|LOG_CALC)
 #include "logmacro.h"
 
 // device type definition

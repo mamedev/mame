@@ -1,5 +1,5 @@
 // license:BSD-3-Clause
-// copyright-holders:Curt Coder
+// copyright-holders:Curt Coder, Sylvain Glaize
 /**********************************************************************
 
     Sinclair ZX8302 emulation
@@ -43,8 +43,7 @@
 
 // ======================> zx8302_device
 
-class zx8302_device :  public device_t,
-						public device_serial_interface
+class zx8302_device : public device_t, public device_serial_interface
 {
 public:
 	// construction/destruction
@@ -87,83 +86,27 @@ public:
 	void gap_w(int state);
 
 protected:
-	// device-level overrides
-	void device_start() override ATTR_COLD;
+	// device_t implementation
+	virtual void device_start() override ATTR_COLD;
 
-	// device_serial_interface overrides
-	void tra_callback() override;
-	void tra_complete() override;
-	void rcv_callback() override;
-	void rcv_complete() override;
+	// device_serial_interface implementation
+	virtual void tra_callback() override;
+	virtual void tra_complete() override;
+	virtual void rcv_callback() override;
+	virtual void rcv_complete() override;
 
 	TIMER_CALLBACK_MEMBER(baudx4_tick);
 	TIMER_CALLBACK_MEMBER(rtc_tick);
 
-	inline void trigger_interrupt(uint8_t line);
-	inline void transmit_ipc_data();
+	void trigger_interrupt(uint8_t line);
+	void transmit_ipc_data();
 
 private:
-	enum
-	{
-		IPC_START,
-		IPC_DATA,
-		IPC_STOP
-	};
+	enum class ipc_state : uint8_t;
+	enum class mdv_sync : uint8_t;
 
-	enum
-	{
-		BAUD_19200 = 0,
-		BAUD_9600,
-		BAUD_4800,
-		BAUD_2400,
-		BAUD_1200,
-		BAUD_600,
-		BAUD_300,
-		BAUD_75,
-		BAUD_MASK = 0x07
-	};
-
-	enum
-	{
-		MODE_SER1               = 0x00,
-		MODE_SER2               = 0x08,
-		MODE_MDV                = 0x10,
-		MODE_NET                = 0x18,
-		MODE_MASK               = 0x18
-	};
-
-	enum
-	{
-		INT_GAP                 = 0x01,
-		INT_INTERFACE           = 0x02,
-		INT_TRANSMIT            = 0x04,
-		INT_FRAME               = 0x08,
-		INT_EXTERNAL            = 0x10
-	};
-
-	enum
-	{
-		MASK_GAP                = 0x20,
-		MASK_INTERFACE          = 0x40,
-		MASK_TRANSMIT           = 0x80
-	};
-
-	enum
-	{
-		STATUS_NETWORK_PORT     = 0x01,
-		STATUS_TX_BUFFER_FULL   = 0x02,
-		STATUS_RX_BUFFER_FULL   = 0x04,
-		STATUS_MICRODRIVE_GAP   = 0x08
-	};
-
-	enum
-	{
-		MDV_SYNC_IDLE    = 0, // not looking for data
-		MDV_SYNC_SEARCH  = 1, // searching for 0xFF/0xFF preamble end
-		MDV_SYNC_DELIVER = 2  // assembling and delivering bytes
-	};
-
-	int m_rtc_clock;              // the RTC clock (pin 30) of the chip
+	// configuration
+	int m_rtc_clock;              // the RTC clock (pin 30) input frequency
 
 	// serial
 	devcb_write_line    m_out_ipl1l_cb;
@@ -179,35 +122,34 @@ private:
 	devcb_write_line    m_out_mdrdw_cb;
 	devcb_write_line    m_out_erase_cb;
 
-	int m_rs232_rx;
-	int m_dtr1;
-	int m_cts2;
+	uint8_t m_rs232_rx;
+	uint8_t m_dtr1;
+	uint8_t m_cts2;
 
 	// registers
-	uint8_t m_idr;                    // IPC data register
-	uint8_t m_tcr;                    // transfer control register
-	uint8_t m_tdr;                    // transfer data register
-	uint8_t m_irq;                    // interrupt register
-	uint8_t m_irq_mask;               // interrupt mask register
-	uint32_t m_ctr;                   // counter register
-	uint8_t m_status;                 // status register
+	uint8_t m_idr;                  // IPC data register
+	uint8_t m_tcr;                  // transfer control register
+	uint8_t m_tdr;                  // transfer data register
+	uint8_t m_irq;                  // interrupt register
+	uint8_t m_irq_mask;             // interrupt mask register
+	uint32_t m_ctr;                 // counter register
+	uint8_t m_status;               // status register
 
 	// IPC communication state
-	int m_comdata_from_ipc;         // pending data from IPC->68000
-	int m_comdata_to_cpu;           // communication data IPC->68000
-	int m_comdata_to_ipc;           // communication data 68000->IPC
-	int m_comctl;                   // communication control
-	int m_ipc_state;                // communication state
-	int m_ipc_busy;                 // IPC busy
-	int m_baudx4;                   // IPC baud x4
+	uint8_t m_comdata_from_ipc;     // pending data from IPC->68000
+	uint8_t m_comdata_to_cpu;       // communication data IPC->68000
+	uint8_t m_comdata_to_ipc;       // communication data 68000->IPC
+	ipc_state m_ipc_state;          // communication state
+	uint8_t m_ipc_busy;             // IPC busy
+	uint8_t m_baudx4;               // IPC baud x4
 
 	// microdrive state
 	uint8_t m_mdv_data[2];          // track data registers
 	uint8_t m_mdv_shift[2];         // bit shift registers for assembling bytes
-	int m_mdv_bit_count;            // bits received so far in current byte (DELIVER mode)
-	int m_mdv_sync_state;           // preamble sync state machine
+	uint8_t m_mdv_bit_count;        // bits received so far in current byte (DELIVER mode)
+	mdv_sync m_mdv_sync_state;      // preamble sync state machine
 	uint8_t m_mdv_tx_buffer[2];     // microdrive transmit buffer (one byte pair)
-	int m_mdv_tx_count;             // bytes pending in the transmit buffer
+	uint8_t m_mdv_tx_count;         // bytes pending in the transmit buffer
 
 	// timers
 	emu_timer *m_baudx4_timer;      // baud x4 timer
@@ -215,9 +157,7 @@ private:
 };
 
 
-// device type definition
+// device type declaration
 DECLARE_DEVICE_TYPE(ZX8302, zx8302_device)
-
-
 
 #endif // MAME_SINCLAIR_ZX8302_H

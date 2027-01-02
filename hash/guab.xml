@@ -72,6 +72,19 @@ license:CC0-1.0
 		</part>
 	</software>
 
+	<software name="guab11">
+		<description>Give us a Break (11th edition)</description>
+		<year>1986</year>
+		<publisher>JPM</publisher>
+		<part name="flop1" interface="floppy_3_5">
+			<dataarea name="flop" size="737280">
+				<!-- reconstructed from a bad dump with invalid bytes in allocation table, fairly high confidence data is correct -->
+				<rom name="guab10t.dsk" size="737280" crc="3ecffc9d" sha1="a6675f57cab81d070f17ecba4ec54dda3142e4b9"
+status="baddump"/>
+			</dataarea>
+		</part>
+	</software>
+
 	<software name="guab21">
 		<description>Give us a Break (21st edition)</description>
 		<year>1986</year>

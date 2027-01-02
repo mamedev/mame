@@ -478,6 +478,8 @@ cosmac_device::cosmac_device(const machine_config &mconfig, device_type type, co
 	m_clear(true),
 	m_test(false),
 	m_tpb_held(false),
+	m_run_refused(false),
+	m_load_paused(false),
 	m_ems(1),
 	m_irq(CLEAR_LINE),
 	m_dmain(CLEAR_LINE),
@@ -648,6 +650,8 @@ void cosmac_device::device_start()
 	save_item(NAME(m_cnt_ef));
 	save_item(NAME(m_test));
 	save_item(NAME(m_tpb_held));
+	save_item(NAME(m_run_refused));
+	save_item(NAME(m_load_paused));
 	save_item(NAME(m_ems));
 
 	m_write_ems(m_ems);
@@ -983,11 +987,8 @@ void cosmac_device::execute_run()
 			}
 			else
 			{
-				// idle
-				m_op = 0;
-				I = 0;
-				N = 0;
-				run_state();
+				m_run_refused = false;
+				idle_load();
 			}
 			break;
 
@@ -998,6 +999,9 @@ void cosmac_device::execute_run()
 			break;
 
 		case cosmac_mode::PAUSE:
+			if (m_pmode != cosmac_mode::PAUSE)
+				m_load_paused = m_pmode == cosmac_mode::LOAD;
+
 			debugger_wait_hook();
 			m_icount--;
 			break;
@@ -1007,8 +1011,13 @@ void cosmac_device::execute_run()
 			{
 			case cosmac_mode::LOAD:
 				// RUN mode cannot be initiated from LOAD mode
-				logerror("COSMAC '%s' Tried to initiate RUN mode from LOAD mode\n", tag());
+				if (!m_run_refused)
+				{
+					logerror("COSMAC '%s' Tried to initiate RUN mode from LOAD mode\n", tag());
+					m_run_refused = true;
+				}
 				m_mode = cosmac_mode::LOAD;
+				idle_load();
 				break;
 
 			case cosmac_mode::RESET:
@@ -1019,7 +1028,8 @@ void cosmac_device::execute_run()
 
 			case cosmac_mode::PAUSE:
 				m_pmode = cosmac_mode::RUN;
-				m_state = cosmac_state::STATE_0_FETCH;
+				if (m_load_paused)
+					m_state = cosmac_state::STATE_0_FETCH;
 				run_state();
 				break;
 
@@ -1031,6 +1041,20 @@ void cosmac_device::execute_run()
 		}
 	}
 	while (m_icount > 0);
+}
+
+
+//-------------------------------------------------
+//  idle_load - idle for a machine cycle in LOAD
+//  mode
+//-------------------------------------------------
+
+inline void cosmac_device::idle_load()
+{
+	m_op = 0;
+	I = 0;
+	N = 0;
+	run_state();
 }
 
 

@@ -229,20 +229,21 @@ void tsconf_state::tsconf_draw_txt(bitmap_rgb32 &bitmap, const rectangle &clipre
 	{
 		u16 hpos = cliprect.left();
 		u16 x = hpos - get_screen_area().left();
+		u16 x_offset = (OFFS_512(G_X_OFFS_L) + x) & 0x3ff;
 		u16 y = vpos - get_screen_area().top();
 		u16 y_offset = (OFFS_512(G_Y_OFFS_L) + y) & 0x1ff;
 
-		// TODO? u16 x_offset = OFFS_512(G_X_OFFS_L);
-		u8 *text_location = m_ram->pointer() + PAGE4K(m_regs[V_PAGE]) + (y_offset / 8 * 256 + x / 8);
+		u8 *row_location = m_ram->pointer() + PAGE4K(m_regs[V_PAGE]) + (y_offset / 8 * 256);
+		u8 *text_location = row_location + (x_offset / 8);
 		u32 *pix = &(bitmap.pix(vpos, hpos));
 		while (hpos <= cliprect.right())
 		{
 			u8 font_color = text_location[128] & 0x0f;
 			u8 bg_color = (text_location[128] & 0xf0) >> 4;
 			u8 char_x = font_location[(text_location[0] * 8) + (y_offset % 8)];
-			for (u8 b = 0x80 >> (x & 0x07); b != 0 && hpos <= cliprect.right(); b >>= 1, x++, hpos++)
+			for (u8 b = 0x80 >> (x_offset & 0x07); b != 0 && hpos <= cliprect.right(); b >>= 1, x_offset++, hpos++)
 				*pix++ = m_palette->pen_color(pal_offset | ((char_x & b) ? font_color : bg_color));
-			text_location++;
+			text_location = row_location + (((text_location - row_location) + 1) & 0x7f);
 		}
 	}
 }
@@ -561,22 +562,32 @@ void tsconf_state::bank3_set_page(u8 page)
 
 void tsconf_state::tsconf_port_7ffd_w(u8 data)
 {
-	// LOCK? BIT(data, 5);
-	u8 page3 = (m_regs[PAGE3] & ~0x07) | BIT(data, 0, 3); // 128K: 0..2 -> 0..2
-	switch (BIT(m_regs[MEM_CONFIG], 6, 2))
+	if (m_port_7ffd_locked)
+		return;
+
+	const u8 mode = BIT(m_regs[MEM_CONFIG], 6, 2);
+	u8 page3 = 0;
+	switch (mode)
 	{
-	case 4:
-		page3 = (page3 & ~0x20) | (data & 0x20); // 1024K: 5 -> 5
-		[[fallthrough]];
 	case 0:
-		page3 = (page3 & ~0x18) | (BIT(data, 6, 2) << 3); // 512K: 6..7 -> 3..4
+		page3 = (data & 0x07) | (BIT(data, 6, 2) << 3); // 512K: 6..7 -> 3..4
 		break;
-	default:
+	case 1:
+		page3 = data & 0x07; // 128K: upper bits are cleared
+		break;
+	case 2:
+		page3 = (m_regs[PAGE3] & ~0x07) | BIT(data, 0, 3); // 7FFD bits 0..2 select PAGE3 bits 0..2
+		break;
+	case 3:
+		page3 = (data & 0x27) | (BIT(data, 6, 2) << 3); // 1024K: 5 -> 5, 6..7 -> 3..4
 		break;
 	}
 	tsconf_port_xxaf_w(PAGE3 << 8, page3);
 	tsconf_port_xxaf_w(MEM_CONFIG << 8, (m_regs[MEM_CONFIG] & 0xfe) | BIT(data, 4)); // ROM128
 	tsconf_port_xxaf_w(V_PAGE << 8, BIT(data, 3) ? 7 : 5);
+
+	if (mode != 3)
+		m_port_7ffd_locked = BIT(data, 5);
 }
 
 void tsconf_state::tsconf_ula_w(offs_t offset, u8 data)
@@ -592,9 +603,12 @@ u8 tsconf_state::tsconf_port_xxaf_r(offs_t port)
 
 	switch (nreg)
 	{
-	case V_CONFIG:
-		data = 0b01000011; // PWR_UP, !FDRVER, 5bit VDAC
+	case V_CONFIG: // { COPPER_RDY, PWR_UP, !FDRVER, 2'b0, VDAC_VER }
+		data = 0b01000011 | (m_copper_ready ? 0x80 : 0x00);
+		if (!machine().side_effects_disabled())
+			m_copper_ready = false; // RDY flag is cleared on read
 		break;
+
 	case PAGE2:
 	case PAGE3:
 		data = m_regs[nreg];
@@ -607,6 +621,9 @@ u8 tsconf_state::tsconf_port_xxaf_r(offs_t port)
 	case 0x30: // FRCnt0
 	case 0x31: // FRCnt1
 	case 0x32: // FRCnt2
+		// The FDD-ripper counter is only present in FPGA builds with FDR enabled.
+		break;
+
 	default:
 		logerror("'tsconf': unmapped reg read %02X\n", nreg);
 		break;
@@ -922,6 +939,11 @@ IRQ_CALLBACK_MEMBER(tsconf_state::irq_vector)
 		m_int_mask &= ~4;
 		vector = 0xfb;
 	}
+	else if (m_int_mask & 0x10)
+	{
+		m_int_mask &= ~0x10;
+		vector = 0xf7; // copper
+	}
 	else if (m_int_mask & 8)
 	{
 		m_int_mask &= ~8;
@@ -952,6 +974,21 @@ void tsconf_state::uart_int_w(int state)
 		if (!m_int_mask)
 			m_maincpu->set_input_line(INPUT_LINE_IRQ0, CLEAR_LINE);
 	}
+}
+
+void tsconf_state::copper_int_w(int state)
+{
+	if (state && BIT(m_regs[INT_MASK], 4) && !(m_beta->vdos_r() || m_update_on_m1))
+	{
+		m_maincpu->set_input_line(INPUT_LINE_IRQ0, ASSERT_LINE);
+		m_int_mask |= 0x10;
+	}
+}
+
+void tsconf_state::copper_rdy_w(int state)
+{
+	if (state)
+		m_copper_ready = true; // cleared on V_CONFIG read only (cf. zports.v copper_ready)
 }
 
 void tsconf_state::update_frame_timer()
@@ -1032,11 +1069,13 @@ TIMER_CALLBACK_MEMBER(tsconf_state::irq_scanline)
 
 		case T0_G_PAGE:
 			copy_tiles_to_raw(m_ram->pointer() + PAGE4K(val & 0xf8), m_tiles_raw[0].target());
+			m_gfxdecode->gfx(TM_TILES0)->mark_all_dirty();
 			m_ts_tilemap[TM_TILES0]->mark_all_dirty();
 			break;
 
 		case T1_G_PAGE:
 			copy_tiles_to_raw(m_ram->pointer() + PAGE4K(val & 0xf8), m_tiles_raw[1].target());
+			m_gfxdecode->gfx(TM_TILES1)->mark_all_dirty();
 			m_ts_tilemap[TM_TILES1]->mark_all_dirty();
 			break;
 

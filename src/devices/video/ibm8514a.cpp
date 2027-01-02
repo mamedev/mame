@@ -1491,7 +1491,7 @@ uint8_t ibm8514a_device::ibm8514_status_r(offs_t offset)
 	switch(offset)
 	{
 		case 0:
-			return m_vga->vga_vblank() << 1;
+			return m_vga->vga_vsync() << 1;
 		case 2:
 			return m_vga->ramdac_mask_r(0);
 		case 3:
@@ -1551,7 +1551,7 @@ bit   0-3  Interrupt requests. These bits show the state of internal interrupt
 uint16_t ibm8514a_device::ibm8514_substatus_r()
 {
 	// TODO:
-	if(m_vga->vga_vblank() != 0)  // not correct, but will do for now
+	if(m_vga->vga_vsync() != 0)  // not correct, but will do for now
 		ibm8514.substatus |= 0x01;
 	return ibm8514.substatus;
 }

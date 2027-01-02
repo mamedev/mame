@@ -53,6 +53,7 @@ private:
 
 	void load_disk(device_image_interface &image);
 	void unload_disk(device_image_interface &image);
+	void write_disk_byte(uint8_t data);
 
 	uint16_t m_irq_count, m_irq_count_latch;
 	bool m_irq_enable, m_irq_repeat, m_irq_transfer;
@@ -66,6 +67,14 @@ private:
 	uint8_t m_fds_status0;
 	uint8_t m_read_mode;
 	uint8_t m_drive_ready;
+
+	bool m_write_gate;
+	bool m_write_pending;
+	bool m_write_started;
+	uint8_t m_write_latch;
+
+	uint32_t m_fds_header;
+	bool m_fds_dirty;
 
 	uint8_t m_fds_sides;
 	int32_t m_fds_last_side;

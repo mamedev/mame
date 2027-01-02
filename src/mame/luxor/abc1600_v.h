@@ -38,6 +38,8 @@ public:
 
 	auto amm_callback() { return m_write_amm.bind(); }
 
+	int amm_r() const { return !m_amm; }
+
 	u64 cpu_pack_tick(u64 das, bool write) const;
 
 	virtual void vram_map(address_map &map) ATTR_COLD;
