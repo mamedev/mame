@@ -13,6 +13,6 @@
 
 #include "h89bus.h"
 
-DECLARE_DEVICE_TYPE(H89BUS_MMS_77318, device_h89bus_left_card_interface)
+DECLARE_DEVICE_TYPE(H89BUS_MMS_77318, device_h89bus_mem_card_interface)
 
 #endif // MAME_BUS_HEATHZENITH_H89_MMS_77318_H

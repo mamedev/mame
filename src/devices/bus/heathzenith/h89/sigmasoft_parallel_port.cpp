@@ -58,7 +58,7 @@ sigmasoft_parallel_port::sigmasoft_parallel_port(const machine_config &mconfig, 
 
 sigmasoft_parallel_port::sigmasoft_parallel_port(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock)
 	: device_t(mconfig, type, tag, owner, clock)
-	, device_h89bus_left_card_interface(mconfig, *this)
+	, device_h89bus_mem_card_interface(mconfig, *this)
 	, m_jumpers(*this, "JUMPERS")
 	, m_centronics(*this, "port%u", 6U)
 	, m_cent_data_out(*this, "port%u_data", 6U)
@@ -248,5 +248,5 @@ u8 sigmasoft_parallel_port_igc::igc_r(u8 offset)
 }
 
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_SIGMASOFT_PARALLEL,     device_h89bus_left_card_interface, sigmasoft_parallel_port,     "sigmasoft_parallel_port",     "SigmaSoft Universal Parallel Board")
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_SIGMASOFT_PARALLEL_IGC, device_h89bus_left_card_interface, sigmasoft_parallel_port_igc, "sigmasoft_parallel_port_igc", "SigmaSoft Universal Parallel Board connected to SigmaSoft IGC")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_SIGMASOFT_PARALLEL,     device_h89bus_mem_card_interface, sigmasoft_parallel_port,     "sigmasoft_parallel_port",     "SigmaSoft Universal Parallel Board")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_SIGMASOFT_PARALLEL_IGC, device_h89bus_mem_card_interface, sigmasoft_parallel_port_igc, "sigmasoft_parallel_port_igc", "SigmaSoft Universal Parallel Board connected to SigmaSoft IGC")

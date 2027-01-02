@@ -8,7 +8,7 @@
   system: the primary memory decoder selects it with RD6 when the CPU
   board's memory size jumpers are set for 64K.
 
-  It plugs into a left slot. Heath's instructions install it in P503,
+  It plugs into a memory slot. Heath's instructions install it in P503,
   but with a longer cable it works in any of P501 - P503.
 
 ****************************************************************************/
@@ -20,12 +20,12 @@
 
 namespace {
 
-class wh_88_16_device : public device_t, public device_h89bus_left_card_interface
+class wh_88_16_device : public device_t, public device_h89bus_mem_card_interface
 {
 public:
 	wh_88_16_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
 
-	// device_h89bus_left_card_interface implementation
+	// device_h89bus_mem_card_interface implementation
 	virtual u8 mem_select_lines() const override ATTR_COLD { return h89bus::MEM_PRI_RD6; }
 	virtual u8 *mem_select(u8 select_lines, offs_t addr) override ATTR_COLD;
 
@@ -40,7 +40,7 @@ private:
 
 wh_88_16_device::wh_88_16_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
 	device_t(mconfig, H89BUS_WH_88_16, tag, owner, clock),
-	device_h89bus_left_card_interface(mconfig, *this),
+	device_h89bus_mem_card_interface(mconfig, *this),
 	m_ram(*this, "ram", 0x4000, ENDIANNESS_LITTLE)
 {
 }
@@ -57,4 +57,4 @@ void wh_88_16_device::device_start()
 
 } // anonymous namespace
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_WH_88_16, device_h89bus_left_card_interface, wh_88_16_device, "h89_wh_88_16", "Heath WH-88-16 16K RAM")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_WH_88_16, device_h89bus_mem_card_interface, wh_88_16_device, "h89_wh_88_16", "Heath WH-88-16 16K RAM")

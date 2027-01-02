@@ -15,7 +15,7 @@
 
 #include "bus/heathzenith/intr_cntrl/intr_cntrl.h"
 
-class h89bus_z37_device : public device_t, public device_h89bus_right_card_interface
+class h89bus_z37_device : public device_t, public device_h89bus_io_card_interface
 {
 public:
 	h89bus_z37_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
@@ -68,6 +68,6 @@ private:
 	static constexpr u8 if_SelectSectorTrack_c = 0;
 };
 
-DECLARE_DEVICE_TYPE(H89BUS_Z37, device_h89bus_right_card_interface)
+DECLARE_DEVICE_TYPE(H89BUS_Z37, device_h89bus_io_card_interface)
 
 #endif // MAME_BUS_HEATHZENITH_H89_Z37_FDC_H

@@ -47,7 +47,7 @@
 
 namespace {
 
-class h_88_5_device : public device_t, public device_h89bus_right_card_interface
+class h_88_5_device : public device_t, public device_h89bus_io_card_interface
 {
 public:
 	h_88_5_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
@@ -76,7 +76,7 @@ protected:
 
 h_88_5_device::h_88_5_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: device_t(mconfig, H89BUS_H_88_5, tag, owner, 0)
-	, device_h89bus_right_card_interface(mconfig, *this)
+	, device_h89bus_io_card_interface(mconfig, *this)
 	, m_uart(*this, "uart")
 	, m_cass_player(*this, "cassette_player")
 	, m_cass_recorder(*this, "cassette_recorder")
@@ -206,4 +206,4 @@ void h_88_5_device::device_add_mconfig(machine_config &config)
 
 }
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_H_88_5, device_h89bus_right_card_interface, h_88_5_device, "h89h_88_5", "Heath H-88-5 Cassette Interface Board")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_H_88_5, device_h89bus_io_card_interface, h_88_5_device, "h89h_88_5", "Heath H-88-5 Cassette Interface Board")

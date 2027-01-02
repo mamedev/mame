@@ -77,7 +77,7 @@
 #define LOG_SS    (1U << 1)
 #define LOG_SETUP (1U << 2)
 
-#define VERBOSE (LOG_SETUP)
+#define VERBOSE (0)
 #include "logmacro.h"
 
 #define LOGSS(...)    LOGMASKED(LOG_SS,    __VA_ARGS__)
@@ -169,11 +169,11 @@ protected:
 
 	template <int line> void slot_irq(int state);
 
-	void h89_left_cards(device_slot_interface &device);
-	void h89_right_cards(device_slot_interface &device);
-	void h89_right_cards_mms(device_slot_interface &device);
-	void h89_right_p506_cards(device_slot_interface &device);
-	void h89_cpu_upgrades(device_slot_interface &device);
+	void h89_mem_cards(device_slot_interface &device) ATTR_COLD;
+	void h89_io_cards(device_slot_interface &device) ATTR_COLD;
+	void h89_io_cards_mms(device_slot_interface &device) ATTR_COLD;
+	void h89_io_p506_cards(device_slot_interface &device) ATTR_COLD;
+	void h89_cpu_upgrades(device_slot_interface &device) ATTR_COLD;
 
 	void cpu_clock_w(u32 clock);
 	void io_wait_w(u8 cycles);
@@ -786,7 +786,7 @@ static void intr_ctrl_options(device_slot_interface &device)
 }
 
 
-void h89_base_state::h89_left_cards(device_slot_interface &device)
+void h89_base_state::h89_mem_cards(device_slot_interface &device)
 {
 	device.option_add("mms_77318",       H89BUS_MMS_77318);
 	device.option_add("mt_win89",        H89BUS_MT_WIN89);
@@ -799,7 +799,7 @@ void h89_base_state::h89_left_cards(device_slot_interface &device)
 	device.option_add("wh_88_16",        H89BUS_WH_88_16);
 }
 
-void h89_base_state::h89_right_cards(device_slot_interface &device)
+void h89_base_state::h89_io_cards(device_slot_interface &device)
 {
 	device.option_add("cdr_fdc", H89BUS_CDR_FDC_880H);
 	device.option_add("h_88_3",  H89BUS_H_88_3);
@@ -814,9 +814,9 @@ void h89_base_state::h89_right_cards(device_slot_interface &device)
 		});
 }
 
-void h89_base_state::h89_right_cards_mms(device_slot_interface &device)
+void h89_base_state::h89_io_cards_mms(device_slot_interface &device)
 {
-	h89_right_cards(device);
+	h89_io_cards(device);
 	device.option_add("mms77316", H89BUS_MMS77316).machine_config(
 		[this](device_t *device)
 		{
@@ -824,7 +824,7 @@ void h89_base_state::h89_right_cards_mms(device_slot_interface &device)
 		});
 }
 
-void h89_base_state::h89_right_p506_cards(device_slot_interface &device)
+void h89_base_state::h89_io_p506_cards(device_slot_interface &device)
 {
 	device.option_add("h17fdc",    H89BUS_H_17_FDC);
 	device.option_add("h_88_3",    H89BUS_H_88_3);
@@ -896,7 +896,7 @@ void h89_base_state::h89_base(machine_config &config)
 	m_maincpu->set_io_map(&h89_base_state::h89_base_io);
 	m_maincpu->set_irq_acknowledge_callback("intr_socket", FUNC(heath_intr_socket::irq_callback));
 
-	// the CPU board holds up to 48K, and a WH-88-16 card in a left slot adds the
+	// the CPU board holds up to 48K, and a WH-88-16 card in a memory slot adds the
 	// last 16K; 64K is the mod that piggybacks 16K on the CPU board and wires it
 	// to RD6, for use without the card
 	RAM(config, m_ram).set_default_size("48K").set_extra_options("16K,32K,64K").set_default_value(0x00);
@@ -932,12 +932,12 @@ void h89_base_state::h89_base(machine_config &config)
 	H89BUS_MEM_DECODER_SOCKET(config, "h89bus:pri_mem_decoder", pri_mem_decoder_options, "444_66");
 	H89BUS_MEM_DECODER_SOCKET(config, "h89bus:sec_mem_decoder", sec_mem_decoder_options, "444_83");
 
-	H89BUS_LEFT_SLOT(config, "p501", "h89bus", [this](device_slot_interface &device) { h89_left_cards(device); }, nullptr);
-	H89BUS_LEFT_SLOT(config, "p502", "h89bus", [this](device_slot_interface &device) { h89_left_cards(device); }, nullptr);
-	H89BUS_LEFT_SLOT(config, "p503", "h89bus", [this](device_slot_interface &device) { h89_left_cards(device); }, "wh_88_16");
-	H89BUS_RIGHT_SLOT(config, "p504", "h89bus", [this](device_slot_interface &device) { h89_right_cards(device); }, nullptr);
-	H89BUS_RIGHT_SLOT(config, "p505", "h89bus", [this](device_slot_interface &device) { h89_right_cards(device); }, "ha_88_3");
-	H89BUS_RIGHT_SLOT(config, "p506", "h89bus", [this](device_slot_interface &device) { h89_right_p506_cards(device); }, "we_pullup").set_p506_signalling(true);
+	H89BUS_MEM_SLOT(config, "p501", "h89bus", [this](device_slot_interface &device) { h89_mem_cards(device); }, nullptr);
+	H89BUS_MEM_SLOT(config, "p502", "h89bus", [this](device_slot_interface &device) { h89_mem_cards(device); }, nullptr);
+	H89BUS_MEM_SLOT(config, "p503", "h89bus", [this](device_slot_interface &device) { h89_mem_cards(device); }, "wh_88_16");
+	H89BUS_IO_SLOT(config, "p504", "h89bus", [this](device_slot_interface &device) { h89_io_cards(device); }, nullptr);
+	H89BUS_IO_SLOT(config, "p505", "h89bus", [this](device_slot_interface &device) { h89_io_cards(device); }, "ha_88_3");
+	H89BUS_IO_SLOT(config, "p506", "h89bus", [this](device_slot_interface &device) { h89_io_p506_cards(device); }, "we_pullup").set_p506_signalling(true);
 
 	h89bus_cpu_board_mod_slot_device &cpu_upgrade(H89BUS_CPU_BOARD_MOD_SLOT(config, "cpu_upgrade", "h89bus", [this](device_slot_interface &device) { h89_cpu_upgrades(device); }, nullptr));
 	cpu_upgrade.out_cpu_clock_callback().set(FUNC(h89_base_state::cpu_clock_w));
@@ -956,9 +956,9 @@ void h88_state::h88(machine_config &config)
 
 	// 16K, without the WH-88-16 card
 	m_ram->set_default_size("16K").set_extra_options("32K,48K,64K");
-	subdevice<h89bus_left_slot_device>("p503")->set_default_option(nullptr);
+	subdevice<h89bus_mem_slot_device>("p503")->set_default_option(nullptr);
 
-	H89BUS_RIGHT_SLOT(config.replace(), "p504", "h89bus", [this](device_slot_interface &device) { h89_right_cards(device); }, "h_88_5");
+	H89BUS_IO_SLOT(config.replace(), "p504", "h89bus", [this](device_slot_interface &device) { h89_io_cards(device); }, "h_88_5");
 
 	// MTR-88 is a 2K ROM
 	H89BUS_MEM_DECODER_SOCKET(config.replace(), "h89bus:sec_mem_decoder", sec_mem_decoder_options, "444_41");
@@ -974,7 +974,7 @@ void h89_state::h89(machine_config &config)
 	m_intr_socket->set_default_option("h37");
 	m_intr_socket->set_fixed(true);
 
-	H89BUS_RIGHT_SLOT(config.replace(), "p504", "h89bus", [this](device_slot_interface &device) { h89_right_cards(device); }, "z37fdc");
+	H89BUS_IO_SLOT(config.replace(), "p504", "h89bus", [this](device_slot_interface &device) { h89_io_cards(device); }, "z37fdc");
 
 	LOGSETUP("%s: about to call set_io_prom_tag\n", FUNCNAME);
 	H89BUS_IO_DECODER_SOCKET(config, "h89bus:io_decoder", io_decoder_options, "444_61");
@@ -987,7 +987,7 @@ void h89_cdr_state::h89_cdr(machine_config &config)
 	m_intr_socket->set_default_option("original");
 	m_intr_socket->set_fixed(true);
 
-	H89BUS_RIGHT_SLOT(config.replace(), "p504", "h89bus", [this](device_slot_interface &device) { h89_right_cards(device); }, "cdr_fdc");
+	H89BUS_IO_SLOT(config.replace(), "p504", "h89bus", [this](device_slot_interface &device) { h89_io_cards(device); }, "cdr_fdc");
 
 	LOGSETUP("%s: about to call set_io_prom_tag\n", FUNCNAME);
 	H89BUS_IO_DECODER_SOCKET(config, "h89bus:io_decoder", io_decoder_options, "cdr86");
@@ -998,8 +998,8 @@ void h89_mms_state::h89_mms(machine_config &config)
 	h89_base(config);
 
 	// the card selection is different with the MMS mapping PROM
-	H89BUS_RIGHT_SLOT(config.replace(), "p504", "h89bus", [this](device_slot_interface &device) { h89_right_cards_mms(device); }, "mms77316");
-	H89BUS_RIGHT_SLOT(config.replace(), "p505", "h89bus", [this](device_slot_interface &device) { h89_right_cards_mms(device); }, "ha_88_3");
+	H89BUS_IO_SLOT(config.replace(), "p504", "h89bus", [this](device_slot_interface &device) { h89_io_cards_mms(device); }, "mms77316");
+	H89BUS_IO_SLOT(config.replace(), "p505", "h89bus", [this](device_slot_interface &device) { h89_io_cards_mms(device); }, "ha_88_3");
 
 	m_intr_socket->set_default_option("mms");
 	m_intr_socket->set_fixed(true);

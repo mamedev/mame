@@ -18,7 +18,7 @@
 #include "machine/buffer.h"
 #include "machine/output_latch.h"
 
-class sigmasoft_parallel_port : public device_t, public device_h89bus_left_card_interface
+class sigmasoft_parallel_port : public device_t, public device_h89bus_mem_card_interface
 {
 public:
 	sigmasoft_parallel_port(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
@@ -74,7 +74,7 @@ private:
 
 };
 
-DECLARE_DEVICE_TYPE(H89BUS_SIGMASOFT_PARALLEL,     device_h89bus_left_card_interface)
-DECLARE_DEVICE_TYPE(H89BUS_SIGMASOFT_PARALLEL_IGC, device_h89bus_left_card_interface)
+DECLARE_DEVICE_TYPE(H89BUS_SIGMASOFT_PARALLEL,     device_h89bus_mem_card_interface)
+DECLARE_DEVICE_TYPE(H89BUS_SIGMASOFT_PARALLEL_IGC, device_h89bus_mem_card_interface)
 
 #endif // MAME_BUS_HEATHZENITH_H89_SIGMASOFT_PARALLEL_PORT_H

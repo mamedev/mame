@@ -46,7 +46,7 @@
 
 namespace {
 
-class cdr_fdc_880h_device : public device_t, public device_h89bus_right_card_interface
+class cdr_fdc_880h_device : public device_t, public device_h89bus_io_card_interface
 {
 public:
 	cdr_fdc_880h_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
@@ -100,7 +100,7 @@ private:
 
 cdr_fdc_880h_device::cdr_fdc_880h_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: device_t(mconfig, H89BUS_CDR_FDC_880H, tag, owner, 0)
-	, device_h89bus_right_card_interface(mconfig, *this)
+	, device_h89bus_io_card_interface(mconfig, *this)
 	, m_fdc(*this, "cdr_fdc_880h")
 	, m_floppies(*this, "cdr_fdc_880h:%u", 0U)
 {
@@ -412,4 +412,4 @@ void cdr_fdc_880h_device::set_drq(int state)
 }
 }
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_CDR_FDC_880H, device_h89bus_right_card_interface, cdr_fdc_880h_device, "cdr_fdc_880h", "CDR FDC-880H Soft-sectored Controller")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_CDR_FDC_880H, device_h89bus_io_card_interface, cdr_fdc_880h_device, "cdr_fdc_880h", "CDR FDC-880H Soft-sectored Controller")

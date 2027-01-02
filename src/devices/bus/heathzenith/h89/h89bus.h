@@ -2,10 +2,10 @@
 // copyright-holders:R. Belmont, Mark Garlanger
 /***************************************************************************
 
-  h89.h - Heath/Zenith H-89/Z-90 bus
+  h89bus.h - Heath/Zenith H-89/Z-90 bus
   by R. Belmont
 
-               Left-side slots of the H89                Right-side slots of the H89
+               Memory slots (left side)                  I/O slots (right side)
 
     pin    P501         P502         P503            P504         P505         P506       pin
 
@@ -107,15 +107,15 @@ namespace h89bus
 		IO_NMI  = 0x02,
 		// Console (Directly on CPU board and all PROMs define this at 0xe8 - 0xef)
 		IO_TERM = 0x04,
-		// Select signal on right slots
+		// Select signal on the I/O slots
 		IO_SER1 = 0x08,
-		// Select signal on right slots
+		// Select signal on the I/O slots
 		IO_SER0 = 0x10,
-		// Select signal on P504 and P505 right slots
+		// Select signal on the P504 and P505 I/O slots
 		IO_LP   = 0x20,
-		// Select signal on P504 and P505 right slots
+		// Select signal on the P504 and P505 I/O slots
 		IO_CASS = 0x40,
-		// Select signal on P506 right slot
+		// Select signal on the P506 I/O slot
 		IO_FLPY = 0x80,
 	};
 
@@ -141,7 +141,7 @@ namespace h89bus
 		MEM_PRI_RAS0  = 0x04,
 		MEM_PRI_RAS1  = 0x08,
 		MEM_PRI_RAS2  = 0x10,
-		// select lines on the left slots, RD6 is the 16K expansion memory
+		// select lines on the memory slots, RD6 is the 16K expansion memory
 		MEM_PRI_RD6   = 0x20,
 		MEM_PRI_RD7   = 0x40,
 		// write enable
@@ -177,11 +177,11 @@ namespace h89bus
 		// card only through a CPU board modification
 		GPP_RSVD0       = 0x04,
 		GPP_RSVD1       = 0x08,
-		// MEM0/1: memory expansion connector (left slots)
+		// MEM0/1: on the memory slots
 		GPP_MEM0        = 0x10,
 		// selects the ORG-0 (CP/M) memory map on the CPU board
 		GPP_MEM1        = 0x20,
-		// IO0/1: I/O expansion connector (right slots)
+		// IO0/1: on the I/O slots
 		GPP_IO0         = 0x40,
 		GPP_IO1         = 0x80,
 	};
@@ -228,11 +228,11 @@ protected:
 	device_h89bus_card_interface(const machine_config &mconfig, device_t &device);
 };
 
-class device_h89bus_left_card_interface : public device_h89bus_card_interface
+class device_h89bus_mem_card_interface : public device_h89bus_card_interface
 {
 public:
 	// construction/destruction
-	virtual ~device_h89bus_left_card_interface();
+	virtual ~device_h89bus_mem_card_interface();
 
 	// primary memory decoder select lines the card answers (h89bus::MEM_PRI_RD6, MEM_PRI_RD7)
 	virtual u8 mem_select_lines() const ATTR_COLD;
@@ -249,20 +249,20 @@ public:
 	virtual u8 *sys_rom() ATTR_COLD;
 
 protected:
-	device_h89bus_left_card_interface(const machine_config &mconfig, device_t &device);
+	device_h89bus_mem_card_interface(const machine_config &mconfig, device_t &device);
 
 	// read the system ROM from the card (true) or from the CPU board (false); the memory map
 	// is built at machine start, so call from device_reset or later
 	void select_card_sys_rom(bool state);
 };
 
-class device_h89bus_right_card_interface : public device_h89bus_card_interface
+class device_h89bus_io_card_interface : public device_h89bus_card_interface
 {
 	friend class h89bus_device;
 
 public:
 	// construction/destruction
-	virtual ~device_h89bus_right_card_interface();
+	virtual ~device_h89bus_io_card_interface();
 
 	void set_slot_int3(int state);
 	void set_slot_int4(int state);
@@ -276,7 +276,7 @@ public:
 	}
 
 protected:
-	device_h89bus_right_card_interface(const machine_config &mconfig, device_t &device);
+	device_h89bus_io_card_interface(const machine_config &mconfig, device_t &device);
 	bool m_p506_signals;
 };
 
@@ -305,19 +305,19 @@ private:
 	h89bus_cpu_board_mod_slot_device *m_slot;
 };
 
-class h89bus_left_slot_device : public device_t, public device_single_card_slot_interface<device_h89bus_left_card_interface>
+class h89bus_mem_slot_device : public device_t, public device_single_card_slot_interface<device_h89bus_mem_card_interface>
 {
 public:
 	// construction/destruction
 	template <typename T, typename U>
-	h89bus_left_slot_device(const machine_config &mconfig, T &&tag, device_t *owner, const char *sltag, U &&opts, const char *dflt)
-		: h89bus_left_slot_device(mconfig, tag, owner, (uint32_t)0)
+	h89bus_mem_slot_device(const machine_config &mconfig, T &&tag, device_t *owner, const char *sltag, U &&opts, const char *dflt)
+		: h89bus_mem_slot_device(mconfig, tag, owner, uint32_t(0))
 	{
 		set_options(std::forward<U>(opts), dflt, false);
 		set_h89bus_slot(std::forward<T>(sltag), tag);
 	}
 
-	h89bus_left_slot_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+	h89bus_mem_slot_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 
 	// inline configuration
 	template <typename T>
@@ -328,7 +328,7 @@ public:
 	}
 
 protected:
-	h89bus_left_slot_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
+	h89bus_mem_slot_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
 
 	// device_t implementation
 	virtual void device_resolve_objects() override ATTR_COLD;
@@ -340,21 +340,21 @@ protected:
 };
 
 // device type declaration
-DECLARE_DEVICE_TYPE(H89BUS_LEFT_SLOT, h89bus_left_slot_device)
+DECLARE_DEVICE_TYPE(H89BUS_MEM_SLOT, h89bus_mem_slot_device)
 
-class h89bus_right_slot_device : public device_t, public device_single_card_slot_interface<device_h89bus_right_card_interface>
+class h89bus_io_slot_device : public device_t, public device_single_card_slot_interface<device_h89bus_io_card_interface>
 {
 public:
 	// construction/destruction
 	template <typename T, typename U>
-	h89bus_right_slot_device(const machine_config &mconfig, T &&tag, device_t *owner, const char *sltag, U &&opts, const char *dflt)
-		: h89bus_right_slot_device(mconfig, tag, owner, (uint32_t)0)
+	h89bus_io_slot_device(const machine_config &mconfig, T &&tag, device_t *owner, const char *sltag, U &&opts, const char *dflt)
+		: h89bus_io_slot_device(mconfig, tag, owner, uint32_t(0))
 	{
 		set_options(std::forward<U>(opts), dflt, false);
 		set_h89bus_slot(std::forward<T>(sltag), tag);
 	}
 
-	h89bus_right_slot_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+	h89bus_io_slot_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 
 	// inline configuration
 	template <typename T>
@@ -370,7 +370,7 @@ public:
 	}
 
 protected:
-	h89bus_right_slot_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
+	h89bus_io_slot_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock);
 
 	// device_t implementation
 	virtual void device_resolve_objects() override ATTR_COLD;
@@ -383,7 +383,7 @@ protected:
 };
 
 // device type declaration
-DECLARE_DEVICE_TYPE(H89BUS_RIGHT_SLOT, h89bus_right_slot_device)
+DECLARE_DEVICE_TYPE(H89BUS_IO_SLOT, h89bus_io_slot_device)
 
 class h89bus_cpu_board_mod_slot_device : public device_t, public device_single_card_slot_interface<device_h89bus_cpu_board_mod_interface>
 {
@@ -558,7 +558,7 @@ public:
 	// general purpose port lines (h89bus::gpp_lines) that select_map() uses
 	virtual u8 map_gpp_lines() const ATTR_COLD;
 
-	// a PROM output that goes to the left slot cards instead of the CPU board
+	// a PROM output that goes to the memory slot cards instead of the CPU board
 	// (h89bus::MEM_PRI_CTL), or 0
 	virtual u8 card_ctl_line() const ATTR_COLD;
 
@@ -613,10 +613,10 @@ DECLARE_DEVICE_TYPE(H89BUS_MEM_DECODER_SOCKET, heath_mem_decoder_socket)
 // ======================> h89bus_device
 class h89bus_device : public device_t
 {
-	friend class h89bus_left_slot_device;
-	friend class h89bus_right_slot_device;
-	friend class device_h89bus_left_card_interface;
-	friend class device_h89bus_right_card_interface;
+	friend class h89bus_mem_slot_device;
+	friend class h89bus_io_slot_device;
+	friend class device_h89bus_mem_card_interface;
+	friend class device_h89bus_io_card_interface;
 
 public:
 	// construction/destruction
@@ -641,16 +641,16 @@ public:
 	// map the CPU board memory into the program space, as selected by the
 	// memory decoder PROMs; call from machine_start
 	// - ram: RAM banks in 16K steps (RAS0 - RAS2, then RD6 for a 64K board, which has the
-	//   16K expansion piggybacked on it); cards in the left slots can also answer RD6/RD7
+	//   16K expansion piggybacked on it); cards in the memory slots can also answer RD6/RD7
 	// - rom: the lower 8K, with the system ROM at 0x0000 and the floppy ROM at 0x1800; a
-	//   card in a left slot can put its own system ROM in place of the CPU board's
+	//   card in a memory slot can put its own system ROM in place of the CPU board's
 	// - floppy_ram: the 1K floppy RAM
 	void install_mem_map(u8 *ram, offs_t ram_size, u8 *rom, u8 *floppy_ram) ATTR_COLD;
 
 	// inline configuration
 	template <typename T> void set_program_space(T &&tag, int spacenum) { m_program_space.set_tag(std::forward<T>(tag), spacenum); }
 	template <typename T> void set_io_space(T &&tag, int spacenum) { m_io_space.set_tag(std::forward<T>(tag), spacenum); }
-	// 1.8432 MHz serial port clock on the right slots (P510 - P512 pin 14)
+	// 1.8432 MHz serial port clock on the I/O slots (P510 - P512 pin 14)
 	void set_serial_clock(const XTAL &clock) { m_serial_clock = clock.value(); }
 	auto out_int3_callback() { return m_out_int3_cb.bind(); }
 	auto out_int4_callback() { return m_out_int4_cb.bind(); }
@@ -670,14 +670,14 @@ protected:
 	virtual void device_clock_changed() override;
 
 	// bus-internal handlers
-	void add_h89bus_left_card(device_h89bus_left_card_interface &card);
-	void add_h89bus_right_card(device_h89bus_right_card_interface &card);
+	void add_h89bus_mem_card(device_h89bus_mem_card_interface &card) ATTR_COLD;
+	void add_h89bus_io_card(device_h89bus_io_card_interface &card) ATTR_COLD;
 	void set_int3_line(int state);
 	void set_int4_line(int state);
 	void set_int5_line(int state);
 	void set_fmwe_line(int state);
 	void set_wait_line(int state);
-	void select_card_sys_rom(device_h89bus_left_card_interface &card, bool state);
+	void select_card_sys_rom(device_h89bus_mem_card_interface &card, bool state);
 
 	// internal state
 	required_address_space m_program_space, m_io_space;
@@ -713,36 +713,36 @@ private:
 
 	// system ROM, entry 0 is the CPU board's and entry 1 the card's
 	memory_bank_creator m_sys_rom_bank;
-	device_h89bus_left_card_interface *m_sys_rom_card;
+	device_h89bus_mem_card_interface *m_sys_rom_card;
 
 	u8 m_gpp;
 	std::vector<std::pair<u8, write8smo_delegate>> m_gpp_handlers;
 
-	std::vector<std::reference_wrapper<device_h89bus_left_card_interface>> m_left_device_list;
-	std::vector<std::reference_wrapper<device_h89bus_right_card_interface>> m_right_device_list;
+	std::vector<std::reference_wrapper<device_h89bus_mem_card_interface>> m_mem_device_list;
+	std::vector<std::reference_wrapper<device_h89bus_io_card_interface>> m_io_device_list;
 };
 
-inline void device_h89bus_left_card_interface::select_card_sys_rom(bool state)
+inline void device_h89bus_mem_card_interface::select_card_sys_rom(bool state)
 {
 	h89bus().select_card_sys_rom(*this, state);
 }
 
-inline void device_h89bus_right_card_interface::set_slot_int3(int state)
+inline void device_h89bus_io_card_interface::set_slot_int3(int state)
 {
 	h89bus().set_int3_line(state);
 }
 
-inline void device_h89bus_right_card_interface::set_slot_int4(int state)
+inline void device_h89bus_io_card_interface::set_slot_int4(int state)
 {
 	h89bus().set_int4_line(state);
 }
 
-inline void device_h89bus_right_card_interface::set_slot_int5(int state)
+inline void device_h89bus_io_card_interface::set_slot_int5(int state)
 {
 	h89bus().set_int5_line(state);
 }
 
-inline void device_h89bus_right_card_interface::set_slot_fmwe(int state)
+inline void device_h89bus_io_card_interface::set_slot_fmwe(int state)
 {
 	if (m_p506_signals)
 	{
@@ -750,7 +750,7 @@ inline void device_h89bus_right_card_interface::set_slot_fmwe(int state)
 	}
 }
 
-inline void device_h89bus_right_card_interface::set_slot_wait(int state)
+inline void device_h89bus_io_card_interface::set_slot_wait(int state)
 {
 	h89bus().set_wait_line(state);
 }

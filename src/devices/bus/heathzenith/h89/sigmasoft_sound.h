@@ -13,6 +13,6 @@
 
 #include "h89bus.h"
 
-DECLARE_DEVICE_TYPE(H89BUS_SIGMASOFT_SND, device_h89bus_right_card_interface)
+DECLARE_DEVICE_TYPE(H89BUS_SIGMASOFT_SND, device_h89bus_io_card_interface)
 
 #endif // MAME_BUS_HEATHZENITH_H89_SIGMASOFT_SOUND_H

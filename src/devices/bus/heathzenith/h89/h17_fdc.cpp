@@ -5,7 +5,7 @@
   Heathkit H-17 Floppy controller
 
     The H89 version of the card, model number H-88-1. It plugs into the
-    right-hand P506 slot, where the /FLPY select line decodes its four ports
+    P506 I/O slot, where the /FLPY select line decodes its four ports
     and the FMWE line write-enables the 1k of floppy RAM on the CPU board.
 
     The controller logic is shared with the H8's H-8-17 card, see
@@ -21,7 +21,7 @@
 
 namespace {
 
-class h_88_1_device : public heath_h17_fdc_base_device, public device_h89bus_right_card_interface
+class h_88_1_device : public heath_h17_fdc_base_device, public device_h89bus_io_card_interface
 {
 public:
 	h_88_1_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
@@ -43,7 +43,7 @@ protected:
 
 h_88_1_device::h_88_1_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: heath_h17_fdc_base_device(mconfig, H89BUS_H_17_FDC, tag, owner, 0)
-	, device_h89bus_right_card_interface(mconfig, *this)
+	, device_h89bus_io_card_interface(mconfig, *this)
 {
 }
 
@@ -100,4 +100,4 @@ void h_88_1_device::bus_clock_changed(u32 clock)
 
 } // anonymous namespace
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_H_17_FDC, device_h89bus_right_card_interface, h_88_1_device, "h89_h17_fdc", "Heath H-17 Hard-sectored Controller (H-88-1)")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_H_17_FDC, device_h89bus_io_card_interface, h_88_1_device, "h89_h17_fdc", "Heath H-17 Hard-sectored Controller (H-88-1)")

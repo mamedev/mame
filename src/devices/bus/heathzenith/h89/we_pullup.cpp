@@ -21,7 +21,7 @@
 
 namespace {
 
-class h89bus_we_pullup_device : public device_t, public device_h89bus_right_card_interface
+class h89bus_we_pullup_device : public device_t, public device_h89bus_io_card_interface
 {
 public:
 	h89bus_we_pullup_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
@@ -33,7 +33,7 @@ protected:
 
 h89bus_we_pullup_device::h89bus_we_pullup_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
   : device_t(mconfig, H89BUS_WE_PULLUP, tag, owner, 0)
-  , device_h89bus_right_card_interface(mconfig, *this)
+  , device_h89bus_io_card_interface(mconfig, *this)
 {
 }
 
@@ -48,4 +48,4 @@ void h89bus_we_pullup_device::device_reset()
 
 }   // anonymous namespace
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_WE_PULLUP, device_h89bus_right_card_interface, h89bus_we_pullup_device, "h89_we_pullup", "Pullup resistor needed when P506 slot is empty")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_WE_PULLUP, device_h89bus_io_card_interface, h89bus_we_pullup_device, "h89_we_pullup", "Pullup resistor needed when P506 slot is empty")
