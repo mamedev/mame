@@ -41,6 +41,9 @@ device_memory_interface::space_config_vector multibus_device::memory_space_confi
 
 void multibus_device::device_start()
 {
+	// the operating system probes addresses no card answers
+	space(AS_PROGRAM).set_log_unmap(false);
+	space(AS_IO).set_log_unmap(false);
 }
 
 void multibus_device::mem_map(address_map &map)

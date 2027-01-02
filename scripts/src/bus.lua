@@ -4073,6 +4073,8 @@ if BUSES["MULTIBUS"] then
 		MAME_DIR .. "src/devices/bus/multibus/exos201.h",
 		MAME_DIR .. "src/devices/bus/multibus/dsd5217.cpp",
 		MAME_DIR .. "src/devices/bus/multibus/dsd5217.h",
+		MAME_DIR .. "src/devices/bus/multibus/dtc86.cpp",
+		MAME_DIR .. "src/devices/bus/multibus/dtc86.h",
 		MAME_DIR .. "src/devices/bus/multibus/isbc202.cpp",
 		MAME_DIR .. "src/devices/bus/multibus/isbc202.h",
 		MAME_DIR .. "src/devices/bus/multibus/isbc8024.cpp",
