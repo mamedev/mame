@@ -55,7 +55,7 @@ private:
 	};
 	// The interpreter stores each flag separately. Track which writes
 	// can still be observed by a branch, a fault or the next block.
-	enum : u8 { CARRY = 1, OVERFLOW = 2, SIGN = 4, ZERO = 8, PARITY = 16, AUX = 32, ALL_FLAGS = 63 };
+	enum : u8 { CARRY = 1, K8OVERFLOW = 2, SIGN = 4, ZERO = 8, PARITY = 16, AUX = 32, ALL_FLAGS = 63 };
 
 	static constexpr int MEMORY = -1;
 	static constexpr int IMMEDIATE = -2;
@@ -970,12 +970,12 @@ bool athlon64_x2_device::recompiler::compile(block &b, const u8 *ptr)
 			writes = (ins.opcode == 0xf6 || ins.opcode == 0xf7) ? ALL_FLAGS : ALL_FLAGS & ~AUX;
 			break;
 		case op::MUL: case op::IMUL: case op::IMUL_LO:
-			writes = CARRY | OVERFLOW;
+			writes = CARRY | K8OVERFLOW;
 			break;
 		case op::SHL: case op::SHR: case op::SAR:
 			writes = CARRY | ZERO | SIGN | PARITY;
 			if (ins.imm == 1)
-				writes |= OVERFLOW;
+				writes |= K8OVERFLOW;
 			break;
 		default:
 			break;
@@ -1414,7 +1414,7 @@ void athlon64_x2_device::recompiler::generate(drcuml_block &block, const struct 
 				}
 				if (ins.flags & CARRY)
 					UML_SETc(block, COND_NE, mem(&s.cf));
-				if (ins.flags & OVERFLOW)
+				if (ins.flags & K8OVERFLOW)
 					UML_SETc(block, COND_NE, mem(&s.of));
 			}
 			if (kind != op::IMUL_LO)
@@ -1552,7 +1552,7 @@ void athlon64_x2_device::recompiler::generate(drcuml_block &block, const struct 
 			{
 				if (ins.flags & CARRY)
 					UML_MOV(block, mem(&s.cf), 0);
-				if (ins.flags & OVERFLOW)
+				if (ins.flags & K8OVERFLOW)
 					UML_MOV(block, mem(&s.of), 0);
 				if (ins.flags & AUX)
 					UML_MOV(block, mem(&s.af), 0);
@@ -1561,7 +1561,7 @@ void athlon64_x2_device::recompiler::generate(drcuml_block &block, const struct 
 			{
 				if (ins.flags & CARRY)
 					UML_SETc(block, COND_C, mem(&s.cf));
-				if (ins.flags & OVERFLOW)
+				if (ins.flags & K8OVERFLOW)
 				{
 					if (shift)
 					{
