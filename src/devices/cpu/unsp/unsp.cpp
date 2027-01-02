@@ -289,6 +289,10 @@ void unsp_device::device_start()
 	save_item(NAME(m_core->m_enable_irq));
 	save_item(NAME(m_core->m_enable_fiq));
 	save_item(NAME(m_core->m_irq));
+	save_item(NAME(m_core->m_in_fiq));
+	save_item(NAME(m_core->m_in_brk));
+	save_item(NAME(m_core->m_irq_depth));
+	save_item(NAME(m_core->m_sb_bank));
 	save_item(NAME(m_core->m_fir_move));
 	save_item(NAME(m_core->m_sirq));
 	save_item(NAME(m_core->m_sb));
@@ -300,6 +304,7 @@ void unsp_device::device_start()
 	save_item(NAME(m_core->m_divq_bit));
 	save_item(NAME(m_core->m_divq_dividend));
 	save_item(NAME(m_core->m_divq_divisor));
+	save_item(NAME(m_core->m_secbank));
 
 	set_icountptr(m_core->m_icount);
 }
@@ -346,6 +351,11 @@ void unsp_device::device_reset()
 	m_core->m_pri = 8;
 	m_core->m_fiq = 0;
 	m_core->m_irq = 0;
+	m_core->m_in_fiq = false;
+	m_core->m_in_brk = false;
+	m_core->m_irq_depth = 0;
+	for (auto &b : m_core->m_sb_bank)
+		b = 0;
 	m_core->m_sirq = 0;
 	m_core->m_divq_bit = UINT_MAX;
 }
@@ -513,6 +523,110 @@ void unsp_device::check_irqs()
 		trigger_irq(highest_irq - 1);
 }
 
+void unsp_12_device::enter_interrupt(uint16_t vec, int irq)
+{
+	push(m_core->m_r[REG_PC], &m_core->m_r[REG_SP]);
+	push(m_core->m_r[REG_SR], &m_core->m_r[REG_SP]);
+	if (irq >= 0 && m_core->m_ine)
+	{
+		push(get_fr(), &m_core->m_r[REG_SP]);
+		m_core->m_pri = irq;
+	}
+	m_core->m_r[REG_PC] = read16(vec);
+	m_core->m_r[REG_SR] &= 0xffc0; // CS = 0, preserve flags/DS
+}
+
+void unsp_12_device::check_irqs()
+{
+	// RESET > BREAK > FIQ > IRQ0..7. A request is taken only if it outranks
+	// the routine currently being serviced [GUIDE 1.8.2/1.8.4].
+	if (BIT(m_core->m_sirq, UNSP_FIQ_LINE) && m_core->m_enable_fiq &&
+		!m_core->m_in_fiq && !m_core->m_in_brk)
+	{
+		m_core->m_icount -= interrupt_entry_cycles(false);
+		standard_irq_callback(UNSP_FIQ_LINE, m_core->m_r[REG_PC]);
+		sb_save();
+		enter_interrupt(vectorbase() + 0x06, -1);
+		m_core->m_in_fiq = true;
+		sb_load();
+		return;
+	}
+
+	if (!(m_core->m_sirq & 0x1feU) || !m_core->m_enable_irq || m_core->m_in_fiq || m_core->m_in_brk)
+		return;
+
+	const uint32_t pri = m_core->m_pri;
+	for (uint32_t n = 0; n < 8; ++n)
+	{
+		if (!BIT(m_core->m_sirq, UNSP_IRQ0_LINE + n) || n >= pri)
+			continue;
+		if (m_core->m_irq_depth > 0 && !m_core->m_ine)
+			return;
+		const bool saves_fr = m_core->m_ine;
+		m_core->m_icount -= interrupt_entry_cycles(saves_fr);
+		standard_irq_callback(UNSP_IRQ0_LINE + n, m_core->m_r[REG_PC]);
+		sb_save();
+		enter_interrupt(vectorbase() + 0x08 + n, int(n));
+		++m_core->m_irq_depth;
+		sb_load();
+		return;
+	}
+}
+
+uint32_t unsp_12_device::interrupt_entry_cycles(bool) const
+{
+	// 8 cycles from accepting the interrupt request to the first ISR
+	// instruction [GUIDE 1.8.2].
+	return 8;
+}
+
+uint32_t unsp_20_device::interrupt_entry_cycles(bool saves_fr) const
+{
+	// 4 cycles for FIQ/IRQ, 5 cycles when a nested IRQ saves FR
+	// [GUIDE 1.8.4 Figures 1.43/1.45].
+	return saves_fr ? 5 : 4;
+}
+
+
+uint32_t unsp_12_device::break_cycles() const
+{
+	// BREAK: 10+2*PM+2*DM, with PM=DM=0 [GUIDE Appendix D].
+	return 10;
+}
+
+uint32_t unsp_12_device::reti_cycles() const
+{
+	const bool nested_irq = !m_core->m_in_brk && !m_core->m_in_fiq &&
+		(m_core->m_irq_depth > 0) && m_core->m_ine;
+	// RETI: 8+PM+2*DM; nested IRQ RETI: 10+PM+3*DM [GUIDE Appendix D].
+	return nested_irq ? 10 : 8;
+}
+
+uint32_t unsp_20_device::break_cycles() const
+{
+	// BREAK: 4+2*PM+2*DM, with PM=DM=0 [GUIDE Appendix D].
+	return 4;
+}
+
+uint32_t unsp_20_device::reti_cycles() const
+{
+	const bool nested_irq = !m_core->m_in_brk && !m_core->m_in_fiq &&
+		(m_core->m_irq_depth > 0) && m_core->m_ine;
+	// RETI: 2+PM+2*DM; nested IRQ RETI: 3+PM+3*DM [GUIDE Appendix D].
+	return nested_irq ? 3 : 2;
+}
+
+void unsp_12_device::execute_break(uint16_t)
+{
+	// The fxxx_101 group dispatchers have already charged 3 cycles.
+	constexpr uint32_t dispatch_cycles = 3;
+	const uint32_t total_cycles = break_cycles();
+	if (total_cycles > dispatch_cycles)
+		m_core->m_icount -= total_cycles - dispatch_cycles;
+	enter_interrupt(vectorbase() + 0x05, -1);
+	m_core->m_in_brk = true;
+}
+
 
 inline void unsp_device::execute_one(const uint16_t op)
 {
@@ -637,7 +751,7 @@ void unsp_device::set_fr(uint16_t fr)
 		std::swap<uint32_t>(m_core->m_r[REG_R4], m_core->m_secbank[REG_SR4]);
 	}
 	m_core->m_fra = BIT(fr, 12);
-	m_core->m_fir_move = BIT(fr, 11);
+	m_core->m_fir_move = fir_move_from_fr(fr);
 	m_core->m_sb = (fr >> 7) & 0xf;
 	m_core->m_enable_fiq = BIT(fr, 6);
 	m_core->m_enable_irq = BIT(fr, 5);
@@ -650,7 +764,7 @@ uint16_t unsp_device::get_fr()
 	uint16_t fr = m_core->m_aq << 14;
 	fr |= m_core->m_bnk << 13;
 	fr |= m_core->m_fra << 12;
-	fr |= m_core->m_fir_move << 11;
+	fr |= fir_move_to_fr(m_core->m_fir_move);
 	fr |= m_core->m_sb << 7;
 	fr |= m_core->m_enable_fiq << 6;
 	fr |= m_core->m_enable_irq << 5;

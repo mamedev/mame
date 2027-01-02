@@ -72,6 +72,7 @@ inline void unsp_device::execute_fxxx_000_group(uint16_t op)
 	{
 		lres -= m_core->m_r[opa] << 16;
 	}
+	lres = apply_mul_fraction(lres);
 	m_core->m_r[REG_R4] = lres >> 16;
 	m_core->m_r[REG_R3] = (uint16_t)lres;
 
@@ -198,12 +199,8 @@ inline void unsp_device::execute_fxxx_010_group(uint16_t op)
 		return;
 	}
 
-	// signed * unsigned  (size 16,1,2,3,4,5,6,7)
-	// MULS    1 1 1 1*  r r r 0*  1 0*s s   s r r r    (1* = sign bit, 0* = sign bit 0* = upper size bit)
-
-	// MULS us with upper size bit not set
-	logerror("MULS us\n");
-	unimplemented_opcode(op);
+	// MULS us (unsigned * signed), upper size bit clear
+	execute_muls_us(op);
 	return;
 }
 
@@ -220,13 +217,8 @@ inline void unsp_device::execute_fxxx_011_group(uint16_t op)
 		return;
 	}
 
-	// signed * unsigned  (size 8,9,10,11,12,13,14,15)
-	// MULS    1 1 1 1*  r r r 0*  1 1*s s   s r r r    (1* = sign bit, 0* = sign bit 1* = upper size bit)
-
-	// MULS us with upper size bit set
-	logerror("MULS us\n");
-	unimplemented_opcode(op);
-
+	// MULS us (unsigned * signed), upper size bit set
+	execute_muls_us(op);
 	return;
 }
 
@@ -253,6 +245,7 @@ inline void unsp_device::execute_fxxx_100_group(uint16_t op)
 		{
 			lres -= m_core->m_r[opb] << 16;
 		}
+		lres = apply_mul_fraction(lres);
 		m_core->m_r[REG_R4] = lres >> 16;
 		m_core->m_r[REG_R3] = (uint16_t)lres;
 
@@ -411,6 +404,11 @@ void unsp_12_device::execute_fxxx_101_group(uint16_t op)
 }
 
 
+void unsp_device::execute_break(uint16_t op)
+{
+	unimplemented_opcode(op);
+}
+
 void unsp_device::execute_fxxx_101_group(uint16_t op)
 {
 	//                           |   | |
@@ -457,8 +455,7 @@ void unsp_device::execute_fxxx_101_group(uint16_t op)
 	case 0xf168: case 0xf368: case 0xf568: case 0xf768: case 0xf968: case 0xfb68: case 0xfd68: case 0xff68:
 	case 0xf170: case 0xf370: case 0xf570: case 0xf770: case 0xf970: case 0xfb70: case 0xfd70: case 0xff70:
 	case 0xf178: case 0xf378: case 0xf578: case 0xf778: case 0xf978: case 0xfb78: case 0xfd78: case 0xff78:
-		// break (call vector fff5?)
-		unimplemented_opcode(op);
+		execute_break(op);
 		return;
 
 	case 0xf165: case 0xf365: case 0xf565: case 0xf765: case 0xf965: case 0xfb65: case 0xfd65: case 0xff65:
@@ -549,6 +546,80 @@ void unsp_device::execute_muls_ss(const uint16_t rd, const uint16_t rs, const ui
 	m_core->m_r[rs] += size;
 	m_core->m_r[REG_R4] = (uint16_t)(lres >> 16);
 	m_core->m_r[REG_R3] = (uint16_t)lres;
+}
+
+void unsp_device::execute_muls_us(uint16_t op)
+{
+	logerror("MULS us\n");
+	unimplemented_opcode(op);
+}
+
+void unsp_12_device::execute_muls_us(uint16_t op)
+{
+	const uint16_t size = ((op >> 3) & 0xf) ? ((op >> 3) & 0xf) : 16;
+	execute_muls((op >> 9) & 7, op & 7, size, false, true);
+}
+
+void unsp_12_device::execute_muls_ss(const uint16_t rd, const uint16_t rs, const uint16_t size)
+{
+	execute_muls(rd, rs, size, true, true);
+}
+
+void unsp_12_device::execute_muls(const uint16_t rd, const uint16_t rs, const uint16_t size, bool sd, bool ss)
+{
+	const uint16_t pd = uint16_t(m_core->m_r[rd]);
+	const uint16_t ps = uint16_t(m_core->m_r[rs]);
+	int64_t lres = 0;
+	uint16_t values[16];
+	m_core->m_icount -= muls_cycles(size, m_core->m_fir_move);
+	for (uint16_t i = 0; i < size; i++)
+	{
+		values[i] = read16(uint16_t(pd + i));
+		const uint16_t rhs = read16(uint16_t(ps + i));
+		const int64_t a = sd ? int64_t(int16_t(values[i])) : int64_t(values[i]);
+		const int64_t b = ss ? int64_t(int16_t(rhs)) : int64_t(rhs);
+		int64_t p = a * b;
+		if (m_core->m_fra)
+		{
+			p *= 2;
+		}
+		lres += p;
+	}
+	m_core->m_sb = uint32_t((uint64_t(lres) >> 32) & 0xfU);
+	if (m_core->m_fir_move)
+	{
+		// unSP 1.2+ moves all N words forward [GUIDE Figure 4.1]; the
+		// legacy 1.0/1.1 path moves only N-1 words.
+		for (uint16_t i = size; i > 0; i--)
+		{
+			write16(uint16_t(pd + i), values[i - 1]);
+		}
+	}
+	m_core->m_r[rd] = uint16_t(pd + size);
+	m_core->m_r[rs] = uint16_t(ps + size);
+	m_core->m_r[REG_R4] = uint16_t(uint32_t(lres) >> 16);
+	m_core->m_r[REG_R3] = uint16_t(lres);
+	const bool ovf = (sd || ss) ? (lres > INT32_MAX || lres < INT32_MIN) : (uint64_t(lres) > UINT32_MAX);
+	if (ovf)
+	{
+		m_core->m_r[REG_SR] |= UNSP_S;
+	}
+	else
+	{
+		m_core->m_r[REG_SR] &= ~UNSP_S;
+	}
+}
+
+uint32_t unsp_12_device::muls_cycles(uint16_t size, bool) const
+{
+	// 6+10*N+N*(PM+DM)+PM, with PM=DM=0 [GUIDE Appendix D].
+	return 6U + 10U * size;
+}
+
+uint32_t unsp_20_device::muls_cycles(uint16_t size, bool fir_move) const
+{
+	// PM=DM=0 and IM/DM no bus conflict [GUIDE Appendix D].
+	return fir_move ? (1U + 2U * size) : (2U + size);
 }
 
 inline void unsp_device::execute_fxxx_111_group(uint16_t op)

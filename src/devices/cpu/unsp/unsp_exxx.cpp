@@ -234,6 +234,10 @@ void unsp_12_device::execute_exxx_group(uint16_t op)
 		LOGMASKED(LOG_UNSP_MULS, "%s: MUL uu with %04x (unsigned) * %04x (unsigned) (fra:%d) :\n", machine().describe_context(), m_core->m_r[opa], m_core->m_r[opb], m_core->m_fra);
 
 		lres = m_core->m_r[opa] * m_core->m_r[opb];
+		if (m_core->m_fra)
+		{
+			lres <<= 1;
+		}
 		m_core->m_r[REG_R4] = lres >> 16;
 		m_core->m_r[REG_R3] = (uint16_t)lres;
 
@@ -250,8 +254,10 @@ void unsp_12_device::execute_exxx_group(uint16_t op)
 
 		print_muls(stream, op);
 		*/
-		LOGMASKED(LOG_UNSP_MULS, "MULS uu or su\n");
-		unimplemented_opcode(op);
+		const uint16_t rd = (op >> 9) & 7;
+		const uint16_t rs = op & 7;
+		const uint16_t size = ((op >> 3) & 0xf) ? ((op >> 3) & 0xf) : 16;
+		execute_muls(rd, rs, size, false, false);
 		return;
 	}
 	else if (((op & 0xf188) == 0xe108))

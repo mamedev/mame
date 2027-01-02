@@ -162,6 +162,11 @@ protected:
 		uint32_t m_divq_divisor;
 		uint32_t m_divq_a;
 
+		uint32_t m_sb_bank[3];
+		bool m_in_brk;
+		bool m_in_fiq;
+		uint32_t m_irq_depth;
+
 		uint32_t m_arg0;
 		uint32_t m_arg1;
 		uint32_t m_jmpdest;
@@ -231,7 +236,9 @@ protected:
 	void execute_fxxx_100_group(uint16_t op);
 	virtual void execute_extended_group(uint16_t op);
 	virtual void execute_exxx_group(uint16_t op);
-	void execute_muls_ss(const uint16_t rd, const uint16_t rs, const uint16_t size);
+	virtual void execute_muls_ss(const uint16_t rd, const uint16_t rs, const uint16_t size);
+	virtual void execute_muls_us(uint16_t op);
+	virtual uint32_t apply_mul_fraction(uint32_t lres) const { return lres; }
 	void unimplemented_opcode(uint16_t op);
 	void unimplemented_opcode(uint16_t op, uint16_t ximm);
 	void unimplemented_opcode(uint16_t op, uint16_t ximm, uint16_t ximm_2);
@@ -251,6 +258,14 @@ protected:
 
 	void push(uint32_t value, uint32_t *reg);
 	uint16_t pop(uint32_t *reg);
+
+	// FR bit 11 is FIR_MOV in unSP 1.2+ (0 = FIR move enabled); the legacy
+	// 1.0/1.1 path keeps the old polarity.
+	virtual bool fir_move_from_fr(uint16_t fr) const { return BIT(fr, 11); }
+	virtual uint16_t fir_move_to_fr(bool fir_move) const { return fir_move ? (1U << 11) : 0; }
+	virtual uint32_t interrupt_entry_cycles(bool saves_fr) const { return 0; }
+	virtual uint32_t break_cycles() const { return 0; }
+	virtual uint32_t reti_cycles() const { return 8; }
 
 	void update_nz(uint32_t value);
 	void update_nzsc(uint32_t value, uint16_t r0, uint16_t r1);
@@ -290,9 +305,11 @@ private:
 	uint32_t m_log_ops;
 #endif
 
-	inline void trigger_fiq();
-	inline void trigger_irq(int line);
-	void check_irqs();
+	void trigger_fiq();
+	void trigger_irq(int line);
+	virtual void check_irqs();
+	virtual void reti();
+	virtual void execute_break(uint16_t op);
 
 	std::unique_ptr<drcuml_state> m_drcuml;
 	std::unique_ptr<frontend> m_drcfe;
@@ -344,6 +361,7 @@ private:
 	FILE *m_log_file;
 #endif
 protected:
+	uint16_t vectorbase() const { return m_vectorbase; }
 	int m_numregs;
 };
 
@@ -374,6 +392,25 @@ protected:
 	void execute_divq(uint16_t op);
 	bool op_is_divq(const uint16_t op) override;
 
+	virtual void execute_muls_ss(const uint16_t rd, const uint16_t rs, const uint16_t size) override;
+	virtual void execute_muls_us(uint16_t op) override;
+	virtual uint32_t apply_mul_fraction(uint32_t lres) const override { return m_core->m_fra ? (lres << 1) : lres; }
+	void execute_muls(const uint16_t rd, const uint16_t rs, const uint16_t size, bool sd, bool ss);
+	virtual uint32_t muls_cycles(uint16_t size, bool fir_move) const;
+
+	virtual void check_irqs() override;
+	virtual void reti() override;
+	virtual void execute_break(uint16_t op) override;
+	virtual bool fir_move_from_fr(uint16_t fr) const override { return !BIT(fr, 11); }
+	virtual uint16_t fir_move_to_fr(bool fir_move) const override { return fir_move ? 0 : (1U << 11); }
+	virtual uint32_t interrupt_entry_cycles(bool saves_fr) const override;
+	virtual uint32_t break_cycles() const override;
+	virtual uint32_t reti_cycles() const override;
+	void enter_interrupt(uint16_t vec, int irq);
+	uint32_t sb_mode() const { return m_core->m_in_fiq ? 2U : (m_core->m_irq_depth > 0 ? 1U : 0U); }
+	void sb_save() { m_core->m_sb_bank[sb_mode()] = m_core->m_sb; }
+	void sb_load() { m_core->m_sb = m_core->m_sb_bank[sb_mode()]; }
+
 	virtual std::unique_ptr<util::disasm_interface> create_disassembler() override;
 };
 
@@ -388,6 +425,10 @@ protected:
 
 	virtual std::unique_ptr<util::disasm_interface> create_disassembler() override;
 	virtual void execute_extended_group(uint16_t op) override;
+	virtual uint32_t muls_cycles(uint16_t size, bool fir_move) const override;
+	virtual uint32_t interrupt_entry_cycles(bool saves_fr) const override;
+	virtual uint32_t break_cycles() const override;
+	virtual uint32_t reti_cycles() const override;
 
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
