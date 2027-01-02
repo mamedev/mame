@@ -979,6 +979,12 @@ void device_debug::instruction_hook(offs_t curpc)
 				registerpoint_check();
 		}
 	}
+	else if (debugcpu.is_stopped() && (m_flags & DEBUG_FLAG_LIVE_BP) != 0)
+	{
+		// already stopping here: an action that resumes must not cancel the pending stop
+		breakpoint_check(curpc);
+		debugcpu.set_execution_stopped();
+	}
 
 	// if we are supposed to halt, do it now
 	if (debugcpu.is_stopped())
