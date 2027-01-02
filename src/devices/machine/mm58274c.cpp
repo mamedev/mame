@@ -8,7 +8,7 @@
 
     Reference:
     * National Semiconductor MM58274C Microprocessor Compatible Real Time Clock
-        <http://www.national.com/ds/MM/MM58274C.pdf>
+        <https://datasheets.pro/pdf/mm58274c>
 
     Todo:
     * Clock initialization will only work with the BwG: we need to provide

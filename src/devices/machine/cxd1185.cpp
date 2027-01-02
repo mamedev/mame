@@ -5,7 +5,7 @@
  * Sony CXD1185 SCSI 1 Protocol Controller.
  *
  * Sources:
- *  - https://datasheetspdf.com/pdf-file/199633/SonyCorporation/CXD1185CQ/1
+ *  - https://datasheets.pro/pdf/cxd1185cq
  *
  * TODO:
  *  - target mode
