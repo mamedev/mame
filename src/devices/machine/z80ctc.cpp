@@ -88,6 +88,7 @@ z80ctc_device::z80ctc_device(const machine_config &mconfig, device_type type, co
 	, m_intr_cb(*this)
 	, m_zc_cb(*this)
 	, m_vector(0)
+	, m_reload_on_reset(false)
 {
 }
 
@@ -445,8 +446,8 @@ void z80ctc_channel_device::write(u8 data)
 		// if we're being reset, clear out any pending timers for this channel
 		if ((data & RESET) == RESET_ACTIVE)
 		{
-			// remember the present count
-			m_down = read();
+			// remember the present count (optionally the time constant, as the stopped channel reloads its down counter)
+			m_down = m_device->m_reload_on_reset ? m_tconst : read();
 			m_timer->adjust(attotime::never);
 			// note that we don't clear the interrupt state here!
 		}
