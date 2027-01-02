@@ -18,7 +18,7 @@
 
 #include "bus/heathzenith/intr_cntrl/intr_cntrl.h"
 
-class mms77316_fdc_device : public device_t, public device_h89bus_right_card_interface
+class mms77316_fdc_device : public device_t, public device_h89bus_io_card_interface
 {
 public:
 	mms77316_fdc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
@@ -70,6 +70,6 @@ private:
 	static constexpr XTAL EIGHT_IN_CLOCK = MASTER_CLOCK / 4;
 };
 
-DECLARE_DEVICE_TYPE(H89BUS_MMS77316, device_h89bus_right_card_interface)
+DECLARE_DEVICE_TYPE(H89BUS_MMS77316, device_h89bus_io_card_interface)
 
 #endif // MAME_BUS_HEATHZENITH_H89_MMS77316_FDC_H

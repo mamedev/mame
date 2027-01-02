@@ -25,7 +25,7 @@
 
 namespace {
 
-class z_89_11_device : public device_t, public device_h89bus_right_card_interface
+class z_89_11_device : public device_t, public device_h89bus_io_card_interface
 {
 public:
 
@@ -68,7 +68,7 @@ protected:
 
 z_89_11_device::z_89_11_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: device_t(mconfig, H89BUS_Z_89_11, tag, owner, clock)
-	, device_h89bus_right_card_interface(mconfig, *this)
+	, device_h89bus_io_card_interface(mconfig, *this)
 	, m_parallel(*this, "parallel")
 	, m_lp(*this, "lp")
 	, m_modem(*this, "modem")
@@ -300,4 +300,4 @@ ioport_constructor z_89_11_device::device_input_ports() const
 
 } // anonymous namespace
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_Z_89_11, device_h89bus_right_card_interface, z_89_11_device, "z_89_11", "Heath/Zenith Z-89-11 Multi-Function I/O Card")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_Z_89_11, device_h89bus_io_card_interface, z_89_11_device, "z_89_11", "Heath/Zenith Z-89-11 Multi-Function I/O Card")

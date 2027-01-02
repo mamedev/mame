@@ -6,7 +6,7 @@
 
   by R. Belmont
 
-  This system is weird.  There are 3 left-hand slots.  These are intended
+  This system is weird.  There are 3 memory slots, on the left.  These are intended
   for RAM expansion and map into the Z80's memory space.  They get A0-A12
   and some select signals decoded by a pair of PROMs at U516 and U517.
   Notably, these slots don't get the Z80's /RD or /WR signals so actual
@@ -14,7 +14,7 @@
   signals from the motherboard.  These slots also have no way to signal
   an interrupt.
 
-  There are also 3 right-hand slots.  These connect to the Z80's I/O address
+  There are also 3 I/O slots, on the right.  These connect to the Z80's I/O address
   space and are addressed by a 3-bit offset A0/A1/A2 plus select lines /SER0,
   /SER1, /LP1 and /CASS (on P504/P510 and P505/P511), or /FLPY (on P506/P512).
   P506/P512 replaces the /LP1 select line with the /FMWE signal which write-enables
@@ -22,8 +22,8 @@
   /INT3, /INT4, and /INT5.
 
   Notable real-world use cases that we support:
-  - The Sigmasoft parallel card plugs into a left slot but picks the I/O space
-    select signal off the motherboard.  This plus the left slots' nearly full
+  - The Sigmasoft parallel card plugs into a memory slot but picks the I/O space
+    select signal off the motherboard.  This plus the memory slots' nearly full
     set of address lines let it decode the I/O space arbitrarily without
     having to change the I/O decoder PROM.
 
@@ -58,14 +58,14 @@
 #define FUNCNAME __PRETTY_FUNCTION__
 #endif
 
-DEFINE_DEVICE_TYPE(H89BUS_LEFT_SLOT, h89bus_left_slot_device, "h89bus_lslot", "H-89 left (memory) slot")
+DEFINE_DEVICE_TYPE(H89BUS_MEM_SLOT, h89bus_mem_slot_device, "h89bus_mem_slot", "H-89 memory (left) slot")
 
-h89bus_left_slot_device::h89bus_left_slot_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
-	: h89bus_left_slot_device(mconfig, H89BUS_LEFT_SLOT, tag, owner, clock)
+h89bus_mem_slot_device::h89bus_mem_slot_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock)
+	: h89bus_mem_slot_device(mconfig, H89BUS_MEM_SLOT, tag, owner, clock)
 {
 }
 
-h89bus_left_slot_device::h89bus_left_slot_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
+h89bus_mem_slot_device::h89bus_mem_slot_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock)
 	: device_t(mconfig, type, tag, owner, clock)
 	, device_single_card_slot_interface(mconfig, *this)
 	, m_h89bus(*this, finder_base::DUMMY_TAG)
@@ -73,29 +73,29 @@ h89bus_left_slot_device::h89bus_left_slot_device(const machine_config &mconfig, 
 {
 }
 
-void h89bus_left_slot_device::device_start()
+void h89bus_mem_slot_device::device_start()
 {
 }
 
-void h89bus_left_slot_device::device_resolve_objects()
+void h89bus_mem_slot_device::device_resolve_objects()
 {
-	device_h89bus_left_card_interface *dev = get_card_device();
+	device_h89bus_mem_card_interface *dev = get_card_device();
 
 	if (dev)
 	{
 		dev->set_h89bus_tag(m_h89bus.target(), m_h89bus_slottag);
-		m_h89bus->add_h89bus_left_card(*dev);
+		m_h89bus->add_h89bus_mem_card(*dev);
 	}
 }
 
-DEFINE_DEVICE_TYPE(H89BUS_RIGHT_SLOT, h89bus_right_slot_device, "h89bus_rslot", "H-89 right (I/O) slot")
+DEFINE_DEVICE_TYPE(H89BUS_IO_SLOT, h89bus_io_slot_device, "h89bus_io_slot", "H-89 I/O (right) slot")
 
-h89bus_right_slot_device::h89bus_right_slot_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
-	h89bus_right_slot_device(mconfig, H89BUS_RIGHT_SLOT, tag, owner, clock)
+h89bus_io_slot_device::h89bus_io_slot_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock) :
+	h89bus_io_slot_device(mconfig, H89BUS_IO_SLOT, tag, owner, clock)
 {
 }
 
-h89bus_right_slot_device::h89bus_right_slot_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock) :
+h89bus_io_slot_device::h89bus_io_slot_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, uint32_t clock) :
 	device_t(mconfig, type, tag, owner, clock),
 	device_single_card_slot_interface(mconfig, *this),
 	m_h89bus(*this, finder_base::DUMMY_TAG),
@@ -104,19 +104,19 @@ h89bus_right_slot_device::h89bus_right_slot_device(const machine_config &mconfig
 {
 }
 
-void h89bus_right_slot_device::device_start()
+void h89bus_io_slot_device::device_start()
 {
 }
 
-void h89bus_right_slot_device::device_resolve_objects()
+void h89bus_io_slot_device::device_resolve_objects()
 {
-	device_h89bus_right_card_interface *dev = get_card_device();
+	device_h89bus_io_card_interface *dev = get_card_device();
 
 	if (dev)
 	{
 		dev->set_h89bus_tag(m_h89bus.target(), m_h89bus_slottag);
 		dev->set_p506_signalling(m_p506_signals);
-		m_h89bus->add_h89bus_right_card(*dev);
+		m_h89bus->add_h89bus_io_card(*dev);
 	}
 }
 
@@ -901,21 +901,21 @@ void h89bus_device::device_clock_changed()
 	if (!started())
 		return;
 
-	for (device_h89bus_card_interface &card : m_left_device_list)
+	for (device_h89bus_card_interface &card : m_mem_device_list)
 		card.bus_clock_changed(clock());
 
-	for (device_h89bus_card_interface &card : m_right_device_list)
+	for (device_h89bus_card_interface &card : m_io_device_list)
 		card.bus_clock_changed(clock());
 }
 
-void h89bus_device::add_h89bus_left_card(device_h89bus_left_card_interface &card)
+void h89bus_device::add_h89bus_mem_card(device_h89bus_mem_card_interface &card)
 {
-	m_left_device_list.emplace_back(card);
+	m_mem_device_list.emplace_back(card);
 }
 
-void h89bus_device::add_h89bus_right_card(device_h89bus_right_card_interface &card)
+void h89bus_device::add_h89bus_io_card(device_h89bus_io_card_interface &card)
 {
-	m_right_device_list.emplace_back(card);
+	m_io_device_list.emplace_back(card);
 }
 
 void h89bus_device::install_io_device(offs_t start, offs_t end, read8sm_delegate rhandler, write8sm_delegate whandler)
@@ -986,10 +986,10 @@ void h89bus_device::install_mem_map(u8 *ram, offs_t ram_size, u8 *rom, u8 *flopp
 		osd_printf_warning("%s: another device also uses port 0xf2 bits %02x, which the memory decoder uses to select the memory map\n",
 				tag(), shared_lines);
 
-	// the system ROM comes from the CPU board, or from the first card in a left slot that has one
+	// the system ROM comes from the CPU board, or from the first card in a memory slot that has one
 	m_sys_rom_bank->configure_entry(0, rom);
 
-	for (device_h89bus_left_card_interface &card : m_left_device_list)
+	for (device_h89bus_mem_card_interface &card : m_mem_device_list)
 	{
 		u8 *const card_rom = card.sys_rom();
 
@@ -1007,14 +1007,14 @@ void h89bus_device::install_mem_map(u8 *ram, offs_t ram_size, u8 *rom, u8 *flopp
 		m_sys_rom_bank->configure_entry(1, card_rom);
 	}
 
-	// warn when more than one device answers a left slot select line
+	// warn when more than one device answers a memory slot select line
 	bool rd6_card = false;
 
 	for (u8 const line : { h89bus::MEM_PRI_RD6, h89bus::MEM_PRI_RD7 })
 	{
 		std::vector<std::string> names;
 
-		for (device_h89bus_left_card_interface &card : m_left_device_list)
+		for (device_h89bus_mem_card_interface &card : m_mem_device_list)
 		{
 			if (card.mem_select_lines() & line)
 				names.emplace_back(card.device().tag());
@@ -1088,7 +1088,7 @@ u8 *h89bus_device::cpu_ram_bank(cpu_board_mem const &mem, u8 select_line)
 	return mem.ram + (bank * 0x4000);
 }
 
-// RAM at addr for the primary memory decoder's select lines: cards in the left
+// RAM at addr for the primary memory decoder's select lines: cards in the memory
 // slots (RD6/RD7) first, so reads come from them, then the CPU board
 std::vector<u8 *> h89bus_device::select_line_targets(cpu_board_mem const &mem, u8 pri, offs_t addr) const
 {
@@ -1100,7 +1100,7 @@ std::vector<u8 *> h89bus_device::select_line_targets(cpu_board_mem const &mem, u
 	{
 		u8 const ctl = pri & m_pri_mem_decoder->card_ctl_line();
 
-		for (device_h89bus_left_card_interface &card : m_left_device_list)
+		for (device_h89bus_mem_card_interface &card : m_mem_device_list)
 		{
 			if (card.mem_select_lines() & card_lines)
 			{
@@ -1307,7 +1307,7 @@ void h89bus_device::update_mem_view()
 		m_mem_view.select((m_mem_map << 1) | (m_fmwe ? 1 : 0));
 }
 
-void h89bus_device::select_card_sys_rom(device_h89bus_left_card_interface &card, bool state)
+void h89bus_device::select_card_sys_rom(device_h89bus_mem_card_interface &card, bool state)
 {
 	// only the card that got the bank can select it, see install_mem_map
 	if (m_mem_installed && (&card == m_sys_rom_card))
@@ -1382,37 +1382,37 @@ void device_h89bus_card_interface::bus_clock_changed(u32 clock)
 {
 }
 
-device_h89bus_left_card_interface::device_h89bus_left_card_interface(const machine_config &mconfig, device_t &device) :
+device_h89bus_mem_card_interface::device_h89bus_mem_card_interface(const machine_config &mconfig, device_t &device) :
 	device_h89bus_card_interface(mconfig, device)
 {
 }
 
-device_h89bus_left_card_interface::~device_h89bus_left_card_interface()
+device_h89bus_mem_card_interface::~device_h89bus_mem_card_interface()
 {
 }
 
-u8 device_h89bus_left_card_interface::mem_select_lines() const
+u8 device_h89bus_mem_card_interface::mem_select_lines() const
 {
 	return 0;
 }
 
-u8 *device_h89bus_left_card_interface::mem_select(u8 select_lines, offs_t addr)
+u8 *device_h89bus_mem_card_interface::mem_select(u8 select_lines, offs_t addr)
 {
 	return nullptr;
 }
 
-u8 *device_h89bus_left_card_interface::sys_rom()
+u8 *device_h89bus_mem_card_interface::sys_rom()
 {
 	return nullptr;
 }
 
-device_h89bus_right_card_interface::device_h89bus_right_card_interface(const machine_config &mconfig, device_t &device) :
+device_h89bus_io_card_interface::device_h89bus_io_card_interface(const machine_config &mconfig, device_t &device) :
 	device_h89bus_card_interface(mconfig, device),
 	m_p506_signals(false)
 {
 }
 
-device_h89bus_right_card_interface::~device_h89bus_right_card_interface()
+device_h89bus_io_card_interface::~device_h89bus_io_card_interface()
 {
 }
 

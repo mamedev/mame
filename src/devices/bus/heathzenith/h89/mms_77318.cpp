@@ -28,12 +28,12 @@
 
 namespace {
 
-class mms_77318_device : public device_t, public device_h89bus_left_card_interface
+class mms_77318_device : public device_t, public device_h89bus_mem_card_interface
 {
 public:
 	mms_77318_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
 
-	// device_h89bus_left_card_interface implementation
+	// device_h89bus_mem_card_interface implementation
 	virtual u8 mem_select_lines() const override ATTR_COLD { return h89bus::MEM_PRI_RD6 | h89bus::MEM_PRI_RD7; }
 	virtual u8 *mem_select(u8 select_lines, offs_t addr) override ATTR_COLD;
 
@@ -48,7 +48,7 @@ private:
 
 mms_77318_device::mms_77318_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
 	device_t(mconfig, H89BUS_MMS_77318, tag, owner, clock),
-	device_h89bus_left_card_interface(mconfig, *this),
+	device_h89bus_mem_card_interface(mconfig, *this),
 	m_ram(*this, "ram", 0x20000, ENDIANNESS_LITTLE)
 {
 }
@@ -75,4 +75,4 @@ void mms_77318_device::device_start()
 
 } // anonymous namespace
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_MMS_77318, device_h89bus_left_card_interface, mms_77318_device, "h89_mms_77318", "Magnolia MicroSystems 77318 128K RAM")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_MMS_77318, device_h89bus_mem_card_interface, mms_77318_device, "h89_mms_77318", "Magnolia MicroSystems 77318 128K RAM")

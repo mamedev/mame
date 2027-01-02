@@ -19,7 +19,7 @@
 
 namespace {
 
-class h_88_3_device : public device_t, public device_h89bus_right_card_interface
+class h_88_3_device : public device_t, public device_h89bus_io_card_interface
 {
 public:
 	h_88_3_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
@@ -79,7 +79,7 @@ h_88_3_device::h_88_3_device(const machine_config &mconfig, const char *tag, dev
 
 h_88_3_device::h_88_3_device(const machine_config &mconfig, device_type type, const char *tag, device_t *owner, u32 clock)
 	: device_t(mconfig, type, tag, owner, clock)
-	, device_h89bus_right_card_interface(mconfig, *this)
+	, device_h89bus_io_card_interface(mconfig, *this)
 	, m_int_cb(*this)
 	, m_lp(*this, "lp")
 	, m_aux(*this, "aux")
@@ -361,5 +361,5 @@ ha_88_3_device::ha_88_3_device(const machine_config &mconfig, const char *tag, d
 
 }   // anonymous namespace
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_H_88_3,  device_h89bus_right_card_interface, h_88_3_device,  "h89h_88_3",  "Heath H-88-3 3-port Serial Board")
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_HA_88_3, device_h89bus_right_card_interface, ha_88_3_device, "h89ha_88_3", "Heath HA-88-3 3-port Serial Board")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_H_88_3,  device_h89bus_io_card_interface, h_88_3_device,  "h89h_88_3",  "Heath H-88-3 3-port Serial Board")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_HA_88_3, device_h89bus_io_card_interface, ha_88_3_device, "h89ha_88_3", "Heath HA-88-3 3-port Serial Board")

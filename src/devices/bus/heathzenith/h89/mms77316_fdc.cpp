@@ -45,7 +45,7 @@
 
 mms77316_fdc_device::mms77316_fdc_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: device_t(mconfig, H89BUS_MMS77316, tag, owner, 0)
-	, device_h89bus_right_card_interface(mconfig, *this)
+	, device_h89bus_io_card_interface(mconfig, *this)
 	, m_fdc(*this, "mms_fdc")
 	, m_floppies(*this, "mms_fdc:%u", 0U)
 	, m_intr_cntrl(*this, finder_base::DUMMY_TAG)
@@ -352,4 +352,4 @@ void mms77316_fdc_device::set_drq(int state)
 	}
 }
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_MMS77316, device_h89bus_right_card_interface, mms77316_fdc_device, "mms77316_fdc", "Magnolia MicroSystems 77316 Soft-sectored Controller")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_MMS77316, device_h89bus_io_card_interface, mms77316_fdc_device, "mms77316_fdc", "Magnolia MicroSystems 77316 Soft-sectored Controller")

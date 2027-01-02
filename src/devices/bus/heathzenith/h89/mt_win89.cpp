@@ -4,7 +4,7 @@
 
   Micronics Technology WIN89
 
-  A parallel port and hard drive interface in a left slot, with its own
+  A parallel port and hard drive interface in a memory slot, with its own
   system ROM. The user moved the system ROM from the CPU board to the card;
   the card's ROM is selected at power on, and the software can switch to
   the other one.
@@ -72,12 +72,12 @@
 
 namespace {
 
-class mt_win89_device : public device_t, public device_h89bus_left_card_interface
+class mt_win89_device : public device_t, public device_h89bus_mem_card_interface
 {
 public:
 	mt_win89_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
 
-	// device_h89bus_left_card_interface implementation
+	// device_h89bus_mem_card_interface implementation
 	virtual u8 *sys_rom() override ATTR_COLD;
 
 protected:
@@ -115,7 +115,7 @@ void controllers(device_slot_interface &device)
 
 mt_win89_device::mt_win89_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock) :
 	device_t(mconfig, H89BUS_MT_WIN89, tag, owner, clock),
-	device_h89bus_left_card_interface(mconfig, *this),
+	device_h89bus_mem_card_interface(mconfig, *this),
 	m_sys_rom(*this, "sys_rom"),
 	m_par(*this, "parallel_port"),
 	m_centronics(*this, "centronics"),
@@ -168,7 +168,7 @@ void mt_win89_device::control_strobe(offs_t offset, u8 data)
 
 void mt_win89_device::device_start()
 {
-	// the left slots have no reset line, so only power on selects the card's ROM
+	// the memory slots have no reset line, so only power on selects the card's ROM
 	m_original_rom = false;
 
 	save_item(NAME(m_original_rom));
@@ -226,4 +226,4 @@ const tiny_rom_entry *mt_win89_device::device_rom_region() const
 
 } // anonymous namespace
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_MT_WIN89, device_h89bus_left_card_interface, mt_win89_device, "h89_mt_win89", "Micronics Technology WIN89")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_MT_WIN89, device_h89bus_mem_card_interface, mt_win89_device, "h89_mt_win89", "Micronics Technology WIN89")

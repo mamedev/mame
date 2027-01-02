@@ -36,7 +36,7 @@
 
 namespace {
 
-class h89bus_sigmasoft_snd_device : public device_t, public device_h89bus_right_card_interface
+class h89bus_sigmasoft_snd_device : public device_t, public device_h89bus_io_card_interface
 {
 public:
 	h89bus_sigmasoft_snd_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock = 0);
@@ -93,7 +93,7 @@ INPUT_PORTS_END
 
 h89bus_sigmasoft_snd_device::h89bus_sigmasoft_snd_device(const machine_config &mconfig, const char *tag, device_t *owner, u32 clock)
 	: device_t(mconfig, H89BUS_SIGMASOFT_SND, tag, owner, clock)
-	, device_h89bus_right_card_interface(mconfig, *this)
+	, device_h89bus_io_card_interface(mconfig, *this)
 	, m_ay8910(*this, "ay8910")
 	, m_joystick1(*this, "joystick_p1")
 	, m_joystick2(*this, "joystick_p2")
@@ -222,4 +222,4 @@ void h89bus_sigmasoft_snd_device::device_add_mconfig(machine_config &config)
 
 }   // anonymous namespace
 
-DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_SIGMASOFT_SND, device_h89bus_right_card_interface, h89bus_sigmasoft_snd_device, "h89_sigma_snd", "SigmaSoft Sound Effects Board")
+DEFINE_DEVICE_TYPE_PRIVATE(H89BUS_SIGMASOFT_SND, device_h89bus_io_card_interface, h89bus_sigmasoft_snd_device, "h89_sigma_snd", "SigmaSoft Sound Effects Board")
