@@ -8,6 +8,7 @@
 #define _WRL_INTERNAL_H_
 
 #include <windows.h>
+#include <cstdlib>
 
 namespace Microsoft {
     namespace WRL {
