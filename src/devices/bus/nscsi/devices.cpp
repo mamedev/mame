@@ -22,6 +22,7 @@
 #include "bus/nscsi/e01_hd.h"
 #include "bus/nscsi/hd.h"
 #include "bus/nscsi/omti5100.h"
+#include "bus/nscsi/omti5400.h"
 #include "bus/nscsi/pc98_hd.h"
 #include "bus/nscsi/s1410.h"
 #include "bus/nscsi/sa1403d.h"
@@ -40,6 +41,7 @@ void default_scsi_devices(device_slot_interface &device)
 	device.option_add("acb4070", NSCSI_ACB4070);
 	device.option_add("d9060hd", NSCSI_D9060HD);
 	device.option_add("omti5100", NSCSI_OMTI5100);
+	device.option_add("omti5400", NSCSI_OMTI5400);
 	device.option_add("cw7501", CW7501);
 	device.option_add("cdr4210", CDR4210);
 	device.option_add("cdrn820s", CDRN820S);

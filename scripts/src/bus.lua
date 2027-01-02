@@ -4527,6 +4527,8 @@ if BUSES["NSCSI"] then
 		MAME_DIR .. "src/devices/bus/nscsi/hd.h",
 		MAME_DIR .. "src/devices/bus/nscsi/omti5100.cpp",
 		MAME_DIR .. "src/devices/bus/nscsi/omti5100.h",
+		MAME_DIR .. "src/devices/bus/nscsi/omti5400.cpp",
+		MAME_DIR .. "src/devices/bus/nscsi/omti5400.h",
 		MAME_DIR .. "src/devices/bus/nscsi/pc8801_30.cpp",
 		MAME_DIR .. "src/devices/bus/nscsi/pc8801_30.h",
 		MAME_DIR .. "src/devices/bus/nscsi/pc98_hd.cpp",
