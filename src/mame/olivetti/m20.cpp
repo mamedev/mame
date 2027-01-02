@@ -40,6 +40,8 @@ E I1     Vectored interrupt error
 #include "m20_8086.h"
 #include "m20_kbd.h"
 
+#include "bus/centronics/ctronics.h"
+#include "bus/centronics/printer.h"
 #include "bus/rs232/rs232.h"
 #include "imagedev/harddriv.h"
 #include "machine/wd1000.h"
@@ -59,6 +61,8 @@ E I1     Vectored interrupt error
 #include "softlist_dev.h"
 
 #include "formats/m20_dsk.h"
+
+GAME_EXTERN(m20);
 
 
 namespace {
@@ -86,6 +90,8 @@ public:
 	void m20(machine_config &config);
 
 private:
+	void parallel_printer(machine_config &config);
+
 	required_device<z8001_device> m_maincpu;
 	required_device<ram_device> m_ram;
 	required_device<i8251_device> m_kbdi8251;
@@ -858,7 +864,39 @@ void m20_state::m20(machine_config &config)
 	HARDDISK(config, "hdc:0", 0);
 	HARDDISK(config, "hdc:1", 0);
 
+	// The M40 and M44 skeletons share the driver but lack this wiring.
+	if (&config.gamedrv() == &GAME_NAME(m20))
+		parallel_printer(config);
+
 	SOFTWARE_LIST(config, "flop_list").set_original("m20");
+}
+
+static void m20_centronics_devices(device_slot_interface &device)
+{
+	device.option_add("printer", CENTRONICS_PRINTER);
+}
+
+void m20_state::parallel_printer(machine_config &config)
+{
+	m_i8255->set_level_sensitive_strobe(true);
+	m_i8255->out_pa_callback().set("printer_data", FUNC(output_latch_device::write));
+	m_i8255->in_pb_callback().set("printer_status", FUNC(input_buffer_device::read));
+	m_i8255->out_pc_callback().set("centronics", FUNC(centronics_device::write_strobe)).bit(5);
+	m_i8255->out_pc_callback().append(m_i8259, FUNC(pic8259_device::ir6_w)).bit(3);
+	// J318 loops PC4 back to /STB B (PC2), allowing continuous status reads.
+	m_i8255->out_pc_callback().append(m_i8255, FUNC(i8255_device::pc2_w)).bit(4);
+
+	// J6 parallel interface (Hardware Reference Manual, pp. 3-1/3-2).
+	// PA0-7: data, PC5: /STROBE, PC6: /ACK; PC3: INTR A to IR6 (default jumper).
+	// PB1: BUSY, PB3: paper empty, PB4: selected, PB5: /FAULT.
+	centronics_device &centronics(CENTRONICS(config, "centronics", m20_centronics_devices, "printer"));
+	centronics.ack_handler().set(m_i8255, FUNC(i8255_device::pc6_w));
+	centronics.busy_handler().set("printer_status", FUNC(input_buffer_device::write_bit1));
+	centronics.perror_handler().set("printer_status", FUNC(input_buffer_device::write_bit3));
+	centronics.select_handler().set("printer_status", FUNC(input_buffer_device::write_bit4));
+	centronics.fault_handler().set("printer_status", FUNC(input_buffer_device::write_bit5));
+	centronics.set_output_latch(OUTPUT_LATCH(config, "printer_data"));
+	INPUT_BUFFER(config, "printer_status");
 }
 
 ROM_START(m20)
