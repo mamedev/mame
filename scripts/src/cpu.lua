@@ -13,7 +13,7 @@
 -- Dynamic recompiler objects
 --------------------------------------------------
 
-DRC_CPUS = { "ADSP21062", "ARM7", "DSP16", "DSPP", "E1", "MB86235", "MIPS3", "POWERPC", "SH", "SWP30", "UNSP" }
+DRC_CPUS = { "ADSP21062", "ARM7", "DSP16", "DSPP", "E1", "I386", "MB86235", "MIPS3", "POWERPC", "SH", "SWP30", "UNSP" }
 CPU_INCLUDE_DRC = false
 for i, v in ipairs(DRC_CPUS) do
 	if (CPUS[v]~=null) then
@@ -1382,6 +1382,7 @@ if opt_tool(CPUS, "MCS96") then
 --@src/devices/cpu/i86/i86.h,CPUS["I86"] = true
 --@src/devices/cpu/i86/i286.h,CPUS["I86"] = true
 --@src/devices/cpu/i386/i386.h,CPUS["I386"] = true
+--@src/devices/cpu/i386/k8.h,CPUS["I386"] = true
 --------------------------------------------------
 
 if CPUS["I86"] then
@@ -1410,6 +1411,9 @@ if CPUS["I386"] then
 		MAME_DIR .. "src/devices/cpu/i386/i386.h",
 		MAME_DIR .. "src/devices/cpu/i386/athlon.cpp",
 		MAME_DIR .. "src/devices/cpu/i386/athlon.h",
+		MAME_DIR .. "src/devices/cpu/i386/k8.cpp",
+		MAME_DIR .. "src/devices/cpu/i386/k8drc.hxx",
+		MAME_DIR .. "src/devices/cpu/i386/k8.h",
 		MAME_DIR .. "src/devices/cpu/i386/cache.h",
 		MAME_DIR .. "src/devices/cpu/i386/cycles.h",
 		MAME_DIR .. "src/devices/cpu/i386/i386op16.hxx",

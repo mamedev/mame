@@ -329,7 +329,6 @@ extern int i386_parity_table[256];
 #define MMX(n)              (*((MMX_REG *)(&m_x87_reg[(n)].signif)))
 #define XMM(n)              m_sse_reg[(n)]
 
-#define FLAG_DIRTY          0x100 // VTLB flag
 #define CYCLES_NUM(x)       (m_cycles -= (x))
 
 #define FAULT(fault,error)  {m_ext = 1; i386_trap_with_error(fault,0,0,error); return;}
@@ -713,6 +712,7 @@ enum X86_CYCLES
 #define OP_SSE          0x40
 #define OP_SSE2         0x80
 #define OP_SSE3         0x100
+#define OP_K8           0x200
 #define OP_CYRIX        0x8000
 #define OP_2BYTE        0x80000000
 #define OP_3BYTE66      0x40000000

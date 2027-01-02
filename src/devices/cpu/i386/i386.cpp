@@ -19,6 +19,7 @@
 */
 
 #include "emu.h"
+
 #include "i386.h"
 #include "i386priv.h"
 #include "x87priv.h"
@@ -27,8 +28,11 @@
 
 #include "debug/debugcpu.h"
 #include "debug/express.h"
+#include "multibyte.h"
 
 #include "softfloat3/bochs_ext/softfloat3_ext.h"
+
+#include <bit>
 
 #define LOG_MSR             (1U << 1)
 #define LOG_INVALID_OPCODE  (1U << 2)
@@ -294,24 +298,19 @@ bool i386_device::i386_translate_address(int intention, bool debug, offs_t *addr
 	}
 	else
 		ret = false;
+	// Legacy paging permits instruction fetches on every readable page.
+	// The K8 PAE walker supplies separate execute permissions for NX.
 	if (entry)
-		*entry = perm;
+		*entry = perm | ((perm & (READ_ALLOWED | USER_READ_ALLOWED)) << TR_FETCH);
 	if (ret)
 		*address = a;
 	return ret;
 }
 
-//#define TEST_TLB
-
-bool i386_device::translate_address(int pl, int type, offs_t *address, uint32_t *error)
+bool i386_device::translate_address_slow(int pl, int type, offs_t *address, uint32_t *error, vtlb_entry entry)
 {
-	if (!(m_cr[0] & CR0_PG)) // Some (very few) old OS's won't work with this
-		return true;
-
-	const vtlb_entry *table = vtlb_table();
-	offs_t index = *address >> 12;
-	vtlb_entry entry = table[index];
-	if (type == TR_FETCH)
+	const offs_t index = *address >> 12;
+	if (type == TR_FETCH && !nx_enabled())
 		type = TR_READ;
 	if (pl == 3)
 		type |= TR_USER;
@@ -323,9 +322,9 @@ bool i386_device::translate_address(int pl, int type, offs_t *address, uint32_t 
 	{
 		if (!i386_translate_address(type, false, address, &entry))
 		{
-			*error = ((type & TR_WRITE) ? 2 : 0) | ((m_CPL == 3) ? 4 : 0);
+			*error = ((type & TR_WRITE) ? 2 : 0) | ((m_CPL == 3) ? 4 : 0) | ((type & TR_FETCH) ? 16 : 0);
 			if (entry)
-				*error |= 1;
+				*error |= (entry & PAGE_RESERVED) ? 9 : 1;
 			return false;
 		}
 		vtlb_dynload(index, *address, entry);
@@ -333,7 +332,7 @@ bool i386_device::translate_address(int pl, int type, offs_t *address, uint32_t 
 	}
 	if (!(entry & (1 << type)))
 	{
-		*error = ((type & TR_WRITE) ? 2 : 0) | ((m_CPL == 3) ? 4 : 0) | 1;
+		*error = ((type & TR_WRITE) ? 2 : 0) | ((m_CPL == 3) ? 4 : 0) | ((type & TR_FETCH) ? 16 : 0) | 1;
 		return false;
 	}
 	*address = (entry & 0xfffff000) | (*address & 0xfff);
@@ -352,11 +351,39 @@ void i386_device::CHANGE_PC(uint32_t pc)
 	m_pc = i386_translate(CS, pc, -1 );
 }
 
+// Only record control transfers that completed. CHANGE_PC is also used
+// to restore a saved PC and to start a new scheduler slice.
+void i386_device::record_branch(bool exception)
+{
+	if (BIT(m_debugctl, 0))
+	{
+		if (exception)
+		{
+			m_branch_ip[2] = m_branch_ip[0];
+			m_branch_ip[3] = m_branch_ip[1];
+		}
+		m_branch_ip[0] = m_prev_eip;
+		m_branch_ip[1] = m_eip;
+	}
+	m_branch_taken = true;
+}
+
+void i386_device::BRANCH_PC()
+{
+	m_branch_taken = true;
+	CHANGE_PC(m_eip);
+	if (m_debugctl & 3)
+		record_branch();
+}
+
 void i386_device::NEAR_BRANCH(int32_t offs)
 {
+	m_branch_taken = true;
 	/* TODO: limit */
 	m_eip += offs;
 	m_pc += offs;
+	if (m_debugctl & 3)
+		record_branch();
 }
 
 uint8_t i386_device::FETCH()
@@ -368,7 +395,9 @@ uint8_t i386_device::FETCH()
 	if(!translate_address(m_CPL,TR_FETCH,&address,&error))
 		PF_THROW(error);
 
-	value = mem_pr8(address & m_a20_mask);
+	address &= m_a20_mask;
+	const offs_t offset = address - m_fetch_base;
+	value = (offset < m_fetch_size) ? m_fetch_ram[offset] : mem_pr8(address);
 #ifdef DEBUG_MISSING_OPCODE
 	m_opcode_bytes[m_opcode_bytes_length] = value;
 	m_opcode_bytes_length = (m_opcode_bytes_length + 1) & 15;
@@ -377,46 +406,57 @@ uint8_t i386_device::FETCH()
 	m_pc++;
 	return value;
 }
-uint16_t i386_device::FETCH16()
-{
-	uint16_t value;
-	offs_t address = m_pc;
-	uint32_t error;
 
-	if( !WORD_ALIGNED(address) ) {       /* Unaligned read */
-		value = (FETCH() << 0);
-		value |= (FETCH() << 8);
-	} else {
-		if(!translate_address(m_CPL,TR_FETCH,&address,&error))
+template <typename T>
+T i386_device::fetch_immediate()
+{
+	static_assert(sizeof(T) == 2 || sizeof(T) == 4);
+	offs_t address = m_pc;
+	const bool aligned = !(address & (sizeof(T) - 1));
+	// A split operand must fault on the first byte in the next page. Keep
+	// the byte sequence for handlers, narrow buses and opcode tracing too.
+	bool direct = m_fetch_size && ((address & 0xfff) <= 0x1000 - sizeof(T));
+#ifdef DEBUG_MISSING_OPCODE
+	direct = direct && aligned;
+#endif
+	if (aligned || direct)
+	{
+		u32 error;
+		if (!translate_address(m_CPL, TR_FETCH, &address, &error))
 			PF_THROW(error);
 		address &= m_a20_mask;
-		value = mem_pr16(address);
-		m_eip += 2;
-		m_pc += 2;
+		const offs_t offset = address - m_fetch_base;
+		if (direct && offset < m_fetch_size)
+		{
+			// The window starts and ends on page boundaries.
+			const T value = (sizeof(T) == 2) ? get_u16le(m_fetch_ram + offset) : get_u32le(m_fetch_ram + offset);
+			m_eip += sizeof(T);
+			m_pc += sizeof(T);
+			return value;
+		}
+		if (aligned)
+		{
+			const T value = (sizeof(T) == 2) ? mem_pr16(address) : mem_pr32(address);
+			m_eip += sizeof(T);
+			m_pc += sizeof(T);
+			return value;
+		}
 	}
+
+	T value = FETCH();
+	for (unsigned i = 1; i < sizeof(T); ++i)
+		value |= T(FETCH()) << (8 * i);
 	return value;
 }
+
+uint16_t i386_device::FETCH16()
+{
+	return fetch_immediate<uint16_t>();
+}
+
 uint32_t i386_device::FETCH32()
 {
-	uint32_t value;
-	offs_t address = m_pc;
-	uint32_t error;
-
-	if( !DWORD_ALIGNED(m_pc) ) {      /* Unaligned read */
-		value = (FETCH() << 0);
-		value |= (FETCH() << 8);
-		value |= (FETCH() << 16);
-		value |= (FETCH() << 24);
-	} else {
-		if(!translate_address(m_CPL,TR_FETCH,&address,&error))
-			PF_THROW(error);
-
-		address &= m_a20_mask;
-		value = mem_pr32(address);
-		m_eip += 4;
-		m_pc += 4;
-	}
-	return value;
+	return fetch_immediate<uint32_t>();
 }
 
 uint8_t i386_device::READ8PL(uint32_t ea, uint8_t privilege)
@@ -1536,6 +1576,26 @@ uint32_t i386_device::GetEA(uint8_t modrm, int rwn, int size)
 	return i386_translate(segment, ea, rwn, size );
 }
 
+// Hardware interrupts are delivered at instruction boundaries. They do
+// not perform the gate DPL check for a software INT. In particular m_ext
+// may still be clear after an INT or on the first slice after a load.
+void i386_device::i386_external_interrupt(int vector)
+{
+	m_ext = 1;
+	m_prev_eip = m_eip;
+	try
+	{
+		i386_trap(vector, 1);
+	}
+	catch (uint64_t e)
+	{
+		// Deliver an invalid gate, stack or translation fault to the guest.
+		const u32 fault = u32(e);
+		const u32 error = u32(e >> 32) | ((fault >= 10 && fault <= 13) ? 1U : 0U);
+		i386_trap_with_error(fault, 0, 0, error);
+	}
+}
+
 void i386_device::i386_check_irq_line()
 {
 	if(!m_smm && m_smi)
@@ -1548,7 +1608,7 @@ void i386_device::i386_check_irq_line()
 	if ( (m_irq_state) && m_IF )
 	{
 		m_cycles -= 2;
-		i386_trap(standard_irq_callback(0, m_pc), 1);
+		i386_external_interrupt(interrupt_vector());
 	}
 }
 
@@ -2745,7 +2805,7 @@ void i386_device::execute_set_input(int irqline, int state)
 			return;
 		}
 		if ( state )
-			i386_trap(2, 1);
+			i386_external_interrupt(2);
 	}
 	else
 	{
@@ -2809,6 +2869,15 @@ void i386_device::execute_run()
 	{
 		i386_check_irq_line();
 
+		// A continuation is a countdown to another guarded lookup.
+		// A taken branch always starts a fresh lookup at its destination.
+		if (m_drc && (m_branch_taken || (m_drc_resume && !--m_drc_resume)))
+		{
+			m_drc_resume = 0;
+			if (m_drc->entry(*this))
+				continue;
+		}
+
 		// The LE and GE bits of DR7 aren't currently implemented because they could potentially require cycle-accurate emulation.
 		if((m_dr[7] & 0xff) != 0) // If all of the breakpoints are disabled, skip checking for instruction breakpoint hitting entirely.
 		for(int i = 0; i < 4; i++)
@@ -2855,6 +2924,7 @@ void i386_device::execute_run()
 
 		m_ext = 1;
 		int old_tf = m_TF;
+		m_branch_taken = false;
 
 		m_segment_prefix = 0;
 		m_prev_eip = m_eip;
@@ -2875,7 +2945,7 @@ void i386_device::execute_run()
 		try
 		{
 			i386_decode_opcode();
-			if(m_TF && old_tf)
+			if(m_TF && old_tf && (!BIT(m_debugctl, 1) || m_branch_taken))
 			{
 				m_prev_eip = m_eip;
 				m_ext = 1;

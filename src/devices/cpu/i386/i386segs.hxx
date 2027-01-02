@@ -763,6 +763,8 @@ void i386_device::i386_trap(int irq, int irq_gate)
 
 	i386_load_segment_descriptor(CS);
 	CHANGE_PC(m_eip);
+	if (m_debugctl & 3)
+		record_branch(true);
 
 }
 
@@ -917,7 +919,7 @@ void i386_device::i286_task_switch(uint16_t selector, uint8_t nested)
 		WRITE16(tss+0,old_task);
 		m_NT = 1;
 	}
-	CHANGE_PC(m_eip);
+	BRANCH_PC();
 
 	m_CPL = (m_sreg[SS].flags >> 5) & 3;
 
@@ -1041,7 +1043,7 @@ void i386_device::i386_task_switch(uint16_t selector, uint8_t nested)
 		WRITE8(m_gdtr.base + (selector & ~0x0007) + 5,ar_byte | 0x02);
 	}
 
-	CHANGE_PC(m_eip);
+	BRANCH_PC();
 
 
 	int t_bit = READ32(tss+0x64) & 1;
@@ -1323,7 +1325,7 @@ void i386_device::i386_protected_mode_jump(uint16_t seg, uint32_t off, int indir
 	m_sreg[CS].selector = segment;
 	m_performed_intersegment_jump = 1;
 	i386_load_segment_descriptor(CS);
-	CHANGE_PC(m_eip);
+	BRANCH_PC();
 }
 
 void i386_device::i386_protected_mode_call(uint16_t seg, uint32_t off, int indirect, int operand32)
@@ -1779,7 +1781,7 @@ void i386_device::i386_protected_mode_call(uint16_t seg, uint32_t off, int indir
 		throw e;
 	}
 
-	CHANGE_PC(m_eip);
+	BRANCH_PC();
 }
 
 void i386_device::i386_protected_mode_retf(uint8_t count, uint8_t operand32)
@@ -2050,7 +2052,7 @@ void i386_device::i386_protected_mode_retf(uint8_t count, uint8_t operand32)
 		m_eip = newEIP;
 	m_sreg[CS].selector = newCS;
 	i386_load_segment_descriptor(CS );
-	CHANGE_PC(m_eip);
+	BRANCH_PC();
 }
 
 void i386_device::i386_protected_mode_iret(int operand32)
@@ -2487,7 +2489,7 @@ void i386_device::i386_protected_mode_iret(int operand32)
 	}
 
 	i386_load_segment_descriptor(CS);
-	CHANGE_PC(m_eip);
+	BRANCH_PC();
 }
 
 inline void i386_device::dri_changed()

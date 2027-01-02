@@ -1293,7 +1293,6 @@ void i386_device::mmx_group_0f73()  // Opcode 0f 73
 
 void i386_device::sse_group_660f73()  // Opcode 66 0f 73
 {
-	uint64_t t0;
 	uint8_t modm = FETCH();
 	uint8_t imm8 = FETCH();
 	if(SSEPROLOG()) return;
@@ -1318,10 +1317,11 @@ void i386_device::sse_group_660f73()  // Opcode 66 0f 73
 			}
 			else if (imm8)
 			{
-				t0 = XMM(modm & 7).q[0];
+				// Both halves need the original high quadword for shifts of 1 to 7 bytes.
+				const uint64_t high = XMM(modm & 7).q[1];
 				imm8 = imm8 << 3;
-				XMM(modm & 7).q[0] = (XMM(modm & 7).q[1] << (64 - imm8)) | (t0 >> imm8);
-				XMM(modm & 7).q[1] = t0 >> imm8;
+				XMM(modm & 7).q[0] = (high << (64 - imm8)) | (XMM(modm & 7).q[0] >> imm8);
+				XMM(modm & 7).q[1] = high >> imm8;
 			}
 			break;
 		case 6: // psllq
@@ -4261,8 +4261,10 @@ void i386_device::sse_ucomisd_r128_r128m64() // Opcode 66 0f 2e
 void i386_device::sse_shufps() // Opcode 0f c6
 {
 	uint8_t modrm = FETCH();
-	uint8_t sel = FETCH();
 	if(SSEPROLOG()) return;
+	// Address bytes (including SIB and displacement) precede imm8.
+	const uint32_t ea = modrm < 0xc0 ? GetEA(modrm, 0) : 0;
+	const uint8_t sel = FETCH();
 	int m1,m2,m3,m4;
 	int s,d;
 	m1=sel & 3;
@@ -4284,7 +4286,6 @@ void i386_device::sse_shufps() // Opcode 0f c6
 	} else {
 		uint32_t t1,t2;
 		XMM_REG src;
-		uint32_t ea = GetEA(modrm, 0);
 		READXMM(ea, src);
 		t1=XMM(d).d[m1];
 		t2=XMM(d).d[m2];
@@ -4299,8 +4300,10 @@ void i386_device::sse_shufps() // Opcode 0f c6
 void i386_device::sse_shufpd_r128_rm128_i8() // Opcode 66 0f c6
 {
 	uint8_t modrm = FETCH();
-	uint8_t sel = FETCH();
 	if(SSEPROLOG()) return;
+	// Address bytes (including SIB and displacement) precede imm8.
+	const uint32_t ea = modrm < 0xc0 ? GetEA(modrm, 0) : 0;
+	const uint8_t sel = FETCH();
 	int m1,m2;
 	int s,d;
 	m1=sel & 1;
@@ -4316,7 +4319,6 @@ void i386_device::sse_shufpd_r128_rm128_i8() // Opcode 66 0f c6
 	} else {
 		uint64_t t1;
 		XMM_REG src;
-		uint32_t ea = GetEA(modrm, 0);
 		READXMM(ea, src);
 		t1=XMM(d).q[m1];
 		XMM(d).q[0]=t1;

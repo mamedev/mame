@@ -504,7 +504,7 @@ void i386_device::i386_call_abs16()        // Opcode 0x9a
 		i386_load_segment_descriptor(CS);
 	}
 	CYCLES(CYCLES_CALL_INTERSEG);      /* TODO: Timing = 17 + m */
-	CHANGE_PC(m_eip);
+	BRANCH_PC();
 }
 
 void i386_device::i386_call_rel16()        // Opcode 0xe8
@@ -520,7 +520,7 @@ void i386_device::i386_call_rel16()        // Opcode 0xe8
 	{
 		m_eip = (m_eip + disp) & 0xffff;
 	}
-	CHANGE_PC(m_eip);
+	BRANCH_PC();
 	CYCLES(CYCLES_CALL);       /* TODO: Timing = 7 + m */
 }
 
@@ -795,7 +795,7 @@ void i386_device::i386_iret16()            // Opcode 0xcf
 		m_sreg[CS].selector = POP16();
 		set_flags(POP16() );
 		i386_load_segment_descriptor(CS);
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 	}
 	m_auto_clear_RF = false;
 	CYCLES(CYCLES_IRET);
@@ -813,7 +813,7 @@ void i386_device::i386_ja_rel16()          // Opcode 0x0f 87
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -832,7 +832,7 @@ void i386_device::i386_jbe_rel16()         // Opcode 0x0f 86
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -851,7 +851,7 @@ void i386_device::i386_jc_rel16()          // Opcode 0x0f 82
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -870,7 +870,7 @@ void i386_device::i386_jg_rel16()          // Opcode 0x0f 8f
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -889,7 +889,7 @@ void i386_device::i386_jge_rel16()         // Opcode 0x0f 8d
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -908,7 +908,7 @@ void i386_device::i386_jl_rel16()          // Opcode 0x0f 8c
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -927,7 +927,7 @@ void i386_device::i386_jle_rel16()         // Opcode 0x0f 8e
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -946,7 +946,7 @@ void i386_device::i386_jnc_rel16()         // Opcode 0x0f 83
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -965,7 +965,7 @@ void i386_device::i386_jno_rel16()         // Opcode 0x0f 81
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -984,7 +984,7 @@ void i386_device::i386_jnp_rel16()         // Opcode 0x0f 8b
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -1003,7 +1003,7 @@ void i386_device::i386_jns_rel16()         // Opcode 0x0f 89
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -1022,7 +1022,7 @@ void i386_device::i386_jnz_rel16()         // Opcode 0x0f 85
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -1041,7 +1041,7 @@ void i386_device::i386_jo_rel16()          // Opcode 0x0f 80
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -1060,7 +1060,7 @@ void i386_device::i386_jp_rel16()          // Opcode 0x0f 8a
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -1079,7 +1079,7 @@ void i386_device::i386_js_rel16()          // Opcode 0x0f 88
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -1098,7 +1098,7 @@ void i386_device::i386_jz_rel16()          // Opcode 0x0f 84
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCC_FULL_DISP);      /* TODO: Timing = 7 + m */
 	} else {
 		CYCLES(CYCLES_JCC_FULL_DISP_NOBRANCH);
@@ -1118,7 +1118,7 @@ void i386_device::i386_jcxz16()            // Opcode 0xe3
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		CYCLES(CYCLES_JCXZ);       /* TODO: Timing = 9 + m */
 	} else {
 		CYCLES(CYCLES_JCXZ_NOBRANCH);
@@ -1137,7 +1137,7 @@ void i386_device::i386_jmp_rel16()         // Opcode 0xe9
 	{
 		m_eip = (m_eip + disp) & 0xffff;
 	}
-	CHANGE_PC(m_eip);
+	BRANCH_PC();
 	CYCLES(CYCLES_JMP);        /* TODO: Timing = 7 + m */
 }
 
@@ -1156,7 +1156,7 @@ void i386_device::i386_jmp_abs16()         // Opcode 0xea
 		m_sreg[CS].selector = segment;
 		m_performed_intersegment_jump = 1;
 		i386_load_segment_descriptor(CS);
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 	}
 	CYCLES(CYCLES_JMP_INTERSEG);
 }
@@ -1245,7 +1245,7 @@ void i386_device::i386_loop16()            // Opcode 0xe2
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 	}
 	CYCLES(CYCLES_LOOP);       /* TODO: Timing = 11 + m */
 }
@@ -1263,7 +1263,7 @@ void i386_device::i386_loopne16()          // Opcode 0xe0
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 	}
 	CYCLES(CYCLES_LOOPNZ);     /* TODO: Timing = 11 + m */
 }
@@ -1281,7 +1281,7 @@ void i386_device::i386_loopz16()           // Opcode 0xe1
 		{
 			m_eip = (m_eip + disp) & 0xffff;
 		}
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 	}
 	CYCLES(CYCLES_LOOPZ);      /* TODO: Timing = 11 + m */
 }
@@ -2009,14 +2009,14 @@ void i386_device::i386_ret_near16_i16()    // Opcode 0xc2
 	int16_t disp = FETCH16();
 	m_eip = POP16();
 	REG16(SP) += disp;
-	CHANGE_PC(m_eip);
+	BRANCH_PC();
 	CYCLES(CYCLES_RET_IMM);        /* TODO: Timing = 10 + m */
 }
 
 void i386_device::i386_ret_near16()        // Opcode 0xc3
 {
 	m_eip = POP16();
-	CHANGE_PC(m_eip);
+	BRANCH_PC();
 	CYCLES(CYCLES_RET);        /* TODO: Timing = 10 + m */
 }
 
@@ -3028,7 +3028,7 @@ void i386_device::i386_groupFF_16()        // Opcode 0xff
 				}
 				PUSH16(m_eip );
 				m_eip = address;
-				CHANGE_PC(m_eip);
+				BRANCH_PC();
 			}
 			break;
 		case 3:         /* CALL FAR Rm16 */
@@ -3057,7 +3057,7 @@ void i386_device::i386_groupFF_16()        // Opcode 0xff
 						m_performed_intersegment_jump = 1;
 						i386_load_segment_descriptor(CS );
 						m_eip = address;
-						CHANGE_PC(m_eip);
+						BRANCH_PC();
 					}
 				}
 			}
@@ -3074,7 +3074,7 @@ void i386_device::i386_groupFF_16()        // Opcode 0xff
 					CYCLES(CYCLES_JMP_MEM);        /* TODO: Timing = 10 + m */
 				}
 				m_eip = address;
-				CHANGE_PC(m_eip);
+				BRANCH_PC();
 			}
 			break;
 		case 5:         /* JMP FAR Rm16 */
@@ -3101,7 +3101,7 @@ void i386_device::i386_groupFF_16()        // Opcode 0xff
 						m_performed_intersegment_jump = 1;
 						i386_load_segment_descriptor(CS );
 						m_eip = address;
-						CHANGE_PC(m_eip);
+						BRANCH_PC();
 					}
 				}
 			}
@@ -3722,7 +3722,7 @@ void i386_device::i386_retf16()            // Opcode 0xcb
 		m_eip = POP16();
 		m_sreg[CS].selector = POP16();
 		i386_load_segment_descriptor(CS );
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 	}
 
 	CYCLES(CYCLES_RET_INTERSEG);
@@ -3741,7 +3741,7 @@ void i386_device::i386_retf_i16()          // Opcode 0xca
 		m_eip = POP16();
 		m_sreg[CS].selector = POP16();
 		i386_load_segment_descriptor(CS );
-		CHANGE_PC(m_eip);
+		BRANCH_PC();
 		REG16(SP) += count;
 	}
 

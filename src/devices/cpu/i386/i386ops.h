@@ -275,9 +275,11 @@ const i386_device::X86_OPCODE i386_device::s_x86_opcode_table[] =
 	{ 0x01,     OP_2BYTE|OP_I486,           &i386_device::i486_group0F01_16,           &i386_device::i486_group0F01_32,       false},
 	{ 0x02,     OP_2BYTE|OP_I386,           &i386_device::i386_lar_r16_rm16,           &i386_device::i386_lar_r32_rm32,       false},
 	{ 0x03,     OP_2BYTE|OP_I386,           &i386_device::i386_lsl_r16_rm16,           &i386_device::i386_lsl_r32_rm32,       false},
+	{ 0x05,     OP_2BYTE|OP_K8,             &i386_device::opcode_fast_system_call,     &i386_device::opcode_fast_system_call, false},
 	{ 0x06,     OP_2BYTE|OP_I386,           &i386_device::i386_clts,                   &i386_device::i386_clts,               false},
 	{ 0x07,     OP_2BYTE|OP_I386,           &i386_device::i386_loadall,                &i386_device::i386_loadall,            false},
 	{ 0x07,     OP_2BYTE|OP_I486,           &i386_device::i386_invalid,                &i386_device::i386_invalid,            false},
+	{ 0x07,     OP_2BYTE|OP_K8,             &i386_device::opcode_fast_system_call,     &i386_device::opcode_fast_system_call, false},
 	{ 0x08,     OP_2BYTE|OP_I486,           &i386_device::i486_invd,                   &i386_device::i486_invd,               false},
 	{ 0x09,     OP_2BYTE|OP_I486,           &i386_device::i486_wbinvd,                 &i386_device::i486_wbinvd,             false},
 	{ 0x0b,     OP_2BYTE|OP_PENTIUM,        &i386_device::pentium_ud2,                 &i386_device::pentium_ud2,             false},
@@ -310,9 +312,9 @@ const i386_device::X86_OPCODE i386_device::s_x86_opcode_table[] =
 	{ 0x32,     OP_2BYTE|OP_PENTIUM,        &i386_device::pentium_rdmsr,               &i386_device::pentium_rdmsr,           false},
 #if 0
 	{ 0x33,     OP_2BYTE|OP_PENTIUM,        &i386_device::pentium_rdpmc,               &i386_device::pentium_rdpmc,           false},
-	{ 0x34,     OP_2BYTE|OP_PENTIUM,        &i386_device::pentium_sysenter,            &i386_device::pentium_sysenter,        false},
-	{ 0x35,     OP_2BYTE|OP_PENTIUM,        &i386_device::pentium_sysexit,             &i386_device::pentium_sysexit,         false},
 #endif
+	{ 0x34,     OP_2BYTE|OP_K8,             &i386_device::opcode_fast_system_call,     &i386_device::opcode_fast_system_call, false},
+	{ 0x35,     OP_2BYTE|OP_K8,             &i386_device::opcode_fast_system_call,     &i386_device::opcode_fast_system_call, false},
 	{ 0x38,     OP_2BYTE|OP_PENTIUM,        &i386_device::i386_decode_three_byte38,    &i386_device::i386_decode_three_byte38,false},
 	{ 0x3a,     OP_2BYTE|OP_PENTIUM,        &i386_device::i386_decode_three_byte3a,    &i386_device::i386_decode_three_byte3a,false},
 	{ 0x3a,     OP_2BYTE|OP_CYRIX,          &i386_device::i386_cyrix_special,          &i386_device::i386_cyrix_special,      false},

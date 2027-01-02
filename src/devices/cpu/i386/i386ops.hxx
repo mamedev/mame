@@ -1287,6 +1287,15 @@ void i386_device::i386_repeat(int invert_flag)
 			CHANGE_PC(m_eip);
 			return;
 		}
+		// Batch further forward dwords only after the interpreter has
+		// completed one element and checked single stepping. A short
+		// batch rejoins the same cycle exhaustion and restart path.
+		if (count > 1 && m_cycles > 0 && m_drc && (opcode == 0xa5 || opcode == 0xab)
+			&& m_address_size && m_operand_size && !m_segment_prefix && !m_DF && m_opcode == opcode)
+		{
+			m_drc->repeat(*this, opcode, repeated_pc);
+			count = REG32(ECX);
+		}
 		if (count && (m_cycles <= 0))
 			goto outofcycles;
 	}
