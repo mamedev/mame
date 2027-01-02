@@ -388,6 +388,42 @@ static void draw_testpat(screen_device &screen, bitmap_rgb32 &bitmap, const rect
 	bitmap.plot_box(l, t, w, h, rgb_t(0xff, 0xc3, 0xc3, 0xc3)); // 195
 }
 
+// Draw one fragment of a line with sub-pixel precision. Fragments are float
+// positioned: the pixels a fragment covers completely get its colour, and the
+// pixels at its two ends get the colour in proportion to the part of the pixel
+// the fragment covers, added to what is already there. The fragments of a line
+// follow each other without gaps, so the shares of a pixel add up to one:
+// sub-pixel fragments are not dropped, and an edge that falls between two
+// pixels is drawn as a partial pixel instead of being moved to the nearest
+// pixel boundary.
+static void draw_fragment(bitmap_rgb32 &bitmap, const rectangle &cliprect, const fixedfreq_monitor_line &f)
+{
+	const int y(int(f.y));
+	const float x0(std::max(f.x, float(cliprect.left())));
+	const float x1(std::min(f.xr, float(cliprect.right() + 1)));
+	if (!cliprect.containsy(y) || x1 <= x0)
+		return;
+
+	const rgb_t col(f.col);
+	uint32_t *const line(&bitmap.pix(y));
+	const int first = int(x0);
+	const int last = int(std::ceil(x1)) - 1;
+	for (int x = first; x <= last; x++)
+	{
+		const float cover(std::min(x1, float(x + 1)) - std::max(x0, float(x)));
+		if (cover >= 1.0f)
+			line[x] = col;
+		else if (cover > 0.0f)
+		{
+			const rgb_t old(line[x]);
+			line[x] = rgb_t(0xff,
+					std::min(255, old.r() + int(col.r() * cover + 0.5f)),
+					std::min(255, old.g() + int(col.g() * cover + 0.5f)),
+					std::min(255, old.b() + int(col.b() * cover + 0.5f)));
+		}
+	}
+}
+
 uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect)
 {
 	// printf("%f\n", machine().time().as_double());
@@ -405,19 +441,7 @@ uint32_t fixedfreq_device::screen_update(screen_device &screen, bitmap_rgb32 &bi
 		screen.set_video_attributes(0);
 		bitmap.fill(backcol, cliprect);
 		for (auto &f : m_state.m_fragments)
-		{
-			// fragments are float positioned: integer truncation drops
-			// sub-pixel fragments (black holes). A fragment lights every
-			// pixel whose center it covers.
-			const int y(int(f.y));
-			const int xs(std::max(int(std::ceil(f.x - 0.5f)), cliprect.left()));
-			const int xe(std::min(int(std::ceil(f.xr - 0.5f)), cliprect.right() + 1));
-			if (!cliprect.containsy(y) || xe <= xs)
-				continue;
-			uint32_t *const line(&bitmap.pix(y));
-			for (int x = xs; x < xe; x++)
-				line[x] = f.col;
-		}
+			draw_fragment(bitmap, cliprect, f);
 
 		if (test_pat)
 			draw_testpat(screen, bitmap, cliprect);

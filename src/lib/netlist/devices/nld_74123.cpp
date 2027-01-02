@@ -198,8 +198,16 @@ namespace netlist::devices {
 			//m_RP.set_R(R_OFF);
 			//m_RN.set_R(R_OFF);
 
-			m_last_trig = 0;
+			// a trigger input that is already active at power-on is not an edge:
+			// without this a 74121 whose B input sits high when idle (e.g. fed by
+			// another monostable's /Q) fires at start-up
+			m_last_trig = 1;
 			m_state = 0;
+
+			// idle (not triggered) state: without this both outputs stay at 0
+			// until the first trigger has timed out
+			m_Q.initial(0);
+			m_QQ.initial(1);
 		}
 
 	private:
