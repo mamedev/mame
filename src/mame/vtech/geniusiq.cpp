@@ -319,6 +319,171 @@ void geniusiq_sound_device::sound_stream_update(sound_stream &stream)
 }
 
 
+// The Composer programs two tone generators. Firmware supplies both the
+// note sequence and the amplitude envelopes via the level 5 interrupt.
+// Timing, divider scaling and waveforms are provisional.
+class geniusiq_tone_device : public device_t, public device_sound_interface
+{
+public:
+	geniusiq_tone_device(machine_config const &mconfig, char const *tag, device_t *owner, u32 clock);
+
+	static constexpr feature_type imperfect_features() { return feature::SOUND; }
+
+	auto irq_handler() { return m_irq.bind(); }
+	u8 mask_r() { return m_mask; }
+	void mask_w(u8 data);
+	u8 status_r() { return m_pending ? 1 : 0; }
+	void enable_w(u8 data);
+	u8 ack_r();
+	void tone_w(offs_t offset, u8 data);
+
+protected:
+	virtual void device_start() override ATTR_COLD;
+	virtual void device_reset() override ATTR_COLD;
+	virtual void sound_stream_update(sound_stream &stream) override;
+
+private:
+	TIMER_CALLBACK_MEMBER(tick);
+	void update_irq() { m_irq(m_pending && !BIT(m_mask, 4)); }
+
+	devcb_write_line m_irq;
+	emu_timer *m_timer = nullptr;
+	sound_stream *m_stream = nullptr;
+	u8 m_mask = 0xff;
+	bool m_enabled = false;
+	bool m_pending = false;
+	u8 m_regs[2][4]{};
+	double m_phase[2]{};
+};
+
+DEFINE_DEVICE_TYPE(GENIUSIQ_TONE, geniusiq_tone_device, "geniusiq_tone", "VTech Genius IQ tone generator")
+
+geniusiq_tone_device::geniusiq_tone_device(machine_config const &mconfig, char const *tag, device_t *owner, u32 clock) :
+	device_t(mconfig, GENIUSIQ_TONE, tag, owner, clock),
+	device_sound_interface(mconfig, *this),
+	m_irq(*this)
+{
+}
+
+void geniusiq_tone_device::device_start()
+{
+	m_timer = timer_alloc(FUNC(geniusiq_tone_device::tick), this);
+	m_stream = stream_alloc(0, 1, 48'000);
+	save_item(NAME(m_mask));
+	save_item(NAME(m_enabled));
+	save_item(NAME(m_pending));
+	save_item(NAME(m_regs));
+	save_item(NAME(m_phase));
+}
+
+void geniusiq_tone_device::device_reset()
+{
+	m_stream->update();
+	m_timer->adjust(attotime::never);
+	m_mask = 0xff;
+	m_enabled = m_pending = false;
+	update_irq();
+	for (auto &regs : m_regs)
+		std::fill(std::begin(regs), std::end(regs), 0);
+	std::fill(std::begin(m_phase), std::end(m_phase), 0.0);
+}
+
+void geniusiq_tone_device::mask_w(u8 data)
+{
+	// Other interrupt sources are not yet gated by this register.
+	u8 const changed = m_mask ^ data;
+	m_mask = data;
+	if (m_pending && BIT(changed, 4))
+		update_irq();
+}
+
+void geniusiq_tone_device::enable_w(u8 data)
+{
+	// Bit 1 is used by the separate sample player. Its completion
+	// interrupt is not implemented. Don't manufacture a second source.
+	if (BIT(data, 0) == m_enabled)
+		return;
+	m_enabled = BIT(data, 0);
+	m_pending = false;
+	update_irq();
+	attotime const period = attotime::from_hz(1000);
+	if (m_enabled)
+		m_timer->adjust(period, 0, period);
+	else
+		m_timer->adjust(attotime::never);
+}
+
+TIMER_CALLBACK_MEMBER(geniusiq_tone_device::tick)
+{
+	if (!m_pending)
+	{
+		m_pending = true;
+		update_irq();
+	}
+}
+
+u8 geniusiq_tone_device::ack_r()
+{
+	if (m_pending && !machine().side_effects_disabled())
+	{
+		m_pending = false;
+		update_irq();
+	}
+	return 0;
+}
+
+void geniusiq_tone_device::tone_w(offs_t offset, u8 data)
+{
+	if (BIT(offset, 2))
+		return;
+
+	unsigned const channel = BIT(offset, 3);
+	auto &reg = m_regs[channel][offset & 3];
+	if (reg == data)
+		return;
+
+	m_stream->update();
+	if (!(offset & 3) && !BIT(data, 3))
+		m_phase[channel] = 0.0;
+	reg = data;
+}
+
+void geniusiq_tone_device::sound_stream_update(sound_stream &stream)
+{
+	// Approximate the eight tone colours with a few partials. The
+	// envelope values come from the firmware, not the waveform model.
+	static constexpr double harmonics[8][4] =
+	{
+		{ 1.0, 0.50, 0.33, 0.25 }, { 1.0, 0.04, 0.24, 0.42 },
+		{ 1.0, 0.08, 0.02, 0.00 }, { 1.0, 0.00, 0.33, 0.00 },
+		{ 1.0, 0.45, 0.08, 0.02 }, { 1.0, 0.00,-0.11, 0.00 },
+		{ 1.0, 0.25, 0.14, 0.09 }, { 1.0, 0.00, 0.00, 0.00 }
+	};
+
+	stream.fill(0, 0.0F);
+	for (unsigned ch = 0; ch < 2; ++ch)
+	{
+		auto const &r = m_regs[ch];
+		if (!BIT(r[0], 3) || !(r[3] & 15))
+			continue;
+
+		double const step = double(clock()) / (512 << (r[2] & 3)) / (1 + r[1]) / stream.sample_rate();
+		auto const &wave = harmonics[r[0] & 7];
+		double const gain = (r[3] & 15) * (0.18 / 15.0);
+		double &phase = m_phase[ch];
+		for (int i = 0; i < stream.samples(); ++i)
+		{
+			double sample = 0.0;
+			for (int h = 1; h <= 4 && step * h < 0.5; ++h)
+				sample += wave[h - 1] * std::sin(2.0 * 3.14159265358979323846 * h * phase);
+			stream.add(0, i, float(gain * sample));
+			phase += step;
+			phase -= std::floor(phase);
+		}
+	}
+}
+
+
 namespace {
 
 #define KEYBOARD_QUEUE_SIZE     0x80
@@ -331,6 +496,7 @@ public:
 		m_maincpu(*this, "maincpu"),
 		m_cart(*this, "cartslot"),
 		m_sound(*this, "iqpcm"),
+		m_tone(*this, "iqtone"),
 		m_rom(*this, "maincpu"),
 		m_vram(*this, "vram"),
 		m_mouse_gfx(*this, "mouse_gfx"),
@@ -359,6 +525,7 @@ private:
 	required_device<cpu_device> m_maincpu;
 	required_device<generic_slot_device> m_cart;
 	required_device<geniusiq_sound_device> m_sound;
+	required_device<geniusiq_tone_device> m_tone;
 	required_region_ptr<uint16_t> m_rom;
 	required_shared_ptr<uint16_t> m_vram;
 	required_shared_ptr<uint16_t> m_mouse_gfx;
@@ -596,12 +763,15 @@ void geniusiq_state::geniusiq_mem(address_map &map)
 	map(0x310000, 0x31FFFF).ram();
 	map(0x400000, 0x41ffff).mirror(0x0e0000).rw("flash", FUNC(intelfsh8_device::read), FUNC(intelfsh8_device::write)).umask16(0x00ff);
 	map(0x600300, 0x600301).r(FUNC(geniusiq_state::input_r));
-	//map(0x600500, 0x60050f)                      // read during IRQ 5
+	map(0x600501, 0x600501).rw(m_tone, FUNC(geniusiq_tone_device::mask_r), FUNC(geniusiq_tone_device::mask_w));
+	map(0x600505, 0x600505).rw(m_tone, FUNC(geniusiq_tone_device::status_r), FUNC(geniusiq_tone_device::enable_w));
+	map(0x600507, 0x600507).r(m_tone, FUNC(geniusiq_tone_device::ack_r));
 	map(0x600600, 0x600605).w(m_sound, FUNC(geniusiq_sound_device::param_w));
 	map(0x600606, 0x600609).w(FUNC(geniusiq_state::gfx_base_w));
 	map(0x60060a, 0x60060b).w(FUNC(geniusiq_state::gfx_idx_w));
 	map(0x600802, 0x600803).r(FUNC(geniusiq_state::cart_state_r));  // cartridge state
 	map(0x600108, 0x600109).r(FUNC(geniusiq_state::unk0_r));        // read before run a BASIC program
+	map(0x600900, 0x600917).w(m_tone, FUNC(geniusiq_tone_device::tone_w)).umask16(0x00ff);
 	map(0x600919, 0x600919).rw(m_sound, FUNC(geniusiq_sound_device::status_r), FUNC(geniusiq_sound_device::control_w));
 	map(0x601008, 0x601009).r(FUNC(geniusiq_state::unk_r));         // unknown, read at start and expect that bit 2 changes several times before continue
 	map(0x601010, 0x601011).r(FUNC(geniusiq_state::unk0_r));        // loop at start if bit 1 is set
@@ -888,6 +1058,10 @@ void geniusiq_state::iq128(machine_config &config)
 	GENIUSIQ_SOUND(config, m_sound, 0);
 	m_sound->dma_read_callback().set(FUNC(geniusiq_state::sound_dma_r));
 	m_sound->add_route(ALL_OUTPUTS, "mono", 1.0);
+
+	GENIUSIQ_TONE(config, m_tone, XTAL(32'000'000));
+	m_tone->irq_handler().set_inputline(m_maincpu, M68K_IRQ_5);
+	m_tone->add_route(ALL_OUTPUTS, "mono", 1.0);
 
 	// Internal flash
 	AMD_29F010(config, "flash");
