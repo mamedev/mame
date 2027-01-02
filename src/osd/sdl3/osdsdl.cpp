@@ -304,6 +304,9 @@ void sdl_osd_interface::init(running_machine &machine)
 		// survivable - it will still attempt to allocate mappings when it first sees devices
 	}
 
+#if defined(SDLMAME_ANDROID)
+	SDL_SetHint(SDL_HINT_VIDEO_EXTERNAL_CONTEXT, "1");
+#endif
 #if defined(SDLMAME_MACOSX)
 	SDL_SetHintWithPriority(SDL_HINT_MAC_BACKGROUND_APP, "0", SDL_HINT_DEFAULT);
 	SDL_SetHintWithPriority(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1", SDL_HINT_DEFAULT);
@@ -495,6 +498,10 @@ void sdl_osd_interface::process_events()
 		// handle UI events
 		switch (event.type)
 		{
+			case SDL_EVENT_QUIT:
+				machine().schedule_exit();
+				break;
+
 			case SDL_EVENT_WINDOW_SHOWN:
 			case SDL_EVENT_WINDOW_HIDDEN:
 			case SDL_EVENT_WINDOW_EXPOSED:
