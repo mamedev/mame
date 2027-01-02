@@ -71,8 +71,8 @@ public:
 	std::unique_ptr<bitmap_rgb32> fake_accumulationbuffer_bitmap;
 
 	/*
-	 * Per-polygon base and offset colors.  These are scaled by per-vertex
-	 * weights.
+	 * Per-polygon base and offset colors.  Their RGB channels (not alpha)
+	 * are scaled by per-vertex weights.
 	 *
 	 * These are only used if the colortype in the polygon header is 2
 	 * or 3.  If it is 0 or 1, then each vertex's base and offset colors are
@@ -99,6 +99,7 @@ public:
 		uint32_t address = 0, vqbase = 0;
 
 		uint32_t tsinstruction = 0;
+		uint32_t texalpha_set = 0; // 0xff000000 if the polygon ignores texture alpha, else 0
 
 		int textured = 0, sizex = 0, sizey = 0, stride = 0, sizes = 0, pf = 0, palette = 0, mode = 0, mipmapped = 0, blend_mode = 0, filter_mode = 0;
 		int coltype = 0;
