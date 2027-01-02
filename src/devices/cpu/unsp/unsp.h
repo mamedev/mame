@@ -236,8 +236,9 @@ protected:
 	void execute_fxxx_100_group(uint16_t op);
 	virtual void execute_extended_group(uint16_t op);
 	virtual void execute_exxx_group(uint16_t op);
-	void execute_muls(const uint16_t rd, const uint16_t rs, const uint16_t size, bool sd, bool ss);
-	void execute_muls_ss(const uint16_t rd, const uint16_t rs, const uint16_t size);
+	virtual void execute_muls_ss(const uint16_t rd, const uint16_t rs, const uint16_t size);
+	virtual void execute_muls_us(uint16_t op);
+	virtual uint32_t apply_mul_fraction(uint32_t lres) const { return lres; }
 	void unimplemented_opcode(uint16_t op);
 	void unimplemented_opcode(uint16_t op, uint16_t ximm);
 	void unimplemented_opcode(uint16_t op, uint16_t ximm, uint16_t ximm_2);
@@ -391,6 +392,12 @@ protected:
 	void execute_divq(uint16_t op);
 	bool op_is_divq(const uint16_t op) override;
 
+	virtual void execute_muls_ss(const uint16_t rd, const uint16_t rs, const uint16_t size) override;
+	virtual void execute_muls_us(uint16_t op) override;
+	virtual uint32_t apply_mul_fraction(uint32_t lres) const override { return m_core->m_fra ? (lres << 1) : lres; }
+	void execute_muls(const uint16_t rd, const uint16_t rs, const uint16_t size, bool sd, bool ss);
+	virtual uint32_t muls_cycles(uint16_t size, bool fir_move) const;
+
 	virtual void check_irqs() override;
 	virtual void reti() override;
 	virtual void execute_break(uint16_t op) override;
@@ -399,7 +406,6 @@ protected:
 	virtual uint32_t interrupt_entry_cycles(bool saves_fr) const override;
 	virtual uint32_t break_cycles() const override;
 	virtual uint32_t reti_cycles() const override;
-
 	void enter_interrupt(uint16_t vec, int irq);
 	uint32_t sb_mode() const { return m_core->m_in_fiq ? 2U : (m_core->m_irq_depth > 0 ? 1U : 0U); }
 	void sb_save() { m_core->m_sb_bank[sb_mode()] = m_core->m_sb; }
@@ -419,6 +425,7 @@ protected:
 
 	virtual std::unique_ptr<util::disasm_interface> create_disassembler() override;
 	virtual void execute_extended_group(uint16_t op) override;
+	virtual uint32_t muls_cycles(uint16_t size, bool fir_move) const override;
 	virtual uint32_t interrupt_entry_cycles(bool saves_fr) const override;
 	virtual uint32_t break_cycles() const override;
 	virtual uint32_t reti_cycles() const override;
