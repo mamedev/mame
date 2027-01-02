@@ -869,6 +869,10 @@ void cps3_state::init_crypt(u32 key1, u32 key2, int altEncryption)
 	m_key2 = key2;
 	m_altEncryption = altEncryption;
 
+	// Only the alternate SIMM mapping has different data and opcode views.
+	if (m_altEncryption == 1)
+		m_maincpu->set_opcode_range(0x06000000, 0x06ffffff);
+
 	// cache pointers to regions
 	if (m_user4_region)
 	{
@@ -1336,11 +1340,10 @@ void cps3_state::ssram_w(offs_t offset, u8 data)
 	m_ss_ram[offset] = data;
 }
 
-void cps3_state::sh2cache_ram_w(offs_t offset, u32 data, u32 mem_mask)
+u32 cps3_state::sh2cache_opcode_r(offs_t offset)
 {
-	COMBINE_DATA( &m_sh2cache_ram[offset] );
-	// store a decrypted copy
-	m_sh2cache_ram_decrypted[offset] = m_sh2cache_ram[offset]^cps3_mask(offset*4+0xc0000000, m_key1, m_key2);
+	// Cache fills can change the data array without a write through the program map.
+	return m_sh2cache_ram[offset] ^ cps3_mask(0xc0000000 + offset * 4, m_key1, m_key2);
 }
 
 void cps3_state::cram_bank_w(offs_t offset, u32 data, u32 mem_mask)
@@ -2166,14 +2169,13 @@ void cps3_state::cps3_map(address_map &map)
 	map(0x06800000, 0x06ffffff).rw(FUNC(cps3_state::flash2_r), FUNC(cps3_state::flash2_w)); /* Flash ROMs simm 2 */
 
 	map(0x07ff0048, 0x07ff004b).nopw(); // bit 0 toggles during programming
-	map(0xc0000000, 0xc00003ff).ram().w(FUNC(cps3_state::sh2cache_ram_w)).share("sh2cache_ram"); /* Executes code from here */
 }
 
 void cps3_state::decrypted_opcodes_map(address_map &map)
 {
 	map(0x00000000, 0x0007ffff).rom().region("bios", 0); // BIOS ROM
 	map(0x06000000, 0x06ffffff).rom().share("decrypted_gamerom");
-	map(0xc0000000, 0xc00003ff).rom().share("sh2cache_ram_decrypted");
+	map(0xc0000000, 0xc00003ff).r(FUNC(cps3_state::sh2cache_opcode_r));
 }
 
 static INPUT_PORTS_START( cps3 )

@@ -65,7 +65,6 @@ protected:
 	int32_t m_internal_irq_vector;
 	int8_t m_nmi_line_state;
 
-private:
 	virtual uint8_t read_byte(offs_t A) override;
 	virtual uint16_t read_word(offs_t A) override;
 	virtual uint32_t read_long(offs_t A) override;
@@ -73,6 +72,9 @@ private:
 	virtual void write_byte(offs_t A, uint8_t V) override;
 	virtual void write_word(offs_t A, uint16_t V) override;
 	virtual void write_long(offs_t A, uint32_t V) override;
+
+private:
+	template <int Size, bool Write> static void cache_access(void *ptr);
 
 	virtual void LDCMSR(const uint16_t opcode) override;
 	virtual void LDCSR(const uint16_t opcode) override;

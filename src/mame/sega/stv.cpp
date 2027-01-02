@@ -1087,8 +1087,6 @@ void stv_state::stv_mem(address_map &map)
 	map(0x05fe0000, 0x05fe00cf).m(m_scu, FUNC(saturn_scu_device::regs_map));
 
 	map(0x06000000, 0x060fffff).ram().mirror(0x21f00000).share("workram_h");
-	map(0x60000000, 0x600003ff).nopw();
-	map(0xc0000000, 0xc00007ff).ram(); // cache RAM
 }
 
 void stv_state::critcrsh_mem(address_map &map)

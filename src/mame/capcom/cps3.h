@@ -42,9 +42,8 @@ public:
 		, m_ppu_gscroll(*this, "ppu_gscroll_regs")
 		, m_tilemap_regs(*this, "ppu_tmap_regs")
 		, m_ppu_crtc_zoom(*this, "ppu_crtc_zoom")
-		, m_sh2cache_ram(*this, "sh2cache_ram")
+		, m_sh2cache_ram(*this, "maincpu:cache_data")
 		, m_decrypted_gamerom(*this, "decrypted_gamerom")
-		, m_sh2cache_ram_decrypted(*this, "sh2cache_ram_decrypted")
 		, m_user4_region(*this, "user4")
 		, m_user5_region(*this, "user5")
 	{
@@ -98,7 +97,6 @@ protected:
 	required_shared_ptr<u32> m_ppu_crtc_zoom;
 	required_shared_ptr<u32> m_sh2cache_ram;
 	required_shared_ptr<u32> m_decrypted_gamerom;
-	required_shared_ptr<u32> m_sh2cache_ram_decrypted;
 
 	optional_memory_region      m_user4_region;
 	optional_memory_region      m_user5_region;
@@ -144,7 +142,7 @@ private:
 	u8 ssram_r(offs_t offset);
 	void ssram_w(offs_t offset, u8 data);
 	void ssregs_w(offs_t offset, u8 data);
-	void sh2cache_ram_w(offs_t offset, u32 data, u32 mem_mask = ~0);
+	u32 sh2cache_opcode_r(offs_t offset);
 	void cram_bank_w(offs_t offset, u32 data, u32 mem_mask = ~0);
 	u32 cram_data_r(offs_t offset);
 	void cram_data_w(offs_t offset, u32 data, u32 mem_mask = ~0);
