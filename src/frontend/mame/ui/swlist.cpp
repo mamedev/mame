@@ -207,14 +207,23 @@ void menu_software_list::append_software_entry(const software_info &swinfo)
 
 
 //-------------------------------------------------
+//  custom_render - perform our special rendering
+//-------------------------------------------------
+
+void menu_software_list::custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2)
+{
+	// the search typed in the list lies over its bottom corner at the right
+	if (!m_search.empty())
+		draw_search_box(m_search);
+}
+
+
+//-------------------------------------------------
 //  update_search - update meunu for new search text
 //-------------------------------------------------
 
 void menu_software_list::update_search(void *selectedref)
 {
-	// display the popup
-	ui().popup_time(ERROR_MESSAGE_TIME, "%s", m_search);
-
 	// identify the selected entry
 	entry_info const *const cur_selected = (uintptr_t(selectedref) != 1)
 			? reinterpret_cast<entry_info const *>(get_selection_ref())
@@ -373,7 +382,6 @@ bool menu_software_list::handle(event const *ev)
 		if (!m_search.empty())
 		{
 			m_search.clear();
-			ui().popup_time(ERROR_MESSAGE_TIME, "%s", m_search);
 			return true;
 		}
 		else

@@ -387,6 +387,7 @@ menu_select_software::menu_select_software(mame_ui_manager &mui, render_target &
 	, m_icon_paths()
 	, m_system(system)
 	, m_displaylist()
+	, m_has_info(MAX_VISIBLE_SEARCH)
 {
 	reselect_last::reselect(false);
 
@@ -494,8 +495,8 @@ void menu_select_software::recompute_metrics(uint32_t width, uint32_t height, fl
 {
 	menu_select_launch::recompute_metrics(width, height, aspect);
 
-	// configure the custom rendering
-	set_custom_space(4.0F * line_height() + 5.0F * tb_border(), 4.0F * line_height() + 3.0F * tb_border());
+	// the custom rendering is a line of the header and four of the info, each a row
+	set_list_custom_rows();
 }
 
 //-------------------------------------------------
@@ -720,19 +721,42 @@ void menu_select_software::show_config_menu(int index)
 }
 
 
-void menu_select_software::make_topbox_text(std::string &line0, std::string &line1, std::string &line2) const
+void menu_select_software::make_topbox_text(std::string &title, std::string &filter) const
 {
 	// determine the text for the header
 	int vis_item = !m_search.empty() ? m_available_items : (m_available_items - 1);
-	line0 = string_format(_("%1$s %2$s ( %3$d / %4$d software packages )"), emulator_info::get_appname(), bare_build_version, vis_item, m_data->swinfo().size() - 1);
-	line1 = string_format(_("%1$s - select software"), m_system.description);
+	title = string_format(_("%1$s %2$s ( %3$d / %4$d software packages )"), emulator_info::get_appname(), bare_build_version, vis_item, m_data->swinfo().size() - 1);
 
 	software_filter const *const it(m_data->current_filter());
-	char const *const filter(it ? it->filter_text() : nullptr);
-	if (filter)
-		line2 = string_format(_("%1$s: %2$s - Search: %3$s_"), it->display_name(), filter, m_search);
+	char const *const text(it ? it->filter_text() : nullptr);
+	if (text)
+		filter = string_format(_("%1$s: %2$s"), it->display_name(), text);
 	else
-		line2 = string_format(_("Search: %1$s_"), m_search);
+		filter.clear();
+}
+
+
+//-------------------------------------------------
+//  the signs at the right of a row of the list
+//-------------------------------------------------
+
+bool menu_select_software::item_is_favorite(void *itemref) const
+{
+	ui_software_info const *const swinfo(reinterpret_cast<ui_software_info const *>(itemref));
+	return (2U < uintptr_t(swinfo)) && mame_machine_manager::instance()->favorite().is_favorite_system_software(*swinfo);
+}
+
+
+bool menu_select_software::item_has_info(void *itemref)
+{
+	auto const found(m_has_info.find(itemref));
+	if (m_has_info.end() != found)
+		return found->second;
+
+	ui_software_info const *const swinfo(reinterpret_cast<ui_software_info const *>(itemref));
+	bool const has((2U < uintptr_t(swinfo)) && !swinfo->startempty && (software_has_info(*swinfo) || has_info(info_set_name(*swinfo))));
+	m_has_info.emplace(itemref, has);
+	return has;
 }
 
 

@@ -88,12 +88,13 @@ menu_textbox::menu_textbox(mame_ui_manager &mui, render_target &target)
 	, m_desired_lines(-1)
 	, m_window_lines(0)
 	, m_top_line(0)
+	, m_scrollbar(mui)
 	, m_pointer_action(pointer_action::NONE)
-	, m_scroll_repeat(std::chrono::steady_clock::time_point::min())
 	, m_base_pointer(0.0F, 0.0F)
 	, m_last_pointer(0.0F, 0.0F)
 	, m_scroll_base(0)
 {
+	add_scrollbar(m_scrollbar);
 }
 
 
@@ -120,7 +121,7 @@ void menu_textbox::recompute_metrics(uint32_t width, uint32_t height, float aspe
 }
 
 
-std::tuple<int, bool, bool> menu_textbox::custom_pointer_updated(bool changed, ui_event const &uievt)
+pointer_result menu_textbox::custom_pointer_updated(bool changed, ui_event const &uievt)
 {
 	// no pointer input if we don't have up-to-date content on-screen
 	if (!m_layout || (ui_event::type::POINTER_ABORT == uievt.event_type))
@@ -137,25 +138,7 @@ std::tuple<int, bool, bool> menu_textbox::custom_pointer_updated(bool changed, u
 			auto const [x, y] = pointer_location();
 			if ((x >= m_line_bounds.first) && (x < m_line_bounds.second))
 			{
-				if (m_top_line && pointer_in_line(y, 0))
-				{
-					// scroll up arrow
-					--m_top_line;
-					m_pointer_action = pointer_action::SCROLL_UP;
-					m_scroll_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-					m_last_pointer = std::make_pair(x, y);
-					return std::make_tuple(IPT_INVALID, true, true);
-				}
-				else if (((m_top_line + m_window_lines) < m_layout->lines()) && pointer_in_line(y, m_window_lines - 1))
-				{
-					// scroll down arrow
-					++m_top_line;
-					m_pointer_action = pointer_action::SCROLL_DOWN;
-					m_scroll_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-					m_last_pointer = std::make_pair(x, y);
-					return std::make_tuple(IPT_INVALID, true, true);
-				}
-				else if ((2 == uievt.pointer_clicks) && pointer_in_line(y, m_window_lines + 1))
+				if (!scrollbar_clicked_first() && (2 == uievt.pointer_clicks) && pointer_in_rect(m_line_bounds.first, m_exit_bounds.first, m_line_bounds.second, m_exit_bounds.second))
 				{
 					// return to previous menu item
 					// FIXME: this should really use the start point of the multi-click action
@@ -180,30 +163,6 @@ std::tuple<int, bool, bool> menu_textbox::custom_pointer_updated(bool changed, u
 	{
 	case pointer_action::NONE:
 		break;
-
-	case pointer_action::SCROLL_UP:
-	case pointer_action::SCROLL_DOWN:
-		{
-			// check for re-entry
-			bool redraw(false);
-			float const linetop(m_visible_top + ((pointer_action::SCROLL_DOWN == m_pointer_action) ? (float(m_window_lines - 1) * line_height()) : 0.0F));
-			float const linebottom(linetop + line_height());
-			auto const [x, y] = pointer_location();
-			bool const reentered(reentered_rect(m_last_pointer.first, m_last_pointer.second, x, y, m_line_bounds.first, linetop, m_line_bounds.second, linebottom));
-			if (reentered)
-			{
-				auto const now(std::chrono::steady_clock::now());
-				if (scroll_if_expired(now))
-				{
-					redraw = true;
-					m_scroll_repeat = now + std::chrono::milliseconds(100);
-				}
-			}
-			m_last_pointer = std::make_pair(x, y);
-			if ((uievt.pointer_released & 0x01) || (uievt.pointer_pressed & ~u32(0x01)))
-				m_pointer_action = pointer_action::NONE;
-			return std::make_tuple(IPT_INVALID, pointer_action::NONE != m_pointer_action, redraw);
-		}
 
 	case pointer_action::SCROLL_DRAG:
 		{
@@ -238,24 +197,15 @@ bool menu_textbox::custom_mouse_scroll(int lines)
 }
 
 
+void menu_textbox::scroll_list(mame_ui_manager::scrollbar const &bar, int top)
+{
+	// the text shows from the given line on, as far as it goes
+	m_top_line = top;
+}
+
+
 bool menu_textbox::handle(event const *ev)
 {
-	// deal with repeating scroll arrows
-	bool scrolled(false);
-	if ((pointer_action::SCROLL_UP == m_pointer_action) || (pointer_action::SCROLL_DOWN == m_pointer_action))
-	{
-		float const linetop(m_visible_top + ((pointer_action::SCROLL_DOWN == m_pointer_action) ? (float(m_window_lines - 1) * line_height()) : 0.0F));
-		float const linebottom(linetop + line_height());
-		if (pointer_in_rect(m_line_bounds.first, linetop, m_line_bounds.second, linebottom))
-		{
-			while (scroll_if_expired(std::chrono::steady_clock::now()))
-			{
-				scrolled = true;
-				m_scroll_repeat += std::chrono::milliseconds(100);
-			}
-		}
-	}
-
 	if (ev)
 	{
 		switch (ev->iptkey)
@@ -272,12 +222,13 @@ bool menu_textbox::handle(event const *ev)
 			++m_top_line;
 			return true;
 
+		// a page leaves the last line of the previous one as the first of the next
 		case IPT_UI_PAGE_UP:
-			m_top_line -= m_window_lines - 3;
+			m_top_line -= std::max(m_window_lines - 1, 1);
 			return true;
 
 		case IPT_UI_PAGE_DOWN:
-			m_top_line += m_window_lines - 3;
+			m_top_line += std::max(m_window_lines - 1, 1);
 			return true;
 
 		case IPT_UI_HOME:
@@ -290,25 +241,48 @@ bool menu_textbox::handle(event const *ev)
 		}
 	}
 
-	return scrolled;
+	// a pointer held on the track of the scrollbar keeps paging towards where it is
+	return repeat_scrollbar_click();
 }
 
 
 void menu_textbox::draw(uint32_t flags)
 {
-	float const visible_width = 1.0F - (2.0F * lr_border());
+	// the box keeps the menu's padding from the edges of the target, as the panels of the selection menus
+	float const visible_width = 1.0F - (4.0F * lr_border());
 	float const visible_left = (1.0F - visible_width) * 0.5F;
-	float const extra_height = 2.0F * line_height();
-	float const visible_extra_menu_height = get_customtop() + get_custombottom() + extra_height;
+	float const panel_tb_border = 2.0F * tb_border();
+	// the separator and the item for closing get regular menu rows
+	float const extra_height = 2.0F * row_height();
+
+	// the text keeps clear of the column the scrollbar takes when it scrolls, and is laid out to the same width whether
+	// it does or not, so that the box keeps its shape
+	float const scroll_column(ui().scrollbar_column() * x_aspect());
 
 	// determine effective positions
-	float const maximum_width = visible_width - (2.0F * gutter_width());
+	float const maximum_width = visible_width - (2.0F * gutter_width()) - scroll_column;
+
+	// the heading of the menu, if it has one, lies over the top of the box in a box of its own, as wide as the box
+	std::optional<text_layout> heading_layout;
+	if (heading())
+	{
+		heading_layout.emplace(create_layout((std::max)(maximum_width - (2.0F * gutter_width()), 0.0F), text_layout::text_justify::CENTER));
+		heading_layout->add_text(*heading(), ui().colors().colored_text_color());
+	}
+	float const heading_height(heading_layout ? (heading_layout->actual_height() + (2.0F * tb_border())) : 0.0F);
+	float const visible_extra_menu_height = get_customtop() + get_custombottom() + heading_height + extra_height;
 
 	draw_background();
 
 	// account for extra space at the top and bottom and the separator/item for closing
-	float visible_main_menu_height = 1.0F - (2.0F * tb_border()) - visible_extra_menu_height;
+	// (leaving a margin for TVs that overscan)
+	float visible_main_menu_height = 1.0F - (2.0F * (0.04F + panel_tb_border)) - visible_extra_menu_height;
 	m_window_lines = int(std::trunc(visible_main_menu_height / line_height()));
+
+	// where the text is missing, the sign of what is missing takes the place of the text
+	ui::icon missing_icon(ui::icon::INFO);
+	std::string missing_what, missing_why;
+	bool const missing(missing_text(missing_icon, missing_what, missing_why));
 
 	// lay out the text if necessary
 	if (!m_layout || (m_layout_width != maximum_width))
@@ -317,28 +291,62 @@ void menu_textbox::draw(uint32_t flags)
 		populate_text(m_layout, m_desired_width, m_desired_lines);
 		m_layout_width = maximum_width;
 	}
-	m_window_lines = (std::min)(m_desired_lines, m_window_lines);
+	if (missing)
+	{
+		// the picture of the sign is a third of the shorter side of its place
+		float const lines_of_sign(float(missing_why.empty() ? 1 : 2));
+		float const sign_and_room((1.5F * lines_of_sign * (gutter_width() + line_height())) + (3.0F * line_height()));
+		m_window_lines = (std::min)(m_window_lines, int(std::ceil(sign_and_room / line_height())));
+	}
+	else
+	{
+		m_window_lines = (std::min)(m_desired_lines, m_window_lines);
+	}
 	visible_main_menu_height = float(m_window_lines) * line_height();
+	bool const scrolls(m_desired_lines > m_window_lines);
+	float const column(scrolls ? scroll_column : 0.0F);
 
 	// compute top/left of inner menu area by centering, if the menu is at the bottom of the extra, adjust
-	m_visible_top = ((1.0F - (visible_main_menu_height + visible_extra_menu_height)) * 0.5F) + get_customtop();
+	m_visible_top = ((1.0F - (visible_main_menu_height + visible_extra_menu_height)) * 0.5F) + get_customtop() + heading_height;
 
-	// get width required to draw the sole menu item
+	// get width required to draw the sole menu item, measured as it is drawn
 	menu_item const &pitem = item(0);
 	std::string_view const itemtext = pitem.text();
-	float const itemwidth = gutter_width() + get_string_width(itemtext) + gutter_width();
-	float const draw_width = std::min(maximum_width, std::max(itemwidth, m_desired_width));
+	text_layout item_layout(create_layout(1.0F, text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE));
+	item_layout.add_text(itemtext);
+	float const itemwidth = item_layout.actual_width();
+
+	// the box takes its text between a gutter at either side and, where the text scrolls, the scrollbar next to the
+	// right one
+	float const sign_width(missing ? float((std::max)(get_string_width(missing_what), get_string_width(missing_why))) + line_height() : 0.0F);
+	float const text_width = std::min(maximum_width, std::max({ itemwidth, sign_width, std::max(heading_width(), heading_layout ? heading_layout->actual_width() : 0.0F) + (2.0F * gutter_width()), m_layout ? m_layout->actual_width() : 0.0F }));
+	float const draw_width = text_width + column + (2.0F * gutter_width());
 
 	// compute text box size
-	float const x1 = visible_left + ((maximum_width - draw_width) * 0.5F);
-	float const y1 = m_visible_top - tb_border();
-	float const x2 = visible_left + visible_width - ((maximum_width - draw_width) * 0.5F);
-	float const y2 = m_visible_top + visible_main_menu_height + tb_border() + extra_height;
+	float const x1 = visible_left + ((visible_width - draw_width) * 0.5F);
+	float const y1 = m_visible_top - panel_tb_border;
+	float const x2 = x1 + draw_width;
+	float const y2 = m_visible_top + visible_main_menu_height + panel_tb_border + extra_height;
 	float const effective_left = x1 + gutter_width();
-	m_line_bounds = std::make_pair(x1 + (0.5F * UI_LINE_WIDTH), x2 - (0.5F * UI_LINE_WIDTH));
-	float const separator = m_visible_top + float(m_window_lines) * line_height();
+	float const items_right(x2 - column);
+	m_line_bounds = std::make_pair(x1 + (0.5F * lr_border()), items_right - (0.5F * lr_border()));
 
-	ui().draw_outlined_box(container(), x1, y1, x2, y2, ui().colors().background_color());
+	// the box, the heading lying on it and what the menu draws above it where that is a box lying on it make one pile,
+	// which casts one shadow
+	bool const piled(customtop_on_box());
+	float const on_box((piled ? get_customtop() : 0.0F) + heading_height);
+	ui().painter().shadow(container(), x1, y1 - on_box, x2, y2, ui().box_radius());
+	if (heading_layout)
+	{
+		ui().draw_title_box(container(), x1, y1 - on_box, x2, y1 - (piled ? get_customtop() : 0.0F) + tb_border(), ui().colors().accent_color(), false, box_corners::TOP);
+		heading_layout->emit(container(), (x1 + x2 - heading_layout->width()) * 0.5F, y1 - on_box + tb_border());
+	}
+	// where tabs run along the top of the box, its top side is theirs to draw
+	box_corners const corners((piled || heading_layout) ? box_corners::BOTTOM : box_corners::ALL);
+	uint8_t const closed(uint8_t(box_sides::ALL) & ~uint8_t(box_sides::TOP));
+	box_sides const sides(customtop_is_tabs() ? box_sides(closed) : box_sides::ALL);
+	ui().draw_outlined_box(
+			container(), x1, y1, x2, y2, ui().colors().background_color(), false, corners, sides);
 
 	int const desired_lines = m_layout->lines();
 	int const drawn_lines = (std::min)(desired_lines, m_window_lines);
@@ -346,80 +354,44 @@ void menu_textbox::draw(uint32_t flags)
 	if ((m_top_line + drawn_lines) >= desired_lines)
 		m_top_line = desired_lines - drawn_lines;
 
-	if (m_top_line)
-	{
-		// if we're not showing the top line, display the up arrow
-		rgb_t fgcolor(ui().colors().text_color());
-		bool const hovered(pointer_in_rect(m_line_bounds.first, m_visible_top, m_line_bounds.second, m_visible_top + line_height()));
-		if (hovered && (pointer_action::SCROLL_UP == m_pointer_action))
-		{
-			fgcolor = ui().colors().selected_color();
-			highlight(
-					m_line_bounds.first, m_visible_top,
-					m_line_bounds.second, m_visible_top + line_height(),
-					ui().colors().selected_bg_color());
-		}
-		else if ((hovered && pointer_idle()) || (pointer_action::SCROLL_UP == m_pointer_action))
-		{
-			fgcolor = ui().colors().mouseover_color();
-			highlight(
-					m_line_bounds.first, m_visible_top,
-					m_line_bounds.second, m_visible_top + line_height(),
-					ui().colors().mouseover_bg_color());
-		}
-		draw_arrow(
-				0.5F * (x1 + x2 - ud_arrow_width()), m_visible_top + (0.25F * line_height()),
-				0.5F * (x1 + x2 + ud_arrow_width()), m_visible_top + (0.75F * line_height()),
-				fgcolor, ROT0);
-	}
-	if ((m_top_line + m_window_lines) < desired_lines)
-	{
-		// if we're not showing the bottom line, display the down arrow
-		float const line_y(m_visible_top + float(m_window_lines - 1) * line_height());
-		rgb_t fgcolor(ui().colors().text_color());
-		bool const hovered(pointer_in_rect(m_line_bounds.first, line_y, m_line_bounds.second, line_y + line_height()));
-		if (hovered && (pointer_action::SCROLL_DOWN == m_pointer_action))
-		{
-			fgcolor = ui().colors().selected_color();
-			highlight(
-					m_line_bounds.first, line_y,
-					m_line_bounds.second, line_y + line_height(),
-					ui().colors().selected_bg_color());
-		}
-		else if ((hovered && pointer_idle()) || (pointer_action::SCROLL_DOWN == m_pointer_action))
-		{
-			fgcolor = ui().colors().mouseover_color();
-			highlight(
-					m_line_bounds.first, line_y,
-					m_line_bounds.second, line_y + line_height(),
-					ui().colors().mouseover_bg_color());
-		}
-		draw_arrow(
-				0.5F * (x1 + x2 - ud_arrow_width()), line_y + (0.25F * line_height()),
-				0.5F * (x1 + x2 + ud_arrow_width()), line_y + (0.75F * line_height()),
-				fgcolor, ROT0 ^ ORIENTATION_FLIP_Y);
-	}
+	// the scrollbar takes the column at the right of the text, and keeps to the right of it, next to the edge of the
+	// box
+	m_scrollbar.layout(
+			items_right, m_visible_top, items_right + column - lr_border(), m_visible_top + (float(m_window_lines) * line_height()),
+			desired_lines, m_window_lines, m_top_line);
+	m_scrollbar.draw(container(), scrollbar_active(m_scrollbar));
 
-	// draw visible lines, minus 1 for top arrow and 1 for bottom arrow
-	auto const text_lines = drawn_lines - (m_top_line ? 1 : 0) - ((m_top_line + drawn_lines) != desired_lines);
-	m_layout->emit(
-			container(),
-			m_top_line ? (m_top_line + 1) : 0, text_lines,
-			effective_left, m_visible_top + (m_top_line ? line_height() : 0.0F));
+	// where the text is missing, the sign of it stands in the middle of the place of the text
+	if (missing)
+		draw_missing_content(x1, m_visible_top, x2, m_visible_top + (float(m_window_lines) * line_height()), missing_icon, missing_what, missing_why);
 
-	// add visual separator before the "return to prevous menu" item
+	// draw visible lines
+	m_layout->emit(container(), m_top_line, drawn_lines, effective_left, m_visible_top);
+
+	// add visual separator before the "return to previous menu" item, kept faint
+	// so it doesn't compete with the selection ring
+	float const text_bottom = m_visible_top + float(m_window_lines) * line_height();
+	rgb_t separator(ui().colors().text_color());
+	separator.set_a(0x40);
 	container().add_line(
-			x1, separator + (0.5F * line_height()),
-			x2, separator + (0.5F * line_height()),
-			UI_LINE_WIDTH, ui().colors().text_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+			x1, text_bottom + (0.5F * row_height()),
+			x2, text_bottom + (0.5F * row_height()),
+			line_width(), separator, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 
-	float const line_y0 = m_visible_top + float(m_window_lines + 1) * line_height();
-	float const line_y1 = line_y0 + line_height();
+	float const line_y0 = text_bottom + row_height();
+	float const line_y1 = line_y0 + row_height();
+	m_exit_bounds = std::make_pair(line_y0, line_y1);
 
-	highlight(m_line_bounds.first, line_y0, m_line_bounds.second, line_y1, ui().colors().selected_bg_color());
+	float const pill_left(m_line_bounds.first + (0.5F * lr_border()));
+	float const pill_right(m_line_bounds.second - (0.5F * lr_border()));
+	rgb_t pillcolor(ui().colors().selected_bg_color());
+	highlight(pill_left, line_y0, pill_right, line_y1, pillcolor.set_a(0xff));
+	focus_ring(pill_left, line_y0, pill_right, line_y1);
+
+	// the text of the item at least as wide as the box was sized to for it: narrower by a rounding, it would be cut
 	ui().draw_text_full(
 			target(), itemtext,
-			effective_left, line_y0, draw_width,
+			effective_left, line_y0 + text_offset(), std::max(text_width, items_right - x1 - (2.0F * gutter_width())),
 			text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
 			mame_ui_manager::NORMAL,
 			ui().colors().selected_color(), ui().colors().selected_bg_color(),
@@ -429,37 +401,6 @@ void menu_textbox::draw(uint32_t flags)
 	// if there is something special to add, do it by calling the virtual method
 	custom_render(flags, get_selection_ref(), get_customtop(), get_custombottom(), x1, y1, x2, y2);
 }
-
-
-bool menu_textbox::scroll_if_expired(std::chrono::steady_clock::time_point now)
-{
-	if (now < m_scroll_repeat)
-		return false;
-
-	if (pointer_action::SCROLL_DOWN == m_pointer_action)
-	{
-		if ((m_top_line + m_window_lines) < m_layout->lines())
-			++m_top_line;
-		if ((m_top_line + m_window_lines) == m_layout->lines())
-			m_pointer_action = pointer_action::NONE;
-	}
-	else
-	{
-		if (0 < m_top_line)
-			--m_top_line;
-		if (!m_top_line)
-			m_pointer_action = pointer_action::NONE;
-	}
-	return true;
-}
-
-
-inline bool menu_textbox::pointer_in_line(float y, int line) const
-{
-	float const top(m_visible_top + (float(line) * line_height()));
-	return (top <= y) && ((top + line_height()) > y);
-}
-
 
 
 //-------------------------------------------------
@@ -488,7 +429,7 @@ void menu_fixed_textbox::recompute_metrics(uint32_t width, uint32_t height, floa
 {
 	menu_textbox::recompute_metrics(width, height, aspect);
 
-	set_custom_space(line_height() + 3.0F * tb_border(), 0.0F);
+	set_custom_space(1.0F, 2.0F, 0.0F, 0.0F, true);
 }
 
 
@@ -497,9 +438,9 @@ void menu_fixed_textbox::custom_render(uint32_t flags, void *selectedref, float 
 	std::string_view const toptext[] = { m_heading };
 	draw_text_box(
 			std::begin(toptext), std::end(toptext),
-			origx1, origx2, origy1 - top, origy1 - tb_border(),
+			origx1, origx2, origy1 - top, origy1 + tb_border(),
 			text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER, false,
-			ui().colors().text_color(), UI_GREEN_COLOR);
+			ui().colors().colored_text_color(), ui().colors().accent_color(), box_corners::TOP);
 }
 
 

@@ -1130,12 +1130,16 @@ void lua_engine::initialize_render(sol::table &emu)
 				y1 = std::clamp(y1, 0.0f, 1.0f);
 				x2 = std::clamp(x2, 0.0f, 1.0f);
 				y2 = std::clamp(y2, 0.0f, 1.0f);
+				// a box of the interface where the plugin gives no colours, and in the colours it gives otherwise,
+				// with those of the interface where it gives but one of them
 				mame_ui_manager &ui(mame_machine_manager::instance()->ui());
-				if (!fgcolor)
-					fgcolor = ui.colors().text_color();
-				if (!bgcolor)
-					bgcolor = ui.colors().background_color();
-				ui.draw_outlined_box(ctnr, x1, y1, x2, y2, *fgcolor, *bgcolor);
+				if (fgcolor || bgcolor)
+					ui.draw_box(
+							ctnr, x1, y1, x2, y2,
+							bgcolor ? rgb_t(*bgcolor) : ui.colors().background_color(),
+							fgcolor ? rgb_t(*fgcolor) : ui.colors().text_color());
+				else
+					ui.draw_outlined_box(ctnr, x1, y1, x2, y2, ui.colors().background_color());
 			});
 	render_container_type.set_function(
 			"draw_line",
@@ -1145,9 +1149,10 @@ void lua_engine::initialize_render(sol::table &emu)
 				y1 = std::clamp(y1, 0.0f, 1.0f);
 				x2 = std::clamp(x2, 0.0f, 1.0f);
 				y2 = std::clamp(y2, 0.0f, 1.0f);
+				mame_ui_manager &ui(mame_machine_manager::instance()->ui());
 				if (!color)
-					color = mame_machine_manager::instance()->ui().colors().text_color();
-				ctnr.add_line(x1, y1, x2, y2, UI_LINE_WIDTH, rgb_t(*color), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+					color = ui.colors().text_color();
+				ctnr.add_line(x1, y1, x2, y2, ui.line_width(ui.machine().render().ui_target()), rgb_t(*color), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA)); // FIXME: line width assumes lines are displayed on default UI target
 			});
 	render_container_type.set_function(
 			"draw_quad",

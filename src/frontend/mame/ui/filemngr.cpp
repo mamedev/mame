@@ -74,11 +74,11 @@ void menu_file_manager::recompute_metrics(uint32_t width, uint32_t height, float
 		m_warnings_layout.emplace(create_layout(max_width, text_layout::text_justify::LEFT));
 		m_warnings_layout->add_text(m_warnings, ui().colors().text_color());
 
-		set_custom_space(0.0F, (float(m_warnings_layout->lines() + 3) * line_height()) + (6.0F * tb_border()));
+		set_custom_space(0.0F, 0.0F, float(m_warnings_layout->lines() + 3), 6.0F);
 	}
 	else
 	{
-		set_custom_space(0.0F, (3.0F * line_height()) + (3.0F * tb_border()));
+		set_custom_space(0.0F, 0.0F, 3.0F, 3.0F);
 	}
 }
 
@@ -136,11 +136,14 @@ void menu_file_manager::custom_render(uint32_t flags, void *selectedref, float t
 	// show the warnings if any
 	if (m_warnings_layout)
 	{
+		float const warnings_x1(((1.0F - m_warnings_layout->actual_width()) * 0.5F) - lr_border());
+		float const warnings_x2(((1.0F + m_warnings_layout->actual_width()) * 0.5F) + lr_border());
+		float const warnings_y(origy2 + (4.0F * tb_border()) + line_height());
+		draw_shadow(warnings_x1, warnings_y, warnings_x2, origy2 + bottom);
 		ui().draw_outlined_box(
 				container(),
-				((1.0F + m_warnings_layout->actual_width()) * 0.5F) + lr_border(), origy2 + (4.0F * tb_border()) + line_height(),
-				((1.0F - m_warnings_layout->actual_width()) * 0.5F) - lr_border(), origy2 + bottom,
-				ui().colors().background_color());
+				warnings_x1, warnings_y, warnings_x2, origy2 + bottom,
+				ui().colors().background_color(), false);
 		m_warnings_layout->emit(
 				container(),
 				(1.0F - m_warnings_layout->actual_width()) * 0.5F,

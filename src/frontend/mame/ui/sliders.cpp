@@ -262,7 +262,7 @@ void menu_sliders::recompute_metrics(uint32_t width, uint32_t height, float aspe
 {
 	menu::recompute_metrics(width, height, aspect);
 
-	set_custom_space(0.0f, 2.0f * line_height() + 2.0f * tb_border());
+	set_custom_space(0.0f, 0.0f, 2.0f, 4.0f);
 }
 
 
@@ -291,21 +291,23 @@ void menu_sliders::custom_render(uint32_t flags, void *selectedref, float top, f
 		// assemble the text
 		tempstring.insert(0, " ").insert(0, curslider->description);
 
-		// move us to the bottom of the screen, and expand to full width
-		float y2 = 1.0f - tb_border();
+		// move us to the bottom of the screen, and expand to the width the panels of the selection menus
+		// keep from the edges of the target, keeping its bottom edge clear of the margin for TVs that
+		// overscan
+		float y2 = 1.0f - 0.04f;
 		float y1 = y2 - bottom;
-		float x1 = lr_border();
-		float x2 = 1.0f - lr_border();
+		float x1 = 2.0f * lr_border();
+		float x2 = 1.0f - (2.0f * lr_border());
 
 		// draw extra menu area
 		ui().draw_outlined_box(container(), x1, y1, x2, y2, ui().colors().background_color());
-		y1 += tb_border();
+		y1 += 2.0f * tb_border();
 
 		// determine the text height
 		ui().draw_text_full(
 				target(),
 				tempstring,
-				0, 0, x2 - x1 - 2.0f * lr_border(),
+				0, 0, x2 - x1 - (2.0f * lr_border()),
 				text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
 				mame_ui_manager::NONE, rgb_t::white(), rgb_t::black(),
 				nullptr, &text_height,
@@ -314,7 +316,7 @@ void menu_sliders::custom_render(uint32_t flags, void *selectedref, float top, f
 		// draw the thermometer
 		bar_left = x1 + lr_border();
 		bar_area_top = y1;
-		bar_width = x2 - x1 - 2.0f * lr_border();
+		bar_width = x2 - x1 - (2.0f * lr_border());
 		bar_area_height = line_height();
 
 		// compute positions
@@ -323,21 +325,22 @@ void menu_sliders::custom_render(uint32_t flags, void *selectedref, float top, f
 		default_x = bar_left + bar_width * default_percentage;
 		current_x = bar_left + bar_width * percentage;
 
-		// fill in the percentage
-		container().add_rect(bar_left, bar_top, current_x, bar_bottom, ui().colors().slider_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+		// draw the track as a closed outline, so that both of its ends read as the limits
+		float const bar_radius(0.5f * (bar_bottom - bar_top));
+		ui().painter().border(container(), bar_left, bar_top, bar_left + bar_width, bar_bottom, bar_radius, ui().colors().border_color());
 
-		// draw the top and bottom lines
-		container().add_line(bar_left, bar_top, bar_left + bar_width, bar_top, UI_LINE_WIDTH, ui().colors().border_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-		container().add_line(bar_left, bar_bottom, bar_left + bar_width, bar_bottom, UI_LINE_WIDTH, ui().colors().border_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+		// fill in the percentage, inside the outline
+		float const inset(line_width());
+		ui().painter().fill(container(), bar_left + inset, bar_top + inset, current_x, bar_bottom - inset, bar_radius - inset, ui().colors().slider_color());
 
 		// draw default marker
-		container().add_line(default_x, bar_area_top, default_x, bar_top, UI_LINE_WIDTH, ui().colors().border_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-		container().add_line(default_x, bar_bottom, default_x, bar_area_top + bar_area_height, UI_LINE_WIDTH, ui().colors().border_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+		container().add_line(default_x, bar_area_top, default_x, bar_top, line_width(), ui().colors().border_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+		container().add_line(default_x, bar_bottom, default_x, bar_area_top + bar_area_height, line_width(), ui().colors().border_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 
 		// draw the actual text
 		draw_text_normal(
 				tempstring,
-				x1 + lr_border(), y1 + line_height(), x2 - x1 - 2.0f * lr_border(),
+				x1 + lr_border(), y1 + line_height(), x2 - x1 - (2.0f * lr_border()),
 				text_layout::text_justify::CENTER, text_layout::word_wrapping::WORD,
 				ui().colors().text_color());
 	}

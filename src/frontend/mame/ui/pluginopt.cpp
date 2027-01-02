@@ -61,6 +61,7 @@ menu_plugin_opt::menu_plugin_opt(mame_ui_manager &mui, render_target &target, st
 	m_menu(menu),
 	m_need_idle(false)
 {
+	set_heading(m_menu);
 	set_needs_prev_menu_item(false);
 	set_one_shot(one_shot);
 }

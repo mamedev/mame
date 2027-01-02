@@ -493,7 +493,7 @@ void submenu::recompute_metrics(uint32_t width, uint32_t height, float aspect)
 {
 	menu::recompute_metrics(width, height, aspect);
 
-	set_custom_space(0.0F, line_height() + (3.0F * tb_border()));
+	set_hint_space(1);
 }
 
 //-------------------------------------------------
@@ -508,11 +508,7 @@ void submenu::custom_render(uint32_t flags, void *selectedref, float top, float 
 		if (selected_sm_option.entry)
 		{
 			char const *const bottomtext[] = { selected_sm_option.entry->description() };
-			draw_text_box(
-					std::begin(bottomtext), std::end(bottomtext),
-					origx1, origx2, origy2 + tb_border(), origy2 + bottom,
-					text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE, false,
-					ui().colors().text_color(), ui().colors().background_color());
+			draw_hint_box(std::begin(bottomtext), std::end(bottomtext), origx1, origx2, origy2, bottom, text_layout::word_wrapping::TRUNCATE);
 		}
 	}
 }

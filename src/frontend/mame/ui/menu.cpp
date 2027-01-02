@@ -68,7 +68,7 @@ bool menu::exclusive_input_pressed(int &iptkey, int key, int repeat)
 ***************************************************************************/
 
 menu::global_state::global_state(mame_ui_manager &ui)
-	: widgets_manager(ui.machine())
+	: widgets_manager(ui.machine().render())
 	, m_ui(ui)
 	, m_bgrnd_bitmap()
 	, m_bgrnd_texture(nullptr, ui.machine().render())
@@ -387,7 +387,11 @@ menu::menu(mame_ui_manager &mui, render_target &target)
 	, m_rebuilding(false)
 	, m_last_size(0, 0)
 	, m_last_aspect(0.0F)
+	, m_last_epoch(0U)
 	, m_line_height(0.0F)
+	, m_line_width(0.0F)
+	, m_row_height(0.0F)
+	, m_text_offset(0.0F)
 	, m_gutter_width(0.0F)
 	, m_tb_border(0.0F)
 	, m_lr_border(0.0F)
@@ -396,12 +400,15 @@ menu::menu(mame_ui_manager &mui, render_target &target)
 	, m_items_left(0.0F)
 	, m_items_right(0.0F)
 	, m_items_top(0.0F)
+	, m_items_bottom(0.0F)
 	, m_adjust_top(0.0F)
 	, m_adjust_bottom(0.0F)
 	, m_decrease_left(0.0F)
 	, m_increase_left(0.0F)
-	, m_show_up_arrow(false)
-	, m_show_down_arrow(false)
+	, m_scrollbar(mui)
+	, m_scrollbars()
+	, m_scrollbar_hit(nullptr)
+	, m_scroll_drag(false)
 	, m_items_drawn(false)
 	, m_pointer_state(track_pointer::IDLE)
 	, m_pointer_down(0.0F, 0.0F)
@@ -415,8 +422,6 @@ menu::menu(mame_ui_manager &mui, render_target &target)
 	, m_one_shot(false)
 	, m_needs_prev_menu_item(true)
 	, m_active(false)
-	, m_customtop(0.0F)
-	, m_custombottom(0.0F)
 	, m_resetpos(0)
 	, m_resetref(nullptr)
 {
@@ -426,7 +431,9 @@ menu::menu(mame_ui_manager &mui, render_target &target)
 
 	top_line = 0;
 	m_visible_lines = 0;
-	m_visible_items = 0;
+
+	// the items of the menu are the first of the lists it shows that may scroll
+	m_scrollbars.push_back(&m_scrollbar);
 }
 
 
@@ -460,7 +467,6 @@ void menu::reset(reset_options options)
 
 	// reset the item count back to 0
 	m_items.clear();
-	m_visible_items = 0;
 	m_selected = 0;
 }
 
@@ -495,7 +501,7 @@ int menu::item_append(menu_item_type type, uint32_t flags)
 //  end of the menu
 //-------------------------------------------------
 
-int menu::item_append(std::string &&text, std::string &&subtext, uint32_t flags, void *ref, menu_item_type type)
+int menu::item_append(std::string &&text, std::string &&subtext, uint32_t flags, void *ref, menu_item_type type, menu_item_color_state color_state)
 {
 	assert(m_rebuilding);
 
@@ -503,6 +509,7 @@ int menu::item_append(std::string &&text, std::string &&subtext, uint32_t flags,
 	menu_item pitem(type, ref, flags);
 	pitem.set_text(std::move(text));
 	pitem.set_subtext(std::move(subtext));
+	pitem.set_color_state(color_state);
 
 	// append to array
 	auto index = m_items.size();
@@ -538,7 +545,7 @@ int menu::item_append_on_off(const std::string &text, bool state, uint32_t flags
 	else
 		flags |= state ? FLAG_LEFT_ARROW : FLAG_RIGHT_ARROW;
 
-	return item_append(std::string(text), state ? _("On") : _("Off"), flags, ref, type);
+	return item_append(std::string(text), state ? _("On") : _("Off"), flags, ref, type, state ? menu_item_color_state::ON : menu_item_color_state::OFF);
 }
 
 
@@ -547,10 +554,25 @@ int menu::item_append_on_off(const std::string &text, bool state, uint32_t flags
 //  custom rendering above and below menu
 //-------------------------------------------------
 
-void menu::set_custom_space(float top, float bottom)
+void menu::set_custom_space(float top_lines, float top_borders, float bottom_lines, float bottom_borders, bool top_on_box)
 {
-	m_customtop = top;
-	m_custombottom = bottom;
+	m_custom_rows = false;
+	m_customtop_lines = top_lines;
+	m_customtop_borders = top_borders;
+	m_custombottom_lines = bottom_lines;
+	m_custombottom_borders = bottom_borders;
+	m_customtop_on_box = top_on_box;
+}
+
+
+//-------------------------------------------------
+//  set_custom_rows - the same for lines that each take a row
+//-------------------------------------------------
+
+void menu::set_custom_rows(float top_rows, float top_borders, float bottom_rows, float bottom_borders)
+{
+	set_custom_space(top_rows, top_borders, bottom_rows, bottom_borders);
+	m_custom_rows = true;
 }
 
 
@@ -591,16 +613,36 @@ void menu::do_draw_menu()
 				if (!parent || !(parent->is_special_main_menu() || self(self, parent->m_parent.get())))
 					return false;
 				else
+				{
+					// it may have missed a change of the font size or the padding made below it
+					parent->check_metrics();
+					parent->draw_box_shadows();
 					parent->draw(PROCESS_NOINPUT);
+				}
 				return true;
 			};
 	if (draw_parent(draw_parent, m_parent.get()))
-		container().add_rect(0.0F, 0.0F, 1.0F, 1.0F, rgb_t(114, 0, 0, 0), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+		container().add_rect(0.0F, 0.0F, 1.0F, 1.0F, ui().colors().overlay_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 
-	// draw the menu proper
+	// the shadows of the boxes drawn last go first, under everything
+	draw_box_shadows();
 	draw(m_process_flags);
 }
 
+//-------------------------------------------------
+//  deemphasis_color - resolve the color for
+//  deemphasized item text in the current context
+//-------------------------------------------------
+
+rgb_t menu::deemphasis_color(uint32_t flags) const
+{
+	if (menu_color_context::SELECTION == color_context())
+		return ui().colors().clone_color();
+	else if (flags & FLAG_DISABLE)
+		return ui().colors().unavailable_color();
+	else
+		return ui().colors().config_deemphasized_color();
+}
 
 //-------------------------------------------------
 //  draw - draw the menu itself
@@ -609,22 +651,32 @@ void menu::do_draw_menu()
 void menu::draw(uint32_t flags)
 {
 	bool const customonly = (flags & PROCESS_CUSTOM_ONLY);
-	float const max_width = 1.0F - ((lr_border() + (x_aspect() * UI_LINE_WIDTH)) * 2.0F);
+	float const panel_lr_border = 2.0F * lr_border();
+	float const panel_tb_border = 2.0F * tb_border();
+	float const max_width = 1.0F - ((panel_lr_border + (x_aspect() * line_width())) * 2.0F);
 
 	if (is_special_main_menu())
 		draw_background();
 
-	// compute the width and height of the full menu
+	// compute the width and height of the full menu, its height in the rows its items take
+	int const item_count(int(m_items.size()));
+	int const total_rows(item_rows(item_count));
 	float visible_width = 0;
-	float visible_main_menu_height = line_height() * m_items.size();
+	float visible_main_menu_height = m_row_height * total_rows;
 	for (auto const &pitem : m_items)
 	{
 		// compute width of left hand side
 		float total_width = gutter_width() + get_string_width(pitem.text()) + gutter_width();
 
-		// add in width of right hand side
+		// a value that is adjusted leaves room for the arrow at the end of the line whether it has one or not, so that
+		// the menu and the value stay where they are; the arrow on the left of a value stands in the gutter between the
+		// value and the text
 		if (!pitem.subtext().empty())
+		{
 			total_width += 2.0F * gutter_width() + get_string_width(pitem.subtext());
+			if (pitem.flags() & (FLAG_LEFT_ARROW | FLAG_RIGHT_ARROW))
+				total_width += lr_arrow_width() + (0.5F * gutter_width());
+		}
 		else if (pitem.flags() & FLAG_UI_HEADING)
 			total_width += 4.0F * ud_arrow_width();
 
@@ -636,30 +688,44 @@ void menu::draw(uint32_t flags)
 	std::optional<text_layout> heading_layout;
 	if (m_heading)
 	{
-		heading_layout.emplace(create_layout(max_width - (gutter_width() * 2.0F), text_layout::text_justify::CENTER));
-		heading_layout->add_text(*m_heading, ui().colors().text_color());
+		// what a scrollbar would take is left out, so that the heading keeps clear of it if the list scrolls
+		heading_layout.emplace(create_layout(max_width - (ui().scrollbar_column() * x_aspect()) - (gutter_width() * 2.0F), text_layout::text_justify::CENTER));
+		heading_layout->add_text(*m_heading, ui().colors().colored_text_color());
 
 		// readjust visible width if heading width exceeds that of the menu
 		visible_width = std::max(gutter_width() + heading_layout->actual_width() + gutter_width(), visible_width);
 	}
 
-	// account for extra space at the top and bottom
-	float const top_extra_menu_height = m_customtop + (heading_layout ? (heading_layout->actual_height() + (tb_border() * 3.0F)) : 0.0F);
-	float const visible_extra_menu_height = top_extra_menu_height + m_custombottom;
+	// the lines that fit are counted from the sizes free of rounding, so that they are as many at every size of the
+	// target
+	float const heading_height(heading_layout ? (heading_layout->actual_height() + (tb_border() * 2.0F)) : 0.0F);
+	float const on_box(heading_height + (customtop_on_box() ? get_customtop() : 0.0F));
+	float const top_extra_menu_height = get_customtop() + heading_height;
+	float const visible_extra_menu_height = top_extra_menu_height + get_custombottom();
+	float const exact_top_extra(exact_customtop() + (heading_layout ? (float(heading_layout->lines()) * ui().target_font_height()) + (2.0F * ui().box_tb_border()) : 0.0F));
+	float const exact_visible_extra(exact_top_extra + exact_custombottom());
+
+	// if the menu and extra menu won't fit, take away part of the regular menu, it will scroll
+	// (leaving a margin for TVs that overscan)
+	float const exact_available_height = 1.0F - 2.0F * (0.04F + (2.0F * ui().box_tb_border()));
+	float const exact_row(ui().target_row_height());
+	float const exact_main_height(exact_row * float(total_rows));
+	m_visible_lines = std::min(
+			int((exact_main_height + exact_visible_extra > exact_available_height)
+					? std::floor((exact_available_height - exact_visible_extra) / exact_row)
+					: float(total_rows)),
+			total_rows);
+	visible_main_menu_height = float(m_visible_lines) * m_row_height;
+
+	// a list that scrolls gives up a column at its right for its scrollbar
+	float const scroll_column((total_rows > m_visible_lines) ? (ui().scrollbar_column() * x_aspect()) : 0.0F);
 
 	// add a little bit of slop for rounding
 	visible_width += 0.01F;
 	visible_main_menu_height += 0.01F;
 
-	// if we are too wide or too tall, clamp it down
-	visible_width = std::min(visible_width, max_width);
-
-	// if the menu and extra menu won't fit, take away part of the regular menu, it will scroll
-	if (visible_main_menu_height + visible_extra_menu_height + 2.0F * tb_border() > 1.0F)
-		visible_main_menu_height = 1.0F - 2.0F * tb_border() - visible_extra_menu_height;
-
-	m_visible_lines = std::min(int(std::floor(visible_main_menu_height / line_height())), int(unsigned(m_items.size())));
-	visible_main_menu_height = float(m_visible_lines) * line_height();
+	// if we are too wide or too tall, clamp it down, the column of the scrollbar included
+	visible_width = std::min(visible_width, max_width - scroll_column) + scroll_column;
 
 	// compute top/left of inner menu area by centering
 	float const visible_left = (1.0F - visible_width) * 0.5F;
@@ -668,53 +734,57 @@ void menu::draw(uint32_t flags)
 		m_items_top = std::round(m_items_top * float(m_last_size.second)) / float(m_last_size.second);
 
 	// first add us a box
-	float const x1 = visible_left - lr_border();
-	float const y1 = m_items_top - tb_border();
-	float const x2 = visible_left + visible_width + lr_border();
-	float const y2 = m_items_top + visible_main_menu_height + tb_border();
+	float const x1 = visible_left - panel_lr_border;
+	float const y1 = m_items_top - panel_tb_border;
+	float const x2 = visible_left + visible_width + panel_lr_border;
+	float const y2 = m_items_top + visible_main_menu_height + panel_tb_border;
+	m_items_bottom = y2;
 	if (!customonly)
 	{
+		// the shadow of the pile goes first, so that it lies under no box
+		float const pile_top(y1 - on_box);
+		ui().painter().shadow(container(), x1, pile_top, x2, y2, ui().box_radius());
 		if (heading_layout)
 		{
-			ui().draw_outlined_box(
-					container(),
-					x1, y1 - top_extra_menu_height,
-					x2, y1 - m_customtop - tb_border(),
-					UI_GREEN_COLOR);
-			heading_layout->emit(container(), (1.0F - heading_layout->width()) * 0.5F, y1 - top_extra_menu_height + tb_border());
+			draw_title_box(x1, pile_top, x2, heading_layout->actual_height() + tb_border(), ui().colors().accent_color(), box_corners::TOP);
+			heading_layout->emit(container(), (1.0F - heading_layout->width()) * 0.5F, pile_top + tb_border());
 		}
 
+		// the corners in which what lies on the box joins it are square
 		ui().draw_outlined_box(
 				container(),
 				x1, y1,
 				x2, y2,
-				ui().colors().background_color());
+				ui().colors().background_color(), false,
+				on_box ? box_corners::BOTTOM : box_corners::ALL);
 	}
 
-	if ((m_selected >= (top_line + m_visible_lines)) || (m_selected < (top_line + 1)))
-		top_line = m_selected - (m_visible_lines / 2);
-	if (top_line < 0 || is_first_selected())
+	int const last_top(std::max(total_rows - m_visible_lines, 0));
+	if (item_count)
+	{
+		int const selected_row(item_rows(m_selected + 1) - 1);
+		if ((selected_row >= (top_line + m_visible_lines)) || (selected_row < top_line))
+			top_line = selected_row - (m_visible_lines / 2);
+		if ((top_line < 0) || is_first_selected())
+			top_line = 0;
+		else if ((last_top <= top_line) || is_last_selected())
+			top_line = last_top;
+	}
+	else
+	{
 		top_line = 0;
-	else if ((top_line > (m_items.size() - m_visible_lines)) || is_last_selected())
-		top_line = m_items.size() - m_visible_lines;
-	else if (m_selected >= (top_line + m_visible_lines - 2))
-		top_line = m_selected - m_visible_lines + ((m_selected == (m_items.size() - 1)) ? 1: 2);
+	}
 
-	// if scrolling, show arrows
-	m_show_up_arrow = (m_items.size() > m_visible_lines) && !first_item_visible();
-	m_show_down_arrow = (m_items.size() > m_visible_lines) && !last_item_visible();
-
-	// set the number of visible lines, minus 1 for top arrow and 1 for bottom arrow
-	m_visible_items = m_visible_lines - (m_show_up_arrow ? 1 : 0) - (m_show_down_arrow ? 1 : 0);
-
-	// determine effective positions taking into account the hilighting arrows
-	float const effective_width = visible_width - 2.0F * gutter_width();
+	// determine effective positions, clear of the column of the scrollbar
+	float const effective_width = visible_width - (2.0F * gutter_width()) - scroll_column;
 	float const effective_left = visible_left + gutter_width();
 
 	// loop over visible lines
 	bool selected_subitem_too_big = false;
-	m_items_left = x1 + 0.5F * UI_LINE_WIDTH;
-	m_items_right = x2 - 0.5F * UI_LINE_WIDTH;
+	// the scrollbar takes the right of the column the list gives up for it, next to the border of the box
+	float const scroll_right(x2 - lr_border());
+	m_items_left = x1 + lr_border();
+	m_items_right = scroll_right - scroll_column;
 	if (customonly)
 	{
 		m_items_drawn = false;
@@ -728,6 +798,7 @@ void menu::draw(uint32_t flags)
 		case track_pointer::TRACK_LINE:
 		case track_pointer::SCROLL:
 		case track_pointer::ADJUST:
+		case track_pointer::SCROLLBAR:
 			m_pointer_state = track_pointer::COMPLETED;
 		}
 	}
@@ -738,96 +809,109 @@ void menu::draw(uint32_t flags)
 		m_decrease_left = -1.0F;
 		m_increase_left = -1.0F;
 		m_items_drawn = true;
+
+		// the scrollbar of the items takes the column the list gives up for it
+		m_scrollbar.layout(
+				m_items_right, m_items_top, scroll_right, m_items_top + (float(m_visible_lines) * m_row_height),
+				total_rows, m_visible_lines, top_line);
+		m_scrollbar.draw(container(), scrollbar_active(m_scrollbar));
+
+		// keep dividers faint so they don't compete with the selection ring
+		rgb_t separator(ui().colors().text_color());
+		separator.set_a(0x40);
 		for (int linenum = 0; linenum < m_visible_lines; linenum++)
 		{
-			auto const itemnum = top_line + linenum;
+			int const rownum(top_line + linenum);
+			int const itemnum(row_item(rownum));
 			menu_item const &pitem = m_items[itemnum];
 			std::string_view const itemtext = pitem.text();
-			rgb_t fgcolor = ui().colors().text_color();
-			rgb_t bgcolor = ui().colors().text_bg_color();
-			rgb_t fgcolor2 = ui().colors().subitem_color();
-			rgb_t fgcolor3 = ui().colors().clone_color();
-			float const line_y0 = m_items_top + (float(linenum) * line_height());
-			float const line_y1 = line_y0 + line_height();
+			ui_colors::color_pair const &normal(ui().colors().normal());
+			float const line_y0 = m_items_top + (float(linenum) * m_row_height);
+			float const line_y1 = line_y0 + m_row_height;
+			float const line_mid = line_y0 + (0.5F * m_row_height);
+			float const text_y = line_y0 + m_text_offset;
+
+			// the row over a heading is empty
+			if (is_heading_gap(itemnum, rownum))
+				continue;
 
 			// work out what we're dealing with
-			bool const uparrow = !linenum && m_show_up_arrow;
-			bool const downarrow = (linenum == (m_visible_lines - 1)) && m_show_down_arrow;
 			bool const hovered = have_pointer() && pointer_in_rect(m_items_left, line_y0, m_items_right, line_y1);
 
-			// highlight if necessary
+			// highlight if necessary - the foreground/background pair is selected
+			// atomically: selected wins over everything, then pointer adjustment,
+			// then tracking/hover
+			ui_colors::color_pair const *pair(&normal);
 			if (is_selected(itemnum))
 			{
 				// if we're selected, draw with a different background
-				fgcolor = fgcolor2 = fgcolor3 = ui().colors().selected_color();
-				bgcolor = ui().colors().selected_bg_color();
+				pair = &ui().colors().selected();
 			}
-			else if (uparrow || downarrow || is_selectable(pitem))
+			else if (is_selectable(pitem))
 			{
 				bool pointerline(linenum == m_pointer_line);
 				if ((track_pointer::ADJUST == m_pointer_state) && pointerline)
 				{
-					// use the hover background if an adjust gesture is attempted on an item that isn't selected
-					fgcolor = fgcolor2 = fgcolor3 = ui().colors().mouseover_color();
-					bgcolor = ui().colors().mouseover_bg_color();
+					// use the pressed colors if an adjust gesture is attempted on an item that isn't selected
+					pair = &ui().colors().mousedown();
 				}
 				else if (hovered)
 				{
 					if ((track_pointer::TRACK_LINE == m_pointer_state) && pointerline)
 					{
-						// use the selected background for an item being selected
-						fgcolor = fgcolor2 = fgcolor3 = ui().colors().selected_color();
-						bgcolor = ui().colors().selected_bg_color();
+						// use the selected colors for an item being selected
+						pair = &ui().colors().selected();
 					}
 					else if (track_pointer::IDLE == m_pointer_state)
 					{
 						// else if the pointer is over this item, draw with a different background
-						fgcolor = fgcolor2 = fgcolor3 = ui().colors().mouseover_color();
-						bgcolor = ui().colors().mouseover_bg_color();
+						pair = &ui().colors().mouseover();
 					}
 				}
 				else if ((track_pointer::TRACK_LINE == m_pointer_state) && pointerline)
 				{
-					// use the hover background if the pointer moved out of the tracked item
-					fgcolor = fgcolor2 = fgcolor3 = ui().colors().mouseover_color();
-					bgcolor = ui().colors().mouseover_bg_color();
+					// use the hover colors if the pointer moved out of the tracked item
+					pair = &ui().colors().mouseover();
 				}
 			}
 
-			// if we have some background hilighting to do, add a quad behind everything else
-			if (bgcolor != ui().colors().text_bg_color())
-				highlight(m_items_left, line_y0, m_items_right, line_y1, bgcolor);
+			// subitem and deemphasized text colors only differ from the row pair
+			// in the normal state
+			rgb_t const fgcolor(pair->foreground);
+			rgb_t const bgcolor(pair->background);
+			bool const row_state(&normal != pair);
+			rgb_t fgcolor2(row_state ? fgcolor : ui().colors().subitem_color());
+			rgb_t fgcolor3(row_state ? fgcolor : deemphasis_color(pitem.flags()));
 
-			if (uparrow || downarrow)
+			// if we have some background hilighting to do, add a quad behind everything else
+			float const pill_left = m_items_left + (0.5F * lr_border());
+			float const pill_right = m_items_right - (0.5F * lr_border());
+			if (is_selected(itemnum))
 			{
-				// if we're on the top or bottom line, display the up or down arrow
-				draw_arrow(
-						0.5F * (x1 + x2 - ud_arrow_width()),
-						line_y0 + (0.25F * line_height()),
-						0.5F * (x1 + x2 + ud_arrow_width()),
-						line_y0 + (0.75F * line_height()),
-						fgcolor,
-						downarrow ? (ROT0 ^ ORIENTATION_FLIP_Y) : ROT0);
+				rgb_t pillcolor(bgcolor);
+				highlight(pill_left, line_y0, pill_right, line_y1, pillcolor.set_a(0xff));
+				focus_ring(pill_left, line_y0, pill_right, line_y1);
 			}
-			else if (pitem.type() == menu_item_type::SEPARATOR)
+			else if (bgcolor != normal.background)
+			{
+				highlight(pill_left, line_y0, pill_right, line_y1, bgcolor);
+			}
+
+			if (pitem.type() == menu_item_type::SEPARATOR)
 			{
 				// if we're just a divider, draw a line
-				container().add_line(visible_left, line_y0 + 0.5F * line_height(), visible_left + visible_width, line_y0 + 0.5F * line_height(), UI_LINE_WIDTH, ui().colors().border_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+				container().add_line(visible_left, line_mid, visible_left + visible_width, line_mid, line_width(), separator, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 			}
 			else if (pitem.subtext().empty())
 			{
 				// if we don't have a subitem, just draw the string centered
 				bool const item_deemphasize(pitem.flags() & FLAG_DEEMPHASIZE);
 				if (pitem.flags() & FLAG_UI_HEADING)
-				{
-					float heading_width = get_string_width(itemtext);
-					container().add_line(visible_left, line_y0 + 0.5F * line_height(), visible_left + ((visible_width - heading_width) / 2) - lr_border(), line_y0 + 0.5F * line_height(), UI_LINE_WIDTH, ui().colors().border_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-					container().add_line(visible_left + visible_width - ((visible_width - heading_width) / 2) + lr_border(), line_y0 + 0.5F * line_height(), visible_left + visible_width, line_y0 + 0.5F * line_height(), UI_LINE_WIDTH, ui().colors().border_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-				}
+					draw_heading_rules(effective_left, effective_left + effective_width, line_mid, get_string_width(itemtext), ui().colors().text_color());
 				ui().draw_text_full(
 						target(),
 						itemtext,
-						effective_left, line_y0, effective_width,
+						effective_left, text_y, effective_width,
 						text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
 						mame_ui_manager::NORMAL, item_deemphasize ? fgcolor3 : fgcolor, bgcolor,
 						nullptr, nullptr,
@@ -838,13 +922,15 @@ void menu::draw(uint32_t flags)
 				// otherwise, draw the item on the left and the subitem text on the right
 				bool const subitem_deemphasize(pitem.flags() & FLAG_DEEMPHASIZE);
 				bool const item_deemphasize(subitem_deemphasize && (pitem.flags() & FLAG_DISABLE));
+				bool const adjustable(0 != (pitem.flags() & (FLAG_LEFT_ARROW | FLAG_RIGHT_ARROW)));
+				float const subitem_right(effective_left + effective_width - (adjustable ? (lr_arrow_width() + (0.5F * gutter_width())) : 0.0F));
 				float item_width, subitem_width;
 
 				// draw the left-side text
 				ui().draw_text_full(
 						target(),
 						itemtext,
-						effective_left, line_y0, effective_width,
+						effective_left, text_y, effective_width,
 						text_layout::text_justify::LEFT, text_layout::word_wrapping::TRUNCATE,
 						mame_ui_manager::NORMAL, item_deemphasize ? fgcolor3 : fgcolor, bgcolor,
 						&item_width, nullptr,
@@ -859,70 +945,91 @@ void menu::draw(uint32_t flags)
 
 					ui().draw_outlined_box(
 							container(),
-							effective_left + effective_width - subitem_width, line_y0 + (UI_LINE_WIDTH * 2.0F),
-							effective_left + effective_width, line_y1 - (UI_LINE_WIDTH * 2.0F),
-							color);
+							effective_left + effective_width - subitem_width, text_y + (2.0F * line_width()),
+							effective_left + effective_width, text_y + line_height() - (2.0F * line_width()),
+							color, false);
 				}
 				else
 				{
 					std::string_view subitem_text(pitem.subtext());
 
 					// give 2 spaces worth of padding
-					item_width += 2.0F * gutter_width();
+					item_width += (2.0F * gutter_width());
 
 					// if the subitem doesn't fit here, display dots
-					if (get_string_width(subitem_text) > effective_width - item_width)
+					if (get_string_width(subitem_text) > subitem_right - (effective_left + item_width))
 					{
 						subitem_text = "...";
 						if (is_selected(itemnum))
 							selected_subitem_too_big = true;
 					}
 
-					// customize subitem text color
-					if (!core_stricmp(pitem.subtext(), _("On")))
-						fgcolor2 = rgb_t(0x00, 0xff, 0x00);
-					else if (!core_stricmp(pitem.subtext(), _("Off")))
-						fgcolor2 = rgb_t(0xff, 0x00, 0x00);
-					else if (!core_stricmp(pitem.subtext(), _("Auto")))
-						fgcolor2 = rgb_t(0xff, 0xff, 0x00);
+					// apply semantic value state color to subitem text; never on the
+					// selected row, where the selected pair takes precedence, and
+					// never when the subitem is deemphasized
+					if (!is_selected(itemnum))
+					{
+						switch (pitem.color_state())
+						{
+						case menu_item_color_state::ON:
+							fgcolor2 = ui().colors().status_good_color();
+							break;
+						case menu_item_color_state::OFF:
+							fgcolor2 = ui().colors().status_error_color();
+							break;
+						case menu_item_color_state::AUTO:
+							fgcolor2 = ui().colors().status_warning_color();
+							break;
+						case menu_item_color_state::NORMAL:
+							break;
+						}
+					}
 
-					// draw the subitem right-justified
+					// right-justified text reports the width of the room it was laid out in, so the width of the text
+					// itself is measured for the arrow
 					ui().draw_text_full(
 							target(),
 							subitem_text,
-							effective_left + item_width, line_y0, effective_width - item_width,
+							effective_left + item_width, text_y, subitem_right - (effective_left + item_width),
 							text_layout::text_justify::RIGHT, text_layout::word_wrapping::TRUNCATE,
 							mame_ui_manager::NORMAL, subitem_deemphasize ? fgcolor3 : fgcolor2, bgcolor,
-							&subitem_width, nullptr,
+							nullptr, nullptr,
 							line_height());
+					subitem_width = get_string_width(subitem_text);
 				}
 
 				// apply arrows
 				bool const adjustarrows = is_selectable(pitem) && (pitem.flags() & (FLAG_LEFT_ARROW | FLAG_RIGHT_ARROW));
-				if (adjustarrows && (is_selected(itemnum) || (hovered && (track_pointer::IDLE == m_pointer_state))))
+				bool const arrows_active(adjustarrows && (is_selected(itemnum) || (hovered && (track_pointer::IDLE == m_pointer_state))));
+				if (arrows_active)
 				{
-					float const t = line_y0 + (0.1F * line_height());
-					float const b = line_y0 + (0.9F * line_height());
+					float const t = text_y + (0.1F * line_height());
+					float const b = text_y + (0.9F * line_height());
 					if (hovered)
 					{
 						m_adjust_top = t;
 						m_adjust_bottom = b;
 					}
-					if (pitem.flags() & FLAG_LEFT_ARROW)
+					// an arrow with nothing left to adjust is shown on the selected row only, at a third of its text's alpha
+					rgb_t const faint(rgb_t(fgcolor).set_a(fgcolor.a() / 3));
+					bool const faint_shown(is_selected(itemnum));
 					{
-						float const l = effective_left + effective_width - subitem_width - gutter_width();
+						float const l = subitem_right + (0.5F * gutter_width());
 						float const r = l + lr_arrow_width();
-						draw_arrow(l, t, r, b, fgcolor, ROT90 ^ ORIENTATION_FLIP_X);
-						if (hovered)
-							m_decrease_left = l;
-					}
-					if (pitem.flags() & FLAG_RIGHT_ARROW)
-					{
-						float const r = effective_left + effective_width + gutter_width();
-						float const l = r - lr_arrow_width();
-						draw_arrow(l, t, r, b, fgcolor, ROT90);
-						if (hovered)
+						bool const right(0 != (pitem.flags() & FLAG_RIGHT_ARROW));
+						if (right || faint_shown)
+							draw_arrow(l, t, r, b, right ? fgcolor : faint, ROT90);
+						if (hovered && right)
 							m_increase_left = l;
+					}
+					{
+						bool const left(0 != (pitem.flags() & FLAG_LEFT_ARROW));
+						float const r = subitem_right - subitem_width - (0.5F * gutter_width());
+						float const l = r - lr_arrow_width();
+						if (left || faint_shown)
+							draw_arrow(l, t, r, b, left ? fgcolor : faint, ROT90 ^ ORIENTATION_FLIP_X);
+						if (hovered && left)
+							m_decrease_left = l;
 					}
 				}
 			}
@@ -934,8 +1041,8 @@ void menu::draw(uint32_t flags)
 	{
 		menu_item const &pitem = selected_item();
 		bool const subitem_deemphasize(pitem.flags() & FLAG_DEEMPHASIZE);
-		auto const linenum = m_selected - top_line;
-		float const line_y = m_items_top + float(linenum) * line_height();
+		float const linenum = float(item_rows(m_selected + 1) - 1 - top_line);
+		float const line_y = m_items_top + linenum * m_row_height;
 
 		// compute the multi-line target width/height
 		auto const [target_width, target_height] = get_text_dimensions(
@@ -945,7 +1052,7 @@ void menu::draw(uint32_t flags)
 
 		// determine the target location
 		float const target_x = visible_left + visible_width - target_width - lr_border();
-		float target_y = line_y + line_height() + tb_border();
+		float target_y = line_y + m_row_height + tb_border();
 		if (target_y + target_height + tb_border() > visible_main_menu_height)
 			target_y = line_y - target_height - tb_border();
 
@@ -966,7 +1073,7 @@ void menu::draw(uint32_t flags)
 	}
 
 	// if there is something special to add, do it by calling the virtual method
-	custom_render(flags, get_selection_ref(), m_customtop, m_custombottom, x1, y1, x2, y2);
+	custom_render(flags, get_selection_ref(), get_customtop(), get_custombottom(), x1, y1, x2, y2);
 }
 
 void menu::recompute_metrics(uint32_t width, uint32_t height, float aspect)
@@ -975,6 +1082,8 @@ void menu::recompute_metrics(uint32_t width, uint32_t height, float aspect)
 
 	// force whole pixels for line height, gutters and borders
 	m_line_height = std::floor(ui_line_height * float(height)) / float(height);
+	m_line_width = 1.0F / float(height);
+	set_row_height(ui().target_row_height());
 	m_gutter_width = std::floor(0.5F * ui_line_height * aspect * float(width)) / float(width);
 	m_tb_border = std::floor(ui().box_tb_border() * float(height)) / float(height);
 	m_lr_border = std::floor(ui().box_lr_border() * aspect * float(width)) / float(width);
@@ -985,6 +1094,13 @@ void menu::recompute_metrics(uint32_t width, uint32_t height, float aspect)
 	// don't accept pointer input until the menu has been redrawn
 	m_items_drawn = false;
 	m_pointer_state = track_pointer::IDLE;
+}
+
+void menu::set_row_height(float row_height)
+{
+	float const height(float(m_last_size.second));
+	m_row_height = std::floor(row_height * height) / height;
+	m_text_offset = std::floor((m_row_height - m_line_height) * 0.5F * height) / height;
 }
 
 void menu::custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2)
@@ -1071,9 +1187,6 @@ bool menu::handle_events(uint32_t flags, event &ev)
 							m_selected -= lines;
 							validate_selection(-1);
 						}
-						top_line -= (m_selected <= top_line && top_line != 0);
-						if (m_selected <= top_line && m_visible_items != m_visible_lines)
-							top_line -= lines;
 					}
 					else
 					{
@@ -1086,10 +1199,8 @@ bool menu::handle_events(uint32_t flags, event &ev)
 							m_selected -= lines;
 							validate_selection(1);
 						}
-						top_line += (m_selected >= top_line + m_visible_items + (top_line != 0));
-						if (m_selected >= (top_line + m_visible_items + (top_line != 0)))
-							top_line -= lines;
 					}
+					follow_selection();
 				}
 			}
 			break;
@@ -1110,39 +1221,8 @@ bool menu::handle_events(uint32_t flags, event &ev)
 		}
 	}
 
-	// deal with repeating scroll arrows
-	if ((track_pointer::TRACK_LINE == m_pointer_state) && ((!m_pointer_line && m_show_up_arrow) || ((m_pointer_line == (m_visible_lines - 1)) && m_show_down_arrow)))
-	{
-		float const linetop(m_items_top + (float(m_pointer_line) * line_height()));
-		float const linebottom(m_items_top + (float(m_pointer_line + 1) * line_height()));
-		if (pointer_in_rect(m_items_left, linetop, m_items_right, linebottom))
-		{
-			if (std::chrono::steady_clock::now() >= m_pointer_repeat)
-			{
-				if (!m_pointer_line)
-				{
-					// scroll up
-					assert(0 < top_line);
-					--top_line;
-					if (!top_line)
-						m_pointer_state = track_pointer::COMPLETED;
-				}
-				else
-				{
-					// scroll down
-					assert(m_items.size() > (top_line + m_visible_lines));
-					++top_line;
-					if (m_items.size() == (top_line + m_visible_lines))
-						m_pointer_state = track_pointer::COMPLETED;
-				}
-				force_visible_selection();
-				need_update = true;
-				m_pointer_repeat += std::chrono::milliseconds(100);
-			}
-		}
-	}
-
-	return need_update;
+	// a pointer held on the track of a scrollbar keeps paging towards where it is
+	return repeat_scrollbar_click() || need_update;
 }
 
 
@@ -1179,6 +1259,25 @@ std::pair<int, bool> menu::handle_pointer_update(uint32_t flags, ui_event const 
 			m_pointer_state = track_pointer::IDLE;
 		else
 			return std::make_pair(IPT_INVALID, false);
+	}
+
+	// a scrollbar takes the pointer before the menu does: its thumb is dragged, its track pages towards the press and
+	// goes on paging while it is held there
+	if (track_pointer::SCROLLBAR == m_pointer_state)
+	{
+		bool const redraw(update_scrollbar_click());
+
+		// treat anything else being pressed as cancelling the click
+		if (uievt.pointer_buttons & ~u32(0x01))
+			m_pointer_state = track_pointer::COMPLETED;
+		else if (!uievt.pointer_buttons)
+			m_pointer_state = track_pointer::IDLE;
+
+		return std::make_pair(IPT_INVALID, redraw);
+	}
+	else if ((track_pointer::IDLE == m_pointer_state) && (uievt.pointer_pressed & 0x01) && !(uievt.pointer_buttons & ~u32(0x01)) && press_scrollbar(pointer_location()))
+	{
+		return std::make_pair(IPT_INVALID, true);
 	}
 
 	// give derived class a chance to handle it
@@ -1237,6 +1336,7 @@ std::pair<int, bool> menu::handle_pointer_update(uint32_t flags, ui_event const 
 	case track_pointer::IGNORED:
 	case track_pointer::COMPLETED:
 	case track_pointer::CUSTOM:
+	case track_pointer::SCROLLBAR:
 		std::abort(); // won't get here - handled earlier
 
 	case track_pointer::TRACK_LINE:
@@ -1307,6 +1407,7 @@ std::pair<int, bool> menu::handle_pointer_leave(uint32_t flags, ui_event const &
 
 	case track_pointer::IGNORED:
 	case track_pointer::COMPLETED:
+	case track_pointer::SCROLLBAR:
 		break; // nothing to do
 
 	case track_pointer::TRACK_LINE:
@@ -1367,10 +1468,10 @@ std::pair<int, bool> menu::handle_primary_down(uint32_t flags, ui_event const &u
 	if (!is_touch && (y >= m_adjust_top) && (y < m_adjust_bottom))
 	{
 		// work out which line/item it is
-		auto const lineno(int((y - m_items_top) / line_height()));
-		int const itemno(lineno + top_line);
+		auto const lineno(int((y - m_items_top) / m_row_height));
 		assert(lineno >= 0);
 		assert(lineno < m_visible_lines);
+		int const itemno(row_item(lineno + top_line));
 		assert(itemno < m_items.size());
 		assert(is_selectable(m_items[itemno]));
 
@@ -1389,72 +1490,26 @@ std::pair<int, bool> menu::handle_primary_down(uint32_t flags, ui_event const &u
 	}
 
 	// work out if we’re pointing at an item
-	if ((x < m_items_left) || (x >= m_items_right) || (y < m_items_top) || (y >= (m_items_top + (float(m_visible_lines) * line_height()))))
+	if ((x < m_items_left) || (x >= m_items_right) || (y < m_items_top) || (y >= (m_items_top + (float(m_visible_lines) * m_row_height))))
 	{
 		m_pointer_state = track_pointer::IGNORED;
 		return std::make_pair(IPT_INVALID, false);
 	}
-	auto const lineno(int((y - m_items_top) / line_height()));
+	auto const lineno(int((y - m_items_top) / m_row_height));
 	assert(lineno >= 0);
 	assert(lineno < m_visible_lines);
 
 	// map to an action
-	if (!lineno && m_show_up_arrow)
-	{
-		// scroll up
-		assert(0 < top_line);
-		--top_line;
-		force_visible_selection();
-		if (top_line)
-		{
-			m_pointer_state = track_pointer::TRACK_LINE;
-			m_pointer_down = std::make_pair(x, y);
-			m_pointer_updated = m_pointer_down;
-			m_pointer_line = lineno;
-			m_pointer_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-		}
-		else
-		{
-			m_pointer_state = track_pointer::COMPLETED;
-		}
-		return std::make_pair(IPT_INVALID, true);
-	}
-	else if ((lineno == (m_visible_lines - 1)) && m_show_down_arrow)
-	{
-		// scroll down
-		assert(m_items.size() > (top_line + m_visible_lines));
-		++top_line;
-		force_visible_selection();
-		if (m_items.size() > (top_line + m_visible_lines))
-		{
-			m_pointer_state = track_pointer::TRACK_LINE;
-			m_pointer_down = std::make_pair(x, y);
-			m_pointer_updated = m_pointer_down;
-			m_pointer_line = lineno;
-			m_pointer_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-		}
-		else
-		{
-			m_pointer_state = track_pointer::COMPLETED;
-		}
-		return std::make_pair(IPT_INVALID, true);
-	}
-	else
-	{
-		m_pointer_state = track_pointer::TRACK_LINE;
-		m_pointer_down = std::make_pair(x, y);
-		m_pointer_updated = m_pointer_down;
-		m_pointer_line = lineno;
+	m_pointer_state = track_pointer::TRACK_LINE;
+	m_pointer_down = std::make_pair(x, y);
+	m_pointer_updated = m_pointer_down;
+	m_pointer_line = lineno;
 
-		int const itemno(lineno + top_line);
-		assert(itemno >= 0);
-		assert(itemno < m_items.size());
-		return std::make_pair(IPT_INVALID, is_selectable(m_items[itemno]));
-	}
-
-	// nothing to do
-	m_pointer_state = track_pointer::IGNORED;
-	return std::make_pair(IPT_INVALID, false);
+	// the empty row over a heading is the heading's, and is not selectable
+	int const itemno(row_item(lineno + top_line));
+	assert(itemno >= 0);
+	assert(itemno < m_items.size());
+	return std::make_pair(IPT_INVALID, is_selectable(m_items[itemno]) && !is_heading(itemno));
 }
 
 
@@ -1468,47 +1523,6 @@ std::pair<int, bool> menu::update_line_click(ui_event const &uievt)
 	assert(track_pointer::TRACK_LINE == m_pointer_state);
 	assert((uievt.pointer_buttons | uievt.pointer_released) & 0x01);
 
-	// arrows should scroll while held
-	if ((!m_pointer_line && m_show_up_arrow) || ((m_pointer_line == (m_visible_lines - 1)) && m_show_down_arrow))
-	{
-		// check for re-entry
-		bool redraw(false);
-		auto const [x, y] = pointer_location();
-		float const linetop(m_items_top + (float(m_pointer_line) * line_height()));
-		float const linebottom(m_items_top + (float(m_pointer_line + 1) * line_height()));
-		bool const reentered(reentered_rect(m_pointer_updated.first, m_pointer_updated.second, x, y, m_items_left, linetop, m_items_right, linebottom));
-		if (reentered)
-		{
-			auto const now(std::chrono::steady_clock::now());
-			if (now >= m_pointer_repeat)
-			{
-				if (!m_pointer_line)
-				{
-					// scroll up
-					assert(0 < top_line);
-					--top_line;
-					if (!top_line)
-						m_pointer_state = track_pointer::COMPLETED;
-				}
-				else
-				{
-					// scroll down
-					assert(m_items.size() > (top_line + m_visible_lines));
-					++top_line;
-					if (m_items.size() == (top_line + m_visible_lines))
-						m_pointer_state = track_pointer::COMPLETED;
-				}
-				force_visible_selection();
-				redraw = true;
-				m_pointer_repeat = now + std::chrono::milliseconds(100);
-			}
-		}
-
-		// keep the pointer location where we updated
-		m_pointer_updated = std::make_pair(x, y);
-		return std::make_pair(IPT_INVALID, redraw);
-	}
-
 	// check for conversion of a tap to a finger drag
 	auto const drag_result(check_touch_drag(uievt));
 	if (track_pointer::TRACK_LINE != m_pointer_state)
@@ -1518,18 +1532,18 @@ std::pair<int, bool> menu::update_line_click(ui_event const &uievt)
 	if (!(uievt.pointer_released & 0x01))
 		return std::make_pair(IPT_INVALID, false);
 
-	// nothing to do if the item isn't selectable
-	int const itemno = m_pointer_line + top_line;
+	// nothing to do if the item isn't selectable, or it is the empty row over a heading
+	int const itemno = row_item(m_pointer_line + top_line);
 	assert(itemno >= 0);
 	assert(itemno < m_items.size());
-	if (!is_selectable(m_items[itemno]))
+	if (!is_selectable(m_items[itemno]) || is_heading(itemno))
 		return std::make_pair(IPT_INVALID, false);
 
 	// treat multi-click actions as not moving, otherwise check that pointer is still over the line
 	if (0 >= uievt.pointer_clicks)
 	{
 		auto const [x, y] = pointer_location();
-		if ((x < m_items_left) || (x >= m_items_right) || (int((y - m_items_top) / line_height()) != m_pointer_line))
+		if ((x < m_items_left) || (x >= m_items_right) || (int((y - m_items_top) / m_row_height) != m_pointer_line))
 			return std::make_pair(IPT_INVALID, true);
 	}
 
@@ -1560,10 +1574,10 @@ bool menu::update_drag_scroll(ui_event const &uievt)
 	assert(track_pointer::SCROLL == m_pointer_state);
 	assert((uievt.pointer_buttons | uievt.pointer_released) & 0x01);
 
-	// get target location
+	// get target location, as far as the rows of the list go
 	int const newtop(drag_scroll(
-			pointer_location().second, m_pointer_down.second, m_pointer_updated.second, -line_height(),
-			m_pointer_line, 0, int(m_items.size() - m_visible_lines)));
+			pointer_location().second, m_pointer_down.second, m_pointer_updated.second, -m_row_height,
+			m_pointer_line, 0, std::max(item_rows(int(m_items.size())) - m_visible_lines, 0)));
 	if (newtop == top_line)
 		return false;
 
@@ -1592,7 +1606,7 @@ std::pair<int, bool> menu::update_drag_adjust(ui_event const &uievt)
 			0, std::numeric_limits<int>::min(), std::numeric_limits<int>::max()));
 
 	// ensure the item under the pointer is selected and adjustable
-	if ((top_line + m_pointer_line) == m_selected)
+	if (row_item(top_line + m_pointer_line) == m_selected)
 	{
 		if (0 < targetdelta)
 		{
@@ -1628,7 +1642,7 @@ std::pair<int, bool> menu::check_touch_drag(ui_event const &uievt)
 	if (h)
 	{
 		// only the selected line can be adjusted
-		if ((top_line + m_pointer_line) == m_selected)
+		if (row_item(top_line + m_pointer_line) == m_selected)
 		{
 			m_pointer_state = track_pointer::ADJUST;
 			return update_drag_adjust(uievt);
@@ -1735,9 +1749,7 @@ bool menu::handle_keys(uint32_t flags, int &iptkey)
 			--m_selected;
 			validate_selection(-1);
 		}
-		top_line -= (m_selected <= top_line && top_line != 0);
-		if (m_selected <= top_line && m_visible_items != m_visible_lines)
-			top_line--;
+		follow_selection();
 		updated = true;
 	}
 
@@ -1757,32 +1769,32 @@ bool menu::handle_keys(uint32_t flags, int &iptkey)
 			++m_selected;
 			validate_selection(1);
 		}
-		top_line += (m_selected >= top_line + m_visible_items + (top_line != 0));
-		if (m_selected >= (top_line + m_visible_items + (top_line != 0)))
-			top_line++;
+		follow_selection();
 		updated = true;
 	}
 
-	// page up backs up by m_visible_items
+	// page up backs up by m_visible_lines, and so does the list: it is as far as the rows go
 	if (exclusive_input_pressed(iptkey, IPT_UI_PAGE_UP, 6))
 	{
 		if (flags & PROCESS_CUSTOM_NAV)
 			return updated;
-		m_selected -= m_visible_items;
-		top_line -= m_visible_items - (last_item_visible() ? 1 : 0);
+		m_selected -= m_visible_lines;
+		top_line -= m_visible_lines;
 		if (m_selected < 0)
 			m_selected = 0;
+		if (top_line < 0)
+			top_line = 0;
 		validate_selection(1);
 		updated = true;
 	}
 
-	// page down advances by m_visible_items
+	// page down advances by m_visible_lines, and so does the list: it is as far as the rows go
 	if (exclusive_input_pressed(iptkey, IPT_UI_PAGE_DOWN, 6))
 	{
 		if (flags & PROCESS_CUSTOM_NAV)
 			return updated;
 		m_selected += m_visible_lines - 2 + is_first_selected();
-		top_line += m_visible_lines - 2;
+		top_line = std::min(top_line + m_visible_lines - 2, std::max(item_rows(int(m_items.size())) - m_visible_lines, 0));
 
 		if (m_selected > m_items.size() - 1)
 			m_selected = m_items.size() - 1;
@@ -1854,7 +1866,7 @@ bool menu::custom_ui_back()
 	return false;
 }
 
-std::tuple<int, bool, bool> menu::custom_pointer_updated(bool changed, ui_event const &uievt)
+pointer_result menu::custom_pointer_updated(bool changed, ui_event const &uievt)
 {
 	return std::make_tuple(IPT_INVALID, false, false);
 }
@@ -1896,7 +1908,8 @@ void menu::select_first_item()
 
 void menu::select_last_item()
 {
-	m_selected = top_line = m_items.size() - 1;
+	m_selected = m_items.size() - 1;
+	top_line = std::max(item_rows(int(m_items.size())) - m_visible_lines, 0);
 	validate_selection(-1);
 }
 
@@ -1951,11 +1964,14 @@ bool menu::check_metrics()
 {
 	std::pair<uint32_t, uint32_t> const uisize(target().width(), target().height());
 	float const aspect = machine().render().ui_aspect(target());
-	if ((uisize == m_last_size) && (std::fabs(1.0F - (aspect / m_last_aspect)) < 1e-6F))
+	// the metrics also derive from the rows, the padding and the font, which the metrics epoch of the UI stands for
+	uint32_t const epoch(ui().metrics_epoch());
+	if ((uisize == m_last_size) && (std::fabs(1.0F - (aspect / m_last_aspect)) < 1e-6F) && (epoch == m_last_epoch))
 		return false;
 
 	m_last_size = uisize;
 	m_last_aspect = aspect;
+	m_last_epoch = epoch;
 	recompute_metrics(uisize.first, uisize.second, aspect);
 	return true;
 }
@@ -2000,19 +2016,20 @@ bool menu::do_rebuild()
 
 void menu::force_visible_selection()
 {
-	int const first(top_line ? (top_line + 1) : 0);
-	int const last(top_line + m_visible_lines - ((m_items.size() > (top_line + m_visible_lines)) ? 1 : 0));
-	if (first > m_selected)
+	// the items of the first and of the last of the rows in view
+	int const first(row_item(top_line));
+	int const last(row_item(top_line + m_visible_lines - 1));
+	if (item_rows(m_selected + 1) <= top_line)
 	{
 		m_selected = first;
-		while (!is_selectable(m_items[m_selected]))
+		while (!is_selectable(m_items[m_selected]) || is_heading(m_selected))
 			++m_selected;
 		assert(last > m_selected);
 	}
-	else if (last <= m_selected)
+	else if (item_rows(m_selected + 1) > (top_line + m_visible_lines))
 	{
-		m_selected = last - 1;
-		while (!is_selectable(m_items[m_selected]))
+		m_selected = last;
+		while (!is_selectable(m_items[m_selected]) || is_heading(m_selected))
 			--m_selected;
 		assert(first <= m_selected);
 	}
@@ -2138,9 +2155,308 @@ text_layout menu::create_layout(float width, text_layout::text_justify justify, 
 //  highlight
 //-------------------------------------------------
 
-void menu::highlight(float x0, float y0, float x1, float y1, rgb_t bgcolor)
+void menu::highlight(float x0, float y0, float x1, float y1, rgb_t bgcolor, box_corners round)
 {
-	container().add_quad(x0, y0, x1, y1, bgcolor, m_global_state.hilight_texture(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_TEXWRAP(1) | PRIMFLAG_PACKABLE);
+	ui().painter().fill(container(), x0, y0, x1, y1, ui().target_row_height() * 0.3F, bgcolor, round);
+}
+
+
+//-------------------------------------------------
+//  focus_ring - draw the ring that marks what has the focus
+//-------------------------------------------------
+
+void menu::focus_ring(float x0, float y0, float x1, float y1, box_corners round)
+{
+	ui().painter().focus_ring(container(), x0, y0, x1, y1, ui().target_row_height() * 0.3F, ui().colors().focus_outline_color(), round);
+}
+
+
+//-------------------------------------------------
+//  is_heading - whether the item is a heading that is not the first of the list
+//-------------------------------------------------
+
+bool menu::is_heading(int itemnum) const
+{
+	assert(0 <= itemnum);
+	assert(int(m_items.size()) > itemnum);
+	return (0 < itemnum) && (m_items[itemnum].flags() & FLAG_UI_HEADING);
+}
+
+
+//-------------------------------------------------
+//  has_heading_gap - whether an empty row stands over the item
+//-------------------------------------------------
+
+bool menu::has_heading_gap(int itemnum) const
+{
+	return is_heading(itemnum) && (menu_item_type::SEPARATOR != m_items[itemnum - 1].type());
+}
+
+
+//-------------------------------------------------
+//  item_rows - the rows the first items of the list take
+//-------------------------------------------------
+
+int menu::item_rows(int items) const
+{
+	assert(0 <= items);
+	assert(int(m_items.size()) >= items);
+	int rows(items);
+	for (int itemnum = 1; itemnum < items; ++itemnum)
+		rows += int(has_heading_gap(itemnum));
+	return rows;
+}
+
+
+//-------------------------------------------------
+//  row_item - the item of the row, the empty row over a heading being the heading's
+//-------------------------------------------------
+
+int menu::row_item(int row) const
+{
+	assert(0 <= row);
+	assert(item_rows(int(m_items.size())) > row);
+	// the first item whose rows reach the row, the empty one over a heading being the heading's first
+	int itemnum(std::min(row, int(m_items.size()) - 1));
+	while ((item_rows(itemnum + 1) - 1) < row)
+		++itemnum;
+	while (item_rows(itemnum) > row)
+		--itemnum;
+	return itemnum;
+}
+
+//-------------------------------------------------
+//  draw_heading_rules - draw the rules either side of a heading
+//-------------------------------------------------
+
+void menu::draw_heading_rules(float x1, float x2, float mid, float heading_width, rgb_t text_color)
+{
+	// the rules end a border short of the text, and a heading as wide as its row has none
+	float const gap(((x2 - x1) - heading_width) * 0.5F);
+	if (lr_border() >= gap)
+		return;
+
+	rgb_t const separator(text_color.set_a(0x40));
+	container().add_line(x1, mid, (x1 + gap) - lr_border(), mid, line_width(), separator, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+	container().add_line((x2 - gap) + lr_border(), mid, x2, mid, line_width(), separator, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+}
+
+
+//-------------------------------------------------
+//  draw_title_box - draw the box of a title, as wide as what it titles, with room for its text
+//-------------------------------------------------
+
+void menu::draw_title_box(float x1, float y1, float x2, float text_height, rgb_t fill, box_corners round)
+{
+	ui().draw_title_box(container(), x1, y1, x2, y1 + text_height + (2.0F * tb_border()), fill, false, round);
+}
+
+
+//-------------------------------------------------
+//  missing_content_height - the height the sign of missing content takes in a rectangle
+//-------------------------------------------------
+
+float menu::missing_content_height(float width, float height, std::string_view why) const
+{
+	auto const [pixels_wide, pixels_high] = target_size();
+	float const side_pixels((std::min)(width * float(pixels_wide), height * float(pixels_high)) * 0.3F);
+	return (side_pixels / float(pixels_high)) + (float(why.empty() ? 1 : 2) * (gutter_width() + line_height()));
+}
+
+
+//-------------------------------------------------
+//  draw_missing_content - draw the sign of missing content in the middle of a rectangle
+//-------------------------------------------------
+
+void menu::draw_missing_content(float left, float top, float right, float bottom, ui::icon which, std::string_view what, std::string_view why)
+{
+	// the square takes as many pixels of the target each way as it is counted in
+	float const width(right - left);
+	float const height(bottom - top);
+	auto const [pixels_wide, pixels_high] = target_size();
+	float const side_pixels((std::min)(width * float(pixels_wide), height * float(pixels_high)) * 0.3F);
+	float const side(side_pixels / float(pixels_high));
+	float const side_across(side_pixels / float(pixels_wide));
+	float const block_height(missing_content_height(width, height, why));
+	if (!(0.0F < side_pixels) || (block_height > height))
+		return;
+	float const picture_left(left + (0.5F * (width - side_across)));
+	float const block_top(top + (0.5F * (height - block_height)));
+	rgb_t const ink(ui().colors().icon_color(ui().colors().background_color()));
+	container().add_quad(
+			picture_left, block_top, picture_left + side_across, block_top + side,
+			rgb_t(ink).set_a(ink.a() / 2), &ui().icons().texture(which, s32(side_pixels)),
+			PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_PACKABLE);
+	std::string_view const lines[] = { what, why };
+	for (unsigned line = 0; (why.empty() ? 1U : 2U) > line; ++line)
+	{
+		ui().draw_text_full(
+				target(),
+				lines[line],
+				left, block_top + side + (float(line + 1) * gutter_width()) + (float(line) * line_height()), width,
+				text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
+				mame_ui_manager::NORMAL, ink, rgb_t::transparent(),
+				nullptr, nullptr,
+				line_height());
+	}
+}
+
+
+//-------------------------------------------------
+//  draw_search_box - draw the search typed in a list in a box of its own over the list
+//-------------------------------------------------
+
+void menu::draw_search_box(std::string_view search, float left, float right, float bottom)
+{
+	// the icon is as many pixels wide as high and lies on whole pixels, that it stays sharp
+	std::string text(search);
+	text.append(1, '_');
+	auto const [pixels_wide, pixels_high] = target_size();
+	float const side_pixels((std::max)(1.0F, std::floor(line_height() * float(pixels_high))));
+	float const side(side_pixels / float(pixels_high));
+	float const side_across(side_pixels / float(pixels_wide));
+	float const text_width(get_string_width(text));
+	float const text_size((std::min)(1.0F, ((right - left) - (3.0F * lr_border()) - side_across) / text_width));
+	float const x1(left + side_across + (text_width * text_size) + (3.0F * lr_border()));
+	float const y2(bottom);
+	float const y1(y2 - line_height() - (2.0F * tb_border()));
+	ui().draw_hint_box(container(), left, y1, x1, y2, ui().colors().hint_bg_color(), box_corners::DIAGONAL);
+	float const icon_left(std::floor((left + lr_border()) * float(pixels_wide)) / float(pixels_wide));
+	float const icon_top(std::floor((y1 + tb_border()) * float(pixels_high)) / float(pixels_high));
+	rgb_t const ink(ui().colors().hint_text_color());
+	container().add_quad(
+			icon_left, icon_top, icon_left + side_across, icon_top + side,
+			ink, &ui().icons().texture(ui::icon::SEARCH, s32(side_pixels)),
+			PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_PACKABLE);
+	ui().draw_text_full(
+			target(), text,
+			left + side_across + (2.0F * lr_border()), y1 + tb_border() + (0.5F * (line_height() - (line_height() * text_size))), text_width * text_size,
+			text_layout::text_justify::LEFT, text_layout::word_wrapping::NEVER,
+			mame_ui_manager::NORMAL, ink, rgb_t::transparent(),
+			nullptr, nullptr, line_height() * text_size);
+}
+
+
+void menu::draw_search_box(std::string_view search)
+{
+	draw_search_box(search, m_items_left - lr_border(), m_items_right, m_items_bottom);
+}
+
+
+//-------------------------------------------------
+//  follow_selection - keep the selection in view after it moved
+//-------------------------------------------------
+
+void menu::follow_selection()
+{
+	if (!m_visible_lines)
+		return;
+
+	int const last(std::max(item_rows(int(m_items.size())) - m_visible_lines, 0));
+	// the row of the selection is the one its text is in, under the empty row of a heading
+	int const selected_row(item_rows(m_selected + 1) - 1);
+	if (is_first_selected() || !last)
+		top_line = 0;
+	else if (is_last_selected())
+		top_line = last;
+	else if (selected_row < (top_line + 1))
+		top_line = std::max(selected_row - 1, 0);
+	else if (selected_row >= (top_line + m_visible_lines - 1))
+		top_line = std::min(selected_row - m_visible_lines + 2, last);
+}
+
+
+//-------------------------------------------------
+//  scroll_list - show the items of the menu from the given line on
+//-------------------------------------------------
+
+void menu::scroll_list(mame_ui_manager::scrollbar const &bar, int top)
+{
+	// the items of the menu themselves: the selection follows if the list moves out from under it
+	if (&bar == &m_scrollbar)
+	{
+		top_line = top;
+		force_visible_selection();
+	}
+}
+
+
+//-------------------------------------------------
+//  scrollbar_active - whether the pointer is on a scrollbar or dragging its thumb
+//-------------------------------------------------
+
+bool menu::scrollbar_active(mame_ui_manager::scrollbar const &bar) const
+{
+	if (!have_pointer())
+		return false;
+	else if (track_pointer::SCROLLBAR == m_pointer_state)
+		return &bar == m_scrollbar_hit;
+	else
+		return mame_ui_manager::scrollbar::part::NONE != bar.hit(pointer_location().first, pointer_location().second);
+}
+
+
+//-------------------------------------------------
+//  press_scrollbar - take the pointer if the primary button went down on a scrollbar
+//-------------------------------------------------
+
+bool menu::press_scrollbar(std::pair<float, float> location)
+{
+	for (mame_ui_manager::scrollbar *bar : m_scrollbars)
+	{
+		switch (bar->hit(location.first, location.second))
+		{
+		case mame_ui_manager::scrollbar::part::NONE:
+			break;
+
+		case mame_ui_manager::scrollbar::part::THUMB:
+			// the thumb is dragged from where it was grabbed
+			m_scrollbar_hit = bar;
+			bar->grab();
+			m_scroll_drag = true;
+			m_pointer_state = track_pointer::SCROLLBAR;
+			m_pointer_down = location;
+			return true;
+
+		case mame_ui_manager::scrollbar::part::TRACK:
+			// the track pages towards the press at once, and again after a pause if it is held there
+			m_scrollbar_hit = bar;
+			m_scroll_drag = false;
+			m_pointer_state = track_pointer::SCROLLBAR;
+			m_pointer_down = location;
+			m_pointer_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
+			scroll_list(*bar, bar->paged_top(location.second));
+			return true;
+		}
+	}
+	m_scrollbar_hit = nullptr;
+	return false;
+}
+
+
+//-------------------------------------------------
+//  update_scrollbar_click - track the pointer on the scrollbar it took
+//-------------------------------------------------
+
+bool menu::update_scrollbar_click()
+{
+	assert(track_pointer::SCROLLBAR == m_pointer_state);
+
+	auto const location(pointer_location());
+	if (m_scrollbar_hit->shown())
+	{
+		if (m_scroll_drag)
+		{
+			scroll_list(*m_scrollbar_hit, m_scrollbar_hit->dragged_top(location.second, m_pointer_down.second));
+		}
+		else if ((std::chrono::steady_clock::now() >= m_pointer_repeat) && (mame_ui_manager::scrollbar::part::TRACK == m_scrollbar_hit->hit(location.first, location.second)))
+		{
+			// the track pages again towards the pointer that stays on it
+			m_pointer_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
+			scroll_list(*m_scrollbar_hit, m_scrollbar_hit->paged_top(location.second));
+		}
+	}
+	return true;
 }
 
 
@@ -2163,14 +2479,20 @@ void menu::extra_text_draw_box(float origx1, float origx2, float origy, float ys
 {
 	// get the size of the text
 	auto layout = create_layout();
-	layout.add_text(text);
+	layout.add_text(text, ui().colors().text_color());
 
 	// position this extra text
 	float x1, y1, x2, y2;
 	extra_text_position(origx1, origx2, origy, yspan, layout, direction, x1, y1, x2, y2);
 
-	// draw a box
-	ui().draw_outlined_box(container(), x1, y1, x2, y2, ui().colors().background_color());
+	// a box above the menu lies on the box of the menu, without a shadow of its own: the pile casts one
+	if (0 > direction)
+		ui().draw_outlined_box(container(), x1, y1, x2, y2, ui().colors().background_color(), false, box_corners::TOP);
+	else
+	{
+		draw_shadow(x1, y1, x2, y2);
+		ui().draw_outlined_box(container(), x1, y1, x2, y2, ui().colors().background_color(), false);
+	}
 
 	// take off the borders
 	x1 += lr_border();
@@ -2204,7 +2526,8 @@ void menu::extra_text_position(float origx1, float origx2, float origy, float ys
 	x1 = 0.5F - (0.5F * maxwidth);
 	x2 = x1 + maxwidth;
 	y1 = origy + (yspan * direction);
-	y2 = origy + (tb_border() * direction);
+	// a box above lies over the top border of the box of the menu, the two being one line
+	y2 = origy + tb_border();
 
 	if (y1 > y2)
 		std::swap(y1, y2);

@@ -4,69 +4,127 @@
 #define MAME_FRONTEND_UI_TOOLBAR_IPP
 #pragma once
 
+// the drawings of the icons the interface has, as SVG text; included by the file that keeps them as textures, after the
+// header that numbers them
+
 namespace ui {
 
 namespace {
 
 // TODO: move this to external image files and zlib compress them into a source file as part of the build process
-char const *const toolbar_icons_svg[] = {
-		// favourites star
-		"<?xml version='1.0' encoding='UTF-8' standalone='no'?>"
-		"<svg xmlns:svg='http://www.w3.org/2000/svg' xmlns='http://www.w3.org/2000/svg' version='1.1' height='104' width='104'>"
-			"<path fill='#ffef0f' stroke='#ffdf1f' stroke-width='8' stroke-linejoin='round' d='m 50,6 11,35 h 37 l -30,22 12,35 -30,-21 -30,21 12,-35 -30,-22 h 37 z' />"
-		"</svg>",
-		// save diskette
-		"<?xml version='1.0' encoding='UTF-8' standalone='no'?>"
-		"<svg xmlns:svg='http://www.w3.org/2000/svg' xmlns='http://www.w3.org/2000/svg' version='1.1' height='100' width='100'>"
-			"<path fill='#ffcf0f' d='m 0,3 a 3,3 0 0,1 3,-3 h 90 l 7,7 v 90 a 3,3 0 0,1 -3,3 h -94 a 3,3 0 0,1 -3,-3 z m 3,89 v 4 h 5 v -4 z m 89,0 v 4 h 5 v -4 z' />"
-			"<path fill='#ffbf1f' d='m 10,0 h 67 v 32 a 3,3 0 0,1 -3,3 h -61 a 3,3 0 0,1 -3,-3 z' />"
-			"<path fill='#b0b0b0' d='m 24,0 h 53 v 31 a 3,3 0 0,1 -3,3 h -47 a 3,3 0 0,1 -3,-3 z m 31,5 v 25 h 13 v -25 z' />"
-			"<path fill='#ffbf1f' d='m 10,47 a 3,3 0 0,1 3,-3 h 74 a 3,3 0 0,1 3,3 v 53 h -80 z' />"
-			"<path fill='#e7e7e7' d='m 11,48 a 3,3 0 0,1 3,-3 h 72 a 3,3 0 0,1 3,3 v 40 h -78 z' />"
-			"<path fill='#f71f1f' d='m 11,87 h 78 v 9 a 3,3 0 0,1 -3,3 h -72 a 3,3 0 0,1 -3,-3 z' />"
-		"</svg>",
-		// audit magnifying glass
-		"<?xml version='1.0' encoding='UTF-8' standalone='no'?>"
-		"<svg xmlns:svg='http://www.w3.org/2000/svg' xmlns='http://www.w3.org/2000/svg' version='1.1' height='100' width='100'>"
-			"<path fill-opacity='0' stroke='#bfbfbf' stroke-linecap='butt' stroke-width='8' d='m 68,68 -10,-10' />"
-			"<path fill-opacity='0' stroke='#cf8f3f' stroke-linecap='round' stroke-width='16' d='m 92,92 -22,-22' />"
-			"<circle cx='36' cy='36' r='36' fill='#cfcfcf' />"
-			"<circle cx='36' cy='36' r='30' fill='#9ebeff' />"
-			"<path fill-opacity='0' stroke='#b9cef7' stroke-linecap='round' stroke-width='10' d='m 16,36 a 20,20 0 0,1 20,-20' />"
-		"</svg>",
-		// info
-		"<?xml version='1.0' encoding='UTF-8' standalone='no'?>"
-		"<svg xmlns:svg='http://www.w3.org/2000/svg' xmlns='http://www.w3.org/2000/svg' version='1.1' height='100' width='100'>"
-			"<circle cx='50' cy='50' r='47' fill='#001fff' stroke='#3f56ff' stroke-width='6' stroke-opacity='0.8' />"
-			"<circle cx='50' cy='20' r='10' fill='#ffffff' />"
-			"<path fill='#ffffff' d='m 59,38 v 34 a 10,4 0 0,0 10,4 v 8 h -36 v -8 a 10,4 0 0,0 10,-4 v -23 a 8,4 0 0,0 -8,-4 v -6 z' />"
-		"</svg>",
-		// previous menu
-		"<?xml version='1.0' encoding='UTF-8' standalone='no'?>"
-		"<svg xmlns:svg='http://www.w3.org/2000/svg' xmlns='http://www.w3.org/2000/svg' version='1.1' height='100' width='100'>"
-			"<rect y='8' x='8' height='84' width='84' fill='#3f56ff' stroke='#3f56ff' stroke-width='16' stroke-opacity='0.8' stroke-linejoin='round' />"
-			"<rect y='10' x='10' height='80' width='80' fill='#001fff' stroke='#001fff' stroke-width='8' stroke-linejoin='round' />"
-			"<path fill='#ffffff' stroke='#ffffff' stroke-width='8' stroke-linejoin='round' d='m 16,46 28,-28 v 16 q 40,12 40,48 q -10,-24 -40,-24 v 16 z' />"
-		"</svg>",
-		// exit
-		"<?xml version='1.0' encoding='UTF-8' standalone='no'?>"
-		"<svg xmlns:svg='http://www.w3.org/2000/svg' xmlns='http://www.w3.org/2000/svg' version='1.1' height='100' width='100'>"
-			"<rect y='8' x='8' height='84' width='84' fill='#ff3f3f' fill-opacity='0.8' stroke='#ff3f3f' stroke-opacity='0.8' stroke-width='16' stroke-linejoin='round' />"
-			"<rect y='10' x='10' height='80' width='80' fill='#ff0000' stroke='#ff0000' stroke-width='8' stroke-linejoin='round' />"
-			"<path fill='#ffffff' stroke='#ffffff' stroke-width='8' stroke-linejoin='round' d='m 16,24 8,-8 26,26 26,-26 8,8 -26,26 26,26 -8,8 -26,-26 -26,26 -8,-8 26,-26 z' />"
-		"</svg>" };
 
-enum
+// the icons of the toolbar are drawn as lines of the ninth of their width, white, in a square of a hundred with room
+// for the line around it
+void append_icon_header(std::string &xml)
 {
-	TOOLBAR_BITMAP_FAVORITE,
-	TOOLBAR_BITMAP_SAVE,
-	TOOLBAR_BITMAP_AUDIT,
-	TOOLBAR_BITMAP_INFO,
-	TOOLBAR_BITMAP_PREVMENU,
-	TOOLBAR_BITMAP_EXIT
-};
+	xml.append("<?xml version='1.0' encoding='UTF-8' standalone='no'?>")
+			.append("<svg xmlns:svg='http://www.w3.org/2000/svg' xmlns='http://www.w3.org/2000/svg' version='1.1' height='116' width='116' viewBox='-8 -8 116 116'>")
+			.append("<g fill='none' stroke='#ffffff' stroke-width='9' stroke-linejoin='round' stroke-linecap='round'>");
+}
 
-constexpr size_t UI_TOOLBAR_BUTTONS = std::size(toolbar_icons_svg);
+void append_icon_footer(std::string &xml)
+{
+	xml.append("</g></svg>");
+}
+
+// the frame of the buttons that go back, that leave and that show and hide the panels
+constexpr char const *const TOOLBAR_ICON_FRAME =
+		"<rect x='8' y='8' width='84' height='84' rx='18' />";
+
+// the star of the favourites
+constexpr char const *const TOOLBAR_ICON_STAR =
+		"<path d='M 50,12 60.3,39.8 90,41 66.6,59.4 74.7,88 50,71.5 25.3,88 33.4,59.4 10,41 39.7,39.8 Z' />";
+
+// the magnifier of looking for something: the audit of the media, and the search typed in a list
+constexpr char const *const TOOLBAR_ICON_MAGNIFIER =
+		"<circle cx='43' cy='43' r='33' />"
+		"<path d='M 66.5,66.5 91,91' />";
+
+// the icons of the buttons of the toolbar: the favourites star, the diskette of the export, the
+// magnifier of the audit, the sign of the information, the way back, the way out, and the star of
+// an item that is a favourite
+std::array<std::string, unsigned(icon::SEARCH)> const &toolbar_icons()
+{
+	static const std::array<std::string, unsigned(icon::SEARCH)> icons = [] {
+		std::array<std::string, unsigned(icon::SEARCH)> result;
+		for (std::string &xml : result)
+			append_icon_header(xml);
+		result[unsigned(icon::FAVORITE)].append(TOOLBAR_ICON_STAR);
+		result[unsigned(icon::SAVE)]
+				.append("<path d='M 28,8 H 82 L 92,18 V 88 A 4,4 0 0,1 88,92 H 12 A 4,4 0 0,1 8,88 V 12 A 4,4 0 0,1 12,8 Z' />")
+				.append("<path d='M 28,8 V 30 A 3,3 0 0,0 31,33 H 69 A 3,3 0 0,0 72,30 V 8' />")
+				.append("<path d='M 26,92 V 62 A 3,3 0 0,1 29,59 H 71 A 3,3 0 0,1 74,62 V 92' />");
+		result[unsigned(icon::AUDIT)].append(TOOLBAR_ICON_MAGNIFIER);
+		result[unsigned(icon::INFO)]
+				.append("<circle cx='50' cy='50' r='43' />")
+				.append("<circle cx='50' cy='26.5' r='5.5' fill='#ffffff' stroke='none' />")
+				.append("<path d='M 50,44 V 72' />");
+		result[unsigned(icon::PREVMENU)]
+				.append(TOOLBAR_ICON_FRAME)
+				.append("<path d='M 46,30 26,50 46,70 M 26,50 H 56 A 18,18 0 0,0 74,32' />");
+		result[unsigned(icon::EXIT)]
+				.append(TOOLBAR_ICON_FRAME)
+				.append("<path d='M 34,34 66,66 M 66,34 34,66' />");
+		result[unsigned(icon::FAVORITE_SET)]
+				.append("<g fill='#ffffff' stroke='#ffffff'>").append(TOOLBAR_ICON_STAR).append("</g>");
+		for (std::string &xml : result)
+			append_icon_footer(xml);
+		return result;
+	}();
+	return icons;
+}
+
+// the sign of a missing image: a camera on a plate, in a square of a hundred; white where the plate is, the camera left
+// out
+std::string no_image_icon()
+{
+	std::string xml;
+	xml.append("<?xml version='1.0' encoding='UTF-8' standalone='no'?>")
+			.append("<svg xmlns:svg='http://www.w3.org/2000/svg' xmlns='http://www.w3.org/2000/svg' version='1.1' height='100' width='100' viewBox='0 0 100 100'>")
+			.append("<path fill='#ffffff' fill-rule='evenodd' d='");
+	// the plate
+	xml.append("M 18,0 H 82 A 18,18 0 0,1 100,18 V 82 A 18,18 0 0,1 82,100 H 18 A 18,18 0 0,1 0,82 V 18 A 18,18 0 0,1 18,0 Z ");
+	// the body of the camera, above and below the line across it
+	xml.append("M 16,27.4 H 84 A 6,6 0 0,1 90,33.4 V 43.6 H 10 V 33.4 A 6,6 0 0,1 16,27.4 Z ");
+	xml.append("M 10,45.6 H 90 V 72.9 A 6,6 0 0,1 84,78.9 H 16 A 6,6 0 0,1 10,72.9 Z ");
+	// the lens: a ring, and the glass in it
+	xml.append("M 39.9,52.8 A 18.1,18.1 0 0,1 76.1,52.8 A 18.1,18.1 0 0,1 39.9,52.8 Z ");
+	xml.append("M 46.9,52.8 A 11.1,11.1 0 0,1 69.1,52.8 A 11.1,11.1 0 0,1 46.9,52.8 Z ");
+	// the band of the line across the body that lies within the lens is the ring and the glass again, so that the line
+	// stops at the lens
+	xml.append("M 42.41,43.6 H 73.59 A 18.1,18.1 0 0,1 74.61,45.6 H 41.39 A 18.1,18.1 0 0,1 42.41,43.6 Z ");
+	// the finder above the body with its window, and the two buttons
+	xml.append("M 41.1,20.6 H 60.8 L 63.9,25.8 H 37.5 Z ");
+	xml.append("M 47.6,21.8 H 54.4 V 25 H 47.6 Z ");
+	xml.append("M 21.3,23.6 H 26.9 L 27.3,25.8 H 20.5 Z ");
+	xml.append("M 73.4,22.6 H 81.7 L 82.6,25.8 H 72.5 Z");
+	xml.append("' /></svg>");
+	return xml;
+}
+
+// the icon of a button that shows and hides a panel: its frame divided crosswise into a third and two thirds, the third
+// on the side of its panel, filled while the panel is shown
+std::string panel_toggle_icon(bool bottom, bool far, bool shown)
+{
+	// the frame's line is the ninth of the icon wide, and the third is filled up to its inner edge
+	std::string xml;
+	append_icon_header(xml);
+	xml.append(TOOLBAR_ICON_FRAME);
+	xml.append(bottom ? "<path d='M 8,64 H 92' />" : (far ? "<path d='M 64,8 V 92' />" : "<path d='M 36,8 V 92' />"));
+	if (shown)
+	{
+		xml.append("<path fill='#ffffff' stroke='none' d='");
+		xml.append(
+				bottom
+				? "M 12.5,64 V 74 A 13.5,13.5 0 0,0 26,87.5 H 74 A 13.5,13.5 0 0,0 87.5,74 V 64 Z"
+				: far
+				? "M 64,12.5 H 74 A 13.5,13.5 0 0,1 87.5,26 V 74 A 13.5,13.5 0 0,1 74,87.5 H 64 Z"
+				: "M 36,12.5 H 26 A 13.5,13.5 0 0,0 12.5,26 V 74 A 13.5,13.5 0 0,0 26,87.5 H 36 Z");
+		xml.append("' />");
+	}
+	append_icon_footer(xml);
+	return xml;
+}
 
 } // anonymous namespace
 

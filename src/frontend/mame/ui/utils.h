@@ -361,12 +361,14 @@ private:
 
 #define MAX_CHAR_INFO            256
 
+// the panels of the selection menus that are hidden; the values add up
 enum
 {
 	SHOW_PANELS = 0,
-	HIDE_LEFT_PANEL,
-	HIDE_RIGHT_PANEL,
-	HIDE_BOTH
+	HIDE_LEFT_PANEL = 1,
+	HIDE_RIGHT_PANEL = 2,
+	HIDE_BOTH = HIDE_LEFT_PANEL | HIDE_RIGHT_PANEL,
+	HIDE_BOTTOM_PANEL = 4
 };
 
 // FIXME: this stuff shouldn't all be globals

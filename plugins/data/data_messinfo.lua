@@ -21,6 +21,10 @@ function dat.check(set, softlist)
 	if not drvinfo then
 		status, drvinfo = pcall(datread, 'drv', 'info', sourcefile:match('[^/\\]*$'))
 	end
+	-- the placeholder a machine nobody wrote about gets tells nothing: offer the view only with driver notes
+	if not drvinfo and info:find('<No certified information found', 1, true) then
+		return nil
+	end
 	if drvinfo then
 		info = info .. _p('plugin-data', '\n\n--- DRIVER INFO ---\nDriver: ') .. sourcefile .. '\n\n' .. drvinfo
 	end

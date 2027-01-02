@@ -149,7 +149,7 @@ void menu_file_create::recompute_metrics(uint32_t width, uint32_t height, float 
 {
 	menu::recompute_metrics(width, height, aspect);
 
-	set_custom_space(line_height() + 3.0F * tb_border(), 0.0F);
+	set_custom_space(1.0F, 2.0F, 0.0F, 0.0F, true);
 }
 
 

@@ -254,6 +254,7 @@ bool menu_network_devices::handle(event const *ev)
 menu_bookkeeping::menu_bookkeeping(mame_ui_manager &mui, render_target &target) : menu_textbox(mui, target)
 {
 	set_process_flags(PROCESS_CUSTOM_NAV);
+	set_heading(_("menu-main", "Bookkeeping Info"));
 }
 
 menu_bookkeeping::~menu_bookkeeping()
@@ -977,6 +978,7 @@ bool menu_plugins_configure::handle(event const *ev)
 		{
 			p->m_start = !p->m_start;
 			ev->item->set_subtext(p->m_start ? _("On") : _("Off"));
+			ev->item->set_color_state(p->m_start ? menu_item_color_state::ON : menu_item_color_state::OFF);
 			ev->item->set_flags(p->m_start ? FLAG_LEFT_ARROW : FLAG_RIGHT_ARROW);
 			return true;
 		}

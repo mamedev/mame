@@ -15,6 +15,8 @@
 #include "ui/selmenu.h"
 #include "ui/utils.h"
 
+#include "lrucache.h"
+
 #include <functional>
 
 
@@ -56,6 +58,9 @@ private:
 	unsigned m_searched_fields;
 	bool m_populated_favorites;
 
+	// what was found about the information on the items of the list, by driver, and by item in the favourites
+	util::lru_cache_map<void const *, bool> m_has_info;
+
 	static bool s_first_start;
 
 	virtual void populate() override;
@@ -70,9 +75,12 @@ private:
 	virtual void show_config_menu(int index) override;
 	virtual bool accept_search() const override { return !isfavorite(); }
 
-	// text for main top/bottom panels
-	virtual void make_topbox_text(std::string &line0, std::string &line1, std::string &line2) const override;
+	// text for the header, and for the info under the list
+	virtual void make_topbox_text(std::string &title, std::string &filter) const override;
 	virtual std::string make_software_description(ui_software_info const &software, ui_system_info const *system) const override;
+	// the signs at the right of a row of the list
+	virtual bool item_is_favorite(void *itemref) const override;
+	virtual bool item_has_info(void *itemref) override;
 
 	// filter navigation
 	virtual void filter_selected(int index) override;

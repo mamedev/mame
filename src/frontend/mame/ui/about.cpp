@@ -72,7 +72,20 @@ void menu_about::recompute_metrics(uint32_t width, uint32_t height, float aspect
 	menu_textbox::recompute_metrics(width, height, aspect);
 
 	// make space for the title and revision
-	set_custom_space((line_height() * m_header.size()) + (tb_border() * 3.0F), 0.0F);
+	set_custom_space(float(m_header.size()), 2.0F, 0.0F, 0.0F, true);
+}
+
+
+//-------------------------------------------------
+//  heading width
+//-------------------------------------------------
+
+float menu_about::heading_width() const
+{
+	float width(0.0F);
+	for (std::string const &line : m_header)
+		width = std::max(width, get_string_width(line));
+	return width;
 }
 
 
@@ -85,9 +98,9 @@ void menu_about::custom_render(uint32_t flags, void *selectedref, float top, flo
 	// draw the title
 	draw_text_box(
 			std::begin(m_header), std::end(m_header),
-			origx1, origx2, origy1 - top, origy1 - tb_border(),
+			origx1, origx2, origy1 - top, origy1 + tb_border(),
 			text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE, false,
-			ui().colors().text_color(), UI_GREEN_COLOR);
+			ui().colors().colored_text_color(), ui().colors().accent_color(), box_corners::TOP);
 }
 
 

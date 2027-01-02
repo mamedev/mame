@@ -40,7 +40,6 @@ menu_dats_view::menu_dats_view(mame_ui_manager &mui, render_target &target, cons
 	, m_swinfo(nullptr)
 	, m_issoft(false)
 	, m_current_tab(0)
-	, m_tab_line(1.0F, 0.0F)
 	, m_clicked_tab(-1)
 {
 	set_process_flags(PROCESS_LR_ALWAYS | PROCESS_CUSTOM_NAV);
@@ -85,7 +84,6 @@ menu_dats_view::menu_dats_view(mame_ui_manager &mui, render_target &target, cons
 	, m_short(swinfo.shortname)
 	, m_long(swinfo.longname)
 	, m_parent(swinfo.parentname)
-	, m_tab_line(1.0F, 0.0F)
 	, m_clicked_tab(-1)
 {
 	set_process_flags(PROCESS_LR_ALWAYS | PROCESS_CUSTOM_NAV);
@@ -148,6 +146,11 @@ void menu_dats_view::add_info_text(text_layout &layout, std::string_view text, r
 					: text;
 			text.remove_prefix(line.length());
 
+			// the line ends a row, and the rows are drawn one under the other, each in a line of its own; a row too
+			// wide for the layout goes on in a second line, followed by an empty one, so that the rows stay apart
+			size_t const lines(layout.lines());
+			bool const next_empty(text.starts_with('\n'));
+
 			// split on the first tab
 			auto const split = line.find('\t');
 			if (std::string_view::npos != split)
@@ -160,6 +163,13 @@ void menu_dats_view::add_info_text(text_layout &layout, std::string_view text, r
 			{
 				layout.add_text(line, text_layout::text_justify::LEFT, color, rgb_t::transparent(), size);
 			}
+
+			// the last row of the text may be left open, which is closed to be counted
+			if (line.back() != '\n')
+				layout.add_text("\n", text_layout::text_justify::LEFT, color, rgb_t::transparent(), size);
+
+			if ((lines + 2) <= layout.lines() && !next_empty)
+				layout.add_text("\n", text_layout::text_justify::LEFT, color, rgb_t::transparent(), size);
 		}
 	}
 	else
@@ -189,7 +199,6 @@ bool menu_dats_view::handle(event const *ev)
 			if (m_current_tab > 0)
 			{
 				m_current_tab--;
-				m_tab_line = std::make_pair(1.0F, 0.0F);
 				m_clicked_tab = -1;
 				reset_layout();
 				return true;
@@ -200,7 +209,6 @@ bool menu_dats_view::handle(event const *ev)
 			if ((m_current_tab + 1) < m_items_list.size())
 			{
 				m_current_tab++;
-				m_tab_line = std::make_pair(1.0F, 0.0F);
 				m_clicked_tab = -1;
 				reset_layout();
 				return true;
@@ -228,11 +236,28 @@ void menu_dats_view::recompute_metrics(uint32_t width, uint32_t height, float as
 {
 	menu_textbox::recompute_metrics(width, height, aspect);
 
-	m_tab_line = std::make_pair(1.0F, 0.0F);
 	m_clicked_tab = -1;
 
-	set_custom_space(2.0F * line_height() + 4.0F * tb_border(), line_height() + 3.0F * tb_border());
+	// the title lies on the tabs, which are the top of the box of the text: the pile takes a line with its padding
+	// for each; under the box, the hint of the revision
+	bool const tabs(!m_items_list.empty());
+	set_custom_space(tabs ? 2.0F : 1.0F, tabs ? 4.0F : 2.0F, tabs ? 1.0F : 0.0F, tabs ? HINT_BOX_BORDERS : 0.0F, true);
 }
+
+//-------------------------------------------------
+//  heading width
+//-------------------------------------------------
+
+float menu_dats_view::heading_width() const
+{
+	// the box is as wide as its title, or as its tabs with a gutter at either side of the label of each
+	float const title(get_string_width(m_issoft ? m_swinfo->longname : m_system->description));
+	float tabs(float(m_items_list.size()) * (2.0F * gutter_width()));
+	for (auto const &item : m_items_list)
+		tabs += get_string_width(item.label);
+	return (std::max)(title, tabs);
+}
+
 
 //-------------------------------------------------
 //  perform our special rendering
@@ -240,131 +265,94 @@ void menu_dats_view::recompute_metrics(uint32_t width, uint32_t height, float as
 
 void menu_dats_view::custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2)
 {
-	float maxwidth;
-	std::string_view const driver = m_issoft ? m_swinfo->longname : m_system->description;
+	std::string_view const driver(m_issoft ? m_swinfo->longname : m_system->description);
 
-	maxwidth = std::max(origx2 - origx1, get_string_width(driver) + (2.0F * lr_border()));
-
-	// compute our bounds
-	float x1 = 0.5F - (0.5F * maxwidth);
-	float x2 = x1 + maxwidth;
-	float y1 = origy1 - top;
-	float y2 = y1 + (2.0F * tb_border()) + line_height();
-
-	// draw a box
-	ui().draw_outlined_box(container(), x1, y1, x2, y2, UI_GREEN_COLOR);
-
-	draw_text_normal(
+	// the title lies on the tabs, which are the top of the box of the text; each is open on the side where the next
+	// lies on it, that the line between two of them is one pixel
+	float const tab_top(origy1 - (m_items_list.empty() ? 0.0F : (line_height() + (2.0F * tb_border()))));
+	float const title_top(tab_top - title_height());
+	uint8_t const open_below(uint8_t(box_sides::TOP) | uint8_t(box_sides::LEFT) | uint8_t(box_sides::RIGHT));
+	ui().draw_title_box(
+			container(), origx1, title_top, origx2, tab_top,
+			ui().colors().accent_color(), false, box_corners::TOP, box_sides(open_below));
+	ui().draw_text_full(
+			target(),
 			driver,
-			x1 + lr_border(), y1 + tb_border(), x2 - x1 - (2.0F * lr_border()),
-			text_layout::text_justify::CENTER, ui::text_layout::word_wrapping::NEVER,
-			ui().colors().text_color());
+			origx1 + gutter_width(), title_top + tb_border(), (origx2 - origx1) - (2.0F * gutter_width()),
+			text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
+			mame_ui_manager::NORMAL, ui().colors().colored_text_color(), rgb_t::transparent(),
+			nullptr, nullptr,
+			line_height());
 
-	// draw a box
-	ui().draw_outlined_box(container(), x1, origy1 - line_height() - tb_border(), x2, origy1, ui().colors().background_color());
+	if (m_items_list.empty())
+		return;
 
-	// calculate geometry of tab line
-	if (m_tab_line.first >= m_tab_line.second)
-	{
-		m_tab_line = std::make_pair(origy1 - line_height(), origy1);
+	// the row of the tabs is filled as the box and outlined as its top; the tabs share the width of the box, and
+	// their labels take the largest size at which each fits its tab
+	ui().painter().fill(
+			container(), origx1, tab_top, origx2, origy1, 0.0F, ui().colors().background_color(), box_corners::NONE);
+	float const tabwidth((origx2 - origx1) / float(m_items_list.size()));
+	float text_size(1.0F);
+	for (auto const &item : m_items_list)
+		text_size = (std::min)(text_size, tabwidth / (get_string_width(item.label) + 0.01F));
 
-		// FIXME: deal with overflow when there are a lot of tabs
-		float total(0.0F);
-		for (auto const &elem : m_items_list)
-			total += get_string_width(elem.label);
-		float const space((1.0F - total) / (m_items_list.size() * 2.0F));
-
-		float left(x1 + (space * 0.5F));
-		for (auto &elem : m_items_list)
-		{
-			float const width(get_string_width(elem.label));
-			elem.bounds = std::make_pair(left, left + width + space);
-			left += width + (space * 2.0F);
-		}
-	}
-
-	// draw the text within it
+	m_tab_line = std::make_pair(tab_top, origy1);
 	for (int i = 0; m_items_list.size() > i; ++i)
 	{
 		auto &elem(m_items_list[i]);
+		elem.bounds = std::make_pair(origx1 + (float(i) * tabwidth), origx1 + (float(i + 1) * tabwidth));
 
-		rgb_t fgcolor;
-		rgb_t bgcolor;
-		if (i == m_current_tab)
+		// the tab shown is in the colour of the text with no line under it, as the tabs of the launcher are without the
+		// focus; the others are dimmed
+		rgb_t fgcolor(ui().colors().text_color());
+		rgb_t bgcolor(ui().colors().text_bg_color());
+		if (i != m_current_tab)
 		{
-			fgcolor = rgb_t(0xff, 0xff, 0xff, 0x00);
-			bgcolor = rgb_t(0xff, 0xff, 0xff, 0xff);
-			ui().draw_textured_box(
-					container(),
-					elem.bounds.first, m_tab_line.first, elem.bounds.second, m_tab_line.second,
-					bgcolor, rgb_t(255, 43, 43, 43),
-					hilight_main_texture(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_TEXWRAP(1));
-		}
-		else
-		{
-			bool const hovered(pointer_in_rect(elem.bounds.first, m_tab_line.first, elem.bounds.second, m_tab_line.second));
+			fgcolor = ui().colors().clone_color();
+			bool const hovered(pointer_in_rect(elem.bounds.first, tab_top, elem.bounds.second, origy1));
 			if ((i == m_clicked_tab) && hovered)
 			{
+				// draw selected highlight for tracked item
 				fgcolor = ui().colors().selected_color();
 				bgcolor = ui().colors().selected_bg_color();
-				highlight(elem.bounds.first, m_tab_line.first, elem.bounds.second, m_tab_line.second, bgcolor);
+				highlight(elem.bounds.first, tab_top, elem.bounds.second, origy1, bgcolor, box_corners::NONE);
 			}
 			else if ((i == m_clicked_tab) || (hovered && pointer_idle()))
 			{
+				// draw hover highlight when hovered over or dragged off
 				fgcolor = ui().colors().mouseover_color();
 				bgcolor = ui().colors().mouseover_bg_color();
-				highlight(elem.bounds.first, m_tab_line.first, elem.bounds.second, m_tab_line.second, bgcolor);
-			}
-			else
-			{
-				fgcolor = ui().colors().text_color();
-				bgcolor = ui().colors().text_bg_color();
+				highlight(elem.bounds.first, tab_top, elem.bounds.second, origy1, bgcolor, box_corners::NONE);
 			}
 		}
 
 		ui().draw_text_full(
 				target(),
 				elem.label,
-				elem.bounds.first, m_tab_line.first, elem.bounds.second - elem.bounds.first,
+				elem.bounds.first, tab_top + tb_border() + (0.5F * (line_height() - (line_height() * text_size))),
+				tabwidth,
 				text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER,
 				mame_ui_manager::NORMAL, fgcolor, bgcolor,
 				nullptr, nullptr,
-				line_height());
+				line_height() * text_size);
 	}
 
-	// bottom
-	if (!m_items_list.empty())
-	{
-		std::string const revision(util::string_format(_("Revision: %1$s"), m_items_list[m_current_tab].revision));
-		float const width(get_text_width(
-				revision,
-				0.0F, 0.0F, 1.0F,
-				text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE));
-		maxwidth = std::max(origx2 - origx1, width + (2.0F * lr_border()));
+	// the outline comes last, as a side of the tab shown lies over the fill of the tab next to it
+	ui().painter().tabs(
+			container(), origx1, origx2, tab_top, origy1, int(m_items_list.size()), m_current_tab, 0.0F, ui().rule_color());
 
-		// compute our bounds
-		x1 = 0.5F - (0.5F * maxwidth);
-		x2 = x1 + maxwidth;
-		y1 = origy2 + tb_border();
-		y2 = origy2 + bottom;
-
-		// draw a box
-		ui().draw_outlined_box(container(), x1, y1, x2, y2, UI_GREEN_COLOR);
-
-		// draw the text within it
-		draw_text_normal(
-				revision,
-				x1 + lr_border(), y1 + tb_border(), x2 - x1 - (2.0F * lr_border()),
-				text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
-				ui().colors().text_color());
-	}
+	// the revision of what is shown, in a hint under the box
+	std::string const revision(util::string_format(_("Revision: %1$s"), m_items_list[m_current_tab].revision));
+	std::string_view const text[] = { revision };
+	draw_hint_box(
+			std::begin(text), std::end(text), origx1, origx2, origy2, bottom, text_layout::word_wrapping::TRUNCATE);
 }
 
 //-------------------------------------------------
 //  custom pointer handling
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_dats_view::custom_pointer_updated(bool changed, ui_event const &uievt)
+pointer_result menu_dats_view::custom_pointer_updated(bool changed, ui_event const &uievt)
 {
 	if (0 <= m_clicked_tab)
 	{
@@ -377,7 +365,6 @@ std::tuple<int, bool, bool> menu_dats_view::custom_pointer_updated(bool changed,
 			if (hit && (m_current_tab != m_clicked_tab))
 			{
 				m_current_tab = m_clicked_tab;
-				m_tab_line = std::make_pair(1.0F, 0.0F);
 				reset_layout();
 			}
 			m_clicked_tab = -1;
@@ -420,9 +407,6 @@ void menu_dats_view::populate_text(std::optional<text_layout> &layout, float &wi
 {
 	if (!layout || (layout->width() != width))
 	{
-		m_tab_line = std::make_pair(1.0F, 0.0F);
-		m_clicked_tab = -1;
-
 		std::string buffer;
 		if (!m_items_list.empty())
 		{
@@ -433,8 +417,23 @@ void menu_dats_view::populate_text(std::optional<text_layout> &layout, float &wi
 		}
 		layout.emplace(create_layout(width));
 		add_info_text(*layout, buffer, ui().colors().text_color());
-		lines = std::numeric_limits<int>::max();
+		lines = layout->lines();
 	}
+}
+
+
+//-------------------------------------------------
+//  missing_text - whether no view of information is listed for the system or the software
+//-------------------------------------------------
+
+bool menu_dats_view::missing_text(ui::icon &which, std::string &what, std::string &why)
+{
+	if (!m_items_list.empty())
+		return false;
+	which = ui::icon::INFO;
+	what = _("No information available");
+	why = _("No history or info file has an entry for it.");
+	return true;
 }
 
 } // namespace ui

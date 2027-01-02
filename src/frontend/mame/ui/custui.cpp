@@ -25,6 +25,7 @@
 #include "path.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <locale>
 #include <sstream>
@@ -44,17 +45,56 @@ enum
 	HIDE_MENU,
 
 	INFOS_SIZE = 1,
-	FONT_SIZE,
+	ROWS,
+	PADDING,
 	MUI_FNT,
 	MUI_BOLD,
 	MUI_ITALIC
 };
 
+// what is hidden in the selection menus, by the value of the option
 const char *const HIDE_STATUS[] = {
 		N_("Show All"),
 		N_("Hide Filters"),
 		N_("Hide Info/Image"),
-		N_("Hide Both") };
+		N_("Hide Filters and Info/Image"),
+		N_("Hide System Info"),
+		N_("Hide Filters and System Info"),
+		N_("Hide Info/Image and System Info"),
+		N_("Hide All") };
+
+std::size_t palette_count()
+{
+	return ui_colors::predefined_palettes().size();
+}
+
+char const *palette_name(std::size_t index)
+{
+	return ui_colors::predefined_palettes()[index].name;
+}
+
+char const *palette_value(std::size_t index)
+{
+	return ui_colors::predefined_palettes()[index].id;
+}
+
+std::size_t palette_index(char const *palette)
+{
+	auto const &palettes(ui_colors::predefined_palettes());
+	for (std::size_t index = 0; palettes.size() > index; index++)
+		if (!strcmp(palette, palettes[index].id))
+			return index;
+	return 0; // the palette the options are asked for is one of the predefined ones; Classic is the first
+}
+
+std::vector<std::pair<char const *, rgb_t>> palette_tokens(ui_colors const &colors)
+{
+	std::vector<std::pair<char const *, rgb_t>> result;
+	result.reserve(colors.palette_colors().size());
+	for (ui_colors::palette_color const &color : colors.palette_colors())
+		result.emplace_back(color.name, color.value);
+	return result;
+}
 
 template <typename T, typename U>
 T parse_number(U &&s)
@@ -187,7 +227,7 @@ bool menu_custom_ui::handle(event const *ev)
 			else
 				m_currpanels = 0;
 			ev->item->set_subtext(_(HIDE_STATUS[m_currpanels]));
-			ev->item->set_flags(get_arrow_flags<uint16_t>(0, HIDE_BOTH, m_currpanels));
+			ev->item->set_flags(get_arrow_flags<uint16_t>(0, std::size(HIDE_STATUS) - 1, m_currpanels));
 			return true;
 		}
 		else if (ev->iptkey == IPT_UI_SELECT)
@@ -195,12 +235,12 @@ bool menu_custom_ui::handle(event const *ev)
 			std::vector<std::string> s_sel(std::size(HIDE_STATUS));
 			std::transform(std::begin(HIDE_STATUS), std::end(HIDE_STATUS), s_sel.begin(), [](auto &s) { return _(s); });
 			menu::stack_push<menu_selector>(
-					ui(), target(), _("Show Side Panels"), std::move(s_sel), m_currpanels,
+					ui(), target(), _("Hidden Panels"), std::move(s_sel), m_currpanels,
 					[this, item = ev->item] (int selection)
 					{
 						m_currpanels = selection;
 						item->set_subtext(_(HIDE_STATUS[selection]));
-						item->set_flags(get_arrow_flags<uint16_t>(0, HIDE_BOTH, selection));
+						item->set_flags(get_arrow_flags<uint16_t>(0, std::size(HIDE_STATUS) - 1, selection));
 					});
 		}
 		break;
@@ -225,8 +265,8 @@ void menu_custom_ui::populate()
 	arrow_flags = get_arrow_flags<std::size_t>(0, m_sysnames.size() - 1, m_currsysnames);
 	item_append(_("System Names"), m_sysnames[m_currsysnames], arrow_flags, (void *)(uintptr_t)SYSNAMES_MENU);
 
-	arrow_flags = get_arrow_flags<uint16_t>(0, HIDE_BOTH, m_currpanels);
-	item_append(_("Show Side Panels"), _(HIDE_STATUS[m_currpanels]), arrow_flags, (void *)(uintptr_t)HIDE_MENU);
+	arrow_flags = get_arrow_flags<uint16_t>(0, std::size(HIDE_STATUS) - 1, m_currpanels);
+	item_append(_("Hidden Panels"), _(HIDE_STATUS[m_currpanels]), arrow_flags, (void *)(uintptr_t)HIDE_MENU);
 
 	item_append(menu_item_type::SEPARATOR);
 }
@@ -327,13 +367,15 @@ menu_font_ui::menu_font_ui(mame_ui_manager &mui, render_target &target, std::fun
 	: menu(mui, target)
 	, m_handler(std::move(handler))
 	, m_fonts()
-	, m_font_min(parse_number<int>(mui.options().get_entry(OPTION_FONT_ROWS)->minimum()))
-	, m_font_max(parse_number<int>(mui.options().get_entry(OPTION_FONT_ROWS)->maximum()))
-	, m_font_size(mui.options().font_rows())
+	, m_rows_min(parse_number<int>(mui.options().get_entry(OPTION_FONT_ROWS)->minimum()))
+	, m_rows_max(parse_number<int>(mui.options().get_entry(OPTION_FONT_ROWS)->maximum()))
+	, m_rows(mui.options().font_rows())
+	, m_padding_min(parse_number<float>(mui.options().get_entry(OPTION_UI_PADDING)->minimum()))
+	, m_padding_max(parse_number<float>(mui.options().get_entry(OPTION_UI_PADDING)->maximum()))
+	, m_padding(mui.options().padding())
 	, m_info_min(parse_number<float>(mui.options().get_entry(OPTION_INFOS_SIZE)->minimum()))
 	, m_info_max(parse_number<float>(mui.options().get_entry(OPTION_INFOS_SIZE)->maximum()))
 	, m_info_size(mui.options().infos_size())
-	, m_face_changed(false)
 	, m_changed(false)
 	, m_actual(0U)
 {
@@ -376,34 +418,70 @@ void menu_font_ui::list()
 
 void menu_font_ui::menu_dismissed()
 {
-	if (m_changed)
-	{
-		ui_options &moptions = ui().options();
-
-		if (m_face_changed)
-		{
-			std::string name(m_fonts[m_actual].first);
-#ifdef UI_WINDOWS
-			if (name != "default")
-			{
-				if (m_italic)
-					name.insert(0, "[I]");
-				if (m_bold)
-					name.insert(0, "[B]");
-			}
-#endif
-			machine().options().set_value(OPTION_UI_FONT, name, OPTION_PRIORITY_CMDLINE);
-		}
-		moptions.set_value(OPTION_INFOS_SIZE, m_info_size, OPTION_PRIORITY_CMDLINE);
-		moptions.set_value(OPTION_FONT_ROWS, m_font_size, OPTION_PRIORITY_CMDLINE);
-
-		// OPTION_FONT_ROWS was changed; update the font info
-		ui().update_target_font_height();
-	}
-
+	// the values went into the options, and the UI took them, as they were changed
 	if (m_handler)
 		m_handler(m_changed);
 }
+
+
+//-------------------------------------------------
+//  apply - write the sizes into the options, and have the UI take them at once
+//-------------------------------------------------
+
+void menu_font_ui::apply()
+{
+	ui_options &moptions(ui().options());
+	moptions.set_value(OPTION_FONT_ROWS, m_rows, OPTION_PRIORITY_CMDLINE);
+	moptions.set_value(OPTION_UI_PADDING, m_padding, OPTION_PRIORITY_CMDLINE);
+	moptions.set_value(OPTION_INFOS_SIZE, m_info_size, OPTION_PRIORITY_CMDLINE);
+
+	// the heights of the rows and of the text follow from them, and the menus compute their metrics again
+	ui().update_metrics();
+}
+
+
+//-------------------------------------------------
+//  set_font - write the font into the options, and have the UI load it at once
+//-------------------------------------------------
+
+void menu_font_ui::set_font()
+{
+	std::string name(m_fonts[m_actual].first);
+#ifdef UI_WINDOWS
+	if (name != "default")
+	{
+		if (m_italic)
+			name.insert(0, "[I]");
+		if (m_bold)
+			name.insert(0, "[B]");
+	}
+#endif
+	machine().options().set_value(OPTION_UI_FONT, name, OPTION_PRIORITY_CMDLINE);
+
+	// loaded again at once, so that the menus show the font while it is being chosen
+	ui().reload_font();
+}
+
+
+//-------------------------------------------------
+//  default_value - the default value of a slider's option
+//-------------------------------------------------
+
+float menu_font_ui::default_value(char const *option)
+{
+	return parse_number<float>(ui().options().get_entry(option)->default_value().c_str());
+}
+
+
+//-------------------------------------------------
+//  slider_flags - the flags of the item of a slider: its arrows, and deemphasis where its value is the default
+//-------------------------------------------------
+
+uint32_t menu_font_ui::slider_flags(float value, float minimum, float maximum, char const *option)
+{
+	return get_arrow_flags(minimum, maximum, value) | ((value == default_value(option)) ? FLAG_DEEMPHASIZE : 0U);
+}
+
 
 //-------------------------------------------------
 //  handle
@@ -414,36 +492,50 @@ bool menu_font_ui::handle(event const *ev)
 	if (!ev || !ev->itemref)
 		return false;
 
+	// moves a slider by its step, or puts back the default: every change is taken by the UI at once
+	auto const slide = [ev, this] (float &value, float minimum, float maximum, char const *option)
+	{
+		value = (IPT_UI_CLEAR == ev->iptkey)
+				? default_value(option)
+				: (std::clamp)(std::round((value + ((IPT_UI_LEFT == ev->iptkey) ? -0.05f : 0.05f)) * 100.0f) / 100.0f, minimum, maximum);
+		ev->item->set_subtext(string_format("%.2f", value));
+		ev->item->set_flags(slider_flags(value, minimum, maximum, option));
+	};
+
 	switch ((uintptr_t)ev->itemref)
 	{
-	case FONT_SIZE:
+	case INFOS_SIZE:
 		if ((ev->iptkey == IPT_UI_LEFT) || (ev->iptkey == IPT_UI_RIGHT) || (ev->iptkey == IPT_UI_CLEAR))
 		{
+			slide(m_info_size, m_info_min, m_info_max, OPTION_INFOS_SIZE);
 			m_changed = true;
-			if (ev->iptkey == IPT_UI_LEFT)
-				--m_font_size;
-			else if (ev->iptkey == IPT_UI_RIGHT)
-				++m_font_size;
-			else
-				m_font_size = parse_number<int>(ui().options().get_entry(OPTION_FONT_ROWS)->default_value().c_str());
-			ev->item->set_subtext(string_format("%d", m_font_size));
-			ev->item->set_flags(get_arrow_flags(m_font_min, m_font_max, m_font_size));
+			apply();
 			return true;
 		}
 		break;
 
-	case INFOS_SIZE:
+	case PADDING:
 		if ((ev->iptkey == IPT_UI_LEFT) || (ev->iptkey == IPT_UI_RIGHT) || (ev->iptkey == IPT_UI_CLEAR))
 		{
+			slide(m_padding, m_padding_min, m_padding_max, OPTION_UI_PADDING);
+			ev->item->set_subtext(string_format("%d%%", int(std::lround(m_padding * 100.0f))));
 			m_changed = true;
-			if (ev->iptkey == IPT_UI_LEFT)
-				m_info_size -= 0.05f;
-			else if (ev->iptkey == IPT_UI_RIGHT)
-				m_info_size += 0.05f;
+			apply();
+			return true;
+		}
+		break;
+
+	case ROWS:
+		if ((ev->iptkey == IPT_UI_LEFT) || (ev->iptkey == IPT_UI_RIGHT) || (ev->iptkey == IPT_UI_CLEAR))
+		{
+			if (IPT_UI_CLEAR == ev->iptkey)
+				m_rows = int(default_value(OPTION_FONT_ROWS));
 			else
-				m_info_size = parse_number<float>(ui().options().get_entry(OPTION_INFOS_SIZE)->default_value().c_str());
-			ev->item->set_subtext(string_format("%.2f", m_info_size));
-			ev->item->set_flags(get_arrow_flags(m_info_min, m_info_max, m_info_size));
+				m_rows = (std::clamp)(m_rows + ((IPT_UI_LEFT == ev->iptkey) ? -1 : 1), m_rows_min, m_rows_max);
+			ev->item->set_subtext(string_format("%d", m_rows));
+			ev->item->set_flags(slider_flags(float(m_rows), float(m_rows_min), float(m_rows_max), OPTION_FONT_ROWS));
+			m_changed = true;
+			apply();
 			return true;
 		}
 		break;
@@ -451,14 +543,12 @@ bool menu_font_ui::handle(event const *ev)
 	case MUI_FNT:
 		if ((ev->iptkey == IPT_UI_LEFT) || (ev->iptkey == IPT_UI_RIGHT) || (ev->iptkey == IPT_UI_CLEAR))
 		{
-			m_face_changed = true;
+			// the default font is the first of the list
+			m_actual = (IPT_UI_CLEAR == ev->iptkey)
+					? 0
+					: std::uint16_t((std::clamp)(int(m_actual) + ((IPT_UI_LEFT == ev->iptkey) ? -1 : 1), 0, int(m_fonts.size() - 1)));
 			m_changed = true;
-			if (ev->iptkey == IPT_UI_LEFT)
-				--m_actual;
-			else if (ev->iptkey == IPT_UI_RIGHT)
-				++m_actual;
-			else
-				m_actual = 0;
+			set_font();
 			reset(reset_options::REMEMBER_REF);
 		}
 		else if (ev->iptkey == IPT_UI_SELECT)
@@ -471,9 +561,9 @@ bool menu_font_ui::handle(event const *ev)
 					ui(), target(), _("UI Font"), std::move(display_names), m_actual,
 					[this] (int selection)
 					{
-						m_face_changed = true;
+						m_actual = std::uint16_t(selection);
 						m_changed = true;
-						m_actual = selection;
+						set_font();
 						reset(reset_options::REMEMBER_REF);
 					});
 		}
@@ -484,7 +574,6 @@ bool menu_font_ui::handle(event const *ev)
 	case MUI_ITALIC:
 		if ((ev->iptkey == IPT_UI_LEFT) || (ev->iptkey == IPT_UI_RIGHT) || (ev->iptkey == IPT_UI_SELECT) || (ev->iptkey == IPT_UI_CLEAR))
 		{
-			m_face_changed = true;
 			m_changed = true;
 			bool &val = ((uintptr_t)ev->itemref == MUI_BOLD) ? m_bold : m_italic;
 			if (ev->iptkey == IPT_UI_CLEAR)
@@ -492,7 +581,9 @@ bool menu_font_ui::handle(event const *ev)
 			else
 				val = !val;
 			ev->item->set_subtext(val ? _("On") : _("Off"));
+			ev->item->set_color_state(val ? menu_item_color_state::ON : menu_item_color_state::OFF);
 			ev->item->set_flags(val ? FLAG_LEFT_ARROW : FLAG_RIGHT_ARROW);
+			set_font();
 			return true;
 		}
 		break;
@@ -508,11 +599,11 @@ bool menu_font_ui::handle(event const *ev)
 
 void menu_font_ui::populate()
 {
-	// set filter arrow
-	uint32_t arrow_flags;
-
-	arrow_flags = get_arrow_flags<std::uint16_t>(0, m_fonts.size() - 1, m_actual);
-	item_append(_("UI Font"), m_fonts[m_actual].second, arrow_flags, (void *)(uintptr_t)MUI_FNT);
+	// a value that is the default is deemphasized; the default font is the first of the list
+	item_append(
+			_("UI Font"), m_fonts[m_actual].second,
+			get_arrow_flags<std::uint16_t>(0, m_fonts.size() - 1, m_actual) | (m_actual ? 0U : FLAG_DEEMPHASIZE),
+			(void *)(uintptr_t)MUI_FNT);
 
 #ifdef UI_WINDOWS
 	if (m_fonts[m_actual].first != "default")
@@ -522,43 +613,24 @@ void menu_font_ui::populate()
 	}
 #endif
 
-	arrow_flags = get_arrow_flags(m_font_min, m_font_max, m_font_size);
-	item_append(_("Lines"), string_format("%d", m_font_size), arrow_flags, (void *)(uintptr_t)FONT_SIZE);
+	item_append(
+			_("Font rows"), string_format("%d", m_rows),
+			slider_flags(float(m_rows), float(m_rows_min), float(m_rows_max), OPTION_FONT_ROWS),
+			(void *)(uintptr_t)ROWS);
+
+	item_append(
+			_("Padding"), string_format("%d%%", int(std::lround(m_padding * 100.0f))),
+			slider_flags(m_padding, m_padding_min, m_padding_max, OPTION_UI_PADDING),
+			(void *)(uintptr_t)PADDING);
 
 	item_append(menu_item_type::SEPARATOR);
 
-	arrow_flags = get_arrow_flags(m_info_min, m_info_max, m_info_size);
-	item_append(_("Infos text size"), string_format("%.2f", m_info_size), arrow_flags, (void *)(uintptr_t)INFOS_SIZE);
+	item_append(
+			_("Infos text size"), string_format("%.2f", m_info_size),
+			slider_flags(m_info_size, m_info_min, m_info_max, OPTION_INFOS_SIZE),
+			(void *)(uintptr_t)INFOS_SIZE);
 
 	item_append(menu_item_type::SEPARATOR);
-}
-
-//-------------------------------------------------
-//  recompute metrics
-//-------------------------------------------------
-
-void menu_font_ui::recompute_metrics(uint32_t width, uint32_t height, float aspect)
-{
-	menu::recompute_metrics(width, height, aspect);
-
-	set_custom_space(0.0f, line_height() + 3.0f * tb_border());
-}
-
-//-------------------------------------------------
-//  perform our special rendering
-//-------------------------------------------------
-
-void menu_font_ui::custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2)
-{
-	if (uintptr_t(selectedref) == INFOS_SIZE)
-	{
-		char const *const bottomtext[] = { _("Sample text - Lorem ipsum dolor sit amet, consectetur adipiscing elit.") };
-		draw_text_box(
-				std::begin(bottomtext), std::end(bottomtext),
-				origx1, origx2, origy2 + tb_border(), origy2 + bottom,
-				text_layout::text_justify::LEFT, text_layout::word_wrapping::NEVER, false,
-				ui().colors().text_color(), UI_GREEN_COLOR, ui().get_line_height(target(), m_info_size));
-	}
 }
 
 //-------------------------------------------------
@@ -566,26 +638,40 @@ void menu_font_ui::custom_render(uint32_t flags, void *selectedref, float top, f
 //-------------------------------------------------
 #define SET_COLOR_UI(var, opt) var[M##opt].color = mui.options().rgb_value(OPTION_##opt); var[M##opt].option = OPTION_##opt
 
-menu_colors_ui::menu_colors_ui(mame_ui_manager &mui, render_target &target) : menu(mui, target)
+menu_colors_ui::menu_colors_ui(mame_ui_manager &mui, render_target &target)
+	: menu(mui, target)
+	, m_color_table{}
+	, m_palette(palette_index(mui.options().palette()))
 {
+	set_process_flags(PROCESS_LR_REPEAT);
 	set_heading(_("UI Colors"));
 
-	SET_COLOR_UI(m_color_table, UI_BACKGROUND_COLOR);
-	SET_COLOR_UI(m_color_table, UI_BORDER_COLOR);
-	SET_COLOR_UI(m_color_table, UI_CLONE_COLOR);
-	SET_COLOR_UI(m_color_table, UI_DIPSW_COLOR);
-	SET_COLOR_UI(m_color_table, UI_GFXVIEWER_BG_COLOR);
-	SET_COLOR_UI(m_color_table, UI_MOUSEDOWN_BG_COLOR);
-	SET_COLOR_UI(m_color_table, UI_MOUSEDOWN_COLOR);
-	SET_COLOR_UI(m_color_table, UI_MOUSEOVER_BG_COLOR);
-	SET_COLOR_UI(m_color_table, UI_MOUSEOVER_COLOR);
-	SET_COLOR_UI(m_color_table, UI_SELECTED_BG_COLOR);
-	SET_COLOR_UI(m_color_table, UI_SELECTED_COLOR);
-	SET_COLOR_UI(m_color_table, UI_SLIDER_COLOR);
-	SET_COLOR_UI(m_color_table, UI_SUBITEM_COLOR);
-	SET_COLOR_UI(m_color_table, UI_TEXT_BG_COLOR);
+	// the editor draft always holds the persisted custom slots
 	SET_COLOR_UI(m_color_table, UI_TEXT_COLOR);
+	SET_COLOR_UI(m_color_table, UI_TEXT_BG_COLOR);
+	SET_COLOR_UI(m_color_table, UI_SELECTED_COLOR);
+	SET_COLOR_UI(m_color_table, UI_SELECTED_BG_COLOR);
+	SET_COLOR_UI(m_color_table, UI_SUBITEM_COLOR);
+	SET_COLOR_UI(m_color_table, UI_CLONE_COLOR);
+	SET_COLOR_UI(m_color_table, UI_BORDER_COLOR);
+	SET_COLOR_UI(m_color_table, UI_BACKGROUND_COLOR);
+	SET_COLOR_UI(m_color_table, UI_DIPSW_COLOR);
 	SET_COLOR_UI(m_color_table, UI_UNAVAILABLE_COLOR);
+	SET_COLOR_UI(m_color_table, UI_SLIDER_COLOR);
+	SET_COLOR_UI(m_color_table, UI_GFXVIEWER_BG_COLOR);
+	SET_COLOR_UI(m_color_table, UI_MOUSEOVER_COLOR);
+	SET_COLOR_UI(m_color_table, UI_MOUSEOVER_BG_COLOR);
+	SET_COLOR_UI(m_color_table, UI_MOUSEDOWN_COLOR);
+	SET_COLOR_UI(m_color_table, UI_MOUSEDOWN_BG_COLOR);
+	SET_COLOR_UI(m_color_table, UI_CONFIG_DEEMPHASIZED_COLOR);
+	SET_COLOR_UI(m_color_table, UI_ACCENT_COLOR);
+	SET_COLOR_UI(m_color_table, UI_STATUS_GOOD_COLOR);
+	SET_COLOR_UI(m_color_table, UI_STATUS_WARNING_COLOR);
+	SET_COLOR_UI(m_color_table, UI_STATUS_ERROR_COLOR);
+	SET_COLOR_UI(m_color_table, UI_FOCUS_OUTLINE_COLOR);
+	SET_COLOR_UI(m_color_table, UI_OVERLAY_COLOR);
+	SET_COLOR_UI(m_color_table, UI_HINT_BG_COLOR);
+	SET_COLOR_UI(m_color_table, UI_HINT_TEXT_COLOR);
 }
 
 //-------------------------------------------------
@@ -594,15 +680,92 @@ menu_colors_ui::menu_colors_ui(mame_ui_manager &mui, render_target &target) : me
 
 void menu_colors_ui::menu_dismissed()
 {
+	write_color_options();
+	ui().options().set_value(OPTION_UI_PALETTE, palette_value(m_palette), OPTION_PRIORITY_CMDLINE);
+
+	// refresh our cached colors
+	ui().colors().refresh(ui().options());
+}
+
+//-------------------------------------------------
+//  select a palette, copy its roles into the editor
+//  and keep those roles independently editable
+//-------------------------------------------------
+
+void menu_colors_ui::set_palette(std::size_t index)
+{
+	m_palette = index;
+	ui_colors selected;
+	selected.load_palette(palette_value(index));
+	copy_effective(selected, m_color_table);
+	write_color_options();
+	ui().options().set_value(OPTION_UI_PALETTE, palette_value(index), OPTION_PRIORITY_CMDLINE);
+	ui().colors().refresh(ui().options());
+}
+
+//-------------------------------------------------
+//  write the editor values into the color options
+//-------------------------------------------------
+
+void menu_colors_ui::write_color_options()
+{
 	std::string dec_color;
-	for (int index = 1; index < MUI_RESTORE; index++)
+	for (int index = MUI_TEXT_COLOR; index < MUI_RESET; index++)
 	{
 		dec_color = string_format("%x", (uint32_t)m_color_table[index].color);
 		ui().options().set_value(m_color_table[index].option, dec_color, OPTION_PRIORITY_CMDLINE);
 	}
+}
 
-	// refresh our cached colors
-	ui().colors().refresh(ui().options());
+//-------------------------------------------------
+//  palette colors customized
+//-------------------------------------------------
+
+bool menu_colors_ui::palette_colors_customized() const
+{
+	ui_colors selected;
+	selected.load_palette(palette_value(m_palette));
+	s_color_table palette[MUI_RESET]{};
+	copy_effective(selected, palette);
+
+	for (int index = MUI_TEXT_COLOR; index < MUI_RESET; index++)
+		if (m_color_table[index].color != palette[index].color)
+			return true;
+
+	return false;
+}
+
+//-------------------------------------------------
+//  copy an effective palette into a color table
+//-------------------------------------------------
+
+void menu_colors_ui::copy_effective(ui_colors const &colors, s_color_table *table) const
+{
+	table[MUI_TEXT_COLOR].color = colors.text_color();
+	table[MUI_TEXT_BG_COLOR].color = colors.text_bg_color();
+	table[MUI_SELECTED_COLOR].color = colors.selected_color();
+	table[MUI_SELECTED_BG_COLOR].color = colors.selected_bg_color();
+	table[MUI_SUBITEM_COLOR].color = colors.subitem_color();
+	table[MUI_CLONE_COLOR].color = colors.clone_color();
+	table[MUI_BORDER_COLOR].color = colors.border_color();
+	table[MUI_BACKGROUND_COLOR].color = colors.background_color();
+	table[MUI_DIPSW_COLOR].color = colors.dipsw_color();
+	table[MUI_UNAVAILABLE_COLOR].color = colors.unavailable_color();
+	table[MUI_SLIDER_COLOR].color = colors.slider_color();
+	table[MUI_GFXVIEWER_BG_COLOR].color = colors.gfxviewer_bg_color();
+	table[MUI_MOUSEOVER_COLOR].color = colors.mouseover_color();
+	table[MUI_MOUSEOVER_BG_COLOR].color = colors.mouseover_bg_color();
+	table[MUI_MOUSEDOWN_COLOR].color = colors.mousedown_color();
+	table[MUI_MOUSEDOWN_BG_COLOR].color = colors.mousedown_bg_color();
+	table[MUI_CONFIG_DEEMPHASIZED_COLOR].color = colors.config_deemphasized_color();
+	table[MUI_ACCENT_COLOR].color = colors.accent_color();
+	table[MUI_STATUS_GOOD_COLOR].color = colors.status_good_color();
+	table[MUI_STATUS_WARNING_COLOR].color = colors.status_warning_color();
+	table[MUI_STATUS_ERROR_COLOR].color = colors.status_error_color();
+	table[MUI_FOCUS_OUTLINE_COLOR].color = colors.focus_outline_color();
+	table[MUI_OVERLAY_COLOR].color = colors.overlay_color();
+	table[MUI_HINT_BG_COLOR].color = colors.hint_bg_color();
+	table[MUI_HINT_TEXT_COLOR].color = colors.hint_text_color();
 }
 
 //-------------------------------------------------
@@ -611,17 +774,57 @@ void menu_colors_ui::menu_dismissed()
 
 bool menu_colors_ui::handle(event const *ev)
 {
-	if (ev && ev->itemref && ev->iptkey == IPT_UI_SELECT)
+	if (!ev || !ev->itemref)
+		return false;
+
+	uintptr_t const ref((uintptr_t)ev->itemref);
+
+	if (MUI_PALETTE == ref)
 	{
-		if ((uintptr_t)ev->itemref != MUI_RESTORE)
+		if ((ev->iptkey == IPT_UI_LEFT) || (ev->iptkey == IPT_UI_RIGHT))
 		{
-			menu::stack_push<menu_rgb_ui>(ui(), target(), &m_color_table[(uintptr_t)ev->itemref].color, std::string(selected_item().text()));
-		}
-		else
-		{
-			restore_colors();
+			if ((IPT_UI_LEFT == ev->iptkey) && (0U < m_palette))
+				set_palette(m_palette - 1);
+			else if ((IPT_UI_RIGHT == ev->iptkey) && (m_palette + 1U < palette_count()))
+				set_palette(m_palette + 1);
+			ev->item->set_subtext(_(palette_name(m_palette)));
+			ev->item->set_flags(get_arrow_flags<std::size_t>(0U, palette_count() - 1U, m_palette));
+			reset(reset_options::REMEMBER_REF);
 			return true;
 		}
+		else if (ev->iptkey == IPT_UI_SELECT)
+		{
+			std::vector<std::string> palettelist;
+			palettelist.reserve(palette_count());
+			for (std::size_t index = 0; palette_count() > index; index++)
+				palettelist.emplace_back(_(palette_name(index)));
+			menu::stack_push<menu_selector>(
+					ui(), target(), _("Palette"), std::move(palettelist), int(m_palette),
+					[this, item = ev->item] (int selection)
+					{
+						set_palette(selection);
+						item->set_subtext(_(palette_name(selection)));
+						item->set_flags(get_arrow_flags<std::size_t>(0U, palette_count() - 1U, selection));
+						reset(reset_options::REMEMBER_REF);
+					});
+		}
+	}
+	else if (ev->iptkey == IPT_UI_SELECT)
+	{
+		if (MUI_RESET == ref)
+		{
+			// Restore the selected palette's role values without changing the palette.
+			ui_colors selected;
+			selected.load_palette(palette_value(m_palette));
+			copy_effective(selected, m_color_table);
+			write_color_options();
+			ui().colors().refresh(ui().options());
+			reset(reset_options::REMEMBER_REF);
+			return true;
+		}
+
+		std::string title(selected_item().text());
+		menu::stack_push<menu_rgb_ui>(ui(), target(), &m_color_table[ref].color, std::move(title));
 	}
 
 	return false;
@@ -633,26 +836,42 @@ bool menu_colors_ui::handle(event const *ev)
 
 void menu_colors_ui::populate()
 {
-	item_append(_("color-option", "Normal text"),                 0, (void *)(uintptr_t)MUI_TEXT_COLOR);
-	item_append(_("color-option", "Selected color"),              0, (void *)(uintptr_t)MUI_SELECTED_COLOR);
-	item_append(_("color-option", "Normal text background"),      0, (void *)(uintptr_t)MUI_TEXT_BG_COLOR);
-	item_append(_("color-option", "Selected background color"),   0, (void *)(uintptr_t)MUI_SELECTED_BG_COLOR);
-	item_append(_("color-option", "Subitem color"),               0, (void *)(uintptr_t)MUI_SUBITEM_COLOR);
-	item_append(_("color-option", "Clone"),                       0, (void *)(uintptr_t)MUI_CLONE_COLOR);
-	item_append(_("color-option", "Border"),                      0, (void *)(uintptr_t)MUI_BORDER_COLOR);
-	item_append(_("color-option", "Background"),                  0, (void *)(uintptr_t)MUI_BACKGROUND_COLOR);
-	item_append(_("color-option", "DIP switch"),                  0, (void *)(uintptr_t)MUI_DIPSW_COLOR);
-	item_append(_("color-option", "Unavailable color"),           0, (void *)(uintptr_t)MUI_UNAVAILABLE_COLOR);
-	item_append(_("color-option", "Slider color"),                0, (void *)(uintptr_t)MUI_SLIDER_COLOR);
-	item_append(_("color-option", "Graphics viewer background"),  0, (void *)(uintptr_t)MUI_GFXVIEWER_BG_COLOR);
-	item_append(_("color-option", "Mouse over color"),            0, (void *)(uintptr_t)MUI_MOUSEOVER_COLOR);
-	item_append(_("color-option", "Mouse over background color"), 0, (void *)(uintptr_t)MUI_MOUSEOVER_BG_COLOR);
-	item_append(_("color-option", "Mouse down color"),            0, (void *)(uintptr_t)MUI_MOUSEDOWN_COLOR);
-	item_append(_("color-option", "Mouse down background color"), 0, (void *)(uintptr_t)MUI_MOUSEDOWN_BG_COLOR);
+
+	uint32_t const arrow_flags(get_arrow_flags<std::size_t>(0U, palette_count() - 1U, m_palette));
+	item_append(_("Palette"), std::string(_(palette_name(m_palette))), arrow_flags, (void *)(uintptr_t)MUI_PALETTE);
+	item_append(menu_item_type::SEPARATOR);
+	item_append(_("Main"), FLAG_DISABLE | FLAG_UI_HEADING, nullptr);
+	item_append(_("color-option", "Surface Background"),         0, (void *)(uintptr_t)MUI_BACKGROUND_COLOR);
+	item_append(_("color-option", "Graphics Viewer Background"), 0, (void *)(uintptr_t)MUI_GFXVIEWER_BG_COLOR);
+	item_append(_("color-option", "Overlay"),                    0, (void *)(uintptr_t)MUI_OVERLAY_COLOR);
+	item_append(_("color-option", "Hint Background"),            0, (void *)(uintptr_t)MUI_HINT_BG_COLOR);
+	item_append(_("color-option", "Hint Text"),                  0, (void *)(uintptr_t)MUI_HINT_TEXT_COLOR);
+	item_append(_("color-option", "Border"),                     0, (void *)(uintptr_t)MUI_BORDER_COLOR);
+	item_append(_("color-option", "Accent"),                     0, (void *)(uintptr_t)MUI_ACCENT_COLOR);
+	item_append(_("color-option", "Normal Text Background"),     0, (void *)(uintptr_t)MUI_TEXT_BG_COLOR);
+	item_append(_("color-option", "Normal Text Foreground"),     0, (void *)(uintptr_t)MUI_TEXT_COLOR);
+	item_append(_("color-option", "Selected Text Background"),   0, (void *)(uintptr_t)MUI_SELECTED_BG_COLOR);
+	item_append(_("color-option", "Selected Text Foreground"),   0, (void *)(uintptr_t)MUI_SELECTED_COLOR);
+	item_append(_("color-option", "Clone Text (Selection)"),     0, (void *)(uintptr_t)MUI_CLONE_COLOR);
+	item_append(_("color-option", "Mouse Over Background"),      0, (void *)(uintptr_t)MUI_MOUSEOVER_BG_COLOR);
+	item_append(_("color-option", "Mouse Over Foreground"),      0, (void *)(uintptr_t)MUI_MOUSEOVER_COLOR);
+	item_append(_("color-option", "Mouse Down Background"),      0, (void *)(uintptr_t)MUI_MOUSEDOWN_BG_COLOR);
+	item_append(_("color-option", "Mouse Down Foreground"),      0, (void *)(uintptr_t)MUI_MOUSEDOWN_COLOR);
+	item_append(_("color-option", "Focus Outline"),              0, (void *)(uintptr_t)MUI_FOCUS_OUTLINE_COLOR);
+	item_append(_("color-option", "Status Good"),                0, (void *)(uintptr_t)MUI_STATUS_GOOD_COLOR);
+	item_append(_("color-option", "Status Warning"),             0, (void *)(uintptr_t)MUI_STATUS_WARNING_COLOR);
+	item_append(_("color-option", "Status Bad"),                 0, (void *)(uintptr_t)MUI_STATUS_ERROR_COLOR);
+
+	item_append(_("Configuration"), FLAG_DISABLE | FLAG_UI_HEADING, nullptr);
+	item_append(_("color-option", "Subitem Foreground"),         0, (void *)(uintptr_t)MUI_SUBITEM_COLOR);
+	item_append(_("color-option", "Default/Inherited"),          0, (void *)(uintptr_t)MUI_CONFIG_DEEMPHASIZED_COLOR);
+	item_append(_("color-option", "Unavailable"),                0, (void *)(uintptr_t)MUI_UNAVAILABLE_COLOR);
+	item_append(_("color-option", "Slider"),                     0, (void *)(uintptr_t)MUI_SLIDER_COLOR);
+	item_append(_("color-option", "DIP Switch"),                 0, (void *)(uintptr_t)MUI_DIPSW_COLOR);
 
 	item_append(menu_item_type::SEPARATOR);
 
-	item_append(_("Restore default colors"), 0, (void *)(uintptr_t)MUI_RESTORE);
+	item_append(_("Restore Palette Colors"), palette_colors_customized() ? 0U : FLAG_DISABLE, (void *)(uintptr_t)MUI_RESET);
 }
 
 //-------------------------------------------------
@@ -663,7 +882,7 @@ void menu_colors_ui::recompute_metrics(uint32_t width, uint32_t height, float as
 {
 	menu::recompute_metrics(width, height, aspect);
 
-	set_custom_space(0.0f, line_height() + 3.0f * tb_border());
+	set_hint_space(1);
 }
 
 //-------------------------------------------------
@@ -672,136 +891,248 @@ void menu_colors_ui::recompute_metrics(uint32_t width, uint32_t height, float as
 
 void menu_colors_ui::custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2)
 {
-	// get the text for 'UI Select'
+	// the colours are read from the draft of the editor, so that what is being changed is previewed live
+	s_color_table preview[MUI_COLOR_COUNT];
+	std::copy(std::begin(m_color_table), std::end(m_color_table), std::begin(preview));
+	// the fills that cover what is under them have the least alpha the UI gives them
+	for (int const role : { MUI_BACKGROUND_COLOR, MUI_HINT_BG_COLOR })
+		preview[role].color.set_a((std::max)(preview[role].color.a(), ui_colors::PANEL_ALPHA));
+
+	// the hint below the menu is the sample of the colours of the hints
 	std::string const bottomtext[] = { util::string_format(_("Double-click or press %1$s to change color"), ui().get_general_input_setting(IPT_UI_SELECT)) };
-	draw_text_box(
-			std::begin(bottomtext), std::end(bottomtext),
-			origx1, origx2, origy2 + tb_border(), origy2 + bottom,
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE, false,
-			ui().colors().text_color(), ui().colors().background_color());
+	draw_hint_box(
+			std::begin(bottomtext), std::end(bottomtext), origx1, origx2, origy2, bottom,
+			text_layout::word_wrapping::TRUNCATE, preview[MUI_HINT_TEXT_COLOR].color, preview[MUI_HINT_BG_COLOR].color);
 
-	// compute maxwidth
-	char const *const topbuf = _("Menu Preview");
-
-	float width = get_string_width(topbuf);
-	float maxwidth = width + 2.0f * lr_border();
-
-	std::string sampletxt[5];
-
-	sampletxt[0] = _("color-sample", "Normal");
-	sampletxt[1] = _("color-sample", "Subitem");
-	sampletxt[2] = _("color-sample", "Selected");
-	sampletxt[3] = _("color-sample", "Mouse Over");
-	sampletxt[4] = _("color-sample", "Clone");
-
-	for (auto & elem: sampletxt)
+	// the panels either side of the menu start level with the box of the menu and keep its padding
+	float const panel_top(origy1);
+	float const content_top(panel_top + (2.0f * tb_border()));
+	auto const draw_panel = [this, &preview] (float x1, float y1, float x2, float y2)
 	{
-		width = get_string_width(elem);
-		maxwidth = std::max(maxwidth, width + 2.0f * lr_border());
+		ui().painter().shadow(container(), x1, y1, x2, y2, ui().box_radius());
+		ui().draw_box(container(), x1, y1, x2, y2, preview[MUI_BACKGROUND_COLOR].color, preview[MUI_BORDER_COLOR].color);
+	};
+
+	// the palette of the editor to the left of the menu: its sixteen colours in two columns of eight; where the room is
+	// narrower than their swatches, there is no panel
+	auto const &palette(ui().colors().palette_colors());
+	float palette_label_width(0.0f);
+	for (ui_colors::palette_color const &color : palette)
+		palette_label_width = std::max(palette_label_width, get_string_width(_(color.name)));
+	float const palette_gap(lr_border());
+	float const swatch_width(line_height() * x_aspect());
+	// a colour takes a swatch, a gap and its name, with a border's width inside its column on either side
+	float const colour_width(swatch_width + palette_gap + palette_label_width + (2.0f * lr_border()));
+	float const swatches_width((2.0f * (swatch_width + (2.0f * lr_border()))) + (4.0f * lr_border()));
+	// the panel ends two borders short of the menu, as the panels of the launcher end short of the list
+	float const palette_x2(origx1 - (2.0f * lr_border()));
+	float const palette_room(palette_x2 - (2.0f * lr_border()));
+	float const palette_bottom(1.0f - 0.04f - (2.0f * tb_border()));
+	float const palette_height((float(palette.size() / 2) * row_height()) + (4.0f * tb_border()));
+	if ((swatches_width <= palette_room) && ((panel_top + palette_height) <= palette_bottom))
+	{
+		constexpr unsigned columns(2);
+		unsigned const rows(unsigned(palette.size()) / columns);
+		float const palette_width((std::min)((float(columns) * colour_width) + (4.0f * lr_border()), palette_room));
+		float const palette_x1(palette_x2 - palette_width);
+		float const column_width((palette_width - (4.0f * lr_border())) / float(columns));
+		draw_panel(palette_x1, panel_top, palette_x2, panel_top + palette_height);
+
+		for (std::size_t index = 0; palette.size() > index; ++index)
+		{
+			unsigned const column(unsigned(index) / rows), row(unsigned(index) % rows);
+			float const cell_x1(palette_x1 + (2.0f * lr_border()) + (float(column) * column_width));
+			float const cell_y(content_top + (float(row) * row_height()) + text_offset());
+			// the swatch is a disc the height of a line, without an outline
+			ui().painter().fill(container(), cell_x1, cell_y, cell_x1 + swatch_width, cell_y + line_height(), 0.5f, palette[index].value);
+			ui().draw_text_full(
+					target(), _(palette[index].name), cell_x1 + swatch_width + palette_gap, cell_y, column_width - swatch_width - palette_gap - (2.0f * lr_border()),
+					text_layout::text_justify::LEFT, text_layout::word_wrapping::TRUNCATE,
+					mame_ui_manager::NORMAL, preview[MUI_TEXT_COLOR].color, preview[MUI_BACKGROUND_COLOR].color,
+					nullptr, nullptr, line_height());
+		}
 	}
 
-	// compute our bounds for header
-	float x1 = origx2 + 2.0f * lr_border();
-	float x2 = x1 + maxwidth;
-	float y1 = origy1;
-	float y2 = y1 + bottom - tb_border();
+	// the samples to the right of the menu: a row each, but for the values of the switches, three to a row
+	enum sample_id
+	{
+		SAMPLE_CLONE,
+		SAMPLE_MOUSE_OVER,
+		SAMPLE_MOUSE_DOWN,
+		SAMPLE_SUBITEM,
+		SAMPLE_DEFAULT,
+		SAMPLE_UNAVAILABLE,
+		SAMPLE_ON,
+		SAMPLE_OFF,
+		SAMPLE_AUTO,
+		SAMPLE_STATUS_GOOD,
+		SAMPLE_STATUS_WARNING,
+		SAMPLE_STATUS_BAD,
+		SAMPLE_MAIN_MENU,
+		SAMPLE_COUNT
+	};
+	std::array<std::string, SAMPLE_COUNT> const sampletxt = {
+			_("color-sample", "Clone"),
+			_("color-sample", "Mouse Over"),
+			_("color-sample", "Mouse Down"),
+			_("color-sample", "Subitem"),
+			_("color-sample", "Default"),
+			_("color-sample", "Unavailable"),
+			_("color-sample", "On"),
+			_("color-sample", "Off"),
+			_("color-sample", "Auto"),
+			_("color-sample", "Good"),
+			_("color-sample", "Warning"),
+			_("color-sample", "Bad"),
+			_("color-sample", "Main"),
+			};
 
-	// draw a box
-	ui().draw_outlined_box(container(), x1, y1, x2, y2, UI_GREEN_COLOR);
+	// each pill keeps a border's width between its text and its ends: the panel is as wide as two of the widest labels
+	float labelwidth(0.0f);
+	for (auto const &elem : sampletxt)
+		labelwidth = std::max(labelwidth, get_string_width(elem));
+	float const maxwidth((2.0f * labelwidth) + (9.0f * lr_border()));
+	float const gap(lr_border() * 0.5f);
+	constexpr size_t status_count(3);
+	float const x1(origx2 + (2.0f * lr_border()));
+	float const x2(x1 + (std::min)(maxwidth, (1.0f - lr_border()) - x1));
+	float const ix1(x1 + (2.0f * lr_border()));
+	float const ix2(x2 - (2.0f * lr_border()));
+	float const mid((ix1 + ix2) * 0.5f);
+	float const third((ix2 - ix1) / 3.0f);
+	// a DIP switch is taller than a row: the last row is as tall as one
+	float const dipsw_height(1.6f * line_height());
+	float const y2(panel_top + (4.0f * tb_border()) + (9.0f * row_height()) + (std::max)(row_height(), dipsw_height));
+	draw_panel(x1, panel_top, x2, y2);
 
-	// take off the borders
-	x1 += lr_border();
-	x2 -= lr_border();
-	y1 += tb_border();
-	y2 -= tb_border();
+	// a row of a sample: its label in the colours of the sample, on the pill the menus draw under a highlighted row
+	auto const sample = [this] (std::string const &text, float cx1, float cx2, float ry, rgb_t fgcolor, rgb_t bgcolor, bool highlighted)
+	{
+		if (highlighted)
+			highlight(cx1, ry, cx2, ry + row_height(), bgcolor);
+		ui().draw_text_full(
+				target(), text, cx1, ry + text_offset(), cx2 - cx1,
+				text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
+				mame_ui_manager::NORMAL, fgcolor, highlighted ? rgb_t::transparent() : bgcolor,
+				nullptr, nullptr, line_height());
+	};
 
-	// draw the text within it
-	draw_text_normal(
-			topbuf,
-			x1, y1, x2 - x1,
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER,
-			ui().colors().text_color());
+	// the statuses as three panels under the panel, filled with the colour of the status and with the text colour such
+	// panels take
+	auto const status_panels = [this, &preview, &sampletxt] (float px1, float px2, float py)
+	{
+		float const height(line_height() + (2.0f * tb_border()));
+		float const step(height + tb_border());
+		float const left(px1);
+		float const width(px2 - px1);
+		float const top(py + tb_border());
+		rgb_t const colors[status_count] = { preview[MUI_STATUS_GOOD_COLOR].color, preview[MUI_STATUS_WARNING_COLOR].color, preview[MUI_STATUS_ERROR_COLOR].color };
+		// the shadows go first, that none of them lies on a panel
+		for (size_t status = 0; status_count > status; ++status)
+			ui().painter().shadow(container(), left, top + (float(status) * step), left + width, top + (float(status + 1) * step) - tb_border(), ui().box_radius());
+		for (size_t status = 0; status_count > status; ++status)
+		{
+			float const y(top + (float(status) * step));
+			ui().painter().fill(container(), left, y, left + width, y + height, ui().box_radius(), colors[status]);
+			ui().painter().border(container(), left, y, left + width, y + height, ui().box_radius(), preview[MUI_BORDER_COLOR].color);
+			ui().draw_text_full(
+					target(), sampletxt[SAMPLE_STATUS_GOOD + status], left, y + tb_border(), width,
+					text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
+					mame_ui_manager::NORMAL,
+					ui_colors::contrasting_color(colors[status], { ui().colors().colored_text_color(), preview[MUI_TEXT_COLOR].color, preview[MUI_BACKGROUND_COLOR].color }),
+					rgb_t::transparent(),
+					nullptr, nullptr, line_height());
+		}
+	};
 
-	// compute our bounds for menu preview
-	x1 -= lr_border();
-	x2 += lr_border();
-	y1 = y2 + 2.0f * tb_border();
-	y2 = y1 + 5.0f * line_height() + 2.0f * tb_border();
+	// the heading of a group of samples, as the headings among the items of a menu: between two faint rules
+	auto const group_heading = [this, &preview] (std::string const &text, float cx1, float cx2, float ry)
+	{
+		// as the headings among the rows of a menu, in the middle of its row
+		ui().draw_text_full(
+				target(), text, cx1, ry + text_offset(), cx2 - cx1,
+				text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
+				mame_ui_manager::NORMAL, preview[MUI_TEXT_COLOR].color, preview[MUI_BACKGROUND_COLOR].color,
+				nullptr, nullptr, line_height());
+		draw_heading_rules(cx1, cx2, ry + (0.5f * row_height()), get_string_width(text), preview[MUI_TEXT_COLOR].color);
+	};
 
-	// draw a box
-	ui().draw_outlined_box(container(), x1, y1, x2, y2, m_color_table[MUI_BACKGROUND_COLOR].color);
+	// the track the menu of the sliders draws: a closed outline, filled up to the current value
+	auto const slider_sample = [this, &preview] (float cx1, float cx2, float ry)
+	{
+		float const ty(ry + text_offset());
+		float const control_x1(cx1);
+		float const control_x2(cx2);
+		float const bar_top(ty + (0.2f * line_height()));
+		float const bar_bottom(ty + (0.8f * line_height()));
+		float const bar_radius(0.5f * (bar_bottom - bar_top));
+		float const current_x(control_x1 + (0.7f * (control_x2 - control_x1)));
+		float const default_x(control_x1 + (0.5f * (control_x2 - control_x1)));
+		ui().painter().border(container(), control_x1, bar_top, control_x2, bar_bottom, bar_radius, preview[MUI_BORDER_COLOR].color);
+		float const inset(line_width());
+		ui().painter().fill(container(), control_x1 + inset, bar_top + inset, current_x, bar_bottom - inset, bar_radius - inset, preview[MUI_SLIDER_COLOR].color);
+		container().add_line(default_x, ty, default_x, bar_top, line_width(), preview[MUI_BORDER_COLOR].color, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+		container().add_line(default_x, bar_bottom, default_x, ty + line_height(), line_width(), preview[MUI_BORDER_COLOR].color, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+	};
 
-	// take off the borders
-	x1 += lr_border();
-	x2 -= lr_border();
-	y1 += tb_border();
+	// a block of DIP switches, as the menu of the DIP switches draws it: nubs at the top or the bottom
+	auto const dipsw_sample = [this, &preview, dipsw_height] (float cx1, float cx2, float ry)
+	{
+		constexpr int switch_count(6);
+		constexpr float single_width_lines(0.8f), nub_lines(0.64f);
+		float const single_width(single_width_lines * line_height() * x_aspect());
+		float const nub_width(nub_lines * line_height() * x_aspect());
+		float const nub_height(nub_lines * line_height());
+		float const control_x1(cx1);
+		float const control_x2(cx2);
+		float const switch_width((std::min)(float(switch_count) * single_width, control_x2 - control_x1));
+		float const switch_x1(control_x1 + (0.5f * (control_x2 - control_x1 - switch_width)));
+		float const ygap(((0.5f * dipsw_height) - nub_height) * 0.5f);
+		float const xgap((single_width - nub_width) * 0.5f);
 
-	// draw normal text
-	ui().draw_text_full(
-			target(),
-			sampletxt[0],
-			x1, y1, x2 - x1,
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER,
-			mame_ui_manager::NORMAL, m_color_table[MUI_TEXT_COLOR].color, m_color_table[MUI_TEXT_BG_COLOR].color,
-			nullptr, nullptr,
-			line_height());
-	y1 += line_height();
+		// the switches are divided from each other by a rule; the block has no frame
+		for (int toggle = 1; switch_count > toggle; ++toggle)
+			container().add_line(
+					switch_x1 + (toggle * single_width), ry, switch_x1 + (toggle * single_width), ry + dipsw_height,
+					line_width(), preview[MUI_TEXT_COLOR].color, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 
-	// draw subitem text
-	ui().draw_text_full(
-			target(),
-			sampletxt[1],
-			x1, y1, x2 - x1,
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER,
-			mame_ui_manager::NORMAL, m_color_table[MUI_SUBITEM_COLOR].color, m_color_table[MUI_TEXT_BG_COLOR].color,
-			nullptr, nullptr,
-			line_height());
-	y1 += line_height();
+		for (int toggle = 0; switch_count > toggle; ++toggle)
+		{
+			float const nub_x(switch_x1 + (toggle * single_width) + xgap);
+			float const nub_y((toggle & 1) ? ((ry + dipsw_height) - ygap - nub_height) : (ry + ygap));
+			container().add_rect(
+					nub_x, nub_y, nub_x + nub_width, nub_y + nub_height,
+					(toggle & 1) ? preview[MUI_DIPSW_COLOR].color : preview[MUI_TEXT_COLOR].color,
+					PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+		}
+	};
 
-	// draw selected text
-	highlight(x1, y1, x2, y1 + line_height(), m_color_table[MUI_SELECTED_BG_COLOR].color);
-	ui().draw_text_full(
-			target(),
-			sampletxt[2],
-			x1, y1, x2 - x1,
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER,
-			mame_ui_manager::NORMAL, m_color_table[MUI_SELECTED_COLOR].color, m_color_table[MUI_SELECTED_BG_COLOR].color,
-			nullptr, nullptr,
-			line_height());
-	y1 += line_height();
+	// the rows: what the main menus show, then what the menus of the configuration show
+	float ry(content_top);
+	group_heading(sampletxt[SAMPLE_MAIN_MENU], ix1, ix2, ry);
+	ry += row_height();
+	sample(sampletxt[SAMPLE_CLONE], ix1, ix2, ry, preview[MUI_CLONE_COLOR].color, preview[MUI_BACKGROUND_COLOR].color, false);
+	ry += row_height();
+	sample(sampletxt[SAMPLE_MOUSE_OVER], ix1, ix2, ry, preview[MUI_MOUSEOVER_COLOR].color, preview[MUI_MOUSEOVER_BG_COLOR].color, true);
+	ry += row_height();
+	sample(sampletxt[SAMPLE_MOUSE_DOWN], ix1, ix2, ry, preview[MUI_MOUSEDOWN_COLOR].color, preview[MUI_MOUSEDOWN_BG_COLOR].color, true);
+	ry += row_height();
+	group_heading(_("Configuration"), ix1, ix2, ry);
+	ry += row_height();
+	sample(sampletxt[SAMPLE_SUBITEM], ix1, ix2, ry, preview[MUI_SUBITEM_COLOR].color, preview[MUI_TEXT_BG_COLOR].color, false);
+	ry += row_height();
+	sample(sampletxt[SAMPLE_DEFAULT], ix1, mid - gap, ry, preview[MUI_CONFIG_DEEMPHASIZED_COLOR].color, preview[MUI_TEXT_BG_COLOR].color, false);
+	sample(sampletxt[SAMPLE_UNAVAILABLE], mid + gap, ix2, ry, preview[MUI_UNAVAILABLE_COLOR].color, preview[MUI_TEXT_BG_COLOR].color, false);
+	ry += row_height();
+	sample(sampletxt[SAMPLE_ON], ix1, ix1 + third, ry, preview[MUI_STATUS_GOOD_COLOR].color, preview[MUI_TEXT_BG_COLOR].color, false);
+	sample(sampletxt[SAMPLE_OFF], ix1 + third, ix2 - third, ry, preview[MUI_STATUS_ERROR_COLOR].color, preview[MUI_TEXT_BG_COLOR].color, false);
+	sample(sampletxt[SAMPLE_AUTO], ix2 - third, ix2, ry, preview[MUI_STATUS_WARNING_COLOR].color, preview[MUI_TEXT_BG_COLOR].color, false);
+	ry += row_height();
+	slider_sample(ix1, ix2, ry);
+	ry += row_height();
+	dipsw_sample(ix1, ix2, ry);
 
-	// draw mouse over text
-	highlight(x1, y1, x2, y1 + line_height(), m_color_table[MUI_MOUSEOVER_BG_COLOR].color);
-	ui().draw_text_full(
-			target(),
-			sampletxt[3],
-			x1, y1, x2 - x1,
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER,
-			mame_ui_manager::NORMAL, m_color_table[MUI_MOUSEOVER_COLOR].color, m_color_table[MUI_MOUSEOVER_BG_COLOR].color,
-			nullptr, nullptr,
-			line_height());
-	y1 += line_height();
-
-	// draw clone text
-	ui().draw_text_full(
-			target(),
-			sampletxt[4],
-			x1, y1, x2 - x1,
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER,
-			mame_ui_manager::NORMAL, m_color_table[MUI_CLONE_COLOR].color, m_color_table[MUI_TEXT_BG_COLOR].color,
-			nullptr, nullptr,
-			line_height());
-}
-
-//-------------------------------------------------
-//  restore original colors
-//-------------------------------------------------
-
-void menu_colors_ui::restore_colors()
-{
-	ui_options options;
-	for (int index = 1; index < MUI_RESTORE; index++)
-		m_color_table[index].color = rgb_t((uint32_t)strtoul(options.value(m_color_table[index].option), nullptr, 16));
+	status_panels(x1, x2, y2);
 }
 
 //-------------------------------------------------
@@ -817,6 +1148,15 @@ menu_rgb_ui::menu_rgb_ui(mame_ui_manager &mui, render_target &target, rgb_t *col
 {
 	set_process_flags(PROCESS_LR_REPEAT);
 	set_heading(std::move(title));
+}
+
+//-------------------------------------------------
+//  menu dismissed
+//-------------------------------------------------
+
+void menu_rgb_ui::menu_dismissed()
+{
+	reset_parent(reset_options::REMEMBER_REF);
 }
 
 //-------------------------------------------------
@@ -882,7 +1222,7 @@ bool menu_rgb_ui::handle(event const *ev)
 	case IPT_UI_SELECT:
 		if (uintptr_t(ev->itemref) == PALETTE_CHOOSE)
 		{
-			menu::stack_push<menu_palette_sel>(ui(), target(), *m_color);
+			menu::stack_push<menu_palette_sel>(ui(), target(), *m_color, palette_tokens(ui().colors()));
 			break;
 		}
 		[[fallthrough]];
@@ -956,7 +1296,9 @@ void menu_rgb_ui::recompute_metrics(uint32_t width, uint32_t height, float aspec
 {
 	menu::recompute_metrics(width, height, aspect);
 
-	set_custom_space(0.0f, line_height() + 3.0f * tb_border());
+	// the box of the preview floats a border below the box of the menu and keeps the padding of the panels above and
+	// below its line
+	set_custom_space(0.0f, 0.0f, 1.0f, 5.0f);
 }
 
 //-------------------------------------------------
@@ -978,28 +1320,29 @@ void menu_rgb_ui::custom_render(uint32_t flags, void *selectedref, float top, fl
 	float y1 = origy2 + tb_border();
 	float y2 = origy2 + bottom;
 
-	// draw a box - force black to ensure the text is legible
-	ui().draw_outlined_box(container(), x1, y1, x2, y2, rgb_t::black());
+	draw_shadow(x1, y1, x2, y2);
+	ui().draw_outlined_box(container(), x1, y1, x2, y2, ui().colors().background_color(), false);
 
-	// take off the borders
+	// take off the border and the padding
 	x1 += lr_border();
-	y1 += tb_border();
+	y1 += (2.0f * tb_border());
 
-	// draw the text label - force white to ensure it's legible
+	// draw the text label
 	ui().draw_text_full(
 			target(),
 			sampletxt,
 			x1, y1, width - lr_border(),
 			text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER,
-			mame_ui_manager::NORMAL, rgb_t::white(), rgb_t::black(),
+			mame_ui_manager::NORMAL, ui().colors().text_color(), rgb_t::transparent(),
 			nullptr, nullptr,
 			line_height());
 
 	x1 += width + (lr_border() * 2.0f);
 	x2 -= lr_border();
-	y2 -= tb_border();
+	y2 -= (2.0f * tb_border());
 
-	// add white under half the sample swatch to make alpha effects visible
+	// the sample of the colour over black and over white, that its alpha shows
+	container().add_rect(x1, y1, (x1 + x2) * 0.5f, y2, rgb_t::black(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 	container().add_rect((x1 + x2) * 0.5f, y1, x2, y2, rgb_t::white(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 	container().add_rect(x1, y1, x2, y2, *m_color, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 }
@@ -1064,25 +1407,15 @@ bool menu_rgb_ui::inkey_special(const event *menu_event)
 	}
 }
 
-std::pair<const char *, const char *> const menu_palette_sel::s_palette[] = {
-	{ N_p("color-preset", "White"),  "FFFFFFFF" },
-	{ N_p("color-preset", "Silver"), "FFC0C0C0" },
-	{ N_p("color-preset", "Gray"),   "FF808080" },
-	{ N_p("color-preset", "Black"),  "FF000000" },
-	{ N_p("color-preset", "Red"),    "FFFF0000" },
-	{ N_p("color-preset", "Orange"), "FFFFA500" },
-	{ N_p("color-preset", "Yellow"), "FFFFFF00" },
-	{ N_p("color-preset", "Green"),  "FF00FF00" },
-	{ N_p("color-preset", "Blue"),   "FF0000FF" },
-	{ N_p("color-preset", "Violet"), "FF8F00FF" }
-};
 
 //-------------------------------------------------
 //  ctor
 //-------------------------------------------------
 
-menu_palette_sel::menu_palette_sel(mame_ui_manager &mui, render_target &target, rgb_t &_color)
-	: menu(mui, target), m_original(_color)
+menu_palette_sel::menu_palette_sel(mame_ui_manager &mui, render_target &target, rgb_t &_color, std::vector<palette_entry> &&palette)
+	: menu(mui, target)
+	, m_original(_color)
+	, m_palette(std::move(palette))
 {
 }
 
@@ -1096,7 +1429,9 @@ bool menu_palette_sel::handle(event const *ev)
 	{
 		if (ev->iptkey == IPT_UI_SELECT)
 		{
-			m_original = rgb_t(uint32_t(strtoul(selected_item().subtext().c_str(), nullptr, 16)));
+			std::size_t const index(uintptr_t(ev->itemref) - 1U);
+			if (m_palette.size() > index)
+				m_original = m_palette[index].second;
 			reset_parent(reset_options::REMEMBER_REF);
 			stack_pop();
 		}
@@ -1111,8 +1446,8 @@ bool menu_palette_sel::handle(event const *ev)
 
 void menu_palette_sel::populate()
 {
-	for (unsigned x = 0; x < std::size(s_palette); ++x)
-		item_append(_("color-preset", s_palette[x].first), s_palette[x].second, FLAG_COLOR_BOX, (void *)(uintptr_t)(x + 1));
+	for (std::size_t x = 0; m_palette.size() > x; ++x)
+		item_append(_(m_palette[x].first), string_format("%08x", uint32_t(m_palette[x].second)), FLAG_COLOR_BOX, (void *)(uintptr_t)(x + 1));
 
 	item_append(menu_item_type::SEPARATOR);
 }

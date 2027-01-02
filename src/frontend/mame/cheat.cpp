@@ -1081,7 +1081,8 @@ cheat_manager::cheat_manager(running_machine &machine)
 	mame_ui_manager *ui = dynamic_cast<mame_ui_manager *>(&machine.ui());
 	assert(ui);
 
-	int target_font_rows = ui->options().font_rows();
+	// the output of the cheats is drawn in lines as high as the text of the UI, two screens of them
+	int const target_font_rows(int(std::ceil(1.0F / ui->target_font_height())));
 	m_output.resize(target_font_rows * 2);
 	m_justify.resize(target_font_rows * 2);
 

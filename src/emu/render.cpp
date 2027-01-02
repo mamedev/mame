@@ -334,8 +334,7 @@ render_texture::render_texture()
 		m_id(~0ULL),
 		m_old_id(~0ULL),
 		m_scaler(nullptr),
-		m_param(nullptr),
-		m_curseq(0)
+		m_param(nullptr)
 {
 	m_sbounds.set(0, -1, 0, -1);
 	for (auto &elem : m_scaled)
@@ -392,7 +391,6 @@ void render_texture::release()
 	m_sbounds.set(0, -1, 0, -1);
 	m_format = TEXFORMAT_ARGB32;
 	m_scaler = nullptr;
-	m_curseq = 0;
 }
 
 
@@ -473,7 +471,7 @@ void render_texture::get_scaled(u32 dwidth, u32 dheight, render_texinfo &texinfo
 		texinfo.width_margin = m_sbounds.left();
 		texinfo.height = sheight;
 		// palette will be set later
-		texinfo.seqid = ++m_curseq;
+		texinfo.seqid = m_manager->next_texture_seqid();
 	}
 	else
 	{
@@ -515,7 +513,7 @@ void render_texture::get_scaled(u32 dwidth, u32 dheight, render_texinfo &texinfo
 
 			// allocate a new bitmap
 			scaled->bitmap = std::make_unique<bitmap_argb32>(dwidth, dheight);
-			scaled->seqid = ++m_curseq;
+			scaled->seqid = m_manager->next_texture_seqid();
 
 			// let the scaler do the work
 			(*m_scaler)(*scaled->bitmap, srcbitmap, m_sbounds, m_param);
@@ -3371,6 +3369,7 @@ render_manager::render_manager(running_machine &machine, ui_event_sink &event_si
 	, m_ui_target(nullptr)
 	, m_live_textures(0)
 	, m_texture_id(0)
+	, m_texture_seqid(0)
 {
 	// register callbacks
 	machine.configuration().config_register(

@@ -348,11 +348,14 @@ void menu_settings_dip_switches::recompute_metrics(uint32_t width, uint32_t heig
 {
 	menu_confswitch::recompute_metrics(width, height, aspect);
 
+	// the box of the switches floats a border below the box of the menu and keeps the padding of the
+	// panels, two borders, above and below its groups
 	set_custom_space(
-			0.0f,
+			0.0f, 0.0f,
 			m_visible_switch_groups
-				? ((m_visible_switch_groups * (DIP_SWITCH_HEIGHT * line_height())) + ((m_visible_switch_groups - 1) * (DIP_SWITCH_SPACING * line_height())) + (tb_border() * 3.0f))
-				: 0.0f);
+				? ((m_visible_switch_groups * DIP_SWITCH_HEIGHT) + ((m_visible_switch_groups - 1) * DIP_SWITCH_SPACING))
+				: 0.0f,
+			m_visible_switch_groups ? 5.0f : 0.0f);
 }
 
 
@@ -381,7 +384,8 @@ void menu_settings_dip_switches::custom_render(uint32_t flags, void *selectedref
 	// draw extra menu area
 	float const boxwidth((std::max)(width + (lr_border() * 2.0f), origx2 - origx1));
 	float const boxleft((1.0f - boxwidth) * 0.5f);
-	ui().draw_outlined_box(container(), boxleft, origy2 + tb_border(), boxleft + boxwidth, origy2 + bottom, ui().colors().background_color());
+	draw_shadow(boxleft, origy2 + tb_border(), boxleft + boxwidth, origy2 + bottom);
+	ui().draw_outlined_box(container(), boxleft, origy2 + tb_border(), boxleft + boxwidth, origy2 + bottom, ui().colors().background_color(), false);
 
 	// calculate centred layout
 	float const nameleft((1.0f - width) * 0.5f);
@@ -393,7 +397,7 @@ void menu_settings_dip_switches::custom_render(uint32_t flags, void *selectedref
 	float const nubheight(line_height() * SINGLE_TOGGLE_SWITCH_HEIGHT);
 	m_nub_width = line_height() * SINGLE_TOGGLE_SWITCH_WIDTH * x_aspect();
 	float const ygap(line_height() * ((DIP_SWITCH_HEIGHT * 0.5f) - SINGLE_TOGGLE_SWITCH_HEIGHT) * 0.5f);
-	float const xgap((m_single_width + (UI_LINE_WIDTH * 0.5f) - m_nub_width) * 0.5f);
+	float const xgap((m_single_width - m_nub_width) * 0.5f);
 	m_first_nub = switchleft + xgap;
 	m_clickable_height = (line_height() * DIP_SWITCH_HEIGHT) - (ygap * 2.0f);
 	unsigned line(0U);
@@ -412,30 +416,26 @@ void menu_settings_dip_switches::custom_render(uint32_t flags, void *selectedref
 			}
 
 			// draw the name
-			float const liney(origy2 + (tb_border() * 2.0f) + (line_height() * (DIP_SWITCH_HEIGHT + DIP_SWITCH_SPACING) * line));
+			float const liney(origy2 + (tb_border() * 3.0f) + (line_height() * (DIP_SWITCH_HEIGHT + DIP_SWITCH_SPACING) * line));
 			draw_text_normal(
 					group.name,
 					nameleft, liney + (line_height() * (DIP_SWITCH_HEIGHT - 1.0f) / 2.0f), namewidth,
 					text_layout::text_justify::RIGHT, text_layout::word_wrapping::NEVER,
 					ui().colors().text_color());
 
-			// draw the group outline
+			// the switches of the group are divided from each other by a rule; the group has no frame
 			float const switchbottom(liney + (DIP_SWITCH_HEIGHT * line_height()));
 			unsigned const cnt(group.switch_count());
-			ui().draw_outlined_box(
-					container(),
-					switchleft, liney, switchleft + (m_single_width * cnt), switchbottom,
-					ui().colors().background_color());
 			for (unsigned i = 1; cnt > i; ++i)
 			{
 				container().add_line(
 						switchleft + (m_single_width * i), liney, switchleft + (m_single_width * i), switchbottom,
-						UI_LINE_WIDTH, ui().colors().text_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+						line_width(), ui().colors().text_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 			}
 
 			// compute top and bottom for on and off positions
-			float const yoff(liney + UI_LINE_WIDTH + ygap);
-			float const yon(switchbottom - UI_LINE_WIDTH - ygap - nubheight);
+			float const yoff(liney + ygap);
+			float const yon(switchbottom - ygap - nubheight);
 			m_switch_group_y[n] = yoff;
 
 			// draw the switch nubs
@@ -465,7 +465,7 @@ void menu_settings_dip_switches::custom_render(uint32_t flags, void *selectedref
 }
 
 
-std::tuple<int, bool, bool> menu_settings_dip_switches::custom_pointer_updated(bool changed, ui_event const &uievt)
+pointer_result menu_settings_dip_switches::custom_pointer_updated(bool changed, ui_event const &uievt)
 {
 	if (!m_visible_switch_groups || !(uievt.pointer_pressed & 0x01) || (uievt.pointer_buttons & ~u32(0x01)))
 		return std::make_tuple(IPT_INVALID, false, false);
@@ -522,12 +522,12 @@ void menu_settings_dip_switches::populate()
 			m_visible_switch_groups = unsigned(0.7f / (groupheight + groupspacing));
 		else
 			m_visible_switch_groups = active_switch_groups();
-		set_custom_space(0.0f, (m_visible_switch_groups * groupheight) + ((m_visible_switch_groups - 1) * groupspacing) + (tb_border() * 3.0f));
+		set_custom_space(0.0f, 0.0f, (m_visible_switch_groups * DIP_SWITCH_HEIGHT) + ((m_visible_switch_groups - 1) * DIP_SWITCH_SPACING), 5.0f);
 	}
 	else
 	{
 		m_visible_switch_groups = 0U;
-		set_custom_space(0.0f, 0.0f);
+		set_custom_space(0.0f, 0.0f, 0.0f, 0.0f);
 	}
 }
 

@@ -441,7 +441,7 @@ bool menu_load_save_state_base::handle_keys(uint32_t flags, int &iptkey)
 //  handling
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_load_save_state_base::custom_pointer_updated(bool changed, ui_event const &uievt)
+pointer_result menu_load_save_state_base::custom_pointer_updated(bool changed, ui_event const &uievt)
 {
 	// suppress clicks on the menu while the delete prompt is visible
 	if (m_confirm_delete && uievt.pointer_buttons)
@@ -461,7 +461,7 @@ void menu_load_save_state_base::recompute_metrics(uint32_t width, uint32_t heigh
 	autopause_menu<>::recompute_metrics(width, height, aspect);
 
 	// set up custom render proc
-	set_custom_space(0.0F, (2.0F * line_height()) + (3.0F * tb_border()));
+	set_hint_space(2);
 }
 
 
@@ -489,11 +489,7 @@ void menu_load_save_state_base::custom_render(uint32_t flags, void *selectedref,
 	// draw the footer box if necessary
 	if (count)
 	{
-		draw_text_box(
-				std::begin(text), std::next(std::begin(text), count),
-				origx1, origx2, origy2 + tb_border(), origy2 + (count * line_height()) + (3.0F * tb_border()),
-				text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER, false,
-				ui().colors().text_color(), ui().colors().background_color());
+		draw_hint_box(std::begin(text), std::next(std::begin(text), count), origx1, origx2, origy2, hint_box_height(count), text_layout::word_wrapping::NEVER);
 	}
 
 	// draw the confirmation prompt if necessary
