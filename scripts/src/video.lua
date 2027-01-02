@@ -1357,6 +1357,18 @@ if VIDEOS["PC_VGA_S3"] then
 end
 
 --------------------------------------------------
+-- ATI Radeon HD 3200
+--@src/devices/video/rs780.h,VIDEOS["RS780"] = true
+--------------------------------------------------
+
+if VIDEOS["RS780"] then
+	files {
+		MAME_DIR .. "src/devices/video/rs780.cpp",
+		MAME_DIR .. "src/devices/video/rs780.h",
+	}
+end
+
+--------------------------------------------------
 --
 --@src/devices/video/s3virge.h,VIDEOS["S3VIRGE"] = true
 --------------------------------------------------

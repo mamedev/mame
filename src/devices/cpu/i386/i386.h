@@ -72,6 +72,7 @@ protected:
 	// routines for opcodes whose operation can vary between cpu models
 	// default implementations usually just log an error message
 	virtual void opcode_cpuid();
+	virtual void opcode_fast_system_call() { i386_invalid(); }
 	virtual uint64_t opcode_rdmsr(bool &valid_msr);
 	virtual void opcode_wrmsr(uint64_t data, bool &valid_msr);
 	virtual void opcode_invd() { cache_invalidate(); }
@@ -278,6 +279,20 @@ protected:
 	uint32_t m_eip;
 	uint32_t m_pc;
 	uint32_t m_prev_eip;
+	// DebugCtl is only exposed by models implementing the branch MSRs.
+	uint64_t m_debugctl = 0;
+	uint32_t m_branch_ip[4]{}; // From, To, exception From, exception To
+	bool m_branch_taken = false;
+	// Optional accelerator hooks. A rejected operation stays with the
+	// interpreter, including any page walk, exception or device access.
+	struct drc_hooks
+	{
+		bool (*entry)(i386_device &);
+		void (*repeat)(i386_device &, u8 opcode, u32 pc);
+	};
+	drc_hooks const *m_drc = nullptr;
+	// Dispatch hint only. The interpreter retains architectural control flow.
+	u8 m_drc_resume = 0;
 	uint32_t m_eflags;
 	uint32_t m_eflags_mask;
 	uint8_t m_CF;
@@ -345,6 +360,11 @@ protected:
 	offs_t m_a20_mask;
 	memory_access<32, 1, 0, ENDIANNESS_LITTLE>::cache macache16;
 	memory_access<32, 2, 0, ENDIANNESS_LITTLE>::cache macache32;
+
+	// Optional physical fetch window. Only the K8 enables it, for plain RAM.
+	const u8 *m_fetch_ram = nullptr;
+	offs_t m_fetch_base = 0;
+	u32 m_fetch_size = 0;
 
 	int m_cpuid_max_input_value_eax; // Highest CPUID standard function available
 	uint32_t m_cpuid_id0, m_cpuid_id1, m_cpuid_id2;
@@ -435,12 +455,38 @@ protected:
 	void register_state_i386_x87();
 	void register_state_i386_x87_xmm();
 	uint32_t i386_translate(int segment, uint32_t ip, int rwn, int size = 1);
-	inline vtlb_entry get_permissions(uint32_t pte, int wp);
-	bool i386_translate_address(int intention, bool debug, offs_t *address, vtlb_entry *entry);
-	bool translate_address(int pl, int type, offs_t *address, uint32_t *error);
+	static constexpr vtlb_entry FLAG_DIRTY = 0x100;
+	// On a failed walk, distinguish reserved bits from a missing page.
+	static constexpr vtlb_entry PAGE_RESERVED = 0x200;
+	virtual bool nx_enabled() const { return false; }
+	vtlb_entry get_permissions(uint32_t pte, int wp);
+	virtual bool i386_translate_address(int intention, bool debug, offs_t *address, vtlb_entry *entry);
+	bool translate_address_slow(int pl, int type, offs_t *address, uint32_t *error, vtlb_entry entry);
+	bool translate_address(int pl, int type, offs_t *address, uint32_t *error)
+	{
+		if (!(m_cr[0] & CR0_PG))
+			return true;
+
+		// Check the live VTLB entry so INVLPG and flushes take effect immediately.
+		// The first write must still walk the page tables to set the dirty bit.
+		const vtlb_entry entry = vtlb_table()[*address >> 12];
+#ifndef TEST_TLB
+		const vtlb_entry access = 1U << (type | ((pl == 3) ? TR_USER : 0));
+		const vtlb_entry required = FLAG_VALID | access | ((type == TR_WRITE) ? FLAG_DIRTY : 0);
+		if ((entry & required) == required)
+		{
+			*address = (entry & 0xfffff000) | (*address & 0xfff);
+			return true;
+		}
+#endif
+		return translate_address_slow(pl, type, address, error, entry);
+	}
 	void CHANGE_PC(uint32_t pc);
+	void record_branch(bool exception = false);
+	inline void BRANCH_PC();
 	inline void NEAR_BRANCH(int32_t offs);
 	inline uint8_t FETCH();
+	template <typename T> T fetch_immediate();
 	inline uint16_t FETCH16();
 	inline uint32_t FETCH32();
 	inline uint8_t READ8(uint32_t ea) { return READ8PL(ea, m_CPL); }
@@ -517,7 +563,9 @@ protected:
 	void i386_trap_with_error(int irq, int irq_gate, int trap_level, uint32_t error);
 	void i286_task_switch(uint16_t selector, uint8_t nested);
 	void i386_task_switch(uint16_t selector, uint8_t nested);
+	void i386_external_interrupt(int vector);
 	void i386_check_irq_line();
+	virtual int interrupt_vector() { return standard_irq_callback(0, m_pc); }
 	void i386_protected_mode_jump(uint16_t seg, uint32_t off, int indirect, int operand32);
 	void i386_protected_mode_call(uint16_t seg, uint32_t off, int indirect, int operand32);
 	void i386_protected_mode_retf(uint8_t count, uint8_t operand32);
@@ -1041,7 +1089,7 @@ protected:
 	void i386_les32();
 	void i386_lfs32();
 	void i386_lgs32();
-	void i486_cpuid();
+	virtual void i486_cpuid();
 	void i486_invd();
 	void i486_wbinvd();
 	void i486_cmpxchg_rm8_r8();
@@ -1461,6 +1509,27 @@ protected:
 	void x87_fsin(uint8_t modrm);
 	void x87_fcos(uint8_t modrm);
 	void x87_fsincos(uint8_t modrm);
+
+	// Arithmetic and exception handling shared by the interpreter and K8 DRC.
+	template <typename Access> void x87_fmul_m64real_data(Access load);
+	template <typename Access> void x87_fadd_m64real_data(Access load);
+	template <typename Access> void x87_fld_m64real_data(Access load);
+	template <typename Access> void x87_fild_m64int_data(Access load);
+	template <typename Access> void x87_fcomp_m32real_data(Access load);
+	template <typename Access> void x87_fcom_m32real_data(Access load);
+	template <typename Access> void x87_fdiv_m32real_data(Access load);
+	template <typename Access> void x87_fsubr_m32real_data(Access load);
+	int32_t x87_round_int32();
+	int64_t x87_round_int64();
+	void x87_drc_memory(u32 instruction, u32 address, u8 *ptr);
+	template <typename Access> void x87_fld_m32real_data(Access load);
+	template <typename Access> void x87_fst_m32real_data(Access store);
+	template <typename Access> void x87_fstp_m32real_data(Access store);
+	template <typename Access> void x87_fild_m32int_data(Access load);
+	template <typename Access> void x87_fadd_m32real_data(Access load);
+	template <typename Access> void x87_fmul_m32real_data(Access load);
+	template <typename Access> void x87_fsub_m32real_data(Access load);
+
 	void x87_fld_m32real(uint8_t modrm);
 	void x87_fld_m64real(uint8_t modrm);
 	void x87_fld_m80real(uint8_t modrm);

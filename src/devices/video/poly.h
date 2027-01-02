@@ -53,6 +53,7 @@
 
 static constexpr u8 POLY_FLAG_NO_WORK_QUEUE       = 0x01;
 static constexpr u8 POLY_FLAG_NO_CLIPPING         = 0x02;
+static constexpr u8 POLY_FLAG_SMALL_BUCKETS       = 0x04;
 
 
 //**************************************************************************
@@ -330,15 +331,24 @@ public:
 	template<int ParamCount>
 	int zclip_if_less(int numverts, vertex_t const *v, vertex_t *outv, BaseType clipval);
 
+protected:
+	// Allow a renderer to use the same workers for geometry preparation.
+	// The derived class must join these jobs before recycling their data.
+	osd_work_queue *work_queue() const { return m_queue; }
+
 private:
 	// number of profiling ticks before we consider a wait "long"
 	static constexpr osd_ticks_t POLY_LOG_WAIT_THRESHOLD = 1000;
 
-	static constexpr int SCANLINES_PER_BUCKET = 32;
+	// Shorter strips let workers share wide draws that cover few scanlines.
+	static constexpr int SCANLINES_PER_BUCKET = (Flags & POLY_FLAG_SMALL_BUCKETS) ? 8 : 32;
 	static constexpr int TOTAL_BUCKETS        = (512 / SCANLINES_PER_BUCKET);
 	// Bound unpublished work while starting substantial primitives promptly.
 	static constexpr u32 BATCH_UNITS          = 128;
 	static constexpr u32 BATCH_PIXELS         = 16384;
+	// Small-bucket renderers can share an unfinished draw across
+	// workers. Keep tiny tails local once the queue has drained.
+	static constexpr u32 FINAL_PIXELS         = 2048;
 
 	// primitive_info describes a single primitive
 	struct primitive_info
@@ -666,8 +676,8 @@ void poly_manager<BaseType, ObjectType, MaxParams, Flags>::flush_buckets(bool wa
 		return;
 	}
 
-	// A small final flush needs no workers if all previously published work is done.
-	const bool direct = waiting && !osd_work_queue_items(m_queue);
+	const bool direct = waiting && (!(Flags & POLY_FLAG_SMALL_BUCKETS) || m_pending_pixels < FINAL_PIXELS)
+			&& !osd_work_queue_items(m_queue);
 	void *dispatch_buckets[TOTAL_BUCKETS];
 	int dispatch_count = 0;
 	for (work_bucket_t &bucket : m_work_bucket)

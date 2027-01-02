@@ -981,6 +981,18 @@ end
 
 
 
+--------------------------------------------------
+-- AMD SB700 HD Audio
+--@src/devices/sound/sb700_hda.h,SOUNDS["SB700_HDA"] = true
+--------------------------------------------------
+
+if SOUNDS["SB700_HDA"] then
+	files {
+		MAME_DIR .. "src/devices/sound/sb700_hda.cpp",
+		MAME_DIR .. "src/devices/sound/sb700_hda.h",
+	}
+end
+
 ---------------------------------------------------
 -- Philips SAA1099
 --@src/devices/sound/saa1099.h,SOUNDS["SAA1099"] = true

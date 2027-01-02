@@ -379,13 +379,10 @@ extFloat80_t i386_device::x87_div(extFloat80_t a, extFloat80_t b)
  *
  *************************************/
 
-void i386_device::x87_fadd_m32real(uint8_t modrm)
+template <typename Access>
+void i386_device::x87_fadd_m32real_data(Access load)
 {
 	extFloat80_t result;
-
-	if (x87_mf_fault())
-		return;
-	uint32_t ea = Getx87EA(modrm, 0);
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -393,7 +390,7 @@ void i386_device::x87_fadd_m32real(uint8_t modrm)
 	}
 	else
 	{
-		float32_t m32real{ READ32(ea) };
+		float32_t m32real{ load() };
 
 		extFloat80_t a = ST(0);
 		extFloat80_t b = f32_to_extF80(m32real);
@@ -412,17 +409,21 @@ void i386_device::x87_fadd_m32real(uint8_t modrm)
 
 	if (x87_check_exceptions())
 		x87_write_stack(0, result, true);
-
-	CYCLES(8);
 }
 
-void i386_device::x87_fadd_m64real(uint8_t modrm)
+void i386_device::x87_fadd_m32real(uint8_t modrm)
 {
-	extFloat80_t result;
-
 	if (x87_mf_fault())
 		return;
 	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fadd_m32real_data([&]() { return READ32(ea); });
+	CYCLES(8);
+}
+
+template <typename Access>
+void i386_device::x87_fadd_m64real_data(Access load)
+{
+	extFloat80_t result;
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -430,7 +431,7 @@ void i386_device::x87_fadd_m64real(uint8_t modrm)
 	}
 	else
 	{
-		float64_t m64real{ READ64(ea) };
+		float64_t m64real{ load() };
 
 		extFloat80_t a = ST(0);
 		extFloat80_t b = f64_to_extF80(m64real);
@@ -449,7 +450,14 @@ void i386_device::x87_fadd_m64real(uint8_t modrm)
 
 	if (x87_check_exceptions())
 		x87_write_stack(0, result, true);
+}
 
+void i386_device::x87_fadd_m64real(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fadd_m64real_data([&]() { return READ64(ea); });
 	CYCLES(8);
 }
 
@@ -651,13 +659,10 @@ void i386_device::x87_fiadd_m16int(uint8_t modrm)
  *
  *************************************/
 
-void i386_device::x87_fsub_m32real(uint8_t modrm)
+template <typename Access>
+void i386_device::x87_fsub_m32real_data(Access load)
 {
 	extFloat80_t result;
-
-	if (x87_mf_fault())
-		return;
-	uint32_t ea = Getx87EA(modrm, 0);
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -665,7 +670,7 @@ void i386_device::x87_fsub_m32real(uint8_t modrm)
 	}
 	else
 	{
-		float32_t m32real{ READ32(ea) };
+		float32_t m32real{ load() };
 
 		extFloat80_t a = ST(0);
 		extFloat80_t b = f32_to_extF80(m32real);
@@ -684,7 +689,14 @@ void i386_device::x87_fsub_m32real(uint8_t modrm)
 
 	if (x87_check_exceptions())
 		x87_write_stack(0, result, true);
+}
 
+void i386_device::x87_fsub_m32real(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fsub_m32real_data([&]() { return READ32(ea); });
 	CYCLES(8);
 }
 
@@ -923,13 +935,10 @@ void i386_device::x87_fisub_m16int(uint8_t modrm)
  *
  *************************************/
 
-void i386_device::x87_fsubr_m32real(uint8_t modrm)
+template <typename Access>
+void i386_device::x87_fsubr_m32real_data(Access load)
 {
 	extFloat80_t result;
-
-	if (x87_mf_fault())
-		return;
-	uint32_t ea = Getx87EA(modrm, 0);
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -937,7 +946,7 @@ void i386_device::x87_fsubr_m32real(uint8_t modrm)
 	}
 	else
 	{
-		float32_t m32real{ READ32(ea) };
+		float32_t m32real{ load() };
 
 		extFloat80_t a = f32_to_extF80(m32real);
 		extFloat80_t b = ST(0);
@@ -956,7 +965,14 @@ void i386_device::x87_fsubr_m32real(uint8_t modrm)
 
 	if (x87_check_exceptions())
 		x87_write_stack(0, result, true);
+}
 
+void i386_device::x87_fsubr_m32real(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fsubr_m32real_data([&]() { return READ32(ea); });
 	CYCLES(8);
 }
 
@@ -1195,13 +1211,10 @@ void i386_device::x87_fisubr_m16int(uint8_t modrm)
  *
  *************************************/
 
-void i386_device::x87_fdiv_m32real(uint8_t modrm)
+template <typename Access>
+void i386_device::x87_fdiv_m32real_data(Access load)
 {
 	extFloat80_t result;
-
-	if (x87_mf_fault())
-		return;
-	uint32_t ea = Getx87EA(modrm, 0);
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -1209,7 +1222,7 @@ void i386_device::x87_fdiv_m32real(uint8_t modrm)
 	}
 	else
 	{
-		float32_t m32real{ READ32(ea) };
+		float32_t m32real{ load() };
 
 		extFloat80_t a = ST(0);
 		extFloat80_t b = f32_to_extF80(m32real);
@@ -1229,6 +1242,14 @@ void i386_device::x87_fdiv_m32real(uint8_t modrm)
 		x87_write_stack(0, result, true);
 
 	// 73, 62, 35
+}
+
+void i386_device::x87_fdiv_m32real(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fdiv_m32real_data([&]() { return READ32(ea); });
 	CYCLES(73);
 }
 
@@ -1748,13 +1769,10 @@ void i386_device::x87_fidivr_m16int(uint8_t modrm)
  *
  *************************************/
 
-void i386_device::x87_fmul_m32real(uint8_t modrm)
+template <typename Access>
+void i386_device::x87_fmul_m32real_data(Access load)
 {
 	extFloat80_t result;
-
-	if (x87_mf_fault())
-		return;
-	uint32_t ea = Getx87EA(modrm, 0);
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -1762,7 +1780,7 @@ void i386_device::x87_fmul_m32real(uint8_t modrm)
 	}
 	else
 	{
-		float32_t m32real{ READ32(ea) };
+		float32_t m32real{ load() };
 
 		extFloat80_t a = ST(0);
 		extFloat80_t b = f32_to_extF80(m32real);
@@ -1780,17 +1798,21 @@ void i386_device::x87_fmul_m32real(uint8_t modrm)
 
 	if (x87_check_exceptions())
 		x87_write_stack(0, result, true);
-
-	CYCLES(11);
 }
 
-void i386_device::x87_fmul_m64real(uint8_t modrm)
+void i386_device::x87_fmul_m32real(uint8_t modrm)
 {
-	extFloat80_t result;
-
 	if (x87_mf_fault())
 		return;
 	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fmul_m32real_data([&]() { return READ32(ea); });
+	CYCLES(11);
+}
+
+template <typename Access>
+void i386_device::x87_fmul_m64real_data(Access load)
+{
+	extFloat80_t result;
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -1798,7 +1820,7 @@ void i386_device::x87_fmul_m64real(uint8_t modrm)
 	}
 	else
 	{
-		float64_t m64real{ READ64(ea) };
+		float64_t m64real{ load() };
 
 		extFloat80_t a = ST(0);
 		extFloat80_t b = f64_to_extF80(m64real);
@@ -1816,7 +1838,14 @@ void i386_device::x87_fmul_m64real(uint8_t modrm)
 
 	if (x87_check_exceptions())
 		x87_write_stack(0, result, true);
+}
 
+void i386_device::x87_fmul_m64real(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fmul_m64real_data([&]() { return READ64(ea); });
 	CYCLES(14);
 }
 
@@ -2677,16 +2706,13 @@ void i386_device::x87_fsincos(uint8_t modrm)
  *
  *************************************/
 
-void i386_device::x87_fld_m32real(uint8_t modrm)
+template <typename Access>
+void i386_device::x87_fld_m32real_data(Access load)
 {
 	extFloat80_t value;
-
-	if (x87_mf_fault())
-		return;
-	uint32_t ea = Getx87EA(modrm, 0);
 	if (x87_ck_over_stack())
 	{
-		float32_t m32real{ READ32(ea) };
+		float32_t m32real{ load() };
 
 		value = f32_to_extF80(m32real);
 
@@ -2708,20 +2734,24 @@ void i386_device::x87_fld_m32real(uint8_t modrm)
 		x87_set_stack_top(ST_TO_PHYS(7));
 		x87_write_stack(0, value, true);
 	}
-
-	CYCLES(3);
 }
 
-void i386_device::x87_fld_m64real(uint8_t modrm)
+void i386_device::x87_fld_m32real(uint8_t modrm)
 {
-	extFloat80_t value;
-
 	if (x87_mf_fault())
 		return;
 	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fld_m32real_data([&]() { return READ32(ea); });
+	CYCLES(3);
+}
+
+template <typename Access>
+void i386_device::x87_fld_m64real_data(Access load)
+{
+	extFloat80_t value;
 	if (x87_ck_over_stack())
 	{
-		float64_t m64real{ READ64(ea) };
+		float64_t m64real{ load() };
 
 		value = f64_to_extF80(m64real);
 
@@ -2743,7 +2773,14 @@ void i386_device::x87_fld_m64real(uint8_t modrm)
 		x87_set_stack_top(ST_TO_PHYS(7));
 		x87_write_stack(0, value, true);
 	}
+}
 
+void i386_device::x87_fld_m64real(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fld_m64real_data([&]() { return READ64(ea); });
 	CYCLES(3);
 }
 
@@ -2826,13 +2863,10 @@ void i386_device::x87_fild_m16int(uint8_t modrm)
 	CYCLES(13);
 }
 
-void i386_device::x87_fild_m32int(uint8_t modrm)
+template <typename Access>
+void i386_device::x87_fild_m32int_data(Access load)
 {
 	extFloat80_t value;
-
-	if (x87_mf_fault())
-		return;
-	uint32_t ea = Getx87EA(modrm, 0);
 	if (!x87_ck_over_stack())
 	{
 		value = fx80_inan;
@@ -2841,7 +2875,7 @@ void i386_device::x87_fild_m32int(uint8_t modrm)
 	{
 		m_x87_sw &= ~X87_SW_C1;
 
-		int32_t m32int = READ32(ea);
+		int32_t m32int = load();
 		value = i32_to_extF80(m32int);
 	}
 
@@ -2850,17 +2884,21 @@ void i386_device::x87_fild_m32int(uint8_t modrm)
 		x87_set_stack_top(ST_TO_PHYS(7));
 		x87_write_stack(0, value, true);
 	}
-
-	CYCLES(9);
 }
 
-void i386_device::x87_fild_m64int(uint8_t modrm)
+void i386_device::x87_fild_m32int(uint8_t modrm)
 {
-	extFloat80_t value;
-
 	if (x87_mf_fault())
 		return;
 	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fild_m32int_data([&]() { return READ32(ea); });
+	CYCLES(9);
+}
+
+template <typename Access>
+void i386_device::x87_fild_m64int_data(Access load)
+{
+	extFloat80_t value;
 	if (!x87_ck_over_stack())
 	{
 		value = fx80_inan;
@@ -2869,7 +2907,7 @@ void i386_device::x87_fild_m64int(uint8_t modrm)
 	{
 		m_x87_sw &= ~X87_SW_C1;
 
-		int64_t m64int = READ64(ea);
+		int64_t m64int = load();
 		value = i64_to_extF80(m64int);
 	}
 
@@ -2878,7 +2916,14 @@ void i386_device::x87_fild_m64int(uint8_t modrm)
 		x87_set_stack_top(ST_TO_PHYS(7));
 		x87_write_stack(0, value, true);
 	}
+}
 
+void i386_device::x87_fild_m64int(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fild_m64int_data([&]() { return READ64(ea); });
 	CYCLES(10);
 }
 
@@ -2932,13 +2977,10 @@ void i386_device::x87_fbld(uint8_t modrm)
  *
  *************************************/
 
-void i386_device::x87_fst_m32real(uint8_t modrm)
+template <typename Access>
+void i386_device::x87_fst_m32real_data(Access store)
 {
 	extFloat80_t value;
-
-	if (x87_mf_fault())
-		return;
-	uint32_t ea = Getx87EA(modrm, 1);
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -2952,8 +2994,15 @@ void i386_device::x87_fst_m32real(uint8_t modrm)
 
 	float32_t m32real = extF80_to_f32(value);
 	if (x87_check_exceptions(true))
-		WRITE32(ea, m32real.v);
+		store(m32real.v);
+}
 
+void i386_device::x87_fst_m32real(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	uint32_t ea = Getx87EA(modrm, 1);
+	x87_fst_m32real_data([&](uint32_t value) { WRITE32(ea, value); });
 	CYCLES(7);
 }
 
@@ -3009,13 +3058,10 @@ void i386_device::x87_fst_sti(uint8_t modrm)
 	CYCLES(3);
 }
 
-void i386_device::x87_fstp_m32real(uint8_t modrm)
+template <typename Access>
+void i386_device::x87_fstp_m32real_data(Access store)
 {
 	extFloat80_t value;
-
-	if (x87_mf_fault())
-		return;
-	uint32_t ea = Getx87EA(modrm, 1);
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -3030,10 +3076,17 @@ void i386_device::x87_fstp_m32real(uint8_t modrm)
 	float32_t m32real = extF80_to_f32(value);
 	if (x87_check_exceptions(true))
 	{
-		WRITE32(ea, m32real.v);
+		store(m32real.v);
 		x87_inc_stack();
 	}
+}
 
+void i386_device::x87_fstp_m32real(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	uint32_t ea = Getx87EA(modrm, 1);
+	x87_fstp_m32real_data([&](uint32_t value) { WRITE32(ea, value); });
 	CYCLES(7);
 }
 
@@ -3238,12 +3291,9 @@ void i386_device::x87_fistp_m16int(uint8_t modrm)
 	CYCLES(29);
 }
 
-void i386_device::x87_fistp_m32int(uint8_t modrm)
+int32_t i386_device::x87_round_int32()
 {
 	int32_t m32int;
-
-	if (x87_mf_fault())
-		return;
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -3266,7 +3316,14 @@ void i386_device::x87_fistp_m32int(uint8_t modrm)
 			m32int = 0x80000000;
 		}
 	}
+	return m32int;
+}
 
+void i386_device::x87_fistp_m32int(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	const int32_t m32int = x87_round_int32();
 	uint32_t ea = Getx87EA(modrm, 1);
 	if (x87_check_exceptions(true))
 	{
@@ -3277,12 +3334,9 @@ void i386_device::x87_fistp_m32int(uint8_t modrm)
 	CYCLES(29);
 }
 
-void i386_device::x87_fistp_m64int(uint8_t modrm)
+int64_t i386_device::x87_round_int64()
 {
 	int64_t m64int;
-
-	if (x87_mf_fault())
-		return;
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -3305,7 +3359,14 @@ void i386_device::x87_fistp_m64int(uint8_t modrm)
 			m64int = 0x8000000000000000U;
 		}
 	}
+	return m64int;
+}
 
+void i386_device::x87_fistp_m64int(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	const int64_t m64int = x87_round_int64();
 	uint32_t ea = Getx87EA(modrm, 1);
 	if (x87_check_exceptions(true))
 	{
@@ -4022,11 +4083,9 @@ void i386_device::x87_ficomp_m32int(uint8_t modrm)
 }
 
 
-void i386_device::x87_fcom_m32real(uint8_t modrm)
+template <typename Access>
+void i386_device::x87_fcom_m32real_data(Access load)
 {
-	if (x87_mf_fault())
-		return;
-	uint32_t ea = Getx87EA(modrm, 0);
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -4036,7 +4095,7 @@ void i386_device::x87_fcom_m32real(uint8_t modrm)
 	{
 		m_x87_sw &= ~(X87_SW_C3 | X87_SW_C2 | X87_SW_C1 | X87_SW_C0);
 
-		float32_t m32real{ READ32(ea) };
+		float32_t m32real{ load() };
 
 		extFloat80_t a = ST(0);
 		extFloat80_t b = f32_to_extF80(m32real);
@@ -4057,7 +4116,14 @@ void i386_device::x87_fcom_m32real(uint8_t modrm)
 	}
 
 	x87_check_exceptions();
+}
 
+void i386_device::x87_fcom_m32real(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fcom_m32real_data([&]() { return READ32(ea); });
 	CYCLES(4);
 }
 
@@ -4141,11 +4207,9 @@ void i386_device::x87_fcom_sti(uint8_t modrm)
 	CYCLES(4);
 }
 
-void i386_device::x87_fcomp_m32real(uint8_t modrm)
+template <typename Access>
+void i386_device::x87_fcomp_m32real_data(Access load)
 {
-	if (x87_mf_fault())
-		return;
-	uint32_t ea = Getx87EA(modrm, 0);
 	if (X87_IS_ST_EMPTY(0))
 	{
 		x87_set_stack_underflow();
@@ -4155,7 +4219,7 @@ void i386_device::x87_fcomp_m32real(uint8_t modrm)
 	{
 		m_x87_sw &= ~(X87_SW_C3 | X87_SW_C2 | X87_SW_C1 | X87_SW_C0);
 
-		float32_t m32real{ READ32(ea) };
+		float32_t m32real{ load() };
 
 		extFloat80_t a = ST(0);
 		extFloat80_t b = f32_to_extF80(m32real);
@@ -4177,7 +4241,14 @@ void i386_device::x87_fcomp_m32real(uint8_t modrm)
 
 	if (x87_check_exceptions())
 		x87_inc_stack();
+}
 
+void i386_device::x87_fcomp_m32real(uint8_t modrm)
+{
+	if (x87_mf_fault())
+		return;
+	uint32_t ea = Getx87EA(modrm, 0);
+	x87_fcomp_m32real_data([&]() { return READ32(ea); });
 	CYCLES(4);
 }
 
@@ -5042,7 +5113,127 @@ void i386_device::x87_invalid(uint8_t modrm)
 	i386_trap(6, 0);
 }
 
+// The K8 front end has checked flat segments, permissions, alignment,
+// plain RAM, CR0 and masked exceptions. Reuse the interpreter's SoftFloat
+// operations and status updates, including the x87 environment pointers.
+void i386_device::x87_drc_memory(u32 instruction, u32 address, u8 *ptr)
+{
+	m_x87_ds = m_sreg[instruction >> 16].selector;
+	m_x87_data_ptr = address;
+	m_x87_opcode = instruction & 0x7ff;
+	auto load32 = [ptr]() { return get_u32le(ptr); };
+	auto load64 = [ptr]() { return get_u64le(ptr); };
+	auto store = [ptr](u32 value) { put_u32le(ptr, value); };
+	const unsigned kind = m_x87_opcode & 0x738;
+	switch (kind)
+	{
+	case 0x100:
+	{
+		// Expanding a normal binary32 value or a signed zero is exact.
+		// Keep stack faults, special encodings and outstanding SoftFloat
+		// flags on the shared exception path.
+		const u32 bits = load32();
+		const u32 exponent = (bits >> 23) & 0xff;
+		if (!X87_IS_ST_EMPTY(7) || softfloat_exceptionFlags || (exponent - 1 >= 254 && (bits << 1)))
+		{
+			x87_fld_m32real_data(load32);
+			break;
+		}
 
+		const unsigned top = ST_TO_PHYS(7);
+		auto &slot = m_x87_reg[top];
+		slot.signExp = ((bits >> 16) & 0x8000) | (exponent ? exponent + (16383 - 127) : 0);
+		slot.signif = exponent ? (u64(bits | 0x800000) << 40) : 0;
+		x87_set_tag(top, exponent ? X87_TW_VALID : X87_TW_ZERO);
+		x87_set_stack_top(top);
+		m_x87_sw &= ~X87_SW_C1;
+		m_x87_cs = m_sreg[CS].selector;
+		m_x87_inst_ptr = m_prev_eip;
+		break;
+	}
+	case 0x110:
+	case 0x118:
+	{
+		const auto &slot = ST(0);
+		const u32 exp80 = slot.signExp & 0x7fff;
+		const u32 exponent = exp80 - (16383 - 127);
+		const bool zero = !exp80 && !slot.signif;
+		// Only narrow when all 40 discarded bits are zero and the
+		// explicit integer bit is set. SoftFloat handles all rounding.
+		if (!X87_IS_ST_EMPTY(0) && !softfloat_exceptionFlags && (zero ||
+				(exponent - 1 < 254 && BIT(slot.signif, 63) && !(slot.signif << 24))))
+		{
+			const u32 sign = u32(slot.signExp & 0x8000) << 16;
+			store(sign | (zero ? 0 : (exponent << 23) | (u32(slot.signif >> 40) & 0x7fffff)));
+			m_x87_sw &= ~X87_SW_C1;
+			m_x87_cs = m_sreg[CS].selector;
+			m_x87_inst_ptr = m_prev_eip;
+			if (BIT(kind, 3))
+				x87_inc_stack();
+		}
+		else if (BIT(kind, 3))
+			x87_fstp_m32real_data(store);
+		else
+			x87_fst_m32real_data(store);
+		break;
+	}
+	case 0x300: x87_fild_m32int_data(load32); break;
+	case 0x000: x87_fadd_m32real_data(load32); break;
+	case 0x008: x87_fmul_m32real_data(load32); break;
+	case 0x020: x87_fsub_m32real_data(load32); break;
+	case 0x408: x87_fmul_m64real_data(load64); break;
+	case 0x400: x87_fadd_m64real_data(load64); break;
+	case 0x510: case 0x518:
+	{
+		extFloat80_t value;
+		if (X87_IS_ST_EMPTY(0))
+		{
+			x87_set_stack_underflow();
+			value = fx80_inan;
+		}
+		else
+		{
+			m_x87_sw &= ~X87_SW_C1;
+			value = ST(0);
+		}
+		const float64_t result = extF80_to_f64(value);
+		if (x87_check_exceptions(true))
+		{
+			put_u64le(ptr, result.v);
+			if (BIT(kind, 3))
+				x87_inc_stack();
+		}
+		break;
+	}
+	case 0x500: x87_fld_m64real_data(load64); break;
+	case 0x728: x87_fild_m64int_data(load64); break;
+	case 0x018: x87_fcomp_m32real_data(load32); break;
+	case 0x010: x87_fcom_m32real_data(load32); break;
+	case 0x030: x87_fdiv_m32real_data(load32); break;
+	case 0x028: x87_fsubr_m32real_data(load32); break;
+	case 0x318:
+	{
+		const auto value = x87_round_int32();
+		if (x87_check_exceptions(true))
+		{
+			put_u32le(ptr, value);
+			x87_inc_stack();
+		}
+		break;
+	}
+	case 0x738:
+	{
+		const auto value = x87_round_int64();
+		if (x87_check_exceptions(true))
+		{
+			put_u64le(ptr, value);
+			x87_inc_stack();
+		}
+		break;
+	}
+	default: std::abort(); // Unreachable for a decoded operation.
+	}
+}
 
 /*************************************
  *

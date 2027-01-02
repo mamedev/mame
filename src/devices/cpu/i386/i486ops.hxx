@@ -513,13 +513,12 @@ void i386_device::i486_mov_cr_r32()        // Opcode 0x0f 22
 	cache_writeback();
 	uint8_t modrm = FETCH();
 	uint8_t cr = (modrm >> 3) & 0x7;
-	uint32_t oldcr = m_cr[cr];
 	uint32_t data = LOAD_RM32(modrm);
 	switch(cr)
 	{
 		case 0:
 			CYCLES(CYCLES_MOV_REG_CR0);
-			if((oldcr ^ m_cr[cr]) & (CR0_PG | CR0_WP))
+			if ((data ^ m_cr[cr]) & (CR0_PG | CR0_WP))
 				vtlb_flush_dynamic();
 			if (PROTECTED_MODE != BIT(data, 0))
 				debugger_privilege_hook();
@@ -529,7 +528,11 @@ void i386_device::i486_mov_cr_r32()        // Opcode 0x0f 22
 			CYCLES(CYCLES_MOV_REG_CR3);
 			vtlb_flush_dynamic();
 			break;
-		case 4: CYCLES(1); break; // TODO
+		case 4:
+			if ((data ^ m_cr[cr]) & (CR4_PAE | CR4_PSE | CR4_PGE))
+				vtlb_flush_dynamic();
+			CYCLES(1);
+			break;
 		default:
 			LOGMASKED(LOG_INVALID_OPCODE, "i386: mov_cr_r32 CR%d!\n", cr);
 			return;

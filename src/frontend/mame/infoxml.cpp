@@ -1246,7 +1246,7 @@ void output_chips(std::ostream &out, device_t &device, const char *root_tag)
 			out << " type=\"cpu\"";
 			util::stream_format(out, " tag=\"%s\"", normalize_string(newtag));
 			util::stream_format(out, " name=\"%s\"", normalize_string(exec.device().name()));
-			util::stream_format(out, " clock=\"%d\"", exec.device().clock());
+			util::stream_format(out, " clock=\"%u\"", exec.device().clock());
 			out << "/>\n";
 		}
 	}
