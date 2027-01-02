@@ -347,7 +347,10 @@ void kaneko16_sprite_device::draw_sprites(const rectangle &cliprect, u16* sprite
 	   in a temp buffer, then draw the buffer's contents from last
 	   to first. */
 
-	const int max =   (screen().width() > 0x100) ? (0x200 << 6) : (0x100 << 6);
+	const int size = (screen().width() > 0x100) ? 0x200 : 0x100;
+	// For a configured flip area, mirror whole pixels after dropping the six fractional bits.
+	const int flipx_size = m_flip_width ? (m_flip_width << 6) + 0x3f : (size << 6);
+	const int flipy_size = m_flip_height ? (m_flip_height << 6) + 0x3f : (size << 6);
 
 	int i = 0;
 	struct tempsprite_t *s = m_first_sprite.get();
@@ -426,8 +429,8 @@ void kaneko16_sprite_device::draw_sprites(const rectangle &cliprect, u16* sprite
 		s->x += m_sprite_xoffs;
 		s->y += m_sprite_yoffs;
 
-		if (m_sprite_flipx) { s->x = max - s->x - (16 << 6); s->flipx = !s->flipx; }
-		if (m_sprite_flipy) { s->y = max - s->y - (16 << 6); s->flipy = !s->flipy; }
+		if (m_sprite_flipx) { s->x = flipx_size - s->x - (16 << 6); s->flipx = !s->flipx; }
+		if (m_sprite_flipy) { s->y = flipy_size - s->y - (16 << 6); s->flipy = !s->flipy; }
 
 		s->x  = ((s->x & 0x7fc0) - (s->x & 0x8000)) / 0x40;
 		s->y  = ((s->y & 0x7fc0) - (s->y & 0x8000)) / 0x40;

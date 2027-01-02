@@ -112,9 +112,6 @@ kaneko_view2_tilemap_device::kaneko_view2_tilemap_device(const machine_config &m
 	, m_colbase(0)
 	, m_dx(0)
 	, m_dy(0)
-	, m_xdim(0)
-	, m_ydim(0)
-	, m_invert_flip(0)
 	, m_view2_cb(*this)
 	, m_regs(nullptr)
 {
@@ -162,11 +159,10 @@ void kaneko_view2_tilemap_device::device_start()
 	m_tmap[0]->set_scroll_rows(0x200);  // Line Scroll
 	m_tmap[1]->set_scroll_rows(0x200);
 
-	m_tmap[0]->set_scrolldx(-m_dx,      m_xdim + m_dx - 1      );
-	m_tmap[1]->set_scrolldx(-(m_dx+2),  m_xdim + (m_dx + 2) - 1);
-
-	m_tmap[0]->set_scrolldy(-m_dy,      m_ydim + m_dy - 1);
-	m_tmap[1]->set_scrolldy(-m_dy,      m_ydim + m_dy - 1);
+	m_tmap[0]->set_scrolldx(-m_dx, m_flip_dx[0]);
+	m_tmap[1]->set_scrolldx(-(m_dx + 2), m_flip_dx[1]);
+	m_tmap[0]->set_scrolldy(-m_dy, m_flip_dy);
+	m_tmap[1]->set_scrolldy(-m_dy, m_flip_dy);
 
 	save_pointer(NAME(m_regs), 0x20/2);
 }
@@ -195,20 +191,10 @@ void kaneko_view2_tilemap_device::prepare_common(BitmapClass &bitmap, const rect
 	m_tmap[1]->enable(BIT(~layers_flip_0, 4));
 
 	/* Flip layers */
-	if (!m_invert_flip)
-	{
-		m_tmap[0]->set_flip((BIT(layers_flip_0, 8) ? TILEMAP_FLIPY : 0) |
-							(BIT(layers_flip_0, 9) ? TILEMAP_FLIPX : 0));
-		m_tmap[1]->set_flip((BIT(layers_flip_0, 8) ? TILEMAP_FLIPY : 0) |
-							(BIT(layers_flip_0, 9) ? TILEMAP_FLIPX : 0));
-	}
-	else
-	{
-		m_tmap[0]->set_flip((BIT(layers_flip_0, 8) ? 0 : TILEMAP_FLIPY) |
-							(BIT(layers_flip_0, 9) ? 0 : TILEMAP_FLIPX));
-		m_tmap[1]->set_flip((BIT(layers_flip_0, 8) ? 0 : TILEMAP_FLIPY) |
-							(BIT(layers_flip_0, 9) ? 0 : TILEMAP_FLIPX));
-	}
+	const u32 flip = (BIT(layers_flip_0, 8) ? TILEMAP_FLIPY : 0) |
+					 (BIT(layers_flip_0, 9) ? TILEMAP_FLIPX : 0);
+	m_tmap[0]->set_flip(flip);
+	m_tmap[1]->set_flip(flip);
 
 	/* Scroll layers */
 	const u16 layer0_scrollx = m_regs[2];

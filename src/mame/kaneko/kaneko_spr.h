@@ -30,6 +30,7 @@ public:
 	// configuration
 	void set_color_base(u16 base) { m_colbase = base; }
 	void set_fliptype(int fliptype) { m_sprite_fliptype = fliptype; }
+	void set_flip_size(int width, int height) { m_flip_width = width; m_flip_height = height; }
 	void set_offsets(int xoffs, int yoffs)
 	{
 		m_sprite_xoffs = xoffs;
@@ -77,6 +78,8 @@ protected:
 	// offsets (set when declaring device in MCFG )
 	u16 m_sprite_xoffs;
 	u16 m_sprite_yoffs;
+	int m_flip_width = 0;
+	int m_flip_height = 0;
 
 	// priority for mixing (set when declaring device in MCFG )
 	priority_t m_priority;

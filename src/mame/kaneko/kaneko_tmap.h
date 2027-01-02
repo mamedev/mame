@@ -25,10 +25,14 @@ public:
 	{
 		m_dx = dx;
 		m_dy = dy;
-		m_xdim = xdim;
-		m_ydim = ydim;
+		set_flipped_offsets(xdim + dx - 1, xdim + dx + 1, ydim + dy - 1);
 	}
-	void set_invert_flip(int invert_flip) { m_invert_flip = invert_flip; } // for fantasia (bootleg)
+	void set_flipped_offsets(int dx0, int dx1, int dy)
+	{
+		m_flip_dx[0] = dx0;
+		m_flip_dx[1] = dx1;
+		m_flip_dy = dy;
+	}
 
 	template <typename... T> void set_tile_callback(T &&... args) { m_view2_cb.set(std::forward<T>(args)...); }
 
@@ -83,8 +87,9 @@ private:
 
 	// set when creating device
 	u16 m_colbase;
-	int m_dx, m_dy, m_xdim, m_ydim;
-	int m_invert_flip;
+	int m_dx, m_dy;
+	int m_flip_dx[2] = { -1, 1 };
+	int m_flip_dy = -1;
 
 	view2_cb_delegate   m_view2_cb;
 	std::unique_ptr<u16[]> m_regs;
