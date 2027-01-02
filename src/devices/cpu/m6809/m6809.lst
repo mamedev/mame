@@ -497,7 +497,8 @@ INDEXED:
 				m_temp.w = ireg();
 				ireg()++;
 				@dummy_read_opcode_arg(0);
-				@dummy_vma(2);
+				@dummy_vma(1);
+				@dummy_vma(1);
 				break;
 
 			case 0x01: case 0x21: case 0x41: case 0x61:
@@ -505,7 +506,9 @@ INDEXED:
 				m_temp.w = ireg();
 				ireg() += 2;
 				@dummy_read_opcode_arg(0);
-				@dummy_vma(3);
+				@dummy_vma(1);
+				@dummy_vma(1);
+				@dummy_vma(1);
 				break;
 
 			case 0x02: case 0x22: case 0x42: case 0x62:
@@ -513,7 +516,8 @@ INDEXED:
 				ireg()--;
 				m_temp.w = ireg();
 				@dummy_read_opcode_arg(0);
-				@dummy_vma(2);
+				@dummy_vma(1);
+				@dummy_vma(1);
 				break;
 
 			case 0x03: case 0x23: case 0x43: case 0x63:
@@ -521,7 +525,9 @@ INDEXED:
 				ireg() -= 2;
 				m_temp.w = ireg();
 				@dummy_read_opcode_arg(0);
-				@dummy_vma(3);
+				@dummy_vma(1);
+				@dummy_vma(1);
+				@dummy_vma(1);
 				break;
 
 			case 0x04: case 0x24: case 0x44: case 0x64:
@@ -555,7 +561,9 @@ INDEXED:
 				@m_temp.b.h = read_opcode_arg();
 				@m_temp.b.l = read_opcode_arg();
 				m_temp.w = ireg() + m_temp.w;
-				@dummy_vma(3);
+				@dummy_vma(1);
+				@dummy_vma(1);
+				@dummy_vma(1);
 				break;
 
 			case 0x0B: case 0x2B: case 0x4B: case 0x6B:
@@ -563,7 +571,9 @@ INDEXED:
 				m_temp.w = ireg() + m_q.r.d;
 				@dummy_read_opcode_arg(0);
 				@dummy_read_opcode_arg(1);
-				@dummy_vma(3);
+				@dummy_vma(1);
+				@dummy_vma(1);
+				@dummy_vma(1);
 				break;
 
 			case 0x0C: case 0x2C: case 0x4C: case 0x6C:
@@ -578,7 +588,10 @@ INDEXED:
 				@m_temp.b.h = read_opcode_arg();
 				@m_temp.b.l = read_opcode_arg();
 				m_temp.w = m_pc.w + (int16_t) m_temp.w;
-				@dummy_vma(4);
+				@dummy_vma(1);
+				@dummy_vma(1);
+				@dummy_vma(1);
+				@dummy_vma(1);
 				break;
 
 			case 0x0F: case 0x2F: case 0x4F: case 0x6F:
@@ -633,7 +646,13 @@ EXG:
 		write_exgtfr_register(param >> 0, reg1);
 		write_exgtfr_register(param >> 4, reg2);
 	}
-	@dummy_vma(hd6309_native_mode() ? 3 : 6);
+	// one cycle at a time, as MUL does
+	m_temp.w = hd6309_native_mode() ? 3 : 6;
+	while (m_temp.w-- != 0)
+	{
+		@dummy_vma(1);
+		;
+	}
 	return;
 
 TFR:
@@ -646,7 +665,13 @@ TFR:
 			m_lds_encountered = true;
 		}
 	}
-	@dummy_vma(hd6309_native_mode() ? 2 : 4);
+	// one cycle at a time, as MUL does
+	m_temp.w = hd6309_native_mode() ? 2 : 4;
+	while (m_temp.w-- != 0)
+	{
+		@dummy_vma(1);
+		;
+	}
 	return;
 
 FREERUN:
