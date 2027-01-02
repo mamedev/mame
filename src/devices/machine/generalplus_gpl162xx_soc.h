@@ -281,11 +281,13 @@ private:
 	u16 nand_7850_status_r();
 	u16 nand_data_r();
 	void nand_data_w(u16 data);
+	u16 nand_dma_ctrl_r();
 	void nand_dma_ctrl_w(u16 data);
 	void nand_7850_w(u16 data);
 	void nand_command_w(u16 data);
 	void nand_addr_low_w(u16 data);
 	void nand_addr_high_w(u16 data);
+	void nand_send_address();
 	u16 nand_ecc_err1_lb_r();
 	void nand_bch_ctrl_w(u16 data);
 	void nand_ecc_ctrl_w(u16 data);
@@ -293,6 +295,8 @@ private:
 	void nand_ecc_lpr_ckh_lb_w(u16 data);
 	void nand_ecc_cpckr_lb_w(u16 data);
 	u16 nand_ecc_err0_lb_r();
+	u16 nand_ecc_err0_hb_r();
+	u16 nand_ecc_err1_hb_r();
 
 	u16 spi_rxstatus_r();
 
@@ -349,8 +353,10 @@ private:
 
 	u16 m_nand_addr_low;
 	u16 m_nand_addr_high;
+	bool m_nand_addr_pending;
 
 	u16 m_nand_dma_ctrl;
+	u16 m_nand_ecc_err[4];
 	u16 m_nand_ctrl;
 	u16 m_nand_ecc_cpckr_lb;
 	u16 m_nand_ecc_lpr_ckh_lb;

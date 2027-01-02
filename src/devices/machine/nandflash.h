@@ -31,8 +31,8 @@ public:
 	int is_protected();
 	int is_busy();
 
-	uint8_t data_r();
-	void command_w(uint8_t data);
+	virtual uint8_t data_r();
+	virtual void command_w(uint8_t data);
 	void address_w(uint8_t data);
 	void data_w(uint8_t data);
 
@@ -53,7 +53,8 @@ protected:
 		SM_M_READID,     // read ID
 		SM_M_30,
 		SM_M_RANDOM_DATA_INPUT,
-		SM_M_RANDOM_DATA_OUTPUT
+		SM_M_RANDOM_DATA_OUTPUT,
+		SM_M_ECC
 	};
 
 	enum pointer_sm_mode_t : uint8_t
@@ -220,6 +221,15 @@ public:
 	generalplus_gpr27p512a(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
 };
 
+class toshiba_tc58bvg0s3_device : public nand_device
+{
+public:
+	toshiba_tc58bvg0s3_device(const machine_config &mconfig, const char *tag, device_t *owner, uint32_t clock = 0);
+
+	virtual uint8_t data_r() override;
+	virtual void command_w(uint8_t data) override;
+};
+
 class sandisk_nand_128mb_512_device : public nand_device
 {
 public:
@@ -251,6 +261,7 @@ DECLARE_DEVICE_TYPE(TOSHIBA_TC58128FT, toshiba_tc58128ft_device)
 DECLARE_DEVICE_TYPE(TOSHIBA_TC58256FT, toshiba_tc58256ft_device)
 DECLARE_DEVICE_TYPE(TOSHIBA_TC58512FT, toshiba_tc58512ft_device)
 DECLARE_DEVICE_TYPE(GENERALPLUS_GPR27P512A, generalplus_gpr27p512a)
+DECLARE_DEVICE_TYPE(TOSHIBA_TC58BVG0S3, toshiba_tc58bvg0s3_device)
 DECLARE_DEVICE_TYPE(SANDISK_NAND_128MB_512_DEVICE, sandisk_nand_128mb_512_device)
 DECLARE_DEVICE_TYPE(SANDISK_NAND_256MB_512_DEVICE, sandisk_nand_256mb_512_device)
 
