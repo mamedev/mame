@@ -256,16 +256,6 @@ void midzeus_state::machine_reset()
  *
  *************************************/
 
-// Vertical sync is reg 0xC8's high half, not the end of active video.  mk4 and invasn test the line
-// counter for equality with 256, so raising the interrupt there loses the background.
-attotime midzeus_state::time_until_vsync() const
-{
-	uint32_t const line = m_zeusbase[0xc8] >> 16;
-	if (line > m_screen->visible_area().max_y && line < m_screen->height())
-		return m_screen->time_until_pos(line);
-	return m_screen->time_until_vblank_start();
-}
-
 // Vertical sync in, IRQ0 out, for both generations.  IRQ0 is level-sensitive with ST bit 14 clear,
 // so holding it re-enters the handler and a zero-width pulse is not allowed; two clocks is the
 // width the driver's own off-timer used.
@@ -276,9 +266,12 @@ void midzeus_state::vsync_changed(int state)
 }
 
 // Zeus 1's vsync generator; Zeus 2 has one in the device, so midzeus2_state overrides this away.
+// It fires at the end of active video, when the line counter is 256: mk4 and invasn then clear the
+// frame buffer. At any other line they fill the screen, which cannot show every background color of
+// mk4 and makes the gun flashes of invasn black.
 void midzeus_state::rearm_vsync()
 {
-	m_vsync_start_timer->adjust(time_until_vsync());
+	m_vsync_start_timer->adjust(m_screen->time_until_vblank_start());
 }
 
 TIMER_CALLBACK_MEMBER(midzeus_state::vsync_start)
@@ -1422,7 +1415,7 @@ void midzeus_state::midzeus(machine_config &config)
 	PALETTE(config, m_palette, palette_device::RGB_555);
 
 	SCREEN(config, m_screen);
-	m_screen->set_raw(MIDZEUS_VIDEO_CLOCK / 8, 529, 0, 400, 278, 0, 256);
+	m_screen->set_raw(MIDZEUS_VIDEO_CLOCK / 8, 530, 0, 400, 279, 0, 256);
 	m_screen->set_screen_update(FUNC(midzeus_state::screen_update));
 	m_screen->set_palette(m_palette);
 
