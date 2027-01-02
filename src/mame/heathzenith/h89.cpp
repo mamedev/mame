@@ -77,7 +77,7 @@
 #define LOG_SS    (1U << 1)
 #define LOG_SETUP (1U << 2)
 
-#define VERBOSE (LOG_SETUP)
+#define VERBOSE (0)
 #include "logmacro.h"
 
 #define LOGSS(...)    LOGMASKED(LOG_SS,    __VA_ARGS__)
@@ -169,11 +169,11 @@ protected:
 
 	template <int line> void slot_irq(int state);
 
-	void h89_mem_cards(device_slot_interface &device);
-	void h89_io_cards(device_slot_interface &device);
-	void h89_io_cards_mms(device_slot_interface &device);
-	void h89_io_p506_cards(device_slot_interface &device);
-	void h89_cpu_upgrades(device_slot_interface &device);
+	void h89_mem_cards(device_slot_interface &device) ATTR_COLD;
+	void h89_io_cards(device_slot_interface &device) ATTR_COLD;
+	void h89_io_cards_mms(device_slot_interface &device) ATTR_COLD;
+	void h89_io_p506_cards(device_slot_interface &device) ATTR_COLD;
+	void h89_cpu_upgrades(device_slot_interface &device) ATTR_COLD;
 
 	void cpu_clock_w(u32 clock);
 	void io_wait_w(u8 cycles);

@@ -2,7 +2,7 @@
 // copyright-holders:R. Belmont, Mark Garlanger
 /***************************************************************************
 
-  h89.h - Heath/Zenith H-89/Z-90 bus
+  h89bus.h - Heath/Zenith H-89/Z-90 bus
   by R. Belmont
 
                Memory slots (left side)                  I/O slots (right side)
@@ -311,7 +311,7 @@ public:
 	// construction/destruction
 	template <typename T, typename U>
 	h89bus_mem_slot_device(const machine_config &mconfig, T &&tag, device_t *owner, const char *sltag, U &&opts, const char *dflt)
-		: h89bus_mem_slot_device(mconfig, tag, owner, (uint32_t)0)
+		: h89bus_mem_slot_device(mconfig, tag, owner, uint32_t(0))
 	{
 		set_options(std::forward<U>(opts), dflt, false);
 		set_h89bus_slot(std::forward<T>(sltag), tag);
@@ -348,7 +348,7 @@ public:
 	// construction/destruction
 	template <typename T, typename U>
 	h89bus_io_slot_device(const machine_config &mconfig, T &&tag, device_t *owner, const char *sltag, U &&opts, const char *dflt)
-		: h89bus_io_slot_device(mconfig, tag, owner, (uint32_t)0)
+		: h89bus_io_slot_device(mconfig, tag, owner, uint32_t(0))
 	{
 		set_options(std::forward<U>(opts), dflt, false);
 		set_h89bus_slot(std::forward<T>(sltag), tag);
@@ -670,8 +670,8 @@ protected:
 	virtual void device_clock_changed() override;
 
 	// bus-internal handlers
-	void add_h89bus_mem_card(device_h89bus_mem_card_interface &card);
-	void add_h89bus_io_card(device_h89bus_io_card_interface &card);
+	void add_h89bus_mem_card(device_h89bus_mem_card_interface &card) ATTR_COLD;
+	void add_h89bus_io_card(device_h89bus_io_card_interface &card) ATTR_COLD;
 	void set_int3_line(int state);
 	void set_int4_line(int state);
 	void set_int5_line(int state);

@@ -6,7 +6,7 @@
 
   Heath built the same controller for both of its busses:
 
-    H-88-1 - H89 right-hand slot (P506)
+    H-88-1 - H89 I/O slot (P506)
     H-8-17 - H8 Benton Harbor bus
 
   Both run the same 444-19 ROM, so both decode the same four ports and
