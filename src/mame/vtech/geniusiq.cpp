@@ -272,17 +272,14 @@ void geniusiq_state::geniusiq_palette(palette_device &palette) const
 
 uint32_t geniusiq_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
-	for (int y=0; y<256; y++)
-		for (int x=0; x<256; x+=2)
+	for (int y = cliprect.top(); y <= cliprect.bottom(); ++y)
+	{
+		for (int x = cliprect.left(); x <= cliprect.right(); ++x)
 		{
-			uint16_t data = m_vram[(y*256 + x)>>1];
-
-			for(int b=0; b<4; b++)
-			{
-				bitmap.pix(y, x*2 + b) = (data>>12) & 0x0f;
-				data <<= 4;
-			}
+			uint16_t const data = m_vram[y * 128 + (x >> 2)];
+			bitmap.pix(y, x) = (data >> (12 - (x & 3) * 4)) & 0x0f;
 		}
+	}
 
 	// mouse cursor
 	for (int y=0; y<16; y++)
@@ -295,7 +292,7 @@ uint32_t geniusiq_state::screen_update(screen_device &screen, bitmap_ind16 &bitm
 				uint8_t pen = (data>>14) & 0x03;
 
 				// I assume color 0 is transparent
-				if(pen != 0 && screen.visible_area().contains(m_mouse_gfx_posx + x*4 + b, m_mouse_gfx_posy + y))
+				if(pen != 0 && cliprect.contains(m_mouse_gfx_posx + x*4 + b, m_mouse_gfx_posy + y))
 					bitmap.pix(m_mouse_gfx_posy + y, m_mouse_gfx_posx + x*4 + b) = pen;
 				data <<= 2;
 			}
