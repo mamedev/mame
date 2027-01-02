@@ -26,7 +26,6 @@ TODO (aquastge):
 - has two screens but only first one gets enabled;
 - service mode POST doesn't survive a memory test, gets stuck in IC21/IC22 RAM tests
   (SH-2 reads from $eb00'dd50!?)
-- black screen with -nodrc;
 - Remaining inputs, where they are located?
 - Always enters test mode at startup (side effect of having several inputs high?);
 
