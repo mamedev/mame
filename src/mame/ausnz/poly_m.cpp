@@ -23,7 +23,12 @@ uint8_t poly_state::logical_mem_r(offs_t offset)
 
 void poly_state::logical_mem_w(offs_t offset, uint8_t data)
 {
-	m_user->base()[physical(offset)] = data;
+	// The BASIC ROM occupies physical blocks 6 and 7 in either DAT map.
+	offs_t const address = physical(offset);
+	if (address >= 0xc000 && address < 0x10000)
+		return;
+
+	m_user->base()[address] = data;
 }
 
 
