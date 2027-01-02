@@ -31,8 +31,9 @@ void unsp_12_device::reti()
 {
 	// Highest-priority active routine is the one returning [ISA "RETI operation"].
 	const bool irq_ctx = !m_core->m_in_brk && !m_core->m_in_fiq && m_core->m_irq_depth > 0;
+	const bool restore_fr = irq_ctx && m_core->m_ine;
 	sb_save();
-	if (irq_ctx && m_core->m_ine)
+	if (restore_fr)
 	{
 		set_fr(pop(&m_core->m_r[REG_SP]));
 	}
@@ -42,17 +43,20 @@ void unsp_12_device::reti()
 
 	if (m_core->m_in_brk)
 	{
-		m_core->m_in_brk = 0;
+		m_core->m_in_brk = false;
 	}
 	else if (m_core->m_in_fiq)
 	{
-		m_core->m_in_fiq = 0;
+		m_core->m_in_fiq = false;
 	}
 	else if (m_core->m_irq_depth > 0)
 	{
 		--m_core->m_irq_depth;
 	}
-	sb_load();
+	// Restoring FR also restores its SB field; do not overwrite it with the
+	// inner IRQ bank value on a nested IRQ return.
+	if (!restore_fr)
+		sb_load();
 }
 
 void unsp_device::execute_remaining(const uint16_t op)
@@ -86,7 +90,7 @@ void unsp_device::execute_remaining(const uint16_t op)
 	{
 		if (op == 0x9a98) // reti
 		{
-			m_core->m_icount -= 8;
+			m_core->m_icount -= reti_cycles();
 			reti();
 			return;
 		}

@@ -351,8 +351,8 @@ void unsp_device::device_reset()
 	m_core->m_pri = 8;
 	m_core->m_fiq = 0;
 	m_core->m_irq = 0;
-	m_core->m_in_fiq = 0;
-	m_core->m_in_brk = 0;
+	m_core->m_in_fiq = false;
+	m_core->m_in_brk = false;
 	m_core->m_irq_depth = 0;
 	for (auto &b : m_core->m_sb_bank)
 		b = 0;
@@ -540,27 +540,30 @@ void unsp_12_device::check_irqs()
 {
 	// RESET > BREAK > FIQ > IRQ0..7. A request is taken only if it outranks
 	// the routine currently being serviced [GUIDE 1.8.2/1.8.4].
-	if ((m_core->m_sirq & (1u << UNSP_FIQ_LINE)) && m_core->m_enable_fiq &&
+	if (BIT(m_core->m_sirq, UNSP_FIQ_LINE) && m_core->m_enable_fiq &&
 		!m_core->m_in_fiq && !m_core->m_in_brk)
 	{
+		m_core->m_icount -= interrupt_entry_cycles(false);
 		standard_irq_callback(UNSP_FIQ_LINE, m_core->m_r[REG_PC]);
 		sb_save();
 		enter_interrupt(vectorbase() + 0x06, -1);
-		m_core->m_in_fiq = 1;
+		m_core->m_in_fiq = true;
 		sb_load();
 		return;
 	}
 
-	if (!(m_core->m_sirq & 0x1fe) || !m_core->m_enable_irq || m_core->m_in_fiq || m_core->m_in_brk)
+	if (!(m_core->m_sirq & 0x1feU) || !m_core->m_enable_irq || m_core->m_in_fiq || m_core->m_in_brk)
 		return;
 
 	const uint32_t pri = m_core->m_pri;
-	for (unsigned n = 0; n < 8; ++n)
+	for (uint32_t n = 0; n < 8; ++n)
 	{
-		if (!(m_core->m_sirq & (1u << (UNSP_IRQ0_LINE + n))) || n >= pri)
+		if (!BIT(m_core->m_sirq, UNSP_IRQ0_LINE + n) || n >= pri)
 			continue;
 		if (m_core->m_irq_depth > 0 && !m_core->m_ine)
 			return;
+		const bool saves_fr = m_core->m_ine;
+		m_core->m_icount -= interrupt_entry_cycles(saves_fr);
 		standard_irq_callback(UNSP_IRQ0_LINE + n, m_core->m_r[REG_PC]);
 		sb_save();
 		enter_interrupt(vectorbase() + 0x08 + n, int(n));
@@ -570,11 +573,58 @@ void unsp_12_device::check_irqs()
 	}
 }
 
+uint32_t unsp_12_device::interrupt_entry_cycles(bool) const
+{
+	// 8 cycles from accepting the interrupt request to the first ISR
+	// instruction [GUIDE 1.8.2].
+	return 8;
+}
+
+uint32_t unsp_20_device::interrupt_entry_cycles(bool saves_fr) const
+{
+	// 4 cycles for FIQ/IRQ, 5 cycles when a nested IRQ saves FR
+	// [GUIDE 1.8.4 Figures 1.43/1.45].
+	return saves_fr ? 5 : 4;
+}
+
+
+uint32_t unsp_12_device::break_cycles() const
+{
+	// BREAK: 10+2*PM+2*DM, with PM=DM=0 [GUIDE Appendix D].
+	return 10;
+}
+
+uint32_t unsp_12_device::reti_cycles() const
+{
+	const bool nested_irq = !m_core->m_in_brk && !m_core->m_in_fiq &&
+		(m_core->m_irq_depth > 0) && m_core->m_ine;
+	// RETI: 8+PM+2*DM; nested IRQ RETI: 10+PM+3*DM [GUIDE Appendix D].
+	return nested_irq ? 10 : 8;
+}
+
+uint32_t unsp_20_device::break_cycles() const
+{
+	// BREAK: 4+2*PM+2*DM, with PM=DM=0 [GUIDE Appendix D].
+	return 4;
+}
+
+uint32_t unsp_20_device::reti_cycles() const
+{
+	const bool nested_irq = !m_core->m_in_brk && !m_core->m_in_fiq &&
+		(m_core->m_irq_depth > 0) && m_core->m_ine;
+	// RETI: 2+PM+2*DM; nested IRQ RETI: 3+PM+3*DM [GUIDE Appendix D].
+	return nested_irq ? 3 : 2;
+}
 
 void unsp_12_device::execute_break(uint16_t)
 {
+	// The fxxx_101 group dispatchers have already charged 3 cycles.
+	constexpr uint32_t dispatch_cycles = 3;
+	const uint32_t total_cycles = break_cycles();
+	if (total_cycles > dispatch_cycles)
+		m_core->m_icount -= total_cycles - dispatch_cycles;
 	enter_interrupt(vectorbase() + 0x05, -1);
-	m_core->m_in_brk = 1;
+	m_core->m_in_brk = true;
 }
 
 

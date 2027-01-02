@@ -163,8 +163,8 @@ protected:
 		uint32_t m_divq_a;
 
 		uint32_t m_sb_bank[3];
-		uint32_t m_in_brk;
-		uint32_t m_in_fiq;
+		bool m_in_brk;
+		bool m_in_fiq;
 		uint32_t m_irq_depth;
 
 		uint32_t m_arg0;
@@ -261,7 +261,10 @@ protected:
 	// FR bit 11 is FIR_MOV in unSP 1.2+ (0 = FIR move enabled); the legacy
 	// 1.0/1.1 path keeps the old polarity.
 	virtual bool fir_move_from_fr(uint16_t fr) const { return BIT(fr, 11); }
-	virtual uint16_t fir_move_to_fr(bool fir_move) const { return fir_move ? (1u << 11) : 0; }
+	virtual uint16_t fir_move_to_fr(bool fir_move) const { return fir_move ? (1U << 11) : 0; }
+	virtual uint32_t interrupt_entry_cycles(bool saves_fr) const { return 0; }
+	virtual uint32_t break_cycles() const { return 0; }
+	virtual uint32_t reti_cycles() const { return 8; }
 
 	void update_nz(uint32_t value);
 	void update_nzsc(uint32_t value, uint16_t r0, uint16_t r1);
@@ -392,10 +395,13 @@ protected:
 	virtual void reti() override;
 	virtual void execute_break(uint16_t op) override;
 	virtual bool fir_move_from_fr(uint16_t fr) const override { return !BIT(fr, 11); }
-	virtual uint16_t fir_move_to_fr(bool fir_move) const override { return fir_move ? 0 : (1u << 11); }
+	virtual uint16_t fir_move_to_fr(bool fir_move) const override { return fir_move ? 0 : (1U << 11); }
+	virtual uint32_t interrupt_entry_cycles(bool saves_fr) const override;
+	virtual uint32_t break_cycles() const override;
+	virtual uint32_t reti_cycles() const override;
 
 	void enter_interrupt(uint16_t vec, int irq);
-	unsigned sb_mode() const { return m_core->m_in_fiq ? 2 : (m_core->m_irq_depth > 0 ? 1 : 0); }
+	uint32_t sb_mode() const { return m_core->m_in_fiq ? 2U : (m_core->m_irq_depth > 0 ? 1U : 0U); }
 	void sb_save() { m_core->m_sb_bank[sb_mode()] = m_core->m_sb; }
 	void sb_load() { m_core->m_sb = m_core->m_sb_bank[sb_mode()]; }
 
@@ -413,6 +419,9 @@ protected:
 
 	virtual std::unique_ptr<util::disasm_interface> create_disassembler() override;
 	virtual void execute_extended_group(uint16_t op) override;
+	virtual uint32_t interrupt_entry_cycles(bool saves_fr) const override;
+	virtual uint32_t break_cycles() const override;
+	virtual uint32_t reti_cycles() const override;
 
 	virtual void device_start() override ATTR_COLD;
 	virtual void device_reset() override ATTR_COLD;
