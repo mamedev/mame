@@ -214,6 +214,7 @@ private:
 	void gfx_dest_w(offs_t offset, uint16_t data);
 	void gfx_color_w(offs_t offset, uint16_t data);
 	void gfx_idx_w(uint16_t data);
+	int input_space() const;
 	void queue_input(uint16_t data);
 	uint16_t cart_state_r();
 
@@ -271,17 +272,14 @@ void geniusiq_state::geniusiq_palette(palette_device &palette) const
 
 uint32_t geniusiq_state::screen_update(screen_device &screen, bitmap_ind16 &bitmap, const rectangle &cliprect)
 {
-	for (int y=0; y<256; y++)
-		for (int x=0; x<256; x+=2)
+	for (int y = cliprect.top(); y <= cliprect.bottom(); ++y)
+	{
+		for (int x = cliprect.left(); x <= cliprect.right(); ++x)
 		{
-			uint16_t data = m_vram[(y*256 + x)>>1];
-
-			for(int b=0; b<4; b++)
-			{
-				bitmap.pix(y, x*2 + b) = (data>>12) & 0x0f;
-				data <<= 4;
-			}
+			uint16_t const data = m_vram[y * 128 + (x >> 2)];
+			bitmap.pix(y, x) = (data >> (12 - (x & 3) * 4)) & 0x0f;
 		}
+	}
 
 	// mouse cursor
 	for (int y=0; y<16; y++)
@@ -294,7 +292,7 @@ uint32_t geniusiq_state::screen_update(screen_device &screen, bitmap_ind16 &bitm
 				uint8_t pen = (data>>14) & 0x03;
 
 				// I assume color 0 is transparent
-				if(pen != 0 && screen.visible_area().contains(m_mouse_gfx_posx + x*4 + b, m_mouse_gfx_posy + y))
+				if(pen != 0 && cliprect.contains(m_mouse_gfx_posx + x*4 + b, m_mouse_gfx_posy + y))
 					bitmap.pix(m_mouse_gfx_posy + y, m_mouse_gfx_posx + x*4 + b) = pen;
 				data <<= 2;
 			}
@@ -368,25 +366,30 @@ uint16_t geniusiq_state::input_r()
 	    ---- ---- -xxx xxxx     this is the scan code
 	*/
 
-	uint16_t data = 0;
+	if (m_keyboard.head == m_keyboard.tail)
+		return 0;
 
-	if(m_keyboard.head != m_keyboard.tail)
+	uint16_t const data = m_keyboard.buffer[m_keyboard.head] | 0x0100;
+	if (!machine().side_effects_disabled())
 	{
-		data = m_keyboard.buffer[m_keyboard.head];
-
-		m_keyboard.head = (m_keyboard.head+1) % KEYBOARD_QUEUE_SIZE;
-
-		data |= (1<<8);
+		m_keyboard.head = (m_keyboard.head + 1) % KEYBOARD_QUEUE_SIZE;
+		if (m_keyboard.head == m_keyboard.tail)
+			m_maincpu->set_input_line(M68K_IRQ_4, CLEAR_LINE);
 	}
-
-	if(m_keyboard.head == m_keyboard.tail)
-		m_maincpu->set_input_line(M68K_IRQ_4, CLEAR_LINE);
-
 	return data;
+}
+
+int geniusiq_state::input_space() const
+{
+	// Reserve one entry to distinguish a full FIFO from an empty one.
+	return (m_keyboard.head + KEYBOARD_QUEUE_SIZE - 1 - m_keyboard.tail) % KEYBOARD_QUEUE_SIZE;
 }
 
 void geniusiq_state::queue_input(uint16_t data)
 {
+	if (!input_space())
+		return;
+
 	m_keyboard.buffer[m_keyboard.tail] = data;
 
 	m_keyboard.tail = (m_keyboard.tail+1) % KEYBOARD_QUEUE_SIZE;
@@ -397,6 +400,11 @@ void geniusiq_state::queue_input(uint16_t data)
 
 INPUT_CHANGED_MEMBER( geniusiq_state::send_mouse_input )
 {
+	// Don't enqueue a partial three-word mouse packet. Keep the previous
+	// position so the next successful update includes the pending delta.
+	if (input_space() < 3)
+		return;
+
 	uint8_t new_mouse_x = ioport("MOUSEX")->read();
 	uint8_t new_mouse_y = ioport("MOUSEY")->read();
 	uint8_t mouse_buttons = ioport("MOUSE")->read();
@@ -654,11 +662,23 @@ INPUT_PORTS_END
 
 void geniusiq_state::machine_start()
 {
+	save_item(NAME(m_keyboard.buffer));
+	save_item(NAME(m_keyboard.head));
+	save_item(NAME(m_keyboard.tail));
+	save_item(NAME(m_mouse_posx));
+	save_item(NAME(m_mouse_posy));
+	save_item(NAME(m_mouse_gfx_posx));
+	save_item(NAME(m_mouse_gfx_posy));
+	save_item(NAME(m_gfx_x));
+	save_item(NAME(m_gfx_y));
+	save_item(NAME(m_gfx_base));
+	save_item(NAME(m_gfx_color));
 }
 
 void geniusiq_state::machine_reset()
 {
 	m_keyboard.head = m_keyboard.tail = 0;
+	m_maincpu->set_input_line(M68K_IRQ_4, CLEAR_LINE);
 
 	m_gfx_y = 0;
 	m_gfx_x = 0;
