@@ -96,6 +96,7 @@ Dip locations verified from manual for:
 Non-Bugs (happen on real PCB)
 
 [packbang]
+ - The prototype sets up the winner sprite but returns at $1afc6 without drawing it (the retail version calls $733e at $18752).
  - Game crashes or gives you a corrupt stage if you attempt to continue on a bonus stage (due to buggy prototype code)
  - Background fading appears inverted, fading to a black screen during levels, this is correct
  - Some screens shown on the flyer (enemy select etc.) are never shown, the flyer probably shows a different version
@@ -1725,6 +1726,8 @@ void kaneko16_berlwall_state::berlwall(machine_config &config)
 	m_view2[0]->set_palette(m_palette);
 
 	KANEKO_VU002_SPRITE(config, m_kaneko_spr);
+	// In packbang the winner (sprite priority 1) goes over the portrait (tile priority 2) but under the explosion (3).
+	m_kaneko_spr->set_priorities(1, 3, 5, 7);
 	m_kaneko_spr->set_offsets(0, -1*64);
 	m_kaneko_spr->set_palette(m_palette);
 	m_kaneko_spr->set_color_base(0);
@@ -4513,8 +4516,8 @@ void kaneko16_shogwarr_state::init_brapboys()
 GAME( 1991, berlwall,   0,        berlwall, berlwall,  kaneko16_berlwall_state, init_berlwall,  ROT0,  "Kaneko", "The Berlin Wall", MACHINE_SUPPORTS_SAVE )
 GAME( 1991, berlwallt,  berlwall, berlwall, berlwallt, kaneko16_berlwall_state, init_berlwallt, ROT0,  "Kaneko", "The Berlin Wall (bootleg?)", MACHINE_SUPPORTS_SAVE )
 GAME( 1991, berlwallk,  berlwall, berlwall, berlwallk, kaneko16_berlwall_state, init_berlwallk, ROT0,  "Kaneko (Inter license)", "The Berlin Wall (Korea)", MACHINE_SUPPORTS_SAVE )
-GAME( 1994, packbang,   0,        berlwall, packbang,  kaneko16_berlwall_state, init_berlwall_common, ROT90, "Kaneko", "Pack'n Bang Bang", MACHINE_SUPPORTS_SAVE | MACHINE_IMPERFECT_GRAPHICS ) // priorities between stages?
-GAME( 1994, packbangp,  packbang, berlwall, packbang,  kaneko16_berlwall_state, init_berlwall_common, ROT90, "Kaneko", "Pack'n Bang Bang (prototype)", MACHINE_SUPPORTS_SAVE | MACHINE_IMPERFECT_GRAPHICS ) // priorities between stages?
+GAME( 1994, packbang,   0,        berlwall, packbang,  kaneko16_berlwall_state, init_berlwall_common, ROT90, "Kaneko", "Pack'n Bang Bang", MACHINE_SUPPORTS_SAVE )
+GAME( 1994, packbangp,  packbang, berlwall, packbang,  kaneko16_berlwall_state, init_berlwall_common, ROT90, "Kaneko", "Pack'n Bang Bang (prototype)", MACHINE_SUPPORTS_SAVE )
 
 GAME( 1991, mgcrystl,   0,        mgcrystl, mgcrystl,  kaneko16_state,          empty_init,    ROT0,  "Kaneko", "Magical Crystals (World, 92/01/10)", MACHINE_SUPPORTS_SAVE )
 GAME( 1991, mgcrystlo,  mgcrystl, mgcrystl, mgcrystl,  kaneko16_state,          empty_init,    ROT0,  "Kaneko", "Magical Crystals (World, 91/12/10)", MACHINE_SUPPORTS_SAVE )
