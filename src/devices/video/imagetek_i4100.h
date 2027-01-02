@@ -143,6 +143,7 @@ protected:
 	int  m_tilemap_flip_scrolldx[3];
 	int  m_tilemap_flip_scrolldy[3];
 	bool m_spriteram_buffered;
+	u16 m_pending_updates;
 
 	void blt_write(const int tmap, const offs_t offs, const u16 data, const u16 mask);
 
@@ -150,8 +151,9 @@ protected:
 
 	// I/O operations
 	void irq_cause_w(u8 data);
-	inline u16 vram_r(offs_t offset, int layer) { return m_vram[layer][offset]; }
-	inline void vram_w(offs_t offset, u16 data, u16 mem_mask, int layer) { COMBINE_DATA(&m_vram[layer][offset]); }
+	u16 *vram_ptr(offs_t offset, int layer);
+	u16 vram_r(offs_t offset, int layer);
+	void vram_w(offs_t offset, u16 data, u16 mem_mask, int layer);
 	uint16_t vram_0_r(offs_t offset);
 	uint16_t vram_1_r(offs_t offset);
 	uint16_t vram_2_r(offs_t offset);
@@ -221,6 +223,11 @@ protected:
 // A smaller 512 x 256 window defines the actual tilemap
 	static constexpr u32 WIN_NX = (0x40);
 	static constexpr u32 WIN_NY = (0x20);
+	static constexpr u32 WIN_MASK = (WIN_NY - 1) * BIG_NX + (WIN_NX - 1);
+
+	using tile_window = u16[WIN_NY][WIN_NX];
+	std::unique_ptr<tile_window[]> m_display_vram;
+	std::unique_ptr<u16[]> m_display_tiletable;
 
 	bool m_inited_hack;
 	DECLARE_GFXDECODE_MEMBER(gfxinfo);

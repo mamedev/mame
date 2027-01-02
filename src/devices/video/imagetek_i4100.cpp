@@ -238,7 +238,7 @@ void imagetek_i4300_device::v3_map(address_map &map)
 	map(0x40000, 0x5ffff).rw(FUNC(imagetek_i4300_device::vram_2_r), FUNC(imagetek_i4300_device::vram_2_w)).share("vram_2");
 	map(0x60000, 0x6ffff).r(FUNC(imagetek_i4300_device::gfxrom_r));
 	map(0x70000, 0x71fff).rw(FUNC(imagetek_i4300_device::scratchram_r), FUNC(imagetek_i4300_device::scratchram_w)).share("scratchram"); // unknown, maybe palette
-	map(0x72000, 0x73fff).rw(m_palette, FUNC(palette_device::read16), FUNC(palette_device::write16)).share("palette");
+	map(0x72000, 0x73fff).ram().share("palette");
 	map(0x74000, 0x74fff).rw(FUNC(imagetek_i4300_device::spriteram_r), FUNC(imagetek_i4300_device::spriteram_w)).share("spriteram");
 	map(0x75000, 0x75fff).rw(FUNC(imagetek_i4300_device::rmw_vram_0_r), FUNC(imagetek_i4300_device::rmw_vram_0_w));
 	map(0x76000, 0x76fff).rw(FUNC(imagetek_i4300_device::rmw_vram_1_r), FUNC(imagetek_i4300_device::rmw_vram_1_w));
@@ -304,7 +304,8 @@ imagetek_i4100_device::imagetek_i4100_device(const machine_config &mconfig, devi
 	, m_tilemap_scrolldy{0, 0, 0}
 	, m_tilemap_flip_scrolldx{0, 0, 0}
 	, m_tilemap_flip_scrolldy{0, 0, 0}
-	, m_spriteram_buffered(false)
+	, m_spriteram_buffered(type == I4300)
+	, m_pending_updates(0)
 	, m_ext_ctrl_0_cb(*this)
 	, m_ext_ctrl_1_cb(*this)
 	, m_ext_ctrl_2_cb(*this)
@@ -414,6 +415,11 @@ void imagetek_i4300_device::device_start()
 {
 	imagetek_i4100_device::device_start();
 
+	m_display_vram = std::make_unique<tile_window[]>(3);
+	save_pointer(NAME(m_display_vram), 3);
+	m_display_tiletable = std::make_unique<u16[]>(m_tiletable.length());
+	save_pointer(NAME(m_display_tiletable), m_tiletable.length());
+	save_item(NAME(m_pending_updates));
 	save_item(NAME(m_irq_levels));
 	save_item(NAME(m_irq_vectors));
 }
@@ -426,6 +432,7 @@ void imagetek_i4300_device::device_start()
 void imagetek_i4100_device::device_reset()
 {
 	m_requested_int = 0;
+	m_pending_updates = 0;
 	m_irq_enable = 0xff;
 	m_rombank = 0;
 	m_crtc_unlock = false;
@@ -565,6 +572,31 @@ TIMER_CALLBACK_MEMBER(imagetek_i4100_device::blit_done)
 //**************************************************************************
 //  READ/WRITE HANDLERS
 //**************************************************************************
+
+// On I4300, CPU and blitter writes appear to be clipped to a circular
+// 64 x 32 tile window (MT00110). Reads outside it are assumed to return 0xffff.
+u16 *imagetek_i4100_device::vram_ptr(offs_t offset, int layer)
+{
+	if (!m_display_vram)
+		return &m_vram[layer][offset];
+
+	int const shift = m_layer_tile_select[layer] ? 4 : 3;
+	u8 const x = offset - (m_window[layer * 2 + 1] >> shift);
+	u8 const y = (offset >> 8) - (m_window[layer * 2] >> shift);
+	return (x < WIN_NX && y < WIN_NY) ? &m_vram[layer][offset & WIN_MASK] : nullptr;
+}
+
+u16 imagetek_i4100_device::vram_r(offs_t offset, int layer)
+{
+	u16 const *const ptr = vram_ptr(offset, layer);
+	return ptr ? *ptr : 0xffff;
+}
+
+void imagetek_i4100_device::vram_w(offs_t offset, u16 data, u16 mem_mask, int layer)
+{
+	if (u16 *const ptr = vram_ptr(offset, layer))
+		COMBINE_DATA(ptr);
+}
 
 uint16_t imagetek_i4100_device::vram_0_r(offs_t offset){ return vram_r(offset, 0); }
 uint16_t imagetek_i4100_device::vram_1_r(offs_t offset){ return vram_r(offset, 1); }
@@ -747,10 +779,8 @@ void imagetek_i4100_device::scroll_w(offs_t offset, uint16_t data, uint16_t mem_
  * f--- ---- ---- ----     ? karatour during POST (CRTC i/f sync?)
  * -edc b--- ---- ----
  * ---- -a98 ---- ----     external control pins
- *                         \- gakusai attract, unknown purpose
- *                            (bit 2 enabled during title photo flashes,
- *                             bit 1 always?,
- *                             bit 0 periodically during gal sequences);
+ *                         \- apparent I4300 update requests (8 tilemaps, 9 sprites, 10 palette)
+ *                            gakusai sets bit 10 during the title photo flashes
  *                         \- (bit 0) karatour/ladykill/3kokushi external irq level 5 enable, (bit 1-2) unknown;
  *                         \- puzzli [hblank] timer stop/start? 0 during transitions, 7 otherwise
  *                            (including individual printouts of ROM statuses during POST);
@@ -763,6 +793,9 @@ void imagetek_i4100_device::scroll_w(offs_t offset, uint16_t data, uint16_t mem_
  */
 void imagetek_i4100_device::screen_ctrl_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
+	if (type() == I4300)
+		m_pending_updates |= data & mem_mask & 0x0700;
+
 	m_ext_ctrl_2_cb(BIT(data, 10));
 	m_ext_ctrl_1_cb(BIT(data, 9));
 	m_ext_ctrl_0_cb(BIT(data, 8));
@@ -1309,7 +1342,8 @@ inline u8 imagetek_i4100_device::get_tile_pix(u16 code, u8 x, u8 y, bool const b
 {
 	// Use code as an index into the tiles set table
 	int table_index = (code & 0x1ff0) >> 3;
-	u32 const tile = (m_tiletable[table_index] << 16) + m_tiletable[table_index | 1];
+	u16 const *const table = m_display_tiletable ? m_display_tiletable.get() : &m_tiletable[0];
+	u32 const tile = (table[table_index] << 16) + table[table_index | 1];
 
 	if (code & 0x8000) // Special: draw a tile of a single color (i.e. not from the gfx ROMs)
 	{
@@ -1413,7 +1447,9 @@ void imagetek_i4100_device::draw_tilemap(screen_device &screen, bitmap_rgb32 &bi
 
 			u32 dat = 0;
 
-			u16 const tile = m_vram[layer][tileoffs];
+			u16 const tile = m_display_vram
+					? m_display_vram[layer][srctilerow & (WIN_NY - 1)][srctilecol & (WIN_NX - 1)]
+					: m_vram[layer][tileoffs];
 			u8 const draw = get_tile_pix(tile, srccol, srcline, big, dat);
 
 			if (draw)
@@ -1471,10 +1507,21 @@ void imagetek_i4100_device::screen_eof(int state)
 {
 	if (state)
 	{
+		// Assume I4300 requests take effect at the start of VBlank.
+		// gakusai updates tiles over several frames before requesting display.
+		// mouja relies on unchanged tiles persisting across requests during POST.
+		if (BIT(m_pending_updates, 8))
+		{
+			for (int layer = 0; layer < 3; layer++)
+				for (u32 y = 0; y < WIN_NY; y++)
+					std::copy_n(&m_vram[layer][y * BIG_NX], WIN_NX, m_display_vram[layer][y]);
+			std::copy_n(&m_tiletable[0], m_tiletable.length(), m_display_tiletable.get());
+		}
+
 		if (m_vblank_irq_level != -1)
 			set_irq(m_vblank_irq_level);
 
-		if (m_spriteram_buffered)
+		if (m_spriteram_buffered && (type() != I4300 || BIT(m_pending_updates, 9)))
 		{
 			m_spriteram->copy();
 			m_sprite_count = m_sprite_count_latch;
@@ -1485,5 +1532,14 @@ void imagetek_i4100_device::screen_eof(int state)
 			m_screen_xoffset = m_screen_xoffset_latch;
 			m_screen_yoffset = m_screen_yoffset_latch;
 		}
+
+		if (BIT(m_pending_updates, 10))
+		{
+			auto const grbx555 = raw_to_rgb_converter::standard_rgb_decoder<5, 5, 5, 6, 11, 1>;
+			for (u32 i = 0; i < m_palette->entries(); i++)
+				m_palette->set_pen_color(i, grbx555(m_palette->read_entry(i)));
+		}
+
+		m_pending_updates = 0;
 	}
 }
