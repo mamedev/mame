@@ -600,7 +600,6 @@ void blzntrnd_state::blzntrnd(machine_config &config)
 	m_vdp->irq_cb().set_inputline(m_maincpu, M68K_IRQ_1);
 	m_vdp->set_vblank_irq_level(0);
 	m_vdp->set_blit_irq_level(3);
-	m_vdp->set_spriteram_buffered(true); // sprites are 1 frame delayed
 	m_vdp->ext_ctrl_0_cb().set(FUNC(blzntrnd_state::ext_irq5_enable_w));
 
 	SCREEN(config, m_screen);

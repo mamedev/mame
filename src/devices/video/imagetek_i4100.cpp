@@ -25,8 +25,7 @@
     - Some gfx problems in ladykill, 3kokushi, puzzli, gakusai seem related to how we handle
       windows, wrapping, read-modify-write areas;
     - puzzli: emulate hblank irq and fix video routines here (water effect not emulated,
-      confirmed on PCB ref). Are the screen_ctrl_w "led" bits actually buffer latches
-      for the layers? They get written in the middle of the screen, may also be v2 specific.
+      confirmed on PCB ref). Check timing of mid-screen writes to screen_ctrl_w.
     - Unemulated/Unverified scrolling in flip screen.
 
 ===================================================================================================
@@ -152,7 +151,7 @@ void imagetek_i4100_device::map(address_map &map)
 	map(0x40000, 0x5ffff).rw(FUNC(imagetek_i4100_device::vram_2_r), FUNC(imagetek_i4100_device::vram_2_w)).share("vram_2");
 	map(0x60000, 0x6ffff).r(FUNC(imagetek_i4100_device::gfxrom_r));
 	map(0x70000, 0x71fff).rw(FUNC(imagetek_i4100_device::scratchram_r), FUNC(imagetek_i4100_device::scratchram_w)).share("scratchram"); // unknown, maybe palette
-	map(0x72000, 0x73fff).rw(m_palette, FUNC(palette_device::read16), FUNC(palette_device::write16)).share("palette");
+	map(0x72000, 0x73fff).ram().share("palette");
 	map(0x74000, 0x74fff).rw(FUNC(imagetek_i4100_device::spriteram_r), FUNC(imagetek_i4100_device::spriteram_w)).share("spriteram");
 	map(0x75000, 0x75fff).rw(FUNC(imagetek_i4100_device::rmw_vram_0_r), FUNC(imagetek_i4100_device::rmw_vram_0_w));
 	map(0x76000, 0x76fff).rw(FUNC(imagetek_i4100_device::rmw_vram_1_r), FUNC(imagetek_i4100_device::rmw_vram_1_w));
@@ -190,7 +189,7 @@ void imagetek_i4220_device::v2_map(address_map &map)
 	map(0x40000, 0x5ffff).rw(FUNC(imagetek_i4220_device::vram_2_r), FUNC(imagetek_i4220_device::vram_2_w)).share("vram_2");
 	map(0x60000, 0x6ffff).r(FUNC(imagetek_i4220_device::gfxrom_r));
 	map(0x70000, 0x71fff).rw(FUNC(imagetek_i4220_device::scratchram_r), FUNC(imagetek_i4220_device::scratchram_w)).share("scratchram"); // unknown, maybe palette
-	map(0x72000, 0x73fff).rw(m_palette, FUNC(palette_device::read16), FUNC(palette_device::write16)).share("palette");
+	map(0x72000, 0x73fff).ram().share("palette");
 	map(0x74000, 0x74fff).rw(FUNC(imagetek_i4220_device::spriteram_r), FUNC(imagetek_i4220_device::spriteram_w)).share("spriteram");
 	map(0x75000, 0x75fff).rw(FUNC(imagetek_i4220_device::rmw_vram_0_r), FUNC(imagetek_i4220_device::rmw_vram_0_w));
 	map(0x76000, 0x76fff).rw(FUNC(imagetek_i4220_device::rmw_vram_1_r), FUNC(imagetek_i4220_device::rmw_vram_1_w));
@@ -238,7 +237,7 @@ void imagetek_i4300_device::v3_map(address_map &map)
 	map(0x40000, 0x5ffff).rw(FUNC(imagetek_i4300_device::vram_2_r), FUNC(imagetek_i4300_device::vram_2_w)).share("vram_2");
 	map(0x60000, 0x6ffff).r(FUNC(imagetek_i4300_device::gfxrom_r));
 	map(0x70000, 0x71fff).rw(FUNC(imagetek_i4300_device::scratchram_r), FUNC(imagetek_i4300_device::scratchram_w)).share("scratchram"); // unknown, maybe palette
-	map(0x72000, 0x73fff).rw(m_palette, FUNC(palette_device::read16), FUNC(palette_device::write16)).share("palette");
+	map(0x72000, 0x73fff).ram().share("palette");
 	map(0x74000, 0x74fff).rw(FUNC(imagetek_i4300_device::spriteram_r), FUNC(imagetek_i4300_device::spriteram_w)).share("spriteram");
 	map(0x75000, 0x75fff).rw(FUNC(imagetek_i4300_device::rmw_vram_0_r), FUNC(imagetek_i4300_device::rmw_vram_0_w));
 	map(0x76000, 0x76fff).rw(FUNC(imagetek_i4300_device::rmw_vram_1_r), FUNC(imagetek_i4300_device::rmw_vram_1_w));
@@ -304,7 +303,7 @@ imagetek_i4100_device::imagetek_i4100_device(const machine_config &mconfig, devi
 	, m_tilemap_scrolldy{0, 0, 0}
 	, m_tilemap_flip_scrolldx{0, 0, 0}
 	, m_tilemap_flip_scrolldy{0, 0, 0}
-	, m_spriteram_buffered(false)
+	, m_pending_updates(0)
 	, m_ext_ctrl_0_cb(*this)
 	, m_ext_ctrl_1_cb(*this)
 	, m_ext_ctrl_2_cb(*this)
@@ -371,6 +370,9 @@ void imagetek_i4100_device::device_start()
 	m_screen_blank = false;
 	m_screen_flip = false;
 
+	save_item(NAME(m_display_vram));
+	save_item(NAME(m_display_tiletable));
+	save_item(NAME(m_pending_updates));
 	save_item(NAME(m_requested_int));
 	save_item(NAME(m_irq_enable));
 	save_item(NAME(m_rombank));
@@ -426,6 +428,7 @@ void imagetek_i4300_device::device_start()
 void imagetek_i4100_device::device_reset()
 {
 	m_requested_int = 0;
+	m_pending_updates = 0;
 	m_irq_enable = 0xff;
 	m_rombank = 0;
 	m_crtc_unlock = false;
@@ -566,6 +569,28 @@ TIMER_CALLBACK_MEMBER(imagetek_i4100_device::blit_done)
 //  READ/WRITE HANDLERS
 //**************************************************************************
 
+// CPU and blitter writes appear to be clipped to a circular
+// 64 x 32 tile window (MT00110). Reads outside it are assumed to return 0xffff.
+u16 *imagetek_i4100_device::vram_ptr(offs_t offset, int layer)
+{
+	int const shift = (m_support_16x16 && m_layer_tile_select[layer]) ? 4 : 3;
+	u8 const x = offset - (m_window[layer * 2 + 1] >> shift);
+	u8 const y = (offset >> 8) - (m_window[layer * 2] >> shift);
+	return (x < WIN_NX && y < WIN_NY) ? &m_vram[layer][offset & WIN_MASK] : nullptr;
+}
+
+u16 imagetek_i4100_device::vram_r(offs_t offset, int layer)
+{
+	u16 const *const ptr = vram_ptr(offset, layer);
+	return ptr ? *ptr : 0xffff;
+}
+
+void imagetek_i4100_device::vram_w(offs_t offset, u16 data, u16 mem_mask, int layer)
+{
+	if (u16 *const ptr = vram_ptr(offset, layer))
+		COMBINE_DATA(ptr);
+}
+
 uint16_t imagetek_i4100_device::vram_0_r(offs_t offset){ return vram_r(offset, 0); }
 uint16_t imagetek_i4100_device::vram_1_r(offs_t offset){ return vram_r(offset, 1); }
 uint16_t imagetek_i4100_device::vram_2_r(offs_t offset){ return vram_r(offset, 2); }
@@ -607,8 +632,6 @@ uint16_t imagetek_i4100_device::sprite_count_r() { return m_sprite_count_latch; 
 void imagetek_i4100_device::sprite_count_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	COMBINE_DATA(&m_sprite_count_latch);
-	if (!m_spriteram_buffered)
-		m_sprite_count = m_sprite_count_latch;
 }
 
 /*************************************************************
@@ -625,8 +648,6 @@ uint16_t imagetek_i4100_device::sprite_priority_r() { return m_sprite_priority_l
 void imagetek_i4100_device::sprite_priority_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	COMBINE_DATA(&m_sprite_priority_latch);
-	if (!m_spriteram_buffered)
-		m_sprite_priority = m_sprite_priority_latch;
 }
 
 /*************************************************************
@@ -639,15 +660,11 @@ uint16_t imagetek_i4100_device::sprite_xoffset_r() { return m_sprite_xoffset_lat
 void imagetek_i4100_device::sprite_xoffset_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	COMBINE_DATA(&m_sprite_xoffset_latch);
-	if (!m_spriteram_buffered)
-		m_sprite_xoffset = m_sprite_xoffset_latch;
 }
 uint16_t imagetek_i4100_device::sprite_yoffset_r() { return m_sprite_yoffset_latch; }
 void imagetek_i4100_device::sprite_yoffset_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	COMBINE_DATA(&m_sprite_yoffset_latch);
-	if (!m_spriteram_buffered)
-		m_sprite_yoffset = m_sprite_yoffset_latch;
 }
 
 /*************************************************************
@@ -659,8 +676,6 @@ uint16_t imagetek_i4100_device::sprite_color_code_r() { return m_sprite_color_co
 void imagetek_i4100_device::sprite_color_code_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	COMBINE_DATA(&m_sprite_color_code_latch);
-	if (!m_spriteram_buffered)
-		m_sprite_color_code = m_sprite_color_code_latch;
 }
 
 /*************************************************************
@@ -724,15 +739,11 @@ uint16_t imagetek_i4100_device::screen_xoffset_r() { return m_screen_xoffset_lat
 void imagetek_i4100_device::screen_xoffset_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	COMBINE_DATA(&m_screen_xoffset_latch);
-	if (!m_spriteram_buffered)
-		m_screen_xoffset = m_screen_xoffset_latch;
 }
 uint16_t imagetek_i4100_device::screen_yoffset_r() { return m_screen_yoffset_latch; }
 void imagetek_i4100_device::screen_yoffset_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
 	COMBINE_DATA(&m_screen_yoffset_latch);
-	if (!m_spriteram_buffered)
-		m_screen_yoffset = m_screen_yoffset_latch;
 }
 
 uint16_t imagetek_i4100_device::window_r(offs_t offset) { return m_window[offset]; }
@@ -747,11 +758,9 @@ void imagetek_i4100_device::scroll_w(offs_t offset, uint16_t data, uint16_t mem_
  * f--- ---- ---- ----     ? karatour during POST (CRTC i/f sync?)
  * -edc b--- ---- ----
  * ---- -a98 ---- ----     external control pins
- *                         \- gakusai attract, unknown purpose
- *                            (bit 2 enabled during title photo flashes,
- *                             bit 1 always?,
- *                             bit 0 periodically during gal sequences);
- *                         \- (bit 0) karatour/ladykill/3kokushi external irq level 5 enable, (bit 1-2) unknown;
+ *                         \- apparent update requests (8 tilemaps, 9 sprites, 10 palette)
+ *                            gakusai sets bit 10 during the title photo flashes
+ *                         \- bit 8 also enables IRQ 5 in karatour/ladykill/3kokushi
  *                         \- puzzli [hblank] timer stop/start? 0 during transitions, 7 otherwise
  *                            (including individual printouts of ROM statuses during POST);
  *                         \- mouja (1 during POST, 7 otherwise)
@@ -763,6 +772,8 @@ void imagetek_i4100_device::scroll_w(offs_t offset, uint16_t data, uint16_t mem_
  */
 void imagetek_i4100_device::screen_ctrl_w(offs_t offset, uint16_t data, uint16_t mem_mask)
 {
+	m_pending_updates |= data & mem_mask & 0x0700;
+
 	m_ext_ctrl_2_cb(BIT(data, 10));
 	m_ext_ctrl_1_cb(BIT(data, 9));
 	m_ext_ctrl_0_cb(BIT(data, 8));
@@ -1204,7 +1215,7 @@ void imagetek_i4100_device::draw_sprites(screen_device &screen, bitmap_rgb32 &bi
 
 	sprite_t *sprite_ptr = m_spritelist.get();
 
-	const u16 *src = (m_spriteram_buffered ? m_spriteram->buffer() : m_spriteram->live());
+	const u16 *src = m_spriteram->buffer();
 	int src_inc = 8 / 2;
 	if (!layerpri_disable)
 	{
@@ -1309,7 +1320,7 @@ inline u8 imagetek_i4100_device::get_tile_pix(u16 code, u8 x, u8 y, bool const b
 {
 	// Use code as an index into the tiles set table
 	int table_index = (code & 0x1ff0) >> 3;
-	u32 const tile = (m_tiletable[table_index] << 16) + m_tiletable[table_index | 1];
+	u32 const tile = (m_display_tiletable[table_index] << 16) + m_display_tiletable[table_index | 1];
 
 	if (code & 0x8000) // Special: draw a tile of a single color (i.e. not from the gfx ROMs)
 	{
@@ -1376,14 +1387,11 @@ void imagetek_i4100_device::draw_tilemap(screen_device &screen, bitmap_rgb32 &bi
 	int const tileshift = big ? 4 : 3;
 	int const tilemask  = (1 << tileshift) - 1;
 
-	int const width  = BIG_NX << tileshift;
-	int const height = BIG_NY << tileshift;
+	int const windowwidth  = WIN_NX << tileshift;
+	int const windowheight = WIN_NY << tileshift;
 
 	int const scrwidth  = bitmap.width();
 	int const scrheight = bitmap.height();
-
-	int const windowwidth  = width >> 2;
-	int const windowheight = height >> 3;
 
 	int const dx = m_screen_flip ? -m_tilemap_flip_scrolldx[layer] : m_tilemap_scrolldx[layer];
 	int const dy = m_screen_flip ? -m_tilemap_flip_scrolldy[layer] : m_tilemap_scrolldy[layer];
@@ -1395,7 +1403,7 @@ void imagetek_i4100_device::draw_tilemap(screen_device &screen, bitmap_rgb32 &bi
 	{
 		int const resy = m_screen_flip ? (wy + y - sy) : (sy + y - wy);
 		int const scrolly = (m_screen_flip ? (scrheight - resy - 1) : resy) & (windowheight - 1);
-		int srcline = (wy + scrolly) & (height - 1);
+		int srcline = (wy + scrolly) & (windowheight - 1);
 		int const srctilerow = srcline >> tileshift;
 		srcline &= tilemask;
 
@@ -1406,14 +1414,13 @@ void imagetek_i4100_device::draw_tilemap(screen_device &screen, bitmap_rgb32 &bi
 		{
 			int const resx = m_screen_flip ? (wx + x - sx) : (sx + x - wx);
 			int const scrollx = (m_screen_flip ? (scrwidth - resx - 1) : resx) & (windowwidth - 1);
-			int srccol = (wx + scrollx) & (width - 1);
+			int srccol = (wx + scrollx) & (windowwidth - 1);
 			int const srctilecol = srccol >> tileshift;
 			srccol &= tilemask;
-			int const tileoffs = srctilecol + srctilerow * BIG_NX;
 
 			u32 dat = 0;
 
-			u16 const tile = m_vram[layer][tileoffs];
+			u16 const tile = m_display_vram[layer][srctilerow][srctilecol];
 			u8 const draw = get_tile_pix(tile, srccol, srcline, big, dat);
 
 			if (draw)
@@ -1471,10 +1478,21 @@ void imagetek_i4100_device::screen_eof(int state)
 {
 	if (state)
 	{
+		// Assume update requests take effect at the start of VBlank.
+		// gakusai updates tiles over several frames before requesting display.
+		// mouja relies on unchanged tiles persisting across requests during POST.
+		if (BIT(m_pending_updates, 8))
+		{
+			for (int layer = 0; layer < 3; layer++)
+				for (u32 y = 0; y < WIN_NY; y++)
+					std::copy_n(&m_vram[layer][y * BIG_NX], WIN_NX, m_display_vram[layer][y]);
+			std::copy_n(&m_tiletable[0], std::size(m_display_tiletable), m_display_tiletable);
+		}
+
 		if (m_vblank_irq_level != -1)
 			set_irq(m_vblank_irq_level);
 
-		if (m_spriteram_buffered)
+		if (BIT(m_pending_updates, 9))
 		{
 			m_spriteram->copy();
 			m_sprite_count = m_sprite_count_latch;
@@ -1485,5 +1503,14 @@ void imagetek_i4100_device::screen_eof(int state)
 			m_screen_xoffset = m_screen_xoffset_latch;
 			m_screen_yoffset = m_screen_yoffset_latch;
 		}
+
+		if (BIT(m_pending_updates, 10))
+		{
+			auto const grbx555 = raw_to_rgb_converter::standard_rgb_decoder<5, 5, 5, 6, 11, 1>;
+			for (u32 i = 0; i < m_palette->entries(); i++)
+				m_palette->set_pen_color(i, grbx555(m_palette->read_entry(i)));
+		}
+
+		m_pending_updates = 0;
 	}
 }

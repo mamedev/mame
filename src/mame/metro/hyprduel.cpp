@@ -407,7 +407,6 @@ void hyprduel_state::i4220_config(machine_config &config)
 	I4220(config, m_vdp, XTAL(26'666'000));
 	m_vdp->irq_cb().set_inputline(m_maincpu, M68K_IRQ_3);
 	m_vdp->set_blit_irq_level(2);
-	m_vdp->set_spriteram_buffered(true); // sprites are 1 frame delayed
 
 	screen_device &screen(SCREEN(config, "screen"));
 	screen.set_video_attributes(VIDEO_UPDATE_SCANLINE);

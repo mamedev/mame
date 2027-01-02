@@ -57,7 +57,6 @@ public:
 	auto ext_ctrl_2_cb() { return m_ext_ctrl_2_cb.bind(); }
 	void set_vblank_irq_level(int level) { m_vblank_irq_level = level; }
 	void set_blit_irq_level(int level) { m_blit_irq_level = level; }
-	void set_spriteram_buffered(bool buffer) { m_spriteram_buffered = buffer; }
 
 	u32 screen_update(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
 	void draw_foreground(screen_device &screen, bitmap_rgb32 &bitmap, const rectangle &cliprect);
@@ -142,7 +141,7 @@ protected:
 	int  m_tilemap_scrolldy[3];
 	int  m_tilemap_flip_scrolldx[3];
 	int  m_tilemap_flip_scrolldy[3];
-	bool m_spriteram_buffered;
+	u16 m_pending_updates;
 
 	void blt_write(const int tmap, const offs_t offs, const u16 data, const u16 mask);
 
@@ -150,8 +149,9 @@ protected:
 
 	// I/O operations
 	void irq_cause_w(u8 data);
-	inline u16 vram_r(offs_t offset, int layer) { return m_vram[layer][offset]; }
-	inline void vram_w(offs_t offset, u16 data, u16 mem_mask, int layer) { COMBINE_DATA(&m_vram[layer][offset]); }
+	u16 *vram_ptr(offs_t offset, int layer);
+	u16 vram_r(offs_t offset, int layer);
+	void vram_w(offs_t offset, u16 data, u16 mem_mask, int layer);
 	uint16_t vram_0_r(offs_t offset);
 	uint16_t vram_1_r(offs_t offset);
 	uint16_t vram_2_r(offs_t offset);
@@ -216,11 +216,14 @@ protected:
 
 // A 2048 x 2048 virtual tilemap
 	static constexpr u32 BIG_NX = (0x100);
-	static constexpr u32 BIG_NY = (0x100);
 
 // A smaller 512 x 256 window defines the actual tilemap
 	static constexpr u32 WIN_NX = (0x40);
 	static constexpr u32 WIN_NY = (0x20);
+	static constexpr u32 WIN_MASK = (WIN_NY - 1) * BIG_NX + (WIN_NX - 1);
+
+	u16 m_display_vram[3][WIN_NY][WIN_NX]{};
+	u16 m_display_tiletable[0x400]{};
 
 	bool m_inited_hack;
 	DECLARE_GFXDECODE_MEMBER(gfxinfo);
