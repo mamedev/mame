@@ -715,98 +715,15 @@ bool imd_format::supports_save() const noexcept
 	return true;
 }
 
-// Single-bit reader with wrap-around.  The private sbit_rp method in
-// floppy_image_format_t is not visible from this translation unit, so
-// keep an identical local copy.
-static inline bool sbit_local(const std::vector<bool> &bs, uint32_t &pos)
-{
-	bool b = bs[pos++];
-	if (pos == bs.size()) pos = 0;
-	return b;
-}
-
 void imd_format::extract_track_rich(const std::vector<bool> &bs, bool is_mfm,
 									std::vector<extracted_sector> &out) const
 {
 	out.clear();
-	if (bs.size() < 100)
-		return;
 
-	// Pass 1: locate every IDAM and every DAM in the bitstream, recording
-	// both the position immediately after the type byte and the actual
-	// type byte (needed later for CRC verification).
-	struct mark { uint32_t pos; uint8_t type_byte; };
-	std::vector<mark> idam_marks, dam_marks;
-
-	uint16_t shift_reg = 0;
-	// Precharge for wrap-around-the-index detection.
-	for (uint32_t i = 0; i < 16; i++)
-		if (bs[bs.size() - 16 + i])
-			shift_reg |= 0x8000 >> i;
-
-	if (is_mfm) {
-		for (uint32_t i = 0; i < bs.size(); i++) {
-			shift_reg = uint16_t((shift_reg << 1) | bs[i]);
-			if (shift_reg == 0x4489) {        // MFM 0xA1 sync (missing clock)
-				uint16_t header_word;
-				uint32_t pos = i + 1;
-				if (pos == bs.size())
-					pos = 0;
-				do {
-					header_word = 0;
-					for (int j = 0; j < 16; j++)
-						if (sbit_local(bs, pos))
-							header_word |= 0x8000 >> j;
-				} while (header_word == 0x4489 && pos > i);
-
-				bool found = true;
-				// 0x5554 = MFM(0xFE), 0x5555 = MFM(0xFF)
-				if (header_word == 0x5554 || header_word == 0x5555)
-					idam_marks.push_back({pos, uint8_t(header_word == 0x5554 ? 0xfe : 0xff)});
-				// 0x554a = MFM(0xF8) deleted DAM
-				else if (header_word == 0x554a)
-					dam_marks.push_back({pos, 0xf8});
-				// 0x5549 = MFM(0xF9), 0x5544 = MFM(0xFA), 0x5545 = MFM(0xFB)
-				else if (header_word == 0x5549)
-					dam_marks.push_back({pos, 0xf9});
-				else if (header_word == 0x5544)
-					dam_marks.push_back({pos, 0xfa});
-				else if (header_word == 0x5545)
-					dam_marks.push_back({pos, 0xfb});
-				else
-					found = false;
-
-				if (found) {
-					// A mark that ends at or past the index ends the scan:
-					// the rest of the track was scanned from its start
-					if (pos <= i)
-						break;
-					i = pos - 1;
-				}
-			}
-		}
-	} else {
-		// FM: address marks have unique clock patterns; no separate sync
-		// byte.  See IBM 3740 SD format.
-		for (uint32_t i = 0; i < bs.size(); i++) {
-			shift_reg = uint16_t((shift_reg << 1) | bs[i]);
-			// A mark ending on the last bit is followed by the index
-			uint32_t pos = i + 1;
-			if (pos == bs.size())
-				pos = 0;
-			if (shift_reg == 0xf57e) {                                   // 0xFE
-				idam_marks.push_back({pos, 0xfe});
-			} else if (shift_reg == 0xf56a) {                            // 0xF8 deleted
-				dam_marks.push_back({pos, 0xf8});
-			} else if (shift_reg == 0xf56b) {                            // 0xF9
-				dam_marks.push_back({pos, 0xf9});
-			} else if (shift_reg == 0xf56e) {                            // 0xFA
-				dam_marks.push_back({pos, 0xfa});
-			} else if (shift_reg == 0xf56f) {                            // 0xFB
-				dam_marks.push_back({pos, 0xfb});
-			}
-		}
-	}
+	// Pass 1: locate every IDAM and every DAM in the bitstream, with
+	// the type byte of each (needed later for CRC verification).
+	std::vector<pc_mark> idam_marks, dam_marks;
+	find_pc_marks(bs, is_mfm, idam_marks, dam_marks);
 
 	// Pass 2: walk IDAMs in physical order, read the 4-byte sector header
 	// plus CRC, find the matching DAM, read data + CRC, validate both.
@@ -826,14 +743,14 @@ void imd_format::extract_track_rich(const std::vector<bool> &bs, bool is_mfm,
 		size_t idam_buf_len;
 		if (is_mfm) {
 			idam_buf[0] = 0xa1; idam_buf[1] = 0xa1; idam_buf[2] = 0xa1;
-			idam_buf[3] = idam_marks[i].type_byte;
+			idam_buf[3] = idam_marks[i].type;
 			idam_buf[4] = sec.idam_track;
 			idam_buf[5] = sec.idam_head;
 			idam_buf[6] = sec.idam_sector;
 			idam_buf[7] = sec.idam_size;
 			idam_buf_len = 8;
 		} else {
-			idam_buf[0] = idam_marks[i].type_byte;
+			idam_buf[0] = idam_marks[i].type;
 			idam_buf[1] = sec.idam_track;
 			idam_buf[2] = sec.idam_head;
 			idam_buf[3] = sec.idam_sector;
@@ -850,19 +767,8 @@ void imd_format::extract_track_rich(const std::vector<bool> &bs, bool is_mfm,
 		}
 		int ssize = 128 << sec.idam_size;
 
-		// Find first DAM after this IDAM within the IBM-spec tolerance.
-		// MFM: 704 cells nominal, allow 704-128 .. 1008+128.
-		// FM:  384 cells nominal, allow 384-128 .. 384+128.
-		// The DAM may follow the index.
-		int dam_idx = -1;
-		for (size_t d = 0; d < dam_marks.size(); d++) {
-			int delta = int((dam_marks[d].pos + bs.size() - idam_marks[i].pos) % bs.size());
-			if (is_mfm) {
-				if (delta >= 704 - 128 && delta <= 1008 + 128) { dam_idx = int(d); break; }
-			} else {
-				if (delta >= 384 - 128 && delta <= 384 + 128) { dam_idx = int(d); break; }
-			}
-		}
+		// Find the DAM within the IBM-spec distance of this IDAM
+		int dam_idx = find_pc_dam(dam_marks, idam_marks[i].pos, bs.size(), is_mfm);
 		if (dam_idx < 0) {
 			// No matching DAM after this IDAM.  Real sectors usually
 			// have a DAM; a missing-data sector is rare but legal in
@@ -872,7 +778,7 @@ void imd_format::extract_track_rich(const std::vector<bool> &bs, bool is_mfm,
 			continue;
 		}
 
-		sec.deleted_dam = (dam_marks[dam_idx].type_byte == 0xf8);
+		sec.deleted_dam = (dam_marks[dam_idx].type == 0xf8);
 
 		uint32_t dpos = dam_marks[dam_idx].pos;
 		sec.data.resize(ssize);
@@ -884,9 +790,9 @@ void imd_format::extract_track_rich(const std::vector<bool> &bs, bool is_mfm,
 
 		std::vector<uint8_t> dam_buf;
 		if (is_mfm) {
-			dam_buf = { 0xa1, 0xa1, 0xa1, dam_marks[dam_idx].type_byte };
+			dam_buf = { 0xa1, 0xa1, 0xa1, dam_marks[dam_idx].type };
 		} else {
-			dam_buf = { dam_marks[dam_idx].type_byte };
+			dam_buf = { dam_marks[dam_idx].type };
 		}
 		dam_buf.insert(dam_buf.end(), sec.data.begin(), sec.data.end());
 		sec.data_crc_ok = (ccitt_crc16(0xffff, dam_buf.data(), size_t(dam_buf.size())) == dam_stored_crc);
