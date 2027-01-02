@@ -254,6 +254,7 @@ bool menu_network_devices::handle(event const *ev)
 menu_bookkeeping::menu_bookkeeping(mame_ui_manager &mui, render_target &target) : menu_textbox(mui, target)
 {
 	set_process_flags(PROCESS_CUSTOM_NAV);
+	set_heading(_("menu-main", "Bookkeeping Info"));
 }
 
 menu_bookkeeping::~menu_bookkeeping()

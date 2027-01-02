@@ -81,7 +81,8 @@ void menu_audit::recompute_metrics(uint32_t width, uint32_t height, float aspect
 {
 	menu::recompute_metrics(width, height, aspect);
 
-	set_custom_space(0.0F, (line_height() * 1.0F) + (tb_border() * 3.0F));
+	// room for the hint that says where the results go
+	set_hint_space(1);
 }
 
 
@@ -92,11 +93,9 @@ void menu_audit::custom_render(uint32_t flags, void *selectedref, float top, flo
 	case phase::CONFIRMATION:
 		if ((ITEMREF_START_FAST == selectedref) || (ITEMREF_START_FULL == selectedref))
 		{
-			draw_text_box(
+			draw_hint_box(
 					&m_prompt, &m_prompt + 1,
-					origx1, origx2, origy2 + tb_border(), origy2 + bottom,
-					text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER, false,
-					ui().colors().colored_text_color(), ui().colors().accent_color());
+					origx1, origx2, origy2, bottom, text_layout::word_wrapping::NEVER);
 		}
 		break;
 

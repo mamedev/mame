@@ -81,17 +81,19 @@ menu_analog::menu_analog(mame_ui_manager &mui, render_target &target)
 	, m_visible_fields(0)
 	, m_top_field(0)
 	, m_hide_menu(false)
+	, m_scrollbar(mui)
 	, m_box_left(1.0F)
 	, m_box_top(1.0F)
 	, m_box_right(0.0F)
 	, m_box_bottom(0.0F)
 	, m_pointer_action(pointer_action::NONE)
-	, m_scroll_repeat(std::chrono::steady_clock::time_point::min())
 	, m_base_pointer(0.0F, 0.0F)
 	, m_last_pointer(0.0F, 0.0F)
 	, m_scroll_base(0)
-	, m_arrow_clicked_first(false)
 {
+	// the lines of the box scroll by their scrollbar when the menu is hidden and they do not all fit
+	add_scrollbar(m_scrollbar);
+
 	set_process_flags(PROCESS_LR_REPEAT);
 	set_heading(_("menu-analoginput", "Analog Input Adjustments"));
 }
@@ -109,47 +111,69 @@ void menu_analog::recompute_metrics(uint32_t width, uint32_t height, float aspec
 	m_box_left = m_box_top = 1.0F;
 	m_box_right = m_box_bottom = 0.0F;
 
-	// space for live display
-	set_custom_space(0.0F, (line_height() * m_bottom_fields) + (tb_border() * 3.0F));
+	// space for live display: the gap to the box of the menu, and the padding of the box above and below its lines
+	set_custom_space(0.0F, 0.0F, float(m_bottom_fields), 5.0F);
 }
 
 
 void menu_analog::custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2)
 {
-	// work out how much space to use for field names
-	float const extrawidth(0.4F + (((ui().box_lr_border() * 2.0F) + ui().get_line_height(target())) * x_aspect()));
+	rgb_t const fgcolor(ui().colors().text_color());
+
+	// the lines of the box go under the prompt when the menu is hidden and in the space it leaves at the bottom
+	// otherwise
+	float boxtop, firstliney;
+	int visible_fields;
+	if (m_hide_menu)
+	{
+		if (m_prompt.empty())
+			m_prompt = util::string_format(_("menu-analoginput", "Press %s to show settings"), ui().get_general_input_setting(IPT_UI_ON_SCREEN_DISPLAY));
+		boxtop = origy1 - top + line_height() + tb_border();
+		firstliney = boxtop + (2.0F * tb_border());
+		visible_fields = std::min<int>(m_field_data.size(), int((origy2 + bottom - (2.0F * tb_border()) - firstliney) / line_height()));
+	}
+	else
+	{
+		boxtop = origy2 + tb_border();
+		firstliney = boxtop + (2.0F * tb_border());
+		visible_fields = m_bottom_fields;
+	}
+
+	// work out how much space to use for field names, leaving a column for a scrollbar when the lines
+	// do not all fit in the box on its own
+	bool const scrolls(m_hide_menu && (m_field_data.size() > unsigned(visible_fields)));
+	float const extrawidth(0.4F + (((ui().box_lr_border() * 2.0F) + ui().get_line_height(target())) * x_aspect()) + (scrolls ? (ui().scrollbar_column() * x_aspect()) : 0.0F));
 	float const nameavail(1.0F - (lr_border() * 2.0F) - extrawidth);
 	float namewidth(0.0F);
 	for (field_data &data : m_field_data)
 		namewidth = (std::min)((std::max)(get_string_width(data.field.get().name()), namewidth), nameavail);
 
 	// make a box or two
-	rgb_t const fgcolor(ui().colors().text_color());
 	m_box_left = (1.0F - namewidth - extrawidth) * 0.5F;
 	m_box_right = m_box_left + namewidth + extrawidth;
-	float firstliney;
+	m_box_top = boxtop;
+	m_box_bottom = firstliney + (line_height() * float(visible_fields)) + (2.0F * tb_border());
+	m_visible_fields = visible_fields;
 	if (m_hide_menu)
 	{
-		if (m_prompt.empty())
-			m_prompt = util::string_format(_("menu-analoginput", "Press %s to show settings"), ui().get_general_input_setting(IPT_UI_ON_SCREEN_DISPLAY));
-		draw_text_box(
-				&m_prompt, &m_prompt + 1,
-				m_box_left, m_box_right, origy1 - top, origy1 - top + line_height() + (tb_border() * 2.0F),
-				text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE, false,
-				fgcolor, ui().colors().background_color());
-		m_box_top = origy1 - top + line_height() + (tb_border() * 3.0F);
-		firstliney = origy1 - top + line_height() + (tb_border() * 4.0F);
-		m_visible_fields = std::min<int>(m_field_data.size(), int((origy2 + bottom - tb_border() - firstliney) / line_height()));
-		m_box_bottom = firstliney + (line_height() * m_visible_fields) + tb_border();
+		// the prompt is the title of the box, lying on its top border, the two in one shadow
+		float const prompt_top(origy1 - top);
+		draw_shadow(m_box_left, prompt_top, m_box_right, m_box_bottom);
+		draw_title_box(m_box_left, prompt_top, m_box_right, line_height(), ui().colors().accent_color(), box_corners::TOP);
+		ui().draw_outlined_box(container(), m_box_left, m_box_top, m_box_right, m_box_bottom, ui().colors().background_color(), false, box_corners::BOTTOM);
+		ui().draw_text_full(
+				target(), m_prompt,
+				m_box_left, prompt_top + tb_border(), m_box_right - m_box_left,
+				text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
+				mame_ui_manager::NORMAL, ui().colors().colored_text_color(), rgb_t::transparent(),
+				nullptr, nullptr, line_height());
 	}
 	else
 	{
-		m_box_top = origy2 + tb_border();
-		m_box_bottom = origy2 + bottom;
-		firstliney = origy2 + (tb_border() * 2.0F);
-		m_visible_fields = m_bottom_fields;
+		// the box floats below the box of the menu, a border under it, as the boxes below menus do
+		draw_shadow(m_box_left, m_box_top, m_box_right, m_box_bottom);
+		ui().draw_outlined_box(container(), m_box_left, m_box_top, m_box_right, m_box_bottom, ui().colors().background_color(), false);
 	}
-	ui().draw_outlined_box(container(), m_box_left, m_box_top, m_box_right, m_box_bottom, ui().colors().background_color());
 
 	// force the field being configured to be visible
 	ioport_field *const selfield(selectedref ? &reinterpret_cast<item_data *>(selectedref)->field.get() : nullptr);
@@ -179,33 +203,25 @@ void menu_analog::custom_render(uint32_t flags, void *selectedref, float top, fl
 	float const nameleft(m_box_left + lr_border());
 	float const indleft(nameleft + namewidth);
 	float const indright(indleft + 0.4F);
+
+	// the lines that do not fit give the column at the right of the box to their scrollbar
+	float const scrollbar_column(ui().scrollbar_column() * x_aspect());
+	if (scrolls)
+	{
+		m_scrollbar.layout(
+				m_box_right - lr_border() - scrollbar_column, firstliney, m_box_right - lr_border(),
+				firstliney + (line_height() * float(m_visible_fields)),
+				int(m_field_data.size()), m_visible_fields, m_top_field);
+		m_scrollbar.draw(container(), scrollbar_active(m_scrollbar));
+	}
+	else
+	{
+		m_scrollbar.hide();
+	}
+
 	for (unsigned line = 0; m_visible_fields > line; ++line)
 	{
-		// draw arrows if scrolling is possible and menu is hidden
 		float const liney(firstliney + (line_height() * float(line)));
-		if (m_hide_menu)
-		{
-			bool const uparrow(!line && m_top_field);
-			bool const downarrow(((m_visible_fields - 1) == line) && ((m_field_data.size() - 1) > (line + m_top_field)));
-			if (uparrow || downarrow)
-			{
-				bool const active((uparrow && (pointer_action::SCROLL_UP == m_pointer_action)) || (downarrow && (pointer_action::SCROLL_DOWN == m_pointer_action)));
-				bool const hovered((active || pointer_idle()) && pointer_in_rect(nameleft, liney, indright, liney + line_height()));
-				float const arrowwidth(line_height() * x_aspect());
-				rgb_t const arrowcolor(!(active || hovered) ? fgcolor : (active && hovered) ? ui().colors().selected_color() : ui().colors().mouseover_color());
-				if (active || hovered)
-				{
-					highlight(
-							nameleft, liney, indright, liney + line_height(),
-							(active && hovered) ? ui().colors().selected_bg_color() : ui().colors().mouseover_bg_color());
-				}
-				draw_arrow(
-						0.5F * (nameleft + indright - arrowwidth), liney + (0.25F * line_height()),
-						0.5F * (nameleft + indright + arrowwidth), liney + (0.75F * line_height()),
-						arrowcolor, line ? (ROT0 ^ ORIENTATION_FLIP_Y) : ROT0);
-				continue;
-			}
-		}
 
 		// draw the field name, using the selected colour if it's being configured
 		field_data &data(m_field_data[line + m_top_field]);
@@ -230,17 +246,17 @@ void menu_analog::custom_render(uint32_t flags, void *selectedref, float top, fl
 			container().add_rect(indleft + (fill * 0.4F), indtop, indleft + (data.origin * 0.4F), indbottom, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 		else
 			container().add_rect(indleft + (data.origin * 0.4F), indtop, indleft + (fill * 0.4F), indbottom, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-		container().add_line(indleft, indtop, indright, indtop, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-		container().add_line(indright, indtop, indright, indbottom, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-		container().add_line(indright, indbottom, indleft, indbottom, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-		container().add_line(indleft, indbottom, indleft, indtop, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+		container().add_line(indleft, indtop, indright, indtop, line_width(), fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+		container().add_line(indright, indtop, indright, indbottom, line_width(), fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+		container().add_line(indright, indbottom, indleft, indbottom, line_width(), fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+		container().add_line(indleft, indbottom, indleft, indtop, line_width(), fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 		if (data.show_neutral)
-			container().add_line(indleft + (data.neutral * 0.4F), indtop, indleft + (data.neutral * 0.4F), indbottom, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+			container().add_line(indleft + (data.neutral * 0.4F), indtop, indleft + (data.neutral * 0.4F), indbottom, line_width(), fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 	}
 }
 
 
-std::tuple<int, bool, bool> menu_analog::custom_pointer_updated(bool changed, ui_event const &uievt)
+pointer_result menu_analog::custom_pointer_updated(bool changed, ui_event const &uievt)
 {
 	// no pointer input if we don't have up-to-date content on-screen
 	if ((m_box_left > m_box_right) || (ui_event::type::POINTER_ABORT == uievt.event_type))
@@ -254,41 +270,10 @@ std::tuple<int, bool, bool> menu_analog::custom_pointer_updated(bool changed, ui
 	{
 		if ((uievt.pointer_pressed & 0x01) && !(uievt.pointer_buttons & ~u32(0x01)))
 		{
-			if (1 == uievt.pointer_clicks)
-				m_arrow_clicked_first = false;
-
-			float const firstliney(m_box_top + tb_border());
-			float const fieldleft(m_box_left + lr_border());
-			float const fieldright(m_box_right - lr_border());
 			auto const [x, y] = pointer_location();
-			bool const inwidth((x >= fieldleft) && (x < fieldright));
-			if (m_hide_menu && m_top_field && inwidth && (y >= firstliney) && (y < (firstliney + line_height())))
+			if ((x >= m_box_left) && (x < m_box_right) && (y >= m_box_top) && (y < m_box_bottom))
 			{
-				// scroll up arrow
-				if (1 == uievt.pointer_clicks)
-					m_arrow_clicked_first = true;
-
-				--m_top_field;
-				m_pointer_action = pointer_action::SCROLL_UP;
-				m_scroll_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-				m_last_pointer = std::make_pair(x, y);
-				return std::make_tuple(IPT_INVALID, true, true);
-			}
-			else if (m_hide_menu && ((m_top_field + m_visible_fields) < m_field_data.size()) && inwidth && (y >= (firstliney + (float(m_visible_fields - 1) * line_height()))) && (y < (firstliney + (float(m_visible_fields) * line_height()))))
-			{
-				// scroll down arrow
-				if (1 == uievt.pointer_clicks)
-					m_arrow_clicked_first = true;
-
-				++m_top_field;
-				m_pointer_action = pointer_action::SCROLL_DOWN;
-				m_scroll_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-				m_last_pointer = std::make_pair(x, y);
-				return std::make_tuple(IPT_INVALID, true, true);
-			}
-			else if ((x >= m_box_left) && (x < m_box_right) && (y >= m_box_top) && (y < m_box_bottom))
-			{
-				if (!m_arrow_clicked_first && (2 == uievt.pointer_clicks))
+				if (!scrollbar_clicked_first() && (2 == uievt.pointer_clicks))
 				{
 					// toggle menu display
 					// FIXME: this should really use the start point of the multi-click action
@@ -313,31 +298,6 @@ std::tuple<int, bool, bool> menu_analog::custom_pointer_updated(bool changed, ui
 	switch (m_pointer_action)
 	{
 	case pointer_action::NONE:
-		break;
-
-	case pointer_action::SCROLL_UP:
-	case pointer_action::SCROLL_DOWN:
-		{
-			// check for re-entry
-			bool redraw(false);
-			float const linetop(m_box_top + tb_border() + ((pointer_action::SCROLL_DOWN == m_pointer_action) ? (float(m_visible_fields - 1) * line_height()) : 0.0F));
-			float const linebottom(linetop + line_height());
-			auto const [x, y] = pointer_location();
-			bool const reentered(reentered_rect(m_last_pointer.first, m_last_pointer.second, x, y, m_box_left + lr_border(), linetop, m_box_right - lr_border(), linebottom));
-			if (reentered)
-			{
-				auto const now(std::chrono::steady_clock::now());
-				if (scroll_if_expired(now))
-				{
-					redraw = true;
-					m_scroll_repeat = now + std::chrono::milliseconds(100);
-				}
-			}
-			m_last_pointer = std::make_pair(x, y);
-			if ((uievt.pointer_released & 0x01) || (uievt.pointer_pressed & ~u32(0x01)))
-				m_pointer_action = pointer_action::NONE;
-			return std::make_tuple(IPT_INVALID, pointer_action::NONE != m_pointer_action, redraw);
-		}
 		break;
 
 	case pointer_action::SCROLL_DRAG:
@@ -382,31 +342,15 @@ void menu_analog::menu_activated()
 	m_box_left = m_box_top = 1.0F;
 	m_box_right = m_box_bottom = 0.0F;
 	m_pointer_action = pointer_action::NONE;
-	m_arrow_clicked_first = false;
 }
 
 
 bool menu_analog::handle(event const *ev)
 {
-	// deal with repeating scroll arrows
-	bool scrolled(false);
-	if ((pointer_action::SCROLL_UP == m_pointer_action) || (pointer_action::SCROLL_DOWN == m_pointer_action))
-	{
-		float const linetop(m_box_top + tb_border() + ((pointer_action::SCROLL_DOWN == m_pointer_action) ? (float(m_visible_fields - 1) * line_height()) : 0.0F));
-		float const linebottom(linetop + line_height());
-		if (pointer_in_rect(m_box_left + lr_border(), linetop, m_box_right - lr_border(), linebottom))
-		{
-			while (scroll_if_expired(std::chrono::steady_clock::now()))
-			{
-				scrolled = true;
-				m_scroll_repeat += std::chrono::milliseconds(100);
-			}
-		}
-	}
-
 	if (!ev)
 	{
-		return scrolled;
+		// a pointer held on the track of the scrollbar keeps paging towards where it is
+		return repeat_scrollbar_click();
 	}
 	else if (IPT_UI_ON_SCREEN_DISPLAY == ev->iptkey)
 	{
@@ -415,7 +359,6 @@ bool menu_analog::handle(event const *ev)
 		m_box_left = m_box_top = 1.0F;
 		m_box_right = m_box_bottom = 0.0F;
 		m_pointer_action = pointer_action::NONE;
-		m_arrow_clicked_first = false;
 
 		set_process_flags(PROCESS_LR_REPEAT | (m_hide_menu ? (PROCESS_CUSTOM_NAV | PROCESS_CUSTOM_ONLY) : 0));
 		return true;
@@ -454,17 +397,18 @@ bool menu_analog::handle(event const *ev)
 				return true;
 			}
 			break;
+		// a page leaves the last line of the previous one as the first of the next
 		case IPT_UI_PAGE_UP:
 			if (m_visible_fields)
 			{
-				m_top_field -= std::min<int>(m_visible_fields - 3, m_top_field);
+				m_top_field -= std::min<int>(std::max(m_visible_fields - 1, 1), m_top_field);
 				return true;
 			}
 			break;
 		case IPT_UI_PAGE_DOWN:
 			if ((m_top_field + m_visible_fields) < m_field_data.size())
 			{
-				m_top_field = std::min<int>(m_top_field + m_visible_fields - 3, m_field_data.size() - m_visible_fields);
+				m_top_field = std::min<int>(m_top_field + std::max(m_visible_fields - 1, 1), m_field_data.size() - m_visible_fields);
 				return true;
 			}
 			break;
@@ -597,7 +541,7 @@ bool menu_analog::handle(event const *ev)
 		}
 	}
 
-	return scrolled;
+	return false;
 }
 
 
@@ -672,8 +616,8 @@ void menu_analog::populate()
 
 	item_append(menu_item_type::SEPARATOR);
 
-	// space for live display
-	set_custom_space(0.0F, (line_height() * m_bottom_fields) + (tb_border() * 3.0F));
+	// space for live display: the gap to the box of the menu, and the padding of the box above and below its lines
+	set_custom_space(0.0F, 0.0F, float(m_bottom_fields), 5.0F);
 }
 
 
@@ -732,26 +676,10 @@ void menu_analog::find_fields()
 }
 
 
-bool menu_analog::scroll_if_expired(std::chrono::steady_clock::time_point now)
+void menu_analog::scroll_list(mame_ui_manager::scrollbar const &bar, int top)
 {
-	if (now < m_scroll_repeat)
-		return false;
-
-	if (pointer_action::SCROLL_DOWN == m_pointer_action)
-	{
-		if ((m_top_field + m_visible_fields) < m_field_data.size())
-			++m_top_field;
-		if ((m_top_field + m_visible_fields) == m_field_data.size())
-			m_pointer_action = pointer_action::NONE;
-	}
-	else
-	{
-		if (0 < m_top_field)
-			--m_top_field;
-		if (!m_top_field)
-			m_pointer_action = pointer_action::NONE;
-	}
-	return true;
+	// the box shows its lines from the given one on, as far as they go
+	m_top_field = top;
 }
 
 

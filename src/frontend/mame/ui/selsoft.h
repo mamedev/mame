@@ -55,9 +55,12 @@ private:
 	virtual void get_selection(ui_software_info const *&software, ui_system_info const *&system) const override;
 	virtual void show_config_menu(int index) override;
 
-	// text for main top/bottom panels
-	virtual void make_topbox_text(std::string &line0, std::string &line1, std::string &line2) const override;
+	// text for the header, and for the info under the list
+	virtual void make_topbox_text(std::string &title, std::string &filter) const override;
 	virtual std::string make_software_description(ui_software_info const &software, ui_system_info const *system) const override;
+	// the signs at the right of a row of the list
+	virtual bool item_is_favorite(void *itemref) const override;
+	virtual bool item_has_info(void *itemref) override;
 
 	// filter navigation
 	virtual void filter_selected(int index) override;
@@ -73,6 +76,9 @@ private:
 	std::shared_ptr<machine_data>       m_data;
 
 	std::vector<std::reference_wrapper<ui_software_info const> > m_displaylist;
+
+	// what was found about the information on the items of the list, by item
+	util::lru_cache_map<void const *, bool> m_has_info;
 };
 
 } // namespace ui

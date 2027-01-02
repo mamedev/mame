@@ -24,6 +24,7 @@
 #include "ui/state.h"
 #include "ui/systemlist.h"
 #include "ui/viewgfx.h"
+#include "ui/widgets.h"
 
 #include "imagedev/cassette.h"
 #include "machine/laserdsc.h"
@@ -296,7 +297,9 @@ mame_ui_manager::mame_ui_manager(running_machine &machine)
 	, m_mouse_bitmap(32, 32)
 	, m_mouse_arrow_texture(nullptr)
 	, m_pointers_changed(false)
+	, m_row_height(0)
 	, m_target_font_height(0)
+	, m_metrics_epoch(0U)
 	, m_unthrottle_mute(false)
 	, m_ui_follow_focus(false)
 	, m_image_display_enabled(true)
@@ -323,7 +326,7 @@ void mame_ui_manager::init()
 	m_ui_colors.refresh(options());
 
 	// cache some options to avoid repeated parsing
-	update_target_font_height();
+	update_metrics();
 	m_unthrottle_mute = options().unthrottle_mute();
 	m_ui_follow_focus = options().ui_follow_focus();
 
@@ -355,16 +358,34 @@ void mame_ui_manager::init()
 	memcpy(dst,mouse_bitmap,32*32*sizeof(uint32_t));
 	m_mouse_arrow_texture = machine().render().texture_alloc();
 	m_mouse_arrow_texture->set_bitmap(m_mouse_bitmap, m_mouse_bitmap.cliprect(), TEXFORMAT_ARGB32);
+
+	m_painter = std::make_unique<ui::panel_painter>(machine().render());
+	m_icons = std::make_unique<ui::icon_store>(machine().render());
 }
 
 
 //-------------------------------------------------
-//  update_target_font_height
+//  update_metrics - compute the heights of the rows and of the text again
 //-------------------------------------------------
 
-void mame_ui_manager::update_target_font_height()
+void mame_ui_manager::update_metrics()
 {
-	m_target_font_height = 1.0F / options().font_rows();
+	// the height of the target holds as many rows as the setting says, whatever the size of the target; the text leaves
+	// the padding of its row empty, half above itself and half below
+	m_row_height = 1.0F / options().font_rows();
+	m_target_font_height = m_row_height * (1.0F - options().padding());
+	++m_metrics_epoch;
+}
+
+
+//-------------------------------------------------
+//  reload_font - load the font again, after its face or its size has changed
+//-------------------------------------------------
+
+void mame_ui_manager::reload_font()
+{
+	m_font.reset();
+	update_metrics();
 }
 
 
@@ -398,6 +419,8 @@ void mame_ui_manager::exit()
 	// free the mouse texture
 	machine().render().texture_free(m_mouse_arrow_texture);
 	m_mouse_arrow_texture = nullptr;
+	m_painter.reset();
+	m_icons.reset();
 
 	// free the font
 	m_font.reset();
@@ -677,13 +700,18 @@ void mame_ui_manager::display_startup_screens(bool first_time)
 	// set up event handlers
 	switch_code_poller poller(machine().input());
 	std::string warning_text;
+	// the title of the message where it has one, shown in a box of its own over the text
+	std::string warning_heading;
 	rgb_t warning_color;
 	bool config_menu = false;
 	auto handler_messagebox_anykey =
-		[this, &poller, &warning_text, &warning_color, &config_menu, &target = machine().render().ui_target()] () -> uint32_t
+		[this, &poller, &warning_text, &warning_heading, &warning_color, &config_menu, &target = machine().render().ui_target()] () -> uint32_t
 		{
 			// draw a standard message window
-			draw_text_box(target, warning_text, ui::text_layout::text_justify::LEFT, 0.5F, 0.5F, warning_color);
+			if (warning_heading.empty())
+				draw_text_box(target, warning_text, ui::text_layout::text_justify::LEFT, 0.5F, 0.5F, warning_color);
+			else
+				draw_message_window(target, warning_heading, warning_text);
 
 			auto &inp(machine().ui_input());
 			if (inp.pressed(IPT_UI_CANCEL))
@@ -740,13 +768,24 @@ void mame_ui_manager::display_startup_screens(bool first_time)
 		// default to standard colors
 		warning_color = colors().background_color();
 		warning_text.clear();
+		warning_heading.clear();
 
 		// pick the next state
 		switch (state)
 		{
 		case 0:
 			if (show_gameinfo)
+			{
+				// the title of the information is its first two lines: what the system is, and who made it when
 				warning_text = machine_info().game_info_string();
+				std::string::size_type const first_line(warning_text.find('\n'));
+				std::string::size_type const second_line((std::string::npos == first_line) ? first_line : warning_text.find('\n', first_line + 1));
+				if (std::string::npos != second_line)
+				{
+					warning_heading = warning_text.substr(0, second_line);
+					warning_text.erase(0, second_line + 1);
+				}
+			}
 			if (!warning_text.empty())
 			{
 				warning_text.append(_("\n\nPress any key to continue"));
@@ -1101,25 +1140,123 @@ float mame_ui_manager::get_string_width(render_target &target, std::string_view 
 //  color
 //-------------------------------------------------
 
-void mame_ui_manager::draw_outlined_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t backcolor)
+void mame_ui_manager::draw_outlined_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t backcolor, bool shadow, ui::box_corners round, ui::box_sides sides)
 {
-	draw_outlined_box(container, x0, y0, x1, y1, colors().border_color(), backcolor);
+	if (shadow)
+		painter().shadow(container, x0, y0, x1, y1, box_radius());
+	painter().fill(container, x0, y0, x1, y1, box_radius(), backcolor, round);
+	painter().border(container, x0, y0, x1, y1, box_radius(), rule_color(), round, sides);
 }
 
 
 //-------------------------------------------------
-//  draw_outlined_box - add primitives to draw
-//  an outlined box with the given background
-//  color
+//  draw_box - add primitives to draw a box in colours of its own, as a plugin draws one over a game
+
+void mame_ui_manager::draw_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t fill, rgb_t border)
+{
+	painter().fill(container, x0, y0, x1, y1, box_radius(), fill);
+	painter().border(container, x0, y0, x1, y1, box_radius(), border);
+}
+
+
+//-------------------------------------------------
+//  draw_title_box - add primitives to draw the box of a title, in the colour the palette accents its headings in
 //-------------------------------------------------
 
-void mame_ui_manager::draw_outlined_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t fgcolor, rgb_t bgcolor)
+void mame_ui_manager::draw_title_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t fill, bool shadow, ui::box_corners round, ui::box_sides sides)
 {
-	container.add_rect(x0, y0, x1, y1, bgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-	container.add_line(x0, y0, x1, y0, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-	container.add_line(x1, y0, x1, y1, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-	container.add_line(x1, y1, x0, y1, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-	container.add_line(x0, y1, x0, y0, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+	if (shadow)
+		painter().shadow(container, x0, y0, x1, y1, box_radius());
+	painter().fill(container, x0, y0, x1, y1, box_radius(), fill, round);
+	painter().border(container, x0, y0, x1, y1, box_radius(), rule_color(), round, sides);
+}
+
+
+//-------------------------------------------------
+//  draw_hint_box - draw a box for hints shown next to a menu
+//-------------------------------------------------
+
+void mame_ui_manager::draw_hint_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t backcolor, ui::box_corners round)
+{
+	// no drop shadow and tighter corners than a panel; in the corner of a panel its corners are as large as those of
+	// the panel, that it makes one shape with it
+	float const radius((ui::box_corners::ALL == round) ? (target_row_height() * 0.2F) : box_radius());
+	painter().fill(container, x0, y0, x1, y1, radius, backcolor, round);
+	painter().border(container, x0, y0, x1, y1, radius, rule_color(), round);
+}
+
+
+//-------------------------------------------------
+//  scrollbar - layout - lay the bar out for a list; it shows only if the list does not fit
+
+void mame_ui_manager::scrollbar::layout(float x0, float y0, float x1, float y1, int total, int visible, int top) noexcept
+{
+	m_x0 = x0;
+	m_y0 = y0;
+	m_x1 = x1;
+	m_y1 = y1;
+	m_total = total;
+	m_visible = visible;
+	m_top = top;
+}
+
+
+std::pair<float, float> mame_ui_manager::scrollbar::thumb() const noexcept
+{
+	// the thumb takes of the track the share the lines in view take of the list, but it is never shorter than it is
+	// wide, and it stops at the ends of the track
+	assert(shown());
+	float const track(m_y1 - m_y0);
+	float const length((std::max)((track * float(m_visible)) / float(m_total), (m_ui.scrollbar_width() * 2.0F)));
+	float const top((std::min)(m_y0 + ((track * float(m_top)) / float(m_total)), m_y1 - length));
+	return std::make_pair(top, top + length);
+}
+
+
+auto mame_ui_manager::scrollbar::hit(float x, float y) const noexcept -> part
+{
+	if (!shown() || (x < m_x0) || (x >= m_x1) || (y < m_y0) || (y >= m_y1))
+	{
+		return part::NONE;
+	}
+	else
+	{
+		auto const [top, bottom](thumb());
+		return ((top <= y) && (bottom > y)) ? part::THUMB : part::TRACK;
+	}
+}
+
+
+int mame_ui_manager::scrollbar::dragged_top(float y, float grab_y) const noexcept
+{
+	// the thumb keeps the point it was grabbed at under the pointer, from where the list was when it was
+	assert(shown());
+	float const track(m_y1 - m_y0);
+	return std::clamp(m_grab_top + int(std::lround(((y - grab_y) / track) * float(m_total))), 0, m_total - m_visible);
+}
+
+
+int mame_ui_manager::scrollbar::paged_top(float y) const noexcept
+{
+	// a page towards the press, stopping at the ends of the list
+	assert(shown());
+	auto const [top, bottom](thumb());
+	return std::clamp(m_top + ((y < top) ? -m_visible : (bottom <= y) ? m_visible : 0), 0, m_total - m_visible);
+}
+
+
+void mame_ui_manager::scrollbar::draw(render_container &container, bool active) const
+{
+	if (!shown())
+		return;
+
+	// the thumb stands out if the pointer is on the bar
+	float const radius(0.5F * m_ui.scrollbar_width());
+	float const half(radius * m_ui.machine().render().ui_aspect(container));
+	auto const [top, bottom](thumb());
+	rgb_t colour(m_ui.colors().border_color());
+	m_ui.painter().fill(container, m_x1 - (2.0F * half), m_y0, m_x1, m_y1, radius, rgb_t(colour).set_a(0x30));
+	m_ui.painter().fill(container, m_x1 - (2.0F * half), top, m_x1, bottom, radius, active ? m_ui.colors().mouseover_color() : colour);
 }
 
 
@@ -1239,17 +1376,27 @@ void mame_ui_manager::draw_text_full(
 
 void mame_ui_manager::draw_text_box(render_target &target, std::string_view text, ui::text_layout::text_justify justify, float xpos, float ypos, rgb_t backcolor)
 {
-	// cap the maximum width
-	float maximum_width = 1.0F - (box_lr_border() * machine().render().ui_aspect(target) * 2.0F);
+	// create a layout, as wide as the target leaves room for
+	ui::text_layout layout(create_layout(target, text_max_width(target), justify));
 
-	// create a layout
-	ui::text_layout layout = create_layout(target, maximum_width, justify);
-
-	// add text to it
-	layout.add_text(text);
+	// in the text colour of the palette on the colour of the panels, white would vanish on a light panel; on any other
+	// colour of the palette, in the colour it gives text on its coloured fills
+	layout.add_text(text, (backcolor == colors().background_color()) ? colors().text_color() : colors().colored_text_color());
 
 	// and draw the result
 	draw_text_box(target, layout, xpos, ypos, backcolor);
+}
+
+
+//-------------------------------------------------
+//  draw_hint_box - draw a short text as a note pinned to a point, as the hints below the menus
+//-------------------------------------------------
+
+void mame_ui_manager::draw_hint_box(render_target &target, std::string_view text, ui::text_layout::text_justify justify, float xpos, float ypos, std::pair<float, float> const &hbounds)
+{
+	ui::text_layout layout(create_layout(target, text_max_width(target), justify));
+	layout.add_text(text, colors().hint_text_color());
+	draw_text_box(target, layout, xpos, ypos, colors().hint_bg_color(), hbounds);
 }
 
 
@@ -1258,14 +1405,15 @@ void mame_ui_manager::draw_text_box(render_target &target, std::string_view text
 //  message with a box around it
 //-------------------------------------------------
 
-void mame_ui_manager::draw_text_box(render_target &target, ui::text_layout &layout, float xpos, float ypos, rgb_t backcolor)
+void mame_ui_manager::draw_text_box(render_target &target, ui::text_layout &layout, float xpos, float ypos, rgb_t backcolor, std::pair<float, float> const &hbounds)
 {
 	// xpos and ypos are where we want to "pin" the layout, but we need to adjust for the actual size of the payload
 	auto const lrborder = box_lr_border() * machine().render().ui_aspect(target);
 	auto const actual_left = layout.actual_left();
 	auto const actual_width = layout.actual_width();
 	auto const actual_height = layout.actual_height();
-	auto const x = std::clamp(xpos - actual_width / 2, lrborder, 1.0F - actual_width - lrborder);
+	// the lower bound wins where the bounds are too narrow for the box, so that it ends at their right
+	auto const x = std::min(std::max(xpos - actual_width / 2, hbounds.first + lrborder), hbounds.second - actual_width - lrborder);
 	auto const y = std::clamp(ypos - actual_height / 2, box_tb_border(), 1.0F - actual_height - box_tb_border());
 
 	// add a box around that
@@ -1288,6 +1436,39 @@ void mame_ui_manager::draw_text_box(render_target &target, ui::text_layout &layo
 void mame_ui_manager::draw_message_window(render_target &target, std::string_view text)
 {
 	draw_text_box(target, text, ui::text_layout::text_justify::LEFT, 0.5F, 0.5F, colors().background_color());
+}
+
+
+//-------------------------------------------------
+//  draw_message_window - draw a multiline text message in a box, under a title in a box of its own
+//-------------------------------------------------
+
+void mame_ui_manager::draw_message_window(render_target &target, std::string_view heading, std::string_view text)
+{
+	// the text and the title, each as wide as the target leaves room for
+	ui::text_layout layout(create_layout(target, text_max_width(target), ui::text_layout::text_justify::LEFT));
+	ui::text_layout title(create_layout(target, text_max_width(target), ui::text_layout::text_justify::CENTER));
+	layout.add_text(text, colors().text_color());
+	title.add_text(heading, colors().colored_text_color());
+
+	// the window is as wide as the wider of the two with the padding of a box, and as high as the box of the title and
+	// the box of the text, one under the other; it is centred on the target. the box of the text starts a border inside
+	// the box of the title, which therefore takes three: what it keeps under its last line is the room a menu leaves
+	// under the one line of its title
+	float const lrborder(box_lr_border() * machine().render().ui_aspect(target));
+	float const tb(box_tb_border());
+	float const width((std::max)(layout.actual_width(), title.actual_width()) + (2.0F * lrborder));
+	float const title_height(title.actual_height() + (3.0F * tb));
+	float const height(title_height + layout.actual_height() + (2.0F * tb));
+	float const x0(0.5F - (0.5F * width)), y0(0.5F - (0.5F * height));
+	float const x1(x0 + width), y1(y0 + height);
+
+	// the two boxes make one pile, in one shadow
+	painter().shadow(*target.ui_container(), x0, y0, x1, y1, box_radius());
+	draw_title_box(*target.ui_container(), x0, y0, x1, y0 + title_height, colors().accent_color(), false, ui::box_corners::TOP);
+	draw_outlined_box(*target.ui_container(), x0, y0 + title_height - tb, x1, y1, colors().background_color(), false, ui::box_corners::BOTTOM);
+	title.emit(*target.ui_container(), (x0 + x1 - title.width()) * 0.5F, y0 + tb);
+	layout.emit(*target.ui_container(), x0 + lrborder - layout.actual_left(), y0 + title_height + tb);
 }
 
 
@@ -1623,10 +1804,10 @@ void mame_ui_manager::image_handler_ingame()
 		// loop through all devices, build their text into the layout
 		for (device_image_interface &image : image_interface_enumerator(machine().root_device()))
 		{
-			std::string str = image.call_display();
-			if (!str.empty())
-			{
-				layout.add_text(str);
+				std::string str = image.call_display();
+				if (!str.empty())
+				{
+					layout.add_text(str, colors().text_color());
 				layout.add_text("\n");
 			}
 		}
@@ -2672,21 +2853,6 @@ ui::text_layout mame_ui_manager::create_layout(render_target &target, float widt
 }
 
 
-//-------------------------------------------------
-//  draw_textured_box - add primitives to
-//  draw an outlined box with the given
-//  textured background and line color
-//-------------------------------------------------
-
-void mame_ui_manager::draw_textured_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t backcolor, rgb_t linecolor, render_texture *texture, uint32_t flags)
-{
-	container.add_quad(x0, y0, x1, y1, backcolor, texture, flags);
-	container.add_line(x0, y0, x1, y0, UI_LINE_WIDTH, linecolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-	container.add_line(x1, y0, x1, y1, UI_LINE_WIDTH, linecolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-	container.add_line(x1, y1, x0, y1, UI_LINE_WIDTH, linecolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-	container.add_line(x0, y1, x0, y0, UI_LINE_WIDTH, linecolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-}
-
 void mame_ui_manager::popup_time_string(int seconds, std::string message)
 {
 	// extract the text
@@ -2752,18 +2918,22 @@ void mame_ui_manager::load_ui_options()
 	}
 
 	char const *const effective_palette(explicit_palette ? palette : "classic");
+	// Replace only those exact generated defaults; keep deliberate edits.
+	auto const migrate_default = [this](char const *option, char const *old_value, char const *new_value)
+	{
+		core_options::entry::shared_const_ptr const entry(options().get_entry(option));
+		if (entry && !strcmp(entry->value(), old_value))
+			options().set_value(option, new_value, OPTION_PRIORITY_MAME_INI);
+	};
 	if (!strcmp(effective_palette, "classic"))
 	{
-		// Replace only those exact generated defaults; keep deliberate edits.
-		auto migrate_classic_default = [this](char const *option, char const *old_value, char const *new_value)
-		{
-			core_options::entry::shared_const_ptr const entry(options().get_entry(option));
-			if (entry && !strcmp(entry->value(), old_value))
-				options().set_value(option, new_value, OPTION_PRIORITY_MAME_INI);
-		};
-		migrate_classic_default(OPTION_UI_FOCUS_OUTLINE_COLOR, "ffffffff", "ff2b2b2b");
-		migrate_classic_default(OPTION_UI_FOCUS_GRADIENT_TOP, "ef808000", "ff00a9ff");
-		migrate_classic_default(OPTION_UI_FOCUS_GRADIENT_BOTTOM, "ef000000", "ff002782");
+		migrate_default(OPTION_UI_FOCUS_OUTLINE_COLOR, "ffffffff", "ff2b2b2b");
+	}
+	ui_colors palette_colors;
+	if (palette_colors.load_palette(effective_palette))
+	{
+		migrate_default(OPTION_UI_HINT_BG_COLOR, "ffffe06e", util::string_format("%x", uint32_t(palette_colors.hint_bg_color())).c_str());
+		migrate_default(OPTION_UI_HINT_TEXT_COLOR, "ff212121", util::string_format("%x", uint32_t(palette_colors.hint_text_color())).c_str());
 	}
 }
 
@@ -2966,16 +3136,16 @@ ui_colors::semantic_colors expand_palette(ui_colors::theme_palette const &palett
 	ui_colors::color_pair const normal{ token(TOKEN_BASE2), token(TOKEN_BASE02) };
 	// selected rows in configuration menus, clicked/tracked rows, and the
 	// keyboard-focused main list item, right panel heading and active tab
-	// (keyboard focus is drawn as this pair tinting the highlight gradient)
 	ui_colors::color_pair const selected{ token(TOKEN_YELLOW), token(TOKEN_BASE03) };
 	// hovered rows, unfocused main-list selection
 	ui_colors::color_pair const mouseover{ token(TOKEN_YELLOW), token(TOKEN_BASE01) };
-	// pressed/adjusted rows
-	ui_colors::color_pair const mousedown{ token(TOKEN_YELLOW), token(TOKEN_BASE00) };
+	ui_colors::color_pair const mousedown(selected);
 
 	// scalar roles
 
-	// disabled menu rows, unchangeable DIP switch nubs
+	// heading boxes: menu titles, tab bars, audit/directory/about info boxes
+	rgb_t const accent(token(TOKEN_CYAN));
+	// disabled menu rows, unchangeable DIP switch nubs: the dimmest step of the scale, its own
 	rgb_t const unavailable(token(TOKEN_BASE00));
 	// deemphasized rows in configuration menus (defaults)
 	rgb_t const config_deemphasized(token(TOKEN_BASE0));
@@ -2983,8 +3153,10 @@ ui_colors::semantic_colors expand_palette(ui_colors::theme_palette const &palett
 	rgb_t const subitem(token(TOKEN_BASE1));
 	// clone entries in system/software list, disabled toolbar icons, inactive right panel tabs
 	rgb_t const clone(token(TOKEN_BASE1));
-	// text on accent/status fills: panel titles, Supported footer, On/Off/Auto
-	rgb_t const colored_text(token(TOKEN_BASE3));
+	// text on accent/status fills: panel titles, Supported footer, On/Off/Auto. a palette lays out its scale from its
+	// darkest colour to its lightest or the other way round, so the end of it that stands out most on the accents is
+	// taken: no palette has to be told which end that is
+	rgb_t const colored_text(ui_colors::contrasting_color(accent, { token(TOKEN_BASE03), token(TOKEN_BASE3) }));
 
 	// outlines of boxes and panels, slider track lines
 	rgb_t const border(token(TOKEN_BASE2));
@@ -2996,31 +3168,30 @@ ui_colors::semantic_colors expand_palette(ui_colors::theme_palette const &palett
 	rgb_t const slider(token(TOKEN_BASE2));
 	// graphics viewer backdrop
 	rgb_t const gfxviewer_background(token(TOKEN_BASE02));
-	// heading boxes: menu titles, tab bars, audit/directory/about info boxes
-	rgb_t const accent(token(TOKEN_CYAN));
-	// select menu toolbar strip behind icons
+	// the header of the selection menus: behind its text and the buttons of its toolbar
 	rgb_t const selection_toolbar(token(TOKEN_CYAN));
 	// working status, Supported: Yes, On subitems
 	rgb_t const status_good(token(TOKEN_GREEN));
-	// imperfect status, Supported: Partial, Auto subitems
-	rgb_t const status_warning(token(TOKEN_ORANGE));
+	// imperfect status, Supported: Partial, Auto subitems: the tag colour that keeps farthest from red. a status is
+	// shown on rows that are not selected only, so it never meets the highlight itself
+	rgb_t const status_warning(token(TOKEN_YELLOW));
 	// broken status, Supported: No, Off subitems, error overlays
 	rgb_t const status_error(token(TOKEN_RED));
 	// outline of focused rows, tabs and right panel heading
 	rgb_t const focus_outline(token(TOKEN_BASE2));
-	// top stop of the main menu highlight gradient
-	rgb_t const focus_gradient_top(token(TOKEN_BASE03));
-	// bottom stop of the main menu highlight gradient
-	rgb_t const focus_gradient_bottom(token(TOKEN_BASE02));
 	// dim behind stacked menus and error overlays
 	rgb_t const overlay(token(TOKEN_BASE02));
+	// hint boxes below menus and notes by the pointer: a note in the orange of the palette, and the end of its scale
+	// that stands out most on it, which need not be the end taken for the accents
+	rgb_t const hint(token(TOKEN_ORANGE));
+	rgb_t const hint_text(ui_colors::contrasting_color(hint, { token(TOKEN_BASE03), token(TOKEN_BASE3) }));
 
 	ui_colors::semantic_colors colors{
 			normal, selected, mouseover, mousedown,
 			subitem, clone, border, background, dipsw, unavailable, slider, gfxviewer_background,
 			config_deemphasized, colored_text, accent, selection_toolbar,
 			status_good, status_warning, status_error,
-			focus_outline, focus_gradient_top, focus_gradient_bottom, overlay
+			focus_outline, overlay, hint, hint_text
 	};
 
 	if (!strcmp(palette.id, "classic"))
@@ -3030,6 +3201,10 @@ ui_colors::semantic_colors expand_palette(ui_colors::theme_palette const &palett
 
 		// menu text sits on flat black rather than the panel surface
 		colors.normal.background = token(TOKEN_MAGENTA);
+		// rows adjusted by a gesture of the pointer keep their olive fill
+		colors.mousedown = { token(TOKEN_YELLOW), token(TOKEN_BASE00) };
+		// warnings keep the original orange
+		colors.status_warning = token(TOKEN_ORANGE);
 		// disabled rows and DIP nubs share the deemphasis grey
 		colors.unavailable = token(TOKEN_BASE0);
 		// right-side values render at full emphasis like main text
@@ -3040,21 +3215,23 @@ ui_colors::semantic_colors expand_palette(ui_colors::theme_palette const &palett
 		colors.colored_text = token(TOKEN_BASE2);
 		// heading boxes stay green
 		colors.accent = token(TOKEN_GREEN);
-		// toolbar strip stays dark blue
+		// the header of the selection menus stays dark blue
 		colors.selection_toolbar = token(TOKEN_BASE1);
 		// focus ring is charcoal
 		colors.focus_outline = token(TOKEN_VIOLET);
-		// highlight gradient runs light blue to navy
-		colors.focus_gradient_top = token(TOKEN_CYAN);
-		colors.focus_gradient_bottom = token(TOKEN_BLUE);
 		// scrim behind stacked menus
 		colors.overlay = token(TOKEN_BASE3);
+		// hint notes are black boxes with white text
+		colors.hint = token(TOKEN_MAGENTA);
+		colors.hint_text = token(TOKEN_BASE2);
 	}
 
 	return colors;
 }
 
-std::array<ui_colors::theme_palette, 5> const s_theme_palettes = {{
+// every palette but Classic maps its slots on the elements of the UI the one way; Classic keeps the look it always had,
+// which its colours were not laid out for, and is mapped on its own above
+std::array<ui_colors::theme_palette, 9> const s_theme_palettes = {{
 	{
 		"classic", N_("Classic"),
 		{
@@ -3071,11 +3248,11 @@ std::array<ui_colors::theme_palette, 5> const s_theme_palettes = {{
 	{
 		"dark", N_("Dark"),
 		{
-			N_("Near Black"), N_("Black"), N_("Transparent Dark Gray"), N_("Transparent Gray"), N_("Dim Gray"), N_("Medium Gray"), N_("Off White"), N_("Near White"),
+			N_("Near Black"), N_("Black"), N_("Transparent Dark Gray"), N_("Graphite"), N_("Dim Gray"), N_("Medium Gray"), N_("Off White"), N_("Near White"),
 			N_("Light Yellow"), N_("Yellow"), N_("Light Red"), N_("Light Purple"), N_("Gray"), N_("Blue"), N_("Light Blue"), N_("Light Green")
 		},
 		{
-			rgb_t(0xef202020U), rgb_t(0xcc101010U), rgb_t(0x70404040U), rgb_t(0xb0505050U),
+			rgb_t(0xef202020U), rgb_t(0xcc101010U), rgb_t(0x70404040U), rgb_t(0xff606060U),
 			rgb_t(0xff707070U), rgb_t(0xffa0a0a0U), rgb_t(0xfff0f0f0U), rgb_t(0xfff8f8f8U),
 			rgb_t(0xeff0d060U), rgb_t(0xefedc45bU), rgb_t(0xefef6a6aU), rgb_t(0xefb05a9aU),
 			rgb_t(0xffb0b0b0U), rgb_t(0xef3f82c0U), rgb_t(0xef5aa9e6U), rgb_t(0xef64c466U)
@@ -3084,14 +3261,14 @@ std::array<ui_colors::theme_palette, 5> const s_theme_palettes = {{
 	{
 		"light", N_("Light"),
 		{
-			N_("Transparent Light Blue"), N_("White"), N_("Light Gray"), N_("Transparent Gray"), N_("Medium Gray"), N_("Gray"), N_("Near Black"), N_("Navy"),
-			N_("Gold"), N_("Brown"), N_("Dark Red"), N_("Purple"), N_("Dark Gray"), N_("Blue"), N_("Dark Blue"), N_("Dark Green")
+			N_("Transparent Light Blue"), N_("White"), N_("Light Gray"), N_("Silver"), N_("Medium Gray"), N_("Gray"), N_("Near Black"), N_("Bright White"),
+			N_("Gold"), N_("Brown"), N_("Dark Red"), N_("Purple"), N_("Navy"), N_("Blue"), N_("Dark Blue"), N_("Dark Green")
 		},
 		{
-			rgb_t(0x70d8e8f8U), rgb_t(0xccffffffU), rgb_t(0xeff0f0f0U), rgb_t(0xb0d0d0d0U),
-			rgb_t(0xffa0a0a0U), rgb_t(0xff707070U), rgb_t(0xff202020U), rgb_t(0xff102040U),
-			rgb_t(0xefb87a00U), rgb_t(0xef9a6200U), rgb_t(0xef9a2020U), rgb_t(0xef6f4a8fU),
-			rgb_t(0xff404040U), rgb_t(0xef286aa0U), rgb_t(0xef12477bU), rgb_t(0xef087f3fU)
+			rgb_t(0x70d8e8f8U), rgb_t(0xccffffffU), rgb_t(0xeff0f0f0U), rgb_t(0xff979797U),
+			rgb_t(0xff8a8a8aU), rgb_t(0xff707070U), rgb_t(0xff202020U), rgb_t(0xffffffffU),
+			rgb_t(0xef8a5c00U), rgb_t(0xef9a6200U), rgb_t(0xef9a2020U), rgb_t(0xef6f4a8fU),
+			rgb_t(0xff102040U), rgb_t(0xef286aa0U), rgb_t(0xef12477bU), rgb_t(0xef087f3fU)
 		}
 	},
 	{
@@ -3101,7 +3278,7 @@ std::array<ui_colors::theme_palette, 5> const s_theme_palettes = {{
 			N_("yellow"), N_("orange"), N_("red"), N_("magenta"), N_("violet"), N_("blue"), N_("cyan"), N_("green")
 		},
 		{
-			rgb_t(0xff073642U), rgb_t(0xcc002b36U), rgb_t(0xff153c44U), rgb_t(0xff2a4d51U),
+			rgb_t(0xff073642U), rgb_t(0xcc002b36U), rgb_t(0xff153c44U), rgb_t(0xff5c7572U),
 			rgb_t(0xff697f7bU), rgb_t(0xff7e9088U), rgb_t(0xff93a1a1U), rgb_t(0xffeee8d5U),
 			rgb_t(0xffb58900U), rgb_t(0xffcb4b16U), rgb_t(0xffdc322fU), rgb_t(0xffd33682U),
 			rgb_t(0xff6c71c4U), rgb_t(0xff268bd2U), rgb_t(0xff2aa198U), rgb_t(0xff859900U)
@@ -3114,10 +3291,65 @@ std::array<ui_colors::theme_palette, 5> const s_theme_palettes = {{
 			N_("yellow"), N_("orange"), N_("red"), N_("magenta"), N_("violet"), N_("blue"), N_("cyan"), N_("green")
 		},
 		{
-			rgb_t(0xffeee8d5U), rgb_t(0xccfdf6e3U), rgb_t(0xffe5e3d3U), rgb_t(0xffcecfc4U),
-			rgb_t(0xff879594U), rgb_t(0xff708185U), rgb_t(0xff586e75U), rgb_t(0xff073642U),
+			rgb_t(0xffeee8d5U), rgb_t(0xccfdf6e3U), rgb_t(0xffe5e3d3U), rgb_t(0xff879594U),
+			rgb_t(0xff708185U), rgb_t(0xff617783U), rgb_t(0xff586e75U), rgb_t(0xff073642U),
 			rgb_t(0xffb58900U), rgb_t(0xffcb4b16U), rgb_t(0xffdc322fU), rgb_t(0xffd33682U),
 			rgb_t(0xff6c71c4U), rgb_t(0xff268bd2U), rgb_t(0xff2aa198U), rgb_t(0xff859900U)
+		}
+	},
+	{
+		"neon", N_("Neon"),
+		{
+			N_("base03"), N_("base02"), N_("base01"), N_("base00"), N_("base0"), N_("base1"), N_("base2"), N_("base3"),
+			N_("yellow"), N_("orange"), N_("red"), N_("magenta"), N_("violet"), N_("blue"), N_("cyan"), N_("green")
+		},
+		{
+			rgb_t(0xff05050bU), rgb_t(0xcc0a0a12U), rgb_t(0x70173f55U), rgb_t(0xff4d5f71U),
+			rgb_t(0xff5f7386U), rgb_t(0xff93aabcU), rgb_t(0xffd6f7ffU), rgb_t(0xff06060cU),
+			rgb_t(0xfff5f926U), rgb_t(0xffff9d1fU), rgb_t(0xffff2e6eU), rgb_t(0xffd933ffU),
+			rgb_t(0xff8a46ffU), rgb_t(0xff3f8fffU), rgb_t(0xff00e5ffU), rgb_t(0xff39ff6eU)
+		}
+	},
+	{
+		"pink", N_("Pink"),
+		{
+			N_("base03"), N_("base02"), N_("base01"), N_("base00"), N_("base0"), N_("base1"), N_("base2"), N_("base3"),
+			N_("yellow"), N_("orange"), N_("red"), N_("magenta"), N_("violet"), N_("blue"), N_("cyan"), N_("green")
+		},
+		{
+			rgb_t(0xff4a2247U), rgb_t(0xcc2a1330U), rgb_t(0xff3a1c40U), rgb_t(0xff8a6089U),
+			rgb_t(0xff9c729cU), rgb_t(0xffc495bdU), rgb_t(0xfff5d9eeU), rgb_t(0xff3a0f33U),
+			rgb_t(0xffffa3d2U), rgb_t(0xffffb36bU), rgb_t(0xffff5f7eU), rgb_t(0xffff8ae2U),
+			rgb_t(0xffb48cffU), rgb_t(0xff8fb8ffU), rgb_t(0xffff6ec0U), rgb_t(0xff5fb08fU)
+		}
+	},
+	// a wood at night: greens from near black to moss, cream text, amber light
+	{
+		"forest", N_("Forest"),
+		{
+			N_("base03"), N_("base02"), N_("base01"), N_("base00"), N_("base0"), N_("base1"), N_("base2"), N_("base3"),
+			N_("yellow"), N_("orange"), N_("red"), N_("magenta"), N_("violet"), N_("blue"), N_("cyan"), N_("green")
+		},
+		{
+			rgb_t(0xef0c1a13U), rgb_t(0xcc132b20U), rgb_t(0xff1d4231U), rgb_t(0xff6b907bU),
+			rgb_t(0xff7fa08cU), rgb_t(0xffb7d0a8U), rgb_t(0xffece6d2U), rgb_t(0xfff8f4e6U),
+			rgb_t(0xffe6a83cU), rgb_t(0xffe07b39U), rgb_t(0xffea6a5cU), rgb_t(0xffc47ba0U),
+			rgb_t(0xff8a7fb0U), rgb_t(0xff6fa8c9U), rgb_t(0xffa4c969U), rgb_t(0xff4fb878U)
+		}
+	},
+	// the teal frame, the ocean and the fire of a screen over open water; the one colour that screen lacks, the green
+	// of what works, is its teal grown lighter
+	{
+		"miami-vice", N_("Miami Vice"),
+		{
+			N_("base03"), N_("base02"), N_("base01"), N_("base00"), N_("base0"), N_("base1"), N_("base2"), N_("base3"),
+			N_("yellow"), N_("orange"), N_("red"), N_("magenta"), N_("violet"), N_("blue"), N_("cyan"), N_("green")
+		},
+		{
+			rgb_t(0xef0e0e0eU), rgb_t(0xcc00426fU), rgb_t(0xff00629dU), rgb_t(0xff6c9386U),
+			rgb_t(0xff79a192U), rgb_t(0xffbcb99eU), rgb_t(0xffe3e3e3U), rgb_t(0xffffffffU),
+			rgb_t(0xffffd000U), rgb_t(0xffff9500U), rgb_t(0xfff1000eU), rgb_t(0xffbe3b44U),
+			rgb_t(0xff8f8f62U), rgb_t(0xff0070aeU), rgb_t(0xff0189b8U), rgb_t(0xff3cc6c6U)
 		}
 	}
 }};
@@ -3125,11 +3357,43 @@ std::array<ui_colors::theme_palette, 5> const s_theme_palettes = {{
 } // anonymous namespace
 
 
-std::array<ui_colors::theme_palette, 5> const &ui_colors::predefined_palettes()
+std::array<ui_colors::theme_palette, 9> const &ui_colors::predefined_palettes()
 {
 	return s_theme_palettes;
 }
 
+
+//-------------------------------------------------
+//  contrasting_color - of the colours given, the one that stands out most on the surface
+//-------------------------------------------------
+
+rgb_t ui_colors::contrasting_color(rgb_t const &surface, std::initializer_list<rgb_t> const &colors)
+{
+	// the brightness of a colour as the eye sees it, and how much two of them differ
+	auto const channel = [] (uint8_t value)
+	{
+		float const linear(float(value) / 255.0F);
+		return (0.03928F >= linear) ? (linear / 12.92F) : (std::pow((linear + 0.055F) / 1.055F, 2.4F));
+	};
+	auto const luminance = [&channel] (rgb_t const &color)
+	{
+		return (0.2126F * channel(color.r())) + (0.7152F * channel(color.g())) + (0.0722F * channel(color.b()));
+	};
+	float const surface_luminance(luminance(surface));
+	auto const contrast = [&luminance, surface_luminance] (rgb_t const &color)
+	{
+		float const other(luminance(color));
+		return ((std::max)(other, surface_luminance) + 0.05F) / ((std::min)(other, surface_luminance) + 0.05F);
+	};
+	rgb_t ink(*colors.begin());
+	for (rgb_t const candidate : colors)
+	{
+		if (contrast(candidate) > contrast(ink))
+			ink = candidate;
+	}
+	ink.set_a(0xff);
+	return ink;
+}
 
 //-------------------------------------------------
 //  transparent_colors - all-roles-transparent state
@@ -3139,7 +3403,7 @@ ui_colors::semantic_colors ui_colors::transparent_colors()
 {
 	rgb_t const t(rgb_t::transparent());
 	color_pair const p{ t, t };
-	return { p, p, p, p, t, t, t, t, t, t, t, t, t, t, t, t, t, t, t, t, t, t, t };
+	return { p, p, p, p, t, t, t, t, t, t, t, t, t, t, t, t, t, t, t, t, t };
 }
 
 
@@ -3183,19 +3447,22 @@ void ui_colors::refresh(const ui_options &options)
 	m_colors.mousedown = { options.mousedown_color(), options.mousedown_bg_color() };
 	m_colors.border = options.border_color();
 	m_colors.background = options.background_color();
+	m_colors.hint = options.hint_bg_color();
+	m_colors.hint_text = options.hint_text_color();
+	m_colors.accent = options.accent_color();
+	m_colors.background.set_a(std::max(m_colors.background.a(), PANEL_ALPHA));
+	m_colors.accent.set_a(std::max(m_colors.accent.a(), PANEL_ALPHA));
+	m_colors.hint.set_a(std::max(m_colors.hint.a(), PANEL_ALPHA));
 	m_colors.gfxviewer_background = options.gfxviewer_bg_color();
 	m_colors.unavailable = options.unavailable_color();
 	m_colors.subitem = options.subitem_color();
 	m_colors.clone = options.clone_color();
 	m_colors.dipsw = options.dipsw_color();
 	m_colors.slider = options.slider_color();
-	m_colors.accent = options.accent_color();
 	m_colors.status_good = options.status_good_color();
 	m_colors.status_warning = options.status_warning_color();
 	m_colors.status_error = options.status_error_color();
 	m_colors.config_deemphasized = options.config_deemphasized_color();
 	m_colors.focus_outline = options.focus_outline_color();
-	m_colors.focus_gradient_top = options.focus_gradient_top();
-	m_colors.focus_gradient_bottom = options.focus_gradient_bottom();
 	m_colors.overlay = options.overlay_color();
 }

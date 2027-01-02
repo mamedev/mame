@@ -344,7 +344,7 @@ void menu_input::recompute_metrics(uint32_t width, uint32_t height, float aspect
 	menu::recompute_metrics(width, height, aspect);
 
 	// leave space for showing the input sequence below the menu
-	set_custom_space(0.0F, 2.0F * line_height() + 3.0F * tb_border());
+	set_hint_space(2);
 }
 
 
@@ -354,11 +354,7 @@ void menu_input::custom_render(uint32_t flags, void *selectedref, float top, flo
 	{
 		const std::string seqname = machine().input().seq_name(seq_poll->sequence());
 		char const *const text[] = { seqname.c_str() };
-		draw_text_box(
-				std::begin(text), std::end(text),
-				origx1, origx2, origy2 + tb_border(), origy2 + bottom,
-				text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER, false,
-				ui().colors().text_color(), ui().colors().background_color());
+		draw_hint_box(std::begin(text), std::end(text), origx1, origx2, origy2, hint_box_height(1), text_layout::word_wrapping::NEVER);
 	}
 	else
 	{
@@ -371,11 +367,7 @@ void menu_input::custom_render(uint32_t flags, void *selectedref, float top, flo
 		if (erroritem)
 		{
 			char const *const text[] = { errormsg.c_str() };
-			draw_text_box(
-					std::begin(text), std::end(text),
-					origx1, origx2, origy2 + tb_border(), origy2 + bottom,
-					text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER, false,
-					ui().colors().text_color(), ui().colors().status_error_color());
+			draw_hint_box(std::begin(text), std::end(text), origx1, origx2, origy2, hint_box_height(1), text_layout::word_wrapping::NEVER, ui().colors().colored_text_color(), ui().colors().status_error_color());
 		}
 		else if (selectedref)
 		{
@@ -383,22 +375,14 @@ void menu_input::custom_render(uint32_t flags, void *selectedref, float top, flo
 			if ((INPUT_TYPE_ANALOG != item.type) && machine().input().seq_pressed(item.seq))
 			{
 				char const *const text[] = { _("Pressed") };
-				draw_text_box(
-						std::begin(text), std::end(text),
-						origx1, origx2, origy2 + tb_border(), origy2 + bottom,
-						text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER, false,
-						ui().colors().text_color(), ui().colors().background_color());
+				draw_hint_box(std::begin(text), std::end(text), origx1, origx2, origy2, hint_box_height(1), text_layout::word_wrapping::NEVER);
 			}
 			else
 			{
 				char const *const text[] = {
 					record_next ? appendprompt.c_str() : assignprompt.c_str(),
 					(!item.seq.empty() || item.defseq->empty()) ? clearprompt.c_str() : defaultprompt.c_str() };
-				draw_text_box(
-						std::begin(text), std::end(text),
-						origx1, origx2, origy2 + tb_border(), origy2 + bottom,
-						text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER, false,
-						ui().colors().text_color(), ui().colors().background_color());
+				draw_hint_box(std::begin(text), std::end(text), origx1, origx2, origy2, bottom, text_layout::word_wrapping::NEVER);
 			}
 		}
 	}

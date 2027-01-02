@@ -47,6 +47,7 @@
 // core UI options
 #define OPTION_INFOS_SIZE             "infos_text_size"
 #define OPTION_FONT_ROWS              "font_rows"
+#define OPTION_UI_PADDING             "ui_padding"
 #define OPTION_UI_BORDER_COLOR        "ui_border_color"
 #define OPTION_UI_BACKGROUND_COLOR    "ui_bg_color"
 #define OPTION_UI_GFXVIEWER_BG_COLOR  "ui_gfxviewer_color"
@@ -71,9 +72,9 @@
 #define OPTION_UI_STATUS_WARNING_COLOR     "ui_status_warning_color"
 #define OPTION_UI_STATUS_ERROR_COLOR       "ui_status_error_color"
 #define OPTION_UI_FOCUS_OUTLINE_COLOR      "ui_focus_outline_color"
-#define OPTION_UI_FOCUS_GRADIENT_TOP       "ui_focus_gradient_top"
-#define OPTION_UI_FOCUS_GRADIENT_BOTTOM    "ui_focus_gradient_bottom"
 #define OPTION_UI_OVERLAY_COLOR            "ui_overlay_color"
+#define OPTION_UI_HINT_BG_COLOR            "ui_hint_bg_color"
+#define OPTION_UI_HINT_TEXT_COLOR          "ui_hint_text_color"
 #define OPTION_UI_CONFIG_DEEMPHASIZED_COLOR "ui_config_deemphasized_color"
 
 // system/software selection menu options
@@ -134,6 +135,7 @@ public:
 	// UI options
 	float infos_size() const { return float_value(OPTION_INFOS_SIZE); }
 	int font_rows() const { return int_value(OPTION_FONT_ROWS); }
+	float padding() const { return float_value(OPTION_UI_PADDING); }
 
 	rgb_t border_color() const { return rgb_value(OPTION_UI_BORDER_COLOR); }
 	rgb_t background_color() const { return rgb_value(OPTION_UI_BACKGROUND_COLOR); }
@@ -161,9 +163,9 @@ public:
 	rgb_t status_warning_color() const { return rgb_value(OPTION_UI_STATUS_WARNING_COLOR); }
 	rgb_t status_error_color() const { return rgb_value(OPTION_UI_STATUS_ERROR_COLOR); }
 	rgb_t focus_outline_color() const { return rgb_value(OPTION_UI_FOCUS_OUTLINE_COLOR); }
-	rgb_t focus_gradient_top() const { return rgb_value(OPTION_UI_FOCUS_GRADIENT_TOP); }
-	rgb_t focus_gradient_bottom() const { return rgb_value(OPTION_UI_FOCUS_GRADIENT_BOTTOM); }
 	rgb_t overlay_color() const { return rgb_value(OPTION_UI_OVERLAY_COLOR); }
+	rgb_t hint_bg_color() const { return rgb_value(OPTION_UI_HINT_BG_COLOR); }
+	rgb_t hint_text_color() const { return rgb_value(OPTION_UI_HINT_TEXT_COLOR); }
 	rgb_t config_deemphasized_color() const { return rgb_value(OPTION_UI_CONFIG_DEEMPHASIZED_COLOR); }
 
 	// system/software selection menu options

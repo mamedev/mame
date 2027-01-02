@@ -22,6 +22,7 @@
 #include "interface/uievents.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <functional>
@@ -42,6 +43,10 @@
 struct ui_event;
 
 namespace ui {
+
+// what a menu makes of a pointer event: the key it stands for, whether the menu took the event for its own (and
+// the base class leaves it be), and whether the menu is to be drawn again
+using pointer_result = std::tuple<int, bool, bool>;
 
 // context in which a menu presents its items, used for resolving item colors
 enum class menu_color_context : uint8_t
@@ -80,6 +85,8 @@ public:
 			m_heading->assign(std::forward<T>(args)...);
 	}
 
+	std::optional<std::string> const &heading() const { return m_heading; }
+
 	// append a new item to the end of the menu
 	int item_append(const std::string &text, uint32_t flags, void *ref, menu_item_type type = menu_item_type::UNKNOWN, menu_item_color_state color_state = menu_item_color_state::NORMAL) { return item_append(std::string(text), std::string(), flags, ref, type, color_state); }
 	int item_append(const std::string &text, const std::string &subtext, uint32_t flags, void *ref, menu_item_type type = menu_item_type::UNKNOWN, menu_item_color_state color_state = menu_item_color_state::NORMAL) { return item_append(std::string(text), std::string(subtext), flags, ref, type, color_state); }
@@ -89,8 +96,13 @@ public:
 	int item_append(menu_item_type type, uint32_t flags = 0);
 	int item_append_on_off(const std::string &text, bool state, uint32_t flags, void *ref, menu_item_type type = menu_item_type::UNKNOWN);
 
-	// set space required for drawing extra content
-	void set_custom_space(float top, float bottom);
+	// room for what the menu draws itself above and below its items, in lines of text and in box borders, a fifth of a
+	// row each; top_on_box: what it draws above lies on the box of the menu, as the title does
+	void set_custom_space(float top_lines, float top_borders, float bottom_lines, float bottom_borders, bool top_on_box = false);
+	// the same, with lines as high as the rows of the items
+	void set_custom_rows(float top_rows, float top_borders, float bottom_rows, float bottom_borders);
+	// the same for a hint box with the given number of lines below the items
+	void set_hint_space(uint32_t lines) { set_custom_space(0.0F, 0.0F, float(lines), HINT_BOX_BORDERS); }
 
 	// reset the menus, clearing everything
 	static void stack_reset(mame_ui_manager &ui) { get_global_state(ui).stack_reset(); }
@@ -203,27 +215,36 @@ protected:
 	void select_first_item();
 	void select_last_item();
 
-	// scroll position control
-	void set_top_line(int index) { top_line = (0 < index) ? (index - 1) : index; }
-	void centre_selection() { top_line = m_selected - (m_visible_lines / 2); }
+	// lines count the rows of the list, the empty rows over the headings among them
+	void set_top_line(int index) { top_line = (0 < index) ? (item_rows(index) - 1) : 0; }
+	void centre_selection() { top_line = std::max(item_rows(m_selected + 1) - 1 - (m_visible_lines / 2), 0); }
 
 	// test if the given key is pressed and we haven't already reported a key
 	bool exclusive_input_pressed(int &iptkey, int key, int repeat);
 
-	// layout
-	float get_customtop() const { return m_customtop; }
-	float get_custombottom() const { return m_custombottom; }
+	// the custom room in whole pixels; its lines are rows or lines of text
+	float custom_line_height() const { return m_custom_rows ? m_row_height : m_line_height; }
+	float get_customtop() const { return (m_customtop_lines * custom_line_height()) + (m_customtop_borders * m_tb_border); }
+	bool customtop_on_box() const { return m_customtop_on_box; }
+	float get_custombottom() const { return (m_custombottom_lines * custom_line_height()) + (m_custombottom_borders * m_tb_border); }
+	float exact_customtop() const { return (m_customtop_lines * (m_custom_rows ? ui().target_row_height() : ui().target_font_height())) + (m_customtop_borders * ui().box_tb_border()); }
+	float exact_custombottom() const { return (m_custombottom_lines * (m_custom_rows ? ui().target_row_height() : ui().target_font_height())) + (m_custombottom_borders * ui().box_tb_border()); }
 
 	std::pair<uint32_t, uint32_t> target_size() const { return m_last_size; }
 	float x_aspect() const { return m_last_aspect; }
 	float line_height() const { return m_line_height; }
+	float line_width() const { return m_line_width; }
+	float row_height() const { return m_row_height; }
+	float text_offset() const { return m_text_offset; }
 	float gutter_width() const { return m_gutter_width; }
 	float tb_border() const { return m_tb_border; }
 	float lr_border() const { return m_lr_border; }
 	float lr_arrow_width() const { return m_lr_arrow_width; }
 	float ud_arrow_width() const { return m_ud_arrow_width; }
 
-	float get_string_width(std::string_view s) { return ui().get_string_width(target(), s, line_height()); }
+	void set_row_height(float row_height);
+
+	float get_string_width(std::string_view s) const { return ui().get_string_width(target(), s, line_height()); }
 	text_layout create_layout(float width = 1.0, text_layout::text_justify justify = text_layout::text_justify::LEFT, text_layout::word_wrapping wrap = text_layout::word_wrapping::WORD);
 
 	void draw_text_normal(
@@ -274,8 +295,34 @@ protected:
 	}
 
 	// highlight
-	void highlight(float x0, float y0, float x1, float y1, rgb_t bgcolor);
-	render_texture *hilight_main_texture() { return m_global_state.hilight_main_texture(); }
+	void highlight(float x0, float y0, float x1, float y1, rgb_t bgcolor, box_corners round = box_corners::ALL);
+	void focus_ring(float x0, float y0, float x1, float y1, box_corners round = box_corners::ALL);
+	void draw_heading_rules(float x1, float x2, float mid, float heading_width, rgb_t text_color);
+	// the header of a panel of the launcher: a line of text with the padding of the box above and below it, ended by a
+	// rule
+	float panel_header_top(float y1) const { return y1 + tb_border(); }
+	float panel_header_rule(float y1) const { return panel_header_top(y1) + line_height() + tb_border(); }
+	// the title of a menu: a box as wide as what it titles, lying on the box of the menu
+	void draw_title_box(float x1, float y1, float x2, float text_height, rgb_t fill, box_corners round = box_corners::ALL);
+	// the sign of missing content, centred in a rectangle: a picture, a line saying what is missing and one saying why
+	// there is none
+	void draw_missing_content(float left, float top, float right, float bottom, ui::icon which, std::string_view what, std::string_view why = std::string_view());
+	float missing_content_height(float width, float height, std::string_view why) const;
+
+	// the search typed while a list is shown, in a box over the list in the corner of its box; it takes no room from
+	// the list
+	void draw_search_box(std::string_view search, float left, float right, float bottom);
+	void draw_search_box(std::string_view search);
+	// a heading stands over an empty row, which ends the group of rows over it; the first item and an item under a
+	// divider need none, and item_rows counts rows with them
+	bool is_heading(int itemnum) const;
+	bool has_heading_gap(int itemnum) const;
+	int item_rows(int items) const;
+	int row_item(int row) const;
+	// the empty row over a heading is the one before its text
+	bool is_heading_gap(int itemnum, int row) const { return has_heading_gap(itemnum) && ((item_rows(itemnum + 1) - 1) > row); }
+	float title_height() const { return line_height() + (2.0f * tb_border()); }
+	float level_title_top(float origy1) const { return origy1 - get_customtop() - line_height() - (2.0f * tb_border()); }
 
 	// draw arrow
 	void draw_arrow(float x0, float y0, float x1, float y1, rgb_t fgcolor, uint32_t orientation);
@@ -285,13 +332,29 @@ protected:
 	void extra_text_position(float origx1, float origx2, float origy, float yspan, text_layout &layout,
 		int direction, float &x1, float &y1, float &x2, float &y2);
 
-	// draw a box of text - used for the custom boxes above/below menus
+	// a shadow is not drawn with its box, which is drawn after the box of the menu: it would lie on that. it is drawn
+	// first on the frame after, which differs from this one only as a menu opens or closes or the target is resized
+	void draw_shadow(float x0, float y0, float x1, float y1)
+	{
+		m_box_shadows.push_back({ x0, y0, x1, y1, ui().box_radius() });
+	}
+	void draw_box_shadows()
+	{
+		for (auto const &box : m_box_shadows)
+			ui().painter().shadow(container(), box[0], box[1], box[2], box[3], box[4]);
+		m_box_shadows.clear();
+	}
+
+	// a box of lines of text for the custom room above or below a menu; given a pitch taller than the text, every line
+	// takes that much room with the text centred in it. the box is as wide as the wider of its text and the room from
+	// origx1 to origx2, or from box_x1 to box_x2 where they are given
 	template <typename Iter>
 	float draw_text_box(
 			Iter begin, Iter end,
 			float origx1, float origx2, float y1, float y2,
 			ui::text_layout::text_justify justify, ui::text_layout::word_wrapping wrap, bool scale,
-			rgb_t fgcolor, rgb_t bgcolor, float text_size)
+			rgb_t fgcolor, rgb_t bgcolor, float text_size, bool hint = false, float pitch = 0.0f,
+			float box_x1 = 0.0f, float box_x2 = 0.0f, bool shadow = true, box_corners round = box_corners::ALL)
 	{
 		// size up the text
 		float const origwidth(origx2 - origx1 - (2.0f * lr_border()));
@@ -313,13 +376,27 @@ protected:
 		}
 
 		// draw containing box
-		float const boxleft(0.5f - (maxwidth * 0.5f) - lr_border());
-		float boxright(0.5f + (maxwidth * 0.5f) + lr_border());
-		ui().draw_outlined_box(container(), boxleft, y1, boxright, y2, bgcolor);
+		float const pad(hint ? (2.0f * lr_border()) : lr_border());
+		float boxleft(0.5f - (maxwidth * 0.5f) - pad);
+		float boxright(0.5f + (maxwidth * 0.5f) + pad);
+		if (box_x1 < box_x2)
+		{
+			boxleft = box_x1;
+			boxright = box_x2;
+		}
+		if (hint)
+			ui().draw_hint_box(container(), boxleft, y1, boxright, y2, bgcolor);
+		else
+		{
+			if (shadow)
+				draw_shadow(boxleft, y1, boxright, y2);
+			ui().draw_outlined_box(container(), boxleft, y1, boxright, y2, bgcolor, false, round);
+		}
 
 		// inset box and draw content
 		float const textleft(0.5f - (maxwidth * 0.5f));
-		y1 += tb_border();
+		float const lead((std::max)(pitch, text_size) - text_size);
+		y1 += (hint ? (2.0f * tb_border()) : tb_border()) + (0.5f * lead);
 		for (Iter it = begin; it != end; ++it)
 		{
 			ui().draw_text_full(
@@ -327,7 +404,7 @@ protected:
 					textleft, y1, maxwidth, justify, wrap,
 					mame_ui_manager::NORMAL, fgcolor, ui().colors().text_bg_color(),
 					nullptr, nullptr, text_size);
-			y1 += text_size;
+			y1 += lead + text_size;
 		}
 
 		// in case you want another box of similar width
@@ -342,6 +419,55 @@ protected:
 			rgb_t fgcolor, rgb_t bgcolor)
 	{
 		return draw_text_box(begin, end, origx1, origx2, y1, y2, justify, wrap, scale, fgcolor, bgcolor, line_height());
+	}
+
+	// the same for a box lying on the box of the menu: no shadow of its own and square corners where it joins it
+	template <typename Iter>
+	float draw_text_box(
+			Iter begin, Iter end,
+			float origx1, float origx2, float y1, float y2,
+			ui::text_layout::text_justify justify, ui::text_layout::word_wrapping wrap, bool scale,
+			rgb_t fgcolor, rgb_t bgcolor, box_corners round)
+	{
+		return draw_text_box(begin, end, origx1, origx2, y1, y2, justify, wrap, scale, fgcolor, bgcolor, line_height(), false, 0.0f, 0.0f, 0.0f, false, round);
+	}
+
+	// box borders above the lines of a hint box, as many as below them with the gap to the menu
+	static constexpr float const HINT_BOX_BORDERS = 6.0f;
+	float hint_box_height(uint32_t lines) const
+	{
+		return (float(lines) * line_height()) + (HINT_BOX_BORDERS * tb_border());
+	}
+
+	// draw a hint below the menu
+	template <typename Iter>
+	void draw_hint_box(
+			Iter begin, Iter end,
+			float origx1, float origx2, float origy2, float bottom,
+			ui::text_layout::word_wrapping wrap)
+	{
+		draw_hint_box(begin, end, origx1, origx2, origy2, bottom, wrap, ui().colors().hint_bg_color());
+	}
+
+	template <typename Iter>
+	void draw_hint_box(
+			Iter begin, Iter end,
+			float origx1, float origx2, float origy2, float bottom,
+			ui::text_layout::word_wrapping wrap, rgb_t bgcolor)
+	{
+		draw_hint_box(begin, end, origx1, origx2, origy2, bottom, wrap, ui().colors().hint_text_color(), bgcolor);
+	}
+
+	// the same in given colours, for a menu that previews them
+	template <typename Iter>
+	void draw_hint_box(
+			Iter begin, Iter end,
+			float origx1, float origx2, float origy2, float bottom,
+			ui::text_layout::word_wrapping wrap, rgb_t fgcolor, rgb_t bgcolor)
+	{
+		draw_text_box(
+				begin, end, origx1, origx2, origy2 + (2.0f * tb_border()), origy2 + bottom,
+				ui::text_layout::text_justify::CENTER, wrap, false, fgcolor, bgcolor, line_height(), true);
 	}
 
 	void draw_background();
@@ -370,8 +496,21 @@ protected:
 	virtual bool handle_events(uint32_t flags, event &ev);
 	virtual bool handle_keys(uint32_t flags, int &iptkey);
 	virtual bool custom_ui_back();
-	virtual std::tuple<int, bool, bool> custom_pointer_updated(bool changed, ui_event const &uievt);
+	virtual pointer_result custom_pointer_updated(bool changed, ui_event const &uievt);
 	virtual bool custom_mouse_scroll(int lines);
+
+	// a list the menu shows with a scrollbar; the menu handles the pointer on it and asks the list to show from the
+	// given line. the menu's own items come first
+	void add_scrollbar(mame_ui_manager::scrollbar &bar) { m_scrollbars.push_back(&bar); }
+	virtual void scroll_list(mame_ui_manager::scrollbar const &bar, int top);
+	// whether the pointer is on the bar or dragging its thumb; ask it once the bars are laid out and before anything is
+	// drawn over them
+	bool scrollbar_active(mame_ui_manager::scrollbar const &bar) const;
+	// keeps paging towards the pointer held on the track of a bar; call it every time events are handled
+	bool repeat_scrollbar_click() { return (track_pointer::SCROLLBAR == m_pointer_state) && update_scrollbar_click(); }
+	// whether the click before the one being made was taken by a scrollbar, so that it does not count towards a
+	// multi-click on what the bar scrolls
+	bool scrollbar_clicked_first() const noexcept { return nullptr != m_scrollbar_hit; }
 
 	// event notifications
 	virtual void menu_activated();
@@ -428,7 +567,8 @@ private:
 		CUSTOM,
 		TRACK_LINE,
 		SCROLL,
-		ADJUST
+		ADJUST,
+		SCROLLBAR
 	};
 
 	class global_state : public widgets_manager
@@ -513,6 +653,8 @@ private:
 	bool update_drag_scroll(ui_event const &uievt);
 	std::pair<int, bool> update_drag_adjust(ui_event const &uievt);
 	std::pair<int, bool> check_touch_drag(ui_event const &uievt);
+	bool press_scrollbar(std::pair<float, float> location);
+	bool update_scrollbar_click();
 
 	// drawing the menu
 	void do_draw_menu();
@@ -535,9 +677,9 @@ private:
 	void activate_menu(render_target &target);
 	bool check_metrics();
 	bool do_rebuild();
-	bool first_item_visible() const { return top_line <= 0; }
-	bool last_item_visible() const { return (top_line + m_visible_lines) >= m_items.size(); }
 	void force_visible_selection();
+	// keep the selection in view after it moved, a row clear of the end of the list where it goes on
+	void follow_selection();
 
 	// push a new menu onto the stack
 	static void stack_push(std::unique_ptr<menu> &&menu) { menu->m_global_state.stack_push(std::move(menu)); }
@@ -546,8 +688,7 @@ private:
 
 protected: // TODO: remove need to expose these - only used here and in selmenu.cpp
 	int top_line;           // main box top line
-	int m_visible_lines;    // main box visible lines
-	int m_visible_items;    // number of visible items
+	int m_visible_lines;    // main box visible lines, all of rows of items
 
 private:
 	global_state            &m_global_state;        // reference to global state for session
@@ -561,7 +702,11 @@ private:
 
 	std::pair<uint32_t, uint32_t> m_last_size;      // pixel size of UI container when metrics were computed
 	float                   m_last_aspect;          // aspect ratio of UI container when metrics were computed
+	uint32_t                m_last_epoch;           // metrics epoch of the UI when metrics were computed: it stands for the rows, the padding and the font
 	float                   m_line_height;
+	float                   m_line_width;           // width of a rule
+	float                   m_row_height;           // height of a menu item row
+	float                   m_text_offset;          // from the top of a row to the top of its text
 	float                   m_gutter_width;
 	float                   m_tb_border;
 	float                   m_lr_border;
@@ -571,12 +716,16 @@ private:
 	float                   m_items_left;           // left of the area where the items are drawn
 	float                   m_items_right;          // right of the area where the items are drawn
 	float                   m_items_top;            // top of the area where the items are drawn
+	float                   m_items_bottom;         // bottom border of the box of the menu
 	float                   m_adjust_top;           // top of the "increase"/"decrease" arrows
 	float                   m_adjust_bottom;        // bottom of the "increase"/"decrease" arrows
 	float                   m_decrease_left;        // left of the "decrease" arrow
 	float                   m_increase_left;        // left of the "increase" arrow
-	bool                    m_show_up_arrow;        // are we showing the "scroll up" arrow?
-	bool                    m_show_down_arrow;      // are we showing the "scroll down" arrow?
+	mame_ui_manager::scrollbar m_scrollbar;        // the scrollbar of the menu's own items
+	std::vector<mame_ui_manager::scrollbar *> m_scrollbars; // the scrollbars of the lists the menu shows
+	mame_ui_manager::scrollbar *m_scrollbar_hit;   // the bar the pointer is on
+	std::vector<std::array<float, 5>> m_box_shadows; // left, top, right, bottom and corner radius of the boxes drawn last whose shadows come first
+	bool                    m_scroll_drag;          // true if the pointer grabbed the thumb
 	bool                    m_items_drawn;          // have we drawn the items at least once?
 
 	track_pointer           m_pointer_state;        // tracking state for currently active pointer
@@ -593,8 +742,12 @@ private:
 	bool                    m_needs_prev_menu_item; // true to automatically create item to dismiss menu
 	bool                    m_active;               // whether the menu is currently visible and topmost
 
-	float                   m_customtop;            // amount of extra height to add at the top
-	float                   m_custombottom;         // amount of extra height to add at the bottom
+	float                   m_customtop_lines = 0.0F;
+	float                   m_customtop_borders = 0.0F;
+	float                   m_custombottom_lines = 0.0F;
+	float                   m_custombottom_borders = 0.0F;
+	bool                    m_custom_rows = false;
+	bool                    m_customtop_on_box = false;
 
 	int                     m_resetpos;             // item index to select after repopulating
 	void                    *m_resetref;            // item reference value to select after repopulating

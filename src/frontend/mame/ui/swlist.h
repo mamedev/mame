@@ -82,6 +82,7 @@ public:
 
 protected:
 	virtual bool custom_ui_back() override { return !m_search.empty(); }
+	virtual void custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2) override;
 
 private:
 	struct entry_info

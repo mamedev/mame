@@ -363,7 +363,6 @@ private:
 	// scaling state (ARGB32 only)
 	texture_scaler_func m_scaler;                   // scaling callback
 	void *              m_param;                    // scaling callback parameter
-	u32                 m_curseq;                   // current sequence number
 	scaled_texture      m_scaled[MAX_TEXTURE_SCALES];// array of scaled variants of this texture
 };
 
@@ -698,6 +697,9 @@ public:
 	// textures
 	render_texture *texture_alloc(texture_scaler_func scaler = nullptr, void *param = nullptr);
 	void texture_free(render_texture *texture);
+	// sequence numbers are unique across textures: renderers cache what they made of a texture by the
+	// address of its pixels, which a freed texture's may be reused by a new one
+	u32 next_texture_seqid() { return ++m_texture_seqid; }
 
 	// fonts
 	std::unique_ptr<render_font> font_alloc(const char *filename = nullptr);
@@ -724,6 +726,7 @@ private:
 	// texture lists
 	u32                             m_live_textures;            // number of live textures
 	u64                             m_texture_id;               // rolling texture ID counter
+	u32                             m_texture_seqid;            // rolling sequence counter for the pixels of textures
 	fixed_allocator<render_texture> m_texture_allocator;        // texture allocator
 
 	// containers for UI elements and for screens

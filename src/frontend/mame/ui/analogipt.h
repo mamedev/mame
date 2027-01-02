@@ -14,7 +14,6 @@
 
 #include "ui/menu.h"
 
-#include <chrono>
 #include <functional>
 #include <tuple>
 #include <utility>
@@ -32,15 +31,13 @@ public:
 protected:
 	virtual void recompute_metrics(uint32_t width, uint32_t height, float aspect) override;
 	virtual void custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2) override;
-	virtual std::tuple<int, bool, bool> custom_pointer_updated(bool changed, ui_event const &uievt) override;
+	virtual pointer_result custom_pointer_updated(bool changed, ui_event const &uievt) override;
 	virtual void menu_activated() override;
 
 private:
 	enum class pointer_action
 	{
 		NONE,
-		SCROLL_UP,
-		SCROLL_DOWN,
 		SCROLL_DRAG,
 		CHECK_TOGGLE_MENU
 	};
@@ -82,9 +79,9 @@ private:
 
 	virtual void populate() override;
 	virtual bool handle(event const *ev) override;
+	virtual void scroll_list(mame_ui_manager::scrollbar const &bar, int top) override;
 
 	void find_fields();
-	bool scroll_if_expired(std::chrono::steady_clock::time_point now);
 	bool update_scroll_drag(ui_event const &uievt);
 
 	static std::string item_text(int type, int value);
@@ -97,6 +94,8 @@ private:
 	int m_visible_fields;
 	int m_top_field;
 	bool m_hide_menu;
+	// the scrollbar of the lines of the box when the menu is hidden and they do not all fit
+	mame_ui_manager::scrollbar m_scrollbar;
 
 	float m_box_left;
 	float m_box_top;
@@ -104,11 +103,9 @@ private:
 	float m_box_bottom;
 
 	pointer_action m_pointer_action;
-	std::chrono::steady_clock::time_point m_scroll_repeat;
 	std::pair<float, float> m_base_pointer;
 	std::pair<float, float> m_last_pointer;
 	int m_scroll_base;
-	bool m_arrow_clicked_first;
 };
 
 } // namespace ui

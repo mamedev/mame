@@ -42,7 +42,7 @@ protected:
 	{
 		menu::recompute_metrics(width, height, aspect);
 
-		set_custom_space(0.0F, (line_height() * (m_have_analog ? 2.0F : 1.0F)) + (tb_border() * 3.0F));
+		set_custom_space(0.0F, 0.0F, m_have_analog ? 2.0F : 1.0F, 4.0F);
 	}
 
 	virtual void custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2) override
@@ -62,16 +62,18 @@ protected:
 			rgb_t const fgcolor(ui().colors().text_color());
 
 			// draw the outer box
+			draw_shadow((1.0F - boxwidth) * 0.5F, origy2 + tb_border(), (1.0F + boxwidth) * 0.5F, origy2 + bottom);
 			ui().draw_outlined_box(
 					container(),
 					(1.0F - boxwidth) * 0.5F, origy2 + tb_border(),
 					(1.0F + boxwidth) * 0.5F, origy2 + bottom,
-					ui().colors().background_color());
+					ui().colors().background_color(), false);
 
-			// show the token
+			// show the token, and the indicator of an analog input under it: the box keeps the padding
+			// of the panels, two borders, above and below
 			draw_text_normal(
 					token,
-					(1.0F - boxwidth) * 0.5F, origy2 + (tb_border() * 2.0F), boxwidth,
+					(1.0F - boxwidth) * 0.5F, origy2 + (tb_border() * 3.0F), boxwidth,
 					text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
 					fgcolor);
 
@@ -84,8 +86,8 @@ protected:
 					// draw the indicator
 					float const indleft = origx1 + gutter_width();
 					float const indright = origx2 - gutter_width();
-					float const indtop = origy2 + (tb_border() * 2.0F) + (line_height() * 1.2F);
-					float const indbottom = origy2 + (tb_border() * 2.0F) + (line_height() * 1.8F);
+					float const indtop = origy2 + (tb_border() * 3.0F) + (line_height() * 1.2F);
+					float const indbottom = origy2 + (tb_border() * 3.0F) + (line_height() * 1.8F);
 					float const indcentre = (origx1 + origx2) * 0.5F;
 					s32 const value = (input.itemclass() == ITEM_CLASS_ABSOLUTE) ? input.read_as_absolute(ITEM_MODIFIER_NONE) : input.read_as_relative(ITEM_MODIFIER_NONE);
 					if (0 < value)
@@ -98,11 +100,11 @@ protected:
 						float const fillleft = indcentre - (float(value) / float(osd::input_device::ABSOLUTE_MIN) * (indcentre - indleft));
 						container().add_rect((std::max)(fillleft, indleft), indtop, indcentre, indbottom, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 					}
-					container().add_line(indleft, indtop, indright, indtop, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-					container().add_line(indright, indtop, indright, indbottom, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-					container().add_line(indright, indbottom, indleft, indbottom, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-					container().add_line(indleft, indbottom, indleft, indtop, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-					container().add_line(indcentre, indtop, indcentre, indbottom, UI_LINE_WIDTH, fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+					container().add_line(indleft, indtop, indright, indtop, line_width(), fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+					container().add_line(indright, indtop, indright, indbottom, line_width(), fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+					container().add_line(indright, indbottom, indleft, indbottom, line_width(), fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+					container().add_line(indleft, indbottom, indleft, indtop, line_width(), fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+					container().add_line(indcentre, indtop, indcentre, indbottom, line_width(), fgcolor, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 				}
 				break;
 			default:
@@ -137,7 +139,7 @@ private:
 
 		item_append(menu_item_type::SEPARATOR);
 
-		set_custom_space(0.0F, (line_height() * (m_have_analog ? 2.0F : 1.0F)) + (tb_border() * 3.0F));
+		set_custom_space(0.0F, 0.0F, m_have_analog ? 2.0F : 1.0F, 4.0F);
 	}
 
 	virtual bool handle(event const *ev) override

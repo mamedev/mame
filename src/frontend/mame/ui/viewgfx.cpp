@@ -1090,7 +1090,7 @@ uint32_t gfx_viewer::handle_palette(mame_ui_manager &mui, render_target &target)
 
 		// if we're skipping, draw a point between the character and the box to indicate which one it's referring to
 		if (rowskip)
-			target.ui_container()->add_point(x0 + 0.5f * cellwidth, 0.5f * (y0 + chheight + cellboxbounds.y0), UI_LINE_WIDTH, rgb_t::white(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+			target.ui_container()->add_point(x0 + 0.5f * cellwidth, 0.5f * (y0 + chheight + cellboxbounds.y0), mui.line_width(target), rgb_t::white(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 	}
 
 	// draw the side column headers
@@ -1106,7 +1106,7 @@ uint32_t gfx_viewer::handle_palette(mame_ui_manager &mui, render_target &target)
 			x0 = boxbounds.x0 + 5.5f * chwidth;
 			y0 = boxbounds.y0 + 3.5f * chheight + float(y) * cellheight;
 			if (colskip != 0)
-				target.ui_container()->add_point(0.5f * (x0 + cellboxbounds.x0), y0 + 0.5f * cellheight, UI_LINE_WIDTH, rgb_t::white(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+				target.ui_container()->add_point(0.5f * (x0 + cellboxbounds.x0), y0 + 0.5f * cellheight, mui.line_width(target), rgb_t::white(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 
 			// draw the row header
 			auto buffer = util::string_format("%5X", index);
@@ -1305,7 +1305,7 @@ uint32_t gfx_viewer::handle_gfxset(mame_ui_manager &mui, render_target &target)
 
 		// if we're skipping, draw a point between the character and the box to indicate which one it's referring to
 		if (colskip)
-			target.ui_container()->add_point(x0 + 0.5f * cellwidth, 0.5f * (y0 + chheight + boxbounds.y0 + 3.5f * chheight), UI_LINE_WIDTH, rgb_t::white(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+			target.ui_container()->add_point(x0 + 0.5f * cellwidth, 0.5f * (y0 + chheight + boxbounds.y0 + 3.5f * chheight), mui.line_width(target), rgb_t::white(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 	}
 
 	// draw the side column headers
@@ -1319,7 +1319,7 @@ uint32_t gfx_viewer::handle_gfxset(mame_ui_manager &mui, render_target &target)
 			x0 = boxbounds.x0 + 5.5f * chwidth;
 			y0 = boxbounds.y0 + 3.5f * chheight + float(y) * cellheight;
 			if (rowskip)
-				target.ui_container()->add_point(0.5f * (x0 + boxbounds.x0 + 6.0f * chwidth), y0 + 0.5f * cellheight, UI_LINE_WIDTH, rgb_t::white(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+				target.ui_container()->add_point(0.5f * (x0 + boxbounds.x0 + 6.0f * chwidth), y0 + 0.5f * cellheight, mui.line_width(target), rgb_t::white(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 
 			// draw the row header
 			auto buffer = util::string_format("%5X", set.m_offset + (y * xcells));

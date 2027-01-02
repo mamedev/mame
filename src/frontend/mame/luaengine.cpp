@@ -1904,12 +1904,16 @@ void lua_engine::initialize()
 				y1 = std::clamp(y1, 0.0F, sc_height) / sc_height;
 				x2 = std::clamp(x2, 0.0F, sc_width) / sc_width;
 				y2 = std::clamp(y2, 0.0F, sc_height) / sc_height;
+				// a box of the interface where the plugin gives no colours, and in the colours it gives otherwise,
+				// with those of the interface where it gives but one of them
 				mame_ui_manager &ui(mame_machine_manager::instance()->ui());
-				if (!fgcolor)
-					fgcolor = ui.colors().text_color();
-				if (!bgcolor)
-					bgcolor = ui.colors().background_color();
-				ui.draw_outlined_box(sdev.container(), x1, y1, x2, y2, *fgcolor, *bgcolor);
+				if (fgcolor || bgcolor)
+					ui.draw_box(
+							sdev.container(), x1, y1, x2, y2,
+							bgcolor ? rgb_t(*bgcolor) : ui.colors().background_color(),
+							fgcolor ? rgb_t(*fgcolor) : ui.colors().text_color());
+				else
+					ui.draw_outlined_box(sdev.container(), x1, y1, x2, y2, ui.colors().background_color());
 			});
 	screen_dev_type.set_function(
 			"draw_line",
@@ -1921,9 +1925,10 @@ void lua_engine::initialize()
 				y1 = std::clamp(y1, 0.0F, sc_height) / sc_height;
 				x2 = std::clamp(x2, 0.0F, sc_width) / sc_width;
 				y2 = std::clamp(y2, 0.0F, sc_height) / sc_height;
+				mame_ui_manager &ui(mame_machine_manager::instance()->ui());
 				if (!color)
-					color = mame_machine_manager::instance()->ui().colors().text_color();
-				sdev.container().add_line(x1, y1, x2, y2, UI_LINE_WIDTH, rgb_t(*color), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+					color = ui.colors().text_color();
+				sdev.container().add_line(x1, y1, x2, y2, ui.line_width(sdev.machine().render().ui_target()), rgb_t(*color), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 			});
 	screen_dev_type.set_function(
 			"draw_text",

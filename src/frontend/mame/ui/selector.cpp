@@ -136,7 +136,7 @@ void menu_selector::recompute_metrics(uint32_t width, uint32_t height, float asp
 {
 	menu::recompute_metrics(width, height, aspect);
 
-	set_custom_space(0.0F, line_height() + 3.0F * tb_border());
+	set_hint_space(1);
 }
 
 //-------------------------------------------------
@@ -147,11 +147,7 @@ void menu_selector::custom_render(uint32_t flags, void *selectedref, float top, 
 {
 	// get the text for 'UI Select'
 	std::string const tempbuf[] = { util::string_format(_("menu-selector", "Double-click or press %1$s to select"), ui().get_general_input_setting(IPT_UI_SELECT)) };
-	draw_text_box(
-			std::begin(tempbuf), std::end(tempbuf),
-			origx1, origx2, origy2 + tb_border(), origy2 + bottom,
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER, false,
-			ui().colors().text_color(), ui().colors().background_color());
+	draw_hint_box(std::begin(tempbuf), std::end(tempbuf), origx1, origx2, origy2, bottom, text_layout::word_wrapping::NEVER);
 }
 
 //-------------------------------------------------

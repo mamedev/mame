@@ -97,7 +97,7 @@ void menu_file_selector::recompute_metrics(uint32_t width, uint32_t height, floa
 	m_path_layout.reset();
 	m_clicked_directory = std::make_pair(std::string::npos, std::string::npos);
 
-	set_custom_space(line_height() + 3.0F * tb_border(), 0.0F);
+	set_custom_space(1.0F, 2.0F, 0.0F, 0.0F, true);
 }
 
 
@@ -111,7 +111,7 @@ void menu_file_selector::custom_render(uint32_t flags, void *selectedref, float 
 	if (!m_path_layout)
 	{
 		m_path_layout.emplace(create_layout());
-		m_path_layout->add_text(m_current_directory);
+		m_path_layout->add_text(m_current_directory, ui().colors().text_color());
 	}
 	else
 	{
@@ -124,8 +124,8 @@ void menu_file_selector::custom_render(uint32_t flags, void *selectedref, float 
 	float x2, y2;
 	extra_text_position(origx1, origx2, origy1, top, *m_path_layout, -1, m_path_position.first, m_path_position.second, x2, y2);
 
-	// draw a box
-	ui().draw_outlined_box(container(), m_path_position.first, m_path_position.second, x2, y2, ui().colors().background_color());
+	// draw a box lying on the box of the menu, without a shadow of its own: that of the pile covers it
+	ui().draw_outlined_box(container(), m_path_position.first, m_path_position.second, x2, y2, ui().colors().background_color(), false, box_corners::TOP);
 
 	// take off the borders
 	m_path_position.first += lr_border();
@@ -161,6 +161,10 @@ void menu_file_selector::custom_render(uint32_t flags, void *selectedref, float 
 
 	// draw the text within it
 	m_path_layout->emit(container(), m_path_position.first, m_path_position.second);
+
+	// the search typed in the list lies over its bottom corner at the right
+	if (!m_filename.empty())
+		draw_search_box(m_filename);
 }
 
 
@@ -169,7 +173,7 @@ void menu_file_selector::custom_render(uint32_t flags, void *selectedref, float 
 //  pointer handling
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_file_selector::custom_pointer_updated(bool changed, ui_event const &uievt)
+pointer_result menu_file_selector::custom_pointer_updated(bool changed, ui_event const &uievt)
 {
 	// track pointer after clicking a path component
 	if (m_clicked_directory.second > m_clicked_directory.first)
@@ -407,8 +411,6 @@ void menu_file_selector::select_item(const file_selector_entry &entry)
 
 void menu_file_selector::update_search()
 {
-	ui().popup_time(ERROR_MESSAGE_TIME, "%s", m_filename);
-
 	file_selector_entry const *const cur_selected(reinterpret_cast<file_selector_entry const *>(get_selection_ref()));
 
 	// if it's a perfect match for the current selection, don't move it
@@ -597,7 +599,6 @@ bool menu_file_selector::handle(event const *ev)
 		if (!m_filename.empty())
 		{
 			m_filename.clear();
-			ui().popup_time(ERROR_MESSAGE_TIME, "%s", m_filename);
 			return true;
 		}
 	}

@@ -63,6 +63,7 @@ menu_select_game::menu_select_game(mame_ui_manager &mui, render_target &target, 
 	, m_searchlist()
 	, m_searched_fields(system_list::AVAIL_NONE)
 	, m_populated_favorites(false)
+	, m_has_info(MAX_VISIBLE_SEARCH)
 {
 	std::string error_string, last_filter, sub_filter;
 	ui_options &moptions = mui.options();
@@ -139,8 +140,8 @@ void menu_select_game::recompute_metrics(uint32_t width, uint32_t height, float 
 
 	m_icons.clear();
 
-	// configure the custom rendering
-	set_custom_space(3.0F * line_height() + 5.0F * tb_border(), 4.0F * line_height() + 3.0F * tb_border());
+	// the custom rendering is a line of the header and four of the info, each a row
+	set_list_custom_rows();
 }
 
 
@@ -1016,30 +1017,63 @@ void menu_select_game::show_config_menu(int index)
 	}
 }
 
-void menu_select_game::make_topbox_text(std::string &line0, std::string &line1, std::string &line2) const
+void menu_select_game::make_topbox_text(std::string &title, std::string &filter) const
 {
-	line0 = string_format(_("%1$s %2$s ( %3$d / %4$d systems (%5$d BIOS) )"),
+	title = string_format(_("%1$s %2$s ( %3$d / %4$d systems (%5$d BIOS) )"),
 			emulator_info::get_appname(),
 			bare_build_version,
 			m_available_items,
 			(driver_list::total() - 1),
 			m_persistent_data.bios_count());
 
-	if (m_populated_favorites)
-	{
-		line1.clear();
-	}
-	else
+	// the list of the favourites is not filtered
+	filter.clear();
+	if (!m_populated_favorites)
 	{
 		machine_filter const *const it(m_persistent_data.filter_data().get_current_filter());
-		char const *const filter(it ? it->filter_text() : nullptr);
-		if (filter)
-			line1 = string_format(_("%1$s: %2$s - Search: %3$s_"), it->display_name(), filter, m_search);
-		else
-			line1 = string_format(_("Search: %1$s_"), m_search);
+		char const *const text(it ? it->filter_text() : nullptr);
+		if (text)
+			filter = string_format(_("%1$s: %2$s"), it->display_name(), text);
+	}
+}
+
+
+//-------------------------------------------------
+//  the signs at the right of a row of the list
+//-------------------------------------------------
+
+bool menu_select_game::item_is_favorite(void *itemref) const
+{
+	// every item of the list of the favourites is one of them
+	if (m_populated_favorites)
+		return true;
+
+	ui_system_info const *const info(reinterpret_cast<ui_system_info const *>(itemref));
+	return info && mame_machine_manager::instance()->favorite().is_favorite_system(*info->driver);
+}
+
+
+bool menu_select_game::item_has_info(void *itemref)
+{
+	// the rows of the favourites are software items, a system among them marked as one that starts empty
+	if (m_populated_favorites)
+	{
+		auto const found(m_has_info.find(itemref));
+		if (m_has_info.end() != found)
+			return found->second;
+		ui_software_info const *const swinfo(reinterpret_cast<ui_software_info const *>(itemref));
+		bool const has((2U < uintptr_t(swinfo)) && (software_has_info(*swinfo) || has_info(info_set_name(*swinfo))));
+		m_has_info.emplace(itemref, has);
+		return has;
 	}
 
-	line2.clear();
+	game_driver const *const driver(reinterpret_cast<ui_system_info const *>(itemref)->driver);
+	auto const found(m_has_info.find(driver));
+	if (m_has_info.end() != found)
+		return found->second;
+	bool const has(driver && has_info(driver->name));
+	m_has_info.emplace(driver, has);
+	return has;
 }
 
 

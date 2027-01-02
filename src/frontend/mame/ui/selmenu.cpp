@@ -33,17 +33,23 @@
 #include "uiinput.h"
 #include "luaengine.h"
 
-#include "util/nanosvg.h"
 #include "util/path.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
 
-// these hold static bitmap images
-#include "ui/defimg.ipp"
-#include "ui/toolbar.ipp"
+namespace {
+
+void set_side_row(float &row_height, float &text_offset, float height, float text_height, float pixelheight)
+{
+	row_height = std::floor(height * pixelheight) / pixelheight;
+	text_offset = std::floor((row_height - text_height) * 0.5F * pixelheight) / pixelheight;
+}
+
+} // namespace
 
 
 namespace ui {
@@ -105,17 +111,14 @@ char const *const hover_msg[] = {
 	N_("Show DATs view"),
 };
 
-std::tuple<unsigned, int, bool> SYS_TOOLBAR_BITMAPS[] = {
-	{ TOOLBAR_BITMAP_FAVORITE, IPT_UI_FAVORITES, true  },
-	{ TOOLBAR_BITMAP_SAVE,     IPT_UI_EXPORT,    false },
-	{ TOOLBAR_BITMAP_AUDIT,    IPT_UI_AUDIT,     false },
-	{ TOOLBAR_BITMAP_INFO,     IPT_UI_DATS,      true  }
-};
+// the buttons of the main group of the header are those that act on the list as a whole; what acts on an item is at its
+// row
+constexpr std::array<std::tuple<ui::icon, int, bool>, 2> SYS_TOOLBAR_BITMAPS = { {
+		{ ui::icon::SAVE,  IPT_UI_EXPORT, false },
+		{ ui::icon::AUDIT, IPT_UI_AUDIT,  false }
+} };
 
-std::tuple<unsigned, int, bool> SW_TOOLBAR_BITMAPS[] = {
-	{ TOOLBAR_BITMAP_FAVORITE, IPT_UI_FAVORITES, true  },
-	{ TOOLBAR_BITMAP_INFO,     IPT_UI_DATS,      true  }
-};
+constexpr std::array<std::tuple<ui::icon, int, bool>, 0> SW_TOOLBAR_BITMAPS = { { } };
 
 
 void load_image(bitmap_argb32 &bitmap, emu_file &file, std::string const &base)
@@ -420,83 +423,17 @@ menu_select_launch::cache::cache(running_machine &machine)
 	, m_snapx_texture(nullptr, machine.render())
 	, m_snapx_driver(nullptr)
 	, m_snapx_software(nullptr)
-	, m_no_avail_bitmap(256, 256)
-	, m_toolbar_bitmaps()
-	, m_toolbar_textures()
+	, m_no_image(false)
 {
 	render_manager &render(machine.render());
 
 	// create a texture for snapshot
 	m_snapx_texture.reset(render.texture_alloc(render_texture::hq_scale));
-
-	std::memcpy(&m_no_avail_bitmap.pix(0), no_avail_bmp, 256 * 256 * sizeof(u32));
-
-	m_toolbar_bitmaps.resize(UI_TOOLBAR_BUTTONS * 2);
-	m_toolbar_textures.reserve(UI_TOOLBAR_BUTTONS * 2);
 }
 
 
 menu_select_launch::cache::~cache()
 {
-}
-
-
-void menu_select_launch::cache::cache_toolbar(running_machine &machine, render_target &target, float width, float height)
-{
-	// not bothering to transform for non-square pixels greatly simplifies this
-	render_manager &render(machine.render());
-	s32 const pix_size(std::ceil(std::max(width * target.width(), height * target.height())));
-	if (m_toolbar_textures.empty() || (m_toolbar_bitmaps[0].width() != pix_size) || (m_toolbar_bitmaps[0].height() != pix_size))
-	{
-		m_toolbar_textures.clear();
-		util::nsvg_rasterizer_ptr rasterizer(nsvgCreateRasterizer());
-		std::string xml;
-		for (unsigned i = 0; UI_TOOLBAR_BUTTONS > i; ++i)
-		{
-			// parse SVG and calculate scale
-			xml = toolbar_icons_svg[i];
-			util::nsvg_image_ptr svg(nsvgParse(xml.data(), "px", 72));
-			float const xscale(float(pix_size) / svg->width);
-			float const yscale(float(pix_size) / svg->height);
-			float const drawscale((std::max)(xscale, yscale));
-
-			// rasterise the SVG and clear it out of memory
-			bitmap_argb32 &bitmap(m_toolbar_bitmaps[2 * i]);
-			bitmap.resize(pix_size, pix_size);
-			nsvgRasterize(
-					rasterizer.get(),
-					svg.get(),
-					0, 0, drawscale,
-					reinterpret_cast<unsigned char *>(&bitmap.pix(0)),
-					pix_size, pix_size,
-					bitmap.rowbytes());
-			svg.reset();
-
-			// correct colour format
-			bitmap_argb32 &disabled_bitmap(m_toolbar_bitmaps[(2 * i) + 1]);
-			disabled_bitmap.resize(pix_size, pix_size);
-			for (s32 y = 0; bitmap.height() > y; ++y)
-			{
-				u32 *cdst(&bitmap.pix(y));
-				u32 *mdst(&disabled_bitmap.pix(y));
-				for (s32 x = 0; bitmap.width() > x; ++x, ++cdst, ++mdst)
-				{
-					u8 const *const src(reinterpret_cast<u8 const *>(cdst));
-					rgb_t const c(src[3], src[0], src[1], src[2]);
-					u8 const l(std::clamp(std::lround((0.2126 * src[0]) + (0.7152 * src[1]) + (0.0722 * src[2])), 0L, 255L));
-					rgb_t const m(src[3], l, l, l);
-					*cdst = c;
-					*mdst = m;
-				}
-			}
-
-			// make textures
-			render_texture &texture(*m_toolbar_textures.emplace_back(render.texture_alloc(), render));
-			render_texture &disabled_texture(*m_toolbar_textures.emplace_back(render.texture_alloc(), render));
-			texture.set_bitmap(bitmap, bitmap.cliprect(), TEXFORMAT_ARGB32);
-			disabled_texture.set_bitmap(disabled_bitmap, disabled_bitmap.cliprect(), TEXFORMAT_ARGB32);
-		}
-	}
 }
 
 
@@ -519,12 +456,18 @@ menu_select_launch::menu_select_launch(mame_ui_manager &mui, render_target &targ
 	, m_items_list()
 	, m_info_buffer()
 	, m_info_layout()
+	, m_main_scrollbar(mui)
+	, m_left_scrollbar(mui)
+	, m_info_scrollbar(mui)
 	, m_icon_width(0)
 	, m_icon_height(0)
-	, m_divider_width(0.0F)
-	, m_divider_arrow_width(0.0F)
-	, m_divider_arrow_height(0.0F)
 	, m_info_line_height(0.0F)
+	, m_info_row_height(0.0F)
+	, m_info_text_offset(0.0F)
+	, m_left_row_height(0.0F)
+	, m_left_text_offset(0.0F)
+	, m_right_row_height(0.0F)
+	, m_right_text_offset(0.0F)
 	, m_cache(mui.get_session_data<menu_select_launch, cache_wrapper>(machine()))
 	, m_is_swlist(is_swlist)
 	, m_focus(focused_menu::MAIN)
@@ -533,12 +476,17 @@ menu_select_launch::menu_select_launch(mame_ui_manager &mui, render_target &targ
 	, m_base_pointer(0.0F, 0.0F)
 	, m_last_pointer(0.0F, 0.0F)
 	, m_clicked_line(0)
+	, m_clicked_glyph(0)
 	, m_wheel_target(focused_menu::MAIN)
 	, m_wheel_movement(0)
 	, m_primary_vbounds(0.0F, -1.0F)
 	, m_primary_items_top(-1.0F)
 	, m_primary_items_hbounds(0.0F, -1.0F)
+	, m_primary_items_right(-1.0F)
 	, m_primary_lines(0)
+	, m_header_vbounds(0.0F, -1.0F)
+	, m_footer_vbounds(0.0F, -1.0F)
+	, m_rows_leftover_quarter(0.0F)
 	, m_left_panel_width(-1.0F)
 	, m_left_items_hbounds(0.0F, -1.0F)
 	, m_left_items_top(1.0F)
@@ -552,10 +500,13 @@ menu_select_launch::menu_select_launch(mame_ui_manager &mui, render_target &targ
 	, m_right_content_hbounds(0.0F, -1.0F)
 	, m_right_visible_lines(0)
 	, m_toolbar_button_vbounds(0.0F, -1.0F)
-	, m_toolbar_button_width(-1.0)
+	, m_toolbar_icon_top(-1.0F)
+	, m_toolbar_button_width(-1.0F)
 	, m_toolbar_button_spacing(-1.0)
 	, m_toolbar_backtrack_left(-1.0)
 	, m_toolbar_main_left(-1.0)
+	, m_toolbar_main_right(-1.0)
+	, m_toolbar_panels_left(-1.0)
 	, m_panels_status(SHOW_PANELS)
 	, m_right_panel(RP_FIRST)
 	, m_has_icons(false)
@@ -565,6 +516,11 @@ menu_select_launch::menu_select_launch(mame_ui_manager &mui, render_target &targ
 {
 	set_needs_prev_menu_item(false);
 	set_process_flags(PROCESS_LR_REPEAT);
+
+	// the list, the filters and the info each scroll by their own scrollbar
+	add_scrollbar(m_main_scrollbar);
+	add_scrollbar(m_left_scrollbar);
+	add_scrollbar(m_info_scrollbar);
 }
 
 
@@ -764,14 +720,23 @@ void menu_select_launch::recompute_metrics(uint32_t width, uint32_t height, floa
 	// force info text to be laid out again
 	m_info_layout = std::nullopt;
 
-	// calculate size of dividers between panes
-	m_divider_width = 0.8F * line_height() * x_aspect();
-	m_divider_arrow_width = 0.32F * line_height() * x_aspect();
-	m_divider_arrow_height = 0.64F * line_height();
-
-	// calculate info text size
+	// calculate info text size; the text of the side panels takes as large a share of its row as of the main text,
+	// until the panels stretch their rows
 	m_info_line_height = ui().get_line_height(target(), ui().options().infos_size());
+	set_side_row(m_info_row_height, m_info_text_offset, ui().target_row_height() * ui().options().infos_size(), m_info_line_height, float(height));
+	m_left_row_height = m_right_row_height = m_info_row_height;
+	m_left_text_offset = m_right_text_offset = m_info_text_offset;
 
+	invalidate_layout();
+}
+
+
+//-------------------------------------------------
+//  invalidate_layout - compute the metrics of the panels again as they are next drawn
+//-------------------------------------------------
+
+void menu_select_launch::invalidate_layout()
+{
 	// invalidate panel metrics
 	m_primary_vbounds = std::make_pair(0.0F, -1.0F);
 	m_primary_items_hbounds = std::make_pair(0.0F, -1.0F);
@@ -782,6 +747,8 @@ void menu_select_launch::recompute_metrics(uint32_t width, uint32_t height, floa
 	m_right_content_vbounds = std::make_pair(0.0F, -1.0F);
 	m_right_content_hbounds = std::make_pair(0.0F, -1.0F);
 	m_toolbar_button_vbounds = std::make_pair(0.0F, -1.0F);
+	m_primary_items_right = -1.0F;
+	m_header_vbounds = m_footer_vbounds = std::make_pair(0.0F, -1.0F);
 
 	// abandon pointer input
 	m_pointer_action = pointer_action::NONE;
@@ -800,30 +767,56 @@ void menu_select_launch::custom_render(uint32_t flags, void *selectedref, float 
 {
 	std::string tempbuf[4];
 
-	// determine the text for the header
-	make_topbox_text(tempbuf[0], tempbuf[1], tempbuf[2]);
-	float const y1 = origy1 - 3.0f * tb_border() - line_height();
-	draw_text_box(
-			tempbuf, tempbuf + 3,
-			origx1, origx2, origy1 - top, y1,
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER, true,
-			ui().colors().text_color(), ui().colors().background_color());
+	// the header is a line of text in a box in the colour of the toolbar, with the buttons of the toolbar at its sides;
+	// the title in the middle, and the filter at the left from where one is set, made smaller together where they do
+	// not fit
+	std::string title, filter;
+	make_topbox_text(title, filter);
+	// the icons of the toolbar are masks, and take the colour of the palette that stands out most on the header
+	rgb_t const ink(ui().colors().colored_text_color());
+	ui().draw_outlined_box(
+			container(),
+			origx1, m_header_vbounds.first, origx2, m_header_vbounds.second,
+			ui().colors().selection_toolbar_color(), false);
+	layout_toolbar(origx1, m_header_vbounds.first, origx2, m_header_vbounds.second);
+	draw_toolbar(flags);
 
-	// draw toolbar
-	draw_toolbar(flags, origx1, y1, origx2, origy1 - tb_border());
+	float const room_left(m_toolbar_main_right + lr_border());
+	float const room_right(m_toolbar_panels_left - lr_border());
+	float const room(room_right - room_left);
+	float const title_width(get_string_width(title));
+	float const filter_width(filter.empty() ? 0.0F : get_string_width(filter));
+	float const text_size((std::min)((std::min)(1.0F, (room - (2.0F * (filter_width + lr_border()))) / title_width), room / (title_width + filter_width + (2.0F * lr_border()))));
+	float const text_top(m_toolbar_icon_top + (0.5F * (line_height() - (line_height() * text_size))));
+	auto const draw_text = [&ink, &text_top, &text_size, this] (std::string const &text, float x, float width, text_layout::text_justify justify)
+	{
+		ui().draw_text_full(
+				target(), text,
+				x, text_top, width,
+				justify, text_layout::word_wrapping::NEVER,
+				mame_ui_manager::NORMAL, ink, rgb_t::transparent(),
+				nullptr, nullptr, line_height() * text_size);
+	};
+	if (!filter.empty())
+		draw_text(filter, room_left, filter_width * text_size, text_layout::text_justify::LEFT);
+	draw_text(title, room_left + ((room - (title_width * text_size)) * 0.5F), title_width * text_size, text_layout::text_justify::CENTER);
+
+	// while there is a search, it lies in a box of its own over the list it narrows, in the bottom left corner of the
+	// list, and takes no room from the list
+	if (!m_search.empty())
+		draw_search_box(m_search, main_panel_left(), m_primary_items_right - ((m_available_items > m_visible_lines) ? lr_border() : 0.0F), m_primary_vbounds.second);
 
 	// determine the text to render below
 	ui_software_info const *swinfo;
 	ui_system_info const *system;
 	get_selection(swinfo, system);
 
-	bool isstar = false;
+	// the info is a box in the colour the palette gives the status of what it tells of, in the colour of the panel
+	// where it tells of nothing in particular
 	rgb_t color = ui().colors().background_color();
 	rgb_t text_color = ui().colors().text_color();
 	if (swinfo && !swinfo->startempty)
 	{
-		isstar = mame_machine_manager::instance()->favorite().is_favorite_system_software(*swinfo);
-
 		// first line is long name or system
 		tempbuf[0] = make_software_description(*swinfo, system);
 
@@ -836,27 +829,26 @@ void menu_select_launch::custom_render(uint32_t flags, void *selectedref, float 
 		else
 			tempbuf[2] = _("Software is parent");
 
-		// next line is supported status
 		if (swinfo->supported == software_support::UNSUPPORTED)
 		{
 			tempbuf[3] = _("Supported: No");
-			text_color = ui().colors().colored_text_color();
+			color = ui().colors().status_error_color();
 		}
 		else if (swinfo->supported == software_support::PARTIALLY_SUPPORTED)
 		{
 			tempbuf[3] = _("Supported: Partial");
-			text_color = ui().colors().colored_text_color();
+			color = ui().colors().status_warning_color();
 		}
 		else
 		{
 			tempbuf[3] = _("Supported: Yes");
-			text_color = ui().colors().colored_text_color();
+			color = ui().colors().status_good_color();
 		}
+		text_color = ui().colors().colored_text_color();
 	}
 	else if (system || (swinfo && swinfo->driver))
 	{
 		game_driver const &driver(system ? *system->driver : *swinfo->driver);
-		isstar = mame_machine_manager::instance()->favorite().is_favorite_system(driver);
 
 		// first line is year, manufacturer
 		tempbuf[0] = string_format(_("%1$s, %2$s"), driver.year, driver.manufacturer);
@@ -898,7 +890,6 @@ void menu_select_launch::custom_render(uint32_t flags, void *selectedref, float 
 			tempbuf[3].append(_("Sound: OK"));
 		color = flags.status_color();
 		text_color = ui().colors().colored_text_color();
-
 	}
 	else
 	{
@@ -925,16 +916,14 @@ void menu_select_launch::custom_render(uint32_t flags, void *selectedref, float 
 		}
 	}
 
-	// draw the footer
-	draw_text_box(
-			std::begin(tempbuf), std::end(tempbuf),
-			origx1, origx2, origy2 + tb_border(), origy2 + bottom,
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER, true,
-			text_color, color);
-
-	// is favorite? draw the star
-	if (isstar)
-		draw_star(origx1 + lr_border(), origy2 + (2.0f * tb_border()));
+	if (show_bottom_panel())
+	{
+		draw_text_box(
+				std::begin(tempbuf), std::end(tempbuf),
+				origx1, origx2, m_footer_vbounds.first, m_footer_vbounds.second,
+				text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER, true,
+				text_color, color, line_height(), false, row_height(), origx1, origx2, false);
+	}
 }
 
 
@@ -959,30 +948,28 @@ void menu_select_launch::rotate_focus(int dir)
 	case focused_menu::MAIN:
 		if (selected_index() >= m_available_items)
 		{
-			if ((m_panels_status == HIDE_BOTH) || ((0 > dir) && m_available_items))
+			if (!show_left_panel() && !show_right_panel())
 				select_prev();
 			else if (0 > dir)
-				set_focus((m_panels_status == HIDE_RIGHT_PANEL) ? focused_menu::LEFT : focused_menu::RIGHTBOTTOM);
+				set_focus(show_right_panel() ? focused_menu::RIGHTBOTTOM : focused_menu::LEFT);
 			else
-				set_focus((m_panels_status == HIDE_LEFT_PANEL) ? focused_menu::RIGHTTOP : focused_menu::LEFT);
+				set_focus(show_left_panel() ? focused_menu::LEFT : focused_menu::RIGHTTOP);
 		}
-		else if (m_skip_main_items || (m_panels_status != HIDE_BOTH))
+		else if (m_skip_main_items || show_left_panel() || show_right_panel())
 		{
 			m_prev_selected = get_selection_ref();
 			if (0 < dir)
 			{
 				if (m_skip_main_items)
 					set_selected_index(m_available_items + 1);
-				else if (m_panels_status == HIDE_LEFT_PANEL)
-					set_focus(focused_menu::RIGHTTOP);
 				else
-					set_focus(focused_menu::LEFT);
+					set_focus(show_left_panel() ? focused_menu::LEFT : focused_menu::RIGHTTOP);
 			}
-			else if (m_panels_status == HIDE_RIGHT_PANEL)
+			else if (show_left_panel())
 			{
 				set_focus(focused_menu::LEFT);
 			}
-			else if (m_panels_status != HIDE_BOTH)
+			else if (show_right_panel())
 			{
 				set_focus(focused_menu::RIGHTBOTTOM);
 			}
@@ -1002,7 +989,7 @@ void menu_select_launch::rotate_focus(int dir)
 			else
 				select_prev();
 		}
-		else if (m_panels_status != HIDE_RIGHT_PANEL)
+		else if (show_right_panel())
 		{
 			set_focus(focused_menu::RIGHTTOP);
 		}
@@ -1018,7 +1005,7 @@ void menu_select_launch::rotate_focus(int dir)
 		{
 			set_focus(focused_menu::RIGHTBOTTOM);
 		}
-		else if (m_panels_status != HIDE_LEFT_PANEL)
+		else if (show_left_panel())
 		{
 			set_focus(focused_menu::LEFT);
 		}
@@ -1059,77 +1046,35 @@ void menu_select_launch::inkey_dats()
 }
 
 
-//-------------------------------------------------
-//  draw info arrow
-//-------------------------------------------------
 
-void menu_select_launch::draw_info_arrow(u32 flags, int line)
+void menu_select_launch::toggle_left_panel()
 {
-	float const linetop(m_right_content_vbounds.first + (float(line) * m_info_line_height));
-	float const linebottom(m_right_content_vbounds.first + (float(line + 1) * m_info_line_height));
-	bool const hovered(pointer_in_rect(m_right_content_hbounds.first, linetop, m_right_content_hbounds.second, linebottom));
-	bool const clicked((pointer_action::RIGHT_TRACK_LINE == m_pointer_action) && (line == m_clicked_line));
-
-	rgb_t bgcolor = ui().colors().text_bg_color();
-	rgb_t fgcolor = ui().colors().text_color();
-	if (clicked && hovered)
+	if (focused_menu::LEFT == get_focus())
 	{
-		// draw selected highlight for tracked item
-		bgcolor = ui().colors().selected_bg_color();
-		fgcolor = ui().colors().selected_color();
-		highlight(m_right_content_hbounds.first, linetop, m_right_content_hbounds.second, linebottom, bgcolor);
+		set_focus(focused_menu::MAIN);
+		select_prev();
 	}
-	else if (clicked || (!m_ui_error && !(flags & PROCESS_NOINPUT) && hovered && pointer_idle()))
-	{
-		// draw hover highlight when hovered over or dragged off
-		bgcolor = ui().colors().mouseover_bg_color();
-		fgcolor = ui().colors().mouseover_color();
-		highlight(m_right_content_hbounds.first, linetop, m_right_content_hbounds.second, linebottom, bgcolor);
-	}
-
-	draw_arrow(
-			0.5F * (m_right_content_hbounds.first + m_right_content_hbounds.second - (x_aspect() * m_info_line_height)),
-			linetop + (0.25F * m_info_line_height),
-			0.5F * (m_right_content_hbounds.first + m_right_content_hbounds.second + (x_aspect() * m_info_line_height)),
-			linetop + (0.75F * m_info_line_height),
-			fgcolor,
-			line ? (ROT0 ^ ORIENTATION_FLIP_Y) : ROT0);
+	m_panels_status ^= HIDE_LEFT_PANEL;
 }
 
 
-//-------------------------------------------------
-//  draw vertical divider
-//-------------------------------------------------
-
-void menu_select_launch::draw_divider(u32 flags, float x1, bool right)
+void menu_select_launch::toggle_right_panel()
 {
-	// work out colours
-	rgb_t fgcolor = ui().colors().text_color();
-	rgb_t bgcolor(0xef, 0x12, 0x47, 0x7b); // FIXME: magic numbers in colour?
-	bool const hovered(pointer_in_rect(x1, m_primary_vbounds.first, x1 + m_divider_width, m_primary_vbounds.second));
-	bool const clicked((pointer_action::DIVIDER_TRACK == m_pointer_action) && ((right ? 1 : 0) == m_clicked_line));
-	if (hovered && clicked)
+	if ((focused_menu::RIGHTTOP == get_focus()) || (focused_menu::RIGHTBOTTOM == get_focus()))
 	{
-		fgcolor = ui().colors().selected_color();
-		bgcolor = ui().colors().selected_bg_color();
+		set_focus(focused_menu::MAIN);
+		select_prev();
 	}
-	else if (clicked || (!m_ui_error && !(flags & PROCESS_NOINPUT) && hovered))
-	{
-		fgcolor = ui().colors().mouseover_color();
-	}
-
-	// draw the divider pane
-	ui().draw_outlined_box(container(), x1, m_primary_vbounds.first, x1 + m_divider_width, m_primary_vbounds.second, bgcolor);
-
-	// draw the arrow
-	uint32_t orientation(ROT90);
-	if (right ? !show_right_panel() : show_left_panel())
-		orientation ^= ORIENTATION_FLIP_X;
-	float const ar_x0 = x1 + (0.5F * (m_divider_width - m_divider_arrow_width));
-	float const ar_y0 = 0.5F * (m_primary_vbounds.first + m_primary_vbounds.second - m_divider_arrow_height);
-	draw_arrow(ar_x0, ar_y0, ar_x0 + m_divider_arrow_width, ar_y0 + m_divider_arrow_height, fgcolor, orientation);
+	m_panels_status ^= HIDE_RIGHT_PANEL;
 }
 
+
+void menu_select_launch::toggle_bottom_panel()
+{
+	m_panels_status ^= HIDE_BOTTOM_PANEL;
+
+	recompute_metrics(target().width(), target().height(), machine().render().ui_aspect(target()));
+}
 
 
 //-------------------------------------------------
@@ -1143,8 +1088,6 @@ void menu_select_launch::draw_left_panel(u32 flags, typename Filter::type curren
 	{
 		// left panel hidden, but no need to recompute metrics if target isn't resized
 		m_left_panel_width = 0.0F;
-
-		draw_divider(flags, lr_border(), false);
 		return;
 	}
 
@@ -1153,13 +1096,22 @@ void menu_select_launch::draw_left_panel(u32 flags, typename Filter::type curren
 
 	if (m_left_items_hbounds.first >= m_left_items_hbounds.second)
 	{
-		// calculate number of lines that will fit - centre vertically if we need scroll arrows
+		// the lines that fit are counted free of rounding, so that they are as many at every size of the target; the
+		// rows then take what whole rows leave over inside the padding
 		float const height(m_primary_vbounds.second - m_primary_vbounds.first);
-		int const lines((height - (tb_border() * 2.0F)) / m_info_line_height);
+		float const panel_tb_border(2.0F * tb_border());
+		int const lines(int((height - (panel_tb_border * 2.0F)) / (ui().target_row_height() * ui().options().infos_size())));
+		m_left_row_height = m_info_row_height;
+		m_left_text_offset = m_info_text_offset;
 		if (Filter::COUNT <= lines)
-			m_left_items_top = m_primary_vbounds.first + tb_border();
+		{
+			m_left_items_top = m_primary_vbounds.first + panel_tb_border;
+		}
 		else
-			m_left_items_top = m_primary_vbounds.first + ((height - (float(lines) * m_info_line_height)) * 0.5F);
+		{
+			set_side_row(m_left_row_height, m_left_text_offset, (height - (panel_tb_border * 2.0F)) / float(lines), m_info_line_height, target_size().second);
+			m_left_items_top = m_primary_vbounds.first + panel_tb_border + (0.5F * ((height - (panel_tb_border * 2.0F)) - (float(lines) * m_left_row_height)));
+		}
 		float const pixelheight(target_size().second);
 		m_left_items_top = std::round(m_left_items_top * pixelheight) / pixelheight;
 		m_left_item_count = Filter::COUNT;
@@ -1169,25 +1121,36 @@ void menu_select_launch::draw_left_panel(u32 flags, typename Filter::type curren
 		float line_width(0.0F);
 		for (typename Filter::type x = Filter::FIRST; Filter::COUNT > x; ++x)
 			line_width = std::max(ui().get_string_width(target(), Filter::display_name(x), m_info_line_height) + checkmark_width, line_width);
-		line_width = std::min(line_width + (lr_border() * 2.0F), 0.25F);
-		m_left_items_hbounds = std::make_pair(2.0F * lr_border(), (2.0F * lr_border()) + line_width);
+		line_width = std::min(line_width + (lr_border() * 2.0F), 0.25F) + ((Filter::COUNT > lines) ? (ui().scrollbar_column() * x_aspect()) : 0.0F);
+		m_left_items_hbounds = std::make_pair(left_panel_left() + (2.0F * lr_border()), left_panel_left() + (2.0F * lr_border()) + line_width);
 
 		// make sure the scroll position makes sense
 		m_left_visible_top = (std::min)(m_left_visible_top, m_left_item_count - m_left_visible_lines);
 	}
-	m_left_panel_width = (m_left_items_hbounds.second - m_left_items_hbounds.first) + (lr_border() * 2.0F);
+	m_left_panel_width = (m_left_items_hbounds.second - m_left_items_hbounds.first) + (lr_border() * 4.0F);
 
-	// ensure the highlighted item is visible
+	// the filters that do not fit give up a column at their right for their scrollbar
+	float const scroll_column((Filter::COUNT > m_left_visible_lines) ? (ui().scrollbar_column() * x_aspect()) : 0.0F);
+	float const scroll_right(m_left_items_hbounds.second - lr_border());
+	float const items_right(scroll_right - scroll_column);
+
 	if ((m_filter_highlight - Filter::FIRST) < (m_left_visible_top + 1))
-		m_left_visible_top = (Filter::FIRST == m_filter_highlight) ? 0 : (m_filter_highlight - 1);
-	else if ((m_filter_highlight - Filter::FIRST) > (m_left_visible_top + m_left_visible_lines - 2))
+		m_left_visible_top = (Filter::FIRST == m_filter_highlight) ? 0 : (m_filter_highlight - Filter::FIRST - 1);
+	else if ((m_filter_highlight - Filter::FIRST) >= (m_left_visible_top + m_left_visible_lines - 1))
 		m_left_visible_top = (std::min)(m_filter_highlight - Filter::FIRST + 2 - m_left_visible_lines, m_left_item_count - m_left_visible_lines);
 
 	// outline the box and inset by the border width
 	ui().draw_outlined_box(
 			container(),
-			lr_border(), m_primary_vbounds.first, lr_border() + m_left_panel_width, m_primary_vbounds.second,
+			left_panel_left(), m_primary_vbounds.first, left_panel_right(), m_primary_vbounds.second,
 			ui().colors().background_color());
+
+	m_left_scrollbar.layout(
+			items_right, m_left_items_top, scroll_right, m_left_items_top + (float(m_left_visible_lines) * m_left_row_height),
+			m_left_item_count, m_left_visible_lines, m_left_visible_top);
+	m_left_scrollbar.draw(container(), scrollbar_active(m_left_scrollbar));
+	float const pill_left(m_left_items_hbounds.first + (0.5F * lr_border()));
+	float const pill_right(items_right - (0.5F * lr_border()));
 
 	// now draw the rows
 	typename Filter::type filter(Filter::FIRST);
@@ -1195,76 +1158,54 @@ void menu_select_launch::draw_left_panel(u32 flags, typename Filter::type curren
 		++filter;
 	auto const active_filter(filters.find(current));
 	std::string str;
-	bool const atbottom((m_left_visible_top + m_left_visible_lines) == m_left_item_count);
 	for (int line = 0; line < m_left_visible_lines; ++line, ++filter)
 	{
-		float const line_top(m_left_items_top + (float(line) * m_info_line_height));
-		bool const uparrow(!line && m_left_visible_top);
-		bool const downarrow(!atbottom  && ((m_left_visible_lines - 1) == line));
+		float const line_top(m_left_items_top + (float(line) * m_left_row_height));
 
 		// work out the colours for this item
 		rgb_t bgcolor = ui().colors().text_bg_color();
 		rgb_t fgcolor = ui().colors().text_color();
-		bool const hovered(pointer_in_rect(m_left_items_hbounds.first, line_top, m_left_items_hbounds.second, line_top + m_info_line_height));
+		bool const hovered(pointer_in_rect(m_left_items_hbounds.first, line_top, items_right, line_top + m_left_row_height));
 		bool const pointerline((pointer_action::LEFT_TRACK_LINE == m_pointer_action) && (line == m_clicked_line));
 		if (pointerline && hovered)
 		{
-			// draw selected highlight for tracked item
-			bgcolor = ui().colors().selected_bg_color();
-			fgcolor = ui().colors().selected_color();
-			highlight(m_left_items_hbounds.first, line_top, m_left_items_hbounds.second, line_top + m_info_line_height, bgcolor);
+				// draw selected highlight for tracked item
+				bgcolor = ui().colors().selected_bg_color();
+				fgcolor = ui().colors().selected_color();
+				highlight(pill_left, line_top, pill_right, line_top + m_left_row_height, bgcolor);
 		}
 		else if ((m_filter_highlight == filter) && (get_focus() == focused_menu::LEFT))
 		{
 			// draw primary highlight if keyboard focus is here
 			fgcolor = ui().colors().selected_color();
 			bgcolor = ui().colors().selected_bg_color();
-			ui().draw_textured_box(
-					container(),
-					m_left_items_hbounds.first, line_top, m_left_items_hbounds.second, line_top + m_info_line_height,
-					bgcolor, ui().colors().focus_outline_color(),
-					hilight_main_texture(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_TEXWRAP(1));
+			highlight(pill_left, line_top, pill_right, line_top + m_left_row_height, bgcolor.set_a(0xff));
+			focus_ring(pill_left, line_top, pill_right, line_top + m_left_row_height);
 		}
 		else if (pointerline || (!m_ui_error && !(flags & PROCESS_NOINPUT) && hovered && pointer_idle()))
 		{
 			// draw hover highlight when hovered over or dragged off
 			bgcolor = ui().colors().mouseover_bg_color();
 			fgcolor = ui().colors().mouseover_color();
-			highlight(m_left_items_hbounds.first, line_top, m_left_items_hbounds.second, line_top + m_info_line_height, bgcolor);
+			highlight(pill_left, line_top, pill_right, line_top + m_left_row_height, bgcolor);
 		}
 
 		// finally draw the text itself
-		if (uparrow || downarrow)
-		{
-			draw_arrow(
-					0.5F * (m_left_items_hbounds.first + m_left_items_hbounds.second + (x_aspect() * m_info_line_height)),
-					line_top + (0.25F * m_info_line_height),
-					0.5F * (m_left_items_hbounds.first + m_left_items_hbounds.second - (x_aspect() * m_info_line_height)),
-					line_top + (0.75F * m_info_line_height),
-					fgcolor,
-					downarrow ? (ROT0 ^ ORIENTATION_FLIP_Y) : ROT0);
-		}
+		if (filters.end() != active_filter)
+			str = active_filter->second->adorned_display_name(filter);
+		else if (current == filter)
+			(str = convert_command_glyph("_> ")).append(Filter::display_name(filter));
 		else
-		{
-			if (filters.end() != active_filter)
-				str = active_filter->second->adorned_display_name(filter);
-			else if (current == filter)
-				(str = convert_command_glyph("_> ")).append(Filter::display_name(filter));
-			else
-				str = Filter::display_name(filter);
-			float const x1t = m_left_items_hbounds.first + lr_border() + ((str == Filter::display_name(filter)) ? checkmark_width : 0.0F);
-			ui().draw_text_full(
-					target(), str,
-					x1t, line_top, m_left_items_hbounds.second - x1t - lr_border() + (1.0F / float(target_size().second)),
-					text_layout::text_justify::LEFT, text_layout::word_wrapping::TRUNCATE,
-					mame_ui_manager::NORMAL, fgcolor, bgcolor,
-					nullptr, nullptr,
-					m_info_line_height);
-		}
+			str = Filter::display_name(filter);
+		float const x1t = m_left_items_hbounds.first + lr_border() + ((str == Filter::display_name(filter)) ? checkmark_width : 0.0F);
+		ui().draw_text_full(
+				target(), str,
+				x1t, line_top + m_left_text_offset, items_right - x1t - lr_border() + (1.0F / float(target_size().second)),
+				text_layout::text_justify::LEFT, text_layout::word_wrapping::TRUNCATE,
+				mame_ui_manager::NORMAL, fgcolor, bgcolor,
+				nullptr, nullptr,
+				m_info_line_height);
 	}
-
-	// draw the divider
-	draw_divider(flags, lr_border() + m_left_panel_width, false);
 }
 
 
@@ -1409,6 +1350,31 @@ bool menu_select_launch::select_part(software_info const &info, ui_software_info
 	return select_part(ui(), target(), info, ui_info);
 }
 
+//-------------------------------------------------
+//  has_info - whether a plugin lists a view of information on a set
+//-------------------------------------------------
+//  info_set_name - the name the data plugin takes
+//  a software item by
+//-------------------------------------------------
+
+std::string menu_select_launch::info_set_name(ui_software_info const &software)
+{
+	return software.startempty
+			? std::string(software.driver->name)
+			: std::string(software.shortname).append(1, ',').append(software.listname);
+}
+
+//-------------------------------------------------
+//  has_info - whether a plugin lists a view of information on a system or on a software item
+//-------------------------------------------------
+
+bool menu_select_launch::has_info(std::string const &set)
+{
+	std::vector<std::string> items;
+	mame_machine_manager::instance()->lua()->call_plugin("data_list", set.c_str(), items);
+	return !items.empty();
+}
+
 bool menu_select_launch::select_part(mame_ui_manager &mui, render_target &target, software_info const &info, ui_software_info const &ui_info)
 {
 	if (mui.options().skip_parts_menu() || !info.has_multiple_parts(ui_info.interface.c_str()))
@@ -1430,112 +1396,184 @@ bool menu_select_launch::select_part(mame_ui_manager &mui, render_target &target
 }
 
 
+	//-------------------------------------------------
+	//  layout_toolbar - work out where the buttons of the header go, once its box is known
+	//-------------------------------------------------
+
+void menu_select_launch::layout_toolbar(float x1, float y1, float x2, float y2)
+{
+	if (m_toolbar_button_vbounds.first < m_toolbar_button_vbounds.second)
+		return;
+
+	// a button is the room from half a gap before its icon to half a gap after it, and for the pointer the whole height
+	// of the header
+	m_toolbar_hbounds = std::make_pair(x1, x2);
+	m_toolbar_button_vbounds = std::make_pair(y1, y2);
+	float const icon_height(line_height());
+	float const pixelheight(target_size().second);
+	// the icons, and with them the text of the header, start on a whole pixel, that they stay sharp
+	m_toolbar_icon_top = std::floor((y1 + ((y2 - y1 - icon_height) * 0.5F)) * pixelheight) / pixelheight;
+	m_toolbar_button_width = icon_height * float(x_aspect());
+	m_toolbar_button_spacing = m_toolbar_button_width * 1.5F;
+
+	// the main group starts at the left edge; the button that leaves the launcher ends at the right edge, and the three
+	// that show and hide the panels end a gap before it
+	unsigned const toolbar_count(m_is_swlist ? std::size(SW_TOOLBAR_BITMAPS) : std::size(SYS_TOOLBAR_BITMAPS));
+	m_toolbar_main_left = x1 + lr_border();
+	m_toolbar_main_right = m_toolbar_main_left
+			+ (toolbar_count ? ((float(toolbar_count - 1) * m_toolbar_button_spacing) + m_toolbar_button_width + (0.25F * m_toolbar_button_width)) : 0.0F);
+	m_toolbar_backtrack_left = x2 - lr_border() - m_toolbar_button_width;
+	m_toolbar_panels_left = m_toolbar_backtrack_left - (3.0F * m_toolbar_button_spacing);
+}
+
+
 //-------------------------------------------------
-//  draw toolbar
+//  toolbar_button_at - the button of the header a point is on
 //-------------------------------------------------
 
-void menu_select_launch::draw_toolbar(u32 flags, float x1, float y1, float x2, float y2)
+bool menu_select_launch::toolbar_button_at(float x, float y, int &line) const noexcept
+{
+	if ((y < m_toolbar_button_vbounds.first) || (y >= m_toolbar_button_vbounds.second))
+		return false;
+
+	float const reach(0.25F * m_toolbar_button_width);
+	auto const group = [&x, reach, this] (float left, unsigned count, int &found)
+	{
+		float const button(std::floor((x - left + reach) / m_toolbar_button_spacing));
+		found = int(button);
+		return (0.0F <= button) && (count > button);
+	};
+
+	if ((m_toolbar_backtrack_left - reach) <= x)
+	{
+		line = TOOLBAR_BACKTRACK;
+		return true;
+	}
+	int found(0);
+	if (group(m_toolbar_panels_left, 3U, found))
+	{
+		line = TOOLBAR_LEFT_PANEL + found;
+		return true;
+	}
+	if (group(m_toolbar_main_left, m_is_swlist ? std::size(SW_TOOLBAR_BITMAPS) : std::size(SYS_TOOLBAR_BITMAPS), found))
+	{
+		line = found;
+		return true;
+	}
+	return false;
+}
+
+
+//-------------------------------------------------
+//  draw_toolbar - draw the buttons at the sides of the header
+//-------------------------------------------------
+
+void menu_select_launch::draw_toolbar(u32 flags)
 {
 	// work out which buttons we're going to draw
 	bool const have_parent(!is_special_main_menu());
-	auto const *const toolbar_bitmaps(m_is_swlist ? SW_TOOLBAR_BITMAPS : SYS_TOOLBAR_BITMAPS);
+	auto const *const toolbar_bitmaps(m_is_swlist ? SW_TOOLBAR_BITMAPS.data() : SYS_TOOLBAR_BITMAPS.data());
 	unsigned const toolbar_count(m_is_swlist ? std::size(SW_TOOLBAR_BITMAPS) : std::size(SYS_TOOLBAR_BITMAPS));
 
-	// draw a box
-	ui().draw_outlined_box(container(), x1, y1, x2, y2, ui().colors().selection_toolbar_color());
-
-	// cache metrics and bitmaps if necessary
-	if (m_toolbar_button_vbounds.first >= m_toolbar_button_vbounds.second)
-	{
-		m_toolbar_button_vbounds.first = y1 + tb_border();
-		m_toolbar_button_vbounds.second = y2 - tb_border();
-		float const button_height(m_toolbar_button_vbounds.second - m_toolbar_button_vbounds.first);
-		m_toolbar_button_width = button_height * float(x_aspect());
-		m_toolbar_button_spacing = m_toolbar_button_width * 1.5F;
-		float const total_width((float(toolbar_count) + (float(toolbar_count - 1) * 0.5F)) * m_toolbar_button_width);
-		m_toolbar_backtrack_left = x2 - lr_border() - m_toolbar_button_width;
-		m_toolbar_main_left = (std::min)(m_toolbar_backtrack_left - (float(toolbar_count) * m_toolbar_button_spacing), (x1 + x2 - total_width) * 0.5F);
-		m_cache.cache_toolbar(machine(), target(), m_toolbar_button_width, button_height);
-	}
-
-	// tooltip needs to be above for pen/touch to avoid being obscured
-	float tooltip_pos;
+	// a note needs to be above the buttons for pen/touch to avoid being obscured; for the mouse it goes below the
+	// header, over the panels
+	float note_pos;
 	switch (pointer_type())
 	{
 	case ui_event::pointer::PEN:
 	case ui_event::pointer::TOUCH:
-		tooltip_pos = m_toolbar_button_vbounds.first - line_height() - (2.0F * tb_border());
+		note_pos = m_toolbar_button_vbounds.first - (0.5F * line_height()) - tb_border();
 		break;
 	default:
-		tooltip_pos = m_toolbar_button_vbounds.second + line_height() + tb_border();
+		note_pos = m_toolbar_button_vbounds.second + line_height() + tb_border();
 		break;
 	}
 
+	// under the pointer, or while it is pressed, an icon takes the colour of selected text; the header stays as it is
+	// under it
+	rgb_t const ink(ui().colors().icon_color(ui().colors().selection_toolbar_color()));
+	rgb_t const ink_selected(ui().colors().selected_color());
 
+	auto const draw_button = [this, ink, ink_selected, note_pos, flags] (float left, int line, ui::icon which, char const *note, bool enabled)
 	{
-		// add backtrack button
-		bool const hovered(pointer_in_rect(m_toolbar_backtrack_left, m_toolbar_button_vbounds.first, m_toolbar_backtrack_left + m_toolbar_button_width, m_toolbar_button_vbounds.second));
-		bool const tracked((pointer_action::TOOLBAR_TRACK == m_pointer_action) && (0 > m_clicked_line));
-		rgb_t const color((hovered && tracked) ? ui().colors().selected_color() : ui().colors().text_color());
-		if (tracked || (hovered && !(flags & PROCESS_NOINPUT) && pointer_idle()))
-		{
-			ui().draw_text_box(
-					target(),
-					have_parent ? _("Return to Previous Menu") : _("Exit"),
-					text_layout::text_justify::RIGHT, 1.0F - lr_border(), tooltip_pos,
-					ui().colors().background_color());
-		}
-		container().add_quad(
-				m_toolbar_backtrack_left, m_toolbar_button_vbounds.first, m_toolbar_backtrack_left + m_toolbar_button_width, m_toolbar_button_vbounds.second,
-				color,
-				m_cache.toolbar_textures()[2 * (have_parent ? TOOLBAR_BITMAP_PREVMENU : TOOLBAR_BITMAP_EXIT)].get(),
-				PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-	}
+		bool const tracked((pointer_action::TOOLBAR_TRACK == m_pointer_action) && (line == m_clicked_line));
+		int at(0);
+		bool const hovered(toolbar_button_at(pointer_location().first, pointer_location().second, at) && (line == at));
+		bool const active(tracked || (enabled && hovered && !(flags & PROCESS_NOINPUT) && pointer_idle()));
+		if (active)
+			ui().draw_hint_box(target(), note, text_layout::text_justify::CENTER, left + (0.5F * m_toolbar_button_width), note_pos, m_toolbar_hbounds);
+		rgb_t const colour(enabled ? (active ? ink_selected : ink) : rgb_t(ink).set_a(ink.a() / 3));
+		draw_toolbar_icon(which, left, m_toolbar_icon_top, colour);
+	};
 
-	// now add the other buttons
+	// the button that leaves the launcher
+	draw_button(
+			m_toolbar_backtrack_left, TOOLBAR_BACKTRACK,
+			have_parent ? ui::icon::PREVMENU : ui::icon::EXIT,
+			have_parent ? _("Return to Previous Menu") : _("Exit"), true);
+
+	draw_button(m_toolbar_panels_left, TOOLBAR_LEFT_PANEL, show_left_panel() ? ui::icon::LEFT_PANEL : ui::icon::LEFT_PANEL_HIDDEN, show_left_panel() ? _("Hide left panel") : _("Show left panel"), true);
+	draw_button(m_toolbar_panels_left + m_toolbar_button_spacing, TOOLBAR_BOTTOM_PANEL, show_bottom_panel() ? ui::icon::BOTTOM_PANEL : ui::icon::BOTTOM_PANEL_HIDDEN, show_bottom_panel() ? _("Hide system info") : _("Show system info"), true);
+	draw_button(m_toolbar_panels_left + (2.0F * m_toolbar_button_spacing), TOOLBAR_RIGHT_PANEL, show_right_panel() ? ui::icon::RIGHT_PANEL : ui::icon::RIGHT_PANEL_HIDDEN, show_right_panel() ? _("Hide right panel") : _("Show right panel"), true);
+
 	for (int z = 0; toolbar_count > z; ++z)
 	{
 		auto const [bitmap, action, need_selection] = toolbar_bitmaps[z];
-		float const button_left(m_toolbar_main_left + (float(z) * m_toolbar_button_spacing));
-		float const button_right(button_left + m_toolbar_button_width);
-		bool const enabled(!need_selection || get_selection_ptr());
-		bool const hovered(pointer_in_rect(button_left, m_toolbar_button_vbounds.first, button_right, m_toolbar_button_vbounds.second));
-		bool const tracked((pointer_action::TOOLBAR_TRACK == m_pointer_action) && (z == m_clicked_line));
-		rgb_t color(enabled ? ui().colors().text_color() : ui().colors().clone_color());
-		if (hovered && tracked && enabled)
-			color = ui().colors().selected_color();
-		if (tracked || (hovered && !(flags & PROCESS_NOINPUT) && pointer_idle()))
-		{
-			ui().draw_text_box(
-					target(),
-					_(hover_msg[bitmap]),
-					text_layout::text_justify::CENTER, (button_left + button_right) * 0.5F, tooltip_pos,
-					ui().colors().background_color());
-		}
-		container().add_quad(
-				button_left, m_toolbar_button_vbounds.first, button_right, m_toolbar_button_vbounds.second,
-				color,
-				m_cache.toolbar_textures()[(2 * bitmap) + (enabled ? 0 : 1)].get(),
-				PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+		draw_button(m_toolbar_main_left + (float(z) * m_toolbar_button_spacing), z, bitmap, _(hover_msg[unsigned(bitmap)]), !need_selection || get_selection_ptr());
 	}
 }
 
 
 //-------------------------------------------------
-//  draw favorites star
+//  draw_toolbar_icon - draw one of the icons the interface draws itself, a line of text high
 //-------------------------------------------------
 
-void menu_select_launch::draw_star(float x0, float y0)
+void menu_select_launch::draw_toolbar_icon(ui::icon which, float x0, float y0, rgb_t color)
 {
-	if (TOOLBAR_BITMAP_FAVORITE < m_cache.toolbar_textures().size())
+	if (color.a())
 	{
-		float const y1 = y0 + line_height();
-		float const x1 = x0 + line_height() * container().manager().ui_aspect(target());
+		s32 const pix_size(s32(std::ceil((std::max)(glyph_width() * target().width(), line_height() * target().height()))));
 		container().add_quad(
-				x0, y0, x1, y1,
-				rgb_t::white(),
-				m_cache.toolbar_textures()[TOOLBAR_BITMAP_FAVORITE].get(),
+				x0, y0, x0 + glyph_width(), y0 + line_height(),
+				color, &ui().icons().texture(which, pix_size),
 				PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_PACKABLE);
+	}
+}
+
+
+//-------------------------------------------------
+//  draw_row_glyphs - draw the signs at the right of a row of the list
+//-------------------------------------------------
+
+void menu_select_launch::draw_row_glyphs(int linenum, void *itemref, float text_y, rgb_t color, bool live)
+{
+	// whether the pointer is on a sign of the row, and may act on it: the sign then takes the colour of selected text
+	int glyph(-1);
+	bool const on_row(live && pointer_in_rect(m_primary_items_hbounds.first, text_y, m_primary_items_right, text_y + line_height()));
+	if (on_row || ((pointer_action::MAIN_TRACK_GLYPH == m_pointer_action) && (linenum == m_clicked_line)))
+	{
+		float const x(pointer_location().first);
+		if ((favorite_left() <= x) && (x < (favorite_left() + glyph_width())))
+			glyph = 0;
+		else if ((info_left() <= x) && (x < (info_left() + glyph_width())))
+			glyph = 1;
+	}
+
+	// the star of the favourites is filled where the item is a favourite, in the colour of selected text, and faint
+	// where it is not
+	bool const favorite(item_is_favorite(itemref));
+	rgb_t const faint(rgb_t(color).set_a(color.a() / 3));
+	draw_toolbar_icon(
+			favorite ? ui::icon::FAVORITE_SET : ui::icon::FAVORITE,
+			favorite_left(), text_y,
+			favorite ? ui().colors().selected_color() : ((live && (0 == glyph)) ? ui().colors().selected_color() : faint));
+
+	// the sign of the information takes the colour of the row where there is information on the item, and is faint
+	// where there is none
+	if (2U < uintptr_t(itemref))
+	{
+		bool const found(item_has_info(itemref));
+		draw_toolbar_icon(ui::icon::INFO, info_left(), text_y, (live && (1 == glyph)) ? ui().colors().selected_color() : (found ? color : faint));
 	}
 }
 
@@ -1661,11 +1699,11 @@ bool menu_select_launch::handle_events(u32 flags, event &ev)
 					break;
 				}
 				focused_menu hover;
-				if ((x >= m_primary_items_hbounds.first) && (x < m_primary_items_hbounds.second) && (y >= m_primary_items_top) && (y < (m_primary_items_top + (float(m_primary_lines) * line_height()))))
+				if ((x >= m_primary_items_hbounds.first) && (x < m_primary_items_hbounds.second) && (y >= m_primary_items_top) && (y < (m_primary_items_top + (float(m_primary_lines) * row_height()))))
 				{
 					hover = focused_menu::MAIN;
 				}
-				else if (show_left_panel() && (x >= m_left_items_hbounds.first) && (x < m_left_items_hbounds.second) && (y >= m_left_items_top) && (y < (m_left_items_top + (float(m_left_visible_lines) * m_info_line_height))))
+				else if (show_left_panel() && (x >= m_left_items_hbounds.first) && (x < m_left_items_hbounds.second) && (y >= m_left_items_top) && (y < (m_left_items_top + (float(m_left_visible_lines) * m_left_row_height))))
 				{
 					hover = focused_menu::LEFT;
 				}
@@ -1701,7 +1739,7 @@ bool menu_select_launch::handle_events(u32 flags, event &ev)
 						stop = true;
 						ev.iptkey = IPT_CUSTOM; // stop processing events so info can be rebuilt
 						set_selected_index(selected_index() - lines);
-						if (selected_index() < top_line + (top_line != 0))
+						if (selected_index() < (top_line + 1))
 							top_line -= lines;
 					}
 					else
@@ -1711,16 +1749,13 @@ bool menu_select_launch::handle_events(u32 flags, event &ev)
 						stop = true;
 						ev.iptkey = IPT_CUSTOM; // stop processing events so info can be rebuilt
 						set_selected_index(std::min(selected_index() - lines, m_available_items - 1));
-						if (selected_index() >= top_line + m_visible_items + (top_line != 0))
+						if (selected_index() >= (top_line + m_visible_lines - 1))
 							top_line -= lines;
 					}
 					break;
 				case focused_menu::LEFT:
 					{
 						m_left_visible_top = std::clamp(m_left_visible_top - lines, 0, m_left_item_count - m_left_visible_lines);
-						int const first(left_at_top() ? 0 : (m_left_visible_top + 1));
-						int const last(m_left_visible_top + m_left_visible_lines - (left_at_bottom() ? 1 : 2));
-						m_filter_highlight = std::clamp(m_filter_highlight, first, last);
 						m_filter_highlight = std::clamp(m_filter_highlight - lines, 0, m_left_item_count - 1);
 					}
 					break;
@@ -1780,34 +1815,6 @@ bool menu_select_launch::handle_events(u32 flags, event &ev)
 		}
 	}
 
-	//  deal with repeating main scroll arrows
-	if ((pointer_action::MAIN_TRACK_LINE == m_pointer_action) && (is_main_up_arrow(m_clicked_line) || (is_main_down_arrow(m_clicked_line))))
-	{
-		if (check_scroll_repeat(m_primary_items_top, m_primary_items_hbounds, line_height()))
-		{
-			if (!m_clicked_line)
-			{
-				// scroll up
-				--top_line;
-				if (main_at_top())
-					m_pointer_action = pointer_action::NONE;
-			}
-			else
-			{
-				// scroll down
-				++top_line;
-				if (main_at_bottom())
-					m_pointer_action = pointer_action::NONE;
-			}
-			if (main_force_visible_selection())
-			{
-				if (IPT_INVALID == ev.iptkey)
-					ev.iptkey = IPT_CUSTOM; // stop processing events so the info pane can be rebuilt
-			}
-			need_update = true;
-		}
-	}
-
 	//  deal with repeating info view arrows
 	if (pointer_action::RIGHT_TRACK_ARROW == m_pointer_action)
 	{
@@ -1825,53 +1832,8 @@ bool menu_select_launch::handle_events(u32 flags, event &ev)
 		}
 	}
 
-	//  deal with repeating filter scroll arrows
-	if ((pointer_action::LEFT_TRACK_LINE == m_pointer_action) && (is_left_up_arrow(m_clicked_line) || (is_left_down_arrow(m_clicked_line))))
-	{
-		if (check_scroll_repeat(m_left_items_top, m_left_items_hbounds, m_info_line_height))
-		{
-			if (!m_clicked_line)
-			{
-				// scroll up
-				--m_left_visible_top;
-				m_filter_highlight = std::min(m_left_visible_top + m_left_visible_lines - 2, m_filter_highlight);
-				if (left_at_top())
-					m_pointer_action = pointer_action::NONE;
-			}
-			else
-			{
-				// scroll down
-				++m_left_visible_top;
-				m_filter_highlight = std::max(m_left_visible_top + 1, m_filter_highlight);
-				if (left_at_bottom())
-					m_pointer_action = pointer_action::NONE;
-			}
-			need_update = true;
-		}
-	}
-
-	//  deal with repeating filter scroll arrows
-	if (pointer_action::RIGHT_TRACK_LINE == m_pointer_action)
-	{
-		if (check_scroll_repeat(m_right_content_vbounds.first, m_right_content_hbounds, m_info_line_height))
-		{
-			if (!m_clicked_line)
-			{
-				// scroll up
-				--m_topline_datsview;
-				if (info_at_top())
-					m_pointer_action = pointer_action::NONE;
-			}
-			else
-			{
-				// scroll down
-				++m_topline_datsview;
-				if (info_at_bottom())
-					m_pointer_action = pointer_action::NONE;
-			}
-			need_update = true;
-		}
-	}
+	// a pointer held on the track of a scrollbar keeps paging towards where it is
+	need_update = repeat_scrollbar_click() || need_update;
 
 	if (search_changed)
 		reset(reset_options::SELECT_FIRST);
@@ -2078,12 +2040,11 @@ bool menu_select_launch::handle_keys(u32 flags, int &iptkey)
 		else
 		{
 			set_selected_index(selected_index() + 1);
-			if (selected_index() == top_line + m_visible_items + (top_line != 0))
+			if ((selected_index() == (top_line + m_visible_lines - 1)) && ((top_line + m_visible_lines) < m_available_items))
 				top_line++;
 		}
 	}
 
-	// page up backs up by m_visible_items
 	if (exclusive_input_pressed(iptkey, IPT_UI_PAGE_UP, 6))
 	{
 		if (m_focus == focused_menu::LEFT)
@@ -2093,7 +2054,7 @@ bool menu_select_launch::handle_keys(u32 flags, int &iptkey)
 			if (!left_at_top())
 			{
 				updated = true;
-				m_left_visible_top -= std::min(std::max(m_left_visible_lines - 3, 1), m_left_visible_top);
+				m_left_visible_top -= std::min(std::max(m_left_visible_lines - 1, 1), m_left_visible_top);
 				m_filter_highlight = std::min(m_left_visible_top + m_left_visible_lines - 2, m_filter_highlight);
 			}
 		}
@@ -2102,17 +2063,16 @@ bool menu_select_launch::handle_keys(u32 flags, int &iptkey)
 			// Infos - swallow it
 			iptkey = IPT_INVALID;
 			updated = true;
-			m_topline_datsview -= m_right_visible_lines - 3;
+			m_topline_datsview -= std::max(m_right_visible_lines - 1, 1);
 		}
 		else if (selected_index() < m_available_items && !m_ui_error)
 		{
-			set_selected_index(std::max(selected_index() - m_visible_items, 0));
+			set_selected_index(std::max(selected_index() - m_visible_lines, 0));
 
-			top_line -= m_visible_items - (top_line + m_visible_lines == m_available_items);
+			top_line -= m_visible_lines;
 		}
 	}
 
-	// page down advances by m_visible_items
 	if (exclusive_input_pressed(iptkey, IPT_UI_PAGE_DOWN, 6))
 	{
 		if (m_focus == focused_menu::LEFT)
@@ -2122,7 +2082,7 @@ bool menu_select_launch::handle_keys(u32 flags, int &iptkey)
 			if (!left_at_bottom())
 			{
 				updated = true;
-				m_left_visible_top += std::min(std::max(m_left_visible_lines - 3, 1), m_left_item_count - m_left_visible_lines - m_left_visible_top);
+				m_left_visible_top += std::min(std::max(m_left_visible_lines - 1, 1), m_left_item_count - m_left_visible_lines - m_left_visible_top);
 				m_filter_highlight = std::max(m_left_visible_top + 1, m_filter_highlight);
 			}
 		}
@@ -2131,7 +2091,7 @@ bool menu_select_launch::handle_keys(u32 flags, int &iptkey)
 			// Infos - swallow it
 			iptkey = IPT_INVALID;
 			updated = true;
-			m_topline_datsview += m_right_visible_lines - 3;
+			m_topline_datsview += std::max(m_right_visible_lines - 1, 1);
 		}
 		else if (selected_index() < m_available_items && !m_ui_error)
 		{
@@ -2259,7 +2219,7 @@ bool menu_select_launch::handle_keys(u32 flags, int &iptkey)
 //  handle pointer input for main menu
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::custom_pointer_updated(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::custom_pointer_updated(bool changed, ui_event const &uievt)
 {
 	if (ui_event::type::POINTER_ABORT == uievt.event_type)
 		return std::make_tuple(IPT_INVALID, false, false);
@@ -2284,6 +2244,8 @@ std::tuple<int, bool, bool> menu_select_launch::custom_pointer_updated(bool chan
 		break;
 	case pointer_action::MAIN_TRACK_LINE:
 		return update_main_track_line(changed, uievt);
+	case pointer_action::MAIN_TRACK_GLYPH:
+		return update_main_track_glyph(changed, uievt);
 	case pointer_action::MAIN_TRACK_RBUTTON:
 		return update_main_track_rbutton(changed, uievt);
 	case pointer_action::MAIN_DRAG:
@@ -2296,16 +2258,12 @@ std::tuple<int, bool, bool> menu_select_launch::custom_pointer_updated(bool chan
 		return update_right_track_tab(changed, uievt);
 	case pointer_action::RIGHT_TRACK_ARROW:
 		return update_right_track_arrow(changed, uievt);
-	case pointer_action::RIGHT_TRACK_LINE:
-		return update_right_track_line(changed, uievt);
 	case pointer_action::RIGHT_SWITCH:
 		return update_right_switch(changed, uievt);
 	case pointer_action::RIGHT_DRAG:
 		return update_right_drag(changed, uievt);
 	case pointer_action::TOOLBAR_TRACK:
 		return update_toolbar_track(changed, uievt);
-	case pointer_action::DIVIDER_TRACK:
-		return update_divider_track(changed, uievt);
 	}
 	return std::make_tuple(IPT_INVALID, false, false);
 }
@@ -2315,7 +2273,7 @@ std::tuple<int, bool, bool> menu_select_launch::custom_pointer_updated(bool chan
 //  handle primary click
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::handle_primary_down(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::handle_primary_down(bool changed, ui_event const &uievt)
 {
 	if (m_ui_error)
 	{
@@ -2329,74 +2287,47 @@ std::tuple<int, bool, bool> menu_select_launch::handle_primary_down(bool changed
 	// check main item list
 	if ((x >= m_primary_items_hbounds.first) && (x < m_primary_items_hbounds.second) && (y > m_primary_items_top))
 	{
-		int const line((y - m_primary_items_top) / line_height());
+		int const line((y - m_primary_items_top) / row_height());
 		if (line < (m_primary_lines + m_skip_main_items))
 		{
-			int key(IPT_INVALID);
+			// a sign of a row takes the press of its own: the star in front of its text, or the sign of its information
+			// at its end
+			int glyph(-1);
+			if ((m_primary_lines > line) && is_selectable(item(top_line + line)))
+			{
+				void *const itemref(item(top_line + line).ref());
+				if (2U < uintptr_t(itemref))
+				{
+					if ((favorite_left() <= x) && (x < (favorite_left() + glyph_width())))
+						glyph = 0;
+					else if ((info_left() <= x) && (x < (info_left() + glyph_width())))
+						glyph = 1;
+				}
+			}
+			if (0 <= glyph)
+			{
+				m_pointer_action = pointer_action::MAIN_TRACK_GLYPH;
+				m_base_pointer = m_last_pointer = std::make_pair(x, y);
+				m_clicked_line = line;
+				m_clicked_glyph = glyph;
+				return std::make_tuple(IPT_INVALID, true, true);
+			}
 			m_pointer_action = pointer_action::MAIN_TRACK_LINE;
 			m_base_pointer = m_last_pointer = std::make_pair(x, y);
 			m_clicked_line = line;
-			if (is_main_up_arrow(line))
-			{
-				// top line is a scroll arrow
-				--top_line;
-				if (main_force_visible_selection())
-					key = IPT_CUSTOM; // stop processing events so the info pane can be rebuilt
-				if (!main_at_top())
-					m_scroll_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-				else
-					m_pointer_action = pointer_action::NONE;
-			}
-			else if (is_main_down_arrow(line))
-			{
-				// bottom line is a scroll arrow
-				++top_line;
-				if (main_force_visible_selection())
-					key = IPT_CUSTOM; // stop processing events so the info pane can be rebuilt
-				if (!main_at_bottom())
-					m_scroll_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-				else
-					m_pointer_action = pointer_action::NONE;
-			}
-			return std::make_tuple(key, true, true);
+			return std::make_tuple(IPT_INVALID, true, true);
 		}
 	}
 
 	// check filter list
 	if (show_left_panel() && (x >= m_left_items_hbounds.first) && (x < m_left_items_hbounds.second) && (y >= m_left_items_top))
 	{
-		int const line((y - m_left_items_top) / m_info_line_height);
+		int const line((y - m_left_items_top) / m_left_row_height);
 		if (line < m_left_visible_lines)
 		{
 			m_pointer_action = pointer_action::LEFT_TRACK_LINE;
 			m_base_pointer = m_last_pointer = std::make_pair(x, y);
 			m_clicked_line = line;
-			if (is_left_up_arrow(line))
-			{
-				// top line is a scroll arrow
-				--m_left_visible_top;
-				m_filter_highlight = std::min(m_left_visible_top + m_left_visible_lines - 2, m_filter_highlight);
-				if (!left_at_top())
-					m_scroll_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-				else
-					m_pointer_action = pointer_action::NONE;
-			}
-			else if (is_left_down_arrow(line))
-			{
-				// bottom line is a scroll arrow
-				++m_left_visible_top;
-				m_filter_highlight = std::max(m_left_visible_top + 1, m_filter_highlight);
-				if (!left_at_bottom())
-					m_scroll_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-				else
-					m_pointer_action = pointer_action::NONE;
-			}
-			else
-			{
-				// ignore multi-click actions - someone hammered on the scroll arrow and hit the end
-				if (1 < uievt.pointer_clicks)
-					m_pointer_action = pointer_action::NONE;
-			}
 			return std::make_tuple(IPT_INVALID, true, true);
 		}
 	}
@@ -2470,84 +2401,23 @@ std::tuple<int, bool, bool> menu_select_launch::handle_primary_down(bool changed
 				return std::make_tuple(IPT_INVALID, true, true);
 			}
 
-			// check info scroll
-			if ((RP_INFOS == m_right_panel) && (y >= m_right_content_vbounds.first) && (y < (m_right_content_vbounds.first + (float(m_right_visible_lines) * m_info_line_height))))
+			if ((RP_INFOS == m_right_panel) && (ui_event::pointer::TOUCH == uievt.pointer_type) && (y >= m_right_content_vbounds.first) && (y < (m_right_content_vbounds.first + (float(m_right_visible_lines) * m_right_row_height))))
 			{
-				int const line((y - m_right_content_vbounds.first) / m_info_line_height);
-				if (line < m_right_visible_lines)
-				{
-					bool redraw(false);
-					m_base_pointer = m_last_pointer = std::make_pair(x, y);
-					m_clicked_line = line;
-					if (!line && !info_at_top())
-					{
-						redraw = true;
-						--m_topline_datsview;
-						if (!info_at_top())
-						{
-							m_pointer_action = pointer_action::RIGHT_TRACK_LINE;
-							m_scroll_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-						}
-					}
-					else if ((line == (m_right_visible_lines - 1)) && !info_at_bottom())
-					{
-						redraw = true;
-						++m_topline_datsview;
-						if (!info_at_bottom())
-						{
-							m_pointer_action = pointer_action::RIGHT_TRACK_LINE;
-							m_scroll_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
-						}
-					}
-					else if (ui_event::pointer::TOUCH == uievt.pointer_type)
-					{
-						m_pointer_action = pointer_action::RIGHT_DRAG;
-						m_clicked_line = m_topline_datsview;
-					}
-					return std::make_tuple(IPT_INVALID, true, redraw);
-				}
+				m_base_pointer = m_last_pointer = std::make_pair(x, y);
+				m_pointer_action = pointer_action::RIGHT_DRAG;
+				m_clicked_line = m_topline_datsview;
+				return std::make_tuple(IPT_INVALID, true, false);
 			}
 		}
 	}
 
 	// check toolbar
-	if ((y >= m_toolbar_button_vbounds.first) && (y < m_toolbar_button_vbounds.second))
+	int button(0);
+	if (toolbar_button_at(x, y, button))
 	{
-		if ((x >= m_toolbar_backtrack_left) && (x < (m_toolbar_backtrack_left + m_toolbar_button_width)))
-		{
-			m_pointer_action = pointer_action::TOOLBAR_TRACK;
-			m_clicked_line = -1;
-			return std::make_tuple(IPT_INVALID, true, true);
-		}
-		else
-		{
-			unsigned const toolbar_count(m_is_swlist ? std::size(SW_TOOLBAR_BITMAPS) : std::size(SYS_TOOLBAR_BITMAPS));
-			float const button(std::floor((x - m_toolbar_main_left) / m_toolbar_button_spacing));
-			int const n(button);
-			if ((n >= 0) && (n < toolbar_count) && (x < (m_toolbar_main_left + (button * m_toolbar_button_spacing) + m_toolbar_button_width)))
-			{
-				m_pointer_action = pointer_action::TOOLBAR_TRACK;
-				m_clicked_line = n;
-				return std::make_tuple(IPT_INVALID, true, true);
-			}
-		}
-	}
-
-	// check dividers
-	if ((y >= m_primary_vbounds.first) && (y < m_primary_vbounds.second))
-	{
-		if ((x >= left_divider_left()) && (x < left_divider_right()))
-		{
-			m_pointer_action = pointer_action::DIVIDER_TRACK;
-			m_clicked_line = 0;
-			return std::make_tuple(IPT_INVALID, true, true);
-		}
-		else if ((x >= right_divider_left()) && (x < right_divider_right()))
-		{
-			m_pointer_action = pointer_action::DIVIDER_TRACK;
-			m_clicked_line = 1;
-			return std::make_tuple(IPT_INVALID, true, true);
-		}
+		m_pointer_action = pointer_action::TOOLBAR_TRACK;
+		m_clicked_line = button;
+		return std::make_tuple(IPT_INVALID, true, true);
 	}
 
 	return std::make_tuple(IPT_INVALID, false, false);
@@ -2558,7 +2428,7 @@ std::tuple<int, bool, bool> menu_select_launch::handle_primary_down(bool changed
 //  handle right click
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::handle_right_down(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::handle_right_down(bool changed, ui_event const &uievt)
 {
 	if (m_ui_error)
 		return std::make_tuple(IPT_INVALID, false, false);
@@ -2567,8 +2437,8 @@ std::tuple<int, bool, bool> menu_select_launch::handle_right_down(bool changed, 
 	auto const [x, y] = pointer_location();
 	if ((x >= m_primary_items_hbounds.first) && (x < m_primary_items_hbounds.second) && (y > m_primary_items_top))
 	{
-		int const line((y - m_primary_items_top) / line_height());
-		if ((line < m_primary_lines) && !is_main_up_arrow(line) && (!is_main_down_arrow(line)))
+		int const line((y - m_primary_items_top) / row_height());
+		if (line < m_primary_lines)
 		{
 			m_pointer_action = pointer_action::MAIN_TRACK_RBUTTON;
 			m_base_pointer = m_last_pointer = std::make_pair(x, y);
@@ -2585,7 +2455,7 @@ std::tuple<int, bool, bool> menu_select_launch::handle_right_down(bool changed, 
 //  handle middle click
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::handle_middle_down(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::handle_middle_down(bool changed, ui_event const &uievt)
 {
 	if (m_ui_error)
 		return std::make_tuple(IPT_INVALID, false, false);
@@ -2593,10 +2463,10 @@ std::tuple<int, bool, bool> menu_select_launch::handle_middle_down(bool changed,
 	auto const [x, y] = pointer_location();
 	if ((y >= m_primary_vbounds.first) && (y < m_primary_vbounds.second))
 	{
-		if ((x >= left_divider_right()) && (x < right_divider_left()))
+		if ((x >= main_panel_left()) && (x < main_panel_right()))
 		{
 			// main list
-			if (m_skip_main_items && (y >= (m_primary_items_top + ((float(m_primary_lines) + ((item(m_available_items).type() == menu_item_type::SEPARATOR) ? 0.5F : 0.0F)) * line_height()))))
+			if (m_skip_main_items && (y >= (m_primary_items_top + ((float(m_primary_lines) + ((item(m_available_items).type() == menu_item_type::SEPARATOR) ? 0.5F : 0.0F)) * row_height()))))
 			{
 				if (selected_index() < m_available_items)
 				{
@@ -2639,95 +2509,63 @@ std::tuple<int, bool, bool> menu_select_launch::handle_middle_down(bool changed,
 //  track click on main item
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::update_main_track_line(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::update_main_track_line(bool changed, ui_event const &uievt)
 {
 	auto const [x, y] = pointer_location();
-	float const itemtop(m_primary_items_top + (float(m_clicked_line) * line_height()));
-	float const itembottom(m_primary_items_top + (float(m_clicked_line + 1) * line_height()));
+	float const itemtop(m_primary_items_top + (float(m_clicked_line) * row_height()));
+	float const itembottom(m_primary_items_top + (float(m_clicked_line + 1) * row_height()));
 	int key(IPT_INVALID);
-	bool redraw(false);
 
-	if (is_main_up_arrow(m_clicked_line) || is_main_down_arrow(m_clicked_line))
+	// check for conversion to touch scroll
+	if (ui_event::pointer::TOUCH == uievt.pointer_type)
 	{
-		// top or bottom line is a scroll arrow
-		bool const reentered(reentered_rect(m_last_pointer.first, m_last_pointer.second, x, y, m_primary_items_hbounds.first, itemtop, m_primary_items_hbounds.second, itembottom));
-		if (reentered)
-		{
-			auto const now(std::chrono::steady_clock::now());
-			if (now >= m_scroll_repeat)
-			{
-				m_scroll_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
-				if (!m_clicked_line)
-				{
-					--top_line;
-					if (main_at_top())
-						m_pointer_action = pointer_action::NONE;
-				}
-				else
-				{
-					++top_line;
-					if (main_at_bottom())
-						m_pointer_action = pointer_action::NONE;
-				}
-				if (main_force_visible_selection())
-					key = IPT_CUSTOM; // stop processing events so the info pane can be rebuilt
-				redraw = true;
-			}
-		}
-	}
-	else
-	{
-		// check for conversion to touch scroll
-		if (ui_event::pointer::TOUCH == uievt.pointer_type)
-		{
-			auto const [h, v] = check_drag_conversion(x, y, m_base_pointer.first, m_base_pointer.second, line_height());
-			if (h || (v && (m_clicked_line >= m_primary_lines)))
-			{
-				m_pointer_action = pointer_action::NONE;
-				return std::make_tuple(IPT_INVALID, false, true);
-			}
-			else if (v)
-			{
-				m_pointer_action = pointer_action::MAIN_DRAG;
-				m_last_pointer = m_base_pointer;
-				m_clicked_line = top_line;
-				return update_main_drag(changed, uievt);
-			}
-		}
-
-		// check to see if they released over the item
-		if (uievt.pointer_released & 0x01)
+		auto const [h, v] = check_drag_conversion(x, y, m_base_pointer.first, m_base_pointer.second, row_height());
+		if (h || (v && (m_clicked_line >= m_primary_lines)))
 		{
 			m_pointer_action = pointer_action::NONE;
-			if ((0 < uievt.pointer_clicks) || ((x >= m_primary_items_hbounds.first) && (x < m_primary_items_hbounds.second) && (y >= itemtop) && (y < itembottom)))
+			return std::make_tuple(IPT_INVALID, false, true);
+		}
+		else if (v)
+		{
+			m_pointer_action = pointer_action::MAIN_DRAG;
+			m_last_pointer = m_base_pointer;
+			m_clicked_line = top_line;
+			return update_main_drag(changed, uievt);
+		}
+	}
+
+	// check to see if they released over the item
+	if (uievt.pointer_released & 0x01)
+	{
+		m_pointer_action = pointer_action::NONE;
+		if ((0 < uievt.pointer_clicks) || ((x >= m_primary_items_hbounds.first) && (x < m_primary_items_hbounds.second) && (y >= itemtop) && (y < itembottom)))
+		{
+			if (m_clicked_line < m_visible_lines)
 			{
-				if (m_clicked_line < m_visible_lines)
+				// systems or software items are always selectable
+				if (2 == uievt.pointer_clicks)
+					key = IPT_UI_SELECT;
+				else if (selected_index() != (m_clicked_line + top_line))
+					key = IPT_CUSTOM;
+				set_selected_index(m_clicked_line + top_line);
+				set_focus(focused_menu::MAIN);
+			}
+			else if ((m_clicked_line >= m_primary_lines) && (m_clicked_line < (m_primary_lines + m_skip_main_items)))
+			{
+				// need to ensure this is a selectable item
+				int const itemnum(m_available_items + m_clicked_line - m_primary_lines);
+				if (is_selectable(item(itemnum)))
 				{
-					// systems or software items are always selectable
+					if (selected_index() < m_available_items)
+						m_prev_selected = get_selection_ref();
+					set_selected_index(itemnum);
+					set_focus(focused_menu::MAIN);
 					if (2 == uievt.pointer_clicks)
 						key = IPT_UI_SELECT;
-					else if (selected_index() != (m_clicked_line + top_line))
-						key = IPT_CUSTOM; // stop processing events so the info pane can be rebuilt
-					set_selected_index(m_clicked_line + top_line);
-					set_focus(focused_menu::MAIN);
-				}
-				else if ((m_clicked_line >= m_primary_lines) && (m_clicked_line < (m_primary_lines + m_skip_main_items)))
-				{
-					// need to ensure this is a selectable item
-					int const itemnum(m_available_items + m_clicked_line - m_primary_lines);
-					if (is_selectable(item(itemnum)))
-					{
-						if (selected_index() < m_available_items)
-							m_prev_selected = get_selection_ref();
-						set_selected_index(itemnum);
-						set_focus(focused_menu::MAIN);
-						if (2 == uievt.pointer_clicks)
-							key = IPT_UI_SELECT;
-					}
 				}
 			}
-			return std::make_tuple(key, false, true);
 		}
+		return std::make_tuple(key, false, true);
 	}
 
 	// stop tracking if the primary button is released or another button is pressed
@@ -2735,23 +2573,65 @@ std::tuple<int, bool, bool> menu_select_launch::update_main_track_line(bool chan
 		m_pointer_action = pointer_action::NONE;
 	if (pointer_action::NONE != m_pointer_action)
 		m_last_pointer = std::make_pair(x, y);
-	return std::make_tuple(key, pointer_action::NONE != m_pointer_action, redraw);
+	return std::make_tuple(key, pointer_action::NONE != m_pointer_action, false);
 }
 
+
+//-------------------------------------------------
+//  update_main_track_glyph - track the click on a sign at the right of a row of the list
+//-------------------------------------------------
+
+pointer_result menu_select_launch::update_main_track_glyph(bool changed, ui_event const &uievt)
+{
+	auto const [x, y] = pointer_location();
+
+	if (ui_event::pointer::TOUCH == uievt.pointer_type)
+	{
+		auto const [h, v] = check_drag_conversion(x, y, m_base_pointer.first, m_base_pointer.second, row_height());
+		if (h || v)
+		{
+			m_pointer_action = pointer_action::NONE;
+			return std::make_tuple(IPT_INVALID, false, true);
+		}
+	}
+
+	// the sign acts when the press is released on it: it selects its row, as a press on the row would, and then takes
+	// the key of what it stands for
+	if (uievt.pointer_released & 0x01)
+	{
+		m_pointer_action = pointer_action::NONE;
+		float const row_top(m_primary_items_top + (float(m_clicked_line) * row_height()));
+		float const sign_left((0 == m_clicked_glyph) ? favorite_left() : info_left());
+		if ((m_clicked_line < m_visible_lines)
+				&& (x >= sign_left) && (x < (sign_left + glyph_width()))
+				&& (y >= row_top) && (y < (row_top + row_height())))
+		{
+			set_selected_index(m_clicked_line + top_line);
+			set_focus(focused_menu::MAIN);
+			return std::make_tuple((0 == m_clicked_glyph) ? IPT_UI_FAVORITES : IPT_UI_DATS, false, true);
+		}
+		return std::make_tuple(IPT_INVALID, false, true);
+	}
+
+	// stop tracking if another button is pressed
+	if (uievt.pointer_pressed & ~u32(0x01))
+		m_pointer_action = pointer_action::NONE;
+	return std::make_tuple(IPT_INVALID, pointer_action::NONE != m_pointer_action, false);
+}
 
 //-------------------------------------------------
 //  track right click
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::update_main_track_rbutton(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::update_main_track_rbutton(bool changed, ui_event const &uievt)
 {
 	// see if it was released inside the line
 	if (uievt.pointer_released & 0x02)
 	{
 		m_pointer_action = pointer_action::NONE;
 		auto const [x, y] = pointer_location();
-		float const linetop(m_primary_items_top + (float(m_clicked_line) * line_height()));
-		float const linebottom(m_primary_items_top + (float(m_clicked_line + 1) * line_height()));
+		float const linetop(m_primary_items_top + (float(m_clicked_line) * row_height()));
+		float const linebottom(m_primary_items_top + (float(m_clicked_line + 1) * row_height()));
 		if ((x >= m_primary_items_hbounds.first) && (x < m_primary_items_hbounds.second) && (y >= linetop) && (y < linebottom))
 		{
 			show_config_menu(m_clicked_line + top_line);
@@ -2762,7 +2642,7 @@ std::tuple<int, bool, bool> menu_select_launch::update_main_track_rbutton(bool c
 	// stop tracking if another button is pressed
 	if (uievt.pointer_pressed & ~u32(0x02))
 		m_pointer_action = pointer_action::NONE;
-	return std::make_tuple(IPT_INVALID, pointer_action::NONE != m_pointer_action, pointer_action::DIVIDER_TRACK != m_pointer_action);
+	return std::make_tuple(IPT_INVALID, pointer_action::NONE != m_pointer_action, pointer_action::MAIN_TRACK_RBUTTON != m_pointer_action);
 }
 
 
@@ -2770,10 +2650,10 @@ std::tuple<int, bool, bool> menu_select_launch::update_main_track_rbutton(bool c
 //  track main touch drag scroll
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::update_main_drag(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::update_main_drag(bool changed, ui_event const &uievt)
 {
 	auto const newtop(drag_scroll(
-			pointer_location().second, m_base_pointer.second, m_last_pointer.second, -line_height(),
+			pointer_location().second, m_base_pointer.second, m_last_pointer.second, -row_height(),
 			m_clicked_line, 0, m_available_items - m_primary_lines));
 	bool const moved(newtop != top_line);
 	int key(IPT_INVALID);
@@ -2782,7 +2662,7 @@ std::tuple<int, bool, bool> menu_select_launch::update_main_drag(bool changed, u
 		// scroll and move the selection if necessary to keep it in the visible range
 		top_line = newtop;
 		if (main_force_visible_selection())
-			key = IPT_CUSTOM; // stop processing events so the info pane can be rebuilt
+			key = IPT_CUSTOM;
 	}
 
 	// stop tracking if the primary button is released or another button is pressed
@@ -2796,68 +2676,36 @@ std::tuple<int, bool, bool> menu_select_launch::update_main_drag(bool changed, u
 //  track click on left panel item
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::update_left_track_line(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::update_left_track_line(bool changed, ui_event const &uievt)
 {
 	auto const [x, y] = pointer_location();
-	float const itemtop(m_left_items_top + (float(m_clicked_line) * m_info_line_height));
-	float const itembottom(m_left_items_top + (float(m_clicked_line + 1) * m_info_line_height));
-	bool redraw(false);
+	float const itemtop(m_left_items_top + (float(m_clicked_line) * m_left_row_height));
+	float const itembottom(m_left_items_top + (float(m_clicked_line + 1) * m_left_row_height));
 
-	if (is_left_up_arrow(m_clicked_line) || is_left_down_arrow(m_clicked_line))
+	// check for conversion to touch scroll
+	if (ui_event::pointer::TOUCH == uievt.pointer_type)
 	{
-		// top or bottom line is a scroll arrow
-		bool const reentered(reentered_rect(m_last_pointer.first, m_last_pointer.second, x, y, m_left_items_hbounds.first, itemtop, m_left_items_hbounds.second, itembottom));
-		if (reentered)
-		{
-			auto const now(std::chrono::steady_clock::now());
-			if (now >= m_scroll_repeat)
-			{
-				m_scroll_repeat = now + std::chrono::milliseconds(100);
-				if (!m_clicked_line)
-				{
-					--m_left_visible_top;
-					m_filter_highlight = std::min(m_left_visible_top + m_left_visible_lines - 2, m_filter_highlight);
-					if (left_at_top())
-						m_pointer_action = pointer_action::NONE;
-				}
-				else
-				{
-					++m_left_visible_top;
-					m_filter_highlight = std::max(m_left_visible_top + 1, m_filter_highlight);
-					if (left_at_bottom())
-						m_pointer_action = pointer_action::NONE;
-				}
-				redraw = true;
-			}
-		}
-	}
-	else
-	{
-		// check for conversion to touch scroll
-		if (ui_event::pointer::TOUCH == uievt.pointer_type)
-		{
-			auto const [h, v] = check_drag_conversion(x, y, m_base_pointer.first, m_base_pointer.second, m_info_line_height);
-			if (h)
-			{
-				m_pointer_action = pointer_action::NONE;
-				return std::make_tuple(IPT_INVALID, false, true);
-			}
-			else if (v)
-			{
-				m_pointer_action = pointer_action::LEFT_DRAG;
-				m_last_pointer = m_base_pointer;
-				m_clicked_line = m_left_visible_top;
-				return update_left_drag(changed, uievt);
-			}
-		}
-
-		// this is a filter - check to see if they released over the item
-		if ((uievt.pointer_released & 0x01) && (x >= m_left_items_hbounds.first) && (x < m_left_items_hbounds.second) && (y >= itemtop) && (y < itembottom))
+		auto const [h, v] = check_drag_conversion(x, y, m_base_pointer.first, m_base_pointer.second, m_info_line_height);
+		if (h)
 		{
 			m_pointer_action = pointer_action::NONE;
-			filter_selected(m_left_visible_top + m_clicked_line);
-			return std::make_tuple(IPT_CUSTOM, false, true); // return IPT_CUSTOM to stop processing events
+			return std::make_tuple(IPT_INVALID, false, true);
 		}
+		else if (v)
+		{
+			m_pointer_action = pointer_action::LEFT_DRAG;
+			m_last_pointer = m_base_pointer;
+			m_clicked_line = m_left_visible_top;
+			return update_left_drag(changed, uievt);
+		}
+	}
+
+	// this is a filter - check to see if they released over the item
+	if ((uievt.pointer_released & 0x01) && (x >= m_left_items_hbounds.first) && (x < m_left_items_hbounds.second) && (y >= itemtop) && (y < itembottom))
+	{
+		m_pointer_action = pointer_action::NONE;
+		filter_selected(m_left_visible_top + m_clicked_line);
+		return std::make_tuple(IPT_CUSTOM, false, true);
 	}
 
 	// stop tracking if the primary button is released or another button is pressed
@@ -2865,7 +2713,7 @@ std::tuple<int, bool, bool> menu_select_launch::update_left_track_line(bool chan
 		m_pointer_action = pointer_action::NONE;
 	if (pointer_action::NONE != m_pointer_action)
 		m_last_pointer = std::make_pair(x, y);
-	return std::make_tuple(IPT_INVALID, pointer_action::NONE != m_pointer_action, redraw);
+	return std::make_tuple(IPT_INVALID, pointer_action::NONE != m_pointer_action, false);
 }
 
 
@@ -2873,17 +2721,17 @@ std::tuple<int, bool, bool> menu_select_launch::update_left_track_line(bool chan
 //  track left panel touch drag scroll
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::update_left_drag(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::update_left_drag(bool changed, ui_event const &uievt)
 {
 	auto const newtop(drag_scroll(
-			pointer_location().second, m_base_pointer.second, m_last_pointer.second, -m_info_line_height,
+			pointer_location().second, m_base_pointer.second, m_last_pointer.second, -m_left_row_height,
 			m_clicked_line, 0, m_left_item_count - m_left_visible_lines));
 	bool const moved(newtop != m_left_visible_top);
 	if (moved)
 	{
-		// scroll and move the selection if necessary to keep it in the visible range
+		// scroll and move the highlight if necessary to keep it in the visible range
 		m_left_visible_top = newtop;
-		int const first(left_at_top() ? 0 : (newtop + 1));
+		int const first(newtop ? (newtop + 1) : 0);
 		int const last(newtop + m_left_visible_lines - (left_at_bottom() ? 1 : 2));
 		m_filter_highlight = std::clamp(m_filter_highlight, first, last);
 	}
@@ -2899,9 +2747,9 @@ std::tuple<int, bool, bool> menu_select_launch::update_left_drag(bool changed, u
 //  track click on right panel tab
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::update_right_track_tab(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::update_right_track_tab(bool changed, ui_event const &uievt)
 {
-	// see if it was released inside the divider
+	// see if it was released inside the tab
 	if (uievt.pointer_released & 0x01)
 	{
 		m_pointer_action = pointer_action::NONE;
@@ -2911,14 +2759,14 @@ std::tuple<int, bool, bool> menu_select_launch::update_right_track_tab(bool chan
 		if ((x >= left) && (x < right) && (y >= m_primary_vbounds.first) && (y < m_right_tabs_bottom))
 		{
 			m_right_panel = m_clicked_line;
-			return std::make_tuple(IPT_CUSTOM, false, true); // return IPT_CUSTOM to stop processing events
+			return std::make_tuple(IPT_CUSTOM, false, true);
 		}
 	}
 
 	// stop tracking if another button is pressed
 	if (uievt.pointer_pressed & ~u32(0x01))
 		m_pointer_action = pointer_action::NONE;
-	return std::make_tuple(IPT_INVALID, pointer_action::NONE != m_pointer_action, pointer_action::DIVIDER_TRACK != m_pointer_action);
+	return std::make_tuple(IPT_INVALID, pointer_action::NONE != m_pointer_action, pointer_action::RIGHT_TRACK_TAB != m_pointer_action);
 }
 
 
@@ -2926,7 +2774,7 @@ std::tuple<int, bool, bool> menu_select_launch::update_right_track_tab(bool chan
 //  track right panel heading left/right arrows
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::update_right_track_arrow(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::update_right_track_arrow(bool changed, ui_event const &uievt)
 {
 	auto const [x, y] = pointer_location();
 	float const left(m_clicked_line ? (m_right_content_hbounds.second - lr_border() - lr_arrow_width()) : (m_right_content_hbounds.first + lr_border()));
@@ -2958,53 +2806,10 @@ std::tuple<int, bool, bool> menu_select_launch::update_right_track_arrow(bool ch
 
 
 //-------------------------------------------------
-//  track right scroll arrows
-//-------------------------------------------------
-
-std::tuple<int, bool, bool> menu_select_launch::update_right_track_line(bool changed, ui_event const &uievt)
-{
-	auto const [x, y] = pointer_location();
-	float const itemtop(m_right_content_vbounds.first + (float(m_clicked_line) * m_info_line_height));
-	float const itembottom(m_right_content_vbounds.first + (float(m_clicked_line + 1) * m_info_line_height));
-	bool redraw(false);
-
-	bool const reentered(reentered_rect(m_last_pointer.first, m_last_pointer.second, x, y, m_right_content_hbounds.first, itemtop, m_right_content_hbounds.second, itembottom));
-	if (reentered)
-	{
-		auto const now(std::chrono::steady_clock::now());
-		if (now >= m_scroll_repeat)
-		{
-			m_scroll_repeat = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
-			if (!m_clicked_line)
-			{
-				--m_topline_datsview;
-				if (info_at_top())
-					m_pointer_action = pointer_action::NONE;
-			}
-			else
-			{
-				++m_topline_datsview;
-				if (info_at_bottom())
-					m_pointer_action = pointer_action::NONE;
-			}
-			redraw = true;
-		}
-	}
-
-	// stop tracking if the primary button is released or another button is pressed
-	if ((uievt.pointer_released & 0x01) || (uievt.pointer_pressed & ~u32(0x01)))
-		m_pointer_action = pointer_action::NONE;
-	if (pointer_action::NONE != m_pointer_action)
-		m_last_pointer = std::make_pair(x, y);
-	return std::make_tuple(IPT_INVALID, pointer_action::NONE != m_pointer_action, redraw);
-}
-
-
-//-------------------------------------------------
 //  track panel heading touch drag switch
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::update_right_switch(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::update_right_switch(bool changed, ui_event const &uievt)
 {
 	// get new page
 	ui_software_info const *software;
@@ -3048,10 +2853,10 @@ std::tuple<int, bool, bool> menu_select_launch::update_right_switch(bool changed
 //  track right panel touch drag scroll
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::update_right_drag(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::update_right_drag(bool changed, ui_event const &uievt)
 {
 	auto const newtop(drag_scroll(
-			pointer_location().second, m_base_pointer.second, m_last_pointer.second, -m_info_line_height,
+			pointer_location().second, m_base_pointer.second, m_last_pointer.second, -m_right_row_height,
 			m_clicked_line, 0, m_total_lines - m_right_visible_lines));
 	bool const moved(newtop != m_topline_datsview);
 	m_topline_datsview = newtop;
@@ -3067,17 +2872,17 @@ std::tuple<int, bool, bool> menu_select_launch::update_right_drag(bool changed, 
 //  track click on toolbar button
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> menu_select_launch::update_toolbar_track(bool changed, ui_event const &uievt)
+pointer_result menu_select_launch::update_toolbar_track(bool changed, ui_event const &uievt)
 {
 	// see if it was released inside the button
 	if (uievt.pointer_released & 0x01)
 	{
 		m_pointer_action = pointer_action::NONE;
 		auto const [x, y] = pointer_location();
-		float const left((0 > m_clicked_line) ? m_toolbar_backtrack_left : (m_toolbar_main_left + (float(m_clicked_line) * m_toolbar_button_spacing)));
-		if ((x >= left) && (x < (left + m_toolbar_button_width)) && (y >= m_toolbar_button_vbounds.first) && (y < m_toolbar_button_vbounds.second))
+		int released_on(TOOLBAR_BACKTRACK);
+		if (toolbar_button_at(x, y, released_on) && (m_clicked_line == released_on))
 		{
-			if (0 > m_clicked_line)
+			if (TOOLBAR_BACKTRACK == m_clicked_line)
 			{
 				// backtrack button
 				stack_pop();
@@ -3085,10 +2890,21 @@ std::tuple<int, bool, bool> menu_select_launch::update_toolbar_track(bool change
 					machine().schedule_exit();
 				return std::make_tuple(IPT_UI_BACK, false, true);
 			}
+			else if (0 > m_clicked_line)
+			{
+				// the buttons that show and hide the panels
+				switch (m_clicked_line)
+				{
+				case TOOLBAR_LEFT_PANEL:   toggle_left_panel();   break;
+				case TOOLBAR_BOTTOM_PANEL: toggle_bottom_panel(); break;
+				default:                   toggle_right_panel();  break;
+				}
+				return std::make_tuple(IPT_CUSTOM, false, true);
+			}
 			else
 			{
 				// main buttons
-				auto const *const toolbar_bitmaps(m_is_swlist ? SW_TOOLBAR_BITMAPS : SYS_TOOLBAR_BITMAPS);
+				auto const *const toolbar_bitmaps(m_is_swlist ? SW_TOOLBAR_BITMAPS.data() : SYS_TOOLBAR_BITMAPS.data());
 				auto const [bitmap, action, need_selection] = toolbar_bitmaps[m_clicked_line];
 				switch (action)
 				{
@@ -3101,7 +2917,7 @@ std::tuple<int, bool, bool> menu_select_launch::update_toolbar_track(bool change
 				default:
 					return std::make_tuple(action, false, true);
 				}
-				return std::make_tuple(IPT_CUSTOM, false, true); // return IPT_CUSTOM to stop processing events
+				return std::make_tuple(IPT_CUSTOM, false, true);
 			}
 		}
 	}
@@ -3114,57 +2930,13 @@ std::tuple<int, bool, bool> menu_select_launch::update_toolbar_track(bool change
 
 
 //-------------------------------------------------
-//  track click on divider
-//-------------------------------------------------
-
-std::tuple<int, bool, bool> menu_select_launch::update_divider_track(bool changed, ui_event const &uievt)
-{
-	// see if it was released inside the divider
-	if (uievt.pointer_released & 0x01)
-	{
-		m_pointer_action = pointer_action::NONE;
-		auto const [x, y] = pointer_location();
-		float const left(m_clicked_line ? right_divider_left() : left_divider_left());
-		float const right(m_clicked_line ? right_divider_right() : left_divider_right());
-		if ((x >= left) && (x < right) && (y >= m_primary_vbounds.first) && (y < m_primary_vbounds.second))
-		{
-			if (m_clicked_line)
-			{
-				if ((get_focus() == focused_menu::RIGHTTOP) || (get_focus() == focused_menu::RIGHTBOTTOM))
-				{
-					set_focus(focused_menu::MAIN);
-					select_prev();
-				}
-				m_panels_status ^= HIDE_RIGHT_PANEL;
-			}
-			else
-			{
-				if (get_focus() == focused_menu::LEFT)
-				{
-					set_focus(focused_menu::MAIN);
-					select_prev();
-				}
-				m_panels_status ^= HIDE_LEFT_PANEL;
-			}
-			return std::make_tuple(IPT_CUSTOM, false, true); // return IPT_CUSTOM to stop processing events
-		}
-	}
-
-	// stop tracking if another button is pressed
-	if (uievt.pointer_pressed & ~u32(0x01))
-		m_pointer_action = pointer_action::NONE;
-	return std::make_tuple(IPT_INVALID, pointer_action::NONE != m_pointer_action, pointer_action::DIVIDER_TRACK != m_pointer_action);
-}
-
-
-//-------------------------------------------------
 //  move selection to visible range
 //-------------------------------------------------
 
 bool menu_select_launch::main_force_visible_selection()
 {
-	int const first(main_at_top() ? 0 : (top_line + 1));
-	int const last(top_line + m_primary_lines - (main_at_bottom() ? 1 : 2));
+	int const first(top_line);
+	int const last((std::min)(top_line + m_visible_lines, m_available_items) - 1);
 	if (selected_index() < m_available_items)
 	{
 		int const restricted(std::clamp(selected_index(), first, last));
@@ -3196,17 +2968,37 @@ bool menu_select_launch::main_force_visible_selection()
 
 void menu_select_launch::draw(u32 flags)
 {
-
 	// recompute height of primary menu area if necessary
 	if (m_primary_vbounds.first >= m_primary_vbounds.second)
 	{
+		// the panels get the menu's padding and its margin from the screen edges; the header above and the info below
+		// are reserved with their gaps to the panels
 		float const pixelheight(target_size().second);
-		float const lines(std::floor((1.0F - (4.0F * tb_border()) - get_customtop() - get_custombottom()) / line_height()));
-		float const itemsheight(line_height() * lines);
-		float const space(1.0F - itemsheight - get_customtop() - get_custombottom());
-		m_primary_items_top = std::round((get_customtop() + (0.5F * space)) * pixelheight) / pixelheight;
-		m_primary_vbounds = std::make_pair(m_primary_items_top - tb_border(), m_primary_items_top + itemsheight + tb_border());
+		float const panel_tb_border(2.0F * tb_border());
+		float const margin(2.0F * tb_border());
+		float const available(1.0F - (2.0F * (margin + panel_tb_border)) - get_customtop() - get_custombottom());
+		// the list shows as many rows as fit what the header and the info leave, the fixed items after them among them;
+		// the rows are counted free of rounding, so that they are as many at every size of the target
+		float const fitting(std::floor(available / ui().target_row_height()));
+		set_row_height(ui().target_row_height());
+		m_rows_leftover_quarter = 0.25F * (available - (row_height() * fitting));
+		auto const on_pixels = [&pixelheight] (float value) { return std::round(value * pixelheight) / pixelheight; };
+		float const lines((std::max)(0.0F, fitting));
+		float const panels_top(on_pixels(margin + get_customtop() + (2.0F * m_rows_leftover_quarter)));
+		m_primary_items_top = on_pixels(panels_top + panel_tb_border);
+		m_primary_vbounds = std::make_pair(
+				on_pixels(m_primary_items_top - panel_tb_border),
+				on_pixels(m_primary_items_top + (row_height() * lines) + panel_tb_border));
 		m_primary_lines = int(lines) - m_skip_main_items;
+
+		// the header is a line of text in a box of its padding above the panels, and the info four lines in as many
+		// rows in a box of its padding below them
+		m_header_vbounds = std::make_pair(
+				on_pixels(panels_top - tb_border() - m_rows_leftover_quarter - row_height() - (2.0F * tb_border())),
+				on_pixels(panels_top - tb_border() - m_rows_leftover_quarter));
+		m_footer_vbounds = std::make_pair(
+				on_pixels(m_primary_vbounds.second + tb_border() + m_rows_leftover_quarter),
+				on_pixels(m_primary_vbounds.second + tb_border() + m_rows_leftover_quarter + (4.0F * row_height()) + (2.0F * tb_border())));
 	}
 
 	// ensure the selection is visible
@@ -3229,30 +3021,59 @@ void menu_select_launch::draw(u32 flags)
 	}
 	else if (selection < m_available_items)
 	{
-		if ((selection >= (top_line + m_visible_lines)) || (selection <= top_line))
+		if ((selection >= (top_line + m_visible_lines)) || (selection < top_line))
 			top_line = (std::max)(selection - (m_visible_lines / 2), 0);
 		if ((top_line + m_visible_lines) >= m_available_items)
 			top_line = m_available_items - m_visible_lines;
-		else if (selection >= (top_line + m_visible_lines - 2))
-			top_line = selection - m_visible_lines + ((selection == (m_available_items - 1)) ? 1: 2);
 	}
 	if ((m_focus == focused_menu::MAIN) && (selected_index() < m_available_items))
 		m_prev_selected = nullptr;
 
-	// draw background, left and right panels, and outline of main box
+	if (!show_left_panel())
+		m_left_scrollbar.hide();
+	if (!show_right_panel() || (RP_INFOS != m_right_panel))
+		m_info_scrollbar.hide();
+
 	draw_background();
+
+	// the shadows of the header and of the info go first, under the panels, which let what is under them show, and so
+	// does the shadow of the list, under the panels at its sides
+	ui().painter().shadow(container(), left_panel_left(), m_header_vbounds.first, right_panel_right(), m_header_vbounds.second, ui().box_radius());
+	if (show_bottom_panel())
+		ui().painter().shadow(container(), left_panel_left(), m_footer_vbounds.first, right_panel_right(), m_footer_vbounds.second, ui().box_radius());
+	if (0.0F <= m_left_panel_width)
+		ui().painter().shadow(container(), main_panel_left(), m_primary_vbounds.first, main_panel_right(), m_primary_vbounds.second, ui().box_radius());
+
 	draw_left_panel(flags);
 	draw_right_panel(flags);
 	ui().draw_outlined_box(
 			container(),
-			left_divider_right(), m_primary_vbounds.first, right_divider_left(), m_primary_vbounds.second,
-			ui().colors().background_color());
+			main_panel_left(), m_primary_vbounds.first, main_panel_right(), m_primary_vbounds.second,
+			ui().colors().background_color(), false);
 
-	// calculate horizontal geometry of main item list
-	m_primary_items_hbounds = std::make_pair(left_divider_right() + lr_border(), right_divider_left() - lr_border());
+	// calculate horizontal geometry of main item list, a panel border inside the panel; the list gives up a column at
+	// its right for its scrollbar when it scrolls
+	m_primary_items_hbounds = std::make_pair(main_panel_left() + (2.0F * lr_border()), main_panel_right() - (2.0F * lr_border()));
+	float const scroll_right(m_primary_items_hbounds.second - lr_border());
+	float const scroll_column((m_available_items > m_visible_lines) ? (ui().scrollbar_column() * x_aspect()) : 0.0F);
+	m_primary_items_right = scroll_right - scroll_column;
+	m_main_scrollbar.layout(
+			m_primary_items_right, m_primary_items_top, scroll_right, m_primary_items_top + (float(m_visible_lines) * row_height()),
+			m_available_items, m_visible_lines, top_line);
+	m_main_scrollbar.draw(container(), scrollbar_active(m_main_scrollbar));
+	float const item_pill_left(m_primary_items_hbounds.first + (0.5F * lr_border()));
+	float const item_pill_right(m_primary_items_right - (0.5F * lr_border()));
+
+	// keep dividers faint so they don't compete with the selection ring
+	rgb_t separator(ui().colors().text_color());
+	separator.set_a(0x40);
 	float const item_text_left(m_primary_items_hbounds.first + gutter_width());
-	float const item_text_width(m_primary_items_hbounds.second - m_primary_items_hbounds.first - (2.0F * gutter_width()));
+	// the text of a row starts after its star, and after the icon of its item where the rows have icons, and ends a
+	// border before the sign of its information
 	float const icon_offset(m_has_icons ? (1.5F * ud_arrow_width()) : 0.0F);
+	float const item_text_width(row_text_right() - row_text_left() - gutter_width() - icon_offset);
+	float const item_full_width(m_primary_items_right - item_text_left - gutter_width());
+	float const signs_live(!m_ui_error && !(flags & PROCESS_NOINPUT) && pointer_idle());
 
 	// draw main scrolling items
 	for (int linenum = 0; linenum < m_visible_lines; linenum++)
@@ -3260,81 +3081,68 @@ void menu_select_launch::draw(u32 flags)
 		int const itemnum(top_line + linenum);
 		menu_item const &pitem(item(itemnum));
 		std::string_view const itemtext(pitem.text());
-		float const linetop(m_primary_items_top + (float(linenum) * line_height()));
-		float const linebottom(linetop + line_height());
+		float const linetop(m_primary_items_top + (float(linenum) * row_height()));
+		float const linebottom(linetop + row_height());
+		float const text_y(linetop + text_offset());
 
 		// work out colours
 		rgb_t fgcolor = ui().colors().text_color();
 		rgb_t bgcolor = ui().colors().text_bg_color();
 		rgb_t fgcolor_clone = ui().colors().clone_color();
-		bool const hovered(is_selectable(pitem) && pointer_in_rect(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom));
-		bool const pointerline((pointer_action::MAIN_TRACK_LINE == m_pointer_action) && (linenum == m_clicked_line));
+		bool const hovered(is_selectable(pitem) && pointer_in_rect(m_primary_items_hbounds.first, linetop, m_primary_items_right, linebottom));
+		bool const pointerline(((pointer_action::MAIN_TRACK_LINE == m_pointer_action) || (pointer_action::MAIN_TRACK_GLYPH == m_pointer_action)) && (linenum == m_clicked_line));
 		bool const rclickline((pointer_action::MAIN_TRACK_RBUTTON == m_pointer_action) && (linenum == m_clicked_line));
 		if (!rclickline && is_selected(itemnum) && (get_focus() == focused_menu::MAIN))
 		{
 			// if we're selected, draw with a different background
 			fgcolor = fgcolor_clone = ui().colors().selected_color();
 			bgcolor = ui().colors().selected_bg_color();
-			ui().draw_textured_box(
-					container(),
-					m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom,
-					bgcolor, ui().colors().focus_outline_color(),
-					hilight_main_texture(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_TEXWRAP(1));
+			highlight(item_pill_left, linetop, item_pill_right, linebottom, bgcolor.set_a(0xff));
+			focus_ring(item_pill_left, linetop, item_pill_right, linebottom);
 		}
 		else if ((pointerline || rclickline) && hovered)
 		{
-			// draw selected highlight for tracked item
-			fgcolor = fgcolor_clone = ui().colors().selected_color();
-			bgcolor = ui().colors().selected_bg_color();
-			highlight(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom, bgcolor);
+				// draw selected highlight for tracked item
+				fgcolor = fgcolor_clone = ui().colors().selected_color();
+				bgcolor = ui().colors().selected_bg_color();
+				highlight(item_pill_left, linetop, item_pill_right, linebottom, bgcolor);
 		}
 		else if (pointerline || rclickline || (!m_ui_error && !(flags & PROCESS_NOINPUT) && hovered && pointer_idle()))
 		{
-			// draw hover highlight when hovered over or dragged off
-			fgcolor = fgcolor_clone = ui().colors().mouseover_color();
-			bgcolor = ui().colors().mouseover_bg_color();
-			highlight(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom, bgcolor);
+				// draw hover highlight when hovered over or dragged off
+				fgcolor = fgcolor_clone = ui().colors().mouseover_color();
+				bgcolor = ui().colors().mouseover_bg_color();
+				highlight(item_pill_left, linetop, item_pill_right, linebottom, bgcolor);
 		}
 		else if (pitem.ref() == m_prev_selected)
 		{
 			fgcolor = fgcolor_clone = ui().colors().mouseover_color();
 			bgcolor = ui().colors().mouseover_bg_color();
-			ui().draw_textured_box(
-					container(),
-					m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom,
-					bgcolor, ui().colors().focus_outline_color(),
-					hilight_main_texture(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_TEXWRAP(1));
+			highlight(item_pill_left, linetop, item_pill_right, linebottom, bgcolor);
 		}
 
-		if ((!linenum && top_line) || ((linenum == (m_visible_lines - 1)) && (itemnum != m_available_items - 1)))
-		{
-			// if we're on the top or bottom line, display the up or down arrow
-			draw_arrow(
-					0.5F * (m_primary_items_hbounds.first + m_primary_items_hbounds.second - ud_arrow_width()), linetop + (0.25F * line_height()),
-					0.5F * (m_primary_items_hbounds.first + m_primary_items_hbounds.second + ud_arrow_width()), linetop + (0.75F * line_height()),
-					fgcolor,
-					linenum ? (ROT0 ^ ORIENTATION_FLIP_Y) : ROT0);
-		}
-		else if (pitem.type() == menu_item_type::SEPARATOR)
+		if (pitem.type() == menu_item_type::SEPARATOR)
 		{
 			// if we're just a divider, draw a line
 			container().add_line(
-					m_primary_items_hbounds.first, linetop + (0.5F * line_height()),
-					m_primary_items_hbounds.second, linetop + (0.5F * line_height()),
-					UI_LINE_WIDTH, ui().colors().text_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+					item_pill_left, linetop + (0.5F * row_height()),
+					item_pill_right, linetop + (0.5F * row_height()),
+					line_width(), separator, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 		}
 		else
 		{
 			bool const item_deemphasize(pitem.flags() & FLAG_DEEMPHASIZE);
+			if (is_selectable(pitem))
+				draw_row_glyphs(linenum, pitem.ref(), text_y, item_deemphasize ? fgcolor_clone : fgcolor, signs_live);
 			if (m_has_icons)
-				draw_icon(linenum, pitem.ref(), item_text_left, linetop);
+				draw_icon(linenum, pitem.ref(), row_text_left(), text_y);
 			if (pitem.subtext().empty())
 			{
 				// draw the item left-aligned
 				ui().draw_text_full(
 						target(),
 						itemtext,
-						item_text_left + icon_offset, linetop, item_text_width - icon_offset,
+						row_text_left() + icon_offset, text_y, item_text_width,
 						text_layout::text_justify::LEFT, text_layout::word_wrapping::TRUNCATE,
 						mame_ui_manager::NORMAL, item_deemphasize ? fgcolor_clone : fgcolor, bgcolor,
 						nullptr, nullptr,
@@ -3351,7 +3159,7 @@ void menu_select_launch::draw(u32 flags)
 				ui().draw_text_full(
 						target(),
 						itemtext,
-						item_text_left + icon_offset, linetop, item_text_width - icon_offset - subitem_width,
+						row_text_left() + icon_offset, text_y, item_text_width - subitem_width,
 						text_layout::text_justify::LEFT, text_layout::word_wrapping::TRUNCATE,
 						mame_ui_manager::NORMAL, item_deemphasize ? fgcolor_clone : fgcolor, bgcolor,
 						&item_width, nullptr,
@@ -3361,7 +3169,7 @@ void menu_select_launch::draw(u32 flags)
 				ui().draw_text_full(
 						target(),
 						subitem_text,
-						item_text_left + icon_offset + item_width, linetop, item_text_width - icon_offset - item_width,
+						row_text_left() + icon_offset + item_width, text_y, item_text_width - item_width,
 						text_layout::text_justify::RIGHT, text_layout::word_wrapping::NEVER,
 						mame_ui_manager::NORMAL, item_deemphasize ? fgcolor_clone : fgcolor, bgcolor,
 						nullptr, nullptr,
@@ -3376,8 +3184,9 @@ void menu_select_launch::draw(u32 flags)
 		int const itemnum(m_available_items + linenum);
 		menu_item const &pitem(item(itemnum));
 		std::string_view const itemtext(pitem.text());
-		float const linetop(m_primary_items_top + (float(m_primary_lines + linenum) * line_height()));
-		float const linebottom(linetop + line_height());
+		float const linetop(m_primary_items_top + (float(m_primary_lines + linenum) * row_height()));
+		float const linebottom(linetop + row_height());
+		float const text_y(linetop + text_offset());
 
 		// work out colours
 		rgb_t fgcolor = ui().colors().text_color();
@@ -3387,29 +3196,26 @@ void menu_select_launch::draw(u32 flags)
 			// if we're selected, draw with a different background
 			fgcolor = ui().colors().selected_color();
 			bgcolor = ui().colors().selected_bg_color();
-			ui().draw_textured_box(
-					container(),
-					m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom,
-					bgcolor, ui().colors().focus_outline_color(),
-					hilight_main_texture(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_TEXWRAP(1));
+			highlight(item_pill_left, linetop, item_pill_right, linebottom, bgcolor.set_a(0xff));
+			focus_ring(item_pill_left, linetop, item_pill_right, linebottom);
 		}
 		else if (is_selectable(pitem))
 		{
-			bool const hovered(pointer_in_rect(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom));
+			bool const hovered(pointer_in_rect(m_primary_items_hbounds.first, linetop, m_primary_items_right, linebottom));
 			bool const pointerline((pointer_action::MAIN_TRACK_LINE == m_pointer_action) && ((m_primary_lines + linenum) == m_clicked_line));
 			if (pointerline && hovered)
 			{
-				// draw selected highlight for tracked item
-				fgcolor = ui().colors().selected_color();
-				bgcolor = ui().colors().selected_bg_color();
-				highlight(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom, bgcolor);
+					// draw selected highlight for tracked item
+					fgcolor = ui().colors().selected_color();
+					bgcolor = ui().colors().selected_bg_color();
+					highlight(item_pill_left, linetop, item_pill_right, linebottom, bgcolor);
 			}
 			else if (pointerline || (!m_ui_error && !(flags & PROCESS_NOINPUT) && hovered && pointer_idle()))
 			{
-				// draw hover highlight when hovered over or dragged off
-				fgcolor = ui().colors().mouseover_color();
-				bgcolor = ui().colors().mouseover_bg_color();
-				highlight(m_primary_items_hbounds.first, linetop, m_primary_items_hbounds.second, linebottom, bgcolor);
+					// draw hover highlight when hovered over or dragged off
+					fgcolor = ui().colors().mouseover_color();
+					bgcolor = ui().colors().mouseover_bg_color();
+					highlight(item_pill_left, linetop, item_pill_right, linebottom, bgcolor);
 			}
 		}
 
@@ -3417,9 +3223,9 @@ void menu_select_launch::draw(u32 flags)
 		{
 			// if we're just a divider, draw a line
 			container().add_line(
-					m_primary_items_hbounds.first, linetop + (0.5F * line_height()),
-					m_primary_items_hbounds.second, linetop + (0.5F * line_height()),
-					UI_LINE_WIDTH, ui().colors().text_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+					item_pill_left, linetop + (0.5F * row_height()),
+					item_pill_right, linetop + (0.5F * row_height()),
+					line_width(), separator, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 		}
 		else
 		{
@@ -3427,7 +3233,7 @@ void menu_select_launch::draw(u32 flags)
 			ui().draw_text_full(
 					target(),
 					itemtext,
-					item_text_left, linetop, item_text_width,
+					item_text_left, text_y, item_full_width,
 					text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE,
 					mame_ui_manager::NORMAL, fgcolor, bgcolor,
 					nullptr, nullptr,
@@ -3440,7 +3246,7 @@ void menu_select_launch::draw(u32 flags)
 			flags,
 			get_selection_ref(),
 			get_customtop(), get_custombottom(),
-			lr_border(), m_primary_vbounds.first, 1.0F - lr_border(), m_primary_vbounds.second);
+			left_panel_left(), m_primary_vbounds.first, right_panel_right(), m_primary_vbounds.second);
 
 	// show error text if necessary
 	if (m_ui_error)
@@ -3448,9 +3254,6 @@ void menu_select_launch::draw(u32 flags)
 		container().add_rect(0.0F, 0.0F, 1.0F, 1.0F, ui().colors().overlay_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 		ui().draw_text_box(target(), m_error_text, text_layout::text_justify::CENTER, 0.5f, 0.5f, ui().colors().status_error_color());
 	}
-
-	// return the number of visible lines, minus 1 for top arrow and 1 for bottom arrow
-	m_visible_items = m_visible_lines - (top_line != 0) - (top_line + m_visible_lines != m_available_items);
 }
 
 
@@ -3462,21 +3265,34 @@ void menu_select_launch::draw_right_panel(u32 flags)
 {
 	if (show_right_panel())
 	{
-		m_right_panel_width = 0.3F - m_divider_width;
+		m_right_panel_width = 0.3F;
 
-		ui().draw_outlined_box(
+		// the panel is filled whole and outlined by its tabs: they draw the outline from the top down to the line under
+		// them, and it goes on from their sides at the edges of the panel
+		ui().painter().shadow(
 				container(), right_panel_left(), m_primary_vbounds.first, right_panel_right(), m_primary_vbounds.second,
-				ui().colors().background_color());
+				ui().box_radius());
+		ui().painter().fill(
+				container(), right_panel_left(), m_primary_vbounds.first, right_panel_right(), m_primary_vbounds.second,
+				ui().box_radius(), ui().colors().background_color());
 		draw_right_box_tabs(flags);
 
 		if (0.0F >= m_right_heading_top)
 		{
 			float const pixelheight(target_size().second);
-			m_right_heading_top = std::round((m_right_tabs_bottom + UI_LINE_WIDTH + tb_border()) * pixelheight) / pixelheight;
-			m_right_content_vbounds = std::make_pair(
-					std::round((m_right_heading_top + line_height() + tb_border()) * pixelheight) / pixelheight,
-					m_primary_vbounds.second - tb_border());
-			m_right_content_hbounds = std::make_pair(right_panel_left() + lr_border(), right_panel_right() - lr_border());
+			auto const on_pixels = [&pixelheight] (float value) { return std::round(value * pixelheight) / pixelheight; };
+			// under the tabs the heading is a line of text with the padding of the box above and below it, ended by a
+			// rule across the panel
+			m_right_heading_top = on_pixels(m_right_tabs_bottom + tb_border());
+			m_right_content_vbounds = std::make_pair(on_pixels(right_heading_rule() + (2.0F * tb_border())), on_pixels(m_primary_vbounds.second - (2.0F * tb_border())));
+			m_right_content_hbounds = std::make_pair(right_panel_left() + (2.0F * lr_border()), right_panel_right() - (2.0F * lr_border()));
+
+			// the lines that fit below the tabs and the heading are counted free of rounding, so that they are as many
+			// at every size of the target
+			int const lines(int(((m_primary_vbounds.second - m_primary_vbounds.first) - (2.0F * line_height()) - (8.0F * ui().box_tb_border()))
+					/ (ui().target_row_height() * ui().options().infos_size())));
+			if (0 < lines)
+				set_side_row(m_right_row_height, m_right_text_offset, (m_right_content_vbounds.second - m_right_content_vbounds.first) / float(lines), m_info_line_height, pixelheight);
 		}
 
 		if (m_right_panel == RP_IMAGES)
@@ -3488,8 +3304,6 @@ void menu_select_launch::draw_right_panel(u32 flags)
 	{
 		m_right_panel_width = 0.0F;
 	}
-
-	draw_divider(flags, 1.0F - lr_border() - m_right_panel_width - m_divider_width, true);
 }
 
 
@@ -3499,11 +3313,18 @@ void menu_select_launch::draw_right_panel(u32 flags)
 
 void menu_select_launch::draw_right_box_tabs(u32 flags)
 {
-	m_right_tabs_bottom = m_primary_vbounds.first + line_height();
+	// the tabs are the top of the panel itself, outlined as part of its border, round at the top as the panel is at its
+	// other corners; the tab shown is open at the bottom, where the panel lies under it
+	float const base(panel_header_rule(m_primary_vbounds.first));
+	float const tabs_top(m_primary_vbounds.first);
+	m_right_tabs_bottom = base;
+	float const tab_bottom(base + (0.5F * line_width()));
+	float const radius(ui().box_radius());
 
-	float const x1(1.0F - lr_border() - m_right_panel_width);
-	float const x2(1.0F - lr_border());
+	float const x1(right_panel_left());
+	float const x2(right_panel_right());
 	float const tabwidth = right_tab_width();
+	rgb_t const rule(ui().rule_color());
 
 	std::string const buffer[RP_LAST + 1] = { _(RIGHT_PANEL_NAMES[0].second), _(RIGHT_PANEL_NAMES[1].second) };
 
@@ -3519,18 +3340,17 @@ void menu_select_launch::draw_right_box_tabs(u32 flags)
 	for (int cells = RP_FIRST; cells <= RP_LAST; ++cells)
 	{
 		float const tableft(x1 + (float(cells - RP_FIRST) * tabwidth));
+		float const tab_right((RP_LAST == cells) ? x2 : (x1 + (float(cells - RP_FIRST + 1) * tabwidth)));
 
 		rgb_t fgcolor = ui().colors().text_color();
 		rgb_t bgcolor = ui().colors().text_bg_color();
+		bool filled(false), focused(false);
 		if ((focused_menu::RIGHTTOP == m_focus) && (cells == m_right_panel))
 		{
 			// draw primary highlight if keyboard focus is here
 			fgcolor = ui().colors().selected_color();
 			bgcolor = ui().colors().selected_bg_color();
-			ui().draw_textured_box(
-					container(),
-					tableft + UI_LINE_WIDTH, m_primary_vbounds.first + UI_LINE_WIDTH, tableft + tabwidth - UI_LINE_WIDTH, m_right_tabs_bottom,
-					bgcolor, ui().colors().focus_outline_color(), hilight_main_texture(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_TEXWRAP(1));
+			filled = focused = true;
 		}
 		else if (cells != m_right_panel)
 		{
@@ -3541,14 +3361,14 @@ void menu_select_launch::draw_right_box_tabs(u32 flags)
 				// draw selected highlight for tracked item
 				fgcolor = ui().colors().selected_color();
 				bgcolor = ui().colors().selected_bg_color();
-				highlight(tableft + UI_LINE_WIDTH, m_primary_vbounds.first + UI_LINE_WIDTH, tableft + tabwidth - UI_LINE_WIDTH, m_right_tabs_bottom, bgcolor);
+				filled = true;
 			}
 			else if (pointertab || (!m_ui_error && !(flags & PROCESS_NOINPUT) && hovered && pointer_idle()))
 			{
-				// draw hover highlight when hovered over or dragged off
-				fgcolor = ui().colors().mouseover_color();
-				bgcolor = ui().colors().mouseover_bg_color();
-				highlight(tableft + UI_LINE_WIDTH, m_primary_vbounds.first + UI_LINE_WIDTH, tableft + tabwidth - UI_LINE_WIDTH, m_right_tabs_bottom, bgcolor);
+					// draw hover highlight when hovered over or dragged off
+					fgcolor = ui().colors().mouseover_color();
+					bgcolor = ui().colors().mouseover_bg_color();
+					filled = true;
 			}
 			else
 			{
@@ -3557,34 +3377,38 @@ void menu_select_launch::draw_right_box_tabs(u32 flags)
 			}
 		}
 
+		// a tab filled in takes the shape of its outline, with round top corners; the outlines are drawn once all the
+		// tabs are filled, as the outline of the tab shown lies over the fill of the tab next to it
+		if (filled)
+			highlight(tableft, tabs_top, tab_right, tab_bottom, focused ? bgcolor.set_a(0xff) : bgcolor, box_corners::TOP);
+		if (focused)
+			focus_ring(tableft, tabs_top, tab_right, tab_bottom, box_corners::TOP);
+
 		ui().draw_text_full(
 				target(),
 				buffer[cells],
-				tableft + UI_LINE_WIDTH, m_primary_vbounds.first, tabwidth - UI_LINE_WIDTH,
+				tableft, tabs_top + tb_border() + (0.5F * (line_height() - (line_height() * text_size))), tab_right - tableft,
 				text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER,
 				mame_ui_manager::NORMAL, fgcolor, bgcolor, nullptr, nullptr,
 				line_height() * text_size);
+	}
 
-		// add lines when appropriate
-		if (RP_FIRST < cells)
-		{
-			container().add_line(
-					tableft, m_primary_vbounds.first, tableft, m_right_tabs_bottom,
-					UI_LINE_WIDTH, ui().colors().border_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-			if (m_right_panel == cells)
-			{
-				container().add_line(
-						x1, m_primary_vbounds.first + line_height(), tableft, m_right_tabs_bottom,
-						UI_LINE_WIDTH, ui().colors().border_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-			}
-		}
-	}
-	if (RP_LAST != m_right_panel)
-	{
-		container().add_line(
-				x1 + (float(m_right_panel + 1) * tabwidth), m_right_tabs_bottom, x2, m_right_tabs_bottom,
-				UI_LINE_WIDTH, ui().colors().border_color(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
-	}
+	// the tabs are outlined above the line under them; the outline of the panel goes on from their sides at its edges,
+	// down from the line under them to its bottom
+	ui().painter().tabs(container(), x1, x2, tabs_top, tab_bottom, RP_LAST - RP_FIRST + 1, int(m_right_panel) - RP_FIRST, radius, rule);
+	uint8_t const below_tabs(uint8_t(box_sides::BOTTOM) | uint8_t(box_sides::LEFT) | uint8_t(box_sides::RIGHT));
+	ui().painter().border(
+			container(), x1, tab_bottom, x2, m_primary_vbounds.second, radius, rule, box_corners::BOTTOM,
+			box_sides(below_tabs));
+
+	// the heading under the tabs ends in a rule across the panel; a line takes the pixels its ends fall in, so that its
+	// ends lie next to those of the borders, which lie on the pixels of the target
+	float const pixels(float(target_size().first));
+	float const rule_left((std::round(x1 * pixels) + 1.0F) / pixels);
+	float const rule_right((std::round(x2 * pixels) - 2.0F) / pixels);
+	container().add_line(
+			rule_left, right_heading_rule(), rule_right, right_heading_rule(),
+			line_width(), rule, PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 }
 
 
@@ -3599,23 +3423,22 @@ void menu_select_launch::draw_right_box_heading(u32 flags, bool larrow, bool rar
 
 	rgb_t fgcolor(ui().colors().text_color());
 	rgb_t bgcolor(ui().colors().text_bg_color());
+	float const pill_left(m_right_content_hbounds.first + (0.5F * lr_border()));
+	float const pill_right(m_right_content_hbounds.second - (0.5F * lr_border()));
 	if (pointer_action::RIGHT_SWITCH == m_pointer_action)
 	{
 		// touch swipe to switch
 		fgcolor = ui().colors().selected_color();
 		bgcolor = ui().colors().selected_bg_color();
-		highlight(m_right_content_hbounds.first, m_right_heading_top, m_right_content_hbounds.second, m_right_heading_top + line_height(), bgcolor);
+		highlight(pill_left, m_right_heading_top, pill_right, m_right_heading_top + line_height(), bgcolor);
 	}
 	else if (focused_menu::RIGHTBOTTOM == m_focus)
 	{
 		// keyboard focus
 		fgcolor = ui().colors().selected_color();
 		bgcolor = ui().colors().selected_bg_color();
-		ui().draw_textured_box(
-				container(),
-				m_right_content_hbounds.first, m_right_heading_top, m_right_content_hbounds.second, m_right_heading_top + line_height(),
-				bgcolor, ui().colors().focus_outline_color(),
-				hilight_main_texture(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA) | PRIMFLAG_TEXWRAP(1));
+		highlight(pill_left, m_right_heading_top, pill_right, m_right_heading_top + line_height(), bgcolor.set_a(0xff));
+		focus_ring(pill_left, m_right_heading_top, pill_right, m_right_heading_top + line_height());
 	}
 
 	ui().draw_text_full(
@@ -3671,7 +3494,7 @@ void menu_select_launch::arts_render(u32 flags)
 		m_cache.set_snapx_driver(nullptr);
 
 		// loads the image if necessary
-		if (!m_cache.snapx_software_is(software) || !snapx_valid() || m_switch_image)
+		if (!m_cache.snapx_software_is(software) || !snapx_set() || m_switch_image)
 		{
 			emu_file snapfile(get_arts_searchpath(), OPEN_FLAG_READ);
 			bitmap_argb32 tmp_bitmap;
@@ -3704,7 +3527,7 @@ void menu_select_launch::arts_render(u32 flags)
 		m_cache.set_snapx_software(nullptr);
 
 		// loads the image if necessary
-		if (!m_cache.snapx_driver_is(system->driver) || !snapx_valid() || m_switch_image)
+		if (!m_cache.snapx_driver_is(system->driver) || !snapx_set() || m_switch_image)
 		{
 			emu_file snapfile(get_arts_searchpath(), OPEN_FLAG_READ);
 			bitmap_argb32 tmp_bitmap;
@@ -3727,26 +3550,6 @@ void menu_select_launch::arts_render(u32 flags)
 
 void menu_select_launch::arts_render_images(bitmap_argb32 &&tmp_bitmap)
 {
-	// if it fails, use the default image
-	bool no_available(!tmp_bitmap.valid());
-	if (no_available)
-	{
-		tmp_bitmap.allocate(256, 256);
-		const bitmap_argb32 &src(m_cache.no_avail_bitmap());
-		for (int x = 0; x < 256; x++)
-		{
-			for (int y = 0; y < 256; y++)
-				tmp_bitmap.pix(y, x) = src.pix(y, x);
-		}
-	}
-
-	bitmap_argb32 &snapx_bitmap(m_cache.snapx_bitmap());
-	if (!tmp_bitmap.valid())
-	{
-		snapx_bitmap.reset();
-		return;
-	}
-
 	float const panel_width(m_right_content_hbounds.second - m_right_content_hbounds.first);
 	float const panel_height(m_right_content_vbounds.second - m_right_content_vbounds.first);
 
@@ -3759,6 +3562,18 @@ void menu_select_launch::arts_render_images(bitmap_argb32 &&tmp_bitmap)
 
 	int const panel_width_pixel(panel_width * screen_width);
 	int const panel_height_pixel(panel_height * screen_height);
+	bitmap_argb32 &snapx_bitmap(m_cache.snapx_bitmap());
+
+	// where there is no image, a transparent bitmap of the size of the panel is kept for the menus that show the image
+	// under this one, as they are drawn before it in the same frame
+	m_cache.set_no_image(!tmp_bitmap.valid());
+	if (!tmp_bitmap.valid())
+	{
+		snapx_bitmap.allocate(panel_width_pixel, panel_height_pixel);
+		snapx_bitmap.fill(0);
+		m_cache.snapx_texture()->set_bitmap(snapx_bitmap, snapx_bitmap.cliprect(), TEXFORMAT_ARGB32);
+		return;
+	}
 
 	// Calculate resize ratios for resizing
 	auto const ratioW(float(panel_width_pixel) / float(tmp_bitmap.width()));
@@ -3775,7 +3590,7 @@ void menu_select_launch::arts_render_images(bitmap_argb32 &&tmp_bitmap)
 		dest_xPixel = tmp_bitmap.width() * ratio;
 		dest_yPixel *= ratio;
 	}
-	else if ((ratioW < 1.0F) || (ratioH < 1.0F) || (ui().options().enlarge_snaps() && !no_available))
+	else if ((ratioW < 1.0F) || (ratioH < 1.0F) || ui().options().enlarge_snaps())
 	{
 		// resize the bitmap if necessary
 		float const ratio(std::min(ratioW, ratioH));
@@ -3815,13 +3630,28 @@ void menu_select_launch::arts_render_images(bitmap_argb32 &&tmp_bitmap)
 
 void menu_select_launch::draw_snapx()
 {
-	// if the image is available, loaded and valid, display it
-	if (snapx_valid())
+	if (m_cache.no_image())
+	{
+		draw_no_image();
+	}
+	else if (snapx_valid())
 	{
 		container().add_quad(
 				m_right_content_hbounds.first, m_right_content_vbounds.first, m_right_content_hbounds.second, m_right_content_vbounds.second,
 				rgb_t::white(), m_cache.snapx_texture(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 	}
+}
+
+
+//-------------------------------------------------
+//  draw_no_image - draw the sign of a missing image in the middle of the panel of the images
+//-------------------------------------------------
+
+void menu_select_launch::draw_no_image()
+{
+	draw_missing_content(
+			m_right_content_hbounds.first, m_right_content_vbounds.first, m_right_content_hbounds.second, m_right_content_vbounds.second,
+			ui::icon::NO_IMAGE, _("No image available"));
 }
 
 
@@ -3990,6 +3820,29 @@ bool menu_select_launch::has_multiple_bios(game_driver const &driver, s_bios &bi
 
 
 //-------------------------------------------------
+//  scroll_list - show the list a scrollbar belongs to from the given line on
+//-------------------------------------------------
+
+void menu_select_launch::scroll_list(mame_ui_manager::scrollbar const &bar, int top)
+{
+	if (&bar == &m_main_scrollbar)
+	{
+		top_line = top;
+		main_force_visible_selection();
+	}
+	else if (&bar == &m_left_scrollbar)
+	{
+		m_left_visible_top = top;
+		m_filter_highlight = std::clamp(m_filter_highlight, top ? (top + 1) : 0, (top + m_left_visible_lines) - (left_at_bottom() ? 1 : 2));
+	}
+	else
+	{
+		m_topline_datsview = top;
+	}
+}
+
+
+//-------------------------------------------------
 //  draw infos
 //-------------------------------------------------
 
@@ -4021,7 +3874,7 @@ void menu_select_launch::infos_render(u32 flags)
 				ui_globals::cur_sw_dats_view = 0;
 
 				m_items_list.clear();
-				mame_machine_manager::instance()->lua()->call_plugin("data_list", std::string(software->shortname).append(1, ',').append(software->listname).c_str(), m_items_list);
+				mame_machine_manager::instance()->lua()->call_plugin("data_list", info_set_name(*software), m_items_list);
 				ui_globals::cur_sw_dats_total = m_items_list.size() + 1;
 			}
 
@@ -4076,6 +3929,7 @@ void menu_select_launch::infos_render(u32 flags)
 	}
 	else
 	{
+		m_info_scrollbar.hide();
 		return;
 	}
 
@@ -4083,7 +3937,12 @@ void menu_select_launch::infos_render(u32 flags)
 	std::string_view const snaptext(m_info_view ? std::string_view(m_items_list[m_info_view - 1]) : first);
 	draw_right_box_heading(flags, 0 < m_info_view, (total - 1) > m_info_view, snaptext);
 
-	float const sc(m_right_panel_width - (2.0F * gutter_width()));
+	// the text keeps clear of the column the info gives up for its scrollbar when it scrolls
+	float const scroll_column(ui().scrollbar_column() * x_aspect());
+	float const scroll_right(m_right_content_hbounds.second - lr_border());
+	float const text_left(right_panel_left() + gutter_width());
+	float const text_right(scroll_right - scroll_column);
+	float const sc(text_right - text_left);
 	if (!m_info_layout || (m_info_layout->width() != sc))
 	{
 		m_info_layout.emplace(
@@ -4095,7 +3954,7 @@ void menu_select_launch::infos_render(u32 flags)
 		m_total_lines = m_info_layout->lines();
 	}
 
-	m_right_visible_lines = floor((m_right_content_vbounds.second - m_right_content_vbounds.first) / m_info_line_height);
+	m_right_visible_lines = floor((m_right_content_vbounds.second - m_right_content_vbounds.first) / m_right_row_height);
 	if (m_total_lines < m_right_visible_lines)
 		m_right_visible_lines = m_total_lines;
 	if (m_topline_datsview < 0)
@@ -4103,20 +3962,15 @@ void menu_select_launch::infos_render(u32 flags)
 	if ((m_topline_datsview + m_right_visible_lines) >= m_total_lines)
 		m_topline_datsview = m_total_lines - m_right_visible_lines;
 
-	// get the number of visible lines, minus 1 for top arrow and 1 for bottom arrow
-	bool const up_arrow(!info_at_top());
-	bool const down_arrow(!info_at_bottom());
-	int const r_visible_lines(m_right_visible_lines - (up_arrow ? 1 : 0) - (down_arrow ? 1 : 0));
+	m_info_scrollbar.layout(
+			text_right, m_right_content_vbounds.first, scroll_right,
+			m_right_content_vbounds.first + (float(m_right_visible_lines) * m_right_row_height),
+			m_total_lines, m_right_visible_lines, m_topline_datsview);
+	m_info_scrollbar.draw(container(), scrollbar_active(m_info_scrollbar));
 
-	if (up_arrow)
-		draw_info_arrow(flags, 0);
-	if (down_arrow)
-		draw_info_arrow(flags, m_right_visible_lines - 1);
-
-	m_info_layout->emit(
-			container(),
-			m_topline_datsview ? (m_topline_datsview + 1) : 0, r_visible_lines,
-			right_panel_left() + gutter_width(), m_right_content_vbounds.first + (m_topline_datsview ? m_info_line_height : 0.0f));
+	float const text_top(m_right_content_vbounds.first + m_right_text_offset);
+	for (int line = 0; m_right_visible_lines > line; ++line)
+		m_info_layout->emit(container(), m_topline_datsview + line, 1, text_left, text_top + (float(line) * m_right_row_height));
 }
 
 

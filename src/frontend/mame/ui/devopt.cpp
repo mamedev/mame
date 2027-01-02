@@ -39,6 +39,7 @@ menu_device_config::menu_device_config(
 	, m_mounted(machine().root_device().subdevice(slot->device().subtag(option->name())) != nullptr)
 {
 	set_process_flags(PROCESS_CUSTOM_NAV);
+	set_heading(m_option->devtype().fullname());
 }
 
 menu_device_config::~menu_device_config()

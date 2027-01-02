@@ -19,6 +19,7 @@
 #include "ui/moptions.h"
 #include "ui/slider.h"
 #include "ui/text.h"
+#include "ui/widgets.h"
 
 #include "render.h"
 
@@ -28,6 +29,7 @@
 #include <any>
 #include <cassert>
 #include <chrono>
+#include <cmath>
 #include <ctime>
 #include <functional>
 #include <set>
@@ -44,6 +46,7 @@ namespace ui {
 
 class menu_item;
 class machine_info;
+class panel_painter;
 
 } // namespace ui
 
@@ -55,9 +58,6 @@ class vector_device;
 ***************************************************************************/
 
 #define UI_MAX_FONT_HEIGHT      (1.0F / 15.0F)
-
-/* width of lines drawn in the UI */
-#define UI_LINE_WIDTH           (1.0F / 500.0F)
 
 
 /***************************************************************************
@@ -105,10 +105,14 @@ public:
 		rgb_t status_warning;
 		rgb_t status_error;
 		rgb_t focus_outline;
-		rgb_t focus_gradient_top;
-		rgb_t focus_gradient_bottom;
 		rgb_t overlay;
+		rgb_t hint;
+		rgb_t hint_text;
 	};
+
+	// the least alpha of the fills that cover what is under them: emulated screen text showing through panels makes
+	// them unreadable
+	static constexpr uint8_t PANEL_ALPHA = 0xfa;
 
 	// everything needed to define a palette: identifier, display name,
 	// per-token display names, and the token colours
@@ -120,7 +124,7 @@ public:
 		std::array<rgb_t, 16> colors;
 	};
 
-	static std::array<theme_palette, 5> const &predefined_palettes();
+	static std::array<theme_palette, 9> const &predefined_palettes();
 	std::array<palette_color, 16> const &palette_colors() const { return m_palette_colors; }
 
 	// pair accessors
@@ -154,9 +158,26 @@ public:
 	rgb_t status_error_color() const { return m_colors.status_error; }
 	rgb_t config_deemphasized_color() const { return m_colors.config_deemphasized; }
 	rgb_t focus_outline_color() const { return m_colors.focus_outline; }
-	rgb_t focus_gradient_top() const { return m_colors.focus_gradient_top; }
-	rgb_t focus_gradient_bottom() const { return m_colors.focus_gradient_bottom; }
 	rgb_t overlay_color() const { return m_colors.overlay; }
+	// background of hint boxes
+	rgb_t hint_bg_color() const { return m_colors.hint; }
+	// text on the background of hint boxes
+	rgb_t hint_text_color() const { return m_colors.hint_text; }
+	// the colour that stands out most on the fill, of the colours the palette puts on it; over is a translucent colour
+	// laid over the fill
+	rgb_t icon_color(rgb_t const &fill, rgb_t const &over = rgb_t::transparent()) const
+	{
+		float const opacity(float(over.a()) / 255.0F);
+		auto const blended = [opacity] (uint8_t under, uint8_t above)
+		{
+			return uint8_t((float(above) * opacity) + (float(under) * (1.0F - opacity)));
+		};
+		rgb_t const surface(blended(fill.r(), over.r()), blended(fill.g(), over.g()), blended(fill.b(), over.b()));
+		return contrasting_color(surface, { m_colors.colored_text, m_colors.normal.foreground, m_colors.background });
+	}
+	// of the colours given, the one that stands out most on the surface; the first where none of the others stands out
+	// more
+	static rgb_t contrasting_color(rgb_t const &surface, std::initializer_list<rgb_t> const &colors);
 
 	// load a predefined palette by stable ID
 	bool load_palette(char const *palette);
@@ -211,6 +232,8 @@ public:
 	bool single_step() const { return m_single_step; }
 	ui_options &options() { return m_ui_options; }
 	ui_colors &colors() { return m_ui_colors; }
+	ui::panel_painter &painter() const { assert(m_painter); return *m_painter; }
+	ui::icon_store &icons() const { assert(m_icons); return *m_icons; }
 	ui::machine_info &machine_info() const { assert(m_machine_info); return *m_machine_info; }
 
 	// setters
@@ -227,25 +250,99 @@ public:
 	// getting display font and metrics
 	render_font *get_font();
 	float get_line_height(render_target &target, float scale = 1.0F);
+	// the height of a row: the font_rows'th part of the target, whatever its size. the lists take their rows from it,
+	// and the panels their units
+	float target_row_height() const { return m_row_height; }
+	// the height of the text: what the padding leaves of the row
 	float target_font_height() const { return m_target_font_height; }
 	float get_char_width(render_target &target, char32_t ch);
 	float get_string_width(render_target &target, std::string_view s);
 	float get_string_width(render_target &target, std::string_view s, float text_size);
-	float box_lr_border() const { return target_font_height() * 0.25F; }
-	float box_tb_border() const { return target_font_height() * 0.25F; }
+	// the padding the boxes keep around their content, a fifth of a row
+	float box_lr_border() const { return target_row_height() * 0.2F; }
+	float box_tb_border() const { return target_row_height() * 0.2F; }
+	// the width of the thumb of a scrollbar and of the column a list gives up for it; the bar hugs the right of its
+	// column
+	float scrollbar_width() const { return target_row_height() * 0.25F; }
+	float scrollbar_column() const { return target_row_height() * 0.75F; }
+	// a pixel of the target, whatever its size
+	float line_width(render_target &target) const { return 1.0F / float(target.height()); }
+	// the colour of the rules and of the borders of the boxes: half the alpha of the border colour of the palette
+	rgb_t rule_color() { return rgb_t(colors().border_color()).set_a(colors().border_color().a() / 2); }
+	float box_radius() const { return target_row_height() * 0.4F; }
 
+	// the scrollbar of a list: laid out when the list is drawn, it then tells what the pointer is on
+	class scrollbar
+	{
+	public:
+		scrollbar(mame_ui_manager &ui) noexcept : m_ui(ui) { }
+
+	// for a list of total lines of which visible are in view from top on; it shows only if the list does not fit
+	void layout(float x0, float y0, float x1, float y1, int total, int visible, int top) noexcept;
+		bool shown() const noexcept { return (0 < m_total) && (m_visible < m_total); }
+		// the list is not drawn: the bar takes no pointer and draws nothing until it is laid out again
+		void hide() noexcept { m_total = m_visible = 0; }
+
+		// what the pointer at (x, y) is on
+		enum class part { NONE, THUMB, TRACK };
+		part hit(float x, float y) const noexcept;
+
+		// the thumb is grabbed: dragged on, it keeps the point of it that was grabbed under the pointer
+		void grab() noexcept { m_grab_top = m_top; }
+		int dragged_top(float y, float grab_y) const noexcept;
+		// the first line for the track pressed at y: a page towards it
+		int paged_top(float y) const noexcept;
+
+		// the thumb stands out if the pointer is on the bar
+		void draw(render_container &container, bool active) const;
+
+	private:
+		// the thumb, from its top to its bottom
+		std::pair<float, float> thumb() const noexcept;
+
+		mame_ui_manager             &m_ui;
+		float                       m_x0 = 0.0F;
+		float                       m_y0 = 0.0F;
+		float                       m_x1 = 0.0F;
+		float                       m_y1 = 0.0F;
+		int                         m_total = 0;
+		int                         m_visible = 0;
+		int                         m_top = 0;
+		int                         m_grab_top = 0;
+	};
 	// drawing boxes and text
-	void draw_outlined_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t backcolor);
-	void draw_outlined_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t fgcolor, rgb_t bgcolor);
-	void draw_textured_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t backcolor, rgb_t linecolor, render_texture *texture = nullptr, uint32_t flags = PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+	// the box of a panel: its drop shadow, its fill and a border a pixel wide. the shadow can be left out and drawn
+	// first, so that it does not lie under another box; the corners on a side where the box lies on another are square,
+	// and the border is open on the sides left out of sides
+	void draw_outlined_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t backcolor, bool shadow = true, ui::box_corners round = ui::box_corners::ALL, ui::box_sides sides = ui::box_sides::ALL);
+	// a box in colours of its own, as a plugin draws one over a game: its fill and a border a pixel wide
+	void draw_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t fill, rgb_t border);
+	// a box of a fill and a border of its own is drawn with draw_box: a colour where the shadow is asked for does not
+	// compile
+	void draw_outlined_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t backcolor, rgb_t not_the_shadow) = delete;
+	// the box of a hint: no drop shadow and tighter corners than a panel; where it lies in a corner of a panel, the
+	// corner of the panel there
+	void draw_hint_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t backcolor, ui::box_corners round = ui::box_corners::ALL);
+	// the box of a title, in the colour the palette accents its headings in
+	void draw_title_box(render_container &container, float x0, float y0, float x1, float y1, rgb_t fill, bool shadow = true, ui::box_corners round = ui::box_corners::ALL, ui::box_sides sides = ui::box_sides::ALL);
 	void draw_text(render_target &target, std::string_view buf, float x, float y);
 	void draw_text_full(render_target &target, std::string_view origs, float x, float y, float origwrapwidth, ui::text_layout::text_justify justify, ui::text_layout::word_wrapping wrap, draw_mode draw, rgb_t fgcolor, rgb_t bgcolor, float *totalwidth = nullptr, float *totalheight = nullptr);
 	void draw_text_full(render_target &target, std::string_view origs, float x, float y, float origwrapwidth, ui::text_layout::text_justify justify, ui::text_layout::word_wrapping wrap, draw_mode draw, rgb_t fgcolor, rgb_t bgcolor, float *totalwidth, float *totalheight, float text_size);
 	void draw_text_full(render_container &container, std::string_view origs, float x, float y, float origwrapwidth, ui::text_layout::text_justify justify, ui::text_layout::word_wrapping wrap, draw_mode draw, rgb_t fgcolor, rgb_t bgcolor, float *totalwidth, float *totalheight, float text_size);
 	void draw_text_full(render_container &container, std::string_view origs, float x, float y, float origwrapwidth, ui::text_layout::text_justify justify, ui::text_layout::word_wrapping wrap, draw_mode draw, rgb_t fgcolor, rgb_t bgcolor, float *totalwidth, float *totalheight, float text_size, float aspect);
 	void draw_text_box(render_target &target, std::string_view text, ui::text_layout::text_justify justify, float xpos, float ypos, rgb_t backcolor);
-	void draw_text_box(render_target &target, ui::text_layout &layout, float xpos, float ypos, rgb_t backcolor);
+	// a note in the colours of the hints, pinned to a point
+	void draw_hint_box(render_target &target, std::string_view text, ui::text_layout::text_justify justify, float xpos, float ypos, std::pair<float, float> const &hbounds = std::make_pair(0.0F, 1.0F));
+	// the width a layout of text may take on the target, clear of the padding of the boxes
+	float text_max_width(render_target &target) const
+	{
+		return 1.0F - (box_lr_border() * machine().render().ui_aspect(target) * 2.0F);
+	}
+	// the box stays across within the bounds given, a border inside their ends; where it is wider than they leave, it
+	// ends at their right
+	void draw_text_box(render_target &target, ui::text_layout &layout, float xpos, float ypos, rgb_t backcolor, std::pair<float, float> const &hbounds = std::make_pair(0.0F, 1.0F));
 	void draw_message_window(render_target &target, std::string_view text);
+	void draw_message_window(render_target &target, std::string_view heading, std::string_view text);
 
 	// load/save options to file
 	void load_ui_options();
@@ -312,7 +409,12 @@ public:
 	std::vector<ui::menu_item> &get_slider_list();
 
 	// metrics
-	void update_target_font_height();
+	// computes the heights of the rows and of the text again: call it after changing the rows, the padding or the font
+	void update_metrics();
+	// drops the font so that it is loaded again from the options: call it after changing its face or size
+	void reload_font();
+	// changes whenever anything the menus compute their metrics from has changed
+	uint32_t metrics_epoch() const { return m_metrics_epoch; }
 
 	// other
 	void process_ui_events();
@@ -372,11 +474,15 @@ private:
 	display_pointer_vector  m_display_pointers;
 	bitmap_argb32           m_mouse_bitmap;
 	render_texture *        m_mouse_arrow_texture;
+	std::unique_ptr<ui::panel_painter> m_painter;
+	std::unique_ptr<ui::icon_store> m_icons;
 	bool                    m_pointers_changed;
 
 	ui_options              m_ui_options;
 	ui_colors               m_ui_colors;
+	float                   m_row_height;
 	float                   m_target_font_height;
+	uint32_t                m_metrics_epoch;
 	bool                    m_unthrottle_mute;
 	bool                    m_ui_follow_focus;
 	bool                    m_image_display_enabled;

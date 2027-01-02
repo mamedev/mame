@@ -214,7 +214,7 @@ void menu_slot_devices::recompute_metrics(uint32_t width, uint32_t height, float
 	menu::recompute_metrics(width, height, aspect);
 
 	// leave space for the name of the current option at the bottom
-	set_custom_space(0.0F, line_height() + 3.0F * tb_border());
+	set_hint_space(1);
 }
 
 
@@ -229,11 +229,7 @@ void menu_slot_devices::custom_render(uint32_t flags, void *selectedref, float t
 		device_slot_interface *const slot(reinterpret_cast<device_slot_interface *>(selectedref));
 		device_slot_interface::slot_option const *const option(get_current_option(*slot));
 		char const *const text[] = { option ? option->devtype().fullname() : _("[empty slot]") };
-		draw_text_box(
-				std::begin(text), std::end(text),
-				origx1, origx2, origy2 + tb_border(), origy2 + bottom,
-				text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE, false,
-				ui().colors().text_color(), ui().colors().background_color());
+		draw_hint_box(std::begin(text), std::end(text), origx1, origx2, origy2, bottom, text_layout::word_wrapping::TRUNCATE);
 	}
 }
 

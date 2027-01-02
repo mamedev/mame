@@ -109,7 +109,6 @@ files {
 	MAME_DIR .. "src/frontend/mame/ui/custui.h",
 	MAME_DIR .. "src/frontend/mame/ui/datmenu.cpp",
 	MAME_DIR .. "src/frontend/mame/ui/datmenu.h",
-	MAME_DIR .. "src/frontend/mame/ui/defimg.ipp",
 	MAME_DIR .. "src/frontend/mame/ui/devctrl.h",
 	MAME_DIR .. "src/frontend/mame/ui/devopt.cpp",
 	MAME_DIR .. "src/frontend/mame/ui/devopt.h",

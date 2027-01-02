@@ -247,6 +247,9 @@ void simple_menu_select_game::populate()
 	// if nothing there, add a single multiline item and return
 	m_nomatch = !matchcount;
 
+	// where there is something typed, its box lies on the box of the menu
+	set_custom_space(m_nomatch ? 0.0f : 1.0f, m_nomatch ? 0.0f : 2.0f, 5.0f, 3.0f, true);
+
 	// otherwise, rebuild the match list
 	if (matchcount)
 	{
@@ -294,7 +297,7 @@ void simple_menu_select_game::recompute_metrics(uint32_t width, uint32_t height,
 	menu::recompute_metrics(width, height, aspect);
 
 	// configure the custom rendering
-	set_custom_space(line_height() + 3.0f * tb_border(), 5.0f * line_height() + 3.0f * tb_border());
+	set_custom_space(m_nomatch ? 0.0f : 1.0f, m_nomatch ? 0.0f : 2.0f, 5.0f, 3.0f, true);
 }
 
 
@@ -333,9 +336,9 @@ void simple_menu_select_game::custom_render(uint32_t flags, void *selectedref, f
 		// draw the top box
 		draw_text_box(
 				tempbuf, tempbuf + 1,
-				origx1, origx2, origy1 - top, origy1 - tb_border(),
+				origx1, origx2, origy1 - top, origy1 + tb_border(),
 				text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE, false,
-				ui().colors().text_color(), ui().colors().background_color());
+				ui().colors().text_color(), ui().colors().background_color(), box_corners::TOP);
 
 		// determine the text to render below
 		game_driver const *const driver = (uintptr_t(selectedref) > 1) ? (const game_driver *)selectedref : nullptr;
@@ -438,7 +441,7 @@ void simple_menu_select_game::custom_render(uint32_t flags, void *selectedref, f
 //  handling
 //-------------------------------------------------
 
-std::tuple<int, bool, bool> simple_menu_select_game::custom_pointer_updated(bool changed, ui_event const &uievt)
+pointer_result simple_menu_select_game::custom_pointer_updated(bool changed, ui_event const &uievt)
 {
 	// only override mouse handling when error message is visible
 	if (!m_error || !uievt.pointer_buttons)

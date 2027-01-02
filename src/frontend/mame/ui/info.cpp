@@ -636,6 +636,7 @@ std::string machine_info::game_info_string() const
 menu_game_info::menu_game_info(mame_ui_manager &mui, render_target &target) : menu_textbox(mui, target)
 {
 	set_process_flags(PROCESS_CUSTOM_NAV);
+	set_heading(_("menu-main", "System Information"));
 
 	for (device_image_interface &image : image_interface_enumerator(machine().root_device()))
 	{
@@ -761,6 +762,7 @@ void menu_game_info::reload(device_image_interface::media_change_event ev)
 menu_warn_info::menu_warn_info(mame_ui_manager &mui, render_target &target) : menu_textbox(mui, target)
 {
 	set_process_flags(PROCESS_CUSTOM_NAV);
+	set_heading(_("menu-main", "Warning Information"));
 }
 
 menu_warn_info::~menu_warn_info()

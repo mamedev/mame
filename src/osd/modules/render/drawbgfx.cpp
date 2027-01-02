@@ -1671,8 +1671,19 @@ uint32_t renderer_bgfx::get_texture_hash(render_primitive *prim)
 	}
 	return hash;
 #else
-	//return (reinterpret_cast<size_t>(prim->texture.base)) & 0xffffffff;
-	return (reinterpret_cast<size_t>(prim->texture.base) ^ reinterpret_cast<size_t>(prim->texture.palette)) & 0xffffffff;
+	// the cache keeps what it made of a texture by the address of its pixels, which is had again by a
+	// texture allocated where a freed one was and by the same texture scaled anew: the hash takes the
+	// unique id and the geometry as well, that they are not taken for the same
+	size_t const identity(
+			size_t(prim->texture.unique_id)
+			^ (reinterpret_cast<size_t>(prim->texture.base) >> 2)
+			^ (reinterpret_cast<size_t>(prim->texture.palette) >> 1)
+			^ (size_t(prim->texture.width) * 0x9e3779b97f4a7c15ULL)
+			^ (size_t(prim->texture.height) * 0xc2b2ae3d27d4eb4fULL)
+			^ (size_t(prim->texture.rowpixels) * 0x165667b19e3779f9ULL));
+	uint32_t const hash(uint32_t(identity) ^ uint32_t(identity >> 32));
+	// 0 and WHITE_HASH are reserved for textures that are not in the atlas
+	return hash ? ((WHITE_HASH == hash) ? hash - 1 : hash) : 1;
 #endif
 }
 

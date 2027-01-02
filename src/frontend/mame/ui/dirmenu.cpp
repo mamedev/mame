@@ -191,6 +191,11 @@ menu_add_change_folder::menu_add_change_folder(mame_ui_manager &mui, render_targ
 	, m_ref(ref)
 	, m_multipath(multipath)
 {
+	set_heading(
+			util::string_format(
+					m_multipath ? _("Add %1$s Folder") : _("Change %1$s Folder"),
+					_("path-option", f_folders[m_ref].name)));
+
 	// configure the starting path
 	osd_get_full_path(m_current_path, ".");
 
@@ -306,6 +311,10 @@ void menu_add_change_folder::populate()
 {
 	int folders_count = 0;
 
+	// where the browser stands is the first row of its list, not to be chosen
+	item_append(m_current_path, FLAG_DEEMPHASIZE | FLAG_DISABLE, nullptr);
+	item_append(menu_item_type::SEPARATOR);
+
 	// add the drives
 	for (std::string const &volume_name : osd_get_volume_names())
 		item_append(volume_name, "[DRIVE]", 0, (void *)(uintptr_t)++folders_count);
@@ -348,8 +357,8 @@ void menu_add_change_folder::recompute_metrics(uint32_t width, uint32_t height, 
 {
 	menu::recompute_metrics(width, height, aspect);
 
-	// configure the custom rendering
-	set_custom_space(2.0f * line_height() + 3.0f * tb_border(), 1.0f * line_height() + 3.0f * tb_border());
+	// room for the hint below the items
+	set_hint_space(1);
 }
 
 //-------------------------------------------------
@@ -358,25 +367,13 @@ void menu_add_change_folder::recompute_metrics(uint32_t width, uint32_t height, 
 
 void menu_add_change_folder::custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2)
 {
-	std::string const toptext[] = {
-			util::string_format(
-					m_multipath ? _("Add %1$s Folder - Search: %2$s_") : _("Change %1$s Folder - Search: %2$s_"),
-					_("path-option", f_folders[m_ref].name),
-					m_search),
-			m_current_path };
-	draw_text_box(
-			std::begin(toptext), std::end(toptext),
-			origx1, origx2, origy1 - top, origy1 - tb_border(),
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::NEVER, false,
-			ui().colors().colored_text_color(), ui().colors().accent_color());
+	// what is typed to look for a folder lies over the bottom corner of the list, as in the other lists
+	if (!m_search.empty())
+		draw_search_box(m_search);
 
 	// bottom text
 	char const *const bottomtext[] = { _("Press TAB to set") };
-	draw_text_box(
-			std::begin(bottomtext), std::end(bottomtext),
-			origx1, origx2, origy2 + tb_border(), origy2 + bottom,
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE, false,
-			ui().colors().text_color(), ui().colors().background_color());
+	draw_hint_box(std::begin(bottomtext), std::end(bottomtext), origx1, origx2, origy2, bottom, text_layout::word_wrapping::TRUNCATE);
 }
 
 //-------------------------------------------------
@@ -438,16 +435,15 @@ class menu_display_actual : public menu
 {
 public:
 	menu_display_actual(mame_ui_manager &mui, render_target &target, int selectedref)
-		: menu(mui, target)
-		, m_ref(selectedref)
-		, m_multipath(is_multipath(f_folders[selectedref].option))
-		, m_heading{ util::string_format(m_multipath ? _("%1$s Folders") : _("%1$s Folder"), _("path-option", f_folders[selectedref].name)) }
-	{
-	}
-
-protected:
-	virtual void recompute_metrics(uint32_t width, uint32_t height, float aspect) override;
-	virtual void custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2) override;
+	: menu(mui, target)
+	, m_ref(selectedref)
+	, m_multipath(is_multipath(f_folders[selectedref].option))
+{
+	set_heading(
+			util::string_format(
+					m_multipath ? _("%1$s Folders") : _("%1$s Folder"),
+					_("path-option", f_folders[selectedref].name)));
+}
 
 private:
 	enum
@@ -463,8 +459,6 @@ private:
 
 	int const                m_ref;
 	bool const               m_multipath;
-	std::string const        m_heading[1];
-	std::string              m_searchpath;
 	std::vector<std::string> m_folders;
 };
 
@@ -517,58 +511,37 @@ void menu_display_actual::populate()
 		option = machine().options().get_entry(folder.option);
 	assert(option);
 
-	m_searchpath.assign(option->value());
+	std::string const searchpath(option->value());
 
+	// the folders are the rows at the top of the list, not to be chosen
 	m_folders.clear();
 	if (m_multipath)
 	{
-		path_iterator path(m_searchpath);
+		path_iterator path(searchpath);
 		std::string curpath;
 		while (path.next(curpath))
 			m_folders.push_back(curpath);
+	}
+	else
+	{
+		m_folders.push_back(searchpath);
+	}
+	for (std::string const &folder_path : m_folders)
+		item_append(folder_path, FLAG_DEEMPHASIZE | FLAG_DISABLE, nullptr);
+	item_append(menu_item_type::SEPARATOR);
 
+	if (m_multipath)
+	{
 		item_append(_("Add Folder"), 0, (void *)ADD_CHANGE);
 		if (m_folders.size() > 1)
 			item_append(_("Remove Folder"), 0, (void *)REMOVE);
 	}
 	else
 	{
-		m_folders.push_back(m_searchpath);
 		item_append(_("Change Folder"), 0, (void *)ADD_CHANGE);
 	}
 
 	item_append(menu_item_type::SEPARATOR);
-
-	set_custom_space((m_folders.size() + 1) * line_height() + 6.0f * tb_border(), 0.0f);
-}
-
-//-------------------------------------------------
-//  recompute metrics
-//-------------------------------------------------
-
-void menu_display_actual::recompute_metrics(uint32_t width, uint32_t height, float aspect)
-{
-	menu::recompute_metrics(width, height, aspect);
-
-	set_custom_space((m_folders.size() + 1) * line_height() + 6.0f * tb_border(), 0.0f);
-}
-
-//-------------------------------------------------
-//  perform our special rendering
-//-------------------------------------------------
-
-void menu_display_actual::custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2)
-{
-	float const maxwidth(draw_text_box(
-			std::begin(m_folders), std::end(m_folders),
-			origx1, origx2, origy1 - (3.0f * tb_border()) - (m_folders.size() * line_height()), origy1 - tb_border(),
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE, false,
-			ui().colors().text_color(), ui().colors().background_color()));
-	draw_text_box(
-			std::begin(m_heading), std::end(m_heading),
-			0.5f * (1.0f - maxwidth), 0.5f * (1.0f + maxwidth), origy1 - top, origy1 - top + line_height() + (2.0f * tb_border()),
-			text_layout::text_justify::CENTER, text_layout::word_wrapping::TRUNCATE, false,
-			ui().colors().colored_text_color(), ui().colors().accent_color());
 }
 
 } // anonymous namespace
